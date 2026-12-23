@@ -1,4 +1,6 @@
 import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
+import { pathToFileURL } from 'node:url';
 
 import { describe, expect, it } from 'vitest';
 
@@ -20,12 +22,21 @@ describe('the scripts the unit tests go by', () => {
   });
 
   it('check the types of the app and of the specs in a script of its own, before a push and on pull requests', () => {
-    expect(scripts['typecheck']).toBe('npm run typecheck:app && npm run typecheck:spec');
-    expect(scripts['typecheck:app']).toContain('tsc -p tsconfig.app.json --noEmit');
-    expect(scripts['typecheck:spec']).toContain('tsc -p tsconfig.spec.json --noEmit');
+    expect(scripts['typecheck']).toBe('node scripts/typecheck.mjs');
+    expect(readFileSync('tsconfig.typecheck-app.json', 'utf8')).toContain('"extends": "./tsconfig.app.json"');
+    expect(readFileSync('tsconfig.typecheck-spec.json', 'utf8')).toContain('"extends": "./tsconfig.spec.json"');
     const hooks = readFileSync('lefthook.yml', 'utf8');
     expect(hooks.slice(hooks.indexOf('pre-push:'))).toContain('run: npm run typecheck\n');
     expect(readFileSync('.github/workflows/ci.yml', 'utf8')).toContain('run: npm run typecheck\n');
+  });
+
+  it('throw away the types written down of what the app has no more, which the specs would be checked by', async () => {
+    const { typesOfNothing } = (await import(
+      /* @vite-ignore */ pathToFileURL(resolve('scripts/typecheck.mjs')).href
+    )) as { typesOfNothing: (written: readonly string[], sources: readonly string[]) => string[] };
+    const written = ['app/chat/tab.d.ts', 'app/chat/gone.d.ts', 'notes.txt'];
+
+    expect(typesOfNothing(written, ['main.ts', 'app/chat/tab.ts'])).toEqual(['app/chat/gone.d.ts']);
   });
 
   it('fit the heap Node allows itself, which no script raises', () => {

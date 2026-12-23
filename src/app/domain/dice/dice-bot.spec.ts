@@ -21,6 +21,7 @@ import { DiceTable } from '@axe/domain/dice/dice-table';
 import { SERVER_ROLL_WAIT_MS } from '@axe/domain/dice/server-roll-requests';
 import { PeerCursor } from '@axe/domain/peer/peer-cursor';
 import { beMyself } from '@axe/testing/peer-context-stub';
+import type Loader from 'bcdice/lib/loader/loader';
 
 describe('DiceBot', () => {
   beforeEach(() => {
@@ -787,7 +788,7 @@ describe('DiceBot', () => {
     /** Makes the chunk of the unreachable system fail the given number of times, then load as usual. */
     async function failFetching(times: number) {
       await DiceBot.ensureLoaded();
-      const loader = DiceBot['loader'];
+      const loader: Loader = DiceBot['loader'];
       const fetch = loader.dynamicLoad.bind(loader);
       const lookUp = loader.getGameSystemClass.bind(loader);
       let failures = 0;
@@ -943,7 +944,7 @@ describe('DiceBot', () => {
 
       it('gives the stand-in once the fetch has taken too long, and fetches again next time', async () => {
         await DiceBot.ensureLoaded();
-        const loader = DiceBot['loader'];
+        const loader: Loader = DiceBot['loader'];
         const lookUp = loader.getGameSystemClass.bind(loader);
         const fetch = loader.dynamicLoad.bind(loader);
         vi.spyOn(Logger, 'warn').mockImplementation(() => undefined);
@@ -990,7 +991,7 @@ describe('DiceBot', () => {
       /** Holds the fetch of the unreachable system until the returned function is called. */
       async function holdFetching(): Promise<() => void> {
         await DiceBot.ensureLoaded();
-        const loader = DiceBot['loader'];
+        const loader: Loader = DiceBot['loader'];
         const lookUp = loader.getGameSystemClass.bind(loader);
         const fetch = loader.dynamicLoad.bind(loader);
         const released = new Promise<void>((resolve) => (release = resolve));
@@ -1079,7 +1080,7 @@ describe('DiceBot', () => {
 
       it('hands over the system itself once it has been loaded', async () => {
         await DiceBot.loadGameSystemAsync(UNREACHABLE);
-        const loader = DiceBot['loader'];
+        const loader: Loader = DiceBot['loader'];
         const fetch = vi.spyOn(loader, 'dynamicLoad');
 
         for (const line of ['SCC<=50', 'こんにちは']) {

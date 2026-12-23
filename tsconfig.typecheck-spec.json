@@ -1,0 +1,19 @@
+/*
+ * What `npm run typecheck` checks the specs with, right after the app: against the types written down of the app's
+ * sources, and not those sources over again. With all of them in it the check took more memory than Node allows itself.
+ * What only specs import has no types written down and is read as it is.
+ */
+{
+  "extends": "./tsconfig.spec.json",
+  "compilerOptions": {
+    "noEmit": true,
+    "sourceMap": false,
+    "incremental": true,
+    "tsBuildInfoFile": "./node_modules/.cache/axe-typecheck/spec.tsbuildinfo",
+    "paths": {
+      "@axe/*": ["./node_modules/.cache/axe-typecheck/types/app/*", "./src/app/*"],
+      "@env/*": ["./node_modules/.cache/axe-typecheck/types/environments/*", "./src/environments/*"],
+      "@pkg": ["./package.json"]
+    }
+  }
+}

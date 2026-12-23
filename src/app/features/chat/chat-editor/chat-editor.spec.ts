@@ -4,6 +4,7 @@ import { CHAT_COLORS, withoutChatDecoration } from '@axe/domain/chat/chat-decora
 import { scanChatSyntax } from '@axe/domain/chat-syntax/chat-syntax';
 import { type ChatEditorField, type ChatEditorHost, mountChatEditor } from '@axe/features/chat/chat-editor/chat-editor';
 import { chatBubbleGap } from '@axe/features/chat/chat-editor/chat-editor-bubble';
+import type {} from '@tiptap/extensions';
 import { closeHistory } from '@tiptap/pm/history';
 import { TextSelection } from '@tiptap/pm/state';
 
