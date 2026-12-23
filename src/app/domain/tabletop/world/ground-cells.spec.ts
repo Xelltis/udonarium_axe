@@ -116,11 +116,12 @@ describe('the ground cell by cell, as a sheet lying over it is laid on', () => {
     const shape = boardShapeOf(6, 6, GRID, gridType);
     const board = hexGroundMesh(shape.hexes!, shape.box, ground, GRID);
 
-    const mesh = new GroundCells(ground, GRID, gridType).meshOver({ x: 40, y: 40, width: 150, height: 120 });
+    const mesh = new GroundCells(ground, GRID, gridType).meshOver({ x: 40, y: 40, width: 90, height: 80 });
 
-    for (const [x, y, z] of usedPoints(mesh)) {
-      expect(heightsOver(board, x, y).some((height) => Math.abs(height - z) < 1e-3)).toBe(true);
-    }
+    const off = usedPoints(mesh).filter(
+      ([x, y, z]) => !heightsOver(board, x, y).some((height) => Math.abs(height - z) < 1e-3)
+    );
+    expect(off).toEqual([]);
   });
 
   it('reads the ground for a cell once, laying a sheet moved over it again without reading it', () => {

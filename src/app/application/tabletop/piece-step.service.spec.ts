@@ -7,6 +7,7 @@ import { CellGrid, cellGridOf, cellIndexOf } from '@axe/domain/tabletop/fog/cell
 import { GameTable, GridSnapStyle } from '@axe/domain/tabletop/game-table';
 import { moveGridOf } from '@axe/domain/tabletop/move/move-grid';
 import { Terrain } from '@axe/domain/tabletop/terrain';
+import { inNoTime } from '@axe/testing/in-no-time';
 import { TEST_PROVIDERS } from '@axe/testing/test-providers';
 import { vi } from 'vitest';
 
@@ -44,6 +45,11 @@ describe('PieceStepService', () => {
     table.appendChild(terrain);
   }
 
+  /** Steps a piece onto a cell, the rests on its way let by at once. */
+  function step(...given: Parameters<PieceStepService['step']>): Promise<number> {
+    return inNoTime(() => service.step(...given));
+  }
+
   it('reads the ground under the cell a piece is kept to, not the middle of its square', async () => {
     table.squareSpan = 2;
     table.gridSnapStyle = GridSnapStyle.GRID;
@@ -51,7 +57,7 @@ describe('PieceStepService', () => {
     blockOver(3, 1, 1);
     const piece = pieceAt(0, 0);
 
-    const landed = await service.step(piece, table, squares, cellIndexOf(squares, 1, 0), true);
+    const landed = await step(piece, table, squares, cellIndexOf(squares, 1, 0), true);
 
     expect(landed).toBe(0);
     expect([piece.location.x, piece.location.y]).toEqual([100, 0]);
@@ -64,7 +70,7 @@ describe('PieceStepService', () => {
     blockOver(2, 0, 2);
     const piece = pieceAt(0, 0);
 
-    const landed = await service.step(piece, table, squares, cellIndexOf(squares, 1, 0), true);
+    const landed = await step(piece, table, squares, cellIndexOf(squares, 1, 0), true);
 
     expect(landed).toBe(0);
     expect([piece.location.x, piece.location.y]).toEqual([150, 0]);
@@ -77,7 +83,7 @@ describe('PieceStepService', () => {
     const piece = pieceAt(0, 0);
     const held = cellIndexOf(grid, 2, 0);
 
-    await service.step(piece, table, squares, cellIndexOf(squares, 1, 0), true, 0, (cell) => cell !== held);
+    await step(piece, table, squares, cellIndexOf(squares, 1, 0), true, 0, (cell) => cell !== held);
 
     expect([piece.location.x, piece.location.y]).toEqual([150, 0]);
   });
@@ -85,7 +91,7 @@ describe('PieceStepService', () => {
   it('puts the piece on the cell it steps to', async () => {
     const piece = pieceAt(5, 5);
 
-    const landed = await service.step(piece, table, grid, cellIndexOf(grid, 6, 5), true);
+    const landed = await step(piece, table, grid, cellIndexOf(grid, 6, 5), true);
 
     expect(landed).toBe(0);
     expect(piece.location.x).toBe(6 * GRID);
@@ -106,7 +112,7 @@ describe('PieceStepService', () => {
     const piece = pieceAt(5, 5);
     const seen = watch(piece);
 
-    await service.step(piece, table, grid, cellIndexOf(grid, 6, 5), true);
+    await step(piece, table, grid, cellIndexOf(grid, 6, 5), true);
 
     expect(seen.length).toBeGreaterThan(0);
     expect(seen.every((at) => at.x === 6 * GRID && at.z === 0)).toBe(true);
@@ -121,7 +127,7 @@ describe('PieceStepService', () => {
       return [];
     });
 
-    await service.step(piece, table, grid, target, false);
+    await step(piece, table, grid, target, false);
 
     expect(sprung).toHaveBeenCalledWith(piece, grid, target, false, cellIndexOf(grid, 5, 5));
     expect(standing).toEqual([6 * GRID]);
@@ -132,7 +138,7 @@ describe('PieceStepService', () => {
     const piece = pieceAt(5, 5);
     const seen = watch(piece);
 
-    const landed = await service.step(piece, table, grid, cellIndexOf(grid, 6, 5), true);
+    const landed = await step(piece, table, grid, cellIndexOf(grid, 6, 5), true);
 
     expect(landed).toBe(2 * GRID);
     expect(seen.some((at) => at.x > 5 * GRID && at.x < 6 * GRID)).toBe(true);
@@ -148,16 +154,16 @@ describe('PieceStepService', () => {
     const seen = watch(piece);
     const under = cellIndexOf(grid, 6, 5);
 
-    expect(await service.step(piece, table, grid, under, true)).toBe(0);
+    expect(await step(piece, table, grid, under, true)).toBe(0);
     expect(seen.every((at) => at.z === 0)).toBe(true);
-    expect(await service.step(piece, table, grid, under, true, 2 * GRID)).toBe(2.5 * GRID);
+    expect(await step(piece, table, grid, under, true, 2 * GRID)).toBe(2.5 * GRID);
   });
 
   it('hops from the height the caller says it stands at', async () => {
     const piece = pieceAt(5, 5);
     const seen = watch(piece);
 
-    const landed = await service.step(piece, table, grid, cellIndexOf(grid, 6, 5), true, 2 * GRID);
+    const landed = await step(piece, table, grid, cellIndexOf(grid, 6, 5), true, 2 * GRID);
 
     expect(landed).toBe(0);
     expect(seen.some((at) => at.z > 0)).toBe(true);
@@ -168,7 +174,7 @@ describe('PieceStepService', () => {
     const piece = pieceAt(5, 5);
     const sprung = vi.spyOn(TestBed.inject(TriggerFireService), 'stepped').mockReturnValue([]);
 
-    await service.stepToPoint(piece, table, { x: 310, y: 275 }, true);
+    await inNoTime(() => service.stepToPoint(piece, table, { x: 310, y: 275 }, true));
 
     expect(piece.location.x).toBe(285);
     expect(piece.location.y).toBe(250);

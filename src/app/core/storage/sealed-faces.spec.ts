@@ -46,7 +46,10 @@ describe('sealed faces', () => {
   });
 
   it('keeps only as many as it may, letting the oldest go', () => {
-    for (let i = 0; i <= MOST_SEALED_FACES; i++) keepSealedFace(`die-${i}`, '1');
+    const faces = Array.from({ length: MOST_SEALED_FACES }, (_, nth) => [`die-${nth}`, '1']);
+    localStorage.setItem('axe-sealed-dice-faces', JSON.stringify(Object.fromEntries(faces)));
+    rereadSealedFaces();
+    keepSealedFace(`die-${MOST_SEALED_FACES}`, '1');
     keepSealedFace('die-1', '6');
     rereadSealedFaces();
 

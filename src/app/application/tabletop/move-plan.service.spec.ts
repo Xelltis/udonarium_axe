@@ -16,6 +16,7 @@ import { GameTable, GridSnapStyle, GridType } from '@axe/domain/tabletop/game-ta
 import { stepsFor } from '@axe/domain/tabletop/move/move-steps';
 import { Terrain } from '@axe/domain/tabletop/terrain';
 import { zoneCovers } from '@axe/domain/tabletop/zone/zone-geometry';
+import { inNoTime } from '@axe/testing/in-no-time';
 import { keepPlayersToOwnPieces, sitAsPlayerInRoom } from '@axe/testing/play-limits-stub';
 import { TEST_PROVIDERS } from '@axe/testing/test-providers';
 import { vi } from 'vitest';
@@ -111,7 +112,7 @@ describe('MovePlanService', () => {
       flush();
       expect(PeerCursor.myCursor.movingCharacterIdentifier).not.toBe('');
 
-      await service.run();
+      await inNoTime(() => service.run());
       flush();
 
       expect(PeerCursor.myCursor.movingCharacterIdentifier).toBe('');
@@ -139,7 +140,7 @@ describe('MovePlanService', () => {
       service.begin(piece);
       service.lookAt(7 * GRID + 10, 5 * GRID + 10);
 
-      await service.run();
+      await inNoTime(() => service.run());
 
       expect(walked).toEqual([[5, 6, 7].map((col) => ({ x: (col + 0.5) * GRID, y: 5.5 * GRID }))]);
       expect(piece.location.x).toBe(5 * GRID);
@@ -152,7 +153,7 @@ describe('MovePlanService', () => {
       service.begin(piece);
       service.lookAt(7 * GRID + 10, 5 * GRID + 10);
 
-      await service.run();
+      await inNoTime(() => service.run());
 
       expect(piece.location.x).toBe(7 * GRID);
     });
@@ -437,7 +438,7 @@ describe('MovePlanService', () => {
       service.toggleJump();
       service.lookAt(6 * GRID + 10, 5 * GRID + 10);
 
-      await service.run();
+      await inNoTime(() => service.run());
 
       expect(piece.posZ).toBe(2 * GRID);
       expect(piece.location.x).toBe(6 * GRID);
@@ -456,7 +457,7 @@ describe('MovePlanService', () => {
       service.toggleJump();
       service.lookAt(6 * GRID + 10, 5 * GRID + 10);
 
-      await service.run();
+      await inNoTime(() => service.run());
 
       // The block's own cell and its height are reached at the end of the hop and never before,
       // so nobody watching sees the piece arrive, wind back and cross a second time.
@@ -475,7 +476,7 @@ describe('MovePlanService', () => {
       service.begin(piece);
       service.lookAt(5 * GRID + 10, 5 * GRID + 10);
 
-      await service.run();
+      await inNoTime(() => service.run());
 
       expect(piece.posZ).toBe(0);
     });
@@ -571,7 +572,7 @@ describe('MovePlanService', () => {
     service.begin(piece);
     service.lookAt(7 * GRID + 10, 5 * GRID + 10);
 
-    await service.run();
+    await inNoTime(() => service.run());
 
     expect(piece.location.x).toBe(7 * GRID);
     expect(piece.location.y).toBe(5 * GRID);
@@ -585,7 +586,7 @@ describe('MovePlanService', () => {
     service.lookAt(8 * GRID + 10, 5 * GRID + 10);
     service.settle();
 
-    await service.run();
+    await inNoTime(() => service.run());
 
     expect(sprung).toHaveBeenCalledTimes(3);
     expect(sprung.mock.calls.map((call) => call[3])).toEqual([false, false, true]);
@@ -599,7 +600,7 @@ describe('MovePlanService', () => {
     service.settle();
     service.lookAt(7 * GRID + 10, 7 * GRID + 10);
 
-    await service.run();
+    await inNoTime(() => service.run());
 
     expect(piece.location.x).toBe(7 * GRID);
     expect(piece.location.y).toBe(7 * GRID);
@@ -611,7 +612,7 @@ describe('MovePlanService', () => {
     service.lookAt(7 * GRID + 10, 5 * GRID + 10);
     piece.destroy();
 
-    const walked = await service.run();
+    const walked = await inNoTime(() => service.run());
 
     expect(walked).toBe(false);
     expect(service.plan()).toBeNull();
@@ -687,7 +688,7 @@ describe('MovePlanService', () => {
 
     service.begin(walker);
     service.lookAt(4 * GRID + 10, 2 * GRID + 10);
-    await service.run();
+    await inNoTime(() => service.run());
 
     expect(walker.engagementZone).toBe(zone.identifier);
   });
@@ -716,7 +717,7 @@ describe('MovePlanService', () => {
       service.settle();
       const { grid, settled } = service.plan()!;
       const wentThrough = settled.some((cell) => zoneCovers(shape, cellCenterOf(grid, cell)));
-      await service.run();
+      await inNoTime(() => service.run());
       return { walker, zone: zone.identifier, wentThrough };
     }
 
@@ -749,7 +750,7 @@ describe('MovePlanService', () => {
     expect(service.setUnstoppable(true)).toBe(true);
     expect(walker.unstoppableMove).toBe('1');
     service.lookAt(4 * GRID + 10, 2 * GRID + 10);
-    await service.run();
+    await inNoTime(() => service.run());
 
     expect(walker.engagementZone).toBe('');
     expect(walker.unstoppableMove).toBe('');
@@ -779,7 +780,7 @@ describe('MovePlanService', () => {
       service.begin(piece);
       service.lookAt(160, 60);
 
-      await service.run();
+      await inNoTime(() => service.run());
 
       expect(piece.location).toMatchObject({ x: 150, y: 50 });
     });
@@ -790,7 +791,7 @@ describe('MovePlanService', () => {
       service.begin(piece);
       service.lookAt(160, 60);
 
-      await service.run();
+      await inNoTime(() => service.run());
 
       expect(piece.location).toMatchObject({ x: 125, y: 25 });
     });
@@ -802,7 +803,7 @@ describe('MovePlanService', () => {
       service.settle();
       service.lookAt(110, 10);
 
-      await service.run();
+      await inNoTime(() => service.run());
 
       expect(piece.location).toMatchObject({ x: 100, y: 0 });
     });
@@ -814,7 +815,7 @@ describe('MovePlanService', () => {
       service.lookAt(60, 60);
 
       expect(service.movesWithinSquare()).toBe(true);
-      expect(await service.run()).toBe(true);
+      expect(await inNoTime(() => service.run())).toBe(true);
       expect(piece.location).toMatchObject({ x: 50, y: 50 });
       expect(sprung).not.toHaveBeenCalled();
     });
@@ -852,7 +853,7 @@ describe('MovePlanService', () => {
       service.begin(piece);
       service.lookAt(175, 75);
 
-      await service.run();
+      await inNoTime(() => service.run());
 
       expect(piece.location).toMatchObject({ x: 150, y: 0 });
     });
@@ -864,7 +865,7 @@ describe('MovePlanService', () => {
       service.toggleJump();
       service.lookAt(175, 75);
 
-      await service.run();
+      await inNoTime(() => service.run());
 
       expect(piece.location).toMatchObject({ x: 150, y: 50 });
     });
@@ -877,7 +878,7 @@ describe('MovePlanService', () => {
       service.lookAt(110, 60);
       service.lookAt(560, 560);
 
-      await service.run();
+      await inNoTime(() => service.run());
 
       expect(piece.location).toMatchObject({ x: 100, y: 50 });
     });
@@ -890,7 +891,7 @@ describe('MovePlanService', () => {
       service.begin(piece);
       service.lookAt(60, 60);
 
-      await service.run();
+      await inNoTime(() => service.run());
 
       expect(piece.location).toMatchObject({ x: 50, y: 50 });
       expect(afterMove).not.toHaveBeenCalled();
@@ -904,7 +905,7 @@ describe('MovePlanService', () => {
       service.begin(piece);
       service.lookAt(175, 75);
 
-      await service.run();
+      await inNoTime(() => service.run());
 
       expect(piece.location).toMatchObject({ x: 150, y: 50 });
     });
@@ -930,7 +931,7 @@ describe('MovePlanService', () => {
       service.lookAt(260, 60);
       service.lookAt(560, 560);
 
-      await service.run();
+      await inNoTime(() => service.run());
 
       expect(piece.location).toMatchObject({ x: 150, y: 50 });
     });
@@ -942,7 +943,7 @@ describe('MovePlanService', () => {
       service.lookAt(260, 60);
 
       expect(service.plan()!.ahead.length).toBeGreaterThan(1);
-      await service.run();
+      await inNoTime(() => service.run());
 
       expect(piece.location).toMatchObject({ x: 225, y: 25 });
     });
@@ -970,7 +971,7 @@ describe('MovePlanService', () => {
       service.lookAt(225, 75);
       expect(service.plan()!.ahead).toEqual([]);
 
-      await service.run();
+      await inNoTime(() => service.run());
 
       expect(piece.location).toMatchObject({ x: 50, y: 200 });
     });
@@ -981,7 +982,7 @@ describe('MovePlanService', () => {
       service.lookAt(160, 60);
       wallOver(3, 1, 1);
 
-      await service.run();
+      await inNoTime(() => service.run());
 
       expect(piece.location).toMatchObject({ x: 100, y: 0 });
     });
@@ -993,7 +994,7 @@ describe('MovePlanService', () => {
       service.lookAt(110, 10);
       pieceAt(2, 0, 0);
 
-      await service.run();
+      await inNoTime(() => service.run());
 
       expect(piece.location).toMatchObject({ x: 150, y: 0 });
     });
@@ -1028,7 +1029,7 @@ describe('MovePlanService', () => {
       service.plan()!.landing = null;
       service.plan()!.settledLanding = null;
 
-      await service.run();
+      await inNoTime(() => service.run());
 
       expect(piece.location).toMatchObject({ x: 100, y: 0 });
     });

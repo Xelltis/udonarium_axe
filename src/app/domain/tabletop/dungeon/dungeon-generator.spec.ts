@@ -181,13 +181,11 @@ describe('generateDungeon()', () => {
 });
 
 describe('planDungeon()', () => {
-  it('stays inside the terrain budget for every atmosphere at any size', () => {
-    for (const id of DUNGEON_ATMOSPHERE_IDS) {
-      for (const rooms of [8, 20]) {
-        for (const seed of SEEDS) {
-          const plan = planDungeon({ atmosphere: id, roomCount: rooms, seed });
-          expect(plan.blocks.blocks.length).toBeLessThanOrEqual(MAP_MAX_TERRAINS);
-        }
+  it.each(DUNGEON_ATMOSPHERE_IDS)('stays inside the terrain budget at any size: %s', (atmosphere) => {
+    for (const roomCount of [8, 20]) {
+      for (const seed of SEEDS) {
+        const plan = planDungeon({ atmosphere, roomCount, seed });
+        expect(plan.blocks.blocks.length).toBeLessThanOrEqual(MAP_MAX_TERRAINS);
       }
     }
   });
@@ -447,14 +445,12 @@ describe('laying a dungeon on hexes', () => {
     expect(hexed.layout.height).toBeLessThan(square.layout.height);
   });
 
-  it('stays within what a table will carry, whatever is asked of it', () => {
-    for (const atmosphere of moods) {
-      for (const roomCount of [3, 8, 20]) {
-        for (const seed of [1, 42, 777, 1234]) {
-          for (const gridType of [GridType.HEX_VERTICAL, GridType.HEX_HORIZONTAL]) {
-            const plan = planDungeon({ atmosphere, roomCount, seed, gridType });
-            expect(plan.blocks.blocks.length).toBeLessThanOrEqual(MAP_MAX_TERRAINS);
-          }
+  it.each(moods)('stays within what a table will carry, whatever is asked of it: %s', (atmosphere) => {
+    for (const roomCount of [3, 8, 20]) {
+      for (const seed of [1, 42, 777, 1234]) {
+        for (const gridType of [GridType.HEX_VERTICAL, GridType.HEX_HORIZONTAL]) {
+          const plan = planDungeon({ atmosphere, roomCount, seed, gridType });
+          expect(plan.blocks.blocks.length).toBeLessThanOrEqual(MAP_MAX_TERRAINS);
         }
       }
     }

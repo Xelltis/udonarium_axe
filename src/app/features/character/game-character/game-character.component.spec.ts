@@ -86,10 +86,7 @@ describe('GameCharacterComponent', () => {
   let fixture: ComponentFixture<GameCharacterComponent>;
 
   beforeEach(async () => {
-    await TestBed.configureTestingModule({
-      imports: [GameCharacterComponent],
-      providers: [...TEST_PROVIDERS],
-    }).compileComponents();
+    TestBed.configureTestingModule({ imports: [GameCharacterComponent], providers: [...TEST_PROVIDERS] });
     await TestBed.inject(GameCharacterMenuOpenerService).load();
   });
 

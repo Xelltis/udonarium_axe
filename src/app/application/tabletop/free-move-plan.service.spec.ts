@@ -11,6 +11,7 @@ import { PeerCursor } from '@axe/domain/peer/peer-cursor';
 import { PeerRole } from '@axe/domain/peer/peer-role';
 import { GameTable, GridType } from '@axe/domain/tabletop/game-table';
 import { Terrain } from '@axe/domain/tabletop/terrain';
+import { inNoTime } from '@axe/testing/in-no-time';
 import { keepPlayersToOwnPieces, sitAsPlayerInRoom } from '@axe/testing/play-limits-stub';
 import { TEST_PROVIDERS } from '@axe/testing/test-providers';
 
@@ -184,7 +185,7 @@ describe('FreeMovePlanService', () => {
     TestBed.tick();
     expect(PeerCursor.myCursor.movingPoints).toBe('125,125 225,125 225,225');
 
-    expect(await service.run()).toBe(true);
+    expect(await inNoTime(() => service.run())).toBe(true);
     TestBed.tick();
 
     expect(piece.location.x).toBe(4 * GRID);
@@ -228,7 +229,7 @@ describe('FreeMovePlanService', () => {
     service.lookAt(middleOf(8, 8).x, middleOf(8, 8).y);
     expect(service.plan()!.ahead).toEqual([]);
 
-    await service.run();
+    await inNoTime(() => service.run());
 
     expect(walker.engagementZone).toBe(zone.identifier);
   });
@@ -246,7 +247,7 @@ describe('FreeMovePlanService', () => {
 
     expect(service.plan()!.ended).toBe(false);
     expect(service.plan()!.settled[1].x).toBeCloseTo(middleOf(3, 2).x);
-    await service.run();
+    await inNoTime(() => service.run());
     expect(walker.engagementZone).toBe('');
     expect(walker.unstoppableMove).toBe('');
   });
@@ -262,7 +263,7 @@ describe('FreeMovePlanService', () => {
       service.setUnstoppable(true);
       service.lookAt(middleOf(col, 2).x, middleOf(col, 2).y);
       service.settle();
-      await service.run();
+      await inNoTime(() => service.run());
       return walker;
     };
 

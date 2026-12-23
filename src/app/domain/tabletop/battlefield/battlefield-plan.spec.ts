@@ -55,9 +55,14 @@ function planOf(id: BattlefieldCompositionId, seed: number, size?: number, gridT
   return planFor(BATTLEFIELD_COMPOSITIONS[id], seed, size, gridType);
 }
 
-/** Hands over every board of so many seeds, three sizes and three shapes of cell. */
-function onEveryBoard(makeup: BattlefieldMakeup, seeds: number, look: (plan: BattlefieldPlan) => void): void {
-  for (const gridType of GRIDS) {
+/** Hands over every board of so many seeds, three sizes and three shapes of cell, or of one of the shapes. */
+function onEveryBoard(
+  makeup: BattlefieldMakeup,
+  seeds: number,
+  look: (plan: BattlefieldPlan) => void,
+  grids: readonly GridType[] = GRIDS
+): void {
+  for (const gridType of grids) {
     for (const size of SIZES) for (const seed of seedsTo(seeds)) look(planFor(makeup, seed, size, gridType));
   }
 }
@@ -127,17 +132,21 @@ function placesOf(plan: BattlefieldPlan): [string, number][] {
 }
 
 describe('a town, a wood and a coast', () => {
-  it('always has six houses, a wood over 15% of the board and a sea and its sand over 12%', () => {
-    const short: string[] = [];
-    onEveryBoard(BATTLEFIELD_COMPOSITIONS.coast, 50, (plan) => {
-      const houses = battlefieldNumbers(plan).houses;
-      const wood = sharesOf(plan, 'forest');
-      const coast = sharesOf(plan, 'sea', 'sand');
-      if (houses < 6 || wood < 0.15 || coast < 0.12) short.push(`${nameOf(plan)}: ${houses} ${wood} ${coast}`);
-    });
+  it.each(GRIDS.flatMap((grid) => SIZES.flatMap((size) => [0, 25].map((from) => [size, grid, from] as const))))(
+    'always has six houses, a wood and a coast of some size, %i cells wide, on grid %i, for 25 seeds past %i',
+    (size, grid, from) => {
+      const short: string[] = [];
+      for (const seed of seedsTo(25).map((nth) => from + nth)) {
+        const plan = planOf('coast', seed, size, grid);
+        const houses = battlefieldNumbers(plan).houses;
+        const wood = sharesOf(plan, 'forest');
+        const coast = sharesOf(plan, 'sea', 'sand');
+        if (houses < 6 || wood < 0.15 || coast < 0.12) short.push(`${nameOf(plan)}: ${houses} ${wood} ${coast}`);
+      }
 
-    expect(short).toEqual([]);
-  });
+      expect(short).toEqual([]);
+    }
+  );
 
   it('has one sea, with shallows before the deep of it and sand before the land', () => {
     const wrong: string[] = [];
@@ -184,19 +193,20 @@ describe('any battlefield', () => {
     }
   });
 
-  it.each([...BATTLEFIELD_COMPOSITION_IDS, 'everything'] as const)(
-    'joins both sides and every gate on foot, as %s',
-    (id) => {
-      const shut: string[] = [];
-      onEveryBoard(id === 'everything' ? EVERYTHING : BATTLEFIELD_COMPOSITIONS[id], id === 'coast' ? 50 : 5, (plan) => {
-        const reached = walkedTo(plan);
-        expect(plan.zones.map(({ side }) => side)).toEqual(['ally', 'enemy']);
-        for (const [name, index] of placesOf(plan)) if (!reached.has(index)) shut.push(`${nameOf(plan)}: ${name}`);
-      });
+  it.each(
+    ([...BATTLEFIELD_COMPOSITION_IDS, 'everything'] as const).flatMap((id) => GRIDS.map((grid) => [id, grid] as const))
+  )('joins both sides and every gate on foot, as %s, on grid %i', (id, grid) => {
+    const shut: string[] = [];
+    const makeup = id === 'everything' ? EVERYTHING : BATTLEFIELD_COMPOSITIONS[id];
+    const look = (plan: BattlefieldPlan): void => {
+      const reached = walkedTo(plan);
+      expect(plan.zones.map(({ side }) => side)).toEqual(['ally', 'enemy']);
+      for (const [name, index] of placesOf(plan)) if (!reached.has(index)) shut.push(`${nameOf(plan)}: ${name}`);
+    };
+    onEveryBoard(makeup, id === 'coast' ? 50 : 5, look, [grid]);
 
-      expect(shut).toEqual([]);
-    }
-  );
+    expect(shut).toEqual([]);
+  });
 
   it.each(BATTLEFIELD_COMPOSITION_IDS)('gives each side eight to twelve open cells at its own end, as %s', (id) => {
     onEveryBoard(BATTLEFIELD_COMPOSITIONS[id], 5, (plan) => {

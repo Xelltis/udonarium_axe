@@ -103,17 +103,18 @@ describe('how many blocks a battlefield is', () => {
     }
   });
 
-  it.each(BOTH_LOOKS)('stays within what a table carries whatever is asked for, in %s', (look) => {
-    const makeups = [...BATTLEFIELD_COMPOSITION_IDS.map((id) => BATTLEFIELD_COMPOSITIONS[id]), EVERYTHING, WILDS];
-    for (const makeup of makeups) {
-      for (const gridType of GRIDS) {
+  it.each(BOTH_LOOKS.flatMap((look) => GRIDS.map((gridType) => [look, gridType] as const)))(
+    'stays within what a table carries whatever is asked for, in %s, on grid %i',
+    (look, gridType) => {
+      const makeups = [...BATTLEFIELD_COMPOSITION_IDS.map((id) => BATTLEFIELD_COMPOSITIONS[id]), EVERYTHING, WILDS];
+      for (const makeup of makeups) {
         for (const seed of [1, 2]) {
           const plan = planFor(makeup, seed, 60, gridType);
           expect(buildBattlefield(plan, LOOKS[look]).blocks.blocks.length).toBeLessThanOrEqual(MAP_MAX_TERRAINS);
         }
       }
     }
-  });
+  );
 
   it.each(BOTH_LOOKS)('leaves a few trees out where there are more of them than a table carries, in %s', (look) => {
     const plan = planFor({ ...EVERYTHING, towns: 1, river: 'none', coast: 'none', harbour: false }, 4, 60);
