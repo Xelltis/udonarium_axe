@@ -176,9 +176,10 @@ export function wayPoint(
   const wavering =
     1 + 0.1 * Math.sin(share * 7.3 - gout.bornAt * 11) + 0.05 * Math.sin(share * 13.1 + gout.bornAt * 6.2);
   const half = (coneWidthAt(cone, along) / 2) * KEEPS_WITHIN * wavering;
-  const rolled = gout.rolls * share;
-  const across = (gout.across * Math.cos(rolled) - gout.up * Math.sin(rolled)) * half;
-  const up = (gout.across * Math.sin(rolled) + gout.up * Math.cos(rolled)) * half * FLATNESS;
+  const cos = Math.cos(gout.rolls * share);
+  const sin = Math.sin(gout.rolls * share);
+  const across = (gout.across * cos - gout.up * sin) * half;
+  const up = (gout.across * sin + gout.up * cos) * half * FLATNESS;
   return {
     x: cone.mouth.x + way.x * along + side.x * across + lift.x * up,
     y: cone.mouth.y + way.y * along + side.y * across + lift.y * up,
@@ -192,10 +193,14 @@ export function wayPoint(
 /**
  * Where a gout is as it breaks, a share of the way through its breaking: sliding round the side of
  * the target it struck and on behind it, thrown back and aside from where it struck, climbing over
- * the target's top, or, spent in the open, drifting on.
+ * the target's top, or, spent in the open, drifting on. `at` is where its flight ends.
  */
-export function breakingPoint(setting: StreamSetting, gout: Gout, share: number): Point {
-  const at = wayPoint(setting, gout, gout.flies);
+export function breakingPoint(
+  setting: StreamSetting,
+  gout: Gout,
+  share: number,
+  at: Point = wayPoint(setting, gout, gout.flies)
+): Point {
   const target = setting.targets[gout.struck];
   const { way } = gout.axis;
   if (!target || gout.end === 'spent') {
@@ -264,8 +269,9 @@ export function goutAt(setting: StreamSetting, gout: Gout, seconds: number): Gou
   }
   const breaking = (since - gout.flies / gout.pace) / gout.endS;
   if (breaking >= 1) return null;
-  const at = breakingPoint(setting, gout, breaking);
-  const next = breakingPoint(setting, gout, Math.min(1, breaking + 0.04));
+  const ended = wayPoint(setting, gout, gout.flies);
+  const at = breakingPoint(setting, gout, breaking, ended);
+  const next = breakingPoint(setting, gout, Math.min(1, breaking + 0.04), ended);
   const reached = gout.flies / cone.ends;
   return {
     ...at,

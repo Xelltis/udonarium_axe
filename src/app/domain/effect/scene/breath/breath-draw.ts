@@ -11,8 +11,8 @@ import { ball, glow, hueOf, type Point, smokePuff } from '@axe/domain/effect/sce
  * body and the heart of a stream are shapes that flow, drawn out the way each gout goes: hard licks
  * for what burns, soft wisps for a fog, a mist or a light. Light is drawn under colour, so what is to
  * show over the body of a stream, its bright heart and its streaks, is colour too, and light is kept
- * for what glows about it. Everything of the stream is held to its own depth, so a piece the stream
- * passes behind hides it.
+ * for what glows about it. Everything of the stream is held to its own depth as it is laid in the
+ * breath, so a piece the stream passes behind hides it.
  */
 
 /** The layers of a stream a gout may be of. */
@@ -44,11 +44,6 @@ const SAND_DEEP = '#3e2a18';
 const SAND_UMBER = '#5c3a1a';
 const PEBBLES = ['#4f3f31', '#7a634b', '#352a21'] as const;
 
-/** A part of the stream: held to its own depth. */
-function deep(mote: EffectMote): EffectMote {
-  return { ...mote, exactDepth: true };
-}
-
 /** A part drawn out from where it is along a way, as far as `long`: rooted where it is and reaching out to its tip. */
 function drawnOut(mote: EffectMote, shape: EffectMote['shape'], heading: Point, long: number): EffectMote {
   const length = Math.hypot(heading.x, heading.y, heading.z) || 1;
@@ -63,6 +58,16 @@ function drawnOut(mote: EffectMote, shape: EffectMote['shape'], heading: Point, 
   };
 }
 
+/** What a shape that flows is drawn in. */
+interface FlowingPaint {
+  readonly color: string;
+  readonly core?: string;
+  readonly alpha: number;
+  readonly blend?: EffectMote['blend'];
+  readonly forward: number;
+  readonly variant: number;
+}
+
 /**
  * A shape that flows, drawn out from its root along a way as far as `long` and as wide as `wide` at
  * its widest, its pattern run down it as far as `flowed`; of one colour, or taken to a core's in its middle.
@@ -74,33 +79,47 @@ export function flowingMote(
   wide: number,
   long: number,
   flowed: number,
-  paint: {
-    readonly color: string;
-    readonly core?: string;
-    readonly alpha: number;
-    readonly blend?: EffectMote['blend'];
-    readonly forward: number;
-    readonly variant: number;
-  }
+  paint: FlowingPaint
 ): EffectMote {
-  const length = Math.hypot(heading.x, heading.y, heading.z) || 1;
+  return flowingAlong(shape, root, unitOf(heading), wide, long, flowed, paint);
+}
+
+/** A shape that flows along a way of length one: see {@link flowingMote}; its tip no lower than `floorZ`. */
+function flowingAlong(
+  shape: EffectMote['shape'],
+  root: Point,
+  way: Point,
+  wide: number,
+  long: number,
+  flowed: number,
+  paint: FlowingPaint,
+  floorZ = Number.NEGATIVE_INFINITY,
+  exactDepth?: boolean
+): EffectMote {
   const reach = Math.max(long, wide);
   return {
-    x: root.x + (heading.x / length) * reach,
-    y: root.y + (heading.y / length) * reach,
-    z: root.z + (heading.z / length) * reach,
+    x: root.x + way.x * reach,
+    y: root.y + way.y * reach,
+    z: Math.max(root.z + way.z * reach, floorZ),
     size: wide,
     color: paint.color,
     core: paint.core,
     alpha: Math.max(0, paint.alpha),
     blend: paint.blend ?? 'color',
     shape,
-    velocity: { x: (heading.x / length) * 100, y: (heading.y / length) * 100, z: (heading.z / length) * 100 },
+    velocity: { x: way.x * 100, y: way.y * 100, z: way.z * 100 },
     trail: (reach - wide) / 100,
     spin: flowed,
     variant: paint.variant,
     forward: paint.forward,
+    exactDepth,
   };
+}
+
+/** A way taken to the length of one; one of no length is left as it is. */
+function unitOf(heading: Point): Point {
+  const length = Math.hypot(heading.x, heading.y, heading.z) || 1;
+  return { x: heading.x / length, y: heading.y / length, z: heading.z / length };
 }
 
 /** A way taken upwards by a share, as what is hot rises off the way it was blown. */
@@ -141,26 +160,23 @@ export const STREAM_PASSES = FIRE_PASSES.length;
  * standing out ringed in its own; `pass` says which sheet. The other layers are drawn whole in the first.
  */
 export function drawGout(brush: StreamBrush, layer: GoutLayer, gout: Gout, state: GoutState, pass = 0): void {
+  const loose = layer !== 'body' && layer !== 'core';
+  if (loose && pass > 0) return;
   const { drawn, look, ramp, cell } = brush;
   const forward = cell * NEARER_CELLS;
-  const dying = state.left < 0.3 ? state.left / 0.3 : 1;
   const size = gout.size * state.grown * (0.45 + 0.55 * Math.min(1, state.left * 1.4));
   const at = { x: state.x, y: state.y, z: Math.max(state.z, brush.floorZ + size * OVER_FLOOR) };
-  const push = (...motes: EffectMote[]) => {
-    for (const mote of motes) drawn.motes.push(deep(mote));
-  };
-  if (layer === 'streak') {
-    if (pass === 0) push(...streakOf(look, ramp, at, gout, state, cell, forward));
+  if (loose) {
+    const parts =
+      layer === 'streak'
+        ? streakOf(look, ramp, at, gout, state, cell, forward)
+        : layer === 'carried'
+          ? carriedOf(brush, at, gout, state, forward)
+          : curlOf(brush, at, size, gout, state, forward);
+    for (const part of parts) drawn.motes.push(part);
     return;
   }
-  if (layer === 'carried') {
-    if (pass === 0) push(...carriedOf(brush, at, gout, state, forward));
-    return;
-  }
-  if (layer === 'curl') {
-    if (pass === 0) push(...curlOf(brush, at, size, gout, state, forward));
-    return;
-  }
+  const dying = state.left < 0.3 ? state.left / 0.3 : 1;
   const hot = layer === 'core';
   const flowed = (brush.seconds - gout.bornAt) * 5 + gout.variant * 7;
   /**
@@ -169,26 +185,18 @@ export function drawGout(brush: StreamBrush, layer: GoutLayer, gout: Gout, state
    */
   const shred = (
     shape: 'lick' | 'wisp',
-    way: Point,
+    heading: Point,
     wide: number,
     long: number,
     paint: { color: string; core?: string; alpha: number; blend?: EffectMote['blend'] }
   ): void => {
-    const length = Math.hypot(way.x, way.y, way.z) || 1;
+    const way = unitOf(heading);
     const reached = Math.min(1, state.along);
     const drawnOut = size * long * (SHRED_LONG_AT_MOUTH - (SHRED_LONG_AT_MOUTH - SHRED_LONG_AT_END) * reached);
     const back = drawnOut * (SHRED_BEHIND_AT_MOUTH + (SHRED_BEHIND_AT_END - SHRED_BEHIND_AT_MOUTH) * reached);
-    const root = {
-      x: at.x - (way.x / length) * back,
-      y: at.y - (way.y / length) * back,
-      z: Math.max(brush.floorZ, at.z - (way.z / length) * back),
-    };
-    const shaped = flowingMote(shape, root, way, size * wide, drawnOut, flowed, {
-      ...paint,
-      forward,
-      variant: gout.variant,
-    });
-    push({ ...shaped, z: Math.max(shaped.z, brush.floorZ) });
+    const root = { x: at.x - way.x * back, y: at.y - way.y * back, z: Math.max(brush.floorZ, at.z - way.z * back) };
+    const painted = { ...paint, forward, variant: gout.variant };
+    drawn.motes.push(flowingAlong(shape, root, way, size * wide, drawnOut, flowed, painted, brush.floorZ, true));
   };
   const far = Math.min(1, state.along);
   switch (look.element) {
@@ -238,7 +246,7 @@ export function drawGout(brush: StreamBrush, layer: GoutLayer, gout: Gout, state
     case 'poison': {
       if (hot) {
         if (pass !== 2) return;
-        push(glow(at, size * 1.6, ramp[3], 0.22 * state.left, forward));
+        drawn.motes.push(glow(at, size * 1.6, ramp[3], 0.22 * state.left, forward));
         shred('lick', state.heading, 0.9, 2.8, {
           color: mixColor(SICKLY, ramp[1], 0.2),
           core: mixColor(SICKLY, '#ffffff', 0.4),
@@ -269,7 +277,7 @@ export function drawGout(brush: StreamBrush, layer: GoutLayer, gout: Gout, state
     case 'thunder':
       if (pass !== 0 || hot) return;
       shred('wisp', state.heading, 1.3, 2.8, { color: hueOf(ramp), core: ramp[3], alpha: 0.3 * state.left });
-      push(glow(at, size * 1.1, ramp[3], 0.28 * state.left, forward));
+      drawn.motes.push(glow(at, size * 1.1, ramp[3], 0.28 * state.left, forward));
       return;
     case 'wind':
       if (pass !== 0 || hot) return;
@@ -329,7 +337,7 @@ export function drawGout(brush: StreamBrush, layer: GoutLayer, gout: Gout, state
     case 'holy':
       if (hot) {
         if (pass !== 2) return;
-        push(glow(at, size * 1.4, ramp[5], 0.1 * state.left, forward));
+        drawn.motes.push(glow(at, size * 1.4, ramp[5], 0.1 * state.left, forward));
         shred('wisp', state.heading, 1, 3, {
           color: ramp[4],
           core: '#ffffff',

@@ -43,6 +43,8 @@ export const MOTE_STEP_S = 1 / 120;
 const SETTLES_BELOW = 30;
 
 interface Stepped {
+  /** How much of its speed the air leaves it each step. */
+  readonly keep: number;
   step: number;
   x: number;
   y: number;
@@ -65,26 +67,15 @@ export function moteAt(mote: ThrownMote, timeS: number): MoteState | null {
   const since = timeS - mote.bornAt;
   if (since < 0 || since >= mote.life) return null;
   const steps = Math.floor(since / MOTE_STEP_S);
-  const kept = lastStepped.get(mote);
-  const state =
-    kept && kept.step <= steps
-      ? kept
-      : {
-          step: 0,
-          x: mote.x,
-          y: mote.y,
-          z: mote.z,
-          vx: mote.vx,
-          vy: mote.vy,
-          vz: mote.vz,
-          landed: false,
-        };
-  const keep = Math.exp(-mote.drag * MOTE_STEP_S);
+  let state = lastStepped.get(mote);
+  if (!state || state.step > steps) {
+    state = asThrown(mote);
+    lastStepped.set(mote, state);
+  }
   while (state.step < steps) {
-    stepOnce(state, mote, keep);
+    stepOnce(state, mote);
     state.step++;
   }
-  lastStepped.set(mote, state);
   const part = since - steps * MOTE_STEP_S;
   return {
     x: state.x + state.vx * part,
@@ -98,7 +89,23 @@ export function moteAt(mote: ThrownMote, timeS: number): MoteState | null {
   };
 }
 
-function stepOnce(state: Stepped, mote: ThrownMote, keep: number): void {
+/** A particle as it leaves its throw, before its first step. */
+function asThrown(mote: ThrownMote): Stepped {
+  return {
+    keep: Math.exp(-mote.drag * MOTE_STEP_S),
+    step: 0,
+    x: mote.x,
+    y: mote.y,
+    z: mote.z,
+    vx: mote.vx,
+    vy: mote.vy,
+    vz: mote.vz,
+    landed: false,
+  };
+}
+
+function stepOnce(state: Stepped, mote: ThrownMote): void {
+  const { keep } = state;
   if (state.landed) {
     // Lying on the floor it slides to a stop.
     state.vx *= keep * keep;
