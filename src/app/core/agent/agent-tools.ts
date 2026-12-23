@@ -127,6 +127,7 @@ const KIND: AgentSchema = {
   description: 'The kind of thing, as describe_kinds names it.',
   minLength: 1,
 };
+const HOW_MUCH: AgentSchema = { type: 'string', enum: ['none', 'few', 'normal', 'many'] };
 const OBJECT_ID: AgentSchema = { type: 'string', description: 'The thing: its id, or its name as this seat sees it.' };
 const FIELDS: AgentSchema = {
   type: 'object',
@@ -910,18 +911,23 @@ export const AGENT_TOOLS: readonly AgentToolDefinition[] = [
     access: 'gm',
     timeoutMs: 180_000,
     description:
-      "Make a map as the map generator panel does, built as a table of its own: a dungeon of rooms and passages or open country, from an atmosphere, a size and a seed (the same seed makes the same map). An atmosphere it does not know is answered with the list of those it does. Everyone is switched to the new table unless switch_to is false. replace_previous takes away the map this seat's AI made last, once the new one is made; where everyone was looking at it, everyone is switched to the new one, switch_to false or not. One map is made at a time: a call while one is being made is refused. Answers the table, the seed and the master's notes on the map (rooms, hazards, what stands where).",
+      "Make a map as the map generator panel does, built as a table of its own: a dungeon of rooms and passages, open country, or a battlefield where towns, woods, hills, water and forts share one board, from an atmosphere, a size and a seed (the same seed makes the same map). An atmosphere it does not know is answered with the list of those it does. Everyone is switched to the new table unless switch_to is false. replace_previous takes away the map this seat's AI made last, once the new one is made; where everyone was looking at it, everyone is switched to the new one, switch_to false or not. One map is made at a time: a call while one is being made is refused. Answers the table, the seed and the master's notes on the map (rooms, hazards, what stands where, and of a battlefield where the two sides start).",
     input: input(
       {
-        kind: { type: 'string', enum: ['dungeon', 'field'] },
+        kind: { type: 'string', enum: ['dungeon', 'field', 'battlefield'] },
         atmosphere: {
           type: 'string',
           description:
-            "The look and kind of place, as the generator names it (stoneDungeon, woodland, village...). Leave out for the panel's first.",
+            'The look and kind of place, as the generator names it (stoneDungeon, woodland, village...); for a battlefield, what it is put together from (town, coast, river, fort, port, lake). Leave out for the one the panel starts on.',
         },
         rooms: { type: 'integer', description: 'For a dungeon: how many rooms.', minimum: 3, maximum: 20 },
         traps: { type: 'integer', description: 'For a dungeon: how many traps.', minimum: 0, maximum: 30 },
-        size: { type: 'integer', description: 'For a field: how many cells across.', minimum: 20, maximum: 60 },
+        size: {
+          type: 'integer',
+          description: 'For a field or a battlefield: how many cells across.',
+          minimum: 20,
+          maximum: 60,
+        },
         density: {
           type: 'integer',
           description: 'For a field: how thickly it is grown or built, 0 to 100.',
@@ -930,11 +936,42 @@ export const AGENT_TOOLS: readonly AgentToolDefinition[] = [
         },
         relief: {
           type: 'integer',
-          description: 'For a field: how high its ground rises, in cells.',
+          description: 'For a field, how high its ground rises, and for a battlefield, its mountains; in cells.',
           minimum: 0,
           maximum: 6,
         },
         season: { type: 'string', enum: ['', 'spring', 'summer', 'autumn', 'winter'] },
+        amounts: {
+          type: 'object',
+          description:
+            'For a battlefield: how much there is of each part, over what its atmosphere has. Leave out what stays as it is.',
+          properties: {
+            towns: { type: 'integer', minimum: 0, maximum: 2 },
+            forts: { type: 'integer', minimum: 0, maximum: 1 },
+            forest: HOW_MUCH,
+            mountain: HOW_MUCH,
+            river: HOW_MUCH,
+            lake: HOW_MUCH,
+            coast: HOW_MUCH,
+            harbour: { type: 'boolean', description: 'Only where there are a town and a coast.' },
+          },
+          additionalProperties: false,
+        },
+        town_style: {
+          type: 'string',
+          enum: ['tiled', 'modern', 'sf'],
+          description: 'For a battlefield: how its towns are built. Leave out for tiled.',
+        },
+        side_zones: {
+          type: 'boolean',
+          description:
+            'For a battlefield: whether where the two sides start is painted on the ground. Leave out for yes.',
+        },
+        slow_ground: {
+          type: 'boolean',
+          description:
+            'For a battlefield: whether woods, hills and water cost more of a move to cross. Leave out for yes.',
+        },
         grid: { type: 'string', enum: ['square', 'hex_vertical', 'hex_horizontal'] },
         seed: { type: 'integer', minimum: 0 },
         name: { type: 'string', description: "The name of the table. Leave out for the atmosphere's.", maxLength: 200 },

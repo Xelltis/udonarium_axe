@@ -1,7 +1,7 @@
 import { bundledModelUrl } from '@axe/domain/tabletop/bundled-model-url';
 
 /** The shelves the bundled models that may be painted onto a map are kept on, in the order offered. */
-export const PLACEABLE_MODEL_GROUPS = ['nature', 'furnishing', 'settlement', 'town'] as const;
+export const PLACEABLE_MODEL_GROUPS = ['nature', 'furnishing', 'settlement', 'town', 'battlefield'] as const;
 
 export type PlaceableModelGroup = (typeof PLACEABLE_MODEL_GROUPS)[number];
 
@@ -238,6 +238,27 @@ const TOWN: readonly Row[] = [
   ['roof_tank', 0.571, 0.58, 0.7, 0.58, true, false],
 ];
 
+/**
+ * What stands on a battlefield, where a cell is half a house. The buildings stand in the way and hide
+ * what is behind them; a grove of one cell, a bridge and a pier are walked onto. The groves of four
+ * cells are left to the generator: a grove is laid a copy to every cell of its block, so one painted
+ * four cells large would have four copies standing through each other.
+ */
+const BATTLEFIELD: readonly Row[] = [
+  ['house_small', 2, 2, 1.9, 2, true, true],
+  ['house_long', 3, 2, 1.9, 3, true, true],
+  ['house_large', 3, 3, 2.4, 3, true, true],
+  ['shop_front', 2, 2, 2, 2, true, true],
+  ['inn_house', 3, 3, 2.8, 3, true, true],
+  ['church_steeple', 3, 3, 3.8, 3, true, true],
+  ['grove_single', 1, 1, 1.3, 1, false, false],
+  ['grove_singleSpring', 1, 1, 1.3, 1, false, false],
+  ['grove_singleAutumn', 1, 1, 1.3, 1, false, false],
+  ['grove_singleWinter', 1, 1, 1.3, 1, false, false],
+  ['bridge_wood', 1, 1, 0.35, 1, false, false],
+  ['pier_wood', 1, 1, 0.3, 1, false, false],
+];
+
 function shelved(group: PlaceableModelGroup, rows: readonly Row[]): PlaceableModel[] {
   return rows.map(([id, wide, deep, tall, size, blocksMove, blocksSight]) => ({
     id,
@@ -255,6 +276,7 @@ export const PLACEABLE_MODELS: readonly PlaceableModel[] = [
   ...shelved('furnishing', FURNISHING),
   ...shelved('settlement', SETTLEMENT),
   ...shelved('town', TOWN),
+  ...shelved('battlefield', BATTLEFIELD),
 ];
 
 const BY_ID = new Map(PLACEABLE_MODELS.map((model) => [model.id, model]));

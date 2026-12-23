@@ -10,12 +10,15 @@ import { becomeGm, closePanels, openPanel, waitAppReady } from './helpers';
  * out by picking, the same whether or not the table is drawn.
  */
 
-/** Generates open country, or a settlement of the mood named, from a fixed seed, and goes to its table. */
-async function generate(page: Page, seed: string, mood?: string) {
+/**
+ * Generates open country, or whatever of the kind named goes by the name picked in its panel, from a fixed seed, and
+ * goes to its table: a settlement by its mood, a battlefield by what it is put together of.
+ */
+async function generate(page: Page, seed: string, picked?: string, kind = 'フィールド') {
   await openPanel(page, 'マップ生成');
   const panel = page.locator('ui-panel').filter({ hasText: 'マップ生成' });
-  await panel.getByRole('button', { name: 'フィールド', exact: true }).click();
-  if (mood) await panel.getByRole('button', { name: mood, exact: true }).click();
+  await panel.getByRole('button', { name: kind, exact: true }).click();
+  if (picked) await panel.getByRole('button', { name: picked, exact: true }).click();
   await panel.locator('#seed').fill(seed);
   await panel.getByRole('button', { name: '生成する' }).click();
   await panel.getByRole('button', { name: 'このテーブルへ移動' }).click({ timeout: 120000 });
@@ -160,18 +163,19 @@ test.describe('pieces on a field just generated', () => {
   });
 });
 
-test.describe('pieces on a village or a fort just generated', () => {
-  for (const { mood, name } of [
-    { mood: '農村', name: 'village' },
-    { mood: '蛮族の砦', name: 'barbarian fort' },
-    { mood: '石造りの砦', name: 'stone fort' },
+test.describe('pieces on a village, a fort or a battlefield just generated', () => {
+  for (const { picked, kind, name } of [
+    { picked: '農村', name: 'village' },
+    { picked: '蛮族の砦', name: 'barbarian fort' },
+    { picked: '石造りの砦', name: 'stone fort' },
+    { picked: '町・森・海岸', kind: '戦場', name: 'battlefield of a town, a wood and a shore' },
   ]) {
     test(`are moved on again and again in a ${name}`, async ({ page }) => {
       test.setTimeout(240000);
       await waitAppReady(page);
       await becomeGm(page);
       await closePanels(page);
-      await generate(page, '20261106', mood);
+      await generate(page, '20261106', picked, kind);
       const viewport = page.viewportSize()!;
       let chosen: string | null = null;
       let nearest = Infinity;

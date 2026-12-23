@@ -4,14 +4,19 @@ import { PartyService } from '@axe/application/party/party.service';
 import { RolePermissionService } from '@axe/application/permission/role-permission.service';
 import { DUNGEON_GRID_SIZE } from '@axe/application/tabletop/dungeon-build.service';
 import { MapGenerationService } from '@axe/application/tabletop/map-generation/map-generation.service';
+import type { MapKind } from '@axe/application/tabletop/map-generation/map-settings';
 import { ImageStorage } from '@axe/core/storage/image-storage';
 import { STORAGE_KEYS } from '@axe/core/storage/storage-keys';
 import { ObjectStore } from '@axe/core/sync/object-store';
 import { GameCharacter } from '@axe/domain/character/game-character';
+import { BATTLEFIELD_SIDE_COLORS } from '@axe/domain/tabletop/battlefield/battlefield-blocks';
+import type { BattlefieldPlan } from '@axe/domain/tabletop/battlefield/battlefield-plan';
 import { atmosphereById } from '@axe/domain/tabletop/dungeon/dungeon-atmosphere';
 import { GameTable } from '@axe/domain/tabletop/game-table';
+import { GridType } from '@axe/domain/tabletop/grid-type';
 import { GROUND_HEIGHT_STEP } from '@axe/domain/tabletop/ground/ground-chunk-data';
 import { groundFieldOn } from '@axe/domain/tabletop/ground/ground-field';
+import type { MapBlocks } from '@axe/domain/tabletop/map-blocks';
 import { TableSelecter } from '@axe/domain/tabletop/table-selecter';
 import { DungeonGeneratorComponent } from '@axe/features/dungeon-generator/dungeon-generator.component';
 import { exportSceneToBlob } from '@axe/infrastructure/map-editor/export-image';
@@ -32,9 +37,10 @@ type Panel = DungeonGeneratorComponent & {
   syncCount(): number;
   lightCount(): number;
   paintCount(): number;
-  kind(): 'dungeon' | 'field';
+  kind(): MapKind;
   field(): boolean;
-  chooseKind(kind: 'dungeon' | 'field'): void;
+  battlefieldPlan(): BattlefieldPlan;
+  chooseKind(kind: MapKind): void;
   chooseFieldAtmosphere(id: string): void;
   fieldPlan(): {
     blocks: { blocks: { thing?: string; model?: string; skin?: { side: { kind: string; id?: string } } }[] };
@@ -46,7 +52,7 @@ type Panel = DungeonGeneratorComponent & {
   fieldRaises(): boolean;
   boardSize(): string;
   tooMany(): boolean;
-  preview(): { viewBox: string; rects: unknown[] };
+  preview(): { viewBox: string; rects: { fill: string }[]; marks?: unknown[] };
   builtTable(): GameTable | null;
   summary(): string;
   canEdit: boolean;
@@ -55,6 +61,8 @@ type Panel = DungeonGeneratorComponent & {
   setWall(material: { kind: 'texture'; id: string }): void;
   setFloor(material: { kind: 'texture'; id: string }): void;
   models: { (): boolean; set(value: boolean): void };
+  gridType: { (): GridType; set(value: GridType): void };
+  blocks(): MapBlocks;
   resetMaterials(): void;
   chooseAtmosphere(id: string): void;
   reroll(): void;
@@ -576,6 +584,128 @@ describe('DungeonGeneratorComponent', () => {
 
       expect(component.field()).toBe(false);
     });
+  });
+
+  describe('a battlefield', () => {
+    const root = () => fixture.nativeElement as HTMLElement;
+    const find = (id: string) => root().querySelector<HTMLElement>(`[data-testid="${id}"]`);
+    const press = (id: string) => {
+      find(id)!.click();
+      fixture.detectChanges();
+    };
+    const pressAmount = (part: string, word: string) => {
+      find(`amount-${part}`)!.querySelector<HTMLElement>(`[data-amount="${word}"]`)!.click();
+      fixture.detectChanges();
+    };
+    const zonesShown = () =>
+      component.preview().rects.filter(({ fill }) => Object.values(BATTLEFIELD_SIDE_COLORS).includes(fill)).length;
+
+    beforeEach(() => {
+      component.seed.set(7);
+      component.fieldSize.set(20);
+      fixture.detectChanges();
+      press('map-kind-battlefield');
+    });
+
+    it('is asked for by what it is made up of, with no atmosphere, no materials and nothing of a dungeon to choose', () => {
+      expect(find('composition-coast')?.getAttribute('aria-pressed')).toBe('true');
+      expect(find('amount-forest')).not.toBeNull();
+      expect(root().querySelector('[data-testid^="atmosphere-"]')).toBeNull();
+      expect(root().querySelector('dungeon-material-picker')).toBeNull();
+      const others = ['#field-density', '#room-count', '#wall-height', '#light-motion', '[name="fog-enabled"]'];
+      for (const other of others) expect(root().querySelector(other)).toBeNull();
+      expect(root().querySelector('#field-size')).not.toBeNull();
+
+      press('map-kind-field');
+
+      expect(find('composition-coast')).toBeNull();
+      expect(find('battlefield-key')).toBeNull();
+      expect(find('atmosphere-woodland')).not.toBeNull();
+      expect(root().querySelectorAll('dungeon-material-picker').length).toBe(2);
+      expect(find('side-zones')).toBeNull();
+    });
+
+    it('is laid again as another board or another amount is chosen', () => {
+      const before = [...component.battlefieldPlan().ground];
+      press('composition-lake');
+
+      expect(component.battlefieldPlan().towns).toEqual([]);
+      expect([...component.battlefieldPlan().ground]).not.toEqual(before);
+      expect(root().querySelector('[data-ground="lake"]')).not.toBeNull();
+
+      pressAmount('lake', 'none');
+
+      expect(root().querySelector('[data-ground="lake"]')).toBeNull();
+      expect(component.nameFor()).toBe('戦場');
+    });
+
+    it('shows its plan with its marks, its size and the key to its grounds', () => {
+      const svg = root().querySelector('svg')!;
+
+      expect(component.boardSize()).toBe('20 x 15');
+      expect(svg.querySelectorAll('rect').length).toBe(component.preview().rects.length);
+      expect(svg.querySelectorAll('path').length).toBe(component.preview().marks!.length);
+      expect(svg.querySelector('rect[fill-opacity="0.8"]')).not.toBeNull();
+      expect(root().querySelectorAll('[data-testid="battlefield-key"] li').length).toBeGreaterThan(4);
+    });
+
+    it('paints where the sides come up and charges for slow ground until told not to', () => {
+      const slows = () => component.blocks().slows?.length ?? 0;
+      const forestCost = () => root().querySelector('[data-ground="forest"]')!.textContent;
+      const tints = () => component.blocks().tints!.length;
+      expect([zonesShown() > 0, tints() > 0, slows() > 0]).toEqual([true, true, true]);
+      expect(forestCost()).toContain('＋1');
+
+      press('side-zones');
+      press('slow-ground');
+
+      expect([zonesShown(), tints(), slows()]).toEqual([0, 0, 0]);
+      expect(find('battlefield-zone-ally')).toBeNull();
+      expect(forestCost()).toContain('そのまま');
+    });
+
+    it('asks how high its mountains are only where it has any, and the season with models or without', () => {
+      expect(find('field-relief')).toBeNull();
+
+      pressAmount('mountain', 'many');
+      expect(find('field-relief')).not.toBeNull();
+      expect(Math.max(...component.battlefieldPlan().levels)).toBeGreaterThan(1);
+      component.setFieldRelief(0);
+      expect(Math.max(...component.battlefieldPlan().levels)).toBe(component.battlefieldPlan().land);
+
+      press('field-models');
+      press('field-season-winter');
+      expect(component.battlefieldPlan().request.season).toBe('winter');
+      expect(component.blocks().tints!.length).toBeGreaterThan(2);
+    });
+
+    it.each([GridType.SQUARE, GridType.HEX_VERTICAL])(
+      'builds a table with its terrain, its ground raised and dug, and its notes, on grid %s',
+      async (gridType) => {
+        stubPainting(exportScene);
+        component.gridType.set(gridType);
+        component.fogEnabled.set(true);
+        pressAmount('mountain', 'normal');
+
+        await component.generate();
+
+        const table = component.builtTable()!;
+        expect(table.gridType).toBe(gridType);
+        expect(`${table.width} x ${table.height}`).toBe(component.boardSize());
+        expect(table.terrains.length).toBe(component.terrainCount());
+        expect(table.terrains.some(({ name }) => name === '家')).toBe(true);
+        expect(table.imageIdentifier).toBe(PAINTED);
+        expect(table.fogEnabled).toBe(false);
+        expect(table.skyKind).toBe('clock');
+        const heights = groundFieldOn(table)!
+          .readChunks()
+          .flatMap((chunk) => [...chunk.heights]);
+        expect(Math.max(...heights)).toBeGreaterThan(0);
+        expect(Math.min(...heights)).toBeLessThan(0);
+        expect(component.summary()).toContain(`${table.width}x${table.height}`);
+        expect(component.summary()).toContain('出撃位置');
+      }
+    );
   });
 
   it('throws the last one away when it rolls again', async () => {

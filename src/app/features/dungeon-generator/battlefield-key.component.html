@@ -1,0 +1,49 @@
+<div class="flex flex-col gap-1.5 text-[0.75rem]" data-testid="battlefield-key">
+  <div class="text-ui-text flex flex-wrap gap-x-3 gap-y-0.5" data-testid="battlefield-counts">
+    <span>{{ 'feature.tabletop.dungeonGenerator.battlefield.houses' | transloco }} {{ numbers().houses }}</span>
+    <span>{{ 'feature.tabletop.dungeonGenerator.battlefield.bridges' | transloco }} {{ numbers().bridges }}</span>
+    @if (numbers().piers > 0) {
+      <span>{{ 'feature.tabletop.dungeonGenerator.battlefield.piers' | transloco }} {{ numbers().piers }}</span>
+    }
+    @if (zones().length > 0) {
+      <span class="flex flex-wrap items-center gap-x-1.5">
+        {{ 'feature.tabletop.dungeonGenerator.battlefield.zones' | transloco }}
+        @for (zone of zones(); track zone.side) {
+          <span class="inline-flex items-center gap-1" [attr.data-testid]="'battlefield-zone-' + zone.side">
+            <span class="size-3" [style.background-color]="zone.color" aria-hidden="true"></span>
+            {{ 'feature.tabletop.dungeonGenerator.battlefield.side.' + zone.side | transloco }}
+            {{ 'feature.tabletop.dungeonGenerator.battlefield.cells' | transloco: { count: zone.cells } }}
+          </span>
+        }
+      </span>
+    }
+  </div>
+  <ul class="m-0 grid list-none grid-cols-[repeat(auto-fill,minmax(10.5rem,1fr))] gap-x-4 gap-y-0.5 p-0">
+    @for (row of grounds(); track row.ground) {
+      <li class="flex min-w-0 items-center gap-1.5" [attr.data-ground]="row.ground">
+        <span class="flex shrink-0" aria-hidden="true">
+          @for (color of row.colors; track color) {
+            <span class="size-3" [style.background-color]="color"></span>
+          }
+        </span>
+        <span class="text-ui-text min-w-0 flex-1 truncate">{{
+          'feature.tabletop.dungeonGenerator.battlefield.ground.' + row.ground | transloco
+        }}</span>
+        <span class="text-ui-muted shrink-0 tabular-nums">{{ row.percent }}</span>
+        <span
+          class="w-13 shrink-0 text-right"
+          [class.text-ui-muted]="!row.barred && row.extraCost === 0"
+          [class.font-semibold]="row.barred || row.extraCost > 0"
+        >
+          @if (row.barred) {
+            {{ 'feature.tabletop.dungeonGenerator.battlefield.barred' | transloco }}
+          } @else if (row.extraCost > 0) {
+            {{ 'feature.tabletop.dungeonGenerator.battlefield.cost' | transloco: { cost: row.extraCost } }}
+          } @else {
+            {{ 'feature.tabletop.dungeonGenerator.battlefield.free' | transloco }}
+          }
+        </span>
+      </li>
+    }
+  </ul>
+</div>

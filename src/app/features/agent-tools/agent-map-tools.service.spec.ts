@@ -4,9 +4,27 @@ import {
   type GeneratedMap,
   MapGenerationService,
 } from '@axe/application/tabletop/map-generation/map-generation.service';
-import type { MapSettings } from '@axe/application/tabletop/map-generation/map-settings';
+import {
+  DEFAULT_MAP_SETTINGS,
+  MAP_KINDS,
+  type MapSettings,
+} from '@axe/application/tabletop/map-generation/map-settings';
+import {
+  type AgentObjectSchema,
+  type AgentSchema,
+  type AgentStringSchema,
+  checkAgentInput,
+} from '@axe/core/agent/agent-schema';
+import { agentToolOf } from '@axe/core/agent/agent-tools';
 import { selectGameTable$ } from '@axe/core/event/domain-events';
 import type { Party } from '@axe/domain/party/party';
+import { BATTLEFIELD_TOWN_STYLE_IDS } from '@axe/domain/tabletop/battlefield/battlefield-ground';
+import {
+  BATTLEFIELD_AMOUNTS,
+  BATTLEFIELD_COMPOSITION_IDS,
+  BATTLEFIELD_COMPOSITIONS,
+} from '@axe/domain/tabletop/battlefield/battlefield-request';
+import { FIELD_SEASONS } from '@axe/domain/tabletop/field/field-models';
 import type { GameTable } from '@axe/domain/tabletop/game-table';
 import { GridType } from '@axe/domain/tabletop/grid-type';
 import { AgentMapTools } from '@axe/features/agent-tools/agent-map-tools.service';
@@ -62,6 +80,67 @@ describe('AgentMapTools', () => {
     await expect(call({ kind: 'dungeon', atmosphere: 'village' })).rejects.toThrow(/stoneDungeon/);
     await expect(call({ kind: 'field', season: 'monsoon' })).rejects.toThrow(/spring, summer, autumn, winter/);
     expect(build).not.toHaveBeenCalled();
+  });
+
+  it('makes a battlefield of what its atmosphere names, with the amounts given laid over it', async () => {
+    await call({
+      kind: 'battlefield',
+      atmosphere: 'port',
+      amounts: { mountain: 'few', forts: 1 },
+      town_style: 'modern',
+      side_zones: false,
+      slow_ground: false,
+      season: 'winter',
+      relief: 3,
+      size: 30,
+    });
+    await call({ kind: 'battlefield' });
+
+    const [asked, plain] = build.mock.calls.map((args: unknown[]) => args[0] as MapSettings);
+    expect(asked).toMatchObject({
+      kind: 'battlefield',
+      makeup: { ...BATTLEFIELD_COMPOSITIONS.port, mountain: 'few', forts: 1 },
+      townStyle: 'modern',
+      sideZones: false,
+      slowGround: false,
+      fieldSeason: 'winter',
+      fieldRelief: 3,
+      fieldSize: 30,
+    });
+    const { makeup, townStyle, sideZones, slowGround } = DEFAULT_MAP_SETTINGS;
+    expect(plain).toMatchObject({ kind: 'battlefield', makeup, townStyle, sideZones, slowGround });
+  });
+
+  it('answers a battlefield it has no name or no towns for with those it has', async () => {
+    await expect(call({ kind: 'battlefield', atmosphere: 'woodland' })).rejects.toThrow(
+      new RegExp(BATTLEFIELD_COMPOSITION_IDS.join(', '))
+    );
+    await expect(call({ kind: 'battlefield', town_style: 'thatched' })).rejects.toThrow(
+      new RegExp(BATTLEFIELD_TOWN_STYLE_IDS.join(', '))
+    );
+    expect(build).not.toHaveBeenCalled();
+  });
+
+  it('is described to the AI with every kind, amount, season and style of town there is, and no other', () => {
+    const { input } = agentToolOf('generate_map')!;
+    const enumOf = (schema: AgentSchema) => (schema as AgentStringSchema).enum;
+    const { harbour, towns, forts, ...country } = (input.properties['amounts'] as AgentObjectSchema).properties;
+
+    expect(enumOf(input.properties['kind'])).toEqual(MAP_KINDS);
+    expect(enumOf(input.properties['season'])).toEqual(FIELD_SEASONS);
+    expect(enumOf(input.properties['town_style'])).toEqual(BATTLEFIELD_TOWN_STYLE_IDS);
+    for (const schema of Object.values(country)) expect(enumOf(schema)).toEqual(BATTLEFIELD_AMOUNTS);
+    expect(Object.keys({ harbour, towns, forts, ...country }).sort()).toEqual(
+      Object.keys(BATTLEFIELD_COMPOSITIONS.town).sort()
+    );
+    const given = (amounts: unknown) => checkAgentInput(input, { kind: 'battlefield', amounts });
+    expect(given({ towns: 2, forts: 1, harbour: true, lake: 'many' })).toEqual([]);
+    expect(given({ towns: 3 })).toHaveLength(1);
+    expect(given({ forts: 2 })).toHaveLength(1);
+    expect(given({ desert: 'many' })).toHaveLength(1);
+    for (const id of BATTLEFIELD_COMPOSITION_IDS) {
+      expect((input.properties['atmosphere'] as AgentStringSchema).description).toContain(id);
+    }
   });
 
   it("takes away only the map this seat's AI made last, and switches to the new one unless told not to", async () => {

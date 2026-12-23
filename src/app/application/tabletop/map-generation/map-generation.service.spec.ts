@@ -1,23 +1,34 @@
 import { TestBed } from '@angular/core/testing';
+import { SCENE_IMAGE_EXPORTER } from '@axe/application/file/scene-image-exporter';
 import { PartyService } from '@axe/application/party/party.service';
 import { DungeonBuildService } from '@axe/application/tabletop/dungeon-build.service';
 import { MapGenerationService } from '@axe/application/tabletop/map-generation/map-generation.service';
-import { DEFAULT_MAP_SETTINGS, mapPlanOf } from '@axe/application/tabletop/map-generation/map-settings';
+import {
+  DEFAULT_MAP_SETTINGS,
+  mapFloorOf,
+  mapPlanOf,
+  mapWallOf,
+} from '@axe/application/tabletop/map-generation/map-settings';
 import { selectGameTable$ } from '@axe/core/event/domain-events';
 import { ImageStorage } from '@axe/core/storage/image-storage';
 import { ObjectStore } from '@axe/core/sync/object-store';
 import { GameCharacter } from '@axe/domain/character/game-character';
+import type { CellLayer, MapScene } from '@axe/domain/map-editor/scene';
 import { PeerCursor } from '@axe/domain/peer/peer-cursor';
 import { PeerRole } from '@axe/domain/peer/peer-role';
+import { BATTLEFIELD_SIDE_COLORS } from '@axe/domain/tabletop/battlefield/battlefield-blocks';
+import { BATTLEFIELD_COMPOSITIONS } from '@axe/domain/tabletop/battlefield/battlefield-request';
 import { CONCEALED_LOCATION } from '@axe/domain/tabletop/board-switch/concealed-place';
 import { GameTable } from '@axe/domain/tabletop/game-table';
 import { TableSelecter } from '@axe/domain/tabletop/table-selecter';
+import type { exportSceneToBlob } from '@axe/infrastructure/map-editor/export-image';
 import { TEST_PROVIDERS } from '@axe/testing/test-providers';
 
 describe('MapGenerationService', () => {
   let maps: MapGenerationService;
   let deleted: ReturnType<typeof vi.spyOn>;
   let standing: GameTable;
+  const exportScene = vi.fn<typeof exportSceneToBlob>();
 
   /** A table in the room, wearing a floor picture. */
   function table(floor = ''): GameTable {
@@ -33,7 +44,10 @@ describe('MapGenerationService', () => {
   }
 
   beforeEach(() => {
-    TestBed.configureTestingModule({ providers: [...TEST_PROVIDERS] });
+    exportScene.mockReset().mockRejectedValue(new Error('nothing to draw on'));
+    TestBed.configureTestingModule({
+      providers: [...TEST_PROVIDERS, { provide: SCENE_IMAGE_EXPORTER, useValue: exportScene }],
+    });
     PeerCursor.createMyCursor();
     PeerCursor.myCursor.role = PeerRole.GameMaster;
     maps = TestBed.inject(MapGenerationService);
@@ -44,6 +58,7 @@ describe('MapGenerationService', () => {
   afterEach(() => {
     PeerCursor.myCursor = null!;
     for (const object of ObjectStore.instance.getObjects()) ObjectStore.instance.remove(object);
+    vi.restoreAllMocks();
   });
 
   it('takes a map away as any table is taken away, with its painted floor where nothing else uses it', () => {
@@ -134,6 +149,78 @@ describe('MapGenerationService', () => {
     await maps.build({ ...DEFAULT_MAP_SETTINGS, atmosphere: 'crypt', seed: 1 }, options);
 
     expect(build.mock.calls.map((call) => call[3].skyKind)).toEqual(['dark', '']);
+  });
+
+  describe('a battlefield', () => {
+    const settings = { ...DEFAULT_MAP_SETTINGS, kind: 'battlefield', fieldSize: 20, seed: 3 } as const;
+    const options = { name: '国境の町', fogEnabled: false, musterParty: '', lightMotion: '' } as const;
+
+    it('is called what it is made up of, and by its kind where it is none of the named ones', () => {
+      const { fort } = BATTLEFIELD_COMPOSITIONS;
+
+      expect(maps.nameOf(settings)).toBe('町・森・海岸');
+      expect(maps.nameOf({ ...settings, makeup: fort })).toBe('山あいの砦');
+      expect(maps.nameOf({ ...settings, makeup: { ...fort, river: 'few' } })).toBe('戦場');
+      expect(maps.nameOf(settings, ' 国境の町 ')).toBe('国境の町');
+    });
+
+    it('is built under the sky that turns with the clock, with nobody walked in and notes to match', async () => {
+      const heroes = TestBed.inject(PartyService).create('英雄');
+      const hero = GameCharacter.create('花子', 1, '');
+      hero.partyIdentifier = heroes.identifier;
+      vi.spyOn(maps as unknown as { paintFloor: () => Promise<string> }, 'paintFloor').mockResolvedValue('painted');
+      const build = vi
+        .spyOn(TestBed.inject(DungeonBuildService), 'build')
+        .mockResolvedValue({ table: standing, terrainCount: 0, summary: '' });
+
+      await maps.build(settings, { ...options, musterParty: heroes.identifier });
+
+      const [layout, , blocks, asked] = build.mock.calls[0];
+      expect(layout).toMatchObject({ width: 20, height: 15 });
+      expect(asked).toMatchObject({ name: '国境の町', skyKind: 'clock', muster: [] });
+      expect(asked.ground).not.toBeNull();
+      expect(blocks.slows?.length).toBeGreaterThan(0);
+      expect(blocks.ambiences.length).toBeGreaterThan(0);
+      expect(asked.summary).toMatch(/国境の町 \/ .* 3 \/ 20x15/);
+      expect(asked.summary).toContain('出撃位置: 味方 12マス');
+    });
+
+    it('is painted with where the sides come up, over what the season lays on it', async () => {
+      vi.spyOn(TestBed.inject(DungeonBuildService), 'build').mockResolvedValue({
+        table: standing,
+        terrainCount: 0,
+        summary: '',
+      });
+      vi.spyOn(ImageStorage.instance, 'addAsync').mockResolvedValue(null);
+      const scenes: MapScene[] = [];
+      exportScene.mockImplementation(async (scene) => {
+        scenes.push(scene);
+        return new Blob(['floor']);
+      });
+      const tints = () => scenes.at(-1)!.layers.filter((layer) => layer.name === 'tint') as CellLayer[];
+      const colors = () => tints().map(({ cells }) => (Object.values(cells)[0] as { color: string }).color);
+
+      await maps.build(settings, options);
+      expect(colors()).toEqual(Object.values(BATTLEFIELD_SIDE_COLORS));
+      expect(tints().map(({ cells }) => Object.keys(cells).length)).toEqual([12, 12]);
+
+      await maps.build({ ...settings, sideZones: false }, options);
+      expect(tints()).toEqual([]);
+
+      await maps.build({ ...settings, fieldSeason: 'winter' }, options);
+      expect(colors().slice(-2)).toEqual(Object.values(BATTLEFIELD_SIDE_COLORS));
+      expect(colors().length).toBeGreaterThan(2);
+    });
+
+    it('stands and paints what each of its grounds is, whatever materials are chosen for the other kinds', () => {
+      const chosen = { kind: 'texture', id: 'wall_metal' } as const;
+      const asIs = mapPlanOf(settings);
+
+      expect(mapPlanOf({ ...settings, wall: chosen, floor: chosen })).toEqual(asIs);
+      expect(mapWallOf({ ...settings, wall: chosen })).toEqual(mapWallOf(settings));
+      expect(mapFloorOf({ ...settings, floor: chosen })).toEqual(mapFloorOf(settings));
+      expect(mapPlanOf({ ...settings, slowGround: false }).blocks.slows).toBeUndefined();
+    });
   });
 
   it('builds the walls of a cathedral out of its kit until a wall is chosen for them', () => {

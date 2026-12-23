@@ -62,7 +62,7 @@
 ## 同梱のモデル
 
 - **コマのモデル** — `BUNDLED_PIECE_MODELS`（`core/storage/bundled-models`）の9体（archer・dragon・goblin・golem・knight・orc・thief・warrior・wizard）は、各席が自分のページの隣（`assets/models/pieces/`）から読む（`BundledModelsService`、`application/tabletop/bundled-models.service`）。ピアと交換せず、部屋のサーバーにも上げず（`ModelStorage`の`keptHome`）、部屋の保存にも入れない。読んだバイトのSHA-256が識別子と違えば取り込まない。読めなかったモデルは30秒（`BUNDLED_MODEL_RETRY_MS`）たってから読み直す。見本の部屋のコマ（魔法使い・ドラゴンなど）がこれで描かれる（`application/tabletop/tabletop-default-setup`）
-- **地形のモデル** — 自然・家具と扉・村と砦・町のモデル（`assets/models/nature`・`props`・`settlement`・`town`）は、マップエディターとマップ生成が使うときに部屋のモデルへ読み込む（`BundledModelIntakeService`、`application/tabletop/bundled-model-intake.service`）。読み込んだあとは、ほかのモデルと同じく交換し、保存する。`BUNDLED_MAP_MODELS`は名前ごとに、いま同梱しているファイルのハッシュと、前に同梱していたファイルのハッシュを並べて持つ。前に同梱していたファイルを持つ保存済みの部屋でも、そのモデルを同梱物と見分ける（`isBundledMapModel`）
+- **地形のモデル** — 自然・家具と扉・村と砦・町・戦場のモデル（`assets/models/nature`・`props`・`settlement`・`town`・`battlefield`）は、マップエディターとマップ生成が使うときに部屋のモデルへ読み込む（`BundledModelIntakeService`、`application/tabletop/bundled-model-intake.service`）。読み込んだあとは、ほかのモデルと同じく交換し、保存する。`BUNDLED_MAP_MODELS`は名前ごとに、いま同梱しているファイルのハッシュと、前に同梱していたファイルのハッシュを並べて持つ。前に同梱していたファイルを持つ保存済みの部屋でも、そのモデルを同梱物と見分ける（`isBundledMapModel`）
 - **部屋から消せない** — 同梱のモデルは、コマ用も地形用もアプリのもので、部屋から削除できない（`isAppModel`、`application/file/asset-removal.service`）
 - **使う所** — マップ生成は、3Dモデルで置く設定のとき木・岩・家具・建物・村と砦の壁をモデルで描き（[マップ生成](map-generator.md#フィールド)）、マップエディターの[3Dオブジェクト塗り](map-editor.md#機能塗りマップエディター)が同梱の`PLACEABLE_MODELS`（`domain/tabletop/placeable-models`）と部屋のモデルを塗ったマスに並べる
 

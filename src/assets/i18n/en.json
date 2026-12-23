@@ -3966,6 +3966,12 @@
           "streetTree": "Street tree",
           "giantTree": "Giant tree",
           "building": "Building",
+          "house": "House",
+          "shop": "Shop",
+          "inn": "Inn",
+          "church": "Church",
+          "bridge": "Bridge",
+          "jetty": "Pier",
           "roofUnit": "Rooftop unit",
           "counter": "Counter",
           "stool": "Stool",
@@ -4192,8 +4198,88 @@
           "door_saloon": "Saloon doors"
         },
         "kind": {
+          "battlefield": "Battlefield",
           "dungeon": "Dungeon",
           "field": "Field"
+        },
+        "battlefield": {
+          "props": {
+            "composition": "Made up of",
+            "amounts": "How much of each",
+            "townStyle": "Towns",
+            "models": "Stand trees, rocks, houses and bridges as 3D models (seen on a 3D table)",
+            "zones": "Paint the starting areas",
+            "costs": "Make slow ground cost more to cross",
+            "relief": "Mountain height (cells)"
+          },
+          "composition": {
+            "town": "All town",
+            "coast": "Town, woods, coast",
+            "river": "Plain and river",
+            "fort": "Mountain fort",
+            "port": "Harbour town",
+            "lake": "Woods and lake",
+            "own": "Your own"
+          },
+          "part": {
+            "towns": "Towns",
+            "forest": "Woods",
+            "mountain": "Hills",
+            "river": "Rivers",
+            "lake": "Lake",
+            "coast": "Coast",
+            "harbour": "Harbour",
+            "forts": "Fort"
+          },
+          "amount": {
+            "none": "None",
+            "few": "Some",
+            "normal": "Normal",
+            "many": "Lots",
+            "onePlace": "One",
+            "twoPlaces": "Two",
+            "oneFort": "One",
+            "some": "Yes"
+          },
+          "harbourNote": "A harbour needs a town and a coast",
+          "townStyle": {
+            "tiled": "Tiled roofs",
+            "modern": "City",
+            "sf": "Sci-fi"
+          },
+          "ground": {
+            "plain": "Plain",
+            "road": "Road",
+            "street": "Street",
+            "plaza": "Square",
+            "court": "Courtyard",
+            "gate": "Gate",
+            "bridge": "Bridge",
+            "pier": "Pier",
+            "sand": "Beach",
+            "forest": "Woods",
+            "hill": "Hill",
+            "mountain": "Mountain",
+            "peak": "Peak",
+            "shallows": "Shallows",
+            "river": "River",
+            "lake": "Lake",
+            "sea": "Sea",
+            "house": "Buildings",
+            "rampart": "Walls, towers"
+          },
+          "houses": "Buildings",
+          "bridges": "Bridges",
+          "piers": "Piers",
+          "zones": "Starting areas",
+          "side": {
+            "ally": "Allies",
+            "enemy": "Enemies"
+          },
+          "cells": "{{count}} cells",
+          "cost": "+{{cost}}",
+          "free": "No cost",
+          "barred": "No entry"
         },
         "field": {
           "woodland": "Woodland",
@@ -4223,7 +4309,7 @@
           "bush": "Bushes",
           "boulder": "Boulders",
           "outcrop": "Outcrops",
-          "hill": "Hills",
+          "hill": "Hill",
           "cactus": "Cacti",
           "junk": "Junk heaps",
           "streetTree": "Street trees",
@@ -6475,6 +6561,7 @@
         "group_furnishing": "Furniture",
         "group_settlement": "Village and fort",
         "group_town": "Town",
+        "group_battlefield": "Battlefield",
         "group_room": "Models in this room",
         "arrangement_scatter": "Scatter",
         "arrangement_cell": "One per cell",
@@ -6645,6 +6732,18 @@
         "model_sign_smithy": "Sign (smithy)",
         "model_sign_bakery": "Sign (bakery)",
         "model_sign_shop": "Sign (general store)",
+        "model_house_small": "Small house (2×2)",
+        "model_house_long": "Long house (3×2)",
+        "model_house_large": "Large house (3×3)",
+        "model_shop_front": "Shop (2×2)",
+        "model_inn_house": "Inn (3×3)",
+        "model_church_steeple": "Church (3×3)",
+        "model_grove_single": "Grove",
+        "model_grove_singleSpring": "Grove (spring)",
+        "model_grove_singleAutumn": "Grove (autumn)",
+        "model_grove_singleWinter": "Grove (winter)",
+        "model_bridge_wood": "Wooden bridge",
+        "model_pier_wood": "Pier",
         "model_roof_plant": "Rooftop plant",
         "model_roof_tank": "Rooftop tank"
       }

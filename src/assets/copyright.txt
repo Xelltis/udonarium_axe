@@ -264,6 +264,21 @@ Comment: 町の建物を組む部品（1マス幅・1階分の外壁、1マス�
  ライセンスのページ https://docs.ambientcg.com/license/ が、ambientCGのすべての素材を
  CC0 1.0 Universalで提供すると示す。
 
+Files: models/battlefield/*
+Copyright: 2026 SavageChieftain / Xelltis（形・石積みの目地・窓と看板の絵・桜の花・枝に積もった雪の絵）
+ ambientCG (ambientcg.com)（板・漆喰・岩・葉の写真）
+License: MIT and CC0-1.0
+Comment: 戦場の3Dモデル。瓦屋根の家3種・店・宿屋・鐘楼のある教会、1マスと4マスの木立（年中・春・秋・冬）、
+ 木の橋と桟橋の1マス分。角を丸めた箱・柱・板・瓦を1枚ずつ組んだもので、形は本プロジェクトで
+ 作成した（MIT）。木・漆喰・石の絵は、ambientCGの素材の色の画像（1K-JPG）を縮めて色を寄せた
+ もの（CC0）。Planks021・Concrete042A・Rock048から。石積みは石の形に切り分けて目地を描き足した。
+ 木立の葉は、models/nature/の木と茂みの絵の小枝を切り出して並べ直したもので、LeafSet008・LeafSet012・
+ LeafSet014・LeafSet016・LeafSet019・LeafSet028から（CC0）。桜の花、針葉樹の枝に積もった雪、菱形の窓、
+ 教会の色ガラス、店と宿屋の看板の絵記号は、本プロジェクトで描いた（MIT）。瓦と幹は絵を使わず、
+ 色だけで塗った。実在の文字・商標・紋章は描いていない。
+ ライセンスのページ https://docs.ambientcg.com/license/ が、ambientCGのすべての素材を
+ CC0 1.0 Universalで提供すると示す。
+
 Files: models/chohan/*
 Copyright: 2026 SavageChieftain / Xelltis（形・サイコロの目・賭け札と硬貨とチップの面・畳の縁・障子と行灯の格子・
  壁の模様・星空・画面・提灯・紅白の幕・うちわの絵）
@@ -304,7 +319,8 @@ Files: images/model-pictures/*
 Copyright: 2026 SavageChieftain / Xelltis（形）
  ambientCG (ambientcg.com)（樹皮・葉・岩・板・金属・革・布・漆喰・コンクリートの写真）
 License: MIT and CC0-1.0
-Comment: models/nature/・models/props/・models/settlement/・models/town/の同じ名前のモデルを、
+Comment: models/nature/・models/props/・models/settlement/・models/town/・
+ models/battlefield/の同じ名前のモデルを、
  three.jsで真上（*.top.webp）と斜め上（*.icon.webp）から背景なしに描いたもの。マップエディターで
  モデルを示すのに使う。帰属と許諾はもとのモデルと同じ（各モデルの項を参照）。
 

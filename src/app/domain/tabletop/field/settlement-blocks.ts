@@ -55,7 +55,7 @@ export interface SettlementBlocks {
 type Skin = { readonly side: WallTextureId; readonly top: WallTextureId | TextureId };
 
 /** What each kind of wall is built of, and what it is called. */
-const WALLS: Readonly<Record<SettlementWallKind, { readonly skin: Skin; readonly thing: string }>> = {
+export const WALLS: Readonly<Record<SettlementWallKind, { readonly skin: Skin; readonly thing: string }>> = {
   palisade: { skin: { side: 'wall_timber', top: 'wall_timber' }, thing: 'palisade' },
   watchtower: { skin: { side: 'wall_timber', top: 'wood_plank' }, thing: 'watchtower' },
   stoneWall: { skin: { side: 'wall_ashlar', top: 'stone_paving_big' }, thing: 'stoneWall' },
@@ -120,7 +120,7 @@ const SIGN_SKIN: Skin = { side: 'wall_timber', top: 'wood_plank' };
  * is laid only where models are asked for, over the wall's own cell and filling it; its skin is what
  * is drawn where its model cannot be, as on a version that knows none, so it fills no less of the cell.
  */
-const FIXTURES: Readonly<
+export const FIXTURES: Readonly<
   Record<
     TownFixtureKind,
     {
@@ -179,7 +179,7 @@ const DOORS: Readonly<Record<'gate' | 'door', Partial<Record<SettlementWallKind,
 };
 
 /** What each small thing standing on a cell is built of, how tall it is and how much of the cell it fills. */
-const THINGS: Readonly<
+export const THINGS: Readonly<
   Record<
     SettlementThing['thing'],
     { readonly skin: Skin; readonly height: number; readonly fill: number; readonly blocksSight: boolean }

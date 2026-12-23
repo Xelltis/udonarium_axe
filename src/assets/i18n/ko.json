@@ -3966,6 +3966,12 @@
           "streetTree": "가로수",
           "giantTree": "거목",
           "building": "건물",
+          "house": "집",
+          "shop": "가게",
+          "inn": "여관",
+          "church": "교회",
+          "bridge": "다리",
+          "jetty": "잔교",
           "roofUnit": "옥상 설비",
           "counter": "카운터",
           "stool": "스툴",
@@ -4192,8 +4198,88 @@
           "door_saloon": "스윙도어"
         },
         "kind": {
+          "battlefield": "전장",
           "dungeon": "던전",
           "field": "필드"
+        },
+        "battlefield": {
+          "props": {
+            "composition": "구성",
+            "amounts": "지형의 양",
+            "townStyle": "마을 양식",
+            "models": "나무·바위·집·다리를 3D 모델로 놓기 (3D 테이블에서 보입니다)",
+            "zones": "출격 위치를 칠하기",
+            "costs": "움직이기 어려운 지형에 이동 비용 놓기",
+            "relief": "산의 높이(칸)"
+          },
+          "composition": {
+            "town": "마을만",
+            "coast": "마을·숲·해안",
+            "river": "평원과 강",
+            "fort": "산간 요새",
+            "port": "항구 마을",
+            "lake": "숲과 호수",
+            "own": "직접 정하기"
+          },
+          "part": {
+            "towns": "마을",
+            "forest": "숲",
+            "mountain": "산",
+            "river": "강",
+            "lake": "호수",
+            "coast": "해안",
+            "harbour": "항구",
+            "forts": "요새"
+          },
+          "amount": {
+            "none": "없음",
+            "few": "조금",
+            "normal": "보통",
+            "many": "많이",
+            "onePlace": "1곳",
+            "twoPlaces": "2곳",
+            "oneFort": "1개",
+            "some": "있음"
+          },
+          "harbourNote": "항구는 마을과 해안이 있을 때 고를 수 있습니다",
+          "townStyle": {
+            "tiled": "기와지붕",
+            "modern": "빌딩가",
+            "sf": "SF 도시"
+          },
+          "ground": {
+            "plain": "평지",
+            "road": "길",
+            "street": "마을 거리",
+            "plaza": "광장",
+            "court": "요새 안뜰",
+            "gate": "요새 문",
+            "bridge": "다리",
+            "pier": "잔교",
+            "sand": "모래사장",
+            "forest": "숲",
+            "hill": "언덕",
+            "mountain": "산",
+            "peak": "봉우리",
+            "shallows": "얕은 물",
+            "river": "강",
+            "lake": "호수",
+            "sea": "바다",
+            "house": "건물",
+            "rampart": "요새 벽과 탑"
+          },
+          "houses": "건물",
+          "bridges": "다리",
+          "piers": "잔교",
+          "zones": "출격 위치",
+          "side": {
+            "ally": "아군",
+            "enemy": "적"
+          },
+          "cells": "{{count}}칸",
+          "cost": "+{{cost}}",
+          "free": "그대로",
+          "barred": "통과 불가"
         },
         "field": {
           "woodland": "삼림",
@@ -6475,6 +6561,7 @@
         "group_furnishing": "가구",
         "group_settlement": "마을・요새",
         "group_town": "도시",
+        "group_battlefield": "전장",
         "group_room": "이 방의 모델",
         "arrangement_scatter": "흩뿌리기",
         "arrangement_cell": "한 칸에 하나",
@@ -6645,6 +6732,18 @@
         "model_sign_smithy": "간판(대장간)",
         "model_sign_bakery": "간판(빵집)",
         "model_sign_shop": "간판(잡화점)",
+        "model_house_small": "작은 집(2×2칸)",
+        "model_house_long": "긴 집(3×2칸)",
+        "model_house_large": "큰 집(3×3칸)",
+        "model_shop_front": "가게(2×2칸)",
+        "model_inn_house": "여관(3×3칸)",
+        "model_church_steeple": "교회(3×3칸)",
+        "model_grove_single": "작은 숲",
+        "model_grove_singleSpring": "작은 숲(봄)",
+        "model_grove_singleAutumn": "작은 숲(가을)",
+        "model_grove_singleWinter": "작은 숲(겨울)",
+        "model_bridge_wood": "나무 다리",
+        "model_pier_wood": "잔교",
         "model_roof_plant": "옥상 화분",
         "model_roof_tank": "옥상 탱크"
       }

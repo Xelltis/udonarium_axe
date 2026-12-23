@@ -108,6 +108,35 @@ describe('buildGroundScene()', () => {
     );
   });
 
+  it('lays what tints the ground on its cells over the floor and under the dark of the walls, a colour to a layer', () => {
+    const snow = { color: '#ffffff', opacity: 0.6 };
+    const side = { color: '#2f6fe0', opacity: 0.45 };
+    const built = buildGroundScene(
+      { width: 5, height: 4 },
+      [{ kind: 'floor', rect: { x: 0, y: 0, w: 5, h: 4 } }],
+      { floor: stone, hazard: stone },
+      50,
+      GridType.HEX_VERTICAL,
+      { past: [{ x: 0, y: 0, w: 0.5, h: 4 }], feet: [] },
+      [
+        { rect: { x: 0, y: 0, w: 2, h: 1 }, ...snow },
+        { rect: { x: 3, y: 2, w: 1, h: 2 }, ...snow },
+        { rect: { x: 1, y: 0, w: 1, h: 2 }, ...side },
+        { rect: { x: 4, y: 3, w: 1, h: 1 }, ...side, opacity: 0.2 },
+      ]
+    );
+    const tints = built.layers.filter((layer) => layer.name === 'tint') as CellLayer[];
+
+    expect(built.layers.indexOf(tints[0])).toBe(1);
+    expect(built.layers.findIndex((layer) => layer.kind === 'shape')).toBe(1 + tints.length);
+    expect(tints.map(({ opacity, cells }) => [opacity, Object.keys(cells).sort()])).toEqual([
+      [0.6, [cellKey(0, 0), cellKey(1, 0), cellKey(3, 2), cellKey(3, 3)].sort()],
+      [0.45, [cellKey(1, 0), cellKey(1, 1)].sort()],
+      [0.2, [cellKey(4, 3)]],
+    ]);
+    expect(tints[1].cells[cellKey(1, 0)]).toEqual({ type: 'solid', color: '#2f6fe0' });
+  });
+
   it('leaves the ground as painted under walls as thick as their cells', () => {
     expect(scene().built.background).not.toBe('#000000');
     expect(scene().built.layers).toHaveLength(1);

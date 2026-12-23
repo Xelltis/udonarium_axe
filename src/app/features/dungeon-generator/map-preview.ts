@@ -16,11 +16,21 @@ export interface PreviewRect {
   w: number;
   h: number;
   fill: string;
+  /** How much of what is under it it hides, from none of it to 1. Left out, all of it. */
+  opacity?: number;
+}
+
+/** A shape drawn over the rectangles, as the outline of an SVG path. */
+export interface PreviewMark {
+  d: string;
+  fill: string;
 }
 
 export interface MapPreview {
   viewBox: string;
   rects: PreviewRect[];
+  /** What is marked over the rectangles. Left out, nothing is. */
+  marks?: PreviewMark[];
 }
 
 export interface PreviewColors {
@@ -130,7 +140,7 @@ export function buildMapPreview(
 }
 
 /** Where a cell sits on the board it is laid on, so a hex board previews as the hexes it is. */
-function laidOut(rect: MapRect, grid: MapGrid): MapRect {
+export function laidOut(rect: MapRect, grid: MapGrid): MapRect {
   const at = blockOrigin(rect, grid);
   return { x: at.x, y: at.y, w: rect.w, h: rect.h };
 }
@@ -148,7 +158,7 @@ function placed(block: MapBlock, grid: MapGrid): MapRect {
  * and its rows are staggered - so the box is taken from what was actually laid out, with the
  * board's own size as the floor so an empty board is still the shape of a board.
  */
-function viewBoxFor(size: MapSize, grid: MapGrid, rects: readonly PreviewRect[]): string {
+export function viewBoxFor(size: MapSize, grid: MapGrid, rects: readonly PreviewRect[]): string {
   if (!isHexGrid(grid.type) || rects.length === 0) return `0 0 ${size.width} ${size.height}`;
   let right = 0;
   let bottom = 0;

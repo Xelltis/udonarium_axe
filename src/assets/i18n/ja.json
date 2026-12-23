@@ -3966,6 +3966,12 @@
           "streetTree": "街路樹",
           "giantTree": "巨木",
           "building": "建物",
+          "house": "家",
+          "shop": "店",
+          "inn": "宿屋",
+          "church": "教会",
+          "bridge": "橋",
+          "jetty": "桟橋",
           "roofUnit": "屋上設備",
           "counter": "カウンター",
           "stool": "スツール",
@@ -4192,8 +4198,88 @@
           "door_saloon": "サルーンの扉"
         },
         "kind": {
+          "battlefield": "戦場",
           "dungeon": "ダンジョン",
           "field": "フィールド"
+        },
+        "battlefield": {
+          "props": {
+            "composition": "組み合わせ",
+            "amounts": "地形の量",
+            "townStyle": "町の様式",
+            "models": "木・岩・家・橋を3Dモデルで置く（3Dの卓で見えます）",
+            "zones": "出撃位置を塗る",
+            "costs": "移動しにくい地形にコストを置く",
+            "relief": "山の高さ（マス）"
+          },
+          "composition": {
+            "town": "町だけ",
+            "coast": "町・森・海岸",
+            "river": "平原と川",
+            "fort": "山あいの砦",
+            "port": "港町",
+            "lake": "森と湖",
+            "own": "自分で決める"
+          },
+          "part": {
+            "towns": "町",
+            "forest": "森",
+            "mountain": "山",
+            "river": "川",
+            "lake": "湖",
+            "coast": "海岸",
+            "harbour": "港",
+            "forts": "砦"
+          },
+          "amount": {
+            "none": "なし",
+            "few": "少し",
+            "normal": "ふつう",
+            "many": "多め",
+            "onePlace": "1か所",
+            "twoPlaces": "2か所",
+            "oneFort": "1つ",
+            "some": "あり"
+          },
+          "harbourNote": "港は、町と海岸があるときに選べます",
+          "townStyle": {
+            "tiled": "瓦屋根の町",
+            "modern": "ビル街",
+            "sf": "SFの街"
+          },
+          "ground": {
+            "plain": "平地",
+            "road": "道",
+            "street": "町の通り",
+            "plaza": "広場",
+            "court": "砦の中庭",
+            "gate": "砦の門",
+            "bridge": "橋",
+            "pier": "桟橋",
+            "sand": "砂浜",
+            "forest": "森",
+            "hill": "丘",
+            "mountain": "山",
+            "peak": "峰",
+            "shallows": "浅瀬",
+            "river": "川",
+            "lake": "湖",
+            "sea": "海",
+            "house": "建物",
+            "rampart": "砦の壁と塔"
+          },
+          "houses": "建物",
+          "bridges": "橋",
+          "piers": "桟橋",
+          "zones": "出撃位置",
+          "side": {
+            "ally": "味方",
+            "enemy": "敵"
+          },
+          "cells": "{{count}}マス",
+          "cost": "＋{{cost}}",
+          "free": "そのまま",
+          "barred": "通れない"
         },
         "field": {
           "woodland": "森林",
@@ -6475,6 +6561,7 @@
         "group_furnishing": "家具",
         "group_settlement": "村・砦",
         "group_town": "町",
+        "group_battlefield": "戦場",
         "group_room": "部屋のモデル",
         "arrangement_scatter": "散らす",
         "arrangement_cell": "1マスに1つ",
@@ -6645,6 +6732,18 @@
         "model_sign_smithy": "看板（鍛冶屋）",
         "model_sign_bakery": "看板（パン屋）",
         "model_sign_shop": "看板（雑貨屋）",
+        "model_house_small": "小さな家（2×2マス）",
+        "model_house_long": "長い家（3×2マス）",
+        "model_house_large": "大きな家（3×3マス）",
+        "model_shop_front": "店（2×2マス）",
+        "model_inn_house": "宿屋（3×3マス）",
+        "model_church_steeple": "教会（3×3マス）",
+        "model_grove_single": "木立",
+        "model_grove_singleSpring": "木立（春）",
+        "model_grove_singleAutumn": "木立（秋）",
+        "model_grove_singleWinter": "木立（冬）",
+        "model_bridge_wood": "木の橋",
+        "model_pier_wood": "桟橋",
         "model_roof_plant": "屋上の植木",
         "model_roof_tank": "屋上のタンク"
       }

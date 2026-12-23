@@ -1,5 +1,10 @@
 import type { DungeonMaterial } from '@axe/application/tabletop/dungeon-build.service';
 import { withFieldMaterials } from '@axe/application/tabletop/map-generation/field-materials';
+import { buildBattlefield } from '@axe/domain/tabletop/battlefield/battlefield-blocks';
+import { battlefieldTexture, type BattlefieldTownStyleId } from '@axe/domain/tabletop/battlefield/battlefield-ground';
+import { BATTLEFIELD_BUILDING_LOOKS } from '@axe/domain/tabletop/battlefield/battlefield-models';
+import { type BattlefieldPlan, planBattlefield } from '@axe/domain/tabletop/battlefield/battlefield-plan';
+import { BATTLEFIELD_COMPOSITIONS, type BattlefieldMakeup } from '@axe/domain/tabletop/battlefield/battlefield-request';
 import { clampDoubleDoorPercent, type DoorWidths, doorWidthsFor } from '@axe/domain/tabletop/dungeon/door-hanging';
 import {
   atmosphereById,
@@ -17,11 +22,16 @@ import {
 import { type FieldPlan, planField } from '@axe/domain/tabletop/field/field-generator';
 import type { FieldSeason } from '@axe/domain/tabletop/field/field-models';
 import { GridType } from '@axe/domain/tabletop/game-table';
+import type { GroundRaster } from '@axe/domain/tabletop/ground/ground-raster';
+import type { MapBlocks, MapMood, MapSize } from '@axe/domain/tabletop/map-blocks';
 
-/** Whether a map is a dungeon of rooms and passages, or open country. */
-export type MapKind = 'dungeon' | 'field';
+/**
+ * Whether a map is a dungeon of rooms and passages, open country a piece to a person, or a battlefield,
+ * on whose smaller scale towns, woods and hills lie on one board.
+ */
+export type MapKind = 'dungeon' | 'field' | 'battlefield';
 
-export const MAP_KINDS: readonly MapKind[] = ['dungeon', 'field'];
+export const MAP_KINDS: readonly MapKind[] = ['dungeon', 'field', 'battlefield'];
 
 /** A dungeon's plan, as `planDungeon` lays it out. */
 export type DungeonPlan = ReturnType<typeof planDungeon>;
@@ -35,10 +45,21 @@ export interface MapSettings {
   readonly kind: MapKind;
   readonly atmosphere: DungeonAtmosphereId;
   readonly fieldAtmosphere: FieldAtmosphereId;
+  /** How many cells across a field or a battlefield is. */
   readonly fieldSize: number;
   readonly fieldDensity: number;
+  /** How high the ground of a field rises, or the mountains of a battlefield, in cells. */
   readonly fieldRelief: number;
+  /** The season a field or a battlefield is in. */
   readonly fieldSeason: FieldSeason;
+  /** What a battlefield is made up of: its towns and forts, and how much of each kind of country. */
+  readonly makeup: BattlefieldMakeup;
+  /** What the towns of a battlefield are built as. */
+  readonly townStyle: BattlefieldTownStyleId;
+  /** Whether where the two sides come up is shown on the ground of a battlefield. */
+  readonly sideZones: boolean;
+  /** Whether what is slow to cross on a battlefield costs a piece more. */
+  readonly slowGround: boolean;
   /** Whether trees, rocks and furniture are stood as the bundled 3D models rather than built of blocks. */
   readonly models: boolean;
   readonly roomCount: number;
@@ -70,6 +91,10 @@ export const DEFAULT_MAP_SETTINGS: Omit<MapSettings, 'seed'> = {
   fieldDensity: 50,
   fieldRelief: DEFAULT_FIELD_RELIEF,
   fieldSeason: '',
+  makeup: BATTLEFIELD_COMPOSITIONS.coast,
+  townStyle: 'tiled',
+  sideZones: true,
+  slowGround: true,
   models: true,
   roomCount: 8,
   trapCount: 0,
@@ -90,10 +115,15 @@ export const DEFAULT_MAP_SETTINGS: Omit<MapSettings, 'seed'> = {
 /** The most a seed rolled afresh may be. */
 export const MAP_SEED_LIMIT = 2 ** 31;
 
-/** The material the walls are made of, or of a field the obstacles: the one chosen, else the atmosphere's own. */
+/**
+ * The material the walls are made of, or of a field the obstacles: the one chosen, else the atmosphere's
+ * own. A battlefield is made of what each of its grounds is made of, whatever is chosen, and this is the
+ * wall of its houses.
+ */
 export function mapWallOf(
   settings: Pick<MapSettings, 'kind' | 'atmosphere' | 'fieldAtmosphere' | 'wall'>
 ): DungeonMaterial {
+  if (settings.kind === 'battlefield') return { kind: 'texture', id: BATTLEFIELD_BUILDING_LOOKS.houseSmall.side };
   if (settings.wall) return settings.wall;
   const id =
     settings.kind === 'field'
@@ -102,10 +132,14 @@ export function mapWallOf(
   return { kind: 'texture', id };
 }
 
-/** The material the floor is painted with: the one chosen, else the atmosphere's own. */
+/**
+ * The material the floor is painted with: the one chosen, else the atmosphere's own, and of a battlefield
+ * that of its plain, whatever is chosen.
+ */
 export function mapFloorOf(
   settings: Pick<MapSettings, 'kind' | 'atmosphere' | 'fieldAtmosphere' | 'floor'>
 ): DungeonMaterial {
+  if (settings.kind === 'battlefield') return { kind: 'texture', id: battlefieldTexture('plain', 'tiled') };
   if (settings.floor) return settings.floor;
   const id =
     settings.kind === 'field'
@@ -217,8 +251,52 @@ export function fieldPlanOf(
   return { ...shape, blocks: withFieldMaterials(shape.blocks, shape.atmosphere, mapFloorOf(settings), settings.wall) };
 }
 
-/** The map its settings make, a dungeon or open country. */
-export function mapPlanOf(settings: MapSettings): DungeonPlan | FieldPlan {
+/** The settings that shape a battlefield. */
+export type BattlefieldShapeSettings = Pick<
+  MapSettings,
+  'makeup' | 'townStyle' | 'fieldSize' | 'fieldRelief' | 'fieldSeason' | 'seed' | 'gridType'
+>;
+
+/** A battlefield laid out from its settings, before anything is stood on it. */
+export function battlefieldPlanOf(settings: BattlefieldShapeSettings): BattlefieldPlan {
+  return planBattlefield({
+    makeup: settings.makeup,
+    townStyle: settings.townStyle,
+    season: settings.fieldSeason,
+    size: settings.fieldSize,
+    relief: settings.fieldRelief,
+    gridType: settings.gridType,
+    seed: settings.seed,
+  });
+}
+
+/** A battlefield with what stands on it, in the shape the other maps are built from. */
+export interface BattlefieldMap {
+  readonly plan: BattlefieldPlan;
+  readonly layout: MapSize & { readonly relief: GroundRaster | null };
+  readonly atmosphere: MapMood;
+  readonly blocks: MapBlocks;
+}
+
+/** A battlefield as laid out, with what stands on it stood as the settings say. */
+export function battlefieldMapOf(
+  plan: BattlefieldPlan,
+  settings: Pick<MapSettings, 'models' | 'sideZones' | 'slowGround'>
+): BattlefieldMap {
+  const { size, mood, blocks, ground } = buildBattlefield(plan, {
+    models: settings.models,
+    zones: settings.sideZones,
+    costs: settings.slowGround,
+  });
+  return { plan, layout: { ...size, relief: ground }, atmosphere: mood, blocks };
+}
+
+/** A map laid out, whichever kind it is. */
+export type MapPlan = DungeonPlan | FieldPlan | BattlefieldMap;
+
+/** The map its settings make: a dungeon, open country or a battlefield. */
+export function mapPlanOf(settings: MapSettings): MapPlan {
+  if (settings.kind === 'battlefield') return battlefieldMapOf(battlefieldPlanOf(settings), settings);
   if (settings.kind === 'field') return fieldPlanOf(fieldShapeOf(settings), settings);
   return dungeonPlanOf({ ...settings, wallChosen: settings.wall !== null, floorChosen: settings.floor !== null });
 }
