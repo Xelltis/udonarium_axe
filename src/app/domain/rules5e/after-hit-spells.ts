@@ -1,3 +1,4 @@
+import { PACT_BLADE } from '@axe/domain/rules5e/pact-arms';
 import type { RulesEdition, Spell } from '@axe/domain/rules5e/rules-data';
 
 /** What a monk may add to a hit of its own with a point of its focus, by the id it goes by. */
@@ -9,8 +10,6 @@ export const FLURRY_STRIKE = 'Flurry Unarmed Strike';
 /** What a warlock with a pact weapon may add to a hit of it. */
 export const ELDRITCH_SMITE = 'eldritch-smite';
 export const LIFEDRINKER = 'lifedrinker';
-/** The blow of that weapon. */
-export const PACT_BLADE = 'Pact Blade';
 /** What a warlock of a fiend does to one it hits. */
 export const HURL_THROUGH_HELL = 'hurl-through-hell';
 

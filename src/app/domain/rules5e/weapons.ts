@@ -511,11 +511,10 @@ export function isWithAny(name: string, weapons: readonly string[]): boolean {
 export function isStruckWith({ arms }: Pick<Creature, 'arms'>, blow: AttackAction, name: string): boolean {
   if (blow.name === name || (!blow.name.startsWith(OFF_HAND) && heldAs(blow.name) === name)) return true;
   if (!blow.offHand || heldAs(blow.name) !== name) return false;
-  const isIt = itemOfBlow(name) !== undefined;
-  const some =
-    arms?.pack.weapons.filter(({ of, metal, as }) =>
-      isIt ? as === name : as === undefined && of === blow.arm && metal === blow.metal
-    ) ?? [];
+  const isIt = itemOfBlow(name) !== undefined || name === arms?.made?.as;
+  const some = [...(arms?.made ? [arms.made] : []), ...(arms?.pack.weapons ?? [])].filter(({ of, metal, as }) =>
+    isIt ? as === name : as === undefined && of === blow.arm && metal === blow.metal
+  );
   return some.reduce((sum, { count }) => sum + count, 0) === 1;
 }
 

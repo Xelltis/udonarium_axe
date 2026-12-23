@@ -155,6 +155,7 @@ import { asTurnOf, mountLedBy, onFoot } from '@axe/domain/rules5e/mounted';
 import { mayUseOther } from '@axe/domain/rules5e/noting-blows';
 import { asksOutside, placesOutside } from '@axe/domain/rules5e/outside-spells';
 import { passageAimedAt } from '@axe/domain/rules5e/passages';
+import { mayPickPocketOf } from '@axe/domain/rules5e/picking-pockets';
 import { caughtOver, cellsOver, placesFit } from '@axe/domain/rules5e/places';
 import { mayComeBackTo } from '@axe/domain/rules5e/pocketing';
 import {
@@ -1415,6 +1416,8 @@ function askedBy(battle: Battle, fighter: Fighter, use: Use): Pick<HandUse, 'ask
       return { asks: action.sendsAway?.one ? 'ally' : 'nothing', most: 1 };
     case 'companion':
       return { asks: action.range === undefined ? 'nothing' : 'place', most: 1 };
+    case 'steals':
+      return { asks: 'foe', most: 1 };
     case 'lifts':
       return { asks: action.on === 'others' ? 'anyone' : 'nothing', most: 1 };
     case 'berries':
@@ -1645,6 +1648,7 @@ export function isMeant(
   if (action?.kind === 'gear') return isGearFor(battle, fighter, target, action);
   if (action?.kind === 'step') return maySend(fighter, target, action);
   if (action?.kind === 'lifts') return mayLift(battle, fighter, target);
+  if (action?.kind === 'steals') return mayPickPocketOf(battle, fighter, target);
   if (action?.kind === 'charge' || action?.kind === 'berries') return mayHandTo(battle, fighter, target);
   if (action?.kind === 'ends' && action.letsGo !== undefined)
     return laidOn(battle, fighter, action.letsGo).includes(target);
@@ -1672,6 +1676,7 @@ export function reaches(battle: Battle, fighter: Fighter, { use, plain, at }: Fo
   if (!use) return may ? may(battle, fighter, target) : within(5);
   const { action, cast, standing } = use;
   if (action.kind === 'lifts') return mayLift(battle, fighter, target);
+  if (action.kind === 'steals') return mayPickPocketOf(battle, fighter, target);
   if (action.kind === 'charge' || action.kind === 'berries') return mayHandTo(battle, fighter, target);
   if (action.kind === 'orders' || (action.kind === 'ends' && action.letsGoOne === true)) return true;
   if (cast?.spell.hand) return handFor(battle, fighter, use, target) !== undefined;

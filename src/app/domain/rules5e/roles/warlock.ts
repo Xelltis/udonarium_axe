@@ -10,16 +10,17 @@ import {
   type RoleSheet,
   stepsAt,
   STR,
-  weapon,
   WIS,
 } from '@axe/domain/rules5e/adventurer-kit';
-import { ELDRITCH_SMITE, HURL_THROUGH_HELL, LIFEDRINKER, PACT_BLADE } from '@axe/domain/rules5e/after-hit-spells';
+import { ELDRITCH_SMITE, HURL_THROUGH_HELL, LIFEDRINKER } from '@axe/domain/rules5e/after-hit-spells';
 import { armedWith } from '@axe/domain/rules5e/arming';
 import { armourTrainingOf } from '@axe/domain/rules5e/armour-laid-out';
 import type { Art, ArtAsked } from '@axe/domain/rules5e/arts';
 import { familiarBent, FIND_FAMILIAR, PACT_FORMS } from '@axe/domain/rules5e/familiar-forms';
 import { castOfFeature } from '@axe/domain/rules5e/feature-spells';
 import { armsChoices, kitOf, trainedOf } from '@axe/domain/rules5e/kits';
+import { PACT_BLADE, withPactOf } from '@axe/domain/rules5e/pact-arms';
+import { pactDeeds } from '@axe/domain/rules5e/pact-deeds';
 import { type Practised, skillsOf } from '@axe/domain/rules5e/proficiencies';
 import { HIT_DICE } from '@axe/domain/rules5e/resting';
 import { FEATS } from '@axe/domain/rules5e/roles/feats';
@@ -55,7 +56,7 @@ const LESSONS = 'Lessons of the First Ones';
 const PACT = 'pact-boon';
 /** What the rituals its book of ancient secrets holds from the first are chosen as. */
 const SECRET_RITUALS = 'secret-ritual';
-const PACT_NAMES: Readonly<Record<string, string>> = { tome: TOME, chain: CHAIN };
+const PACT_NAMES: Readonly<Record<string, string>> = { tome: TOME, chain: CHAIN, blade: BLADE };
 /** The rounds of a day, for what lasts till something ends it. */
 const A_DAY = 14_400;
 
@@ -171,6 +172,12 @@ const OLDER: readonly Invocation[] = [
     text: 'With an action it can touch a willing humanoid and perceive through its senses until the end of its next turn, blinded and deafened to its own surroundings, and with its action go on doing so while both are on the same plane.',
     does: [GAZING, GAZING_ON],
   },
+  {
+    name: LIFE,
+    from: 12,
+    needs: BLADE,
+    text: 'A creature it hits with its pact weapon takes as much necrotic damage more as its charisma modifier, and at least 1.',
+  },
   { name: 'Mask of Many Faces', ...atWill('disguise-self', 'Disguise Self') },
   { name: 'Master of Myriad Forms', from: 15, ...atWill('alter-self', 'Alter Self') },
   { name: 'Minions of Chaos', from: 9, ...onceWith('conjure-elemental', 'Conjure Elemental', 5) },
@@ -200,6 +207,7 @@ const OLDER: readonly Invocation[] = [
   { name: 'Sculptor of Flesh', from: 7, ...onceWith('polymorph', 'Polymorph', 4) },
   { name: 'Sign of Ill Omen', from: 5, ...onceWith('bestow-curse', 'Bestow Curse', 3) },
   { name: 'Thief of Five Fates', ...onceWith('bane', 'Bane', 1) },
+  { name: THIRSTING, from: 5, needs: BLADE, text: 'It attacks twice with its pact weapon with one action.' },
   { name: 'Visions of Distant Realms', from: 15, ...atWill('arcane-eye', 'Arcane Eye') },
   {
     name: 'Voice of the Chain Master',
@@ -313,7 +321,7 @@ const NEWER: readonly Invocation[] = [
   { name: 'Otherworldly Leap', from: 2, ...atWill('jump', 'Jump', ITSELF) },
   {
     name: BLADE,
-    text: 'It conjures a pact weapon, which it strikes with by its charisma, and which can deal necrotic, psychic or radiant damage in place of its own. Already counted in.',
+    text: 'It conjures a pact weapon, or bonds with a magic one, which it is proficient with, strikes with by its charisma where that is better, casts its spells by, and which can deal necrotic, psychic or radiant damage in place of its own. The bond ends once that is more than 5 feet away for a minute.',
   },
   {
     name: CHAIN,
@@ -497,6 +505,16 @@ export const WARLOCK: RoleSheet = {
           3
         )
       ),
+      ifPicked(
+        PACT,
+        'blade',
+        has(
+          BLADE,
+          'It creates a magical pact weapon in the form of any melee weapon, which it is proficient with, or has a magic weapon be that by a ritual of an hour. It is gone once it is more than 5 feet away for a minute.',
+          undefined,
+          3
+        )
+      ),
       LUCK(
         'When it makes an ability check or a saving throw it can add 1d10 to it, after it sees the roll, once between two rests.',
         () => ({ perDay: 1, shortRest: true })
@@ -530,7 +548,9 @@ export const WARLOCK: RoleSheet = {
           : [],
     wider: (edition) => (edition === '5.1' ? FIEND_OLDER : []),
     extraAt: (edition, picks) =>
-      edition === '5.1' && picks[PACT] !== 'chain' ? { 3: { sort: 'tome', count: 3, isCantrip: true } } : undefined,
+      edition === '5.1' && (picks[PACT] ?? 'tome') === 'tome'
+        ? { 3: { sort: 'tome', count: 3, isCantrip: true } }
+        : undefined,
   },
   choices: [
     { id: PACT, from: 3, edition: '5.1', of: Object.keys(PACT_NAMES) },
@@ -673,18 +693,13 @@ function warlock(numbers: Numbers): Made {
   const does = taught.flatMap((one) => one.does ?? []);
   const quickly = taught.flatMap((one) => one.quickly ?? []);
   const resisted = numbers.picks[RESISTED] as DamageKind | undefined;
+  const bladed = newer ? options.includes(BLADE) : level >= 3 && numbers.picks[PACT] === 'blade';
   const armed = armedWith(numbers, {
     trained: trainedOf('Warlock', numbers),
-    ...(newer ? { focus: { held: [PACT_BLADE] } } : {}),
     pack: kitOf('Warlock', numbers),
+    ...(bladed ? { pact: { edition } } : {}),
   });
-  const blade = weapon(
-    PACT_BLADE,
-    ['1d8', newer ? ['slashing', 'necrotic', 'psychic', 'radiant'] : 'slashing'],
-    { mod: mod[CHA], skill, by: 'cha' },
-    { reach: 5 },
-    { magical: true }
-  );
+  const pactOnes = bladed ? pactDeeds(edition) : { actions: [], bonus: [] };
   const blessing: CreatureTrait = {
     name: BLESSING,
     text: BLESSING_TEXT[edition],
@@ -692,7 +707,6 @@ function warlock(numbers: Numbers): Made {
     heals: Math.max(1, mod[CHA] + level),
     ...(newer ? { feedsNear: 10 } : {}),
   };
-  const bladed = options.includes(BLADE);
   const pact = Math.max(1, ...Object.keys(numbers.slots).map(Number));
   const hurls = castOfFeature('Hurl Through Hell', HURL_THROUGH_HELL, {
     perDay: 1,
@@ -704,24 +718,40 @@ function warlock(numbers: Numbers): Made {
     kind: 'multi',
     name: times === 3 ? 'Two Extra Attacks' : 'Extra Attack',
     text: times === 3 ? 'It attacks three times with one action.' : EXTRA_ATTACK_TEXT,
-    steps: [{ times, of: [blade.name] }],
+    steps: [{ times, of: [PACT_BLADE] }],
     attackAction: true,
   };
+  const drains: Partial<CreatureTrait> = {
+    does: 'everyBlow',
+    hit: { damage: [{ dice: `${Math.max(1, mod[CHA])}`, type: 'necrotic', creature: true }] },
+    onlyIf: { with: [PACT_BLADE] },
+  };
+  const { arms, actions, bonus } = withPactOf({
+    arms: armed.arms,
+    actions: [
+      ...(bladed && times > 1 ? [many] : []),
+      ...armed.blows,
+      spells,
+      ...does,
+      ...pactOnes.actions,
+      ...ritesAt(level, edition),
+    ],
+    bonus: [
+      ...(newer && options.includes(LIFE) ? [feeds] : []),
+      ...pactOnes.bonus,
+      ...quickly,
+      ...(level >= 14 ? [hurls] : []),
+      ...armed.other,
+    ],
+  });
   return {
     trainedIn: armourTrainingOf('Warlock', numbers),
     ...(options.includes(DEPTHS) ? { speed: { walk, swim: walk } } : {}),
     ...(resisted && newer ? { resists: [resisted] } : resisted ? { withstands: [resisted] } : {}),
     skills: skillsOf(options.includes(BEGUILING) ? { ...numbers, practised: beguiling(numbers) } : numbers),
-    arms: armed.arms,
-    actions: [
-      ...(bladed && times > 1 ? [many] : []),
-      ...(bladed ? [blade] : []),
-      ...armed.blows,
-      spells,
-      ...does,
-      ...ritesAt(level, edition),
-    ],
-    bonus: [...(options.includes(LIFE) ? [feeds] : []), ...quickly, ...(level >= 14 ? [hurls] : []), ...armed.other],
+    arms,
+    actions,
+    bonus,
     traits: [
       ...(level >= (newer ? 3 : 1) ? [blessing] : []),
       ...taught.map((one) => {
@@ -731,6 +761,7 @@ function warlock(numbers: Numbers): Made {
           name,
           text,
           ...trait,
+          ...(!newer && name === LIFE ? drains : {}),
           ...(cantrips.length > 0 ? { cantrips } : {}),
           ...(name === PROTECTORS ? { keepsNamed: Math.max(1, mod[CHA]) } : {}),
         };

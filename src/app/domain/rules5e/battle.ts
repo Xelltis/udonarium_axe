@@ -127,6 +127,8 @@ export interface EffectOn {
   from: string;
   condition?: ConditionName;
   boon?: BoonGiven;
+  /** The kinds of creature it has the one it is on feel for, and those there were any of when last told (see `feelMore`). */
+  feels?: { readonly for: readonly CreatureType[]; readonly found: readonly CreatureType[] };
   /** The spell it keeps for the one it is on, to take effect on them once what that waits for comes to pass. */
   keeps?: SpellKept;
   /** The round the one it is on came down in as far as it does in one last (see `BoonGiven.sinks`). */
@@ -483,6 +485,16 @@ export interface CalledUp {
   /** What it is, for a copy of somebody made as that one was then, and the mark of whom it was made of. */
   copy?: Creature;
   of?: string;
+}
+
+/** The weapon somebody has by a pact: like one of the tables, made out of nothing, or something magic they have bound. */
+export interface PactArm {
+  readonly of?: WeaponId;
+  readonly item?: string;
+  /** Whether it is out of the world till it is made to come to hand again. */
+  readonly gone?: true;
+  /** How many rounds it has been too far from whoever has it. */
+  readonly apart?: number;
 }
 
 /** A familiar sent off to a place of its own till it is called back: what it is, and how it was as it went. */
@@ -943,6 +955,8 @@ export interface Fighter extends Footing {
   unclad?: number;
   /** What of it alone that is, where the rest is on it: nothing told, all of it (see `flit`). */
   unworn?: readonly WornApart[];
+  /** What the weapon it has by a pact is now, where that is not the usual one (see `withPact`). */
+  pact?: PactArm;
   /** Whether it has put a weapon away to have a hand free (see `freeAHand`). */
   stowed?: boolean;
   /** The weapons in its hands, for one who goes about with some of the tables (see `gripOf`). */
@@ -1982,6 +1996,8 @@ export type Beat =
   | { is: 'travels'; who: string; name: string; dc: number; roll: RollShown; made: boolean; food?: number }
   /** Somebody trying to pick the lock of the door on some cells. */
   | { is: 'unlock'; who: string; dc: number; roll: RollShown; made: boolean; cells: number[] }
+  /** Somebody trying to take something out of the pocket of another (see `pickPocket`). */
+  | { is: 'picksPocket'; who: string; whom: string; dc: number; roll: RollShown; made: boolean }
   /**
    * Somebody trying to burst something of the place open by strength, which breaks it where the check is made; or, with
    * no fight on, striking at it for so many `rounds` (see `batter`).
@@ -2084,7 +2100,14 @@ export type Beat =
   /** Somebody rolling one of the dice it threw again, right as it had come up (see `rolledInspired`). */
   | ({ is: 'rerolls'; who: string } & DieRolledAgain)
   /** Somebody feeling for creatures of some kinds, and of which of them there is anybody about. */
-  | { is: 'feels'; who: string; name: string; for: readonly CreatureType[]; found: readonly CreatureType[] }
+  | {
+      is: 'feels';
+      who: string;
+      name: string;
+      for: readonly CreatureType[];
+      found: readonly CreatureType[];
+      later?: true;
+    }
   /** What a spell somebody casts has told it (see `tellOf`). */
   | { is: 'learns'; who: string; name: string; learnt: Learnt }
   /** A spell somebody casts making a sound so loud that it is heard so many feet off, from a cell (see `soundOf`). */
@@ -2149,6 +2172,8 @@ export type Beat =
       /** The thing it is cast into, where it is one and no guardian. */
       in?: string;
     }
+  /** One's pact weapon coming to its hand, being bound to it, or no more, or being gone; by what blows with it go by. */
+  | { is: 'bonds'; who: string; name: string; as: 'made' | 'bound' | 'broken' | 'gone' }
   /** One going into the body of somebody and having the use of it, or coming out of it again. */
   | { is: 'possess'; who: string; by: string; name: string; on: boolean }
   /**

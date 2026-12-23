@@ -83,6 +83,7 @@ import {
 } from '@axe/domain/rules5e/grappling';
 import { hasSpaceToGrow } from '@axe/domain/rules5e/growing';
 import { hasLaid, letGoOf, thingTaken, wearThing } from '@axe/domain/rules5e/had-things';
+import { feelHallowed } from '@axe/domain/rules5e/hallowed-near';
 import { BURST, HANDLING } from '@axe/domain/rules5e/handling';
 import { readyHands } from '@axe/domain/rules5e/hands-to-cast';
 import { grant, heal, inflict, tellOf } from '@axe/domain/rules5e/harm';
@@ -118,7 +119,9 @@ import { inEachMastery } from '@axe/domain/rules5e/masteries';
 import { study } from '@axe/domain/rules5e/mere-images';
 import { insteadOf, misfire } from '@axe/domain/rules5e/misfiring';
 import { beginAnew, isStillLoading, mayUseOther, noteAttack } from '@axe/domain/rules5e/noting-blows';
+import { bond, mayBond } from '@axe/domain/rules5e/pact-bond';
 import { fadeInLight } from '@axe/domain/rules5e/phantasms';
+import { pickPocket, pocketDeeds } from '@axe/domain/rules5e/picking-pockets';
 import { broughtAlong, cross, wayBack } from '@axe/domain/rules5e/planes';
 import { uproot, uprootings } from '@axe/domain/rules5e/planted-things';
 import { bidFamiliar, familiarDeeds } from '@axe/domain/rules5e/pocketing';
@@ -242,6 +245,8 @@ function isOffHandOf({ creature: { actions = [], bonus = [] } }: Fighter, name: 
 
 const WORKING: readonly CreatureAction['kind'][] = [
   'attack',
+  'bonds',
+  'steals',
   'crosses',
   'burrows',
   'evokes',
@@ -306,6 +311,7 @@ function spreadOut(battle: Battle, fighter: Fighter, action: CreatureAction, as:
   if (action.kind === 'gives' && action.besideWall && !isBesideWall(battle, fighter)) return [];
   if (action.kind === 'gives' && !hasSpaceToGrow(battle, fighter, action.gives?.grows)) return [];
   if (action.kind === 'regains' && !hasSpentSlots(fighter)) return [];
+  if (action.kind === 'bonds' && !mayBond(battle, fighter, action)) return [];
   if (action.kind === 'gives' && action.imbues && imbuable(battle, fighter, action).length < 1) return [];
   if (action.kind === 'keeps' && action.of !== undefined && keptOnBy(battle, fighter, action.of).length < 1) return [];
   if (action.kind === 'multi') {
@@ -391,6 +397,7 @@ function openTo(battle: Battle, fighter: Fighter, as: 'action' | 'bonus' | 'lege
       ...steersOf(battle, fighter),
       ...fromPouch(battle, fighter, 'bonus'),
       ...(isFastOfHand(fighter) ? kegsToLight(battle, fighter, 'bonus') : []),
+      ...pocketDeeds(battle, fighter, 'bonus').map((action): Use => ({ as, action })),
       ...berryDeeds(battle, fighter, 'bonus').map((action): Use => ({ as, action })),
       ...weapons,
       ...callsOf(battle, fighter, 'bonus'),
@@ -436,6 +443,7 @@ function openTo(battle: Battle, fighter: Fighter, as: 'action' | 'bonus' | 'lege
     ...kegsToLight(battle, fighter, 'action'),
     ...resizesOf(battle, fighter),
     ...sphereDeeds(battle, fighter, 'action').map((action): Use => ({ as, action })),
+    ...pocketDeeds(battle, fighter, 'action').map((action): Use => ({ as, action })),
     ...chargeDeeds(battle, fighter, 'action').map((action): Use => ({ as, action })),
     ...litThingDeeds(battle, fighter, 'action').map((action): Use => ({ as, action })),
     ...berryHandings(battle, fighter, 'action').map((action): Use => ({ as, action })),
@@ -1184,6 +1192,7 @@ function comeOfDeed(battle: Battle, fighter: Fighter, use: Use, aim: Aim, draw: 
         ...told,
         ...(action.conditions || action.lifts ? cure(battle, curingBy(use), whom, draw, fighter) : []),
         ...grant(battle, whom, gives, from, draw),
+        ...(action.feelsHallowed ? feelHallowed(battle, fighter, action) : []),
         ...(action.thenHides ? [lieInWait(battle, fighter, draw)] : []),
       ];
     }
@@ -1235,6 +1244,10 @@ function comeOfDeed(battle: Battle, fighter: Fighter, use: Use, aim: Aim, draw: 
       return handleLitThing(battle, fighter, action, aim.at);
     case 'berries':
       return handleBerries(battle, fighter, action, target);
+    case 'steals':
+      return target ? pickPocket(battle, fighter, target, draw) : [];
+    case 'bonds':
+      return [{ is: 'use', who: fighter.id, name: action.name, as, targets: [] }, ...bond(battle, fighter, action)];
     case 'unreads':
       return [{ is: 'use', who: fighter.id, name: action.name, as, targets: [] }, ...shutOut(battle, fighter, draw)];
     case 'burrows':

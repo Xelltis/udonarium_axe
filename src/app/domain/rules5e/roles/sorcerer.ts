@@ -360,7 +360,9 @@ export const SORCERER: RoleSheet = {
             spell,
             level: 0,
             isExtra: true,
-            ...(spell === SUMMONED && level >= 18 ? { isFree: true, as: { besides: COMPANION } } : {}),
+            ...(spell === SUMMONED && level >= 18
+              ? { isFree: true, as: { besides: COMPANION, material: undefined } }
+              : {}),
           }))
         : [],
   },

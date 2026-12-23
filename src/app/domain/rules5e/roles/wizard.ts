@@ -21,13 +21,21 @@ import type { CreatureTrait } from '@axe/domain/rules5e/rules-data';
 
 const SCULPT = has(
   'Sculpt Spells',
-  'Of those in the area of an evocation, it can keep 1 + the level of the spell from all harm.',
+  'As it casts an evocation, it can keep 1 + the level of the spell of the others it sees from all harm that asks a save.',
   'sculptSpells'
 );
 const POTENT = has(
   'Potent Cantrip',
   'A creature one of its cantrips misses, or that makes its saving throw against one, takes half the damage.',
-  'potentCantrip'
+  'potentCantrip',
+  3,
+  { missesToo: true }
+);
+const POTENT_OLDER = has(
+  'Potent Cantrip',
+  'A creature that makes its saving throw against one of its cantrips takes half the damage.',
+  'potentCantrip',
+  6
 );
 const EMPOWERED = has(
   'Empowered Evocation',
@@ -86,7 +94,7 @@ export const WIZARD: RoleSheet = {
         undefined,
         3
       ),
-      { ...POTENT, from: 3 },
+      POTENT,
       has(
         'Memorize Spell',
         'As it finishes a short rest it can change one spell it has ready for another of its book.',
@@ -114,7 +122,7 @@ export const WIZARD: RoleSheet = {
         ),
         20
       ),
-      { ...POTENT, from: 6 },
+      POTENT_OLDER,
       EMPOWERED,
       overchannel('spell'),
       MASTERY(

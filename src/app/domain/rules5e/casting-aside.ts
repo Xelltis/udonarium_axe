@@ -59,6 +59,7 @@ const DEEDS: readonly CreatureAction['kind'][] = [
   'flits',
   'covers',
   'berries',
+  'bonds',
   'leap',
 ];
 

@@ -216,7 +216,7 @@ export const RANGER: RoleSheet = {
       ),
       has(
         'Primeval Awareness',
-        'It can spend a spell slot to know whether aberrations, celestials, dragons, elementals, fey, fiends or undead are within a mile.',
+        'It can spend a spell slot to know whether aberrations, celestials, dragons, elementals, fey, fiends or undead are within a mile, for a minute for each level of the slot.',
         undefined,
         3
       ),
@@ -250,6 +250,13 @@ export const RANGER: RoleSheet = {
         MULTIATTACK,
         'whirlwind-attack',
         has(WHIRLWIND, 'It can strike at any number of creatures around it.', undefined, 11)
+      ),
+      has(
+        'Vanish',
+        'It can hide as a bonus action, and nothing but magic tracks it unless it chooses to leave a trail.',
+        undefined,
+        14,
+        { boon: { trackless: 'magic' } }
       ),
       ifPicked(STAND, 'uncanny-dodge', { ...DODGES, from: STANDS_FROM }),
       ifPicked(STAND, 'evasion', { ...EVADES, from: STANDS_FROM }),

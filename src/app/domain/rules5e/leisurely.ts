@@ -56,7 +56,8 @@ export function neededFor(
   spell: Spell
 ): readonly MaterialNeeded[] {
   if (goods === undefined || homeOf(caster) !== 'party') return [];
-  return without?.includes('material') || pouch || magicItemOf(name) ? [] : needsOf(edition, spell);
+  const isBare = without?.includes('material') || spell.material === undefined;
+  return isBare || pouch || magicItemOf(name) ? [] : needsOf(edition, spell);
 }
 
 /** What of all that the party has not enough of, what others wear for a spell left out (see `wornForSpells`). */

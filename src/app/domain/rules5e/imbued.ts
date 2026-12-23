@@ -4,10 +4,12 @@ import { boonsOf } from '@axe/domain/rules5e/battle';
 import { bodyWeightOf, weightOfOwn } from '@axe/domain/rules5e/burdens';
 import { dropEffects, scoreShiftOf } from '@axe/domain/rules5e/conditions';
 import { byHarm, weaponsByHarm, weaponsHeldBy, weaponsOn } from '@axe/domain/rules5e/dropped-weapons';
+import { isByPact } from '@axe/domain/rules5e/pact-arms';
 import type {
   AttackAction,
   BoonGiven,
   CreatureAction,
+  DamageKind,
   DamageRoll,
   Imbued,
   SmallAction,
@@ -143,11 +145,24 @@ export function fillingOf(
 function armsOf(fighter: Fighter, action: AttackAction): Imbued[] {
   if (fighter.stilled) return [];
   const isBare = BARE.test(action.name);
-  return boonsOf(fighter).flatMap(({ arms, unarmed }) => {
-    const isIt = arms !== undefined && isStruckWith(fighter.creature, action, arms.weapon);
-    const filled = isBare ? unarmed : isIt ? arms : undefined;
-    return filled ? [filled] : [];
-  });
+  const pact = isBare ? [] : pactFilling(fighter, action);
+  return [
+    ...pact,
+    ...boonsOf(fighter).flatMap(({ arms, unarmed }) => {
+      const isIt = arms !== undefined && isStruckWith(fighter.creature, action, arms.weapon);
+      const filled = isBare ? unarmed : isIt ? arms : undefined;
+      return filled ? [filled] : [];
+    }),
+  ];
+}
+
+/** What the weapon of a pact lets whoever has it deal in place of what that deals itself, by the newer rules. */
+const PACT_HARMS: readonly DamageKind[] = ['necrotic', 'psychic', 'radiant'];
+
+/** What a pact makes of the weapon one has by it, by the newer rules: struck with by charisma, for harm of other kinds. */
+function pactFilling({ creature }: Fighter, { name }: AttackAction): Imbued[] {
+  if (creature.arms?.pact?.edition !== '5.2.1' || !isByPact(creature, name)) return [];
+  return [{ by: 'cha', plus: modifierOf(creature.scores[ABILITIES.indexOf('cha')]), orAny: PACT_HARMS }];
 }
 
 /** The dice a blow deals with those of what fills its weapon in place of its own, where they are no worse, and more. */
@@ -169,7 +184,7 @@ export function asImbued(fighter: Fighter, action: AttackAction): AttackAction {
 }
 
 function struckWith(fighter: Fighter, action: AttackAction, arms: Imbued): AttackAction {
-  const { toHit = 0, toHarm = 0, magical, or, type, dice, adds: besides = [], asks } = arms;
+  const { toHit = 0, toHarm = 0, magical, or, orAny = [], type, dice, adds: besides = [], asks } = arms;
   const own = action.by ?? 'str';
   const adds = action.plus ?? modifierOf(fighter.creature.scores[ABILITIES.indexOf(own)]);
   const isBetter = arms.plus !== undefined && arms.plus > adds + scoreShiftOf(fighter, own);
@@ -180,7 +195,10 @@ function struckWith(fighter: Fighter, action: AttackAction, arms: Imbued): Attac
     const isItsOwn = roll === first || roll.instead === 'twoHands';
     const changed = isItsOwn ? { ...roll, dice: diceFilled(roll.dice, dice, more + toHarm) } : roll;
     if (type) return { ...changed, type };
-    return or ? { ...changed, type: [...(Array.isArray(roll.type) ? roll.type : [roll.type]), or] } : changed;
+    const others = [...(or ? [or] : []), ...orAny];
+    return others.length < 1
+      ? changed
+      : { ...changed, type: [...(Array.isArray(roll.type) ? roll.type : [roll.type]), ...others] };
   };
   const damage = [...(action.hit?.damage ?? []).map(filled), ...besides];
   const hit = damage.length > 0 ? { ...action.hit, damage } : action.hit;

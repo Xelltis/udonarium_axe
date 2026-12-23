@@ -568,6 +568,7 @@ const KEPT_AS_IS = [
   'unclad',
   'unworn',
   'stowed',
+  'pact',
   'grip',
   'ready',
   'quiver',

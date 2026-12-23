@@ -169,10 +169,10 @@ describe('what a warlock adds to a hit of its pact weapon by the newer rules', (
   it('is a smite out of a slot, that has one no larger than huge fall where that is asked for', () => {
     const smitten = (way: string, foe: Partial<Creature> = {}) => {
       const { battle, me, foe: enemy } = fight(made('warlock', 5, NEWER, 'Eldritch Smite'), NEWER, foe);
-      hit(battle, me, 'Pact Blade');
+      hit(battle, me, 'Pact Longsword');
       const beats = follow(battle, me, 'eldritch-smite', rolls(), `3/${way}`) ?? [];
       expect(me.used).toMatchObject({ 'slot:3': 1 });
-      hit(battle, me, 'Pact Blade');
+      hit(battle, me, 'Pact Longsword');
       expect(offered(battle, me).filter((key) => key.includes('smite'))).toEqual([]);
       return [dealtTo(beats, 'foe'), suffers(enemy, 'prone')];
     };
@@ -189,11 +189,11 @@ describe('what a warlock adds to a hit of its pact weapon by the newer rules', (
       return Object.keys(dealt).length;
     };
     expect(offered(battle, me)).toEqual([]);
-    expect(more('Pact Blade')).toBeGreaterThan(1);
+    expect(more('Pact Longsword')).toBeGreaterThan(1);
     follow(battle, me, 'lifedrinker', rolls([8, 8]));
     expect(me.hp).toBe(10 + 8 + Math.floor((me.creature.scores[2] - 10) / 2));
     expect(me.used).toMatchObject({ hitDice: 1 });
-    expect(more('Pact Blade')).toBe(1);
+    expect(more('Pact Longsword')).toBe(1);
     expect(follow(battle, me, 'lifedrinker')).toBeNull();
   });
 });
@@ -277,7 +277,7 @@ it('has one that chooses for itself stun, and feed only once it is hurt', () => 
     const { battle, me } = fight(made('warlock', 9, NEWER, 'Lifedrinker'), NEWER);
     me.hp = hp;
     me.spent = { ...freshTurn(), bonus: true };
-    hit(battle, me, 'Pact Blade');
+    hit(battle, me, 'Pact Longsword');
     for (let at = 0; at < 2; at++) takeStep(battle, me, rolls());
     return me.used['hitDice'] ?? 0;
   };

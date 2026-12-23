@@ -107,7 +107,7 @@ describe('what each is by birth and by calling', () => {
     const a = fighterIn(battle, 'a');
     const names = () => usesOf(battle, a, 'action').flatMap(({ action }) => (action.anybodys ? [] : [action.name]));
     a.spent.light = true;
-    expect(names()).toEqual(['Two-Weapon Fighting', 'Shortsword', 'Dagger', 'Shortbow']);
+    expect(names()).toEqual(['Two-Weapon Fighting', 'Shortsword', 'Dagger', 'Shortbow', 'pick-a-pocket']);
     a.spent.action = true;
     grant(battle, a, { extraAttack: true }, { name: 'haste', by: 'a' }, rolls());
     expect(names()).toEqual(['Shortsword', 'Dagger', 'Shortbow']);

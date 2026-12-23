@@ -128,6 +128,7 @@ import { backInJar, goHome, hostOf, jarOf, leaveHost, MAGIC_JAR, takeBody } from
 import { escapeAsMist, harmEscaped, recoverFromEscape } from '@axe/domain/rules5e/misty-escape';
 import { mostThrown } from '@axe/domain/rules5e/overchannel';
 import { isOfShape } from '@axe/domain/rules5e/own-shapes';
+import { endPactAtDeath } from '@axe/domain/rules5e/pact-bond';
 import { placedFor } from '@axe/domain/rules5e/phantasm-places';
 import { askPhantasms, phantasmsOf } from '@axe/domain/rules5e/phantasms';
 import { kindPicked } from '@axe/domain/rules5e/picked-kinds';
@@ -180,6 +181,7 @@ import { isUnmoved, type SpellBearing } from '@axe/domain/rules5e/spell-proof';
 import { keptOff } from '@axe/domain/rules5e/spell-turning';
 import { capture } from '@axe/domain/rules5e/spells-in-things';
 import { splitApart } from '@axe/domain/rules5e/splitting';
+import { spreadMark } from '@axe/domain/rules5e/spreading-mark';
 import { settleDying } from '@axe/domain/rules5e/stable';
 import { driveStake } from '@axe/domain/rules5e/staking';
 import { cellsOfStanding } from '@axe/domain/rules5e/standing-spells';
@@ -817,6 +819,7 @@ function dieDown(battle: Battle, target: Fighter, draw: Draw): Beat[] {
   if (lost) return lost;
   target.dead = true;
   target.diedOn = battle.round;
+  endPactAtDeath(battle, target);
   return [{ is: 'dead', who: target.id }];
 }
 
@@ -857,6 +860,7 @@ export function die(battle: Battle, target: Fighter, draw: Draw): Beat[] {
   target.dead = true;
   target.diedOn = battle.round;
   target.escaped = undefined;
+  endPactAtDeath(battle, target);
   noteReturn(target, draw);
   const beats: Beat[] = [{ is: 'dead', who: target.id }, ...broken, ...endPossession(battle, target)];
   beats.push(...rouseRings(battle, target));
@@ -2029,6 +2033,7 @@ export function inflict(
       until: 'targetEnd',
     });
   }
+  if (amountOf(taken, true) > 0) beats.push(...spreadMark(battle, attacker, target, draw));
   return beats;
 }
 
@@ -2848,7 +2853,7 @@ export function askSaves(
       grave: isGraveFor(target, struck),
     };
     const known = unrolledOf(asked, target, source);
-    const isSpared = meetsSpellOf(target, against)?.how === 'unharmed';
+    const isSpared = ['unharmed', 'spared'].includes(meetsSpellOf(target, against)?.how ?? '');
     const lets =
       known === undefined && !isSpared && givesIn(battle, target, source, { asked: struck, name: from.name });
     const save = lets

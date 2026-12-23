@@ -8,6 +8,7 @@ import { gearOn } from '@axe/domain/rules5e/item-charges';
 import { trueName } from '@axe/domain/rules5e/item-names';
 import { wholeOfPart } from '@axe/domain/rules5e/item-stores';
 import { isCurse, itemBehind } from '@axe/domain/rules5e/magic-items';
+import { withPact } from '@axe/domain/rules5e/pact-arms';
 import { wearsPlainly } from '@axe/domain/rules5e/stilled-magic';
 import { wearsArmour } from '@axe/domain/rules5e/wearing';
 import { uncladOf } from '@axe/domain/rules5e/worn-in-shape';
@@ -75,7 +76,7 @@ export function settleShields(battle: Battle): Beat[] {
     if (handsLeft(battle, one) >= gripOf(battle, one).length) return over;
     one.unworn = [...(one.unworn ?? []), 'shield'];
     one.unclad = (one.unclad ?? 0) + SHIELD_S;
-    one.creature = uncladOf(one.creature.enchanted ?? one.creature, battle.edition, one.unworn);
+    one.creature = withPact(uncladOf(one.creature.enchanted ?? one.creature, battle.edition, one.unworn), one.pact);
     wearsPlainly(one);
     return [...over, { is: 'sheds', who: one.id, what: 'shield' }];
   });

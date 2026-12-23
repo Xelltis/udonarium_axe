@@ -12,6 +12,7 @@ export type RollFor =
   | 'death'
   | 'disarm'
   | 'unlock'
+  | 'pocket'
   | 'burst'
   | 'hide'
   | 'search'
@@ -181,6 +182,10 @@ function rollOf(beat: Beat, head: Beat): { key: unknown; isTest: boolean; seen: 
     case 'unlock': {
       const { who, dc, roll, made } = beat;
       return test({ ...testSeen(who, 'unlock', '', roll), against: dc, came: cameOf(made) });
+    }
+    case 'picksPocket': {
+      const { who, dc, roll, made } = beat;
+      return test({ ...testSeen(who, 'pocket', '', roll), against: dc, came: cameOf(made) });
     }
     case 'travels': {
       const { who, name, dc, roll, made } = beat;

@@ -23,6 +23,7 @@ import {
   isCowed,
   isExposed,
   isHelplessToBlows,
+  isInEmanation,
   isLightWorse,
   isLimp,
   isSurprised,
@@ -152,7 +153,7 @@ export function meetsSpellOf(
 /** Has somebody meet no more saves of a spell the way it was to meet the first of them, that being rolled. */
 function meetsNoMore(fighter: Fighter, { name, by }: SaveAgainst): void {
   const met = meetsSpellOf(fighter, { name, by });
-  if (!met || met.how === 'worse') return;
+  if (!met || met.how === 'worse' || met.how === 'spared') return;
   fighter.effects = fighter.effects.filter(({ boon }) => boon?.meets !== met);
 }
 
@@ -172,7 +173,7 @@ export function saveOddsOf(
   const met = meetsSpellOf(fighter, against)?.how;
   const isAsLargeAs = (size?: CreatureSize): boolean =>
     size !== undefined && CREATURE_SIZES.indexOf(fighter.creature.size) >= CREATURE_SIZES.indexOf(size);
-  const isSpared = met === 'sure' || met === 'unharmed' || isAsLargeAs(against.sureFor);
+  const isSpared = met === 'sure' || met === 'unharmed' || met === 'spared' || isAsLargeAs(against.sureFor);
   const sure = isSpared || (traitOf(fighter, 'magicProof') !== undefined && isAgainst(battle, against, 'magic'));
   let better = 0;
   let worse = met === 'worse' || met === 'worseOnce' ? 1 : 0;
@@ -240,7 +241,7 @@ function auraOver(battle: Battle, fighter: Fighter): number {
   for (const other of battle.fighters) {
     const aura = other.side === fighter.side && !other.dead && !other.gone ? traitOf(other, 'auraOfProtection') : null;
     if (!aura || !(battle.edition === '5.1' ? isConscious(other) : canAct(other))) continue;
-    if (feetBetween(battle.ground.grid, other, fighter) > (aura.area?.size ?? 10)) continue;
+    if (!isInEmanation(battle, other, fighter, aura.area?.size ?? 10)) continue;
     most = Math.max(most, aura.bonus ?? Math.max(1, modifierOf(scoreOf(other, 'cha'))));
   }
   return most;

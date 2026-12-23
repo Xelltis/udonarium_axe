@@ -26,7 +26,8 @@ export function countCarried({ edition }: Pick<Battle, 'edition'>, fighter: Figh
   const own = heldAs(name);
   const arms = armsOfOwn(fighter);
   if (arms) {
-    const some = arms.pack.weapons.filter((one) => nameOfCarried(edition, one) === own);
+    const has = [...(arms.made ? [arms.made] : []), ...arms.pack.weapons];
+    const some = has.filter((one) => nameOfCarried(edition, one) === own);
     return some.length > 0 ? some.reduce((sum, { count }) => sum + count, 0) : 1;
   }
   const { actions = [], bonus = [] } = fighter.creature;
@@ -39,12 +40,19 @@ export function isMissedBy({ id, form }: Pick<Fighter, 'id' | 'form'>, { who, ow
   return who === id && !(own && form);
 }
 
+/** Whether a weapon somebody has by a pact is out of the world, or is made of magic that is stilled where they stand. */
+function isPactAway({ pact, stilled, creature: { arms } }: Fighter, name: string): boolean {
+  if (arms?.pact?.name === undefined || arms.pact.name !== name) return false;
+  return pact?.gone === true || (stilled === true && arms.made !== undefined);
+}
+
 /**
  * How many of a weapon somebody has about it still, or of a magic thing it holds, those that lie on the board, hover out
  * of its hands, stand planted in the ground or have become a creature gone from it.
  */
 export function countLeft(battle: Battle, fighter: Fighter, name: string): number {
   const own = heldAs(name);
+  if (isPactAway(fighter, own)) return 0;
   const lying = (battle.dropped ?? []).filter((one) => isMissedBy(fighter, one) && heldAs(one.name) === own).length;
   const hovering = battle.standing.filter(({ spell, from }) => {
     const { releases, planted } = (from === fighter.id && battle.spellOf(spell)) || {};

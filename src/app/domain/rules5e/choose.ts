@@ -228,6 +228,7 @@ import { asTurnOf } from '@axe/domain/rules5e/mounted';
 import { timesLoaded } from '@axe/domain/rules5e/noting-blows';
 import { worthOfOwnGift } from '@axe/domain/rules5e/own-gifts';
 import { isIdleShape, trulyOf } from '@axe/domain/rules5e/own-shapes';
+import { worthOfPactMade } from '@axe/domain/rules5e/pact-bond';
 import { caughtOver } from '@axe/domain/rules5e/places';
 import { worthOfUprooting } from '@axe/domain/rules5e/planted-things';
 import { bodyOf, isAbleWithin, isBetterOut, isPossessed, leaveBody, mayPossess } from '@axe/domain/rules5e/possessing';
@@ -1446,6 +1447,8 @@ function bestAimHere(battle: Battle, fighter: Fighter, use: Use, temper: Temper)
       return { worth: WORTH_EVOKING, aim: {} };
     case 'unreads':
       return { worth: WORTH_SHUTTING_OUT, aim: {} };
+    case 'bonds':
+      return { worth: foes.length > 0 ? worthOfPactMade(fighter, action) : 0, aim: {} };
     case 'dodge':
       return { worth: worthOfDodging(battle, fighter, foes), aim: {} };
     case 'covers':

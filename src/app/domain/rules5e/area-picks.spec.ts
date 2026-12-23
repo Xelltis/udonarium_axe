@@ -1,10 +1,11 @@
-import type { Battle } from '@axe/domain/rules5e/battle';
+import type { Battle, Beat } from '@axe/domain/rules5e/battle';
 import { areaPickOf, pickedIn, type Use } from '@axe/domain/rules5e/blows';
 import { bestAim, likeliestPicks, temperOf } from '@axe/domain/rules5e/choose';
+import { stopHolding } from '@axe/domain/rules5e/conditions';
 import { doByHand, takenBy, takenIn } from '@axe/domain/rules5e/hand';
 import type { Creature, CreatureTrait, RulesEdition, SpellsAction } from '@axe/domain/rules5e/rules-data';
 import { kegAt } from '@axe/domain/rules5e/snares';
-import { usesOf } from '@axe/domain/rules5e/uses';
+import { perform, usesOf } from '@axe/domain/rules5e/uses';
 import { battleOf, dummy, fighterIn, rolls, rulesShelf } from '@axe/testing/rules5e-fights';
 
 const SCULPT: CreatureTrait = { name: 'Sculpt Spells', text: '', does: 'sculptSpells' };
@@ -144,13 +145,22 @@ describe('picking among those an area catches', () => {
     expect([picks.includes('a1'), picks.filter((id) => id.startsWith('a')).length]).toEqual([false, 1]);
   });
 
-  it('lets a sculptor pick as it casts an evocation, and not as it makes what the spell left come again', () => {
+  it('has a sculptor spare some from an evocation that stays for as long as it does, and none that is not of its own', () => {
     const { battle, me } = crowd('5.1', 'sunbeam', { traits: [SCULPT] });
     const cast = useOf(battle, 'sunbeam', 6);
-    doByHand(battle, me, { key: 'action/spell/sunbeam/6', at: AT }, rolls());
+    const harmed = (beats: readonly Beat[]) => beats.flatMap((beat) => (beat.is === 'hurt' ? [beat.who] : [])).sort();
+    const at = AT - 1;
+    me.at = 2 * 20 + 9;
+    const first = doByHand(battle, me, { key: 'action/spell/sunbeam/6', at }, rolls())!;
     me.spent.action = false;
     const again = usesOf(battle, me, 'action').find(({ standing }) => standing)!;
-    expect([areaPickOf(me, cast), areaPickOf(me, again)]).toEqual([{ by: 'spare', most: 7 }, null]);
+    expect([areaPickOf(me, cast), areaPickOf(me, again)]).toEqual([null, null]);
+    const spared = battle.fighters.filter(({ effects }) => effects.some(({ boon }) => boon?.meets?.how === 'spared'));
+    expect(spared.map(({ id }) => id).sort()).toEqual(['a1', 'a2', 'a3', 'a4', 'a5']);
+    const second = perform(battle, me, again, { at }, rolls());
+    expect([harmed(first), harmed(second)]).toEqual([['foe2'], ['foe2']]);
+    stopHolding(battle, me);
+    expect(battle.fighters.some(({ effects }) => effects.some(({ boon }) => boon?.meets))).toBe(false);
   });
 
   it('tells of whom an area catches those its caster may pick, not itself nor those a keg it sets off catches', () => {

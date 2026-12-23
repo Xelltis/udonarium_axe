@@ -224,6 +224,7 @@ const HEADS: ReadonlySet<Beat['is']> = new Set([
   'spotted',
   'disarm',
   'unlock',
+  'picksPocket',
   'burst',
   'rolls',
   'meal',

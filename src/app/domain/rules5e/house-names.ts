@@ -35,6 +35,7 @@ export const HOUSE_NAMES = [
   'burrow-under',
   'burning',
   'roll-sphere',
+  'pick-a-pocket',
   'lift-sphere',
   'put-down-sphere',
   'touch-bead',

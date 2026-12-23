@@ -88,7 +88,7 @@ export type Wrought =
   /** A glyph put at a cell, and one somebody has set off, who is told of as doing it. */
   | { readonly is: 'inscribed' | 'wentOff'; readonly at: number }
   | { readonly is: 'recalled' | 'hallowed' | 'rooted' | 'returned' | 'dwelling' }
-  | { readonly is: 'left'; readonly many: number }
+  | { readonly is: 'left' | 'holy'; readonly many: number }
   /** So many of the dead somebody made rise that are under it for as long again as they were at first. */
   | { readonly is: 'reasserted'; readonly many: number }
   /** Time stopped for all others for so many turns in a row, still so with so many to come, or going on again. */

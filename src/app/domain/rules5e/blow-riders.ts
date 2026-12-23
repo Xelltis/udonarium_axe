@@ -7,9 +7,11 @@ import { traitOf } from '@axe/domain/rules5e/conditions';
 import { isSizedBlow } from '@axe/domain/rules5e/growing';
 import { fallsOn, isRolled, rollsOf } from '@axe/domain/rules5e/harm';
 import { isSworn, SWORN_HARM } from '@axe/domain/rules5e/oaths';
+import { isAmong } from '@axe/domain/rules5e/pact-arms';
 import type { AttackAction, BoonGiven, DamageRoll, HitEffect, RulesEdition } from '@axe/domain/rules5e/rules-data';
 import { diceOf, diceText, type RollMode } from '@axe/domain/rules5e/rules-dice';
 import { decidesEachTime } from '@axe/domain/rules5e/standing-answers';
+import { UNARMED } from '@axe/domain/rules5e/weapons';
 
 /** How a blow was struck, for what is added to it by how. */
 export interface BlowStruck {
@@ -117,9 +119,19 @@ function onceOf(
   if (once.with && !attacker.effects.some((one) => one.name === once.with)) return [];
   const { onlyIf = {} } = once;
   if (onlyIf.by !== undefined && onlyIf.by !== by) return [];
-  if (onlyIf.with?.includes(name) === false || (onlyIf.reckless && !attacker.spent.reckless)) return [];
+  if (onlyIf.with && !isAmong(attacker.creature, name, onlyIf.with)) return [];
+  if (onlyIf.reckless && !attacker.spent.reckless) return [];
   const when = { far, advantage: mode === 'advantage' };
   return (once.hit?.damage ?? []).filter((roll) => isRolled(battle, roll, attacker, target, when));
+}
+
+/** What the features of somebody add to every blow of theirs from near, or to those alone they say (see `onlyIf`). */
+function everyOf({ creature }: Fighter, { name }: AttackAction): DamageRoll[] {
+  return (creature.traits ?? []).flatMap(({ does, hit, onlyIf }): DamageRoll[] => {
+    if (does !== 'everyBlow') return [];
+    if (onlyIf?.with && !isAmong(creature, name, onlyIf.with)) return [];
+    return onlyIf?.armed && name.endsWith(UNARMED) ? [] : (hit?.damage ?? []);
+  });
 }
 
 /**
@@ -175,7 +187,7 @@ export function ridersOf(
   const marked = (target?.effects ?? []).filter(
     ({ from, boon }) => from === attacker.id && boon?.marked && !(boon.markedBy === 'weapon' && struck.spell)
   );
-  const every = struck.spell || action.to === 'ranged' ? undefined : traitOf(attacker, 'everyBlow');
+  const every = struck.spell || action.to === 'ranged' ? [] : everyOf(attacker, action);
   const isKept = (mark: OnceMark): boolean => struck.kept?.includes(mark) === true;
   const once: Record<OnceMark, DamageRoll[]> = {
     sneaked: target && !isKept('sneaked') ? sneakOf(battle, attacker, target, action, struck) : [],
@@ -195,7 +207,7 @@ export function ridersOf(
       ...own.flatMap((boon) => boon.hits ?? []),
       ...marked.flatMap((one) => one.boon?.marked ?? []),
       ...(isSworn(attacker, target, action) ? [SWORN_HARM] : []),
-      ...(every?.hit?.damage ?? []),
+      ...every,
       ...twentyOf(attacker),
       ...once.preyed,
     ],

@@ -186,6 +186,7 @@ import { outlineIn } from '@axe/domain/rules5e/outlining';
 import { castOutside, mayWork } from '@axe/domain/rules5e/outside-spells';
 import { dealsDamage, mostDealt, mostThrown, overchannels, wearOut } from '@axe/domain/rules5e/overchannel';
 import { isOfShape, shiftOf } from '@axe/domain/rules5e/own-shapes';
+import { isAmong } from '@axe/domain/rules5e/pact-arms';
 import { goOnFrom, mayParry } from '@axe/domain/rules5e/parrying';
 import { floorWaysOf, openDown, openPassage, passageAimedAt } from '@axe/domain/rules5e/passages';
 import { askPhantasms, goesAtPhantasm, losePhantasms } from '@axe/domain/rules5e/phantasms';
@@ -253,6 +254,7 @@ import {
 import { turnAway, type TurnedAway } from '@axe/domain/rules5e/sanctuaries';
 import { endSpell, noteSaved } from '@axe/domain/rules5e/save-holds';
 import { keepScroll, readsScroll, scrollsFor } from '@axe/domain/rules5e/scroll-reading';
+import { lastsOn, sculptAhead, sculpts } from '@axe/domain/rules5e/sculpting';
 import { isSent, pickedToStrike, sentSpace, sentTo } from '@axe/domain/rules5e/sent-weapons';
 import { castShape, reshape } from '@axe/domain/rules5e/shape-casting';
 import { shapeWaysOf } from '@axe/domain/rules5e/shapes';
@@ -272,7 +274,6 @@ import { heldBySave } from '@axe/domain/rules5e/spell-turning';
 import { listsKept, takeOutOfThing } from '@axe/domain/rules5e/spells-in-things';
 import { keepsAnother, keptWaysOf } from '@axe/domain/rules5e/spells-kept';
 import { healInLight, litBy } from '@axe/domain/rules5e/spirit-lights';
-import { spreadMark } from '@axe/domain/rules5e/spreading-mark';
 import { settleDying } from '@axe/domain/rules5e/stable';
 import { decidesEachTime } from '@axe/domain/rules5e/standing-answers';
 import { shootingStopped } from '@axe/domain/rules5e/standing-spells';
@@ -801,7 +802,6 @@ function strikeAt(
   beats.push(...deliverVenom(battle, attacker, target, { action, venom, dealt, crit }, draw));
   if (brutal) beats.push(...strikeHome(battle, attacker, target, action, draw));
   beats.push(...doCunningly(battle, attacker, target, cunning, hid, draw));
-  if (target.hp + target.tempHp < before) beats.push(...spreadMark(battle, attacker, target, draw));
   attacker.spent.run = undefined;
   if (trample) attacker.spent.charged = target.id;
   if (trample && isUp(target)) {
@@ -1055,7 +1055,11 @@ export function hitFor(battle: Battle, fighter: Fighter, asked: AfterHit, id = '
     monks: hit.unarmed || isArmOfMonks(battle.edition, hit.arm),
     any: true,
   };
-  if (!isBy[asked.by] || (asked.with && !isWithAny(hit.name, asked.with)) || (asked.harming && !hit.harmed))
+  if (
+    !isBy[asked.by] ||
+    (asked.with && !isWithAny(hit.name, asked.with) && !isAmong(fighter.creature, hit.name, asked.with)) ||
+    (asked.harming && !hit.harmed)
+  )
     return undefined;
   if (hit.thing) return asked.creature ? undefined : thingIn(battle, hit.target) && hit;
   const target = fighterOf(battle, hit.target);
@@ -2057,10 +2061,12 @@ function laysLight({ gives, fail, hit }: Spell): boolean {
 /**
  * Casts on oneself, as a fight begins, what one's book has cast so beforehand, each out of a slot left for
  * it, but for what lies on it yet from before. What it brings lasts as the spell does, and a spell held by
- * concentrating is held. What one may do so as the fight begins it does where it would have it (see `isLitNow`).
+ * concentrating is held. What one may do so as the fight begins it does where it would have it (see `isLitNow`). One the
+ * fight takes by surprise has had no time for any of that.
  */
-export function castAhead(battle: Battle, fighter: Fighter, draw: Draw): Beat[] {
+export function castAhead(battle: Battle, fighter: Fighter, draw: Draw, isCaught = false): Beat[] {
   const beats: Beat[] = [];
+  if (isCaught) return beats;
   for (const action of spellLists(fighter, 'action')) {
     for (const known of action.spells.filter(({ ahead }) => ahead)) {
       const { dc, bonus, plus } = castingOfSpell(fighter, action, known);
@@ -2588,7 +2594,8 @@ export interface AreaPick {
  * How a spell put at a place that asks saves or heals lets its caster pick among those it catches: those of the
  * caster's choice, for a spell that says so, so many at most where it tells how many; or those spared it of the others
  * the caster sees (see {@link mayBePicked}), one more than the level it is cast at, for an evocation of one who has
- * learnt to sculpt them, and any number for one that says so (see `Spell.designates`); null where it takes in all alike,
+ * learnt to sculpt them, but for one that goes on asking for saves (see `sculptAhead`), and any number for one that
+ * says so (see `Spell.designates`); null where it takes in all alike,
  * and for what a spell left does once more, which is no cast.
  */
 export function areaPickOf(caster: Fighter, { cast, standing }: Pick<Use, 'cast' | 'standing'>): AreaPick | null {
@@ -2598,7 +2605,7 @@ export function areaPickOf(caster: Fighter, { cast, standing }: Pick<Use, 'cast'
   if (spell.kind === 'heal') return { by: 'choose', most: scaled(caster, cast).targets, helps: true };
   if (spell.designates) return { by: 'spare', ...(spell.designates === 'anybody' ? { unseen: true } : {}) };
   if (spell.choosy) return spell.targets ? { by: 'choose', most: scaled(caster, cast).targets } : { by: 'choose' };
-  return spell.school === 'evocation' && traitOf(caster, 'sculptSpells') ? { by: 'spare', most: 1 + level } : null;
+  return sculpts(caster, spell) && !lastsOn(spell) ? { by: 'spare', most: 1 + level } : null;
 }
 
 /**
@@ -2661,14 +2668,15 @@ function agonyOf(caster: Fighter, { spell, plus }: SpellCast): number {
   return traitOf(caster, 'agonizing')?.cantrips?.includes(spell.id) ? Math.max(0, plus) : 0;
 }
 
-/** Whether a spell hurts those it misses or who resist it by half, being a cantrip of one who has learnt that. */
+/** Whether a spell hurts those who resist it by half, being a cantrip of one who has learnt that. */
 export function isPotent(caster: Fighter, { level, notSpell }: Spell): boolean {
   return level === 0 && !notSpell && traitOf(caster, 'potentCantrip') !== undefined;
 }
 
-/** Whether a spell deals half of its damage to one its attack misses: by its own words, or being potent. */
+/** Whether a spell deals half of its damage to one its attack misses: by its own words, or being potent by the newer rules. */
 export function halvesOnMiss(caster: Fighter, spell: Spell): boolean {
-  return (spell.kind === 'attack' && spell.half === true) || isPotent(caster, spell);
+  const isGrazing = isPotent(caster, spell) && traitOf(caster, 'potentCantrip')?.missesToo === true;
+  return (spell.kind === 'attack' && spell.half === true) || isGrazing;
 }
 
 /** How one left to itself would break a spell off as it is cast: outright (see `Spell.stopsUpToSlot`) where it can. */
@@ -3008,6 +3016,7 @@ function castHere(battle: Battle, caster: Fighter, use: Use, aim: Aim, draw: Dra
   if (!again) beats.push(...freeTheLast(battle, caster, spell, cast.way), ...layToRest(battle, caster, spell.id));
   if (spell.holdsOne) beats.push(...letGoOfOthers(battle, caster, spell, targets));
   if (!again && !released) beats.push(...asCast(battle, caster, cast, kindsOf(harmOfSpell(spell)), draw));
+  if (!again && !released) beats.push(...sculptAhead(battle, caster, cast, draw));
   if (isLaid) {
     beats.push(...bendAhead(battle, caster, cast));
     beats.push(...layCharge(battle, caster, spell, leftBy(caster, cast), at, cast.bends));

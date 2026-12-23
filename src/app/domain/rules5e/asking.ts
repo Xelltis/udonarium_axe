@@ -132,6 +132,7 @@ export const ASK_SORTS = [
   'bears',
   'steed',
   'dons',
+  'bonds',
   'deflects',
   'braces',
   'engulfs',

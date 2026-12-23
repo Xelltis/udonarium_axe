@@ -468,11 +468,12 @@ export interface BendsWell {
 
 /**
  * How one meets the saves of a spell: it makes the first with no roll, which harms it not at all where it is
- * `unharmed`, or rolls them at a disadvantage, the first alone where that is said.
+ * `unharmed`, and all of them so where it is `spared`, or rolls them at a disadvantage, the first alone where that is
+ * said.
  */
 export interface SpellMet {
   spell: string;
-  how: 'sure' | 'unharmed' | 'worse' | 'worseOnce';
+  how: 'sure' | 'unharmed' | 'worse' | 'worseOnce' | 'spared';
 }
 
 /** What a spell deals the one it lies on as each turn of that one begins, while the spell lasts. */
@@ -872,6 +873,8 @@ export interface Imbued {
   stays?: true;
   /** The kind of damage that what the weapon itself deals may be instead. */
   or?: DamageKind;
+  /** The kinds of damage that may be instead, whichever of them whoever strikes with it likes. */
+  orAny?: readonly DamageKind[];
   /** The kind of damage that is instead, whatever it was. */
   type?: DamageKind;
   /** The dice the weapon deals in place of its own, where those are no better. */
@@ -2742,8 +2745,14 @@ export interface SmallAction extends ActionBase {
     | 'charge'
     | 'covers'
     | 'berries'
+    | 'bonds'
+    | 'steals'
     | 'gear'
     | 'text';
+  /** What it does with the weapon of a pact, for what does something with that (see `pactDeeds`). */
+  bonds?: 'makes' | 'binds' | 'breaks' | 'dismisses';
+  /** Whether it has whoever does it know of what is hallowed so near them as they feel for some kinds of creature. */
+  feelsHallowed?: true;
   /** What is done with the goods it is done with, for what does what no other kind of action does (see `gearDeeds`). */
   gearDoes?: GearDeed;
   /** What it may make with that, by what those go by among the goods, one of them to be chosen (see `Use.makes`). */
@@ -3229,7 +3238,9 @@ export interface CreatureTrait extends Partial<SaveAsked> {
    * The blows alone what it adds is added to: those struck by an ability (`by`), those of attacks of some names
    * (`with`), and those of one that struck recklessly since its turn began (`reckless`).
    */
-  onlyIf?: { by?: Ability; with?: readonly string[]; reckless?: true };
+  onlyIf?: { by?: Ability; with?: readonly string[]; reckless?: true; armed?: true };
+  /** Whether what it adds to spells that harm by half goes for those an attack misses as well (see `halvesOnMiss`). */
+  missesToo?: true;
   /** Whether what it adds once a turn goes with the first of those to hit, and is nothing to be kept for another. */
   compels?: true;
   /**

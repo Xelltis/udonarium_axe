@@ -24,6 +24,7 @@ import {
   FEET_A_CELL,
   feetBetween,
   type Footing,
+  hasLine,
   hasSight,
   isBesideWall,
   isEthereal,
@@ -929,12 +930,22 @@ export function boonsAbout(battle: Battle, fighter: Fighter): BoonGiven[] {
   return about.length === 0 ? own : [...own, ...about];
 }
 
+/**
+ * Whether one is within what comes forth from another, so many feet about them: by the newer rules that is an area, which
+ * goes round no wall.
+ */
+export function isInEmanation({ edition, ground }: Battle, from: Footing, one: Footing, feet: number): boolean {
+  if (feetBetween(ground.grid, from, one) > feet) return false;
+  return edition === '5.1' || from === one || hasLine(ground, from, one);
+}
+
 /** Whether what one creature has is given to another as well, where that stands: to those of its side, or it picked. */
 function isLent(battle: Battle, other: Fighter, fighter: Fighter, lends: Lent | undefined): boolean {
   if (!lends || (lends.to !== undefined && lends.to !== fighter.creature.id)) return false;
   if (lends.only ? !lends.only.includes(fighter.id) : other.side !== fighter.side) return false;
-  if (feetBetween(battle.ground.grid, other, fighter) > lends.feet) return false;
-  return !lends.hears || hears(battle, fighter, other);
+  if (lends.hears)
+    return feetBetween(battle.ground.grid, other, fighter) <= lends.feet && hears(battle, fighter, other);
+  return isInEmanation(battle, other, fighter, lends.feet);
 }
 
 /** Whether a creature sees somebody of its side within so many feet of it. */

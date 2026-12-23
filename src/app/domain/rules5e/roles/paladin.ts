@@ -45,7 +45,10 @@ const NIMBUS_SLOT = 5;
 const SENSED: CreatureType[] = ['celestial', 'fiend', 'undead'];
 const SENSED_FEET = 60;
 const STRIKES = { hit: { damage: [{ dice: '1d8', type: 'radiant' as const }] } };
-const STRIKES_A_CREATURE = { hit: { damage: [{ dice: '1d8', type: 'radiant' as const, creature: true }] } };
+const STRIKES_A_CREATURE = {
+  hit: { damage: [{ dice: '1d8', type: 'radiant' as const, creature: true }] },
+  onlyIf: { armed: true as const },
+};
 /** The choice of the dragons a dragonborn comes of. */
 
 /**
@@ -282,6 +285,7 @@ function paladin(numbers: Numbers): Made {
     name: 'Divine Sense',
     text: SENSE[edition],
     on: 'self',
+    feelsHallowed: true,
     ...(newer
       ? { lasts: 100, gives: { knows: { kinds: SENSED, feet: SENSED_FEET, through: true }, whileUp: true }, ...store }
       : {

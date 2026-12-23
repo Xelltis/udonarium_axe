@@ -7,6 +7,7 @@ import { type BlowRiders, type BlowStruck, ridersOf } from '@axe/domain/rules5e/
 import { hasCondition } from '@axe/domain/rules5e/conditions';
 import { coverFrom } from '@axe/domain/rules5e/cover';
 import { isNoLarger } from '@axe/domain/rules5e/fit-for';
+import { goodsLeft } from '@axe/domain/rules5e/gear-held';
 import { askSaves } from '@axe/domain/rules5e/harm';
 import type {
   AttackAction,
@@ -22,6 +23,9 @@ import { diceOf, type Draw } from '@axe/domain/rules5e/rules-dice';
 export const WITHDRAW = 'Withdraw';
 /** How it goes: half as far as it walks, with nobody striking at it for that. */
 export const WITHDRAWS: Going = { move: 0.5, slips: true, away: true };
+
+/** What a rogue has to have on it to poison anybody so. */
+const KIT = 'poisoners-kit';
 
 /** Something a rogue may do with a sneak attack, and how many of its dice that costs. */
 interface CunningStrike {
@@ -112,7 +116,8 @@ export function strikesCunningly(
     CUNNING_STRIKES[key].dice <= left &&
     !picked.includes(key) &&
     isNoLarger(target, CUNNING_STRIKES[key].noLarger) &&
-    (key !== 'stealth' || hid !== undefined);
+    (key !== 'stealth' || hid !== undefined) &&
+    (key !== 'poison' || battle.goods === undefined || goodsLeft(battle, KIT) > 0);
   while (picked.length < most) {
     const open = keys.filter(mayDo);
     if (open.length < 1) break;

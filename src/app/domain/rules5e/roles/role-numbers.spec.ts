@@ -256,12 +256,6 @@ describe('what a calling does, by its level and its edition', () => {
     expect(dart?.kind === 'attack' && dart.hit?.gives).toBeUndefined();
   });
 
-  it('has the pact blade of a warlock deal other kinds of damage by the newer rules', () => {
-    const blade = (edition: RulesEdition) =>
-      SEEDS.map((seed) => firstRoll(made('warlock', 5, edition, seed), 'Pact Blade')?.type).filter(Boolean);
-    expect(new Set(blade(NEWER).map(String))).toEqual(new Set(['slashing,necrotic,psychic,radiant']));
-  });
-
   it('gives a warlock what each of what it was taught does', () => {
     const taught = (name: string, level: number, edition: RulesEdition) =>
       SEEDS.map((seed) => made('warlock', level, edition, seed)).filter((one) => trait(one, name));

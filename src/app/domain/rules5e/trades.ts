@@ -2,6 +2,7 @@ import { type Battle, type Beat, type Fighter, homeOf, isUp } from '@axe/domain/
 import { highestSlotOf, slotsOfLevelLeft, type Use } from '@axe/domain/rules5e/blows';
 import type { CreatureType } from '@axe/domain/rules5e/creature-types';
 import { kindsOfCreature } from '@axe/domain/rules5e/kin';
+import { ROUNDS_A_MINUTE } from '@axe/domain/rules5e/rounds';
 import type { SlotTrade, SmallAction } from '@axe/domain/rules5e/rules-data';
 import { giveUsesBack, mostUsesOf, usesLeftOf } from '@axe/domain/rules5e/stores';
 
@@ -64,17 +65,49 @@ export function makeTrade(battle: Battle, fighter: Fighter, { name }: SmallActio
     return [{ is: 'regains', who: fighter.id, name, slot: level }];
   }
   if ('senses' in gain) {
-    return [{ is: 'feels', who: fighter.id, name, for: gain.senses, found: kindsAbout(battle, fighter, gain.senses) }];
+    return feelFor(battle, fighter, name, gain.senses, slot ?? 1);
   }
   const uses = gain.uses === 'slotLevel' ? (slot ?? 1) : (gain.uses ?? 1);
   const count = giveUsesBack(fighter, gain.pool, usesLeftOf(fighter, gain.pool) + uses);
   return [{ is: 'regains', who: fighter.id, name, pool: gain.pool, count }];
 }
 
+/** Has somebody feel for creatures of some kinds for so many minutes: of which there are any, and which come later. */
+function feelFor(
+  battle: Battle,
+  fighter: Fighter,
+  name: string,
+  kinds: readonly CreatureType[],
+  minutes: number
+): Beat[] {
+  const found = kindsAbout(battle, fighter, kinds);
+  fighter.effects = fighter.effects.filter((one) => one.name !== name || one.from !== fighter.id);
+  fighter.effects.push({ name, from: fighter.id, turns: minutes * ROUNDS_A_MINUTE, feels: { for: kinds, found } });
+  return [{ is: 'feels', who: fighter.id, name, for: kinds, found }];
+}
+
+/** Has somebody who still feels for creatures of some kinds know of those come near that were not there before. */
+export function feelMore(battle: Battle, fighter: Fighter): Beat[] {
+  return fighter.effects.flatMap((one): Beat[] => {
+    if (!one.feels) return [];
+    const { for: kinds, found } = one.feels;
+    const now = kindsAbout(battle, fighter, kinds);
+    const come = now.filter((kind) => !found.includes(kind));
+    one.feels = { for: kinds, found: now };
+    return come.length > 0
+      ? [{ is: 'feels', who: fighter.id, name: one.name, for: kinds, found: come, later: true }]
+      : [];
+  });
+}
+
 /** Of which of some kinds there is anybody alive on the floor besides those of a fighter's own side. */
-function kindsAbout({ fighters }: Battle, fighter: Fighter, kinds: readonly CreatureType[]): CreatureType[] {
+function kindsAbout(
+  { fighters, about: others = [] }: Battle,
+  fighter: Fighter,
+  kinds: readonly CreatureType[]
+): CreatureType[] {
   const about = new Set(
-    fighters
+    [...fighters, ...others]
       .filter((one) => isUp(one) && homeOf(one) !== homeOf(fighter))
       .flatMap(({ creature }) => kindsOfCreature(creature))
   );

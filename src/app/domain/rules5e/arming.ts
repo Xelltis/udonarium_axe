@@ -81,6 +81,10 @@ export interface Arming {
   /** What it casts by without a hand to spare for that: the holy symbol on its shield, or some of what it wields. */
   readonly focus?: { readonly shield?: true; readonly held?: readonly string[] };
   readonly pack: Pack;
+  /** That it has a weapon by a pact, by the rules of an edition, and what the blows with that go by (see `withPact`). */
+  readonly pact?: { readonly edition: RulesEdition; readonly name?: string };
+  /** The weapon it has made out of nothing, which is none of its pack. */
+  readonly made?: CarriedWeapon;
 }
 
 /** The kinds of weapon somebody has mastered: those it chose, and so many more out of what it carries, of some kinds. */
@@ -183,7 +187,8 @@ export function blowWithWeapon(
   const isDeft = kind === 'ranged' || ((finesse || isMonks) && arming.dex > arming.str);
   const mod = isDeft && !(finesse && arming.str >= arming.dex) ? arming.dex : arming.str;
   const by = mod === arming.dex && isDeft ? 'dex' : 'str';
-  const skill = arming.trained === 'all' || arming.trained.includes(id) ? arming.skill : 0;
+  const isByPact = arming.pact?.name !== undefined && arming.pact.name === nameOfCarried(edition, carried);
+  const skill = arming.trained === 'all' || isByPact || arming.trained.includes(id) ? arming.skill : 0;
   const isMastered = mastery !== undefined && mastersOf(arming).includes(id);
   const others = (arming.swaps ?? []).filter((one) => one !== mastery);
   const { effect = {}, ...does } = isMastered ? masteryOf(mastery, 8 + mod + skill) : {};
@@ -199,6 +204,7 @@ export function blowWithWeapon(
       effect,
       ...does,
       arm: id,
+      ...(isByPact ? { magical: true as const } : {}),
       ...(isMastered && others.length > 0 ? { masteries: [mastery, ...others] } : {}),
       ...(isMastered && mastery === 'nick' ? { nicks: true as const } : {}),
       ...(carried.metal ? { metal: carried.metal } : {}),
@@ -277,7 +283,8 @@ export function armedWith(
 
 /** Makes the blows of somebody out of what it carries, in the order it carries it. */
 export function armsMade(edition: RulesEdition, arming: Arming): ArmsMade {
-  const { weapons, shield } = arming.pack;
+  const { shield } = arming.pack;
+  const weapons = [...(arming.made ? [arming.made] : []), ...arming.pack.weapons];
   const blows = weapons.flatMap((one) => blowWithWeapon(edition, arming, one) ?? []);
   const lights = weapons.filter((one) => mayBeTwinned(edition, weaponOf(edition, one.of)));
   const many = lights.reduce((sum, { count }) => sum + count, 0);

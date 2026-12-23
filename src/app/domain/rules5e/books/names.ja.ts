@@ -388,6 +388,10 @@ export const NAMES_JA: RulesNames = {
     zombie: 'ゾンビ',
   },
   actions: {
+    'Pact of the Blade': '契約の武器を手に取る',
+    'Bind a Magic Weapon': '魔法の武器と契約する',
+    'Break the Bond': '武器との契約を解く',
+    'Dismiss Pact Weapon': '契約の武器を消す',
     'Abjure Foes': '敵を退ける',
     'Abyssal Glaive': '奈落の薙刀',
     'Acid Breath': '酸の息',
@@ -1008,6 +1012,7 @@ export const NAMES_JA: RulesNames = {
     'Don Shield': '盾を着ける',
   },
   traits: {
+    Vanish: '消失',
     Abduct: '連れ去り',
     'Aberrant Ground': '歪んだ地面',
     'Acid Absorption': '酸吸収',
@@ -1852,6 +1857,29 @@ export const NAMES_JA: RulesNames = {
     'zone-of-truth': '真実の場',
   },
   told: {
+    'As it casts an evocation, it can keep 1 + the level of the spell of the others it sees from all harm that asks a save.':
+      '力術の呪文を唱えるとき、見えているほかの者のうち1＋呪文レベル体までを、セーヴを求める害からすべて外せます。',
+    'A creature that makes its saving throw against one of its cantrips takes half the damage.':
+      '初級呪文へのセーヴに成功したクリーチャーにも、半分のダメージを与えます。',
+    'It can spend a spell slot to know whether aberrations, celestials, dragons, elementals, fey, fiends or undead are within a mile, for a minute for each level of the slot.':
+      '呪文枠を1つ使って、1マイル以内に異形・天上の者・竜・精霊・妖精・悪魔・アンデッドがいるかどうかを、呪文枠のレベル1つにつき1分のあいだ感じ取れます。',
+    'It can hide as a bonus action, and nothing but magic tracks it unless it chooses to leave a trail.':
+      'ボーナスアクションで隠れられます。自分から跡を残さないかぎり、魔法によらずに跡を追われることはありません。',
+    'It conjures a pact weapon, or bonds with a magic one, which it is proficient with, strikes with by its charisma where that is better, casts its spells by, and which can deal necrotic, psychic or radiant damage in place of its own. The bond ends once that is more than 5 feet away for a minute.':
+      '契約の武器を呼び出すか、魔法の武器と契約を結びます。その武器には習熟し、魅力のほうが高ければ魅力で振るえ、呪文の焦点具にもなります。武器のダメージの代わりに、壊死・精神・光輝のどれかのダメージも与えられます。5フィートより遠くに1分間離れると、契約は終わります。',
+    'It creates a magical pact weapon in the form of any melee weapon, which it is proficient with, or has a magic weapon be that by a ritual of an hour. It is gone once it is more than 5 feet away for a minute.':
+      '好きな近接武器の形をした、魔法の契約の武器を作り出します。その武器には習熟しています。1時間の儀式で、魔法の武器を契約の武器にもできます。5フィートより遠くに1分間離れると消えます。',
+    'A creature it hits with its pact weapon takes as much necrotic damage more as its charisma modifier, and at least 1.':
+      '契約の武器が当たったクリーチャーは、魅力修正値ぶん（最低1）の壊死ダメージを追加で受けます。',
+    'It conjures a pact weapon in its hand, a simple or martial melee weapon of its choice, or bonds with a magic weapon it carries. The one it had is its pact weapon no more.':
+      '好きな単純武器か軍用武器の近接武器を契約の武器として手の中に呼び出すか、持っている魔法の武器と契約を結びます。それまでの物は契約の武器ではなくなります。',
+    'It creates a pact weapon in its empty hand, in the form of a melee weapon of its choice, or has the magic weapon it bound appear there.':
+      '空いた手に、好きな近接武器の形をした契約の武器を作り出します。魔法の武器と契約しているときは、それが手に現れます。',
+    'With a ritual of an hour it makes a magic weapon it holds its pact weapon.':
+      '1時間の儀式で、持っている魔法の武器を契約の武器にします。',
+    'With a ritual of an hour it breaks its bond with the magic weapon that is its pact weapon.':
+      '1時間の儀式で、契約の武器にしている魔法の武器との契約を解きます。',
+    'It has its pact weapon disappear.': '契約の武器を消します。',
     '+1 to armor class while it wears armor. Already counted in.': '鎧を着ているあいだACに+1。計算済みです。',
     '+2 to attack rolls with ranged weapons. Already counted in.': '遠隔武器の攻撃ロールに+2。計算済みです。',
     'A beast or plant that attacks it must make a wisdom saving throw against its spells first. One that fails chooses another target or misses, and one that succeeds is immune to this for 24 hours.':
@@ -1990,8 +2018,6 @@ export const NAMES_JA: RulesNames = {
       '自分より大きい者の陰に隠れるだけで、隠れられます。',
     'Can move through the space of any creature that is larger than it, but not stop there.':
       '自分より大きい相手のいるマスを通り抜けられます。そこに止まることはできません。',
-    'Cast after each long rest with a level 1 slot, it makes its armor class 13 + its dexterity modifier. Both are already counted in.':
-      '長い休憩のあとに1レベルの呪文枠で唱えてあり、ACが13＋敏捷力修正になります。ACも使った枠も計算済みです。',
     'Casts any ritual spell of its book as a ritual without having it ready.':
       '呪文書にある儀式呪文を、準備していなくても儀式として唱えられます。',
     'Climbing costs it no extra movement, and it jumps as many feet further as its dexterity modifier with a run up.':
@@ -2000,8 +2026,6 @@ export const NAMES_JA: RulesNames = {
       '登る速さが歩く速さと同じになり、跳ぶ距離を敏捷力で決めます。',
     'Does not sleep, and no magic puts it to sleep. 4 hours of a long rest are the whole of one to it.':
       '眠らず、魔法でも眠らされません。4時間で長い休憩を終えられます。',
-    'Does not sleep, and no magic puts it to sleep. 4 hours of trance are a night of sleep to it, which is ruled by hand.':
-      '眠らず、魔法でも眠らされません。4時間の瞑想が一晩の眠りの代わりになります（時間は手で裁きます）。',
     'Does not sleep: 4 hours of meditation a day do for it what 8 hours of sleep do for a human.':
       '眠らず、1日4時間の瞑想が、人間の8時間の眠りの代わりになります。',
     'Fiends and undead within 30 feet that can see or hear it and fail their saving throw are turned for a minute, or until they are hurt: they move as far from it as they can with the Dash action, never coming nearer within 30 feet of it, break loose first of what holds them, or dodge where they cannot move, and take no reactions.':
@@ -2025,8 +2049,6 @@ export const NAMES_JA: RulesNames = {
     'In the first round of a fight it takes two turns, the second at its initiative less 10.':
       '戦闘の最初のラウンドに、手番を2回行います。2回目は、自分のイニシアチブから10を引いた所で来ます。',
     'It ages a year for every ten that pass.': '10年が過ぎるごとに1年ぶんしか歳を取りません。',
-    'It ages a year for every ten that pass. Ruled by hand.':
-      '10年が過ぎるごとに1年ぶんしか歳を取りません。手で裁きます。',
     'It always has Contact Other Plane ready, and casts it once between two long rests without a slot and without fail.':
       '異界との接触がいつも準備されていて、長い休憩ごとに1回、呪文枠なしで唱えられます。このときのセーヴは必ず成功します。',
     'It always has Divine Smite ready, and casts it once between two long rests without a slot.':
@@ -2082,8 +2104,6 @@ export const NAMES_JA: RulesNames = {
       'アクションと気4点を使い、1分のあいだ透明になり、力場以外のすべてのダメージに抵抗を得ます。気8点を使うと、物質要素なしで、自分だけに「星界への投射」を唱えられます。',
     'Beside a wall it can spend a minute making camouflage and hide, seen or not, with +10 to stealth checks until it moves, or takes an action or a reaction.':
       '壁のそばで1分かけて身を隠す偽装を作り、見られていても隠れられます。動くか、アクションかリアクションを取るまで、隠密の判定に+10。',
-    'It can spend a spell slot to know whether aberrations, celestials, dragons, elementals, fey, fiends or undead are within a mile.':
-      '呪文枠を1つ使うと、1マイル以内に異形・天使・竜・精霊・フェイ・悪魔・不死者がいるかどうかが分かります。',
     'As an action it can cast Find Familiar with a spell slot or a use of Wild Shape, without what the spell needs. The familiar is a fey, and goes as it finishes a long rest.':
       'アクションを使って、呪文枠か「野生の姿」の1回ぶんで「使い魔の召喚」を物質要素なしで唱えられます。来るのはフェイの使い魔で、長い休憩を終えると去ります。',
     'It can spend a use of its rage to have its action of this name back before a long rest.':
@@ -2158,8 +2178,6 @@ export const NAMES_JA: RulesNames = {
       '呪文の酸・冷気・火・電撃・毒・轟音のダメージを、この中の別の種類に変えます。魔力点を1点使います。',
     'It channels divinity at as many creatures it can see within 60 feet as its charisma modifier: those that fail a wisdom saving throw are frightened for a minute, or until they are hurt, and while so can only move, take an action or take a bonus action on each of their turns.':
       '見えている60フィート以内のクリーチャーを、魅力修正と同じ数まで選んで神性を向けます。判断力セーヴに失敗した相手は、1分のあいだ、または傷つくまで恐怖状態になり、そのあいだは手番ごとに移動・アクション・ボーナスアクションのうち1つしかできません。',
-    'It conjures a pact weapon, which it strikes with by its charisma, and which can deal necrotic, psychic or radiant damage in place of its own. Already counted in.':
-      '契約の武器を呼び出し、魅力で振るいます。武器のダメージの代わりに、壊死・精神・光輝のどれかのダメージも与えられます。計算済みです。',
     'It dashes as a bonus action, as often between two rests as its proficiency bonus, and gains as many temporary hit points as that bonus.':
       'ボーナスアクションで走り、習熟ボーナスと同じだけの一時HPを得ます。休憩ごとに、習熟ボーナスと同じ回数まで使えます。',
     'It dashes as a bonus action.': 'ボーナスアクションで走ります。',
@@ -2307,21 +2325,11 @@ export const NAMES_JA: RulesNames = {
       '武器の攻撃は、出目が18から20でクリティカルになります。',
     'Its weapon attacks are critical hits on a roll of 19 or 20.':
       '武器の攻撃は、出目が19か20でクリティカルになります。',
-    'Knows Light and Mage Hand, and casts Mage Armor once between two long rests without a slot.':
-      '「明かり」と「魔術師の手」を覚えていて、「魔術師の鎧」を長い休憩ごとに1回、呪文枠なしで使えます。',
-    'Knows Light and Thaumaturgy, and casts Healing Word once between two long rests without a slot.':
-      '「明かり」と「奇跡のわざ」を覚えていて、「癒やしの言葉」を長い休憩ごとに1回、呪文枠なしで使えます。',
     'Knows Prestidigitation. From level 3 it casts Detect Magic, and from level 5 Misty Step, once each between two long rests without a slot.':
       '「手品」を覚えています。3レベルから「魔法の感知」を、5レベルから「霧の歩み」を、それぞれ長い休憩ごとに1回、呪文枠なしで使えます。',
     'Knows Prestidigitation. From level 3 it casts Detect Magic, and from level 5 Misty Step, once each between two long rests without a slot. It can change that cantrip for another of the wizard list as it finishes a long rest.':
       '「手品」を覚えています。3レベルから「魔法の感知」を、5レベルから「霧の歩み」を、それぞれ長い休憩ごとに1回、呪文枠なしで使えます。手品は、長い休憩を終えるときに魔術師のほかの初級呪文と入れ替えられます。',
-    'Knows Prestidigitation. From level 5 it casts Misty Step once between two long rests without a slot.':
-      '「手品」を覚えています。5レベルから、「霧の歩み」を長い休憩ごとに1回、呪文枠なしで使えます。',
     'Knows one wizard cantrip more, of its people.': '種族の力で、魔術師の初級呪文を1つ多く覚えています。',
-    'Knows two cleric cantrips more, and casts one level 1 cleric spell once between two long rests without a slot.':
-      '僧侶の初級呪文を2つ多く覚えていて、僧侶の1レベル呪文1つを長い休憩ごとに1回、呪文枠なしで使えます。',
-    'Knows two wizard cantrips more, and casts one level 1 wizard spell once between two long rests without a slot.':
-      '魔術師の初級呪文を2つ多く覚えていて、魔術師の1レベル呪文1つを長い休憩ごとに1回、呪文枠なしで使えます。',
     'Knows where any hidden or invisible creature within 10 feet of it is, while it can hear.':
       '耳が聞こえるあいだ、10フィート以内に隠れている者や透明な者の居場所が分かります。',
     'No attack roll against it has advantage while it is not incapacitated.':
@@ -2332,8 +2340,6 @@ export const NAMES_JA: RulesNames = {
       '地獄の血筋です。火のダメージに抵抗があり、炎の矢を知っています。3レベルと5レベルから、地獄の叱責と暗闇を長い休憩ごとに1回、呪文枠なしで唱えます。',
     'Of the wood elves: its speed is 35 feet, it knows Druidcraft, and from levels 3 and 5 it casts Longstrider and Pass without Trace once between two long rests without a slot.':
       '森エルフの血筋です。移動速度は35フィートで、草木のわざを知っています。3レベルと5レベルから、早足と足跡を残さないを長い休憩ごとに1回、呪文枠なしで唱えます。',
-    'Of those in the area of an evocation, it can keep 1 + the level of the spell from all harm.':
-      '力を放つ系統の呪文の範囲にいる者のうち、1＋呪文のレベルの人数を巻き込まずに済みます。',
     'On a critical hit with a melee attack it rolls 1 more of the damage dice of the weapon.':
       '近接攻撃でクリティカルを出すと、武器のダメージダイスを1個多く振ります。',
     'On a critical hit with a melee attack it rolls 2 more of the damage dice of the weapon.':
@@ -2348,12 +2354,8 @@ export const NAMES_JA: RulesNames = {
       '長い休憩ごとに1回、短い休憩の終わりに、レベルの合計が自分のレベルの半分（端数切り上げ）までの呪文枠を取り戻します。6レベル以上の枠は戻りません。長い休憩ごとに1回、円環の呪文1つを呪文枠なしで唱えられます。',
     'Once a turn, as it hits with an attack, it can hurl the creature through the lower planes, once between two long rests: it takes 8d10 psychic damage on a charisma saving throw failed, and is gone and incapacitated until the end of the next turn of the warlock. A spell slot gives back its use.':
       '1手番に1回、攻撃が当たったとき、相手を下方世界へ放り込めます（長い休憩ごとに1回）。相手は魅力セーヴに失敗すると8d10の精神ダメージを受け、契約術師の次の手番の終わりまで姿を消して行動不能状態になります。呪文枠を1つ使うと、この特徴をもう1回使えます。',
-    'Once a turn, as it hits with its pact weapon, it can spend a slot to deal 1d8 force damage more, 1d8 more for each level of the slot, and knock the creature prone. Ruled by hand.':
-      '1手番に1回、契約の武器が当たったとき、呪文枠を1つ使って1d8の力場ダメージを追加し（呪文枠のレベル1つにつき、さらに1d8）、相手を転倒状態にできます。手で裁きます。',
     'Once a turn, in its own or in anybody else’s, a creature it hits with a weapon that is below its hit point maximum takes 1d8 damage more.':
       '自分の手番でもほかの者の手番でも、1手番に1回、HPが最大より減っているクリーチャーに武器を当てると、1d8のダメージを追加で与えます。',
-    'Once a turn, in its own or in anybody else’s, a creature it hits with its pact weapon takes 1d6 necrotic, psychic or radiant damage more. Keeping it from its other weapons, and spending a hit die to regain hit points with it, are ruled by hand.':
-      '自分の手番でもほかの者の手番でも、1手番に1回、契約の武器が当たったクリーチャーに1d6の壊死・精神・光輝のどれかのダメージを追加で与えます。ほかの武器には付けないことと、このときヒットダイスを使ってHPを回復することは手で裁きます。',
     'Once a turn, when it hits with an unarmed strike of its Attack action, it can both deal damage and grapple. It has advantage on attacks against a creature it is grappling, and moving one of its own size or smaller costs it nothing more.':
       '1手番に1回、攻撃アクションでの素手の打撃が当たったとき、ダメージを与えたうえでつかめます。つかんでいる相手への攻撃ロールに有利が付き、自分と同じ大きさまでの相手なら、つかんだまま動いても余分な移動がかかりません。',
     'Once between two long rests, right after it rolls a d20 for a test that fails, it can roll the die again and use the new roll.':
@@ -2787,10 +2789,6 @@ export const NAMES_JA: RulesNames = {
       '同じ世界にいるあいだ、どれだけ離れていても使い魔と心で話し、その目と耳を借りられます。',
     'It knows Find Familiar and can cast it as a ritual, and its familiar can take more forms than others. As it takes the Attack action, it can forgo one of its own attacks to have its familiar make one with its reaction.':
       '「使い魔を呼ぶ」を覚え、儀式として唱えられます。使い魔は、ほかの使い魔にない姿も取れます。攻撃アクションを取るとき、自分の攻撃1回をあきらめると、使い魔がリアクションで1回攻撃します。',
-    'It sees through the eyes of its familiar and hears what it hears until the start of its next turn, blind and deaf to its own surroundings meanwhile.':
-      '次の自分の手番の始まりまで、使い魔の目で見て、その耳で聞きます。そのあいだ、自分のまわりは見えず、聞こえません。',
-    'It sees through the eyes of its familiar and hears what it hears until the start of its next turn.':
-      '次の自分の手番の始まりまで、使い魔の目で見て、その耳で聞きます。',
     'Its familiar goes to a place of its own until it is called back.':
       '使い魔を別の空間へしまいます。呼び戻すまでそこで待ちます。',
     'The familiar it has dismissed comes back to an unoccupied space within 30 feet.':
