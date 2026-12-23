@@ -6,6 +6,7 @@ import type { BookKey, HeroKey } from '@axe/domain/adventure/rules-key';
 import { adventurerOf, choicesMadeBy } from '@axe/domain/rules5e/adventurers';
 import type { ChoiceMade } from '@axe/domain/rules5e/class-choices';
 import { withFeatureSpells } from '@axe/domain/rules5e/feature-spells';
+import type { ClothesOver } from '@axe/domain/rules5e/gear-armour';
 import { withItemSpells } from '@axe/domain/rules5e/item-spells';
 import { inVariant } from '@axe/domain/rules5e/monster-variants';
 import type { Creature, RulesEdition, Spell } from '@axe/domain/rules5e/rules-data';
@@ -15,8 +16,11 @@ import { TranslocoService } from '@jsverse/transloco';
 export interface RulesShelf {
   readonly edition: RulesEdition;
   readonly monsters: readonly Creature[];
-  /** The creature a piece is, a monster of the edition or an adventurer, or undefined for one it does not have. */
-  creatureOf(key: BookKey): Creature | undefined;
+  /**
+   * The creature a piece is, a monster of the edition or an adventurer, or undefined for one it does not have; an
+   * adventurer in the clothes that are told, where any are, and not in those of its pack.
+   */
+  creatureOf(key: BookKey, clothes?: ClothesOver): Creature | undefined;
   /** All an adventurer of the edition was asked to choose as it was put together, and what it came to. */
   choicesOf(key: HeroKey): readonly ChoiceMade[];
   readonly spells: readonly Spell[];
@@ -62,13 +66,14 @@ export class RulesLibraryService {
     return {
       edition,
       monsters,
-      creatureOf: (key) => {
+      creatureOf: (key, clothes) => {
         if (!('monster' in key))
           return adventurerOf(key.role, key.level, key.edition, {
             spells,
             seed: key.seed,
             picks: key.picks,
             pack: key.pack,
+            clothes,
           });
         const written = `${key.monster}/${key.variant ?? ''}`;
         const creature = creatures.get(key.monster);

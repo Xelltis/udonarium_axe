@@ -329,6 +329,7 @@ export class AdventureRestService {
     this.clock.goBy(run, mending);
     const comers = comer ? this.bandOf(board, comer) : [];
     if (comers.length > 0) this.bringUpon(board, comers, party);
+    else this.deeds.do(run, { is: 'tend' });
   }
 
   /** Has whoever gains its inspiration anew by a rest, and has it yet, hand that on, and answers what is said of it. */

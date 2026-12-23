@@ -65,10 +65,16 @@ export function shelfOf(edition: RulesEdition): RulesShelf {
   return {
     edition,
     monsters,
-    creatureOf: (key) =>
+    creatureOf: (key, clothes) =>
       'monster' in key
         ? inVariant(monster(key.monster), key.variant, spells)
-        : adventurerOf(key.role, key.level, key.edition, { spells, seed: key.seed, picks: key.picks, pack: key.pack }),
+        : adventurerOf(key.role, key.level, key.edition, {
+            spells,
+            seed: key.seed,
+            picks: key.picks,
+            pack: key.pack,
+            clothes,
+          }),
     choicesOf: ({ role, level, edition: of, seed, picks, pack }) =>
       choicesMadeBy(role, level, of, { spells, seed, picks, pack }),
     spells,

@@ -218,6 +218,27 @@ describe('AdventureGearService', () => {
       expect(pouchIn(floor)).toEqual({ gold: 0, items: {}, worn: {}, attuned: {} });
     });
 
+    it('has a shield changed in a fight be where it was put: among the goods, in the pouch or on their arm', async () => {
+      const floor = await carrying('ab.', (mark) => ({
+        worn: { [mark('a')]: ['shield-1'] },
+        items: { 'shield-2': 1 },
+        goods: {},
+      }));
+      const who = floor.piece('a').sceneKey;
+      const change = (shield: boolean, came: { id: string; as: string }, taken?: string): void => {
+        const board = boardOf(floor);
+        const { fighter } = castOf(board, floor, 'a');
+        fighter.creature = board.battle.redress!(fighter, { shield }, taken)!;
+        board.battle.gearCame = [{ who, ...came }];
+        gears.settle(board);
+      };
+      change(false, { id: 'shield', as: 'doffed' });
+      expect(pouchIn(floor)).toMatchObject({ worn: {}, items: { 'shield-1': 1, 'shield-2': 1 } });
+      change(true, { id: 'shield-2', as: 'donned' }, 'shield-2');
+      expect(pouchIn(floor)).toMatchObject({ worn: { [who]: ['shield-2'] }, items: { 'shield-1': 1 } });
+      expect(castOf(boardOf(floor), floor, 'a').fighter.creature.gear).toEqual(['shield-2']);
+    });
+
     it('has what a spell told of be known wherever there is any of it', async () => {
       const floor = await carrying('ab.', (mark) => ({
         items: { [`?${RAM}`]: 1 },

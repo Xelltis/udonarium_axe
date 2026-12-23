@@ -2,21 +2,15 @@ import { computed, inject, Injectable, signal } from '@angular/core';
 import type { AdventureBoard } from '@axe/application/adventure/adventure-board.service';
 import { AdventureDeedsService } from '@axe/application/adventure/adventure-deeds.service';
 import { AdventureDescentService } from '@axe/application/adventure/adventure-descent.service';
-import { AdventureGearService, bareOf } from '@axe/application/adventure/adventure-gear.service';
+import { AdventureGearService } from '@axe/application/adventure/adventure-gear.service';
 import { AdventureRunService } from '@axe/application/adventure/adventure-run.service';
-import { growSheet } from '@axe/application/adventure/adventure-sheet';
-import { AdventureSoulsService } from '@axe/application/adventure/adventure-souls.service';
 import { AdventureStableService } from '@axe/application/adventure/adventure-stable.service';
 import { ChatMessageService } from '@axe/application/chat/chat-message.service';
 import { encodeI18nMessage } from '@axe/application/i18n/i18n-message';
-import { TRANSLATE_FN } from '@axe/application/i18n/translate.token';
 import { GameObject } from '@axe/core/sync/game-object';
 import { partyLoad } from '@axe/domain/adventure/party-load';
-import { type HeroKey, readRulesKey } from '@axe/domain/adventure/rules-key';
-import { keepFighters, type RunCast } from '@axe/domain/adventure/run-board';
+import { type RunCast } from '@axe/domain/adventure/run-board';
 import { thingsOfThose } from '@axe/domain/adventure/run-clad';
-import { gearAtWork } from '@axe/domain/adventure/run-gear';
-import { wornBy } from '@axe/domain/adventure/run-pouch';
 import { readRunBands, readRunFight } from '@axe/domain/adventure/run-records';
 import {
   corrodedBeside,
@@ -25,17 +19,13 @@ import {
   type TradeAsked,
   traded,
   type Trader,
-  traderOf,
   type TradeRules,
 } from '@axe/domain/adventure/trade';
 import { saidNameOf } from '@axe/domain/character/hidden-name';
 import type { PeerCursor } from '@axe/domain/peer/peer-cursor';
-import { coatedApart } from '@axe/domain/rules5e/ammo';
 import type { Pack } from '@axe/domain/rules5e/arming';
 import { isUnbeaten } from '@axe/domain/rules5e/battle';
 import { type Burden, isTooMuch } from '@axe/domain/rules5e/burdens';
-import { asChosen } from '@axe/domain/rules5e/choosing-afresh';
-import { withGear } from '@axe/domain/rules5e/magic-items';
 import { animalBehind, soldFor, type Ware, wareOf, weaponBehind, weightFor } from '@axe/domain/rules5e/wares';
 
 /** Why nobody can go shopping as things stand. */
@@ -57,10 +47,8 @@ export class AdventureShopService {
   private readonly deeds = inject(AdventureDeedsService);
   private readonly descent = inject(AdventureDescentService);
   private readonly gears = inject(AdventureGearService);
-  private readonly souls = inject(AdventureSoulsService);
   private readonly stable = inject(AdventureStableService);
   private readonly chat = inject(ChatMessageService);
-  private readonly t = inject(TRANSLATE_FN);
 
   /** The adventure whose shop this seat has gone to, by what that goes by. */
   private readonly goneTo = signal<string | null>(null);
@@ -98,10 +86,9 @@ export class AdventureShopService {
   }
 
   /** What one of the party trades with, as it stands now. */
-  traderOf(board: AdventureBoard, { mark, fighter }: RunCast): Trader {
-    const pouch = this.gears.pouchOf(board);
+  traderOf(board: AdventureBoard, one: RunCast): Trader {
     const { had, free } = this.stable.of(board);
-    const trader = traderOf(pouch, board.battle, { ...fighter, creature: bareOf(fighter) }, wornBy(pouch, mark));
+    const trader = this.gears.traderOf(board, one);
     return { ...trader, free: { ...trader.free, ...free }, animals: had };
   }
 
@@ -178,24 +165,15 @@ export class AdventureShopService {
   }
 
   /**
-   * Has one of the party carry other weapons and other ammunition than they did, which their sheet tells of from then
-   * on, the ammunition counted anew.
+   * Has one of the party carry other weapons and other ammunition than they did (see `AdventureGearService.rearm`): a
+   * weapon bought beside one that has corroded is as good as new.
    */
-  private arm(board: AdventureBoard, { mark, piece, fighter }: RunCast, pack: Pack, asked: TradeAsked): void {
-    const { run, shelf, words } = board;
-    const key = readRulesKey(piece.rulesKey);
-    if (!key || !('role' in key)) return;
-    const now: HeroKey = { ...key, pack };
-    const [was, is] = [shelf.creatureOf(key), shelf.creatureOf(now)];
-    if (!was || !is) return;
-    const gear = gearAtWork(this.gears.pouchOf(board), mark, shelf.edition);
-    const asWorn = (one: typeof was) => asChosen(withGear(one, gear, shelf.edition), fighter, shelf.spellOf);
-    this.souls.growing(run, piece, (one) => growSheet(one, asWorn(was), asWorn(is), { key: now, t: this.t, words }));
-    fighter.quiver = coatedApart(fighter);
+  private arm(board: AdventureBoard, one: RunCast, pack: Pack, asked: TradeAsked): void {
+    const { fighter } = one;
     const weapon = weaponBehind(asked.id);
     if (weapon && fighter.corroded && HAS_MORE.includes(asked.is))
       fighter.corroded = corrodedBeside(fighter.corroded, weapon.of);
-    keepFighters(run, [fighter]);
+    this.gears.rearm(board, one, pack);
   }
 
   /** What is told the room of a trade: who had it, of how much of what, and for how much. */

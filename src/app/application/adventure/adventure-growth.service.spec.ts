@@ -17,6 +17,7 @@ import { createDefaultEffectPresets } from '@axe/domain/effect/builtin-effect-pr
 import { PeerCursor } from '@axe/domain/peer/peer-cursor';
 import { adventurerOf } from '@axe/domain/rules5e/adventurers';
 import { withGear } from '@axe/domain/rules5e/magic-items';
+import type { ArmourName } from '@axe/domain/rules5e/rules-data';
 import { ADVENTURE_PROVIDERS, type LittleFloor, littleFloor } from '@axe/testing/adventure-room';
 import { rulesShelf } from '@axe/testing/rules5e-fights';
 
@@ -213,6 +214,19 @@ describe('AdventureGrowthService', () => {
     await rewarded(floor, ['G']);
 
     expect(Number(rulesFieldOf(grown, 'ac')!.value)).toBe(ac);
+  });
+
+  it('has one whose own arms are written down in the armour of their new level, unless they changed that', async () => {
+    const wears = async (armour: ArmourName): Promise<string | undefined> => {
+      const floor = littleFloor(['a..G'], 'ogre');
+      const pack = { weapons: [{ of: 'dagger', count: 1 }], armour } as const;
+      floor.piece('a').rulesKey = writeRulesKey({ edition: '5.2.1', role: 'rogue', level: 2, pack });
+      floor.run.xp = 899;
+      await rewarded(floor, ['G']);
+      const key = readRulesKey(floor.piece('a').rulesKey);
+      return key && 'role' in key ? key.pack?.armour : undefined;
+    };
+    expect([await wears('leather'), await wears('hide')]).toEqual(['studded-leather', 'hide']);
   });
 
   it('has one who grows go as fast as they do from then on', async () => {

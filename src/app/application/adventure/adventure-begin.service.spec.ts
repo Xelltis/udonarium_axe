@@ -21,6 +21,7 @@ import { rulesFieldOf } from '@axe/domain/adventure/rules-fields';
 import { type BookKey, readRulesKey } from '@axe/domain/adventure/rules-key';
 import { readRunBegan } from '@axe/domain/adventure/run-began';
 import type { RunCast } from '@axe/domain/adventure/run-board';
+import { creatureClad } from '@axe/domain/adventure/run-board';
 import { readRunCamp } from '@axe/domain/adventure/run-camp';
 import { readRunPouch, wornBy } from '@axe/domain/adventure/run-pouch';
 import { DEFAULT_RUN_OPTIONS, readFightersKept, readMarks, readRunBands } from '@axe/domain/adventure/run-records';
@@ -40,7 +41,6 @@ import { PeerCursor } from '@axe/domain/peer/peer-cursor';
 import { PeerRole } from '@axe/domain/peer/peer-role';
 import { adventurerOf } from '@axe/domain/rules5e/adventurers';
 import { feetBetween, footprintOf, hasLine, hasRoom, reachOf } from '@axe/domain/rules5e/battle-ground';
-import { withGear } from '@axe/domain/rules5e/magic-items';
 import { cellCenterOf, cellGridOf, cellIndexAt } from '@axe/domain/tabletop/fog/cell-grid';
 import { GameTable } from '@axe/domain/tabletop/game-table';
 import { TableSelecter } from '@axe/domain/tabletop/table-selecter';
@@ -200,8 +200,8 @@ describe('AdventureBeginService', () => {
     await boards.prepare(run);
     const shelf = await TestBed.inject(RulesLibraryService).shelf('5.2.1');
     for (const { piece, mark, fighter } of boards.read(run)!.cast.filter(({ band }) => !band)) {
-      const bare = shelf.creatureOf(readRulesKey(piece.rulesKey) as BookKey)!;
-      expect(fighter.creature).toEqual(withGear(bare, wornBy(pouch, mark), '5.2.1'));
+      const key = readRulesKey(piece.rulesKey) as BookKey;
+      expect(fighter.creature).toEqual(creatureClad(shelf, key, { gear: wornBy(pouch, mark) }));
       expect(Number(rulesFieldOf(piece, 'ac')!.value)).toBe(fighter.creature.ac);
     }
   });

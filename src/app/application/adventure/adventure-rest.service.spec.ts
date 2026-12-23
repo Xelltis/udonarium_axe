@@ -5,6 +5,7 @@ import { AdventureDeedsService } from '@axe/application/adventure/adventure-deed
 import { AdventureFightService } from '@axe/application/adventure/adventure-fight.service';
 import { AdventureRestService } from '@axe/application/adventure/adventure-rest.service';
 import { AdventureRollsService } from '@axe/application/adventure/adventure-rolls.service';
+import { AdventureSpellService } from '@axe/application/adventure/adventure-spell.service';
 import { AdventureStageService } from '@axe/application/adventure/adventure-stage.service';
 import { ChatMessageService } from '@axe/application/chat/chat-message.service';
 import { EffectCastService } from '@axe/application/effect/effect-cast.service';
@@ -185,6 +186,26 @@ describe('AdventureRestService', () => {
     expect(cast.find(({ mark }) => mark === copy.id)!.fighter).toMatchObject({ hp: 3, maxHp: 6 });
     expect(battle.purse).toBe(50);
     expect(readFightersKept(floor.run.fighters)[caster.id].repairs).toBeUndefined();
+  });
+
+  it('has one who acts by itself see to the day ahead once they are up, and nobody a hand plays', async () => {
+    const floor = await worn(['ab']);
+    const { run } = floor;
+    const wizard = floor.piece('a');
+    wizard.rulesKey = writeRulesKey({ edition: '5.2.1', role: 'wizard', level: 1 });
+    rulesFieldOf(wizard, 'ac')!.value = 10;
+    TestBed.inject(AdventureSpellService);
+    const guarded = (): boolean => {
+      run.fighters = '';
+      rest(floor, 'longRest');
+      const { effects = [], used = {} } = readFightersKept(run.fighters)[wizard.sceneKey] ?? {};
+      const isGuarded = effects.some(({ name }) => name === 'mage-armor');
+      expect(used['slot:1'] ?? 0).toBe(isGuarded ? 1 : 0);
+      return isGuarded;
+    };
+    expect(guarded()).toBe(false);
+    wizard.autoPlay = '1';
+    expect(guarded()).toBe(true);
   });
 
   it('has the lights out through a night where that was settled on, and lit again as they are up', async () => {

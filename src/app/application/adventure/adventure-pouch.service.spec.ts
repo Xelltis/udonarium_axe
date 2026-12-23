@@ -11,6 +11,7 @@ import { ObjectStore } from '@axe/core/sync/object-store';
 import type { DungeonRun } from '@axe/domain/adventure/dungeon-run';
 import { rulesFieldOf } from '@axe/domain/adventure/rules-fields';
 import { writeRulesKey } from '@axe/domain/adventure/rules-key';
+import { keepFighters } from '@axe/domain/adventure/run-board';
 import { readRunPouch, type RunPouch, writeRunPouch } from '@axe/domain/adventure/run-pouch';
 import { readFightersKept } from '@axe/domain/adventure/run-records';
 import { readRunTime } from '@axe/domain/adventure/run-time';
@@ -150,6 +151,8 @@ describe('AdventurePouchService', () => {
     have(floor, 'a', 'takeOff', 'flame-tongue/Longsword');
     have(floor, 'a', 'takeOff', 'weapon-1/Longsword');
     have(floor, 'a', 'takeOff', 'shield-1');
+    expect(Number(ac.value)).toBe(before.ac - 2);
+    have(floor, 'a', 'putOn', 'shield');
     expect({ ac: Number(ac.value), palette: paletteOf(floor, 'a') }).toEqual(before);
     expect(said).toEqual([
       'aが盾+1を装備しました',
@@ -158,6 +161,7 @@ describe('AdventurePouchService', () => {
       'aが炎の舌（長剣）を外しました',
       'aが長剣+1を外しました',
       'aが盾+1を外しました',
+      'aが盾を装備しました',
     ]);
   });
 
@@ -294,6 +298,110 @@ describe('AdventurePouchService', () => {
     have(floor, 'b', 'putOn', RAM);
     expect(readRunPouch(floor.run.pouch).kept).toBeUndefined();
     expect(readFightersKept(floor.run.fighters)[b].used).toMatchObject({ [RAM]: 2 });
+  });
+
+  describe('the armour among the goods', () => {
+    const goodsOf = ({ run }: LittleFloor) => readRunPouch(run.pouch).goods;
+    const keyOf = ({ piece }: LittleFloor, letter: string): string => piece(letter).rulesKey;
+
+    /** The time somebody takes for something done with the goods of the party. */
+    function took(floor: LittleFloor, letter: string, doing: PartyDoing, what: string): number {
+      const { now } = readRunTime(floor.run.storyTime);
+      have(floor, letter, doing, what);
+      return readRunTime(floor.run.storyTime).now - now;
+    }
+
+    async function withGoods(goods: Record<string, number>, items: Record<string, number> = {}): Promise<LittleFloor> {
+      const floor = await carrying(items, 'abd.');
+      floor.run.pouch = writeRunPouch({ ...readRunPouch(floor.run.pouch), goods });
+      return floor;
+    }
+
+    it('is worn by whoever puts it on once the time it takes has gone by, what they wore back among the goods', async () => {
+      const floor = await withGoods({ 'studded-leather': 1, rope: 1 });
+      const ac = Number(fieldOf(floor, 'a', 'ac').value);
+      expect(took(floor, 'a', 'putOn', 'studded-leather')).toBe(300 + 60);
+      expect(goodsOf(floor)).toEqual({ rope: 1, 'chain-mail': 1 });
+      expect(keyOf(floor, 'a')).toContain('studded-leather');
+      expect(Number(fieldOf(floor, 'a', 'ac').value)).not.toBe(ac);
+      expect(said).toEqual([expect.stringMatching(/^aが.*を装備しました$/)]);
+      expect(took(floor, 'a', 'putOn', 'chain-mail')).toBe(60 + 600);
+      expect([Number(fieldOf(floor, 'a', 'ac').value), goodsOf(floor)]).toEqual([
+        ac,
+        { rope: 1, 'studded-leather': 1 },
+      ]);
+    });
+
+    it('is taken off, a shield in no more than a moment, and may be put on again', async () => {
+      const floor = await withGoods({});
+      const ac = Number(fieldOf(floor, 'a', 'ac').value);
+      expect([took(floor, 'a', 'takeOff', 'shield'), Number(fieldOf(floor, 'a', 'ac').value)]).toEqual([6, ac - 2]);
+      expect(took(floor, 'a', 'takeOff', 'chain-mail')).toBe(300);
+      expect(goodsOf(floor)).toEqual({ shield: 1, 'chain-mail': 1 });
+      expect(took(floor, 'a', 'takeOff', 'chain-mail')).toBe(0);
+      expect([took(floor, 'a', 'putOn', 'shield'), goodsOf(floor)]).toEqual([6, { 'chain-mail': 1 }]);
+    });
+
+    it('may be put on by one who has not been trained in it, who is told as much', async () => {
+      const floor = await withGoods({ plate: 1 });
+      floor.piece('d').rulesKey = writeRulesKey({ edition: '5.2.1', role: 'wizard', level: 1 });
+      expect(took(floor, 'd', 'putOn', 'plate')).toBe(600);
+      expect(said).toEqual([expect.stringContaining('慣れていない防具')]);
+      expect(took(floor, 'b', 'putOn', 'plate')).toBe(0);
+    });
+
+    it('has the magic in what is taken off go back in the pouch, unless its curse keeps it on', async () => {
+      const floor = await withGoods({ leather: 1 }, { 'armour-1': 1 });
+      have(floor, 'a', 'putOn', 'armour-1');
+      const { sceneKey } = floor.piece('a');
+      expect(readRunPouch(floor.run.pouch).worn).toEqual({ [sceneKey]: ['armour-1'] });
+      have(floor, 'a', 'putOn', 'leather');
+      expect(readRunPouch(floor.run.pouch)).toMatchObject({
+        items: { 'armour-1': 1 },
+        worn: {},
+        goods: { 'chain-mail': 1 },
+      });
+    });
+
+    it('gives place to a magic suit of a kind of its own, and is itself what one changes back into', async () => {
+      const suit = 'armour-1/plate';
+      const floor = await withGoods({ leather: 1 }, { [suit]: 1 });
+      const { sceneKey } = floor.piece('a');
+      const ac = Number(fieldOf(floor, 'a', 'ac').value);
+      expect(took(floor, 'a', 'putOn', suit)).toBe(300 + 600);
+      expect(readRunPouch(floor.run.pouch)).toMatchObject({
+        worn: { [sceneKey]: [suit] },
+        goods: { leather: 1, 'chain-mail': 1 },
+      });
+      expect(Number(fieldOf(floor, 'a', 'ac').value)).toBe(ac + 3);
+      expect(took(floor, 'a', 'takeOff', 'plate')).toBe(0);
+      expect(took(floor, 'a', 'putOn', 'chain-mail')).toBe(300 + 600);
+      expect(readRunPouch(floor.run.pouch)).toMatchObject({ items: { [suit]: 1 }, worn: {}, goods: { leather: 1 } });
+      expect([Number(fieldOf(floor, 'a', 'ac').value), keyOf(floor, 'a').includes('plate')]).toEqual([ac, false]);
+    });
+  });
+
+  it('ends what something did for whoever wore it as they take it off, or put another on in its place', async () => {
+    const ring = 'ring-of-invisibility';
+    const cloak = 'cloak-of-invisibility';
+    const floor = await carrying({ 'cloak-of-protection': 1 });
+    const { sceneKey } = floor.piece('a');
+    floor.run.pouch = writeRunPouch({
+      gold: 0,
+      items: { 'cloak-of-protection': 1 },
+      worn: { [sceneKey]: [ring, cloak] },
+    });
+    const [fighter] = TestBed.inject(AdventureBoardService)
+      .read(floor.run)!
+      .cast.flatMap((one) => (one.mark === sceneKey ? [one.fighter] : []));
+    fighter.effects = [ring, cloak].map((name) => ({ name, from: sceneKey, boon: { conditions: ['invisible'] } }));
+    keepFighters(floor.run, [fighter]);
+    const left = (): string[] =>
+      (readFightersKept(floor.run.fighters)[sceneKey]?.effects ?? []).map(({ name }) => name);
+    have(floor, 'a', 'takeOff', ring);
+    expect(left()).toEqual([cloak]);
+    have(floor, 'a', 'putOn', 'cloak-of-protection');
+    expect(left()).toEqual([]);
   });
 
   it('changes nothing while a fight is on', async () => {

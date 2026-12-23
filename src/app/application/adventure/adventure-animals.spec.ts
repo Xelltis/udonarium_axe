@@ -9,6 +9,7 @@ import { decodeI18nMessage } from '@axe/application/i18n/i18n-message';
 import { TRANSLATE_FN } from '@axe/application/i18n/translate.token';
 import type { PartyDoing } from '@axe/core/event/domain-events';
 import { ObjectStore } from '@axe/core/sync/object-store';
+import { rulesFieldOf } from '@axe/domain/adventure/rules-fields';
 import { writeRulesKey } from '@axe/domain/adventure/rules-key';
 import type { RunCast } from '@axe/domain/adventure/run-board';
 import { cladBy, readRunPouch, type RunPouch, writeRunPouch } from '@axe/domain/adventure/run-pouch';
@@ -130,6 +131,27 @@ describe('the animals of a party', () => {
       expect(piecesOf([mark])).toEqual([undefined]);
       expect(pouchOf(floor)).toMatchObject({ goods: { 'saddle-riding': 1 } });
       expect(cladBy(pouchOf(floor), mark)).toEqual([]);
+    });
+
+    it('are guarded by armour made for them, which takes its time to be put on and is told of on their sheet', async () => {
+      const floor = await floorWith({ gold: 75, goods: { 'barding/chain-mail': 1, 'barding/leather': 1 } });
+      trade(floor, `buy 1 ${HORSE}`);
+      const [{ mark }] = animalsOf(floor);
+      const acOf = () => {
+        const [{ fighter, piece }] = animalsOf(floor);
+        expect(Number(rulesFieldOf(piece, 'ac')!.value)).toBe(fighter.creature.ac);
+        return fighter.creature.ac;
+      };
+      const own = acOf();
+      const timed = (doing: PartyDoing, what: string): number => {
+        const { now } = readRunTime(floor.run.storyTime);
+        have(floor, mark, doing, what);
+        return readRunTime(floor.run.storyTime).now - now;
+      };
+      expect([timed('putOn', 'barding/chain-mail'), acOf()]).toEqual([600, 16]);
+      expect(timed('putOn', 'barding/leather')).toBe(300 + 60);
+      expect(pouchOf(floor).goods).toEqual({ 'barding/chain-mail': 1 });
+      expect([timed('takeOff', 'barding/leather'), acOf()]).toEqual([60, own]);
     });
 
     it('are sold from those nobody sits on, the ones with nothing on them first', async () => {

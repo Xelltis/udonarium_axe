@@ -32,6 +32,7 @@ import {
   STEEL,
 } from '@axe/domain/rules5e/rules-data';
 import { versedChecksOf } from '@axe/domain/rules5e/versed';
+import { walkOf } from '@axe/domain/rules5e/wearing';
 
 const GROUP = 'feature.dungeonRun.sheet';
 
@@ -161,8 +162,8 @@ export function growSheet(
 }
 
 /** The cells a creature walks, as its sheet has them. */
-function cellsOf({ speed }: Creature): number {
-  return Math.floor(speed.walk / FEET_A_CELL);
+function cellsOf(creature: Creature): number {
+  return Math.floor(walkOf(creature) / FEET_A_CELL);
 }
 
 function writeSections(piece: GameCharacter, creature: Creature, t: TranslateFn, words: RulesWords): void {

@@ -14,7 +14,7 @@ import { encodeI18nList, encodeI18nMessage } from '@axe/application/i18n/i18n-me
 import { TRANSLATE_FN, type TranslateFn } from '@axe/application/i18n/translate.token';
 import { GameObject } from '@axe/core/sync/game-object';
 import { type HeroKey, readRulesKey } from '@axe/domain/adventure/rules-key';
-import { keepFighters, type RunCast } from '@axe/domain/adventure/run-board';
+import { creatureClad, keepFighters, type RunCast } from '@axe/domain/adventure/run-board';
 import { gearAtWork } from '@axe/domain/adventure/run-gear';
 import { readRunPouch, writeFocus } from '@axe/domain/adventure/run-pouch';
 import { ROUND_S } from '@axe/domain/adventure/run-time';
@@ -33,7 +33,6 @@ import {
 } from '@axe/domain/rules5e/choosing-afresh';
 import { readyOf, waysReady } from '@axe/domain/rules5e/grips';
 import { ROLLED } from '@axe/domain/rules5e/leveling';
-import { withGear } from '@axe/domain/rules5e/magic-items';
 import { namesIn, namesKeptBy, writeName } from '@axe/domain/rules5e/protectors';
 import type { Creature, Spell, SpellChanger } from '@axe/domain/rules5e/rules-data';
 import { copyingOf, copyInto } from '@axe/domain/rules5e/scribing';
@@ -336,10 +335,10 @@ export class AdventureAfreshService {
    * somebody’s own.
    */
   private worn({ run, shelf }: AdventureBoard, one: RunCast, key: ReturnType<typeof readRulesKey>): Creature | null {
-    const creature = key && !('own' in key) ? shelf.creatureOf(key) : undefined;
-    if (!creature) return null;
-    const worn = gearAtWork(readRunPouch(run.pouch), one.piece.sceneKey, shelf.edition);
-    return asChosen(withGear(creature, worn, shelf.edition), one.fighter, (id): Spell | undefined => shelf.spellOf(id));
+    if (!key || 'own' in key) return null;
+    const gear = gearAtWork(readRunPouch(run.pouch), one.piece.sceneKey, shelf.edition);
+    const creature = creatureClad(shelf, key, { gear });
+    return creature ? asChosen(creature, one.fighter, (id): Spell | undefined => shelf.spellOf(id)) : null;
   }
 
   /** Writes what somebody is now on its sheet, in place of what it was, and how it stands. */

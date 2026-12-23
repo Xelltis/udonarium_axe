@@ -39,6 +39,7 @@ import { quarryOfWay } from '@axe/domain/rules5e/finding';
 import { burstOfWay } from '@axe/domain/rules5e/fixtures';
 import { type Quarry, SOUGHT_THINGS } from '@axe/domain/rules5e/floor-facts';
 import { goodOf } from '@axe/domain/rules5e/gear-goods';
+import { DRAGON_SCALES, type DragonKind } from '@axe/domain/rules5e/gear-kit';
 import { DEVICE, gearBehind } from '@axe/domain/rules5e/gear-names';
 import { THIEVES_TOOLS } from '@axe/domain/rules5e/helping';
 import { type HouseName, isHouseName } from '@axe/domain/rules5e/house-names';
@@ -55,6 +56,7 @@ import {
   HEALING_POTIONS,
   isAttuned,
   isCurse,
+  isOfSeveral,
   itemBehind,
   type MagicItem,
   magicItemOf,
@@ -452,8 +454,11 @@ export class RulesWords {
     if (item.base === 'weapon' || item.base === MAGIC_AMMO) {
       return this.t(`${GROUP}.item.plus`, { name: of, plus: item.plus });
     }
+    const suit = item.suit ? this.good(item.suit) : '';
+    if (item.base === 'armour' && suit) return this.t(`${GROUP}.item.plus`, { name: suit, plus: item.plus });
     if (item.plus > 0) return this.t(`${GROUP}.item.plus`, { name, plus: item.plus });
-    return of === '' ? name : this.t(`${GROUP}.item.of`, { name, of });
+    const told = [of, isOfSeveral(item, this.edition) ? suit : ''].filter((one) => one !== '');
+    return told.length < 1 ? name : this.t(`${GROUP}.item.of`, { name, of: told.join(this.t(`${GROUP}.comma`)) });
   }
 
   /** What something magic is called that nobody knows what it is: the sort of thing it is, and a weapon of what kind. */
@@ -462,6 +467,7 @@ export class RulesWords {
     if (!item) return id;
     if (item.arms === 'shot') return this.t(`${GROUP}.unknown.weapon`, { of: this.toldBy(trueName(id)) });
     const where = item.sort === 'gear' ? placeOf(item) : item.thrown ? 'bag' : item.sort;
+    if (item.suit) return this.t(`${GROUP}.unknown.weapon`, { of: this.good(item.suit) });
     const key = where === 'weapon' && !item.of ? 'staff' : where;
     return this.t(`${GROUP}.unknown.${key}`, { of: this.names?.actions[item.of] ?? item.of });
   }
@@ -481,11 +487,17 @@ export class RulesWords {
     }
     const isKnownCursed = !item.takenFor && curseOn(id) !== undefined;
     return this.joined([
-      this.t(`${GROUP}.itemDoes.${item.base}`, { of: this.toldBy(id), plus: item.plus }),
+      item.suit ? this.goodDoes(item.suit) : '',
+      this.t(`${GROUP}.itemDoes.${item.base}`, { of: this.toldBy(id), plus: item.plus, kind: this.scalesProof(item) }),
       ...[...storesOf(id, this.edition)].map(([name, store]) => this.storeOf(name, store)),
       isAttuned(id, this.edition) ? this.t(`${GROUP}.itemNeeds`) : '',
       isKnownCursed ? this.t(`${GROUP}.itemCurse`) : '',
     ]);
+  }
+
+  /** What the scales of the dragon something is told by are proof against, or nothing. */
+  private scalesProof({ toldBy, of }: MagicItem): string {
+    return toldBy === 'dragon' ? this.damage(DRAGON_SCALES[of as DragonKind]) : '';
   }
 
   /** How often one part of something magic does what it does, by the name of the part where it has several. */
@@ -516,6 +528,7 @@ export class RulesWords {
       return what?.slays ? this.joined([this.creatureType(what.slays), name]) : name;
     }
     if (toldBy === 'harm') return this.damage(of as DamageKind);
+    if (toldBy === 'dragon') return this.t(`${GROUP}.dragon.${of}`);
     if (toldBy === 'spell') return this.spell(of);
     return toldBy === 'blow' ? (this.names?.actions[of] ?? of) : '';
   }
@@ -676,6 +689,7 @@ export class RulesWords {
   sought(sought: Quarry, whom?: string): string {
     if (typeof sought === 'object') {
       if ('kind' in sought) return this.creatureOf(sought.kind);
+      if ('dragon' in sought) return this.t(`${GROUP}.dragon.${sought.dragon}`);
       if (!('arm' in sought)) return this.t(`${GROUP}.sought.one`);
       const name = weaponNameOf(sought.arm);
       const what = this.names?.actions[name] ?? name;
@@ -741,6 +755,7 @@ export class RulesWords {
     switch (name) {
       case 'poison':
       case 'spell':
+      case 'aimedSpell':
       case 'magic':
       case 'turning':
       case 'plants':
@@ -867,6 +882,7 @@ export class RulesWords {
     return this.joined([
       ...this.ailing(boon),
       boon.ac ? said('ac', { by: signed(boon.ac) }) : '',
+      ...this.geared(boon),
       boon.rolls ? this.boonDice(boon) : '',
       ...this.aided(boon),
       boon.hits ? said(hitsKeyOf(boon), { harm: this.more(boon.hits), feet: boon.hitsWithin }) : '',
@@ -1051,7 +1067,7 @@ export class RulesWords {
    */
   private changed(boon: BoonGiven): string[] {
     const said = (key: string, params: Record<string, unknown> = {}) => this.t(`${GROUP}.boon.${key}`, params);
-    const { drifts, hovers, bodiless, resistsPlain, resistsSteel, unarmed, swims } = boon;
+    const { drifts, hovers, bodiless, resistsPlain, resistsSteel, immunePlain, unarmed, swims } = boon;
     const { closedMind, lets, bond, tillDown, shed, cloud } = boon;
     return [
       drifts ? said('drifts', { feet: drifts }) : '',
@@ -1059,6 +1075,7 @@ export class RulesWords {
       bodiless ? said('bodiless') : '',
       cloud ? said('cloud') : '',
       resistsPlain ? said('resistsPlain') : '',
+      immunePlain ? said('immunePlain') : '',
       resistsSteel ? said('resistsSteel') : '',
       closedMind ? said(this.edition === '5.1' ? 'closedToDivination' : 'closedMind') : '',
       unarmed ? said('unarmed', { dice: unarmed.dice, type: this.damage(unarmed.type ?? 'bludgeoning') }) : '',
@@ -1171,13 +1188,29 @@ export class RulesWords {
     ];
   }
 
+  /** What a boon does that something worn or held gives and no spell does. */
+  private geared(boon: BoonGiven): string[] {
+    const said = (key: string, params: Record<string, unknown> = {}) => this.t(`${GROUP}.boon.${key}`, params);
+    const { shieldAloft, everySave, spellsHit, spellsPastCover, walkTimes, overIce, warmed, turnsSpells } = boon;
+    return [
+      shieldAloft ? said('shieldAloft') : '',
+      everySave ? said('everySave', { by: signed(everySave) }) : '',
+      spellsHit ? said('spellsHit', { by: signed(spellsHit) }) : '',
+      spellsPastCover ? said('spellsPastCover') : '',
+      walkTimes ? said('walkTimes', { times: walkTimes }) : '',
+      overIce ? said('overIce') : '',
+      warmed ? said('warmed') : '',
+      turnsSpells ? said(`turnsSpells.${turnsSpells}`) : '',
+    ];
+  }
+
   /** What a boon does for one who is hurt, healed or dying, or falls. */
   private mended({ healsMost, deathWell, dulls, fallsWell, sinks, tempHpLent, ordeal, reposes }: BoonGiven): string[] {
     const said = (key: string, params: Record<string, unknown> = {}) => this.t(`${GROUP}.boon.${key}`, params);
     return [
       healsMost ? said('healsMost') : '',
       deathWell ? said('deathWell') : '',
-      dulls ? said('dulls', { kind: this.damage(dulls.kind), dice: dulls.dice }) : '',
+      dulls ? said(dulls.each ? 'dullsEach' : 'dulls', { kind: this.damage(dulls.kind), dice: dulls.dice }) : '',
       fallsWell ? said('fallsWell', { feet: fallsWell }) : '',
       sinks ? said('sinks', { feet: sinks }) : '',
       tempHpLent ? said('tempHpLent') : '',
@@ -2311,10 +2344,11 @@ export class RulesWords {
 
   /**
    * The kinds of creature whose saves whoever has it rolls with advantage: any they force, or those against their
-   * spells.
+   * spells, against what they breathe, or against that and their presence.
    */
-  private savesWellFrom({ kinds, spells }: NonNullable<BoonGiven['savesWellFrom']>): string {
-    return this.t(`${GROUP}.gives.${spells ? 'savesWellFromSpells' : 'savesWellFrom'}`, {
+  private savesWellFrom({ kinds, spells, deeds }: NonNullable<BoonGiven['savesWellFrom']>): string {
+    const what = spells ? 'Spells' : deeds ? (deeds.includes('presence') ? 'BreathAndPresence' : 'Breath') : '';
+    return this.t(`${GROUP}.gives.savesWellFrom${what}`, {
       kinds: kinds.map((kind) => this.creatureType(kind)).join(this.or),
     });
   }

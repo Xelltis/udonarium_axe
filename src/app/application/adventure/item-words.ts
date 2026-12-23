@@ -29,7 +29,8 @@ function backOf(t: TranslateFn, { back, hours = `${HOURS_A_DAY}`, from = 'use', 
   return t(`${GROUP}.${back}`, { count, hours });
 }
 
-function lastOf(t: TranslateFn, { breaks, regains }: LastCharge, nameOf: (id: string) => string): string {
+function lastOf(t: TranslateFn, { breaks, regains, always }: LastCharge, nameOf: (id: string) => string): string {
+  if (always) return t(`${GROUP}.crumbles`);
   const isInto = breaks !== undefined && breaks !== 'gone' && breaks !== 'plain';
   const ends = [
     breaks === undefined

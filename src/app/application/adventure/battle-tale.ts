@@ -37,6 +37,7 @@ const HOUSE_LINES: Partial<Readonly<Record<HouseName, string>>> = {
   'holy-spring': 'drinksOfSpring',
   'old-shrine': 'praysAtShrine',
   'coming-back': 'picksWayBack',
+  'pull-out': 'uproots',
 };
 
 /** What a tale of a fight takes its names from. */
@@ -92,11 +93,11 @@ function told(beat: Beat, about: string, names: TaleNames): string {
  */
 function withAids(line: string, roll: RollShown | undefined, { nameOf, words }: TaleNames): string {
   return (roll?.aids ?? []).reduce(
-    (told, { by, who, adds, from, turned, comes, eased, spared, least, die }) => {
+    (told, { by, who, adds, from, turned, comes, eased, spared, breaks, least, die }) => {
       const what = words.doing(by);
       const said = { line: told, by: who === undefined ? what : say('whose', { who: nameOf(who), what }) };
       if (adds !== undefined) return say(adds < 0 ? 'aidTakes' : 'aidAdds', { ...said, amount: Math.abs(adds) });
-      if (comes) return say(spared ? 'aidSpared' : 'aidComes', said);
+      if (comes) return say(breaks ? 'aidBreaks' : spared ? 'aidSpared' : 'aidComes', said);
       if (eased) return say('aidEases', said);
       if (least)
         return 'die' in least
@@ -374,8 +375,9 @@ function toldOnce(beat: Beat, about: string, { nameOf, isHero, words }: TaleName
       return say(beat.who === beat.whom ? 'mendOwn' : 'mend', { ...said, by: words.doing(beat.name) });
     }
     case 'sheds':
+      return say(beat.what ? 'shedsShield' : 'sheds', { who: nameOf(beat.who) });
     case 'dresses':
-      return say(beat.is, { who: nameOf(beat.who) });
+      return say('dresses', { who: nameOf(beat.who) });
     case 'pickUp':
       return say('pickUp', { who: nameOf(beat.who), what: words.doing(beat.name) });
     case 'gathers':
@@ -643,6 +645,11 @@ function toldOnce(beat: Beat, about: string, { nameOf, isHero, words }: TaleName
     case 'endures':
       return say('endures', { who: nameOf(beat.who), what: words.doing(beat.name), hp: beat.hp });
     case 'unmoved': {
+      if (beat.turned) {
+        const { by, to: back } = beat.turned;
+        const said = { who: nameOf(beat.who), what: words.doing(beat.name), by: words.doing(by), to: nameOf(back) };
+        return say('spellTurned', said);
+      }
       const { face, to } = beat.hide ?? {};
       const how = !beat.hide ? 'unmoved' : to === undefined ? 'turnedAside' : 'sentBack';
       return say(how, { who: nameOf(beat.who), what: words.doing(beat.name), face, ...(to ? { by: nameOf(to) } : {}) });

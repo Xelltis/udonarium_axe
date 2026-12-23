@@ -23,8 +23,10 @@ import { DungeonRun } from '@axe/domain/adventure/dungeon-run';
 import { goldSetOutWith, goodsSetOutWith } from '@axe/domain/adventure/goods-at-first';
 import { rulesFieldOf } from '@axe/domain/adventure/rules-fields';
 import { readRulesKey } from '@axe/domain/adventure/rules-key';
+import { packUnder } from '@axe/domain/adventure/run-armour';
 import { readRunBegan, type ReadyHero, type RunBegan } from '@axe/domain/adventure/run-began';
 import {
+  creatureClad,
   keepCamp,
   keepCarried,
   keepFighters,
@@ -58,7 +60,6 @@ import type { EncounterGrade } from '@axe/domain/rules5e/encounter-grades';
 import { FRESH_LARDER } from '@axe/domain/rules5e/fare';
 import { setOutLit } from '@axe/domain/rules5e/lamp-deeds';
 import { NO_LIGHTS } from '@axe/domain/rules5e/lamps';
-import { withGear } from '@axe/domain/rules5e/magic-items';
 import { asRulesEdition, type RulesEdition } from '@axe/domain/rules5e/rules-data';
 import { markForScenes, piecesByKey } from '@axe/domain/scene/scene-cast';
 import { GameTable } from '@axe/domain/tabletop/game-table';
@@ -211,7 +212,11 @@ export class AdventureBeginService {
       const kit = kitGained({ creature: bare, seed: key.seed, worn: [] }, [0, key.level], shelf.edition, shelf.spells);
       pouch = kitInto(pouch, piece.sceneKey, kit, shelf.edition);
       keepStands(run, piece.sceneKey, kit, shelf.edition);
-      if (kit.worn.length > 0) growSheet(piece, bare, withGear(bare, kit.worn, shelf.edition), { key, t, words });
+      if (kit.worn.length < 1) continue;
+      const { pack, off } = packUnder(bare.arms?.pack ?? { weapons: [] }, kit.worn);
+      const now = off.length > 0 ? { ...key, pack } : key;
+      const geared = creatureClad(shelf, now, { gear: kit.worn });
+      if (geared) growSheet(piece, bare, geared, { key: now, t, words });
     }
     keepPouch(run, pouch);
   }

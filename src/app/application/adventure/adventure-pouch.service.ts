@@ -1,13 +1,21 @@
 import { inject, Injectable } from '@angular/core';
 import type { AdventureBoard } from '@axe/application/adventure/adventure-board.service';
 import { AdventureFightService } from '@axe/application/adventure/adventure-fight.service';
-import { AdventureGearService, bareOf, selfOf } from '@axe/application/adventure/adventure-gear.service';
+import { AdventureGearService, armedOf, bareOf, selfOf } from '@axe/application/adventure/adventure-gear.service';
 import { AdventureSpellService } from '@axe/application/adventure/adventure-spell.service';
 import { AdventureStageService } from '@axe/application/adventure/adventure-stage.service';
 import { ChatMessageService } from '@axe/application/chat/chat-message.service';
 import { encodeI18nList, encodeI18nMessage } from '@axe/application/i18n/i18n-message';
 import { GameObject } from '@axe/core/sync/game-object';
-import { keepFighters, type RunCast } from '@axe/domain/adventure/run-board';
+import {
+  armourPutOn,
+  armourTakenOff,
+  isPractisedWith,
+  mayChangeArmour,
+  packUnder,
+  wouldWear,
+} from '@axe/domain/adventure/run-armour';
+import { keepFighters, keepStanding, type RunCast } from '@axe/domain/adventure/run-board';
 import { cladBar, cladIn, cladOff } from '@axe/domain/adventure/run-clad';
 import {
   attunedTo,
@@ -16,6 +24,7 @@ import {
   focusOf,
   isStuck,
   learned,
+  magicClothesOf,
   putAway,
   strip,
   wear,
@@ -24,15 +33,29 @@ import {
 import { type GearFocus, type RunPouch, wornBy } from '@axe/domain/adventure/run-pouch';
 import { ROUND_S } from '@axe/domain/adventure/run-time';
 import { saidNameOf } from '@axe/domain/character/hidden-name';
+import type { Pack } from '@axe/domain/rules5e/arming';
+import { bardingAmong } from '@axe/domain/rules5e/barding';
+import { isItsOwn } from '@axe/domain/rules5e/battle';
 import { coat, coatablesOf, readCoating } from '@axe/domain/rules5e/coating';
+import { endUnworn } from '@axe/domain/rules5e/donning';
+import { type ArmourId, doffingS, donningS, isArmourId, isArmourName } from '@axe/domain/rules5e/gear-armour';
+import { allOf } from '@axe/domain/rules5e/gear-goods';
 import { isHooved } from '@axe/domain/rules5e/hooves';
 import { stateGiven, stateTaken } from '@axe/domain/rules5e/item-charges';
 import { isUnknown, trueName } from '@axe/domain/rules5e/item-names';
-import { isAttuned, itemBehind, learnedName, suitsWearer } from '@axe/domain/rules5e/magic-items';
+import {
+  clothesAmong,
+  isAttuned,
+  itemBehind,
+  learnedName,
+  suitsWearer,
+  takenOffFor,
+} from '@axe/domain/rules5e/magic-items';
 import { thoseOn } from '@axe/domain/rules5e/mounted';
 import { potionFor } from '@axe/domain/rules5e/potions-aside';
 import type { RulesEdition } from '@axe/domain/rules5e/rules-data';
-import { tackPlaceOf } from '@axe/domain/rules5e/tack';
+import { settleStanding } from '@axe/domain/rules5e/standing-settle';
+import { bardingOf, tackPlaceOf } from '@axe/domain/rules5e/tack';
 
 /** How many shoes there are to a set, each put on and taken off by itself. */
 const SHOES = 4;
@@ -87,8 +110,9 @@ export class AdventurePouchService {
     const { edition } = board.shelf;
     const { mark, piece, fighter } = one;
     if (tackPlaceOf(id)) return this.saddle(board, one, id);
+    if (isArmourId(id)) return this.clothe(board, one, id, 'putOn');
     const pouch = this.gears.pouchOf(board);
-    const bare = bareOf(fighter);
+    const bare = armedOf(fighter);
     if (one.ally && !isHooved(bare)) return 0;
     if ((pouch.items[id] ?? 0) < 1 || wearingBar(pouch, mark, bare, id, edition)) return 0;
     const name = saidNameOf(piece);
@@ -99,6 +123,7 @@ export class AdventurePouchService {
     }
     const on = wear(pouch, mark, id, edition, (off) => stateTaken(fighter, off, edition));
     if (!on) return 0;
+    const off = takenOffFor(wornBy(pouch, mark), id);
     stateGiven(fighter, id, edition, on.state);
     const asks = isAttuned(trueName(id), edition) && !attunedTo(pouch, mark, edition).includes(id);
     let after = on.pouch;
@@ -107,15 +132,84 @@ export class AdventurePouchService {
     if (!focusOf(after, mark) && !focusBar(after, mark, selfOf(fighter), focus, edition)) {
       after = focused(after, mark, focus);
     }
+    const { pack } = this.gears.traderOf(board, one);
     this.keep(board, one, after);
+    const took = this.outOfPlain(board, one, id, pack);
     const now = wornBy(after, mark).find((each) => trueName(each) === trueName(id)) ?? id;
     if (isUnknown(id))
       this.say(isUnknown(now) ? 'triesOn' : 'findsOut', { name, what: said.item(id), is: said.item(now) });
     else this.say(one.ally ? 'clads' : asks ? 'putOnUnattuned' : 'putOn', { name, what: said.item(now) });
-    return this.shoeing(one, edition);
+    this.endOff(board, one, off);
+    return this.shoeing(one, edition) + took;
   }
 
-  /** Has an animal of the party's have a saddle or other tack of the goods put on it. */
+  /**
+   * Has the plain armour or the plain shield of one of the party be among the goods again, whose place something magic
+   * they put on has taken, by what they `had` to fight with, and answers how many seconds it took to change the one for
+   * the other.
+   */
+  private outOfPlain(board: AdventureBoard, one: RunCast, id: string, had: Pack | undefined): number {
+    const { edition } = board.shelf;
+    const { pouch } = this.gears.traderOf(board, one);
+    const on = clothesAmong([id]);
+    if (!had || (!on.armour && !on.shield)) return 0;
+    const { pack, off } = packUnder(had, [id]);
+    if (off.length > 0) {
+      const goods = allOf(pouch.goods, Object.fromEntries(off.map((each) => [each, 1])));
+      this.gears.write(board, { ...pouch, goods });
+      this.gears.rearm(board, one, pack);
+    }
+    const was = on.armour && had.armour ? { armour: had.armour } : {};
+    return doffingS(was, edition, this.isHelped(board, one)) + donningS(on);
+  }
+
+  /** Whether another of the party is there to help one of them out of armour. */
+  private isHelped({ cast }: AdventureBoard, one: RunCast): boolean {
+    return cast.some((other) => !other.band && other !== one && isItsOwn(other.fighter));
+  }
+
+  /**
+   * Has one of the party in its own shape and its own body put on a suit of armour of the goods, or take up a shield, or
+   * take off what they have on, with whatever magic is in that, unless its curse keeps it on them. Answers how many
+   * seconds that takes, less by the older rules for one another of the party helps out of armour.
+   */
+  private clothe(board: AdventureBoard, one: RunCast, id: ArmourId, doing: 'putOn' | 'takeOff'): number {
+    const { shelf, words } = board;
+    const { edition } = shelf;
+    const { mark, piece, fighter } = one;
+    const { pack, pouch: held } = this.gears.traderOf(board, one);
+    if (one.ally || !pack || !mayChangeArmour(fighter)) return 0;
+    const bare = bareOf(fighter);
+    const name = saidNameOf(piece);
+    const said = words.said();
+    if (doing === 'putOn' && !wouldWear(bare, id)) {
+      this.say('willNotWear', { name, what: said.good(id) });
+      return 0;
+    }
+    const place = isArmourName(id) ? 'armour' : 'shield';
+    const magic = magicClothesOf(held, mark, place);
+    if (magic && isStuck(held, mark, magic)) {
+      this.say('cannotTakeOff', { name, what: said.item(magic) });
+      return 0;
+    }
+    const change = doing === 'putOn' ? armourPutOn : armourTakenOff;
+    const changed = change(pack, held.goods, id, { edition, isHelped: this.isHelped(board, one) });
+    if (!changed) return 0;
+    const plain = magic ? strip(held, mark, magic, edition, stateTaken(fighter, magic, edition)) : null;
+    GameObject.unwatched(() =>
+      GameObject.batch(() => {
+        this.gears.write(board, { ...(plain ?? held), goods: changed.goods });
+        this.gears.rearm(board, one, changed.pack);
+      })
+    );
+    const isNew = doing === 'putOn' && !isPractisedWith(bare, id);
+    this.say(isNew ? 'putOnUnpractised' : doing, { name, what: said.good(id) });
+    this.endOff(board, one, magic ? [magic] : []);
+    const off = doing === 'putOn' && magic ? clothesAmong([magic]) : {};
+    return doffingS(off, edition, this.isHelped(board, one)) + changed.seconds;
+  }
+
+  /** Has an animal of the party's have a saddle or other tack of the goods put on it: armour takes its time. */
   private saddle(board: AdventureBoard, { mark, piece, fighter }: RunCast, id: string): number {
     const { battle, words } = board;
     const pouch = this.gears.pouchOf(board);
@@ -123,9 +217,12 @@ export class AdventurePouchService {
       ? null
       : cladIn({ ...pouch, goods: pouch.goods ?? battle.goods ?? {} }, mark, id);
     if (!on) return 0;
+    const was = bardingAmong(fighter.clad ?? []);
     this.gears.write(board, on);
     this.say('clads', { name: saidNameOf(piece), what: words.said().good(id) });
-    return 0;
+    const armour = bardingOf(id);
+    const off = was ? doffingS({ armour: was }, board.shelf.edition, true) : 0;
+    return armour ? off + donningS({ armour }) : 0;
   }
 
   /** Has an animal have a saddle or other tack taken off it, unless somebody sits there. */
@@ -137,7 +234,7 @@ export class AdventurePouchService {
     if (!off) return 0;
     this.gears.write(board, off);
     this.say('unclads', { name: saidNameOf(piece), what: words.said().good(id) });
-    return 0;
+    return doffingS({ armour: bardingOf(id) }, board.shelf.edition, true);
   }
 
   /** How long it takes to put horseshoes on an animal or to take them off, by the newer book: an action for each shoe. */
@@ -179,6 +276,7 @@ export class AdventurePouchService {
     const { edition } = board.shelf;
     const { mark, piece, fighter } = one;
     if (tackPlaceOf(id)) return this.unsaddle(board, one, id);
+    if (isArmourId(id)) return this.clothe(board, one, id, 'takeOff');
     const pouch = this.gears.pouchOf(board);
     if (!wornBy(pouch, mark).includes(id)) return 0;
     const what = { name: saidNameOf(piece), what: board.words.said().item(id) };
@@ -190,7 +288,8 @@ export class AdventurePouchService {
     if (!after) return 0;
     this.keep(board, one, after);
     this.say(one.ally ? 'unclads' : 'takeOff', what);
-    return this.shoeing(one, edition);
+    this.endOff(board, one, [id]);
+    return this.shoeing(one, edition) + doffingS(clothesAmong([id]), edition, this.isHelped(board, one));
   }
 
   /** Writes down what the party has now, and how what one of them has on them stands. */
@@ -201,6 +300,16 @@ export class AdventurePouchService {
         this.gears.write(board, pouch);
       })
     );
+  }
+
+  /** Has what some things gave one of the party be over as those come off them, and shows what comes of that. */
+  private endOff(board: AdventureBoard, { fighter }: RunCast, off: readonly string[]): void {
+    const before = fighter.effects;
+    const over = endUnworn(fighter, off);
+    if (fighter.effects.length === before.length) return;
+    const beats = [...over, ...settleStanding(board.battle, this.fights.draw)];
+    GameObject.unwatched(() => keepStanding(board.run, board.battle.standing));
+    this.stage.showAtOnce(board, beats);
   }
 
   private say(key: string, params: Record<string, unknown>): void {

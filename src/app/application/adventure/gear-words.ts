@@ -1,15 +1,16 @@
 import type { TranslateFn } from '@axe/application/i18n/translate.token';
 import { coinsTold } from '@axe/domain/adventure/trade';
 import { ARMOUR_ASKS, type ArmourId, isArmourId } from '@axe/domain/rules5e/gear-armour';
+import { ARMOURS } from '@axe/domain/rules5e/gear-armour';
 import { type Good, goodOf, type Goods, isPack, unpacked } from '@axe/domain/rules5e/gear-goods';
 import { DEVICE, type GearDeed } from '@axe/domain/rules5e/gear-names';
 import { drawnFrom } from '@axe/domain/rules5e/poison-vials';
 import { GAMES_TO_PLAY, isInstrument, isTool } from '@axe/domain/rules5e/proficiencies';
 import type { DamageKind, RulesEdition } from '@axe/domain/rules5e/rules-data';
 import { isLooseStuff, materialBehind, type MaterialNeeded } from '@axe/domain/rules5e/spell-materials';
+import { bardingOf } from '@axe/domain/rules5e/tack';
 import type { AnimalSheet } from '@axe/domain/rules5e/wares';
 import type { AmmoKind, Flight, WeaponSheet } from '@axe/domain/rules5e/weapons';
-import { ARMOURS } from '@axe/domain/rules5e/wearing';
 
 const GROUP = 'feature.dungeonRun.rules';
 
@@ -25,6 +26,8 @@ export function goodWords(t: TranslateFn, id: string, creature: CreatureNamed): 
   if (material) {
     return isLooseStuff(material.stuff) ? t(`${GROUP}.material.${material.stuff}`) : materialWords(t, material);
   }
+  const armour = bardingOf(id);
+  if (armour) return t(`${GROUP}.good.barding`, { armour: t(`${GROUP}.good.${armour}`) });
   return t(isTool(id) ? `${GROUP}.tool.${id}` : `${GROUP}.good.${id}`);
 }
 
@@ -108,6 +111,8 @@ export function goodDoesWords(t: TranslateFn, id: string, edition: RulesEdition,
       goods: goodsWords(t, unpacked(id, edition), edition, creature),
     });
   if (isArmourId(id)) return armourWords(t, id);
+  const armour = bardingOf(id);
+  if (armour) return said('barding', { does: armourWords(t, armour) });
   if (id.startsWith(DEVICE)) return edition === '5.1' ? said(id) : said('deviceThat', { does: deviceWords(t, id) });
   const key = toldAs(id);
   return said(isTool(id) || TOLD_APART.has(key) ? `${key}.${edition === '5.1' ? 'older' : 'newer'}` : key);

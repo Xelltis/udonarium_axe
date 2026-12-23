@@ -2,14 +2,16 @@ import { inject, Injectable } from '@angular/core';
 import type { AdventureBoard } from '@axe/application/adventure/adventure-board.service';
 import { growSheet } from '@axe/application/adventure/adventure-sheet';
 import { AdventureSoulsService } from '@axe/application/adventure/adventure-souls.service';
+import type { RulesShelf } from '@axe/application/adventure/rules-library.service';
 import { EffectCastService } from '@axe/application/effect/effect-cast.service';
 import { EffectLibraryService } from '@axe/application/effect/effect-library.service';
 import { encodeI18nMessage } from '@axe/application/i18n/i18n-message';
 import { TRANSLATE_FN } from '@axe/application/i18n/translate.token';
 import { callPieceWord } from '@axe/core/event/domain-events';
 import { ObjectStore } from '@axe/core/sync/object-store';
-import { readRulesKey } from '@axe/domain/adventure/rules-key';
-import { cellOf, creatureOfPiece, keepFighters, keepPouch } from '@axe/domain/adventure/run-board';
+import { type HeroKey, readRulesKey } from '@axe/domain/adventure/rules-key';
+import { packUnder } from '@axe/domain/adventure/run-armour';
+import { cellOf, creatureClad, creatureOfPiece, keepFighters, keepPouch } from '@axe/domain/adventure/run-board';
 import { attunedTo, gearAtWork } from '@axe/domain/adventure/run-gear';
 import { readRunPouch, wornBy } from '@axe/domain/adventure/run-pouch';
 import { readFightersKept, readMarks, readRunBands, readRunOptions } from '@axe/domain/adventure/run-records';
@@ -20,11 +22,11 @@ import { featsBeyondAt, levelOf, MOST_LEVEL, nextFeatXp, nextLevelXp } from '@ax
 import type { Fighter } from '@axe/domain/rules5e/battle';
 import { asChosen } from '@axe/domain/rules5e/choosing-afresh';
 import { xpEach } from '@axe/domain/rules5e/encounter';
+import { allOf } from '@axe/domain/rules5e/gear-goods';
 import { stateGiven } from '@axe/domain/rules5e/item-charges';
 import { isInLair, worthOf } from '@axe/domain/rules5e/lairs';
 import { FEATS_BEYOND } from '@axe/domain/rules5e/leveling';
-import { withGear } from '@axe/domain/rules5e/magic-items';
-import { CELLS_OF_SIZE } from '@axe/domain/rules5e/rules-data';
+import { CELLS_OF_SIZE, type Creature } from '@axe/domain/rules5e/rules-data';
 import { piecesByKey } from '@axe/domain/scene/scene-cast';
 
 /** The effect one of the party grows in. */
@@ -112,7 +114,7 @@ export class AdventureGrowthService {
    * were. What there is to choose with it is open to them from there on (see `picksOpen`).
    */
   private grow(
-    { run, shelf, words, cast }: AdventureBoard,
+    { run, shelf, words, cast, battle }: AdventureBoard,
     party: readonly GameCharacter[],
     { level, feats }: { level: number; feats: number }
   ): Grown[] {
@@ -125,7 +127,11 @@ export class AdventureGrowthService {
       const earns = key.seed !== undefined && feats > had;
       if (key.level >= level && !earns) return [];
       const picks = earns ? { ...key.picks, [FEATS_BEYOND]: String(feats) } : key.picks;
-      const reached = { ...key, level: Math.max(key.level, level), ...(picks ? { picks } : {}) };
+      let reached = suitedToItsLevel(shelf, key, {
+        ...key,
+        level: Math.max(key.level, level),
+        ...(picks ? { picks } : {}),
+      });
       const from = shelf.creatureOf(key);
       const to = shelf.creatureOf(reached);
       if (!from || !to) return [];
@@ -142,17 +148,23 @@ export class AdventureGrowthService {
             );
       const wore = gearAtWork(pouch, piece.sceneKey, shelf.edition);
       pouch = kitInto(pouch, piece.sceneKey, kit, shelf.edition);
-      const told = { key: reached, t: this.t, words };
       const now = gearAtWork(pouch, piece.sceneKey, shelf.edition);
+      const { pack, off } = packUnder(to.arms?.pack ?? { weapons: [] }, now);
+      if (off.length > 0) {
+        const plain = Object.fromEntries(off.map((id) => [id, 1]));
+        pouch = { ...pouch, goods: allOf(pouch.goods ?? battle.goods, plain) };
+        reached = { ...reached, pack };
+      }
+      const told = { key: reached, t: this.t, words };
       const fighter = cast.find((one) => one.piece === piece)?.fighter;
       if (fighter && key.seed !== undefined) {
         fighter.grownFrom ??= key.level < level ? key.level : MOST_LEVEL + had;
         for (const [id, state] of Object.entries(kit.stands ?? {})) stateGiven(fighter, id, shelf.edition, state);
         choosing.push(fighter);
       }
-      const chosen = fighter ?? {};
-      const was = asChosen(withGear(from, wore, shelf.edition), chosen, shelf.spellOf);
-      const is = asChosen(withGear(to, now, shelf.edition), chosen, shelf.spellOf);
+      const clad = (one: HeroKey, gear: readonly string[]): Creature =>
+        asChosen(creatureClad(shelf, one, { gear })!, fighter ?? {}, shelf.spellOf);
+      const [was, is] = [clad(key, wore), clad(reached, now)];
       const { before, after } = this.souls.growing(run, piece, (one) => growSheet(one, was, is, told));
       const levels = key.level < level;
       const chooses = key.seed !== undefined;
@@ -185,4 +197,15 @@ function growsWithThem(piece: GameCharacter): boolean {
 
 function say(key: string, params: Record<string, unknown>): string {
   return encodeI18nMessage(`feature.dungeonRun.${key}`, params);
+}
+
+/**
+ * One who gained a level, in the armour of somebody of that level where it went in what those of the level before do and
+ * all it carries is written down: other armour that was put on is kept.
+ */
+function suitedToItsLevel({ creatureOf }: RulesShelf, was: HeroKey, is: HeroKey): HeroKey {
+  const { pack } = is;
+  if (!pack?.armour) return is;
+  const [before, after] = [was, is].map(({ pack: _, ...plain }) => creatureOf(plain)?.wears);
+  return after && pack.armour === before ? { ...is, pack: { ...pack, armour: after } } : is;
 }
