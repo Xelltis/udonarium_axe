@@ -24,6 +24,7 @@ import {
   wroughtWords,
 } from '@axe/application/adventure/outside-words';
 import { outOfThingWords, type ShapeNames, shapeWords } from '@axe/application/adventure/shape-words';
+import { letOutOfFlask, WONDER, WONDERS_TOLD } from '@axe/application/adventure/wonder-words';
 import { encodeI18nList, encodeI18nMessage, isI18nMessage } from '@axe/application/i18n/i18n-message';
 import type { TranslateFn } from '@axe/application/i18n/translate.token';
 import { ammoOf, MAGIC_AMMO } from '@axe/domain/rules5e/ammo';
@@ -64,6 +65,7 @@ import {
   potionOf,
   storesOf,
 } from '@axe/domain/rules5e/magic-items';
+import { beadsIn } from '@axe/domain/rules5e/magic-wonders';
 import type { Working, Wrought } from '@axe/domain/rules5e/outside-spells';
 import { isTool } from '@axe/domain/rules5e/proficiencies';
 import { ROUNDS_AN_HOUR } from '@axe/domain/rules5e/rounds';
@@ -161,21 +163,36 @@ const SNARE_STOP = 'feature.dungeonRun.snare.stop';
 const FIXTURE = 'feature.dungeonRun.tale.fixture';
 /** What a deed that is the use of something by its name begins with (see `EndingDeed`). */
 const USING = 'uses ';
-/** The potions the books tell the look of, those of healing being all alike. */
+/** The potions the books tell the look of, those of healing being all alike, and one of poison looking like them. */
 const LOOKS = [
+  'elixir-of-health',
+  'oil-of-etherealness',
+  'oil-of-slipperiness',
+  'philter-of-love',
+  'potion-of-animal-friendship',
+  'potion-of-clairvoyance',
+  'potion-of-diminution',
+  'potion-of-gaseous-form',
+  'potion-of-giant-strength',
+  'potion-of-growth',
   'potion-of-healing',
   'potion-of-heroism',
   'potion-of-invisibility',
   'potion-of-invulnerability',
   'potion-of-climbing',
   'potion-of-flying',
+  'potion-of-longevity',
+  'potion-of-mind-reading',
   'potion-of-speed',
+  'potion-of-vitality',
+  'potion-of-water-breathing',
   'restorative-ointment',
 ] as const;
 
 /** What potion one looks like, by what that goes by. */
 function lookOf({ id, base }: MagicItem): string {
-  return HEALING_POTIONS.includes(trueName(id)) ? 'potion-of-healing' : base;
+  const isLikeHealing = HEALING_POTIONS.includes(trueName(id)) || base === 'potion-of-poison';
+  return isLikeHealing ? 'potion-of-healing' : base;
 }
 
 /** What a spell of the books goes by, by the name they print it under. */
@@ -539,9 +556,21 @@ export class RulesWords {
       return what?.slays ? this.joined([this.creatureType(what.slays), name]) : name;
     }
     if (toldBy === 'harm') return this.damage(of as DamageKind);
+    if (toldBy === 'beads') {
+      return beadsIn(of)
+        .map((bead) => this.t(`${GROUP}.bead.${bead}`))
+        .join(this.t(`${GROUP}.comma`));
+    }
     if (toldBy === 'dragon') return this.t(`${GROUP}.dragon.${of}`);
     if (toldBy === 'spell') return this.spell(of);
+    if (toldBy === 'ability') return this.ability(of as Ability);
     return toldBy === 'blow' ? (this.names?.actions[of] ?? of) : '';
+  }
+
+  /** What the die thrown for what something does brings: a line of its own, a creature, or a spell by its name. */
+  wonder(came: string): string {
+    if (this.names?.monsters[came] && !WONDERS_TOLD.has(came)) return this.creature({ id: came, name: came });
+    return WONDERS_TOLD.has(came) ? this.t(`${GROUP}.wonder.came.${came}`) : this.spell(came);
   }
 
   /** The name of what a creature always has about it. */
@@ -562,6 +591,10 @@ export class RulesWords {
     const known = this.names?.spells[id];
     if (known) return known;
     if (isOfItem(id)) return this.item(id);
+    if (id.startsWith(WONDER)) return this.t(`${GROUP}.wonder.deed.${id.slice(WONDER.length)}`);
+    const freed = letOutOfFlask(id);
+    if (freed !== undefined)
+      return this.t(`${GROUP}.freedFromFlask`, { who: this.creature({ id: freed, name: freed }) });
     const gear = gearBehind(id);
     if (gear) return this.good(gear.id);
     const called = this.names?.items[id];
@@ -754,6 +787,7 @@ export class RulesWords {
     return wroughtWords(this.t, wrought, said, {
       spell: (one) => this.spell(one),
       question: (one) => this.question(one),
+      thing: (one) => (magicItemOf(one) ? this.item(one) : this.good(one)),
     });
   }
 
@@ -770,6 +804,7 @@ export class RulesWords {
       case 'magic':
       case 'turning':
       case 'plants':
+      case 'vapours':
         return this.t(`${GROUP}.topic.${name}`);
       default:
         return this.condition(name);
@@ -2955,7 +2990,8 @@ export class RulesWords {
   }
 
   /** What the one who deals it regains of the damage: as much as all of it, or as the damage of one kind. */
-  private drains(kind: true | DamageKind): string {
+  private drains(kind: true | 'half' | DamageKind): string {
+    if (kind === 'half') return this.t(`${GROUP}.drainsHalf`);
     return kind === true ? this.t(`${GROUP}.drains`) : this.t(`${GROUP}.drainsBy`, { kind: this.damage(kind) });
   }
 

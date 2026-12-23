@@ -55,7 +55,7 @@ export function wroughtWords(
   t: TranslateFn,
   wrought: Wrought,
   said: { readonly who: string; readonly what: string },
-  names: Pick<OutsideNames, 'spell' | 'question'>
+  names: Pick<OutsideNames, 'spell' | 'question'> & { readonly thing: (id: string) => string }
 ): string {
   if (wrought.is === 'keeps')
     return t(`${WROUGHT}.keeps`, { ...said, kept: names.spell(wrought.spell), when: names.question(wrought.when) });
@@ -69,7 +69,11 @@ export function wroughtWords(
     const { face, as } = wrought;
     return t(`${WROUGHT}.reborn`, { ...said, face, people: t(`${WROUGHT}.peoples.${as}`) });
   }
-  if (wrought.is !== 'teleported') return t(`${WROUGHT}.${wrought.is}`, said);
+  if (wrought.is === 'yielded') {
+    const { count, goods } = wrought;
+    return t(`${WROUGHT}.yielded`, { ...said, count, goods: names.thing(goods) });
+  }
+  if (wrought.is !== 'teleported') return t(`${WROUGHT}.${wrought.is}`, { ...wrought, ...said });
   const { how, face, miles } = wrought;
   if (miles === undefined) return t(`${WROUGHT}.teleported.${how}`, { ...said, face });
   return t(`${WROUGHT}.teleported.far`, {

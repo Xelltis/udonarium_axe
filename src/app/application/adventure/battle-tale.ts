@@ -384,6 +384,36 @@ function toldOnce(beat: Beat, about: string, { nameOf, isHero, words }: TaleName
       return say(beat.what ? 'shedsShield' : 'sheds', { who: nameOf(beat.who) });
     case 'dresses':
       return say('dresses', { who: nameOf(beat.who) });
+    case 'comesToHand':
+      return say(beat.falls ? 'comesToHandFalls' : 'comesToHand', {
+        who: nameOf(beat.who),
+        what: words.doing(beat.name),
+      });
+    case 'wonder': {
+      const { sides, face } = beat;
+      const what = words.doing(beat.name);
+      return say('wonder', { who: nameOf(beat.who), what, sides, face, came: words.wonder(beat.came) });
+    }
+    case 'risks':
+      return say(beat.isBroken ? 'risksBroken' : 'risks', {
+        who: nameOf(beat.who),
+        what: words.doing(beat.name),
+        face: beat.face,
+        chance: beat.chance,
+      });
+    case 'wearsAway':
+      return say(beat.isOver ? 'wearsAwayOver' : 'wearsAway', {
+        who: nameOf(beat.who),
+        what: words.doing(beat.name),
+        count: beat.count,
+      });
+    case 'flares':
+      return say(beat.count === undefined ? 'flares' : 'flaresUp', {
+        who: nameOf(beat.who),
+        what: words.doing(beat.name),
+        face: beat.face,
+        count: beat.count,
+      });
     case 'pickUp':
       return say('pickUp', { who: nameOf(beat.who), what: words.doing(beat.name) });
     case 'gathers':
@@ -709,7 +739,8 @@ function toldOnce(beat: Beat, about: string, { nameOf, isHero, words }: TaleName
       return soulTale(beat, nameOf);
     case 'stores': {
       const how = { kept: 'storesKept', ordered: 'storesOrdered', due: 'storesDue' }[beat.as];
-      return say(how, { who: nameOf(beat.who), at: nameOf(beat.at), what: words.spell(beat.spell), level: beat.level });
+      const about = { who: nameOf(beat.who), at: nameOf(beat.at), what: words.spell(beat.spell), level: beat.level };
+      return beat.in === undefined ? say(how, about) : say('storesIn', { ...about, thing: words.doing(beat.in) });
     }
     case 'escapes': {
       const how = { away: 'escapesAway', home: 'escapesHome', late: 'escapesLate' }[beat.as];

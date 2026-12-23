@@ -122,7 +122,8 @@ export class AdventureLootService {
     const held = holdingOf(board, thing);
     const loot = { ...held, items: held.items.map((id) => (isMadeOut(board, id) ? id : asUnknown(id))) };
     const draw = seededRandom(seedOf(`${Number(run.seed) || 0}/${run.floor}/${thing.id}/stands`));
-    GameObject.unwatched(() => keepPouch(run, foundInto(readRunPouch(run.pouch), loot, board.shelf.edition, draw)));
+    const { edition, spells } = board.shelf;
+    GameObject.unwatched(() => keepPouch(run, foundInto(readRunPouch(run.pouch), loot, edition, draw, spells)));
 
     const said = words.said();
     const items = [...new Set(loot.items)].map((what) => {

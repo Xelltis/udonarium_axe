@@ -30,6 +30,7 @@ import {
   wearingBar,
   withApart,
   withKept,
+  withLearnt,
 } from '@axe/domain/adventure/run-gear';
 import {
   cladBy,
@@ -51,12 +52,13 @@ import type { Beat, Fighter, GearCame } from '@axe/domain/rules5e/battle';
 import { feetBetween } from '@axe/domain/rules5e/battle-ground';
 import { isOnAnotherPlane } from '@axe/domain/rules5e/casting-aside';
 import { asChosen } from '@axe/domain/rules5e/choosing-afresh';
-import { refill, stateAfter, stateGiven, stateTaken, type TimeSpan } from '@axe/domain/rules5e/item-charges';
+import { dawnsIn, refill, stateAfter, stateGiven, stateTaken, type TimeSpan } from '@axe/domain/rules5e/item-charges';
 import { mayAttune } from '@axe/domain/rules5e/magic-items';
 import { isInJar } from '@axe/domain/rules5e/magic-jar';
 import type { Creature } from '@axe/domain/rules5e/rules-data';
 import type { Draw } from '@axe/domain/rules5e/rules-dice';
 import { DOFFED, DONNED, SHIELD } from '@axe/domain/rules5e/shields';
+import { sendOffAtDawn } from '@axe/domain/rules5e/summons';
 
 /** How far somebody has to be from what they are attuned to for that to end in time, in feet, and how long, in seconds. */
 const FAR_FT = 100;
@@ -131,6 +133,7 @@ export class AdventureGearService {
     const heroes = heroesOf(board);
     const bodies = [...heroes, ...board.cast.filter(({ fighter }) => fighter.leftBy !== undefined)];
     const beats = refill(battle, span, draw, ({ id }) => wornBy(pouch, id));
+    if (dawnsIn(span) > 0) beats.push(...sendOffAtDawn(battle));
     const isRefilled = beats.length > 0 || bodies.some(({ fighter }) => fighter.stores);
     const kept = Object.entries(pouch.kept ?? {}).map(
       ([id, states]) =>
@@ -281,6 +284,7 @@ export class AdventureGearService {
     const { edition } = shelf;
     if (as === 'known') return learned(pouch, id, 'spell');
     if (as === 'uncursed') return uncursed(pouch, who, id, edition);
+    if (as === 'learnt') return withLearnt(pouch, who, id);
     const left = goneFrom(pouch, who, id, edition);
     if (as === 'gone' || as === 'plain') return left;
     const held = putAway(left, as, undefined);
