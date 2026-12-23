@@ -66,6 +66,19 @@ describe('CharacterMacroService', () => {
     expect(sendFrom).toBe(speaker.identifier);
   });
 
+  it('announces a line said for a switch as that switch’s doing, and any other as nobody’s', async () => {
+    const speaker = character('術者');
+    const trail = { chain: ['bell'], presser: speaker.identifier, seat: 'me' };
+    vi.spyOn(chatMessageService, 'sendAsNamed').mockReturnValue(null as never);
+    const along = vi.spyOn(chatMessageService, 'alongTrail');
+
+    await service.sendAsCharacter(speaker, '鳴った', { tab, trail });
+    await service.sendAsNamed('鐘', '鳴った', speaker, { tab, trail });
+    await service.sendAsCharacter(speaker, '鳴った', { tab });
+
+    expect(along.mock.calls.map(([given]) => given)).toEqual([trail, trail]);
+  });
+
   it('fills a `{目標値}` in with the number to beat the reader picked, where they picked one', () => {
     const speaker = character('術者');
 

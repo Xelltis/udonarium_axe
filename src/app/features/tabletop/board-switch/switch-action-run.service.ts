@@ -1,6 +1,6 @@
 import { inject, Injectable } from '@angular/core';
 import { BattleLaunchLoaderService } from '@axe/application/battle/battle-launch-loader.service';
-import { CharacterMacroService } from '@axe/application/chat/character-macro.service';
+import { CharacterMacroService, MacroSendOptions } from '@axe/application/chat/character-macro.service';
 import { ChatMessageService } from '@axe/application/chat/chat-message.service';
 import { RollAnswerService } from '@axe/application/dice/roll-answer.service';
 import { TRANSLATE_FN } from '@axe/application/i18n/translate.token';
@@ -14,8 +14,7 @@ import { TableHistoryService } from '@axe/application/tabletop/history/table-his
 import { SwitchFlagService } from '@axe/application/tabletop/switch-flag.service';
 import { TriggerFireService } from '@axe/application/tabletop/trigger-fire.service';
 import { copyPartsAlong } from '@axe/application/ui/tabletop-context-menu-actions';
-import { emitSelectGameTable } from '@axe/core/event/domain-events';
-import { Network } from '@axe/core/network/network';
+import { emitSelectGameTable, type SaidTrail } from '@axe/core/event/domain-events';
 import { AudioStorage } from '@axe/core/storage/audio-storage';
 import { ImageStorage } from '@axe/core/storage/image-storage';
 import { ObjectStore } from '@axe/core/sync/object-store';
@@ -23,13 +22,13 @@ import { delay } from '@axe/core/util/delay';
 import { Alarm } from '@axe/domain/alarm/alarm';
 import { GameCharacter } from '@axe/domain/character/game-character';
 import { saidNameOf } from '@axe/domain/character/hidden-name';
+import type { ChatMessage } from '@axe/domain/chat/chat-message';
 import { evaluateCharacterReferences } from '@axe/domain/chat/chat-palette';
 import { ChatTab } from '@axe/domain/chat/chat-tab';
 import { DiceBot } from '@axe/domain/dice/dice-bot';
 import { findByReference } from '@axe/domain/hotbar/hotbar-reference';
 import { BackgroundSound } from '@axe/domain/media/background-sound';
 import { Jukebox } from '@axe/domain/media/jukebox';
-import { PeerCursor } from '@axe/domain/peer/peer-cursor';
 import { BoardScene, sceneBgmOf } from '@axe/domain/scene/board-scene';
 import { BoardSwitch, resetSwitch } from '@axe/domain/tabletop/board-switch/board-switch';
 import { holdsOnlyShell } from '@axe/domain/tabletop/board-switch/concealed-place';
@@ -68,7 +67,12 @@ import { TabletopObject } from '@axe/domain/tabletop/tabletop-object';
 import { Terrain } from '@axe/domain/tabletop/terrain';
 import { SwitchChoiceService } from '@axe/features/tabletop/board-switch/switch-choice.service';
 import { SwitchNoticeService } from '@axe/features/tabletop/board-switch/switch-notice.service';
-import { SwitchHost, SwitchPressService } from '@axe/features/tabletop/board-switch/switch-press.service';
+import {
+  mySeat,
+  PressingSeat,
+  SwitchHost,
+  SwitchPressService,
+} from '@axe/features/tabletop/board-switch/switch-press.service';
 import { SwitchRoomActionsService } from '@axe/features/tabletop/board-switch/switch-room-actions.service';
 import {
   SwitchTableActionsService,
@@ -80,6 +84,8 @@ import { SwitchTimerService } from '@axe/features/tabletop/board-switch/switch-t
 export interface SwitchPressContext {
   target: BoardSwitch;
   definition: SwitchDefinition;
+  /** What this going off may do: both its lists for a press, those of the words heard for a line. */
+  doing: readonly SwitchAction[];
   /** Whether the master is trying it out, which leaves the thing it sits on standing. */
   trial: boolean;
   /** Whether it has been asked to take away the thing it sits on once it is done. */
@@ -88,11 +94,18 @@ export interface SwitchPressContext {
   tab: ChatTab | null;
   /** The piece the presser is speaking as, or null where they speak as themselves. */
   character: GameCharacter | null;
+  /** Whoever set it off, who is not at this seat where it hears a line for another. */
+  who: PressingSeat;
+  /** The tab the line that set it off was said in, or null where a press did. */
+  saidIn: ChatTab | null;
   /** The switches this press has set going so far, the one pressed first, in the order they went. */
   chain: readonly string[];
   /** The pieces this press has set down so far, which a later action may put in the turn order. */
   made: GameCharacter[];
 }
+
+/** What a countdown started for a line heard goes on with once it runs out, on the seat that started it. */
+type CountdownLead = Pick<SwitchPressContext, 'who' | 'saidIn' | 'chain'>;
 
 /**
  * Does what a switch does once a press of it has been let through (see `SwitchPressService`), on the
@@ -130,12 +143,16 @@ export class SwitchActionRunService {
   private readonly timers = inject(SwitchTimerService);
   private readonly t = inject(TRANSLATE_FN);
 
+  /** The countdowns started for a line heard, by where they stand in the room's switches. */
+  private readonly leads = new Map<string, CountdownLead>();
+
   /**
-   * Does a list of what a switch does in order, as the press carried along has it, then takes away
-   * what the switch sits on where the list asked for that and the master is not trying it out.
+   * Does the lists of what a switch does one after another, each in order, as the press carried along
+   * has it, then takes away what the switch sits on where a list asked for that and the master is not
+   * trying it out.
    */
-  async carryOut(actions: readonly SwitchAction[], context: SwitchPressContext): Promise<void> {
-    await this.runList(actions, context);
+  async carryOut(lists: readonly (readonly SwitchAction[])[], context: SwitchPressContext): Promise<void> {
+    for (const actions of lists) await this.runList(actions, context);
     if (context.removesSelf && !context.trial) this.removeHost(context.target);
   }
 
@@ -175,6 +192,7 @@ export class SwitchActionRunService {
   private async rollPasses(test: SwitchRollTest, context: SwitchPressContext): Promise<boolean> {
     const formula = test.formula.trim();
     const { tab, character, definition } = context;
+    const trail = trailOf(context);
     if (formula.length < 1 || !tab) return false;
     const line = test.secret ? `S${formula}` : formula;
     const gameType = definition.gameType || undefined;
@@ -182,8 +200,8 @@ export class SwitchActionRunService {
     if (!DiceBot.rollsUnder(gameSystem, line)) return false;
     const answer = await this.rolls.sendAndHear(() =>
       character
-        ? this.macro.sendAsCharacter(character, line, { tab, gameSystem, mastersWords: true })
-        : this.macro.sendAsSelf(line, { tab, gameType, mastersWords: true })
+        ? this.macro.sendAsCharacter(character, line, { tab, gameSystem, mastersWords: true, trail })
+        : this.sayAsPerson(line, { tab, gameType, mastersWords: true, trail }, context)
     );
     const outcome = answer?.rollDetail?.outcome;
     return outcome === 'success' || outcome === 'critical';
@@ -203,7 +221,7 @@ export class SwitchActionRunService {
     });
     if (context.tab) {
       const tab = context.tab;
-      if (action.announce) this.chat.asMastersWords(() => this.chat.sendSystemMessageToTab(tab, line));
+      if (action.announce) this.sayForRoom(tab, line, context);
       else this.chat.sendSecretSystemMessageToTab(tab, line);
     }
     await this.runList(action.lots[drawn].actions, context);
@@ -227,7 +245,7 @@ export class SwitchActionRunService {
     if (action.announce && context.tab) {
       const tab = context.tab;
       const line = this.t('feature.boardSwitch.chose', { name: this.presserName(context), label: labels[chosen] });
-      this.chat.asMastersWords(() => this.chat.sendSystemMessageToTab(tab, line));
+      this.sayForRoom(tab, line, context);
     }
     await this.runList(action.options[chosen].actions, context);
   }
@@ -320,7 +338,7 @@ export class SwitchActionRunService {
         const switched = table.identifier !== this.tableSelecter.viewTableIdentifier;
         emitSelectGameTable({ identifier: table.identifier });
         // A switch that sets the music itself has the last word on it.
-        if (switched && !setsMusic(context.definition)) this.tableBgm.playFor(table);
+        if (switched && !setsMusic(context.doing)) this.tableBgm.playFor(table);
         return;
       }
       case 'scene': {
@@ -398,7 +416,9 @@ export class SwitchActionRunService {
   /**
    * Starts a countdown, kept with where it stands in the switch, the piece that pressed and whether the
    * master was trying it out, so the seat that does what it holds when it runs out does it as this
-   * press would have. The presser is told where the room already runs as many as it may.
+   * press would have. The presser is told where the room already runs as many as it may. One started
+   * for a line heard is remembered on this seat with the switches that led to it and whoever said the
+   * line, so that switches hearing one another do not go round for ever by way of their countdowns.
    */
   private startTimer(action: SwitchTimer, context: SwitchPressContext): void {
     const path = switchActionPath(context.definition, action);
@@ -409,7 +429,14 @@ export class SwitchActionRunService {
       presser: context.character?.identifier ?? '',
       trial: context.trial,
     });
-    if (!started) this.notices.showAtPointer(this.t('feature.boardSwitch.timersFull', { max: MAX_SWITCH_TIMERS }));
+    if (!started) {
+      this.notices.showAtPointer(this.t('feature.boardSwitch.timersFull', { max: MAX_SWITCH_TIMERS }));
+      return;
+    }
+    const lead = leadKeyOf(context.target.identifier, path);
+    const { who, saidIn, chain } = context;
+    if (saidIn) this.leads.set(lead, { who, saidIn, chain });
+    else this.leads.delete(lead);
   }
 
   /** The title a countdown goes by: its own, else the name the switch goes by. */
@@ -430,19 +457,24 @@ export class SwitchActionRunService {
     const timer = switchActionAt(definition, alarm.switchPath);
     if (timer?.kind !== 'timer') return;
     const presser = this.objectStore.get(alarm.switchPresser);
+    const lead = this.leads.get(leadKeyOf(target.identifier, alarm.switchPath));
+    const saidIn = lead?.saidIn ?? null;
     const context: SwitchPressContext = {
       target,
       definition,
+      doing: [...definition.actions, ...definition.offActions, ...timer.actions],
       trial: alarm.switchTrial === true,
       removesSelf: false,
       host: this.presses.hostOf(target),
-      tab: this.macro.currentTab(definition.tab),
+      tab: this.presses.tabOf(definition, saidIn),
       character: presser instanceof GameCharacter ? presser : null,
-      chain: [target.identifier],
+      who: lead?.who ?? mySeat(),
+      saidIn,
+      chain: lead?.chain ?? [target.identifier],
       made: [],
     };
     if (this.timerTitle(timer, context) !== alarm.alarmTitle) return;
-    await this.carryOut(timer.actions, context);
+    await this.carryOut([timer.actions], context);
   }
 
   /** What the actions that work on the table and its pieces are told of a press. */
@@ -456,7 +488,9 @@ export class SwitchActionRunService {
       tab: context.tab,
       gameType: context.definition.gameType,
       presserName: this.presserName(context),
+      presserUserId: context.who.userId,
       switchName: this.hostName(context),
+      trail: trailOf(context),
     };
   }
 
@@ -465,19 +499,37 @@ export class SwitchActionRunService {
     if (line.length < 1 || !context.tab) return;
     const { definition, character, tab } = context;
     // A switch's lines are the game master's words, whoever presses it: only a master makes switches.
-    const options = { tab, gameType: definition.gameType || undefined, mastersWords: true };
+    const options = { tab, gameType: definition.gameType || undefined, mastersWords: true, trail: trailOf(context) };
     switch (definition.speaker) {
       case 'presser':
         if (character) await this.macro.sendAsCharacter(character, line, options);
-        else await this.macro.sendAsSelf(line, options);
+        else await this.sayAsPerson(line, options, context);
         return;
       case 'host':
         await this.macro.sendAsNamed(this.hostName(context), line, character, options);
         return;
       case 'system':
-        this.chat.asMastersWords(() => this.chat.sendSystemMessageToTab(tab, line));
+        this.sayForRoom(tab, line, context);
         return;
     }
+  }
+
+  /** Says a line as whoever set the switch off, with no piece speaking: under their name where that is another seat. */
+  private sayAsPerson(
+    line: string,
+    options: Pick<MacroSendOptions, 'tab' | 'gameType' | 'mastersWords' | 'trail'>,
+    { who }: SwitchPressContext
+  ): Promise<ChatMessage | null> {
+    return who.userId === mySeat().userId
+      ? this.macro.sendAsSelf(line, options)
+      : this.macro.sendAsNamed(who.name, line, null, options);
+  }
+
+  /** Says a line in the voice of the room, which the other switches may hear. */
+  private sayForRoom(tab: ChatTab, line: string, context: SwitchPressContext): void {
+    this.chat.alongTrail(trailOf(context), () =>
+      this.chat.asMastersWords(() => this.chat.sendSystemMessageToTab(tab, line))
+    );
   }
 
   /**
@@ -704,7 +756,7 @@ export class SwitchActionRunService {
     const line = text.trim();
     if (line.length < 1 || !context.tab) return;
     const filled = context.character ? evaluateCharacterReferences(line, context.character).text : line;
-    const from = to === 'presser' ? Network.peerContext.userId : undefined;
+    const from = to === 'presser' ? context.who.userId : undefined;
     this.chat.sendSecretSystemMessageToTab(context.tab, filled, from);
   }
 
@@ -714,16 +766,26 @@ export class SwitchActionRunService {
 
   /** The name the presser goes by in the chat: their piece's, as the room is shown it, else their own. */
   private presserName(context: SwitchPressContext): string {
-    return context.character ? saidNameOf(context.character) : (PeerCursor.myCursor?.name ?? '');
+    return context.character ? saidNameOf(context.character) : context.who.name;
   }
 }
 
 /** How long a seat holding only the shell of something waits for the whole of it to come in. */
 const WHOLE_WAIT_MS = 5000;
 
-/** Whether a switch puts music on or stops it itself, which a table it shows then leaves to it. */
-function setsMusic(definition: SwitchDefinition): boolean {
-  return everySwitchAction([...definition.actions, ...definition.offActions]).some((action) => {
+/** The switches that led to what a switch says, and who set it off, as the line is announced with. */
+function trailOf({ chain, character, who }: SwitchPressContext): SaidTrail {
+  return { chain, presser: character?.identifier ?? '', seat: who.userId };
+}
+
+/** What a countdown a switch holds goes by on this seat: the switch, and where in it the countdown stands. */
+function leadKeyOf(switchIdentifier: string, path: string): string {
+  return `${switchIdentifier} ${path}`;
+}
+
+/** Whether what a switch does puts music on or stops it, which a table it shows then leaves to it. */
+function setsMusic(doing: readonly SwitchAction[]): boolean {
+  return everySwitchAction(doing).some((action) => {
     if (action.kind === 'tableSetting') {
       return action.bgmStop || action.bgm.identifier.length > 0 || action.bgm.name.trim().length > 0;
     }

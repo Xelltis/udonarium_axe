@@ -3,6 +3,7 @@ import { ActiveChatTabService } from '@axe/application/chat/active-chat-tab.serv
 import { ChatMessageService } from '@axe/application/chat/chat-message.service';
 import { LineAimService } from '@axe/application/chat/line-aim.service';
 import { TurnChatCommandService } from '@axe/application/turn/turn-chat-command.service';
+import type { SaidTrail } from '@axe/core/event/domain-events';
 import { ObjectStore } from '@axe/core/sync/object-store';
 import { GameCharacter } from '@axe/domain/character/game-character';
 import { buildMacroMessage } from '@axe/domain/chat/character-macro';
@@ -42,6 +43,8 @@ export interface MacroSendOptions {
    * `ChatMessageService.asRulesWords`).
    */
   rulesWords?: boolean;
+  /** The switches that led to the line, where one has it said (see `ChatMessageService.alongTrail`). */
+  trail?: SaidTrail;
   /** A stamp to send under the line. */
   stamp?: OutgoingStamp;
   /** The number the reader picked to fill a `{目標値}` in the line with; absent to fill it with the one found. */
@@ -159,7 +162,7 @@ export class CharacterMacroService {
    */
   async sendAsSelf(
     line: string,
-    options: Pick<MacroSendOptions, 'tab' | 'gameType' | 'mastersWords'> = {}
+    options: Pick<MacroSendOptions, 'tab' | 'gameType' | 'mastersWords' | 'trail'> = {}
   ): Promise<ChatMessage | null> {
     const tab = this.resolveTab(options.tab);
     const cursor = PeerCursor.myCursor;
@@ -183,7 +186,7 @@ export class CharacterMacroService {
     name: string,
     line: string,
     character: GameCharacter | null,
-    options: Pick<MacroSendOptions, 'tab' | 'gameType' | 'mastersWords'> = {}
+    options: Pick<MacroSendOptions, 'tab' | 'gameType' | 'mastersWords' | 'trail'> = {}
   ): Promise<ChatMessage | null> {
     const tab = this.resolveTab(options.tab);
     if (!tab) return null;
@@ -193,11 +196,13 @@ export class CharacterMacroService {
   }
 
   /**
-   * Sends at once through `send`, marked as a game master's words, and said as what the rules of play
-   * say, where the options say the line is.
+   * Sends at once through `send`, marked as a game master's words, said as what the rules of play say,
+   * and announced as a switch's doing, where the options say the line is.
    */
-  private markedAs<T>(options: Pick<MacroSendOptions, 'mastersWords' | 'rulesWords'>, send: () => T): T {
-    const marked = options.mastersWords ? () => this.chatMessageService.asMastersWords(send) : send;
+  private markedAs<T>(options: Pick<MacroSendOptions, 'mastersWords' | 'rulesWords' | 'trail'>, send: () => T): T {
+    const { trail } = options;
+    const led = trail ? () => this.chatMessageService.alongTrail(trail, send) : send;
+    const marked = options.mastersWords ? () => this.chatMessageService.asMastersWords(led) : led;
     return options.rulesWords ? this.chatMessageService.asRulesWords(marked) : marked();
   }
 

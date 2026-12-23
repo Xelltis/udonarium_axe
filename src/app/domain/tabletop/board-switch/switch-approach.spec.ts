@@ -1,5 +1,7 @@
 import {
   answersApproach,
+  answersHand,
+  answersWords,
   approachMomentsOf,
   goesOffAt,
   gridCellsHolding,
@@ -25,6 +27,15 @@ describe('a switch a piece comes near', () => {
     expect(goesOffAt(['press', 'adjacent'], ['stop', 'enter'])).toBe(false);
     expect(answersApproach(['press'])).toBe(false);
     expect(answersApproach(['press', 'enter'])).toBe(true);
+  });
+
+  it('answers neither a piece nor a hand where it does nothing but listen for what is said', () => {
+    expect(answersApproach(['heard'])).toBe(false);
+    expect(answersHand(['heard'])).toBe(false);
+    expect(answersHand(['press', 'heard'])).toBe(true);
+    expect(answersHand(['stop'])).toBe(true);
+    expect(answersWords(['stop', 'heard'])).toBe(true);
+    expect(answersWords(['press'])).toBe(false);
   });
 
   it('lies on the cells of the table it covers, or on every square holding one of them', () => {

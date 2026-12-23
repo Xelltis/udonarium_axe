@@ -4,6 +4,7 @@ import {
   alarmTimeUp$,
   callDiceThrow,
   callHandOrder,
+  callLineToHear,
   callPartyOrder,
   diceThrow$,
   emitAlarmPop,
@@ -19,6 +20,7 @@ import {
   focusViews$,
   gatherViews$,
   handOrder$,
+  lineToHear$,
   messageAdded$,
   modelMotion$,
   partyOrder$,
@@ -313,6 +315,29 @@ describe('domain-events emit→subscribe wiring', () => {
     unsub();
     expect(asked).toHaveLength(8);
     expect(send.mock.calls).toEqual([[expect.objectContaining({ eventName: 'PARTY_ORDER' }), 'peer-b']]);
+    send.mockRestore();
+  });
+
+  it('asks one seat to hear a line, reading nothing out of it that is not what it should be', () => {
+    const send = vi.spyOn(Network.instance, 'send').mockImplementation(() => undefined);
+    const asked: unknown[] = [];
+    const unsub = lineToHear$.subscribe((event) => asked.push(event));
+    const line = { line: 'line-1', rolled: 'line-0', trail: { chain: ['bell'], presser: 'hero', seat: 'me' } };
+
+    callLineToHear(line, 'peer-gm');
+    localDispatch('LINE_TO_HEAR', line, 'peer-a');
+    localDispatch('LINE_TO_HEAR', { line: 'line-2', trail: { chain: ['bell', 7, ''], presser: 3 } }, 'peer-a');
+    localDispatch('LINE_TO_HEAR', { line: 'line-3', rolled: {}, trail: { chain: Array(50).fill('x') } }, 'peer-a');
+    localDispatch('LINE_TO_HEAR', { line: 4 }, 'peer-a');
+    localDispatch('LINE_TO_HEAR', null, 'peer-a');
+    unsub();
+
+    expect(send.mock.calls).toEqual([[expect.objectContaining({ eventName: 'LINE_TO_HEAR', data: line }), 'peer-gm']]);
+    expect(asked).toEqual([
+      { ...line, from: 'peer-a' },
+      { line: 'line-2', rolled: '', trail: { chain: ['bell'], presser: '', seat: '' }, from: 'peer-a' },
+      { line: 'line-3', rolled: '', trail: { chain: Array(20).fill('x'), presser: '', seat: '' }, from: 'peer-a' },
+    ]);
     send.mockRestore();
   });
 

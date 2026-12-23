@@ -169,11 +169,11 @@ export class Terrain extends TabletopObject {
   }
 
   /**
-   * Whether a press on the block presses a switch: one not put away hangs under it, on the whole of
-   * it or on a face, and the block is locked in place. An unlocked block is taken up by a press.
+   * Whether a press on the block presses a switch: one a hand may press hangs under it, on the whole
+   * of it or on a face (`BoardSwitch.isPressable`), and the block is locked in place. An unlocked block is taken up by a press.
    */
   get isPressable(): boolean {
-    return this.isLocked && switchesOf(this).some((held) => !held.retired);
+    return this.isLocked && switchesOf(this).some((held) => held.isPressable);
   }
 
   /**

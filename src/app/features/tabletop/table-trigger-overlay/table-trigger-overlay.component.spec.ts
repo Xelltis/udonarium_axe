@@ -2,6 +2,7 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { ObjectStore } from '@axe/core/sync/object-store';
 import { PeerCursor } from '@axe/domain/peer/peer-cursor';
 import { PeerRole } from '@axe/domain/peer/peer-role';
+import { BoardSwitch } from '@axe/domain/tabletop/board-switch/board-switch';
 import { GameTable } from '@axe/domain/tabletop/game-table';
 import { TableSelecter } from '@axe/domain/tabletop/table-selecter';
 import { TableTrigger } from '@axe/domain/tabletop/table-trigger';
@@ -65,6 +66,20 @@ describe('TableTriggerOverlayComponent', () => {
     fixture.detectChanges();
 
     expect(canvas()).toBeNull();
+  });
+
+  it.each([
+    [['heard'], false],
+    [['press', 'heard'], true],
+  ] as const)('says ground worked by %j is pressed by a click where a hand may press it: %s', (when, isSaid) => {
+    const trigger = trap(true);
+    trigger.moment = 'press';
+    const held = new BoardSwitch();
+    held.initialize();
+    held.write({ ...held.def, when: [...when] });
+    trigger.appendChild(held);
+
+    expect(fixture.componentInstance['view']().map(({ effect }) => effect !== '')).toEqual([isSaid]);
   });
 
   it('shows the master what the room cannot see', () => {

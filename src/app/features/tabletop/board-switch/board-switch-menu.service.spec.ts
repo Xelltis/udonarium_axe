@@ -9,6 +9,7 @@ import { BoardSwitch } from '@axe/domain/tabletop/board-switch/board-switch';
 import { CONCEALED_LOCATION } from '@axe/domain/tabletop/board-switch/concealed-place';
 import { BoardStash } from '@axe/domain/tabletop/board-switch/concealment';
 import { defaultSwitchDefinition } from '@axe/domain/tabletop/board-switch/switch-definition';
+import { newSwitchWord } from '@axe/domain/tabletop/board-switch/switch-heard';
 import { GameTable } from '@axe/domain/tabletop/game-table';
 import { LightSource } from '@axe/domain/tabletop/light-source';
 import { Terrain } from '@axe/domain/tabletop/terrain';
@@ -99,6 +100,17 @@ describe('BoardSwitchMenuService', () => {
     expect(entries.map((entry) => entry.name)).toEqual(['feature.boardSwitch.menu.press']);
     expect(press).toHaveBeenCalledWith(target);
     expect(showAtPointer).not.toHaveBeenCalled();
+  });
+
+  it('offers nobody a press of a switch that only listens, and the master what is theirs', () => {
+    const piece = GameCharacter.create('村人', 1, '');
+    const target = hang(piece, '耳');
+    target.write({ ...target.def, when: ['heard'], heard: { ...target.def.heard, words: [newSwitchWord('鍵')] } });
+
+    expect(menus.entriesFor(piece).map((entry) => entry.name)).toContain('feature.boardSwitch.menu.edit');
+    expect(named(menus.entriesFor(piece), 'feature.boardSwitch.menu.press')).toBeUndefined();
+    master.set(false);
+    expect(menus.entriesFor(piece)).toEqual([]);
   });
 
   it('says why a press from the menu was turned away', async () => {

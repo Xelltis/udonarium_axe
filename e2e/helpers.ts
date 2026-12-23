@@ -174,7 +174,7 @@ async function findSpotOnPiece(of: Locator, whole = false): Promise<{ x: number;
 
 /**
  * A point of the page where a press is handed to a piece of any kind drawn by the table, a card, a
- * die, a block of terrain: a point that no panel lies over and that the table's line of sight gives
+ * die, a block of terrain, a white board (known by the surface it holds): a point that no panel lies over and that the table's line of sight gives
  * to it rather than to something in front of it, looked for in the shapes the piece is picked by
  * and, for a block, which is picked by its own faces, all over the table on the screen, at whole
  * pixels, where the browser puts a click. Waits for
@@ -187,7 +187,9 @@ export async function spotOnShape(of: Locator): Promise<{ x: number; y: number }
       async () => {
         spot = await of.evaluate((element) => {
           const table = window.__axeTable;
-          const id = element.getAttribute('data-object-id');
+          const id =
+            element.getAttribute('data-object-id') ??
+            element.querySelector(':scope [data-surface]')?.getAttribute('data-surface');
           if (!table || !id) return null;
           const takesIt = (x: number, y: number) =>
             !!document.elementFromPoint(x, y)?.closest('#app-table-layer') && table.pressedAt(x, y) === id;

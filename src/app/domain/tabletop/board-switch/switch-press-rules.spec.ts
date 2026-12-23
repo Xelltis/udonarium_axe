@@ -26,6 +26,27 @@ describe('pressRefusal', () => {
     expect(pressRefusal(state({ retired: true }))).toBe('retired');
   });
 
+  it('gives a hand nothing to press on a switch that does nothing but listen, bar the master trying it out', () => {
+    const listens: SwitchDefinition = { ...speaks, when: ['heard'] };
+
+    expect(pressRefusal(state({ definition: listens }))).toBe('nothing');
+    expect(pressRefusal(state({ definition: listens, role: PeerRole.GameMaster }))).toBe('nothing');
+    expect(pressRefusal(state({ definition: listens, trial: true }))).toBeNull();
+    expect(pressRefusal(state({ definition: { ...speaks, when: ['press', 'heard'] } }))).toBeNull();
+  });
+
+  it('asks of a switch a line sets off only what it does for that line, and holds it to its conditions as ever', () => {
+    const listens: SwitchDefinition = { ...speaks, when: ['heard'] };
+    const closed = { ...openTab, plCanSpeak: false };
+
+    expect(pressRefusal(state({ definition: listens, heard: listens.actions }))).toBeNull();
+    expect(pressRefusal(state({ definition: listens, heard: [] }))).toBe('nothing');
+    expect(pressRefusal(state({ definition: listens, heard: listens.actions, tab: closed }))).toBe('cannotSpeak');
+    expect(pressRefusal(state({ definition: listens, heard: plays.actions, tab: closed }))).toBeNull();
+    expect(pressRefusal(state({ definition: listens, heard: listens.actions, hasGo: false }))).toBe('spent');
+    expect(pressRefusal(state({ definition: listens, heard: listens.actions, requirement: 'unmet' }))).toBe('unmet');
+  });
+
   it('turns a watcher away unless the switch is left open to watchers', () => {
     expect(pressRefusal(state({ role: PeerRole.Guest }))).toBe('watching');
     expect(pressRefusal(state({ role: PeerRole.Guest, definition: { ...speaks, guests: true } }))).toBeNull();

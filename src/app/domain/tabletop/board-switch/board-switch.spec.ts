@@ -176,6 +176,19 @@ describe('BoardSwitch', () => {
       expect(terrain.hasSwitch).toBe(true);
     });
 
+    it('presses past a switch that does nothing but listen, as past one put away', () => {
+      const terrain = Terrain.create('壁', 1, 1, 1, '', '');
+      terrain.isLocked = true;
+      const whole = switchOn(terrain);
+      whole.write({ ...defaultSwitchDefinition(), actions: [newSwitchAction('say')], when: ['heard'] });
+
+      expect(switchPressedOn(terrain, '')).toBeNull();
+      expect(terrain.isPressable).toBe(false);
+      whole.write({ ...whole.def, when: ['press', 'heard'] });
+      expect(switchPressedOn(terrain, '')).toBe(whole);
+      expect(terrain.isPressable).toBe(true);
+    });
+
     it('presses nothing on a block not locked in place, which a press takes up instead', () => {
       const terrain = Terrain.create('壁', 1, 1, 1, '', '');
       switchOn(terrain);

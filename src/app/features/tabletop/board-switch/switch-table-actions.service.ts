@@ -8,7 +8,7 @@ import { PartyService } from '@axe/application/party/party.service';
 import { ConcealmentService } from '@axe/application/tabletop/concealment.service';
 import { RoomRulesService } from '@axe/application/tabletop/room-rules.service';
 import { TriggerFireService } from '@axe/application/tabletop/trigger-fire.service';
-import { callFocusViews } from '@axe/core/event/domain-events';
+import { callFocusViews, type SaidTrail } from '@axe/core/event/domain-events';
 import { ImageStorage } from '@axe/core/storage/image-storage';
 import { ObjectStore } from '@axe/core/sync/object-store';
 import { CardStack } from '@axe/domain/card/card-stack';
@@ -16,7 +16,6 @@ import { characterHolderOf } from '@axe/domain/card/hand-location';
 import { GameCharacter } from '@axe/domain/character/game-character';
 import { ChatTab } from '@axe/domain/chat/chat-tab';
 import { findByReference } from '@axe/domain/hotbar/hotbar-reference';
-import { PeerCursor } from '@axe/domain/peer/peer-cursor';
 import { shiftBetweenCells, shiftThing } from '@axe/domain/tabletop/board-switch/switch-copy';
 import type {
   SwitchArea,
@@ -57,8 +56,12 @@ export interface SwitchTablePress {
   gameType: string;
   /** The name the presser goes by in the chat. */
   presserName: string;
+  /** The user the presser is, whose seat's hand cards are dealt into. */
+  presserUserId: string;
   /** What the switch is called: the name of what it sits on, else its label, else nothing. */
   switchName: string;
+  /** The switches that led to what is said for it (see `ChatMessageService.alongTrail`). */
+  trail: SaidTrail;
 }
 
 /**
@@ -112,7 +115,13 @@ export class SwitchTableActionsService {
       .sort((left, right) => left.step - right.step)
       .map((found) => found.piece);
     if (struck.length < 1) return;
-    const options = { tab, gameType: press.gameType || undefined, mastersWords: true, rulesWords: true };
+    const options = {
+      tab,
+      gameType: press.gameType || undefined,
+      mastersWords: true,
+      rulesWords: true,
+      trail: press.trail,
+    };
     if (action.sharedRoll && press.presser) {
       await this.macro.sendAsCharacter(press.presser, areaLineAtOnce(line), { ...options, targets: struck });
       return;
@@ -153,7 +162,7 @@ export class SwitchTableActionsService {
     const stacks = this.objectStore.getObjects<CardStack>(CardStack).filter((stack) => stack.location.name === 'table');
     const deck = findByReference(stacks, action.deck.identifier, action.deck.name)?.thing;
     if (!deck) return;
-    const holder = this.handFor(action, press.presser);
+    const holder = this.handFor(action, press);
     if (holder.length < 1) return;
     const dealt = this.cards.drawCards(deck, action.count);
     if (dealt.length > 0) this.cards.enterHand(dealt, holder);
@@ -221,12 +230,12 @@ export class SwitchTableActionsService {
   }
 
   /** The hand a deal goes into, empty for none: the presser's piece's where it may hold one, else the seat's. */
-  private handFor(action: SwitchDeal, presser: GameCharacter | null): string {
+  private handFor(action: SwitchDeal, { presser, presserUserId }: SwitchTablePress): string {
     if (action.to === 'piece' && presser && this.hands.characterHandsOffered()) {
       if (!presser.holdsHand) presser.handHeld = '1';
       return characterHolderOf(presser.identifier);
     }
-    return this.hands.mayHoldCards() ? PeerCursor.myUserId : '';
+    return this.hands.mayHoldCards() ? presserUserId : '';
   }
 
   private setOn(thing: TabletopObject, piece: GameCharacter | null, from: number, to: number, grid: CellGrid): void {

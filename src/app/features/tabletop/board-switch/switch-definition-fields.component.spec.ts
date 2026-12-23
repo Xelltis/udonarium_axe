@@ -9,6 +9,7 @@ import {
   newSwitchAction,
   SwitchDefinition,
 } from '@axe/domain/tabletop/board-switch/switch-definition';
+import { newSwitchWord, noSwitchHeard } from '@axe/domain/tabletop/board-switch/switch-heard';
 import { SwitchDefinitionFieldsComponent } from '@axe/features/tabletop/board-switch/switch-definition-fields.component';
 import { SwitchFlagPanelService } from '@axe/features/tabletop/board-switch/switch-flag-panel.service';
 import { TEST_PROVIDERS } from '@axe/testing/test-providers';
@@ -88,10 +89,41 @@ describe('SwitchDefinitionFieldsComponent', () => {
       expect(field('board-switch-approach-hint')).not.toBeNull();
     });
 
+    it('shows the words it listens for once it does, giving one that has none a word to write on', () => {
+      expect(field('board-switch-heard')).toBeNull();
+
+      field<HTMLInputElement>('board-switch-when-heard').click();
+      expect(seen).toEqual([{ when: ['press', 'heard'], heard: { ...noSwitchHeard(), words: [newSwitchWord()] } }]);
+      expect(field('board-switch-usual-title')).toBeNull();
+
+      show(seen[0]);
+      expect(field('board-switch-heard')).not.toBeNull();
+      expect(field('board-switch-usual-title')).not.toBeNull();
+      expect(field('board-switch-approach-hint')).toBeNull();
+    });
+
+    it('keeps the words written as it stops listening, and none that is blank', () => {
+      const heard = { ...noSwitchHeard(), words: [newSwitchWord('鍵'), newSwitchWord()] };
+      show({ when: ['press', 'heard'], heard });
+
+      field<HTMLInputElement>('board-switch-when-heard').click();
+
+      expect(seen).toEqual([{ when: ['press'], heard: { ...heard, words: [newSwitchWord('鍵')] } }]);
+    });
+
+    it('counts what is done for a word alone among what the switch may hold', () => {
+      const own = Array.from({ length: MAX_SWITCH_ACTIONS }, () => newSwitchAction('say'));
+      show({ when: ['heard'], heard: { ...noSwitchHeard(), words: [{ ...newSwitchWord('鍵'), actions: own }] } });
+
+      expect(field<HTMLButtonElement>('switch-action-add').disabled).toBe(true);
+    });
+
     it('offers no moment but a press for a switch on a face of a block', () => {
       fixture.componentRef.setInput('approachable', false);
-      fixture.detectChanges();
+      show({ when: ['heard'], heard: { ...noSwitchHeard(), words: [newSwitchWord('鍵')] } });
 
+      expect(field('board-switch-when-heard')).toBeNull();
+      expect(field('board-switch-heard')).toBeNull();
       expect(field('board-switch-when-press')).toBeNull();
       expect(field('board-switch-when-stop')).toBeNull();
       expect(field('board-switch-flow-same')).not.toBeNull();

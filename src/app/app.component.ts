@@ -139,6 +139,7 @@ import { SicboTableShowComponent } from '@axe/features/sicbo/sicbo-table-show/si
 import { StatusAilmentEffectEventHandlerService } from '@axe/features/status-ailment/status-ailment-effect-event-handler.service';
 import { StreamingOverlayComponent } from '@axe/features/streaming-overlay/streaming-overlay.component';
 import { SwitchApproachEventHandlerService } from '@axe/features/tabletop/board-switch/switch-approach-event-handler.service';
+import { SwitchHeardEventHandlerService } from '@axe/features/tabletop/board-switch/switch-heard-event-handler.service';
 import { SwitchNoticeComponent } from '@axe/features/tabletop/board-switch/switch-notice.component';
 import { SwitchTimerEventHandlerService } from '@axe/features/tabletop/board-switch/switch-timer-event-handler.service';
 import { CastPlaceEventHandlerService } from '@axe/features/tabletop/cast-place/cast-place-event-handler.service';
@@ -384,6 +385,7 @@ export class AppComponent {
     inject(ViewGatherEventHandlerService);
     inject(TargetReleaseEventHandlerService);
     inject(SwitchApproachEventHandlerService);
+    inject(SwitchHeardEventHandlerService);
     inject(CastPlaceEventHandlerService);
     inject(DungeonRunEventHandlerService);
     inject(SwitchTimerEventHandlerService);

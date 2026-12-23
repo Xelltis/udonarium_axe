@@ -2,6 +2,7 @@ import { ObjectStore } from '@axe/core/sync/object-store';
 import { Alarm } from '@axe/domain/alarm/alarm';
 import type { SwitchDefinition } from '@axe/domain/tabletop/board-switch/switch-definition';
 import { defaultSwitchDefinition, newSwitchAction } from '@axe/domain/tabletop/board-switch/switch-definition';
+import { newSwitchWord, noSwitchHeard } from '@axe/domain/tabletop/board-switch/switch-heard';
 import type { SwitchChoice, SwitchTimer } from '@axe/domain/tabletop/board-switch/switch-nested-action';
 import {
   switchActionAt,
@@ -40,6 +41,18 @@ describe('where an action stands in a switch', () => {
       expect(switchActionAt(definition, switchActionPath(definition, action)!)).toBe(action);
     }
     expect(switchActionAt({ ...definition, offActions: [] }, 'offActions:0.1.1')).toBeNull();
+  });
+
+  it('finds an action done for a word the switch listens for, and leads back to it', () => {
+    const waits: SwitchTimer = { ...newSwitchAction('timer'), title: '鐘' };
+    const listens: SwitchDefinition = {
+      ...definition,
+      heard: { ...noSwitchHeard(), words: [newSwitchWord('甲'), { ...newSwitchWord('乙'), actions: [waits] }] },
+    };
+
+    expect(switchActionPath(listens, waits)).toBe('word1:0');
+    expect(switchActionAt(listens, 'word1:0')).toBe(waits);
+    expect(switchActionAt(definition, 'word1:0')).toBeNull();
   });
 
   it('leads nowhere from a path it could not have written', () => {

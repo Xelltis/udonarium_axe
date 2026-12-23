@@ -146,6 +146,33 @@ export interface DiceRolledEvent {
   resultMessageIdentifier: string;
 }
 
+/** Whose doing a chat line is, where a switch on the table had it said. */
+export interface SaidTrail {
+  /** The switches that led to it, the first set off first and the one that had it said last. */
+  readonly chain: readonly string[];
+  /** The piece that set the last of them off, or blank where somebody did as themselves. */
+  readonly presser: string;
+  /** The user who set them off, who is not at the seat that says the line where it does so for another. */
+  readonly seat: string;
+}
+
+export interface LineSaidEvent {
+  /** The line said. */
+  readonly messageIdentifier: string;
+  /** Whose doing it is, or null for a line no switch had said. */
+  readonly trail: SaidTrail | null;
+}
+
+/** A line a game master's seat is asked to have the switches out of sight hear, for the seat that said it. */
+export interface LineToHearEvent {
+  /** The line said, or the dice bot's answer to it. */
+  readonly line: string;
+  /** The line a dice bot's answer answers, blank for a line said. */
+  readonly rolled: string;
+  /** Whose doing the line is, an empty chain for a line no switch had said. */
+  readonly trail: SaidTrail;
+}
+
 export interface DiceThrowEvent {
   /** The dice bot's answer whose dice are thrown. */
   messageIdentifier: string;
@@ -355,6 +382,8 @@ const MAX_AIMED_AT = 40;
 /** The most one thing a hand asks for may be turned on, and the longest name anything in it goes by. */
 const MAX_HAND_TARGETS = 40;
 const MAX_HAND_NAME = 200;
+/** The most switches another peer may say led to a line. */
+const MAX_SAID_CHAIN = 20;
 /** The longest message another peer may have shown over a piece. */
 const MAX_PIECE_WORD = 400;
 
@@ -391,6 +420,10 @@ export const pieceWord$ = new EventChannel<PieceWordEvent>();
 /** The dice somebody rolled are shown for a moment, on every screen. */
 export const rollsShown$ = new EventChannel<RollsShownEvent>();
 export const diceRolled$ = new EventChannel<DiceRolledEvent>();
+/** Somebody at this device said a line anew; a line that comes in from the room or a file is not said here. */
+export const lineSaid$ = new EventChannel<LineSaidEvent>();
+/** A game master's seat is asked to have the switches out of sight hear a line, by the seat that said it. */
+export const lineToHear$ = new EventChannel<SentEvent<LineToHearEvent>>();
 export const diceThrow$ = new EventChannel<DiceThrowEvent>();
 export const diceBotCatalog$ = new EventChannel<void>();
 export const diceBotUnreachable$ = new EventChannel<DiceBotUnreachableEvent>();
@@ -440,6 +473,10 @@ export function emitSendMessage(event: SendMessageEvent) {
 /** Announces on this device that the dice bot answered a chat line with a roll. */
 export function emitDiceRolled(event: DiceRolledEvent) {
   diceRolled$.emit(event);
+}
+/** Announces on this device that somebody here said a line anew, so the switches listening can hear it. */
+export function emitLineSaid(event: LineSaidEvent) {
+  lineSaid$.emit(event);
 }
 /** Announces on this device that a chat line was sent, so the dice bot can match it to a dice table. */
 export function emitDiceTableMessage(event: DiceTableMessageEvent) {
@@ -680,6 +717,11 @@ export function answerSceneAsked(asking: string, done: boolean, sendTo: string) 
   networkSend('SCENE_ASK_ANSWERED', { asking, done }, sendTo);
 }
 
+/** Asks one game master's seat to have the switches this seat does not know of hear a line said here. */
+export function callLineToHear(event: LineToHearEvent, master: string) {
+  networkSend('LINE_TO_HEAR', event, master);
+}
+
 /**
  * Plays an exchange on the battle stage of every device, this one included, or of this device
  * alone to see how it looks.
@@ -777,6 +819,11 @@ networkMessage$.subscribe((msg) => {
       sceneAsked$.emit({ asking: asking.slice(0, 64), scene, keepBgm: keepBgm === true, from: msg.sendFrom });
       break;
     }
+    case 'LINE_TO_HEAR': {
+      const asked = readLineToHear(msg.data);
+      if (asked) lineToHear$.emit({ ...asked, from: msg.sendFrom });
+      break;
+    }
     case 'SCENE_ASK_ANSWERED': {
       const { asking, done } = (msg.data ?? {}) as Record<string, unknown>;
       if (typeof asking === 'string') sceneAskAnswered$.emit({ asking, done: done === true });
@@ -850,6 +897,22 @@ function readPartyOrder(data: unknown): PartyOrderEvent | null {
   const known = PARTY_DOINGS.find((one) => one === doing);
   if (!isName(run) || !known) return null;
   return { run, doing: known, ...(isName(who) ? { who } : {}), ...(isName(what) ? { what } : {}) };
+}
+
+/** A line switches are asked to hear, as another peer sent it, or null for anything else. */
+function readLineToHear(data: unknown): LineToHearEvent | null {
+  const { line, rolled, trail } = (data ?? {}) as Record<string, unknown>;
+  const { chain, presser, seat } = (trail ?? {}) as Record<string, unknown>;
+  if (!isName(line)) return null;
+  return {
+    line,
+    rolled: isName(rolled) ? rolled : '',
+    trail: {
+      chain: Array.isArray(chain) ? chain.filter(isName).slice(0, MAX_SAID_CHAIN) : [],
+      presser: isName(presser) ? presser : '',
+      seat: isName(seat) ? seat : '',
+    },
+  };
 }
 
 /** What a hand asks for, as another peer sent it, or null for anything else. */

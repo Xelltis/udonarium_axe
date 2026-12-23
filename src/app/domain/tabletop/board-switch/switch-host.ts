@@ -9,6 +9,7 @@ import { EffectField } from '@axe/domain/effect/effect-field';
 import { EffectPreset } from '@axe/domain/effect/effect-preset';
 import { cellsOfRect } from '@axe/domain/tabletop/board-switch/switch-reach';
 import { cellColRow, CellGrid, cellIndexAt, cellIndexOf, forEachCellInBox } from '@axe/domain/tabletop/fog/cell-grid';
+import { boardStandsOn, GameTable } from '@axe/domain/tabletop/game-table';
 import { placedCentreOf, PlacedThing } from '@axe/domain/tabletop/move/piece-on-grid';
 import { RangeArea } from '@axe/domain/tabletop/range';
 import { Vec3 } from '@axe/domain/tabletop/surface-space';
@@ -18,6 +19,7 @@ import { TabletopObject } from '@axe/domain/tabletop/tabletop-object';
 import { Terrain } from '@axe/domain/tabletop/terrain';
 import { TerrainBox, terrainBoxOf, turnedBoxBounds } from '@axe/domain/tabletop/terrain-box';
 import { TextNote } from '@axe/domain/tabletop/text-note';
+import { WhiteBoard } from '@axe/domain/tabletop/white-board';
 
 /**
  * The kinds of thing on the table a switch may hang under, by the names they are synced as: a block
@@ -147,12 +149,13 @@ export function concealedMarkMiddleOf(thing: TabletopObject, gridSize: number): 
 
 /**
  * Whether a thing that may carry a switch stands on the table given: hung under it, as a block or a
- * picture is, or laid on the table where nothing else holds it, as a piece, a card or a note is,
- * which stands on whichever table is looked at.
+ * picture is, a board set to stand on every table too (`boardStandsOn`), or laid on the table where
+ * nothing else holds it, as a piece, a card or a note is, which stands on whichever table is looked at.
  */
 export function hostStandsOn(host: ObjectNode, table: ObjectNode): boolean {
   if (!canCarrySwitch(host)) return false;
   if (host.parent === table) return true;
+  if (host instanceof WhiteBoard && table instanceof GameTable) return boardStandsOn(host, table);
   return host.parent === null && host instanceof TabletopObject && host.location.name === 'table';
 }
 

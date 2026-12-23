@@ -1,7 +1,13 @@
 import { inject, TestBed } from '@angular/core/testing';
 import { ChatMessageService } from '@axe/application/chat/chat-message.service';
 import { MyDiceService } from '@axe/application/dice/my-dice.service';
-import { diceTableMessage$, resourceEditMessage$, sendMessage$ } from '@axe/core/event/domain-events';
+import {
+  diceTableMessage$,
+  lineSaid$,
+  LineSaidEvent,
+  resourceEditMessage$,
+  sendMessage$,
+} from '@axe/core/event/domain-events';
 import { Network } from '@axe/core/network/network';
 import { IPeerContext } from '@axe/core/network/peer-context';
 import { ImageStorage } from '@axe/core/storage/image-storage';
@@ -64,6 +70,61 @@ describe('ChatMessageService', () => {
       tab.guestCanSpeak = true;
       service.sendSystemMessageAsLastSpeaker('点呼：2/3', tab.identifier);
       expect(lines()).toBe(1);
+    });
+  });
+
+  describe('which lines are announced as said here, for the switches listening', () => {
+    let service: ChatMessageService;
+    let tab: ChatTab;
+    let said: LineSaidEvent[];
+    let stop: () => void;
+    const original = PeerCursor.myCursor;
+
+    const texts = () => said.map(({ messageIdentifier }) => lineOf(messageIdentifier).text);
+    const lineOf = (identifier: string) => ObjectStore.instance.get<ChatMessage>(identifier)!;
+
+    beforeEach(() => {
+      beMyself('me');
+      service = TestBed.inject(ChatMessageService);
+      tab = ChatTabList.instance.addChatTab('テストタブ');
+      PeerCursor.createMyCursor();
+      said = [];
+      stop = lineSaid$.subscribe((event) => said.push(event));
+    });
+
+    afterEach(() => {
+      stop();
+      tab.destroy();
+      PeerCursor.myCursor.destroy();
+      PeerCursor.myCursor = original;
+    });
+
+    it('announces a line typed, one said under a name, a passage read out, and what a switch says for the room', () => {
+      service.sendMessage(tab, '一', null, 'me-cursor');
+      service.sendAsNamed(tab, '二', null, '扉');
+      service.sendVerbatim(tab, '三', { kind: 'named', name: '語り手' });
+      service.asMastersWords(() => service.sendSystemMessageToTab(tab, '四'));
+
+      expect(texts()).toEqual(['一', '二', '三', '四']);
+      expect(said.map(({ trail }) => trail)).toEqual([null, null, null, null]);
+    });
+
+    it('announces no notice of the tool, none said as the last speaker, and none that comes in from elsewhere', () => {
+      service.sendSystemMessageToTab(tab, '知らせ');
+      service.sendSystemMessageAsLastSpeaker('点呼：1/3', tab.identifier);
+      service.sendVerbatim(tab, '地の文', { kind: 'system' });
+      tab.addMessage({ from: 'other', name: '他', timestamp: 1, text: '届いた' });
+
+      expect(texts()).toEqual([]);
+    });
+
+    it('announces with it the switches that led to it, for as long as the sending of it', () => {
+      const trail = { chain: ['bell'], presser: 'hero', seat: 'me' };
+
+      service.alongTrail(trail, () => service.sendAsNamed(tab, '鳴った', null, '鐘'));
+      service.sendAsNamed(tab, '誰かいる', null, '扉');
+
+      expect(said.map((event) => event.trail)).toEqual([trail, null]);
     });
   });
 

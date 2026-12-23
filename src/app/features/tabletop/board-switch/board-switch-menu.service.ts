@@ -83,7 +83,7 @@ export class BoardSwitchMenuService implements BoardSwitchMenu {
     const label = this.switches.labelOf(target);
     return {
       label: this.blockFaces.withFace(label, target.faceName),
-      pressable: !target.retired,
+      pressable: target.isPressable,
       pressed: switchWasPressed(target),
       press: () => void this.pressFromMenu(target),
       edit: () => this.panels.openSwitch(target),

@@ -1,16 +1,19 @@
 import { canRoleSpeakTab, ChatTabPermission } from '@axe/domain/chat/chat-tab-permission';
 import { PeerRole } from '@axe/domain/peer/peer-role';
+import { answersHand } from '@axe/domain/tabletop/board-switch/switch-approach';
 import {
   everySwitchAction,
+  listDoesAnything,
+  SwitchAction,
   SwitchDefinition,
-  switchDoesAnything,
 } from '@axe/domain/tabletop/board-switch/switch-definition';
 import { SwitchRequirementVerdict } from '@axe/domain/tabletop/board-switch/switch-requirement';
 
 /**
  * Why a press came to nothing.
  *
- * `nothing` is a switch with nothing written in it; `watching` is somebody watching the table
+ * `nothing` is a switch with nothing written in it, or one that does nothing but listen pressed by a
+ * hand; `watching` is somebody watching the table
  * pressing a switch not left open to watchers, or any switch on a room server; `cannotSpeak` is a switch that would speak into a
  * tab the presser may not speak in; `retired` is a switch taken off the table for good; `disabled`
  * is one stopped from working until it is let work again; `spent` is one with no press left for
@@ -41,6 +44,11 @@ export type SwitchReach = 'near' | 'tooFar' | 'noPiece';
 
 export interface SwitchPressState {
   definition: SwitchDefinition;
+  /**
+   * What this going off would do, where a line it heard sets it off, which is asked nothing about
+   * hands; left out for a press, which does what the switch does either way it goes.
+   */
+  heard?: readonly SwitchAction[];
   role: PeerRole;
   /** The tab the switch would speak into, or null where the room has none. */
   tab: ChatTabPermission | null;
@@ -82,11 +90,11 @@ export function pressRefusal(state: SwitchPressState): SwitchRefusal | null {
   const { definition } = state;
   if (state.retired) return 'retired';
   if (!state.trial && state.disabled) return 'disabled';
-  if (!switchDoesAnything(definition)) return 'nothing';
+  const does = state.heard ?? [...definition.actions, ...definition.offActions];
+  if (!listDoesAnything(does)) return 'nothing';
+  if (!state.heard && !state.trial && !answersHand(definition.when)) return 'nothing';
   if (state.role === PeerRole.Guest && (state.guestsKeptOut || !definition.guests)) return 'watching';
-  const speaks = everySwitchAction([...definition.actions, ...definition.offActions]).some(
-    (action) => action.kind === 'say' && action.text.trim().length > 0
-  );
+  const speaks = everySwitchAction(does).some((action) => action.kind === 'say' && action.text.trim().length > 0);
   if (speaks && (!state.tab || !canRoleSpeakTab(state.tab, state.role))) return 'cannotSpeak';
   if (!state.trial && state.hasGo === false) return 'spent';
   if (!state.trial && state.requirement !== undefined && state.requirement !== 'met') return state.requirement;

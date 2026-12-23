@@ -15,7 +15,13 @@ import { encodeI18nMessage } from '@axe/application/i18n/i18n-message';
 import { TRANSLATE_FN } from '@axe/application/i18n/translate.token';
 import { RolePermissionService } from '@axe/application/permission/role-permission.service';
 import { SnackbarService } from '@axe/application/ui/snackbar.service';
-import { emitDiceTableMessage, emitResourceEditMessage, emitSendMessage } from '@axe/core/event/domain-events';
+import {
+  emitDiceTableMessage,
+  emitLineSaid,
+  emitResourceEditMessage,
+  emitSendMessage,
+  type SaidTrail,
+} from '@axe/core/event/domain-events';
 import { Network } from '@axe/core/network/network';
 import { ImageStorage } from '@axe/core/storage/image-storage';
 import { ObjectStore } from '@axe/core/sync/object-store';
@@ -98,7 +104,11 @@ export class ChatMessageService {
     return sysTab.addMessage(chatMessage);
   }
 
-  /** Writes a notice into the given tab under the system's name, in green unless a colour is given. */
+  /**
+   * Writes a notice into the given tab under the system's name, in green unless a colour is given. One
+   * that is the master's words ({@link asMastersWords}), as a switch says them in the voice of the room,
+   * is a line said and is heard as one ({@link sayInto}); any other is not.
+   */
   sendSystemMessageToTab(
     chatTab: ChatTab,
     text: string,
@@ -119,7 +129,7 @@ export class ChatMessageService {
       messColor: messageColor,
       ...this.speakerMarks(),
     };
-    return chatTab.addMessage(chatMessage);
+    return this.mastersWordsDepth > 0 ? this.sayInto(chatTab, chatMessage) : chatTab.addMessage(chatMessage);
   }
 
   /**
@@ -255,6 +265,7 @@ export class ChatMessageService {
    *
    * It goes to the named tab, or the system tab when none is named or the name is not a tab. A guest
    * on a room server says nothing in a tab guests may not speak in, which the server would take back.
+   * It is a notice however it is said, and no switch hears it.
    */
   sendSystemMessageAsLastSpeaker(text: string, chatTabIdentifier?: string) {
     const sysTab = this.resolveChatTab(chatTabIdentifier) ?? this.chatTabList.systemMessageTab!;
@@ -264,7 +275,12 @@ export class ChatMessageService {
     let imgIndex = PeerCursor.myCursor.lastControlImageIndex;
     const imageIdentifier = this.findImageIdentifier(sendFrom, imgIndex);
     if (imageIdentifier !== PeerCursor.myCursor.lastControlImageIdentifier) imgIndex = 0;
-    this.sendMessage(sysTab!, text, null, sendFrom, undefined, imgIndex, '#006633');
+    this.tellsNotice = true;
+    try {
+      this.sendMessage(sysTab!, text, null, sendFrom, undefined, imgIndex, '#006633');
+    } finally {
+      this.tellsNotice = false;
+    }
   }
 
   /**
@@ -491,7 +507,7 @@ export class ChatMessageService {
     this.setLastControlInfoToPeer(sendFrom, portrait.identifier, portrait.index, sendTo);
     if (stamp) this.attachStamp(chatMessage, stamp);
 
-    const chat = chatTab.addMessage(chatMessage);
+    const chat = this.sayInto(chatTab, chatMessage);
 
     const eventPlan = emitChatMessageEvents(messageTargetContext ?? undefined);
     for (const target of eventPlan.sendTargets) {
@@ -554,7 +570,7 @@ export class ChatMessageService {
       chatMessage.attachmentImageIdentifiers = JSON.stringify(stamped.pictures);
       chatMessage.stampAttachments = JSON.stringify(stamped.pictures);
     }
-    const chat = chatTab.addMessage(chatMessage);
+    const chat = this.sayInto(chatTab, chatMessage);
     emitSendMessage({ messageIdentifier: chat.identifier, messageTarget: null });
     emitDiceTableMessage({ messageIdentifier: chat.identifier });
     return chat;
@@ -619,7 +635,7 @@ export class ChatMessageService {
       chatMessage.attachmentImageIdentifiers = JSON.stringify(stamped.pictures);
       chatMessage.stampAttachments = JSON.stringify(stamped.pictures);
     }
-    return chatTab.addMessage(chatMessage);
+    return as.kind === 'system' ? chatTab.addMessage(chatMessage) : this.sayInto(chatTab, chatMessage);
   }
 
   /**
@@ -756,6 +772,37 @@ export class ChatMessageService {
     if (!identifier) return null;
     const tab = this.objectStore.get<ChatTab>(identifier);
     return tab instanceof ChatTab ? tab : null;
+  }
+
+  /** Whether the line being sent is a notice said as somebody, which no switch hears. */
+  private tellsNotice = false;
+
+  /** Whose doing the lines being sent are; see {@link alongTrail}. */
+  private trail: SaidTrail | null = null;
+
+  /**
+   * Sends, through `send`, which sends at once, lines a switch on the table has said: each is announced
+   * with the switches that led to it, so that those listening do not answer one another for ever.
+   */
+  alongTrail<T>(trail: SaidTrail, send: () => T): T {
+    const before = this.trail;
+    this.trail = trail;
+    try {
+      return send();
+    } finally {
+      this.trail = before;
+    }
+  }
+
+  /**
+   * Puts a line somebody at this seat says into a tab, and announces that it was said here, for the
+   * switches listening. A line that comes in from the room, from a file or from another tab is not said
+   * here, and passes by this.
+   */
+  private sayInto(chatTab: ChatTab, chatMessage: ChatMessageContext): ChatMessage {
+    const chat = chatTab.addMessage(chatMessage);
+    if (!this.tellsNotice) emitLineSaid({ messageIdentifier: chat.identifier, trail: this.trail });
+    return chat;
   }
 
   /** How deep the sending is in lines a game master wrote for another to say; see {@link asMastersWords}. */

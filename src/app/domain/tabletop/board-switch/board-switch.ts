@@ -1,5 +1,6 @@
 import { SyncObject, SyncVar } from '@axe/core/sync/decorator';
 import { ObjectNode } from '@axe/core/sync/object-node';
+import { answersHand } from '@axe/domain/tabletop/board-switch/switch-approach';
 import {
   encodeSwitchDefinition,
   parseSwitchDefinition,
@@ -59,6 +60,14 @@ export class BoardSwitch extends ObjectNode {
   /** Whether it has been stopped from working, read as `isOn` is. */
   get isDisabled(): boolean {
     return readSwitchFlag(this.disabled);
+  }
+
+  /**
+   * Whether there is anything here for a hand to press: not one put away for good, nor one that does
+   * nothing but listen (`answersHand`).
+   */
+  get isPressable(): boolean {
+    return !this.retired && answersHand(this.def.when);
   }
 
   /** What it is called and what it does, read afresh each time. */
@@ -160,11 +169,12 @@ export function switchOf(host: ObjectNode | null | undefined): BoardSwitch | nul
 
 /**
  * The switch a press on one face of something presses: the one on that face, else the one on the
- * whole of it, leaving out those put away for good. Null where neither is there to press.
+ * whole of it, leaving out those there is nothing to press of (`BoardSwitch.isPressable`). Null where
+ * neither is there to press.
  */
 export function switchPressedOn(host: ObjectNode | null | undefined, face: SwitchFace): BoardSwitch | null {
   const onFace = face === WHOLE_SWITCH_FACE ? null : faceSwitchOf(host, face);
-  if (onFace && !onFace.retired) return onFace;
+  if (onFace?.isPressable) return onFace;
   const whole = switchOf(host);
-  return whole && !whole.retired ? whole : null;
+  return whole?.isPressable ? whole : null;
 }

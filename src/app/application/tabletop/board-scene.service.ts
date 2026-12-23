@@ -51,7 +51,7 @@ import {
   writeSceneCast,
 } from '@axe/domain/scene/scene-cast';
 import { BoardSwitch } from '@axe/domain/tabletop/board-switch/board-switch';
-import { everySwitchAction } from '@axe/domain/tabletop/board-switch/switch-definition';
+import { switchActionsOf } from '@axe/domain/tabletop/board-switch/switch-definition';
 import { GameTable } from '@axe/domain/tabletop/game-table';
 import { TableSelecter } from '@axe/domain/tabletop/table-selecter';
 
@@ -438,10 +438,10 @@ export class BoardSceneService {
   }
 }
 
-/** Whether one of some switches puts a scene on, pressed or let go of. */
+/** Whether one of some switches puts a scene on, pressed, let go of or for a word it listens for. */
 function putsOn(switches: readonly BoardSwitch[], scene: BoardScene): boolean {
   return switches.some(({ def }) =>
-    everySwitchAction([...def.actions, ...def.offActions]).some((action) => {
+    switchActionsOf(def).some((action) => {
       if (action.kind !== 'scene') return false;
       const named = findByReference(BoardScene.all(), action.scene.identifier, action.scene.name.trim());
       return named?.thing === scene;

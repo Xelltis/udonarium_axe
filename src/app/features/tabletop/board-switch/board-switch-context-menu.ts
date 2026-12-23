@@ -5,7 +5,7 @@ import { ContextMenuAction } from '@axe/application/ui/context-menu.service';
 export interface SwitchMenuEntry {
   /** What it is listed as where a thing carries several, or a menu offers more than its own entries. */
   label: string;
-  /** Whether it can be pressed at all, which one a press put away for good cannot. */
+  /** Whether there is anything to press of it: none of one put away for good, or that only listens. */
   pressable: boolean;
   /** Whether it has been pressed in a way it counts. */
   pressed: boolean;

@@ -11,6 +11,7 @@ import { PeerCursor } from '@axe/domain/peer/peer-cursor';
 import { PeerRole } from '@axe/domain/peer/peer-role';
 import { BoardSwitch } from '@axe/domain/tabletop/board-switch/board-switch';
 import { defaultSwitchDefinition } from '@axe/domain/tabletop/board-switch/switch-definition';
+import { newSwitchWord } from '@axe/domain/tabletop/board-switch/switch-heard';
 import { GameTable } from '@axe/domain/tabletop/game-table';
 import { RangeArea } from '@axe/domain/tabletop/range';
 import { TableRuler } from '@axe/domain/tabletop/table-ruler';
@@ -219,6 +220,16 @@ describe('SwitchMarksService', () => {
       expect(marked.get(standing.identifier)).toMatchObject({ mark: { label: '射程' }, middle: { x: 200, y: 300 } });
       expect(marked.has(flat.identifier)).toBe(false);
       expect(marks()).toEqual([]);
+    });
+
+    it('names a switch that only listens, and has nothing to press of it', async () => {
+      const ruler = TableRuler.create('物差し', { from: { x: 100, y: 100, z: 0 }, to: { x: 300, y: 100, z: 0 } });
+      const listens = hang(ruler, '耳');
+      listens.write({ ...listens.def, when: ['heard'], heard: { ...listens.def.heard, words: [newSwitchWord('鍵')] } });
+      TestBed.inject(ConcealmentService).conceal(ruler);
+      await Promise.resolve();
+
+      expect(faintMarks()).toMatchObject([{ mark: { label: '耳' }, pressable: false }]);
     });
 
     it('shows none to a player it is not drawn for, nor while the seat hides what is out of sight', async () => {

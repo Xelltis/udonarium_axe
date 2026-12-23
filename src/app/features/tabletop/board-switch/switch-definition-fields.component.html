@@ -117,6 +117,16 @@
     }
   </fieldset>
 
+  @if (listening()) {
+    <fieldset
+      class="border-ui-border-separator rounded-ui-sm m-0 min-w-0 border border-solid px-2 pt-0.5 pb-2"
+      data-testid="board-switch-heard"
+    >
+      <legend class="px-1 text-[12px] font-bold">{{ 'feature.boardSwitch.heard.title' | transloco }}</legend>
+      <switch-heard-fields [heard]="definition().heard" [spare]="spare()" (heardChange)="emit('heard', $event)" />
+    </fieldset>
+  }
+
   @if (requirementsShown()) {
     <fieldset
       class="border-ui-border-separator rounded-ui-sm m-0 flex flex-col gap-1.5 border border-solid px-2 pt-0.5 pb-2"
@@ -225,6 +235,11 @@
     </button>
   }
 
+  @if (listening() && definition().heard.words.length > 0) {
+    <p class="m-0 text-[12px] font-bold" data-testid="board-switch-usual-title">
+      {{ 'feature.boardSwitch.heard.usualTitle' | transloco }}
+    </p>
+  }
   <p class="text-ui-muted m-0 text-[11px]/snug">{{ 'feature.boardSwitch.actionsHint' | transloco }}</p>
   @if (definition().flow === 'toggle') {
     <div class="border-ui-border-separator flex gap-1 border-0 border-b-2 border-solid" role="tablist">

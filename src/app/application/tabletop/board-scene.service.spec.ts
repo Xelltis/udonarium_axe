@@ -24,6 +24,7 @@ import { SCENE_FADE } from '@axe/domain/scene/board-scene-parts';
 import { sceneCastOf } from '@axe/domain/scene/scene-cast';
 import { BoardSwitch } from '@axe/domain/tabletop/board-switch/board-switch';
 import { newSwitchAction, type SwitchScene } from '@axe/domain/tabletop/board-switch/switch-definition';
+import { newSwitchWord } from '@axe/domain/tabletop/board-switch/switch-heard';
 import { GameTable } from '@axe/domain/tabletop/game-table';
 import { TableSelecter } from '@axe/domain/tabletop/table-selecter';
 import { TEST_PROVIDERS } from '@axe/testing/test-providers';
@@ -596,6 +597,22 @@ describe('BoardSceneService', () => {
         village.imageIdentifier = 'day';
         await service.applyAsked({ scene: on.identifier, keepBgm: false });
         expect(village.imageIdentifier).toBe('day');
+        host.destroy();
+      });
+
+      it('is put on for a seat that asks where a switch puts it on for a word it listens for alone', async () => {
+        const night = scene({ floorImageIdentifier: 'night' });
+        const named = { identifier: night.identifier, name: '' };
+        const action = { ...(newSwitchAction('scene') as SwitchScene), scene: named };
+        const host = new BoardSwitch();
+        host.initialize();
+        const { def } = host;
+        const word = { ...newSwitchWord('夜'), actions: [action] };
+        host.write({ ...def, when: ['heard'], heard: { ...def.heard, words: [word] } });
+
+        await service.applyAsked({ scene: night.identifier, keepBgm: false });
+
+        expect(village.imageIdentifier).toBe('night');
         host.destroy();
       });
     });
