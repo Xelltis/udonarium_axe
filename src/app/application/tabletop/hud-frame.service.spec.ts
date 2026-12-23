@@ -96,6 +96,15 @@ describe('HudFrameService', () => {
     expect(put.style.visibility).toBe('');
   });
 
+  it('writes nothing in a frame it asked for before it was taken down', async () => {
+    const writing = vi.spyOn(frame, 'boxesNow');
+    frame.place(element(), { owner: 'die' });
+    TestBed.resetTestingModule();
+
+    await new Promise(requestAnimationFrame);
+    expect(writing).not.toHaveBeenCalled();
+  });
+
   it('may be asked to put an element from within an effect', () => {
     const put = element();
     effect(() => frame.place(put, { owner: 'die' }), { injector: TestBed.inject(Injector) });
