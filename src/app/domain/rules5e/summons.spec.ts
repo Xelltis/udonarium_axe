@@ -1,9 +1,11 @@
 import type { Battle, Beat, Fighter } from '@axe/domain/rules5e/battle';
 import { winnerOf } from '@axe/domain/rules5e/battle';
+import { wearBetweenFights } from '@axe/domain/rules5e/between-fights';
 import { castsOf, type SpellCast } from '@axe/domain/rules5e/blows';
-import { stopHolding, wearBetweenFights } from '@axe/domain/rules5e/conditions';
+import { stopHolding } from '@axe/domain/rules5e/conditions';
 import { doByHand, handReach, handUsesOf, prospectsOf } from '@axe/domain/rules5e/hand';
 import { heal, hurt } from '@axe/domain/rules5e/harm';
+import { countsAsOneOf } from '@axe/domain/rules5e/kin';
 import { clearAfterFight } from '@axe/domain/rules5e/resting';
 import type { Creature, RulesEdition, SpellsAction } from '@axe/domain/rules5e/rules-data';
 import type { Draw } from '@axe/domain/rules5e/rules-dice';
@@ -33,10 +35,21 @@ function caster(spells: string[], level = 9, more: Partial<Creature> = {}): Crea
   return dummy({ scores: [10, 10, 10, 18, 10, 10], cr: level, actions: [casting], ...more });
 }
 
-function castNamed(battle: Battle, id: string, spell: string, targets: string[], draw: Draw, level?: number): Beat[] {
+function castNamed(
+  battle: Battle,
+  id: string,
+  spell: string,
+  targets: string[],
+  draw: Draw,
+  level?: number,
+  way?: string
+): Beat[] {
   const fighter = fighterIn(battle, id);
   const use = castsOf(battle, fighter, 'action').find(
-    (one) => one.cast?.spell.id === spell && (level === undefined || one.cast.level === level)
+    ({ cast }) =>
+      cast?.spell.id === spell &&
+      (level === undefined || cast.level === level) &&
+      (way === undefined || cast.way === way)
   );
   if (!use) throw new Error(`${spell} cannot be cast`);
   return perform(battle, fighter, use, { targets, at: fighter.at + 2 }, draw);
@@ -53,7 +66,12 @@ function calledIn(battle: Battle): Fighter[] {
 }
 
 describe('what a spell calls up', () => {
-  it('comes on the side of its caster, as many of the strongest as the spell has, each on a cell of its own', () => {
+  it.each([
+    ['cr-2', 1, 2],
+    ['cr-1', 2, 1],
+    ['cr-half', 4, 0.5],
+    ['cr-quarter', 8, 0.25],
+  ])('comes on the side of its caster, as many of the strongest as a way of the spell has (%s)', (way, count, cr) => {
     const battle = battleOf(
       [
         ['a', caster(['conjure-animals']), 5, 5],
@@ -61,28 +79,34 @@ describe('what a spell calls up', () => {
       ],
       { edition: '5.1' }
     );
-    const beats = castNamed(battle, 'a', 'conjure-animals', [], rolls([10, 20]), 3);
+    const beats = castNamed(battle, 'a', 'conjure-animals', [], rolls([10, 20]), 3, way);
     const summoned = told(beats, 'summon');
     const called = calledIn(battle);
 
-    expect(summoned.length).toBeGreaterThan(0);
+    expect(summoned).toHaveLength(count);
     expect(called.map(({ id }) => id)).toEqual(summoned.map(({ as }) => as));
     expect(new Set(called.map(({ at }) => at)).size).toBe(called.length);
     expect(called.every((one) => one.side === 'party' && one.calledBy === 'a')).toBe(true);
     expect(called.every((one) => one.creature.type === 'beast')).toBe(true);
     expect(called[0].effects).toEqual([{ name: 'conjure-animals', from: 'a', binds: true, held: true, turns: 600 }]);
 
-    const ways = [
-      { count: 1, cr: 2 },
-      { count: 2, cr: 1 },
-      { count: 4, cr: 0.5 },
-      { count: 8, cr: 0.25 },
-    ];
-    const beasts = rulesShelf('5.1').monsters.filter((one) => one.type === 'beast' && !one.swarm);
-    const best = Math.max(
-      ...ways.map(({ count, cr }) => count * Math.max(...beasts.filter((one) => one.cr <= cr).map(mightOf)))
+    const beasts = rulesShelf('5.1').monsters.filter((one) => one.type === 'beast' && !one.swarm && one.cr <= cr);
+    expect(called.map(({ creature }) => mightOf(creature))).toEqual(
+      Array.from({ length: count }, () => Math.max(...beasts.map(mightOf)))
     );
-    expect(called.length * mightOf(called[0].creature)).toBe(best);
+  });
+
+  it('are beasts that count as fey too, where the spell calls up fey spirits in the shape of beasts', () => {
+    const battle = battleOf([['a', caster(['conjure-animals']), 5, 5]], { edition: '5.1' });
+    castNamed(battle, 'a', 'conjure-animals', [], rolls([10, 20]), 3, 'cr-1');
+    const all = calledIn(battle);
+    expect(all).toHaveLength(2);
+    for (const { creature, called } of all) {
+      for (const one of [creature, battle.bestiary!.of(called!)!]) {
+        expect([one.type, countsAsOneOf(one, ['fey']), countsAsOneOf(one, ['beast'])]).toEqual(['beast', true, true]);
+        expect(countsAsOneOf(one, ['fiend'])).toBe(false);
+      }
+    }
   });
 
   it('calls up more of them from a slot above its own, by what the spell says of it', () => {
@@ -143,7 +167,7 @@ describe('what a spell calls up', () => {
     const [low, high] = [made(5), made(7)];
 
     expect(low.called).toMatchObject({ id: 'draconic-spirit', block: { level: 5, dc: 15, bonus: 7 } });
-    expect(low.initiative).toBe(13.5);
+    expect(low.initiative).toBe(13.95);
     expect(high.creature.hp).toBeGreaterThan(low.creature.hp);
     expect(high.creature.ac).toBeGreaterThan(low.creature.ac);
     expect(battleOf([]).bestiary!.of(low.called!)).toEqual(low.creature);
@@ -176,17 +200,17 @@ describe('what a spell calls up', () => {
   it('outlasts the fight it came in with what binds it, and goes when its time is up between fights', () => {
     const battle = battleOf([['a', caster([]), 5, 5]], { edition: '5.1' });
     const summoner = fighterIn(battle, 'a');
-    callUp(battle, summoner, castOf('5.1', 'animate-dead'), summoner.at + 1, rolls([10, 20]));
-    const [undead] = calledIn(battle);
-    expect(undead.effects).toEqual([{ name: 'animate-dead', from: 'a', binds: true, turns: 14400 }]);
+    callUp(battle, summoner, castOf('5.1', 'unseen-servant'), summoner.at + 1, rolls([10, 20]));
+    const [servant] = calledIn(battle);
+    expect(servant.effects).toMatchObject([{ name: 'unseen-servant', from: 'a', binds: true, turns: 600 }]);
 
-    for (const one of battle.fighters) clearAfterFight(one, battle.fighters);
-    expect(undead.effects).toHaveLength(1);
+    clearAfterFight(battle.fighters);
+    expect(servant.effects).toHaveLength(1);
 
-    expect(wearBetweenFights(battle.fighters, 14399)).toEqual([]);
-    expect(undead.dead).toBeFalsy();
-    expect(wearBetweenFights(battle.fighters, 1)).toEqual([{ is: 'vanish', who: undead.id }]);
-    expect(undead.dead).toBe(true);
+    expect(wearBetweenFights(battle, 599, rolls())).toEqual([]);
+    expect(servant.dead).toBeFalsy();
+    expect(wearBetweenFights(battle, 1, rolls())).toEqual([{ is: 'vanish', who: servant.id }]);
+    expect(servant.dead).toBe(true);
   });
 
   it('keeps its caster holding the spell after a fight for as long as one it called stands', () => {
@@ -195,20 +219,23 @@ describe('what a spell calls up', () => {
     const summoner = fighterIn(battle, 'a');
     expect(summoner.holding).toBeDefined();
 
-    clearAfterFight(summoner, battle.fighters);
+    clearAfterFight(battle.fighters);
     expect(summoner.holding).toBeDefined();
 
-    clearAfterFight(summoner, [summoner]);
+    clearAfterFight([summoner]);
     expect(summoner.holding).toBeUndefined();
   });
 });
 
 describe('a spell that turns somebody into another shape', () => {
   it('turns a foe who fails the save into the weakest beast, whose hit points go before its own', () => {
-    const battle = battleOf([
-      ['a', caster(['polymorph']), 5, 5],
-      ['foe', dummy({ hp: 40, cr: 3 }), 7, 5],
-    ]);
+    const battle = battleOf(
+      [
+        ['a', caster(['polymorph']), 5, 5],
+        ['foe', dummy({ hp: 40, cr: 3 }), 7, 5],
+      ],
+      { edition: '5.1' }
+    );
     const foe = fighterIn(battle, 'foe');
     const own = foe.creature;
 
@@ -223,11 +250,11 @@ describe('a spell that turns somebody into another shape', () => {
     expect(foe.hp).toBe(40);
     const pool = foe.form!.hp!;
     const weakest = Math.min(
-      ...rulesShelf('5.2.1')
+      ...rulesShelf('5.1')
         .monsters.filter((one) => one.type === 'beast' && !one.swarm && one.cr <= 3)
         .map(mightOf)
     );
-    expect(mightOf(rulesShelf('5.2.1').monster(shape.into!))).toBe(weakest);
+    expect(mightOf(rulesShelf('5.1').monster(shape.into!))).toBe(weakest);
 
     const after = hurt(battle, foe, [{ amount: pool + 5, type: 'fire' }], { name: 'Fire' }, rolls());
 
@@ -248,14 +275,16 @@ describe('a spell that turns somebody into another shape', () => {
     expect(fighterIn(battle, 'foe').form).toBeUndefined();
   });
 
-  it('turns a friend into the strongest beast of no more than its own level, with no save', () => {
+  it('turns a friend into the strongest beast that gets about there of no more than its own level, with no save', () => {
     const battle = battleOf([
       ['a', caster(['polymorph']), 5, 5],
       ['b', dummy({ cr: 5 }), 7, 5],
     ]);
     const beats = castNamed(battle, 'a', 'polymorph', ['b'], rolls());
     const [shape] = told(beats, 'shape');
-    const beasts = rulesShelf('5.2.1').monsters.filter((one) => one.type === 'beast' && !one.swarm && one.cr <= 5);
+    const beasts = rulesShelf('5.2.1').monsters.filter(
+      ({ type, swarm, cr, speed }) => type === 'beast' && !swarm && cr <= 5 && (!speed.swim || speed.walk > 5)
+    );
 
     expect(told(beats, 'save')).toEqual([]);
     expect(mightOf(rulesShelf('5.2.1').monster(shape.into!))).toBe(Math.max(...beasts.map(mightOf)));
@@ -278,8 +307,8 @@ describe('a spell that turns somebody into another shape', () => {
     expect(held.friend.creature.id).toBe('dummy');
 
     const timed = shaped();
-    expect(wearBetweenFights(timed.battle.fighters, 599)).toEqual([]);
-    expect(told(wearBetweenFights(timed.battle.fighters, 1), 'shape')).toHaveLength(1);
+    expect(wearBetweenFights(timed.battle, 599, rolls())).toEqual([]);
+    expect(told(wearBetweenFights(timed.battle, 1, rolls()), 'shape')).toHaveLength(1);
     expect(timed.friend.creature.id).toBe('dummy');
   });
 
@@ -288,14 +317,15 @@ describe('a spell that turns somebody into another shape', () => {
       const battle = battleOf(
         [
           ['a', caster(['polymorph']), 5, 5],
-          ['b', dummy({ cr: 5 }), 7, 5],
+          ['b', dummy({ cr: 5, hp: 40 }), 7, 5],
         ],
         { edition }
       );
       castNamed(battle, 'a', 'polymorph', ['b'], rolls());
       const friend = fighterIn(battle, 'b');
       friend.hp = 10;
-      friend.form!.hp = friend.form!.maxHp! - 8;
+      if (friend.form?.maxHp) friend.form.hp = friend.form.maxHp - 8;
+      else friend.tempHp = 8;
       heal(battle, friend, 5, 'cure-wounds');
       return friend;
     };
@@ -303,25 +333,25 @@ describe('a spell that turns somebody into another shape', () => {
     expect(older.hp).toBe(10);
     expect(older.form!.hp).toBe(older.form!.maxHp! - 3);
     const newer = mended('5.2.1');
-    expect(newer.hp).toBe(15);
-    expect(newer.form!.hp).toBe(newer.form!.maxHp! - 8);
+    expect([newer.hp, newer.tempHp]).toEqual([15, 8]);
   });
 });
 
 describe('a hand that casts them', () => {
-  it('is asked for nothing by a spell that calls something up, which comes about its caster', () => {
+  it('is asked for a cell by a spell that calls one up, which comes there and nowhere else', () => {
     const battle = battleOf([
       ['a', caster(['summon-dragon']), 5, 5],
       ['foe', dummy(), 12, 5],
     ]);
     const mover = fighterIn(battle, 'a');
     const use = handUsesOf(battle, mover).find(({ name, slot }) => name === 'summon-dragon' && slot === 5)!;
-    expect(use).toMatchObject({ asks: 'nothing', sort: 'spell' });
+    expect(use).toMatchObject({ asks: 'place', most: 1, sort: 'spell' });
+    const at = mover.at + 4;
 
-    const beats = doByHand(battle, mover, { key: use.key }, rolls())!;
+    const beats = doByHand(battle, mover, { key: use.key, at }, rolls())!;
 
-    expect(told(beats, 'summon')).toHaveLength(1);
-    expect(calledIn(battle)).toHaveLength(1);
+    expect(told(beats, 'summon').map((one) => one.at)).toEqual([at]);
+    expect(calledIn(battle).map((one) => one.at)).toEqual([at]);
   });
 
   it('is asked for anyone in reach by a spell that turns one into another shape, friend or foe', () => {
@@ -331,7 +361,7 @@ describe('a hand that casts them', () => {
       ['foe', dummy({ cr: 3 }), 8, 5],
     ]);
     const mover = fighterIn(battle, 'a');
-    const use = handUsesOf(battle, mover).find(({ name }) => name === 'polymorph')!;
+    const use = handUsesOf(battle, mover).find(({ name, form }) => name === 'polymorph' && form === 'brown-bear')!;
     expect(use).toMatchObject({ asks: 'anyone', most: 1 });
     const whom = prospectsOf(battle, mover, use.key, handReach(battle, mover)).map(({ who }) => who);
     expect(whom).toEqual(expect.arrayContaining(['b', 'foe']));
@@ -342,34 +372,34 @@ describe('a hand that casts them', () => {
 });
 
 describe('one who sees to itself', () => {
-  it('calls up what its spell calls where that is worth it, and those called up fight on its side to the end', () => {
-    for (const seed of [1, 2]) {
+  it.each([1, 2])(
+    'calls up what its spell calls where that is worth it, and those called up fight on its side to the end, by seed %i',
+    (seed) => {
+      const druid = caster(['conjure-animals']);
+      for (const action of druid.actions!) if (action.kind === 'spells') action.slots = { '3': 2 };
       const battle = battleOf(
         [
-          ['a', caster(['conjure-animals']), 3, 5],
-          ['foe1', dummy({ hp: 60 }), 12, 5],
-          ['foe2', dummy({ hp: 60 }), 12, 7],
-          ['foe3', dummy({ hp: 60 }), 12, 9],
+          ['a', druid, 3, 5],
+          ['foe1', dummy({ hp: 40 }), 12, 5],
+          ['foe2', dummy({ hp: 40 }), 12, 7],
+          ['foe3', dummy({ hp: 40 }), 12, 9],
         ],
         { edition: '5.1' }
       );
-      const beats = fightOut(battle, seededDraw(seed), 10);
+      const beats = fightOut(battle, seededDraw(seed), 8);
       const called = new Set(told(beats, 'summon').map(({ as }) => as));
 
-      expect(called.size, `seed ${seed}`).toBeGreaterThan(0);
-      expect(
-        told(beats, 'attack').some(({ who, target }) => called.has(who) && target.startsWith('foe')),
-        `seed ${seed}`
-      ).toBe(true);
+      expect(called.size).toBeGreaterThan(0);
+      expect(told(beats, 'attack').some(({ who, target }) => called.has(who) && target.startsWith('foe'))).toBe(true);
       expect(told(beats, 'attack').some(({ who, target }) => called.has(who) && target === 'a')).toBe(false);
       const standing = new Set<string>();
       for (const beat of beats) {
-        if (beat.is === 'use' && beat.spell === 'conjure-animals') expect([...standing], `seed ${seed}`).toEqual([]);
+        if (beat.is === 'use' && beat.spell === 'conjure-animals') expect([...standing]).toEqual([]);
         if (beat.is === 'summon') standing.add(beat.as);
         if (beat.is === 'vanish') standing.delete(beat.who);
       }
     }
-  });
+  );
 
   it('turns itself into something stronger by a spell that does so, once, and fights on in that shape', () => {
     const battle = battleOf([

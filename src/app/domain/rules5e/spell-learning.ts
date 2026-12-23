@@ -1,5 +1,15 @@
 import { seedOf } from '@axe/core/util/seeded-random';
-import type { RulesEdition, Spell } from '@axe/domain/rules5e/rules-data';
+import type { Ability, Readying, RulesEdition, Spell, SpellBent } from '@axe/domain/rules5e/rules-data';
+
+/** The spells of each book, by the ids of them. */
+const BY_ID = new WeakMap<readonly Spell[], ReadonlyMap<string, Spell>>();
+
+/** The spells of a book by the ids of them. */
+export function spellsById(spells: readonly Spell[]): ReadonlyMap<string, Spell> {
+  const known = BY_ID.get(spells) ?? new Map(spells.map((one) => [one.id, one]));
+  BY_ID.set(spells, known);
+  return known;
+}
 
 /** The adventurers who cast spells by their calling. */
 export const CASTER_ROLES = ['bard', 'cleric', 'druid', 'paladin', 'ranger', 'sorcerer', 'warlock', 'wizard'] as const;
@@ -18,10 +28,24 @@ export interface SpellReady {
   freeTimes?: number;
   /** Whether it may only be cast that once, with no slot at all. */
   isOnlyFree?: boolean;
+  /** The level it is cast at without a slot, where that is not its own. */
+  freeLevel?: number;
   /** Whether it is cast ahead, before anybody goes down. */
   isAhead?: boolean;
   /** Whether it may be cast at its lowest level without a slot, as often as it likes. */
   isAtWill?: boolean;
+  /** Whether a short rest as well gives back what may be cast without a slot. */
+  isShort?: boolean;
+  /** Whether no damage breaks concentration on it. */
+  isSteady?: boolean;
+  /** Whether the save casting it so without a slot asks of its caster is made without a roll (see `Spell.strains`). */
+  isSure?: boolean;
+  /** What of it is otherwise than its book has it. */
+  as?: SpellBent;
+  /** The calling a cantrip is one of, where it is there by that: not by its people, nor out of the list of another. */
+  of?: CasterRole;
+  /** The ability it is cast with, for one that was learnt by a feat or a people and not by the calling. */
+  by?: Ability;
 }
 
 /** The slots of each level of spell one who casts with all its might has, by its level. */
@@ -94,15 +118,19 @@ export function slotsOf(role: CasterRole, level: number, edition: RulesEdition):
     const [count, at] = PACT[level - 1];
     return { [at]: count };
   }
+  return Object.fromEntries(countsOf(role, level, edition).map((count, at) => [`${at + 1}`, count]));
+}
+
+/** How many slots of each level of spell from the first a caster of a level has, for any but a warlock. */
+function countsOf(role: CasterRole, level: number, edition: RulesEdition): readonly number[] {
   const isHalf = role === 'paladin' || role === 'ranger';
-  if (isHalf && edition === '5.1' && level < 2) return {};
-  const row = (isHalf ? HALF : FULL)[level - 1];
-  return Object.fromEntries(row.map((count, at) => [`${at + 1}`, count]));
+  if (isHalf && edition === '5.1' && level < 2) return [];
+  return (isHalf ? HALF : FULL)[level - 1];
 }
 
 /** The highest level of spell a caster of a level has a slot for. */
 export function highestSlotOf(role: CasterRole, level: number, edition: RulesEdition): number {
-  return Math.max(0, ...Object.keys(slotsOf(role, level, edition)).map(Number));
+  return role === 'warlock' ? PACT[level - 1][1] : countsOf(role, level, edition).length;
 }
 
 /** A count that grows at the fourth and the tenth level. */
@@ -169,7 +197,8 @@ export type Ranking = (id: string) => number;
 
 /** The order a seed puts everything in. */
 export function rankingOf(seed: string): Ranking {
-  return (id) => seedOf(`${seed}#${id}`);
+  const before = seedOf(`${seed}#`);
+  return (id) => seedOf(id, before);
 }
 
 /** The first of some things in the order of a ranking, or undefined for none. */
@@ -183,103 +212,111 @@ export function firstRanked<T>(things: readonly T[], rank: Ranking, idOf: (thing
   return first;
 }
 
-/** What has to be known of a caster to choose its spells for it. */
-export interface LearningAsked {
-  role: CasterRole;
-  level: number;
-  edition: RulesEdition;
-  /** The modifier of the ability it casts with, at each of its levels from the first. */
-  mods: readonly number[];
-  /** All the spells of the edition. */
-  spells: readonly Spell[];
-  /** What the choices are drawn from: the same seed draws the same spells. */
-  seed: string;
-  /** The spells it has without choosing them, for its calling, its people or its past. */
-  given: readonly SpellReady[];
-  /** The lists of the callings it may choose spells of at a level, beyond its own. */
-  listsAt?: (level: number) => readonly string[];
-  /** The spells of other lists it may choose as well as those of its own, as some patrons allow. */
-  wider?: readonly string[];
-  /** The levels at which so many of the spells it comes to know may be of any list. */
-  secretsAt?: Readonly<Record<number, number>>;
-  /**
-   * The levels at which it learns so many spells more than its number, always ready: of the lists named,
-   * or of any list where none are.
-   */
-  extraAt?: Readonly<Record<number, { count: number; lists?: readonly string[] }>>;
+/** What every place in the order of a ranking is short of. */
+const PAST_ALL = 2 ** 32;
+
+/** The same order with some of what is in it put after all the rest. */
+export function withLast(rank: Ranking, last: ReadonlySet<string>): Ranking {
+  return last.size < 1 ? rank : (id) => (last.has(id) ? PAST_ALL + rank(id) : rank(id));
 }
 
 /**
- * The spells an adventurer chooses by its calling, drawn one by one as it goes up from the first level so
- * that it keeps what it chose before: cantrips up to the number it knows, then spells of the first level
- * and up, of any level it has a slot for, up to the number it has ready. A wizard of the older edition
- * writes spells into its book and prepares some of them. A warlock learns one spell of each level from
- * the sixth to the ninth at the eleventh, thirteenth, fifteenth and seventeenth levels, cast once between
- * two long rests. The spells it has without choosing them are not chosen again.
+ * The first so many of some things in the order of a ranking, by what they go by, those that stand in one place by their
+ * names; all of them where there are no more.
  */
-export function learntSpells(asked: LearningAsked): SpellReady[] {
-  const { role, level, edition, spells, seed, given } = asked;
-  const rank = rankingOf(`${seed}/${role}/${edition}`);
-  const taken = new Set(given.map(({ spell }) => spell));
-  const listed = (lv: number, any = false): ((spell: Spell) => boolean) => {
-    const lists = [role, ...(asked.listsAt?.(lv) ?? [])];
-    return (spell) =>
-      any || asked.wider?.includes(spell.id) === true || (spell.classes ?? []).some((one) => lists.includes(one));
-  };
-  const pick = (from: readonly Spell[]): Spell | undefined => {
-    const one = firstRanked(
-      from.filter(({ id }) => !taken.has(id)),
-      rank,
-      ({ id }) => id
-    );
-    if (one) taken.add(one.id);
-    return one;
-  };
-  const cantrips: SpellReady[] = [];
-  const known: SpellReady[] = [];
-  const beyond: SpellReady[] = [];
-  const book: Spell[] = [];
-  const isBook = role === 'wizard' && edition === '5.1';
-  for (let lv = 1; lv <= level; lv++) {
-    const of = listed(lv);
-    while (cantrips.length < cantripsOf(role, lv)) {
-      const one = pick(spells.filter((spell) => spell.level === 0 && of(spell)));
-      if (!one) break;
-      cantrips.push({ spell: one.id, level: 0 });
-    }
-    const top = highestSlotOf(role, lv, edition);
-    const fits = (spell: Spell): boolean => spell.level >= 1 && spell.level <= top;
-    const secrets = asked.secretsAt?.[lv] ?? 0;
-    const want = isBook ? bookCountOf(lv) : readyCountOf(role, lv, edition, asked.mods[lv - 1] ?? 0);
-    const into = isBook ? book : known;
-    const before = into.length;
-    while (into.length < want) {
-      const any = into.length - before < secrets;
-      const one = pick(spells.filter((spell) => fits(spell) && listed(lv, any)(spell)));
-      if (!one) break;
-      if (isBook) book.push(one);
-      else known.push({ spell: one.id, level: one.level });
-    }
-    const extra = asked.extraAt?.[lv];
-    for (let at = 0; at < (extra?.count ?? 0); at++) {
-      const of = (spell: Spell): boolean =>
-        !extra?.lists || (spell.classes ?? []).some((one) => extra.lists?.includes(one) === true);
-      const one = pick(spells.filter((spell) => fits(spell) && of(spell)));
-      if (one) beyond.push({ spell: one.id, level: one.level, isExtra: true });
-    }
-    if (role === 'warlock' && ARCANUM[lv]) {
-      const one = pick(spells.filter((spell) => spell.level === ARCANUM[lv] && of(spell)));
-      if (one) beyond.push({ spell: one.id, level: one.level, isFree: true, isOnlyFree: true });
-    }
+export function firstInOrder(ids: readonly string[], rank: Ranking, many: number): string[] {
+  const first: string[] = [];
+  const places: number[] = [];
+  for (const id of ids) {
+    const place = rank(id);
+    let at = first.length;
+    while (at > 0 && (place < places[at - 1] || (place === places[at - 1] && id < first[at - 1]))) at -= 1;
+    if (at >= many) continue;
+    first.splice(at, 0, id);
+    places.splice(at, 0, place);
+    if (first.length <= many) continue;
+    first.pop();
+    places.pop();
   }
-  if (isBook) {
-    const prepares = rankingOf(`${seed}/${role}/${edition}/prepared`);
-    const prepared = readyCountOf(role, level, edition, asked.mods[level - 1] ?? 0);
-    const chosen = [...book].sort((one, other) => prepares(one.id) - prepares(other.id)).slice(0, prepared);
-    known.push(...chosen.map((spell) => ({ spell: spell.id, level: spell.level })));
-  }
-  return [...cantrips, ...known, ...beyond];
+  return first;
 }
 
-/** The level of the spell a warlock learns at each level it learns one of the highest. */
-const ARCANUM: Readonly<Record<number, number>> = { 11: 6, 13: 7, 15: 8, 17: 9 };
+/**
+ * How many of the spells it has ready one of a calling may change as it finishes a long rest; none for the rest of
+ * them.
+ */
+const CHANGES: Readonly<Record<RulesEdition, Partial<Record<CasterRole, number>>>> = {
+  '5.1': { cleric: Infinity, druid: Infinity, paladin: Infinity, wizard: Infinity },
+  '5.2.1': { cleric: Infinity, druid: Infinity, paladin: 1, ranger: 1, wizard: Infinity },
+};
+
+/** How many of the spells it has ready one of a calling may change as it finishes a long rest, where it may at all. */
+export function changedAtRest(role: CasterRole, edition: RulesEdition): number | undefined {
+  return CHANGES[edition][role];
+}
+
+/**
+ * The spells of the first level and up somebody has prepared, or knows, by its own choice out of those of its calling.
+ */
+export function chosenOf(ready: readonly SpellReady[]): SpellReady[] {
+  return ready.filter(
+    (one) => one.level >= 1 && !one.isExtra && !one.isFree && !one.isOnlyFree && !one.isAhead && !one.isAtWill
+  );
+}
+
+/** Whether a spell cures whoever it is cast on of something, rather than giving hit points back alone. */
+function isCure({ kind, conditions, lifts, ways }: Spell): boolean {
+  return kind === 'cure' || (kind === 'heal' && (conditions ?? lifts ?? ways) !== undefined);
+}
+
+/** What of a book of spells mends somebody: those that cure, and by their ids those that do or give hit points back. */
+interface Mending {
+  readonly cures: readonly Spell[];
+  readonly mends: ReadonlySet<string>;
+}
+
+const MENDING = new WeakMap<readonly Spell[], Mending>();
+
+function mendingOf(spells: readonly Spell[]): Mending {
+  const known = MENDING.get(spells) ?? {
+    cures: spells.filter(isCure),
+    mends: new Set(spells.filter(({ kind }) => kind === 'cure' || kind === 'heal').map(({ id }) => id)),
+  };
+  MENDING.set(spells, known);
+  return known;
+}
+
+/** What has to be known of a caster to tell how it may change what it has ready. */
+export interface ReadyingAsked {
+  readonly role: CasterRole;
+  readonly level: number;
+  readonly edition: RulesEdition;
+  /** All the spells of the edition. */
+  readonly spells: readonly Spell[];
+}
+
+/**
+ * How an adventurer may change the spells it has ready as it finishes a long rest: to any of its list it has a slot
+ * for, or, for a wizard, any in its book. Those it gives up are of those it chose by its calling alone, what heals and
+ * cures last of them. Nothing for one whose spells are learnt for good, or where none it may have ready cures.
+ */
+export function readyingOf(
+  { role, level, edition, spells }: ReadyingAsked,
+  ready: readonly SpellReady[],
+  book?: readonly string[]
+): Readying | undefined {
+  const most = changedAtRest(role, edition);
+  if (most === undefined) return undefined;
+  const top = highestSlotOf(role, level, edition);
+  const mayHave = ({ id, level: of, classes = [] }: Spell): boolean =>
+    of >= 1 && of <= top && classes.includes(role) && book?.includes(id) !== false;
+  const has = new Set(ready.map(({ spell }) => spell));
+  const { cures: all, mends } = mendingOf(spells);
+  const cures = all.filter((one) => mayHave(one) && !has.has(one.id)).map(({ id }) => id);
+  const spares = chosenOf(ready)
+    .map(({ spell }) => spell)
+    .reverse()
+    .sort((a, b) => Number(mends.has(a)) - Number(mends.has(b)));
+  if (cures.length < 1 || spares.length < 1) return undefined;
+  return { cures, spares, ...(most === Infinity ? {} : { most }) };
+}

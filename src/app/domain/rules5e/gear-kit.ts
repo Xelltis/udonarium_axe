@@ -1,7 +1,10 @@
+import type { StoresHeld } from '@axe/domain/rules5e/item-stores';
+import { addsNone } from '@axe/domain/rules5e/off-hand';
 import {
   ABILITIES,
   type Ability,
   type AttackAction,
+  type BoonGiven,
   CLANKING,
   type Creature,
   type CreatureAction,
@@ -13,8 +16,10 @@ import {
   type RulesEdition,
   type SpellsAction,
   type TraitName,
+  type WebWay,
 } from '@axe/domain/rules5e/rules-data';
 import { moreDice } from '@axe/domain/rules5e/rules-dice';
+import { heldAs, isStruckWith } from '@axe/domain/rules5e/weapons';
 
 /** How hard something magic is to come by, the commonest first. */
 export const RARITIES = ['common', 'uncommon', 'rare', 'veryRare', 'legendary'] as const;
@@ -28,8 +33,11 @@ export const WARDED_KINDS: readonly DamageKind[] = DAMAGE_KINDS.filter(
 /** The kinds of harm the scales of a dragon are proof against, one for each colour and metal there is. */
 export const DRAGON_KINDS: readonly DamageKind[] = ['acid', 'cold', 'fire', 'lightning', 'poison'];
 
-/** What tells one thing of a name from another of it: a kind of harm, a blow it is struck by, or a spell. */
-export type ToldBy = 'harm' | 'blow' | 'spell';
+/**
+ * What tells one thing of a name from another of it: a kind of harm, a blow it is struck by, a spell, or a kind of
+ * ammunition, with the kind of creature it slays.
+ */
+export type ToldBy = 'harm' | 'blow' | 'spell' | 'ammo';
 
 /** What the books tell of something magic, whatever sort of thing it is. */
 export interface ItemBook {
@@ -42,6 +50,27 @@ export interface ItemBook {
   readonly of?: ToldBy;
   /** The kinds of harm it may be against, where they are not {@link WARDED_KINDS}. */
   readonly kinds?: readonly DamageKind[];
+  /** How many of it are found together, as dice, where that is more than one. */
+  readonly found?: string;
+  /**
+   * What it is taken for by whoever learns what it is by any way but what it does to them, by what that goes by: for
+   * something cursed that passes for something else.
+   */
+  readonly guise?: string;
+  /** Whether even a spell that tells what something is takes it for that. */
+  readonly foolsSpells?: true;
+}
+
+/** What the curse of something magic does, and how it takes hold and lets go. */
+export interface CurseBook {
+  /** Whether it takes hold of whoever has it on, and not only of whoever is attuned to it. */
+  readonly byWearing?: true;
+  /** Whether whoever it has hold of cannot take it off, nor put it away. */
+  readonly clings?: true;
+  /** Whether a spell that tells what something is tells of it too, which most do not. */
+  readonly tellsItself?: true;
+  /** What it does to whoever it has hold of, whether they have it on or not, as an edition has it. */
+  readonly does?: (creature: Creature, plus: number, of: string, edition: RulesEdition) => Creature;
 }
 
 /**
@@ -57,6 +86,7 @@ export type GearPlace =
   | 'arms'
   | 'neck'
   | 'feet'
+  | 'hooves'
   | 'hand'
   | 'hands'
   | 'head'
@@ -76,8 +106,17 @@ export interface GearBook extends ItemBook {
   readonly olderBlow?: RegExp;
   /** Whether it is any good to somebody, as an edition has it. */
   readonly suits: (creature: Creature, of: string, edition: RulesEdition) => boolean;
-  /** Somebody with it on, as an edition has it. */
-  readonly does: (creature: Creature, plus: number, of: string, edition: RulesEdition) => Creature;
+  /**
+   * Whom the books let be attuned to it, where they ask something of whoever would be, with all they are `attuned` to
+   * already: with that lost, it is over. Anybody where it says none.
+   */
+  readonly attunes?: (creature: Creature, of: string, edition: RulesEdition, attuned: readonly string[]) => boolean;
+  /** What it does only so often, and when it can again (see `ItemStore`). */
+  readonly holds?: StoresHeld | ((edition: RulesEdition) => StoresHeld | undefined);
+  /** The curse on it. */
+  readonly curse?: CurseBook;
+  /** Somebody with it on, as an edition has it: a weapon by what the blows with it go by (see `blowOfItem`). */
+  readonly does: (creature: Creature, plus: number, of: string, edition: RulesEdition, blow: string) => Creature;
 }
 
 /** The tag of one in armour. */
@@ -102,6 +141,11 @@ const SKILLS_OF: Readonly<Record<Ability, readonly string[]>> = {
   cha: ['deception', 'intimidation', 'performance', 'persuasion'],
 };
 
+/** The skills an ability is added to. */
+export function skillsOf(ability: Ability): readonly string[] {
+  return SKILLS_OF[ability];
+}
+
 /** The ability a skill is added to, wisdom for one no book has. */
 export function abilityOfSkill(skill: string): Ability {
   return ABILITIES.find((ability) => SKILLS_OF[ability].includes(skill)) ?? 'wis';
@@ -111,6 +155,12 @@ export function abilityOfSkill(skill: string): Ability {
 export function isOwn({ id }: Creature): boolean {
   return id === 'own';
 }
+
+/** The tag of an adventurer that carries a rope: one whose pack has one in it by the newer rules. */
+export const ROPED = 'rope';
+
+/** The tag of one whose rope goes where it is told, so that it needs nobody to let it down. */
+export const ROPE_OF_ITS_OWN = 'rope-of-its-own';
 
 /** Whether a creature has a tag, which nobody knows of a character of somebody's own: they are taken to have it. */
 export function isTagged(creature: Creature, tag: string): boolean {
@@ -147,9 +197,14 @@ export function ownBlowsOf(creature: Creature): string[] {
   );
 }
 
-/** A creature with one of its blows changed, wherever it strikes it. */
+/** A creature with the blows of one weapon of its changed, by the name of those (see `isStruckWith`). */
 export function withBlow(creature: Creature, name: string, change: (blow: AttackAction) => AttackAction): Creature {
-  return withBlows(creature, (blow) => (blow.name === name ? change(blow) : blow));
+  return withBlows(creature, (blow) => (isStruckWith(creature, blow, name) ? change(blow) : blow));
+}
+
+/** A creature with every blow with a weapon of its changed, in whichever hand and however many of it there are. */
+export function withArm(creature: Creature, name: string, change: (blow: AttackAction) => AttackAction): Creature {
+  return withBlows(creature, (blow) => (heldAs(blow.name) === name ? change(blow) : blow));
 }
 
 /** A creature with each of its blows changed. */
@@ -171,9 +226,17 @@ export function sharpened(blow: AttackAction, plus: number): AttackAction {
 
 /** A blow that deals that much more with its first dice. */
 export function harder(blow: AttackAction, plus: number): AttackAction {
-  const [first, ...rest] = blow.hit?.damage ?? [];
-  const damage = first ? [{ ...first, dice: moreDice(first.dice, `${plus}`) }, ...rest] : rest;
+  const damage = (blow.hit?.damage ?? []).map((roll, at) =>
+    at === 0 || roll.instead === 'twoHands' ? { ...roll, dice: moreDice(roll.dice, `${plus}`) } : roll
+  );
   return { ...blow, hit: { ...blow.hit, damage } };
+}
+
+/** A blow struck with the better of strength and dexterity, as one with finesse is, where it was struck with strength. */
+export function finesse({ scores }: Creature, blow: AttackAction): AttackAction {
+  const more = modifierOf(scores[1]) - modifierOf(scores[0]);
+  if (blow.by !== 'str' || more <= 0) return blow;
+  return { ...harder(blow, more), bonus: blow.bonus + more, plus: (blow.plus ?? 0) + more, by: 'dex' };
 }
 
 /** A blow that deals more dice besides its own, with something magic. */
@@ -191,9 +254,23 @@ export function withTrait(
   return { ...creature, traits: [...(creature.traits ?? []), { name, text: '', does, ...more }] };
 }
 
-/** A creature with one more thing to do with its action, or with its bonus action. */
+/** A creature something it has makes webs something else to (see `CreatureTrait.webs`). */
+export function withWebs(creature: Creature, name: string, way: WebWay): Creature {
+  return { ...creature, traits: [...(creature.traits ?? []), { name, text: '', webs: [way] }] };
+}
+
+/** A creature something it has gives something for as long as it has that (see `CreatureTrait.boon`). */
+export function withBoon(creature: Creature, name: string, boon: BoonGiven): Creature {
+  return { ...creature, traits: [...(creature.traits ?? []), { name, text: '', boon }] };
+}
+
+/**
+ * A creature with one more thing to do with its action, or with its bonus action, by something magic it has: a save
+ * that asks is against magic.
+ */
 export function withAction(creature: Creature, action: CreatureAction, as: 'actions' | 'bonus' = 'actions'): Creature {
-  return { ...creature, [as]: [...(creature[as] ?? []), action] };
+  const done = action.kind === 'save' ? { ...action, byMagic: true } : action;
+  return { ...creature, [as]: [...(creature[as] ?? []), done] };
 }
 
 /** A creature with a tag more. */
@@ -209,7 +286,12 @@ export function withResists(creature: Creature, ...kinds: NonNullable<Creature['
 
 /** A creature with more to its armour class and to every save. */
 export function guarded(creature: Creature, ac = 1, saves = 1): Creature {
-  return { ...creature, ac: creature.ac + ac, saves: creature.saves.map((save) => save + saves) };
+  return {
+    ...creature,
+    ac: creature.ac + ac,
+    saves: creature.saves.map((save) => save + saves),
+    everySave: (creature.everySave ?? 0) + saves,
+  };
 }
 
 /**
@@ -258,7 +340,7 @@ export function withScore(creature: Creature, ability: Ability, becomes: (score:
     ...(ability === 'wis' ? { passivePerception: creature.passivePerception + more } : {}),
   };
   return withBlows(grown, (blow) =>
-    blow.by === ability ? { ...(blow.offHand ? blow : harder(blow, more)), bonus: blow.bonus + more } : blow
+    blow.by === ability ? { ...(addsNone(blow) ? blow : harder(blow, more)), bonus: blow.bonus + more } : blow
   );
 }
 

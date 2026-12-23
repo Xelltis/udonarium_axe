@@ -1,6 +1,7 @@
 import { adventurerOf, type AdventurerRole } from '@axe/domain/rules5e/adventurers';
 import type { Beat } from '@axe/domain/rules5e/battle';
 import { RARITIES } from '@axe/domain/rules5e/gear-kit';
+import { heldThingsOf } from '@axe/domain/rules5e/grips';
 import { doByHand, handUsesOf } from '@axe/domain/rules5e/hand';
 import { CALLING_GEAR, CALLING_GEMS, CALLING_THINGS, spellOfItem } from '@axe/domain/rules5e/magic-called';
 import { gearOf, gearRefusal, magicItemOf, potionsOf, withGear } from '@axe/domain/rules5e/magic-items';
@@ -21,7 +22,9 @@ function called(worn: string[], pouch: Record<string, number>, key: string, edit
     { edition, pouch }
   );
   const me = fighterIn(battle, 'me');
-  const beats = doByHand(battle, me, { key, at: NEAR }, seededDraw(1)) ?? [];
+  me.grip = heldThingsOf(me);
+  const isSeveral = handUsesOf(battle, me).find((use) => use.key === key)?.asks === 'places';
+  const beats = doByHand(battle, me, { key, ...(isSeveral ? { points: [NEAR] } : { at: NEAR }) }, seededDraw(1)) ?? [];
   const summons = beats.filter((beat): beat is Extract<Beat, { is: 'summon' }> => beat.is === 'summon');
   const come = battle.fighters.filter(({ calledBy }) => calledBy === 'me');
   return { battle, me, summons, come };
@@ -47,7 +50,7 @@ describe('the things that call a creature up', () => {
     expect(spellOfItem('toString', '5.2.1')).toBeUndefined();
   });
 
-  it('has a staff become a snake that fights beside whoever threw it, once a day', () => {
+  it('has a staff become a snake that fights beside whoever threw it, one at a time', () => {
     const key = 'action/spell/staff-of-the-python/0';
     const { battle, me, summons, come } = called(['staff-of-the-python'], {}, key);
     expect(summons).toEqual([
@@ -83,10 +86,12 @@ describe('the things that call a creature up', () => {
     const key = 'action/spell/silver-horn-of-valhalla/0';
     const newer = called(['silver-horn-of-valhalla'], {}, key);
     expect(newer.come.map(({ creature }) => creature.id)).toEqual(['berserker', 'berserker']);
-    expect(new Set(newer.summons.map(({ initiative }) => initiative))).toEqual(new Set([newer.me.initiative - 0.5]));
+    expect(new Set(newer.summons.map(({ initiative }) => initiative))).toEqual(new Set([newer.me.initiative - 0.05]));
     expect(called(['silver-horn-of-valhalla'], {}, key, '5.1').come).toHaveLength(7);
-    const lions = called(['figurine-of-the-golden-lions'], {}, 'action/spell/figurine-of-the-golden-lions/0');
-    expect(lions.come.map(({ creature }) => creature.id)).toEqual(['lion', 'lion']);
+    const lions = (many: number) =>
+      called(['figurine-of-the-golden-lions'], {}, `action/spell/figurine-of-the-golden-lions/0*${many}`).come;
+    expect(lions(1).map(({ creature }) => creature.id)).toEqual(['lion']);
+    expect(lions(2).map(({ creature }) => creature.id)).toEqual(['lion', 'lion']);
     const djinni = called(['ring-of-djinni-summoning'], {}, 'action/spell/ring-of-djinni-summoning/0');
     expect(djinni.come[0].effects).toEqual([expect.objectContaining({ held: true, turns: 600 })]);
   });

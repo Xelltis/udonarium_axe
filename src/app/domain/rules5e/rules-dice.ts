@@ -1,6 +1,38 @@
 /** A draw between 0 and 1, the one excluded. `Math.random` is one; a test hands in its own. */
 export type Draw = () => number;
 
+/** Draws that are kept as they come, those kept before handed out again first, in the order they came. */
+export interface Tape {
+  readonly draw: Draw;
+  /** All it has handed out or has yet to, in order. */
+  readonly drawn: readonly number[];
+}
+
+/** A tape of draws that may come from more than one hand, kept one after another all the same. */
+export interface SharedTape extends Pick<Tape, 'drawn'> {
+  /** What draws from a hand through the tape. */
+  readonly through: (draw: Draw) => Draw;
+}
+
+/** A tape of draws that begins with those kept of another. */
+export function taped(draw: Draw, kept: readonly number[] = []): Tape {
+  const { drawn, through } = tapeOf(kept);
+  return { drawn, draw: through(draw) };
+}
+
+/** A tape for draws from whatever hand, that begins with those kept of another. */
+export function tapeOf(kept: readonly number[] = []): SharedTape {
+  const drawn = [...kept];
+  let at = 0;
+  return {
+    drawn,
+    through: (draw) => () => {
+      if (at === drawn.length) drawn.push(draw());
+      return drawn[at++];
+    },
+  };
+}
+
 /** Dice of one kind and what is added to them: `2d6+3`, or a plain number. */
 export interface DiceRoll {
   count: number;
@@ -49,6 +81,52 @@ export function rollDice(text: string, draw: Draw, times = 1): DiceThrown & { re
   return { sides, faces, plus, total: Math.max(0, faces.reduce((sum, face) => sum + face, 0) + plus) };
 }
 
+/** What becomes of each 1 and 2 among some dice: a face it counts as, or another throw of it, which counts whatever it is. */
+export type LowsAs = 3 | 'again';
+
+/** Dice thrown with each 1 and 2 among them made something better of. */
+export function raiseLows(
+  thrown: DiceThrown & { readonly total: number },
+  as: LowsAs,
+  draw: Draw
+): DiceThrown & { readonly total: number } {
+  const faces = thrown.faces.map((face) => (face > 2 ? face : as === 'again' ? rollDie(thrown.sides, draw) : as));
+  const more = faces.reduce((sum, face, at) => sum + face - thrown.faces[at], 0);
+  return { ...thrown, faces, total: thrown.total + more };
+}
+
+/** What dice add on the average where each 1 and 2 among them has something better made of it (see `raiseLows`). */
+export function averageOfLows(text: string, as: LowsAs, times = 1): number {
+  const dice = diceOf(text);
+  if (!dice || dice.sides < 3) return 0;
+  const worth = as === 'again' ? (dice.sides + 1) / 2 : as;
+  return (dice.count * times * (2 * worth - 3)) / dice.sides;
+}
+
+/**
+ * Dice thrown with one more of them rolled and added for each that comes up its highest face, those rolled so
+ * as well, so many more at most.
+ */
+export function burstOf(
+  thrown: DiceThrown & { readonly total: number },
+  most: number,
+  draw: Draw
+): DiceThrown & { readonly total: number } {
+  const faces = [...thrown.faces];
+  for (let at = 0; at < faces.length && faces.length - thrown.faces.length < most; at++) {
+    if (faces[at] === thrown.sides) faces.push(rollDie(thrown.sides, draw));
+  }
+  const added = faces.slice(thrown.faces.length).reduce((sum, face) => sum + face, 0);
+  return added === 0 ? thrown : { ...thrown, faces, total: thrown.total + added };
+}
+
+/** What dice add on the average where each that comes up its highest face has another rolled (see `burstOf`). */
+export function averageBurst(text: string, most: number, times = 1): number {
+  const dice = diceOf(text);
+  if (!dice || dice.sides < 2 || most <= 0) return 0;
+  return Math.min(most, (dice.count * times) / (dice.sides - 1)) * ((dice.sides + 1) / 2);
+}
+
 /** The dice as though each came up as high as it can. */
 export function highestOf(text: string): DiceThrown & { readonly total: number } {
   const dice = diceOf(text);
@@ -70,25 +148,46 @@ export function averageOf(text: string, times = 1): number {
   return Math.max(0, (dice.count * times * (dice.sides + 1)) / 2 + dice.plus);
 }
 
+/** The chance of each sum so many dice come to, from none on. */
+function chancesOf(count: number, sides: number): readonly number[] {
+  let chances = [1];
+  for (let at = 0; at < count; at++) {
+    const next = new Array<number>(chances.length + sides).fill(0);
+    chances.forEach((chance, sum) => {
+      for (let face = 1; face <= sides; face++) next[sum + face] += chance / sides;
+    });
+    chances = next;
+  }
+  return chances;
+}
+
+/** The chance dice come to a number, or past it. */
+export function chanceOfDice(text: string, least: number): number {
+  const dice = diceOf(text);
+  if (!dice) return least <= 0 ? 1 : 0;
+  return chancesOf(dice.count, dice.sides).reduce((odds, one, sum) => odds + (sum + dice.plus >= least ? one : 0), 0);
+}
+
 /** What dice come to on the average where they are thrown twice and the better sum is kept. */
 export function averageOfBetter(text: string, times = 1): number {
   const dice = diceOf(text);
   if (!dice) return 0;
-  let chances = [1];
-  for (let at = 0; at < dice.count * times; at++) {
-    const next = new Array<number>(chances.length + dice.sides).fill(0);
-    chances.forEach((chance, sum) => {
-      for (let face = 1; face <= dice.sides; face++) next[sum + face] += chance / dice.sides;
-    });
-    chances = next;
-  }
   let average = 0;
   let below = 0;
-  chances.forEach((chance, sum) => {
+  chancesOf(dice.count * times, dice.sides).forEach((chance, sum) => {
     average += sum * ((below + chance) ** 2 - below ** 2);
     below += chance;
   });
   return Math.max(0, average + dice.plus);
+}
+
+/** The chance two or more of the dice thrown come up alike: none for a number alone, or for a single die. */
+export function alikeOdds(text: string): number {
+  const dice = diceOf(text);
+  if (!dice) return 0;
+  let apart = 1;
+  for (let at = 0; at < dice.count; at++) apart *= (dice.sides - at) / dice.sides;
+  return 1 - apart;
 }
 
 /** Dice with more of the same kind added to them; dice of another kind are left as they were. */

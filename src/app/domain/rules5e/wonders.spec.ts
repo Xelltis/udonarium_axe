@@ -55,6 +55,14 @@ describe('the springs and the shrines of a floor', () => {
       expect([a, b].map(isInNeedOfWater)).toEqual([false, false]);
     });
 
+    it('rots the eyes of all who drink of it where it is tainted, and heals them none the less', () => {
+      [a.hp, b.hp] = [5, 5];
+      drinkOfSpring(battle, a, [a, b], 1, rolls([3, 4], [2, 4], [1, 20], [1, 20]), { foul: true });
+      expect([a.hp, b.hp]).toEqual([12, 12]);
+      const rotting = [a, b, c].map(({ effects }) => effects.some(({ name }) => name === 'Sight Rot'));
+      expect(rotting).toEqual([true, true, false]);
+    });
+
     it('is as strong as the healing potions found so deep down', () => {
       const least = (floor: number): number => {
         [a.maxHp, a.hp] = [200, 1];
@@ -72,7 +80,7 @@ describe('the springs and the shrines of a floor', () => {
         const before = structuredClone(who);
         const beats = prayAtShrine(battle, who, seededDraw(seed), rolls());
         Object.assign(who, before);
-        return beats.map((beat) => ('name' in beat ? beat.name : '')).find(isOmen) ?? '';
+        return beats.map((beat) => ('name' in beat ? (beat.name ?? '') : '')).find(isOmen) ?? '';
       });
       return new Set(names);
     };
@@ -81,7 +89,7 @@ describe('the springs and the shrines of a floor', () => {
       const ill = Array.from({ length: 600 }, (_, seed) => {
         const beats = prayAtShrine(battle, b, seededDraw(seed), rolls());
         [b.hp, b.effects] = [b.maxHp, []];
-        return beats.some((beat) => 'name' in beat && isIllOmen(beat.name));
+        return beats.some((beat) => 'name' in beat && isIllOmen(beat.name ?? ''));
       }).filter(Boolean).length;
       expect(ill).toBeGreaterThan(160);
       expect(ill).toBeLessThan(240);

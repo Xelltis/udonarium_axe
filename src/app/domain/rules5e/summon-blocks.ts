@@ -1,5 +1,10 @@
+import { animatedThingOf, isAnimatedThing } from '@axe/domain/rules5e/animated-things';
 import type { Bestiary, CalledBlock } from '@axe/domain/rules5e/battle';
+import { calledRemade } from '@axe/domain/rules5e/called-remade';
+import { helperNamed, isHelper } from '@axe/domain/rules5e/conjured-helpers';
 import type { CreatureType } from '@axe/domain/rules5e/creature-types';
+import { looseMade } from '@axe/domain/rules5e/loose-objects';
+import { inVariant } from '@axe/domain/rules5e/monster-variants';
 import type {
   AttackAction,
   Creature,
@@ -8,6 +13,7 @@ import type {
   DamageKind,
   RulesEdition,
 } from '@axe/domain/rules5e/rules-data';
+import { turnedThingOf } from '@axe/domain/rules5e/turned-things';
 
 /** The stat blocks spells call up of their own, which no monster of the books is. */
 export const SUMMON_BLOCKS = ['draconic-spirit', 'giant-insect', 'animated-object', 'otherworldly-steed'] as const;
@@ -24,12 +30,6 @@ export const STEED_FORMS = { celestial: 'radiant', fey: 'psychic', fiend: 'necro
   Partial<Record<CreatureType, DamageKind>>
 >;
 
-/** The sizes an object may be animated at, with what one of each size counts for against the most a spell animates. */
-export const OBJECT_SIZES: Readonly<Record<RulesEdition, Readonly<Partial<Record<CreatureSize, number>>>>> = {
-  '5.1': { tiny: 1, small: 1, medium: 2, large: 4, huge: 8 },
-  '5.2.1': { medium: 1, large: 2, huge: 3 },
-};
-
 /** Whether an id is that of a stat block of a spell's own. */
 export function isSummonBlock(id: string): id is SummonBlock {
   return (SUMMON_BLOCKS as readonly string[]).includes(id);
@@ -40,6 +40,7 @@ export function isSummonBlock(id: string): id is SummonBlock {
  * undefined for one the edition has no such block for or that is asked of a form it has not.
  */
 export function summonBlockOf(id: string, block: CalledBlock, edition: RulesEdition): Creature | undefined {
+  if (isHelper(id)) return helperNamed(id);
   if (id === 'animated-object') return edition === '5.1' ? objectOf51(block) : objectOf521(block);
   if (edition !== '5.2.1') return undefined;
   switch (id) {
@@ -163,7 +164,10 @@ function insectOf({ level, bonus, dc, form }: CalledBlock): Creature | undefined
       to: 'ranged',
       bonus,
       range: [60, 60],
-      hit: { damage: [{ dice: `1d10+${3 + level}`, type: 'bludgeoning' }], slowed: true },
+      hit: {
+        damage: [{ dice: `1d10+${3 + level}`, type: 'bludgeoning' }],
+        gives: { speedTimes: 0, until: 'sourceStart' },
+      },
     });
   }
   return base('giant-insect', 'Giant Insect', 'large', 'beast', [17, 13, 15, 4, 14, 3], {
@@ -222,6 +226,7 @@ function steedOf({ level, bonus, dc, form }: CalledBlock): Creature | undefined 
       kind: 'step',
       distance: 60,
       perDay: 1,
+      withRiders: true,
     });
   }
   return base('otherworldly-steed', 'Otherworldly Steed', 'large', kind, [18, 12, 14, 6, 12, 8], {
@@ -258,22 +263,29 @@ const OBJECTS_51: Readonly<Record<string, readonly [number, number, number, stri
   huge: [80, 10, 8, '2d12+4', 18, 6],
 };
 
-function objectOf51({ form }: CalledBlock): Creature | undefined {
+/** How a thing life was put into goes about by the older rules: on its legs, or in the air for want of any, unless it is fast to something. */
+function goingOf51(thing: string | undefined): Creature['speed'] {
+  const { hasLegs, isFixed } = looseMade(thing ?? '') ?? {};
+  if (isFixed) return { walk: 0 };
+  return hasLegs ? { walk: 30 } : { walk: 0, fly: 30, hover: true };
+}
+
+function objectOf51({ form, thing }: CalledBlock): Creature | undefined {
   const numbers = OBJECTS_51[form ?? 'tiny'];
   if (!numbers) return undefined;
   const [hp, ac, attack, dice, str, dex] = numbers;
   return base('animated-object', 'Animated Object', form as CreatureSize, 'construct', [str, dex, 10, 3, 3, 1], {
     ac,
     hp,
-    speed: { walk: 30 },
-    senses: { blindsight: 30 },
+    speed: goingOf51(thing),
+    senses: { blindsight: 30, blindBeyond: true },
     passivePerception: 6,
     actions: [
       melee(
         'Slam',
         attack,
         5,
-        { damage: [{ dice, type: 'bludgeoning' }] },
+        { damage: [{ dice, type: looseMade(thing ?? '')?.deals ?? 'bludgeoning' }] },
         'An animated object is a construct with AC, hit points, attacks, Strength, and Dexterity determined by its size.'
       ),
     ],
@@ -282,6 +294,8 @@ function objectOf51({ form }: CalledBlock): Creature | undefined {
 
 /** The newer animation's numbers by size: hit points, the dice of a slam, and those each level of slot above the fifth adds. */
 const OBJECTS_521: Readonly<Record<string, readonly [number, string, string, boolean]>> = {
+  tiny: [10, '1d4', '1d4', false],
+  small: [10, '1d4', '1d4', false],
   medium: [10, '1d4', '1d4', false],
   large: [20, '2d6', '1d6', true],
   huge: [40, '2d12', '1d12', true],
@@ -312,11 +326,32 @@ function objectOf521({ level, bonus, plus, form }: CalledBlock): Creature | unde
   });
 }
 
-/** The creatures a fight by an edition may call up or turn somebody into: those of its books, and the stat blocks of its spells. */
+/**
+ * The creatures a fight by an edition may call up or turn somebody into: those of its books, the stat blocks of its
+ * spells, and the things somebody may be turned into (see `turnedThingOf`). A stat block is one and the same creature
+ * each time it is asked for of the same level and numbers, so that what is worked out of a creature once holds for it.
+ */
 export function bestiaryOf(all: readonly Creature[], edition: RulesEdition): Bestiary {
-  const byId = new Map(all.map((one) => [one.id, one]));
+  const written = new Map(all.map((one) => [one.id, one]));
+  const byId = new Map(all.map((one) => [one.id, inVariant(one)]));
+  const settledAs = (id: string, settled: string): Creature | undefined => {
+    const creature = written.get(id);
+    return creature && inVariant(creature, settled);
+  };
+  const blocks = new Map<string, Creature | undefined>();
+  const blockOf = (id: string, block: CalledBlock): Creature | undefined => {
+    const key = JSON.stringify([id, block]);
+    if (!blocks.has(key)) blocks.set(key, summonBlockOf(id, block, edition));
+    return blocks.get(key);
+  };
   return {
     all,
-    of: ({ id, block }) => (block ? summonBlockOf(id, block, edition) : byId.get(id)),
+    of: ({ id, block, type, countsAs, made, settled, copy }) => {
+      if (copy) return copy;
+      if (isAnimatedThing(id)) return animatedThingOf(id, byId, edition);
+      const ofBook = settled === undefined ? byId.get(id) : settledAs(id, settled);
+      const creature = block ? blockOf(id, block) : (ofBook ?? turnedThingOf(id));
+      return creature && calledRemade(creature, { type, countsAs, made });
+    },
   };
 }

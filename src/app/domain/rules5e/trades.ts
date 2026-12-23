@@ -1,0 +1,105 @@
+import { type Battle, type Beat, type Fighter, homeOf, isUp } from '@axe/domain/rules5e/battle';
+import { highestSlotOf, slotsOfLevelLeft, type Use } from '@axe/domain/rules5e/blows';
+import type { CreatureType } from '@axe/domain/rules5e/creature-types';
+import { kindsOfCreature } from '@axe/domain/rules5e/kin';
+import type { SlotTrade, SmallAction } from '@axe/domain/rules5e/rules-data';
+import { giveUsesBack, mostUsesOf, usesLeftOf } from '@axe/domain/rules5e/stores';
+
+/** The highest level of slot one left to itself gives up for something else. */
+const HIGHEST_GIVEN_UP = 2;
+
+/** One trade there is to be made, with the level of the slot it takes, or that it gives. */
+export interface TradeMade {
+  readonly by: SlotTrade;
+  readonly slot?: number;
+}
+
+/**
+ * Every way a fighter may make the trades of an action as it stands (see `SlotTrade`): one for each level of slot it
+ * has left where it gives up a slot, or that comes back to it where it has one of that spent, and none for uses it has
+ * all of already, or for what it has not enough to give.
+ */
+export function tradesOpen(fighter: Fighter, action: SmallAction): TradeMade[] {
+  return (action.trades ?? []).flatMap((by): TradeMade[] => {
+    const { pay, gain, ifNone, oncePerTurn } = by;
+    if (oncePerTurn && fighter.spent.traded?.includes(action.name)) return [];
+    if ('pool' in gain) {
+      const left = usesLeftOf(fighter, gain.pool);
+      if (left >= (mostUsesOf(fighter.creature, gain.pool) ?? 0) || (ifNone && left > 0)) return [];
+    }
+    if (pay === 'slot') return levelsLeft(fighter).map((slot) => ({ by, slot }));
+    if ('back' in gain) return levelsBack(fighter, gain).map((slot) => ({ by, slot }));
+    if (pay === 'nothing') return [{ by }];
+    if (usesLeftOf(fighter, pay.pool) < pay.uses) return [];
+    return ['slot' in gain ? { by, slot: gain.slot } : { by }];
+  });
+}
+
+/** Every use an action that trades comes to as the fighter stands. */
+export function tradesOf(fighter: Fighter, action: SmallAction, as: Use['as']): Use[] {
+  return tradesOpen(fighter, action).map((trade) => ({ as, action, trade }));
+}
+
+/** The levels of slot that come back to a fighter by what gives it one it has spent back (see `SlotTrade`). */
+function levelsBack({ used }: Fighter, { back, lowered }: { back: number; lowered?: boolean }): number[] {
+  const spent = Object.entries(used).flatMap(([key, count]) =>
+    key.startsWith('slot:') && count > 0 ? [Number(key.slice('slot:'.length))] : []
+  );
+  const levels = spent.flatMap((level) => (level <= back ? [level] : lowered ? [back] : []));
+  return [...new Set(levels)].sort((a, b) => a - b);
+}
+
+/**
+ * Has a fighter give up what a trade takes for what it gives. A slot it gains is had besides those it has, where none
+ * of that level is spent, till the long rest that gives all of them back.
+ */
+export function makeTrade(battle: Battle, fighter: Fighter, { name }: SmallAction, { by, slot }: TradeMade): Beat[] {
+  const { pay, gain, oncePerTurn } = by;
+  if (oncePerTurn) (fighter.spent.traded ??= []).push(name);
+  if (pay === 'slot') fighter.used[`slot:${slot}`] = (fighter.used[`slot:${slot}`] ?? 0) + 1;
+  else if (pay !== 'nothing') fighter.used[pay.pool] = (fighter.used[pay.pool] ?? 0) + pay.uses;
+  if ('slot' in gain || 'back' in gain) {
+    const level = 'slot' in gain ? gain.slot : (slot ?? gain.back);
+    fighter.used[`slot:${level}`] = (fighter.used[`slot:${level}`] ?? 0) - 1;
+    return [{ is: 'regains', who: fighter.id, name, slot: level }];
+  }
+  if ('senses' in gain) {
+    return [{ is: 'feels', who: fighter.id, name, for: gain.senses, found: kindsAbout(battle, fighter, gain.senses) }];
+  }
+  const uses = gain.uses === 'slotLevel' ? (slot ?? 1) : (gain.uses ?? 1);
+  const count = giveUsesBack(fighter, gain.pool, usesLeftOf(fighter, gain.pool) + uses);
+  return [{ is: 'regains', who: fighter.id, name, pool: gain.pool, count }];
+}
+
+/** Of which of some kinds there is anybody alive on the floor besides those of a fighter's own side. */
+function kindsAbout({ fighters }: Battle, fighter: Fighter, kinds: readonly CreatureType[]): CreatureType[] {
+  const about = new Set(
+    fighters
+      .filter((one) => isUp(one) && homeOf(one) !== homeOf(fighter))
+      .flatMap(({ creature }) => kindsOfCreature(creature))
+  );
+  return kinds.filter((kind) => about.has(kind));
+}
+
+/**
+ * What a trade is worth to a fighter left to itself: one low slot of several for uses of what it has none left of; and
+ * for a slot of a level it has none left of, no more than half of the uses it has left. What it would come to
+ * know of who is about changes nothing it does, and a slot it has spent it has come back once no fight is on.
+ */
+export function worthOfTrade(fighter: Fighter, { by: { pay, gain }, slot = 0 }: TradeMade): number {
+  if ('pool' in gain) {
+    if (usesLeftOf(fighter, gain.pool) > 0) return 0;
+    if (pay === 'nothing') return 1;
+    if (pay !== 'slot') return usesLeftOf(fighter, pay.pool) >= pay.uses * 2 ? 1 : 0;
+    const isSpare = slot <= HIGHEST_GIVEN_UP && slotsOfLevelLeft(fighter, slot) > 1 && slot < highestSlotOf(fighter);
+    return isSpare ? 1 / slot : 0;
+  }
+  if (!('slot' in gain) || pay === 'slot' || pay === 'nothing' || slotsOfLevelLeft(fighter, gain.slot) > 0) return 0;
+  return usesLeftOf(fighter, pay.pool) >= pay.uses * 2 ? gain.slot : 0;
+}
+
+/** The levels a fighter has a slot left of, the lowest first. */
+function levelsLeft(fighter: Fighter): number[] {
+  const all = Array.from({ length: highestSlotOf(fighter) }, (_, at) => at + 1);
+  return all.filter((level) => slotsOfLevelLeft(fighter, level) > 0);
+}

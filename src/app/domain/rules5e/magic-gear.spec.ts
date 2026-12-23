@@ -1,10 +1,14 @@
 import { readFileSync } from 'node:fs';
 
 import { adventurerOf, type AdventurerRole } from '@axe/domain/rules5e/adventurers';
-import type { Battle, Beat, Fighter } from '@axe/domain/rules5e/battle';
-import { blowNamed, type GearBook, IN_PLATE, isKnownAs, WARDED_KINDS } from '@axe/domain/rules5e/gear-kit';
+import { type Battle, type Beat, type Fighter, freshTurn } from '@axe/domain/rules5e/battle';
+import { castAhead, slotsOfLevelLeft } from '@axe/domain/rules5e/blows';
+import { bestAim, temperOf } from '@axe/domain/rules5e/choose';
+import { blowNamed, finesse, type GearBook, IN_PLATE, isKnownAs, WARDED_KINDS } from '@axe/domain/rules5e/gear-kit';
+import { heldThingsOf } from '@axe/domain/rules5e/grips';
 import { doByHand, handUsesOf } from '@axe/domain/rules5e/hand';
 import { saveAgainstDeath } from '@axe/domain/rules5e/harm';
+import { glowsOf, sunOn } from '@axe/domain/rules5e/light-sources';
 import { CALLING_GEMS } from '@axe/domain/rules5e/magic-called';
 import { GEAR } from '@axe/domain/rules5e/magic-gear';
 import { gearOf, gearRefusal, magicItemOf, takenOffFor, withGear } from '@axe/domain/rules5e/magic-items';
@@ -16,7 +20,9 @@ import {
   RULES_EDITIONS,
   type RulesEdition,
 } from '@axe/domain/rules5e/rules-data';
-import type { Draw } from '@axe/domain/rules5e/rules-dice';
+import { diceOf, type Draw } from '@axe/domain/rules5e/rules-dice';
+import { NARROWER, perform, usesOf, WIDER } from '@axe/domain/rules5e/uses';
+import { blowOfItem, heldAs, itemOfBlow } from '@axe/domain/rules5e/weapons';
 import { battleOf, dummy, fighterIn, rolls, rulesNames } from '@axe/testing/rules5e-fights';
 
 const hero = (role: AdventurerRole, level = 3, edition: RulesEdition = '5.2.1'): Creature =>
@@ -55,12 +61,17 @@ function strike(
     { edition }
   );
   const [me, foe] = ['me', 'foe'].map((id) => fighterIn(battle, id));
+  const things = heldThingsOf(me);
+  if (things.length > 0) me.grip = things;
+  castAhead(battle, me, rolls());
   const before = foe.hp;
-  const beats = doByHand(battle, me, { key, targets: ['foe'] }, draw) ?? [];
+  const [sword] = mine.actions?.flatMap(({ name }) => (/\bLongsword$/.test(name) ? [name] : [])) ?? [];
+  const beats = doByHand(battle, me, { key: key || `action/blow/${sword}`, targets: ['foe'] }, draw) ?? [];
   return { battle, me, foe, beats, hurt: before - foe.hp };
 }
 
-const SWORD = 'action/blow/Longsword';
+/** The first longsword somebody has, which is the magic one of those who have that. */
+const SWORD = '';
 const target = (over: Partial<Creature> = {}): Creature => dummy({ hp: 200, ac: 1, ...over });
 
 describe('everything magic there is to wear and to hold', () => {
@@ -105,7 +116,9 @@ describe('everything magic there is to wear and to hold', () => {
         const before = namesOf(wearer);
         const added = namesOf(withGear(wearer, [id], edition)).filter((name) => !before.includes(name));
         expect(
-          added.filter((name) => magicItemOf(name)?.base !== base),
+          added.filter(
+            (name) => !before.includes(heldAs(name)) && magicItemOf(itemOfBlow(name) ?? name)?.base !== base
+          ),
           `${id} on ${wearer.id}`
         ).toEqual([]);
       }
@@ -124,7 +137,8 @@ describe('everything magic there is to wear and to hold', () => {
     expect(found('rare', [hero('fighter', 5)])).not.toContain('wand-of-fireballs');
     expect(found('veryRare', [hero('fighter', 5)])).toContain('sword-of-sharpness/Longsword');
     expect(found('rare', [hero('fighter', 5)])).toContain('sword-of-wounding/Longsword');
-    expect(found('rare', [hero('fighter', 5, '5.1')], '5.1')).not.toContain('sword-of-wounding/Longsword');
+    expect(found('uncommon', [hero('fighter', 5)])).toContain('weapon-of-warning/Longsword');
+    expect(found('uncommon', [hero('fighter', 5, '5.1')], '5.1')).not.toContain('weapon-of-warning/Longsword');
     expect(found('legendary', [hero('fighter', 5)])).not.toContain('holy-avenger/Longsword');
   });
 
@@ -194,7 +208,7 @@ describe('a weapon that does more than strike better', () => {
       strike(hero('fighter', 3, '5.1'), target(), SWORD, rolls([20, 20]), '5.1').hurt + 16
     );
     expect(strike(armed('vicious-weapon', '5.1'), target(), SWORD, rolls([20, 20]), '5.1').hurt).toBe(
-      strike(hero('fighter', 3, '5.1'), target(), SWORD, rolls([20, 20]), '5.1').hurt + 7
+      strike(hero('fighter', 3, '5.1'), target(), SWORD, rolls([20, 20]), '5.1').hurt + 8
     );
     expect(strike(armed('vicious-weapon'), target(), SWORD, rolls([10, 20])).hurt).toBeGreaterThan(plain);
   });
@@ -202,7 +216,7 @@ describe('a weapon that does more than strike better', () => {
   it('feeds whoever strikes with it on a 20, but off the living only', () => {
     const fed = strike(armed('sword-of-life-stealing'), target(), SWORD, rolls([20, 20]));
     expect(fed.me.tempHp).toBe(15);
-    expect(strike(armed('sword-of-life-stealing', '5.1'), target(), SWORD, rolls([20, 20]), '5.1').me.tempHp).toBe(10);
+    expect(strike(armed('sword-of-life-stealing', '5.1'), target(), SWORD, rolls([20, 20]), '5.1').me.tempHp).toBe(12);
     expect(strike(armed('sword-of-life-stealing'), target(), SWORD, rolls([19, 20])).me.tempHp).toBe(0);
     const unliving = strike(armed('sword-of-life-stealing'), target({ type: 'undead' }), SWORD, rolls([20, 20]));
     const critical = strike(hero('fighter'), target({ type: 'undead' }), SWORD, rolls([20, 20])).hurt;
@@ -227,13 +241,28 @@ describe('a weapon that does more than strike better', () => {
     expect(strike(armed('nine-lives-stealer'), undead, SWORD, rolls([20, 20])).foe.dead).toBeFalsy();
   });
 
-  it('gives a blow more to do so many times a day, and a blow more with the bonus action', () => {
-    const staff = withGear({ ...dummy(), id: 'own' }, ['staff-of-striking/Club']);
-    const charged = blowNamed(staff, 'staff-of-striking/Club')!;
-    expect(charged).toMatchObject({ perDay: 3, bonus: 7 });
-    expect(charged.hit!.damage).toEqual([expect.anything(), { dice: '3d6', type: 'force' }]);
+  it('puts one to three charges of a staff into a hit struck with it, each a die of force more', () => {
+    const [club] = dummy().actions as AttackAction[];
+    const holder = { ...dummy(), actions: [{ ...club, name: 'Quarterstaff', weapon: true }] } satisfies Creature;
+    const STAFF = 'staff-of-striking/Quarterstaff';
+    const battle = battleOf([
+      ['me', withGear(holder, [STAFF]), 5, 5],
+      ['foe', dummy({ hp: 200 }), 6, 5],
+    ]);
+    const [me, foe] = ['me', 'foe'].map((id) => fighterIn(battle, id));
+    const added = () => handUsesOf(battle, me).filter(({ name, isReady }) => name === 'staff-of-striking' && isReady);
+    expect(added()).toEqual([]);
+    const struck = { key: `action/blow/${blowOfItem(STAFF)}`, targets: ['foe'] };
+    doByHand(battle, me, struck, rolls([15, 20], [3, 6]));
+    expect(added().length).toBe(3);
+    const before = foe.hp;
+    doByHand(battle, me, { key: added()[2].key }, rolls([6, 6], [5, 6], [4, 6]));
+    expect([before - foe.hp, me.used[STAFF], added()]).toEqual([15, 3, []]);
+  });
+
+  it('gives a blow more with the bonus action', () => {
     const quick = withGear({ ...dummy(), id: 'own' }, ['scimitar-of-speed/Club']);
-    expect(quick.bonus).toEqual([expect.objectContaining({ name: 'scimitar-of-speed/Club', bonus: 6 })]);
+    expect(quick.bonus).toEqual([expect.objectContaining({ name: 'scimitar-of-speed Club', bonus: 6 })]);
   });
 });
 
@@ -241,7 +270,12 @@ describe('what casts out of charges', () => {
   const caster = (worn: string[]): Creature => withGear(hero('wizard', 5), worn);
 
   it('casts as strongly as the thing has it, and takes the charges of the spell cast', () => {
-    const held = strike(caster(['wand-of-binding']), hero('fighter'), 'action/spell/hold-person/0', thenLow());
+    const held = strike(
+      caster(['wand-of-binding']),
+      hero('fighter'),
+      'action/spell/hold-person/0@wand-of-binding',
+      thenLow()
+    );
     expect(held.beats).toEqual(expect.arrayContaining([expect.objectContaining({ is: 'save', dc: 17, made: false })]));
     expect(held.foe.effects).toEqual([expect.objectContaining({ condition: 'paralyzed' })]);
     expect(held.me.used).toEqual({ 'wand-of-binding': 2 });
@@ -256,7 +290,7 @@ describe('what casts out of charges', () => {
     const ready = (): Record<string, boolean> =>
       Object.fromEntries(
         handUsesOf(battle, me)
-          .filter(({ key }) => key.endsWith('/0') && key.includes('/hold-'))
+          .filter(({ key }) => key.endsWith('/0@wand-of-binding'))
           .map(({ key, isReady }) => [key.split('/')[2], isReady])
       );
     expect(ready()).toEqual({ 'hold-person': true, 'hold-monster': true });
@@ -270,7 +304,7 @@ describe('what casts out of charges', () => {
     const rays = strike(
       withGear(hero('fighter'), ['circlet-of-blasting']),
       target(),
-      'action/spell/scorching-ray/0',
+      'action/spell/scorching-ray/0@circlet-of-blasting',
       () => 0.5
     );
     expect(rays.beats.filter((beat) => beat.is === 'attack')).toEqual([
@@ -335,7 +369,7 @@ describe('what wards whoever has it on', () => {
 
   it('has a spell go wide of a shield that guards against them', () => {
     const blaster = withGear(hero('fighter'), ['circlet-of-blasting']);
-    const rays = 'action/spell/scorching-ray/0';
+    const rays = 'action/spell/scorching-ray/0@circlet-of-blasting';
     expect(strike(blaster, hero('fighter'), rays, thenLow(20), '5.2.1', 10).hurt).toBeGreaterThan(0);
     expect(strike(blaster, withGear(hero('fighter'), ['spellguard-shield']), rays, thenLow(20), '5.2.1', 10).hurt).toBe(
       0
@@ -343,14 +377,15 @@ describe('what wards whoever has it on', () => {
   });
 
   it('makes a save of the kind that failed, a few times a day and with the reaction', () => {
-    const blast = (worn: string[], reacted = false) => {
+    const blast = (worn: string[], reacted = false, slowed = false) => {
       const battle = battleOf([
         ['me', withGear(hero('wizard', 5), ['wand-of-fireballs']), 2, 5],
         ['foe', withGear(hero('rogue'), worn), 10, 5],
       ]);
       const foe = fighterIn(battle, 'foe');
       foe.reacted = reacted;
-      const order = { key: 'action/spell/fireball/0', at: 5 * 20 + 10 };
+      if (slowed) foe.effects.push({ name: 'Slow', from: 'me', boon: { noReactions: true } });
+      const order = { key: 'action/spell/fireball/0*1@wand-of-fireballs', at: 5 * 20 + 10 };
       const beats = doByHand(battle, fighterIn(battle, 'me'), order, thenLow()) ?? [];
       return { foe, save: beats.find((beat) => beat.is === 'save') };
     };
@@ -359,10 +394,11 @@ describe('what wards whoever has it on', () => {
     expect(slipped.save).toMatchObject({ made: true });
     expect([slipped.foe.used, slipped.foe.reacted]).toEqual([{ 'ring-of-evasion': 1 }, true]);
     expect(blast(['ring-of-evasion'], true).save).toMatchObject({ made: false });
+    expect(blast(['ring-of-evasion'], false, true).save).toMatchObject({ made: false });
   });
 
   it('takes no dart of force, and is not held fast by a spell', () => {
-    const darts = 'action/spell/magic-missile/0';
+    const darts = 'action/spell/magic-missile/0*1@wand-of-magic-missiles';
     const wand = withGear(hero('fighter'), ['wand-of-magic-missiles']);
     expect(strike(wand, hero('rogue'), darts, () => 0.5).hurt).toBeGreaterThan(0);
     expect(strike(wand, withGear(hero('rogue'), ['brooch-of-shielding']), darts, () => 0.5).hurt).toBe(0);
@@ -370,7 +406,7 @@ describe('what wards whoever has it on', () => {
     const held = strike(
       withGear(hero('wizard', 5), ['wand-of-binding']),
       free,
-      'action/spell/hold-person/0',
+      'action/spell/hold-person/0@wand-of-binding',
       thenLow()
     );
     expect(held.foe.effects).toEqual([]);
@@ -383,8 +419,8 @@ describe('what wards whoever has it on', () => {
       me.hp = 0;
       return saveAgainstDeath(battle, me, rolls([2, 20]));
     };
-    expect(down([], '5.2.1')).toEqual([expect.objectContaining({ is: 'deathSave', face: 2 })]);
-    expect(down(['periapt-of-wound-closure'], '5.2.1')).toEqual([expect.objectContaining({ face: 10 })]);
+    expect(down([], '5.2.1')).toEqual([expect.objectContaining({ is: 'deathSave', made: false })]);
+    expect(down(['periapt-of-wound-closure'], '5.2.1')).toEqual([expect.objectContaining({ made: true, saved: 1 })]);
     expect(down(['periapt-of-wound-closure'], '5.1')).toEqual([{ is: 'steady', who: 'me' }]);
     const rested = (worn: string[]): number => {
       const battle = battleOf([['me', withGear(hero('fighter', 5), worn), 5, 5]]);
@@ -397,14 +433,32 @@ describe('what wards whoever has it on', () => {
     expect(rested(['periapt-of-wound-closure'])).toBeGreaterThan(rested([]));
   });
 
-  it('gives a slot back at a short rest, once a day', () => {
-    const battle = battleOf([['me', withGear(hero('cleric', 5), ['pearl-of-power']), 5, 5]]);
-    const me = fighterIn(battle, 'me');
-    me.used = { 'slot:3': 2, 'slot:1': 1 };
+  it('gives a spent slot of the level chosen back with an action, once till dawn, and none at a rest', () => {
+    const PEARL = 'pearl-of-power';
+    const slotsBack = (
+      edition: RulesEdition,
+      used: Record<string, number>
+    ): [Fighter, Battle, (number | undefined)[]] => {
+      const battle = battleOf([['me', withGear(hero('cleric', 9, edition), [PEARL], edition), 5, 5]], { edition });
+      const me = fighterIn(battle, 'me');
+      me.used = used;
+      const uses = handUsesOf(battle, me).filter(({ name, isReady }) => name === PEARL && isReady);
+      return [me, battle, uses.map(({ slot }) => slot)];
+    };
+    const [me, battle, levels] = slotsBack('5.2.1', { 'slot:4': 1, 'slot:3': 2, 'slot:1': 1 });
+    expect(levels).toEqual([1, 3]);
     restShort(me, () => 0.5);
-    expect(me.used).toMatchObject({ 'slot:3': 1, 'slot:1': 1, 'pearl-of-power': 1 });
-    restShort(me, () => 0.5);
-    expect(me.used['slot:3']).toBe(1);
+    expect(me.used).toMatchObject({ 'slot:3': 2, 'slot:1': 1 });
+    doByHand(battle, me, { key: `action/deed/${PEARL}/3` }, rolls());
+    expect([me.used, me.spent.action]).toEqual([{ 'slot:4': 1, 'slot:3': 1, 'slot:1': 1, [PEARL]: 1 }, true]);
+    me.spent = freshTurn();
+    expect(handUsesOf(battle, me).filter(({ name, isReady }) => name === PEARL && isReady)).toEqual([]);
+    expect(slotsBack('5.2.1', { 'slot:4': 1 })[2]).toEqual([]);
+    const [older, there, lowered] = slotsBack('5.1', { 'slot:4': 1 });
+    expect(lowered).toEqual([3]);
+    const before = slotsOfLevelLeft(older, 3);
+    doByHand(there, older, { key: `action/deed/${PEARL}/3` }, rolls());
+    expect([slotsOfLevelLeft(older, 3), older.used['slot:4']]).toEqual([before + 1, 1]);
   });
 
   it('is made as the armour somebody is known to wear', () => {
@@ -413,11 +467,126 @@ describe('what wards whoever has it on', () => {
     expect(plate.ac).toBe(hero('fighter', 11).ac + 2);
     expect(withGear(hero('fighter', 3), ['dwarven-plate']).ac).toBe(hero('fighter', 3).ac);
     const older = withGear(hero('fighter', 11, '5.1'), ['armour-of-invulnerability'], '5.1');
-    expect(older.resists).toEqual(['nonmagical']);
+    expect([older.resists ?? [], (older.traits ?? []).filter(({ boon }) => boon?.resistsPlain).length]).toEqual([
+      [],
+      1,
+    ]);
     expect(withGear(hero('fighter', 11), ['armour-of-invulnerability']).resists).toEqual([
       'bludgeoning',
       'piercing',
       'slashing',
     ]);
+  });
+});
+
+describe('the sun blade', () => {
+  const SUN = 'sun-blade/Longsword';
+  /** A fight of a fighter with a sun blade, its blade out as the fight begins, and those given about it. */
+  const fight = (edition: RulesEdition, others: Parameters<typeof battleOf>[0] = []): Battle => {
+    const battle = battleOf([['a', withGear(hero('fighter', 5, edition), [SUN], edition), 2, 2], ...others], {
+      edition,
+    });
+    castAhead(battle, fighterIn(battle, 'a'), rolls());
+    battle.turn = 'a';
+    return battle;
+  };
+  const blade = (battle: Battle) => fighterIn(battle, 'a').effects.find((one) => one.name === 'sun-blade');
+  const useOf = (battle: Battle, as: 'action' | 'bonus', way?: string) =>
+    usesOf(battle, fighterIn(battle, 'a'), as).find(
+      (use) => use.cast?.spell.id === 'sun-blade' && use.cast.way === way
+    );
+
+  it.each(RULES_EDITIONS)('is struck with dexterity where that is the better, its blade out alone, %s', (edition) => {
+    const plain = hero('fighter', 5, edition);
+    const nimble = { ...plain, scores: [plain.scores[0], 20, ...plain.scores.slice(2)] };
+    const more = 5 - modifierOf(plain.scores[0]);
+    const base = blowNamed(plain, 'Longsword')!;
+    expect(blowNamed(withGear(nimble, [SUN], edition), blowOfItem(SUN))).toMatchObject({
+      by: 'dex',
+      bonus: base.bonus + 2 + more,
+      plus: (base.plus ?? 0) + more,
+      whileOn: 'sun-blade',
+    });
+    expect(blowNamed(withGear(plain, [SUN], edition), blowOfItem(SUN))).toMatchObject({
+      by: 'str',
+      bonus: base.bonus + 2,
+    });
+    const hurtOf = (creature: Creature) =>
+      diceOf(blowNamed(withGear(creature, [SUN], edition), blowOfItem(SUN))?.hit?.damage?.[0]?.dice ?? '')?.plus;
+    expect(hurtOf(nimble)).toBe((hurtOf(plain) ?? 0) + more);
+  });
+
+  it('leaves a blow struck with dexterity already as it was', () => {
+    const plain = hero('fighter', 5);
+    const nimble = { ...plain, scores: [plain.scores[0], 20, ...plain.scores.slice(2)] };
+    const struck: AttackAction = { ...blowNamed(plain, 'Longsword')!, by: 'dex' };
+    expect(finesse(nimble, struck)).toBe(struck);
+  });
+
+  it.each(RULES_EDITIONS)(
+    'has its blade out as a fight begins, shedding sunlight no darkness of a low level puts out, %s',
+    (edition) => {
+      const battle = fight(edition, [
+        ['foe', dummy({ hp: 200 }), 8, 2],
+        ['far', dummy({ hp: 200 }), 9, 2],
+      ]);
+      expect(blade(battle)?.boon?.sheds).toEqual({ bright: 15, dim: 15, sun: true });
+      expect(glowsOf(battle).map(({ spell, level }) => [spell, level])).toEqual([['sun-blade', undefined]]);
+      expect([sunOn(battle, fighterIn(battle, 'foe'))?.from, sunOn(battle, fighterIn(battle, 'far'))]).toEqual([
+        'a',
+        undefined,
+      ]);
+    }
+  );
+
+  it('is put away and taken out with the bonus action, the sword struck with only while it is out', () => {
+    const battle = fight('5.2.1', [['foe', dummy({ hp: 200 }), 3, 2]]);
+    const a = fighterIn(battle, 'a');
+    const swords = () => usesOf(battle, a, 'action').filter((use) => use.action.name === blowOfItem(SUN));
+    expect(swords()).toHaveLength(1);
+    expect(bestAim(battle, a, useOf(battle, 'bonus')!, temperOf(a)).worth).toBe(0);
+    const away = perform(battle, a, useOf(battle, 'bonus')!, {}, rolls());
+    expect(away).toContainEqual({ is: 'fade', who: 'a', spell: 'sun-blade' });
+    expect([blade(battle), swords(), glowsOf(battle)]).toEqual([undefined, [], []]);
+    a.spent = { ...a.spent, bonus: false };
+    expect(bestAim(battle, a, useOf(battle, 'bonus')!, temperOf(a)).worth).toBeGreaterThan(0);
+    perform(battle, a, useOf(battle, 'bonus')!, {}, rolls());
+    expect([blade(battle)?.boon?.sheds, swords()]).toMatchObject([{ bright: 15, dim: 15 }, [{}]]);
+  });
+
+  it('is taken out without ending what ends as its bearer casts a spell', () => {
+    const battle = fight('5.2.1', [['foe', dummy({ hp: 200 }), 3, 2]]);
+    const a = fighterIn(battle, 'a');
+    const unseen = { name: 'invisibility', from: 'a', boon: battle.spellOf('invisibility')?.gives };
+    const warded = { name: 'sanctuary', from: 'a', boon: battle.spellOf('sanctuary')?.gives };
+    perform(battle, a, useOf(battle, 'bonus')!, {}, rolls());
+    a.effects.push(unseen, warded);
+    a.spent = { ...a.spent, bonus: false };
+    perform(battle, a, useOf(battle, 'bonus')!, {}, rolls());
+    expect(a.effects.filter((one) => one === unseen || one === warded)).toEqual([unseen, warded]);
+  });
+
+  it('has its light made wider or narrower by five feet with an action, from ten feet to thirty', () => {
+    const battle = fight('5.1', [['foe', dummy({ hp: 200 }), 9, 2]]);
+    const a = fighterIn(battle, 'a');
+    const ways = () => {
+      a.spent = { ...a.spent, action: false };
+      return usesOf(battle, a, 'action').flatMap((use) => (use.action.kind === 'resize' ? [use.cast?.way] : []));
+    };
+    const resize = (way: string, feet: number): void => {
+      a.spent = { ...a.spent, action: false };
+      const beats = perform(battle, a, useOf(battle, 'action', way)!, {}, rolls());
+      expect(beats).toEqual([{ is: 'resize', who: 'a', spell: 'sun-blade', feet }]);
+    };
+    expect([ways(), sunOn(battle, fighterIn(battle, 'foe'))]).toEqual([[WIDER, NARROWER], undefined]);
+    expect(bestAim(battle, a, useOf(battle, 'action', WIDER)!, temperOf(a)).worth).toBe(0);
+    resize(WIDER, 20);
+    expect([blade(battle)?.boon?.sheds, a.spent.action]).toEqual([{ bright: 20, dim: 20, sun: true }, true]);
+    expect(sunOn(battle, fighterIn(battle, 'foe'))?.from).toBe('a');
+    resize(WIDER, 25);
+    resize(WIDER, 30);
+    expect([blade(battle)?.boon?.sheds, ways()]).toEqual([{ bright: 30, dim: 30, sun: true }, [NARROWER]]);
+    for (const feet of [25, 20, 15, 10]) resize(NARROWER, feet);
+    expect([blade(battle)?.boon?.sheds, ways()]).toEqual([{ bright: 10, dim: 10, sun: true }, [WIDER]]);
   });
 });

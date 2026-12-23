@@ -1,7 +1,7 @@
+import { wearsAnyones } from '@axe/domain/rules5e/device-lore';
 import {
   abilityOfSkill,
   ARMOURED,
-  blowNamed,
   castsOfOwn,
   DRAGON_KINDS,
   type GearBook,
@@ -19,15 +19,18 @@ import {
   SHIELD_TRAINED,
   SOFT_FOOTED,
   withAction,
-  withBlow,
+  withArm,
+  withBoon,
   withResists,
   withScore,
   withTag,
   withTrait,
 } from '@axe/domain/rules5e/gear-kit';
+import type { HouseName } from '@axe/domain/rules5e/house-names';
+import { mayTakeUp } from '@axe/domain/rules5e/magic-arms';
 import { CALLING_GEAR } from '@axe/domain/rules5e/magic-called';
 import { CHARGED_GEAR } from '@axe/domain/rules5e/magic-charged';
-import { bowsHarder, MAGIC_WEAPONS } from '@axe/domain/rules5e/magic-weapons';
+import { bowsHarder, isWithBow, MAGIC_WEAPONS } from '@axe/domain/rules5e/magic-weapons';
 import {
   type Ability,
   type AttackAction,
@@ -37,12 +40,21 @@ import {
   modifierOf,
   RULES_EDITIONS,
   type RulesEdition,
+  STEEL,
 } from '@axe/domain/rules5e/rules-data';
 
 const BOTH = RULES_EDITIONS;
 const NEWER: readonly RulesEdition[] = ['5.2.1'];
 const OLDER: readonly RulesEdition[] = ['5.1'];
-const STEEL: readonly DamageKind[] = ['bludgeoning', 'piercing', 'slashing'];
+
+/** How far off a robe of eyes sees in the dark and past what hides things, in feet. */
+const SEEN_BY_EYES = 120;
+
+/** How many rounds the armour that takes its wearer onto the ethereal plane does so for, by the older rules and the newer. */
+const TEN_MINUTES = 100;
+/** How many feet farther horseshoes of speed let what wears them go in a turn. */
+const SHOD = 30;
+const EIGHT_HOURS = 4800;
 
 /** The scores the belts of the giants give, by the giant, with how hard each is to come by. */
 const GIANT_BELTS = {
@@ -63,6 +75,14 @@ const SCORE_STONES: Readonly<Record<string, Ability>> = {
   leadership: 'cha',
   strength: 'str',
 };
+
+/** Whether somebody casts spells of its own, or is attuned to what is meant for those who do. */
+const byCaster: GearBook['suits'] = (creature, _, edition) => wearsAnyones(creature, edition) || isCaster(creature);
+
+/** Whether somebody is a sorcerer, a warlock or a wizard, or is attuned to what is meant for them. */
+const byArcane: GearBook['suits'] = (creature, _, edition) =>
+  wearsAnyones(creature, edition) ||
+  (isOwn(creature) ? isCaster(creature) : ['wizard', 'sorcerer', 'warlock'].includes(creature.id));
 
 function titled(word: string): string {
   return word.charAt(0).toUpperCase() + word.slice(1);
@@ -85,9 +105,9 @@ function dwarven(creature: Creature, name: string): Creature {
     : withTrait(seeing, name, 'dwarvenResilience');
 }
 
-/** One who is first to act more often, and notices more without looking. */
+/** One who is first to act more often, and notices everything the better. */
 function alert(creature: Creature, name: string): Creature {
-  const keen = { ...creature, passivePerception: creature.passivePerception + 5 };
+  const keen = withBoon(creature, name, { noticesWell: true });
   return keen.traits?.some(({ does }) => does === 'quickToAct') ? keen : withTrait(keen, name, 'quickToAct');
 }
 
@@ -196,7 +216,26 @@ export const WORN_GEAR: Readonly<Record<string, GearBook>> = {
     attuned: BOTH,
     suits: (creature) => isTagged(creature, IN_PLATE),
     does: (creature, _, __, edition) =>
-      edition === '5.1' ? withResists(creature, 'nonmagical') : withResists(creature, ...STEEL),
+      edition === '5.1'
+        ? withBoon(creature, 'armour-of-invulnerability', { resistsPlain: true })
+        : withResists(creature, ...STEEL),
+  },
+  'plate-armour-of-etherealness': {
+    name: 'Plate Armor of Etherealness',
+    rarity: ['legendary'],
+    holds: { most: 1, back: 'dawn' },
+    where: 'armour',
+    attuned: BOTH,
+    suits: (creature) => isTagged(creature, IN_PLATE),
+    does: (creature, _, __, edition) =>
+      withAction(creature, {
+        kind: 'gives',
+        name: 'plate-armour-of-etherealness',
+        text: '',
+        on: 'self',
+        gives: { ethereal: { shunted: true }, shed: 'back-to-the-ground' satisfies HouseName },
+        lasts: edition === '5.1' ? TEN_MINUTES : EIGHT_HOURS,
+      }),
   },
   'dragon-scale-mail': {
     name: 'Dragon Scale Mail',
@@ -290,7 +329,7 @@ export const WORN_GEAR: Readonly<Record<string, GearBook>> = {
     rarity: ['uncommon'],
     where: 'arms',
     attuned: BOTH,
-    suits: (creature) => BOWS.some((bow) => blowNamed(creature, bow) !== undefined),
+    suits: ({ actions }) => actions?.some((one) => one.kind === 'attack' && isWithBow(one)) === true,
     does: bowsHarder,
   },
   'cloak-of-protection': {
@@ -353,10 +392,11 @@ export const WORN_GEAR: Readonly<Record<string, GearBook>> = {
   'ring-of-evasion': {
     name: 'Ring of Evasion',
     rarity: ['rare'],
+    holds: { most: 3, back: 'dawn', dice: '1d3', charges: true },
     where: 'ring',
     attuned: BOTH,
     suits: () => true,
-    does: (creature) => withTrait(creature, 'ring-of-evasion', 'savesAnyway', { save: 'dex', perDay: 3 }),
+    does: (creature) => withTrait(creature, 'ring-of-evasion', 'savesAnyway', { save: 'dex' }),
   },
   'ring-of-free-action': {
     name: 'Ring of Free Action',
@@ -364,7 +404,7 @@ export const WORN_GEAR: Readonly<Record<string, GearBook>> = {
     where: 'ring',
     attuned: BOTH,
     suits: () => true,
-    does: (creature) => withTrait(creature, 'ring-of-free-action', 'freeAction'),
+    does: (creature) => withBoon(creature, 'ring-of-free-action', { unbound: 'magic' }),
   },
   'ring-of-spell-turning': {
     name: 'Ring of Spell Turning',
@@ -472,12 +512,49 @@ export const WORN_GEAR: Readonly<Record<string, GearBook>> = {
       };
     },
   },
+  'robe-of-eyes': {
+    name: 'Robe of Eyes',
+    rarity: ['rare'],
+    where: 'body',
+    attuned: BOTH,
+    suits: () => true,
+    does: (creature, _, __, edition) => {
+      const { darkvision = 0, truesight = 0 } = creature.senses ?? {};
+      const senses = {
+        ...creature.senses,
+        darkvision: Math.max(SEEN_BY_EYES, darkvision),
+        ...(edition === '5.1' ? {} : { truesight: Math.max(SEEN_BY_EYES, truesight) }),
+      };
+      return withBoon({ ...creature, senses }, 'robe-of-eyes', {
+        noticesWell: ['sight'],
+        ...(edition === '5.1' ? { seesInvisible: SEEN_BY_EYES, seesEthereal: SEEN_BY_EYES, stares: true } : {}),
+        dazzledBy: { light: 11, daylight: 15 },
+      });
+    },
+  },
   'boots-of-elvenkind': {
     name: 'Boots of Elvenkind',
     rarity: ['uncommon'],
     where: 'feet',
     suits: () => true,
     does: (creature) => withTag(creature, SOFT_FOOTED),
+  },
+  'horseshoes-of-speed': {
+    name: 'Horseshoes of Speed',
+    rarity: ['rare'],
+    where: 'hooves',
+    suits: () => true,
+    does: (creature, _, __, edition) =>
+      edition === '5.1'
+        ? { ...creature, speed: { ...creature.speed, walk: creature.speed.walk + SHOD } }
+        : withBoon(creature, 'horseshoes-of-speed', { speed: SHOD }),
+  },
+  'horseshoes-of-a-zephyr': {
+    name: 'Horseshoes of a Zephyr',
+    rarity: ['veryRare'],
+    where: 'hooves',
+    suits: () => true,
+    does: (creature) => withBoon(creature, 'horseshoes-of-a-zephyr', { floats: true, trackless: true, hoursADay: 12 }),
   },
   'boots-of-the-winterlands': {
     name: 'Boots of the Winterlands',
@@ -492,8 +569,8 @@ export const WORN_GEAR: Readonly<Record<string, GearBook>> = {
     rarity: ['legendary'],
     where: 'body',
     attuned: BOTH,
-    suits: (creature) =>
-      isOwn(creature) ? isCaster(creature) : ['wizard', 'sorcerer', 'warlock'].includes(creature.id),
+    suits: byArcane,
+    attunes: byArcane,
     does: (creature) => {
       const robed = isSpellProof(creature) ? creature : spellProof(creature, 'robe-of-the-archmagi');
       const base = 15 + modifierOf(robed.scores[1]);
@@ -515,6 +592,7 @@ export const WORN_GEAR: Readonly<Record<string, GearBook>> = {
     where: 'hand',
     attuned: BOTH,
     suits: (creature) => castsOfOwn(creature).some(({ bonus }) => bonus !== undefined),
+    attunes: byCaster,
     does: (creature, plus) => warMage(creature, plus, false),
   },
   'stone-of-good-luck': {
@@ -528,6 +606,7 @@ export const WORN_GEAR: Readonly<Record<string, GearBook>> = {
       initiative: creature.initiative + 1,
       passivePerception: creature.passivePerception + 1,
       saves: creature.saves.map((save) => save + 1),
+      everySave: (creature.everySave ?? 0) + 1,
       skills: Object.fromEntries(Object.entries(creature.skills ?? {}).map(([skill, bonus]) => [skill, bonus + 1])),
     }),
   },
@@ -537,7 +616,15 @@ export const WORN_GEAR: Readonly<Record<string, GearBook>> = {
     where: 'bag',
     attuned: BOTH,
     suits: (creature) => castsOfOwn(creature).some(({ slots }) => slots !== undefined),
-    does: (creature) => withTrait(creature, 'pearl-of-power', 'slotBack', { perDay: 1 }),
+    attunes: byCaster,
+    holds: { most: 1, back: 'dawn' },
+    does: (creature, _, __, edition) =>
+      withAction(creature, {
+        kind: 'trade',
+        name: 'pearl-of-power',
+        text: '',
+        trades: [{ pay: 'nothing', gain: { back: 3, lowered: edition === '5.1' } }],
+      }),
   },
   ...Object.fromEntries(
     Object.entries(SCORE_STONES).map(([stone, ability]): [string, GearBook] => [
@@ -560,6 +647,17 @@ export const WORN_GEAR: Readonly<Record<string, GearBook>> = {
     suits: () => true,
     does: (creature) => ({ ...creature, ac: creature.ac + 1 }),
   },
+  'ioun-stone-of-awareness': {
+    name: 'Ioun Stone of Awareness',
+    rarity: ['rare'],
+    where: 'bag',
+    attuned: BOTH,
+    suits: () => true,
+    does: (creature, _, __, edition) =>
+      edition === '5.1'
+        ? withBoon(creature, 'ioun-stone-of-awareness', { unsurprised: true })
+        : alert(creature, 'ioun-stone-of-awareness'),
+  },
   'ioun-stone-of-mastery': {
     name: 'Ioun Stone of Mastery',
     rarity: ['legendary'],
@@ -570,7 +668,6 @@ export const WORN_GEAR: Readonly<Record<string, GearBook>> = {
   },
 };
 
-const BOWS = ['Longbow', 'Shortbow'] as const;
 const ABILITY_AT: Readonly<Record<Ability, number>> = { str: 0, dex: 1, con: 2, int: 3, wis: 4, cha: 5 };
 
 function hasBlowBy({ actions, bonus }: Creature, ability: Ability): boolean {
@@ -607,8 +704,8 @@ const PLAIN_WEAPON: GearBook = {
   rarity: ['uncommon', 'rare', 'veryRare'],
   of: 'blow',
   where: 'weapon',
-  suits: (creature, of) => blowNamed(creature, of) !== undefined,
-  does: (creature, plus, of) => withBlow(creature, of, (blow) => sharpened(blow, plus)),
+  suits: (creature, of, edition) => mayTakeUp(creature, of, edition),
+  does: (creature, plus, _, __, called) => withArm(creature, called, (blow) => sharpened(blow, plus)),
 };
 
 /** Everything to wear and to hold that the books have and the rules here do something for. */

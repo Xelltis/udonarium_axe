@@ -1,64 +1,101 @@
 import {
   CHA,
   CON,
+  DEX,
+  type Feature,
   has,
   INT,
   type Made,
   type Numbers,
   type RoleSheet,
-  SAP,
-  SLOW,
   stepsAt,
   STR,
   until,
-  weapon,
   WIS,
 } from '@axe/domain/rules5e/adventurer-kit';
-import { ARMOURED, IN_CHAIN, IN_PLATE, SHIELD_TRAINED } from '@axe/domain/rules5e/gear-kit';
-import { EXTRA_ATTACK_TEXT, FIGHTS_GUARDED, SAVAGE } from '@axe/domain/rules5e/roles/shared-features';
+import type { CreatureType } from '@axe/domain/rules5e/creature-types';
+import { castOfFeature, CLEANSING_TOUCH, holyNimbusOf } from '@axe/domain/rules5e/feature-spells';
+import { armsChoices } from '@axe/domain/rules5e/kits';
+import { skillsOf } from '@axe/domain/rules5e/proficiencies';
+import { armsOf, styleChoice, STYLES, stylesOf, styleTraits } from '@axe/domain/rules5e/roles/fighting-styles';
+import { EXTRA_ATTACK_TEXT, MASTERS_WEAPONS, TURNED, turnedText } from '@axe/domain/rules5e/roles/shared-features';
 import { castingOf } from '@axe/domain/rules5e/roles/spells-action';
-import type { CreatureAction, SaveAction, SmallAction } from '@axe/domain/rules5e/rules-data';
-import { CLANKING } from '@axe/domain/rules5e/rules-data';
+import type { CreatureAction, RulesEdition, SaveAction, SmallAction } from '@axe/domain/rules5e/rules-data';
 
 const CHANNEL = 'Channel Divinity';
-const SENSE = (how: string) =>
-  has(
-    'Divine Sense',
-    `${how} it knows where celestials, fiends and undead within 60 feet are, and what is consecrated or desecrated. Ruled by hand.`
-  );
-const AURA = 'It and its friends within 10 feet add its charisma modifier to their saving throws while it can act.';
-const AURA_WIDE =
-  'It and its friends within 30 feet add its charisma modifier to their saving throws while it can act.';
-const DEVOTION = (feet: number) =>
-  `It and its friends within ${feet} feet cannot be charmed while it can act. Ruled by hand.`;
-const COURAGE = (feet: number) =>
-  `It and its friends within ${feet} feet cannot be frightened while it can act. Ruled by hand.`;
-const NIMBUS = has(
-  'Holy Nimbus',
-  'Once between two long rests it can shine for a minute: foes that start their turn in its light take radiant damage, and it has advantage on saving throws against the spells of fiends and undead. Ruled by hand.',
-  undefined,
-  20
-);
-const STRIKES = { hit: { damage: [{ dice: '1d8', type: 'radiant' as const }] } };
-const BREATH = has(
-  'Draconic Ancestry',
-  'Of the red dragons: its breath is fire, and it has resistance to fire damage.'
-);
 
-/** The auras of a paladin, which reach further from the eighteenth level. */
-function auras(names: readonly [courage: string, devotion: string]): ReturnType<typeof has>[] {
-  const [courage, devotion] = names;
-  const protects = (text: string, size: number, from: number) =>
-    has('Aura of Protection', text, 'auraOfProtection', from, { area: { shape: 'emanation', size } });
+/** What the points drawn on the store of Lay on Hands are counted under. */
+export const LAY_ON_HANDS_POOL = 'Lay on Hands pool';
+
+/** The conditions Lay on Hands also ends from the fourteenth level, by the newer book's Restoring Touch. */
+const RESTORED = ['blinded', 'charmed', 'deafened', 'frightened', 'paralyzed', 'stunned'] as const;
+const SENSE: Record<RulesEdition, string> = {
+  '5.2.1':
+    'As a bonus action, with a use of Channel Divinity, it knows for 10 minutes or until it is incapacitated where celestials, fiends and undead within 60 feet are and which of the three each is, and what there is consecrated or desecrated.',
+  '5.1':
+    'As an action, 1 + its charisma modifier times between two long rests, it knows until the end of its next turn where celestials, fiends and undead within 60 feet that are not behind total cover are and which of the three each is, and what there is consecrated or desecrated.',
+};
+/** How long the auras of a paladin last by an edition. */
+const LASTS_WHILE: Record<RulesEdition, string> = { '5.2.1': 'while it can act', '5.1': 'while it is conscious' };
+/** The damage the holy nimbus of the older rules deals, and the level of the slot that gives back that of the newer. */
+const NIMBUS_HURTS = 10;
+const NIMBUS_SLOT = 5;
+/** Whom a paladin senses, and how far off. */
+const SENSED: CreatureType[] = ['celestial', 'fiend', 'undead'];
+const SENSED_FEET = 60;
+const STRIKES = { hit: { damage: [{ dice: '1d8', type: 'radiant' as const }] } };
+const STRIKES_A_CREATURE = { hit: { damage: [{ dice: '1d8', type: 'radiant' as const, creature: true }] } };
+/** The choice of the dragons a dragonborn comes of. */
+
+/**
+ * The auras of a paladin, which reach further from the eighteenth level. The newer edition has them last while the
+ * paladin is not incapacitated, and the older one while it is conscious.
+ */
+function auras(edition: RulesEdition): Feature[] {
+  const lasts = LASTS_WHILE[edition];
+  const protects = (feet: number, from: number) =>
+    has(
+      'Aura of Protection',
+      `It and its friends within ${feet} feet add its charisma modifier to their saving throws ${lasts}.`,
+      'auraOfProtection',
+      from,
+      { area: { shape: 'emanation', size: feet } }
+    );
+  const wards = (name: string, condition: 'charmed' | 'frightened', feet: number, from: number) =>
+    has(name, `It and its friends within ${feet} feet cannot be ${condition} ${lasts}.`, undefined, from, {
+      boon: { proofAgainst: [condition], suspends: true },
+      lends: { feet },
+      counts: edition === '5.1' ? 'conscious' : 'able',
+    });
   return [
-    until(protects(AURA, 10, 6), 17),
-    protects(AURA_WIDE, 30, 18),
-    until(has(devotion, DEVOTION(10), undefined, 7), 17),
-    has(devotion, DEVOTION(30), undefined, 18),
-    until(has(courage, COURAGE(10), undefined, 10), 17),
-    has(courage, COURAGE(30), undefined, 18),
+    until(protects(10, 6), 17),
+    protects(30, 18),
+    until(wards('Aura of Devotion', 'charmed', 10, 7), 17),
+    wards('Aura of Devotion', 'charmed', 30, 18),
+    until(wards('Aura of Courage', 'frightened', 10, 10), 17),
+    wards('Aura of Courage', 'frightened', 30, 18),
   ];
 }
+
+/** The half cover those in the aura of a paladin have for its divine smite, as far as that aura reaches. */
+function smiteGuards(feet: number, from: number): Feature {
+  return has(
+    'Smite of Protection',
+    'When it casts Divine Smite, it and its friends in its aura have half cover until the start of its next turn.',
+    undefined,
+    from,
+    {
+      onCast: {
+        by: 'spell',
+        spell: 'divine-smite',
+        gives: { cover: 2, lends: { feet }, whileUp: true, until: 'sourceStart' },
+      },
+    }
+  );
+}
+
+/** The kinds of creature Protection from Evil and Good wards from. */
+const WARDED: readonly CreatureType[] = ['aberration', 'celestial', 'elemental', 'fey', 'fiend', 'undead'];
 
 /** The spells of the oath of devotion, always ready from a level on. */
 const OATH: readonly (readonly [spell: string, from: number])[] = [
@@ -93,88 +130,81 @@ export const PALADIN: RoleSheet = {
   main: [STR, CHA, CON, WIS],
   born: {
     '5.2.1': {
-      origin: 'Dragonborn Soldier',
-      scores: [17, 10, 14, 8, 12, 14],
-      grows: [1, 0, 0, 0, 0, 1],
-      shape: { senses: { darkvision: 60 }, resists: ['fire'] },
+      people: 'dragonborn',
+      past: 'soldier',
+      spread: [STR, CHA, CON, WIS, DEX, INT],
     },
     '5.1': {
-      origin: 'Dragonborn',
-      scores: [17, 10, 13, 8, 12, 15],
-      grows: [1, 0, 0, 0, 0, 1],
-      shape: { resists: ['fire'] },
+      people: 'dragonborn',
+      past: 'own',
+      spread: [STR, CHA, CON, WIS, DEX, INT],
+      firsts: { 'past-skills': ['athletics', 'religion'] },
     },
   },
+  choices: [
+    styleChoice(2, '5.2.1', [...STYLES['5.2.1'], 'blessed-warrior']),
+    styleChoice(2, '5.1', ['defense', 'dueling', 'great-weapon', 'protection']),
+    ...armsChoices('Paladin'),
+  ],
   features: {
     '5.2.1': [
-      BREATH,
-      has(
-        'Draconic Flight',
-        'Once between two long rests, as a bonus action, it grows wings and flies at its speed for 10 minutes.',
-        undefined,
-        5
-      ),
-      SAVAGE,
-      has(
-        'Weapon Mastery',
-        'One hit with its longsword has disadvantage on its next attack before the start of the next turn of the paladin. One hit with its javelin is 10 feet slower for as long.'
-      ),
-      { ...FIGHTS_GUARDED, from: 2 },
+      MASTERS_WEAPONS,
       has(
         "Paladin's Smite",
         'It always has Divine Smite ready, and casts it once between two long rests without a slot.',
         undefined,
         2
       ),
-      { ...SENSE('For 10 minutes, with a use of Channel Divinity,'), from: 3 },
+      has('Divine Sense', SENSE['5.2.1'], undefined, 3),
       has(
         'Faithful Steed',
         'It always has Find Steed ready, and casts it once between two long rests without a slot.',
         undefined,
         5
       ),
-      ...auras(['Aura of Courage', 'Aura of Devotion']),
-      has('Radiant Strikes', 'Its melee attacks deal 1d8 radiant damage more.', 'everyBlow', 11, STRIKES),
+      ...auras('5.2.1'),
+      has(
+        'Radiant Strikes',
+        'Its hits with a melee weapon, thrown ones too, or an unarmed strike deal 1d8 radiant damage more.',
+        'everyBlow',
+        11,
+        STRIKES
+      ),
       has(
         'Restoring Touch',
-        'With Lay on Hands it can also end being blinded, charmed, deafened, frightened, paralyzed or stunned, for 5 hit points of its pool each. Ruled by hand.',
+        'With Lay on Hands it can also end being blinded, charmed, deafened, frightened, paralyzed or stunned, for 5 hit points of its pool each.',
         undefined,
         14
       ),
-      has(
-        'Smite of Protection',
-        'When it casts Divine Smite, it and its friends in its aura have half cover until the start of its next turn. Ruled by hand.',
-        undefined,
-        15
-      ),
-      NIMBUS,
+      until(smiteGuards(10, 15), 17),
+      smiteGuards(30, 18),
     ],
     '5.1': [
-      BREATH,
-      SENSE('As an action, until the end of its next turn,'),
-      { ...FIGHTS_GUARDED, from: 2 },
+      has('Divine Sense', SENSE['5.1']),
       has(
         'Divine Smite',
-        'As a bonus action it readies a smite with a spell slot: the next melee attack it hits with deals 2d8 radiant damage more, 1d8 more for each level of the slot above the first, and 1d8 more to a fiend or an undead.',
+        'When it hits a creature with a melee weapon attack it can spend a spell slot: 2d8 radiant damage more, 1d8 more for each level of the slot above the first, up to 5d8, and 1d8 more to a fiend or an undead.',
         undefined,
         2
       ),
-      has('Divine Health', 'Immune to disease. Ruled by hand.', undefined, 3),
-      ...auras(['Aura of Courage', 'Aura of Devotion']),
-      has('Improved Divine Smite', 'Its melee attacks deal 1d8 radiant damage more.', 'everyBlow', 11, STRIKES),
+      has('Divine Health', 'Immune to disease.', 'noDisease', 3),
+      ...auras('5.1'),
+      has(
+        'Improved Divine Smite',
+        'A creature it hits with a melee weapon, thrown or not, takes 1d8 radiant damage more.',
+        'everyBlow',
+        11,
+        STRIKES_A_CREATURE
+      ),
       has(
         'Cleansing Touch',
-        'As an action it ends one spell on itself or on a willing creature it touches, as often between two long rests as its charisma modifier. Ruled by hand.',
+        'As an action it ends one spell on itself or on a willing creature it touches, as often between two long rests as its charisma modifier, and at least once.',
         undefined,
         14
       ),
-      has(
-        'Purity of Spirit',
-        'It is always under the effects of Protection from Evil and Good. Ruled by hand.',
-        undefined,
-        15
-      ),
-      NIMBUS,
+      has('Purity of Spirit', 'It is always under the effects of Protection from Evil and Good.', undefined, 15, {
+        boon: { wardedFrom: [...WARDED] },
+      }),
     ],
   },
   casting: {
@@ -187,6 +217,10 @@ export const PALADIN: RoleSheet = {
       ...(edition === '5.2.1' && level >= 2 ? [{ spell: 'divine-smite', level: 0, isExtra: true, isFree: true }] : []),
       ...(edition === '5.2.1' && level >= 5 ? [{ spell: 'find-steed', level: 0, isExtra: true, isFree: true }] : []),
     ],
+    extraAt: (edition, picks) =>
+      stylesOf({ picks, edition }).includes('blessed-warrior')
+        ? { 2: { sort: 'style-cantrip', count: 2, lists: ['cleric'], isCantrip: true, isTraded: true } }
+        : undefined,
   },
   make: paladin,
 };
@@ -194,29 +228,27 @@ export const PALADIN: RoleSheet = {
 function paladin(numbers: Numbers): Made {
   const { level, edition, mod, skill, slots } = numbers;
   const newer = edition === '5.2.1';
-  const strong = { mod: mod[STR], skill, by: 'str' as const };
-  const longsword = weapon('Longsword', ['1d8', 'slashing'], strong, { reach: 5 }, newer ? { effect: SAP } : {});
-  const javelin = weapon(
-    'Javelin',
-    ['1d6', 'piercing'],
-    strong,
-    { reach: 5, range: [30, 120] },
-    newer ? { effect: SLOW } : {}
-  );
+  const times = level >= 5 ? 2 : 1;
+  const arms = armsOf(numbers, 'Paladin', { times });
   const twice: CreatureAction = {
     kind: 'multi',
     name: 'Extra Attack',
     text: EXTRA_ATTACK_TEXT,
-    steps: [{ times: 2, of: [longsword.name, javelin.name] }],
+    steps: [{ times: 2, of: arms.blows.map(({ name }) => name) }],
+    attackAction: true,
   };
   const hands: SmallAction = {
     kind: 'heal',
     name: 'Lay on Hands',
     text: newer
-      ? 'As a bonus action it restores 5 hit points by its touch, out of a pool of five times its level.'
-      : 'As an action it restores 5 hit points by its touch, out of a pool of five times its level.',
-    dice: '5',
-    perDay: level,
+      ? 'As a bonus action it heals by its touch as many hit points as it chooses out of a pool of five times its level, and for 5 of them ends being poisoned.'
+      : 'As an action it heals by its touch as many hit points as it chooses out of a pool of five times its level, and for 5 of them each cures a disease or neutralizes a poison. It does nothing to undead or constructs.',
+    perDay: 5 * level,
+    pool: LAY_ON_HANDS_POOL,
+    pooled: newer
+      ? { cures: level >= 14 ? ['poisoned', ...RESTORED] : ['poisoned'], cost: 5 }
+      : { cures: ['disease', 'poisoned'], cost: 5, each: true },
+    ...(newer ? {} : { spares: ['undead', 'construct'] }),
   };
   const store = {
     pool: CHANNEL,
@@ -228,88 +260,95 @@ function paladin(numbers: Numbers): Made {
     kind: 'gives',
     name: 'Sacred Weapon',
     text: newer
-      ? 'As it attacks it channels divinity into its weapon: for 10 minutes it adds its charisma modifier to its attack rolls.'
-      : 'As an action it channels divinity into its weapon: for a minute it adds its charisma modifier to its attack rolls.',
+      ? 'As it takes the Attack action it channels divinity into a melee weapon it holds: for 10 minutes, or until it no longer carries it, it adds its charisma modifier to its attack rolls with it, each hit deals its normal kind of damage or radiant as it likes, and the weapon sheds bright light for 20 feet and dim light for 20 more.'
+      : 'As an action it channels divinity into a weapon it holds: for a minute, or until it no longer carries it or falls unconscious, it adds its charisma modifier to its attack rolls with it, the weapon is magical, and it sheds bright light for 20 feet and dim light for 20 more.',
+    on: 'self',
     lasts: newer ? 100 : 10,
-    gives: { toHit: Math.max(1, mod[CHA]) },
-    ...(newer ? { free: true } : {}),
+    imbues: { toHit: Math.max(1, mod[CHA]), ...(newer ? { melee: true, or: 'radiant' as const } : { magical: true }) },
+    gives: { sheds: { bright: 20, dim: 20 }, ...(newer ? {} : { whileAwake: true }) },
+    ...(newer ? { free: true, during: 'attackAction' } : {}),
     ...store,
   };
+  const dims: SmallAction = {
+    kind: 'ends',
+    name: 'End Sacred Weapon',
+    text: 'It ends its Sacred Weapon, which takes no action.',
+    ends: [sacred.name],
+    free: true,
+  };
+  const sense: SmallAction = {
+    kind: 'gives',
+    name: 'Divine Sense',
+    text: SENSE[edition],
+    on: 'self',
+    ...(newer
+      ? { lasts: 100, gives: { knows: { kinds: SENSED, feet: SENSED_FEET, through: true }, whileUp: true }, ...store }
+      : {
+          gives: { knows: { kinds: SENSED, feet: SENSED_FEET }, until: 'sourceEnd' },
+          perDay: 1 + Math.max(0, mod[CHA]),
+        }),
+  };
+  const cleanses = castOfFeature('Cleansing Touch', CLEANSING_TOUCH, { perDay: Math.max(1, mod[CHA]) });
   const turn: SaveAction = newer
     ? {
         kind: 'save',
         name: 'Abjure Foes',
-        text: 'It channels divinity at as many creatures within 60 feet as its charisma modifier: those that fail a wisdom saving throw are frightened for a minute, or until they are hurt.',
+        text: 'It channels divinity at as many creatures it can see within 60 feet as its charisma modifier: those that fail a wisdom saving throw are frightened for a minute, or until they are hurt, and while so can only move, take an action or take a bonus action on each of their turns.',
         save: 'wis',
         dc,
         range: 60,
+        sighted: true,
         targets: Math.max(1, mod[CHA]),
-        fail: { conditions: [{ is: 'frightened', until: 'hurt' }] },
+        fail: { conditions: [{ is: 'frightened', until: 'hurt', oneOf: 'moveActionOrBonus' }] },
+        byMagic: true,
+        magic: true,
         ...store,
       }
     : {
         kind: 'save',
         name: 'Turn the Unholy',
-        text: 'Fiends and undead within 30 feet that fail their saving throw do nothing but flee for a minute, or until they are hurt.',
+        text: turnedText('Fiends and undead'),
         save: 'wis',
         dc,
         area: { shape: 'emanation', size: 30 },
         only: ['fiend', 'undead'],
-        fail: {
-          conditions: [
-            { is: 'frightened', until: 'hurt' },
-            { is: 'incapacitated', until: 'hurt' },
-          ],
-        },
+        heeds: 'seeOrHear',
+        fail: { gives: TURNED },
+        byMagic: true,
         ...store,
       };
-  const breathes = newer ? 1 + stepsAt(level, [5, 11, 17]) : 2 + stepsAt(level, [6, 11, 16]);
-  const breath: SaveAction = {
-    kind: 'save',
-    name: 'Breath Weapon',
-    text: 'It breathes fire in a cone of 15 feet: those in it take fire damage, half as much on a dexterity saving throw made.',
-    save: 'dex',
-    dc: 8 + skill + mod[CON],
-    half: true,
-    area: { shape: 'cone', size: 15 },
-    fail: { damage: [{ dice: `${breathes}d${newer ? 10 : 6}`, type: 'fire' }] },
-    perDay: newer ? skill : 1,
-    ...(newer ? {} : { shortRest: 'all' as const }),
-  };
-  const wings: SmallAction = {
-    kind: 'gives',
-    name: 'Draconic Flight',
-    text: 'It grows wings as a bonus action and flies at its speed for 10 minutes.',
-    lasts: 100,
-    gives: { fly: 30 },
-    perDay: 1,
-  };
   const cast = castingOf(numbers, CHA);
   const spells = newer || level < 2 ? cast : { ...cast, spells: [...cast.spells, { spell: 'divine-smite', slot: 1 }] };
   const channels = level >= (newer ? 9 : 3);
+  const nimbus = castOfFeature('Holy Nimbus', holyNimbusOf(newer ? mod[CHA] + skill : NIMBUS_HURTS), {
+    perDay: 1,
+    ...(newer ? { restoredBySlot: NIMBUS_SLOT } : {}),
+  });
+  const shines = level >= 20 ? [nimbus] : [];
   return {
-    ac: (level >= 2 ? 19 : 18) + stepsAt(level, [5, 11]),
-    tags: ['shield', SHIELD_TRAINED, ARMOURED, CLANKING, ...(level >= 11 ? [IN_PLATE] : level >= 5 ? [] : [IN_CHAIN])],
-    skills: {
-      athletics: mod[STR] + skill,
-      insight: mod[WIS] + skill,
-      persuasion: mod[CHA] + skill,
-      ...(newer ? { intimidation: mod[CHA] + skill } : { religion: mod[INT] + skill }),
-    },
+    ac: arms.ac,
+    tags: arms.tags,
+    traits: styleTraits(numbers),
+    skills: skillsOf(numbers),
+    arms: arms.arms,
     actions: [
-      ...(level >= 5 ? [twice] : []),
-      longsword,
-      javelin,
+      ...(times > 1 ? [twice] : []),
+      ...arms.both,
+      ...arms.blows,
       ...(Object.keys(slots).length > 0 ? [spells] : []),
-      breath,
       ...(newer ? [] : [hands]),
+      ...(newer ? [] : [sense]),
       ...(!newer && level >= 3 ? [sacred] : []),
+      ...(!newer && level >= 14 ? [cleanses] : []),
       ...(channels ? [turn] : []),
+      ...(newer ? [] : shines),
     ],
     bonus: [
+      ...arms.other,
       ...(newer ? [hands] : []),
-      ...(newer && level >= 3 ? [sacred] : []),
-      ...(newer && level >= 5 ? [wings] : []),
+      ...(newer && level >= 3 ? [sense, sacred] : []),
+      ...(level >= 3 ? [dims] : []),
+      ...(newer ? shines : []),
     ],
   };
 }

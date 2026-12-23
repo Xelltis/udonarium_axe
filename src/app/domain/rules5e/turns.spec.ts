@@ -2,9 +2,10 @@ import type { Battle, Beat } from '@axe/domain/rules5e/battle';
 import { GROUND, openGround } from '@axe/domain/rules5e/battle-ground';
 import { conditionsOf, feetLeft, hasCondition, speedOf } from '@axe/domain/rules5e/conditions';
 import { bring, grant } from '@axe/domain/rules5e/harm';
+import { rollToHide } from '@axe/domain/rules5e/hiding';
 import { CLANKING, type CreatureAction } from '@axe/domain/rules5e/rules-data';
 import { beginTurn, endTurn } from '@axe/domain/rules5e/turn-bounds';
-import { doPlain, perform, rollToHide, standUp, usesOf } from '@axe/domain/rules5e/uses';
+import { doPlain, perform, standUp, usesOf } from '@axe/domain/rules5e/uses';
 import { walk } from '@axe/domain/rules5e/walking';
 import { battleOf, dummy, fighterIn, rolls } from '@axe/testing/rules5e-fights';
 
@@ -114,7 +115,7 @@ describe('the bounds of a turn', () => {
     ]);
     const a = fighterIn(battle, 'a');
     const from = { name: 'Gaze', by: 'foe', save: { ability: 'con' as const, dc: 13 } };
-    bring(battle, a, { is: 'restrained' }, from, { conditions: [{ is: 'petrified' }] });
+    bring(battle, a, { is: 'restrained' }, from, { worse: { conditions: [{ is: 'petrified' }] } });
     roundOf(battle, 'a', rolls([5, 20]));
     expect(conditionsOf(a)).toEqual(['petrified']);
   });
@@ -179,10 +180,11 @@ describe('the bounds of a turn', () => {
     const battle = battleOf([['foe', dummy({ actions: [breath] }), 1, 1]]);
     const foe = fighterIn(battle, 'foe');
     perform(battle, foe, usesOf(battle, foe, 'action')[0], { at: 25 }, rolls());
+    const breathes = (): boolean => usesOf(battle, foe, 'action').some(({ action }) => action.name === 'Breath');
     beginTurn(battle, foe, rolls([4, 6]));
-    expect(usesOf(battle, foe, 'action')).toEqual([]);
+    expect(breathes()).toBe(false);
     beginTurn(battle, foe, rolls([5, 6]));
-    expect(usesOf(battle, foe, 'action')).toHaveLength(1);
+    expect(breathes()).toBe(true);
   });
 
   it('asks whoever begins a turn near a stench to bear it', () => {
@@ -216,10 +218,12 @@ describe('what a turn is spent on', () => {
       ['foe', dummy({ hp: 99 }), 2, 1],
     ]);
     const a = fighterIn(battle, 'a');
-    expect(usesOf(battle, a, 'action').map((one) => one.action.name)).toEqual(['Multiattack', 'Club']);
+    const own = (): string[] =>
+      usesOf(battle, a, 'action').flatMap(({ action }) => (action.anybodys ? [] : [action.name]));
+    expect(own()).toEqual(['Multiattack', 'Club']);
     perform(battle, a, usesOf(battle, a, 'action')[0], {}, rolls());
     for (let at = 0; at < 2; at++) {
-      expect(usesOf(battle, a, 'action').map((one) => one.action.name)).toEqual(['Club']);
+      expect(own()).toEqual(['Club']);
       perform(battle, a, usesOf(battle, a, 'action')[0], { targets: ['foe'] }, rolls());
     }
     expect(usesOf(battle, a, 'action')).toEqual([]);
@@ -265,12 +269,31 @@ describe('what a turn is spent on', () => {
     expect(hasCondition(a, 'grappled')).toBe(false);
   });
 
+  it('breaks loose and goes unseen the worse while poisoned, or afraid of one it sees', () => {
+    const battle = battleOf([
+      ['a', dummy({ skills: { stealth: 3 } }), 1, 1],
+      ['foe', dummy(), 2, 1],
+    ]);
+    const a = fighterIn(battle, 'a');
+    bring(battle, a, { is: 'grappled', escape: 12 }, { name: 'Tentacle', by: 'foe' });
+    a.effects.push({ name: 'venom', from: 'foe', condition: 'poisoned' });
+    doPlain(battle, a, 'escape', 'action', rolls([15, 20], [4, 20]));
+    expect(hasCondition(a, 'grappled')).toBe(true);
+    const hide = () => rollToHide(battle, a, rolls([15, 20], [4, 20]));
+    expect(hide()).toMatchObject({ faces: [15, 4], mode: 'disadvantage', total: 7 });
+    a.effects = [{ name: 'Fear', from: 'foe', condition: 'frightened' }];
+    expect(hide()).toMatchObject({ mode: 'disadvantage' });
+    fighterIn(battle, 'foe').hp = 0;
+    expect(hide()).toMatchObject({ mode: 'plain', total: 18 });
+  });
+
   it('rolls twice for the worse to go unseen in armour that clanks', () => {
     const [plain, loud] = [undefined, [CLANKING]].map((tags) =>
-      fighterIn(battleOf([['a', dummy({ tags, skills: { stealth: 3 } }), 1, 1]]), 'a')
+      battleOf([['a', dummy({ tags, skills: { stealth: 3 } }), 1, 1]])
     );
-    expect(rollToHide(plain, rolls([15, 20], [4, 20]))).toMatchObject({ faces: [15], bonus: 3, total: 18 });
-    expect(rollToHide(loud, rolls([15, 20], [4, 20]))).toMatchObject({ faces: [15, 4], total: 7 });
+    const hidden = (battle: Battle) => rollToHide(battle, fighterIn(battle, 'a'), rolls([15, 20], [4, 20]));
+    expect(hidden(plain)).toMatchObject({ faces: [15], bonus: 3, total: 18 });
+    expect(hidden(loud)).toMatchObject({ faces: [15, 4], total: 7 });
   });
 
   it('hides only from those who have no clear line', () => {

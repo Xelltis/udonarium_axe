@@ -9,7 +9,7 @@ import { beginTurn } from '@axe/domain/rules5e/turn-bounds';
 import { perform } from '@axe/domain/rules5e/uses';
 import { battleOf, dummy, fighterIn, rolls } from '@axe/testing/rules5e-fights';
 
-const club = (dummy().actions ?? [])[0] as AttackAction;
+const club = { ...(dummy().actions ?? [])[0], weapon: true } as AttackAction;
 
 function told<K extends Beat['is']>(beats: Beat[], is: K): Extract<Beat, { is: K }>[] {
   return beats.filter((beat): beat is Extract<Beat, { is: K }> => beat.is === is);
@@ -67,7 +67,7 @@ describe('what an adventurer grows into at the higher levels', () => {
   it('rolls a grave save it failed again with its bonus, as often as it may, and stands by the new roll', () => {
     const battle = battleOf([['a', dummy({ traits: [trait('indomitable', { perDay: 1, bonus: 9 })] }), 1, 1]]);
     const a = fighterIn(battle, 'a');
-    const grave = { name: 'Hold', grave: true };
+    const grave = { name: 'Hold', by: undefined, grave: true };
     const first = rollSave(battle, a, 'wis', 15, grave, rolls([2, 20], [6, 20]));
     expect(first.made).toBe(true);
     expect(first.beat).toMatchObject({
@@ -80,7 +80,7 @@ describe('what an adventurer grows into at the higher levels', () => {
   it('keeps its second roll for a save that matters', () => {
     const battle = battleOf([['a', dummy({ traits: [trait('indomitable', { perDay: 1 })] }), 1, 1]]);
     const a = fighterIn(battle, 'a');
-    expect(rollSave(battle, a, 'wis', 15, { name: 'Itch' }, rolls([2, 20], [19, 20])).made).toBe(false);
+    expect(rollSave(battle, a, 'wis', 15, { name: 'Itch', by: undefined }, rolls([2, 20], [19, 20])).made).toBe(false);
     expect(a.used['indomitable']).toBeUndefined();
   });
 
@@ -104,8 +104,8 @@ describe('what an adventurer grows into at the higher levels', () => {
       const beats = saveAgainstDeath(battle, a, rolls([3, 20], [15, 20]));
       return [a.hp, told(beats, 'deathSave')[0]];
     };
-    expect(outcome('5.2.1')).toMatchObject([0, { face: 15, saved: 1 }]);
-    expect(outcome('5.1')).toMatchObject([0, { face: 3, failed: 1 }]);
+    expect(outcome('5.2.1')).toMatchObject([0, { roll: { total: 15 }, made: true, saved: 1 }]);
+    expect(outcome('5.1')).toMatchObject([0, { roll: { total: 3 }, made: false, failed: 1 }]);
   });
 
   it('is struck with advantage by nobody while it can act, though disadvantage still holds', () => {
@@ -136,7 +136,7 @@ describe('what an adventurer grows into at the higher levels', () => {
     expect(kindsHurt(strike(battle, a, club, foe, rolls([15, 20])))).toEqual(['bludgeoning']);
   });
 
-  it('deals it with the attack of a cantrip by the newer rules only', () => {
+  it('does not deal it with the attack of a cantrip, by either edition', () => {
     const struck = (edition: RulesEdition) => {
       const battle = battleOf(
         [
@@ -147,8 +147,7 @@ describe('what an adventurer grows into at the higher levels', () => {
       );
       return kindsHurt(castNamed(battle, 'a', 'fire-bolt', ['foe'], rolls([15, 20])));
     };
-    expect(struck('5.2.1')).toEqual(['fire', 'radiant']);
-    expect(struck('5.1')).toEqual(['fire']);
+    expect([struck('5.2.1'), struck('5.1')]).toEqual([['fire'], ['fire']]);
   });
 
   it('heals with the dice of a spell come up at their highest', () => {

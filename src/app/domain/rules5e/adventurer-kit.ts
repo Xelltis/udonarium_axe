@@ -1,15 +1,25 @@
+import type { Pack } from '@axe/domain/rules5e/arming';
+import type { ArtsSheet, ArtTaken } from '@axe/domain/rules5e/arts';
+import type { ChoiceSheet, ChoicesMade, ClassPicks } from '@axe/domain/rules5e/class-choices';
+import type { LearningAsked } from '@axe/domain/rules5e/learning-spells';
+import { addsNone } from '@axe/domain/rules5e/off-hand';
+import type { BornAs } from '@axe/domain/rules5e/origins/origin-kit';
+import type { Practised } from '@axe/domain/rules5e/proficiencies';
 import type {
   Ability,
   AttackAction,
   Creature,
   CreatureTrait,
-  DamageKind,
+  DamageRoll,
   HitEffect,
+  Readying,
   RulesEdition,
   Spell,
+  SpellChange,
   TraitName,
 } from '@axe/domain/rules5e/rules-data';
-import type { CasterRole, LearningAsked, Ranking, SpellReady } from '@axe/domain/rules5e/spell-learning';
+import type { CasterRole, Ranking, SpellReady } from '@axe/domain/rules5e/spell-learning';
+import type { WeaponId } from '@axe/domain/rules5e/weapons';
 
 /** The abilities by where they stand among the scores. */
 export const STR = 0;
@@ -26,50 +36,48 @@ export interface Numbers {
   scores: readonly number[];
   mod: readonly number[];
   skill: number;
+  /** What it walks in a turn by its people, in feet, before its calling adds to that. */
+  walk: number;
+  /** The kinds of weapon its people have it trained with, whatever its calling. */
+  trained: readonly WeaponId[];
   /** The spells it has at hand, chosen and given. */
   ready: readonly SpellReady[];
+  /** How it may change those as it finishes a long rest, where it may. */
+  readies?: Readying;
+  /** How else it may change them, at its own choosing. */
+  changes?: readonly SpellChange[];
   /** Its spell slots, by the level of slot. */
   slots: Record<string, number>;
+  /** What it is proficient with, and what of that it is an expert in. */
+  practised: Practised;
   /** The feats it has taken. */
   feats: readonly string[];
-  /** The options of its calling it has chosen, such as invocations or metamagic. */
-  options: readonly string[];
+  /** What its calling has taught it a few of, such as invocations or ways of bending its spells. */
+  arts: readonly ArtTaken[];
+  /** What it has chosen by its calling, by the names of the choices, and what asks for whatever is left to choose. */
+  picks: ClassPicks;
+  made: ChoicesMade;
+  /** All it carries to fight with, where that is no longer what it set out with (see `kitOf`). */
+  pack?: Pack;
+  /** All the spells of the edition. */
+  book: readonly Spell[];
   /** What puts whatever else is left to choose in order, the same for the same adventurer. */
   rank: Ranking;
 }
 
 export type Made = Pick<Creature, 'ac' | 'actions' | 'skills'> & Partial<Creature>;
 
-/** What an adventurer is by the people it is of and by its past, as an edition of the rules has them. */
-export interface Birth {
-  /** What it goes by: its people, and its past where the edition has one of that name. */
-  origin: string;
-  /** The scores at the first level: an array spread out, and what its people or its past adds to it. */
-  scores: readonly number[];
-  /** What the fourth level adds to which scores, for an adventurer who chooses nothing by chance. */
-  grows: readonly number[];
-  shape?: Partial<Creature>;
-  /** Hit points more for each level. */
-  tough?: number;
-  /** The level from which it has them, for all its levels, where that is not the first. */
-  toughFrom?: number;
-  /** Whether its proficiency counts for who acts first. */
-  isAlert?: boolean;
-  /** The list it chose two cantrips and one level 1 spell of, for the feat of its past. */
-  initiate?: string;
-  /** The list its people let it choose one cantrip of. */
-  cantripOf?: string;
-  /** The spells its people give it, at a level. */
-  spells?: (level: number) => readonly Omit<SpellReady, 'level'>[];
-}
-
 /** Something an adventurer has about it from a level on, and up to one, where it gives way to another. */
 export interface Feature {
   from: number;
   to?: number;
   trait: CreatureTrait;
-  /** What of it grows with the level, such as how often it may be used. */
-  scale?: (level: number) => Partial<CreatureTrait>;
+  /** The choice of its calling it is there by, and what has to have been chosen. */
+  picked?: readonly [choice: string, option: string];
+  /** What of it goes by the level and the ability modifiers, such as how often it may be used. */
+  scale?: (level: number, mod: readonly number[]) => Partial<CreatureTrait>;
+  /** What of it goes by what was chosen by its calling, so far as its level has it choose. */
+  chosen?: (picks: ClassPicks) => Partial<CreatureTrait>;
 }
 
 /** How a calling casts its spells. */
@@ -78,32 +86,16 @@ export interface CastingSheet {
   /** The ability it casts with. */
   ability: number;
   /** The spells it has without choosing them, at a level. */
-  given?: (level: number, edition: RulesEdition) => SpellReady[];
+  given?: (level: number, edition: RulesEdition, picks: ClassPicks) => SpellReady[];
   listsAt?: (level: number, edition: RulesEdition) => readonly string[];
   wider?: (edition: RulesEdition) => readonly string[];
   secretsAt?: (edition: RulesEdition) => LearningAsked['secretsAt'];
-  extraAt?: (edition: RulesEdition) => LearningAsked['extraAt'];
-  /** What becomes of the spells it has, once chosen, at a level: some cast without a slot, some more. */
+  extraAt?: (edition: RulesEdition, picks: ClassPicks) => LearningAsked['extraAt'];
+  /** What becomes of the spells it has, once chosen, at a level, such as some that reach farther. */
   after?: (
     ready: readonly SpellReady[],
-    level: number,
-    rank: Ranking,
-    spells: readonly Spell[],
-    edition: RulesEdition
+    asked: { readonly level: number; readonly spells: readonly Spell[]; readonly picks: ClassPicks }
   ) => SpellReady[];
-}
-
-/** A choice of its calling it makes at levels, out of a list, such as an invocation of a warlock. */
-export interface OptionsSheet {
-  /** How many it has chosen by a level. */
-  countAt: (level: number, edition: RulesEdition) => number;
-  /** What it may choose from, at a level, with what it has chosen so far. */
-  from: (
-    level: number,
-    edition: RulesEdition,
-    chosen: readonly string[],
-    ready: readonly SpellReady[]
-  ) => readonly string[];
 }
 
 /** All an edition of the rules tells of a calling, for the adventurer who follows it. */
@@ -117,14 +109,21 @@ export interface RoleSheet {
   unarmoured?: boolean;
   /** The abilities it raises when its level lets it, the first of them first. */
   main: readonly number[];
-  born: Record<RulesEdition, Birth>;
+  /** What one of it is by its birth where nobody chose. */
+  born: Record<RulesEdition, BornAs>;
+  /** The level from which it has a hit point more for each of its levels, where it ever does. */
+  toughFrom?: Record<RulesEdition, number>;
   features: Record<RulesEdition, readonly Feature[]>;
   /** The levels beyond the fourth, eighth, twelfth, sixteenth and nineteenth that let it raise an ability. */
   moreGrowth?: readonly number[];
   /** What the twentieth level adds to which scores, and up to what. */
   champion?: Partial<Record<RulesEdition, { scores: readonly number[]; most: number }>>;
   casting?: CastingSheet;
-  options?: OptionsSheet;
+  arts?: ArtsSheet;
+  /** What else it chooses by its calling, each added after the others (see `writePicks`). */
+  choices?: readonly ChoiceSheet[];
+  /** What it may put in place of something it chose as it gains a level, asked at each past the first. */
+  trades?: (made: ChoicesMade, edition: RulesEdition, level: number) => void;
   make: (numbers: Numbers) => Made;
 }
 
@@ -138,9 +137,15 @@ export function has(
   text: string,
   does?: TraitName,
   from = 1,
-  { scale, ...more }: Partial<CreatureTrait> & Pick<Feature, 'scale'> = {}
+  { scale, chosen, ...more }: Partial<CreatureTrait> & Pick<Feature, 'scale' | 'chosen'> = {}
 ): Feature {
-  return { from, trait: { name, text, ...(does ? { does } : {}), ...more }, ...(scale ? { scale } : {}) };
+  const trait = { name, text, ...(does ? { does } : {}), ...more };
+  return { from, trait, ...(scale ? { scale } : {}), ...(chosen ? { chosen } : {}) };
+}
+
+/** The same, only for one who has chosen that. */
+export function ifPicked(choice: string, option: string, feature: Feature): Feature {
+  return { ...feature, picked: [choice, option] };
 }
 
 /** The same, up to a level, where something of the same name takes its place after it. */
@@ -148,11 +153,15 @@ export function until(feature: Feature, to: number): Feature {
   return { ...feature, to };
 }
 
-/** A blow with a weapon that adds an ability to the roll, and to its damage unless it is the other hand's. */
+/**
+ * A blow with a weapon that adds an ability to the roll, and to its damage, with some `harm` more, unless it is the
+ * other hand's and adds none to that. Of several kinds of damage it deals the one the target takes worst, the first of
+ * them where that is all one.
+ */
 export function weapon(
   name: string,
-  [dice, type]: readonly [dice: string, type: DamageKind],
-  { mod, skill, by }: { mod: number; skill: number; by?: Ability },
+  [dice, type]: readonly [dice: string, type: DamageRoll['type']],
+  { mod, skill, by, harm = 0 }: { mod: number; skill: number; by?: Ability; harm?: number },
   reach: Partial<Pick<AttackAction, 'reach' | 'range'>>,
   { effect = {}, ...more }: Partial<AttackAction> & { effect?: HitEffect } = {}
 ): AttackAction {
@@ -165,16 +174,22 @@ export function weapon(
     plus: mod,
     ...(by ? { by } : {}),
     ...reach,
-    hit: { damage: [{ dice: `${dice}${plus(more.offHand ? Math.min(0, mod) : mod)}`, type }], ...effect },
+    hit: { damage: [{ dice: `${dice}${plus((addsNone(more) ? Math.min(0, mod) : mod) + harm)}`, type }], ...effect },
     ...more,
   };
 }
 
 /** What the mastery of a weapon adds, which only the newer edition has. */
 export const SAP: HitEffect = { gives: { attacksBadly: true, once: true, until: 'sourceStart' } };
-export const VEX: HitEffect = { gives: { easyToHit: true, once: true, ownOnly: true, until: 'sourceEnd' } };
-export const SLOW: HitEffect = { gives: { speed: -10, until: 'sourceStart' } };
-export const PUSH: HitEffect = { push: 10 };
+export const VEX: HitEffect & Required<Pick<HitEffect, 'gives'>> = {
+  gives: { easyToHit: true, once: true, ownOnly: true, until: 'sourceEnd' },
+  ifHarmed: true,
+};
+export const SLOW: HitEffect = { gives: { slows: 10, until: 'sourceStart' }, ifHarmed: true };
+/** The mastery that pushes as far as its wielder likes, or not at all, whoever is no larger than large. */
+export const PUSH: HitEffect = { pushes: { feet: 10, noLarger: 'large' } };
+/** What the save the mastery that topples may ask goes by. */
+export const TOPPLE_NAME = 'Topple';
 
 /** The level of an adventurer of the newer edition at which a count of its calling grows, by the proficiency bonus. */
 export function byProficiency(level: number): number {

@@ -70,11 +70,12 @@ describe('what each is by birth and by calling', () => {
       return { before, after, shown };
     };
     const newer = ways('5.2.1');
-    expect(newer.before).toEqual(['action/blow/Shortbow', 'action/blow/Shortsword']);
+    const any = ['action/blow/Dagger', 'action/blow/Shortbow', 'action/blow/Shortsword'];
+    expect(newer.before).toEqual(any);
     expect(newer.after).toEqual(['action/blow/Off-Hand Dagger']);
     expect(newer.shown).toContain('bonus/deed/Cunning Action: Hide');
     const older = ways('5.1');
-    expect(older.before).toEqual(['action/blow/Shortbow', 'action/blow/Shortsword']);
+    expect(older.before).toEqual(any);
     expect(older.after).toEqual(['bonus/blow/Off-Hand Dagger']);
     const still = pair(adventurerOf('rogue', 3, '5.1'), dummy(), '5.1');
     expect(handUsesOf(still, fighterIn(still, 'a'))).toContainEqual(
@@ -104,12 +105,12 @@ describe('what each is by birth and by calling', () => {
   it('never strikes with the other hand for an action of its own', () => {
     const battle = pair(adventurerOf('rogue', 1, '5.2.1'), dummy({ hp: 100 }));
     const a = fighterIn(battle, 'a');
-    const names = () => usesOf(battle, a, 'action').map(({ action }) => action.name);
+    const names = () => usesOf(battle, a, 'action').flatMap(({ action }) => (action.anybodys ? [] : [action.name]));
     a.spent.light = true;
-    expect(names()).toEqual(['Two-Weapon Fighting', 'Shortsword', 'Shortbow']);
+    expect(names()).toEqual(['Two-Weapon Fighting', 'Shortsword', 'Dagger', 'Shortbow']);
     a.spent.action = true;
     grant(battle, a, { extraAttack: true }, { name: 'haste', by: 'a' }, rolls());
-    expect(names()).toEqual(['Shortsword', 'Shortbow']);
+    expect(names()).toEqual(['Shortsword', 'Dagger', 'Shortbow']);
   });
 
   it('hurts by half with a cantrip that misses or is resisted, and with nothing more of it', () => {
@@ -154,9 +155,13 @@ describe('what a cleric channels', () => {
     return { foe, beats };
   }
 
-  it.each(RULES_EDITIONS)('stops the undead in their tracks until they are hurt, %s', (edition) => {
+  it.each([
+    ['5.1', [false, false, 'turned']],
+    ['5.2.1', [true, true, 'far']],
+  ] as const)('turns the undead as the book has it, %s', (edition, shown) => {
     const { foe } = turned(2, edition, 'skeleton');
-    expect(hasCondition(foe, 'frightened') && hasCondition(foe, 'incapacitated')).toBe(true);
+    const flight = foe.effects.find((one) => one.flees)?.flees;
+    expect([hasCondition(foe, 'frightened'), hasCondition(foe, 'incapacitated'), flight]).toEqual(shown);
   });
 
   it('burns them as well from the fifth level on by the later rules, the turn going on', () => {
@@ -171,7 +176,7 @@ describe('what a cleric channels', () => {
     expect(turned(5, '5.1', 'ghoul').foe.dead).toBeFalsy();
   });
 
-  it('shares out what it heals among those down to half, the one it is turned on first', () => {
+  it('divides what it heals among those it is turned on, up to half, by need where nothing is named', () => {
     const friend = dummy({ hp: 20 });
     const battle = battleOf([
       ['a', cleric(3, '5.2.1'), 5, 5],
@@ -188,9 +193,9 @@ describe('what a cleric channels', () => {
     Object.assign(e, { hp: 1 });
     a.hp = 12;
     const action = actionNamed(a, 'Preserve Life') as SmallAction;
-    const beats = perform(battle, a, { as: 'action', action }, { targets: ['b'] }, rolls());
+    const beats = perform(battle, a, { as: 'action', action }, { targets: ['b', 'c', 'd'] }, rolls());
     expect([a, b, c, d, e].map(({ hp }) => hp)).toEqual([12, 10, 8, 10, 1]);
-    expect(told(beats, 'use')[0].targets).toEqual(['b', 'd', 'c']);
+    expect(told(beats, 'use')[0].targets).toEqual(['b', 'c', 'd']);
   });
 
   it('sparks life into somebody else and never itself, whoever decides it', () => {

@@ -151,10 +151,25 @@ describe('what a hand may have a fighter do', () => {
   });
 
   it('leaves out a spell there is nobody here to turn it on', () => {
-    const spells = [{ spell: 'dispel-magic' }, { spell: 'fire-bolt' }];
+    const spells = [{ spell: 'counterspell' }, { spell: 'fire-bolt' }];
     const caster = dummy({ actions: [{ kind: 'spells', name: 'Spellcasting', text: '', ability: 'int', spells }] });
     setOut(caster, [5, 5], [8, 5]);
     expect(uses().flatMap(({ sort, name }) => (sort === 'spell' ? [name] : []))).toEqual(['fire-bolt']);
+  });
+
+  it('has magic dispelled on anybody in reach a spell lies on, friend or foe, and nobody else', () => {
+    const spells = [{ spell: 'dispel-magic', slot: 3 }];
+    const caster = dummy({
+      actions: [{ kind: 'spells', name: 'Spellcasting', text: '', ability: 'int', spells, slots: { 3: 1 } }],
+    });
+    setOut(caster, [5, 5], [8, 5], [9, 6]);
+    const dispel = 'action/spell/dispel-magic/3';
+    expect(useOf(dispel)).toMatchObject({ asks: 'anyone', most: 1 });
+    expect(prospects(dispel)).toEqual([]);
+    fighterIn(battle, 'foe2').effects.push({ name: 'bless', from: 'foe1', boon: { rolls: '1d4' }, level: 1 });
+    mover.effects.push({ name: 'bane', from: 'foe1', boon: { rolls: '-1d4' }, level: 1 });
+    expect(prospects(dispel).map(({ who }) => who)).toEqual(['me', 'foe2']);
+    expect(kinds(order({ key: dispel, targets: ['foe2'] }))).toEqual(['use', 'boon']);
   });
 
   it('weighs a blow up from where it would be struck, the nearest cell that brings the target in reach', () => {
@@ -178,6 +193,12 @@ describe('what a hand may have a fighter do', () => {
   it('strikes from where it stands where that is near enough', () => {
     setOut(hero('rogue', 1), [2, 5], [12, 5]);
     expect(prospects('action/blow/Shortbow')).toEqual([expect.objectContaining({ from: mover.at, feet: 0 })]);
+  });
+
+  it('tells the cover a creature in between gives one struck from afar, and none to one struck at with nobody there', () => {
+    setOut(hero('wizard', 3), [5, 5], [8, 5], [11, 5]);
+    const at = Object.fromEntries(prospects('action/spell/fire-bolt/0').map(({ who, cover }) => [who, cover]));
+    expect(at).toEqual({ foe1: undefined, foe2: 2 });
   });
 
   it('goes round whoever would strike at it where it can, and says so where it cannot', () => {
@@ -285,13 +306,17 @@ describe('what a hand may have a fighter do', () => {
     const weapon = 'bonus/spell/spiritual-weapon/2';
     expect(order({ key: weapon, targets: ['foe2'] })).not.toBeNull();
     battle.standing[0].at = cellAt(11, 12);
+    battle.round += 1;
     mover.spent = { feet: 0, dashed: 0, walks: 0 };
     const standing = 'bonus/standing/spiritual-weapon';
-    expect(useOf(standing)).toMatchObject({ asks: 'foe', isReady: true });
-    const found = prospects(standing);
-    expect(found.map(({ who, feet }) => ({ who, feet }))).toEqual([{ who: 'foe1', feet: 0 }]);
-    expect(found[0].chance).toBeGreaterThan(0);
-    expect(kinds(order({ key: standing, targets: ['foe1'] }))).toContain('attack');
+    expect(useOf(standing)).toMatchObject({ asks: 'place', isReady: true });
+    expect(takenBy(battle, mover, standing, cellAt(13, 13))).toEqual({
+      cells: [cellAt(13, 13)],
+      caught: [{ who: 'foe1', isFriend: false }],
+      strikes: true,
+    });
+    expect(kinds(order({ key: standing, at: cellAt(13, 13) }))).toEqual(['shift', 'attack', 'hurt']);
+    expect(battle.standing[0].at).toBe(cellAt(13, 13));
   });
 
   it('takes in everybody a spell put on a cell catches, friends with foes, and nobody out of its range', () => {
@@ -313,6 +338,14 @@ describe('what a hand may have a fighter do', () => {
     expect(takenBy(battle, mover, fireball, cellAt(15, 10))).toBeNull();
     expect(order({ key: fireball, at: cellAt(15, 10) })).toBeNull();
     expect(kinds(order({ key: fireball, at: cellAt(3, 3) }))).toContain('save');
+  });
+
+  it('has the caster walk into what keeps spells out before casting at one beyond it', () => {
+    setOut(hero('wizard', 1), [5, 5], [12, 5]);
+    for (let row = 0; row < COLS; row++) battle.ground.cells[cellAt(8, row)] = GROUND.noSpells;
+    const missile = prospects('action/spell/magic-missile/1').find(({ who }) => who === 'foe1');
+    expect(missile?.feet).toBeGreaterThan(0);
+    expect(missile?.from).not.toBe(mover.at);
   });
 
   it('turns a cone from the caster toward a cell', () => {
@@ -409,7 +442,12 @@ describe('what a hand may have a fighter do', () => {
   it('offers what anybody may do, helping against one it has to stand beside', () => {
     setOut(hero('fighter', 1), [5, 5], [8, 5]);
     const plain = uses().filter(({ sort }) => sort === 'plain');
-    expect(plain.map(({ name }) => name)).toEqual(['Dodge', 'Disengage', 'Dash', 'Hide', 'Help']);
+    expect(plain.map(({ name }) => name)).toEqual([
+      ...['Unarmed Strike', 'Grapple', 'Shove (Push)', 'Shove (Prone)', 'Improvised Weapon'],
+      ...['Dodge', 'Disengage', 'Dash', 'Hide', 'Search', 'Help'],
+      ...['Assist', 'Assist', 'Assist', 'Assist', 'Assist'],
+      ...['Influence', 'Influence', 'Influence', 'Influence', 'Let Saves Fail'],
+    ]);
     expect(prospects('action/plain/help')).toEqual([expect.objectContaining({ who: 'foe1', feet: 10, is: 'helps' })]);
     order({ key: 'action/plain/dash' });
     expect(feetLeft(battle, mover)).toBe(60);

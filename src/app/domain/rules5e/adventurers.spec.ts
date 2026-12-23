@@ -2,6 +2,7 @@ import { type BookCaster, spellsReadyOf } from '@axe/domain/rules5e/adventurer-s
 import { ADVENTURER_ROLES, adventurerOf, type AdventurerRole, MOST_LEVEL } from '@axe/domain/rules5e/adventurers';
 import { type AttackAction, type Creature, RULES_EDITIONS, type SpellsAction } from '@axe/domain/rules5e/rules-data';
 import { highestSlotOf, readyCountOf, slotsOf } from '@axe/domain/rules5e/spell-learning';
+import { heldAs } from '@axe/domain/rules5e/weapons';
 import { rulesNames, rulesShelf } from '@axe/testing/rules5e-fights';
 
 /** The levels an adventurer made before any drew its choices is kept the same at. */
@@ -64,31 +65,30 @@ describe.each(RULES_EDITIONS)('somebody built as the book tells it, %s', (editio
     expect(words).toEqual(
       isNewer
         ? [
-            { spell: 'healing-word', perDay: 1 },
-            { spell: 'healing-word', slot: 1 },
+            { spell: 'healing-word', perDay: 1, of: 'cleric' },
+            { spell: 'healing-word', slot: 1, of: 'cleric' },
           ]
-        : [{ spell: 'healing-word', slot: 1 }]
+        : [{ spell: 'healing-word', slot: 1, of: 'cleric' }]
     );
   });
 
-  it('is told of in Japanese down to the last word', () => {
-    const { told, traits } = rulesNames();
+  it.each(ADVENTURER_ROLES)('is told of in Japanese down to the last word, as a %s', (role) => {
+    const { told, traits, actions } = rulesNames();
     const { spells } = rulesShelf(edition);
     const lost: string[] = [];
     const all = [
-      ...LEVELS.map((level) => (role: AdventurerRole) => of(role, level)),
-      ...SEEDS.flatMap((seed) =>
-        ALL_LEVELS.map((level) => (role: AdventurerRole) => adventurerOf(role, level, edition, { spells, seed }))
-      ),
+      ...LEVELS.map((level) => of(role, level)),
+      ...SEEDS.flatMap((seed) => ALL_LEVELS.map((level) => adventurerOf(role, level, edition, { spells, seed }))),
     ];
-    for (const role of ADVENTURER_ROLES) {
-      for (const made of all.map((make) => make(role))) {
-        const doings = [...(made.actions ?? []), ...(made.bonus ?? [])];
-        const texts = [made.origin ?? '', ...[...(made.traits ?? []), ...doings].map(({ text }) => text)];
-        for (const text of texts) if (text && !told[text]) lost.push(text);
-        for (const { name, text } of made.traits ?? []) if (!traits[name] || !text) lost.push(name);
-        expect(made.origin).toBeTruthy();
+    for (const made of all) {
+      const doings = [...(made.actions ?? []), ...(made.bonus ?? [])];
+      const texts = [...(made.traits ?? []), ...doings].map(({ text }) => text);
+      for (const text of texts) if (text && !told[text]) lost.push(text);
+      for (const { name, text } of made.traits ?? []) if (!traits[name] || !text) lost.push(name);
+      for (const one of doings) {
+        if ((one.kind !== 'spells' || one.asked) && !actions[heldAs(one.name)]) lost.push(one.name);
       }
+      expect(made.origin).toBeTruthy();
     }
     expect([...new Set(lost)]).toEqual([]);
   });
@@ -111,7 +111,7 @@ describe.each(RULES_EDITIONS)('somebody built as the book tells it, %s', (editio
             [7, 12, 'medium', 40, 16, [4, 7, 2, 0, 2, -1]],
             [0, 11, 'medium', 30, 20, [4, 0, 2, -1, 4, 5]],
             [7, 18, 'medium', 35, 16, [4, 7, 2, 0, 2, -1]],
-            [5, 11, 'medium', 30, 15, [-1, 2, 5, 0, 1, 6]],
+            [5, 14, 'medium', 30, 15, [-1, 2, 5, 0, 1, 6]],
             [2, 11, 'medium', 30, 14, [-1, 2, 2, 0, 4, 7]],
           ]
         : [
@@ -120,7 +120,7 @@ describe.each(RULES_EDITIONS)('somebody built as the book tells it, %s', (editio
             [4, 15, 'small', 25, 16, [-1, 7, 2, 4, 2, 0]],
             [3, 14, 'medium', 30, 16, [-1, 3, 1, 7, 4, 0]],
             [1, 14, 'medium', 40, 14, [7, 1, 6, -1, 1, 0]],
-            [3, 14, 'medium', 30, 15, [-1, 6, 2, 0, 1, 7]],
+            [4, 14, 'medium', 30, 15, [-1, 6, 2, 0, 1, 7]],
             [1, 16, 'small', 25, 14, [-1, 1, 3, 5, 6, 0]],
             [3, 12, 'medium', 40, 15, [4, 6, 2, 0, 2, -1]],
             [0, 11, 'medium', 30, 20, [4, 0, 1, -1, 4, 6]],
@@ -136,10 +136,22 @@ describe.each(RULES_EDITIONS)('somebody built as the book tells it, %s', (editio
       [...(of(role, 5).actions ?? []), ...(of(role, 5).bonus ?? [])]
         .filter((one): one is AttackAction => one.kind === 'attack')
         .map(({ name, bonus, hit }) => `${name} +${bonus} ${hit?.damage?.[0].dice}`);
-    expect(blows('fighter')).toEqual(['Longsword +7 1d8+4', 'Javelin +7 1d6+4']);
-    expect(blows('cleric')).toEqual([isNewer ? 'Warhammer +4 1d8+1' : 'Warhammer +5 1d8+2']);
-    expect(blows('rogue').sort()).toEqual(['Off-Hand Dagger +7 1d4', 'Shortbow +7 1d6+4', 'Shortsword +7 1d6+4']);
-    expect(blows('wizard')).toEqual([isNewer ? 'Dagger +5 1d4+2' : 'Dagger +6 1d4+3']);
+    expect(blows('fighter')).toEqual([
+      'Longsword +7 1d8+4',
+      'Javelin +7 1d6+4',
+      ...(isNewer ? ['Spear +7 1d6+4', 'Shortbow +4 1d6+1'] : []),
+    ]);
+    expect(blows('cleric')).toEqual(isNewer ? ['Warhammer +4 1d8+1'] : ['Warhammer +5 1d8+2', 'Light Crossbow +3 1d8']);
+    expect(blows('rogue').sort()).toEqual([
+      'Dagger +7 1d4+4',
+      'Off-Hand Dagger +7 1d4',
+      'Off-Hand Shortsword +7 1d6',
+      'Shortbow +7 1d6+4',
+      'Shortsword +7 1d6+4',
+    ]);
+    expect(blows('wizard')).toEqual(
+      isNewer ? ['Dagger +5 1d4+2', 'Quarterstaff +2 1d6-1', 'Off-Hand Dagger +5 1d4'] : ['Dagger +6 1d4+3']
+    );
   });
 });
 
@@ -213,6 +225,22 @@ describe.each(RULES_EDITIONS)('somebody grown to the twentieth level by the choi
         for (const one of before) expect(now.has(one), `${seed} ${level} ${one}`).toBe(true);
       }
     }
+  });
+
+  it('may ready cures at a rest where its calling prepares its spells, a wizard out of its book, giving up its own', () => {
+    const readies = (role: AdventurerRole, level: number, seed?: string) => casting(of(role, level, seed))?.readies;
+    for (const seed of SEEDS) {
+      const { cures, spares } = readies('cleric', 5, seed)!;
+      const has = casting(of('cleric', 5, seed))!.spells.map(({ spell }) => spell);
+      expect(has).toEqual(expect.arrayContaining(spares));
+      expect(cures.filter((id) => has.includes(id))).toEqual([]);
+      expect([...cures, ...has]).toContain('remove-curse');
+      expect(readies('bard', 20, seed)).toBeUndefined();
+    }
+    const booked = edition === '5.1' ? 's' : 'i';
+    expect([5, 9].map((level) => readies('wizard', level, booked)?.cures)).toEqual([undefined, ['remove-curse']]);
+    const undrawn = (role: AdventurerRole) => casting(adventurerOf(role, 5, edition, { spells }))?.readies;
+    expect([undrawn('cleric')?.cures.includes('remove-curse'), undrawn('wizard')]).toEqual([true, undefined]);
   });
 
   it('has all its calling brings it by the twentieth level', () => {

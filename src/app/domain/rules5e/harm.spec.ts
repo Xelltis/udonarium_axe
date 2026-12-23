@@ -164,19 +164,20 @@ describe('what is added to the most hit points somebody has, or taken from it', 
     expect([a.hp, a.maxHp]).toEqual([20, 20]);
   });
 
-  it('is taken by what drains it, down to one at the least, and kept count of', () => {
+  it('is taken by what drains it, kept count of, and kills the one it leaves with none', () => {
     const battle = battleOf([
       ['a', dummy(), 1, 1],
       ['foe', dummy(), 2, 1],
     ]);
     const a = fighterIn(battle, 'a');
-    const drains = { damage: [{ dice: '1d1+6', type: 'necrotic' as const }], maxHpDown: true };
+    const drains = { damage: [{ dice: '1d1+6', type: 'necrotic' as const }], maxHpDown: true as const };
+    const lost = (): number | undefined => a.sapped?.reduce((sum, { amount }) => sum + amount, 0);
     inflict(battle, fighterIn(battle, 'foe'), a, drains, FROM, {}, rolls());
-    expect([a.hp, a.maxHp, a.maxHpLost]).toEqual([13, 13, 7]);
+    expect([a.hp, a.maxHp, lost()]).toEqual([13, 13, 7]);
     inflict(battle, fighterIn(battle, 'foe'), a, drains, FROM, {}, rolls());
-    expect([a.hp, a.maxHp, a.maxHpLost]).toEqual([6, 6, 14]);
+    expect([a.hp, a.maxHp, lost()]).toEqual([6, 6, 14]);
     inflict(battle, fighterIn(battle, 'foe'), a, drains, FROM, {}, rolls());
-    expect([a.hp, a.maxHp, a.maxHpLost]).toEqual([0, 1, 19]);
+    expect([a.hp, a.maxHp, lost(), a.dead]).toEqual([0, 0, 20, true]);
   });
 });
 
@@ -198,15 +199,15 @@ describe('what is brought on somebody', () => {
       { ground }
     );
     const foe = fighterIn(battle, 'foe');
-    shove(battle, fighterIn(battle, 'a'), foe, 10);
+    shove(battle, fighterIn(battle, 'a'), foe, 10, rolls());
     expect(foe.at).toBe(14);
-    shove(battle, fighterIn(battle, 'a'), foe, 10);
+    shove(battle, fighterIn(battle, 'a'), foe, 10, rolls());
     expect(foe.at).toBe(14);
-    shove(battle, fighterIn(battle, 'a'), foe, -10);
+    shove(battle, fighterIn(battle, 'a'), foe, -10, rolls());
     expect(foe.at).toBe(12);
 
     battle.about = battleOf([['foe2', dummy(), 3, 1]], { ground }).fighters;
-    shove(battle, fighterIn(battle, 'a'), foe, 10);
+    shove(battle, fighterIn(battle, 'a'), foe, 10, rolls());
     expect(foe.at).toBe(12);
   });
 });

@@ -1,6 +1,9 @@
 import { CREATURE_TYPES } from '@axe/domain/rules5e/creature-types';
+import { spellOfFeature } from '@axe/domain/rules5e/feature-spells';
+import { waysThrough } from '@axe/domain/rules5e/many-blows';
 import {
   ABILITIES,
+  abilityOfBlow,
   asRulesEdition,
   CONDITION_NAMES,
   Creature,
@@ -10,15 +13,17 @@ import {
   DEFAULT_RULES_EDITION,
   EffectArea,
   HitEffect,
+  isConditionName,
   modifierOf,
   proficiencyOf,
   RULES_EDITIONS,
   RulesEdition,
   SaveAsked,
   SpellKnown,
+  StaysAsked,
 } from '@axe/domain/rules5e/rules-data';
 import { diceOf } from '@axe/domain/rules5e/rules-dice';
-import { rulesNames, rulesShelf } from '@axe/testing/rules5e-fights';
+import { dummy, rulesNames, rulesShelf } from '@axe/testing/rules5e-fights';
 
 /** Everything a creature does, with which list it is out of. */
 function actionsOf(creature: Creature): CreatureAction[] {
@@ -98,13 +103,20 @@ describe.each(RULES_EDITIONS)('the data of the rules, %s', (edition) => {
     }
   });
 
-  it('asks for saves of an ability there is, and spreads areas that are somewhere', () => {
+  it('asks for saves of an ability there is, or none of a lasting area that harms with none, and spreads areas that are somewhere', () => {
     for (const one of [...monsters, ...spells]) {
-      for (const save of valuesOf(one, 'save')) {
+      const lasting = (valuesOf(one, 'stays') as (StaysAsked | string)[]).filter((value) => typeof value === 'object');
+      const rest: unknown = JSON.parse(JSON.stringify(one), (key, value) =>
+        key === 'stays' && typeof value === 'object' ? { ...value, save: undefined } : value
+      );
+      for (const save of valuesOf(rest, 'save').filter((value) => value !== undefined)) {
         expect(ABILITIES, `${one.id}: ${JSON.stringify(save)}`).toContain(save as SaveAsked['save']);
       }
+      for (const { save } of lasting) {
+        if (save !== undefined) expect([...ABILITIES, 'none'], one.id).toContain(save);
+      }
       for (const area of valuesOf(one, 'area') as EffectArea[]) {
-        expect(['cone', 'line', 'emanation', 'sphere', 'cube', 'near'], one.id).toContain(area.shape);
+        expect(['cone', 'line', 'emanation', 'sphere', 'cube', 'near', 'wave'], one.id).toContain(area.shape);
         expect(area.size, one.id).toBeGreaterThanOrEqual(5);
       }
     }
@@ -113,22 +125,29 @@ describe.each(RULES_EDITIONS)('the data of the rules, %s', (edition) => {
   it('strikes the blows of an attack of several with actions the monster has', () => {
     const lost: string[] = [];
     for (const one of monsters) {
-      const names = new Set([...(one.actions ?? []), ...(one.bonus ?? [])].map((action) => action.name));
+      const spelled = (one.traits ?? []).filter(({ kind }) => kind === 'spells');
+      const names = new Set([...(one.actions ?? []), ...(one.bonus ?? []), ...spelled].map(({ name }) => name));
       for (const action of actionsOf(one)) {
         if (action.kind !== 'multi') continue;
-        for (const { of } of [...action.steps, ...(action.or ?? [])]) {
-          for (const name of of) if (!names.has(name)) lost.push(`${one.id}: ${name}`);
+        const { swap, follows } = action;
+        const steps = [...waysThrough(action).flat(), ...(follows ? [follows.step] : [])];
+        for (const name of [...steps.flatMap(({ of }) => of), ...(swap?.of ?? []), ...(swap?.from ?? [])]) {
+          if (!names.has(name)) lost.push(`${one.id}: ${name}`);
         }
       }
     }
     expect(lost).toEqual([]);
   });
 
-  it('casts only spells that are written', () => {
+  it('casts only spells that are written, or that a feature is cast as', () => {
     const known = new Set(spells.map((one) => one.id));
-    const cast = monsters.flatMap((one) => valuesOf(one, 'spells').flat() as SpellKnown[]);
+    const lists = monsters.flatMap((one) => valuesOf(one, 'spells')).filter((value) => Array.isArray(value));
+    const listed = lists.flat() as (SpellKnown | string)[];
+    const cast = listed.map((one) => (typeof one === 'string' ? { spell: one } : one));
     expect(cast.length).toBeGreaterThan(100);
-    expect([...new Set(cast.map((one) => one.spell))].filter((id) => !known.has(id))).toEqual([]);
+    const unwritten = [...new Set(cast.map((one) => one.spell))].filter((id) => !known.has(id));
+    expect(unwritten).toContain('create-whirlwind');
+    expect(unwritten.filter((id) => !spellOfFeature(id, edition))).toEqual([]);
   });
 
   it('keeps the words of every action, for what has to be judged by hand', () => {
@@ -286,8 +305,36 @@ describe('what is worked out from the numbers', () => {
     expect([0, 0.25, 4, 5, 9, 17, 30].map(proficiencyOf)).toEqual([2, 2, 2, 3, 4, 6, 9]);
   });
 
+  it('finds what a blow is struck with in its attack bonus, where nothing tells of it', () => {
+    const creature = dummy({ cr: 1, scores: [14, 16, 10, 18, 10, 10] });
+    const blow = (bonus: number, to: 'melee' | 'ranged' | 'either' = 'melee') =>
+      ({ kind: 'attack', name: 'Blow', text: '', to, bonus }) as const;
+    const both = (bonus: number, to?: 'melee' | 'ranged') =>
+      (['5.1', '5.2.1'] as const).map((edition) => abilityOfBlow(creature, blow(bonus, to), edition));
+    expect([both(4), both(5), both(6), both(6, 'ranged'), both(9, 'ranged')]).toEqual([
+      ['str', 'str'],
+      ['dex', 'dex'],
+      ['str', 'int'],
+      ['dex', 'int'],
+      ['dex', 'dex'],
+    ]);
+    const even = dummy({ cr: 1, scores: [14, 14, 10, 10, 10, 10] });
+    expect(
+      [blow(4), blow(4, 'ranged'), blow(4, 'either')].map((action) => abilityOfBlow(even, action, '5.2.1'))
+    ).toEqual(['str', 'dex', 'str']);
+    const seasoned = dummy({ cr: 5, scores: [14, 16, 10, 10, 10, 10] });
+    expect([blow(5), blow(6)].map((action) => abilityOfBlow(seasoned, action, '5.1'))).toEqual(['str', 'dex']);
+    expect(abilityOfBlow(creature, { ...blow(5), by: 'str' }, '5.1')).toBe('str');
+    expect(abilityOfBlow(creature, { ...blow(4), spell: true }, '5.1')).toBeUndefined();
+  });
+
   it('takes anything but the name of an edition for the newer one', () => {
     expect(asRulesEdition('5.1')).toBe('5.1');
     for (const value of ['', undefined, null, '4', 5.1]) expect(asRulesEdition(value)).toBe(DEFAULT_RULES_EDITION);
+  });
+
+  it('tells the name of a condition from any other word', () => {
+    expect(CONDITION_NAMES.every(isConditionName)).toBe(true);
+    expect(['', 'bogus', 'Poisoned', 'poison'].some(isConditionName)).toBe(false);
   });
 });

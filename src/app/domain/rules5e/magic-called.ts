@@ -1,3 +1,4 @@
+import { wearsAnyones } from '@axe/domain/rules5e/device-lore';
 import {
   ARMOURED,
   type GearBook,
@@ -7,6 +8,7 @@ import {
   type Rarity,
   withAction,
 } from '@axe/domain/rules5e/gear-kit';
+import type { ItemStore } from '@axe/domain/rules5e/item-stores';
 import type { Creature, RulesEdition, Spell, SpellsAction } from '@axe/domain/rules5e/rules-data';
 
 const HOUR = 600;
@@ -29,11 +31,17 @@ interface Calling {
   readonly olderAsSpell?: boolean;
   /** How far from whoever uses it what it calls may come to stand, in feet. */
   readonly range: number;
+  /** What becomes of it as what it called dies: nothing where it says none (see `LastCharge.breaks`). */
+  readonly breaks?: 'gone' | 'plain';
+  /** How many there are of it, any of which may be used at once, each calling one. */
+  readonly several?: number;
 }
 
-/** The same of a thing that is kept and used once a day. */
+/** The same of a thing that is kept and may be used again. */
 interface CallingGear extends Calling {
   readonly where: GearPlace;
+  /** How often it may be, and when again. */
+  readonly holds?: GearBook['holds'];
   readonly attuned?: boolean;
   readonly suits?: (creature: Creature, edition: RulesEdition) => boolean;
 }
@@ -61,14 +69,28 @@ const GEMS: Readonly<Record<string, Calling>> = {
   'elemental-gem-of-water': { name: 'Elemental Gem (Emerald)', rarity: ['uncommon'], ...elemental('water') },
 };
 
-const figurine = (name: string, rarity: Rarity, calls: string, hours: number, count?: Count): CallingGear => ({
+/** What is used once, and again from the next dawn on. */
+const AT_DAWN: ItemStore = { most: 1, back: 'dawn' };
+
+/** The hours of so many days, for what is not to be used again before they have gone by. */
+const days = (many: number): string => `${many * 24}`;
+
+/** A figurine, by the hours what it becomes stays and the days it is a figurine again before it can become it anew. */
+const figurine = (
+  name: string,
+  rarity: Rarity,
+  calls: string,
+  [hours, wait]: readonly [hours: number, days: number],
+  several = 1
+): CallingGear => ({
   name: `Figurine of Wondrous Power (${name})`,
   rarity: [rarity],
   where: 'bag',
   calls,
   hours,
   range: 60,
-  ...(count ? { count } : {}),
+  holds: { most: several, back: 'hours', hours: days(wait), from: 'end' },
+  ...(several > 1 ? { several } : {}),
 });
 
 const horn = (name: string, rarity: Rarity, count: Count, suits?: CallingGear['suits']): CallingGear => ({
@@ -79,33 +101,38 @@ const horn = (name: string, rarity: Rarity, count: Count, suits?: CallingGear['s
   count,
   hours: 1,
   range: 60,
+  holds: { most: 1, back: 'hours', hours: days(7) },
   ...(suits ? { suits } : {}),
 });
 
-/** The things that are kept and call a creature up once a day. */
+/** The things that are kept and call a creature up time and again. */
 const KEPT: Readonly<Record<string, CallingGear>> = {
   'bowl-of-commanding-water-elementals': {
     name: 'Bowl of Commanding Water Elementals',
     rarity: ['rare'],
     where: 'bag',
+    holds: AT_DAWN,
     ...elemental('water'),
   },
   'brazier-of-commanding-fire-elementals': {
     name: 'Brazier of Commanding Fire Elementals',
     rarity: ['rare'],
     where: 'bag',
+    holds: AT_DAWN,
     ...elemental('fire'),
   },
   'censer-of-controlling-air-elementals': {
     name: 'Censer of Controlling Air Elementals',
     rarity: ['rare'],
     where: 'bag',
+    holds: AT_DAWN,
     ...elemental('air'),
   },
   'stone-of-controlling-earth-elementals': {
     name: 'Stone of Controlling Earth Elementals',
     rarity: ['rare'],
     where: 'bag',
+    holds: AT_DAWN,
     ...elemental('earth'),
   },
   'staff-of-the-python': {
@@ -115,7 +142,10 @@ const KEPT: Readonly<Record<string, CallingGear>> = {
     attuned: true,
     calls: 'giant-constrictor-snake',
     range: 10,
-    suits: (creature, edition) => edition !== '5.1' || isOneOf(['cleric', 'druid', 'warlock'])(creature),
+    holds: (edition) => (edition === '5.1' ? undefined : { most: 1, back: 'hours', hours: '1', from: 'end' }),
+    breaks: 'gone',
+    suits: (creature, edition) =>
+      edition !== '5.1' || wearsAnyones(creature, edition) || isOneOf(['cleric', 'druid', 'warlock'])(creature),
   },
   'ring-of-djinni-summoning': {
     name: 'Ring of Djinni Summoning',
@@ -126,13 +156,15 @@ const KEPT: Readonly<Record<string, CallingGear>> = {
     hours: 1,
     held: true,
     range: 120,
+    holds: { most: 1, back: 'hours', hours: '24', from: 'end' },
+    breaks: 'plain',
   },
-  'figurine-of-the-bronze-griffon': figurine('Bronze Griffon', 'rare', 'griffon', 6),
-  'figurine-of-the-golden-lions': figurine('Golden Lions', 'rare', 'lion', 1, [2, 2]),
-  'figurine-of-the-marble-elephant': figurine('Marble Elephant', 'rare', 'elephant', 24),
-  'figurine-of-the-obsidian-steed': figurine('Obsidian Steed', 'veryRare', 'nightmare', 24),
-  'figurine-of-the-onyx-dog': figurine('Onyx Dog', 'rare', 'mastiff', 6),
-  'figurine-of-the-serpentine-owl': figurine('Serpentine Owl', 'rare', 'giant-owl', 8),
+  'figurine-of-the-bronze-griffon': figurine('Bronze Griffon', 'rare', 'griffon', [6, 5]),
+  'figurine-of-the-golden-lions': figurine('Golden Lions', 'rare', 'lion', [1, 7], 2),
+  'figurine-of-the-marble-elephant': figurine('Marble Elephant', 'rare', 'elephant', [24, 7]),
+  'figurine-of-the-obsidian-steed': figurine('Obsidian Steed', 'veryRare', 'nightmare', [24, 5]),
+  'figurine-of-the-onyx-dog': figurine('Onyx Dog', 'rare', 'mastiff', [6, 7]),
+  'figurine-of-the-serpentine-owl': figurine('Serpentine Owl', 'rare', 'giant-owl', [8, 2]),
   'silver-horn-of-valhalla': horn('Silver', 'rare', [2, 7]),
   'brass-horn-of-valhalla': horn('Brass', 'rare', [3, 10], isOneOf(SIMPLE_ARMED)),
   'bronze-horn-of-valhalla': horn(
@@ -155,7 +187,7 @@ export const CALLING_THINGS: readonly string[] = Object.keys(CALLINGS);
  */
 export function spellOfItem(id: string, edition: RulesEdition): Spell | undefined {
   if (!Object.hasOwn(CALLINGS, id)) return undefined;
-  const { name, calls, count = [1, 1], hours, held, olderAsSpell, range } = CALLINGS[id];
+  const { name, calls, count = [1, 1], hours, held, olderAsSpell, range, several } = CALLINGS[id];
   const asSpell = olderAsSpell === true && edition === '5.1';
   return {
     id,
@@ -170,37 +202,39 @@ export function spellOfItem(id: string, edition: RulesEdition): Spell | undefine
     summon: {
       ways: [{ count: count[edition === '5.1' ? 1 : 0], ids: [calls] }],
       ...(asSpell ? { turnsOn: true } : { after: true }),
+      ...(several ? { more: { count: 1 } } : {}),
     },
+    notSpell: true,
     text: '',
   };
 }
 
-/** The spells a fight looks up, with those among them that only a thing casts. */
-export function withItemSpells(
-  spellOf: (id: string) => Spell | undefined,
-  edition: RulesEdition
-): (id: string) => Spell | undefined {
-  return (id) => spellOf(id) ?? spellOfItem(id, edition);
-}
-
-function castOf(name: string, perDay?: number): SpellsAction {
-  return { kind: 'spells', name, text: '', ...(perDay ? { perDay } : {}), spells: [{ spell: name }] };
+/** What a thing calls by, as many at a time as whoever calls chooses where there are several. */
+function castOf(name: string, several?: number): SpellsAction {
+  return { kind: 'spells', name, text: '', spells: [{ spell: name, ...(several ? { upTo: several } : {}) }] };
 }
 
 /** The things that are kept and call a creature up, as things to wear and to hold. */
 export const CALLING_GEAR: Readonly<Record<string, GearBook>> = Object.fromEntries(
-  Object.entries(KEPT).map(([base, { name, rarity, where, attuned, suits }]): [string, GearBook] => [
+  Object.entries(KEPT).map(([base, { name, rarity, where, attuned, suits, holds, several }]): [string, GearBook] => [
     base,
     {
       name,
       rarity,
       where,
       ...(attuned ? { attuned: ['5.2.1', '5.1'] } : {}),
+      ...(attuned && suits ? { attunes: (creature, _, edition) => suits(creature, edition) } : {}),
+      ...(holds ? { holds } : {}),
       suits: (creature, _, edition) => suits?.(creature, edition) ?? true,
-      does: (creature) => withAction(creature, castOf(base, 1)),
+      does: (creature) => withAction(creature, castOf(base, several)),
     },
   ])
 );
+
+/** What becomes of a thing as the creature it called dies, or nothing where nothing does. */
+export function brokenByDeath(id: string): 'gone' | 'plain' | undefined {
+  return Object.hasOwn(CALLINGS, id) ? CALLINGS[id].breaks : undefined;
+}
 
 /** The gems that call an elemental up, as things out of the pouch that are used in a fight and gone with it. */
 export const CALLING_GEMS: Readonly<Record<string, ItemBook & { thrown: (id: string) => SpellsAction }>> =

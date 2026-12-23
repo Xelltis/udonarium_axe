@@ -87,12 +87,12 @@ describe('a spell that stays where it was cast', () => {
     lay(battle, 'moonbeam', cell(10, 10));
     const foe = fighterIn(battle, 'foe');
 
-    expect(asked(enterStanding(battle, foe, cell(12, 10), rolls()))).toEqual(['foe']);
-    expect(asked(enterStanding(battle, foe, cell(12, 10), rolls()))).toEqual([]);
+    expect(asked(enterStanding(battle, foe, { at: cell(12, 10) }, rolls()))).toEqual(['foe']);
+    expect(asked(enterStanding(battle, foe, { at: cell(12, 10) }, rolls()))).toEqual([]);
     expect(asked(standIn(battle, foe, 'start', rolls()))).toEqual(['foe']);
 
     beginTurn(battle, fighterIn(battle, 'foe2'), rolls());
-    expect(asked(enterStanding(battle, foe, cell(11, 10), rolls()))).toEqual([]);
+    expect(asked(enterStanding(battle, foe, { at: cell(11, 10) }, rolls()))).toEqual([]);
   });
 
   it('asks but once a turn whatever brings it on, where it asks once', () => {
@@ -100,11 +100,22 @@ describe('a spell that stays where it was cast', () => {
     lay(battle, 'moonbeam', cell(10, 10));
     const foe = fighterIn(battle, 'foe');
 
-    expect(asked(enterStanding(battle, foe, cell(12, 10), rolls()))).toEqual(['foe']);
+    expect(asked(enterStanding(battle, foe, { at: cell(12, 10) }, rolls()))).toEqual(['foe']);
     expect(asked(standIn(battle, foe, 'end', rolls()))).toEqual([]);
 
     beginTurn(battle, fighterIn(battle, 'foe2'), rolls());
     expect(asked(standIn(battle, foe, 'end', rolls()))).toEqual(['foe']);
+  });
+
+  it('asks one entering a web at any time by the newer rules, and in its own turn alone by the older', () => {
+    const entering = (edition: RulesEdition, turn: string): string[] => {
+      const battle = fight(edition);
+      battle.turn = turn;
+      lay(battle, 'web', cell(10, 10));
+      return asked(enterStanding(battle, fighterIn(battle, 'foe'), { at: cell(13, 10) }, rolls()));
+    };
+    expect([entering('5.1', 'foe'), entering('5.1', 'a')]).toEqual([['foe'], []]);
+    expect([entering('5.2.1', 'foe'), entering('5.2.1', 'a')]).toEqual([['foe'], ['foe']]);
   });
 
   it('asks at each entry where it does, and at the end of a turn begun in it all the same', () => {
@@ -112,8 +123,8 @@ describe('a spell that stays where it was cast', () => {
     lay(battle, 'grease', cell(10, 10));
     const foe = fighterIn(battle, 'foe');
     const twice = [
-      enterStanding(battle, foe, cell(13, 10), rolls()),
-      enterStanding(battle, foe, cell(13, 10), rolls()),
+      enterStanding(battle, foe, { at: cell(13, 10) }, rolls()),
+      enterStanding(battle, foe, { at: cell(13, 10) }, rolls()),
     ];
 
     expect(twice.map(asked)).toEqual([['foe'], ['foe']]);
@@ -141,7 +152,7 @@ describe('a spell that stays where it was cast', () => {
     lay(battle, 'entangle', cell(10, 10));
     const foe = fighterIn(battle, 'foe');
 
-    expect(asked(enterStanding(battle, foe, cell(15, 10), rolls()))).toEqual([]);
+    expect(asked(enterStanding(battle, foe, { at: cell(15, 10) }, rolls()))).toEqual([]);
     expect(asked([...standIn(battle, foe, 'start', rolls()), ...standIn(battle, foe, 'end', rolls())])).toEqual([]);
   });
 
@@ -267,6 +278,19 @@ describe('a cloud that drifts', () => {
     expect([steered.centre, straight.centre]).toEqual([cell(10, 12), cell(10, 10)]);
   });
 
+  it('is steered toward no foe higher up than it reaches', () => {
+    const battle = fight('5.1');
+    const foe = fighterIn(battle, 'foe');
+    foe.at = cell(13, 14);
+    foe.up = 25;
+    foe.effects.push({ name: 'telekinesis', from: 'a', holdsUp: true });
+    const steered = lay(battle, 'incendiary-cloud', cell(8, 10));
+
+    driftStanding(battle, fighterIn(battle, 'a'), rolls());
+
+    expect(steered.centre).toBe(cell(10, 10));
+  });
+
   it('is never steered back toward its caster, whoever it would come over there', () => {
     const battle = fight('5.1');
     fighterIn(battle, 'foe').at = cell(4, 10);
@@ -329,8 +353,8 @@ describe('an area that spreads around corners', () => {
 
 describe('a spell that comes again', () => {
   /**
-   * A caster of a storm that may be cast once a day, foes about the point it is first called down at, and one
-   * who would counter it, its reaction spent as it is cast.
+   * A caster out of doors of a storm that may be cast once a day, foes about the point it is first called down at,
+   * and one who would counter it, its reaction spent as it is cast.
    */
   function storm(edition: RulesEdition): Battle {
     const battle = battleOf(
@@ -341,7 +365,7 @@ describe('a spell that comes again', () => {
         ['foe3', dummy({ hp: 200 }), 12, 10],
         ['foeWary', casting([{ spell: 'counterspell', slot: 3 }], { '3': 1 }), 5, 15],
       ],
-      { edition }
+      { edition, ground: { ...openGround(COLS, COLS), outdoors: true } }
     );
     fighterIn(battle, 'foeWary').reacted = true;
     return battle;
@@ -868,7 +892,8 @@ describe('the light and the hold of a spell left', () => {
       {
         name: 'polymorph',
         by: 'a',
-      }
+      },
+      battle.edition
     );
 
   it('lights the dark over a beam and around a sphere of fire, but past no wall', () => {

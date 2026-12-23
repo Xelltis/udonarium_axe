@@ -1,0 +1,237 @@
+import type { Battle, Beat, Fighter, KeptWhen, StandingSpell } from '@axe/domain/rules5e/battle';
+import { fighterOf } from '@axe/domain/rules5e/battle';
+import { rollSave } from '@axe/domain/rules5e/battle-rolls';
+import type { SpellCast } from '@axe/domain/rules5e/blows';
+import { mayRaiseDome } from '@axe/domain/rules5e/domes';
+import { DOOR_WORKS, type DoorWork, type DoorWrought, mayWorkAt, workAt } from '@axe/domain/rules5e/door-spells';
+import { FARE_WORKS, type FareWork, workOnFare } from '@axe/domain/rules5e/fare-spells';
+import { mayForbid } from '@axe/domain/rules5e/forbidden-ground';
+import { inscribe, mayInscribeAt } from '@axe/domain/rules5e/glyphs';
+import { type EffectFrom, inflict } from '@axe/domain/rules5e/harm';
+import { leaveForJar } from '@axe/domain/rules5e/jar-settling';
+import { isStumpNear } from '@axe/domain/rules5e/lopping';
+import { MIND_WORKS, type MindWork, workOnMinds } from '@axe/domain/rules5e/reading-minds';
+import type { EffectArea, Spell } from '@axe/domain/rules5e/rules-data';
+import type { Draw } from '@axe/domain/rules5e/rules-dice';
+import { keepOnItself } from '@axe/domain/rules5e/spells-kept';
+import { stopTime } from '@axe/domain/rules5e/stopped-time';
+import { type Asked, type Telling, tellOf } from '@axe/domain/rules5e/telling';
+import { type Landing, mayTravel, mayTravelTo, type Travel, travel, TRAVELS } from '@axe/domain/rules5e/travelling';
+import { uncurseThing } from '@axe/domain/rules5e/uncursing';
+import { mayWater, mayWaterAt, WATER_WORKS, waterAt, type WaterWork } from '@axe/domain/rules5e/water-made';
+import { mayWither, plantToWither, witherAt } from '@axe/domain/rules5e/withering';
+
+/**
+ * What a spell does that is no matter of harm, healing or boons, but of the place its caster is in (see `castOutside`).
+ */
+export type Working =
+  | { readonly does: 'tells'; readonly telling: Telling }
+  | { readonly does: DoorWork | WaterWork }
+  /** Has to do with what the party eats and drinks (see `workOnFare`). */
+  | { readonly does: FareWork }
+  /** Has to do with the minds about its caster, as long as it lasts (see `workOnMinds`). */
+  | { readonly does: MindWork }
+  | { readonly does: 'jars' | 'dwells' | 'stops' }
+  /** Ends the hold something cursed has on whoever is attuned to it (see `uncurseThing`). */
+  | { readonly does: 'looses'; readonly item: string }
+  /** Kills a plant that is no creature (see `witherAt`). */
+  | { readonly does: 'withers' }
+  /**
+   * A glyph put on the ground, which `glows` on for so many rounds once it has gone off, or is over with that; or one
+   * that `keeps` another spell, of no higher a level than its own slot, to let loose as it goes off.
+   */
+  | { readonly does: 'inscribes'; readonly glows?: number; readonly keeps?: true }
+  /** Another spell, of so high a level at the `most`, kept to take effect on its caster (see `keepOnItself`). */
+  | { readonly does: 'keeps'; readonly most: number }
+  /** Hallowing a place to come back to may be done only at a temple by one of the books (`temple`). */
+  | { readonly does: Travel; readonly temple?: true };
+
+/** What came of such a spell: to the door or the wall at a cell, or of where it took its caster and those with it. */
+export type Wrought =
+  | { readonly is: DoorWrought; readonly at: number }
+  /** A door or bars somebody eats a way through, and those gone by it. */
+  | { readonly is: 'eats' | 'eaten'; readonly at: number }
+  /** Rain that fell, or fog that is gone, about a cell. */
+  | { readonly is: 'rained' | 'dried'; readonly at: number }
+  /** So much food and water made, water alone, or whatever was bad in either gone about a cell. */
+  | { readonly is: 'fed'; readonly food: number; readonly gallons: number }
+  | { readonly is: 'poured'; readonly gallons: number }
+  | { readonly is: 'purified'; readonly at: number }
+  /** A plant that has withered and died where it stands. */
+  | { readonly is: 'withered'; readonly at: number }
+  /** A spell kept in another till something comes to pass, and one that takes effect now that it has. */
+  | { readonly is: 'keeps'; readonly spell: string; readonly when: KeptWhen }
+  | { readonly is: 'comesOff'; readonly spell: string }
+  /** A glyph put at a cell, and one somebody has set off, who is told of as doing it. */
+  | { readonly is: 'inscribed' | 'wentOff'; readonly at: number }
+  | { readonly is: 'recalled' | 'hallowed' | 'rooted' | 'returned' | 'dwelling' }
+  | { readonly is: 'left'; readonly many: number }
+  /** So many of the dead somebody made rise that are under it for as long again as they were at first. */
+  | { readonly is: 'reasserted'; readonly many: number }
+  /** Time stopped for all others for so many turns in a row, still so with so many to come, or going on again. */
+  | { readonly is: 'stopped' | 'stillStopped'; readonly turns: number }
+  | { readonly is: 'resumed' }
+  /** Somebody who turned into a wisp of cloud, or out of one (see `BoonGiven.cloud`). */
+  | { readonly is: 'clouded' | 'unclouded' }
+  /** Somebody raised from the dead in the body of a people, by what a die showed. */
+  | { readonly is: 'reborn'; readonly face: number; readonly as: string }
+  | { readonly is: 'teleported'; readonly how: Landing; readonly face: number; readonly miles?: number };
+
+/** The ways of going that are pointed at where to go. */
+const GOES_TO: readonly Travel[] = ['teleports', 'roots'];
+
+/** What such a spell is pointed at: a place, anybody at all, or nothing. */
+export type WorkingAsks = 'nothing' | 'place' | 'anyone';
+
+/** What such a spell is pointed at, by what it does. */
+export function asksOutside({ works }: Spell): WorkingAsks {
+  if (works?.does === 'tells') {
+    const { what } = works.telling;
+    return what === 'omen' ? 'place' : what === 'spells' ? 'anyone' : 'nothing';
+  }
+  if (!works) return 'nothing';
+  if (works.does === 'inscribes' || works.does === 'withers' || works.does === 'purifies') return 'place';
+  if (works.does === 'readsMind') return 'anyone';
+  return isDoorWork(works.does) || isWaterWork(works.does) || (isTravel(works.does) && GOES_TO.includes(works.does))
+    ? 'place'
+    : 'nothing';
+}
+
+/**
+ * Whether such a spell would do anything where its caster is now; any other always is worth the casting. A hand of
+ * magic opens doors and chests with no fight on alone, and time is stopped in one alone; and a part cut off is held to
+ * where it was for one who has lost any alone; a cloud that needs a sky comes up under one alone; and ground is
+ * forbidden where none of it is so already, and a plant withered where there is one; and food and drink are seen to with
+ * no fight on.
+ */
+export function mayWork(battle: Battle, caster: Fighter, spell: Spell): boolean {
+  if (spell.sky?.needed) return battle.ground.outdoors === true;
+  if (spell.dome) return mayRaiseDome(battle, caster, spell);
+  if (spell.forbids) return mayForbid(battle, caster, spell);
+  if (spell.gives?.regrows === 0) return isStumpNear(battle, caster);
+  const does = spell.works?.does;
+  if (does === 'handles' || (does && isFareWork(does))) return battle.leisure === true;
+  if (does === 'stops') return !battle.leisure && caster.stopsTime === undefined;
+  if (does === 'jars') return caster.outside === undefined;
+  if (does === 'withers') return mayWither(battle, caster, spell);
+  if (does && isWaterWork(does)) return mayWater(battle, does);
+  return does === undefined || !isTravel(does) || mayTravel(battle, caster, spell, does);
+}
+
+/** The cells such a spell may be pointed at from where its caster stands, or null for one pointed at none. */
+export function placesOutside(battle: Battle, caster: Fighter, spell: Spell): ((cell: number) => boolean) | null {
+  if (asksOutside(spell) !== 'place') return null;
+  const { cells } = battle.ground;
+  const does = spell.works?.does;
+  if (does && isDoorWork(does)) return (cell) => mayWorkAt(battle, caster, spell, does, cell);
+  if (does && (isWaterWork(does) || does === 'purifies')) return (cell) => mayWaterAt(battle, caster, spell, cell);
+  if (does === 'inscribes') return (cell) => mayInscribeAt(battle, caster, spell, cell);
+  if (does === 'withers') return (cell) => plantToWither(battle, caster, spell, cell) !== undefined;
+  if (does && isTravel(does)) return (cell) => mayTravelTo(battle, caster, does, cell);
+  return (cell) => cell >= 0 && cell < cells.length;
+}
+
+function isDoorWork(does: Working['does']): does is DoorWork {
+  return (DOOR_WORKS as readonly string[]).includes(does);
+}
+
+function isWaterWork(does: Working['does']): does is WaterWork {
+  return (WATER_WORKS as readonly string[]).includes(does);
+}
+
+function isFareWork(does: Working['does']): does is FareWork {
+  return (FARE_WORKS as readonly string[]).includes(does);
+}
+
+function isMindWork(does: Working['does']): does is MindWork {
+  return (MIND_WORKS as readonly string[]).includes(does);
+}
+
+function isTravel(does: Working['does']): does is Travel {
+  return (TRAVELS as readonly string[]).includes(does);
+}
+
+/** What a spell that is of use outside of a fight is pointed at as it is cast. */
+export interface OutsideAim {
+  readonly at?: number;
+  readonly target?: string;
+  /** What its caster asks it, where it answers questions (see `askingOf`). */
+  readonly asked?: Asked;
+}
+
+/** What comes of a spell that is of use outside of a fight, on the whole, as it is cast. */
+export function castOutside(
+  battle: Battle,
+  caster: Fighter,
+  cast: SpellCast,
+  {
+    from,
+    left,
+    area,
+    standing,
+  }: {
+    readonly from: EffectFrom;
+    readonly left: StandingSpell;
+    readonly area?: EffectArea;
+    /** The spell as it goes on, where its caster does something by it again. */
+    readonly standing?: StandingSpell;
+  },
+  { at, target, asked }: OutsideAim,
+  draw: Draw
+): Beat[] {
+  const { beats, stands } = strain(battle, caster, cast, from, draw);
+  if (!stands) return beats;
+  const does = cast.spell.works?.does;
+  if (does === 'dwells') {
+    battle.standing = battle.standing.filter(({ spell, from: by }) => by !== caster.id || spell !== cast.spell.id);
+    battle.standing.push({ ...left, centre: caster.at, dwelling: true });
+    return [...beats, { is: 'works', who: caster.id, name: cast.spell.id, wrought: { is: 'dwelling' } }];
+  }
+  if (does === 'inscribes') {
+    return at === undefined ? beats : [...beats, ...inscribe(battle, caster, left, at, { asked, keeps: cast.keeps })];
+  }
+  if (does === 'keeps') return [...beats, ...keepOnItself(battle, caster, cast, left.turns, asked)];
+  if (does === 'jars') return [...beats, ...leaveForJar(battle, caster, left, draw)];
+  if (does === 'stops') return [...beats, ...stopTime(battle, caster, cast.spell.id, draw)];
+  if (does === 'withers') return at === undefined ? beats : [...beats, ...witherAt(battle, caster, cast.spell, at)];
+  if (cast.spell.works?.does === 'looses') return [...beats, ...uncurseThing(battle, caster, cast.spell.works.item)];
+  if (does && isDoorWork(does)) {
+    return at === undefined ? beats : [...beats, ...workAt(battle, caster, cast.spell, does, at, left)];
+  }
+  if (does && isWaterWork(does)) {
+    const isPut = area !== undefined && at !== undefined && mayWaterAt(battle, caster, cast.spell, at);
+    return isPut ? [...beats, ...waterAt(battle, caster, cast.spell, does, area, at, draw)] : beats;
+  }
+  if (does && isFareWork(does)) return [...beats, ...workOnFare(battle, caster, cast, does, at)];
+  if (does && isTravel(does)) return [...beats, ...travel(battle, caster, cast.spell, does, at, { from, left }, draw)];
+  const on = { at, target: target === undefined ? undefined : fighterOf(battle, target), asked };
+  if (does && isMindWork(does)) {
+    const minds = { on: standing ?? left, target: on.target, from };
+    return [...beats, ...workOnMinds(battle, caster, cast.spell, does, minds, draw)];
+  }
+  if (standing && cast.spell.works?.does === 'tells' && cast.spell.works.telling.what === 'auras')
+    standing.looked = true;
+  return [...beats, ...tellOf(battle, caster, cast.spell, on, draw)];
+}
+
+/**
+ * The save a spell asks of its own caster as it is cast, and what failing it does (see `Spell.strains`): nothing else
+ * comes of the spell then.
+ */
+function strain(
+  battle: Battle,
+  caster: Fighter,
+  { spell, known }: SpellCast,
+  from: EffectFrom,
+  draw: Draw
+): { readonly beats: Beat[]; readonly stands: boolean } {
+  if (!spell.strains) return { beats: [], stands: true };
+  const { save, dc, fail } = spell.strains;
+  if (known.sure) return { beats: [{ is: 'saveSure', who: caster.id, name: spell.id, ability: save }], stands: true };
+  const { made, beat } = rollSave(battle, caster, save, dc, { name: spell.id, by: caster.id, spell: true }, draw);
+  if (made) return { beats: [beat], stands: true };
+  return {
+    beats: [beat, ...inflict(battle, caster, caster, fail, from, { magical: true }, draw)],
+    stands: false,
+  };
+}

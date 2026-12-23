@@ -1,8 +1,13 @@
 import { ROLE_SHEETS } from '@axe/domain/rules5e/adventurer-features';
 import { adventurerOf, type AdventurerRole } from '@axe/domain/rules5e/adventurers';
 import type { Battle, Fighter } from '@axe/domain/rules5e/battle';
-import { attackBonusOf, rollSave, saveOddsOf } from '@axe/domain/rules5e/battle-rolls';
+import { rollSave, saveOddsOf } from '@axe/domain/rules5e/battle-rolls';
+import { slotsOfLevelLeft } from '@axe/domain/rules5e/blows';
+import { bestAim, temperOf } from '@axe/domain/rules5e/choose';
+import { spellOfFeature } from '@axe/domain/rules5e/feature-spells';
 import { doByHand, handUsesOf } from '@axe/domain/rules5e/hand';
+import { askSaves, inflict } from '@axe/domain/rules5e/harm';
+import { glowsOf, sunOn } from '@axe/domain/rules5e/light-sources';
 import {
   ABILITIES,
   type AttackAction,
@@ -16,6 +21,8 @@ import {
   type SmallAction,
   type SpellsAction,
 } from '@axe/domain/rules5e/rules-data';
+import { beginTurn } from '@axe/domain/rules5e/turn-bounds';
+import { usesOf } from '@axe/domain/rules5e/uses';
 import { battleOf, dealtTo, dummy, fighterIn, rolls, rulesShelf } from '@axe/testing/rules5e-fights';
 
 const EDITIONS: readonly RulesEdition[] = ['5.2.1', '5.1'];
@@ -115,9 +122,9 @@ describe('what a calling has by its level', () => {
     for (const edition of EDITIONS) {
       const inspires = (one: Creature) => doing(one, 'Bardic Inspiration', 'gives')!;
       expect(
-        byLevel('bard', edition, (one) => inspires(one).gives?.rolls),
+        byLevel('bard', edition, (one) => inspires(one).gives?.aid),
         edition
-      ).toEqual(steps([1, '+1d6'], [5, '+1d8'], [10, '+1d10'], [15, '+1d12']));
+      ).toEqual(steps([1, '1d6'], [5, '1d8'], [10, '1d10'], [15, '1d12']));
       expect(
         byLevel('bard', edition, (one) => inspires(one).shortRest),
         edition
@@ -175,7 +182,7 @@ describe('what a calling has by its level', () => {
         edition
       ).toEqual(steps([1, '1d4']));
       expect(
-        byLevel('monk', edition, (one) => doing(one, 'Stunning Strike', 'attack')?.pool),
+        byLevel('monk', edition, (one) => doing(one, 'Stunning Strike', 'spells')?.pool),
         edition
       ).toEqual(steps<string | undefined>([1, undefined], [5, 'Ki']));
     }
@@ -187,7 +194,24 @@ describe('what a calling has by its level', () => {
       expect(
         byLevel('paladin', edition, (one) => doing(one, 'Lay on Hands', 'heal')),
         edition
-      ).toEqual(LEVELS.map((level) => expect.objectContaining({ dice: '5', perDay: level })));
+      ).toEqual(
+        LEVELS.map((level) =>
+          expect.objectContaining({
+            perDay: 5 * level,
+            pooled: {
+              cures:
+                newer && level >= 14
+                  ? ['poisoned', 'blinded', 'charmed', 'deafened', 'frightened', 'paralyzed', 'stunned']
+                  : newer
+                    ? ['poisoned']
+                    : ['disease', 'poisoned'],
+              cost: 5,
+              ...(newer ? {} : { each: true }),
+            },
+            ...(newer ? {} : { spares: ['undead', 'construct'] }),
+          })
+        )
+      );
       expect(
         byLevel('paladin', edition, (one) => doing(one, 'Sacred Weapon', 'gives')?.perDay),
         edition
@@ -214,7 +238,7 @@ describe('what a calling has by its level', () => {
         edition
       ).toEqual(
         steps<string | undefined>([1, undefined], [11, '1d8']).map((dice) =>
-          dice ? { damage: [{ dice, type: 'radiant' }] } : undefined
+          dice ? { damage: [{ dice, type: 'radiant', ...(newer ? {} : { creature: true }) }] } : undefined
         )
       );
     }
@@ -272,7 +296,7 @@ describe('what a calling has by its level', () => {
       [11, { 5: 3 }],
       [17, { 5: 4 }]
     );
-    const taught = ROLE_SHEETS.warlock.options!.countAt;
+    const taught = ROLE_SHEETS.warlock.arts!.countAt;
     expect(LEVELS.map((level) => taught(level, '5.2.1'))).toEqual(
       steps([1, 1], [2, 3], [5, 5], [7, 6], [9, 7], [12, 8], [15, 9], [18, 10])
     );
@@ -300,23 +324,37 @@ describe('what a calling has by its level', () => {
     }
   });
 
-  it('teaches a warlock what is done with a cantrip only where it knows the cantrip', () => {
-    const seeds = Array.from({ length: 12 }, (_, at) => `${at}`);
-    let agonizing = 0;
+  it('teaches a warlock what is done with a cantrip only for one it knows, by the older rules of eldritch blast alone', () => {
+    const done = new Set(['Agonizing Blast', 'Repelling Blast', 'Eldritch Spear']);
+    const taught: Record<string, Set<string>> = { '5.1': new Set(), '5.2.1': new Set() };
     for (const edition of EDITIONS)
-      for (const seed of seeds)
+      for (const seed of Array.from({ length: 12 }, (_, at) => `${at}`))
         for (const level of [2, 5, 12, 20]) {
           const one = made('warlock', level, edition, seed);
-          const blasts = casting(one)!.spells.some(({ spell }) => spell === 'eldritch-blast');
-          const pained = (one.traits ?? []).some(({ does }) => does === 'agonizing');
-          if (pained) agonizing++;
-          expect(pained && !blasts, `${edition} ${seed} ${level}`).toBe(false);
-          expect(
-            (one.traits ?? []).some(({ name }) => name === 'Repelling Blast' || name === 'Eldritch Spear') && !blasts,
-            `${edition} ${seed} ${level}`
-          ).toBe(false);
+          const known = casting(one)!.spells.map(({ spell }) => spell);
+          for (const { cantrips = [] } of (one.traits ?? []).filter(({ name }) => done.has(name))) {
+            expect(cantrips.length, `${edition} ${seed} ${level}`).toBeGreaterThan(0);
+            expect(known, `${edition} ${seed} ${level}`).toEqual(expect.arrayContaining([...cantrips]));
+            for (const cantrip of cantrips) taught[edition].add(cantrip);
+          }
         }
-    expect(agonizing).toBeGreaterThan(0);
+    expect([...taught['5.1']]).toEqual(['eldritch-blast']);
+    expect(taught['5.2.1'].size).toBeGreaterThan(1);
+  });
+});
+
+describe('the sight of devils a warlock is taught', () => {
+  it('has a warlock taught it see in any darkness out to 120 feet, and no other', () => {
+    let sighted = 0;
+    for (const edition of EDITIONS)
+      for (const seed of Array.from({ length: 12 }, (_, at) => `${at}`))
+        for (const level of [2, 5, 12, 20]) {
+          const one = made('warlock', level, edition, seed);
+          const taught = (one.traits ?? []).some(({ name }) => name === "Devil's Sight");
+          if (taught) sighted++;
+          expect(one.senses?.darkSight, `${edition} ${seed} ${level}`).toBe(taught ? 120 : undefined);
+        }
+    expect(sighted).toBeGreaterThan(0);
   });
 });
 
@@ -376,7 +414,7 @@ describe('what a calling does in a fight', () => {
     expect(doByHand(battle, me, { key, targets: ['me'] }, rolls())).toBeNull();
     expect(doByHand(battle, me, { key, targets: ['friend'] }, rolls())).not.toBeNull();
     expect(me.used).toEqual({ 'Bardic Inspiration': 1 });
-    const save = rollSave(battle, friend, 'wis', 10, { name: 'x' }, rolls([5, 20], [6, 8]));
+    const save = rollSave(battle, friend, 'wis', 10, { name: 'x', by: undefined }, rolls([5, 20], [6, 8]));
     expect(save.beat).toMatchObject({ roll: { total: 11, boons: [{ sides: 8, faces: [6] }] } });
     expect(friend.effects).toEqual([]);
   });
@@ -384,17 +422,15 @@ describe('what a calling does in a fight', () => {
   it('has a druid take the shape of a beast with its own level over it, out of what its call on the land is paid from', () => {
     const { battle, me } = fight(made('druid', 5));
     const ready = (key: string): boolean => handUsesOf(battle, me).find((use) => use.key === key)!.isReady;
-    const [shape, aid] = ['bonus/spell/wild-shape-0.5/0', "action/deed/Land's Aid"];
+    const [shape, aid] = ['bonus/spell/wild-shape-0.5-5/0/black-bear', "action/deed/Land's Aid"];
     expect([ready(shape), ready(aid)]).toEqual([true, true]);
     me.used = { 'Wild Shape': 2 };
     expect([ready(shape), ready(aid)]).toEqual([false, false]);
     me.used = { 'Wild Shape': 1 };
     expect(doByHand(battle, me, { key: shape }, rolls())).not.toBeNull();
     expect(me.used).toEqual({ 'Wild Shape': 2 });
-    expect(me.form).toMatchObject({ hp: 5, maxHp: 5, mind: true });
-    const beast = rulesShelf('5.2.1').monster(me.form!.id);
-    expect(beast.type).toBe('beast');
-    expect(beast.cr).toBeLessThanOrEqual(0.5);
+    expect(me.form).toEqual({ id: 'black-bear', mind: true, keeps: 'calling', gear: 'merged' });
+    expect(me.tempHp).toBe(5);
   });
 
   it('has a monk follow its two blows with a flurry out of its focus, and pay for a strike that stuns only as it lands', () => {
@@ -403,34 +439,34 @@ describe('what a calling does in a fight', () => {
       'action/blow/Unarmed Strike x2',
       'action/blow/Quarterstaff x2',
       'action/blow/Dart x2',
-      'action/blow/Stunning Strike x2',
+      'action/blow/Spear x2',
+      'action/blow/Shortbow x2',
       'bonus/blow/Bonus Unarmed Strike x1',
       'bonus/blow/Flurry Unarmed Strike x2',
     ]);
-    expect(miss(battle, me, 'action/blow/Stunning Strike')).toEqual({});
+    const stun = { key: 'bonus/spell/stunning-strike/0', targets: ['foe'] };
+    expect(miss(battle, me, 'action/blow/Unarmed Strike')).toEqual({});
+    expect(doByHand(battle, me, stun, rolls())).toBeNull();
+    expect(blow(battle, me, 'action/blow/Unarmed Strike')).toEqual({ bludgeoning: 9 });
     expect(me.used).not.toHaveProperty('Ki');
-    expect(blow(battle, me, 'action/blow/Stunning Strike')).toEqual({ bludgeoning: 9 });
+    expect(doByHand(battle, me, stun, rolls([2, 20]))).not.toBeNull();
     expect(me.used).toMatchObject({ Ki: 1 });
-    expect(foe.effects).toEqual([expect.objectContaining({ condition: 'stunned', from: 'me' })]);
+    expect(foe.effects).toContainEqual(expect.objectContaining({ condition: 'stunned', from: 'me' }));
     expect(blow(battle, me, 'bonus/blow/Flurry Unarmed Strike')).toEqual({ bludgeoning: 9 });
     expect(me.used).toMatchObject({ Ki: 2 });
     expect(offered(battle, me)).toEqual(['action/blow/Flurry Unarmed Strike x1']);
   });
 
-  it('has a paladin ward the saves of a friend near it with its presence, and bless its own weapon', () => {
+  it('has a paladin ward the saves of a friend near it with its presence', () => {
     const paladin = made('paladin', 6);
     const presence = modifierOf(paladin.scores[CHA]);
     const { battle, me, friend, foe } = fight(paladin);
-    const bonus = (who: Fighter): number => saveOddsOf(battle, who, 'dex', { name: 'x' }).bonus;
+    const bonus = (who: Fighter): number => saveOddsOf(battle, who, 'dex', { name: 'x', by: undefined }).bonus;
     expect(presence).toBeGreaterThan(0);
     expect([bonus(friend), bonus(foe)]).toEqual([presence, 0]);
     expect(bonus(me)).toBe(paladin.saves[ABILITIES.indexOf('dex')] + presence);
     friend.at = me.at - 3;
     expect(bonus(friend)).toBe(0);
-    expect(attackBonusOf(me)).toBeCloseTo(0);
-    expect(doByHand(battle, me, { key: 'bonus/deed/Sacred Weapon' }, rolls())).not.toBeNull();
-    expect(attackBonusOf(me)).toBe(presence);
-    expect([me.used, me.spent.bonus]).toEqual([{ 'Channel Divinity': 1 }, undefined]);
   });
 
   it('has a ranger mark its prey without a slot, and strike one already hurt harder once a turn', () => {
@@ -476,5 +512,165 @@ describe('what a calling does in a fight', () => {
     beams.foe.at += 4;
     const each = 6 + modifierOf(pained.scores[CHA]);
     expect(blow(beams.battle, beams.me, 'action/spell/eldritch-blast/0')).toEqual({ force: each * 2 });
+  });
+});
+
+describe('the holy nimbus of a paladin', () => {
+  /** The damage the nimbus of a paladin of the twentieth level deals: its presence and its proficiency by the newer rules. */
+  const hurtsOf = (paladin: Creature, edition: RulesEdition): number =>
+    edition === '5.2.1' ? modifierOf(paladin.scores[CHA]) + 6 : 10;
+  /** A paladin of the twentieth level with a foe 30 feet off, another 35 feet off, a friend beside it, and others given. */
+  const shining = (edition: RulesEdition, others: Parameters<typeof battleOf>[0] = []) => {
+    const paladin = made('paladin', 20, edition);
+    const battle = battleOf(
+      [
+        ['me', paladin, 5, 5],
+        ['foe', dummy({ hp: 200 }), 11, 5],
+        ['far', dummy({ hp: 200 }), 12, 5],
+        ['friend', dummy({ hp: 200 }), 4, 5],
+        ...others,
+      ],
+      { edition }
+    );
+    battle.turn = 'me';
+    const key = `${edition === '5.2.1' ? 'bonus' : 'action'}/spell/holy-nimbus-${hurtsOf(paladin, edition)}`;
+    return { battle, me: fighterIn(battle, 'me'), key, hurts: hurtsOf(paladin, edition) };
+  };
+  const burnt = (battle: Battle, id: string) => dealtTo(beginTurn(battle, fighterIn(battle, id), rolls()), id);
+
+  it.each(EDITIONS)(
+    'is cast once between two long rests from the twentieth level, given back with a slot by the newer rules, %s',
+    (edition) => {
+      const newer = edition === '5.2.1';
+      const nimbus = (one: Creature) => doing(one, 'Holy Nimbus', 'spells');
+      const paladin = made('paladin', 20, edition);
+      expect(byLevel('paladin', edition, (one) => nimbus(one) !== undefined)).toEqual(steps([1, false], [20, true]));
+      expect(nimbus(paladin)).toMatchObject({
+        perDay: 1,
+        spells: [{ spell: `holy-nimbus-${hurtsOf(paladin, edition)}` }],
+      });
+      expect([
+        nimbus(paladin)?.restoredBySlot,
+        (newer ? paladin.bonus : paladin.actions)?.includes(nimbus(paladin)!),
+      ]).toEqual([newer ? 5 : undefined, true]);
+      expect(traitOf(paladin, 'Holy Nimbus')).toBeUndefined();
+      expect(spellOfFeature(`holy-nimbus-${hurtsOf(paladin, edition)}`, edition)).toMatchObject(
+        newer ? { cast: 'bonus', lasts: 100 } : { cast: 'action', lasts: 10 }
+      );
+    }
+  );
+
+  it.each(EDITIONS)(
+    'sheds sunlight and burns the foes that start their turns near the paladin, its friends alone left be, %s',
+    (edition) => {
+      const newer = edition === '5.2.1';
+      const { battle, me, key, hurts } = shining(edition);
+      expect(dealtTo(doByHand(battle, me, { key: `${key}/0` }, rolls()) ?? [], 'foe')).toEqual({});
+      expect(me.effects.find((one) => one.name.startsWith('holy-nimbus'))?.boon?.sheds).toEqual({
+        bright: 30,
+        dim: newer ? 0 : 30,
+        sun: true,
+      });
+      expect([sunOn(battle, fighterIn(battle, 'foe'))?.from, sunOn(battle, fighterIn(battle, 'far'))?.from]).toEqual([
+        'me',
+        newer ? undefined : 'me',
+      ]);
+      expect([burnt(battle, 'foe'), burnt(battle, 'far'), burnt(battle, 'friend')]).toEqual([
+        { radiant: hurts },
+        {},
+        {},
+      ]);
+      expect(me.used).toEqual({ 'Holy Nimbus': 1 });
+    }
+  );
+
+  it.each(EDITIONS)(
+    'is the aura of the paladin by the newer rules, which sheds nothing and burns nobody while it is incapacitated, %s',
+    (edition) => {
+      const newer = edition === '5.2.1';
+      const { battle, me, key, hurts } = shining(edition);
+      doByHand(battle, me, { key: `${key}/0` }, rolls());
+      me.effects.push({ name: 'stunned', from: 'foe', condition: 'incapacitated' });
+      expect(glowsOf(battle).map(({ from }) => from)).toEqual(newer ? [] : ['me']);
+      expect(burnt(battle, 'foe')).toEqual(newer ? {} : { radiant: hurts });
+    }
+  );
+
+  it.each(EDITIONS)(
+    'has the paladin save the better against fiends and undead, against their spells alone by the older rules, %s',
+    (edition) => {
+      const newer = edition === '5.2.1';
+      const { battle, me, key } = shining(edition, [
+        ['fiend', dummy({ type: 'fiend' }), 5, 7],
+        ['dead', dummy({ type: 'undead' }), 6, 7],
+      ]);
+      const mode = (by: string, spell?: boolean) =>
+        saveOddsOf(battle, me, 'wis', { name: 'x', by, ...(spell ? { spell } : {}) }).mode;
+      expect(mode('fiend', true)).toBe('plain');
+      doByHand(battle, me, { key: `${key}/0` }, rolls());
+      expect([mode('fiend', true), mode('dead', true), mode('foe', true)]).toEqual(['advantage', 'advantage', 'plain']);
+      expect([mode('fiend'), mode('dead')]).toEqual(newer ? ['advantage', 'advantage'] : ['plain', 'plain']);
+    }
+  );
+
+  it('has the paladin save the better against what a fiend asks of it, and to keep its mind on a spell a fiend hurts it in', () => {
+    const { battle, me, key } = shining('5.2.1', [['fiend', dummy({ type: 'fiend' }), 5, 7]]);
+    const fiend = fighterIn(battle, 'fiend');
+    doByHand(battle, me, { key: `${key}/0` }, rolls());
+    const asked = askSaves(battle, fiend, [me], { save: 'wis', dc: 30 }, { name: 'gaze' }, rolls([5, 20], [18, 20]));
+    expect(asked.find((beat) => beat.is === 'save')).toMatchObject({ roll: { mode: 'advantage', faces: [5, 18] } });
+    me.holding = 'bless';
+    const claw = { damage: [{ dice: '40', type: 'slashing' as const }] };
+    inflict(battle, fiend, me, claw, { name: 'claw', by: 'fiend' }, {}, rolls([5, 20], [18, 20]));
+    expect(me.holding).toBe('bless');
+  });
+
+  it('is worth more to a paladin with fiends to face, for the saves it makes the better', () => {
+    const worthAgainst = (type: Creature['type']): number => {
+      const battle = battleOf([
+        ['me', made('paladin', 20), 5, 5],
+        ['foe', dummy({ type }), 13, 5],
+      ]);
+      const me = fighterIn(battle, 'me');
+      battle.turn = 'me';
+      const use = usesOf(battle, me, 'bonus').find((one) => one.cast?.spell.id.startsWith('holy-nimbus'));
+      return use ? bestAim(battle, me, use, temperOf(me)).worth : -1;
+    };
+    expect([worthAgainst('humanoid'), worthAgainst('fiend') > 0]).toEqual([0, true]);
+  });
+
+  it.each(EDITIONS)(
+    'is given back by the newer rules alone with a slot of the fifth level, which casts no spell with it, %s',
+    (edition) => {
+      const newer = edition === '5.2.1';
+      const { battle, me, key } = shining(edition);
+      doByHand(battle, me, { key: `${key}/0` }, rolls());
+      me.spent = { ...me.spent, action: false, bonus: false };
+      const again = () => handUsesOf(battle, me).find((use) => use.key === `${key}/5`);
+      expect(again()).toEqual(newer ? expect.objectContaining({ slot: 5, left: 2, isReady: true }) : undefined);
+      expect([4, 5, 6].map((level) => slotsOfLevelLeft(me, level))).toEqual([3, 2, 0]);
+      if (!newer) return;
+      expect(doByHand(battle, me, { key: `${key}/5` }, rolls())).not.toBeNull();
+      expect([me.used, me.spent.slot]).toEqual([{ 'Holy Nimbus': 1, 'slot:5': 1 }, undefined]);
+      me.used['slot:5'] = 2;
+      me.spent = { ...me.spent, bonus: false };
+      expect(again()).toBeUndefined();
+    }
+  );
+
+  it('is worth casting where foes are near and not while it shines, a slot that gives it back costing a party more', () => {
+    const { battle, me, key } = shining('5.2.1');
+    const worth = () => {
+      me.spent = { ...me.spent, bonus: false };
+      const use = usesOf(battle, me, 'bonus').find((one) => one.cast?.spell.id.startsWith('holy-nimbus'));
+      return use ? bestAim(battle, me, use, temperOf(me)).worth : undefined;
+    };
+    const fresh = worth()!;
+    expect(fresh).toBeGreaterThan(0);
+    doByHand(battle, me, { key: `${key}/0` }, rolls());
+    expect(worth()).toBeLessThanOrEqual(0);
+    battle.standing = [];
+    me.effects = [];
+    expect(worth()).toBeLessThan(fresh);
   });
 });

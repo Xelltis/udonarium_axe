@@ -17,6 +17,8 @@ import {
   SpellsAction,
 } from '@axe/domain/rules5e/rules-data';
 import { usesOf } from '@axe/domain/rules5e/uses';
+import { heldAs } from '@axe/domain/rules5e/weapons';
+import { exhaustionOf } from '@axe/domain/rules5e/weariness';
 import { battleOf, fighterIn, rolls, rulesNames, rulesShelf, seededDraw } from '@axe/testing/rules5e-fights';
 
 describe('what a fight may be worth', () => {
@@ -78,7 +80,7 @@ describe.each(RULES_EDITIONS)('the adventurers, %s', (edition) => {
       const made = adventurerOf(role, level, edition);
       expect(names.monsters[made.id]).toBeTruthy();
       for (const action of [...(made.actions ?? []), ...(made.bonus ?? [])]) {
-        if (action.kind !== 'spells') expect(names.actions[action.name], action.name).toBeTruthy();
+        if (action.kind !== 'spells') expect(names.actions[heldAs(action.name)], action.name).toBeTruthy();
         if (action.kind === 'spells')
           for (const { spell } of action.spells) expect(spellOf(spell), spell).toBeDefined();
         if (action.kind === 'multi') {
@@ -222,12 +224,20 @@ describe('growing and resting', () => {
   it('gives back at a long rest what was drained, and leaves what a hand made of the rest', () => {
     const battle = battleOf([['a', adventurerOf('fighter', 1, '5.2.1'), 1, 1]]);
     const a = fighterIn(battle, 'a');
-    Object.assign(a, { hp: 4, maxHp: 8, maxHpLost: 7 });
+    Object.assign(a, { hp: 4, maxHp: 8, sapped: [{ name: 'Life Drain', from: 'b', amount: 7, till: 'rest' }] });
     a.effects.push({ name: 'Aid', from: 'b', boon: { hp: 5 } });
-    clearAfterFight(a);
+    clearAfterFight([a]);
     expect([a.hp, a.maxHp]).toEqual([3, 3]);
     restLong(a, '5.2.1');
-    expect([a.hp, a.maxHp, a.maxHpLost]).toEqual([10, 10, undefined]);
+    expect([a.hp, a.maxHp, a.sapped]).toEqual([10, 10, undefined]);
+  });
+
+  it('takes one level of exhaustion off at a long rest, and leaves the rest of them for the next', () => {
+    const battle = battleOf([['a', adventurerOf('fighter', 1, '5.2.1'), 1, 1]]);
+    const a = fighterIn(battle, 'a');
+    for (const name of ['cold', 'thirst']) a.effects.push({ name, from: 'x', condition: 'exhaustion' });
+    const after = (): number => (restLong(a, '5.2.1'), exhaustionOf(a));
+    expect([after(), after(), after()]).toEqual([1, 0, 0]);
   });
 
   it('has everything back after a long rest', () => {

@@ -1,4 +1,5 @@
 import type { RoleSheet } from '@axe/domain/rules5e/adventurer-kit';
+import type { ClassPicks } from '@axe/domain/rules5e/class-choices';
 import { BARBARIAN } from '@axe/domain/rules5e/roles/barbarian';
 import { BARD } from '@axe/domain/rules5e/roles/bard';
 import { CLERIC } from '@axe/domain/rules5e/roles/cleric';
@@ -46,11 +47,20 @@ export const ROLE_SHEETS: Readonly<Record<AdventurerRole, RoleSheet>> = {
   warlock: WARLOCK,
 };
 
-/** What an adventurer of a level has about it for its people, its past and its calling. */
-export function featuresOf(role: AdventurerRole, level: number, edition: RulesEdition): CreatureTrait[] {
+/** What an adventurer of a level, with its ability modifiers, has about it for its people, its past and its calling. */
+export function featuresOf(
+  role: AdventurerRole,
+  level: number,
+  edition: RulesEdition,
+  mod: readonly number[],
+  picks: ClassPicks = {}
+): CreatureTrait[] {
   const features = ROLE_SHEETS[role].features[edition]
     .filter(({ from, to }) => level >= from && level <= (to ?? Infinity))
-    .map(({ trait, scale }) => (scale ? { ...trait, ...scale(level) } : trait));
+    .filter(({ picked }) => !picked || picks[picked[0]] === picked[1])
+    .map(({ trait, scale, chosen }) =>
+      scale || chosen ? { ...trait, ...scale?.(level, mod), ...chosen?.(picks) } : trait
+    );
   if (role !== 'rogue') return features;
   const sneak: CreatureTrait = {
     name: 'Sneak Attack',

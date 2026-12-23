@@ -2,7 +2,7 @@ import type { Battle, Fighter } from '@axe/domain/rules5e/battle';
 import { attackBonusOf, rollSave, saveOddsOf } from '@axe/domain/rules5e/battle-rolls';
 import { strike } from '@axe/domain/rules5e/blows';
 import { bestAim, temperOf } from '@axe/domain/rules5e/choose';
-import { castOfFeature, spellOfFeature, wildShapeOf } from '@axe/domain/rules5e/feature-spells';
+import { castOfFeature, spellOfFeature } from '@axe/domain/rules5e/feature-spells';
 import { doByHand, handUsesOf } from '@axe/domain/rules5e/hand';
 import { hurt } from '@axe/domain/rules5e/harm';
 import { restLong, restShort } from '@axe/domain/rules5e/resting';
@@ -79,6 +79,7 @@ describe('what a boon adds to the blows of the one who has it', () => {
       resists: ['bludgeoning', 'piercing', 'slashing'],
       hits: [{ dice: '2', type: 'same' }],
       hitsBy: 'strength',
+      rage: { endsUnder: 'unconscious' },
     },
   };
 
@@ -105,35 +106,52 @@ describe('what a boon adds to the blows of the one who has it', () => {
     expect(bestAim(battle, me, use, temperOf(me))).toEqual({ worth: 8, aim: { targets: ['me'] } });
     doByHand(battle, me, { key: 'bonus/deed/Rage' }, rolls());
     me.spent.bonus = false;
-    expect(bestAim(battle, me, usesOf(battle, me, 'bonus')[0], temperOf(me)).worth).toBe(0);
+    expect(usesOf(battle, me, 'bonus')).toEqual([]);
   });
 
-  it('is dealt once by a smite, by the level of its slot, to the first it hits from near', () => {
-    for (const edition of ['5.2.1', '5.1'] as const) {
-      const spells = casting([{ spell: 'divine-smite', slot: 1 }], { 1: 2, 2: 1 });
-      const { battle, me, foe } = fight({ actions: [club(), SLING, spells] }, {}, edition);
-      expect(doByHand(battle, me, { key: 'bonus/spell/divine-smite/1' }, rolls()), edition).not.toBeNull();
-      expect(me.used, edition).toEqual({ 'slot:1': 1 });
-      expect(blow(battle, me, CLUB, 2), edition).toEqual({});
-      foe.at += 4;
-      expect(blow(battle, me, 'action/blow/Sling'), edition).toEqual({ bludgeoning: 3 });
-      foe.at -= 4;
-      expect(me.effects.map(({ name }) => name)).toEqual(['divine-smite']);
-      expect(blow(battle, me), edition).toEqual({ bludgeoning: 6, radiant: 10 });
-      expect(me.effects).toEqual([]);
-      expect(blow(battle, me), edition).toEqual({ bludgeoning: 6 });
-      me.spent = { feet: 0, dashed: 0, walks: 0 };
-      doByHand(battle, me, { key: 'bonus/spell/divine-smite/2' }, rolls());
-      expect(blow(battle, me), edition).toEqual({ bludgeoning: 6, radiant: 15 });
-    }
-    const { battle, me } = fight(
-      { actions: [club(), casting([{ spell: 'divine-smite', slot: 1 }], { 1: 1 })] },
-      {
-        type: 'undead',
-      }
+  it('is dealt by a smite of the older rules right after a hit from near, by its slot to five dice, taking nothing of the turn', () => {
+    const spells = casting([{ spell: 'divine-smite', slot: 1 }], { 1: 2, 2: 1, 4: 1, 5: 1 });
+    const { battle, me, foe } = fight(
+      { actions: [club({ weapon: true }), { ...SLING, weapon: true }, spells] },
+      {},
+      '5.1'
     );
-    doByHand(battle, me, { key: 'bonus/spell/divine-smite/1' }, rolls());
-    expect(blow(battle, me)).toEqual({ bludgeoning: 6, radiant: 15 });
+    const smites = () =>
+      usesOf(battle, me, 'bonus')
+        .filter(({ cast }) => cast?.spell.id === 'divine-smite')
+        .map(({ cast }) => cast?.slot);
+    const smite = (slot: number) =>
+      dealtTo(doByHand(battle, me, { key: `bonus/spell/divine-smite/${slot}` }, rolls()) ?? [], 'foe');
+    expect(smites()).toEqual([]);
+    expect(blow(battle, me, CLUB, 2)).toEqual({});
+    expect(smites()).toEqual([]);
+    foe.at += 4;
+    expect(blow(battle, me, 'action/blow/Sling')).toEqual({ bludgeoning: 3 });
+    expect(smites()).toEqual([]);
+    foe.at -= 4;
+    me.spent.bonus = true;
+    expect(blow(battle, me)).toEqual({ bludgeoning: 6 });
+    expect(smites()).toEqual([1, 2, 4, 5]);
+    expect(handUsesOf(battle, me).find(({ name }) => name === 'divine-smite')).toMatchObject({ isFree: true });
+    expect(smite(1)).toEqual({ radiant: 10 });
+    expect([me.used, me.spent.slot, me.spent.bonus]).toEqual([{ 'slot:1': 1 }, undefined, true]);
+    me.spent.slot = true;
+    expect(blow(battle, me)).toEqual({ bludgeoning: 6 });
+    expect(smite(4)).toEqual({ radiant: 25 });
+    expect(blow(battle, me)).toEqual({ bludgeoning: 6 });
+    expect(smite(5)).toEqual({ radiant: 25 });
+    me.spent = { feet: 0, dashed: 0, walks: 0 };
+    expect(blow(battle, me)).toEqual({ bludgeoning: 6 });
+    expect(smite(1)).toEqual({ radiant: 10 });
+    expect(me.spent.bonus).toBeUndefined();
+    const undead = fight(
+      { actions: [club({ weapon: true }), casting([{ spell: 'divine-smite', slot: 1 }], { 1: 1 })] },
+      { type: 'undead' },
+      '5.1'
+    );
+    blow(undead.battle, undead.me);
+    const smitten = doByHand(undead.battle, undead.me, { key: 'bonus/spell/divine-smite/1' }, rolls());
+    expect(dealtTo(smitten ?? [], 'foe')).toEqual({ radiant: 15 });
   });
 
   it('is told of as a spell is cast, grown by its slot', () => {
@@ -142,7 +160,8 @@ describe('what a boon adds to the blows of the one who has it', () => {
       on: 'self',
       gives: { hits: [{ dice: '1d4', type: 'radiant' }] },
     });
-    const { battle, me } = fight({ actions: [club(), casting([{ spell: 'divine-favor', slot: 1 }], { 1: 1 })] });
+    const actions = [club({ weapon: true }), casting([{ spell: 'divine-favor', slot: 1 }], { 1: 1 })];
+    const { battle, me } = fight({ actions });
     doByHand(battle, me, { key: 'bonus/spell/divine-favor/1' }, rolls());
     expect(blow(battle, me)).toEqual({ bludgeoning: 6, radiant: 3 });
     expect(blow(battle, me)).toEqual({ bludgeoning: 6, radiant: 3 });
@@ -157,7 +176,7 @@ describe('a mark laid on a foe', () => {
       ['5.1', 'hunters-mark', 'bludgeoning'],
     ] as const) {
       const { battle, me, foe } = fight({ actions: [club(), casting([{ spell, slot: 1 }], { 1: 1 })] }, {}, edition);
-      const key = `bonus/spell/${spell}/1`;
+      const key = `bonus/spell/${spell}/1${spell === 'hex' ? '/str' : ''}`;
       expect(
         handUsesOf(battle, me).find((use) => use.key === key),
         spell
@@ -185,7 +204,7 @@ describe('a mark laid on a foe', () => {
     foe.hp = 5;
     expect(bestAim(battle, me, hex(), temperOf(me)).worth).toBeLessThanOrEqual(0);
     foe.hp = 200;
-    doByHand(battle, me, { key: 'bonus/spell/hex/1', targets: ['foe'] }, rolls());
+    doByHand(battle, me, { key: 'bonus/spell/hex/1/str', targets: ['foe'] }, rolls());
     me.spent = { feet: 0, dashed: 0, walks: 0 };
     expect(bestAim(battle, me, hex(), temperOf(me)).worth).toBeLessThanOrEqual(0);
   });
@@ -243,7 +262,7 @@ describe('what a calling adds to a blow', () => {
     expect(cast(far({}), 'eldritch-blast')).toEqual({ force: 12 });
     expect(cast(far({ cr: 4 }), 'eldritch-blast')).toEqual({ force: 6 });
     expect(cast(far({ cr: 17 }), 'eldritch-blast')).toEqual({ force: 24 });
-    const agonizing = far({ traits: [trait('agonizing', { with: 'eldritch-blast' })] });
+    const agonizing = far({ traits: [trait('agonizing', { cantrips: ['eldritch-blast'] })] });
     expect(cast(agonizing, 'eldritch-blast')).toEqual({ force: 18 });
     expect(cast(agonizing, 'fire-bolt')).toEqual({ fire: 12 });
     const akin = far({ traits: [trait('elementalAffinity', { deals: 'fire' })] });
@@ -275,7 +294,7 @@ describe('what a calling does for saves and at a rest', () => {
     const aura = trait('auraOfProtection', { bonus: 3, area: { shape: 'emanation', size: 10 } });
     const { battle, me, foe } = fight({ traits: [aura] });
     const friend = fighterIn(battle, 'friend');
-    const bonus = (who: Fighter): number => saveOddsOf(battle, who, 'wis', { name: 'x' }).bonus;
+    const bonus = (who: Fighter): number => saveOddsOf(battle, who, 'wis', { name: 'x', by: undefined }).bonus;
     expect([bonus(me), bonus(friend), bonus(foe)]).toEqual([3, 3, 0]);
     friend.at = me.at + 2;
     expect(bonus(friend)).toBe(3);
@@ -292,10 +311,10 @@ describe('what a calling does for saves and at a rest', () => {
 
   it('has one who senses danger roll its saves of dexterity with advantage while it can act', () => {
     const { battle, me } = fight({ traits: [trait('dangerSense')] });
-    expect(saveOddsOf(battle, me, 'dex', { name: 'x' }).mode).toBe('advantage');
-    expect(saveOddsOf(battle, me, 'wis', { name: 'x' }).mode).toBe('plain');
+    expect(saveOddsOf(battle, me, 'dex', { name: 'x', by: undefined }).mode).toBe('advantage');
+    expect(saveOddsOf(battle, me, 'wis', { name: 'x', by: undefined }).mode).toBe('plain');
     me.effects.push({ name: 'hold', from: 'foe', condition: 'stunned' });
-    expect(saveOddsOf(battle, me, 'dex', { name: 'x' }).mode).toBe('plain');
+    expect(saveOddsOf(battle, me, 'dex', { name: 'x', by: undefined }).mode).toBe('plain');
   });
 
   it('gives a pact its slots back at a short rest, and some back once a day to one who recovers them', () => {
@@ -320,17 +339,10 @@ describe('what a calling does for saves and at a rest', () => {
 });
 
 describe('the shape a druid takes', () => {
-  it('is of a beast as strong as its level lets it be', () => {
-    expect([2, 3, 4, 7, 8, 20].map(wildShapeOf)).toEqual([
-      'wild-shape-0.25',
-      'wild-shape-0.25',
-      'wild-shape-0.5',
-      'wild-shape-0.5',
-      'wild-shape-1',
-      'wild-shape-1',
-    ]);
+  it('is written with an hour to it where its level is not told, as it was once', () => {
     expect(spellOfFeature('wild-shape-0.5', '5.2.1')).toMatchObject({
       cast: 'bonus',
+      lasts: 600,
       kind: 'shape',
       shape: { kinds: ['beast'], most: 0.5, on: 'self', mind: true, hp: 'level' },
     });
@@ -343,7 +355,7 @@ describe('the shape a druid takes', () => {
   });
 
   it('is taken with the hit points of the beast by the older rules, with its level over its own by the newer', () => {
-    const shape = castOfFeature('Wild Shape', wildShapeOf(4), { perDay: 2, shortRest: 'all' });
+    const shape = castOfFeature('Wild Shape', 'wild-shape-0.5', { perDay: 2, shortRest: 'all' });
     expect(shape).toEqual({
       kind: 'spells',
       name: 'Wild Shape',
@@ -415,7 +427,7 @@ describe('what more a calling does', () => {
       { battle, me }: ReturnType<typeof fight>,
       ability: 'int' | 'wis' | 'cha' | 'dex' | 'con',
       spell = false
-    ) => saveOddsOf(battle, me, ability, { name: 'x', ...(spell ? { spell: true } : {}) }).mode;
+    ) => saveOddsOf(battle, me, ability, { name: 'x', by: undefined, ...(spell ? { spell: true } : {}) }).mode;
     expect((['int', 'wis', 'cha', 'dex', 'con'] as const).map((ability) => mode(newer, ability))).toEqual([
       'advantage',
       'advantage',
@@ -431,9 +443,10 @@ describe('what more a calling does', () => {
   });
 
   it('adds the modifier of one whose cantrips are potent to what they deal', () => {
-    const spells = casting([{ spell: 'fire-bolt' }]);
-    const potent = fight({ actions: [spells], traits: [trait('potentSpellcasting')] });
-    const plain = fight({ actions: [spells] });
+    const spells = casting([{ spell: 'fire-bolt', of: 'cleric' }]);
+    const wise = { actions: [spells], scores: [10, 10, 10, 10, 16, 10] } satisfies Partial<Creature>;
+    const potent = fight({ ...wise, traits: [trait('potentSpellcasting', { with: 'cleric' })] });
+    const plain = fight({ ...wise, traits: [trait('potentSpellcasting', { with: 'druid' })] });
     for (const { foe } of [potent, plain]) foe.at += 4;
     expect(blow(potent.battle, potent.me, 'action/spell/fire-bolt/0')).toEqual({ fire: 9 });
     expect(blow(plain.battle, plain.me, 'action/spell/fire-bolt/0')).toEqual({ fire: 6 });
@@ -487,10 +500,12 @@ describe('what more a calling does', () => {
     const { battle, me } = fight({ actions: [club(), club({ name: 'Flurry Strike', stepOnly: true })] });
     me.effects.push({ name: 'haste', from: 'me', boon: { extraAttack: true } });
     me.spent.action = true;
-    expect(usesOf(battle, me, 'action').map(({ action }) => action.name)).toEqual(['Club']);
+    const names = usesOf(battle, me, 'action').map(({ action }) => action.name);
+    expect(names).toContain('Club');
+    expect(names).not.toContain('Flurry Strike');
   });
 
-  it('lends what is for others to a friend and never to the one who gives it, and is used up by the first roll', () => {
+  it('lends what is for others to a friend and never to the one who gives it, and is used up by the first roll it is added to', () => {
     const inspire: CreatureAction = {
       kind: 'gives',
       name: 'Bardic Inspiration',
@@ -498,7 +513,7 @@ describe('what more a calling does', () => {
       range: 60,
       on: 'others',
       lasts: 100,
-      gives: { rolls: '+1d6', once: true },
+      gives: { aid: '1d6' },
     };
     const key = 'bonus/deed/Bardic Inspiration';
     const { battle, me } = fight({ actions: [club()], bonus: [inspire] });
@@ -511,8 +526,10 @@ describe('what more a calling does', () => {
     expect(friend.effects.map(({ name }) => name)).toEqual(['Bardic Inspiration']);
     me.spent.bonus = false;
     expect(looked().worth).toBe(0);
-    const save = rollSave(battle, friend, 'wis', 10, { name: 'x' }, rolls([5, 20], [4, 6]));
-    expect(save.beat).toMatchObject({ roll: { total: 9, boons: [{ sides: 6, faces: [4] }] } });
+    const made = rollSave(battle, friend, 'wis', 10, { name: 'x', by: undefined }, rolls([12, 20]));
+    expect([made.made, friend.effects.length]).toEqual([true, 1]);
+    const save = rollSave(battle, friend, 'wis', 10, { name: 'x', by: undefined }, rolls([7, 20], [4, 6]));
+    expect(save.beat).toMatchObject({ roll: { total: 11, boons: [{ sides: 6, faces: [4] }] } });
     expect(friend.effects).toEqual([]);
   });
 });

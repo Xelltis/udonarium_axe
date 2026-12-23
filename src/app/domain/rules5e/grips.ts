@@ -1,0 +1,154 @@
+import { type Arming, mayBeTwinned, nameOfCarried } from '@axe/domain/rules5e/arming';
+import type { Battle, DroppedWeapon, Fighter } from '@axe/domain/rules5e/battle';
+import { isTagged } from '@axe/domain/rules5e/battle';
+import { isCaster, ownBlowsOf } from '@axe/domain/rules5e/gear-kit';
+import { magicItemOf, placeOf } from '@axe/domain/rules5e/magic-items';
+import type { AttackAction, WeaponForm } from '@axe/domain/rules5e/rules-data';
+import { heldAs, isWeaponName, weaponOf, type WeaponSheet } from '@axe/domain/rules5e/weapons';
+
+/** What somebody makes its blows out of, where it goes about with weapons of the tables: no creature of a stat block does. */
+export function armsOfOwn({ creature }: Pick<Fighter, 'creature'>): Arming | undefined {
+  return creature.arms;
+}
+
+/**
+ * How many of a weapon somebody goes about with, by the name of its blow with it: where that is not counted one, or one
+ * for each hand it strikes with it.
+ */
+export function countCarried({ edition }: Pick<Battle, 'edition'>, fighter: Fighter, name: string): number {
+  const own = heldAs(name);
+  const arms = armsOfOwn(fighter);
+  if (arms) {
+    const some = arms.pack.weapons.filter((one) => nameOfCarried(edition, one) === own);
+    return some.length > 0 ? some.reduce((sum, { count }) => sum + count, 0) : 1;
+  }
+  const { actions = [], bonus = [] } = fighter.creature;
+  const blows = [...actions, ...bonus].filter((one) => one.kind === 'attack' && heldAs(one.name) === own);
+  return Math.max(1, new Set(blows.map((one) => one.name)).size);
+}
+
+/** Whether something that lies on the board is missing from a fighter as it is, being its own or that of its shape. */
+export function isMissedBy({ id, form }: Pick<Fighter, 'id' | 'form'>, { who, own }: DroppedWeapon): boolean {
+  return who === id && !(own && form);
+}
+
+/** How many of a weapon somebody has about it still, those that lie on the board or hover out of its hands gone from it. */
+export function countLeft(battle: Battle, fighter: Fighter, name: string): number {
+  const own = heldAs(name);
+  const lying = (battle.dropped ?? []).filter((one) => isMissedBy(fighter, one) && heldAs(one.name) === own).length;
+  const hovering = battle.standing.filter(
+    ({ spell, from }) => from === fighter.id && battle.spellOf(spell)?.releases === own
+  ).length;
+  return countCarried(battle, fighter, own) - lying - hovering;
+}
+
+/** The weapon of the table a blow of somebody's is struck with, where it goes about with that as one of the tables. */
+export function sheetIn(
+  { edition }: Pick<Battle, 'edition'>,
+  { arm }: Pick<AttackAction, 'arm'>
+): WeaponSheet | undefined {
+  return arm ? weaponOf(edition, arm) : undefined;
+}
+
+/** The names of the weapons somebody strikes with, whichever hand that is in, none twice, in the order of its blows. */
+export function weaponsOwned({ edition }: Pick<Battle, 'edition'>, { creature }: Pick<Fighter, 'creature'>): string[] {
+  const all = [...(creature.actions ?? []), ...(creature.bonus ?? [])];
+  const names = all.flatMap((one) =>
+    one.kind === 'attack' && isWeaponName(edition, one.name) ? [heldAs(one.name)] : []
+  );
+  return [...new Set(names)];
+}
+
+/** The magic things somebody has with it that are held to be used, by their ids: wands, staffs and rods. */
+export function heldThingsOf({ creature: { gear = [] } }: Fighter): string[] {
+  return gear.filter((id) => {
+    const item = magicItemOf(id);
+    return item !== null && placeOf(item) === 'hand';
+  });
+}
+
+/** Whether something goes by the name of a magic thing somebody has with it that is held to be used. */
+export function isHeldThing(fighter: Fighter, name: string): boolean {
+  return heldThingsOf(fighter).includes(name);
+}
+
+/**
+ * What somebody has in its hands: weapons, by the names of its blows with them, one of a name as often as it holds it,
+ * and magic things, by their ids. Those it was last seen with that it has about it still, and before that those it goes
+ * about with ready, none beside a light and a shield that take both its hands.
+ */
+export function gripOf(battle: Battle, fighter: Fighter): string[] {
+  if (fighter.lamp && isTagged(fighter, 'shield')) return [];
+  const held = fighter.grip ?? readyOf(battle, fighter).slice(0, fighter.lamp ? 1 : undefined);
+  return held.filter((name, at) => {
+    const before = held.slice(0, at).filter((one) => one === name).length;
+    return before < countLeft(battle, fighter, name);
+  });
+}
+
+/**
+ * What somebody goes into a fight with in its hands: what it said it would where it still can, and else the first of
+ * its weapons, with its other hand free to draw whatever it wants next. One who does better with its spells has a
+ * magic thing it casts by there instead.
+ */
+export function readyOf(battle: Battle, fighter: Fighter): string[] {
+  const isWithIt = (name: string): boolean => countLeft(battle, fighter, name) > 0;
+  const things = armsOfOwn(fighter) ? heldThingsOf(fighter).filter(isWithIt) : [];
+  return readyAmong(fighter, weaponsOwned(battle, fighter).filter(isWithIt), things);
+}
+
+function readyAmong(fighter: Fighter, owned: readonly string[], things: readonly string[]): string[] {
+  const asked = fighter.ready?.filter((name) => owned.includes(name) || things.includes(name));
+  if (asked && (asked.length > 0 || fighter.ready!.length < 1)) return asked;
+  const [first] = owned;
+  if (things.length > 0 && isMostlyCaster(fighter)) return [things[0]];
+  return first === undefined ? [] : [first];
+}
+
+/**
+ * Whether somebody has a weapon of its, by the name of its blows, or another magic thing in its hands: whatever it goes
+ * about with, for one whose hands are not counted.
+ */
+export function isInHand(fighter: Fighter, name: string): boolean {
+  if (!armsOfOwn(fighter)) return true;
+  const held = fighter.grip ?? readyAmong(fighter, weaponsOwned({ edition: '5.2.1' }, fighter), heldThingsOf(fighter));
+  return held.includes(name);
+}
+
+/** The form a weapon of somebody's is in, by the name of its blows, for what changes that (see `Imbued.form`). */
+export function formIn({ effects }: Pick<Fighter, 'effects'>, weapon: string): WeaponForm {
+  return effects.find(({ boon }) => boon?.arms?.weapon === weapon && boon.arms.form)?.boon?.arms?.form ?? 'own';
+}
+
+/** Whether somebody has at hand what something asks for: what it has to hold, and that in one of the forms it takes. */
+export function isAtHand(fighter: Fighter, { holding, inForms }: Pick<AttackAction, 'holding' | 'inForms'>): boolean {
+  if (holding === undefined) return true;
+  return isInHand(fighter, holding) && (!inForms || inForms.includes(formIn(fighter, holding)));
+}
+
+/** Whether somebody does better with spells of its own than with any weapon of its. */
+function isMostlyCaster({ creature: { bare, ...creature } }: Fighter): boolean {
+  const own = bare ?? creature;
+  return isCaster(own) && ownBlowsOf(own).length < 1;
+}
+
+/**
+ * Every way somebody may go into a fight with something in its hands or with none: each weapon and each magic thing
+ * alone, each two light weapons, and nothing at all.
+ */
+export function waysReady(battle: Battle, fighter: Fighter): string[][] {
+  const arms = armsOfOwn(fighter);
+  if (!arms) return [];
+  const { actions = [] } = fighter.creature;
+  const owned = weaponsOwned(battle, fighter);
+  const lights = owned.filter((name) =>
+    actions.some(
+      (one) => one.kind === 'attack' && one.name === name && mayBeTwinned(battle.edition, sheetIn(battle, one))
+    )
+  );
+  const pairs = lights.flatMap((one, at) =>
+    lights.slice(at).flatMap((two) => (one !== two || countCarried(battle, fighter, one) > 1 ? [[one, two]] : []))
+  );
+  const alone = [...owned, ...heldThingsOf(fighter)].map((name) => [name]);
+  return [...alone, ...(isTagged(fighter, 'shield') ? [] : pairs), []];
+}

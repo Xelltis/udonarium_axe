@@ -1,17 +1,15 @@
 import { RULES_EDITIONS } from '@axe/domain/rules5e/rules-data';
 import {
   cantripsOf,
-  CASTER_ROLES,
   firstRanked,
   highestSlotOf,
-  learntSpells,
   rankingOf,
   readyCountOf,
+  readyingOf,
   slotsOf,
+  type SpellReady,
 } from '@axe/domain/rules5e/spell-learning';
 import { rulesShelf } from '@axe/testing/rules5e-fights';
-
-const LEVELS = Array.from({ length: 20 }, (_, at) => at + 1);
 
 describe('the spell slots and the spells a caster has by its level', () => {
   it('gives each its slots by the table of its calling', () => {
@@ -69,49 +67,52 @@ describe('the spell slots and the spells a caster has by its level', () => {
   });
 });
 
-describe.each(RULES_EDITIONS)('the spells each caster chooses, %s', (edition) => {
-  const { spells, spellOf } = rulesShelf(edition);
+describe.each(RULES_EDITIONS)('the cures a caster may have ready in place of others, %s', (edition) => {
+  const { spells } = rulesShelf(edition);
 
-  it.each(CASTER_ROLES)('%s chooses as many as it may of its own list, within its slots', (role) => {
-    for (const seed of ['a', 'k2x9']) {
-      for (const level of LEVELS) {
-        const mods = LEVELS.map(() => 3);
-        const chosen = learntSpells({ role, level, edition, mods, spells, seed, given: [] });
-        const tag = `${seed} ${level}`;
-        expect(new Set(chosen.map(({ spell }) => spell)).size, tag).toBe(chosen.length);
-        expect(
-          chosen.filter(({ level: at }) => at === 0),
-          tag
-        ).toHaveLength(cantripsOf(role, level));
-        const top = highestSlotOf(role, level, edition);
-        const own = chosen.filter((one) => one.level > 0 && !one.isOnlyFree);
-        expect(own.length, tag).toBe(readyCountOf(role, level, edition, 3));
-        for (const one of chosen) {
-          expect(spellOf(one.spell)?.classes, `${tag} ${one.spell}`).toContain(role);
-          expect(spellOf(one.spell)?.level, `${tag} ${one.spell}`).toBe(one.level);
-          if (!one.isOnlyFree) expect(one.level, `${tag} ${one.spell}`).toBeLessThanOrEqual(top);
-        }
-      }
-    }
+  it('may ready the cures of its own list it has slots for and lacks, but for those whose spells are learnt for good', () => {
+    const chosen: SpellReady[] = [{ spell: 'bless', level: 1 }];
+    const cures = (role: Parameters<typeof readyingOf>[0]['role'], level: number, book?: string[]) =>
+      readyingOf({ role, level, edition, spells }, chosen, book)?.cures;
+    const at = (level: number) => cures('cleric', level)!;
+    expect(at(4)).toContain('lesser-restoration');
+    expect(at(4)).not.toContain('remove-curse');
+    expect(at(5)).toContain('remove-curse');
+    expect(at(5)).not.toContain('greater-restoration');
+    expect(at(9)).toContain('greater-restoration');
+    expect(at(11)).toContain('heal');
+    expect(at(20)).not.toContain('cure-wounds');
+    expect(cures('druid', 9)).not.toContain('remove-curse');
+    expect(cures('wizard', 9, ['remove-curse', 'sleep'])).toEqual(['remove-curse']);
+    expect(cures('wizard', 9, ['sleep'])).toBeUndefined();
+    expect((['bard', 'sorcerer', 'warlock'] as const).map((role) => cures(role, 20))).toEqual([
+      undefined,
+      undefined,
+      undefined,
+    ]);
+    expect(cures('ranger', 20) !== undefined).toBe(edition === '5.2.1');
+    expect(readyingOf({ role: 'paladin', level: 20, edition, spells }, chosen)?.most).toBe(
+      edition === '5.2.1' ? 1 : undefined
+    );
+    expect(readyingOf({ role: 'cleric', level: 5, edition, spells }, chosen)).not.toHaveProperty('most');
   });
 
-  it('gives a warlock one spell of each level from the sixth on, to cast once without a slot', () => {
-    const arcana = (level: number) =>
-      learntSpells({ role: 'warlock', level, edition, mods: LEVELS.map(() => 3), spells, seed: 'a', given: [] })
-        .filter(({ isOnlyFree }) => isOnlyFree)
-        .map(({ level: at }) => at);
-    expect([10, 11, 13, 15, 17, 20].map(arcana)).toEqual([[], [6], [6, 7], [6, 7, 8], [6, 7, 8, 9], [6, 7, 8, 9]]);
-  });
-
-  it('does not choose again what it was given, and keeps what it chose as it grows', () => {
-    const given = [{ spell: 'cure-wounds', level: 1, isExtra: true }];
-    const at = (level: number) =>
-      learntSpells({ role: 'cleric', level, edition, mods: LEVELS.map(() => 3), spells, seed: 'zz', given });
-    for (const level of LEVELS.slice(1)) {
-      const before = at(level - 1).map(({ spell }) => spell);
-      const now = at(level).map(({ spell }) => spell);
-      expect(now).not.toContain('cure-wounds');
-      expect(now, `${level}`).toEqual(expect.arrayContaining(before));
-    }
+  it('gives up what it chose last and what heals nobody first, and nothing it has by anything but its calling', () => {
+    const ready: SpellReady[] = [
+      { spell: 'guidance', level: 0 },
+      { spell: 'bless', level: 1 },
+      { spell: 'cure-wounds', level: 1 },
+      { spell: 'bane', level: 1 },
+      { spell: 'lesser-restoration', level: 2 },
+      { spell: 'aid', level: 2, isExtra: true },
+      { spell: 'command', level: 1, isFree: true },
+      { spell: 'sanctuary', level: 1, isAtWill: true },
+      { spell: 'heroism', level: 1, isOnlyFree: true },
+      { spell: 'death-ward', level: 4, isAhead: true },
+    ];
+    const readying = (had: readonly SpellReady[]) => readyingOf({ role: 'cleric', level: 9, edition, spells }, had);
+    expect(readying(ready)?.spares).toEqual(['bane', 'bless', 'lesser-restoration', 'cure-wounds']);
+    expect(readying(ready)?.cures).not.toContain('lesser-restoration');
+    expect(readying(ready.filter(({ isExtra }) => isExtra))).toBeUndefined();
   });
 });

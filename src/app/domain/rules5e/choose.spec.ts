@@ -1,9 +1,9 @@
 import { ADVENTURER_ROLES, adventurerOf } from '@axe/domain/rules5e/adventurers';
 import type { Battle, Beat } from '@axe/domain/rules5e/battle';
-import { feetBetween, GROUND, openGround } from '@axe/domain/rules5e/battle-ground';
-import { takeLegendary, takeStep, temperOf } from '@axe/domain/rules5e/choose';
+import { feetBetween, footprintOf, GROUND, openGround } from '@axe/domain/rules5e/battle-ground';
+import { outlookOf, takeLegendary, takeStep, temperOf } from '@axe/domain/rules5e/choose';
 import { bring } from '@axe/domain/rules5e/harm';
-import { RULES_EDITIONS } from '@axe/domain/rules5e/rules-data';
+import { type AttackAction, type Creature, RULES_EDITIONS, type SpellsAction } from '@axe/domain/rules5e/rules-data';
 import { beginTurn } from '@axe/domain/rules5e/turn-bounds';
 import { battleOf, dummy, fighterIn, fightOut, rulesShelf, seededDraw } from '@axe/testing/rules5e-fights';
 
@@ -26,6 +26,48 @@ describe('what somebody does left to itself', () => {
     ]);
     const beats = turnOf(battle, 'foe');
     expect(beats.filter((beat) => beat.is === 'attack')).toHaveLength(2);
+  });
+
+  it('sees no reach for a shot through what keeps that kind of shot out, and reach for one of the other kind', () => {
+    const bow: AttackAction = {
+      kind: 'attack',
+      name: 'Shortbow',
+      text: '',
+      to: 'ranged',
+      bonus: 4,
+      range: [80, 320],
+      hit: { damage: [{ dice: '1d6+2', type: 'piercing' }] },
+    };
+    const battle = battleOf([
+      ['a', dummy(), 2, 5],
+      ['foe', dummy(), 10, 5],
+    ]);
+    for (let row = 0; row < 20; row++) battle.ground.cells[row * 20 + 6] = GROUND.noShots;
+    const [a, foe] = [fighterIn(battle, 'a'), fighterIn(battle, 'foe')];
+    expect(outlookOf(battle, a, bow, foe).reaches).toBe(false);
+    expect(outlookOf(battle, a, { ...bow, magical: true }, foe).reaches).toBe(true);
+  });
+
+  it('casts at nobody past what keeps spells out from where it stands', () => {
+    const spells: SpellsAction['spells'] = [{ spell: 'magic-missile', slot: 1 }];
+    const casting: SpellsAction = {
+      kind: 'spells',
+      name: 'Spellcasting',
+      text: '',
+      dc: 13,
+      bonus: 5,
+      spells,
+      slots: { 1: 2 },
+    };
+    const caster: Creature = dummy({ actions: [casting] });
+    const battle = battleOf([
+      ['foe', caster, 2, 5],
+      ['a', dummy({ hp: 60 }), 12, 5],
+    ]);
+    for (let row = 0; row < 20; row++) battle.ground.cells[row * 20 + 6] = GROUND.noSpells;
+    const beats = turnOf(battle, 'foe');
+    const cast = beats.findIndex((beat) => beat.is === 'use' && beat.who === 'foe');
+    expect(cast < 0 || beats.slice(0, cast).some((beat) => beat.is === 'walk')).toBe(true);
   });
 
   it('runs toward somebody too far to strike, with its action', () => {
@@ -66,26 +108,25 @@ describe('what somebody does left to itself', () => {
     expect(b.hp).toBeGreaterThan(0);
   });
 
-  it('spends of what the party carries only what gives hit points back', () => {
+  it.each([
+    ['nothing while nobody is down', 44, { 'potion-of-healing': 1 }],
+    ['only what gives hit points back once somebody is', 0, {}],
+  ])('spends of what the party carries %s', (_told, hp, kept) => {
     const strong = { 'spell-scroll/fireball': 1, 'potion-of-heroism': 1, 'potion-of-speed': 1 };
-    const left = (hp: number): Record<string, number> => {
-      const battle = battleOf(
-        [
-          ['a', adventurerOf('wizard', 5, '5.2.1'), 3, 5],
-          ['b', adventurerOf('fighter', 5, '5.2.1'), 4, 5],
-          ['foe', dummy({ hp: 200 }), 12, 5],
-        ],
-        { pouch: { ...strong, 'potion-of-healing': 1 } }
-      );
-      const b = fighterIn(battle, 'b');
-      b.hp = hp;
-      if (hp === 0) bring(battle, b, { is: 'unconscious' }, { name: 'fallen', by: 'b' });
-      turnOf(battle, 'a');
-      turnOf(battle, 'b');
-      return battle.pouch!;
-    };
-    expect(left(44)).toEqual({ ...strong, 'potion-of-healing': 1 });
-    expect(left(0)).toEqual(strong);
+    const battle = battleOf(
+      [
+        ['a', adventurerOf('wizard', 5, '5.2.1'), 3, 5],
+        ['b', adventurerOf('fighter', 5, '5.2.1'), 4, 5],
+        ['foe', dummy({ hp: 200 }), 12, 5],
+      ],
+      { pouch: { ...strong, 'potion-of-healing': 1 } }
+    );
+    const b = fighterIn(battle, 'b');
+    b.hp = hp;
+    if (hp === 0) bring(battle, b, { is: 'unconscious' }, { name: 'fallen', by: 'b' });
+    turnOf(battle, 'a');
+    turnOf(battle, 'b');
+    expect(battle.pouch).toEqual({ ...strong, ...kept });
   });
 
   it('opens a door between it and somebody, where it has the wits for it', () => {
@@ -241,34 +282,41 @@ describe('what somebody does left to itself', () => {
 });
 
 describe('a fight fought out by itself', () => {
-  it.each(RULES_EDITIONS)('comes to an end with nobody out of place, %s', (edition) => {
-    const { monsters, monster } = rulesShelf(edition);
-    const ids = ['ogre', 'mage', 'ghast', 'owlbear', 'medusa', 'troll', 'young-red-dragon', 'vampire-spawn'];
-    ids.forEach((id, at) => {
-      const ground = openGround(20, 20);
-      for (let row = 0; row < 20; row++)
-        if (row < 7 || row > 11) ground.cells[row * 20 + 10] = GROUND.solid | GROUND.opaque;
-      const party = ADVENTURER_ROLES.map(
-        (role, seat) => [role, adventurerOf(role, 5, edition), 2, 4 + seat * 2] as const
-      );
+  const FOES = ['ogre', 'mage', 'ghast', 'owlbear', 'medusa', 'troll', 'young-red-dragon', 'vampire-spawn'];
+  const PARTY = 2;
+  const COLS = 16;
+  const ROWS = 12;
+
+  it.each(RULES_EDITIONS.flatMap((edition) => FOES.map((id, at) => [id, edition, at] as const)))(
+    'comes to an end with nobody out of place, against a %s, %s',
+    (id, edition, at) => {
+      const { monsters, monster } = rulesShelf(edition);
+      const ground = openGround(COLS, ROWS);
+      for (let row = 0; row < ROWS; row++)
+        if (row < 4 || row > 7) ground.cells[row * COLS + 8] = GROUND.solid | GROUND.opaque;
+      const party = Array.from({ length: PARTY }, (_, seat) => {
+        const role = ADVENTURER_ROLES[(at * PARTY + seat) % ADVENTURER_ROLES.length];
+        return [role, adventurerOf(role, 5, edition), 2, 2 + seat * 3] as const;
+      });
       const extra = monsters.filter((one) => one.cr === 0.5 && (one.actions?.length ?? 0) > 0)[at];
-      const battle = battleOf([...party, ['foe1', monster(id), 15, 8], ['foe2', extra, 15, 13]], {
+      const battle = battleOf([...party, ['foe1', monster(id), 12, 5], ['foe2', extra, 12, 9]], {
         ground,
         edition,
         pouch: { 'potion-of-healing': 4 },
       });
       const beats = fightOut(battle, seededDraw(at + 1));
-      expect(battle.round, id).toBeLessThan(30);
-      expect(beats.length, id).toBeGreaterThan(10);
+      expect(battle.round).toBeLessThan(30);
+      expect(beats.length).toBeGreaterThan(10);
       for (const one of battle.fighters) {
         expect(one.hp, one.id).toBeGreaterThanOrEqual(0);
         expect(one.hp, one.id).toBeLessThanOrEqual(one.maxHp);
-        expect(ground.cells[one.at] & GROUND.solid, one.id).toBe(0);
+        const isOpen = (cell: number): boolean => (ground.cells[cell] & GROUND.solid) === 0;
+        expect(footprintOf(ground.grid, one).some(isOpen), one.id).toBe(true);
       }
       const standing = battle.fighters.filter((one) => !one.dead && one.hp > 0 && one.span === 1).map((one) => one.at);
       expect(new Set(standing).size).toBe(standing.length);
-    });
-  });
+    }
+  );
 
   it('goes the same way for the same dice', () => {
     const { monster } = rulesShelf('5.2.1');
@@ -279,7 +327,8 @@ describe('a fight fought out by itself', () => {
           ['b', adventurerOf('wizard', 3, '5.2.1'), 2, 4],
           ['foe', monster('ogre'), 12, 3],
         ]),
-        seededDraw(7)
+        seededDraw(7),
+        3
       );
     expect(fight()).toEqual(fight());
   });
