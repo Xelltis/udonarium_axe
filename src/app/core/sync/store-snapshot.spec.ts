@@ -1,7 +1,13 @@
 import { SyncObject } from '@axe/core/sync/decorator';
 import { GameObject, ObjectContext } from '@axe/core/sync/game-object';
 import { ObjectStore } from '@axe/core/sync/object-store';
-import { putBackQuietly, restoreStore, snapshotStore, takeOutQuietly } from '@axe/core/sync/store-snapshot';
+import {
+  giveWayQuietly,
+  putBackQuietly,
+  restoreStore,
+  snapshotStore,
+  takeOutQuietly,
+} from '@axe/core/sync/store-snapshot';
 import { DataElement } from '@axe/domain/data/data-element';
 
 /** Counts the changes it takes in from peers, which a store put back must not count as one. */
@@ -152,6 +158,27 @@ describe('taking objects out quietly and putting them back', () => {
 
     expect(store.get('quiet-taken')).toBe(again);
     again.destroy();
+    store.clearDeleteHistory();
+  });
+});
+
+describe('having objects give way to copies held elsewhere', () => {
+  const store = ObjectStore.instance;
+
+  it('puts an object below any other copy of it, keeping what it holds and its place here, telling nobody', () => {
+    const element = DataElement.create('席', 'mine', {}, 'give-way');
+    element.value = 'changed';
+    expect(element.version).toBeGreaterThan(0);
+    const sent = vi.spyOn(store, 'update');
+
+    giveWayQuietly([element]);
+
+    expect(sent).not.toHaveBeenCalled();
+    sent.mockRestore();
+    expect(element.version).toBe(0);
+    expect(element.value).toBe('changed');
+    expect(store.get('give-way')).toBe(element);
+    element.destroy();
     store.clearDeleteHistory();
   });
 });

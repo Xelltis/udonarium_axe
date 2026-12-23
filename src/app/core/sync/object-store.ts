@@ -36,7 +36,18 @@ export class ObjectStore {
 
   private readonly localChanges: Map<string, number> = new Map();
 
+  private addingOwn = false;
+
   private constructor() {}
+
+  /**
+   * Whether the object being put in the store just now, as its onStoreAdded reads it, is this seat's
+   * own doing, made or read in here and sent to the room, rather than one arriving from elsewhere or
+   * put back as it was. False outside an add.
+   */
+  get addsOwn(): boolean {
+    return this.addingOwn;
+  }
 
   /**
    * Puts an object in the store, runs its onStoreAdded hook and announces it on objectAdded$.
@@ -73,7 +84,13 @@ export class ObjectStore {
     objectsMap.set(object.identifier, object);
     if (shouldBroadcast) GameObject.watcher?.added(object);
     beforeLifecycle?.();
-    object.onStoreAdded();
+    const outer = this.addingOwn;
+    this.addingOwn = shouldBroadcast;
+    try {
+      object.onStoreAdded();
+    } finally {
+      this.addingOwn = outer;
+    }
     if (shouldBroadcast && this.get(object.identifier) === object) {
       this.update(object.toContext());
       GameObject.onUpdate?.(object);

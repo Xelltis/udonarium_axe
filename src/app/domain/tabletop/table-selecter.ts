@@ -4,6 +4,9 @@ import { GameObject } from '@axe/core/sync/game-object';
 import { ObjectStore } from '@axe/core/sync/object-store';
 import { GameTable } from '@axe/domain/tabletop/game-table';
 
+/** The name the room's table selecter, the one {@link TableSelecter.instance} answers, goes by. */
+export const TABLE_SELECTER = 'TableSelecter';
+
 @SyncObject('TableSelecter')
 export class TableSelecter extends GameObject {
   private static _instance: TableSelecter | undefined;
@@ -12,9 +15,9 @@ export class TableSelecter extends GameObject {
    * on first use.
    */
   static get instance(): TableSelecter {
-    const stored = ObjectStore.instance.get<TableSelecter>('TableSelecter');
+    const stored = ObjectStore.instance.get<TableSelecter>(TABLE_SELECTER);
     if (stored) return (TableSelecter._instance = stored);
-    if (!TableSelecter._instance) TableSelecter._instance = new TableSelecter('TableSelecter');
+    if (!TableSelecter._instance) TableSelecter._instance = new TableSelecter(TABLE_SELECTER);
     TableSelecter._instance.initialize();
     return TableSelecter._instance;
   }

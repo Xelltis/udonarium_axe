@@ -57,6 +57,39 @@ describe('ObjectStore', () => {
       expect(obj.onStoreAdded).toHaveBeenCalled();
     });
 
+    it('says, to the object put in, whether it is this seat’s own or arriving from elsewhere, and no more once it is in', () => {
+      const own = new GameObject('adds-own-here');
+      const arriving = new GameObject('adds-own-arriving');
+      const inner = new GameObject('adds-own-inner');
+      const seen: Record<string, boolean[]> = { own: [], arriving: [], inner: [] };
+      vi.spyOn(inner, 'onStoreAdded').mockImplementation(() => seen['inner'].push(store.addsOwn));
+      vi.spyOn(own, 'onStoreAdded').mockImplementation(() => {
+        seen['own'].push(store.addsOwn);
+        store.add(inner, false);
+        seen['own'].push(store.addsOwn);
+      });
+      vi.spyOn(arriving, 'onStoreAdded').mockImplementation(() => seen['arriving'].push(store.addsOwn));
+
+      store.add(own);
+      store.add(arriving, false);
+
+      expect(seen).toEqual({ own: [true, true], arriving: [false], inner: [false] });
+      expect(store.addsOwn).toBe(false);
+      for (const object of [own, arriving, inner]) store.remove(object);
+    });
+
+    it('stops saying an object is this seat’s own when its onStoreAdded throws', () => {
+      const failing = new GameObject('adds-own-failing');
+      vi.spyOn(failing, 'onStoreAdded').mockImplementation(() => {
+        throw new Error('failed');
+      });
+
+      expect(() => store.add(failing)).toThrow('failed');
+
+      expect(store.addsOwn).toBe(false);
+      store.remove(failing);
+    });
+
     it('should not add duplicate objects', () => {
       const obj = new GameObject('test-id-3');
       store.add(obj, false);

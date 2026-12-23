@@ -101,9 +101,15 @@ function applySampleStats(character: GameCharacter, profile: keyof typeof SAMPLE
 /** The name the first table a new room opens on is made under. */
 export const FIRST_TABLE = 'gameTable';
 
+/**
+ * The name the table selecter made with the first table goes by, beside the one the app reads
+ * (`TableSelecter.instance`). Both follow the table chosen.
+ */
+export const FIRST_TABLE_SELECTER = 'tableSelecter';
+
 /** Makes the table selector and the first table a new room opens on, and puts it in view. */
 export function makeDefaultTable(imageStorage: ImageStorage): void {
-  const tableSelecter = new TableSelecter('tableSelecter');
+  const tableSelecter = new TableSelecter(FIRST_TABLE_SELECTER);
   tableSelecter.initialize();
 
   const gameTable = new GameTable(FIRST_TABLE);

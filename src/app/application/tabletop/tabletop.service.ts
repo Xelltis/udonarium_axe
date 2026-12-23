@@ -1,4 +1,4 @@
-import { computed, DestroyRef, inject, Injectable, Injector, Signal } from '@angular/core';
+import { computed, DestroyRef, inject, Injectable, Injector, Signal, untracked } from '@angular/core';
 import { TRANSLATE_FN } from '@axe/application/i18n/translate.token';
 import { RolePermissionService } from '@axe/application/permission/role-permission.service';
 import { ObjectChangeService } from '@axe/application/sync/object-change.service';
@@ -320,6 +320,28 @@ export class TabletopService {
   }
 
   /**
+   * A table came into the room or went out of it, which may change the table in view without the table
+   * selecter changing: the chosen table may come after the selecter that chose it, as a room is joined,
+   * where the first table stood in for it till then, or one in view may be taken out quietly. Whatever
+   * follows the selecter's version (`versionOf`) to find the table in view is told the selecter changed,
+   * and what stands on the table in view is found again.
+   */
+  private tableCameOrWent(): void {
+    untracked(() => {
+      this.refreshTableInView();
+      this.objectChange.notifyChanged(this.tableSelecter.identifier);
+    });
+  }
+
+  /** Finds again what stands on the table in view, and tells whatever follows each kind of it. */
+  private refreshTableInView(): void {
+    for (const aliasName of [...TABLE_CHILD_ALIASES, GameCharacter.aliasName]) {
+      this.refreshCache(aliasName);
+      this.objectChange.notifyCollectionChanged(aliasName);
+    }
+  }
+
+  /**
    * Keeps the caches of what stands on the table in step. Every change is heard, not only the table's
    * own kinds: a change to an object that is not on the table, or not there any more, refreshes its kind
    * as well.
@@ -328,14 +350,15 @@ export class TabletopService {
     this.refreshCacheAll();
     this.objectChange.objectAdded$.subscribe((e) => {
       this.refreshCache(e.aliasName);
+      if (e.aliasName === GameTable.aliasName) this.tableCameOrWent();
+    }, this.destroyRef);
+    this.objectChange.objectRemoved$.subscribe((e) => {
+      if (e.aliasName === GameTable.aliasName) this.tableCameOrWent();
     }, this.destroyRef);
     this.objectChange.objectChanged$.subscribe((event) => {
       this.followMySeat();
       if (event.identifier === this.currentTable.identifier || event.identifier === this.tableSelecter.identifier) {
-        for (const aliasName of [...TABLE_CHILD_ALIASES, GameCharacter.aliasName]) {
-          this.refreshCache(aliasName);
-          this.objectChange.notifyCollectionChanged(aliasName);
-        }
+        this.refreshTableInView();
         return;
       }
 

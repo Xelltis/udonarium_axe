@@ -88,6 +88,15 @@ export function takeOutQuietly(objects: readonly GameObject[]): ObjectContext[] 
 }
 
 /**
+ * Has objects give way to any copy of them held elsewhere, telling nobody: their versions go below
+ * every other copy's, so that whatever copy a room holds is taken in place of them and none of theirs
+ * is asked for. What they hold is left as it is, and they stay on this device.
+ */
+export function giveWayQuietly(objects: readonly GameObject[]): void {
+  for (const object of objects) applyAsData(object, { ...object.toContext(), majorVersion: 0, minorVersion: 0 });
+}
+
+/**
  * Puts objects taken out by {@link takeOutQuietly} back as they were, versions and all, telling
  * nobody. One held under its name again meanwhile is left as it is.
  */

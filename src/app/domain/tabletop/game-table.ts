@@ -3,6 +3,7 @@ import { Attributes } from '@axe/core/sync/attributes';
 import { SyncObject, SyncVar } from '@axe/core/sync/decorator';
 import { ObjectNode } from '@axe/core/sync/object-node';
 import { type SavedAttributes } from '@axe/core/sync/object-serializer';
+import { ObjectStore } from '@axe/core/sync/object-store';
 import { DEFAULT_AMBIENCE_DENSITY } from '@axe/domain/effect/ambience/ambience-kind';
 import { CutInMultiDirectionMode } from '@axe/domain/tabletop/cut-in-multi-direction';
 import { MINIMAP_RADIUS_CELLS } from '@axe/domain/tabletop/first-person/minimap-look';
@@ -277,12 +278,14 @@ export class GameTable extends ObjectNode {
 
   // GameObject Lifecycle
   /**
-   * When the table arrives in the object store already selected, announces it as the table being
-   * viewed.
+   * When the table is brought in here already selected, as a saved room is read in, announces it as
+   * the table being viewed. One arriving from elsewhere, or put back as it was, leaves the view to the
+   * room's table selecter, which says which table everyone views: a table a joining seat had in view
+   * would otherwise take everyone to it.
    */
   override onStoreAdded() {
     super.onStoreAdded();
-    if (this.selected) emitSelectGameTable({ identifier: this.identifier });
+    if (this.selected && ObjectStore.instance.addsOwn) emitSelectGameTable({ identifier: this.identifier });
   }
 
   /** What a save writes of the table: everything it holds but the view the master is sharing. */

@@ -5,8 +5,10 @@ import { JukeboxEngineService } from '@axe/application/media/jukebox-engine.serv
 import { PersonalVolumeService } from '@axe/application/media/personal-volume.service';
 import { ObjectChangeService } from '@axe/application/sync/object-change.service';
 import { TabletopActionService } from '@axe/application/tabletop/tabletop-action.service';
+import { FIRST_TABLE, FIRST_TABLE_SELECTER } from '@axe/application/tabletop/tabletop-default-setup';
 import { ConfirmService } from '@axe/application/ui/confirm.service';
 import { SnackbarService } from '@axe/application/ui/snackbar.service';
+import { selectGameTable$ } from '@axe/core/event/domain-events';
 import { Network } from '@axe/core/network/network';
 import { setNetworkIsolated } from '@axe/core/network/network-isolation';
 import { AudioFile } from '@axe/core/storage/audio-file';
@@ -23,6 +25,8 @@ import { ChatTabList } from '@axe/domain/chat/chat-tab-list';
 import { DataElement } from '@axe/domain/data/data-element';
 import { Jukebox } from '@axe/domain/media/jukebox';
 import { PeerCursor } from '@axe/domain/peer/peer-cursor';
+import { GameTable } from '@axe/domain/tabletop/game-table';
+import { TableSelecter } from '@axe/domain/tabletop/table-selecter';
 import { TEST_PROVIDERS } from '@axe/testing/test-providers';
 
 describe('StartRoomService', () => {
@@ -803,6 +807,69 @@ describe('StartRoomService', () => {
       expect(ObjectStore.instance.get('MainTab')).toBeNull();
       expect(ObjectStore.instance.get('testCharacter_1')).toBeNull();
       expect(sample).not.toHaveBeenCalled();
+    });
+
+    describe('the first table and the table selecters', () => {
+      let firstSelecter: TableSelecter;
+
+      beforeEach(() => {
+        const table = new GameTable(FIRST_TABLE);
+        table.selected = true;
+        table.initialize();
+        table.appendChild(DataElement.create('卓のメモ', '', {}, 'first-table-held'));
+        firstSelecter = new TableSelecter(FIRST_TABLE_SELECTER);
+        firstSelecter.initialize();
+        for (const selecter of [TableSelecter.instance, firstSelecter]) {
+          for (let change = 0; change < 3; change++) selecter.viewTableIdentifier = FIRST_TABLE;
+        }
+      });
+
+      afterEach(() => {
+        for (const identifier of [FIRST_TABLE, FIRST_TABLE_SELECTER]) ObjectStore.instance.get(identifier)?.destroy();
+        ObjectStore.instance.clearDeleteHistory();
+      });
+
+      it('takes the first table and all it holds off this page alone, marking nothing deleted', () => {
+        service.putAwayForJoin();
+
+        for (const identifier of [FIRST_TABLE, 'first-table-held']) {
+          expect(ObjectStore.instance.get(identifier)).toBeNull();
+          expect(ObjectStore.instance.isDeleted(identifier)).toBe(false);
+        }
+      });
+
+      it('keeps the table selecters, giving way to whatever copy the room holds, however many changes they had been through', () => {
+        service.putAwayForJoin();
+
+        for (const selecter of [TableSelecter.instance, firstSelecter]) {
+          expect(ObjectStore.instance.get(selecter.identifier)).toBe(selecter);
+          expect(selecter.viewTableIdentifier).toBe(FIRST_TABLE);
+          expect(selecter.majorVersion + selecter.minorVersion).toBe(0);
+        }
+      });
+
+      it('puts the first table back as it was once the join comes to nothing, leaving the view where it was', () => {
+        const shown: string[] = [];
+        const off = selectGameTable$.subscribe((event) => shown.push(event.identifier));
+
+        service.putAwayForJoin()(false);
+
+        off();
+        const back = ObjectStore.instance.get<GameTable>(FIRST_TABLE)!;
+        expect(back.selected).toBe(true);
+        expect(ObjectStore.instance.get<DataElement>('first-table-held')?.parent).toBe(back);
+        expect(shown).toEqual([]);
+        expect(TableSelecter.instance.viewTableIdentifier).toBe(FIRST_TABLE);
+      });
+
+      it('lets the first table go once joined into a room server’s room, which hands back what it holds', () => {
+        vi.spyOn(Network, 'peerContexts', 'get').mockReturnValue([]);
+        vi.spyOn(Network, 'authorityPeerId', 'get').mockReturnValue('@authority');
+
+        service.putAwayForJoin()(true);
+
+        expect(ObjectStore.instance.get(FIRST_TABLE)).toBeNull();
+      });
     });
   });
 });

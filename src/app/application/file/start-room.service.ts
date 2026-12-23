@@ -6,7 +6,12 @@ import { JukeboxEngineService } from '@axe/application/media/jukebox-engine.serv
 import { PersonalVolumeService } from '@axe/application/media/personal-volume.service';
 import { ObjectChangeService } from '@axe/application/sync/object-change.service';
 import { TabletopActionService } from '@axe/application/tabletop/tabletop-action.service';
-import { SAMPLE_PARTIES, SAMPLE_PIECES } from '@axe/application/tabletop/tabletop-default-setup';
+import {
+  FIRST_TABLE,
+  FIRST_TABLE_SELECTER,
+  SAMPLE_PARTIES,
+  SAMPLE_PIECES,
+} from '@axe/application/tabletop/tabletop-default-setup';
 import { TUTORIAL_PARTS } from '@axe/application/tabletop/tutorial-board';
 import { ConfirmService } from '@axe/application/ui/confirm.service';
 import { SnackbarService } from '@axe/application/ui/snackbar.service';
@@ -20,6 +25,7 @@ import { StartRoomStore } from '@axe/core/storage/start-room-store';
 import { GameObject, ObjectContext } from '@axe/core/sync/game-object';
 import { ObjectStore } from '@axe/core/sync/object-store';
 import {
+  giveWayQuietly,
   isOrSitsUnder,
   putBackQuietly,
   restoreStore,
@@ -32,6 +38,7 @@ import { DEFAULT_CHAT_TABS } from '@axe/domain/chat/constants';
 import { Jukebox } from '@axe/domain/media/jukebox';
 import { parseInviteLink } from '@axe/domain/peer/invite-link';
 import { PeerCursor } from '@axe/domain/peer/peer-cursor';
+import { TABLE_SELECTER } from '@axe/domain/tabletop/table-selecter';
 
 /** How long the start waits on the browser to say whether it keeps a room to start on, at most. */
 const PREPARE_TIMEOUT_MS = 1500;
@@ -44,6 +51,9 @@ const isSeatOwnKind = (object: GameObject): boolean => SEAT_OWN.has(object.alias
 
 /** The things the page sets out of its own, the sample pieces, their parties and the tutorial, by their names. */
 const SAMPLE_THINGS: readonly string[] = [...SAMPLE_PIECES, ...SAMPLE_PARTIES, ...TUTORIAL_PARTS];
+
+/** The table selecters every page makes with its first table, which say what table the room views. */
+const TABLE_SELECTERS: readonly string[] = [TABLE_SELECTER, FIRST_TABLE_SELECTER];
 
 /** The table as the page first set it out, before the start room went in. */
 interface TableBefore {
@@ -184,12 +194,15 @@ export class StartRoomService {
    * the pictures and sounds the start room brought go. The seat's own cursor and bar stay, and so do
    * the pictures they show, though not the start room's speaker the cursor last spoke as.
    *
-   * The things every page sets out of its own, the sample pieces, their parties, the tutorial and
-   * the first two chat tabs, are taken off this page alone too, marking nothing deleted: the room
-   * joined would otherwise take in whichever of them it holds no record of having deleted, as one a
-   * room server keeps that never held them does, or one whose game master started on a room of
-   * their own, and they would turn up in it as the seat came in. A room that holds them gives them
-   * back. What the seat made of its own before the join still goes in with it.
+   * The things every page sets out of its own, the sample pieces, their parties, the tutorial, the
+   * first table with all it holds and the first two chat tabs, are taken off this page alone too,
+   * marking nothing deleted: the room joined would otherwise take in whichever of them it holds no
+   * record of having deleted, as one a room server keeps that never held them does, or one whose game
+   * master started on a room of their own, and they would turn up in it as the seat came in. The
+   * first table would take everyone's view to it besides. A room that holds them gives them back. The
+   * table selecters stay, giving way to the room's, which say what table everyone views; one of the
+   * page's that had been through more changes would otherwise be taken in place of the room's. What
+   * the seat made of its own before the join still goes in with it.
    *
    * Told the join came to something, it lets the start room and what it set aside go, but for a room
    * nobody else is in, which hands nothing back: there what it set aside is put back, and the sample
@@ -208,10 +221,9 @@ export class StartRoomService {
       this.startRoomOut = false;
       this.putAway = true;
     }
-    const held = [...SAMPLE_THINGS, ...DEFAULT_CHAT_TABS.map((tab) => tab.identifier)]
-      .map((identifier) => this.objectStore.get(identifier))
-      .filter((object): object is GameObject => object !== null);
+    const held = this.held([...SAMPLE_THINGS, FIRST_TABLE, ...DEFAULT_CHAT_TABS.map((tab) => tab.identifier)]);
     if (held.length > 0) this.setAside = [...(this.setAside ?? []), ...takeOutQuietly(held)];
+    giveWayQuietly(this.held(TABLE_SELECTERS));
     let over = false;
     return (joined) => {
       if (over) return;
@@ -448,6 +460,13 @@ export class StartRoomService {
     if (!aside) return;
     putBackQuietly(aside);
     for (const tab of DEFAULT_CHAT_TABS) this.objectStore.get<ChatTab>(tab.identifier)?.markForRead();
+  }
+
+  /** Those of the named objects this page holds. */
+  private held(identifiers: readonly string[]): GameObject[] {
+    return identifiers
+      .map((identifier) => this.objectStore.get(identifier))
+      .filter((object): object is GameObject => object !== null);
   }
 
   /** Whether any of the sample pieces, their parties or the tutorial is on this page. */
