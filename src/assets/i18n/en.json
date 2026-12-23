@@ -9376,7 +9376,8 @@
           "magic": "magic",
           "plants": "magical plants that hinder movement",
           "turning": "being turned",
-          "aimedSpell": "spells aimed at them alone"
+          "aimedSpell": "spells aimed at them alone",
+          "vapours": "harmful gas and vapour"
         },
         "creatureType": {
           "aberration": "Aberration",
@@ -10527,7 +10528,21 @@
           "potion-of-climbing": "Brown, silver and gray layers resembling bands of stone",
           "potion-of-flying": "A clear liquid that floats at the top of its container, cloudy white impurities drifting in it",
           "potion-of-speed": "A yellow fluid streaked with black that swirls on its own",
-          "restorative-ointment": "A thick mixture that smells faintly of aloe"
+          "restorative-ointment": "A thick mixture that smells faintly of aloe",
+          "elixir-of-health": "A clear red liquid with tiny bubbles of light in it",
+          "oil-of-etherealness": "Beads of a cloudy grey oil form on the outside of the vial and quickly evaporate",
+          "oil-of-slipperiness": "A sticky black unguent, thick and heavy, that flows quickly when poured",
+          "philter-of-love": "A rose-hued, bubbling liquid with one easy-to-miss bubble shaped like a heart",
+          "potion-of-animal-friendship": "Stirring the muddy liquid brings a fish scale, a hummingbird feather, a cat claw or a squirrel hair into view",
+          "potion-of-clairvoyance": "An eyeball bobs in the yellowish liquid but vanishes when the vial is opened",
+          "potion-of-diminution": "The red in the clear liquid shrinks to a tiny bead and then spreads out again",
+          "potion-of-growth": "The red in the clear liquid spreads from a tiny bead and then shrinks again",
+          "potion-of-gaseous-form": "The vial seems to hold fog that moves and pours like water",
+          "potion-of-giant-strength": "A sliver of light resembling a giant’s fingernail floats in the clear liquid",
+          "potion-of-longevity": "A tiny heart hangs in the amber liquid, still beating",
+          "potion-of-mind-reading": "An egg-shaped cloud of pink floats in the dense purple liquid",
+          "potion-of-vitality": "The crimson liquid pulses with dull light, like a heartbeat",
+          "potion-of-water-breathing": "A cloudy green fluid that smells of the sea, with a bubble like a jellyfish in it"
         },
         "itemNeeds": "needs attunement",
         "itemCurse": "cursed",
@@ -10620,6 +10635,230 @@
           },
           "cape-of-the-mountebank": {
             "smoke": "smoke"
+          },
+          "ring-of-air-elemental-command": {
+            "compels": "Elemental Compulsion",
+            "free": "Feather Fall",
+            "more": "the ring roused",
+            "earth": "through earth"
+          },
+          "ring-of-air-elemental-command-roused": {
+            "compels": "Elemental Compulsion",
+            "free": "Feather Fall",
+            "more": "the ring roused",
+            "earth": "through earth"
+          },
+          "ring-of-earth-elemental-command": {
+            "compels": "Elemental Compulsion",
+            "free": "Feather Fall",
+            "more": "the ring roused",
+            "earth": "through earth"
+          },
+          "ring-of-earth-elemental-command-roused": {
+            "compels": "Elemental Compulsion",
+            "free": "Feather Fall",
+            "more": "the ring roused",
+            "earth": "through earth"
+          },
+          "ring-of-fire-elemental-command": {
+            "compels": "Elemental Compulsion",
+            "free": "Feather Fall",
+            "more": "the ring roused",
+            "earth": "through earth"
+          },
+          "ring-of-fire-elemental-command-roused": {
+            "compels": "Elemental Compulsion",
+            "free": "Feather Fall",
+            "more": "the ring roused",
+            "earth": "through earth"
+          },
+          "ring-of-water-elemental-command": {
+            "compels": "Elemental Compulsion",
+            "free": "Feather Fall",
+            "more": "the ring roused",
+            "earth": "through earth"
+          },
+          "ring-of-water-elemental-command-roused": {
+            "compels": "Elemental Compulsion",
+            "free": "Feather Fall",
+            "more": "the ring roused",
+            "earth": "through earth"
+          },
+          "ring-of-shooting-stars": {
+            "lights": "lights",
+            "stars": "Shooting Stars",
+            "spheres": "Lightning Spheres"
+          },
+          "rod-of-absorption": {
+            "spent": "energy spent"
+          },
+          "cloak-of-the-bat": {
+            "flies": "flight in the dark",
+            "bat": "into a Bat"
+          },
+          "helm-of-telepathy": {
+            "reads": "reading minds",
+            "suggests": "suggestion"
+          },
+          "necklace-of-prayer-beads": {
+            "blessing": "Bead of Blessing",
+            "blessing-x": "Bead of Blessing (2)",
+            "blessing-xx": "Bead of Blessing (3)",
+            "blessing-xxx": "Bead of Blessing (4)",
+            "blessing-xxxx": "Bead of Blessing (5)",
+            "blessing-xxxxx": "Bead of Blessing (6)",
+            "curing": "Bead of Curing",
+            "curing-x": "Bead of Curing (2)",
+            "curing-xx": "Bead of Curing (3)",
+            "curing-xxx": "Bead of Curing (4)",
+            "curing-xxxx": "Bead of Curing (5)",
+            "curing-xxxxx": "Bead of Curing (6)",
+            "favor": "Bead of Favor",
+            "favor-x": "Bead of Favor (2)",
+            "favor-xx": "Bead of Favor (3)",
+            "favor-xxx": "Bead of Favor (4)",
+            "favor-xxxx": "Bead of Favor (5)",
+            "favor-xxxxx": "Bead of Favor (6)",
+            "smiting": "Bead of Smiting",
+            "smiting-x": "Bead of Smiting (2)",
+            "smiting-xx": "Bead of Smiting (3)",
+            "smiting-xxx": "Bead of Smiting (4)",
+            "smiting-xxxx": "Bead of Smiting (5)",
+            "smiting-xxxxx": "Bead of Smiting (6)",
+            "summons": "Bead of Summons",
+            "summons-x": "Bead of Summons (2)",
+            "summons-xx": "Bead of Summons (3)",
+            "summons-xxx": "Bead of Summons (4)",
+            "summons-xxxx": "Bead of Summons (5)",
+            "summons-xxxxx": "Bead of Summons (6)",
+            "windwalking": "Bead of Wind Walking",
+            "windwalking-x": "Bead of Wind Walking (2)",
+            "windwalking-xx": "Bead of Wind Walking (3)",
+            "windwalking-xxx": "Bead of Wind Walking (4)",
+            "windwalking-xxxx": "Bead of Wind Walking (5)",
+            "windwalking-xxxxx": "Bead of Wind Walking (6)"
+          },
+          "dancing-sword": {
+            "dance": "Tossed into the air"
+          },
+          "oathbow": {
+            "oath": "The oath"
+          },
+          "hammer-of-thunderbolts": {
+            "power": "Hurled"
+          },
+          "rod-of-lordly-might": {
+            "drain": "Drain life",
+            "paralyze": "Paralyze",
+            "terrify": "Terrify",
+            "form": "Its buttons",
+            "ram": "The ram"
+          },
+          "helm-of-brilliance": {
+            "opals": "Opals",
+            "fire-opals": "Fire opals",
+            "diamonds": "Diamonds",
+            "rubies": "Rubies",
+            "flames": "A weapon set ablaze",
+            "light": "The light of its diamonds",
+            "warmth": "The warmth of its rubies"
+          },
+          "cube-of-force": {
+            "gas": "The face against air and mist",
+            "matter": "The face against what is not alive",
+            "life": "The face against what lives",
+            "spells": "The face against spells",
+            "all": "The face against everything"
+          },
+          "figurine-of-the-silver-raven": {
+            "messenger": "The raven sent with a message"
+          },
+          "eversmoking-bottle": {
+            "smoke": "Smoke"
+          },
+          "decanter-of-endless-water": {
+            "stream": "A stream (1 gallon)",
+            "fountain": "A fountain (5 gallons)",
+            "geyser": "A geyser",
+            "aimed": "The geyser aimed"
+          },
+          "gem-of-brightness": {
+            "light": "Its light",
+            "beam": "A beam",
+            "flare": "A flare"
+          },
+          "lantern-of-revealing": {
+            "hood": "Its hood lowered"
+          },
+          "candle-of-invocation": {
+            "gate": "Gate"
+          },
+          "pipes-of-the-sewers": {
+            "play": "Played",
+            "rats": "Swarms of rats called"
+          },
+          "iron-flask": {
+            "traps": "One shut in it"
+          },
+          "efreeti-bottle": {
+            "nature": "What the efreeti does",
+            "openings": "Times it opens",
+            "attacks": "An efreeti that attacks",
+            "serves": "An efreeti that serves",
+            "wishes": "An efreeti that grants wishes"
+          },
+          "mirror-of-life-trapping": {
+            "frees": "One let out"
+          },
+          "deck-of-many-things": {
+            "cards": "Its cards",
+            "fool": "The fool",
+            "jester": "The jester",
+            "knight": "The knight",
+            "skull": "The avatar of death"
+          },
+          "mysterious-deck": {
+            "cards": "Its cards",
+            "fool": "The fool",
+            "jester": "The jester",
+            "knight": "The knight",
+            "skull": "The avatar of death"
+          },
+          "bag-of-beans": {
+            "dump": "Dumped out",
+            "plant": "A bean planted"
+          },
+          "hat-of-many-spells": {
+            "wonder": "Something else"
+          },
+          "dimensional-shackles": {
+            "takes-off": "Taken off"
+          },
+          "dragon-orb": {
+            "peer": "Looked into",
+            "free": "A spell for no charge",
+            "calls": "Dragons called"
+          },
+          "amulet-of-the-planes": {
+            "astray": "A plane not meant"
+          },
+          "sphere-of-annihilation": {
+            "moves": "The sphere sent on"
+          },
+          "robe-of-useful-items": {
+            "dagger": "The dagger",
+            "lantern": "The lantern",
+            "mirror": "The mirror",
+            "pole": "The pole",
+            "rope": "The rope",
+            "sack": "The sack",
+            "patch": "Another patch"
+          },
+          "crystal-ball-of-mind-reading": {
+            "reads": "Minds read"
+          },
+          "crystal-ball-of-telepathy": {
+            "suggests": "A suggestion"
           }
         },
         "store": {
@@ -10817,10 +11056,165 @@
           "wings-of-flying": "Flies 60 feet for an hour with an action; another action ends it early",
           "broom-of-flying": "Astride it with an action, you fly 50 feet a turn until you land (30 where you and all you carry weigh over 200 pounds)",
           "boots-of-speed": "A bonus action doubles your speed (by 5.1, your walking speed alone) and has opportunity attacks against you at disadvantage. Another ends it",
-          "periapt-of-health": "2d4+2 hit points back. Advantage on saves against poison",
+          "periapt-of-health": "By 5.1 you catch no disease while you wear it, and those you have do nothing. By 5.2.1 an action regains 2d4+2 hit points once a day, and you save against being poisoned with advantage",
           "rope-of-entanglement": "One creature you see within 20 feet is restrained on a failed DC 15 dexterity save. It gets loose with a DC 15 strength or dexterity check, and you let it go with a bonus action. The rope has AC 20 and 20 HP, one of which comes back every 5 minutes; at 0 it is destroyed",
           "iron-bands": "Thrown at a Huge or smaller creature within 60 feet: a hit restrains it until you let go with a bonus action. Whoever can touch the bands may break them with an action and a DC 20 strength check, but not try again for 24 hours once they fail",
-          "pipes-of-haunting": "Foes within 30 feet (that hear it, by 5.1) are frightened for a minute on a failed DC 15 wisdom save. One who succeeds is immune to the pipes for 24 hours, whoever plays them. By 5.1 only one proficient with a wind instrument may play them"
+          "pipes-of-haunting": "Foes within 30 feet (that hear it, by 5.1) are frightened for a minute on a failed DC 15 wisdom save. One who succeeds is immune to the pipes for 24 hours, whoever plays them. By 5.1 only one proficient with a wind instrument may play them",
+          "ring-of-air-elemental-command": "Attacks on elementals (by 5.1 air elementals alone) have advantage, and theirs on you disadvantage. By 5.2.1: resistance to lightning, a fly speed equal to your speed, and hovering. Wind Wall (1), Gust of Wind (2), Chain Lightning (3); by 5.2.1 Feather Fall (0) as well, DC 18; an action compels an elemental within 60 feet until your next turn. By 5.1: you fall slowly and unhurt; two charges cast Dominate Monster on a air elemental (DC 17); slaying one rouses the ring",
+          "ring-of-air-elemental-command-roused": "Attacks on air elementals have advantage, and theirs on you disadvantage. You fall slowly and unhurt. Resistance to lightning, a fly speed equal to your speed, and hovering. Wind Wall (1), Gust of Wind (2), Chain Lightning (3). Two charges cast Dominate Monster on a air elemental. DC 17",
+          "ring-of-earth-elemental-command": "Attacks on elementals (by 5.1 earth elementals alone) have advantage, and theirs on you disadvantage. By 5.2.1: resistance to acid, and you move through earth and rock at half speed. Stone Shape (2), Stoneskin (3), Wall of Stone (3); by 5.2.1 Earthquake (5) as well, DC 18; an action compels an elemental within 60 feet until your next turn. By 5.1: rubble, rocks and dirt are no difficult terrain for you; two charges cast Dominate Monster on a earth elemental (DC 17); slaying one rouses the ring",
+          "ring-of-earth-elemental-command-roused": "Attacks on earth elementals have advantage, and theirs on you disadvantage. Rubble, rocks and dirt are no difficult terrain for you. Resistance to acid, and you move through earth and rock at half speed. Stone Shape (2), Stoneskin (3), Wall of Stone (3). Two charges cast Dominate Monster on a earth elemental. DC 17",
+          "ring-of-fire-elemental-command": "Attacks on elementals (by 5.1 fire elementals alone) have advantage, and theirs on you disadvantage. By 5.2.1: immunity to fire. Burning Hands (1), Fireball (2), Wall of Fire (3); by 5.2.1 Fire Storm (4) as well, DC 18; an action compels an elemental within 60 feet until your next turn. By 5.1: resistance to fire damage; two charges cast Dominate Monster on a fire elemental (DC 17); slaying one rouses the ring",
+          "ring-of-fire-elemental-command-roused": "Attacks on fire elementals have advantage, and theirs on you disadvantage. Resistance to fire damage. Immunity to fire. Burning Hands (1), Fireball (2), Wall of Fire (3). Two charges cast Dominate Monster on a fire elemental. DC 17",
+          "ring-of-water-elemental-command": "Attacks on elementals (by 5.1 water elementals alone) have advantage, and theirs on you disadvantage. By 5.2.1: you breathe under water and swim as fast as you walk. Create or Destroy Water (1), Ice Storm (2), Control Water (3), Wall of Ice (3); by 5.2.1 Water Walk (2) and Tsunami (5) in place of Control Water, and a swim speed of 60 feet, DC 18; an action compels an elemental within 60 feet until your next turn. By 5.1: you walk on water; two charges cast Dominate Monster on a water elemental (DC 17); slaying one rouses the ring",
+          "ring-of-water-elemental-command-roused": "Attacks on water elementals have advantage, and theirs on you disadvantage. You walk on water. You breathe under water and swim as fast as you walk. Create or Destroy Water (1), Ice Storm (2), Control Water (3), Wall of Ice (3). Two charges cast Dominate Monster on a water elemental. DC 17",
+          "potion-of-hill-giant-strength": "Your Strength is 21 for an hour, unless it is as high already",
+          "potion-of-frost-giant-strength": "Your Strength is 23 for an hour, unless it is as high already",
+          "potion-of-stone-giant-strength": "Your Strength is 23 for an hour, unless it is as high already",
+          "potion-of-fire-giant-strength": "Your Strength is 25 for an hour, unless it is as high already",
+          "potion-of-cloud-giant-strength": "Your Strength is 27 for an hour, unless it is as high already",
+          "potion-of-storm-giant-strength": "Your Strength is 29 for an hour, unless it is as high already",
+          "potion-of-growth": "You grow one size: advantage on Strength checks and saves, and 1d4 more damage with weapons. 10 minutes by 5.2.1, 1d4 hours by 5.1",
+          "potion-of-diminution": "You shrink one size: disadvantage on Strength checks and saves, and 1d4 less damage with weapons. 1d4 hours",
+          "potion-of-gaseous-form": "For an hour you are a cloud: you fly 10 feet a turn and pass through cracks, but neither attack nor cast. A bonus action ends it",
+          "potion-of-animal-friendship": "By 5.2.1 you cast Animal Friendship at level 3 as you drink it; by 5.1 as often as you like for an hour. DC 13",
+          "potion-of-poison": "Poison damage (4d6 by 5.2.1, 3d6 by 5.1), and poisoned on a failed DC 13 constitution save. By 5.1 it deals 3d6 more as each of your turns starts, 1d6 less for each save made as one ends",
+          "potion-of-vitality": "Takes away all exhaustion and the poisoned condition. For 24 hours each Hit Die you spend gives back its most",
+          "potion-of-water-breathing": "You breathe under water, for 24 hours by 5.2.1 and for one by 5.1",
+          "potion-of-clairvoyance": "You cast Clairvoyance as you drink it, with no concentration by 5.2.1",
+          "potion-of-mind-reading": "You cast Detect Thoughts (DC 13) as you drink it, for 10 minutes with no concentration by 5.2.1",
+          "philter-of-love": "You are charmed for an hour by the next creature you see within 10 minutes",
+          "elixir-of-health": "Cures disease, and ends the blinded, deafened, paralyzed and poisoned conditions",
+          "oil-of-etherealness": "Rubbed in for 10 minutes, it takes one to the Ethereal Plane for an hour. One vial for one of medium size or smaller, and another for each size above",
+          "oil-of-slipperiness": "Rubbed in for 10 minutes, it gives Freedom of Movement for 8 hours. Poured out with an action, it makes a 10-foot square slippery for as long",
+          "potion-of-longevity": "You grow younger, and what magic aged you by is undone",
+          "ring-of-telekinesis": "Casts Telekinesis as often as you like, by 5.1 on objects nobody wears or carries alone",
+          "ring-of-swimming": "A swim speed of 40 feet",
+          "ring-of-water-walking": "You walk on any liquid as on the ground. By 5.2.1 you cast Water Walk on yourself as often as you like",
+          "ring-of-feather-falling": "You fall 60 feet a round and take no damage from falling",
+          "ring-of-animal-influence": "Animal Friendship (1), Fear on Beasts alone (1), Speak with Animals (1), DC 13",
+          "ring-of-three-wishes": "A charge casts Wish. Spent, it is only a ring",
+          "ring-of-mind-shielding": "Nobody reads your thoughts, feelings, creature type or alignment by magic without your leave",
+          "ring-of-x-ray-vision": "An action lets you see through what is solid within 30 feet for a minute. From the second time before a long rest on, a failed DC 15 constitution save costs a level of exhaustion",
+          "ring-of-regeneration": "You regain 1d6 HP every 10 minutes while you have any, and a lost part of the body grows back in 1d6+1 days",
+          "ring-of-shooting-stars": "Dancing Lights and Light as often as you like (by 5.1 out of bright light alone). Faerie Fire (1); one to four spheres of lightning (2), each going off at whoever comes within 5 feet, the fewer the harder; shooting stars (one a charge, 5d4 in a 15-foot cube, dexterity save for half). DC 15",
+          "ring-of-spell-storing": "Keeps up to 5 levels of spells (levels 1 to 5) cast into it by anyone who touches it, for its wearer to cast with the numbers of whoever put them there",
+          "boots-of-levitation": "Casts Levitate on you as often as you like",
+          "cloak-of-the-bat": "Advantage on Stealth checks. Out of bright light, with both hands free, you fly 40 feet a turn. Once a day, out of bright light, you turn into a Bat that keeps your mind",
+          "cloak-of-the-manta-ray": "You breathe under water and swim 60 feet a turn",
+          "hat-of-disguise": "Casts Disguise Self as often as you like, until the hat comes off",
+          "helm-of-telepathy": "Casts Detect Thoughts (as often as you like by 5.1, once a day by 5.2.1) and Suggestion once a day, DC 13",
+          "helm-of-teleportation": "Casts Teleport (1)",
+          "medallion-of-thoughts": "Casts Detect Thoughts (1), DC 13",
+          "eyes-of-the-eagle": "Advantage on Perception checks that rely on sight",
+          "gem-of-seeing": "An action gives you truesight of 120 feet for 10 minutes",
+          "gloves-of-missile-snaring": "Hit by a ranged weapon with a hand free, your reaction takes 1d10 and your Dexterity modifier off the damage",
+          "gloves-of-thievery": "+5 to Sleight of Hand checks",
+          "necklace-of-adaptation": "You breathe in any place. Advantage on saves against being poisoned by 5.2.1, and against harmful gas and vapour by 5.1",
+          "amulet-of-proof-against-detection": "No divination takes hold of you and no magical sensor shows you (by 5.2.1 unless you allow it)",
+          "wand-of-magic-detection": "Casts Detect Magic (1)",
+          "wand-of-secrets": "Points at the nearest trap (1), within 60 feet by 5.2.1 and 30 by 5.1",
+          "wand-of-enemy-detection": "For a minute you know where foes within 60 feet are (1), hidden and invisible ones as well, as long as you hold the wand",
+          "ioun-stone-of-absorption": "Your reaction cancels a spell of level 4 or lower cast by one you see (by 5.1 aimed at you alone). After 20 levels in all it is but a stone",
+          "ioun-stone-of-greater-absorption": "Your reaction cancels a spell of level 8 or lower cast by one you see (by 5.1 aimed at you alone). After 20 levels in all (50 by 5.1) it is but a stone",
+          "ioun-stone-of-regeneration": "You regain 15 HP every hour while you have any",
+          "ioun-stone-of-sustenance": "You need neither food nor drink",
+          "ioun-stone-of-reserve": "Keeps up to 4 levels of spells (3 by 5.1) cast into it by anyone who touches it, for whoever wears it to cast",
+          "necklace-of-prayer-beads": "A bonus action casts the spell of a bead: {{of}}. Each bead once a day",
+          "rod-of-resurrection": "Heal (1), Resurrection (5)",
+          "rod-of-rulership": "Foes you see within 120 feet are charmed for 8 hours on a failed DC 15 wisdom save, and are on your side. Harm from you or yours ends it",
+          "rod-of-absorption": "Your reaction takes in a spell aimed at you alone and keeps its levels, 50 in all. They serve in place of your own spell slots, up to level 5",
+          "berserker-axe": "A +1 {{of}} that raises your hit point maximum by one for each level. Cursed: you cannot part with it, and strike with any other weapon at disadvantage. Each time you are harmed, a failed DC 15 wisdom save has you attack whoever is nearest with it, till a turn of yours starts with nobody within 60 feet",
+          "dancing-sword": "A bonus action tosses the {{of}} into the air: it flies up to 30 feet and strikes one creature beside it as you would, and again for a bonus action on later turns. After its fourth blow it comes back to your hand; more than 30 feet from you it falls",
+          "oathbow": "As you shoot the {{of}}, you may swear the target to be your enemy, one at a time and once a day. Shots at that enemy have advantage, go by no cover but total and no long range, and deal 3d6 more piercing damage. While it lives you strike with any other weapon at disadvantage",
+          "hammer-of-thunderbolts": "A +1 {{of}}. For a charge it is hurled 20/60 feet, and where it hits all within 30 feet save against DC 17 (constitution) or are stunned. With a belt of giant strength and the gauntlets of ogre power, your strength goes up by 4, to 30 at most, and a giant hit on a 20 dies on a failed save",
+          "trident-of-fish-command": "A magic {{of}} with 3 charges, 1d3 back at dawn. A charge casts Dominate Beast (DC 15) on a beast with a swimming speed",
+          "armour-of-vulnerability": "Resistance to {{of}}. Cursed: once attuned to it you are vulnerable to the two others of bludgeoning, piercing and slashing damage, and taking it off does not end that",
+          "demon-armour": "+1 to AC, and you speak Abyssal. The claws of its gauntlets make your unarmed strikes +1 and 1d8 slashing. Cursed: it does not come off, and you strike demons, and save against what they do, at disadvantage",
+          "shield-of-missile-attraction": "Half damage from ranged attacks. Cursed: shots at anybody within 10 feet of you come at you instead, whether you hold the shield or not",
+          "staff-of-withering": "A magic quarterstaff with 3 charges, 1d3 back at dawn. For a charge a hit deals 2d10 more necrotic damage, and a failed DC 15 constitution save leaves the target at disadvantage on strength and constitution checks and saves for an hour",
+          "rod-of-lordly-might": "A +3 mace. A button, for a bonus action, makes it a blade of fire (2d6 more fire damage), a +3 battleaxe, a +3 spear, a pole to climb by, or a ram (+10 to break doors down). Once a day each, it drains whom it hits, paralyzes them, or frightens all you see within 30 feet (DC 17)",
+          "helm-of-brilliance": "As strong as it has gems: an opal casts Daylight, a fire opal Fireball, a diamond Prismatic Spray, a ruby Wall of Fire (DC 18). With a diamond left, undead that start a turn within 30 feet take 1d6 radiant damage; with a ruby, you resist fire; with a fire opal, a weapon in hand can be set ablaze for 1d6 more. Fire from a spell may have it burst",
+          "cube-of-force": "By 5.1 it has 36 charges, 1d20 back at dawn, and a face pressed puts a barrier about you for a minute that keeps out air and mist (1), what is not alive (2), what is (3), spells (4) or everything (5). By 5.2.1 it has 10, 1d6 back at dawn, and each face casts a spell (DC 17)",
+          "figurine-of-the-ebony-fly": "Thrown within 60 feet with an action, it becomes a Giant Fly for 12 hours, which can be ridden through the air. Again 2 days after",
+          "figurine-of-the-goat-of-traveling": "Becomes a large goat like a Riding Horse. 24 charges, one for each hour; once none is left, all are back after 7 days",
+          "figurine-of-the-goat-of-travail": "Thrown within 60 feet with an action, it becomes a Giant Goat for 3 hours. Again 30 days after",
+          "figurine-of-the-goat-of-terror": "Becomes a Giant Goat for 3 hours that does not attack. While you ride it, foes that start a turn within 30 feet are frightened on a failed DC 15 wisdom save. Its horns come off as a +1 lance and a +2 longsword, which the GM hands out. Again 15 days after",
+          "figurine-of-the-silver-raven": "Thrown with an action, it becomes a Raven for 12 hours, on which you may cast Animal Messenger. Again 2 days after",
+          "gray-bag-of-tricks": "An action throws a fuzzy thing within 20 feet that becomes one of eight beasts by a d8, from a Weasel to a Giant Elk, and fights for you till the next dawn. Three a day",
+          "rust-bag-of-tricks": "An action throws a fuzzy thing within 20 feet that becomes one of eight beasts by a d8, from a Rat to a Brown Bear, and fights for you till the next dawn. Three a day",
+          "tan-bag-of-tricks": "An action throws a fuzzy thing within 20 feet that becomes one of eight beasts by a d8, from a Jackal to a Tiger, and fights for you till the next dawn. Three a day",
+          "eversmoking-bottle": "An action opens it: thick smoke heavily obscures all within 60 feet, spreading 10 feet a minute up to 120. Closed with another action, the smoke lies where it is and is gone after 10 minutes",
+          "decanter-of-endless-water": "An action pours a gallon or five of fresh or salt water; or a geyser at one creature within 30 feet, which takes 1d4 bludgeoning damage and falls prone on a failed DC 13 strength save",
+          "horn-of-blasting": "An action blows it: all in a 30-foot cone save against DC 15 (constitution) or take 5d6 thunder damage (5d8 by 5.2.1) and are deafened for a minute, or half on a success. One time in five it bursts and deals its blower 10d6",
+          "gem-of-brightness": "50 charges. An action has it shed bright light for 30 feet and dim light for 30 more (0), send a beam at one creature within 60 feet (1), or flare in a 30-foot cone (5); both blind for a minute on a failed DC 15 constitution save. With none left it is but a jewel",
+          "lantern-of-revealing": "Burns for 6 hours on a flask of oil, shedding bright light for 30 feet, in which what is invisible is seen, and dim light for 30 more. With its hood lowered it sheds dim light for 5 feet",
+          "wind-fan": "Casts Gust of Wind (DC 13). Used again before the next dawn it may tear for good, 20 percent likelier each time",
+          "chime-of-opening": "An action strikes it to open one lock, latch or lid: within 120 feet by 5.1, as the Knock spell by 5.2.1. It cracks after the tenth time",
+          "candle-of-invocation": "Burns for 4 hours in all. Within its 30 feet of dim light you attack, save and make checks with advantage, and clerics and druids cast spells of level 1 without slots. Lit for the first time, it may cast Gate instead, and is gone with that",
+          "carpet-of-flying-three-by-five": "Flies at a command word, 80 feet with up to 200 pounds, and at half that with up to twice as much",
+          "carpet-of-flying-four-by-six": "Flies at a command word, 60 feet with up to 400 pounds, and at half that with up to twice as much",
+          "carpet-of-flying-five-by-seven": "Flies at a command word, 40 feet with up to 600 pounds, and at half that with up to twice as much",
+          "carpet-of-flying-six-by-nine": "Flies at a command word, 30 feet with up to 800 pounds, and at half that with up to twice as much",
+          "pipes-of-the-sewers": "Rats and giant rats leave you be. An action plays them: swarms of rats within 30 feet that fail a DC 15 wisdom save (a contest with your charisma by 5.1) are yours while you play on. In a turn you play, a bonus action calls a swarm for each of 1 to 3 charges",
+          "wand-of-wonder": "7 charges, 1d6+1 back at dawn. An action points it within 120 feet, and a d100 says what happens: a Fireball, a Lightning Bolt, a cloud of butterflies, a rhinoceros, a stream of gems, being turned to stone, and more (DC 15)",
+          "iron-flask": "An action shuts one creature of another plane that you see within 60 feet in the flask on a failed DC 17 wisdom save, one at a time. Let out with an action it obeys you for an hour, and does as it likes after that. By 5.1 somebody may be in it as it is found",
+          "efreeti-bottle": "An action lets out the efreeti in it. The die thrown as it was found says whether it attacks (10 percent), serves for an hour (80 percent, three times), or grants wishes (10 percent: three by 5.1, one by 5.2.1)",
+          "mirror-of-life-trapping": "An action wakes it: whoever sees itself in it within 30 feet is trapped in it on a failed DC 15 charisma save. Another action puts it to rest, and an action lets out one of those in it",
+          "talisman-of-pure-good": "For the good alone, or a cleric or paladin by 5.2.1. +2 to spell attack rolls. 7 charges: an action opens a fissure under one creature on the ground within 120 feet, an evil one by 5.1, which is destroyed on a failed DC 20 dexterity save. Gone with its last charge",
+          "talisman-of-ultimate-evil": "For the evil, or anybody by 5.2.1. +2 to spell attack rolls. 6 charges: an action opens a fissure under one creature on the ground within 120 feet, a good one by 5.1, which is destroyed on a failed DC 20 dexterity save. Gone with its last charge",
+          "deck-of-many-things": "An action draws a card, which takes effect at once: wishes, an ability raised, a knight to serve you, the loss of all that is magic, an avatar of death, and more. Thirteen cards or twenty-two. The GM says what comes of some",
+          "mysterious-deck": "An action draws a card, which takes effect at once: wishes, an ability raised, a knight to serve you, the loss of all that is magic, an avatar of death, and more. Thirteen cards or twenty-two. The GM says what comes of some",
+          "deck-of-illusions": "An action throws a card drawn at random within 30 feet, and an illusion of the creature on it stands there, which an action moves up to 30 feet. A DC 15 Intelligence (Investigation) check sees through it. Each card is used once",
+          "bag-of-beans": "Dumped out, the beans explode: 5d4 damage within 10 feet, half on a DC 15 dexterity save. One planted and watered brings something up after a minute by a d100: a treant, shriekers, a bulette, a beanstalk and more. The GM says what comes of some",
+          "hat-of-many-spells": "Pulls out a wizard spell you do not know, for a slot of its level. An Intelligence (Arcana) check against 10 plus that level casts it; failing that, a d100 says what comes instead. After a success, not again till you have rested",
+          "dimensional-shackles": "An action puts them on an incapacitated creature no larger than large: it neither teleports nor goes to another plane. By 5.1 they are manacles as well. Whoever put them on takes them off, or a DC 30 Strength (Athletics) check of the one in them",
+          "instant-fortress": "An action raises an adamantine tower beside you, 20 feet on a side and 30 high, pushing out whoever is there; by 5.1 they take 10d10 bludgeoning damage, or half on a DC 15 dexterity save. Another action puts it away. The GM says what is inside",
+          "dragon-orb": "An action looks into it: charisma against DC 15, a check by 5.1 and a save by 5.2.1, has you control it, or be charmed by it. While you do, 7 charges (1d4+3 back at dawn) cast Cure Wounds, Daylight, Death Ward and Scrying (DC 18), and it calls dragons",
+          "sphere-of-annihilation": "An action sets it floating within 60 feet. Whoever it touches takes 4d10 force damage (8d10 by 5.2.1) on a failed dexterity save. A DC 25 Intelligence (Arcana) check from within 60 feet sends it 5 feet for each point of your Intelligence modifier; failing that, it comes 10 feet at you",
+          "talisman-of-the-sphere": "Eases the check to control a sphere of annihilation: twice your proficiency by 5.1, advantage by 5.2.1. The sphere goes 10 feet and 10 more for each point of your Intelligence modifier",
+          "robe-of-useful-items": "An action tears off a patch, which becomes real: two each of a dagger, a bullseye lantern, a mirror, a pole, a rope and a sack, and 4d4 more that a d100 settles, such as a ladder, a horse, mastiffs, four potions of healing or a portable ram",
+          "rod-of-security": "An action takes you and those with you to a paradise with food and water, where nobody disturbs your rest, for up to 200 days divided by how many you are. You come back to where you were. Again 10 days after",
+          "apparatus-of-the-crab": "A crab of iron that is ridden in and worked by levers. The GM says what each does",
+          "bag-of-devouring": "Looks like a bag of holding, but is the mouth of something from beyond. The GM says what becomes of what is put into it",
+          "folding-boat": "A box that a command word unfolds into a boat or a ship, and back. The GM says how it is used",
+          "manual-of-golems": "A book by which a golem can be made for its cost and many days of work. The GM says how it goes",
+          "sovereign-glue": "An ounce joins a square foot for good, setting in a minute. Only universal solvent, unmaking or a wish parts it",
+          "universal-solvent": "An action dissolves a square foot of any glue there is, sovereign glue as well",
+          "well-of-many-worlds": "A black cloth that opens a way to another world where it is spread out. The GM says to which",
+          "immovable-rod": "An action presses its button, and it stays where it is, bearing up to 8,000 pounds. A DC 30 strength check moves it 10 feet; pressed again it comes loose",
+          "marvelous-pigments": "What is painted in 10 minutes becomes real: a door, a pit, a tool, none worth more than 25 gp. 1d4 pots. The GM sets out what is made",
+          "bag-of-holding": "Up to 500 pounds of what the party carries weigh nothing",
+          "handy-haversack": "Up to 120 pounds of what the party carries weigh nothing, and what you want is always on top",
+          "portable-hole": "A cloth that unfolds into a hole 10 feet deep. What is in it weighs nothing",
+          "efficient-quiver": "Holds sixty arrows, eighteen javelins and six long things, up to 60 pounds of which weigh nothing",
+          "amulet-of-the-planes": "An action casts Plane Shift. On a failed DC 15 intelligence check the GM says where you come out",
+          "crystal-ball": "Casts Scrying (DC 17)",
+          "crystal-ball-of-mind-reading": "Casts Scrying (DC 17), and Detect Thoughts on whom you see by it",
+          "crystal-ball-of-telepathy": "Casts Scrying (DC 17). You speak by thought with whom you see, and once a day cast Suggestion on them",
+          "crystal-ball-of-true-seeing": "Casts Scrying (DC 17), through which you see with truesight",
+          "cubic-gate": "3 charges, 1d3 back at dawn. A side pressed casts Gate or Plane Shift (DC 17)",
+          "eyes-of-minute-seeing": "Advantage on Intelligence (Investigation) checks on what is close at hand",
+          "helm-of-comprehending-languages": "Casts Comprehend Languages as often as you like",
+          "sending-stones": "A pair. Once a day one casts Sending to whoever has the other",
+          "gift-of-the-star": "What the card of the star gave: two points of one ability for good, to 24 at most",
+          "gift-of-a-book": "What a magic book read to its end gave: two points of one ability for good, to 30 at most",
+          "dust-of-disappearance": "Thrown with an action, it makes you and all within 10 feet invisible for 2d4 minutes, each till it attacks or casts a spell",
+          "dust-of-sneezing-and-choking": "Passes for dust of disappearance. Thrown, it has you and all within 30 feet sneeze on a failed DC 15 constitution save, incapacitated and without breath, saving again at the end of each turn",
+          "dust-of-dryness": "A pinch on an elemental of water deals 10d6 necrotic damage, or half on a DC 13 constitution save. It turns a 15-foot cube of water into a pellet as well, of which the GM says what comes",
+          "feather-token-anchor": "Touched to a ship, it keeps that from moving for 24 hours",
+          "feather-token-bird": "Tossed with an action, it becomes a bird as large as a Roc that does not attack, but bears you through the air for a day",
+          "feather-token-fan": "Tossed on a ship, it becomes a fan that fills the sails for 8 hours",
+          "feather-token-swan-boat": "Touched to open water, it becomes a boat like a swan for up to thirty-two, for 24 hours",
+          "feather-token-tree": "Touched to the ground out of doors, it becomes an oak 60 feet tall",
+          "feather-token-whip": "An action throws it within 10 feet, and it becomes a whip in the air. A bonus action moves it up to 20 feet and strikes one creature within 10 feet of it: +9 to hit, 1d6+5 force damage. For an hour",
+          "bead-of-nourishment": "Melts in the mouth and is as good as a day of food",
+          "manual-of-bodily-health": "Read for 48 hours within 6 days, it raises your constitution by 2 for good, to 30 at most by 5.2.1. Its magic is gone with that",
+          "manual-of-gainful-exercise": "Read for 48 hours within 6 days, it raises your strength by 2 for good, to 30 at most by 5.2.1. Its magic is gone with that",
+          "manual-of-quickness-of-action": "Read for 48 hours within 6 days, it raises your dexterity by 2 for good, to 30 at most by 5.2.1. Its magic is gone with that",
+          "tome-of-clear-thought": "Read for 48 hours within 6 days, it raises your intelligence by 2 for good, to 30 at most by 5.2.1. Its magic is gone with that",
+          "tome-of-leadership-and-influence": "Read for 48 hours within 6 days, it raises your charisma by 2 for good, to 30 at most by 5.2.1. Its magic is gone with that",
+          "tome-of-understanding": "Read for 48 hours within 6 days, it raises your wisdom by 2 for good, to 30 at most by 5.2.1. Its magic is gone with that"
         },
         "rangeOne": "range {{feet}} ft.",
         "casting": {
@@ -11072,7 +11466,15 @@
             "inscribes": "Puts a glyph on the ground within 5 feet. It goes off as a foe does what sets it off, on everybody in its area; it stays till then or till it is dispelled, and those who did not see it made do not notice it",
             "inscribesKept": "The glyph can hold one spell of level 3 or lower (up to the level of its own slot), whose slot is spent as well. It targets whoever sets the glyph off, or is centered on them, and lasts its full duration without concentration",
             "keeps": "Casts along with it one spell of level {{most}} or lower that takes an action and can target you, spending its slot as well. Once the chosen trigger occurs it takes effect on you alone. Only one at a time",
-            "returns": "Comes back from another plane to where you left"
+            "returns": "Comes back from another plane to where you left",
+            "wonders": "A die and a table say what happens",
+            "yields": "Something comes to hand",
+            "judged": "The GM says what comes of it",
+            "uncorks": "Lets out whoever is in the bottle",
+            "draws": "Draws a card, and what is on it befalls you",
+            "sends": "A DC 25 Intelligence (Arcana) check sends the sphere straight to a space you choose; failing that, it comes 10 feet at you",
+            "peers": "Charisma against DC 15 gives you power over the orb, or it power over you",
+            "teaches": "Read to its end in six days, it raises an ability by 2 for good"
           },
           "tells": {
             "traps": "Tells whether there are traps in line of sight within 120 feet and what danger they pose, but not where they are",
@@ -12044,7 +12446,8 @@
           "madness-flippant": "Flippant",
           "madness-murderous": "Murderous",
           "omen-toll": "Curse of the Toll",
-          "pull-out": "Pull it out of the ground"
+          "pull-out": "Pull it out of the ground",
+          "douse-the-flames": "The flames put out"
         },
         "ethereal": "Ethereal Plane",
         "inGround": "Underground",
@@ -12115,7 +12518,141 @@
           "red": "red dragon",
           "silver": "silver dragon",
           "white": "white dragon"
-        }
+        },
+        "bead": {
+          "blessing": "Blessing",
+          "curing": "Curing",
+          "favor": "Favor",
+          "smiting": "Smiting",
+          "summons": "Summons",
+          "windwalking": "Wind Walking"
+        },
+        "wonder": {
+          "came": {
+            "slow": "Slow",
+            "awed": "you are sure something awesome just happened, and can do nothing for a while",
+            "ache": "a sharp ache goes through your head",
+            "rain": "heavy rain falls",
+            "animal": "an animal appears",
+            "butterflies": "a cloud of 600 oversized butterflies",
+            "enlarge": "the target grows larger",
+            "reduce": "you grow smaller",
+            "grass": "grass grows all about",
+            "vanishes": "an object near there is gone to the Ethereal Plane; the GM says which",
+            "leaves": "leaves grow from the creature nearest to there",
+            "gems": "a stream of gems worth 1 gp each",
+            "shimmer": "a burst of shimmering colours",
+            "blue": "the target’s skin is bright blue for 1d10 days",
+            "stone": "the target begins to turn to stone",
+            "spell": "a spell comes out",
+            "pulled": "something comes to hand",
+            "sick": "a bout of magic sickness",
+            "petrified": "you are stone for a while",
+            "acid": "a vial of acid",
+            "alchemists-fire": "a flask of alchemist’s fire",
+            "crowbar": "a crowbar",
+            "torch": "a lit torch",
+            "dagger": "a dagger",
+            "rope": "a rope with a grappling hook",
+            "caltrops": "a bag of caltrops",
+            "gem": "gems and jewellery, which the GM hands out",
+            "creature": "a creature appears",
+            "bats": "a swarm of bats flies out and attacks",
+            "portal": "a portal to another plane stands open till the end of your next turn; the GM says to which",
+            "treasure": "a magic item, for an hour; the GM says which",
+            "toadstools": "5d4 toadstools sprout",
+            "geyser": "a geyser of water, or of something else to drink",
+            "treant": "a treant sprouts",
+            "treant-evil": "and attacks",
+            "treant-calm": "and is no enemy",
+            "statue": "a statue like you rises and slanders you",
+            "campfire": "a campfire springs up and burns for 24 hours",
+            "shriekers": "shriekers sprout",
+            "toads": "pink toads crawl out, each a monster once it is touched",
+            "bulette": "a hungry bulette burrows up and attacks",
+            "fruit-tree": "a fruit tree grows for an hour, some of its fruit as good as potions",
+            "eggs": "a nest of eggs: one eaten raises an ability, or blows up inside",
+            "pyramid": "a pyramid bursts up, with somebody in its tomb",
+            "beanstalk": "a giant beanstalk grows; the GM says where it leads",
+            "gold": "a bag of 100 gp, which the GM hands out",
+            "coffer": "a silver coffer worth 500 gp, which the GM hands out",
+            "iron-door": "an iron door for an opening within reach, which the GM sets out",
+            "jewels": "ten gems worth 100 gp each, which the GM hands out",
+            "ladder": "a wooden ladder",
+            "horse": "a riding horse with a saddle",
+            "pit": "a pit 10 feet on a side, which the GM sets out",
+            "potions": "four potions of healing",
+            "rowboat": "a rowboat, which the GM sets out",
+            "scroll": "a scroll of a spell of level 1 to 3, which the GM hands out",
+            "mastiffs": "two mastiffs",
+            "window": "a window, which the GM sets out",
+            "ram": "a portable ram",
+            "yourself": "whoever drew it",
+            "attacks": "the efreeti attacks",
+            "serves": "the efreeti serves for an hour",
+            "wishes": "the efreeti grants wishes",
+            "escapes": "the efreeti gets away, and the bottle is but a bottle",
+            "balance": "Balance: your alignment turns about, or two points of an ability move to another; the GM settles it",
+            "comet": "Comet: beat your next foe alone and be the better for it; the GM settles it",
+            "donjon": "Donjon: you are gone into a sphere that is nowhere",
+            "euryale": "Euryale: a curse of −2 on every save",
+            "fates": "Fates: one thing that happened may be as if it never had; the GM settles it",
+            "flames": "Flames: a powerful devil is your enemy; the GM settles it",
+            "fool": "Fool: you are the worse for it, and draw again",
+            "jester": "Jester: you are the better for it, or draw twice more",
+            "key": "Key: a rare or rarer magic weapon, which the GM hands out",
+            "knight": "Knight: one who serves you to the death",
+            "moon": "Moon: you may cast Wish 1d3 times",
+            "puzzle": "Puzzle: 1d4+1 points of your wits are gone for good",
+            "rogue": "Rogue: somebody is your enemy in secret; the GM settles it",
+            "ruin": "Ruin: all you own but what is magic is lost; the GM settles it",
+            "sage": "Sage: one question within a year is answered truly; the GM answers it",
+            "skull": "Skull: an avatar of death comes for whoever drew it",
+            "star": "Star: one of your abilities goes up by 2",
+            "sun": "Sun: experience and something magic, which the GM hands out",
+            "talons": "Talons: all that is magic on you falls to dust",
+            "throne": "Throne: a gift for swaying people, and a small keep somewhere; the GM settles it",
+            "void": "Void: your soul is gone from your body, which does nothing; the GM says where it is"
+          },
+          "deed": {
+            "awed": "Awe",
+            "awed-longer": "Awe",
+            "ache": "A sharp ache",
+            "sick": "Magic sickness",
+            "petrified": "Stone for a while",
+            "rain": "Heavy rain",
+            "butterflies": "A cloud of butterflies",
+            "gems": "A stream of gems",
+            "shimmer": "Shimmering light",
+            "stone": "Turning to stone",
+            "rhinoceros": "A rhinoceros",
+            "elephant": "An elephant",
+            "rat": "A rat",
+            "camel": "A camel",
+            "constrictor-snake": "A constrictor snake",
+            "mule": "A mule",
+            "bats": "A swarm of bats",
+            "treant": "A treant",
+            "bulette": "A bulette",
+            "shriekers": "Shriekers",
+            "acid": "A vial of acid",
+            "alchemists-fire": "Alchemist’s fire",
+            "crowbar": "A crowbar",
+            "torch": "A torch",
+            "rope": "A rope",
+            "caltrops": "Caltrops",
+            "ladder": "A ladder",
+            "ram": "A portable ram",
+            "potions": "Potions of healing",
+            "horse": "A riding horse",
+            "mastiffs": "Mastiffs",
+            "image-5": "The image on a card",
+            "image-10": "The large image on a card",
+            "image-15": "The huge image on a card"
+          }
+        },
+        "freedFromFlask": "{{who}} out of the flask",
+        "drainsHalf": "You regain half as many hit points as it deals"
       },
       "sheet": {
         "acProne": "Armor Class while prone",
@@ -12928,7 +13465,10 @@
             "far": "{{who}}’s {{what}}: {{face}} on the d100, {{miles}} miles off target, {{hours}} hours’ walk back",
             "similar": "{{who}}’s {{what}}: {{face}} on the d100, a place much like the target",
             "mishap": "{{who}}’s {{what}}: {{face}} on the d100, a mishap that harms everybody; roll again"
-          }
+          },
+          "yielded": "{{who}} has {{count}} × {{goods}} by {{what}}",
+          "judged": "{{who}} uses {{what}}. The GM says what comes of it",
+          "taught": "{{who}} has read {{what}} to its end, and is the better for it"
         },
         "back": "{{who}} is back",
         "away": "{{who}} is gone for good",
@@ -13376,7 +13916,17 @@
         "aidBreaks": "{{line}}, made to succeed by {{by}}, which spent its last charge and crumbled",
         "uproots": "{{who}} pulled what was planted there out of the ground",
         "absorbsSpell": "{{who}} took in {{what}} (level {{level}}) with {{by}}",
-        "unruly": "{{who}} heeds nobody"
+        "unruly": "{{who}} heeds nobody",
+        "wonder": "{{who}}, {{what}}: {{face}} (1d{{sides}}) → {{came}}",
+        "risks": "{{who}}, {{what}}: {{face}} on a d100; {{chance}} or less and it would have broken",
+        "risksBroken": "{{who}}, {{what}}: {{face}} on a d100 ({{chance}} or less). It is broken",
+        "wearsAway": "{{what}} of {{who}} loses {{count}} charges to the magic that came at it",
+        "wearsAwayOver": "{{what}} of {{who}} loses {{count}} charges to the magic that came at it, and the barrier is gone",
+        "flares": "{{who}}, {{what}}: {{face}} on a d20. Its gems hold",
+        "flaresUp": "{{who}}, {{what}}: 1 on a d20. Light bursts from its {{count}} gems, and the helm is no more",
+        "comesToHand": "{{what}} is back in the hand of {{who}}",
+        "comesToHandFalls": "{{what}} of {{who}} falls to the ground",
+        "storesIn": "{{who}} casts {{what}} at level {{level}} into the {{thing}} of {{at}}"
       },
       "over": {
         "miss": "Miss",
@@ -13810,7 +14360,8 @@
           "stored": "Store a spell",
           "narrower": "Narrow",
           "brace-10": "10 feet less",
-          "brace-5": "5 feet less"
+          "brace-5": "5 feet less",
+          "pour": "Pour out on the ground"
         },
         "uses": "{{count}} left",
         "byItself": "Auto",
@@ -14139,7 +14690,10 @@
         "always": "At will",
         "slotsLeft": "{{count}} left",
         "blows": "{{count}} attacks to the action",
-        "pieces": "{{count}} at once"
+        "pieces": "{{count}} at once",
+        "slotKept": "Cast in at level {{level}}",
+        "slotOfRod": "Level {{level}} (from the rod)",
+        "keptBy": "the {{what}} of {{who}}"
       },
       "ask": {
         "comesBack": "{{what}}: {{target}} comes back. You choose where",
@@ -14305,7 +14859,10 @@
         "deflects": "You saved against {{who}}’s {{what}}: you may turn it back on them",
         "braces": "{{who}}’s {{what}} moves you: you may brace yourself and be moved less far",
         "engulfs": "{{who}}’s {{what}} takes in {{target}}",
-        "dons": "{{what}}: you may choose which shield"
+        "dons": "{{what}}: you may choose which shield",
+        "swears": "You aim at {{target}} with {{what}}, and may swear it to be your enemy (once a day)",
+        "fates": "{{what}}: you may choose what the card does",
+        "draws": "Draw again"
       },
       "notItsTurn": "In a fight a piece moves in its own turn",
       "tooFar": "It cannot walk that far in what is left of its turn",

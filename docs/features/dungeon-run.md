@@ -417,6 +417,11 @@
 - **呼び出す品** — 像・角笛・精霊の器は`domain/rules5e/magic-called`の1つの表に書く。帰し方は`SummonAsked.dismissed`、条件を満たさない者が使ったときに敵として現れることは`hostile`、命令を聞かないことがある像は`unruly`で表す
 - **何人も入る力場の球** — 力場の玉が作る球は`domain/rules5e/wide-spheres`が動かす。中の者が転がすときも、外の者が持ち上げて運ぶときも、中にいる者を並びのまま一緒に動かす
 - **壊せる品** — 縄のように品そのものを打って壊せる物は、HPを品の入れ物（`ItemStore.hitPoints`）に持ち、持ち主が変わっても傷が残る
+- **品だけがする動作** — 瓶・袋・札・立方体のように、呪文でも打撃でもない働きは、`notSpell`の付いた`Spell`として`domain/rules5e/vessel-deeds`に書き、呪文と同じ道で唱える。物語の判断が要る品は、使ったことだけを語って盤には何も起こさない（`works: { does: 'judged' }`）
+- **表で決まる品** — 驚異の杖・便利な品のローブ・豆の袋などの表は`domain/rules5e/wonder-tables`、札の束の中身は`fateful-cards`に置き、起こす処理（`wonders-cast`・`card-drawing`）と分ける
+- **品の表は戦いの処理を読まない** — 品の表（`magic-*`・`storied-weapons`）から戦いの処理を読むと、読み込みの順で未定義になる。表が使う純粋な計算は、別のファイルに分けておく
+- **呪文や者を中に入れる品** — 呪文を込める指輪と、者を閉じ込める瓶は、中身を`Fighter.stores`に持つ（`domain/rules5e/spells-in-things`・`captives`）。込めた呪文は、込めた者の難易度と命中のまま、着けている者が唱える
+- **読むと身につく本** — 能力値を上げる本を読み終えた者は`RunPouch.learnt`に書き残す。本は消えるが、上がった分は残る
 - **攻撃・呪文・押しに割り込む品** — 呪文を返す指輪は`keptOff`（`domain/rules5e/spell-turning`）、矢を引き受ける盾は`drawnAside`（`domain/rules5e/stood-by`）、守りの場を張る盾は`raisedAgainst`（`domain/rules5e/protective-fields`）、踏みとどまる鎧は`bracedBy`（`domain/rules5e/bracing`）が受け持つ。どれも、セーヴ・攻撃・押しの処理が1か所で呼ぶ
 - **品の回数** — 魔法の品が決まった回数しかできないことは、`ItemStore`（`domain/rules5e/item-stores`）に、入る数・戻る時・1度に戻る数で書く。戻る時は、夜明け（6時）・日没（18時）・真夜中・使ってから決まった時間・使わずに置いた時間・身につけた者の休憩のどれか。物語の時計が進むたびに、`refill`（`item-charges`）が身につけた品を、`stateAfter`が袋の品を満たす。使った数は`Fighter.used`、待っている時間は`Fighter.stores`に持ち、品を外すと`RunPouch.kept`へ移って、次に着ける者へ渡る。何分使ったかを数える品（`ItemStore.minutes`）では、始めた1分も1分と数える。自動で動く冒険者は、戦闘に勝つとその品を止める（`spareMinutes`）。最後のチャージを使ったときのd20は`LastCharge`に書き、壊れた品と変わった品は`Battle.gearCame`に入れておき、おこないの終わりに袋へ書く
 - **チャージの数を選ぶ** — 1回に何チャージ使うかを選べる品は、`SpellKnown.upTo`に上限を書く。1チャージ増えるごとに1レベル高く唱える。呪文でない働きにチャージを使う品（`item-spells`）も、同じ形で書いて手に並べる

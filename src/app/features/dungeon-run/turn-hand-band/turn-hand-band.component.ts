@@ -42,6 +42,7 @@ import { isTouching } from '@axe/domain/rules5e/identifying';
 import { trulyOf } from '@axe/domain/rules5e/own-shapes';
 import type { Curable } from '@axe/domain/rules5e/rules-data';
 import { TRUE_SHAPE } from '@axe/domain/rules5e/rules-data';
+import { keeperNamed } from '@axe/domain/rules5e/spells-in-things';
 import { readCallWay } from '@axe/domain/rules5e/summons';
 import { walkOf } from '@axe/domain/rules5e/wearing';
 import { BendChipsComponent } from '@axe/features/dungeon-run/bend-chips/bend-chips.component';
@@ -740,9 +741,12 @@ export class TurnHandBandComponent {
     this.hand.bend(key);
   }
 
-  /** What the guardian a spell may be cast into goes by. */
+  /** What the guardian a spell may be cast into goes by, or the thing it may be, with whoever wears that. */
   protected keepName({ guardian }: HandKeep): string {
-    return this.nameOfPiece(guardian);
+    const kept = keeperNamed(guardian);
+    if (!kept) return this.nameOfPiece(guardian);
+    const what = this.turn()?.board.words.action(kept.name) ?? '';
+    return this.say('keptBy', { who: this.nameOfPiece(kept.wearer), what });
   }
 
   /** Has the spell that has been taken up cast from the space of another, or from its caster's own again. */

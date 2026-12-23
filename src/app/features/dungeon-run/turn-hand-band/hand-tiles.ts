@@ -131,7 +131,9 @@ export function takesAside(
   say: SayOfHand
 ): string {
   const dice = minutesAside(battle, fighter, key);
-  const time = dice ? say('aside.minutes', { count: dice }) : lastingName(secondsAside(battle, fighter, key), say);
+  const isRolled = dice !== undefined && Number.isNaN(Number(dice));
+  const seconds = dice ? Number(dice) * MINUTE_S : secondsAside(battle, fighter, key);
+  const time = isRolled ? say('aside.minutes', { count: dice }) : lastingName(seconds, say);
   const used = usedUpAside(battle, fighter, key).map((one) => words.material(one));
   return used.length > 0
     ? say('aside.takesMaterial', { time, what: used.join(say('listed')) })
@@ -165,14 +167,17 @@ function takenBy({ hurried }: HandUse, isBonus: boolean): string {
 }
 
 /**
- * The level a spell is cast at, or that it takes no slot, or that it is cast as a ritual, which takes none either; or how
- * many charges of a thing go into it, with the level a spell is cast at by that; or how many of what is thrown go at
- * once.
+ * The level a spell is cast at, or that it takes no slot, or that it is cast as a ritual, which takes none either; the
+ * level it was cast into a thing at that it is cast out of, or the slot made of what a rod holds; or how many charges of
+ * a thing go into it, with the level a spell is cast at by that; or how many of what is thrown go at once.
  */
-export function slotName({ sort, slot, ritual, charges, castWith }: HandUse, say: SayOfHand): string {
+export function slotName(use: HandUse, say: SayOfHand): string {
+  const { sort, slot, ritual, charges, castWith, rod, keptAt } = use;
   if (ritual) return say('ritual');
   if (charges && sort === 'item') return say('pieces', charges);
   if (charges) return say(castWith && charges.level > 0 ? 'chargesAt' : 'charges', charges);
+  if (keptAt) return say('slotKept', { level: keptAt });
+  if (rod && slot) return say('slotOfRod', { level: slot });
   return slot ? say('slot', { level: slot }) : say('noSlot');
 }
 

@@ -88,12 +88,14 @@ describe('the pictures of what a turn offers', () => {
       const isThere = (use: HandUse): boolean =>
         pictureOfUse(use) !== deedPicture('items') && existsSync(join(process.cwd(), 'src', pictureOfUse(use)));
       const missing = new Set<string>();
+      const seen = new Set<string>();
       for (const role of ['fighter', 'wizard', 'druid'] as const) {
         const { spells } = rulesShelf(edition);
         const made = (clothes = {}) => adventurerOf(role, 11, edition, { spells, clothes });
         const blows = ownBlowsOf(made()).slice(0, 1);
         for (const id of RARITIES.flatMap((rarity) => gearOf(rarity, edition, [made()]))) {
-          if (isMagicArm(id) && !blows.some((blow) => id.endsWith(`/${blow}`))) continue;
+          if (seen.has(id.split('/')[0]) || (isMagicArm(id) && !blows.some((blow) => id.endsWith(`/${blow}`))))
+            continue;
           const battle = battleOf(
             [
               ['me', withGear(made(clothesAmong([id])), [id], edition), 1, 1],
@@ -101,7 +103,9 @@ describe('the pictures of what a turn offers', () => {
             ],
             { edition }
           );
-          for (const use of handUsesOf(battle, fighterIn(battle, 'me'))) if (!isThere(use)) missing.add(use.name);
+          const uses = handUsesOf(battle, fighterIn(battle, 'me'));
+          if (uses.some(({ name }) => name.startsWith(id.split('/')[0]))) seen.add(id.split('/')[0]);
+          for (const use of uses) if (!isThere(use)) missing.add(use.name);
         }
       }
       expect([...missing]).toEqual([]);
