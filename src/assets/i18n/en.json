@@ -9509,7 +9509,8 @@
           "offHand": "Off-Hand {{name}}",
           "silvered": "Silvered {{name}}",
           "coated": "Coated {{name}}",
-          "adamantine": "Adamantine {{name}}"
+          "adamantine": "Adamantine {{name}}",
+          "byPact": "Pact {{name}}"
         },
         "ammo": {
           "arrow": "Arrow",
@@ -12447,7 +12448,8 @@
           "madness-murderous": "Murderous",
           "omen-toll": "Curse of the Toll",
           "pull-out": "Pull it out of the ground",
-          "douse-the-flames": "The flames put out"
+          "douse-the-flames": "The flames put out",
+          "pick-a-pocket": "Pick a pocket"
         },
         "ethereal": "Ethereal Plane",
         "inGround": "Underground",
@@ -13148,7 +13150,8 @@
           "polar": "Polar land",
           "tropical": "Tropical land",
           "scale-mail": "Scale Mail",
-          "leather": "Leather Armor"
+          "leather": "Leather Armor",
+          "blade": "Pact of the Blade"
         }
       },
       "barred": {
@@ -13468,7 +13471,8 @@
           },
           "yielded": "{{who}} has {{count}} × {{goods}} by {{what}}",
           "judged": "{{who}} uses {{what}}. The GM says what comes of it",
-          "taught": "{{who}} has read {{what}} to its end, and is the better for it"
+          "taught": "{{who}} has read {{what}} to its end, and is the better for it",
+          "holy": "{{who}} knows of what is consecrated or desecrated within 60 feet: {{many}}"
         },
         "back": "{{who}} is back",
         "away": "{{who}} is gone for good",
@@ -13926,7 +13930,16 @@
         "flaresUp": "{{who}}, {{what}}: 1 on a d20. Light bursts from its {{count}} gems, and the helm is no more",
         "comesToHand": "{{what}} is back in the hand of {{who}}",
         "comesToHandFalls": "{{what}} of {{who}} falls to the ground",
-        "storesIn": "{{who}} casts {{what}} at level {{level}} into the {{thing}} of {{at}}"
+        "storesIn": "{{who}} casts {{what}} at level {{level}} into the {{thing}} of {{at}}",
+        "bonds": {
+          "made": "{{what}} appears in the hand of {{who}}",
+          "bound": "{{who}} bonds with {{what}}",
+          "broken": "The bond of {{who}} with {{what}} ends",
+          "gone": "{{what}} of {{who}} disappears"
+        },
+        "feelsMore": "{{who}} senses that there are {{kinds}} about now",
+        "picksPocket": "{{who}} takes something out of the pocket of {{whom}} with {{total}} (DC {{dc}}). The GM says what",
+        "pocketHeld": "{{who}} fails to pick the pocket of {{whom}} with {{total}} (DC {{dc}})"
       },
       "over": {
         "miss": "Miss",
@@ -13955,7 +13968,9 @@
         "burstNot": "It holds",
         "lurking": "Ambush!",
         "unneeded": "Not needed now",
-        "pulled": "A door opened!"
+        "pulled": "A door opened!",
+        "tookIt": "Took it",
+        "caughtAtIt": "Noticed"
       },
       "move": {
         "turn": "{{name}}’s turn",
@@ -14862,7 +14877,8 @@
         "dons": "{{what}}: you may choose which shield",
         "swears": "You aim at {{target}} with {{what}}, and may swear it to be your enemy (once a day)",
         "fates": "{{what}}: you may choose what the card does",
-        "draws": "Draw again"
+        "draws": "Draw again",
+        "bonds": "{{what}}: choose which weapon it is"
       },
       "notItsTurn": "In a fight a piece moves in its own turn",
       "tooFar": "It cannot walk that far in what is left of its turn",
@@ -15246,7 +15262,8 @@
           "made": "Success",
           "failed": "Failure"
         },
-        "wander": "Wandering foes (they come on a 1)"
+        "wander": "Wandering foes (they come on a 1)",
+        "pocket": "Pick a pocket"
       },
       "clock": "Day {{day}}, {{time}}",
       "camp": {

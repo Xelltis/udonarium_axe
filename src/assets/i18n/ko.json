@@ -9934,7 +9934,8 @@
           "offHand": "반대손 {{name}}",
           "silvered": "은도금 {{name}}",
           "coated": "기름 바른 {{name}}",
-          "adamantine": "아다만틴 {{name}}"
+          "adamantine": "아다만틴 {{name}}",
+          "byPact": "계약의 {{name}}"
         },
         "ammo": {
           "arrow": "화살",
@@ -12872,7 +12873,8 @@
           "madness-murderous": "살인의 쾌락",
           "omen-toll": "목숨을 깎는 저주",
           "pull-out": "땅에서 뽑기",
-          "douse-the-flames": "무기의 불꽃 끄기"
+          "douse-the-flames": "무기의 불꽃 끄기",
+          "pick-a-pocket": "주머니 뒤지기"
         },
         "ethereal": "에테르계",
         "inGround": "땅속",
@@ -13573,7 +13575,8 @@
           "polar": "극지",
           "tropical": "열대",
           "scale-mail": "비늘 갑옷",
-          "leather": "가죽 갑옷"
+          "leather": "가죽 갑옷",
+          "blade": "칼날의 계약"
         }
       },
       "barred": {
@@ -13893,7 +13896,8 @@
           },
           "yielded": "{{who}}은(는) {{what}}(으)로 {{goods}} {{count}}개를 얻었음",
           "judged": "{{who}}이(가) {{what}}을(를) 사용함. 어떻게 되는지는 GM이 정함",
-          "taught": "{{who}}은(는) {{what}}을(를) 다 읽고 그 가르침을 익혔음"
+          "taught": "{{who}}은(는) {{what}}을(를) 다 읽고 그 가르침을 익혔음",
+          "holy": "{{who}}은(는) 60피트 안에 축성되거나 모독된 곳이 {{many}}곳 있음을 알았다"
         },
         "back": "{{who}} 돌아옴",
         "away": "{{who}} 돌아오지 않음",
@@ -14351,7 +14355,16 @@
         "flaresUp": "{{who}}의 {{what}}: 1d20으로 1. 보석 {{count}}개에서 빛이 쏟아지고 투구는 부서졌음",
         "comesToHand": "{{what}}이(가) {{who}}의 손으로 돌아왔음",
         "comesToHandFalls": "{{who}}의 {{what}}이(가) 바닥에 떨어졌음",
-        "storesIn": "{{who}}은(는) {{level}}레벨의 「{{what}}」을(를) {{at}}의 {{thing}}에 담았다"
+        "storesIn": "{{who}}은(는) {{level}}레벨의 「{{what}}」을(를) {{at}}의 {{thing}}에 담았다",
+        "bonds": {
+          "made": "{{who}}의 손에 「{{what}}」이(가) 나타났다",
+          "bound": "{{who}}은(는) 「{{what}}」과(와) 계약을 맺었다",
+          "broken": "{{who}}와(과) 「{{what}}」의 계약이 끝났다",
+          "gone": "{{who}}의 「{{what}}」이(가) 사라졌다"
+        },
+        "feelsMore": "{{who}}은(는) 근처에 {{kinds}}이(가) 나타난 것을 느꼈다",
+        "picksPocket": "{{who}}이(가) {{total}}(으)로 {{whom}}의 주머니에서 무언가를 빼냈다(난이도 {{dc}}). 무엇인지는 GM이 정한다",
+        "pocketHeld": "{{who}}은(는) {{total}}(으)로 {{whom}}의 주머니를 뒤지는 데 실패했다(난이도 {{dc}})"
       },
       "over": {
         "miss": "빗나감",
@@ -14380,7 +14393,9 @@
         "burstNot": "부서지지 않는다",
         "lurking": "매복이다!",
         "unneeded": "지금은 필요 없음",
-        "pulled": "어딘가의 문이 열렸다!"
+        "pulled": "어딘가의 문이 열렸다!",
+        "tookIt": "빼냈다",
+        "caughtAtIt": "들켰다"
       },
       "move": {
         "turn": "{{name}}의 차례",
@@ -15287,7 +15302,8 @@
         "dons": "{{what}}: 어느 방패를 찰지 고를 수 있습니다",
         "swears": "{{target}}을(를) {{what}}(으)로 노리고 있습니다. 맹세의 적으로 삼을 수 있습니다(하루 한 번)",
         "fates": "{{what}}: 카드의 효과를 고를 수 있습니다",
-        "draws": "한 장 더 뽑기"
+        "draws": "한 장 더 뽑기",
+        "bonds": "{{what}}: 어떤 무기로 할지 고를 수 있습니다"
       },
       "notItsTurn": "전투 중에는 그 말의 차례에 움직일 수 있습니다",
       "tooFar": "이번 차례에 남은 이동으로는 거기까지 걸어갈 수 없습니다",
@@ -15671,7 +15687,8 @@
           "made": "성공",
           "failed": "실패"
         },
-        "wander": "떠도는 적(1이면 옴)"
+        "wander": "떠도는 적(1이면 옴)",
+        "pocket": "주머니 뒤지기"
       },
       "clock": "{{day}}일째 {{time}}",
       "camp": {

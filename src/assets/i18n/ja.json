@@ -9509,7 +9509,8 @@
           "offHand": "逆手の{{name}}",
           "silvered": "銀の{{name}}",
           "coated": "油を塗った{{name}}",
-          "adamantine": "アダマンティンの{{name}}"
+          "adamantine": "アダマンティンの{{name}}",
+          "byPact": "契約の{{name}}"
         },
         "ammo": {
           "arrow": "矢",
@@ -12447,7 +12448,8 @@
           "madness-murderous": "殺しの快楽",
           "omen-toll": "命を削る呪い",
           "pull-out": "地面から引き抜く",
-          "douse-the-flames": "武器の炎を消す"
+          "douse-the-flames": "武器の炎を消す",
+          "pick-a-pocket": "懐を探る"
         },
         "ethereal": "エーテル界",
         "inGround": "地中",
@@ -13148,7 +13150,8 @@
           "polar": "極地",
           "tropical": "熱帯",
           "scale-mail": "鱗札の鎧",
-          "leather": "革鎧"
+          "leather": "革鎧",
+          "blade": "刃の契約"
         }
       },
       "barred": {
@@ -13468,7 +13471,8 @@
           },
           "yielded": "{{who}}は{{what}}で、{{goods}}を{{count}}つ手に入れた",
           "judged": "{{who}}が{{what}}を使った。どうなるかはGMが決める",
-          "taught": "{{who}}は{{what}}を読み終え、その教えを身につけた"
+          "taught": "{{who}}は{{what}}を読み終え、その教えを身につけた",
+          "holy": "{{who}}は、60フィート以内に聖別されたか冒涜された所が{{many}}か所あると知った"
         },
         "back": "{{who}}が戻ってきた",
         "away": "{{who}}は戻ってこなかった",
@@ -13926,7 +13930,16 @@
         "flaresUp": "{{who}}の{{what}}：1d20で1。{{count}}個の宝石から光があふれ、兜は砕け散った",
         "comesToHand": "{{what}}が{{who}}の手に戻った",
         "comesToHandFalls": "{{who}}の{{what}}が床に落ちた",
-        "storesIn": "{{who}}は{{level}}レベルの「{{what}}」を、{{at}}の{{thing}}に込めた"
+        "storesIn": "{{who}}は{{level}}レベルの「{{what}}」を、{{at}}の{{thing}}に込めた",
+        "bonds": {
+          "made": "{{who}}の手に「{{what}}」が現れた",
+          "bound": "{{who}}は「{{what}}」と契約を結んだ",
+          "broken": "{{who}}と「{{what}}」の契約が終わった",
+          "gone": "{{who}}の「{{what}}」が消えた"
+        },
+        "feelsMore": "{{who}}は、近くに{{kinds}}が現れたことを感じ取った",
+        "picksPocket": "{{who}}が{{whom}}の懐から{{total}}で何かを抜き取った（難易度{{dc}}）。何を取ったかはGMが決める",
+        "pocketHeld": "{{who}}は{{total}}で{{whom}}の懐を探りそこねた（難易度{{dc}}）"
       },
       "over": {
         "miss": "外れ",
@@ -13955,7 +13968,9 @@
         "burstNot": "壊せない",
         "lurking": "待ち伏せ！",
         "unneeded": "今は要らない",
-        "pulled": "どこかの扉が開いた！"
+        "pulled": "どこかの扉が開いた！",
+        "tookIt": "抜き取った",
+        "caughtAtIt": "気づかれた"
       },
       "move": {
         "turn": "{{name}}の手番",
@@ -14862,7 +14877,8 @@
         "dons": "{{what}}：どの盾を着けるか選べます",
         "swears": "{{target}}を{{what}}で狙っています。誓いの敵にできます（1日1回）",
         "fates": "{{what}}：札の効き目を選べます",
-        "draws": "もう1枚引く"
+        "draws": "もう1枚引く",
+        "bonds": "{{what}}：どの武器にするか選べます"
       },
       "notItsTurn": "戦闘中は、そのコマの手番に動かせます",
       "tooFar": "この手番の残りでは、そこまで歩けません",
@@ -15246,7 +15262,8 @@
           "made": "成功",
           "failed": "失敗"
         },
-        "wander": "うろつく敵（1で来る）"
+        "wander": "うろつく敵（1で来る）",
+        "pocket": "懐を探る"
       },
       "clock": "{{day}}日目 {{time}}",
       "camp": {
