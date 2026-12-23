@@ -11,10 +11,11 @@ import { DataElement } from '@axe/domain/data/data-element';
 import { Config } from '@axe/domain/peer/config';
 import { PeerCursor } from '@axe/domain/peer/peer-cursor';
 import { PeerRole } from '@axe/domain/peer/peer-role';
-import { cellIndexOf } from '@axe/domain/tabletop/fog/cell-grid';
-import { GameTable, GridSnapStyle } from '@axe/domain/tabletop/game-table';
+import { cellCenterOf, cellIndexOf } from '@axe/domain/tabletop/fog/cell-grid';
+import { GameTable, GridSnapStyle, GridType } from '@axe/domain/tabletop/game-table';
 import { stepsFor } from '@axe/domain/tabletop/move/move-steps';
 import { Terrain } from '@axe/domain/tabletop/terrain';
+import { zoneCovers } from '@axe/domain/tabletop/zone/zone-geometry';
 import { keepPlayersToOwnPieces, sitAsPlayerInRoom } from '@axe/testing/play-limits-stub';
 import { TEST_PROVIDERS } from '@axe/testing/test-providers';
 import { vi } from 'vitest';
@@ -38,6 +39,7 @@ describe('MovePlanService', () => {
   afterEach(() => {
     Config.instance.moveKinds = null;
     Config.instance.zoneEnabled = null;
+    Config.instance.zoneJoinOnEnter = null;
     for (const object of ObjectStore.instance.getObjects()) ObjectStore.instance.remove(object);
   });
 
@@ -688,6 +690,49 @@ describe('MovePlanService', () => {
     await service.run();
 
     expect(walker.engagementZone).toBe(zone.identifier);
+  });
+
+  describe.each([
+    ['squares', GridType.SQUARE],
+    ['hexes in columns', GridType.HEX_VERTICAL],
+    ['hexes in rows', GridType.HEX_HORIZONTAL],
+  ])('on %s, in a room where standing in a zone is being in it', (_, gridType) => {
+    /** A zone at a cell, and a piece out of it to its right that nobody may stop on its way. */
+    async function walkedTo(x: number): Promise<{ walker: GameCharacter; zone: string; wentThrough: boolean }> {
+      table.gridType = gridType;
+      Config.instance.zoneEnabled = true;
+      Config.instance.zoneJoinOnEnter = true;
+      vi.spyOn(TestBed.inject(ChatMessageService), 'sendSystemMessage').mockReturnValue(null as never);
+      const zones = TestBed.inject(EngagementZoneService);
+      const foe = pieceAt(5, 5, 1);
+      foe.isNpc = true;
+      const zone = zones.declare(pieceAt(5, 5, 1), foe)!;
+      const { shape } = zones.stateNow().zones[0];
+      const walker = pieceAt(9, 5, 14);
+      service.begin(walker);
+      service.setUnstoppable(true);
+
+      service.lookAt(zone.centre!.x + x * GRID, zone.centre!.y);
+      service.settle();
+      const { grid, settled } = service.plan()!;
+      const wentThrough = settled.some((cell) => zoneCovers(shape, cellCenterOf(grid, cell)));
+      await service.run();
+      return { walker, zone: zone.identifier, wentThrough };
+    }
+
+    it('has a piece whose way ended inside a zone join it', async () => {
+      const { walker, zone } = await walkedTo(1);
+
+      expect(walker.engagementZone).toBe(zone);
+    });
+
+    it('leaves a piece whose way only went through a zone out of it', async () => {
+      const { walker, wentThrough } = await walkedTo(-4);
+
+      expect(wentThrough).toBe(true);
+      expect(walker.location.x).toBeLessThan(3 * GRID);
+      expect(walker.engagementZone).toBe('');
+    });
   });
 
   it('walks a move nobody may stop through an engagement zone, and says it no longer is once walked', async () => {

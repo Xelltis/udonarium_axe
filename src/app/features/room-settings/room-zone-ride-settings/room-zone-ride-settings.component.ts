@@ -1,7 +1,7 @@
 import { ChangeDetectionStrategy, Component, inject } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { parseMoveKinds } from '@axe/domain/tabletop/move/move-kind';
-import { DEFAULT_ZONE_SIZES } from '@axe/domain/tabletop/zone/zone-rules';
+import { DEFAULT_ZONE_SIZES, ZONE_ARRANGES } from '@axe/domain/tabletop/zone/zone-rules';
 import { RoomSettingsAccessService } from '@axe/features/room-settings/room-settings-access.service';
 import { TranslocoModule } from '@jsverse/transloco';
 
@@ -10,8 +10,10 @@ import { TranslocoModule } from '@jsverse/transloco';
  * played and how they grow and hold, how far apart sides start, and what steering, falling and
  * riding two up come to.
  *
- * These are the room's own answers, written only by a reader who may edit the table; an empty box
- * or a number the rule does not take hands the answer back to the default.
+ * These are the room's own answers, written only by a reader who may edit the table, and by the master
+ * alone for whether standing in a zone is being in it and how its tokens are stood, as every piece on
+ * the table moves by them. An empty box or a number the rule does not take hands the answer back to the
+ * default.
  */
 @Component({
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -28,6 +30,18 @@ export class RoomZoneRideSettingsComponent {
 
   /** Whether a piece in stealth counts as one nobody can see under the zone rules. */
   readonly zoneStealthUnseen = this.access.setting('zoneStealthUnseen');
+
+  /** Whether every piece standing in a zone is in it, however it came to stand there. */
+  readonly zoneJoinOnEnter = this.access.setting('zoneJoinOnEnter');
+
+  /** How the tokens of the pieces in a zone are stood there. */
+  readonly zoneArrange = this.access.setting('zoneArrange');
+
+  /** The ways the tokens of a zone may be stood. */
+  protected readonly zoneArranges = ZONE_ARRANGES;
+
+  /** Whether this reader may not change what only the master may. */
+  protected readonly isSharedReadOnly = this.access.isSharedReadOnly;
 
   /** The size table as the room wrote it, empty where it uses the default. */
   readonly zoneSizes = this.access.setting('zoneSizes');

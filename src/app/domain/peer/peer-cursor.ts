@@ -76,8 +76,10 @@ export class PeerCursor extends GameObject {
   /** The table that ruler is laid on, since a point means nothing on another table. */
   @SyncVar() measuringTable = '';
   /**
-   * `1` once this peer's version keeps engagement zones in order, so it may be the one that writes
-   * what follows from them. Empty on a cursor from a version that knows nothing of zones.
+   * `2` once this peer's version keeps engagement zones in order as the room asks, the pieces standing
+   * in one counted in it and its tokens stood as the room says, so it may be the one that writes what
+   * follows from them. `1` on a cursor from a version that keeps them in order without those, and empty
+   * on one from a version that knows nothing of zones.
    */
   @SyncVar() zoneProtocol = '';
   /**

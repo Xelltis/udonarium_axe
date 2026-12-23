@@ -1,4 +1,5 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { ObjectChangeService } from '@axe/application/sync/object-change.service';
 import { ObjectStore } from '@axe/core/sync/object-store';
 import { Config } from '@axe/domain/peer/config';
 import { PeerCursor } from '@axe/domain/peer/peer-cursor';
@@ -73,6 +74,8 @@ describe('RoomZoneRideSettingsComponent', () => {
         blockRadiusM: null,
         clearName: null,
         stealthUnseen: null,
+        joinOnEnter: null,
+        arrange: null,
       });
 
       component.zoneSizes.value = '';
@@ -90,6 +93,51 @@ describe('RoomZoneRideSettingsComponent', () => {
 
       component.zoneStealthUnseen.value = false;
       expect(Config.instance.zoneRuleAnswers.stealthUnseen).toBeNull();
+    });
+
+    describe('being in a zone by standing in it, and how its tokens are stood', () => {
+      const joinBox = () => zoneSection()!.querySelector<HTMLInputElement>('input[name="zoneJoinOnEnter"]')!;
+      const arrangeBox = () => zoneSection()!.querySelector<HTMLSelectElement>('select[name="zoneArrange"]')!;
+
+      it('are shown off and in a ring, and written as they are picked', async () => {
+        component.zoneEnabled.value = true;
+        await drawn();
+        expect(joinBox().checked).toBe(false);
+        expect(arrangeBox().selectedIndex).toBe(0);
+        expect([...arrangeBox().options].map((option) => option.textContent?.trim())).toEqual([
+          '円に並べる',
+          '陣営ごとに縦に並べる',
+          '並べない',
+        ]);
+
+        joinBox().click();
+        arrangeBox().selectedIndex = 1;
+        arrangeBox().dispatchEvent(new Event('change'));
+        await drawn();
+
+        expect(Config.instance.zoneRuleAnswers).toMatchObject({ joinOnEnter: true, arrange: 'columns' });
+        expect(arrangeBox().selectedIndex).toBe(1);
+
+        component.zoneJoinOnEnter.value = false;
+        component.zoneArrange.value = 'ring';
+        expect(Config.instance.zoneRuleAnswers).toMatchObject({ joinOnEnter: null, arrange: null });
+      });
+
+      it('are the master’s alone to change, though a player may edit the table', async () => {
+        component.zoneEnabled.value = true;
+        await drawn();
+        expect([joinBox().disabled, arrangeBox().disabled]).toEqual([false, false]);
+
+        PeerCursor.myCursor.role = PeerRole.Player;
+        TestBed.inject(ObjectChangeService).notifyChanged(PeerCursor.myCursor.identifier);
+        component.zoneJoinOnEnter.value = true;
+        component.zoneArrange.value = 'none';
+        component.zoneOutnumber.value = 3;
+        await drawn();
+
+        expect(Config.instance.zoneRuleAnswers).toMatchObject({ joinOnEnter: null, arrange: null, outnumber: 3 });
+        expect([joinBox().disabled, arrangeBox().disabled]).toEqual([true, true]);
+      });
     });
 
     it('writes the outnumbering factor and the kind that leaves an overflowing zone, out of the kinds written', async () => {

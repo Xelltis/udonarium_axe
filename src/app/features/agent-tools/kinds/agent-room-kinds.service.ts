@@ -84,6 +84,7 @@ import { ZOC_MODES } from '@axe/domain/tabletop/move/zone-of-control';
 import type { RoomRules } from '@axe/domain/tabletop/room-rules';
 import { TableSelecter } from '@axe/domain/tabletop/table-selecter';
 import { FACTION_PHASE_MODES, TURN_ORDER_MODES } from '@axe/domain/tabletop/turn-order-mode';
+import { ZONE_ARRANGES } from '@axe/domain/tabletop/zone/zone-rules';
 import { Vote, VOTE_ABSTAINED, VOTE_UNANSWERED } from '@axe/domain/vote/vote';
 import { findOne, numberArg, textArg } from '@axe/features/agent-tools/agent-lookup';
 import {
@@ -1590,6 +1591,18 @@ export class AgentRoomKinds {
         this.settingField('zoneEnabled', 'engagement_zones', 'Whether the room plays engagement zones.', {
           type: 'boolean',
         }),
+        this.settingField(
+          'zoneJoinOnEnter',
+          'engagement_zones_join_on_enter',
+          'Whether a piece that stands in an engagement zone joins it at once, without being told to.',
+          { type: 'boolean' }
+        ),
+        this.settingField(
+          'zoneArrange',
+          'engagement_zones_arrange',
+          'How the pieces that joined an engagement zone are stood in it: ring, evenly around its middle; columns, each faction in a line of its own; none, left where they are but for those that would be out of it.',
+          { type: 'string', enum: ZONE_ARRANGES }
+        ),
         this.settingField(
           'handReveal',
           'hand_reveal',

@@ -13,6 +13,7 @@ import { DEFAULT_ROOM_VOLUMES } from '@axe/domain/media/room-volumes';
 import { Config } from '@axe/domain/peer/config';
 import { CONFIG_RULE_ANSWERS } from '@axe/domain/peer/config-rule-answers';
 import { resolveRoomRules, ROOM_RULE_DEFAULTS } from '@axe/domain/tabletop/room-rules';
+import { resolveZoneRules } from '@axe/domain/tabletop/zone/zone-rules';
 
 describe('Config', () => {
   beforeEach(() => {
@@ -50,6 +51,8 @@ describe('Config', () => {
         blockRadiusM: null,
         clearName: null,
         stealthUnseen: null,
+        joinOnEnter: null,
+        arrange: null,
       });
       expect(Config.instance.moveKinds).toBeNull();
     });
@@ -74,6 +77,8 @@ describe('Config', () => {
         blockRadiusM: null,
         clearName: null,
         stealthUnseen: null,
+        joinOnEnter: null,
+        arrange: null,
       });
       expect(config.moveKinds).toBe('全力:3:,通常:1:');
 
@@ -95,6 +100,8 @@ describe('Config', () => {
         blockRadiusM: null,
         clearName: null,
         stealthUnseen: null,
+        joinOnEnter: null,
+        arrange: null,
       });
     });
   });
@@ -109,6 +116,62 @@ describe('Config', () => {
 
       config.zoneStealthUnseen = null;
       expect(config.zoneRuleAnswers.stealthUnseen).toBeNull();
+    });
+  });
+
+  describe('being in a zone by standing in it, and how its tokens are stood', () => {
+    const inForce = () => {
+      const { joinOnEnter, arrange } = resolveZoneRules(Config.instance.zoneRuleAnswers);
+      return { joinOnEnter, arrange };
+    };
+
+    function attributesOf(syncData: object): Record<string, unknown> {
+      return (syncData as Record<string, unknown>)['attributes'] as Record<string, unknown>;
+    }
+
+    it('is off, in a ring, in a room that has said nothing', () => {
+      expect(inForce()).toEqual({ joinOnEnter: false, arrange: 'ring' });
+    });
+
+    it('carries both through a save and a load', () => {
+      Config.instance.zoneJoinOnEnter = true;
+      Config.instance.zoneArrange = 'columns';
+      const xml = ObjectSerializer.instance.toXml(Config.instance);
+      Config.instance.zoneJoinOnEnter = null;
+      Config.instance.zoneArrange = null;
+
+      ObjectSerializer.instance.parseXml(xml);
+
+      expect(inForce()).toEqual({ joinOnEnter: true, arrange: 'columns' });
+    });
+
+    it('is off, in a ring, for the config.xml of a room saved before it could say', () => {
+      Config.instance.zoneJoinOnEnter = true;
+      Config.instance.zoneArrange = 'none';
+
+      ObjectSerializer.instance.parseXml('<config identifier="Config" _zoneEnabled="1"></config>');
+
+      expect(Config.instance.zoneEnabled).toBe(true);
+      expect(inForce()).toEqual({ joinOnEnter: false, arrange: 'ring' });
+    });
+
+    it('adds two attributes of their own for an older version to pass over, and changes no other', () => {
+      const before = { ...attributesOf(Config.instance.toContext().syncData) };
+
+      Config.instance.zoneJoinOnEnter = true;
+      Config.instance.zoneArrange = 'none';
+
+      const after = attributesOf(Config.instance.toContext().syncData);
+      expect(Object.keys(after).filter((name) => after[name] !== before[name])).toEqual([
+        '_zoneJoinOnEnter',
+        '_zoneArrange',
+      ]);
+    });
+
+    it('stands tokens in a ring for a way a later version wrote that this one does not know', () => {
+      ObjectSerializer.instance.parseXml('<config identifier="Config" _zoneArrange="spiral"></config>');
+
+      expect(inForce().arrange).toBe('ring');
     });
   });
 
@@ -1119,6 +1182,8 @@ describe('Config', () => {
           '_zoneBlockRadius',
           '_zoneClearName',
           '_zoneStealthUnseen',
+          '_zoneJoinOnEnter',
+          '_zoneArrange',
           '_moveKinds',
           '_interruptKind',
           '_placementDistances',

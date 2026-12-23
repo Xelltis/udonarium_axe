@@ -160,6 +160,8 @@ export class Config extends withRuleAnswers() implements InnerXml {
   @SyncVar('_zoneBlockRadius') protected _zoneBlockRadius: number = -1;
   @SyncVar('_zoneClearName') protected _zoneClearName: string = '';
   @SyncVar('_zoneStealthUnseen') protected _zoneStealthUnseen: string = '';
+  @SyncVar('_zoneJoinOnEnter') protected _zoneJoinOnEnter: string = '';
+  @SyncVar('_zoneArrange') protected _zoneArrange: string = '';
   @SyncVar('_placementDistances') protected _placementDistances: string = '';
   @SyncVar('_distanceModifiers') protected _distanceModifiers: string = '';
 

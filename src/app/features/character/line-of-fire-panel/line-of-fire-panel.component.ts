@@ -4,6 +4,7 @@ import { CharacterMacroService } from '@axe/application/chat/character-macro.ser
 import { TRANSLATE_FN } from '@axe/application/i18n/translate.token';
 import { ObjectChangeService } from '@axe/application/sync/object-change.service';
 import { EngagementZoneService } from '@axe/application/tabletop/engagement-zone.service';
+import { LineOfFireService } from '@axe/application/tabletop/line-of-fire.service';
 import { VisionService } from '@axe/application/tabletop/vision.service';
 import { UiSignalService } from '@axe/application/ui/ui-signal.service';
 import { ObjectStore } from '@axe/core/sync/object-store';
@@ -37,6 +38,7 @@ export class LineOfFirePanelComponent {
   private readonly objectStore = inject(ObjectStore);
   private readonly objectChange = inject(ObjectChangeService);
   private readonly zones = inject(EngagementZoneService);
+  private readonly fire = inject(LineOfFireService);
   private readonly vision = inject(VisionService);
   private readonly uiSignal = inject(UiSignalService);
   private readonly macro = inject(CharacterMacroService);
@@ -66,7 +68,7 @@ export class LineOfFirePanelComponent {
     for (const target of this.objectStore.getObjects<GameCharacter>(GameCharacter)) {
       this.objectChange.versionOf(target.identifier)();
       if (!target.targeted || target === shooter || !target.isVisibleOnTable) continue;
-      const report = this.zones.lineOfFireFor(shooter, target);
+      const report = this.fire.between(shooter, target);
       if (!report) continue;
       rows.push({
         id: target.identifier,

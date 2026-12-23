@@ -31,6 +31,13 @@ export interface ZonePieceInput {
   readonly grabbedBy?: string;
   /** The piece it rides, whose zone it is in only while that piece is; empty for none. */
   readonly ridingOn?: string;
+  /** Whether nobody can see it, which keeps it from being in a zone by standing in it alone. */
+  readonly unseen?: boolean;
+  /**
+   * Whether its token has stayed where it was when it was last in the zone it says it is in, so that a
+   * zone drawing back from it, or moving off, has not had it carried out.
+   */
+  readonly stayed?: boolean;
 }
 
 export interface ZoneWorld {
@@ -80,11 +87,24 @@ export interface ZoneWrites {
   readonly setPieceZones: readonly { readonly id: string; readonly zone: string }[];
 }
 
+/** A piece that is in a zone from now on by standing in it. */
+export interface ZoneEntry {
+  readonly id: string;
+  /** The zone it is in from now on. */
+  readonly zone: string;
+  /** The zone it says it is in, which it has left for this one; empty where it was in none. */
+  readonly from: string;
+  /** Whether it goes in with a piece it is bound to, riding it or held on to by it. */
+  readonly bound: boolean;
+}
+
 export interface ZoneState {
   readonly zones: readonly ZoneView[];
   /** Pairs of zones whose ground meets without either taking in the other's centre. */
   readonly overlaps: readonly (readonly [string, string])[];
   readonly writes: ZoneWrites;
+  /** The pieces in a zone by standing in it that do not say so yet, lowest identifier first. */
+  readonly entries: readonly ZoneEntry[];
   /** The zone a piece is in, or null. */
   zoneOf(pieceId: string): ZoneView | null;
   /** The zones a piece stands in without being in them. */
@@ -101,6 +121,8 @@ interface Working {
   square: boolean;
   forming: boolean;
   members: string[];
+  /** The zones that have joined into this one. */
+  absorbed: string[];
   moved: boolean;
   formingChanged: boolean;
   limitChanged: boolean;
@@ -117,6 +139,8 @@ interface Reckoning {
   readonly countOf: (zone: Working) => number;
   /** The ground a zone covers for this many bodies, by the table's sizes. */
   readonly shapeOf: (zone: Working, count?: number) => ZoneShape;
+  /** The piece a piece is bound to, among those on the table and in the fight; empty for none. */
+  readonly boundOf: (piece: ZonePieceInput) => string;
   /** The zones found to be over, in the order they were found. */
   readonly removeZones: string[];
 }
@@ -136,7 +160,8 @@ const MOVED_PX = 1e-3;
  *
  * 1. A zone with no readable centre is no zone. A piece names a zone it is in only while that zone
  *    stands, while the piece is on the field, on a side and not down, and while its token is no
- *    further outside the zone than a metre; a token carried further than that has left.
+ *    further outside the zone than a metre; a token carried further than that has left, but one that
+ *    has stayed where it was while the zone drew back from it has not.
  * 2. Zones are joined, lowest identifier first, while one's centre lies in the other: the one with
  *    the lower identifier stays, standing half way between the two, and takes in both sets of pieces
  *    but those held fast, which stay where the old centre was and are out of the zone.
@@ -144,7 +169,10 @@ const MOVED_PX = 1e-3;
  *    bound to is, so a piece that leaves takes those bound to it out as well. A piece off the table
  *    or out of the fight binds nothing.
  * 4. A zone left with fewer than two sides in it is over, and its pieces are out of it.
- * 5. Every other piece standing in a zone is inside it without being in it.
+ * 5. Where the room has it so, a piece standing in a zone is in it, and a zone that grows by it takes
+ *    in whoever it then covers, 2 to 4 told again each time until nobody more is taken in (see
+ *    {@link takeInStanding}).
+ * 6. Every other piece standing in a zone is inside it without being in it.
  */
 export function zoneStateOf(world: ZoneWorld): ZoneState {
   const reckoning = reckoningOf(world);
@@ -152,21 +180,25 @@ export function zoneStateOf(world: ZoneWorld): ZoneState {
 
   const working = readZones(reckoning);
   dropCarriedOut(working, reckoning);
-  joinZones(working, reckoning);
-  dropUnbound(working, reckoning);
+  const takenIn = new Set<string>();
+  do {
+    joinZones(working, reckoning);
+    dropUnbound(working, reckoning);
+    endOneSided(working, reckoning);
+  } while (takeInStanding(working, reckoning, takenIn));
 
-  const pieceZone = new Map<string, string>();
-  const standing = standingZones(working, reckoning, pieceZone);
-  const views = viewsOf(standing, reckoning);
+  const pieceZone = pieceZonesOf(working);
+  const views = viewsOf(working, reckoning);
   const insideByPiece = placeInside(views, reckoning, pieceZone);
   const setPieceZones = pieceZoneWrites(reckoning, pieceZone);
-  const updateZones = zoneUpdateWrites(standing, world);
+  const updateZones = zoneUpdateWrites(working, world);
 
   const viewById = new Map(views.map((view) => [view.id, view]));
   return {
     zones: views,
     overlaps: overlapsOf(views),
     writes: { removeZones: [...removeZones].sort(compareIds), updateZones, setPieceZones },
+    entries: entriesOf(working, reckoning, takenIn),
     zoneOf: (pieceId) => viewById.get(pieceZone.get(pieceId) ?? '') ?? null,
     insideOf: (pieceId) => insideByPiece.get(pieceId) ?? [],
     pointOf: (pieceId) => {
@@ -191,7 +223,22 @@ function reckoningOf(world: ZoneWorld): Reckoning {
       reach: (zone.square ? size.sideM / 2 : size.radiusM) * pxPerMetre,
     };
   };
-  return { world, snap: world.snap ?? ((point) => point), pieces, pieceOf, countOf, shapeOf, removeZones: [] };
+  const binding = new Set(world.pieces.filter((piece) => !piece.offField).map((piece) => piece.id));
+  return {
+    world,
+    snap: world.snap ?? ((point) => point),
+    pieces,
+    pieceOf,
+    countOf,
+    shapeOf,
+    boundOf: (piece) => boundTo(piece, binding),
+    removeZones: [],
+  };
+}
+
+/** Whether a piece may be in a zone at all: on the field, on a side and not down. */
+function mayBeIn(piece: ZonePieceInput): boolean {
+  return !piece.offField && !piece.down && piece.side !== null;
 }
 
 /**
@@ -212,6 +259,7 @@ function readZones({ world, removeZones }: Reckoning): Working[] {
       square: zone.square,
       forming: zone.forming,
       members: [],
+      absorbed: [],
       moved: false,
       formingChanged: false,
       limitChanged: false,
@@ -220,17 +268,20 @@ function readZones({ world, removeZones }: Reckoning): Working[] {
   const byId = new Map(working.map((zone) => [zone.id, zone]));
   for (const piece of [...world.pieces].sort((a, b) => compareIds(a.id, b.id))) {
     const zone = piece.zone.length > 0 ? byId.get(piece.zone) : undefined;
-    if (zone && !piece.offField && !piece.down && piece.side !== null) zone.members.push(piece.id);
+    if (zone && mayBeIn(piece)) zone.members.push(piece.id);
   }
   return working;
 }
 
-/** Takes out of each zone the pieces whose token has been carried more than a metre outside it. */
+/**
+ * Takes out of each zone the pieces whose token has been carried more than a metre outside it. One
+ * whose token has stayed where it was has been carried nowhere, however far the zone drew back.
+ */
 function dropCarriedOut(working: Working[], { world, pieceOf, shapeOf }: Reckoning): void {
   for (const zone of working) {
     const shape = shapeOf(zone);
     const leeway = { ...shape, reach: shape.reach + CARRIED_OUT_M * world.pxPerMetre };
-    zone.members = zone.members.filter((id) => zoneCovers(leeway, pieceOf(id).point));
+    zone.members = zone.members.filter((id) => pieceOf(id).stayed || zoneCovers(leeway, pieceOf(id).point));
   }
 }
 
@@ -257,6 +308,7 @@ function joinZones(working: Working[], { snap, pieceOf, shapeOf, removeZones }: 
         const limit = minimumOf(keep.limit, other.limit);
         if (limit !== keep.limit) keep.limitChanged = true;
         keep.limit = limit;
+        keep.absorbed.push(other.id, ...other.absorbed);
         removeZones.push(other.id);
         working.splice(j, 1);
         joined = true;
@@ -266,36 +318,92 @@ function joinZones(working: Working[], { snap, pieceOf, shapeOf, removeZones }: 
 }
 
 /** Takes out of each zone the pieces bound to one that is not in it, until none is left. */
-function dropUnbound(working: Working[], { world, pieceOf }: Reckoning): void {
-  const binding = new Set(world.pieces.filter((piece) => !piece.offField).map((piece) => piece.id));
-  const boundOf = (id: string): string => boundTo(pieceOf(id), binding);
+function dropUnbound(working: Working[], { pieceOf, boundOf }: Reckoning): void {
   for (let dropped = true; dropped;) {
     dropped = false;
     for (const zone of working) {
-      const kept = zone.members.filter((id) => !boundOf(id) || zone.members.includes(boundOf(id)));
+      const kept = zone.members.filter((id) => {
+        const bound = boundOf(pieceOf(id));
+        return !bound || zone.members.includes(bound);
+      });
       if (kept.length < zone.members.length) dropped = true;
       zone.members = kept;
     }
   }
 }
 
-/** The zones with two sides in them, writing which zone each of their pieces is in; the rest are over. */
-function standingZones(
-  working: Working[],
-  { pieceOf, removeZones }: Reckoning,
-  pieceZone: Map<string, string>
-): Working[] {
-  const standing: Working[] = [];
-  for (const zone of working) {
-    const sides = new Set(zone.members.map((id) => pieceOf(id).side));
-    if (sides.size < 2) {
-      removeZones.push(zone.id);
-      continue;
-    }
-    standing.push(zone);
-    for (const id of zone.members) pieceZone.set(id, zone.id);
+/** Ends the zones with fewer than two sides in them, whose pieces are out of them. */
+function endOneSided(working: Working[], { pieceOf, removeZones }: Reckoning): void {
+  for (let i = working.length - 1; i >= 0; i--) {
+    const sides = new Set(working[i].members.map((id) => pieceOf(id).side));
+    if (sides.size >= 2) continue;
+    removeZones.push(working[i].id);
+    working.splice(i, 1);
   }
-  return standing;
+}
+
+/**
+ * Takes into the zones whoever stands in one without being in any, where the room has a piece in a zone
+ * by standing in it, and answers whether anybody was taken in.
+ *
+ * One standing in several is taken into the one whose centre is nearest, the lowest identifier first
+ * where two are as near. One off the field, down, on no side or unseen is left out, and one bound to
+ * another is taken in only where that one is. Everybody is weighed against the zones as they were
+ * before, so the order the pieces are read in changes nothing; whoever a zone covers once it has grown
+ * by them is for the next time round. A piece taken in is let go of again only as a zone joins another
+ * or ends, so the rounds run out: there are only so many pieces to take in, and zones to lose.
+ */
+function takeInStanding(working: Working[], reckoning: Reckoning, takenIn: Set<string>): boolean {
+  const { world, shapeOf, boundOf } = reckoning;
+  if (!world.rules.joinOnEnter || working.length < 1) return false;
+  const zoneOf = new Map(working.flatMap((zone) => zone.members.map((id): [string, Working] => [id, zone])));
+  const grounds = working.map((zone) => ({ zone, shape: shapeOf(zone) }));
+  const joining: { readonly id: string; readonly zone: Working }[] = [];
+  for (const piece of world.pieces) {
+    if (zoneOf.has(piece.id) || !mayBeIn(piece) || piece.unseen) continue;
+    const bound = boundOf(piece);
+    const nearest = grounds
+      .filter(({ zone, shape }) => (!bound || zoneOf.get(bound) === zone) && zoneCovers(shape, piece.point))
+      .map(({ zone }) => ({ zone, away: distanceBetween(zone.centre, piece.point) }))
+      .sort((a, b) => a.away - b.away)[0];
+    if (nearest) joining.push({ id: piece.id, zone: nearest.zone });
+  }
+  for (const { id, zone } of joining) {
+    zone.members = [...zone.members, id].sort(compareIds);
+    takenIn.add(id);
+  }
+  return joining.length > 0;
+}
+
+/** The zone each piece is in, by the piece. */
+function pieceZonesOf(working: readonly Working[]): Map<string, string> {
+  return new Map(working.flatMap((zone) => zone.members.map((id): [string, string] => [id, zone.id])));
+}
+
+/**
+ * The pieces in a zone by standing in it that say they are in none, or in another; one whose zone joined
+ * into the one it is in was in it already.
+ */
+function entriesOf(
+  working: readonly Working[],
+  { world, pieceOf, boundOf }: Reckoning,
+  takenIn: ReadonlySet<string>
+): ZoneEntry[] {
+  const held = new Set(world.zones.map((zone) => zone.id));
+  return working
+    .flatMap((zone) =>
+      zone.members
+        .filter((id) => takenIn.has(id))
+        .map((id) => pieceOf(id))
+        .filter((piece) => piece.zone !== zone.id && !zone.absorbed.includes(piece.zone))
+        .map((piece) => ({
+          id: piece.id,
+          zone: zone.id,
+          from: held.has(piece.zone) ? piece.zone : '',
+          bound: boundOf(piece) !== '',
+        }))
+    )
+    .sort((a, b) => compareIds(a.id, b.id));
 }
 
 /** The zones as they stand, before those only standing in them are counted. */
