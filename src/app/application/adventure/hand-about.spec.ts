@@ -3,6 +3,7 @@ import type { HandTurn } from '@axe/application/adventure/hand-turn.service';
 import { RulesWords } from '@axe/application/adventure/rules-words';
 import { ADVENTURER_ROLES, adventurerOf, type AdventurerRole, MOST_LEVEL } from '@axe/domain/rules5e/adventurers';
 import { handUsesOf } from '@axe/domain/rules5e/hand';
+import { NO_LIGHTS } from '@axe/domain/rules5e/lamps';
 import { withGear } from '@axe/domain/rules5e/magic-items';
 import type { RulesEdition } from '@axe/domain/rules5e/rules-data';
 import { battleOf, dummy, fighterIn, rulesNames, rulesShelf } from '@axe/testing/rules5e-fights';
@@ -32,7 +33,7 @@ const lineIn = (turn: HandTurn, key: string): string =>
 describe('what something a turn offers does, in a line', () => {
   it('has the numbers of whoever would do it', () => {
     expect(lineIn(turnOf('fighter', 1, '5.2.1'), 'action/blow/Longsword')).toBe(
-      '近接命中+5、間合い5フィート、1d8+3斬撃、相手は攻撃が不利'
+      '近接命中+5、間合い5フィート、1d8+3斬撃、両手で使うと代わりに1d10+3斬撃、相手は次の攻撃が不利、使い手の次の手番の始めまで'
     );
     const wizard = turnOf('wizard', 3, '5.2.1');
     expect(lineIn(wizard, 'action/spell/fire-bolt/0')).toContain('1d10火');
@@ -58,14 +59,27 @@ describe('what something a turn offers does, in a line', () => {
       .map((use) => [use.name, lineOfUse(turn, use)]);
     expect(lines).toEqual([
       ['spell-scroll/magic-missile', expect.stringContaining('3本')],
-      ['potion-of-healing', '2d4+2回復'],
+      ['potion-of-healing', '5フィート以内の1体、2d4+2回復'],
     ]);
+  });
+
+  it('tells of what is no magic by what it is for, and of a light by how far and how long it shines', () => {
+    const turn = turnOf('fighter', 3, '5.2.1');
+    turn.battle.goods = { caltrops: 1, torch: 2, tinderbox: 1 };
+    turn.battle.lights = NO_LIGHTS;
+    const { fighter } = turn.current;
+    const uses = new Map(handUsesOf(turn.battle, fighter).map((use) => [use.name, use]));
+    const line = (name: string): string => lineOfUse(turn, uses.get(name)!);
+    expect(line('gear/caltrops/lay')).toBe(turn.board.words.goodDoes('caltrops'));
+    expect(line('gear/torch/light')).toMatch(/20.*20.*1時間/);
+    expect([uses.get('gear/torch/light')?.sort, uses.get('gear/torch/light')?.left]).toEqual(['item', 2]);
   });
 
   it('tells of what a thing does by the line of the thing, thrown out of the pouch or cast by it', () => {
     const turn = turnOf('fighter', 3, '5.2.1', { 'necklace-of-fireballs': 1 });
     const { fighter } = turn.current;
     fighter.creature = withGear(fighter.creature, ['staff-of-the-python']);
+    fighter.grip = ['staff-of-the-python'];
     const lines = Object.fromEntries(handUsesOf(turn.battle, fighter).map((use) => [use.key, lineOfUse(turn, use)]));
     expect(lines['action/pouch/necklace-of-fireballs']).toContain('戦闘中にアクションで投げる');
     expect(lines['action/spell/staff-of-the-python/0']).toContain('巨大締めつけ蛇');

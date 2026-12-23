@@ -1,9 +1,15 @@
 import { seededRandom, seedOf } from '@axe/core/util/seeded-random';
+import { attunedTo } from '@axe/domain/adventure/run-gear';
+import { allFound } from '@axe/domain/adventure/run-loot';
 import { intoPouch, type RunPouch, wornBy } from '@axe/domain/adventure/run-pouch';
 import { type Rarity } from '@axe/domain/rules5e/gear-kit';
+import { asFound, type ItemState } from '@axe/domain/rules5e/item-charges';
 import {
   gearOf,
   gearRefusal,
+  isAttuned,
+  isMagicArm,
+  magicItemOf,
   mayRead,
   potionsOf,
   rarityOfScroll,
@@ -45,6 +51,8 @@ export interface KitFor {
   readonly seed: string;
   /** What they wear already. */
   readonly worn: readonly string[];
+  /** What they are attuned to already, worn or not; what of that they wear has to be, where it is not told. */
+  readonly attuned?: readonly string[];
 }
 
 /** What is drawn for somebody: what they put on, and what goes into the pouch of the party. */
@@ -52,6 +60,8 @@ export interface Kit {
   readonly worn: readonly string[];
   readonly bag: readonly string[];
   readonly gold: number;
+  /** How those of what they put on stand that are not as good as new, by what they go by (see `asFound`). */
+  readonly stands?: Readonly<Record<string, ItemState>>;
 }
 
 /**
@@ -60,34 +70,47 @@ export interface Kit {
  * the place and the attunement left for it, and a potion or a scroll they can read where they have not.
  */
 export function kitGained(
-  { creature, seed, worn }: KitFor,
+  { creature, seed, worn, attuned = [] }: KitFor,
   [from, to]: readonly [from: number, to: number],
   edition: RulesEdition,
   spells: readonly Spell[]
 ): Kit {
   const on = [...worn];
+  const apart = attuned.filter((id) => !worn.includes(id)).length;
   const gained: string[] = [];
   const bag: string[] = [];
+  const stands: Record<string, ItemState> = {};
   for (const [at, [level, rarity]] of KIT.entries()) {
     if (level <= from || level > to) continue;
     const draw = seededRandom(seedOf(`${seed}/kit/${at}`));
     const pick = <T>(all: readonly T[]): T | undefined => all[Math.floor(draw() * all.length)];
     const fits = gearOf(rarity, edition, [creature]).filter(
-      (id) => gearRefusal(creature, on, id, edition) === null && takenOffFor(on, id).length < 1
+      (id) =>
+        gearRefusal(creature, on, id, edition, apart) === null && takenOffFor(on, id).length < 1 && !isAsArmed(on, id)
     );
     const wear = pick(fits);
     if (wear !== undefined) {
       on.push(wear);
       gained.push(wear);
+      const state = asFound(wear, edition, draw);
+      if (state) stands[wear] = state;
       continue;
     }
     const scrolls = spells
-      .filter((spell) => spell.level > 0 && rarityOfScroll(spell) === rarity && mayRead(creature, spell))
+      .filter((spell) => rarityOfScroll(spell) === rarity && mayRead(creature, spell))
       .map(scrollOf);
-    const carried = pick([...potionsOf(rarity, edition), ...scrolls]);
-    if (carried !== undefined) bag.push(carried);
+    const carried = pick([...potionsOf(rarity, edition, [creature]), ...scrolls]);
+    if (carried !== undefined) bag.push(...allFound(carried, draw));
   }
-  return { worn: gained, bag, gold: purseAt(to, seed) - purseAt(from, seed) };
+  const gold = purseAt(to, seed) - purseAt(from, seed);
+  return { worn: gained, bag, gold, ...(Object.keys(stands).length > 0 ? { stands } : {}) };
+}
+
+/** Whether something is a magic weapon of a kind somebody has a magic one of already. */
+function isAsArmed(worn: readonly string[], id: string): boolean {
+  const kindOf = (one: string): string => (isMagicArm(one) ? (magicItemOf(one)?.of ?? '') : '');
+  const kind = kindOf(id);
+  return kind !== '' && worn.some((one) => kindOf(one) === kind);
 }
 
 function purseAt(level: number, seed: string): number {
@@ -98,8 +121,20 @@ function purseAt(level: number, seed: string): number {
   return gold + pips * aPip;
 }
 
-/** The pouch of a party with what was drawn for one of them: on them what they wear of it, and the rest in it. */
-export function kitInto(pouch: RunPouch, mark: string, { worn, bag, gold }: Kit): RunPouch {
+/**
+ * The pouch of a party with what was drawn for one of them: on them what they wear of it, attuned to it where it has to
+ * be, and the rest in it. They have had it for a while, so that they know what all of it is.
+ */
+export function kitInto(pouch: RunPouch, mark: string, { worn, bag, gold }: Kit, edition: RulesEdition): RunPouch {
   const held = intoPouch(pouch, { gold, items: bag });
-  return worn.length < 1 ? held : { ...held, worn: { ...held.worn, [mark]: [...wornBy(held, mark), ...worn] } };
+  if (worn.length < 1) return held;
+  const { attuned } = held;
+  const more = worn.filter((id) => isAttuned(id, edition));
+  return {
+    ...held,
+    worn: { ...held.worn, [mark]: [...wornBy(held, mark), ...worn] },
+    ...(attuned && more.length > 0
+      ? { attuned: { ...attuned, [mark]: [...attunedTo(held, mark, edition), ...more] } }
+      : {}),
+  };
 }

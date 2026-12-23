@@ -8,8 +8,9 @@ import type { PieceWordEvent } from '@axe/core/event/domain-events';
 import { Network } from '@axe/core/network/network';
 import { ObjectStore } from '@axe/core/sync/object-store';
 import { rulesFieldOf } from '@axe/domain/adventure/rules-fields';
-import { writeRulesKey } from '@axe/domain/adventure/rules-key';
+import { readRulesKey, writeRulesKey } from '@axe/domain/adventure/rules-key';
 import { readRunPouch, wornBy } from '@axe/domain/adventure/run-pouch';
+import { readFightersKept, readRunBands } from '@axe/domain/adventure/run-records';
 import { kitGained } from '@axe/domain/adventure/starting-kit';
 import type { GameCharacter } from '@axe/domain/character/game-character';
 import { createDefaultEffectPresets } from '@axe/domain/effect/builtin-effect-presets';
@@ -71,6 +72,17 @@ describe('AdventureGrowthService', () => {
     expect(fire).not.toHaveBeenCalled();
   });
 
+  it('makes one that fell in its lair worth more than one that fell away from it', async () => {
+    const floor = littleFloor(['ab.G.H'], 'vampire');
+    const marks = ['G', 'H'].map((letter) => floor.piece(letter).sceneKey);
+    const { x, y } = floor.piece('G').location;
+    const at = (y / 50) * 6 + x / 50;
+    floor.run.fighters = JSON.stringify(Object.fromEntries(marks.map((mark) => [mark, { lair: [[at, 1]] }])));
+    for (const letter of ['G', 'H']) floor.piece(letter).setLocation('graveyard');
+    expect((await rewarded(floor, ['G']))[0]).toBe('経験点：1人5750点（合計5750点）');
+    expect((await rewarded(floor, ['H']))[0]).toBe('経験点：1人5000点（合計10750点）');
+  });
+
   it('has those below the level come to grow, whoever is past it already waiting for the rest', async () => {
     const floor = littleFloor(['abc.G'], 'ogre');
     const [grown, down, ahead] = ['a', 'b', 'c'].map(floor.piece);
@@ -105,13 +117,13 @@ describe('AdventureGrowthService', () => {
   it('goes by what they wear as they grow, for the sheet to go on having it', async () => {
     const floor = littleFloor(['a.G'], 'ogre');
     const grown = floor.piece('a');
-    const sword = () => grown.chatPalette!.getPalette().filter((line) => /^1d20\+\d+ 長剣$/.test(line));
+    const swords = () => grown.chatPalette!.getPalette().filter((line) => /^1d20\+\d+ 長剣/.test(line));
     const palette = grown.chatPalette!;
-    palette.setPalette(palette.getPalette().join('\n').replace('1d20+5 長剣', '1d20+6 長剣'));
-    expect(sword()).toEqual(['1d20+6 長剣']);
+    palette.setPalette(palette.getPalette().join('\n').replace('1d20+5 長剣', '1d20+5 長剣\n1d20+6 長剣+1'));
+    expect(swords()).toEqual(['1d20+5 長剣', '1d20+6 長剣+1']);
     floor.run.pouch = JSON.stringify({ gold: 0, items: {}, worn: { [grown.sceneKey]: ['weapon-1/Longsword'] } });
     expect(await rewarded(floor, ['G'])).toContain('a：最大HP 12→20');
-    expect(sword()).toEqual(['1d20+6 長剣']);
+    expect(swords()).toEqual(['1d20+6 長剣+1', '1d20+5 長剣']);
   });
 
   it('gives one who comes to a level that brings something magic that thing, on them or in the pouch', async () => {
@@ -133,6 +145,57 @@ describe('AdventureGrowthService', () => {
     );
   });
 
+  it('leaves what comes with a level to be chosen, from the one it grew from on, for one whose choices are written', async () => {
+    const floor = littleFloor(['ab.G'], 'ogre');
+    const [grown, plain] = ['a', 'b'].map(floor.piece);
+    const key = { edition: '5.2.1', role: 'fighter', level: 4 } as const;
+    grown.rulesKey = writeRulesKey({ ...key, seed: 'a', picks: { hp: 'rolled' } });
+    plain.rulesKey = writeRulesKey(key);
+    floor.run.xp = 6400;
+    const lines = await rewarded(floor, ['G']);
+    expect(lines).toContain('新しく選べるものがあります（「成長で選ぶ」から選べます）');
+    const kept = () => readFightersKept(floor.run.fighters);
+    expect([kept()[grown.sceneKey].grownFrom, kept()[plain.sceneKey]?.grownFrom]).toEqual([4, undefined]);
+    expect(readRulesKey(grown.rulesKey)).toEqual({ ...key, level: 5, seed: 'a', picks: { hp: 'rolled' } });
+
+    floor.run.xp = 13_900;
+    floor.run.bands = JSON.stringify(readRunBands(floor.run.bands).map((band) => ({ ...band, beaten: false })));
+    await rewarded(floor, ['G']);
+    expect(kept()[grown.sceneKey].grownFrom).toBe(4);
+  });
+
+  describe('past the highest level', () => {
+    const HIGHEST = { edition: '5.2.1', role: 'fighter', level: 20, seed: 'a' } as const;
+    async function past(xp: number, over: { options?: object; edition?: '5.1' } = {}) {
+      const floor = littleFloor(['a.G'], 'ogre');
+      const { options = { featsBeyond: true }, edition = '5.2.1' } = over;
+      floor.run.edition = edition;
+      floor.run.options = JSON.stringify(options);
+      floor.piece('a').rulesKey = writeRulesKey({ ...HIGHEST, edition });
+      floor.run.xp = xp;
+      return { floor, lines: await rewarded(floor, ['G']) };
+    }
+    const picksOf = (floor: LittleFloor) =>
+      (readRulesKey(floor.piece('a').rulesKey) as { picks?: Record<string, string> }).picks;
+
+    it('has a feat come for every thirty thousand more, where the room has that', async () => {
+      const { floor, lines } = await past(384_900);
+      expect(picksOf(floor)).toEqual({ 'feats-beyond': '1' });
+      expect(lines).toContain('いちばん上のレベルで積んだ経験から、特技を得ました');
+      expect(lines).toContain('次の特技まであと29650点');
+      expect(readFightersKept(floor.run.fighters)[floor.piece('a').sceneKey].grownFrom).toBe(20);
+    });
+
+    it('has none come short of that, by the older rules, nor where the room does without', async () => {
+      const short = await past(355_000);
+      expect([picksOf(short.floor), short.lines.at(-1)]).toEqual([undefined, '次の特技まであと29550点']);
+      for (const over of [{ options: {} }, { edition: '5.1' as const }]) {
+        const { floor, lines } = await past(384_900, over);
+        expect([picksOf(floor), lines.filter((line) => line.includes('特技'))]).toEqual([undefined, []]);
+      }
+    });
+  });
+
   it('writes on the sheet of one who grows what the thing they gain and put on makes of them', async () => {
     const { spells } = rulesShelf('5.2.1');
     const armoured = Array.from({ length: 200 }, (_, at) => `s${at}`).flatMap((seed) => {
@@ -150,6 +213,38 @@ describe('AdventureGrowthService', () => {
     await rewarded(floor, ['G']);
 
     expect(Number(rulesFieldOf(grown, 'ac')!.value)).toBe(ac);
+  });
+
+  it('has one who grows go as fast as they do from then on', async () => {
+    const floor = littleFloor(['a.G'], 'ogre');
+    const monk = floor.piece('a');
+    monk.rulesKey = writeRulesKey({ edition: '5.2.1', role: 'monk', level: 1, seed: 'swift' });
+    const speed = () => Number(rulesFieldOf(monk, 'speed')!.value);
+    const slow = speed();
+    floor.run.xp = 200;
+
+    await rewarded(floor, ['G']);
+
+    expect(readRulesKey(monk.rulesKey)).toMatchObject({ level: 2 });
+    expect(speed()).toBe(slow + 2);
+  });
+
+  it('has what is found with only some of its charges have those as it is gained', async () => {
+    const { spells } = rulesShelf('5.2.1');
+    const kits = Array.from({ length: 200 }, (_, at) => `s${at}`).map((seed) => {
+      const creature = adventurerOf('fighter', 17, '5.2.1', { spells, seed });
+      return { seed, kit: kitGained({ creature, seed, worn: [] }, [16, 17], '5.2.1', spells) };
+    });
+    const { seed, kit } = kits.find((one) => one.kit.stands)!;
+    const floor = littleFloor(['a.G'], 'ogre');
+    const grown = floor.piece('a');
+    grown.rulesKey = writeRulesKey({ edition: '5.2.1', role: 'fighter', level: 16, seed });
+    floor.run.xp = 224_900;
+    await rewarded(floor, ['G']);
+    const [[id, state]] = Object.entries(kit.stands!);
+    expect(wornBy(readRunPouch(floor.run.pouch), grown.sceneKey)).toContain(id);
+    expect(state[id].used).toBeGreaterThan(0);
+    expect(readFightersKept(floor.run.fighters)[grown.sceneKey].used?.[id]).toBe(state[id].used);
   });
 
   it('gives nothing magic to one made before adventurers drew their choices, who has no seed', async () => {

@@ -48,6 +48,7 @@ import {
   roundNext,
   roundReset,
   roundSide,
+  roundTakeAgain,
   roundUnact,
   TurnAnnouncement,
   TurnEffect,
@@ -374,6 +375,16 @@ export class TurnOrderService {
   actOut(identifier: string): void {
     if (!this.mayTakeTurnFor(identifier)) return;
     this.press((state, table, live) => roundActOut(state, table, identifier, live));
+  }
+
+  /**
+   * Ends the turn of whoever is up and gives a piece one more in the round, though it has had its own, for the rules of
+   * a game that say so. Nothing for a reader who may not take the turn for it ({@link mayTakeTurnFor}), but for one
+   * that plays a fight for everybody, `trusted`.
+   */
+  takeAgain(identifier: string, options: { readonly trusted?: boolean } = {}): void {
+    if (!options.trusted && !this.mayTakeTurnFor(identifier)) return;
+    this.press((state, table, live) => roundTakeAgain(state, table, identifier, live));
   }
 
   /**

@@ -94,7 +94,17 @@ describe('DungeonRun', () => {
     run.things = JSON.stringify(things);
     run.began = JSON.stringify(began);
     const snares = [
-      { id: 't0', kind: 'net', cells: [12, 13], tier: 1, look: [3, 18], known: true, sprung: 1, last: 'afoot' },
+      {
+        id: 't0',
+        kind: 'net',
+        cells: [12, 13],
+        tier: 1,
+        look: [3, 18],
+        known: true,
+        sprung: 1,
+        last: 'afoot',
+        pored: [9, 2],
+      },
     ];
     run.snares = JSON.stringify(snares);
     run.clock = 1_700_000_000_000;

@@ -17,7 +17,7 @@ describe('AdventureSeatService', () => {
     TestBed.configureTestingModule({ providers: TEST_PROVIDERS });
     store = TestBed.inject(ObjectStore);
     PeerCursor.createMyCursor();
-    Object.assign(PeerCursor.myCursor, { peerId: 'mine', role: PeerRole.Player, adventureProtocol: '1' });
+    Object.assign(PeerCursor.myCursor, { peerId: 'mine', role: PeerRole.Player, adventureProtocol: '2' });
     linked = [PeerCursor.myCursor];
     vi.spyOn(PeerCursor, 'linkedCursors').mockImplementation(() => linked);
     run = new DungeonRun('run');
@@ -32,7 +32,7 @@ describe('AdventureSeatService', () => {
     store.clearDeleteHistory();
   });
 
-  function sits(peerId: string, role: PeerRole, adventureProtocol = '1'): PeerCursor {
+  function sits(peerId: string, role: PeerRole, adventureProtocol = '2'): PeerCursor {
     const cursor = new PeerCursor(`cursor-${peerId}`);
     Object.assign(cursor, { peerId, role, adventureProtocol });
     cursor.initialize();
@@ -85,9 +85,12 @@ describe('AdventureSeatService', () => {
     const master = sits('master', PeerRole.GameMaster, '');
     await passes(CLAIM_MS * 2);
     expect(seat.runs()).toBe(true);
+    master.adventureProtocol = '1';
+    await passes(CLAIM_MS * 2);
+    expect(seat.runs()).toBe(true);
 
     run.claim = '';
-    master.adventureProtocol = '1';
+    master.adventureProtocol = '2';
     await passes(CLAIM_MS * 2);
     expect(seat.runs()).toBe(false);
   });

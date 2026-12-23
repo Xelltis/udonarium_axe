@@ -4,6 +4,7 @@ import { isTooHard, levelOf } from '@axe/domain/adventure/run-snares';
 import type { OpenedKind, RunThing } from '@axe/domain/adventure/run-things';
 import { type BattleGround, footprintOf, hasRoom, reachOf } from '@axe/domain/rules5e/battle-ground';
 import { budgetOf, pickEncounter } from '@axe/domain/rules5e/encounter';
+import { sizeMet } from '@axe/domain/rules5e/own-shapes';
 import { CELLS_OF_SIZE, type Creature, type RulesEdition } from '@axe/domain/rules5e/rules-data';
 
 /** What may wait in something besides what it holds: a needle in its lock, or somebody in it. */
@@ -15,6 +16,11 @@ const ODDS: Partial<Readonly<Record<OpenedKind, Readonly<Record<Surprise, number
   sarcophagus: { needle: 0.05, ambush: 0.15 },
   coffin: { needle: 0, ambush: 0.15 },
 };
+
+/** Whether a needle may wait in the lock of a thing of a kind for whoever opens it. */
+export function mayHoldNeedle(kind: string | undefined): boolean {
+  return Object.entries(ODDS).some(([one, { needle }]) => one === kind && needle > 0);
+}
 
 /** The thing a monster takes the shape of, which is met in its place and not beside it. */
 const SHAPED_AS_A_CHEST = 'mimic';
@@ -87,7 +93,7 @@ export function standsBeside(
   const far = (cell: number): number =>
     Math.hypot((cell % grid.cols) - (x + (w - 1) / 2), Math.floor(cell / grid.cols) - (y + (h - 1) / 2));
   return lurkers.flatMap((creature) => {
-    const span = CELLS_OF_SIZE[creature.size];
+    const span = CELLS_OF_SIZE[sizeMet(creature)];
     const fits = (at: number): boolean =>
       hasRoom(ground, { at, span }) && footprintOf(grid, { at, span }).every((cell) => free.has(cell));
     const [at] = [...free].filter(fits).sort((a, b) => far(a) - far(b) || a - b);

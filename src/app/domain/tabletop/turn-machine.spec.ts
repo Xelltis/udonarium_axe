@@ -9,6 +9,7 @@ import {
   roundNext,
   roundReset,
   roundSide,
+  roundTakeAgain,
   roundUnact,
   TurnEffect,
   TurnOutcome,
@@ -640,5 +641,39 @@ describe('a press carried out as it is worked out', () => {
 
     expect(held.round().acted).toEqual(['a', 'm']);
     expect(done(outcome)).toContain('ground:turnEnd:m');
+  });
+});
+
+describe('giving a piece one more turn in the round', () => {
+  const on = table({ order: ['a', 'b', 'c'] });
+
+  it('ends the turn being taken, and goes on from where the round was afterwards', () => {
+    const atB = press(IDLE, 3, on);
+    expect(atB.currentIdentifier).toBe('b');
+    const outcome = roundTakeAgain(atB, on, 'a');
+    expect(outcome?.state).toMatchObject({ phase: 'acting', round: 1, currentIdentifier: 'a', acted: ['b'] });
+    expect(done(outcome)).toEqual([
+      'ground:turnEnd:b',
+      'buffs:turnEnd:b',
+      'turnEnded',
+      'announce:a',
+      'buffs:turnStart:a',
+      'started:a',
+      'ground:turnStart:a',
+    ]);
+    const next = roundNext(outcome!.state, on).state;
+    expect([next.currentIdentifier, next.acted]).toEqual(['c', ['b', 'a']]);
+  });
+
+  it('gives it to the one that is up as well, whose first turn is ended for it', () => {
+    const atA = press(IDLE, 2, on);
+    const outcome = roundTakeAgain(atA, on, 'a');
+    expect(outcome?.state).toMatchObject({ currentIdentifier: 'a', acted: [] });
+    expect(done(outcome)).toContain('buffs:turnEnd:a');
+  });
+
+  it('is nothing with no turn being taken, or for a piece the round does not go round', () => {
+    expect(roundTakeAgain(IDLE, on, 'a')).toBeNull();
+    expect(roundTakeAgain(press(IDLE, 2, on), on, 'z')).toBeNull();
   });
 });

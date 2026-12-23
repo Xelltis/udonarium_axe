@@ -48,10 +48,13 @@ describe('battle-dress', () => {
     expect([piece.downed, piece.prone, badges()]).toEqual(['', '', []]);
   });
 
-  it('never has a foe that lies there down, as a foe without hit points is gone', () => {
+  it('never has a foe that died down, as it is gone, and has one down that may get up again', () => {
     fighter = { ...fighter, side: 'foes', hp: 0, dead: true };
     dress();
     expect(piece.downed).toBe('');
+    fighter = { ...fighter, dead: undefined };
+    dress({ name: 'fallen', from: 'a', condition: 'unconscious' });
+    expect(piece.downed).toBe('1');
   });
 
   it('gives a badge to each condition and each spell, a boon of a friend’s apart from a foe’s bane', () => {
@@ -77,6 +80,24 @@ describe('battle-dress', () => {
     expect(badges()).toEqual([]);
   });
 
+  it('sheds the light it holds, under a badge, until that is out of its hand', () => {
+    piece.rotate = 90;
+    fighter.lamp = { id: 'bullseye-lantern', left: 5, way: { x: 1, y: 0 } };
+    dress();
+    expect(badges()).toEqual([['集光ランタン', '', 'buff']]);
+    expect([piece.lightEnabled, piece.lightBrightRadius, piece.lightDirection]).toEqual([true, 12, 270]);
+    fighter.lamp = undefined;
+    dress();
+    expect([piece.lightEnabled, badges()]).toEqual([false, []]);
+  });
+
+  it('leaves alone a light somebody gave the piece by hand', () => {
+    piece.lightEnabled = true;
+    dress();
+    dress();
+    expect(piece.lightEnabled).toBe(true);
+  });
+
   it('shows a spell its caster keeps up, until it ends', () => {
     fighter.holding = 'bless';
     dress();
@@ -84,6 +105,66 @@ describe('battle-dress', () => {
     fighter.holding = undefined;
     dress();
     expect(badges()).toEqual([]);
+  });
+
+  it('shows what one of the party keeps on itself for later and for when, and nothing of what a foe does', () => {
+    const keeps = {
+      known: { spell: 'fire-shield', level: 4 },
+      by: 'a',
+      dc: 15,
+      bonus: 7,
+      plus: 4,
+      when: 'near' as const,
+    };
+    dress({ name: 'contingency', from: 'a', keeps });
+    expect(badges()).toEqual([['不測の備え：炎の盾（敵が5フィート以内に来たとき）', '', 'buff']]);
+    fighter = { ...fighter, side: 'foes' };
+    dress({ name: 'contingency', from: 'a', keeps });
+    expect(badges()).toEqual([]);
+  });
+
+  it('shows what of what it has has corroded and by how much, told anew with each more', () => {
+    const [blow] = dummy().actions!;
+    fighter.creature = dummy({ wears: 'plate', tags: ['shield'], actions: [{ ...blow, name: 'Longsword' }] });
+    fighter.corroded = { armour: { of: 'plate', less: 2 }, weapons: { Longsword: 1 } };
+    dress();
+    expect(badges()).toEqual([['腐食（鎧−2、長剣−1）', '', 'debuff']]);
+    fighter.corroded = { ...fighter.corroded, shield: 2 };
+    dress();
+    expect(badges()).toEqual([['腐食（鎧−2、盾は壊れた、長剣−1）', '', 'debuff']]);
+    fighter.corroded = undefined;
+    dress();
+    expect(badges()).toEqual([]);
+  });
+
+  it('shows one that is out of the world, but for one that is in another body', () => {
+    fighter.gone = true;
+    dress({ name: 'gone', from: 'foe' });
+    expect(badges()).toEqual([['この場にいない', '', 'debuff']]);
+    dress({ name: 'gone', from: 'a', riding: true });
+    expect(badges()).toEqual([['ほかの体の中', '', 'buff']]);
+  });
+
+  it('shows one whose soul is in a container, and one whose soul is in the body of another', () => {
+    fighter.gone = true;
+    dress({ name: 'gone', from: 'foe', jarred: true });
+    expect(badges()).toEqual([['魂が容器の中', '', 'debuff']]);
+    fighter.gone = undefined;
+    fighter.outside = { left: 'x', host: 'foe' };
+    dress();
+    expect(badges()).toEqual([['ほかの体の中', '', 'buff']]);
+  });
+
+  it('shows how high one is off the ground, a bane to one that would fall and not to one that flies, till they land', () => {
+    fighter.up = 30;
+    dress();
+    expect(badges()).toEqual([['宙づり 30フィート', '', 'debuff']]);
+    fighter.up = undefined;
+    dress();
+    expect(badges()).toEqual([]);
+    fighter = { ...fighter, up: 15, creature: dummy({ speed: { walk: 30, fly: 30 } }) };
+    dress();
+    expect(badges()).toEqual([['宙 15フィート', '', 'buff']]);
   });
 
   it('takes off only what it put on, and lets a badge of the same name stand for its own', () => {

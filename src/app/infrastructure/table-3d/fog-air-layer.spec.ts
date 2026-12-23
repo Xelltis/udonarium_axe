@@ -62,6 +62,15 @@ describe('the glow of a sheet of fog', () => {
     expect(glow.nodes.slice(0, 3).map(({ value }) => value)).toEqual([0, 0, 0]);
     expect(glow.nodes[3].node).toBe(output);
   });
+
+  it('leaves its colour to be written where the table is drawn straight onto the canvas', () => {
+    const layer = new FogAirLayer();
+    layer.set([sheetOf(800, 600)], false);
+
+    const { material } = (layer as unknown as { hung: { material: MeshBasicNodeMaterial }[] }).hung[0];
+    const { outputNodes } = material.mrtNode as unknown as { outputNodes: Record<string, unknown> };
+    expect(outputNodes['']).toBe(output);
+  });
 });
 
 describe('how far a sheet of fog has drifted', () => {

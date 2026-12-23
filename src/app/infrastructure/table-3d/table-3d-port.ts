@@ -8,6 +8,7 @@ import type { WaterSpout } from '@axe/domain/tabletop/water/water-falls';
 import type { LowWalls } from '@axe/domain/tabletop/world/near-walls';
 import type { SkyDome } from '@axe/domain/tabletop/world/sky-dome';
 import type { SkyLight } from '@axe/domain/tabletop/world/sky-light';
+import type { TableWorldSpellWall } from '@axe/domain/tabletop/world/spell-walls';
 import type { EyeAxes } from '@axe/domain/tabletop/world/table-sprites';
 import type { TableWorld } from '@axe/domain/tabletop/world/table-world';
 import type { WeatherFall } from '@axe/domain/tabletop/world/weather-fall';
@@ -154,6 +155,8 @@ export interface Table3dStats {
   readonly floorCanvases: number;
   /** The ranges standing up off the table drawn. */
   readonly solids: number;
+  /** The walls of magic drawn. */
+  readonly spellWalls: number;
   /** The pictures drawn drifting under and over the board, which is those whose pictures have come. */
   readonly layers: number;
   /** The pictures laid on the floor drawn, which is those whose pictures have come and that lie on the board. */
@@ -238,6 +241,11 @@ export interface Table3dEngine {
   setLowWalls(low: LowWalls | null): void;
   /** Hangs the sheets of fog in the air, drifting where things may move, or takes them away with none. */
   setFogAir(sheets: readonly Table3dFogAirSheet[], moving: boolean): void;
+  /**
+   * Stands these walls of magic on a board of cells so many pixels across, flickering and drifting where things may
+   * move, and takes away those stood before that are not among them.
+   */
+  setSpellWalls(walls: readonly TableWorldSpellWall[], cellPx: number, moving: boolean): void;
   /**
    * Lets rain, a storm or snow fall through the air round where the camera looks, lightning lighting
    * the scene in a storm, or stops it with null.

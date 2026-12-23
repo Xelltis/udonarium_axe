@@ -1,12 +1,17 @@
-import { computed, DestroyRef, inject, Injectable, signal } from '@angular/core';
+import { computed, DestroyRef, inject, Injectable, linkedSignal, signal } from '@angular/core';
+import { AdventureAfreshService, type AfreshNamed } from '@axe/application/adventure/adventure-afresh.service';
 import { type AdventureBoard, AdventureBoardService } from '@axe/application/adventure/adventure-board.service';
 import { AdventureClockService } from '@axe/application/adventure/adventure-clock.service';
 import { AdventureDescentService } from '@axe/application/adventure/adventure-descent.service';
+import { AdventureLockService } from '@axe/application/adventure/adventure-lock.service';
 import { AdventureLookoutService } from '@axe/application/adventure/adventure-lookout.service';
 import { AdventureLootService, type Untouched } from '@axe/application/adventure/adventure-loot.service';
 import { AdventureRestService } from '@axe/application/adventure/adventure-rest.service';
 import { AdventureRunService } from '@axe/application/adventure/adventure-run.service';
+import { AdventureShopService, type ShopBar } from '@axe/application/adventure/adventure-shop.service';
 import { AdventureSnareService } from '@axe/application/adventure/adventure-snare.service';
+import { type Breaking, breakingAtHand } from '@axe/application/adventure/breaking-at-hand';
+import { type HandList, HandTurnService } from '@axe/application/adventure/hand-turn.service';
 import { PieceNameService } from '@axe/application/character/piece-name.service';
 import { TRANSLATE_FN } from '@axe/application/i18n/translate.token';
 import { ObjectChangeService } from '@axe/application/sync/object-change.service';
@@ -23,10 +28,16 @@ import { GameCharacter } from '@axe/domain/character/game-character';
 import { initialOf } from '@axe/domain/character/piece-gauge';
 import { DataElement } from '@axe/domain/data/data-element';
 import { PeerCursor } from '@axe/domain/peer/peer-cursor';
-import { isUp } from '@axe/domain/rules5e/battle';
+import { isItsOwn } from '@axe/domain/rules5e/battle';
 import { feetBetween } from '@axe/domain/rules5e/battle-ground';
+import { type AfreshAsked, writeAfresh } from '@axe/domain/rules5e/choosing-afresh';
+import type { Shelter } from '@axe/domain/rules5e/domes';
 import { modifierOf, type RulesEdition } from '@axe/domain/rules5e/rules-data';
-import { blastsFrom, disarmDcOf, isSet, type Snare } from '@axe/domain/rules5e/snares';
+import { isRolling, type SnareStop, type SnareStopId } from '@axe/domain/rules5e/snare-rules';
+import { chanceOfStop } from '@axe/domain/rules5e/snare-stops';
+import { blastsFrom, isKnownOf, isSet, type Snare } from '@axe/domain/rules5e/snares';
+import { LOCK_DC, mayPick } from '@axe/domain/rules5e/thieving';
+import { holdOn } from '@axe/domain/rules5e/uses';
 import { cellColRow, type CellGrid, cellIndexAt } from '@axe/domain/tabletop/fog/cell-grid';
 import { Terrain } from '@axe/domain/tabletop/terrain';
 
@@ -65,9 +76,13 @@ export interface ThingAtHand extends Untouched {
   readonly far: number;
 }
 
-/** A trap the party knows of, and who of those this seat plays would see to it, or null where nobody stands by it. */
+/**
+ * A trap the party knows of and one way of seeing to it, with who of those this seat plays would do so, the one that
+ * does it best; or null for either where nobody who may stands by it.
+ */
 export interface SnareAtHand {
   readonly snare: Snare;
+  readonly stop: SnareStopId | null;
   readonly by: string | null;
   /** The name they go by here, or nothing where nobody stands by it. */
   readonly byName: string;
@@ -75,6 +90,24 @@ export interface SnareAtHand {
   readonly dc: number | null;
   /** The cells it lies on: those at its top left corner, and how many it is across and down. */
   readonly on: ReturnType<typeof boundsOfSnare>;
+}
+
+/** A door shut by a lock that one of those this seat plays could pick, and who of them would. */
+export interface LockAtHand {
+  /** One of the cells of the door. */
+  readonly cell: number;
+  /** The leaves of it. */
+  readonly doors: readonly Terrain[];
+  readonly by: string;
+  readonly byName: string;
+  /** What a roll to pick it has to come to. */
+  readonly dc: number;
+}
+
+/** Something to break where those this seat plays stand, one way of doing so, and who of them would. */
+export interface BreakingAtHand extends Omit<Breaking, 'one'> {
+  readonly by: string;
+  readonly byName: string;
 }
 
 /** A keg of powder that foes stand by, who of those this seat plays would light it, and whom that would catch. */
@@ -103,16 +136,26 @@ function isSameKegs(a: readonly KegAtHand[], b: readonly KegAtHand[]): boolean {
   return a.length === b.length && a.every((one, at) => told(one) === told(b[at]) && one.block === b[at].block);
 }
 
+/** Somebody who has something to choose, and whether that came with a level it has gained. */
+export interface Preparer extends AfreshNamed {
+  readonly hasGrown: boolean;
+}
+
 /** How the party stands for a rest, for the seat that leads the adventure. */
 export interface Resting {
   /** Why the party may not rest now, or null where it may. */
   readonly bar: RestBar | null;
   /** How long the party would wait before a long rest, in seconds; none where it may have one now. */
   readonly wait: number;
+  /** How long a long rest takes now, in seconds, and whether that goes on with one that was broken off. */
+  readonly left: number;
+  readonly goesOn: boolean;
   /** The time in the story from which a long rest may be had. */
   readonly from: number;
   /** How many bands could come upon the party as it rests long. */
   readonly wandering: number;
+  /** The spell that would shelter it all through a long rest, by its name, or null where none would. */
+  readonly shelter: { readonly as: Shelter; readonly spell: string } | null;
   /** The rules it rests by, which count the time between long rests differently. */
   readonly edition: RulesEdition;
 }
@@ -145,6 +188,10 @@ function deftness({ fighter: { creature } }: RunCast): number {
   return skill === undefined ? modifierOf(creature.scores[1]) - 10 : skill;
 }
 
+function isSameLock(a: LockAtHand, b: LockAtHand): boolean {
+  return a.cell === b.cell && a.by === b.by && a.byName === b.byName && isSameBlocks(a.doors, b.doors);
+}
+
 /** How far somebody stands from the middle of something, for the nearest of several to be told. */
 function farFrom({ grid }: AdventureBoard, { thing: { x, y, w, h } }: Untouched, { fighter }: RunCast): number {
   const { col, row } = cellColRow(grid, fighter.at);
@@ -159,6 +206,17 @@ function cellOfBlock(grid: CellGrid, { location, width, depth }: Terrain): { x: 
   return { x: col, y: row, w: 1, h: 1 };
 }
 
+/** What a shop goes by for a seat. */
+export interface Shopping {
+  readonly board: AdventureBoard;
+  /** Why the seat may not go shopping, or null where it may. */
+  readonly bar: ShopBar | null;
+  /** Those of the party the seat may trade for. */
+  readonly buyers: readonly RunCast[];
+  /** Whether the seat leads the adventure, and hands things over for nothing. */
+  readonly isLed: boolean;
+}
+
 /**
  * What there is for the party to do where they stand while no fight is on, besides going about: foes to
  * strike who have not noticed them, kegs to light beside them, things to open, stairs to go down, and rests
@@ -167,13 +225,17 @@ function cellOfBlock(grid: CellGrid, { location, width, depth }: Terrain): { x: 
 @Injectable()
 export class AtHandService {
   private readonly adventure = inject(AdventureRunService);
+  private readonly locksOf = inject(AdventureLockService);
+  private readonly afresh = inject(AdventureAfreshService);
   private readonly boards = inject(AdventureBoardService);
   private readonly clock = inject(AdventureClockService);
   private readonly descent = inject(AdventureDescentService);
   private readonly doorHands = inject(DoorService);
+  private readonly hand = inject(HandTurnService);
   private readonly lookout = inject(AdventureLookoutService);
   private readonly loot = inject(AdventureLootService);
   private readonly rests = inject(AdventureRestService);
+  private readonly shop = inject(AdventureShopService);
   private readonly traps = inject(AdventureSnareService);
   private readonly names = inject(PieceNameService);
   private readonly tools = inject(TableToolInHandService);
@@ -193,9 +255,62 @@ export class AtHandService {
   private readonly about = computed(() => {
     const board = this.open();
     const mine = board?.cast.filter(
-      ({ band, fighter, piece }) => !band && isUp(fighter) && this.adventure.mayPlay(piece)
+      ({ band, fighter, piece }) => !band && isItsOwn(fighter) && this.adventure.mayPlay(piece)
     );
     return board && mine && mine.length > 0 ? { board, mine } : null;
+  });
+
+  /** Those this seat plays who have something to cast or to do of their own with no fight on, wherever they are. */
+  readonly casters = computed(() => {
+    const board = this.open();
+    return board?.cast.filter((one) => !one.band && this.hand.mayCast(board, one)) ?? [];
+  });
+
+  /** Those this seat plays who have something out of the pouch to use with no fight on, and what each of them has. */
+  private readonly users = computed(() => {
+    const board = this.open();
+    const all = board?.cast.filter(({ band }) => !band) ?? [];
+    return all.flatMap((one) => {
+      const items = board ? this.hand.itemsFor(board, one) : null;
+      return items && items.size > 0 ? [{ one, items }] : [];
+    });
+  });
+
+  /** The same, by themselves. */
+  readonly itemUsers = computed(() => this.users().map(({ one }) => one));
+
+  /** Whether what one of those casts and does is laid out in place of what else there is to do. */
+  readonly isCasting = computed(() => this.hand.laidOut()?.isAside ?? false);
+
+  /** Those this seat plays who have something to choose anew after a rest, or to see to about their books. */
+  private readonly choosers = computed(() => {
+    const at = this.about();
+    return at ? at.mine.filter((one) => this.afresh.mayChoose(at.board, one)) : [];
+  });
+
+  /** The same, by what tells them apart and the names they go by here. */
+  readonly preparers = computed<readonly Preparer[]>(
+    () =>
+      this.choosers().map(({ mark, piece, fighter }) => ({
+        id: mark,
+        name: this.names.shown(piece),
+        hasGrown: fighter.grownFrom !== undefined,
+      })),
+    { equal: (a, b) => JSON.stringify(a) === JSON.stringify(b) }
+  );
+
+  /** Whose choices are laid out, for as long as they have any. */
+  private readonly preparing = linkedSignal<readonly AfreshNamed[], string | null>({
+    source: this.preparers,
+    computation: (all, last) => all.find(({ id }) => id === last?.value)?.id ?? null,
+  });
+
+  /** What one of those has to choose anew, laid out in place of what else there is to do; null while nobody’s is. */
+  readonly choosing = computed(() => {
+    const at = this.about();
+    const who = this.preparing();
+    const one = this.choosers().find(({ mark }) => mark === who);
+    return at && one ? this.afresh.sheetOf(at.board, one) : null;
   });
 
   /** The floor the party may go down to now, all of them being by the stairs, or null while they are not. */
@@ -208,6 +323,31 @@ export class AtHandService {
   });
 
   /**
+   * What a shop goes by for this seat: the floor as it stands, and why it may not go there; null where the party fell.
+   */
+  readonly shopping = computed<Shopping | null>(() => {
+    const board = this.board();
+    if (!board || board.run.isLost) return null;
+    const isBuyer = ({ band, ally, piece, fighter }: RunCast): boolean =>
+      !band && !ally && !fighter.dead && this.adventure.mayPlay(piece);
+    return {
+      board,
+      bar: this.shop.mayShop(board) ? null : this.shop.barOf(board),
+      buyers: board.cast.filter(isBuyer),
+      isLed: this.adventure.mayLead(),
+    };
+  });
+
+  /** Why this seat may not go to the shop now, blank where it may; null where it plays none of the party. */
+  readonly shopShut = computed<ShopBar | '' | null>(() => {
+    const shopping = this.shopping();
+    return shopping && shopping.buyers.length > 0 ? (shopping.bar ?? '') : null;
+  });
+
+  /** Whether this seat may go to the shop from the table: with the adventure going on, and no tool in the hand. */
+  readonly mayGoShopping = computed(() => this.open() !== null && this.shopShut() === '');
+
+  /**
    * How the party stands for a rest, for a seat that may lead the adventure, paused or not; null for one that
    * may not, and where the whole party fell.
    */
@@ -215,12 +355,16 @@ export class AtHandService {
     () => {
       const board = this.board();
       if (!board || board.run.isLost || this.adventure.barred() !== null) return null;
-      const wait = this.rests.waitOf(board);
+      const { wait, left, going } = this.rests.nightOf(board);
+      const over = this.rests.shelterOver(board);
       return {
         bar: this.rests.barOf(board),
         wait,
+        left,
+        goesOn: going !== undefined,
         from: this.clock.timeOf(board.run).now + wait,
         wandering: this.rests.wandering(board),
+        shelter: over && { as: over.as, spell: board.words.spell(over.spell) },
         edition: board.shelf.edition,
       };
     },
@@ -274,8 +418,9 @@ export class AtHandService {
   );
 
   /**
-   * The traps the party knows of that may go off still, each with who would see to it: of those this seat plays
-   * who stand by it, the one with the best hand for it. Nothing where this seat plays none of the party who is up.
+   * The traps the party knows of that may go off still, or let go of something that has to be seen to, each as often as
+   * there are ways for those this seat plays to see to it from where they stand, and once where there is none. Nothing
+   * where this seat plays none of the party who is up.
    */
   readonly snares = computed<readonly SnareAtHand[]>(
     () => {
@@ -284,14 +429,21 @@ export class AtHandService {
       const { board, mine } = at;
       const { edition, snares = [] } = board.battle;
       return snares
-        .filter((snare) => snare.known && snare.cells.length > 0 && isSet(edition, snare))
-        .map((snare) => {
-          const [best] = mine
-            .filter((one) => this.traps.reaches(board, snare, one))
-            .sort((a, b) => deftness(b) - deftness(a));
+        .filter((snare) => isKnownOf(snare) && snare.cells.length > 0 && snare.kind !== 'filth')
+        .filter((snare) => isSet(edition, snare) || isRolling(snare))
+        .flatMap((snare): SnareAtHand[] => {
           const on = boundsOfSnare(board.grid, snare);
-          const byName = best ? this.names.shown(best.piece) : '';
-          return { snare, by: best?.mark ?? null, byName, dc: disarmDcOf(edition, snare.kind), on };
+          const ways = new Map<SnareStopId, { one: RunCast; stop: SnareStop; chance: number }>();
+          for (const one of mine) {
+            for (const stop of this.traps.waysTo(board, snare, one)) {
+              const chance = chanceOfStop(board.battle, one.fighter, stop);
+              if (chance > (ways.get(stop.id)?.chance ?? -1)) ways.set(stop.id, { one, stop, chance });
+            }
+          }
+          if (ways.size < 1) return [{ snare, stop: null, by: null, byName: '', dc: null, on }];
+          return [...ways.values()].map(({ one, stop: { id, dc = null } }) => {
+            return { snare, stop: id, by: one.mark, byName: this.names.shown(one.piece), dc, on };
+          });
         });
     },
     { equal: (a, b) => JSON.stringify(a) === JSON.stringify(b) }
@@ -340,13 +492,48 @@ export class AtHandService {
     { equal: isSameKegs }
   );
 
+  /**
+   * The locked doors somebody this seat plays could pick the lock of from where they stand, each with the one of them
+   * who has the best hand for it.
+   */
+  readonly locks = computed<readonly LockAtHand[]>(
+    () => {
+      const at = this.about();
+      if (!at) return [];
+      const { board, mine } = at;
+      return (board.battle.locks ?? []).flatMap((lock) => {
+        const [best] = mine
+          .filter(({ fighter }) => isItsOwn(fighter) && !holdOn(fighter) && mayPick(board.battle, fighter, lock))
+          .sort((a, b) => deftness(b) - deftness(a));
+        const doors = this.locksOf.leavesOf(board, lock).filter((door) => this.doorHands.reaches(door));
+        if (!best || doors.length < 1) return [];
+        return [{ cell: lock.cells[0], doors, by: best.mark, byName: this.names.shown(best.piece), dc: LOCK_DC }];
+      });
+    },
+    { equal: (a, b) => a.length === b.length && a.every((one, nth) => isSameLock(one, b[nth])) }
+  );
+
+  /** What there is to break where those this seat plays stand (see `breakingAtHand`). */
+  readonly breakings = computed<readonly BreakingAtHand[]>(
+    () => {
+      const at = this.about();
+      if (!at) return [];
+      const mine = at.mine.filter(({ fighter }) => isItsOwn(fighter));
+      return breakingAtHand(at.board.battle, mine).map(({ one, ...breaking }) => {
+        return { ...breaking, by: one.mark, byName: this.names.shown(one.piece) };
+      });
+    },
+    { equal: (a, b) => JSON.stringify(a) === JSON.stringify(b) }
+  );
+
   /** The doors a lever of the floor nobody has pulled yet is there to open. */
   readonly barred = computed<readonly Terrain[]>(
     () => {
       const board = this.open();
       if (!board) return [];
       const cells = readRunThings(board.run.things).flatMap(({ done, opens = [] }) => (done ? [] : opens));
-      return [...new Set(cells.flatMap((cell) => this.boards.doorAt(board, cell) ?? []))];
+      const doors = new Set(cells.flatMap((cell) => this.boards.doorAt(board, cell) ?? []));
+      return [...doors].filter(({ isDoorLocked }) => isDoorLocked);
     },
     { equal: isSameBlocks }
   );
@@ -412,15 +599,52 @@ export class AtHandService {
   }
 
   /** Asks for a trap to be seen to by whoever stands by it, and answers whether anybody does. */
-  seeTo({ snare, by }: SnareAtHand): boolean {
+  seeTo({ snare, by, stop }: SnareAtHand): boolean {
     if (by === null) return false;
-    this.adventure.ask('disarm', by, snare.id);
+    this.adventure.ask('disarm', by, `${snare.id}/${stop}`);
     return true;
+  }
+
+  /** Asks for something to be broken where somebody stands. */
+  breakUp({ id, how, by }: BreakingAtHand): void {
+    this.adventure.ask(how, by, id);
+  }
+
+  /** Asks for the lock of a door to be picked. */
+  pickLock({ cell, by }: Pick<LockAtHand, 'cell' | 'by'>): void {
+    this.adventure.ask('unlock', by, `${cell}`);
   }
 
   /** Asks for a keg of powder to be lit. */
   light({ keg, by }: KegAtHand): void {
     this.adventure.ask('light', by, keg.id);
+  }
+
+  /** Lays out what somebody of the party casts and does of its own, or what they use of what the party carries. */
+  callFor({ mark }: Pick<RunCast, 'mark'>, list: HandList = 'spells'): void {
+    this.hand.callFor(mark, list);
+  }
+
+  /** Those who may use something out of the pouch with no fight on, by the name it goes by there. */
+  usersOf(item: string): readonly { readonly mark: string; readonly name: string }[] {
+    const all = this.users().filter(({ items }) => items.has(item));
+    return all.map(({ one: { mark, piece } }) => ({ mark, name: this.names.shown(piece) }));
+  }
+
+  /** Lays out what one of those does, with that taken up to be used. */
+  takeOut(who: string, item: string): void {
+    this.hand.takeOut(who, item);
+  }
+
+  /** Lays out what somebody of the party has to choose anew, or, for null, puts that away. */
+  prepare(who: string | null): void {
+    this.preparing.set(who);
+  }
+
+  /** Asks for the one whose choices are laid out to choose something anew, or to see to something about its book. */
+  choose(asked: AfreshAsked): void {
+    const who = this.preparing();
+    if (who !== null) this.adventure.ask('choose', who, writeAfresh(asked));
   }
 
   /** Asks for the party to go down the stairs. */

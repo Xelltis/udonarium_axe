@@ -17,7 +17,7 @@ describe('markProtocols', () => {
     expect(cursor.floorPictureProtocol).toBe('1');
     expect(cursor.playLimitsProtocol).toBe('1');
     expect(cursor.doorLockProtocol).toBe('1');
-    expect(cursor.adventureProtocol).toBe('1');
+    expect(cursor.adventureProtocol).toBe('2');
     expect(cursor.partTurnProtocol).toBe('1');
   });
 

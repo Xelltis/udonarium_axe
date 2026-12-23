@@ -302,6 +302,9 @@ export interface PieceWordEvent {
   readonly tone: PieceWordTone;
 }
 
+/** What is asked of an adventure is numbered by with no fight on, in which nothing is counted. */
+export const NO_FIGHT_NTH = -1;
+
 /**
  * What a hand has somebody of an adventure do in their turn, asked of the seat that runs it, which alone
  * works out what comes of it.
@@ -311,19 +314,76 @@ export interface HandOrderEvent {
   readonly run: string;
   /** Whose turn it is, by the mark of their piece. */
   readonly who: string;
-  /** How many things had been done in the fight as it was asked for. */
+  /** How many things had been done in the fight as it was asked for, or `NO_FIGHT_NTH` with no fight on. */
   readonly nth: number;
   /** What to do, by the name it goes by among all they can do. */
   readonly key: string;
   /** Whom it is turned on, by their marks. */
   readonly targets?: readonly string[];
+  /** Those spared it of whom its area catches, by their marks, where its caster spares whom it picks. */
+  readonly spared?: readonly string[];
+  /** Whether it is turned on them whichever side they are of. */
+  readonly whoever?: true;
   /** The cell it is turned on. */
   readonly at?: number;
   /** The cell to walk to first. */
   readonly to?: number;
+  /** How many feet off the ground to be there, where they go through the air. */
+  readonly aloft?: number;
+  /** How many feet over the ground of the cell it is turned on to put whom it moves, where it lifts them. */
+  readonly up?: number;
+  /** The points drawn out of a store of healing to heal with. */
+  readonly amount?: number;
+  /** The hit points each of those it is turned on gets, in the order they are named, where a spell divides them. */
+  readonly shares?: readonly number[];
+  /** The conditions, by name, a store of healing is drawn on to end. */
+  readonly cures?: readonly string[];
+  /** The weapon to pull away and put at the cell, by the name of the attack made with it, where one is pulled away. */
+  readonly item?: string;
+  /** Where and how a wall is laid, where the spell cast raises one. */
+  readonly wall?: WallOrdered;
+  /** The cells of the places the spell cast is put at, where it comes in several. */
+  readonly points?: readonly number[];
+  /** What is asked of a spell that answers questions: some of those it knows, by name, and others in words. */
+  readonly asked?: { readonly of: readonly string[]; readonly words: readonly string[] };
+  /** What somebody settles on who was asked in the middle of something: which ask it is, and what they do of it. */
+  readonly answer?: { readonly key: string; readonly pick: string };
 }
 
-/** What the party of an adventure may be had to do while no fight is on. */
+/** The sides a wall may do on what it does on one of them alone. */
+const WALL_SIDES = ['left', 'right', 'inside', 'outside'] as const;
+
+/** The sides of a wall hung flat up off the ground. */
+const WALL_LIFTS = ['under', 'over'] as const;
+
+/** A wall as a hand asks for it to be laid. */
+export interface WallOrdered {
+  /** The cells pressed: where it starts, each corner and where it ends, or its middle and a cell it runs through. */
+  readonly points: readonly number[];
+  readonly side?: (typeof WALL_SIDES)[number];
+  /** Whether it is laid flat. */
+  readonly flat?: true;
+  /** Whether it is a ramp down into a pit. */
+  readonly slopes?: true;
+  /** Whom it lets by, by their marks, where that is told. */
+  readonly spares?: readonly string[];
+  /** The cells those it cuts are pushed to, by their marks. */
+  readonly pushes?: Readonly<Record<string, number>>;
+  /** Whom a globe of it is hung about, up off the ground, by their mark. */
+  readonly about?: string;
+  /** How many feet up off the ground it is hung. */
+  readonly up?: number;
+  /** To which side of one hung flat those it cuts are put, by their marks. */
+  readonly lifts?: Readonly<Record<string, (typeof WALL_LIFTS)[number]>>;
+}
+
+/** What a hand asks for of a turn, without whose turn that is. */
+export type AskedOfHand = Omit<HandOrderEvent, 'run' | 'who' | 'nth' | 'answer'>;
+
+/**
+ * What the party of an adventure may be had to do while no fight is on. Inspiration alone is given, and handed on,
+ * whether one is or not.
+ */
 export const PARTY_DOINGS = [
   'shortRest',
   'longRest',
@@ -333,10 +393,26 @@ export const PARTY_DOINGS = [
   'descend',
   'open',
   'disarm',
+  'unlock',
+  'burst',
+  'batter',
   'light',
   'drink',
+  'taste',
   'putOn',
   'takeOff',
+  'coat',
+  'focus',
+  'cast',
+  'choose',
+  'recall',
+  'lair',
+  'bury',
+  'quell',
+  'settle',
+  'inspire',
+  'handOn',
+  'trade',
 ] as const;
 export type PartyDoing = (typeof PARTY_DOINGS)[number];
 
@@ -350,7 +426,16 @@ export interface PartyOrderEvent {
    * it falls on, by its name.
    */
   readonly who?: string;
-  /** What they do it with: what of the floor is opened, which trap is seen to, which keg is lit, or what they drink, put on or take off, by what each goes by. */
+  /** What they cast, end or do as they would in a turn of a fight, for `cast`. */
+  readonly order?: AskedOfHand;
+  /**
+   * What they do it with: what of the floor is opened, which trap is seen to, which keg is lit, what they drink, put on
+   * or take off, by what each goes by, what oil they put on what (see `readCoating`), what they give their next short
+   * rest to, what they buy or sell (see `readTrade`), or what they choose anew after a rest or do about a book of
+   * theirs; for a foe that is to have its lair on the floor or not to, whether it is; for one of which something its
+   * book leaves open is settled, what is, as written (see `inVariant`); and for one that hands its inspiration on, who
+   * gets it, by the mark of their piece.
+   */
   readonly what?: string;
 }
 
@@ -381,7 +466,18 @@ const MAX_AIM_MS = 10_000;
 const MAX_AIMED_AT = 40;
 /** The most one thing a hand asks for may be turned on, and the longest name anything in it goes by. */
 const MAX_HAND_TARGETS = 40;
+
+/** The most points a wall asked for may be pressed at: a cell each for the longest there is. */
+const MAX_WALL_POINTS = 48;
+/** The most places a hand may ask to have one spell put at. */
+const MAX_HAND_PLACES = 12;
+/** The most questions a hand may put to a spell at once. */
+const MAX_HAND_QUESTIONS = 10;
 const MAX_HAND_NAME = 200;
+/** The longest name an ask goes by, which three marks and a name are part of. */
+const MAX_ASK_KEY = 400;
+/** The most conditions one thing a hand asks for may end. */
+const MAX_HAND_CURES = 20;
 /** The most switches another peer may say led to a line. */
 const MAX_SAID_CHAIN = 20;
 /** The longest message another peer may have shown over a piece. */
@@ -893,10 +989,17 @@ function isName(one: unknown): one is string {
 
 /** What the party is to do, as another peer sent it, or null for anything else. */
 function readPartyOrder(data: unknown): PartyOrderEvent | null {
-  const { run, doing, who, what } = (data ?? {}) as Record<string, unknown>;
+  const { run, doing, who, what, order: asked } = (data ?? {}) as Record<string, unknown>;
   const known = PARTY_DOINGS.find((one) => one === doing);
+  const order = readAskedOfHand(asked);
   if (!isName(run) || !known) return null;
-  return { run, doing: known, ...(isName(who) ? { who } : {}), ...(isName(what) ? { what } : {}) };
+  return {
+    run,
+    doing: known,
+    ...(isName(who) ? { who } : {}),
+    ...(isName(what) ? { what } : {}),
+    ...(order ? { order } : {}),
+  };
 }
 
 /** A line switches are asked to hear, as another peer sent it, or null for anything else. */
@@ -917,17 +1020,85 @@ function readLineToHear(data: unknown): LineToHearEvent | null {
 
 /** What a hand asks for, as another peer sent it, or null for anything else. */
 function readHandOrder(data: unknown): HandOrderEvent | null {
-  const { run, who, nth, key, targets, at, to } = (data ?? {}) as Record<string, unknown>;
-  const isCell = (one: unknown): one is number => Number.isInteger(one) && (one as number) >= 0;
-  if (!isName(run) || !isName(who) || !isName(key) || !isCell(nth)) return null;
+  const { run, who, nth, answer } = (data ?? {}) as Record<string, unknown>;
+  const { key: ask, pick } = (answer ?? {}) as Record<string, unknown>;
+  const asked = readAskedOfHand(data);
+  if (!isName(run) || !isName(who) || !asked || !(isCell(nth) || nth === NO_FIGHT_NTH)) return null;
   return {
     run,
     who,
     nth,
+    ...asked,
+    ...(typeof ask === 'string' && ask !== '' && ask.length <= MAX_ASK_KEY && isName(pick)
+      ? { answer: { key: ask, pick } }
+      : {}),
+  };
+}
+
+/** Whether something another peer sent is a cell of a board, or a count. */
+function isCell(one: unknown): one is number {
+  return Number.isInteger(one) && (one as number) >= 0;
+}
+
+/** What is asked for of a turn, as another peer sent it, or null for anything else. */
+function readAskedOfHand(data: unknown): AskedOfHand | null {
+  const { key, targets, spared, whoever, at, to, aloft, up, amount, shares, cures, item, wall, points, asked } =
+    (data ?? {}) as Record<string, unknown>;
+  if (!isName(key)) return null;
+  const laid = readWallOrdered(wall);
+  const questions = readQuestions(asked);
+  return {
     key,
     ...(Array.isArray(targets) ? { targets: targets.filter(isName).slice(0, MAX_HAND_TARGETS) } : {}),
+    ...(Array.isArray(spared) ? { spared: spared.filter(isName).slice(0, MAX_HAND_TARGETS) } : {}),
+    ...(whoever === true ? { whoever } : {}),
     ...(isCell(at) ? { at } : {}),
     ...(isCell(to) ? { to } : {}),
+    ...(isCell(aloft) ? { aloft } : {}),
+    ...(isCell(up) ? { up } : {}),
+    ...(isCell(amount) ? { amount } : {}),
+    ...(Array.isArray(shares) ? { shares: shares.filter(isCell).slice(0, MAX_HAND_TARGETS) } : {}),
+    ...(Array.isArray(cures) ? { cures: cures.filter(isName).slice(0, MAX_HAND_CURES) } : {}),
+    ...(isName(item) ? { item } : {}),
+    ...(laid ? { wall: laid } : {}),
+    ...(Array.isArray(points) ? { points: points.filter(isCell).slice(0, MAX_HAND_PLACES) } : {}),
+    ...(questions ? { asked: questions } : {}),
+  };
+}
+
+/** What another peer asks of a spell that answers questions, or null for anything else. */
+function readQuestions(data: unknown): AskedOfHand['asked'] | null {
+  const { of, words } = (data ?? {}) as Record<string, unknown>;
+  if (!Array.isArray(of) || !Array.isArray(words)) return null;
+  return {
+    of: of.filter(isName).slice(0, MAX_HAND_QUESTIONS),
+    words: words.filter(isName).slice(0, MAX_HAND_QUESTIONS),
+  };
+}
+
+/** A wall as another peer asked for it to be laid, or null for anything else. */
+function readWallOrdered(data: unknown): WallOrdered | null {
+  const { points, side, flat, slopes, spares, pushes, about, up, lifts } = (data ?? {}) as Record<string, unknown>;
+  if (!Array.isArray(points) || points.length < 1 || points.length > MAX_WALL_POINTS || !points.every(isCell))
+    return null;
+  const told = WALL_SIDES.find((one) => one === side);
+  const shoved = Object.entries((pushes ?? {}) as Record<string, unknown>).filter(
+    (one): one is [string, number] => isName(one[0]) && isCell(one[1])
+  );
+  const lifted = Object.entries((lifts ?? {}) as Record<string, unknown>).flatMap(([who, one]) => {
+    const lift = WALL_LIFTS.find((each) => each === one);
+    return isName(who) && lift ? [[who, lift] as const] : [];
+  });
+  return {
+    points,
+    ...(told ? { side: told } : {}),
+    ...(flat === true ? { flat } : {}),
+    ...(slopes === true ? { slopes } : {}),
+    ...(Array.isArray(spares) ? { spares: spares.filter(isName).slice(0, MAX_HAND_TARGETS) } : {}),
+    ...(shoved.length > 0 ? { pushes: Object.fromEntries(shoved.slice(0, MAX_HAND_TARGETS)) } : {}),
+    ...(isName(about) ? { about } : {}),
+    ...(isCell(up) ? { up } : {}),
+    ...(lifted.length > 0 ? { lifts: Object.fromEntries(lifted.slice(0, MAX_HAND_TARGETS)) } : {}),
   };
 }
 

@@ -15,16 +15,19 @@ import { SIGHT_FEET } from '@axe/domain/adventure/adventure-bands';
 import { adventureZoneOf, LAST_FLOOR } from '@axe/domain/adventure/adventure-zone';
 import { AWAY_LOCATION } from '@axe/domain/adventure/away-things';
 import { DungeonRun } from '@axe/domain/adventure/dungeon-run';
+import { goldSetOutWith, goodsSetOutWith } from '@axe/domain/adventure/goods-at-first';
 import { typeOwnNumber } from '@axe/domain/adventure/own-hero';
 import { rulesFieldOf } from '@axe/domain/adventure/rules-fields';
 import { type BookKey, readRulesKey } from '@axe/domain/adventure/rules-key';
 import { readRunBegan } from '@axe/domain/adventure/run-began';
 import type { RunCast } from '@axe/domain/adventure/run-board';
+import { readRunCamp } from '@axe/domain/adventure/run-camp';
 import { readRunPouch, wornBy } from '@axe/domain/adventure/run-pouch';
-import { DEFAULT_RUN_OPTIONS, readRunBands } from '@axe/domain/adventure/run-records';
+import { DEFAULT_RUN_OPTIONS, readFightersKept, readMarks, readRunBands } from '@axe/domain/adventure/run-records';
 import { foesOf, heroesOf } from '@axe/domain/adventure/run-sides';
 import { readRunSnares } from '@axe/domain/adventure/run-snares';
 import { blockOf, readRunThings, stairsOf } from '@axe/domain/adventure/run-things';
+import { kitGained } from '@axe/domain/adventure/starting-kit';
 import { groundOfTable } from '@axe/domain/adventure/table-ground';
 import { GameCharacter } from '@axe/domain/character/game-character';
 import { DataElement } from '@axe/domain/data/data-element';
@@ -35,6 +38,7 @@ import { Party } from '@axe/domain/party/party';
 import { Config } from '@axe/domain/peer/config';
 import { PeerCursor } from '@axe/domain/peer/peer-cursor';
 import { PeerRole } from '@axe/domain/peer/peer-role';
+import { adventurerOf } from '@axe/domain/rules5e/adventurers';
 import { feetBetween, footprintOf, hasLine, hasRoom, reachOf } from '@axe/domain/rules5e/battle-ground';
 import { withGear } from '@axe/domain/rules5e/magic-items';
 import { cellCenterOf, cellGridOf, cellIndexAt } from '@axe/domain/tabletop/fog/cell-grid';
@@ -44,7 +48,8 @@ import { Terrain } from '@axe/domain/tabletop/terrain';
 import { terrainCovers } from '@axe/domain/tabletop/terrain-box';
 import { VisionType } from '@axe/domain/tabletop/vision-types';
 import { adventureFloor } from '@axe/testing/adventure-floors';
-import { A_WISH, ADVENTURE_PROVIDERS, foesIn, guestOf, heroesIn } from '@axe/testing/adventure-room';
+import { A_WISH, ADVENTURE_PROVIDERS, foesIn, guestOf, heroesIn, piecesOf } from '@axe/testing/adventure-room';
+import { rulesShelf } from '@axe/testing/rules5e-fights';
 
 describe('AdventureBeginService', () => {
   let begins: AdventureBeginService;
@@ -97,11 +102,62 @@ describe('AdventureBeginService', () => {
     expect(TestBed.inject(TurnOrderService).orderedCharacters()).toHaveLength(4);
   });
 
+  it('has the one that keeps the floor be in its lair in the room it is set out in, and no other foe in one', async () => {
+    const heroes = (['fighter', 'cleric', 'rogue', 'wizard'] as const).map((role) => ({ role, level: 14 }));
+    const library = TestBed.inject(RulesLibraryService);
+    const shelf = await library.shelf('5.2.1');
+    const met = ['mummy-lord', 'vampire', 'ghoul'];
+    const monsters = shelf.monsters.filter(({ id }) => met.includes(id));
+    vi.spyOn(library, 'shelf').mockResolvedValue({ ...shelf, monsters });
+    const run = await begins.begin({ ...A_WISH, heroes });
+    vi.restoreAllMocks();
+    const kept = readFightersKept(run.fighters);
+    const cols = run.table!.width;
+    const homes = readRunBands(run.bands).flatMap(({ boss, pieces }) =>
+      piecesOf(pieces).map((piece) => {
+        const key = readRulesKey(piece.rulesKey) as { monster: string };
+        const { x, y } = piece.location;
+        const at = (y / DUNGEON_GRID_SIZE) * cols + x / DUNGEON_GRID_SIZE;
+        const { lair } = kept[piece.sceneKey] ?? {};
+        const isHome = Array.isArray(lair) && lair.some(([from, many]) => at >= from && at < from + many);
+        return { boss, isLegend: key.monster !== 'ghoul', isHome, isTold: lair !== undefined };
+      })
+    );
+    expect(homes.some(({ boss, isLegend }) => boss && isLegend)).toBe(true);
+    for (const { boss, isLegend, isHome, isTold } of homes)
+      expect([isHome, isTold]).toEqual([boss && isLegend, isLegend]);
+  });
+
   it('numbers those of the party who are of one kind, and lays the mist of the zone over the floor', async () => {
     const heroes = (['fighter', 'fighter', 'wizard'] as const).map((role) => ({ role, level: 1 }));
     const run = await begins.begin({ ...A_WISH, heroes: [...heroes, { role: 'fighter', level: 1, name: 'ガルド' }] });
     expect(heroesIn(run).map(({ name }) => name)).toEqual(['戦士 1', '戦士 2', '魔術師', 'ガルド']);
     expect(run.table!.fogColor).toBe(adventureZoneOf(A_WISH.zone).fog);
+  });
+
+  it('has those of the party be what they chose by their callings', async () => {
+    const heroes = [
+      { role: 'cleric', level: 1 },
+      { role: 'cleric', level: 1, picks: { 'divine-order': 'thaumaturge' } },
+    ] as const;
+    const run = await begins.begin({ ...A_WISH, heroes });
+    const shelf = await TestBed.inject(RulesLibraryService).shelf('5.2.1');
+    const orders = heroesIn(run).map(({ rulesKey }) => {
+      const { traits = [] } = shelf.creatureOf(readRulesKey(rulesKey) as BookKey)!;
+      return traits.map(({ name }) => name).filter((name) => name.startsWith('Divine Order'));
+    });
+    expect(orders).toEqual([['Divine Order: Protector'], ['Divine Order: Thaumaturge']]);
+  });
+
+  it('has the party set out from a night of rest, and nothing else of them otherwise than usual', async () => {
+    const run = await begins.begin(A_WISH);
+    const kept = readFightersKept(run.fighters);
+    const marks = readMarks(run.heroes);
+    expect(marks.length).toBeGreaterThan(0);
+    for (const mark of marks) {
+      const { lamp: _, ...others } = kept[mark];
+      expect(others).toEqual({ afresh: { after: 'longRest' } });
+    }
   });
 
   it('has the party begin with the experience of the level they begin at, that of the lowest of them', async () => {
@@ -112,8 +168,25 @@ describe('AdventureBeginService', () => {
     expect((await begins.begin({ ...A_WISH, heroes })).xp).toBe(300);
   });
 
+  it('has the party set out with what their callings and their pasts lay out, and with the gold beside that', async () => {
+    const run = await begins.begin(A_WISH);
+    const shelf = await TestBed.inject(RulesLibraryService).shelf('5.2.1');
+    const party = heroesIn(run).map(({ rulesKey }) => {
+      const key = readRulesKey(rulesKey) as BookKey;
+      return { key, creature: shelf.creatureOf(key) };
+    });
+    const { gold, goods } = readRunPouch(run.pouch);
+    expect(party.length).toBeGreaterThan(0);
+    const all = goodsSetOutWith(party, '5.2.1');
+    expect(goods).toEqual({ ...all, torch: all['torch'] - 1 });
+    expect(goods?.backpack).toBeGreaterThanOrEqual(party.length);
+    expect(gold).toBe(goldSetOutWith(party, '5.2.1'));
+    expect(gold).toBeGreaterThan(0);
+  });
+
   it('has those who begin above the first level begin with what their level brings them that is magic', async () => {
-    expect((await begins.begin(A_WISH)).pouch).toBe('');
+    const { items, worn: on, attuned } = readRunPouch((await begins.begin(A_WISH)).pouch);
+    expect([items, on, attuned]).toEqual([{}, {}, {}]);
 
     const run = await begins.begin({ ...A_WISH, heroes: A_WISH.heroes.map((hero) => ({ ...hero, level: 11 })) });
     const pouch = readRunPouch(run.pouch);
@@ -128,9 +201,27 @@ describe('AdventureBeginService', () => {
     const shelf = await TestBed.inject(RulesLibraryService).shelf('5.2.1');
     for (const { piece, mark, fighter } of boards.read(run)!.cast.filter(({ band }) => !band)) {
       const bare = shelf.creatureOf(readRulesKey(piece.rulesKey) as BookKey)!;
-      expect(fighter.creature).toEqual(withGear(bare, wornBy(pouch, mark)));
+      expect(fighter.creature).toEqual(withGear(bare, wornBy(pouch, mark), '5.2.1'));
       expect(Number(rulesFieldOf(piece, 'ac')!.value)).toBe(fighter.creature.ac);
     }
+  });
+
+  it('has what they set out with that is found with only some of its charges have those', async () => {
+    const { spells } = rulesShelf('5.2.1');
+    const kitBy = (seed: string): ReturnType<typeof kitGained> => {
+      const creature = adventurerOf('fighter', 20, '5.2.1', { spells, seed });
+      return kitGained({ creature, seed, worn: [] }, [0, 20], '5.2.1', spells);
+    };
+    const seed = Array.from({ length: 200 }, (_, at) => `s${at}`).find((one) => kitBy(one).stands)!;
+    const kit = kitBy(seed);
+    const run = await begins.begin({ ...A_WISH, heroes: [{ role: 'fighter', level: 20, name: 'ガルド', seed }] });
+    const [[id, state]] = Object.entries(kit.stands!);
+    const [hero] = heroesIn(run);
+    expect(wornBy(readRunPouch(run.pouch), hero.sceneKey)).toContain(id);
+    expect(readFightersKept(run.fighters)[hero.sceneKey]).toMatchObject({
+      afresh: { after: 'longRest' },
+      used: { [id]: state[id].used },
+    });
   });
 
   it('goes on the adventure another seat began while this one was still building, and leaves no floor of its own', async () => {
@@ -383,7 +474,8 @@ describe('AdventureBeginService', () => {
 
   it('sets as many traps as were asked for, the foes standing where they would without any', async () => {
     const run = await begins.begin({ ...A_WISH, options: { ...DEFAULT_RUN_OPTIONS, traps: 3 } });
-    const trapsOf = ({ snares }: DungeonRun) => readRunSnares(snares).filter(({ kind }) => kind !== 'keg');
+    const trapsOf = ({ snares }: DungeonRun) =>
+      readRunSnares(snares).filter(({ kind }) => kind !== 'keg' && kind !== 'filth');
     const spots = () => foesIn(DungeonRun.current()!).map((band) => band.map(({ location: { x, y } }) => [x, y]));
     const [snares, before] = [trapsOf(run), spots()];
     expect(snares).toHaveLength(3);
@@ -402,7 +494,23 @@ describe('AdventureBeginService', () => {
     ).layout;
     const stood = furnishings.flatMap(({ piece, x, y }) => (piece === 'powderKeg' ? [y * width + x] : []));
     expect(stood.length).toBeGreaterThan(0);
-    expect(readRunSnares(run.snares).map(({ kind, from }) => [kind, from])).toEqual(stood.map((at) => ['keg', at]));
+    const kegs = readRunSnares(run.snares).filter(({ kind }) => kind === 'keg');
+    expect(kegs.map(({ from }) => from)).toEqual(stood);
+  });
+
+  it('has filth lie about a foul place and some of its vermin carry the plague, unless there are no sicknesses', async () => {
+    const lying = async (ailments: boolean): Promise<[boolean, boolean]> => {
+      const run = await begins.begin({ ...A_WISH, options: { ...DEFAULT_RUN_OPTIONS, traps: 0, ailments } });
+      const filth = readRunSnares(run.snares).some(({ kind }) => kind === 'filth');
+      const kept = Object.values(readFightersKept(run.fighters));
+      return [
+        filth,
+        kept.some(({ carries, effects = [] }) => carries !== undefined || effects.some(({ sick }) => sick)),
+      ];
+    };
+
+    expect((await lying(true))[0]).toBe(true);
+    expect(await lying(false)).toEqual([false, false]);
   });
 
   describe('beginning again', () => {
@@ -484,6 +592,15 @@ describe('AdventureBeginService', () => {
     const heroes = (['fighter', 'wizard'] as const).map((role) => ({ role, level: 1 }));
     const run = await begins.begin({ ...A_WISH, heroes });
     expect(heroesIn(run).map(({ lightEnabled }) => lightEnabled)).toEqual([false, true]);
+  });
+
+  it('has the party set out with the goods of their callings, one torch or candle of them burning', async () => {
+    const run = await begins.begin(A_WISH);
+    const { goods } = readRunPouch(run.pouch);
+    expect(Object.keys(goods!)).toEqual(expect.arrayContaining(['rations', 'waterskin', 'tinderbox']));
+    const kept = Object.values(readFightersKept(run.fighters)).flatMap(({ lamp }) => (lamp ? [lamp] : []));
+    expect(kept).toHaveLength(1);
+    expect(readRunCamp(run.camp)).toEqual({ watches: {}, larder: { opened: 0 }, lights: { lying: [], begun: {} } });
   });
 
   it('leaves the room as it was where the rules cannot be read', async () => {

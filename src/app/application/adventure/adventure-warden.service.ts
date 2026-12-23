@@ -2,14 +2,17 @@ import { inject, Injectable, signal } from '@angular/core';
 import { type AdventureBoard, AdventureBoardService } from '@axe/application/adventure/adventure-board.service';
 import { AdventureLookoutService, type WalkPlan } from '@axe/application/adventure/adventure-lookout.service';
 import { HandTurnService } from '@axe/application/adventure/hand-turn.service';
+import { PieceNameService } from '@axe/application/character/piece-name.service';
 import { TRANSLATE_FN } from '@axe/application/i18n/translate.token';
 import { ObjectChangeService } from '@axe/application/sync/object-change.service';
 import { HeldPlacesService } from '@axe/application/tabletop/held-places.service';
 import type { MoveWarden } from '@axe/application/tabletop/move-warden.service';
 import { SnackbarService } from '@axe/application/ui/snackbar.service';
 import { DungeonRun } from '@axe/domain/adventure/dungeon-run';
+import { askGoingOn } from '@axe/domain/adventure/run-asks';
 import type { RunCast } from '@axe/domain/adventure/run-board';
 import { readRunFight, readRunOptions } from '@axe/domain/adventure/run-records';
+import { cellDraggedTo, mountPieceOf, standOnMount } from '@axe/domain/adventure/run-riding';
 import type { GameCharacter } from '@axe/domain/character/game-character';
 import { PeerCursor } from '@axe/domain/peer/peer-cursor';
 import { cellIndexAt, type CellPoint } from '@axe/domain/tabletop/fog/cell-grid';
@@ -47,6 +50,7 @@ export class AdventureWardenService implements MoveWarden {
   private readonly held = inject(HeldPlacesService);
   private readonly objectChange = inject(ObjectChangeService);
   private readonly snackbar = inject(SnackbarService);
+  private readonly names = inject(PieceNameService);
   private readonly t = inject(TRANSLATE_FN);
 
   /** Where everybody stood as the hand took a piece up, by the marks of their pieces. */
@@ -62,7 +66,8 @@ export class AdventureWardenService implements MoveWarden {
     this.lifting = new Map(board.cast.map(({ mark, fighter }) => [mark, fighter.at]));
     this.held.hold(piece);
     const from = taken.fighter.at;
-    const foresee = isFight(board) || this.isLax(board) || taken.band ? null : this.lookout.foresee(board, taken, from);
+    const isForeseen = !isFight(board) && !this.isLax(board) && !taken.band && !taken.fighter.riding;
+    const foresee = isForeseen ? this.lookout.foresee(board, taken, from) : null;
     this.carrying.set({ piece, board, from, posZ: piece.posZ, foresee });
     const mine = PeerCursor.myCursor;
     if (mine) mine.carrying = taken.mark;
@@ -90,11 +95,12 @@ export class AdventureWardenService implements MoveWarden {
   setDown(pieces: readonly GameCharacter[]): void {
     const board = this.board();
     if (!board || this.isLax(board)) return;
-    const moved = board.cast.flatMap((one) => {
-      const from = this.lifting.get(one.mark);
-      return pieces.includes(one.piece) && from !== undefined && from !== one.fighter.at ? [{ ...one, from }] : [];
-    });
+    const moved = this.movedBy(board, pieces);
     if (!isFight(board)) {
+      if (this.waitsForAnswer(board)) {
+        for (const { piece, from } of moved) this.boards.stand(board, piece, from);
+        return;
+      }
       this.lookout.setDown(
         board,
         moved.filter(({ band }) => !band)
@@ -102,16 +108,47 @@ export class AdventureWardenService implements MoveWarden {
       return;
     }
     for (const one of moved) {
-      if (!this.hasSay(one)) continue;
+      const goer = goerOf(board, one);
+      if (!this.hasSay(goer)) continue;
       const to = one.fighter.at;
       this.boards.stand(board, one.piece, one.from);
-      if (!this.asksFirst(one, to)) this.walkInTurn(one, to);
+      if (!this.asksFirst(goer, to)) this.walkInTurn(goer, to);
     }
+  }
+
+  /**
+   * Those of an adventure a hand has moved, each with the cell it was taken up from. One who rides is put back on its
+   * mount: where it leads that, it is the mount that has been moved, as far as the hand moved the one on it, and else
+   * nobody is, as it goes only where that does.
+   */
+  private movedBy(board: AdventureBoard, pieces: readonly GameCharacter[]): (RunCast & { readonly from: number })[] {
+    const { cast, grid } = board;
+    const moved = cast.flatMap((one) => {
+      const from = this.lifting.get(one.mark);
+      return pieces.includes(one.piece) && from !== undefined && from !== one.fighter.at ? [{ ...one, from }] : [];
+    });
+    for (const one of cast) {
+      const mount = pieces.includes(one.piece) && one.fighter.riding ? mountPieceOf(cast, one) : undefined;
+      if (!mount || pieces.includes(mount.piece)) continue;
+      const to = cellDraggedTo(grid, one, mount.piece);
+      const { at: from } = mount.fighter;
+      standOnMount(one, mount.piece, grid.sizePx);
+      if (to === from) continue;
+      if (one.fighter.riding?.leads && to >= 0) {
+        this.boards.stand(board, mount.piece, to);
+        moved.push({ ...mount, fighter: { ...mount.fighter, at: to }, from });
+      } else {
+        const [name, on] = [one, mount].map(({ piece }) => this.names.shown(piece));
+        this.snackbar.show(this.t('feature.ride.carriedInPlace', { name, mount: on }));
+      }
+    }
+    return moved;
   }
 
   walk(piece: GameCharacter, way: readonly CellPoint[]): Promise<boolean> | null {
     const board = this.board();
-    const walker = board?.cast.find((one) => one.piece === piece);
+    const taken = board?.cast.find((one) => one.piece === piece);
+    const walker = board && taken && goerOf(board, taken);
     if (!board || !walker || this.isLax(board)) return null;
     const cells = way.map(({ x, y }) => cellIndexAt(board.grid, x, y));
     if (isFight(board)) {
@@ -119,7 +156,8 @@ export class AdventureWardenService implements MoveWarden {
       const isAsked = this.walkInTurn(walker, cells[cells.length - 1]);
       return this.hand.quiet().then(() => isAsked);
     }
-    return walker.band ? null : this.lookout.walk(board, walker, cells);
+    if (walker.band) return null;
+    return this.waitsForAnswer(board) ? Promise.resolve(false) : this.lookout.walk(board, walker, cells);
   }
 
   saysHowFar(piece: GameCharacter): boolean {
@@ -128,7 +166,7 @@ export class AdventureWardenService implements MoveWarden {
     this.objectChange.versionOf(run.identifier)();
     const board = this.boards.read(run);
     const one = board?.cast.find((other) => other.piece === piece);
-    return !!board && !!one && isFight(board) && !this.isLax(board) && this.hasSay(one);
+    return !!board && !!one && isFight(board) && !this.isLax(board) && this.hasSay(goerOf(board, one));
   }
 
   /**
@@ -143,6 +181,13 @@ export class AdventureWardenService implements MoveWarden {
     if (!board || this.isLax(board) || !board.cast.some((one) => one.piece === piece)) return null;
     const { table, grid } = board;
     return footingHeightAt(table.terrains, grid.sizePx, x, y, grid.type, carried?.posZ ?? piece.posZ);
+  }
+
+  /** Whether nobody goes anywhere with no fight on, as somebody is asked something, which is said then. */
+  private waitsForAnswer({ run }: AdventureBoard): boolean {
+    if (!askGoingOn(run)) return false;
+    this.snackbar.show(this.t('feature.dungeonRun.waitsForAnswer'));
+    return true;
   }
 
   /** Asks for one to be walked to a cell in its turn, or says why it stays, and answers whether it was asked. */
@@ -188,6 +233,15 @@ export class AdventureWardenService implements MoveWarden {
     const run = DungeonRun.current();
     return run && this.boards.read(run);
   }
+}
+
+/**
+ * Whose turn it is to have one of an adventure go somewhere: in a fight that of whoever leads it, where it is ridden, and
+ * its own else.
+ */
+function goerOf(board: AdventureBoard, one: RunCast): RunCast {
+  if (!isFight(board)) return one;
+  return board.cast.find(({ fighter: { riding } }) => riding?.leads && riding.on === one.mark) ?? one;
 }
 
 function isFight({ run }: AdventureBoard): boolean {

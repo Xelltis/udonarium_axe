@@ -8,12 +8,13 @@ import {
   footprintOf,
   GROUND,
   groundIs,
-  hasLine,
   hasRoom,
+  hasSight,
   reachOf,
 } from '@axe/domain/rules5e/battle-ground';
 import { budgetOf, pickEncounter } from '@axe/domain/rules5e/encounter';
 import type { EncounterGrade } from '@axe/domain/rules5e/encounter-grades';
+import { sizeMet } from '@axe/domain/rules5e/own-shapes';
 import { CELLS_OF_SIZE, type Creature } from '@axe/domain/rules5e/rules-data';
 import type { Draw } from '@axe/domain/rules5e/rules-dice';
 import {
@@ -164,7 +165,7 @@ function roomForFoes(
     start.some((from) => {
       const there = { at: cell, span: 1 };
       const here = { at: from, span: 1 };
-      return feetBetween(grid, here, there) <= SIGHT_FEET && hasLine(ground, here, there);
+      return feetBetween(grid, here, there) <= SIGHT_FEET && hasSight(ground, here, there);
     });
   const isBesideDoor = (cell: number): boolean =>
     [cell - 1, cell + 1, cell - grid.cols, cell + grid.cols].some((beside) => groundIs(ground, beside, GROUND.door));
@@ -247,9 +248,9 @@ function setOut(
         cells[Math.floor(draw() * cells.length)]
       );
   const foes: PlannedFoe[] = [];
-  const bySize = [...band].sort((a, b) => CELLS_OF_SIZE[b.size] - CELLS_OF_SIZE[a.size]);
+  const bySize = [...band].sort((a, b) => CELLS_OF_SIZE[sizeMet(b)] - CELLS_OF_SIZE[sizeMet(a)]);
   for (const creature of bySize) {
-    const span = CELLS_OF_SIZE[creature.size];
+    const span = CELLS_OF_SIZE[sizeMet(creature)];
     let best = -1;
     let least = Infinity;
     for (const at of stands.get(span) ?? []) {

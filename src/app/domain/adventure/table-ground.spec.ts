@@ -1,4 +1,4 @@
-import { darkenGround, groundOfTable } from '@axe/domain/adventure/table-ground';
+import { darkenGround, groundOfTable, locksOfTable } from '@axe/domain/adventure/table-ground';
 import { type BattleGround, GROUND } from '@axe/domain/rules5e/battle-ground';
 import { cellGridOf } from '@axe/domain/tabletop/fog/cell-grid';
 import { GridType } from '@axe/domain/tabletop/game-table';
@@ -51,6 +51,24 @@ describe('groundOfTable', () => {
     ]);
   });
 
+  it('knows the lock of each door shut by one, the leaves side by side being of one door', () => {
+    const doors = [
+      [0, 0],
+      [1, 0],
+      [4, 0],
+      [0, 3],
+      [2, 3],
+    ].map(([col, row]) => {
+      const door = block(col, row);
+      door.setDoor(DoorStyle.SWING, false);
+      door.isDoorLocked = true;
+      return door;
+    });
+    doors[3].isDoorOpen = true;
+    doors[4].isDoorLocked = false;
+    expect(locksOfTable(GRID, [...doors, block(5, 3)])).toEqual([{ cells: [0, 1] }, { cells: [4] }]);
+  });
+
   it('has a tall thing that is seen through shot through too, and a low one shot over', () => {
     const grating = block(0, 0);
     const tomb = block(1, 0, { height: 0.5 });
@@ -67,6 +85,26 @@ describe('groundOfTable', () => {
     hung[1].setDoor(DoorStyle.SWING, false);
     const ground = groundOfTable(GRID, [rug, ...hung]);
     expect([0, 1, 2].map((col) => at(ground, col, 0))).toEqual([0, 0, 0]);
+  });
+
+  it('knows how high up each thing that stands in the way comes, the tallest over a cell alone counting there', () => {
+    const low = block(1, 1, { width: 2, height: 0.8 });
+    const tall = block(2, 1, { height: 3 });
+    const { blocks = [] } = groundOfTable(GRID, [low, tall]);
+    expect(blocks.map(({ high, marks }) => [high, [...marks.keys()]])).toEqual([
+      [15, [8]],
+      [5, [7]],
+    ]);
+    expect(groundOfTable(GRID, []).blocks).toBeUndefined();
+  });
+
+  it('counts what one thing stands on into how high up it comes, and any part of a cell as the whole of it', () => {
+    const raised = block(3, 2, { height: 1 });
+    raised.altitude = 1;
+    const odd = block(5, 2, { height: 1.2 });
+    const { blocks = [] } = groundOfTable(GRID, [raised, odd]);
+    expect(blocks).toEqual([{ high: 10, marks: expect.any(Map) }]);
+    expect([...blocks[0].marks.keys()].sort((a, b) => a - b)).toEqual([15, 17]);
   });
 
   it('makes ground that costs more slow, and no road so', () => {
@@ -105,14 +143,19 @@ describe('groundOfTable', () => {
       return trap;
     });
     const ground = groundOfTable(GRID, [], [], traps);
-    expect([0, 1, 2, 3, 4].map((col) => at(ground, col, 2))).toEqual([GROUND.solid, 0, 0, 0, 0]);
-    expect(at(ground, 0, 3)).toBe(GROUND.solid);
+    expect([0, 1, 2, 3, 4].map((col) => at(ground, col, 2))).toEqual([GROUND.gap, 0, 0, 0, 0]);
+    expect(at(ground, 0, 3)).toBe(GROUND.gap);
   });
 
-  it('marks the dark on the floor alone, leaving the ground it was given as it was', () => {
+  it('marks the dark and the dim light on the floor alone, leaving the ground it was given as it was', () => {
     const ground = groundOfTable(GRID, [block(0, 0)]);
-    const dark = darkenGround(ground, (cell) => cell < 2);
-    expect([0, 1, 2].map((col) => at(dark, col, 0))).toEqual([GROUND.solid | GROUND.opaque, GROUND.dark, 0]);
+    const dark = darkenGround(ground, (cell) => (cell < 2 ? 'dark' : cell < 3 ? 'dim' : 'bright'));
+    expect([0, 1, 2, 3].map((col) => at(dark, col, 0))).toEqual([
+      GROUND.solid | GROUND.opaque,
+      GROUND.dark,
+      GROUND.dim,
+      0,
+    ]);
     expect(at(ground, 1, 0)).toBe(0);
   });
 });

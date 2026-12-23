@@ -27,6 +27,7 @@ import { ModelFitService } from '@axe/application/tabletop/model-fit.service';
 import { PlacedRulerService } from '@axe/application/tabletop/placed-ruler.service';
 import { RulerService } from '@axe/application/tabletop/ruler.service';
 import { SolidRangeService } from '@axe/application/tabletop/solid-range.service';
+import { SpellWallsService } from '@axe/application/tabletop/spell-walls.service';
 import { StandingGroundService } from '@axe/application/tabletop/standing-ground.service';
 import { Table3dQualityService } from '@axe/application/tabletop/table-3d-quality.service';
 import { TableCameraService } from '@axe/application/tabletop/table-camera.service';
@@ -166,6 +167,7 @@ export class Table3dService {
   private readonly modelFits = inject(ModelFitService);
   private readonly joinedWalls = inject(JoinedWallsService);
   private readonly floorCanvases = inject(FloorCanvasesService);
+  private readonly spellWalls = inject(SpellWallsService);
   private readonly tableVeil = inject(TableVeilService);
   private readonly lightSlots = inject(LightSlotsService);
   private readonly effectLights = inject(EffectLightService);
@@ -1041,6 +1043,11 @@ export class Table3dService {
       ),
       told(() => engine.setLowWalls(this.joinedWalls.low())),
       told(() => engine.setFogAir(this.tableVeil.fogAir(), this.motion.enabled())),
+      told(() => {
+        const walls = this.spellWalls.all();
+        const cellPx = walls.length > 0 ? this.tabletop.currentTable.gridSize : 0;
+        engine.setSpellWalls(walls, cellPx, this.motion.enabled());
+      }),
       told(() => engine.setModelMotion(this.motion.enabled())),
       told(() => engine.setWeather(this.weatherFall())),
       told(() => engine.setSkyLight(this.skyLight())),

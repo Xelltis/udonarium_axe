@@ -1,4 +1,6 @@
+import { type BrokenRest, goesOnResting, readBrokenRest, restLeft, strained } from '@axe/domain/adventure/broken-rest';
 import { parsed, recordOf } from '@axe/domain/adventure/run-text';
+import type { Away } from '@axe/domain/rules5e/exposure';
 import type { RulesEdition } from '@axe/domain/rules5e/rules-data';
 
 /**
@@ -12,15 +14,11 @@ export const HOUR_S = 3600;
 export const DAY_S = 24 * HOUR_S;
 /** When an adventure begins on its first day: eight in the morning, as a room's clock begins. */
 export const RUN_DAWN_S = 8 * HOUR_S;
-export const SHORT_REST_S = HOUR_S;
 export const LONG_REST_S = 8 * HOUR_S;
 /** A round of a fight. */
 export const ROUND_S = 6;
 /** Seeing to a trap or opening something: about as long as checking a door for traps takes, by SRD 5.1. */
 export const HANDLING_S = 60;
-/** The feet a party walks in a minute at a normal pace, and at a slow one, which those who go quietly keep to. */
-export const NORMAL_PACE_FEET = 300;
-export const SLOW_PACE_FEET = 200;
 /** The die of hours after which one who lies fallen, and steady, comes round with a hit point. */
 export const WAKE_DIE = 4;
 /** The die rolled as a long rest begins, on whose 1 a band that is about comes upon the party. */
@@ -35,6 +33,8 @@ export interface RunTime {
   readonly longBegan?: number;
   /** When the last long rest was finished; none before the first. */
   readonly longEnded?: number;
+  /** The long rest that was broken off last, where it was neither gone on with nor begun anew since. */
+  readonly broken?: BrokenRest;
   /** When each of the party who lies fallen comes round, by their marks. */
   readonly wakes: Readonly<Record<string, number>>;
 }
@@ -55,6 +55,7 @@ export function readRunTime(raw: unknown): RunTime {
   if (now === undefined) return FRESH_RUN_TIME;
   const longBegan = secondsOf(read['longBegan']);
   const longEnded = secondsOf(read['longEnded']);
+  const broken = readBrokenRest(read['broken']);
   const wakes: Record<string, number> = {};
   for (const [mark, at] of Object.entries(recordOf(read['wakes']))) {
     const seconds = secondsOf(at);
@@ -64,6 +65,7 @@ export function readRunTime(raw: unknown): RunTime {
     now,
     ...(longBegan === undefined ? {} : { longBegan }),
     ...(longEnded === undefined ? {} : { longEnded }),
+    ...(broken === undefined ? {} : { broken }),
     wakes,
   };
 }
@@ -84,11 +86,6 @@ export function dayOf(seconds: number): { readonly day: number; readonly minutes
   };
 }
 
-/** How long a party takes to walk so many feet, at a slow pace where it goes quietly. */
-export function walkSeconds(feet: number, quietly: boolean): number {
-  return feet <= 0 ? 0 : (feet / (quietly ? SLOW_PACE_FEET : NORMAL_PACE_FEET)) * 60;
-}
-
 /**
  * How long the party has to wait before it may begin a long rest: by SRD 5.2.1, sixteen hours after the
  * last was finished; by 5.1, which allows the benefit of one a day, a day after the last was begun.
@@ -105,18 +102,53 @@ export function longRestWait(time: RunTime, edition: RulesEdition): number {
   return Math.max(0, from - time.now);
 }
 
+/** The long rest a party would have now. */
+export interface NightAhead {
+  /** How long it has to wait before that may begin, in seconds. */
+  readonly wait: number;
+  /** How long it takes, in seconds. */
+  readonly left: number;
+  /** The one that was broken off, where that is gone on with. */
+  readonly going?: BrokenRest;
+}
+
+/** The long rest a party would have now: one that was broken off gone on with at once, or else a whole one. */
+export function nightAhead(time: RunTime, edition: RulesEdition): NightAhead {
+  const { broken } = time;
+  if (goesOnResting(broken, edition)) return { wait: 0, left: restLeft(broken, edition), going: broken };
+  return { wait: longRestWait(time, edition), left: LONG_REST_S };
+}
+
 /** Why the party may not rest now: not while it fights, nor while a foe is in its sight. */
 export function restBarOf({ fighting, foesInSight }: { fighting: boolean; foesInSight: boolean }): RestBar | null {
   if (fighting) return 'fight';
   return foesInSight ? 'foesInSight' : null;
 }
 
-/** The time some seconds on, with who has come round by then. */
-export function timeOn(time: RunTime, seconds: number): { readonly time: RunTime; readonly woken: string[] } {
+/**
+ * What the party does as time goes by: whether it rests, or has fought all the while, and whether it is away from the
+ * place it is in: lodged somewhere, with all it needs to eat and to drink, or abroad.
+ */
+export interface TimeSpent {
+  readonly rests?: boolean;
+  readonly fought?: boolean;
+  readonly away?: Away;
+}
+
+/**
+ * The time some seconds on, with who has come round by then. Whatever is no rest counts against a long rest that was
+ * broken off (see `BrokenRest`).
+ */
+export function timeOn(
+  time: RunTime,
+  seconds: number,
+  { rests = false, fought = false }: TimeSpent = {}
+): { readonly time: RunTime; readonly woken: string[] } {
   const now = time.now + Math.max(0, seconds);
   const woken = Object.keys(time.wakes).filter((mark) => time.wakes[mark] <= now);
   const wakes = Object.fromEntries(Object.entries(time.wakes).filter(([, at]) => at > now));
-  return { time: { ...time, now, wakes }, woken };
+  const broken = time.broken && !rests ? strained(time.broken, Math.max(0, seconds), fought) : time.broken;
+  return { time: { ...time, now, ...(broken ? { broken } : {}), wakes }, woken };
 }
 
 function secondsOf(value: unknown): number | undefined {

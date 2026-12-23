@@ -5,6 +5,7 @@ import { GameObject } from '@axe/core/sync/game-object';
 import { ObjectStore } from '@axe/core/sync/object-store';
 import { adventureZoneOf } from '@axe/domain/adventure/adventure-zone';
 import type { DungeonRun } from '@axe/domain/adventure/dungeon-run';
+import { escapedOf, sparedOf } from '@axe/domain/adventure/run-board';
 import { readRunPouch } from '@axe/domain/adventure/run-pouch';
 import { readRunBands, type RunEnd } from '@axe/domain/adventure/run-records';
 import {
@@ -30,7 +31,8 @@ export class AdventureTallyService {
   now(run: DungeonRun): RunTally {
     const tally = readRunTally(run.tally);
     if (run.end) return tally;
-    const here = felledOf(readRunBands(run.bands), this.store.getObjects<GameCharacter>(GameCharacter));
+    const pieces = this.store.getObjects<GameCharacter>(GameCharacter);
+    const here = felledOf(readRunBands(run.bands), pieces, escapedOf(run), sparedOf(run));
     return {
       ...tally,
       foes: tally.foes + here.foes,

@@ -3,6 +3,7 @@ import type { AdventureBoard } from '@axe/application/adventure/adventure-board.
 import { makeFoes } from '@axe/application/adventure/adventure-cast';
 import { AdventureFightService } from '@axe/application/adventure/adventure-fight.service';
 import { AdventureSnareService } from '@axe/application/adventure/adventure-snare.service';
+import { surpriseAsked } from '@axe/application/adventure/floor-holdings';
 import { ChatMessageService } from '@axe/application/chat/chat-message.service';
 import { encodeI18nList, encodeI18nMessage } from '@axe/application/i18n/i18n-message';
 import { TRANSLATE_FN } from '@axe/application/i18n/translate.token';
@@ -13,9 +14,10 @@ import { ObjectStore } from '@axe/core/sync/object-store';
 import { adventureZoneOf } from '@axe/domain/adventure/adventure-zone';
 import { readRulesKey } from '@axe/domain/adventure/rules-key';
 import type { RunCast } from '@axe/domain/adventure/run-board';
+import { keepResting } from '@axe/domain/adventure/run-board';
 import { readRunBands, readRunOptions, type RunBand } from '@axe/domain/adventure/run-records';
 import { foesOf } from '@axe/domain/adventure/run-sides';
-import { lurkersIn, standsBeside, type SurpriseAsked, surpriseIn } from '@axe/domain/adventure/run-surprise';
+import { lurkersIn, standsBeside, surpriseIn } from '@axe/domain/adventure/run-surprise';
 import type { OpenedKind, RunThing } from '@axe/domain/adventure/run-things';
 import { GameCharacter } from '@axe/domain/character/game-character';
 import { footprintOf } from '@axe/domain/rules5e/battle-ground';
@@ -43,7 +45,7 @@ export class AdventureSurpriseService {
 
   /** Sets off the needle in the lock of a thing, where there is one, at the hand of whoever opens it. */
   prick(board: AdventureBoard, one: RunCast, { thing }: Opened): void {
-    const asked = askedOf(board, thing);
+    const asked = surpriseAsked(board, thing);
     if (surpriseIn(asked) === 'needle') this.snares.onALock(board, one, thing.id);
   }
 
@@ -52,7 +54,7 @@ export class AdventureSurpriseService {
    * thing itself was one of them, with nothing in it.
    */
   rouse(board: AdventureBoard, { piece, fighter }: RunCast, { thing, block }: Opened): boolean {
-    const asked = askedOf(board, thing);
+    const asked = surpriseAsked(board, thing);
     if (surpriseIn(asked) !== 'ambush') return false;
     const { run, battle, cast, grid, shelf } = board;
     const lurkers = lurkersIn(asked, { monsters: shelf.monsters, zone: adventureZoneOf(run.zone) });
@@ -75,6 +77,10 @@ export class AdventureSurpriseService {
         const marks = markForScenes(pieces, everybody);
         const band: RunBand = { id, room: 0, mood: 'guard', boss: false, pieces: marks, roused: false };
         run.bands = JSON.stringify([...bands, band]);
+        keepResting(
+          run,
+          foes.map((foe, nth) => ({ ...foe, mark: marks[nth] }))
+        );
         return pieces;
       })
     );
@@ -106,10 +112,4 @@ export class AdventureSurpriseService {
       })
     );
   }
-}
-
-function askedOf({ run, cast, shelf: { edition } }: AdventureBoard, thing: Opened['thing']): SurpriseAsked {
-  const levels = cast.flatMap(({ band, fighter: { creature } }) => (band ? [] : [creature.cr]));
-  const { traps } = readRunOptions(run.options);
-  return { thing, floor: run.floor, seed: Number(run.seed) || 0, traps, edition, levels };
 }

@@ -1,13 +1,23 @@
 import { ObjectStore } from '@axe/core/sync/object-store';
 import { DungeonRun } from '@axe/domain/adventure/dungeon-run';
-import { markRulesField, rulesFieldOf } from '@axe/domain/adventure/rules-fields';
+import { markRulesField, type RulesField, rulesFieldOf } from '@axe/domain/adventure/rules-fields';
 import { writeRulesKey } from '@axe/domain/adventure/rules-key';
-import { battleOf, castOf, cellOf, keepBattle, keepFighters } from '@axe/domain/adventure/run-board';
+import {
+  battleOf,
+  castOf,
+  cellOf,
+  keepAiling,
+  keepBattle,
+  keepCarried,
+  keepFighters,
+  keepStands,
+} from '@axe/domain/adventure/run-board';
 import { readRunPouch } from '@axe/domain/adventure/run-pouch';
 import { readFightersKept, readRunFight, type RunFight } from '@axe/domain/adventure/run-records';
 import { GameCharacter } from '@axe/domain/character/game-character';
 import { DataElement } from '@axe/domain/data/data-element';
 import { GROUND, openGround } from '@axe/domain/rules5e/battle-ground';
+import type { Creature, Spell, SpellsAction } from '@axe/domain/rules5e/rules-data';
 import { markForScenes } from '@axe/domain/scene/scene-cast';
 import { dummy, rulesShelf } from '@axe/testing/rules5e-fights';
 
@@ -63,6 +73,20 @@ describe('run-board', () => {
     expect(other.fighter).toMatchObject({ side: 'foes', at: 87, hp: 9, tempHp: 4, reacted: true });
   });
 
+  it('writes down how what somebody comes by stands, over nothing else that is kept of them', () => {
+    const run = runOf([], []);
+    const blade = 'nine-lives-stealer/Longsword';
+    const kit = { worn: [blade], bag: [], gold: 0 };
+    keepStands(run, 'a', kit, '5.2.1');
+    expect(run.fighters).toBe('');
+    run.fighters = JSON.stringify({ a: { tempHp: 4, used: { rage: 1 } }, b: { tempHp: 2 } });
+    keepStands(run, 'a', { ...kit, stands: { [blade]: { [blade]: { used: 6 } } } }, '5.2.1');
+    expect(readFightersKept(run.fighters)).toEqual({
+      a: { tempHp: 4, used: { rage: 1, [blade]: 6 } },
+      b: { tempHp: 2 },
+    });
+  });
+
   it('leaves out one who is gone, one off the board, and one the rules know nothing of', () => {
     const kept = piece('戦士', 3, 4);
     const left = piece('僧侶', 4, 4);
@@ -112,6 +136,34 @@ describe('run-board', () => {
     expect(creature()).toEqual(written);
   });
 
+  it('has one as it is without what it wears by the sheet too, each less what comes of wearing it', () => {
+    const hero = piece('戦士', 3, 4);
+    const run = runOf([hero], []);
+    const worn = ['ring-of-protection', 'stone-of-good-luck', 'boots-of-striding-and-springing'];
+    run.pouch = JSON.stringify({ gold: 0, items: {}, worn: { [hero.sceneKey]: worn } });
+    const plain = dummy({ hp: 30, speed: { walk: 20 } });
+    const creature = () =>
+      castOf(run, everybody(), ground.grid, { ...rules, creatureOf: () => plain })[0].fighter.creature;
+    const of = ({ ac, initiative, speed: { walk } }: Creature): number[] => [ac, initiative, walk];
+    const [ac, initiative] = of(plain);
+    const write = (field: RulesField, value: number): void => {
+      const written = DataElement.create(field, `${value}`, {});
+      markRulesField(written, field);
+      hero.detailDataElement!.appendChild(written);
+    };
+    write('ac', ac + 1);
+    write('initiative', initiative + 1);
+    expect([of(creature()), of(creature().bare!)]).toEqual([
+      [ac + 1, initiative + 1, 30],
+      [ac, initiative, 20],
+    ]);
+    write('speed', 8);
+    expect([of(creature()), of(creature().bare!)]).toEqual([
+      [ac + 1, initiative + 1, 40],
+      [ac, initiative, 30],
+    ]);
+  });
+
   it('keeps a fight so that it is read back as it stood, and nothing of what is as it began', () => {
     const hero = piece('戦士', 3, 4);
     const foe = piece('屍鬼', 7, 4);
@@ -147,7 +199,86 @@ describe('run-board', () => {
       [bitten.id]: { effects: bitten.effects },
     });
     expect(readRunFight(run.fight)).toMatchObject({ round: 3, standing: [{ spell: 'web', turns: 9 }] });
+    expect(readRunFight(run.fight)).not.toHaveProperty('dropped');
     expect({ ...read(), bestiary: null }).toEqual({ ...battle, bestiary: null });
+
+    battle.dropped = [
+      { who: biter.id, name: 'Greatsword', at: 4 },
+      { who: biter.id, name: 'Dagger', at: 4, own: true },
+    ];
+    keepBattle(run, battle, fight);
+    expect(readRunFight(run.fight)?.dropped).toEqual(battle.dropped);
+    expect(read().dropped).toEqual(battle.dropped);
+  });
+
+  it('has one who readied a spell in place of another have it still as it is read back', () => {
+    const hero = piece('僧侶', 3, 4);
+    const run = runOf([hero], []);
+    const casting: SpellsAction = {
+      kind: 'spells',
+      name: 'Spellcasting',
+      text: '',
+      dc: 13,
+      bonus: 5,
+      slots: { 3: 1 },
+      spells: [{ spell: 'bless', slot: 1 }],
+      readies: { cures: ['remove-curse'], spares: ['bless'] },
+    };
+    const read = () => castOf(run, everybody(), ground.grid, { ...rules, creatureOf })[0].fighter;
+    const creatureOf = () => dummy({ actions: [casting] });
+    const readied = [{ spell: { spell: 'remove-curse', slot: 3 }, instead: { spell: 'bless', slot: 1 } }];
+    const spells = () => read().creature.actions?.map((one) => (one.kind === 'spells' ? one.spells : []));
+    expect(spells()).toEqual([[{ spell: 'bless', slot: 1 }]]);
+
+    const fighter = { ...read(), readied };
+    keepFighters(run, [fighter]);
+
+    expect(read().readied).toEqual(readied);
+    expect(spells()).toEqual([[{ spell: 'remove-curse', slot: 3 }]]);
+  });
+
+  it('has what one wrote into its book, whose names it holds and what it may choose anew still be so as it is read back', () => {
+    const hero = piece('魔術師', 3, 4);
+    const run = runOf([hero], []);
+    const casting: SpellsAction = {
+      kind: 'spells',
+      name: 'Spellcasting',
+      text: '',
+      dc: 13,
+      bonus: 5,
+      slots: { 1: 2 },
+      spells: [{ spell: 'sleep', slot: 1 }],
+      inscribes: { of: 'wizard', top: 1, holds: ['sleep'] },
+    };
+    const alarm = { id: 'alarm', name: 'Alarm', level: 1, ritual: true } as Spell;
+    const shelf = { ...rules, creatureOf: () => dummy({ actions: [casting] }), spellOf: () => alarm };
+    const read = () => castOf(run, everybody(), ground.grid, shelf)[0].fighter;
+    const kept = { scribed: ['alarm'], named: ['a', 'b'], afresh: { after: 'longRest' as const, picks: { one: 'x' } } };
+    keepFighters(run, [{ ...read(), ...kept }]);
+    expect(read()).toMatchObject(kept);
+    expect(read().creature.actions).toMatchObject([
+      { inscribes: { holds: ['sleep', 'alarm'] }, rituals: { book: ['alarm'] } },
+    ]);
+  });
+
+  it('has what has corroded of what one has still be so as it is read back', () => {
+    const hero = piece('戦士', 3, 4);
+    const run = runOf([hero], []);
+    const read = () => castOf(run, everybody(), ground.grid, rules)[0].fighter;
+    const corroded = { armour: { of: 'plate', less: 2 }, shield: 1, weapons: { Longsword: 5 } } as const;
+    keepFighters(run, [{ ...read(), corroded }]);
+    expect(read().corroded).toEqual(corroded);
+    keepFighters(run, [{ ...read(), corroded: undefined }]);
+    expect(read().corroded).toBeUndefined();
+  });
+
+  it('has what one holds, has left to shoot and may find again still be so as it is read back', () => {
+    const hero = piece('戦士', 3, 4);
+    const run = runOf([hero], []);
+    const read = () => castOf(run, everybody(), ground.grid, rules)[0].fighter;
+    const arms = { grip: ['Dagger'], ready: ['Longbow'], quiver: { arrow: 7 }, strewn: { arrow: 3 } };
+    keepFighters(run, [{ ...read(), ...arms }]);
+    expect(read()).toMatchObject(arms);
   });
 
   it('fills again the spaces the spells left fill as the fight is read, and no others', () => {
@@ -165,6 +296,14 @@ describe('run-board', () => {
     expect(ground.cells.every((one) => one === 0)).toBe(true);
   });
 
+  it('has all the spells of the books at hand, for what casts any there is, and none without books', () => {
+    const run = runOf([piece('戦士', 3, 4)], []);
+    const cast = castOf(run, everybody(), ground.grid, rules);
+    const { spells } = rulesShelf('5.2.1');
+    expect(battleOf(run, cast, ground, { ...rules, spells }, 1).book).toBe(spells);
+    expect(battleOf(run, cast, ground, rules, 1)).not.toHaveProperty('book');
+  });
+
   it('has those who are no part of the fight stand about, and nobody where none is going on', () => {
     const hero = piece('戦士', 3, 4);
     const foe = piece('屍鬼', 7, 4);
@@ -177,6 +316,16 @@ describe('run-board', () => {
     expect(about()).toEqual([other.sceneKey]);
   });
 
+  it('keeps who is up against the ceiling, and how high that is', () => {
+    const one = piece('戦士', 3, 4);
+    const run = runOf([one], []);
+    const read = () => castOf(run, everybody(), ground.grid, rules)[0].fighter;
+    keepFighters(run, [{ ...read(), up: 15, overhead: true }]);
+    expect(read()).toMatchObject({ up: 15, overhead: true });
+    keepFighters(run, [{ ...read(), up: undefined, overhead: undefined }]);
+    expect([read().up, read().overhead]).toEqual([undefined, undefined]);
+  });
+
   it('does not let what a fight does reach what was kept before it is written down', () => {
     const hero = piece('戦士', 3, 4);
     const run = runOf([hero], []);
@@ -186,6 +335,18 @@ describe('run-board', () => {
     fighter.used['Wind'] = 2;
     fighter.effects.length = 0;
     expect(run.fighters).toBe(before);
+  });
+
+  it('reads the uses of Lay on Hands kept before its store was counted in points as five points each', () => {
+    const hero = piece('戦士', 3, 4);
+    const run = runOf([hero], []);
+    const read = () => castOf(run, everybody(), ground.grid, rules)[0].fighter.used;
+    run.fighters = JSON.stringify({ [hero.sceneKey]: { used: { 'Lay on Hands': 2, Wind: 1 } } });
+    expect(read()).toEqual({ 'Lay on Hands pool': 10, Wind: 1 });
+    run.fighters = JSON.stringify({ [hero.sceneKey]: { used: { 'Lay on Hands': 1, 'Lay on Hands pool': 3 } } });
+    expect(read()).toEqual({ 'Lay on Hands pool': 8 });
+    run.fighters = JSON.stringify({ [hero.sceneKey]: { used: { 'Lay on Hands pool': 3 } } });
+    expect(read()).toEqual({ 'Lay on Hands pool': 3 });
   });
 
   it('takes the hand’s word for who is up, who has fallen and who lies on the ground', () => {
@@ -210,6 +371,87 @@ describe('run-board', () => {
     foe.prone = '';
     run.fighters = JSON.stringify({ [foe.sceneKey]: { effects: [{ name: 'trip', from: 'x', condition: 'prone' }] } });
     expect(read()[1].effects).toEqual([]);
+  });
+
+  it('has a foe the damage left lying lie there, and one a hand brought to no hit points dead', () => {
+    const foe = piece('屍鬼', 7, 4);
+    const run = runOf([], [foe]);
+    const read = () => castOf(run, everybody(), ground.grid, rules)[0].fighter;
+    const fallen = { name: 'fallen', from: foe.sceneKey, condition: 'unconscious' };
+    rulesFieldOf(foe, 'hp')!.currentValue = '0';
+    run.fighters = JSON.stringify({ [foe.sceneKey]: { effects: [fallen] } });
+    expect(read()).toMatchObject({ hp: 0, effects: [fallen] });
+    expect(read().dead).toBeUndefined();
+    run.fighters = '';
+    expect(read()).toMatchObject({ hp: 0, dead: true, effects: [] });
+  });
+
+  it('has the foes who carry the plague or have the fever still do so as the fight is read', () => {
+    const [hero, rat, spy] = [piece('戦士', 3, 4), piece('鼠', 7, 4), piece('密偵', 9, 4)];
+    const run = runOf([hero], [rat, spy]);
+    keepAiling(run, { carriers: [rat.sceneKey], feverish: spy.sceneKey });
+    const [me, one, other] = castOf(run, everybody(), ground.grid, rules).map(({ fighter }) => fighter);
+
+    expect([me.carries, one.carries, other.carries]).toEqual([undefined, 'sewer-plague', undefined]);
+    expect(other.effects.map(({ name, sick, condition }) => [name, sick?.id, condition])).toEqual([
+      ['Cackle Fever', 'cackle-fever', undefined],
+      ['Cackle Fever', undefined, 'exhaustion'],
+    ]);
+    const before = run.fighters;
+    keepAiling(run, { carriers: [] });
+    expect(run.fighters).toBe(before);
+  });
+
+  it('goes by whether sicknesses are caught there and minds break by the tables, as the room is set', () => {
+    const run = runOf([piece('戦士', 3, 4)], [piece('鼠', 7, 4)]);
+    const goesBy = (options: string): unknown[] => {
+      run.options = options;
+      const { taints, maddens } = battleOf(run, castOf(run, everybody(), ground.grid, rules), ground, rules, 1);
+      return [taints, maddens];
+    };
+
+    expect(goesBy('')).toEqual([true, undefined]);
+    expect(goesBy('{"ailments":false,"madness":true}')).toEqual([undefined, true]);
+  });
+
+  it('counts the beasts a druid meets unless the room is set otherwise, and keeps those it has met', () => {
+    const run = runOf([piece('森の人', 3, 4)], []);
+    const read = () => castOf(run, everybody(), ground.grid, rules);
+    const counts = (options: string): unknown => {
+      run.options = options;
+      return battleOf(run, read(), ground, rules, 1).meets;
+    };
+    expect([counts(''), counts('{"beastsMet":false}')]).toEqual([true, undefined]);
+
+    const [{ fighter }] = read();
+    keepFighters(run, [{ ...fighter, beastsMet: ['stirge'] }]);
+    expect(read()[0].fighter.beastsMet).toEqual(['stirge']);
+  });
+
+  it('keeps how many heads one has left, and what it was dealt in the turn going on', () => {
+    const foe = piece('屍鬼', 7, 4);
+    const run = runOf([], [foe]);
+    const read = () => castOf(run, everybody(), ground.grid, rules).map(({ fighter }) => fighter);
+    const [fighter] = read();
+    fighter.heads = { of: 'hydra', left: 3, lost: 2, stopped: true };
+    fighter.harmed = { slashing: 12 };
+    keepFighters(run, [fighter]);
+    expect(read()[0]).toMatchObject({
+      heads: { of: 'hydra', left: 3, lost: 2, stopped: true },
+      harmed: { slashing: 12 },
+    });
+  });
+
+  it('has a golem gone berserk still be on nobody’s side when it is read back', () => {
+    const hero = piece('戦士', 3, 4);
+    const foe = piece('屍鬼', 7, 4);
+    const run = runOf([hero], [foe]);
+    const wild = { name: 'Berserk', from: foe.sceneKey, wild: true };
+    run.fighters = JSON.stringify({ [foe.sceneKey]: { effects: [wild] } });
+    const read = () => castOf(run, everybody(), ground.grid, rules).map(({ fighter }) => fighter);
+    expect(read()[1]).toMatchObject({ side: 'wild', home: 'foes' });
+    keepFighters(run, read());
+    expect(read()[1]).toMatchObject({ side: 'wild', home: 'foes' });
   });
 
   it('has one whose will is taken fight for the other side while that lasts, a hero still a hero', () => {
@@ -254,7 +496,8 @@ describe('run-board', () => {
     const [hero, other] = [piece('戦士', 3, 4), piece('盗賊', 4, 4)];
     const run = runOf([hero, other], [piece('屍鬼', 7, 4)]);
     const worn = { [hero.sceneKey]: ['ring-of-protection'] };
-    run.pouch = JSON.stringify({ gold: 12, items: { 'potion-of-healing': 2 }, worn });
+    const goods = { rope: 1, torch: 3 };
+    run.pouch = JSON.stringify({ gold: 12, change: 40, items: { 'potion-of-healing': 2 }, worn, goods });
     const fight = { bands: ['0'], order: [hero.sceneKey], standing: [], who: hero.sceneKey, round: 1, nth: 0 };
     run.fight = JSON.stringify(fight);
     const cast = castOf(run, everybody(), ground.grid, rules);
@@ -264,9 +507,45 @@ describe('run-board', () => {
     const battle = battleOf(run, cast, ground, rules, 1);
     expect(battle.pouch).toEqual({ 'potion-of-healing': 2 });
     battle.pouch!['potion-of-healing'] = 1;
+    expect([battle.purse, battle.goods]).toEqual([12.4, goods]);
+    battle.purse = 7.38;
+    battle.goods = { rope: 1, torch: 2 };
     expect(readRunPouch(run.pouch).items).toEqual({ 'potion-of-healing': 2 });
     keepBattle(run, battle, readRunFight(run.fight)!);
-    expect(readRunPouch(run.pouch)).toEqual({ gold: 12, items: { 'potion-of-healing': 1 }, worn });
+    expect(readRunPouch(run.pouch)).toEqual({
+      gold: 7,
+      change: 38,
+      items: { 'potion-of-healing': 1 },
+      worn,
+      goods: { rope: 1, torch: 2 },
+    });
+  });
+
+  it('takes the party of a run nobody wrote the goods of down for to have what they set out with, till that is written', () => {
+    const [hero, foe] = [piece('戦士', 3, 4), piece('屍鬼', 7, 4)];
+    const run = runOf([hero], [foe]);
+    run.pouch = JSON.stringify({ gold: 12, items: {}, worn: {} });
+    const read = () => battleOf(run, castOf(run, everybody(), ground.grid, rules), ground, rules, 1);
+    const battle = read();
+    expect(battle.goods).toMatchObject({ rope: 1, backpack: 1 });
+    expect(readRunPouch(run.pouch).goods).toBeUndefined();
+    keepCarried(run, { goods: { sack: 1 } });
+    expect(read().goods).toEqual({ sack: 1 });
+  });
+
+  it('has one whose magic is stilled wear nothing but plain things as it is read back', () => {
+    const [hero, other] = [piece('戦士', 3, 4), piece('盗賊', 4, 4)];
+    const run = runOf([hero, other], [piece('屍鬼', 7, 4)]);
+    run.pouch = JSON.stringify({
+      gold: 0,
+      items: {},
+      worn: { [hero.sceneKey]: ['ring-of-protection'], [other.sceneKey]: ['ring-of-protection'] },
+    });
+    run.fighters = JSON.stringify({ [hero.sceneKey]: { stilled: true } });
+    const [first, second] = castOf(run, everybody(), ground.grid, rules).map(({ fighter }) => fighter);
+    const bare = dummy({}).ac;
+    expect([first.stilled, first.creature.ac, second.creature.ac]).toEqual([true, bare, bare + 1]);
+    expect(first.creature.enchanted?.ac).toBe(bare + 1);
   });
 
   it('finds the cell a piece is nearest to', () => {

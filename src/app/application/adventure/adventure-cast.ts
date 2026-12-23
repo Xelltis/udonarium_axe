@@ -5,7 +5,7 @@ import type { RulesWords } from '@axe/application/adventure/rules-words';
 import type { TranslateFn } from '@axe/application/i18n/translate.token';
 import { BUNDLED_PIECE_MODELS } from '@axe/core/storage/bundled-models';
 import type { ImageStorage } from '@axe/core/storage/image-storage';
-import { seedOf } from '@axe/core/util/seeded-random';
+import { seededRandom, seedOf } from '@axe/core/util/seeded-random';
 import type { PlannedBand } from '@axe/domain/adventure/adventure-bands';
 import { settleOwnSheet } from '@axe/domain/adventure/own-hero';
 import { type RulesKey, writeRulesKey } from '@axe/domain/adventure/rules-key';
@@ -13,9 +13,9 @@ import type { ReadyHero } from '@axe/domain/adventure/run-began';
 import type { FoeLook } from '@axe/domain/adventure/run-records';
 import type { GameCharacter } from '@axe/domain/character/game-character';
 import { fileUntaggedImage } from '@axe/domain/media/image-tagging';
-import type { AdventurerRole } from '@axe/domain/rules5e/adventurers';
+import { inVariant, variantDrawn } from '@axe/domain/rules5e/monster-variants';
 import type { Creature } from '@axe/domain/rules5e/rules-data';
-import { applyLightPreset, LightPreset, VisionType } from '@axe/domain/tabletop/vision-types';
+import { VisionType } from '@axe/domain/tabletop/vision-types';
 
 /** What the pieces of an adventure are made with. */
 export interface CastTools {
@@ -30,11 +30,8 @@ export interface CastTools {
 /** How far one of the party makes out the ground about it with no light to see by, in cells, at the least. */
 const HERO_SIGHT_CELLS = 1;
 
-/** Who of the party carries the light: one with a hand free for it, who stands by the others. */
-const LIGHT_BEARER: AdventurerRole = 'cleric';
-
 /**
- * Makes the party by the rules, each with eyes to open the map by, and a light for those who carry one.
+ * Makes the party by the rules, each with eyes to open the map by.
  * Where more than one goes by the name of their role, they are numbered, so that a line of chat names one
  * of them and no other.
  */
@@ -60,25 +57,19 @@ export function bringHero(piece: GameCharacter, party: string, { shelf, t }: Cas
   piece.visionRange = Math.max(Number(piece.visionRange) || 0, HERO_SIGHT_CELLS);
 }
 
-/** Has the last of a party carry a torch, where none of them has a light. */
-export function lightTheWay(party: readonly GameCharacter[]): void {
-  if (party.length > 0 && !party.some(({ lightEnabled }) => lightEnabled)) giveTorch(party[party.length - 1]);
-}
-
-function giveTorch(piece: GameCharacter): void {
-  applyLightPreset(piece, LightPreset.TORCH);
-  piece.lightEnabled = true;
-}
-
-function makeHero({ role, level, name }: ReadyHero, number: number, party: string, tools: CastTools): GameCharacter {
-  const seed = (seedOf(`${party}/${role}/${number}`) >>> 0).toString(36);
-  const key: RulesKey = { edition: tools.shelf.edition, role, level, seed };
+function makeHero(
+  { role, level, name, seed: drawn, picks }: ReadyHero,
+  number: number,
+  party: string,
+  tools: CastTools
+): GameCharacter {
+  const seed = drawn ?? (seedOf(`${party}/${role}/${number}`) >>> 0).toString(36);
+  const key: RulesKey = { edition: tools.shelf.edition, role, level, seed, ...(picks ? { picks } : {}) };
   const creature = tools.shelf.creatureOf(key)!;
   const called = tools.words.creature(creature);
   const hero = make(creature, key, name?.trim() || (number > 0 ? `${called} ${number}` : called), tools);
   hero.partyIdentifier = party;
   hero.visionRange = HERO_SIGHT_CELLS;
-  if (role === LIGHT_BEARER) giveTorch(hero);
   return hero;
 }
 
@@ -87,6 +78,7 @@ function makeHero({ role, level, name }: ReadyHero, number: number, party: strin
  * the whole floor, so that a line of chat names one of them and no other: on from those there before, where
  * some come later, whose kinds are told one by one.
  *
+ * What its book leaves the game master to settle of a creature is settled by a draw (see `inVariant`).
  * Nobody is told of them until they are met: they are in no list of pieces and take no turns, and their
  * eyes open nobody's map.
  */
@@ -101,12 +93,15 @@ export function makeFoes(
   const told = countsOf(before);
   const many = countsOf([...before, ...bands.flatMap(({ foes }) => foes.map(({ creature }) => creature.id))]);
   return bands.map(({ foes }) =>
-    foes.map(({ creature, at }) => {
-      const number = (told.get(creature.id) ?? 0) + 1;
-      told.set(creature.id, number);
+    foes.map(({ creature: asWritten, at }) => {
+      const number = (told.get(asWritten.id) ?? 0) + 1;
+      told.set(asWritten.id, number);
+      const drawn = seededRandom(seedOf(`${party}/${asWritten.id}/${number}`))();
+      const settled = variantDrawn(asWritten, drawn, tools.shelf.edition);
+      const creature = inVariant(asWritten, settled, tools.shelf.spells);
       const called = tools.words.creature(creature);
       const name = many.get(creature.id)! > 1 ? `${called} ${number}` : called;
-      const key = { edition: tools.shelf.edition, monster: creature.id };
+      const key = keyOf(creature, tools);
       const foe = make(creature, key, name, tools, foeLookOf(creature, tools.foeLook ?? 'pictures'));
       foe.isNpc = true;
       foe.hideInventory = true;
@@ -139,7 +134,7 @@ export function makeCalled(
   { name, at, columns, cellPx, party, isFoe }: CalledAsked,
   tools: CastTools
 ): GameCharacter {
-  const key = { edition: tools.shelf.edition, monster: creature.id };
+  const key = keyOf(creature, tools);
   const look = isFoe ? foeLookOf(creature, tools.foeLook ?? 'pictures') : lookOf(creature);
   const piece = make(creature, key, name, tools, look);
   piece.partyIdentifier = party;
@@ -151,6 +146,11 @@ export function makeCalled(
     piece.visionRange = HERO_SIGHT_CELLS;
   }
   return piece;
+}
+
+/** What a piece of a monster is by the rules, and of which of the kinds of it. */
+function keyOf({ id: monster, variant }: Creature, { shelf: { edition } }: CastTools): RulesKey {
+  return { edition, monster, ...(variant === undefined ? {} : { variant }) };
 }
 
 function make(

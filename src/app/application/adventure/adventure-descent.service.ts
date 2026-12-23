@@ -2,8 +2,10 @@ import { inject, Injectable } from '@angular/core';
 import { type AdventureBoard, AdventureBoardService } from '@axe/application/adventure/adventure-board.service';
 import { AdventureCalledService } from '@axe/application/adventure/adventure-called.service';
 import { AdventureFloorService } from '@axe/application/adventure/adventure-floor.service';
+import { AdventureLampsService } from '@axe/application/adventure/adventure-lamps.service';
 import { AdventureRunService } from '@axe/application/adventure/adventure-run.service';
 import { AdventureSeatService } from '@axe/application/adventure/adventure-seat.service';
+import { AdventureSoulsService } from '@axe/application/adventure/adventure-souls.service';
 import { AdventureTallyService } from '@axe/application/adventure/adventure-tally.service';
 import { ChatMessageService } from '@axe/application/chat/chat-message.service';
 import { encodeI18nMessage } from '@axe/application/i18n/i18n-message';
@@ -14,17 +16,23 @@ import { ObjectStore } from '@axe/core/sync/object-store';
 import { delay } from '@axe/core/util/delay';
 import { zoneOfFloor } from '@axe/domain/adventure/adventure-zone';
 import { DungeonRun } from '@axe/domain/adventure/dungeon-run';
+import { keepStanding } from '@axe/domain/adventure/run-board';
 import {
   readFightersKept,
   readMarks,
   readRunBands,
   readRunFight,
   readRunOptions,
+  readRunStanding,
+  type RunBand,
 } from '@axe/domain/adventure/run-records';
 import { isPartyAtStairs, stairsOf } from '@axe/domain/adventure/run-things';
+import { GRAVEYARD_LOCATION } from '@axe/domain/character/character-control';
 import { GameCharacter } from '@axe/domain/character/game-character';
 import type { PeerCursor } from '@axe/domain/peer/peer-cursor';
-import { isUp } from '@axe/domain/rules5e/battle';
+import { isItsOwn } from '@axe/domain/rules5e/battle';
+import { withoutAnchor } from '@axe/domain/rules5e/climbing-gear';
+import { goneAlong } from '@axe/domain/rules5e/lasting-areas';
 import { asRulesEdition } from '@axe/domain/rules5e/rules-data';
 import { SCENE_FADE } from '@axe/domain/scene/board-scene-parts';
 import { piecesByKey } from '@axe/domain/scene/scene-cast';
@@ -40,7 +48,9 @@ export class AdventureDescentService {
   private readonly called = inject(AdventureCalledService);
   private readonly chat = inject(ChatMessageService);
   private readonly floors = inject(AdventureFloorService);
+  private readonly lamps = inject(AdventureLampsService);
   private readonly seat = inject(AdventureSeatService);
+  private readonly souls = inject(AdventureSoulsService);
   private readonly store = inject(ObjectStore);
   private readonly tallies = inject(AdventureTallyService);
 
@@ -54,14 +64,14 @@ export class AdventureDescentService {
   mayAsk(board: AdventureBoard, seat: PeerCursor): boolean {
     if (this.adventure.mayLead(seat)) return true;
     const isTheirs = board.cast.some(
-      (one) => !one.band && !one.ally && isUp(one.fighter) && this.adventure.mayPlay(one.piece, seat)
+      (one) => !one.band && !one.ally && isItsOwn(one.fighter) && this.adventure.mayPlay(one.piece, seat)
     );
     return isTheirs && this.isGathered(board);
   }
 
   /** Whether everybody of the party on their feet stands by the stairs. */
   isGathered({ cast, battle, run }: AdventureBoard): boolean {
-    const party = cast.flatMap(({ band, ally, fighter }) => (!band && !ally && isUp(fighter) ? [fighter] : []));
+    const party = cast.flatMap(({ band, ally, fighter }) => (!band && !ally && isItsOwn(fighter) ? [fighter] : []));
     return isPartyAtStairs(battle.ground, run.things, party);
   }
 
@@ -95,10 +105,12 @@ export class AdventureDescentService {
       const left = run.table;
       GameObject.unwatched(() =>
         GameObject.batch(() => {
-          this.leave(run);
+          const along = this.souls.takenAlong(run);
+          this.leave(run, along);
           run.zone = zoneOfFloor(floor).id;
           run.floor = floor;
           this.floors.settle(run, built, this.partyOf(run), tools, this.called.alliesOf(run));
+          this.souls.settle(run, along);
         })
       );
       this.floors.enter(run);
@@ -117,19 +129,32 @@ export class AdventureDescentService {
   private mayGo(run: DungeonRun): boolean {
     if (DungeonRun.current() !== run || run.isLost || !this.seat.runs() || readRunFight(run.fight)) return false;
     const board = stairsOf(run.things) && this.boards.read(run);
-    return !!board && board.cast.some(({ band, ally, fighter }) => !band && !ally && isUp(fighter));
+    return !!board && board.cast.some(({ band, ally, fighter }) => !band && !ally && isItsOwn(fighter));
   }
 
-  /** Counts in what was done on the floor, and takes its foes away with all that was kept of them. */
-  private leave(run: DungeonRun): void {
+  /**
+   * Counts in what was done on the floor, and takes its foes away with all that was kept of them, how worn what stands
+   * there is, and what spells have left there but for what goes about with somebody, and the foes in a container taken
+   * along. Nobody goes on anchored to anything there.
+   */
+  private leave(run: DungeonRun, along: readonly RunBand[]): void {
     this.tallies.leaveFloor(run);
     const named = piecesByKey(this.store.getObjects<GameCharacter>(GameCharacter));
-    for (const { pieces } of readRunBands(run.bands)) for (const mark of pieces) named.get(mark)?.destroy();
+    const taken = along.flatMap(({ pieces }) => pieces);
+    const foes = readRunBands(run.bands).flatMap(({ pieces }) => pieces);
+    for (const mark of foes) if (!taken.includes(mark)) named.get(mark)?.destroy();
+    const lost = readMarks(run.allies).filter((mark) => named.get(mark)?.location.name === GRAVEYARD_LOCATION);
+    for (const mark of lost) named.get(mark)?.destroy();
+    if (lost.length > 0) run.allies = JSON.stringify(readMarks(run.allies).filter((mark) => !lost.includes(mark)));
     const kept = readFightersKept(run.fighters);
-    const heroes = [...readMarks(run.heroes), ...readMarks(run.allies)];
-    run.fighters = JSON.stringify(
-      Object.fromEntries(heroes.flatMap((mark) => (kept[mark] ? [[mark, kept[mark]]] : [])))
-    );
+    const heroes = [...readMarks(run.heroes), ...readMarks(run.allies), ...taken];
+    const going = heroes.flatMap((mark) => {
+      const was = kept[mark];
+      return was ? [[mark, was.effects ? { ...was, effects: withoutAnchor(was.effects) } : was]] : [];
+    });
+    run.fighters = JSON.stringify(Object.fromEntries(going));
+    keepStanding(run, goneAlong(readRunStanding(run.standing)));
+    this.lamps.leave(run);
   }
 
   /** Those of the party who stand on the table, or lie there. */

@@ -264,6 +264,29 @@ describe('AdventureStageService', () => {
     expect(hpOf(floor, 'G')).toBe(0);
   });
 
+  it('has one frozen to a statue stand there blue with ice, and go off the table as it thaws', async () => {
+    const { floor, board } = await laid('instant', 'aG....');
+    const [piece, hero] = ['G', 'a'].map((letter) => floor.piece(letter));
+    piece.pictureEffects = 'motion:sway';
+    const foe = fighterOf(board, idOf(floor, 'G'));
+    Object.assign(foe, { hp: 0, dead: true, statue: 600 });
+    stage.showAtOnce(board, [
+      { is: 'dead', who: foe.id },
+      { is: 'freezes', who: foe.id },
+    ]);
+    stage.fall(board, board.cast[1]);
+    expect([piece.location.name, piece.pictureEffects]).toEqual(['table', 'color:tint/blue motion:sway']);
+    expect(said.at(-1)).toContain('氷の像');
+    delete foe.statue;
+    stage.showAtOnce(board, [{ is: 'thaws', who: foe.id }]);
+    expect([piece.location.name, piece.pictureEffects]).toEqual(['graveyard', 'motion:sway']);
+    stage.showAtOnce(board, [
+      { is: 'freezes', who: idOf(floor, 'a') },
+      { is: 'thaws', who: idOf(floor, 'a') },
+    ]);
+    expect([hero.location.name, hero.pictureEffects]).toEqual(['table', '']);
+  });
+
   it('leaves alone a fallen foe that was taken away while it went down', async () => {
     const { floor, board } = await laid('quick', 'aG....');
     const piece = floor.piece('G');
@@ -318,6 +341,34 @@ describe('AdventureStageService', () => {
     void walkOf(unseen.board, unseen.floor, [4, 5, 6]);
     await vi.advanceTimersByTimeAsync(0);
     expect(placed).toEqual([6]);
+  });
+
+  it('has a piece float up and down along the way it flies, and stay as high up as it comes to be', async () => {
+    const { floor, board } = await laid('plain', 'a..G...');
+    const who = idOf(floor, 'G');
+    const { piece } = board.cast[1];
+    const [way, ups] = [
+      [3, 3, 4, 5],
+      [0, 5, 10, 5],
+    ];
+    Object.assign(fighterOf(board, who), { at: 5, up: 5 });
+    const shown = stage.show(board, [
+      { is: 'walk', who, way, ups, feet: 15, how: 'fly' },
+      { is: 'rise', who, up: 5 },
+    ]);
+    const seen: [number[], number][] = [];
+    for (let step = 1; step < way.length; step++) {
+      await vi.advanceTimersByTimeAsync(step === 1 ? 0 : TEMPOS.plain!.step);
+      seen.push([floor.standing(piece), piece.altitude]);
+    }
+    expect(seen).toEqual([
+      [[3, 0], 1],
+      [[4, 0], 2],
+      [[5, 0], 1],
+    ]);
+    await vi.runAllTimersAsync();
+    await shown;
+    expect(piece.altitude).toBe(1);
   });
 
   it('says and shows nothing of what foes do among themselves out of sight, and waits for none of it', async () => {
@@ -414,6 +465,58 @@ describe('AdventureStageService', () => {
     ]);
     await vi.advanceTimersByTimeAsync(TEMPOS.plain!.aim + 10);
     expect(casts).toEqual([{ preset: 'EffectPreset_burst_2', at: ['225,25'], by: 'a' }]);
+  });
+
+  it('sets a burst off at every one of the places a spell is put at', async () => {
+    const { floor, board } = await laid('plain', 'a...G..');
+    void stage.show(board, [
+      {
+        is: 'use',
+        who: idOf(floor, 'a'),
+        name: 'Meteor Swarm',
+        as: 'action',
+        targets: [idOf(floor, 'G')],
+        area: { shape: 'sphere', size: 40 },
+        aim: 1,
+        points: [1, 4, 6],
+        types: ['fire', 'bludgeoning'],
+      },
+    ]);
+    await vi.advanceTimersByTimeAsync(TEMPOS.plain!.aim + 10);
+    expect(casts.map(({ at }) => at)).toEqual([['75,25'], ['225,25'], ['325,25']]);
+    expect(new Set(casts.map(({ preset }) => preset))).toEqual(new Set(['EffectPreset_burst_2']));
+  });
+
+  it('has a blow at a thing land on whom it holds or whose it is, and one at a wall on the ground that stands on', async () => {
+    const { floor, board } = await laid('plain', 'abG...');
+    const { grid } = board;
+    const cells = [grid.cols * 0 + 4, 5];
+    board.battle.standing.push({
+      spell: 'wall-of-ice',
+      from: idOf(floor, 'G'),
+      level: 6,
+      dc: 15,
+      bonus: 7,
+      plus: 4,
+      turns: 10,
+      wall: { key: 1, cells, form: 'straight', high: 10, sections: [{ cells, hp: 0 }] },
+    });
+    const at = (target: string): Beat => ({
+      ...(blowOf(floor, board, 5)[0] as Extract<Beat, { is: 'attack' }>),
+      target,
+    });
+    const seen = async (target: string) => {
+      casts.length = 0;
+      aims.length = 0;
+      const shown = stage.show(board, [at(target)]);
+      await vi.runAllTimersAsync();
+      await shown;
+      return [casts.map((one) => one.at), aims.map((one) => one.at)];
+    };
+    const [b, g] = ['b', 'G'].map((letter) => floor.piece(letter));
+    expect(await seen(`tie:${b.sceneKey}|${g.sceneKey}|Web`)).toEqual([[[b.name]], [[b.identifier]]]);
+    expect(await seen(`had:${g.sceneKey}|Tendril|1`)).toEqual([[[g.name]], [[g.identifier]]]);
+    expect(await seen('wall:wall-of-ice:1:0')).toEqual([[['275,25']], []]);
   });
 
   it('sets a trap off over the ground it strikes or at whoever it is, and writes the harm as it lands', async () => {

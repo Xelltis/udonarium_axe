@@ -1,15 +1,19 @@
 import { inject, Injectable } from '@angular/core';
 import type { AdventureBoard } from '@axe/application/adventure/adventure-board.service';
+import { AdventureDreadService } from '@axe/application/adventure/adventure-dread.service';
 import { AdventureFightService } from '@axe/application/adventure/adventure-fight.service';
 import { AdventureStageService } from '@axe/application/adventure/adventure-stage.service';
 import { encodeI18nMessage } from '@axe/application/i18n/i18n-message';
 import { callPieceWord } from '@axe/core/event/domain-events';
-import { GameObject } from '@axe/core/sync/game-object';
 import { seededRandom, seedOf } from '@axe/core/util/seeded-random';
-import { keepFighters, type RunCast } from '@axe/domain/adventure/run-board';
+import { adventureZoneOf } from '@axe/domain/adventure/adventure-zone';
+import type { DungeonRun } from '@axe/domain/adventure/dungeon-run';
+import { isHauntedZone } from '@axe/domain/adventure/run-ailments';
+import type { RunCast } from '@axe/domain/adventure/run-board';
+import { readRunOptions } from '@axe/domain/adventure/run-records';
 import { isBy, type RunThing, type WonderKind } from '@axe/domain/adventure/run-things';
 import type { Beat } from '@axe/domain/rules5e/battle';
-import { drinkOfSpring, isInNeedOfWater, prayAtShrine } from '@axe/domain/rules5e/wonders';
+import { drinkOfSpring, isInNeedOfWater, prayAtShrine, touchShrine } from '@axe/domain/rules5e/wonders';
 
 /** How near a spring, in cells, the rest of a party have to be to drink of it too. */
 const ABOUT_A_SPRING = 3;
@@ -20,12 +24,14 @@ const ABOUT_A_SPRING = 3;
  */
 @Injectable({ providedIn: 'root' })
 export class AdventureWonderService {
+  private readonly dreads = inject(AdventureDreadService);
   private readonly fights = inject(AdventureFightService);
   private readonly stage = inject(AdventureStageService);
 
   /**
    * Has one of the party drink of a spring, with all of them about it who are in need of it, or pray at a shrine,
-   * and answers whether that has used it up: a spring nobody is in need of is left as it is.
+   * and answers whether that has used it up: a spring nobody is in need of is left as it is. What terrifies them or
+   * frays their minds there comes with it (see `AdventureDreadService`), and in place of what a shrine answers.
    */
   touch(board: AdventureBoard, one: RunCast, thing: RunThing & { readonly kind: WonderKind }): boolean {
     const { run, battle, cast } = board;
@@ -37,17 +43,22 @@ export class AdventureWonderService {
     }
     const { draw } = this.fights;
     const pick = seededRandom(seedOf(`${Number(run.seed) || 0}/${run.floor}/${thing.id}/omen`));
-    const beats: Beat[] =
-      thing.kind === 'holyFountain'
-        ? drinkOfSpring(battle, one.fighter, drinkers, run.floor, draw)
-        : prayAtShrine(battle, one.fighter, pick, draw);
-    GameObject.unwatched(() =>
-      GameObject.batch(() => {
-        keepFighters(run, party);
-        this.stage.showAtOnce(board, beats);
-      })
-    );
+    const isSpring = thing.kind === 'holyFountain';
+    const touched = isSpring ? cast.filter(({ fighter }) => drinkers.includes(fighter)) : [one];
+    const isDread = this.dreads.waitingIn(board, thing) !== null;
+    const beats: Beat[] = isSpring
+      ? drinkOfSpring(battle, one.fighter, drinkers, run.floor, draw, { foul: thing.foul })
+      : isDread
+        ? touchShrine(one.fighter)
+        : prayAtShrine(battle, one.fighter, pick, draw, { haunted: this.isHaunted(run) });
+    this.stage.showAtOnce(board, beats);
+    this.dreads.comeOut(board, thing, touched);
     return true;
+  }
+
+  /** Whether demons without a body wait where the party is, in an adventure that has those. */
+  private isHaunted({ zone, options }: DungeonRun): boolean {
+    return readRunOptions(options).ailments && isHauntedZone(adventureZoneOf(zone).id);
   }
 }
 

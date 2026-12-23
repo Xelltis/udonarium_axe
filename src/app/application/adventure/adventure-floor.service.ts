@@ -23,10 +23,19 @@ import { planBands } from '@axe/domain/adventure/adventure-bands';
 import { type AdventureZoneId, adventureZoneOf, LAST_FLOOR } from '@axe/domain/adventure/adventure-zone';
 import type { DungeonRun } from '@axe/domain/adventure/dungeon-run';
 import { musterParty } from '@axe/domain/adventure/muster';
-import { creatureOfPiece, keepSnares } from '@axe/domain/adventure/run-board';
+import { ailingOf, isFoulZone } from '@axe/domain/adventure/run-ailments';
+import {
+  creatureOfPiece,
+  keepAiling,
+  keepLairs,
+  keepResting,
+  keepSnares,
+  keepWorn,
+} from '@axe/domain/adventure/run-board';
 import { readRunGrade, readRunOptions, type RunBand, type RunOptions } from '@axe/domain/adventure/run-records';
+import { comesRiding, seatAnew } from '@axe/domain/adventure/run-riding';
 import { foesOf } from '@axe/domain/adventure/run-sides';
-import { kegsOfLayout, levelOf, placeSnares } from '@axe/domain/adventure/run-snares';
+import { kegsOfLayout, levelOf, placeFilth, placeSnares } from '@axe/domain/adventure/run-snares';
 import { blockOf, type RunThing, thingsOfLayout } from '@axe/domain/adventure/run-things';
 import { groundOfTable } from '@axe/domain/adventure/table-ground';
 import { GameCharacter } from '@axe/domain/character/game-character';
@@ -34,6 +43,7 @@ import { footprintOf } from '@axe/domain/rules5e/battle-ground';
 import type { RulesEdition } from '@axe/domain/rules5e/rules-data';
 import { markForScenes } from '@axe/domain/scene/scene-cast';
 import type { DungeonLayout } from '@axe/domain/tabletop/dungeon/dungeon-layout';
+import { roomCells } from '@axe/domain/tabletop/dungeon/dungeon-layout';
 import { cellColRow, cellGridOf } from '@axe/domain/tabletop/fog/cell-grid';
 import type { GameTable } from '@axe/domain/tabletop/game-table';
 import { TableMoveCost } from '@axe/domain/tabletop/table-move-cost';
@@ -134,7 +144,8 @@ export class AdventureFloorService {
     const slow = table.children.filter((child): child is TableMoveCost => child instanceof TableMoveCost);
     const grid = cellGridOf(table.width, table.height, DUNGEON_GRID_SIZE, table.gridType);
     const ground = groundOfTable(grid, terrains, slow, triggersOn(table));
-    const coming = [...heroes, ...allies];
+    const all = [...heroes, ...allies];
+    const coming = all.filter((one) => !comesRiding(one, all));
     const spans = coming.map(({ size }) => Math.max(1, Math.round(size) || 1));
     const stands = musterParty(layout, ground, layout.mouth ?? layout.entrance, spans);
     coming.forEach((hero, index) => {
@@ -142,6 +153,7 @@ export class AdventureFloorService {
       hero.location = { name: 'table', x: col * DUNGEON_GRID_SIZE, y: row * DUNGEON_GRID_SIZE };
       hero.posZ = 0;
     });
+    seatAnew(all, DUNGEON_GRID_SIZE);
 
     const start = stands.flatMap((at, index) => footprintOf(grid, { at, span: spans[index] }));
     const levels = heroes.map((hero) => creatureOfPiece(hero, tools.shelf)?.cr ?? 1);
@@ -168,20 +180,49 @@ export class AdventureFloorService {
         roused: false,
       }))
     );
+    keepResting(
+      run,
+      planned.flatMap((band, index) => band.foes.map((foe, nth) => ({ ...foe, mark: foes[index][nth].sceneKey })))
+    );
+
+    keepLairs(
+      run,
+      planned.flatMap(({ room, boss, foes: set }, index) => {
+        const cells = boss ? roomCells(layout, layout.rooms[room]) : [];
+        return set.map(({ creature }, nth) => ({ creature, mark: foes[index][nth].sceneKey, cells }));
+      })
+    );
 
     const level = levelOf(levels);
+    const { traps: count, dreads } = readRunOptions(run.options);
     const snares = placeSnares({
       layout,
       ground,
-      count: readRunOptions(run.options).traps,
+      count,
+      dreads,
       level,
+      grade: readRunGrade(run.grade),
       edition: tools.shelf.edition,
       start,
       draw: seededRandom(seedOf(`${run.seed}/${run.floor}/snares`)),
     });
-    keepSnares(run, [...snares, ...kegsOfLayout(layout, level)]);
+    const { ailments } = readRunOptions(run.options);
+    const drawAiling = seededRandom(seedOf(`${run.seed}/${run.floor}/ailments`));
+    const isFoul = ailments && isFoulZone(zone.id);
+    const filth = isFoul ? placeFilth({ layout, ground, start, draw: drawAiling }, snares) : [];
+    keepSnares(run, [...snares, ...kegsOfLayout(layout, level), ...filth]);
+    keepWorn(run);
 
-    const things = thingsOfLayout(layout);
+    const laid = thingsOfLayout(layout);
+    const bands = planned.map(({ foes: set }, index) =>
+      set.map(({ creature }, nth) => ({ creature, mark: foes[index][nth].sceneKey }))
+    );
+    const { edition } = tools.shelf;
+    const ailing = ailments
+      ? ailingOf({ zone: zone.id, edition, bands, things: laid, draw: drawAiling })
+      : { carriers: [], foul: [] };
+    keepAiling(run, ailing);
+    const things = laid.map((thing) => (ailing.foul.includes(thing.id) ? { ...thing, foul: true as const } : thing));
     const isLeftOut = ({ kind }: RunThing): boolean => kind === 'stairs' && run.floor >= LAST_FLOOR;
     for (const thing of things.filter(isLeftOut)) blockOf(terrains, thing, DUNGEON_GRID_SIZE)?.destroy();
     run.things = JSON.stringify(things.filter((thing) => !isLeftOut(thing)));

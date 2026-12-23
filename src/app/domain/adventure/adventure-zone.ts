@@ -1,3 +1,5 @@
+import type { Land } from '@axe/domain/rules5e/battle-ground';
+import type { Clime } from '@axe/domain/rules5e/climate';
 import type { CreatureType } from '@axe/domain/rules5e/creature-types';
 import type { DungeonAtmosphereId } from '@axe/domain/tabletop/dungeon/dungeon-atmosphere';
 
@@ -13,6 +15,10 @@ export interface AdventureZone {
   readonly atmosphere: DungeonAtmosphereId;
   /** The colour of what lies over the ground nobody has been to. */
   readonly fog: string;
+  /** The kind of land it is, where some creatures blend into it. */
+  readonly land?: Land;
+  /** What it is like for whoever is not at home in it, where it is any harder on them than others are. */
+  readonly clime?: Clime;
   /** The kinds of creature met in it. */
   readonly types: readonly CreatureType[];
   /**
@@ -76,6 +82,8 @@ const ZONES: readonly AdventureZone[] = [
     id: 'caverns',
     floors: [9, 12],
     atmosphere: 'lavaMine',
+    land: 'rocky',
+    clime: { heat: true },
     fog: '#0d0604',
     types: [],
     also: [

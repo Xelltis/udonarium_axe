@@ -1,6 +1,7 @@
 import { inject, Injectable } from '@angular/core';
+import { AdventureBoardService } from '@axe/application/adventure/adventure-board.service';
 import { AdventureCalledService } from '@axe/application/adventure/adventure-called.service';
-import { bringHero, type CastTools, lightTheWay, makeHeroes } from '@axe/application/adventure/adventure-cast';
+import { bringHero, type CastTools, makeHeroes } from '@axe/application/adventure/adventure-cast';
 import { AdventureFightService } from '@axe/application/adventure/adventure-fight.service';
 import {
   AdventureFloorService,
@@ -10,7 +11,7 @@ import {
 import { AdventureSeatService } from '@axe/application/adventure/adventure-seat.service';
 import { growSheet, takeOrderItemAway } from '@axe/application/adventure/adventure-sheet';
 import { AdventureTallyService } from '@axe/application/adventure/adventure-tally.service';
-import { undressFighter } from '@axe/application/adventure/battle-dress';
+import { dressFighter, undressFighter } from '@axe/application/adventure/battle-dress';
 import { TRANSLATE_FN } from '@axe/application/i18n/translate.token';
 import { emitSelectGameTable } from '@axe/core/event/domain-events';
 import { GameObject } from '@axe/core/sync/game-object';
@@ -19,11 +20,20 @@ import type { AdventureZoneId } from '@axe/domain/adventure/adventure-zone';
 import { bringThingsBack, putThingsAway } from '@axe/domain/adventure/away-things';
 import { type BroughtPiece, giveBackPiece, readBrought, takeDownPiece } from '@axe/domain/adventure/brought';
 import { DungeonRun } from '@axe/domain/adventure/dungeon-run';
+import { goldSetOutWith, goodsSetOutWith } from '@axe/domain/adventure/goods-at-first';
 import { rulesFieldOf } from '@axe/domain/adventure/rules-fields';
 import { readRulesKey } from '@axe/domain/adventure/rules-key';
 import { readRunBegan, type ReadyHero, type RunBegan } from '@axe/domain/adventure/run-began';
-import { keepPouch } from '@axe/domain/adventure/run-board';
-import { readRunPouch } from '@axe/domain/adventure/run-pouch';
+import {
+  keepCamp,
+  keepCarried,
+  keepFighters,
+  keepPouch,
+  keepRested,
+  keepStands,
+} from '@axe/domain/adventure/run-board';
+import { readRunCamp } from '@axe/domain/adventure/run-camp';
+import { readRunPouch, type RunPouch } from '@axe/domain/adventure/run-pouch';
 import {
   readMarks,
   readRoomBefore,
@@ -45,6 +55,9 @@ import { PeerCursor } from '@axe/domain/peer/peer-cursor';
 import { PeerRole } from '@axe/domain/peer/peer-role';
 import { xpAtLevel } from '@axe/domain/rules5e/adventurers';
 import type { EncounterGrade } from '@axe/domain/rules5e/encounter-grades';
+import { FRESH_LARDER } from '@axe/domain/rules5e/fare';
+import { setOutLit } from '@axe/domain/rules5e/lamp-deeds';
+import { NO_LIGHTS } from '@axe/domain/rules5e/lamps';
 import { withGear } from '@axe/domain/rules5e/magic-items';
 import { asRulesEdition, type RulesEdition } from '@axe/domain/rules5e/rules-data';
 import { markForScenes, piecesByKey } from '@axe/domain/scene/scene-cast';
@@ -72,6 +85,7 @@ export interface RunWish {
  */
 @Injectable({ providedIn: 'root' })
 export class AdventureBeginService {
+  private readonly boards = inject(AdventureBoardService);
   private readonly called = inject(AdventureCalledService);
   private readonly floors = inject(AdventureFloorService);
   private readonly fights = inject(AdventureFightService);
@@ -88,6 +102,7 @@ export class AdventureBeginService {
   async begin(wish: RunWish, onProgress?: FloorProgress): Promise<DungeonRun> {
     const before = DungeonRun.current();
     const tools = await this.floors.toolsOf(wish.edition);
+    await this.boards.prepareBook(wish.edition);
     const floor = await this.floors.build(wish, onProgress);
     if (wish.heroes.length < 1 && this.ownOf(wish).length < 1) {
       this.floors.discard(floor);
@@ -175,19 +190,41 @@ export class AdventureBeginService {
 
   /**
    * Gives each of the party the rules made what one of their level begins with that is magic: on them what
-   * they wear of it, written on their sheets, and the rest in the pouch they share.
+   * they wear of it, written on their sheets, and the rest in the pouch they share, with what each of them sets out
+   * with that is not and the gold beside that.
    */
   private outfit(run: DungeonRun, heroes: readonly GameCharacter[], { shelf, words, t }: CastTools): void {
-    let pouch = readRunPouch(run.pouch);
+    const party = heroes.flatMap((piece) => {
+      const key = readRulesKey(piece.rulesKey);
+      return key ? [{ key, creature: 'own' in key ? undefined : shelf.creatureOf(key) }] : [];
+    });
+    let pouch: RunPouch = {
+      ...readRunPouch(run.pouch),
+      attuned: {},
+      gold: goldSetOutWith(party, shelf.edition),
+      goods: goodsSetOutWith(party, shelf.edition),
+    };
     for (const piece of heroes) {
       const key = readRulesKey(piece.rulesKey);
       const bare = key && 'role' in key && key.seed !== undefined ? shelf.creatureOf(key) : undefined;
       if (!key || !('role' in key) || key.seed === undefined || !bare) continue;
       const kit = kitGained({ creature: bare, seed: key.seed, worn: [] }, [0, key.level], shelf.edition, shelf.spells);
-      pouch = kitInto(pouch, piece.sceneKey, kit);
+      pouch = kitInto(pouch, piece.sceneKey, kit, shelf.edition);
+      keepStands(run, piece.sceneKey, kit, shelf.edition);
       if (kit.worn.length > 0) growSheet(piece, bare, withGear(bare, kit.worn, shelf.edition), { key, t, words });
     }
     keepPouch(run, pouch);
+  }
+
+  /** Has one of a party that has just come to its first floor hold a light there, where none of them has one already. */
+  private lightTheWay(run: DungeonRun): void {
+    const board = this.boards.read(run);
+    if (!board) return;
+    setOutLit(board.battle);
+    keepFighters(run, board.battle.fighters);
+    keepCarried(run, board.battle);
+    for (const { piece, fighter } of board.cast)
+      if (fighter.lamp) dressFighter(piece, fighter, () => true, board.words);
   }
 
   private ownOf({ own }: RunWish): GameCharacter[] {
@@ -225,16 +262,19 @@ export class AdventureBeginService {
     } satisfies RunBegan);
     for (const piece of own) bringHero(piece, heroesOf(run), tools);
     const heroes = [...own, ...makeHeroes(wish.heroes, heroesOf(run), tools)];
-    lightTheWay(heroes);
     putThingsAway(heroes);
 
-    run.heroes = JSON.stringify(markForScenes(heroes, this.store.getObjects<GameCharacter>(GameCharacter)));
+    const party = markForScenes(heroes, this.store.getObjects<GameCharacter>(GameCharacter));
+    run.heroes = JSON.stringify(party);
+    keepRested(run, party);
     const readyLevels = wish.heroes.map(({ level }) => level);
     run.xp = readyLevels.length > 0 ? xpAtLevel(Math.min(...readyLevels)) : 0;
     this.outfit(run, heroes, tools);
+    keepCamp(run, { ...readRunCamp(run.camp), larder: FRESH_LARDER, lights: NO_LIGHTS });
     this.floors.settle(run, floor, heroes, tools);
     run.before = JSON.stringify(takeRoomOver(this.t('feature.dungeonRun.sheet.order')));
     run.initialize();
+    if (!heroes.some(({ lightEnabled }) => lightEnabled)) this.lightTheWay(run);
     this.fights.stopRounds();
     return run;
   }

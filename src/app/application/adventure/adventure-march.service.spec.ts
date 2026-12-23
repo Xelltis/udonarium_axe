@@ -149,6 +149,24 @@ describe('AdventureMarchService', () => {
     expect([at('b'), at('c')[0] > 2, at('d')[0] > 2]).toEqual([[2, 0], true, true]);
   });
 
+  it('takes along none who can do nothing for now, as one who has been turned to stone', async () => {
+    await floorOf('.cb.a......');
+    const effects = [{ name: 'Gaze', from: 'x', condition: 'petrified', until: 'cured' }];
+    floor.run.fighters = JSON.stringify({ [floor.piece('b').sceneKey]: { effects } });
+    carry('a', 8);
+    await steps(8);
+    expect([at('b'), at('c')[0] > 2]).toEqual([[2, 0], true]);
+  });
+
+  it('takes along none who does as another would have it, as one whose curse has taken it over', async () => {
+    await floorOf('.cb.a......');
+    const effects = [{ name: 'Bite', from: 'x', until: 'cured', ails: 'curse', sways: true, boon: {} }];
+    floor.run.fighters = JSON.stringify({ [floor.piece('b').sceneKey]: { effects } });
+    carry('a', 8);
+    await steps(8);
+    expect([at('b'), at('c')[0] > 2]).toEqual([[2, 0], true]);
+  });
+
   it('has only those who go quietly go along with one who does, taking twice as long', async () => {
     await floorOf('cba.......');
     const quiet = { hidden: 15 };

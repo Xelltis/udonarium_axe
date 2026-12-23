@@ -9,8 +9,9 @@ import { AdventurePatrolService } from '@axe/application/adventure/adventure-pat
 import { ROLL_TEMPOS } from '@axe/application/adventure/adventure-rolls.service';
 import { AdventureSeatService } from '@axe/application/adventure/adventure-seat.service';
 import { AdventureTallyService } from '@axe/application/adventure/adventure-tally.service';
-import { AdventureTurnService } from '@axe/application/adventure/adventure-turn.service';
+import { AdventureTurnService, HAND_ANSWER } from '@axe/application/adventure/adventure-turn.service';
 import { AdventureWardenService } from '@axe/application/adventure/adventure-warden.service';
+import { FightAskService } from '@axe/application/adventure/fight-ask.service';
 import { FIGHT_TOLD_MS, FightCallService } from '@axe/application/adventure/fight-call.service';
 import { ChatMessageService } from '@axe/application/chat/chat-message.service';
 import { decodeI18nMessage } from '@axe/application/i18n/i18n-message';
@@ -21,13 +22,14 @@ import { VisionService } from '@axe/application/tabletop/vision.service';
 import { TurnOrderService } from '@axe/application/turn/turn-order.service';
 import { SelectionSignalService } from '@axe/application/ui/selection-signal.service';
 import { ViewModePreferenceService } from '@axe/application/ui/view-mode-preference.service';
-import { callHandOrder, callPartyOrder } from '@axe/core/event/domain-events';
+import { callHandOrder, callPartyOrder, NO_FIGHT_NTH } from '@axe/core/event/domain-events';
 import type { RollsShownEvent } from '@axe/core/event/rolls-shown';
 import { Network } from '@axe/core/network/network';
 import { localDispatch } from '@axe/core/network/network-messaging';
 import { ObjectStore } from '@axe/core/sync/object-store';
 import type { DungeonRun } from '@axe/domain/adventure/dungeon-run';
 import { rulesFieldOf } from '@axe/domain/adventure/rules-fields';
+import { askGoingOn, nthOf } from '@axe/domain/adventure/run-asks';
 import { DEFAULT_RUN_OPTIONS, readRunBands, readRunFight } from '@axe/domain/adventure/run-records';
 import { heroesOf } from '@axe/domain/adventure/run-sides';
 import { readRunSnares } from '@axe/domain/adventure/run-snares';
@@ -37,12 +39,13 @@ import { Party } from '@axe/domain/party/party';
 import { PeerCursor } from '@axe/domain/peer/peer-cursor';
 import { PeerRole } from '@axe/domain/peer/peer-role';
 import { markProtocols } from '@axe/domain/peer/protocol-marks';
+import { PASS } from '@axe/domain/rules5e/asking';
 import { reachOf } from '@axe/domain/rules5e/battle-ground';
 import { FloorPicture } from '@axe/domain/tabletop/floor-picture';
 import { cellColRow } from '@axe/domain/tabletop/fog/cell-grid';
 import { GameTable } from '@axe/domain/tabletop/game-table';
 import { TableSelecter } from '@axe/domain/tabletop/table-selecter';
-import { A_WISH, ADVENTURE_PROVIDERS, foesIn, heroesIn } from '@axe/testing/adventure-room';
+import { A_WISH, ADVENTURE_PROVIDERS, foesIn, heroesIn, spendAllInspiration } from '@axe/testing/adventure-room';
 
 /** How long the dice rolled for who goes first are watched before the first turn, with a little over. */
 const DICE_MS = ROLL_TEMPOS.plain!.test + ROLL_TEMPOS.plain!.readMany + 200;
@@ -81,6 +84,7 @@ describe('AdventureDeskService', () => {
 
   async function went(over: Partial<typeof A_WISH> = {}): Promise<DungeonRun> {
     const run = await begins.begin({ ...A_WISH, ...over });
+    spendAllInspiration(run);
     vi.useFakeTimers();
     TableSelecter.instance.viewTableIdentifier = run.tableIdentifier;
     TestBed.inject(AdventureDeskService);
@@ -92,6 +96,14 @@ describe('AdventureDeskService', () => {
     for (let turn = 0; turn < 3; turn++) {
       TestBed.tick();
       await vi.advanceTimersByTimeAsync(ms / 3);
+    }
+  }
+
+  /** Has whoever is asked something let it by, as a wizard that knows how to break a fall is for whoever falls. */
+  async function passed(run: DungeonRun): Promise<void> {
+    for (let asked = 0; asked < 4 && askGoingOn(run); asked += 1) {
+      TestBed.inject(FightAskService).answer(PASS);
+      await settled();
     }
   }
 
@@ -137,6 +149,18 @@ describe('AdventureDeskService', () => {
     expect(obey).toHaveBeenCalledTimes(1);
   });
 
+  it('has what somebody answers with no fight on reach the seat that runs the adventure', async () => {
+    const run = await went();
+    const [{ sceneKey: who }] = heroesIn(run);
+    const asked = { key: 'the ask', who, about: { is: 'check', who }, options: [{ id: 'yes', name: 'Yes' }] };
+    const obey = vi.spyOn(TestBed.inject(AdventureTurnService), 'obey').mockResolvedValue();
+    run.asks = JSON.stringify({ asked, doing: { is: 'look' }, nth: nthOf(run.fight), tape: [], answers: [] });
+    TestBed.inject(FightAskService).answer('yes');
+    const answer = { key: 'the ask', pick: 'yes' };
+    const order = { who, nth: NO_FIGHT_NTH, key: HAND_ANSWER, answer };
+    expect(obey.mock.calls).toEqual([[run, order, PeerCursor.myCursor]]);
+  });
+
   it('has the party do what a seat asks for, on the seat that runs the adventure', async () => {
     const run = await went();
     const obey = vi.spyOn(TestBed.inject(AdventurePartyService), 'obey').mockReturnValue();
@@ -173,7 +197,28 @@ describe('AdventureDeskService', () => {
     expect(said).toHaveLength(1);
   });
 
-  it('gives the first turn once the room has been told and the dice have been seen, to whoever rolled highest', async () => {
+  it('looks for nobody and lets no time go by while somebody is asked something with no fight on', async () => {
+    const run = await went();
+    const [hero] = heroesIn(run);
+    const [band] = foesIn(run);
+    hero.owner = 'me';
+    PeerCursor.myCursor.userId = 'me';
+    const about = { is: 'check', who: hero.sceneKey };
+    const asked = { key: 'the ask', who: hero.sceneKey, about, options: [{ id: 'yes', name: 'Yes' }] };
+    run.asks = JSON.stringify({ asked, doing: { is: 'broken' }, nth: -1, tape: [], answers: [] });
+    const walked = vi.spyOn(TestBed.inject(AdventureClockService), 'walked');
+    bring(hero, run, band[0]);
+    await settled();
+    expect(readRunFight(run.fight)).toBeNull();
+    expect(walked).not.toHaveBeenCalled();
+
+    run.asks = '';
+    await settled();
+    expect(readRunFight(run.fight)).not.toBeNull();
+    expect(walked).toHaveBeenCalled();
+  });
+
+  it('gives the first turn to whoever rolled highest, once the dice are seen and nobody would change places', async () => {
     const run = await went();
     const rolls: RollsShownEvent[] = [];
     vi.spyOn(Network.instance, 'send').mockImplementation((sent) => {
@@ -192,6 +237,11 @@ describe('AdventureDeskService', () => {
     expect(rolls[0].rolls.length).toBeLessThanOrEqual(inIt);
     await settled(DICE_MS);
 
+    expect([turns.round, askGoingOn(run)?.asked.about.is]).toEqual([0, 'order']);
+    while (askGoingOn(run)?.asked.about.is === 'order') {
+      TestBed.inject(FightAskService).answer(PASS);
+      await settled();
+    }
     expect(turns.round).toBe(1);
     expect(turns.currentIdentifier).toBe(turns.orderedCharacters()[0].identifier);
     expect(turns.orderedCharacters().map(({ sceneKey }) => sceneKey)).toHaveLength(
@@ -318,6 +368,7 @@ describe('AdventureDeskService', () => {
 
     run.paused = '';
     await settled();
+    await passed(run);
     expect(readRunSnares(run.snares)[0]).toMatchObject({ known: true, sprung: 1 });
     expect(said.some((line) => line.startsWith(`${piece.name}が罠「落とし穴」にかかった`))).toBe(true);
     const { col, row } = cellColRow(grid, fighter.at);

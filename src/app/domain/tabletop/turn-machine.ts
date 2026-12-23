@@ -208,6 +208,21 @@ export function roundActOut(
 }
 
 /**
+ * Ends the turn of whoever is up and gives a piece one more in the same round, though it has had one, as some rules
+ * have it. The round then goes on from where it was. Nothing for a piece the round does not go round, or with no turn
+ * being taken.
+ */
+export function roundTakeAgain(
+  state: TurnSnapshot,
+  table: TurnTable,
+  identifier: string,
+  live?: TurnLive
+): TurnOutcome | null {
+  if (state.phase !== 'acting' || !table.order.includes(identifier)) return null;
+  return new TurnRun(state, table, live).takeAgain(identifier);
+}
+
+/**
  * Marks a piece as not having had its turn this round, with those that take theirs in its, for the
  * round to come to it again; null where it may not (see `mayUnactTurn`). What its turn counted down
  * stays as it is: only taking the round back puts that back.
@@ -340,6 +355,15 @@ class TurnRun {
     });
     this.announce(identifier, 'announce');
     if (givenBack) this.countOpeningAgain(identifier);
+    return this.outcome();
+  }
+
+  takeAgain(identifier: string): TurnOutcome {
+    this.closeCurrentPiece();
+    const again = new Set([identifier, ...this.table.companionsOf(identifier)]);
+    this.write({ acted: this.state.acted.filter((id) => !again.has(id)) });
+    this.standOnSideOf(identifier);
+    this.takeTurn(identifier);
     return this.outcome();
   }
 

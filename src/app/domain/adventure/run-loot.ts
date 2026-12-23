@@ -2,8 +2,17 @@ import { seededRandom, seedOf } from '@axe/core/util/seeded-random';
 import type { Loot } from '@axe/domain/adventure/run-pouch';
 import type { RunTreasure } from '@axe/domain/adventure/run-records';
 import type { OpenedKind, RunThing } from '@axe/domain/adventure/run-things';
+import { slayingDrawn } from '@axe/domain/rules5e/ammo';
 import { RARITIES, type Rarity } from '@axe/domain/rules5e/gear-kit';
-import { gearOf, HEALING_POTIONS, mayRead, potionsOf, rarityOfScroll, scrollOf } from '@axe/domain/rules5e/magic-items';
+import {
+  foundTogether,
+  gearOf,
+  HEALING_POTIONS,
+  mayRead,
+  potionsOf,
+  rarityOfScroll,
+  scrollOf,
+} from '@axe/domain/rules5e/magic-items';
 import type { Creature, RulesEdition, Spell } from '@axe/domain/rules5e/rules-data';
 import { type Draw, rollDice } from '@axe/domain/rules5e/rules-dice';
 
@@ -73,9 +82,16 @@ export function lootOf(asked: LootAsked): Loot {
       ...(has(potion) ? [aPotion(asked, draw)] : []),
       ...(has(gear) ? [something(gearOf, asked, draw)] : []),
       ...(has(scroll) ? [something(scrollsOf, asked, draw)] : []),
-    ].flatMap((id) => id ?? []),
+    ].flatMap((id) => (id === null ? [] : allFound(id, draw))),
   };
   return found;
+}
+
+/** Something as many times over as it is found together. */
+export function allFound(id: string, draw: Draw): string[] {
+  const dice = foundTogether(id);
+  const many = dice === undefined ? 1 : Math.max(1, rollDice(dice, draw).total);
+  return Array<string>(many).fill(slayingDrawn(id, draw));
 }
 
 function aPotion(asked: LootAsked, draw: Draw): string | null {
@@ -83,15 +99,15 @@ function aPotion(asked: LootAsked, draw: Draw): string | null {
     const at = Math.min(HEALING_POTIONS.length - 1, RARITIES.indexOf(rarityAt(asked.floor, draw)));
     return HEALING_POTIONS[at];
   }
-  const others = (rarity: Rarity, edition: RulesEdition): string[] =>
-    potionsOf(rarity, edition).filter((id) => !HEALING_POTIONS.includes(id));
+  const others = (rarity: Rarity, edition: RulesEdition, party: readonly Creature[]): string[] =>
+    potionsOf(rarity, edition, party).filter((id) => !HEALING_POTIONS.includes(id));
   return something(others, asked, draw);
 }
 
 /** Every scroll of a rarity that one of the party can make out. */
 function scrollsOf(rarity: Rarity, _: RulesEdition, party: readonly Creature[], spells: readonly Spell[]): string[] {
   return spells
-    .filter((spell) => spell.level > 0 && rarityOfScroll(spell) === rarity && party.some((one) => mayRead(one, spell)))
+    .filter((spell) => rarityOfScroll(spell) === rarity && party.some((one) => mayRead(one, spell)))
     .map(scrollOf);
 }
 

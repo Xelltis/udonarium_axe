@@ -117,8 +117,9 @@ export class PeerCursor extends GameObject {
    */
   @SyncVar() doorLockProtocol = '';
   /**
-   * `1` once this peer's version goes on adventures (see `DungeonRun`). Empty on a cursor from a version
-   * before that, whose seat sees the pieces of one move and runs none of it.
+   * `2` once this peer's version goes on adventures (see `DungeonRun`) as this one does. `1` on a cursor
+   * from a version that goes on them by fewer rules, and empty on one from a version before that, whose
+   * seat sees the pieces of one move. Neither of those runs any of it.
    */
   @SyncVar() adventureProtocol = '';
   /**

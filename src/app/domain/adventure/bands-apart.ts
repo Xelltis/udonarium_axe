@@ -1,4 +1,4 @@
-import { type BattleGround, feetBetween, hasLine, reachOf } from '@axe/domain/rules5e/battle-ground';
+import { type BattleGround, feetBetween, hasSight, reachOf } from '@axe/domain/rules5e/battle-ground';
 
 /** The feet two bands are kept apart by the ways there are between them, and any door on those open. */
 export const APART_FEET = 60;
@@ -19,7 +19,7 @@ export function cellsTooNear(ground: BattleGround, foes: readonly number[]): Set
     for (let cell = 0; cell < feet.length; cell++) {
       if (near.has(cell)) continue;
       const there = { at: cell, span: 1 };
-      const isInSight = () => feetBetween(ground.grid, here, there) <= UNSEEN_FEET && hasLine(ground, here, there);
+      const isInSight = () => feetBetween(ground.grid, here, there) <= UNSEEN_FEET && hasSight(ground, here, there);
       if (feet[cell] < APART_FEET || isInSight()) near.add(cell);
     }
   }

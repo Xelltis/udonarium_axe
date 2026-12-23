@@ -13,7 +13,7 @@ import { ObjectStore } from '@axe/core/sync/object-store';
 import { LAST_FLOOR } from '@axe/domain/adventure/adventure-zone';
 import type { DungeonRun } from '@axe/domain/adventure/dungeon-run';
 import { rulesFieldOf } from '@axe/domain/adventure/rules-fields';
-import { changeRunOptions, readFightersKept, readRunBands } from '@axe/domain/adventure/run-records';
+import { changeRunOptions, readFightersKept, readRunBands, readRunStanding } from '@axe/domain/adventure/run-records';
 import { readRunTally } from '@axe/domain/adventure/run-tally';
 import { stairsOf } from '@axe/domain/adventure/run-things';
 import { GameCharacter } from '@axe/domain/character/game-character';
@@ -110,6 +110,10 @@ describe('AdventureDescentService', () => {
     rulesFieldOf(foes[0], 'hp')!.currentValue = 0;
     const marks = [first, foes[0], foes[1]].map(({ sceneKey }) => sceneKey);
     run.fighters = JSON.stringify(Object.fromEntries(marks.map((mark) => [mark, { used: { hitDice: 1 } }])));
+    const lying = { from: marks[0], level: 3, dc: 13, bonus: 0, plus: 0, turns: 90 };
+    const about = { ...lying, spell: 'spirit-guardians' };
+    run.standing = JSON.stringify([about, { ...lying, spell: 'fog-cloud', cells: [1, 2] }]);
+    run.worn = JSON.stringify({ 'fix:door:3': 4 });
     run.clock = Date.now() - 60_000;
     seen.length = 0;
     said.length = 0;
@@ -122,6 +126,8 @@ describe('AdventureDescentService', () => {
     expect(heroesIn(run)).toEqual([first, ...others]);
     expect(rulesFieldOf(first, 'hp')!.currentValue).toBe(4);
     expect(readFightersKept(run.fighters)).toEqual({ [first.sceneKey]: { used: { hitDice: 1 } } });
+    expect(readRunStanding(run.standing)).toEqual([about]);
+    expect(run.worn).toBe('');
     expect(readRunTally(run.tally)).toMatchObject({ foes: 1, floors: 1 });
     expect(readRunTally(run.tally).ms).toBeGreaterThanOrEqual(60_000);
 
@@ -197,7 +203,7 @@ describe('AdventureDescentService', () => {
     expect(await descent.descend(run)).toBe(true);
   });
 
-  it('is for whoever leads at any time, and for a player once everybody up is by the stairs', async () => {
+  it('is for whoever leads at any time, and for a player once everybody who can walk is by the stairs', async () => {
     const floor = await little('b..a....');
     const player = new PeerCursor();
     Object.assign(player, { userId: 'player', role: PeerRole.Player });
@@ -206,6 +212,11 @@ describe('AdventureDescentService', () => {
     expect([mayAsk(PeerCursor.myCursor), mayAsk(player)]).toEqual([true, false]);
 
     floor.piece('a').location = { name: 'table', x: 200, y: 0 };
+    expect(mayAsk(player)).toBe(false);
+    const effects = [{ name: 'Gaze', from: 'x', condition: 'petrified', until: 'cured' }];
+    floor.run.fighters = JSON.stringify({ [floor.piece('b').sceneKey]: { effects } });
+    expect(mayAsk(player)).toBe(true);
+    floor.run.fighters = '';
     expect(mayAsk(player)).toBe(false);
     rulesFieldOf(floor.piece('b'), 'hp')!.currentValue = 0;
     expect(mayAsk(player)).toBe(true);

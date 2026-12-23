@@ -5,6 +5,7 @@ import { readRunClaim, writeRunClaim } from '@axe/domain/adventure/run-records';
 import { runSeatOf, seatIdOf } from '@axe/domain/adventure/run-seat';
 import { PeerCursor } from '@axe/domain/peer/peer-cursor';
 import { canRoleEdit } from '@axe/domain/peer/peer-role';
+import { runsProtocol } from '@axe/domain/peer/protocol-marks';
 
 /** How long a seat waits after saying it runs the adventure, for one that said so at the same moment to be heard. */
 export const CLAIM_MS = 700;
@@ -36,7 +37,7 @@ export class AdventureSeatService {
         id: seatIdOf(cursor),
         userId: cursor.userId,
         isGameMaster: cursor.isGameMaster,
-        isAble: canRoleEdit(cursor.role) && cursor.adventureProtocol === '1',
+        isAble: canRoleEdit(cursor.role) && runsProtocol(cursor, 'adventureProtocol'),
       };
     });
     return {

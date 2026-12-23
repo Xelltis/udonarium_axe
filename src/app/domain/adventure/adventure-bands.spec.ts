@@ -7,18 +7,30 @@ import { feetBetween, footprintOf, GROUND, groundIs, hasLine, reachOf } from '@a
 import { budgetOf, pickEncounter } from '@axe/domain/rules5e/encounter';
 import { RULES_EDITIONS } from '@axe/domain/rules5e/rules-data';
 import { DungeonRoomRole, roomCells } from '@axe/domain/tabletop/dungeon/dungeon-layout';
-import { adventureFloor } from '@axe/testing/adventure-floors';
+import { type AdventureFloor, adventureFloor } from '@axe/testing/adventure-floors';
 import { rulesShelf, seededDraw } from '@axe/testing/rules5e-fights';
 
 /** The last of them have the room that keeps the floor beside the one the party comes in on, seen into through its wall. */
 const SEEDS = [...Array.from({ length: 24 }, (_, at) => at + 1), 77, 87, 123, 158];
+
+/** The floors laid out so far, which the bands are put on by turns rather than on one laid out anew each time. */
+const floors = new Map<string, AdventureFloor>();
+
+afterAll(() => floors.clear());
+
+function floorFrom(seed: number, rooms?: number): AdventureFloor {
+  const key = `${seed}/${rooms ?? ''}`;
+  const floor = floors.get(key) ?? adventureFloor(seed, 'cathedral', rooms);
+  floors.set(key, floor);
+  return floor;
+}
 
 function floorOf(
   seed: number,
   over: Partial<BandsWanted> = {},
   rooms?: number
 ): { wanted: BandsWanted; bands: PlannedBand[] } {
-  const { layout, ground, start } = adventureFloor(seed, 'cathedral', rooms);
+  const { layout, ground, start } = floorFrom(seed, rooms);
   const wanted: BandsWanted = {
     layout,
     ground,
@@ -77,7 +89,7 @@ describe('the bands of a floor', () => {
     }
   });
 
-  it('keeps the bands of a floor out of hearing and out of sight of one another, the treasure guarded or locked off', () => {
+  it('meets the party in a third of the rooms of a large floor, the treasure guarded or locked off', () => {
     let met = 0;
     let rooms = 0;
     let kept = 0;
@@ -91,23 +103,28 @@ describe('the bands of a floor', () => {
       const isLocked = treasure && roomCells(layout, treasure).every((cell) => party.feet[cell] === Infinity);
       if (isLocked || bands.some(({ room }) => room === treasure?.index)) kept++;
       expect(bands.flatMap(({ foes }) => foes).filter(({ at }) => party.feet[at] === Infinity)).toEqual([]);
-      for (const band of bands) {
-        const others = bands.filter((other) => other !== band).flatMap((other) => other.foes);
-        for (const foe of band.foes) {
-          const here = { at: foe.at, span: 1 };
-          const { feet } = reachOf(ground, { ...here, opens: true }, Infinity);
-          for (const other of others) {
-            const there = { at: other.at, span: 1 };
-            expect(feet[other.at], `seed ${seed}`).toBeGreaterThanOrEqual(60);
-            expect(feetBetween(ground.grid, here, there) > 50 || !hasLine(ground, here, there), `seed ${seed}`).toBe(
-              true
-            );
-          }
-        }
-      }
     }
     expect(met / rooms).toBeGreaterThan(0.33);
     expect(kept).toBeGreaterThan(SEEDS.length / 2);
+  });
+
+  it.each(SEEDS)('keeps the bands of a floor out of hearing and out of sight of one another, by seed %i', (seed) => {
+    const { wanted, bands } = floorOf(seed, {}, 16);
+    const { ground } = wanted;
+    const heard: string[] = [];
+    bands.forEach(({ foes }, nth) => {
+      const others = bands.slice(nth + 1).flatMap((other) => other.foes);
+      for (const foe of foes) {
+        const here = { at: foe.at, span: 1 };
+        const { feet } = reachOf(ground, { ...here, opens: true }, Infinity);
+        for (const other of others) {
+          const there = { at: other.at, span: 1 };
+          const isApart = feetBetween(ground.grid, here, there) > 50 || !hasLine(ground, here, there);
+          if (feet[other.at] < 60 || !isApart) heard.push(`${foe.at} ${other.at}`);
+        }
+      }
+    });
+    expect(heard).toEqual([]);
   });
 
   it('stands each on free floor of its own room, two never on one cell, off the doors and the stairs', () => {
@@ -150,15 +167,20 @@ describe('the bands of a floor', () => {
     expect(asleep).toBeGreaterThan(0);
   });
 
-  it('has nobody on a round that would come upon the party before they have taken a step', () => {
-    let rounds = 0;
-    for (const seed of SEEDS) {
+  it('has some on a round of a large floor', () => {
+    const moods = SEEDS.flatMap((seed) => floorOf(seed, {}, 16).bands.map(({ mood }) => mood));
+    expect(moods.filter((mood) => mood === 'patrol').length).toBeGreaterThan(10);
+  });
+
+  it.each(SEEDS)(
+    'has nobody on a round that would come upon the party before they have taken a step, by seed %i',
+    (seed) => {
       const { wanted, bands } = floorOf(seed, {}, 16);
       const { ground, start } = wanted;
       const draw = seededDraw(seed);
+      const met: number[] = [];
       for (const { mood, foes } of bands) {
         if (mood !== 'patrol') continue;
-        rounds++;
         let members = foes.map(({ at, span }) => ({ at, span }));
         for (let go = 0; go < 12; go++) {
           const ways = planRound(ground, members, new Set(start), foes[0].at, draw);
@@ -168,14 +190,14 @@ describe('the bands of a floor', () => {
                 feetBetween(ground.grid, { at, span: 1 }, { at: hero, span: 1 }) <= NOTICED_FEET &&
                 hasLine(ground, { at, span: 1 }, { at: hero, span: 1 })
             );
-            expect(meets, `seed ${seed}`).toBe(false);
+            if (meets) met.push(at);
           }
           members = members.map(({ at, span }, index) => ({ at: ways[index].at(-1) ?? at, span }));
         }
       }
+      expect(met).toEqual([]);
     }
-    expect(rounds).toBeGreaterThan(10);
-  });
+  );
 
   it('puts a big one only where it could have come in', () => {
     let big = 0;
@@ -201,8 +223,9 @@ describe('the bands of a floor', () => {
     expect(big).toBeGreaterThan(0);
   });
 
-  it('spends what a fight is meant to be worth and no more, the one that keeps the floor standing out', () => {
-    for (const edition of RULES_EDITIONS) {
+  it.each(RULES_EDITIONS)(
+    'spends what a fight is meant to be worth and no more, the one that keeps the floor standing out, %s',
+    (edition) => {
       for (const seed of SEEDS) {
         const { wanted, bands } = floorOf(seed, { monsters: rulesShelf(edition).monsters });
         const worth = (band: PlannedBand) => band.foes.reduce((sum, { creature }) => sum + creature.xp, 0);
@@ -212,7 +235,7 @@ describe('the bands of a floor', () => {
         expect(bands.filter((band) => worth(band) > usual).length).toBeLessThanOrEqual(2);
       }
     }
-  });
+  );
 
   it('peoples the cathedral with the dead and those who pray to worse, not with every beast of the land', () => {
     const met = new Set(

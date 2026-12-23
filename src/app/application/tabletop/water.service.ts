@@ -11,6 +11,7 @@ import { pieceModelOf } from '@axe/domain/tabletop/piece-model';
 import { Terrain } from '@axe/domain/tabletop/terrain';
 import { forEachCellUnder, terrainBoxOf } from '@axe/domain/tabletop/terrain-box';
 import { terrainTopPxAt } from '@axe/domain/tabletop/terrain-slope-surface';
+import { waterAreaOf } from '@axe/domain/tabletop/water/ambience-water';
 import { type WaterArea, type WaterCell, waterCellsOf } from '@axe/domain/tabletop/water/water-cells';
 import { sameWaterGrid, waterGridOver } from '@axe/domain/tabletop/water/water-grid';
 
@@ -45,26 +46,7 @@ export class WaterService {
     return this.ambiences
       .shown()
       .filter((area) => area.kind === 'water' && area.isVisibleOnTable)
-      .map((area) => {
-        const floorPx = area.posZ + area.altitude * gridSize;
-        return {
-          identifier: area.identifier,
-          left: area.location.x,
-          top: area.location.y,
-          width: Math.max(1, area.width) * gridSize,
-          height: Math.max(1, area.height) * gridSize,
-          floorPx,
-          surfacePx: floorPx + area.surface * gridSize,
-          color: area.color,
-          density: area.density,
-          turbidity: area.murk,
-          dirt: area.dirt,
-          leaves: area.leaves,
-          flowSpeed: area.flow,
-          flowDirection: area.flowHeading,
-          ice: area.ice,
-        };
-      });
+      .map((area) => waterAreaOf(area, gridSize));
   });
 
   /**

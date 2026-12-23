@@ -1,5 +1,6 @@
 import { DestroyRef, inject, Injectable } from '@angular/core';
 import { type AdventureBoard, AdventureBoardService } from '@axe/application/adventure/adventure-board.service';
+import { AdventureDeedsService } from '@axe/application/adventure/adventure-deeds.service';
 import { AdventureFightService } from '@axe/application/adventure/adventure-fight.service';
 import { AdventureLeavingsService } from '@axe/application/adventure/adventure-leavings.service';
 import { AdventureStageService } from '@axe/application/adventure/adventure-stage.service';
@@ -7,20 +8,31 @@ import { AdventureTallyService } from '@axe/application/adventure/adventure-tall
 import { ImageStorage } from '@axe/core/storage/image-storage';
 import { GameObject } from '@axe/core/sync/game-object';
 import { DungeonRun } from '@axe/domain/adventure/dungeon-run';
-import { keepFighters, keepSnares, type RunCast } from '@axe/domain/adventure/run-board';
+import { keepFighters, keepSnares, keepWorn, type RunCast } from '@axe/domain/adventure/run-board';
 import { readRunFight } from '@axe/domain/adventure/run-records';
 import { boundsOfSnare, levelOf } from '@axe/domain/adventure/run-snares';
 import { blockOf } from '@axe/domain/adventure/run-things';
 import { fileUntaggedImage } from '@axe/domain/media/image-tagging';
 import { PeerCursor } from '@axe/domain/peer/peer-cursor';
-import { type Battle, type Beat, isUp } from '@axe/domain/rules5e/battle';
+import {
+  type Battle,
+  type Beat,
+  type Fighter,
+  hasBodyToGoTo,
+  isItsOwn,
+  isTrapAtWork,
+  isUp,
+} from '@axe/domain/rules5e/battle';
 import { footprintOf } from '@axe/domain/rules5e/battle-ground';
 import { canAct } from '@axe/domain/rules5e/conditions';
+import { hasHands } from '@axe/domain/rules5e/grappling';
 import { clearAfterFight } from '@axe/domain/rules5e/resting';
+import { SNARE_STOPS, type SnareStop, STONE_SPAN } from '@axe/domain/rules5e/snare-rules';
+import { bestStop, disarm, stopsFor } from '@axe/domain/rules5e/snare-stops';
 import {
   blastsFrom,
   calledSnare,
-  disarm,
+  caughtByBlast,
   isOpenPit,
   isSet,
   kegsInReach,
@@ -28,12 +40,14 @@ import {
   lookRolled,
   setsOff,
   type Snare,
+  type SnareKind,
   spotSnares,
   spring,
-  standingOn,
   tierOf,
+  wadeAfoot,
   wouldNotice,
 } from '@axe/domain/rules5e/snares';
+import { comeBeforeFaces } from '@axe/domain/rules5e/stone-faces';
 import { breakLoose, holdOn } from '@axe/domain/rules5e/uses';
 import { FloorPicture, hasRoomForFloorPicture } from '@axe/domain/tabletop/floor-picture';
 import { cellColRow, type CellGrid } from '@axe/domain/tabletop/fog/cell-grid';
@@ -43,9 +57,6 @@ const PICTURES = './assets/images/snares/';
 
 /** How long one who is caught struggles before each try to get loose, in ms, while no fight is on. */
 export const STRUGGLE_MS = 2500;
-
-/** How near a trap one has to be to see to it, in cells. */
-const IN_REACH = 1;
 
 /** How many cells out of where a keg stood the ground is scorched, once it has gone up. */
 const SCORCHED = 1;
@@ -72,6 +83,7 @@ interface SnareMark {
 @Injectable({ providedIn: 'root' })
 export class AdventureSnareService {
   private readonly boards = inject(AdventureBoardService);
+  private readonly deeds = inject(AdventureDeedsService);
   private readonly fights = inject(AdventureFightService);
   private readonly images = inject(ImageStorage);
   private readonly leavings = inject(AdventureLeavingsService);
@@ -81,6 +93,11 @@ export class AdventureSnareService {
   private struggling: ReturnType<typeof setTimeout> | null = null;
 
   constructor() {
+    this.deeds.handle('look', (run) => {
+      const board = readRunFight(run.fight) ? null : this.boards.read(run);
+      if (board) this.look(board);
+    });
+    this.deeds.handle('struggle', (run) => this.settleStruggle(run));
     inject(DestroyRef).onDestroy(() => this.struggling !== null && clearTimeout(this.struggling));
   }
 
@@ -91,10 +108,18 @@ export class AdventureSnareService {
     const party = cast.filter(({ band, mark, fighter }) => !band && !carried.has(mark) && isUp(fighter));
     const beats = spotSnares(
       battle,
-      party.map(({ fighter }) => fighter)
+      party.flatMap(({ fighter }) => (isItsOwn(fighter) ? [fighter] : []))
     );
+    beats.push(...comeBeforeFaces(battle, this.fights.draw));
     let isChanged = beats.length > 0;
     for (const snare of battle.snares ?? []) {
+      if (snare.kind === 'filth') {
+        const about = party.map(({ fighter }) => fighter);
+        const [came, isOther] = wadeAfoot(battle, snare, about, this.fights.draw);
+        beats.push(...came);
+        isChanged ||= isOther;
+        continue;
+      }
       const on = party.find(({ fighter }) => isUp(fighter) && setsOff(battle, snare, fighter, -1));
       if (on) beats.push(...spring(battle, snare, on.fighter, this.fights.draw));
       else if (snare.last !== undefined && !party.some(({ fighter }) => standsOn(battle, snare, fighter))) {
@@ -102,39 +127,35 @@ export class AdventureSnareService {
         isChanged = true;
       }
     }
-    if (isChanged || beats.length > 0) this.settle(board, beats);
-    if (party.some(({ fighter }) => isUp(fighter) && holdOn(fighter))) this.struggle();
+    if (isChanged || beats.length > 0 || isTrapAtWork(battle)) this.settle(board, beats);
+    if (party.some(({ fighter }) => isItsOwn(fighter) && holdOn(fighter))) this.struggle();
   }
 
-  /** Whether one of the party is near enough to a trap they know of to see to it. */
-  reaches({ battle }: AdventureBoard, snare: Snare, { fighter }: RunCast): boolean {
-    if (!snare.known || !isSet(battle.edition, snare) || !isUp(fighter) || holdOn(fighter)) return false;
-    const { grid } = battle.ground;
-    const stands = footprintOf(grid, fighter).map((cell) => cellColRow(grid, cell));
-    return snare.cells.some((cell) => {
-      const { col, row } = cellColRow(grid, cell);
-      return stands.some((at) => Math.max(Math.abs(at.col - col), Math.abs(at.row - row)) <= IN_REACH);
-    });
+  /** What one of the party may do about a trap from where it stands, by what was found of that. */
+  waysTo({ battle }: AdventureBoard, snare: Snare, { fighter }: RunCast): SnareStop[] {
+    return holdOn(fighter) ? [] : stopsFor(battle, fighter, snare);
   }
 
-  /** Has one of the party see to a trap they stand by. */
-  seeTo(board: AdventureBoard, one: RunCast, id: string): void {
+  /**
+   * Has one of the party see to a trap they stand by, by one way of doing so, named after the trap with a stroke
+   * between the two, or by the one they do best where none is.
+   */
+  seeTo(board: AdventureBoard, one: RunCast, what: string): void {
+    const way = SNARE_STOPS.find((stop) => what.endsWith(`/${stop}`));
+    const id = way ? what.slice(0, -way.length - 1) : what;
     const snare = board.battle.snares?.find((other) => other.id === id);
-    if (!snare || !this.reaches(board, snare, one)) return;
-    this.settle(board, disarm(board.battle, snare, one.fighter, this.fights.draw));
+    if (!snare || this.waysTo(board, snare, one).length < 1) return;
+    this.settle(board, disarm(board.battle, snare, one.fighter, this.fights.draw, way));
   }
 
   /** Whether one of the party could put a light to a keg from where they stand. */
   mayLight({ battle }: AdventureBoard, keg: Snare, { fighter }: RunCast): boolean {
-    return canAct(fighter) && kegsInReach(battle, fighter).includes(keg);
+    return canAct(fighter) && hasHands(battle, fighter) && kegsInReach(battle, fighter).includes(keg);
   }
 
   /** Those a keg would catch as it goes up with all it sets off, or null where no foe the party sees is one of them. */
   caughtBy({ battle, cast, seen }: AdventureBoard, { from = -1 }: Snare): CaughtByKeg | null {
-    const struck = standingOn(
-      battle,
-      blastsFrom(battle, [from]).flatMap(({ cells }) => cells)
-    );
+    const struck = blastsFrom(battle, [from]).flatMap((blast) => caughtByBlast(battle, blast));
     const caught = cast.filter(({ fighter, mark }) => struck.includes(fighter) && seen.has(mark));
     const foes = caught.filter(({ band }) => band);
     return foes.length > 0 ? { foes, friends: caught.filter(({ band }) => !band) } : null;
@@ -153,15 +174,17 @@ export class AdventureSnareService {
    */
   onALock(board: AdventureBoard, { fighter }: RunCast, id: string): void {
     const { battle, cast } = board;
-    const levels = cast.flatMap(({ band, fighter: { creature } }) => (band ? [] : [creature.cr]));
+    const levels = cast.flatMap(({ band, ally, fighter: { creature } }) => (band || ally ? [] : [creature.cr]));
     const { draw } = this.fights;
     const tier = tierOf(levelOf(levels));
-    const needle: Snare = { id, kind: 'needle', cells: [], tier, look: lookRolled(draw) };
-    const name = calledSnare('needle');
-    const beats: Beat[] = wouldNotice(battle.edition, needle, fighter)
-      ? [{ is: 'spotted', who: fighter.id, name, cells: [] }, ...disarm(battle, needle, fighter, draw)]
-      : spring(battle, needle, fighter, draw);
-    this.settle(board, beats);
+    const needle: Snare = { id, kind: 'needle', cells: [], tier, look: lookRolled(draw), pored: lookRolled(draw) };
+    if (wouldNotice(battle, needle, fighter)) needle.known = true;
+    const seen: Beat[] = needle.known
+      ? [{ is: 'spotted', who: fighter.id, name: calledSnare('needle'), cells: [] }]
+      : [];
+    const isStopped = bestStop(battle, fighter, stopsFor(battle, fighter, needle)) !== undefined;
+    const came = isStopped ? disarm(battle, needle, fighter, draw) : spring(battle, needle, fighter, draw);
+    this.settle(board, [...seen, ...came]);
   }
 
   /**
@@ -213,20 +236,25 @@ export class AdventureSnareService {
     this.struggling ??= setTimeout(() => {
       this.struggling = null;
       const run = DungeonRun.current();
-      const board = run && !run.isLost && !run.isPaused && !readRunFight(run.fight) ? this.boards.read(run) : null;
-      const caught = board?.cast.filter(({ band, fighter }) => !band && isUp(fighter) && holdOn(fighter)) ?? [];
-      if (!board || caught.length < 1) return;
-      this.settle(
-        board,
-        caught.flatMap(({ fighter }) => breakLoose(board.battle, fighter, this.fights.draw))
-      );
-      if (caught.some(({ fighter }) => holdOn(fighter))) this.struggle();
+      if (run) this.deeds.do(run, { is: 'struggle' });
     }, STRUGGLE_MS);
+  }
+
+  private settleStruggle(run: DungeonRun): void {
+    const board = !run.isPaused && !readRunFight(run.fight) ? this.boards.read(run) : null;
+    const caught = board?.cast.filter(({ band, fighter }) => !band && isItsOwn(fighter) && holdOn(fighter)) ?? [];
+    if (!board || caught.length < 1) return;
+    this.settle(
+      board,
+      caught.flatMap(({ fighter }) => breakLoose(board.battle, fighter, this.fights.draw))
+    );
+    if (caught.some(({ fighter }) => holdOn(fighter))) this.struggle();
   }
 
   /**
    * Writes down what came of a trap and shows it. Nobody lies dying with no fight on, as their friends see to
-   * them; with none of them up the adventure is lost. Foes it came to have come at the party for it.
+   * them; with none of them up the adventure is lost. Foes it came to have come at the party for it; and a stone that
+   * rolls, or a face that draws somebody, has everybody about it act by turns till that is over.
    */
   private settle(board: AdventureBoard, beats: readonly Beat[]): void {
     const { run, battle, cast } = board;
@@ -235,14 +263,22 @@ export class AdventureSnareService {
     GameObject.unwatched(() =>
       GameObject.batch(() => {
         this.stage.showAtOnce(board, beats);
-        for (const fighter of party) if (!isUp(fighter) && !fighter.dead) clearAfterFight(fighter);
+        clearAfterFight(
+          party.filter((fighter) => !isUp(fighter) && !fighter.dead),
+          battle.standing
+        );
         keepFighters(run, [...party, ...harmed.map(({ fighter }) => fighter)]);
         keepSnares(run, battle.snares ?? []);
+        keepWorn(run, battle.worn);
       })
     );
     this.mark(board);
-    if (party.length > 0 && !party.some(isUp)) this.tallies.close(run, 'lost');
-    else if (harmed.length > 0) this.fights.harmed(run, [...new Set(harmed.flatMap(({ band }) => band?.id ?? []))]);
+    const heroes = cast.filter(({ band, ally }) => !band && !ally).map(({ fighter }) => fighter);
+    const isLeft = (one: Fighter): boolean => isUp(one) || hasBodyToGoTo(battle, one);
+    const bands = [...new Set(harmed.flatMap(({ band }) => band?.id ?? []))];
+    if (heroes.length > 0 && !heroes.some(isLeft)) this.tallies.close(run, 'lost');
+    else if (isTrapAtWork(battle)) this.fights.begin(run, bands);
+    else if (bands.length > 0) this.fights.harmed(run, bands);
   }
 }
 
@@ -258,18 +294,34 @@ function markOf(battle: Battle, grid: CellGrid, snare: Snare): SnareMark | null 
     const { col, row } = cellColRow(grid, from);
     return { picture: 'scorch', x: col - SCORCHED, y: row - SCORCHED, cells: SCORCHED * 2 + 1 };
   }
+  if (snare.rolling) {
+    const { col, row } = cellColRow(grid, snare.rolling.at);
+    return { picture: 'stone', x: col, y: row, cells: STONE_SPAN };
+  }
   const picture = pictureOf(battle, snare);
   if (!picture) return null;
   const { x, y, w, h } = boundsOfSnare(grid, snare);
   return { picture, x, y, cells: Math.max(w, h) };
 }
 
+/** What marks a trap that may go off yet, where that is not the wire of it. */
+const SET_PICTURES: Readonly<Partial<Record<SnareKind, string>>> = {
+  pit: 'lid',
+  spikes: 'lid',
+  darts: 'plate',
+  statue: 'plate',
+  stone: 'plate',
+  maw: 'face',
+  terrors: 'plate',
+  rift: 'plate',
+  filth: 'filth',
+};
+
 /** The picture a trap is marked by as it stands, or null for one nobody knows of and one that was seen to. */
 function pictureOf({ edition }: Battle, snare: Snare): string | null {
   const { kind, known, off } = snare;
   if (!known || off || snare.cells.length < 1) return null;
-  if (isOpenPit(snare)) return kind === 'spikes' ? 'spikes' : 'pit';
-  if (isSet(edition, snare))
-    return kind === 'pit' || kind === 'spikes' ? 'lid' : kind === 'darts' || kind === 'statue' ? 'plate' : 'wire';
+  if (isOpenPit(snare) && !snare.shut) return kind === 'spikes' ? 'spikes' : 'pit';
+  if (isSet(edition, snare)) return SET_PICTURES[kind] ?? 'wire';
   return kind === 'roof' ? 'rubble' : kind === 'net' ? 'net' : null;
 }

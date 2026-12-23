@@ -1,13 +1,7 @@
 import { kitGained, kitInto } from '@axe/domain/adventure/starting-kit';
 import { adventurerOf, type AdventurerRole } from '@axe/domain/rules5e/adventurers';
-import {
-  gearRefusal,
-  isAttuned,
-  magicItemOf,
-  mayRead,
-  MOST_ATTUNED,
-  takenOffFor,
-} from '@axe/domain/rules5e/magic-items';
+import { mostAttunedOf } from '@axe/domain/rules5e/device-lore';
+import { gearRefusal, isAttuned, isMagicArm, magicItemOf, mayRead, takenOffFor } from '@axe/domain/rules5e/magic-items';
 import { RULES_EDITIONS, type RulesEdition } from '@axe/domain/rules5e/rules-data';
 import { rulesShelf } from '@axe/testing/rules5e-fights';
 
@@ -58,9 +52,13 @@ describe('what an adventurer of a higher level begins with', () => {
             expect(takenOffFor(on, id)).toEqual([]);
             on.push(id);
           }
-          expect(on.filter((id) => isAttuned(id, edition)).length).toBeLessThanOrEqual(MOST_ATTUNED);
+          expect(on.filter((id) => isAttuned(id, edition)).length).toBeLessThanOrEqual(
+            mostAttunedOf(creature, edition)
+          );
           expect(kit.worn.length, `${edition} ${role} ${seed}`).toBeGreaterThan(0);
           for (const id of kit.bag) expect(magicItemOf(id)?.sort, id).not.toBe('gear');
+          const kinds = kit.worn.filter(isMagicArm).map((id) => magicItemOf(id)?.of || id);
+          expect(kinds, `${edition} ${role} ${seed}`).toEqual([...new Set(kinds)]);
         }
       }
     }
@@ -86,29 +84,41 @@ describe('what an adventurer of a higher level begins with', () => {
     });
   });
 
-  it('has no scroll in it but one its adventurer can read', () => {
-    const seeds = Array.from({ length: 40 }, (_, at) => `s${at}`);
-    for (const edition of RULES_EDITIONS) {
-      const { spells } = rulesShelf(edition);
-      for (const role of ROLES) {
-        const scrolls = seeds.flatMap((seed) => {
-          const { creature, kit } = kitOf(role, 20, edition, seed);
-          const read = kit.bag.map(magicItemOf).filter((item) => item?.sort === 'scroll');
-          for (const item of read) {
-            expect(
-              mayRead(
-                creature,
-                spells.find(({ id }) => id === item!.of)!
-              ),
-              `${edition} ${role} ${item!.id}`
-            ).toBe(true);
-          }
-          return read;
-        });
-        expect(scrolls.length > 0, `${edition} ${role}`).toBe(role !== 'fighter' && role !== 'rogue');
-      }
-    }
+  it('has a weapon with nine lives to steal with as many left as the dice come to, and tells of nothing else', () => {
+    const { spells } = rulesShelf('5.1');
+    const creature = adventurerOf('fighter', 20, '5.1', { spells, seed: 'a' });
+    const kits = Array.from({ length: 300 }, (_, at) =>
+      kitGained({ creature, seed: `s${at}`, worn: [] }, [16, 20], '5.1', spells)
+    );
+    const stealers = kits.flatMap(({ worn, stands = {} }) => {
+      expect(Object.keys(stands).filter((id) => !worn.includes(id))).toEqual([]);
+      return worn.filter((id) => id.startsWith('nine-lives-stealer')).map((id) => 9 - (stands[id]?.[id].used ?? 0));
+    });
+    expect(new Set(stealers).size).toBeGreaterThan(1);
+    expect(Math.min(...stealers)).toBeGreaterThanOrEqual(2);
+    expect(Math.max(...stealers)).toBeLessThanOrEqual(9);
   });
+
+  it.each(RULES_EDITIONS.flatMap((edition) => ROLES.map((role) => [role, edition] as const)))(
+    'has no scroll in it but one its adventurer can read: a %s, %s',
+    (role, edition) => {
+      const { spells } = rulesShelf(edition);
+      const scrolls = Array.from({ length: 40 }, (_, at) => `s${at}`).flatMap((seed) => {
+        const { creature, kit } = kitOf(role, 20, edition, seed);
+        const read = kit.bag.map(magicItemOf).filter((item) => item?.sort === 'scroll');
+        const lost = read.filter(
+          (item) =>
+            !mayRead(
+              creature,
+              spells.find(({ id }) => id === item!.of)!
+            )
+        );
+        expect(lost.map((item) => item!.id)).toEqual([]);
+        return read;
+      });
+      expect(scrolls.length > 0).toBe(role !== 'fighter');
+    }
+  );
 
   it('draws each thing by itself, whatever was drawn before it', () => {
     const { spells } = rulesShelf('5.2.1');
@@ -126,10 +136,10 @@ describe('what an adventurer of a higher level begins with', () => {
 
   it('goes on its adventurer over what they wear already, and into the pouch with what is there', () => {
     const held = { gold: 10, items: { 'potion-of-healing': 1 }, worn: { a: ['x'], b: ['y'] } };
-    const pouch = kitInto(held, 'a', { worn: ['z'], bag: ['potion-of-healing'], gold: 5 });
+    const pouch = kitInto(held, 'a', { worn: ['z'], bag: ['potion-of-healing'], gold: 5 }, '5.2.1');
     expect(pouch.worn).toEqual({ a: ['x', 'z'], b: ['y'] });
     expect(pouch.gold).toBe(15);
     expect(pouch.items).toEqual({ 'potion-of-healing': 2 });
-    expect(kitInto(held, 'c', { worn: [], bag: [], gold: 0 }).worn).toEqual(held.worn);
+    expect(kitInto(held, 'c', { worn: [], bag: [], gold: 0 }, '5.2.1').worn).toEqual(held.worn);
   });
 });

@@ -66,18 +66,20 @@ describe('wordOver', () => {
   });
 
   it('counts the death saves until they come to an end', () => {
-    const save = (saved: number, failed: number): Beat => ({ is: 'deathSave', who: 'a', face: 12, saved, failed });
+    const save = (saved: number, failed: number): Beat => ({ is: 'deathSave', who: 'a', saved, failed, made: true });
     expect(over(save(1, 2))).toEqual(['a', '死亡セーヴ 成功1・失敗2', 'plain']);
     expect(over(save(0, 0))).toBeNull();
   });
 
-  it('tells of a trap over the one who noticed it, saw to it or set it off', () => {
+  it('tells of a trap or a lock over the one who noticed it, put a hand to it or set it off', () => {
     const who = 'f';
     expect(
       [
         { is: 'spotted' as const, who, name: 'snare-pit', cells: [] },
         { is: 'disarm' as const, who, name: 'snare-pit', made: true },
         { is: 'disarm' as const, who, name: 'snare-net', made: false },
+        { is: 'unlock' as const, who, dc: 15, roll, made: true, cells: [] },
+        { is: 'unlock' as const, who, dc: 15, roll, made: false, cells: [] },
         { is: 'sprung' as const, who, name: 'snare-net', at: 0, cells: [] },
         { is: 'sprung' as const, who, name: 'snare-keg', at: 0, cells: [] },
       ].map(over)
@@ -85,9 +87,15 @@ describe('wordOver', () => {
       [who, '罠だ！', 'good'],
       [who, '罠を外した', 'good'],
       [who, '外しそこねた', 'bad'],
+      [who, '錠を開けた', 'good'],
+      [who, '錠が開かない', 'bad'],
       [who, '落ちてくる網！', 'bad'],
       null,
     ]);
+  });
+
+  it('tells of one who makes out an illusion', () => {
+    expect(over({ is: 'madeOut', who: 'a', spell: 'silent-image' })).toEqual(['a', '幻だ！', 'good']);
   });
 
   it('tells of one who hides, and of nothing done by those who only walk', () => {

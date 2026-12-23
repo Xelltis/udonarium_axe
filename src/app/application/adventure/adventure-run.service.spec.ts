@@ -261,5 +261,93 @@ describe('AdventureRunService', () => {
       hero.owner = 'gone';
       expect(adventure.mayPlay(hero)).toBe(true);
     });
+
+    it('is that of whoever has total control of it, whoever that one is', () => {
+      sitAs(PeerRole.Player, PeerRole.GameMaster);
+      expect([adventure.mayPlay(foe), adventure.handOn(foe)]).toEqual([false, null]);
+      const gripped = [{ name: 'dominate-monster', from: 'hero', boon: { gripped: true } }];
+      run.fighters = JSON.stringify({ foe: { effects: gripped } });
+      expect([adventure.mayPlay(foe), adventure.goesByItself(foe)]).toEqual([true, false]);
+      hero.autoPlay = '1';
+      expect(adventure.goesByItself(foe)).toBe(true);
+      adventure.setActsByItself(foe, false);
+      expect([foe.autoPlay, hero.autoPlay]).toEqual(['', '1']);
+    });
+
+    it('is a hand for one that does what it was told in words, played by whoever would play it', () => {
+      sitAs(PeerRole.GameMaster);
+      run.fighters = JSON.stringify({
+        foe: { effects: [{ name: 'suggestion', from: 'hero', boon: { worded: true } }] },
+      });
+      expect([adventure.mayPlay(foe), adventure.goesByItself(foe)]).toEqual([true, false]);
+      vi.restoreAllMocks();
+      sitAs(PeerRole.Player, PeerRole.GameMaster);
+      expect(adventure.mayPlay(foe)).toBe(false);
+    });
+
+    it('may be given inspiration by whoever leads, being of the party, and not while somebody is asked', () => {
+      sitAs(PeerRole.GameMaster);
+      [hero, foe].forEach((piece) => (piece.rulesKey = '5.2.1/@fighter/1'));
+      expect([hero, foe].map((piece) => adventure.mayInspire(piece))).toEqual([true, false]);
+      hero.rulesKey = '5.2.1/wolf';
+      expect(adventure.mayInspire(hero)).toBe(false);
+      hero.rulesKey = '5.1/@fighter/1';
+      expect(adventure.mayInspire(hero)).toBe(true);
+      run.asks = '{}';
+      TestBed.inject(ObjectChangeService).notifyChanged(run.identifier);
+      expect(adventure.mayInspire(hero)).toBe(false);
+      run.asks = '';
+      TestBed.inject(ObjectChangeService).notifyChanged(run.identifier);
+      sitAs(PeerRole.Player, PeerRole.GameMaster);
+      expect(adventure.mayInspire(hero)).toBe(false);
+    });
+
+    it('may hand its inspiration on by the older rules to those of the party who have none', () => {
+      sitAs(PeerRole.GameMaster);
+      const other = GameCharacter.create('other', 1, '');
+      other.sceneKey = 'other';
+      run.heroes = '["hero","other"]';
+      const has = { effects: [{ name: 'Inspiration', from: 'hero', boon: { inspires: true } }] };
+      const keep = (kept: object): void => {
+        run.fighters = JSON.stringify(kept);
+        TestBed.inject(ObjectChangeService).notifyChanged(run.identifier);
+      };
+      const to = () => adventure.mayHandOnTo(hero).map(({ sceneKey }) => sceneKey);
+      [hero, other, foe].forEach((piece) => (piece.rulesKey = '5.1/@fighter/1'));
+      keep({});
+      expect(to()).toEqual([]);
+      keep({ hero: has });
+      expect(to()).toEqual(['other']);
+      keep({ hero: has, other: has });
+      expect(to()).toEqual([]);
+      keep({ hero: has });
+      hero.rulesKey = '5.2.1/@fighter/1';
+      expect(to()).toEqual([]);
+      hero.rulesKey = '5.1/@fighter/1';
+      vi.spyOn(adventure, 'mayPlay').mockReturnValue(false);
+      expect(to()).toEqual([]);
+    });
+
+    it('is told what is to end the spell that imprisons it, to whoever leads and out of a fight alone', () => {
+      sitAs(PeerRole.GameMaster);
+      const shut = (words?: string) => [
+        { name: 'imprisonment', from: 'hero', bound: { spell: 'imprisonment', words } },
+      ];
+      run.fighters = JSON.stringify({
+        hero: { effects: shut() },
+        foe: { gone: true, effects: shut('The moon falls') },
+      });
+      expect([hero, foe].map((piece) => adventure.imprisonedTill(piece))).toEqual(['', 'The moon falls']);
+      expect(adventure.isAway(hero)).toBe(false);
+      expect(adventure.imprisonedTill(GameCharacter.create('guest', 1, ''))).toBeNull();
+      run.fight = JSON.stringify({ bands: ['0'], order: ['hero', 'foe'] });
+      TestBed.inject(ObjectChangeService).notifyChanged(run.identifier);
+      expect(adventure.imprisonedTill(foe)).toBeNull();
+      run.fight = '';
+      TestBed.inject(ObjectChangeService).notifyChanged(run.identifier);
+      vi.restoreAllMocks();
+      sitAs(PeerRole.Player, PeerRole.GameMaster);
+      expect(adventure.imprisonedTill(foe)).toBeNull();
+    });
   });
 });

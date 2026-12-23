@@ -5,6 +5,7 @@ import { BUNDLED_PIECE_MODELS } from '@axe/core/storage/bundled-models';
 import { CREATURE_COIN_URLS, creatureCoinUrl } from '@axe/domain/media/creature-coins';
 import { ADVENTURER_ROLES, adventurerOf } from '@axe/domain/rules5e/adventurers';
 import { type Creature, RULES_EDITIONS } from '@axe/domain/rules5e/rules-data';
+import { turnedThingsFor } from '@axe/domain/rules5e/turned-things';
 import { rulesShelf } from '@axe/testing/rules5e-fights';
 import { describe, expect, it } from 'vitest';
 
@@ -39,6 +40,14 @@ describe('lookOf', () => {
       'wizard',
       ...ADVENTURER_ROLES.slice(4),
     ]);
+  });
+
+  it('draws a thing somebody has been turned into as something made of the same, and never as a coin', () => {
+    const things = turnedThingsFor('large');
+    const urls = things.map((one) => foeLookOf(one, 'coins').url);
+    expect(urls.filter((url) => !existsSync(url.replace('./', 'src/')))).toEqual([]);
+    expect(new Set(urls).size).toBe(7);
+    expect(lookOf({ id: 'thing-small-wood' })).toEqual({ url: './assets/images/model-pictures/prop_crate.icon.webp' });
   });
 
   it('draws one that goes by another name in the other edition as the same', () => {

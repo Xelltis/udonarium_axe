@@ -49,6 +49,7 @@ import type { WaterSpout } from '@axe/domain/tabletop/water/water-falls';
 import type { LowWalls } from '@axe/domain/tabletop/world/near-walls';
 import { type SkyDome, skyDomeAt } from '@axe/domain/tabletop/world/sky-dome';
 import { type SkyLight, skyLightAt } from '@axe/domain/tabletop/world/sky-light';
+import type { TableWorldSpellWall } from '@axe/domain/tabletop/world/spell-walls';
 import type { TableWorldSprite } from '@axe/domain/tabletop/world/table-sprites';
 import type { TableWorld, TableWorldCap } from '@axe/domain/tabletop/world/table-world';
 import { readiesAhead, readyAhead } from '@axe/infrastructure/table-3d/ready-ahead';
@@ -86,6 +87,7 @@ class FakeEngine implements Table3dEngine {
   effectFrames: EffectFrame[] = [];
   glows: (Table3dVeil | null)[] = [];
   fogAirSheets: (readonly Table3dFogAirSheet[])[] = [];
+  spellWalls: readonly TableWorldSpellWall[] = [];
   spoutsHeard: (spouts: readonly WaterSpout[]) => void = () => undefined;
   modelMotions: boolean[] = [];
   weathers: (Table3dWeatherFall | null)[] = [];
@@ -153,6 +155,9 @@ class FakeEngine implements Table3dEngine {
   }
   setFogAir(sheets: readonly Table3dFogAirSheet[]): void {
     this.fogAirSheets.push(sheets);
+  }
+  setSpellWalls(walls: readonly TableWorldSpellWall[]): void {
+    this.spellWalls = walls;
   }
 
   setModelMotion(moving: boolean): void {
@@ -288,6 +293,7 @@ class FakeEngine implements Table3dEngine {
       floorPictures: 0,
       waterParts: 0,
       fogAirSheets: 0,
+      spellWalls: 0,
       weatherDrops: 0,
       sky: false,
       backdrops: 0,

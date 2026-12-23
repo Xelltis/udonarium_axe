@@ -2,6 +2,7 @@ import { BUNDLED_PIECE_MODELS, type BundledPieceModel } from '@axe/core/storage/
 import { FOE_LOOKS, type FoeLook } from '@axe/domain/adventure/run-records';
 import { creatureCoinUrl } from '@axe/domain/media/creature-coins';
 import type { Creature } from '@axe/domain/rules5e/rules-data';
+import { readTurnedThing, type ThingStuff } from '@axe/domain/rules5e/turned-things';
 
 /** What a creature of the rules is drawn as. */
 export interface CreatureLook {
@@ -33,15 +34,18 @@ const FIGURES: Readonly<Record<string, BundledPieceModel>> = {
 /** The creatures that are drawn as another is: the same one by its name in the other edition, or one of its kin. */
 const DRAWN_AS: Readonly<Record<string, string>> = {
   androsphinx: 'sphinx-male',
+  'animated-chain': 'flying-sword',
   'animated-flying-sword': 'flying-sword',
   'animated-object': 'flying-sword',
   'animated-rug-of-smothering': 'rug-of-smothering',
+  'animated-tree': 'treant',
   'azer-sentinel': 'azer',
   'bugbear-stalker': 'bugbear',
   'bugbear-warrior': 'bugbear',
   'centaur-trooper': 'centaur',
   'cult-fanatic': 'cultist-fanatic',
   'draconic-spirit': 'young-red-dragon',
+  'floating-disk': 'flying-sword',
   'giant-insect': 'giant-spider',
   'giant-poisonous-snake': 'giant-venomous-snake',
   'giant-sea-horse': 'giant-seahorse',
@@ -65,7 +69,19 @@ const DRAWN_AS: Readonly<Record<string, string>> = {
   'swarm-of-poisonous-snakes': 'swarm-of-venomous-snakes',
   'swarm-of-quippers': 'swarm-of-piranhas',
   tough: 'thug',
+  'unseen-servant': 'invisible-stalker',
   'warrior-veteran': 'veteran',
+};
+
+/** What a thing somebody has been turned into is drawn as, by what it is made of: something of that there is a model of. */
+const THINGS: Readonly<Record<ThingStuff, string>> = {
+  cloth: 'prop_flourSacks',
+  glass: 'prop_crystalPedestal',
+  wood: 'prop_crate',
+  stone: 'rock_boulder',
+  iron: 'prop_anvil',
+  mithral: 'prop_candelabra',
+  adamantine: 'prop_safe',
 };
 
 /**
@@ -73,15 +89,20 @@ const DRAWN_AS: Readonly<Record<string, string>> = {
  * where there is none, rather than the figure of something it is not.
  */
 export function lookOf({ id }: Pick<Creature, 'id'>): CreatureLook {
+  const thing = readTurnedThing(id);
+  if (thing) return { url: `./assets/images/model-pictures/${THINGS[thing.stuff]}.icon.webp` };
   const word = id.split('-').find((part) => part in FIGURES);
   if (!word) return { url: `./assets/images/foes/${DRAWN_AS[id] ?? id}.webp` };
   const model = FIGURES[word];
   return { url: `./assets/images/piece_${model}_3d.webp`, model };
 }
 
-/** What a foe of an adventure is drawn as: as the creature it is (see `lookOf`), or as the coin of its kind. */
+/**
+ * What a foe of an adventure is drawn as: as the creature it is (see `lookOf`), or as the coin of its kind, but for one
+ * turned into a thing, which is no creature.
+ */
 export function foeLookOf(creature: Pick<Creature, 'id' | 'type'>, look: FoeLook): CreatureLook {
-  return look === 'coins' ? { url: creatureCoinUrl(creature.type) } : lookOf(creature);
+  return look === 'coins' && !readTurnedThing(creature.id) ? { url: creatureCoinUrl(creature.type) } : lookOf(creature);
 }
 
 /** What a piece is drawn as: its picture and its model, by their identifiers, the model's empty for none. */

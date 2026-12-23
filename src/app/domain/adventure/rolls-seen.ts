@@ -1,12 +1,28 @@
 import type { BattleScene } from '@axe/domain/adventure/beat-look';
 import type { Beat, RollShown } from '@axe/domain/rules5e/battle';
+import { DEATH_SAVE_DC } from '@axe/domain/rules5e/battle-rolls';
 import type { InitiativeRoll } from '@axe/domain/rules5e/initiative';
 import type { Ability, DamageKind } from '@axe/domain/rules5e/rules-data';
 import type { DiceThrown, RollMode } from '@axe/domain/rules5e/rules-dice';
 
 /** What dice are rolled for. */
 export type RollFor =
-  'attack' | 'save' | 'death' | 'disarm' | 'hide' | 'initiative' | 'harm' | 'heal' | 'shield' | 'wander';
+  | 'attack'
+  | 'save'
+  | 'death'
+  | 'disarm'
+  | 'unlock'
+  | 'burst'
+  | 'hide'
+  | 'search'
+  | 'study'
+  | 'wild'
+  | 'force'
+  | 'initiative'
+  | 'harm'
+  | 'heal'
+  | 'shield'
+  | 'wander';
 
 /** What became of a roll against a difficulty, a telling blow and a fumble among them. */
 export type RollCame = 'hit' | 'miss' | 'crit' | 'fumble' | 'made' | 'failed';
@@ -67,7 +83,7 @@ interface Rolling {
  */
 export function rolledPartsOf({ head, then }: BattleScene): RolledPart[] {
   const left = rollingIn(head, then);
-  const isBroad = head.is === 'use' || head.is === 'sprung';
+  const isBroad = head.is === 'use' || head.is === 'sprung' || head.is === 'beholds';
   const parts: RolledPart[] = [];
   let at = 0;
   do {
@@ -130,8 +146,8 @@ export function initiativeSeen({ who, faces, mode, bonus, total }: InitiativeRol
 }
 
 /** The hit dice somebody spends at a rest. */
-export function restSeen(who: string, thrown: DiceThrown): RollSeen {
-  return sumSeen('heal', who, who, '', [thrown]);
+export function restSeen(who: string, ...thrown: readonly DiceThrown[]): RollSeen {
+  return sumSeen('heal', who, who, '', thrown);
 }
 
 function rollOf(beat: Beat, head: Beat): { key: unknown; isTest: boolean; seen: RollSeen } | null {
@@ -153,17 +169,35 @@ function rollOf(beat: Beat, head: Beat): { key: unknown; isTest: boolean; seen: 
       return test(seen, `${name}/${ability}/${dc}`);
     }
     case 'deathSave': {
-      const { who, face } = beat;
-      if (face < 1) return null;
-      const dice = [{ sides: 20, face }];
-      return test({ who, to: 'death', name: '', dice, plus: 0, total: face, against: 10, came: cameOf(face >= 10) });
+      const { who, roll, made } = beat;
+      if (!roll) return null;
+      return test({ ...testSeen(who, 'death', '', roll), against: DEATH_SAVE_DC, came: cameOf(made) });
     }
     case 'disarm': {
-      const { who, name, dc, roll, made } = beat;
-      return roll ? test({ ...testSeen(who, 'disarm', name, roll), against: dc, came: cameOf(made) }) : null;
+      const { who, name, by, dc, roll, made } = beat;
+      const to = by === 'hold-back' || by === 'pry' ? 'force' : 'disarm';
+      return roll ? test({ ...testSeen(who, to, name, roll), against: dc, came: cameOf(made) }) : null;
     }
-    case 'hide':
-      return beat.roll ? test(testSeen(beat.who, 'hide', head.is === 'use' ? head.name : '', beat.roll)) : null;
+    case 'unlock': {
+      const { who, dc, roll, made } = beat;
+      return test({ ...testSeen(who, 'unlock', '', roll), against: dc, came: cameOf(made) });
+    }
+    case 'travels': {
+      const { who, name, dc, roll, made } = beat;
+      return test({ ...testSeen(who, 'wild', name, roll), against: dc, came: cameOf(made) });
+    }
+    case 'burst': {
+      const { who, dc, roll, made } = beat;
+      return roll ? test({ ...testSeen(who, 'burst', '', roll), against: dc, came: cameOf(made) }) : null;
+    }
+    case 'hide': {
+      const { who, roll, dc, failed } = beat;
+      if (!roll) return null;
+      const seen = testSeen(who, 'hide', head.is === 'use' ? head.name : '', roll);
+      return test(dc === undefined ? seen : { ...seen, against: dc, came: cameOf(!failed) });
+    }
+    case 'search':
+      return test(testSeen(beat.who, beat.by ? 'study' : 'search', '', beat.roll));
     case 'hurt': {
       if (!beat.thrown) return null;
       const types = [...new Set(beat.parts.map(({ type }) => type))];
@@ -175,7 +209,7 @@ function rollOf(beat: Beat, head: Beat): { key: unknown; isTest: boolean; seen: 
       if (!beat.thrown) return null;
       const isHeal = beat.is === 'heal';
       const by = (isHeal ? beat.by : undefined) ?? head.who;
-      const name = isHeal ? beat.name : 'name' in head ? head.name : '';
+      const name = isHeal ? beat.name : ('name' in head && head.name) || '';
       const seen = sumSeen(isHeal ? 'heal' : 'shield', by, beat.who, name, beat.thrown);
       return { key: beat.thrown[0].faces, isTest: false, seen };
     }

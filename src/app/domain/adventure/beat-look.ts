@@ -105,12 +105,13 @@ export function lookOfAttack({ name, far, types }: Pick<AttackBeat, 'name' | 'fa
  * The effect something done without a roll to hit is shown by, given what came of it, or null for what is
  * told in words alone: a breath from whoever breathes it, a burst on the ground it is aimed at, a bolt that
  * cannot miss at each it is sent to, or at the cell where it is sent at nobody, a light about those it helps, and
- * a foul air about one a shrine answers ill.
+ * a foul air about one a shrine answers ill. What only puts down something to go off later sends a bolt there, and
+ * bursts as that goes off.
  *
  * `helps` says whether it is done for those of the same side, as a boon that is a bane to a foe shows nothing.
  */
 export function lookOfUse(
-  { area, types = [], aim, targets, who, spell }: UseBeat,
+  { area, types = [], aim, targets, who, spell, charge }: UseBeat,
   came: readonly Beat[],
   helps: boolean
 ): BeatLook | null {
@@ -118,6 +119,7 @@ export function lookOfUse(
     return { preset: preset('miasma_2'), on: 'targets' };
   if (came.some((beat) => beat.is === 'heal' && beat.by === who)) return { preset: preset('heal_2'), on: 'targets' };
   const kind = types[0];
+  if (kind && charge === 'laid') return aim === undefined ? null : { preset: preset(BOLTS[kind]), on: 'aim' };
   if (kind && !area && !spell && targets.length < 1 && aim !== undefined)
     return { preset: preset(BOLTS[kind]), on: 'aim' };
   if (!kind) {
@@ -145,7 +147,7 @@ export function lookOfCondition(condition: ConditionName): string | null {
 /** Where what a trap goes off with is played: over the ground it strikes, where it stands, or at whoever set it off. */
 type SnareLookOn = 'ground' | 'there' | 'who';
 
-/** What a trap goes off with; nothing for a net, which holds them. */
+/** What a trap goes off with; nothing for a net, which holds them, and for filth, which does nothing to be seen. */
 const SNARE_LOOKS: Readonly<Record<SnareKind, { readonly key: string; readonly on: SnareLookOn } | null>> = {
   roof: { key: 'rubble_2', on: 'ground' },
   net: null,
@@ -155,6 +157,13 @@ const SNARE_LOOKS: Readonly<Record<SnareKind, { readonly key: string; readonly o
   darts: { key: 'arrow_1', on: 'who' },
   needle: { key: 'miasma_2', on: 'who' },
   keg: { key: 'nova_3', on: 'there' },
+  fissure: { key: 'impact_1', on: 'who' },
+  opening: { key: 'impact_1', on: 'who' },
+  stone: { key: 'rubble_2', on: 'there' },
+  maw: { key: 'miasma_2', on: 'who' },
+  filth: null,
+  terrors: { key: 'shadow_1', on: 'who' },
+  rift: { key: 'shadow_3', on: 'who' },
 };
 
 /** The effect a trap goes off with, and where it is played, or null for one that has none. */
@@ -163,6 +172,9 @@ export function lookOfSnare(name: string): { readonly preset: string; readonly o
   const look = kind && SNARE_LOOKS[kind];
   return look ? { preset: preset(look.key), on: look.on } : null;
 }
+
+/** The effect something dreadful that is no trap shows itself with, where it is. */
+export const DREAD_LOOK = preset('shadow_1');
 
 /** What the badge of a condition is marked with, and the effect it takes hold with. */
 export const CONDITION_LOOKS: Readonly<
@@ -201,9 +213,20 @@ const HEADS: ReadonlySet<Beat['is']> = new Set([
   'deathSave',
   'recharge',
   'hide',
+  'search',
+  'poise',
+  'swap',
+  'tied',
+  'resists',
+  'urged',
   'sprung',
+  'beholds',
   'spotted',
   'disarm',
+  'unlock',
+  'burst',
+  'rolls',
+  'meal',
 ]);
 
 /**

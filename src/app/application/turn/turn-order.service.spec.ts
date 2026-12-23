@@ -331,6 +331,18 @@ describe('TurnOrderService', () => {
     expect(turnState.round).toBe(1);
   });
 
+  it('gives a piece one more turn in the round, for one that may take it or a seat that plays for all', () => {
+    for (let pressed = 0; pressed < 3; pressed += 1) service.next();
+    expect([service.currentIdentifier, turnState.round]).toEqual([chars[1].identifier, 1]);
+    vi.spyOn(service, 'mayTakeTurnFor').mockReturnValue(false);
+    service.takeAgain(chars[0].identifier);
+    expect(service.currentIdentifier).toBe(chars[1].identifier);
+    service.takeAgain(chars[0].identifier, { trusted: true });
+    expect([service.currentIdentifier, turnState.round]).toEqual([chars[0].identifier, 1]);
+    service.next();
+    expect(service.currentIdentifier).toBe(chars[2].identifier);
+  });
+
   it('prev reverses the sequence back to idle', () => {
     service.next(); // round 1 begins
     service.next(); // first character
