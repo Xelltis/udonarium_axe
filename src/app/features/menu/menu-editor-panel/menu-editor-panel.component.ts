@@ -16,6 +16,7 @@ import { ConfirmService } from '@axe/application/ui/confirm.service';
 import { ContextMenuAction, ContextMenuService } from '@axe/application/ui/context-menu.service';
 import { MenuLayoutService } from '@axe/application/ui/menu-layout.service';
 import { buildReorderContextMenu } from '@axe/application/ui/reorder-context-menu';
+import { TOOLBAR_CHOICES, ToolbarSceneService, ToolbarTurnedTo } from '@axe/application/ui/toolbar-scene.service';
 import { downloadBlob } from '@axe/core/util/download-blob';
 import { PeerRole } from '@axe/domain/peer/peer-role';
 import { defaultMenuLayout } from '@axe/domain/ui/builtin-menu-layouts';
@@ -28,6 +29,9 @@ import {
   menuCommandsFor,
   MenuSurface,
   menuSurfaceTakesGroups,
+  sceneOfSurface,
+  toolbarLineupOf,
+  toolbarOfSurface,
 } from '@axe/domain/ui/menu-command';
 import { isMenuGroup, MenuGroup, MenuLayout, MenuNode } from '@axe/domain/ui/menu-layout';
 import {
@@ -49,6 +53,7 @@ import { MenuCommandService } from '@axe/features/menu/menu-command.service';
 import { MenuCommandPickerComponent } from '@axe/features/menu/menu-editor-panel/menu-command-picker.component';
 import { UiEmptyStateComponent } from '@axe/ui/components/empty-state/empty-state.component';
 import { IconPickerComponent } from '@axe/ui/components/icon-picker/icon-picker.component';
+import { TOOLBAR_CHOICE_LABEL_KEYS } from '@axe/ui/components/toolbar-scenes/toolbar-scenes.component';
 import { RowReorder } from '@axe/ui/dragging/row-reorder';
 import { TranslocoModule } from '@jsverse/transloco';
 
@@ -69,6 +74,17 @@ interface EditorRow {
   lost: boolean;
 }
 
+/** One line of the list of what a toolbar may hold, ticked where the lineup holds it. */
+interface ChecklistLine {
+  command: MenuCommand;
+  /** What it is called on the lineup, or by its own name where the lineup does not hold it. */
+  name: string;
+  /** The mark it wears on the lineup, or its own. */
+  icon: string;
+  /** Whether the lineup holds it. */
+  on: boolean;
+}
+
 /** The marks the menus already wear, which are the ones worth offering before anything is typed. */
 function marksInUse(): string[] {
   const marks = new Set(MENU_COMMANDS.map((command) => command.icon));
@@ -79,11 +95,13 @@ function marksInUse(): string[] {
 }
 
 /**
- * Arranging the drawer and the two toolbars.
+ * Arranging the drawer, the two toolbars and the chat tools.
  *
  * What is arranged here belongs to this browser: the room never sees it, and neither does anybody
  * else at the table. Every menu can be emptied outright and put back the way it came, so there is
- * nothing here somebody can break and not undo.
+ * nothing here somebody can break and not undo. A toolbar is chosen whole, and then the lineup of
+ * one of its scenes beneath it, beside how this browser draws the toolbar; its tabs put away, only
+ * the whole of it is drawn, and only that is offered.
  */
 @Component({
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -103,29 +121,50 @@ export class MenuEditorPanelComponent {
   /** The marks offered before anything is typed into the search. */
   protected readonly suggestedIcons = marksInUse();
 
-  /** Which menu is being arranged. */
+  /** Which menu is asked to be arranged: one of a toolbar's scenes is asked for by its lineup. */
   readonly surface = signal<MenuSurface>('fab');
 
-  /** The menus this seat may arrange; a player has no master's bar to arrange and the other way about. */
+  /** How this browser draws its toolbars, which is set beside the toolbar's lineups. */
+  protected readonly scenes = inject(ToolbarSceneService);
+
+  /**
+   * The menus this seat may choose, each toolbar whole; a player has no master's bar to arrange and
+   * the other way about.
+   */
   protected readonly surfaces = computed<MenuSurface[]>(() => {
     const role = this.commands.role();
     return MENU_SURFACES.filter((held) => {
-      const base = baseMenuSurfaceOf(held);
-      if (base === 'gmToolbar') return role === PeerRole.GameMaster;
-      if (base === 'plToolbar') return role === PeerRole.Player;
+      if (baseMenuSurfaceOf(held) !== held) return false;
+      if (held === 'gmToolbar') return role === PeerRole.GameMaster;
+      if (held === 'plToolbar') return role === PeerRole.Player;
       return true;
     });
   });
 
-  /** Whether this menu has anywhere to open a small menu, which only the drawer has. */
-  protected readonly takesGroups = computed(() => menuSurfaceTakesGroups(this.surface()));
+  /** The toolbar being arranged, or null while another menu is. */
+  protected readonly toolbar = computed(() => toolbarOfSurface(this.surface()));
 
-  private readonly layout = computed<MenuLayout>(() => this.layouts.layoutOf(this.surface())());
+  /** The menu arranged now: a toolbar with its tabs put away has only the whole of itself to arrange. */
+  private readonly shown = computed<MenuSurface>(() => {
+    const toolbar = this.toolbar();
+    return toolbar !== null && !this.scenes.tabs() ? toolbar : this.surface();
+  });
+
+  /** Which of the toolbar's tabs is chosen, the whole of it for any other menu. */
+  protected readonly scene = computed<ToolbarTurnedTo>(() => sceneOfSurface(this.surface()) ?? 'all');
+
+  protected readonly sceneChoices = TOOLBAR_CHOICES;
+  protected readonly sceneLabelKeys = TOOLBAR_CHOICE_LABEL_KEYS;
+
+  /** Whether this menu has anywhere to open a small menu, which only the drawer has. */
+  protected readonly takesGroups = computed(() => menuSurfaceTakesGroups(this.shown()));
+
+  private readonly layout = computed<MenuLayout>(() => this.layouts.layoutOf(this.shown())());
 
   /** Whether this screen has arranged this menu itself, which is what there is to put back. */
   protected readonly arranged = computed(() => {
     this.layout();
-    return this.layouts.isArranged(this.surface());
+    return this.layouts.isArranged(this.shown());
   });
 
   /** The arrangement as rows, the small menus with what is in them beneath. */
@@ -145,11 +184,62 @@ export class MenuEditorPanelComponent {
         .map((row) => row.command?.key)
         .filter((key): key is string => key !== undefined)
     );
-    return menuCommandsFor(this.surface(), this.commands.seat()).filter((command) => !used.has(command.key));
+    return menuCommandsFor(this.shown(), this.commands.seat()).filter((command) => !used.has(command.key));
+  });
+
+  /** Whether a toolbar's lineup is shown as the list of everything it may hold rather than in its order. */
+  protected readonly listing = signal(false);
+
+  /** Whether the list is what is shown, which it is only for a toolbar. */
+  protected readonly listed = computed(() => this.listing() && this.toolbar() !== null);
+
+  /** Everything this seat may put on the lineup, ticked where the lineup holds it. */
+  protected readonly checklist = computed<ChecklistLine[]>(() => {
+    const held = new Map<string, EditorRow>();
+    for (const row of this.rows()) if (row.command && !held.has(row.command.key)) held.set(row.command.key, row);
+    return menuCommandsFor(this.shown(), this.commands.seat()).map((command) => {
+      const row = held.get(command.key);
+      return {
+        command,
+        name: row?.name ?? this.t(command.labelKey),
+        icon: row?.icon ?? command.icon,
+        on: row !== undefined,
+      };
+    });
   });
 
   protected choose(surface: MenuSurface): void {
     this.surface.set(surface);
+  }
+
+  /** Whether a menu chosen whole is the one being arranged, or the toolbar whose scene is. */
+  protected isChosen(surface: MenuSurface): boolean {
+    return baseMenuSurfaceOf(this.surface()) === surface;
+  }
+
+  /** Turns to the lineup of one of the toolbar's tabs. */
+  protected chooseScene(choice: ToolbarTurnedTo): void {
+    const toolbar = this.toolbar();
+    if (toolbar !== null) this.surface.set(toolbarLineupOf(toolbar, choice));
+  }
+
+  protected checkedOf(event: Event): boolean {
+    return (event.target as HTMLInputElement).checked;
+  }
+
+  /**
+   * Puts a command on the end of the lineup, ticked, or takes it off wherever it is, cleared. One the
+   * lineup holds already is not put on again.
+   */
+  protected tick(command: MenuCommand, on: boolean): void {
+    const held = this.layout();
+    const rows = this.rows().filter((row) => row.command?.key === command.key);
+    if (on) {
+      if (rows.length === 0) this.write(addMenuItem(held, command.key, null));
+      return;
+    }
+    const after = rows.reduce((layout, row) => removeMenuNode(layout, row.node.id), held);
+    if (after !== held) this.write(after);
   }
 
   protected surfaceLabelKey(surface: MenuSurface): string {
@@ -208,7 +298,7 @@ export class MenuEditorPanelComponent {
   /** Puts this menu back the way it came, once whoever asked has said they mean it. */
   protected async reset(): Promise<void> {
     if (!(await this.confirm.ask(this.t('feature.menuEditor.resetConfirm')))) return;
-    this.layouts.reset(this.surface());
+    this.layouts.reset(this.shown());
   }
 
   private readonly fileInput = viewChild<ElementRef<HTMLInputElement>>('fileInput');
@@ -248,7 +338,7 @@ export class MenuEditorPanelComponent {
   protected readonly failed = signal(false);
 
   private write(layout: MenuLayout): void {
-    this.layouts.save(this.surface(), layout);
+    this.layouts.save(this.shown(), layout);
   }
 
   private rowOf(node: MenuNode, parent: MenuParent): EditorRow {

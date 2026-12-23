@@ -3,7 +3,7 @@ import { expect, test } from '@playwright/test';
 import { becomeGm, openPanel, openPanelFrom, waitAppReady } from './helpers';
 
 test.describe('the scenes of the toolbar', () => {
-  test('turns the game master’s tools to the lineup of a scene, named, opens one from there, and keeps the scene over a reload', async ({
+  test('turns the game master’s tools to the lineup of a scene, by marks alone, opens one from there, and keeps the scene over a reload', async ({
     page,
   }) => {
     await waitAppReady(page);
@@ -13,7 +13,8 @@ test.describe('the scenes of the toolbar', () => {
 
     await bar.getByTestId('toolbar-scene-stage').click();
     await expect(bar.getByTestId('toolbar-scene-stage')).toHaveAttribute('aria-pressed', 'true');
-    await expect(bar.getByTestId('icon-button-text').filter({ hasText: 'ジュークボックス' })).toBeVisible();
+    await expect(bar.locator('[title="ジュークボックス"]')).toBeVisible();
+    await expect(bar.getByTestId('icon-button-text')).toHaveCount(0);
     await expect(bar.locator('[title^="暗闇"]')).toHaveCount(0);
 
     await bar.locator('[title="ジュークボックス"]').click();
@@ -28,11 +29,47 @@ test.describe('the scenes of the toolbar', () => {
     await expect(bar.getByTestId('icon-button-text')).toHaveCount(0);
   });
 
+  test('sets the game master’s tools from the ⋯ of their tabs: names on the buttons, the tabs put away and back, and the lineup picked from a list', async ({
+    page,
+  }) => {
+    await waitAppReady(page);
+    await becomeGm(page);
+    const bar = page.locator('gm-toolbar');
+    const menu = page.locator('context-menu');
+    const choose = async (name: string) => {
+      await bar.getByTestId('toolbar-scenes-more').click();
+      await menu.getByText(name).click();
+    };
+    await bar.getByTestId('toolbar-scene-stage').click();
+
+    await choose('ボタンに名前を添える');
+    await expect(bar.getByTestId('icon-button-text').filter({ hasText: 'ジュークボックス' })).toBeVisible();
+
+    await choose('場面のタブを使う');
+    await expect(bar.getByTestId('toolbar-scenes')).toHaveCount(0);
+    await expect(bar.locator('[title^="暗闇"]')).toBeVisible();
+    await waitAppReady(page);
+    await becomeGm(page);
+    await expect(bar.getByTestId('toolbar-scenes')).toHaveCount(0);
+    await choose('場面のタブを使う');
+    await expect(bar.getByTestId('toolbar-scene-stage')).toHaveAttribute('aria-pressed', 'true');
+
+    await choose('並びを編集…');
+    const editor = page.locator('ui-panel').filter({ has: page.getByTestId('menu-editor-toolbar') });
+    await expect(editor.getByTestId('menu-editor-scene-stage')).toHaveAttribute('aria-pressed', 'true');
+    await editor.getByTestId('menu-editor-checklist-toggle').click();
+    await editor.getByTestId('menu-editor-check-jukebox').uncheck();
+    await expect(bar.locator('[title="ジュークボックス"]')).toHaveCount(0);
+    await editor.getByTestId('menu-editor-check-jukebox').check();
+    await expect(bar.locator('[title="ジュークボックス"]')).toBeVisible();
+    await expect(bar.locator('ui-icon-button button').last()).toHaveAttribute('title', 'ジュークボックス');
+  });
+
   test('turns to the fight as a round begins and back as the turn order is reset, for a seat that has it follow', async ({
     page,
   }) => {
     await page.addInitScript(() => {
-      localStorage.setItem('ui-toolbar-scene', JSON.stringify({ scene: 'play', follows: true }));
+      localStorage.setItem('ui-toolbar-scene', JSON.stringify({ scene: 'play', follows: true, names: true }));
     });
     await waitAppReady(page);
     await becomeGm(page);
@@ -55,6 +92,9 @@ test.describe('the scenes of the toolbar', () => {
   test('keeps a scene with more tools than fit to one row: the names that fit are written, the rest stay as icons that are pressed the same', async ({
     page,
   }) => {
+    await page.addInitScript(() => {
+      localStorage.setItem('ui-toolbar-scene', JSON.stringify({ scene: 'all', follows: true, names: true }));
+    });
     await waitAppReady(page);
     const bar = page.locator('pl-toolbar');
     const box = bar.locator('> div');
@@ -90,7 +130,7 @@ test.describe('the scenes of the toolbar', () => {
       page,
     }) => {
       await page.addInitScript(() => {
-        localStorage.setItem('ui-toolbar-scene', JSON.stringify({ scene: 'battle', follows: false }));
+        localStorage.setItem('ui-toolbar-scene', JSON.stringify({ scene: 'battle', follows: false, names: true }));
       });
       await waitAppReady(page);
       await becomeGm(page);

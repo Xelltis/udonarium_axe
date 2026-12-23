@@ -1,6 +1,8 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { ConfirmService } from '@axe/application/ui/confirm.service';
 import { MenuLayoutService } from '@axe/application/ui/menu-layout.service';
+import { ToolbarSceneService } from '@axe/application/ui/toolbar-scene.service';
+import { STORAGE_KEYS } from '@axe/core/storage/storage-keys';
 import { PeerCursor } from '@axe/domain/peer/peer-cursor';
 import { PeerRole } from '@axe/domain/peer/peer-role';
 import { DEFAULT_MENU_LAYOUTS } from '@axe/domain/ui/builtin-menu-layouts';
@@ -13,7 +15,14 @@ describe('MenuEditorPanelComponent', () => {
   let fixture: ComponentFixture<MenuEditorPanelComponent>;
   let layouts: MenuLayoutService;
 
-  const KEYS = ['axe.menu.fab', 'axe.menu.gmToolbar', 'axe.menu.plToolbar'];
+  const KEYS = [
+    'axe.menu.fab',
+    'axe.menu.gmToolbar',
+    'axe.menu.plToolbar',
+    'axe.menu.gmStage',
+    'axe.menu.gmBattle',
+    STORAGE_KEYS.toolbarScene,
+  ];
 
   function seatAs(role: PeerRole): void {
     PeerCursor.createMyCursor().role = role;
@@ -103,7 +112,7 @@ describe('MenuEditorPanelComponent', () => {
       providers: [...TEST_PROVIDERS],
     }).compileComponents();
     layouts = TestBed.inject(MenuLayoutService);
-    for (const surface of ['fab', 'gmToolbar', 'plToolbar'] as const) layouts.reset(surface);
+    for (const surface of ['fab', 'gmToolbar', 'plToolbar', 'gmStage', 'gmBattle'] as const) layouts.reset(surface);
     fixture = TestBed.createComponent(MenuEditorPanelComponent);
     seatAs(PeerRole.GameMaster);
     await settle();
@@ -130,21 +139,131 @@ describe('MenuEditorPanelComponent', () => {
     expect(query('menu-editor-add-group')).toBeNull();
   });
 
-  it('arranges each scene of the seat’s own toolbar under a tab of its own, and none of the other toolbar’s', async () => {
+  describe('a toolbar and its scenes', () => {
     const tabs = () =>
       Array.from<HTMLElement>(fixture.nativeElement.querySelectorAll('[data-testid^="menu-editor-surface-"]')).map(
         (tab) => tab.dataset['testid']!.replace('menu-editor-surface-', '')
       );
-    expect(tabs()).toEqual(expect.arrayContaining(['gmPrepare', 'gmPlay', 'gmBattle', 'gmStage']));
-    expect(tabs().some((tab) => tab.startsWith('pl'))).toBe(false);
 
-    fixture.componentInstance.surface.set('gmStage');
-    await fixture.whenStable();
-    fixture.detectChanges();
+    async function chooseGmTools(): Promise<void> {
+      query<HTMLButtonElement>('menu-editor-surface-gmToolbar')!.click();
+      await settle();
+    }
 
-    expect(rowIds()).toContain('jukebox');
-    expect(query('menu-editor-add-group')).toBeNull();
-    expect(query('menu-editor-surface-gmStage')!.textContent).toContain('GMツール：演出');
+    it('offers the seat’s own toolbar whole, and none of the other toolbar’s', () => {
+      expect(tabs()).toEqual(['fab', 'gmToolbar', 'chatTools']);
+      expect(query('menu-editor-toolbar')).toBeNull();
+    });
+
+    it('arranges each scene of the toolbar chosen under a tab of its own beneath it', async () => {
+      await chooseGmTools();
+      expect(query('menu-editor-scene-all')!.getAttribute('aria-pressed')).toBe('true');
+
+      query<HTMLButtonElement>('menu-editor-scene-stage')!.click();
+      await settle();
+
+      expect(fixture.componentInstance.surface()).toBe('gmStage');
+      expect(query('menu-editor-scene-stage')!.getAttribute('aria-pressed')).toBe('true');
+      expect(query('menu-editor-surface-gmToolbar')!.getAttribute('aria-pressed')).toBe('true');
+      expect(rowIds()).toContain('jukebox');
+      expect(query('menu-editor-add-group')).toBeNull();
+    });
+
+    it('opens on the scene a toolbar asked for, as its menu of tabs does', async () => {
+      fixture.componentInstance.surface.set('gmBattle');
+      await settle();
+
+      expect(query('menu-editor-scene-battle')!.getAttribute('aria-pressed')).toBe('true');
+      query<HTMLButtonElement>(`menu-editor-remove-${rowIds()[0]}`)!.click();
+      await settle();
+      expect(layouts.isArranged('gmBattle')).toBe(true);
+      expect(layouts.isArranged('gmToolbar')).toBe(false);
+    });
+
+    it('sets how this browser draws the toolbar beside its lineups', async () => {
+      const scenes = TestBed.inject(ToolbarSceneService);
+      await chooseGmTools();
+      const box = (name: string) => query<HTMLInputElement>(`menu-editor-toolbar-${name}`)!;
+      expect([box('tabs').checked, box('follows').checked, box('names').checked]).toEqual([true, true, false]);
+
+      box('names').click();
+      box('follows').click();
+      await settle();
+
+      expect(scenes.names()).toBe(true);
+      expect(scenes.follows()).toBe(false);
+    });
+
+    it('offers only the whole toolbar, and arranges only that, with the tabs put away', async () => {
+      fixture.componentInstance.surface.set('gmStage');
+      await settle();
+
+      query<HTMLInputElement>('menu-editor-toolbar-tabs')!.click();
+      await settle();
+
+      expect(query('menu-editor-scene-stage')).toBeNull();
+      expect(query<HTMLInputElement>('menu-editor-toolbar-follows')!.disabled).toBe(true);
+      expect(rowIds()).toContain('darkness');
+      query<HTMLButtonElement>('menu-editor-remove-darkness')!.click();
+      await settle();
+      expect(layouts.isArranged('gmToolbar')).toBe(true);
+      expect(layouts.isArranged('gmStage')).toBe(false);
+    });
+  });
+
+  describe('picking a toolbar’s lineup from a list', () => {
+    const lineup = () =>
+      layouts
+        .layoutOf('gmToolbar')()
+        .nodes.map((node) => ('command' in node ? node.command : node.id));
+
+    async function openList(): Promise<void> {
+      query<HTMLButtonElement>('menu-editor-surface-gmToolbar')!.click();
+      await settle();
+      query<HTMLButtonElement>('menu-editor-checklist-toggle')!.click();
+      await settle();
+    }
+
+    it('lists everything the toolbar may hold, ticked where it holds it', async () => {
+      await openList();
+
+      expect(query('menu-editor-checklist')).toBeTruthy();
+      expect(query('menu-editor-rows')).toBeNull();
+      expect(query<HTMLInputElement>('menu-editor-check-darkness')!.checked).toBe(true);
+      const offered = Array.from<HTMLInputElement>(
+        fixture.nativeElement.querySelectorAll('[data-testid^="menu-editor-check-"]')
+      );
+      expect(offered.some((box) => !box.checked)).toBe(true);
+    });
+
+    it('takes an entry off the toolbar as its box is cleared, and puts one on the end as its box is ticked', async () => {
+      await openList();
+      const unheld = Array.from<HTMLInputElement>(
+        fixture.nativeElement.querySelectorAll('[data-testid^="menu-editor-check-"]')
+      ).find((box) => !box.checked)!;
+      const key = unheld.dataset['testid']!.replace('menu-editor-check-', '');
+
+      query<HTMLInputElement>('menu-editor-check-darkness')!.click();
+      await settle();
+      expect(lineup()).not.toContain('darkness');
+      expect(query<HTMLInputElement>('menu-editor-check-darkness')!.checked).toBe(false);
+
+      query<HTMLInputElement>(`menu-editor-check-${key}`)!.click();
+      await settle();
+      expect(lineup().at(-1)).toBe(key);
+      expect(query<HTMLInputElement>(`menu-editor-check-${key}`)!.checked).toBe(true);
+    });
+
+    it('is not offered for the drawer, and goes back to the order once it is closed', async () => {
+      expect(query('menu-editor-checklist-toggle')).toBeNull();
+
+      await openList();
+      query<HTMLButtonElement>('menu-editor-checklist-toggle')!.click();
+      await settle();
+
+      expect(query('menu-editor-checklist')).toBeNull();
+      expect(rowIds()).toContain('darkness');
+    });
   });
 
   it('puts a command on the menu, and keeps it', async () => {

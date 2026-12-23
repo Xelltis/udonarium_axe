@@ -36,7 +36,7 @@ import { PresetSound, SoundEffect } from '@axe/domain/media/sound-effect';
 import { PeerCursor } from '@axe/domain/peer/peer-cursor';
 import { PeerRole } from '@axe/domain/peer/peer-role';
 import type { SolidKind } from '@axe/domain/tabletop/solid/solid-kind';
-import { menuLabelHead, sceneSurfaceOf } from '@axe/domain/ui/menu-command';
+import { menuLabelHead, toolbarLineupOf } from '@axe/domain/ui/menu-command';
 import { spotKeyOf } from '@axe/domain/ui/place-spotlight';
 import { MenuCommandService, MenuEntryView } from '@axe/features/menu/menu-command.service';
 import { MenuEntryMenuService } from '@axe/features/menu/menu-entry-menu.service';
@@ -91,10 +91,9 @@ export class PlToolbarComponent {
   private readonly scenes = inject(ToolbarSceneService);
 
   /** The bar's lineup: the whole of it, or the lineup for the scene of play it is turned to. */
-  private readonly barLayout = computed(() => {
-    const scene = this.scenes.scene();
-    return this.menuLayouts.layoutOf(scene === 'all' ? 'plToolbar' : sceneSurfaceOf('plToolbar', scene))();
-  });
+  private readonly barLayout = computed(() =>
+    this.menuLayouts.layoutOf(toolbarLineupOf('plToolbar', this.scenes.scene()))()
+  );
 
   private readonly dock = inject(PanelDockService);
   /** Where the bar was put, kept apart from where a wider lineup or docked panels have it drawn. */
@@ -120,8 +119,13 @@ export class PlToolbarComponent {
     if (el) this.home.release(el);
   }
 
-  /** Whether the bar writes the name of each tool beside its mark, as it does turned to a scene. */
-  protected readonly named = computed(() => this.scenes.scene() !== 'all');
+  /** Whether the bar writes the name of each tool beside its mark, as this browser has it set to. */
+  protected readonly named = computed(() => this.scenes.names());
+
+  /** Opens the arrangement of the lineup the bar draws now, asked for from the menu of its tabs. */
+  protected arrange(): void {
+    this.roomPanels.openMenuEditorOn(toolbarLineupOf('plToolbar', this.scenes.scene()));
+  }
 
   /** What is written beside an entry's mark while the bar names its tools: what it is, without its state. */
   protected nameOf(entry: MenuEntryView): string | null {

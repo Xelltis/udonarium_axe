@@ -7503,7 +7503,9 @@
       },
       "writeOut": "Write out",
       "readIn": "Read in",
-      "readFailed": "That file does not hold an arrangement of the menus"
+      "readFailed": "That file does not hold an arrangement of the menus",
+      "checklist": "Pick from a list",
+      "checklistHint": "Clear a box to take the entry off the toolbar, and tick one to put it on the end. To put them in order, close the list and move them by the grip."
     },
     "boardSwitch": {
       "panelTitle": "Switch - {{name}}",
@@ -10272,6 +10274,11 @@
       "sceneHint": "Turns the toolbar to the tools of a scene of play",
       "sceneFollowsOn": "Toolbar scene: follows the turn order (click to turn by hand only)",
       "sceneFollowsOff": "Toolbar scene: by hand only (click to follow the turn order)",
+      "sceneTabs": "Use the scene tabs",
+      "sceneFollows": "Turn to “Battle” as a turn order begins",
+      "sceneNames": "Write names beside the buttons",
+      "sceneArrange": "Arrange the lineup…",
+      "sceneMenu": "Toolbar settings",
       "denseOn": "Dense layout: on (click to turn off)",
       "denseOff": "Dense layout: off (click to turn on)",
       "dockingOn": "Docking: on (click to turn off)",

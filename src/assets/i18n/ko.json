@@ -7928,7 +7928,9 @@
       },
       "writeOut": "내보내기",
       "readIn": "불러오기",
-      "readFailed": "메뉴 배열로 읽을 수 없는 파일입니다"
+      "readFailed": "메뉴 배열로 읽을 수 없는 파일입니다",
+      "checklist": "목록에서 고르기",
+      "checklistHint": "체크를 해제하면 툴바에서 빠지고, 체크하면 끝에 들어갑니다. 순서는 목록을 닫고 손잡이로 옮깁니다."
     },
     "boardSwitch": {
       "panelTitle": "스위치 - {{name}}",
@@ -10697,6 +10699,11 @@
       "sceneHint": "장면에 맞춰 툴바의 도구를 바꿉니다",
       "sceneFollowsOn": "장면 전환: 행동 순서에 맞춤(클릭하여 수동만)",
       "sceneFollowsOff": "장면 전환: 수동만(클릭하여 행동 순서에 맞춤)",
+      "sceneTabs": "장면 탭 사용",
+      "sceneFollows": "행동 순서가 시작되면 「전투」로 전환",
+      "sceneNames": "버튼에 이름 표시",
+      "sceneArrange": "배치 편집…",
+      "sceneMenu": "툴바 설정",
       "denseOn": "촘촘한 배치: 켬(클릭하면 끔)",
       "denseOff": "촘촘한 배치: 끔(클릭하면 켬)",
       "dockingOn": "도킹: 켬(클릭하면 끔)",

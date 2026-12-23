@@ -33,7 +33,7 @@ import { ObjectStore } from '@axe/core/sync/object-store';
 import { isShiftHeld } from '@axe/core/util/dom-node';
 import { GameCharacter } from '@axe/domain/character/game-character';
 import { PeerCursor } from '@axe/domain/peer/peer-cursor';
-import { menuLabelHead, sceneSurfaceOf } from '@axe/domain/ui/menu-command';
+import { menuLabelHead, toolbarLineupOf } from '@axe/domain/ui/menu-command';
 import { spotKeyOf } from '@axe/domain/ui/place-spotlight';
 import {
   FirstPersonShareChoice,
@@ -230,10 +230,9 @@ export class GmToolbarComponent {
   private readonly scenes = inject(ToolbarSceneService);
 
   /** The bar's lineup: the whole of it, or the lineup for the scene of play it is turned to. */
-  private readonly barLayout = computed(() => {
-    const scene = this.scenes.scene();
-    return this.menuLayouts.layoutOf(scene === 'all' ? 'gmToolbar' : sceneSurfaceOf('gmToolbar', scene))();
-  });
+  private readonly barLayout = computed(() =>
+    this.menuLayouts.layoutOf(toolbarLineupOf('gmToolbar', this.scenes.scene()))()
+  );
 
   private readonly dock = inject(PanelDockService);
   /** Where the bar was put, kept apart from where a wider lineup or docked panels have it drawn. */
@@ -259,8 +258,13 @@ export class GmToolbarComponent {
     if (el) this.home.release(el);
   }
 
-  /** Whether the bar writes the name of each tool beside its mark, as it does turned to a scene. */
-  protected readonly named = computed(() => this.scenes.scene() !== 'all');
+  /** Whether the bar writes the name of each tool beside its mark, as this browser has it set to. */
+  protected readonly named = computed(() => this.scenes.names());
+
+  /** Opens the arrangement of the lineup the bar draws now, asked for from the menu of its tabs. */
+  protected arrange(): void {
+    this.roomPanels.openMenuEditorOn(toolbarLineupOf('gmToolbar', this.scenes.scene()));
+  }
 
   /** What is written beside an entry's mark while the bar names its tools: what it is, without its state. */
   protected nameOf(entry: MenuEntryView): string | null {

@@ -47,6 +47,17 @@ export function sceneSurfaceOf(toolbar: ToolbarSurface, scene: ToolbarScene): Me
   return SCENE_SURFACES[toolbar][scene];
 }
 
+/** The lineup a toolbar draws turned to the whole of itself, which is its own, or to one scene of play. */
+export function toolbarLineupOf(toolbar: ToolbarSurface, turnedTo: 'all' | ToolbarScene): MenuSurface {
+  return turnedTo === 'all' ? toolbar : sceneSurfaceOf(toolbar, turnedTo);
+}
+
+/** The toolbar a menu is the whole of or a lineup of, or null for a menu that is no toolbar's. */
+export function toolbarOfSurface(surface: MenuSurface): ToolbarSurface | null {
+  const base = baseMenuSurfaceOf(surface);
+  return base === 'gmToolbar' || base === 'plToolbar' ? base : null;
+}
+
 /** The scene of play a menu is the lineup for, or null for a menu that is not a lineup of a scene. */
 export function sceneOfSurface(surface: MenuSurface): ToolbarScene | null {
   for (const scenes of Object.values(SCENE_SURFACES)) {
