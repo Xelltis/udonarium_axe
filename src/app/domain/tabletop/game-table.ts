@@ -164,6 +164,14 @@ export class GameTable extends ObjectNode {
   @SyncVar() showEastWall: boolean = false;
   @SyncVar() showSouthWall: boolean = false;
   @SyncVar() showWestWall: boolean = false;
+  /** Whether the grid shown on the table lies on the north wall too, and on what is hung on it. */
+  @SyncVar() northWallGrid: boolean = true;
+  /** Whether the grid shown on the table lies on the east wall too, and on what is hung on it. */
+  @SyncVar() eastWallGrid: boolean = true;
+  /** Whether the grid shown on the table lies on the south wall too, and on what is hung on it. */
+  @SyncVar() southWallGrid: boolean = true;
+  /** Whether the grid shown on the table lies on the west wall too, and on what is hung on it. */
+  @SyncVar() westWallGrid: boolean = true;
 
   @SyncVar() darknessEnabled: boolean = false;
   @SyncVar() darknessLevel: number = 0.92;

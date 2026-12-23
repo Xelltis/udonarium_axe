@@ -158,6 +158,18 @@ describe('AgentMapKinds', () => {
       expect(ObjectStore.instance.getObjects(GameTable)).toEqual([table]);
     });
 
+    it('takes the grid off one wall and leaves it on the others, as the panel does', () => {
+      expect(
+        call('change_object', { kind: 'game-table', id: table.identifier, fields: { north_wall_grid: false } })
+      ).toMatchObject({ north_wall_grid: false, east_wall_grid: true, south_wall_grid: true, west_wall_grid: true });
+      expect([table.northWallGrid, table.eastWallGrid, table.southWallGrid, table.westWallGrid]).toEqual([
+        false,
+        true,
+        true,
+        true,
+      ]);
+    });
+
     it('keeps the last table, as the panel does', () => {
       expect(() => call('remove_object', { kind: 'game-table', id: table.identifier })).toThrow(/last table/);
       expect(ObjectStore.instance.get(table.identifier)).toBe(table);

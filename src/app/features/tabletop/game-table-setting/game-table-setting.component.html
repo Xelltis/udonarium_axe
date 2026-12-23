@@ -279,6 +279,20 @@
                     />
                     {{ 'feature.tabletop.tableSetting.showWall' | transloco }}
                   </label>
+                  <label
+                    class="text-ui-text flex cursor-pointer items-center gap-1.5 text-[12px] select-none"
+                    [appTextTooltip]="'feature.tabletop.tableSetting.wallGridHint' | transloco"
+                  >
+                    <input
+                      type="checkbox"
+                      class="size-3.5 cursor-pointer [accent-color:var(--ui-accent)]"
+                      [ngModel]="wallGridded(wall)"
+                      (ngModelChange)="setWallGridded(wall, $event)"
+                      [name]="'tableWallGrid-' + wall.key"
+                      [attr.data-testid]="'table-wall-grid-' + wall.key"
+                    />
+                    {{ 'feature.tabletop.tableSetting.wallGrid' | transloco }}
+                  </label>
                 </div>
               }
             </div>

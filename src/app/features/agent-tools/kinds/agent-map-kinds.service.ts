@@ -264,10 +264,10 @@ const WEATHERS = ['none', ...SKY_AMBIENCE_KINDS] as const;
 
 /** The four walls of a table and what the table keeps for each. */
 const WALLS = [
-  { side: 'north', image: 'northWallImageIdentifier', shown: 'showNorthWall' },
-  { side: 'east', image: 'eastWallImageIdentifier', shown: 'showEastWall' },
-  { side: 'south', image: 'southWallImageIdentifier', shown: 'showSouthWall' },
-  { side: 'west', image: 'westWallImageIdentifier', shown: 'showWestWall' },
+  { side: 'north', image: 'northWallImageIdentifier', shown: 'showNorthWall', grid: 'northWallGrid' },
+  { side: 'east', image: 'eastWallImageIdentifier', shown: 'showEastWall', grid: 'eastWallGrid' },
+  { side: 'south', image: 'southWallImageIdentifier', shown: 'showSouthWall', grid: 'southWallGrid' },
+  { side: 'west', image: 'westWallImageIdentifier', shown: 'showWestWall', grid: 'westWallGrid' },
 ] as const;
 
 /** What the master has put out of sight, as the one thing of its kind the AI acts on. */
@@ -861,6 +861,15 @@ export class AgentMapKinds {
             (table) => table[wall.shown],
             (table, value) => {
               table[wall.shown] = value;
+            }
+          ),
+          flagField<GameTable>(
+            `${wall.side}_wall_grid`,
+            `Whether the grid, while the table shows it, lies on the ${wall.side} wall and on what is hung on it too.`,
+            'write',
+            (table) => table[wall.grid],
+            (table, value) => {
+              table[wall.grid] = value;
             }
           ),
         ]),

@@ -1127,6 +1127,27 @@ describe('GameTableComponent', () => {
       expect(south.gridUrl).toBe('data:image/png;base64,GRID');
     });
 
+    it('lays the grid only over the walls the table lets it lie on, the floor keeping it', async () => {
+      vi.spyOn(GridFaceCache.prototype, 'dataUrl').mockReturnValue('data:image/png;base64,GRID');
+      const table = component.currentTable;
+      table.gridShow = true;
+      for (const side of ['North', 'East', 'South', 'West'] as const) {
+        table[`show${side}Wall`] = true;
+        table[`${side.toLowerCase() as Lowercase<typeof side>}WallImageIdentifier`] = picture(`blob:${side}`);
+      }
+      table.northWallGrid = false;
+      table.eastWallGrid = false;
+      await Promise.resolve();
+
+      const gridded = component.gridFaces
+        .activeWalls()
+        .filter((wall) => wall.gridUrl !== '')
+        .map((wall) => wall.surface);
+
+      expect(gridded).toEqual(['south-wall', 'west-wall']);
+      expect(component.gridFaces.faceGrids().has('table:north')).toBe(false);
+    });
+
     it('hands the same walls back while nothing changes', async () => {
       const table = component.currentTable;
       table.showNorthWall = true;
@@ -1207,6 +1228,17 @@ describe('GameTableComponent', () => {
       expect(faces.map((grid) => grid.identifier)).toEqual([hung.identifier]);
       expect(faces[0]).toMatchObject({ width: 2 * table.gridSize, height: 3 * table.gridSize });
       expect(faces[0].matrix3d).toMatch(/^matrix3d\(/);
+    });
+
+    it('lists none for a terrain hung on a wall the grid does not lie on', async () => {
+      const table = component.currentTable;
+      table.gridShow = true;
+      table.northWallGrid = false;
+      terrainOn('north-wall', true);
+      const south = terrainOn('south-wall', true);
+      await Promise.resolve();
+
+      expect(component.gridFaces.beamWallGrids().map((grid) => grid.identifier)).toEqual([south.identifier]);
     });
 
     it('lists none while the table hides its grid', async () => {
