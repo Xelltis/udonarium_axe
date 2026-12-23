@@ -12,7 +12,7 @@ import {
 } from '@axe/domain/rules5e/battle-ground';
 import { dropEffects } from '@axe/domain/rules5e/conditions';
 import { hasElement } from '@axe/domain/rules5e/elements';
-import { countLeft } from '@axe/domain/rules5e/grips';
+import { countLeft, gripNameOf, isHeldThing } from '@axe/domain/rules5e/grips';
 import { sunOn } from '@axe/domain/rules5e/light-sources';
 import { heldBy } from '@axe/domain/rules5e/reasserting';
 import { type Remains, remainsAbout, riseFrom } from '@axe/domain/rules5e/remains';
@@ -152,12 +152,19 @@ export function untieCalled(battle: Battle): Beat[] {
   return falls.length < 1 ? beats : [...beats, ...dropStanding(battle, (one) => !falls.includes(one))];
 }
 
-/** Sends away those a fighter has called up by a spell, or one of them, or has what it let go of by it come back to its hands. */
+/**
+ * Sends away those a fighter has called up by a spell, or one of them, or has what it let go of by it come back to its
+ * hands. What such a one was before, a staff thrown down, lies where that stood.
+ */
 export function sendAway(battle: Battle, caster: Fighter, spell: string, only?: string): Beat[] {
   const called = calledStill(battle, caster, spell).filter(({ id }) => only === undefined || id === only);
   const gone = called.flatMap((one) =>
     dropEffects(one, ({ binds, name, from }) => binds === true && name === spell && from === caster.id)
   );
+  if (isHeldThing(caster, spell)) {
+    const name = gripNameOf(caster, spell);
+    battle.dropped = [...(battle.dropped ?? []), ...called.map(({ at }) => ({ who: caster.id, name, at }))];
+  }
   return [...gone, ...dropStanding(battle, (one) => one.spell !== spell || one.from !== caster.id)];
 }
 
@@ -169,18 +176,37 @@ export function maySendAway(battle: Battle, caster: Fighter, spell: string): boo
   );
 }
 
+/** Whether one that a fighter has called up goes as that sends it away: it heeds them, and is touched where it has to be. */
+export function maySend(
+  battle: Battle,
+  fighter: Fighter,
+  one: Fighter,
+  { beside }: NonNullable<SummonAsked['dismissed']>
+): boolean {
+  const heeds = !one.effects.some(({ boon }) => boon?.unruly);
+  return heeds && (!beside || feetBetween(battle.ground.grid, fighter, one) <= 5);
+}
+
 /** The name an action is told by that sends away one of those a spell called up (see `SummonAsked.dismissed`). */
 export const SEND_AWAY = 'Dismiss the Effect';
 
-/** The actions by which a fighter may send away one of those it has called up before their time, a spell each. */
-export function sendingsOf(battle: Battle, fighter: Fighter): CreatureAction[] {
+/**
+ * The actions, or the bonus actions, by which a fighter may send away one of those it has called up before their time, a
+ * spell each: one it touches, where that is asked, and none that heeds nobody.
+ */
+export function sendingsOf(battle: Battle, fighter: Fighter, takes: 'action' | 'bonus' = 'action'): CreatureAction[] {
   const spells = battle.fighters.flatMap(({ calledBy, effects }) =>
     calledBy === fighter.id ? effects.flatMap(({ binds, isFading, name }) => (binds && !isFading ? [name] : [])) : []
   );
   return [...new Set(spells)].flatMap((call): CreatureAction[] => {
     const spell = battle.spellOf(call);
-    if (!spell?.summon?.dismissed || !maySendAway(battle, fighter, call)) return [];
-    return [{ kind: 'ends', name: SEND_AWAY, text: spell.text, sendsAway: { call, one: true } }];
+    const dismissed = spell?.summon?.dismissed;
+    if (
+      dismissed?.takes !== takes ||
+      !calledStill(battle, fighter, call).some((one) => maySend(battle, fighter, one, dismissed))
+    )
+      return [];
+    return [{ kind: 'ends', name: SEND_AWAY, text: spell?.text ?? '', sendsAway: { call, one: true } }];
   });
 }
 

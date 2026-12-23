@@ -1,5 +1,6 @@
 import { decide } from '@axe/domain/rules5e/asking';
 import type { Battle, Beat, EffectOn, Fighter } from '@axe/domain/rules5e/battle';
+import { bodyWeightOf, weightOfOwn } from '@axe/domain/rules5e/burdens';
 import { dropEffects, scoreShiftOf } from '@axe/domain/rules5e/conditions';
 import { byHarm, weaponsByHarm, weaponsHeldBy, weaponsOn } from '@axe/domain/rules5e/dropped-weapons';
 import type {
@@ -38,13 +39,23 @@ export function imbuable(battle: Battle, fighter: Fighter, { imbues }: SmallActi
 /** What an action gives whoever does it, the weapon it fills being the one they pick where it may be one of several. */
 export function giftOf(battle: Battle, fighter: Fighter, action: SmallAction): BoonGiven {
   const { imbues, gives = {} } = action;
-  if (!imbues) return gives;
+  if (!imbues) return gives.flyLaden ? ladenBy(battle, fighter, gives, gives.flyLaden) : gives;
   const { melee: _, ...arms } = imbues;
   const names = imbuable(battle, fighter, action);
   const options = names.map((name) => ({ id: name, name, thing: 'weapon' as const }));
   const about = { is: 'wields' as const, who: fighter.id, name: action.name };
   const weapon = names.length < 2 ? names[0] : decide(battle, fighter, about, options, () => names[0]);
   return names.includes(weapon) ? { ...gives, arms: { weapon, ...arms } } : gives;
+}
+
+/** What bears somebody through the air gives them, the slower for one who is too heavy for it with all they carry. */
+function ladenBy(
+  { edition }: Battle,
+  fighter: Fighter,
+  { flyLaden: _, ...gives }: BoonGiven,
+  { over, fly }: NonNullable<BoonGiven['flyLaden']>
+): BoonGiven {
+  return bodyWeightOf(fighter) + weightOfOwn(fighter, edition) > over ? { ...gives, fly } : gives;
 }
 
 /**

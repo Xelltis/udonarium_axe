@@ -32,6 +32,7 @@ import {
 import { bearsSphere, bringSphere } from '@axe/domain/rules5e/shutting';
 import { placeOf } from '@axe/domain/rules5e/trails';
 import { handsToStrike, UNARMED } from '@axe/domain/rules5e/weapons';
+import { bringWide } from '@axe/domain/rules5e/wide-spheres';
 
 export { GRAPPLE, handsLeft, heldByHand } from '@axe/domain/rules5e/hands';
 export { UNARMED } from '@axe/domain/rules5e/weapons';
@@ -410,7 +411,7 @@ export function dragOf(battle: Battle, fighter: Fighter, up = fighter.up): (to: 
  */
 export function dragAlong(battle: Battle, fighter: Fighter, rose = 0): { one: Fighter; from: Place }[] {
   const { grid } = battle.ground;
-  return towedBy(battle, fighter).flatMap(({ one, reach }) => {
+  const towed = towedBy(battle, fighter).flatMap(({ one, reach }) => {
     const from = placeOf(one);
     const { up: now = 0 } = from;
     const up = heightAlong(one, fighter.up, rose);
@@ -421,6 +422,7 @@ export function dragAlong(battle: Battle, fighter: Fighter, rose = 0): { one: Fi
     bringSphere(battle, one);
     return [{ one, from }];
   });
+  return [...towed, ...bringWide(battle, fighter)];
 }
 
 /** Has a fighter let go of somebody it holds, which it may at any time and at no cost. */

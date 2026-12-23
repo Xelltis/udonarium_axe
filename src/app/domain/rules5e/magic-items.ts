@@ -14,11 +14,14 @@ import {
   ownBlowsOf,
   RARITIES,
   type Rarity,
+  sharpened,
   type ToldBy,
   WARDED_KINDS,
+  withArm,
 } from '@axe/domain/rules5e/gear-kit';
 import { isHooved } from '@axe/domain/rules5e/hooves';
 import { asMistaken, asUnknown, isMistaken, isUnknown, trueName } from '@axe/domain/rules5e/item-names';
+import { BEAD_OF_FORCE } from '@axe/domain/rules5e/item-spells';
 import { isOnlyWeapon, type ItemStore, partOf, stamped, storesIn, wholeOfPart } from '@axe/domain/rules5e/item-stores';
 import { takenUp } from '@axe/domain/rules5e/magic-arms';
 import { CALLING_GEMS } from '@axe/domain/rules5e/magic-called';
@@ -35,28 +38,39 @@ import {
   DEFAULT_RULES_EDITION,
   modifierOf,
   type RulesEdition,
-  type SaveAction,
+  type SmallAction,
   type Spell,
+  type SpellBent,
   type SpellKnown,
   type SpellsAction,
 } from '@axe/domain/rules5e/rules-data';
-import { blowOfItem, itemOfBlow } from '@axe/domain/rules5e/weapons';
+import { blowOfItem, blowOfStaff, itemOfBlow } from '@axe/domain/rules5e/weapons';
 import { shieldOf } from '@axe/domain/rules5e/wearing';
 
 /** What a potion does to whoever drinks it. */
 interface PotionBook extends ItemBook {
   readonly heals?: string;
+  /** What it ends besides on one it heals. */
+  readonly cures?: Pick<SmallAction, 'conditions' | 'lifts'>;
   readonly gives?: (of: string, edition: RulesEdition) => BoonGiven;
   /** How many rounds it lasts. */
   readonly lasts?: number;
-  /** What throwing it does, for a thing that is thrown in a fight and never drunk. */
-  readonly thrown?: (id: string) => SaveAction | SpellsAction;
+  /** What throwing it does, or up to so many of them at once, for a thing that is thrown in a fight and never drunk. */
+  readonly thrown?: (id: string, edition: RulesEdition, count: number) => SpellsAction;
   /** Whether it is ammunition, which is shot with a weapon, or an oil weapons and ammunition are coated with. */
   readonly arms?: 'shot' | 'coats';
 }
 
 const HOUR = 600;
 const MINUTE = 10;
+
+/** The most dice of fire the beads of a necklace hurled together deal by the newer rules. */
+const MOST_DICE_OF_BEADS = 12;
+
+/** A fireball that deals so many dice, and is a spell of the level it is written at all the same. */
+function dealingFire(dice: number): SpellBent {
+  return { range: 60, fail: { damage: [{ dice: `${dice}d6`, type: 'fire' }] } };
+}
 
 const POTIONS: Readonly<Record<string, PotionBook>> = {
   'potion-of-healing': { name: 'Potion of Healing', rarity: ['common'], heals: '2d4+2' },
@@ -96,7 +110,7 @@ const POTIONS: Readonly<Record<string, PotionBook>> = {
   'potion-of-climbing': {
     name: 'Potion of Climbing',
     rarity: ['common'],
-    gives: () => ({ climbs: true }),
+    gives: () => ({ climbs: true, checksTo: { to: ['climb'], better: true } }),
     lasts: HOUR,
   },
   'potion-of-flying': {
@@ -120,26 +134,26 @@ const POTIONS: Readonly<Record<string, PotionBook>> = {
     older: ['uncommon'],
     found: '1d4+1',
     heals: '2d8+2',
+    cures: { conditions: ['poisoned'], lifts: ['disease'] },
   },
   'bead-of-force': {
     name: 'Bead of Force',
     rarity: ['rare'],
     found: '1d4+4',
-    thrown: (name) => ({
-      kind: 'save',
-      name,
-      text: '',
-      save: 'dex',
-      dc: 15,
-      area: { shape: 'sphere', size: 10, range: 60 },
-      fail: { damage: [{ dice: '5d4', type: 'force' }] },
-      byMagic: true,
-    }),
+    thrown: (name) => ({ kind: 'spells', name, text: '', dc: 15, bonus: 7, spells: [{ spell: BEAD_OF_FORCE }] }),
   },
   'necklace-of-fireballs': {
     name: 'Necklace of Fireballs',
     rarity: ['rare'],
-    thrown: (name) => ({ kind: 'spells', name, text: '', dc: 15, bonus: 7, spells: [{ spell: 'fireball' }] }),
+    found: '1d6+3',
+    thrown: (name, edition, count) => {
+      const spells = Array.from({ length: count }, (_, more): SpellKnown => {
+        const of =
+          edition === '5.1' ? { level: 3 + more } : { as: dealingFire(Math.min(MOST_DICE_OF_BEADS, 8 + more)) };
+        return { spell: 'fireball', ...of, ...(more > 0 ? { cost: 1 + more } : {}) };
+      });
+      return { kind: 'spells', name, text: '', dc: 15, bonus: 7, spells };
+    },
   },
   ...CALLING_GEMS,
   'potion-of-speed': {
@@ -512,12 +526,18 @@ export function storeNamed(name: string, edition: RulesEdition): ItemStore | und
 }
 
 /**
- * Whether something magic is what any of its kind is to one it does nothing for: a weapon to strike with, armour or a
- * shield to be guarded by.
+ * Whether something magic is what any of its kind is to one it does nothing for: a weapon to strike with, a staff that is
+ * one as well, armour or a shield to be guarded by.
  */
-export function isPlainlyOfUse(id: string): boolean {
+export function isPlainlyOfUse(id: string, edition: RulesEdition): boolean {
   const item = itemBehind(id);
-  return item !== null && (placeOf(item) === 'weapon' || CLOTHES.includes(placeOf(item)));
+  if (item === null) return false;
+  return placeOf(item) === 'weapon' || CLOTHES.includes(placeOf(item)) || strikingOf(item, edition) !== undefined;
+}
+
+/** How something is struck with that is a staff (see `GearBook.strikes`). */
+function strikingOf({ sort, base }: MagicItem, edition: RulesEdition): number | 'plain' | undefined {
+  return sort === 'gear' ? GEAR[base].strikes?.[edition] : undefined;
 }
 
 /** Whether something is made as more than one kind of armour by an edition, so that which it is has to be told. */
@@ -607,7 +627,7 @@ export function withGear(
     gear.push(name);
     if (book.base !== undefined) bases.push(book.base);
     const does = book.does(dressed, item.plus, item.of, edition, blowOfItem(name), trueName(name));
-    const made = stamped(does, storesOf(name, edition));
+    const made = stamped(asStaff(does, item, trueName(name), edition), storesOf(name, edition));
     if (!BASES.includes(book.where)) acMore += acAdded(dressed, made);
     return made;
   }, armed);
@@ -622,12 +642,25 @@ export function withGear(
   };
 }
 
+/** A creature whose blows with a staff are magic, and so much the better, where the magic of that has them be so. */
+function asStaff(creature: Creature, item: MagicItem, id: string, edition: RulesEdition): Creature {
+  const plus = strikingOf(item, edition);
+  return typeof plus === 'number' ? withArm(creature, blowOfStaff(id), (blow) => sharpened(blow, plus)) : creature;
+}
+
+/** The plain weapon a staff is made as. */
+const STAFF = 'Quarterstaff';
+
 /** A creature with every weapon it has that is something magic, as plain as those of its own (see `takenUp`). */
 function armedBy(creature: Creature, worn: readonly string[], edition: RulesEdition): Creature {
   return [...new Set(worn)].reduce((armed, name) => {
     const { id } = isOnlyWeapon(name) ? wholeOfPart(name) : { id: name };
     const item = itemBehind(id);
-    if (item?.sort !== 'gear' || item.part || GEAR[item.base].where !== 'weapon') return armed;
+    if (item?.sort !== 'gear' || item.part) return armed;
+    if (strikingOf(item, edition) !== undefined) {
+      return takenUp(armed, { name: blowOfStaff(trueName(id)), of: STAFF, count: 1 }, edition);
+    }
+    if (GEAR[item.base].where !== 'weapon') return armed;
     return takenUp(
       armed,
       { name: blowOfItem(id), of: item.of, count: worn.filter((one) => one === name).length },
@@ -642,6 +675,12 @@ function acAdded(before: Creature, after: Creature): number {
   return after.ac - before.ac - (modifierOf(after.scores[dex]) - modifierOf(before.scores[dex]));
 }
 
+/** Something out of the pouch a side shares as one of it may use it, and the spell that casts, for what casts one. */
+export interface PouchUse {
+  readonly action: CreatureAction;
+  readonly cast?: { readonly spell: Spell; readonly known: SpellKnown };
+}
+
 /**
  * What a fighter may do out of the pouch its side shares, but for the scrolls in it (see `scrollsFor`): drink a potion
  * or pour it into somebody beside it, which takes an action by the older edition and a bonus action by the newer, or
@@ -652,20 +691,25 @@ export function pouchUsesOf(
   { pouch = {}, edition, spellOf, leisure }: Battle,
   { side, creature }: Pick<Fighter, 'side' | 'creature'>,
   as: 'action' | 'bonus'
-): { action: CreatureAction; spell?: Spell }[] {
+): PouchUse[] {
   if (side !== 'party') return [];
   const isFast = edition !== '5.1' && creature.traits?.some(({ does }) => does === 'fastHands');
   const isQuick = as === 'bonus' && !leisure && isFast;
-  return Object.entries(pouch).flatMap(([id, count]) => {
+  return Object.entries(pouch).flatMap(([id, count]): PouchUse[] => {
     const unknown = isUnknown(id);
     const item = count > 0 ? (unknown ? itemBehind(id) : magicItemOf(id)) : null;
     if (item?.arms) return [];
     if (unknown && (item?.sort !== 'potion' || item.thrown)) return [];
     if (item?.sort === 'potion') {
-      const action: CreatureAction = { ...potionOf(item, edition), ...(unknown ? { unknown: true as const } : {}) };
-      const spell = action.kind === 'spells' ? spellOf(action.spells[0].spell) : undefined;
+      const told = unknown ? { unknown: true as const } : {};
+      const action: CreatureAction = { ...potionOf(item, edition, count), ...told };
       const takes = item.thrown || edition === '5.1' ? 'action' : 'bonus';
-      return takes === as || isQuick ? [{ action, ...(spell ? { spell } : {}) }] : [];
+      if (takes !== as && !isQuick) return [];
+      if (action.kind !== 'spells') return [{ action }];
+      return action.spells.flatMap((known) => {
+        const spell = spellOf(known.spell);
+        return spell ? [{ action, cast: { spell: { ...spell, ...known.as } as Spell, known } }] : [];
+      });
     }
     return [];
   });
@@ -689,15 +733,15 @@ export function mayRead(
 
 /**
  * What drinking a potion does by the rules of an edition, for one who drinks it themselves or has it poured into them,
- * or what throwing does for a thing that is thrown.
+ * or what throwing does for a thing that is thrown, of which there are so many to throw.
  */
-export function potionOf({ id, base, of }: MagicItem, edition: RulesEdition = '5.2.1'): CreatureAction {
-  const { heals, gives, lasts, thrown } = POTIONS[base];
-  if (thrown) return { ...thrown(id), pouch: true };
+export function potionOf({ id, base, of }: MagicItem, edition: RulesEdition = '5.2.1', count = 1): CreatureAction {
+  const { heals, cures, gives, lasts, thrown } = POTIONS[base];
+  if (thrown) return { ...thrown(id, edition, count), pouch: true };
   const common = { name: id, text: '', range: 5, pouch: true } as const;
   return gives
     ? { kind: 'gives', ...common, gives: gives(of, edition), lasts }
-    : { kind: 'heal', ...common, dice: heals ?? '1' };
+    : { kind: 'heal', ...common, dice: heals ?? '1', ...cures };
 }
 
 /**
@@ -711,11 +755,11 @@ export function knowFromUse(battle: Battle, { name, unknown }: Pick<CreatureActi
   battle.pouch[name] = (battle.pouch[name] ?? 0) + left;
 }
 
-/** Takes one of something out of the pouch a side shares, or answers that there is none in it. */
-export function takeOutOfPouch(battle: Battle, id: string): boolean {
+/** Takes something out of the pouch a side shares, one or several of it, or answers that there are not so many in it. */
+export function takeOutOfPouch(battle: Battle, id: string, many = 1): boolean {
   const count = battle.pouch?.[id] ?? 0;
-  if (!battle.pouch || count < 1) return false;
-  if (count > 1) battle.pouch[id] = count - 1;
+  if (!battle.pouch || count < many) return false;
+  if (count > many) battle.pouch[id] = count - many;
   else delete battle.pouch[id];
   return true;
 }

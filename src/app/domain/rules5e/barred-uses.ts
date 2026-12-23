@@ -62,6 +62,7 @@ export function barsOn(battle: Battle, fighter: Fighter): (use: Use) => boolean 
   const isPledged = spent.pledged === true && !spent.action;
   const isWisp = isCloud(fighter);
   const hushes = boons.filter(({ noSpells }) => noSpells);
+  const isDumb = fighter.creature.mute === true || hushes.some(({ noSpells }) => noSpells === 'verbal');
   const isHeldToOne = boons.some(({ oneAttack }) => oneAttack === 'attackAction');
   const isBodiless = boons.some(({ bodiless }) => bodiless);
   const isHarmless = boons.some(({ harmless }) => harmless);
@@ -93,6 +94,7 @@ export function barsOn(battle: Battle, fighter: Fighter): (use: Use) => boolean 
     if (isHeldToOne && action.kind === 'multi' && action.attackAction) return true;
     if (hushes.length > 0 && castsASpell(use) && hushes.some(({ noSpells }) => noSpells === true || takesWords(use)))
       return true;
+    if (isDumb && speaksCommand(battle, use)) return true;
     if (isBodiless && takesABody(use)) return true;
     if (isWisp && !turnsForm(action, fighter)) return true;
     if (cast?.spell.on === 'self' && cast.spell.imbues && filledBy(battle, fighter, cast.spell).length < 1) return true;
@@ -141,11 +143,12 @@ function isHarmful({ action, cast }: Use): boolean {
 }
 
 /**
- * Whether a use is one nobody does at a place for what the spells left make of it there: a spell that takes words where
- * no sound is made, and what works by magic where all of that is stilled.
+ * Whether a use is one nobody does at a place for what the spells left make of it there: a spell that takes words, or by
+ * the older rules what a word of command sets off, where no sound is made, and what works by magic where all of that is stilled.
  */
 export function isShutAt(battle: Battle, spot: Footing, use: Use): boolean {
   if (worksByMagic(use) && stillerAt(battle, spot)) return true;
+  if (speaksCommand(battle, use) && isHushedAt(battle, spot)) return true;
   return castsASpell(use) && takesWords(use) && isHushedAt(battle, spot);
 }
 
@@ -202,6 +205,11 @@ function isNoUseTurned({ edition }: Battle, fighter: Fighter, use: Use): boolean
   if (form.gear && isBare && matterOf(use)) return true;
   if (form.mute || form.keeps !== 'features') return form.mute === true;
   return (creature.mute === true && takesWords(use)) || (!isHanded(creature, edition) && takesGestures(use));
+}
+
+/** Whether a use takes a word spoken aloud for the thing it is done with to work (see `ActionBase.spoken`). */
+function speaksCommand({ edition }: Battle, { action }: Use): boolean {
+  return edition === '5.1' && action.spoken === true;
 }
 
 /** Whether a use has whoever does it teleport. */

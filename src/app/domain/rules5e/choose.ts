@@ -1403,6 +1403,7 @@ function bestAimHere(battle: Battle, fighter: Fighter, use: Use, temper: Temper)
       return { worth: foes.length < 1 ? 0 : action.of === undefined ? 5 : WORTH_KEEPING_ON, aim: {} };
     }
     case 'ends': {
+      if (action.bursts) return NOTHING;
       if (action.uproots) return { worth: worthOfUprooting(battle, fighter), aim: {} };
       if (turnsForm(action, fighter)) return NOTHING;
       const isAdrift = fighter.effects.some(({ name, boon }) => boon?.bodiless && action.ends?.includes(name));
@@ -2811,6 +2812,7 @@ function bestCast(battle: Battle, fighter: Fighter, cast: SpellCast, temper: Tem
       const points = isPlaced(battle, fighter, spell)
         ? callingPlaces(battle, fighter, spell, called)
         : roomFor(battle, fighter, called, from ?? fighter.at);
+      if (spell.summon?.hostile) return NOTHING;
       if (points.length === 0 || (idle && !isLasher({ called: { id: block ?? '' } }))) return NOTHING;
       const each = worthBeside(called[0].creature, foes);
       const to = from ? from.slice(0, points.length) : points;

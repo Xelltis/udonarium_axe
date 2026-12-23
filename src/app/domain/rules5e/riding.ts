@@ -21,7 +21,7 @@ import {
 } from '@axe/domain/rules5e/battle-ground';
 import { rollSave } from '@axe/domain/rules5e/battle-rolls';
 import { dropEffects, halfSpeedOf, ownFeetLeft, speedOf } from '@axe/domain/rules5e/conditions';
-import { bring } from '@axe/domain/rules5e/harm';
+import { bring, inflict } from '@axe/domain/rules5e/harm';
 import type { HouseName } from '@axe/domain/rules5e/house-names';
 import { MOUNT, mountOf, onFoot, thoseOn } from '@axe/domain/rules5e/mounted';
 import { CELLS_OF_SIZE, type Creature, CREATURE_SIZES } from '@axe/domain/rules5e/rules-data';
@@ -70,7 +70,7 @@ const TRAINED: ReadonlySet<string> = new Set([
 ]);
 
 /** The spells that call up a steed which goes as whoever called it has it go, whatever creature it is. */
-const STEEDS: ReadonlySet<string> = new Set(['find-steed', 'phantom-steed']);
+const STEEDS: ReadonlySet<string> = new Set(['figurine-of-the-obsidian-steed', 'find-steed', 'phantom-steed']);
 
 /** Whether a creature has a back to sit on, for whoever is small enough. */
 export function hasBack({ id, type, swarm, tags = [] }: Pick<Creature, 'id' | 'type' | 'swarm' | 'tags'>): boolean {
@@ -86,6 +86,16 @@ export function bears({ creature }: Pick<Fighter, 'creature'>, rider: Pick<Fight
 /** Whether a creature is a steed a spell has called up, which comes as it is to be ridden. */
 function isSteed({ effects }: Pick<Fighter, 'effects'>): boolean {
   return effects.some(({ binds, name }) => binds === true && STEEDS.has(name));
+}
+
+/** Whether a creature is what a figurine has become for a while, which obeys whoever threw that down. */
+function isFigurine({ effects }: Pick<Fighter, 'effects'>): boolean {
+  return effects.some(({ binds, name }) => binds === true && name.startsWith('figurine-of-'));
+}
+
+/** Whether a creature heeds nobody (see `BoonGiven.unruly`). */
+function isUnruly({ effects }: Pick<Fighter, 'effects'>): boolean {
+  return effects.some(({ boon }) => boon?.unruly === true);
 }
 
 /** Whether a creature has on what it takes for anybody to ride it (see `isSaddledToRide`), as a steed called up has. */
@@ -104,7 +114,7 @@ export function isWillingToBear(mount: Fighter, rider: Fighter): boolean {
  */
 export function mayLead(mount: Fighter, rider: Fighter): boolean {
   if (mount.unshaped || mount.unshifted) return false;
-  if (mount.calledBy === rider.id && isSteed(mount)) return true;
+  if (mount.calledBy === rider.id && (isSteed(mount) || isFigurine(mount))) return !isUnruly(mount);
   return TRAINED.has(mount.creature.id) || mount.creature.tags?.includes(MOUNT) === true;
 }
 
@@ -164,7 +174,17 @@ export function getOn(battle: Battle, rider: Fighter, mount: Fighter, leads: boo
   const beats: Beat[] = [
     { is: 'mounts', who: rider.id, on: mount.id, way, ...(isLed ? { leads: true as const } : {}) },
   ];
+  if (isUnruly(mount)) return [...beats, ...carriedOff(battle, rider, mount, draw)];
   return isLed ? [...beats, ...takeLead(battle, rider, mount, 'anew', draw)] : beats;
+}
+
+/** Has one that heeds nobody take whoever got on it off to another plane, itself gone with that. */
+function carriedOff(battle: Battle, rider: Fighter, mount: Fighter, draw: Draw): Beat[] {
+  rider.riding = undefined;
+  const name = mount.effects.find(({ binds }) => binds)?.name ?? '';
+  const from = { name, by: mount.id, ownWay: name };
+  const taken = inflict(battle, mount, rider, { away: true }, from, { magical: true }, draw);
+  return [...taken, ...dropEffects(mount, ({ binds }) => binds === true)];
 }
 
 /**

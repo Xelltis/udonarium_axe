@@ -102,7 +102,8 @@ export function shed(battle: Battle, fighter: Fighter): Beat[] {
   const { id: who, at, unshaped: own } = fighter;
   if (fighter.unclad !== undefined || !own) return [];
   const itself: Fighter = { ...fighter, creature: own, form: undefined };
-  const names = [...weaponsOn(battle, itself), ...heldThingsOf(itself)].filter((name) => name !== IMPROVISED);
+  const all = new Set([...weaponsOn(battle, itself), ...heldThingsOf(itself)]);
+  const names = [...all].filter((name) => name !== IMPROVISED);
   const lying = names.flatMap((name) =>
     Array.from({ length: countLeft(battle, itself, name) }, (): DroppedWeapon => ({ who, name, at, own: true }))
   );

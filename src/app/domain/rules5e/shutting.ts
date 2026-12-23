@@ -27,6 +27,7 @@ import type { HouseName } from '@axe/domain/rules5e/house-names';
 import type { SmallAction, Spell } from '@axe/domain/rules5e/rules-data';
 import type { Draw } from '@axe/domain/rules5e/rules-dice';
 import { isAllIn, isInShell } from '@axe/domain/rules5e/shells';
+import { moveWide, wideRollingOf, wideSphereAbout, wideSpheres } from '@axe/domain/rules5e/wide-spheres';
 import type { CellGrid } from '@axe/domain/tabletop/fog/cell-grid';
 
 /**
@@ -83,14 +84,24 @@ function leaveShell(battle: Battle, left: StandingSpell, whom: readonly Fighter[
 
 /**
  * Has a spell shut in a cube at a cell with force, where it may be put there (see {@link shutInAt}): whoever is only in
- * part inside of it, or has no room in it, is pushed out of it, and everybody all inside of it is shut in.
+ * part inside of it, or has no room in it, or got out of the way of it, is pushed out of it, and everybody else inside
+ * of it is shut in.
  */
-export function shutIn(battle: Battle, caster: Fighter, spell: Spell, left: StandingSpell, at: number): Beat[] {
+export function shutIn(
+  battle: Battle,
+  caster: Fighter,
+  spell: Spell,
+  left: StandingSpell,
+  at: number,
+  isOut: (one: Fighter) => boolean = () => false
+): Beat[] {
   const shut = shutInAt(battle, caster, spell, at);
   if (!shut) return [];
   const cells = new Set(shut.cells);
-  const pushed = shut.across.flatMap((one) => settleBack(battle, one, cells));
-  return [...pushed, ...leaveShell(battle, { ...left, shell: { ...shut.square } }, shut.inside)];
+  const out = [...shut.across, ...shut.inside.filter(isOut)];
+  const pushed = out.flatMap((one) => settleBack(battle, one, cells));
+  const inside = shut.inside.filter((one) => !out.includes(one));
+  return [...pushed, ...leaveShell(battle, { ...left, shell: { ...shut.square } }, inside)];
 }
 
 /** Whether force that nothing at all passes stands between two spaces, one of them inside of it (see `ShellAsked`). */
@@ -140,9 +151,12 @@ export function bringSphere(battle: Battle, whom: Fighter): void {
  * it with somebody in it, which weighs nothing, and put down what it carries.
  */
 export function sphereDeeds(battle: Battle, fighter: Fighter, as: 'action' | 'free'): SmallAction[] {
-  if (!battle.standing.some(({ shell }) => shell?.whom !== undefined)) return [];
+  const isWide = wideSpheres(battle).length > 0;
+  if (!isWide && !battle.standing.some(({ shell }) => shell?.whom !== undefined)) return [];
   if (as === 'action') {
-    return sphereAbout(battle, fighter) ? [{ kind: 'rolls', name: ROLLING, text: '' }] : [];
+    return sphereAbout(battle, fighter) || (isWide && wideSphereAbout(battle, fighter))
+      ? [{ kind: 'rolls', name: ROLLING, text: '' }]
+      : [];
   }
   const isBorne = battle.standing.some(({ shell }) => shell?.by === fighter.id);
   if (isBorne) return [{ kind: 'lifts', name: PUTTING_DOWN, text: '', free: true }];
@@ -150,21 +164,26 @@ export function sphereDeeds(battle: Battle, fighter: Fighter, as: 'action' | 'fr
   return isNear ? [{ kind: 'lifts', name: LIFTING, text: '', free: true, range: FEET_A_CELL, on: 'others' }] : [];
 }
 
+/** The sphere of force somebody is in that others may pick up with them: their own, or one with room for several. */
+function sphereToLift(battle: Battle, whom: Fighter): ReturnType<typeof sphereAbout> {
+  return sphereAbout(battle, whom) ?? wideSphereAbout(battle, whom);
+}
+
 /**
  * Whether a fighter may pick up the sphere of force about somebody: one beside it that nobody carries, with a hand
  * free.
  */
 export function mayLift(battle: Battle, fighter: Fighter, whom: Fighter): boolean {
-  const sphere = sphereAbout(battle, whom);
-  if (!sphere || sphere.shell.by !== undefined || whom === fighter || sphereAbout(battle, fighter)) return false;
-  const isNear = feetBetween(battle.ground.grid, fighter, whom) <= FEET_A_CELL;
+  const sphere = sphereToLift(battle, whom);
+  if (!sphere || sphere.shell.by !== undefined || whom === fighter || sphereToLift(battle, fighter)) return false;
+  const isNear = feetBetween(battle.ground.grid, fighter, sphere.shell) <= FEET_A_CELL;
   return isNear && hasHands(battle, fighter) && handsLeft(battle, fighter) > 0;
 }
 
 /** Has a fighter pick up the sphere of force about somebody, or put down the one it carries where it names nobody. */
 export function liftSphere(battle: Battle, fighter: Fighter, whom: Fighter | undefined): void {
   if (whom && mayLift(battle, fighter, whom)) {
-    const sphere = sphereAbout(battle, whom);
+    const sphere = sphereToLift(battle, whom);
     if (sphere) sphere.shell.by = fighter.id;
     return;
   }
@@ -181,7 +200,8 @@ export function bearsSphere(battle: Battle, fighter: Fighter, whom: Fighter): bo
  * nobody.
  */
 export function rollingOf(battle: Battle, fighter: Fighter): Reach | undefined {
-  if (!sphereAbout(battle, fighter) || !canAct(fighter)) return undefined;
+  if (!canAct(fighter)) return undefined;
+  if (!sphereAbout(battle, fighter)) return wideRollingOf(battle, fighter);
   const { grid } = battle.ground;
   const others = new Set(othersAbout(battle, fighter).flatMap((one) => footprintOf(grid, one)));
   const { at, span } = fighter;
@@ -199,7 +219,9 @@ export function rollSphere(battle: Battle, fighter: Fighter, at: number): Beat[]
   const reach = rollingOf(battle, fighter);
   if (!reach || !mayRollTo(battle, fighter, at, reach)) return [];
   const way = reach.way(at);
-  fighter.at = at;
+  const wide = sphereAbout(battle, fighter) ? undefined : wideSphereAbout(battle, fighter);
+  if (wide) moveWide(battle, wide, wide.shell.at + at - fighter.at);
+  else fighter.at = at;
   bringSphere(battle, fighter);
   return [{ is: 'walk', who: fighter.id, way, feet: reach.feet[at], how: 'along' }];
 }

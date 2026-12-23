@@ -3,6 +3,7 @@ import { boonsOf, fighterOf } from '@axe/domain/rules5e/battle';
 import { isShutToSpell } from '@axe/domain/rules5e/closed-minds';
 import { traitOf } from '@axe/domain/rules5e/conditions';
 import type { ReflectedSpell, Spell } from '@axe/domain/rules5e/rules-data';
+import { WHOEVER } from '@axe/domain/rules5e/rules-data';
 import { castFrom, isShutOut, type MagicCast, stillerAt } from '@axe/domain/rules5e/wards';
 
 /**
@@ -62,7 +63,7 @@ export function isUnmoved(
   const spell = battle.spellOf(name);
   if (!spell) return magic === true && stillerAt(battle, target) !== undefined;
   if (spell.blow) return false;
-  if (target.inured?.some((one) => one.name === name && one.by === by)) return true;
+  if (target.inured?.some((one) => one.name === name && (one.by === by || one.by === WHOEVER))) return true;
   if (boonsOf(target).some(({ proofToSpells }) => proofToSpells?.includes(name))) return true;
   if (isShutOut(battle, target, bearingOf(battle, by, spell, level ?? spell.level))) return true;
   if (spell.notSpell) return false;

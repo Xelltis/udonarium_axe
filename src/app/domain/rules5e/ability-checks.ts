@@ -9,7 +9,7 @@ import { bearsOn, boonAverage, boonDice } from '@axe/domain/rules5e/boon-dice';
 import { isHardToRead } from '@axe/domain/rules5e/closed-minds';
 import { boonsAbout, checkBonusOf, checkModeOf } from '@axe/domain/rules5e/conditions';
 import { halfSkillOf } from '@axe/domain/rules5e/half-skill';
-import { rolledInspiredly } from '@axe/domain/rules5e/inspired-dice';
+import { easedForRoll } from '@axe/domain/rules5e/inspired-dice';
 import { isSureBy, leastOf } from '@axe/domain/rules5e/least-rolls';
 import { isInBrightLight } from '@axe/domain/rules5e/light-sources';
 import { handCheckOf } from '@axe/domain/rules5e/made-hands';
@@ -40,6 +40,10 @@ export interface CheckAsked {
   dc?: number;
   name?: string;
   at?: string;
+  /** What it is made to do, for what helps with that alone (see `BoonGiven.checksTo`). */
+  to?: 'climb' | 'swim';
+  /** Whether it is made by one who would escape a grapple, for what eases that. */
+  grappled?: boolean;
   /** What it is about, for whoever is versed in that (see `versedAt`), besides whom it is made at. */
   about?: readonly VersedAbout[];
 }
@@ -48,19 +52,26 @@ export interface CheckAsked {
 export function checkOddsOf(
   battle: Battle,
   fighter: Fighter,
-  { ability, skill, plus, isBare, better = 0, worse, at, tool, about = [] }: CheckAsked
+  { ability, skill, plus, isBare, better = 0, worse, at, tool, to, about = [] }: CheckAsked
 ): { mode: RollMode; bonus: number } {
   const half = isBare ? halfSkillOf(fighter.creature, ability, skill) : 0;
   const versed = versedAt(fighter.creature, [...about, ...aboutOf(battle, at)], { ability, skill });
   const own = plus ?? checkBonusOf(fighter, ability, skill) + versed.more;
-  const bonus = own + half + skillBoonOf(battle, fighter, skill) - wornBy(battle, fighter).d20;
+  const eases = to ? boonsAbout(battle, fighter).filter(({ checksTo }) => checksTo?.to.includes(to)) : [];
+  const eased = eases.reduce((sum, { checksTo }) => sum + (checksTo?.plus ?? 0), 0);
+  const bonus = own + half + eased + skillBoonOf(battle, fighter, skill) - wornBy(battle, fighter).d20;
   return {
     mode: checkModeOf(
       battle,
       fighter,
       ability,
       better +
-        [readsThoughts(battle, fighter, skill, at), isHelpedWith(fighter, tool), versed.better].filter(Boolean).length,
+        [
+          readsThoughts(battle, fighter, skill, at),
+          isHelpedWith(fighter, tool),
+          versed.better,
+          eases.some(({ checksTo }) => checksTo?.better),
+        ].filter(Boolean).length,
       (worse ?? 0) + (isHardToRead(battle, skill, at) ? 1 : 0),
       skill
     ),
@@ -102,7 +113,7 @@ export function rollCheck(battle: Battle, fighter: Fighter, as: CheckAsked, draw
   const { mode: asIs, bonus } = checkOddsOf(battle, fighter, asked);
   const modeWith = (more: 0 | 1): RollMode =>
     more > 0 ? checkOddsOf(battle, fighter, { ...asked, better: (asked.better ?? 0) + more }).mode : asIs;
-  const { mode, aids } = rolledInspiredly(battle, fighter, askedAbout(fighter, asked), modeWith);
+  const { mode, aids } = easedForRoll(battle, fighter, askedAbout(fighter, asked), modeWith, draw, asked);
   const rolled = againByLuck(fighter, mode, rollD20(mode, draw), draw);
   const { sum, told } = boonDice(fighter, 'check', draw, undefined, skill);
   const isAbout = ({ checksWellAt = [] }: BoonGiven): boolean =>

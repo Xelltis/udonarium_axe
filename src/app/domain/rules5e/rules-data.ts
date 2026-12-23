@@ -345,7 +345,12 @@ export interface Mending {
    */
   how: 'again' | 'add' | 'takes' | 'either' | 'twenty' | 'comes';
   /** What a save has to be against, any one of them: a spell of one of some schools, or what creatures of some kinds do. */
-  against?: { readonly schools?: readonly string[]; readonly kinds?: readonly CreatureType[] };
+  against?: {
+    readonly schools?: readonly string[];
+    readonly kinds?: readonly CreatureType[];
+    /** Whether a spell has to be aimed at whoever saves alone. */
+    readonly alone?: true;
+  };
   dice?: string;
   /** Whether only the die that counts is rolled again, and not the whole test. */
   oneDie?: boolean;
@@ -377,6 +382,15 @@ export interface Mending {
   /** Whether it is done in a turn of its own alone, about a roll at one it hunts before all others (see `slaying`). */
   favored?: true;
 }
+
+/** Who stands for anybody at all among those one is inured to the doing of (see `SaveAsked.inures`). */
+export const WHOEVER = '*';
+
+/**
+ * What breaking a staff deals those about it: so many times the charges it holds, to those within ten feet of it, within
+ * twenty and within thirty.
+ */
+export type StaffBroken = readonly [near: number, further: number, far: number];
 
 /**
  * How many attacks one may make while something is on it: one melee or ranged attack in each of its turns, by whatever
@@ -564,6 +578,8 @@ export interface Escapes {
   stings?: { damage: DamageRoll[]; ifFreed?: true };
   /** How much piercing damage the one held is dealt for each try that fails, whoever makes it. */
   bites?: number;
+  /** Whether nobody who has failed the check once tries it again within the day. */
+  onceADay?: true;
 }
 
 /** Where somebody anchored itself: at which cell, and how many feet up from the ground, less than nothing in a pit. */
@@ -623,7 +639,7 @@ export interface ThingAsked {
 export interface ThingHad extends ThingAsked {
   name: string;
   count?: number;
-  back: 'turn' | 'rest' | { days: number };
+  back: 'turn' | 'rest' | { days: number } | { store: string };
   part?: true;
   magic?: true;
 }
@@ -983,6 +999,12 @@ export interface BoonGiven extends Ailing {
   entered?: boolean;
   /** How fast it flies in feet, or as fast as it walks (`'speed'`). */
   fly?: number | 'speed';
+  /** How fast it flies instead where whoever it bears weighs more than so many pounds with all they carry. */
+  flyLaden?: { readonly over: number; readonly fly: number };
+  /** Whether it is over once the one it is on has flown and is down on the ground again (see `settleLanded`). */
+  tillLanded?: true;
+  /** Whether the one it is on heeds nobody, and whoever gets on it is taken off to another plane, itself gone. */
+  unruly?: true;
   /** Whether it hovers as it flies, staying up where it cannot move or lies prone (see `letFall`). */
   hovers?: true;
   /** The calling whose spells it casts the better: its attack rolls with advantage, and so much harder to resist. */
@@ -1227,8 +1249,8 @@ export interface BoonGiven extends Ailing {
   lets?: LentSave | SmallAction;
   /** What it strikes unarmed with, by the ability of the spell that gave it where that is told to be. */
   unarmed?: Imbued & { casts?: true };
-  /** Whether it swims as fast as it walks. */
-  swims?: true;
+  /** Whether it swims as fast as it walks, or only swims with no trouble, though it has no speed for it (`'easily'`). */
+  swims?: true | 'easily';
   /** The hit points the one it is on regains at the start of each of its turns, though it lies fallen. */
   mends?: number;
   /** The rounds it has to be on one yet for whatever was cut off them to be whole again (see `regrow`). */
@@ -1405,6 +1427,8 @@ export interface BoonGiven extends Ailing {
   forFriends?: true;
   /** The skills whose checks alone it makes with advantage, or the tools (see `CheckAsked.tool`). */
   checksWellAt?: readonly string[];
+  /** What it adds to the checks of strength (athletics) it makes to climb or to swim, and whether it rolls them the better. */
+  checksTo?: { readonly to: readonly ('climb' | 'swim')[]; readonly plus?: number; readonly better?: true };
   /**
    * What it saves with advantage against, being brought under a condition and being rid of it alike (see `SaveTopic`).
    */
@@ -1853,7 +1877,7 @@ export interface SaveAsked extends Fitting {
   /**
    * Whether one who makes it is asked it no more, inured to it for the day; as well one who ends what failing it laid
    * by making it again (`saved`), or one whom that is `over` for by whatever. Inured to it of the one who asks it
-   * alone, or of all creatures of some (`kin`), by their ids; and `forGood` rather than for the day.
+   * alone, or of all creatures of some (`kin`), by their ids, or of whoever does it ({@link WHOEVER}); and `forGood` rather than for the day.
    */
   inures?: { after: 'made' | 'saved' | 'over'; kin?: string[]; forGood?: true };
   /** Whether it is not asked of one what it laid lies on already: laid by the same one, or by anybody (`'any'`). */
@@ -2033,6 +2057,8 @@ interface ActionBase {
   seconds?: number;
   /** The minutes it takes with no fight on, as dice, where those are rolled for. */
   minutes?: string;
+  /** Whether it takes a word of command, which has to be spoken aloud by the older rules and may be signed by the newer. */
+  spoken?: true;
   /** How many legendary actions it takes. */
   cost?: number;
   /** What it shares its uses with, where several things are drawn from one store. */
@@ -2267,6 +2293,8 @@ export interface SaveAction extends ActionBase, SaveAsked {
   sharing?: true;
   /** Whether it harms the things in its area that nobody wears or carries as well (see `harmThings`). */
   objects?: true;
+  /** How far off the sound is heard that it makes, in feet, where its words say so (see `soundOf`). */
+  heard?: number;
   /** How it leaps onto those the save is asked of, who are all in the space it comes down in. */
   onto?: LeapOnto;
   /** Whether it is done to a keg of powder, and put at the cell of one alone. */
@@ -2735,6 +2763,8 @@ export interface SmallAction extends ActionBase {
   sendsAway?: { call: string; one?: boolean };
   /** Whether it pulls out of the ground what somebody planted there (see `uproot`). */
   uproots?: true;
+  /** What breaking the staff it goes by deals all about (see `breakStaff`). */
+  bursts?: StaffBroken;
   /** How it troubles somebody who sleeps through a long rest, for what is done out of a fight alone. */
   haunts?: Haunting;
   /**
@@ -2994,6 +3024,22 @@ export interface CreatureTrait extends Partial<SaveAsked> {
    * as it likes, or, being `forced`, whether it will or not; those with a weapon alone, where it is of those (`weapon`).
    */
   catches?: { readonly feet: number; readonly forced?: true; readonly weapon?: true };
+  /**
+   * What it does with its reaction about a spell another casts: cancels it (see `absorbedBy`), one `aimed` at it alone
+   * and of a level no higher than `most` where either is said. A staff has as many charges more for that, and `bursts`
+   * where they are more than it holds; anything else has so many levels less it can take in.
+   */
+  absorbsSpells?: { readonly aimed?: true; readonly most?: number; readonly bursts?: StaffBroken };
+  /**
+   * What it rolls with advantage where it settles to before it rolls (see `easedForRoll`): with its reaction a save it
+   * makes against what brings any of these conditions, or any check it makes to escape a grapple.
+   */
+  eases?: { readonly saves?: readonly ConditionName[]; readonly grapples?: true };
+  /**
+   * The schools of the spells aimed at it alone that it turns back with its reaction once it has saved against one, as
+   * though it had cast it itself (see `keptOff`).
+   */
+  castsBack?: readonly string[];
   /** How many feet less it may be moved along the ground against its will, with its reaction (see `bracedBy`). */
   braces?: number;
   /**
@@ -3805,6 +3851,10 @@ export interface SummonAsked {
   familiar?: true;
   /** Whether what it calls never attacks, and only goes where it is taken, as a steed to be ridden. */
   tame?: true;
+  /** Whether what it calls comes against its caster and those of that one's side (see `turnAgainst`). */
+  hostile?: true;
+  /** The chance in a hundred that what it calls heeds nobody, and takes whoever gets on it off with it (see `BoonGiven.unruly`). */
+  unruly?: number;
   /** Whether what it calls is a copy of the one it is turned on, as that one is then (see `copyOf`). */
   copies?: true;
   /**
@@ -3871,8 +3921,11 @@ export interface SummonAsked {
   commands?: SummonCommands;
   /** Whether those it calls stay once its time is over, under nobody any more, rather than going. */
   loosens?: true;
-  /** Whether its caster may take an action to send away one of those it calls, before its time is over. */
-  dismissed?: true;
+  /**
+   * What its caster may take to send away one of those it calls, before its time is over: an action, or a bonus action;
+   * and whether it is one that caster touches alone (`beside`).
+   */
+  dismissed?: { readonly takes: 'action' | 'bonus'; readonly beside?: true };
   /**
    * Whether it calls nobody up but draws the one its caster names through the gate it opens, whom nobody has any power
    * over (see `drawThrough`).
@@ -3935,6 +3988,12 @@ export interface SummonCommands {
  */
 export interface CalledMade {
   wits?: number;
+  /** What it cannot be brought under besides, and what it perceives with so many feet off. */
+  unmoved?: readonly ConditionName[];
+  senses?: Pick<NonNullable<Creature['senses']>, 'darkvision' | 'blindsight'>;
+  /** How far off it sees the invisible, in feet, and the tongues it speaks. */
+  seesInvisible?: number;
+  tongues?: string[];
   speed?: number;
   dc?: number;
   moves?: 'fly' | 'swim';
@@ -4213,6 +4272,8 @@ export interface Spell {
   distance?: number;
   /** Whether it reaches twice as far at each of the levels a cantrip grows at. */
   farther?: true;
+  /** The spell it leaves in the space it takes its caster out of, or there and in the one it takes them into. */
+  smokes?: { readonly of: string; readonly both?: true };
   /** Whether the place it takes its caster to need not be one it sees. */
   unsighted?: boolean;
   /**
@@ -4480,6 +4541,11 @@ export interface Spell {
    * somebody pulls it out (see `uprootings`).
    */
   planted?: string;
+  /**
+   * Whether what is planted grows into a tree there: in earth alone and not on a floor of stone, and only whoever
+   * planted it takes it up again.
+   */
+  rooted?: true;
   /** Whether what it leaves is gone as its caster is incapacitated or dies, though nobody concentrates on it. */
   whileUp?: true;
   keepsShape?: 'shapechanger' | 'shifted';
@@ -4767,6 +4833,8 @@ export interface ShellAsked {
   holds?: Ability;
   /** Whether nothing at all goes in or out of it, by teleporting either (see `isSealedOff`). */
   sealed?: true;
+  /** Whether those inside of it roll it along, and others pick it up, wide as it is (see `wideSpheres`). */
+  rolls?: true;
 }
 
 /**

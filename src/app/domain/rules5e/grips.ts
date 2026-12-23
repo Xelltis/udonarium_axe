@@ -4,7 +4,14 @@ import { hasBoon, isTagged } from '@axe/domain/rules5e/battle';
 import { isCaster, ownBlowsOf } from '@axe/domain/rules5e/gear-kit';
 import { magicItemOf, placeOf } from '@axe/domain/rules5e/magic-items';
 import type { AttackAction, WeaponForm } from '@axe/domain/rules5e/rules-data';
-import { handsToStrike, heldAs, isWeaponName, weaponOf, type WeaponSheet } from '@axe/domain/rules5e/weapons';
+import {
+  blowOfStaff,
+  handsToStrike,
+  heldAs,
+  isWeaponName,
+  weaponOf,
+  type WeaponSheet,
+} from '@axe/domain/rules5e/weapons';
 
 /** What somebody makes its blows out of, where it goes about with weapons of the tables: no creature of a stat block does. */
 export function armsOfOwn({ creature }: Pick<Fighter, 'creature'>): Arming | undefined {
@@ -33,17 +40,20 @@ export function isMissedBy({ id, form }: Pick<Fighter, 'id' | 'form'>, { who, ow
 }
 
 /**
- * How many of a weapon somebody has about it still, or of a magic thing it holds, those that lie on the board, hover out of
- * its hands or stand planted in the ground gone from it.
+ * How many of a weapon somebody has about it still, or of a magic thing it holds, those that lie on the board, hover out
+ * of its hands, stand planted in the ground or have become a creature gone from it.
  */
 export function countLeft(battle: Battle, fighter: Fighter, name: string): number {
   const own = heldAs(name);
   const lying = (battle.dropped ?? []).filter((one) => isMissedBy(fighter, one) && heldAs(one.name) === own).length;
   const hovering = battle.standing.filter(({ spell, from }) => {
     const { releases, planted } = (from === fighter.id && battle.spellOf(spell)) || {};
-    return releases === own || planted === own;
+    return releases === own || (planted !== undefined && gripNameOf(fighter, planted) === own);
   }).length;
-  return countCarried(battle, fighter, own) - lying - hovering;
+  const isAbroad = ({ dead, calledBy, effects }: Fighter): boolean =>
+    !dead && calledBy === fighter.id && effects.some(({ binds, name: id }) => binds && gripNameOf(fighter, id) === own);
+  const abroad = battle.fighters.some(isAbroad) ? 1 : 0;
+  return countCarried(battle, fighter, own) - lying - hovering - abroad;
 }
 
 /** The weapon of the table a blow of somebody's is struck with, where it goes about with that as one of the tables. */
@@ -63,17 +73,32 @@ export function weaponsOwned({ edition }: Pick<Battle, 'edition'>, { creature }:
   return [...new Set(names)];
 }
 
-/** The magic things somebody has with it that are held to be used, by their ids: wands, staffs and rods. */
-export function heldThingsOf({ creature: { gear = [] } }: Fighter): string[] {
-  return gear.filter((id) => {
-    const item = magicItemOf(id);
-    return item !== null && placeOf(item) === 'hand';
-  });
+/** Whether something is held to be used: a wand, a staff or a rod. */
+function isOfTheHand(id: string): boolean {
+  const item = magicItemOf(id);
+  return item !== null && placeOf(item) === 'hand';
 }
 
-/** Whether something goes by the name of a magic thing somebody has with it that is held to be used. */
-export function isHeldThing(fighter: Fighter, name: string): boolean {
-  return heldThingsOf(fighter).includes(name);
+/**
+ * The magic things somebody has with it that are held to be used, by what they go by in its hands (see
+ * {@link gripNameOf}): wands, staffs and rods.
+ */
+export function heldThingsOf({ creature }: Pick<Fighter, 'creature'>): string[] {
+  return (creature.gear ?? []).filter(isOfTheHand).map((id) => gripNameOf({ creature }, id));
+}
+
+/** Whether something is a magic thing somebody has with it that is held to be used, by its id. */
+export function isHeldThing({ creature: { gear = [] } }: Fighter, id: string): boolean {
+  return gear.includes(id) && isOfTheHand(id);
+}
+
+/**
+ * What something magic goes by in somebody's hands, by its id: a staff that they strike with as well by the name of its
+ * blows, which is one thing with it however it is used.
+ */
+export function gripNameOf({ creature: { actions = [] } }: Pick<Fighter, 'creature'>, id: string): string {
+  const blow = blowOfStaff(id);
+  return actions.some(({ name }) => name === blow) ? blow : id;
 }
 
 /** Whether a shield takes a hand of somebody's: one on their arm, and none that hovers about them by itself. */
@@ -88,7 +113,8 @@ export function hasShieldUp(fighter: Fighter): boolean {
  */
 export function gripOf(battle: Battle, fighter: Fighter): string[] {
   if (fighter.lamp && hasShieldUp(fighter)) return [];
-  const held = fighter.grip ?? readyOf(battle, fighter).slice(0, fighter.lamp ? 1 : undefined);
+  const seen = fighter.grip ?? readyOf(battle, fighter).slice(0, fighter.lamp ? 1 : undefined);
+  const held = seen.map((name) => gripNameOf(fighter, name));
   return held.filter((name, at) => {
     const before = held.slice(0, at).filter((one) => one === name).length;
     return before < countLeft(battle, fighter, name);
@@ -115,13 +141,13 @@ function readyAmong(fighter: Fighter, owned: readonly string[], things: readonly
 }
 
 /**
- * Whether somebody has a weapon of its, by the name of its blows, or another magic thing in its hands: whatever it goes
- * about with, for one whose hands are not counted.
+ * Whether somebody has a weapon of its, by the name of its blows, or a magic thing, by its id, in its hands: whatever it
+ * goes about with, for one whose hands are not counted.
  */
 export function isInHand(fighter: Fighter, name: string): boolean {
   if (!armsOfOwn(fighter)) return true;
   const held = fighter.grip ?? readyAmong(fighter, weaponsOwned({ edition: '5.2.1' }, fighter), heldThingsOf(fighter));
-  return held.includes(name);
+  return held.some((one) => gripNameOf(fighter, one) === gripNameOf(fighter, name));
 }
 
 /** The form a weapon of somebody's is in, by the name of its blows, for what changes that (see `Imbued.form`). */
@@ -159,9 +185,9 @@ export function waysReady(battle: Battle, fighter: Fighter): string[][] {
     lights.slice(at).flatMap((two) => (one !== two || countCarried(battle, fighter, one) > 1 ? [[one, two]] : []))
   );
   const things = heldThingsOf(fighter);
-  const alone = [...owned, ...things].map((name) => [name]);
+  const alone = [...new Set([...owned, ...things])].map((name) => [name]);
   const beside = owned
     .filter((name) => handsToStrike(battle.edition, name, false) < 2)
-    .flatMap((name) => things.map((thing) => [name, thing]));
+    .flatMap((name) => things.flatMap((thing) => (thing === name ? [] : [[name, thing]])));
   return [...alone, ...(hasShieldUp(fighter) ? [] : [...pairs, ...beside]), []];
 }

@@ -14,13 +14,17 @@ import {
   withTag,
   withWebs,
 } from '@axe/domain/rules5e/gear-kit';
-import { AMONG_STARS, RAM } from '@axe/domain/rules5e/item-spells';
+import { AMONG_STARS, CAPE_SMOKE, RAM, SCINTILLATING } from '@axe/domain/rules5e/item-spells';
 import type { ItemStore } from '@axe/domain/rules5e/item-stores';
 import { partOf } from '@axe/domain/rules5e/item-stores';
+import { playsWinds } from '@axe/domain/rules5e/proficiencies';
 import {
   type AttackAction,
   type Creature,
   type CreatureAction,
+  type CreatureTrait,
+  type Escapes,
+  type EscapeWay,
   modifierOf,
   ROUNDS_WITHOUT_END,
   RULES_EDITIONS,
@@ -29,7 +33,24 @@ import {
   type SmallAction,
   type SpellKnown,
   type SpellsAction,
+  type StaffBroken,
+  type ThingHad,
+  WHOEVER,
 } from '@axe/domain/rules5e/rules-data';
+import {
+  BOTH_HIT,
+  INSECT_CLOUD,
+  LIGHTNING_HIT,
+  POWER_STRIKE,
+  STAFF_OF_CHARMING,
+  STAFF_OF_INSECTS,
+  STAFF_OF_POWER,
+  STAFF_OF_STORMS,
+  STAFF_OF_THE_MAGI,
+  STAFF_OF_WOODLANDS,
+  THUNDER_HIT,
+  TREE_FORM,
+} from '@axe/domain/rules5e/staff-deeds';
 
 const BOTH = RULES_EDITIONS;
 const NEWER: readonly RulesEdition[] = ['5.2.1'];
@@ -65,6 +86,14 @@ function wandful(edition: RulesEdition): number {
 /** The charges most of their staffs have, by how many come back and what becomes of one whose last is spent. */
 function staffOf(dice = '1d6+4', last: ItemStore['last'] = { breaks: 'gone' }, most = 10): ItemStore {
   return { most, back: 'dawn', dice, charges: true, last };
+}
+
+/** A staff the books say nothing of striking with, which by the newer is a plain quarterstaff all the same. */
+const AS_ANY_STAFF: GearBook['strikes'] = { '5.2.1': 'plain' };
+
+/** One that is a quarterstaff by both books, so much the better for its magic. */
+function wielded(plus: number): GearBook['strikes'] {
+  return { '5.1': plus, '5.2.1': plus };
 }
 
 /** What has three charges, a few of which come back at dawn. */
@@ -158,6 +187,96 @@ function onWingedBoots({ speed }: Creature, edition: RulesEdition): SmallAction 
 
 const always = (): boolean => true;
 
+/** The cone of amber light the tip of a wand of fear gives out by the older book. */
+const CONE_OF_FEAR: SaveAction = {
+  kind: 'save',
+  name: partOf('wand-of-fear', 'cone'),
+  text: '',
+  pool: 'wand-of-fear',
+  takes: 2,
+  save: 'wis',
+  dc: 15,
+  area: { shape: 'cone', size: 60 },
+  fail: { conditions: [{ is: 'frightened', until: 'minute', saveEnds: true, flees: 'turned' }] },
+};
+
+/** The rope that darts forward to tie somebody up, and the hit points it has. */
+const ENTANGLING = 'rope-of-entanglement';
+const ROPE_HP = 20;
+
+/** Has the rope tie up somebody seen near. */
+function entangling(edition: RulesEdition): SaveAction {
+  const [strong, nimble] = edition === '5.1' ? [{}, {}] : [{ skill: 'athletics' }, { skill: 'acrobatics' }];
+  const ways: EscapeWay[] = [
+    { ability: 'str', ...strong, dc: 15 },
+    { ability: 'dex', ...nimble, dc: 15 },
+  ];
+  const escapes: Escapes = { by: 'either', skilled: edition !== '5.1', ways };
+  return {
+    kind: 'save',
+    name: ENTANGLING,
+    text: '',
+    save: 'dex',
+    dc: 15,
+    range: 20,
+    targets: 1,
+    sighted: true,
+    withThing: ENTANGLING,
+    spoken: true,
+    fail: { conditions: [{ is: 'restrained', escape: 15, escapes, thing: ENTANGLING }] },
+  };
+}
+
+/** Letting go, by a word, of whoever something thrown or sent out holds. */
+function releasing(id: string): SmallAction {
+  return { kind: 'ends', name: partOf(id, 'release'), text: '', letsGo: id, spoken: true, magic: true };
+}
+
+/** Breaking a staff over the knee, which lets loose what magic it holds yet (see `breakStaff`). */
+function retribution(id: string, bursts: StaffBroken): SmallAction {
+  return { kind: 'ends', name: partOf(id, 'break'), text: '', bursts, magic: true };
+}
+
+/** What a staff of the magi casts for no charges. */
+const FREE_OF_THE_MAGI: SpellKnown[] = [
+  'arcane-lock',
+  'detect-magic',
+  'enlarge-reduce',
+  'light',
+  'mage-hand',
+  'protection-from-evil-and-good',
+].map((spell) => ({ spell }));
+
+/** The bolt that leaps from a staff of thunder and lightning, and the clap that goes out about it. */
+const LIGHTNING_STRIKE: SaveAction = {
+  kind: 'save',
+  name: 'strike',
+  text: '',
+  save: 'dex',
+  dc: 17,
+  area: { shape: 'line', size: 120, width: 5 },
+  fail: { damage: [{ dice: '9d6', type: 'lightning' }] },
+  half: true,
+};
+const THUNDERCLAP: SaveAction = {
+  kind: 'save',
+  name: 'clap',
+  text: '',
+  save: 'con',
+  dc: 17,
+  area: { shape: 'emanation', size: 60 },
+  fail: { damage: [{ dice: '2d6', type: 'thunder' }], conditions: [{ is: 'deafened', until: 'minute' }] },
+  half: true,
+  heard: 600,
+};
+
+/** Both of those at the same time with one action, which spends neither of them (5.1). */
+function bothAtOnce(...both: readonly SaveAction[]): CreatureAction[] {
+  const parts = both.map((one): SaveAction => ({ ...one, name: `${one.name}-both`, stepOnly: true }));
+  const steps = parts.map(({ name }) => ({ times: 1, of: [name] }));
+  return [{ kind: 'multi', name: partOf(STAFF_OF_STORMS, 'both'), text: '', steps, alone: true }, ...parts];
+}
+
 /** The things the books have that cast spells or do something of their own out of charges that come back. */
 export const CHARGED_GEAR: Readonly<Record<string, GearBook>> = {
   'wand-of-magic-missiles': caster('Wand of Magic Missiles', ['uncommon'], false, always, WAND, (edition) =>
@@ -172,19 +291,51 @@ export const CHARGED_GEAR: Readonly<Record<string, GearBook>> = {
   'wand-of-web': caster('Wand of Web', ['uncommon'], true, byCaster, WAND, (edition) =>
     casting('wand-of-web', [{ spell: 'web' }], fixed(edition === '5.1' ? 15 : 13))
   ),
-  'wand-of-binding': caster('Wand of Binding', ['rare'], true, byOlderCaster, WAND, () =>
-    casting(
-      'wand-of-binding',
-      [
-        { spell: 'hold-person', cost: 2 },
-        { spell: 'hold-monster', cost: 5 },
-      ],
-      fixed(17)
-    )
-  ),
-  'wand-of-fear': caster('Wand of Fear', ['rare'], true, always, WAND, (edition) =>
-    casting('wand-of-fear', [{ spell: 'command' }, { spell: 'fear', cost: edition === '5.1' ? 2 : 3 }], fixed(15))
-  ),
+  'wand-of-binding': {
+    name: 'Wand of Binding',
+    rarity: ['rare'],
+    where: 'hand',
+    attuned: BOTH,
+    suits: byOlderCaster,
+    attunes: byOlderCaster,
+    holds: WAND,
+    does: (creature, _, __, edition) => {
+      const able = withAction(
+        creature,
+        casting(
+          'wand-of-binding',
+          [
+            { spell: 'hold-person', cost: 2 },
+            { spell: 'hold-monster', cost: 5 },
+          ],
+          fixed(17)
+        )
+      );
+      const escaping: CreatureTrait = {
+        name: partOf('wand-of-binding', 'escape'),
+        text: '',
+        pool: 'wand-of-binding',
+        holding: 'wand-of-binding',
+        eases: { saves: ['paralyzed', 'restrained'], grapples: true },
+      };
+      return edition === '5.1' ? { ...able, traits: [...(able.traits ?? []), escaping] } : able;
+    },
+  },
+  'wand-of-fear': {
+    name: 'Wand of Fear',
+    rarity: ['rare'],
+    where: 'hand',
+    attuned: BOTH,
+    suits: always,
+    holds: WAND,
+    does: (creature, _, __, edition) => {
+      const commands: SpellKnown[] = ['flee', 'grovel'].map((way) => ({ spell: 'command', way }));
+      const wide: SpellKnown = { spell: 'fear', cost: 3, as: { area: { shape: 'cone', size: 60 } } };
+      const isOlder = edition === '5.1';
+      const able = withAction(creature, casting('wand-of-fear', isOlder ? commands : [...commands, wide], fixed(15)));
+      return isOlder ? withAction(able, CONE_OF_FEAR) : able;
+    },
+  },
   'wand-of-polymorph': caster('Wand of Polymorph', ['veryRare'], true, byCaster, WAND, () =>
     casting('wand-of-polymorph', [{ spell: 'polymorph' }], fixed(15))
   ),
@@ -214,6 +365,7 @@ export const CHARGED_GEAR: Readonly<Record<string, GearBook>> = {
     name: 'Staff of Fire',
     rarity: ['veryRare'],
     where: 'hand',
+    strikes: AS_ANY_STAFF,
     attuned: BOTH,
     suits: isOneOf(WILD),
     attunes: isOneOf(WILD),
@@ -232,6 +384,7 @@ export const CHARGED_GEAR: Readonly<Record<string, GearBook>> = {
     name: 'Staff of Frost',
     rarity: ['veryRare'],
     where: 'hand',
+    strikes: AS_ANY_STAFF,
     attuned: BOTH,
     suits: isOneOf(WILD),
     attunes: isOneOf(WILD),
@@ -240,114 +393,200 @@ export const CHARGED_GEAR: Readonly<Record<string, GearBook>> = {
       withAction(
         withResists(creature, 'cold'),
         casting('staff-of-frost', [
+          { spell: 'fog-cloud' },
           { spell: 'ice-storm', cost: 4 },
           { spell: 'wall-of-ice', cost: 4 },
           { spell: 'cone-of-cold', cost: 5 },
         ])
       ),
   },
-  'staff-of-healing': caster('Staff of Healing', ['rare'], true, isOneOf(HEALERS), staffOf(), () =>
-    casting('staff-of-healing', [
-      { spell: 'cure-wounds', upTo: 4 },
-      { spell: 'lesser-restoration', cost: 2 },
-      { spell: 'mass-cure-wounds', cost: 5 },
-    ])
-  ),
-  'staff-of-power': {
+  'staff-of-healing': {
+    strikes: AS_ANY_STAFF,
+    ...caster('Staff of Healing', ['rare'], true, isOneOf(HEALERS), staffOf(), () =>
+      casting('staff-of-healing', [
+        { spell: 'cure-wounds', upTo: 4 },
+        { spell: 'lesser-restoration', cost: 2 },
+        { spell: 'mass-cure-wounds', cost: 5 },
+      ])
+    ),
+  },
+  [STAFF_OF_POWER]: {
     name: 'Staff of Power',
     rarity: ['veryRare'],
     where: 'hand',
+    strikes: wielded(2),
     attuned: BOTH,
     suits: isOneOf(ARCANE),
     attunes: isOneOf(ARCANE),
     holds: staffOf('2d8+4', { breaks: 'weapon-2/Quarterstaff', regains: '1d8+2' }, 20),
-    does: (creature) =>
-      withAction(
-        withBoonHeld(creature, 'staff-of-power', { ac: 2, everySave: 2, spellsHit: 2 }),
-        casting('staff-of-power', [
+    does: (creature, _, __, edition) => {
+      const held = withBoonHeld(creature, STAFF_OF_POWER, { ac: 2, everySave: 2, spellsHit: 2 });
+      const able = withAction(
+        held,
+        casting(STAFF_OF_POWER, [
           { spell: 'magic-missile' },
           { spell: 'ray-of-enfeeblement' },
+          { spell: 'levitate', cost: 2 },
           { spell: 'fireball', level: 5, cost: 5 },
           { spell: 'lightning-bolt', level: 5, cost: 5 },
           { spell: 'cone-of-cold', cost: 5 },
           { spell: 'hold-monster', cost: 5 },
+          { spell: 'wall-of-force', cost: 5 },
+          { spell: 'globe-of-invulnerability', cost: 6 },
         ])
-      ),
+      );
+      const armed =
+        edition === '5.1'
+          ? withAction(able, casting(POWER_STRIKE, [{ spell: POWER_STRIKE }], { pool: STAFF_OF_POWER }))
+          : able;
+      return withAction(armed, retribution(STAFF_OF_POWER, edition === '5.1' ? [8, 6, 4] : [4, 4, 4]));
+    },
   },
-  'staff-of-the-magi': {
+  [STAFF_OF_THE_MAGI]: {
     name: 'Staff of the Magi',
     rarity: ['legendary'],
     where: 'hand',
+    strikes: wielded(2),
     attuned: BOTH,
     suits: isOneOf(ARCANE),
     attunes: isOneOf(ARCANE),
     holds: staffOf('4d6+2', { regains: '1d12+1' }, 50),
-    does: (creature) =>
-      withAction(
-        withBoonHeld(creature, 'staff-of-the-magi', { spellsHit: 2 }),
-        casting('staff-of-the-magi', [
+    does: (creature, _, __, edition) => {
+      const bursts = edition === '5.1' ? ([8, 6, 4] as const) : ([6, 6, 6] as const);
+      const held = withBoonHeld(creature, STAFF_OF_THE_MAGI, { spellsHit: 2, savesWellAgainst: ['spell'] });
+      const absorbing: CreatureTrait = {
+        name: partOf(STAFF_OF_THE_MAGI, 'absorbs'),
+        text: '',
+        pool: STAFF_OF_THE_MAGI,
+        holding: STAFF_OF_THE_MAGI,
+        absorbsSpells: { aimed: true, bursts },
+      };
+      const able = withAction(
+        { ...held, traits: [...(held.traits ?? []), absorbing] },
+        casting(STAFF_OF_THE_MAGI, [
           { spell: 'flaming-sphere', cost: 2 },
           { spell: 'invisibility', cost: 2 },
+          { spell: 'knock', cost: 2 },
           { spell: 'web', cost: 2 },
-          { spell: 'fireball', level: 7, cost: 7 },
-          { spell: 'lightning-bolt', level: 7, cost: 7 },
+          { spell: 'dispel-magic', cost: 3 },
           { spell: 'ice-storm', cost: 4 },
           { spell: 'wall-of-fire', cost: 4 },
+          { spell: 'passwall', cost: 5 },
+          { spell: 'telekinesis', cost: 5 },
           { spell: 'conjure-elemental', cost: 7 },
+          { spell: 'fireball', level: 7, cost: 7 },
+          { spell: 'lightning-bolt', level: 7, cost: 7 },
+          { spell: 'plane-shift', cost: 7 },
         ])
+      );
+      const free = casting(partOf(STAFF_OF_THE_MAGI, 'free'), FREE_OF_THE_MAGI);
+      return withAction(withAction(able, free), retribution(STAFF_OF_THE_MAGI, bursts));
+    },
+  },
+  [STAFF_OF_CHARMING]: {
+    name: 'Staff of Charming',
+    rarity: ['rare'],
+    where: 'hand',
+    strikes: { '5.1': 0, '5.2.1': 'plain' },
+    attuned: BOTH,
+    suits: isOneOf(ANY_CASTER),
+    attunes: isOneOf(ANY_CASTER),
+    holds: (edition) => ({
+      '': staffOf('1d8+2', { breaks: edition === '5.1' ? 'plain' : 'gone' }),
+      resists: ONCE,
+    }),
+    does: (creature) => {
+      const resists: CreatureTrait = {
+        name: partOf(STAFF_OF_CHARMING, 'resists'),
+        text: '',
+        holding: STAFF_OF_CHARMING,
+        mends: [{ tests: ['save'], how: 'comes', against: { schools: ['enchantment'], alone: true } }],
+      };
+      const reflects: CreatureTrait = {
+        name: partOf(STAFF_OF_CHARMING, 'reflects'),
+        text: '',
+        pool: STAFF_OF_CHARMING,
+        holding: STAFF_OF_CHARMING,
+        castsBack: ['enchantment'],
+      };
+      return withAction(
+        { ...creature, traits: [...(creature.traits ?? []), resists, reflects] },
+        casting(STAFF_OF_CHARMING, [{ spell: 'charm-person' }, { spell: 'command' }, { spell: 'comprehend-languages' }])
+      );
+    },
+  },
+  [STAFF_OF_INSECTS]: {
+    name: 'Staff of Swarming Insects',
+    rarity: ['rare'],
+    where: 'hand',
+    strikes: AS_ANY_STAFF,
+    attuned: BOTH,
+    suits: isOneOf(ANY_CASTER),
+    attunes: isOneOf(ANY_CASTER),
+    holds: staffOf(),
+    does: (creature) =>
+      withAction(
+        withAction(
+          creature,
+          casting(STAFF_OF_INSECTS, [
+            { spell: 'giant-insect', cost: 4 },
+            { spell: 'insect-plague', cost: 5 },
+          ])
+        ),
+        casting(INSECT_CLOUD, [{ spell: INSECT_CLOUD }], { pool: STAFF_OF_INSECTS })
       ),
   },
-  'staff-of-charming': caster(
-    'Staff of Charming',
-    ['rare'],
-    true,
-    isOneOf(ANY_CASTER),
-    (edition) => staffOf('1d8+2', { breaks: edition === '5.1' ? 'plain' : 'gone' }),
-    () => casting('staff-of-charming', [{ spell: 'charm-person' }, { spell: 'command' }])
-  ),
-  'staff-of-swarming-insects': caster('Staff of Swarming Insects', ['rare'], true, isOneOf(ANY_CASTER), staffOf(), () =>
-    casting('staff-of-swarming-insects', [
-      { spell: 'giant-insect', cost: 4 },
-      { spell: 'insect-plague', cost: 5 },
-    ])
-  ),
-  'staff-of-the-woodlands': {
+  [STAFF_OF_WOODLANDS]: {
     name: 'Staff of the Woodlands',
     rarity: ['rare'],
     where: 'hand',
+    strikes: wielded(2),
     attuned: BOTH,
     suits: isOneOf(['druid']),
     attunes: isOneOf(['druid']),
     holds: (edition) =>
       edition === '5.1' ? staffOf('1d6+4', { breaks: 'plain' }) : staffOf('1d6', { breaks: 'plain' }, 6),
-    does: (creature) =>
-      withAction(
-        withBoonHeld(creature, 'staff-of-the-woodlands', { spellsHit: 2 }),
-        casting('staff-of-the-woodlands', [
+    does: (creature, _, __, edition) => {
+      const isOlder = edition === '5.1';
+      const able = withAction(
+        withBoonHeld(creature, STAFF_OF_WOODLANDS, { spellsHit: 2 }),
+        casting(STAFF_OF_WOODLANDS, [
+          { spell: 'animal-friendship' },
+          { spell: 'speak-with-animals' },
           { spell: 'barkskin', cost: 2 },
+          { spell: 'locate-animals-or-plants', cost: 2 },
+          ...(isOlder ? [] : [{ spell: 'pass-without-trace', cost: 2 }]),
+          { spell: 'speak-with-plants', cost: 3 },
+          { spell: 'awaken', cost: 5 },
           { spell: 'wall-of-thorns', cost: 6 },
         ])
-      ),
+      );
+      const free = casting(partOf(STAFF_OF_WOODLANDS, 'free'), [{ spell: 'pass-without-trace' }]);
+      const rooting = casting(TREE_FORM, [{ spell: TREE_FORM }], { pool: STAFF_OF_WOODLANDS });
+      return withAction(isOlder ? withAction(able, free) : able, rooting);
+    },
   },
-  'staff-of-thunder-and-lightning': {
+  [STAFF_OF_STORMS]: {
     name: 'Staff of Thunder and Lightning',
     rarity: ['veryRare'],
     where: 'hand',
+    strikes: wielded(2),
     attuned: BOTH,
     suits: always,
-    holds: ONCE,
-    does: (creature) => {
-      const strike: SaveAction = {
-        kind: 'save',
-        name: 'staff-of-thunder-and-lightning',
-        text: '',
-        save: 'dex',
-        dc: 17,
-        area: { shape: 'line', size: 120, width: 5 },
-        fail: { damage: [{ dice: '9d6', type: 'lightning' }] },
-        half: true,
-      };
-      return withAction(creature, strike);
+    holds: { lightning: ONCE, thunder: ONCE, strike: ONCE, clap: ONCE, both: ONCE },
+    does: (creature, _, __, edition) => {
+      const [strike, clap] = [LIGHTNING_STRIKE, THUNDERCLAP].map((deed): SaveAction => ({
+        ...deed,
+        name: partOf(STAFF_OF_STORMS, deed.name),
+      }));
+      const hits = [LIGHTNING_HIT, THUNDER_HIT, ...(edition === '5.1' ? [] : [BOTH_HIT])];
+      const able = [
+        ...hits.map((spell) => casting(spell, [{ spell }], { dc: strike.dc })),
+        strike,
+        clap,
+        ...(edition === '5.1' ? bothAtOnce(strike, clap) : []),
+      ];
+      return able.reduce((all, one) => withAction(all, one), creature);
     },
   },
   [RAM]: caster(
@@ -391,7 +630,7 @@ export const CHARGED_GEAR: Readonly<Record<string, GearBook>> = {
         withBoon(withWebs(withResists(creature, 'poison'), 'cloak-of-arachnida', 'slips'), 'cloak-of-arachnida', {
           climbs: true,
         }),
-        casting('cloak-of-arachnida', [{ spell: 'web' }], fixed(13))
+        casting('cloak-of-arachnida', [{ spell: 'web', as: { places: { most: 2, joined: 'faces' } } }], fixed(13))
       ),
   },
   'circlet-of-blasting': caster(
@@ -409,7 +648,10 @@ export const CHARGED_GEAR: Readonly<Record<string, GearBook>> = {
     false,
     always,
     ONCE,
-    () => casting('cape-of-the-mountebank', [{ spell: 'dimension-door' }]),
+    (edition) => {
+      const smokes = { of: CAPE_SMOKE, ...(edition === '5.1' ? { both: true as const } : {}) };
+      return casting('cape-of-the-mountebank', [{ spell: 'dimension-door', as: { smokes } }]);
+    },
     'cloak'
   ),
   'eyes-of-charming': caster(
@@ -421,7 +663,11 @@ export const CHARGED_GEAR: Readonly<Record<string, GearBook>> = {
     (edition) =>
       casting(
         'eyes-of-charming',
-        [edition === '5.1' ? { spell: 'charm-person' } : { spell: 'charm-person', upTo: 3 }],
+        [
+          edition === '5.1'
+            ? { spell: 'charm-person', as: { sighted: true, heeds: 'see' } }
+            : { spell: 'charm-person', upTo: 3 },
+        ],
         fixed(13)
       ),
     'eyes'
@@ -439,10 +685,10 @@ export const CHARGED_GEAR: Readonly<Record<string, GearBook>> = {
         casting(partOf(AMONG_STARS, 'astral'), [{ spell: AMONG_STARS }])
       ),
   },
-  'robe-of-scintillating-colors': holding(
+  [SCINTILLATING]: holding(
     THREE,
-    doing('Robe of Scintillating Colors', ['veryRare'], 'body', BOTH, (_, edition) =>
-      givesSelf('robe-of-scintillating-colors', { hardToHit: true }, edition === '5.1' ? MINUTE : 1)
+    doing('Robe of Scintillating Colors', ['veryRare'], 'body', BOTH, () =>
+      casting(SCINTILLATING, [{ spell: SCINTILLATING }], fixed(15))
     )
   ),
   'winged-boots': holding(wingedBoots, {
@@ -452,13 +698,20 @@ export const CHARGED_GEAR: Readonly<Record<string, GearBook>> = {
   }),
   'wings-of-flying': holding(
     { most: 1, back: 'hours', hours: '1d12', from: 'end' },
-    doing('Wings of Flying', ['rare'], 'cloak', BOTH, () =>
-      givesSelf('wings-of-flying', { fly: 60 }, HOUR, { takes: 'action' })
-    )
+    doing('Wings of Flying', ['rare'], 'cloak', BOTH, () => ({
+      ...givesSelf('wings-of-flying', { fly: 60 }, HOUR, { takes: 'action' }),
+      spoken: true,
+    }))
   ),
-  'broom-of-flying': doing('Broom of Flying', ['uncommon'], 'bag', NEWER, () =>
-    givesSelf('broom-of-flying', { fly: 50 }, HOUR)
-  ),
+  'broom-of-flying': doing('Broom of Flying', ['uncommon'], 'bag', NEWER, () => ({
+    ...givesSelf(
+      'broom-of-flying',
+      { fly: 50, flyLaden: { over: 200, fly: 30 }, tillLanded: true },
+      ROUNDS_WITHOUT_END,
+      { takes: 'nothing', landed: true }
+    ),
+    spoken: true,
+  })),
   'boots-of-striding-and-springing': {
     name: 'Boots of Striding and Springing',
     rarity: ['uncommon'],
@@ -478,7 +731,12 @@ export const CHARGED_GEAR: Readonly<Record<string, GearBook>> = {
     where: 'hands',
     attuned: BOTH,
     suits: () => true,
-    does: (creature) => withBoon(creature, 'gloves-of-swimming-and-climbing', { climbs: true }),
+    does: (creature) =>
+      withBoon(creature, 'gloves-of-swimming-and-climbing', {
+        climbs: true,
+        swims: 'easily',
+        checksTo: { to: ['climb', 'swim'], plus: 5 },
+      }),
   },
   'slippers-of-spider-climbing': {
     name: 'Slippers of Spider Climbing',
@@ -548,40 +806,71 @@ export const CHARGED_GEAR: Readonly<Record<string, GearBook>> = {
           };
     },
   },
-  'rope-of-entanglement': doing('Rope of Entanglement', ['rare'], 'bag', [], (): SaveAction => ({
-    kind: 'save',
-    name: 'rope-of-entanglement',
-    text: '',
-    save: 'dex',
-    dc: 15,
-    range: 20,
-    targets: 1,
-    fail: { conditions: [{ is: 'restrained', escape: 15 }] },
-  })),
-  'iron-bands': holding(
-    ONCE,
-    doing('Iron Bands', ['rare'], 'bag', [], (creature): AttackAction => ({
-      kind: 'attack',
-      name: 'iron-bands',
-      text: '',
-      to: 'ranged',
-      bonus: proficiencyOf(creature) + modifierOf(creature.scores[1]),
-      range: [60, 60],
-      maxSize: 'huge',
-      hit: { conditions: [{ is: 'restrained', escape: 20 }] },
-    }))
-  ),
-  'pipes-of-haunting': holding(
-    THREE,
-    doing('Pipes of Haunting', ['uncommon'], 'bag', [], (): SaveAction => ({
-      kind: 'save',
-      name: 'pipes-of-haunting',
-      text: '',
-      save: 'wis',
-      dc: 15,
-      area: { shape: 'emanation', size: 30 },
-      choosy: true,
-      fail: { conditions: [{ is: 'frightened', until: 'minute', saveEnds: true }] },
-    }))
-  ),
+  [ENTANGLING]: {
+    name: 'Rope of Entanglement',
+    rarity: ['rare'],
+    where: 'bag',
+    attuned: [],
+    suits: always,
+    holds: { hp: { most: ROPE_HP, back: 'steady', each: 5 * 60, hitPoints: true } },
+    does: (creature, plus, of, edition) => {
+      const rope: ThingHad = {
+        name: ENTANGLING,
+        ac: 20,
+        hp: ROPE_HP,
+        immune: ['poison', 'psychic'],
+        magic: true,
+        back: { store: partOf(ENTANGLING, 'hp') },
+      };
+      const having = { ...creature, things: [...(creature.things ?? []), rope] };
+      return withAction(withAction(having, entangling(edition)), releasing(ENTANGLING), 'bonus');
+    },
+  },
+  'iron-bands': {
+    name: 'Iron Bands',
+    rarity: ['rare'],
+    where: 'bag',
+    attuned: [],
+    suits: always,
+    holds: ONCE,
+    does: (creature, _, __, edition) => {
+      const way: EscapeWay = {
+        ability: 'str',
+        ...(edition === '5.1' ? {} : { skill: 'athletics' }),
+        dc: 20,
+        bursts: true,
+      };
+      const escapes: Escapes = { by: 'str', skilled: edition !== '5.1', ways: [way], others: 'reach', onceADay: true };
+      const thrown: AttackAction = {
+        kind: 'attack',
+        name: 'iron-bands',
+        text: '',
+        to: 'ranged',
+        bonus: proficiencyOf(creature) + modifierOf(creature.scores[1]),
+        range: [60, 60],
+        maxSize: 'huge',
+        spoken: true,
+        hit: { conditions: [{ is: 'restrained', escape: 20, escapes }] },
+      };
+      return withAction(withAction(creature, thrown), releasing('iron-bands'), 'bonus');
+    },
+  },
+  'pipes-of-haunting': {
+    ...holding(
+      THREE,
+      doing('Pipes of Haunting', ['uncommon'], 'bag', [], (_, edition): SaveAction => ({
+        kind: 'save',
+        name: 'pipes-of-haunting',
+        text: '',
+        save: 'wis',
+        dc: 15,
+        area: { shape: 'emanation', size: 30 },
+        choosy: true,
+        ...(edition === '5.1' ? { heeds: 'hear' as const } : {}),
+        fail: { conditions: [{ is: 'frightened', until: 'minute', saveEnds: true }] },
+        inures: { after: 'saved', kin: [WHOEVER] },
+      }))
+    ),
+    suits: (creature, _, edition) => edition !== '5.1' || isOwn(creature) || playsWinds(creature),
+  },
 };

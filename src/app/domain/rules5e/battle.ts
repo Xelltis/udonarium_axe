@@ -222,6 +222,8 @@ export interface EffectOn {
   curedFrom?: number;
   /** The damage it deals as it comes due. */
   later?: DamageRoll[];
+  /** Whether the one it is on has been up in the air since it was laid, for what ends as they land. */
+  hasFlown?: true;
   /** Whether a spell laid it that was aimed at the one it is on alone, and at no area (see `SaveAgainst.alone`). */
   alone?: true;
   /** Whether it ends as the one who brought it stops concentrating. */
@@ -1813,6 +1815,8 @@ export type Beat =
   | { is: 'freezes'; who: string }
   /** The ice somebody dead was a statue of being gone. */
   | { is: 'thaws'; who: string }
+  /** Somebody takes a spell in with what they wear or hold as it is cast, which cancels it (see `absorbedBy`). */
+  | { is: 'absorbsSpell'; who: string; name: string; spell: string; level: number }
   /** The body of somebody (`target`) dead is taken up into whoever killed it. */
   | { is: 'absorbs'; who: string; target: string }
   /** The hand of a spell of somebody’s going between that one and `whom`, or whoever is beyond it. */
@@ -1930,6 +1934,8 @@ export type Beat =
    * `ThingHad`).
    */
   | { is: 'thingBack'; who: string; name: string; count: number }
+  /** One called up turns out to heed nobody (see `SummonAsked.unruly`). */
+  | { is: 'unruly'; who: string }
   /** Webs a `spell` of somebody left catching fire on some cells; or a thing doing so, by its name as a target. */
   | { is: 'alight'; who: string; spell?: string; cells: number[] }
   /** A trap going off under somebody: where it comes from, and the cells it strikes. */

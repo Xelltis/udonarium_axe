@@ -18,7 +18,6 @@ import { feetBetween, hasLine, isThrownArea } from '@axe/domain/rules5e/battle-g
 import {
   type Aim,
   areaOfSpell,
-  castingOfSpell,
   castSpell,
   lastingAt,
   slotsLeft,
@@ -27,6 +26,7 @@ import {
   type Use,
   waysOf,
 } from '@axe/domain/rules5e/blows';
+import { castingOfSpell } from '@axe/domain/rules5e/casting-numbers';
 import { dropEffects, stopHolding } from '@axe/domain/rules5e/conditions';
 import { hasCome } from '@axe/domain/rules5e/guardian-bond';
 import { lackingFor, neededFor } from '@axe/domain/rules5e/leisurely';

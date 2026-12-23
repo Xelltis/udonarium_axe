@@ -64,6 +64,7 @@ import { bearsOn } from '@axe/domain/rules5e/boon-dice';
 import { exposeToFire, ignite, igniteTies } from '@axe/domain/rules5e/burning-webs';
 import { hoverBeside, mayCall } from '@axe/domain/rules5e/called-out-of';
 import { stirUp } from '@axe/domain/rules5e/calming';
+import { castingOfSpell } from '@axe/domain/rules5e/casting-numbers';
 import { mayCastBeside, noteCast } from '@axe/domain/rules5e/casts-a-turn';
 import { layCharge } from '@axe/domain/rules5e/charges';
 import { drawCircle } from '@axe/domain/rules5e/circle-crossing';
@@ -156,7 +157,7 @@ import { hears } from '@axe/domain/rules5e/hushed';
 import { itemWaysOf, ON_CREATURE } from '@axe/domain/rules5e/identifying';
 import { armsGiven, asImbued, emptyByHit, emptyThrown, filledBy } from '@axe/domain/rules5e/imbued';
 import { freeTheLast, imprisonedBy, tellOfEnding } from '@axe/domain/rules5e/imprisoning';
-import { inspiring, rolledInspiredly, throwFor } from '@axe/domain/rules5e/inspired-dice';
+import { easedForRoll, inspiring, throwFor } from '@axe/domain/rules5e/inspired-dice';
 import { seal } from '@axe/domain/rules5e/kept-wounds';
 import { countsAsOneOf } from '@axe/domain/rules5e/kin';
 import { isBlowFromNear, withBlowFromNear } from '@axe/domain/rules5e/knocking-out';
@@ -224,13 +225,11 @@ import type {
   WeaponFilled,
 } from '@axe/domain/rules5e/rules-data';
 import {
-  ABILITIES,
   abilityOfBlow,
   cantripTierOf,
   crossedWays,
   inStorm,
   magicOf,
-  modifierOf,
   roundsOf,
   spellInWay,
   turnKind,
@@ -254,11 +253,12 @@ import { castShape, reshape } from '@axe/domain/rules5e/shape-casting';
 import { shapeWaysOf } from '@axe/domain/rules5e/shapes';
 import { asItStands, castingFrom, feetToCast } from '@axe/domain/rules5e/shared-senses';
 import { shotsAt } from '@axe/domain/rules5e/shots';
-import { isSealedOff, shutAbout, shutIn } from '@axe/domain/rules5e/shutting';
+import { isSealedOff, shutAbout, shutIn, shutInAt } from '@axe/domain/rules5e/shutting';
 import { layToRest } from '@axe/domain/rules5e/slain-rise';
 import { slotKeyOf } from '@axe/domain/rules5e/slot-keys';
 import { burn, isFiery } from '@axe/domain/rules5e/snares';
 import { soundOf } from '@axe/domain/rules5e/sounds';
+import { absorbedBy } from '@axe/domain/rules5e/spell-absorbing';
 import { bendAgainst, bendAhead, bentBeat, empowering, foesAmong, letMarksGo } from '@axe/domain/rules5e/spell-bent';
 import { isUnmoved, reflects } from '@axe/domain/rules5e/spell-proof';
 import { hasRestedBy, restBySpell } from '@axe/domain/rules5e/spell-rests';
@@ -444,37 +444,6 @@ function letGoOfOthers(battle: Battle, caster: Fighter, spell: Spell, targets: r
   return battle.fighters.flatMap((one) => (held.includes(one) ? [] : dropEffects(one, isOf)));
 }
 
-/** How hard a spell of a creature is to resist, and what it adds to hit: what is written, or what its score gives. */
-export function castingOf(fighter: Fighter, action: SpellsAction): { dc: number; bonus: number; plus: number } {
-  const { saves, cr } = fighter.creature;
-  const scores = ABILITIES.map((ability) => scoreOf(fighter, ability));
-  const main = [
-    action,
-    ...((fighter.creature.actions ?? []).filter((one) => one.kind === 'spells') as SpellsAction[]),
-    ...(fighter.creature.traits ?? []).filter((one) => one.kind === 'spells'),
-  ].find((one) => one.ability !== undefined);
-  const at = main?.ability ? ['str', 'dex', 'con', 'int', 'wis', 'cha'].indexOf(main.ability) : -1;
-  const plus = action.plus ?? (at >= 0 ? modifierOf(scores[at]) : Math.max(...scores.slice(3).map(modifierOf)));
-  const skill = 2 + Math.floor(Math.max(0, Math.ceil(cr) - 1) / 4);
-  const best = Math.max(...saves.slice(3), plus + skill);
-  return { dc: action.dc ?? main?.dc ?? 8 + best, bonus: action.bonus ?? main?.bonus ?? best, plus };
-}
-
-/**
- * The same for one of the spells it casts so: one that goes by another ability than the rest is as much harder to
- * resist, or easier, as the modifier of that is higher or lower than of theirs.
- */
-export function castingOfSpell(
-  fighter: Fighter,
-  action: SpellsAction,
-  { by }: SpellKnown
-): { dc: number; bonus: number; plus: number } {
-  const casting = castingOf(fighter, action);
-  if (!by || !action.ability || by === action.ability) return casting;
-  const more = modifierOf(scoreOf(fighter, by)) - modifierOf(scoreOf(fighter, action.ability));
-  return { dc: casting.dc + more, bonus: casting.bonus + more, plus: casting.plus + more };
-}
-
 /** What an attack is made with, where it is no plain blow. */
 interface StrikeWith {
   magical?: boolean;
@@ -629,7 +598,7 @@ function strikeAt(
   const modeWith = (better: 0 | 1): RollMode =>
     modeOfBlow(battle, attacker, target, range, { action, better, worse, forgoes: isGivenUp });
   const aimedAt: AskAbout = { is: 'attack', who: attacker.id, at: target.id, name: action.name };
-  const { mode, aids } = isSure ? { mode: modeWith(0) } : rolledInspiredly(battle, attacker, aimedAt, modeWith);
+  const { mode, aids } = isSure ? { mode: modeWith(0) } : easedForRoll(battle, attacker, aimedAt, modeWith, draw);
   const cover = coverAgainst(attacker, action, coverFrom(battle, more.origin ?? attacker, target));
   const warded = range.far ? (traitOf(target, 'missileWard')?.bonus ?? 0) : 0;
   const ac = isMirrored
@@ -893,7 +862,7 @@ export function strikeThing(
   const modeWith = (more: 0 | 1): RollMode =>
     modeOfBlowAt(battle, attacker, spot.at, range, action, holdersOf(struck), more);
   const aimedAt: AskAbout = { is: 'attack', who: attacker.id, at: struck.id, name: action.name };
-  const { mode, aids } = rolledInspiredly(battle, attacker, aimedAt, modeWith);
+  const { mode, aids } = easedForRoll(battle, attacker, aimedAt, modeWith, draw);
   const ac = struck.ac + coverAgainst(attacker, action, spot.cover);
   const shift = strikeShiftOf(attacker, action, battle.edition);
   const rolled = rollAttack(
@@ -2607,8 +2576,8 @@ function agonyOf(caster: Fighter, { spell, plus }: SpellCast): number {
 }
 
 /** Whether a spell hurts those it misses or who resist it by half, being a cantrip of one who has learnt that. */
-export function isPotent(caster: Fighter, { level }: Spell): boolean {
-  return level === 0 && traitOf(caster, 'potentCantrip') !== undefined;
+export function isPotent(caster: Fighter, { level, notSpell }: Spell): boolean {
+  return level === 0 && !notSpell && traitOf(caster, 'potentCantrip') !== undefined;
 }
 
 /** Whether a spell deals half of its damage to one its attack misses: by its own words, or being potent. */
@@ -2910,6 +2879,9 @@ function castHere(battle: Battle, caster: Fighter, use: Use, aim: Aim, draw: Dra
     const answer = countered(battle, caster, cast, draw, use);
     beats.push(...answer.beats);
     if (answer.stopped) return beats;
+    const taken = absorbedBy(battle, caster, cast, area || sections.length > 0 ? [] : targets, draw);
+    beats.push(...taken.beats);
+    if (taken.isAbsorbed) return beats;
   }
   if (!again) {
     const cells = area && !isLaid ? cellsOver(battle.ground, area, caster, spots) : [];
@@ -3085,6 +3057,8 @@ function castHere(battle: Battle, caster: Fighter, use: Use, aim: Aim, draw: Dra
       break;
     }
     case 'save':
+      if (isNew && spell.on === 'self' && spell.gives) beats.push(...grant(battle, caster, spell.gives, granted, draw));
+      if (hit && size.hits) beats.push(...addToHit(battle, caster, cast, hit, aimed[0], granted, draw));
       if (area) {
         const pick = areaPickOf(caster, use);
         const { cells, caught, placeOf } = caughtOver(battle, caster, area, spots, spell, goesByFoes(spell, area));
@@ -3216,10 +3190,12 @@ function castHere(battle: Battle, caster: Fighter, use: Use, aim: Aim, draw: Dra
     }
     case 'step': {
       if (aim.at === undefined) break;
+      const stood: Footing = { at: caster.at, span: caster.span };
       const along = (aim.targets ?? []).flatMap((id) => broughtAlong(battle, caster, spell, id)).slice(0, 1);
       if (spell.unsighted) beats.push(...stepBlindly(battle, caster, aim.at, spell, along, draw));
       else if (steed) beats.push(...stepTo(battle, steed, aim.at, draw, true));
       else beats.push(...stepTo(battle, caster, aim.at, draw));
+      if (spell.smokes) leaveSmoke(battle, caster, cast, spell.smokes, [stood, ...(spell.smokes.both ? [caster] : [])]);
       break;
     }
     case 'raise':
@@ -3288,7 +3264,21 @@ function castHere(battle: Battle, caster: Fighter, use: Use, aim: Aim, draw: Dra
       break;
     case 'shell':
       if (spell.shell?.feet !== undefined) {
-        if (aim.at !== undefined) beats.push(...shutIn(battle, caster, spell, leftBy(caster, cast), aim.at));
+        if (aim.at === undefined) break;
+        const met = spell.save ? shutInAt(battle, caster, spell, aim.at) : undefined;
+        const saves = met
+          ? askSaves(
+              battle,
+              caster,
+              [...met.inside, ...met.across],
+              asked,
+              { ...asking, origin: { at: aim.at, span: 1 } },
+              draw
+            )
+          : [];
+        const isOut = (one: Fighter): boolean =>
+          met !== undefined && !saves.some((beat) => beat.is === 'save' && beat.who === one.id && !beat.made);
+        beats.push(...saves, ...shutIn(battle, caster, spell, leftBy(caster, cast), aim.at, isOut));
         break;
       }
       for (const target of targets) {
@@ -3386,7 +3376,7 @@ function castHere(battle: Battle, caster: Fighter, use: Use, aim: Aim, draw: Dra
       ...(spell.sheds && 'from' in spell.sheds && spell.sheds.from === 'caster' ? { carried: caster.id } : {}),
       ...(spell.stays.moves?.later || spell.stays.later ? { round: battle.round } : {}),
       ...((spell.stays.as === 'zone' || spell.tide) && area && (area.range || spell.eye)
-        ? { cells: cellsOfArea(battle.ground, area, caster, at), centre: at }
+        ? { cells: cellsOver(battle.ground, area, caster, spots), centre: at }
         : {}),
       ...(spell.stays.put && area
         ? {
@@ -3578,6 +3568,22 @@ function endEarlier(battle: Battle, caster: Fighter, spell: Spell): Beat[] {
     ]);
   const isOfIt = (one: EffectOn): boolean => one.name === spell.id && one.from === caster.id;
   return [...left, ...battle.fighters.flatMap((one) => dropEffects(one, isOfIt))];
+}
+
+/** Has a cloud of smoke lie in some spaces for a while, that a caster went out of, or came into. */
+function leaveSmoke(
+  battle: Battle,
+  caster: Fighter,
+  cast: SpellCast,
+  { of }: NonNullable<Spell['smokes']>,
+  spaces: readonly Footing[]
+): void {
+  const spell = battle.spellOf(of);
+  if (!spell) return;
+  for (const space of spaces) {
+    const cells = footprintOf(battle.ground.grid, space);
+    battle.standing.push({ ...leftBy(caster, { ...cast, spell }), cells, centre: space.at });
+  }
 }
 
 /**
@@ -3834,6 +3840,7 @@ export function doSave(
       ...(area && found ? { area, aim: at, cells: found.cells } : {}),
       types: kindsOf(blow ? blow.hit : action.fail),
     },
+    ...soundOf(battle, fighter, { id: action.name, heard: action.heard }, at),
     ...letGo,
     ...(thrown ? throwInto(battle, fighter, held, thrown) : []),
     ...(found && isFiery(action.fail) ? exposeToFire(battle, found.cells) : []),

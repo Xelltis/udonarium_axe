@@ -7,7 +7,7 @@ import { calledStill, riseOut, type Rising, risingAt } from '@axe/domain/rules5e
 import { movesChosen } from '@axe/domain/rules5e/called-remade';
 import { mayAppearAt } from '@axe/domain/rules5e/calling-ground';
 import { command } from '@axe/domain/rules5e/commanding';
-import { vanish } from '@axe/domain/rules5e/conditions';
+import { turnAgainst, vanish } from '@axe/domain/rules5e/conditions';
 import type { CreatureType } from '@axe/domain/rules5e/creature-types';
 import { isOfElement } from '@axe/domain/rules5e/elements';
 import { timesPaidFor } from '@axe/domain/rules5e/leisurely';
@@ -481,9 +481,28 @@ export function comeUp(
     beats.push(rises ? { ...told, rises } : told);
     if (asked.commands && battle.leisure) beats.push(...command(fighter, { does: 'fight' }));
   }
+  if (asked.hostile) beats.push(...comeAgainst(battle, caster, spell.id));
+  if (asked.unruly !== undefined) beats.push(...provesUnruly(battle, caster, spell.id, asked.unruly, draw));
   if (beats.length < 1 || !asked.sharesResistance) return beats;
   const by = { name: spell.id, by: caster.id, turns, held: spell.concentration === true };
   return [...beats, ...shareResistance(battle, caster, called[0].creature, by, draw)];
+}
+
+/** Has those a spell has just called up come against whoever called them, under nobody. */
+function comeAgainst(battle: Battle, caster: Fighter, spell: string): Beat[] {
+  return calledStill(battle, caster, spell).flatMap((one) => {
+    one.effects = one.effects.map((each) => (each.binds && each.name === spell ? { ...each, from: one.id } : each));
+    return turnAgainst(one);
+  });
+}
+
+/** Has one just called up heed nobody, so many times in a hundred (see `SummonAsked.unruly`). */
+function provesUnruly(battle: Battle, caster: Fighter, spell: string, chance: number, draw: Draw): Beat[] {
+  if (rollDie(100, draw) > chance) return [];
+  return calledStill(battle, caster, spell).map((one): Beat => {
+    one.effects.push({ name: spell, from: caster.id, boon: { unruly: true } });
+    return { is: 'unruly', who: one.id };
+  });
 }
 
 /** Has those who came for no longer than till their caller finishes a long rest go, as somebody has finished one. */

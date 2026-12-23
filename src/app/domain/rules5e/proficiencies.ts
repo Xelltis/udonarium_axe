@@ -1,6 +1,6 @@
 import type { AdventurerRole } from '@axe/domain/rules5e/adventurer-features';
 import { type ChoicesMade, idAtLevel } from '@axe/domain/rules5e/class-choices';
-import { ABILITIES, type RulesEdition } from '@axe/domain/rules5e/rules-data';
+import { ABILITIES, type Creature, type RulesEdition } from '@axe/domain/rules5e/rules-data';
 import { SKILLS } from '@axe/domain/rules5e/skills';
 
 /** The tools of a trade, as both books list them. */
@@ -37,6 +37,14 @@ const INSTRUMENTS = [
   'shawm',
   'viol',
 ] as const;
+
+/** Those of them one blows. */
+const WINDS: readonly string[] = ['bagpipes', 'flute', 'horn', 'pan-flute', 'shawm'];
+
+/** Whether somebody is at home with any instrument one blows. */
+export function playsWinds({ tools = {} }: Pick<Creature, 'tools'>): boolean {
+  return WINDS.some((one) => one in tools);
+}
 
 const KITS = [
   'disguise-kit',

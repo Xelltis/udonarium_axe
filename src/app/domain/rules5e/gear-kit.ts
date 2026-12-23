@@ -136,6 +136,11 @@ export interface GearBook extends ItemBook {
   readonly blow?: RegExp;
   /** The same in the older edition, where that is choosier. */
   readonly olderBlow?: RegExp;
+  /**
+   * How a staff is as a quarterstaff, by the edition: so much the better to strike with for its magic, or `plain`, as one
+   * no magic is in; none where the book does not have it be struck with.
+   */
+  readonly strikes?: Partial<Readonly<Record<RulesEdition, number | 'plain'>>>;
   /** Whether it is any good to somebody, as an edition has it. */
   readonly suits: (creature: Creature, of: string, edition: RulesEdition) => boolean;
   /**

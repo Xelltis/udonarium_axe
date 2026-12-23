@@ -1,5 +1,6 @@
 import type { Battle, Beat, EffectOn, Fighter, ThingLeft, ThingTaken } from '@axe/domain/rules5e/battle';
 import { dropEffects } from '@axe/domain/rules5e/conditions';
+import { breakItem } from '@axe/domain/rules5e/item-charges';
 import type { ConditionGiven, ThingHad } from '@axe/domain/rules5e/rules-data';
 
 const DAY_S = 24 * 60 * 60;
@@ -13,6 +14,7 @@ export function thingOf({ creature: { things = [] } }: Pick<Fighter, 'creature'>
 export function thingsLeft(fighter: Fighter, name: string): readonly number[] {
   const had = thingOf(fighter, name);
   if (!had) return [];
+  if (typeof had.back === 'object' && 'store' in had.back) return [had.hp - (fighter.used[had.back.store] ?? 0)];
   return fighter.things?.[name] ?? Array.from({ length: had.count ?? 1 }, () => had.hp);
 }
 
@@ -91,13 +93,25 @@ export function thingToLayBy(
   return nth === undefined ? null : { of: thing, nth };
 }
 
-/** Has one of the things a creature has be left with so many hit points: one left with none holds nobody any more. */
+/**
+ * Has one of the things a creature has be left with so many hit points: one left with none holds nobody any more, and a
+ * magic one that had as many left as its store told is gone for good.
+ */
 export function wearThing(battle: Battle, owner: Fighter, name: string, nth: number, hp: number): Beat[] {
+  const had = thingOf(owner, name);
+  if (had && typeof had.back === 'object' && 'store' in had.back) {
+    owner.used[had.back.store] = had.hp - Math.max(0, hp);
+    if (hp > 0) return [];
+    const holds = heldByThing(battle, owner, name, nth);
+    const freed = holds ? dropEffects(holds.who, (one) => one === holds.on) : [];
+    return [...freed, ...breakItem(battle, owner, had.back.store, 'gone')];
+  }
   owner.things = { ...owner.things, [name]: thingsLeft(owner, name).map((one, at) => (at === nth ? hp : one)) };
   if (hp > 0) return [];
   const held = heldByThing(battle, owner, name, nth);
   const back = thingOf(owner, name)?.back;
-  if (typeof back === 'object') owner.awaits = { ...owner.awaits, [name]: { seconds: back.days * DAY_S } };
+  if (typeof back === 'object' && 'days' in back)
+    owner.awaits = { ...owner.awaits, [name]: { seconds: back.days * DAY_S } };
   return held ? dropEffects(held.who, (one) => one === held.on) : [];
 }
 

@@ -12,7 +12,6 @@ import {
   attackOfSpell,
   blowRangeTo,
   blowsOfDeed,
-  castingOf,
   castsOf,
   castSpell,
   doSave,
@@ -27,6 +26,7 @@ import {
 import { boundsOf } from '@axe/domain/rules5e/bounding';
 import { burrow, burrowsOf } from '@axe/domain/rules5e/burrowing';
 import { maySendAway, sendAway, sendingsOf } from '@axe/domain/rules5e/called-out-of';
+import { castingOf } from '@axe/domain/rules5e/casting-numbers';
 import { change, changesOf } from '@axe/domain/rules5e/changing';
 import { chargeDeeds, handleCharge } from '@axe/domain/rules5e/charges';
 import { ropeFor } from '@axe/domain/rules5e/climbing';
@@ -39,6 +39,7 @@ import {
   feetLeft,
   halfSpeedOf,
   hasCondition,
+  inure,
   isHeldBack,
   isKeptDown,
   isSurprised,
@@ -90,8 +91,8 @@ import { improvisedOf } from '@axe/domain/rules5e/improvised';
 import { influence } from '@axe/domain/rules5e/influencing';
 import { throwFor } from '@axe/domain/rules5e/inspired-dice';
 import { callOn, settleAsking } from '@axe/domain/rules5e/interventions';
-import { turnsLeftIn } from '@axe/domain/rules5e/item-charges';
-import { pouchNameOf } from '@axe/domain/rules5e/item-names';
+import { breakItem, gearOn, turnsLeftIn } from '@axe/domain/rules5e/item-charges';
+import { pouchNameOf, trueName } from '@axe/domain/rules5e/item-names';
 import { isInWildShape } from '@axe/domain/rules5e/kept-in-change';
 import { NET_LYING } from '@axe/domain/rules5e/laid-gear';
 import { layDown, leaveLying } from '@axe/domain/rules5e/laid-things';
@@ -135,7 +136,7 @@ import type {
   SmallAction,
   StaysMoved,
 } from '@axe/domain/rules5e/rules-data';
-import { type Spell, TRUE_SHAPE } from '@axe/domain/rules5e/rules-data';
+import { type Spell, TRUE_SHAPE, WHOEVER } from '@axe/domain/rules5e/rules-data';
 import { Draw, highestOf } from '@axe/domain/rules5e/rules-dice';
 import { endSpell } from '@axe/domain/rules5e/save-holds';
 import { readsScroll } from '@axe/domain/rules5e/scroll-reading';
@@ -148,6 +149,7 @@ import { liftSphere, rollSphere, sphereDeeds } from '@axe/domain/rules5e/shuttin
 import { repairDeeds } from '@axe/domain/rules5e/simulacra';
 import { SNARE_STOPS } from '@axe/domain/rules5e/snare-rules';
 import { kegsInReach, lightingOf, lightKeg } from '@axe/domain/rules5e/snares';
+import { breakStaff } from '@axe/domain/rules5e/staff-breaking';
 import { stakesOf } from '@axe/domain/rules5e/staking';
 import { settleStanding } from '@axe/domain/rules5e/standing-settle';
 import { cellsOfStanding, enterWhereMoved, shiftStanding } from '@axe/domain/rules5e/standing-spells';
@@ -392,6 +394,7 @@ function openTo(battle: Battle, fighter: Fighter, as: 'action' | 'bonus' | 'lege
         ...commandsOf(battle, fighter),
         ...quittingsOf(fighter),
         ...lampDeeds(battle, fighter, 'bonus'),
+        ...sendingsOf(battle, fighter, 'bonus'),
       ].map((action): Use => ({ as, action })),
     ];
   }
@@ -788,11 +791,13 @@ function madeEachWay(as: Use['as'], action: CreatureAction): Use[] {
 
 /** What a fighter may do one way with what its side carries: what is in its pouch, and its gear (see `gearDeeds`). */
 export function fromPouch(battle: Battle, fighter: Fighter, as: 'action' | 'bonus'): Use[] {
-  const used = pouchUsesOf(battle, fighter, as).map(({ action, spell }): Use => {
-    if (!spell || action.kind !== 'spells') return { as, action };
-    const { dc = 13, bonus = 5, spells } = action;
+  const used = pouchUsesOf(battle, fighter, as).map(({ action, cast }): Use => {
+    if (!cast || action.kind !== 'spells') return { as, action };
+    const { dc = 13, bonus = 5 } = action;
+    const { spell, known } = cast;
     const { plus } = castingOf(fighter, action);
-    return { as, action, cast: { spell, known: spells[0], level: spell.level, dc, bonus, plus } };
+    const charges = known.cost ? { charges: known.cost } : {};
+    return { as, action, cast: { spell, known, level: known.level ?? spell.level, dc, bonus, plus, ...charges } };
   });
   const gear = gearDeeds(battle, fighter, as).flatMap((action) => madeEachWay(as, action));
   return [...used, ...readingsOf(battle, fighter, as), ...gear];
@@ -918,7 +923,7 @@ function carryOut(battle: Battle, fighter: Fighter, use: Use, aim: Aim, draw: Dr
   const { action, as } = use;
   const { spent } = fighter;
   if (use.released) return castSpell(battle, fighter, use, aim, draw);
-  if (action.pouch && !use.chants && !takeOutOfPouch(battle, pouchNameOf(action))) return [];
+  if (action.pouch && !use.chants && !takeOutOfPouch(battle, pouchNameOf(action), use.cast?.charges)) return [];
   if (action.gear !== undefined && !action.keepsGear && !takeGoods(battle, action.gear)) return [];
   if (action.unknown) knowFromUse(battle, action);
   if (action.kind !== 'move' && !strikesBlows(use)) spent.onFoot = undefined;
@@ -1053,7 +1058,8 @@ function comeOfDeed(battle: Battle, fighter: Fighter, use: Use, aim: Aim, draw: 
       return [{ is: 'use', who: fighter.id, name: action.name, as, targets }];
     }
     case 'ends': {
-      if (action.uproots) return uproot(battle, fighter);
+      if (action.uproots) return uproot(battle, fighter, action.name);
+      if (action.bursts) return breakStaff(battle, fighter, action.name, action.bursts, draw);
       const over = endedBy(fighter, action);
       if (action.sendsAway) {
         const { call, one } = action.sendsAway;
@@ -1548,7 +1554,13 @@ function shakeLoose(battle: Battle, fighter: Fighter, draw: Draw): Beat[] {
 export function holdToBreak(fighter: Fighter, by: Fighter = fighter): EffectOn | undefined {
   return fighter.effects
     .filter((one) => one.escape !== undefined && (by === fighter || one.escapes?.others !== undefined))
+    .filter((one) => !(one.escapes?.onceADay && by.inured?.some(({ name }) => name === triedAt(one.name))))
     .sort((a, b) => (a.escape ?? 0) - (b.escape ?? 0))[0];
+}
+
+/** What somebody goes by who has tried to break something once, and does not get it done again within the day. */
+function triedAt(name: string): string {
+  return `${name}/tried`;
 }
 
 /** A check one breaks loose with, against what holds it where it has no difficulty of its own (see `EscapeWay`). */
@@ -1612,7 +1624,9 @@ export function breakLoose(battle: Battle, fighter: Fighter, draw: Draw, by: Fig
     : [];
   const against = holder && rollCheck(battle, holder, { ...check, name, at: fighter.id }, draw);
   const dc = against?.total ?? ownDc ?? hold.escape ?? 10;
-  const roll = rollCheck(battle, by, { ...way, dc: holder ? dc + 1 : dc, name, at: hold.from }, draw);
+  const isOwn = by === fighter && hold.condition === 'grappled';
+  const asked = { ...way, dc: holder ? dc + 1 : dc, name, at: hold.from, ...(isOwn ? { grappled: true } : {}) };
+  const roll = rollCheck(battle, by, asked, draw);
   const made = holder ? roll.total > dc : roll.total >= dc;
   const contest = holder && against ? { contest: { by: holder.id, roll: against } } : {};
   const beats: Beat[] = [{ is: 'save', who: by.id, name, ability, dc, roll, made, check: true, ...contest }];
@@ -1627,8 +1641,12 @@ export function breakLoose(battle: Battle, fighter: Fighter, draw: Draw, by: Fig
       ...inflict(battle, fighterOf(battle, hold.from) ?? by, fighter, bite, { name, by: hold.from }, {}, draw)
     );
   }
+  if (!made && hold.escapes?.onceADay) inure(by, triedAt(name), [WHOEVER]);
   if (!made) return beats;
-  if (bursts) breakTie(battle, name);
+  const wearer = fighterOf(battle, hold.from);
+  if (bursts && wearer && gearOn(wearer).some((one) => trueName(one) === name)) {
+    beats.push(...breakItem(battle, wearer, name, 'gone'));
+  } else if (bursts) breakTie(battle, name);
   else leaveLying(battle, fighterOf(battle, hold.from) ?? by, name, fighter.at);
   if (hold.escapes?.ends === 'spell') return [...beats, ...endSpell(battle, hold.from, hold.name)];
   const taken = by === fighter ? undefined : thingTaken(hold);

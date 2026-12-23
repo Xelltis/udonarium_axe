@@ -144,7 +144,7 @@ export function struggle(battle: Battle, fighter: Fighter, draw: Draw, from?: Pl
   });
   if (!caught || !fighterOf(battle, caught.from)) return [];
   const { spell: name, dc, level } = caught;
-  const roll = rollCheck(battle, fighter, { ability: 'str', skill: 'athletics', dc, name }, draw);
+  const roll = rollCheck(battle, fighter, { ability: 'str', skill: 'athletics', to: 'swim', dc, name }, draw);
   const made = roll.total >= dc;
   const beats: Beat[] = [{ is: 'save', who: fighter.id, name, ability: 'str', dc, roll, made, check: true }];
   const still = { speedTimes: 0, until: 'turnEnd' } as const;

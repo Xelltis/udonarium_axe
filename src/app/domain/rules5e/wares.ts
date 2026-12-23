@@ -282,8 +282,12 @@ function magicWareOf(id: string, name: string, edition: RulesEdition, spellOf: S
     : { id, shelf, cost: cost * COPPER, weight: weightOfMagic(item, edition) * lot, lot, least: 1 };
 }
 
+/** How many beads there are to a necklace of fireballs, for one that is bought or made whole. */
+const BEADS = 6;
+
 /** How many of something magic there are at once. */
 function lotOfMagic({ arms, base }: MagicItem): number {
+  if (base === 'necklace-of-fireballs') return BEADS;
   return arms === 'shot' && base === 'ammunition' ? SILVERING.shots : 1;
 }
 

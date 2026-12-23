@@ -1,4 +1,4 @@
-import { type Battle, type Beat, type Fighter, type StoreWait } from '@axe/domain/rules5e/battle';
+import { type Battle, type Beat, type Fighter, type RollAid, type StoreWait } from '@axe/domain/rules5e/battle';
 import { allOn } from '@axe/domain/rules5e/conditions';
 import { knowsDevices } from '@axe/domain/rules5e/device-lore';
 import { tellOf } from '@axe/domain/rules5e/harm';
@@ -8,6 +8,7 @@ import { isOfItsWearer, type ItemStore, wholeOfPart } from '@axe/domain/rules5e/
 import { storeNamed, storesOf } from '@axe/domain/rules5e/magic-items';
 import type { Creature, RulesEdition } from '@axe/domain/rules5e/rules-data';
 import { type Draw, rollDice } from '@axe/domain/rules5e/rules-dice';
+import { itemOfBlow } from '@axe/domain/rules5e/weapons';
 
 const HOUR_S = 60 * 60;
 const DAY_S = 24 * HOUR_S;
@@ -66,12 +67,19 @@ function filled({ dice }: ItemStore, used: number, times: number, draw: Draw): n
 }
 
 /**
- * How a store stands once some time has gone by, for the first `inUse` seconds of which what it does was going on. What
- * comes back at an hour of the day does so each time that comes, by its dice; what comes back after some hours does so
- * as those are over for each use, which are thrown for as they begin to count; and what fills by lying idle does so for
- * each so many hours it did. One that is full counts nothing.
+ * How a store stands once some time has gone by, for the first seconds of which each thing it does that goes on still
+ * (`inUse`) did. What comes back at an hour of the day does so each time that comes, by its dice; what comes back after
+ * some hours does so as those are over for each use, which are thrown for as they begin to count; what fills by lying
+ * idle does so for each so many hours it did; and what fills steadily does so one at a time, as long as any is left. One
+ * that is full counts nothing.
  */
-export function storeAfter(store: ItemStore, state: StoreState, span: TimeSpan, inUse: number, draw: Draw): StoreState {
+export function storeAfter(
+  store: ItemStore,
+  state: StoreState,
+  span: TimeSpan,
+  inUse: readonly number[],
+  draw: Draw
+): StoreState {
   const { used } = state;
   const seconds = Math.max(0, span.to - span.from);
   switch (store.back) {
@@ -84,9 +92,16 @@ export function storeAfter(store: ItemStore, state: StoreState, span: TimeSpan, 
     case 'idle': {
       if (used <= 0) return { used };
       const each = hoursOf(store, draw);
-      const unused = (state.unused ?? 0) + Math.max(0, seconds - inUse);
+      const unused = (state.unused ?? 0) + Math.max(0, seconds - Math.max(0, ...inUse));
       const left = filled(store, used, Math.floor(unused / each), draw);
       return left > 0 ? { used: left, unused: unused % each } : { used: left };
+    }
+    case 'steady': {
+      if (used <= 0 || used >= store.most) return { used };
+      const { each = 1 } = store;
+      const gone = (state.unused ?? 0) + seconds;
+      const left = Math.max(0, used - Math.floor(gone / each));
+      return left > 0 ? { used: left, unused: gone % each } : { used: left };
     }
     default:
       return state;
@@ -98,21 +113,23 @@ function hoursOf({ hours = '24' }: ItemStore, draw: Draw): number {
   return Math.max(1, rollDice(hours, draw).total) * HOUR_S;
 }
 
-/** How a store that fills after hours stands once some have gone by (see {@link storeAfter}). */
+/**
+ * How a store that fills after hours stands once some have gone by, each use of it by itself (see {@link storeAfter}):
+ * those of one that counts from the end of what it does begin to count as that is over, the shortest first.
+ */
 function waited(
   store: ItemStore,
   { used, waits = [] }: StoreState,
   seconds: number,
-  inUse: number,
+  inUse: readonly number[],
   draw: Draw
 ): StoreState {
   const atOnce = store.from === 'empty';
   const counted = atOnce ? (used >= store.most ? 1 : 0) : used;
-  const fromEnd = store.from === 'end';
-  const going = [...waits];
-  if (!fromEnd || inUse < seconds) {
-    while (going.length < counted) going.push(hoursOf(store, draw) + (fromEnd ? inUse : 0));
-  }
+  const open = Math.max(0, counted - waits.length);
+  const goesOn = store.from === 'end' && open > 0 ? [...inUse].sort((a, b) => a - b).slice(-open) : [];
+  const begun = [...Array<number>(open - goesOn.length).fill(0), ...goesOn.filter((one) => one < seconds)];
+  const going = [...waits, ...begun.map((from) => hoursOf(store, draw) + from)];
   const left = going.map((wait) => wait - seconds).filter((wait) => wait > 0);
   const back = going.length - left.length;
   const now = atOnce && back > 0 ? 0 : Math.max(0, used - back);
@@ -130,12 +147,12 @@ export function gearOn(fighter: Fighter): readonly string[] {
   return ownSelf(fighter).gear ?? [];
 }
 
-/** How many seconds more what somebody does by something magic goes on, by what that is counted under. */
-function secondsInUse({ fighters, about = [] }: Battle, { id }: Fighter, name: string): number {
+/** For how many seconds more each of what somebody does by something magic goes on, by what that is counted under. */
+function secondsInUse({ fighters, about = [] }: Battle, { id }: Fighter, name: string): readonly number[] {
   const its = [...fighters, ...about].flatMap((one) =>
     one.dead ? [] : allOn(one).filter((effect) => effect.name === name && effect.from === id)
   );
-  return Math.max(0, ...its.map(({ turns }) => (turns ?? Infinity) * ROUND_S));
+  return its.map(({ turns }) => (turns ?? Infinity) * ROUND_S);
 }
 
 /**
@@ -157,7 +174,7 @@ export function refill(
         const after = storeAfter(store, state, span, secondsInUse(battle, fighter, name), draw);
         setState(fighter, name, after);
         const count = state.used - after.used;
-        if (count < 1) continue;
+        if (count < 1 || store.hitPoints) continue;
         const of = store.charges ? 'charges' : store.minutes ? 'minutes' : 'uses';
         beats.push({ is: 'refills', who: fighter.id, name, of, count, left: store.most - after.used });
       }
@@ -216,7 +233,7 @@ export function stateAfter(
 ): ItemState | undefined {
   const after = Object.entries(state).flatMap(([name, one]) => {
     const store = storesOf(id, edition).get(name);
-    const now = store && storeAfter(store, one, span, 0, draw);
+    const now = store && storeAfter(store, one, span, [], draw);
     return now && now.used > 0 ? [[name, now] as const] : [];
   });
   return after.length > 0 ? Object.fromEntries(after) : undefined;
@@ -295,6 +312,24 @@ export function rollForLast(battle: Battle, fighter: Fighter, name: string, draw
 }
 
 /**
+ * Takes charges out of a thing for what somebody does about a die, which tells of nothing but with the roll: whether
+ * they stayed in it all the same, or it broke as the last of them was spent.
+ */
+export function chargedFor(
+  battle: Battle,
+  fighter: Fighter,
+  name: string,
+  count: number,
+  draw: Draw
+): Pick<RollAid, 'spared' | 'breaks'> {
+  fighter.used[name] = (fighter.used[name] ?? 0) + count;
+  const spared = spareCharges(battle, fighter, name, count, draw);
+  if (spared.some((beat) => beat.is === 'spares' && beat.isSpared)) return { spared: true };
+  const last = rollForLast(battle, fighter, name, draw);
+  return last.some((beat) => (beat.is === 'empties' && beat.breaks) || beat.is === 'broken') ? { breaks: true } : {};
+}
+
+/**
  * Has something somebody wears or holds be gone, be nothing magic any more, or be something else: what it does is
  * theirs no longer at once, and the rest of it is settled as what came of the doing is written down (see `GearCame`).
  */
@@ -304,6 +339,7 @@ export function breakItem(battle: Battle, fighter: Fighter, name: string, as: st
   if (id === undefined) return [];
   battle.gearCame = [...(battle.gearCame ?? []), { who: fighter.id, id, as }];
   stripOf(fighter, its);
+  if (as === 'gone') fighter.grip = fighter.grip?.filter((one) => wholeOfPart(itemOfBlow(one) ?? one).id !== its);
   return isTold ? [] : [{ is: 'broken', who: fighter.id, name: id, as }];
 }
 
@@ -318,15 +354,16 @@ export function stripOf(fighter: Fighter, id: string): void {
 /** A creature without anything a thing had it do, neither that thing nor the curse of it among what it wears. */
 function without(creature: Creature, id: string): Creature {
   const isIts = ({ name, pool = name }: { name: string; pool?: string }): boolean =>
-    [name, pool].some((one) => wholeOfPart(one).id === id);
+    [name, pool].some((one) => wholeOfPart(itemOfBlow(one) ?? one).id === id);
   const left = <T extends { name: string }>(all: T[] | undefined): T[] | undefined => all?.filter((one) => !isIts(one));
-  const { actions, bonus, reactions, traits, gear, enchanted } = creature;
+  const { actions, bonus, reactions, traits, things, gear, enchanted } = creature;
   return {
     ...creature,
     ...(actions ? { actions: left(actions) } : {}),
     ...(bonus ? { bonus: left(bonus) } : {}),
     ...(reactions ? { reactions: left(reactions) } : {}),
     ...(traits ? { traits: left(traits) } : {}),
+    ...(things ? { things: left(things) } : {}),
     ...(gear ? { gear: gear.filter((one) => wholeOfPart(trueName(one)).id !== id) } : {}),
     ...(enchanted ? { enchanted: without(enchanted, id) } : {}),
   };

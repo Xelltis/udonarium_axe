@@ -1087,7 +1087,10 @@ function keyOf(use: Use): string {
 }
 
 function plainKeyOf({ as, action, cast, standing, trade, way, into, hurried, makes }: Use): string {
-  if (action.pouch) return `${as}/pouch/${pouchNameOf(action)}${cast?.way ? `/${cast.way}` : ''}`;
+  if (action.pouch) {
+    const many = cast?.charges ? `*${cast.charges}` : '';
+    return `${as}/pouch/${pouchNameOf(action)}${many}${cast?.way ? `/${cast.way}` : ''}`;
+  }
   if (isOfGear(action)) return `${as}/${hurried ? 'hurried/' : ''}${action.name}${makes ? `/${makes}` : ''}`;
   if (standing) return `${as}/standing/${standing.spell}${cast?.way ? `/${cast.way}` : ''}`;
   if (cast && action.asked) {

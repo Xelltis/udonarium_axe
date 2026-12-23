@@ -282,7 +282,7 @@ export function handleable(battle: Battle, fighter: Fighter): { draws: string[];
   const countIn = (name: string): number => grip.filter((one) => one === name).length;
   return {
     draws: hasRoom
-      ? [...weaponsOwned(battle, fighter), ...heldThingsOf(fighter)].filter(
+      ? [...new Set([...weaponsOwned(battle, fighter), ...heldThingsOf(fighter)])].filter(
           (name) => countLeft(battle, fighter, name) > countIn(name)
         )
       : [],

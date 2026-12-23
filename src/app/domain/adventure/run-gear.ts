@@ -56,7 +56,9 @@ export function gearAtWork(pouch: RunPouch, mark: string, edition: RulesEdition)
   const attuned = attunedTo(pouch, mark, edition);
   const isAtWork = (id: string): boolean => !isUnknown(id) && (!isAttuned(id, edition) || attuned.includes(id));
   return [
-    ...wornBy(pouch, mark).flatMap((id) => (isAtWork(id) ? [id] : isPlainlyOfUse(id) ? [asOnlyWeapon(id)] : [])),
+    ...wornBy(pouch, mark).flatMap((id) =>
+      isAtWork(id) ? [id] : isPlainlyOfUse(id, edition) ? [asOnlyWeapon(id)] : []
+    ),
     ...cursedBy(pouch, mark).map(curseOf),
   ];
 }

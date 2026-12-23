@@ -20,6 +20,7 @@ import {
   traitCounts,
 } from '@axe/domain/rules5e/battle';
 import {
+  cellsOfArea,
   FEET_A_CELL,
   feetBetween,
   type Footing,
@@ -347,7 +348,7 @@ export function goesOverIce(fighter: Fighter): boolean {
  */
 export function swimOf(fighter: Fighter): number {
   const { swim = 0, walk = 0 } = fighter.creature.speed;
-  return hasBoon(fighter, 'swims') ? Math.max(swim, walk) : swim;
+  return boonsOf(fighter).some(({ swims }) => swims === true) ? Math.max(swim, walk) : swim;
 }
 
 /**
@@ -862,11 +863,20 @@ function isObscuredBetween(
   for (const standing of battle.standing) {
     const spell = spellLeft(battle.spellOf, standing);
     const isImage = spell?.illusory === 'image' && how === 'heavy' && !seesThrough(standing, fighter);
-    if (!spell || spell.double || !standing.cells || !(isImage || spell.obscures === how)) continue;
+    if (!spell || spell.double || !(isImage || spell.obscures === how)) continue;
     if (spell.clearToCaster && standing.from === fighter.id) continue;
-    for (const cell of openCells(battle, standing)) fog.add(cell);
+    const cells = standing.cells ? openCells(battle, standing) : cellsAlong(battle, spell, standing);
+    for (const cell of cells) fog.add(cell);
   }
   return screenedBy(battle.ground.grid, fighter, other, fog);
+}
+
+/** The cells an area that goes about with its caster lies on, as that one stands now. */
+function cellsAlong(battle: Battle, { area, stays }: Spell, { from }: StandingSpell): readonly number[] {
+  const source = fighterOf(battle, from);
+  return stays?.as === 'zone' && area && source
+    ? cellsOfArea(battle.ground, { ...area, spell: true }, source, source.at)
+    : [];
 }
 
 /**

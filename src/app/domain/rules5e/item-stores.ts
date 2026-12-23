@@ -7,10 +7,21 @@ import type { Creature, RulesEdition } from '@axe/domain/rules5e/rules-data';
  */
 
 /** When what is spent of something comes back to it. */
-export const STORE_BACKS = ['dawn', 'dusk', 'midnight', 'shortRest', 'longRest', 'hours', 'idle', 'never'] as const;
+export const STORE_BACKS = [
+  'dawn',
+  'dusk',
+  'midnight',
+  'shortRest',
+  'longRest',
+  'hours',
+  'idle',
+  'steady',
+  'never',
+] as const;
 /**
  * Each day at dawn, at dusk or at midnight; with a rest of whoever has it, for whom alone it is counted then; so many
- * hours after it was spent; for each so many hours it is not in use; or not at all.
+ * hours after it was spent; for each so many hours it is not in use; one at a time, one every so many seconds, for as
+ * long as any is left; or not at all.
  */
 export type StoreBack = (typeof STORE_BACKS)[number];
 
@@ -28,6 +39,10 @@ export interface ItemStore {
   readonly from?: 'use' | 'end' | 'empty';
   /** How much comes back at a time, as dice; all of it where it says none. */
   readonly dice?: string;
+  /** The seconds it takes for each one to come back, for a store that fills one at a time. */
+  readonly each?: number;
+  /** Whether what it holds are the hit points of the thing itself, which nothing but a blow takes (see `ThingHad.back`). */
+  readonly hitPoints?: true;
   /** Whether what it holds are charges, as the books call them. */
   readonly charges?: true;
   /** Whether what it holds are the minutes what it does goes on for (see `SmallAction.byMinutes`). */

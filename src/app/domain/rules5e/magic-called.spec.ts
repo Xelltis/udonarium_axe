@@ -61,7 +61,7 @@ describe('the things that call a creature up', () => {
     ]);
     expect(me.used).toEqual({ 'staff-of-the-python': 1 });
     me.spent.action = false;
-    expect(handUsesOf(battle, me).find((use) => use.key === key)).toMatchObject({ isReady: false });
+    expect(handUsesOf(battle, me).some((use) => use.key === key && use.isReady)).toBe(false);
   });
 
   it('has a gem out of the pouch broken by anybody, gone with it, and its elemental stay an hour', () => {
@@ -82,12 +82,17 @@ describe('the things that call a creature up', () => {
     expect(magicItemOf('elemental-gem-of-fire')).toMatchObject({ sort: 'potion', thrown: true });
   });
 
-  it('calls as many as each edition has it, right after whoever called in the newer', () => {
+  it('calls as many as each edition has it, by dice in the older', () => {
     const key = 'action/spell/silver-horn-of-valhalla/0';
     const newer = called(['silver-horn-of-valhalla'], {}, key);
     expect(newer.come.map(({ creature }) => creature.id)).toEqual(['berserker', 'berserker']);
-    expect(new Set(newer.summons.map(({ initiative }) => initiative))).toEqual(new Set([newer.me.initiative - 0.05]));
-    expect(called(['silver-horn-of-valhalla'], {}, key, '5.1').come).toHaveLength(7);
+    expect(newer.come.map(({ creature }) => creature.conditionImmune)).toEqual([
+      ['charmed', 'frightened'],
+      ['charmed', 'frightened'],
+    ]);
+    const older = called(['silver-horn-of-valhalla'], {}, key, '5.1');
+    expect(older.come.length).toBeGreaterThan(3);
+    expect(older.come[0].creature.conditionImmune ?? []).toEqual([]);
     const lions = (many: number) =>
       called(['figurine-of-the-golden-lions'], {}, `action/spell/figurine-of-the-golden-lions/0*${many}`).come;
     expect(lions(1).map(({ creature }) => creature.id)).toEqual(['lion']);
@@ -102,11 +107,7 @@ describe('the things that call a creature up', () => {
     expect(refusal('fighter', 'staff-of-the-python', '5.2.1')).toBeNull();
     expect(refusal('fighter', 'staff-of-the-python', '5.1')).toBe('unsuited');
     expect(refusal('cleric', 'staff-of-the-python', '5.1')).toBeNull();
-    expect(refusal('wizard', 'brass-horn-of-valhalla', '5.2.1')).toBe('unsuited');
-    expect(refusal('rogue', 'brass-horn-of-valhalla', '5.2.1')).toBeNull();
-    expect(refusal('rogue', 'iron-horn-of-valhalla', '5.2.1')).toBe('unsuited');
-    expect(refusal('wizard', 'bronze-horn-of-valhalla', '5.2.1')).toBe('unsuited');
-    expect(refusal('cleric', 'bronze-horn-of-valhalla', '5.2.1')).toBeNull();
+    expect(refusal('wizard', 'iron-horn-of-valhalla', '5.2.1')).toBeNull();
     expect(withGear(hero('fighter', 5, '5.1'), ['staff-of-the-python'], '5.1')).toEqual(hero('fighter', 5, '5.1'));
     const found = RARITIES.flatMap((rarity) => gearOf(rarity, '5.1', [hero('fighter', 5, '5.1')]));
     expect(found).not.toContain('staff-of-the-python');

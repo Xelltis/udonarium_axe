@@ -311,8 +311,8 @@ describe('what resists magic', () => {
 
   it('counts what a magic thing asks as magic', () => {
     const hero = rulesShelf('5.1').monster('knight');
-    const [pipes] = withGear(hero, ['pipes-of-haunting'], '5.1').actions!.slice(-1);
-    expect(pipes).toMatchObject({ kind: 'save', byMagic: true });
+    const [rope] = withGear(hero, ['rope-of-entanglement'], '5.1').actions!.slice(-1);
+    expect(rope).toMatchObject({ kind: 'save', byMagic: true });
   });
 });
 

@@ -1,7 +1,11 @@
 import { type AskAbout, type AskOption, PASS } from '@axe/domain/rules5e/asking';
 import type { Battle, Beat, DieRolledAgain, Fighter, RollAid } from '@axe/domain/rules5e/battle';
+import { canReact, takeReaction } from '@axe/domain/rules5e/battle';
+import { isAtHand } from '@axe/domain/rules5e/grips';
 import type { DamageThrown, OnRolls } from '@axe/domain/rules5e/harm';
 import { INSPIRATION, isInspired, spendInspiration } from '@axe/domain/rules5e/inspiration';
+import { chargedFor } from '@axe/domain/rules5e/item-charges';
+import type { ConditionName, CreatureTrait } from '@axe/domain/rules5e/rules-data';
 import { type Draw, rollDice, rollDie, type RollMode } from '@axe/domain/rules5e/rules-dice';
 import { decideTillNever } from '@axe/domain/rules5e/standing-answers';
 
@@ -87,25 +91,60 @@ export function throwFor(
   return throws[0];
 }
 
+/** What a d20 test about to be rolled is, for what somebody may do to roll it with advantage. */
+export interface AheadOfRoll {
+  /** Whether failing it is bad enough for one left to itself to spend its inspiration on it. */
+  readonly grave?: boolean;
+  /** The conditions failing it brings, for a save. */
+  readonly brings?: readonly ConditionName[];
+  /** Whether it is a check to escape a grapple. */
+  readonly grappled?: boolean;
+}
+
+/** The first thing somebody has that lets it roll a test with advantage for what it costs (see `CreatureTrait.eases`). */
+function easingOf(fighter: Fighter, { brings = [], grappled }: AheadOfRoll): CreatureTrait | undefined {
+  return fighter.creature.traits?.find((trait) => {
+    const { eases, perDay = 0, name, pool = name, cost = 1 } = trait;
+    if (!eases || !isAtHand(fighter, trait) || perDay - (fighter.used[pool] ?? 0) < cost) return false;
+    const isForSave = eases.saves?.some((one) => brings.includes(one)) === true && canReact(fighter);
+    return isForSave || (grappled === true && eases.grapples === true);
+  });
+}
+
 /**
- * How somebody rolls a d20 test, asked right before the roll whether it spends the inspiration of the older rules for
- * advantage on that, where one reason more to be the better makes any difference to it; and what is told of it with
- * the roll. One left to itself does so on a save that is grave.
+ * How somebody rolls a d20 test, asked right before the roll whether it spends something for advantage on that, where
+ * one reason more to be the better makes any difference to it: a charge of something it holds, or the inspiration of
+ * the older rules; and what is told of it with the roll. One left to itself spends the charge every time, and its
+ * inspiration on a save that is grave.
  */
-export function rolledInspiredly(
+export function easedForRoll(
   battle: Battle,
   fighter: Fighter,
   about: AskAbout,
   modeWith: (more: 0 | 1) => RollMode,
-  isGrave = false
+  draw: Draw,
+  test: AheadOfRoll = {}
 ): { mode: RollMode; aids?: readonly RollAid[] } {
   const mode = modeWith(0);
-  if (battle.edition !== '5.1' || !isInspired(battle, fighter)) return { mode };
+  const isOfOld = battle.edition === '5.1' && isInspired(battle, fighter);
+  const easing = easingOf(fighter, test);
+  if (!easing && !isOfOld) return { mode };
   const eased = modeWith(1);
   if (eased === mode) return { mode };
+  if (easing) {
+    const { name, pool = name, cost = 1, perDay = 0 } = easing;
+    const isSave = (test.brings?.length ?? 0) > 0;
+    const left = perDay - (fighter.used[pool] ?? 0);
+    const option = { id: name, name, eases: true, left, ...(isSave ? { reaction: true } : {}) } as const;
+    if (decideTillNever(battle, fighter, name, about, [option], () => name) === name) {
+      if (isSave) takeReaction(fighter);
+      return { mode: eased, aids: [{ by: name, eased: true, ...chargedFor(battle, fighter, pool, cost, draw) }] };
+    }
+  }
+  if (!isOfOld) return { mode };
   const by = INSPIRATION[battle.edition];
   const option = { id: by, name: by, eases: true } as const;
-  const pick = decideTillNever(battle, fighter, by, about, [option], () => (isGrave ? by : PASS));
+  const pick = decideTillNever(battle, fighter, by, about, [option], () => (test.grave ? by : PASS));
   if (pick !== by) return { mode };
   spendInspiration(battle, fighter);
   return { mode: eased, aids: [{ by, eased: true }] };

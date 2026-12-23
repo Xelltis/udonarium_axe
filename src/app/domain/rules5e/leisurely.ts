@@ -1,4 +1,5 @@
 import { type Battle, type Fighter, homeOf } from '@axe/domain/rules5e/battle';
+import { isOnStone } from '@axe/domain/rules5e/battle-ground';
 import type { Goods } from '@axe/domain/rules5e/gear-goods';
 import { magicItemOf } from '@axe/domain/rules5e/magic-items';
 import type { CreatureAction, RulesEdition, Spell, SpellKnown, SpellsAction } from '@axe/domain/rules5e/rules-data';
@@ -39,7 +40,7 @@ export function ritualsFor(
  * `turnsToCast`). What it takes that has a price has to be among what the party has (see {@link lackingFor}).
  */
 export function isCastNow(battle: Battle, caster: Fighter, action: SpellsAction, spell: Spell): boolean {
-  if (!isSupplied(battle, caster, action, spell)) return false;
+  if (!isSupplied(battle, caster, action, spell) || (spell.rooted && isOnStone(battle.ground))) return false;
   if (battle.leisure) return spell.cast !== 'reaction';
   return spell.kind !== 'text' || spell.ways?.some(({ kind = 'text' }) => kind !== 'text') === true;
 }

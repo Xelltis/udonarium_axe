@@ -91,9 +91,11 @@ describe('what the books have that is done only so often', () => {
         const had = new Set(doingsOf(hero).map(({ name }) => name));
         for (const id of RARITIES.flatMap((rarity) => gearOf(rarity, edition, [hero]))) {
           for (const name of storesOf(id, edition).keys()) stores.add(name);
-          for (const one of doingsOf(
-            withGear(clothed(hero, { ...clothesOf(hero), ...clothesAmong([id]) }, edition), [id], edition)
-          )) {
+          const wearer = withGear(clothed(hero, { ...clothesOf(hero), ...clothesAmong([id]) }, edition), [id], edition);
+          for (const { back } of wearer.things ?? []) {
+            if (typeof back === 'object' && 'store' in back) drawn.add(back.store);
+          }
+          for (const one of doingsOf(wearer)) {
             const store = 'store' in one ? one.store : undefined;
             if (store) drawn.add(one.pool ?? one.name);
             else if (one.perDay !== undefined && !had.has(one.name)) untold.push(`${id}: ${one.name}`);
@@ -113,9 +115,15 @@ describe('what the books have that is done only so often', () => {
     for (const edition of RULES_EDITIONS) {
       const party = ROLES.map((role) => heroOf(role, 11, edition));
       for (const id of new Set(RARITIES.flatMap((rarity) => gearOf(rarity, edition, party)))) {
-        for (const [name, { most, back, hours, from, dice, minutes, last }] of storesOf(id, edition)) {
+        for (const [name, { most, back, each, hours, from, dice, minutes, last }] of storesOf(id, edition)) {
           const timed = back === 'hours' || back === 'idle';
-          if (most < 1 || timed !== (hours !== undefined) || (from !== undefined && back !== 'hours')) odd.push(name);
+          if (
+            most < 1 ||
+            (each !== undefined) !== (back === 'steady') ||
+            timed !== (hours !== undefined) ||
+            (from !== undefined && back !== 'hours')
+          )
+            odd.push(name);
           if ([dice, hours, last?.regains].some((one) => one !== undefined && !/^\d+(d\d+)?([+-]\d+)?$/.test(one))) {
             odd.push(name);
           }

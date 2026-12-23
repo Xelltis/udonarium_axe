@@ -3,10 +3,18 @@ import { type DragonKind, DRAGONS_TOLD } from '@axe/domain/rules5e/gear-kit';
 import { lookedUp } from '@axe/domain/rules5e/looked-up';
 import { spellOfItem } from '@axe/domain/rules5e/magic-called';
 import type { RulesEdition, Spell } from '@axe/domain/rules5e/rules-data';
+import { STAFF_DEEDS } from '@axe/domain/rules5e/staff-deeds';
 
 /** The spectral head a ring of the ram sends out, and what a staff of striking adds to a hit. */
 export const RAM = 'ring-of-the-ram';
 export const STRIKING = 'staff-of-striking';
+
+/** The dazzling hues a robe of scintillating colours shows, and the sphere a bead of force bursts into. */
+export const SCINTILLATING = 'robe-of-scintillating-colors';
+export const BEAD_OF_FORCE = 'bead-of-force';
+
+/** The smoke a cape of the mountebank leaves where it takes its wearer out of, and into. */
+export const CAPE_SMOKE = 'cape-of-the-mountebank:smoke';
 
 /** What takes whoever wears a robe of stars off to the Astral Plane, and back. */
 export const AMONG_STARS = 'robe-of-stars';
@@ -114,6 +122,57 @@ const DEEDS: Readonly<Record<string, (edition: RulesEdition) => Spell>> = {
     stays: { as: 'zone', grants: true },
     sheds: { bright: 60, dim: 60 },
     planted: 'rod-of-alertness',
+    notSpell: true,
+    text: '',
+  }),
+  ...STAFF_DEEDS,
+  [SCINTILLATING]: () => ({
+    id: SCINTILLATING,
+    name: 'Robe of Scintillating Colors',
+    level: 0,
+    school: 'illusion',
+    cast: 'action',
+    range: 0,
+    lasts: 1,
+    kind: 'save',
+    on: 'self',
+    save: 'wis',
+    area: { shape: 'emanation', size: 30 },
+    heeds: 'see',
+    fail: { conditions: [{ is: 'stunned', until: 'sourceEnd' }] },
+    gives: { hardToHit: true, sheds: { bright: 30, dim: 30 }, until: 'sourceEnd' },
+    notSpell: true,
+    text: '',
+  }),
+  [CAPE_SMOKE]: (edition) => ({
+    id: CAPE_SMOKE,
+    name: 'Smoke',
+    level: 0,
+    school: 'conjuration',
+    cast: 'free',
+    range: 0,
+    lasts: 0,
+    kind: 'zone',
+    area: { shape: 'cube', size: 5 },
+    obscures: 'light',
+    ...(edition === '5.1' ? { blown: 0 } : {}),
+    stays: { as: 'zone', turns: 2 },
+    notSpell: true,
+    text: '',
+  }),
+  [BEAD_OF_FORCE]: () => ({
+    id: BEAD_OF_FORCE,
+    name: 'Bead of Force',
+    level: 0,
+    school: 'evocation',
+    cast: 'action',
+    range: 60,
+    lasts: 10,
+    kind: 'shell',
+    save: 'dex',
+    fail: { damage: [{ dice: '5d4', type: 'force' }] },
+    shell: { feet: 20, sealed: true, rolls: true },
+    ofForce: true,
     notSpell: true,
     text: '',
   }),

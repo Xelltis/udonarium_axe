@@ -5,6 +5,7 @@ import { feetBetween } from '@axe/domain/rules5e/battle-ground';
 import { bendsFreely } from '@axe/domain/rules5e/bending';
 import { canSee, isProofAgainst, traitOf } from '@axe/domain/rules5e/conditions';
 import { isFavoredFoe } from '@axe/domain/rules5e/favored-foes';
+import { isAtHand } from '@axe/domain/rules5e/grips';
 import { hears } from '@axe/domain/rules5e/hushed';
 import { INSPIRATION, isInspired, spendInspiration } from '@axe/domain/rules5e/inspiration';
 import { rolledInspired, throwFor } from '@axe/domain/rules5e/inspired-dice';
@@ -70,6 +71,8 @@ export interface TestRolled {
   readonly dying?: boolean;
   /** Whether it is the attack roll of a spell. */
   readonly spell?: boolean;
+  /** Whether what it is a save against is a spell aimed at whoever makes it alone. */
+  readonly alone?: boolean;
   /** Whether failing it is bad enough to spend what there is few of. */
   readonly grave?: boolean;
   /** The conditions failing it brings. */
@@ -327,13 +330,13 @@ function bearsOnTest(battle: Battle, mender: Mender, who: Fighter, test: TestRol
  */
 function isAgainstAny(
   battle: Battle,
-  { schools = [], kinds = [] }: NonNullable<Mending['against']>,
+  { schools = [], kinds = [], alone: isLone }: NonNullable<Mending['against']>,
   who: Fighter,
-  { name = '', at, holds }: TestRolled
+  { name = '', at, holds, alone }: TestRolled
 ): boolean {
   if (holds) return false;
   const spell = battle.spellOf(name);
-  if (spell && !spell.notSpell && schools.includes(spell.school)) return true;
+  if (spell && !spell.notSpell && schools.includes(spell.school) && (alone || !isLone)) return true;
   const by = at === undefined ? undefined : fighterOf(battle, at);
   return by !== undefined && by !== who && countsAsOneOf(by.creature, kinds);
 }
@@ -443,7 +446,7 @@ function mendersOf(battle: Battle, fighter: Fighter): Mender[] {
   for (const trait of [...(fighter.creature.traits ?? []), ...reactionsAbout(fighter)]) {
     const known = trait.does && KNOWN[trait.does]?.(trait);
     const mends = trait.mends ?? (known ? [known.mending] : []);
-    if (mends.length < 1) continue;
+    if (mends.length < 1 || !isAtHand(fighter, trait)) continue;
     const key = trait.pool ?? trait.name;
     const most = perDayOf(battle, fighter, trait) ?? known?.most ?? mostUsesOf(fighter.creature, key);
     const isFree = trait.bends !== undefined && bendsFreely(battle, fighter);

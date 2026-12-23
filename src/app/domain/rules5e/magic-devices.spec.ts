@@ -116,8 +116,8 @@ describe('the charges of a thing', () => {
 
 describe('a thing worn that takes an action', () => {
   const ways = (edition: RulesEdition, level: number): string[][] => {
-    const { battle, me } = devising(edition, level, ['wand-of-magic-missiles', 'pipes-of-haunting']);
-    return ['magic-missile', 'pipes-of-haunting'].map((name) => [
+    const { battle, me } = devising(edition, level, ['wand-of-magic-missiles', 'rope-of-entanglement']);
+    return ['magic-missile', 'rope-of-entanglement'].map((name) => [
       ...new Set(offered(battle, me, name).map(({ as }) => as)),
     ]);
   };

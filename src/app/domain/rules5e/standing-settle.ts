@@ -10,7 +10,7 @@ import { loseSight } from '@axe/domain/rules5e/carried-along';
 import { goOffAll } from '@axe/domain/rules5e/charges';
 import { slipAnchors } from '@axe/domain/rules5e/climbing-gear';
 import { settleTurning } from '@axe/domain/rules5e/cloud-forms';
-import { allOn, stopHolding } from '@axe/domain/rules5e/conditions';
+import { allOn, dropEffects, stopHolding } from '@axe/domain/rules5e/conditions';
 import { trailBehind } from '@axe/domain/rules5e/conjured-helpers';
 import { settleDonned, settleShields, settleUnworn } from '@axe/domain/rules5e/donning';
 import { settleEngrossed } from '@axe/domain/rules5e/engrossed';
@@ -37,6 +37,16 @@ import { settleInside } from '@axe/domain/rules5e/swallowing';
 import { tidedBy } from '@axe/domain/rules5e/tides';
 import { settleUpended } from '@axe/domain/rules5e/upended';
 import { blowAway } from '@axe/domain/rules5e/winds';
+
+/** Ends what bore somebody through the air till they were down again, as they are (see `BoonGiven.tillLanded`). */
+function settleLanded({ fighters }: Battle): Beat[] {
+  return fighters.flatMap((one) => {
+    const isAloft = (one.up ?? 0) > 0;
+    const bearing = one.effects.filter(({ boon }) => boon?.tillLanded);
+    if (isAloft) for (const each of bearing) each.hasFlown = true;
+    return isAloft || bearing.length < 1 ? [] : dropEffects(one, (each) => bearing.includes(each) && !!each.hasFlown);
+  });
+}
 
 /**
  * What the spells left do to one another as everything lies now, once something has moved or come: what was to go off
@@ -105,6 +115,7 @@ export function settleStanding(battle: Battle, draw: Draw): Beat[] {
     ...settleMarks(battle),
     ...settleDonned(battle),
     ...settleUnworn(battle),
+    ...settleLanded(battle),
     ...settleShields(battle),
     ...settleEngrossed(battle),
     ...settleImages(battle),

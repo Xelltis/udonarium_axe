@@ -42,8 +42,8 @@ export function endUnworn(fighter: Fighter, off: readonly string[]): Beat[] {
 
 /** Ends what the things somebody has given to itself by have laid on it, those that are off by what they go by. */
 function endGivenBy(fighter: Fighter, isOff: (id: string) => boolean): Beat[] {
-  return dropEffects(fighter, ({ name, from }: EffectOn): boolean => {
-    if (from !== fighter.id || isCurse(name)) return false;
+  return dropEffects(fighter, ({ name, from, binds }: EffectOn): boolean => {
+    if (from !== fighter.id || binds || isCurse(name)) return false;
     const id = wholeOf(name);
     return itemBehind(id)?.sort === 'gear' && isOff(id);
   });

@@ -33,6 +33,24 @@ export function carriedAtMost(fighter: Fighter): number {
   return scoreOf(fighter, 'str') * A_POINT[CREATURE_SIZES[at]] * twice;
 }
 
+/** How many pounds one of a size weighs in the body, as the older book tells of its peoples: a halfling, and a human. */
+const BODY: Readonly<Record<CreatureSize, number>> = {
+  tiny: 5,
+  small: 40,
+  medium: 165,
+  large: 1000,
+  huge: 8000,
+  gargantuan: 60000,
+};
+/** The peoples whom it tells something else of. */
+const BODY_OF: Readonly<Record<string, number>> = { dwarf: 150, elf: 120, dragonborn: 250, 'half-orc': 215 };
+
+/** How many pounds somebody weighs with nothing on. */
+export function bodyWeightOf({ creature: { size, tags = [] } }: Pick<Fighter, 'creature'>): number {
+  const told = Object.keys(BODY_OF).find((people) => tags.includes(people));
+  return told ? BODY_OF[told] : BODY[size];
+}
+
 /** How many pounds the weapons, the ammunition and the armour weigh that somebody goes about with. */
 export function weightOfOwn(fighter: Fighter, edition: RulesEdition): number {
   const { creature } = fighter;

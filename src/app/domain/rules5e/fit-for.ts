@@ -13,7 +13,7 @@ import type {
   Need,
   SaveAsked,
 } from '@axe/domain/rules5e/rules-data';
-import { CREATURE_SIZES } from '@axe/domain/rules5e/rules-data';
+import { CREATURE_SIZES, WHOEVER } from '@axe/domain/rules5e/rules-data';
 import { stakedOf } from '@axe/domain/rules5e/staking';
 import { hasRoomFor, isMouthFull } from '@axe/domain/rules5e/swallowing';
 
@@ -180,5 +180,5 @@ export function riderOf(name: string): string {
 
 /** Whether somebody is inured to something of another's by a name (see `Fighter.inured`). */
 export function isInured(target: Fighter, name: string, by: Fighter): boolean {
-  return target.inured?.some((one) => one.name === name && (one.by === by.id || one.by === by.creature.id)) === true;
+  return target.inured?.some((one) => one.name === name && [by.id, by.creature.id, WHOEVER].includes(one.by)) === true;
 }

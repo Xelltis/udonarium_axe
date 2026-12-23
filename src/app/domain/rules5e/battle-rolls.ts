@@ -39,7 +39,7 @@ import { isHeldBy } from '@axe/domain/rules5e/fit-for';
 import { isInStrongWind } from '@axe/domain/rules5e/foul-weather';
 import { isSqueezed } from '@axe/domain/rules5e/gait';
 import { impededBy } from '@axe/domain/rules5e/immersion';
-import { rolledInspiredly } from '@axe/domain/rules5e/inspired-dice';
+import { easedForRoll } from '@axe/domain/rules5e/inspired-dice';
 import { countsAsOneOf } from '@axe/domain/rules5e/kin';
 import { ledBy } from '@axe/domain/rules5e/leading';
 import { isSureBy, leastOf } from '@axe/domain/rules5e/least-rolls';
@@ -349,10 +349,10 @@ export function rollSave(
   if (isYielding(battle, fighter)) return { made: false, by: 0, beat: yielded(fighter, against.name, ability) };
   if (against.contest !== undefined) return rollContest(battle, fighter, ability, against, against.contest, draw);
   const { mode: asIs, bonus, lost, sure } = saveOddsOf(battle, fighter, ability, against);
-  const { mode, aids } = sure || lost ? { mode: asIs } : modeOfSave(battle, fighter, ability, against, asIs);
+  const { mode, aids } = sure || lost ? { mode: asIs } : modeOfSave(battle, fighter, ability, against, asIs, draw);
   meetsNoMore(fighter, against);
   if (sure) return { made: true, by: 0, beat: { is: 'saveSure', who: fighter.id, name: against.name, ability } };
-  const { name, by, grave, brings, holds } = against;
+  const { name, by, grave, brings, holds, alone } = against;
   const about = {
     name,
     ability,
@@ -361,6 +361,7 @@ export function rollSave(
     ...(grave ? { grave } : {}),
     ...(brings ? { brings } : {}),
     ...(holds ? { holds } : {}),
+    ...(alone ? { alone } : {}),
     ...(aids ? { aids } : {}),
   };
   const { roll, made: comesOff, chosen, face } = throwSave(battle, fighter, { mode, added: bonus, dc, ...about }, draw);
@@ -378,19 +379,20 @@ export function rollSave(
   return { made, by: dc - roll.total, beat, face };
 }
 
-/** How somebody rolls a save, once it has settled whether it spends its inspiration on that (see `rolledInspiredly`). */
+/** How somebody rolls a save, once it has settled whether it spends its inspiration on that (see `easedForRoll`). */
 function modeOfSave(
   battle: Battle,
   fighter: Fighter,
   ability: Ability,
   against: SaveAgainst,
-  asIs: RollMode
-): ReturnType<typeof rolledInspiredly> {
-  const { name, by, grave } = against;
+  asIs: RollMode,
+  draw: Draw
+): ReturnType<typeof easedForRoll> {
+  const { name, by } = against;
   const about: AskAbout = { is: 'save', who: fighter.id, name, ability, ...(by ? { at: by } : {}) };
   const modeWith = (more: 0 | 1): RollMode =>
     more > 0 ? saveOddsOf(battle, fighter, ability, { ...against, eased: true }).mode : asIs;
-  return rolledInspiredly(battle, fighter, about, modeWith, grave);
+  return easedForRoll(battle, fighter, about, modeWith, draw, against);
 }
 
 /** A constitution save somebody makes to go on concentrating on what it holds, against what somebody does to it. */
@@ -440,7 +442,7 @@ export function rollDeathSave(battle: Battle, fighter: Fighter, draw: Draw): Tes
   const added = own + auraOver(battle, fighter) - wornBy(battle, fighter).d20;
   const about = { dc: DEATH_SAVE_DC, dying: true, grave: true };
   const modeWith = (more: 0 | 1): RollMode => modeOf(better + more, worse);
-  const rolled = rolledInspiredly(battle, fighter, { is: 'death', who: fighter.id }, modeWith, true);
+  const rolled = easedForRoll(battle, fighter, { is: 'death', who: fighter.id }, modeWith, draw, { grave: true });
   return throwSave(battle, fighter, { ...rolled, added, ...about }, draw);
 }
 

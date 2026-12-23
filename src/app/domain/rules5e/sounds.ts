@@ -13,7 +13,12 @@ export interface Sound {
  * What a spell sounds like as it is cast at a place, or by its caster where it goes out from that one, for one that is
  * heard so far off (see `Spell.heard`): nothing where no sound is made.
  */
-export function soundOf(battle: Battle, caster: Fighter, { id, heard, range }: Spell, aim: number): Beat[] {
+export function soundOf(
+  battle: Battle,
+  caster: Fighter,
+  { id, heard, range }: Pick<Spell, 'id' | 'heard' | 'range'>,
+  aim: number
+): Beat[] {
   if (heard === undefined) return [];
   const at = (range ?? 0) > 0 ? aim : caster.at;
   return isHushedAt(battle, { at, span: 1 }) ? [] : [{ is: 'booms', who: caster.id, name: id, at, feet: heard }];

@@ -1,6 +1,6 @@
 import type { Battle, Fighter } from '@axe/domain/rules5e/battle';
 import { saveOddsOf } from '@axe/domain/rules5e/battle-rolls';
-import { castingOf } from '@axe/domain/rules5e/blows';
+import { castingOf } from '@axe/domain/rules5e/casting-numbers';
 import { bestAim, temperOf } from '@axe/domain/rules5e/choose';
 import { armourOf, checkBonusOf, GONE, saveBonusOf, scoreOf } from '@axe/domain/rules5e/conditions';
 import { moverOf } from '@axe/domain/rules5e/gait';

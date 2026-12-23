@@ -159,7 +159,7 @@ function getReady(battle: Battle, fighter: Fighter, wanted: Poised, draw: Draw):
   let poised = wanted;
   let worn: Beat[] = [];
   if (use?.cast && !use.cast.spell.notSpell) {
-    if (use.action.pouch && !takeOutOfPouch(battle, pouchNameOf(use.action))) return beats;
+    if (use.action.pouch && !takeOutOfPouch(battle, pouchNameOf(use.action), use.cast?.charges)) return beats;
     payFor(battle, fighter, use.action, use.cast.spell);
     if (use.action.kind === 'spells') beats.push(...spendOn(battle, fighter, use, draw));
     const read = readsScroll(battle, fighter, use, draw);

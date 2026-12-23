@@ -469,12 +469,21 @@ export function blowOfItem(id: string): string {
   return id.replace('/', ' ');
 }
 
+/** What the blows with a staff end with that does more than strike, as `staff-of-power, Quarterstaff` does. */
+const AS_STAFF = ', Quarterstaff';
+
+/** What the blows with a magic staff go by that is no weapon of the tables by its own name, but is struck with as one. */
+export function blowOfStaff(id: string): string {
+  return `${id}${AS_STAFF}`;
+}
+
 /** What the name of a blow with something magic begins with, before that of the weapon it is made as. */
 const OF_ITEM = /^[~?]?[a-z]+(?:-[a-z0-9]+)* (?=[^a-z\s])/;
 
 /** The magic weapon a blow is struck with, by the name of the blow, or nothing for any other (see {@link blowOfItem}). */
 export function itemOfBlow(name: string): string | undefined {
   const own = heldAs(name);
+  if (own.endsWith(AS_STAFF)) return own.slice(0, -AS_STAFF.length);
   return OF_ITEM.test(own) ? own.replace(' ', '/') : undefined;
 }
 

@@ -78,8 +78,15 @@ describe('a store of something magic', () => {
     store: ItemStore,
     state: StoreState,
     hours: number,
-    { from = 0, inUse = 0, draw = NEVER_ROLLS }: { from?: number; inUse?: number; draw?: Draw } = {}
-  ): StoreState => storeAfter(store, state, span(from * HOUR, hours), inUse * HOUR, draw);
+    { from = 0, inUse = [], draw = NEVER_ROLLS }: { from?: number; inUse?: number[]; draw?: Draw } = {}
+  ): StoreState =>
+    storeAfter(
+      store,
+      state,
+      span(from * HOUR, hours),
+      inUse.map((one) => one * HOUR),
+      draw
+    );
 
   it.each([
     ['dawn', 6],
@@ -114,9 +121,24 @@ describe('a store of something magic', () => {
 
   it('counts them from when what came of it is over, where its book has it so', () => {
     const store: ItemStore = { most: 1, back: 'hours', hours: '2', from: 'end' };
-    expect(after(store, { used: 1 }, 1, { inUse: 1 })).toEqual({ used: 1 });
-    expect(after(store, { used: 1 }, 2, { inUse: 1 })).toEqual({ used: 1, waits: [HOUR] });
-    expect(after(store, { used: 1 }, 3, { inUse: 1 })).toEqual({ used: 0 });
+    expect(after(store, { used: 1 }, 1, { inUse: [1] })).toEqual({ used: 1 });
+    expect(after(store, { used: 1 }, 2, { inUse: [1] })).toEqual({ used: 1, waits: [HOUR] });
+    expect(after(store, { used: 1 }, 3, { inUse: [1] })).toEqual({ used: 0 });
+  });
+
+  it('counts them for each of several uses from when that one is over, and not the last of them', () => {
+    const store: ItemStore = { most: 2, back: 'hours', hours: '10', from: 'end' };
+    expect(after(store, { used: 2 }, 2, { inUse: [5] })).toEqual({ used: 2, waits: [8 * HOUR] });
+    expect(after(store, { used: 2 }, 6, { inUse: [5, 1] })).toEqual({ used: 2, waits: [5 * HOUR, 9 * HOUR] });
+    expect(after(store, { used: 2, waits: [8 * HOUR] }, 8, { inUse: [3] })).toEqual({ used: 1, waits: [5 * HOUR] });
+  });
+
+  it('fills one at a time, those in between kept count of, for as long as any is left in it', () => {
+    const store: ItemStore = { most: 20, back: 'steady', each: HOUR, hitPoints: true };
+    expect(after(store, { used: 5 }, 2.5)).toEqual({ used: 3, unused: HOUR / 2 });
+    expect(after(store, { used: 3, unused: HOUR / 2 }, 0.5)).toEqual({ used: 2, unused: 0 });
+    expect(after(store, { used: 5 }, 9)).toEqual({ used: 0 });
+    expect(after(store, { used: 20 }, 90)).toEqual({ used: 20 });
   });
 
   it('counts them for all of it at once, from when nothing is left in it, where its book has it so', () => {
@@ -128,7 +150,7 @@ describe('a store of something magic', () => {
 
   it('fills for each so many hours it lies idle, those in between kept count of', () => {
     const store: ItemStore = { most: 240, back: 'idle', hours: '12', dice: '120', minutes: true };
-    const later = after(store, { used: 200 }, 10, { inUse: 2 });
+    const later = after(store, { used: 200 }, 10, { inUse: [2] });
     expect(later).toEqual({ used: 200, unused: 8 * HOUR });
     expect(after(store, later, 5)).toEqual({ used: 80, unused: HOUR });
     expect(after(store, later, 40)).toEqual({ used: 0 });

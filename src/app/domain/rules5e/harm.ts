@@ -2839,7 +2839,9 @@ export function askSaves(
         ? rollSave(battle, target, savedBy(battle, target, asked, dc, against), dc, against, draw)
         : { made: known, by: 0 };
     const isMet = from.spell === true && !from.turned && 'face' in save;
-    const off = isMet ? keptOff(battle, target, source, { ...from, made: save.made, face: save.face }) : undefined;
+    const off = isMet
+      ? keptOff(battle, target, source, { ...from, made: save.made, face: save.face }, draw)
+      : undefined;
     const most = asked.mostOn !== undefined && countsAsOneOf(target.creature, asked.mostOn);
     if ('beat' in save) beats.push(save.beat);
     if (save.made && asked.inures) {
@@ -2848,7 +2850,14 @@ export function askSaves(
     if (off) {
       const { asks: _asks, ...rest } = from;
       beats.push(...off.beats);
-      if (off.isBack) beats.push(...askSaves(battle, source, [source], asked, { ...rest, turned: true }, draw, thrown));
+      if (off.asOwn !== undefined) {
+        if (from.held) beats.push(...stopHolding(battle, source), ...stopHolding(battle, target));
+        if (from.held) target.holding = from.name;
+        const own = { ...rest, turned: true as const, dc: off.asOwn, origin: target };
+        beats.push(...askSaves(battle, target, [source], { ...asked, dc: off.asOwn }, own, draw));
+      } else if (off.isBack) {
+        beats.push(...askSaves(battle, source, [source], asked, { ...rest, turned: true }, draw, thrown));
+      }
       continue;
     }
     for (const [at, each] of struck.entries()) {

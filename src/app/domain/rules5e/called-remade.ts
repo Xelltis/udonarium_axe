@@ -5,6 +5,7 @@ import type {
   Creature,
   CreatureAction,
   CreatureSpeed,
+  CreatureTrait,
   DamageKind,
   DamageRoll,
 } from '@axe/domain/rules5e/rules-data';
@@ -25,7 +26,7 @@ export function calledRemade(
 ): Creature {
   const kind =
     type || countsAs ? { ...creature, ...(type ? { type } : {}), ...(countsAs ? { countsAs } : {}) } : creature;
-  return made ? invested(withWits(withSpeed(kind, made.speed), made.wits), made) : kind;
+  return made ? invested(withSenses(withWits(withSpeed(kind, made.speed), made.wits), made), made) : kind;
 }
 
 function withSpeed(creature: Creature, walk: number | undefined): Creature {
@@ -43,6 +44,19 @@ function withWits(creature: Creature, wits: number | undefined): Creature {
     ...creature,
     scores: raised(creature.scores, () => wits),
     saves: raised(creature.saves, (one) => one + more),
+  };
+}
+
+/** A creature that perceives more than its book has it, and is brought under less, where that is said. */
+function withSenses(creature: Creature, { senses, seesInvisible, unmoved, tongues }: CalledMade): Creature {
+  const { traits = [], conditionImmune = [] } = creature;
+  const sees: CreatureTrait = { name: 'Keen Sight', text: '', boon: { seesInvisible } };
+  return {
+    ...creature,
+    ...(senses ? { senses: { ...creature.senses, ...senses } } : {}),
+    ...(seesInvisible ? { traits: [...traits, sees] } : {}),
+    ...(unmoved ? { conditionImmune: [...new Set([...conditionImmune, ...unmoved])] } : {}),
+    ...(tongues ? { tongues } : {}),
   };
 }
 

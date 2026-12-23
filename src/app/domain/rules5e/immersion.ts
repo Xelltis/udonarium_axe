@@ -107,6 +107,7 @@ export function skimsWater(battle: Battle, fighter: Fighter): boolean {
  */
 export function swimsHard(battle: Battle, fighter: Fighter, at: number, up = fighter.up): boolean {
   if (!hasWater(battle.ground) || swimsWell(fighter) || isUnhinderedInWater(battle, fighter)) return false;
+  if (boonsOf(fighter).some(({ swims }) => swims === 'easily')) return false;
   const spot = { at, span: fighter.span, up, within: fighter.within };
   if (!isInWave(battle.ground, spot) && (flies(fighter) || walksOnWater(fighter) || skimsWater(battle, fighter)))
     return false;
