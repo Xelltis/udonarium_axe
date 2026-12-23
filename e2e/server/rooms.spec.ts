@@ -307,6 +307,30 @@ test.describe('joining a room whose table was read from a save', () => {
     await leaveAll(gm, pl);
   });
 
+  test('a player who opens the invite link sees the table the GM read in, and nothing of what the page set out', async ({
+    browser,
+    roomServer,
+  }) => {
+    const gm = await openSeat(browser, roomServer, 'GMさん');
+    const room = uniqueName('招待で読んだ卓');
+    await readRoomIn(gm, 12, 9);
+    await createRoom(gm.page, room);
+    await expect(gm.page.getByTestId('peer-menu-invite-expires')).toBeVisible({ timeout: 10_000 });
+    const link = await gm.page.locator('peer-menu input[readonly]').first().inputValue();
+    const invitation = link.replace(/^https?:\/\/[^/]+\//, `${roomServer.appUrl}/`);
+
+    const pl = await openSeat(browser, roomServer, 'PLさん', loginFor(roomServer, 'PLさん'), invitation);
+    await expectInRoom(pl.page, room);
+    await expect.poll(() => boardOf(pl), { timeout: 20_000 }).toEqual({ widthPx: 600, depthPx: 450 });
+    await talkThrough(pl, gm);
+
+    for (const seat of [gm, pl]) {
+      await expect.poll(() => boardOf(seat)).toEqual({ widthPx: 600, depthPx: 450 });
+      expect(await seat.page.evaluate(() => window.__axeTable.aliasOf('gameTable'))).toBeNull();
+    }
+    await leaveAll(gm, pl);
+  });
+
   /**
    * A player who has read in tables of their own, choosing a table more often than the GM did, comes in
    * with them; the room's choice of table stays the GM's for everyone. Each table read in is of a width
