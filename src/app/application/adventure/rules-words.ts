@@ -67,6 +67,7 @@ import {
 } from '@axe/domain/rules5e/magic-items';
 import { beadsIn } from '@axe/domain/rules5e/magic-wonders';
 import type { Working, Wrought } from '@axe/domain/rules5e/outside-spells';
+import { MADE_BY_PACT } from '@axe/domain/rules5e/pact-arms';
 import { isTool } from '@axe/domain/rules5e/proficiencies';
 import { ROUNDS_AN_HOUR } from '@axe/domain/rules5e/rounds';
 import type {
@@ -270,6 +271,7 @@ const WEAPONS_AS: Readonly<Record<string, string>> = {
   [OFF_HAND]: 'offHand',
   'Silvered ': 'silvered',
   'Adamantine ': 'adamantine',
+  [MADE_BY_PACT]: 'byPact',
 };
 
 function isToldAsNeeded(need: Need): need is (typeof TOLD_NEEDS)[number] {

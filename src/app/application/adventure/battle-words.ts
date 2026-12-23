@@ -68,6 +68,8 @@ export function wordOver(beat: Beat, words: RulesWords): WordOver | null {
       return { who: beat.who, word: say(beat.made ? 'disarmed' : 'botched'), tone: beat.made ? 'good' : 'bad' };
     case 'unlock':
       return { who: beat.who, word: say(beat.made ? 'unlocked' : 'lockHeld'), tone: beat.made ? 'good' : 'bad' };
+    case 'picksPocket':
+      return { who: beat.who, word: say(beat.made ? 'tookIt' : 'caughtAtIt'), tone: beat.made ? 'good' : 'bad' };
     case 'burst':
       return { who: beat.who, word: say(beat.made ? 'burst' : 'burstNot'), tone: beat.made ? 'good' : 'bad' };
     case 'hide':

@@ -477,7 +477,7 @@ export class AdventureFightService {
     const rolls = rollInitiative(battle, fighters, caught, this.draw);
     for (const fighter of fighters) settleRest(fighter);
     if (!going) leaveStrewn(fighters);
-    for (const fighter of fighters) castAhead(battle, fighter, this.draw);
+    for (const fighter of fighters) castAhead(battle, fighter, this.draw, caught.includes(fighter));
     const strained = fighters.flatMap((fighter) => strainedByFight(battle, fighter, this.draw));
     stockGuardians({ ...battle, fighters: [...(going ? battle.fighters : []), ...fighters] }, fighters);
     this.writeInitiative(entering);

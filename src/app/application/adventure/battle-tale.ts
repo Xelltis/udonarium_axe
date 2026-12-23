@@ -78,6 +78,7 @@ function told(beat: Beat, about: string, names: TaleNames): string {
     case 'deathSave':
     case 'disarm':
     case 'unlock':
+    case 'picksPocket':
     case 'travels':
     case 'burst':
     case 'hide':
@@ -495,6 +496,13 @@ function toldOnce(beat: Beat, about: string, { nameOf, isHero, words }: TaleName
         total: beat.roll.total,
         dc: beat.dc,
       });
+    case 'picksPocket':
+      return say(beat.made ? 'picksPocket' : 'pocketHeld', {
+        who: nameOf(beat.who),
+        whom: nameOf(beat.whom),
+        total: beat.roll.total,
+        dc: beat.dc,
+      });
     case 'burst': {
       const { who, thing, dc = 0, roll, rounds, made } = beat;
       const told = { who: nameOf(who), what: nameOf(thing), total: roll?.total ?? 0, dc, rounds: rounds ?? 0 };
@@ -633,7 +641,7 @@ function toldOnce(beat: Beat, about: string, { nameOf, isHero, words }: TaleName
     }
     case 'feels': {
       const kinds = (beat.found.length > 0 ? beat.found : beat.for).map((one) => words.creatureType(one));
-      return say(beat.found.length > 0 ? 'feels' : 'feelsNone', {
+      return say(beat.later ? 'feelsMore' : beat.found.length > 0 ? 'feels' : 'feelsNone', {
         who: nameOf(beat.who),
         kinds: encodeI18nList(kinds, COMMA),
       });
@@ -742,6 +750,8 @@ function toldOnce(beat: Beat, about: string, { nameOf, isHero, words }: TaleName
       const about = { who: nameOf(beat.who), at: nameOf(beat.at), what: words.spell(beat.spell), level: beat.level };
       return beat.in === undefined ? say(how, about) : say('storesIn', { ...about, thing: words.doing(beat.in) });
     }
+    case 'bonds':
+      return say(`bonds.${beat.as}`, { who: nameOf(beat.who), what: words.action(beat.name) });
     case 'escapes': {
       const how = { away: 'escapesAway', home: 'escapesHome', late: 'escapesLate' }[beat.as];
       return say(how, { who: nameOf(beat.who), what: words.trait(beat.name) });

@@ -63,7 +63,7 @@ export function wroughtWords(
   if (wrought.is === 'stopped' || wrought.is === 'stillStopped')
     return t(`${WROUGHT}.${wrought.is}`, { ...said, turns: wrought.turns });
   if (wrought.is === 'left' && wrought.many < 1) return t(`${WROUGHT}.leftAlone`, said);
-  if (wrought.is === 'left' || wrought.is === 'reasserted')
+  if (wrought.is === 'left' || wrought.is === 'reasserted' || wrought.is === 'holy')
     return t(`${WROUGHT}.${wrought.is}`, { ...said, many: wrought.many });
   if (wrought.is === 'reborn') {
     const { face, as } = wrought;
