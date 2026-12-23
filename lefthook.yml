@@ -25,6 +25,12 @@ pre-commit:
 
 pre-push:
   jobs:
+    # Neither way of running the specs looks at types, and the build looks at those of the app alone.
+    # Not asked of a commit: it reads the whole working tree, so work half written elsewhere in it
+    # would hold back a commit of what is done.
+    - name: typecheck
+      run: npm run typecheck
+
     # No glob: which files reach a spec is the script's to say (scripts/change-reach.mjs), and a
     # file it knows nothing of runs every spec.
     # The files the push sends are read from what git hands the hook, deleted ones among them.

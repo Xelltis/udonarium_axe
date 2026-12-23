@@ -65,7 +65,8 @@ function specsHandedToTheRun(): string[] | null {
  *
  * TypeScript checks the types of a file in full before it emits it, and of the forty seconds the
  * whole app took, that was half. This path reports no type errors, only errors of syntax, so the
- * check is switched off with `noCheck`; `ng test` and the build are where the types are checked.
+ * check is switched off with `noCheck`, as it is for `ng test`; `npm run typecheck` and the build are
+ * where the types are checked.
  */
 function specTsconfig(): string {
   const specs = specsHandedToTheRun();

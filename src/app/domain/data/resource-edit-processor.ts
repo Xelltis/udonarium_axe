@@ -89,7 +89,7 @@ interface RolledOnce {
   fumble: boolean;
 }
 
-export { BuffByCharacter, BuffEdit, DiceRollResult, ResourceByCharacter, ResourceEdit, ResourceEditOption };
+export type { BuffByCharacter, BuffEdit, DiceRollResult, ResourceByCharacter, ResourceEdit, ResourceEditOption };
 
 export class ResourceEditProcessor {
   constructor(

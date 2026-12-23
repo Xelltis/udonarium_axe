@@ -68,11 +68,11 @@ chore(release): bump version to 1.2.2
 `--no-verify` / `LEFTHOOK=0` / `core.hooksPath`の変更 / lefthook設定の一時無効化、
 **いずれも禁止**。フックが落ちたら原因を直してから再コミットする。
 
-| フック       | 内容                                                                             |
-| ------------ | -------------------------------------------------------------------------------- |
-| `commit-msg` | `commitlint`（メッセージ形式検査）                                               |
-| `pre-commit` | stagedの`src/`に`eslint`、stagedのファイルに`vitest related`（関係するspecだけ） |
-| `pre-push`   | pushするコミットのファイルに`vitest related` + `npm run build`                   |
+| フック       | 内容                                                                               |
+| ------------ | ---------------------------------------------------------------------------------- |
+| `commit-msg` | `commitlint`（メッセージ形式検査）                                                 |
+| `pre-commit` | stagedの`src/`に`eslint`、stagedのファイルに`vitest related`（関係するspecだけ）   |
+| `pre-push`   | `npm run typecheck`、pushするコミットのファイルに`vitest related`、`npm run build` |
 
 `pre-commit`の`vitest related`はstagedファイルからimportを逆にたどって当たるspecだけを回す
 （[scripts/vitest-related.mjs](../scripts/vitest-related.mjs)。テンプレートは隣の`.ts`に読み替える）。
@@ -100,6 +100,7 @@ specを絞るのは、変更がどのspecに届くかを説明できるときだ
 | ---------------- | --------------------------------------- |
 | `Format`         | `npm run format:check`                  |
 | `Lint`           | `npm run lint`                          |
+| `Typecheck`      | `npm run typecheck`（アプリとspec）     |
 | `Test (ng test)` | `npm test`（Angular builderの設定）     |
 | `Test (vitest)`  | `npx vitest run`（`vitest.config.mts`） |
 | `Build`          | `npm run build`                         |
@@ -107,6 +108,13 @@ specを絞るのは、変更がどのspecに届くかを説明できるときだ
 
 ユニットテストの2経路は別ジョブに分けてある。片方だけ落ちることがあるので、
 チェック名で落ちた経路が分かるようにしている。
+
+どちらの経路も、テストのビルドでは型を見ない。型は`npm run typecheck`が見る。
+型検査を一緒にすると、ビルドの時間の半分以上を使ううえ、全部のspecではNodeの既定のヒープ（4GB前後）に収まらない。
+ヒープの上限は上げない。
+`npm run typecheck`は`tsc`なので、テンプレートの型は見ない。アプリのテンプレートの型は`npm run build`が見る。
+前回の結果を`node_modules/.cache/axe-typecheck/`に残し、次は変えたファイルとその影響を受ける所だけを見る。
+`pre-commit`には入れていない。`tsc`は作業ツリー全体を見るので、書きかけのファイルが残っていると、できた分だけのコミットも止まるため。
 
 E2Eは載せていない。PlaywrightはCIだと5ブラウザぶん走る設定で、Pull Request
 1回に何十分もかかる。手元で`npm run e2e`を回す。
