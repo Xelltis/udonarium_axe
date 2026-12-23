@@ -3,6 +3,7 @@ import type { ItemStore, LastCharge } from '@axe/domain/rules5e/item-stores';
 
 const GROUP = 'feature.dungeonRun.rules.store';
 const HOURS_A_DAY = 24;
+const SECONDS_A_MINUTE = 60;
 
 /**
  * How often something magic does what it does and when it can again, in a few words: how much there is in its store, how
@@ -10,8 +11,8 @@ const HOURS_A_DAY = 24;
  * into then.
  */
 export function storeLine(t: TranslateFn, store: ItemStore, nameOf: (id: string) => string): string {
-  const { most, charges, minutes, last } = store;
-  const holds = charges ? 'charges' : minutes ? 'minutes' : most === 1 ? 'use' : 'uses';
+  const { most, charges, hitPoints, minutes, last } = store;
+  const holds = hitPoints ? 'hitPoints' : charges ? 'charges' : minutes ? 'minutes' : most === 1 ? 'use' : 'uses';
   const back = [backOf(t, store), last ? lastOf(t, last, nameOf) : ''].filter((one) => one !== '');
   return t(`${GROUP}.line`, {
     holds: t(`${GROUP}.${holds}`, { most }),
@@ -19,7 +20,11 @@ export function storeLine(t: TranslateFn, store: ItemStore, nameOf: (id: string)
   });
 }
 
-function backOf(t: TranslateFn, { back, hours = `${HOURS_A_DAY}`, from = 'use', dice, minutes }: ItemStore): string {
+function backOf(
+  t: TranslateFn,
+  { back, hours = `${HOURS_A_DAY}`, each = SECONDS_A_MINUTE, from = 'use', dice, minutes }: ItemStore
+): string {
+  if (back === 'steady') return t(`${GROUP}.steady`, { minutes: each / SECONDS_A_MINUTE });
   const count = dice === undefined ? t(`${GROUP}.all`) : t(`${GROUP}.${minutes ? 'someMinutes' : 'some'}`, { dice });
   if (back === 'hours') {
     const days = Number(hours) / HOURS_A_DAY;

@@ -185,6 +185,12 @@ function toldOnce(beat: Beat, about: string, { nameOf, isHero, words }: TaleName
       return say(beat.is, { who: nameOf(beat.who) });
     case 'sticks':
       return say('sticks', { who: nameOf(beat.who), what: words.doing(beat.name), on: nameOf(beat.on) });
+    case 'absorbsSpell': {
+      const { who, name, spell, level } = beat;
+      return say('absorbsSpell', { who: nameOf(who), by: words.doing(name), what: words.doing(spell), level });
+    }
+    case 'unruly':
+      return say('unruly', { who: nameOf(beat.who) });
     case 'absorbs':
       return say('absorbs', { who: nameOf(beat.who), target: nameOf(beat.target) });
     case 'pent':

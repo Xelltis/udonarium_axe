@@ -81,7 +81,7 @@ describe('what something a turn offers does, in a line', () => {
     fighter.creature = withGear(fighter.creature, ['staff-of-the-python']);
     fighter.grip = ['staff-of-the-python'];
     const lines = Object.fromEntries(handUsesOf(turn.battle, fighter).map((use) => [use.key, lineOfUse(turn, use)]));
-    expect(lines['action/pouch/necklace-of-fireballs']).toContain('戦闘中にアクションで投げる');
+    expect(lines['action/pouch/necklace-of-fireballs']).toContain('戦闘中にアクションで玉を60フィート先へ投げる');
     expect(lines['action/spell/staff-of-the-python/0']).toContain('巨大締めつけ蛇');
   });
 

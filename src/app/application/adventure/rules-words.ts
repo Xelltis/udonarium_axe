@@ -136,6 +136,7 @@ import {
   modifierOf,
   spellInWay,
   waysCrossed,
+  WHOEVER,
 } from '@axe/domain/rules5e/rules-data';
 import { moreDice } from '@axe/domain/rules5e/rules-dice';
 import { isSent } from '@axe/domain/rules5e/sent-weapons';
@@ -493,6 +494,16 @@ export class RulesWords {
       isAttuned(id, this.edition) ? this.t(`${GROUP}.itemNeeds`) : '',
       isKnownCursed ? this.t(`${GROUP}.itemCurse`) : '',
     ]);
+  }
+
+  /** What a boon does for the checks its bearer makes to climb or to swim. */
+  private checksTo({ checksTo }: BoonGiven): string[] {
+    if (!checksTo) return [];
+    const { to, plus, better } = checksTo;
+    const what = to.map((one) => this.t(`${GROUP}.boon.checksTo.${one}`)).join(this.t(`${GROUP}.comma`));
+    const said = (how: 'plus' | 'better'): string =>
+      this.t(`${GROUP}.boon.checksTo.${how}`, { what, by: signed(plus ?? 0) });
+    return [...(plus ? [said('plus')] : []), ...(better ? [said('better')] : [])];
   }
 
   /** What the scales of the dragon something is told by are proof against, or nothing. */
@@ -964,6 +975,7 @@ export class RulesWords {
             skills: boon.checksWellAt.map((one) => this.skill(one)).join(this.t(`${GROUP}.comma`)),
           })
         : '',
+      ...this.checksTo(boon),
       boon.savesWellAgainst?.length
         ? said('savesWellAgainst', {
             conditions: boon.savesWellAgainst.map((one) => this.topic(one)).join(this.t(`${GROUP}.comma`)),
@@ -1082,7 +1094,7 @@ export class RulesWords {
       unarmed?.toHit ? said('unarmedBetter', { by: signed(unarmed.toHit) }) : '',
       unarmed?.casts ? said('armsCast') : '',
       unarmed?.magical ? said('unarmedMagical') : '',
-      swims ? said('swims') : '',
+      swims ? said(swims === 'easily' ? 'swimsEasily' : 'swims') : '',
       lets?.kind === 'save' ? said('lets', { what: this.joined(this.save(lets)) }) : '',
       lets?.kind === 'step' && lets.byTrees ? said('byTrees', { feet: lets.byTrees, costs: lets.costs ?? 0 }) : '',
       bond ? said('bond', { feet: bond }) : '',
@@ -1615,6 +1627,8 @@ export class RulesWords {
           action.lessens ? this.lessening(action.lessens) : '',
         ]);
       case 'ends':
+        if (action.bursts) return said('bursts');
+        if (action.uproots) return said('uproots');
         if (action.sendsAway) {
           const { call, one } = action.sendsAway;
           return said(one ? 'endsOneOf' : 'endsCall', { what: this.doing(call) });
@@ -2513,7 +2527,8 @@ export class RulesWords {
 
   /** Whom something is not done to again for the day, once a save against it is made, or what it laid is over. */
   private inures({ after, kin, forGood }: NonNullable<SaveAsked['inures']>): string {
-    return this.t(`${GROUP}.inures.${after}${kin ? 'Kin' : ''}${forGood ? 'ForGood' : ''}`);
+    const isOfKin = kin !== undefined && !kin.includes(WHOEVER);
+    return this.t(`${GROUP}.inures.${after}${isOfKin ? 'Kin' : ''}${forGood ? 'ForGood' : ''}`);
   }
 
   /** The force a spell shuts a space or a creature in with, and what it takes to be spared that or to get out of it. */
