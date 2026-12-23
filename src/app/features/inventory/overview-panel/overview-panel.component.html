@@ -74,6 +74,20 @@
   </div>
 </ng-template>
 
+<ng-template #cardFrontToggle>
+  <button
+    type="button"
+    class="bg-ui-elevated text-ui-text border-ui-border-panel flex h-7 items-center gap-1 rounded-full border border-solid px-2.5 text-[12px]"
+    data-testid="overview-card-front"
+    data-tooltip-control
+    [attr.aria-pressed]="frontAsked()"
+    (click)="toggleCardFront()"
+  >
+    <i class="material-icons text-[16px]!">{{ frontAsked() ? 'visibility_off' : 'visibility' }}</i>
+    {{ (frontAsked() ? 'feature.inventory.overview.showBack' : 'feature.inventory.overview.showFront') | transloco }}
+  </button>
+</ng-template>
+
 <ng-template #overviewCard let-card="card">
   <div class="max-w-62.5 text-[12px]" [ngClass]="pointerEventsStyle" [ngStyle]="{ width: overViewCardWidth + 'px' }">
     @if (hasImage()) {
@@ -103,6 +117,11 @@
         >
           <i class="material-icons align-bottom text-[24px]!">zoom_in</i>
         </button>
+        @if (offersCardFront()) {
+          <div class="absolute -bottom-3.5 left-14 z-3">
+            <ng-container *ngTemplateOutlet="cardFrontToggle"></ng-container>
+          </div>
+        }
         @if (card.hasOwner && card.ownerName) {
           <div
             class="text-ui-muted absolute right-0 bottom-0 z-3 box-border max-w-full overflow-hidden px-[1em] py-0.5 text-right align-middle text-[0.8em]"
@@ -114,6 +133,11 @@
             </div>
           </div>
         }
+      </div>
+    }
+    @if (!hasImage() && offersCardFront()) {
+      <div class="bg-ui-elevated border-ui-border-panel border-x border-t border-solid px-[1em] py-1">
+        <ng-container *ngTemplateOutlet="cardFrontToggle"></ng-container>
       </div>
     }
     @if (card?.name) {

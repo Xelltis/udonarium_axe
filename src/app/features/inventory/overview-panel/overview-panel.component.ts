@@ -261,8 +261,15 @@ export class OverviewPanelComponent {
   placementListener: (() => void) | null = null;
 
   /**
-   * The picture the panel shows: for a card, its front where this seat may read it and its back
-   * otherwise, and for anything else its own picture.
+   * Whether a seat that may read the front of the card this panel shows face down asked, from the
+   * panel, to see the front. It lasts as long as the panel, so the next overview of the card opens
+   * on the side it lies on again.
+   */
+  readonly frontAsked = signal(false);
+
+  /**
+   * The picture the panel shows: for a card, its front where the panel shows the front
+   * ({@link showsCardFront}) and its back otherwise, and for anything else its own picture.
    */
   readonly imageUrl = computed(() => {
     this.objectChange.fileVersion();
@@ -270,7 +277,7 @@ export class OverviewPanelComponent {
     if (!object) return '';
     this.objectChange.versionOf(object.identifier)();
     if (object instanceof Card) {
-      return (this.cardGame.canReadFront(object) ? object.frontImage : object.backImage)?.url ?? '';
+      return (this.showsCardFront(object) ? object.frontImage : object.backImage)?.url ?? '';
     }
     return object.imageFile ? object.imageFile.url : '';
   });
@@ -278,24 +285,48 @@ export class OverviewPanelComponent {
 
   /**
    * The card the panel previews with the words over its picture, and which side of it the picture
-   * is of: the card's front where this seat may read it, its back where the back carries words this
-   * seat is shown, a stack's top card as the table shows it, or null for anything else, which the
-   * panel shows as a plain picture.
+   * is of: the card's front where the panel shows the front ({@link showsCardFront}), its back where
+   * the back carries words, a stack's top card as the table shows it, or null for anything else,
+   * which the panel shows as a plain picture.
    */
   get overviewFace(): { card: Card; side: CardSideShown } | null {
     const object = this.tabletopObject;
     if (object instanceof Card) {
-      if (this.cardGame.canReadFront(object)) return { card: object, side: 'front' };
+      if (this.showsCardFront(object)) return { card: object, side: 'front' };
       return object.wordsShownOn('back').length > 0 ? { card: object, side: 'back' } : null;
     }
     if (object instanceof CardStack) return object.topCard ? { card: object.topCard, side: 'seen' } : null;
     return null;
   }
 
-  /** Whether the panel's object is a card whose front, name and data this seat may read. */
+  /** Whether the panel's object is a card whose front, name and data the panel shows. */
   readsCardFront(): boolean {
     const object = this.tabletopObject;
-    return object instanceof Card && this.cardGame.canReadFront(object);
+    return object instanceof Card && this.showsCardFront(object);
+  }
+
+  /**
+   * Whether the panel offers to show the front of its card: the card is one whose front this seat may
+   * read, as the game master may read any, that the panel shows by its back because it lies so.
+   */
+  offersCardFront(): boolean {
+    const object = this.tabletopObject;
+    return object instanceof Card && this.cardGame.canReadFront(object) && !object.isFrontOpenTo(false);
+  }
+
+  /** Shows the front of the card the panel shows face down, or its back again. */
+  toggleCardFront(): void {
+    this.frontAsked.update((asked) => !asked);
+  }
+
+  /**
+   * Whether the panel shows a card's front, with its name and its data: where the front is open to
+   * this seat as it is to a player sitting there (`Card.isFrontOpenTo`), so a card lying face down
+   * shows the game master its back as it shows everyone, or where a seat that may read the front
+   * asked for it from the panel ({@link frontAsked}).
+   */
+  private showsCardFront(card: Card): boolean {
+    return this.cardGame.canReadFront(card) && (card.isFrontOpenTo(false) || this.frontAsked());
   }
 
   /** Whether this seat may read a die's face and the data it holds. */

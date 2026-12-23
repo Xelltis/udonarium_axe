@@ -2379,6 +2379,8 @@
         "imageUnset": "No image",
         "urlEdit": "Edit URL:",
         "enlarge": "View larger",
+        "showFront": "Show front",
+        "showBack": "Show back",
         "showMemo": "Memo",
         "showStatus": "Status",
         "stepDown": "Take 1 off {{name}}",

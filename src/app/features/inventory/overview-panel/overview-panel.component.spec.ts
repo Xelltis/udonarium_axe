@@ -14,6 +14,7 @@ import { STORAGE_KEYS } from '@axe/core/storage/storage-keys';
 import { ObjectStore } from '@axe/core/sync/object-store';
 import { Card } from '@axe/domain/card/card';
 import { CardStack } from '@axe/domain/card/card-stack';
+import { handLocationOf } from '@axe/domain/card/hand-location';
 import { GameCharacter } from '@axe/domain/character/game-character';
 import { Coin } from '@axe/domain/coin/coin';
 import {
@@ -95,10 +96,12 @@ describe('OverviewPanelComponent', () => {
       PeerCursor.myCursor = null!;
     });
 
-    it('keeps the front picture and the name of a card face down from a player, and shows them to the game master', async () => {
+    it('keeps the front picture and the name of a card face down from a player and the game master alike, until the master asks', async () => {
       const card = Card.create('秘密の鍵', 'front.png', 'back.png');
       card.location.name = 'table';
       card.faceDown();
+      const frontButton = () =>
+        (fixture.nativeElement as HTMLElement).querySelector<HTMLButtonElement>('[data-testid="overview-card-front"]');
       try {
         component.tabletopObject = card;
         fixture.detectChanges();
@@ -106,18 +109,86 @@ describe('OverviewPanelComponent', () => {
         expect(read()).not.toContain('秘密の鍵');
         expect(component.imageUrl()).toBe(card.backImage?.url ?? '');
         expect(component.overviewFace).toBeNull();
+        expect(frontButton()).toBeNull();
 
         PeerCursor.myCursor.role = PeerRole.GameMaster;
+        TestBed.inject(ObjectChangeService).notifyChanged(card.identifier);
+        fixture.detectChanges();
+        await fixture.whenStable();
+        expect(read()).not.toContain('秘密の鍵');
+        expect(component.imageUrl()).toBe(card.backImage?.url ?? '');
+        expect(component.overviewFace).toBeNull();
+
+        frontButton()!.click();
         fixture.detectChanges();
         await fixture.whenStable();
         expect(read()).toContain('秘密の鍵');
+        expect(component.imageUrl()).toBe(card.frontImage?.url ?? '');
         expect(component.overviewFace).toEqual({ card, side: 'front' });
+        expect(frontButton()!.getAttribute('aria-pressed')).toBe('true');
+
+        frontButton()!.click();
+        fixture.detectChanges();
+        await fixture.whenStable();
+        expect(read()).not.toContain('秘密の鍵');
+        expect(component.imageUrl()).toBe(card.backImage?.url ?? '');
       } finally {
         card.destroy();
       }
     });
 
-    it('shows a player the words on the back of a card face down, and the game master its front without them', async () => {
+    it('shows the game master a card face up, or in its own hand, by its front, offering nothing more', async () => {
+      const card = Card.create('表の札', 'front.png', 'back.png');
+      card.location.name = 'table';
+      PeerCursor.myCursor.role = PeerRole.GameMaster;
+      try {
+        component.tabletopObject = card;
+        fixture.detectChanges();
+        await fixture.whenStable();
+        expect(component.overviewFace).toEqual({ card, side: 'front' });
+        expect(component.offersCardFront()).toBe(false);
+
+        card.faceDown();
+        card.location.name = handLocationOf('me');
+        TestBed.inject(ObjectChangeService).notifyChanged(card.identifier);
+        fixture.detectChanges();
+        await fixture.whenStable();
+        expect(component.overviewFace).toEqual({ card, side: 'front' });
+        expect(read()).toContain('表の札');
+        expect(component.offersCardFront()).toBe(false);
+      } finally {
+        card.destroy();
+      }
+    });
+
+    it('enlarges the side the overview shows, the back of a card face down for the game master too', async () => {
+      const front = ImageStorage.instance.add('card-enlarged-front.png');
+      const back = ImageStorage.instance.add('card-enlarged-back.png');
+      const card = Card.create('大きな札', front.identifier, back.identifier);
+      card.location.name = 'table';
+      card.faceDown();
+      PeerCursor.myCursor.role = PeerRole.GameMaster;
+      const enlarged = () =>
+        (fixture.nativeElement as HTMLElement).querySelector('[data-testid="enlarged-view"] img')?.getAttribute('src');
+      try {
+        component.tabletopObject = card;
+        component.chanageImageView(true);
+        fixture.detectChanges();
+        await fixture.whenStable();
+        expect(enlarged()).toBe(back.url);
+
+        component.toggleCardFront();
+        fixture.detectChanges();
+        await fixture.whenStable();
+        expect(enlarged()).toBe(front.url);
+      } finally {
+        card.destroy();
+        ImageStorage.instance.delete(front.identifier);
+        ImageStorage.instance.delete(back.identifier);
+      }
+    });
+
+    it('shows a player and the game master alike the words on the back of a card face down, and the front without them once the master asks', async () => {
       const front = ImageStorage.instance.add('card-words-front.png');
       const back = ImageStorage.instance.add('card-words-back.png');
       const card = Card.create('鍵の札', front.identifier, back.identifier);
@@ -145,6 +216,12 @@ describe('OverviewPanelComponent', () => {
         expect(player.textContent).toContain('罠');
 
         PeerCursor.myCursor.role = PeerRole.GameMaster;
+        const laid = await loadedPreview();
+        expect(component.overviewFace).toEqual({ card, side: 'back' });
+        expect(laid.querySelector('img')?.getAttribute('src')).toBe(back.url);
+        expect(laid.textContent).toContain('罠');
+
+        component.toggleCardFront();
         const master = await loadedPreview();
         expect(component.overviewFace).toEqual({ card, side: 'front' });
         expect(master.querySelector('img')?.getAttribute('src')).toBe(front.url);

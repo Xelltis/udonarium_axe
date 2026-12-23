@@ -2379,6 +2379,8 @@
         "imageUnset": "画像未設定",
         "urlEdit": "URL編集:",
         "enlarge": "拡大して見る",
+        "showFront": "表を見る",
+        "showBack": "裏に戻す",
         "showMemo": "メモ",
         "showStatus": "ステータス",
         "stepDown": "{{name}}を1減らす",
