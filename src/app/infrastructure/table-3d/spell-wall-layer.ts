@@ -157,7 +157,7 @@ export class SpellWallLayer {
     const takes = TAKES_LIGHT[stuff];
     const material = takes === 'lit' ? new MeshLambertNodeMaterial(looks) : new MeshBasicNodeMaterial(looks);
     const run = attribute('run', 'vec2');
-    const where = attribute('where', 'vec3');
+    const where = attribute('onWall', 'vec3');
     const at: StuffAt = {
       along: run.x.div(this.cellPx),
       up: run.y.div(this.cellPx),
@@ -216,7 +216,7 @@ function geometryOf(wall: TableWorldSpellWall): BufferGeometry {
   const geometry = new BufferGeometry();
   geometry.setAttribute('position', new Float32BufferAttribute(placed, 3));
   geometry.setAttribute('run', new Float32BufferAttribute(runs, 2));
-  geometry.setAttribute('where', new Float32BufferAttribute(where, 3));
+  geometry.setAttribute('onWall', new Float32BufferAttribute(where, 3));
   geometry.setAttribute('tint', new Float32BufferAttribute(tint, 3));
   geometry.computeVertexNormals();
   return geometry;
