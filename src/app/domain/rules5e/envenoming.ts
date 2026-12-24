@@ -16,7 +16,7 @@ import type { Draw } from '@axe/domain/rules5e/rules-dice';
 import { AMMO_KINDS, type AmmoKind, isStruckWith, weaponNamed } from '@axe/domain/rules5e/weapons';
 
 /**
- * Poison put on what cuts or pierces, a weapon, some ammunition or a trap, and what comes of it as somebody is harmed
+ * Poison put on what cuts or pierces, a weapon, some ammunition, a trap or caltrops, and what comes of it as somebody is harmed
  * by that: one vial of the basic sort is put on three pieces of ammunition and dries within a minute, and a dose of any
  * other is put on one, and stays till it has got into somebody.
  */
@@ -27,7 +27,7 @@ const PIECES = 3;
 const MINUTE = 10;
 
 /** What may be laid down with a poison on it, that wounds whoever steps on it. */
-const TRAP = 'hunting-trap' satisfies GearId;
+const LAID_OUT = ['hunting-trap', 'caltrops'] as const satisfies readonly GearId[];
 
 /** What the basic poison does by the older rules, each time it gets into somebody, and by the newer the once. */
 const EARLIER: SaveAsked = { save: 'con', dc: 10, fail: { damage: [{ dice: '1d4', type: 'poison' }] } };
@@ -41,13 +41,13 @@ function getsInByHit({ edition }: Pick<Battle, 'edition'>, id: string): boolean 
 /**
  * What a poison may be put on, of what somebody has of its own: a weapon by its name, or some ammunition by its kind.
  * It goes on what cuts or pierces, and on a stone to sling where a hit is enough for it; and all but the basic sort on
- * a trap of the party’s as well (`isTrap`), for the one that lays it down.
+ * what the party has to lay down for others to step on as well (`laid`), for the one that lays it.
  */
 export function envenomable(
   battle: Battle,
   fighter: Fighter,
   id: string
-): { weapons: string[]; ammo: AmmoKind[]; isTrap: boolean } {
+): { weapons: string[]; ammo: AmmoKind[]; laid: GearId[] } {
   const { edition } = battle;
   const isByHit = getsInByHit(battle, id);
   const isSharp = (name: string): boolean => {
@@ -58,28 +58,28 @@ export function envenomable(
   return {
     weapons: weaponsOwned(battle, fighter).filter(isSharp),
     ammo: AMMO_KINDS.filter((kind) => own.has(kind) && (isByHit || kind !== 'stone')),
-    isTrap: id !== BASIC_POISON && goodsLeft(battle, TRAP) > 0,
+    laid: id === BASIC_POISON ? [] : LAID_OUT.filter((good) => goodsLeft(battle, good) > 0),
   };
 }
 
 /** Whether somebody has anything about it that a poison may be put on. */
 export function mayEnvenom(battle: Battle, fighter: Fighter, id: string): boolean {
-  const { weapons, ammo, isTrap } = envenomable(battle, fighter, id);
-  return weapons.length + ammo.length > 0 || isTrap;
+  const { weapons, ammo, laid } = envenomable(battle, fighter, id);
+  return weapons.length + ammo.length + laid.length > 0;
 }
 
 /**
- * Has somebody put a poison on a weapon of its own, on some of its ammunition or on a trap, whichever it picks (see
- * {@link envenomable}); one weapon has but one poison on it.
+ * Has somebody put a poison on a weapon of its own, on some of its ammunition or on what it lays down next, whichever
+ * it picks (see {@link envenomable}); one weapon has but one poison on it.
  */
 export function envenom(battle: Battle, fighter: Fighter, id: string, draw: Draw): Beat[] {
-  const { weapons, ammo, isTrap } = envenomable(battle, fighter, id);
+  const { weapons, ammo, laid } = envenomable(battle, fighter, id);
   const isBasic = id === BASIC_POISON;
   const pieces = isBasic ? PIECES : 1;
   const options = [
     ...weapons.map((name) => ({ id: name, name, thing: 'weapon' as const })),
     ...ammo.map((kind) => ({ id: kind, name: kind, thing: 'ammo' as const, count: pieces })),
-    ...(isTrap ? [{ id: TRAP, name: TRAP, thing: 'good' as const }] : []),
+    ...laid.map((good) => ({ id: good, name: good, thing: 'good' as const })),
   ];
   if (options.length < 1) return [];
   const name = gearName(id, 'coat');
@@ -88,7 +88,8 @@ export function envenom(battle: Battle, fighter: Fighter, id: string, draw: Draw
     options.length < 2 ? '' : decide(battle, fighter, { is: 'coats', who: fighter.id, name }, options, itself);
   const pick = options.some((one) => one.id === picked) ? picked : itself();
   const shot = ammo.find((kind) => kind === pick);
-  const on = shot ? { ammo: shot, left: pieces } : pick === TRAP ? ({ trap: true } as const) : { weapon: pick };
+  const good = laid.find((one) => one === pick);
+  const on = shot ? { ammo: shot, left: pieces } : good ? { laid: good } : { weapon: pick };
   const venomed: Venomed = { of: id, ...on };
   const dry = dropEffects(fighter, ({ boon }) => isOn(boon?.venomed, venomed));
   const others = fighter.effects.filter((one) => one.name === name);
@@ -98,39 +99,41 @@ export function envenom(battle: Battle, fighter: Fighter, id: string, draw: Draw
   return [...dry, ...beats];
 }
 
-/** Has a trap somebody has just laid down carry the poison they put on it for that (see {@link envenom}), if any. */
-export function envenomTrap(fighter: Fighter, trap: StandingSpell): void {
-  const on = fighter.effects.find(({ boon }) => boon?.venomed?.trap);
+/** Has what somebody has just laid down carry the poison they put on it for that (see {@link envenom}), if any. */
+export function envenomLaid(fighter: Fighter, laid: StandingSpell): void {
+  const good = gearBehind(laid.spell)?.id;
+  const on = fighter.effects.find(({ boon }) => boon?.venomed?.laid !== undefined && boon.venomed.laid === good);
   if (!on) return;
-  trap.venom = on.boon?.venomed?.of;
+  laid.venom = on.boon?.venomed?.of;
   dropEffects(fighter, (one) => one === on);
 }
 
-/** Has whoever takes up a trap with poison on it have that on it still, for when it is laid down again. */
-export function keepVenom(fighter: Fighter, { venom, from }: StandingSpell): void {
-  if (venom === undefined) return;
-  const boon = { venomed: { of: venom, trap: true } } as const;
+/** Has whoever takes up what was laid down with poison on it have that on it still, for when it is laid down again. */
+export function keepVenom(fighter: Fighter, { spell, venom, from }: StandingSpell): void {
+  const laid = LAID_OUT.find((good) => good === gearBehind(spell)?.id);
+  if (venom === undefined || !laid) return;
+  const boon = { venomed: { of: venom, laid } };
   fighter.effects.push({ name: gearName(venom, 'coat'), from, boon, turns: ROUNDS_WITHOUT_END });
 }
 
-/** Has the poison on a trap get into whoever that wounded, which is gone from it with that. */
+/** Has the poison on what was laid down get into whoever that wounded, which is gone from it with that. */
 export function biteWithVenom(
   battle: Battle,
   by: Fighter,
-  trap: StandingSpell,
+  laid: StandingSpell,
   target: Fighter,
   dealt: readonly Beat[],
   draw: Draw
 ): Beat[] {
-  const { venom } = trap;
+  const { venom } = laid;
   if (venom === undefined || !isWounded(dealt, target)) return [];
-  delete trap.venom;
+  delete laid.venom;
   return poisonThem(battle, by, [target], venom, draw);
 }
 
 /** Whether two poisons are on the same thing. */
 function isOn(one: Venomed | undefined, other: Venomed): boolean {
-  return one !== undefined && one.weapon === other.weapon && one.ammo === other.ammo;
+  return one !== undefined && one.weapon === other.weapon && one.ammo === other.ammo && one.laid === other.laid;
 }
 
 /** The poison a blow is struck with, on its weapon or on the piece it is shot with. */

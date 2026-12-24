@@ -21,7 +21,7 @@ import {
   takesOf,
 } from '@axe/domain/rules5e/clockwork';
 import { DRAW_MINUTES, drawOdds, drawVenom, venomsToDraw } from '@axe/domain/rules5e/drawing-venom';
-import { envenom, envenomTrap, mayEnvenom } from '@axe/domain/rules5e/envenoming';
+import { envenom, envenomLaid, mayEnvenom } from '@axe/domain/rules5e/envenoming';
 import { giveAid, isDying } from '@axe/domain/rules5e/first-aid';
 import { bind, bindingOdds, mayBind, mayUnbind, tiesLeft, unbind } from '@axe/domain/rules5e/gear-binding';
 import { firstLeft, goodsLeft, hasGoodsAtHand } from '@axe/domain/rules5e/gear-held';
@@ -414,7 +414,7 @@ export function doWithGear(
       case 'pour':
         if (name === TOY_LAID) putDownToy(battle, at);
         else lay(battle, fighter, name, at);
-        if (name === TRAP_SET) envenomTrap(fighter, battle.standing.at(-1)!);
+        if (name === TRAP_SET || name === CALTROPS_LAID) envenomLaid(fighter, battle.standing.at(-1)!);
         return [];
       case 'light':
         return lightAt(battle, fighter, at);

@@ -1075,11 +1075,11 @@ export class RulesWords {
   /** What has got onto one or its weapon, how it gets loose of what holds it, and whether mending it ends that. */
   private tended({ oiled, venomed, escapes, tillMended, anchored }: BoonGiven): string[] {
     const said = (key: string, params: Record<string, unknown> = {}) => this.t(`${GROUP}.boon.${key}`, params);
-    const { ammo, left: count, weapon = '', trap } = venomed ?? {};
+    const { ammo, left: count, weapon = '', laid } = venomed ?? {};
     const on = ammo
       ? this.t(`${GROUP}.ammo.count`, { name: this.ammo(ammo), count })
-      : trap
-        ? this.good('hunting-trap')
+      : laid
+        ? this.good(laid)
         : this.action(weapon);
     return [
       oiled ? said('oiled') : '',

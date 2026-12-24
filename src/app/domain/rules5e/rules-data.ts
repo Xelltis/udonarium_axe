@@ -4,6 +4,7 @@ import type { CompassWay } from '@axe/domain/rules5e/compelled';
 import type { CreatureType } from '@axe/domain/rules5e/creature-types';
 import type { Element } from '@axe/domain/rules5e/elements';
 import type { Finds } from '@axe/domain/rules5e/finding';
+import type { GearId } from '@axe/domain/rules5e/gear-goods';
 import type { GearDeed } from '@axe/domain/rules5e/gear-names';
 import type { ItemStore } from '@axe/domain/rules5e/item-stores';
 import type { LampDeed } from '@axe/domain/rules5e/lamp-deeds';
@@ -596,14 +597,15 @@ export interface Anchor {
 
 /**
  * A poison by what it goes by, and what that is on: a weapon by the name of the blow struck with it, so many pieces of
- * a kind of ammunition that are `left` to shoot, or the next trap the one it is on lays down (see `envenom`).
+ * a kind of ammunition that are `left` to shoot, or the next of what is `laid` down, a trap or caltrops, that the one it
+ * is on lays (see `envenom`).
  */
 export interface Venomed {
   readonly of: string;
   readonly weapon?: string;
   readonly ammo?: AmmoKind;
   readonly left?: number;
-  readonly trap?: true;
+  readonly laid?: GearId;
 }
 
 /** One check that frees somebody of what holds it (see `Escapes.ways`). */

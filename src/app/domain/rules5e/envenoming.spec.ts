@@ -65,7 +65,7 @@ describe('poison on a weapon', () => {
     expect(envenomable(battle, hero, 'serpent-venom')).toEqual({
       weapons: ['Shortsword', 'Longsword'],
       ammo: [],
-      isTrap: false,
+      laid: [],
     });
     const [dull] = armed('5.1', 'serpent-venom', { blows: [blow('Mace', 'bludgeoning')] });
     expect(mayDo(dull, 'action/gear/serpent-venom/coat')).toBe(false);
@@ -181,13 +181,13 @@ describe('poison on a weapon', () => {
     foe.at += 1;
     const at = hero.at + 1;
     const lays = { key: 'action/gear/hunting-trap/lay', at };
-    expect(envenomable(battle, hero, 'basic-poison').isTrap).toBe(false);
+    expect(envenomable(battle, hero, 'basic-poison').laid).toEqual([]);
     inTurn(battle, 'bonus/gear/serpent-venom/coat', []);
-    expect(hero.effects[0].boon?.venomed).toEqual({ of: 'serpent-venom', trap: true });
+    expect(hero.effects[0].boon?.venomed).toEqual({ of: 'serpent-venom', laid: 'hunting-trap' });
     inTurn(battle, lays.key, [], lays);
     expect([battle.standing[0].venom, hero.effects]).toEqual(['serpent-venom', []]);
     inTurn(battle, 'action/gear/hunting-trap/gather', [], { at });
-    expect([battle.standing, hero.effects[0].boon?.venomed?.trap]).toEqual([[], true]);
+    expect([battle.standing, hero.effects[0].boon?.venomed?.laid]).toEqual([[], 'hunting-trap']);
     inTurn(battle, lays.key, [], lays);
     battle.turn = 'foe';
     walk(battle, foe, [foe.at, at], 30, rolls([2, 4], FAILS, [1, 6], [2, 6], [3, 6], FAILS));
@@ -206,6 +206,29 @@ describe('poison on a weapon', () => {
     walk(battle, foe, [foe.at, at], 30, rolls([2, 4], FAILS));
     expect([foe.at, foe.hp, battle.standing[0].venom]).toEqual([at, 200, 'serpent-venom']);
   });
+
+  it.each(['5.1', '5.2.1'] as const)(
+    'is on caltrops spread with it, and on no trap laid down before them, and gets into the first they wound (SRD %s)',
+    (edition) => {
+      const [battle, hero, foe] = armed(edition, 'serpent-venom', { blows: [] });
+      battle.goods = { ...battle.goods, caltrops: 2 };
+      const coat = handUsesOf(battle, hero).find(({ key }) => key.endsWith('/gear/serpent-venom/coat'))!.key;
+      inTurn(battle, coat, []);
+      expect(hero.effects[0].boon?.venomed).toEqual({ of: 'serpent-venom', laid: 'caltrops' });
+      battle.goods = { ...battle.goods, 'hunting-trap': 1 };
+      inTurn(battle, 'action/gear/hunting-trap/lay', [], { at: hero.at - 1 });
+      foe.at += 1;
+      const at = hero.at + 1;
+      inTurn(battle, 'action/gear/caltrops/lay', [], { at });
+      expect(battle.standing.map(({ venom }) => venom)).toEqual([undefined, 'serpent-venom']);
+      expect(hero.effects).toEqual([]);
+
+      battle.turn = 'foe';
+      foe.spent.hasty = true;
+      walk(battle, foe, [foe.at, at], 30, rolls(FAILS, [1, 6], [2, 6], [3, 6], FAILS));
+      expect([200 - foe.hp, battle.standing[1].venom]).toEqual([7, undefined]);
+    }
+  );
 
   it('is washed off by going under water', () => {
     const [battle, hero] = armed('5.1', 'serpent-venom');

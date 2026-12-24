@@ -1202,7 +1202,8 @@ export interface StandingSpell {
   /** Whether it has gone off and does nothing any more (see `StaysAsked.springs`). */
   sprung?: true;
   /**
-   * The poison on a trap laid down, by what it goes by, that gets into whoever this wounds first (see `envenomTrap`).
+   * The poison on a trap or caltrops laid down, by what it goes by, that gets into whoever this wounds first (see
+   * `envenomLaid`).
    */
   venom?: string;
   /** What is to be added to one damage roll of it, none it has made yet having had it (see `addedOnceBy`). */
