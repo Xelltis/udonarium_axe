@@ -52,7 +52,7 @@ DOMなので地形には隠れず、canvasより常に手前に出る。game-tab
 
 軽く描くかどうかは`RenderLiteService`（`application/ui/render-lite.service`、localStorageの`ui-render-lite`）が決める。
 「描画: 自動」では、Firefoxと、コアが2つ以下かメモリが2GB以下の端末を軽く描く。iPhoneとiPadは、コアの数とメモリでは判定しない。
-軽く描くあいだは、`<html>`の`render-lite`クラスでパネルの背景のぼかしを消す。格子・暗闇・天気の絵は粗く描き、環境エフェクトはフレームを間引き、転がすダイスの数と画素比を下げ、ガラスのダイスを樹脂で描く。
+軽く描くあいだは、`<html>`の`render-lite`クラスでパネルの背景のぼかしを消す。格子・暗闇・天気の絵は粗く描き、環境エフェクトは天候の粒と範囲に並べる物を減らし、転がすダイスの数と画素比を下げ、ガラスのダイスを樹脂で描く。
 重い描画を足すときは、`RenderLiteService.active()`を読んで軽い描き方を用意する。
 
 描き方そのものは、URLの`?renderer=`で`three`・`three-webgl2`・`none`から選べ、localStorageの`axe.table.renderer`に残る。
