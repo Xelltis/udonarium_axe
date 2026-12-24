@@ -153,7 +153,7 @@ export class PartSetupPanelComponent {
     if (!body || !this.picking()) return [];
     this.objectChange.fileVersion();
     const ticked = this.ticked();
-    return this.parts.joinersOf(body).map((piece) => ({
+    return this.setup.joinersOf(body).map((piece) => ({
       piece,
       name: this.names.shown(piece),
       url: this.images.getEmptyOr(piece.imageFile).url,
@@ -205,7 +205,7 @@ export class PartSetupPanelComponent {
   }
 
   protected takeOff(row: PartRow): void {
-    this.parts.detach(row.part);
+    this.partJoin.detach(row.part);
   }
 
   /** What else may be done with a part, as a menu by its row. */
@@ -219,8 +219,8 @@ export class PartSetupPanelComponent {
         { name: said('openSheet'), action: () => this.openSheet(row) },
         { name: said('editLook'), action: () => this.editLook(row, point) },
         ContextMenuSeparator,
-        { name: said('up'), enabled: at > 0, action: () => this.parts.movePlace(row.part, -1) },
-        { name: said('down'), enabled: at < this.rows().length - 1, action: () => this.parts.movePlace(row.part, 1) },
+        { name: said('up'), enabled: at > 0, action: () => this.setup.movePlace(row.part, -1) },
+        { name: said('down'), enabled: at < this.rows().length - 1, action: () => this.setup.movePlace(row.part, 1) },
         ContextMenuSeparator,
         { name: said('remove'), action: () => void this.remove(row) },
       ],
@@ -246,7 +246,7 @@ export class PartSetupPanelComponent {
 
   protected setTurns(turns: PartTurns): void {
     const body = this.body();
-    if (body) this.parts.setPartTurns(body, turns);
+    if (body) this.partJoin.setPartTurns(body, turns);
   }
 
   protected togglePicking(): void {

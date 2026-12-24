@@ -10,7 +10,7 @@ import { CharacterDiceService } from '@axe/application/dice/character-dice.servi
 import { TRANSLATE_FN } from '@axe/application/i18n/translate.token';
 import { GameObjectInventoryService } from '@axe/application/inventory/game-object-inventory.service';
 import { RolePermissionService } from '@axe/application/permission/role-permission.service';
-import { PiecePartsService } from '@axe/application/tabletop/piece-parts.service';
+import { PartJoinService } from '@axe/application/tabletop/part-join.service';
 import { ConfirmService } from '@axe/application/ui/confirm.service';
 import { ContextMenuAction, ContextMenuService } from '@axe/application/ui/context-menu.service';
 import { ObjectStore } from '@axe/core/sync/object-store';
@@ -233,7 +233,7 @@ describe('every way a sheet, a list or a tool writes a piece, where the room kee
         const part = piece(held.owner, held.isNpc);
         part.ridingOn = held.identifier;
         part.rideSeat = writtenSeat('part');
-        return TestBed.inject(PiecePartsService).detach(part);
+        return TestBed.inject(PartJoinService).detach(part);
       },
     },
     {

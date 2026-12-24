@@ -1,4 +1,4 @@
-import { inject, Injectable } from '@angular/core';
+import { inject, Injectable, Injector } from '@angular/core';
 import { PieceNameService } from '@axe/application/character/piece-name.service';
 import { CharacterMacroService } from '@axe/application/chat/character-macro.service';
 import { ChatMessageService } from '@axe/application/chat/chat-message.service';
@@ -6,13 +6,14 @@ import { encodeI18nMessage } from '@axe/application/i18n/i18n-message';
 import { TRANSLATE_FN } from '@axe/application/i18n/translate.token';
 import { RolePermissionService } from '@axe/application/permission/role-permission.service';
 import { EngagementZoneService } from '@axe/application/tabletop/engagement-zone.service';
-import { PartJoinService } from '@axe/application/tabletop/part-join.service';
 import { PieceLinksService } from '@axe/application/tabletop/piece-links.service';
+import { PiecePartsService } from '@axe/application/tabletop/piece-parts.service';
 import { RoomRulesService } from '@axe/application/tabletop/room-rules.service';
 import { TurnOrderService } from '@axe/application/turn/turn-order.service';
 import { SnackbarService } from '@axe/application/ui/snackbar.service';
 import { GameObject } from '@axe/core/sync/game-object';
 import { ObjectStore } from '@axe/core/sync/object-store';
+import { trackLazyLoad } from '@axe/core/util/lazy-loads';
 import { GameCharacter } from '@axe/domain/character/game-character';
 import { applyBuffEdit } from '@axe/domain/data/resource-edit-helpers';
 import { Config } from '@axe/domain/peer/config';
@@ -126,7 +127,8 @@ export class RideService {
   }
   private readonly zones = inject(EngagementZoneService);
   private readonly links = inject(PieceLinksService);
-  private readonly partJoin = inject(PartJoinService);
+  private readonly parts = inject(PiecePartsService);
+  private readonly injector = inject(Injector);
   private readonly chat = inject(ChatMessageService);
   private readonly macro = inject(CharacterMacroService);
   private readonly rolePermission = inject(RolePermissionService);
@@ -352,10 +354,15 @@ export class RideService {
   /**
    * Offers, at the foot of the screen, what a piece put down may become where it stands: a rider of the
    * mount it stands on ({@link offerRide}), or else a part of a body there that has parts already
-   * (`PartJoinService.offer`).
+   * (`PartJoinService.offer`), which is fetched the first time there is one.
    */
   offerStoodOn(piece: GameCharacter): void {
-    if (!this.offerRide(piece)) this.partJoin.offer(piece);
+    if (this.offerRide(piece) || !this.parts.bodiesFor(piece).some((body) => this.links.partsOf(body).length > 0))
+      return;
+    trackLazyLoad(import('@axe/application/tabletop/part-join.service')).then(
+      ({ PartJoinService }) => this.injector.get(PartJoinService).offer(piece),
+      () => undefined
+    );
   }
 
   /**

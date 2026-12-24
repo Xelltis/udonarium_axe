@@ -528,10 +528,10 @@ export class GameCharacterMenuService {
           const chosen = this.objectStore.get<GameCharacter>(bodyId);
           if (chosen instanceof GameCharacter) this.partJoin.join([char], chosen);
         },
-        detach: this.rolePermission.canEditTabletop() ? () => this.parts.detach(char) : undefined,
+        detach: this.rolePermission.canEditTabletop() ? () => this.partJoin.detach(char) : undefined,
         editLook: () => openPartLook(this.partPanelOpener(setUp), setUp, body ? char : null),
         setUp: this.parts.mayHaveParts(setUp) ? () => openPartSetup(this.partPanelOpener(setUp), setUp) : undefined,
-        setPartTurns: setsTurns ? (turns) => this.parts.setPartTurns(holder, turns) : undefined,
+        setPartTurns: setsTurns ? (turns) => this.partJoin.setPartTurns(holder, turns) : undefined,
       },
       this.translateFn
     );

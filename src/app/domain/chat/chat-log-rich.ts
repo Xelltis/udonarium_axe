@@ -10,7 +10,8 @@ import {
   ChatLogTab,
   ChatLogTextDecoder,
 } from '@axe/domain/chat/chat-log-exporter';
-import { isDarkChatLogStyle, type RichChatLogStyle } from '@axe/domain/chat/chat-log-style';
+import type { RichChatLogStyle } from '@axe/domain/chat/chat-log-style';
+import { isDarkChatLogStyle } from '@axe/domain/chat/chat-log-swatch';
 import { CHAT_LOG_BASE_CSS, CHAT_LOG_THEME_CSS } from '@axe/domain/chat/chat-log-theme-css';
 import type { RubyDisplay } from '@axe/domain/chat/ruby-display';
 import type { DiceRollOutcome } from '@axe/domain/dice/dice-roll-detail';

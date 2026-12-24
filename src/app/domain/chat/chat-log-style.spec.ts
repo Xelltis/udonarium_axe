@@ -3,10 +3,10 @@ import { readFileSync } from 'node:fs';
 import {
   CHAT_LOG_STYLES,
   isChatLogStyle,
-  isDarkChatLogStyle,
   isPlainChatLogStyle,
   isRichChatLogStyle,
 } from '@axe/domain/chat/chat-log-style';
+import { isDarkChatLogStyle } from '@axe/domain/chat/chat-log-swatch';
 import { CHAT_LOG_THEME_CSS } from '@axe/domain/chat/chat-log-theme-css';
 
 describe('the chat log styles', () => {

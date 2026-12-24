@@ -303,7 +303,7 @@ describe('every way the table handles a piece, where the room keeps a player to 
       name: 'the settings the menu of the selection it is in sets for all',
       handle: (held) => {
         const handling = TestBed.inject(PieceSelectionGroupsService)
-          .groupsFor([held, piece('me')])
+          .groupsFor([held, piece('me')], held)
           .find((group) => group.name === 'feature.character.contextMenu.handlingGroup');
         handling?.subActions?.find((entry) => entry.name.endsWith('hideBuffOff'))?.action?.();
         const hidden = held.hideBuff;

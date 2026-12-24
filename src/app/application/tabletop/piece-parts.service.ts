@@ -3,30 +3,16 @@ import { PieceNameService } from '@axe/application/character/piece-name.service'
 import { RolePermissionService } from '@axe/application/permission/role-permission.service';
 import { PieceLinksService } from '@axe/application/tabletop/piece-links.service';
 import { VisionService } from '@axe/application/tabletop/vision.service';
-import { GameObject } from '@axe/core/sync/game-object';
 import { ObjectStore } from '@axe/core/sync/object-store';
 import { GameCharacter } from '@axe/domain/character/game-character';
 import { pieceCentreOf, pieceCentreOffsetPx } from '@axe/domain/tabletop/move/piece-on-grid';
-import { isPartOf, type PartTurns, writtenPartTurns, writtenSeat } from '@axe/domain/tabletop/ride/ride-rules';
 import { TableSelecter } from '@axe/domain/tabletop/table-selecter';
-
-/** How a part is drawn on its body, as its look is written down; all empty for none. */
-export interface PartLookWritten {
-  readonly layer: string;
-  readonly mask: string;
-  readonly faces: string;
-}
-
-/** Whether a part is drawn on its body in any way. */
-export function hasPartLook(look: PartLookWritten): boolean {
-  return look.layer !== '' || look.mask !== '' || look.faces !== '';
-}
 
 /**
  * The parts of a piece, as the head and the arms of a creature of many parts are each a piece of
  * their own: a part rides its body as a part, goes where the body goes, is drawn as the body alone
- * with its own name, bars and buffs listed under the body's, and acts in the body's turn. A piece is
- * made a part of one standing where it stands, and nothing is a part of a part.
+ * with its own name, bars and buffs listed under the body's, and acts in the body's turn. Nothing is a
+ * part of a part. This reads what is a part of what and may be; `PartJoinService` writes it.
  */
 @Injectable({ providedIn: 'root' })
 export class PiecePartsService {
@@ -60,14 +46,6 @@ export class PiecePartsService {
     return this.objectStore
       .getObjects<GameCharacter>(GameCharacter)
       .filter((body) => this.takesAsPart(body, piece) && this.standsOn(piece, body));
-  }
-
-  /** The pieces on the table that could be made parts of a body ({@link mayJoin}), wherever they stand. */
-  joinersOf(body: GameCharacter): GameCharacter[] {
-    if (!this.mayHaveParts(body)) return [];
-    return this.objectStore
-      .getObjects<GameCharacter>(GameCharacter)
-      .filter((piece) => this.isOffered(piece) && this.mayJoin(piece, body));
   }
 
   /**
@@ -105,98 +83,9 @@ export class PiecePartsService {
     return body !== piece && body.ridingOn !== piece.identifier && this.mayHaveParts(body);
   }
 
-  private isOffered(piece: GameCharacter): boolean {
+  /** Whether a piece may be named to this reader as one to choose: one they see, its name not kept from them. */
+  isOffered(piece: GameCharacter): boolean {
     return this.vision.isTokenVisible(piece) && !this.names.isKept(piece);
-  }
-
-  /**
-   * Makes a piece a part of one it may be made a part of ({@link mayJoin}), its middle put on the
-   * body's, listed after the parts the body has. Answers whether it was. How it was drawn on a body before, laid over its picture, painted on it or on its model's
-   * faces, is let go of: it was worked out on that body's picture and model, not this one's. A body
-   * written down as a part of one off the table, or gone, is that no longer, as nothing is a part of a
-   * part: it would leave its parts when that one came back to the table.
-   */
-  attach(part: GameCharacter, body: GameCharacter): boolean {
-    if (!this.mayJoin(part, body)) return false;
-    const place = this.nextPlaceIn(body);
-    GameObject.batch(() => {
-      if (isPartOf({ id: body.identifier, ridingOn: body.ridingOn, rideSeat: body.rideSeat })) {
-        body.ridingOn = '';
-        body.rideSeat = '';
-        body.update();
-      }
-      part.ridingOn = body.identifier;
-      part.rideSeat = writtenSeat('part');
-      part.partOrder = place;
-      part.partLayer = '';
-      part.partMask = '';
-      part.partFaces = '';
-      this.links.standAt(part, body);
-      part.update();
-    });
-    return true;
-  }
-
-  /** The place a part joining a body is listed at: after every part it has. */
-  nextPlaceIn(body: GameCharacter): number {
-    return Math.max(0, ...this.partsOf(body).map((part) => Number(part.partOrder) || 0)) + 1;
-  }
-
-  /** Lists a part one place up or down among the parts of its body. Answers whether it moved. */
-  movePlace(part: GameCharacter, by: -1 | 1): boolean {
-    const body = this.bodyOf(part);
-    if (!body || !this.rolePermission.canHandle(part)) return false;
-    const listed = this.partsOf(body);
-    const from = listed.indexOf(part);
-    const to = from + by;
-    if (from < 0 || to < 0 || to >= listed.length) return false;
-    [listed[from], listed[to]] = [listed[to], listed[from]];
-    GameObject.batch(() => listed.forEach((one, at) => (one.partOrder = at + 1)));
-    return true;
-  }
-
-  /** How a piece is drawn on its body: laid over its picture, painted on it, and painted on its model's faces. */
-  lookOf(part: GameCharacter): PartLookWritten {
-    return { layer: part.partLayer, mask: part.partMask, faces: part.partFaces };
-  }
-
-  /**
-   * Puts back how a part was drawn, as {@link lookOf} read it before {@link attach} let go of it,
-   * while it is still in the room and a part of the body it was made a part of. Answers whether it was.
-   */
-  putBackLook(part: GameCharacter, body: GameCharacter, look: PartLookWritten): boolean {
-    if (!this.rolePermission.canHandle(part)) return false;
-    if (this.objectStore.get(part.identifier) !== part || this.bodyOf(part) !== body) return false;
-    GameObject.batch(() => {
-      part.partLayer = look.layer;
-      part.partMask = look.mask;
-      part.partFaces = look.faces;
-    });
-    return true;
-  }
-
-  /**
-   * Takes a part off its body, leaving it standing where the body stands. Answers whether it was a part
-   * this reader may handle (`RolePermissionService.canHandle`), which a part answers for as its body.
-   */
-  detach(part: GameCharacter): boolean {
-    if (!this.rolePermission.canHandle(part) || !this.bodyOf(part)) return false;
-    GameObject.batch(() => {
-      part.ridingOn = '';
-      part.rideSeat = '';
-    });
-    return true;
-  }
-
-  /**
-   * Has the parts of a body act in its turn, or each take a turn of their own. Answers whether it was a
-   * body this reader may handle (`RolePermissionService.canHandle`).
-   */
-  setPartTurns(body: GameCharacter, turns: PartTurns): boolean {
-    if (!this.rolePermission.canHandle(body) || this.bodyOf(body)) return false;
-    const written = writtenPartTurns(turns);
-    if (body.partTurns !== written) body.partTurns = written;
-    return true;
   }
 
   /** Whether anybody rides a piece, or holds on to it, so that it goes with others already. */

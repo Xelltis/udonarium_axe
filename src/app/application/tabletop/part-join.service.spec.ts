@@ -4,6 +4,7 @@ import { PiecePartsService } from '@axe/application/tabletop/piece-parts.service
 import { RideService } from '@axe/application/tabletop/ride.service';
 import { SnackbarService } from '@axe/application/ui/snackbar.service';
 import { ObjectStore } from '@axe/core/sync/object-store';
+import { lazyLoadsSettled } from '@axe/core/util/lazy-loads';
 import { GameCharacter } from '@axe/domain/character/game-character';
 import { PeerCursor } from '@axe/domain/peer/peer-cursor';
 import { PeerRole } from '@axe/domain/peer/peer-role';
@@ -71,11 +72,12 @@ describe('PartJoinService', () => {
   });
 
   describe('a piece put down on another', () => {
-    it('is offered to be made a part where that one has parts already, and is made one at the press', () => {
+    it('is offered to be made a part where that one has parts already, and is made one at the press', async () => {
       const [body, head, tail] = [pieceAt('竜', 5, 5), pieceAt('頭', 1, 1), pieceAt('尾', 5, 5)];
       join.join([head], body);
 
       ride.offerStoodOn(tail);
+      await lazyLoadsSettled();
       expect(snackbar.current()?.action).toBeDefined();
       expect(parts.partsOf(body)).toEqual([head]);
 
@@ -83,21 +85,23 @@ describe('PartJoinService', () => {
       expect(parts.partsOf(body)).toEqual([head, tail]);
     });
 
-    it('is offered nothing on a piece with no parts, nor beside one that has some', () => {
+    it('is offered nothing on a piece with no parts, nor beside one that has some', async () => {
       const [body, head] = [pieceAt('竜', 5, 5), pieceAt('頭', 1, 1)];
       ride.offerStoodOn(pieceAt('村人', 5, 5));
       join.join([head], body);
       ride.offerStoodOn(pieceAt('盗賊', 9, 9));
+      await lazyLoadsSettled();
 
       expect(snackbar.current()).toBeNull();
     });
 
-    it('is offered the seat rather than being a part, on a mount that has parts', () => {
+    it('is offered the seat rather than being a part, on a mount that has parts', async () => {
       const [mount, saddle, rider] = [pieceAt('竜', 5, 5), pieceAt('鞍', 1, 1), pieceAt('騎士', 5, 5)];
       mount.mountable = '1';
       join.join([saddle], mount);
 
       ride.offerStoodOn(rider);
+      await lazyLoadsSettled();
       snackbar.runAction();
 
       expect(ride.mountOf(rider)).toBe(mount);

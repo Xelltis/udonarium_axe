@@ -7,8 +7,6 @@ import { StartupLoadingService } from '@axe/application/ui/startup-loading.servi
 import { ObjectStore } from '@axe/core/sync/object-store';
 import { lazyLoadsSettled } from '@axe/core/util/lazy-loads';
 import { GameCharacter } from '@axe/domain/character/game-character';
-import { PeerCursor } from '@axe/domain/peer/peer-cursor';
-import { PeerRole } from '@axe/domain/peer/peer-role';
 import { GameTable } from '@axe/domain/tabletop/game-table';
 import { castPlaceRoom } from '@axe/testing/cast-place-room';
 import { TEST_PROVIDERS } from '@axe/testing/test-providers';
@@ -57,35 +55,6 @@ describe('PieceContextMenuService', () => {
     expect(open).toHaveBeenCalledOnce();
   });
 
-  it('makes the others chosen parts of the piece clicked, those that may be, wherever they stand', () => {
-    const open = vi.spyOn(contextMenu, 'open').mockReturnValue(undefined as never);
-    const table = new GameTable();
-    table.initialize();
-    PeerCursor.createMyCursor();
-    PeerCursor.myCursor.role = PeerRole.GameMaster;
-    const [body, head, arm, horse] = ['竜', '頭', '腕', '馬'].map(character);
-    character('騎士').ridingOn = horse.identifier;
-    horse.mountable = '1';
-    for (const piece of [head, body, arm, horse]) selection.addSelection(piece.identifier, piece.aliasName);
-
-    service.openForSelection(body, 50, position);
-    open.mock.lastCall![1].find((action) => action.name === '選んだ2体を竜の部位にする')!.action!();
-
-    expect(body.partsAlong()).toEqual([head, arm]);
-    expect(selection.selectionSize()).toBe(0);
-  });
-
-  it('says nothing of parts where none of the others chosen may be one', () => {
-    const open = vi.spyOn(contextMenu, 'open').mockReturnValue(undefined as never);
-    const [horse, rider] = ['馬', '騎士'].map(character);
-    [horse.mountable, rider.ridingOn] = ['1', horse.identifier];
-    for (const piece of [horse, rider]) selection.addSelection(piece.identifier, piece.aliasName);
-
-    service.openForSelection(horse, 50, position);
-
-    expect(open.mock.lastCall![1].some((action) => action.name.includes('部位にする'))).toBe(false);
-  });
-
   it('offers a group its way into the scene and back to a bench where the table has one', () => {
     const open = vi.spyOn(contextMenu, 'open').mockReturnValue(undefined as never);
     const room = castPlaceRoom();
@@ -114,7 +83,8 @@ describe('PieceContextMenuService', () => {
   });
 
   describe('the groups the bulk menu offers for the things selected', () => {
-    const groups: SelectionMenuGroups = { groupsFor: () => [{ name: '公開とオーナー', subActions: [] }] };
+    const groupsFor = vi.fn<SelectionMenuGroups['groupsFor']>(() => [{ name: '公開とオーナー', subActions: [] }]);
+    const groups: SelectionMenuGroups = { groupsFor };
     let fetchGroups: ReturnType<typeof vi.fn<() => Promise<SelectionMenuGroups>>>;
 
     function withGroups(): void {
@@ -152,6 +122,7 @@ describe('PieceContextMenuService', () => {
 
       expect(open).toHaveBeenCalledOnce();
       expect(namesOf(open)).toContain('公開とオーナー');
+      expect(groupsFor.mock.lastCall?.[1].name).toBe('斥候');
     });
 
     it('fetches the groups ahead once the loading screen has gone, so the first press opens the menu at once', async () => {

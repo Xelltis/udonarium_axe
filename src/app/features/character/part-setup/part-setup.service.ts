@@ -1,8 +1,10 @@
 import { inject, Injectable } from '@angular/core';
 import { RolePermissionService } from '@axe/application/permission/role-permission.service';
+import { PartJoinService } from '@axe/application/tabletop/part-join.service';
 import { PiecePartsService } from '@axe/application/tabletop/piece-parts.service';
 import { GameObject } from '@axe/core/sync/game-object';
-import type { GameCharacter } from '@axe/domain/character/game-character';
+import { ObjectStore } from '@axe/core/sync/object-store';
+import { GameCharacter } from '@axe/domain/character/game-character';
 import type { WrittenPart } from '@axe/domain/character/part-line';
 import { createPartPiece, giveLife, lifeElementOf, lifeNameFor } from '@axe/domain/character/part-sheet';
 import { PresetSound, SoundEffect } from '@axe/domain/media/sound-effect';
@@ -16,7 +18,9 @@ export type LifeFigure = 'now' | 'max';
 @Injectable({ providedIn: 'root' })
 export class PartSetupService {
   private readonly parts = inject(PiecePartsService);
+  private readonly partJoin = inject(PartJoinService);
   private readonly rolePermission = inject(RolePermissionService);
+  private readonly objectStore = inject(ObjectStore);
 
   /** Whether this reader may make new parts of a body: where it may have parts, and they may make a character. */
   mayMake(body: GameCharacter): boolean {
@@ -31,7 +35,7 @@ export class PartSetupService {
    */
   make(body: GameCharacter, written: readonly WrittenPart[]): GameCharacter[] {
     if (written.length < 1 || !this.mayMake(body)) return [];
-    const first = this.parts.nextPlaceIn(body);
+    const first = this.partJoin.nextPlaceIn(body);
     const life = lifeNameFor(body);
     const made: GameCharacter[] = [];
     GameObject.batch(() => {
@@ -57,6 +61,27 @@ export class PartSetupService {
     });
     SoundEffect.play(PresetSound.piecePut);
     return made;
+  }
+
+  /** The pieces on the table that could be made parts of a body (`PiecePartsService.mayJoin`), wherever they stand. */
+  joinersOf(body: GameCharacter): GameCharacter[] {
+    if (!this.parts.mayHaveParts(body)) return [];
+    return this.objectStore
+      .getObjects<GameCharacter>(GameCharacter)
+      .filter((piece) => this.parts.isOffered(piece) && this.parts.mayJoin(piece, body));
+  }
+
+  /** Lists a part one place up or down among the parts of its body. Answers whether it moved. */
+  movePlace(part: GameCharacter, by: -1 | 1): boolean {
+    const body = this.parts.bodyOf(part);
+    if (!body || !this.rolePermission.canHandle(part)) return false;
+    const listed = this.parts.partsOf(body);
+    const from = listed.indexOf(part);
+    const to = from + by;
+    if (from < 0 || to < 0 || to >= listed.length) return false;
+    [listed[from], listed[to]] = [listed[to], listed[from]];
+    GameObject.batch(() => listed.forEach((one, at) => (one.partOrder = at + 1)));
+    return true;
   }
 
   /**

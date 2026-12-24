@@ -1,6 +1,7 @@
 import { computed } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { ObjectChangeService } from '@axe/application/sync/object-change.service';
+import { PartJoinService } from '@axe/application/tabletop/part-join.service';
 import { PieceLinksService } from '@axe/application/tabletop/piece-links.service';
 import { PiecePartsService } from '@axe/application/tabletop/piece-parts.service';
 import { RideService } from '@axe/application/tabletop/ride.service';
@@ -18,6 +19,7 @@ const GRID = 50;
 
 describe('PiecePartsService', () => {
   let parts: PiecePartsService;
+  let join: PartJoinService;
   let links: PieceLinksService;
 
   beforeEach(() => {
@@ -30,6 +32,7 @@ describe('PiecePartsService', () => {
     PeerCursor.createMyCursor();
     PeerCursor.myCursor.role = PeerRole.Player;
     parts = TestBed.inject(PiecePartsService);
+    join = TestBed.inject(PartJoinService);
     links = TestBed.inject(PieceLinksService);
   });
 
@@ -49,7 +52,7 @@ describe('PiecePartsService', () => {
     const golem = pieceAt('ゴーレム', 12, 12, 3);
     const head = pieceAt('頭', 5, 5);
     const arm = pieceAt('腕', 13, 13);
-    parts.attach(head, dragon);
+    join.attach(head, dragon);
     await Promise.resolve();
     const read = vi.spyOn(ObjectStore.instance, 'getObjects');
 
@@ -57,7 +60,7 @@ describe('PiecePartsService', () => {
     expect(parts.partsOfFollowed(golem)).toEqual([]);
     expect(read).toHaveBeenCalledTimes(1);
 
-    parts.attach(arm, golem);
+    join.attach(arm, golem);
     await Promise.resolve();
     expect(parts.partsOfFollowed(golem)).toEqual([arm]);
   });
@@ -65,7 +68,7 @@ describe('PiecePartsService', () => {
   it('tells those following the parts of the bodies of nothing where no body’s parts changed', async () => {
     const dragon = pieceAt('ドラゴン', 4, 4, 3);
     const head = pieceAt('頭', 5, 5);
-    parts.attach(head, dragon);
+    join.attach(head, dragon);
     await Promise.resolve();
     let reads = 0;
     const followed = computed(() => {
@@ -99,7 +102,7 @@ describe('PiecePartsService', () => {
     expect(parts.bodiesFor(head)).toEqual([dragon]);
     expect(parts.bodiesFor(knight)).toEqual([]);
 
-    expect(parts.attach(head, dragon)).toBe(true);
+    expect(join.attach(head, dragon)).toBe(true);
     expect(parts.bodyOf(head)).toBe(dragon);
     expect(parts.partsOf(dragon)).toEqual([head]);
     expect(head.rideSeat).toBe('part');
@@ -119,24 +122,21 @@ describe('PiecePartsService', () => {
     rider.ridingOn = horse.identifier;
 
     expect(parts.bodiesFor(far)).toEqual([]);
-    expect(parts.joinersOf(body)).toEqual([far]);
-    expect(parts.attach(far, body)).toBe(true);
+    expect(join.attach(far, body)).toBe(true);
     expect([far.location.x, far.location.y]).toEqual([body.location.x, body.location.y]);
-    expect(parts.attach(rider, body)).toBe(false);
-    expect(parts.joinersOf(far)).toEqual([]);
+    expect(join.attach(rider, body)).toBe(false);
+    expect(parts.mayHaveParts(far)).toBe(false);
   });
 
-  it('lists the parts in the order they joined, and in another once one is moved among them', async () => {
+  it('lists the parts in the order they joined, and in the order they are given once they are given another', async () => {
     const [body, tail, head, arm] = ['竜', '尾', '頭', '腕'].map((name, at) => pieceAt(name, at, at));
-    for (const part of [head, arm, tail]) parts.attach(part, body);
+    for (const part of [head, arm, tail]) join.attach(part, body);
     const named = (listed: readonly GameCharacter[]) => listed.map((one) => one.name).join('');
     const names = () => [parts.partsOf(body), parts.partsOfFollowed(body), body.partsAlong()].map(named);
     await vi.waitFor(() => expect(names()).toEqual(['頭腕尾', '頭腕尾', '頭腕尾']));
 
-    expect(parts.movePlace(tail, -1)).toBe(true);
+    [head.partOrder, tail.partOrder, arm.partOrder] = [1, 2, 3];
     await vi.waitFor(() => expect(names()).toEqual(['頭尾腕', '頭尾腕', '頭尾腕']));
-    expect(parts.movePlace(head, -1)).toBe(false);
-    expect(parts.movePlace(arm, 1)).toBe(false);
   });
 
   it('offers no body kept from the reader’s sight, nor one whose name is kept from them, to a player', () => {
@@ -150,7 +150,7 @@ describe('PiecePartsService', () => {
     PeerCursor.myCursor.role = PeerRole.Player;
 
     expect(parts.bodiesFor(head)).toEqual([]);
-    expect(parts.attach(head, lurking)).toBe(false);
+    expect(join.attach(head, lurking)).toBe(false);
     expect(parts.bodiesFor(tail)).toEqual([]);
 
     PeerCursor.myCursor.role = PeerRole.GameMaster;
@@ -165,7 +165,7 @@ describe('PiecePartsService', () => {
     head.partMask = 'mask-of-another-body';
     head.partFaces = '0:120-300';
 
-    expect(parts.attach(head, dragon)).toBe(true);
+    expect(join.attach(head, dragon)).toBe(true);
 
     expect([head.partLayer, head.partMask, head.partFaces]).toEqual(['', '', '']);
   });
@@ -176,23 +176,23 @@ describe('PiecePartsService', () => {
     head.partLayer = '{"x":0.5,"y":0.2,"width":0.3,"order":1}';
     head.partMask = '10:5.3';
     head.partFaces = '0:120-300';
-    const was = parts.lookOf(head);
-    parts.attach(head, dragon);
+    const was = join.lookOf(head);
+    join.attach(head, dragon);
 
-    expect(parts.putBackLook(head, dragon, was)).toBe(true);
-    expect(parts.lookOf(head)).toEqual(was);
+    expect(join.putBackLook(head, dragon, was)).toBe(true);
+    expect(join.lookOf(head)).toEqual(was);
 
-    parts.detach(head);
-    parts.attach(head, dragon);
-    parts.detach(head);
-    expect(parts.putBackLook(head, dragon, was)).toBe(false);
-    expect(parts.lookOf(head)).toEqual({ layer: '', mask: '', faces: '' });
+    join.detach(head);
+    join.attach(head, dragon);
+    join.detach(head);
+    expect(join.putBackLook(head, dragon, was)).toBe(false);
+    expect(join.lookOf(head)).toEqual({ layer: '', mask: '', faces: '' });
   });
 
   it('stands a part brought back to the table on its own on its body’s middle, wherever the body went since', () => {
     const dragon = pieceAt('ドラゴン', 4, 4, 3);
     const head = pieceAt('頭', 5, 5);
-    parts.attach(head, dragon);
+    join.attach(head, dragon);
     head.setLocation('common');
     dragon.location.x = 10 * GRID;
     dragon.location.y = 2 * GRID;
@@ -205,7 +205,7 @@ describe('PiecePartsService', () => {
   it('moves the parts wherever the body goes, and takes them off where it stands', () => {
     const dragon = pieceAt('ドラゴン', 4, 4, 3);
     const head = pieceAt('頭', 5, 5);
-    parts.attach(head, dragon);
+    join.attach(head, dragon);
 
     dragon.location.x = 10 * GRID;
     dragon.location.y = 10 * GRID;
@@ -216,7 +216,7 @@ describe('PiecePartsService', () => {
     expect(head.location.x).toBe(11 * GRID);
     expect(head.location.y).toBe(11 * GRID);
 
-    expect(parts.detach(head)).toBe(true);
+    expect(join.detach(head)).toBe(true);
     expect(parts.bodyOf(head)).toBeNull();
     expect(head.rideSeat).toBe('');
     expect(head.location.x).toBe(11 * GRID);
@@ -226,7 +226,7 @@ describe('PiecePartsService', () => {
     const dragon = pieceAt('ドラゴン', 4, 4, 3);
     const head = pieceAt('頭', 5, 5);
     const eye = pieceAt('目', 5, 5);
-    parts.attach(head, dragon);
+    join.attach(head, dragon);
     eye.ridingOn = head.identifier;
     eye.rideSeat = 'part';
     dragon.ridingOn = head.identifier;
@@ -251,7 +251,7 @@ describe('PiecePartsService', () => {
     dragon.rideSeat = 'part';
 
     expect(parts.bodiesFor(arm)).toEqual([]);
-    expect(parts.attach(arm, dragon)).toBe(false);
+    expect(join.attach(arm, dragon)).toBe(false);
   });
 
   it.each([
@@ -273,7 +273,7 @@ describe('PiecePartsService', () => {
       dragon.rideSeat = 'part';
 
       expect(parts.bodiesFor(head)).toContain(dragon);
-      expect(parts.attach(head, dragon)).toBe(true);
+      expect(join.attach(head, dragon)).toBe(true);
       expect(parts.bodyOf(head)).toBe(dragon);
       expect(parts.partsOf(dragon)).toEqual([head]);
       expect([dragon.ridingOn, dragon.rideSeat]).toEqual(['', '']);
@@ -292,14 +292,14 @@ describe('PiecePartsService', () => {
 
     PeerCursor.myCursor.role = PeerRole.Guest;
     expect(parts.bodiesFor(pieceAt('頭', 5, 5))).toEqual([]);
-    expect(parts.attach(pieceAt('尾', 5, 5), dragon)).toBe(false);
+    expect(join.attach(pieceAt('尾', 5, 5), dragon)).toBe(false);
   });
 
   it('gets no part off with those riding the body, which is no mount of theirs', () => {
     const dragon = pieceAt('ドラゴン', 4, 4, 3);
     dragon.mountable = '1';
     const head = pieceAt('頭', 5, 5);
-    parts.attach(head, dragon);
+    join.attach(head, dragon);
     const ride = TestBed.inject(RideService);
 
     expect(ride.aboard(dragon)).toEqual([]);
@@ -310,7 +310,7 @@ describe('PiecePartsService', () => {
   it('takes the part’s turn in the body’s', () => {
     const dragon = pieceAt('ドラゴン', 4, 4, 3);
     const head = pieceAt('頭', 5, 5);
-    parts.attach(head, dragon);
+    join.attach(head, dragon);
 
     expect(TestBed.inject(TurnOrderService).companionsOf(dragon.identifier)).toContain(head);
   });
@@ -318,30 +318,30 @@ describe('PiecePartsService', () => {
   it('gives each part a turn of its own once its body has them take their own, for one who may handle it', () => {
     const dragon = pieceAt('ドラゴン', 4, 4, 3);
     const head = pieceAt('頭', 5, 5);
-    parts.attach(head, dragon);
+    join.attach(head, dragon);
     const turns = TestBed.inject(TurnOrderService);
 
-    expect(parts.setPartTurns(head, 'own')).toBe(false);
-    expect(parts.setPartTurns(dragon, 'own')).toBe(true);
+    expect(join.setPartTurns(head, 'own')).toBe(false);
+    expect(join.setPartTurns(dragon, 'own')).toBe(true);
 
     expect(dragon.partTurns).toBe('own');
     expect(turns.orderedCharacters()).toEqual([dragon, head]);
     expect(turns.companionsOf(dragon.identifier)).toEqual([]);
 
-    parts.setPartTurns(dragon, 'together');
+    join.setPartTurns(dragon, 'together');
     expect(dragon.partTurns).toBe('');
     expect(turns.orderedCharacters()).toEqual([dragon]);
 
     PeerCursor.myCursor.role = PeerRole.Guest;
-    expect(parts.setPartTurns(dragon, 'own')).toBe(false);
+    expect(join.setPartTurns(dragon, 'own')).toBe(false);
     expect(dragon.partTurns).toBe('');
   });
 
   it('has the parts act in their body’s turn while one who may take turns runs a version that knows nothing of it', () => {
     const dragon = pieceAt('ドラゴン', 4, 4, 3);
     const head = pieceAt('頭', 5, 5);
-    parts.attach(head, dragon);
-    parts.setPartTurns(dragon, 'own');
+    join.attach(head, dragon);
+    join.setPartTurns(dragon, 'own');
     const older = new PeerCursor('cursor-older');
     Object.assign(older, { peerId: 'older', role: PeerRole.Player, partTurnProtocol: '' });
     older.initialize();
@@ -363,7 +363,7 @@ describe('PiecePartsService', () => {
   it('is bound to its body as one riding is to its mount, for the zones and every move', () => {
     const dragon = pieceAt('ドラゴン', 4, 4, 3);
     const head = pieceAt('頭', 5, 5);
-    parts.attach(head, dragon);
+    join.attach(head, dragon);
 
     expect(links.bondOf(head)).toEqual({ id: head.identifier, grabbedBy: '', ridingOn: dragon.identifier });
   });

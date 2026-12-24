@@ -42,11 +42,6 @@ export interface MultiSelectionContextDeps {
    * them (see `SelectionMenuGroups`). Left out where they are not offered.
    */
   readonly groups?: (objects: readonly TabletopObject[]) => ContextMenuAction[];
-  /**
-   * Makes the others chosen parts of the piece the menu was opened on: how many of them may become one,
-   * the name of that piece, and doing it. Left out where none may.
-   */
-  readonly parts?: { readonly count: number; readonly body: string; readonly join: () => void };
 }
 
 /**
@@ -77,7 +72,6 @@ export function buildMultiSelectionContextMenu(
   const pictureEffects = deps.pictureEffects ? buildPictureEffectMenu(characters, deps.pictureEffects, t) : [];
   const castMoves = deps.cast ? buildCastMenu(characters, deps.cast, t) : [];
   const groups = deps.groups?.(objects) ?? [];
-  const parts = deps.parts;
   const stowed = movable.filter((o): o is GameCharacter => o instanceof GameCharacter);
   const stowIn = (location: string) => () => {
     for (const piece of stowed) piece.setLocation(location);
@@ -163,18 +157,6 @@ export function buildMultiSelectionContextMenu(
         ]
       : []),
     ...(rollDice && dice.length > 0 ? [ContextMenuSeparator] : []),
-    ...(parts
-      ? [
-          {
-            name: t('feature.ride.part.joinChosen', { count: parts.count, body: parts.body }),
-            action: () => {
-              parts.join();
-              selectionSignalService.clearSelection();
-            },
-          },
-          ContextMenuSeparator,
-        ]
-      : []),
     ...(castMoves.length > 0 ? [...castMoves, ContextMenuSeparator] : []),
     ...(pictureEffects.length > 0 ? [...pictureEffects, ContextMenuSeparator] : []),
     ...(groups.length > 0 ? [...groups, ContextMenuSeparator] : []),
@@ -206,8 +188,6 @@ export interface TryBuildMultiSelectionContextMenuOptions {
   readonly pictureEffects?: PictureEffectChanger;
   readonly cast?: CastMover;
   readonly groups?: (objects: readonly TabletopObject[]) => ContextMenuAction[];
-  /** What making the others chosen parts of the piece clicked takes; see {@link MultiSelectionContextDeps.parts}. */
-  readonly partsOf?: (body: TabletopObject, others: readonly TabletopObject[]) => MultiSelectionContextDeps['parts'];
 }
 
 /**
@@ -234,7 +214,6 @@ export function tryBuildMultiSelectionContextMenu(
     pictureEffects,
     cast,
     groups,
-    partsOf,
   } = options;
   if (selectionSignalService.selectionSize() <= 1) return null;
   const selected = selectionSignalService.selectedObjects();
@@ -257,9 +236,5 @@ export function tryBuildMultiSelectionContextMenu(
     pictureEffects,
     cast,
     groups,
-    parts: partsOf?.(
-      self,
-      objects.filter((one) => one !== self)
-    ),
   });
 }
