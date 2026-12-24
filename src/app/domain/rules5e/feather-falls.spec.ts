@@ -131,7 +131,7 @@ describe('a spell cast as others begin to fall', () => {
       }
     };
     const { asked } = run([]) as AskedNow;
-    expect(asked).toMatchObject({ who: 'me', about: { is: 'damage', who: 'pal', name: 'falling', total: 4 } });
+    expect(asked).toMatchObject({ who: 'me', about: { is: 'plunges', who: 'pal', total: 4 } });
     const [option] = asked.options;
     expect(option).toMatchObject({ name: 'feather-fall', slot: 1, reaction: true });
     const settled = (pick: string) => run([{ key: asked.key, pick }]);

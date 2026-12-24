@@ -71,6 +71,22 @@ describe('a druid in the shape of a beast', () => {
     }
   });
 
+  it('uses the goods of the party in a shape that has its own things about it, and in no other', () => {
+    for (const edition of RULES_EDITIONS) {
+      const of = (into?: string, gear?: 'merged') => {
+        const at = into ? shaped(edition, into, KNOWS_AN_APE) : druid(edition);
+        if (gear) at.me.form = { ...at.me.form!, gear };
+        at.battle.goods = { antitoxin: 1 };
+        return (['action', 'bonus'] as const).some((as) =>
+          usesOf(at.battle, at.me, as).some(
+            (use) => use.action.gear === 'antitoxin' && !isBarred(at.battle, at.me, use)
+          )
+        );
+      };
+      expect([of(), of('ape'), of('ape', 'merged'), of('wolf')], edition).toEqual([true, true, false, false]);
+    }
+  });
+
   it('may be a swarm of beasts where it knows the form of one, and nobody turned by a spell is', () => {
     const { battle, me } = druid(NEWER);
     const ids = (only?: readonly string[]) =>

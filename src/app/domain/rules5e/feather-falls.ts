@@ -56,7 +56,7 @@ export function catchFalling(battle: Battle, falling: readonly Falling[], draw: 
     const [{ one: first, dice }] = those;
     const options = uses.map((use): AskOption => optionOfCast(use, caster));
     const total = Math.round(dice * averageOf('1d6'));
-    const about = { is: 'damage', who: first.id, at: first.id, name: 'falling', total } as const;
+    const about = { is: 'plunges', who: first.id, total } as const;
     const pick = decide(battle, caster, about, options, () => (isWorthCatching(those) ? options[0].id : PASS));
     const use = uses.find((one) => optionOfCast(one, caster).id === pick);
     if (!use) continue;

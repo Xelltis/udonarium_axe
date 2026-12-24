@@ -1042,7 +1042,7 @@ function waysOfPlain(battle: Battle, fighter: Fighter, plain: PlainAction): read
   if (plain === 'influence') return urgingsOf(battle, fighter);
   if (plain === 'disarm') return waysToHand(battle, fighter);
   if (plain === 'burst') return waysToBurst(battle, fighter);
-  return plain === 'study' && mayPoreOver(battle, fighter) ? [undefined, 'arcana'] : [undefined];
+  return plain === 'study' && mayPoreOver(battle, fighter) ? ['investigation', 'arcana'] : [undefined];
 }
 
 /** Whether no hand casts a spell as things stand; what only words tell of it does with no fight on. */

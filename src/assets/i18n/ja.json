@@ -12503,7 +12503,8 @@
           "leave-the-stone": "石の中から出る",
           "crush-the-sapphire": "宝石を砕いて呼び戻す",
           "say-it-came": "その時が来たと告げる",
-          "go-against-it": "命令に背く"
+          "go-against-it": "命令に背く",
+          "acts-first": "イニシアチブ"
         },
         "ethereal": "エーテル界",
         "inGround": "地中",
@@ -13210,7 +13211,8 @@
           "leather": "革鎧",
           "blade": "刃の契約"
         },
-        "ofCalling": "{{what}}（{{calling}}）"
+        "ofCalling": "{{what}}（{{calling}}）",
+        "aloneDrawn": "おまかせ"
       },
       "barred": {
         "master": "GMのいる部屋では、始めるのも終えるのもGMです。",
@@ -15030,7 +15032,10 @@
         "harms": "{{what}}：どの種別のダメージにするか選べます",
         "makes": "{{what}}：何を作るか、直すか選べます",
         "legends": "{{who}}の伝説的アクション（あと{{left}}回）：どれを使うか選べます",
-        "takes": "{{count}}回分"
+        "takes": "{{count}}回分",
+        "plunges": "{{who}}が落ちていきます。このままだと平均{{total}}ダメージを受けます",
+        "damageOwn": "{{who}}は{{what}}で{{total}}ダメージを受けます",
+        "actsFirst": "{{who}}のイニシアチブ"
       },
       "notItsTurn": "戦闘中は、そのコマの手番に動かせます",
       "tooFar": "この手番の残りでは、そこまで歩けません",

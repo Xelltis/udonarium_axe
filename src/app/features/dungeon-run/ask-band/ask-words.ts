@@ -1,6 +1,7 @@
 import type { RulesWords } from '@axe/application/adventure/rules-words';
 import type { TranslateFn } from '@axe/application/i18n/translate.token';
 import type { AskAbout, AskOption, AskSort } from '@axe/domain/rules5e/asking';
+import { ACTS_FIRST } from '@axe/domain/rules5e/initiative';
 import type { AskPlace } from '@axe/features/dungeon-run/ask-band/ask-places';
 
 const GROUP = 'feature.dungeonRun.ask';
@@ -95,7 +96,7 @@ export function askSaid(about: AskAbout, words: RulesWords, nameOf: NameOf, t: T
     rolled: rolled.trim(),
     end: isTest && made !== undefined ? t(`${ROLL_GROUP}.end.${end}`) : '',
     made: made === true,
-    isUntold: isTest && made === undefined,
+    isUntold: isTest && made === undefined && name !== ACTS_FIRST,
     pass: t(`${GROUP}.${PASSES[is] ?? 'pass'}`, params),
   };
 }
@@ -155,9 +156,11 @@ export function optionSaid(option: AskOption, words: RulesWords, nameOf: NameOf,
 }
 
 /** The words an ask is put in: some go another way without a target, a name or a level to say. */
-function keyOf({ is, at, name, level, left }: AskAbout): string {
+function keyOf({ is, who, at, name, level, left }: AskAbout): string {
   if (is === 'save' && !name) return 'saveAlone';
   if ((is === 'attack' || is === 'damage') && at === undefined) return `${is}Alone`;
+  if (is === 'damage' && at === who) return 'damageOwn';
+  if (name === ACTS_FIRST) return 'actsFirst';
   if (is === 'casts' && !level) return 'castsCantrip';
   if (is === 'regains' && left === undefined) return 'regainsUses';
   if (is === 'order' && at !== undefined) return 'orderAsked';

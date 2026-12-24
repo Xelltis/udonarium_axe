@@ -391,6 +391,16 @@ describe('AskBandComponent', () => {
     expect(words(found('ask-band-what'))).toBe('aの長剣でGに9ダメージ');
   });
 
+  it('tells of a roll for who acts first as that, which nothing is to be told to come off', async () => {
+    const first = { is: 'check', ability: 'dex', name: 'acts-first', at: undefined, made: undefined } as const;
+    await ask({ ...first, faces: [14, 11], total: 18 });
+    expect(words(found('ask-band-what'))).toBe('aのイニシアチブ');
+    expect(words(found('ask-band-rolled'))).toContain('18');
+    expect(found('ask-band-untold')).toBeNull();
+    await ask({ ...first, name: undefined, faces: [14, 11], total: 18 });
+    expect(found('ask-band-untold')).not.toBeNull();
+  });
+
   it('says of what goes on a roll before the die is thrown that it has it rolled with advantage', async () => {
     const eased = { id: 'Inspiration', name: 'Inspiration', eases: true } as const;
     await ask({ made: undefined, faces: undefined, total: undefined }, [eased]);

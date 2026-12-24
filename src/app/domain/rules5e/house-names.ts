@@ -19,6 +19,7 @@ export const HOUSE_NAMES = [
   'holy-spring',
   'old-shrine',
   'falling',
+  'acts-first',
   'landing',
   'break-surface',
   'crowding',

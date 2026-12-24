@@ -12503,7 +12503,8 @@
           "leave-the-stone": "Step out of the stone",
           "crush-the-sapphire": "Crush the gem to call it back",
           "say-it-came": "Say that it has come to pass",
-          "go-against-it": "Go against the command"
+          "go-against-it": "Go against the command",
+          "acts-first": "initiative"
         },
         "ethereal": "Ethereal Plane",
         "inGround": "Underground",
@@ -13210,7 +13211,8 @@
           "leather": "Leather Armor",
           "blade": "Pact of the Blade"
         },
-        "ofCalling": "{{what}} ({{calling}})"
+        "ofCalling": "{{what}} ({{calling}})",
+        "aloneDrawn": "left to chance"
       },
       "barred": {
         "master": "In a room with a game master, it is the game master who begins and ends an adventure.",
@@ -15030,7 +15032,10 @@
         "harms": "{{what}}: choose the kind of damage",
         "makes": "{{what}}: choose what is made or mended",
         "legends": "{{who}} may take a legendary action ({{left}} left)",
-        "takes": "costs {{count}}"
+        "takes": "costs {{count}}",
+        "plunges": "{{who}} is falling, to take {{total}} damage on average",
+        "damageOwn": "{{who}} is to take {{total}} damage from {{what}}",
+        "actsFirst": "{{who}} rolls for initiative"
       },
       "notItsTurn": "In a fight a piece moves in its own turn",
       "tooFar": "It cannot walk that far in what is left of its turn",

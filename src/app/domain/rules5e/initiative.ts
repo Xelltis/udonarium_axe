@@ -4,10 +4,14 @@ import type { Battle, Beat, Fighter, RolledAgain } from '@axe/domain/rules5e/bat
 import { canAct, homeOf } from '@axe/domain/rules5e/battle';
 import { boonsAbout, hasCondition, LOSES_TURN, scoreShiftOf, traitOf } from '@axe/domain/rules5e/conditions';
 import { HIDES_AT } from '@axe/domain/rules5e/hiding';
+import type { HouseName } from '@axe/domain/rules5e/house-names';
 import { renewAtInitiative } from '@axe/domain/rules5e/initiative-renewal';
 import { leaderOf } from '@axe/domain/rules5e/mounted';
 import type { Draw, RollMode } from '@axe/domain/rules5e/rules-dice';
 import { rightAfter } from '@axe/domain/rules5e/summons';
+
+/** What a roll for who acts first goes by as somebody is asked about it: a check no number is set for. */
+export const ACTS_FIRST: HouseName = 'acts-first';
 
 /** What somebody rolled for who acts first. */
 export interface InitiativeRoll {
@@ -52,7 +56,8 @@ export function rollInitiative(
     const isReady = traitOf(first, 'quickToAct') !== undefined || boonsAbout(battle, first).some((one) => one.readier);
     const better = (isReady ? 1 : 0) + (newer && isUnseen ? 1 : 0);
     const worse = newer ? (isCaught ? 1 : 0) + (canAct(first) ? 0 : 1) : 0;
-    const roll = rollCheck(battle, first, { ability: 'dex', plus: initiativeBonusOf(first), better, worse }, draw);
+    const asked = { ability: 'dex', name: ACTS_FIRST, plus: initiativeBonusOf(first), better, worse } as const;
+    const roll = rollCheck(battle, first, asked, draw);
     const came: Beat[] = [];
     for (const fighter of [first, ...rest]) {
       fighter.initiative = roll.total;

@@ -60,16 +60,17 @@ const blow =
 const isHit = (beats: readonly Beat[]) => beats.some((beat) => beat.is === 'attack' && beat.hit);
 const hurtBy = (beats: readonly Beat[]) => beats.reduce((sum, beat) => sum + (beat.is === 'hurt' ? beat.amount : 0), 0);
 
-describe('the inspiration of a bard', () => {
-  const inspired = (edition: RulesEdition) =>
-    fight(dummy(), edition, {}, (battle) => {
-      const bard = made('bard', 1, edition, '');
-      const giver = battleOf([['bard', bard, 5, 6]], { edition }).fighters[0];
-      battle.fighters.push(giver);
-      battle.turn = 'bard';
-      doByHand(battle, giver, { key: 'bonus/deed/Bardic Inspiration', targets: ['me'] }, rolls());
-    });
+/** A fight in which a bard has inspired `me`. */
+const inspired = (edition: RulesEdition) =>
+  fight(dummy(), edition, {}, (battle) => {
+    const bard = made('bard', 1, edition, '');
+    const giver = battleOf([['bard', bard, 5, 6]], { edition }).fighters[0];
+    battle.fighters.push(giver);
+    battle.turn = 'bard';
+    doByHand(battle, giver, { key: 'bonus/deed/Bardic Inspiration', targets: ['me'] }, rolls());
+  });
 
+describe('the inspiration of a bard', () => {
   it('is added to a test that failed by the newer rules, and before anybody is told by the older', () => {
     const newer = askedThrough(inspired(NEWER), check(12), rolls([9, 20], [4, 6]), ['Bardic Inspiration']);
     expect(newer.asked[0]).toMatchObject({
@@ -236,6 +237,48 @@ it('has a champion of the older rules hold its shield before one beside it, for 
   expect(fighterIn(guarded.battle, 'me').reacted).toBe(true);
   expect(isHit(askedThrough(make, blow('foe', 'friend'), rolls([19, 20], [3, 20])).done)).toBe(true);
   expect(askedThrough(make, blow('foe', 'me'), rolls([2, 20])).asked).toEqual([]);
+});
+
+describe('the roll for who acts first, which no number is set for', () => {
+  /** What the two came to, `me` before the foe, with what `me` was asked in between. */
+  const acts = (make: () => Battle, picks: readonly string[], ...dice: Die[]) => {
+    const both = (battle: Battle, draw: Draw) =>
+      rollInitiative(battle, [fighterIn(battle, 'me'), fighterIn(battle, 'foe')], [], draw).map(({ total }) => total);
+    const { asked, done, battle } = askedThrough(make, both, rolls(...dice), picks);
+    return { battle, done, asked: asked.map(({ about, options }) => [about, options.map(({ id }) => id)]) };
+  };
+
+  it('has the die of a bard added to it by the older rules, and by the newer not, as it cannot fail', () => {
+    const NAME = 'Bardic Inspiration';
+    const older = acts(inspired(OLDER), [NAME], [9, 20], [4, 6], [15, 20]);
+    expect(older).toMatchObject({ asked: [[{ who: 'me', total: 9 }, [NAME]]], done: [13, 15] });
+    expect(acts(inspired(NEWER), [NAME], [9, 20], [15, 20])).toMatchObject({ asked: [], done: [9, 15] });
+  });
+
+  it('has that of a foe cut into by the older rules, and by nobody caught off its guard, who has no reaction yet', () => {
+    const NAME = 'Cutting Words';
+    const words = (caught: boolean) => {
+      const make = fight(made('bard', 3, OLDER, NAME), OLDER, {}, (battle) => {
+        if (caught) fighterIn(battle, 'me').reacted = true;
+      });
+      return acts(make, [NAME], [9, 20], [15, 20], [4, 6]);
+    };
+    expect(words(false)).toMatchObject({ asked: [[{ who: 'foe', total: 15 }, [NAME]]], done: [12, 11] });
+    expect(words(true).asked).toEqual([]);
+  });
+
+  it('is rolled again for Heroic Inspiration, by the newer rules', () => {
+    const NAME = 'Heroic Inspiration';
+    const { asked, done, battle } = acts(
+      fight(made('fighter', 1, NEWER, NAME), NEWER),
+      [NAME],
+      [2, 20],
+      [18, 20],
+      [12, 20]
+    );
+    expect(asked).toMatchObject([[{ who: 'me', faces: [2] }, [NAME]]]);
+    expect([done, fighterIn(battle, 'me').used]).toEqual([[21, 12], { [NAME]: 1 }]);
+  });
 });
 
 describe('what comes back to an adventurer in a fight', () => {

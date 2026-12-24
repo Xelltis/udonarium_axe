@@ -324,3 +324,34 @@ describe.each(EDITIONS)('somebody without so much of what they wear, by the %s r
     ]).toEqual([60, 300, 606, 6, 0]);
   });
 });
+
+describe('casting in a shape that keeps every feature', () => {
+  /** What takes words and gestures, words alone, and gestures alone. */
+  const CAST = ['fire-bolt', 'misty-step', 'hypnotic-pattern'];
+
+  const castIn = (edition: RulesEdition, form: string): boolean[] => {
+    const own = casterOf(Object.fromEntries(CAST.map((spell) => [spell, 9])), { cr: 17, hp: 60, size: 'medium' });
+    const battle = battleOf(
+      [
+        ['a', own, 5, 5],
+        ['foe', dummy(), 6, 5],
+      ],
+      { edition }
+    );
+    const a = fighterIn(battle, 'a');
+    shapeInto(
+      a,
+      rulesShelf(edition).monster(form),
+      { name: 'shapechange', by: 'a', mind: true, keeps: 'features' },
+      edition
+    );
+    return CAST.map((spell) => casts({ battle, a }, spell));
+  };
+
+  it.each(EDITIONS)('takes a voice for the words and hands for the gestures, by the rules of %s', (edition) => {
+    expect(castIn(edition, 'mage')).toEqual([true, true, true]);
+    expect(castIn(edition, 'couatl')).toEqual([false, true, false]);
+    expect(castIn(edition, 'ape')).toEqual([false, false, true]);
+    expect(castIn(edition, 'wolf')).toEqual([false, false, false]);
+  });
+});

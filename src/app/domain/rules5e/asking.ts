@@ -40,8 +40,9 @@ export const PASS = '-';
  * whom one `unseats`, striking at a mount that leaves its reach or at whoever is on that; whether one `bears` somebody
  * on its back; whether what one casts on itself alone goes to its `steed` as well; which
  * shield one `dons`; what one saved against it `deflects` back; what moves one it `braces` itself against; what of somebody's `engulfs` one; whether one
- * `swears` to bring down whom it shoots at; what of a card that `fates` one has it do; or which of its `legends` one
- * lives up to at the end of the turn of another.
+ * `swears` to bring down whom it shoots at; what of a card that `fates` one has it do; which of its `legends` one
+ * lives up to at the end of the turn of another; or whether one that `plunges` is caught, told of what the fall comes to
+ * on the average.
  */
 export const ASK_SORTS = [
   'attack',
@@ -142,6 +143,7 @@ export const ASK_SORTS = [
   'swears',
   'fates',
   'legends',
+  'plunges',
 ] as const;
 
 /** One of what an ask is about. */
