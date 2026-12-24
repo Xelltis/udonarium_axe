@@ -45,6 +45,18 @@ describe('buildPartContextMenu()', () => {
     expect(buildPartContextMenu({ body: null, bodies: [] }, { attach: vi.fn(), detach: vi.fn() }, t)).toEqual([]);
   });
 
+  it('leads with the panel the parts are set in, for a piece that may have parts and for a part of one alike', () => {
+    const setUp = vi.fn();
+    const callbacks = { attach: vi.fn(), detach: vi.fn(), setUp };
+    const alone = buildPartContextMenu({ body: null, bodies: [{ id: 'golem', name: 'ゴーレム' }] }, callbacks, t);
+    const part = buildPartContextMenu({ body: 'ドラゴン', bodies: [] }, callbacks, t);
+
+    expect(alone.map((entry) => entry.name)).toEqual(['部位…', 'ゴーレム の部位にする']);
+    expect(part.map((entry) => entry.name)).toEqual(['部位…', 'ドラゴン の部位から外す']);
+    alone[0].action!();
+    expect(setUp).toHaveBeenCalledOnce();
+  });
+
   it('offers to work on how the parts look, to a part and to a body with parts, for whoever may change the table', () => {
     const editLook = vi.fn();
     const callbacks = { attach: vi.fn(), detach: vi.fn(), editLook };

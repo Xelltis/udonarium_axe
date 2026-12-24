@@ -6,6 +6,7 @@ import { encodeI18nMessage } from '@axe/application/i18n/i18n-message';
 import { TRANSLATE_FN } from '@axe/application/i18n/translate.token';
 import { RolePermissionService } from '@axe/application/permission/role-permission.service';
 import { EngagementZoneService } from '@axe/application/tabletop/engagement-zone.service';
+import { PartJoinService } from '@axe/application/tabletop/part-join.service';
 import { PieceLinksService } from '@axe/application/tabletop/piece-links.service';
 import { RoomRulesService } from '@axe/application/tabletop/room-rules.service';
 import { TurnOrderService } from '@axe/application/turn/turn-order.service';
@@ -125,6 +126,7 @@ export class RideService {
   }
   private readonly zones = inject(EngagementZoneService);
   private readonly links = inject(PieceLinksService);
+  private readonly partJoin = inject(PartJoinService);
   private readonly chat = inject(ChatMessageService);
   private readonly macro = inject(CharacterMacroService);
   private readonly rolePermission = inject(RolePermissionService);
@@ -348,14 +350,23 @@ export class RideService {
   }
 
   /**
-   * Offers, at the foot of the screen, to get a piece on the mount it stands on, in the first seat it
-   * may take there; or says why it may take none. Nothing for a piece on no mount, one riding, or one
-   * this reader may not handle (`RolePermissionService.canHandle`).
+   * Offers, at the foot of the screen, what a piece put down may become where it stands: a rider of the
+   * mount it stands on ({@link offerRide}), or else a part of a body there that has parts already
+   * (`PartJoinService.offer`).
    */
-  offerRide(piece: GameCharacter): void {
-    if (!this.rolePermission.canHandle(piece) || this.mountOf(piece)) return;
+  offerStoodOn(piece: GameCharacter): void {
+    if (!this.offerRide(piece)) this.partJoin.offer(piece);
+  }
+
+  /**
+   * Offers, at the foot of the screen, to get a piece on the mount it stands on, in the first seat it
+   * may take there; or says why it may take none. Answers whether it did either: neither for a piece on
+   * no mount, one riding, or one this reader may not handle (`RolePermissionService.canHandle`).
+   */
+  offerRide(piece: GameCharacter): boolean {
+    if (!this.rolePermission.canHandle(piece) || this.mountOf(piece)) return false;
     const offers = this.offersFor(piece);
-    if (offers.length < 1) return;
+    if (offers.length < 1) return false;
     const refusal = this.changeRefusal(piece);
     for (const offer of refusal === null ? offers : []) {
       const free = offer.seats.find((one) => one.refusal === null) ?? offer.seats.find((one) => one.getsUp);
@@ -368,7 +379,7 @@ export class RideService {
           action: { label: this.t(label), run: () => this.mount(piece, mount, free.seat) },
         }
       );
-      return;
+      return true;
     }
     const why = refusal ?? offers[0].seats.find((one) => one.refusal !== null)?.refusal ?? null;
     if (why) {
@@ -377,6 +388,7 @@ export class RideService {
           this.t(`feature.ride.menu.refusal_${why}`)
       );
     }
+    return why !== null;
   }
 
   /**

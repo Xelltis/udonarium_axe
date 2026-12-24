@@ -31,7 +31,7 @@ import {
 import { knowsOfOutOfSight, waitsOutOfSight } from '@axe/domain/tabletop/board-switch/concealed-place';
 import { mySightSeat } from '@axe/domain/tabletop/board-switch/my-sight-seat';
 import { OwnedTabletopObject } from '@axe/domain/tabletop/owned-tabletop-object';
-import { isPartOf } from '@axe/domain/tabletop/ride/ride-rules';
+import { inPartOrder, isPartOf } from '@axe/domain/tabletop/ride/ride-rules';
 import { benchIdOf } from '@axe/domain/tabletop/table-surface';
 import { moveToBottommost, moveToTopmost } from '@axe/domain/tabletop/tabletop-object-util';
 import {
@@ -229,6 +229,8 @@ export class GameCharacter extends OwnedTabletopObject {
    * turn of its own, empty where they act in the body's.
    */
   @SyncVar() partTurns: string = '';
+  /** For a part, its place among the parts of its body as they are listed, the lowest first; 0 where nobody set one. */
+  @SyncVar() partOrder: number = 0;
   /**
    * For a part, where its own picture is laid over its body's, as `partLayerOf` reads it: empty for
    * none. The body is drawn with the picture of each of its parts laid over its own, but a lost one.
@@ -611,12 +613,17 @@ export class GameCharacter extends OwnedTabletopObject {
   partsAlong(): GameCharacter[] {
     if (this.isWrittenAsPart) return [];
     const here = this.location.name;
-    return ObjectStore.instance
-      .getObjects(GameCharacter)
-      .filter(
-        (piece) =>
-          piece !== this && piece.ridingOn === this.identifier && piece.isWrittenAsPart && piece.location.name === here
-      );
+    return inPartOrder(
+      ObjectStore.instance
+        .getObjects(GameCharacter)
+        .filter(
+          (piece) =>
+            piece !== this &&
+            piece.ridingOn === this.identifier &&
+            piece.isWrittenAsPart &&
+            piece.location.name === here
+        )
+    );
   }
 
   /**

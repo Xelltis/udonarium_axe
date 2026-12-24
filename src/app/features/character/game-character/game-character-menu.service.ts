@@ -25,7 +25,8 @@ import { ModelActsService } from '@axe/application/tabletop/model-acts.service';
 import { ModelNamesService } from '@axe/application/tabletop/model-names.service';
 import { MovePlannerService } from '@axe/application/tabletop/move-planner.service';
 import { MoveRangeService } from '@axe/application/tabletop/move-range.service';
-import { hasPartLook, PiecePartsService } from '@axe/application/tabletop/piece-parts.service';
+import { PartJoinService } from '@axe/application/tabletop/part-join.service';
+import { PiecePartsService } from '@axe/application/tabletop/piece-parts.service';
 import { PieceQuickAction } from '@axe/application/tabletop/piece-quick-actions.service';
 import { PieceTargetService } from '@axe/application/tabletop/piece-target.service';
 import { RangeShapeInvokeService } from '@axe/application/tabletop/range-shape-invoke.service';
@@ -88,6 +89,7 @@ import {
   buildZoneManageContextMenu,
 } from '@axe/features/character/game-character/zone-context-menu';
 import { GameCharacterBuffViewComponent } from '@axe/features/character/game-character-buff-view/game-character-buff-view.component';
+import { openPartLook, openPartSetup, type PartPanelOpener } from '@axe/features/character/part-setup/open-part-panels';
 import { PictureEffectPanelOpenerService } from '@axe/features/character/picture-effect-panel/picture-effect-panel-opener.service';
 import { ObjectPanelService } from '@axe/features/panels/object-panel.service';
 import { RoomPanelService } from '@axe/features/panels/room-panel.service';
@@ -141,6 +143,7 @@ export class GameCharacterMenuService {
   private readonly ride = inject(RideService);
   private readonly castPlaces = inject(CastPlaceService);
   private readonly parts = inject(PiecePartsService);
+  private readonly partJoin = inject(PartJoinService);
   private readonly turnOrder = inject(TurnOrderService);
   private readonly stealth = inject(StealthService);
   private readonly pictureEffects = inject(PictureEffectService);
@@ -503,12 +506,13 @@ export class GameCharacterMenuService {
     ];
   }
 
-  /** Taking a piece off the body it is a part of, or making it a part of one it stands on. */
+  /** The panel of a body's parts, taking a piece off the body it is a part of, or making it a part of one it stands on. */
   private partMenuOf(char: GameCharacter): ContextMenuAction[] {
     const body = this.parts.bodyOf(char);
     const hasParts = this.parts.partsOf(char).length > 0;
     const holder = body ?? (hasParts ? char : null);
     const setsTurns = holder !== null && this.rolePermission.canHandle(holder);
+    const setUp = body ?? char;
     return buildPartContextMenu(
       {
         body: body ? this.shownName(body) : null,
@@ -522,42 +526,15 @@ export class GameCharacterMenuService {
       {
         attach: (bodyId) => {
           const chosen = this.objectStore.get<GameCharacter>(bodyId);
-          if (chosen instanceof GameCharacter) this.attachPart(char, chosen);
+          if (chosen instanceof GameCharacter) this.partJoin.join([char], chosen);
         },
         detach: this.rolePermission.canEditTabletop() ? () => this.parts.detach(char) : undefined,
-        editLook: () => this.showPartLook(body ?? char, body ? char : null),
+        editLook: () => openPartLook(this.partPanelOpener(setUp), setUp, body ? char : null),
+        setUp: this.parts.mayHaveParts(setUp) ? () => openPartSetup(this.partPanelOpener(setUp), setUp) : undefined,
         setPartTurns: setsTurns ? (turns) => this.parts.setPartTurns(holder, turns) : undefined,
       },
       this.translateFn
     );
-  }
-
-  /**
-   * Makes a piece a part of a body, saying so where how it was drawn on a body before was let go of,
-   * with a press that puts that back while it is still a part of this body.
-   */
-  private attachPart(part: GameCharacter, body: GameCharacter): void {
-    const was = this.parts.lookOf(part);
-    if (!this.parts.attach(part, body) || !hasPartLook(was)) return;
-    const kinds = [
-      was.layer ? 'feature.ride.part.look.lookLayer' : '',
-      was.mask ? 'feature.ride.part.look.lookMask' : '',
-      was.faces ? 'feature.ride.part.look.lookFaces' : '',
-    ]
-      .filter((key) => key.length > 0)
-      .map((key) => this.translateFn(key));
-    const what =
-      kinds.length > 1
-        ? kinds.slice(0, -1).join(this.translateFn('feature.ride.part.look.lookJoin')) +
-          this.translateFn('feature.ride.part.look.lookJoinLast') +
-          kinds[kinds.length - 1]
-        : (kinds[0] ?? '');
-    this.snackbar.show(this.translateFn('feature.ride.part.look.letGo', { name: this.shownName(part), what }), {
-      action: {
-        label: this.translateFn('feature.ride.part.look.putBack'),
-        run: () => this.parts.putBackLook(part, body, was),
-      },
-    });
   }
 
   private zoneMenuOf(char: GameCharacter, model: ZoneMenuModel): ContextMenuAction[] {
@@ -779,24 +756,14 @@ export class GameCharacterMenuService {
     );
   }
 
-  /** Opens where the parts of a body are drawn on its picture worked on, the part given chosen. */
-  private showPartLook(body: GameCharacter, part: GameCharacter | null) {
-    const coordinate = this.pointerDeviceService.pointers[0];
-    this.panelService.openLazy(
-      () =>
-        import('@axe/features/character/part-look-editor/part-look-editor.component').then(
-          (m) => m.PartLookEditorComponent
-        ),
-      {
-        title: this.translateFn('feature.ride.part.look.title', { name: this.shownName(body) }),
-        ...sheetPanelBox(coordinate, 380, 560),
-        about: body,
-      },
-      (component) => {
-        component.bodyIdentifier.set(body.identifier);
-        if (part) component.partIdentifier.set(part.identifier);
-      }
-    );
+  /** What the panels about the parts of a body open with, from where the pointer is. */
+  private partPanelOpener(body: GameCharacter): PartPanelOpener {
+    return {
+      panels: this.panelService,
+      t: this.translateFn,
+      at: this.pointerDeviceService.pointers[0],
+      bodyName: this.shownName(body),
+    };
   }
 
   /** Opens the line of fire from this piece to every piece it aims at. */

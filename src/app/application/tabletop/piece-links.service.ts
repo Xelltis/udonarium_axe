@@ -5,7 +5,7 @@ import { ObjectStore } from '@axe/core/sync/object-store';
 import { GameCharacter } from '@axe/domain/character/game-character';
 import { BondedPiece, bondGroupOf, boundBelow, boundTo } from '@axe/domain/tabletop/move/piece-bonds';
 import { pieceCentreOffsetPx } from '@axe/domain/tabletop/move/piece-on-grid';
-import { isPartOf, partBodyOf, standsAsBody } from '@axe/domain/tabletop/ride/ride-rules';
+import { inPartOrder, isPartOf, partBodyOf, standsAsBody } from '@axe/domain/tabletop/ride/ride-rules';
 import { TableSelecter } from '@axe/domain/tabletop/table-selecter';
 import { benchIdOf, locationOnBench } from '@axe/domain/tabletop/tabletop-object';
 
@@ -76,9 +76,11 @@ export class PieceLinksService {
 
   /** The pieces on the table that are parts of this one, in the order they were made. */
   partsOf(body: GameCharacter): GameCharacter[] {
-    return this.objectStore
-      .getObjects<GameCharacter>(GameCharacter)
-      .filter((piece) => piece !== body && piece.isSetOut && this.bodyOf(piece) === body);
+    return inPartOrder(
+      this.objectStore
+        .getObjects<GameCharacter>(GameCharacter)
+        .filter((piece) => piece !== body && piece.isSetOut && this.bodyOf(piece) === body)
+    );
   }
 
   /**
@@ -93,7 +95,7 @@ export class PieceLinksService {
       const pieces = this.objectStore.getObjects<GameCharacter>(GameCharacter);
       for (const piece of pieces) this.objectChange.versionOf(piece.identifier)();
       const byBody = new Map<string, GameCharacter[]>();
-      for (const piece of pieces) {
+      for (const piece of inPartOrder(pieces)) {
         if (!piece.isSetOut) continue;
         const body = this.bodyOf(piece);
         if (!body || body === piece) continue;

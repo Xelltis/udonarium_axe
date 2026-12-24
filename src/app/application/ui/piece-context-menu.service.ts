@@ -8,6 +8,8 @@ import { PointerCoordinate } from '@axe/application/input/pointer-device.service
 import { RolePermissionService } from '@axe/application/permission/role-permission.service';
 import { CastPlaceService } from '@axe/application/tabletop/cast-place/cast-place.service';
 import { FloorPictureService } from '@axe/application/tabletop/floor-picture.service';
+import { PartJoinService } from '@axe/application/tabletop/part-join.service';
+import { PiecePartsService } from '@axe/application/tabletop/piece-parts.service';
 import { TabletopService } from '@axe/application/tabletop/tabletop.service';
 import { VisionService } from '@axe/application/tabletop/vision.service';
 import {
@@ -56,6 +58,8 @@ export class PieceContextMenuService {
   private readonly pictureEffects = inject(PictureEffectService);
   private readonly permissions = inject(RolePermissionService);
   private readonly castPlaces = inject(CastPlaceService);
+  private readonly parts = inject(PiecePartsService);
+  private readonly partJoin = inject(PartJoinService);
   private readonly fetchGroups = inject(SELECTION_MENU_GROUPS);
   private groups: SelectionMenuGroups | null = null;
   /** Whether the groups have come, or there are none to fetch. */
@@ -126,7 +130,22 @@ export class PieceContextMenuService {
       pictureEffects: PICTURE_EFFECTS_OFFERED ? this.pictureEffects : undefined,
       cast: this.castPlaces,
       groups: groups ? (objects) => groups.groupsFor(objects) : undefined,
+      partsOf: (body, others) => this.partsMenuOf(body, others),
     });
+  }
+
+  /** Making the others chosen parts of the piece clicked, those of them that may be; none where none may. */
+  private partsMenuOf(body: TabletopObject, others: readonly TabletopObject[]) {
+    if (!(body instanceof GameCharacter)) return undefined;
+    const joining = others.filter(
+      (one): one is GameCharacter => one instanceof GameCharacter && this.parts.mayJoin(one, body)
+    );
+    if (joining.length < 1) return undefined;
+    return {
+      count: joining.length,
+      body: this.names.shown(body),
+      join: () => void this.partJoin.join(joining, body),
+    };
   }
 
   /**

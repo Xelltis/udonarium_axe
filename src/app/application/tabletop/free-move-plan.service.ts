@@ -339,7 +339,7 @@ export class FreeMovePlanService {
         this.interrupts.settle(character, stopped, walked[walked.length - 1]);
       } else {
         this.zones.offerFight(character);
-        this.ride.offerRide(character);
+        this.ride.offerStoodOn(character);
       }
     });
     return true;

@@ -108,6 +108,37 @@ describe('PiecePartsService', () => {
     expect(parts.bodiesFor(dragon)).toEqual([]);
   });
 
+  it('makes a piece a part of a body from wherever it stands, on its middle, but no piece bound to another', () => {
+    const [body, far, rider, horse] = [
+      pieceAt('竜', 5, 5),
+      pieceAt('頭', 20, 20),
+      pieceAt('騎士', 9, 9),
+      pieceAt('馬', 9, 9),
+    ];
+    horse.mountable = '1';
+    rider.ridingOn = horse.identifier;
+
+    expect(parts.bodiesFor(far)).toEqual([]);
+    expect(parts.joinersOf(body)).toEqual([far]);
+    expect(parts.attach(far, body)).toBe(true);
+    expect([far.location.x, far.location.y]).toEqual([body.location.x, body.location.y]);
+    expect(parts.attach(rider, body)).toBe(false);
+    expect(parts.joinersOf(far)).toEqual([]);
+  });
+
+  it('lists the parts in the order they joined, and in another once one is moved among them', async () => {
+    const [body, tail, head, arm] = ['竜', '尾', '頭', '腕'].map((name, at) => pieceAt(name, at, at));
+    for (const part of [head, arm, tail]) parts.attach(part, body);
+    const named = (listed: readonly GameCharacter[]) => listed.map((one) => one.name).join('');
+    const names = () => [parts.partsOf(body), parts.partsOfFollowed(body), body.partsAlong()].map(named);
+    await vi.waitFor(() => expect(names()).toEqual(['頭腕尾', '頭腕尾', '頭腕尾']));
+
+    expect(parts.movePlace(tail, -1)).toBe(true);
+    await vi.waitFor(() => expect(names()).toEqual(['頭尾腕', '頭尾腕', '頭尾腕']));
+    expect(parts.movePlace(head, -1)).toBe(false);
+    expect(parts.movePlace(arm, 1)).toBe(false);
+  });
+
   it('offers no body kept from the reader’s sight, nor one whose name is kept from them, to a player', () => {
     const lurking = pieceAt('潜む魔物', 4, 4, 3);
     const nameless = pieceAt('名もなき魔物', 10, 10, 3);

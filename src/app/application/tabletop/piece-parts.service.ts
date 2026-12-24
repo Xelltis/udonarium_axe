@@ -54,36 +54,71 @@ export class PiecePartsService {
     return this.links.followedPartsOf(body);
   }
 
-  /**
-   * The pieces a piece could be made a part of: those on the table whose base its middle stands on,
-   * none of them written down as a part of one on the table (`PieceLinksService.standsAsBody`), and
-   * none where the piece rides, is ridden, has parts of its own, or holds on to another or is held. A piece kept from the reader's sight, or whose name is kept from
-   * them, is not offered, as the menu would name it.
-   * None for one who may not handle the piece (`RolePermissionService.canHandle`), and no body they may
-   * not handle, as the part comes to answer as its body.
-   */
+  /** The pieces a piece could be made a part of ({@link mayJoin}): those whose base its middle stands on. */
   bodiesFor(piece: GameCharacter): GameCharacter[] {
-    if (!this.rolePermission.canHandle(piece) || !piece.isVisibleOnTable || this.bodyOf(piece)) return [];
-    if (this.links.mountOf(piece) || this.partsOf(piece).length > 0 || this.isRidden(piece)) return [];
-    // One held on to, or holding on to another, goes where the hold takes it, not where a body goes.
-    if (this.links.holderOf(piece) || this.links.captivesOf(piece).length > 0) return [];
+    if (!this.isFreeToJoin(piece)) return [];
     return this.objectStore
       .getObjects<GameCharacter>(GameCharacter)
-      .filter((body) => body !== piece && body.isVisibleOnTable && this.links.standsAsBody(body))
-      .filter((body) => body.ridingOn !== piece.identifier && this.standsOn(piece, body))
-      .filter((body) => this.vision.isTokenVisible(body) && !this.names.isKept(body))
-      .filter((body) => this.rolePermission.canHandle(body));
+      .filter((body) => this.takesAsPart(body, piece) && this.standsOn(piece, body));
+  }
+
+  /** The pieces on the table that could be made parts of a body ({@link mayJoin}), wherever they stand. */
+  joinersOf(body: GameCharacter): GameCharacter[] {
+    if (!this.mayHaveParts(body)) return [];
+    return this.objectStore
+      .getObjects<GameCharacter>(GameCharacter)
+      .filter((piece) => this.isOffered(piece) && this.mayJoin(piece, body));
   }
 
   /**
-   * Makes a piece a part of one it may be made a part of, its middle put on the body's. Answers whether
-   * it was. How it was drawn on a body before, laid over its picture, painted on it or on its model's
+   * Whether a piece could be made a part of another: both on the table, the piece riding nothing,
+   * ridden by nobody, with no parts of its own, neither held on to nor holding on to another, and the
+   * other a body ({@link mayHaveParts}). Never for one who may not handle both
+   * (`RolePermissionService.canHandle`), as the part comes to answer as its body.
+   */
+  mayJoin(piece: GameCharacter, body: GameCharacter): boolean {
+    return this.isFreeToJoin(piece) && this.takesAsPart(body, piece);
+  }
+
+  /**
+   * Whether a piece may be given parts by this reader: one on the table they may handle, not written
+   * down as a part of one on the table (`PieceLinksService.standsAsBody`). A piece kept from their
+   * sight, or whose name is kept from them, is not, as what offers it would name it.
+   */
+  mayHaveParts(body: GameCharacter): boolean {
+    return (
+      body.isVisibleOnTable &&
+      this.links.standsAsBody(body) &&
+      this.isOffered(body) &&
+      this.rolePermission.canHandle(body)
+    );
+  }
+
+  private isFreeToJoin(piece: GameCharacter): boolean {
+    if (!this.rolePermission.canHandle(piece) || !piece.isVisibleOnTable || this.bodyOf(piece)) return false;
+    if (this.links.mountOf(piece) || this.partsOf(piece).length > 0 || this.isRidden(piece)) return false;
+    // One held on to, or holding on to another, goes where the hold takes it, not where a body goes.
+    return !this.links.holderOf(piece) && this.links.captivesOf(piece).length < 1;
+  }
+
+  private takesAsPart(body: GameCharacter, piece: GameCharacter): boolean {
+    return body !== piece && body.ridingOn !== piece.identifier && this.mayHaveParts(body);
+  }
+
+  private isOffered(piece: GameCharacter): boolean {
+    return this.vision.isTokenVisible(piece) && !this.names.isKept(piece);
+  }
+
+  /**
+   * Makes a piece a part of one it may be made a part of ({@link mayJoin}), its middle put on the
+   * body's, listed after the parts the body has. Answers whether it was. How it was drawn on a body before, laid over its picture, painted on it or on its model's
    * faces, is let go of: it was worked out on that body's picture and model, not this one's. A body
    * written down as a part of one off the table, or gone, is that no longer, as nothing is a part of a
    * part: it would leave its parts when that one came back to the table.
    */
   attach(part: GameCharacter, body: GameCharacter): boolean {
-    if (!this.bodiesFor(part).includes(body)) return false;
+    if (!this.mayJoin(part, body)) return false;
+    const place = this.nextPlaceIn(body);
     GameObject.batch(() => {
       if (isPartOf({ id: body.identifier, ridingOn: body.ridingOn, rideSeat: body.rideSeat })) {
         body.ridingOn = '';
@@ -92,12 +127,31 @@ export class PiecePartsService {
       }
       part.ridingOn = body.identifier;
       part.rideSeat = writtenSeat('part');
+      part.partOrder = place;
       part.partLayer = '';
       part.partMask = '';
       part.partFaces = '';
       this.links.standAt(part, body);
       part.update();
     });
+    return true;
+  }
+
+  /** The place a part joining a body is listed at: after every part it has. */
+  nextPlaceIn(body: GameCharacter): number {
+    return Math.max(0, ...this.partsOf(body).map((part) => Number(part.partOrder) || 0)) + 1;
+  }
+
+  /** Lists a part one place up or down among the parts of its body. Answers whether it moved. */
+  movePlace(part: GameCharacter, by: -1 | 1): boolean {
+    const body = this.bodyOf(part);
+    if (!body || !this.rolePermission.canHandle(part)) return false;
+    const listed = this.partsOf(body);
+    const from = listed.indexOf(part);
+    const to = from + by;
+    if (from < 0 || to < 0 || to >= listed.length) return false;
+    [listed[from], listed[to]] = [listed[to], listed[from]];
+    GameObject.batch(() => listed.forEach((one, at) => (one.partOrder = at + 1)));
     return true;
   }
 
