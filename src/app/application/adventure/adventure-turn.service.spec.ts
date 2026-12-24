@@ -1,6 +1,7 @@
 import { TestBed } from '@angular/core/testing';
 import { AdventureBoardService } from '@axe/application/adventure/adventure-board.service';
 import { AdventureFightService } from '@axe/application/adventure/adventure-fight.service';
+import { AdventureLookoutService } from '@axe/application/adventure/adventure-lookout.service';
 import { AdventureSeatService } from '@axe/application/adventure/adventure-seat.service';
 import { AdventureStageService } from '@axe/application/adventure/adventure-stage.service';
 import {
@@ -717,6 +718,35 @@ describe('AdventureTurnService', () => {
       expect(shown.flat()[0]).toMatchObject({ hit: false, roll: { faces: [4] } });
       expect(readFightersKept(floor.run.fighters)[mark('a')].used ?? {}).not.toHaveProperty('Heroic Inspiration');
       expect(asked()).toBeNull();
+    });
+
+    it('is asked about those who come in for a blow aimed at them first, which is struck once they have answered', async () => {
+      floor.run.destroy();
+      vi.spyOn(TestBed.inject(AdventureLookoutService), 'noticing').mockReturnValue([]);
+      floor = await fought(['G..a..H.'], undefined, ({ run, piece }) => {
+        run.edition = '5.1';
+        piece('a').rulesKey = writeRulesKey({ edition: '5.1', role: 'bard', level: 3, seed: 's' });
+        for (const foe of [piece('G'), piece('H')]) foe.rulesKey = writeRulesKey({ edition: '5.1', monster: 'goblin' });
+      });
+      const words = { options: [{ id: 'Cutting Words' }] };
+      expect(asked()).toMatchObject({ doing: { is: 'begin' }, asked: { ...words, about: { who: mark('G') } } });
+      await answer(PASS);
+      first(floor, 'a');
+      fights.startRounds();
+      await turn.play(floor.run);
+      shown.length = 0;
+
+      await strike({ key: 'action/blow/Rapier', targets: [mark('H')], to: 5 });
+      expect(asked()).toMatchObject({
+        doing: { is: 'join', struckAt: true },
+        then: [{ is: 'order', who: mark('a') }],
+        asked: { ...words, about: { is: 'check', who: mark('H') } },
+      });
+      expect(shown.flat()).toEqual([]);
+      await answer(PASS);
+      expect(asked()).toBeNull();
+      expect(nowOf(floor).order).toContain(mark('H'));
+      expect(shown.flat()).toContainEqual(expect.objectContaining({ is: 'attack', who: mark('a'), target: mark('H') }));
     });
 
     it('does nothing else a hand asks for meanwhile, and hears no answer from a seat that may not give it', async () => {

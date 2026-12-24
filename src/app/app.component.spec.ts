@@ -1,6 +1,7 @@
 import { signal, WritableSignal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { AppComponent } from '@axe/app.component';
+import { AdventureRunService } from '@axe/application/adventure/adventure-run.service';
 import { EffectTargetingService } from '@axe/application/effect/effect-targeting.service';
 import { ReplayStateService } from '@axe/application/replay/replay-state.service';
 import { MoveInterruptService } from '@axe/application/tabletop/move-interrupt.service';
@@ -164,6 +165,22 @@ describe('AppComponent', () => {
     await fixture.whenStable();
 
     expect(fixture.nativeElement.querySelector('[data-testid="interrupt-waiting"]')).toBeTruthy();
+  });
+
+  it('has the band of what the hand does up with a fight on, and as well while the party goes about with none', async () => {
+    let [exploring, fighting] = [signal(false), signal(false)];
+    const { fixture } = await boot(() => {
+      const adventure = TestBed.inject(AdventureRunService);
+      [exploring, fighting] = [standIn(adventure, 'isExploring', false), standIn(adventure, 'isFighting', false)];
+    });
+    const up = (name: string) => fixture.nativeElement.querySelector(name) !== null;
+    expect([up('turn-hand-band'), up('fight-pace-band')]).toEqual([false, false]);
+    exploring.set(true);
+    await fixture.whenStable();
+    expect([up('turn-hand-band'), up('fight-pace-band')]).toEqual([true, false]);
+    [exploring, fighting].forEach((one, at) => one.set(at === 1));
+    await fixture.whenStable();
+    expect([up('turn-hand-band'), up('fight-pace-band')]).toEqual([true, true]);
   });
 
   it('fetches the banner of a replay played on the board the first time one is', async () => {

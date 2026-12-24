@@ -86,9 +86,15 @@
   } @error {
     <ng-container appReloadNotice />
   }
+  @defer (when adventure.isExploring() || adventure.isFighting()) {
+    @if (adventure.isExploring() || adventure.isFighting()) {
+      <turn-hand-band />
+    }
+  } @error {
+    <ng-container appReloadNotice />
+  }
   @defer (when adventure.isFighting()) {
     @if (adventure.isFighting()) {
-      <turn-hand-band />
       <fight-pace-band />
     }
   } @error {

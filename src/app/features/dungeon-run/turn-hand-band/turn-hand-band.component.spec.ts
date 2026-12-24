@@ -128,6 +128,24 @@ describe('TurnHandBandComponent', () => {
     expect(found('turn-hand')).toBeNull();
   });
 
+  it('has what anybody may do in several ways once among the tiles, the way of it chosen as it is taken up', async () => {
+    await begun(['ab..G.'], 'a', { role: 'cleric' });
+    const names = [
+      ...fixture.nativeElement.querySelectorAll('[data-testid="turn-hand-uses"] [data-testid="deed-name"]'),
+    ]
+      .map((one: HTMLElement) => one.textContent!.trim())
+      .filter((name) => ['判定の手助け', '影響', '走る'].includes(name));
+    expect(names.sort()).toEqual(['判定の手助け', '影響', '走る'].sort());
+    const [assist] = idsOf('turn-hand-use-action/plain/assist/');
+    expect(found('turn-hand-ways')).toBeNull();
+    await press(`turn-hand-use-action/plain/assist/${assist}`);
+    expect(found('turn-hand-ways')!.getAttribute('aria-label')).toBe('技能');
+    const ways = idsOf('turn-hand-way-');
+    expect(ways).toContain('insight');
+    await press('turn-hand-way-insight');
+    expect([hand.armed()?.key, words('turn-hand-way-insight')]).toEqual(['action/plain/assist/insight', '洞察']);
+  });
+
   it('offers what there is to do, and to be done above all once there is nothing left of it', async () => {
     await begun(['a....G']);
     expect(idsOf('turn-hand-use-')).toEqual(

@@ -217,6 +217,21 @@ describe('RunPicksComponent', () => {
     expect(told(7)).toMatch(/^\d+個ともおまかせ$/);
   });
 
+  it('lays the calling gone on in out before all else of a level, and what is given up for something last', async () => {
+    await show({ party: { ...NOBODY, fighter: 1, warlock: 1 }, level: 4 });
+    const ids = (level: number) =>
+      [...levelBox(level).querySelectorAll('select')].map(({ dataset }) => dataset['testid']!.replace('run-pick-', ''));
+    await openAt(4);
+    expect(ids(4)[0]).toBe('calling@4');
+    expect(ids(4).length).toBeGreaterThan(2);
+    expect(textsOf(levelBox(3).querySelectorAll('summary span')).at(-1)).toBe('おまかせ');
+    found('run-picks-warlock-1')!.click();
+    await settled();
+    await toggle(levelBox(3), true);
+    expect(ids(3)[0]).toBe('calling@3');
+    expect(labelsAt(3).at(-1)).toMatch(/^入れ替えで外す/);
+  });
+
   it('lays spells out by their levels, below what is drawn for the choice', async () => {
     await show({ party: { ...NOBODY, sorcerer: 1 }, level: 3 });
     await openAt(3);

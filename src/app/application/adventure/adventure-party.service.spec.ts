@@ -7,6 +7,7 @@ import { AdventureFightService } from '@axe/application/adventure/adventure-figh
 import { AdventurePartyService } from '@axe/application/adventure/adventure-party.service';
 import { AdventureRollsService } from '@axe/application/adventure/adventure-rolls.service';
 import { AdventureRunService } from '@axe/application/adventure/adventure-run.service';
+import { AdventureShopService } from '@axe/application/adventure/adventure-shop.service';
 import { ChatMessageService } from '@axe/application/chat/chat-message.service';
 import { EffectCastService } from '@axe/application/effect/effect-cast.service';
 import { decodeI18nMessage } from '@axe/application/i18n/i18n-message';
@@ -278,6 +279,19 @@ describe('AdventurePartyService', () => {
       give(floor, 'a');
       expect(inspired(floor)).toEqual([]);
     });
+  });
+
+  it('leaves what is bought and sold to the shop, for one of the party a seat plays, and none for anybody else', async () => {
+    const floor = await worn();
+    const trade = vi.spyOn(TestBed.inject(AdventureShopService), 'trade').mockImplementation(() => undefined);
+    const deal = (who: string) =>
+      party.obey(floor.run, { doing: 'trade', who, what: 'buy/rope/1' }, PeerCursor.myCursor);
+    deal('nobody');
+    deal(floor.piece('G').sceneKey);
+    party.obey(floor.run, { doing: 'inspire', who: 'nobody' }, PeerCursor.myCursor);
+    expect(trade).not.toHaveBeenCalled();
+    deal(floor.piece('a').sceneKey);
+    expect(trade.mock.calls.map(([, { piece }, what]) => [piece.name, what])).toEqual([['a', 'buy/rope/1']]);
   });
 
   describe('one sent off to another plane', () => {

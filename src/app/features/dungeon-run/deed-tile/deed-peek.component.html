@@ -1,8 +1,10 @@
 <div
-  class="bg-ui-panel border-ui-border-panel text-ui-text shadow-ui-md pointer-events-none fixed box-border flex -translate-y-full flex-col gap-0.5 rounded-xl border border-solid px-2.5 py-2 text-xs/normal"
+  #box
+  class="bg-ui-panel border-ui-border-panel text-ui-text shadow-ui-md pointer-events-none fixed box-border flex flex-col gap-0.5 rounded-xl border border-solid px-2.5 py-2 text-xs/normal"
   role="tooltip"
   [style.left.px]="place().left"
-  [style.top.px]="place().top"
+  [class.-translate-y-full]="!isUnder()"
+  [style.top.px]="isUnder() ? place().under : place().top"
   [style.width.px]="width"
   [style.z-index]="layer"
 >

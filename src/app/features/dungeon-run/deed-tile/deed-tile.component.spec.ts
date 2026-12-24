@@ -90,6 +90,21 @@ describe('a tile of something to do', () => {
     expect([...told()!.children].map((one) => one.textContent!.trim())).toEqual(['隠れる', '隠密', '難易度15']);
   });
 
+  it('is told of under it where what is told is taller than there is room for above', () => {
+    vi.spyOn(HTMLElement.prototype, 'offsetHeight', 'get').mockReturnValue(120);
+    const tops = [500, 60].map((top) => {
+      const at = { left: 400, top, bottom: top + 80, width: 64 } as DOMRect;
+      vi.spyOn(button(), 'getBoundingClientRect').mockReturnValue(at);
+      button().dispatchEvent(new PointerEvent('pointerenter', { pointerType: 'mouse' }));
+      fixture.detectChanges();
+      return [told()!.style.top, told()!.classList.contains('-translate-y-full')];
+    });
+    expect(tops).toEqual([
+      ['492px', true],
+      ['148px', false],
+    ]);
+  });
+
   it('is not told of under a finger, nor for the focus a press has put on it', () => {
     button().dispatchEvent(new PointerEvent('pointerenter', { pointerType: 'touch' }));
     const matches = vi.spyOn(button(), 'matches').mockReturnValue(false);

@@ -71,6 +71,28 @@ test.describe('an adventure down a dungeon', () => {
     await expect(panel.getByTestId('run-setup')).toBeVisible();
   });
 
+  test('one of the party does something of its own with no fight on, and goes on exploring', async ({ page }) => {
+    await goDown(page, SEED_WITH_NOBODY_IN_SIGHT);
+    await closePanels(page);
+
+    await page.getByTestId('explore-cast').click();
+    const hand = page.getByTestId('turn-hand');
+    await hand.getByRole('button', { name: '戦士' }).click();
+    const wind = hand.getByTestId('turn-hand-use-bonus/deed/Second Wind');
+    await expect(wind).toContainText('2');
+    await wind.click();
+    await hand.getByTestId('turn-hand-do').click();
+    // Whoever has Heroic Inspiration is asked about the die before anything comes of it.
+    const pass = page.getByTestId('ask-band-pass');
+    await expect(async () => {
+      if (await pass.isVisible()) await pass.click();
+      await expect(wind).toContainText('1', { timeout: 500 });
+    }).toPass({ timeout: 20_000 });
+    await hand.getByTestId('turn-hand-end').click();
+    await expect(hand).toHaveCount(0);
+    await expect(page.getByTestId('explore-band')).toBeVisible();
+  });
+
   test('a fight begun by striking first: the foes take their turns by themselves, and the turn comes back to the party', async ({
     page,
   }) => {

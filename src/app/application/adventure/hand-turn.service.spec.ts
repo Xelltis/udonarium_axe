@@ -612,6 +612,23 @@ describe('HandTurnService', () => {
     expect(hand.pointed()).toEqual(NOWHERE);
   });
 
+  it('tells what goes out from where they stand would take in, wherever the hand points', async () => {
+    const floor = await floorInFight(['aG.H..', '......'], 'a', { role: 'cleric', level: 2 });
+    for (const foe of ['G', 'H'])
+      floor.piece(foe).rulesKey = writeRulesKey({
+        edition: '5.2.1',
+        monster: foe === 'G' ? 'zombie' : 'goblin-warrior',
+      });
+    await settled();
+    const use = hand.turn()!.uses.find(({ name }) => name === 'Turn Undead')!;
+    expect(use.asks).toBe('around');
+    hand.choose(use);
+    for (const cell of [null, 4]) {
+      hand.point({ who: null, cell });
+      expect(hand.taken()!.caught.map(({ who }) => who)).toEqual([floor.piece('G').sceneKey]);
+    }
+  });
+
   it('points what is put at a place where it does the most good from the first, and follows the hand from there', async () => {
     const floor = await floorInFight(['a.G...', '......'], 'a', { role: 'wizard' });
     expect(hand.taken()).toBeNull();

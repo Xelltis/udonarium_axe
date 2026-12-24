@@ -92,9 +92,10 @@ export function spreadOf(whole: HandTurn, say: SayOfHand, isPoising = false): Ha
       turn.uses.filter(({ asks }) => asks === 'hit'),
       say
     ),
-    items: itemTilesOf(turn, say),
+    items: onceEach(turn, say, ({ sort, as, name }) => (sort === 'item' ? `${as}/${name}` : null)),
     plain: [
-      ...of('plain', 'poise', 'dismiss', 'gather', 'anoint', 'dress'),
+      ...onceEach(turn, say, ({ sort, as, name }) => (sort === 'plain' ? `${as}/${name}` : null)),
+      ...of('poise', 'dismiss', 'gather', 'anoint', 'dress'),
       ...handles.map((use) => weaponTile(turn, use, say)),
     ],
   };
@@ -323,13 +324,15 @@ function deedTilesOf(turn: HandTurn, say: SayOfHand): HandTile[] {
   });
 }
 
-/** What the party carries, each once however many ways it may be used: a scroll whose spell is cast one of several. */
-function itemTilesOf(turn: HandTurn, say: SayOfHand): HandTile[] {
+/**
+ * Those of the uses that go by something, each once however many ways it may be done: what the party carries, as a
+ * scroll whose spell is cast one of several, and what anybody may do, as helping at one thing or another.
+ */
+function onceEach(turn: HandTurn, say: SayOfHand, goesBy: (use: HandUse) => string | null): HandTile[] {
   const ways = new Map<string, HandUse[]>();
   for (const use of turn.uses) {
-    if (use.sort !== 'item') continue;
-    const key = `${use.as}/${use.name}`;
-    ways.set(key, [...(ways.get(key) ?? []), use]);
+    const key = goesBy(use);
+    if (key !== null) ways.set(key, [...(ways.get(key) ?? []), use]);
   }
   return [...ways.values()].map((each): HandTile => {
     const tile = tileOf(turn, each.find(({ isReady }) => isReady) ?? each[0], say);

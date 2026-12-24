@@ -318,8 +318,8 @@ export class TurnHandBandComponent {
 
   /** What has been taken up, where it may be done more ways than one or at more than one level. */
   private readonly armedTile = computed<SpellTile | undefined>(() => {
-    const { own, items } = this.spread();
-    const several = [...own, ...items].filter((tile): tile is SpellTile => 'ways' in tile);
+    const { own, items, plain } = this.spread();
+    const several = [...own, ...items, ...plain].filter((tile): tile is SpellTile => 'ways' in tile);
     return [...this.spells(), ...several].find((tile) => this.isArmed(tile));
   });
 

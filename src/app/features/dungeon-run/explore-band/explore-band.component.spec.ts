@@ -120,19 +120,38 @@ describe('ExploreBandComponent', () => {
   };
 
   it('has the way to the shop, in the panel of the adventure, while the party may go there', async () => {
-    const opens = vi.spyOn(TestBed.inject(RoomPanelService), 'open').mockImplementation(() => undefined);
+    const shows = vi.spyOn(TestBed.inject(RoomPanelService), 'show').mockImplementation(() => undefined);
     const shop = TestBed.inject(AdventureShopService);
     const bar = vi.spyOn(shop, 'mayShop').mockReturnValue(true);
     await shown();
     expect(said('go-shopping')).toBe('店で買う・売る');
     expect(shop.isIn()).toBe(false);
     found('go-shopping')!.click();
-    expect([shop.isIn(), opens.mock.calls]).toEqual([true, [['dungeonRun']]]);
+    expect([shop.isIn(), shows.mock.calls]).toEqual([true, [['dungeonRun']]]);
     fixture.destroy();
     bar.mockReturnValue(false);
     vi.spyOn(shop, 'barOf').mockReturnValue('away');
     await shown();
     expect(found('go-shopping')).toBeNull();
+  });
+
+  it('lays nothing to do out while somebody of the party is asked something, and all of it again after that', async () => {
+    await shown();
+    expect(tiles().length).toBeGreaterThan(0);
+    const asked = { key: 'k', who: floor.piece('a').sceneKey, about: { is: 'check', who: 'a' } };
+    const options = [{ id: 'x', name: 'Heroic Inspiration' }];
+    floor.run.asks = JSON.stringify({
+      asked: { ...asked, options },
+      doing: { is: 'look' },
+      nth: -1,
+      tape: [],
+      answers: [],
+    });
+    await settled();
+    expect(found('explore-band')).toBeNull();
+    floor.run.asks = '';
+    await settled();
+    expect(tiles().length).toBeGreaterThan(0);
   });
 
   it('offers each band in sight to be struck, those of one name counted up', async () => {

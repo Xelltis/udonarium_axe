@@ -5,8 +5,10 @@ import { AdventureDeedsService } from '@axe/application/adventure/adventure-deed
 import { AdventureFightService } from '@axe/application/adventure/adventure-fight.service';
 import { AdventurePartyService } from '@axe/application/adventure/adventure-party.service';
 import { AdventureSeatService } from '@axe/application/adventure/adventure-seat.service';
+import { AdventureSnareService } from '@axe/application/adventure/adventure-snare.service';
 import { AdventureTurnService, HAND_ANSWER } from '@axe/application/adventure/adventure-turn.service';
 import { ObjectStore } from '@axe/core/sync/object-store';
+import { rulesFieldOf } from '@axe/domain/adventure/rules-fields';
 import { writeRulesKey } from '@axe/domain/adventure/rules-key';
 import { askGoingOn, type RunDeed } from '@axe/domain/adventure/run-asks';
 import { readFightersKept, readRunFight } from '@axe/domain/adventure/run-records';
@@ -16,6 +18,7 @@ import { PeerRole } from '@axe/domain/peer/peer-role';
 import { markProtocols } from '@axe/domain/peer/protocol-marks';
 import { decide, PASS } from '@axe/domain/rules5e/asking';
 import { ADVENTURE_PROVIDERS, type LittleFloor, littleFloor, regainInspiration } from '@axe/testing/adventure-room';
+import { seedKnowing } from '@axe/testing/wall-casters';
 
 describe('AdventureDeedsService', () => {
   let deeds: AdventureDeedsService;
@@ -154,14 +157,28 @@ describe('AdventureDeedsService', () => {
     });
 
     it('asks nobody of what is worked out with nobody asked', async () => {
-      deeds.handle('walk', (run) =>
-        deeds.unasked(() => {
-          const { battle, cast } = TestBed.inject(AdventureBoardService).read(run)!;
-          done.push(battle.asking, cast.length);
-        })
-      );
+      const look = (run: LittleFloor['run']) => {
+        const { battle, cast } = TestBed.inject(AdventureBoardService).read(run)!;
+        done.push([battle.asking !== undefined, cast.length]);
+      };
+      deeds.handle('walk', (run) => {
+        deeds.unasked(() => look(run));
+        look(run);
+        deeds.unasked(() => deeds.unasked(() => undefined));
+      });
       deeds.do(floor.run, { is: 'walk', from: {} });
-      expect(done).toEqual([undefined, 2]);
+      expect(done).toEqual([
+        [false, 2],
+        [true, 2],
+      ]);
+    });
+
+    it('lets what goes wrong in one be heard of, and asks nobody for it', () => {
+      deeds.handle('broken', () => {
+        throw new Error('it broke');
+      });
+      expect(() => deeds.do(floor.run, { is: 'broken' })).toThrow('it broke');
+      expect(asked(floor)).toBeNull();
     });
 
     it('hands back what somebody is to do in their turn after it, for the turn to go on with', async () => {
@@ -217,6 +234,29 @@ describe('AdventureDeedsService', () => {
         TestBed.inject(AdventureBoardService).isExplored(TestBed.inject(AdventureBoardService).read(floor.run)!)
       ).toBe(false);
     });
+  });
+
+  it('asks a friend with a spell to catch whoever goes into a trap, which goes off once they have answered', async () => {
+    const floor = littleFloor(['ab.']);
+    const seed = seedKnowing('feather-fall', 'wizard', 3);
+    floor.piece('b').rulesKey = writeRulesKey({ edition: '5.2.1', role: 'wizard', level: 3, seed });
+    floor.run.snares = JSON.stringify([{ id: 't0', kind: 'pit', tier: 0, cells: [0] }]);
+    TestBed.inject(AdventureSeatService).claim(floor.run);
+    TestBed.tick();
+    await TestBed.inject(AdventureBoardService).prepare(floor.run);
+    TestBed.inject(AdventureSnareService);
+    const hp = () => Number(rulesFieldOf(floor.piece('a'), 'hp')!.currentValue);
+    const [before, snares] = [hp(), floor.run.snares];
+    deeds.do(floor.run, { is: 'look' });
+    expect(asked(floor)).toMatchObject({
+      doing: { is: 'look' },
+      asked: { who: floor.piece('b').sceneKey, about: { is: 'plunges', who: floor.piece('a').sceneKey } },
+    });
+    expect([hp(), floor.run.snares]).toEqual([before, snares]);
+    await answer(floor, PASS);
+    expect(asked(floor)).toBeNull();
+    expect(hp()).toBeLessThan(before);
+    expect(floor.run.snares).toContain('"sprung":1');
   });
 
   it('has a fight that begins in the middle of a deed wait for it to be over', async () => {

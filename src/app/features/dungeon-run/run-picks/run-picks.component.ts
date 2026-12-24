@@ -18,6 +18,7 @@ import { Logger } from '@axe/core/logging/logger';
 import { type ChoiceMade, KEEP, openTo, sortOfChoice } from '@axe/domain/rules5e/class-choices';
 import { AS_TRAINED } from '@axe/domain/rules5e/kits';
 import { HIT_POINTS } from '@axe/domain/rules5e/leveling';
+import { CALLING } from '@axe/domain/rules5e/multiclass';
 import { TranslocoModule } from '@jsverse/transloco';
 
 const GROUP = 'feature.dungeonRun.pick';
@@ -111,12 +112,13 @@ export class RunPicksComponent {
       .sort((a, b) => a - b)
       .map((level) => {
         const here = all.filter(({ from }) => from === level);
-        const inOrder = [...here.filter(({ isTrade }) => !isTrade), ...here.filter(({ isTrade }) => isTrade)];
+        const inOrder = [...here].sort((one, other) => rankOf(one) - rankOf(other));
         const said = here.filter(({ isSaid }) => isSaid).length;
+        const how = said > 0 ? 'chosen' : here.length > 1 ? 'allDrawn' : 'aloneDrawn';
         return {
           level,
           name: this.t(level > FIRST ? `${GROUP}.level` : `${GROUP}.start`, { level }),
-          count: this.t(said > 0 ? `${GROUP}.chosen` : `${GROUP}.allDrawn`, { all: here.length, said }),
+          count: this.t(`${GROUP}.${how}`, { all: here.length, said }),
           groups: unfolded.has(level) ? this.grouped(level, inOrder, all, read) : null,
         };
       });
@@ -184,6 +186,15 @@ export class RunPicksComponent {
       shelves: shelvesOf([{ id: LEFT, name: left }, ...options], this.t),
     };
   }
+}
+
+/**
+ * Where a choice of a level is laid out among the rest of it: the calling gone on in first, as what else there is to
+ * choose goes by that, and what is given up for something else last.
+ */
+function rankOf({ id, isTrade }: ChoiceMade): number {
+  if (sortOfChoice(id) === CALLING) return -1;
+  return isTrade ? 1 : 0;
 }
 
 /**

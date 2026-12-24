@@ -1,5 +1,5 @@
 <div
-  class="table-centre-x table-bottom-28 max-sm:table-bottom-14 pointer-events-none fixed flex w-max max-w-[min(96vw,var(--axe-table-width))] -translate-x-1/2 flex-col items-center gap-2 text-[12px] text-[#f3ead9] select-none max-sm:w-[calc(var(--axe-table-width)-1rem)] max-sm:max-w-none max-sm:gap-1.5"
+  class="table-centre-x table-bottom-28 max-sm:table-bottom-14 table-most-28 max-sm:table-most-14 pointer-events-none fixed flex w-max max-w-[min(96vw,var(--axe-table-width))] -translate-x-1/2 flex-col items-center gap-2 text-[12px] text-[#f3ead9] select-none max-sm:w-[calc(var(--axe-table-width)-1rem)] max-sm:max-w-none max-sm:gap-1.5"
   data-testid="afresh-band"
   appTableTool
   appFootBand
@@ -7,7 +7,7 @@
   [attr.aria-label]="'feature.dungeonRun.explore.afresh.label' | transloco: { name: name() }"
   [style.zIndex]="zIndex"
 >
-  <div class="flex max-w-full flex-wrap items-center justify-center gap-1.5">
+  <div class="flex max-w-full shrink-0 flex-wrap items-center justify-center gap-1.5">
     @if (people().length > 1) {
       <span
         class="inline-flex max-w-full flex-wrap items-center justify-center gap-1.5"
@@ -45,7 +45,7 @@
 
   @if (isBoth()) {
     <span
-      class="inline-flex max-w-full flex-wrap items-center justify-center gap-1.5"
+      class="inline-flex max-w-full shrink-0 flex-wrap items-center justify-center gap-1.5"
       role="group"
       [attr.aria-label]="'feature.dungeonRun.explore.afresh.parts' | transloco"
     >
@@ -69,7 +69,7 @@
   }
 
   <div
-    class="pointer-events-auto grid max-h-[38vh] w-full gap-1.5 overflow-y-auto sm:w-140 sm:max-w-full sm:grid-cols-2"
+    class="pointer-events-auto grid max-h-[38vh] min-h-0 w-full gap-1.5 overflow-y-auto sm:w-140 sm:max-w-full sm:grid-cols-2"
     data-testid="afresh-rows"
   >
     @if (camp(); as camp) {

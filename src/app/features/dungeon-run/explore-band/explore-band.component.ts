@@ -1,5 +1,6 @@
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
+import { AdventureRunService } from '@axe/application/adventure/adventure-run.service';
 import { AdventureShopService } from '@axe/application/adventure/adventure-shop.service';
 import {
   AtHandService,
@@ -14,6 +15,7 @@ import {
 import { SensedService } from '@axe/application/adventure/sensed.service';
 import { PanelDockService } from '@axe/application/ui/panel-dock.service';
 import { zoneOfFloor } from '@axe/domain/adventure/adventure-zone';
+import { askGoingOn } from '@axe/domain/adventure/run-asks';
 import { isOpenable, isWonder, type TouchedKind } from '@axe/domain/adventure/run-things';
 import { dayOf, HOUR_S } from '@axe/domain/adventure/run-time';
 import { AfreshBandComponent } from '@axe/features/dungeon-run/afresh-band/afresh-band.component';
@@ -95,6 +97,7 @@ export class ExploreBandComponent {
   protected readonly atHand = inject(AtHandService);
   /** What putting down one of the party carried would come to, told beside the pointer. */
   protected readonly carryTip = inject(CarryWayService).tip;
+  private readonly adventure = inject(AdventureRunService);
   private readonly dock = inject(PanelDockService);
   private readonly panels = inject(RoomPanelService);
   private readonly senses = inject(SensedService);
@@ -123,9 +126,15 @@ export class ExploreBandComponent {
     })
   );
 
+  /** Whether somebody of the party is asked something, which nothing else is done before the answer to. */
+  private readonly isAsked = computed(() => {
+    const run = this.adventure.run();
+    return run !== null && askGoingOn(run) !== null;
+  });
+
   /** What there is to do, as it is drawn: the kinds of it apart from one another, none of them empty. */
   protected readonly groups = computed<readonly (readonly ExploreTile[])[]>(() =>
-    this.atHand.isCasting() || this.atHand.choosing()
+    this.isAsked() || this.atHand.isCasting() || this.atHand.choosing()
       ? []
       : [
           this.strikes(),
@@ -155,7 +164,7 @@ export class ExploreBandComponent {
   /** Goes to the shop, in the panel of the adventure. */
   protected goShopping(): void {
     this.shop.enter();
-    this.panels.open('dungeonRun');
+    this.panels.show('dungeonRun');
   }
 
   protected press({ act }: ExploreTile, event: Event): void {

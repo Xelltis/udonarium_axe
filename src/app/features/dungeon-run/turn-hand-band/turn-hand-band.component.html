@@ -762,10 +762,14 @@
         </div>
       }
 
-      <div class="flex min-w-0 flex-1 flex-col gap-1.5">
+      <!-- With no fight on there are few tiles below to be as wide as, so the lists are given a width of their own. -->
+      <div
+        class="flex flex-1 flex-col gap-1.5"
+        [class]="turn.isAside ? 'min-w-0 sm:min-w-[min(44rem,var(--axe-table-width)-16rem)]' : 'min-w-0'"
+      >
         @if (listing(); as listing) {
           <div
-            class="flex w-0 min-w-full gap-y-2 max-sm:pointer-events-auto max-sm:-mx-1 max-sm:-mt-1.5 max-sm:scrollbar-none max-sm:overflow-x-auto max-sm:px-1 max-sm:pt-2.5 sm:flex-wrap"
+            class="sm:table-most-84 flex w-0 min-w-full gap-y-2 max-sm:pointer-events-auto max-sm:-mx-1 max-sm:-mt-1.5 max-sm:scrollbar-none max-sm:overflow-x-auto max-sm:px-1 max-sm:pt-2.5 sm:flex-wrap sm:overflow-y-auto sm:overscroll-contain sm:data-[goes-on=y]:pointer-events-auto"
             [class]="listing === 'spells' ? 'gap-x-4 max-sm:gap-x-2' : 'gap-x-0.5'"
             [appFadedEnds]="listing === 'spells' ? spread().spells : spread().items"
             [attr.data-testid]="'turn-hand-' + listing"
@@ -855,7 +859,11 @@
           }
           <span class="flex min-w-0 items-center gap-2 max-sm:flex-1 max-sm:gap-1.5" data-testid="turn-hand-feet">
             <i class="material-icons text-[15px]! text-[#8fd0ff]" aria-hidden="true">directions_walk</i>
-            <span class="flex min-w-0 gap-0.75 max-sm:flex-1" aria-hidden="true">
+            <span
+              class="flex min-w-0 gap-0.75"
+              [class]="steps().length > 8 ? 'max-sm:hidden' : 'max-sm:flex-1'"
+              aria-hidden="true"
+            >
               @for (isLeft of steps(); track $index) {
                 <span
                   class="h-1.25 min-w-1 rounded-full max-sm:flex-1"
@@ -870,7 +878,9 @@
                 ></span>
               }
             </span>
-            <span>{{ 'feature.dungeonRun.hand.left' | transloco: { cells: cellsLeft() } }}</span>
+            <span class="shrink-0 whitespace-nowrap">{{
+              'feature.dungeonRun.hand.left' | transloco: { cells: cellsLeft() }
+            }}</span>
           </span>
           <span class="flex-1 max-sm:hidden"></span>
           @for (one of tokens(); track one.key) {
