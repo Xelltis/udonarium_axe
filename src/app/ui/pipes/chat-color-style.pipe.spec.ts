@@ -158,6 +158,18 @@ describe('chatColorStyle', () => {
   it('gives none for a colour that cannot be read as one', () => {
     expect(chatColorStyle('')).toBeNull();
     expect(chatColorStyle('not a colour', 'dark')).toBeNull();
+    expect(chatColorStyle('', 'dark', 'not a colour')).toBeNull();
+  });
+
+  it('draws a bubble chosen for a line with no colour of its own, the words in ink that reads on it', () => {
+    expect(chatColorStyle('', 'dark', '#ffcc88')).toMatchObject({
+      color: '#000000',
+      '--bubble-bg': 'rgb(255,204,136)',
+    });
+    expect(chatColorStyle(null, 'light', '#223344')).toMatchObject({
+      color: '#ffffff',
+      '--bubble-bg': 'rgb(34,51,68)',
+    });
   });
 });
 

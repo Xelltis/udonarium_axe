@@ -34,7 +34,7 @@ import { ViewportService } from '@axe/application/ui/viewport.service';
 import { Network } from '@axe/core/network/network';
 import { ObjectStore } from '@axe/core/sync/object-store';
 import { isElementNode } from '@axe/core/util/dom-node';
-import { chatBubbleShown } from '@axe/domain/chat/chat-color';
+import { bubbleGroundOf } from '@axe/domain/chat/chat-color';
 import { ChatMessage } from '@axe/domain/chat/chat-message';
 import { chatOfferShown } from '@axe/domain/chat/chat-offer';
 import { ChatTab } from '@axe/domain/chat/chat-tab';
@@ -61,7 +61,7 @@ import { DiceRollStageComponent } from '@axe/ui/components/dice-roll-stage/dice-
 import { EffectPictureComponent } from '@axe/ui/components/effect-picture/effect-picture.component';
 import { StampComponent } from '@axe/ui/components/stamp/stamp.component';
 import { ReloadNoticeDirective } from '@axe/ui/directives/reload-notice.directive';
-import { ChatColorStylePipe } from '@axe/ui/pipes/chat-color-style.pipe';
+import { ChatColorStylePipe, readableOnPage } from '@axe/ui/pipes/chat-color-style.pipe';
 import { LinkifyPipe } from '@axe/ui/pipes/linkify.pipe';
 import { SafePipe } from '@axe/ui/pipes/safe.pipe';
 import { decorateChatStyleText } from '@axe/ui/text-decoration/decorate-chat-text';
@@ -214,9 +214,19 @@ export class ChatMessageComponent {
   readonly simpleDispFlagUserId = input(false);
   readonly chatSimpleDispFlag = input(false);
 
-  /** The bubble the sender asked for on the theme being looked at, if they asked for one. */
+  /** The bubble the sender asked for on the theme being looked at, or an empty string if they asked for none. */
   protected bubbleFor(message: ChatMessage): string {
-    return chatBubbleShown(message, this.theme.resolved() === 'dark');
+    return bubbleGroundOf(message, this.theme.resolved() === 'dark');
+  }
+
+  /**
+   * Whether the line has to be drawn on its bubble even where the row about it is tinted as a whisper's:
+   * the sender asked for the bubble, or the colour they speak in cannot be made out on the page without it.
+   */
+  protected needsBubble(message: ChatMessage): boolean {
+    if (this.bubbleFor(message)) return true;
+    const theme = this.theme.resolved();
+    return !!message.messColor && readableOnPage(message.messColor, theme, this.skins.toneOf(theme)) === null;
   }
 
   /**

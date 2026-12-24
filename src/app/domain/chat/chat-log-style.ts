@@ -1,3 +1,5 @@
+import { contrastRatio, parseHexColor, relativeLuminance } from '@axe/core/util/tonal-color';
+
 export const CHAT_LOG_STYLES = [
   'standard',
   'parchment',
@@ -61,6 +63,17 @@ export function isChatLogStyle(value: unknown): value is ChatLogStyle {
  */
 export function isRichChatLogStyle(style: ChatLogStyle): style is RichChatLogStyle {
   return style !== 'standard' && style !== 'coc' && style !== 'text';
+}
+
+/**
+ * Whether the style's page is a dark one, for which a line's bubble for a dark page is taken: told from
+ * the surface its lines lie on.
+ */
+export function isDarkChatLogStyle(style: ChatLogStyle): boolean {
+  const surface = parseHexColor(CHAT_LOG_STYLE_SWATCHES[style].surface);
+  return (
+    surface !== null && contrastRatio(relativeLuminance(surface), 1) > contrastRatio(relativeLuminance(surface), 0)
+  );
 }
 
 /** Whether the log is written as plain text, saved as a `.txt` file, rather than as a page. */

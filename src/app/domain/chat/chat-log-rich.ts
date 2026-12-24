@@ -1,3 +1,4 @@
+import { bubbleGroundOf, inkOnGround } from '@axe/domain/chat/chat-color';
 import { CHAT_DECORATION_LOG_CSS, withoutChatDecoration } from '@axe/domain/chat/chat-decoration';
 import {
   ChatLogEntry,
@@ -8,7 +9,7 @@ import {
   ChatLogTab,
   ChatLogTextDecoder,
 } from '@axe/domain/chat/chat-log-exporter';
-import type { RichChatLogStyle } from '@axe/domain/chat/chat-log-style';
+import { isDarkChatLogStyle, type RichChatLogStyle } from '@axe/domain/chat/chat-log-style';
 import { CHAT_LOG_BASE_CSS, CHAT_LOG_THEME_CSS } from '@axe/domain/chat/chat-log-theme-css';
 import type { RubyDisplay } from '@axe/domain/chat/ruby-display';
 import type { DiceRollOutcome } from '@axe/domain/dice/dice-roll-detail';
@@ -70,6 +71,8 @@ interface RenderContext {
   readonly options: ChatLogRenderOptions;
   readonly labels: ChatLogLabels;
   readonly showTab: boolean;
+  /** Whether the page the style draws is a dark one. */
+  readonly dark: boolean;
 }
 
 const CONTINUATION_WINDOW_MS = 5 * 60 * 1000;
@@ -123,7 +126,7 @@ export function renderRichChatLog(
   const entries =
     scope === 'all' ? ChatLogExporter.mergeEntries(logTabs, options.userId) : singleTabEntries(logTabs[0], options);
   const showTabs = scope === 'all' && logTabs.length > 1;
-  const context: RenderContext = { options, labels, showTab: showTabs };
+  const context: RenderContext = { options, labels, showTab: showTabs, dark: isDarkChatLogStyle(style) };
 
   const title = scope === 'all' ? labels.allTabs : (logTabs[0]?.name ?? '');
   const documentTitle = options.roomName ? `${title} — ${options.roomName}` : title;
@@ -292,7 +295,7 @@ function renderSay(entry: ChatLogEntry, continuation: boolean, context: RenderCo
     '<div class="bd">' +
     `<div class="hd"><span class="nm">${esc(name)}</span>${tabBadge(entry, context)}${timeOf(message)}</div>` +
     renderReferences(message, context) +
-    `<div class="tx">${body}${edited}</div>` +
+    `<div ${wordsAttributes(message, context)}>${body}${edited}</div>` +
     (visible ? renderReactions(message, context) : '') +
     '</div></article>\n'
   );
@@ -320,14 +323,31 @@ function renderRoll(entry: ChatLogEntry, context: RenderContext): string {
     `<div class="pt">${DIE_ICON}</div>` +
     '<div class="bd">' +
     `<div class="hd"><span class="nm">${esc(roller)}</span>${badge}${tabBadge(entry, context)}${timeOf(message)}</div>` +
-    `<div class="tx">${body}</div>` +
+    `<div ${wordsAttributes(message, context)}>${body}</div>` +
     (visible ? renderReactions(message, context) : '') +
     '</div></article>\n'
   );
 }
 
 function renderSystem(entry: ChatLogEntry, context: RenderContext): string {
-  return `<div class="sys" data-t="${entry.tabIndex}"><span>${textHtml(decode(entry.message.text, context))}</span></div>\n`;
+  const { message } = entry;
+  const bubble = bubbleAttributes(message, '', context);
+  return `<div class="sys" data-t="${entry.tabIndex}"><span${bubble && ` ${bubble}`}>${textHtml(decode(message.text, context))}</span></div>\n`;
+}
+
+/** How the box of a line's words is written, laid on the bubble the line asked for where it asked for one. */
+function wordsAttributes(message: ChatLogLine, context: RenderContext): string {
+  return bubbleAttributes(message, 'tx', context) || 'class="tx"';
+}
+
+/**
+ * The class and colours of a box laid on the bubble a line asked for on a page of the style's shade, its
+ * words in black or white as they read on it; empty where the line asked for none.
+ */
+function bubbleAttributes(message: ChatLogLine, also: string, context: RenderContext): string {
+  const ground = bubbleGroundOf(message, context.dark);
+  if (!ground) return '';
+  return `class="${also ? `${also} ` : ''}bb" style="--bb:${ground};--bi:${inkOnGround(ground)}"`;
 }
 
 function tabBadge(entry: ChatLogEntry, context: RenderContext): string {

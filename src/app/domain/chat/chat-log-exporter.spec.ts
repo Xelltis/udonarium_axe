@@ -33,7 +33,20 @@ describe('ChatLogExporter', () => {
     it('carries every class it uses', () => {
       const block = ChatLogExporter.STYLE_BLOCK;
       expect(block).toMatch(/^<style>.+<\/style>\n$/);
-      for (const cls of ['.m{', '.tb{', '.tm{', '.tc{', '.av{', '.ap{', '.ct{', '.bq{', '.bn{', '.ai{', '.aw{']) {
+      for (const cls of [
+        '.m{',
+        '.tb{',
+        '.tm{',
+        '.tc{',
+        '.av{',
+        '.ap{',
+        '.ct{',
+        '.bb{',
+        '.bq{',
+        '.bn{',
+        '.ai{',
+        '.aw{',
+      ]) {
         expect(block).toContain(cls);
       }
     });
@@ -740,6 +753,33 @@ describe('ChatLogExporter', () => {
       expect(
         ChatLogExporter.formatMessageStandard(false, '', sealed, undefined, undefined, undefined, reactionsOf)
       ).not.toContain('ゾワッ');
+    });
+  });
+
+  describe('the bubble a line asked for', () => {
+    const inBubble = createMockMessage({ messBubbleLight: '#fc8', messBubbleDark: '#223344' });
+    const layouts: [string, (message: ChatMessage) => string][] = [
+      ['standard', (message) => ChatLogExporter.formatMessageStandard(true, '', message)],
+      ['classic', (message) => ChatLogExporter.formatMessageCoc('メイン', message)],
+    ];
+
+    it.each(layouts)('lies under the words in the %s layout, the one asked for on a light page', (_, write) => {
+      expect(write(inBubble)).toContain('<div class="ct bb" style="background-color:#ffcc88">');
+    });
+
+    it.each(layouts)('is none in the %s layout for a line that asked for none, or for no colour', (_, write) => {
+      const strange = createMockMessage({ messBubbleLight: 'red;background:url(https://example.com/x)' });
+
+      for (const message of [createMockMessage(), createMockMessage({ messBubbleDark: '#223344' }), strange]) {
+        expect(write(message)).toContain('<div class="ct">');
+        expect(write(message)).not.toContain('example.com');
+      }
+    });
+
+    it.each(layouts)('leaves no way out of the page through a colour in the %s layout', (_, write) => {
+      const html = write(createMockMessage({ messColor: `'"><img src=x>` }));
+
+      expect(html).not.toContain('<img src=x>');
     });
   });
 });

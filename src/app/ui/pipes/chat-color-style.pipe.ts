@@ -7,6 +7,7 @@ import {
   rgbToCss,
   rgbToLch,
 } from '@axe/core/util/tonal-color';
+import { inkOnGround } from '@axe/domain/chat/chat-color';
 import { chatBubbleBaseTone } from '@axe/domain/ui/chat-bubble-base';
 
 /** What the bubble aims for when it is worked out: the reading standard for body text. */
@@ -125,11 +126,12 @@ function borderFor(bubbleCss: string): string {
 
 /**
  * The colour a message is shown in, and the bubble it sits on, as the styles to draw it with; null
- * for no colour or one that is not a hex colour.
+ * where neither is a hex colour.
  *
  * The colour is the reader's own and is used exactly as it was chosen. The bubble is
  * theirs too when they have set one for this theme; where they have not, one is worked
- * out that the colour can be read on.
+ * out that the colour can be read on. A bubble chosen for a message with no colour of its own is
+ * drawn all the same, its words in black or white as they read on it.
  */
 export function chatColorStyle(
   color: string | null | undefined,
@@ -137,14 +139,14 @@ export function chatColorStyle(
   bubble?: string | null,
   base?: number
 ): Record<string, string> | null {
-  if (!color) return null;
-  if (!parseHexColor(color)) return null;
-
   const chosenRgb = bubble ? parseHexColor(bubble) : null;
-  const chosen = chosenRgb ? rgbToCss(chosenRgb) : autoChatBubble(color, theme, base);
+  const written = color && parseHexColor(color) ? color : chosenRgb ? inkOnGround(bubble!) : null;
+  if (!written) return null;
+
+  const chosen = chosenRgb ? rgbToCss(chosenRgb) : autoChatBubble(written, theme, base);
 
   return {
-    color,
+    color: written,
     'background-color': chosen,
     '--bubble-bg': chosen,
     '--ui-bubble-caret-border': borderFor(chosen),

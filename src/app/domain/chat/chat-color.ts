@@ -1,3 +1,5 @@
+import { contrastRatio, parseHexColor, relativeLuminance } from '@axe/core/util/tonal-color';
+
 /** The colour a line is written in when nobody has chosen one. */
 export const DEFAULT_CHAT_COLOR = '#000000';
 
@@ -42,6 +44,37 @@ export interface ChatLineColors {
  */
 export function chatBubbleShown(line: Readonly<ChatLineColors>, dark: boolean): string {
   return (dark ? line.messBubbleDark : line.messBubbleLight) ?? '';
+}
+
+/**
+ * The ground a line is laid on for the bubble it asked for on the shade of page it is looked at on, as
+ * `#rrggbb`: empty, for the page's or the balloon's own, where it asked for none there or for what is not
+ * a colour written `#rgb` or `#rrggbb`. Everything that draws a line in its bubble reads this, the log on
+ * the screen, the balloons and the log saved to a file alike.
+ */
+export function bubbleGroundOf(line: Readonly<ChatLineColors>, dark: boolean): string {
+  const bubble = chatBubbleShown(line, dark).trim();
+  const rgb = bubble.startsWith('#') ? parseHexColor(bubble) : null;
+  if (!rgb) return '';
+  return `#${rgb
+    .map((channel) =>
+      Math.round(channel * 255)
+        .toString(16)
+        .padStart(2, '0')
+    )
+    .join('')}`;
+}
+
+/**
+ * The colour of words laid on a ground a line asked for where they are not written in the line's own
+ * colour: black or white, whichever stands out the more from it, which is never by less than 4.5 to 1.
+ * Null for no ground.
+ */
+export function inkOnGround(ground: string): string | null {
+  const rgb = ground ? parseHexColor(ground) : null;
+  if (!rgb) return null;
+  const luminance = relativeLuminance(rgb);
+  return contrastRatio(luminance, 0) >= contrastRatio(luminance, 1) ? '#000000' : '#ffffff';
 }
 
 /**

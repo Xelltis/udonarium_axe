@@ -1,4 +1,5 @@
 import type { ImageFile } from '@axe/core/storage/image-file';
+import { bubbleGroundOf } from '@axe/domain/chat/chat-color';
 import {
   CHAT_DECORATION_LOG_CSS,
   chatDecorationMarkup,
@@ -38,7 +39,7 @@ export type ChatLogLine = Pick<
   | 'isOutOfStory'
   | 'isPseudoDeleted'
 > &
-  Partial<Pick<ChatMessage, 'identifier'>>;
+  Partial<Pick<ChatMessage, 'identifier' | 'messBubbleLight' | 'messBubbleDark'>>;
 
 /** A stamp on a line as a log writes it: what it is called, and how many put it on. */
 export interface ChatLogReaction {
@@ -90,7 +91,9 @@ export class ChatLogExporter {
     '.av{display:inline-block;width:40px;height:40px;vertical-align:middle;margin-right:6px}' +
     '.ap{border:1px solid #ccc;border-radius:4px;background:#fff;object-fit:cover;object-position:50% 0}' +
     '.ct{flex:1 1 auto;min-width:0}' +
+    '.bb{flex:0 1 auto;padding:4px 12px 6px;border-radius:8px;-webkit-print-color-adjust:exact;print-color-adjust:exact}' +
     '.bq{margin:0 4px 0 0;padding:2px 8px;border-left:3px solid #aaa;color:#666;font-size:.9em;background:#f7f7f7;display:inline-block;max-width:70%;vertical-align:middle}' +
+    '.bb .bq{max-width:100%;box-sizing:border-box}' +
     '.bn{font-weight:bold;margin-right:4px}' +
     '.ai{max-width:180px;max-height:120px;width:auto;height:auto;object-fit:contain;border:1px solid #ccc;border-radius:4px;background:#fff;vertical-align:top;margin:2px 4px 2px 0}' +
     '.aw{display:block;margin-top:6px;white-space:normal}' +
@@ -125,7 +128,8 @@ export class ChatLogExporter {
 
   /**
    * One line in the standard log layout: the tab name and the time when asked for, the portrait,
-   * any quoted or replied-to line, then the name and text in the speaker's colour.
+   * any quoted or replied-to line, then the name and text in the speaker's colour, all of it on the
+   * bubble the line asked for where it asked for one.
    *
    * A secret roll the reader did not make shows as `（シークレットダイス）`, an edited line is marked
    * `(編集済)`, and a deleted line `(削除済)`. `userId` is the reader; without it, the local user.
@@ -154,10 +158,10 @@ export class ChatLogExporter {
 
     str += ChatLogExporter.formatPortraitImage(message, imageSrcResolver);
 
-    str += '<div class="ct">';
+    str += `<div ${ChatLogExporter.wordsBoxAttributes(message)}>`;
     str += ChatLogExporter.formatReferenceBlock(message, userId, textDecoder);
     str += "<font color='";
-    if (message.messColor) str += message.messColor.toLowerCase();
+    if (message.messColor) str += ChatLogExporter.escapeAttribute(message.messColor.toLowerCase());
     str += "'>";
 
     const decodedName = ChatLogExporter.decode(message.name, textDecoder);
@@ -185,7 +189,8 @@ export class ChatLogExporter {
 
   /**
    * One line in the classic layout other log tools can read: the tab name, the portrait, any quoted
-   * or replied-to line, then the name and text in the speaker's colour.
+   * or replied-to line, then the name and text in the speaker's colour, on the bubble the line asked for
+   * as in the standard layout.
    *
    * Secret rolls, edits and deleted lines are marked as in the standard layout, and arrows in the text
    * are written as `＞`.
@@ -199,10 +204,10 @@ export class ChatLogExporter {
   ): string {
     if (!message) return '';
     let str = '';
-    str += `    <div class="m" style="color:${message.messColor.toLowerCase()}">\n`;
+    str += `    <div class="m" style="color:${ChatLogExporter.escapeAttribute(message.messColor.toLowerCase())}">\n`;
     str += `      <span class="tc"> [${tabName}]</span>\n`;
     str += `      ${ChatLogExporter.formatPortraitImage(message, imageSrcResolver)}\n`;
-    str += '      <div class="ct">\n';
+    str += `      <div ${ChatLogExporter.wordsBoxAttributes(message)}>\n`;
     str += '        ';
     const refBlock = ChatLogExporter.formatReferenceBlock(message, userId, textDecoder);
     if (refBlock) str += refBlock;
@@ -446,6 +451,15 @@ export class ChatLogExporter {
     return ChatLogExporter.mergeEntries(tabs, userId)
       .map((entry) => formatter(entry.tab.name, entry.message))
       .join('');
+  }
+
+  /**
+   * How the box a line's words stand in is written on the white page of these two layouts: laid on the
+   * bubble the line asked for on a light page, and on the page itself where it asked for none.
+   */
+  private static wordsBoxAttributes(message: ChatLogLine): string {
+    const ground = bubbleGroundOf(message, false);
+    return ground ? `class="ct bb" style="background-color:${ground}"` : 'class="ct"';
   }
 
   private static formatPortraitImage(message: ChatLogLine, imageSrcResolver?: ChatLogImageSrcResolver): string {

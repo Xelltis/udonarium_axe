@@ -19,6 +19,7 @@ import { TabletopDisplayService } from '@axe/application/tabletop/tabletop-displ
 import { ConfirmService } from '@axe/application/ui/confirm.service';
 import { ContextMenuAction, ContextMenuService } from '@axe/application/ui/context-menu.service';
 import { MenuLayoutService } from '@axe/application/ui/menu-layout.service';
+import { ThemeService } from '@axe/application/ui/theme.service';
 import { UiSignalService } from '@axe/application/ui/ui-signal.service';
 import { ViewModePreferenceService } from '@axe/application/ui/view-mode-preference.service';
 import { ViewportService } from '@axe/application/ui/viewport.service';
@@ -657,6 +658,26 @@ describe('ChatMessageComponent', () => {
 
       expect(spokenColour).toBeTruthy();
       expect(bubbleColourOf(rolled)).toBe(spokenColour);
+    });
+
+    it.each([false, true])('is kept under a whisper that needs it, the compact view %s', (compact) => {
+      fixture.componentRef.setInput('chatSimpleDispFlag', compact);
+      const whispered = (colours: Partial<ChatMessage>): boolean => {
+        const message = Object.assign(new ChatMessage(), { from: 'someone', to: 'me', text: '秘密', ...colours });
+        message.initialize();
+        fixture.componentRef.setInput('chatMessage', message);
+        fixture.detectChanges();
+        expect(fixture.nativeElement.querySelector('[data-secret]')).not.toBeNull();
+        return fixture.nativeElement.querySelector('[data-secret] [data-bubble]') !== null;
+      };
+      const [plain, faint] =
+        TestBed.inject(ThemeService).resolved() === 'dark' ? ['#ffffff', '#000000'] : ['#000000', '#ffffff'];
+      const bubble = { messBubbleLight: '#ffcc88', messBubbleDark: '#ffcc88' };
+
+      expect(whispered({ messColor: plain, ...bubble })).toBe(true);
+      expect(whispered({ messColor: faint })).toBe(true);
+      expect(whispered({ messColor: plain })).toBe(false);
+      expect(whispered({ messColor: '' })).toBe(false);
     });
   });
 
