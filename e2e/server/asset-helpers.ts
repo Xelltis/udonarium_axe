@@ -4,7 +4,7 @@ import { deflateSync } from 'node:zlib';
 import { Page } from '@playwright/test';
 
 import { openPanel } from '../helpers';
-import { expect, RoomServer } from './room-server';
+import { assetIdOf, expect, RoomServer } from './room-server';
 
 // What the specs of pictures and sounds on the room server share: watching what a page asks of the
 // room's asset store, and pictures no other test uploads.
@@ -48,10 +48,15 @@ export const askStore = (server: RoomServer, roomKey: string, id: string, author
     headers: { Origin: server.appUrl, ...(authorization ? { Authorization: authorization } : {}) },
   });
 
-/** The upload a page made, once it has made one. */
-export async function uploadOf(calls: AssetCall[]): Promise<AssetCall> {
-  await expect.poll(() => calls.some((call) => call.method === 'PUT'), { timeout: 20_000 }).toBe(true);
-  return calls.find((call) => call.method === 'PUT') as AssetCall;
+/**
+ * The upload a page made of a file handed to it, once it has made it. A page that makes a room uploads the picture
+ * on its first board as well, before or after it.
+ */
+export async function uploadOf(calls: AssetCall[], bytes: Buffer): Promise<AssetCall> {
+  const id = assetIdOf(bytes);
+  const made = () => calls.find((call) => call.method === 'PUT' && call.id === id);
+  await expect.poll(() => made() !== undefined, { timeout: 20_000 }).toBe(true);
+  return made() as AssetCall;
 }
 
 const CRC_TABLE = Array.from({ length: 256 }, (_, n) => {
