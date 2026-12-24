@@ -1,3 +1,146 @@
+## [1.93.0](https://github.com/Xelltis/udonarium_axe/compare/v1.92.0...v1.93.0) (2026-12-24)
+
+### ✨ Features
+
+* **adventure:** carry the rules of both SRDs over to the table ([87159fd](https://github.com/Xelltis/udonarium_axe/commit/87159fd7c2ffc9074451d5e9b7e31fd3d94d75dd))
+* **adventure:** lay out the callings to go on in, and tell of them on the sheet ([9805f77](https://github.com/Xelltis/udonarium_axe/commit/9805f77e883f2553e58daba2298867bbd9245aff))
+* **adventure:** let a party change what they wear on the way ([78a2930](https://github.com/Xelltis/udonarium_axe/commit/78a29307eadd37dfc0e018857580e775677b69fc))
+* **adventure:** tell of a pact weapon, a picked pocket and what is hallowed near ([7e3c88d](https://github.com/Xelltis/udonarium_axe/commit/7e3c88d26f784bbb5ba72a754620ae25d1df8761))
+* **adventure:** tell of what the new magic things do and what befalls their users ([0af135f](https://github.com/Xelltis/udonarium_axe/commit/0af135fbfe9cac0bf4e94baf522737147d458289))
+* **adventure:** tell of what the staffs and the things used up do ([c1493a2](https://github.com/Xelltis/udonarium_axe/commit/c1493a22d34ad22b4ca00e3fc4b20aa6dd71f65e))
+* **agent-tools:** let an adventure be begun with every choice the panel has ([d710007](https://github.com/Xelltis/udonarium_axe/commit/d71000762d4fd50a45a5d8efc09a6dadbd4c239c))
+* **board:** let a whiteboard or a cast place stand on every table ([24cc4f1](https://github.com/Xelltis/udonarium_axe/commit/24cc4f1267e2032656c3a658c116060760c47a29))
+* **card:** show a card in its overview as it lies on the table ([2920820](https://github.com/Xelltis/udonarium_axe/commit/292082057a2d465ea0d4325c2c55b807523d8a36))
+* **chat:** colour the bubble of a line with [吹き出し:色] ([290e860](https://github.com/Xelltis/udonarium_axe/commit/290e860effafa87396ead873b7a6c3e0fc2a76fc))
+* **dungeon-run:** choose how many beads to throw at once ([17da019](https://github.com/Xelltis/udonarium_axe/commit/17da019163122d0fd992a72b556b9888abaa5f5f))
+* **dungeon-run:** give each new magic thing a picture and tell how it is used ([16f166a](https://github.com/Xelltis/udonarium_axe/commit/16f166a7a34a8b60f515013d1876d50b5da8d71c))
+* **dungeon-run:** give what a pact blade and a nimble hand do their pictures ([5cc0a6d](https://github.com/Xelltis/udonarium_axe/commit/5cc0a6ddf577a190c0dec2cd90157b501939cb1f))
+* **dungeon-run:** show and choose all that the rules let a party do ([cb0f86f](https://github.com/Xelltis/udonarium_axe/commit/cb0f86f70a14130a6a4a834ae3b884c8694558c0))
+* **dungeon-run:** show what each of the party wears, and pictures for the magic things ([03d8334](https://github.com/Xelltis/udonarium_axe/commit/03d83344b56afbe0262e54fe681552a8f5fcf4bb))
+* **dungeon-run:** tell the slots of a pact and the spells of each calling apart ([5ef8285](https://github.com/Xelltis/udonarium_axe/commit/5ef82858a672c77b810ccb06033e3cef61fe3783))
+* **dungeon-run:** word the asking for legendary actions ([15c3128](https://github.com/Xelltis/udonarium_axe/commit/15c312865ce32cf296866c93aef4c7daf8c11c39))
+* **map:** generate a battlefield of several kinds of land on one map ([7c51972](https://github.com/Xelltis/udonarium_axe/commit/7c51972c81ba0cd034cbe4971be8ae91d773bf98))
+* **rules5e:** ask for the legendary actions of a creature played by hand, and let toys be broken ([49072b6](https://github.com/Xelltis/udonarium_axe/commit/49072b6cbf2f26d36c036f82a9051ba8b5a4e012))
+* **rules5e:** bring in every magic thing of the books that was still missing ([a998d40](https://github.com/Xelltis/udonarium_axe/commit/a998d40f54b92c50f39caf8e20d89ba00fda6a39))
+* **rules5e:** give staffs, wands and what is used up all that the books say they do ([8bd0c36](https://github.com/Xelltis/udonarium_axe/commit/8bd0c36a51b0694c1d74deb8563ef6ec13bfb1fb))
+* **rules5e:** give the pact of the blade its weapon, and mend what the later callings do ([696ef04](https://github.com/Xelltis/udonarium_axe/commit/696ef0453706d9ee04807981463937e8de5bfec2))
+* **rules5e:** go by both SRDs in all that is done in a fight and between fights ([aedbc08](https://github.com/Xelltis/udonarium_axe/commit/aedbc081ec81fa0f0caa76e49b49169cb7dc6f0e))
+* **rules5e:** have armour, shields and what is magic about them be worn as the books say ([fe08151](https://github.com/Xelltis/udonarium_axe/commit/fe08151f2b76fb20333943842fd39874b2f63382))
+* **rules5e:** have the spells told of in words alone do what the books say they do ([4973f53](https://github.com/Xelltis/udonarium_axe/commit/4973f53e5ef0197c5f36802d750cb3fb58805633))
+* **rules5e:** let an adventurer go on in more callings than one ([9d2757a](https://github.com/Xelltis/udonarium_axe/commit/9d2757a03267bbcb3a015bbf1bf49fcb44642b72))
+* **rules5e:** let poison be put on caltrops as it is on a trap ([6fdadeb](https://github.com/Xelltis/udonarium_axe/commit/6fdadebcb9e8c514a409634a8e37495aac20e94c))
+* **rules5e:** tell a roll for who acts first and a fall as what they are when asking about them ([eae4481](https://github.com/Xelltis/udonarium_axe/commit/eae4481a1f0e3660651c1678d6d0c7d07e9597f9))
+* **switch:** start a switch by what is said in the chat ([7b94574](https://github.com/Xelltis/udonarium_axe/commit/7b94574fdd307e55a9d81f53648a4b836fcfdfcd)), closes [#279](https://github.com/Xelltis/udonarium_axe/issues/279)
+* **table:** show or hide the grid on each wall of the table ([f4e2ce6](https://github.com/Xelltis/udonarium_axe/commit/f4e2ce67c46dec37612c9c4d9063b3f03ecd2eac))
+* **toolbar:** open the settings of a toolbar from its scene tabs ([ae3466a](https://github.com/Xelltis/udonarium_axe/commit/ae3466a0475fc97a124d3de45b5a3f1d540c9e75))
+* **turn-bar:** offer a piece's turn, its fight and its sheets from its face ([dc8a477](https://github.com/Xelltis/udonarium_axe/commit/dc8a477db5051e27356be50d9e4a6437e783ea7a))
+* **turn-bar:** reorder the sides and switch how the round goes from the bar ([f01255f](https://github.com/Xelltis/udonarium_axe/commit/f01255f666fba99a8df65a8ee2ce5a5b6da28f25))
+* **zone:** join a zone on entering it and choose how it is arranged ([3d608b2](https://github.com/Xelltis/udonarium_axe/commit/3d608b2130d3c57ca9879335cbad70e505f0cd22))
+
+### 🐛 Bug Fixes
+
+* **adventure:** add the eight other callings of the SRD to the ready adventurers ([13ea8f1](https://github.com/Xelltis/udonarium_axe/commit/13ea8f1129122ae702a59ce5a4fef59c99796cf8))
+* **adventure:** add the magic items of the SRD that bear on a fight ([d0b6048](https://github.com/Xelltis/udonarium_axe/commit/d0b60480129fb9ae80b6b8fb021623b030342761))
+* **adventure:** add the things of the SRD that are thrown in a fight, and two more to drink ([2cdaf03](https://github.com/Xelltis/udonarium_axe/commit/2cdaf033d1adffac98e22ff0d02b860398b569cc))
+* **adventure:** add the things of the SRD that call a creature up ([93c13cd](https://github.com/Xelltis/udonarium_axe/commit/93c13cdca0775096e09312d9adf338f8ad83bf03))
+* **adventure:** give the ready adventurers the magic items and the gold of their level ([7c91690](https://github.com/Xelltis/udonarium_axe/commit/7c91690ee970578218f3d6a9bb73292086415797))
+* **adventure:** have a turn end once what was done last has been shown ([b6e2d58](https://github.com/Xelltis/udonarium_axe/commit/b6e2d589c06044e4c8c45717b493754111ee94ce))
+* **adventure:** have call lightning strike near a point and come again each turn ([33c8e96](https://github.com/Xelltis/udonarium_axe/commit/33c8e9677269abc0fa27ae7f90266d9befd6b099))
+* **adventure:** have confusion, domination and the dance of the SRD work as the books say ([c92307b](https://github.com/Xelltis/udonarium_axe/commit/c92307b798a95bb8f551762ce147bafa0c30798b))
+* **adventure:** have nine spells of the SRD that guard a friend or shut a foe away work in a fight ([43cbd3d](https://github.com/Xelltis/udonarium_axe/commit/43cbd3dc1b8d33fe2779c7e48a962d56a6785413))
+* **adventure:** have one shut in the maze look for the way out, turn by turn ([a9c9001](https://github.com/Xelltis/udonarium_axe/commit/a9c900158d4ab75d99a5750a7de3544af6f5a1ad))
+* **adventure:** have seventeen more spells of the SRD do what they say in a fight ([a955992](https://github.com/Xelltis/udonarium_axe/commit/a95599290c432109db1274b8de352d9ded8fb989))
+* **adventure:** have spirit guardians ask the foes they come over as the caster moves ([6674b6a](https://github.com/Xelltis/udonarium_axe/commit/6674b6aab13365f7682440b6fa700eef0211272f))
+* **adventure:** have suggestion cast one of two ways, chosen as it is cast ([1fc04e9](https://github.com/Xelltis/udonarium_axe/commit/1fc04e9490dbd7926a70360dc184fb5841f041a8))
+* **adventure:** have the spells that call creatures up and change shapes do so on the table ([8e70cd4](https://github.com/Xelltis/udonarium_axe/commit/8e70cd4eb752a3546dc1dce07c985908d270d87f))
+* **adventure:** have the spells that stay ask their saves as each book has it ([ee6b353](https://github.com/Xelltis/udonarium_axe/commit/ee6b353ea32ee08d6ac206e0da076df4881f5ed6))
+* **adventure:** have true strike work as each book has it ([07a4ffb](https://github.com/Xelltis/udonarium_axe/commit/07a4ffb282b994097cc3f55db608b50f93588fc6))
+* **adventure:** let moonbeam and flaming sphere be moved as each book has it ([0dcf746](https://github.com/Xelltis/udonarium_axe/commit/0dcf7466da434a7ff29a09de1eb7254b1da98028))
+* **adventure:** let moonbeam and flaming sphere light the dark, and moonbeam hold shapes ([8486429](https://github.com/Xelltis/udonarium_axe/commit/8486429f506436c27ca841e99b8a637bef967dd0))
+* **adventure:** let the ready adventurers grow to the twentieth level by the rules ([0ca09c4](https://github.com/Xelltis/udonarium_axe/commit/0ca09c4266b9ab9984d1e86d0c57df62e9eac02b))
+* **adventure:** read every spell of the books, and the spells three creatures cast that were missed ([0a727f1](https://github.com/Xelltis/udonarium_axe/commit/0a727f14bc43fb17de12d460950651301c0e2bce))
+* **adventure:** read only the stat blocks of the 5.1 book into its creatures ([cd88a48](https://github.com/Xelltis/udonarium_axe/commit/cd88a48bb2ab99fa244b2cd13247c454414a6bef))
+* **adventure:** set guardian of faith in a space of its own and have it ask foes only ([09e29b8](https://github.com/Xelltis/udonarium_axe/commit/09e29b8a760e0f7e46f593cb194482b6790cc127))
+* **assets:** give the ranger a longbow forged smooth, strung from tip to tip ([3496b46](https://github.com/Xelltis/udonarium_axe/commit/3496b463bc6dd83f6b303cb5c76166184894a08e))
+* **assets:** mend the paladin's sword and make the ranger anew with a true bow ([3a825cc](https://github.com/Xelltis/udonarium_axe/commit/3a825cc8fbadb744fe817e17347ea05684074b04))
+* **chat:** keep the tab that came back picked as word of its deletion arrives ([f9d3265](https://github.com/Xelltis/udonarium_axe/commit/f9d32657b2d80fc8d314e759166b3cd19fc34875))
+* **dungeon-run:** choose the level of the adventurers with a number and a step either way ([5037ede](https://github.com/Xelltis/udonarium_axe/commit/5037ede75395f2a7963b2d3a5fb47ed5a8155b83))
+* **dungeon-run:** show long names whole in narrow panels ([9aeba5e](https://github.com/Xelltis/udonarium_axe/commit/9aeba5e1d71b62d16321fcc20ff5533b7ff2c1d8))
+* **dungeon-run:** show the band of what one does with no fight on, and keep every band on the screen ([6872d1e](https://github.com/Xelltis/udonarium_axe/commit/6872d1e2a371513e2b51d00514a56ee76824a1a2))
+* **room:** keep the first table of a joining page out of the room ([83a9b9d](https://github.com/Xelltis/udonarium_axe/commit/83a9b9d3e94cda4da0de82550084712dd19ac2e6))
+* **rules5e:** save again each day against what draws somebody or drives it off ([d06eb73](https://github.com/Xelltis/udonarium_axe/commit/d06eb73ee55e017450e6f3673df6d7d7f09ae593))
+* **table:** draw the walls of spells through WebGPU ([4fd3003](https://github.com/Xelltis/udonarium_axe/commit/4fd3003c91121518d9552f64fd9a5a764c1c4483))
+* **table:** write nothing over the table once its page is taken down ([61324ba](https://github.com/Xelltis/udonarium_axe/commit/61324baa5e15c5a78d067edd9005d3c7fc29a34d))
+* **water:** end the sea where the board ends ([1f82ac6](https://github.com/Xelltis/udonarium_axe/commit/1f82ac65a2c2b5539127a479bd3140a05c3d4b64))
+
+### ⚡ Performance
+
+* **adventure:** work out the turns of those acting by themselves in slices ([7cb39a8](https://github.com/Xelltis/udonarium_axe/commit/7cb39a844d76fd625e9643cb697d109a227aab74))
+* **app:** fetch what only some rooms use when it is first used ([b7ca8cc](https://github.com/Xelltis/udonarium_axe/commit/b7ca8cc2c9ea9bc557475093d62a4f706378c087))
+* **effect:** draw breath, light and smoke with less work a frame ([fca3503](https://github.com/Xelltis/udonarium_axe/commit/fca35039c9efb5b6238c5ee612bdee44e1ce9510))
+* **map:** lay out the land of a battlefield in less time ([5e2f9f4](https://github.com/Xelltis/udonarium_axe/commit/5e2f9f4bf414f630e6c770b0ad5fdd2a16de32ad))
+* **rules5e:** think a turn over in less time ([6546774](https://github.com/Xelltis/udonarium_axe/commit/6546774ec18c299d40ad40458426b3e904205043))
+
+### 📝 Documentation
+
+* **assets:** leave the estimate of the field of view out of the credits of the class models ([75af6a8](https://github.com/Xelltis/udonarium_axe/commit/75af6a8026a45dbc50a3126d088561e532e6b22b))
+* **chat:** tell how the bubble of a line is coloured ([02f926c](https://github.com/Xelltis/udonarium_axe/commit/02f926cb44f9f1aa8435811afdee432004757f4e))
+* **dungeon-run:** describe how the magic items are written and applied ([3ac72c2](https://github.com/Xelltis/udonarium_axe/commit/3ac72c243512d38fd9d903db9c234c72a341153f))
+* **dungeon-run:** describe the magic items the ready adventurers have by their level ([21f40fb](https://github.com/Xelltis/udonarium_axe/commit/21f40fb09efd21700658eb6d15737a41022af9af))
+* **dungeon-run:** describe the spells that call creatures up and change shapes ([2c62c66](https://github.com/Xelltis/udonarium_axe/commit/2c62c66275eab3b5edfd8d4e1665b2b40dddd2d5))
+* **dungeon-run:** tell how the things that call a creature up are written ([078221e](https://github.com/Xelltis/udonarium_axe/commit/078221eb9d8012c6421f7b2946403de502e77e81))
+* **dungeon-run:** tell of the things in the pouch that are thrown in a fight ([de8a038](https://github.com/Xelltis/udonarium_axe/commit/de8a0381dd9ce5d3a91164e0a352dcf9502e8826))
+* **dungeon-run:** tell of the twelve callings and how a ready adventurer is made ([17f74b2](https://github.com/Xelltis/udonarium_axe/commit/17f74b2f6366e34e4a6db62813421a55b1677bee))
+* **dungeon-run:** tell when the spells that stay ask their saves ([c298322](https://github.com/Xelltis/udonarium_axe/commit/c2983226156557ed823eada163ce4673f820fe7d))
+* **release-notes:** add v1.92.1 ([17364d3](https://github.com/Xelltis/udonarium_axe/commit/17364d33b578d7636ca454e54df929d396191890))
+* **release-notes:** fold the notes of v1.92.1 into v1.93.0 ([0fe1156](https://github.com/Xelltis/udonarium_axe/commit/0fe1156cdb02307d8f7984b1bfb0a87b5060a3e9))
+* tell how the adventures work now, and add the notes of v1.93.0 ([48ac6fe](https://github.com/Xelltis/udonarium_axe/commit/48ac6fe4f67a1abac7689a3042cbe35dd6c5d975))
+* tell which spells leave what happens to the game master ([bbb44d3](https://github.com/Xelltis/udonarium_axe/commit/bbb44d303c43f127448b0caf75ba0463c2a5fc74))
+* tell whose turn a mount moves in, and date the notes of v1.93.0 ([3811030](https://github.com/Xelltis/udonarium_axe/commit/3811030ff2345dc5da786e7866d858abba457640))
+* **turn-order:** tell how the sides are reordered from the turn bar ([1d5170a](https://github.com/Xelltis/udonarium_axe/commit/1d5170aaf132e4791815c0d7e34f58fd09baac2b))
+* **turn-order:** tell what the menu of a face on the turn bar offers ([936ba7b](https://github.com/Xelltis/udonarium_axe/commit/936ba7bbe70afb71fe425a262d875148716c5184))
+
+### ♻️ Refactor
+
+* **adventure:** keep the books of the rules as TypeScript ([14ff1cf](https://github.com/Xelltis/udonarium_axe/commit/14ff1cf086352bd12a653f9892d7aba4e7af60d9))
+
+### ✅ Tests
+
+* **adventure:** keep a mount up until its own turn comes round ([2031d03](https://github.com/Xelltis/udonarium_axe/commit/2031d031287f446555bcb7d1d5ff7c2455143dac))
+* **e2e:** follow the new buttons and the questions asked in an adventure ([4d70b26](https://github.com/Xelltis/udonarium_axe/commit/4d70b2613c33477e656014a4f224bcda9627b5ff))
+* **e2e:** leave the questions of a fight without waiting for them to be there ([54bdc62](https://github.com/Xelltis/udonarium_axe/commit/54bdc626bda5177229bd13b765683cffdfa0db02))
+* **e2e:** open a room read from a save by its invite link ([cd86687](https://github.com/Xelltis/udonarium_axe/commit/cd86687476e555b447d6a168dde8469efc4e3fda))
+* **e2e:** wait for the upload of the file that was added, not for the first one ([d5434f1](https://github.com/Xelltis/udonarium_axe/commit/d5434f1ec17c9438ecfb3270dcfa3c165698c68a))
+* leave nothing of one spec file to the files a worker runs after it ([dbe9e5d](https://github.com/Xelltis/udonarium_axe/commit/dbe9e5d08f00d4ee7fc705292b536b0ae2414af8))
+* sort copies in the way the specs are compiled for ([b99b171](https://github.com/Xelltis/udonarium_axe/commit/b99b171165bf5688cc02776b70c814d5ba57720f))
+* split the slow specs and run them on smaller boards ([0058103](https://github.com/Xelltis/udonarium_axe/commit/005810333a1f68b1f927282b9e2d32b967fe5d40))
+* **visual:** take the shots again with the menu of the toolbar at the end of its tabs ([a0727ac](https://github.com/Xelltis/udonarium_axe/commit/a0727acceb5a215154943f93eddc2480a9dddebe))
+
+### 🏗 Build
+
+* **test:** build the specs without checking types and check them on their own ([16b06bb](https://github.com/Xelltis/udonarium_axe/commit/16b06bbf68424da54d375f975aea21fee9aea7f4))
+* **typecheck:** check the specs against the types of the app ([e416086](https://github.com/Xelltis/udonarium_axe/commit/e416086fffec55d8e527a868d24b10e975bced02))
+
+### 🤖 CI
+
+* **deps:** bump the github-actions group with 2 updates ([b015f78](https://github.com/Xelltis/udonarium_axe/commit/b015f786109734a69f469e0c84ea8bf6a99761c9))
+
+### 🧹 Chore
+
+* **deps-dev:** bump the development-minor-patch group across 1 directory with 4 updates ([fb1c21b](https://github.com/Xelltis/udonarium_axe/commit/fb1c21b2a9ad634c596bc44f2972b3573ea3234e))
+* **deps:** bump domutils from 4.0.2 to 4.1.2 ([17e9c57](https://github.com/Xelltis/udonarium_axe/commit/17e9c577bc6c8cd75a63d13b7dab4926304411fe))
+* **deps:** bump es-toolkit from 1.52.0 to 1.54.0 ([1d971a8](https://github.com/Xelltis/udonarium_axe/commit/1d971a817f390602f440e63c6847fccfa6cb036a))
+* **deps:** bump hono from 4.13.19 to 4.13.28 ([a3179d8](https://github.com/Xelltis/udonarium_axe/commit/a3179d84b31724bf428311a846de6a17298c25d0))
+* **deps:** bump the angular group with 11 updates ([30e2146](https://github.com/Xelltis/udonarium_axe/commit/30e2146aa727ff643ba9c770ea28d63c74a3c986))
+* **deps:** bump the production-minor-patch group across 1 directory with 10 updates ([fef1e19](https://github.com/Xelltis/udonarium_axe/commit/fef1e193bdadafe931154c6430067bda2e49a038))
+* **deps:** take axios and domutils to the versions with their advisories mended ([b526ede](https://github.com/Xelltis/udonarium_axe/commit/b526edea2e92c806a3419afea097a9808933ddde))
+* **deps:** take three.js to 0.188 and three-vrm to 3.7, the scenes looking as they did ([60d0195](https://github.com/Xelltis/udonarium_axe/commit/60d0195299d287dbf65b9999c16ad31220da5dfc))
+* **deps:** take what came out since to its newest ([ba870c0](https://github.com/Xelltis/udonarium_axe/commit/ba870c08325175ca953cef14310734eb77e533fb))
+
+### 💄 Style
+
+* **rules5e:** put the imports in order ([eaebe6a](https://github.com/Xelltis/udonarium_axe/commit/eaebe6a64de3edbc7fc418881bf001f806556010))
+
 ## [1.92.0](https://github.com/Xelltis/udonarium_axe/compare/v1.91.0...v1.92.0) (2026-12-19)
 
 ### ✨ Features
