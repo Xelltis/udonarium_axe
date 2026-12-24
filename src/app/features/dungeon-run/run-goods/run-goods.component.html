@@ -7,11 +7,11 @@
           <span class="max-w-32 truncate font-semibold">{{ one.name }}</span>
           @for (thing of one.on; track thing.id) {
             <span
-              class="border-ui-border-panel bg-ui-input inline-flex max-w-full items-center gap-0.5 rounded-full border border-solid py-0.5 pr-0.5 pl-2"
+              class="border-ui-border-panel bg-ui-input inline-flex max-w-full items-center gap-0.5 rounded-[14px] border border-solid py-0.5 pr-0.5 pl-2"
               [class.pr-2]="!thing.mayTakeOff"
               [title]="thing.does"
             >
-              <span class="min-w-0 truncate">{{ thing.name }}</span>
+              <span class="min-w-0 wrap-anywhere">{{ thing.name }}</span>
               @if (thing.mayTakeOff) {
                 <button
                   class="text-ui-muted hover:bg-ui-hover hover:text-ui-text m-0 inline-flex size-6 shrink-0 cursor-pointer items-center justify-center rounded-full border-none bg-transparent p-0"

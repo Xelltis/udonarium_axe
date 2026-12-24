@@ -68,7 +68,7 @@
         @for (role of roles; track role.id) {
           @let count = draft().party[role.id];
           <li
-            class="border-ui-border-panel bg-ui-input rounded-ui flex items-center gap-1 border border-solid p-1 @min-[400px]:gap-1.5 @min-[400px]:px-1.5"
+            class="border-ui-border-panel bg-ui-input rounded-ui flex items-center gap-1 border border-solid p-1 @min-[480px]:gap-1.5 @min-[480px]:px-1.5"
             [attr.data-testid]="'run-hero-' + role.id"
             [title]="
               ('feature.dungeonRun.role.' + role.id | transloco) +
@@ -87,7 +87,7 @@
               'feature.dungeonRun.role.' + role.id | transloco
             }}</span>
             <button
-              class="rounded-ui-sm border-ui-border-panel bg-ui-panel text-ui-text hover:bg-ui-hover m-0 flex size-6 shrink-0 cursor-pointer items-center justify-center border border-solid p-0 disabled:cursor-not-allowed disabled:opacity-40 @min-[400px]:size-7"
+              class="rounded-ui-sm border-ui-border-panel bg-ui-panel text-ui-text hover:bg-ui-hover m-0 flex size-6 shrink-0 cursor-pointer items-center justify-center border border-solid p-0 disabled:cursor-not-allowed disabled:opacity-40 @min-[480px]:size-7"
               type="button"
               [attr.aria-label]="
                 'feature.dungeonRun.setup.fewer' | transloco: { role: 'feature.dungeonRun.role.' + role.id | transloco }
@@ -100,7 +100,7 @@
             </button>
             <span class="w-3 text-center font-semibold tabular-nums">{{ count }}</span>
             <button
-              class="rounded-ui-sm border-ui-border-panel bg-ui-panel text-ui-text hover:bg-ui-hover m-0 flex size-6 shrink-0 cursor-pointer items-center justify-center border border-solid p-0 disabled:cursor-not-allowed disabled:opacity-40 @min-[400px]:size-7"
+              class="rounded-ui-sm border-ui-border-panel bg-ui-panel text-ui-text hover:bg-ui-hover m-0 flex size-6 shrink-0 cursor-pointer items-center justify-center border border-solid p-0 disabled:cursor-not-allowed disabled:opacity-40 @min-[480px]:size-7"
               type="button"
               [attr.aria-label]="
                 'feature.dungeonRun.setup.more' | transloco: { role: 'feature.dungeonRun.role.' + role.id | transloco }

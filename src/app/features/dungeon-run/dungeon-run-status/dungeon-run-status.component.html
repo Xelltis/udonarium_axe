@@ -82,7 +82,10 @@
             <div class="flex min-w-0 flex-1 flex-col gap-0.5">
               <p class="m-0 flex items-center gap-2">
                 <span class="min-w-0 flex-1 truncate font-semibold" data-testid="run-hero-name">{{ hero.name }}</span>
-                <span class="bg-ui-input h-2 w-[45%] shrink-0 overflow-hidden rounded-full" aria-hidden="true">
+                <span
+                  class="bg-ui-input h-2 w-[30%] shrink-0 overflow-hidden rounded-full @min-[400px]:w-[45%]"
+                  aria-hidden="true"
+                >
                   <span
                     class="block h-full rounded-full transition-[width] duration-300"
                     [class]="hero.hp * 4 <= hero.most ? 'bg-ui-danger' : 'bg-ui-success'"

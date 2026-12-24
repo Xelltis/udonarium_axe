@@ -18,7 +18,7 @@
           @for (worn of one.worn; track worn.id) {
             @let mayTakeOff = one.isMine && !isFighting() && !worn.isStuck;
             <span
-              class="border-ui-border-panel bg-ui-input inline-flex max-w-full items-center gap-0.5 rounded-full border border-solid py-0.5 pr-0.5 pl-2"
+              class="border-ui-border-panel bg-ui-input inline-flex max-w-full items-center gap-0.5 rounded-[14px] border border-solid py-0.5 pr-0.5 pl-2"
               [class.pr-2]="!mayTakeOff"
               [title]="worn.does"
               [attr.data-testid]="'run-worn-' + worn.key"
@@ -32,7 +32,7 @@
                   >{{ worn.bond === 'attuned' ? 'link' : worn.bond === 'unattuned' ? 'link_off' : 'help_outline' }}</i
                 >
               }
-              <span class="min-w-0 truncate">{{ worn.name }}</span>
+              <span class="min-w-0 wrap-anywhere">{{ worn.name }}</span>
               @if (worn.left) {
                 <span class="text-ui-muted shrink-0 text-[11px] tabular-nums">{{ worn.left }}</span>
               }
