@@ -5,6 +5,28 @@ import { ObjectStore } from '@axe/core/sync/object-store';
 
 const IDENTIFIER_ATTRIBUTE = 'identifier';
 
+let readingRoom = false;
+
+/**
+ * Reads a whole room back, in place of the one taken away just before and with every identifier in it
+ * already said to be coming back. While it is read, what is kept under its identifier only as a part of a
+ * room takes it up (see {@link isReadingRoom}), and none of it is said to be coming back again.
+ */
+export function readRoom(read: () => void): void {
+  const outer = readingRoom;
+  readingRoom = true;
+  try {
+    read();
+  } finally {
+    readingRoom = outer;
+  }
+}
+
+/** Whether a whole room is being read back, as opposed to one thing of it brought into a room in play. */
+export function isReadingRoom(): boolean {
+  return readingRoom;
+}
+
 /**
  * The object's fields as XML attributes, with its identifier written alongside them.
  *
@@ -84,6 +106,6 @@ export function takeUpPersistedIdentifier(
     return false;
   }
   gameObject.takeIdentifier(persisted);
-  if (!ObjectStore.instance.get(persisted)) ObjectStore.instance.announceComingBack([persisted]);
+  if (!readingRoom && !ObjectStore.instance.get(persisted)) ObjectStore.instance.announceComingBack([persisted]);
   return true;
 }

@@ -5,7 +5,11 @@ import { SyncObject, SyncVar } from '@axe/core/sync/decorator';
 import { GameObject, type ObjectContext } from '@axe/core/sync/game-object';
 import { type SavedAttributes } from '@axe/core/sync/object-serializer';
 import { ObjectStore } from '@axe/core/sync/object-store';
-import { takePersistedIdentifierOut, takeUpPersistedIdentifier } from '@axe/core/sync/persisted-identifier';
+import {
+  isReadingRoom,
+  takePersistedIdentifierOut,
+  takeUpPersistedIdentifier,
+} from '@axe/core/sync/persisted-identifier';
 import { clamp } from '@axe/core/util/clamp';
 import { generateUuid } from '@axe/core/util/uuid';
 import { BuffManager } from '@axe/domain/character/buff-manager';
@@ -85,6 +89,43 @@ function standOnBody(part: GameCharacter, body: GameCharacter): void {
   const offset = middleOffsetPx(body, cellPx) - middleOffsetPx(part, cellPx);
   part.location.x = body.location.x + offset;
   part.location.y = body.location.y + offset;
+}
+
+/** How far apart two middles may be, in table pixels, for one piece to be taken as standing on another. */
+const STOOD_ON_PX = 1;
+
+/**
+ * Binds the parts and the riders that a room saved before pieces kept their identifiers brings to what
+ * they were saved on. Each names its body or its mount by an identifier nothing goes by any more, but
+ * stands where that stands, middle on middle, in the same place: the piece found there that may be a
+ * body, or that is a mount, is taken for it. Where several might be the body, one neither held on to nor a
+ * mount comes first, as a held piece and a ridden mount stand there too. One that stands on none is left
+ * as it is.
+ */
+export function bindToWhatIsStoodOn(): void {
+  const pieces = ObjectStore.instance.getObjects(GameCharacter);
+  const cellPx = viewedCellPx();
+  const middle = (piece: GameCharacter, along: 'x' | 'y') => piece.location[along] + middleOffsetPx(piece, cellPx);
+  const isPart = (piece: GameCharacter) =>
+    isPartOf({ id: piece.identifier, ridingOn: piece.ridingOn, rideSeat: piece.rideSeat });
+  const bodiesFirst = [...pieces].sort((a, b) => bodyRank(a) - bodyRank(b));
+  for (const piece of pieces) {
+    if (piece.ridingOn === '' || ObjectStore.instance.get(piece.ridingOn)) continue;
+    const under = bodiesFirst.find(
+      (one) =>
+        one !== piece &&
+        (isPart(piece) ? !isPart(one) : one.mountable === '1') &&
+        one.location.name === piece.location.name &&
+        Math.abs(middle(one, 'x') - middle(piece, 'x')) <= STOOD_ON_PX &&
+        Math.abs(middle(one, 'y') - middle(piece, 'y')) <= STOOD_ON_PX
+    );
+    if (under) piece.ridingOn = under.identifier;
+  }
+}
+
+/** How late a piece is taken for the body of a part standing on it, among others standing there. */
+function bodyRank(piece: GameCharacter): number {
+  return (piece.grabbedBy !== '' ? 2 : 0) + (piece.mountable === '1' ? 1 : 0);
 }
 
 /** The name of the sheet section that holds where a character's portrait stands. */
@@ -635,27 +676,28 @@ export class GameCharacter extends OwnedTabletopObject {
   }
 
   /**
-   * What a save writes of the piece. One holding a hand writes its identifier too, which the cards in
-   * its hand name it by, so that the room read back finds the hand still held by it.
+   * What a save writes of the piece, its identifier among it: what is bound to the piece names it by
+   * that, its parts, who rides it, whom it holds on to, the ranges and lights that follow it and the
+   * cards in its hand, and finds it again by that once the room is read back.
    */
   override toAttributes(): Attributes {
-    const attributes = super.toAttributes();
-    return this.holdsHand ? { ...attributes, identifier: this.identifier } : attributes;
+    return { ...super.toAttributes(), identifier: this.identifier };
   }
 
   /**
-   * Reads the piece back from a file. One saved holding a hand takes up the identifier written with
-   * it, as a room read back brings it, unless something here goes by it already or it was taken away
-   * here: then it is a piece of its own, a copy or one brought in again beside itself, and holds no
-   * hand. The identifier of a piece that holds none is not read. Nor does a piece keep the mark scenes
-   * name one by where another here has it, as the one it is a copy of does.
+   * Reads the piece back from a file. In a room read back it takes up the identifier written with it.
+   * Brought into a room in play on its own, only one saved holding a hand does, unless something here
+   * goes by it already or it was taken away here: then it is a piece of its own, a copy or one brought
+   * in again beside itself, and holds no hand. Any other brought in so is a piece of its own. Nor does
+   * a piece keep the mark scenes name one by where another here has it, as the one it is a copy of does.
    */
   override parseAttributes(attributes: SavedAttributes): void {
     super.parseAttributes(attributes);
     const persisted = takePersistedIdentifierOut(this.attributes);
     if (this.sceneKey && isSceneKeyTaken(this.sceneKey)) this.attributes['sceneKey'] = '';
-    if (!this.holdsHand) return;
-    if (!takeUpPersistedIdentifier(this, persisted, { whenTaken: 'copy' })) this.attributes['handHeld'] = '';
+    if (!this.holdsHand && !isReadingRoom()) return;
+    const taken = takeUpPersistedIdentifier(this, persisted, { whenTaken: 'copy' });
+    if (!taken && this.holdsHand) this.attributes['handHeld'] = '';
   }
 
   /** Takes the piece out of the room, and its parts that stood where it stood with it. */

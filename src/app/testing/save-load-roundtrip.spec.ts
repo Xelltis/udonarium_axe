@@ -348,7 +348,7 @@ describe('save and load round trip', () => {
       serializer.parseXml(`<room>${inner}</room>`);
     }
 
-    it('writes its identifier with its fields, which a piece holding none leaves out', () => {
+    it('writes its identifier with its fields, as a piece holding none does', () => {
       const held = holding('piece-held');
       const bare = new GameCharacter('piece-bare');
       bare.initialize();
@@ -356,7 +356,7 @@ describe('save and load round trip', () => {
       card.toHand(characterHolderOf(held.identifier));
 
       expect(held.toAttributes()).toMatchObject({ handHeld: '1', identifier: 'piece-held' });
-      expect('identifier' in bare.toAttributes()).toBe(false);
+      expect(bare.toAttributes()['identifier']).toBe('piece-bare');
       expect(serializer.toXml(card)).toContain('location.name="hand:@piece-held"');
     });
 
@@ -401,7 +401,7 @@ describe('save and load round trip', () => {
       copy.initialize();
 
       expect([copy.identifier, copy.holdsHand]).toEqual([fresh, false]);
-      expect('identifier' in copy.toAttributes()).toBe(false);
+      expect(copy.toAttributes()['identifier']).toBe(fresh);
       expect(original.holdsHand).toBe(true);
     });
 
@@ -428,7 +428,7 @@ describe('save and load round trip', () => {
       const stray = serializer.parseXml('<character identifier="piece-stray"></character>') as GameCharacter;
 
       expect([old.holdsHand, stray.holdsHand, stray.identifier === 'piece-stray']).toEqual([false, false, false]);
-      expect('identifier' in stray.toAttributes()).toBe(false);
+      expect(stray.toAttributes()['identifier']).toBe(stray.identifier);
     });
 
     it('reads holding none from an older peer that sends the piece without the mark', () => {

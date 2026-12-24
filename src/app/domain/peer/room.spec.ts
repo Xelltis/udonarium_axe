@@ -5,7 +5,7 @@ import { ImageStorage } from '@axe/core/storage/image-storage';
 import { ObjectSerializer } from '@axe/core/sync/object-serializer';
 import { ObjectStore } from '@axe/core/sync/object-store';
 import { Card } from '@axe/domain/card/card';
-import { GameCharacter } from '@axe/domain/character/game-character';
+import { bindToWhatIsStoodOn, GameCharacter } from '@axe/domain/character/game-character';
 import { ChatMessage } from '@axe/domain/chat/chat-message';
 import { ChatReaction } from '@axe/domain/chat/chat-reaction';
 import { StampPack } from '@axe/domain/chat/stamp-pack';
@@ -26,6 +26,7 @@ import { SwitchFlag } from '@axe/domain/tabletop/board-switch/switch-flag';
 import { FloorPicture } from '@axe/domain/tabletop/floor-picture';
 import { GameTable } from '@axe/domain/tabletop/game-table';
 import { LightSource } from '@axe/domain/tabletop/light-source';
+import { RangeArea } from '@axe/domain/tabletop/range';
 import { TableRuler } from '@axe/domain/tabletop/table-ruler';
 import { Terrain } from '@axe/domain/tabletop/terrain';
 import { WhiteBoard } from '@axe/domain/tabletop/white-board';
@@ -423,6 +424,108 @@ describe('Room', () => {
       expect(parties).toHaveLength(1);
       expect(parties[0].name).toBe('');
       expect(parties[0].color).toBe(PARTY_COLORS[0]);
+    });
+  });
+
+  describe('what is bound to a piece by its identifier', () => {
+    afterEach(() => {
+      for (const kind of [GameCharacter, RangeArea, LightSource]) {
+        for (const object of store.getObjects(kind as typeof GameCharacter)) object.destroy();
+      }
+      store.clearDeleteHistory();
+    });
+
+    /** Makes a creature of two parts, a rider on a horse, and one held on to, with a range and a light following. */
+    function boundRoom(): string {
+      const [body, head, arm, horse, rider, held] = ['竜', '頭', '腕', '馬', '騎士', '盗賊'].map((name) => {
+        const piece = GameCharacter.create(name, 1, '');
+        return piece;
+      });
+      for (const part of [head, arm]) [part.ridingOn, part.rideSeat] = [body.identifier, 'part'];
+      body.partTurns = 'own';
+      horse.mountable = '1';
+      rider.ridingOn = horse.identifier;
+      held.grabbedBy = body.identifier;
+      const range = new RangeArea();
+      range.initialize();
+      range.followingCharacterIdentifier = rider.identifier;
+      const light = new LightSource();
+      light.initialize();
+      light.followingCharacterIdentifier = rider.identifier;
+      // The page the specs run in reads no attribute with a dot in its name, where a piece stands among them.
+      return new Room().innerXml().replace(/ [\w-]+\.[\w.]+="[^"]*"/g, '');
+    }
+
+    const named = (name: string): GameCharacter => {
+      const found = store.getObjects<GameCharacter>(GameCharacter).filter((piece) => piece.name === name);
+      expect(found, name).toHaveLength(1);
+      return found[0];
+    };
+
+    function expectBound(): void {
+      expect(named('竜').partsAlong()).toEqual([named('頭'), named('腕')]);
+      expect(named('騎士').ridingOn).toBe(named('馬').identifier);
+      expect(named('盗賊').grabbedBy).toBe(named('竜').identifier);
+      expect(store.getObjects(RangeArea)[0].followingCharacterIdentifier).toBe(named('騎士').identifier);
+      expect(store.getObjects(LightSource)[0].followingCharacterIdentifier).toBe(named('騎士').identifier);
+    }
+
+    it('is bound to it still in the room read back, over the one it was saved from and read in twice alike', () => {
+      const saved = boundRoom();
+
+      loadRoom(saved);
+      expectBound();
+
+      loadRoom(saved);
+      expectBound();
+    });
+
+    it('is bound to it still in the room read back where there was none of it, as in a browser opened anew', () => {
+      const saved = boundRoom();
+      for (const object of store.getObjects()) store.remove(object);
+
+      loadRoom(saved);
+
+      expectBound();
+    });
+
+    it('says the pieces are coming back in one word for all of them, as a seat that saw them go refuses them', () => {
+      const saved = boundRoom();
+      const pieces = store.getObjects<GameCharacter>(GameCharacter).map((piece) => piece.identifier);
+      const said: string[][] = [];
+      const off = networkMessage$.subscribe((message) => {
+        if (message.eventName !== 'FORGET_DELETED_OBJECTS') return;
+        said.push((message.data as { identifiers: string[] }).identifiers.filter((one) => pieces.includes(one)));
+      });
+      try {
+        setNetworkIsolated(true);
+        loadRoom(saved);
+      } finally {
+        setNetworkIsolated(false);
+        off();
+      }
+
+      expect(said.filter((identifiers) => identifiers.length > 0)).toHaveLength(1);
+      expect(new Set(said.flat())).toEqual(new Set(pieces));
+    });
+
+    it('binds the parts and the riders of a room saved before pieces kept their identifiers to what they stand on', () => {
+      const saved = boundRoom().replace(/(<character [^>]*?) identifier="[^"]*"/g, '$1');
+
+      loadRoom(saved);
+
+      expect(named('竜').partsAlong()).toEqual([named('頭'), named('腕')]);
+      expect(named('騎士').ridingOn).toBe(named('馬').identifier);
+    });
+
+    it('leaves one it finds nothing under as it was, every piece standing apart', () => {
+      boundRoom();
+      store.getObjects<GameCharacter>(GameCharacter).forEach((piece, at) => (piece.location.x = at * 100));
+      for (const piece of [...named('竜').partsAlong(), named('騎士')]) piece.ridingOn = 'gone';
+
+      bindToWhatIsStoodOn();
+
+      expect(['頭', '腕', '騎士'].map((name) => named(name).ridingOn)).toEqual(['gone', 'gone', 'gone']);
     });
   });
 

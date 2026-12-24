@@ -6,10 +6,11 @@ import { SyncObject, SyncVar } from '@axe/core/sync/decorator';
 import { GameObject } from '@axe/core/sync/game-object';
 import { identifiersIn, InnerXml, ObjectSerializer } from '@axe/core/sync/object-serializer';
 import { ObjectStore } from '@axe/core/sync/object-store';
+import { readRoom } from '@axe/core/sync/persisted-identifier';
 import { DungeonRun } from '@axe/domain/adventure/dungeon-run';
 import { Card } from '@axe/domain/card/card';
 import { CardStack } from '@axe/domain/card/card-stack';
-import { GameCharacter } from '@axe/domain/character/game-character';
+import { bindToWhatIsStoodOn, GameCharacter } from '@axe/domain/character/game-character';
 import { ChatMessage } from '@axe/domain/chat/chat-message';
 import { ChatReaction } from '@axe/domain/chat/chat-reaction';
 import { StampPack } from '@axe/domain/chat/stamp-pack';
@@ -176,9 +177,13 @@ export class Room extends GameObject implements InnerXml {
         object.destroy();
       }
       this.announceWhatIsComingBack(element);
-      for (let i = 0; i < element.children.length; i++) {
-        ObjectSerializer.instance.parseXml(element.children[i]);
-      }
+      readRoom(() => {
+        for (let i = 0; i < element.children.length; i++) {
+          ObjectSerializer.instance.parseXml(element.children[i]);
+        }
+      });
+      const pieces = Array.from(element.children).filter((child) => child.nodeName === GameCharacter.aliasName);
+      if (pieces.some((piece) => !piece.hasAttribute('identifier'))) bindToWhatIsStoodOn();
       // The usual set is made only when there are none here and none brought in.
       if (ObjectStore.instance.getObjects(EffectPreset).length < 1) {
         ObjectStore.instance.announceComingBack(DEFAULT_EFFECT_PRESET_SEEDS.map((seed) => seed.identifier));
