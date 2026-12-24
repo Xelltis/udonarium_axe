@@ -40,7 +40,8 @@ export const PASS = '-';
  * whom one `unseats`, striking at a mount that leaves its reach or at whoever is on that; whether one `bears` somebody
  * on its back; whether what one casts on itself alone goes to its `steed` as well; which
  * shield one `dons`; what one saved against it `deflects` back; what moves one it `braces` itself against; what of somebody's `engulfs` one; whether one
- * `swears` to bring down whom it shoots at; or what of a card that `fates` one has it do.
+ * `swears` to bring down whom it shoots at; what of a card that `fates` one has it do; or which of its `legends` one
+ * lives up to at the end of the turn of another.
  */
 export const ASK_SORTS = [
   'attack',
@@ -140,6 +141,7 @@ export const ASK_SORTS = [
   'engulfs',
   'swears',
   'fates',
+  'legends',
 ] as const;
 
 /** One of what an ask is about. */
@@ -218,6 +220,10 @@ export interface AskOption {
   /** The level of the slot it takes, and how many uses are left. */
   readonly slot?: number;
   readonly left?: number;
+  /** Whom it is turned on, where it is one of several things to do and not somebody to pick. */
+  readonly at?: string;
+  /** How many of the uses left altogether it takes, where that is more than one. */
+  readonly takes?: number;
   /** How many of those uses it takes, where it is to pick how many (see `SpellKnown.upTo`). */
   readonly charges?: number;
   /** The magic item the spell is cast with, or whether it is read off a scroll. */

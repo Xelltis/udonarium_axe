@@ -156,6 +156,8 @@ export interface EffectOn {
   inures?: readonly string[];
   /** Whose doing of what it comes from the one it is on is inured to once it ends it by a save rolled again. */
   inuresSaved?: readonly string[];
+  /** For how many rounds it is so, where that is not for the day. */
+  inuresFor?: number;
   /** How many years it has aged the one it is on, which magic may take back as long as this lasts, and nothing after. */
   aged?: number;
   /** How much it takes off scores of the one it is on (see `HitEffect.lowers`). */
@@ -169,7 +171,7 @@ export interface EffectOn {
    * one it is on ends where it has no line of sight to the one who brought it; being `worseSeen`, at the end of every
    * turn, but with disadvantage where it has that; being `later`, not at the end of the turn it was brought in.
    */
-  save?: { ability: Ability; dc: number; unseen?: boolean; worseSeen?: boolean; later?: true };
+  save?: { ability: Ability; dc: number; unseen?: boolean; outside?: true; worseSeen?: boolean; later?: true };
   /** The save the one it is on has to make for whatever would end it to do so (see `ConditionGiven.lingers`). */
   lingers?: { ability: Ability; dc: number };
   /** The difficulty of breaking loose, with an action. */
@@ -727,7 +729,10 @@ export interface TurnSpent {
    * What it did after a hit in this turn that is done but once in one, by the ids of the spells (see `AfterHit.once`).
    */
   followed?: string[];
-  /** Whom it goes for, gone berserk: whoever it saw that was the nearest to it before what it does next. */
+  /**
+   * Whom alone it goes for, for as long as what it might do is looked at with those in mind; and gone berserk, whoever
+   * it saw that was the nearest to it before what it does next.
+   */
   goesFor?: readonly string[];
   /** How many walks it has taken, so that it does not walk for ever. */
   walks: number;

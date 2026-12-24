@@ -115,7 +115,7 @@ import { beginOnSnares } from '@axe/domain/rules5e/snares';
 import { soak } from '@axe/domain/rules5e/soaking';
 import { stageStanding } from '@axe/domain/rules5e/spell-stages';
 import { settleStanding } from '@axe/domain/rules5e/standing-settle';
-import { driftStanding, enterWhereMoved, leftBehind, standIn } from '@axe/domain/rules5e/standing-spells';
+import { driftStanding, enterWhereMoved, isInAreaOf, leftBehind, standIn } from '@axe/domain/rules5e/standing-spells';
 import { endedBeside } from '@axe/domain/rules5e/startled';
 import { comeOutOfPull, goToFace } from '@axe/domain/rules5e/stone-faces';
 import { countStoppedTurn } from '@axe/domain/rules5e/stopped-time';
@@ -726,6 +726,7 @@ function shakeOff(battle: Battle, fighter: Fighter, draw: Draw, gone = 0): Beat[
       continue;
     }
     if (one.save.unseen && hasSourceInSight(battle, fighter, one)) continue;
+    if (one.save.outside && isInAreaOf(battle, fighter, one)) continue;
     const same = (other: EffectOn): boolean => `${other.from} ${other.name}` === key && other.save !== undefined;
     const brings = fighter.effects.filter(same).flatMap(({ condition }) => condition ?? []);
     const hindered = one.save.worseSeen === true && hasSourceInSight(battle, fighter, one);

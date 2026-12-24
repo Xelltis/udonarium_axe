@@ -2,12 +2,13 @@ import { adventurerOf } from '@axe/domain/rules5e/adventurers';
 import type { Battle, Fighter } from '@axe/domain/rules5e/battle';
 import { GROUND } from '@axe/domain/rules5e/battle-ground';
 import { asideUsesOf, doAside, secondsAside } from '@axe/domain/rules5e/casting-aside';
-import { kindledWith, roveToys } from '@axe/domain/rules5e/clockwork';
+import { kindledWith, ownKinds, putDownToy, roveToys, toyIdOf } from '@axe/domain/rules5e/clockwork';
 import type { Goods } from '@axe/domain/rules5e/gear-goods';
 import { goodsLeft } from '@axe/domain/rules5e/gear-held';
 import { doByHand, handUsesOf } from '@axe/domain/rules5e/hand';
 import { TOY_LAID } from '@axe/domain/rules5e/laid-gear';
 import type { RulesEdition } from '@axe/domain/rules5e/rules-data';
+import { harmThing, thingsAbout } from '@axe/domain/rules5e/struck-things';
 import { battleOf, dummy, fighterIn, rolls, rulesShelf } from '@axe/testing/rules5e-fights';
 
 const PARTS = 'clockwork-parts';
@@ -115,6 +116,18 @@ describe('the clockwork devices of rock gnomes', () => {
     expect(kindledWith(battle, maker)).toBeUndefined();
     does(battle, maker, 'action/gear/device/make/device-fire-starter');
     expect([kindledWith(battle, maker), kindledWith(battle, friend)]).toEqual(['action', undefined]);
+  });
+
+  it('are broken by any harm where they go about, as tiny as they are, their maker having one less', () => {
+    const { battle, maker } = party('5.1', { [PARTS]: 1, [TOOLS]: 1 });
+    does(battle, maker, 'action/gear/device/make/device-toy');
+    const at = maker.at + 1;
+    putDownToy(battle, at);
+    const [toy] = thingsAbout(battle);
+    expect(toy).toMatchObject({ id: toyIdOf(at), ac: 5, hp: 1, spots: [{ at }], isPlain: true });
+    const beats = harmThing(battle, toy, [{ type: 'fire', amount: 1 }], { name: 'x' });
+    expect(beats[0]).toMatchObject({ is: 'struck', who: toyIdOf(at), hp: 0, broken: true });
+    expect([battle.standing, thingsAbout(battle), ownKinds(maker)]).toEqual([[], [], []]);
   });
 
   it('have a toy go about by itself where it was put down, for nothing of a turn, till it is taken up or goes no more', () => {

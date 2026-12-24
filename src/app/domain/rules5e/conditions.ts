@@ -246,10 +246,18 @@ export function strikeShiftOf(
   return { hit: spells + shift - less.hit, harm: harm - less.harm };
 }
 
-/** Has somebody inured to something by a name, of each of those told, for the day or for good (see `Fighter.inured`). */
-export function inure(target: Fighter, name: string, bys: readonly string[], forGood?: true): void {
+/**
+ * Has somebody inured to something by a name, of each of those told, for the day, for good or for so many `rounds` (see
+ * `Fighter.inured`).
+ */
+export function inure(
+  target: Fighter,
+  name: string,
+  bys: readonly string[],
+  { forGood, rounds }: { readonly forGood?: true; readonly rounds?: number } = {}
+): void {
   const fresh = bys.filter((by) => !target.inured?.some((one) => one.name === name && one.by === by));
-  const lasting = forGood ? { forGood } : {};
+  const lasting = forGood ? { forGood } : rounds === undefined ? {} : { rounds: ROUNDS_A_DAY - rounds };
   if (fresh.length > 0) target.inured = [...(target.inured ?? []), ...fresh.map((by) => ({ name, by, ...lasting }))];
 }
 
@@ -267,7 +275,8 @@ export function bideInured(fighter: Fighter, by: number): void {
  * a save is (see `SaveAsked.inures`).
  */
 export function endSaved(fighter: Fighter, which: (effect: EffectOn) => boolean): Beat[] {
-  for (const { name, inuresSaved } of fighter.effects.filter(which)) if (inuresSaved) inure(fighter, name, inuresSaved);
+  for (const { name, inuresSaved, inuresFor } of fighter.effects.filter(which))
+    if (inuresSaved) inure(fighter, name, inuresSaved, inuresFor === undefined ? {} : { rounds: inuresFor });
   return dropEffects(fighter, which);
 }
 

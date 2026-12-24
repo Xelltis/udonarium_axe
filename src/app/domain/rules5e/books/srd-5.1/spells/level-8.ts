@@ -69,10 +69,12 @@ export const LEVEL_8: readonly Spell[] = [
       'undead',
     ],
     namesKinds: true,
+    inures: { after: 'saved', rounds: 10 },
     stays: {
       as: 'zone',
       on: ['enter', 'start'],
       save: 'wis',
+      notTwice: true,
       fail: { conditions: [{ is: 'frightened', until: 'leaves', flees: 'off' }] },
     },
     ways: [
@@ -82,6 +84,7 @@ export const LEVEL_8: readonly Spell[] = [
           as: 'zone',
           on: ['enter', 'start'],
           save: 'wis',
+          notTwice: true,
           fail: { conditions: [{ is: 'frightened', until: 'leaves', flees: 'off' }] },
         },
       },
@@ -91,9 +94,10 @@ export const LEVEL_8: readonly Spell[] = [
           as: 'zone',
           on: ['enter', 'start'],
           save: 'wis',
+          notTwice: true,
           fail: {
-            conditions: [{ is: 'charmed', until: 'leaves' }],
-            gives: { obeys: 'approach', until: 'leaves', while: 'charmed' },
+            conditions: [{ is: 'charmed', until: 'spell', saveEnds: 'outside' }],
+            gives: { obeys: 'approach', until: 'spell', while: 'charmed' },
           },
         },
       },

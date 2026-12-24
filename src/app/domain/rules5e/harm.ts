@@ -1065,6 +1065,8 @@ export interface EffectFrom {
   inures?: readonly string[];
   /** Whose doing of it that one is inured to once it ends it by a save (see `EffectOn.inuresSaved`). */
   inuresSaved?: readonly string[];
+  /** For how many rounds, where that is not for the day (see `EffectOn.inuresFor`). */
+  inuresFor?: number;
   /** What of a spell imprisons the one it is laid on, for one that does. */
   bound?: Imprisonment;
   /** By what magic of its own the one it is laid on goes off to another plane (see `EffectOn.ownWay`). */
@@ -1107,6 +1109,7 @@ export function lastingOf(
     ...(from.alone ? { alone: true } : {}),
     ...(from.inures ? { inures: from.inures } : {}),
     ...(from.inuresSaved ? { inuresSaved: from.inuresSaved } : {}),
+    ...(from.inuresFor === undefined ? {} : { inuresFor: from.inuresFor }),
     ...(from.bound ? { bound: from.bound } : {}),
   };
 }
@@ -1278,9 +1281,10 @@ function hurtBy(on: NonNullable<ConditionGiven['onHurt']>): Pick<NonNullable<Eff
 function savedAgain(
   ends: ConditionGiven['saveEnds'],
   isOwnTurn: boolean
-): Pick<NonNullable<EffectOn['save']>, 'unseen' | 'worseSeen' | 'later'> {
+): Pick<NonNullable<EffectOn['save']>, 'unseen' | 'outside' | 'worseSeen' | 'later'> {
   if (ends === 'next') return isOwnTurn ? { later: true } : {};
   if (ends === 'unseen') return { unseen: true };
+  if (ends === 'outside') return { outside: true };
   return ends === 'worseSeen' ? { worseSeen: true } : {};
 }
 
@@ -2825,6 +2829,7 @@ export function askSaves(
     ...(asked.byMagic ? { magic: true } : {}),
     ...(asked.inures?.after === 'over' ? { inures: asked.inures.kin ?? [source.id] } : {}),
     ...(asked.inures?.after === 'saved' ? { inuresSaved: asked.inures.kin ?? [source.id] } : {}),
+    ...(asked.inures?.rounds === undefined ? {} : { inuresFor: asked.inures.rounds }),
     ...(from.alone ? { alone: true } : {}),
     ...(from.bound ? { bound: from.bound } : {}),
   };
@@ -2876,7 +2881,7 @@ export function askSaves(
     const most = asked.mostOn !== undefined && countsAsOneOf(target.creature, asked.mostOn);
     if ('beat' in save) beats.push(save.beat);
     if (save.made && asked.inures) {
-      inure(target, from.inuredAs ?? from.name, asked.inures.kin ?? [source.id], asked.inures.forGood);
+      inure(target, from.inuredAs ?? from.name, asked.inures.kin ?? [source.id], asked.inures);
     }
     if (off) {
       const { asks: _asks, ...rest } = from;

@@ -727,11 +727,12 @@ export interface ConditionGiven extends Ailing {
   shares?: boolean;
   /**
    * Whether the save is rolled again at the end of each turn: of every turn, or, being `'unseen'`, of those alone that
-   * the one under it ends where it has no line of sight to the one who brought it; being `'worseSeen'`, of every turn,
+   * the one under it ends where it has no line of sight to the one who brought it, or being `'outside'`, out of the area
+   * of the spell that did (see `StandingSpell`); being `'worseSeen'`, of every turn,
    * but with disadvantage where it has that; being `'next'`, of its next turn, and of those after it, but not of the
    * one going on as it is brought.
    */
-  saveEnds?: boolean | 'next' | 'unseen' | 'worseSeen';
+  saveEnds?: boolean | 'next' | 'unseen' | 'outside' | 'worseSeen';
   /** How the one under it flees the one who brought it on each of its turns. */
   flees?: Flight;
   /** Whether it ends as the one who brought it is incapacitated or dies. */
@@ -1980,9 +1981,10 @@ export interface SaveAsked extends Fitting {
   /**
    * Whether one who makes it is asked it no more, inured to it for the day; as well one who ends what failing it laid
    * by making it again (`saved`), or one whom that is `over` for by whatever. Inured to it of the one who asks it
-   * alone, or of all creatures of some (`kin`), by their ids, or of whoever does it ({@link WHOEVER}); and `forGood` rather than for the day.
+   * alone, or of all creatures of some (`kin`), by their ids, or of whoever does it ({@link WHOEVER}); and `forGood`, or
+   * for so many `rounds`, rather than for the day.
    */
-  inures?: { after: 'made' | 'saved' | 'over'; kin?: string[]; forGood?: true };
+  inures?: { after: 'made' | 'saved' | 'over'; kin?: string[]; forGood?: true; rounds?: number };
   /** Whether it is not asked of one what it laid lies on already: laid by the same one, or by anybody (`'any'`). */
   notTwice?: boolean | 'any';
   /** The most hit points somebody may have left for it to be asked of them. */
@@ -4967,6 +4969,8 @@ export interface StaysAsked {
   quiet?: boolean;
   once?: boolean;
   eachEntry?: boolean;
+  /** Whether it asks nothing of one that what it laid lies on already. */
+  notTwice?: true;
   /** Whether entering it asks but of one that does so in its own turn, and of nobody shoved into it in another’s. */
   onOwnTurn?: true;
   whole?: boolean;

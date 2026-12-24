@@ -585,6 +585,7 @@ export function catchBy(
   const counted = !holds && (stays.once === true || (when === 'enter' && stays.eachEntry !== true));
   if (counted && standing.caught?.includes(fighter.id)) return [];
   if (spell.inures && isInured(fighter, spell.id, source)) return [];
+  if (stays.notTwice && isHeld) return [];
   if (!across && !liesIn(battle, standing, fighter, when)) return [];
   const light = spell.orHeals ? lightOn(battle, source, fighter, spell.id, true) : undefined;
   if (spell.orHeals ? !light : stays.atWill && !isForced(battle, source, fighter, spell.id)) return [];
@@ -600,6 +601,11 @@ export function catchBy(
     return inflict(battle, source, fighter, holds, lasting, { magical: true }, draw);
   }
   return [...keepHold(battle, standing, stays, fighter, draw), ...askOf(battle, standing, [fighter], draw)];
+}
+
+/** Whether a fighter is in the area of the spell left on the board that laid something on it. */
+export function isInAreaOf(battle: Battle, fighter: Fighter, { name, from }: Pick<EffectOn, 'name' | 'from'>): boolean {
+  return battle.standing.some((one) => one.spell === name && one.from === from && liesIn(battle, one, fighter));
 }
 
 /**
@@ -682,6 +688,7 @@ function askOf(battle: Battle, standing: StandingSpell, those: Fighter[], draw: 
   for (const one of those) {
     beats.push(...biteWithVenom(battle, source, standing, one, beats, draw));
     if (spell.inures?.after === 'made' && isInured(one, spell.id, source)) beats.push(...dropEffects(one, isOfIt));
+    if (spell.namesKinds) for (const on of one.effects) if (isOfIt(on)) on.spot = standing.centre;
     if (spell.works?.does !== 'inscribes') continue;
     for (const on of one.effects) if (isOfIt(on) && on.flees) on.spot = standing.centre;
   }

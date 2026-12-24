@@ -363,7 +363,7 @@ function coolFever(battle: Battle, who: Fighter, one: SickOn, draw: Draw): Beat[
   }
   if (newer) {
     if (count < FEVER_COUNT) return [beat, { is: 'sickness', who: who.id, name: one.name, stage: 'fought', by: count }];
-    inure(who, FEVER, [who.id], true);
+    inure(who, FEVER, [who.id], { forGood: true });
     return [beat, ...dropEffects(who, (each) => each === one)];
   }
   const thrown = rollDice('1d6', draw);

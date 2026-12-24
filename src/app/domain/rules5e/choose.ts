@@ -1,5 +1,7 @@
+import { atOnce, type Slow } from '@axe/core/util/slices';
 import { diceOfFall } from '@axe/domain/rules5e/aloft';
 import { animatedAt, animates, bestThings } from '@axe/domain/rules5e/animating';
+import { type AskOption, decide, PASS } from '@axe/domain/rules5e/asking';
 import { worthOfLiving } from '@axe/domain/rules5e/aura-worth';
 import { asIfOutside, castsNow, isBarred, isShutAt, makesAttack } from '@axe/domain/rules5e/barred-uses';
 import type { Battle, Beat, EffectOn, Fighter, StandingSpell } from '@axe/domain/rules5e/battle';
@@ -211,6 +213,7 @@ import { asImbued } from '@axe/domain/rules5e/imbued';
 import { chanceToSway, mayUrge, urgingsOf } from '@axe/domain/rules5e/influencing';
 import { thinksOfAsking, worthOfCalling } from '@axe/domain/rules5e/interventions';
 import { countsAsOneOf } from '@axe/domain/rules5e/kin';
+import { legendaryUsesOf } from '@axe/domain/rules5e/lairs';
 import { blowOfLash, isLasher, lash, lashesLeft } from '@axe/domain/rules5e/lashing';
 import { holdsForNothing } from '@axe/domain/rules5e/lasting-areas';
 import { boltTo } from '@axe/domain/rules5e/lightning-bolts';
@@ -948,7 +951,7 @@ function costOfDying(fighter: Fighter, target: Fighter): number {
  * Everybody a fighter goes for by itself: those it is against who are not beaten yet, being up, or lying there to rise
  * again, but for one of its own gone berserk and those it is indifferent to, those whose double it takes for them, and
  * those its own side has turned into something else, or that were talked out of the fight, as long as there is anybody
- * besides; and gone berserk itself, whom `nearestSeen` found.
+ * besides; and gone berserk itself, whom `nearestSeen` found; those alone it is told to for the moment, where it is.
  */
 function preyOf(battle: Battle, fighter: Fighter): Fighter[] {
   const { fighters } = battle;
@@ -959,7 +962,9 @@ function preyOf(battle: Battle, fighter: Fighter): Fighter[] {
     isTakenIn(battle, fighter, one);
   const only = quarryOf(battle, fighter);
   const told = goesAtOnCommand(battle, fighter);
-  const isMeant = (one: Fighter): boolean => (only === undefined || one.id === only) && (!told || told(one));
+  const { goesFor } = fighter.spent;
+  const isMeant = (one: Fighter): boolean =>
+    (only === undefined || one.id === only) && (!told || told(one)) && goesFor?.includes(one.id) !== false;
   const prey = fighters.filter((one) => one.side !== fighter.side && isUnbeaten(one) && !isLeftBe(one) && isMeant(one));
   const others = prey.filter((one) => !isTurnedBy(battle, fighter, one) && !isTalkedOut(one));
   return others.some(isUp) ? others : prey;
@@ -3582,14 +3587,19 @@ function asItGoes<T>(fighter: Fighter, action: CreatureAction, work: () => T): T
  * somewhere, or points others the way they are to go, is done from where it stands. One for whom time stands still for
  * everybody else does nothing to any of them till the last turn of that.
  */
-export function bestPlan(
+export function bestPlan(...asked: Parameters<typeof planning>): Plan | null {
+  return atOnce(planning(...asked));
+}
+
+/** The same, to be broken off between any two of the places it looks at things from (see `inSlices`). */
+function* planning(
   battle: Battle,
   fighter: Fighter,
   as: 'action' | 'bonus' | 'legendary',
   feet: number,
   temper: Temper,
   only?: CreatureAction
-): Plan | null {
+): Slow<Plan | null> {
   const open = (): Use[] => ownUsesOf(battle, fighter, as);
   const own = (feet > 0 ? asIfOutside(fighter, open) : open()).filter(({ action }) => !only || action === only);
   const uses = [...own, ...own.flatMap((use) => castThrough(battle, fighter, use) ?? [])];
@@ -3625,6 +3635,7 @@ export function bestPlan(
     const isFromHere = ['goes', 'steer'].includes(use.action.kind) || use.through !== undefined;
     const here = isFromHere ? stands.filter((stand) => isAsItIs(fighter, stand)) : undefined;
     for (const stand of here ?? (isWalling(use) ? wallStands(few, fighter) : isWide(use) ? few : from)) {
+      yield;
       const { cell, cost, up, reach: gets = reach } = stand;
       if (isShutAt(battle, { at: cell, span: fighter.span, up }, use)) continue;
       const walked = use.action.kind === 'save' && use.action.onto ? gets.feet[cell] : 0;
@@ -3689,17 +3700,22 @@ const MOST_WALKS = 6;
  * One in the body of another does so in that, and one whose body it is does nothing of its own (see `possess`).
  */
 export function takeStep(battle: Battle, fighter: Fighter, draw: Draw): Beat[] | null {
+  return atOnce(takingStep(battle, fighter, draw));
+}
+
+/** The same, to be broken off as it is worked out (see `inSlices`). */
+export function* takingStep(battle: Battle, fighter: Fighter, draw: Draw): Slow<Beat[] | null> {
   const body = bodyOf(battle, fighter);
   if (body) {
     if (body.gone || !isAbleWithin(fighter)) return null;
     return asTurnOf(battle, body, () =>
-      isBetterOut(battle, body) ? leaveBody(battle, body) : stepOn(battle, body, draw)
+      isBetterOut(battle, body) ? leaveBody(battle, body) : atOnce(stepOn(battle, body, draw))
     );
   }
-  return isPossessed(fighter) ? null : stepOn(battle, fighter, draw);
+  return isPossessed(fighter) ? null : yield* stepOn(battle, fighter, draw);
 }
 
-function stepOn(battle: Battle, fighter: Fighter, draw: Draw): Beat[] | null {
+function* stepOn(battle: Battle, fighter: Fighter, draw: Draw): Slow<Beat[] | null> {
   if (!canAct(fighter) || battle.turn !== fighter.id) return null;
   const temper = temperOf(fighter);
   const told = asDominated(battle, fighter, temper, draw);
@@ -3765,8 +3781,8 @@ function stepOn(battle: Battle, fighter: Fighter, draw: Draw): Beat[] | null {
   const busy = !spent.action || (spent.pending?.length ?? 0) > 0 || isHastened(fighter);
   const limits = oneOfOn(fighter);
   if (busy) {
-    const plan = bestPlan(battle, fighter, 'action', countsMoving(limits) ? 0 : feet, temper);
-    const bonus = spent.pending ? null : bestPlan(battle, fighter, 'bonus', 0, temper);
+    const plan = yield* planning(battle, fighter, 'action', countsMoving(limits) ? 0 : feet, temper);
+    const bonus = spent.pending ? null : yield* planning(battle, fighter, 'bonus', 0, temper);
     if (bonus && isFirst(bonus, plan) && !(plan && limits.length > 0))
       return perform(battle, fighter, bonus.use, bonus.aim, draw);
     const isFree = !spent.action && !hasTurnInStoppedTime(fighter);
@@ -3789,7 +3805,7 @@ function stepOn(battle: Battle, fighter: Fighter, draw: Draw): Beat[] | null {
     if (through) return through;
     if (held.length > 0 && !spent.leaves) {
       spent.leaves = true;
-      return stepOn(battle, fighter, draw);
+      return yield* stepOn(battle, fighter, draw);
     }
     spent.pending = undefined;
     if (compelled) return moveCompelled(battle, fighter, draw);
@@ -3801,7 +3817,7 @@ function stepOn(battle: Battle, fighter: Fighter, draw: Draw): Beat[] | null {
     if (hurried) return hurried;
   }
   if (!spent.bonus || fighter.creature.bonus?.some((one) => one.free)) {
-    const plan = bestPlan(battle, fighter, 'bonus', feet, temper);
+    const plan = yield* planning(battle, fighter, 'bonus', feet, temper);
     if (plan) return follow(battle, fighter, plan, feet, draw);
     const mist = changeToEnd(fighter, changes);
     if (mist) return perform(battle, fighter, mist, {}, draw);
@@ -4950,17 +4966,65 @@ function getBefore(battle: Battle, fighter: Fighter, action: CreatureAction, cel
   );
 }
 
-/** A legendary action taken at the end of somebody else's turn, or nothing where none is worth it. */
-export function takeLegendary(battle: Battle, fighter: Fighter, draw: Draw): Beat[] {
-  if (!canAct(fighter) || !fighter.creature.legendary?.length) return [];
-  const temper = temperOf(fighter);
+/** The legendary action a creature left to itself takes, the one of the most worth for what it costs. */
+function* bestLegendary(battle: Battle, fighter: Fighter, temper: Temper): Slow<Plan | null> {
   let best: Plan | null = null;
-  for (const action of fighter.creature.legendary) {
-    const plan = bestPlan(battle, fighter, 'legendary', 0, temper, action);
+  for (const action of fighter.creature.legendary ?? []) {
+    const plan = yield* planning(battle, fighter, 'legendary', 0, temper, action);
     if (!plan) continue;
     const worth = plan.worth / (action.cost ?? 1);
     if (!best || worth > best.worth) best = { ...plan, worth };
   }
+  return best;
+}
+
+/**
+ * Every legendary action whoever plays a creature may have it take as things stand, by what tells each from the others:
+ * one for each it goes for that it may be turned on, as well done as it would by itself.
+ */
+function* legendaryOpen(battle: Battle, fighter: Fighter, temper: Temper): Slow<Map<string, Plan>> {
+  const all = new Map<string, Plan>();
+  for (const action of fighter.creature.legendary ?? []) {
+    for (const one of preyOf(battle, fighter)) {
+      fighter.spent.goesFor = [one.id];
+      const plan = yield* planning(battle, fighter, 'legendary', 0, temper, action);
+      fighter.spent.goesFor = undefined;
+      if (!plan) continue;
+      const key = `${action.name}/${plan.aim.targets?.join('+') ?? plan.aim.at ?? ''}`;
+      if (!all.has(key)) all.set(key, plan);
+    }
+  }
+  return all;
+}
+
+/**
+ * The legendary action a creature takes at the end of the turn of another: what whoever plays it picks out of all it
+ * may, or what it settles on by itself; none where there is nothing to take, or nothing is picked.
+ */
+function* legendaryPicked(battle: Battle, fighter: Fighter): Slow<Plan | null> {
+  const temper = temperOf(fighter);
+  if (!battle.asking || battle.asking.byItself(fighter)) return yield* bestLegendary(battle, fighter, temper);
+  const open = yield* legendaryOpen(battle, fighter, temper);
+  if (open.size < 1) return null;
+  const options = [...open].map(([id, { use, aim }]): AskOption => {
+    const { name, cost = 1 } = use.action;
+    const [at, ...more] = aim.targets ?? [];
+    return { id, name, ...(at && more.length < 1 ? { at } : {}), ...(cost > 1 ? { takes: cost } : {}) };
+  });
+  const left = legendaryUsesOf(battle.ground.grid, fighter) - (fighter.legendaryUsed ?? 0);
+  const pick = decide(battle, fighter, { is: 'legends', who: fighter.id, left }, options, () => PASS);
+  return open.get(pick) ?? null;
+}
+
+/** A legendary action taken at the end of somebody else's turn, or nothing where none is (see {@link legendaryPicked}). */
+export function takeLegendary(battle: Battle, fighter: Fighter, draw: Draw): Beat[] {
+  return atOnce(takingLegendary(battle, fighter, draw));
+}
+
+/** The same, to be broken off as it is worked out (see `inSlices`). */
+export function* takingLegendary(battle: Battle, fighter: Fighter, draw: Draw): Slow<Beat[]> {
+  if (!canAct(fighter) || !fighter.creature.legendary?.length) return [];
+  const best = yield* legendaryPicked(battle, fighter);
   if (!best) return [];
   const { use, aim, cell } = best;
   const beats: Beat[] = [
@@ -4975,7 +5039,7 @@ export function takeLegendary(battle: Battle, fighter: Fighter, draw: Draw): Bea
   const to = onward && bestGoing(battle, fighter, onward);
   if (onward && to !== undefined) beats.push(...goOff(battle, fighter, use.action.name, onward, to, draw));
   while (fighter.spent.pending?.length && canAct(fighter)) {
-    const plan = bestPlan(battle, fighter, 'action', 0, temper);
+    const plan = bestPlan(battle, fighter, 'action', 0, temperOf(fighter));
     if (!plan) break;
     beats.push(...perform(battle, fighter, plan.use, plan.aim, draw));
   }

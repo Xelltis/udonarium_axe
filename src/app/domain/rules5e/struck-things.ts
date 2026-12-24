@@ -1,6 +1,7 @@
 import type { Battle, Beat, EffectOn, Fighter, StandingSpell, ThingLeft } from '@axe/domain/rules5e/battle';
 import { fighterOf } from '@axe/domain/rules5e/battle';
 import { feetBetween, type Footing, footprintOf, hasLine } from '@axe/domain/rules5e/battle-ground';
+import { breakToy, TOY_BODY, toyAt, toyIdOf, toysAbout } from '@axe/domain/rules5e/clockwork';
 import { armourOf, dropEffects } from '@axe/domain/rules5e/conditions';
 import { coverAt } from '@axe/domain/rules5e/cover';
 import { doubledOf, doubleIdOf, doubleOf, goThroughDouble } from '@axe/domain/rules5e/doubles';
@@ -81,8 +82,8 @@ export function hadIdOf(owner: Fighter, name: string, nth: number): string {
 /**
  * What the name of a thing tells of it, but for a section of a wall (see `sectionOfId`): what holds somebody, one of
  * what a creature has, the hand of somebody's spell, the container somebody's soul went into, what a spell imprisons
- * somebody in, the double a spell made of somebody, or something of the place; nothing for the name of anything else, as
- * of a creature.
+ * somebody in, the double a spell made of somebody, a toy that goes about by itself, or something of the place; nothing
+ * for the name of anything else, as of a creature.
  */
 export function thingOfId(
   id: string
@@ -93,12 +94,15 @@ export function thingOfId(
   | { is: 'jar'; of: string }
   | { is: 'prison'; who: string }
   | { is: 'double'; of: string }
+  | { is: 'toy'; at: number }
   | { is: 'fixture'; sort: FixtureSort; key: string; kind?: string }
   | undefined {
   const fixture = fixtureOfId(id);
   if (fixture) return { is: 'fixture', ...fixture };
   const doubled = doubledOf(id);
   if (doubled !== undefined) return { is: 'double', of: doubled };
+  const toy = toyAt(id);
+  if (toy !== undefined) return { is: 'toy', at: toy };
   const prisoner = prisonerOfId(id);
   if (prisoner !== undefined) return { is: 'prison', who: prisoner };
   const by = handOwnerOf(id);
@@ -175,6 +179,17 @@ function ofJar(battle: Battle, { from, jar }: StandingSpell): StruckThing | unde
   const at = placeOfJar(battle, from);
   if (!jar || jar.hp <= 0 || !at) return undefined;
   return { id: jarIdOf(from), spots: [at], hp: jar.hp, ac: JAR_AC, takes: {}, of: from, isPlain: false };
+}
+
+/** The toys that go about by themselves, each to be struck where it is (see `roveToys`). */
+function toysToStrike(battle: Battle): StruckThing[] {
+  return toysAbout(battle).map((at) => ({
+    id: toyIdOf(at),
+    spots: [{ at, span: 1 }],
+    ...TOY_BODY,
+    takes: {},
+    isPlain: true,
+  }));
 }
 
 /** The containers souls are in that stand about. */
@@ -288,6 +303,7 @@ export function thingIn(battle: Battle, id: string): StruckThing | undefined {
     const jar = battle.standing.find((one) => one.jar && one.from === named.of);
     return jar && ofJar(battle, jar);
   }
+  if (named.is === 'toy') return toysToStrike(battle).find((one) => one.id === id);
   if (named.is === 'prison') {
     const prisoner = fighterOf(battle, named.who);
     return prisoner && ofPrison(battle, prisoner);
@@ -315,8 +331,8 @@ export function thingHolding(battle: Battle, who: Fighter, on: EffectOn): Struck
 
 /**
  * Everything on the board that may be struck but for walls: what holds each creature fast, what each has, of several
- * alike that hold nobody the one with the fewest hit points left alone, the hands of spells, and the containers of
- * souls.
+ * alike that hold nobody the one with the fewest hit points left alone, the hands of spells, the containers of souls,
+ * and the toys that go about.
  */
 export function thingsAbout(battle: Battle): StruckThing[] {
   const hands = handsAbout(battle).flatMap((one) => ofHand(battle, one) ?? []);
@@ -328,7 +344,7 @@ export function thingsAbout(battle: Battle): StruckThing[] {
       return [...all.filter(({ holds }) => holds), ...free.slice(0, 1)];
     }),
   ]);
-  return [...had, ...hands, ...jarsAbout(battle)];
+  return [...had, ...hands, ...jarsAbout(battle), ...toysToStrike(battle)];
 }
 
 /** Something of the place as a thing to be struck, or to have magic turned on it. */
@@ -369,15 +385,16 @@ export function isStruckThing(one: Fighter | StruckThing): one is StruckThing {
 /**
  * The things an area does its harm to where it harms things too: the unbroken sections of walls that stand on any of
  * some cells, those of walls that are no magic alone where it is only such things that are harmed; the webs that hold
- * somebody there, as nobody wears or carries those; what there is of the place itself; and the hands of spells and the
- * containers of souls there, where what is magic is harmed too.
+ * somebody there, as nobody wears or carries those; what there is of the place itself; the toys that go about there; and
+ * the hands of spells and the containers of souls there, where what is magic is harmed too.
  */
 export function thingsIn(battle: Battle, cells: readonly number[], plainOnly: boolean): StruckThing[] {
   const made = plainOnly ? [] : [...handsIn(battle, cells), ...jarsIn(battle, cells)];
   const place = thingsOfPlace(battle).filter(
     ({ hp, isPlain, spots }) => hp > 0 && (isPlain || !plainOnly) && spots.some(({ at }) => cells.includes(at))
   );
-  return [...sectionsIn(battle, cells, plainOnly).map(ofSection), ...tiesIn(battle, cells), ...place, ...made];
+  const toys = toysToStrike(battle).filter(({ spots }) => spots.some(({ at }) => cells.includes(at)));
+  return [...sectionsIn(battle, cells, plainOnly).map(ofSection), ...tiesIn(battle, cells), ...place, ...made, ...toys];
 }
 
 /** The hands of spells whose space lies on any of some cells. */
@@ -479,6 +496,7 @@ function leaveWith(battle: Battle, id: string, hp: number, isParted = false): Be
     return [];
   }
   if (named?.is === 'prison' || named?.is === 'double') return [];
+  if (named?.is === 'toy') return hp > 0 ? [] : breakToy(battle, named.at);
   if (named?.is === 'fixture') {
     wearFixture(battle, id, hp);
     return [];

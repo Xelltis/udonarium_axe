@@ -150,6 +150,37 @@ function sweepToys(battle: Battle): void {
 
 const isToy = ({ name }: EffectOn): boolean => deviceOf(name) === TOY;
 
+/** How hard such a toy is to hit, and the hit points it has, tiny as it is. */
+export const TOY_BODY = { ac: 5, hp: 1 } as const;
+
+const TOY_ID = /^toy:(\d+)$/;
+
+/** What a toy that goes about by itself is named by as a target: where it is. */
+export function toyIdOf(at: number): string {
+  return `toy:${at}`;
+}
+
+/** Where the toy of a name is, or nothing for the name of anything else. */
+export function toyAt(id: string): number | undefined {
+  const found = TOY_ID.exec(id);
+  return found ? Number(found[1]) : undefined;
+}
+
+/** The cells the toys that go about by themselves are at. */
+export function toysAbout({ standing }: Battle): number[] {
+  return standing.flatMap(({ spell, centre }) => (spell === TOY_LAID && centre !== undefined ? [centre] : []));
+}
+
+/** Has a toy that goes about at a cell be broken: its maker has one device less. */
+export function breakToy(battle: Battle, at: number): Beat[] {
+  const toy = battle.standing.find(({ spell, centre }) => spell === TOY_LAID && centre === at);
+  const maker = battle.fighters.find(({ id }) => id === toy?.from);
+  if (!toy) return [];
+  battle.standing = battle.standing.filter((one) => one !== toy);
+  const [on] = maker ? shortest(maker, TOY) : [];
+  return maker && on ? dropEffects(maker, (one) => one === on) : [];
+}
+
 /**
  * Has the toys a fighter made go five feet across the ground some way or other where they were put down, as each of its
  * turns begins: a die says which way of those there are, and one with nowhere to go stays where it is.

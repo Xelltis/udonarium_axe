@@ -49,8 +49,10 @@ export function obey(battle: Battle, fighter: Fighter, draw: Draw): Obeyed {
 function follow(battle: Battle, fighter: Fighter, on: EffectOn, draw: Draw): Followed {
   const caller = fighterOf(battle, on.from);
   switch (on.boon?.obeys) {
-    case 'approach':
-      return caller ? comeTo(battle, fighter, caller, draw) : null;
+    case 'approach': {
+      const to = on.spot === undefined ? caller : { at: on.spot, span: 1 };
+      return to ? comeTo(battle, fighter, to, draw) : null;
+    }
     case 'drop': {
       const beats = dropHeld(battle, fighter);
       return beats.length > 0 ? { beats, isOver: true } : null;
@@ -74,7 +76,7 @@ function follow(battle: Battle, fighter: Fighter, on: EffectOn, draw: Draw): Fol
 }
 
 /** Walks a fighter toward another by the shortest way there is, as far as its feet take it. */
-function comeTo(battle: Battle, fighter: Fighter, caller: Fighter, draw: Draw): Followed {
+function comeTo(battle: Battle, fighter: Fighter, caller: Footing, draw: Draw): Followed {
   const { up: aim = 0 } = caller;
   const way = wayNear(battle, fighter, caller, aim);
   const feet = feetLeft(battle, fighter);
