@@ -76,9 +76,10 @@ const TURNED_SHARE = 0.4;
 /**
  * How a material takes the darkness: in the light it is lit by, as light as the board is drawn where it
  * stands; lit by the lamps and the sky alone, as dark as they leave it wherever it stands; on the colour
- * it is drawn in; or not at all, as light it gives off itself, as the glow round a picture is.
+ * it is drawn in; the same, but only where the table is not dark, which spares working out lamps that
+ * light nothing there; or not at all, as light it gives off itself, as the glow round a picture is.
  */
-export type DarknessTaking = 'lit' | 'lamps' | 'unlit' | 'glow';
+export type DarknessTaking = 'lit' | 'lamps' | 'unlit' | 'undimmed' | 'glow';
 
 /**
  * What the page draws over the scene a canvas draws, read from the canvases it draws them on: the fog
@@ -222,6 +223,8 @@ export class SceneVeil {
       node.outputNode = this.fogged(vec4(night(output.rgb).add(this.glowing.mul(LYING_SHARE)), output.a));
     } else if (taking === 'glow') {
       node.outputNode = this.fogged(vec4(output.rgb, output.a));
+    } else if (taking === 'undimmed') {
+      node.outputNode = this.fogged(vec4(night(output.rgb), output.a));
     } else {
       node.outputNode = this.fogged(
         vec4(night(output.rgb.mul(vec3(this.lifted).add(this.lamplit))).add(this.glowing), output.a)

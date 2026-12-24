@@ -1,6 +1,5 @@
 import { LONG_FRAME_MS } from '@axe/core/util/held-clock';
 import type { DiceMaterial } from '@axe/domain/dice/dice-3d/dice-look';
-import { skyAmbienceFlash } from '@axe/domain/effect/ambience/ambience-sky';
 import { MAX_EFFECT_LIGHTS } from '@axe/domain/effect/effect-light';
 import type { EffectFrame, EffectGround } from '@axe/domain/effect/scene/effect-scene';
 import { cameraDepthOver, squareDepthOver } from '@axe/domain/tabletop/camera/camera-depth';
@@ -57,7 +56,7 @@ import type {
   Table3dShadowLight,
   Table3dStats,
   Table3dVeil,
-  Table3dWeatherFall,
+  Table3dWeather,
 } from '@axe/infrastructure/table-3d/table-3d-port';
 import { FRAME_SLACK_MS, LONGEST_PICTURE_PX, SLOW_MOTION_FRAME_MS } from '@axe/infrastructure/table-3d/table-3d-port';
 import { TABLE_3D_QUALITY, type Table3dQualityPlan } from '@axe/infrastructure/table-3d/table-3d-quality';
@@ -245,7 +244,7 @@ class ThreeTableEngine implements Table3dEngine {
   private readonly solids = new SolidLayer();
   private readonly fogAir = new FogAirLayer();
   private readonly spellWalls = new SpellWallLayer((material, taking) => this.veil.cover(material, taking, true));
-  private readonly weather = new WeatherLayer();
+  private readonly weather = new WeatherLayer((material, taking) => this.veil.cover(material, taking, true));
   private readonly effects = new EffectLayer();
   private readonly models = new ModelLayer(
     (material, moonlit, byLamps) => this.veil.cover(material, byLamps ? 'lamps' : 'lit', moonlit, true),
@@ -271,7 +270,6 @@ class ThreeTableEngine implements Table3dEngine {
   private readonly backdrops = new BackdropRing((url) => this.sharedPicture(url, true));
   private laidBackdrops: TableWorld['backdrops'] = [];
   private laidSky: SkyDome | null = null;
-  private laidWeather: Table3dWeatherFall | null = null;
   private laidModels: TableWorld['models'] = [];
   private laidSkyKey = 'null';
   private skyFog: FogExp2 | null = null;
@@ -336,6 +334,7 @@ class ThreeTableEngine implements Table3dEngine {
     this.floorPictures.setLongest(plan.floorPicturePx);
     this.sprites.setEffectDetail(plan.pictureEffects);
     this.models.setPictureEffects(plan.pictureEffects);
+    this.weather.setDetail(plan.weather);
     if (this.lights.setSlots(plan.shadowedLights, plan.skyShadows)) this.changed = true;
   }
 
@@ -461,6 +460,18 @@ class ThreeTableEngine implements Table3dEngine {
     this.laidBackdrops = world.backdrops;
     this.standBackdrops();
     this.water.set(world.water, shape, shapeKey);
+    this.weather.layOver(
+      board && shape
+        ? {
+            board: shape,
+            boardKey: shapeKey,
+            caps: world.caps,
+            water: world.water.surface.points,
+            box: board.shape.box,
+            gridSize: board.gridSize,
+          }
+        : null
+    );
     if (world.sprites !== this.laidSprites) {
       this.laidSprites = world.sprites;
       this.lights.piecesMoved();
@@ -559,6 +570,7 @@ class ThreeTableEngine implements Table3dEngine {
 
   setLightMap(map: Table3dLightMap | null): void {
     if (!this.veil.setLightMap(map)) return;
+    this.weather.setAmbient(this.veil.ambient);
     this.lights.relight();
     this.changed = true;
   }
@@ -577,15 +589,22 @@ class ThreeTableEngine implements Table3dEngine {
     const passing = this.backdrops.advance(timeMs);
     const modelled = this.models.advance(timeMs);
     this.skirt.lay(this.boardEdge, this.models.hasSunk);
-    const falling = this.weather.advance(timeMs, this.camera);
+    const weathering = this.weather.advance(timeMs, this.camera, this.renderer.domElement.height);
     const pictureDue = this.movingPictures.advance(timeMs);
     const posed = this.sprites.advance(timeMs);
     if (posed !== false) this.changed = true;
-    this.strike(timeMs);
+    if (this.lights.flashTo(this.weather.flash)) this.changed = true;
     this.takeChanges();
-    if (modelled === true || falling || posed === true) return true;
+    if (modelled === true || weathering === true || posed === true) return true;
     const slowly =
-      drifting || flowing || hanging || flickering || passing || modelled === 'slowly' || posed === 'slowly';
+      drifting ||
+      flowing ||
+      hanging ||
+      flickering ||
+      passing ||
+      weathering === 'slowly' ||
+      modelled === 'slowly' ||
+      posed === 'slowly';
     if (pictureDue === null) return slowly ? 'slowly' : false;
     return slowly ? Math.min(pictureDue, timeMs + SLOW_MOTION_FRAME_MS) : pictureDue;
   }
@@ -655,18 +674,10 @@ class ThreeTableEngine implements Table3dEngine {
     this.effects.setGround(ground);
   }
 
-  setWeather(weather: Table3dWeatherFall | null): void {
-    this.laidWeather = weather;
+  setWeather(weather: Table3dWeather | null): void {
     this.weather.set(weather);
-    if (!weather?.fall.flashes) this.lights.calm();
+    if (!weather) this.lights.calm();
     this.takeChanges();
-  }
-
-  /** Lights the scene as hard as the lightning of a storm strikes at a moment, in milliseconds. */
-  private strike(timeMs: number): void {
-    const fall = this.laidWeather?.fall;
-    const power = fall?.flashes ? skyAmbienceFlash('storm', timeMs, fall.density) : 0;
-    if (this.lights.flashTo(power)) this.changed = true;
   }
 
   renderIfChanged(): boolean {

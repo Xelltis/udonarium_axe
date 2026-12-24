@@ -32,9 +32,9 @@ import { TableEffectOverlayComponent } from '@axe/features/effect/table-effect-o
 import { FirstPersonLookService, LOOK_RETURN_MS } from '@axe/features/first-person/first-person-look.service';
 import { scaleOf } from '@axe/features/first-person/first-person-style';
 import { FirstPersonViewComponent } from '@axe/features/first-person/first-person-view/first-person-view.component';
+import { UnderWaterOverlayComponent } from '@axe/features/first-person/under-water-overlay/under-water-overlay.component';
 import { SwitchNoticeService } from '@axe/features/tabletop/board-switch/switch-notice.service';
 import { SWITCH_COOLDOWN_MS } from '@axe/features/tabletop/board-switch/switch-press.service';
-import { TableWeatherOverlayComponent } from '@axe/features/tabletop/table-weather-overlay/table-weather-overlay.component';
 import { TEST_PROVIDERS } from '@axe/testing/test-providers';
 import { MAX_MULTI_ANGLE_RESOURCE_GAUGES } from '@axe/ui/tabletop/multi-angle-orbit-decoration';
 import { vi } from 'vitest';
@@ -590,10 +590,18 @@ describe('FirstPersonViewComponent', () => {
     expect(view.querySelector('[data-testid="first-person-exit"]')).toBeNull();
   });
 
-  it('lets the weather of the room fall over the view as well', () => {
+  it('lays the colour of the depths over the view on a map under water, and nothing over it in the air', () => {
     lookOutOf(pieceAt(4, 7));
+    expect(element(mount()).querySelector('under-water-overlay')).toBeNull();
 
-    expect(element(mount()).querySelector('table-weather-overlay')).not.toBeNull();
+    table.weatherKind = 'underwater';
+    TestBed.inject(ObjectChangeService).notifyChanged(table.identifier);
+    const overlay = mount().debugElement.query(By.directive(UnderWaterOverlayComponent))
+      .componentInstance as UnderWaterOverlayComponent;
+
+    // The scene draws what drifts in it, over the board and before the eye alike.
+    expect(overlay.driftsInScene()).toBe(true);
+    expect(overlay.wash().length).toBeGreaterThan(0);
   });
 
   it('keeps a map of the ground about the piece in the corner', () => {
@@ -1307,13 +1315,13 @@ describe('FirstPersonViewComponent', () => {
       await Promise.resolve();
     }
 
-    /** What the view draws behind the scene and hands the weather drawn over the screen. */
+    /** What the view draws behind the scene, and the water it lays over the screen. */
     function inside(fixture: ComponentFixture<FirstPersonViewComponent>) {
-      const weather = fixture.debugElement.query(By.directive(TableWeatherOverlayComponent))
-        .componentInstance as TableWeatherOverlayComponent;
+      const overlay = fixture.debugElement.query(By.directive(UnderWaterOverlayComponent))
+        .componentInstance as UnderWaterOverlayComponent;
       return {
         skyGradient: () => element(fixture).querySelector<HTMLElement>('[data-sky-gradient]')?.style.background ?? null,
-        screenWeather: () => weather.weather(),
+        water: () => overlay.water(),
       };
     }
 
@@ -1359,12 +1367,12 @@ describe('FirstPersonViewComponent', () => {
       const water = pond(0, 0, 12, 12, 2);
       lookOutOf(pieceAt(4, 7));
       await settled();
-      expect(inside(mount()).screenWeather()?.current).toBeNull();
+      expect(inside(mount()).water().current).toBeNull();
 
       water.flowSpeed = 1;
       water.flowDirection = 180;
       await settled();
-      const current = inside(mount()).screenWeather()?.current;
+      const current = inside(mount()).water().current;
 
       expect(current).toBeTruthy();
       expect(Math.hypot(current!.across, current!.toward)).toBeCloseTo(2.2, 3);

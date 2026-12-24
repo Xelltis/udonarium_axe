@@ -27,6 +27,7 @@ import { ObjectStore } from '@axe/core/sync/object-store';
 import { TableGraphics } from '@axe/core/util/graphics-acceleration';
 import { GameCharacter } from '@axe/domain/character/game-character';
 import { DiceSymbol, DiceType } from '@axe/domain/dice/dice-symbol';
+import { ambiencePalette } from '@axe/domain/effect/ambience/ambience-kind';
 import { effectBlowsOf } from '@axe/domain/effect/effect-blows';
 import { strongestEffectLights } from '@axe/domain/effect/effect-light';
 import { EffectPreset } from '@axe/domain/effect/effect-preset';
@@ -65,7 +66,7 @@ import type {
   Table3dLightMap,
   Table3dShadowLight,
   Table3dVeil,
-  Table3dWeatherFall,
+  Table3dWeather,
 } from '@axe/infrastructure/table-3d/table-3d-port';
 import { TABLE_3D_QUALITY, type Table3dQualityPlan } from '@axe/infrastructure/table-3d/table-3d-quality';
 import { binaryGltf } from '@axe/testing/binary-gltf';
@@ -90,7 +91,7 @@ class FakeEngine implements Table3dEngine {
   spellWalls: readonly TableWorldSpellWall[] = [];
   spoutsHeard: (spouts: readonly WaterSpout[]) => void = () => undefined;
   modelMotions: boolean[] = [];
-  weathers: (Table3dWeatherFall | null)[] = [];
+  weathers: (Table3dWeather | null)[] = [];
   diceThrows: (readonly Table3dDiceThrow[])[] = [];
   domes: (SkyDome | null)[] = [];
   qualities: Table3dQualityPlan[] = [];
@@ -168,7 +169,7 @@ class FakeEngine implements Table3dEngine {
     this.spoutsHeard = heard;
   }
 
-  setWeather(weather: Table3dWeatherFall | null): void {
+  setWeather(weather: Table3dWeather | null): void {
     this.weathers.push(weather);
   }
 
@@ -1780,7 +1781,7 @@ describe('Table3dService', () => {
     expect(engine.domes.at(-1)).toEqual(skyDomeAt(0));
   });
 
-  it('lets rain fall over the board as high as its walls or ten cells, and stops it once the sky clears', async () => {
+  it('lays the weather of the table as high as its walls or ten cells, and takes it away once the sky clears', async () => {
     const scene = service();
     scene.attach(document.createElement('canvas'));
     await scene.whenIdle();
@@ -1800,10 +1801,14 @@ describe('Table3dService', () => {
     await new Promise((resolve) => setTimeout(resolve, 0));
     TestBed.tick();
 
-    expect(engine.weathers.at(-1)).toMatchObject({
-      fall: { shape: 'streak', density: 0.5 },
-      board: { width: 1000, depth: 500 },
+    expect(engine.weathers.at(-1)).toEqual({
+      kind: 'rain',
+      density: 0.5,
+      ground: 0.5,
+      wind: 90,
+      tint: { own: ambiencePalette('rain').primary, chosen: null },
       ceilingPx: 500,
+      still: false,
     });
 
     table.weatherKind = '';
@@ -1811,6 +1816,24 @@ describe('Table3dService', () => {
     TestBed.tick();
 
     expect(engine.weathers.at(-1)).toBeNull();
+  });
+
+  it('dims the light and clouds the sky over a table with a storm on it, and clears both with the storm', () => {
+    const scene = service();
+    const table = TestBed.inject(TabletopService).currentTable;
+    table.skyKind = 'clock';
+    TestBed.inject(ObjectChangeService).notifyChanged(table.identifier);
+    const [light, sky] = [scene.skyLight(), scene.sky()!];
+
+    table.weatherKind = 'storm';
+    TestBed.inject(ObjectChangeService).notifyChanged(table.identifier);
+    expect(scene.skyLight().skyStrength).toBeLessThan(light.skyStrength * 0.6);
+    expect(scene.sky()!.hidden).toBe(1);
+
+    table.weatherKind = '';
+    TestBed.inject(ObjectChangeService).notifyChanged(table.identifier);
+    expect(scene.skyLight()).toEqual(light);
+    expect(scene.sky()).toEqual(sky);
   });
 
   it('draws at the quality the seat chose, and again at another once it chooses that', async () => {

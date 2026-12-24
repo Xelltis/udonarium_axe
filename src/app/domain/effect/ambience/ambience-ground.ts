@@ -104,7 +104,7 @@ const DEFAULT_UNIT = 50;
  * Water has none of its own: one pond is often laid as many areas side by side, and drawn
  * area by area it would show a seam at every join, so the water layer draws it whole.
  */
-const SURFACE_PER_CELL: Record<AmbienceKind, number> = {
+const SURFACE_PER_CELL: Partial<Record<AmbienceKind, number>> = {
   swamp: 9,
   vent: 6,
   lava: 10,
@@ -112,19 +112,10 @@ const SURFACE_PER_CELL: Record<AmbienceKind, number> = {
   frost: 14,
   miasma: 4,
   bloom: 10,
-  fog: 0,
-  rain: 0,
-  storm: 0,
-  snow: 0,
-  ash: 0,
-  ember: 0,
-  sand: 0,
-  water: 0,
-  underwater: 0,
 };
 
 /** How many rising particles a cell of width holds at full density. */
-const VAPOR_PER_CELL: Record<AmbienceKind, number> = {
+const VAPOR_PER_CELL: Partial<Record<AmbienceKind, number>> = {
   vent: 14,
   swamp: 8,
   fog: 12,
@@ -133,14 +124,6 @@ const VAPOR_PER_CELL: Record<AmbienceKind, number> = {
   blaze: 70,
   frost: 6,
   bloom: 8,
-  rain: 0,
-  storm: 0,
-  snow: 0,
-  ash: 0,
-  ember: 0,
-  sand: 0,
-  water: 0,
-  underwater: 0,
 };
 
 /**
@@ -148,7 +131,7 @@ const VAPOR_PER_CELL: Record<AmbienceKind, number> = {
  * water draws none, its surface being drawn in the table's own scene.
  */
 export function groundAmbienceHasParticles(kind: AmbienceKind): boolean {
-  return SURFACE_PER_CELL[kind] > 0 || VAPOR_PER_CELL[kind] > 0;
+  return (SURFACE_PER_CELL[kind] ?? 0) > 0 || (VAPOR_PER_CELL[kind] ?? 0) > 0;
 }
 
 /**
@@ -182,7 +165,7 @@ export function groundSurfaceLayer(spec: GroundAmbienceSpec): EffectParticleLaye
 
   const density = ambienceDensityOf(spec.density);
   const cells = (width * height) / (unit * unit);
-  const count = Math.min(Math.round(SURFACE_PER_CELL[spec.kind] * cells * density), MAX_SURFACE_PARTICLES);
+  const count = Math.min(Math.round((SURFACE_PER_CELL[spec.kind] ?? 0) * cells * density), MAX_SURFACE_PARTICLES);
   if (count < 1) return layer;
 
   const color = ambienceColorOf(spec.kind, spec.color);
@@ -255,7 +238,7 @@ export function groundVaporSheets(spec: GroundVaporSpec): VaporSheet[] {
   }
 
   const density = ambienceDensityOf(spec.density);
-  const wanted = Math.round((VAPOR_PER_CELL[spec.kind] * width * density) / unit);
+  const wanted = Math.round(((VAPOR_PER_CELL[spec.kind] ?? 0) * width * density) / unit);
   const total = Math.min(wanted, MAX_VAPOR_PER_SLICE * vaporSliceCount(depth, unit));
   if (total < 1) return sheets;
 

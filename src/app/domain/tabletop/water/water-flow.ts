@@ -1,6 +1,12 @@
 /** The eight ways water can be set to flow, in degrees clockwise from the top of the table. */
 export const FLOW_DIRECTIONS = [0, 45, 90, 135, 180, 225, 270, 315] as const;
 
+/** The one of the ways offered that lies nearest a way told in degrees clockwise from the top of the table. */
+export function nearestFlowDirection(degrees: number): (typeof FLOW_DIRECTIONS)[number] {
+  const turned = ((degrees % 360) + 360) % 360;
+  return FLOW_DIRECTIONS[Math.round(turned / 45) % FLOW_DIRECTIONS.length];
+}
+
 /** How many cells a second flowing water carries what floats on it at the top of the scale. */
 const FASTEST_CELLS_PER_SECOND = 2.2;
 /** How many cells a second the slowest flow that moves at all carries it. */

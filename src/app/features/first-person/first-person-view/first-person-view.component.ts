@@ -20,7 +20,7 @@ import { TRANSLATE_FN } from '@axe/application/i18n/translate.token';
 import { DisclosureService } from '@axe/application/permission/disclosure.service';
 import { ImageService } from '@axe/application/storage/image.service';
 import { ObjectChangeService } from '@axe/application/sync/object-change.service';
-import { AmbienceService, type WeatherAmbience } from '@axe/application/tabletop/ambience.service';
+import { AmbienceService } from '@axe/application/tabletop/ambience.service';
 import { FirstPersonService } from '@axe/application/tabletop/first-person.service';
 import { MovePlannerService } from '@axe/application/tabletop/move-planner.service';
 import { PieceLinksService } from '@axe/application/tabletop/piece-links.service';
@@ -113,9 +113,12 @@ import {
   NEAR_CELLS,
   pieceInSight,
 } from '@axe/features/first-person/first-person-view/first-person-view-scene';
+import {
+  UnderWaterOverlayComponent,
+  type WaterRoundEye,
+} from '@axe/features/first-person/under-water-overlay/under-water-overlay.component';
 import { SwitchNoticeService } from '@axe/features/tabletop/board-switch/switch-notice.service';
 import { SwitchPressService } from '@axe/features/tabletop/board-switch/switch-press.service';
-import { TableWeatherOverlayComponent } from '@axe/features/tabletop/table-weather-overlay/table-weather-overlay.component';
 import { paintMinimap } from '@axe/infrastructure/first-person/minimap-painter';
 import { MAX_MULTI_ANGLE_RESOURCE_GAUGES } from '@axe/ui/tabletop/multi-angle-orbit-decoration';
 import { TranslocoModule } from '@jsverse/transloco';
@@ -157,16 +160,15 @@ function sameCeilings(a: readonly TableWorldCap[], b: readonly TableWorldCap[]):
   );
 }
 
-/** What the eye is under, where it is under water: the colour of the depths, and the weather it sees. */
+/** What the eye is under, where it is under water: the colour of the depths, and the water before it. */
 interface UnderWater {
   readonly deep: string;
   /** How murky the water is, from 0 for clear to 1 for water nothing can be seen through. */
   readonly turbidity: number;
-  /**
-   * The weather drawn over the view while the eye is under a pond on a dry map, or null where the
-   * map's own weather is already the water.
-   */
-  readonly weather: WeatherAmbience | null;
+  /** The water drawn over the view. */
+  readonly water: WaterRoundEye;
+  /** Whether the whole map is under it, rather than a pond on a dry one. */
+  readonly wholeMap: boolean;
 }
 
 interface GaugeView {
@@ -249,7 +251,7 @@ interface SkyView {
     NgComponentOutlet,
     TranslocoModule,
     TableEffectOverlayComponent,
-    TableWeatherOverlayComponent,
+    UnderWaterOverlayComponent,
   ],
   providers: [FirstPersonLookService, FirstPersonScreen, { provide: TABLE_SCREEN, useExisting: FirstPersonScreen }],
 })
@@ -355,8 +357,8 @@ export class FirstPersonViewComponent {
       });
     });
     effect(() => {
-      // The map's own weather keeps the effects moving; a pond's water seen from inside it has to ask.
-      const moving = !!this.underWater()?.weather && this.motion.enabled();
+      // Nothing else keeps the page drawing for a pond's water seen from inside it.
+      const moving = this.underWater()?.wholeMap === false && this.motion.enabled();
       untracked(() => this.playback.setPersistent(UNDER_A_POND, moving));
     });
     effect((onCleanup) => {
@@ -438,7 +440,12 @@ export class FirstPersonViewComponent {
   protected readonly underWater = computed<UnderWater | null>(() => {
     const weather = this.ambience.weather();
     if (weather?.kind === 'underwater') {
-      return { deep: underwaterDeepColor(weather.color), turbidity: weather.density, weather: null };
+      return {
+        deep: underwaterDeepColor(weather.color),
+        turbidity: weather.density,
+        wholeMap: true,
+        water: { color: weather.color, density: weather.density, current: null },
+      };
     }
     const camera = this.viewCamera();
     if (!camera) return null;
@@ -447,8 +454,8 @@ export class FirstPersonViewComponent {
     return {
       deep: deepWaterColor(water.color),
       turbidity: water.turbidity,
-      weather: {
-        kind: 'underwater',
+      wholeMap: false,
+      water: {
         color: water.color,
         density: Math.min(0.35 + 0.65 * water.turbidity, 1),
         current: currentSeenFrom(eyeFrameOf(camera), water.flowDirection, flowCellsPerSecond(water.flowSpeed)),
@@ -471,11 +478,6 @@ export class FirstPersonViewComponent {
     if (murk === null || gridSize <= 0) return away;
     return Math.max(away, murkShade(depthPx / gridSize, murk));
   }
-
-  /** The weather drawn over the view: a pond's water while the eye is in it, or else the map's own. */
-  protected readonly screenWeather = computed<WeatherAmbience | undefined>(
-    () => this.underWater()?.weather ?? undefined
-  );
 
   protected readonly effectEye = computed<EffectEye | null>(() => {
     const camera = this.viewCamera();

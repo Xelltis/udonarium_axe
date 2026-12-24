@@ -7186,6 +7186,16 @@
         "brightness": "明るさ",
         "shownTo": "見せる相手"
       },
+      "group": {
+        "fall": "雨と雪",
+        "air": "霧と風",
+        "flutter": "舞うもの",
+        "sky": "光と空",
+        "otherworld": "火と異界"
+      },
+      "weatherGroundLabel": "地面の変化",
+      "weatherGroundHint": "雪の積もり・水たまり・散った花びらなどの濃さです。0%にすると地面は変わりません。",
+      "weatherWindLabel": "風の向き",
       "kind": {
         "fog": "濃霧",
         "rain": "雨",
@@ -7202,7 +7212,27 @@
         "blaze": "地面の炎上",
         "frost": "氷結",
         "water": "水",
-        "underwater": "水中"
+        "underwater": "水中",
+        "blizzard": "吹雪",
+        "hail": "雹",
+        "diamonddust": "ダイヤモンドダスト",
+        "lowmist": "地を這う霧",
+        "gloom": "闇の靄",
+        "gale": "強風",
+        "petals": "桜吹雪",
+        "leaves": "落ち葉",
+        "feathers": "羽根",
+        "confetti": "紙吹雪",
+        "butterflies": "蝶",
+        "soapbubbles": "シャボン玉",
+        "clouds": "曇り",
+        "sunbeams": "木漏れ日",
+        "fireflies": "蛍",
+        "rainbow": "虹",
+        "aurora": "オーロラ",
+        "meteors": "流星群",
+        "firerain": "火の雨",
+        "signs": "電子の雨"
       },
       "blocksSightLabel": "視線を遮る",
       "brightnessLabel": "明るさ",
@@ -8964,7 +8994,7 @@
           "name": "天候と環境エフェクト",
           "summary": "雨や雪、毒沼や炎の壁のように、卓の全体か一帯に場の状態を敷きます。",
           "way": "一帯に敷くものは、卓の何もない所を右クリックして「環境エフェクトを置く」から選びます。卓全体の天候は「テーブル設定」で決めます。",
-          "keywords": "てんこう 天気 てんき 雨 あめ 雪 ゆき 霧 毒沼 どくぬま 溶岩 炎 ほのお"
+          "keywords": "てんこう 天気 てんき 雨 あめ 雪 ゆき 吹雪 ふぶき 霧 風 桜 さくら 落ち葉 花びら 虹 にじ オーロラ 蛍 ほたる 毒沼 どくぬま 溶岩 炎 ほのお"
         },
         "water": {
           "name": "水域と水中",

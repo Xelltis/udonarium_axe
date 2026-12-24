@@ -20,6 +20,8 @@ export interface SkyDome {
   readonly moon: SkyWay;
   /** How brightly the stars show, from 0 by day to 1 at night. */
   readonly stars: number;
+  /** How far the sun and the moon are hidden, as by clouds, from 0 to 1; left out where they are not. */
+  readonly hidden?: number;
 }
 
 /** How high the sun climbs at noon, and the moon at midnight, in degrees, for the sky drawn and its light alike. */

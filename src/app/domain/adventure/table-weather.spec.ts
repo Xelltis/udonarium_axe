@@ -16,6 +16,15 @@ describe('skyOfTable', () => {
     }
   });
 
+  it('has a table out of doors under weather there is only under the sky', () => {
+    for (const weatherKind of ['blizzard', 'hail', 'gale', 'clouds', 'rainbow', 'aurora', 'meteors']) {
+      expect(skyOfTable({ skyKind: '', weatherKind }), weatherKind).toMatchObject({ outdoors: true });
+    }
+    for (const weatherKind of ['petals', 'fireflies', 'gloom', 'ember', 'signs']) {
+      expect(skyOfTable({ skyKind: '', weatherKind }), weatherKind).toEqual({});
+    }
+  });
+
   it('has a thunderstorm over one whose weather is that', () => {
     expect(skyOfTable({ skyKind: '', weatherKind: 'storm' })).toMatchObject({
       outdoors: true,
@@ -30,6 +39,9 @@ describe('skyOfTable', () => {
     expect(over('snow')).toEqual({ falls: 'snow' });
     expect(over('storm')).toEqual({ falls: 'rain', wind: true });
     expect(over('sand')).toEqual({ wind: true, sand: true });
+    expect(over('blizzard')).toEqual({ falls: 'snow', wind: true });
+    expect(over('gale')).toEqual({ wind: true });
+    expect([over('hail'), over('petals'), over('aurora')]).toEqual([undefined, undefined, undefined]);
     expect(over('rain', 0.6)).toEqual({ falls: 'rain' });
     expect([over('rain', 0.5), over('fog'), over('')]).toEqual([undefined, undefined, undefined]);
     expect(skyOfTable({ skyKind: 'clock', weatherKind: 'constructor' })).toEqual({ outdoors: true });

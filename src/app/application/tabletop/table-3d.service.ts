@@ -15,7 +15,7 @@ import { EffectLightService } from '@axe/application/effect/effect-light.service
 import { GameClockService } from '@axe/application/game-clock/game-clock.service';
 import { ImageService } from '@axe/application/storage/image.service';
 import { ObjectChangeService } from '@axe/application/sync/object-change.service';
-import { AmbienceService } from '@axe/application/tabletop/ambience.service';
+import { AmbienceService, type WeatherAmbience } from '@axe/application/tabletop/ambience.service';
 import { BundledModelsService } from '@axe/application/tabletop/bundled-models.service';
 import { FaintConcealedService } from '@axe/application/tabletop/faint-concealed.service';
 import { FloorCanvasesService } from '@axe/application/tabletop/floor-canvases.service';
@@ -43,8 +43,9 @@ import { MotionService } from '@axe/application/ui/motion.service';
 import { readLocal, writeLocal } from '@axe/core/storage/local-preference';
 import { STORAGE_KEYS } from '@axe/core/storage/storage-keys';
 import { TableGraphics, tableGraphicsOf } from '@axe/core/util/graphics-acceleration';
-import { sameEntries, sameFields } from '@axe/core/util/same-fields';
+import { sameEntries } from '@axe/core/util/same-fields';
 import type { DiceMaterial } from '@axe/domain/dice/dice-3d/dice-look';
+import { ambiencePalette } from '@axe/domain/effect/ambience/ambience-kind';
 import { effectGroundOf } from '@axe/domain/effect/scene/effect-ground';
 import { EMPTY_EFFECT_FRAME } from '@axe/domain/effect/scene/effect-scene';
 import { dayFractionOf } from '@axe/domain/game-clock/game-clock';
@@ -85,7 +86,8 @@ import {
   type TableWorldWall,
 } from '@axe/domain/tabletop/world/table-world';
 import { type WallJoinCell, wallJoinsOf } from '@axe/domain/tabletop/world/wall-joins';
-import { weatherFallOf } from '@axe/domain/tabletop/world/weather-fall';
+import { weatheredLight, weatheredSky, type WeatherTint } from '@axe/domain/tabletop/world/weather/weather-air';
+import { weatherLookOf } from '@axe/domain/tabletop/world/weather/weather-looks';
 import { readyAhead } from '@axe/infrastructure/table-3d/ready-ahead';
 import type {
   Table3dBackend,
@@ -95,7 +97,7 @@ import type {
   Table3dEngineModule,
   Table3dGrid,
   Table3dStats,
-  Table3dWeatherFall,
+  Table3dWeather,
 } from '@axe/infrastructure/table-3d/table-3d-port';
 import { FRAME_SLACK_MS, SLOW_MOTION_FRAME_MS } from '@axe/infrastructure/table-3d/table-3d-port';
 
@@ -184,12 +186,23 @@ export class Table3dService {
 
   /**
    * The light of the sky over the table at the story's hour, as the room's clock tells it, in the
-   * colours of the sky drawn over it where one is.
+   * colours of the sky drawn over it where one is, as the weather lets it through.
    */
-  readonly skyLight = computed(() => skyLightAt(this.dayFraction(), this.underClockSky()));
+  readonly skyLight = computed(() => {
+    const light = skyLightAt(this.dayFraction(), this.underClockSky());
+    const weather = this.ambience.weather();
+    const air = weather && weatherLookOf(weather.kind)?.air;
+    return air ? weatheredLight(light, air, weather.density, tintOf(weather)) : light;
+  });
 
-  /** The sky drawn past the board of the table in view, as it is at the story's hour, or none where the table shows its background picture. */
-  readonly sky = computed(() => (this.underClockSky() ? skyDomeAt(this.dayFraction()) : null));
+  /** The sky drawn past the board of the table in view, as it is at the story's hour, or none where the table shows its background picture; the weather clouds it over. */
+  readonly sky = computed(() => {
+    if (!this.underClockSky()) return null;
+    const sky = skyDomeAt(this.dayFraction());
+    const weather = this.ambience.weather();
+    const air = weather && weatherLookOf(weather.kind)?.air;
+    return air ? weatheredSky(sky, air, weather.density, tintOf(weather)) : sky;
+  });
 
   /**
    * Whether the table in view has the clock's sky drawn over it, which tells only as that changes, not
@@ -579,31 +592,25 @@ export class Table3dService {
   );
 
   /**
-   * The rain, storm or snow falling through the air over the table in view, up to its walls or ten
-   * cells, whichever is higher, where things may move.
+   * The weather over the table in view, up to its walls or ten cells, whichever is higher, holding
+   * still where nothing may move.
    */
-  private readonly weatherFall = computed<Table3dWeatherFall | null>(
+  private readonly weather = computed<Table3dWeather | null>(
     () => {
       const weather = this.ambience.weather();
-      if (!weather || !this.motion.enabled()) return null;
-      const fall = weatherFallOf(weather.kind, weather.color, weather.density);
-      if (!fall) return null;
+      if (!weather) return null;
       const table = this.tabletop.currentTableFields();
       return {
-        fall,
-        board: { width: table.width * table.gridSize, depth: table.height * table.gridSize },
+        kind: weather.kind,
+        density: weather.density,
+        ground: weather.ground,
+        wind: weather.wind,
+        tint: tintOf(weather),
         ceilingPx: Math.max(table.wallHeight, WEATHER_CEILING_CELLS) * table.gridSize,
+        still: !this.motion.enabled(),
       };
     },
-    {
-      equal: (a, b) =>
-        a === b ||
-        (a !== null &&
-          b !== null &&
-          a.ceilingPx === b.ceilingPx &&
-          sameFields(a.fall, b.fall) &&
-          sameFields(a.board, b.board)),
-    }
+    { equal: (a, b) => JSON.stringify(a) === JSON.stringify(b) }
   );
 
   /** The pictures the table in view lays under and over its board, drifting where things may move. */
@@ -1049,7 +1056,7 @@ export class Table3dService {
         engine.setSpellWalls(walls, cellPx, this.motion.enabled());
       }),
       told(() => engine.setModelMotion(this.motion.enabled())),
-      told(() => engine.setWeather(this.weatherFall())),
+      told(() => engine.setWeather(this.weather())),
       told(() => engine.setSkyLight(this.skyLight())),
       told(() => engine.setSky(this.sky())),
       told(() => this.cover.covered()),
@@ -1170,6 +1177,11 @@ export class Table3dService {
     if (untracked(() => this.world()) !== this.laidWorld) busy.push('the scene not laid yet');
     return busy;
   }
+}
+
+/** The colour of the weather's own kind, and the one chosen in its place. */
+function tintOf(weather: WeatherAmbience): WeatherTint {
+  return { own: ambiencePalette(weather.kind).primary, chosen: weather.chosenColor };
 }
 
 /** How high the weather falls from over a table with lower walls or none, in cells, so that it still has a sky. */

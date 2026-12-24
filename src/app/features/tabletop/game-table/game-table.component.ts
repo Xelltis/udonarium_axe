@@ -26,7 +26,6 @@ import { PointerDeviceService } from '@axe/application/input/pointer-device.serv
 import { ReplayStateService } from '@axe/application/replay/replay-state.service';
 import { ImageService } from '@axe/application/storage/image.service';
 import { ObjectChangeService } from '@axe/application/sync/object-change.service';
-import { AmbienceService } from '@axe/application/tabletop/ambience.service';
 import { BoardSwitchService } from '@axe/application/tabletop/board-switch.service';
 import { ConcealmentService } from '@axe/application/tabletop/concealment.service';
 import { FaintConcealedService } from '@axe/application/tabletop/faint-concealed.service';
@@ -146,7 +145,6 @@ import { TableMoveRangeOverlayComponent } from '@axe/features/tabletop/table-mov
 import { TableTargetOverlayComponent } from '@axe/features/tabletop/table-target-overlay/table-target-overlay.component';
 import { TableTriggerOverlayComponent } from '@axe/features/tabletop/table-trigger-overlay/table-trigger-overlay.component';
 import { TableVisionOverlayComponent } from '@axe/features/tabletop/table-vision-overlay/table-vision-overlay.component';
-import { TableWeatherOverlayComponent } from '@axe/features/tabletop/table-weather-overlay/table-weather-overlay.component';
 import { TableZoneOverlayComponent } from '@axe/features/tabletop/table-zone-overlay/table-zone-overlay.component';
 import { TerrainComponent } from '@axe/features/tabletop/terrain/terrain.component';
 import { TerrainMenuService } from '@axe/features/tabletop/terrain/terrain-menu.service';
@@ -217,7 +215,6 @@ const GLIDE_DELAY_MS = 50;
     LightSourceComponent,
     TableAmbienceComponent,
     FloorPictureComponent,
-    TableWeatherOverlayComponent,
     TableForegroundOverlayComponent,
     ReloadNoticeDirective,
     SceneFadeOverlayComponent,
@@ -272,13 +269,7 @@ export class GameTableComponent {
   protected readonly laysForeground = computed(
     () => tableForegroundOf(this.tabletopService.currentTableFields()) !== null
   );
-  private readonly weatherAmbience = inject(AmbienceService);
   private readonly ambienceService = inject(TableAmbienceService);
-  /**
-   * Whether the table shown has weather over the whole map. The code that draws it, like the code
-   * that draws an area of ambience, is fetched the first time a table has one.
-   */
-  protected readonly hasWeather = computed(() => this.weatherAmbience.weather() !== null);
   private readonly terrainBatch = inject(TerrainBatchService);
   /** What hands the dice thrown on the table to its scene, which nothing else on the table asks for. */
   private readonly diceRender = inject(DiceRenderService);
@@ -610,9 +601,6 @@ export class GameTableComponent {
         void trackLazyLoad(import('@axe/features/tabletop/table-ambience/table-ambience.component')).catch(
           () => undefined
         );
-        void trackLazyLoad(
-          import('@axe/features/tabletop/table-weather-overlay/table-weather-overlay.component')
-        ).catch(() => undefined);
         void trackLazyLoad(import('@axe/features/tabletop/range/range.component')).catch(() => undefined);
         void trackLazyLoad(import('@axe/features/tabletop/vision-volume/table-vision-volume-overlay.component')).catch(
           () => undefined

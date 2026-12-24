@@ -1,4 +1,9 @@
-import { currentSeenFrom, flowCellsPerSecond, flowVectorOf } from '@axe/domain/tabletop/water/water-flow';
+import {
+  currentSeenFrom,
+  flowCellsPerSecond,
+  flowVectorOf,
+  nearestFlowDirection,
+} from '@axe/domain/tabletop/water/water-flow';
 import { flowDirectionOf, flowSpeedOf } from '@axe/domain/tabletop/water/water-surface';
 
 describe('flowing water', () => {
@@ -31,5 +36,13 @@ describe('flowing water', () => {
     expect(currentSeenFrom(lookingUp, 180, 2)).toEqual({ across: 0, toward: 2 });
     expect(currentSeenFrom(lookingUp, 0, 2)).toEqual({ across: 0, toward: -2 });
     expect(currentSeenFrom(lookingUp, 90, 0)).toBeNull();
+  });
+});
+
+describe('nearestFlowDirection()', () => {
+  it('reads any way as the nearest of the eight offered, all the way round', () => {
+    expect([0, 20, 44, 90, 350, 359, -90].map((degrees) => nearestFlowDirection(degrees))).toEqual([
+      0, 0, 45, 90, 0, 0, 270,
+    ]);
   });
 });

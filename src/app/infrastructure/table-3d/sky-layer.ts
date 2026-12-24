@@ -90,6 +90,8 @@ export class SkyLayer {
   private readonly sun = uniform(new Vector3(0, 1, 0));
   private readonly moon = uniform(new Vector3(0, -1, 0));
   private readonly stars = uniform(0);
+  /** How much of the sun and the moon shows, 0 where clouds hide them. */
+  private readonly clear = uniform(1);
   /** The turn from the way the eye looks at a point of the sky to the way the sky is drawn there. */
   private readonly level = uniform(new Matrix3());
   private readonly dome: Mesh;
@@ -134,6 +136,7 @@ export class SkyLayer {
     this.sun.value.copy(sceneWay(sky.sun));
     this.moon.value.copy(sceneWay(sky.moon));
     this.stars.value = sky.stars;
+    this.clear.value = 1 - (sky.hidden ?? 0);
     const across = board ? Math.hypot(board.width, board.height) : HAZE_REACH_PX;
     this.haze.color.set(sky.horizon);
     this.haze.density = 1 / (HAZE_DEPTH * (across + HAZE_REACH_PX));
@@ -170,7 +173,10 @@ export class SkyLayer {
     const sunDisc = smoothstep(SUN_DISC, SUN_DISC + 0.00005, max(dot(way, this.sun), 0)).mul(sunShows);
     const moonShows = smoothstep(-0.03, 0.02, this.moon.y).mul(this.stars.mul(0.7).add(0.3));
     const moonDisc = smoothstep(MOON_DISC, MOON_DISC + 0.0001, max(dot(way, this.moon), 0)).mul(moonShows);
-    return this.sunColour.mul(sunDisc).add(this.moonColour.mul(moonDisc.mul(0.5)));
+    return this.sunColour
+      .mul(sunDisc)
+      .add(this.moonColour.mul(moonDisc.mul(0.5)))
+      .mul(this.clear);
   }
 
   /**

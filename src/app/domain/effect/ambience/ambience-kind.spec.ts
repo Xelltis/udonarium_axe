@@ -5,7 +5,9 @@ import {
   ambiencePalette,
   GROUND_AMBIENCE_KINDS,
   isAmbienceKind,
+  SKY_AMBIENCE_GROUPS,
   SKY_AMBIENCE_KINDS,
+  SKY_AMBIENCE_KINDS_BY_GROUP,
 } from '@axe/domain/effect/ambience/ambience-kind';
 
 describe('ambienceKindOf()', () => {
@@ -49,6 +51,12 @@ describe('ambienceDensityOf()', () => {
 });
 
 describe('the list of kinds', () => {
+  it('offers thirty kinds of weather, each once and in one group', () => {
+    expect(SKY_AMBIENCE_KINDS).toHaveLength(30);
+    expect(new Set(SKY_AMBIENCE_KINDS).size).toBe(30);
+    expect(SKY_AMBIENCE_GROUPS.every((group) => SKY_AMBIENCE_KINDS_BY_GROUP[group].length > 0)).toBe(true);
+  });
+
   it('gives every kind on either list a colour', () => {
     for (const kind of [...SKY_AMBIENCE_KINDS, ...GROUND_AMBIENCE_KINDS]) {
       expect(ambiencePalette(kind).primary).toMatch(/^#[0-9a-f]{6}$/);

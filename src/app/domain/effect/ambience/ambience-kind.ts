@@ -21,21 +21,49 @@ export type AmbienceKind =
   | 'blaze'
   | 'frost'
   | 'water'
-  | 'underwater';
+  | 'underwater'
+  | 'blizzard'
+  | 'hail'
+  | 'diamonddust'
+  | 'lowmist'
+  | 'gloom'
+  | 'gale'
+  | 'petals'
+  | 'leaves'
+  | 'feathers'
+  | 'confetti'
+  | 'butterflies'
+  | 'soapbubbles'
+  | 'clouds'
+  | 'sunbeams'
+  | 'fireflies'
+  | 'rainbow'
+  | 'aurora'
+  | 'meteors'
+  | 'firerain'
+  | 'signs';
+
+/** What the kinds over the whole map are told apart into where one is chosen. */
+export const SKY_AMBIENCE_GROUPS = ['fall', 'air', 'flutter', 'sky', 'otherworld'] as const;
+
+export type SkyAmbienceGroup = (typeof SKY_AMBIENCE_GROUPS)[number];
+
+/**
+ * The kinds over the whole map, in the groups they are chosen from: rain and snow, fog and wind, what
+ * flutters about, light and the sky, and fire and other worlds.
+ */
+export const SKY_AMBIENCE_KINDS_BY_GROUP: Readonly<Record<SkyAmbienceGroup, readonly AmbienceKind[]>> = {
+  fall: ['rain', 'storm', 'snow', 'blizzard', 'hail', 'diamonddust'],
+  air: ['fog', 'lowmist', 'miasma', 'gloom', 'sand', 'gale'],
+  flutter: ['petals', 'leaves', 'feathers', 'confetti', 'butterflies', 'soapbubbles'],
+  sky: ['clouds', 'sunbeams', 'bloom', 'fireflies', 'rainbow', 'aurora', 'meteors'],
+  otherworld: ['ember', 'ash', 'firerain', 'signs', 'underwater'],
+};
 
 /** The kinds over the whole map: what falls from the sky and what fills the air. */
-export const SKY_AMBIENCE_KINDS: readonly AmbienceKind[] = [
-  'fog',
-  'rain',
-  'storm',
-  'snow',
-  'ash',
-  'ember',
-  'sand',
-  'miasma',
-  'bloom',
-  'underwater',
-];
+export const SKY_AMBIENCE_KINDS: readonly AmbienceKind[] = SKY_AMBIENCE_GROUPS.flatMap(
+  (group) => SKY_AMBIENCE_KINDS_BY_GROUP[group]
+);
 
 /** The kinds laid over a marked-off area, which cling to the ground. */
 export const GROUND_AMBIENCE_KINDS: readonly AmbienceKind[] = [
@@ -74,6 +102,26 @@ const PALETTES: Record<AmbienceKind, AmbiencePalette> = {
   frost: { primary: '#cfeaff', secondary: '#4b7fa8' },
   water: { primary: '#5ec4e8', secondary: '#0f4f70' },
   underwater: { primary: '#c8f0ff', secondary: '#06354f' },
+  blizzard: { primary: '#ffffff', secondary: '#c9d9ec' },
+  hail: { primary: '#f3faff', secondary: '#6f8aa3' },
+  diamonddust: { primary: '#e3f2ff', secondary: '#7ea6c9' },
+  lowmist: { primary: '#f2f7fb', secondary: '#8c9bad' },
+  gloom: { primary: '#2c2140', secondary: '#040207' },
+  gale: { primary: '#e9dfc4', secondary: '#7d8f6a' },
+  petals: { primary: '#ffc4d6', secondary: '#c86a8c' },
+  leaves: { primary: '#d9762b', secondary: '#6b3417' },
+  feathers: { primary: '#ffffff', secondary: '#a9b6d6' },
+  confetti: { primary: '#ff4f6d', secondary: '#3fc8ff' },
+  butterflies: { primary: '#4aa8ff', secondary: '#1c1420' },
+  soapbubbles: { primary: '#d8f4ff', secondary: '#8f6bff' },
+  clouds: { primary: '#cfd8e2', secondary: '#0b1220' },
+  sunbeams: { primary: '#ffe7a6', secondary: '#04120a' },
+  fireflies: { primary: '#8dff3a', secondary: '#16240f' },
+  rainbow: { primary: '#ffffff', secondary: '#a9d2f2' },
+  aurora: { primary: '#39ffa0', secondary: '#b45cff' },
+  meteors: { primary: '#cfe0ff', secondary: '#1b2350' },
+  firerain: { primary: '#ff7a18', secondary: '#5a1a08' },
+  signs: { primary: '#2bff9e', secondary: '#06281a' },
 };
 
 const AMBIENCE_KIND_SET = new Set<string>(Object.keys(PALETTES));

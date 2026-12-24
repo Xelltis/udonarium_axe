@@ -13,17 +13,19 @@ import {
   isAmbienceKind,
 } from '@axe/domain/effect/ambience/ambience-kind';
 import { TableAmbience } from '@axe/domain/tabletop/table-ambience';
+import { weatherGroundOf, weatherWindOf } from '@axe/domain/tabletop/world/weather/weather-laid';
 
 /** The weather over the whole map. */
 export interface WeatherAmbience {
   kind: AmbienceKind;
   color: string;
   density: number;
-  /**
-   * The water flowing past the eye, in cells a second across the view to the right and toward
-   * the eye, where the weather is the water the eye stands in; left out for still water.
-   */
-  current?: { readonly across: number; readonly toward: number } | null;
+  /** The colour chosen for it in place of its own, or null where none was. */
+  chosenColor: string | null;
+  /** How much it changes the ground, from 0 to 1. */
+  ground: number;
+  /** Which way its wind blows, in degrees clockwise from the top of the table. */
+  wind: number;
 }
 
 const PERSISTENT_SOURCE = 'ambience';
@@ -72,6 +74,9 @@ export class AmbienceService {
       kind: table.weatherKind,
       color: ambienceColorOf(table.weatherKind, table.weatherColor),
       density: ambienceDensityOf(table.weatherDensity),
+      chosenColor: `${table.weatherColor ?? ''}`.trim() || null,
+      ground: weatherGroundOf(table.weatherGround),
+      wind: weatherWindOf(table.weatherWind),
     };
   });
 
@@ -91,9 +96,9 @@ export class AmbienceService {
 
   constructor() {
     // The draw loop runs for as long as an ambience exists; unlike a cast, it never ends.
-    // Water moves by the page's own animation and needs no frame of it.
+    // Water and the weather over the whole map are moved by the table's scene and need no frame of it.
     effect(() => {
-      const active = this.areas().some((area) => area.kind !== 'water') || this.weather() != null;
+      const active = this.areas().some((area) => area.kind !== 'water');
       this.playbackService.setPersistent(PERSISTENT_SOURCE, active && this.motionEnabled());
     });
   }

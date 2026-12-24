@@ -7186,6 +7186,16 @@
         "brightness": "Brightness",
         "shownTo": "Shown to"
       },
+      "group": {
+        "fall": "Rain and snow",
+        "air": "Fog and wind",
+        "flutter": "Fluttering",
+        "sky": "Light and sky",
+        "otherworld": "Fire and other worlds"
+      },
+      "weatherGroundLabel": "Change of the ground",
+      "weatherGroundHint": "How strongly snow lies, puddles form and petals gather. At 0% the ground stays as it is.",
+      "weatherWindLabel": "Wind direction",
       "kind": {
         "fog": "Dense fog",
         "rain": "Rain",
@@ -7202,7 +7212,27 @@
         "blaze": "Burning ground",
         "frost": "Frost",
         "water": "Water",
-        "underwater": "Underwater"
+        "underwater": "Underwater",
+        "blizzard": "Blizzard",
+        "hail": "Hail",
+        "diamonddust": "Diamond dust",
+        "lowmist": "Creeping mist",
+        "gloom": "Dark haze",
+        "gale": "Gale",
+        "petals": "Cherry petals",
+        "leaves": "Falling leaves",
+        "feathers": "Feathers",
+        "confetti": "Confetti",
+        "butterflies": "Butterflies",
+        "soapbubbles": "Soap bubbles",
+        "clouds": "Cloudy",
+        "sunbeams": "Sunbeams",
+        "fireflies": "Fireflies",
+        "rainbow": "Rainbow",
+        "aurora": "Aurora",
+        "meteors": "Shooting stars",
+        "firerain": "Rain of fire",
+        "signs": "Digital rain"
       },
       "blocksSightLabel": "Blocks sight",
       "brightnessLabel": "Brightness",
@@ -8964,7 +8994,7 @@
           "name": "Weather and ambient effects",
           "summary": "Lays a state over the whole table or a stretch of it: rain, snow, a poison swamp, a wall of fire.",
           "way": "For a stretch of the table, right-click an empty spot and choose under “Place ambient effect”. Weather over the whole table is set in “Table settings”.",
-          "keywords": "weather rain snow mist swamp lava fire ambience"
+          "keywords": "weather rain snow blizzard mist wind petals leaves rainbow aurora fireflies swamp lava fire ambience"
         },
         "water": {
           "name": "Water",
