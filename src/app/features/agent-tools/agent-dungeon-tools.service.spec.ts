@@ -9,10 +9,15 @@ import { ADVENTURE_ZONE_IDS, LAST_FLOOR } from '@axe/domain/adventure/adventure-
 import { DungeonRun } from '@axe/domain/adventure/dungeon-run';
 import {
   DEFAULT_RUN_OPTIONS,
+  FOE_LOOKS,
+  MARKETS,
   MOST_RUN_TRAPS,
+  RUN_ALTITUDES,
+  RUN_CLIMATES,
   RUN_PACES,
   RUN_ROOMS,
   RUN_TREASURES,
+  type RunOptions,
 } from '@axe/domain/adventure/run-records';
 import { GameCharacter } from '@axe/domain/character/game-character';
 import { PeerCursor } from '@axe/domain/peer/peer-cursor';
@@ -23,8 +28,24 @@ import { ENCOUNTER_GRADES } from '@axe/domain/rules5e/encounter-grades';
 import { RULES_EDITIONS } from '@axe/domain/rules5e/rules-data';
 import { GameTable } from '@axe/domain/tabletop/game-table';
 import { TableSelecter } from '@axe/domain/tabletop/table-selecter';
-import { AGENT_PARTY_ARGS, AgentDungeonTools } from '@axe/features/agent-tools/agent-dungeon-tools.service';
+import {
+  AGENT_PARTY_ARGS,
+  AGENT_RUN_FLAGS,
+  AgentDungeonTools,
+} from '@axe/features/agent-tools/agent-dungeon-tools.service';
 import { ADVENTURE_PROVIDERS, guestOf } from '@axe/testing/adventure-room';
+
+/** The choices of an adventure that are not a yes or a no, with the argument each is given by. */
+const CHOSEN: readonly (readonly [keyof RunOptions, string])[] = [
+  ['rooms', 'rooms'],
+  ['traps', 'traps'],
+  ['treasure', 'treasure'],
+  ['pace', 'pace'],
+  ['climate', 'climate'],
+  ['altitude', 'altitude'],
+  ['foeLook', 'foe_look'],
+  ['market', 'market'],
+];
 
 const signal = new AbortController().signal;
 
@@ -115,7 +136,10 @@ describe('AgentDungeonTools', () => {
       traps: 0,
       treasure: 'much',
       pace: 'instant',
-      master_explores: false,
+      climate: 'cold',
+      altitude: 'high',
+      foe_look: 'coins',
+      market: 'none',
     });
     await call({ floor: 6 });
     await call({ zone: 'keep' });
@@ -133,10 +157,23 @@ describe('AgentDungeonTools', () => {
       traps: 0,
       treasure: 'much',
       pace: 'instant',
-      masterExplores: false,
+      climate: 'cold',
+      altitude: 'high',
+      foeLook: 'coins',
+      market: 'none',
     });
     expect(second).toMatchObject({ zone: 'catacombs', floor: 6 });
     expect(third).toMatchObject({ zone: 'keep', floor: 13 });
+  });
+
+  it('turns over each choice that is a yes or a no by the argument of its own, and no other with it', async () => {
+    const begin = asked();
+    const flags = Object.entries(AGENT_RUN_FLAGS) as [keyof typeof AGENT_RUN_FLAGS, string][];
+
+    for (const [flag, name] of flags) await call({ [name]: !DEFAULT_RUN_OPTIONS[flag] });
+
+    const wished = begin.mock.calls.map(([wish]: [RunWish]) => wish.options);
+    expect(wished).toEqual(flags.map(([flag]) => ({ ...DEFAULT_RUN_OPTIONS, [flag]: !DEFAULT_RUN_OPTIONS[flag] })));
   });
 
   it('takes the characters named down alone unless ready adventurers are asked for as well', async () => {
@@ -217,6 +254,14 @@ describe('AgentDungeonTools', () => {
     expect(property('level')['maximum']).toBe(MOST_LEVEL);
     expect(property('treasure')['enum']).toEqual([...RUN_TREASURES]);
     expect(property('pace')['enum']).toEqual([...RUN_PACES]);
+    expect(property('climate')['enum']).toEqual([...RUN_CLIMATES]);
+    expect(property('altitude')['enum']).toEqual([...RUN_ALTITUDES]);
+    expect(property('foe_look')['enum']).toEqual([...FOE_LOOKS]);
+    expect(property('market')['enum']).toEqual([...MARKETS]);
+    for (const name of Object.values(AGENT_RUN_FLAGS)) expect(property(name)['type']).toBe('boolean');
+    const choices = Object.keys(DEFAULT_RUN_OPTIONS).filter((key) => !(key in AGENT_RUN_FLAGS));
+    expect(choices.toSorted()).toEqual(CHOSEN.map(([key]) => key).toSorted());
+    for (const [, name] of CHOSEN) expect(property(name)).toBeDefined();
     expect([property('rooms')['minimum'], property('rooms')['maximum']]).toEqual([RUN_ROOMS.least, RUN_ROOMS.most]);
     expect(property('traps')['maximum']).toBe(MOST_RUN_TRAPS);
     expect((input.properties['characters'] as AgentArraySchema).maxItems).toBe(MOST_HEROES);

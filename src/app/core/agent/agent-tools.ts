@@ -903,6 +903,81 @@ export const AGENT_TOOLS: readonly AgentToolDefinition[] = [
         description:
           'Whether the game master sees no more of the floors than the party does, as one of them. Leave out for yes.',
       },
+      marches_together: {
+        type: 'boolean',
+        description: 'Whether the rest of the party goes along with the one who is moved. Leave out for yes.',
+      },
+      stops_at_notice: {
+        type: 'boolean',
+        description: 'Whether a piece is stopped where somebody first notices it. Leave out for yes.',
+      },
+      surprise: {
+        type: 'boolean',
+        description: 'Whether those who were not noticed catch the others off their guard. Leave out for yes.',
+      },
+      strikes_the_fallen: {
+        type: 'boolean',
+        description: 'Whether foes strike at one who is down while others still stand. Leave out for no.',
+      },
+      keeps_floors: { type: 'boolean', description: 'Whether the floors gone through are kept. Leave out for no.' },
+      ailments: {
+        type: 'boolean',
+        description:
+          'Whether there are sicknesses to catch about the floors, and demons without a body. Leave out for yes.',
+      },
+      madness: {
+        type: 'boolean',
+        description:
+          'By the SRD 5.1: whether what drives the mind mad does so by its tables of madness. Leave out for no.',
+      },
+      dreads: {
+        type: 'boolean',
+        description:
+          'By the SRD 5.2.1: whether there is what terrifies and what frays the mind about. Leave out for no.',
+      },
+      beasts_met: {
+        type: 'boolean',
+        description:
+          'By the SRD 5.1: whether a druid turns only into ordinary beasts and those met on the way. Leave out for yes.',
+      },
+      supplies: {
+        type: 'boolean',
+        description: 'Whether the party needs something to eat and to drink every day. Leave out for yes.',
+      },
+      dry: {
+        type: 'boolean',
+        description:
+          'Whether there is no water to fill a skin with but what stands or runs there to be seen. Leave out for no.',
+      },
+      climate: {
+        type: 'string',
+        enum: ['place', 'mild', 'cold', 'heat'],
+        description:
+          'How warm it is: place, as the place is of itself, mild, or an extreme cold or heat to stand up to. Leave out for place.',
+      },
+      altitude: {
+        type: 'string',
+        enum: ['low', 'high', 'highest'],
+        description:
+          'By the SRD 5.2.1: how high up it lies: low, high (ten thousand feet, where a march tires twice as fast) or highest (twenty thousand). Leave out for low.',
+      },
+      feats_beyond: {
+        type: 'boolean',
+        description:
+          'By the SRD 5.2.1: whether those of the highest level gain a feat for what they live through beyond it. Leave out for no.',
+      },
+      foe_look: {
+        type: 'string',
+        enum: ['pictures', 'coins'],
+        description:
+          'What the foes are drawn as: each as the creature it is, or as the coin of its kind. Leave out for pictures.',
+      },
+      market: {
+        type: 'string',
+        enum: ['none', 'town', 'city', 'wondrous'],
+        description:
+          'By the SRD 5.2.1: how large the place is where the party trades in magic items, from no such trade at all. Leave out for town.',
+      },
     }),
   },
   {
