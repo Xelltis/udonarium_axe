@@ -166,6 +166,15 @@
       "mine_planks": "坑道の板敷き",
       "lava_crust": "固まりかけた溶岩",
       "black_slabs": "血に染みた黒い石の床",
+      "cave_floor": "洞窟の地面",
+      "blue_ice": "青い氷の床",
+      "tomb_slabs": "砂の積もった石の床",
+      "mossy_flags": "苔むした石畳",
+      "crypt_slabs": "墓所の石の床",
+      "cracked_concrete": "ひび割れたコンクリートの床",
+      "sewer_bricks": "下水道の濡れたレンガ",
+      "oak_parquet": "寄木の床",
+      "dock_concrete": "倉庫のコンクリート",
       "wall_facade_concrete": "コンクリートのビル外壁",
       "wall_sf_glass": "光の帯が走る黒ガラス",
       "wall_sf_panel": "光る継ぎ目の白パネル",
@@ -3905,6 +3914,81 @@
           "chamber": "小部屋"
         },
         "roleIn": {
+          "stoneDungeon": {
+            "entrance": "下り口の間",
+            "hall": "泉の大広間",
+            "treasure": "宝物庫",
+            "boss": "迷宮の主の間",
+            "deadEnd": "行き止まりの部屋",
+            "chamber": "小部屋",
+            "guard": "番兵の詰め所",
+            "store": "貯蔵庫",
+            "armory": "武器庫",
+            "shrine": "祈りの間",
+            "cells": "牢",
+            "remains": "骸の部屋"
+          },
+          "crypt": {
+            "entrance": "下り口の間",
+            "hall": "墓所の広間",
+            "treasure": "副葬の間",
+            "boss": "主の墓室",
+            "deadEnd": "奥の墓室",
+            "chamber": "墓室",
+            "burial": "棺の間",
+            "chapel": "礼拝堂",
+            "offerings": "供物の間",
+            "tomb": "墓所"
+          },
+          "ruins": {
+            "entrance": "崩れた玄関",
+            "hall": "噴水の中庭",
+            "treasure": "宝物庫の跡",
+            "boss": "奥の祭壇",
+            "deadEnd": "埋もれた部屋",
+            "chamber": "部屋の跡",
+            "library": "書庫の跡",
+            "store": "貯蔵庫の跡",
+            "shrine": "祠の跡",
+            "garden": "荒れた庭",
+            "remains": "骸の部屋"
+          },
+          "cavern": {
+            "entrance": "野営の跡",
+            "hall": "大空洞",
+            "treasure": "水晶の洞",
+            "boss": "洞の主のねぐら",
+            "deadEnd": "行き止まりの洞",
+            "chamber": "岩室"
+          },
+          "lavaCavern": {
+            "entrance": "火口の裂け目",
+            "hall": "溶岩の大空洞",
+            "treasure": "鉱石の洞",
+            "boss": "火の主のねぐら",
+            "deadEnd": "煙の洞",
+            "chamber": "焼けた岩室"
+          },
+          "iceCave": {
+            "entrance": "氷河の裂け目",
+            "hall": "氷の大空洞",
+            "treasure": "氷晶の洞",
+            "boss": "氷の主のねぐら",
+            "deadEnd": "凍った行き止まり",
+            "chamber": "氷室"
+          },
+          "sandTomb": {
+            "entrance": "封じられた入口",
+            "hall": "列柱の間",
+            "treasure": "王の宝物庫",
+            "boss": "王の玄室",
+            "deadEnd": "砂に埋もれた部屋",
+            "chamber": "副室",
+            "burial": "従者の墓室",
+            "offerings": "副葬品の間",
+            "embalming": "防腐の間",
+            "tomb": "王族の墓室"
+          },
           "illegalBar": {
             "entrance": "表の店",
             "hall": "酒場",

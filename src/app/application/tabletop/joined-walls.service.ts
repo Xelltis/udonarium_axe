@@ -306,10 +306,14 @@ function sameNumbers(a: readonly number[], b: readonly number[]): boolean {
   return a.length === b.length && a.every((value, index) => value === b[index]);
 }
 
-/** What a block fills a gap left in a wall with, a door or an arch walked under, or null for one that is wall. */
+/**
+ * What a block fills a gap left in a wall with, a door or an arch walked under, or null for one that is wall, as a
+ * secret door is until it is opened.
+ */
 function gapLookOf(terrain: Terrain): WallGap | null {
-  if (terrain.isDoor) return 'door';
-  return wallLookOf(terrain.wallLook) === 'arch' ? 'arch' : null;
+  const look = wallLookOf(terrain.wallLook);
+  if (terrain.isDoor) return look === 'secret' && !terrain.isDoorOpen ? null : 'door';
+  return look === 'arch' ? 'arch' : null;
 }
 
 /**

@@ -23,6 +23,7 @@ import { generateKeep, keepBoardFor } from '@axe/domain/tabletop/dungeon/keep';
 import { pourLava } from '@axe/domain/tabletop/dungeon/lava-flows';
 import { lockByLever } from '@axe/domain/tabletop/dungeon/locked-by-lever';
 import { buriedRock, MASONRY_PLANS, type MasonryPlan, type MasonryRequest } from '@axe/domain/tabletop/dungeon/masonry';
+import { turfAbout, widenBoard } from '@axe/domain/tabletop/dungeon/open-country';
 import { furnishRooms } from '@axe/domain/tabletop/dungeon/room-furnishing';
 import { assignRoomRoles, assignRoomSets, waysByDoor, waysByPassage } from '@axe/domain/tabletop/dungeon/room-roles';
 import { fitBoardTo, generateRoomsAndMazes } from '@axe/domain/tabletop/dungeon/rooms-and-mazes';
@@ -31,6 +32,7 @@ import { standStairsByWalls } from '@axe/domain/tabletop/dungeon/stairs-by-walls
 import { clampTrapCount, placeTraps } from '@axe/domain/tabletop/dungeon/trap-placing';
 import { openTunnelMouth } from '@axe/domain/tabletop/dungeon/tunnel-mouth';
 import { generateVaults, vaultBoardFor } from '@axe/domain/tabletop/dungeon/vaults';
+import { cutAwayRock, leavePillars, wearWalls } from '@axe/domain/tabletop/dungeon/worn-walls';
 import { GridType } from '@axe/domain/tabletop/game-table';
 import { isHexGrid } from '@axe/domain/tabletop/hex-geometry';
 import { MapBlocks } from '@axe/domain/tabletop/map-blocks';
@@ -55,7 +57,7 @@ const ROUND_SLACK = 1.15;
 const ROUND_HEX_FACTOR = 0.95;
 const ROUND_HEX_LONGEST = MAX_BOARD_HEIGHT;
 /** A cave merges worse than a set of rooms, so it gets a smaller board for the same count. */
-const CAVE_BOARD_SCALE = 0.85;
+const CAVE_BOARD_SCALE = 1;
 
 export interface DungeonRequest {
   atmosphere: DungeonAtmosphereId;
@@ -187,8 +189,9 @@ export function boardSizeFor(
   // passage eats the board faster, so the board is given the room the passages want.
   const wide = clampCorridorWidth(corridorWidth);
   const spread = 1 + (wide - 1) * 0.5;
-  const width = Math.min(MAX_BOARD_WIDTH, Math.round((22 + rooms * 1.8) * spread));
-  const height = Math.min(MAX_BOARD_HEIGHT, Math.round((16 + rooms * 1.4) * spread));
+  const about = (atmosphere.about?.margin ?? 0) * 2;
+  const width = Math.min(MAX_BOARD_WIDTH - about, Math.round((22 + rooms * 1.8) * spread));
+  const height = Math.min(MAX_BOARD_HEIGHT - about, Math.round((16 + rooms * 1.4) * spread));
   if (atmosphere.rooms?.round) {
     // A round place on a square board, as much floor inside its round as the oblong board would hold,
     // and more for what its rim and the corners of the board leave no room to dig: as long a side as
@@ -212,7 +215,9 @@ export function boardSizeFor(
  * channel comes up against one, and before the furniture, so that nothing stands in it; it takes nothing
  * from the seed's chance, and the ground is dug for it once everything that stands on the ground is placed.
  * Lava that flows is let in once the stairs stand where they are going to, so it keeps clear of them, and
- * before the furniture, the traps and the lever, so none of them is set in it or on a bridge over it.
+ * before the furniture, the traps and the lever, so none of them is set in it or on a bridge over it. A place
+ * cut away from its rock is left its walls alone, some of them fallen in and pillars standing in its floor
+ * where it is worn so.
  */
 export function generateDungeon(request: DungeonRequest): DungeonLayout {
   const atmosphere = atmosphereById(request.atmosphere);
@@ -271,8 +276,10 @@ export function generateDungeon(request: DungeonRequest): DungeonLayout {
           rng
         );
 
+  if (atmosphere.worn) leavePillars(layout, atmosphere.worn, rng);
   // Cut before the roles are given out, so depth is counted from the mouth the party walks in by.
   if ((request.entrance ?? atmosphere.entrance) === 'tunnel') openTunnelMouth(layout);
+  if (atmosphere.about) widenBoard(layout, atmosphere.about.margin);
   const hasPassages = digging.masonry !== undefined && digging.masonry !== 'halls';
   assignRoomRoles(layout, hasPassages ? waysByPassage : waysByDoor);
   if (atmosphere.roomSets) assignRoomSets(layout, atmosphere.roomSets, digging.masonry ? request.seed : 0);
@@ -289,6 +296,10 @@ export function generateDungeon(request: DungeonRequest): DungeonLayout {
   if (digging.masonry) {
     settleMasonry(layout);
     standStairsByWalls(layout);
+  } else if (atmosphere.cutAway) {
+    cutAwayRock(layout);
+    if (atmosphere.worn) wearWalls(layout, atmosphere.worn, rng, atmosphere.about !== undefined);
+    if (atmosphere.stairModels) standStairsByWalls(layout);
   }
   if (atmosphere.hazard?.flows) pourLava(layout, rng);
   if (atmosphere.hiddenDoors) hideDoorsOf(layout, 0);
@@ -302,6 +313,7 @@ export function generateDungeon(request: DungeonRequest): DungeonLayout {
   const traps = clampTrapCount(request.trapCount);
   if (traps > 0) layout.traps = placeTraps(layout, traps, rng);
   if (request.lever) lockByLever(layout, rng);
+  if (atmosphere.about) layout.relief = turfAbout(layout, gridType);
   if (atmosphere.waterways) {
     layout.relief = reliefOfWaterways(layout, atmosphere.waterways, request.gridType ?? GridType.SQUARE);
   }

@@ -151,6 +151,20 @@ Comment: 奈落の城の床（磨いた黒い石の板を並べ、目地と角�
  ライセンスのページ https://docs.ambientcg.com/license/ が、ambientCGのすべての素材を
  CC0 1.0 Universalで提供すると示す。
 
+Files: images/tiles/cave_floor.webp images/tiles/blue_ice.webp images/tiles/tomb_slabs.webp
+ images/tiles/mossy_flags.webp images/tiles/crypt_slabs.webp images/tiles/cracked_concrete.webp
+ images/tiles/sewer_bricks.webp images/tiles/oak_parquet.webp images/tiles/dock_concrete.webp
+Copyright: 2026 SavageChieftain / Xelltis（割り付け・目地・ひび・氷・砂・苔・汚れ・線の絵）
+ ambientCG (ambientcg.com)（岩・板の写真）
+License: MIT and CC0-1.0
+Comment: ダンジョンの床9種（洞窟の地面・氷・砂の積もった石板・苔むした石畳・墓所の石板・ひび割れた
+ コンクリート・下水道のレンガ・寄木・倉庫のコンクリート）。石や板の割り付けと目地、ひび、氷と雪、砂の
+ 風紋、苔、汚れ、タイルと黄色い線は本プロジェクトで作成した（MIT）。石と板の肌は、ambientCGの
+ Rock030・Rock048・Planks037Aの色と高さの画像（1K-JPG）を縮めて色を寄せたもの（CC0）。
+ どれも8マスで一巡し、繰り返しても継ぎ目が出ない。
+ ライセンスのページ https://docs.ambientcg.com/license/ が、ambientCGのすべての素材を
+ CC0 1.0 Universalで提供すると示す。
+
 Files: models/nature/*
 Copyright: 2026 SavageChieftain / Xelltis（形）
  ambientCG (ambientcg.com)（樹皮・葉・岩・板・鉄の写真）
@@ -242,6 +256,14 @@ Comment: 地下の迷宮の壁の3Dモデル。大聖堂の壁（wall_cathedral.
  血を付けたもので、角の生えた髑髏の目の火・鉄格子・崩れた壁・1〜3マスのアーチ・扉の枠と両開きの
  板の扉も同じように組む。形と火の光と血は本プロジェクトで作成し、Blenderで陰と細かな凹凸を絵に
  焼き込んだ（MIT）。
+ 石造迷宮（wall_stoneDungeon.glb）・地下墓所（wall_crypt.glb）・砂の墳墓（wall_sandTomb.glb）・遺跡
+ （wall_ruins.glb）・下水道（wall_sewer.glb）・違法BAR（wall_illegalBar.glb）・廃ビル
+ （wall_abandonedBuilding.glb）・コンテナ倉庫（wall_containerWarehouse.glb）の壁も、柱と壁、窓・鉄格子・
+ 崩れた壁・アーチ・扉の枠と板の扉を同じように組む。墓の石板と十字、砂岩の絵文字と翼のある太陽、苔と蔦の葉、
+ レンガのぬめり、腰板とネオン管、剥がれたコンクリートの鉄筋、波板と錆と鉄骨の鋲は本プロジェクトで作成し、
+ Blenderで陰と細かな凹凸を絵に焼き込んだ（MIT）。砂の墳墓の絵文字は架空のもので、実在の碑文は写していない。
+ 洞窟（wall_cavern.glb）と氷窟（wall_iceCave.glb）の壁は、岩の塊と氷の柱を並べたもので、形と氷の絵は
+ 本プロジェクトで作成し、陰は形から計算して絵に描き込んだ（MIT）。
  石・板・鉄の絵は、ambientCGの素材の色と高さの画像を縮めて色を寄せ、石の形に切り分けて目地を
  描き足したもの（CC0）。Rock023・Rock030・Rock048・Planks037A・Metal063から。
  aged_で始まる家具は、models/props/の同じ名前の家具に陰と汚れを焼き込んで暗くしたもので、帰属と許諾は

@@ -215,6 +215,22 @@ describe('JoinedWallsService', () => {
     expect(degOf()).toBe(450);
   });
 
+  it('takes a secret door for the wall it is dressed as until it is opened, and then for the door it is', () => {
+    const { door } = room();
+    door.wallLook = 'secret';
+    TestBed.inject(ObjectChangeService).notifyChanged(door.identifier);
+    const standing = () => walls.joined()!.blocks.find(({ owner }) => owner === door.identifier)!;
+
+    expect(standing().gap).toBeNull();
+    expect(standing().cells).toHaveLength(1);
+    expect(walls.doorways().has(door.identifier)).toBe(false);
+
+    door.isDoorOpen = true;
+    TestBed.inject(ObjectChangeService).notifyChanged(door.identifier);
+    expect(standing().gap).toBe('door');
+    expect(walls.doorways().has(door.identifier)).toBe(true);
+  });
+
   describe('where a press lands', () => {
     /** What a press at where a point of the board is drawn lands on first. */
     const pressed = (x: number, y: number, z = 0) => {

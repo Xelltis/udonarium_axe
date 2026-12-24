@@ -176,7 +176,9 @@ describe('DungeonBuildService', () => {
       const pools = plan.blocks.paint.filter((patch) => patch.kind === 'hazard');
 
       expect(pools.length).toBeGreaterThan(0);
-      expect(table.children.filter((child) => child instanceof TableAmbience).length).toBe(pools.length);
+      const looks = table.children.filter((child): child is TableAmbience => child instanceof TableAmbience);
+      expect(looks.filter(({ kind }) => kind === 'lava').length).toBe(pools.length);
+      expect(looks.length).toBe(plan.blocks.ambiences.length);
     });
 
     it('leaves a place with no dangerous ground with nothing to wade', async () => {
@@ -572,16 +574,16 @@ describe('DungeonBuildService', () => {
 
   it('gives each terrain the width, depth and height of its block', async () => {
     // Terrain.create takes name, width, depth, height: the depth comes third, which reads backwards.
-    const { plan, result } = await build();
     const atmosphere = atmosphereById('stoneDungeon');
+    const { plan, result } = await build({ wallHeight: atmosphere.wallHeight });
 
     plan.blocks.blocks.forEach((block, index) => {
       // A door is a slab thinner than its cell, which has its own tests.
       if (block.kind === 'door') return;
       const terrain = result.table.terrains[index];
-      expect(terrain.width).toBe(block.rect.w);
-      expect(terrain.depth).toBe(block.rect.h);
-      if (block.kind === 'wall') expect(terrain.height).toBe(atmosphere.wallHeight);
+      expect(terrain.width).toBe(block.footprint?.w ?? block.rect.w);
+      expect(terrain.depth).toBe(block.footprint?.d ?? block.rect.h);
+      if (block.kind === 'wall') expect(terrain.height).toBe(block.height ?? atmosphere.wallHeight);
     });
   });
 
@@ -589,8 +591,8 @@ describe('DungeonBuildService', () => {
     const { plan, result } = await build();
 
     plan.blocks.blocks.forEach((block, index) => {
-      // A door is set in the middle of its cell, which has its own tests.
-      if (block.kind === 'door') return;
+      // A door, and what fills less than its cell, are set in the middle of it, which has its own tests.
+      if (block.kind === 'door' || block.footprint) return;
       const terrain = result.table.terrains[index];
       expect(terrain.location.x).toBe(block.rect.x * GRID);
       expect(terrain.location.y).toBe(block.rect.y * GRID);
@@ -604,16 +606,16 @@ describe('DungeonBuildService', () => {
     expect(result.table.imageIdentifier).toBe('painted-ground');
     expect(plan.blocks.paint.length).toBeGreaterThan(0);
     expect(result.table.terrains.length).toBe(plan.blocks.blocks.length);
-    expect(result.table.terrains.some((terrain) => terrain.mode === TerrainViewState.FLOOR && !terrain.isSlope)).toBe(
-      false
-    );
+    expect(
+      result.table.terrains.filter((terrain) => terrain.mode === TerrainViewState.FLOOR && !terrain.isSlope).length
+    ).toBe(plan.blocks.blocks.filter((block) => block.floorOnly).length);
   });
 
   it('stands the walls and the doors at the height it was given', async () => {
     const { plan, result } = await build({ wallHeight: 4 });
 
     plan.blocks.blocks.forEach((block, index) => {
-      if (block.kind !== 'wall' && block.kind !== 'door') return;
+      if ((block.kind !== 'wall' && block.kind !== 'door') || block.height) return;
       expect(result.table.terrains[index].height).toBe(4);
     });
   });
@@ -794,7 +796,7 @@ describe('DungeonBuildService', () => {
 
     const sheer = result.table.terrains.filter((terrain) => terrain.blocksClimb);
     expect(sheer.length).toBe(
-      plan.blocks.blocks.filter((block) => block.kind !== 'stairUp' && block.kind !== 'stairDown').length
+      plan.blocks.blocks.filter((block) => block.kind === 'wall' || block.kind === 'door').length
     );
     expect(sheer.some((terrain) => terrain.isDoor)).toBe(true);
     // Shut it is a wall; the movement test must go on seeing it that way, and let a piece

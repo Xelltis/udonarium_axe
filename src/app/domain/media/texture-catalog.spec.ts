@@ -71,6 +71,15 @@ describe('the texture catalog', () => {
       'mine_planks',
       'lava_crust',
       'black_slabs',
+      'cave_floor',
+      'blue_ice',
+      'tomb_slabs',
+      'mossy_flags',
+      'crypt_slabs',
+      'cracked_concrete',
+      'sewer_bricks',
+      'oak_parquet',
+      'dock_concrete',
     ]);
     expect(tileCellsOf('flagstone_worn')).toBe(8);
     expect(tileCellsOf('nope')).toBe(2);

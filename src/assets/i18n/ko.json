@@ -166,6 +166,15 @@
       "mine_planks": "갱도의 널빤지",
       "lava_crust": "굳어 가는 용암",
       "black_slabs": "피에 젖은 검은 돌바닥",
+      "cave_floor": "동굴 바닥",
+      "blue_ice": "푸른 얼음 바닥",
+      "tomb_slabs": "모래 쌓인 돌바닥",
+      "mossy_flags": "이끼 낀 돌길",
+      "crypt_slabs": "묘소의 돌바닥",
+      "cracked_concrete": "금 간 콘크리트 바닥",
+      "sewer_bricks": "하수도의 젖은 벽돌",
+      "oak_parquet": "나무 쪽모이 바닥",
+      "dock_concrete": "창고 콘크리트",
       "wall_facade_concrete": "콘크리트 빌딩 외벽",
       "wall_sf_glass": "빛줄기 흑유리",
       "wall_sf_panel": "빛나는 이음새 흰 패널",
@@ -3905,6 +3914,81 @@
           "chamber": "작은 방"
         },
         "roleIn": {
+          "stoneDungeon": {
+            "entrance": "내려오는 방",
+            "hall": "샘의 대청",
+            "treasure": "보물고",
+            "boss": "미궁 주인의 방",
+            "deadEnd": "막다른 방",
+            "chamber": "작은 방",
+            "guard": "초병 대기실",
+            "store": "저장고",
+            "armory": "무기고",
+            "shrine": "기도실",
+            "cells": "감옥",
+            "remains": "해골의 방"
+          },
+          "crypt": {
+            "entrance": "내려오는 방",
+            "hall": "묘소의 대청",
+            "treasure": "부장품의 방",
+            "boss": "주인의 묘실",
+            "deadEnd": "안쪽 묘실",
+            "chamber": "묘실",
+            "burial": "관의 방",
+            "chapel": "예배당",
+            "offerings": "공물의 방",
+            "tomb": "묘소"
+          },
+          "ruins": {
+            "entrance": "무너진 현관",
+            "hall": "분수 안뜰",
+            "treasure": "보물고 터",
+            "boss": "안쪽 제단",
+            "deadEnd": "파묻힌 방",
+            "chamber": "방의 터",
+            "library": "서고 터",
+            "store": "저장고 터",
+            "shrine": "사당 터",
+            "garden": "황폐한 정원",
+            "remains": "해골의 방"
+          },
+          "cavern": {
+            "entrance": "야영 터",
+            "hall": "대공동",
+            "treasure": "수정 동굴",
+            "boss": "동굴 주인의 보금자리",
+            "deadEnd": "막다른 동굴",
+            "chamber": "바위 방"
+          },
+          "lavaCavern": {
+            "entrance": "화구의 틈",
+            "hall": "용암 대공동",
+            "treasure": "광석 동굴",
+            "boss": "불의 주인의 보금자리",
+            "deadEnd": "연기 동굴",
+            "chamber": "그을린 바위 방"
+          },
+          "iceCave": {
+            "entrance": "빙하의 틈",
+            "hall": "얼음 대공동",
+            "treasure": "빙정 동굴",
+            "boss": "얼음 주인의 보금자리",
+            "deadEnd": "얼어붙은 막다른 곳",
+            "chamber": "얼음 방"
+          },
+          "sandTomb": {
+            "entrance": "봉인된 입구",
+            "hall": "열주의 방",
+            "treasure": "왕의 보물고",
+            "boss": "왕의 현실",
+            "deadEnd": "모래에 묻힌 방",
+            "chamber": "부실",
+            "burial": "종자의 묘실",
+            "offerings": "부장품의 방",
+            "embalming": "방부 처리실",
+            "tomb": "왕족의 묘실"
+          },
           "illegalBar": {
             "entrance": "위장 가게",
             "hall": "술집",

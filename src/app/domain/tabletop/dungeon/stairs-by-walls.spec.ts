@@ -92,7 +92,7 @@ describe('standing the stairs against the walls', () => {
     expect(stood).toBeGreaterThan(44);
   });
 
-  it('moves no way in of a place that is not dug in halls', () => {
-    expect(generateDungeon({ atmosphere: 'stoneDungeon', roomCount: 8, seed: 3 }).stairsFrom).toBeUndefined();
+  it('moves no way in of a place whose stairs are pictures on its floor', () => {
+    expect(generateDungeon({ atmosphere: 'illegalBar', roomCount: 8, seed: 3 }).stairsFrom).toBeUndefined();
   });
 });

@@ -54,6 +54,15 @@ export const TEXTURE_IDS = [
   'mine_planks',
   'lava_crust',
   'black_slabs',
+  'cave_floor',
+  'blue_ice',
+  'tomb_slabs',
+  'mossy_flags',
+  'crypt_slabs',
+  'cracked_concrete',
+  'sewer_bricks',
+  'oak_parquet',
+  'dock_concrete',
 ] as const;
 
 export type TextureId = (typeof TEXTURE_IDS)[number];
@@ -111,6 +120,15 @@ export const TEXTURE_ASSET_URLS: Record<TextureId, string> = {
   mine_planks: 'assets/images/tiles/mine_planks.webp',
   lava_crust: 'assets/images/tiles/lava_crust.webp',
   black_slabs: 'assets/images/tiles/black_slabs.webp',
+  cave_floor: 'assets/images/tiles/cave_floor.webp',
+  blue_ice: 'assets/images/tiles/blue_ice.webp',
+  tomb_slabs: 'assets/images/tiles/tomb_slabs.webp',
+  mossy_flags: 'assets/images/tiles/mossy_flags.webp',
+  crypt_slabs: 'assets/images/tiles/crypt_slabs.webp',
+  cracked_concrete: 'assets/images/tiles/cracked_concrete.webp',
+  sewer_bricks: 'assets/images/tiles/sewer_bricks.webp',
+  oak_parquet: 'assets/images/tiles/oak_parquet.webp',
+  dock_concrete: 'assets/images/tiles/dock_concrete.webp',
 };
 
 /** How many cells of a map one tile of a floor covers where its fill is at its own size, and the floors drawn over more. */
@@ -124,6 +142,15 @@ const WIDE_TILE_CELLS: Readonly<Partial<Record<TextureId, number>>> = {
   mine_planks: 8,
   lava_crust: 8,
   black_slabs: 8,
+  cave_floor: 8,
+  blue_ice: 8,
+  tomb_slabs: 8,
+  mossy_flags: 8,
+  crypt_slabs: 8,
+  cracked_concrete: 8,
+  sewer_bricks: 8,
+  oak_parquet: 8,
+  dock_concrete: 8,
 };
 
 /**
@@ -187,6 +214,15 @@ export const TEXTURE_BASE_COLOR: Record<TextureId, string> = {
   mine_planks: '#352417',
   lava_crust: '#68240c',
   black_slabs: '#231a1c',
+  cave_floor: '#7a6a55',
+  blue_ice: '#6fa6c4',
+  tomb_slabs: '#ac8248',
+  mossy_flags: '#62684e',
+  crypt_slabs: '#7d7b75',
+  cracked_concrete: '#6b6a63',
+  sewer_bricks: '#4a453d',
+  oak_parquet: '#6b4a32',
+  dock_concrete: '#5c5d5c',
 };
 
 /** Whether a stored value names one of the bundled floor textures. */

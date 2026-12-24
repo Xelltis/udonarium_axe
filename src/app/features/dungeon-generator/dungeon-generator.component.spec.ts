@@ -222,6 +222,8 @@ describe('DungeonGeneratorComponent', () => {
     };
 
     it('offers nothing ahead of the materials for a place built only of them', () => {
+      component.chooseAtmosphere('sewer');
+      component.models.set(false);
       fixture.detectChanges();
 
       expect(owns()).toEqual([]);
@@ -306,7 +308,7 @@ describe('DungeonGeneratorComponent', () => {
   });
 
   it('takes the wall height from the atmosphere until it is touched', () => {
-    expect(component.wallHeight()).toBe(2);
+    expect(component.wallHeight()).toBe(2.5);
 
     component.chooseAtmosphere('cavern');
     expect(component.wallHeight()).toBe(3);
@@ -332,7 +334,7 @@ describe('DungeonGeneratorComponent', () => {
     component.setWallHeight(4.5);
     component.resetMaterials();
 
-    expect(component.wallHeight()).toBe(2);
+    expect(component.wallHeight()).toBe(2.5);
     expect(component.usingDefaults()).toBe(true);
   });
 
@@ -352,10 +354,10 @@ describe('DungeonGeneratorComponent', () => {
   });
 
   it('keeps the shape when only the material changes', () => {
-    const before = component.preview().rects.length;
+    const before = component.plan().layout;
     component.setWall({ kind: 'texture', id: 'wall_metal' });
 
-    expect(component.preview().rects.length).toBe(before);
+    expect(component.plan().layout).toEqual(before);
   });
 
   it('names the table after the atmosphere until one is typed', () => {
@@ -861,13 +863,13 @@ describe('DungeonGeneratorComponent and what a dungeon is asked for', () => {
     expect(component.doubleDoors()).toBe(50);
   });
 
-  it('leaves the table uncovered until the fog is asked for, and its background picture past the board', async () => {
+  it('leaves the table uncovered until the fog is asked for, and nothing but dark past the board', async () => {
     component.roomCount.set(3);
 
     await component.generate();
 
     expect(component.builtTable()!.fogEnabled).toBe(false);
-    expect(component.builtTable()!.skyKind).toBe('');
+    expect(component.builtTable()!.skyKind).toBe('dark');
   });
 
   it('draws the fog over the table it builds when it is asked to', async () => {

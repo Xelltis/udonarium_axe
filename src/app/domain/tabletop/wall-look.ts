@@ -2,9 +2,9 @@
  * The looks a wall drawn out of a kit of parts may wear in place of its plain one, where its kit has
  * the part: an arch left open over a sill, one closed by an iron grate, one fallen in, a pier standing
  * alone, one that broke off and fell, and a wide arch carried over open floor from one pier to the next,
- * walked under.
+ * walked under. A secret one is worn by a door, which is drawn as the wall it stands in until it is opened.
  */
-export const WALL_LOOKS = ['window', 'grate', 'ruin', 'pier', 'stump', 'arch'] as const;
+export const WALL_LOOKS = ['window', 'grate', 'ruin', 'pier', 'stump', 'arch', 'secret'] as const;
 
 export type WallLook = (typeof WALL_LOOKS)[number];
 

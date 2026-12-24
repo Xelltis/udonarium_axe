@@ -1,10 +1,10 @@
 import { clamp } from '@axe/core/util/clamp';
 import { seededRandom } from '@axe/core/util/seeded-random';
 import type { AmbienceKind } from '@axe/domain/effect/ambience/ambience-kind';
+import { type AmbiencePatches, patchesOver } from '@axe/domain/tabletop/field/ambience-patches';
 import type { FieldSeason } from '@axe/domain/tabletop/field/field-models';
 import { fbm, makeValueNoise } from '@axe/domain/tabletop/field/field-noise';
 import { layoutPointOf } from '@axe/domain/tabletop/field/field-sample-points';
-import { areasOver } from '@axe/domain/tabletop/field/water-areas';
 import type { GridType } from '@axe/domain/tabletop/grid-type';
 import { type GroundShares, mixShares, sharesInSeason } from '@axe/domain/tabletop/ground/ground-shares';
 import type { MapAmbience, MapSize } from '@axe/domain/tabletop/map-blocks';
@@ -35,19 +35,10 @@ export interface FieldWear {
   readonly trail?: FieldTrail;
 }
 
-/** An effect laid over patches of the land: tall grass, flowers, toadstools. It hurts nobody and slows nobody. */
-export interface FieldDressing {
-  readonly kind: AmbienceKind;
+/** An effect laid over patches of the land: tall grass, flowers, toadstools. */
+export interface FieldDressing extends AmbiencePatches {
+  /** The bands of ground it lies on. */
   readonly bands: readonly number[];
-  /** How much of those bands it lies over at a middling density, from none of it to 1. */
-  readonly share: number;
-  /** About how far across a patch of it is, in cells. */
-  readonly across: number;
-  readonly density: number;
-  /** The colour it is, where it is not the one an effect of its kind usually is. */
-  readonly color?: string;
-  /** The most areas it is laid in, the smallest being left out past that. */
-  readonly most: number;
 }
 
 /** What grows or flies, of which there is none under the snow, and what is past its flower by autumn. */
@@ -181,27 +172,22 @@ export function layTrail(
  */
 export function dressField(
   dressings: readonly FieldDressing[],
-  { width, height }: MapSize,
+  size: MapSize,
   bandOf: (index: number) => number,
   isOpen: (index: number) => boolean,
   growth: number,
   gridType: GridType,
   seed: number
 ): MapAmbience[] {
-  return dressings.flatMap(({ kind, bands, share, across, density, color, most }, at) => {
-    const noise = makeValueNoise(seed + 9973 + at * 131);
-    const cells = Array.from({ length: width * height }, (_, index) => index).filter(
-      (index) => bands.includes(bandOf(index)) && isOpen(index)
-    );
-    const thick = new Map(
-      cells.map((index) => [index, fbm(noise, (index % width) / across, Math.floor(index / width) / across, 2)])
-    );
-    const wanted = Math.round(cells.length * clamp(share * growth, 0, 1));
-    const mask = new Uint8Array(width * height);
-    for (const index of [...cells].sort((a, b) => thick.get(b)! - thick.get(a)!).slice(0, wanted)) mask[index] = 1;
-    return areasOver(mask, width, height, gridType)
-      .sort((a, b) => b.w * b.h - a.w * a.h)
-      .slice(0, most)
-      .map((rect): MapAmbience => ({ rect, kind, density, name: kind, ...(color ? { color } : {}) }));
-  });
+  const cells = Array.from({ length: size.width * size.height }, (_, index) => index).filter(isOpen);
+  return dressings.flatMap((dressing, at) =>
+    patchesOver(
+      dressing,
+      cells.filter((index) => dressing.bands.includes(bandOf(index))),
+      size,
+      growth,
+      gridType,
+      seed + 9973 + at * 131
+    )
+  );
 }

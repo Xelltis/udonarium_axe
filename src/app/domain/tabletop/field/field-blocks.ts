@@ -394,7 +394,7 @@ function poolPaint(layout: FieldLayout): MapPaint[] {
  * lifted. A rock or a hill starts on the earth: carrying its own variation upward would leave it
  * floating a fraction of a cell above the ground it sits on.
  */
-function standingThingBlocks(
+export function standingThingBlocks(
   object: FieldObject,
   atmosphere: FieldAtmosphere,
   seed: number,

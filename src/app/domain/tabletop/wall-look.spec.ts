@@ -6,8 +6,8 @@ describe('wallLookOf()', () => {
     for (const other of ['', 'lattice', undefined, null, 3]) expect(wallLookOf(other)).toBe('');
   });
 
-  it('sees through every look but a whole pier', () => {
-    expect(WALL_LOOKS.filter((look) => !WALL_LOOKS_SEEN_THROUGH.includes(look))).toEqual(['pier']);
+  it('sees through every look but a whole pier and a door dressed as its wall', () => {
+    expect(WALL_LOOKS.filter((look) => !WALL_LOOKS_SEEN_THROUGH.includes(look))).toEqual(['pier', 'secret']);
   });
 
   it('stands a pier alone, whole or broken off, and nothing else', () => {

@@ -62,7 +62,7 @@ describe('buildMapPreview()', () => {
     const preview = buildMapPreview(layout, blocks, colors);
 
     blocks.paint.forEach((patch, index) => {
-      if (patch.kind === 'floor') expect(preview.rects[index].fill).toBe(colors.floor);
+      if (patch.kind === 'floor' && !patch.material) expect(preview.rects[index].fill).toBe(colors.floor);
     });
     blocks.blocks.forEach((block, index) => {
       if (block.kind === 'wall') expect(preview.rects[blocks.paint.length + index].fill).toBe(colors.wall);

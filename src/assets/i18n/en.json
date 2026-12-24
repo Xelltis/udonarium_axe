@@ -166,6 +166,15 @@
       "mine_planks": "Mine planking",
       "lava_crust": "Crusted lava",
       "black_slabs": "Bloodstained black slabs",
+      "cave_floor": "Cave floor",
+      "blue_ice": "Blue ice",
+      "tomb_slabs": "Sandstone slabs under sand",
+      "mossy_flags": "Mossy flagstones",
+      "crypt_slabs": "Crypt slabs",
+      "cracked_concrete": "Cracked concrete",
+      "sewer_bricks": "Wet sewer bricks",
+      "oak_parquet": "Oak parquet",
+      "dock_concrete": "Warehouse concrete",
       "wall_facade_concrete": "Concrete office facade",
       "wall_sf_glass": "Light-banded black glass",
       "wall_sf_panel": "Glowing white panels",
@@ -3905,6 +3914,81 @@
           "chamber": "Chamber"
         },
         "roleIn": {
+          "stoneDungeon": {
+            "entrance": "Way Down",
+            "hall": "Hall of the Spring",
+            "treasure": "Treasury",
+            "boss": "Lair of the Maze’s Master",
+            "deadEnd": "Dead End",
+            "chamber": "Chamber",
+            "guard": "Guardroom",
+            "store": "Storeroom",
+            "armory": "Armoury",
+            "shrine": "Prayer Room",
+            "cells": "Cells",
+            "remains": "Room of Bones"
+          },
+          "crypt": {
+            "entrance": "Way Down",
+            "hall": "Crypt Hall",
+            "treasure": "Grave Goods",
+            "boss": "Founder’s Tomb",
+            "deadEnd": "Far Tomb",
+            "chamber": "Tomb",
+            "burial": "Burial Chamber",
+            "chapel": "Chapel",
+            "offerings": "Offerings",
+            "tomb": "Tomb"
+          },
+          "ruins": {
+            "entrance": "Fallen Porch",
+            "hall": "Fountain Court",
+            "treasure": "Ruined Treasury",
+            "boss": "Far Altar",
+            "deadEnd": "Buried Room",
+            "chamber": "Ruined Room",
+            "library": "Ruined Library",
+            "store": "Ruined Storeroom",
+            "shrine": "Ruined Shrine",
+            "garden": "Overgrown Garden",
+            "remains": "Room of Bones"
+          },
+          "cavern": {
+            "entrance": "Old Camp",
+            "hall": "Great Cavern",
+            "treasure": "Crystal Hollow",
+            "boss": "Den",
+            "deadEnd": "Blind Hollow",
+            "chamber": "Rock Chamber"
+          },
+          "lavaCavern": {
+            "entrance": "Fissure",
+            "hall": "Lava Cavern",
+            "treasure": "Ore Hollow",
+            "boss": "Fire’s Den",
+            "deadEnd": "Smoke Hollow",
+            "chamber": "Scorched Chamber"
+          },
+          "iceCave": {
+            "entrance": "Crevasse",
+            "hall": "Ice Cavern",
+            "treasure": "Crystal Hollow",
+            "boss": "Ice Den",
+            "deadEnd": "Frozen Dead End",
+            "chamber": "Ice Chamber"
+          },
+          "sandTomb": {
+            "entrance": "Sealed Entrance",
+            "hall": "Pillared Hall",
+            "treasure": "King’s Treasury",
+            "boss": "King’s Chamber",
+            "deadEnd": "Sand-Filled Room",
+            "chamber": "Side Chamber",
+            "burial": "Household Tomb",
+            "offerings": "Grave Goods",
+            "embalming": "Embalming Room",
+            "tomb": "Royal Tomb"
+          },
           "illegalBar": {
             "entrance": "Front shop",
             "hall": "Bar room",
