@@ -75,7 +75,7 @@ export const LEVEL_8: readonly Spell[] = [
       on: ['enter', 'start'],
       save: 'wis',
       notTwice: true,
-      fail: { conditions: [{ is: 'frightened', until: 'leaves', flees: 'off' }] },
+      fail: { conditions: [{ is: 'frightened', until: 'leaves', flees: 'off', onAfar: 'anywhere' }] },
     },
     ways: [
       {
@@ -85,7 +85,7 @@ export const LEVEL_8: readonly Spell[] = [
           on: ['enter', 'start'],
           save: 'wis',
           notTwice: true,
-          fail: { conditions: [{ is: 'frightened', until: 'leaves', flees: 'off' }] },
+          fail: { conditions: [{ is: 'frightened', until: 'leaves', flees: 'off', onAfar: 'anywhere' }] },
         },
       },
       {
@@ -96,7 +96,7 @@ export const LEVEL_8: readonly Spell[] = [
           save: 'wis',
           notTwice: true,
           fail: {
-            conditions: [{ is: 'charmed', until: 'spell', saveEnds: 'outside' }],
+            conditions: [{ is: 'charmed', until: 'spell', saveEnds: 'outside', onAfar: 'anywhere' }],
             gives: { obeys: 'approach', until: 'spell', while: 'charmed' },
           },
         },

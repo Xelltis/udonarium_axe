@@ -5,7 +5,7 @@ import { rollSave } from '@axe/domain/rules5e/battle-rolls';
 import { wayNear } from '@axe/domain/rules5e/commands';
 import { canSeeAt, dropEffects, feetLeft } from '@axe/domain/rules5e/conditions';
 import { isNoLarger } from '@axe/domain/rules5e/fit-for';
-import { ROUNDS_A_MINUTE } from '@axe/domain/rules5e/rounds';
+import { ROUNDS_A_DAY, ROUNDS_A_MINUTE } from '@axe/domain/rules5e/rounds';
 import type { Draw } from '@axe/domain/rules5e/rules-dice';
 import { isSet, type Snare, spring } from '@axe/domain/rules5e/snares';
 import { reachFor, walk } from '@axe/domain/rules5e/walking';
@@ -52,7 +52,7 @@ function harden(battle: Battle, who: Fighter, { id }: Snare): void {
 /**
  * Has those of the party who come within sight or sixty feet of a face of stone that draws them save against its pull,
  * as many as are people, which is what it was set to draw: whoever does not is in it till the face is out of its sight
- * and mind (see {@link comeOutOfPull}), or the spell on that is no more.
+ * and mind (see {@link comeOutOfPull}), the spell on that is no more, or a save it has each day has it over it.
  */
 export function comeBeforeFaces(battle: Battle, draw: Draw): Beat[] {
   return facesPulling(battle).flatMap((face) =>
@@ -65,7 +65,8 @@ export function comeBeforeFaces(battle: Battle, draw: Draw): Beat[] {
         harden(battle, who, face);
         return [beat];
       }
-      who.effects.push({ name: FACE, from: who.id, until: 'cured', pulled: face.id });
+      const onAfar = { ability: 'wis', dc: PULL_DC, left: ROUNDS_A_DAY, anywhere: true } as const;
+      who.effects.push({ name: FACE, from: who.id, until: 'cured', pulled: face.id, onAfar });
       return [beat, { is: 'lured', who: who.id, name: FACE, on: true }];
     })
   );

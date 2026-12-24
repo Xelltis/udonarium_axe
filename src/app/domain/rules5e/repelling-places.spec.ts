@@ -3,6 +3,8 @@ import { feetBetween, openGround } from '@axe/domain/rules5e/battle-ground';
 import { doAside } from '@axe/domain/rules5e/casting-aside';
 import { bideInured, hasCondition } from '@axe/domain/rules5e/conditions';
 import { handUsesOf } from '@axe/domain/rules5e/hand';
+import { letTimePass } from '@axe/domain/rules5e/passing-time';
+import { ROUNDS_A_DAY } from '@axe/domain/rules5e/rounds';
 import type { RulesEdition } from '@axe/domain/rules5e/rules-data';
 import type { Draw } from '@axe/domain/rules5e/rules-dice';
 import { beginTurn, endTurn } from '@axe/domain/rules5e/turn-bounds';
@@ -73,5 +75,23 @@ describe('a place that some kind of creature is kept from, or drawn to', () => {
     bideInured(other.beast, 10);
     other.turn(rolls(FAILED));
     expect(hasCondition(other.beast, 'charmed')).toBe(true);
+  });
+
+  it.each([
+    ['5.1', 'antipathy', 'frightened', true],
+    ['5.1', 'sympathy', 'charmed', true],
+    ['5.2.1', 'antipathy', 'frightened', false],
+  ] as const)('by the SRD %s has one under its %s save again once a day, however near it stays: %s, %s', (...given) => {
+    const [edition, way, condition, savesDaily] = given;
+    const { battle, beast, turn } = placed(way, edition);
+    turn(rolls(FAILED));
+    const pass = (rounds: number, draw: Draw) =>
+      letTimePass(battle, beast, rounds, draw, { isFighting: false, isResting: false });
+    pass(ROUNDS_A_DAY - 2, rolls(MADE));
+    expect(hasCondition(beast, condition)).toBe(true);
+    pass(1, rolls(FAILED));
+    expect(hasCondition(beast, condition)).toBe(true);
+    pass(ROUNDS_A_DAY, rolls(MADE));
+    expect(hasCondition(beast, condition)).toBe(!savesDaily);
   });
 });

@@ -1260,7 +1260,8 @@ function farSave(
   { ability, dc }: NonNullable<EffectFrom['save']>,
   when: NonNullable<ConditionGiven['onAfar']>
 ): NonNullable<EffectOn['onAfar']> {
-  return { ability, dc, ...(when === 'atOnce' ? { left: 0, atOnce: true } : { left: ROUNDS_A_DAY }) };
+  if (when === 'atOnce') return { ability, dc, left: 0, atOnce: true };
+  return { ability, dc, left: ROUNDS_A_DAY, ...(when === 'anywhere' ? { anywhere: true } : {}) };
 }
 
 /** Has one far from whoever brought it something roll its save again against what of that it `asks` (see `onAfar`). */

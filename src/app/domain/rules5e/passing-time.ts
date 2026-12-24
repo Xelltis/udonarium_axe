@@ -99,14 +99,14 @@ function isTended({ fighters, about = [] }: Battle, { side }: Fighter): boolean 
 
 /**
  * Has somebody roll its save again against what one a mile or more away brought it, once a day (see
- * `ConditionGiven.onAfar`). Everybody on the board is within a mile of one another; one it has set down miles off, or
+ * `ConditionGiven.onAfar`), or wherever it is where that is said. Everybody on the board is within a mile of one another; one it has set down miles off, or
  * that was left on another floor, is farther.
  */
 function saveAfar(battle: Battle, fighter: Fighter, rounds: number, draw: Draw): Beat[] {
   const beats: Beat[] = [];
   for (const one of [...fighter.effects]) {
     if (!one.onAfar) continue;
-    const isFar = isMilesOff(fighter) || isFarFrom(battle, one.from);
+    const isFar = one.onAfar.anywhere === true || isMilesOff(fighter) || isFarFrom(battle, one.from);
     let left = one.onAfar.left - (isFar || one.onAfar.atOnce ? rounds : 0);
     for (; isFar && left <= 0 && !fighter.dead && fighter.effects.includes(one); left += ROUNDS_A_DAY) {
       beats.push(...saveFarOff(battle, fighter, (each) => each === one, draw));

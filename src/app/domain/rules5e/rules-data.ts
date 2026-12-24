@@ -756,9 +756,9 @@ export interface ConditionGiven extends Ailing {
   /**
    * Whether the save is rolled again, which ends it where it is made, each time the one under it has been a mile or more
    * from the one who brought it for a day (`'dayLater'`), or as soon as it is that far off and no more than once a day
-   * from then on (`'atOnce'`).
+   * from then on (`'atOnce'`); or once a day wherever it is (`'anywhere'`).
    */
-  onAfar?: 'atOnce' | 'dayLater';
+  onAfar?: 'atOnce' | 'dayLater' | 'anywhere';
   /** Whether holy water emptied on the one it is on ends it (see `washWithHolyWater`). */
   washes?: true;
   /**

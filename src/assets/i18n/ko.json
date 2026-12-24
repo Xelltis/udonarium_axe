@@ -10267,6 +10267,7 @@
         "savesOnHurt": "피해를 받을 때마다 내성을 다시 굴림",
         "savesAfarAtOnce": "상대에게서 1마일 이상 떨어져 있으면 24시간마다 한 번까지 다시 내성",
         "savesAfarDayLater": "상대에게서 1마일 이상 떨어져 24시간을 보낼 때마다 다시 내성",
+        "savesDaily": "24시간마다 다시 내성",
         "savesOnHurtEased": "피해를 받을 때마다 유리점을 받고 내성을 다시 굴림",
         "savesOnHurtByOthers": "사용자가 아닌 자에게 피해를 받을 때마다 내성을 다시 굴림",
         "endsHurt": "피해를 받으면 풀림",

@@ -9842,6 +9842,7 @@
         "savesOnHurt": "傷つくたびにも、セーヴを振り直す",
         "savesAfarAtOnce": "相手から1マイル以上離れていれば、24時間に1回までセーヴを振り直す",
         "savesAfarDayLater": "相手から1マイル以上離れて24時間過ごすごとに、セーヴを振り直す",
+        "savesDaily": "24時間ごとにセーヴを振り直す",
         "savesOnHurtEased": "傷つくたびにも、有利でセーヴを振り直す",
         "savesOnHurtByOthers": "使い手のほかに傷つけられるたびにも、セーヴを振り直す",
         "endsHurt": "傷つくと解ける",

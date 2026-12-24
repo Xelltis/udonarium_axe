@@ -335,9 +335,9 @@ export interface EffectOn {
   onHurt?: { ability: Ability; dc: number; eased?: boolean; by?: 'others' };
   /**
    * The save rolled again far away from the one who brought it, and in how many rounds more it is next: of being that far
-   * off, or, being `atOnce`, of any (see `ConditionGiven.onAfar`).
+   * off, or, being `atOnce`, of any; or, being for `anywhere`, however near it is (see `ConditionGiven.onAfar`).
    */
-  onAfar?: { ability: Ability; dc: number; left: number; atOnce?: true };
+  onAfar?: { ability: Ability; dc: number; left: number; atOnce?: true; anywhere?: true };
   /** Whether holy water ends it (see `ConditionGiven.washes`). */
   washes?: true;
   /** The save rolled again each time the one it is on is wronged, which ends it so (see `ConditionGiven.onWronged`). */

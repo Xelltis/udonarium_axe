@@ -9842,6 +9842,7 @@
         "savesOnHurt": "also rolls the save again each time it is hurt",
         "savesAfarAtOnce": "repeats the save up to once every 24 hours while at least 1 mile away",
         "savesAfarDayLater": "repeats the save after every 24 hours spent at least 1 mile away",
+        "savesDaily": "repeats the save every 24 hours",
         "savesOnHurtEased": "also rolls the save again, with advantage, each time it is hurt",
         "savesOnHurtByOthers": "also rolls the save again each time anybody but the user hurts it",
         "endsHurt": "ends once it is hurt",

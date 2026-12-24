@@ -3,7 +3,10 @@ import { type Battle, type Beat, type Fighter, isTrapAtWork, winnerOf } from '@a
 import { GROUND, openGround } from '@axe/domain/rules5e/battle-ground';
 import { feetLeft } from '@axe/domain/rules5e/conditions';
 import { fixturesAbout, undoMagic } from '@axe/domain/rules5e/fixtures';
+import { letTimePass } from '@axe/domain/rules5e/passing-time';
+import { ROUNDS_A_DAY } from '@axe/domain/rules5e/rounds';
 import type { Creature } from '@axe/domain/rules5e/rules-data';
+import type { Draw } from '@axe/domain/rules5e/rules-dice';
 import { calledSnare, isSet, setsOff, shutBySnares, type Snare } from '@axe/domain/rules5e/snares';
 import { comeBeforeFaces, comeOutOfPull, FACE, goToFace, isPulled } from '@axe/domain/rules5e/stone-faces';
 import { beginTurn, endTurn } from '@axe/domain/rules5e/turn-bounds';
@@ -57,6 +60,19 @@ describe('a face of stone that draws whoever comes before it', () => {
     for (let turn = 0; turn < 11; turn++) endTurn(battle, me, rolls());
     comeBeforeFaces(battle, rolls([1, 20]));
     expect(isPulled(me)).toBe(true);
+  });
+
+  it('lets go of one held back from it for a day that saves then, and has one that does not for a day more', () => {
+    const { battle, me } = hall();
+    comeBeforeFaces(battle, rolls([1, 20]));
+    const pass = (rounds: number, draw: Draw): Beat[] =>
+      letTimePass(battle, me, rounds, draw, { isFighting: false, isResting: false });
+
+    expect([kinds(pass(ROUNDS_A_DAY - 1, rolls())), isPulled(me)]).toEqual([[], true]);
+    pass(1, rolls([17, 20]));
+    expect(isPulled(me)).toBe(true);
+    pass(ROUNDS_A_DAY, rolls([18, 20]));
+    expect(isPulled(me)).toBe(false);
   });
 
   it('is felt sixty feet off with a wall between, and past that by whoever sees it', () => {

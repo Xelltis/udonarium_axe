@@ -240,7 +240,7 @@ const ADDLED: Readonly<Record<string, string>> = { true: 'addled', babble: 'babb
 const HURT_SAVES = { true: 'savesOnHurt', eased: 'savesOnHurtEased', others: 'savesOnHurtByOthers' } as const;
 
 /** How the saves rolled again far from the one who brought something are told of, by when they are. */
-const FAR_SAVES = { atOnce: 'savesAfarAtOnce', dayLater: 'savesAfarDayLater' } as const;
+const FAR_SAVES = { atOnce: 'savesAfarAtOnce', dayLater: 'savesAfarDayLater', anywhere: 'savesDaily' } as const;
 
 /** How the saves rolled again at the end of a turn are told of, by what the condition says of them. */
 const SAVES_AGAIN: Readonly<Record<string, string>> = { next: 'savesNextEnd', worseSeen: 'savesWorseSeen' };
