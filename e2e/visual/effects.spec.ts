@@ -48,6 +48,9 @@ for (const [preset, name, at, differs] of [
   // its picture is held to where the beam runs and what colour it is rather than to each streak.
   ['一閃', 'effect-slash', 1700, 0],
   ['極太ビーム', 'effect-beam', 1400, 0.08],
+  // The air as it was swept: the wake of a blade hanging torn, and the strands of a wind down its cone.
+  ['大斬撃', 'effect-wide-slash', 470, 0],
+  ['風のブレス', 'effect-breath-wind', 1200, 0],
   // Solid things thrown: one on its chain wound round its target, and one on its way back to the hand.
   ['鎖鎌', 'effect-chain-sickle', 700, 0],
   ['戻ってくるハンマー', 'effect-returning-hammer', 1000, 0],
