@@ -4,6 +4,8 @@ import {
   GROUND_CHUNK_SAMPLE_COUNT,
   GROUND_CHUNK_SAMPLES,
   GROUND_HEIGHT_STEP,
+  GROUND_PAINT_FULL,
+  GROUND_PAINT_LAYERS,
   GROUND_SAMPLES_PER_CELL,
   GroundChunkData,
 } from '@axe/domain/tabletop/ground/ground-chunk-data';
@@ -18,6 +20,8 @@ export interface GroundRaster {
   readonly columns: number;
   readonly rows: number;
   readonly heights: Float32Array;
+  /** The shares of paint each sample wears, laid out as those of a chunk are; none where nothing is painted. */
+  readonly paint?: Uint8Array;
 }
 
 const HEIGHT_LIMIT = 32767;
@@ -50,8 +54,33 @@ export function groundRasterOver(
 }
 
 /**
- * The chunks that keep a raster of heights, unpainted: one for every chunk the raster reaches that
- * stands anywhere off the board, and none where it is flat, which is what a missing chunk already is.
+ * A raster with its samples painted, each asked for by where it lies as its height is: a share for every
+ * kind of {@link GROUND_PAINT_LAYERS} of up to {@link GROUND_PAINT_FULL}, or null for none.
+ */
+export function paintedRaster(
+  raster: GroundRaster,
+  paintAt: (x: number, y: number) => readonly number[] | null
+): GroundRaster {
+  const { columns, rows } = raster;
+  const paint = new Uint8Array(columns * rows * GROUND_PAINT_LAYERS.length);
+  for (let row = 0; row < rows; row++) {
+    for (let column = 0; column < columns; column++) {
+      const shares = paintAt(column / GROUND_SAMPLES_PER_CELL, row / GROUND_SAMPLES_PER_CELL);
+      if (!shares) continue;
+      const at = (row * columns + column) * GROUND_PAINT_LAYERS.length;
+      paint.set(
+        shares.map((share) => clamp(Math.round(share), 0, GROUND_PAINT_FULL)),
+        at
+      );
+    }
+  }
+  return { ...raster, paint };
+}
+
+/**
+ * The chunks that keep a raster of heights and its paint: one for every chunk the raster reaches that
+ * stands anywhere off the board or is painted anywhere, and none where it is neither, which is what a
+ * missing chunk already is.
  */
 export function groundChunksOfRaster(raster: GroundRaster): GroundChunkData[] {
   const chunks: GroundChunkData[] = [];
@@ -60,7 +89,9 @@ export function groundChunksOfRaster(raster: GroundRaster): GroundChunkData[] {
   for (let cy = 0; cy < down; cy++) {
     for (let cx = 0; cx < across; cx++) {
       const heights = new Int16Array(GROUND_CHUNK_SAMPLE_COUNT);
+      const paint = raster.paint ? new Uint8Array(GROUND_CHUNK_SAMPLE_COUNT * GROUND_PAINT_LAYERS.length) : null;
       let raised = false;
+      let painted = false;
       for (let j = 0; j < GROUND_CHUNK_SAMPLES; j++) {
         const row = cy * GROUND_CHUNK_SAMPLES + j;
         if (row >= raster.rows) break;
@@ -71,9 +102,15 @@ export function groundChunksOfRaster(raster: GroundRaster): GroundChunkData[] {
           const height = clamp(steps, -HEIGHT_LIMIT, HEIGHT_LIMIT);
           heights[j * GROUND_CHUNK_SAMPLES + i] = height;
           if (height !== 0) raised = true;
+          if (!paint || !raster.paint) continue;
+          const from = (row * raster.columns + column) * GROUND_PAINT_LAYERS.length;
+          const shares = raster.paint.subarray(from, from + GROUND_PAINT_LAYERS.length);
+          if (shares.every((share) => share === 0)) continue;
+          paint.set(shares, (j * GROUND_CHUNK_SAMPLES + i) * GROUND_PAINT_LAYERS.length);
+          painted = true;
         }
       }
-      if (raised) chunks.push({ cx, cy, heights, paint: null });
+      if (raised || painted) chunks.push({ cx, cy, heights, paint: painted ? paint : null });
     }
   }
   return chunks;

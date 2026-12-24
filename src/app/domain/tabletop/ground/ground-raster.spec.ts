@@ -1,6 +1,6 @@
 import { GridType } from '@axe/domain/tabletop/grid-type';
 import { GROUND_CHUNK_SAMPLES, GROUND_SAMPLES_PER_CELL } from '@axe/domain/tabletop/ground/ground-chunk-data';
-import { groundChunksOfRaster, groundRasterOver } from '@axe/domain/tabletop/ground/ground-raster';
+import { groundChunksOfRaster, groundRasterOver, paintedRaster } from '@axe/domain/tabletop/ground/ground-raster';
 import { groundSurfaceOf } from '@axe/domain/tabletop/ground/ground-surface';
 import { boardExtentPx } from '@axe/domain/tabletop/map-grid';
 
@@ -29,6 +29,35 @@ describe('a raster of heights kept as chunks of the ground', () => {
     heights[3] = 1;
 
     expect(groundChunksOfRaster({ columns, rows: 2, heights }).map((chunk) => chunk.cx)).toEqual([0]);
+  });
+});
+
+describe('a raster painted', () => {
+  it('keeps what each sample wears, asked for by where it lies, and is kept where it is flat', () => {
+    const flat = groundRasterOver({ width: 3, height: 2 }, GridType.SQUARE);
+    const painted = paintedRaster(flat, (x, y) => (x === 1.5 && y === 1 ? [3, 0, 12, 0] : null));
+
+    const chunks = groundChunksOfRaster(painted);
+
+    expect(groundChunksOfRaster(flat)).toEqual([]);
+    expect(chunks).toHaveLength(1);
+    const ground = groundSurfaceOf(chunks);
+    expect(Array.from(ground.paintAt(3, 2) ?? [])).toEqual([3, 0, 12, 0]);
+    expect(Array.from(ground.paintAt(2, 2) ?? []).every((share) => share === 0)).toBe(true);
+  });
+
+  it('holds every share to what paint may be', () => {
+    const flat = groundRasterOver({ width: 1, height: 1 }, GridType.SQUARE);
+
+    const { paint } = paintedRaster(flat, () => [40, -3, 2.6, 0]);
+
+    expect(Array.from(paint!.subarray(0, 4))).toEqual([15, 0, 3, 0]);
+  });
+
+  it('keeps no paint in a chunk nothing is painted in', () => {
+    const raster = groundRasterOver({ width: 1, height: 1 }, GridType.SQUARE, () => 1);
+
+    expect(groundChunksOfRaster(paintedRaster(raster, () => null)).map(({ paint }) => paint)).toEqual([null]);
   });
 });
 

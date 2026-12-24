@@ -10,7 +10,8 @@ export type BattlefieldModelFile = BattlefieldModelId | SeasonGroveFile;
  * The 3D models bundled with the app for a battlefield, a unit of each to the cell: the houses, the
  * shop, the inn and the church of a tiled town, stretched to the lots they stand on with their fronts
  * to the south; the groves of the woods, for the year round and for each season that turns them; and
- * the planks of a bridge and of a pier, laid from west to east. A grove keeps its trees to the north of
+ * the planks of a bridge and of a pier, laid from west to east; and the mountains, on squares of one to
+ * four cells, their feet running out to nothing inside their boxes so that one runs into the next. A grove keeps its trees to the north of
  * its cells, so that the face of a piece standing in the middle of one is seen.
  */
 export const BATTLEFIELD_MODEL_FILES = [
@@ -30,6 +31,10 @@ export const BATTLEFIELD_MODEL_FILES = [
   'grove_quadWinter',
   'bridge_wood',
   'pier_wood',
+  'mount_crag',
+  'mount_low',
+  'mount_high',
+  'mount_great',
 ] as const satisfies readonly BattlefieldModelFile[];
 
 /** Whether a bundled model's name is one of a battlefield's. */

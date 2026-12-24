@@ -269,8 +269,9 @@ Copyright: 2026 SavageChieftain / Xelltis（形・石積みの目地・窓と看
  ambientCG (ambientcg.com)（板・漆喰・岩・葉の写真）
 License: MIT and CC0-1.0
 Comment: 戦場の3Dモデル。瓦屋根の家3種・店・宿屋・鐘楼のある教会、1マスと4マスの木立（年中・春・秋・冬）、
- 木の橋と桟橋の1マス分。角を丸めた箱・柱・板・瓦を1枚ずつ組んだもので、形は本プロジェクトで
- 作成した（MIT）。木・漆喰・石の絵は、ambientCGの素材の色の画像（1K-JPG）を縮めて色を寄せた
+ 木の橋と桟橋の1マス分、1マスから4マス四方までの山4種。角を丸めた箱・柱・板・瓦を1枚ずつ組んだもので、
+ 山は尾根から岩壁を下ろして作った。形は本プロジェクトで作成した（MIT）。山の岩・土・草の絵は、
+ models/nature/の岩とimages/ground/のdirt・grassの絵（CC0）を貼り合わせ、雪は本プロジェクトで描いた（MIT）。木・漆喰・石の絵は、ambientCGの素材の色の画像（1K-JPG）を縮めて色を寄せた
  もの（CC0）。Planks021・Concrete042A・Rock048から。石積みは石の形に切り分けて目地を描き足した。
  木立の葉は、models/nature/の木と茂みの絵の小枝を切り出して並べ直したもので、LeafSet008・LeafSet012・
  LeafSet014・LeafSet016・LeafSet019・LeafSet028から（CC0）。桜の花、針葉樹の枝に積もった雪、菱形の窓、

@@ -48,7 +48,7 @@ const SEASONS: Readonly<Partial<Record<FieldSeason, BattlefieldSeasonLook>>> = {
     washes: {
       plain: { color: '#f1f6fc', opacity: 0.9 },
       forest: { color: '#eef4fb', opacity: 0.66 },
-      hill: { color: '#eef3fa', opacity: 0.62 },
+      hill: { color: '#eef3fa', opacity: 0.8 },
       mountain: ROCK_SNOW,
       peak: ROCK_SNOW,
       road: TRODDEN_SNOW,

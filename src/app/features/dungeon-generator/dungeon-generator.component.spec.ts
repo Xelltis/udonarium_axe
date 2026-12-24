@@ -669,7 +669,7 @@ describe('DungeonGeneratorComponent', () => {
 
       pressAmount('mountain', 'many');
       expect(find('field-relief')).not.toBeNull();
-      expect(Math.max(...component.battlefieldPlan().levels)).toBeGreaterThan(1);
+      expect(Math.max(...component.battlefieldPlan().levels)).toBeGreaterThan(component.battlefieldPlan().land);
       component.setFieldRelief(0);
       expect(Math.max(...component.battlefieldPlan().levels)).toBe(component.battlefieldPlan().land);
 

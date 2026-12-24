@@ -257,6 +257,10 @@ const BATTLEFIELD: readonly Row[] = [
   ['grove_singleWinter', 1, 1, 1.3, 1, false, false],
   ['bridge_wood', 1, 1, 0.35, 1, false, false],
   ['pier_wood', 1, 1, 0.3, 1, false, false],
+  ['mount_crag', 1, 1, 0.95, 1, true, true],
+  ['mount_low', 2, 2, 1.6, 2, true, true],
+  ['mount_high', 3, 3, 2.5, 3, true, true],
+  ['mount_great', 4, 4, 3.4, 4, true, true],
 ];
 
 function shelved(group: PlaceableModelGroup, rows: readonly Row[]): PlaceableModel[] {

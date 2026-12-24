@@ -15,6 +15,10 @@ export const BATTLEFIELD_MODEL_IDS = [
   'grove_quad',
   'bridge_wood',
   'pier_wood',
+  'mount_crag',
+  'mount_low',
+  'mount_high',
+  'mount_great',
 ] as const;
 
 export type BattlefieldModelId = (typeof BATTLEFIELD_MODEL_IDS)[number];
@@ -54,6 +58,10 @@ export const BATTLEFIELD_MODEL_SIZES: Readonly<Record<BattlefieldModelId, Battle
   grove_quad: { wide: 2, deep: 2, tall: 1.4, fit: 'tile', lies: 'facesSouth' },
   bridge_wood: { wide: 1, deep: 1, tall: 0.35, fit: 'tile', lies: 'westToEast' },
   pier_wood: { wide: 1, deep: 1, tall: 0.3, fit: 'tile', lies: 'westToEast' },
+  mount_crag: { wide: 1, deep: 1, tall: 0.95, fit: 'stretch', lies: 'facesSouth' },
+  mount_low: { wide: 2, deep: 2, tall: 1.6, fit: 'stretch', lies: 'facesSouth' },
+  mount_high: { wide: 3, deep: 3, tall: 2.5, fit: 'stretch', lies: 'facesSouth' },
+  mount_great: { wide: 4, deep: 4, tall: 3.4, fit: 'stretch', lies: 'facesSouth' },
 };
 
 /** What a building of a town may be. A cottage is a house of one cell, which only a board of hexes has. */

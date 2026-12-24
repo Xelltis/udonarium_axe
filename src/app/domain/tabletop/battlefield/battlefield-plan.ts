@@ -8,6 +8,7 @@ import {
 } from '@axe/domain/tabletop/battlefield/battlefield-ground';
 import { layPiers } from '@axe/domain/tabletop/battlefield/battlefield-harbour';
 import { layMountains, levelsOf } from '@axe/domain/tabletop/battlefield/battlefield-hills';
+import { mountainsOf } from '@axe/domain/tabletop/battlefield/battlefield-mountains';
 import { keepOpen } from '@axe/domain/tabletop/battlefield/battlefield-open';
 import {
   type BattlefieldRequest,
@@ -30,12 +31,7 @@ import {
   settleSites,
 } from '@axe/domain/tabletop/battlefield/battlefield-sites';
 import { type BattlefieldTown, layTown } from '@axe/domain/tabletop/battlefield/battlefield-town';
-import {
-  type BattlefieldGrove,
-  grovesOf,
-  layWoods,
-  squaresOfTwo,
-} from '@axe/domain/tabletop/battlefield/battlefield-woods';
+import { type BattlefieldGrove, grovesOf, layWoods } from '@axe/domain/tabletop/battlefield/battlefield-woods';
 import { fieldBoardSize } from '@axe/domain/tabletop/field/field-generator';
 import type { MapRect } from '@axe/domain/tabletop/map-blocks';
 
@@ -57,7 +53,7 @@ export interface BattlefieldPlan {
   readonly towns: readonly BattlefieldTown[];
   readonly forts: readonly BattlefieldFort[];
   readonly groves: readonly BattlefieldGrove[];
-  /** The peaks no piece climbs, each a cell or a square of four. */
+  /** The mountains no piece climbs, each on up to four cells by four; see `mountainsOf` for hexes. */
   readonly peaks: readonly MapRect[];
   readonly crossings: readonly BattlefieldCrossing[];
   readonly rivers: readonly BattlefieldRiver[];
@@ -87,7 +83,7 @@ export function planBattlefield(request: BattlefieldRequest): BattlefieldPlan {
     ...levelsOf(board, asked.relief),
     ...laid,
     groves: grovesOf(board),
-    peaks: squaresOfTwo(board, board.maskOf('peak')),
+    peaks: mountainsOf(board, asked.seed),
   };
 }
 

@@ -48,18 +48,11 @@ export function cellOfLayoutPoint(point: LayoutPoint): { x: number; y: number } 
 }
 
 /**
- * How high the ground stands at a point of the board, in cells from its top left, with every cell
- * given a level of its own: the level of the cell whose middle lies nearest the point, and where the
- * point lies as near the middles of several, the highest of theirs. So on squares a sample on the line
- * between two cells stands as high as the higher of them, and ground sunk in some cells slopes down
- * inside those cells alone.
+ * The cells a point of the board lies under, in cells from its top left: the one whose middle lies
+ * nearest, and where the point lies as near the middles of several, all of those, as four round a corner.
+ * Cells past the edge of the board are among them.
  */
-export function levelUnder(
-  gridType: GridType,
-  x: number,
-  y: number,
-  levelAt: (x: number, y: number) => number
-): number {
+export function cellsOver(gridType: GridType, x: number, y: number): { x: number; y: number }[] {
   const near = cellOfLayoutPoint(layoutPointOf(gridType, x, y));
   const hexes = isHexGrid(gridType) ? hexLayoutOf(1, isFlatTopGrid(gridType)) : null;
   const farFrom = (column: number, row: number): number => {
@@ -68,15 +61,28 @@ export function levelUnder(
       : { x: column + 0.5, y: row + 0.5 };
     return Math.sqrt((middle.x - x) ** 2 + (middle.y - y) ** 2);
   };
-  let nearest = Number.POSITIVE_INFINITY;
-  for (let row = near.y - 1; row <= near.y + 1; row++) {
-    for (let column = near.x - 1; column <= near.x + 1; column++) nearest = Math.min(nearest, farFrom(column, row));
-  }
-  let level = Number.NEGATIVE_INFINITY;
+  const around: { x: number; y: number; far: number }[] = [];
   for (let row = near.y - 1; row <= near.y + 1; row++) {
     for (let column = near.x - 1; column <= near.x + 1; column++) {
-      if (farFrom(column, row) <= nearest + TIE) level = Math.max(level, levelAt(column, row));
+      around.push({ x: column, y: row, far: farFrom(column, row) });
     }
   }
-  return level;
+  const nearest = Math.min(...around.map(({ far }) => far));
+  return around.filter(({ far }) => far <= nearest + TIE);
+}
+
+/**
+ * How high the ground stands at a point of the board, in cells from its top left, with every cell
+ * given a level of its own: the level of the cell whose middle lies nearest the point, and where the
+ * point lies as near the middles of several, the highest of theirs (see {@link cellsOver}). So on
+ * squares a sample on the line between two cells stands as high as the higher of them, and ground sunk
+ * in some cells slopes down inside those cells alone.
+ */
+export function levelUnder(
+  gridType: GridType,
+  x: number,
+  y: number,
+  levelAt: (x: number, y: number) => number
+): number {
+  return Math.max(...cellsOver(gridType, x, y).map((cell) => levelAt(cell.x, cell.y)));
 }

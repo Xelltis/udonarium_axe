@@ -117,7 +117,8 @@ describe('how many blocks a battlefield is', () => {
   );
 
   it.each(BOTH_LOOKS)('leaves a few trees out where there are more of them than a table carries, in %s', (look) => {
-    const plan = planFor({ ...EVERYTHING, towns: 1, river: 'none', coast: 'none', harbour: false }, 4, 60);
+    const laid = planFor({ ...EVERYTHING, towns: 1, river: 'none', coast: 'none', harbour: false }, 4, 60);
+    const plan = { ...laid, groves: [...laid.groves, ...laid.groves.slice(0, 40)] };
     const { blocks } = buildBattlefield(plan, LOOKS[look]).blocks;
     const trees = blocks.filter(({ thing }) => thing === 'tree').length;
 
@@ -247,6 +248,33 @@ describe('the ground of a battlefield', () => {
         }
       });
     }
+  });
+
+  it('wears turf, soil and rock where it is raised, and nothing over the middle of anything built', () => {
+    for (const gridType of GRIDS) {
+      const plan = planOf('fort', 2, 40, gridType);
+      const surface = groundSurfaceOf(groundChunksOfRaster(buildBattlefield(plan).ground!));
+      const grid = cellGridOf(plan.width, plan.height, 1, gridType);
+      plan.ground.forEach((ground, index) => {
+        const { x, y } = cellCenterOf(grid, index);
+        const shares = surface.paintAt(Math.round(x * 2), Math.round(y * 2));
+        const worn = Array.from(shares ?? []).reduce((sum, share) => sum + share, 0);
+        const kind = BATTLEFIELD_GROUND_IDS[ground];
+        if (kind === 'mountain' || kind === 'peak') expect(worn, kind).toBeGreaterThan(8);
+        if (kind === 'road' || kind === 'court' || kind === 'rampart') expect(worn, kind).toBe(0);
+      });
+    }
+  });
+
+  it('shows what is slow to cross in a paler colour under snow', () => {
+    const colorsOf = (season: '' | 'winter') => {
+      const plan = planBattlefield({ makeup: WILDS, size: 20, season, seed: 3 });
+      return new Set((buildBattlefield(plan).blocks.slows ?? []).map(({ color }) => color));
+    };
+
+    expect(colorsOf('')).toContain(BATTLEFIELD_GROUNDS.hill.color);
+    expect(colorsOf('winter')).not.toContain(BATTLEFIELD_GROUNDS.hill.color);
+    expect(colorsOf('winter')).toContain(BATTLEFIELD_GROUNDS.river.color);
   });
 
   it('is left flat on a board with neither water nor hills', () => {
