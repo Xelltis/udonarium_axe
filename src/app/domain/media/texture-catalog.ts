@@ -1,6 +1,11 @@
 /** The tag on an image used as a pattern, which is how it is picked out of the pictures in storage. */
 export const TEXTURE_IMAGE_TAG = 'テクスチャ';
 
+/** Where the pictures of a folder are served from beside the page, each named by its file. */
+function servedFrom<T extends string>(folder: string, ids: readonly T[]): Record<T, string> {
+  return Object.fromEntries(ids.map((id) => [id, `assets/images/${folder}/${id}.webp`])) as Record<T, string>;
+}
+
 export const TEXTURE_IDS = [
   'black_soil',
   'brick',
@@ -67,98 +72,37 @@ export const TEXTURE_IDS = [
 
 export type TextureId = (typeof TEXTURE_IDS)[number];
 
-export const TEXTURE_ASSET_URLS: Record<TextureId, string> = {
-  black_soil: 'assets/images/tiles/black_soil.webp',
-  brick: 'assets/images/tiles/brick.webp',
-  desert: 'assets/images/tiles/desert.webp',
-  floor: 'assets/images/tiles/floor.webp',
-  forest: 'assets/images/tiles/forest.webp',
-  gravel: 'assets/images/tiles/gravel.webp',
-  lava: 'assets/images/tiles/lava.webp',
-  rock: 'assets/images/tiles/rock.webp',
-  rock_moss: 'assets/images/tiles/rock_moss.webp',
-  sand: 'assets/images/tiles/sand.webp',
-  sea: 'assets/images/tiles/sea.webp',
-  shallows: 'assets/images/tiles/shallows.webp',
-  steppe: 'assets/images/tiles/steppe.webp',
-  stone_paving_big: 'assets/images/tiles/stone_paving_big.webp',
-  stone_paving_small: 'assets/images/tiles/stone_paving_small.webp',
-  stone_tile: 'assets/images/tiles/stone_tile.webp',
-  blood_stone: 'assets/images/tiles/blood_stone.webp',
-  bone_floor: 'assets/images/tiles/bone_floor.webp',
-  ice: 'assets/images/tiles/ice.webp',
-  marble: 'assets/images/tiles/marble.webp',
-  metal_grate: 'assets/images/tiles/metal_grate.webp',
-  moss_stone_floor: 'assets/images/tiles/moss_stone_floor.webp',
-  obsidian: 'assets/images/tiles/obsidian.webp',
-  packed_earth: 'assets/images/tiles/packed_earth.webp',
-  rubble_floor: 'assets/images/tiles/rubble_floor.webp',
-  sandstone_floor: 'assets/images/tiles/sandstone_floor.webp',
-  stone_mosaic: 'assets/images/tiles/stone_mosaic.webp',
-  stone_paving_wet: 'assets/images/tiles/stone_paving_wet.webp',
-  swamp_mud: 'assets/images/tiles/swamp_mud.webp',
-  wood_plank: 'assets/images/tiles/wood_plank.webp',
-  poison_pool: 'assets/images/tiles/poison_pool.webp',
-  asphalt: 'assets/images/tiles/asphalt.webp',
-  sidewalk: 'assets/images/tiles/sidewalk.webp',
-  concrete_floor: 'assets/images/tiles/concrete_floor.webp',
-  neon_floor: 'assets/images/tiles/neon_floor.webp',
-  rooftop: 'assets/images/tiles/rooftop.webp',
-  slum_ground: 'assets/images/tiles/slum_ground.webp',
-  felt: 'assets/images/tiles/felt.webp',
-  warehouse_floor: 'assets/images/tiles/warehouse_floor.webp',
-  sf_road: 'assets/images/tiles/sf_road.webp',
-  sf_walkway: 'assets/images/tiles/sf_walkway.webp',
-  sf_rooftop: 'assets/images/tiles/sf_rooftop.webp',
-  tar_roof: 'assets/images/tiles/tar_roof.webp',
-  bar_terrazzo: 'assets/images/tiles/bar_terrazzo.webp',
-  flagstone_worn: 'assets/images/tiles/flagstone_worn.webp',
-  flagstone_inlaid: 'assets/images/tiles/flagstone_inlaid.webp',
-  burial_cobbles: 'assets/images/tiles/burial_cobbles.webp',
-  grave_slabs: 'assets/images/tiles/grave_slabs.webp',
-  basalt_floor: 'assets/images/tiles/basalt_floor.webp',
-  mine_planks: 'assets/images/tiles/mine_planks.webp',
-  lava_crust: 'assets/images/tiles/lava_crust.webp',
-  black_slabs: 'assets/images/tiles/black_slabs.webp',
-  cave_floor: 'assets/images/tiles/cave_floor.webp',
-  blue_ice: 'assets/images/tiles/blue_ice.webp',
-  tomb_slabs: 'assets/images/tiles/tomb_slabs.webp',
-  mossy_flags: 'assets/images/tiles/mossy_flags.webp',
-  crypt_slabs: 'assets/images/tiles/crypt_slabs.webp',
-  cracked_concrete: 'assets/images/tiles/cracked_concrete.webp',
-  sewer_bricks: 'assets/images/tiles/sewer_bricks.webp',
-  oak_parquet: 'assets/images/tiles/oak_parquet.webp',
-  dock_concrete: 'assets/images/tiles/dock_concrete.webp',
-};
+export const TEXTURE_ASSET_URLS: Record<TextureId, string> = servedFrom('tiles', TEXTURE_IDS);
 
 /** How many cells of a map one tile of a floor covers where its fill is at its own size, and the floors drawn over more. */
 const TILE_CELLS = 2;
-const WIDE_TILE_CELLS: Readonly<Partial<Record<TextureId, number>>> = {
-  flagstone_worn: 8,
-  flagstone_inlaid: 8,
-  burial_cobbles: 8,
-  grave_slabs: 8,
-  basalt_floor: 8,
-  mine_planks: 8,
-  lava_crust: 8,
-  black_slabs: 8,
-  cave_floor: 8,
-  blue_ice: 8,
-  tomb_slabs: 8,
-  mossy_flags: 8,
-  crypt_slabs: 8,
-  cracked_concrete: 8,
-  sewer_bricks: 8,
-  oak_parquet: 8,
-  dock_concrete: 8,
-};
+const WIDE_TILE_CELLS = 8;
+const WIDE_TILES: readonly TextureId[] = [
+  'flagstone_worn',
+  'flagstone_inlaid',
+  'burial_cobbles',
+  'grave_slabs',
+  'basalt_floor',
+  'mine_planks',
+  'lava_crust',
+  'black_slabs',
+  'cave_floor',
+  'blue_ice',
+  'tomb_slabs',
+  'mossy_flags',
+  'crypt_slabs',
+  'cracked_concrete',
+  'sewer_bricks',
+  'oak_parquet',
+  'dock_concrete',
+];
 
 /**
  * How many cells one tile of a floor covers at its own size: two, or as many as it was drawn over, for
  * one drawn wide so that it is long in coming round again.
  */
 export function tileCellsOf(id: string): number {
-  return WIDE_TILE_CELLS[id as TextureId] ?? TILE_CELLS;
+  return (WIDE_TILES as readonly string[]).includes(id) ? WIDE_TILE_CELLS : TILE_CELLS;
 }
 
 export const TEXTURE_BASE_COLOR: Record<TextureId, string> = {
@@ -263,36 +207,7 @@ export const WALL_TEXTURE_IDS = [
 
 export type WallTextureId = (typeof WALL_TEXTURE_IDS)[number];
 
-export const WALL_TEXTURE_ASSET_URLS: Record<WallTextureId, string> = {
-  wall_ashlar: 'assets/images/walls/wall_ashlar.webp',
-  wall_bone: 'assets/images/walls/wall_bone.webp',
-  wall_brick: 'assets/images/walls/wall_brick.webp',
-  wall_cave_rock: 'assets/images/walls/wall_cave_rock.webp',
-  wall_earth: 'assets/images/walls/wall_earth.webp',
-  wall_ice: 'assets/images/walls/wall_ice.webp',
-  wall_metal: 'assets/images/walls/wall_metal.webp',
-  wall_mossy_stone: 'assets/images/walls/wall_mossy_stone.webp',
-  wall_obsidian: 'assets/images/walls/wall_obsidian.webp',
-  wall_rubble: 'assets/images/walls/wall_rubble.webp',
-  wall_sandstone: 'assets/images/walls/wall_sandstone.webp',
-  wall_timber: 'assets/images/walls/wall_timber.webp',
-  wall_concrete: 'assets/images/walls/wall_concrete.webp',
-  wall_neon: 'assets/images/walls/wall_neon.webp',
-  wall_corrugated: 'assets/images/walls/wall_corrugated.webp',
-  wall_facade: 'assets/images/walls/wall_facade.webp',
-  wall_facade_concrete: 'assets/images/walls/wall_facade_concrete.webp',
-  wall_sf_glass: 'assets/images/walls/wall_sf_glass.webp',
-  wall_sf_panel: 'assets/images/walls/wall_sf_panel.webp',
-  wall_brick_tenement: 'assets/images/walls/wall_brick_tenement.webp',
-  wall_brownstone: 'assets/images/walls/wall_brownstone.webp',
-  wall_warehouse: 'assets/images/walls/wall_warehouse.webp',
-  container_red: 'assets/images/walls/container_red.webp',
-  container_blue: 'assets/images/walls/container_blue.webp',
-  container_green: 'assets/images/walls/container_green.webp',
-  cactus_skin: 'assets/images/walls/cactus_skin.webp',
-  wall_sewer_brick: 'assets/images/walls/wall_sewer_brick.webp',
-  wall_bar_brick: 'assets/images/walls/wall_bar_brick.webp',
-};
+export const WALL_TEXTURE_ASSET_URLS: Record<WallTextureId, string> = servedFrom('walls', WALL_TEXTURE_IDS);
 
 /** The floor tile a wall shows on its top and bottom, seen from above. */
 export const WALL_TOP_TEXTURE: Record<WallTextureId, TextureId> = {
@@ -396,18 +311,7 @@ export const DUNGEON_PROP_IDS = [
 
 export type DungeonPropId = (typeof DUNGEON_PROP_IDS)[number];
 
-export const DUNGEON_PROP_ASSET_URLS: Record<DungeonPropId, string> = {
-  door_iron_grate: 'assets/images/dungeon/door_iron_grate.webp',
-  door_saloon: 'assets/images/dungeon/door_saloon.webp',
-  door_shutter: 'assets/images/dungeon/door_shutter.webp',
-  door_steel: 'assets/images/dungeon/door_steel.webp',
-  door_stone: 'assets/images/dungeon/door_stone.webp',
-  door_wood: 'assets/images/dungeon/door_wood.webp',
-  ladder_up: 'assets/images/dungeon/ladder_up.webp',
-  stair_down: 'assets/images/dungeon/stair_down.webp',
-  stair_spiral: 'assets/images/dungeon/stair_spiral.webp',
-  stair_up: 'assets/images/dungeon/stair_up.webp',
-};
+export const DUNGEON_PROP_ASSET_URLS: Record<DungeonPropId, string> = servedFrom('dungeon', DUNGEON_PROP_IDS);
 
 export const DUNGEON_PROP_BASE_COLOR: Record<DungeonPropId, string> = {
   door_iron_grate: '#323336',
