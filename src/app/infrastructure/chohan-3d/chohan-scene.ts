@@ -77,6 +77,7 @@ import {
 import { type BakedLight, bakeLight } from '@axe/infrastructure/three-kit/baked-light';
 import { createCanvasRenderer } from '@axe/infrastructure/three-kit/canvas-renderer';
 import { disposeObject, letGoOfRenderer } from '@axe/infrastructure/three-kit/dispose';
+import { MatteSkyLight } from '@axe/infrastructure/three-kit/matte-sky-light';
 import { cappedPixelRatio } from '@axe/infrastructure/three-kit/pixel-ratio';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
@@ -90,7 +91,6 @@ import {
   Color,
   Fog,
   Group,
-  HemisphereLight,
   type Material,
   Mesh,
   MeshBasicMaterial,
@@ -192,7 +192,7 @@ interface Playing {
 class ChohanScene3d implements ChohanScene {
   private readonly scene = new Scene();
   private readonly camera = new PerspectiveCamera(PANEL_VIEW.fov, 1.71, 0.1, 60);
-  private readonly hemi = new HemisphereLight();
+  private readonly hemi = new MatteSkyLight();
   private readonly key = new SpotLight(0xffffff, 30, 0, 0.75, 0.6, 2);
   private readonly world = new Group();
   private readonly cupHolder = new Group();

@@ -6,12 +6,12 @@ import { SkyMirror } from '@axe/infrastructure/table-3d/sky-mirror';
 import type { FigureStage, FigureStageView, StageFigure } from '@axe/infrastructure/table-3d/table-3d-port';
 import { createCanvasRenderer } from '@axe/infrastructure/three-kit/canvas-renderer';
 import { letGoOfRenderer } from '@axe/infrastructure/three-kit/dispose';
+import { MatteSkyLight } from '@axe/infrastructure/three-kit/matte-sky-light';
 import { cappedPixelRatio } from '@axe/infrastructure/three-kit/pixel-ratio';
 import { materialEmissive } from 'three/tsl';
 import {
   type Camera,
   DirectionalLight,
-  HemisphereLight,
   MeshStandardNodeMaterial,
   OrthographicCamera,
   PerspectiveCamera,
@@ -56,7 +56,7 @@ class Stage implements FigureStage {
     private readonly renderer: WebGPURenderer,
     private readonly canvas: HTMLCanvasElement
   ) {
-    const sky = new HemisphereLight(0xffffff, 0xffffff, LIGHT_SCALE * SKY_SHARE);
+    const sky = new MatteSkyLight(0xffffff, 0xffffff, LIGHT_SCALE * SKY_SHARE);
     sky.groundColor.setScalar(GROUND_BOUNCE);
     const lamp = new DirectionalLight(0xfff4e2, LIGHT_SCALE * (1 - SKY_SHARE));
     lamp.position.set(-0.45, 1, 0.9);
