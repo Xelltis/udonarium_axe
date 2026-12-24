@@ -9,6 +9,7 @@ import { TurnOrderService } from '@axe/application/turn/turn-order.service';
 import { SnackbarService } from '@axe/application/ui/snackbar.service';
 import { handOrder$, type HandOrderEvent } from '@axe/core/event/domain-events';
 import { ObjectStore } from '@axe/core/sync/object-store';
+import { rulesFieldOf } from '@axe/domain/adventure/rules-fields';
 import { writeRulesKey } from '@axe/domain/adventure/rules-key';
 import type { RunCast } from '@axe/domain/adventure/run-board';
 import { changeRunOptions, readRunFight } from '@axe/domain/adventure/run-records';
@@ -65,6 +66,12 @@ describe('riding in an adventure', () => {
 
   const markOf = ({ piece }: LittleFloor, letter: string) => piece(letter).sceneKey;
 
+  /** Gives a piece more hit points than a foe takes off it before its turn comes round. */
+  function harden(piece: GameCharacter): void {
+    const hp = rulesFieldOf(piece, 'hp')!;
+    hp.value = hp.currentValue = 500;
+  }
+
   /** Seats a piece on another by hand, as the menu of the table does. */
   function seatByHand(rider: GameCharacter, mount: GameCharacter): void {
     mount.mountable = '1';
@@ -114,6 +121,7 @@ describe('riding in an adventure', () => {
       };
       const floor = await mounted(key);
       expect(floor.piece('a').rideSeat).toBe(seat);
+      harden(floor.piece('m'));
       expect((await turnsOf(floor)).includes('m')).toBe(hasTurn);
     });
 
