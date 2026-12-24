@@ -14,7 +14,9 @@ import { ChatMessageService } from '@axe/application/chat/chat-message.service';
 import { decodeI18nMessage } from '@axe/application/i18n/i18n-message';
 import { TRANSLATE_FN } from '@axe/application/i18n/translate.token';
 import { TurnOrderService } from '@axe/application/turn/turn-order.service';
+import { GameObject } from '@axe/core/sync/game-object';
 import { ObjectStore } from '@axe/core/sync/object-store';
+import { waitZeroTimeout } from '@axe/core/util/zero-timeout';
 import { DungeonRun } from '@axe/domain/adventure/dungeon-run';
 import { rulesFieldOf } from '@axe/domain/adventure/rules-fields';
 import { writeRulesKey } from '@axe/domain/adventure/rules-key';
@@ -119,6 +121,48 @@ describe('AdventureTurnService', () => {
     const before = shown.length;
     await turn.play(floor.run);
     expect(shown.length).toBe(before);
+  });
+
+  describe('what takes long to work out', () => {
+    /** Has every look at the clock find that much time has gone by, so that everything is broken off as often as it may be. */
+    const slowly = (): void => {
+      let clock = 0;
+      vi.spyOn(performance, 'now').mockImplementation(() => (clock += 20));
+    };
+
+    /** Goes on till what is done in a turn that has begun is being worked out. */
+    const midway = async (): Promise<void> => {
+      while (!shown.flat().some(({ is }) => is === 'turn')) await waitZeroTimeout();
+      for (let more = 0; more < 5; more++) await waitZeroTimeout();
+    };
+
+    it('is worked out again where somebody was healed by hand meanwhile', async () => {
+      const floor = await fought(['a.G...']);
+      first(floor, 'G');
+      fights.startRounds();
+      slowly();
+      const playing = turn.play(floor.run);
+      await midway();
+      expect(shown.flat().some((beat) => beat.is === 'attack')).toBe(false);
+      const hp = hpOf(floor.piece('a'));
+      GameObject.batch(() => ((hp.value = 500), (hp.currentValue = 500)));
+      await playing;
+      expect(shown.flat().some((beat) => beat.is === 'attack' && beat.who === floor.piece('G').sceneKey)).toBe(true);
+      expect(Number(hp.currentValue)).toBeGreaterThan(400);
+      expect(turns.currentIdentifier).toBe(floor.piece('a').identifier);
+    });
+
+    it('comes to nothing where the fight is stopped meanwhile', async () => {
+      const floor = await fought(['a.G...']);
+      first(floor, 'G');
+      fights.startRounds();
+      slowly();
+      const playing = turn.play(floor.run);
+      await midway();
+      floor.run.paused = '1';
+      await playing;
+      expect(shown.flat().some((beat) => beat.is === 'attack')).toBe(false);
+    });
   });
 
   it('counts what a foe that fell brought by the turns it would have had, though it lies on the table no more', async () => {

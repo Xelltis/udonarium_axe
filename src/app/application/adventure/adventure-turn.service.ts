@@ -21,18 +21,19 @@ import type { HandOrderEvent } from '@axe/core/event/domain-events';
 import { Logger } from '@axe/core/logging/logger';
 import { GameObject } from '@axe/core/sync/game-object';
 import { ObjectStore } from '@axe/core/sync/object-store';
+import { inSlices, type Slow } from '@axe/core/util/slices';
 import { waitZeroTimeout } from '@axe/core/util/zero-timeout';
 import { DungeonRun } from '@axe/domain/adventure/dungeon-run';
 import { type AskedDoing, askGoingOn, isRunDeed, type RunAsk } from '@axe/domain/adventure/run-asks';
 import { keepBattle, type RunCast } from '@axe/domain/adventure/run-board';
 import { readRunFight, type RunFight } from '@axe/domain/adventure/run-records';
-import { actsByItself, answererOf, playedBy } from '@axe/domain/adventure/turn-hand';
+import { answererOf, playedBy } from '@axe/domain/adventure/turn-hand';
 import { GameCharacter } from '@axe/domain/character/game-character';
 import { PeerCursor } from '@axe/domain/peer/peer-cursor';
 import { orderWithSecond, secondDue, secondOf } from '@axe/domain/rules5e/acting-twice';
 import { type Answer, AskedNow, askingWith } from '@axe/domain/rules5e/asking';
 import { type Beat, type Fighter, isUp, winnerOf } from '@axe/domain/rules5e/battle';
-import { standingAt, takeLegendary, takeStep } from '@axe/domain/rules5e/choose';
+import { standingAt, takingLegendary, takingStep } from '@axe/domain/rules5e/choose';
 import { traitOf } from '@axe/domain/rules5e/conditions';
 import { doByHand, type HandOrder, takenIn } from '@axe/domain/rules5e/hand';
 import { orderOf } from '@axe/domain/rules5e/initiative';
@@ -51,6 +52,8 @@ export const MOST_STEPS = 40;
 export const STILL_ROUNDS = 10;
 /** How many presses of the round it takes at the most to come to somebody's turn, past the ends of two rounds. */
 const MOST_PRESSES = 8;
+/** How often in a row what somebody does is worked out again as the room was not still meanwhile. */
+const MOST_STIRRED = 3;
 
 /** What a hand asks for to have a turn done with. */
 export const HAND_END = 'end';
@@ -102,6 +105,8 @@ export class AdventureTurnService {
   private presses = 0;
   /** How many rounds have begun since anybody of the fight was last hurt. */
   private still = 0;
+  /** How often in a row somebody was moved or healed by hand while something was worked out. */
+  private stirred = 0;
 
   /** Plays the fight of an adventure on until it is over, stopped, or somebody's whose turn is played by hand. */
   play(run: DungeonRun): Promise<void> {
@@ -199,6 +204,9 @@ export class AdventureTurnService {
    * there may be more to do. Where somebody has to be asked first, nothing comes of it yet: what they are asked is
    * written on the adventure for their seat to see, with the draws it took so far, and the same is worked out all over
    * from those as they answer.
+   *
+   * What somebody does by itself may take long to work out, which is done a little at a time. Whatever was moved or
+   * healed by hand meanwhile counts: what was worked out before that comes to nothing, and is worked out again.
    */
   private async playOut(run: DungeonRun, doing: AskedDoing, gone: Gone = NOTHING_YET): Promise<boolean> {
     const fight = readRunFight(run.fight);
@@ -207,11 +215,15 @@ export class AdventureTurnService {
     if (!fight || !board || !current) return false;
     const tape = taped(this.fights.draw, gone.tape);
     board.battle.asking = askingWith(({ id }) => !this.deeds.isAskable(board.cast, id), gone.answers);
+    const stood = standingOf(board);
     let done: { readonly fight: RunFight; readonly beats: readonly Beat[] } | null;
     try {
-      done = this.workOut(board, fight, current, doing, tape.draw);
+      const { value, isBroken } = await inSlices(this.workOut(board, fight, current, doing, tape.draw));
+      if (isBroken && !this.stands(run, fight, stood)) return this.mayGoOn(run);
+      done = value;
     } catch (error) {
       if (!(error instanceof AskedNow)) throw error;
+      if (!this.stands(run, fight, stood)) return this.mayGoOn(run);
       const ask: RunAsk = { asked: error.asked, answers: error.answers, doing, nth: fight.nth, tape: tape.drawn };
       GameObject.unwatched(() => (run.asks = JSON.stringify(ask)));
       return false;
@@ -233,14 +245,26 @@ export class AdventureTurnService {
     return true;
   }
 
+  /**
+   * Whether everybody in a fight stands as they did as something began to be worked out. Where the room is never still
+   * long enough for that, what was worked out last is taken as it is.
+   */
+  private stands(run: DungeonRun, fight: RunFight, stood: string): boolean {
+    const now = this.mayGoOn(run) ? this.boards.read(run) : null;
+    if (!now || readRunFight(run.fight)?.nth !== fight.nth) return false;
+    const isStill = standingOf(now) === stood || this.stirred >= MOST_STIRRED;
+    this.stirred = isStill ? 0 : this.stirred + 1;
+    return isStill;
+  }
+
   /** What comes of one thing done in a fight, and how far that brings it; nothing where there is nothing to do. */
-  private workOut(
+  private *workOut(
     board: AdventureBoard,
     fight: RunFight,
     current: RunCast,
     doing: AskedDoing,
     draw: Draw
-  ): { readonly fight: RunFight; readonly beats: readonly Beat[] } | null {
+  ): Slow<{ readonly fight: RunFight; readonly beats: readonly Beat[] } | null> {
     const { battle } = board;
     if (doing.is === 'swap') {
       const beats = swapInitiative(battle, current.fighter);
@@ -252,7 +276,7 @@ export class AdventureTurnService {
       return { fight: { ...fight, order: orderOf(battle).map(({ id }) => id) }, beats };
     }
     if (doing.is === 'open') {
-      const beats = passedOn(board, fight, current, draw);
+      const beats = yield* passedOn(board, fight, current, draw);
       const { second, ...going } = fight;
       const on = second === 'due' ? { second: 'on' as const } : {};
       return { fight: { ...going, ...on, who: current.mark, round: battle.round }, beats };
@@ -261,7 +285,7 @@ export class AdventureTurnService {
     const beats =
       doing.is === 'order'
         ? doByHand(battle, current.fighter, doing.order, draw)
-        : takeStep(battle, current.fighter, draw);
+        : yield* takingStep(battle, current.fighter, draw);
     const { order = fight.order } = battle;
     return (
       beats && { fight: { ...fight, order }, beats: [...beats, ...minglesWithTime(battle, current.fighter, beats)] }
@@ -427,6 +451,14 @@ interface AnswerGiven {
   readonly seat: PeerCursor;
 }
 
+/** How those of a fight stand, as far as a hand may change it: where, and how whole. */
+function standingOf({ battle }: AdventureBoard): string {
+  const told = battle.fighters.map(({ id, at, up, hp, maxHp, tempHp, dead, gone, effects }) => {
+    return [id, at, up, hp, maxHp, tempHp, dead, gone, effects.length];
+  });
+  return JSON.stringify(told);
+}
+
 /** Whether an answer is to what is being asked, and by whoever that is asked of. */
 function isAnswerTo({ asked }: RunAsk, { who, answer }: Pick<AnswerGiven, 'who' | 'answer'>): boolean {
   return asked.who === who && asked.key === answer.key;
@@ -447,15 +479,15 @@ function isToBegin({ second }: RunFight): boolean {
  * by what somebody has a turn that is its second of the round. Nobody else does anything between two turns somebody
  * takes while time stands still for them.
  */
-function passedOn({ battle, cast }: AdventureBoard, fight: RunFight, current: RunCast, draw: Draw): Beat[] {
+function* passedOn({ battle, cast }: AdventureBoard, fight: RunFight, current: RunCast, draw: Draw): Slow<Beat[]> {
   if (fight.second === 'still') return goOnInStoppedTime(battle, current.fighter, draw);
   const before = cast.find(({ mark, fighter }) => mark === fight.who && battle.fighters.includes(fighter));
   const beats: Beat[] = before ? endTurn(battle, before.fighter, draw) : wearOff(battle, fight.who, draw);
   beats.push(...startTime(battle));
   if (before) {
     for (const one of cast) {
-      if (one === before || !battle.fighters.includes(one.fighter) || !actsByItself(one)) continue;
-      beats.push(...takeLegendary(battle, one.fighter, draw));
+      if (one === before || !battle.fighters.includes(one.fighter)) continue;
+      beats.push(...(yield* takingLegendary(battle, one.fighter, draw)));
     }
   }
   const { who, second } = fight;

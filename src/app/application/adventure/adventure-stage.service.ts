@@ -473,7 +473,7 @@ function walkerOf(board: AdventureBoard, { who, how }: WalkBeat): RunCast | unde
 function seenOn(board: AdventureBoard, id: string): RunCast | undefined {
   const thing = thingOfId(id);
   if (!thing) return castNamed(board, id);
-  if (thing.is === 'prison' || thing.is === 'double' || thing.is === 'fixture') return undefined;
+  if (thing.is === 'prison' || thing.is === 'double' || thing.is === 'fixture' || thing.is === 'toy') return undefined;
   return castNamed(board, thing.is === 'tie' ? thing.who : thing.of);
 }
 
@@ -485,6 +485,7 @@ function cellOfThing({ battle }: AdventureBoard, id: string): number | undefined
   const doubled = doubledOf(id);
   if (doubled !== undefined) return doubleOf(battle, doubled)?.centre;
   const thing = thingOfId(id);
+  if (thing?.is === 'toy') return thing.at;
   if (thing?.is === 'fixture') {
     const isByCell = thing.sort === 'door' || thing.sort === 'lock';
     return thingIn(battle, id)?.spots[0]?.at ?? (isByCell ? Number(thing.key) : undefined);

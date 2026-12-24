@@ -34,6 +34,7 @@ export function thingName(id: string, { words, nameOf, say }: ThingNames): strin
   if (thing.is === 'jar') return say('jar', { who: nameOf(thing.of) });
   if (thing.is === 'prison') return say('prison', { who: nameOf(thing.who) });
   if (thing.is === 'double') return say('double', { who: nameOf(thing.of) });
+  if (thing.is === 'toy') return words.good('device-toy');
   const what = words.doing(thing.name);
   if (thing.is === 'tie') return say('tie', { who: nameOf(thing.who), what });
   const who = nameOf(thing.of);
