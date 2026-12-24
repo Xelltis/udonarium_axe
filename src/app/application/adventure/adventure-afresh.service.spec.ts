@@ -22,6 +22,7 @@ import type { ClassPicks } from '@axe/domain/rules5e/class-choices';
 import { gripOf } from '@axe/domain/rules5e/grips';
 import type { RulesEdition } from '@axe/domain/rules5e/rules-data';
 import { ADVENTURE_PROVIDERS, type LittleFloor, littleFloor, shelfOf } from '@axe/testing/adventure-room';
+import { followersPicks } from '@axe/testing/rules5e-adventurers';
 
 const SEED = 'k2x9';
 
@@ -155,6 +156,27 @@ describe('AdventureAfreshService', () => {
       const settled = floor.piece('a').rulesKey;
       ask({ is: 'pick', id: 'grows@4', option: 'skilled' });
       expect(floor.piece('a').rulesKey).toBe(settled);
+    });
+
+    it('goes on in another calling where that is said, with all that brings to choose, and is told of by both', async () => {
+      await out({ role: 'cleric', level: 3, picks: followersPicks({}) });
+      keepFighters(floor.run, [{ ...one().fighter, grownFrom: 2 }]);
+      const calling = ofLevel().find(({ id }) => id === 'calling@3')!;
+      expect([calling.label, calling.value]).toEqual(['このレベルで進むクラス（レベル3）', 'cleric']);
+      expect(calling.options.map(({ name }) => name)).toEqual(expect.arrayContaining(['僧侶', '魔術師']));
+      const before = hpOf();
+      ask({ is: 'pick', id: 'calling@3', option: 'wizard' });
+      expect(readRulesKey(floor.piece('a').rulesKey)).toMatchObject({
+        role: 'cleric',
+        picks: { 'calling@3': 'wizard' },
+      });
+      expect(told('クラス')).toBe('僧侶2・魔術師1');
+      expect(before - hpOf()).toBe(1);
+      const wizards = ofLevel().filter(({ id }) => id.endsWith('~wizard'));
+      expect(wizards.find(({ id }) => id === 'cantrip@1.1~wizard')?.label).toContain('（魔術師）（レベル3）');
+      const face = hitDieOf({ role: 'cleric', edition: '5.2.1', seed: SEED }, 3, 'wizard');
+      ask({ is: 'pick', id: 'hp@3', option: 'rolled' });
+      expect(said.at(-1)).toBe(`a：レベル3のヒットダイスは、d6で${face}でした`);
     });
 
     it('rolls a hit die for the level once, before everybody', async () => {

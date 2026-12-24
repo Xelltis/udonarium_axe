@@ -90,17 +90,33 @@ export function pickOptionsOf(
   });
 }
 
-/** What one of the choices of an adventurer is called, whichever of several of its sort it is. */
-export function pickLabelOf(
-  { id, group, nth, about, worth, ability }: Pick<ChoiceAsked, 'id' | 'group' | 'nth' | 'about' | 'worth' | 'ability'>,
-  t: TranslateFn
-): string {
-  return t(`${GROUP}.pick.label.${sortOfChoice(group ?? id)}`, {
+/** What a choice of an adventurer is called by. */
+type Labelled = Pick<ChoiceAsked, 'id' | 'group' | 'nth' | 'about' | 'worth' | 'ability' | 'calling'>;
+
+/**
+ * What one of the choices of an adventurer is called, whichever of several of its sort it is, with the calling it comes
+ * with where the adventurer follows more than one.
+ */
+export function pickLabelOf({ id, group, nth, about, worth, ability, calling }: Labelled, t: TranslateFn): string {
+  const label = t(`${GROUP}.pick.label.${sortOfChoice(group ?? id)}`, {
     number: nth ?? '',
     about: about ? t(`${GROUP}.role.${about}`) : '',
     worth: worth ?? '',
     ability: ability ? t(`${GROUP}.rules.ability.${ability}`) : '',
   });
+  return ofCalling(label, calling, t);
+}
+
+/** What something is called that belongs to one calling of somebody who follows several, with that; and as it is else. */
+export function ofCalling(what: string, calling: string | undefined, t: TranslateFn): string {
+  return calling === undefined ? what : t(`${GROUP}.pick.ofCalling`, { what, calling: t(`${GROUP}.role.${calling}`) });
+}
+
+/** The callings of an adventurer, each with the level it has in that, or the one it follows. */
+export function callingsTold({ id, cr, callings }: Pick<Creature, 'id' | 'cr' | 'callings'>, t: TranslateFn): string {
+  return Object.entries(callings ?? { [id]: cr })
+    .map(([calling, level]) => t(`${GROUP}.sheet.callingIs`, { calling: t(`${GROUP}.role.${calling}`), level }))
+    .join(t(`${GROUP}.sheet.dot`));
 }
 
 /**

@@ -540,9 +540,9 @@ export class AdventureRestService {
     const choices = askedAtRest(battle, draw, (beat) => beats.push(beat), sated);
     const rolled = party.flatMap(({ mark, fighter }) => {
       const thrown = restShort(fighter, draw, choices);
-      if (!thrown) return [];
+      if (thrown.length < 1) return [];
       const sung = singFor(battle, singers, fighter, draw);
-      return [restSeen(mark, thrown, ...(sung ? [sung] : []))];
+      return [restSeen(mark, ...thrown, ...(sung ? [sung] : []))];
     });
     return { rolled, beats };
   }

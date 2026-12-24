@@ -59,6 +59,11 @@ export function wroughtWords(
 ): string {
   if (wrought.is === 'keeps')
     return t(`${WROUGHT}.keeps`, { ...said, kept: names.spell(wrought.spell), when: names.question(wrought.when) });
+  if (wrought.is === 'faded') return t(`${WROUGHT}.faded`, { ...said, thing: names.thing(wrought.goods) });
+  if (wrought.is === 'weather')
+    return t(`${WROUGHT}.weather`, { ...said, ...wrought, side: t(`${WROUGHT}.sky.${wrought.side}`) });
+  if (wrought.is === 'wornOut')
+    return t(`${WROUGHT}.${wrought.lost ? 'wornOutLost' : 'wornOut'}`, { ...said, ...wrought });
   if (wrought.is === 'comesOff') return t(`${WROUGHT}.comesOff`, { ...said, kept: names.spell(wrought.spell) });
   if (wrought.is === 'stopped' || wrought.is === 'stillStopped')
     return t(`${WROUGHT}.${wrought.is}`, { ...said, turns: wrought.turns });

@@ -25,6 +25,38 @@ export function heroOf(
   });
 }
 
+/** What draws what nobody chose for an adventurer of several callings. */
+export const FOLLOWERS_SEED = 'k2x9';
+
+/** Scores of thirteen at least in all but one ability, for one who is to follow whatever calling a test has it follow. */
+const GIFTED: ClassPicks = {
+  'scores-by': 'points',
+  'point.1': '13',
+  'point.2': '13',
+  'point.3': '10',
+  'point.4': '13',
+  'point.5': '13',
+  'point.6': '13',
+  people: 'human',
+};
+
+/** What one so gifted chose that goes on in some callings from the levels told on. */
+export function followersPicks(others: Readonly<Record<number, AdventurerRole>>, more: ClassPicks = {}): ClassPicks {
+  const callings = Object.entries(others).map(([at, role]) => [`calling@${at}`, role]);
+  return { ...GIFTED, ...Object.fromEntries(callings), ...more };
+}
+
+/** One who sets out in a calling and goes on in others from the levels told on, having the scores for all of them. */
+export function followerOf(
+  edition: RulesEdition,
+  first: AdventurerRole,
+  level: number,
+  others: Readonly<Record<number, AdventurerRole>>,
+  more: ClassPicks = {}
+): Creature {
+  return heroOf(first, level, edition, followersPicks(others, more), FOLLOWERS_SEED);
+}
+
 /** All that adventurer was asked to choose, by the names of the choices. */
 export function choicesFor(
   role: AdventurerRole,

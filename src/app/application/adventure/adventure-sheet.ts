@@ -1,4 +1,4 @@
-import { originOf } from '@axe/application/adventure/pick-names';
+import { callingsTold, originOf } from '@axe/application/adventure/pick-names';
 import { RulesWords, signed } from '@axe/application/adventure/rules-words';
 import type { TranslateFn } from '@axe/application/i18n/translate.token';
 import {
@@ -227,6 +227,7 @@ function moreOf(creature: Creature, saves: string, t: TranslateFn, words: RulesW
       ? [
           ['origin', originOf(creature.origin, t)] as const,
           ['level', t(`${GROUP}.levelIs`, { level: creature.cr, skill: signed(proficiencyOf(creature.cr)) })] as const,
+          ...(creature.callings ? [['callings', callingsTold(creature, t)] as const] : []),
         ]
       : [['type', words.creatureType(creature.type)] as const]),
     ['acProne', creature.acProne === undefined ? '' : `${creature.acProne}`],

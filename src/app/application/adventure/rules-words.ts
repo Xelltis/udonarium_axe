@@ -23,6 +23,7 @@ import {
   workingWords,
   wroughtWords,
 } from '@axe/application/adventure/outside-words';
+import { linkWords, type PlaceNames, placeWords, wayOfThing } from '@axe/application/adventure/place-spell-words';
 import { outOfThingWords, type ShapeNames, shapeWords } from '@axe/application/adventure/shape-words';
 import { letOutOfFlask, WONDER, WONDERS_TOLD } from '@axe/application/adventure/wonder-words';
 import { encodeI18nList, encodeI18nMessage, isI18nMessage } from '@axe/application/i18n/i18n-message';
@@ -691,6 +692,8 @@ export class RulesWords {
     if (burst) return this.t(`${FIXTURE}.${burst}`);
     const kind = CREATURE_TYPES.find((one) => one === way);
     if (kind) return this.t(creatureTypeKey(kind));
+    const thing = wayOfThing(this.t, way, { ...this.placeNames, good: (of) => this.good(of) });
+    if (thing !== null) return thing;
     const moved = /^(push|pull)-(\d+)$/.exec(way);
     if (moved) return this.t(`feature.dungeonRun.hand.way.${moved[1]}Feet`, { feet: Number(moved[2]) });
     const chains = /^chains-(\d)$/.exec(way);
@@ -722,6 +725,11 @@ export class RulesWords {
 
   damage(kind: DamageKind): string {
     return this.t(`${GROUP}.damage.${kind}`);
+  }
+
+  /** What a calling somebody follows is called. */
+  role(id: string): string {
+    return this.t(`feature.dungeonRun.role.${id}`);
   }
 
   creatureType(type: CreatureType): string {
@@ -1048,6 +1056,7 @@ export class RulesWords {
       boon.wavers ? said(`wavers.${boon.wavers}`) : '',
       boon.harmedMore ? said('harmedMore', { harm: this.more(boon.harmedMore) }) : '',
       boon.noTongue ? said('noTongue') : '',
+      ...linkWords(this.t, boon, this.placeNames),
       boon.chained ? said(boon.chained === 'steps' ? 'chainedToSteps' : 'chained') : '',
       ...this.tended(boon),
       boon.proofToSpells
@@ -1162,6 +1171,12 @@ export class RulesWords {
   }
 
   /** What a spell does that is a matter of the place its caster is in. */
+  private readonly placeNames: PlaceNames = {
+    kinds: (of) => this.kindsNamed(of as CreatureType[]),
+    harm: (of) => this.damage(of as DamageKind),
+    thing: (of) => this.doing(of),
+  };
+
   private working(works: Working): string[] {
     if (works.does !== 'tells') return workingWords(this.t, works);
     const names = {
@@ -2186,6 +2201,7 @@ export class RulesWords {
       stays?.tether === undefined ? '' : said('tether', { feet: stays.tether }),
       blown === undefined ? '' : said('blown'),
       washes ? said('washes') : '',
+      ...placeWords(this.t, spell),
     ];
   }
 
@@ -2310,7 +2326,9 @@ export class RulesWords {
         : '',
       stills ? said('stills') : '',
       hedges ? said('hedges', { kinds: this.kindsNamed(hedges) }) : '',
-      circle ? said(circle.holds ? 'circleIn' : 'circleOut', { kinds: this.kindsNamed(circle.of), save }) : '',
+      circle && !circle.hallowed
+        ? said(circle.holds ? 'circleIn' : 'circleOut', { kinds: this.kindsNamed(circle.of), save })
+        : '',
       forbids && only ? said('forbids', { kinds: this.kindsNamed(only), harm, when: said(`forbidsAt.${at}`) }) : '',
       tide ? ruled(tide) : '',
       tides.length > 0 ? said('tides', { what: tides.map(ruled).join(' / ') }) : '',

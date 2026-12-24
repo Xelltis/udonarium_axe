@@ -171,7 +171,9 @@ describe('makeCreaturePiece', () => {
     expect(piece.name).toBe('僧侶');
     expect(valueOf(piece, '技能')).toContain('宗教+');
     expect(valueOf(piece, 'アクション')).toContain('**呪文**：難易度13・命中+5\nいつでも：聖なる炎、');
-    expect(valueOf(piece, 'アクション')).toContain('**不死者を退ける（神の力を使う、休憩ごとに1回）**：周囲30フィート');
+    expect(valueOf(piece, 'アクション')).toContain(
+      '**不死者を退ける（神性伝導を使う、休憩ごとに1回）**：周囲30フィート'
+    );
   });
 
   it('lends a piece an item for its place in the round, and takes away no more than it lent', () => {
@@ -260,7 +262,7 @@ describe('makeCreaturePiece', () => {
         '1日1回：癒やしの言葉',
         '1レベル（3枠）：癒やしの言葉、祝福、傷の治療、導きの矢、信仰の盾、命令',
         '',
-        '**不死者を退ける（神の力を使う、1日2回・短い休憩で1回戻る）**：',
+        '**不死者を退ける（神性伝導を使う、1日2回・短い休憩で1回戻る）**：',
       ].join('\n')
     );
   });

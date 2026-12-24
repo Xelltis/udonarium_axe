@@ -19,11 +19,12 @@ import { gearAtWork } from '@axe/domain/adventure/run-gear';
 import { readRunPouch, writeFocus } from '@axe/domain/adventure/run-pouch';
 import { ROUND_S } from '@axe/domain/adventure/run-time';
 import { saidNameOf } from '@axe/domain/character/hidden-name';
-import { hitDieOf, hitDieSides } from '@axe/domain/rules5e/adventurers';
+import { callingsBy, hitDieOf, hitDieSides } from '@axe/domain/rules5e/adventurers';
 import { homeOf, isItsOwn } from '@axe/domain/rules5e/battle';
 import {
   type AfreshAsked,
   asChosen,
+  type ChangedBy,
   changeSpell,
   pickOne,
   type PickOpen,
@@ -31,10 +32,11 @@ import {
   readAfresh,
   spellsAfresh,
 } from '@axe/domain/rules5e/choosing-afresh';
+import type { ChoiceMade, ClassPicks } from '@axe/domain/rules5e/class-choices';
 import { readyOf, waysReady } from '@axe/domain/rules5e/grips';
 import { ROLLED } from '@axe/domain/rules5e/leveling';
 import { namesIn, namesKeptBy, writeName } from '@axe/domain/rules5e/protectors';
-import type { Creature, Spell, SpellChanger } from '@axe/domain/rules5e/rules-data';
+import type { Creature, Spell } from '@axe/domain/rules5e/rules-data';
 import { copyingOf, copyInto } from '@axe/domain/rules5e/scribing';
 
 const GROUP = 'feature.dungeonRun';
@@ -66,8 +68,7 @@ export interface AfreshSpell extends AfreshNamed {
 }
 
 /** One of the ways somebody may change its spells, as it is laid out. */
-export interface AfreshSpells {
-  readonly by: SpellChanger;
+export interface AfreshSpells extends ChangedBy {
   readonly gone: readonly AfreshSpell[];
   /** What it may have in place of each of those, in the order of their levels. */
   readonly comeFor: (gone: string) => readonly AfreshSpell[];
@@ -154,8 +155,9 @@ export class AdventureAfreshService {
           ? picksOpen(fighter, shelf.choicesOf(key)).map((open) => laidOut(open, words, this.t, shelf.spellOf))
           : []),
       ],
-      spells: spellsAfresh(battle, fighter).map(({ by, gone, comeFor, seconds }) => ({
+      spells: spellsAfresh(battle, fighter).map(({ by, calling, gone, comeFor, seconds }) => ({
         by,
+        ...(calling === undefined ? {} : { calling }),
         gone: listed(gone),
         comeFor: (id) => listed(comeFor(id)),
         seconds,
@@ -272,7 +274,8 @@ export class AdventureAfreshService {
     const name = saidNameOf(piece);
     if (option === ROLLED) {
       const level = open.from;
-      this.say('rollsHitPoints', { name, level, die: hitDieSides(key.role), face: hitDieOf(key, level) });
+      const calling = callingsBy(key.role, key.level, valuesOf(choices))[level - 1];
+      this.say('rollsHitPoints', { name, level, die: hitDieSides(calling), face: hitDieOf(key, level, calling) });
     } else this.say('choosesAnew', { name, label, what: chosen });
   }
 
@@ -285,10 +288,10 @@ export class AdventureAfreshService {
 
   private change(board: AdventureBoard, one: RunCast, asked: Extract<AfreshAsked, { is: 'spell' }>): void {
     const { fighter, piece, mark } = one;
-    const { by, gone, come } = asked;
+    const { gone, come } = asked;
     const key = readRulesKey(piece.rulesKey);
     const was = this.worn(board, one, key);
-    const seconds = changeSpell(board.battle, fighter, by, gone, come);
+    const seconds = changeSpell(board.battle, fighter, asked, gone, come);
     if (seconds === null || !key) return;
     this.dress(board, one, was, key);
     this.spells.settle(board, [{ is: 'readied', who: mark, spell: come, instead: gone, stays: true }]);
@@ -370,6 +373,11 @@ export class AdventureAfreshService {
 function keyOf({ piece }: RunCast): ChosenKey | null {
   const key = readRulesKey(piece.rulesKey);
   return key && 'role' in key && key.seed !== undefined ? { ...key, seed: key.seed } : null;
+}
+
+/** What some choices came to, by their names. */
+function valuesOf(choices: readonly ChoiceMade[]): ClassPicks {
+  return Object.fromEntries(choices.map(({ id, value }) => [id, value]));
 }
 
 /** Some things in hand as a choice of them is written down. */
