@@ -15,7 +15,7 @@ const CHANGES_CANTRIPS = 'wizard';
 const IDLE_IN_FIGHTS: readonly Spell['kind'][] = ['text', 'works'];
 
 /** A thing of somebody's that has corroded and may be made as good as new. */
-interface Mendable extends Corrodible {
+export interface Mendable extends Corrodible {
   readonly of: Fighter;
 }
 
@@ -40,7 +40,7 @@ export function mendAtRest(battle: Battle, over = false): Beat[] {
 }
 
 /** Has somebody mend each of some things. */
-function mendAll(by: Fighter, all: readonly Mendable[]): Beat[] {
+export function mendAll(by: Fighter, all: readonly Mendable[]): Beat[] {
   return all.map(({ of, ...one }): Beat => {
     mend(of, one);
     return { is: 'mend', who: by.id, whom: of.id, name: MENDING, ...one };
@@ -53,7 +53,7 @@ function knownBy({ creature }: Fighter): readonly SpellKnown[] {
 }
 
 /** What of what some fighters have has corroded and is not ruined, in the order they come. */
-function mendablesOf(fighters: readonly Fighter[]): Mendable[] {
+export function mendablesOf(fighters: readonly Fighter[]): Mendable[] {
   return fighters.flatMap((of) =>
     corrodedOf(of).flatMap(({ what, item, ruined }): Mendable[] =>
       ruined ? [] : [{ of, what, ...(item ? { item } : {}) }]

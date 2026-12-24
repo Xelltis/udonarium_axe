@@ -1,5 +1,5 @@
 import type { Battle, Beat, Fighter } from '@axe/domain/rules5e/battle';
-import { settleBack, spellLeft, wallStandsOn } from '@axe/domain/rules5e/battle';
+import { hasBoon, settleBack, spellLeft, wallStandsOn } from '@axe/domain/rules5e/battle';
 import {
   FEET_A_CELL,
   feetBetween,
@@ -171,7 +171,7 @@ function surface(fighter: Fighter): Beat[] {
 /** Has everybody in the ground come up as a fight is over, each to the nearest space nobody stands in. */
 export function surfaceAll(battle: Battle): Beat[] {
   return battle.fighters.flatMap((one) => {
-    if (!isUnderground(one)) return [];
+    if (!isUnderground(one) || hasBoon(one, 'melded')) return [];
     return [...surface(one), ...settleBack(battle, one)];
   });
 }

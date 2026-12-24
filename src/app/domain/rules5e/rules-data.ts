@@ -1262,7 +1262,17 @@ export interface BoonGiven extends Ailing {
   /** The name of the Magic action by which the one it is on may end it. */
   shed?: string;
   /** Whether putting an end to it so takes a bonus action, and no action. */
-  shedAs?: 'bonus';
+  shedAs?: 'bonus' | 'step';
+  /** Whether the one it is on is in the stone it stands on or beside, where nothing comes at it (see `UNDERGROUND`). */
+  melded?: true;
+  /** Whether each spell it casts costs it hit points, being worn out by a wish (see `painOfCasting`). */
+  worn?: true;
+  /** Whether a day spent at rest takes two off how long it lasts (see `recoverFromWish`). */
+  recovers?: true;
+  /** The spells, by their ids, that the one it is on can never cast again. */
+  forgets?: readonly string[];
+  /** The thing it holds that comes to its hand whenever it calls that (see `callThing`). */
+  recalls?: string;
   /**
    * Whether the one it is on is a wisp of cloud, which may do nothing with an action but dash and turn back, or is itself
    * again for now and may turn into one once more: either takes a minute (see `beginTurning`).
@@ -1351,6 +1361,8 @@ export interface BoonGiven extends Ailing {
   burnsToucher?: string;
   resists?: DamageKind[];
   resistsOneOf?: DamageKind[];
+  /** The kinds of damage it takes twice as much of. */
+  vulnerableTo?: DamageKind[];
   /** Whether it takes twice as much of any damage. */
   vulnerable?: boolean;
   /** Whether it is stunned till the end of its next turn each time it takes damage. */
@@ -1438,6 +1450,8 @@ export interface BoonGiven extends Ailing {
    * rules on: its turns are taken by hand.
    */
   worded?: true;
+  /** What the one it is on is dealt for going against what it was told in words, no more than once in a day (see `goAgainst`). */
+  strays?: { dice: string; type: DamageKind };
   /**
    * Whether the one it is on makes the save again as each of its turns starts, and what it does with its action where
    * it fails that: nothing at all, or the Dodge action and no other.
@@ -1449,6 +1463,17 @@ export interface BoonGiven extends Ailing {
   shaken?: boolean;
   /** Whether the one it is on understands no language. */
   noTongue?: boolean;
+  /**
+   * Whom the one it is on speaks with besides those it shares a language with (see `sharesTongue`): anybody that has a
+   * language, or creatures of some kinds; or understanding whatever is said without being understood (`heard`).
+   */
+  tongues?: 'all' | 'heard' | readonly CreatureType[];
+  /** Whether it is linked by mind to all others who have the same from the same one, whatever languages they have. */
+  linked?: true;
+  /** Whether the one it is on cannot tell a lie it means as one. */
+  truthful?: true;
+  /** The kind of creature magic takes the one it is on for, whatever kind it is of. */
+  seems?: CreatureType;
   /**
    * Whether nothing moves the one it is on from where it is, and it teleports nowhere (see `isChained`); or nothing but
    * its teleporting (`'steps'`).
@@ -1762,6 +1787,8 @@ export interface HitEffect {
   midnight?: SaveAsked;
   /** Whether it shuts the one it is dealt to in the thing it is done with, to be let out again (see `captives.ts`). */
   captures?: string;
+  /** Whether it has whom it comes over serve whoever did it for as long as it lasts (see `bindToServe`). */
+  serves?: true;
   /** What it gives the one who deals it. */
   self?: BoonGiven;
   /** What it does in place of all the rest to one with so many hit points or fewer. */
@@ -2747,6 +2774,9 @@ export interface SmallAction extends ActionBase {
     | 'berries'
     | 'bonds'
     | 'steals'
+    | 'recalls'
+    | 'looses'
+    | 'strays'
     | 'gear'
     | 'text';
   /** What it does with the weapon of a pact, for what does something with that (see `pactDeeds`). */
@@ -3607,6 +3637,8 @@ export interface Creature {
   type: CreatureType;
   /** The kinds it counts as besides, as a beast does that a spell has a spirit take the shape of (see `countsAsOneOf`). */
   countsAs?: CreatureType[];
+  /** The kind magic takes it for as things stand, in place of its own (see `withSeeming`). */
+  seems?: CreatureType;
   swarm?: boolean;
   tags?: string[];
   alignment: string;
@@ -3967,6 +3999,8 @@ export interface SummonWay {
 
 /** What a spell calls up to fight beside its caster. */
 export interface SummonAsked {
+  /** The pieces of gold those it calls up ask for what they do; they are gone again at once where they are not paid. */
+  paid?: number;
   /** The ways it may call them; the caster takes the one that does most. */
   ways: SummonWay[];
   /** The kinds of the books' creatures it calls, for the ways that do not name them. */
@@ -4251,6 +4285,9 @@ export interface ShapeAsked {
  */
 export type ShapeKept =
   'calling' | 'people' | 'spells' | 'dragon' | 'couatl' | 'deva' | 'hitDice' | 'kind' | 'features';
+
+/** What the edge of a warded place lets nothing of through: sound, sight, what divines, or what goes by magic. */
+export type SanctumWard = 'sound' | 'sight' | 'divining' | 'going';
 
 export interface Spell {
   id: string;
@@ -4594,6 +4631,8 @@ export interface Spell {
   obscures?: 'heavy' | 'light';
   /** Whether what hides it hides nothing from its caster. */
   clearToCaster?: boolean;
+  /** Whether it hides nothing from anybody of its caster's side. */
+  clearToSide?: true;
   /** Whether it is done only under water. */
   underwater?: boolean;
   /**
@@ -4630,6 +4669,25 @@ export interface Spell {
    * for it to be cast, or it `'may'` (see `Imprisonment`).
    */
   endsWhen?: 'must' | 'may';
+  /** What its caster says in words as it is cast: what it tells somebody, or how it has them remember something. */
+  says?: 'message' | 'memory' | 'image' | 'place' | 'wish';
+  /** Whom it tells of anybody that comes into its area: its caster in their mind, or all who hear it (see `warnedBy`). */
+  alarms?: 'mental' | 'audible';
+  /** What does not go over the edge of its area, in or out (see `sanctumBetween`). */
+  sanctum?: readonly SanctumWard[];
+  /** Whether no ground in its area is hard going, but for what else lies there. */
+  smooths?: true;
+  /** What there has to be about for it to be cast: plants, or a floor nature made or one under the open sky. */
+  needsLand?: 'plants' | 'natural' | 'outdoors';
+  /** Whether its caster names the kinds of creature it is for as it is cast, out of those it is for (see `only`). */
+  namesKinds?: true;
+  /** Whether casting it wears its caster out (see `wearByWish`). */
+  wearies?: true;
+  /**
+   * The kinds of damage its caster names one of as it is cast, half of which, or twice as much, those in its area take
+   * (see `drawHarm`).
+   */
+  namesHarm?: { readonly of: readonly DamageKind[]; readonly how: 'half' | 'twice' };
   /** Whether it frees whomever it held last the way it is cast, that taking the same component (see `freeTheLast`). */
   freesTheLast?: true;
   /** Whether it holds them nowhere in the world, so that nothing is turned on where that is (see `placesOfPrison`). */
@@ -5071,6 +5129,8 @@ export interface WaveAsked {
 export interface CircleAsked {
   of: CreatureType[];
   holds?: true;
+  /** Whether none of them comes in at all, by whatever way, and has no harder a time striking at those in it. */
+  hallowed?: true;
 }
 
 /**
@@ -5186,6 +5246,24 @@ export type SpellWay = {
     | 'objects'
     | 'ladders'
     | 'planted'
+    | 'alarms'
+    | 'cast'
+    | 'seconds'
+    | 'dark'
+    | 'quenches'
+    | 'sanctum'
+    | 'says'
+    | 'slows'
+    | 'smooths'
+    | 'namesHarm'
+    | 'wearies'
+    | 'needsLand'
+    | 'anyNumber'
+    | 'opensDown'
+    | 'dice'
+    | 'raisesUp'
+    | 'within'
+    | 'willing'
   >
 >;
 

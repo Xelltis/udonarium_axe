@@ -144,7 +144,7 @@ describe('a cube of force', () => {
     battle.turn = 'me';
     const spells = handUsesOf(battle, me).filter(({ key }) => key.includes(CUBE));
     const names = [...new Set(spells.map(({ name }) => name))].sort();
-    expect(names).toEqual(['mage-armor', 'resilient-sphere', 'tiny-hut', 'wall-of-force']);
+    expect(names).toEqual(['mage-armor', 'private-sanctum', 'resilient-sphere', 'tiny-hut', 'wall-of-force']);
   });
 
   it('keeps out what each face of it is for, for the charges that takes', () => {

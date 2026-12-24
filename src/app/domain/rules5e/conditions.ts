@@ -43,7 +43,7 @@ import { halfSkillOf } from '@axe/domain/rules5e/half-skill';
 import { windDown } from '@axe/domain/rules5e/hastened';
 import { hears } from '@axe/domain/rules5e/hushed';
 import { isUnderwater } from '@axe/domain/rules5e/immersion';
-import { countsAsOneOf } from '@axe/domain/rules5e/kin';
+import { countsAsOneOf, withSeeming } from '@axe/domain/rules5e/kin';
 import { isBright, isDarkBetween, isInBrightLight, isLit, isRevealed, sunOn } from '@axe/domain/rules5e/light-sources';
 import { isBrokenBy } from '@axe/domain/rules5e/loose-objects';
 import { seesThrough } from '@axe/domain/rules5e/mere-images';
@@ -72,6 +72,7 @@ import type {
 } from '@axe/domain/rules5e/rules-data';
 import { ABILITIES, abilityOfBlow, CELLS_OF_SIZE, modifierOf, TRUE_SHAPE } from '@axe/domain/rules5e/rules-data';
 import { modeOf, type RollMode } from '@axe/domain/rules5e/rules-dice';
+import { sanctumBetween } from '@axe/domain/rules5e/sanctums';
 import { feelsStir, isKnownTo, sensesOf } from '@axe/domain/rules5e/sensing';
 import { sentAlong } from '@axe/domain/rules5e/sent-along';
 import { alsoAs } from '@axe/domain/rules5e/shared-senses';
@@ -771,6 +772,7 @@ function seesAt(battle: Battle, looker: Fighter, place: Footing, other?: Fighter
   if (feet > seesAcross(battle, from, to, other)) return false;
   const senses = sensesOf(fighter);
   if (!hasSight(battle.ground, fighter, spot) || isHiddenByDome(battle, fighter, spot)) return false;
+  if (sanctumBetween(battle, 'sight', fighter, spot)) return false;
   if (!isAcross && feet <= (senses.blindsight || -1)) return true;
   if (senses.blindBeyond || hasCondition(fighter, 'blinded')) return false;
   if (isObscuredBetween(battle, fighter, spot)) return false;
@@ -867,6 +869,7 @@ function isObscuredBetween(
     const isImage = spell?.illusory === 'image' && how === 'heavy' && !seesThrough(standing, fighter);
     if (!spell || spell.double || !(isImage || spell.obscures === how)) continue;
     if (spell.clearToCaster && standing.from === fighter.id) continue;
+    if (spell.clearToSide && fighterOf(battle, standing.from)?.side === fighter.side) continue;
     const cells = standing.cells ? openCells(battle, standing) : cellsAlong(battle, spell, standing);
     for (const cell of cells) fog.add(cell);
   }
@@ -979,6 +982,8 @@ export function settleOver(fighter: Fighter, over: readonly EffectOn[]): void {
     if (inures) inure(fighter, name, inures);
   }
   if (isLessWorn(fighter)) giveBackMost(fighter, ({ till }) => till === 'worn');
+  if (over.some(({ boon }) => boon?.melded) && isUnderground(fighter)) fighter.within = undefined;
+  if (over.some(({ boon }) => boon?.seems)) fighter.creature = withSeeming(fighter.creature, fighter.effects);
   fighter.hp = Math.min(fighter.hp, fighter.maxHp);
 }
 

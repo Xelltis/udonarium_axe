@@ -46,6 +46,7 @@ import {
   spaceAt,
   spaceOf,
   type Spot,
+  UNDERGROUND,
 } from '@axe/domain/rules5e/battle-ground';
 import {
   againstWhatLies,
@@ -61,6 +62,7 @@ import {
 } from '@axe/domain/rules5e/battle-rolls';
 import { calmDown, goCrazed } from '@axe/domain/rules5e/berserk';
 import { endAsDown } from '@axe/domain/rules5e/bonds';
+import { bindToServe } from '@axe/domain/rules5e/bound-to-serve';
 import { bracedBy } from '@axe/domain/rules5e/bracing';
 import { brokenWithCalled } from '@axe/domain/rules5e/broken-with-called';
 import { exposeBeside, igniteTies } from '@axe/domain/rules5e/burning-webs';
@@ -116,7 +118,7 @@ import type { Imprisonment } from '@axe/domain/rules5e/imprisoning';
 import { inspiring, throwFor } from '@axe/domain/rules5e/inspired-dice';
 import { SOUL_FEET } from '@axe/domain/rules5e/jar-bodies';
 import { healableTo } from '@axe/domain/rules5e/kept-wounds';
-import { countsAsOneOf } from '@axe/domain/rules5e/kin';
+import { countsAsOneOf, withSeeming } from '@axe/domain/rules5e/kin';
 import { isOutCold } from '@axe/domain/rules5e/knocked-out';
 import { OUT_COLD, sparesLife } from '@axe/domain/rules5e/knocking-out';
 import { type Lessened, shrugOff, wardAgainst } from '@axe/domain/rules5e/lessening';
@@ -310,7 +312,7 @@ export function howTaken(target: Fighter, type: DamageKind, magical: boolean, de
   if (thin === 'mundane' && isPlain) return NONE;
   const twice =
     vulnerable?.includes(type) === true ||
-    boons.some((boon) => boon.vulnerable) ||
+    boons.some((boon) => boon.vulnerable || boon.vulnerableTo?.includes(type)) ||
     isWeakToWeapon(target, type, magical, dealt);
   const half =
     !ignores &&
@@ -1490,6 +1492,11 @@ export function grant(
     beats.push({ is: 'boon', who: target.id, name: from.name, ...ailmentOf(boon), on: true });
   }
   if (boon.grows) beats.push(...growUp(battle, target));
+  if (boon.seems) target.creature = withSeeming(target.creature, target.effects);
+  if (boon.melded) {
+    target.within = UNDERGROUND;
+    beats.push(...letGoAll(battle));
+  }
   endDodging(battle, target);
   return beats;
 }
@@ -2009,6 +2016,7 @@ export function inflict(
   }
   if (effect.possesses) beats.push(...possess(battle, attacker, target, from));
   if (effect.jars) beats.push(...takeBody(battle, attacker, target));
+  if (effect.serves) beats.push(...bindToServe(battle, attacker, target, from));
   if (effect.captures) {
     capture(attacker, effect.captures, target);
     beats.push(...sendAway(target, from));

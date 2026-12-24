@@ -1,6 +1,7 @@
 import type { Afresh, Battle, Fighter } from '@axe/domain/rules5e/battle';
 import { type ChoiceKind, type ChoiceMade, type ClassPicks, openTo } from '@axe/domain/rules5e/class-choices';
 import { COUNTRIES, type Journey } from '@axe/domain/rules5e/journeys';
+import { withSeeming } from '@axe/domain/rules5e/kin';
 import { withLearnt } from '@axe/domain/rules5e/learnt';
 import { withPact } from '@axe/domain/rules5e/pact-arms';
 import { readyForGood, withReadied } from '@axe/domain/rules5e/readying';
@@ -179,14 +180,22 @@ export function pickOne(
 
 /**
  * A creature with what somebody has written into its book, and has ready in place of what it had, among what it casts,
- * with what it has been taught (see `withLearnt`), and with the weapon its pact gives it now (see `withPact`).
+ * with what it has been taught (see `withLearnt`), and with the weapon its pact gives it now (see `withPact`),
+ * taken for another kind by magic where that is on it (see `withSeeming`).
  */
 export function asChosen(
   creature: Creature,
-  { scribed, readied, learnt, pact }: Pick<Fighter, 'scribed' | 'readied' | 'learnt' | 'pact'>,
+  {
+    scribed,
+    readied,
+    learnt,
+    pact,
+    effects,
+  }: Partial<Pick<Fighter, 'scribed' | 'readied' | 'learnt' | 'pact' | 'effects'>>,
   spellOf: Battle['spellOf']
 ): Creature {
-  return withPact(withLearnt(withReadied(withScribed(creature, scribed, spellOf), readied), learnt), pact);
+  const taught = withLearnt(withReadied(withScribed(creature, scribed, spellOf), readied), learnt);
+  return withSeeming(withPact(taught, pact), effects);
 }
 
 /** What somebody has ready now where it had a spell by its calling before it changed any. */

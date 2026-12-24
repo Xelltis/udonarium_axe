@@ -216,7 +216,7 @@ import { movedAlong, shiftReachOf, whereShifted } from '@axe/domain/rules5e/stan
 import { broughtAlong, mayBring, mayStepBy } from '@axe/domain/rules5e/striding';
 import { isStruckThing, type StruckThing, thingIn } from '@axe/domain/rules5e/struck-things';
 import { crawlOut, feetOut, mayCrawlOut } from '@axe/domain/rules5e/swallowing';
-import { finishSaid, saidTo } from '@axe/domain/rules5e/talked-into';
+import { finishSaid, isDoneAsSaid } from '@axe/domain/rules5e/talked-into';
 import { type Asked, type Asking, askingOf, mayAsk } from '@axe/domain/rules5e/telling';
 import { toHand, waysToHand } from '@axe/domain/rules5e/thieving';
 import { mayRuleAt } from '@axe/domain/rules5e/tides';
@@ -653,7 +653,7 @@ export function handUsesOf(
       ? []
       : [{ ...freely(HAND_CRAWL, 'plain', 'Crawl Out'), isReady: mayCrawlOut(battle, fighter) }];
   const looks = mayLookAgain(fighter) ? [freely(HAND_LOOK, 'plain', LOOKS_AGAIN)] : [];
-  const does = saidTo(fighter) ? [freely(HAND_DONE, 'plain', DONE_AS_SAID)] : [];
+  const does = isDoneAsSaid(fighter) ? [freely(HAND_DONE, 'plain', DONE_AS_SAID)] : [];
   const lying = new Set(pickUpsOf(battle, fighter).map(({ name }) => name));
   const pickUps = [...lying].map((name) => freely(`${HAND_PICK}/${name}`, 'pickUp', name));
   const poise: HandUse = { ...freely(HAND_POISE, 'poise', READY), isFree: false, isReady: mayPoise(fighter) };
@@ -1389,7 +1389,7 @@ function askedBy(battle: Battle, fighter: Fighter, use: Use): Pick<HandUse, 'ask
     if (spell.kind === 'light') return { asks: spell.on === 'self' ? 'nothing' : area ? 'place' : 'anyone', most: 1 };
     if (['save', 'heal', 'sleep', 'zone'].includes(spell.kind) && area) return { asks: asksOfArea(area), most: 1 };
     if (spell.on === 'self' || spell.stays?.grants) return { asks: 'nothing', most: 1 };
-    if (spell.welcome) return { asks: 'anyone', most: size.targets };
+    if (spell.welcome || spell.fail?.serves || spell.fail?.gives?.strays) return { asks: 'anyone', most: size.targets };
     if (HELPING.includes(spell.kind)) return { asks: 'ally', most: size.targets };
     const shots = isBent(cast, 'twinned') ? 1 : Math.max(size.rays, size.darts);
     return { asks: 'foe', most: Math.max(size.targets, size.rays, size.darts), ...(shots > 1 ? { shots } : {}) };

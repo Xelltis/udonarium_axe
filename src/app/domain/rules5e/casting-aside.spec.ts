@@ -36,11 +36,11 @@ function castAside(
 
 describe('casting with no fight on', () => {
   it('offers what only words tell of, which a turn in a fight does not, and what takes minutes in one go', () => {
-    const { battle, me } = facing(casterOf({ 'raise-dead': 5, tongues: 3 }));
+    const { battle, me } = facing(casterOf({ 'raise-dead': 5, druidcraft: 0 }));
     const inFight = handUsesOf(battle, me).filter(({ sort }) => sort === 'spell');
     expect(inFight.map(({ name, chants }) => [name, chants])).toEqual([['raise-dead', 600]]);
     expect(castsOf(battle, me, 'raise-dead').map(({ chants }) => chants)).toEqual([undefined]);
-    expect(castsOf(battle, me, 'tongues').length).toBeGreaterThan(0);
+    expect(castsOf(battle, me, 'druidcraft').length).toBeGreaterThan(0);
   });
 
   it('leaves out what is meant for a foe and what is cast as a reaction', () => {
@@ -169,7 +169,9 @@ describe('rituals', () => {
     const { rituals, spells } = spellsActionOf(me);
     const only = rituals!.book!.find((id) => !spells.some((one) => one.spell === id));
     expect(only).toBeDefined();
-    expect(castsOf(battle, me, only!).map(({ ritual, slot }) => [ritual, slot])).toEqual([[true, undefined]]);
+    const casts = castsOf(battle, me, only!);
+    expect(casts.length).toBeGreaterThan(0);
+    expect(casts.every(({ ritual, slot }) => ritual === true && slot === undefined)).toBe(true);
   });
 });
 

@@ -167,13 +167,17 @@ export function cursedBy({ lifts, laidBy }: Curing, target: Fighter): string[] {
 }
 
 /**
- * Ends on somebody what something that cures ends (see `isCuredBy`), or but one thing of all that where it ends but one
+ * Ends on somebody what something that cures ends (see `isCuredBy`), all that did where that says what cures it, or but one thing of all that where it ends but one
  * (see {@link oneOfThose}), with everything else that did to it, as whoever does it picks, the hold of a cursed thing on
  * it among them, and with that its attunement to the thing (see `looseCurse`); and gives back what was taken
  * of its most hit points, and takes a level of exhaustion off it, where it does.
  */
 export function cure(battle: Battle, curing: Curing, target: Fighter, draw: Draw, by = target): Beat[] {
-  const cured = target.effects.filter((one) => isCuredBy(battle, curing, one) && !isGainOf(one, target, curing));
+  const named = target.effects.filter(({ boon }) => boon?.curedBy?.includes(curing.id));
+  const isNamed = ({ name, from }: EffectOn): boolean => named.some((one) => one.name === name && one.from === from);
+  const cured = target.effects.filter(
+    (one) => isNamed(one) || (isCuredBy(battle, curing, one) && !isGainOf(one, target, curing))
+  );
   const { over, thing } = curing.endsOne
     ? oneOfThose(battle, curing, { target, by }, cured)
     : { over: cured, thing: undefined };

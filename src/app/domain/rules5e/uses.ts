@@ -110,6 +110,7 @@ import { heldAloft } from '@axe/domain/rules5e/levitating';
 import { isInBrightLight } from '@axe/domain/rules5e/light-sources';
 import { endCasting, goOnCasting } from '@axe/domain/rules5e/long-casting';
 import { fetchThing } from '@axe/domain/rules5e/loose-things';
+import { callThing } from '@axe/domain/rules5e/made-by-magic';
 import { handRollOf, heldByHandOf } from '@axe/domain/rules5e/made-hands';
 import { spendOn } from '@axe/domain/rules5e/magic-devices';
 import { knowFromUse, pouchUsesOf, takeOutOfPouch } from '@axe/domain/rules5e/magic-items';
@@ -158,6 +159,7 @@ import { liftSphere, rollSphere, sphereDeeds } from '@axe/domain/rules5e/shuttin
 import { repairDeeds } from '@axe/domain/rules5e/simulacra';
 import { SNARE_STOPS } from '@axe/domain/rules5e/snare-rules';
 import { kegsInReach, lightingOf, lightKeg } from '@axe/domain/rules5e/snares';
+import { sayItCame } from '@axe/domain/rules5e/spells-kept';
 import { breakStaff } from '@axe/domain/rules5e/staff-breaking';
 import { stakesOf } from '@axe/domain/rules5e/staking';
 import { settleStanding } from '@axe/domain/rules5e/standing-settle';
@@ -167,6 +169,7 @@ import { mayStride } from '@axe/domain/rules5e/striding';
 import { isStruckThing, spotOf, type StruckThing, thingHolding, thingIn } from '@axe/domain/rules5e/struck-things';
 import { carryInside } from '@axe/domain/rules5e/swallowing';
 import { takeAlong } from '@axe/domain/rules5e/taking-along';
+import { goAgainst } from '@axe/domain/rules5e/talked-into';
 import { handle, isFastOfHand, isQuickly, toHand } from '@axe/domain/rules5e/thieving';
 import { mayRuleOn } from '@axe/domain/rules5e/tides';
 import { feelTouched } from '@axe/domain/rules5e/touching';
@@ -246,6 +249,9 @@ function isOffHandOf({ creature: { actions = [], bonus = [] } }: Fighter, name: 
 const WORKING: readonly CreatureAction['kind'][] = [
   'attack',
   'bonds',
+  'recalls',
+  'looses',
+  'strays',
   'steals',
   'crosses',
   'burrows',
@@ -1244,6 +1250,15 @@ function comeOfDeed(battle: Battle, fighter: Fighter, use: Use, aim: Aim, draw: 
       return handleLitThing(battle, fighter, action, aim.at);
     case 'berries':
       return handleBerries(battle, fighter, action, target);
+    case 'recalls':
+      return [
+        { is: 'use', who: fighter.id, name: action.name, as, targets: [] },
+        ...callThing(battle, fighter, action.of ?? ''),
+      ];
+    case 'looses':
+      return [{ is: 'use', who: fighter.id, name: action.name, as, targets: [] }, ...sayItCame(battle, fighter, draw)];
+    case 'strays':
+      return [{ is: 'use', who: fighter.id, name: action.name, as, targets: [] }, ...goAgainst(battle, fighter, draw)];
     case 'steals':
       return target ? pickPocket(battle, fighter, target, draw) : [];
     case 'bonds':

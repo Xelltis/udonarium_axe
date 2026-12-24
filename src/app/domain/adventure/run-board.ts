@@ -53,6 +53,7 @@ import {
 import { type BattleGround, FEET_A_CELL } from '@axe/domain/rules5e/battle-ground';
 import { beInShape } from '@axe/domain/rules5e/changing';
 import { asChosen } from '@axe/domain/rules5e/choosing-afresh';
+import { underSkyHeld } from '@axe/domain/rules5e/controlled-sky';
 import { oweNothing } from '@axe/domain/rules5e/fare';
 import type { ClothesOver } from '@axe/domain/rules5e/gear-armour';
 import type { Goods } from '@axe/domain/rules5e/gear-goods';
@@ -283,9 +284,10 @@ export function battleOf(
   const { now } = readRunTime(run.storyTime);
   const clime = climeOf(options, adventureZoneOf(run.zone), now);
   if (!supplies) fighters.forEach(oweNothing);
+  const sky = underSkyHeld(standing, ground, clime);
   const battle: Battle = {
     edition: asRulesEdition(run.edition),
-    ground: tidedBy(groundFilledBy(groundAfter(ground, snares), standing, rules.spellOf), standing, rules.spellOf),
+    ground: tidedBy(groundFilledBy(groundAfter(sky.ground, snares), standing, rules.spellOf), standing, rules.spellOf),
     fighters: fight ? fight.order.flatMap((mark) => byMark.get(mark) ?? []) : fighters,
     about: fight ? fighters.filter(({ id }) => !fight.order.includes(id)) : [],
     standing,
@@ -298,7 +300,7 @@ export function battleOf(
     goods: pouch.goods ?? goodsOfCast(cast, asRulesEdition(run.edition), rules),
     ...(supplies && larder ? { larder } : {}),
     ...(lights ? { lights: { ...lights, ...(supplies ? {} : { endless: true as const }) } } : {}),
-    ...(clime ? { clime } : {}),
+    ...(sky.clime ? { clime: sky.clime } : {}),
     ...(ice?.floor === run.floor ? { iceBears: { ...ice.bears } } : {}),
     toMidnight: Math.ceil((DAY_S - (now % DAY_S)) / ROUND_S),
     dropped: fight?.dropped ? [...fight.dropped] : [],
@@ -569,6 +571,7 @@ const KEPT_AS_IS = [
   'unworn',
   'stowed',
   'pact',
+  'conjured',
   'grip',
   'ready',
   'quiver',

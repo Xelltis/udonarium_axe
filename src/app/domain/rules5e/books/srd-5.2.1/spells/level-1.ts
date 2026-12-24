@@ -15,7 +15,13 @@ export const LEVEL_1: readonly Spell[] = [
     ritual: true,
     somatic: true,
     material: 'free',
-    kind: 'text',
+    kind: 'zone',
+    area: { shape: 'cube', size: 20 },
+    stays: { as: 'zone' },
+    ways: [
+      { id: 'mental', alarms: 'mental' },
+      { id: 'audible', alarms: 'audible' },
+    ],
     text: "You set an alarm against intrusion. Choose a door, a window, or an area within range that is no larger than a 20-foot Cube. Until the spell ends, an alarm alerts you whenever a creature touches or enters the warded area. When you cast the spell, you can designate creatures that won't set off the alarm. You also choose whether the alarm is audible or mental: Audible Alarm. The alarm produces the sound of a handbell for 10 seconds within 60 feet of the warded area. Mental Alarm. You are alerted by a mental ping if you are within 1 mile of the warded area. This ping awakens you if you're asleep.",
   },
   {
@@ -196,7 +202,9 @@ export const LEVEL_1: readonly Spell[] = [
     ritual: true,
     somatic: true,
     material: 'free',
-    kind: 'text',
+    kind: 'gives',
+    on: 'self',
+    gives: { tongues: 'heard' },
     text: "For the duration, you understand the literal meaning of any language that you hear or see signed. You also understand any written language that you see, but you must be touching the surface on which the words are written. It takes about 1 minute to read one page of text. This spell doesn't decode symbols or secret messages.",
   },
   {
@@ -779,7 +787,9 @@ export const LEVEL_1: readonly Spell[] = [
     somatic: true,
     wordless: true,
     material: 'costly',
-    kind: 'text',
+    kind: 'works',
+    works: { does: 'says' },
+    says: 'message',
     text: 'You write on parchment, paper, or another suitable material and imbue it with an illusion that lasts for the duration. To you and any creatures you designate when you cast the spell, the writing appears normal, seems to be written in your hand, and conveys whatever meaning you intended when you wrote the text. To all others, the writing appears as if it were written in an unknown or magical script that is unintelligible. Alternatively, the illusion can alter the meaning, handwriting, and language of the text, though the language must be one you know. If the spell is dispelled, the original script and the illusion both disappear. A creature that has Truesight can read the hidden message.',
   },
   {
@@ -1039,7 +1049,26 @@ export const LEVEL_1: readonly Spell[] = [
     classes: ['bard', 'druid', 'ranger', 'warlock'],
     ritual: true,
     somatic: true,
-    kind: 'text',
+    kind: 'gives',
+    on: 'self',
+    gives: { tongues: ['beast'] },
+    stays: { as: 'again' },
+    after: [
+      {
+        id: 'ask',
+        kind: 'works',
+        works: {
+          does: 'tells',
+          telling: {
+            what: 'answers',
+            most: 1,
+            of: ['foes', 'mighty', 'traps', 'treasureChest', 'stairs', 'water'],
+            words: true,
+            from: 'beast',
+          },
+        },
+      },
+    ],
     text: "For the duration, you can comprehend and verbally communicate with Beasts, and you can use any of the Influence action's skill options with them. Most Beasts have little to say about topics that don't pertain to survival or companionship, but at minimum, a Beast can give you information about nearby locations and monsters, including whatever it has perceived within the past day.",
   },
   {

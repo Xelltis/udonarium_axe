@@ -35,10 +35,14 @@ export function crossCircles(
     const { spell, cells } = forbidden;
     return { isOver: false, shut: new Set(cells), beats: [{ is: 'pent', who: fighter.id, spell, out: true }] };
   }
-  for (const { standing, holds } of circlesAgainst(battle, fighter.creature)) {
+  for (const { standing, holds, hallowed } of circlesAgainst(battle, fighter.creature)) {
     const [before, after] = [from, to].map((spot) => (spot ? cellsInCircle(battle, standing, spot) : 0));
     if (!isOverEdge(holds, before, after)) continue;
     const { spell, dc } = standing;
+    if (hallowed) {
+      beats.push({ is: 'pent', who: fighter.id, spell, out: true });
+      return { isOver: false, shut: new Set(standing.cells), beats };
+    }
     const save = rollSave(battle, fighter, 'cha', dc, { name: spell, by: standing.from, spell: true }, draw);
     beats.push(save.beat);
     if (save.made) continue;
@@ -54,7 +58,8 @@ export function crossCircles(
  * leaves out those of its own side.
  */
 export function drawCircle(battle: Battle, caster: Fighter, spell: Spell, left: StandingSpell): Beat[] {
-  const { of, holds }: Partial<CircleAsked> = spell.circle ?? { of: spell.forbids && spell.only };
+  const isForKinds = spell.forbids || spell.namesKinds;
+  const { of, holds }: Partial<CircleAsked> = spell.circle ?? { of: isForKinds && spell.only };
   if (!of) return [];
   const own = new Set(
     battle.fighters.filter(({ side }) => side === caster.side).flatMap(({ creature }) => kindsOfCreature(creature))
@@ -72,6 +77,14 @@ export function drawCircle(battle: Battle, caster: Fighter, spell: Spell, left: 
     picked.push(kind);
   }
   left.kinds = picked.length > 0 ? picked : of;
-  const how = spell.forbids ? { harms: true as const } : holds ? { holds } : {};
+  const how = isForKinds ? { harms: true as const } : holds ? { holds } : {};
   return [{ is: 'circles', who: caster.id, spell: spell.id, kinds: left.kinds, ...how }];
+}
+
+/** Has the caster of a spell that asks for one name a kind of damage as it is cast (see `Spell.namesHarm`). */
+export function nameHarm(battle: Battle, caster: Fighter, { id, namesHarm }: Spell, left: StandingSpell): void {
+  const { of = [] } = namesHarm ?? {};
+  const options = of.map((kind): AskOption => ({ id: kind, name: id, against: kind }));
+  const pick = decide(battle, caster, { is: 'harms', who: caster.id, name: id }, options, () => of[0]);
+  left.harm = of.find((kind) => kind === pick) ?? of[0];
 }

@@ -1,6 +1,7 @@
 import type { Battle, Fighter } from '@axe/domain/rules5e/battle';
 import { boonsOf, fighterOf, hasBoon, homeOf, isImprisoned, ownBoonsOf } from '@axe/domain/rules5e/battle';
 import type { BoonGiven, HitEffect, Spell, Veiled } from '@axe/domain/rules5e/rules-data';
+import { isInSanctum } from '@axe/domain/rules5e/sanctums';
 
 /**
  * Who would find something out about a creature, by id, and what it does so by: something of an English name, or, where
@@ -32,10 +33,11 @@ export function isVeiled(
   { by, name, divines }: Prying
 ): boolean {
   const veils = boonsOf(target).flatMap((boon) => boon.veils ?? []);
-  if (veils.length < 1) return false;
+  if (veils.length < 1 && !isInSanctum(battle, 'divining', target)) return false;
   const school = divines ? 'divination' : name === undefined ? undefined : battle.spellOf(name)?.school;
   const prier = by === undefined ? undefined : fighterOf(battle, by);
   const isLet = prier !== undefined && homeOf(prier) === homeOf(target);
+  if (school === 'divination' && isInSanctum(battle, 'divining', target)) return true;
   return veils
     .filter(({ unlet, spells }) => !(unlet && isLet) && (!spells || school !== undefined))
     .some((veil) => (veil.divination && school === 'divination') || veil.of?.some((one) => of.includes(one)));

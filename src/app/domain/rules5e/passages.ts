@@ -8,7 +8,7 @@ import {
   type StandingSpell,
   wallStandsOn,
 } from '@axe/domain/rules5e/battle';
-import { feetBetween, GROUND, groundIs, isOnStone } from '@axe/domain/rules5e/battle-ground';
+import { cellsOfArea, feetBetween, GROUND, groundIs, isOnStone } from '@axe/domain/rules5e/battle-ground';
 import { canSeeAt } from '@axe/domain/rules5e/conditions';
 import type { Spell } from '@axe/domain/rules5e/rules-data';
 import type { Draw } from '@axe/domain/rules5e/rules-dice';
@@ -73,7 +73,9 @@ export function passageAimedAt(
   if (spell.opensDown !== undefined) {
     const isIn = isFloor(battle, at) && feetBetween(grid, caster, spot) <= (spell.range ?? 0);
     if (!isIn || !canSeeAt(battle, caster, spot)) return undefined;
-    return { passage: { mouth: at, cells: [at], was: [0], walls: [], down: spell.opensDown } };
+    const wide = spell.area ? cellsOfArea(battle.ground, spell.area, spot, at) : [at];
+    const cells = wide.filter((cell) => cell === at || isFloor(battle, cell));
+    return { passage: { mouth: at, cells, was: cells.map(() => 0), walls: [], down: spell.opensDown } };
   }
   if (layered) {
     const [layer] = layersLeft(battle, layered);
@@ -100,8 +102,8 @@ function isFloor(battle: Battle, at: number): boolean {
 /** The hole in the floor a way a spell opened down through it is, for as long as that stands; nothing for any other. */
 export function openingOf({ passage }: StandingSpell): Snare | undefined {
   if (!passage?.down) return undefined;
-  const { mouth, down } = passage;
-  return { id: `opening-${mouth}`, kind: 'opening', cells: [mouth], tier: 0, deep: down, known: true, sprung: 1 };
+  const { mouth, cells, down } = passage;
+  return { id: `opening-${mouth}`, kind: 'opening', cells: [...cells], tier: 0, deep: down, known: true, sprung: 1 };
 }
 
 /** Leaves a way a spell opened standing, open through the ground and the walls it goes through. */

@@ -46,9 +46,10 @@ export function doubleOf({ standing }: Battle, caster: string): StandingSpell | 
 
 /** Has the double a spell makes appear in the space of its caster, who perceives by it as the spell has it. */
 export function raiseDouble(battle: Battle, caster: Fighter, spell: Spell, left: StandingSpell): void {
-  const { at, span } = caster;
+  const { span } = caster;
+  const at = spell.kind === 'zone' ? (left.centre ?? caster.at) : caster.at;
   left.centre = at;
-  left.cells = footprintOf(battle.ground.grid, caster);
+  left.cells = footprintOf(battle.ground.grid, { at, span });
   left.double = { span, senses: false };
   if (spell.double === 'both') lookBy(caster, left);
 }

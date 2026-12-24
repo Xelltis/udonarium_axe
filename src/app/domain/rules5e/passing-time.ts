@@ -7,6 +7,7 @@ import { type Bearing, bearPlace } from '@axe/domain/rules5e/exposure';
 import { askSaves, hurt, saveFarOff } from '@axe/domain/rules5e/harm';
 import { isInWater } from '@axe/domain/rules5e/immersion';
 import { burnHeld } from '@axe/domain/rules5e/lamp-stock';
+import { fadeConjured } from '@axe/domain/rules5e/made-by-magic';
 import { strainPact } from '@axe/domain/rules5e/pact-bond';
 import { ROUNDS_A_DAY, ROUNDS_A_MINUTE } from '@axe/domain/rules5e/rounds';
 import { type Draw, rollDice } from '@axe/domain/rules5e/rules-dice';
@@ -26,7 +27,7 @@ type Parched = EffectOn & Required<Pick<EffectOn, 'parches'>>;
  * a day is so no more once that is over (see `bideInured`); and one that becomes something else, or withers, as it stays
  * about does that in its time (see `sproutOver`); the light it holds burns down (see `burnHeld`); the weapon it has by
  * a pact is gone once that is too far from it for long (see `strainPact`); what it feels for that has come near is told
- * of (see `feelMore`); and it bears what is
+ * of (see `feelMore`); what it conjured up is gone again (see `fadeConjured`); and it bears what is
  * hard on it where it is (see `bearPlace`). With no fight on, one that cannot breathe where it is goes without air
  * as well, and one near a sick one may catch that, as they do in a fight turn by turn. What it is like where
  * they are on the board is nothing to those who are away from it (see `Away`).
@@ -50,6 +51,7 @@ export function letTimePass(
     ...burnHeld(battle, fighter, rounds, isFighting),
     ...strainPact(battle, fighter, rounds),
     ...feelMore(battle, fighter),
+    ...fadeConjured(battle, fighter, rounds),
     ...bearPlace(battle, fighter, rounds, draw, { isFighting, isResting, away }),
     ...(isFighting || away ? [] : stifleMeanwhile(battle, fighter, rounds, draw)),
     ...(isFighting ? [] : catchNear(battle, fighter, draw)),

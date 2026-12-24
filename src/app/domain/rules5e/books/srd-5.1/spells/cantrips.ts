@@ -170,7 +170,8 @@ export const CANTRIPS: readonly Spell[] = [
     seconds: 60,
     somatic: true,
     material: 'free',
-    kind: 'text',
+    kind: 'works',
+    works: { does: 'mends' },
     text: "This spell repairs a single break or tear in an object you touch, such as a broken chain link, two halves of a broken key, a torn cloak, or a leaking wineskin. As long as the break or tear is no larger than 1 foot in any dimension, you mend it, leaving no trace of the former damage. This spell can physically repair a magic item or construct, but the spell can't restore magic to such an object.",
   },
   {
@@ -184,7 +185,9 @@ export const CANTRIPS: readonly Spell[] = [
     classes: ['bard', 'sorcerer', 'wizard'],
     somatic: true,
     material: 'free',
-    kind: 'text',
+    kind: 'works',
+    works: { does: 'says' },
+    says: 'message',
     text: "You point your finger toward a creature within range and whisper a message. The target (and only the target) hears the message and can reply in a whisper that only you can hear. You can cast this spell through solid objects if you are familiar with the target and know it is beyond the barrier. Magical silence, 1 foot of stone, 1 inch of common metal, a thin sheet of lead, or 3 feet of wood blocks the spell. The spell doesn't have to follow a straight line and can travel freely around corners or through openings.",
   },
   {

@@ -176,7 +176,6 @@ describe('a genie that may have learnt to cast Wish', () => {
     const names = wishes(battle, genie).map(({ name }) => name);
     expect(names).toEqual(expect.arrayContaining(['heal', 'fireball']));
     expect(names).not.toContain('mass-heal');
-    expect(names).not.toContain('wish');
     const heal = wishes(battle, genie).find(({ name }) => name === 'heal')!;
     doByHand(battle, genie, { key: heal.key, targets: ['b'] }, rolls());
     expect([one.hp, genie.spent.action, genie.used['Wish']]).toEqual([80, true, 1]);

@@ -198,7 +198,8 @@ export const CANTRIPS: readonly Spell[] = [
     seconds: 60,
     somatic: true,
     material: 'free',
-    kind: 'text',
+    kind: 'works',
+    works: { does: 'mends' },
     text: "This spell repairs a single break or tear in an object you touch, such as a broken chain link, two halves of a broken key, a torn cloak, or a leaking wineskin. As long as the break or tear is no larger than 1 foot in any dimension, you mend it, leaving no trace of the former damage. This spell can physically repair a magic item, but it can't restore magic to such an object.",
   },
   {
@@ -213,7 +214,9 @@ export const CANTRIPS: readonly Spell[] = [
     somatic: true,
     wordless: true,
     material: 'free',
-    kind: 'text',
+    kind: 'works',
+    works: { does: 'says' },
+    says: 'message',
     text: 'You point toward a creature within range and whisper a message. The target (and only the target) hears the message and can reply in a whisper that only you can hear. You can cast this spell through solid objects if you are familiar with the target and know it is beyond the barrier. Magical silence; 1 foot of stone, metal, or wood; or a thin sheet of lead blocks the spell.',
   },
   {
@@ -466,6 +469,10 @@ export const CANTRIPS: readonly Spell[] = [
     lasts: 10,
     classes: ['cleric'],
     kind: 'text',
+    ways: [
+      { id: 'booming-voice', kind: 'gives', on: 'self', lasts: 10, gives: { checksWellAt: ['intimidation'] } },
+      { id: 'small-wonder' },
+    ],
     text: 'You manifest a minor wonder within range. You create one of the effects below within range. If you cast this spell multiple times, you can have up to three of its 1-minute effects active at a time. Altered Eyes. You alter the appearance of your eyes for 1 minute. Booming Voice. Your voice booms up to three times as loud as normal for 1 minute. For the duration, you have Advantage on Charisma (Intimidation) checks. Fire Play. You cause flames to flicker, brighten, dim, or change color for 1 minute. Invisible Hand. You instantaneously cause an unlocked door or window to fly open or slam shut. Phantom Sound. You create an instantaneous sound that originates from a point of your choice within range, such as a rumble of thunder, the cry of a raven, or ominous whispers. Tremors. You cause harmless tremors in the ground for 1 minute.',
   },
   {

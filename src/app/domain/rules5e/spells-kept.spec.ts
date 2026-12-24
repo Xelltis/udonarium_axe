@@ -1,4 +1,4 @@
-import { type Battle, type Beat, type Fighter, freshTurn, KEPT_WHEN, type KeptWhen } from '@axe/domain/rules5e/battle';
+import { type Battle, type Beat, type Fighter, freshTurn, KEPT_WHEN } from '@axe/domain/rules5e/battle';
 import { feetBetween, GROUND } from '@axe/domain/rules5e/battle-ground';
 import { wearBetweenFights } from '@axe/domain/rules5e/between-fights';
 import { asideUsesOf, doAside, secondsAside } from '@axe/domain/rules5e/casting-aside';
@@ -12,6 +12,10 @@ import { enterStanding } from '@axe/domain/rules5e/standing-spells';
 import { tendingOf } from '@axe/domain/rules5e/tending-aside';
 import { perform, usesOf } from '@axe/domain/rules5e/uses';
 import { battleOf, casterOf, dealtTo, dummy, fighterIn, rolls } from '@axe/testing/rules5e-fights';
+
+/** What comes to pass by itself, for a spell kept to be let go of, and is told of by nobody. */
+const SEEN_WHEN = KEPT_WHEN.filter((when) => when !== 'said');
+type SeenWhen = (typeof SEEN_WHEN)[number];
 
 const at = (col: number, row: number): number => row * 20 + col;
 
@@ -45,7 +49,7 @@ function keep(
   me: Fighter,
   by: string,
   what: string,
-  more: { when?: KeptWhen; at?: number } = {}
+  more: { when?: SeenWhen; at?: number } = {}
 ): Beat[] {
   const { key } = asideUsesOf(battle, me).find(
     ({ name, way, isReady }) => name === by && isReady && way?.startsWith(`keep-${what}`)
@@ -63,10 +67,10 @@ const comesOff = (beats: readonly Beat[]): string[] =>
 const under = (one: Fighter): string[] => one.effects.map(({ name }) => name);
 
 /** Has something come to pass with one, and gives back what comes of a spell kept for it. */
-function happens(battle: Battle, me: Fighter, foe: Fighter, what: KeptWhen): Beat[] {
+function happens(battle: Battle, me: Fighter, foe: Fighter, what: SeenWhen): Beat[] {
   const strikes = (amount: number): Beat[] =>
     hurt(battle, me, [{ type: 'fire', amount }], { name: 'Torch', by: foe.id }, rolls());
-  const did: Record<KeptWhen, () => Beat[]> = {
+  const did: Record<SeenWhen, () => Beat[]> = {
     hurt: () => strikes(5),
     bloodied: () => strikes(me.hp - me.maxHp / 2),
     down: () => strikes(me.hp),
@@ -141,10 +145,10 @@ describe('a spell kept on its caster for later', () => {
     expect(keptIn(battle, me, 'contingency')).toEqual(['stoneskin']);
   });
 
-  it.each(KEPT_WHEN)(
+  it.each(SEEN_WHEN)(
     'takes effect on its caster alone once what they said comes to pass, and only then: %s',
     (when) => {
-      for (const other of KEPT_WHEN) {
+      for (const other of SEEN_WHEN) {
         const { battle, me, pal, foe } = camp(HAND);
         keep(battle, me, 'contingency', 'fire-shield', { when });
         const beats = happens(battle, me, foe, other);

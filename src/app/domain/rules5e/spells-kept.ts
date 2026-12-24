@@ -151,13 +151,18 @@ export function keptAs(caster: Fighter, { spell, known, level, way, dc, bonus, p
 export function keepOnItself(battle: Battle, caster: Fighter, cast: SpellCast, turns: number, asked?: Asked): Beat[] {
   const { spell, keeps, level } = cast;
   if (!keeps) return [];
-  const when = KEPT_WHEN.find((one) => asked?.of.includes(one)) ?? 'hurt';
+  const words = asked?.words[0]?.trim();
+  const when = words ? 'said' : (KEPT_WHEN.find((one) => asked?.of.includes(one)) ?? 'hurt');
   const over = dropEffects(caster, ({ keeps: held }) => held !== undefined);
   const kept = { ...keptAs(caster, keeps), when };
   caster.effects.push({ name: spell.id, from: caster.id, magic: true, level, turns, fresh: true, keeps: kept });
+  if (words) caster.effects.at(-1)!.words = words;
   return [
     ...over,
     { is: 'works', who: caster.id, name: spell.id, wrought: { is: 'keeps', spell: keeps.spell.id, when } },
+    ...(words
+      ? [{ is: 'works' as const, who: caster.id, name: spell.id, wrought: { is: 'says' as const, words } }]
+      : []),
   ];
 }
 
@@ -173,7 +178,14 @@ export function heedKept(battle: Battle, beats: readonly Beat[], draw: Draw): Be
   });
 }
 
+/** Has the spell kept on somebody take effect on them now that they say what it waited for has come to pass. */
+export function sayItCame(battle: Battle, one: Fighter, draw: Draw): Beat[] {
+  const on = one.effects.find(({ keeps }) => keeps?.when === 'said');
+  return on?.keeps ? comeOff(battle, one, on, on.keeps, draw) : [];
+}
+
 function isDue(battle: Battle, one: Fighter, when: KeptWhen, beats: readonly Beat[]): boolean {
+  if (when === 'said') return false;
   if (when === 'bound') return HELD_FAST.some((condition) => hasCondition(one, condition));
   if (when !== 'near') return hasCome(when, one, beats);
   return foesOf(battle, one).some((foe) => feetBetween(battle.ground.grid, one, foe) <= NEAR_FEET);

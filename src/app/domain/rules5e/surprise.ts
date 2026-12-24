@@ -1,3 +1,4 @@
+import { warnedBy } from '@axe/domain/rules5e/alarms';
 import { decide } from '@axe/domain/rules5e/asking';
 import type { Battle, Beat, Fighter } from '@axe/domain/rules5e/battle';
 import { boonsOf, fighterOf, traitBoonsOf } from '@axe/domain/rules5e/battle';
@@ -10,13 +11,14 @@ import { perform, usesOf } from '@axe/domain/rules5e/uses';
 /**
  * Those of a side taken by surprise as some come at them: whoever has noticed none of those, all of them hiding or
  * passing for nothing or for things (see `findsOut`), or lies unconscious, as the sleeping do, unaware of anything;
- * nobody where what a spell of theirs left barks at any of those.
+ * nobody where what a spell of theirs left barks at any of those, nor whom an alarm of theirs has told (see `warnedBy`).
  */
 export function takenBySurprise(battle: Battle, side: readonly Fighter[], comers: readonly Fighter[]): Fighter[] {
   if (comers.length < 1 || comers.some((comer) => isBarkedAt(battle, comer))) return [];
+  const warned = warnedBy(battle, side, comers);
   const isUnaware = (one: Fighter): boolean =>
     hasCondition(one, 'unconscious') || comers.every((comer) => !findsOut(battle, one, comer));
-  return side.filter((one) => mayBeSurprised(one) && isUnaware(one));
+  return side.filter((one) => !warned.includes(one) && mayBeSurprised(one) && isUnaware(one));
 }
 
 /** Whether what a spell of the other side's left barks at a creature: at any that is near it but a tiny one. */

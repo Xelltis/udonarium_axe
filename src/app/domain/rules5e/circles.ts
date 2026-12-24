@@ -9,13 +9,17 @@ import { openCells } from '@axe/domain/rules5e/wards';
 export interface CircleLeft {
   readonly standing: StandingSpell;
   readonly holds: boolean;
+  /** Whether none of them comes into it by any way (see `CircleAsked.hallowed`). */
+  readonly hallowed: boolean;
 }
 
 /** The circles left that are drawn against a kind of creature (see `Spell.circle`). */
 export function circlesAgainst(battle: Battle, one: OfKind): CircleLeft[] {
   return battle.standing.flatMap((standing) => {
     const circle = spellLeft(battle.spellOf, standing)?.circle;
-    return circle && countsAsOneOf(one, circle.of) ? [{ standing, holds: circle.holds === true }] : [];
+    return circle && countsAsOneOf(one, circle.of)
+      ? [{ standing, holds: circle.holds === true, hallowed: circle.hallowed === true }]
+      : [];
   });
 }
 
@@ -35,10 +39,12 @@ export function cellsInCircle(battle: Battle, standing: StandingSpell, spot: Foo
 /**
  * Whether a circle left keeps somebody from the attacks of another and from being charmed, frightened and possessed by
  * it: one drawn against the kind of the other with that somebody in it, or with the other held in it and them out of it.
+ * Hallowed ground makes it no harder to strike at those on it (`isStruck`).
  */
-export function isCircledFrom(battle: Battle, target: Fighter, by: Fighter | undefined): boolean {
+export function isCircledFrom(battle: Battle, target: Fighter, by: Fighter | undefined, isStruck = false): boolean {
   if (!by || battle.standing.length < 1) return false;
-  return circlesAgainst(battle, by.creature).some(({ standing, holds }) => {
+  return circlesAgainst(battle, by.creature).some(({ standing, holds, hallowed }) => {
+    if (isStruck && hallowed) return false;
     const isIn = cellsInCircle(battle, standing, target) > 0;
     return holds ? !isIn && cellsInCircle(battle, standing, by) > 0 : isIn;
   });

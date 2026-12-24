@@ -538,7 +538,7 @@ export function modeOfBlow(
   const isWarded = ({ wardedFrom = [], foils = [], baneOf = [] }: BoonGiven): boolean =>
     countsAsOneOf(attacker.creature, [...wardedFrom, ...foils]) || isAmong(attacker.creature, baneOf);
   if (wards.some(isWarded)) worse++;
-  if (isCircledFrom(battle, target, attacker)) worse++;
+  if (isCircledFrom(battle, target, attacker, true)) worse++;
   if (more.action?.spell && traitOf(target, 'spellWard')) worse++;
   if (isDisplaced(battle, target)) worse++;
   if (impededBy(battle, attacker, target, more.action, range) === 'worse') worse++;

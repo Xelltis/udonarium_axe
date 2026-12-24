@@ -8,6 +8,7 @@ import {
   groundIs,
   NEIGHBOURS,
 } from '@axe/domain/rules5e/battle-ground';
+import { sanctumBetween } from '@axe/domain/rules5e/sanctums';
 import { alsoAs } from '@axe/domain/rules5e/shared-senses';
 import { openCells } from '@axe/domain/rules5e/wards';
 import { cellIndexOf } from '@axe/domain/tabletop/fog/cell-grid';
@@ -38,7 +39,7 @@ export function hears(battle: Battle, fighter: Fighter, other: Footing): boolean
 
 /** Whether a creature hears another by its own ears (see {@link hears}). */
 function hearsItself(battle: Battle, fighter: Fighter, other: Footing): boolean {
-  if (hasCondition(fighter, 'deafened')) return false;
+  if (hasCondition(fighter, 'deafened') || sanctumBetween(battle, 'sound', fighter, other)) return false;
   const hush = hushedCells(battle);
   if (hush.size === 0) return true;
   const { ground } = battle;

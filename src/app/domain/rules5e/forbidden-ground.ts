@@ -2,6 +2,7 @@ import { type Battle, type Fighter, settleBack, type StandingSpell } from '@axe/
 import { cellsOfArea, type Footing } from '@axe/domain/rules5e/battle-ground';
 import { cellsInCircle } from '@axe/domain/rules5e/circles';
 import type { Spell } from '@axe/domain/rules5e/rules-data';
+import { sanctumBetween } from '@axe/domain/rules5e/sanctums';
 
 /** The grounds left that nobody comes into by magic (see `Spell.forbids`). */
 function forbiddenGrounds({ standing, spellOf }: Battle): StandingSpell[] {
@@ -11,10 +12,11 @@ function forbiddenGrounds({ standing, spellOf }: Battle): StandingSpell[] {
 /**
  * The ground left that keeps somebody from going by magic from one space to another, or from another plane where the
  * first is none, for the other being on it and the first not; nothing where none does. Going off to another plane is
- * free to all.
+ * free to all, but from a place that lets nobody over its edge by magic either way (see `Spell.sanctum`).
  */
 export function groundShutTo(battle: Battle, from: Footing | null, to: Footing | null): StandingSpell | undefined {
-  if (!to) return undefined;
+  const sanctum = sanctumBetween(battle, 'going', from, to);
+  if (sanctum || !to) return sanctum;
   return forbiddenGrounds(battle).find(
     (one) => cellsInCircle(battle, one, to) > 0 && (from === null || cellsInCircle(battle, one, from) < 1)
   );

@@ -17,6 +17,7 @@ import {
   spotsOf,
 } from '@axe/domain/rules5e/floor-facts';
 import { type Identified, identify } from '@axe/domain/rules5e/identifying';
+import { hasInformant, type Informant } from '@axe/domain/rules5e/informants';
 import type { Thought } from '@axe/domain/rules5e/reading-minds';
 import type { DamageKind, Spell } from '@axe/domain/rules5e/rules-data';
 import { type Draw, rollDie } from '@axe/domain/rules5e/rules-dice';
@@ -63,7 +64,7 @@ export interface Asking {
    * What is said with it, where it is not a question: what another is to do, or what is to end the spell, in words, or
    * what sets off a glyph, or what a spell kept in another waits for.
    */
-  readonly says?: 'deed' | 'ending' | 'trigger' | 'when';
+  readonly says?: 'deed' | 'ending' | 'trigger' | 'when' | 'message' | 'memory' | 'image' | 'place' | 'wish';
   /** Whether it is cast with nothing said as well. */
   readonly mayOmit?: true;
 }
@@ -89,16 +90,23 @@ export type Telling = { readonly again?: 'random' | 'silent' } & (
       readonly exact?: true;
       readonly within?: number;
     }
-  | ({ readonly what: 'answers'; readonly yesOrNo?: true; readonly ofLand?: true } & Asking)
+  | ({
+      readonly what: 'answers';
+      readonly yesOrNo?: true;
+      readonly ofLand?: true;
+      readonly from?: Informant;
+    } & Asking)
 );
 
 /** What the caster of a spell may ask it, or nothing where it answers no questions of theirs. */
-export function askingOf({ works, fail, endsWhen }: Spell): Asking | undefined {
+export function askingOf({ works, fail, endsWhen, says }: Spell): Asking | undefined {
+  if (says) return { of: [], most: 1, words: true, says, mayOmit: true };
   if (fail?.gives?.worded) return { of: [], most: 1, words: true, says: 'deed' };
   if (endsWhen)
     return { of: [], most: 1, words: true, says: 'ending', ...(endsWhen === 'may' ? { mayOmit: true } : {}) };
   if (works?.does === 'inscribes') return { of: TRIGGERS, most: 1, says: 'trigger', mayOmit: true };
-  if (works?.does === 'keeps') return { of: KEPT_WHEN, most: 1, says: 'when', mayOmit: true };
+  if (works?.does === 'keeps')
+    return { of: KEPT_WHEN.filter((one) => one !== 'said'), most: 1, words: true, says: 'when', mayOmit: true };
   if (works?.does !== 'tells' || works.telling.what !== 'answers') return undefined;
   const { of, most, words } = works.telling;
   return { of, most, ...(words ? { words } : {}) };
@@ -149,7 +157,7 @@ export type Learnt =
       readonly proof: readonly DamageKind[];
     }
   /** Nothing at all: no legend is about, no answer comes, or the land is not nature's own. */
-  | { readonly is: 'nothing'; readonly why: 'legend' | 'silence' | 'built' };
+  | { readonly is: 'nothing'; readonly why: 'legend' | 'silence' | 'built' | 'informant' };
 
 /** How near a place whatever turns going there to good or ill is, in feet. */
 const OMEN_FEET = 30;
@@ -202,9 +210,10 @@ export function tellOf(
 function answersTo(
   battle: Battle,
   caster: Fighter,
-  { yesOrNo, ofLand }: Extract<Telling, { what: 'answers' }>,
+  { yesOrNo, ofLand, from }: Extract<Telling, { what: 'answers' }>,
   { of, words }: Asked
 ): Learnt[] {
+  if (from && !hasInformant(battle, caster, from)) return [{ is: 'nothing', why: 'informant' }];
   if (ofLand && !battle.floor?.natural) return [{ is: 'nothing', why: 'built' }];
   const within = ofLand ? LAND_FEET : undefined;
   const answers = of.flatMap((one): Learnt[] => {

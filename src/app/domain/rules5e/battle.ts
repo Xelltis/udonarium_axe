@@ -16,6 +16,7 @@ import type { Bent } from '@axe/domain/rules5e/bending';
 import type { Aim, SpellCast, Use } from '@axe/domain/rules5e/blows';
 import type { Clime } from '@axe/domain/rules5e/climate';
 import type { CompassWay } from '@axe/domain/rules5e/compelled';
+import type { SkyStages } from '@axe/domain/rules5e/controlled-sky';
 import type { CreatureType } from '@axe/domain/rules5e/creature-types';
 import type { Carcass } from '@axe/domain/rules5e/drawing-venom';
 import type { Drawn, DrawnDoes } from '@axe/domain/rules5e/drawn-through';
@@ -127,6 +128,8 @@ export interface EffectOn {
   from: string;
   condition?: ConditionName;
   boon?: BoonGiven;
+  /** Whether it is but that somebody dead has spoken, and does so no more while it lasts (see `corpseToAsk`). */
+  silent?: true;
   /** The kinds of creature it has the one it is on feel for, and those there were any of when last told (see `feelMore`). */
   feels?: { readonly for: readonly CreatureType[]; readonly found: readonly CreatureType[] };
   /** The spell it keeps for the one it is on, to take effect on them once what that waits for comes to pass. */
@@ -786,9 +789,10 @@ export interface SpellStored {
 
 /**
  * What a spell cast on its caster to keep another for them waits for to come to pass with them: as a guardian does, or
- * being held fast by something, or a foe coming up to them (see `keepOnItself`).
+ * being held fast by something, or a foe coming up to them; or whatever they said in words, which they tell has come (see
+ * `keepOnItself`).
  */
-export const KEPT_WHEN = [...STORED_WHEN, 'bound', 'near'] as const;
+export const KEPT_WHEN = [...STORED_WHEN, 'bound', 'near', 'said'] as const;
 export type KeptWhen = (typeof KEPT_WHEN)[number];
 
 /** A spell cast into another, that takes effect once what that waits for comes to pass. */
@@ -955,6 +959,8 @@ export interface Fighter extends Footing {
   unclad?: number;
   /** What of it alone that is, where the rest is on it: nothing told, all of it (see `flit`). */
   unworn?: readonly WornApart[];
+  /** The goods it has conjured up, each with how many rounds they stay (see `fadeConjured`). */
+  conjured?: readonly { readonly goods: string; readonly left: number }[];
   /** What the weapon it has by a pact is now, where that is not the usual one (see `withPact`). */
   pact?: PactArm;
   /** Whether it has put a weapon away to have a hand free (see `freeAHand`). */
@@ -1146,6 +1152,10 @@ export interface StandingSpell {
   within?: string;
   /** The cell its middle stands on, for an area that moves. */
   centre?: number;
+  /** The kind of damage its caster named as it was cast, for one that asks for one (see `Spell.namesHarm`). */
+  harm?: DamageKind;
+  /** The stages it holds the weather at, for a spell that takes hold of that (see `underSkyHeld`). */
+  sky?: SkyStages;
   /** What its caster sees by from its `centre`, for an eye (see `Spell.eye`): darkvision so many feet out, or none. */
   eye?: { dark?: number };
   /**
@@ -2416,10 +2426,13 @@ export function groundFilledBy(
   const shells = shellsOf(standing, spellOf);
   const raised = raisedOf(ground, standing, spellOf);
   const bolted = standing.flatMap(({ bolts, cells = [] }) => (bolts ? cells : []));
-  if ([marks.size, ways.length, shells.length, raised.length, bolted.length].every((many) => many < 1)) return ground;
+  const smooth = standing.flatMap((one) => (spellLeft(spellOf, one)?.smooths ? (one.cells ?? []) : []));
+  const all = [marks.size, ways.length, shells.length, raised.length, bolted.length, smooth.length];
+  if (all.every((many) => many < 1)) return ground;
   const cells = ground.cells.slice();
   for (const [cell, bits] of marks) cells[cell] = (cells[cell] | bits) & ~(bits & GROUND.lidded ? GROUND.gap : 0);
   for (const way of ways) way.cells.forEach((cell, nth) => (cells[cell] &= ~way.was[nth]));
+  for (const cell of smooth) cells[cell] &= ~GROUND.rough;
   return {
     ...ground,
     cells,
@@ -2636,6 +2649,14 @@ function marksOf(
   return marks;
 }
 
+/** A spell whose caster has named the kind of damage it has those in its area take half of, or twice as much. */
+function withHarmNamed(spell: Spell, harm: DamageKind): Spell {
+  const { namesHarm, gives, stays } = spell;
+  if (namesHarm?.how === 'half') return { ...spell, gives: { ...gives, resists: [harm] } };
+  const fail = { ...stays?.fail, gives: { ...stays?.fail?.gives, vulnerableTo: [harm] } };
+  return stays ? { ...spell, stays: { ...stays, fail } } : spell;
+}
+
 /**
  * The spell a spell left is of, as it stands now: the way of it that was cast, where it has several, drawn against the
  * kinds of creature its caster picked, where that is asked, and without what its area becomes only from a later
@@ -2652,7 +2673,8 @@ export function spellLeft(
     stormy,
     water,
     spread,
-  }: Pick<StandingSpell, 'spell' | 'way' | 'stage' | 'turned' | 'kinds' | 'stormy' | 'water' | 'spread'>
+    harm,
+  }: Pick<StandingSpell, 'spell' | 'way' | 'stage' | 'turned' | 'kinds' | 'stormy' | 'water' | 'spread' | 'harm'>
 ): Spell | undefined {
   const asCast = spellOf(spell);
   const found =
@@ -2660,7 +2682,8 @@ export function spellLeft(
   const known = found && ruledSpell(spellInWay(found, way), water);
   const cast = known && stormy ? inStorm(known) : known;
   const drawn = cast?.circle && kinds ? { ...cast, circle: { ...cast.circle, of: kinds } } : cast;
-  const written = drawn?.forbids && kinds ? { ...drawn, only: kinds } : drawn;
+  const named = (drawn?.forbids || drawn?.namesKinds) && kinds ? { ...drawn, only: kinds } : drawn;
+  const written = named?.namesHarm && harm ? withHarmNamed(named, harm) : named;
   const left = written && turned ? turnKind(written, turned) : written;
   const settles = left?.stages?.find((one) => one.settles)?.turn;
   if (!left || settles === undefined || stage >= settles) return left;

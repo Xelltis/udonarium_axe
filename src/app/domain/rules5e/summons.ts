@@ -1,6 +1,6 @@
 import { animate } from '@axe/domain/rules5e/animating';
 import type { Battle, Beat, CalledUp, Coming, EffectOn, Fighter } from '@axe/domain/rules5e/battle';
-import { fighterFrom, othersAbout } from '@axe/domain/rules5e/battle';
+import { fighterFrom, homeOf, othersAbout } from '@axe/domain/rules5e/battle';
 import { type Footing, footprintOf, hasLine, hasRoom } from '@axe/domain/rules5e/battle-ground';
 import type { SpellCast } from '@axe/domain/rules5e/blows';
 import { calledStill, riseOut, type Rising, risingAt } from '@axe/domain/rules5e/called-out-of';
@@ -337,6 +337,9 @@ export function callUp(
   const called = investedBy(battle, caster, spell, calledBy(battle, caster, cast, draw));
   const asked = spell.summon;
   if (!asked || called.length === 0) return [];
+  if (asked.paid !== undefined && !payThem(battle, caster, asked.paid)) {
+    return [{ is: 'works', who: caster.id, name: spell.id, wrought: { is: 'unpaid', gold: asked.paid } }];
+  }
   if (asked.objects) return animate(battle, caster, cast, points, draw);
   if (asked.alone) return comeInPlace(battle, caster, spell, called, points[0], draw);
   const each = called.map((_, nth) => points[nth % points.length]);
@@ -348,6 +351,14 @@ export function callUp(
   caster.coming = [...(caster.coming ?? []), { spell: spell.id, called: one, count, left: rounds }];
   const { id, name } = creature;
   return [{ is: 'coming', who: caster.id, spell: spell.id, creature: id, name, count, rounds }];
+}
+
+/** Pays those a caster has asked for help what they want for it out of the purse, and answers whether there was enough. */
+function payThem(battle: Battle, caster: Fighter, gold: number): boolean {
+  if (battle.purse === undefined || homeOf(caster) !== 'party') return true;
+  if (battle.purse < gold) return false;
+  battle.purse -= gold;
+  return true;
 }
 
 /** Those called up as their caller chooses to have them go about, where it invests them with some of its might. */

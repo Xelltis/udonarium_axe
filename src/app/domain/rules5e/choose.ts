@@ -2607,6 +2607,7 @@ function bestCast(battle: Battle, fighter: Fighter, cast: SpellCast, temper: Tem
   const thrifty = (looked: Looked): Looked => ({ ...looked, worth: looked.worth * sure - thrift });
   const curing = curingOf(spell, cast.level);
   const worthOfCure = (one: Fighter): number => worthOfCuring(battle, curing, one);
+  if (spell.wearies) return NOTHING;
   if (spell.afterHit) return thrifty(worthAfterHit(battle, fighter, cast, temper));
   if (spell.hand) return thrifty(bestByHand(battle, fighter, cast, foes, temper, standing));
   if (isSent(spell)) return thrifty(bestSentOut(battle, fighter, cast, temper));

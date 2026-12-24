@@ -68,7 +68,7 @@ import { drawFate } from '@axe/domain/rules5e/card-drawing';
 import { castingOfSpell } from '@axe/domain/rules5e/casting-numbers';
 import { mayCastBeside, noteCast } from '@axe/domain/rules5e/casts-a-turn';
 import { layCharge } from '@axe/domain/rules5e/charges';
-import { drawCircle } from '@axe/domain/rules5e/circle-crossing';
+import { drawCircle, nameHarm } from '@axe/domain/rules5e/circle-crossing';
 import { cleaveOn } from '@axe/domain/rules5e/cleaving';
 import { noteAssailed } from '@axe/domain/rules5e/commanding';
 import {
@@ -316,6 +316,7 @@ import { heldAs, isWithAny } from '@axe/domain/rules5e/weapons';
 import { isWeaponRuined, wearsArmour } from '@axe/domain/rules5e/wearing';
 import { harderBy } from '@axe/domain/rules5e/well-cast';
 import { isKeptBackByWind, isTurnedByWind } from '@axe/domain/rules5e/wind-walls';
+import { hasForgotten, painOfCasting, wearByWish } from '@axe/domain/rules5e/wish-strain';
 import { drawsOnSlots, wishedOf } from '@axe/domain/rules5e/wishing';
 import { plantWaysOf } from '@axe/domain/rules5e/withering';
 import { wondersOf } from '@axe/domain/rules5e/wonder-tables';
@@ -1854,7 +1855,7 @@ function castsIn(
       ...pulledOf(battle, fighter, action),
     ]) {
       const written = armed(fighter, reaching(fighter, known, battle.spellOf(known.spell)));
-      if (!written) continue;
+      if (!written || hasForgotten(fighter, known.spell)) continue;
       const plain = asKnown(written, known);
       const castAs = plain.cast === 'free' ? 'bonus' : plain.cast === 'long' ? 'action' : plain.cast;
       const isPlain = (listed && as !== 'action') || castAs === (as === 'legendary' ? 'action' : as);
@@ -2859,6 +2860,12 @@ export function castSpell(battle: Battle, caster: Fighter, use: Use, aim: Aim, d
   const readied = use.kept ? [] : readyHands(battle, caster, use);
   const beats = [...readied, ...castingFrom(battle, caster, use, () => castHere(battle, caster, use, aim, draw))];
   if (use.cast) beats.push(...say(battle, caster, use.cast.spell, aim.asked?.words[0]));
+  if (use.cast && !use.standing && !use.released && !use.kept) {
+    const { spell, level } = use.cast;
+    beats.push(...painOfCasting(battle, caster, spell, level, draw));
+    if (spell.wearies && !(use.action.kind === 'spells' && use.action.behalf))
+      beats.push(...wearByWish(caster, spell, draw));
+  }
   const isSpell = use.cast !== undefined && !use.cast.spell.notSpell && !use.kept;
   return isSpell && affectsFoe(battle, caster, beats) ? [...beats, ...endByDoing(caster, 'castsAtFoe')] : beats;
 }
@@ -3558,7 +3565,8 @@ function castHere(battle: Battle, caster: Fighter, use: Use, aim: Aim, draw: Dra
     battle.ground = groundFilledBy(battle.ground, [left], battle.spellOf);
     if (spell.quakes) beats.push(...beginQuake(battle, left, draw));
     if (spell.planted) caster.grip = gripOf(battle, caster);
-    if (spell.circle || spell.forbids) beats.push(...drawCircle(battle, caster, spell, left));
+    if (spell.circle || spell.forbids || spell.namesKinds) beats.push(...drawCircle(battle, caster, spell, left));
+    if (spell.namesHarm) nameHarm(battle, caster, spell, left);
     if (spell.tide && area) beats.push(...ruleWater(battle, caster, cast, left, area, draw));
   }
   for (const beat of beats) {
