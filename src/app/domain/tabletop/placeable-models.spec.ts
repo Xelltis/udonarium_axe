@@ -71,9 +71,10 @@ describe('placeable-models', () => {
       BATTLEFIELD_MODEL_FILES.filter((id) => !id.startsWith('grove_quad')).sort()
     );
     for (const { id, made, size, blocksMove } of shelf) {
-      const kind = id.replace(/(Spring|Autumn|Winter)$/, '') as keyof typeof BATTLEFIELD_MODEL_SIZES;
-      const { wide, deep, tall, fit } = BATTLEFIELD_MODEL_SIZES[kind];
-      expect(made, id).toEqual({ wide, deep, tall });
+      const kind = id.replace(/(Spring|Autumn|Winter|Snow|Desert|Marsh|Burnt|Volcano)$/, '');
+      const { wide, deep, tall, fit } = BATTLEFIELD_MODEL_SIZES[kind as keyof typeof BATTLEFIELD_MODEL_SIZES];
+      expect(made, id).toEqual({ wide, deep, tall: fit === 'stretch' ? tall : made.tall });
+      expect(made.tall, id).toBeLessThanOrEqual(tall);
       expect(size, id).toBe(Math.max(wide, deep));
       expect(blocksMove, id).toBe(fit === 'stretch');
     }

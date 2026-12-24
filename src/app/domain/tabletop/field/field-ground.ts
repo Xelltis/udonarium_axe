@@ -3,7 +3,7 @@ import { seededRandom } from '@axe/core/util/seeded-random';
 import type { AmbienceKind } from '@axe/domain/effect/ambience/ambience-kind';
 import { type AmbiencePatches, patchesOver } from '@axe/domain/tabletop/field/ambience-patches';
 import type { FieldSeason } from '@axe/domain/tabletop/field/field-models';
-import { fbm, makeValueNoise } from '@axe/domain/tabletop/field/field-noise';
+import { fbm, levelOfShare, makeValueNoise } from '@axe/domain/tabletop/field/field-noise';
 import { layoutPointOf } from '@axe/domain/tabletop/field/field-sample-points';
 import type { GridType } from '@axe/domain/tabletop/grid-type';
 import { type GroundShares, mixShares, sharesInSeason } from '@axe/domain/tabletop/ground/ground-shares';
@@ -48,7 +48,10 @@ const FLOWERING: ReadonlySet<AmbienceKind> = new Set(['flowers', 'bloom']);
 const STRAW = '#b8963e';
 
 /** The effects laid over the land in a season: nothing that grows in winter, no flowers in autumn, and its grass dry. */
-export function dressingsInSeason(dressings: readonly FieldDressing[], season: FieldSeason): readonly FieldDressing[] {
+export function dressingsInSeason<T extends AmbiencePatches>(
+  dressings: readonly T[],
+  season: FieldSeason
+): readonly T[] {
   if (season === 'winter') return dressings.filter(({ kind }) => !GROWING.has(kind));
   if (season === 'autumn') {
     return dressings
@@ -122,12 +125,6 @@ export function fieldPaint(
     }
     return sharesInSeason(worn, season);
   };
-}
-
-/** The height noise of two octaves stands over so much of the board, which lies about its middle as a bell does. */
-function levelOfShare(share: number): number {
-  const over = clamp(share, 0.001, 0.999);
-  return 0.5 + 0.145 * 1.7 * Math.log((1 - over) / over) * 0.62;
 }
 
 /**

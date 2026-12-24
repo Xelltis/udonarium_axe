@@ -993,7 +993,7 @@ export const AGENT_TOOLS: readonly AgentToolDefinition[] = [
         atmosphere: {
           type: 'string',
           description:
-            'The look and kind of place, as the generator names it (stoneDungeon, woodland, village...); for a battlefield, what it is put together from (town, coast, river, fort, port, lake). Leave out for the one the panel starts on.',
+            'The look and kind of place, as the generator names it (stoneDungeon, woodland, village...); for a battlefield, what it is put together from (in green country town, coast, river, fort, port, lake, plain, forest, valley, twinTowns, lakeTown, townAndFort, riverFort, coastFort; in snow snowPlain, snowTown, snowFort, frozenLake; in desert desert, oasis, canyon, desertFort; in marsh marsh, marshVillage, marshWood, marshFort; by a volcano volcano, volcanoTown, lavaFort, burntWood). Leave out for the one the panel starts on.',
         },
         rooms: { type: 'integer', description: 'For a dungeon: how many rooms.', minimum: 3, maximum: 20 },
         traps: { type: 'integer', description: 'For a dungeon: how many traps.', minimum: 0, maximum: 30 },
@@ -1015,12 +1015,17 @@ export const AGENT_TOOLS: readonly AgentToolDefinition[] = [
           minimum: 0,
           maximum: 6,
         },
-        season: { type: 'string', enum: ['', 'spring', 'summer', 'autumn', 'winter'] },
+        season: {
+          type: 'string',
+          enum: ['', 'spring', 'summer', 'autumn', 'winter'],
+          description: 'For a field, or a battlefield in green country.',
+        },
         amounts: {
           type: 'object',
           description:
-            'For a battlefield: how much there is of each part, over what its atmosphere has. Leave out what stays as it is.',
+            'For a battlefield: the land it lies in and how much there is of each part, over what its atmosphere has. Leave out what stays as it is.',
           properties: {
+            climate: { type: 'string', enum: ['green', 'snow', 'desert', 'marsh', 'volcano'] },
             towns: { type: 'integer', minimum: 0, maximum: 2 },
             forts: { type: 'integer', minimum: 0, maximum: 1 },
             forest: HOW_MUCH,

@@ -1,11 +1,8 @@
 import { seededRandom } from '@axe/core/util/seeded-random';
 import { BattlefieldBoard } from '@axe/domain/tabletop/battlefield/battlefield-board';
+import { groundRuleOf } from '@axe/domain/tabletop/battlefield/battlefield-climate';
 import { type BattlefieldFort, layFort } from '@axe/domain/tabletop/battlefield/battlefield-fort';
-import {
-  BATTLEFIELD_GROUND_IDS,
-  BATTLEFIELD_GROUNDS,
-  type BattlefieldGroundId,
-} from '@axe/domain/tabletop/battlefield/battlefield-ground';
+import { BATTLEFIELD_GROUND_IDS, type BattlefieldGroundId } from '@axe/domain/tabletop/battlefield/battlefield-ground';
 import { layPiers } from '@axe/domain/tabletop/battlefield/battlefield-harbour';
 import { layMountains, levelsOf } from '@axe/domain/tabletop/battlefield/battlefield-hills';
 import { mountainsOf } from '@axe/domain/tabletop/battlefield/battlefield-mountains';
@@ -80,7 +77,7 @@ export function planBattlefield(request: BattlefieldRequest): BattlefieldPlan {
     width,
     height,
     ground: board.ground,
-    ...levelsOf(board, asked.relief),
+    ...levelsOf(board, asked.relief, asked.makeup.climate),
     ...laid,
     groves: grovesOf(board),
     peaks: mountainsOf(board, asked.seed),
@@ -148,6 +145,6 @@ export function battlefieldCellAt(plan: BattlefieldPlan, x: number, y: number): 
   if (x < 0 || y < 0 || x >= plan.width || y >= plan.height) return null;
   const index = y * plan.width + x;
   const ground = BATTLEFIELD_GROUND_IDS[plan.ground[index]];
-  const { extraCost, barred } = BATTLEFIELD_GROUNDS[ground];
+  const { extraCost, barred } = groundRuleOf(ground, plan.request.makeup.climate);
   return { ground, height: plan.levels[index], extraCost, passable: !barred };
 }

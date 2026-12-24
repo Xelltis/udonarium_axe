@@ -1,6 +1,6 @@
 import { ChangeDetectionStrategy, Component, computed, input } from '@angular/core';
 import { BATTLEFIELD_SIDE_COLORS } from '@axe/domain/tabletop/battlefield/battlefield-blocks';
-import { BATTLEFIELD_GROUNDS } from '@axe/domain/tabletop/battlefield/battlefield-ground';
+import { groundNameOf, groundRuleOf } from '@axe/domain/tabletop/battlefield/battlefield-climate';
 import type { BattlefieldPlan } from '@axe/domain/tabletop/battlefield/battlefield-plan';
 import { BATTLEFIELD_SIDES } from '@axe/domain/tabletop/battlefield/battlefield-sites';
 import { battlefieldNumbers } from '@axe/domain/tabletop/battlefield/battlefield-summary';
@@ -33,17 +33,19 @@ export class BattlefieldKeyComponent {
     return BATTLEFIELD_SIDES.map((side) => ({ side, cells: zoneCells[side], color: BATTLEFIELD_SIDE_COLORS[side] }));
   });
 
-  protected readonly grounds = computed(() =>
-    this.numbers().shares.map(({ ground, share }) => {
-      const { extraCost, barred } = BATTLEFIELD_GROUNDS[ground];
+  protected readonly grounds = computed(() => {
+    const { climate } = this.plan().request.makeup;
+    return this.numbers().shares.map(({ ground, share }) => {
+      const { extraCost, barred } = groundRuleOf(ground, climate);
       const percent = Math.round(share * 100);
       return {
         ground,
+        name: groundNameOf(ground, climate),
         colors: battlefieldKeyColors(ground, this.plan()),
         percent: percent > 0 ? `${percent}%` : '<1%',
         barred,
         extraCost: this.showsCosts() ? extraCost : 0,
       };
-    })
-  );
+    });
+  });
 }

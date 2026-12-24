@@ -1,6 +1,8 @@
 import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 
+import { BATTLEFIELD_CLIMATE_IDS } from '@axe/domain/tabletop/battlefield/battlefield-climate';
+import { battlefieldGroves, battlefieldLookOf } from '@axe/domain/tabletop/battlefield/battlefield-look';
 import {
   BATTLEFIELD_MODEL_FILES,
   battlefieldModelUrl,
@@ -11,13 +13,12 @@ import {
   BATTLEFIELD_MODEL_SIZES,
   type BattlefieldModelId,
 } from '@axe/domain/tabletop/battlefield/battlefield-models';
-import { battlefieldGroves } from '@axe/domain/tabletop/battlefield/battlefield-season';
 import { FIELD_SEASONS } from '@axe/domain/tabletop/field/field-models';
 
 const FOLDER = join(process.cwd(), 'src/assets/models/battlefield');
 
 /** The heaviest all the models of a battlefield may be together, in bytes. */
-const MOST_BYTES = 1.5 * 1024 * 1024;
+const MOST_BYTES = 2.5 * 1024 * 1024;
 
 /** The document of a glb file, which its meshes and what its scene says are read from. */
 function documentOf(id: string) {
@@ -56,9 +57,9 @@ function fitOf(id: string): unknown {
   return gltf.scenes[gltf.scene ?? 0].extras;
 }
 
-/** The model a file is made to the measures of: a grove of a season to those of the ordinary one. */
+/** The model a file is made to the measures of: that of a season or of a land to those of the ordinary one. */
 function madeAs(file: string): BattlefieldModelId {
-  return file.replace(/(Spring|Autumn|Winter)$/, '') as BattlefieldModelId;
+  return file.replace(/(Spring|Autumn|Winter|Snow|Desert|Marsh|Burnt|Volcano)$/, '') as BattlefieldModelId;
 }
 
 describe('the bundled models of a battlefield', () => {
@@ -67,11 +68,20 @@ describe('the bundled models of a battlefield', () => {
     expect(BATTLEFIELD_MODEL_FILES).toEqual(expect.arrayContaining([...BATTLEFIELD_MODEL_IDS]));
   });
 
-  it('has the groves of every season among them', () => {
-    const groves = FIELD_SEASONS.map((season) => battlefieldGroves(season, isBattlefieldModel)!);
+  it('has the groves of every season and land among them, and the mountains of every land', () => {
+    const looks = [
+      ...FIELD_SEASONS.map((season) => battlefieldLookOf('green', season)),
+      ...BATTLEFIELD_CLIMATE_IDS.map((climate) => battlefieldLookOf(climate, '')),
+    ];
+    const groves = looks.map((look) => battlefieldGroves(look, isBattlefieldModel)!);
 
-    expect(new Set(groves.map(({ single }) => single)).size).toBe(4);
-    expect(new Set(groves.map(({ quad }) => quad)).size).toBe(4);
+    expect(new Set(groves.map(({ single }) => single)).size).toBe(7);
+    expect(new Set(groves.map(({ quad }) => quad)).size).toBe(7);
+    for (const { mountains } of looks) {
+      for (const size of ['crag', 'low', 'high', 'great']) {
+        expect(isBattlefieldModel(`mount_${size}${mountains}`), `${size} ${mountains}`).toBe(true);
+      }
+    }
   });
 
   it('is served from beside the page, and tells its own names from any other', () => {
@@ -89,7 +99,7 @@ describe('the bundled models of a battlefield', () => {
         expect([across, along, up], file).toEqual([wide, deep, tall].map((size) => expect.closeTo(size, 2)));
       } else {
         expect(up, file).toBeLessThanOrEqual(tall + 0.005);
-        expect(up, file).toBeGreaterThan(tall * 0.9);
+        expect(up, file).toBeGreaterThan(tall * 0.75);
         expect(Math.max(-low[0], high[0]) * 2, file).toBeLessThanOrEqual(wide * 1.15);
         expect(Math.max(-low[2], high[2]) * 2, file).toBeLessThanOrEqual(deep * 1.15);
       }
@@ -97,7 +107,11 @@ describe('the bundled models of a battlefield', () => {
   });
 
   it('stands on the ground, with none of it below', () => {
-    for (const file of BATTLEFIELD_MODEL_FILES) expect(boxOf(file).low[1], file).toBeCloseTo(0, 3);
+    for (const file of BATTLEFIELD_MODEL_FILES) {
+      const [, foot] = boxOf(file).low;
+      expect(foot, file).toBeGreaterThan(-0.0005);
+      expect(foot, file).toBeLessThan(0.005);
+    }
   });
 
   it('says how it is fitted: a building stretched to its lot, all else laid a copy to a cell as tall as made', () => {

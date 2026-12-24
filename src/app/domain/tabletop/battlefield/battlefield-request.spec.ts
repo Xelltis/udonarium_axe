@@ -1,7 +1,10 @@
+import { BATTLEFIELD_CLIMATE_IDS } from '@axe/domain/tabletop/battlefield/battlefield-climate';
 import {
   BATTLEFIELD_COMPOSITION_IDS,
   BATTLEFIELD_COMPOSITIONS,
   battlefieldCompositionOf,
+  battlefieldCompositionsIn,
+  type BattlefieldMakeup,
   isAllTown,
   mayHaveHarbour,
   settleBattlefieldRequest,
@@ -15,6 +18,14 @@ describe('the makeup of a battlefield', () => {
 
   it('is none of the named ones once an amount is changed', () => {
     expect(battlefieldCompositionOf({ ...BATTLEFIELD_COMPOSITIONS.coast, forest: 'many' })).toBeNull();
+  });
+
+  it('is one of thirty, no two alike, several of them in every land', () => {
+    const boards = BATTLEFIELD_CLIMATE_IDS.map(battlefieldCompositionsIn);
+
+    expect(boards.flat()).toEqual(BATTLEFIELD_COMPOSITION_IDS);
+    expect(boards.every((ids) => ids.length >= 4)).toBe(true);
+    expect(BATTLEFIELD_COMPOSITION_IDS).toHaveLength(30);
   });
 
   it('has a harbour only where there are a town and a sea, and is named as laid without one', () => {
@@ -46,6 +57,14 @@ describe('settleBattlefieldRequest', () => {
       seed: 3,
     });
     expect(settleBattlefieldRequest({ makeup, size: 1, seed: 3 })).toMatchObject({ size: 20, relief: 2 });
+  });
+
+  it('keeps a season in green country alone, every other land being the same the year round', () => {
+    const seasonIn = (makeup: BattlefieldMakeup) =>
+      settleBattlefieldRequest({ makeup, season: 'autumn', size: 40, seed: 3 }).season;
+
+    expect(seasonIn(BATTLEFIELD_COMPOSITIONS.coast)).toBe('autumn');
+    expect(seasonIn(BATTLEFIELD_COMPOSITIONS.desert)).toBe('');
   });
 
   it('puts aside a harbour with nowhere to be and the style of towns there are none of', () => {

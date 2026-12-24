@@ -4,6 +4,7 @@ import type { BattlefieldTownStyleId } from '@axe/domain/tabletop/battlefield/ba
 import {
   BATTLEFIELD_COMPOSITION_IDS,
   BATTLEFIELD_COMPOSITIONS,
+  battlefieldCompositionsIn,
   type BattlefieldMakeup,
 } from '@axe/domain/tabletop/battlefield/battlefield-request';
 import { BattlefieldMakeupComponent } from '@axe/features/dungeon-generator/battlefield-makeup.component';
@@ -50,9 +51,10 @@ describe('BattlefieldMakeupComponent', () => {
       ])
     );
 
-  it('offers the six boards by name, the one it is made up as marked, and lays another as it is pressed', () => {
-    const names = BATTLEFIELD_COMPOSITION_IDS.map((id) => find(`[data-testid="composition-${id}"] span`)?.textContent);
-    expect(names).toEqual(['町だけ', '町・森・海岸', '平原と川', '山あいの砦', '港町', '森と湖']);
+  it('offers the boards of its land by name, the one it is made up as marked, and lays another as it is pressed', () => {
+    const offered = BATTLEFIELD_COMPOSITION_IDS.filter((id) => find(`[data-testid="composition-${id}"]`));
+    expect(offered).toEqual(battlefieldCompositionsIn('green'));
+    expect(find('[data-testid="composition-coast"] span')?.textContent).toBe('町・森・海岸');
     expect(pressed('[data-testid^="composition-"]').map((button) => button.dataset['testid'])).toEqual([
       'composition-coast',
     ]);
@@ -63,6 +65,21 @@ describe('BattlefieldMakeupComponent', () => {
     expect(pressed('[data-testid^="composition-"]').map((button) => button.dataset['testid'])).toEqual([
       'composition-fort',
     ]);
+  });
+
+  it('lies in another land as the first board there, or one of one’s own with as much of everything', () => {
+    expect(pressed('[data-testid^="climate-"]').map((button) => button.textContent!.trim())).toEqual(['緑の国']);
+
+    press(find('[data-testid="climate-desert"]'));
+
+    expect(host.makeup()).toEqual(BATTLEFIELD_COMPOSITIONS.desert);
+    expect(find('[data-testid="composition-coast"]')).toBeNull();
+    expect(find('[data-testid="composition-oasis"]')).not.toBeNull();
+
+    press(amount('lake', 'many'));
+    press(find('[data-testid="climate-snow"]'));
+
+    expect(host.makeup()).toEqual({ ...BATTLEFIELD_COMPOSITIONS.desert, climate: 'snow', lake: 'many' });
   });
 
   it('marks how much there is of each part, one amount to each', () => {

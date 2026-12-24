@@ -26,6 +26,7 @@ const MOUNTAIN_MODELS: readonly { readonly side: number; readonly model: Battlef
 
 /** How a mountain is drawn. */
 export interface MountainLook {
+  /** The model of it in green country; that of another land is named after it and made to its measures. */
   readonly model: BattlefieldModelId;
   /** How many cells to a side the model was made to stand on. */
   readonly side: number;

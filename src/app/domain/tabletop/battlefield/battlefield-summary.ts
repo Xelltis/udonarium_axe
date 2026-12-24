@@ -1,3 +1,4 @@
+import { type BattlefieldGroundName, groundNameOf } from '@axe/domain/tabletop/battlefield/battlefield-climate';
 import { BATTLEFIELD_GROUND_IDS, type BattlefieldGroundId } from '@axe/domain/tabletop/battlefield/battlefield-ground';
 import type { BattlefieldPlan } from '@axe/domain/tabletop/battlefield/battlefield-plan';
 import type { BattlefieldSide } from '@axe/domain/tabletop/battlefield/battlefield-sites';
@@ -68,7 +69,7 @@ export interface BattlefieldSummaryLabels {
   zones: string;
   /** What a side comes up on is counted in, told of so many cells. */
   cells(count: number): string;
-  groundName(ground: BattlefieldGroundId): string;
+  groundName(ground: BattlefieldGroundName): string;
   sideName(side: BattlefieldSide): string;
 }
 
@@ -78,10 +79,11 @@ export interface BattlefieldSummaryLabels {
  */
 export function buildBattlefieldSummary(plan: BattlefieldPlan, name: string, labels: BattlefieldSummaryLabels): string {
   const { width, height, shares, houses, bridges, piers, zoneCells } = battlefieldNumbers(plan);
+  const { climate } = plan.request.makeup;
   const ground = shares
     .map(({ ground: id, share }) => ({ id, percent: Math.round(share * 100) }))
     .filter(({ percent }) => percent > 0)
-    .map(({ id, percent }) => `${labels.groundName(id)} ${percent}%`);
+    .map(({ id, percent }) => `${labels.groundName(groundNameOf(id, climate))} ${percent}%`);
   const built = [`${labels.houses} ${houses}`, `${labels.bridges} ${bridges}`];
   if (piers > 0) built.push(`${labels.piers} ${piers}`);
   const zones = plan.zones.map(({ side, rect: { x, y, w, h } }) => {

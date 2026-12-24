@@ -1,3 +1,5 @@
+import { clamp } from '@axe/core/util/clamp';
+
 const LATTICE_SIDE = 256;
 const MASK = LATTICE_SIDE - 1;
 
@@ -85,4 +87,10 @@ export function warpedFbm(
   const dx = fbm(drift, x, y, 2) - 0.5;
   const dy = fbm(drift, x + 5.2, y + 1.3, 2) - 0.5;
   return fbm(land, x + warp * dx, y + warp * dy, octaves);
+}
+
+/** The height two octaves of noise stand over so much of a board, which lie about their middle as a bell does. */
+export function levelOfShare(share: number): number {
+  const over = clamp(share, 0.001, 0.999);
+  return 0.5 + 0.145 * 1.7 * Math.log((1 - over) / over) * 0.62;
 }

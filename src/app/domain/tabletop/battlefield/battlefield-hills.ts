@@ -1,4 +1,5 @@
 import type { BattlefieldBoard } from '@axe/domain/tabletop/battlefield/battlefield-board';
+import type { BattlefieldClimateId } from '@axe/domain/tabletop/battlefield/battlefield-climate';
 import type { BattlefieldGroundId } from '@axe/domain/tabletop/battlefield/battlefield-ground';
 import type { BattlefieldAmount } from '@axe/domain/tabletop/battlefield/battlefield-request';
 import { shareOfCells } from '@axe/domain/tabletop/battlefield/battlefield-shares';
@@ -105,13 +106,12 @@ function lowerTo(
   }
 }
 
+type Beds = Readonly<Partial<Record<BattlefieldGroundId, number>>>;
+
 /** How far each kind of water's bed lies under the board, in cells. The water itself stands at the board. */
-const BEDS: Readonly<Partial<Record<BattlefieldGroundId, number>>> = {
-  shallows: -0.25,
-  river: -0.45,
-  lake: -0.8,
-  sea: -0.8,
-};
+const BEDS: Beds = { shallows: -0.25, river: -0.45, lake: -0.8, sea: -0.8 };
+/** The same where lava runs in place of fresh water, which is all there is to see of its bed, its rim set hard. */
+const LAVA_BEDS: Beds = { river: -0.2, lake: -0.2, sea: -0.8 };
 
 /** The most the ground may rise from a cell to the next and still be walked up, in cells. */
 const WALKED_STEP = 1;
@@ -129,7 +129,12 @@ const RISES = [0, 0.25, 0.5, 0.5];
  * mountain by their shares of `relief` over it, but nothing more than a step a piece walks up over what
  * lies beside it, nor standing up from the edge of the board like a wall.
  */
-export function levelsOf(board: BattlefieldBoard, relief: number): { levels: Float64Array; land: number } {
+export function levelsOf(
+  board: BattlefieldBoard,
+  relief: number,
+  climate: BattlefieldClimateId
+): { levels: Float64Array; land: number } {
+  const beds = climate === 'volcano' ? LAVA_BEDS : BEDS;
   const wet = board.maskOf(...WET).some((cell) => cell === 1);
   const land = wet ? SHORE_RISE_CELLS : 0;
   const levels = new Float64Array(board.cells);
@@ -137,7 +142,7 @@ export function levelsOf(board: BattlefieldBoard, relief: number): { levels: Flo
   for (let index = 0; index < board.cells; index++) {
     const ground = board.at(index);
     const rank = (RAISED as readonly BattlefieldGroundId[]).indexOf(ground) + 1;
-    levels[index] = land + (BEDS[ground] === undefined ? 0 : BEDS[ground] - land) + RISES[rank] * relief;
+    levels[index] = land + (beds[ground] === undefined ? 0 : beds[ground] - land) + RISES[rank] * relief;
     if (rank === 0) continue;
     raised.push(index);
     const { x, y } = board.point(index);

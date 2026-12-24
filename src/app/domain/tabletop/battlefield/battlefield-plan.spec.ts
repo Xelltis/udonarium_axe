@@ -25,6 +25,7 @@ const SIZES = [20, 40, 60];
 
 /** Everything there is to ask for, all of it at once, which leaves the least room of any board. */
 const EVERYTHING: BattlefieldMakeup = {
+  climate: 'green',
   towns: 2,
   forts: 1,
   forest: 'many',

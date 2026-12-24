@@ -1,6 +1,12 @@
 import { FIELD_ATMOSPHERE_IDS, FIELD_ATMOSPHERES } from '@axe/domain/tabletop/field/field-atmosphere';
 import { planField } from '@axe/domain/tabletop/field/field-generator';
-import { dressField, dressingsInSeason, fieldPaint, layTrail } from '@axe/domain/tabletop/field/field-ground';
+import {
+  dressField,
+  dressingsInSeason,
+  type FieldDressing,
+  fieldPaint,
+  layTrail,
+} from '@axe/domain/tabletop/field/field-ground';
 import { GridType } from '@axe/domain/tabletop/grid-type';
 import { GROUND_PAINT_FULL } from '@axe/domain/tabletop/ground/ground-chunk-data';
 
@@ -110,12 +116,12 @@ describe('the effects laid over the land', () => {
     const flowers = { ...grass, kind: 'flowers' } as const;
     const whirl = { ...grass, kind: 'whirlwind' } as const;
     const kindsIn = (season: '' | 'autumn' | 'winter') =>
-      dressingsInSeason([grass, flowers, whirl], season).map(({ kind }) => kind);
+      dressingsInSeason<FieldDressing>([grass, flowers, whirl], season).map(({ kind }) => kind);
 
     expect(kindsIn('')).toEqual(['grass', 'flowers', 'whirlwind']);
     expect(kindsIn('autumn')).toEqual(['grass', 'whirlwind']);
     expect(kindsIn('winter')).toEqual(['whirlwind']);
-    expect(dressingsInSeason([grass], 'autumn')[0].color).toBeTruthy();
+    expect(dressingsInSeason<FieldDressing>([grass], 'autumn')[0].color).toBeTruthy();
   });
 
   it('hurt nobody and slow nobody', () => {

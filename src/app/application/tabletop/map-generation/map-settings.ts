@@ -52,7 +52,7 @@ export interface MapSettings {
   readonly fieldRelief: number;
   /** The season a field or a battlefield is in. */
   readonly fieldSeason: FieldSeason;
-  /** What a battlefield is made up of: its towns and forts, and how much of each kind of country. */
+  /** What a battlefield is made up of: its land, its towns and forts, and how much of each kind of country. */
   readonly makeup: BattlefieldMakeup;
   /** What the towns of a battlefield are built as. */
   readonly townStyle: BattlefieldTownStyleId;

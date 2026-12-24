@@ -53,6 +53,10 @@ import { ABILITIES, CONDITION_NAMES, DAMAGE_KINDS } from '@axe/domain/rules5e/ru
 import { WARE_SHELVES } from '@axe/domain/rules5e/wares';
 import { BATTLEFIELD_THING_IDS } from '@axe/domain/tabletop/battlefield/battlefield-blocks';
 import {
+  BATTLEFIELD_CLIMATE_IDS,
+  BATTLEFIELD_GROUND_NAMES,
+} from '@axe/domain/tabletop/battlefield/battlefield-climate';
+import {
   BATTLEFIELD_GROUND_IDS,
   BATTLEFIELD_TOWN_STYLE_IDS,
 } from '@axe/domain/tabletop/battlefield/battlefield-ground';
@@ -145,13 +149,15 @@ const CHOICES: Record<string, readonly string[]> = {
   ),
   'feature.tabletop.dungeonGenerator.kind.': MAP_KINDS,
   'feature.tabletop.dungeonGenerator.trap.': TRAP_KINDS,
+  'feature.tabletop.dungeonGenerator.battlefield.climate.': BATTLEFIELD_CLIMATE_IDS,
   'feature.tabletop.dungeonGenerator.battlefield.composition.': [...BATTLEFIELD_COMPOSITION_IDS, 'own'],
   'feature.tabletop.dungeonGenerator.battlefield.part.': BATTLEFIELD_PARTS.map(({ part }) => part),
   'feature.tabletop.dungeonGenerator.battlefield.amount.': BATTLEFIELD_AMOUNT_WORDS,
   'feature.tabletop.dungeonGenerator.battlefield.townStyle.': BATTLEFIELD_TOWN_STYLE_IDS,
-  'feature.tabletop.dungeonGenerator.battlefield.ground.': BATTLEFIELD_GROUND_IDS.filter(
-    (ground) => !(ground in BATTLEFIELD_COUNTED_AS)
-  ),
+  'feature.tabletop.dungeonGenerator.battlefield.ground.': [
+    ...BATTLEFIELD_GROUND_IDS.filter((ground) => !(ground in BATTLEFIELD_COUNTED_AS)),
+    ...BATTLEFIELD_GROUND_NAMES,
+  ],
   'feature.tabletop.dungeonGenerator.battlefield.side.': BATTLEFIELD_SIDES,
   'feature.dungeonRun.zone.': ADVENTURE_ZONE_IDS,
   'feature.dungeonRun.grade.': ENCOUNTER_GRADES,
