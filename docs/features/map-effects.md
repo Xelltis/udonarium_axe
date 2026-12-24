@@ -2,7 +2,7 @@
 
 ## マップ演出（エフェクト）
 
-盤面のコマにエフェクトを再生する。見た目の種類（`EffectKind`、`domain/effect/effect-kind`）は37種で、既定のプリセット121個（`domain/effect/builtin-effect-presets`の`DEFAULT_EFFECT_PRESET_SEEDS`）を17系統（物理・打撃・射撃・炎・雷・氷・土・風・闇・聖・時空・回復・状態異常・防御・強化・撃破・組み立て）× 初級〜上級で揃える。ブレス・電流・生命吸収・極太ビーム・大剣のように、発射元との位置関係を使う演出も持つ。`grade`は規模と粒の量を段階付け、種類によっては描き方そのものを選ぶ（[見た目の選び分け](#見た目の選び分け)）。`scale` / `durationMs`は大きさと長さを決める。
+盤面のコマにエフェクトを再生する。見た目の種類（`EffectKind`、`domain/effect/effect-kind`）は37種で、既定のプリセット155個（`domain/effect/builtin-effect-presets`の`DEFAULT_EFFECT_PRESET_SEEDS`）を18系統（物理・打撃・射撃・投擲・炎・雷・氷・土・風・闇・聖・時空・回復・状態異常・防御・強化・撃破・組み立て）× 初級〜上級で揃える。ブレス・電流・生命吸収・極太ビーム・大剣のように、発射元との位置関係を使う演出も持つ。`grade`は規模と粒の量を段階付け、種類によっては描き方そのものを選ぶ（[見た目の選び分け](#見た目の選び分け)）。`scale` / `durationMs`は大きさと長さを決める。
 
 ### 段で組み立てる（バレットエディット式）
 
@@ -182,7 +182,7 @@
 2. 魔法弾（`bolt`）が属性の見た目に着弾し、系統と粒がほかの属性でなければ、その属性の弾。風（`isWindShot`。回る空気の塊で、着弾は竜巻を立てずに風の輪で弾ける）、岩（`isRockShot`。低い弧で転がりながら飛ぶ岩で、着弾は岩が砕ける）、炎（`isFireShot`）、雷（`isThunderShot`）、氷（`isIceShot`。つららで、着弾の氷結の上で砕ける`landsAsIcicle`）。各`*-looks.ts`がほかの属性を持つ系統と粒の一覧（`OTHER_ELEMENTS`・`OTHER_MOTES`）を持つ
 3. 飛ぶ斬撃（`crescent`）は`scene/blade/flying-slash`。着弾が竜巻なら真空波（`fliesAsVacuum`）
 4. 光線（`blaster`）は`scene/shot/blaster-shot`
-5. ほかは`shotLookOf`（`scene/shot/shot-looks`）が、撃つ瞬間から当たった所に残る物までを1つの見た目（`ShotLook`）で描く。矢・銃弾・曳光・ミサイル・誘導弾と、属性の無い魔法弾（`magicShotOf`。気・呪い・聖・無属性の4つ）。矢・銃弾・曳光が衝撃波か岩石破砕で着弾するときは、自分で当たり方を描き、着弾の見た目は描かない（`strikesByItself`）
+5. ほかは`shotLookOf`（`scene/shot/shot-looks`）が、撃つ瞬間から当たった所に残る物までを1つの見た目（`ShotLook`）で描く。矢・銃弾・曳光・ミサイル・誘導弾、[投げる武器](#投げる武器)と、属性の無い魔法弾（`magicShotOf`。気・呪い・聖・無属性の4つ）。矢・銃弾・曳光が衝撃波か岩石破砕で着弾するときは、自分で当たり方を描き、着弾の見た目は描かない（`strikesByItself`）
 
 | 見た目             | 飛び方と当たり方                                                                                                                                                                                                                                      |
 | ------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -202,7 +202,29 @@
 
 **SEは発射音と着弾音の2段階**で鳴らす（`impactSoundIdentifier`を着弾時刻に予約）。発射音は弾ごとに鳴らす（`launchSoundTimes`。連射で1回しか鳴らないと弾数が耳に伝わらない）。飛翔体でない見た目の着弾音は`EffectPreset.impactSoundAt`の時刻に鳴らし、光・闇・時空・地割れ・大嵐・落雷・電流はそれぞれの`*-looks.ts`の当たる時刻に、極太ビームは放つ時刻に寄せる（溜めの間が無音にならないように）。
 
-射撃で揺らすのは、強く撃ち込む見た目だけにする（`effect-shake`の`hitsHardAsShot`ほか）。銃弾・曳光・ミサイル・誘導弾、隕石、岩の弾は等級どおりに揺らし、上級の矢、中級以上の気弾と飛ぶ斬撃は軽く揺らす。ほかの魔法弾と光線は、着弾の見た目が揺れる種類でも揺らさない。
+射撃で揺らすのは、強く撃ち込む見た目だけにする（`effect-shake`の`hitsHardAsShot`ほか）。銃弾・曳光・ミサイル・誘導弾、隕石、岩の弾は等級どおりに揺らし、上級の矢、中級以上の気弾と飛ぶ斬撃は軽く揺らす。投げた武器は、重い物（槌・鎖鉄球・盾・爆弾など、`ThrownLook.weight`が2）を等級どおりに、ほかは上級だけを軽く揺らす。ほかの魔法弾と光線は、着弾の見た目が揺れる種類でも揺らさない。
+
+### 投げる武器
+
+`projectileStyle`のうち`THROWN_STYLES`（`domain/effect/effect-kind`）の23種は、手で投げる物として1つの見た目（`scene/throw/thrown-shot`の`thrownShot`）が描く。武器の振る舞いは`domain/effect/thrown-looks`の`THROWN_LOOKS`が、飛び方（`flight`）・当たったあと（`ends`）・重さ（`weight`）・飛ぶ時間（`travelMs`）で持つ。大きさや回る速さのように描くときだけ要る数値は`scene/throw/throw-drawings`に分け、起動時に読まない。
+
+| 当たったあと（`ends`） | 武器                                                             | 動き                                                                                   |
+| ---------------------- | ---------------------------------------------------------------- | -------------------------------------------------------------------------------------- |
+| `sticks`               | ナイフ・苦無・手裏剣・カード・斧・剣・投げ槍・三叉槍・部屋の画像 | 刃や切っ先から刺さり、震えて止まる。着弾が爆発・閃光・きのこ雲なら残さない             |
+| `falls`                | 槌・石                                                           | 跳ね返り、1度弾んで床に寝る                                                            |
+| `returns`              | 大鎌・ブーメラン・戦輪・盾                                       | 対象を抜けて反対側を回り、撃ち手の手に戻る。盾は跳ね返って戻る                         |
+| `recalled`             | 戻ってくる槍・戻ってくるハンマー                                 | 刺さるか宙に浮いて待ち、光が集まってから、来た道をまっすぐ飛んで戻る（`throw-recall`） |
+| `chained`              | 鎖鉄球・鎖鎌                                                     | 鎖につながれたまま引き戻す。鎖鎌は先に対象へ鎖を巻く（`throw-chain`）                  |
+| `breaks`               | 瓶・爆弾・手榴弾                                                 | 砕けて、`impactKind`の見た目を描く                                                     |
+| `opens`                | 投網                                                             | 飛びながら開き、対象にかぶさる（`throw-net`）                                          |
+
+- **立体の物として描く** — 武器は`EffectThing`（形・位置・長さ・向き・色）で返し、`infrastructure/table-3d/things/`の`ThingLayer`が、形ごとにまとめて描く。形は`thing-shapes`がコードで組み立てるので、モデルのファイルは要らない。照明は卓のものを使わず、目の左上にある光で陰影を付ける（`thing-materials`）。暗い卓でも、プレビューの小さな舞台でも同じに見せるため
+- **当たる所を決めてから立てる** — 武器の当たる部分（斧の刃、槍の穂先）が着弾の瞬間に着弾点へ来るように、回る角度と置く位置を逆算する（`standingWith`）
+- **飛び方と当たったあとは選べる** — `EffectPreset.thrownFlight`・`thrownEnd`。空なら武器に合わせる。鎖・瓶・爆弾・投網は、選んだ値を使わない（`mayBeThrownOtherwise`）
+- **部屋の画像を投げる** — 見た目`picture`は、`thrownImageIdentifier`の画像を厚みのある板にして投げる。`thrownImageTurn`は、画像の中で先頭がどちらを向いているか（上を0とした時計回りの度数）。欄の名前を`ImageIdentifier`で終わらせてあるので、部屋の保存とエフェクトの書き出しに画像が付く。画像がないか読めないときは、カードを投げる
+- **3Dモデルのコマは攻撃の動きで投げる** — `castRoleOf`は、投げる武器を手で打つ攻撃として数える
+- **ダンジョン探索** — 投げた武器と、投げた瓶・網の名前から、投擲の既定のプリセットを引く（`domain/adventure/beat-look`の`HURLED`・`FLUNG`）
+- **旧版での見え方** — v1.93.0までの版は、知らない見た目を魔法弾として読む。着弾の見た目は同じで、当たる時刻は魔法弾の速さになる
 
 ### アローレイン（`arrowrain`）
 
@@ -445,7 +467,7 @@
 
 ### 卓の場面での描画
 
-演出は卓のthree.jsの場面の中に、コマや壁と一緒に描く。見た目ごとの振り付け（`Choreography`）は`domain/effect/scene/`配下の純関数で、1つの対象について、その瞬間に描く物（`EffectFrame`。粒`motes`・帯`ribbons`・床の印`floor`・光`lights`）を卓の座標（卓のpx。xは東、yは南、zは上）で返す。受け取る`Stage`は、対象の足元と床の高さ・1マスの大きさ・対象の背丈（`tall`。絵やモデルの描かれた高さ）・経過秒と尺・当たりの時刻（`blowsAt`）・範囲の広さ・発射元・口元（`mouth`）・種のほか、キャストの全対象（`targets`）と、見た目が求めたときだけ通り道のほかのコマ（`bystanders`）を持つ。`application/effect/effect-frame.service`が再生中の演出と置きっぱなしの場を毎フレーム1つの`EffectFrame`にまとめ、`application/tabletop/table-3d.service`が`infrastructure/table-3d/effect-layer`の`EffectLayer`へ渡す。描く物が何もなければ、同じ空のフレームを返して時計を読まない。見た目の本体（`domain/effect/scene/effect-frame`）は大きいので別に読み込み（`EffectSceneLooksService`）、卓を最初に描くときに読み始める。読み込みに失敗したら5秒あけて読み直す（`EFFECT_LOOKS_RETRY_MS`）。
+演出は卓のthree.jsの場面の中に、コマや壁と一緒に描く。見た目ごとの振り付け（`Choreography`）は`domain/effect/scene/`配下の純関数で、1つの対象について、その瞬間に描く物（`EffectFrame`。粒`motes`・帯`ribbons`・床の印`floor`・光`lights`・立体の物`things`）を卓の座標（卓のpx。xは東、yは南、zは上）で返す。受け取る`Stage`は、対象の足元と床の高さ・1マスの大きさ・対象の背丈（`tall`。絵やモデルの描かれた高さ）・経過秒と尺・当たりの時刻（`blowsAt`）・範囲の広さ・発射元・口元（`mouth`）・種のほか、キャストの全対象（`targets`）と、見た目が求めたときだけ通り道のほかのコマ（`bystanders`）を持つ。`application/effect/effect-frame.service`が再生中の演出と置きっぱなしの場を毎フレーム1つの`EffectFrame`にまとめ、`application/tabletop/table-3d.service`が`infrastructure/table-3d/effect-layer`の`EffectLayer`へ渡す。描く物が何もなければ、同じ空のフレームを返して時計を読まない。見た目の本体（`domain/effect/scene/effect-frame`）は大きいので別に読み込み（`EffectSceneLooksService`）、卓を最初に描くときに読み始める。読み込みに失敗したら5秒あけて読み直す（`EFFECT_LOOKS_RETRY_MS`）。
 
 overlay（`features/effect/table-effect-overlay`）に残るのは、崩壊と両断が切ったコマの絵の破片だけで、卓のcanvasがそのコマを描く画面上の位置に重ねる（1フレーム400枚まで、`MAX_SPRITES`）。環境エフェクトも、天候と範囲のどちらも場面で描く（[環境エフェクト](#環境エフェクト天候地表)）。[プレビュー](#プレビュー)（`features/effect/effect-preview`）は、盤と代役のコマを置いた小さな舞台（`infrastructure/table-3d/effect-stage`の`createEffectStage`）に、戦闘カットインは舞台の上の透明なcanvasに、同じ`EffectLayer`で描く（[戦闘カットイン](battle-cut-in.md#戦闘カットイン)）。視界外の対象には描かない。演出を止めているとき（`MotionService.enabled`が偽）は何も描かずSEだけ鳴らす。
 
