@@ -36,8 +36,17 @@ import {
 const EDGE_SLACK_PX = 3;
 const STEP_PX = 3;
 
-/** A picture of the screen, read into the page so its colours can be looked up there, beside the one taken before it. */
+/**
+ * A picture of the screen, read into the page so its colours can be looked up there, beside the one taken before it.
+ * The pointer is taken off the table first: left where an entry of the menu was chosen, it rests on whatever piece
+ * stands there, whose handles to turn it by come out and go again. They are out only once the table has caught up
+ * with the pointer, so it is let settle before they are looked for.
+ */
 async function grabScreen(page: Page): Promise<void> {
+  await page.mouse.move(0, 0);
+  await idleOnCanvas(page);
+  await expect(page.locator('[data-handles-out]')).toHaveCount(0);
+  await idleOnCanvas(page);
   const shot = await page.screenshot({ scale: 'css' });
   await page.evaluate(async (data) => {
     const image = new Image();
