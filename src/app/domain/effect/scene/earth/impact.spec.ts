@@ -37,9 +37,14 @@ function staged(preset: EffectPreset, elapsedMs: number, cast = castOf()): Stage
   return drawn;
 }
 
-/** The hard pale edges of the crescents, the greater first. */
+/** The waves of dust standing up off the floor in a crescent, the greater first. */
 function frontsOf(drawn: Staged): EffectRibbon[] {
-  return drawn.ribbons.filter((ribbon) => ribbon.core === '#fff6e4');
+  return drawn.ribbons.filter((ribbon) => ribbon.lies !== undefined && ribbon.points.length === 25);
+}
+
+/** The waves of air thrown out all the way round. */
+function ringsOf(drawn: Staged): EffectRibbon[] {
+  return drawn.ribbons.filter((ribbon) => ribbon.lies !== undefined && ribbon.points.length === 49);
 }
 
 function middleOf(ribbon: EffectRibbon): { x: number; y: number } {
@@ -76,11 +81,20 @@ describe('an impact', () => {
     const early = out(LANDS_MS + 100);
     const late = out(LANDS_MS + 400);
 
-    expect(early[0]).toBeGreaterThan(CELL * 0.3);
-    expect(early[1]).toBeLessThan(-CELL * 0.3);
+    expect(early[0]).toBeGreaterThan(CELL * 0.2);
+    expect(early[1]).toBeLessThan(-CELL * 0.2);
     expect(late[0]).toBeGreaterThan(early[0]);
     expect(late[0]).toBeLessThanOrEqual(IMPACT_FRONT.reach * CELL + 1);
     expect(out(LANDS_MS + IMPACT_FRONT.lastsS * 1000 + 20)).toEqual([]);
+  });
+
+  it('throws rings of air out all the way round, each torn away as it goes', () => {
+    const at = (ms: number) => ringsOf(staged(impactOf(), LANDS_MS + ms))[0];
+    const reachOf = (ring: EffectRibbon) => Math.max(...ring.points.map((point) => point.x)) - TARGET.x;
+
+    expect(reachOf(at(300))).toBeGreaterThan(reachOf(at(80)));
+    expect(at(300).torn).toBeGreaterThan(at(80).torn as number);
+    expect(ringsOf(staged(impactOf(), LANDS_MS + 900))).toEqual([]);
   });
 
   it('strikes on a bearing of its own where no one cast it, and still races a crescent each way', () => {
@@ -93,7 +107,7 @@ describe('an impact', () => {
     ).toBeLessThan(0);
   });
 
-  it('levers slabs of the floor up as the fronts pass, and leaves them tilted where they fell', () => {
+  it('levers slabs of the floor up as the fronts pass, some snapped square and some to a point, and leaves them tilted', () => {
     const preset = impactOf();
     const tips = (ms: number) => slabsOf(staged(preset, ms)).map((slab) => slab.z);
     const lifted = tips(LANDS_MS + 220);
@@ -103,7 +117,8 @@ describe('an impact', () => {
     expect(left).toHaveLength(lifted.length);
     expect(Math.max(...left)).toBeGreaterThan(2);
     expect(Math.max(...lifted)).toBeGreaterThan(Math.max(...left));
-    for (const slab of slabsOf(staged(preset, LANDS_MS + 2000))) expect(Math.floor(slab.spin ?? 0)).toBeGreaterThan(50);
+    const broken = slabsOf(staged(preset, LANDS_MS + 2000)).map((slab) => Math.floor(slab.spin ?? 0) > 50);
+    expect(new Set(broken).size).toBe(2);
   });
 
   it('fans its rocks out on the way it was struck, and leaves them lying until it clears', () => {

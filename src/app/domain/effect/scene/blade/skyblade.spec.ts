@@ -159,7 +159,7 @@ describe('the great sword', () => {
 
   it('forks lightning off a torrent that lands with a bolt', () => {
     const bolts = (kind: EffectKind) =>
-      stagedAt(swordOf(kind), cast, releases + 0.35).ribbons.filter((ribbon) => ribbon.points.length === 11).length;
+      stagedAt(swordOf(kind), cast, releases + 0.35).ribbons.filter((ribbon) => ribbon.points.length === 17).length;
 
     expect(bolts('arc')).toBeGreaterThan(bolts('impact') + 8);
   });

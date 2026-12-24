@@ -10,6 +10,9 @@ const BUILT = [
   ...THROWN_STYLES.filter((style) => style !== 'net' && style !== 'picture'),
   'link',
   'weight',
+  'missile',
+  'cruise',
+  'rocket',
 ] as BuiltShape[];
 
 function thing(shape: EffectThingShape, more: Partial<EffectThing> = {}): EffectThing {

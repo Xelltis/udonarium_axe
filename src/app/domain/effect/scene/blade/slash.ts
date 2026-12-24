@@ -1,13 +1,13 @@
 import { type BladeTones, bladeTonesOf } from '@axe/domain/effect/scene/blade/blade-tones';
 import {
   crescentRibbons,
-  drawTipShreds,
+  drawTipSparks,
   speedLines,
   type Swing,
   swingPoint,
 } from '@axe/domain/effect/scene/blade/crescent';
 import { drawDrift, drawImpact, drawSeam, type Impact, layCutScore } from '@axe/domain/effect/scene/blade/cut-impact';
-import { drawImpactFrame } from '@axe/domain/effect/scene/blade/impact-frame';
+import { heldSword, sweptFace } from '@axe/domain/effect/scene/blade/held-blade';
 import { drawCleave } from '@axe/domain/effect/scene/blade/slash-cleave';
 import { drawDrawingCut } from '@axe/domain/effect/scene/blade/slash-iai';
 import { drawSweep } from '@axe/domain/effect/scene/blade/slash-sweep';
@@ -20,7 +20,7 @@ import {
   within,
 } from '@axe/domain/effect/scene/choreography';
 import { mixColor, rampOf } from '@axe/domain/effect/scene/effect-ramp';
-import { glow, type Point, starBurst } from '@axe/domain/effect/scene/parts';
+import { glow, lerpPoint, type Point, starBurst } from '@axe/domain/effect/scene/parts';
 import { SCENE_LINGER_S } from '@axe/domain/effect/scene/scene-kinds';
 import { drawSickles } from '@axe/domain/effect/scene/wind/sickle';
 import { SLASH_COMBO_OPENS_AT, slashHits } from '@axe/domain/effect/timeline/blade';
@@ -43,6 +43,10 @@ import { cutsAsWind } from '@axe/domain/effect/wind-looks';
 
 /** How long a cut lingers after its playback while what it leaves clears, in seconds. */
 const LINGER_S = SCENE_LINGER_S.slash ?? 0.6;
+/** How long before its stroke a sword is in sight, how long after it it is out of it, in seconds, and how far out along the arc it is held. */
+const DRAWN_S = 0.08;
+const SHEATHED_S = 0.1;
+const HAND_OUT = 0.45;
 /** How long a stroke takes to swing through, and the last and largest of a flurry, in seconds. */
 const STROKE_S = 0.13;
 const LAST_STROKE_S = 0.16;
@@ -58,18 +62,17 @@ const OPENS_AFTER_S = 0.07;
 const GAPES_S = 0.65;
 const FLURRY_GAPES_S = 0.85;
 /** How far the arc of one stroke, and of each stroke of a flurry, reaches against the reach its form gives. */
-const REACH_ALONE = 0.84;
+const REACH_ALONE = 1;
 const REACH_FLURRY = 1.05;
 /**
  * How one stroke on its own is drawn, which no stroke of a flurry is, in cells: how thick its crescent
  * is at its belly and how much further its dark rim stands out, as a share of that; how long the cut it
- * leaves is either side of the target; how hard it lands; and how large the star of its impact frame is.
+ * leaves is either side of the target; and how hard it lands.
  */
 const THICK_ALONE = 0.5;
 const RIM_ALONE = 0.3;
 const HALF_ALONE = 1.05;
 const WEIGHT_ALONE = 1.4;
-const FRAME_ALONE = 1.6;
 /** How far towards its paler band the pale of one stroke on its own is taken from its body. */
 const PALE_ALONE = 0.45;
 /** The tints the strokes of a flurry are taken towards, the last its own colour. */
@@ -125,6 +128,14 @@ function drawStrokes(stage: Stage): Staged {
     const crosses = stage.blowsAt[index] ?? (hit.at + hit.span * 0.3) * duration;
     const clock = strokeClock(swing, crosses, flurry && last ? LAST_STROKE_S : STROKE_S, HANGS_S, t);
     const before = clock.starts - t;
+    drawSword(
+      drawn,
+      swing,
+      clock.head,
+      tones.body,
+      within(t, clock.starts - DRAWN_S, clock.starts),
+      within(t, clock.ends, clock.ends + SHEATHED_S)
+    );
     if (before > 0 && before < GLINTS_S)
       drawGlint(drawn, swingPoint(swing, swing.from), cell * 0.9 * (1 - before / GLINTS_S), forward);
     const weight = flurry ? (last ? 1.25 : 0.75) : WEIGHT_ALONE;
@@ -145,7 +156,7 @@ function drawStrokes(stage: Stage): Staged {
       const lines = { ...look, spent: within(t, clock.ends, clock.ends + GHOSTS_S) };
       drawn.ribbons.push(...crescentRibbons(swing, swing.from, clock.head, look));
       drawn.ribbons.push(...speedLines(swing, swing.from, clock.head, lines, cell, seed + index * 13));
-      if (clock.swung < 1) drawTipShreds(drawn, swing, clock.head, look, cell, t, seed + index * 17);
+      if (clock.swung < 1) drawTipSparks(drawn, swing, clock.head, look, cell, seed + index * 17);
     }
     const impact: Impact = {
       at: swing.centre,
@@ -165,7 +176,6 @@ function drawStrokes(stage: Stage): Staged {
       drawWaitingCut(drawn, { ...swing, travel: impact.way }, impact.half, t - crosses, opensAt - crosses);
       drawSeam(drawn, impact, t - opensAt, FLURRY_GAPES_S, last ? 2.2 : 1.8);
     } else {
-      drawImpactFrame(drawn, impact, cell * FRAME_ALONE, t - crosses);
       drawSeam(drawn, impact, t - crosses - OPENS_AFTER_S, GAPES_S, 2);
       const level = Math.hypot(swing.travel.x, swing.travel.y) || 1;
       const scored = (cell * SCORE_CELLS * within(t, crosses, crosses + 0.08)) / level;
@@ -211,6 +221,23 @@ function cutWayOf(swing: Swing, tippedDegrees: number): Point {
     y: (swing.travel.y / level) * Math.cos(tipped),
     z: -Math.sin(tipped),
   };
+}
+
+/**
+ * The sword a stroke is made with, its point on the arc and its hand within it: `shown` of the way
+ * in sight before the stroke, and `gone` of the way out of it after.
+ */
+function drawSword(drawn: Staged, swing: Swing, head: number, color: string, shown: number, gone: number): void {
+  if (shown <= 0 || gone >= 1) return;
+  const { centre, toward, radius, depth } = swing;
+  const middle = {
+    x: centre.x + toward.x * radius * depth,
+    y: centre.y + toward.y * radius * depth,
+    z: centre.z + toward.z * radius * depth,
+  };
+  const tip = swingPoint(swing, head);
+  const hand = lerpPoint(middle, tip, HAND_OUT);
+  heldSword(drawn, hand, tip, sweptFace(swing), color, { alpha: shown * (1 - gone), alight: 0.12 + 0.6 * gone });
 }
 
 /** A glint of light off steel: a star in a small glow. */

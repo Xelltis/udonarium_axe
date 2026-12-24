@@ -1,3 +1,5 @@
+import type { BladeTones } from '@axe/domain/effect/scene/blade/blade-tones';
+import { crescentRibbons, type Swing } from '@axe/domain/effect/scene/blade/crescent';
 import { flowingMote } from '@axe/domain/effect/scene/breath/breath-draw';
 import { nothingStaged, outCubic, type Stage, type Staged, within } from '@axe/domain/effect/scene/choreography';
 import { kickedDust } from '@axe/domain/effect/scene/earth/earth-dust';
@@ -28,11 +30,12 @@ import {
   streakRibbon,
   type WindPaint,
   windPaintOf,
+  windTonesOf,
 } from '@axe/domain/effect/scene/wind/wind-parts';
 
 /*
  * A wave of the void: a crescent of air pressed hard, thrown from the caster. It flies upright and
- * bowed back, white-green at its leading edge within a slate sheath, its body shimmering as the air
+ * bowed back, white at its leading edge and torn into strands of its own green behind it as the air
  * in it churns, two afterimages behind it and streaks peeled off its horns, and it ploughs a furrow of
  * dust along the floor under it. It slices through its target in a white line and bursts there into a
  * ring of wind racing out level about the target, the far half of it behind the piece and the near
@@ -44,13 +47,14 @@ import {
  */
 
 /** How far a crescent reaches either side of its way, how thick it is at its belly, and how far its horns are swept back, in cells. */
-const REACH = 1.3;
-const THICK = 0.48;
+const REACH = 1.5;
+const THICK = 0.95;
 const SWEPT = 0.85;
 /** How far up from level the crescent is tipped, in radians. */
 const TIPPED = 0.3;
-/** How many points it is drawn through, and how far behind it each afterimage hangs, as a share of its flight. */
-const STEPS = 16;
+/** How far round either side of its way it bends, in radians. */
+const BENT = 1.35;
+/** How far behind it each afterimage hangs, as a share of its flight. */
 const GHOST_LAGS = [0.07, 0.14] as const;
 /** How far the ring of wind races out, in cells, and how long it takes, in seconds. */
 const RING_CELLS = 2.6;
@@ -83,55 +87,42 @@ export interface VacuumFlight {
   readonly crowd: number;
 }
 
-/** The bands of a crescent of pressed air about a point, flying a way, shown `alpha` and grown `grown`. */
+/** The bands of a crescent of pressed air about a point, flying a way, shown `alpha`, grown `grown` and as far gone as `spent`. */
 function crescentAt(
   at: Point,
   way: Point,
   U: number,
   grown: number,
   alpha: number,
-  paint: WindPaint,
-  flowed: number
+  tones: BladeTones,
+  flowed: number,
+  floorZ: number,
+  spent = 0
 ): EffectRibbon[] {
   const { side, lift } = acrossOf(way);
-  const span = {
-    x: side.x * Math.cos(TIPPED) + lift.x * Math.sin(TIPPED),
-    y: side.y * Math.cos(TIPPED) + lift.y * Math.sin(TIPPED),
-    z: side.z * Math.cos(TIPPED) + lift.z * Math.sin(TIPPED),
+  const arc: Swing = {
+    centre: at,
+    travel: {
+      x: side.x * Math.cos(TIPPED) + lift.x * Math.sin(TIPPED),
+      y: side.y * Math.cos(TIPPED) + lift.y * Math.sin(TIPPED),
+      z: side.z * Math.cos(TIPPED) + lift.z * Math.sin(TIPPED),
+    },
+    toward: { x: -way.x, y: -way.y, z: -way.z },
+    radius: U * REACH * grown,
+    depth: SWEPT,
+    from: -BENT,
+    to: BENT,
+    lowestZ: floorZ + U * 0.08,
   };
-  const reach = U * REACH * grown;
-  const shares = Array.from({ length: STEPS + 1 }, (_unused, index) => (index / STEPS) * 2 - 1);
-  const points = shares.map((share) =>
-    alongWay(alongWay(at, span, share * reach), way, -SWEPT * reach * share * share)
-  );
-  const lead = shares.map((share) =>
-    alongWay(alongWay(at, span, share * reach * 0.96), way, U * 0.08 - SWEPT * reach * share * share)
-  );
-  const widths = shares.map((share) => U * THICK * grown * Math.pow(1 - share * share, 0.8));
-  return [
-    {
-      points,
-      widths: widths.map((wide) => wide * 1.4),
-      color: paint.shadow,
-      alpha: 0.75 * alpha,
-      blend: 'color',
-      torn: 0.45,
-      soft: 0.3,
-      flowed,
-    },
-    {
-      points,
-      widths,
-      color: paint.pale,
-      core: '#ffffff',
-      alpha: 0.95 * alpha,
-      blend: 'color',
-      torn: 0.35,
-      soft: 0.15,
-      flowed: flowed * 1.4 + 2,
-    },
-    { points: lead, widths: widths.map((wide) => wide * 0.32), color: '#ffffff', alpha, blend: 'light' },
-  ];
+  return crescentRibbons(arc, -BENT, BENT, {
+    tones,
+    thick: U * THICK * grown,
+    alpha,
+    spent,
+    flowed,
+    ghosts: 0,
+    leads: true,
+  });
 }
 
 /** A crescent of pressed air in flight: see the head of this file. */
@@ -141,15 +132,16 @@ export function drawVacuumFlight(drawn: Staged, flight: VacuumFlight, ramp: read
   const grown = 0.35 + 0.65 * outCubic(within(flight.share, 0, 0.2));
   const flowed = flight.seconds * 10;
   const full = flight.crowd <= CROWDED;
-  layRibbons(drawn, crescentAt(flight.at, flight.way, U, grown, 1, paint, flowed));
+  const tones = windTonesOf(ramp, paint);
   for (const [ghost, lag] of GHOST_LAGS.entries()) {
     if (flight.share < lag || !full) continue;
     const at = flight.pathAt(flight.share - lag);
     layRibbons(
       drawn,
-      crescentAt(at, flight.way, U, grown * (1.08 + 0.08 * ghost), ghost === 0 ? 0.38 : 0.18, paint, flowed)
+      crescentAt(at, flight.way, U, grown * (1.06 + 0.06 * ghost), 0.5 - 0.2 * ghost, tones, flowed, flight.floorZ, 0.3)
     );
   }
+  layRibbons(drawn, crescentAt(flight.at, flight.way, U, grown, 1, tones, flowed, flight.floorZ));
   drawn.motes.push(
     flowingMote('gust', alongWay(flight.at, flight.way, -U * 0.9), flight.way, U * 0.9 * grown, U * 1.2, flowed, {
       color: paint.pale,
@@ -235,8 +227,8 @@ export function drawVacuumBurst(stage: Stage): Staged {
       const across = { x: side.x, y: side.y, z: tipped };
       const points = [alongWay(chest, across, -U * 1.7), chest, alongWay(chest, across, U * 1.7)];
       drawn.ribbons.push(
-        { points, widths: [0, U * 0.34 * sliced, 0], color: paint.shadow, alpha: 0.8 * sliced, blend: 'color' },
-        { points, widths: [0, U * 0.15 * sliced, 0], color: '#ffffff', alpha: sliced, blend: 'color' }
+        { points, widths: [0, U * 0.4 * sliced, 0], color: ramp[3], alpha: 0.6 * sliced, blend: 'light', soft: 1 },
+        { points, widths: [0, U * 0.08 * sliced, 0], color: '#ffffff', alpha: sliced, blend: 'color' }
       );
     }
     drawn.motes.push(...starBurst(chest, U * 2.6, paint.pale, t / 0.3, U * 0.5, 8, stage.seed));

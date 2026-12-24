@@ -135,7 +135,7 @@ export function drawCleave(stage: Stage, lingerS: number): Staged {
     seed,
   };
   drawImpact(drawn, impact, since);
-  drawImpactFrame(drawn, { ...impact, at: { ...floor, z: floor.z + cell * 0.15 } }, cell * FRAME_CELLS, since, 0.3);
+  drawImpactFrame(drawn, { ...impact, at: { ...floor, z: floor.z + cell * 0.15 } }, cell * FRAME_CELLS, since);
   drawSeam(drawn, impact, since - 0.08, 0.8, 1.5);
   const clearing = 1 - within(t, ends - CLEARS_S, ends);
   drawPillar(drawn, floor, cell, ramp, since, forward);

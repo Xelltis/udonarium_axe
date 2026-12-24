@@ -1,5 +1,6 @@
 import { type EffectMote, type EffectRibbon, sealSeedOf } from '@axe/domain/effect/scene/effect-scene';
 import { EffectLayer } from '@axe/infrastructure/table-3d/effect-layer';
+import { LIES_MARK } from '@axe/infrastructure/table-3d/effect-materials';
 import { type InstancedBufferGeometry, type Mesh } from 'three/webgpu';
 
 function mote(fields: Partial<EffectMote>): EffectMote {
@@ -472,6 +473,32 @@ describe('EffectLayer', () => {
 
     expect(bandsOf(layer, 'hub', 6).map((hub) => hub[3])).toEqual([4, 4, 4, 4, 3, 3, 3, 3, 1, 1, 1, 1]);
     layer.dispose();
+  });
+
+  it('tells a band that lies as it was swept which way its width runs, table up as the scene has it, and how torn it is at each point', () => {
+    const layer = new EffectLayer();
+    const lies = [
+      { x: 0, y: 1, z: 0 },
+      { x: 0, y: 0, z: 1 },
+    ];
+
+    layer.set({
+      motes: [],
+      ribbons: [ribbon({ points: [at(0), at(10)], lies, torn: [0.2, 0.6], white: 0.25 })],
+      floor: [],
+      lights: [],
+      things: [],
+    });
+
+    expect(bandsOf(layer, 'hub', 2)).toEqual([
+      [0, 0, 1, LIES_MARK],
+      [0, 0, 1, LIES_MARK],
+      [0, 1, 0, LIES_MARK],
+      [0, 1, 0, LIES_MARK],
+    ]);
+    expect(bandsOf(layer, 'fray', 2).map(([, torn, , unwhite]) => [torn, unwhite])).toEqual(
+      [0.2, 0.2, 0.6, 0.6].map((torn) => [Math.fround(torn), 0.75])
+    );
   });
 
   it('draws the whole of a band that winds about something where it is told no half', () => {

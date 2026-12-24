@@ -1,4 +1,5 @@
 import type { EffectThingShape } from '@axe/domain/effect/scene/effect-scene';
+import { cruise, missile, rocket } from '@axe/infrastructure/table-3d/things/missile-shapes';
 import {
   DARK_WOOD,
   DYED,
@@ -18,7 +19,7 @@ import {
 import type { BufferGeometry } from 'three/webgpu';
 
 /*
- * The weapons effects throw. Each lies along x a length of one, butt to tip, its flat side towards z,
+ * The weapons effects throw, and the missiles they fire (see `missile-shapes`). Each lies along x a length of one, butt to tip, its flat side towards z,
  * and is drawn heavier than such a thing is made, to be told apart at the size of a piece on the table.
  */
 
@@ -578,6 +579,9 @@ const BUILT: Readonly<Record<BuiltShape, (kit: ThingKit) => void>> = {
   mallet,
   link,
   weight,
+  missile,
+  cruise,
+  rocket,
 };
 
 /** The shape of a thing an effect throws. */

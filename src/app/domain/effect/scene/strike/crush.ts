@@ -158,7 +158,7 @@ export function drawCrush(stage: Stage, lingerS: number): Staged {
   const open = (0.8 + 0.2 * outCubic(within(t, 0, STAR_OPENS_S))) * (1 - within(t, STAR_HOLDS_S, STAR_GONE_S));
   if (t >= WHITE_S) drawStar(drawn, struck, cell * 1.75, thrown.spikes, tones, open, forward);
   drawStamp(drawn, struck, cell * 0.75 * (1 - within(t, 0.04, 0.2)), tones, 1, forward + 4);
-  drawPressureRings(drawn, struck, cell * 3, tones, t, 0.3, 3, forward - 2);
+  drawPressureRings(drawn, struck, way, cell * 3, tones, t, 0.3, 3, floor.z);
   for (const [index, spark] of thrown.sparks.entries()) drawSpark(drawn, spark, t, cell, ramp, index, forward);
   drawWhiteBeat(drawn, stage, thrown.spikes, t, forward);
   if (t < 0.3) {

@@ -79,7 +79,7 @@ describe('a cut that cleaves a piece in two', () => {
 
     expect(bandAt(lands).length).toBeGreaterThan(100);
     expect(reachOf(lands)).toBeGreaterThan(CELL * 1.5);
-    expect(Math.max(...bandAt(lands).map((mote) => mote.size))).toBeGreaterThan(CELL * 0.25);
+    expect(Math.max(...bandAt(lands).map((mote) => mote.size))).toBeGreaterThan(CELL * 0.15);
     expect(bandAt(lands - 40)).toEqual([]);
   });
 

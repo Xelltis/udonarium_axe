@@ -3,7 +3,7 @@ import { outCubic, type Stage, type Staged, within } from '@axe/domain/effect/sc
 import { type EarthTones, earthTonesOf, layFissure } from '@axe/domain/effect/scene/earth/earth-parts';
 import { mixColor, rampOf } from '@axe/domain/effect/scene/effect-ramp';
 import type { EffectMote } from '@axe/domain/effect/scene/effect-scene';
-import { ball, glow, type Point } from '@axe/domain/effect/scene/parts';
+import { acrossOf, ball, glow, type Point } from '@axe/domain/effect/scene/parts';
 import { scatter } from '@axe/domain/effect/scene/wind/wind-parts';
 import { type StrikeLook, UNTHROWN_WAY } from '@axe/domain/effect/strike-looks';
 import { strikeThrowOf } from '@axe/domain/effect/strike-reaction';
@@ -155,29 +155,56 @@ export function drawStamp(
   drawn.motes.push(ball(at, size * 0.5, '#ffffff', alpha, forward + 3, 3.9));
 }
 
+/** How many points a ring of pressure is drawn through. */
+const RING_STEPS = 40;
+/** How far each is tipped up off the way of the blow, so that it is seen open from over the table and not edge on. */
+const RING_TIPS = 0.95;
+
 /**
- * Rings of pressure snapping out round the screen from where a blow lands, `since` seconds after it:
- * `count` of them, a little apart, each from small to as large as `reach` over `lasts` seconds.
+ * Rings of pressure bursting open about a point across the way a blow drives, `since` seconds after it
+ * lands: `count` of them, each a sheet of air hard along its outer edge and torn into strands within,
+ * thrown from small to `reach` across over `lasts` seconds and carried on the way of the blow, the
+ * later ones the smaller. None of them goes below `floorZ`.
  */
 export function drawPressureRings(
   drawn: Staged,
   at: Point,
+  drives: Point,
   reach: number,
   tones: BladeTones,
   since: number,
   lasts: number,
   count: number,
-  forward: number
+  floorZ: number
 ): void {
+  const { side, lift } = acrossOf(unit({ x: drives.x, y: drives.y, z: drives.z + RING_TIPS }));
   for (let ring = 0; ring < count; ring++) {
-    const share = 0.12 + 0.88 * within(since - ring * lasts * 0.28, 0, lasts);
-    if (since < ring * lasts * 0.28 || share >= 1) continue;
-    const size = reach * (0.25 + 0.75 * outCubic(share)) * (1 - ring * 0.14);
-    const alpha = Math.pow(1 - share, 1.3);
-    drawn.motes.push({ ...ball(at, size * 1.04, tones.rim, alpha * 0.85, forward, 0), shape: 'hoop' });
-    drawn.motes.push({
-      ...ball(at, size, ring % 2 === 0 ? tones.pale : '#ffffff', alpha, forward + 1, 0),
-      shape: 'hoop',
+    const share = within(since - ring * lasts * 0.22, 0, lasts);
+    if (since < ring * lasts * 0.22 || share >= 1) continue;
+    const radius = (reach / 2) * (0.2 + 0.8 * outCubic(share)) * (1 - ring * 0.22);
+    const wide = radius * (0.75 - 0.35 * share);
+    const middle = along(at, drives, reach * (0.02 + 0.16 * outCubic(share) + 0.1 * ring));
+    const lies = Array.from({ length: RING_STEPS + 1 }, (_unused, index) => {
+      const turn = (index / RING_STEPS) * Math.PI * 2;
+      return {
+        x: side.x * Math.cos(turn) + lift.x * Math.sin(turn),
+        y: side.y * Math.cos(turn) + lift.y * Math.sin(turn),
+        z: side.z * Math.cos(turn) + lift.z * Math.sin(turn),
+      };
+    });
+    drawn.ribbons.push({
+      points: lies.map((way) => {
+        const on = along(middle, way, radius - wide / 2);
+        return { ...on, z: Math.max(floorZ + 2, on.z) };
+      }),
+      widths: wide,
+      lies,
+      color: ring % 2 === 0 ? tones.body : tones.pale,
+      core: tones.pale,
+      alpha: Math.min(1, (1 - share) * 2.2),
+      blend: 'color',
+      torn: 0.34 + 0.55 * share,
+      flowed: since * 6 + ring * 3,
     });
   }
 }

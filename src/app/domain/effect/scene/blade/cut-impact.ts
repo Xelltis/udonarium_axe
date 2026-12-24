@@ -82,9 +82,8 @@ export function drawImpact(drawn: Staged, impact: Impact, since: number): void {
         blend: 'light',
         soft: 1,
       },
-      { points: long, widths: slit(fine * 0.3), color: tones.rim, alpha: 0.85 * flash, blend: 'color' },
-      { points: long, widths: slit(fine * 0.22), color: tones.body, core: tones.hot, alpha: flash, blend: 'color' },
-      { points: long, widths: slit(fine * 0.09), color: '#ffffff', alpha: 1, blend: 'color' }
+      { points: long, widths: slit(fine * 0.13), color: tones.body, core: tones.hot, alpha: flash, blend: 'color' },
+      { points: long, widths: slit(fine * 0.06), color: '#ffffff', alpha: 1, blend: 'color' }
     );
     drawn.motes.push(glow(at, cell * 1.5 * weight, tones.glow, 0.55 * flash, forward));
     drawn.motes.push(glow(at, cell * 0.7 * weight, '#ffffff', 0.9 * flash, forward + 1));
@@ -174,13 +173,12 @@ export function drawImpact(drawn: Staged, impact: Impact, since: number): void {
 export function drawSeam(drawn: Staged, impact: Impact, since: number, lasts: number, open = 1): void {
   if (since < 0 || since >= lasts) return;
   const { at, way, half, cell, tones, forward, seed } = impact;
-  const gapes = outCubic(within(since, 0, lasts * 0.22)) * (1 - Math.pow(within(since, lasts * 0.4, lasts), 1.6));
-  const wide = half * 0.1 * open * gapes;
+  const gapes = outCubic(within(since, 0, lasts * 0.12)) * (1 - Math.pow(within(since, lasts * 0.16, lasts), 0.6));
+  const wide = half * 0.055 * open * gapes;
   if (wide <= cell * 0.004) return;
   const seam = lineThrough(at, way, half * (1.1 + 0.35 * gapes), impact.lowestZ);
   drawn.ribbons.push(
     { points: seam, widths: slit(wide * 3.4), color: tones.glow, alpha: 0.45 * gapes, blend: 'light', soft: 1 },
-    { points: seam, widths: slit(wide * 1.5 + cell * 0.03), color: tones.rim, alpha: 0.9, blend: 'color' },
     { points: seam, widths: slit(wide), color: tones.body, core: tones.pale, alpha: 1, blend: 'color' },
     { points: seam, widths: slit(wide * 0.42), color: '#ffffff', alpha: 1, blend: 'color' }
   );

@@ -21,8 +21,8 @@ import { BISECT_ANGLE, BISECT_CUT_END, BISECT_PICTURE_HEIGHT } from '@axe/domain
 /*
  * A cut through a piece that cleaves it in two. Before the blow a thin gleam of the blade runs across
  * the piece at the angle it will be cut at. The blow lands as one frame: a thick line laid right through
- * the piece and far past it on both sides, a near black rim about a crimson body about a white edge, a
- * star of light bursting out of its middle, sparks flying and the floor lit; held through the stop.
+ * the piece and far past it on both sides, white within crimson and crimson light about it, a star
+ * of light bursting out of its middle, sparks flying and the floor lit; held through the stop.
  * Then the line thins away as the piece fades, its picture parts along the cut, the seam glows and
  * blood gushes out of it all along its length, and a pool spreads under it.
  *
@@ -33,7 +33,7 @@ import { BISECT_ANGLE, BISECT_CUT_END, BISECT_PICTURE_HEIGHT } from '@axe/domain
 /** How long the line of the cut stays after the stroke has passed through, in seconds. */
 const LINE_STAYS_S = 0.35;
 /** How far the line of the cut reaches either way from the middle of the piece, in cells. */
-const LINE_REACH = 1.9;
+const LINE_REACH = 2.6;
 
 const thrownByStage = new Map<string, { readonly drops: readonly Drop[]; readonly sparks: readonly ThrownMote[] }>();
 
@@ -112,9 +112,9 @@ export const bisect: Choreography = {
     const left = t < cuts ? 1 : 1 - within(t, cuts, cuts + LINE_STAYS_S);
     if (left > 0) {
       const reach = cell * LINE_REACH * (1 + 0.15 * (1 - left));
-      laySlit(drawn, middle, reach, cell * 0.34 * left, tones.rim, forward);
-      laySlit(drawn, middle, reach * 0.96, cell * 0.24 * left, tones.body, forward + 1);
-      laySlit(drawn, middle, reach * 0.9, cell * 0.12 * left, tones.pale, forward + 2);
+      drawn.motes.push(streak(middle, cell * 0.5 * left, reach * 1.2, tones.glow, 0.9 * left, forward));
+      laySlit(drawn, middle, reach, cell * 0.18 * left, tones.body, forward + 1);
+      laySlit(drawn, middle, reach * 0.94, cell * 0.09 * left, '#ffffff', forward + 2);
       drawn.motes.push(streak(middle, cell * 0.07 * left, reach * 1.1, '#ffffff', left, forward + 3));
     }
     const since = t - landsAt;

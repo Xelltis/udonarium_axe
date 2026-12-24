@@ -160,14 +160,30 @@ export interface EffectRibbon {
   /** How much of its alpha it has at each point, as a tail fades; whole all along without them. */
   readonly alphas?: readonly number[];
   readonly blend: EffectBlend;
-  /** How deep the pattern eats into each of its edges, as a share of half its width; nothing for an edge left whole. */
-  readonly torn?: number;
+  /**
+   * How deep the pattern eats into each of its edges, as a share of half its width; nothing for an edge
+   * left whole. For a band that lies as it was swept, how far in from its inner edge it is torn into
+   * strands, from 0 for whole to 1 for gone, all along or at each point.
+   */
+  readonly torn?: number | readonly number[];
   /** How far in from each edge it thins to nothing, as a share of half its width; nothing for a hard edge. */
   readonly soft?: number;
   /** How far its pattern has run down it, in widths of the band. */
   readonly flowed?: number;
   /** Where across it its middle lies, from -1 at one edge to 1 at the other; in its middle without it. */
   readonly leans?: number;
+  /**
+   * The way its width lies at each point, of length one, from its inner edge to its outer, for a band
+   * that lies as it was swept, as the air behind a blade does, rather than turning to face the eye. It
+   * is hard along its outer edge, where its core's colour and white lie, and torn towards its inner one
+   * into long strands that run the way it was swept. Seen edge on it is turned a little to the eye.
+   */
+  readonly lies?: readonly { readonly x: number; readonly y: number; readonly z: number }[];
+  /**
+   * How white the outer edge of a band that lies as it was swept is, from 0 to 1: all white without it,
+   * as the edge of a blade's wake is. The less white it is the more it is frayed.
+   */
+  readonly white?: number;
   /** What each of its points winds about, for a band drawn by halves; see `half`. */
   readonly about?: readonly { readonly x: number; readonly y: number; readonly z: number }[];
   /**
@@ -183,7 +199,10 @@ export interface EffectRibbon {
   readonly thins?: boolean;
 }
 
-/** The solid things effects throw: the weapons, a board cut to a picture, a link of a chain and the lead at the hem of a net. */
+/**
+ * The solid things effects throw: the weapons, a board cut to a picture, a link of a chain and the lead
+ * at the hem of a net; and those they fire: a slim missile, a winged one and a great rocket.
+ */
 export type EffectThingShape =
   | 'knife'
   | 'kunai'
@@ -208,7 +227,10 @@ export type EffectThingShape =
   | 'mallet'
   | 'picture'
   | 'link'
-  | 'weight';
+  | 'weight'
+  | 'missile'
+  | 'cruise'
+  | 'rocket';
 
 /**
  * A solid thing at a moment, seen from every side as what stands on the table is: where the point it

@@ -132,17 +132,20 @@ describe('a great sword of wind', () => {
 });
 
 describe('sickles of wind', () => {
-  it('leave a cut hanging through the target for every stroke the form of the cut makes', () => {
+  it('flash a cut through the target for every stroke the form of the cut makes, which parts and is gone', () => {
     const preset = bundled('鎌鼬');
     const cast = castOn([200, 300]);
     try {
       const hits = slashHits(preset.slashLook);
-      const last = Math.max(...hits.map((hit) => (hit.at + hit.span * 0.3) * preset.duration));
-      const hanging = drawnAt(preset, cast, last + 100).ribbons.filter(
-        (ribbon) => ribbon.points.length === 2 && ribbon.color === '#ffffff'
-      );
+      const cutsAt = (ms: number) =>
+        drawnAt(preset, cast, ms).ribbons.filter(
+          (ribbon) => ribbon.points.length === 2 && ribbon.color === '#ffffff' && ribbon.alpha > 0.9
+        ).length;
 
-      expect(hanging).toHaveLength(hits.length * 2);
+      for (const hit of hits)
+        expect(cutsAt((hit.at + hit.span * 0.3) * preset.duration + 60)).toBeGreaterThanOrEqual(2);
+      const last = Math.max(...hits.map((hit) => (hit.at + hit.span * 0.3) * preset.duration));
+      expect(cutsAt(last + 700)).toBe(0);
     } finally {
       ObjectStore.instance.remove(preset);
     }

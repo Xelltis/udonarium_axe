@@ -9,6 +9,7 @@ import {
 } from '@axe/domain/effect/scene/effect-scene';
 import {
   type BlendingParameters,
+  LIES_MARK,
   MARK_LIFT_PX,
   MARK_SHAPE,
   markMaterial,
@@ -340,9 +341,11 @@ export class EffectLayer {
       const [r, g, b] = [this.colour.r, this.colour.g, this.colour.b];
       this.colour.setStyle(ribbon.core ?? ribbon.color);
       const [cr, cg, cb] = [this.colour.r, this.colour.g, this.colour.b];
-      const frays = (ribbon.torn ?? 0) > 0 || (ribbon.soft ?? 0) > 0;
+      const torn = ribbon.torn ?? 0;
+      const lies = ribbon.lies;
+      const frays = lies !== undefined || typeof torn !== 'number' || torn > 0 || (ribbon.soft ?? 0) > 0;
       const widest = frays ? widestOf(ribbon) : 1;
-      const half = ribbon.about ? HALF_MARK[ribbon.half ?? 'whole'] : 0;
+      const half = ribbon.about && !lies ? HALF_MARK[ribbon.half ?? 'whole'] : 0;
       let run = -(ribbon.flowed ?? 0);
       for (let at = 0; at < count; at++) {
         const point = ribbon.points[at];
@@ -351,7 +354,7 @@ export class EffectLayer {
         const width = typeof ribbon.widths === 'number' ? ribbon.widths : (ribbon.widths[at] ?? 0);
         const alpha = ribbon.alpha * (ribbon.alphas?.[at] ?? 1);
         if (frays && at > 0) run += Math.hypot(point.x - before.x, point.y - before.y, point.z - before.z) / widest;
-        const about = half !== 0 ? (ribbon.about?.[at] ?? point) : point;
+        const about = lies ? (lies[at] ?? lies[lies.length - 1]) : half !== 0 ? (ribbon.about?.[at] ?? point) : point;
         for (const side of [-1, 1]) {
           const vertex = (points + at) * 2 + (side > 0 ? 1 : 0);
           const at4 = vertex * 4;
@@ -372,13 +375,13 @@ export class EffectLayer {
           core.array[at4 + 2] = cb;
           core.array[at4 + 3] = ribbon.core ? 1 : 0;
           fray.array[at4] = frays ? run : 0;
-          fray.array[at4 + 1] = ribbon.torn ?? 0;
+          fray.array[at4 + 1] = typeof torn === 'number' ? torn : (torn[at] ?? 0);
           fray.array[at4 + 2] = ribbon.soft ?? 0;
-          fray.array[at4 + 3] = ribbon.leans ?? 0;
+          fray.array[at4 + 3] = lies ? 1 - (ribbon.white ?? 1) : (ribbon.leans ?? 0);
           hub.array[at4] = about.x;
           hub.array[at4 + 1] = about.z;
           hub.array[at4 + 2] = about.y;
-          hub.array[at4 + 3] = half + (ribbon.thins ? THINS_MARK : 0);
+          hub.array[at4 + 3] = half + (ribbon.thins ? THINS_MARK : 0) + (lies ? LIES_MARK : 0);
         }
         if (at < count - 1) {
           const a = (points + at) * 2;

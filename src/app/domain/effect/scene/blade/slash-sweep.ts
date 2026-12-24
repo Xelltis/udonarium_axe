@@ -1,5 +1,5 @@
 import { bladeTonesOf } from '@axe/domain/effect/scene/blade/blade-tones';
-import { crescentRibbons, drawTipShreds, speedLines, swingPoint } from '@axe/domain/effect/scene/blade/crescent';
+import { crescentRibbons, drawTipSparks, speedLines, swingPoint } from '@axe/domain/effect/scene/blade/crescent';
 import {
   drawDrift,
   drawImpact,
@@ -8,7 +8,7 @@ import {
   layCutScore,
   layHush,
 } from '@axe/domain/effect/scene/blade/cut-impact';
-import { drawGathering, heldBlade } from '@axe/domain/effect/scene/blade/held-blade';
+import { drawGathering, heldSword, sweptFace } from '@axe/domain/effect/scene/blade/held-blade';
 import { chestOf, cutFrameOf, strokeClock, swingOf } from '@axe/domain/effect/scene/blade/slash-swing';
 import { nothingStaged, outCubic, type Stage, type Staged, within } from '@axe/domain/effect/scene/choreography';
 import { earthTonesOf, layCrescent } from '@axe/domain/effect/scene/earth/earth-parts';
@@ -67,7 +67,7 @@ export function drawSweep(stage: Stage, lingerS: number): Staged {
     y: centre.y + frame.toward.y * swing.radius * 0.5,
     z: centre.z,
   };
-  const wide = cell * 0.24;
+  const face = sweptFace(swing);
   const leads = stage.targets.every((target) => target.index >= stage.index);
 
   if (t < clock.starts) {
@@ -82,7 +82,7 @@ export function drawSweep(stage: Stage, lingerS: number): Staged {
       z: hilt.z + (tip.z - hilt.z) * grown,
     };
     layHush(drawn, floor, cell * 4, 0.4 * charge);
-    drawn.ribbons.push(...heldBlade(hilt, point, wide * (0.4 + 0.6 * charge), tones, Math.min(1, charge * 4)));
+    heldSword(drawn, hilt, point, face, tones.body, { alpha: Math.min(1, charge * 4), alight: 0.3 * charge });
     drawGathering(drawn, point, cell, ramp, charge, seed, forward);
     drawn.motes.push(glow(point, cell * 1.6 * charge, ramp[3], 0.5 * charge, forward));
     drawn.motes.push({
@@ -107,8 +107,8 @@ export function drawSweep(stage: Stage, lingerS: number): Staged {
   drawn.ribbons.push(...crescentRibbons(swing, swing.from, clock.head, look));
   drawn.ribbons.push(...speedLines(swing, swing.from, clock.head, look, cell, seed, 10));
   if (clock.swung < 1) {
-    drawTipShreds(drawn, swing, clock.head, look, cell, t, seed);
-    if (leads) drawn.ribbons.push(...heldBlade(hilt, swingPoint(swing, clock.head), wide, tones, 1));
+    drawTipSparks(drawn, swing, clock.head, look, cell, seed);
+    if (leads) heldSword(drawn, hilt, swingPoint(swing, clock.head), face, tones.body, { alpha: 1, alight: 0.35 });
   }
   if (since < 0) return drawn;
 
@@ -186,7 +186,7 @@ export function drawSweep(stage: Stage, lingerS: number): Staged {
       );
     }
   }
-  const dust = mixColor(DUST, ramp[3], 0.25);
+  const dust = mixColor(DUST, ramp[3], 0.08);
   for (let cloud = 0; cloud < DUST_CLOUDS; cloud++) {
     const along = (cloud / (DUST_CLOUDS - 1)) * 2 - 1;
     const age = (since - 0.03 - Math.abs(along) * 0.05 - scatter(cloud, seed + 31) * 0.1) / DUST_HANGS_S;
@@ -198,11 +198,11 @@ export function drawSweep(stage: Stage, lingerS: number): Staged {
         {
           x: floor.x + across.x * out + onward.x * drift,
           y: floor.y + across.y * out + onward.y * drift,
-          z: floor.z + cell * (0.25 + 0.9 * outCubic(age)) * (0.6 + 0.4 * scatter(cloud, seed + 33)),
+          z: floor.z + cell * (0.2 + 0.45 * outCubic(age)) * (0.6 + 0.4 * scatter(cloud, seed + 33)),
         },
         cell * (0.7 + 0.8 * outCubic(age)),
         dust,
-        0.5 * Math.min(1, age * 8, (1 - age) * 1.6),
+        0.34 * Math.min(1, age * 8, (1 - age) * 1.6),
         forward * 0.5
       )
     );

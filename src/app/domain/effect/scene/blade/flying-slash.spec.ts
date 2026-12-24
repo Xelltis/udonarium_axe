@@ -8,11 +8,13 @@ import {
   CELL,
   CRESCENT_POINTS,
   crescentBodiesOf,
-  hotEdgesOf,
+  crescentsOf,
   lengthOf,
+  outerEdgeOf,
   seamsOf,
   stagedAt,
   TARGET,
+  tornOf,
   whiteLinesOf,
   widestOf,
 } from '@axe/testing/blade-effect-stage';
@@ -47,7 +49,7 @@ describe('a cut that flies', () => {
   const lands = effectBlowsOf(single)[0].atMs / 1000;
 
   it('flies as a crescent across its way, its horns swept back towards the caster', () => {
-    const edge = hotEdgesOf(stagedAt(single, cast, lands * 0.5)).at(-1)!;
+    const edge = crescentsOf(stagedAt(single, cast, lands * 0.5)).at(-1)!;
     const middle = edge.points[MIDDLE];
 
     expect(Math.abs(edge.points[0].y - edge.points.at(-1)!.y)).toBeGreaterThan(CELL * 2);
@@ -57,20 +59,19 @@ describe('a cut that flies', () => {
     expect(middle.x).toBeGreaterThan(TARGET.x);
   });
 
-  it('leads with its white-hot edge, a body of full colour in a dark rim streaming behind it', () => {
+  it('leads with its hard edge, a body of full colour torn into strands streaming behind it', () => {
     const drawn = stagedAt(single, cast, lands * 0.5);
-    const edge = hotEdgesOf(drawn).at(-1)!;
-    const body = crescentBodiesOf(drawn).at(-1)!;
+    const body = crescentsOf(drawn).at(-1)!;
 
-    expect(edge.points[MIDDLE].x).toBeLessThan(body.points[MIDDLE].x);
-    expect(widestOf(body)).toBeGreaterThan(widestOf(edge) * 2);
+    expect(outerEdgeOf(body, MIDDLE).x).toBeLessThan(body.points[MIDDLE].x);
     expect(widestOf(body)).toBeGreaterThan(CELL * 0.4);
+    expect(tornOf(body)).toBeGreaterThan(0);
     expect(body.blend).toBe('color');
     expect(drawn.motes.filter((mote) => mote.shape === 'lick').length).toBeGreaterThan(5);
   });
 
   it('leaves two afterimages of itself where it has just been, fainter the further back', () => {
-    const edges = hotEdgesOf(stagedAt(single, cast, lands * 0.7));
+    const edges = crescentsOf(stagedAt(single, cast, lands * 0.7));
     const xs = edges.map((edge) => edge.points[MIDDLE].x);
 
     expect(edges).toHaveLength(3);
@@ -93,11 +94,11 @@ describe('a cut that flies', () => {
 
   it('carries on through its target a little way and is gone', () => {
     const through = stagedAt(single, cast, lands + 0.07);
-    const edge = hotEdgesOf(through).at(-1)!;
+    const edge = crescentsOf(through).at(-1)!;
 
     expect(edge.points[MIDDLE].x).toBeLessThan(TARGET.x);
     expect(edge.points[MIDDLE].x).toBeGreaterThan(TARGET.x - CELL * 1.5);
-    expect(hotEdgesOf(stagedAt(single, cast, lands + 0.25))).toEqual([]);
+    expect(crescentsOf(stagedAt(single, cast, lands + 0.25))).toEqual([]);
   });
 
   it('lands as two bright lines crossed through the target, a burst, and two seams that gape and close', () => {
@@ -124,7 +125,7 @@ describe('a cut that flies', () => {
     const volley = flyingOf(4);
     const blows = effectBlowsOf(volley).map((blow) => blow.atMs / 1000);
     const nearest = (drawn: Staged) =>
-      hotEdgesOf(drawn)
+      crescentsOf(drawn)
         .filter((edge) => edge.alpha === 1)
         .sort((a, b) => a.points[MIDDLE].x - b.points[MIDDLE].x)[0];
     const edges = blows.map((at) => nearest(stagedAt(volley, cast, at - 0.03)));
@@ -139,9 +140,9 @@ describe('a cut that flies', () => {
   it('crosses only the last cut of a volley with a second', () => {
     const volley = flyingOf(4);
     const blows = effectBlowsOf(volley).map((blow) => blow.atMs / 1000);
-    const seamsAfter = (index: number) => seamsOf(stagedAt(volley, cast, blows[index] + 0.3)).length;
+    const seamsAfter = (index: number) => seamsOf(stagedAt(volley, cast, blows[index] + 0.18)).length;
 
-    expect(seamsAfter(3) - seamsAfter(0)).toBeGreaterThanOrEqual(2);
+    expect(seamsAfter(3)).toBeGreaterThan(seamsAfter(0));
   });
 
   it('only flies where it is a stage of a run, landing nothing', () => {

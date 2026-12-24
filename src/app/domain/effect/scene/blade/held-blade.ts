@@ -1,43 +1,55 @@
-import type { BladeTones } from '@axe/domain/effect/scene/blade/blade-tones';
+import type { Swing } from '@axe/domain/effect/scene/blade/crescent';
 import type { Staged } from '@axe/domain/effect/scene/choreography';
-import type { EffectRibbon } from '@axe/domain/effect/scene/effect-scene';
-import { glow, type Point } from '@axe/domain/effect/scene/parts';
+import { glow, type Point, wayBetween } from '@axe/domain/effect/scene/parts';
 
 /*
- * A blade of light held ready before a great stroke, and the light drawn in to it as it is gathered.
+ * The sword a stroke is made with: solid, its flat side to the plane it sweeps, and taken to light of
+ * its colour as it is swung; and the light drawn in to it as it is gathered before a great stroke.
  *
  * A ramp runs from the deepest shadow at 0 to white at 6.
  */
 
-/** How wide a blade held ready is along it, from its hilt to its point. */
-const HELD_BLADE = [0.7, 0.85, 0.95, 1, 0.92, 0.66, 0];
+/** How long a sword is against how far its point is held from the hand, its hilt lying behind the hand. */
+const SWORD_LONG = 1.18;
+const HAND_AT = 0.36;
 
-/**
- * A blade of light held ready, from its hilt to its point: a glow about it, and a white-hot heart
- * within a body of its colour within a dark outline.
- */
-export function heldBlade(hilt: Point, tip: Point, wide: number, tones: BladeTones, alpha: number): EffectRibbon[] {
-  if (alpha <= 0.01 || wide <= 0) return [];
-  const last = HELD_BLADE.length - 1;
-  const points = HELD_BLADE.map((_width, index) => ({
-    x: hilt.x + ((tip.x - hilt.x) * index) / last,
-    y: hilt.y + ((tip.y - hilt.y) * index) / last,
-    z: hilt.z + ((tip.z - hilt.z) * index) / last,
-  }));
-  const widths = HELD_BLADE.map((share) => wide * share);
-  return [
-    {
-      points,
-      widths: widths.map((width) => width * 3.4),
-      color: tones.glow,
-      alpha: 0.4 * alpha,
-      blend: 'light',
-      soft: 1,
-    },
-    { points, widths: widths.map((width) => width * 1.75), color: tones.rim, alpha: 0.8 * alpha, blend: 'color' },
-    { points, widths: widths.map((width) => width * 1.45), color: tones.body, core: tones.pale, alpha, blend: 'color' },
-    { points, widths: widths.map((width) => width * 0.6), color: tones.hot, core: '#ffffff', alpha, blend: 'color' },
-  ];
+/** How a sword held is seen: how far it is seen through, how far it is taken to light, and whether it is but an after-image. */
+export interface HeldLook {
+  readonly alpha: number;
+  readonly alight: number;
+  readonly ghost?: boolean;
+}
+
+/** A sword held in a hand with its point at another, its flat side the way it is given; see the head of this file. */
+export function heldSword(drawn: Staged, hand: Point, tip: Point, face: Point, color: string, look: HeldLook): void {
+  if (look.alpha <= 0.02) return;
+  const { way, length } = wayBetween(hand, tip);
+  const size = length * SWORD_LONG;
+  const middle = size * (0.5 - HAND_AT) + (length - size * (1 - HAND_AT)) * 0.5;
+  drawn.things.push({
+    shape: 'sword',
+    x: hand.x + way.x * middle,
+    y: hand.y + way.y * middle,
+    z: hand.z + way.z * middle,
+    size,
+    way,
+    face,
+    color,
+    alpha: look.alpha,
+    alight: look.alight,
+    ghost: look.ghost,
+  });
+}
+
+/** The way the flat side of a sword looks as it sweeps an arc: square to the plane of it, and up rather than down. */
+export function sweptFace({ travel, toward }: Pick<Swing, 'travel' | 'toward'>): Point {
+  const face = {
+    x: travel.y * toward.z - travel.z * toward.y,
+    y: travel.z * toward.x - travel.x * toward.z,
+    z: travel.x * toward.y - travel.y * toward.x,
+  };
+  const size = (Math.hypot(face.x, face.y, face.z) || 1) * (face.z < 0 ? -1 : 1);
+  return { x: face.x / size, y: face.y / size, z: face.z / size };
 }
 
 /** Light drawn in to a blade as it is gathered: sparks closing on a point from all about and above it, faster as it fills. */

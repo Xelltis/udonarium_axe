@@ -1,4 +1,5 @@
 import { clamp } from '@axe/core/util/clamp';
+import type { BladeTones } from '@axe/domain/effect/scene/blade/blade-tones';
 import { type Staged } from '@axe/domain/effect/scene/choreography';
 import { mixColor } from '@axe/domain/effect/scene/effect-ramp';
 import { type EffectRibbon } from '@axe/domain/effect/scene/effect-scene';
@@ -38,6 +39,17 @@ export function windPaintOf(ramp: readonly string[]): WindPaint {
     pale: mixColor(ramp[4], '#ffffff', 0.35),
     dustDeep: mixColor(DUST_DEEP, ramp[0], 0.12),
     dust: mixColor(DUST_PALE, ramp[3], 0.1),
+  };
+}
+
+/** The colours a blade made of air is drawn in: a body of the wind's own green, pale to white at its edge, in a slate rim. */
+export function windTonesOf(ramp: readonly string[], paint: WindPaint): BladeTones {
+  return {
+    rim: mixColor(paint.shadow, '#0a1614', 0.5),
+    body: mixColor(ramp[2], ramp[3], 0.35),
+    pale: mixColor(ramp[4], '#ffffff', 0.3),
+    hot: '#ffffff',
+    glow: ramp[3],
   };
 }
 

@@ -20,7 +20,7 @@ import { SLASH_IAI_DRAWN_AT, slashHits } from '@axe/domain/effect/timeline/blade
 
 /** How long the line takes to cross, and how long its streak takes to thin to a hair, in seconds. */
 const CROSSES_S = 0.05;
-const THINS_S = 0.3;
+const THINS_S = 0.14;
 /** How long the gash gapes, in seconds. */
 const GAPES_S = 0.95;
 /** When after the gash opens each of the cuts that follow flickers over the target, in seconds, and how each is tipped, in degrees. */
@@ -42,7 +42,7 @@ const PAST_TARGET = 2.6;
 const STEPS = 14;
 /** How thick the line is at its thinnest, as it lies waiting, and how much thicker as it is drawn, in cells. */
 const HAIR_CELLS = 0.06;
-const STREAK_CELLS = 0.55;
+const STREAK_CELLS = 0.2;
 /** How large the star of the impact frame is as the cut bursts open, in cells. */
 const FRAME_CELLS = 1.5;
 
@@ -96,13 +96,6 @@ export function drawDrawingCut(stage: Stage, lingerS: number): Staged {
         alpha: (0.25 + 0.5 * streak) * hair,
         blend: 'light',
         soft: 1,
-      },
-      {
-        points,
-        widths: taper.map((share) => share * (thick * 1.9 + cell * 0.05)),
-        color: tones.rim,
-        alpha: hair,
-        blend: 'color',
       },
       {
         points,
