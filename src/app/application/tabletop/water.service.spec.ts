@@ -96,7 +96,7 @@ describe('WaterService', () => {
       return `${col},${row}`;
     });
 
-    expect(across.toSorted()).toEqual(['17,18', '17,19', '18,17', '19,17', '20,17']);
+    expect([...across].sort()).toEqual(['17,18', '17,19', '18,17', '19,17', '20,17']);
   });
 
   it('keeps the table grid itself while all the water lies on the board', async () => {

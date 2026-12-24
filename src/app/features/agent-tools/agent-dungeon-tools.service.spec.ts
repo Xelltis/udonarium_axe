@@ -260,7 +260,7 @@ describe('AgentDungeonTools', () => {
     expect(property('market')['enum']).toEqual([...MARKETS]);
     for (const name of Object.values(AGENT_RUN_FLAGS)) expect(property(name)['type']).toBe('boolean');
     const choices = Object.keys(DEFAULT_RUN_OPTIONS).filter((key) => !(key in AGENT_RUN_FLAGS));
-    expect(choices.toSorted()).toEqual(CHOSEN.map(([key]) => key).toSorted());
+    expect([...choices].sort()).toEqual(CHOSEN.map(([key]) => key).sort());
     for (const [, name] of CHOSEN) expect(property(name)).toBeDefined();
     expect([property('rooms')['minimum'], property('rooms')['maximum']]).toEqual([RUN_ROOMS.least, RUN_ROOMS.most]);
     expect(property('traps')['maximum']).toBe(MOST_RUN_TRAPS);
