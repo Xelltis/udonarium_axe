@@ -50,7 +50,9 @@ async function confirmWith(page: Page, label: string): Promise<void> {
  * Inspiration, left at that whenever it comes up, for the rest of the test.
  */
 async function leaveEveryQuestion(page: Page): Promise<void> {
-  await page.addLocatorHandler(page.getByTestId('ask-band-pass'), (pass) => pass.click(), { noWaitAfter: true });
+  // Pressed at once, if it is still there: waited for, it would be waited for once left at that already.
+  const leave = (pass: Locator): Promise<void> => pass.evaluateAll<void, HTMLElement>(([one]) => one?.click());
+  await page.addLocatorHandler(page.getByTestId('ask-band-pass'), leave, { noWaitAfter: true });
 }
 
 test.describe('an adventure down a dungeon', () => {
@@ -115,8 +117,7 @@ test.describe('an adventure down a dungeon', () => {
 
     const hand = page.getByTestId('turn-hand');
     const pace = page.getByTestId('fight-pace');
-    const handName = async (): Promise<string> =>
-      (await hand.isVisible()) ? await page.getByTestId('turn-hand-name').innerText() : '';
+    const handName = async (): Promise<string> => (await page.getByTestId('turn-hand-name').allInnerTexts()).join();
     let foesMoved = false;
     let handsAfterFoes = 0;
     for (let turn = 0; turn < 20 && handsAfterFoes < 1; turn++) {
