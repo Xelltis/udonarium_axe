@@ -719,7 +719,7 @@ export async function waitMobileReady(page: Page): Promise<void> {
  * `clockHeld`) the page draws only as the spec runs them on, so there is no frame to wait for and
  * nothing closes before the spec runs the clocks, and it goes on at once.
  */
-async function drawnSoFar(page: Page): Promise<void> {
+export async function drawnSoFar(page: Page): Promise<void> {
   if (clockHeld(page)) return;
   await page.evaluate(
     () => new Promise<void>((done) => requestAnimationFrame(() => requestAnimationFrame(() => done())))

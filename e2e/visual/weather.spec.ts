@@ -1,5 +1,6 @@
 import { test } from '@playwright/test';
 
+import { drawnSoFar } from '../helpers';
 import { closeModal, closePanels, freeze, openTableSetting, prepare, settle, snap } from './fixtures';
 
 /**
@@ -35,10 +36,18 @@ test('an aurora stands in the night sky it turns the sky over the table to', asy
   await page.getByTestId('table-sky-kind').selectOption('clock');
   await page.locator('modal select[name="tableWeatherKind"]').selectOption({ label: 'オーロラ' });
   await closeModal(page);
-  // Looked at from low and from afar, for the sky past the board to come into the picture.
+  // Looked at from low and from afar, for the sky past the board to come into the picture. The page is let
+  // draw before each step, for none of them to be lost to the settings that are still closing.
+  await drawnSoFar(page);
   await page.mouse.move(1000, 600);
-  for (let step = 0; step < 7; step++) await page.keyboard.press('Shift+ArrowDown');
-  for (let turn = 0; turn < 8; turn++) await page.mouse.wheel(0, 120);
+  for (let step = 0; step < 7; step++) {
+    await page.keyboard.press('Shift+ArrowDown');
+    await drawnSoFar(page);
+  }
+  for (let turn = 0; turn < 8; turn++) {
+    await page.mouse.wheel(0, 120);
+    await drawnSoFar(page);
+  }
   await freeze(page);
   await settle(page, 800);
   await snap(page, 'weather-aurora');
