@@ -220,9 +220,19 @@ export interface MapSlowGround {
   color: string;
 }
 
+/** A colour laid thinly over the painted ground, cell by cell: snow, or the ground a side comes up on. */
+export interface MapTint {
+  readonly rect: MapRect;
+  readonly color: string;
+  /** How much of the ground it hides, from none of it to 1. */
+  readonly opacity: number;
+}
+
 export interface MapBlocks {
   blocks: MapBlock[];
   paint: MapPaint[];
+  /** What is laid thinly over the painted ground, the first of them undermost. Left out, there is none. */
+  tints?: readonly MapTint[];
   ambiences: MapAmbience[];
   /** Ground slow to cross, as a field of tall crops is. Left out, there is none. */
   slows?: MapSlowGround[];

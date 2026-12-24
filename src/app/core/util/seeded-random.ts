@@ -9,9 +9,15 @@ export function seededRandom(seed: number): () => number {
   };
 }
 
-/** A seed told by a name, the same for the same name wherever it is worked out. */
-export function seedOf(name: string): number {
-  let seed = 0x811c9dc5;
-  for (let at = 0; at < name.length; at++) seed = Math.imul(seed ^ name.charCodeAt(at), 0x01000193) >>> 0;
-  return seed;
+/** The seed of a name with nothing in it. */
+const UNTOLD = 0x811c9dc5;
+
+/**
+ * A seed told by a name, the same for the same name wherever it is worked out. The seed of a name that goes on from
+ * another is told by the rest of it and the seed of that: `seedOf('ab')` is `seedOf('b', seedOf('a'))`.
+ */
+export function seedOf(name: string, before = UNTOLD): number {
+  let seed = before;
+  for (let at = 0; at < name.length; at++) seed = Math.imul(seed ^ name.charCodeAt(at), 0x01000193);
+  return seed >>> 0;
 }

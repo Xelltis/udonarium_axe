@@ -27,6 +27,8 @@ export interface BoardSettingsHost {
   changed(): void;
   /** Says the board's sides have changed, so the sheet is given the new room. */
   resized(): void;
+  /** Whether this seat may set the board on every table, which changes what every table shows. */
+  setsTables(): boolean;
 }
 
 /**
@@ -98,6 +100,26 @@ export class BoardSettings {
     const board = this.host.board();
     if (board) board.pitch = clampBoardPitch(value);
     this.host.changed();
+  }
+
+  /**
+   * Whether the board stands on every table of the room rather than on its own table alone
+   * (`WhiteBoard.standsOnEveryTable`); written only by a seat the host lets set it.
+   */
+  get standsOnEveryTable(): boolean {
+    this.host.track();
+    return this.host.board()?.standsOnEveryTable ?? false;
+  }
+  set standsOnEveryTable(value: boolean) {
+    const board = this.host.board();
+    if (!board || !this.host.setsTables()) return;
+    board.standsOnEveryTable = value;
+    this.host.changed();
+  }
+
+  /** Whether this seat may set the board on every table, as the host answers it. */
+  get setsTables(): boolean {
+    return this.host.setsTables();
   }
 
   /** How far the board is turned on the table, in whole degrees. */

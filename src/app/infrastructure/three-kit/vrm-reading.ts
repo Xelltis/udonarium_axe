@@ -1,4 +1,5 @@
 import { meshesOf } from '@axe/infrastructure/three-kit/model-faces';
+import { hangCollider } from '@axe/infrastructure/three-kit/vrm-collider';
 import { VrmMotionMaker } from '@axe/infrastructure/three-kit/vrm-motion';
 import type { SwingingParts, TiedParts, VrmExpression, VrmRig } from '@axe/infrastructure/three-kit/vrm-rig';
 import {
@@ -201,7 +202,8 @@ function makeSwinging(plan: SwingingPlan, copy: Object3D): SwingingParts {
     const made = new Collider(collider.shape);
     made.position.copy(collider.position);
     made.quaternion.copy(collider.quaternion);
-    find(node)?.add(made);
+    const bone = find(node);
+    if (bone) hangCollider(bone, made);
     return made;
   });
   const groups: VRMSpringBoneColliderGroup[] = plan.groups.map((indexes) => ({

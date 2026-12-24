@@ -784,8 +784,9 @@ describe('a village with a stream and mills on the table', () => {
     expect(checked).toBeGreaterThan(20);
   });
 
-  it('stays within the terrain limit on every board, each mill drawn as its model a single block', () => {
-    for (const gridType of GRIDS) {
+  it.each(GRIDS)(
+    'stays within the terrain limit on every board, each mill drawn as its model a single block, on grid %i',
+    (gridType) => {
       for (const size of [20, 40, 60]) {
         for (const density of [0, 50, 100]) {
           for (const seed of [1, 7, 42]) {
@@ -805,7 +806,7 @@ describe('a village with a stream and mills on the table', () => {
         }
       }
     }
-  });
+  );
 
   it('floods its paddies as high over the terrace as over flat ground, the stream’s water standing under the terrace', () => {
     const village = layMillStream(laySettlement('village', 40, 30, 3), 40, 30, 3);

@@ -441,6 +441,221 @@ describe('zoneStateOf', () => {
   });
 });
 
+describe('being in a zone by standing in it', () => {
+  const joining = resolveZoneRules({ enabled: true, sizes: '5:3:5,10:4:7,20:6:10', joinOnEnter: true });
+
+  /** A zone of its own at a point: one piece of each side in it. */
+  function fight(id: string, x: number, y: number, more: Partial<ZoneInput> = {}): [ZoneInput, ZonePieceInput[]] {
+    return [
+      zone(id, x, y, more),
+      [piece(`${id}-a`, x, y, { zone: id }), piece(`${id}-b`, x, y, { zone: id, side: 'npc' })],
+    ];
+  }
+
+  function joined(zones: [ZoneInput, ZonePieceInput[]][], pieces: ZonePieceInput[], more: Partial<ZoneWorld> = {}) {
+    return zoneStateOf(
+      world(
+        zones.map(([one]) => one),
+        [...zones.flatMap(([, own]) => own), ...pieces],
+        { rules: joining, ...more }
+      )
+    );
+  }
+
+  it('takes in a piece whose middle stands inside, and says so, where the room has it so', () => {
+    const state = joined([fight('z1', 10, 10)], [piece('walker', 12, 10)]);
+
+    expect(state.zoneOf('walker')?.id).toBe('z1');
+    expect(state.zones[0].count).toBe(3);
+    expect(state.insideOf('walker')).toEqual([]);
+    expect(state.entries).toEqual([{ id: 'walker', zone: 'z1', from: '', bound: false }]);
+    expect(state.writes.setPieceZones).toEqual([{ id: 'walker', zone: 'z1' }]);
+  });
+
+  it('leaves the piece standing in it on its own where the room does not have it so', () => {
+    const state = joined([fight('z1', 10, 10)], [piece('walker', 12, 10)], { rules });
+
+    expect(state.zoneOf('walker')).toBeNull();
+    expect(state.insideOf('walker').map((view) => view.id)).toEqual(['z1']);
+    expect(state.entries).toEqual([]);
+    expect(state.writes.setPieceZones).toEqual([]);
+  });
+
+  it('leaves out a piece whose middle is past the edge, one off the field, down, unseen, or on no side', () => {
+    const state = joined(
+      [fight('z1', 10, 10)],
+      [
+        piece('past', 13.1, 10),
+        piece('off', 11, 10, { offField: true }),
+        piece('down', 11, 10, { down: true }),
+        piece('unseen', 11, 10, { unseen: true }),
+        piece('sideless', 11, 10, { side: null }),
+      ]
+    );
+
+    expect(state.entries).toEqual([]);
+    expect(state.zones[0].members).toEqual(['z1-a', 'z1-b']);
+  });
+
+  it('keeps an unseen piece that has joined a zone in it', () => {
+    const state = joined([fight('z1', 10, 10)], [piece('unseen', 11, 10, { zone: 'z1', unseen: true })]);
+
+    expect(state.zoneOf('unseen')?.id).toBe('z1');
+    expect(state.writes.setPieceZones).toEqual([]);
+  });
+
+  it('takes a piece standing in two zones into the one whose centre is nearer, whatever their order', () => {
+    const nearer = (x: number) => joined([fight('z1', 10, 10), fight('z2', 15, 10)], [piece('walker', x, 10)]);
+
+    expect(nearer(12.2).entries).toMatchObject([{ id: 'walker', zone: 'z1' }]);
+    expect(nearer(12.8).entries).toMatchObject([{ id: 'walker', zone: 'z2' }]);
+    expect(nearer(12.5).entries).toMatchObject([{ id: 'walker', zone: 'z1' }]);
+  });
+
+  it('keeps a piece in its own zone within a metre outside it, though it stands in another', () => {
+    const own = piece('mover', 13.8, 10, { zone: 'z1' });
+
+    const state = joined([fight('z1', 10, 10), fight('z2', 16, 10)], [own]);
+
+    expect(state.zoneOf('mover')?.id).toBe('z1');
+    expect(state.entries).toEqual([]);
+  });
+
+  it('has a piece carried further out of its zone into another leave the one for the other', () => {
+    const own = piece('mover', 16, 11, { zone: 'z1' });
+
+    const state = joined([fight('z1', 10, 10), fight('z2', 16, 10)], [own]);
+
+    expect(state.entries).toEqual([{ id: 'mover', zone: 'z2', from: 'z1', bound: false }]);
+    expect(state.writes.setPieceZones).toEqual([{ id: 'mover', zone: 'z2' }]);
+  });
+
+  it('says a piece comes from no zone where the one it names is not there any longer', () => {
+    const state = joined([fight('z1', 10, 10)], [piece('mover', 11, 10, { zone: 'gone' })]);
+
+    expect(state.entries).toMatchObject([{ id: 'mover', from: '' }]);
+  });
+
+  it('takes in whoever the zone covers once it has grown, until it covers nobody more', () => {
+    const line = [
+      piece('p3', 11, 10),
+      piece('p4', 12, 10),
+      piece('p5', 13, 10),
+      piece('p6', 10, 13),
+      piece('p7', 13.9, 10),
+      piece('p8', 10, 13.9),
+      piece('p9', 6.1, 10),
+      piece('q1', 10, 6.1),
+      piece('q2', 10, 14.1),
+      piece('q3', 15.9, 10),
+      piece('q4', 16.5, 10),
+    ];
+
+    const state = joined([fight('z1', 10, 10)], line);
+
+    expect(state.zones[0].count).toBe(10);
+    expect(state.zones[0].shape.reach).toBe(4 * M);
+    expect(state.entries.map((entry) => entry.id)).toEqual(['p3', 'p4', 'p5', 'p6', 'p7', 'p8', 'p9', 'q1']);
+
+    const more = joined([fight('z1', 10, 10)], [...line, piece('r1', 10, 11)]);
+
+    expect(more.zones[0].shape.reach).toBe(6 * M);
+    expect(more.zones[0].count).toBe(13);
+    expect(more.zoneOf('q3')?.id).toBe('z1');
+    expect(more.zoneOf('q4')).toBeNull();
+  });
+
+  it('settles in one go: read again once written, it has nothing more to write', () => {
+    const zones = [fight('z1', 10, 10), fight('z2', 14.5, 10), fight('z3', 10, 17)];
+    const pieces = Array.from({ length: 60 }, (_, index) =>
+      piece(`p${index}`, 5 + (index % 10) * 1.3, 6 + Math.floor(index / 10) * 2.1, {
+        side: index % 3 ? 'pc' : 'npc',
+        zone: index % 7 ? '' : 'z2',
+      })
+    );
+    const first = joined(zones, pieces);
+    const update = new Map(first.writes.updateZones.map((one) => [one.id, one]));
+    const zoneNow = new Map(first.writes.setPieceZones.map((one) => [one.id, one.zone]));
+
+    const again = zoneStateOf(
+      world(
+        zones
+          .map(([one]) => one)
+          .filter((one) => !first.writes.removeZones.includes(one.id))
+          .map((one) => ({ ...one, centre: update.get(one.id)?.centre ?? one.centre })),
+        [...zones.flatMap(([, own]) => own), ...pieces].map((one) => ({
+          ...one,
+          zone: zoneNow.get(one.id) ?? one.zone,
+          stayed: true,
+        })),
+        { rules: joining }
+      )
+    );
+
+    expect(first.entries.length).toBeGreaterThan(5);
+    expect(again.entries).toEqual([]);
+    expect(again.writes).toEqual({ removeZones: [], updateZones: [], setPieceZones: [] });
+  });
+
+  it('is worked out the same whatever order the pieces and zones are read in', () => {
+    const zones = [fight('z1', 10, 10), fight('z2', 15, 10)];
+    const pieces = Array.from({ length: 24 }, (_, index) =>
+      piece(`p${index}`, 7 + (index % 8) * 1.5, 8 + (index % 3) * 2)
+    );
+    const all = [...zones.flatMap(([, own]) => own), ...pieces];
+    const read = (order: ZonePieceInput[], ground: ZoneInput[]) =>
+      zoneStateOf(world(ground, order, { rules: joining })).writes;
+
+    expect(read([...all].reverse(), [zones[1][0], zones[0][0]])).toEqual(read(all, [zones[0][0], zones[1][0]]));
+  });
+
+  it('joins a zone that grows over another’s centre into it, those standing in either in the one', () => {
+    const crowd = ['c1', 'c2', 'c3', 'c4'].map((id) => piece(id, 9, 10));
+
+    const state = joined([fight('z1', 10, 10), fight('z2', 13.8, 10)], crowd);
+
+    expect(state.zones.map((view) => view.id)).toEqual(['z1']);
+    expect(state.zones[0].members).toEqual(['c1', 'c2', 'c3', 'c4', 'z1-a', 'z1-b', 'z2-a', 'z2-b']);
+    expect(state.entries.map((entry) => entry.id)).toEqual(['c1', 'c2', 'c3', 'c4']);
+  });
+
+  it('takes a piece bound to another in with that one, and never on its own', () => {
+    const pieces = [
+      piece('mount', 12, 10),
+      piece('rider', 12, 10, { ridingOn: 'mount' }),
+      piece('holder', 18, 10),
+      piece('captive', 11, 10, { grabbedBy: 'holder', side: 'npc' }),
+    ];
+
+    const state = joined([fight('z1', 10, 10)], pieces);
+
+    expect(state.entries).toEqual([
+      { id: 'mount', zone: 'z1', from: '', bound: false },
+      { id: 'rider', zone: 'z1', from: '', bound: true },
+    ]);
+    expect(state.insideOf('captive').map((view) => view.id)).toEqual(['z1']);
+  });
+
+  it('ends a zone left with one side in it, though an enemy only stands there', () => {
+    const state = joined([], [piece('a', 10, 10, { zone: 'z1' }), piece('b', 11, 10, { side: 'npc' })], {
+      zones: [zone('z1', 10, 10)],
+    });
+
+    expect(state.writes.removeZones).toEqual(['z1']);
+    expect(state.entries).toEqual([]);
+  });
+
+  it('keeps a piece whose token has stayed where it was as the zone drew back from it, however far out', () => {
+    const far = (stayed: boolean) =>
+      zoneStateOf(
+        world([zone('z1', 10, 10)], [...fight('z1', 10, 10)[1], piece('c', 15.9, 10, { zone: 'z1', stayed })])
+      );
+
+    expect(far(true).zoneOf('c')?.id).toBe('z1');
+    expect(far(false).zoneOf('c')).toBeNull();
+  });
+});
+
 describe('shapesMeet', () => {
   it('tells whether a circle and a square meet', () => {
     const circle = { centre: { x: 0, y: 0 }, square: false, reach: 10 };

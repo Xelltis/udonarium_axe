@@ -61,6 +61,27 @@ describe('lintChatSyntax', () => {
     });
   });
 
+  describe('the bubble’s colour written in a line', () => {
+    it('finds a colour the chat does not know, which is said as written', () => {
+      expect(lint('[吹き出し:むらさきいろ]やあ')).toEqual([
+        expect.objectContaining({
+          severity: 'warning',
+          code: 'bubble.unknownColor',
+          params: { color: 'むらさきいろ' },
+          from: 0,
+          to: 13,
+        }),
+      ]);
+      expect(codes('[吹き出し:桃]やあ')).toEqual([]);
+    });
+
+    it('finds one written with nothing else said, which goes out as the words it is', () => {
+      expect(lint('[吹き出し:桃]')).toEqual([
+        expect.objectContaining({ severity: 'info', code: 'bubble.nothingSaid', from: 0, to: 8 }),
+      ]);
+    });
+  });
+
   describe('rolls', () => {
     it('says what the game system makes of the roll', () => {
       expect(codes('CC<=50', { rollCheck: () => ({ kind: 'plainText' }) })).toEqual(['dice.plainText']);

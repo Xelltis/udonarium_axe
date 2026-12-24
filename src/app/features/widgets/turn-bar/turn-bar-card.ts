@@ -94,8 +94,15 @@ export interface TurnBarLook {
   readonly nextRound: string;
   /** Each of the two strokes beside the number of the next round. */
   readonly stroke: string;
-  /** The name of a side whose phase it is. */
+  /**
+   * The heading of a side, which names the side whose phase it is: as tall as the faces in a band, the
+   * buttons that move the side kept below the name, and a line with them beside the name in a column.
+   */
   readonly side: string;
+  /** The name in a side's heading. */
+  readonly sideName: string;
+  /** Each button by a side's name that moves the side in the order. */
+  readonly sideMove: string;
   readonly face: string;
   /** The frame about a body and the parts listed along it, which act in its turn. */
   readonly parts: string;
@@ -124,7 +131,11 @@ export function turnBarLookOf(isDocked: boolean, isInColumn: boolean): TurnBarLo
     nextRound: isInColumn ? 'flex-row py-1' : 'flex-col',
     stroke:
       (isDocked ? 'bg-ui-border-panel' : 'bg-white/60 [box-shadow:0_0_3px_#000]') + (isInColumn ? ' h-px' : ' w-px'),
-    side: isInColumn ? 'my-0.5 ml-1 max-w-none' : 'max-w-18',
+    side: isInColumn ? 'my-0.5 ml-1 pr-1 items-center' : 'flex-col items-start justify-center',
+    sideName: isInColumn ? 'grow' : 'max-w-18',
+    sideMove: isDocked
+      ? 'bg-ui-input text-ui-text hover:text-ui-accent'
+      : 'bg-black/70 text-white text-shadow-none hover:bg-black',
     face: isInColumn
       ? 'w-full flex-row gap-2 rounded-none px-2 py-0.5 hover:bg-ui-menu-hover'
       : 'flex-col gap-1 rounded-md p-0',
@@ -135,4 +146,22 @@ export function turnBarLookOf(isDocked: boolean, isInColumn: boolean): TurnBarLo
         : ' items-start gap-1.5 rounded-[10px] border border-solid p-1'),
     aim: isDocked ? 'text-ui-accent' : 'text-[#8fd0ff]',
   };
+}
+
+/** The height of a line of a side's name, eleven pixels written tight. */
+const SIDE_NAME_LINE = 13.75;
+/** What the buttons that move a side take below its name: their own height and the gap above them. */
+const SIDE_MOVES_ROW = 24 + 4;
+const SIDE_NAME_CLAMPS = ['line-clamp-1', 'line-clamp-2', 'line-clamp-3'] as const;
+
+/**
+ * How many lines a side's name is written in at most, as the class that cuts it there: three, and in a
+ * heading as tall as the faces (`height`) that keeps the buttons that move the side below the name, as
+ * many as are left above them, one at the least. A heading in a column (`height` null) puts the
+ * buttons beside the name and grows with it.
+ */
+export function sideNameClampOf(height: number | null, movable: boolean): string {
+  if (height === null || !movable) return SIDE_NAME_CLAMPS[2];
+  const lines = Math.floor((height - SIDE_MOVES_ROW) / SIDE_NAME_LINE);
+  return SIDE_NAME_CLAMPS[Math.max(1, Math.min(3, lines)) - 1];
 }

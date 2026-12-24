@@ -7,11 +7,23 @@ import {
 } from '@axe/application/tabletop/map-generation/map-generation.service';
 import {
   DEFAULT_MAP_SETTINGS,
+  MAP_KINDS,
   MAP_SEED_LIMIT,
+  type MapKind,
   type MapSettings,
 } from '@axe/application/tabletop/map-generation/map-settings';
 import { AgentToolError } from '@axe/core/agent/agent-error';
 import { emitSelectGameTable } from '@axe/core/event/domain-events';
+import {
+  BATTLEFIELD_TOWN_STYLE_IDS,
+  type BattlefieldTownStyleId,
+} from '@axe/domain/tabletop/battlefield/battlefield-ground';
+import {
+  BATTLEFIELD_COMPOSITION_IDS,
+  BATTLEFIELD_COMPOSITIONS,
+  type BattlefieldCompositionId,
+  type BattlefieldMakeup,
+} from '@axe/domain/tabletop/battlefield/battlefield-request';
 import { DUNGEON_ATMOSPHERE_IDS, type DungeonAtmosphereId } from '@axe/domain/tabletop/dungeon/dungeon-atmosphere';
 import { clampRoomCount } from '@axe/domain/tabletop/dungeon/dungeon-generator';
 import {
@@ -32,9 +44,16 @@ export const AGENT_MAP_GRIDS: Readonly<Record<string, GridType>> = {
   hex_horizontal: GridType.HEX_HORIZONTAL,
 };
 
+/** The atmospheres each kind of map is made from; a battlefield is put together from what it is made up of. */
+const ATMOSPHERES: Readonly<Record<MapKind, readonly string[]>> = {
+  dungeon: DUNGEON_ATMOSPHERE_IDS,
+  field: FIELD_ATMOSPHERE_IDS,
+  battlefield: BATTLEFIELD_COMPOSITION_IDS,
+};
+
 /**
  * The AI link's tool for making a map, as the generator panel makes one and through the same service:
- * a dungeon or open country from its atmosphere, size and seed, built as a table of its own, the party
+ * a dungeon, open country or a battlefield from its atmosphere, size and seed, built as a table of its own, the party
  * stood at the way in where one is named. The map this seat's AI made last can be thrown away as a new
  * one is made, as the panel throws its own away when it rolls again; one the panel made is never taken.
  * One map is made at a time: a call while one is being made is refused, and which map was made last
@@ -84,7 +103,7 @@ export class AgentMapTools {
     if (!built) {
       throw new AgentToolError(
         'failed',
-        'That map has more terrain than a table may hold. Ask for fewer rooms, a smaller or sparser field, or squares rather than hexes.'
+        'That map has more terrain than a table may hold. Ask for fewer rooms, a smaller or sparser field, a smaller battlefield, or squares rather than hexes.'
       );
     }
     const shownInstead = args['replace_previous'] === true && this.mapGeneration.replace(this.last, built);
@@ -101,9 +120,9 @@ export class AgentMapTools {
 
   /** The settings the AI's arguments make, each left out taken as the panel starts on it and the seed rolled afresh. */
   private settingsOf(args: Readonly<Record<string, unknown>>): MapSettings {
-    const kind = args['kind'] === 'field' ? 'field' : 'dungeon';
+    const kind = MAP_KINDS.find((each) => each === args['kind']) ?? 'dungeon';
     const atmosphere = textArg(args, 'atmosphere');
-    const ids: readonly string[] = kind === 'field' ? FIELD_ATMOSPHERE_IDS : DUNGEON_ATMOSPHERE_IDS;
+    const ids = ATMOSPHERES[kind];
     if (atmosphere && !ids.includes(atmosphere)) {
       throw new AgentToolError(
         'invalid_input',
@@ -131,8 +150,36 @@ export class AgentMapTools {
       fieldDensity: clampFieldDensity(number('density', defaults.fieldDensity)),
       fieldRelief: clampFieldRelief(number('relief', defaults.fieldRelief)),
       fieldSeason: (season as FieldSeason) || defaults.fieldSeason,
+      ...(kind === 'battlefield' ? this.battlefieldOf(args, atmosphere as BattlefieldCompositionId | '') : {}),
       gridType: AGENT_MAP_GRIDS[textArg(args, 'grid')] ?? defaults.gridType,
       seed: number('seed', Math.floor(Math.random() * MAP_SEED_LIMIT)),
+    };
+  }
+
+  /**
+   * What only a battlefield is asked for: the parts of the board its atmosphere names, with the amounts
+   * given laid over them, how its towns are built, and what is shown and charged for on its ground.
+   */
+  private battlefieldOf(
+    args: Readonly<Record<string, unknown>>,
+    composition: BattlefieldCompositionId | ''
+  ): Pick<MapSettings, 'makeup' | 'townStyle' | 'sideZones' | 'slowGround'> {
+    const defaults = DEFAULT_MAP_SETTINGS;
+    const townStyle = textArg(args, 'town_style');
+    if (townStyle && !(BATTLEFIELD_TOWN_STYLE_IDS as readonly string[]).includes(townStyle)) {
+      throw new AgentToolError(
+        'invalid_input',
+        `There are no towns built as ${townStyle} (there are ${BATTLEFIELD_TOWN_STYLE_IDS.join(', ')}).`
+      );
+    }
+    return {
+      makeup: {
+        ...(composition ? BATTLEFIELD_COMPOSITIONS[composition] : defaults.makeup),
+        ...(args['amounts'] as Partial<BattlefieldMakeup> | undefined),
+      },
+      townStyle: (townStyle as BattlefieldTownStyleId) || defaults.townStyle,
+      sideZones: args['side_zones'] !== false,
+      slowGround: args['slow_ground'] !== false,
     };
   }
 }

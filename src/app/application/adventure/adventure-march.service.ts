@@ -10,9 +10,11 @@ import type { RunCast } from '@axe/domain/adventure/run-board';
 import { readRunOptions } from '@axe/domain/adventure/run-records';
 import { stepsToSnare } from '@axe/domain/adventure/run-snares';
 import { PeerCursor } from '@axe/domain/peer/peer-cursor';
-import { isUp } from '@axe/domain/rules5e/battle';
-import { footprintOf } from '@axe/domain/rules5e/battle-ground';
+import { isHere, isItsOwn } from '@axe/domain/rules5e/battle';
+import { footprintOf, isEthereal } from '@axe/domain/rules5e/battle-ground';
+import { strollerOf } from '@axe/domain/rules5e/gait';
 import { shutBySnares } from '@axe/domain/rules5e/snares';
+import { cellsOfFilth } from '@axe/domain/rules5e/trodden-ground';
 import { holdOn } from '@axe/domain/rules5e/uses';
 
 /**
@@ -30,8 +32,9 @@ export class AdventureMarchService {
   private readonly walks = new Map<string, Promise<void>>();
 
   /**
-   * Those who go along with one of the party: whoever is up and not somebody else's, and with one who goes
-   * quietly only those who do so too.
+   * Those who go along with one of the party: whoever can walk and is not somebody else's, on the plane that one is on,
+   * and with one who goes quietly only those who do so too. A disk that floats after its caster goes by that spell, and
+   * whoever rides by where its mount goes.
    */
   companions({ run, cast }: AdventureBoard, leader: RunCast): RunCast[] {
     if (leader.band || !readRunOptions(run.options).marchesTogether) return [];
@@ -39,7 +42,10 @@ export class AdventureMarchService {
       ({ band, mark, piece, fighter }) =>
         !band &&
         mark !== leader.mark &&
-        isUp(fighter) &&
+        isItsOwn(fighter) &&
+        !fighter.riding &&
+        fighter.creature.id !== 'floating-disk' &&
+        isEthereal(fighter) === isEthereal(leader.fighter) &&
         (leader.fighter.hidden === undefined || fighter.hidden !== undefined) &&
         this.adventure.mayPlay(piece) &&
         !this.adventure.isAnothers(piece)
@@ -64,14 +70,16 @@ export class AdventureMarchService {
   ): Promise<void> {
     if (companions.length < 1) return;
     const { battle, grid, cast } = board;
-    const others = cast.filter((one) => one.mark !== mark && !companions.includes(one) && !one.fighter.dead);
-    const shut = shutBySnares(battle, fighter);
+    const others = cast.filter((one) => one.mark !== mark && !companions.includes(one) && isHere(one.fighter));
+    const shut = new Set(
+      companions.flatMap(({ fighter: one }) => [...shutBySnares(battle, one), ...cellsOfFilth(battle, one)])
+    );
     for (let cell = 0; cell < battle.ground.cells.length; cell++)
       if (!this.vision.isCellShown(grid, cell)) shut.add(cell);
     const ways = planMarch(
       battle.ground,
       { at, span: fighter.span },
-      companions.map((one) => one.fighter),
+      companions.map((one) => strollerOf(one.fighter, one.fighter.at, false)),
       {
         taken: new Set(others.flatMap((one) => footprintOf(grid, one.fighter))),
         shut,
@@ -115,6 +123,7 @@ export class AdventureMarchService {
     for (let step = 1; step < way.length; step++) {
       if (!isStill() || !this.boards.isExplored(board) || isCarried(mark)) return;
       await GameObject.unwatched(() => this.steps.step(piece, table, grid, way[step], step === way.length - 1));
+      GameObject.unwatched(() => this.boards.bringRiders(board, piece));
       if (fighter.hidden !== undefined) await new Promise((rest) => setTimeout(rest, MOVE_STEP_MS));
     }
   }

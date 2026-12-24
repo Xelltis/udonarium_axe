@@ -27,6 +27,7 @@ import { TableRuler } from '@axe/domain/tabletop/table-ruler';
 import { TableTrigger } from '@axe/domain/tabletop/table-trigger';
 import { Terrain } from '@axe/domain/tabletop/terrain';
 import { TextNote } from '@axe/domain/tabletop/text-note';
+import { WhiteBoard } from '@axe/domain/tabletop/white-board';
 
 describe('what a switch may hang under', () => {
   beforeEach(() => TestBed.configureTestingModule({}));
@@ -166,6 +167,21 @@ describe('what a switch may hang under', () => {
 
     piece.setLocation('graveyard');
     expect(hostStandsOn(piece, table)).toBe(false);
+  });
+
+  it('stands a board on its own table, and on every table once it is set to stand on every table', () => {
+    const table = new GameTable();
+    table.initialize();
+    const other = new GameTable();
+    other.initialize();
+    const board = WhiteBoard.create('掲示板', 4, 3, 1);
+    table.appendChild(board);
+
+    expect(hostStandsOn(board, table)).toBe(true);
+    expect(hostStandsOn(board, other)).toBe(false);
+
+    board.standsOnEveryTable = true;
+    expect(hostStandsOn(board, other)).toBe(true);
   });
 
   it('stands no card held in a stack on the table, since the stack is what lies there', () => {

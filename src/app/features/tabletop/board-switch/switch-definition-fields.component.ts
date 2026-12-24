@@ -7,7 +7,7 @@ import { TRANSLATE_FN } from '@axe/application/i18n/translate.token';
 import { Network } from '@axe/core/network/network';
 import { ChatTab } from '@axe/domain/chat/chat-tab';
 import { matchesDiceBotSearch } from '@axe/domain/dice/dice-bot-search';
-import { answersApproach } from '@axe/domain/tabletop/board-switch/switch-approach';
+import { answersApproach, answersWords } from '@axe/domain/tabletop/board-switch/switch-approach';
 import {
   clampSwitchRange,
   everySwitchAction,
@@ -15,14 +15,17 @@ import {
   SWITCH_FLOWS,
   SWITCH_MOMENTS,
   SWITCH_SPEAKERS,
+  switchActionsOf,
   switchAsksOfPresser,
   SwitchDefinition,
   SwitchMoment,
   SwitchSpeaker,
 } from '@axe/domain/tabletop/board-switch/switch-definition';
+import { isSwitchWordHeard, newSwitchWord } from '@axe/domain/tabletop/board-switch/switch-heard';
 import { asTriggerRepeat, TRIGGER_REPEATS } from '@axe/domain/tabletop/trigger-event';
 import { SwitchActionListComponent } from '@axe/features/tabletop/board-switch/switch-action-list.component';
 import { SwitchFlagPanelService } from '@axe/features/tabletop/board-switch/switch-flag-panel.service';
+import { SwitchHeardFieldsComponent } from '@axe/features/tabletop/board-switch/switch-heard-fields.component';
 import { SwitchRequirementListComponent } from '@axe/features/tabletop/board-switch/switch-requirement-list.component';
 import { NgSelectWindowDirective } from '@axe/ui/directives/ng-select-window.directive';
 import { TranslocoModule } from '@jsverse/transloco';
@@ -40,7 +43,8 @@ let forms = 0;
  * Shared by the master's panel for a block's switch and by the map editor's brush for painted
  * ground that is pressed. Each change goes out as the part that changed rather than as the whole,
  * so whoever holds the switch writes it onto what the switch says at that moment. A switch that goes
- * on and off by turns shows its two lists one at a time, under a tab for each.
+ * on and off by turns shows its two lists one at a time, under a tab for each, and one that listens
+ * for words shows those before them.
  */
 @Component({
   selector: 'switch-definition-fields',
@@ -51,6 +55,7 @@ let forms = 0;
     NgSelectComponent,
     NgSelectWindowDirective,
     SwitchActionListComponent,
+    SwitchHeardFieldsComponent,
     SwitchRequirementListComponent,
     TranslocoModule,
   ],
@@ -69,8 +74,9 @@ export class SwitchDefinitionFieldsComponent {
    */
   readonly state = input<ShownList | null>(null);
   /**
-   * Whether the switch may go off as a piece comes near besides when it is pressed: one on the whole
-   * of what it hangs under, never one on a face of a block, which only a press sets off.
+   * Whether the switch may go off as a piece comes near or as a line is said besides when it is
+   * pressed: one on the whole of what it hangs under, never one on a face of a block, which only a
+   * press sets off.
    */
   readonly approachable = input(true);
   readonly changed = output<Partial<SwitchDefinition>>();
@@ -103,8 +109,8 @@ export class SwitchDefinitionFieldsComponent {
     off: everySwitchAction(this.definition().offActions).length,
   }));
 
-  /** How many more actions the switch may hold, over both its lists. */
-  protected readonly spare = computed(() => MAX_SWITCH_ACTIONS - this.counts().on - this.counts().off);
+  /** How many more actions the switch may hold, over both its lists and those of the words it listens for. */
+  protected readonly spare = computed(() => MAX_SWITCH_ACTIONS - switchActionsOf(this.definition()).length);
 
   /** Whether the master has opened what the switch asks of its presser, or folded it; null for neither yet. */
   private readonly requirementsOpened = signal<boolean | null>(null);
@@ -148,11 +154,20 @@ export class SwitchDefinitionFieldsComponent {
   /** Whether the switch goes off as a piece comes near, which the panel says how it is set off. */
   protected readonly nearing = computed(() => answersApproach(this.definition().when));
 
-  /** Has the switch go off at a moment or not, leaving it at least one. */
+  /** Whether the switch listens for words, which are written before what it does. */
+  protected readonly listening = computed(() => this.approachable() && answersWords(this.definition().when));
+
+  /**
+   * Has the switch go off at a moment or not, leaving it at least one. One that starts listening is
+   * given a word to write on where it has none, and loses those nothing was written on as it stops.
+   */
   protected setMoment(moment: SwitchMoment, on: boolean): void {
-    const held = this.definition().when;
-    const next = SWITCH_MOMENTS.filter((each) => (each === moment ? on : held.includes(each)));
-    if (next.length > 0) this.emit('when', next);
+    const { when: held, heard } = this.definition();
+    const when = SWITCH_MOMENTS.filter((each) => (each === moment ? on : held.includes(each)));
+    if (when.length < 1) return;
+    const written = heard.words.filter((word) => isSwitchWordHeard(word) || word.actions.length > 0);
+    const words = on && written.length < 1 ? [newSwitchWord()] : written;
+    this.changed.emit(moment === 'heard' ? { when, heard: { ...heard, words } } : { when });
   }
 
   protected setFlow(flow: string): void {

@@ -66,7 +66,9 @@ describe('SwitchTableActionsService', () => {
       tab,
       gameType: '',
       presserName: '勇者',
+      presserUserId: 'me',
       switchName: '落とし穴',
+      trail: { chain: ['pit'], presser: '', seat: 'me' },
       ...change,
     };
   }

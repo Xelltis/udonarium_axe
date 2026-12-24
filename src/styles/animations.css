@@ -113,7 +113,8 @@
  * defeated. Inline durations and delays set on a piece are overridden too.
  *
  * Left running are the ones that tell of something going on rather than decorate it: a spinner
- * while something loads, the pulse of a recording, the dots of someone writing.
+ * while something loads, the pulse of a recording, the dots of someone writing, and the glow of a
+ * limit a pick was refused by, which moves nothing.
  */
 :root.motion-reduced
   :is(
@@ -248,6 +249,16 @@
   }
   100% {
     opacity: 0;
+  }
+}
+
+/* a limit told again, as one more is refused than it allows */
+@keyframes limitGlow {
+  30% {
+    color: #fff3c4;
+    text-shadow:
+      0 0 6px #ffd166,
+      0 0 12px #ffd16699;
   }
 }
 

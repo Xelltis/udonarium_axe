@@ -11,6 +11,7 @@ import type { GroundMesh } from '@axe/domain/tabletop/world/ground-mesh';
 import type { LowWalls } from '@axe/domain/tabletop/world/near-walls';
 import type { SkyDome } from '@axe/domain/tabletop/world/sky-dome';
 import { type SkyLight, skyLightAt } from '@axe/domain/tabletop/world/sky-light';
+import type { TableWorldSpellWall } from '@axe/domain/tabletop/world/spell-walls';
 import type { TableWorld, TableWorldBoard } from '@axe/domain/tabletop/world/table-world';
 import { BackdropRing } from '@axe/infrastructure/table-3d/backdrop-ring';
 import { BoardLayers } from '@axe/infrastructure/table-3d/board-layers';
@@ -41,6 +42,7 @@ import { MovingPictures, type PictureWearer } from '@axe/infrastructure/table-3d
 import { readiesAhead } from '@axe/infrastructure/table-3d/ready-ahead';
 import { SkyLayer } from '@axe/infrastructure/table-3d/sky-layer';
 import { SolidLayer } from '@axe/infrastructure/table-3d/solid-layer';
+import { SpellWallLayer } from '@axe/infrastructure/table-3d/spell-wall-layer';
 import { SpriteLayer } from '@axe/infrastructure/table-3d/sprite-layer';
 import type {
   Table3dCamera,
@@ -242,6 +244,7 @@ class ThreeTableEngine implements Table3dEngine {
   private readonly floorCanvases = new FloorCanvasLayer();
   private readonly solids = new SolidLayer();
   private readonly fogAir = new FogAirLayer();
+  private readonly spellWalls = new SpellWallLayer((material, taking) => this.veil.cover(material, taking, true));
   private readonly weather = new WeatherLayer();
   private readonly effects = new EffectLayer();
   private readonly models = new ModelLayer(
@@ -307,6 +310,7 @@ class ThreeTableEngine implements Table3dEngine {
     this.scene.add(this.coins.group);
     this.scene.add(this.floorCanvases.group);
     this.scene.add(this.solids.group);
+    this.scene.add(this.spellWalls.group);
     this.scene.add(this.layers.group);
     this.scene.add(this.floorPictures.group);
     this.scene.add(this.water.group);
@@ -328,6 +332,7 @@ class ThreeTableEngine implements Table3dEngine {
     this.plan = plan;
     this.models.setDetail(plan.modelDetail);
     this.models.setStanding(plan.standingMotion);
+    this.spellWalls.setStanding(plan.standingMotion);
     this.floorPictures.setLongest(plan.floorPicturePx);
     this.sprites.setEffectDetail(plan.pictureEffects);
     this.models.setPictureEffects(plan.pictureEffects);
@@ -400,6 +405,7 @@ class ThreeTableEngine implements Table3dEngine {
       coins: this.coins.group.children.length,
       floorCanvases: this.floorCanvases.group.children.length,
       solids: this.solids.count,
+      spellWalls: this.spellWalls.shown,
       layers: this.layers.shown,
       floorPictures: this.floorPictures.shown,
       waterParts: this.water.shown,
@@ -567,6 +573,7 @@ class ThreeTableEngine implements Table3dEngine {
     const drifting = this.layers.advance(timeMs);
     const flowing = this.water.advance(timeMs);
     const hanging = this.fogAir.advance(timeMs);
+    const flickering = this.spellWalls.advance(timeMs);
     const passing = this.backdrops.advance(timeMs);
     const modelled = this.models.advance(timeMs);
     this.skirt.lay(this.boardEdge, this.models.hasSunk);
@@ -577,7 +584,8 @@ class ThreeTableEngine implements Table3dEngine {
     this.strike(timeMs);
     this.takeChanges();
     if (modelled === true || falling || posed === true) return true;
-    const slowly = drifting || flowing || hanging || passing || modelled === 'slowly' || posed === 'slowly';
+    const slowly =
+      drifting || flowing || hanging || flickering || passing || modelled === 'slowly' || posed === 'slowly';
     if (pictureDue === null) return slowly ? 'slowly' : false;
     return slowly ? Math.min(pictureDue, timeMs + SLOW_MOTION_FRAME_MS) : pictureDue;
   }
@@ -630,6 +638,11 @@ class ThreeTableEngine implements Table3dEngine {
 
   setFogAir(sheets: readonly Table3dFogAirSheet[], moving: boolean): void {
     this.fogAir.set(sheets, moving);
+    this.takeChanges();
+  }
+
+  setSpellWalls(walls: readonly TableWorldSpellWall[], cellPx: number, moving: boolean): void {
+    this.spellWalls.set(walls, cellPx, moving);
     this.takeChanges();
   }
 
@@ -754,7 +767,7 @@ class ThreeTableEngine implements Table3dEngine {
 
   /**
    * Takes up what the layers drifting past the board and behind it, the pictures laid on its floor, the
-   * water, the fog in the air and the models built or moved, which wants drawing.
+   * water, the fog in the air, the walls of magic and the models built or moved, which wants drawing.
    */
   private takeChanges(): void {
     const drifted = this.layers.takeChanged();
@@ -765,7 +778,8 @@ class ThreeTableEngine implements Table3dEngine {
     const modelled = this.models.takeChanged();
     const thrown = this.dice.takeChanged();
     const played = this.effects.takeChanged();
-    if (drifted || laid || flowed || hung || stood || modelled || thrown || played) this.changed = true;
+    const raised = this.spellWalls.takeChanged();
+    if (drifted || laid || flowed || hung || stood || modelled || thrown || played || raised) this.changed = true;
   }
 
   dispose(): void {
@@ -776,6 +790,7 @@ class ThreeTableEngine implements Table3dEngine {
     this.movingPictures.dispose();
     this.floorCanvases.dispose();
     this.solids.dispose();
+    this.spellWalls.dispose();
     this.layers.dispose();
     this.floorPictures.dispose();
     this.water.dispose();

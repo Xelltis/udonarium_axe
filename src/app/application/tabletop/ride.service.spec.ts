@@ -16,6 +16,7 @@ import { PeerCursor } from '@axe/domain/peer/peer-cursor';
 import { PeerRole } from '@axe/domain/peer/peer-role';
 import { GameTable } from '@axe/domain/tabletop/game-table';
 import { TurnState } from '@axe/domain/tabletop/turn-state';
+import { inNoTime } from '@axe/testing/in-no-time';
 import { keepPlayersToOwnPieces, sitAsPlayerInRoom } from '@axe/testing/play-limits-stub';
 import { TEST_PROVIDERS } from '@axe/testing/test-providers';
 
@@ -191,7 +192,7 @@ describe('RideService', () => {
     expect(planner.begin(rider)).toBe(true);
     expect(plan.plan()?.characterIdentifier).toBe(horse.identifier);
     plan.lookAt(10 * GRID + 10, 5 * GRID + 10);
-    await plan.run();
+    await inNoTime(() => plan.run());
 
     expect(horse.location.x).toBe(10 * GRID);
     expect(rider.location.x).toBe(10 * GRID);
@@ -255,7 +256,7 @@ describe('RideService', () => {
 
       planner.begin(rider);
       plan.lookAt(8 * GRID + 10, 5 * GRID + 10);
-      await plan.run();
+      await inNoTime(() => plan.run());
 
       expect(notices.map((notice) => notice.action?.label)).toEqual(['乗る']);
     });
@@ -470,10 +471,10 @@ describe('RideService', () => {
 
       planner.begin(rider);
       plan.lookAt(8 * GRID + 10, 5 * GRID + 10);
-      await plan.run();
+      await inNoTime(() => plan.run());
       planner.begin(rider);
       plan.lookAt(10 * GRID + 10, 5 * GRID + 10);
-      await plan.run();
+      await inNoTime(() => plan.run());
 
       expect(horse.rideMoveTurn).toBe(turn);
       expect(Number(horse.rideMoveM)).toBe(5);

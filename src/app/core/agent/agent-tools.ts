@@ -127,6 +127,7 @@ const KIND: AgentSchema = {
   description: 'The kind of thing, as describe_kinds names it.',
   minLength: 1,
 };
+const HOW_MUCH: AgentSchema = { type: 'string', enum: ['none', 'few', 'normal', 'many'] };
 const OBJECT_ID: AgentSchema = { type: 'string', description: 'The thing: its id, or its name as this seat sees it.' };
 const FIELDS: AgentSchema = {
   type: 'object',
@@ -861,15 +862,23 @@ export const AGENT_TOOLS: readonly AgentToolDefinition[] = [
         type: 'integer',
         description: 'The level the ready adventurers begin at. Leave out for 1.',
         minimum: 1,
-        maximum: 5,
+        maximum: 20,
       },
       fighters: { type: 'integer', minimum: 0, maximum: 6 },
       clerics: { type: 'integer', minimum: 0, maximum: 6 },
       rogues: { type: 'integer', minimum: 0, maximum: 6 },
-      wizards: {
+      wizards: { type: 'integer', minimum: 0, maximum: 6 },
+      barbarians: { type: 'integer', minimum: 0, maximum: 6 },
+      bards: { type: 'integer', minimum: 0, maximum: 6 },
+      druids: { type: 'integer', minimum: 0, maximum: 6 },
+      monks: { type: 'integer', minimum: 0, maximum: 6 },
+      paladins: { type: 'integer', minimum: 0, maximum: 6 },
+      rangers: { type: 'integer', minimum: 0, maximum: 6 },
+      sorcerers: { type: 'integer', minimum: 0, maximum: 6 },
+      warlocks: {
         type: 'integer',
         description:
-          'How many ready adventurers of each kind go down, six in all at the most with the characters brought. Leave all four out for one of each, or for none where characters are brought.',
+          'How many ready adventurers of each of the twelve kinds go down, six in all at the most with the characters brought. Leave all twelve out for a fighter, a cleric, a rogue and a wizard, or for none where characters are brought.',
         minimum: 0,
         maximum: 6,
       },
@@ -894,6 +903,81 @@ export const AGENT_TOOLS: readonly AgentToolDefinition[] = [
         description:
           'Whether the game master sees no more of the floors than the party does, as one of them. Leave out for yes.',
       },
+      marches_together: {
+        type: 'boolean',
+        description: 'Whether the rest of the party goes along with the one who is moved. Leave out for yes.',
+      },
+      stops_at_notice: {
+        type: 'boolean',
+        description: 'Whether a piece is stopped where somebody first notices it. Leave out for yes.',
+      },
+      surprise: {
+        type: 'boolean',
+        description: 'Whether those who were not noticed catch the others off their guard. Leave out for yes.',
+      },
+      strikes_the_fallen: {
+        type: 'boolean',
+        description: 'Whether foes strike at one who is down while others still stand. Leave out for no.',
+      },
+      keeps_floors: { type: 'boolean', description: 'Whether the floors gone through are kept. Leave out for no.' },
+      ailments: {
+        type: 'boolean',
+        description:
+          'Whether there are sicknesses to catch about the floors, and demons without a body. Leave out for yes.',
+      },
+      madness: {
+        type: 'boolean',
+        description:
+          'By the SRD 5.1: whether what drives the mind mad does so by its tables of madness. Leave out for no.',
+      },
+      dreads: {
+        type: 'boolean',
+        description:
+          'By the SRD 5.2.1: whether there is what terrifies and what frays the mind about. Leave out for no.',
+      },
+      beasts_met: {
+        type: 'boolean',
+        description:
+          'By the SRD 5.1: whether a druid turns only into ordinary beasts and those met on the way. Leave out for yes.',
+      },
+      supplies: {
+        type: 'boolean',
+        description: 'Whether the party needs something to eat and to drink every day. Leave out for yes.',
+      },
+      dry: {
+        type: 'boolean',
+        description:
+          'Whether there is no water to fill a skin with but what stands or runs there to be seen. Leave out for no.',
+      },
+      climate: {
+        type: 'string',
+        enum: ['place', 'mild', 'cold', 'heat'],
+        description:
+          'How warm it is: place, as the place is of itself, mild, or an extreme cold or heat to stand up to. Leave out for place.',
+      },
+      altitude: {
+        type: 'string',
+        enum: ['low', 'high', 'highest'],
+        description:
+          'By the SRD 5.2.1: how high up it lies: low, high (ten thousand feet, where a march tires twice as fast) or highest (twenty thousand). Leave out for low.',
+      },
+      feats_beyond: {
+        type: 'boolean',
+        description:
+          'By the SRD 5.2.1: whether those of the highest level gain a feat for what they live through beyond it. Leave out for no.',
+      },
+      foe_look: {
+        type: 'string',
+        enum: ['pictures', 'coins'],
+        description:
+          'What the foes are drawn as: each as the creature it is, or as the coin of its kind. Leave out for pictures.',
+      },
+      market: {
+        type: 'string',
+        enum: ['none', 'town', 'city', 'wondrous'],
+        description:
+          'By the SRD 5.2.1: how large the place is where the party trades in magic items, from no such trade at all. Leave out for town.',
+      },
     }),
   },
   {
@@ -902,18 +986,23 @@ export const AGENT_TOOLS: readonly AgentToolDefinition[] = [
     access: 'gm',
     timeoutMs: 180_000,
     description:
-      "Make a map as the map generator panel does, built as a table of its own: a dungeon of rooms and passages or open country, from an atmosphere, a size and a seed (the same seed makes the same map). An atmosphere it does not know is answered with the list of those it does. Everyone is switched to the new table unless switch_to is false. replace_previous takes away the map this seat's AI made last, once the new one is made; where everyone was looking at it, everyone is switched to the new one, switch_to false or not. One map is made at a time: a call while one is being made is refused. Answers the table, the seed and the master's notes on the map (rooms, hazards, what stands where).",
+      "Make a map as the map generator panel does, built as a table of its own: a dungeon of rooms and passages, open country, or a battlefield where towns, woods, hills, water and forts share one board, from an atmosphere, a size and a seed (the same seed makes the same map). An atmosphere it does not know is answered with the list of those it does. Everyone is switched to the new table unless switch_to is false. replace_previous takes away the map this seat's AI made last, once the new one is made; where everyone was looking at it, everyone is switched to the new one, switch_to false or not. One map is made at a time: a call while one is being made is refused. Answers the table, the seed and the master's notes on the map (rooms, hazards, what stands where, and of a battlefield where the two sides start).",
     input: input(
       {
-        kind: { type: 'string', enum: ['dungeon', 'field'] },
+        kind: { type: 'string', enum: ['dungeon', 'field', 'battlefield'] },
         atmosphere: {
           type: 'string',
           description:
-            "The look and kind of place, as the generator names it (stoneDungeon, woodland, village...). Leave out for the panel's first.",
+            'The look and kind of place, as the generator names it (stoneDungeon, woodland, village...); for a battlefield, what it is put together from (town, coast, river, fort, port, lake). Leave out for the one the panel starts on.',
         },
         rooms: { type: 'integer', description: 'For a dungeon: how many rooms.', minimum: 3, maximum: 20 },
         traps: { type: 'integer', description: 'For a dungeon: how many traps.', minimum: 0, maximum: 30 },
-        size: { type: 'integer', description: 'For a field: how many cells across.', minimum: 20, maximum: 60 },
+        size: {
+          type: 'integer',
+          description: 'For a field or a battlefield: how many cells across.',
+          minimum: 20,
+          maximum: 60,
+        },
         density: {
           type: 'integer',
           description: 'For a field: how thickly it is grown or built, 0 to 100.',
@@ -922,11 +1011,42 @@ export const AGENT_TOOLS: readonly AgentToolDefinition[] = [
         },
         relief: {
           type: 'integer',
-          description: 'For a field: how high its ground rises, in cells.',
+          description: 'For a field, how high its ground rises, and for a battlefield, its mountains; in cells.',
           minimum: 0,
           maximum: 6,
         },
         season: { type: 'string', enum: ['', 'spring', 'summer', 'autumn', 'winter'] },
+        amounts: {
+          type: 'object',
+          description:
+            'For a battlefield: how much there is of each part, over what its atmosphere has. Leave out what stays as it is.',
+          properties: {
+            towns: { type: 'integer', minimum: 0, maximum: 2 },
+            forts: { type: 'integer', minimum: 0, maximum: 1 },
+            forest: HOW_MUCH,
+            mountain: HOW_MUCH,
+            river: HOW_MUCH,
+            lake: HOW_MUCH,
+            coast: HOW_MUCH,
+            harbour: { type: 'boolean', description: 'Only where there are a town and a coast.' },
+          },
+          additionalProperties: false,
+        },
+        town_style: {
+          type: 'string',
+          enum: ['tiled', 'modern', 'sf'],
+          description: 'For a battlefield: how its towns are built. Leave out for tiled.',
+        },
+        side_zones: {
+          type: 'boolean',
+          description:
+            'For a battlefield: whether where the two sides start is painted on the ground. Leave out for yes.',
+        },
+        slow_ground: {
+          type: 'boolean',
+          description:
+            'For a battlefield: whether woods, hills and water cost more of a move to cross. Leave out for yes.',
+        },
         grid: { type: 'string', enum: ['square', 'hex_vertical', 'hex_horizontal'] },
         seed: { type: 'integer', minimum: 0 },
         name: { type: 'string', description: "The name of the table. Leave out for the atmosphere's.", maxLength: 200 },

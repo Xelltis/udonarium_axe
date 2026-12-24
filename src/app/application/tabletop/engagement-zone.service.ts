@@ -5,6 +5,7 @@ import { encodeI18nMessage } from '@axe/application/i18n/i18n-message';
 import { TRANSLATE_FN } from '@axe/application/i18n/translate.token';
 import { ObjectChangeService } from '@axe/application/sync/object-change.service';
 import { ProtocolMarksService } from '@axe/application/sync/protocol-marks.service';
+import { HeldPieceService } from '@axe/application/tabletop/held-piece.service';
 import { PieceLinksService } from '@axe/application/tabletop/piece-links.service';
 import { RoomRulesService } from '@axe/application/tabletop/room-rules.service';
 import { VisionService } from '@axe/application/tabletop/vision.service';
@@ -14,23 +15,28 @@ import { GameObject } from '@axe/core/sync/game-object';
 import { ObjectStore } from '@axe/core/sync/object-store';
 import { debounce } from '@axe/core/util/debounce';
 import { GameCharacter } from '@axe/domain/character/game-character';
-import { findReferencedElement } from '@axe/domain/data/element-reference';
 import { Party } from '@axe/domain/party/party';
 import { Config } from '@axe/domain/peer/config';
 import { PeerCursor } from '@axe/domain/peer/peer-cursor';
-import { CellGrid } from '@axe/domain/tabletop/fog/cell-grid';
+import { runsProtocol } from '@axe/domain/peer/protocol-marks';
+import { CellGrid, cellIndexAt } from '@axe/domain/tabletop/fog/cell-grid';
+import { GameTable, GridType } from '@axe/domain/tabletop/game-table';
 import { sheetNumberOf } from '@axe/domain/tabletop/move/move-cells';
-import { squarePxOf } from '@axe/domain/tabletop/move/move-grid';
+import { moveGridOf, squarePxOf } from '@axe/domain/tabletop/move/move-grid';
 import { MoveKind, moveKindNamed, parseMoveKinds } from '@axe/domain/tabletop/move/move-kind';
-import { boundBelow, boundTo } from '@axe/domain/tabletop/move/piece-bonds';
-import { pieceCentreOf, pieceCentreOffsetPx } from '@axe/domain/tabletop/move/piece-on-grid';
+import {
+  pieceCentreOf,
+  pieceCentreOffsetPx,
+  pieceCornerOn,
+  pieceWidthPx,
+} from '@axe/domain/tabletop/move/piece-on-grid';
 import { frontRidersOf } from '@axe/domain/tabletop/ride/ride-rules';
 import { TableSelecter } from '@axe/domain/tabletop/table-selecter';
 import { standsInPlay } from '@axe/domain/tabletop/tabletop-object';
 import { TurnState } from '@axe/domain/tabletop/turn-state';
 import { EngagementZone, zonesOn } from '@axe/domain/tabletop/zone/engagement-zone';
-import { FirePiece, FireReport, lineOfFire } from '@axe/domain/tabletop/zone/line-of-fire';
-import { gatheredAbout, ZonePoint } from '@axe/domain/tabletop/zone/zone-geometry';
+import { gatheredSpots, steppedOut } from '@axe/domain/tabletop/zone/zone-arrange';
+import { ZonePoint } from '@axe/domain/tabletop/zone/zone-geometry';
 import {
   mayMoveByZones,
   metresPerCell,
@@ -46,19 +52,41 @@ import {
   ZoneSnapshot,
   ZoneTable,
 } from '@axe/domain/tabletop/zone/zone-queries';
-import { DEFAULT_ZONE_RULES, ZoneRules } from '@axe/domain/tabletop/zone/zone-rules';
+import { DEFAULT_ZONE_RULES, ZoneArrange, ZoneRules } from '@axe/domain/tabletop/zone/zone-rules';
 import { sideOfPiece } from '@axe/domain/tabletop/zone/zone-sides';
 import {
   hasZoneWrites,
+  ZoneEntry,
   ZonePieceInput,
   ZoneState,
   zoneStateOf,
   ZoneView,
   ZoneWrites,
 } from '@axe/domain/tabletop/zone/zone-state';
+import { ZoneWatch } from '@axe/domain/tabletop/zone/zone-watch';
 
 /** How long after a change the peer that keeps zones in order waits before writing what followed. */
 const TIDY_DELAY_MS = 500;
+
+/**
+ * How long that peer leaves a piece that moved into a zone out of it: the hand carrying it may be
+ * another peer's, resting on its way through, and that peer writes where it was put down itself.
+ */
+const IN_HAND_MS = 3000;
+
+/** How near a token already stands to where it goes for it to be left as it is, in pixels. */
+const UNMOVED_PX = 0.01;
+
+/** No piece brought from anywhere. */
+const FROM_NOWHERE: ReadonlyMap<string, ZonePoint> = new Map();
+
+/** What a change to who is in which zone leaves to settle. */
+interface ZoneChange {
+  /** The zones to gather the tokens of. */
+  readonly gather: readonly string[];
+  /** The pieces put at a zone's centre for the while, and the middle of each token where it stood before. */
+  readonly stood?: ReadonlyMap<string, ZonePoint>;
+}
 
 const NO_ZONES: ZoneState = zoneStateOf({ zones: [], pieces: [], rules: DEFAULT_ZONE_RULES, pxPerMetre: 1 });
 
@@ -122,6 +150,10 @@ export interface ZoneReading {
  * and which end is worked out from who is in them. The peer that acts writes what followed at once,
  * and one peer, a game master where there is one, writes it a moment later for changes nobody made
  * through a zone at all, such as a piece deleted or carried off.
+ *
+ * A room may have every piece standing in a zone be in it. That is worked out with the rest, in
+ * {@link zoneStateOf}, whatever brought the piece there; all that is done here is to write it at once
+ * where this peer put the piece down.
  */
 @Injectable({ providedIn: 'root' })
 export class EngagementZoneService {
@@ -136,7 +168,11 @@ export class EngagementZoneService {
   private readonly vision = inject(VisionService);
   private readonly links = inject(PieceLinksService);
   private readonly names = inject(PieceNameService);
+  private readonly heldPiece = inject(HeldPieceService);
   private readonly t = inject(TRANSLATE_FN);
+
+  /** Where the pieces and zones were last seen, kept where the room's rules turn on it. */
+  private readonly watch = new ZoneWatch();
 
   /** The rules the room plays zones by. */
   readonly rules = computed<ZoneRules>(() => {
@@ -222,9 +258,12 @@ export class EngagementZoneService {
     const stopTurnEnd = hooks.onTurnEnd(() => this.confirmForming());
     const stopTurnStart = hooks.onTurnStart((identifier) => this.pullInAtTurnStart(identifier));
     effect(() => {
-      const writes = this.state().writes;
-      if (!hasZoneWrites(writes)) return;
-      untracked(() => this.tidySoon());
+      const snapshot = this.current();
+      if (!snapshot) return;
+      untracked(() => {
+        this.note(snapshot);
+        if (hasZoneWrites(snapshot.state.writes) || this.watch.hasDrawnBack) this.tidySoon();
+      });
     });
     inject(DestroyRef).onDestroy(() => {
       this.tidySoon.cancel();
@@ -259,17 +298,16 @@ export class EngagementZoneService {
     const joining = state.zoneOf(target.identifier) ?? state.zoneOf(attacker.identifier);
     const found = joining ? this.zoneById(joining.id) : null;
     const zone = found ?? new EngagementZone();
-    GameObject.batch(() => {
-      if (!found) {
-        zone.initialize();
-        zone.centre = world.snap(state.pointOf(target.identifier) ?? pieceCentreOf(target, world.table.gridSize));
-        world.table.appendChild(zone);
-      }
-      for (const piece of this.links.withPartners([attacker, target])) this.putInZone(piece, zone.identifier);
-    });
-    this.settle([zone.identifier]);
-    this.chat.sendSystemNotice(
-      'movement',
+    this.act(
+      () => {
+        if (!found) {
+          zone.initialize();
+          zone.centre = world.snap(state.pointOf(target.identifier) ?? pieceCentreOf(target, world.table.gridSize));
+          world.table.appendChild(zone);
+        }
+        for (const piece of this.links.withPartners([attacker, target])) this.putInZone(piece, zone.identifier);
+        return { gather: [zone.identifier] };
+      },
       encodeI18nMessage('feature.zone.chat.declared', {
         attacker: this.names.said(attacker),
         target: this.names.said(target),
@@ -279,23 +317,23 @@ export class EngagementZoneService {
   }
 
   /**
-   * Makes a zone at a point with the pieces given in it, as stepping into a move does: forming until
-   * the turn ends where turns are being kept, and in force at once otherwise or where `atOnce` says
-   * so. Null where zones are not played, or fewer than two pieces are given.
+   * Makes a zone at a point with the pieces given brought into it, wherever they stand, as stepping into
+   * a move does: forming until the turn ends where turns are being kept, and in force at once otherwise
+   * or where `atOnce` says so. Null where zones are not played, or fewer than two pieces are given.
    */
   formAt(point: ZonePoint, pieces: readonly GameCharacter[], atOnce = false): EngagementZone | null {
     const world = this.tableNow();
     if (!world || pieces.length < 2) return null;
     const turn = this.turnState();
     const zone = new EngagementZone();
-    GameObject.batch(() => {
+    const centre = world.snap(point);
+    this.act(() => {
       zone.initialize();
-      zone.centre = world.snap(point);
+      zone.centre = centre;
       zone.forming = !atOnce && turn && turn.phase !== 'idle' ? '1' : '';
       world.table.appendChild(zone);
-      for (const piece of this.links.withPartners(pieces)) this.putInZone(piece, zone.identifier);
+      return this.broughtInto(zone.identifier, centre, pieces, world.table.gridSize);
     });
-    this.settle([zone.identifier]);
     return zone;
   }
 
@@ -310,15 +348,14 @@ export class EngagementZoneService {
     if (state.zoneOf(identifier)) return;
     const crowded = state.insideOf(identifier).find((zone) => zone.overflowing);
     if (!crowded) return;
-    GameObject.batch(() => {
-      for (const one of this.links.withPartners([piece])) {
-        one.engagementZone = crowded.id;
-        one.zoneLeaveRound = '';
-      }
-    });
-    this.settle([crowded.id]);
-    this.chat.sendSystemNotice(
-      'movement',
+    this.act(
+      () => {
+        for (const one of this.links.withPartners([piece])) {
+          one.engagementZone = crowded.id;
+          one.zoneLeaveRound = '';
+        }
+        return { gather: [crowded.id] };
+      },
       encodeI18nMessage('feature.zone.chat.pulledIn', { name: this.names.said(piece) })
     );
   }
@@ -333,24 +370,15 @@ export class EngagementZoneService {
   }
 
   /**
-   * Pulls pieces into a zone, as the zone stopping a move does: each is put on the zone's centre and
-   * joins it, along with any piece holding on to it or held on to by it.
+   * Pulls pieces into a zone, as the zone stopping a move does: each joins it wherever it stands, along
+   * with any piece holding on to it or held on to by it, and is stood in it the way the room gathers.
    */
   pullInto(zoneId: string, pieces: readonly GameCharacter[]): void {
     const zone = this.zoneById(zoneId);
     const world = this.tableNow();
     const centre = zone?.centre;
     if (!zone || !world || !centre || pieces.length < 1) return;
-    GameObject.batch(() => {
-      for (const piece of this.links.withPartners(pieces)) {
-        const half = pieceCentreOffsetPx(piece, world.table.gridSize);
-        piece.engagementZone = zoneId;
-        piece.zoneLeaveRound = '';
-        piece.location.x = centre.x - half;
-        piece.location.y = centre.y - half;
-      }
-    });
-    this.settle([zoneId]);
+    this.act(() => this.broughtInto(zoneId, centre, pieces, world.table.gridSize));
   }
 
   /**
@@ -359,37 +387,36 @@ export class EngagementZoneService {
    */
   join(piece: GameCharacter, zoneId: string): void {
     if (!this.zoneById(zoneId)) return;
-    GameObject.batch(() => {
+    this.act(() => {
       for (const one of this.links.withPartners([piece])) this.putInZone(one, zoneId);
-    });
-    this.settle([zoneId]);
-    this.chat.sendSystemNotice(
-      'movement',
-      encodeI18nMessage('feature.zone.chat.joined', { name: this.names.said(piece) })
-    );
+      return { gather: [zoneId] };
+    }, this.joinedNotice(piece));
   }
 
-  /** Takes a piece out of its zone, leaving its token standing where it is. */
+  /**
+   * Takes a piece out of its zone, leaving its token standing where it is. Where the room has every piece
+   * standing in a zone be in it, the token steps out past the edge, along with what the piece rides.
+   */
   leave(piece: GameCharacter): void {
-    if (piece.engagementZone.length < 1) return;
-    this.putInZone(piece, '');
-    this.settle([]);
-    this.chat.sendSystemNotice(
-      'movement',
-      encodeI18nMessage('feature.zone.chat.left', { name: this.names.said(piece) })
-    );
+    if (piece.engagementZone.length < 1 && !this.stateNow().zoneOf(piece.identifier)) return;
+    const stepsOut = this.roomRules.zoneRules().joinOnEnter;
+    this.act(() => {
+      const leaving = stepsOut ? this.links.rideChainOf(piece) : [piece];
+      for (const one of leaving) this.putInZone(one, '');
+      if (stepsOut) this.stepOut(leaving[leaving.length - 1]);
+      return { gather: [] };
+    }, this.leftNotice(piece));
   }
 
   /** Takes a piece out of the fight altogether, or puts it back in. */
   toggleOffField(piece: GameCharacter): void {
     const off = piece.offField !== '1';
-    GameObject.batch(() => {
-      piece.offField = off ? '1' : '';
-      if (off) this.putInZone(piece, '');
-    });
-    this.settle([]);
-    this.chat.sendSystemNotice(
-      'movement',
+    this.act(
+      () => {
+        piece.offField = off ? '1' : '';
+        if (off) this.putInZone(piece, '');
+        return { gather: [] };
+      },
       encodeI18nMessage(off ? 'feature.zone.chat.offField' : 'feature.zone.chat.onField', {
         name: this.names.said(piece),
       })
@@ -399,27 +426,27 @@ export class EngagementZoneService {
   /** Says that nobody can see a piece, so nobody may stop its moves, or that they can again. */
   setUnseen(piece: GameCharacter, unseen: boolean): void {
     piece.unseen = unseen ? '1' : '';
+    this.takeInStanding();
   }
 
   /**
    * Says that a piece is down and cannot act, or that it is up again. A piece that goes down in a zone
-   * is out of it where it lies, and stays out once it is up until it joins again.
+   * is out of it where it lies, and stays out once it is up until it joins again, which it does at once
+   * where the room has every piece standing in a zone be in it.
    */
   setDown(piece: GameCharacter, down: boolean): void {
     const wasIn = piece.engagementZone.length > 0;
-    GameObject.batch(() => {
-      piece.downed = down ? '1' : '';
-      if (down) {
-        piece.engagementZone = '';
-        piece.zoneLeaveRound = '';
-      }
-    });
-    this.settle([]);
-    if (down && wasIn)
-      this.chat.sendSystemNotice(
-        'movement',
-        encodeI18nMessage('feature.zone.chat.down', { name: this.names.said(piece) })
-      );
+    this.act(
+      () => {
+        piece.downed = down ? '1' : '';
+        if (down) {
+          piece.engagementZone = '';
+          piece.zoneLeaveRound = '';
+        }
+        return { gather: [] };
+      },
+      down && wasIn ? encodeI18nMessage('feature.zone.chat.down', { name: this.names.said(piece) }) : ''
+    );
   }
 
   /** Says that a piece is held fast where it stands, or that it may move again. */
@@ -439,13 +466,12 @@ export class EngagementZoneService {
    */
   grab(holder: GameCharacter, captive: GameCharacter): void {
     if (holder === captive || captive.grabbedBy === holder.identifier || this.links.bodyOf(captive)) return;
-    GameObject.batch(() => {
-      captive.grabbedBy = holder.identifier;
-      this.links.standAt(captive, holder);
-    });
-    this.settle([]);
-    this.chat.sendSystemNotice(
-      'movement',
+    this.act(
+      () => {
+        captive.grabbedBy = holder.identifier;
+        this.links.standAt(captive, holder);
+        return { gather: [] };
+      },
       encodeI18nMessage('feature.zone.chat.grabbed', {
         holder: this.names.said(holder),
         captive: this.names.said(captive),
@@ -457,10 +483,11 @@ export class EngagementZoneService {
   release(captive: GameCharacter): void {
     const holder = this.links.holderOf(captive);
     if (captive.grabbedBy === '') return;
-    captive.grabbedBy = '';
-    this.settle([]);
-    this.chat.sendSystemNotice(
-      'movement',
+    this.act(
+      () => {
+        captive.grabbedBy = '';
+        return { gather: [] };
+      },
       encodeI18nMessage('feature.zone.chat.released', {
         captive: this.names.said(captive),
         holder: holder ? this.names.said(holder) : '',
@@ -469,10 +496,12 @@ export class EngagementZoneService {
   }
 
   /**
-   * Offers to declare a fight between a piece just put down and an enemy standing at the same point,
-   * where the room plays zones and the piece is in none.
+   * Settles where a piece just put down has come to stand, by hand or at the end of a planned move: it is
+   * in the zone it stands in at once, where the room has it so; and a fight is offered between it and an
+   * enemy standing at the same point, where the room plays zones and the piece is in none.
    */
   offerFight(piece: GameCharacter): void {
+    this.takeInStanding();
     const menu = this.menuOf(piece);
     if (!menu.enabled || menu.zone || menu.down || menu.foes.length < 1) return;
     const foe = this.objectStore.get<GameCharacter>(menu.foes[0].id);
@@ -496,8 +525,10 @@ export class EngagementZoneService {
   setSquare(zoneId: string, square: boolean): void {
     const zone = this.zoneById(zoneId);
     if (!zone) return;
-    zone.shape = square ? 'square' : '';
-    this.settle([zoneId]);
+    this.act(() => {
+      zone.shape = square ? 'square' : '';
+      return { gather: [zoneId] };
+    });
   }
 
   /** Ends a zone outright, taking every piece out of it. */
@@ -510,6 +541,7 @@ export class EngagementZoneService {
       }
       zone.destroy();
     });
+    this.takeInStanding();
   }
 
   /**
@@ -700,41 +732,6 @@ export class EngagementZoneService {
     };
   }
 
-  /**
-   * What stands between a shooter and a target as zones have it, and who the shot may land on; null
-   * where the room does not play zones.
-   */
-  lineOfFireFor(shooter: GameCharacter, target: GameCharacter): FireReport | null {
-    const snapshot = this.snapshot();
-    if (!snapshot) return null;
-    const { state, pieces, world } = snapshot;
-    const fireOf = (piece: ZonePieceInput): FirePiece => ({
-      id: piece.id,
-      point: state.pointOf(piece.id) ?? piece.point,
-      side: piece.side,
-      zone: state.zoneOf(piece.id)?.id ?? '',
-      inside: state.insideOf(piece.id).map((zone) => zone.id),
-      offField: piece.offField,
-    });
-    const from = pieces.find((piece) => piece.id === shooter.identifier);
-    const to = pieces.find((piece) => piece.id === target.identifier);
-    if (!from || !to) return null;
-    const clearName = world.rules.clearName;
-    const clear =
-      clearName.length > 0 &&
-      (shooter.buffs.find(clearName) !== null ||
-        (shooter.rootDataElement ? findReferencedElement(shooter.rootDataElement, clearName) : null) !== null);
-    return lineOfFire({
-      shooter: fireOf(from),
-      target: fireOf(to),
-      pieces: pieces.map(fireOf),
-      zones: state.zones.map((zone) => ({ id: zone.id, shape: zone.shape, members: zone.members })),
-      blockRadiusPx: world.rules.blockRadiusM * world.pxPerMetre,
-      pxPerMetre: world.pxPerMetre,
-      clear,
-    });
-  }
-
   /** The side a piece fights on, as zones tell sides apart; null where it is on none or zones are not played. */
   sideOf(piece: GameCharacter): string | null {
     return this.reading().sideOf(piece);
@@ -783,44 +780,29 @@ export class EngagementZoneService {
   /**
    * Settles what a move did among the zones: a piece that walked out of its zone has left it. Where
    * zones stop moves of themselves, a piece held walking out of a zone it stood in, or walking into
-   * one that holds it, is pulled to that zone's centre and joins it; where the side a move runs into
-   * chooses, that was settled before the piece walked.
+   * one that holds it, is pulled into that zone and joins it; where the side a move runs into chooses,
+   * that was settled before the piece walked. What the move did is judged by the zones as they were
+   * without the piece, before it counts as in one by standing there.
    */
   afterMove(piece: GameCharacter, start: ZoneMoveStart): void {
     const unstoppable = this.isUnstoppable(piece);
     if (piece.unstoppableMove !== '') piece.unstoppableMove = '';
-    const snapshot = this.snapshot();
+    const snapshot = this.snapshot(false);
     if (!snapshot) return;
     const gridSize = snapshot.world.table.gridSize;
     const outcome = zoneMoveOutcome(snapshot, piece.identifier, start, pieceCentreOf(piece, gridSize), unstoppable);
     if (outcome.kind === 'left') {
-      GameObject.batch(() => {
+      this.act(() => {
         piece.engagementZone = '';
         piece.zoneLeaveRound = '';
-      });
-      this.settle([]);
-      this.chat.sendSystemNotice(
-        'movement',
-        encodeI18nMessage('feature.zone.chat.left', { name: this.names.said(piece) })
-      );
+        return { gather: [] };
+      }, this.leftNotice(piece));
     } else if (outcome.kind === 'forgetLeave') {
       piece.zoneLeaveRound = '';
     } else if (outcome.kind === 'held') {
-      const stopped = outcome.zone;
-      // Put on the zone's centre before it is counted in, so a piece stopped a way off is not taken
-      // straight back out again for standing more than a metre outside.
-      GameObject.batch(() => {
-        for (const one of this.links.withPartners([piece])) {
-          const half = pieceCentreOffsetPx(one, gridSize);
-          one.engagementZone = stopped.id;
-          one.zoneLeaveRound = '';
-          one.location.x = stopped.shape.centre.x - half;
-          one.location.y = stopped.shape.centre.y - half;
-        }
-      });
-      this.settle([stopped.id]);
-      this.chat.sendSystemNotice(
-        'movement',
+      const { id, shape } = outcome.zone;
+      this.act(
+        () => this.broughtInto(id, shape.centre, [piece], gridSize),
         encodeI18nMessage('feature.zone.chat.held', { name: this.names.said(piece) })
       );
     }
@@ -836,7 +818,11 @@ export class EngagementZoneService {
     return this.objectStore.get<TurnState>('TurnState');
   }
 
-  private snapshot(): ZoneSnapshot | null {
+  /**
+   * The zones as they are held now; without those in one by standing in it alone where `takesIn` is
+   * false, whatever the room has.
+   */
+  snapshot(takesIn = true): ZoneSnapshot | null {
     const world = this.tableNow();
     if (!world) return null;
     const parties = this.objectStore
@@ -850,18 +836,23 @@ export class EngagementZoneService {
       .filter((piece) => piece.isVisibleOnTable && standsInPlay(piece));
     // A part goes with its body as one riding goes with its mount.
     const mounts = new Map(onFloor.map((piece) => [piece.identifier, this.links.bondOf(piece).ridingOn ?? '']));
-    const pieces: ZonePieceInput[] = onFloor.map((piece) => ({
-      id: piece.identifier,
-      point: pieceCentreOf(piece, gridSize),
-      zone: piece.engagementZone,
-      offField: piece.offField === '1',
-      count: this.countOf(piece, world.rules),
-      side: sideOf(piece),
-      down: piece.downed === '1',
-      held: piece.heldFast === '1',
-      grabbedBy: this.links.holderOf(piece)?.identifier ?? '',
-      ridingOn: mounts.get(piece.identifier) ?? '',
-    }));
+    const pieces: ZonePieceInput[] = onFloor.map((piece) => {
+      const point = pieceCentreOf(piece, gridSize);
+      return {
+        id: piece.identifier,
+        point,
+        zone: piece.engagementZone,
+        offField: piece.offField === '1',
+        count: this.countOf(piece, world.rules),
+        side: sideOf(piece),
+        down: piece.downed === '1',
+        held: piece.heldFast === '1',
+        grabbedBy: this.links.holderOf(piece)?.identifier ?? '',
+        ridingOn: mounts.get(piece.identifier) ?? '',
+        unseen: this.isUnseen(piece),
+        stayed: world.rules.arrange !== 'ring' && this.watch.stayed(piece.identifier, piece.engagementZone, point),
+      };
+    });
     const front = frontRidersOf(
       onFloor.map((piece) => ({
         id: piece.identifier,
@@ -883,7 +874,8 @@ export class EngagementZoneService {
       square: zone.isSquare,
       forming: zone.isForming,
     }));
-    const state = zoneStateOf({ zones, pieces, rules: world.rules, pxPerMetre: world.pxPerMetre, snap: world.snap });
+    const rules = takesIn ? world.rules : { ...world.rules, joinOnEnter: false };
+    const state = zoneStateOf({ zones, pieces, rules, pxPerMetre: world.pxPerMetre, snap: world.snap });
     const turn = this.turnState();
     return {
       world,
@@ -913,38 +905,105 @@ export class EngagementZoneService {
   }
 
   /**
-   * Writes what followed from a change made here, at once, and gathers the tokens of the zones
-   * named and of any zone that moved round its centre.
+   * Makes a change to who is in which zone and writes what followed from it, all at once for the room,
+   * then says it in chat, and who was taken in by standing where a zone now is.
    */
-  private settle(gatherIds: readonly string[]): void {
-    const state = this.stateNow();
-    const moved = state.writes.updateZones.map((update) => update.id);
-    this.write(state.writes);
-    const settled = this.stateNow();
-    this.gather(settled, [...gatherIds, ...moved]);
+  private act(change: () => ZoneChange, notice = ''): void {
+    const before = this.snapshot();
+    if (before) this.note(before);
+    const entries = GameObject.batch(() => this.settle(change()));
+    if (notice) this.chat.sendSystemNotice('movement', notice);
+    this.sayEntries(entries);
   }
 
+  /**
+   * Writes at once that whoever stands in a zone is in it, where the room has it so and somebody stands in
+   * one without saying so yet.
+   */
+  private takeInStanding(): void {
+    if (!this.roomRules.zoneRules().joinOnEnter || this.stateNow().entries.length < 1) return;
+    this.act(() => ({ gather: [] }));
+  }
+
+  /**
+   * Writes what followed from a change made here, and gathers the tokens of the zones named, of any zone
+   * that moved, and of any that took somebody in; answers who was taken in. Where the room leaves tokens
+   * as they stand or in columns, those left outside a zone that drew back are brought in to its edge, so
+   * they are not taken for carried out of it.
+   */
+  private settle({ gather, stood = FROM_NOWHERE }: ZoneChange): readonly ZoneEntry[] {
+    const reckoned = this.snapshot();
+    if (!reckoned) return [];
+    this.note(reckoned);
+    const { writes, entries } = reckoned.state;
+    this.write(writes);
+    const settled = this.snapshot()!;
+    const moved = writes.updateZones.map((update) => update.id);
+    const entered = [...entries.map((entry) => entry.id), ...stood.keys()].map((id) => settled.state.zoneOf(id)?.id);
+    this.gather(settled, new Set([...gather, ...moved, ...entered]), stood);
+    const after = this.snapshot();
+    if (after) this.note(after);
+    return entries;
+  }
+
+  /** Writes what followed from changes nobody made through a zone, where this is the peer that does. */
   private readonly tidySoon = debounce(() => {
-    if (!this.keepsOrder()) return;
-    const state = this.stateNow();
-    if (!hasZoneWrites(state.writes)) return;
-    const moved = state.writes.updateZones.map((update) => update.id);
-    this.write(state.writes);
-    this.gather(this.stateNow(), moved);
+    if (!this.keepsOrder()) {
+      this.watch.takeDrawnBack();
+      return;
+    }
+    if (this.mayBeInHand(this.stateNow().entries)) {
+      this.tidySoon();
+      return;
+    }
+    this.sayEntries(GameObject.batch(() => this.settle({ gather: [] })));
   }, TIDY_DELAY_MS);
+
+  /** Whether a hand may still be carrying one of the pieces standing in a zone: this seat's, or another's. */
+  private mayBeInHand(entries: readonly ZoneEntry[]): boolean {
+    const inHand = this.heldPiece.held()?.identifier;
+    const since = Date.now() - IN_HAND_MS;
+    return entries.some((entry) => entry.id === inHand || this.watch.movedSince(entry.id, since));
+  }
+
+  /** Takes in where the pieces and zones are now, where the room's rules turn on where they were. */
+  private note({ world, pieces, state }: ZoneSnapshot): void {
+    if (world.rules.joinOnEnter || world.rules.arrange !== 'ring') this.watch.note(pieces, state, Date.now());
+  }
+
+  /**
+   * Says in chat who was taken into a zone by standing in it, and who left another for it. One that went in
+   * with the piece it is bound to goes unsaid, as when that one joins from its menu.
+   */
+  private sayEntries(entries: readonly ZoneEntry[]): void {
+    for (const entry of entries) {
+      const piece = this.objectStore.get<GameCharacter>(entry.id);
+      if (entry.bound || !(piece instanceof GameCharacter)) continue;
+      if (entry.from) this.chat.sendSystemNotice('movement', this.leftNotice(piece));
+      this.chat.sendSystemNotice('movement', this.joinedNotice(piece));
+    }
+  }
+
+  private joinedNotice(piece: GameCharacter): string {
+    return encodeI18nMessage('feature.zone.chat.joined', { name: this.names.said(piece) });
+  }
+
+  private leftNotice(piece: GameCharacter): string {
+    return encodeI18nMessage('feature.zone.chat.left', { name: this.names.said(piece) });
+  }
 
   /**
    * Whether this peer is the one that writes what followed from changes nobody made through a zone.
    *
    * The game master with the lowest peer identifier, or the lowest of all where there is no game
-   * master, among the peers whose version keeps zones in order at all.
+   * master, among the peers whose version keeps zones in order the way this one does.
    */
   private keepsOrder(): boolean {
     const mine = PeerCursor.myCursor;
     if (!mine) return false;
     const able = this.objectStore
       .getObjects<PeerCursor>(PeerCursor)
-      .filter((cursor) => cursor.zoneProtocol === '1' && cursor.peerId.length > 0);
+      .filter((cursor) => runsProtocol(cursor, 'zoneProtocol') && cursor.peerId.length > 0);
     const masters = able.filter((cursor) => cursor.isGameMaster);
     const pool = (masters.length > 0 ? masters : able).sort((a, b) => (a.peerId < b.peerId ? -1 : 1));
     return pool.length < 1 || pool[0] === mine;
@@ -968,43 +1027,106 @@ export class EngagementZoneService {
     });
   }
 
-  /** Stands the tokens of each zone named gathered about its centre, where they can still be told apart. */
-  private gather(state: ZoneState, zoneIds: readonly string[]): void {
-    const table = this.tableNow()?.table;
-    if (!table) return;
-    const wanted = new Set(zoneIds);
-    const views = state.zones.filter((view) => wanted.has(view.id));
-    if (views.length < 1) return;
-    GameObject.batch(() => {
-      for (const view of views) this.gatherOne(view, table.gridSize);
-    });
+  /**
+   * Puts pieces, and those bound together with them, in a zone and at its centre, wherever they stood, so
+   * that none is taken for carried out of it before the zone is gathered; answers where each stood, which
+   * is where the gathering has it come from.
+   */
+  private broughtInto(
+    zoneId: string,
+    centre: ZonePoint,
+    pieces: readonly GameCharacter[],
+    gridSize: number
+  ): ZoneChange {
+    const stood = new Map<string, ZonePoint>();
+    for (const piece of this.links.withPartners(pieces)) {
+      stood.set(piece.identifier, pieceCentreOf(piece, gridSize));
+      piece.engagementZone = zoneId;
+      piece.zoneLeaveRound = '';
+      this.standOn(piece, centre, gridSize);
+    }
+    return { gather: [zoneId], stood };
   }
 
   /**
-   * Stands a zone's tokens about its centre. Those bound to another in the zone, riding it or held
-   * on to by it, stand where it stands rather than taking a spot of their own.
+   * Stands the tokens of each zone named the way the room gathers them, and puts back a piece brought in
+   * that is in no zone after all. A zone that drew back without being named has its tokens outside brought
+   * in to the edge, unless the room gathers in a ring.
    */
-  private gatherOne(view: ZoneView, gridSize: number): void {
+  private gather(snapshot: ZoneSnapshot, named: ReadonlySet<string | undefined>, stood: ZoneChange['stood']): void {
+    const { arrange } = snapshot.world.rules;
+    const { gridSize } = snapshot.world.table;
+    const drawnBack = new Set(this.watch.takeDrawnBack());
+    GameObject.batch(() => {
+      for (const view of snapshot.state.zones) {
+        if (named.has(view.id)) this.gatherOne(view, arrange, snapshot, stood);
+        else if (arrange !== 'ring' && drawnBack.has(view.id)) this.gatherOne(view, 'none', snapshot, stood);
+      }
+      for (const [id, point] of stood ?? []) {
+        const piece = this.objectStore.get<GameCharacter>(id);
+        if (piece instanceof GameCharacter && !snapshot.state.zoneOf(id)) this.standOn(piece, point, gridSize);
+      }
+    });
+  }
+
+  /** Stands a zone's tokens where {@link gatheredSpots} has them, each coming from where it stood. */
+  private gatherOne(
+    view: ZoneView,
+    arrange: ZoneArrange,
+    { world, pieces }: ZoneSnapshot,
+    stood: ZoneChange['stood']
+  ): void {
+    const { gridSize } = world.table;
+    const sides = new Map(pieces.map((piece) => [piece.id, piece.side ?? '']));
     const members = view.members
       .map((id) => this.objectStore.get<GameCharacter>(id))
       .filter((piece): piece is GameCharacter => piece instanceof GameCharacter);
-    const bonded = members.map((piece) => this.links.bondOf(piece));
-    const inZone = new Set(bonded.map((piece) => piece.id));
-    const anchors = members.filter((_, index) => boundTo(bonded[index], inZone) === '');
-    const byId = new Map(members.map((piece) => [piece.identifier, piece]));
-    const ring = Math.min(view.shape.reach * 0.5, gridSize * Math.max(0.6, anchors.length * 0.25));
-    const spots = gatheredAbout(view.shape.centre, anchors.length, ring);
-    anchors.forEach((piece, index) => {
-      const half = pieceCentreOffsetPx(piece, gridSize);
-      piece.location.x = spots[index].x - half;
-      piece.location.y = spots[index].y - half;
-      piece.update();
-      for (const id of boundBelow(piece.identifier, bonded)) {
-        const one = byId.get(id)!;
-        this.links.standAt(one, piece);
-        one.update();
-      }
-    });
+    const spots = gatheredSpots(
+      arrange,
+      view.shape,
+      members.map((piece) => ({
+        ...this.links.bondOf(piece),
+        point: stood?.get(piece.identifier) ?? pieceCentreOf(piece, gridSize),
+        widthPx: pieceWidthPx(piece, gridSize),
+        side: sides.get(piece.identifier) ?? '',
+      })),
+      gridSize
+    );
+    for (const piece of members) {
+      const spot = spots.get(piece.identifier);
+      if (spot) this.standOn(piece, spot, gridSize);
+    }
+  }
+
+  /** Puts the middle of a piece's token on a point, and leaves one that stands there already untouched. */
+  private standOn(piece: GameCharacter, point: ZonePoint, gridSize: number): void {
+    const half = pieceCentreOffsetPx(piece, gridSize);
+    const x = point.x - half;
+    const y = point.y - half;
+    if (Math.abs(piece.location.x - x) < UNMOVED_PX && Math.abs(piece.location.y - y) < UNMOVED_PX) return;
+    piece.location.x = x;
+    piece.location.y = y;
+    piece.update();
+  }
+
+  /**
+   * Steps a piece that is out of its zone, but whose token still stands in one, out past the edge, along
+   * with what goes where it goes.
+   */
+  private stepOut(piece: GameCharacter): void {
+    const snapshot = this.snapshot(false);
+    const standingIn = snapshot?.state.insideOf(piece.identifier)[0];
+    if (!snapshot || !standingIn) return;
+    const { table } = snapshot.world;
+    const spot = steppedOut(
+      standingIn.shape,
+      snapshot.state.zones.map((zone) => zone.shape),
+      pieceCentreOf(piece, table.gridSize),
+      pieceWidthPx(piece, table.gridSize),
+      (point) => standingPointOn(table, piece, point)
+    );
+    this.standOn(piece, spot, table.gridSize);
+    this.links.carryBound(piece);
   }
 
   private tableNow(): ZoneTable | null {
@@ -1024,4 +1146,20 @@ export class EngagementZoneService {
   private config(): Config | null {
     return this.objectStore.get<Config>('Config');
   }
+}
+
+/**
+ * Where the middle of a piece goes for it to stand at a point of a table: on the cell there, where the
+ * table puts pieces on its grid. Null off the table.
+ */
+function standingPointOn(table: GameTable, piece: GameCharacter, point: ZonePoint): ZonePoint | null {
+  const { gridSize } = table;
+  if (point.x < 0 || point.y < 0 || point.x > table.width * gridSize || point.y > table.height * gridSize) return null;
+  if (table.gridType === GridType.NONE || !table.gridSnap) return point;
+  const grid = moveGridOf(table);
+  const cell = cellIndexAt(grid, point.x, point.y);
+  if (cell < 0) return null;
+  const corner = pieceCornerOn(grid, piece, gridSize, cell);
+  const half = pieceCentreOffsetPx(piece, gridSize);
+  return { x: corner.x + half, y: corner.y + half };
 }

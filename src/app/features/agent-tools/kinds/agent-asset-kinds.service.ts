@@ -35,6 +35,7 @@ import { selectHandCardsOf } from '@axe/domain/card/hand-cards';
 import { characterHolderOf } from '@axe/domain/card/hand-location';
 import { GameCharacter } from '@axe/domain/character/game-character';
 import { PIECE_SIZE_MAX_CELLS, PIECE_SIZE_MIN_CELLS } from '@axe/domain/character/piece-size';
+import { type ChatBubbleColors, chatBubbleOf } from '@axe/domain/chat/chat-color';
 import { type DataElement, DataElementFieldType } from '@axe/domain/data/data-element';
 import { DisclosureMode, normalizeDisclosureMode } from '@axe/domain/disclosure/disclosure';
 import { fileUnderFolder } from '@axe/domain/folder/folder-path';
@@ -115,6 +116,18 @@ const RIDE_SEATS = ['rider', 'passenger', 'cargo'] as const;
 
 /** The highest place a portrait may stand in chat, counted from 0. */
 const LAST_PORTRAIT_POSITION = VN_PORTRAIT_SLOT_COUNT - 1;
+
+/** A colour a piece's chat bubble may be set to: a hex colour, or empty for the page's own. */
+const BUBBLE_CODE = /^(?:#[0-9a-f]{3}|#[0-9a-f]{6})?$/i;
+
+/** The bubble one of a piece's chat colours is shown on, as the AI gives and is given it. */
+const CHAT_BUBBLE: AgentSchema = {
+  type: 'object',
+  description: "The bubble on a light page and on a dark one, each as #rrggbb, or empty for the page's own.",
+  properties: { light: { type: 'string', maxLength: 32 }, dark: { type: 'string', maxLength: 32 } },
+  required: ['light', 'dark'],
+  additionalProperties: false,
+};
 
 /** A picture, a sound or a 3D model the room holds, as the asset kinds go by it. */
 interface HeldAsset {
@@ -825,6 +838,25 @@ export class AgentAssetKinds {
           (value as string[]).forEach((code, slot) => (piece.chatColorCode[slot] = code));
           piece.touchChatColors();
         },
+      },
+      {
+        name: 'chat_bubbles',
+        description:
+          'The bubble each of its three chat colours is shown on, in the same order, on the table, by its portrait and in the log. A line may ask for another by opening with [bubble:colour].',
+        schema: { type: 'array', items: CHAT_BUBBLE, minItems: 3, maxItems: 3 },
+        access: 'write',
+        read: this.onSheet((piece) => piece.chatColorCode.map((_code, slot) => chatBubbleOf(piece, slot))),
+        put: (piece, value) => {
+          (value as ChatBubbleColors[]).forEach(({ light, dark }, slot) => {
+            piece.chatBubbleLight[slot] = light;
+            piece.chatBubbleDark[slot] = dark;
+          });
+          piece.touchChatColors();
+        },
+        refuse: (_piece, value) =>
+          (value as ChatBubbleColors[]).every(({ light, dark }) => BUBBLE_CODE.test(light) && BUBBLE_CODE.test(dark))
+            ? null
+            : 'A bubble is a colour written as #rrggbb or #rgb, or empty for the page’s own.',
       },
       numberField<GameCharacter>(
         'portrait_position',

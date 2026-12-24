@@ -9,6 +9,13 @@ import {
   writeEffectAction,
 } from '@axe/domain/tabletop/board-switch/switch-effect-action';
 import {
+  isSwitchHeardWritten,
+  noSwitchHeard,
+  readSwitchHeard,
+  SwitchHeard,
+  writeSwitchHeard,
+} from '@axe/domain/tabletop/board-switch/switch-heard';
+import {
   isSwitchNestedKind,
   listsInside,
   newNestedAction,
@@ -339,9 +346,9 @@ export type SwitchAction =
 
 /**
  * When a switch goes off: when it is pressed, when a piece ends its move on it, when a piece steps
- * on it on the way, or when a piece ends its move beside it.
+ * on it on the way, when a piece ends its move beside it, or when a line it listens for is said.
  */
-export const SWITCH_MOMENTS = ['press', 'stop', 'enter', 'adjacent'] as const;
+export const SWITCH_MOMENTS = ['press', 'stop', 'enter', 'adjacent', 'heard'] as const;
 
 export type SwitchMoment = (typeof SWITCH_MOMENTS)[number];
 
@@ -372,6 +379,8 @@ export interface SwitchDefinition {
   repeat: TriggerRepeat;
   /** When it goes off, in the order of `SWITCH_MOMENTS`; never none. */
   when: SwitchMoment[];
+  /** What it listens for, kept while it does not listen as well, so that it is there to listen for again. */
+  heard: SwitchHeard;
   flow: SwitchFlow;
   /** What has to hold before it can be pressed. */
   requires: SwitchRequirement[];
@@ -396,6 +405,7 @@ export function defaultSwitchDefinition(): SwitchDefinition {
     needsSight: false,
     repeat: DEFAULT_TRIGGER_REPEAT,
     when: ['press'],
+    heard: noSwitchHeard(),
     flow: 'same',
     requires: [],
     refusal: '',
@@ -437,6 +447,7 @@ const DEFINITION_KEYS = [
   'steps',
   'offSteps',
   'when',
+  'heard',
   'flow',
   'requires',
   'refusal',
@@ -640,6 +651,11 @@ function readActions(raw: unknown, depth: number, budget: SwitchBudget): SwitchA
  * with it, and whatever a newer version wrote that this one cannot read is kept so that writing
  * the switch back hands it on unchanged. A switch written with steps (`encodeSwitchDefinition`) is
  * read from them, else from the actions an older version wrote.
+ *
+ * What a switch listens for says itself whether it listens, since an older version writing the
+ * switch back keeps it whole and leaves the moment it does not know out of `when`. One that does
+ * nothing but listen keeps what it does there as well, out of an older version's reach, and is read
+ * so for as long as no older version has given it something to do as it is pressed.
  */
 export function parseSwitchDefinition(stored: string | null | undefined): SwitchDefinition {
   const fallback = defaultSwitchDefinition();
@@ -652,9 +668,19 @@ export function parseSwitchDefinition(stored: string | null | undefined): Switch
   }
   if (!isSwitchRecord(held)) return fallback;
   const stepped = Array.isArray(held['steps']);
+  const listening = isSwitchRecord(held['heard']) ? held['heard'] : {};
+  const moments = readSwitchMoments(held['when']);
+  const listens = moments.includes('heard') || (isSwitchRecord(held['heard']) && !readSwitchFlag(listening['off']));
+  const onlyListens =
+    listens &&
+    Array.isArray(listening['steps']) &&
+    ![held['actions'], held['steps'], held['offSteps']].some((list) => Array.isArray(list) && list.length > 0);
+  const lists = onlyListens
+    ? listening
+    : { steps: stepped ? held['steps'] : held['actions'], offSteps: held['offSteps'] };
   const budget: SwitchBudget = { left: MAX_SWITCH_ACTIONS };
-  const actions = readActions(stepped ? held['steps'] : held['actions'], 0, budget);
-  const offActions = stepped ? readActions(held['offSteps'], 0, budget) : [];
+  const actions = readActions(lists['steps'], 0, budget);
+  const offActions = stepped || onlyListens ? readActions(lists['offSteps'], 0, budget) : [];
   return {
     label: readSwitchText(held['label']),
     speaker: readSpeaker(held['speaker']),
@@ -664,7 +690,8 @@ export function parseSwitchDefinition(stored: string | null | undefined): Switch
     range: clampSwitchRange(held['range']),
     needsSight: readSwitchFlag(held['needsSight']),
     repeat: asTriggerRepeat(held['repeat']),
-    when: readSwitchMoments(held['when']),
+    when: onlyListens ? ['heard'] : readSwitchMoments([...moments, ...(listens ? ['heard'] : [])]),
+    heard: readSwitchHeard(held['heard'], (list) => readActions(list, 0, budget)),
     flow: readSwitchWord(held['flow'], SWITCH_FLOWS),
     requires: readSwitchRequirements(held['requires']),
     refusal: readSwitchText(held['refusal']),
@@ -808,6 +835,18 @@ export function everySwitchAction(actions: readonly SwitchAction[]): SwitchActio
   return every;
 }
 
+/**
+ * Every action a switch holds, with every action held inside those: what it does as it is pressed,
+ * either way it goes, and what each word it listens for does on its own, whether it listens now or not.
+ */
+export function switchActionsOf(definition: SwitchDefinition): SwitchAction[] {
+  return everySwitchAction([
+    ...definition.actions,
+    ...definition.offActions,
+    ...definition.heard.words.flatMap((word) => word.actions),
+  ]);
+}
+
 function mapActions(actions: readonly SwitchAction[], change: (action: SwitchAction) => SwitchAction): SwitchAction[] {
   return actions.map((action) =>
     change(
@@ -819,8 +858,9 @@ function mapActions(actions: readonly SwitchAction[], change: (action: SwitchAct
 }
 
 /**
- * The switch with every action put through a change: those of both its lists and every one held
- * inside those, an action held inside another changed before the one holding it.
+ * The switch with every action put through a change: those of both its lists, those of the words it
+ * listens for and every one held inside those, an action held inside another changed before the one
+ * holding it.
  */
 export function mapSwitchActions(
   definition: SwitchDefinition,
@@ -830,6 +870,10 @@ export function mapSwitchActions(
     ...definition,
     actions: mapActions(definition.actions, change),
     offActions: mapActions(definition.offActions, change),
+    heard: {
+      ...definition.heard,
+      words: definition.heard.words.map((word) => ({ ...word, actions: mapActions(word.actions, change) })),
+    },
   };
 }
 
@@ -856,6 +900,10 @@ export function switchNeedsSteps(definition: SwitchDefinition): boolean {
  * The switch as text, for the one place it is kept. A switch an older version can do as written
  * keeps the shape it always had; any other puts what it does in steps and leaves the actions an
  * older version reads empty.
+ *
+ * A switch that does nothing but listen puts what it does beside what it listens for and leaves the
+ * steps empty too: an older version, to which a switch it knows no moment of is pressed, reads it as
+ * one that does nothing, so that pressing it there gives nothing away.
  */
 export function encodeSwitchDefinition(definition: SwitchDefinition): string {
   const budget: SwitchBudget = { left: MAX_SWITCH_ACTIONS };
@@ -871,14 +919,29 @@ export function encodeSwitchDefinition(definition: SwitchDefinition): string {
     needsSight: definition.needsSight,
     repeat: definition.repeat,
   };
-  if (!switchNeedsSteps(definition))
-    return JSON.stringify({ ...head, actions: writeActions(definition.actions, 0, budget) });
+  const when = readSwitchMoments(definition.when);
+  const listens = when.includes('heard');
+  const onlyListens = listens && when.length === 1;
+  const steps = writeActions(definition.actions, 0, budget);
+  const offSteps = writeActions(definition.offActions, 0, budget);
+  const heard =
+    listens || isSwitchHeardWritten(definition.heard)
+      ? {
+          heard: {
+            ...(listens ? {} : { off: true }),
+            ...(onlyListens ? { steps, offSteps } : {}),
+            ...writeSwitchHeard(definition.heard, (actions) => writeActions(actions, 0, budget)),
+          },
+        }
+      : {};
+  if (!switchNeedsSteps(definition)) return JSON.stringify({ ...head, ...heard, actions: steps });
   return JSON.stringify({
     ...head,
+    ...heard,
     actions: [],
-    steps: writeActions(definition.actions, 0, budget),
-    offSteps: writeActions(definition.offActions, 0, budget),
-    when: readSwitchMoments(definition.when),
+    steps: onlyListens ? [] : steps,
+    offSteps: onlyListens ? [] : offSteps,
+    when,
     flow: definition.flow,
     requires: writeSwitchRequirements(definition.requires),
     refusal: definition.refusal,
@@ -1012,7 +1075,12 @@ function actionDoesAnything(action: SwitchAction): boolean {
   }
 }
 
+/** Whether a list of actions would do anything this version knows how to do. */
+export function listDoesAnything(actions: readonly SwitchAction[]): boolean {
+  return actions.some(actionDoesAnything);
+}
+
 /** Whether pressing the switch would do anything this version knows how to do, either way it goes. */
 export function switchDoesAnything(definition: SwitchDefinition): boolean {
-  return definition.actions.some(actionDoesAnything) || definition.offActions.some(actionDoesAnything);
+  return listDoesAnything(definition.actions) || listDoesAnything(definition.offActions);
 }

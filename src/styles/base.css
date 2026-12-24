@@ -275,6 +275,15 @@ body {
   bottom: calc(max(var(--axe-table-bottom, 0px), var(--axe-chat-lift, 0px)) + --spacing(--value(integer)));
 }
 
+/* Keeps a box stood with table-bottom-* below the top of the table's part of the screen: with table-most-28 it is no
+   taller than there is room for over table-bottom-28, but for a little at the top. What it holds has to shrink. */
+@utility table-most-* {
+  max-height: calc(
+    100dvh - var(--axe-table-top, 0px) - max(var(--axe-table-bottom, 0px), var(--axe-chat-lift, 0px)) -
+      --spacing(--value(integer)) - --spacing(2)
+  );
+}
+
 /* The same as table-bottom-*, but a step up from a band of the fight standing at the foot of the table, which says
    in --axe-band-top how far up from the foot of the screen it is clear of: table-over-band-28 stands right over it,
    and table-over-band-40 as far above that as table-bottom-40 stands above table-bottom-28. */

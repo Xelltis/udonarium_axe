@@ -38,6 +38,15 @@ describe('AgentReadTools', () => {
     return tools.handlers[tool](args, { signal });
   }
 
+  /** Waits for events with the clock moved on by hand to the end of the wait, for a wait nothing may come to. */
+  async function waitedOut(args: Record<string, unknown> = {}): Promise<AgentEventBatch> {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    const waiting = call('wait_for_events', { ...args, timeout_seconds: 1 }) as Promise<AgentEventBatch>;
+    await vi.advanceTimersByTimeAsync(1000);
+    vi.useRealTimers();
+    return waiting;
+  }
+
   function pieceAt(name: string, col: number, row: number): GameCharacter {
     const piece = GameCharacter.create(name, 1, '');
     piece.location = { name: 'table', x: (col - 1) * GRID, y: (row - 1) * GRID };
@@ -235,12 +244,9 @@ describe('AgentReadTools', () => {
     // The rule itself.
     expect(lines.flatMap((line) => views.lineRead(line)?.text ?? [])).toEqual(meant);
     // As they are said, which is also what a game master is handed with its turn.
-    const heard = (await waiting).events;
-    const later = (await call('wait_for_events', {
-      after: (await waiting).cursor,
-      timeout_seconds: 1,
-    })) as AgentEventBatch;
-    expect([...heard, ...later.events].map((event) => (event as { text?: string }).text)).toEqual(meant);
+    const heard = await waiting;
+    const later = await waitedOut({ after: heard.cursor });
+    expect([...heard.events, ...later.events].map((event) => (event as { text?: string }).text)).toEqual(meant);
     // As it reads back, from either tab.
     const read = (tab: string) =>
       (call('read_chat', { tab }) as { lines: { text: string }[] }).lines.map((line) => line.text);
@@ -477,7 +483,7 @@ describe('AgentReadTools', () => {
   it('returns nothing once the time is up, from now where no cursor is given', async () => {
     say('前の発言');
     TestBed.inject(AgentEventLog).start();
-    const batch = (await call('wait_for_events', { timeout_seconds: 1 })) as AgentEventBatch;
+    const batch = await waitedOut();
 
     expect(batch.events).toEqual([]);
     expect(batch.cursor).toMatch(/^[0-9a-z]+\.\d+$/);

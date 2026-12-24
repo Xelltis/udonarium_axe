@@ -1,7 +1,8 @@
 import { GridType } from '@axe/domain/tabletop/grid-type';
 import { FLAT_GROUND } from '@axe/domain/tabletop/ground/ground-surface';
+import { boardShapeOf } from '@axe/domain/tabletop/world/board-shape';
 import type { TableWorldFloorPicture } from '@axe/domain/tabletop/world/floor-pictures';
-import { boardShapeOf, type TableWorldBoard } from '@axe/domain/tabletop/world/table-world';
+import { type TableWorldBoard } from '@axe/domain/tabletop/world/table-world';
 import { LAYERS_OVER_BOARD, PICTURES_OVER_BOARD } from '@axe/infrastructure/table-3d/floor-order';
 import { FloorPictureLayer } from '@axe/infrastructure/table-3d/floor-picture-layer';
 import { type Material, Mesh, Texture } from 'three/webgpu';

@@ -29,6 +29,7 @@ import { GameObjectListPanelComponent } from '@axe/features/gm-object-list/game-
 import { GmToolbarComponent } from '@axe/features/gm-tools/gm-toolbar/gm-toolbar.component';
 import { RoomPanelService } from '@axe/features/panels/room-panel.service';
 import { TEST_PROVIDERS } from '@axe/testing/test-providers';
+import { UiToolbarScenesComponent } from '@axe/ui/components/toolbar-scenes/toolbar-scenes.component';
 import { TableToolDirective } from '@axe/ui/directives/table-tool.directive';
 
 describe('GmToolbarComponent', () => {
@@ -234,7 +235,18 @@ describe('GmToolbarComponent', () => {
       expect(marks().length).toBeGreaterThan(12);
     });
 
-    it('draws only the lineup of the scene it is turned to, each tool named by what it is', () => {
+    it('draws only the lineup of the scene it is turned to, by its marks alone as the whole bar is', () => {
+      const whole = marks().length;
+      fixture.nativeElement.querySelector('[data-testid="toolbar-scene-stage"]').click();
+      fixture.detectChanges();
+
+      expect(names()).toEqual([]);
+      expect(marks()).toContain('queue_music');
+      expect(marks().length).toBeLessThan(whole);
+    });
+
+    it('names each tool by what it is once this browser has the buttons named, on a scene and on the whole bar', () => {
+      scenes.setNames(true);
       fixture.nativeElement.querySelector('[data-testid="toolbar-scene-stage"]').click();
       fixture.detectChanges();
 
@@ -251,6 +263,33 @@ describe('GmToolbarComponent', () => {
       fixture.detectChanges();
       expect(names()).toContain('暗闇');
       expect(names()).not.toContain('ジュークボックス');
+
+      scenes.choose('all');
+      fixture.detectChanges();
+      expect(names()).toContain('暗闇');
+      expect(names().length).toBeGreaterThan(12);
+    });
+
+    it('draws the whole bar with the tabs put away, whatever scene it stood on, keeping the ⋯ to bring them back', () => {
+      const whole = marks();
+      scenes.choose('stage');
+      scenes.setTabs(false);
+      fixture.detectChanges();
+
+      expect(fixture.nativeElement.querySelector('[data-testid="toolbar-scenes"]')).toBeNull();
+      expect(fixture.nativeElement.querySelector('[data-testid="toolbar-scenes-more"]')).not.toBeNull();
+      expect(marks()).toEqual(whole);
+      scenes.setTabs(true);
+    });
+
+    it('opens the arrangement of the lineup it draws now, asked for from the menu of its tabs', () => {
+      const open = vi.spyOn(TestBed.inject(RoomPanelService), 'openMenuEditorOn').mockImplementation(() => undefined);
+      scenes.choose('stage');
+      fixture.detectChanges();
+
+      fixture.debugElement.query(By.directive(UiToolbarScenesComponent)).componentInstance.arrange.emit();
+
+      expect(open).toHaveBeenCalledWith('gmStage');
     });
 
     it('does what a tool of the lineup is for, as the whole bar does', () => {
@@ -265,6 +304,7 @@ describe('GmToolbarComponent', () => {
 
     it('follows the way this screen has arranged the lineup of a scene', () => {
       TestBed.inject(MenuLayoutService).save('gmStage', { nodes: [{ id: 'jukebox', command: 'jukebox' }] });
+      scenes.setNames(true);
       scenes.choose('stage');
       fixture.detectChanges();
 

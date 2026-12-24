@@ -205,6 +205,19 @@ describe('TabletopActionService', () => {
       expect(table.whiteBoards).toHaveLength(2);
     });
 
+    it('sets a board down beside one of another table set on every table', () => {
+      const elsewhere = new GameTable();
+      elsewhere.initialize();
+      onTestFinished(() => elsewhere.destroy());
+      const first = service.createWhiteBoard({ x: 0, y: 0, z: 0 });
+      first.standsOnEveryTable = true;
+      elsewhere.appendChild(first);
+
+      const second = service.createWhiteBoard({ x: 0, y: 0, z: 0 });
+
+      expect(second.location.x).not.toBe(first.location.x);
+    });
+
     it('lines them up along the same edge, a board width and a square apart', () => {
       service.createWhiteBoard({ x: 0, y: 0, z: 0 });
       const second = service.createWhiteBoard({ x: 0, y: 0, z: 0 });

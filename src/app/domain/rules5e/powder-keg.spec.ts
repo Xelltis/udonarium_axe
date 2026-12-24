@@ -92,7 +92,7 @@ describe('a keg of powder', () => {
     const cast = (id: string, over: Partial<Battle> = {}): Beat[] => {
       const battle = { ...rowOf({ a: 0, foe1: 8 }, [6]), ...over };
       const caster = fighterIn(battle, 'a');
-      caster.creature = adventurerOf('wizard', 9, '5.2.1');
+      caster.creature = adventurerOf('wizard', 5, '5.2.1');
       const use = usesOf(battle, caster, 'action').find((one) => one.cast?.spell.id === id)!;
       return perform(battle, caster, use, { at: at(7) }, low);
     };

@@ -33,6 +33,7 @@ import { ViewportService } from '@axe/application/ui/viewport.service';
 import { Network } from '@axe/core/network/network';
 import { ObjectStore } from '@axe/core/sync/object-store';
 import { isElementNode } from '@axe/core/util/dom-node';
+import { chatBubbleShown } from '@axe/domain/chat/chat-color';
 import { ChatMessage } from '@axe/domain/chat/chat-message';
 import { chatOfferShown } from '@axe/domain/chat/chat-offer';
 import { ChatTab } from '@axe/domain/chat/chat-tab';
@@ -214,7 +215,7 @@ export class ChatMessageComponent {
 
   /** The bubble the sender asked for on the theme being looked at, if they asked for one. */
   protected bubbleFor(message: ChatMessage): string {
-    return this.theme.resolved() === 'dark' ? message.messBubbleDark : message.messBubbleLight;
+    return chatBubbleShown(message, this.theme.resolved() === 'dark');
   }
 
   /**

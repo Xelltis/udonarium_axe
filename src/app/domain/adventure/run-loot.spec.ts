@@ -9,6 +9,9 @@ import { adventureFloor } from '@axe/testing/adventure-floors';
 import { dummy, rulesShelf } from '@axe/testing/rules5e-fights';
 
 const MANY = 600;
+const PARTY = Object.fromEntries(
+  RULES_EDITIONS.map((edition) => [edition, ADVENTURER_ROLES.map((role) => adventurerOf(role, 2, edition))])
+);
 const asked = (over: Partial<LootAsked> = {}): LootAsked => {
   const { edition = '5.2.1' } = over;
   return {
@@ -17,7 +20,7 @@ const asked = (over: Partial<LootAsked> = {}): LootAsked => {
     seed: 7,
     treasure: 'plain',
     edition,
-    party: ADVENTURER_ROLES.map((role) => adventurerOf(role, 2, edition)),
+    party: PARTY[edition],
     spells: rulesShelf(edition).spells,
     had: [],
     ...over,
@@ -36,20 +39,18 @@ describe('lootOf', () => {
     for (const other of others) expect(lootOf(other)).not.toEqual(lootOf(asked()));
   });
 
-  it('finds only what there is, in every kind of thing, on every floor and in both editions', () => {
-    for (const edition of RULES_EDITIONS) {
+  it.each(RULES_EDITIONS.flatMap((edition) => [1, 6, 12, 16].map((floor) => [floor, edition] as const)))(
+    'finds only what there is, in every kind of thing, on floor %i, %s',
+    (floor, edition) => {
       for (const kind of OPENED_KINDS) {
-        for (const floor of [1, 6, 12, 16]) {
-          const found = many({ edition, floor, thing: { id: 'f1', kind }, treasure: 'much' });
-          for (const { gold, items } of found) {
-            expect(Number.isInteger(gold) && gold >= 0).toBe(true);
-            for (const id of items) expect(magicItemOf(id), id).not.toBeNull();
-          }
-          expect(found.some(({ gold, items }) => gold > 0 || items.length > 0)).toBe(true);
-        }
+        const found = many({ edition, floor, thing: { id: 'f1', kind }, treasure: 'much' });
+        expect(found.every(({ gold }) => Number.isInteger(gold) && gold >= 0)).toBe(true);
+        const ids = new Set(found.flatMap(({ items }) => items));
+        expect([...ids].filter((id) => magicItemOf(id) === null)).toEqual([]);
+        expect(found.some(({ gold, items }) => gold > 0 || items.length > 0)).toBe(true);
       }
     }
-  });
+  );
 
   it('finds gold in every chest, and the more of everything the deeper and the more lavish', () => {
     const plain = many();
@@ -71,6 +72,20 @@ describe('lootOf', () => {
     expect(sortsOf(many({ thing: { id: 'f1', kind: 'barrel' } }), 'scroll')).toEqual([]);
   });
 
+  it('finds scrolls of every level there is by the deepest, those of cantrips with them', () => {
+    for (const edition of RULES_EDITIONS) {
+      const { spellOf } = rulesShelf(edition);
+      const levelsOn = (floor: number): Set<number | undefined> =>
+        new Set(
+          sortsOf(many({ edition, floor, thing: { id: 'f1', kind: 'bookshelf' } }), 'scroll').map(
+            (id) => spellOf(magicItemOf(id)!.of)?.level
+          )
+        );
+      const found = [1, 6, 11, 16].flatMap((floor) => [...levelsOn(floor)]);
+      expect([...new Set(found)].sort(), edition).toEqual([0, 1, 2, 3, 4, 5, 6, 7, 8, 9]);
+    }
+  });
+
   it('goes harder to come by as it goes deeper', () => {
     const top = sortsOf(many({ treasure: 'much' }), 'gear');
     const deep = sortsOf(many({ treasure: 'much', floor: 16 }), 'gear');
@@ -81,8 +96,17 @@ describe('lootOf', () => {
     expect(sortsOf(many({ floor: 16 }), 'potion')).not.toContain('potion-of-healing');
   });
 
+  it('finds armour told by what it wards from in one kind for each of those, however many of the party would have another', () => {
+    const party = [dummy({ scores: [18, 10, 10, 10, 10, 10] }), dummy({ trainedIn: { armour: 'light' } })];
+    const found = sortsOf(many({ party, treasure: 'much', floor: 12 }), 'gear').filter((id) => /^armour-of-r/.test(id));
+    const kindsOf = (harm: string): Set<string> =>
+      new Set(found.filter((id) => id.includes(`/${harm}/`)).map((id) => id.split('/')[2]));
+    expect(new Set(found.map((id) => id.split('/')[2])).size).toBe(2);
+    expect(['fire', 'cold', 'acid'].map((harm) => kindsOf(harm).size <= 1)).toEqual([true, true, true]);
+  });
+
   it('finds nothing nobody of the party has a use for, nor a thing to wear they have already', () => {
-    const [club] = [dummy()];
+    const club = dummy({ trainedIn: {} });
     const found = many({ party: [club], treasure: 'much' });
     expect(sortsOf(found, 'scroll')).toEqual([]);
     const gear = new Set(sortsOf(found, 'gear'));

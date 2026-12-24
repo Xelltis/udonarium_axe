@@ -38,6 +38,7 @@ import {
   writeTurnOpening,
 } from '@axe/domain/tabletop/turn-history';
 import {
+  roundActOut,
   roundAdvance,
   roundCloseInPassing,
   roundEndTurn,
@@ -47,6 +48,8 @@ import {
   roundNext,
   roundReset,
   roundSide,
+  roundTakeAgain,
+  roundUnact,
   TurnAnnouncement,
   TurnEffect,
   TurnLive,
@@ -56,7 +59,14 @@ import {
 } from '@axe/domain/tabletop/turn-machine';
 import { FactionPhaseMode, TurnOrderMode } from '@axe/domain/tabletop/turn-order-mode';
 import { comingTurns, QueuedTurn } from '@axe/domain/tabletop/turn-queue';
-import { buildTurnRoster, mayHoldTurn, mayInterruptTurn, TurnRoster } from '@axe/domain/tabletop/turn-roster';
+import {
+  buildTurnRoster,
+  mayActOutTurn,
+  mayHoldTurn,
+  mayInterruptTurn,
+  mayUnactTurn,
+  TurnRoster,
+} from '@axe/domain/tabletop/turn-roster';
 import { describeSide, normalizeFactionOrder, SideGroup, sideOfPiece } from '@axe/domain/tabletop/turn-side';
 import { readTurnHolding, TurnHolding, TurnPhase, TurnState, writeTurnHolding } from '@axe/domain/tabletop/turn-state';
 
@@ -345,6 +355,54 @@ export class TurnOrderService {
   interrupt(identifier: string): void {
     if (!this.mayTakeTurnFor(identifier)) return;
     this.press((state, table, live) => roundInterrupt(state, table, identifier, live));
+  }
+
+  /**
+   * Whether this reader may have the piece take its turn and end it at once ({@link actOut}): one it may
+   * take the turn for ({@link mayTakeTurnFor}), while a round is under way and reaches it, which has not
+   * had its turn this round unless it is the piece up.
+   */
+  mayActOut(identifier: string): boolean {
+    return this.mayTakeTurnFor(identifier) && mayActOutTurn(this.snapshot(), this.turnTable().order, identifier);
+  }
+
+  /**
+   * Has a piece take its turn and end it at once. For the piece up this ends its turn, as
+   * {@link endTurn} does; any other has its turn opened and closed while whoever is up stays up, its
+   * buffs counted down at both, announced in chat and recorded so it can be undone. Nothing where
+   * {@link mayActOut} says no.
+   */
+  actOut(identifier: string): void {
+    if (!this.mayTakeTurnFor(identifier)) return;
+    this.press((state, table, live) => roundActOut(state, table, identifier, live));
+  }
+
+  /**
+   * Ends the turn of whoever is up and gives a piece one more in the round, though it has had its own, for the rules of
+   * a game that say so. Nothing for a reader who may not take the turn for it ({@link mayTakeTurnFor}), but for one
+   * that plays a fight for everybody, `trusted`.
+   */
+  takeAgain(identifier: string, options: { readonly trusted?: boolean } = {}): void {
+    if (!options.trusted && !this.mayTakeTurnFor(identifier)) return;
+    this.press((state, table, live) => roundTakeAgain(state, table, identifier, live));
+  }
+
+  /**
+   * Whether this reader may mark the piece as not having had its turn this round ({@link unact}): one
+   * it may take the turn for, which has had its turn while the round is under way and is not up.
+   */
+  mayUnact(identifier: string): boolean {
+    return this.mayTakeTurnFor(identifier) && mayUnactTurn(this.snapshot(), this.turnTable().order, identifier);
+  }
+
+  /**
+   * Marks a piece, with those taking their turn in its, as not having had its turn this round, for the
+   * round to come to it again; announced in chat and recorded so it can be undone. What its turn counted
+   * down stays: only taking the round back puts that back. Nothing where {@link mayUnact} says no.
+   */
+  unact(identifier: string): void {
+    if (!this.mayTakeTurnFor(identifier)) return;
+    this.press((state, table, live) => roundUnact(state, table, identifier, live));
   }
 
   /**

@@ -1,0 +1,74 @@
+@if (questions.isAsking()) {
+  <span
+    class="inline-flex flex-wrap items-center justify-center gap-1.5"
+    role="group"
+    [attr.aria-label]="
+      'feature.dungeonRun.hand.questions.' + (questions.says() ? questions.says() + 'Head' : 'head') | transloco
+    "
+    data-testid="turn-hand-questions"
+  >
+    <span class="text-[12px] whitespace-nowrap text-[#c9b994] tabular-nums" aria-hidden="true">{{
+      'feature.dungeonRun.hand.questions.' + (questions.says() ? questions.says() + 'Head' : 'count')
+        | transloco: { count: questions.count(), most: questions.most() }
+    }}</span>
+    @for (one of questions.questions(); track one.question) {
+      <button
+        type="button"
+        class="touch-target m-0 inline-flex min-h-6.5 cursor-pointer items-center rounded-full border border-solid px-2.5 text-[12px] whitespace-nowrap shadow-none hover:shadow-none disabled:cursor-default disabled:opacity-40"
+        [class]="
+          one.isOn
+            ? 'border-transparent bg-[#ffd166] font-bold text-[#1b1406]'
+            : 'border-[#6b5a3c] bg-transparent text-[#f3ead9] hover:bg-white/15'
+        "
+        [attr.aria-pressed]="one.isOn"
+        [disabled]="!one.isOn && questions.isShut()"
+        [attr.data-testid]="'turn-hand-question-' + one.question"
+        (click)="toggle(one, $event)"
+      >
+        {{ words().question(one.question) }}
+      </button>
+    }
+  </span>
+  @for (said of questions.words(); track $index) {
+    <button
+      type="button"
+      class="touch-target m-0 inline-flex min-h-6.5 max-w-full cursor-pointer items-center gap-1 rounded-full border border-solid border-transparent bg-[#ffd166] px-2.5 text-[12px] font-bold text-[#1b1406] shadow-none hover:shadow-none"
+      [attr.aria-label]="'feature.dungeonRun.hand.questions.strike' | transloco: { question: said }"
+      [attr.data-testid]="'turn-hand-question-said-' + $index"
+      (click)="strike($index, $event)"
+    >
+      <span class="max-w-60 truncate">{{ said }}</span>
+      <i class="material-icons text-[14px]!" aria-hidden="true">close</i>
+    </button>
+  }
+  @if (questions.takesWords()) {
+    <form
+      class="inline-flex max-w-full items-center gap-1.5"
+      (submit)="write($event)"
+      (click)="$event.stopPropagation()"
+    >
+      <input
+        type="text"
+        name="question"
+        class="m-0 h-7 w-56 max-w-full rounded-full border border-solid border-[#6b5a3c] bg-[#1b1406] px-3 text-[12px] text-[#f3ead9] placeholder:text-[#c9b994]"
+        autocomplete="off"
+        [attr.maxlength]="longest"
+        [attr.aria-label]="'feature.dungeonRun.hand.questions.' + (questions.says() ?? 'write') | transloco"
+        [placeholder]="'feature.dungeonRun.hand.questions.' + (questions.says() ?? 'write') | transloco"
+        [disabled]="questions.isFull()"
+        [ngModel]="draft()"
+        data-testid="turn-hand-question-write"
+        (ngModelChange)="draft.set($event)"
+        (keydown)="$event.stopPropagation()"
+      />
+      <button
+        type="submit"
+        class="touch-target m-0 inline-flex min-h-6.5 cursor-pointer items-center rounded-full border border-solid border-[#6b5a3c] bg-transparent px-2.5 text-[12px] whitespace-nowrap text-[#f3ead9] shadow-none hover:bg-white/15 hover:shadow-none disabled:cursor-default disabled:opacity-40"
+        [disabled]="questions.isFull() || draft().trim() === ''"
+        data-testid="turn-hand-question-add"
+      >
+        {{ 'feature.dungeonRun.hand.questions.add' | transloco }}
+      </button>
+    </form>
+  }
+}

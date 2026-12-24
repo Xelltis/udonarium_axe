@@ -335,7 +335,7 @@ export class TabletopActionService {
     // Standing, a board hinges on its bottom edge, so its foot is a square north of the table.
     // A second board is set down beside the first rather than on top of it, where it would
     // cover a board of the same size exactly and read as having taken its place.
-    board.location.x = freeBoardSpot(table?.whiteBoards ?? [], width * grid + grid);
+    board.location.x = freeBoardSpot(table?.boardsShown ?? [], width * grid + grid);
     board.location.y = -(grid + height * grid);
     board.posZ = 0;
     // A board belongs to its table, the way terrain does, so clearing the table clears it.

@@ -165,13 +165,31 @@ describe('AdventureLookoutService', () => {
       return { floor, board, put: () => lookout.setDown(board, [{ ...one, from }]) };
     };
 
+    it('has one go round filth, and stop in it where there is no other way or it is put down there', async () => {
+      const filth = { kind: 'filth', known: true };
+      const round = await dropped([{ ...filth, cells: [3] }], 0, 5, 'a.....', '......');
+      round.put();
+      expect(round.floor.standing(round.floor.piece('a'))).toEqual([5, 0]);
+      const through = await dropped([{ ...filth, cells: [2, 3] }], 0, 5, 'a.....');
+      through.put();
+      expect(through.floor.standing(through.floor.piece('a'))).toEqual([2, 0]);
+      const into = await dropped([{ ...filth, cells: [2, 3, 8, 9] }], 0, 3, 'a.....', '......', '......');
+      into.put();
+      expect(into.floor.standing(into.floor.piece('a'))).toEqual([3, 0]);
+    });
+
     it('stops one carried across a trap on it, and one who sees it there before it', async () => {
       const blind = await dropped([{ cells: [3], look: [1, 1] }], 0, 5, 'a.....');
       blind.put();
       expect(blind.floor.standing(blind.floor.piece('a'))).toEqual([3, 0]);
-      const sharp = await dropped([{ cells: [3], look: [20, 20] }], 0, 5, 'a.....');
-      sharp.put();
-      expect(sharp.floor.standing(sharp.floor.piece('a'))).toEqual([2, 0]);
+      for (const faces of [
+        { look: [1, 1], pored: [20, 20] },
+        { kind: 'statue', look: [20, 20] },
+      ]) {
+        const sharp = await dropped([{ cells: [3], ...faces }], 0, 5, 'a.....');
+        sharp.put();
+        expect(sharp.floor.standing(sharp.floor.piece('a')), JSON.stringify(faces)).toEqual([2, 0]);
+      }
     });
 
     it('takes one round a trap they know of, or leaves them where there is no way round it', async () => {

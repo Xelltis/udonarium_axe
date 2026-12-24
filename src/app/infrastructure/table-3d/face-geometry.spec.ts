@@ -1,8 +1,8 @@
 import { GridType } from '@axe/domain/tabletop/game-table';
 import { GROUND_CHUNK_SAMPLE_COUNT } from '@axe/domain/tabletop/ground/ground-chunk-data';
 import { FLAT_GROUND, groundSurfaceOf } from '@axe/domain/tabletop/ground/ground-surface';
+import { boardShapeOf } from '@axe/domain/tabletop/world/board-shape';
 import { squareGroundMesh } from '@axe/domain/tabletop/world/ground-mesh';
-import { boardShapeOf } from '@axe/domain/tabletop/world/table-world';
 import {
   boardGeometry,
   boxOverGround,

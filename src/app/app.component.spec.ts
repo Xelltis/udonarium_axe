@@ -1,10 +1,12 @@
 import { signal, WritableSignal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { AppComponent } from '@axe/app.component';
+import { AdventureRunService } from '@axe/application/adventure/adventure-run.service';
 import { EffectTargetingService } from '@axe/application/effect/effect-targeting.service';
 import { ReplayStateService } from '@axe/application/replay/replay-state.service';
 import { MoveInterruptService } from '@axe/application/tabletop/move-interrupt.service';
 import { MovePlannerService } from '@axe/application/tabletop/move-planner.service';
+import { TabletopActionService } from '@axe/application/tabletop/tabletop-action.service';
 import { ButtonGuideService } from '@axe/application/ui/button-guide.service';
 import { FeatureGuideService } from '@axe/application/ui/feature-guide.service';
 import { MenuStateService } from '@axe/application/ui/menu-state.service';
@@ -43,13 +45,15 @@ describe('AppComponent', () => {
   /**
    * Boots the screen with the panels it opens at start caught before their code is fetched: a fetch
    * left running past the end of the file is still loading as the next file in the worker begins,
-   * and fails it once this file's environment is torn down.
+   * and fails it once this file's environment is torn down. The first table stands bare of the sample
+   * pieces, which nothing here reads.
+   *
+   * The components are not asked to be compiled first: they are compiled already, and TestBed would
+   * fetch every part the screen may ever put off to later before it handed the module over.
    */
   async function boot(prepare?: () => void) {
-    await TestBed.configureTestingModule({
-      imports: [AppComponent],
-      providers: [...TEST_PROVIDERS],
-    }).compileComponents();
+    TestBed.configureTestingModule({ imports: [AppComponent], providers: [...TEST_PROVIDERS] });
+    vi.spyOn(TestBed.inject(TabletopActionService), 'makeDefaultTabletopObjects').mockImplementation(() => undefined);
     prepare?.();
     const openInTurn = vi.spyOn(TestBed.inject(RoomPanelService), 'openInTurn').mockImplementation(() => undefined);
     const fixture = TestBed.createComponent(AppComponent);
@@ -163,6 +167,22 @@ describe('AppComponent', () => {
     expect(fixture.nativeElement.querySelector('[data-testid="interrupt-waiting"]')).toBeTruthy();
   });
 
+  it('has the band of what the hand does up with a fight on, and as well while the party goes about with none', async () => {
+    let [exploring, fighting] = [signal(false), signal(false)];
+    const { fixture } = await boot(() => {
+      const adventure = TestBed.inject(AdventureRunService);
+      [exploring, fighting] = [standIn(adventure, 'isExploring', false), standIn(adventure, 'isFighting', false)];
+    });
+    const up = (name: string) => fixture.nativeElement.querySelector(name) !== null;
+    expect([up('turn-hand-band'), up('fight-pace-band')]).toEqual([false, false]);
+    exploring.set(true);
+    await fixture.whenStable();
+    expect([up('turn-hand-band'), up('fight-pace-band')]).toEqual([true, false]);
+    [exploring, fighting].forEach((one, at) => one.set(at === 1));
+    await fixture.whenStable();
+    expect([up('turn-hand-band'), up('fight-pace-band')]).toEqual([true, true]);
+  });
+
   it('fetches the banner of a replay played on the board the first time one is', async () => {
     let boardMode!: WritableSignal<boolean>;
     const { fixture } = await boot(() => (boardMode = TestBed.inject(ReplayStateService).playbackSignals().boardMode));
@@ -186,10 +206,11 @@ describe('AppComponent', () => {
 
   it('starts no call, and tells of no failed fetch, when the screen is gone before the call’s code comes', async () => {
     const notice = vi.fn();
-    await TestBed.configureTestingModule({
+    TestBed.configureTestingModule({
       imports: [AppComponent],
       providers: [...TEST_PROVIDERS, { provide: LOAD_FAILURE_NOTICE, useValue: notice }],
-    }).compileComponents();
+    });
+    vi.spyOn(TestBed.inject(TabletopActionService), 'makeDefaultTabletopObjects').mockImplementation(() => undefined);
     vi.spyOn(TestBed.inject(RoomPanelService), 'openInTurn').mockImplementation(() => undefined);
     const fixture = TestBed.createComponent(AppComponent);
 

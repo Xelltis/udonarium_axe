@@ -8,6 +8,20 @@ export interface ZoneSizeRow {
   readonly sideM: number;
 }
 
+/**
+ * How a zone's tokens are stood as they are gathered: in a ring about its centre, in a column for
+ * each side, or where each of them is.
+ */
+export type ZoneArrange = 'ring' | 'columns' | 'none';
+
+/** Every way of standing a zone's tokens, the default first. */
+export const ZONE_ARRANGES: readonly ZoneArrange[] = ['ring', 'columns', 'none'];
+
+/** Reads how a zone's tokens are stood; a ring for anything it does not know, as a later version may write. */
+export function asZoneArrange(value: unknown): ZoneArrange {
+  return ZONE_ARRANGES.find((arrange) => arrange === value) ?? 'ring';
+}
+
 /** How a room plays engagement zones. */
 export interface ZoneRules {
   readonly enabled: boolean;
@@ -27,6 +41,10 @@ export interface ZoneRules {
   readonly clearName: string;
   /** Whether a piece in stealth counts as one nobody can see, as a piece marked so by hand does. */
   readonly stealthUnseen: boolean;
+  /** Whether a piece standing in a zone is in it, however it came to stand there. */
+  readonly joinOnEnter: boolean;
+  /** How a zone's tokens are stood as they are gathered. */
+  readonly arrange: ZoneArrange;
 }
 
 /** The sizes a room has before it writes its own: a zone grows a metre for every four bodies. */
@@ -48,6 +66,8 @@ export const DEFAULT_ZONE_RULES: ZoneRules = {
   blockRadiusM: DEFAULT_ZONE_BLOCK_RADIUS_M,
   clearName: '',
   stealthUnseen: false,
+  joinOnEnter: false,
+  arrange: 'ring',
 };
 
 /** What a room writes for its zones, each null where it has written nothing. */
@@ -61,6 +81,8 @@ export interface ZoneRuleAnswers {
   readonly blockRadiusM?: number | null;
   readonly clearName?: string | null;
   readonly stealthUnseen?: boolean | null;
+  readonly joinOnEnter?: boolean | null;
+  readonly arrange?: string | null;
 }
 
 /** The rules a room plays, its own answers first and the defaults for whatever it has left unwritten. */
@@ -79,6 +101,8 @@ export function resolveZoneRules(answers: Partial<ZoneRuleAnswers> | null): Zone
     blockRadiusM: blockRadiusM != null && blockRadiusM >= 0 ? blockRadiusM : DEFAULT_ZONE_RULES.blockRadiusM,
     clearName: (answers?.clearName ?? DEFAULT_ZONE_RULES.clearName).trim(),
     stealthUnseen: answers?.stealthUnseen ?? DEFAULT_ZONE_RULES.stealthUnseen,
+    joinOnEnter: answers?.joinOnEnter ?? DEFAULT_ZONE_RULES.joinOnEnter,
+    arrange: asZoneArrange(answers?.arrange),
   };
 }
 

@@ -99,6 +99,10 @@ export const CONFIG_RULE_ANSWERS = {
   zoneClearName: text('_zoneClearName'),
   /** Whether a piece in stealth counts as one nobody can see, or null for the default, which it does not. */
   zoneStealthUnseen: flag('_zoneStealthUnseen'),
+  /** Whether a piece standing in a zone is in it, or null for the default, which it is not until it joins. */
+  zoneJoinOnEnter: flag('_zoneJoinOnEnter'),
+  /** How a zone's tokens are stood as they are gathered (`columns` or `none`), or null for a ring. */
+  zoneArrange: text('_zoneArrange'),
 
   /** The kinds of move the room plays, as `name:factor:cap` rows, or null for the plain kind alone. */
   moveKinds: text('_moveKinds'),
@@ -148,6 +152,8 @@ const ZONE_ANSWER_RULES = {
   blockRadiusM: 'zoneBlockRadiusM',
   clearName: 'zoneClearName',
   stealthUnseen: 'zoneStealthUnseen',
+  joinOnEnter: 'zoneJoinOnEnter',
+  arrange: 'zoneArrange',
 } as const satisfies Record<keyof ZoneRuleAnswers, keyof ConfigRuleAnswers>;
 
 /** Every engagement-zone rule the room has been asked about, read from its rule answers. */

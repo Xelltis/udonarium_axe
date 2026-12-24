@@ -1,9 +1,11 @@
 import { SurfaceDims, surfaceFrame } from '@axe/domain/tabletop/surface-space';
 import { surfaceOf } from '@axe/domain/tabletop/tabletop-object';
 import { Terrain } from '@axe/domain/tabletop/terrain';
-import { WALL_SIDES } from '@axe/features/tabletop/game-table/game-table-walls';
+import { WALL_SIDES, WallSurface } from '@axe/features/tabletop/game-table/game-table-walls';
 
 export interface BeamWallFaceGrid {
+  /** The wall the terrain stands out from. */
+  wall: WallSurface;
   matrix3d: string;
   width: number;
   height: number;
@@ -24,8 +26,9 @@ const FACE_LIFT_PX = 5.0;
 export function beamWallFaceGrid(terrain: Terrain, dims: SurfaceDims, gridSize: number): BeamWallFaceGrid | null {
   const surface = surfaceOf(terrain);
   if (surface === 'floor' || !terrain.isGrid) return null;
-  const prefix = WALL_SIDES.find((side) => side.surface === surface)?.labelPrefix;
-  if (prefix == null) return null;
+  const side = WALL_SIDES.find((wall) => wall.surface === surface);
+  if (side === undefined) return null;
+  const prefix = side.labelPrefix;
   const width = terrain.width * gridSize;
   const height = terrain.depth * gridSize;
   if (width <= 0 || height <= 0) return null;
@@ -55,5 +58,13 @@ export function beamWallFaceGrid(terrain: Terrain, dims: SurfaceDims, gridSize: 
     p0z,
     1,
   ];
-  return { matrix3d: `matrix3d(${m.join(',')})`, width, height, offsetLeft: lx, offsetTop: ly, prefix };
+  return {
+    wall: side.surface,
+    matrix3d: `matrix3d(${m.join(',')})`,
+    width,
+    height,
+    offsetLeft: lx,
+    offsetTop: ly,
+    prefix,
+  };
 }

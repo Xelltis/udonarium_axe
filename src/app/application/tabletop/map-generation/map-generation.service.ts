@@ -5,12 +5,15 @@ import { TRANSLATE_FN } from '@axe/application/i18n/translate.token';
 import { PartyService } from '@axe/application/party/party.service';
 import { DUNGEON_GRID_SIZE, DungeonBuildService } from '@axe/application/tabletop/dungeon-build.service';
 import { GameTableService } from '@axe/application/tabletop/game-table.service';
+import { describeBattlefield } from '@axe/application/tabletop/map-generation/battlefield-notes';
 import { describeDungeon } from '@axe/application/tabletop/map-generation/dungeon-notes';
 import { describeField } from '@axe/application/tabletop/map-generation/field-notes';
 import { buildGroundScene } from '@axe/application/tabletop/map-generation/ground-scene';
 import {
+  type BattlefieldMap,
   type DungeonPlan,
   mapFloorOf,
+  type MapPlan,
   mapPlanOf,
   type MapSettings,
   mapWallHeightOf,
@@ -21,6 +24,7 @@ import { ImageStorage } from '@axe/core/storage/image-storage';
 import { GameObject } from '@axe/core/sync/game-object';
 import type { GameCharacter } from '@axe/domain/character/game-character';
 import { PresetSound, SoundEffect } from '@axe/domain/media/sound-effect';
+import { battlefieldCompositionOf } from '@axe/domain/tabletop/battlefield/battlefield-request';
 import type { DungeonPoint } from '@axe/domain/tabletop/dungeon/dungeon-layout';
 import { musterCells } from '@axe/domain/tabletop/dungeon/entrance-muster';
 import type { FieldPlan } from '@axe/domain/tabletop/field/field-generator';
@@ -68,9 +72,20 @@ export class MapGenerationService {
   private readonly exportScene = inject(SCENE_IMAGE_EXPORTER);
   private readonly t = inject(TRANSLATE_FN);
 
-  /** The name a map is given: the one typed, else its atmosphere's own. */
-  nameOf(settings: Pick<MapSettings, 'kind' | 'atmosphere' | 'fieldAtmosphere'>, typed = ''): string {
+  /**
+   * The name a map is given: the one typed, else its atmosphere's own, or a battlefield's by what it is
+   * made up of, one that is none of the named ones going by its kind.
+   */
+  nameOf(settings: Pick<MapSettings, 'kind' | 'atmosphere' | 'fieldAtmosphere' | 'makeup'>, typed = ''): string {
     if (typed.trim().length > 0) return typed.trim();
+    if (settings.kind === 'battlefield') {
+      const composition = battlefieldCompositionOf(settings.makeup);
+      return this.t(
+        composition
+          ? `feature.tabletop.dungeonGenerator.battlefield.composition.${composition}`
+          : 'feature.tabletop.dungeonGenerator.kind.battlefield'
+      );
+    }
     if (settings.kind === 'field') return this.t(`feature.tabletop.dungeonGenerator.field.${settings.fieldAtmosphere}`);
     return this.t(`feature.tabletop.dungeonGenerator.atmosphere.${settings.atmosphere}`);
   }
@@ -86,16 +101,8 @@ export class MapGenerationService {
   ): Promise<GeneratedMap | null> {
     const plan = mapPlanOf(settings);
     if (plan.blocks.blocks.length > MAP_MAX_TERRAINS) return null;
-    const field = settings.kind === 'field';
-    const summary = field
-      ? describeField(plan as FieldPlan, options.name, settings.seed, this.t)
-      : describeDungeon(
-          (plan as DungeonPlan).layout,
-          plan.blocks,
-          options.name,
-          this.t,
-          (plan as DungeonPlan).atmosphere.roleNames
-        );
+    const outdoors = settings.kind !== 'dungeon';
+    const summary = this.describe(settings, plan, options.name);
     const floorImage = await this.paintFloor(plan, settings);
     const built = await this.dungeonBuild.build(
       plan.layout,
@@ -111,13 +118,21 @@ export class MapGenerationService {
         fogEnabled: options.fogEnabled,
         muster: this.musterStands(settings, plan, options.musterParty),
         ground: plan.layout.relief ?? null,
-        skyKind: field ? 'clock' : ((plan as DungeonPlan).atmosphere.skyKind ?? ''),
+        skyKind: outdoors ? 'clock' : ((plan as DungeonPlan).atmosphere.skyKind ?? ''),
         lightMotion: options.lightMotion,
       },
       onProgress
     );
     SoundEffect.play(PresetSound.blockPut);
     return { table: built.table, floorImage, summary: built.summary };
+  }
+
+  /** What the master is told of a map, in the reader's language. */
+  private describe(settings: MapSettings, plan: MapPlan, name: string): string {
+    if (settings.kind === 'battlefield') return describeBattlefield((plan as BattlefieldMap).plan, name, this.t);
+    if (settings.kind === 'field') return describeField(plan as FieldPlan, name, settings.seed, this.t);
+    const { layout, blocks, atmosphere } = plan as DungeonPlan;
+    return describeDungeon(layout, blocks, name, this.t, atmosphere.roleNames);
   }
 
   /**
@@ -151,16 +166,16 @@ export class MapGenerationService {
 
   /**
    * Where each of the party stands once the map is built, or nobody where none was picked. The way in
-   * is the break in the outer wall where the dungeon has one, else its stair; open country has no way
-   * in to speak of, so nobody is gathered onto one. A member the master has put out of sight stays
-   * where the master left it (`PartyService.membersToSetOut`).
+   * is the break in the outer wall where the dungeon has one, else its stair; open country and a
+   * battlefield have no way in to speak of, so nobody is gathered onto one. A member the master has put
+   * out of sight stays where the master left it (`PartyService.membersToSetOut`).
    */
   private musterStands(
     settings: MapSettings,
-    plan: DungeonPlan | FieldPlan,
+    plan: MapPlan,
     party: string
   ): { piece: GameCharacter; cell: DungeonPoint }[] {
-    if (!party || settings.kind === 'field') return [];
+    if (!party || settings.kind !== 'dungeon') return [];
     const layout = (plan as DungeonPlan).layout;
     const members = this.partyService.membersToSetOut(party);
     if (members.length < 1) return [];
@@ -174,7 +189,7 @@ export class MapGenerationService {
    * Paints the ground and hands back the picture the table wears. Nothing is left of the map if the
    * canvas will not draw, so a failure costs the floor rather than the table.
    */
-  private async paintFloor(plan: DungeonPlan | FieldPlan, settings: MapSettings): Promise<string> {
+  private async paintFloor(plan: MapPlan, settings: MapSettings): Promise<string> {
     const floor = mapFloorOf(settings);
     const hazardId = (plan.atmosphere as { hazard?: { floor: string } }).hazard?.floor ?? '';
     const fine = plan.blocks.wallGround !== undefined;
@@ -184,7 +199,8 @@ export class MapGenerationService {
       { floor, hazard: hazardId ? { kind: 'texture', id: hazardId } : floor },
       fine ? FINE_FLOOR_SIZE : DUNGEON_GRID_SIZE,
       settings.gridType,
-      plan.blocks.wallGround
+      plan.blocks.wallGround,
+      plan.blocks.tints
     );
     try {
       const blob = await this.exportScene(scene, [], {

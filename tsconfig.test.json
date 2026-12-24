@@ -1,0 +1,11 @@
+/*
+ * What `ng test` builds the specs with. Their types are left to `npm run typecheck`: checked with the build they took
+ * more than half of its time, and as much memory again as the rest of it, which for all the specs at once is more than
+ * Node allows itself.
+ */
+{
+  "extends": "./tsconfig.spec.json",
+  "compilerOptions": {
+    "noCheck": true
+  }
+}

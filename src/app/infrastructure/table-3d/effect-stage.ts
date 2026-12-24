@@ -17,12 +17,12 @@ import type {
 } from '@axe/infrastructure/table-3d/table-3d-port';
 import { createCanvasRenderer } from '@axe/infrastructure/three-kit/canvas-renderer';
 import { letGoOfRenderer } from '@axe/infrastructure/three-kit/dispose';
+import { MatteSkyLight } from '@axe/infrastructure/three-kit/matte-sky-light';
 import { cappedPixelRatio } from '@axe/infrastructure/three-kit/pixel-ratio';
 import { abs, float, fract, max, min, mix, smoothstep, uv, vec2, vec3 } from 'three/tsl';
 import {
   Color,
   CylinderGeometry,
-  HemisphereLight,
   Mesh,
   MeshLambertNodeMaterial,
   PerspectiveCamera,
@@ -61,7 +61,7 @@ class SmallStage implements EffectStage {
   ) {
     const { cellPx, across, down } = options;
     this.zoomOut = options.zoomOut ?? 1;
-    this.scene.add(new HemisphereLight(0xdfe8ff, 0x20242c, STAGE_LIGHT));
+    this.scene.add(new MatteSkyLight(0xdfe8ff, 0x20242c, STAGE_LIGHT));
     for (const lamp of this.lamps) this.scene.add(lamp);
     this.scene.add(this.board(cellPx, across, down));
     for (const figure of options.figures) this.scene.add(...this.standIn(figure.x, figure.y, cellPx, figure.dim));

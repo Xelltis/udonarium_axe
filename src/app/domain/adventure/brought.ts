@@ -16,6 +16,9 @@ const CHANGED = [
   'lightAngle',
   'lightPitch',
   'lightAnimation',
+  'mountable',
+  'ridingOn',
+  'rideSeat',
 ] as const satisfies readonly (keyof GameCharacter)[];
 type Changed = (typeof CHANGED)[number];
 

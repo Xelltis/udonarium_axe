@@ -8,7 +8,6 @@ import {
   restBarOf,
   RUN_DAWN_S,
   timeOn,
-  walkSeconds,
   writeRunTime,
 } from '@axe/domain/adventure/run-time';
 import { describe, expect, it } from 'vitest';
@@ -32,12 +31,6 @@ describe('the time of an adventure', () => {
 
   it('tells the day and the minutes past its midnight', () => {
     expect(dayOf(DAY_S + 14 * HOUR_S + 5 * 60 + 59)).toEqual({ day: 2, minutes: 14 * 60 + 5, time: '14:05' });
-  });
-
-  it('has a walk take a minute for 300 feet, and for 200 for those who go quietly', () => {
-    expect([walkSeconds(300, false), walkSeconds(200, true), walkSeconds(0, false), walkSeconds(-5, true)]).toEqual([
-      60, 60, 0, 0,
-    ]);
   });
 
   it('has the next long rest wait sixteen hours after the last was finished by the later rules, a day after it was begun by the earlier', () => {

@@ -30,8 +30,8 @@ export class GameTableService {
 
   /**
    * Whether this seat may take a table away: one still in the room and not its last, on a seat that may
-   * change the board and may take each of the table's boards away (`WhiteBoardService.mayTakeDown`).
-   * Read in a computed, it follows tables and boards being made and taken away.
+   * change the board and may take each board going with the table away (`WhiteBoardService.mayTakeDown`,
+   * {@link boardsGoingWith}). Read in a computed, it follows tables and boards being made and taken away.
    */
   mayRemove(table: GameTable | null): boolean {
     this.objectChange.collectionOf(GameTable.aliasName)();
@@ -39,17 +39,30 @@ export class GameTableService {
     if (!table || !this.permission.canEditBoard()) return false;
     const tables = this.objectStore.getObjects(GameTable);
     if (tables.length < 2 || !tables.includes(table)) return false;
-    return table.whiteBoards.every((board) => this.boards.mayTakeDown(board));
+    return this.boardsGoingWith(table).every((board) => this.boards.mayTakeDown(board));
+  }
+
+  /**
+   * The boards taken away with a table: all it holds but those set to stand on every table
+   * (`WhiteBoard.standsOnEveryTable`), which stay in the room on another table.
+   */
+  boardsGoingWith(table: GameTable): WhiteBoard[] {
+    return table.whiteBoards.filter((board) => !board.standsOnEveryTable);
   }
 
   /**
    * Takes a table away with everything it carries, where this seat may (see {@link mayRemove}); answers
    * whether it did. What stands on its boards without being carried by the table, as a piece does, is put
-   * back on the table where it appeared to be first, rather than left on a board that is gone.
+   * back on the table where it appeared to be first, rather than left on a board that is gone. A board set
+   * to stand on every table is handed to another table first, and stays where it stood with what is on it.
    */
   remove(table: GameTable): boolean {
     if (!this.mayRemove(table)) return false;
-    for (const board of table.whiteBoards) this.boards.clear(board);
+    const staying = this.objectStore.getObjects(GameTable).find((other) => other !== table);
+    for (const board of table.whiteBoards) {
+      if (board.standsOnEveryTable && staying) staying.appendChild(board);
+      else this.boards.clear(board);
+    }
     table.destroy();
     return true;
   }

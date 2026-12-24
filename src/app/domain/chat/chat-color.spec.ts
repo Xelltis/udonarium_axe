@@ -1,4 +1,10 @@
-import { answerColorsOf, chatBubbleOf, chatColorOf, DEFAULT_CHAT_COLOR } from '@axe/domain/chat/chat-color';
+import {
+  answerColorsOf,
+  chatBubbleOf,
+  chatBubbleShown,
+  chatColorOf,
+  DEFAULT_CHAT_COLOR,
+} from '@axe/domain/chat/chat-color';
 
 describe('chat colours', () => {
   const speaker = {
@@ -42,5 +48,18 @@ describe('answerColorsOf()', () => {
       messBubbleLight: undefined,
       messBubbleDark: undefined,
     });
+  });
+});
+
+describe('chatBubbleShown()', () => {
+  it('gives the bubble a line asked for on the shade of page it is looked at on', () => {
+    const line = { messBubbleLight: '#ffeeee', messBubbleDark: '#330000' };
+    expect(chatBubbleShown(line, false)).toBe('#ffeeee');
+    expect(chatBubbleShown(line, true)).toBe('#330000');
+  });
+
+  it('gives none where the line asked for none there', () => {
+    expect(chatBubbleShown({ messBubbleLight: '#ffeeee' }, true)).toBe('');
+    expect(chatBubbleShown({}, false)).toBe('');
   });
 });

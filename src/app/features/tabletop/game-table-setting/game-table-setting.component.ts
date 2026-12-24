@@ -83,6 +83,7 @@ interface WallField {
   add: string;
   image: `${WallSide}WallImageIdentifier`;
   show: `show${Capitalize<WallSide>}Wall`;
+  grid: `${WallSide}WallGrid`;
 }
 
 const WALLS: readonly WallField[] = [
@@ -93,6 +94,7 @@ const WALLS: readonly WallField[] = [
     add: 'feature.tabletop.tableSetting.addImageNorthWall',
     image: 'northWallImageIdentifier',
     show: 'showNorthWall',
+    grid: 'northWallGrid',
   },
   {
     key: 'east',
@@ -101,6 +103,7 @@ const WALLS: readonly WallField[] = [
     add: 'feature.tabletop.tableSetting.addImageEastWall',
     image: 'eastWallImageIdentifier',
     show: 'showEastWall',
+    grid: 'eastWallGrid',
   },
   {
     key: 'south',
@@ -109,6 +112,7 @@ const WALLS: readonly WallField[] = [
     add: 'feature.tabletop.tableSetting.addImageSouthWall',
     image: 'southWallImageIdentifier',
     show: 'showSouthWall',
+    grid: 'southWallGrid',
   },
   {
     key: 'west',
@@ -117,6 +121,7 @@ const WALLS: readonly WallField[] = [
     add: 'feature.tabletop.tableSetting.addImageWestWall',
     image: 'westWallImageIdentifier',
     show: 'showWestWall',
+    grid: 'westWallGrid',
   },
 ];
 
@@ -588,6 +593,16 @@ export class GameTableSettingComponent {
   /** Shows or hides one wall of the picked table; ignored while the table cannot be edited. */
   setWallShown(wall: WallField, value: boolean): void {
     if (this.isEditable && this.selectedTable) this.selectedTable[wall.show] = value;
+  }
+
+  /** Whether the grid the picked table shows lies on one of its walls too. */
+  wallGridded(wall: WallField): boolean {
+    return this.selectedTable?.[wall.grid] ?? true;
+  }
+
+  /** Lets the grid lie on one wall of the picked table or keeps it off; ignored while the table cannot be edited. */
+  setWallGridded(wall: WallField, value: boolean): void {
+    if (this.isEditable && this.selectedTable) this.selectedTable[wall.grid] = value;
   }
 
   /**

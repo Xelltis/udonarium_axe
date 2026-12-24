@@ -8,6 +8,7 @@ import type { IPeerContext } from '@axe/core/network/peer-context';
 import { resetPeerContextProvider, setPeerContextProvider } from '@axe/core/network/peer-context-source';
 import { ObjectStore } from '@axe/core/sync/object-store';
 import { GameCharacter } from '@axe/domain/character/game-character';
+import { CHAT_COLORS } from '@axe/domain/chat/chat-decoration';
 import { ChatMessage } from '@axe/domain/chat/chat-message';
 import { ChatTab } from '@axe/domain/chat/chat-tab';
 import { ChatTabList } from '@axe/domain/chat/chat-tab-list';
@@ -107,6 +108,27 @@ describe('AgentChatTools', () => {
 
     expect(result.lines[0]).toMatchObject({ speaker: expect.stringContaining('ゴブリン'), to: ['AI GM'] });
     expect(said()[0].sendTo).toEqual(['ai-gm-user']);
+  });
+
+  it('says a line as a piece in the bubble of its first colour, or in the bubble written in the line', async () => {
+    const goblin = GameCharacter.create('ゴブリン', 1, '');
+    goblin.location = { name: 'table', x: 0, y: 0 };
+    goblin.chatBubbleLight = ['#ffeeee', '', ''];
+    goblin.chatBubbleDark = ['#330000', '', ''];
+    goblin.update();
+
+    await call('send_chat', { text: 'ギギッ', as: 'ゴブリン' });
+    await call('send_chat', { text: '[吹き出し:緑]グルル', as: 'ゴブリン' });
+
+    expect(said().map((line) => [line.text, line.messBubbleLight, line.messBubbleDark])).toEqual([
+      ['ギギッ', '#ffeeee', '#330000'],
+      ['グルル', CHAT_COLORS.green, CHAT_COLORS.green],
+    ]);
+  });
+
+  it('reads a turn command written after a bubble’s colour as it reads one at the start', async () => {
+    await expect(call('send_chat', { text: '[吹き出し:桃]&RN 次のラウンドです' })).rejects.toThrow(/line of its own/);
+    expect(said()).toEqual([]);
   });
 
   it('is shown typing next in the tab and as the speaker of its own last line, not of one a tool says for it', async () => {

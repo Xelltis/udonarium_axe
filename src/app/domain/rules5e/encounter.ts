@@ -1,5 +1,7 @@
 import type { CreatureType } from '@axe/domain/rules5e/creature-types';
 import { ENCOUNTER_GRADES, type EncounterGrade } from '@axe/domain/rules5e/encounter-grades';
+import { worthOf } from '@axe/domain/rules5e/lairs';
+import { sizeMet } from '@axe/domain/rules5e/own-shapes';
 import type { Creature } from '@axe/domain/rules5e/rules-data';
 import { CELLS_OF_SIZE } from '@axe/domain/rules5e/rules-data';
 import type { Draw } from '@axe/domain/rules5e/rules-dice';
@@ -46,7 +48,7 @@ export interface EncounterWish {
   span: number;
   /** The most there is room for. */
   most?: number;
-  /** Whether one of them is to stand out above the rest. */
+  /** Whether one of them is to stand out above the rest, and is met in its lair. */
   boss?: boolean;
 }
 
@@ -67,31 +69,32 @@ export function pickEncounter(monsters: readonly Creature[], wish: EncounterWish
   const level = Math.max(1, ...wish.levels);
   const most = Math.min(wish.most ?? 99, Math.max(1, wish.levels.length * 2));
   const hardest = level + (wish.boss ? 2 : 0);
+  const worth = (one: Creature): number => worthOf(one, wish.boss === true);
   const fits = monsters.filter(
     (one) =>
       canBeMet(one) &&
-      CELLS_OF_SIZE[one.size] <= wish.span &&
+      CELLS_OF_SIZE[sizeMet(one)] <= wish.span &&
       (wish.types.includes(one.type) || isAlso(one, wish.also)) &&
       one.cr <= Math.max(0.5, hardest) &&
-      one.xp <= wish.budget
+      worth(one) <= wish.budget
   );
   if (fits.length === 0) return [];
   const leaderFloor = wish.boss ? 0.45 : 0.18;
-  const leaders = fits.filter((one) => one.xp >= wish.budget * leaderFloor);
-  const leader = pick(leaders.length > 0 ? leaders : topOf(fits), draw);
+  const leaders = fits.filter((one) => worth(one) >= wish.budget * leaderFloor);
+  const leader = pick(leaders.length > 0 ? leaders : topOf(fits, worth), draw);
   const band = [leader];
-  let left = wish.budget - leader.xp;
-  const kin = fits.filter((one) => one.type === leader.type && one.id !== leader.id && one.xp <= leader.xp);
+  let left = wish.budget - worth(leader);
+  const kin = fits.filter((one) => one.type === leader.type && one.id !== leader.id && worth(one) <= worth(leader));
   const sorts = [leader, ...(wish.boss ? [] : [leader])];
   if (kin.length > 0) sorts.push(pick(kin, draw));
   if (kin.length > 2 && draw() < 0.35) sorts.push(pick(kin, draw));
   const follow = wish.boss ? sorts.slice(1) : sorts;
   while (band.length < most) {
-    const open = (follow.length > 0 ? follow : [leader]).filter((one) => one.xp <= left);
+    const open = (follow.length > 0 ? follow : [leader]).filter((one) => worth(one) <= left);
     if (open.length === 0) break;
     const next = pick(open, draw);
     band.push(next);
-    left -= next.xp;
+    left -= worth(next);
   }
   return band;
 }
@@ -102,9 +105,9 @@ function isAlso(monster: Creature, words: readonly string[] | undefined): boolea
   return words.some((word) => word === monster.id || parts.includes(word) || (monster.tags?.includes(word) ?? false));
 }
 
-function topOf(monsters: readonly Creature[]): Creature[] {
-  const most = Math.max(...monsters.map((one) => one.xp));
-  return monsters.filter((one) => one.xp >= most * 0.5);
+function topOf(monsters: readonly Creature[], worth: (one: Creature) => number): Creature[] {
+  const most = Math.max(...monsters.map(worth));
+  return monsters.filter((one) => worth(one) >= most * 0.5);
 }
 
 function pick<T>(list: readonly T[], draw: Draw): T {

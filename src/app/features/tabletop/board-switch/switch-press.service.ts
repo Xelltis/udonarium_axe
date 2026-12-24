@@ -13,12 +13,20 @@ import { ObjectStore } from '@axe/core/sync/object-store';
 import { Alarm } from '@axe/domain/alarm/alarm';
 import { writeElementField } from '@axe/domain/character/alias-mate-follow';
 import { GameCharacter } from '@axe/domain/character/game-character';
+import { ChatTab } from '@axe/domain/chat/chat-tab';
 import { PeerCursor } from '@axe/domain/peer/peer-cursor';
+import { DEFAULT_PEER_ROLE, PeerRole } from '@axe/domain/peer/peer-role';
 import { BoardSwitch, spendSwitch, switchHasGoFor } from '@axe/domain/tabletop/board-switch/board-switch';
 import { chainMayGoOn } from '@axe/domain/tabletop/board-switch/switch-chain';
 import { SwitchDefinition, switchDoesAnything } from '@axe/domain/tabletop/board-switch/switch-definition';
+import { listsHeardFor, SwitchHeard, SwitchWord } from '@axe/domain/tabletop/board-switch/switch-heard';
 import { switchHostCells, switchHostSaidNameOf } from '@axe/domain/tabletop/board-switch/switch-host';
-import { pressRefusal, SwitchReach, SwitchRefusal } from '@axe/domain/tabletop/board-switch/switch-press-rules';
+import {
+  pressRefusal,
+  SwitchPressState,
+  SwitchReach,
+  SwitchRefusal,
+} from '@axe/domain/tabletop/board-switch/switch-press-rules';
 import { stepsToReach } from '@axe/domain/tabletop/board-switch/switch-reach';
 import {
   SwitchRequirementVerdict,
@@ -62,6 +70,31 @@ export interface SwitchPressOptions {
   approach?: boolean;
 }
 
+/** Whoever sets a switch off, as far as what it does tells one from another. */
+export interface PressingSeat {
+  readonly userId: string;
+  /** The name they go by in the chat. */
+  readonly name: string;
+  readonly role: PeerRole;
+}
+
+/** What sets a switch off: a press, or a line it listens for. */
+interface SwitchGoing {
+  readonly trial: boolean;
+  /** The piece that sets it off, or null where somebody does as themselves. */
+  readonly character: GameCharacter | null;
+  readonly who: PressingSeat;
+  /** The switches that led to it, the first set off first. */
+  readonly chain: readonly string[];
+  /** The tab the line that set off the first of them was said in, or null where a press did. */
+  readonly saidIn: ChatTab | null;
+  /** The words, of those the switch listens for, the line was heard as; left out where no line sets it off. */
+  readonly words?: (heard: SwitchHeard) => readonly SwitchWord[];
+}
+
+/** A line a switch listens for, as it sets the switch off. */
+export type SwitchHearing = Required<Omit<SwitchGoing, 'trial'>>;
+
 /** How a press of a switch found somewhere turned out, and which switch it was. */
 export interface SwitchPressAnswer {
   readonly outcome: SwitchPressOutcome;
@@ -99,6 +132,9 @@ export interface SwitchHost {
  * screen. It does what the way it went holds, in order, as it does what it holds itself, and waits
  * for the dice or the button before it goes on; it counts as still going while it waits.
  *
+ * A switch may also go off for a line it listens for (`SwitchHearingService`), as whoever said the
+ * line pressing it, on their seat or, for one a room server keeps from their seat, on a master's.
+ *
  * What a switch does is done by `SwitchActionRunService`, fetched the first time a switch does
  * anything: whether a press goes through is answered here, with the app, and written down before
  * anything is fetched.
@@ -119,7 +155,8 @@ export class SwitchPressService {
   private readonly loadFailureNotice = inject(LOAD_FAILURE_NOTICE);
   private readonly t = inject(TRANSLATE_FN);
 
-  private readonly running = new Set<string>();
+  /** The switches going now, each with what settles once it is done. */
+  private readonly running = new Map<string, Promise<void>>();
   private readonly pressedAt = new Map<string, number>();
 
   /**
@@ -141,18 +178,41 @@ export class SwitchPressService {
     const character = this.presserOf(options);
     const host = this.hostOf(target);
     return pressRefusal({
-      definition,
-      role: PeerCursor.myRole,
-      tab: this.macro.currentTab(definition.tab),
-      retired: target.retired,
-      hasGo: switchHasGoFor(target, this.presserKey(character), this.round()),
+      ...this.standing(target, definition, character, mySeat(), null),
       reach: definition.range > 0 && !options.approach ? this.reachOf(character, host, definition.range) : undefined,
       inSight: definition.needsSight && !options.approach ? this.sees(host) : undefined,
+      trial: options.trial,
+    });
+  }
+
+  /** What is asked of a switch before it goes off, however it is set off, as the room stands now. */
+  private standing(
+    target: BoardSwitch,
+    definition: SwitchDefinition,
+    character: GameCharacter | null,
+    who: PressingSeat,
+    saidIn: ChatTab | null
+  ): SwitchPressState {
+    return {
+      definition,
+      role: who.role,
+      tab: this.tabOf(definition, saidIn),
+      retired: target.retired,
+      hasGo: switchHasGoFor(target, presserKey(character, who), this.round()),
       requirement: this.requirementFor(definition, character),
       disabled: target.isDisabled,
-      trial: options.trial,
       guestsKeptOut: Network.authorityPeerId !== null,
-    });
+    };
+  }
+
+  /**
+   * The tab a switch speaks into: the one it names, else the one the line that set it off was said in,
+   * else the one open on this seat.
+   */
+  tabOf(definition: SwitchDefinition, saidIn: ChatTab | null): ChatTab | null {
+    if (!saidIn) return this.macro.currentTab(definition.tab);
+    const named = definition.tab ? this.objectStore.get(definition.tab) : null;
+    return named instanceof ChatTab ? named : saidIn;
   }
 
   /**
@@ -194,7 +254,7 @@ export class SwitchPressService {
     const { col, row } = cellColRow(grid, cell);
     const ground = this.triggers
       .shown()
-      .filter((trigger) => trigger.pressSwitch && !trigger.pressSwitch.retired && trigger.covers(col, row))
+      .filter((trigger) => trigger.pressSwitch?.isPressable && trigger.covers(col, row))
       .pop();
     return ground?.pressSwitch ?? null;
   }
@@ -214,48 +274,88 @@ export class SwitchPressService {
 
     this.pressedAt.set(key, now);
     const character = this.presserOf(options);
-    if (!options.trial) this.history.quietly(() => this.useUp(target.def, character));
-    await this.goThrough(target, options.trial === true, character, []);
-    const ground = target.parent;
-    if (!options.trial && ground instanceof TableTrigger && ground.reveals && !ground.found) ground.found = true;
+    await this.goAsAsked(target, {
+      trial: options.trial === true,
+      character,
+      who: mySeat(),
+      chain: [],
+      saidIn: null,
+    });
+    return 'pressed';
+  }
+
+  /** What settles once a switch is done going, or undefined for one that is not. */
+  goingOn(target: BoardSwitch): Promise<void> | undefined {
+    return this.running.get(target.identifier);
+  }
+
+  /**
+   * Has a switch that is not going go off for a line it listens for, as whoever said the line, and
+   * answers once everything it does has been done or turned away. It is held to whether it works, to its
+   * count and to what it asks of the room and of the piece, and to nothing about where the piece stands
+   * or what it sees; one just pressed goes off all the same.
+   */
+  async hear(target: BoardSwitch, hearing: SwitchHearing): Promise<SwitchPressOutcome> {
+    const definition = target.def;
+    const { character, who, saidIn } = hearing;
+    const refusal = pressRefusal({
+      ...this.standing(target, definition, character, who, saidIn),
+      heard: listsHeardFor(hearing.words(definition.heard), [...definition.actions, ...definition.offActions]).flat(),
+    });
+    if (refusal) return refusal;
+    await this.goAsAsked(target, { ...hearing, trial: false });
     return 'pressed';
   }
 
   /**
-   * Does what a switch does, as pressed by the piece given, a press already let through: writes it
-   * down and turns it over first, then does what it does as it stands, and takes away what it sits
-   * on last where it was asked to.
+   * Takes what the switch asks for from the sheet of the piece that sets it off, does what the switch
+   * does, and shows the room ground that gives itself away; a trial does the second alone.
    */
-  private async goThrough(
-    target: BoardSwitch,
-    trial: boolean,
-    character: GameCharacter | null,
-    chain: readonly string[]
-  ): Promise<void> {
+  private async goAsAsked(target: BoardSwitch, going: SwitchGoing): Promise<void> {
+    if (!going.trial) this.history.quietly(() => this.useUp(target.def, going.character));
+    await this.goThrough(target, going);
+    const ground = target.parent;
+    if (!going.trial && ground instanceof TableTrigger && ground.reveals && !ground.found) ground.found = true;
+  }
+
+  /**
+   * Does what a switch does, set off as given, that already let through: writes it down and turns it
+   * over first, then does what it does as it stands, and takes away what it sits on last where it was
+   * asked to.
+   */
+  private async goThrough(target: BoardSwitch, going: SwitchGoing): Promise<void> {
     const key = target.identifier;
-    this.running.add(key);
+    const { trial, character, who, saidIn } = going;
+    let settle = (): void => {};
+    this.running.set(key, new Promise<void>((resolve) => (settle = resolve)));
     const definition = target.def;
     const goingOff = definition.flow === 'toggle' && target.isOn;
     if (!trial && (definition.flow !== 'toggle' || goingOff)) {
-      spendSwitch(target, this.presserKey(character), this.round());
+      spendSwitch(target, presserKey(character, who), this.round());
     }
     if (definition.flow === 'toggle') target.on = !goingOff;
+    const usual = goingOff ? definition.offActions : definition.actions;
+    const lists = going.words ? listsHeardFor(going.words(definition.heard), usual) : [usual];
     const context: SwitchPressContext = {
       target,
       definition,
+      doing: going.words ? lists.flat() : [...definition.actions, ...definition.offActions],
       trial,
       removesSelf: false,
       host: this.hostOf(target),
-      tab: this.macro.currentTab(definition.tab),
+      tab: this.tabOf(definition, saidIn),
       character,
-      chain: [...chain, key],
+      who,
+      saidIn,
+      chain: [...going.chain, key],
       made: [],
     };
     try {
       const runner = this.runnerNow() ?? (await this.runner());
-      await runner?.carryOut(goingOff ? definition.offActions : definition.actions, context);
+      await runner?.carryOut(lists, context);
     } finally {
       this.running.delete(key);
+      settle();
     }
   }
 
@@ -268,10 +368,11 @@ export class SwitchPressService {
   async pressAlong(other: BoardSwitch, context: SwitchPressContext): Promise<void> {
     if (!chainMayGoOn(context.chain, other.identifier) || this.running.has(other.identifier)) return;
     const definition = other.def;
-    const presser = this.presserKey(context.character);
+    const presser = presserKey(context.character, context.who);
     if (other.retired || (!context.trial && other.isDisabled) || !switchDoesAnything(definition)) return;
     if (!context.trial && !switchHasGoFor(other, presser, this.round())) return;
-    await this.goThrough(other, context.trial, context.character, context.chain);
+    const { trial, character, who, saidIn, chain } = context;
+    await this.goThrough(other, { trial, character, who, saidIn, chain });
   }
 
   /**
@@ -346,11 +447,6 @@ export class SwitchPressService {
     return options.presser ?? this.speaker.current();
   }
 
-  /** Who a press is counted against: the piece pressing it, else the person. */
-  private presserKey(character: GameCharacter | null): string {
-    return character?.identifier ?? PeerCursor.myCursor?.userId ?? '';
-  }
-
   private reachOf(character: GameCharacter | null, host: SwitchHost, range: number): SwitchReach {
     const grid = this.grid();
     if (!character || character.location.name !== 'table' || !grid || host.cells.size < 1) return 'noPiece';
@@ -376,6 +472,21 @@ export class SwitchPressService {
     const held = this.objectStore.get<TurnState>('TurnState');
     return held instanceof TurnState ? held.round : -1;
   }
+}
+
+/** Whoever sits at this seat, as one who presses a switch. */
+export function mySeat(): PressingSeat {
+  return { ...seatOf(PeerCursor.myCursor), userId: PeerCursor.myUserId };
+}
+
+/** Whoever a cursor is, as one who sets a switch off; nobody for none. */
+export function seatOf(cursor: PeerCursor | null | undefined): PressingSeat {
+  return { userId: cursor?.userId ?? '', name: cursor?.name ?? '', role: cursor?.role ?? DEFAULT_PEER_ROLE };
+}
+
+/** Who a press is counted against: the piece pressing it, else the person. */
+function presserKey(character: GameCharacter | null, who: PressingSeat): string {
+  return character?.identifier ?? who.userId;
 }
 
 /** The class that does what a switch does, once fetched. */

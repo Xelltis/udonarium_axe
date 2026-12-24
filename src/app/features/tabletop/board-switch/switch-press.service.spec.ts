@@ -1889,7 +1889,9 @@ describe('SwitchPressService', () => {
           tab,
           gameType: 'SwordWorld2.5',
           presserName: '勇者',
+          presserUserId: PeerCursor.myUserId,
           switchName: '宝箱',
+          trail: { chain: [chest.identifier], presser: hero.identifier, seat: PeerCursor.myUserId },
         });
       }
     });

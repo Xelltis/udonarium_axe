@@ -38,7 +38,15 @@ export class BalloonPen {
   private above = 0;
   private below = 0;
 
-  constructor(box: BalloonBox, seed: number) {
+  /**
+   * @param ground The colour the body of the balloon is filled with in place of the shape's own, as
+   * `#rrggbb`; the shape's own where empty.
+   */
+  constructor(
+    box: BalloonBox,
+    seed: number,
+    private readonly ground = ''
+  ) {
     this.w = box.width;
     this.h = box.height;
     this.u = box.letter;
@@ -65,9 +73,18 @@ export class BalloonPen {
     return least + Math.max(0, (letters - ROUND_LETTERS) * SQUARED_BY_LETTER);
   }
 
-  /** A fresh sheet for the same box, uneven the way a seed has it. */
+  /** A fresh sheet for the same box and ground, uneven the way a seed has it. */
   reseeded(seed: number): BalloonPen {
-    return new BalloonPen({ width: this.w, height: this.h, letter: this.u, tailAt: this.tailAt }, seed);
+    return new BalloonPen({ width: this.w, height: this.h, letter: this.u, tailAt: this.tailAt }, seed, this.ground);
+  }
+
+  /**
+   * What the body of the balloon, which its words stand on, is filled with: the ground it was given, as
+   * see-through as the shape's own fill `own` where that is, or `own` where it was given none.
+   */
+  body(own: string): string {
+    if (!this.ground) return own;
+    return own.length === 9 ? `${this.ground}${own.slice(7)}` : this.ground;
   }
 
   /** Draws a figure, its line `width` letters wide, and counts how far it reaches. */

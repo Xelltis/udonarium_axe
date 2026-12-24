@@ -12,13 +12,16 @@ import {
   signal,
   viewChild,
 } from '@angular/core';
+import { LanguageService } from '@axe/application/i18n/language.service';
 import { TRANSLATE_FN } from '@axe/application/i18n/translate.token';
 import { chatFontWanted$ } from '@axe/core/event/domain-events';
 import { isHtmlElement, isHtmlTag } from '@axe/core/util/dom-node';
+import { bubbleNotationOf, rewriteBubbleNotation } from '@axe/domain/chat/chat-bubble-notation';
 import {
   CHAT_COLORS,
   CHAT_FONT_KEYS,
   CHAT_SIZE_KEYS,
+  CHAT_TAG_NAMES,
   type ChatColorKey,
   type ChatFontKey,
   type ChatSizeKey,
@@ -70,6 +73,7 @@ const SYNTAX_BUTTONS: readonly { readonly key: ChatSyntaxGroupKey; readonly icon
 export class ChatToolbarComponent {
   private readonly t = inject(TRANSLATE_FN);
   private readonly injector = inject(Injector);
+  private readonly language = inject(LanguageService);
 
   /** What the buttons work on; nothing while there is no box to write in. */
   readonly field = input<ChatTextField | null>(null);
@@ -183,6 +187,23 @@ export class ChatToolbarComponent {
 
   protected setColor(color: string | null): void {
     this.apply({ kind: 'color', value: color });
+    this.close();
+  }
+
+  /**
+   * Gives the line the bubble of a colour, written at its start in the language the screen is in, in
+   * place of every bubble written in it; or, for none, takes them all out.
+   */
+  protected setBubble(color: ChatColorKey | null): void {
+    const field = this.field();
+    if (!field) return;
+    const language = this.language.currentLang();
+    const notation = color ? bubbleNotationOf(CHAT_TAG_NAMES[`color:${color}`][language][0], language) : '';
+    const { from, to } = field.selection();
+    const line = rewriteBubbleNotation(field.text(), notation);
+    field.setText(line.text, { from: line.moved(from), to: line.moved(to) });
+    field.focus();
+    this.edited.emit();
     this.close();
   }
 

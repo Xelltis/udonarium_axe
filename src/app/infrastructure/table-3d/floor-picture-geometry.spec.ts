@@ -1,9 +1,10 @@
 import { GridType } from '@axe/domain/tabletop/grid-type';
 import { GROUND_CHUNK_SAMPLE_COUNT } from '@axe/domain/tabletop/ground/ground-chunk-data';
 import { FLAT_GROUND, groundSurfaceOf } from '@axe/domain/tabletop/ground/ground-surface';
+import { boardShapeOf } from '@axe/domain/tabletop/world/board-shape';
 import type { TableWorldFloorPicture } from '@axe/domain/tabletop/world/floor-pictures';
 import { squareGroundMesh } from '@axe/domain/tabletop/world/ground-mesh';
-import { boardShapeOf, type TableWorldBoard } from '@axe/domain/tabletop/world/table-world';
+import { type TableWorldBoard } from '@axe/domain/tabletop/world/table-world';
 import { floorPictureShape } from '@axe/infrastructure/table-3d/floor-picture-geometry';
 import type { BufferGeometry } from 'three/webgpu';
 

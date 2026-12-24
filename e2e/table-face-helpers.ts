@@ -31,7 +31,7 @@ export async function showWall(page: Page, wallName: string, key: string) {
     .locator('div')
     .filter({ has: page.getByRole('img', { name: `${wallName}画像`, exact: true }) })
     .last()
-    .getByRole('checkbox')
+    .getByRole('checkbox', { name: '表示', exact: true })
     .check();
   await closePanels(page);
 }

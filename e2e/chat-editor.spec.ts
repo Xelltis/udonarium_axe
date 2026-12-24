@@ -281,7 +281,7 @@ test.describe('the chat editor', () => {
     expect(opened.y).toBeGreaterThanOrEqual(0);
     expect(opened.x + opened.width).toBeLessThanOrEqual(view.width);
 
-    await panel.getByRole('button', { name: '赤' }).click();
+    await panel.getByRole('button', { name: '赤', exact: true }).click();
     await expectChatText(input, '[赤]赤く[/赤]');
   });
 

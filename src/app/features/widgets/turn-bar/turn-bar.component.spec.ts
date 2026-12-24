@@ -1,12 +1,18 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { CreatureTypesService } from '@axe/application/adventure/creature-types.service';
+import { TRANSLATE_FN } from '@axe/application/i18n/translate.token';
+import { PointerDeviceService } from '@axe/application/input/pointer-device.service';
+import { RolePermissionService } from '@axe/application/permission/role-permission.service';
 import { ObjectChangeService } from '@axe/application/sync/object-change.service';
 import { FirstPersonService } from '@axe/application/tabletop/first-person.service';
 import { FloorCanvasesService } from '@axe/application/tabletop/floor-canvases.service';
+import { PieceQuickActionsService } from '@axe/application/tabletop/piece-quick-actions.service';
 import { TableFocusService } from '@axe/application/tabletop/table-focus.service';
 import { VisionService } from '@axe/application/tabletop/vision.service';
 import { type TurnAiming, TurnAimService } from '@axe/application/turn/turn-aim.service';
+import { type ContextMenuAction, ContextMenuService } from '@axe/application/ui/context-menu.service';
 import { MobileLayoutService } from '@axe/application/ui/mobile-layout.service';
+import { RoomSettingsViewService } from '@axe/application/ui/room-settings-view.service';
 import { SelectionSignalService } from '@axe/application/ui/selection-signal.service';
 import { WidgetVisibilityService } from '@axe/application/ui/widget-visibility.service';
 import { ImageStorage } from '@axe/core/storage/image-storage';
@@ -19,9 +25,12 @@ import { Config } from '@axe/domain/peer/config';
 import { PeerCursor } from '@axe/domain/peer/peer-cursor';
 import { PeerRole } from '@axe/domain/peer/peer-role';
 import { NO_HOLDING, TurnState, writeTurnHolding } from '@axe/domain/tabletop/turn-state';
+import { RoomPanelService } from '@axe/features/panels/room-panel.service';
 import { TurnBarComponent } from '@axe/features/widgets/turn-bar/turn-bar.component';
 import { beMyself } from '@axe/testing/peer-context-stub';
 import { TEST_PROVIDERS } from '@axe/testing/test-providers';
+import { ToolDockDirective } from '@axe/ui/directives/tool-dock.directive';
+import type { MockInstance } from 'vitest';
 
 describe('TurnBarComponent', () => {
   let fixture: ComponentFixture<TurnBarComponent>;
@@ -387,8 +396,200 @@ describe('TurnBarComponent', () => {
     Config.instance.factionOrder = heroes.identifier;
     turnOf(pieces[0], { currentSide: heroes.identifier });
     await shown();
-    expect(all('turn-bar-side').map((one) => one.textContent!.trim())[0]).toBe('味方');
+    expect(all('turn-bar-side-name').map((one) => one.textContent!.trim())[0]).toBe('味方');
     expect(all('turn-bar-side')).toHaveLength(2);
+  });
+
+  describe('the sides, for a reader who may change how the round is taken', () => {
+    let monsters: Party;
+    let menus: MockInstance<ContextMenuService['open']>;
+
+    beforeEach(() => {
+      monsters = new Party();
+      Object.assign(monsters, { name: '敵', color: '#fca5a5' });
+      monsters.initialize();
+      pieces[1].partyIdentifier = monsters.identifier;
+      Config.instance.turnOrderMode = 'faction';
+      Config.instance.factionOrder = `${heroes.identifier},${monsters.identifier}`;
+      menus = vi.spyOn(TestBed.inject(ContextMenuService), 'open').mockImplementation(() => undefined);
+    });
+
+    const unassigned = () => TestBed.inject(TRANSLATE_FN)('feature.turnOrder.unassignedSide');
+    const sideNames = () => all('turn-bar-side-name').map((one) => one.textContent!.trim());
+    const heading = (index: number) => all('turn-bar-side')[index];
+    const button = (index: number, way: 'earlier' | 'later') =>
+      heading(index).querySelector<HTMLButtonElement>(`[data-testid="turn-bar-side-${way}"]`)!;
+
+    /** Right-clicks a part of the bar, and hands back what the menus opened from it offer. */
+    async function rightClick(part: HTMLElement): Promise<ContextMenuAction[]> {
+      TestBed.inject(PointerDeviceService).primeForContextMenu(0, 0);
+      menus.mockClear();
+      part.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true }));
+      await settled();
+      return menus.mock.calls.flatMap((call) => call[1]);
+    }
+
+    /** Right-clicks a part of the bar, and hands back what its menu offers once it opens. */
+    async function menuOf(part: HTMLElement): Promise<ContextMenuAction[]> {
+      const offered = await rightClick(part);
+      if (offered.length > 0) return offered;
+      await vi.waitFor(() => expect(menus).toHaveBeenCalled());
+      return menus.mock.calls[0][1];
+    }
+    const entry = (menu: readonly ContextMenuAction[], name: string) => menu.find((one) => one.name === name)!;
+
+    it('moves a side one place earlier, and the order the room holds with it', async () => {
+      turnOf(null, { phase: 'roundStart' });
+      await shown();
+      expect(sideNames()).toEqual(['味方', '敵', unassigned()]);
+
+      button(1, 'earlier').click();
+      await settled();
+
+      expect(sideNames()).toEqual(['敵', '味方', unassigned()]);
+      expect(Config.instance.factionOrder).toBe(`${monsters.identifier},${heroes.identifier},@none`);
+    });
+
+    it('moves a side past a side with nobody in the round, which keeps its place', async () => {
+      const bystanders = new Party();
+      Object.assign(bystanders, { name: '中立', color: '#bef264' });
+      bystanders.initialize();
+      Config.instance.factionOrder = `${heroes.identifier},${bystanders.identifier},${monsters.identifier}`;
+      turnOf(null, { phase: 'roundStart' });
+      await shown();
+
+      button(1, 'earlier').click();
+      await settled();
+
+      expect(sideNames()).toEqual(['敵', '味方', unassigned()]);
+      expect(Config.instance.factionOrder).toBe(
+        `${monsters.identifier},${heroes.identifier},${bystanders.identifier},@none`
+      );
+    });
+
+    it('counts the first side headed on the bar as first, where only a side with nobody stands before it', async () => {
+      const bystanders = new Party();
+      Object.assign(bystanders, { name: '中立', color: '#bef264' });
+      bystanders.initialize();
+      Config.instance.factionOrder = `${bystanders.identifier},${heroes.identifier},${monsters.identifier}`;
+      turnOf(null, { phase: 'roundStart' });
+      await shown();
+
+      expect(sideNames()).toEqual(['味方', '敵', unassigned()]);
+      expect(button(0, 'earlier').disabled).toBe(true);
+      expect(entry(await menuOf(heading(0)), '先攻にする').enabled).toBe(false);
+    });
+
+    it('puts a side first from its menu, and keeps the others as they stood', async () => {
+      turnOf(null, { phase: 'roundStart' });
+      await shown();
+
+      entry(await menuOf(heading(2)), '先攻にする').action!();
+      await settled();
+
+      expect(sideNames()).toEqual([unassigned(), '味方', '敵']);
+    });
+
+    it('cannot move the first side earlier, nor the last later', async () => {
+      turnOf(null, { phase: 'roundStart' });
+      await shown();
+
+      expect(button(0, 'earlier').disabled).toBe(true);
+      expect(button(0, 'later').disabled).toBe(false);
+      expect(button(2, 'later').disabled).toBe(true);
+      const first = await menuOf(heading(0));
+      expect(['先攻にする', '1つ先へ', '1つ後へ'].map((name) => entry(first, name).enabled)).toEqual([
+        false,
+        false,
+        true,
+      ]);
+      expect(entry(await menuOf(heading(2)), '1つ後へ').enabled).toBe(false);
+    });
+
+    it('keeps the side and the piece up as the order changes, and brings the sides still to move by it', async () => {
+      turnOf(pieces[0], { currentSide: heroes.identifier });
+      await shown();
+
+      entry(await menuOf(heading(2)), '先攻にする').action!();
+      await settled();
+
+      expect(faceOf(pieces[0]).getAttribute('aria-current')).toBe('step');
+      expect(sideNames()).toEqual(['味方', unassigned(), '敵']);
+    });
+
+    it('changes how the round is taken from the menu of its box, and heads the sides at once', async () => {
+      Config.instance.turnOrderMode = 'initiative';
+      turnOf(pieces[0]);
+      await shown();
+      expect(all('turn-bar-side')).toHaveLength(0);
+
+      const menu = await menuOf(found('turn-bar-round')!);
+      menu[0].subActions!.find((one) => one.name.endsWith('陣営ごと（フェイズ制）'))!.action!();
+      await settled();
+
+      expect(Config.instance.turnOrderMode).toBe('faction');
+      expect(sideNames()).toEqual(['味方', '敵', unassigned()]);
+    });
+
+    it('offers the docking of the bar after what may be done with the side or the round', async () => {
+      vi.spyOn(ToolDockDirective.prototype, 'withMenuEntries').mockImplementation((open) =>
+        open([{ name: '上にドッキング', action: () => undefined }])
+      );
+      turnOf(null, { phase: 'roundStart' });
+      await shown();
+
+      for (const part of [heading(0), found('turn-bar-round')!]) {
+        const offered = (await menuOf(part)).map((one) => one.name).filter((name) => name);
+        expect(offered.slice(-2)).toEqual(['部屋設定の戦闘を開く', '上にドッキング']);
+      }
+    });
+
+    it('opens the room settings on the round', async () => {
+      const opened = vi.spyOn(TestBed.inject(RoomPanelService), 'open').mockImplementation(() => undefined);
+      turnOf(null, { phase: 'roundStart' });
+      await shown();
+
+      entry(await menuOf(heading(0)), '部屋設定の戦闘を開く').action!();
+
+      expect(TestBed.inject(RoomSettingsViewService).tab()).toBe('battle');
+      expect(opened).toHaveBeenCalledExactlyOnceWith('roomSettings');
+    });
+
+    it('brings out the buttons of a heading a finger presses, until it presses anywhere else, keeping their room meanwhile', async () => {
+      turnOf(null, { phase: 'roundStart' });
+      await shown();
+      const moves = () => heading(1).querySelector('[data-testid="turn-bar-side-moves"]')!;
+
+      expect(moves().classList).toContain('invisible');
+      expect(moves().classList).not.toContain('hidden');
+      expect(heading(1).querySelector('[data-testid="turn-bar-side-name"]')!.classList).toContain('line-clamp-2');
+      heading(1).dispatchEvent(pointer('pointerup'));
+      await settled();
+      expect(moves().classList).not.toContain('visible!');
+
+      heading(1).dispatchEvent(pointer('pointerup', 'touch'));
+      await settled();
+      expect(moves().classList).toContain('visible!');
+
+      document.body.dispatchEvent(pointer('pointerdown', 'touch'));
+      await settled();
+      expect(moves().classList).not.toContain('visible!');
+    });
+
+    it('offers nothing to move to somebody watching, whose menu is the docking alone', async () => {
+      PeerCursor.myCursor.role = PeerRole.Guest;
+      turnOf(null, { phase: 'roundStart' });
+      await shown();
+
+      expect(all('turn-bar-side-moves')).toHaveLength(0);
+      expect(heading(0).hasAttribute('tabindex')).toBe(false);
+      expect(heading(0).querySelector('[data-testid="turn-bar-side-name"]')!.classList).toContain('line-clamp-3');
+      const offered = [...(await rightClick(heading(0))), ...(await rightClick(found('turn-bar-round')!))].map(
+        (one) => one.name
+      );
+      expect(offered).not.toContain('先攻にする');
+      expect(offered).not.toContain('部屋設定の戦闘を開く');
+    });
   });
 
   it('shows those carried beside whoever they go with', async () => {
@@ -441,6 +642,126 @@ describe('TurnBarComponent', () => {
       expect(names()).toEqual(['戦士', 'グール', '盗賊', '頭']);
       expect(partsFrame()).toBeNull();
       expect(faceOf(head).dataset['partFace']).toBeUndefined();
+    });
+  });
+
+  describe('the menu of a face', () => {
+    let menus: MockInstance<ContextMenuService['open']>;
+
+    beforeEach(() => {
+      menus = vi.spyOn(TestBed.inject(ContextMenuService), 'open').mockImplementation(() => undefined);
+      vi.spyOn(TestBed.inject(PieceQuickActionsService), 'withFaceEntries').mockImplementation((_, take) =>
+        take([{ name: '詳細を見る', action: () => undefined }])
+      );
+      vi.spyOn(ToolDockDirective.prototype, 'withMenuEntries').mockImplementation((open) =>
+        open([{ name: '上にドッキング', action: () => undefined }])
+      );
+    });
+
+    /** Right-clicks a face, and hands back what its menu offers and what the menu is called, or null where none opened. */
+    async function menuOf(face: HTMLElement): Promise<{ title: string; offered: ContextMenuAction[] } | null> {
+      TestBed.inject(PointerDeviceService).primeForContextMenu(0, 0);
+      menus.mockClear();
+      const opened = face.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true }));
+      await settled();
+      const call = menus.mock.calls[0];
+      if (opened && !call) return null;
+      return { title: call[2]!, offered: call[1] };
+    }
+    const offered = async (one: GameCharacter) =>
+      ((await menuOf(faceOf(one)))?.offered ?? []).map((entry) => entry.name);
+    const press = async (one: GameCharacter, name: string) =>
+      (await menuOf(faceOf(one)))!.offered.find((entry) => entry.name === name)!.action!();
+
+    it('offers the turn and the round settings, then what the piece offers, under its name and without the docking', async () => {
+      turnOf(pieces[0]);
+      await shown();
+
+      const menu = (await menuOf(faceOf(pieces[1])))!;
+
+      expect(menu.title).toBe('グール');
+      expect(menu.offered.map((entry) => entry.name)).toEqual([
+        'この手番にする',
+        '行動済みにする',
+        '待機させる',
+        '部屋設定の戦闘を開く',
+        '',
+        '詳細を見る',
+      ]);
+    });
+
+    it('has a piece not up take its turn and end it, leaving whoever is up, and marks it as not having had it again', async () => {
+      turnOf(pieces[0]);
+      await shown();
+
+      await press(pieces[1], '行動済みにする');
+      expect(turnState.currentIdentifier).toBe(pieces[0].identifier);
+      expect(turnState.actedIdentifiers).toEqual([pieces[1].identifier]);
+      expect(await offered(pieces[1])).toContain('行動済みを外す');
+
+      await press(pieces[1], '行動済みを外す');
+      expect(turnState.actedIdentifiers).toEqual([]);
+      expect(await offered(pieces[1])).toContain('行動済みにする');
+    });
+
+    it('ends the turn of the piece up, and gives the turn to another', async () => {
+      turnOf(pieces[0]);
+      await shown();
+
+      await press(pieces[0], '行動済みにする');
+      expect(turnState.currentIdentifier).toBe(pieces[1].identifier);
+
+      await press(pieces[2], 'この手番にする');
+      expect(turnState.currentIdentifier).toBe(pieces[2].identifier);
+    });
+
+    it('has a piece wait, and one waiting step in', async () => {
+      turnOf(pieces[0]);
+      await shown();
+
+      await press(pieces[1], '待機させる');
+      expect(turnState.currentIdentifier).toBe(pieces[0].identifier);
+      await press(pieces[1], '割り込む');
+      expect(turnState.currentIdentifier).toBe(pieces[1].identifier);
+    });
+
+    it('offers nothing of the turn of a piece this seat may not take it for, nor to somebody watching', async () => {
+      turnOf(pieces[0]);
+      await shown();
+      const handles = vi.spyOn(TestBed.inject(RolePermissionService), 'canHandle').mockReturnValue(false);
+
+      expect(await offered(pieces[1])).toEqual(['部屋設定の戦闘を開く', '', '詳細を見る']);
+
+      handles.mockRestore();
+      PeerCursor.myCursor.role = PeerRole.Guest;
+      expect(await offered(pieces[1])).toEqual(['詳細を見る']);
+    });
+
+    it('offers neither acting out nor waiting once the round has ended', async () => {
+      turnOf(pieces[0], { phase: 'roundEnd' });
+      await shown();
+
+      const listed = await offered(pieces[1]);
+      expect(listed).toContain('この手番にする');
+      expect(listed).not.toContain('行動済みにする');
+      expect(listed).not.toContain('待機させる');
+    });
+
+    it('offers nothing of the turn of a part, which acts in its body’s', async () => {
+      const head = piece('頭', 3, { ridingOn: pieces[1].identifier, rideSeat: 'part' });
+      turnOf(pieces[0]);
+      await shown();
+
+      expect(await offered(head)).not.toContain('この手番にする');
+      expect(await offered(pieces[1])).toContain('この手番にする');
+    });
+
+    it('opens nothing of its own on the face of somebody unseen', async () => {
+      vi.spyOn(TestBed.inject(VisionService), 'mayBeListed').mockImplementation((one) => one !== pieces[1]);
+      turnOf(pieces[1]);
+      await shown();
+
+      expect(await menuOf(faces()[0])).toBeNull();
     });
   });
 

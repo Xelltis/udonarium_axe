@@ -10,6 +10,7 @@ import {
   putAwayTutorial,
   revealMenuEntry,
   rightClickPiece,
+  say,
   speakAs,
   spotOnShape,
   takeSeat,
@@ -526,5 +527,40 @@ test.describe('switches', () => {
       await page.mouse.click(spot!.x, spot!.y);
       await expect(said).toHaveCount(2, { timeout: 1000 });
     }).toPass({ timeout: 10000 });
+  });
+
+  test('goes off as the result of a roll is said, each word of its own doing what is set for it', async ({ page }) => {
+    await setUpTable(page);
+    const shelf = await makeBlock(page);
+    const editor = await setSwitchOf(shelf, '宝の棚');
+    await editor.getByTestId('board-switch-when-heard').check();
+    await editor.getByTestId('board-switch-when-press').uncheck();
+    const words = editor.getByTestId('switch-heard-word');
+    for (const [at, [text, line]] of [
+      ['(1D1) → 1', '防弾盾が見つかった'],
+      ['(1D1) → 2', '上級防弾盾が見つかった'],
+    ].entries()) {
+      if ((await words.count()) <= at) await editor.getByTestId('switch-heard-add').click();
+      const word = words.nth(at);
+      await word.getByTestId('switch-heard-text').fill(text);
+      if ((await word.getByTestId('switch-heard-own').getAttribute('aria-expanded')) !== 'true')
+        await word.getByTestId('switch-heard-own').click();
+      await addAction(word, 'say');
+      await word.getByTestId('switch-action-text').fill(line);
+    }
+    await editor.getByTestId('switch-heard-try').fill('DiceBot : (1D1) → 1');
+    await expect(words.nth(0)).toHaveAttribute('data-fits', 'true');
+    await expect(words.nth(1)).toHaveAttribute('data-fits', 'false');
+    await editor.getByTestId('switch-heard-from').selectOption({ label: 'ダイスの結果だけ' });
+    await closePanel(page, 'スイッチ - ');
+
+    const lines = ['棚には(1D1) → 1とある', 'DiceBot : (1D1) → 1', '上級防弾盾が見つかった', '防弾盾が見つかった'];
+    const told = async () => {
+      const said = await page.locator('chat-window chat-message').allInnerTexts();
+      return said.flatMap((text) => lines.find((line) => text.includes(line)) ?? []);
+    };
+    await say(page, lines[0]);
+    await say(page, '1D1');
+    await expect.poll(told, { timeout: 10000 }).toEqual([lines[0], lines[1], lines[3]]);
   });
 });

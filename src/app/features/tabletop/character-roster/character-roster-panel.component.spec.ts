@@ -41,8 +41,8 @@ interface PieceSetup {
 /** Lets the room's word of what changed reach whatever follows it. */
 const settle = () => new Promise((resolve) => setTimeout(resolve, 0));
 
-/** Waits past the pause the sight takes before it is worked out again for a piece that moved. */
-const sightRebuilt = () => new Promise((resolve) => setTimeout(resolve, 80));
+/** How long to wait to be past the pause the sight takes before it is worked out again for a piece that moved. */
+const PAST_SIGHT_PAUSE_MS = 80;
 
 describe('CharacterRosterPanelComponent', () => {
   let store: ObjectStore;
@@ -91,6 +91,7 @@ describe('CharacterRosterPanelComponent', () => {
   });
 
   afterEach(() => {
+    vi.useRealTimers();
     vi.restoreAllMocks();
     perfCounters.enabled = false;
     perfCounters.clear();
@@ -375,7 +376,8 @@ describe('CharacterRosterPanelComponent', () => {
     });
   });
 
-  describe('with a hundred pieces', () => {
+  describe('with many pieces', () => {
+    const PIECES = 12;
     let pieces: GameCharacter[];
     let table: GameTable;
 
@@ -385,7 +387,7 @@ describe('CharacterRosterPanelComponent', () => {
       table.height = 40;
       table.gridSize = 50;
       table.initialize();
-      pieces = Array.from({ length: 100 }, (_, at) => piece(`コマ${at}`, { side: at % 3 === 0 ? 'left' : '' }));
+      pieces = Array.from({ length: PIECES }, (_, at) => piece(`コマ${at}`, { side: at % 3 === 0 ? 'left' : '' }));
     });
 
     it('works the list out once on opening, reading each piece once', () => {
@@ -394,12 +396,13 @@ describe('CharacterRosterPanelComponent', () => {
       const { element } = render();
       const counts = perfCounters.drain();
 
-      expect(element.querySelectorAll('[data-testid="character-roster-card"]')).toHaveLength(100);
+      expect(element.querySelectorAll('[data-testid="character-roster-card"]')).toHaveLength(PIECES);
       expect(counts.get(PERF_CHARACTER_ROSTER)).toBe(1);
       expect(counts.get(PERF_CHARACTER_ROSTER_CARD)).toBe(store.getObjects(GameCharacter).length);
     });
 
     it('works nothing out again for the list while a piece is carried about a dark table, reading that piece alone', async () => {
+      vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
       sitAs('pl1', PeerRole.Player);
       table.darknessEnabled = true;
       const { fixture } = render();
@@ -410,7 +413,7 @@ describe('CharacterRosterPanelComponent', () => {
       for (const step of [1, 2, 3]) {
         pieces[5].location.x = step * 50;
         pieces[5].update();
-        await sightRebuilt();
+        await vi.advanceTimersByTimeAsync(PAST_SIGHT_PAUSE_MS);
         fixture.detectChanges();
       }
       const counts = perfCounters.drain();

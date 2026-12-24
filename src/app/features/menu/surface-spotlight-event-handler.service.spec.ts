@@ -1,6 +1,7 @@
 import { TestBed } from '@angular/core/testing';
 import { PlaceSpotlightService } from '@axe/application/ui/place-spotlight.service';
 import { ToolbarFoldService } from '@axe/application/ui/toolbar-fold.service';
+import { ToolbarSceneService } from '@axe/application/ui/toolbar-scene.service';
 import { WidgetVisibilityService } from '@axe/application/ui/widget-visibility.service';
 import { SurfaceSpotlightEventHandlerService } from '@axe/features/menu/surface-spotlight-event-handler.service';
 
@@ -62,5 +63,27 @@ describe('SurfaceSpotlightEventHandlerService', () => {
 
     expect(widgets.plToolbar()).toBe(false);
     expect(folds.isFolded('gm')).toBe(true);
+  });
+
+  it('turns a toolbar on a scene of play back to the whole of itself, where the entry is', () => {
+    const scenes = TestBed.inject(ToolbarSceneService);
+    scenes.choose('battle');
+
+    spotlight.show({ surface: 'gmToolbar', item: 'darkness', group: null });
+    TestBed.tick();
+
+    expect(scenes.scene()).toBe('all');
+  });
+
+  it('keeps the scene of a toolbar with its tabs put away for when they come back', () => {
+    const scenes = TestBed.inject(ToolbarSceneService);
+    scenes.choose('stage');
+    scenes.setTabs(false);
+
+    spotlight.show({ surface: 'plToolbar', item: 'ruler', group: null });
+    TestBed.tick();
+    scenes.setTabs(true);
+
+    expect(scenes.scene()).toBe('stage');
   });
 });

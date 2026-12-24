@@ -399,46 +399,47 @@ describe('a meteor', () => {
     }
   });
 
-  it('keeps volleys on four targets and the bundled cast on five within what the scene draws, near them and over the floor', () => {
-    const volley = meteorOf({ durationMs: 1500, staggerMs: 100, shots: 6, shotInterval: 110 });
-    const four = castOn([
-      [400, 300],
-      [500, 400],
-      [600, 300],
-      [700, 400],
-    ]);
-    const heaviest = { light: 0, color: 0 };
-    for (const [preset, cast] of [
-      [volley, four],
-      [meteorOf(), FIVE],
-    ] as const) {
-      const ends = preset.totalDuration(cast.targets.length) + sceneLingerMsOf(preset);
-      for (let ms = 0; ms <= ends; ms += 40) {
-        const drawn = staged(preset, cast, ms);
-        for (const blend of ['light', 'color'] as const) {
-          const motes = drawn.motes.filter((mote) => mote.blend === blend).length;
-          heaviest[blend] = Math.max(heaviest[blend], motes);
-          expect(drawn.floor.filter((mark) => mark.blend === blend).length).toBeLessThanOrEqual(
-            EFFECT_FRAME_BUDGET.marks
-          );
-          expect(
-            drawn.ribbons
-              .filter((ribbon) => ribbon.blend === blend)
-              .reduce((sum, ribbon) => sum + ribbon.points.length, 0)
-          ).toBeLessThanOrEqual(EFFECT_FRAME_BUDGET.ribbonPoints);
-        }
-        const points = [...drawn.motes, ...drawn.ribbons.flatMap((ribbon) => ribbon.points)];
-        const anchors = [...cast.targets, CASTER];
-        for (const point of points) {
-          const near = Math.min(...anchors.map((anchor) => Math.hypot(point.x - anchor.x, point.y - anchor.y)));
-          expect(near).toBeLessThanOrEqual(CELL * 10);
-          expect(point.z).toBeGreaterThanOrEqual(-CELL * 0.4);
-        }
+  it.each([
+    [
+      'a volley on four targets',
+      () => meteorOf({ durationMs: 1500, staggerMs: 100, shots: 6, shotInterval: 110 }),
+      castOn([
+        [400, 300],
+        [500, 400],
+        [600, 300],
+        [700, 400],
+      ]),
+    ],
+    ['the bundled cast on five', () => meteorOf(), FIVE],
+  ] as const)('keeps %s within what the scene draws, near them and over the floor', (_name, made, cast) => {
+    const preset = made();
+    const most = { light: 0, color: 0, marks: 0, ribbonPoints: 0, off: 0 };
+    let lowest = 0;
+    const anchors = [...cast.targets, CASTER];
+    const ends = preset.totalDuration(cast.targets.length) + sceneLingerMsOf(preset);
+    for (let ms = 0; ms <= ends; ms += 40) {
+      const drawn = staged(preset, cast, ms);
+      for (const blend of ['light', 'color'] as const) {
+        most[blend] = Math.max(most[blend], drawn.motes.filter((mote) => mote.blend === blend).length);
+        most.marks = Math.max(most.marks, drawn.floor.filter((mark) => mark.blend === blend).length);
+        const ribbons = drawn.ribbons.filter((ribbon) => ribbon.blend === blend);
+        most.ribbonPoints = Math.max(
+          most.ribbonPoints,
+          ribbons.reduce((sum, { points }) => sum + points.length, 0)
+        );
+      }
+      for (const { x, y, z } of [...drawn.motes, ...drawn.ribbons.flatMap(({ points }) => points)]) {
+        most.off = Math.max(most.off, Math.min(...anchors.map((anchor) => Math.hypot(x - anchor.x, y - anchor.y))));
+        lowest = Math.min(lowest, z);
       }
     }
 
-    expect(heaviest.light).toBeLessThan(EFFECT_FRAME_BUDGET.motes * 0.5);
-    expect(heaviest.color).toBeLessThan(EFFECT_FRAME_BUDGET.motes * 0.75);
+    expect(most.marks).toBeLessThanOrEqual(EFFECT_FRAME_BUDGET.marks);
+    expect(most.ribbonPoints).toBeLessThanOrEqual(EFFECT_FRAME_BUDGET.ribbonPoints);
+    expect(most.off).toBeLessThanOrEqual(CELL * 10);
+    expect(lowest).toBeGreaterThanOrEqual(-CELL * 0.4);
+    expect(most.light).toBeLessThan(EFFECT_FRAME_BUDGET.motes * 0.5);
+    expect(most.color).toBeLessThan(EFFECT_FRAME_BUDGET.motes * 0.75);
   });
 
   it('is the only look of a shot that draws anything away from its caster before the shot is sent, but for the sight of a sniper', () => {

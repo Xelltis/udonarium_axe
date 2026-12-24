@@ -1,0 +1,153 @@
+<div class="flex flex-wrap items-center gap-1.5">
+  <select
+    switchChoice
+    class="min-w-0 flex-1"
+    data-testid="switch-heard-from"
+    [attr.aria-label]="'feature.boardSwitch.heard.from' | transloco"
+    [title]="'feature.boardSwitch.heard.from' | transloco"
+    [keys]="froms"
+    keyLabelPrefix="feature.boardSwitch.heard.fromOption."
+    [value]="heard().from"
+    (picked)="setFrom($event)"
+  ></select>
+  <select
+    switchChoice
+    class="min-w-0 flex-1"
+    data-testid="switch-heard-tab"
+    [attr.aria-label]="'feature.boardSwitch.heard.tab' | transloco"
+    [title]="'feature.boardSwitch.heard.tab' | transloco"
+    [blankLabel]="'feature.boardSwitch.heard.anyTab' | transloco"
+    [choices]="tabs()"
+    missingName=""
+    [value]="heard().tab"
+    (picked)="setTab($event)"
+  ></select>
+</div>
+
+@for (word of heard().words; track $index; let at = $index, first = $first, last = $last) {
+  <div
+    class="bg-ui-surface rounded-ui-sm flex min-w-0 flex-col gap-1 border border-solid p-1.5"
+    [class]="fitting().has(at) ? 'border-ui-accent' : 'border-ui-border-panel'"
+    data-testid="switch-heard-word"
+    [attr.data-fits]="fitting().has(at)"
+  >
+    <input
+      #wordText
+      type="text"
+      class="border-ui-border-panel bg-ui-elevated text-ui-text w-full min-w-0 rounded-[3px] border border-solid px-1.5 py-1"
+      data-testid="switch-heard-text"
+      [attr.aria-label]="'feature.boardSwitch.heard.wordAt' | transloco: { place: at + 1 }"
+      [placeholder]="'feature.boardSwitch.heard.wordPlaceholder' | transloco"
+      [maxLength]="maxLength"
+      [value]="word.text"
+      (input)="setText(at, $any($event.target).value)"
+      (paste)="paste(at, $event)"
+    />
+    <div class="flex flex-wrap items-center gap-1">
+      <select
+        switchChoice
+        data-testid="switch-heard-match"
+        [attr.aria-label]="'feature.boardSwitch.heard.match' | transloco"
+        [keys]="matches"
+        keyLabelPrefix="feature.boardSwitch.heard.matchOption."
+        [value]="word.match"
+        (picked)="setMatch(at, $event)"
+      ></select>
+      <button
+        type="button"
+        class="text-ui-text hover:text-ui-accent m-0 flex min-w-0 cursor-pointer items-center border-none bg-transparent p-0 text-[12px]"
+        data-testid="switch-heard-own"
+        [attr.aria-expanded]="isOpen(at)"
+        (click)="toggle(at)"
+      >
+        <i class="material-icons text-[16px]!" aria-hidden="true">{{
+          isOpen(at) ? 'expand_more' : 'chevron_right'
+        }}</i>{{ 'feature.boardSwitch.heard.own' | transloco: { count: word.actions.length } }}
+      </button>
+      <div class="ml-auto flex items-center">
+        @if (fitting().has(at)) {
+          <i class="material-icons text-ui-accent text-[16px]!" data-testid="switch-heard-fits" aria-hidden="true"
+            >check_circle</i
+          >
+        }
+        <button
+          type="button"
+          class="text-ui-dim hover:text-ui-accent m-0 flex size-6 cursor-pointer items-center justify-center border-none bg-transparent disabled:cursor-default disabled:opacity-30 [&_i]:text-[16px]!"
+          data-testid="switch-heard-up"
+          [title]="'feature.boardSwitch.moveUp' | transloco"
+          [disabled]="first"
+          (click)="move(at, -1)"
+        >
+          <i class="material-icons">arrow_upward</i>
+        </button>
+        <button
+          type="button"
+          class="text-ui-dim hover:text-ui-accent m-0 flex size-6 cursor-pointer items-center justify-center border-none bg-transparent disabled:cursor-default disabled:opacity-30 [&_i]:text-[16px]!"
+          data-testid="switch-heard-down"
+          [title]="'feature.boardSwitch.moveDown' | transloco"
+          [disabled]="last"
+          (click)="move(at, 1)"
+        >
+          <i class="material-icons">arrow_downward</i>
+        </button>
+        <button
+          type="button"
+          class="text-ui-dim hover:text-ui-danger m-0 flex size-6 cursor-pointer items-center justify-center border-none bg-transparent [&_i]:text-[16px]!"
+          data-testid="switch-heard-remove"
+          [title]="'feature.boardSwitch.heard.removeWord' | transloco"
+          (click)="remove(at)"
+        >
+          <i class="material-icons">close</i>
+        </button>
+      </div>
+    </div>
+    @if (repeats(at)) {
+      <p class="text-ui-danger m-0 text-[11px]/snug" data-testid="switch-heard-repeats">
+        {{ 'feature.boardSwitch.heard.repeats' | transloco }}
+      </p>
+    } @else if (isBlank(word)) {
+      <p class="text-ui-muted m-0 text-[11px]/snug" data-testid="switch-heard-blank">
+        {{ 'feature.boardSwitch.heard.blank' | transloco }}
+      </p>
+    }
+    @if (isOpen(at)) {
+      @if (word.actions.length < 1) {
+        <p class="text-ui-muted m-0 text-[11px]/snug" data-testid="switch-heard-usual">
+          {{ 'feature.boardSwitch.heard.usual' | transloco }}
+        </p>
+      }
+      <switch-action-list [actions]="word.actions" [spare]="spare()" (actionsChange)="setActions(at, $event)" />
+    }
+  </div>
+}
+
+<div class="flex flex-wrap items-center gap-x-2 gap-y-1">
+  <button
+    type="button"
+    class="border-ui-border-panel bg-ui-elevated text-ui-text hover:border-ui-accent hover:text-ui-accent rounded-ui-sm m-0 flex cursor-pointer items-center gap-1 border border-solid px-2 py-0.5 text-[12px] disabled:cursor-default disabled:opacity-45"
+    data-testid="switch-heard-add"
+    [disabled]="full()"
+    (click)="add()"
+  >
+    <i class="material-icons text-[14px]!">add</i>{{ 'feature.boardSwitch.heard.addWord' | transloco }}
+  </button>
+  <span class="text-ui-muted min-w-0 flex-1 text-[11px]/snug">{{
+    'feature.boardSwitch.heard.pasteHint' | transloco: { max: maxWords }
+  }}</span>
+</div>
+
+<label class="flex items-start gap-2">
+  <span class="text-ui-muted shrink-0 pt-1 text-[12px]">{{ 'feature.boardSwitch.heard.try' | transloco }}</span>
+  <textarea
+    rows="2"
+    class="border-ui-border-panel bg-ui-elevated text-ui-text min-w-0 flex-1 resize-y rounded-[3px] border border-solid px-1.5 py-1 text-[12px]"
+    data-testid="switch-heard-try"
+    [placeholder]="'feature.boardSwitch.heard.tryPlaceholder' | transloco"
+    [value]="tried()"
+    (input)="tried.set($any($event.target).value)"
+  ></textarea>
+</label>
+@if (verdict(); as said) {
+  <p class="text-ui-muted m-0 text-[11px]/snug" data-testid="switch-heard-verdict" aria-live="polite">{{ said }}</p>
+}
+<p class="text-ui-muted m-0 text-[11px]/snug">{{ 'feature.boardSwitch.heard.hint' | transloco }}</p>

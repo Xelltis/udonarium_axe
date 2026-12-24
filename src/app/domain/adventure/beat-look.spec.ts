@@ -49,6 +49,14 @@ describe('beat-look', () => {
     ]);
   });
 
+  it('sends a bolt where something to go off later is put, and has a burst there as it goes off', () => {
+    const bead = { area: { shape: 'sphere' as const, size: 20 }, types: ['fire' as const], aim: 7, targets: [] };
+    const shown = (over: Partial<Extract<Beat, { is: 'use' }>>) => lookOfUse(use({ ...bead, ...over }), [], false);
+    expect(shown({ charge: 'laid' })).toEqual({ preset: 'EffectPreset_projectile_2', on: 'aim' });
+    expect(shown({ charge: 'laid', aim: undefined })).toBeNull();
+    expect(shown({ charge: 'bursts' })).toEqual({ preset: 'EffectPreset_burst_2', on: 'aim' });
+  });
+
   it('shows everything by an effect the room has', () => {
     const areas: (EffectArea | undefined)[] = [
       undefined,
@@ -115,8 +123,8 @@ describe('beat-look', () => {
     expect(lookOfUse({ ...lit, spell: 'fire-bolt' }, [], false)?.on).not.toBe('aim');
   });
 
-  it('has a trap go off with an effect of its own, but for a net, and nothing else with any', () => {
-    expect(SNARE_KINDS.filter((kind) => !lookOfSnare(calledSnare(kind)))).toEqual(['net']);
+  it('has a trap go off with an effect of its own, but for a net and filth, and nothing else with any', () => {
+    expect(SNARE_KINDS.filter((kind) => !lookOfSnare(calledSnare(kind)))).toEqual(['net', 'filth']);
     expect(lookOfSnare('Club')).toBeNull();
     expect(lookOfSnare('snare-keg')?.on).toBe('there');
   });

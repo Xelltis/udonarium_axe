@@ -13,7 +13,7 @@ import {
 import { GameTable } from '@axe/domain/tabletop/game-table';
 import { TableSelecter } from '@axe/domain/tabletop/table-selecter';
 import { moveToBottommost, moveToTopmost } from '@axe/domain/tabletop/tabletop-object-util';
-import { boardShapeOf, nearestPointOnBoardShape } from '@axe/domain/tabletop/world/table-world';
+import { boardShapeOf, nearestPointOnBoardShape } from '@axe/domain/tabletop/world/board-shape';
 
 /** A picture to lay on the floor: the identifier it is kept under, what it is called and its size in pixels where known. */
 export interface FloorPictureSource {

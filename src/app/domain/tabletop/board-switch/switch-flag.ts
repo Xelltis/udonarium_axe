@@ -1,6 +1,6 @@
 import { SyncObject, SyncVar } from '@axe/core/sync/decorator';
 import { ObjectNode } from '@axe/core/sync/object-node';
-import { everySwitchAction, SwitchDefinition } from '@axe/domain/tabletop/board-switch/switch-definition';
+import { switchActionsOf, SwitchDefinition } from '@axe/domain/tabletop/board-switch/switch-definition';
 import { SwitchFlagMove } from '@axe/domain/tabletop/board-switch/switch-effect-action';
 import { clampSwitchNumber, SWITCH_NUMBER_LIMIT } from '@axe/domain/tabletop/board-switch/switch-requirement';
 
@@ -43,15 +43,15 @@ export function flagNamed(flags: readonly SwitchFlag[], name: string): SwitchFla
 
 /**
  * Whether a switch reads or changes the flag of a name: asks for it before it can be pressed, weighs
- * it in a branch, or changes it, in either of its lists and at any depth. Names are matched as
- * {@link flagNamed} matches them.
+ * it in a branch, or changes it, in either of its lists or for a word it listens for, and at any depth.
+ * Names are matched as {@link flagNamed} matches them.
  */
 export function switchUsesFlag(definition: SwitchDefinition, name: string): boolean {
   const called = name.trim();
   if (called.length < 1) return false;
   const named = (held: string): boolean => held.trim() === called;
   if (definition.requires.some((requirement) => requirement.kind === 'flag' && named(requirement.name))) return true;
-  return everySwitchAction([...definition.actions, ...definition.offActions]).some(
+  return switchActionsOf(definition).some(
     (action) =>
       (action.kind === 'flag' && named(action.name)) ||
       (action.kind === 'branch' && action.test.kind === 'flag' && named(action.test.name))

@@ -1,12 +1,8 @@
-import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, DestroyRef, inject, signal } from '@angular/core';
 import { TRANSLATE_FN } from '@axe/application/i18n/translate.token';
 import { PanelService } from '@axe/application/ui/panel.service';
-import {
-  ROOM_SETTINGS_TABS,
-  ROOM_SETTINGS_UI_TABS,
-  RoomSettingsTab,
-  RoomSettingsUiTab,
-} from '@axe/domain/ui/room-settings-tab';
+import { RoomSettingsViewService } from '@axe/application/ui/room-settings-view.service';
+import { ROOM_SETTINGS_TABS, ROOM_SETTINGS_UI_TABS, RoomSettingsUiTab } from '@axe/domain/ui/room-settings-tab';
 import { RoomArchiveSettingsComponent } from '@axe/features/room-settings/room-archive-settings/room-archive-settings.component';
 import { RoomElementAliasSettingsComponent } from '@axe/features/room-settings/room-element-alias-settings/room-element-alias-settings.component';
 import { RoomGeneralSettingsComponent } from '@axe/features/room-settings/room-general-settings/room-general-settings.component';
@@ -68,12 +64,15 @@ export class RoomSettingsPanelComponent {
 
   readonly tabs = ROOM_SETTINGS_TABS;
   readonly uiTabs = ROOM_SETTINGS_UI_TABS;
-  readonly tab = signal<RoomSettingsTab>('general');
+  private readonly view = inject(RoomSettingsViewService);
+  /** The part shown, which whatever opens the panel may turn it to (see {@link RoomSettingsViewService}). */
+  readonly tab = this.view.tab;
   readonly uiTab = signal<RoomSettingsUiTab>('shared');
 
   readonly isReadOnly = this.access.isReadOnly;
 
   constructor() {
     queueMicrotask(() => (this.panelService.title = this.t('feature.roomSettings.title')));
+    inject(DestroyRef).onDestroy(() => this.view.forget());
   }
 }

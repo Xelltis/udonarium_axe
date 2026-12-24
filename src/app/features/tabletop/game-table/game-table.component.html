@@ -138,8 +138,12 @@
     } @error {
       <ng-container appReloadNotice />
     }
-    @for (light of lightSources(); track light.identifier) {
-      <light-source class="block" [lightSource]="light" [appHudPlace]="{ owner: light.identifier }"></light-source>
+    @defer (when lightSources().length > 0) {
+      @for (light of lightSources(); track light.identifier) {
+        <light-source class="block" [lightSource]="light" [appHudPlace]="{ owner: light.identifier }"></light-source>
+      }
+    } @error {
+      <ng-container appReloadNotice />
     }
     @defer (when tableMasksOverCanvas().length > 0) {
       @for (mask of tableMasksOverCanvas(); track mask.identifier) {
@@ -152,13 +156,17 @@
     } @error {
       <ng-container appReloadNotice />
     }
-    @for (textNote of textNotes(); track textNote.identifier) {
-      <text-note
-        class="block"
-        [textNote]="textNote"
-        [appTooltip]="textNote"
-        [appHudPlace]="{ owner: textNote.identifier }"
-      ></text-note>
+    @defer (when textNotes().length > 0) {
+      @for (textNote of textNotes(); track textNote.identifier) {
+        <text-note
+          class="block"
+          [textNote]="textNote"
+          [appTooltip]="textNote"
+          [appHudPlace]="{ owner: textNote.identifier }"
+        ></text-note>
+      }
+    } @error {
+      <ng-container appReloadNotice />
     }
     @defer (when cardStacks().length > 0 || cards().length > 0) {
       @for (cardStack of cardStacks(); track cardStack.identifier) {
@@ -175,8 +183,12 @@
     } @error {
       <ng-container appReloadNotice />
     }
-    @for (coin of coins(); track coin.identifier) {
-      <coin class="block" [coin]="coin" [appTooltip]="coin" [appHudPlace]="{ owner: coin.identifier }"></coin>
+    @defer (when coins().length > 0) {
+      @for (coin of coins(); track coin.identifier) {
+        <coin class="block" [coin]="coin" [appTooltip]="coin" [appHudPlace]="{ owner: coin.identifier }"></coin>
+      }
+    } @error {
+      <ng-container appReloadNotice />
     }
     @for (character of charactersOverCanvas(); track character.identifier) {
       <game-character

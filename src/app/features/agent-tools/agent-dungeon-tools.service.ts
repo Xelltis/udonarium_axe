@@ -1,7 +1,7 @@
 import { inject, Injectable, Injector } from '@angular/core';
 import type { RunWish } from '@axe/application/adventure/adventure-begin.service';
 import { AdventureRunService } from '@axe/application/adventure/adventure-run.service';
-import { anySeed, MOST_HEROES } from '@axe/application/adventure/run-draft';
+import { anySeed, DEFAULT_RUN_DRAFT, MOST_HEROES } from '@axe/application/adventure/run-draft';
 import type { AgentHandler } from '@axe/application/agent/agent-tool-runner.service';
 import { AgentViews } from '@axe/application/agent/agent-views.service';
 import { AgentToolError } from '@axe/core/agent/agent-error';
@@ -16,7 +16,11 @@ import {
 import { DungeonRun } from '@axe/domain/adventure/dungeon-run';
 import {
   DEFAULT_RUN_OPTIONS,
+  FOE_LOOKS,
+  MARKETS,
   readMarks,
+  RUN_ALTITUDES,
+  RUN_CLIMATES,
   RUN_PACES,
   RUN_TREASURES,
   type RunOptions,
@@ -34,6 +38,34 @@ export const AGENT_PARTY_ARGS: Readonly<Record<AdventurerRole, string>> = {
   cleric: 'clerics',
   rogue: 'rogues',
   wizard: 'wizards',
+  barbarian: 'barbarians',
+  bard: 'bards',
+  druid: 'druids',
+  monk: 'monks',
+  paladin: 'paladins',
+  ranger: 'rangers',
+  sorcerer: 'sorcerers',
+  warlock: 'warlocks',
+};
+
+/** The choices of an adventure answered with a yes or a no. */
+type RunFlag = { [Key in keyof RunOptions]: RunOptions[Key] extends boolean ? Key : never }[keyof RunOptions];
+
+/** The argument each choice of an adventure that is a yes or a no is given by. */
+export const AGENT_RUN_FLAGS: Readonly<Record<RunFlag, string>> = {
+  masterExplores: 'master_explores',
+  marchesTogether: 'marches_together',
+  stopsAtNotice: 'stops_at_notice',
+  surprise: 'surprise',
+  strikesTheFallen: 'strikes_the_fallen',
+  keepsFloors: 'keeps_floors',
+  ailments: 'ailments',
+  madness: 'madness',
+  dreads: 'dreads',
+  beastsMet: 'beasts_met',
+  supplies: 'supplies',
+  dry: 'dry',
+  featsBeyond: 'feats_beyond',
 };
 
 /**
@@ -124,7 +156,7 @@ export class AgentDungeonTools {
     const counted = ADVENTURER_ROLES.some((role) => typeof args[AGENT_PARTY_ARGS[role]] === 'number');
     const countOf = (role: AdventurerRole): number => {
       if (counted) return wholeArg(args, AGENT_PARTY_ARGS[role], 0);
-      return brought.length > 0 ? 0 : 1;
+      return brought.length > 0 ? 0 : DEFAULT_RUN_DRAFT.party[role];
     };
     const level = wholeArg(args, 'level', 1);
     const heroes = ADVENTURER_ROLES.flatMap((role) => Array.from({ length: countOf(role) }, () => ({ role, level })));
@@ -167,13 +199,21 @@ export class AgentDungeonTools {
 
   private optionsOf(args: Readonly<Record<string, unknown>>): RunOptions {
     const defaults = DEFAULT_RUN_OPTIONS;
+    const flags = (Object.keys(AGENT_RUN_FLAGS) as RunFlag[]).map((flag) => {
+      const said = args[AGENT_RUN_FLAGS[flag]];
+      return [flag, typeof said === 'boolean' ? said : defaults[flag]] as const;
+    });
     return {
       ...defaults,
+      ...(Object.fromEntries(flags) as Record<RunFlag, boolean>),
       rooms: wholeArg(args, 'rooms', defaults.rooms),
       traps: wholeArg(args, 'traps', defaults.traps),
       treasure: oneOf(RUN_TREASURES, textArg(args, 'treasure'), defaults.treasure),
       pace: oneOf(RUN_PACES, textArg(args, 'pace'), defaults.pace),
-      masterExplores: typeof args['master_explores'] === 'boolean' ? args['master_explores'] : defaults.masterExplores,
+      climate: oneOf(RUN_CLIMATES, textArg(args, 'climate'), defaults.climate),
+      altitude: oneOf(RUN_ALTITUDES, textArg(args, 'altitude'), defaults.altitude),
+      foeLook: oneOf(FOE_LOOKS, textArg(args, 'foe_look'), defaults.foeLook),
+      market: oneOf(MARKETS, textArg(args, 'market'), defaults.market),
     };
   }
 

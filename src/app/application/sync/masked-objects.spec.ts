@@ -96,9 +96,10 @@ describe('objects a room server hands over with parts kept back', () => {
       .map(([context]) => context as Sent)
       .filter(({ eventName }) => eventName === 'UPDATE_GAME_OBJECT' || eventName === 'DELETE_GAME_OBJECT')
       .map(({ eventName, data }) => `${eventName} ${data.aliasName} ${data.identifier}`);
-  const settle = () => new Promise((resolve) => setTimeout(resolve, 20));
+  const settle = () => vi.advanceTimersByTimeAsync(20);
 
   beforeEach(() => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'setInterval', 'clearInterval'] });
     // The classes register the aliases the server's objects arrive under.
     void [
       Card,
@@ -134,6 +135,7 @@ describe('objects a room server hands over with parts kept back', () => {
     ObjectSynchronizer.instance.destroy();
     PeerCursor.myCursor.destroy();
     vi.restoreAllMocks();
+    vi.useRealTimers();
   });
 
   /** Takes the seat of a viewer in the fixture. */

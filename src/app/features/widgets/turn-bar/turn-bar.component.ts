@@ -17,23 +17,35 @@ import { creatureTypeKey, CreatureTypesService } from '@axe/application/adventur
 import { PieceGaugeNamesService } from '@axe/application/character/piece-gauge-names.service';
 import { PieceNameService } from '@axe/application/character/piece-name.service';
 import { TRANSLATE_FN } from '@axe/application/i18n/translate.token';
+import { PointerDeviceService } from '@axe/application/input/pointer-device.service';
 import { PartyService } from '@axe/application/party/party.service';
 import { DisclosureService } from '@axe/application/permission/disclosure.service';
 import { ObjectChangeService } from '@axe/application/sync/object-change.service';
 import { FirstPersonService } from '@axe/application/tabletop/first-person.service';
 import { PiecePlaceService } from '@axe/application/tabletop/piece-place.service';
+import { PieceQuickActionsService } from '@axe/application/tabletop/piece-quick-actions.service';
+import { RoomSettingWriteService } from '@axe/application/tabletop/room-setting-write.service';
 import { TableFocusService } from '@axe/application/tabletop/table-focus.service';
 import { TabletopService } from '@axe/application/tabletop/tabletop.service';
 import { ThirdPersonService } from '@axe/application/tabletop/third-person.service';
+import { SideOrderService } from '@axe/application/turn/side-order.service';
 import { type TurnAim, TurnAimService } from '@axe/application/turn/turn-aim.service';
 import { TurnLineService } from '@axe/application/turn/turn-line.service';
 import { TurnOrderService } from '@axe/application/turn/turn-order.service';
+import {
+  type ContextMenuAction,
+  type ContextMenuPoint,
+  ContextMenuSeparator,
+  ContextMenuService,
+} from '@axe/application/ui/context-menu.service';
 import { MobileLayoutService } from '@axe/application/ui/mobile-layout.service';
 import { MotionService } from '@axe/application/ui/motion.service';
 import { PanelDockService } from '@axe/application/ui/panel-dock.service';
+import { RoomSettingsViewService } from '@axe/application/ui/room-settings-view.service';
 import { SelectionSignalService } from '@axe/application/ui/selection-signal.service';
 import { WIDGET_TURN_BAR } from '@axe/application/ui/widget-place';
 import { WidgetVisibilityService } from '@axe/application/ui/widget-visibility.service';
+import { isHtmlElement } from '@axe/core/util/dom-node';
 import { sameEntries, sameFields } from '@axe/core/util/same-fields';
 import { sameList } from '@axe/core/util/same-list';
 import { toBuffBadges } from '@axe/domain/character/buff-badge';
@@ -41,8 +53,12 @@ import { rosterGaugesOf } from '@axe/domain/character/character-roster';
 import type { GameCharacter } from '@axe/domain/character/game-character';
 import { HIDDEN_GAUGE_STRIPES, initialOf, isGaugeSpent } from '@axe/domain/character/piece-gauge';
 import { creatureCoinUrl } from '@axe/domain/media/creature-coins';
+import { Config } from '@axe/domain/peer/config';
 import { pieceCentreOffsetPx } from '@axe/domain/tabletop/move/piece-on-grid';
 import type { TurnInLine } from '@axe/domain/tabletop/turn-queue';
+import { isTurnUnderWay } from '@axe/domain/tabletop/turn-roster';
+import { type SideMove, type SideMoves, sideMovesOf } from '@axe/domain/tabletop/turn-side';
+import { RoomPanelService } from '@axe/features/panels/room-panel.service';
 import {
   faceCoinOf,
   faceCoinSizeOf,
@@ -51,15 +67,23 @@ import {
   frameColourOf,
   NOW_COLOUR,
   PLAIN_COLOUR,
+  sideNameClampOf,
   turnBarLookOf,
   type TurnCard,
   type TurnMark,
 } from '@axe/features/widgets/turn-bar/turn-bar-card';
+import {
+  buildTurnBarFaceMenu,
+  buildTurnBarRoundMenu,
+  buildTurnBarSideMenu,
+  type FaceMenuDoes,
+  type FaceTurn,
+} from '@axe/features/widgets/turn-bar/turn-bar-context-menu';
 import { DraggableDirective } from '@axe/ui/directives/draggable.directive';
 import { FacePictureDirective } from '@axe/ui/directives/face-picture.directive';
 import { FadedEndsDirective } from '@axe/ui/directives/faded-ends.directive';
 import { TableToolDirective } from '@axe/ui/directives/table-tool.directive';
-import { type DockToolHead, ToolDockDirective } from '@axe/ui/directives/tool-dock.directive';
+import { type DockToolHead, ToolDockDirective, withDockEntries } from '@axe/ui/directives/tool-dock.directive';
 import { topMiddleFallback, WidgetPlaceDirective } from '@axe/ui/directives/widget-place.directive';
 import { SafePipe } from '@axe/ui/pipes/safe.pipe';
 import { type FloorMarkLayer, layFloorMarks } from '@axe/ui/tabletop/floor-marks';
@@ -100,10 +124,16 @@ interface FaceInLine extends TurnInLine {
   readonly partOf: string | null;
 }
 
-type Entry =
-  | FaceInLine
-  | { readonly kind: 'round'; readonly key: string; readonly round: number }
-  | { readonly kind: 'side'; readonly key: string; readonly name: string; readonly color: string };
+/** The heading of a side's phase, as it is drawn. */
+interface SideHeading {
+  readonly kind: 'side';
+  readonly key: string;
+  readonly side: string;
+  readonly name: string;
+  readonly color: string;
+}
+
+type Entry = FaceInLine | { readonly kind: 'round'; readonly key: string; readonly round: number } | SideHeading;
 
 const UNSEEN_KEY = 'unseen';
 
@@ -162,6 +192,13 @@ export class TurnBarComponent {
   private readonly motion = inject(MotionService);
   private readonly dock = inject(PanelDockService);
   private readonly t = inject(TRANSLATE_FN);
+  private readonly sideOrder = inject(SideOrderService);
+  private readonly roomSettings = inject(RoomSettingWriteService);
+  private readonly roomSettingsView = inject(RoomSettingsViewService);
+  private readonly roomPanels = inject(RoomPanelService);
+  private readonly contextMenu = inject(ContextMenuService);
+  private readonly pointers = inject(PointerDeviceService);
+  private readonly pieceMenu = inject(PieceQuickActionsService);
   protected readonly widgets = inject(WidgetVisibilityService);
   protected readonly mobile = inject(MobileLayoutService);
 
@@ -221,6 +258,7 @@ export class TurnBarComponent {
         return {
           kind: 'side',
           key: `side-${index}`,
+          side: entry.side,
           name,
           color: this.turnOrder.sideColor(entry.side) || PLAIN_COLOUR,
         };
@@ -255,6 +293,26 @@ export class TurnBarComponent {
     this.cards = kept;
     return entries;
   });
+
+  /** The sides headed on the bar, which a side is moved past (see `SideOrderService.move`). */
+  private readonly headedSides = computed(
+    () => new Set(this.entries().flatMap((entry) => (entry.kind === 'side' ? [entry.side] : []))),
+    { equal: (a, b) => a.size === b.size && [...a].every((side) => b.has(side)) }
+  );
+
+  /**
+   * The ways each side headed on the bar may be moved in the order, past the sides headed on it; none
+   * for a reader who may not change the room's settings of the round, who is offered nothing to move.
+   */
+  protected readonly sideMoves = computed<ReadonlyMap<string, SideMoves>>(() => {
+    if (!this.sideOrder.mayReorder()) return new Map();
+    const order = this.sideOrder.order();
+    const headed = this.headedSides();
+    return new Map([...headed].map((side) => [side, sideMovesOf(order, side, (one) => headed.has(one))]));
+  });
+
+  /** The heading a finger has brought out the buttons of, which a press anywhere else puts away. */
+  protected readonly tappedSide = signal<string | null>(null);
 
   private readonly peeked = signal<PeekPlace | null>(null);
   /** The face being told of, and where what is told of it stands. */
@@ -310,6 +368,16 @@ export class TurnBarComponent {
         window.removeEventListener('resize', putAway);
       });
     });
+    effect((onCleanup) => {
+      const tapped = this.tappedSide();
+      if (tapped === null) return;
+      const putAway = (event: Event) => {
+        const pressed = event.composedPath().some((node) => isHtmlElement(node) && node.dataset['sideKey'] === tapped);
+        if (!pressed) this.tappedSide.set(null);
+      };
+      document.addEventListener('pointerdown', putAway, true);
+      onCleanup(() => document.removeEventListener('pointerdown', putAway, true));
+    });
     afterRenderEffect(() => {
       const line = this.faces().map(({ key }) => key);
       untracked(() => this.settle(line));
@@ -317,6 +385,11 @@ export class TurnBarComponent {
     afterRenderEffect(() => {
       if (this.aimedAt() !== '') untracked(() => this.bringAimed());
     });
+  }
+
+  /** The classes of the name of a side, cut at as many lines as are left by the buttons that move it. */
+  protected sideNameClasses(movable: boolean): string {
+    return `${this.look().sideName} ${sideNameClampOf(this.isInColumn() ? null : this.sizeOf(false).height, movable)}`;
   }
 
   protected sizeOf(isNow: boolean): { readonly width: number; readonly height: number } {
@@ -349,10 +422,59 @@ export class TurnBarComponent {
       this.aims.aiming()?.press(identifier);
       return;
     }
-    this.peekAt(identifier, event.currentTarget as HTMLElement, true);
-    this.selection.selectObject(identifier, card.piece.aliasName);
+    this.goTo(identifier, card.piece, event.currentTarget as HTMLElement);
+  }
+
+  /** Tells of the piece a face is of, picks it and brings the table round to it, unless seen through a piece's eyes. */
+  private goTo(identifier: string, piece: GameCharacter, face: HTMLElement): void {
+    this.peekAt(identifier, face, true);
+    this.selection.selectObject(identifier, piece.aliasName);
     if (this.firstPerson.showing() || this.thirdPerson.following()) return;
-    this.tableFocus.focusOn(card.piece);
+    this.tableFocus.focusOn(piece);
+  }
+
+  /**
+   * Offers what may be done with a piece's turn from a right click or a press held on its face, and what
+   * the piece's own menu offers of it off the table, under the piece's name. The face of somebody unseen
+   * leaves the click to the bar, which offers its docking.
+   */
+  protected onFaceMenu(entry: FaceInLine, event: MouseEvent): void {
+    const piece = entry.card?.piece;
+    if (!piece || !this.pointers.isAllowedToOpenContextMenu) return;
+    event.preventDefault();
+    event.stopPropagation();
+    const at = { ...this.pointers.pointers[0] };
+    const { identifier } = entry;
+    const turn = this.faceTurnOf(entry);
+    const does: FaceMenuDoes = {
+      setCurrent: () => this.turnOrder.setCurrent(identifier),
+      actOut: () => this.turnOrder.actOut(identifier),
+      unact: () => this.turnOrder.unact(identifier),
+      hold: () => this.turnOrder.hold(identifier),
+      interrupt: () => this.turnOrder.interrupt(identifier),
+      openRoundSettings: this.roomSettings.mayChange('turnOrderMode') ? () => this.openRoundSettings() : undefined,
+    };
+    this.pieceMenu.withFaceEntries(piece, (entries) =>
+      this.contextMenu.open(at, buildTurnBarFaceMenu(turn, does, this.t, entries), this.names.shown(piece))
+    );
+  }
+
+  /**
+   * How a piece stands in the round for its face's menu, or null where the reader may not take the turn
+   * for it, and for a part, which acts in its body's turn.
+   */
+  private faceTurnOf({ identifier, isNow, partOf }: FaceInLine): FaceTurn | null {
+    if (partOf !== null || !this.turnOrder.mayTakeTurnFor(identifier)) return null;
+    return {
+      inRound: isTurnUnderWay(this.turnOrder.phase),
+      isNow,
+      isActed: this.turnOrder.isActed(identifier),
+      isHeld: this.turnOrder.isHeld(identifier),
+      mayActOut: this.turnOrder.mayActOut(identifier),
+      mayUnact: this.turnOrder.mayUnact(identifier),
+      mayHold: this.turnOrder.mayHold(identifier),
+      mayInterrupt: this.turnOrder.mayInterrupt(identifier),
+    };
   }
 
   protected onOver({ identifier, aim }: FaceInLine, event: PointerEvent): void {
@@ -391,6 +513,74 @@ export class TurnBarComponent {
 
   protected close(): void {
     this.widgets.turnBar.set(false);
+  }
+
+  /** Moves a side in the order past the sides headed on the bar, from a button beside its name. */
+  protected moveSide(side: string, way: SideMove, event?: Event): void {
+    event?.stopPropagation();
+    const headed = this.headedSides();
+    this.sideOrder.move(side, way, (one) => headed.has(one));
+  }
+
+  /** Brings out the buttons of a heading a finger or a pen has pressed, which a mouse brings out by being over it. */
+  protected onSideTapped({ key, side }: SideHeading, event: PointerEvent): void {
+    if (event.pointerType !== 'mouse' && this.sideMoves().has(side)) this.tappedSide.set(key);
+  }
+
+  /**
+   * Offers what may be done with a side from a right click or a press held on its heading, and the
+   * bar's docking after it; a reader who may not move the sides is offered the docking alone, as before.
+   */
+  protected onSideMenu(heading: SideHeading, event: MouseEvent): void {
+    const moves = this.sideMoves().get(heading.side);
+    if (!moves || !this.pointers.isAllowedToOpenContextMenu) return;
+    event.preventDefault();
+    event.stopPropagation();
+    const menu = buildTurnBarSideMenu(
+      moves,
+      (way) => this.moveSide(heading.side, way),
+      () => this.openRoundSettings(),
+      this.t
+    );
+    this.openMenu({ ...this.pointers.pointers[0] }, menu, heading.name);
+  }
+
+  /**
+   * Offers how the round is taken from a right click or a press held on its box, and the bar's docking
+   * after it; a reader who may not change the room's settings of the round is offered the docking alone.
+   */
+  protected onRoundMenu(event: MouseEvent): void {
+    if (!this.roomSettings.mayChange('turnOrderMode') || !this.pointers.isAllowedToOpenContextMenu) return;
+    event.preventDefault();
+    event.stopPropagation();
+    const config = Config.instance;
+    const menu = buildTurnBarRoundMenu(
+      {
+        mode: config.turnOrderMode,
+        phaseMode: config.factionPhaseMode,
+        skipsUnassigned: config.factionSkipUnassigned,
+      },
+      {
+        mode: (mode) => this.roomSettings.write('turnOrderMode', mode),
+        phaseMode: (mode) => this.roomSettings.write('factionPhaseMode', mode),
+        skipsUnassigned: (skips) => this.roomSettings.write('factionSkipUnassigned', skips),
+        openRoundSettings: () => this.openRoundSettings(),
+      },
+      this.t
+    );
+    this.openMenu({ ...this.pointers.pointers[0] }, menu, this.t('feature.turnBar.round'));
+  }
+
+  private openMenu(at: ContextMenuPoint, own: readonly ContextMenuAction[], title: string): void {
+    withDockEntries(this.toolDock(), (docking) =>
+      this.contextMenu.open(at, [...own, ...(docking.length > 0 ? [ContextMenuSeparator, ...docking] : [])], title)
+    );
+  }
+
+  /** Opens the room settings on the round's part, where how the round is taken is set. */
+  private openRoundSettings(): void {
+    this.roomSettingsView.show('battle');
+    this.roomPanels.open('roomSettings');
   }
 
   private peekAt(identifier: string, face: HTMLElement, isPressed = false): void {

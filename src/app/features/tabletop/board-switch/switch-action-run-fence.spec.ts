@@ -4,6 +4,7 @@ import { loadedBy } from '@axe/testing/module-imports';
 
 const ROOT = 'src/app/';
 const RUN = '@axe/features/tabletop/board-switch/switch-action-run.service';
+const HEARING = '@axe/features/tabletop/board-switch/switch-hearing.service';
 
 /** Every source file under the app that runs on the page. */
 function sources(): string[] {
@@ -25,5 +26,15 @@ describe('the code that does what a switch does', () => {
   it('is fetched by the switches pressed', () => {
     const fetchers = sources().filter((file) => readFileSync(file, 'utf8').includes(`import('${RUN}')`));
     expect(fetchers).toEqual([`${ROOT}features/tabletop/board-switch/switch-press.service.ts`]);
+  });
+});
+
+/** What has the switches hear a line is fetched the first time there may be one to hear it. */
+describe('the code that has the switches hear a line', () => {
+  it('is loaded by no file as the app starts, only fetched where a line is said', () => {
+    expect(sources().filter((file) => loadedBy(file).includes(HEARING))).toEqual([]);
+    expect(sources().filter((file) => readFileSync(file, 'utf8').includes(`import('${HEARING}')`))).toEqual([
+      `${ROOT}features/tabletop/board-switch/switch-heard-event-handler.service.ts`,
+    ]);
   });
 });

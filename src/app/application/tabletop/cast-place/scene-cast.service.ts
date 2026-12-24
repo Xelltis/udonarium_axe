@@ -28,7 +28,7 @@ import {
 } from '@axe/domain/tabletop/arrange/arrange-undo';
 import { isPutOutOfSight, waitsOutOfSight } from '@axe/domain/tabletop/board-switch/concealed-place';
 import { benchFor, castPlaceOf, isBench, isMastersBench } from '@axe/domain/tabletop/cast-place/cast-place';
-import type { GameTable } from '@axe/domain/tabletop/game-table';
+import { boardStandsOn, type GameTable } from '@axe/domain/tabletop/game-table';
 import { pieceCentreOffsetPx } from '@axe/domain/tabletop/move/piece-on-grid';
 import { TABLE_SURFACES, type TableSurface } from '@axe/domain/tabletop/table-surface';
 import { WhiteBoard } from '@axe/domain/tabletop/white-board';
@@ -107,7 +107,7 @@ export class SceneCastService {
       const cast = found.map(({ piece }) => piece);
       const moving = this.bringOn(found, table);
       const { benched, stored } = this.sendOff(table, before, new Set([...cast, ...moving]));
-      for (const bench of table.whiteBoards.filter(isBench)) this.keeper.layOut(bench);
+      for (const bench of table.boardsShown.filter(isBench)) this.keeper.layOut(bench);
       this.keepChanges(before.places);
       return { came: cast.length, benched, stored };
     });
@@ -194,8 +194,8 @@ export class SceneCastService {
     });
     const carriers = this.setOut.carriersOf(this.setOut.chainsOf(leaving)).filter((carrier) => !staying.has(carrier));
     const benches = this.permission.isGameMaster()
-      ? table.whiteBoards
-      : table.whiteBoards.filter((board) => !isMastersBench(board));
+      ? table.boardsShown
+      : table.boardsShown.filter((board) => !isMastersBench(board));
     const byBench = new Map<WhiteBoard, GameCharacter[]>();
     const toStore: GameCharacter[] = [];
     for (const carrier of carriers) {
@@ -221,10 +221,10 @@ export class SceneCastService {
     return [...moving];
   }
 
-  /** Whether a piece waits on a bench of a table other than one. */
+  /** Whether a piece waits on a bench that does not stand on a table (`boardStandsOn`), one of another table's own. */
   private waitsElsewhere(piece: GameCharacter, table: GameTable): boolean {
     const bench = this.castPlaces.benchOf(piece);
-    return bench !== null && bench.parent !== table;
+    return bench !== null && !boardStandsOn(bench, table);
   }
 
   /** Whether a scene leaves a piece out of sight alone: put so by hand, or waiting where this seat does not see it. */
@@ -269,7 +269,7 @@ function spotFor(carrier: GameCharacter, piece: GameCharacter, place: SceneCastP
 /** Whether the face a scene has a piece stand on is there: one of the table's own, or a board out on it. */
 function hasFace(table: GameTable, { surface }: SceneCastPlace): boolean {
   if (TABLE_SURFACES.includes(surface as TableSurface)) return true;
-  const board = table.whiteBoards.find(({ identifier }) => identifier === surface);
+  const board = table.boardsShown.find(({ identifier }) => identifier === surface);
   return board !== undefined && castPlaceOf(board) === null && !isPutOutOfSight(board);
 }
 

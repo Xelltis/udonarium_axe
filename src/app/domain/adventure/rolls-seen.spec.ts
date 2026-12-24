@@ -185,10 +185,19 @@ describe('a roll as it is seen', () => {
   });
 
   it('is of a death save against ten, and of none where somebody was only struck', () => {
-    const death = (face: number): Beat => ({ is: 'deathSave', who: 'a', face, saved: 0, failed: 1 });
-    expect(only(death(9))).toMatchObject({ who: 'a', to: 'death', against: 10, total: 9, came: 'failed' });
-    expect(only(death(10)).came).toBe('made');
-    expect(only(death(0))).toBeUndefined();
+    const death = (made: boolean, more: object = {}): Beat => ({
+      is: 'deathSave',
+      who: 'a',
+      saved: 0,
+      failed: 1,
+      made,
+      ...more,
+    });
+    const roll = { faces: [9, 3], mode: 'advantage', bonus: 2, total: 11, boons: [dice(2)] } as const;
+    expect(only(death(true, { roll }))).toMatchObject({ who: 'a', to: 'death', against: 10, total: 11, came: 'made' });
+    expect(only(death(true, { roll })).dice).toHaveLength(3);
+    expect(only(death(false, { roll })).came).toBe('failed');
+    expect(only(death(false))).toBeUndefined();
   });
 
   it('is of healing and of what shields somebody, by whoever gives it', () => {
@@ -200,12 +209,25 @@ describe('a roll as it is seen', () => {
     expect(only(use({ name: 'armour' }), shielded)).toMatchObject({ who: 'a', to: 'shield', name: 'armour' });
   });
 
-  it('is of a hand at a trap and of going unseen, where a roll was made', () => {
+  it('is of a hand at a trap or a lock and of going unseen, where a roll was made', () => {
     const tried = (roll?: RollShown): Beat => ({ is: 'disarm', who: 'a', name: 'net', dc: 12, made: true, roll });
     expect(only(tried(d20(9)))).toMatchObject({ to: 'disarm', name: 'net', against: 12, came: 'made' });
     expect(only(tried())).toBeUndefined();
+    const lock = (made: boolean): Beat => ({ is: 'unlock', who: 'a', dc: 15, roll: d20(9), made, cells: [1] });
+    expect([lock(true), lock(false)].map((one) => only(one))).toMatchObject([
+      { who: 'a', to: 'unlock', name: '', against: 15, came: 'made' },
+      { who: 'a', to: 'unlock', name: '', against: 15, came: 'failed' },
+    ]);
     const hidden: Beat = { is: 'hide', who: 'a', total: 14, roll: d20(9) };
     expect(rolledPartsOf(scene(hidden))[0].tests).toMatchObject([{ to: 'hide', total: 14, name: '' }]);
+  });
+
+  it('is of finding the way, or something to eat, by the name of that', () => {
+    const sought = (made: boolean): Beat => ({ is: 'travels', who: 'a', name: 'Foraging', dc: 10, roll: d20(9), made });
+    expect([sought(true), sought(false)].map((one) => only(one))).toMatchObject([
+      { who: 'a', to: 'wild', name: 'Foraging', against: 10, came: 'made' },
+      { who: 'a', to: 'wild', name: 'Foraging', against: 10, came: 'failed' },
+    ]);
   });
 
   it('is of who acts first, against nothing', () => {

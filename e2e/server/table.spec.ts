@@ -243,14 +243,15 @@ test.describe('the table on the room server', () => {
     await terrainMenu('固定する');
     await terrainMenu('地形全体にスイッチを設定');
     const editor = gm.page.getByTestId('board-switch-editor');
-    await editor.getByTestId('board-switch-label').fill('召喚の箱');
     await editor.getByTestId('switch-action-add').click();
     await editor.getByTestId('switch-action-add-reveal').click();
     await editor.getByTestId('switch-action-target').selectOption(hidden);
     await editor.getByTestId('switch-action-copy').check();
     await editor.getByTestId('switch-action-copy-count').fill('2');
     await editor.getByTestId('switch-action-copy-count').dispatchEvent('change');
-    await expect(pl.page.locator('[data-switch-host]')).toHaveCount(1, { timeout: 15_000 });
+    await editor.getByTestId('board-switch-label').fill('召喚の箱');
+    await expect(pl.page.getByTestId('terrain-switch-label')).toContainText('召喚の箱', { timeout: 15_000 });
+    await expect(pl.page.locator('[data-switch-host]')).toHaveCount(1);
 
     const host = pl.page.locator('[data-switch-host]');
     await expect(async () => {

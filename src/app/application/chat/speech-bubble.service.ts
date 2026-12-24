@@ -30,6 +30,10 @@ export interface SpeechBubble extends SpeechBubbleContent {
   readonly messageIdentifier: string;
   /** The shape it is drawn in, as the line asks or as its words are said. */
   readonly shape: BalloonShape;
+  /** The bubble the line asked for on a light page, empty for the shape's own. */
+  readonly messBubbleLight: string;
+  /** The bubble the line asked for on a dark page, empty for the shape's own. */
+  readonly messBubbleDark: string;
 }
 
 /**
@@ -203,7 +207,9 @@ export class SpeechBubbleService {
     }, left);
     this.shown.set(pieceIdentifier, { messageIdentifier, lineKey: this.lineKeyOf(message), key, timer });
     this.bubbleOf(pieceIdentifier);
-    this.bubbles.get(pieceIdentifier)?.set({ key, messageIdentifier, shape: this.shapeOf(message), ...content });
+    this.bubbles
+      .get(pieceIdentifier)
+      ?.set({ key, messageIdentifier, shape: this.shapeOf(message), ...bubblesOf(message), ...content });
   }
 
   /** Looks again at a shown line that changed: takes its bubble down or shows its new words. */
@@ -220,8 +226,16 @@ export class SpeechBubbleService {
       const bubble = this.bubbles.get(pieceIdentifier);
       const current = bubble?.();
       const shape = this.shapeOf(message);
-      if (current && (current.text !== content.text || current.stamp !== content.stamp || current.shape !== shape)) {
-        bubble?.set({ ...current, ...content, shape });
+      const bubbles = bubblesOf(message);
+      if (
+        current &&
+        (current.text !== content.text ||
+          current.stamp !== content.stamp ||
+          current.shape !== shape ||
+          current.messBubbleLight !== bubbles.messBubbleLight ||
+          current.messBubbleDark !== bubbles.messBubbleDark)
+      ) {
+        bubble?.set({ ...current, ...content, shape, ...bubbles });
       }
     }
   }
@@ -233,4 +247,9 @@ export class SpeechBubbleService {
     this.shown.delete(pieceIdentifier);
     this.bubbles.get(pieceIdentifier)?.set(null);
   }
+}
+
+/** The bubble a line asked for on each shade of page. */
+function bubblesOf(message: ChatMessage): Pick<SpeechBubble, 'messBubbleLight' | 'messBubbleDark'> {
+  return { messBubbleLight: `${message.messBubbleLight ?? ''}`, messBubbleDark: `${message.messBubbleDark ?? ''}` };
 }

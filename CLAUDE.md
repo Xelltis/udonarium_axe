@@ -82,6 +82,7 @@ composition → features → ui → application → infrastructure → domain �
 | `npm run e2e:related`                         | 変えた所に届くE2Eだけ（`-- --visual`で演出の比較も。記録は`npm run e2e`を1回流すとできる）                                   |
 | `npx playwright test --project=visual-webgl2` | 演出のスクリーンショット比較（手元のみ・基準画像は`e2e/visual/__screenshots__/webgl2/`。WebGPUは`visual-webgpu`と`webgpu/`） |
 | `npx playwright test --project=server`        | 部屋のサーバーの結合（手元のみ・隣に`udonarium_axe_backend`とビルド済みの`dist`が要る）                                      |
+| `npm run typecheck`                           | 型検査（アプリとspec）。テストの2経路はどちらも型を見ない                                                                    |
 | `npm run lint`                                | ESLint                                                                                                                       |
 | `npm run format`                              | Prettier整形                                                                                                                 |
 | `npm run format:check`                        | Prettierチェックのみ                                                                                                         |
@@ -97,7 +98,7 @@ composition → features → ui → application → infrastructure → domain �
 - 複数の論理的変更を1コミットに混ぜない
 - **lefthook迂回は絶対禁止**（`--no-verify` / `LEFTHOOK=0` / `core.hooksPath`変更等）。
   フックが落ちたら原因を直してから再コミットする
-  - `commit-msg`: `commitlint` / `pre-commit`: staged分の`eslint` + `vitest related` / `pre-push`: push分の`vitest related` + `npm run build`
+  - `commit-msg`: `commitlint` / `pre-commit`: staged分の`eslint` + `vitest related` / `pre-push`: `npm run typecheck` + push分の`vitest related` + `npm run build`
 - mainへのPRでは[.github/workflows/ci.yml](.github/workflows/ci.yml)が
   format / lint / **両テスト経路** / build / websiteビルドを回す（E2Eは所要時間の都合で手元のみ）
 

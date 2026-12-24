@@ -12,7 +12,7 @@ import {
   waitAppReady,
 } from './helpers';
 import { piece, placeOf } from './see-through-helpers';
-import { standBack } from './table-face-helpers';
+import { standBack, whenDrawn } from './table-face-helpers';
 
 const chatLine = (page: Page, text: string) => page.locator('chat-tab chat-message').filter({ hasText: text });
 
@@ -104,4 +104,29 @@ test('those sent to the bench are taken back one by one, though the bench closed
   await expect.poll(() => placeOf(first)).toBe(stood[0]);
   await page.keyboard.press('Control+z');
   await expect.poll(() => placeOf(second)).toBe(stood[1]);
+});
+
+test('a bench set on every table stays in view, with who waits on it, as the game master turns to another table', async ({
+  page,
+}) => {
+  await withBench(page);
+  const first = piece(page, 'キャラクターA');
+  const seat = await choose(page, 'キャラクターA', '控えに戻る');
+
+  await rightClickPiece(page.locator('white-board').filter({ has: page.getByTestId('cast-place-tag') }));
+  await page.locator('context-menu').getByText('置き場の設定', { exact: true }).click();
+  await page.getByTestId('cast-place-every-table').check();
+  await closePanels(page);
+
+  await openPanel(page, 'テーブル設定');
+  await page.locator('button[title="新しいテーブルを作る"]').click();
+  await expect(page.locator('game-table-setting [role="option"][aria-selected="true"]')).toContainText(
+    '白紙のテーブル'
+  );
+  await closePanels(page);
+  await whenDrawn(page);
+
+  await expect(page.getByTestId('cast-place-tag')).toHaveText('控え');
+  await expect(first).toHaveCount(1);
+  expect(await placeOf(first)).toBe(seat);
 });

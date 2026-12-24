@@ -1,7 +1,6 @@
 import { GridType } from '@axe/domain/tabletop/grid-type';
 import { GROUND_SAMPLES_PER_CELL } from '@axe/domain/tabletop/ground/ground-chunk-data';
-import { hexLayoutOf, isFlatTopGrid, isHexGrid } from '@axe/domain/tabletop/hex-geometry';
-import { cellCentre, type MapGrid } from '@axe/domain/tabletop/map-grid';
+import { hexCellCenter, hexLayoutOf, isFlatTopGrid, isHexGrid } from '@axe/domain/tabletop/hex-geometry';
 
 /** How near two cells' middles may lie to a point and still both be what it lies under, in cells. */
 const TIE = 1e-9;
@@ -61,23 +60,22 @@ export function levelUnder(
   y: number,
   levelAt: (x: number, y: number) => number
 ): number {
-  const grid: MapGrid = { type: gridType, sizePx: 1 };
   const near = cellOfLayoutPoint(layoutPointOf(gridType, x, y));
-  const distances = new Float64Array(9);
+  const hexes = isHexGrid(gridType) ? hexLayoutOf(1, isFlatTopGrid(gridType)) : null;
+  const farFrom = (column: number, row: number): number => {
+    const middle = hexes
+      ? hexCellCenter(column, row, hexes.colSpacing, hexes.rowSpacing, hexes.isFlatTop)
+      : { x: column + 0.5, y: row + 0.5 };
+    return Math.sqrt((middle.x - x) ** 2 + (middle.y - y) ** 2);
+  };
   let nearest = Number.POSITIVE_INFINITY;
-  for (let dy = -1; dy <= 1; dy++) {
-    for (let dx = -1; dx <= 1; dx++) {
-      const centre = cellCentre({ x: near.x + dx, y: near.y + dy }, grid);
-      const distance = Math.hypot(centre.x - x, centre.y - y);
-      distances[(dy + 1) * 3 + dx + 1] = distance;
-      nearest = Math.min(nearest, distance);
-    }
+  for (let row = near.y - 1; row <= near.y + 1; row++) {
+    for (let column = near.x - 1; column <= near.x + 1; column++) nearest = Math.min(nearest, farFrom(column, row));
   }
   let level = Number.NEGATIVE_INFINITY;
-  for (let dy = -1; dy <= 1; dy++) {
-    for (let dx = -1; dx <= 1; dx++) {
-      if (distances[(dy + 1) * 3 + dx + 1] > nearest + TIE) continue;
-      level = Math.max(level, levelAt(near.x + dx, near.y + dy));
+  for (let row = near.y - 1; row <= near.y + 1; row++) {
+    for (let column = near.x - 1; column <= near.x + 1; column++) {
+      if (farFrom(column, row) <= nearest + TIE) level = Math.max(level, levelAt(column, row));
     }
   }
   return level;

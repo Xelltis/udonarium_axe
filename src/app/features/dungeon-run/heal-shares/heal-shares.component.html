@@ -1,0 +1,45 @@
+@if (chips().length > 0) {
+  @for (chip of chips(); track chip.who) {
+    <span
+      class="inline-flex items-center rounded-full border border-solid border-[#6b5a3c]"
+      role="group"
+      [attr.aria-label]="chip.name"
+      [attr.data-testid]="'turn-hand-share-' + chip.who"
+    >
+      <span class="max-w-30 truncate pl-2.5 text-[12px]" aria-hidden="true">{{ chip.name }}</span>
+      <button
+        type="button"
+        class="touch-target m-0 inline-flex min-h-6.5 cursor-pointer items-center border-none bg-transparent px-2 text-[13px] text-[#f3ead9] shadow-none hover:bg-white/15 hover:shadow-none disabled:cursor-default disabled:opacity-40"
+        [attr.aria-label]="'feature.dungeonRun.hand.shares.less' | transloco: { name: chip.name }"
+        [disabled]="chip.share <= 1"
+        [attr.data-testid]="'turn-hand-share-less-' + chip.who"
+        (click)="step(chip, -1, $event)"
+      >
+        −
+      </button>
+      <input
+        type="text"
+        inputmode="numeric"
+        class="m-0 w-9 border-none bg-transparent p-0 text-center text-[12px] font-bold text-[#ffd166] tabular-nums outline-offset-2"
+        [attr.aria-label]="'feature.dungeonRun.hand.shares.amount' | transloco: { name: chip.name }"
+        [value]="chip.share"
+        [attr.data-testid]="'turn-hand-share-amount-' + chip.who"
+        (click)="$event.stopPropagation()"
+        (change)="typed(chip, $event)"
+      />
+      <button
+        type="button"
+        class="touch-target m-0 inline-flex min-h-6.5 cursor-pointer items-center rounded-r-full border-none bg-transparent px-2 text-[13px] text-[#f3ead9] shadow-none hover:bg-white/15 hover:shadow-none disabled:cursor-default disabled:opacity-40"
+        [attr.aria-label]="'feature.dungeonRun.hand.shares.more' | transloco: { name: chip.name }"
+        [disabled]="chip.share >= chip.most"
+        [attr.data-testid]="'turn-hand-share-more-' + chip.who"
+        (click)="step(chip, 1, $event)"
+      >
+        ＋
+      </button>
+    </span>
+  }
+  <span class="text-[12px] whitespace-nowrap text-[#c9b994] tabular-nums" data-testid="turn-hand-shares-left">{{
+    'feature.dungeonRun.hand.shares.left' | transloco: { store: store(), left: left() }
+  }}</span>
+}

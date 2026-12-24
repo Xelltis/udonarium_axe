@@ -503,9 +503,9 @@ describe('ObjectSynchronizer', () => {
       ObjectSynchronizer.instance.destroy();
     });
 
-    it('syncing a selected table fires the selection and updates which table is shown', () => {
+    it('a selected table arriving from a peer leaves the table in view to the table selecter', () => {
       const tableSelecter = TableSelecter.instance;
-      tableSelecter.viewTableIdentifier = '';
+      tableSelecter.viewTableIdentifier = 'room-table';
 
       const emitted: string[] = [];
       const off = selectGameTable$.subscribe((e) => emitted.push(e.identifier));
@@ -522,8 +522,20 @@ describe('ObjectSynchronizer', () => {
 
       off();
 
-      expect(emitted).toContain('synced-table-id');
-      expect(tableSelecter.viewTableIdentifier).toBe('synced-table-id');
+      expect(ObjectStore.instance.get<GameTable>('synced-table-id')?.width).toBe(48);
+      expect(emitted).toEqual([]);
+      expect(tableSelecter.viewTableIdentifier).toBe('room-table');
+    });
+
+    it('a selected table brought in here, as a saved room is read, is put in view', () => {
+      const tableSelecter = TableSelecter.instance;
+      tableSelecter.viewTableIdentifier = 'room-table';
+
+      const loaded = new GameTable('loaded-table-id');
+      loaded.selected = true;
+      loaded.initialize();
+
+      expect(tableSelecter.viewTableIdentifier).toBe('loaded-table-id');
     });
 
     it('a synced message can be looked up in the store by the time the added event arrives', () => {

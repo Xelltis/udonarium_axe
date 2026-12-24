@@ -1,9 +1,17 @@
-import type { Battle, BattleSide, Fighter, RolledAgain } from '@axe/domain/rules5e/battle';
-import { rollAgain } from '@axe/domain/rules5e/battle-rolls';
-import { traitOf } from '@axe/domain/rules5e/conditions';
-import { LOSES_TURN } from '@axe/domain/rules5e/harm';
-import type { RulesEdition } from '@axe/domain/rules5e/rules-data';
-import { type Draw, modeOf, rollD20, type RollMode } from '@axe/domain/rules5e/rules-dice';
+import { rollCheck } from '@axe/domain/rules5e/ability-checks';
+import { renewUses } from '@axe/domain/rules5e/after-test';
+import type { Battle, Beat, Fighter, RolledAgain } from '@axe/domain/rules5e/battle';
+import { canAct, homeOf } from '@axe/domain/rules5e/battle';
+import { boonsAbout, hasCondition, LOSES_TURN, scoreShiftOf, traitOf } from '@axe/domain/rules5e/conditions';
+import { HIDES_AT } from '@axe/domain/rules5e/hiding';
+import type { HouseName } from '@axe/domain/rules5e/house-names';
+import { renewAtInitiative } from '@axe/domain/rules5e/initiative-renewal';
+import { leaderOf } from '@axe/domain/rules5e/mounted';
+import type { Draw, RollMode } from '@axe/domain/rules5e/rules-dice';
+import { rightAfter } from '@axe/domain/rules5e/summons';
+
+/** What a roll for who acts first goes by as somebody is asked about it: a check no number is set for. */
+export const ACTS_FIRST: HouseName = 'acts-first';
 
 /** What somebody rolled for who acts first. */
 export interface InitiativeRoll {
@@ -15,6 +23,8 @@ export interface InitiativeRoll {
   readonly bonus: number;
   readonly total: number;
   readonly again?: RolledAgain;
+  /** What those who rolled it had back by rolling (see `CreatureTrait.onInitiative`). */
+  readonly came?: readonly Beat[];
 }
 
 /**
@@ -22,37 +32,67 @@ export interface InitiativeRoll {
  * the foes roll as the GM rolls for monsters by both books, once for each kind of them, and every
  * one of a kind has what that came to.
  *
- * A side caught off its guard rolls the worse of two by the later rules, and by the earlier ones goes
- * without its first turn, and without reactions until that turn is over.
+ * One called up to act right after whoever called it does so again, and rolls for nothing (see `Fighter.follows`).
+ *
+ * It is a check of dexterity, which everything that bears on one's checks bears on. Those `caught` off their guard roll
+ * the worse of two by the later rules, as one who cannot act does, and one who is unseen the better; by the earlier
+ * ones whoever is caught so goes without its first turn, and without reactions until that turn is over, as others roll
+ * already.
  */
 export function rollInitiative(
-  { edition }: { readonly edition: RulesEdition },
+  battle: Battle,
   fighters: readonly Fighter[],
-  caught: BattleSide | null,
+  caught: readonly Fighter[],
   draw: Draw
 ): InitiativeRoll[] {
-  return rollingTogether(fighters).map(([first, ...rest]) => {
-    const isCaught = first.side === caught;
-    const mode = modeOf(traitOf(first, 'quickToAct') ? 1 : 0, isCaught && edition === '5.2.1' ? 1 : 0);
-    const { faces, face, again } = rollAgain(first, mode, rollD20(mode, draw), draw);
-    const bonus = first.creature.initiative;
+  const newer = battle.edition === '5.2.1';
+  for (const one of newer ? [] : caught) {
+    one.effects.push({ name: LOSES_TURN, from: one.id, until: 'targetEnd' });
+    one.reacted = true;
+  }
+  const rolled = rollingTogether(fighters.filter((one) => !callerOf(fighters, one))).map(([first, ...rest]) => {
+    const isCaught = caught.includes(first);
+    const isUnseen = hasCondition(first, 'invisible') || (first.hidden ?? 0) >= HIDES_AT;
+    const isReady = traitOf(first, 'quickToAct') !== undefined || boonsAbout(battle, first).some((one) => one.readier);
+    const better = (isReady ? 1 : 0) + (newer && isUnseen ? 1 : 0);
+    const worse = newer ? (isCaught ? 1 : 0) + (canAct(first) ? 0 : 1) : 0;
+    const asked = { ability: 'dex', name: ACTS_FIRST, plus: initiativeBonusOf(first), better, worse } as const;
+    const roll = rollCheck(battle, first, asked, draw);
+    const came: Beat[] = [];
     for (const fighter of [first, ...rest]) {
-      fighter.initiative = face + bonus;
-      if (isCaught && edition === '5.1') {
-        fighter.effects.push({ name: LOSES_TURN, from: fighter.id, until: 'targetEnd' });
-        fighter.reacted = true;
-      }
+      fighter.initiative = roll.total;
+      fighter.afresh = undefined;
+      renewUses(fighter, 'initiative');
+      came.push(...renewAtInitiative(battle, fighter, draw));
     }
     return {
       who: first.id,
       ...(rest.length > 0 ? { with: rest.map(({ id }) => id) } : {}),
-      faces,
-      mode,
-      bonus,
-      total: first.initiative,
-      ...(again ? { again } : {}),
+      ...roll,
+      ...(came.length > 0 ? { came } : {}),
     };
   });
+  trailCallers(fighters);
+  return rolled;
+}
+
+/** Whoever one acts right after: whoever leads it, as it is ridden, or called it up to do so, where they are there. */
+function callerOf(fighters: readonly Fighter[], fighter: Fighter): Fighter | undefined {
+  const { follows, calledBy } = fighter;
+  return leaderOf({ fighters }, fighter) ?? (follows ? fighters.find((one) => one.id === calledBy) : undefined);
+}
+
+/** Has each that acts right after another do so by the number that one goes by now. */
+export function trailCallers(fighters: readonly Fighter[]): void {
+  for (const fighter of fighters) {
+    const caller = callerOf(fighters, fighter);
+    if (caller) fighter.initiative = rightAfter(caller);
+  }
+}
+
+/** What a fighter adds as it rolls for who acts first, with what is on its dexterity. */
+function initiativeBonusOf(fighter: Fighter): number {
+  return fighter.creature.initiative + scoreShiftOf(fighter, 'dex');
 }
 
 /**
@@ -63,13 +103,13 @@ function rollingTogether(fighters: readonly Fighter[]): Fighter[][] {
   const lots: Fighter[][] = [];
   const ofKind = new Map<string, Fighter[]>();
   for (const fighter of fighters) {
-    const kind = fighter.side === 'foes' ? ofKind.get(fighter.creature.id) : undefined;
+    const kind = homeOf(fighter) === 'foes' ? ofKind.get(fighter.creature.id) : undefined;
     if (kind) {
       kind.push(fighter);
       continue;
     }
     const lot = [fighter];
-    if (fighter.side === 'foes') ofKind.set(fighter.creature.id, lot);
+    if (homeOf(fighter) === 'foes') ofKind.set(fighter.creature.id, lot);
     lots.push(lot);
   }
   return lots;

@@ -30,6 +30,39 @@ function templatesIn(directory: string): string[] {
 
 const KEY_IN_TEMPLATE = /'([a-zA-Z][a-zA-Z0-9_.]*)'\s*\|\s*transloco/g;
 
+const JSON_STRING = /"(?:[^"\\]|\\.)*"/y;
+
+/** The keys a JSON text writes more than once in one object, by their paths, of which only the last would be read. */
+function keysWrittenTwice(text: string): string[] {
+  const twice: string[] = [];
+  const open: { keys?: Set<string>; path: string; key?: string }[] = [];
+  let isKey = false;
+  for (let at = 0; at < text.length; at++) {
+    const char = text[at];
+    const top = open.at(-1);
+    if (char === '"') {
+      JSON_STRING.lastIndex = at;
+      const token = JSON_STRING.exec(text)?.[0] ?? '""';
+      at += token.length - 1;
+      if (!isKey || !top?.keys) continue;
+      const key = JSON.parse(token) as string;
+      if (top.keys.has(key)) twice.push(`${top.path}${key}`);
+      top.keys.add(key);
+      top.key = key;
+      isKey = false;
+    } else if (char === '{' || char === '[') {
+      const path = top ? `${top.path}${top.key ?? '[]'}.` : '';
+      open.push(char === '{' ? { keys: new Set(), path } : { path });
+      isKey = char === '{';
+    } else if (char === '}' || char === ']') {
+      open.pop();
+    } else if (char === ',') {
+      isKey = top?.keys !== undefined;
+    }
+  }
+  return twice;
+}
+
 describe('translation keys', () => {
   const dictionaries = Object.fromEntries(SUPPORTED_LANGS.map((lang) => [lang, flatten(appWordsOf(lang))]));
 
@@ -57,6 +90,18 @@ describe('translation keys', () => {
     for (const lang of SUPPORTED_LANGS) {
       expect(Object.keys(dictionaries[lang]).sort()).toEqual(reference);
     }
+  });
+
+  it('write no key twice in one place, of which all but the last would never be shown', () => {
+    const paths = SUPPORTED_LANGS.flatMap((lang) => [
+      `src/assets/i18n/${lang}.json`,
+      `src/app/features/voice/i18n/${lang}.json`,
+    ]);
+    const twice = paths.flatMap((path) =>
+      keysWrittenTwice(readFileSync(path, 'utf-8')).map((key) => `${path}: ${key}`)
+    );
+    expect(twice).toEqual([]);
+    expect(keysWrittenTwice('{"a":{"b":1,"c":[{"b":2},{"b":3}],"b":4},"d":{"b":5},"a":6}')).toEqual(['a.b', 'a']);
   });
 
   it('leave nothing empty, which the screens would show as the key itself', () => {

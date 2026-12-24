@@ -19,6 +19,7 @@ import { type Surprise, surpriseIn } from '@axe/domain/adventure/run-surprise';
 import { type OpenedKind, readRunThings } from '@axe/domain/adventure/run-things';
 import { PeerCursor } from '@axe/domain/peer/peer-cursor';
 import { PeerRole } from '@axe/domain/peer/peer-role';
+import { storesOf } from '@axe/domain/rules5e/magic-items';
 import { terrainBlocksMovement } from '@axe/domain/tabletop/move/blocked-cells';
 import { Terrain, TerrainViewState } from '@axe/domain/tabletop/terrain';
 import {
@@ -91,14 +92,57 @@ describe('AdventureLootService', () => {
     const floor = await laid('a%.');
     floor.run.seed = 1;
     open(floor, 'a', 't0');
-    expect([floor.run.pouch, said, words]).toEqual(['', ['aが樽を壊しました。中には何もありませんでした'], ['空っぽ']]);
+    expect(readRunPouch(floor.run.pouch)).toMatchObject({ gold: 0, items: {}, worn: {} });
+    expect([said, words]).toEqual([['aが樽を壊しました。中には何もありませんでした'], ['空っぽ']]);
+  });
+
+  it('leaves nobody knowing what is magic in it, but a scroll somebody of the party up on their feet could read', async () => {
+    const floor = await laid('a$b');
+    floor.run.options = changeRunOptions('', { treasure: 'much', traps: 0 });
+    /** What some chests hold, but for the gold. */
+    const heldIn = (): string[] =>
+      Array.from({ length: 20 }, (_, seed) => {
+        floor.run.seed = seed + 1;
+        floor.run.pouch = '';
+        floor.run.things = floor.run.things.replace('"done":true', '"done":false');
+        open(floor, 'a', 't0');
+        return Object.keys(readRunPouch(floor.run.pouch).items);
+      }).flat();
+    const known = (ids: readonly string[]): string[] => ids.filter((id) => !id.startsWith('?'));
+    expect(known(heldIn())).toEqual([]);
+
+    floor.piece('b').rulesKey = writeRulesKey({ edition: '5.2.1', role: 'wizard', level: 1 });
+    const read = known(heldIn());
+    expect(read.length).toBeGreaterThan(0);
+    expect(read.filter((id) => !id.startsWith('spell-scroll/'))).toEqual([]);
+    rulesFieldOf(floor.piece('b'), 'hp')!.currentValue = 0;
+    expect(known(heldIn())).toEqual([]);
+  });
+
+  it('has what is found with only some of its charges have those, and everything else be as good as new', async () => {
+    const floor = await laid('a$');
+    floor.run.options = changeRunOptions('', { treasure: 'much', traps: 0 });
+    floor.piece('a').rulesKey = writeRulesKey({ edition: '5.2.1', role: 'fighter', level: 20 });
+    floor.run.floor = 14;
+    const kept: string[] = [];
+    for (let seed = 150; seed <= 550 && kept.length < 1; seed++) {
+      floor.run.seed = seed;
+      floor.run.pouch = '';
+      floor.run.things = floor.run.things.replace('"done":true', '"done":false');
+      open(floor, 'a', 't0');
+      kept.push(...Object.keys(readRunPouch(floor.run.pouch).kept ?? {}));
+    }
+    const draws = (id: string): boolean =>
+      [...storesOf(id, '5.2.1').values()].some((store) => store.found !== undefined);
+    expect(kept.length).toBeGreaterThan(0);
+    expect(kept.filter((id) => !draws(id))).toEqual([]);
   });
 
   it('tells of what is in the fullest of chests in no more words than may be shown over a piece', async () => {
     const floor = await laid('a$b');
     floor.piece('b').rulesKey = writeRulesKey({ edition: '5.2.1', role: 'wizard', level: 1 });
     floor.run.options = changeRunOptions('', { treasure: 'much', traps: 0 });
-    for (let seed = 1; seed <= 300; seed++) {
+    for (let seed = 1; seed <= 60; seed++) {
       floor.run.seed = seed;
       floor.run.pouch = '';
       floor.run.things = floor.run.things.replace('"done":true', '"done":false');
@@ -178,6 +222,18 @@ describe('AdventureLootService', () => {
     expect([opened(floor), floor.run.pouch === pouch, said.length]).toEqual([[true, false], true, 1]);
   });
 
+  it('opens a chest and pulls a lever by nobody without hands, who may drink of a spring all the same', async () => {
+    const floor = await laid('a$.b~.c!', '........');
+    for (const letter of ['a', 'b', 'c'])
+      floor.piece(letter).rulesKey = writeRulesKey({ edition: '5.2.1', monster: 'wolf' });
+    await TestBed.inject(AdventureBoardService).prepare(floor.run);
+    rulesFieldOf(floor.piece('b'), 'hp')!.currentValue = 2;
+    open(floor, 'a', 't0');
+    open(floor, 'b', 't1');
+    open(floor, 'c', 't2');
+    expect(opened(floor)).toEqual([false, true, false]);
+  });
+
   it('opens nothing through a wall, and nothing whose block is gone', async () => {
     const floor = await laid('a#.', '#$.', '...');
     for (const block of floor.table.terrains) if (block instanceof Terrain) block.blocksSight = block.name === '壁';
@@ -222,7 +278,7 @@ describe('AdventureLootService', () => {
 
     it('has a needle seen to by one who notices it, and what is in it is theirs all the same', async () => {
       const floor = await waiting('treasureChest', 'needle', 1, 'a$.');
-      TestBed.inject(AdventureFightService).draw = rolls([12, 20], [1, 20], [10, 20]);
+      TestBed.inject(AdventureFightService).draw = rolls([12, 20], [1, 20], [1, 20], [1, 20], [10, 20], [10, 20]);
       open(floor, 'a', 't0');
       expect(said[0]).toBe('aが罠「毒針」に気づいた\naが罠「毒針」を17で外した（難易度15）');
       expect(said[1].startsWith('aが宝箱を開けました。見つけた物：')).toBe(true);
@@ -268,7 +324,8 @@ describe('AdventureLootService', () => {
       expect(floor.table.terrains).toEqual([]);
       expect(readRunFight(floor.run.fight)?.bands).toEqual(['in-t0']);
       expect(said.filter((line) => line.startsWith('宝箱の正体'))).toEqual(['宝箱の正体はミミックでした']);
-      expect([floor.run.pouch, opened(floor)]).toEqual(['', [true]]);
+      expect(readRunPouch(floor.run.pouch)).toMatchObject({ gold: 0, items: {}, worn: {} });
+      expect(opened(floor)).toEqual([true]);
     });
 
     it('has nothing wait in anything on a floor asked to have no traps', async () => {

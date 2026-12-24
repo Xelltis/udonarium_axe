@@ -35,7 +35,7 @@ test.describe('the GM removing pictures and sounds from a room', () => {
     const id = assetIdOf(bytes);
 
     await addImage(gm.page, 'removed.png', bytes);
-    await uploadOf(gmCalls);
+    await uploadOf(gmCalls, bytes);
     await openPanel(pl.page, '画像');
     await expect(pictureIn(pl.page, 'removed.png')).toBeVisible({ timeout: 20_000 });
 

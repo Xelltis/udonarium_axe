@@ -1,10 +1,14 @@
 import type { Battle, Beat, EffectOn, Fighter } from '@axe/domain/rules5e/battle';
-import { dropEffects, hasCondition } from '@axe/domain/rules5e/conditions';
-import { grant, heal, hurt } from '@axe/domain/rules5e/harm';
+import { hasCondition } from '@axe/domain/rules5e/conditions';
+import { endCured } from '@axe/domain/rules5e/curing';
+import { haunt } from '@axe/domain/rules5e/demon-possession';
+import { grant, heal, hurt, tellOf } from '@axe/domain/rules5e/harm';
 import { type HouseName, OMEN_NAMES, type OmenName } from '@axe/domain/rules5e/house-names';
+import { throwFor } from '@axe/domain/rules5e/inspired-dice';
 import { HEALING_POTIONS, magicItemOf, potionOf } from '@axe/domain/rules5e/magic-items';
 import type { BoonGiven } from '@axe/domain/rules5e/rules-data';
-import { type Draw, rollDice } from '@axe/domain/rules5e/rules-dice';
+import { type Draw } from '@axe/domain/rules5e/rules-dice';
+import { expose } from '@axe/domain/rules5e/sicknesses';
 
 /** What drinking of a holy spring goes by, and praying at an old shrine. */
 const SPRING: HouseName = 'holy-spring';
@@ -47,40 +51,60 @@ export function isInNeedOfWater(who: Fighter): boolean {
 
 /**
  * Has those about a spring drink of it, at the hand of one of them: it gives each of them back what a healing
- * potion found so deep down does, thrown once for them all, and takes poison off them.
+ * potion found so deep down does, thrown once for them all, and takes poison off them. Water that is `foul` may rot
+ * their eyes besides (see `expose`).
  */
 export function drinkOfSpring(
   battle: Battle,
   who: Fighter,
   drinkers: readonly Fighter[],
   floor: number,
-  draw: Draw
+  draw: Draw,
+  { foul = false }: { readonly foul?: boolean } = {}
 ): Beat[] {
   const nth = Math.min(HEALING_POTIONS.length, Math.ceil(Math.max(1, floor) / FLOORS_A_POTION)) - 1;
   const drunk = potionOf(magicItemOf(HEALING_POTIONS[nth])!);
-  const thrown = rollDice((drunk.kind === 'heal' && drunk.dice) || '1', draw);
+  const beats: Beat[] = [];
+  const dice = (drunk.kind === 'heal' && drunk.dice) || '1';
+  const thrown = throwFor(battle, who, dice, SPRING, draw, tellOf(beats));
   const isPoison = ({ condition }: EffectOn): boolean => condition === 'poisoned';
   return [
     { is: 'use', who: who.id, name: SPRING, as: 'action', targets: drinkers.map(({ id }) => id) },
+    ...beats,
     ...drinkers.flatMap((one) => [
-      ...dropEffects(one, isPoison),
+      ...endCured(battle, one, one.effects.filter(isPoison), draw),
       ...(one.hp < one.maxHp ? heal(battle, one, thrown.total, SPRING, who.id, thrown) : []),
+      ...(foul ? expose(battle, one, 'sight-rot', undefined, draw) : []),
     ]),
   ];
+}
+
+/** Somebody praying at a shrine, whatever comes of that. */
+export function touchShrine(who: Fighter): Beat[] {
+  return [{ is: 'use', who: who.id, name: SHRINE, as: 'action', targets: [who.id] }];
 }
 
 /**
  * Has somebody pray at a shrine, which answers with a blessing or, less often, with a curse. `pick` is what it is
  * chosen by, so that the same shrine answers the same prayer alike; none is chosen that would do nothing to them,
- * nor one that would be the end of them.
+ * nor one that would be the end of them. At a place that is `haunted` one without a body answers ill, where one of
+ * those does by the rules (see `haunt`).
  */
-export function prayAtShrine(battle: Battle, who: Fighter, pick: () => number, draw: Draw): Beat[] {
+export function prayAtShrine(
+  battle: Battle,
+  who: Fighter,
+  pick: () => number,
+  draw: Draw,
+  { haunted = false }: { readonly haunted?: boolean } = {}
+): Beat[] {
   const isIll = pick() < ILL_CHANCE;
+  const demon = isIll && haunted ? haunt(battle, who, draw) : [];
+  if (demon.length > 0) return [...touchShrine(who), ...demon];
   const may = OMEN_NAMES.filter((name) => Boolean(OMENS[name].isIll) === isIll && isFelt(OMENS[name], who));
   const name = may[Math.floor(pick() * may.length)];
   const { boon, mends, takes } = OMENS[name];
   return [
-    { is: 'use', who: who.id, name: SHRINE, as: 'action', targets: [who.id] },
+    ...touchShrine(who),
     ...(boon ? grant(battle, who, boon, { name, by: isIll ? '' : who.id, turns: OMEN_TURNS }, draw) : []),
     ...(mends ? heal(battle, who, who.maxHp - who.hp, name, who.id) : []),
     ...(takes ? hurt(battle, who, [{ type: 'necrotic', amount: tollOf(takes, who) }], { name }, draw) : []),

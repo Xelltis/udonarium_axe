@@ -36,7 +36,20 @@ export function goesOffAt(when: readonly SwitchMoment[], reached: readonly Switc
   return when.some((moment) => reached.includes(moment));
 }
 
-/** Whether a switch goes off at any moment besides a press, as a piece comes near. */
+/** Whether a switch goes off as a piece comes near, at any of the moments a step reaches. */
 export function answersApproach(when: readonly SwitchMoment[]): boolean {
-  return when.some((moment) => moment !== 'press');
+  return when.some((moment) => moment !== 'press' && moment !== 'heard');
+}
+
+/** Whether a switch goes off as a line it listens for is said. */
+export function answersWords(when: readonly SwitchMoment[]): boolean {
+  return when.includes('heard');
+}
+
+/**
+ * Whether a hand may press a switch, as it may any but one that does nothing but listen: pressing that
+ * one would give away what the master set it to wait for.
+ */
+export function answersHand(when: readonly SwitchMoment[]): boolean {
+  return when.some((moment) => moment !== 'heard');
 }

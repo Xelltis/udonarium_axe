@@ -13,7 +13,7 @@ import { PeerCursor } from '@axe/domain/peer/peer-cursor';
 import { canRoleEdit } from '@axe/domain/peer/peer-role';
 import { castKeeperOf } from '@axe/domain/tabletop/cast-place/bench-standing';
 import { castPlaceOf, isBench } from '@axe/domain/tabletop/cast-place/cast-place';
-import { GameTable } from '@axe/domain/tabletop/game-table';
+import { boardStandsOn, GameTable } from '@axe/domain/tabletop/game-table';
 import { TableSelecter } from '@axe/domain/tabletop/table-selecter';
 import { benchIdOf } from '@axe/domain/tabletop/tabletop-object';
 import { WhiteBoard } from '@axe/domain/tabletop/white-board';
@@ -191,12 +191,15 @@ export class CastPlaceWatchService {
     }
   }
 
-  /** Every bench in the room, and the stages of the table in view, as the pieces stand on that one alone. */
+  /**
+   * Every bench in the room, and the stages standing on the table in view (`boardStandsOn`), as the pieces
+   * stand on that one alone.
+   */
   private places(): WhiteBoard[] {
     const table = TableSelecter.instance.viewTable;
     return this.objectStore
       .getObjects<WhiteBoard>(WhiteBoard)
-      .filter((board) => castPlaceOf(board) !== null && (isBench(board) || board.parent === table));
+      .filter((board) => castPlaceOf(board) !== null && (isBench(board) || boardStandsOn(board, table)));
   }
 
   private placeAt(identifier: string): WhiteBoard | null {

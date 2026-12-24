@@ -1,11 +1,13 @@
 import type { Battle, Beat } from '@axe/domain/rules5e/battle';
 import { GROUND, openGround } from '@axe/domain/rules5e/battle-ground';
-import { castsOf, strike } from '@axe/domain/rules5e/blows';
+import { castAhead, castsOf, goingOfBlow, goingOfSpell, mayPutAreaAt, strike } from '@axe/domain/rules5e/blows';
+import { armourOf } from '@axe/domain/rules5e/conditions';
 import { bring, grant } from '@axe/domain/rules5e/harm';
-import type { AttackAction, Creature, SpellsAction } from '@axe/domain/rules5e/rules-data';
+import type { AttackAction, Creature, DamageRoll, RulesEdition, SpellsAction } from '@axe/domain/rules5e/rules-data';
 import type { Draw } from '@axe/domain/rules5e/rules-dice';
-import { perform } from '@axe/domain/rules5e/uses';
-import { battleOf, dummy, fighterIn, rolls } from '@axe/testing/rules5e-fights';
+import { beginTurn } from '@axe/domain/rules5e/turn-bounds';
+import { perform, usesOf } from '@axe/domain/rules5e/uses';
+import { battleOf, dummy, fighterIn, rolls, rulesShelf } from '@axe/testing/rules5e-fights';
 
 const club = (dummy().actions ?? [])[0] as AttackAction;
 
@@ -138,7 +140,7 @@ describe('a blow struck at somebody', () => {
     expect(hit({ resists: ['bludgeoning'] })).toBe(3);
     expect(hit({ immune: ['nonmagical'] })).toBe(0);
     expect(hit({ vulnerable: ['bludgeoning'] })).toBe(14);
-    expect(hit({ vulnerable: ['bludgeoning'], resists: ['bludgeoning'] })).toBe(7);
+    expect(hit({ vulnerable: ['bludgeoning'], resists: ['bludgeoning'] })).toBe(6);
   });
 
   it('is turned aside by a parry that makes the difference, once until the next turn', () => {
@@ -185,6 +187,38 @@ describe('a blow struck at somebody', () => {
     expect(told(struck(battle, 'foe', 'b', rolls([15, 20], [1, 6], [3, 20]), claw), 'save')).toEqual([]);
   });
 
+  it('asks for no save it asks only of the harmed where it did no harm', () => {
+    const bite: AttackAction = {
+      ...club,
+      then: { save: 'con', dc: 10, ifHarmed: true, fail: { conditions: [{ is: 'poisoned', until: 'targetEnd' }] } },
+    };
+    const battle = battleOf([
+      ['foe', dummy(), 1, 1],
+      ['a', dummy(), 2, 1],
+      ['b', dummy({ immune: ['bludgeoning'] }), 1, 2],
+    ]);
+    const saves = (at: string) => told(struck(battle, 'foe', at, rolls([15, 20], [1, 6], [3, 20]), bite), 'save');
+    expect([saves('a').length, saves('b').length]).toEqual([1, 0]);
+  });
+
+  it('has one it brought down save where the failure slays', () => {
+    const slays: AttackAction = { ...club, then: { save: 'con', dc: 10, fail: { dies: true } } };
+    const holds: AttackAction = {
+      ...club,
+      then: { save: 'con', dc: 10, fail: { conditions: [{ is: 'poisoned', until: 'targetEnd' }] } },
+    };
+    const falls = (blow: AttackAction): Battle => {
+      const battle = battleOf([
+        ['foe', dummy(), 1, 1],
+        ['a', dummy({ hp: 20 }), 2, 1],
+      ]);
+      fighterIn(battle, 'a').hp = 1;
+      struck(battle, 'foe', 'a', rolls([15, 20], [1, 6], [3, 20]), blow);
+      return battle;
+    };
+    expect([slays, holds].map((blow) => fighterIn(falls(blow), 'a').dead === true)).toEqual([true, false]);
+  });
+
   it('deals the dice of a sneak attack once a turn, with a friend beside the target', () => {
     const thief = dummy({ traits: [{ name: 'Sneak Attack', text: '', does: 'sneakAttack', dice: '2d6' }] });
     const battle = battleOf([
@@ -206,7 +240,7 @@ describe('a blow struck at somebody', () => {
       fighterIn(battle, 'a').hidden = hidden;
       return told(struck(battle, 'a', 'foe', rolls()), 'attack')[0].roll.mode;
     };
-    expect([mode(12), mode(11)]).toEqual(['advantage', 'plain']);
+    expect([mode(13), mode(12)]).toEqual(['advantage', 'plain']);
     expect(fighterIn(battle, 'a').hidden).toBeUndefined();
   });
 
@@ -259,6 +293,21 @@ describe('a spell cast', () => {
     expect(uses.map((one) => one.cast?.slot)).toEqual([1, 3]);
     const beats = perform(battle, fighterIn(battle, 'a'), uses[1], { targets: ['foe'] }, rolls());
     expect(told(beats, 'hurt')[0].parts).toHaveLength(5);
+  });
+
+  it('is cast out of a higher slot where none of its own level is left, though it does no more out of one', () => {
+    const battle = battleOf([
+      ['a', caster([{ spell: 'shield', slot: 1 }], {}, { '1': 1, '2': 1, '3': 1 }), 1, 1],
+      ['foe', dummy({ hp: 100 }), 5, 1],
+    ]);
+    const a = fighterIn(battle, 'a');
+    const slots = () => castsOf(battle, a, 'reaction').map((one) => one.cast?.slot);
+    const before = slots();
+    a.used['slot:1'] = 1;
+    const after = slots();
+    a.used['slot:2'] = 1;
+    a.used['slot:3'] = 1;
+    expect([before, after, slots()]).toEqual([[1], [2], []]);
   });
 
   it('ends the spell held before it, with everything that one did', () => {
@@ -323,7 +372,50 @@ describe('a spell cast', () => {
     expect(countered(2, 4)).toEqual([[], false]);
   });
 
-  it('stays where it was cast, and catches whoever is in it', () => {
+  it('is broken off from the lowest slot that stops it outright under the earlier rules, else from the lowest', () => {
+    const countering = (edition: RulesEdition, slots: SpellsAction['slots'], face: number) => {
+      const battle = battleOf(
+        [
+          ['a', caster([{ spell: 'fireball', slot: 5 }], {}, { '5': 1 }), 1, 1],
+          ['foe', caster([{ spell: 'counterspell', slot: 3 }], { hp: 100 }, slots), 10, 1],
+        ],
+        { edition }
+      );
+      const beats = castNamed(battle, 'a', 'fireball', [], rolls([face, 20]), 30);
+      const used = told(beats, 'use').find(({ spell }) => spell === 'counterspell');
+      const rolled = told(beats, 'save')
+        .filter(({ name }) => name === 'Counterspell')
+        .map(({ who, dc, check }) => [who, dc, check === true]);
+      return [used?.slot, rolled, told(beats, 'hurt').length > 0];
+    };
+    expect(countering('5.1', { '3': 1, '5': 1 }, 1)).toEqual([5, [], false]);
+    expect(countering('5.1', { '3': 1, '4': 1 }, 20)).toEqual([3, [['foe', 15, true]], false]);
+    expect(countering('5.1', { '3': 1, '4': 1 }, 1)).toEqual([3, [['foe', 15, true]], true]);
+    expect(countering('5.2.1', { '3': 1, '5': 1 }, 20)).toEqual([3, [['a', 13, false]], true]);
+    expect(countering('5.2.1', { '5': 1 }, 1)).toEqual([5, [['a', 13, false]], false]);
+  });
+
+  it('is not broken off where it is no spell, as the smite of the older rules is not', () => {
+    const smiter = caster([{ spell: 'divine-smite', slot: 3 }], {}, { '3': 1 });
+    const club = { ...(dummy().actions![0] as AttackAction), weapon: true };
+    const battle = battleOf(
+      [
+        ['a', { ...smiter, actions: [club, ...smiter.actions!] }, 1, 1],
+        ['foe', caster([{ spell: 'counterspell', slot: 3 }], { hp: 100 }, { '3': 1 }), 10, 1],
+        ['foe2', dummy({ hp: 100 }), 2, 1],
+      ],
+      { edition: '5.1' }
+    );
+    const a = fighterIn(battle, 'a');
+    strike(battle, a, club, fighterIn(battle, 'foe2'), rolls([15, 20]));
+    const beats = castNamed(battle, 'a', 'divine-smite', ['foe2'], rolls());
+    expect(told(beats, 'use').map((one) => one.spell)).toEqual(['divine-smite']);
+    expect(told(beats, 'hurt').map(({ who, parts }) => [who, parts])).toEqual([
+      ['foe2', [{ type: 'radiant', amount: 20 }]],
+    ]);
+  });
+
+  it('stays where it was cast, and catches whoever is in it as its turn starts, asking nothing as it appears', () => {
     const battle = battleOf([
       ['a', caster([{ spell: 'web', slot: 1 }]), 1, 1],
       ['foe', dummy(), 8, 8],
@@ -331,6 +423,9 @@ describe('a spell cast', () => {
     castNamed(battle, 'a', 'web', [], rolls([1, 20]), 8 * 20 + 8);
     expect(battle.standing).toHaveLength(1);
     expect(battle.standing[0].cells).toContain(8 * 20 + 8);
+    expect(fighterIn(battle, 'foe').effects).toEqual([]);
+
+    beginTurn(battle, fighterIn(battle, 'foe'), rolls([1, 20]));
     expect(fighterIn(battle, 'foe').effects[0]).toMatchObject({ condition: 'restrained', escape: 13 });
   });
 
@@ -348,4 +443,153 @@ describe('a spell cast', () => {
     const beats = castNamed(battle, 'a', 'fireball', [], rolls(), 10 * 20 + 10);
     expect(told(beats, 'hurt').map((one) => one.who)).toEqual(['foe']);
   });
+});
+
+describe('the spells a book has cast more than once with one action, or before a fight', () => {
+  const fiendOf = (): Creature => rulesShelf('5.2.1').monster('pit-fiend');
+
+  /** The spells a use of Hellfire Spellcasting can cast right now, each way it may be cast. */
+  function hellfire(battle: Battle): string[] {
+    return usesOf(battle, fighterIn(battle, 'foe'), 'action')
+      .filter((use) => use.action.name === 'Hellfire Spellcasting')
+      .map((use) => `${use.cast?.spell.id}:${use.cast?.level}${use.cast?.way ? `/${use.cast.way}` : ''}`);
+  }
+
+  it('casts the fireballs of a pit fiend twice for one action, and counts the recharge once', () => {
+    const battle = battleOf(
+      [
+        ['foe', fiendOf(), 1, 1],
+        ['a', dummy({ hp: 200 }), 12, 12],
+      ],
+      { edition: '5.2.1' }
+    );
+    const fiend = fighterIn(battle, 'foe');
+    battle.turn = 'foe';
+    expect(hellfire(battle)).toEqual([
+      'fireball:5',
+      'hold-monster:7',
+      'wall-of-fire:4/straight',
+      'wall-of-fire:4/ring',
+    ]);
+    const first = usesOf(battle, fiend, 'action').find((use) => use.cast?.spell.id === 'fireball');
+    if (!first) throw new Error('no fireball');
+    perform(battle, fiend, first, { at: 12 * 20 + 12 }, rolls());
+    expect(fiend.spent.pending).toEqual([{ times: 1, of: ['Hellfire Spellcasting'] }]);
+    expect(hellfire(battle)).toEqual([
+      'fireball:5',
+      'hold-monster:7',
+      'wall-of-fire:4/straight',
+      'wall-of-fire:4/ring',
+    ]);
+    const second = usesOf(battle, fiend, 'action').find((use) => use.cast?.spell.id === 'hold-monster');
+    if (!second) throw new Error('no hold monster');
+    perform(battle, fiend, second, { targets: ['a'] }, rolls());
+    expect(fiend.spent.pending).toBeUndefined();
+    expect(fiend.used['Hellfire Spellcasting']).toBe(1);
+  });
+
+  it('gives only one of the two casts of a pit fiend over to another spell', () => {
+    const battle = battleOf(
+      [
+        ['foe', fiendOf(), 1, 1],
+        ['a', dummy({ hp: 200 }), 12, 12],
+      ],
+      { edition: '5.2.1' }
+    );
+    const fiend = fighterIn(battle, 'foe');
+    battle.turn = 'foe';
+    const first = usesOf(battle, fiend, 'action').find((use) => use.cast?.spell.id === 'wall-of-fire');
+    if (!first) throw new Error('no wall of fire');
+    perform(battle, fiend, first, { wall: { points: [6 * 20 + 3, 6 * 20 + 8] } }, rolls());
+    expect(hellfire(battle)).toEqual(['fireball:5']);
+  });
+
+  it('has an archmage of the older book cast its armour, its stoneskin and its mind blank before it fights', () => {
+    const battle = battleOf([['foe', rulesShelf('5.1').monster('archmage'), 1, 1]], { edition: '5.1' });
+    const mage = fighterIn(battle, 'foe');
+    expect(armourOf(mage)).toBe(12);
+    castAhead(battle, mage, rolls());
+    expect(armourOf(mage)).toBe(15);
+    expect(mage.holding).toBe('stoneskin');
+    expect(mage.effects.map((one) => one.name)).toEqual(['mage-armor', 'stoneskin', 'mind-blank']);
+    expect(mage.used).toEqual({ 'slot:1': 1, 'slot:4': 1, 'slot:8': 1 });
+  });
+});
+
+describe('how a blow or a spell goes along a line, as a wall in the way sees it', () => {
+  const bow: AttackAction = {
+    kind: 'attack',
+    name: 'Shortbow',
+    text: '',
+    to: 'ranged',
+    bonus: 4,
+    range: [80, 320],
+    hit: { damage: [{ dice: '1d6+2', type: 'piercing' }] },
+  };
+  const dagger: AttackAction = { ...bow, name: 'Dagger', to: 'either', reach: 5, range: [20, 60] };
+
+  it('goes as a shot from afar, of magic where what strikes is, and as no shot at hand', () => {
+    const battle = battleOf([['a', dummy(), 1, 1]]);
+    const a = fighterIn(battle, 'a');
+    expect(goingOfBlow(a, club, 5)).toEqual({});
+    expect([goingOfBlow(a, dagger, 5), goingOfBlow(a, dagger, 20)]).toEqual([{}, { shot: 'plain' }]);
+    expect(goingOfBlow(a, bow, 30)).toEqual({ shot: 'plain' });
+    expect(goingOfBlow(a, { ...bow, magical: true }, 30)).toEqual({ shot: 'magic' });
+    expect(goingOfBlow(a, bow, 30, { magical: true, spell: true })).toEqual({ shot: 'magic', spell: true });
+  });
+
+  it('goes as a spell, and one cast as a ranged attack as a shot of magic too', () => {
+    const battle = battleOf([['a', caster([{ spell: 'fire-bolt' }, { spell: 'magic-missile', slot: 1 }]), 1, 1]]);
+    const a = fighterIn(battle, 'a');
+    const castOf = (id: string) => castsOf(battle, a, 'action').find((one) => one.cast?.spell.id === id)!.cast!;
+    expect(goingOfSpell(a, castOf('fire-bolt'), 30)).toEqual({ shot: 'magic', spell: true });
+    expect(goingOfSpell(a, castOf('magic-missile'), 30)).toEqual({ spell: true });
+  });
+
+  it('puts the middle of the area of a spell nowhere past what keeps spells out', () => {
+    const battle = battleOf([['a', dummy(), 2, 5]]);
+    for (let row = 0; row < 20; row++) battle.ground.cells[row * 20 + 6] = GROUND.noSpells;
+    const a = fighterIn(battle, 'a');
+    const area = { shape: 'sphere' as const, size: 20, range: 150 };
+    expect(mayPutAreaAt(battle, a, { ...area, spell: true }, 5 * 20 + 10)).toBe(false);
+    expect(mayPutAreaAt(battle, a, { ...area, spell: true }, 5 * 20 + 4)).toBe(true);
+    expect(mayPutAreaAt(battle, a, area, 5 * 20 + 10)).toBe(true);
+  });
+
+  it('puts the middle of a cube as far past its reach as the side it goes out from is off, and of nothing else', () => {
+    const battle = battleOf([['a', dummy(), 0, 5]]);
+    const a = fighterIn(battle, 'a');
+    const farthest = (shape: 'cube' | 'sphere', size: number, range = 60): number => {
+      const area = { shape, size, range };
+      return [...Array(20).keys()].filter((col) => mayPutAreaAt(battle, a, area, 5 * 20 + col)).pop()! * 5;
+    };
+    expect([farthest('cube', 5), farthest('cube', 20), farthest('cube', 30)]).toEqual([60, 65, 70]);
+    expect([farthest('sphere', 20), farthest('cube', 15, 0)]).toEqual([60, 0]);
+  });
+
+  it.each(['5.1', '5.2.1'] as const)(
+    'gives a caster who draws the life out of somebody half the necrotic damage dealt, by %s',
+    (edition) => {
+      const regained = (foe: Partial<Creature>, marked?: DamageRoll): number => {
+        const battle = battleOf(
+          [
+            ['a', caster([{ spell: 'vampiric-touch', slot: 3 }], { hp: 100 }), 1, 1],
+            ['foe', dummy({ ac: 10, ...foe }), 2, 1],
+          ],
+          { edition }
+        );
+        const a = fighterIn(battle, 'a');
+        a.hp = 10;
+        if (marked) grant(battle, fighterIn(battle, 'foe'), { marked: [marked] }, { name: 'hex', by: 'a' }, rolls());
+        castNamed(battle, 'a', 'vampiric-touch', ['foe'], rolls([15, 20], [4, 6], [4, 6], [5, 6], [6, 6]));
+        return a.hp - 10;
+      };
+      expect(regained({ hp: 50 })).toBe(6);
+      expect(regained({ hp: 4 })).toBe(6);
+      expect(regained({ hp: 50, resists: ['necrotic'] })).toBe(3);
+      expect(regained({ hp: 50, immune: ['necrotic'] })).toBe(0);
+      expect(regained({ hp: 50 }, { dice: '1d6', type: 'necrotic' })).toBe(9);
+      expect(regained({ hp: 50 }, { dice: '1d6', type: 'force' })).toBe(6);
+    }
+  );
 });

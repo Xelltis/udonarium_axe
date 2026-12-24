@@ -9,6 +9,13 @@ export const RUN_SWITCHES = [
   'surprise',
   'strikesTheFallen',
   'keepsFloors',
+  'ailments',
+  'madness',
+  'dreads',
+  'beastsMet',
+  'supplies',
+  'dry',
+  'featsBeyond',
 ] as const;
 export type RunSwitch = (typeof RUN_SWITCHES)[number] | 'masterExplores';
 

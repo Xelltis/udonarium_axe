@@ -17,7 +17,7 @@
 ## 見た目
 
 - **素材の設定** — `modelLook`はモデル全体と素材ごとの見た目を、作られたときと違うものだけJSONで持つ（`domain/tabletop/model-look`）。項目は仕上げ・色合い・絵を使わない・金属感・粗さ・発光の色と強さ（0〜8）・不透明度で、素材ごとには描かない設定もある。素材は名前で、名前のない素材は`#番号`で見分ける。空の値と読めない値は作られたとおりと読む
-- **仕上げ** — 「作られたとおり」は金属感・粗さ・凹凸の絵を残して描き、空を映り込ませる（`infrastructure/table-3d/sky-mirror`）。映り込みは上が明るく水平が暗いので、金属の形が陰で分かる。粗い面ほどぼかす。「つや消し」は光を一様に受け、「アニメ調」は段の付いた陰で描く。卓の画質が「軽」のときは、設定によらず色と絵だけを一様な光で描く（`TABLE_3D_QUALITY`の`modelDetail`）
+- **仕上げ** — 「作られたとおり」は金属感・粗さ・凹凸の絵を残して描き、空を映り込ませる（`infrastructure/table-3d/sky-mirror`）。空の光には、映り込みを付けない`MatteSkyLight`（`infrastructure/three-kit/matte-sky-light`）を使う。three.jsの`HemisphereLight`は自分でも面に映り込むので、そのまま使うと映り込みが二重になり、黒いダイスが灰色に見える。映り込みは上が明るく水平が暗いので、金属の形が陰で分かる。粗い面ほどぼかす。「つや消し」は光を一様に受け、「アニメ調」は段の付いた陰で描く。卓の画質が「軽」のときは、設定によらず色と絵だけを一様な光で描く（`TABLE_3D_QUALITY`の`modelDetail`）
 - **プリセット** — そのまま・アニメ調・鋼・黄金・石像・幽霊・影・氷・光の9つ（`model-look-presets`）。選ぶとモデル全体の設定を置き換え、素材ごとの設定は残す
 - **見た目ごとの素材** — 同じモデルを違う見た目で描くコマがあっても、ファイルは1回だけ読み、形と絵を共有して素材だけを作り分ける（`modelReadKeyOf`）。`PieceModel`は3つの欄を保存した文字列のまま運び、描く側が`piece-model-setup`で読む。初回に読み込むコードに読み取りを入れないため
 
@@ -62,7 +62,7 @@
 ## 同梱のモデル
 
 - **コマのモデル** — `BUNDLED_PIECE_MODELS`（`core/storage/bundled-models`）の9体（archer・dragon・goblin・golem・knight・orc・thief・warrior・wizard）は、各席が自分のページの隣（`assets/models/pieces/`）から読む（`BundledModelsService`、`application/tabletop/bundled-models.service`）。ピアと交換せず、部屋のサーバーにも上げず（`ModelStorage`の`keptHome`）、部屋の保存にも入れない。読んだバイトのSHA-256が識別子と違えば取り込まない。読めなかったモデルは30秒（`BUNDLED_MODEL_RETRY_MS`）たってから読み直す。見本の部屋のコマ（魔法使い・ドラゴンなど）がこれで描かれる（`application/tabletop/tabletop-default-setup`）
-- **地形のモデル** — 自然・家具と扉・村と砦・町のモデル（`assets/models/nature`・`props`・`settlement`・`town`）は、マップエディターとマップ生成が使うときに部屋のモデルへ読み込む（`BundledModelIntakeService`、`application/tabletop/bundled-model-intake.service`）。読み込んだあとは、ほかのモデルと同じく交換し、保存する。`BUNDLED_MAP_MODELS`は名前ごとに、いま同梱しているファイルのハッシュと、前に同梱していたファイルのハッシュを並べて持つ。前に同梱していたファイルを持つ保存済みの部屋でも、そのモデルを同梱物と見分ける（`isBundledMapModel`）
+- **地形のモデル** — 自然・家具と扉・村と砦・町・戦場のモデル（`assets/models/nature`・`props`・`settlement`・`town`・`battlefield`）は、マップエディターとマップ生成が使うときに部屋のモデルへ読み込む（`BundledModelIntakeService`、`application/tabletop/bundled-model-intake.service`）。読み込んだあとは、ほかのモデルと同じく交換し、保存する。`BUNDLED_MAP_MODELS`は名前ごとに、いま同梱しているファイルのハッシュと、前に同梱していたファイルのハッシュを並べて持つ。前に同梱していたファイルを持つ保存済みの部屋でも、そのモデルを同梱物と見分ける（`isBundledMapModel`）
 - **部屋から消せない** — 同梱のモデルは、コマ用も地形用もアプリのもので、部屋から削除できない（`isAppModel`、`application/file/asset-removal.service`）
 - **使う所** — マップ生成は、3Dモデルで置く設定のとき木・岩・家具・建物・村と砦の壁をモデルで描き（[マップ生成](map-generator.md#フィールド)）、マップエディターの[3Dオブジェクト塗り](map-editor.md#機能塗りマップエディター)が同梱の`PLACEABLE_MODELS`（`domain/tabletop/placeable-models`）と部屋のモデルを塗ったマスに並べる
 

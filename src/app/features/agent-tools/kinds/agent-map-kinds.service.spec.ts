@@ -158,6 +158,18 @@ describe('AgentMapKinds', () => {
       expect(ObjectStore.instance.getObjects(GameTable)).toEqual([table]);
     });
 
+    it('takes the grid off one wall and leaves it on the others, as the panel does', () => {
+      expect(
+        call('change_object', { kind: 'game-table', id: table.identifier, fields: { north_wall_grid: false } })
+      ).toMatchObject({ north_wall_grid: false, east_wall_grid: true, south_wall_grid: true, west_wall_grid: true });
+      expect([table.northWallGrid, table.eastWallGrid, table.southWallGrid, table.westWallGrid]).toEqual([
+        false,
+        true,
+        true,
+        true,
+      ]);
+    });
+
     it('keeps the last table, as the panel does', () => {
       expect(() => call('remove_object', { kind: 'game-table', id: table.identifier })).toThrow(/last table/);
       expect(ObjectStore.instance.get(table.identifier)).toBe(table);
@@ -586,6 +598,32 @@ describe('AgentMapKinds', () => {
       call('change_object', { kind: 'board-switch', id: north.id, fields: { when: ['press'] } });
     });
 
+    it('writes what a switch listens for and reads it back, what is left out staying as it is', () => {
+      const shelf = Terrain.create('棚', 1, 1, 2, '', '');
+      table.appendChild(shelf);
+      const whole = call('create_object', { kind: 'board-switch', options: { on: '棚' } }) as { id: string };
+      const north = call('create_object', { kind: 'board-switch', options: { on: '棚', face: 'n' } }) as { id: string };
+      const change = (fields: Record<string, unknown>, id = whole.id) =>
+        call('change_object', { kind: 'board-switch', id, fields });
+      const words = [
+        { text: ' → 防弾盾', match: 'end', actions: [{ kind: 'say', text: '盾だ', delayMs: 0 }] },
+        { text: '決定表(*)', match: 'inside', actions: [] },
+      ];
+
+      change({ when: ['heard'], heard: { from: 'dice', words: [words[0], { text: '決定表(*)' }] } });
+      expect(call('get_object', { kind: 'board-switch', id: whole.id })).toMatchObject({
+        when: ['heard'],
+        heard: { from: 'dice', tab: '', words },
+      });
+
+      change({ heard: { tab: 'main-tab' } });
+      expect(switchOf(shelf)!.def.heard).toMatchObject({ from: 'dice', tab: 'main-tab' });
+      expect(switchOf(shelf)!.def.heard.words.map((word) => word.text)).toEqual([' → 防弾盾', '決定表(*)']);
+      expect(() => change({ when: ['heard'] }, north.id)).toThrow(/goes off only when pressed/);
+      expect(() => change({ heard: { from: 'nobody' } })).toThrow(/must be one of/);
+      expect(() => change({ heard: { words: Array(21).fill({ text: 'x' }) } })).toThrow(/at most 20/);
+    });
+
     it('stops a switch working and lets it work again, and reads whether it is on without writing it', () => {
       const lever = Terrain.create('レバー', 1, 1, 1, '', '');
       table.appendChild(lever);
@@ -865,6 +903,13 @@ describe('AgentMapKinds', () => {
       expect(target.def.actions).toHaveLength(50);
       expect(target.def.offActions).toHaveLength(10);
       expect(() => change({ off_actions: lines(11) })).toThrow(/at most 60 actions in all/);
+
+      const word = (actions: unknown[]) => ({ words: [{ text: '鍵', actions }] });
+      expect(() => change({ heard: word(lines(1)) })).toThrow(/at most 60 actions in all/);
+      expect(() => change({ heard: word([fork([{ kind: 'sing' }])]) })).toThrow(/does not do sing in this version/);
+      change({ actions: [], heard: word(lines(50)) });
+      expect(target.def.heard.words[0].actions).toHaveLength(50);
+      expect(() => change({ actions: lines(1) })).toThrow(/at most 60 actions in all/);
     });
 
     it('makes no switch whose two lists come to more actions than a switch does', () => {

@@ -1,0 +1,111 @@
+<div class="flex flex-col gap-3.5">
+  <div>
+    <div class="mb-1.25 flex items-baseline justify-between gap-2">
+      <span class="text-ui-muted shrink-0 text-[0.78rem] font-semibold tracking-[0.04em] uppercase">
+        {{ 'feature.tabletop.dungeonGenerator.battlefield.props.composition' | transloco }}
+      </span>
+      <span class="text-ui-accent flex min-w-0 items-center gap-1 text-[0.78rem] font-semibold" aria-live="polite">
+        @if (composition() === null) {
+          <i class="material-icons text-[15px]! leading-none" aria-hidden="true">check</i>
+          <span class="min-w-0 truncate" data-testid="composition-own">{{
+            'feature.tabletop.dungeonGenerator.battlefield.composition.own' | transloco
+          }}</span>
+        }
+      </span>
+    </div>
+    <div class="grid grid-cols-2 gap-1.5">
+      @for (id of compositions; track id) {
+        <button
+          class="rounded-ui-sm inline-flex min-w-0 cursor-pointer items-center gap-1 border border-solid px-2 py-1.5 text-left text-[0.82rem] transition-[background,color]"
+          type="button"
+          [class]="
+            composition() === id
+              ? 'border-ui-accent bg-ui-accent-bg text-ui-accent font-semibold'
+              : 'border-ui-border-panel bg-ui-input text-ui-text hover:bg-ui-hover'
+          "
+          [attr.aria-pressed]="composition() === id"
+          [attr.data-testid]="'composition-' + id"
+          (click)="choose(id)"
+        >
+          @if (composition() === id) {
+            <i class="material-icons shrink-0 text-[15px]! leading-none" aria-hidden="true">check</i>
+          }
+          <span class="min-w-0 wrap-anywhere">{{
+            'feature.tabletop.dungeonGenerator.battlefield.composition.' + id | transloco
+          }}</span>
+        </button>
+      }
+    </div>
+  </div>
+
+  <div>
+    <span class="text-ui-muted mb-1.25 block text-[0.78rem] font-semibold tracking-[0.04em] uppercase">
+      {{ 'feature.tabletop.dungeonGenerator.battlefield.props.amounts' | transloco }}
+    </span>
+    <div class="flex flex-col gap-1">
+      @for (row of rows(); track row.part) {
+        <div
+          class="grid grid-cols-[3.75rem_minmax(0,1fr)] items-center gap-1.5"
+          role="group"
+          [attr.aria-label]="'feature.tabletop.dungeonGenerator.battlefield.part.' + row.part | transloco"
+          [attr.title]="row.barred ? ('feature.tabletop.dungeonGenerator.battlefield.harbourNote' | transloco) : null"
+          [attr.data-testid]="'amount-' + row.part"
+        >
+          <span class="text-ui-text truncate text-[0.82rem]" [class.opacity-50]="row.barred">{{
+            'feature.tabletop.dungeonGenerator.battlefield.part.' + row.part | transloco
+          }}</span>
+          <div class="grid grid-cols-4 gap-1">
+            @for (choice of row.choices; track choice.word) {
+              <button
+                class="rounded-ui-sm min-w-0 cursor-pointer truncate border border-solid px-0.5 py-1 text-center text-[0.78rem] transition-[background,color] disabled:cursor-not-allowed disabled:opacity-50"
+                type="button"
+                [class]="
+                  row.value === choice.value
+                    ? 'border-ui-accent bg-ui-accent-bg text-ui-accent font-semibold'
+                    : 'border-ui-border-panel bg-ui-input text-ui-text hover:bg-ui-hover'
+                "
+                [disabled]="row.barred"
+                [attr.aria-pressed]="row.value === choice.value"
+                [attr.data-amount]="choice.word"
+                (click)="set(row.part, choice.value)"
+              >
+                {{ 'feature.tabletop.dungeonGenerator.battlefield.amount.' + choice.word | transloco }}
+              </button>
+            }
+          </div>
+        </div>
+      }
+    </div>
+  </div>
+
+  @if (makeup().towns > 0) {
+    <div>
+      <span class="text-ui-muted mb-1.25 block text-[0.78rem] font-semibold tracking-[0.04em] uppercase">
+        {{ 'feature.tabletop.dungeonGenerator.battlefield.props.townStyle' | transloco }}
+      </span>
+      <div class="grid grid-cols-3 gap-1">
+        @for (style of townStyles; track style) {
+          <button
+            class="rounded-ui-sm inline-flex min-w-0 cursor-pointer items-center justify-center gap-0.5 border border-solid px-1 py-1.5 text-[0.78rem] transition-[background,color]"
+            type="button"
+            [class]="
+              townStyle() === style
+                ? 'border-ui-accent bg-ui-accent-bg text-ui-accent font-semibold'
+                : 'border-ui-border-panel bg-ui-input text-ui-text hover:bg-ui-hover'
+            "
+            [attr.aria-pressed]="townStyle() === style"
+            [attr.data-testid]="'town-style-' + style"
+            (click)="townStyle.set(style)"
+          >
+            @if (townStyle() === style) {
+              <i class="material-icons shrink-0 text-[15px]! leading-none" aria-hidden="true">check</i>
+            }
+            <span class="min-w-0 truncate">{{
+              'feature.tabletop.dungeonGenerator.battlefield.townStyle.' + style | transloco
+            }}</span>
+          </button>
+        }
+      </div>
+    </div>
+  }
+</div>

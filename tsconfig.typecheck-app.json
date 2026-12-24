@@ -1,0 +1,16 @@
+/*
+ * What `npm run typecheck` checks the app with, writing down the types of its sources as it does, for the specs to be
+ * checked against (see `tsconfig.typecheck-spec.json`).
+ */
+{
+  "extends": "./tsconfig.app.json",
+  "compilerOptions": {
+    "declaration": true,
+    "emitDeclarationOnly": true,
+    "sourceMap": false,
+    "rootDir": "./src",
+    "outDir": "./node_modules/.cache/axe-typecheck/types",
+    "incremental": true,
+    "tsBuildInfoFile": "./node_modules/.cache/axe-typecheck/app.tsbuildinfo"
+  }
+}

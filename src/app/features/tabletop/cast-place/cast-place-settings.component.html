@@ -56,6 +56,24 @@
       />
     </div>
 
+    <div class="flex flex-col gap-1.5">
+      <label class="flex cursor-pointer items-center gap-1.5 text-[12px]" [class.opacity-40]="!setsTables()">
+        <input
+          #everyTableBox
+          type="checkbox"
+          data-testid="cast-place-every-table"
+          class="size-3.5 cursor-pointer [accent-color:var(--ui-accent)]"
+          [checked]="everyTable()"
+          [disabled]="!setsTables()"
+          (change)="standOnEveryTable(everyTableBox.checked)"
+        />
+        {{ 'feature.castPlace.settings.everyTable' | transloco }}
+      </label>
+      <p class="text-ui-dim m-0 text-[11px] leading-relaxed">
+        {{ 'feature.castPlace.settings.everyTableHint' | transloco }}
+      </p>
+    </div>
+
     @if (isBench()) {
       <div class="flex flex-col gap-1.5">
         <span id="cast-place-takes" class="text-ui-muted text-[12px]">{{

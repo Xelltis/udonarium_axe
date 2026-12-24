@@ -16,16 +16,28 @@ import { ObjectStore } from '@axe/core/sync/object-store';
 import { DungeonRun } from '@axe/domain/adventure/dungeon-run';
 import { rulesFieldOf } from '@axe/domain/adventure/rules-fields';
 import { type RulesKey, writeRulesKey } from '@axe/domain/adventure/rules-key';
-import { changeRunOptions, DEFAULT_RUN_OPTIONS, readMarks, readRunBands } from '@axe/domain/adventure/run-records';
+import {
+  changeRunOptions,
+  DEFAULT_RUN_OPTIONS,
+  readFightersKept,
+  readMarks,
+  readRunBands,
+  readRunFight,
+} from '@axe/domain/adventure/run-records';
 import type { RunThing, TouchedKind } from '@axe/domain/adventure/run-things';
 import { GameCharacter } from '@axe/domain/character/game-character';
 import { DataElement } from '@axe/domain/data/data-element';
 import { DataSummarySetting, SortOrder } from '@axe/domain/data/data-summary-setting';
 import { PeerCursor } from '@axe/domain/peer/peer-cursor';
 import { markProtocols } from '@axe/domain/peer/protocol-marks';
-import { adventurerOf, type AdventurerRole } from '@axe/domain/rules5e/adventurers';
+import { adventurerOf, type AdventurerRole, choicesMadeBy } from '@axe/domain/rules5e/adventurers';
+import type { EffectOn } from '@axe/domain/rules5e/battle';
+import { INSPIRATION } from '@axe/domain/rules5e/inspiration';
+import { inVariant } from '@axe/domain/rules5e/monster-variants';
 import type { RulesEdition } from '@axe/domain/rules5e/rules-data';
+import { asRulesEdition } from '@axe/domain/rules5e/rules-data';
 import { kegAt, type Snare } from '@axe/domain/rules5e/snares';
+import { tieIdOf } from '@axe/domain/rules5e/struck-things';
 import { piecesByKey } from '@axe/domain/scene/scene-cast';
 import { markForScenes } from '@axe/domain/scene/scene-cast';
 import { GameTable } from '@axe/domain/tabletop/game-table';
@@ -53,7 +65,18 @@ export function shelfOf(edition: RulesEdition): RulesShelf {
   return {
     edition,
     monsters,
-    creatureOf: (key) => ('monster' in key ? monster(key.monster) : adventurerOf(key.role, key.level, key.edition)),
+    creatureOf: (key, clothes) =>
+      'monster' in key
+        ? inVariant(monster(key.monster), key.variant, spells)
+        : adventurerOf(key.role, key.level, key.edition, {
+            spells,
+            seed: key.seed,
+            picks: key.picks,
+            pack: key.pack,
+            clothes,
+          }),
+    choicesOf: ({ role, level, edition: of, seed, picks, pack }) =>
+      choicesMadeBy(role, level, of, { spells, seed, picks, pack }),
     spells,
     spellOf,
   };
@@ -78,7 +101,7 @@ export const ADVENTURE_PROVIDERS = [
     useValue: {
       shelf: (edition: RulesEdition) => Promise.resolve(shelfOf(edition)),
       words: (edition: RulesEdition) =>
-        Promise.resolve(new RulesWords(TestBed.inject(TRANSLATE_FN), rulesNames(), shelfOf(edition).spellOf)),
+        Promise.resolve(new RulesWords(TestBed.inject(TRANSLATE_FN), rulesNames(), shelfOf(edition).spellOf, edition)),
     },
   },
 ];
@@ -97,6 +120,21 @@ export function heroesIn(run: DungeonRun): GameCharacter[] {
 /** The foes of an adventure, band by band. */
 export function foesIn(run: DungeonRun): GameCharacter[][] {
   return readRunBands(run.bands).map(({ pieces }) => piecesOf(pieces));
+}
+
+/**
+ * Has one of a little floor’s party be an animal that goes with it instead, before the board is made ready: a riding
+ * horse unless it is to be another.
+ */
+export function asAnimal({ run, piece }: LittleFloor, letter: string, monster = 'riding-horse', size = 2): string {
+  const animal = piece(letter);
+  const mark = animal.sceneKey;
+  animal.rulesKey = writeRulesKey({ edition: '5.2.1', monster });
+  animal.size = size;
+  rulesFieldOf(animal, 'speed')!.value = shelfOf('5.2.1').creatureOf({ edition: '5.2.1', monster })!.speed.walk / 5;
+  run.heroes = JSON.stringify(readMarks(run.heroes).filter((one) => one !== mark));
+  run.allies = JSON.stringify([...readMarks(run.allies), mark]);
+  return mark;
 }
 
 /** What stands on a little floor for somebody to put a hand to, by the letters they are set out as. */
@@ -125,11 +163,15 @@ export interface LittleFloor {
 }
 
 /**
- * Lays out a floor from rows of text: `#` is a wall, `+` a shut door, `$` a chest and `%` a barrel, both with
- * something in them, `~` a spring, `&` a shrine, `*` a keg of powder, `=` a door locked by the lever `!`, a small
- * letter one of the party, and a capital one a foe, each foe a band of its own, awake. The party are fighters of the first level and the foes of the kind given.
+ * Lays out a floor from rows of text: `#` is a wall, `+` a shut door, `$` a chest and `%` a barrel, both with something
+ * in them, `~` a spring, `&` a shrine, `*` a keg of powder, `=` a door locked by the lever `!`, a small letter one of
+ * the party, and a capital one a foe, each foe a band of its own, awake. The party are fighters of the first level and
+ * the foes of the kind given, or each of the kind given for its letter.
  */
-export function littleFloor(rows: readonly string[], foe = 'goblin-warrior'): LittleFloor {
+export function littleFloor(
+  rows: readonly string[],
+  foe: string | Readonly<Record<string, string>> = 'goblin-warrior'
+): LittleFloor {
   const table = new GameTable();
   table.width = rows[0].length;
   table.height = rows.length;
@@ -171,7 +213,7 @@ export function littleFloor(rows: readonly string[], foe = 'goblin-warrior'): Li
       } else if (/[a-z]/i.test(letter)) {
         const isFoe = letter === letter.toUpperCase();
         const key: RulesKey = isFoe
-          ? { edition: '5.2.1', monster: foe }
+          ? { edition: '5.2.1', monster: typeof foe === 'string' ? foe : (foe[letter] ?? 'goblin-warrior') }
           : { edition: '5.2.1', role: 'fighter', level: 1 };
         const t = TestBed.inject(TRANSLATE_FN);
         const shelf = shelfOf('5.2.1');
@@ -196,6 +238,7 @@ export function littleFloor(rows: readonly string[], foe = 'goblin-warrior'): Li
   run.things = things.length > 0 ? JSON.stringify(things) : '';
   run.snares = kegs.length > 0 ? JSON.stringify(kegs) : '';
   run.initialize();
+  spendAllInspiration(run);
   TableSelecter.instance.viewTableIdentifier = table.identifier;
   return {
     run,
@@ -209,32 +252,107 @@ export function littleFloor(rows: readonly string[], foe = 'goblin-warrior'): Li
 /**
  * Sets a floor out as {@link littleFloor} does, with a fight begun on it against the first of its bands
  * and the turn of one of them come. The seat under test runs the adventure, so it must have its cursor
- * made and lead the game; every die comes up the same, and nothing waits to be seen.
+ * made and lead the game; every die comes up the same, and nothing waits to be seen. With the kinds of the foes given by
+ * their letters, they are all of one band, and a hand plays the turn come.
  */
 export async function floorInFight(
   rows: readonly string[],
   goes = 'a',
-  { role = 'fighter' }: { role?: AdventurerRole } = {}
+  {
+    role = 'fighter',
+    level = 1,
+    seed,
+    foes,
+  }: { role?: AdventurerRole; level?: number; seed?: string; foes?: Readonly<Record<string, string>> } = {}
 ): Promise<LittleFloor> {
   markProtocols(PeerCursor.myCursor);
   const fights = TestBed.inject(AdventureFightService);
   fights.draw = () => 0.3;
-  const floor = littleFloor(rows);
-  floor.piece('a').rulesKey = writeRulesKey({ edition: '5.2.1', role, level: 1 });
+  const floor = littleFloor(rows, foes);
+  if (foes) floor.piece(goes).autoPlay = '0';
+  floor.piece('a').rulesKey = writeRulesKey({ edition: '5.2.1', role, level, ...(seed === undefined ? {} : { seed }) });
   floor.run.options = changeRunOptions('', { pace: 'instant' });
   TestBed.inject(AdventureSeatService).claim(floor.run);
   TestBed.tick();
   await TestBed.inject(AdventureBoardService).prepare(floor.run);
+  const [band, ...others] = readRunBands(floor.run.bands);
+  if (foes) {
+    const pieces = [band, ...others].flatMap((one) => one.pieces);
+    floor.run.bands = JSON.stringify([{ ...band, pieces }]);
+  }
+  await fightOn(floor, [band.id], goes);
+  return floor;
+}
+
+/**
+ * Begins a fight against some bands of a floor whose rules have been read, with the turn of one of its pieces come. None
+ * of the party has any inspiration left, for nobody to be asked about the dice they roll.
+ */
+export async function fightOn({ run, piece }: LittleFloor, bands: readonly string[], goes: string): Promise<void> {
+  spendAllInspiration(run);
   const summary = DataSummarySetting.instance;
   summary.sortTag = TestBed.inject(TRANSLATE_FN)('feature.dungeonRun.sheet.order');
   summary.sortOrder = SortOrder.DESC;
-  fights.begin(floor.run, [readRunBands(floor.run.bands)[0].id]);
+  const fights = TestBed.inject(AdventureFightService);
+  fights.begin(run, bands);
   for (const one of ObjectStore.instance.getObjects(GameCharacter)) rulesFieldOf(one, 'order')!.value = 5;
-  rulesFieldOf(floor.piece(goes), 'order')!.value = 20;
+  rulesFieldOf(piece(goes), 'order')!.value = 20;
   fights.startRounds();
-  await TestBed.inject(AdventureTurnService).play(floor.run);
+  await TestBed.inject(AdventureTurnService).play(run);
   await new Promise<void>((done) => queueMicrotask(done));
-  return floor;
+}
+
+/** Has one of the party use up the inspiration it sets out with, for nobody to be asked about its rolls. */
+export function spendInspiration({ run, piece }: LittleFloor, letter = 'a'): void {
+  writeInspiration(run, piece(letter).sceneKey, { [inspirationOf(run)]: 1 });
+}
+
+/** Has all of a party use up the inspiration they set out with (see {@link spendInspiration}). */
+export function spendAllInspiration(run: DungeonRun): void {
+  readMarks(run.heroes).forEach((mark) => writeInspiration(run, mark, { [inspirationOf(run)]: 1 }));
+}
+
+/** Gives one of the party back the inspiration it sets out with, for it to be asked about its rolls again. */
+export function regainInspiration({ run, piece }: LittleFloor, letter = 'a'): void {
+  writeInspiration(run, piece(letter).sceneKey, {});
+}
+
+/** Has one of a party add what it may once a turn each time in a fight without being asked, by the name of that. */
+export function sayAlways({ run, piece }: LittleFloor, name: string, letter = 'a'): void {
+  const { sceneKey } = piece(letter);
+  const kept = readFightersKept(run.fighters);
+  const words = { ...kept[sceneKey]?.words, [name]: 'always' as const };
+  run.fighters = JSON.stringify({ ...kept, [sceneKey]: { ...kept[sceneKey], words } });
+}
+
+function inspirationOf({ edition }: DungeonRun): string {
+  return INSPIRATION[asRulesEdition(edition)];
+}
+
+function writeInspiration(run: DungeonRun, mark: string, spent: Readonly<Record<string, number>>): void {
+  const kept = readFightersKept(run.fighters);
+  const { [inspirationOf(run)]: _, ...used } = kept[mark]?.used ?? {};
+  run.fighters = JSON.stringify({ ...kept, [mark]: { ...kept[mark], used: { ...used, ...spent } } });
+}
+
+/**
+ * Has one of the pieces on a floor held in the webs of another as the last thing done in its fight, and answers what
+ * those go by as something to strike at.
+ */
+export function webUp({ run, piece }: LittleFloor, letter: string, by: string): string {
+  const [who, from] = [letter, by].map((one) => piece(one).sceneKey);
+  const web: EffectOn = {
+    name: 'Web',
+    from,
+    condition: 'restrained',
+    until: 'cured',
+    thing: { ac: 10, hp: 5, vulnerable: ['fire'], immune: ['poison', 'psychic'] },
+  };
+  const kept = readFightersKept(run.fighters);
+  run.fighters = JSON.stringify({ ...kept, [who]: { ...kept[who], effects: [web] } });
+  const fight = readRunFight(run.fight)!;
+  run.fight = JSON.stringify({ ...fight, nth: fight.nth + 1 });
+  return tieIdOf(who, web);
 }
 
 /** A character with a sheet that has never heard of these rules, at home on the table of the room. */

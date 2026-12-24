@@ -12,6 +12,8 @@ import {
   menuMarkOf,
   MenuSurface,
   panelCommandOf,
+  toolbarLineupOf,
+  toolbarOfSurface,
 } from '@axe/domain/ui/menu-command';
 import { ROOM_PANELS } from '@axe/domain/ui/room-panel';
 import { seatOf } from '@axe/testing/menu-seat';
@@ -212,6 +214,22 @@ describe('the table of what a menu can do', () => {
       for (const surface of MENU_SURFACES as readonly MenuSurface[]) {
         expect(menuCommandsFor(surface, seatOf(PeerRole.GameMaster)).length).toBeGreaterThan(0);
       }
+    });
+  });
+
+  describe('the lineups of a toolbar', () => {
+    it('draws its own lineup turned to the whole of it, and the scene’s lineup turned to a scene', () => {
+      expect(toolbarLineupOf('gmToolbar', 'all')).toBe('gmToolbar');
+      expect(toolbarLineupOf('gmToolbar', 'battle')).toBe('gmBattle');
+      expect(toolbarLineupOf('plToolbar', 'stage')).toBe('plStage');
+    });
+
+    it('finds the toolbar a lineup belongs to, and none for the drawer and the chat tools', () => {
+      expect(toolbarOfSurface('gmToolbar')).toBe('gmToolbar');
+      expect(toolbarOfSurface('gmPrepare')).toBe('gmToolbar');
+      expect(toolbarOfSurface('plPlay')).toBe('plToolbar');
+      expect(toolbarOfSurface('fab')).toBeNull();
+      expect(toolbarOfSurface('chatTools')).toBeNull();
     });
   });
 });

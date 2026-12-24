@@ -26,17 +26,25 @@ export class SurfaceSpotlightEventHandlerService {
         if (surface === 'gmToolbar') {
           if (!this.widgets.gmToolbar()) this.widgets.toggleGmToolbar();
           this.unfold('gm');
-          this.scenes.choose('all');
+          this.showWhole();
         } else if (surface === 'plToolbar') {
           if (!this.widgets.plToolbar()) this.widgets.togglePlToolbar();
           this.unfold('pl');
-          this.scenes.choose('all');
+          this.showWhole();
         } else if (surface === 'dock') {
           if (!this.widgets.placeDock()) this.widgets.togglePlaceDock();
           this.unfold('dock');
         }
       });
     });
+  }
+
+  /**
+   * Turns the toolbar to the whole of itself, unless it shows that already: one with its tabs put
+   * away keeps the scene it stood on for when they come back.
+   */
+  private showWhole(): void {
+    if (this.scenes.scene() !== 'all') this.scenes.choose('all');
   }
 
   private unfold(toolbar: FoldableToolbar): void {

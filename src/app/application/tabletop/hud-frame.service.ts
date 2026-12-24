@@ -1,4 +1,4 @@
-import { DOCUMENT, effect, EffectRef, inject, Injectable, Injector, untracked } from '@angular/core';
+import { DestroyRef, DOCUMENT, effect, EffectRef, inject, Injectable, Injector, untracked } from '@angular/core';
 import { StandingGroundService } from '@axe/application/tabletop/standing-ground.service';
 import { Table3dService } from '@axe/application/tabletop/table-3d.service';
 import { TableCameraService } from '@axe/application/tabletop/table-camera.service';
@@ -200,6 +200,10 @@ export class HudFrameService {
   private frame: number | null = null;
   private kept: KeptBoxes | null = null;
 
+  constructor() {
+    inject(DestroyRef).onDestroy(() => this.stopFollowing());
+  }
+
   /**
    * Puts an element against a piece from now on. Hands back the way to stop. An element not put
    * anywhere yet is hidden until it is, rather than shown for a frame where it was laid out.
@@ -250,8 +254,7 @@ export class HudFrameService {
 
   /** Puts every element where it goes now, rather than in the next frame. */
   writeNow(): void {
-    if (this.frame !== null) cancelAnimationFrame(this.frame);
-    this.frame = null;
+    this.dropFrame();
     this.write();
   }
 
@@ -275,6 +278,7 @@ export class HudFrameService {
 
   /** Stops writing once nothing is put against a piece, and forgets what was left out of the page. */
   private stopFollowing(): void {
+    this.dropFrame();
     this.following?.destroy();
     this.following = null;
     this.watching?.disconnect();
@@ -310,6 +314,12 @@ export class HudFrameService {
       }
     }
     if (noted) this.writeSoon();
+  }
+
+  /** Gives up the frame the next writing waits for. */
+  private dropFrame(): void {
+    if (this.frame !== null) cancelAnimationFrame(this.frame);
+    this.frame = null;
   }
 
   private writeSoon(): void {

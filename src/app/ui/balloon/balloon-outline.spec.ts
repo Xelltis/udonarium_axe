@@ -1,4 +1,4 @@
-import { BALLOON_SHAPES } from '@axe/domain/chat/balloon-shape';
+import { BALLOON_SHAPES, type BalloonShape } from '@axe/domain/chat/balloon-shape';
 import { balloonOutline } from '@axe/ui/balloon/balloon-outline';
 import type { BalloonBox, BalloonOutline } from '@axe/ui/balloon/balloon-types';
 
@@ -51,5 +51,46 @@ describe('the outline of a balloon', () => {
       pointsOf(balloonOutline('ask', { ...BOX, tailAt }, 7)).reduce((low, point) => (point.y > low.y ? point : low));
     expect(lowestOf(-50).x).toBeLessThan(lowestOf(50).x - 50);
     expect(Math.abs(lowestOf(900).x)).toBeLessThan(BOX.width);
+  });
+
+  it('fills the body of every shape with a ground given it, every part of it, and leaves its edge and what it is decked with', () => {
+    const ground = '#e93d82';
+    const GROUNDED: Record<BalloonShape, number> = {
+      normal: 3,
+      shout: 1,
+      scream: 1,
+      flash: 1,
+      ask: 3,
+      falter: 3,
+      whisper: 1,
+      thought: 3,
+      melody: 3,
+      love: 1,
+      dread: 1,
+      device: 3,
+    };
+    for (const shape of BALLOON_SHAPES) {
+      const own = balloonOutline(shape, BOX, 7).strokes;
+      const grounded = balloonOutline(shape, BOX, 7, ground).strokes;
+
+      const lines = (strokes: typeof own) => strokes.map(({ d, stroke, width, dash }) => ({ d, stroke, width, dash }));
+      expect(lines(grounded), shape).toEqual(lines(own));
+      const filled = grounded.filter((stroke, i) => stroke.fill !== own[i].fill);
+      expect(filled.length, shape).toBe(GROUNDED[shape]);
+      expect(
+        filled.every((stroke) => stroke.fill.startsWith(ground)),
+        shape
+      ).toBe(true);
+    }
+  });
+
+  it('keeps what a shape is decked with in its own colours on a ground, and a see-through body see-through', () => {
+    const fillsOf = (shape: BalloonShape) => balloonOutline(shape, BOX, 7, '#30a46c').strokes.map((one) => one.fill);
+
+    expect(fillsOf('scream')[0]).toBe('#d4192b');
+    expect(fillsOf('love')).toContain('#e8558c');
+    expect(fillsOf('flash')).toContain('#15151b');
+    expect(fillsOf('melody')).toContain('#b8730a');
+    expect(fillsOf('whisper')).toContain('#30a46cf0');
   });
 });

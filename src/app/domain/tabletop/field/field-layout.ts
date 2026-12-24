@@ -94,7 +94,7 @@ export function propAt(layout: FieldLayout, x: number, y: number): FieldGroundMa
 }
 
 /** The four ways the ground can be tilted so that the low band gathers along one side. */
-const RAMPS: readonly ((x: number, y: number, w: number, h: number) => number)[] = [
+export const RAMPS: readonly ((x: number, y: number, w: number, h: number) => number)[] = [
   (x, _y, w) => x / (w - 1),
   (x, _y, w) => 1 - x / (w - 1),
   (_x, y, _w, h) => y / (h - 1),
@@ -475,7 +475,7 @@ export function generateField(
  * each band starts is read off the board rather than set against the raw height, so a preset
  * gets as much water or wood as it asked for whatever this board's noise happened to do.
  */
-function raiseGround(
+export function raiseGround(
   atmosphere: FieldAtmosphere,
   ground: Uint8Array,
   width: number,
@@ -500,7 +500,7 @@ function raiseGround(
 }
 
 /** How high open country stands at a point, in cells across and down, before it is cut into bands. */
-function raisedAt(
+export function raisedAt(
   atmosphere: FieldAtmosphere,
   x: number,
   y: number,
@@ -521,7 +521,7 @@ function raisedAt(
 }
 
 /** How far over the surface of the water beside it the land of a field with water starts, in cells. */
-const SHORE_RISE_CELLS = 0.1;
+export const SHORE_RISE_CELLS = 0.1;
 
 /**
  * The ground of open country raised along the height its bands were cut from, at every sample of the

@@ -21,4 +21,6 @@ export class DeedTileComponent {
   readonly name = input.required<string>();
   /** Whether it has been taken up, and stands out from the rest. */
   readonly isUp = input(false);
+  /** Whether what it is struck with is out of hand, which its name is struck through for. */
+  readonly isStruck = input(false);
 }

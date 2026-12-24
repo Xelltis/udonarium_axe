@@ -14,6 +14,7 @@ import {
 import { FormsModule } from '@angular/forms';
 import { DomSanitizer, SafeHtml } from '@angular/platform-browser';
 import { TRANSLATE_FN } from '@axe/application/i18n/translate.token';
+import { RolePermissionService } from '@axe/application/permission/role-permission.service';
 import { TabletopService } from '@axe/application/tabletop/tabletop.service';
 import { WhiteBoardService } from '@axe/application/tabletop/white-board.service';
 import { closeWhenOffTheTable } from '@axe/application/ui/close-when-off-the-table';
@@ -154,6 +155,7 @@ export class WhiteBoardEditorComponent {
   private readonly injector = inject(Injector);
   private readonly tabletopService = inject(TabletopService);
   private readonly boards = inject(WhiteBoardService);
+  private readonly permission = inject(RolePermissionService);
   private readonly panelService = inject(PanelService);
   protected readonly t = inject(TRANSLATE_FN);
   protected readonly isCompact = inject(ViewportService).isCompact;
@@ -319,6 +321,7 @@ export class WhiteBoardEditorComponent {
     retitle: (name) => (this.panelService.title = name),
     changed: () => this.settingChanged(),
     resized: () => this.resized(),
+    setsTables: () => this.permission.canEditBoard(),
   });
 
   /** The sheets of the board, as the layer drawer lists them and works on them. */

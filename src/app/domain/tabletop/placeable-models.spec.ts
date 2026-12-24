@@ -2,6 +2,8 @@ import { existsSync } from 'node:fs';
 import { join } from 'node:path';
 
 import { bundledMapModels } from '@axe/core/storage/bundled-models';
+import { BATTLEFIELD_MODEL_FILES } from '@axe/domain/tabletop/battlefield/battlefield-model-files';
+import { BATTLEFIELD_MODEL_SIZES } from '@axe/domain/tabletop/battlefield/battlefield-models';
 import { bundledModelUrl } from '@axe/domain/tabletop/bundled-model-url';
 import {
   isBundledModelName,
@@ -60,5 +62,20 @@ describe('placeable-models', () => {
     expect(placeableModelOf('town_brick')).toBeNull();
     expect(isBundledModelName('door_wood')).toBe(true);
     expect(isBundledModelName('a1b2c3')).toBe(false);
+  });
+
+  it('offers all a battlefield is stood with at the size it is made, but for the groves of four cells', () => {
+    const shelf = PLACEABLE_MODELS.filter((model) => model.group === 'battlefield');
+
+    expect(shelf.map((model) => model.id).sort()).toEqual(
+      BATTLEFIELD_MODEL_FILES.filter((id) => !id.startsWith('grove_quad')).sort()
+    );
+    for (const { id, made, size, blocksMove } of shelf) {
+      const kind = id.replace(/(Spring|Autumn|Winter)$/, '') as keyof typeof BATTLEFIELD_MODEL_SIZES;
+      const { wide, deep, tall, fit } = BATTLEFIELD_MODEL_SIZES[kind];
+      expect(made, id).toEqual({ wide, deep, tall });
+      expect(size, id).toBe(Math.max(wide, deep));
+      expect(blocksMove, id).toBe(fit === 'stretch');
+    }
   });
 });

@@ -1,3 +1,4 @@
+import { hangCollider } from '@axe/infrastructure/three-kit/vrm-collider';
 import { readiedVrm } from '@axe/infrastructure/three-kit/vrm-reading';
 import {
   VRMAimConstraint,
@@ -37,7 +38,7 @@ function readVrm(metaVersion: '0' | '1' = '1') {
   scene.add(face);
 
   const collider = new VRMSpringBoneCollider(new VRMSpringBoneColliderShapeSphere({ radius: 0.2 }));
-  hips.add(collider);
+  hangCollider(hips, collider);
   const manager = new VRMSpringBoneManager();
   const group = { colliders: [collider] };
   manager.addJoint(new VRMSpringBoneJoint(tail, tip, { gravityPower: 1, stiffness: 0.1 }, [group]));

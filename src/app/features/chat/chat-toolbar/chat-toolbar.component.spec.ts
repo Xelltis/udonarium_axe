@@ -73,4 +73,35 @@ describe('ChatToolbarComponent', () => {
       box.remove();
     }
   });
+
+  it('writes the bubble picked at the start of the line in place of any written in it, and takes them all off, keeping the same words picked', () => {
+    const box = document.createElement('textarea');
+    document.body.append(box);
+    try {
+      box.value = 'こん[吹き出し:赤]にちは';
+      box.setSelectionRange(1, 2);
+      const fixture = TestBed.createComponent(ChatToolbarComponent);
+      fixture.componentRef.setInput('field', new TextareaChatField(box));
+      let edited = 0;
+      fixture.componentInstance.edited.subscribe(() => edited++);
+      fixture.detectChanges();
+      const root = fixture.nativeElement as HTMLElement;
+      const press = (testId: string) => {
+        root.querySelector<HTMLButtonElement>('[data-testid="chat-toolbar-style"]')!.click();
+        fixture.detectChanges();
+        root.querySelector<HTMLButtonElement>(`[data-testid="${testId}"]`)!.click();
+        fixture.detectChanges();
+      };
+
+      const picked = () => box.value.slice(box.selectionStart, box.selectionEnd);
+
+      press('chat-toolbar-bubble-pink');
+      expect([box.value, picked(), edited]).toEqual(['[吹き出し:桃]こんにちは', 'ん', 1]);
+
+      press('chat-toolbar-bubble-clear');
+      expect([box.value, picked(), edited]).toEqual(['こんにちは', 'ん', 2]);
+    } finally {
+      box.remove();
+    }
+  });
 });

@@ -12,6 +12,7 @@ import { PresetSound, SoundEffect } from '@axe/domain/media/sound-effect';
 import { Party } from '@axe/domain/party/party';
 import { PeerCursor } from '@axe/domain/peer/peer-cursor';
 import { PeerRole } from '@axe/domain/peer/peer-role';
+import type { FirstPersonMove } from '@axe/domain/tabletop/first-person/first-person-lattice';
 import { CellBits } from '@axe/domain/tabletop/fog/cell-bits';
 import { cellCenterOf, cellGridOf, cellIndexOf } from '@axe/domain/tabletop/fog/cell-grid';
 import { FogMemory } from '@axe/domain/tabletop/fog/fog-memory';
@@ -24,6 +25,7 @@ import { pieceCellOf } from '@axe/domain/tabletop/move/piece-on-grid';
 import { TableSelecter } from '@axe/domain/tabletop/table-selecter';
 import { DoorStyle, Terrain } from '@axe/domain/tabletop/terrain';
 import { LightPreset } from '@axe/domain/tabletop/vision-types';
+import { inNoTime } from '@axe/testing/in-no-time';
 import { TEST_PROVIDERS } from '@axe/testing/test-providers';
 import { onTestFinished, vi } from 'vitest';
 
@@ -56,6 +58,11 @@ describe('FirstPersonService', () => {
 
   function service(): FirstPersonService {
     return TestBed.inject(FirstPersonService);
+  }
+
+  /** Walks the piece looked out of a step, the rests on its way let by at once. */
+  function goes(move: FirstPersonMove): Promise<boolean> {
+    return inNoTime(() => service().walk(move));
   }
 
   function touch(...identifiers: string[]): void {
@@ -487,7 +494,7 @@ describe('FirstPersonService', () => {
       const piece = pieceAt(5, 5, 90);
       service().enterSeat(piece.identifier);
 
-      expect(await service().walk('forward')).toBe(true);
+      expect(await goes('forward')).toBe(true);
 
       expect(piece.location.x).toBe(6 * GRID);
       expect(piece.location.y).toBe(5 * GRID);
@@ -500,7 +507,7 @@ describe('FirstPersonService', () => {
       head.rideSeat = 'part';
       service().enterSeat(piece.identifier);
 
-      await service().walk('forward');
+      await goes('forward');
 
       expect(head.location).toMatchObject({ x: piece.location.x, y: piece.location.y });
       expect(service().mayWalk(head)).toBe(false);
@@ -511,7 +518,7 @@ describe('FirstPersonService', () => {
       service().enterSeat(piece.identifier);
       expect(service().pose()).toEqual({ x: 260, y: 275, z: 40, yaw: 90 });
 
-      await service().walk('forward');
+      await goes('forward');
       touch(piece.identifier);
       expect(service().pose()).toEqual({ x: 310, y: 275, z: 40, yaw: 90 });
 
@@ -535,18 +542,18 @@ describe('FirstPersonService', () => {
       const piece = pieceAt(5, 5, 90);
       service().enterSeat(piece.identifier);
 
-      expect(await service().walk('forward')).toBe(true);
+      expect(await goes('forward')).toBe(true);
       const middles = [5, 6].map((col) => ({ x: (col + 0.5) * GRID, y: 5.5 * GRID }));
       expect(walk.mock.calls).toEqual([[piece, middles]]);
       expect(piece.location.x).toBe(5 * GRID);
       expect(sounds).toHaveBeenLastCalledWith(PresetSound.piecePut);
 
       walk.mockReturnValue(Promise.resolve(false));
-      expect(await service().walk('forward')).toBe(false);
+      expect(await goes('forward')).toBe(false);
       expect(sounds).toHaveBeenLastCalledWith(PresetSound.blockPut);
 
       walk.mockReturnValue(null);
-      expect(await service().walk('forward')).toBe(true);
+      expect(await goes('forward')).toBe(true);
       expect(piece.location.x).toBe(6 * GRID);
     });
 
@@ -555,7 +562,7 @@ describe('FirstPersonService', () => {
       const piece = pieceAt(5, 5, 90);
       service().enterSeat(piece.identifier);
 
-      expect(await service().walk('forward')).toBe(false);
+      expect(await goes('forward')).toBe(false);
 
       expect(piece.location.x).toBe(5 * GRID);
     });
@@ -567,7 +574,7 @@ describe('FirstPersonService', () => {
       service().enterSeat(piece.identifier);
 
       expect(service().canWalk()).toBe(false);
-      expect(await service().walk('forward')).toBe(false);
+      expect(await goes('forward')).toBe(false);
       expect(piece.location.x).toBe(5 * GRID);
     });
 
@@ -584,11 +591,13 @@ describe('FirstPersonService', () => {
       const piece = pieceAt(3, 5, 90);
       service().enterSeat(piece.identifier);
 
-      const first = service().walk('forward');
-      void service().walk('forward');
-      await first;
+      await inNoTime(() => {
+        const first = service().walk('forward');
+        void service().walk('forward');
+        return first;
+      });
 
-      await vi.waitFor(() => expect(piece.location.x).toBe(5 * GRID));
+      expect(piece.location.x).toBe(5 * GRID);
     });
 
     it('opens the door ahead, and walks through it once it is open', async () => {
@@ -597,10 +606,10 @@ describe('FirstPersonService', () => {
       const piece = pieceAt(5, 5, 90);
       service().enterSeat(piece.identifier);
 
-      expect(await service().walk('forward')).toBe(false);
+      expect(await goes('forward')).toBe(false);
       expect(service().toggleDoorAhead()).toBeNull();
       expect(door.isDoorOpen).toBe(true);
-      expect(await service().walk('forward')).toBe(true);
+      expect(await goes('forward')).toBe(true);
     });
 
     it('leaves a locked door ahead shut, the master’s hand too, says it is locked, and reaches past it to none', () => {
@@ -669,11 +678,11 @@ describe('FirstPersonService', () => {
       service().enterSeat(piece.identifier);
       const start = pieceCellOf(grid, piece, GRID);
 
-      expect(await service().walk('forward')).toBe(true);
+      expect(await goes('forward')).toBe(true);
       const ahead = pieceCellOf(grid, piece, GRID);
       expect(ahead).toBe(moveNeighbourToward(grid, start, 1));
 
-      expect(await service().walk('backLeft')).toBe(true);
+      expect(await goes('backLeft')).toBe(true);
       expect(pieceCellOf(grid, piece, GRID)).toBe(moveNeighbourToward(grid, ahead, 5));
     });
   });
@@ -687,12 +696,12 @@ describe('FirstPersonService', () => {
       const piece = pieceAt(5, 5, 90);
       service().enterSeat(piece.identifier);
 
-      expect(await service().walk('forward')).toBe(true);
+      expect(await goes('forward')).toBe(true);
       expect(piece.location.x).toBeCloseTo(6 * GRID);
 
       piece.rotate = 45;
       touch(piece.identifier);
-      expect(await service().walk('forward')).toBe(true);
+      expect(await goes('forward')).toBe(true);
       expect(piece.location.x).toBeCloseTo(6 * GRID + GRID * Math.SQRT1_2);
       expect(piece.location.y).toBeCloseTo(5 * GRID - GRID * Math.SQRT1_2);
     });
@@ -702,7 +711,7 @@ describe('FirstPersonService', () => {
       const piece = pieceAt(5, 5, 90);
       service().enterSeat(piece.identifier);
 
-      expect(await service().walk('forward')).toBe(false);
+      expect(await goes('forward')).toBe(false);
       expect(piece.location.x).toBe(5 * GRID);
     });
 
@@ -714,10 +723,10 @@ describe('FirstPersonService', () => {
       service().enterSeat(piece.identifier);
       const visible = vi.spyOn(TestBed.inject(VisionService), 'isTokenVisible').mockReturnValue(true);
 
-      expect(await service().walk('forward')).toBe(false);
+      expect(await goes('forward')).toBe(false);
 
       visible.mockImplementation((token) => token !== ahead);
-      expect(await service().walk('forward')).toBe(true);
+      expect(await goes('forward')).toBe(true);
     });
   });
 
@@ -748,7 +757,7 @@ describe('FirstPersonService', () => {
       const piece = sharedView('');
 
       expect(service().canWalk()).toBe(false);
-      expect(await service().walk('forward')).toBe(false);
+      expect(await goes('forward')).toBe(false);
       expect(piece.location.x).toBe(5 * GRID);
 
       becomeGameMaster();
@@ -802,7 +811,7 @@ describe('FirstPersonService', () => {
 
       recording.set(7);
       expect(service().canWalk()).toBe(false);
-      expect(await service().walk('forward')).toBe(false);
+      expect(await goes('forward')).toBe(false);
       expect(piece.location.x).toBe(5 * GRID);
 
       recording.set(null);
@@ -868,12 +877,12 @@ describe('FirstPersonService', () => {
       const piece = pieceAt(5, 5, 90);
       service().enterSeat(piece.identifier);
 
-      expect(await service().walk('forward')).toBe(false);
+      expect(await goes('forward')).toBe(false);
       expect(played).toEqual(['bump']);
 
       piece.rotate = 270;
       touch(piece.identifier);
-      expect(await service().walk('forward')).toBe(true);
+      expect(await goes('forward')).toBe(true);
       expect(played).toEqual(['bump', 'step']);
     });
   });

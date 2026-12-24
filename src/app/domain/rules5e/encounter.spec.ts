@@ -17,6 +17,8 @@ import {
   SpellsAction,
 } from '@axe/domain/rules5e/rules-data';
 import { usesOf } from '@axe/domain/rules5e/uses';
+import { heldAs } from '@axe/domain/rules5e/weapons';
+import { exhaustionOf } from '@axe/domain/rules5e/weariness';
 import { battleOf, fighterIn, rolls, rulesNames, rulesShelf, seededDraw } from '@axe/testing/rules5e-fights';
 
 describe('what a fight may be worth', () => {
@@ -70,7 +72,7 @@ describe('what a fight may be worth', () => {
   });
 });
 
-describe.each(RULES_EDITIONS)('the four adventurers, %s', (edition) => {
+describe.each(RULES_EDITIONS)('the adventurers, %s', (edition) => {
   it.each(ADVENTURER_ROLES)('%s has what it fights with written and named', (role) => {
     const names = rulesNames();
     const { spellOf } = rulesShelf(edition);
@@ -78,12 +80,12 @@ describe.each(RULES_EDITIONS)('the four adventurers, %s', (edition) => {
       const made = adventurerOf(role, level, edition);
       expect(names.monsters[made.id]).toBeTruthy();
       for (const action of [...(made.actions ?? []), ...(made.bonus ?? [])]) {
-        if (action.kind !== 'spells') expect(names.actions[action.name], action.name).toBeTruthy();
+        if (action.kind !== 'spells') expect(names.actions[heldAs(action.name)], action.name).toBeTruthy();
         if (action.kind === 'spells')
           for (const { spell } of action.spells) expect(spellOf(spell), spell).toBeDefined();
         if (action.kind === 'multi') {
           for (const name of action.steps.flatMap((one) => one.of)) {
-            expect(made.actions?.some((one) => one.name === name)).toBe(true);
+            expect([...(made.actions ?? []), ...(made.bonus ?? [])].some((one) => one.name === name)).toBe(true);
           }
         }
       }
@@ -108,12 +110,28 @@ describe.each(RULES_EDITIONS)('the four adventurers, %s', (edition) => {
             [11, 43],
             [10, 43],
             [8, 32],
+            [14, 55],
+            [9, 33],
+            [10, 43],
+            [10, 38],
+            [12, 44],
+            [12, 44],
+            [8, 37],
+            [10, 38],
           ]
         : [
             [12, 44],
             [11, 43],
             [10, 38],
             [7, 27],
+            [14, 55],
+            [10, 38],
+            [10, 43],
+            [10, 38],
+            [11, 39],
+            [11, 44],
+            [9, 42],
+            [10, 38],
           ]
     );
     const slots = (level: number): unknown => {
@@ -132,8 +150,9 @@ describe.each(RULES_EDITIONS)('the four adventurers, %s', (edition) => {
 
 describe('growing and resting', () => {
   it('reaches a level at the experience the book gives it', () => {
-    expect([0, 299, 300, 899, 900, 2700, 6500, 99999].map(levelOf)).toEqual([1, 1, 2, 2, 3, 4, 5, 5]);
-    expect([1, 4, 5].map(nextLevelXp)).toEqual([300, 6500, null]);
+    const xp = [0, 299, 300, 899, 900, 2700, 6500, 99999, 100000, 354999, 355000, 9999999];
+    expect(xp.map(levelOf)).toEqual([1, 1, 2, 2, 3, 4, 5, 11, 12, 19, 20, 20]);
+    expect([1, 4, 5, 19, 20].map(nextLevelXp)).toEqual([300, 6500, 14000, 355000, null]);
   });
 
   it('spends hit dice at a short rest only for what is missing, and nothing on one who lies fallen', () => {
@@ -148,7 +167,7 @@ describe('growing and resting', () => {
     expect([hitDiceLeft(a), a.hp]).toEqual([2, a.maxHp]);
     a.hp = 0;
     a.used['Second Wind'] = 2;
-    expect(restShort(a, rolls())).toBeNull();
+    expect(restShort(a, rolls())).toEqual([]);
     expect([a.hp, hitDiceLeft(a), a.used['Second Wind']]).toEqual([0, 2, 2]);
     a.hp = 1;
     restShort(a, rolls());
@@ -161,15 +180,15 @@ describe('growing and resting', () => {
     const battle = battleOf([['a', adventurerOf('fighter', 3, '5.2.1'), 1, 1]]);
     const a = fighterIn(battle, 'a');
     const con = modifierOf(a.creature.scores[2]);
-    expect(restShort(a, rolls())).toBeNull();
+    expect(restShort(a, rolls())).toEqual([]);
     a.hp = a.maxHp - 12;
-    expect(restShort(a, rolls([4, 10], [7, 10]))).toEqual({ sides: 10, faces: [4, 7], plus: 2 * con });
+    expect(restShort(a, rolls([4, 10], [7, 10]))).toEqual([{ sides: 10, faces: [4, 7], plus: 2 * con }]);
     expect(a.hp).toBe(Math.min(a.maxHp, a.maxHp - 1 + 2 * con));
     a.creature = { ...a.creature, scores: [10, 10, 6, 10, 10, 10] };
     a.hp = a.maxHp - 2;
-    expect(restShort(a, rolls([1, 10]))).toEqual({ sides: 10, faces: [1], plus: 0 });
+    expect(restShort(a, rolls([1, 10]))).toEqual([{ sides: 10, faces: [1], plus: 0 }]);
     a.dead = true;
-    expect(restShort(a, rolls())).toBeNull();
+    expect(restShort(a, rolls())).toEqual([]);
   });
 
   it('has a short rest give back one use of what the later rules say so of, and all of it by the earlier ones', () => {
@@ -205,12 +224,20 @@ describe('growing and resting', () => {
   it('gives back at a long rest what was drained, and leaves what a hand made of the rest', () => {
     const battle = battleOf([['a', adventurerOf('fighter', 1, '5.2.1'), 1, 1]]);
     const a = fighterIn(battle, 'a');
-    Object.assign(a, { hp: 4, maxHp: 8, maxHpLost: 7 });
+    Object.assign(a, { hp: 4, maxHp: 8, sapped: [{ name: 'Life Drain', from: 'b', amount: 7, till: 'rest' }] });
     a.effects.push({ name: 'Aid', from: 'b', boon: { hp: 5 } });
-    clearAfterFight(a);
+    clearAfterFight([a]);
     expect([a.hp, a.maxHp]).toEqual([3, 3]);
     restLong(a, '5.2.1');
-    expect([a.hp, a.maxHp, a.maxHpLost]).toEqual([10, 10, undefined]);
+    expect([a.hp, a.maxHp, a.sapped]).toEqual([10, 10, undefined]);
+  });
+
+  it('takes one level of exhaustion off at a long rest, and leaves the rest of them for the next', () => {
+    const battle = battleOf([['a', adventurerOf('fighter', 1, '5.2.1'), 1, 1]]);
+    const a = fighterIn(battle, 'a');
+    for (const name of ['cold', 'thirst']) a.effects.push({ name, from: 'x', condition: 'exhaustion' });
+    const after = (): number => (restLong(a, '5.2.1'), exhaustionOf(a));
+    expect([after(), after(), after()]).toEqual([1, 0, 0]);
   });
 
   it('has everything back after a long rest', () => {

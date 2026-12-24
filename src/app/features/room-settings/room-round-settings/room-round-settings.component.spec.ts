@@ -102,6 +102,18 @@ describe('RoomRoundSettingsComponent', () => {
       expect(Config.instance.factionOrder).toContain(monsters.identifier);
     });
 
+    it('moves a side down the order and writes it down', () => {
+      component.turnOrderMode.value = 'faction';
+
+      component.moveSide(heroes.identifier, 1);
+
+      expect(component.factionOrder().map((entry) => entry.side)).toEqual([
+        monsters.identifier,
+        heroes.identifier,
+        '@none',
+      ]);
+    });
+
     it('will not move the first side any higher', () => {
       component.turnOrderMode.value = 'faction';
       const before = component.factionOrder().map((entry) => entry.side);

@@ -8,7 +8,7 @@ import { TableSelecter } from '@axe/domain/tabletop/table-selecter';
 import { TableSurface } from '@axe/domain/tabletop/tabletop-object';
 import { Terrain } from '@axe/domain/tabletop/terrain';
 import { beamWallFaceGrid } from '@axe/features/tabletop/game-table/beam-top-grid';
-import { WALL_SIDES, WallSurface } from '@axe/features/tabletop/game-table/game-table-walls';
+import { WALL_SIDES, wallShowsGrid, WallSurface } from '@axe/features/tabletop/game-table/game-table-walls';
 import { GridFaceCache } from '@axe/features/tabletop/game-table/grid-face-cache';
 
 /** A wall of the table that is shown and has a picture, with the grid laid over it. */
@@ -65,7 +65,7 @@ export class GameTableGridFaces {
     'east-wall': this.eastWallImage,
   };
 
-  /** How the table's walls stand: how big, which are shown, and whether the grid is laid over them. */
+  /** How the table's walls stand: how big, and which are shown. */
   readonly wallState = computed(() => {
     const table = this.watchTable();
     return {
@@ -76,11 +76,13 @@ export class GameTableGridFaces {
       showEast: table.showEastWall,
       showSouth: table.showSouthWall,
       showWest: table.showWestWall,
-      gridShow: table.gridShow,
     };
   });
 
-  /** The walls that are shown and have a picture, each with the grid laid over it where the grid is shown. */
+  /**
+   * The walls that are shown and have a picture, each with the grid laid over it where the table shows
+   * its grid on that wall.
+   */
   readonly activeWalls = computed<readonly ActiveWall[]>(() => {
     const state = this.wallState();
     const table = this.watchTable();
@@ -89,7 +91,7 @@ export class GameTableGridFaces {
       const image = this.wallImages[side.surface]();
       if (!side.shown(table) || !image.url) continue;
       const widthPx = side.along === 'width' ? state.widthPx : state.depthPx;
-      const gridUrl = state.gridShow
+      const gridUrl = wallShowsGrid(table, side.surface)
         ? this.cache.dataUrl(table, widthPx, state.heightPx, 0, 0, side.labelPrefix, side.labelMatrix)
         : '';
       walls.push({ surface: side.surface, image, gridUrl });
@@ -97,7 +99,7 @@ export class GameTableGridFaces {
     return walls;
   });
 
-  /** The grid over the front of each gridded beam hung on a wall, while the table shows its grid. */
+  /** The grid over the front of each gridded beam hung on a wall the table shows its grid on. */
   readonly beamWallGrids = computed<readonly BeamWallGrid[]>(() => {
     const table = this.watchTable();
     if (!table.gridShow) return NO_BEAM_WALL_GRIDS;
@@ -111,7 +113,7 @@ export class GameTableGridFaces {
     for (const terrain of this.from.terrains()) {
       this.from.objectChange.versionOf(terrain.identifier)();
       const face = beamWallFaceGrid(terrain, dims, grid);
-      if (!face) continue;
+      if (!face || !wallShowsGrid(table, face.wall)) continue;
       result.push({
         identifier: terrain.identifier,
         matrix3d: face.matrix3d,

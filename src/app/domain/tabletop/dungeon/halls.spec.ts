@@ -13,10 +13,22 @@ import { archesAcross, buriedRock } from '@axe/domain/tabletop/dungeon/masonry';
 const SEEDS = Array.from({ length: 40 }, (_, index) => index * 37 + 1);
 const ROOM_COUNTS = [3, 5, 8, 14, 20];
 
-/** A floor of halls on the board a dungeon of this many rooms is given. */
-function halls(roomCount: number, seed: number): DungeonLayout {
+/** The floors laid out so far, which the checks look over by turns rather than lay out again each. */
+const floors = new Map<string, DungeonLayout>();
+
+afterAll(() => floors.clear());
+
+/** A floor of halls laid out on the board a dungeon of this many rooms is given. */
+function laidOut(roomCount: number, seed: number): DungeonLayout {
   const board = { width: Math.round(21 + roomCount * 1.4), height: Math.round(15 + roomCount * 1.1) };
   return generateHalls({ ...board, roomCount, seed }, seededRandom(seed));
+}
+
+function halls(roomCount: number, seed: number): DungeonLayout {
+  const key = `${roomCount}/${seed}`;
+  const layout = floors.get(key) ?? laidOut(roomCount, seed);
+  floors.set(key, layout);
+  return layout;
 }
 
 function everyFloor(check: (layout: DungeonLayout, roomCount: number) => void): void {
@@ -46,20 +58,14 @@ describe('generateHalls()', () => {
 
   it('opens rooms straight into one another, digging nothing but rooms and the ways between them', () => {
     everyFloor((layout) => {
-      const dug = new Set(
-        [
-          ...layout.rooms,
-          ...(layout.arches ?? []),
-          ...layout.doors.map((door) => ({ x: door.x, y: door.y, w: 1, h: 1 })),
-        ]
-          .flatMap(cellsOf)
-          .map(([x, y]) => `${x},${y}`)
-      );
-      for (let y = 0; y < layout.height; y++) {
-        for (let x = 0; x < layout.width; x++) {
-          if (cellAt(layout, x, y) !== DungeonCell.Rock) expect(dug).toContain(`${x},${y}`);
-        }
-      }
+      const meant = [
+        ...layout.rooms,
+        ...(layout.arches ?? []),
+        ...layout.doors.map((door) => ({ x: door.x, y: door.y, w: 1, h: 1 })),
+      ];
+      const dug = new Set(meant.flatMap(cellsOf).map(([x, y]) => y * layout.width + x));
+      const more = [...layout.cells.keys()].filter((cell) => layout.cells[cell] !== DungeonCell.Rock && !dug.has(cell));
+      expect(more).toEqual([]);
     });
   });
 
@@ -165,8 +171,8 @@ describe('generateHalls()', () => {
   });
 
   it('digs the same floor again for the same seed, and another for another', () => {
-    expect(halls(12, 4)).toEqual(halls(12, 4));
-    expect(halls(12, 4).cells).not.toEqual(halls(12, 5).cells);
+    expect(laidOut(12, 4)).toEqual(laidOut(12, 4));
+    expect(laidOut(12, 4).cells).not.toEqual(laidOut(12, 5).cells);
   });
 });
 

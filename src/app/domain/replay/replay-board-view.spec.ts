@@ -461,6 +461,21 @@ describe('built from real pieces', () => {
       expect(drawnOn(table, 'concealed')).toEqual([]);
     });
 
+    it('draws a real piece on a bench another table holds where the bench is set on every table', () => {
+      const waits = onTable(GameCharacter.create('guard', 1, 'img-guard'));
+      const another = keep(new GameTable('board-view-every'));
+      ObjectStore.instance.add(another, false);
+      const bench = keep(WhiteBoard.create('bench', 6, 1, 0.2));
+      bench.place = 'bench';
+      another.appendChild(bench);
+      waits.location = { name: 'table', x: 50, y: 50, bench: bench.identifier };
+      const drawn = () => buildReplayBoardScene(snapshotStore(waits), guest)!.pieces.map((one) => one.identifier);
+
+      expect(drawn()).toEqual([]);
+      bench.standsOnEveryTable = true;
+      expect(drawn()).toEqual([waits.identifier]);
+    });
+
     it('leaves a real block of glass off the board a guest sees, and draws it for the game master', () => {
       const wall = hungOnTable(Terrain.create('wall', 1, 1, 1, 'bricks', 'cobbles'));
       const drawnFor = (viewer: ReplayViewer) =>

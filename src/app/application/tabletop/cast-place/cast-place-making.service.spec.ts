@@ -57,6 +57,19 @@ describe('CastPlaceMakingService', () => {
     expect(second.location.y).toBeGreaterThanOrEqual(first.location.y + first.height * table.gridSize);
   });
 
+  it('sets a bench out clear of one another table set on every table', () => {
+    const first = making.makeBench()!;
+    const elsewhere = new GameTable();
+    elsewhere.initialize();
+    first.standsOnEveryTable = true;
+    elsewhere.appendChild(first);
+
+    const second = making.makeBench()!;
+
+    expect(second.parent).toBe(table);
+    expect(second.location.y).toBeGreaterThanOrEqual(first.location.y + first.height * table.gridSize);
+  });
+
   it('sets a stage out from the cell of the point, the whole of it on the floor', () => {
     const stage = making.makeStage({ x: 19.5 * table.gridSize, y: 2.5 * table.gridSize })!;
 

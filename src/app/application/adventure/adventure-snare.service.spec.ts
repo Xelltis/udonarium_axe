@@ -10,6 +10,7 @@ import { TRANSLATE_FN } from '@axe/application/i18n/translate.token';
 import { ObjectStore } from '@axe/core/sync/object-store';
 import { DungeonRun } from '@axe/domain/adventure/dungeon-run';
 import { rulesFieldOf } from '@axe/domain/adventure/rules-fields';
+import { writeRulesKey } from '@axe/domain/adventure/rules-key';
 import { readFightersKept, readRunFight } from '@axe/domain/adventure/run-records';
 import { readRunSnares } from '@axe/domain/adventure/run-snares';
 import { PeerCursor } from '@axe/domain/peer/peer-cursor';
@@ -20,6 +21,7 @@ import { FloorPicture } from '@axe/domain/tabletop/floor-picture';
 import { TerrainViewState } from '@axe/domain/tabletop/terrain';
 import { ADVENTURE_PROVIDERS, type LittleFloor, littleFloor } from '@axe/testing/adventure-room';
 import { rolls } from '@axe/testing/rules5e-fights';
+import { seedKnowing } from '@axe/testing/wall-casters';
 
 describe('AdventureSnareService', () => {
   let service: AdventureSnareService;
@@ -81,6 +83,20 @@ describe('AdventureSnareService', () => {
     expect([before - hpOf('a'), said.length]).toEqual([4, 1]);
   });
 
+  it('has a friend who sees it catch who falls into one by a spell, from a slot of theirs', async () => {
+    floor = littleFloor(['ab.']);
+    const seed = seedKnowing('feather-fall', 'wizard', 3);
+    floor.piece('b').rulesKey = writeRulesKey({ edition: '5.2.1', role: 'wizard', level: 3, seed });
+    floor.run.snares = JSON.stringify([{ id: 't0', kind: 'pit', tier: 0, cells: [0] }]);
+    await TestBed.inject(AdventureBoardService).prepare(floor.run);
+    vi.useFakeTimers();
+    rulesFieldOf(floor.piece('a'), 'hp')!.currentValue = 2;
+    service.look(board());
+    expect([hpOf('a'), said]).toEqual([2, ['aが罠「落とし穴」にかかった\nbの羽の落下 → a']]);
+    const { 'Heroic Inspiration': _, ...used } = readFightersKept(floor.run.fighters)[floor.piece('b').sceneKey].used!;
+    expect(Object.values(used)).toEqual([1]);
+  });
+
   it('has one that goes off again do so only for who comes onto it anew', async () => {
     await laid(['a..'], { kind: 'darts', cells: [0] });
     come([1, 3]);
@@ -106,12 +122,19 @@ describe('AdventureSnareService', () => {
   });
 
   it('has the party know of one in sight of somebody with an eye for it, and marks it on the floor', async () => {
-    await laid(['a..', '...'], { kind: 'statue', cells: [1] });
+    await laid(['a..', '...'], { kind: 'darts', cells: [1] });
     service.look(board());
     expect([kept()[0].known, said, marks()]).toEqual([undefined, [], []]);
+    floor.run.snares = JSON.stringify([{ id: 't0', kind: 'statue', cells: [3], from: 1, tier: 0 }]);
+    service.look(board());
+    expect([kept()[0].known, said.splice(0), marks()]).toEqual([
+      undefined,
+      ['aが罠「火を吐く像」に気づいた（像に刻まれた小さな印）'],
+      [],
+    ]);
     floor.run.snares = JSON.stringify([{ id: 't0', kind: 'roof', cells: [1, 2, 4, 5], tier: 0 }]);
     service.look(board());
-    expect([kept()[0].known, said]).toEqual([true, ['aが罠「崩れる天井」に気づいた']]);
+    expect([kept()[0].known, said]).toEqual([true, ['aが罠「崩れる天井」に気づいた（足もとの線）']]);
     expect(marks()).toEqual([['wire', 1, 0]]);
   });
 
@@ -141,7 +164,8 @@ describe('AdventureSnareService', () => {
     const used = new Set<string>();
     for (const kind of SNARE_KINDS.filter((one) => one !== 'needle'))
       for (const sprung of [0, 1]) {
-        await laid(['a...', '....'], { kind, cells: kind === 'keg' ? [] : [2], from: 2, known: true, sprung });
+        const rolling = kind === 'stone' && sprung ? { at: 1, step: [1, 0], feet: 0, initiative: 9 } : undefined;
+        await laid(['a...', '....'], { kind, cells: kind === 'keg' ? [] : [2], from: 2, known: true, sprung, rolling });
         service.mark(board());
         const pictures = floor.table.children.filter((child): child is FloorPicture => child instanceof FloorPicture);
         for (const { imageIdentifier } of pictures) used.add(imageIdentifier.replace('./assets/', 'src/assets/'));
@@ -159,7 +183,7 @@ describe('AdventureSnareService', () => {
       [2, 20],
       [19, 20],
     ] as const;
-    come(short, short, short, long);
+    come(short, short, long);
     service.look(board());
     expect(holdOn(one('a').fighter)).toBeTruthy();
     await vi.advanceTimersByTimeAsync(STRUGGLE_MS);
@@ -173,7 +197,8 @@ describe('AdventureSnareService', () => {
 
   it('sees to one by whoever stands by it, and to none from farther off, unknown or under a net', async () => {
     await laid(['a..b'], { kind: 'pit', cells: [1], known: true }, { kind: 'pit', cells: [2] });
-    const reaches = (letter: string, nth: number) => service.reaches(board(), board().battle.snares![nth], one(letter));
+    const reaches = (letter: string, nth: number) =>
+      service.waysTo(board(), board().battle.snares![nth], one(letter)).length > 0;
     expect([reaches('a', 0), reaches('b', 0), reaches('b', 1)]).toEqual([true, false, false]);
     service.seeTo(board(), one('b'), 't0');
     expect(said).toEqual([]);
@@ -190,7 +215,7 @@ describe('AdventureSnareService', () => {
     service.look(board());
     expect([hpOf('a'), floor.run.isLost]).toEqual([0, false]);
     const { effects = [], saved, failed } = readFightersKept(floor.run.fighters)[floor.piece('a').sceneKey];
-    expect([effects, saved, failed]).toEqual([[], undefined, undefined]);
+    expect([effects, saved ?? 0, failed ?? 0]).toEqual([[], 0, 0]);
     floor.piece('b').location = { ...floor.piece('b').location, x: 100 };
     come([6, 6]);
     service.look(board());
@@ -248,6 +273,14 @@ describe('AdventureSnareService', () => {
       expect(kept().map(({ sprung }) => sprung)).toEqual([undefined, 1, undefined]);
     });
 
+    it('is lit by nobody without hands', async () => {
+      await about('a.....G*..', '..........');
+      floor.piece('a').rulesKey = writeRulesKey({ edition: '5.2.1', monster: 'wolf' });
+      await TestBed.inject(AdventureBoardService).prepare(floor.run);
+      light('a');
+      expect([said, kept().map(({ sprung }) => sprung)]).toEqual([[], [undefined]]);
+    });
+
     it('ends the adventure where none of the party is left, and no fight follows', async () => {
       await about('a*G');
       rulesFieldOf(floor.piece('a'), 'hp')!.currentValue = 2;
@@ -288,9 +321,47 @@ describe('AdventureSnareService', () => {
     TestBed.inject(AdventureFightService).draw = () => 0.1;
     service.look(board());
     expect(readFightersKept(floor.run.fighters)[floor.piece('G').sceneKey].effects).toMatchObject([
-      { condition: 'restrained' },
       { condition: 'prone' },
+      { condition: 'restrained' },
     ]);
+  });
+
+  it('has filth be waded into once for as long as somebody stands in it, and no fight for that', async () => {
+    await laid(['ab..'], { kind: 'filth', cells: [0], known: true });
+    const wading = floor.piece('a').sceneKey;
+    come([20, 20], [20, 20]);
+    service.look(board());
+    expect([kept()[0].trod, said.length, floor.run.fight]).toEqual([[wading], 1, '']);
+    service.look(board());
+    expect(said).toHaveLength(1);
+    floor.piece('a').location = { ...floor.piece('a').location, x: 100 };
+    service.look(board());
+    expect([kept()[0].trod, said.length]).toEqual([undefined, 1]);
+    floor.piece('a').location = { ...floor.piece('a').location, x: 0 };
+    service.look(board());
+    expect([kept()[0].trod, said.length]).toEqual([[wading], 2]);
+  });
+
+  it('has everybody act by turns while a stone rolls or a face of stone draws one of them', async () => {
+    const wide = ['..........', 'a.........', '..........'];
+    await laid(wide, { kind: 'stone', cells: [10], from: 5 });
+    come([1, 20]);
+    service.look(board());
+    expect(kept()[0].rolling).toBeDefined();
+    expect(readRunFight(floor.run.fight)).toMatchObject({ bands: [] });
+    floor.run.destroy();
+
+    await laid(wide, { kind: 'maw', cells: [9], from: 9, draws: true });
+    floor.run.edition = '5.1';
+    await TestBed.inject(AdventureBoardService).prepare(floor.run);
+    come([20, 20]);
+    service.look(board());
+    expect(floor.run.fight).toBe('');
+    floor.run.fighters = '';
+    come([1, 20]);
+    service.look(board());
+    expect(readFightersKept(floor.run.fighters)[floor.piece('a').sceneKey].effects).toMatchObject([{ pulled: 't0' }]);
+    expect(readRunFight(floor.run.fight)).toMatchObject({ bands: [] });
   });
 
   it('tells of nobody the party does not see, of those a keg would catch', async () => {

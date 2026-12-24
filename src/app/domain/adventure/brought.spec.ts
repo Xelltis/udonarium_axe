@@ -58,6 +58,20 @@ describe('the pieces somebody brings of their own, as they were before', () => {
     expect(standsAs(piece)).toEqual(before);
   });
 
+  it('are no mounts any more that were none, and ride again whom they did', () => {
+    const [horse, rider] = [guest(), guest()];
+    const mount = guest();
+    rider.ridingOn = mount.identifier;
+    rider.rideSeat = 'cargo';
+    const taken = [horse, rider].map((piece) => takeDownPiece(piece, piece.identifier));
+    horse.mountable = '1';
+    rider.ridingOn = horse.identifier;
+    rider.rideSeat = '';
+    [horse, rider].forEach((piece, nth) => giveBackPiece(piece, readBrought(JSON.stringify(taken))[nth]));
+    expect(horse.mountable).toBe('');
+    expect([rider.ridingOn, rider.rideSeat]).toEqual([mount.identifier, 'cargo']);
+  });
+
   it('keep as they are what was taken down as something else than it is, or not at all', () => {
     const piece = guest();
     const now = standsAs(piece);

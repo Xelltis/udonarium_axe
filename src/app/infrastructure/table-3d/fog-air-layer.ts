@@ -1,6 +1,6 @@
 import { retakeCanvasPicture } from '@axe/infrastructure/table-3d/canvas-picture';
 import type { Table3dFogAirSheet } from '@axe/infrastructure/table-3d/table-3d-port';
-import { mrt, output, vec4 } from 'three/tsl';
+import { withoutGlow } from '@axe/infrastructure/table-3d/without-glow';
 import {
   CanvasTexture,
   DoubleSide,
@@ -47,7 +47,10 @@ export class FogAirLayer {
     return this.hung.length;
   }
 
-  /** Hangs these sheets in place of those hung before, each repainted where its painting changed, and drifting where things may move. */
+  /**
+   * Hangs these sheets in place of those hung before, each repainted where its painting changed, and drifting where
+   * things may move.
+   */
   set(sheets: readonly Table3dFogAirSheet[], moving: boolean): void {
     const same =
       sheets.length === this.hung.length &&
@@ -104,7 +107,7 @@ export class FogAirLayer {
       depthWrite: false,
       side: DoubleSide,
     });
-    material.mrtNode = mrt({ glow: vec4(0, 0, 0, output.a) });
+    material.mrtNode = withoutGlow();
     const geometry = new PlaneGeometry(1, 1);
     geometry.rotateX(-Math.PI / 2);
     const mesh = new Mesh(geometry, material);

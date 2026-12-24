@@ -14,7 +14,7 @@ import { asZocMode } from '@axe/domain/tabletop/move/zone-of-control';
 import { DEFAULT_FALL_MIN_M } from '@axe/domain/tabletop/ride/ride-rules';
 import type { RoomRules } from '@axe/domain/tabletop/room-rules';
 import { asTableFacingMark, type TableFacingMark } from '@axe/domain/tabletop/table-facing-mark';
-import type { ZoneRules } from '@axe/domain/tabletop/zone/zone-rules';
+import { asZoneArrange, type ZoneArrange, type ZoneRules } from '@axe/domain/tabletop/zone/zone-rules';
 
 /** Who may change a room setting: whoever may edit the table, or only the master, for what every screen shows. */
 export type RoomSettingWriter = 'table' | 'shared';
@@ -103,10 +103,10 @@ function held<K extends keyof Config>(
 }
 
 /** A yes the room answers with; a no takes the answer back. */
-function answerYes<K extends FlagRule>(key: K): RoomSetting<K, boolean> {
+function answerYes<K extends FlagRule>(key: K, writer: RoomSettingWriter = 'table'): RoomSetting<K, boolean> {
   return {
     key,
-    writer: 'table',
+    writer,
     source: 'config',
     read: (from) => from.config()[key] === true,
     write: (to, value) => {
@@ -145,6 +145,20 @@ function answerNumber<K extends NumberRule>(
     read: shown,
     write: (to, value) => {
       (to.config() as ConfigRuleAnswers)[key as NumberRule] = Number.isFinite(value) && takes(value) ? value : null;
+    },
+  };
+}
+
+/** How the tokens of an engagement zone are stood, as it is in force; the default takes the answer back. */
+function zoneArrange(): RoomSetting<'zoneArrange', ZoneArrange> {
+  return {
+    key: 'zoneArrange',
+    writer: 'shared',
+    source: 'config',
+    read: (from) => from.zone().arrange,
+    write: (to, value) => {
+      const arrange = asZoneArrange(value);
+      to.config().zoneArrange = arrange === 'ring' ? null : arrange;
     },
   };
 }
@@ -232,6 +246,8 @@ export const ROOM_SETTINGS = {
 
   zoneEnabled: answerYes('zoneEnabled'),
   zoneStealthUnseen: answerYes('zoneStealthUnseen'),
+  zoneJoinOnEnter: answerYes('zoneJoinOnEnter', 'shared'),
+  zoneArrange: zoneArrange(),
   zoneSizes: answerText('zoneSizes'),
   zoneCountField: answerText('zoneCountField'),
   zoneSamePointM: answerNumber(

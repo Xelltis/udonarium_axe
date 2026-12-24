@@ -103,17 +103,66 @@ export function resolveCurrentSide<T>(
   return (groups.find(hasUnacted) ?? groups[0])?.side ?? '';
 }
 
-/** The next side with anybody left to act, or nothing once the round has been all the way round. */
+/**
+ * The side the round goes to after this one: the first in the order with anybody left to act, or
+ * nothing once every side has had its phase.
+ *
+ * It is read from the head of the order rather than from the side the round stands on, as the next
+ * piece is where the round goes one piece at a time, so a side put ahead of this one in the middle of
+ * the round, which has still to move, is not passed over. A side that has had its phase has nobody
+ * left to act, and is not come back to.
+ */
 export function nextSide<T>(
   current: string,
   groups: readonly SideGroup<T>[],
   hasUnacted: (group: SideGroup<T>) => boolean
 ): string {
-  const standing = groups.findIndex((group) => group.side === current);
-  for (let step = standing + 1; step < groups.length; step++) {
-    if (hasUnacted(groups[step])) return groups[step].side;
+  return groups.find((group) => group.side !== current && hasUnacted(group))?.side ?? '';
+}
+
+/** Where a side is moved in the order: to the head of it, or one place earlier or later. */
+export type SideMove = 'first' | 'earlier' | 'later';
+
+/**
+ * The order with one side moved, or null where it cannot go that way: the side is not in the order, is
+ * first already, or is last already.
+ *
+ * A side is moved past the sides `takesPart` says take part, and those it does not keep their places,
+ * so that a side moved one place never only passes one that nobody sees, as a party with no piece in
+ * the round. Put first, it goes to the head of the whole order.
+ */
+export function sideMoved(
+  order: readonly string[],
+  side: string,
+  move: SideMove,
+  takesPart: (side: string) => boolean = () => true
+): string[] | null {
+  const from = order.indexOf(side);
+  if (from < 0) return null;
+  const others = order.filter((other) => other !== side);
+  const before = order.slice(0, from).filter(takesPart);
+  if (move === 'first' || move === 'earlier') {
+    if (before.length < 1) return null;
+    const to = move === 'first' ? 0 : others.indexOf(before[before.length - 1]);
+    return [...others.slice(0, to), side, ...others.slice(to)];
   }
-  return '';
+  const after = order.slice(from + 1).find(takesPart);
+  if (after === undefined) return null;
+  const to = others.indexOf(after) + 1;
+  return [...others.slice(0, to), side, ...others.slice(to)];
+}
+
+/** The ways a side may be moved in the order from where it stands. */
+export type SideMoves = Readonly<Record<SideMove, boolean>>;
+
+/** Which ways a side may be moved in the order, as {@link sideMoved} moves it past the sides `takesPart` says take part. */
+export function sideMovesOf(
+  order: readonly string[],
+  side: string,
+  takesPart: (side: string) => boolean = () => true
+): SideMoves {
+  const can = (move: SideMove) => sideMoved(order, side, move, takesPart) !== null;
+  return { first: can('first'), earlier: can('earlier'), later: can('later') };
 }
 
 /** What a side is called and the colour it is shown in. */

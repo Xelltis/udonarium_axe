@@ -1,7 +1,7 @@
 import { effect, inject, Injectable, untracked } from '@angular/core';
 import { ObjectChangeService } from '@axe/application/sync/object-change.service';
 import { PeerCursor } from '@axe/domain/peer/peer-cursor';
-import { markProtocols, type ProtocolMark } from '@axe/domain/peer/protocol-marks';
+import { markProtocols, type ProtocolMark, runsProtocol } from '@axe/domain/peer/protocol-marks';
 
 /**
  * Says on this seat's cursor which protocols its version runs, from the moment the cursor is here
@@ -35,7 +35,7 @@ export class ProtocolMarksService {
     const mine = PeerCursor.myCursor;
     return PeerCursor.linkedCursors().filter((cursor) => {
       this.objectChange.versionOf(cursor.identifier)();
-      return cursor !== mine && cursor[mark] !== '1';
+      return cursor !== mine && !runsProtocol(cursor, mark);
     });
   }
 }

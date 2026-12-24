@@ -3,10 +3,13 @@ import {
   cellsOfArea,
   coverBetween,
   feetBetween,
+  feetCarried,
   footprintOf,
+  goingOfArea,
   GROUND,
   hasLine,
   hasRoom,
+  hasSight,
   openGround,
   reachOf,
   wayTo,
@@ -36,6 +39,19 @@ describe('the ground of a fight', () => {
     expect(feetBetween(grid, one(0), one(33))).toBe(15);
     expect(feetBetween(grid, { at: 0, span: 2 }, one(2))).toBe(5);
     expect(feetBetween(grid, { at: 0, span: 2 }, one(11))).toBe(0);
+  });
+
+  it('carries a big creature each part of it as far, and what is held in a space from the nearest of it', () => {
+    const { grid } = openGround(10, 10);
+    const big = { at: 2, span: 2 };
+    expect([feetCarried(grid, big, { at: 0, span: 2 }), feetCarried(grid, big, { at: 2, span: 2, up: 30 })]).toEqual([
+      10, 30,
+    ]);
+    expect([
+      feetCarried(grid, big, one(4)),
+      feetCarried(grid, big, one(13)),
+      feetCarried(grid, one(2), one(0)),
+    ]).toEqual([5, 0, 10]);
   });
 
   it('gives a big creature as many cells as it is across', () => {
@@ -110,12 +126,59 @@ describe('the ground of a fight', () => {
     expect(coverBetween(corner, one(5), one(14))).toBeGreaterThan(0);
   });
 
+  it('lets through a wall that is only not seen through what goes along a line, though it hides what is behind', () => {
+    const ground = openGround(5, 1);
+    ground.cells[2] = GROUND.veiled;
+    expect(hasSight(ground, one(0), one(4))).toBe(false);
+    expect([hasLine(ground, one(0), one(4)), hasLine(ground, one(0), one(4), { shot: 'plain', spell: true })]).toEqual([
+      true,
+      true,
+    ]);
+  });
+
+  it('stops at each layer of a prismatic wall only what that layer keeps out', () => {
+    const goings = [{}, { shot: 'plain' }, { shot: 'magic' }, { spell: true }, { shot: 'magic', spell: true }] as const;
+    const through = (mark: number) => {
+      const ground = openGround(5, 1);
+      ground.cells[2] = mark;
+      return goings.map((going) => hasLine(ground, one(0), one(4), going));
+    };
+    expect(through(GROUND.noShots)).toEqual([true, false, true, true, true]);
+    expect(through(GROUND.noMagicShots)).toEqual([true, true, false, true, false]);
+    expect(through(GROUND.noSpells)).toEqual([true, true, true, false, false]);
+    expect(through(GROUND.noShots | GROUND.veiled).slice(0, 1)).toEqual([true]);
+  });
+
+  it('sends an area along a line as a spell where it is the area of one', () => {
+    expect(goingOfArea({ shape: 'sphere', size: 20, spell: true })).toEqual({ spell: true });
+    expect(goingOfArea({ shape: 'sphere', size: 20 })).toBeUndefined();
+    const ground = openGround(9, 1);
+    ground.cells[4] = GROUND.noSpells;
+    const sphere = { shape: 'sphere' as const, size: 15, range: 60 };
+    expect(cellsOfArea(ground, { ...sphere, spell: true }, one(0), 3)).not.toContain(5);
+    expect(cellsOfArea(ground, sphere, one(0), 3)).toContain(5);
+    const spreading = { ...sphere, spreads: true };
+    expect(cellsOfArea(ground, { ...spreading, spell: true }, one(0), 3)).not.toContain(5);
+    expect(cellsOfArea(ground, spreading, one(0), 3)).toContain(5);
+  });
+
   it('spreads a sphere round a cell, and a wall stops it', () => {
     const ground = drawn('.....', '.....', '.....', '#####', '.....');
     const cells = cellsOfArea(ground, { shape: 'sphere', size: 10, range: 60 }, one(0), 7);
     expect(cells).toContain(7);
     expect(cells).toContain(5);
     expect(cells.every((cell) => cell < 15)).toBe(true);
+  });
+
+  it('reaches the near face of a wall where the walls it reaches are asked for, and nothing behind it', () => {
+    const ground = drawn('.....', '.....', '.....', '#####', '.....');
+    const sphere = { shape: 'sphere' as const, size: 15, range: 60 };
+    const cells = cellsOfArea(ground, sphere, one(0), 7, { walls: true });
+    expect(cells.filter((cell) => cell >= 15).sort((a, b) => a - b)).toEqual([15, 16, 17, 18, 19]);
+    expect(cellsOfArea(ground, sphere, one(0), 7).every((cell) => cell < 15)).toBe(true);
+    expect(cells.filter((cell) => cell < 15).sort((a, b) => a - b)).toEqual(
+      cellsOfArea(ground, sphere, one(0), 7).sort((a, b) => a - b)
+    );
   });
 
   it('opens a cone out from a creature toward a cell, as wide as it is long', () => {
@@ -141,6 +204,14 @@ describe('the ground of a fight', () => {
     const cells = cellsOfArea(ground, { shape: 'emanation', size: 5 }, { at: 30, span: 2 }, 30);
     expect(cells).toHaveLength(12);
     expect(cells).not.toContain(30);
+  });
+
+  it('lays a cube put some way off over as many cells each way as it is long', () => {
+    const ground = openGround(12, 12);
+    const over = (size: number): number[] =>
+      cellsOfArea(ground, { shape: 'cube', size, range: 60 }, one(0), 5 * 12 + 5);
+    expect([5, 10, 15, 20, 40].map((size) => over(size).length)).toEqual([1, 4, 9, 16, 64]);
+    expect(over(10)).toEqual([65, 66, 77, 78]);
   });
 
   it('puts a cube that starts from a creature beside it, the way it is turned', () => {

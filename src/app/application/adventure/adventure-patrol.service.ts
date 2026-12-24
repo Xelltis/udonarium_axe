@@ -6,12 +6,16 @@ import { cellsTooNear } from '@axe/domain/adventure/bands-apart';
 import type { DungeonRun } from '@axe/domain/adventure/dungeon-run';
 import { planRound } from '@axe/domain/adventure/patrol';
 import type { RunCast } from '@axe/domain/adventure/run-board';
+import { keepFighters } from '@axe/domain/adventure/run-board';
 import { readRunOptions } from '@axe/domain/adventure/run-records';
 import { actsByItself } from '@axe/domain/adventure/turn-hand';
 import { PeerCursor } from '@axe/domain/peer/peer-cursor';
-import { isUp } from '@axe/domain/rules5e/battle';
+import { type Battle, type Fighter, isHere, isUp } from '@axe/domain/rules5e/battle';
 import { footprintOf } from '@axe/domain/rules5e/battle-ground';
+import { stillnessOf } from '@axe/domain/rules5e/conditions';
 import type { Draw } from '@axe/domain/rules5e/rules-dice';
+import { comesInto, enemyZonesOf } from '@axe/domain/rules5e/standing-spells';
+import { stir } from '@axe/domain/rules5e/stillness';
 
 /** How long a step of a round takes where it is seen, in ms: a stroll beside the pace of a fight. */
 export const ROUND_STEP_MS = 260;
@@ -19,7 +23,8 @@ export const ROUND_STEP_MS = 260;
 /**
  * Walks the bands that keep a round about a floor while no fight is on, a little way at a time. Asked of
  * the seat that runs the adventure alone; a fight breaking out, or the adventure being stopped, ends a
- * round where it has come to.
+ * round where it has come to, and so does one of the band coming into something a spell left. What of that they know
+ * of they go round.
  */
 @Injectable({ providedIn: 'root' })
 export class AdventurePatrolService {
@@ -41,7 +46,7 @@ export class AdventurePatrolService {
     this.isWalking = true;
     try {
       const taken = new Set(
-        board.cast.flatMap(({ fighter }) => (fighter.dead ? [] : footprintOf(board.grid, fighter)))
+        board.cast.flatMap(({ fighter }) => (isHere(fighter) ? footprintOf(board.grid, fighter) : []))
       );
       await Promise.all(patrolsOf(board).map((members) => this.walk(board, members, taken)));
     } finally {
@@ -62,23 +67,32 @@ export class AdventurePatrolService {
       battle.ground,
       others.map((one) => one.fighter.at)
     );
-    const ways = planRound(battle.ground, walkers, new Set([...taken, ...near]), post, this.draw);
+    const shunned = walkers.map((one) => new Set(enemyZonesOf(battle, one).flatMap((cells) => [...cells])));
+    const wanted = planRound(battle.ground, walkers, new Set([...taken, ...near]), post, this.draw, shunned);
+    const caught = Math.min(...wanted.map((way, index) => stepsTillCaught(battle, walkers[index], way)));
+    const ways = wanted.map((way) => way.slice(0, caught + 1));
     ways.forEach((way, index) => {
       const at = way.at(-1) ?? walkers[index].at;
       for (const cell of footprintOf(grid, { at, span: walkers[index].span })) taken.add(cell);
     });
     this.boards.shade(board, ways.flat());
     const last = Math.max(...ways.map(({ length }) => length)) - 1;
+    const unnoticed = walkers.filter((one) => stillnessOf(one) !== undefined);
     for (let step = 1; step <= last; step++) {
       if (!this.mayGoOn(board)) return;
       const moves = members.flatMap(({ piece, fighter: walker }, index) => {
         const at = ways[index][step];
         if (at === undefined) return [];
-        const isSeen = !this.isInstant(run) && this.boards.isSeen(board, { ...walker, at });
+        const passing = { ...walker, at, stirred: true };
+        stirAt(battle, walker, at);
+        const isSeen = !this.isInstant(run) && this.boards.isSeen(board, passing);
         return isSeen || step === ways[index].length - 1 ? [{ piece, at, isSeen }] : [];
       });
       GameObject.unwatched(() =>
-        GameObject.batch(() => moves.forEach(({ piece, at }) => this.boards.stand(board, piece, at)))
+        GameObject.batch(() => {
+          for (const { piece, at } of moves) this.boards.stand(board, piece, at);
+          if (unnoticed.length > 0) keepFighters(run, unnoticed);
+        })
       );
       if (moves.some(({ isSeen }) => isSeen)) await new Promise((resolve) => setTimeout(resolve, ROUND_STEP_MS));
     }
@@ -91,6 +105,20 @@ export class AdventurePatrolService {
   private isInstant(run: DungeonRun): boolean {
     return document.hidden || readRunOptions(run.options).pace === 'instant';
   }
+}
+
+/** Has one that goes unnoticed for keeping still be seen to move, on a cell it walks over. */
+function stirAt(battle: Battle, walker: Fighter, at: number): void {
+  const passing = { ...walker, at };
+  stir(battle, passing);
+  walker.stirred = passing.stirred;
+  walker.noticedBy = passing.noticedBy;
+}
+
+/** How many steps of a way one takes till it comes into what a spell left that it did not know of, or all of them. */
+function stepsTillCaught(battle: Battle, walker: Fighter, way: readonly number[]): number {
+  const step = way.findIndex((at, nth) => nth > 0 && comesInto(battle, walker, way[nth - 1], at));
+  return step < 0 ? way.length : step;
 }
 
 /** Those of each band that keeps a round who are there to walk it, but for a band a hand has hold of. */

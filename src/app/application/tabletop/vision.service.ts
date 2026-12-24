@@ -4,6 +4,7 @@ import { ShownPictureService } from '@axe/application/character/shown-picture.se
 import { ObjectChangeService } from '@axe/application/sync/object-change.service';
 import { HeldPlacesService } from '@axe/application/tabletop/held-places.service';
 import { PieceLinksService } from '@axe/application/tabletop/piece-links.service';
+import { StrayEyesService } from '@axe/application/tabletop/stray-eyes.service';
 import { ObjectStore } from '@axe/core/sync/object-store';
 import { coalesce } from '@axe/core/util/debounce';
 import {
@@ -87,6 +88,7 @@ import {
   type WallLight,
   type WallSilhouette,
 } from '@axe/domain/tabletop/vision-scene';
+import { withStrayEyes } from '@axe/domain/tabletop/vision-scene/stray-eyes';
 import {
   assembleScene,
   characterSceneKey,
@@ -222,6 +224,7 @@ export class VisionService {
   private readonly destroyRef = inject(DestroyRef);
   private readonly links = inject(PieceLinksService);
   private readonly held = inject(HeldPlacesService);
+  private readonly stray = inject(StrayEyesService);
   private readonly names = inject(PieceNameService);
   private readonly shownPictures = inject(ShownPictureService);
   /**
@@ -401,7 +404,9 @@ export class VisionService {
     for (const character of characters) {
       this.sceneKeys.set(character.identifier, characterSceneKey(character, this.pictureUrlOf));
     }
-    return assembleScene(table, characters, standing, this.characterAsSeen, this.raisedGround(), this.pictureUrlOf);
+    const ground = this.raisedGround();
+    const scene = assembleScene(table, characters, standing, this.characterAsSeen, ground, this.pictureUrlOf);
+    return withStrayEyes(scene, this.stray.eyes());
   }
 
   /** Every character, each read where the sight and the lights take it to stand (see `HeldPlacesService`). */

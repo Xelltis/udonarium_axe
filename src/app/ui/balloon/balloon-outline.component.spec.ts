@@ -9,7 +9,7 @@ const laid = { box: 0, height: 0, room: 0, words: 0 };
 @Component({
   selector: 'ui-spec-balloon',
   template: `<div class="box" style="font-size: 16px">
-    <ui-balloon-outline [shape]="shape()" />
+    <ui-balloon-outline [shape]="shape()" [ground]="ground()" />
     <p><span data-balloon-fit>台詞</span></p>
   </div>`,
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -17,6 +17,7 @@ const laid = { box: 0, height: 0, room: 0, words: 0 };
 })
 class BalloonHostComponent {
   readonly shape = signal<BalloonShape>('normal');
+  readonly ground = signal('');
   readonly outline = viewChild.required(BalloonOutlineComponent);
 }
 
@@ -55,6 +56,20 @@ describe('BalloonOutlineComponent', () => {
     expect(root.querySelector('[data-balloon-shape="scream"] path')).not.toBeNull();
     expect(host.outline().reach().side).toBeGreaterThan(plain.side);
     expect(host.outline().fullReach()).toBeGreaterThan(0);
+  });
+
+  it('fills the body with the ground it is given, and with its own again once it is given none', () => {
+    const { fixture, host, root } = draw({ box: 160, height: 40, room: 120, words: 120 });
+    const fills = () => [...root.querySelectorAll('path')].map((path) => path.getAttribute('fill'));
+    const own = fills();
+
+    host.ground.set('#30a46c');
+    fixture.detectChanges();
+    expect(fills()).toEqual(own.map(() => '#30a46c'));
+
+    host.ground.set('');
+    fixture.detectChanges();
+    expect(fills()).toEqual(own);
   });
 
   it('draws nothing round a box not laid out, which reaches nowhere', () => {

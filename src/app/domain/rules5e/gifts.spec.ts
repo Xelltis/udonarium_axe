@@ -1,4 +1,4 @@
-import { type Battle, type Beat, freshTurn } from '@axe/domain/rules5e/battle';
+import { type Battle, type Beat, type Fighter, freshTurn } from '@axe/domain/rules5e/battle';
 import { openGround } from '@axe/domain/rules5e/battle-ground';
 import { rollSave, saveOddsOf } from '@axe/domain/rules5e/battle-rolls';
 import { castsOf, strike } from '@axe/domain/rules5e/blows';
@@ -68,8 +68,8 @@ describe('a die rolled again', () => {
     expect(hits(battle, rolls([8, 20])).roll.again).toBeUndefined();
     expect(used).toEqual({});
     const missed = hits(battle, rolls([7, 20], [8, 20]));
-    expect(missed).toMatchObject({ hit: true, roll: { again: { by: 'inspired', from: 7 } } });
-    expect(used).toEqual({ inspired: 1 });
+    expect(missed).toMatchObject({ hit: true, roll: { again: { by: 'Heroic Inspiration', from: 7 } } });
+    expect(used).toEqual({ 'Heroic Inspiration': 1 });
     expect(hits(battle, rolls([7, 20], [8, 20]))).toMatchObject({ hit: false });
   });
 
@@ -81,46 +81,45 @@ describe('a die rolled again', () => {
   it('is spent on a save only where failing it would be grave, and on a death save', () => {
     const battle = pair(one('inspired'));
     const a = fighterIn(battle, 'a');
-    const saved = (grave: boolean) => rollSave(battle, a, 'wis', 12, { name: 'x', grave }, rolls([5, 20], [12, 20]));
+    const saved = (grave: boolean) =>
+      rollSave(battle, a, 'wis', 12, { name: 'x', by: undefined, grave }, rolls([5, 20], [12, 20]));
     expect(saved(false).made).toBe(false);
     expect(a.used).toEqual({});
-    expect(saved(true)).toMatchObject({ made: true, beat: { roll: { again: { by: 'inspired', from: 5 } } } });
+    expect(saved(true)).toMatchObject({ made: true, beat: { roll: { again: { by: 'Heroic Inspiration', from: 5 } } } });
 
     a.used = {};
     a.hp = 0;
-    expect(saveAgainstDeath(battle, a, rolls([9, 20], [10, 20]))).toEqual([
-      { is: 'deathSave', who: 'a', face: 10, saved: 1, failed: 0, again: { by: 'inspired', from: 9 } },
+    const again = { by: 'Heroic Inspiration', from: 9 };
+    expect(saveAgainstDeath(battle, a, rolls([9, 20], [10, 20]))).toMatchObject([
+      { is: 'deathSave', who: 'a', roll: { total: 10, again }, made: true, saved: 1, failed: 0 },
     ]);
-    expect(saveAgainstDeath(battle, a, rolls([1, 20]))).toEqual([
-      { is: 'deathSave', who: 'a', face: 1, saved: 1, failed: 2 },
-    ]);
+    expect(saveAgainstDeath(battle, a, rolls([1, 20]))).toMatchObject([{ made: false, saved: 1, failed: 2 }]);
   });
 
   it('counts for who acts first and for hiding too', () => {
     const battle = battleOf([['a', one('luck', { initiative: 2 }), 5, 5]]);
     const a = fighterIn(battle, 'a');
-    expect(rollInitiative(battle, [a], null, rolls([1, 20], [14, 20]))).toEqual([
+    expect(rollInitiative(battle, [a], [], rolls([1, 20], [14, 20]))).toEqual([
       { who: 'a', faces: [14], mode: 'plain', bonus: 2, total: 16, again: { by: 'luck', from: 1 } },
     ]);
-    doPlain(battle, a, 'hide', 'action', rolls([1, 20], [14, 20]));
-    expect(a.hidden).toBe(14);
+    doPlain(battle, a, 'hide', 'action', rolls([1, 20], [15, 20]));
+    expect(a.hidden).toBe(15);
   });
 });
 
 describe('what somebody is by birth', () => {
   it('acts sooner for being quick to, and as anybody where that meets being caught off guard', () => {
     const battle = battleOf([['a', one('quickToAct'), 5, 5]]);
-    const modeOf = (caught: 'party' | null) =>
-      rollInitiative(battle, battle.fighters, caught, rolls([4, 20], [15, 20]))[0];
-    expect(modeOf(null)).toMatchObject({ mode: 'advantage', faces: [4, 15], total: 15 });
-    expect(modeOf('party')).toMatchObject({ mode: 'plain', faces: [4] });
+    const modeOf = (caught: Fighter[]) => rollInitiative(battle, battle.fighters, caught, rolls([4, 20], [15, 20]))[0];
+    expect(modeOf([])).toMatchObject({ mode: 'advantage', faces: [4, 15], total: 15 });
+    expect(modeOf(battle.fighters)).toMatchObject({ mode: 'plain', faces: [4] });
   });
 
   it('is harder to charm, and to poison by the words of each edition', () => {
     const modes = (edition: RulesEdition, does: TraitName) => {
       const battle = pair(one(does), dummy(), edition);
       const modeOf = (against: object) =>
-        saveOddsOf(battle, fighterIn(battle, 'a'), 'con', { name: 'x', ...against }).mode;
+        saveOddsOf(battle, fighterIn(battle, 'a'), 'con', { name: 'x', by: undefined, ...against }).mode;
       return [
         modeOf({ brings: ['charmed'] }),
         modeOf({ brings: ['poisoned'] }),
@@ -202,9 +201,10 @@ describe('what somebody is by birth', () => {
 describe('what somebody has learnt', () => {
   it('throws the dice of a weapon twice for the better, once in a turn and never of a spell', () => {
     const battle = pair(one('savageAttacker'));
+    const armed = { ...club, weapon: true } as const;
     const harm = (...faces: [number, number][]) =>
-      told(strike(battle, fighterIn(battle, 'a'), club, fighterIn(battle, 'foe'), rolls(...faces)), 'hurt')[0].amount;
-    const average = () => outlookOf(battle, fighterIn(battle, 'a'), club, fighterIn(battle, 'foe')).harm;
+      told(strike(battle, fighterIn(battle, 'a'), armed, fighterIn(battle, 'foe'), rolls(...faces)), 'hurt')[0].amount;
+    const average = () => outlookOf(battle, fighterIn(battle, 'a'), armed, fighterIn(battle, 'foe')).harm;
     expect(average()).toBeCloseTo(161 / 36 + 2);
     expect(harm([15, 20], [2, 6], [5, 6])).toBe(7);
     expect(average()).toBe(5.5);

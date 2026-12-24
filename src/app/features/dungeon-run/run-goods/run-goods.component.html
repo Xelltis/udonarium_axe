@@ -1,0 +1,96 @@
+<section class="flex flex-col gap-2" data-testid="run-goods">
+  @for (group of clad(); track group.is) {
+    <ul class="m-0 flex list-none flex-col gap-1 p-0" [attr.data-testid]="'run-clad-' + group.is">
+      <li class="text-ui-dim text-[11px]">{{ 'feature.dungeonRun.pouch.' + group.said | transloco }}</li>
+      @for (one of group.those; track one.mark) {
+        <li class="flex flex-wrap items-center gap-1 text-[12px]" data-testid="run-clad-one">
+          <span class="max-w-32 truncate font-semibold">{{ one.name }}</span>
+          @for (thing of one.on; track thing.id) {
+            <span
+              class="border-ui-border-panel bg-ui-input inline-flex max-w-full items-center gap-0.5 rounded-[14px] border border-solid py-0.5 pr-0.5 pl-2"
+              [class.pr-2]="!thing.mayTakeOff"
+              [title]="thing.does"
+            >
+              <span class="min-w-0 wrap-anywhere">{{ thing.name }}</span>
+              @if (thing.mayTakeOff) {
+                <button
+                  class="text-ui-muted hover:bg-ui-hover hover:text-ui-text m-0 inline-flex size-6 shrink-0 cursor-pointer items-center justify-center rounded-full border-none bg-transparent p-0"
+                  type="button"
+                  [attr.aria-label]="'feature.dungeonRun.pouch.takeOff' | transloco: { what: thing.name }"
+                  [attr.data-testid]="'run-unclad-' + thing.id"
+                  (click)="takeOff(one, thing)"
+                >
+                  <i class="material-icons text-[15px]!" aria-hidden="true">close</i>
+                </button>
+              }
+            </span>
+          }
+        </li>
+      }
+    </ul>
+  }
+  @if (goods().length > 0) {
+    <p class="m-0 font-bold">{{ 'feature.dungeonRun.pouch.goods' | transloco }}</p>
+    <ul class="m-0 flex list-none flex-wrap gap-1 p-0">
+      @for (one of goods(); track one.id) {
+        <li class="max-w-full">
+          <button
+            class="m-0 inline-flex min-h-8 max-w-full cursor-pointer items-center rounded-full border border-solid px-2.5 py-0.5 text-xs/tight"
+            type="button"
+            [class]="
+              told()?.id === one.id
+                ? 'border-ui-accent bg-ui-accent-bg text-ui-accent font-semibold'
+                : 'border-ui-border-panel bg-ui-input text-ui-text hover:bg-ui-hover'
+            "
+            [attr.aria-pressed]="told()?.id === one.id"
+            [attr.data-testid]="'run-good-' + one.id"
+            (click)="press(one.id)"
+          >
+            <span class="min-w-0 truncate">{{ one.said }}</span>
+          </button>
+        </li>
+      }
+    </ul>
+    @if (told()?.does; as does) {
+      <p class="text-ui-dim m-0 text-[11.5px]/snug" data-testid="run-good-does">{{ does }}</p>
+    }
+    @if (cladChoices(); as choices) {
+      <div class="flex flex-col gap-1" data-testid="run-clad-for">
+        <span class="text-ui-muted text-[11px]">{{ 'feature.dungeonRun.pouch.' + asksWho() | transloco }}</span>
+        <div class="grid grid-cols-2 gap-1">
+          @for (one of choices; track one.mark) {
+            <button
+              class="rounded-ui border-ui-border-panel bg-ui-panel text-ui-text enabled:hover:bg-ui-hover m-0 flex min-h-9 min-w-0 flex-col items-start justify-center border border-solid px-2 py-1 text-left enabled:cursor-pointer disabled:opacity-50"
+              type="button"
+              data-testid="run-clad-who"
+              [disabled]="!one.isOpen"
+              (click)="put(one)"
+            >
+              <span class="max-w-full truncate font-semibold">{{ one.name }}</span>
+              @if (one.note) {
+                <span class="text-ui-dim max-w-full truncate text-[11px]">{{ one.note }}</span>
+              }
+            </button>
+          }
+        </div>
+      </div>
+    }
+  }
+  @if (shut() !== null) {
+    <button
+      class="rounded-ui border-ui-border-panel bg-ui-input text-ui-text enabled:hover:bg-ui-hover m-0 flex flex-col items-start gap-0.5 border border-solid px-2.5 py-1.5 text-left enabled:cursor-pointer disabled:cursor-not-allowed disabled:opacity-50"
+      type="button"
+      data-testid="run-shops"
+      [disabled]="shut() !== ''"
+      (click)="shops.emit()"
+    >
+      <span class="flex items-center gap-1.5 font-semibold">
+        <i class="material-icons text-[17px]!" aria-hidden="true">storefront</i>
+        {{ 'feature.dungeonRun.shop.open' | transloco }}
+      </span>
+      <span class="text-ui-dim text-[11px]/snug" data-testid="run-shops-note">{{
+        'feature.dungeonRun.shop.' + (shut() ? 'shut.' + shut() : 'openNote') | transloco
+      }}</span>
+    </button>
+  }
+</section>

@@ -1,5 +1,8 @@
 import {
+  alikeOdds,
+  averageBurst,
   averageOf,
+  burstOf,
   chanceOfFace,
   diceOf,
   diceText,
@@ -20,10 +23,37 @@ describe('the dice of the rules', () => {
     expect(diceOf('20')).toEqual({ count: 0, sides: 0, plus: 20 });
   });
 
+  it('rolls another die for each that comes up its highest face, and for those so rolled, so many more at most', () => {
+    const draw = rolls([8, 8], [3, 8], [8, 8], [8, 8], [8, 8], [8, 8]);
+    const burst = burstOf(rollDice('2d8+2', draw), 3, draw);
+    expect([burst.faces, burst.total]).toEqual([[8, 3, 8, 8, 8], 37]);
+    const low = rollDice('2d8', rolls([7, 8], [3, 8]));
+    const top = rollDice('1d8', rolls([8, 8]));
+    expect([burstOf(low, 3, rolls([8, 8])), burstOf(top, 0, rolls([8, 8]))]).toEqual([low, top]);
+  });
+
+  it('adds what dice that burst come to on the average, no more dice of them than may be rolled', () => {
+    expect(averageBurst('1d8', 3)).toBeCloseTo(4.5 / 7);
+    expect(averageBurst('1d8', 3, 2)).toBeCloseTo(9 / 7);
+    expect(averageBurst('14d8', 1)).toBeCloseTo(4.5);
+    expect([averageBurst('1d8', 0), averageBurst('1d8', -1), averageBurst('8', 3)]).toEqual([0, 0, 0]);
+  });
+
   it('reads nothing into what is not dice, an empty text among them', () => {
     expect(diceOf('')).toBeNull();
     expect(diceOf('half')).toBeNull();
     expect(averageOf('')).toBe(0);
+  });
+
+  it('knows how likely two or more of the dice thrown are to come up alike', () => {
+    expect([
+      alikeOdds('3d8'),
+      alikeOdds('4d8'),
+      alikeOdds('9d8'),
+      alikeOdds('1d8'),
+      alikeOdds('5'),
+      alikeOdds(''),
+    ]).toEqual([1 - (8 * 7 * 6) / 8 ** 3, 1 - (8 * 7 * 6 * 5) / 8 ** 4, 1, 0, 0, 0]);
   });
 
   it('writes dice back the way it read them', () => {

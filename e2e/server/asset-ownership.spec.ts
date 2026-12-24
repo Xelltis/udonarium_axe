@@ -39,10 +39,11 @@ test.describe('what a player added, and a tag kept to one', () => {
     const mine = uniquePng();
     const id = assetIdOf(mine);
 
-    await addImage(gm.page, 'gms.png', uniquePng());
-    await uploadOf(gmCalls);
+    const gms = uniquePng();
+    await addImage(gm.page, 'gms.png', gms);
+    await uploadOf(gmCalls, gms);
     await addImage(pl.page, 'mine.png', mine);
-    await uploadOf(plCalls);
+    await uploadOf(plCalls, mine);
     await openPanel(other.page, '画像');
     await expect(pictureIn(other.page, 'mine.png')).toBeVisible({ timeout: 20_000 });
     await expect(pictureIn(pl.page, 'gms.png')).toBeVisible({ timeout: 20_000 });
@@ -106,8 +107,9 @@ test.describe('what a player added, and a tag kept to one', () => {
     await joinRoom(other.page, room);
     const plCalls = watchAssets(pl.page, roomServer);
 
-    await addImage(pl.page, 'secret.png', uniquePng());
-    await uploadOf(plCalls);
+    const secret = uniquePng();
+    await addImage(pl.page, 'secret.png', secret);
+    await uploadOf(plCalls, secret);
     await pictureIn(pl.page, 'secret.png').locator('xpath=..').click();
     await pl.page.getByPlaceholder('新タグ名').fill('ひみつ');
     await pl.page.getByRole('button', { name: 'タグを変更' }).click();

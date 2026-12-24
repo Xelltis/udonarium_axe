@@ -10,13 +10,14 @@ import type { PieceWordEvent } from '@axe/core/event/domain-events';
 import { Network } from '@axe/core/network/network';
 import { ObjectStore } from '@axe/core/sync/object-store';
 import { rulesFieldOf } from '@axe/domain/adventure/rules-fields';
-import { readFightersKept } from '@axe/domain/adventure/run-records';
+import { changeRunOptions, readFightersKept } from '@axe/domain/adventure/run-records';
 import { readRunThings } from '@axe/domain/adventure/run-things';
 import { DataElementAttribute } from '@axe/domain/data/data-element';
 import { createDefaultEffectPresets } from '@axe/domain/effect/builtin-effect-presets';
 import { PeerCursor } from '@axe/domain/peer/peer-cursor';
 import { PeerRole } from '@axe/domain/peer/peer-role';
-import { ADVENTURE_PROVIDERS, type LittleFloor, littleFloor } from '@axe/testing/adventure-room';
+import { DEMONIC_POSSESSION } from '@axe/domain/rules5e/demon-possession';
+import { ADVENTURE_PROVIDERS, type LittleFloor, littleFloor, spendInspiration } from '@axe/testing/adventure-room';
 
 describe('AdventureWonderService', () => {
   let store: ObjectStore;
@@ -115,6 +116,44 @@ describe('AdventureWonderService', () => {
       expect(said[1]).toBe(first);
     }
     expect(omens.size).toBe(7);
+  });
+
+  it('may rot the eyes of whoever drinks of a spring whose water is tainted, and of nobody at another', async () => {
+    for (const foul of [true, false]) {
+      const floor = await laid('~a');
+      if (foul) floor.run.things = floor.run.things.replace('"done":false', '"done":false,"foul":true');
+      hpOf(floor, 'a').currentValue = 1;
+      spendInspiration(floor);
+      TestBed.inject(AdventureFightService).draw = () => 0.1;
+      touch(floor, 'a');
+      const { effects = [] } = readFightersKept(floor.run.fighters)[floor.piece('a').sceneKey] ?? {};
+      expect(effects.map(({ sick }) => sick?.id)).toEqual(foul ? ['sight-rot'] : []);
+      floor.run.destroy();
+    }
+  });
+
+  it('has a demon answer some prayers at a place that is haunted, in an adventure that has such things', async () => {
+    const taken = async (zone: string, ailments: boolean): Promise<number> => {
+      const floor = await laid('&a');
+      floor.run.zone = zone;
+      floor.run.options = changeRunOptions(floor.run.options, { ailments });
+      TestBed.inject(AdventureFightService).draw = () => 0.1;
+      let many = 0;
+      for (let seed = 1; seed <= 20; seed++) {
+        floor.run.seed = seed;
+        floor.run.fighters = '';
+        spendInspiration(floor);
+        floor.run.things = floor.run.things.replace('"done":true', '"done":false');
+        hpOf(floor, 'a').currentValue = hpOf(floor, 'a').value;
+        touch(floor, 'a');
+        const { effects = [] } = readFightersKept(floor.run.fighters)[floor.piece('a').sceneKey] ?? {};
+        if (effects.some(({ name }) => name === DEMONIC_POSSESSION)) many++;
+      }
+      floor.run.destroy();
+      return many;
+    };
+    expect(await taken('keep', true)).toBeGreaterThan(2);
+    expect([await taken('keep', false), await taken('caverns', true)]).toEqual([0, 0]);
   });
 
   it('marks a piece with what it came under at a shrine, for good or ill', async () => {

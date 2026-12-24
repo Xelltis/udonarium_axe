@@ -268,4 +268,13 @@ describe('SceneCastEditorComponent', () => {
     expect(cells()).toEqual([[3, 4]]);
     expect(CAST_CELL).toBe(room.table.gridSize);
   });
+
+  it('draws a stage of another table set on every table on the map', () => {
+    room.placeOnEveryTable('stage', 5, 5, 10, 5);
+
+    const map = open().querySelector<HTMLElement>('[data-testid="scene-cast-map"]')!;
+
+    const stage = map.querySelector('div')!;
+    expect([stage.style.left, stage.style.width]).toEqual(['25%', '50%']);
+  });
 });

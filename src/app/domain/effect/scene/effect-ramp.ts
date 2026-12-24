@@ -1,6 +1,19 @@
 import { clamp } from '@axe/core/util/clamp';
 import { hexChannels } from '@axe/core/util/hex-color';
 
+/** What is drawn for the light and for the dark colour of an effect where one is not written in hex: the usual fire. */
+const FIRE_LIGHT: readonly number[] = [255, 210, 127];
+const FIRE_DARK: readonly number[] = [255, 90, 51];
+const BLACK: readonly number[] = [0, 0, 0];
+const GREY: readonly number[] = [128, 128, 128];
+const WHITE: readonly number[] = [255, 255, 255];
+/** How far up a ramp each of the colours it is laid between stands. */
+const STOPS_AT: readonly number[] = [0, 0.22, 0.6, 0.82, 1];
+/** Every channel from 0 to 255 as two hex digits. */
+const HEX_PAIRS: readonly string[] = Array.from({ length: 256 }, (_unused, channel) =>
+  channel.toString(16).padStart(2, '0')
+);
+
 /**
  * The steps of colour an effect is drawn in, from its deepest shadow to white: the dark colour taken
  * deeper, the dark colour, the steps between the two, the light colour, the light colour taken
@@ -8,20 +21,20 @@ import { hexChannels } from '@axe/core/util/hex-color';
  * are tinted, and the deep colour is kept for shadow.
  */
 export function rampOf(light: string, dark: string, steps = 7): string[] {
-  const top = channelsOf(light, [255, 210, 127]);
-  const bottom = channelsOf(dark, [255, 90, 51]);
-  const deepest = bottom.map((channel) => channel * 0.35);
-  const lighter = top.map((channel) => channel + (255 - channel) * 0.55);
-  const stops = [deepest, bottom, top, lighter, [255, 255, 255]];
-  const at = [0, 0.22, 0.6, 0.82, 1];
-  return Array.from({ length: steps }, (_unused, index) => {
+  const top = channelsOf(light, FIRE_LIGHT);
+  const bottom = channelsOf(dark, FIRE_DARK);
+  const deepest = [bottom[0] * 0.35, bottom[1] * 0.35, bottom[2] * 0.35];
+  const lighter = [top[0] + (255 - top[0]) * 0.55, top[1] + (255 - top[1]) * 0.55, top[2] + (255 - top[2]) * 0.55];
+  const stops = [deepest, bottom, top, lighter, WHITE];
+  const ramp: string[] = [];
+  let upper = 1;
+  for (let index = 0; index < steps; index++) {
     const share = steps < 2 ? 1 : index / (steps - 1);
-    let upper = 1;
-    while (upper < at.length - 1 && at[upper] < share) upper++;
-    const lower = upper - 1;
-    const along = (share - at[lower]) / (at[upper] - at[lower]);
-    return hexOf(stops[lower].map((channel, which) => channel + (stops[upper][which] - channel) * along));
-  });
+    while (upper < STOPS_AT.length - 1 && STOPS_AT[upper] < share) upper++;
+    const from = STOPS_AT[upper - 1];
+    ramp.push(between(stops[upper - 1], stops[upper], (share - from) / (STOPS_AT[upper] - from)));
+  }
+  return ramp;
 }
 
 /**
@@ -33,16 +46,16 @@ export function rampOf(light: string, dark: string, steps = 7): string[] {
 export function flameRampOf(light: string, dark: string): string[] {
   const ramp = rampOf(light, dark, 7);
   if (!isFlame(dark)) return ramp;
-  const top = channelsOf(light, [255, 210, 127]);
-  const bottom = channelsOf(dark, [255, 90, 51]);
-  const between = (share: number, blue: number): string =>
-    hexOf([
+  const top = channelsOf(light, FIRE_LIGHT);
+  const bottom = channelsOf(dark, FIRE_DARK);
+  const burning = (share: number, blue: number): string =>
+    hexOf(
       bottom[0] + (top[0] - bottom[0]) * share,
       bottom[1] + (top[1] - bottom[1]) * share,
-      bottom[2] + (top[2] - bottom[2]) * blue,
-    ]);
-  ramp[2] = between(0.42, -0.02);
-  ramp[3] = between(0.8, 0.1);
+      bottom[2] + (top[2] - bottom[2]) * blue
+    );
+  ramp[2] = burning(0.42, -0.02);
+  ramp[3] = burning(0.8, 0.1);
   return ramp;
 }
 
@@ -54,23 +67,28 @@ export function stepOf(ramp: readonly string[], share: number): string {
 
 /** A colour taken towards another by a share. */
 export function mixColor(from: string, to: string, share: number): string {
-  const a = channelsOf(from, [0, 0, 0]);
-  const b = channelsOf(to, [0, 0, 0]);
-  return hexOf(a.map((channel, which) => channel + (b[which] - channel) * clamp(share, 0, 1)));
+  return between(channelsOf(from, BLACK), channelsOf(to, BLACK), clamp(share, 0, 1));
 }
 
-function channelsOf(color: string, fallback: number[]): number[] {
+function channelsOf(color: string, fallback: readonly number[]): readonly number[] {
   return hexChannels(color) ?? fallback;
 }
 
-function hexOf(channels: readonly number[]): string {
-  return `#${channels
-    .map((channel) =>
-      Math.round(clamp(channel, 0, 255))
-        .toString(16)
-        .padStart(2, '0')
-    )
-    .join('')}`;
+/** The colour a share of the way from one set of channels to another. */
+function between(from: readonly number[], to: readonly number[], share: number): string {
+  return hexOf(
+    from[0] + (to[0] - from[0]) * share,
+    from[1] + (to[1] - from[1]) * share,
+    from[2] + (to[2] - from[2]) * share
+  );
+}
+
+function hexOf(red: number, green: number, blue: number): string {
+  return `#${pairOf(red)}${pairOf(green)}${pairOf(blue)}`;
+}
+
+function pairOf(channel: number): string {
+  return HEX_PAIRS[Math.round(clamp(channel, 0, 255))];
 }
 
 /**
@@ -78,7 +96,10 @@ function hexOf(channels: readonly number[]): string {
  * look of an element is drawn as fire, smoke and all, only for one.
  */
 export function isFiery(color: string): boolean {
-  const [r, g, b] = channelsOf(color, [128, 128, 128]).map((channel) => channel / 255);
+  const [red, green, blue] = channelsOf(color, GREY);
+  const r = red / 255;
+  const g = green / 255;
+  const b = blue / 255;
   const high = Math.max(r, g, b);
   const low = Math.min(r, g, b);
   if (high - low < 0.25) return false;
@@ -93,7 +114,10 @@ export function isFiery(color: string): boolean {
  * force, and leaves a haze of its own colour.
  */
 export function isFlame(color: string): boolean {
-  const [r, g, b] = channelsOf(color, [128, 128, 128]).map((channel) => channel / 255);
+  const [red, green, blue] = channelsOf(color, GREY);
+  const r = red / 255;
+  const g = green / 255;
+  const b = blue / 255;
   const high = Math.max(r, g, b);
   const span = high - Math.min(r, g, b);
   if (span < 0.25 || high !== r) return false;

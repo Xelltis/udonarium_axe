@@ -1,3 +1,4 @@
+import { battlefieldModelUrl, isBattlefieldModel } from '@axe/domain/tabletop/battlefield/battlefield-model-files';
 import { dungeonModelUrl, isDungeonModel } from '@axe/domain/tabletop/dungeon/dungeon-models';
 import { furnishingModelUrl, isFurnishingModel } from '@axe/domain/tabletop/dungeon/furnishing-models';
 import { FIELD_MODEL_IDS, type FieldModelId, fieldModelUrl } from '@axe/domain/tabletop/field/field-models';
@@ -10,6 +11,7 @@ export function bundledModelUrl(id: string): string | null {
   if (isDungeonModel(id)) return dungeonModelUrl(id);
   if (isTownModel(id)) return townModelUrl(id);
   if (isSettlementModel(id)) return settlementModelUrl(id);
+  if (isBattlefieldModel(id)) return battlefieldModelUrl(id);
   if ((FIELD_MODEL_IDS as readonly string[]).includes(id)) return fieldModelUrl(id as FieldModelId);
   return null;
 }

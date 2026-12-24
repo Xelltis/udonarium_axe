@@ -23,6 +23,8 @@ describe('CreatureTypesService', () => {
 
     await vi.waitFor(() => expect(types.typeOf('5.2.1/skeleton')).toBe('undead'));
     expect(types.typeOf('5.2.1/goblin-boss')).toBe('fey');
+    expect(types.typeOf('5.2.1/skeleton/elvish')).toBe('undead');
+    expect(types.typeOf('5.2.1/half-dragon/fire')).toBe('dragon');
   });
 
   it('tells it to a computed that asked before the rules were read', async () => {

@@ -60,7 +60,7 @@ export class CastEntranceService {
     const carriers = this.setOut.carriersOf(chains);
     const moving = this.setOut.movingWith(carriers, coming);
     const staying = this.pieces().filter((piece) => !moving.has(piece));
-    const stages = table.whiteBoards.filter(isStage);
+    const stages = table.boardsShown.filter(isStage);
     const grid = moveGridOf(table);
     const spots = entranceSpots(
       {
@@ -121,7 +121,7 @@ export class CastEntranceService {
     const own = beside.filter((one) => one.isNpc === piece.isNpc);
     const middles = (own.length > 0 ? own : beside).map((one) => pieceCentreOf(one, cellPx));
     if (middles.length > 0) return nearestOf(middles, meanOf(middles));
-    const [stage] = table.whiteBoards.filter(isStage);
+    const [stage] = table.boardsShown.filter(isStage);
     if (stage) return pointOffStage(stage, { x: (stage.width * cellPx) / 2, y: (stage.height * cellPx) / 2 }, cellPx);
     const { x, y } = tableRangeCentre(this.dock.tableRange());
     return this.tablePick.landingAt(x, y);

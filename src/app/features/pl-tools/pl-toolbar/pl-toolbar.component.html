@@ -30,7 +30,7 @@
     />
 
     @if (!folded()) {
-      <ui-toolbar-scenes />
+      <ui-toolbar-scenes (arrange)="arrange()" />
     }
 
     @if (!folded()) {

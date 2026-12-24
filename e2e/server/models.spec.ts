@@ -40,9 +40,10 @@ test.describe('3D models on the room server', () => {
     const gmCalls = watchAssets(gm.page, roomServer);
     const plCalls = watchAssets(pl.page, roomServer);
 
-    await giveModel(gm.page, 'knight.glb', uniqueGlb());
+    const model = uniqueGlb();
+    await giveModel(gm.page, 'knight.glb', model);
 
-    const upload = await uploadOf(gmCalls);
+    const upload = await uploadOf(gmCalls, model);
     expect(upload).toMatchObject({ status: 201, authorized: true });
     await expect
       .poll(() => plCalls.some((call) => call.method === 'GET' && call.id === upload.id && call.status === 200), {

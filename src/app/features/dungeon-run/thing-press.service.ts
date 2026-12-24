@@ -134,6 +134,8 @@ export class ThingPressService {
       const otherwise = isOpenable(thing.thing) ? 'open.tooFar' : `open.far.${thing.thing.kind}`;
       return this.pressed(thing.by !== null, () => this.atHand.openThing(thing), otherwise);
     }
+    const lock = this.atHand.locks().find((one) => one.doors.some(({ identifier }) => identifier === target?.id));
+    if (lock) return this.pressed(true, () => this.atHand.pickLock(lock), '');
     const door = this.atHand.barred().find(({ identifier }) => identifier === target?.id);
     if (door && this.doors.refusalOf(door) === 'locked') return this.pressed(false, () => {}, 'open.barred');
     const shut = doors.find(({ identifier }) => identifier === target?.id);
@@ -145,12 +147,17 @@ export class ThingPressService {
     const at = this.pick.landingAt(clientX, clientY);
     const [col, row] = [at.x, at.y].map((px) => Math.floor(px / this.tabletop.gridSize()));
     const isOver = ({ on: { x, y, w, h } }: SnareAtHand): boolean => col >= x && col < x + w && row >= y && row < y + h;
-    const snare = snares.find(isOver);
+    const snare = snares.find((one) => isOver(one) && one.stop !== 'knock-over');
     return snare ? this.pressed(snare.by !== null, () => this.atHand.seeTo(snare), 'snare.tooFar') : null;
   }
 
-  /** Opens a shut door by this seat's hand, as a press on it does, or says that it is locked. */
+  /**
+   * Opens a shut door by this seat's hand, as a press on it does; has the lock of one that is locked picked by whoever
+   * could, or says that it is locked.
+   */
   openDoor(door: Terrain): void {
+    const lock = this.atHand.locks().find(({ doors }) => doors.includes(door));
+    if (lock) return this.atHand.pickLock(lock);
     if (this.atHand.openDoor(door) !== 'locked') return;
     this.snackbar.show(this.t('feature.tabletop.contextMenu.doorLocked'));
   }

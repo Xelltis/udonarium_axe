@@ -1,18 +1,19 @@
 import { TestBed } from '@angular/core/testing';
 import { LegacyScratchMaskMigrationService } from '@axe/application/tabletop/legacy-scratch-mask-migration.service';
+import { Network } from '@axe/core/network/network';
 import { setNetworkIsolated } from '@axe/core/network/network-isolation';
 import { localDispatch } from '@axe/core/network/network-messaging';
 import { ObjectContext } from '@axe/core/sync/game-object';
 import { ObjectNode } from '@axe/core/sync/object-node';
 import { ObjectStore } from '@axe/core/sync/object-store';
 import { ObjectSynchronizer } from '@axe/core/sync/object-synchronizer';
+import { waitZeroTimeout } from '@axe/core/util/zero-timeout';
 import { PeerCursor } from '@axe/domain/peer/peer-cursor';
 import { PeerRole } from '@axe/domain/peer/peer-role';
 import { GameTable } from '@axe/domain/tabletop/game-table';
 import { GameTableMask } from '@axe/domain/tabletop/game-table-mask';
 import { GameTableScratchMask } from '@axe/domain/tabletop/game-table-scratch-mask';
 import { TEST_PROVIDERS } from '@axe/testing/test-providers';
-import { waitFor } from '@axe/testing/wait-for';
 
 /** Well past the delay a pass waits for, on the fake clock. */
 const WELL_PAST_A_PASS_MS = 1000;
@@ -22,6 +23,7 @@ describe('LegacyScratchMaskMigrationService', () => {
   let table: GameTable;
 
   beforeEach(() => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
     TestBed.configureTestingModule({ providers: [...TEST_PROVIDERS] });
     store = ObjectStore.instance;
     table = new GameTable('table-in-play');
@@ -41,20 +43,38 @@ describe('LegacyScratchMaskMigrationService', () => {
     return legacy;
   }
 
-  function nextTask(): Promise<void> {
-    return new Promise((resolve) => setTimeout(resolve, 0));
+  /** Lets what was told so far be heard, what this seat has yet to send as well, with no pass made of it yet. */
+  async function heard(): Promise<void> {
+    await waitZeroTimeout();
+    await vi.advanceTimersByTimeAsync(0);
+  }
+
+  /** Lets the clock go on well past the delay a pass waits for. */
+  async function passMade(): Promise<void> {
+    await vi.advanceTimersByTimeAsync(WELL_PAST_A_PASS_MS);
   }
 
   function withEverythingBelow(node: ObjectNode): ObjectNode[] {
     return [node, ...node.children.flatMap((child) => withEverythingBelow(child))];
   }
 
-  /** What an older seat sends for a legacy mask, taken off one built here and then put out of the store again. */
-  function sentByAnOlderSeat(identifier: string): { mask: ObjectContext; pieces: ObjectContext[] } {
-    const objects = withEverythingBelow(legacyOn(identifier, '届いたマスク'));
-    (objects[0] as GameTableScratchMask).isLock = true;
-    const [mask, ...pieces] = objects.map((object) => object.toContext());
-    for (const object of [...objects].reverse()) store.remove(object);
+  /**
+   * What an older seat sends for an object and all below it, taken off those built here and then put out of the store
+   * again. What this seat was about to send of them goes nowhere, as hearing that would make them anew in here.
+   */
+  function sentByAnOlderSeat(object: ObjectNode): ObjectContext[] {
+    const objects = withEverythingBelow(object);
+    const sent = objects.map((one) => one.toContext());
+    for (const one of [...objects].reverse()) store.remove(one);
+    Network.forgetPendingSends();
+    return sent;
+  }
+
+  /** What an older seat sends for a legacy mask (see {@link sentByAnOlderSeat}): the mask, and the pieces it is made of. */
+  function maskFromAnOlderSeat(identifier: string): { mask: ObjectContext; pieces: ObjectContext[] } {
+    const legacy = legacyOn(identifier, '届いたマスク');
+    legacy.isLock = true;
+    const [mask, ...pieces] = sentByAnOlderSeat(legacy);
     return { mask, pieces };
   }
 
@@ -65,45 +85,46 @@ describe('LegacyScratchMaskMigrationService', () => {
   async function somethingElseHappens(): Promise<void> {
     const piece = GameTableMask.create('ほかの駒', 2, 2, 100, 'unrelated-piece');
     table.appendChild(piece);
-    await vi.advanceTimersByTimeAsync(WELL_PAST_A_PASS_MS);
+    await passMade();
     piece.location = { name: 'table', x: 150, y: 50 };
     piece.commonDataElement!.getFirstElementByName('opacity')!.currentValue = 30;
     table.gridShow = true;
     PeerCursor.myCursor.movingCharacterIdentifier = piece.identifier;
     PeerCursor.myCursor.lastControlCharacterName = piece.name;
-    await vi.advanceTimersByTimeAsync(WELL_PAST_A_PASS_MS);
+    await passMade();
   }
 
   it('converts the legacy masks already in the room when it starts', async () => {
     legacyOn('already-here');
-    await nextTask();
+    await heard();
 
     TestBed.inject(LegacyScratchMaskMigrationService);
 
-    await waitFor(() => table.masks.length === 1, { description: 'the legacy mask to be converted' });
+    await passMade();
+    expect(table.masks).toHaveLength(1);
     expect(store.getObjects(GameTableScratchMask)).toEqual([]);
   });
 
   it('converts a legacy mask an older seat sends after the room has loaded, once all of it has arrived', async () => {
-    const sent = sentByAnOlderSeat('from-older-seat');
-    await nextTask();
+    const sent = maskFromAnOlderSeat('from-older-seat');
     const passes = vi.spyOn(LegacyScratchMaskMigrationService.prototype, 'migrate');
     TestBed.inject(LegacyScratchMaskMigrationService);
     ObjectSynchronizer.instance.initialize();
-    await waitFor(() => passes.mock.calls.length > 0, { description: 'the pass made on starting' });
+    await passMade();
     const passesBeforeArrival = passes.mock.calls.length;
+    expect(passesBeforeArrival).toBeGreaterThan(0);
 
     localDispatch('UPDATE_GAME_OBJECT', sent.mask, 'older-seat');
-    await waitFor(() => passes.mock.calls.length > passesBeforeArrival, {
-      description: 'a pass over the half-arrived mask',
-    });
+    await passMade();
 
+    expect(passes.mock.calls.length).toBeGreaterThan(passesBeforeArrival);
     expect(table.masks).toEqual([]);
     expect(store.get('from-older-seat')).toBeInstanceOf(GameTableScratchMask);
 
     for (const piece of sent.pieces) localDispatch('UPDATE_GAME_OBJECT', piece, 'older-seat');
-    await waitFor(() => table.masks.length === 1, { description: 'the arrived mask to be converted' });
+    await passMade();
 
+    expect(table.masks).toHaveLength(1);
     const mask = table.masks[0];
     expect(mask.name).toBe('届いたマスク');
     expect(mask.width).toBe(4);
@@ -118,25 +139,26 @@ describe('LegacyScratchMaskMigrationService', () => {
     legacyOn('left-for-an-editor');
     const passes = vi.spyOn(LegacyScratchMaskMigrationService.prototype, 'migrate');
     const service = TestBed.inject(LegacyScratchMaskMigrationService);
-    await waitFor(() => passes.mock.calls.length > 0, { description: 'the pass made on starting' });
+    await passMade();
 
+    expect(passes).toHaveBeenCalled();
     expect(service.migrate()).toBe(1);
     expect(table.masks).toEqual([]);
 
     PeerCursor.myCursor.role = PeerRole.Player;
 
-    await waitFor(() => table.masks.length === 1, { description: 'the promoted seat to convert the mask' });
+    await passMade();
+    expect(table.masks).toHaveLength(1);
     expect(store.getObjects(GameTableScratchMask)).toEqual([]);
   });
 
   it('does not look through the room again on unrelated changes while this seat may not convert', async () => {
-    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
     PeerCursor.createMyCursor();
     PeerCursor.myCursor.role = PeerRole.Guest;
     legacyOn('left-for-an-editor');
     const passes = vi.spyOn(LegacyScratchMaskMigrationService.prototype, 'migrate');
     TestBed.inject(LegacyScratchMaskMigrationService);
-    await vi.advanceTimersByTimeAsync(WELL_PAST_A_PASS_MS);
+    await passMade();
     expect(passes).toHaveBeenCalledTimes(1);
 
     await somethingElseHappens();
@@ -146,15 +168,14 @@ describe('LegacyScratchMaskMigrationService', () => {
   });
 
   it('does not look through the room again on unrelated changes while a mask waits for the rest of it', async () => {
-    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
     PeerCursor.createMyCursor();
     PeerCursor.myCursor.role = PeerRole.Player;
-    const sent = sentByAnOlderSeat('still-arriving');
+    const sent = maskFromAnOlderSeat('still-arriving');
     const passes = vi.spyOn(LegacyScratchMaskMigrationService.prototype, 'migrate');
     TestBed.inject(LegacyScratchMaskMigrationService);
     ObjectSynchronizer.instance.initialize();
     localDispatch('UPDATE_GAME_OBJECT', sent.mask, 'older-seat');
-    await vi.advanceTimersByTimeAsync(WELL_PAST_A_PASS_MS);
+    await passMade();
     const passesBeforeOtherChanges = passes.mock.calls.length;
     expect(passesBeforeOtherChanges).toBeGreaterThan(0);
     expect(store.get('still-arriving')).toBeInstanceOf(GameTableScratchMask);
@@ -169,28 +190,24 @@ describe('LegacyScratchMaskMigrationService', () => {
     const lateTable = new GameTable('table-arriving-late');
     lateTable.initialize();
     lateTable.appendChild(GameTableScratchMask.create('遅れた卓のマスク', 2, 2, 100, 'on-a-late-table'));
-    const objects = withEverythingBelow(lateTable);
-    const [tableSent, ...maskSent] = objects.map((object) => object.toContext());
-    for (const object of [...objects].reverse()) store.remove(object);
-    await nextTask();
+    const [tableSent, ...maskSent] = sentByAnOlderSeat(lateTable);
     const passes = vi.spyOn(LegacyScratchMaskMigrationService.prototype, 'migrate');
     TestBed.inject(LegacyScratchMaskMigrationService);
     ObjectSynchronizer.instance.initialize();
-    await waitFor(() => passes.mock.calls.length > 0, { description: 'the pass made on starting' });
+    await passMade();
     const passesBeforeArrival = passes.mock.calls.length;
+    expect(passesBeforeArrival).toBeGreaterThan(0);
 
     for (const piece of maskSent) localDispatch('UPDATE_GAME_OBJECT', piece, 'older-seat');
-    await waitFor(() => passes.mock.calls.length > passesBeforeArrival, {
-      description: 'a pass over the mask whose table has not arrived',
-    });
+    await passMade();
+    expect(passes.mock.calls.length).toBeGreaterThan(passesBeforeArrival);
     expect(store.getObjects(GameTableMask)).toEqual([]);
     expect(store.get('on-a-late-table')).toBeInstanceOf(GameTableScratchMask);
 
     localDispatch('UPDATE_GAME_OBJECT', tableSent, 'older-seat');
 
-    await waitFor(() => store.getObjects(GameTableMask).length === 1, {
-      description: 'the mask to be converted onto the table that arrived',
-    });
+    await passMade();
+    expect(store.getObjects(GameTableMask)).toHaveLength(1);
     expect(store.getObjects(GameTableMask)[0].parent).toBe(store.get('table-arriving-late'));
     expect(store.getObjects(GameTableScratchMask)).toEqual([]);
   });
@@ -200,16 +217,18 @@ describe('LegacyScratchMaskMigrationService', () => {
     PeerCursor.myCursor.role = PeerRole.Player;
     legacyOn('held-by-a-replay');
     setNetworkIsolated(true);
-    await nextTask();
+    await heard();
     const passes = vi.spyOn(LegacyScratchMaskMigrationService.prototype, 'migrate');
     TestBed.inject(LegacyScratchMaskMigrationService);
-    await waitFor(() => passes.mock.calls.length > 0, { description: 'the pass made on starting' });
+    await passMade();
+    expect(passes).toHaveBeenCalled();
     expect(table.masks).toEqual([]);
 
     setNetworkIsolated(false);
     PeerCursor.myCursor.lastControlCharacterName = '戻ってきた卓';
 
-    await waitFor(() => table.masks.length === 1, { description: 'the mask the replay held back to be converted' });
+    await passMade();
+    expect(table.masks).toHaveLength(1);
     expect(store.getObjects(GameTableScratchMask)).toEqual([]);
   });
 

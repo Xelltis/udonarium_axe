@@ -4,7 +4,7 @@ import { AdventurePatrolService, ROUND_STEP_MS } from '@axe/application/adventur
 import { AdventureSeatService } from '@axe/application/adventure/adventure-seat.service';
 import { ObjectStore } from '@axe/core/sync/object-store';
 import { rulesFieldOf } from '@axe/domain/adventure/rules-fields';
-import { changeRunOptions, readRunBands } from '@axe/domain/adventure/run-records';
+import { changeRunOptions, readFightersKept, readRunBands } from '@axe/domain/adventure/run-records';
 import { PeerCursor } from '@axe/domain/peer/peer-cursor';
 import { GameTable } from '@axe/domain/tabletop/game-table';
 import { ADVENTURE_PROVIDERS, type LittleFloor, littleFloor } from '@axe/testing/adventure-room';
@@ -50,6 +50,25 @@ describe('AdventurePatrolService', () => {
     await vi.advanceTimersByTimeAsync(ROUND_STEP_MS * 5);
     expect(acrossOf(floor, 'G')).toBe(6);
   });
+
+  it.each(['5.1', '5.2.1'] as const)(
+    'gives away one that goes unnoticed for keeping still, to those who see it move (%s)',
+    async (edition) => {
+      const floor = littleFloor(['aG......', '........'], 'gelatinous-cube');
+      floor.run.edition = edition;
+      floor.run.bands = JSON.stringify(readRunBands(floor.run.bands).map((band) => ({ ...band, mood: 'patrol' })));
+      await TestBed.inject(AdventureBoardService).prepare(floor.run);
+      vi.useFakeTimers();
+      const boards = TestBed.inject(AdventureBoardService);
+      const isKnown = (): boolean => boards.isKnown(boards.read(floor.run)!, floor.piece('G').sceneKey);
+      expect(isKnown()).toBe(false);
+      void patrol.round(floor.run);
+      await vi.advanceTimersByTimeAsync(ROUND_STEP_MS * 6);
+      const noticed = edition === '5.1' ? { stirred: true } : { noticedBy: [floor.piece('a').sceneKey] };
+      expect(readFightersKept(floor.run.fighters)[floor.piece('G').sceneKey]).toMatchObject(noticed);
+      expect(isKnown()).toBe(true);
+    }
+  );
 
   it('is where it was going at once out of sight, and where nothing is to take time', async () => {
     const floor = await laid('a#G.....');
@@ -117,6 +136,25 @@ describe('AdventurePatrolService', () => {
     floor.run.options = changeRunOptions('', { pace: 'instant' });
     for (let go = 0; go < 6; go++) await patrol.round(floor.run);
     expect(acrossOf(floor, 'G')).toBeLessThanOrEqual(10);
+  });
+
+  it('goes round what a spell left where it knows of that, and ends its round as it comes into what it does not', async () => {
+    const goesTo = async (knownTo: string[], rows: string[]): Promise<number> => {
+      const floor = await laid(...rows);
+      const wide = rows[0].length;
+      const cells = rows.map((_, row) => row * wide + 4);
+      const from = floor.piece('a').sceneKey;
+      const left = { spell: 'spike-growth', from, cells, level: 2, dc: 13, bonus: 0, plus: 0, turns: 100 };
+      floor.run.standing = JSON.stringify([{ ...left, knownTo: knownTo.map((one) => floor.piece(one).sceneKey) }]);
+      floor.run.options = changeRunOptions('', { pace: 'instant' });
+      await patrol.round(floor.run);
+      const across = acrossOf(floor, 'G');
+      floor.run.destroy();
+      vi.useRealTimers();
+      return across;
+    };
+    expect(await goesTo([], ['a#G.....'])).toBe(4);
+    expect(await goesTo(['G'], ['a#G.....'])).toBe(2);
   });
 
   it('stops short of where it would be heard or seen by another band, as long as that one lives', async () => {

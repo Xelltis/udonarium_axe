@@ -31,6 +31,7 @@ import { RoomPanelService } from '@axe/features/panels/room-panel.service';
 import { OwnedCharacterListPanelComponent } from '@axe/features/pl-tools/owned-character-list/owned-character-list-panel.component';
 import { PlToolbarComponent } from '@axe/features/pl-tools/pl-toolbar/pl-toolbar.component';
 import { TEST_PROVIDERS } from '@axe/testing/test-providers';
+import { UiToolbarScenesComponent } from '@axe/ui/components/toolbar-scenes/toolbar-scenes.component';
 import { TableToolDirective } from '@axe/ui/directives/table-tool.directive';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -110,24 +111,42 @@ describe('PlToolbarComponent', () => {
     expect(button.title).toContain('詳細');
   });
 
-  it('turns to the lineup of a scene of play, naming its tools, and back to the whole bar', () => {
+  it('turns to the lineup of a scene of play, naming its tools where the buttons are named, and back to the whole bar', () => {
     const scenes = TestBed.inject(ToolbarSceneService);
     const names = () =>
       Array.from<HTMLElement>(fixture.nativeElement.querySelectorAll('[data-testid="icon-button-text"]')).map((text) =>
         text.textContent?.trim()
       );
     setRole(PeerRole.Player);
-    scenes.choose('all');
+    scenes.choose('prepare');
     fixture.detectChanges();
     expect(names()).toEqual([]);
+
+    scenes.setNames(true);
+    scenes.choose('all');
+    fixture.detectChanges();
+    expect(names().length).toBeGreaterThan(5);
 
     fixture.nativeElement.querySelector('[data-testid="toolbar-scene-prepare"]').click();
     fixture.detectChanges();
     expect(names()).toEqual(['所有キャラクター一覧', 'コマを作る', 'キャラ取り込み', 'マイダイス', '画像']);
 
+    scenes.setNames(false);
     scenes.choose('all');
     fixture.detectChanges();
     expect(names()).toEqual([]);
+  });
+
+  it('opens the arrangement of the lineup it draws now, asked for from the menu of its tabs', () => {
+    const open = vi.spyOn(TestBed.inject(RoomPanelService), 'openMenuEditorOn').mockImplementation(() => undefined);
+    setRole(PeerRole.Player);
+    TestBed.inject(ToolbarSceneService).choose('prepare');
+    fixture.detectChanges();
+
+    fixture.debugElement.query(By.directive(UiToolbarScenesComponent)).componentInstance.arrange.emit();
+
+    expect(open).toHaveBeenCalledWith('plPrepare');
+    TestBed.inject(ToolbarSceneService).choose('all');
   });
 
   it('lets nothing be taken back while nothing was done, and takes it back once something was, put on the bar', () => {

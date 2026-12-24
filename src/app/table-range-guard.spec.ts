@@ -36,6 +36,8 @@ const WINDOW_SIZE_READERS: Readonly<Record<string, string>> = {
   'features/chat/chat-stream/chat-stream-panel.service.ts': 'opens a floating panel at the edge of the screen',
   'features/chat/chat-ticker/chat-ticker.component.ts': 'runs round the whole screen, as it does beside docked panels',
   'features/chat/stamp/stamp-picker.service.ts': 'opens a floating panel in the middle of the screen',
+  'features/dungeon-run/standing-marks/standing-marks.component.ts':
+    'stands a tip over the pointer up from the foot of the window it is fixed to, kept within the range',
   'features/dungeon-run/way-tip/way-tip.component.ts':
     'stands a tip left of or over the pointer by the edge of the window it is fixed to, kept within the range',
   'features/first-person/first-person-view/first-person-view.component.ts':

@@ -12,6 +12,7 @@ import { GameCharacter } from '@axe/domain/character/game-character';
 import { Config } from '@axe/domain/peer/config';
 import { PeerCursor } from '@axe/domain/peer/peer-cursor';
 import { canRoleEdit } from '@axe/domain/peer/peer-role';
+import { playsZones } from '@axe/domain/peer/protocol-marks';
 import { cellCenterOf } from '@axe/domain/tabletop/fog/cell-grid';
 import { GameTable } from '@axe/domain/tabletop/game-table';
 import type { MovePoint } from '@axe/domain/tabletop/move/blocked-path';
@@ -405,13 +406,6 @@ export class MoveInterruptService {
       .map((id) => this.objectStore.get<GameCharacter>(id))
       .filter((piece): piece is GameCharacter => piece instanceof GameCharacter);
     if (pieces.length < 1) return;
-    const zone = outcome.zone ?? '';
-    if (zone && outcome.pullsIn) {
-      const standing = pieces.filter((piece) => piece.engagementZone === '');
-      this.zones.pullInto(zone, [mover, ...standing]);
-    } else {
-      this.zones.formAt(point, [mover, ...pieces], outcome.atOnce === true);
-    }
     this.chat.sendSystemNotice(
       'movement',
       encodeI18nMessage('feature.zone.chat.interrupted', {
@@ -419,6 +413,13 @@ export class MoveInterruptService {
         mover: this.names.said(mover),
       })
     );
+    const zone = outcome.zone ?? '';
+    if (zone && outcome.pullsIn) {
+      const standing = pieces.filter((piece) => piece.engagementZone === '');
+      this.zones.pullInto(zone, [mover, ...standing]);
+    } else {
+      this.zones.formAt(point, [mover, ...pieces], outcome.atOnce === true);
+    }
   }
 
   /** Picks a piece to step in with, or puts it back. */
@@ -625,11 +626,11 @@ export class MoveInterruptService {
   private responderOf(piece: GameCharacter): string | null {
     if (piece.owner) {
       const owner = PeerCursor.findByUserId(piece.owner);
-      if (owner && owner.zoneProtocol === '1' && canRoleEdit(owner.role)) return owner.identifier;
+      if (owner && playsZones(owner) && canRoleEdit(owner.role)) return owner.identifier;
     }
     const masters = this.objectStore
       .getObjects<PeerCursor>(PeerCursor)
-      .filter((cursor) => cursor.isGameMaster && cursor.zoneProtocol === '1' && cursor.peerId.length > 0)
+      .filter((cursor) => cursor.isGameMaster && playsZones(cursor) && cursor.peerId.length > 0)
       .sort((a, b) => (a.peerId < b.peerId ? -1 : a.peerId > b.peerId ? 1 : 0));
     return masters[0]?.identifier ?? null;
   }

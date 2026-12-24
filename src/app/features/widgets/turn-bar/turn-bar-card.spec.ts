@@ -5,6 +5,7 @@ import {
   frameColourOf,
   NOW_COLOUR,
   PLAIN_COLOUR,
+  sideNameClampOf,
   turnBarLookOf,
   type TurnCard,
 } from '@axe/features/widgets/turn-bar/turn-bar-card';
@@ -51,6 +52,7 @@ describe('a face of the turn order', () => {
       expect(look['parts']).toEqual(expect.arrayContaining(['border-white/60', 'rounded-[10px]', 'border']));
       expect(look['parts']).not.toEqual(expect.arrayContaining([expect.stringMatching(/^bg-/)]));
       expect(look['aim']).toEqual(['text-[#8fd0ff]']);
+      expect(look['side']).toEqual(expect.arrayContaining(['flex-col', 'justify-center']));
     });
 
     it('is written in the colours of the island it is docked on, a face beside another in a band', () => {
@@ -69,12 +71,29 @@ describe('a face of the turn order', () => {
       expect(look['line']).toEqual(expect.arrayContaining(['flex-col', 'overflow-visible']));
       expect(look['parts']).toEqual(expect.arrayContaining(['flex-col', 'border-l-2', 'border-ui-border-panel']));
       expect(look['stroke']).toEqual(['bg-ui-border-panel', 'h-px']);
+      expect(look['side']).toContain('items-center');
+      expect(look['side']).not.toContain('flex-col');
+    });
+
+    it('cuts a side’s name at as many lines as are left above the buttons that move the side, one at the least', () => {
+      expect(sideNameClampOf(60, true)).toBe('line-clamp-2');
+      expect(sideNameClampOf(48, true)).toBe('line-clamp-1');
+      expect(sideNameClampOf(55.5, true)).toBe('line-clamp-2');
+      expect(sideNameClampOf(55, true)).toBe('line-clamp-1');
+      expect(sideNameClampOf(20, true)).toBe('line-clamp-1');
+      expect(sideNameClampOf(200, true)).toBe('line-clamp-3');
+    });
+
+    it('lets a side’s name run to three lines where nothing is kept below it', () => {
+      expect(sideNameClampOf(60, false)).toBe('line-clamp-3');
+      expect(sideNameClampOf(null, true)).toBe('line-clamp-3');
     });
 
     it('never gives a part two classes that set the same thing against each other', () => {
       const against = [
         ['flex-col', 'flex-row'],
         ['items-start', 'items-stretch'],
+        ['items-start', 'items-center'],
         ['w-px', 'h-px'],
         ['rounded-md', 'rounded-none'],
         ['p-0', 'px-2'],

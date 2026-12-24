@@ -17,6 +17,7 @@ import type { GameCharacter } from '@axe/domain/character/game-character';
 import { DataElement, DataElementAttribute, DataElementFieldType } from '@axe/domain/data/data-element';
 import { type CalcPass, createCalcPass, evaluateCalcElement } from '@axe/domain/data/data-element-calc-env';
 import { FEET_A_CELL } from '@axe/domain/rules5e/battle-ground';
+import { MOUNT } from '@axe/domain/rules5e/mounted';
 import {
   ABILITIES,
   type Ability,
@@ -110,7 +111,7 @@ export function readOwnSheet(piece: Sheeted, guesses = false): OwnSheet {
 }
 
 /** The creature the rules play a character of somebody's own as. */
-export function ownCreatureOf(piece: Sheeted): Creature {
+export function ownCreatureOf(piece: Sheeted & Partial<Pick<GameCharacter, 'mountable'>>): Creature {
   const { numbers, arms, blows } = readOwnSheet(piece);
   const { level, scores, stealth } = numbers;
   const attacks = arms.length > 0 ? namedApart(arms).map(attackOf) : [bareHands(level, scores[0])];
@@ -138,6 +139,7 @@ export function ownCreatureOf(piece: Sheeted): Creature {
     cr: level,
     xp: 0,
     actions: [...(blows > 1 ? [several] : []), ...attacks],
+    ...(piece.mountable === '1' ? { tags: [MOUNT] } : {}),
   };
 }
 

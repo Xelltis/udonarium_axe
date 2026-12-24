@@ -7,7 +7,8 @@ import { SHADOW_CASTERS_LAYER } from '@axe/infrastructure/table-3d/sprite-layer'
 import type { Table3dEffectLight, Table3dShadowLight } from '@axe/infrastructure/table-3d/table-3d-port';
 import { TABLE_3D_QUALITY } from '@axe/infrastructure/table-3d/table-3d-quality';
 import { lampColour, NO_LIGHT, type SceneVeil } from '@axe/infrastructure/table-3d/veil';
-import { Color, DirectionalLight, HemisphereLight, PointLight, type Scene, Vector3 } from 'three/webgpu';
+import { MatteSkyLight } from '@axe/infrastructure/three-kit/matte-sky-light';
+import { Color, DirectionalLight, PointLight, type Scene, Vector3 } from 'three/webgpu';
 
 /**
  * How much stronger the lights are made than the shares of the sky's light they give: a surface the
@@ -106,7 +107,7 @@ export class TableLights {
   private flickeredAt = 0;
   /** The sun or the moon, whose light falls the same everywhere. */
   readonly sun = new DirectionalLight(0xffffff, 0);
-  private readonly sky = new HemisphereLight(0xffffff, 0xffffff, LIGHT_SCALE);
+  private readonly sky = new MatteSkyLight(0xffffff, 0xffffff, LIGHT_SCALE);
   private lastSkyLight = '';
   private lastSkyDirection: SkyLight['direction'] = { x: 0, y: 0, z: 1 };
   private lastSky: SkyLight = skyLightAt(0.5);

@@ -17,6 +17,7 @@ describe('BoardSettings', () => {
       retitle: vi.fn(),
       changed: vi.fn(),
       resized: vi.fn(),
+      setsTables: vi.fn(() => true),
     };
     settings = new BoardSettings(host);
   });
@@ -51,6 +52,19 @@ describe('BoardSettings', () => {
     expect(board!.height).toBe(5);
     expect(board!.location.y + board!.height * 50).toBe(200 + 3 * 50);
     expect(host.resized).toHaveBeenCalledOnce();
+  });
+
+  it('sets the board on every table and back where the host lets this seat, and leaves it alone otherwise', () => {
+    settings.standsOnEveryTable = true;
+    expect(board!.standsOnEveryTable).toBe(true);
+    expect(settings.standsOnEveryTable).toBe(true);
+    expect(host.changed).toHaveBeenCalledOnce();
+
+    host.setsTables.mockReturnValue(false);
+    settings.standsOnEveryTable = false;
+    expect(board!.standsOnEveryTable).toBe(true);
+    expect(settings.setsTables).toBe(false);
+    expect(host.changed).toHaveBeenCalledOnce();
   });
 
   it('turns the board in whole degrees within one turn', () => {

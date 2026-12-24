@@ -109,6 +109,21 @@ describe('ROOM_SETTINGS', () => {
     }
   });
 
+  it('keeps being in a zone by standing in it, and how its tokens are stood, for the master to write', () => {
+    const from = sources();
+    const { zoneJoinOnEnter, zoneArrange } = ROOM_SETTINGS;
+    expect([zoneJoinOnEnter.writer, zoneArrange.writer]).toEqual(['shared', 'shared']);
+    expect([zoneJoinOnEnter.read(from), zoneArrange.read(from)]).toEqual([false, 'ring']);
+
+    zoneJoinOnEnter.write(from, true);
+    zoneArrange.write(from, 'columns');
+    expect([zoneJoinOnEnter.read(from), zoneArrange.read(from)]).toEqual([true, 'columns']);
+
+    zoneJoinOnEnter.write(from, false);
+    zoneArrange.write(from, 'ring');
+    expect([Config.instance.zoneJoinOnEnter, Config.instance.zoneArrange]).toEqual([null, null]);
+  });
+
   it('starts a table turned over to cells again at one cell a cell', () => {
     const from = sources();
     ROOM_SETTINGS.cellDistanceUnit.write(from, 'metre');

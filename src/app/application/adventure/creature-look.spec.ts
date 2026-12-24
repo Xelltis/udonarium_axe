@@ -5,10 +5,13 @@ import { BUNDLED_PIECE_MODELS } from '@axe/core/storage/bundled-models';
 import { CREATURE_COIN_URLS, creatureCoinUrl } from '@axe/domain/media/creature-coins';
 import { ADVENTURER_ROLES, adventurerOf } from '@axe/domain/rules5e/adventurers';
 import { type Creature, RULES_EDITIONS } from '@axe/domain/rules5e/rules-data';
+import { turnedThingsFor } from '@axe/domain/rules5e/turned-things';
 import { rulesShelf } from '@axe/testing/rules5e-fights';
 import { describe, expect, it } from 'vitest';
 
 const FOES = 'src/assets/images/foes';
+/** The pictures no creature is drawn as any more, kept for the rooms saved while one was. */
+const KEPT = ['druid.webp'];
 
 describe('lookOf', () => {
   const monsters = RULES_EDITIONS.flatMap((edition) => rulesShelf(edition).monsters);
@@ -22,7 +25,7 @@ describe('lookOf', () => {
 
   it('bundles no picture that nothing is drawn as', () => {
     const used = new Set(looks.map(({ look }) => look.url.split('/').pop()));
-    expect(readdirSync(FOES).filter((name) => !used.has(name))).toEqual([]);
+    expect(readdirSync(FOES).filter((name) => !used.has(name))).toEqual(KEPT);
   });
 
   it('draws a creature as a figure of its own kind, and one without any by a picture of it', () => {
@@ -30,7 +33,21 @@ describe('lookOf', () => {
     expect(lookOf(monster('goblin-boss')).model).toBe('goblin');
     expect(lookOf(monster('hobgoblin-captain')).model).toBeUndefined();
     expect(lookOf(monster('skeleton'))).toEqual({ url: './assets/images/foes/skeleton.webp' });
-    expect(adventurers.map((one) => lookOf(one).model)).toEqual(['knight', 'warrior', 'thief', 'wizard']);
+    expect(adventurers.map((one) => lookOf(one).model)).toEqual([
+      'knight',
+      'warrior',
+      'thief',
+      'wizard',
+      ...ADVENTURER_ROLES.slice(4),
+    ]);
+  });
+
+  it('draws a thing somebody has been turned into as something made of the same, and never as a coin', () => {
+    const things = turnedThingsFor('large');
+    const urls = things.map((one) => foeLookOf(one, 'coins').url);
+    expect(urls.filter((url) => !existsSync(url.replace('./', 'src/')))).toEqual([]);
+    expect(new Set(urls).size).toBe(7);
+    expect(lookOf({ id: 'thing-small-wood' })).toEqual({ url: './assets/images/model-pictures/prop_crate.icon.webp' });
   });
 
   it('draws one that goes by another name in the other edition as the same', () => {

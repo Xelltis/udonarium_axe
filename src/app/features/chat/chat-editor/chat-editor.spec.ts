@@ -1,9 +1,10 @@
 import { computed, signal } from '@angular/core';
 import { delay } from '@axe/core/util/delay';
-import { withoutChatDecoration } from '@axe/domain/chat/chat-decoration';
+import { CHAT_COLORS, withoutChatDecoration } from '@axe/domain/chat/chat-decoration';
 import { scanChatSyntax } from '@axe/domain/chat-syntax/chat-syntax';
 import { type ChatEditorField, type ChatEditorHost, mountChatEditor } from '@axe/features/chat/chat-editor/chat-editor';
 import { chatBubbleGap } from '@axe/features/chat/chat-editor/chat-editor-bubble';
+import type {} from '@tiptap/extensions';
 import { closeHistory } from '@tiptap/pm/history';
 import { TextSelection } from '@tiptap/pm/state';
 
@@ -365,6 +366,32 @@ describe('the chat editor', () => {
 
     const tipped = parent.querySelector('[data-tip="(2D6) ＞ 7"]');
     expect(tipped?.textContent).toBe('2d6');
+  });
+
+  it('tints a bubble notation with the colour it names, and one naming no colour with none of its own', () => {
+    const written = '[吹き出し:桃]こんにちは[bubble:zzz]';
+    const session = {
+      scan: computed(() => scanChatSyntax(written)),
+      diagnostics: signal([]),
+      annotations: signal([]),
+      rolls: signal([]),
+    };
+    field = mountChatEditor(parent, { text: written, selection: { from: 0, to: 0 }, focused: false }, {
+      ...host(),
+      session: () => session,
+    } as unknown as ChatEditorHost);
+
+    field.refresh(false);
+
+    const tinted = [...parent.querySelectorAll<HTMLElement>('.chat-rich-balloon')].map((span) => [
+      span.textContent,
+      span.style.getPropertyValue('--syntax-tint').trim(),
+    ]);
+    expect(tinted).toEqual([
+      ['[吹き出し:桃]', CHAT_COLORS.pink],
+      ['[bubble:zzz]', ''],
+    ]);
+    expect(parent.querySelector('.chat-rich-bubble')).toBeNull();
   });
 
   it('says it held the keys once taken off the page while holding them, and not once they went elsewhere', () => {

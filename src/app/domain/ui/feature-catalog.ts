@@ -236,6 +236,8 @@ export const FEATURE_CATALOG: readonly FeatureEntry[] = [
   }),
   entry('tableObjects', 'minigames', 'toll', { commands: ['minigames', 'chohan', 'sicbo'], manual: 'minigame' }),
   entry('tableObjects', 'dungeonRun', 'fort', { audience: 'playing', commands: ['dungeonRun'], manual: 'dungeon-run' }),
+  entry('tableObjects', 'dungeonFight', 'gavel', { audience: 'playing', manual: 'dungeon-fight', way: true }),
+  entry('tableObjects', 'dungeonMagic', 'auto_awesome', { audience: 'playing', manual: 'dungeon-magic', way: true }),
   entry('tableObjects', 'notes', 'sticky_note_2', { audience: 'playing', manual: 'notes', way: true, dock: 'note' }),
   entry('tableObjects', 'range', 'radar', {
     audience: 'playing',

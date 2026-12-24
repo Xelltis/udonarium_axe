@@ -77,6 +77,7 @@ npm start          # 開発サーバー（ng serve）
 npm run build      # プロダクションビルド（dist/とaxe_x.y.z.zipを作る）
 npm test           # ユニットテスト（Angularのビルダー経由のVitest）
 npx vitest run     # ユニットテスト（Vitestを直接。CIは両方を流す）
+npm run typecheck  # 型検査（テストは型を見ない）
 npm run lint       # ESLint
 npm run e2e        # PlaywrightのE2E
 npm run build:mcp  # AI連携のブリッジ（tools/axe-mcp）を1ファイルにまとめる

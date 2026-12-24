@@ -2,16 +2,18 @@ import { seededRandom, seedOf } from '@axe/core/util/seeded-random';
 import type { Loot } from '@axe/domain/adventure/run-pouch';
 import type { RunTreasure } from '@axe/domain/adventure/run-records';
 import type { OpenedKind, RunThing } from '@axe/domain/adventure/run-things';
+import { slayingDrawn } from '@axe/domain/rules5e/ammo';
+import { RARITIES, type Rarity } from '@axe/domain/rules5e/gear-kit';
 import {
+  foundTogether,
   gearOf,
   HEALING_POTIONS,
   mayRead,
   potionsOf,
-  RARITIES,
-  type Rarity,
   rarityOfScroll,
   scrollOf,
 } from '@axe/domain/rules5e/magic-items';
+import { beadsDrawn } from '@axe/domain/rules5e/magic-wonders';
 import type { Creature, RulesEdition, Spell } from '@axe/domain/rules5e/rules-data';
 import { type Draw, rollDice } from '@axe/domain/rules5e/rules-dice';
 
@@ -79,11 +81,18 @@ export function lootOf(asked: LootAsked): Loot {
     gold: has(chance) ? Math.max(1, Math.round(rollDice(dice, draw).total * each * deeper * times)) : 0,
     items: [
       ...(has(potion) ? [aPotion(asked, draw)] : []),
-      ...(has(gear) ? [something(gearOf, asked, draw)] : []),
+      ...(has(gear) ? [something(wornThings(asked), asked, draw)] : []),
       ...(has(scroll) ? [something(scrollsOf, asked, draw)] : []),
-    ].flatMap((id) => id ?? []),
+    ].flatMap((id) => (id === null ? [] : allFound(id, draw))),
   };
   return found;
+}
+
+/** Something as many times over as it is found together. */
+export function allFound(id: string, draw: Draw): string[] {
+  const dice = foundTogether(id);
+  const many = dice === undefined ? 1 : Math.max(1, rollDice(dice, draw).total);
+  return Array<string>(many).fill(beadsDrawn(slayingDrawn(id, draw), draw));
 }
 
 function aPotion(asked: LootAsked, draw: Draw): string | null {
@@ -91,15 +100,20 @@ function aPotion(asked: LootAsked, draw: Draw): string | null {
     const at = Math.min(HEALING_POTIONS.length - 1, RARITIES.indexOf(rarityAt(asked.floor, draw)));
     return HEALING_POTIONS[at];
   }
-  const others = (rarity: Rarity, edition: RulesEdition): string[] =>
-    potionsOf(rarity, edition).filter((id) => !HEALING_POTIONS.includes(id));
+  const others = (rarity: Rarity, edition: RulesEdition, party: readonly Creature[]): string[] =>
+    potionsOf(rarity, edition, party).filter((id) => !HEALING_POTIONS.includes(id));
   return something(others, asked, draw);
+}
+
+/** Everything to wear and to hold of a rarity that one of the party has a use for and none has on already. */
+function wornThings({ had }: LootAsked): Offer {
+  return (rarity, edition, party) => gearOf(rarity, edition, party).filter((id) => !had.includes(id));
 }
 
 /** Every scroll of a rarity that one of the party can make out. */
 function scrollsOf(rarity: Rarity, _: RulesEdition, party: readonly Creature[], spells: readonly Spell[]): string[] {
   return spells
-    .filter((spell) => spell.level > 0 && rarityOfScroll(spell) === rarity && party.some((one) => mayRead(one, spell)))
+    .filter((spell) => rarityOfScroll(spell) === rarity && party.some((one) => mayRead(one, spell)))
     .map(scrollOf);
 }
 
@@ -114,11 +128,11 @@ type Offer = (
  * One of what there is of a rarity drawn for the floor, or of the next rarity there is any of: a little
  * harder to come by first, as nothing to wear is common.
  */
-function something(offer: Offer, { floor, edition, party, spells, had }: LootAsked, draw: Draw): string | null {
+function something(offer: Offer, { floor, edition, party, spells }: LootAsked, draw: Draw): string | null {
   const drawn = RARITIES.indexOf(rarityAt(floor, draw));
   const pick = draw();
   for (const rarity of [...RARITIES.slice(drawn, drawn + 2), ...RARITIES.slice(0, drawn).reverse()]) {
-    const there = offer(rarity, edition, party, spells).filter((id) => offer !== gearOf || !had.includes(id));
+    const there = offer(rarity, edition, party, spells);
     if (there.length > 0) return there[Math.floor(pick * there.length)];
   }
   return null;

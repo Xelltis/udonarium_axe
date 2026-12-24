@@ -26,7 +26,13 @@ import {
 } from '@axe/domain/effect/scene/breath/breath-leftovers';
 import { type BreathLook, breathLookOf } from '@axe/domain/effect/scene/breath/breath-looks';
 import { laySandBand } from '@axe/domain/effect/scene/breath/breath-sand';
-import { type Gout, goutAt, type StreamSetting, throwGouts } from '@axe/domain/effect/scene/breath/breath-stream';
+import {
+  type Gout,
+  goutAt,
+  type GoutState,
+  type StreamSetting,
+  throwGouts,
+} from '@axe/domain/effect/scene/breath/breath-stream';
 import {
   type Choreography,
   nothingStaged,
@@ -171,6 +177,16 @@ function standingInWay(
   });
 }
 
+/** The gouts of a layer that are there to be seen at a moment, each with where it is. */
+function flyingAt(setting: StreamSetting, gouts: readonly Gout[], t: number): (readonly [Gout, GoutState])[] {
+  const flying: (readonly [Gout, GoutState])[] = [];
+  for (const gout of gouts) {
+    const state = goutAt(setting, gout, t);
+    if (state) flying.push([gout, state]);
+  }
+  return flying;
+}
+
 /** Draws the one stream of a cast at a moment: see the header. */
 function drawStream(
   drawn: Staged,
@@ -246,13 +262,11 @@ function drawStream(
     cell: U,
     seed: stage.seed,
   };
-  const flying = stream.layers.map(
-    ([layer, gouts]) => [layer, gouts.map((gout) => [gout, goutAt(stream.setting, gout, t)] as const)] as const
-  );
+  const flying = stream.layers.map(([layer, gouts]) => [layer, flyingAt(stream.setting, gouts, t)] as const);
   const drawLayers = (pass: number, which: (layer: GoutLayer) => boolean) => {
     for (const [layer, gouts] of flying) {
       if (!which(layer)) continue;
-      for (const [gout, state] of gouts) if (state) drawGout(brush, layer, gout, state, pass);
+      for (const [gout, state] of gouts) drawGout(brush, layer, gout, state, pass);
     }
   };
   drawLayers(0, (layer) => layer === 'curl');

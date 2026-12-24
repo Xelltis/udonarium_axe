@@ -46,6 +46,9 @@ describe('run-tally', () => {
     });
     expect(felledOf([band('1', true, 'chief', 'fallen')], pieces)).toEqual({ foes: 2, bosses: 1 });
     expect(felledOf([band('1', true, 'chief', 'hale')], pieces)).toEqual({ foes: 1, bosses: 0 });
+    const spared = new Set(['hale']);
+    expect(felledOf([band('1', true, 'chief', 'hale')], pieces, new Set(), spared)).toEqual({ foes: 2, bosses: 1 });
+    expect(felledOf([{ ...band('1', true, 'hale'), woken: true }], pieces)).toEqual({ foes: 1, bosses: 1 });
     for (const piece of pieces) piece.destroy();
   });
 

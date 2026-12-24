@@ -22,12 +22,13 @@ export class CreatureTypesService {
 
   /**
    * The kind of creature a monster of the rules is, by what a piece is by the rules: null for a piece that
-   * is no monster of the rules, and until the rules are read. Read inside a computed, it follows them.
+   * is no monster of the rules, and until the rules are read. What is settled of one of a creature is nothing to its
+   * kind. Read inside a computed, it follows them.
    */
   typeOf(rulesKey: string): CreatureType | null {
-    const type = this.known().get(rulesKey);
+    const [edition, creature] = rulesKey.split('/', 2);
+    const type = this.known().get([edition, creature].join('/'));
     if (type) return type;
-    const edition = rulesKey.split('/')[0];
     if (edition && !this.asked.has(edition)) {
       this.asked.add(edition);
       void this.read(edition);

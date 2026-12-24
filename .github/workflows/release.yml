@@ -41,8 +41,11 @@ jobs:
       - name: Lint
         run: npm run lint
 
+      - name: Typecheck
+        run: npm run typecheck
+
       - name: Test
-        run: npx ng test
+        run: npm test
 
       - name: Run semantic-release
         id: semantic

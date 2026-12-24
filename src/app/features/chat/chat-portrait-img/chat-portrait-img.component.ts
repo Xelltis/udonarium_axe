@@ -22,6 +22,7 @@ import { PointerDeviceService } from '@axe/application/input/pointer-device.serv
 import { ObjectChangeService } from '@axe/application/sync/object-change.service';
 import { PanelService } from '@axe/application/ui/panel.service';
 import { PanelDockService } from '@axe/application/ui/panel-dock.service';
+import { ThemeService } from '@axe/application/ui/theme.service';
 import { VisualNovelModeService } from '@axe/application/ui/visual-novel-mode.service';
 import { ImageStorage } from '@axe/core/storage/image-storage';
 import { ObjectStore } from '@axe/core/sync/object-store';
@@ -34,7 +35,7 @@ import { showsStagedPortraits, stagedPortraitHeight } from '@axe/domain/chat/por
 import { STAGED_LINE_MS } from '@axe/domain/chat/staged-line';
 import { portraitMotionOf } from '@axe/domain/visual-novel/portrait-motion';
 import { StageBalloonDirective } from '@axe/features/chat/chat-portrait-img/stage-balloon.directive';
-import { balloonInkClass, balloonWordsClass } from '@axe/ui/balloon/balloon-look';
+import { balloonGroundOf, balloonInkClass, balloonInkOn, balloonWordsClass } from '@axe/ui/balloon/balloon-look';
 import { BalloonOutlineComponent } from '@axe/ui/balloon/balloon-outline.component';
 import { EffectPictureComponent } from '@axe/ui/components/effect-picture/effect-picture.component';
 import { StampComponent } from '@axe/ui/components/stamp/stamp.component';
@@ -103,6 +104,7 @@ export class ChatPortraitImageComponent {
   private readonly stage = inject(PortraitStageService);
   private readonly portraitCues = inject(PortraitCueService);
   private readonly chatPreferences = inject(ChatPreferencesService);
+  private readonly theme = inject(ThemeService);
 
   readonly chatTabidentifier = input('');
   readonly isTilteTop = input(false);
@@ -317,6 +319,16 @@ export class ChatPortraitImageComponent {
   /** The mark a balloon on the stage carries over its corner, as novel mode's does, or null. */
   protected balloonMarkOf(balloon: StageBalloon): EmotionMarkLook | null {
     return vnEmotionMarkLook(balloon.emotionMark);
+  }
+
+  /** The colour a balloon's body is filled with on this reader's shade of page, empty for the shape's own. */
+  protected balloonGroundOf(balloon: StageBalloon): string {
+    return balloonGroundOf(balloon, this.theme.resolved() === 'dark');
+  }
+
+  /** The colour a balloon's words are written in on a ground its line asked for, null for the shape's own. */
+  protected balloonInkOf(balloon: StageBalloon): string | null {
+    return balloonInkOn(this.balloonGroundOf(balloon));
   }
 
   /** The classes a balloon's box is drawn and comes up with, for its shape. */

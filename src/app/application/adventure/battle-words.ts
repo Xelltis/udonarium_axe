@@ -43,15 +43,37 @@ export function wordOver(beat: Beat, words: RulesWords): WordOver | null {
       return beat.saved > 0 || beat.failed > 0
         ? { who: beat.who, word: say('deathSave', { saved: beat.saved, failed: beat.failed }), tone: 'plain' }
         : null;
+    case 'sickness':
+      if (beat.stage !== 'shows' && beat.stage !== 'worse') return null;
+      return { who: beat.who, word: words.doing(beat.name), tone: 'bad' };
+    case 'lured':
+      return beat.on && !beat.goes ? { who: beat.who, word: say('lured'), tone: 'bad' } : null;
+    case 'madness':
+      return {
+        who: beat.who,
+        word: say(beat.face === undefined ? 'frayed' : 'mad', { what: words.madness(beat.of).name }),
+        tone: 'bad',
+      };
     case 'sprung':
       if (snareCalled(beat.name) === 'keg') return null;
       return { who: beat.who, word: say('sprung', { what: words.doing(beat.name) }), tone: 'bad' };
     case 'spotted':
       return { who: beat.who, word: say('spotted'), tone: 'good' };
+    case 'madeOut':
+      return { who: beat.who, word: say('madeOut'), tone: 'good' };
+    case 'seenThrough':
+      return { who: beat.who, word: say('seenThrough'), tone: 'good' };
     case 'disarm':
+      if (beat.by && ['knock-over', 'hold-back', 'pry', 'unspring'].includes(beat.by)) return null;
       return { who: beat.who, word: say(beat.made ? 'disarmed' : 'botched'), tone: beat.made ? 'good' : 'bad' };
+    case 'unlock':
+      return { who: beat.who, word: say(beat.made ? 'unlocked' : 'lockHeld'), tone: beat.made ? 'good' : 'bad' };
+    case 'picksPocket':
+      return { who: beat.who, word: say(beat.made ? 'tookIt' : 'caughtAtIt'), tone: beat.made ? 'good' : 'bad' };
+    case 'burst':
+      return { who: beat.who, word: say(beat.made ? 'burst' : 'burstNot'), tone: beat.made ? 'good' : 'bad' };
     case 'hide':
-      return { who: beat.who, word: say('hidden'), tone: 'plain' };
+      return { who: beat.who, word: say(beat.failed ? 'unhidden' : 'hidden'), tone: beat.failed ? 'bad' : 'plain' };
     default:
       return null;
   }

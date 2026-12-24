@@ -1,7 +1,5 @@
-import { seededRandom } from '@axe/core/util/seeded-random';
-
-const GRADIENT_SIZE = 256;
-const MASK = GRADIENT_SIZE - 1;
+const LATTICE_SIDE = 256;
+const MASK = LATTICE_SIDE - 1;
 
 export interface ValueNoise {
   at(x: number, y: number): number;
@@ -11,18 +9,29 @@ function smooth(t: number): number {
   return t * t * (3 - 2 * t);
 }
 
+/** What `seededRandom` adds to its state before each number it gives. */
+const STATE_STEP = 0x6d2b79f5;
+
+/** The number `seededRandom` gives after so many others from a state it starts in, worked out without those others. */
+function numberAfter(start: number, others: number): number {
+  const state = (start + Math.imul(others + 1, STATE_STEP)) >>> 0;
+  let value = Math.imul(state ^ (state >>> 15), 1 | state);
+  value = (value + Math.imul(value ^ (value >>> 7), 61 | value)) ^ value;
+  return ((value ^ (value >>> 14)) >>> 0) / 4294967296;
+}
+
 /**
  * Value noise on a lattice, which is what gives open ground its shape.
  *
  * White noise per cell gives static, and static is not a landscape. Reading a coarse
  * lattice and easing between its corners gives hills and hollows of a chosen size.
+ *
+ * The corners of the lattice hold the numbers `seededRandom` gives for the seed, row by row, each worked
+ * out where it is read: a board reads a few hundred of the lattice's 65536.
  */
 export function makeValueNoise(seed: number): ValueNoise {
-  const rng = seededRandom(seed);
-  const values = new Float64Array(GRADIENT_SIZE * GRADIENT_SIZE);
-  for (let i = 0; i < values.length; i++) values[i] = rng();
-
-  const corner = (cx: number, cy: number) => values[(cy & MASK) * GRADIENT_SIZE + (cx & MASK)];
+  const start = Math.floor(Math.abs(seed)) % 4294967296 || 1;
+  const corner = (cx: number, cy: number) => numberAfter(start, (cy & MASK) * LATTICE_SIDE + (cx & MASK));
 
   return {
     at(x: number, y: number): number {

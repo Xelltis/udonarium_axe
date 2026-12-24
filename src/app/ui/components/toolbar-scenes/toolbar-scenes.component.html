@@ -1,22 +1,51 @@
-<div
-  class="border-ui-border-panel rounded-ui-sm docked-column:max-w-full docked-column:shrink docked-column:flex-wrap flex shrink-0 items-center border border-solid p-px"
-  role="group"
-  data-testid="toolbar-scenes"
-  [attr.aria-label]="'app.fab.sceneHint' | transloco"
-  [title]="'app.fab.sceneHint' | transloco"
->
-  @for (choice of choices; track choice) {
+@if (scenes.tabs()) {
+  <div
+    class="border-ui-border-panel rounded-ui-sm docked-column:max-w-full docked-column:shrink docked-column:flex-wrap flex shrink-0 items-center border border-solid p-px"
+    role="group"
+    data-testid="toolbar-scenes"
+    [attr.aria-label]="'app.fab.sceneHint' | transloco"
+    [title]="'app.fab.sceneHint' | transloco"
+    (contextmenu)="onContextMenu($event)"
+  >
+    @for (choice of choices; track choice) {
+      <button
+        type="button"
+        class="rounded-ui-sm text-ui-muted hover:text-ui-accent h-6 cursor-pointer border-none bg-transparent px-1.5 text-[11px] whitespace-nowrap transition-colors"
+        [class.bg-ui-accent-bg]="scenes.scene() === choice"
+        [class.text-ui-accent]="scenes.scene() === choice"
+        [class.font-semibold]="scenes.scene() === choice"
+        [attr.aria-pressed]="scenes.scene() === choice"
+        [attr.data-testid]="'toolbar-scene-' + choice"
+        (click)="scenes.choose(choice)"
+      >
+        {{ labelKeys[choice] | transloco }}
+      </button>
+    }
     <button
+      #more
       type="button"
-      class="rounded-ui-sm text-ui-muted hover:text-ui-accent h-6 cursor-pointer border-none bg-transparent px-1.5 text-[11px] whitespace-nowrap transition-colors"
-      [class.bg-ui-accent-bg]="scenes.scene() === choice"
-      [class.text-ui-accent]="scenes.scene() === choice"
-      [class.font-semibold]="scenes.scene() === choice"
-      [attr.aria-pressed]="scenes.scene() === choice"
-      [attr.data-testid]="'toolbar-scene-' + choice"
-      (click)="scenes.choose(choice)"
+      class="rounded-ui-sm text-ui-muted hover:text-ui-accent flex h-6 cursor-pointer items-center border-none bg-transparent px-1 transition-colors [&_i]:text-[16px]!"
+      aria-haspopup="menu"
+      data-testid="toolbar-scenes-more"
+      [title]="'app.fab.sceneMenu' | transloco"
+      [attr.aria-label]="'app.fab.sceneMenu' | transloco"
+      (click)="openMenuBelow(more)"
     >
-      {{ labelKeys[choice] | transloco }}
+      <i class="material-icons">more_horiz</i>
     </button>
-  }
-</div>
+  </div>
+} @else {
+  <button
+    #more
+    type="button"
+    class="border-ui-border-panel rounded-ui-sm text-ui-muted hover:text-ui-accent flex h-7 shrink-0 cursor-pointer items-center border border-solid bg-transparent px-1 transition-colors [&_i]:text-[16px]!"
+    aria-haspopup="menu"
+    data-testid="toolbar-scenes-more"
+    [title]="'app.fab.sceneMenu' | transloco"
+    [attr.aria-label]="'app.fab.sceneMenu' | transloco"
+    (click)="openMenuBelow(more)"
+    (contextmenu)="onContextMenu($event)"
+  >
+    <i class="material-icons">more_horiz</i>
+  </button>
+}

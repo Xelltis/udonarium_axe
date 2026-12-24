@@ -2,6 +2,7 @@ import { ChangeDetectionStrategy, Component, computed, effect, ElementRef, injec
 import { TRANSLATE_FN } from '@axe/application/i18n/translate.token';
 import { TableTriggerService } from '@axe/application/tabletop/table-trigger.service';
 import { TabletopService } from '@axe/application/tabletop/tabletop.service';
+import { answersHand } from '@axe/domain/tabletop/board-switch/switch-approach';
 import { CellBits } from '@axe/domain/tabletop/fog/cell-bits';
 import { cellCenterOf, CellGrid, cellGridOf, cellIndexOf } from '@axe/domain/tabletop/fog/cell-grid';
 import { triggerEffectLine } from '@axe/domain/tabletop/table-trigger';
@@ -83,7 +84,7 @@ export class TableTriggerOverlayComponent {
           hidden: !trigger.isShown,
           spent: pressed.retired || (definition.repeat === 'once' && Boolean(pressed.spent)),
           name: definition.label.trim() || trigger.name.trim() || this.t('feature.boardSwitch.unlabeled'),
-          effect: this.t('feature.boardSwitch.pressHere'),
+          effect: answersHand(definition.when) ? this.t('feature.boardSwitch.pressHere') : '',
           at,
         });
         continue;

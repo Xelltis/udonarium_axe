@@ -2,10 +2,12 @@ import { TestBed } from '@angular/core/testing';
 import { VisionService } from '@axe/application/tabletop/vision.service';
 import { WaterService } from '@axe/application/tabletop/water.service';
 import { ObjectStore } from '@axe/core/sync/object-store';
+import { tableColRowOf } from '@axe/domain/tabletop/fog/cell-grid';
 import { GameTable } from '@axe/domain/tabletop/game-table';
 import { TableAmbience } from '@axe/domain/tabletop/table-ambience';
 import { TableSelecter } from '@axe/domain/tabletop/table-selecter';
 import { Terrain } from '@axe/domain/tabletop/terrain';
+import { waterShoreOf } from '@axe/domain/tabletop/water/water-shore';
 import { TEST_PROVIDERS } from '@axe/testing/test-providers';
 
 describe('WaterService', () => {
@@ -77,6 +79,24 @@ describe('WaterService', () => {
     expect(service.waterAt(-5.5 * gridSize, -2.5 * gridSize)).not.toBeNull();
     expect(service.waterAt(25.5 * gridSize, 21.5 * gridSize)).not.toBeNull();
     expect(service.waterAt(-3.5 * gridSize, -2.5 * gridSize)).toBeNull();
+  });
+
+  it('has no shore past the edge of the board but against a block, as there is no floor there to run on over', async () => {
+    const film = await lay('water', 18, 18, 3, 3);
+    film.surfaceHeight = 0.005;
+    const rock = Terrain.create('岩', 1, 1, 1, '', '');
+    rock.location = { name: 'table', x: 20 * gridSize, y: 17 * gridSize };
+    table.appendChild(rock);
+    await Promise.resolve();
+    await Promise.resolve();
+    const grid = service.grid()!;
+
+    const across = waterShoreOf(grid, service.cells(), service.bankGroundOf).map((shore) => {
+      const { col, row } = tableColRowOf(grid, shore.across);
+      return `${col},${row}`;
+    });
+
+    expect([...across].sort()).toEqual(['17,18', '17,19', '18,17', '19,17', '20,17']);
   });
 
   it('keeps the table grid itself while all the water lies on the board', async () => {

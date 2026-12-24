@@ -16,6 +16,7 @@ import { DeedTileComponent } from '@axe/features/dungeon-run/deed-tile/deed-tile
       name="隠れる"
       picture="hide.webp"
       [isUp]="isUp()"
+      [isStruck]="isStruck()"
       (focus)="come($event)"
       (pointerenter)="come($event)"
     >
@@ -29,6 +30,7 @@ import { DeedTileComponent } from '@axe/features/dungeon-run/deed-tile/deed-tile
 })
 class OneTileComponent {
   readonly isUp = signal(false);
+  readonly isStruck = signal(false);
   readonly place = signal<PeekPlace | null>(null);
   readonly range = { left: 100, right: 900 };
 
@@ -63,6 +65,14 @@ describe('a tile of something to do', () => {
     expect(button().className).toContain('text-[#ffd166]');
   });
 
+  it('has its name struck through while what it is struck with is out of hand, and only then', () => {
+    const name = () => fixture.nativeElement.querySelector('[data-testid="deed-name"]') as HTMLElement;
+    expect(name().classList.contains('line-through')).toBe(false);
+    fixture.componentInstance.isStruck.set(true);
+    fixture.detectChanges();
+    expect(name().classList.contains('line-through')).toBe(true);
+  });
+
   it('is told of as a mouse comes over it, over the middle of it and within the table’s part of the screen', () => {
     const stands = (left: number) =>
       vi.spyOn(button(), 'getBoundingClientRect').mockReturnValue({ left, top: 500, width: 64 } as DOMRect);
@@ -78,6 +88,21 @@ describe('a tile of something to do', () => {
       ['668px', '492px'],
     ]);
     expect([...told()!.children].map((one) => one.textContent!.trim())).toEqual(['隠れる', '隠密', '難易度15']);
+  });
+
+  it('is told of under it where what is told is taller than there is room for above', () => {
+    vi.spyOn(HTMLElement.prototype, 'offsetHeight', 'get').mockReturnValue(120);
+    const tops = [500, 60].map((top) => {
+      const at = { left: 400, top, bottom: top + 80, width: 64 } as DOMRect;
+      vi.spyOn(button(), 'getBoundingClientRect').mockReturnValue(at);
+      button().dispatchEvent(new PointerEvent('pointerenter', { pointerType: 'mouse' }));
+      fixture.detectChanges();
+      return [told()!.style.top, told()!.classList.contains('-translate-y-full')];
+    });
+    expect(tops).toEqual([
+      ['492px', true],
+      ['148px', false],
+    ]);
   });
 
   it('is not told of under a finger, nor for the focus a press has put on it', () => {

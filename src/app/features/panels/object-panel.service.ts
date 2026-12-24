@@ -5,7 +5,7 @@ import { TRANSLATE_FN } from '@axe/application/i18n/translate.token';
 import { PointerDeviceService } from '@axe/application/input/pointer-device.service';
 import { PanelOption, PanelService } from '@axe/application/ui/panel.service';
 import { SelectionSignalService } from '@axe/application/ui/selection-signal.service';
-import { panelOptionAt, PointerPanelBox, sheetPanelTitle } from '@axe/application/ui/sheet-panel';
+import { panelOptionAt, PointerPanelBox, sheetPanelBox, sheetPanelTitle } from '@axe/application/ui/sheet-panel';
 import { GameObject } from '@axe/core/sync/game-object';
 import { GameCharacter } from '@axe/domain/character/game-character';
 import { CharacterSheetTarget } from '@axe/domain/tabletop/character-sheet-target';
@@ -30,6 +30,7 @@ const REMOTE_CONTROLLER_SIZE: ObjectPanelSize = { width: 700, height: 600 };
 const REMOTE_CONTROLLER_OFFSET = { x: 250, y: 175 };
 /** The sheet of a picture laid on the floor, opened by the pointer. */
 const FLOOR_PICTURE_SHEET: PointerPanelBox = { width: 360, height: 520, reachLeft: 180, reachUp: 120 };
+const SETTLING_SIZE: ObjectPanelSize = { width: 300, height: 420 };
 
 /** What one of these panels needs said about it to be able to leave for a window of its own. */
 interface DetachRequest {
@@ -181,6 +182,24 @@ export class ObjectPanelService {
       about: picture,
     };
     this.panelService.openLazy(load, option, (component) => (component.picture = picture));
+  }
+
+  /**
+   * Opens what its book leaves the game master to settle of a foe of an adventure, beside the pointer: from the menu of
+   * the piece.
+   */
+  openSettling(foe: GameCharacter): void {
+    const { width, height } = SETTLING_SIZE;
+    const option: PanelOption = {
+      title: this.t('feature.dungeonRun.settling.title', { name: this.names.shown(foe) }),
+      ...sheetPanelBox(this.pointerDeviceService.pointers[0], width, height),
+      about: foe,
+    };
+    this.panelService.openLazy(
+      () => import('@axe/features/dungeon-run/foe-settling/foe-settling.component').then((m) => m.FoeSettlingComponent),
+      option,
+      (component) => component.pieceIdentifier.set(foe.identifier)
+    );
   }
 
   /**

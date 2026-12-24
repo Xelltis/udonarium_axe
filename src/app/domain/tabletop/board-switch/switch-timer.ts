@@ -12,9 +12,14 @@ export const MAX_SWITCH_TIMERS = 10;
 /** How long a countdown that ran out is left standing before a switch starting another clears it away. */
 export const SWITCH_TIMER_LINGER_MS = 30_000;
 
-const SWITCH_LISTS = ['actions', 'offActions'] as const;
-
-type SwitchList = (typeof SWITCH_LISTS)[number];
+/** The lists a switch holds under the names a path writes them by: its two, then each word's own, `word0` on. */
+function namedLists(definition: SwitchDefinition): [name: string, actions: readonly SwitchAction[]][] {
+  return [
+    ['actions', definition.actions],
+    ['offActions', definition.offActions],
+    ...definition.heard.words.map((word, at): [string, readonly SwitchAction[]] => [`word${at}`, word.actions]),
+  ];
+}
 
 /**
  * Where an action stands in a switch, found as the very action the switch holds: the list it is
@@ -23,9 +28,9 @@ type SwitchList = (typeof SWITCH_LISTS)[number];
  * switch does not hold it.
  */
 export function switchActionPath(definition: SwitchDefinition, action: SwitchAction): string | null {
-  for (const list of SWITCH_LISTS) {
-    const steps = stepsTo(definition[list], action);
-    if (steps) return `${list}:${steps.join('.')}`;
+  for (const [name, list] of namedLists(definition)) {
+    const steps = stepsTo(list, action);
+    if (steps) return `${name}:${steps.join('.')}`;
   }
   return null;
 }
@@ -44,11 +49,12 @@ function stepsTo(actions: readonly SwitchAction[], wanted: SwitchAction): number
 
 /** The action a path written by {@link switchActionPath} leads to in a switch as it stands, or null. */
 export function switchActionAt(definition: SwitchDefinition, path: string): SwitchAction | null {
-  const [list, written, ...rest] = typeof path === 'string' ? path.split(':') : [];
-  if (rest.length > 0 || !(SWITCH_LISTS as readonly string[]).includes(list) || !written) return null;
+  const [name, written, ...rest] = typeof path === 'string' ? path.split(':') : [];
+  const list = namedLists(definition).find((held) => held[0] === name);
+  if (rest.length > 0 || !list || !written) return null;
   const steps = written.split('.');
   if (steps.length % 2 === 0 || steps.some((step) => !/^\d+$/.test(step))) return null;
-  let actions: readonly SwitchAction[] = definition[list as SwitchList];
+  let actions = list[1];
   let found: SwitchAction | null = null;
   for (const [order, step] of steps.map(Number).entries()) {
     if (order % 2 === 0) {

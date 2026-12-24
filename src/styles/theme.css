@@ -108,6 +108,7 @@
   --animate-hit-flash: hitFlash 420ms ease-out;
   --animate-fog-drift: fogDrift 90s ease-in-out infinite alternate;
   --animate-hit-shake: hitShake 420ms ease-in-out;
+  --animate-limit-glow: limitGlow 640ms ease-out;
   --animate-heal-rise: healRise 760ms ease-out;
   --animate-heal-glow: healGlow 760ms ease-out;
   --animate-chat-slide-in: chatSlideIn 200ms ease-out;

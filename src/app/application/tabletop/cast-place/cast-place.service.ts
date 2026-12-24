@@ -88,7 +88,7 @@ export class CastPlaceService implements CastMover {
   isInScene(piece: GameCharacter): boolean {
     const table = TableSelecter.instance.viewTable;
     if (!table) return false;
-    return isInScene(piece, table.whiteBoards, {
+    return isInScene(piece, table.boardsShown, {
       boardOf: () => {
         const board = this.objectStore.get(benchIdOf(piece) || boardSurfaceOf(piece));
         return board instanceof WhiteBoard ? board : null;
@@ -171,7 +171,7 @@ export class CastPlaceService implements CastMover {
 
   /** The boards of the table in view this seat is shown, which leaves a bench only the master sees to the master. */
   private boardsSeen(): WhiteBoard[] {
-    const boards = TableSelecter.instance.viewTable?.whiteBoards ?? [];
+    const boards = TableSelecter.instance.viewTable?.boardsShown ?? [];
     return PeerCursor.isMyselfGameMaster ? boards : boards.filter((board) => !isMastersBench(board));
   }
 }

@@ -15,11 +15,23 @@ import {
 } from '@axe/domain/adventure/lookout';
 import type { RunCast } from '@axe/domain/adventure/run-board';
 import { readRunFight, readRunOptions } from '@axe/domain/adventure/run-records';
-import { stepsToKnownSnare, stepsToSnare } from '@axe/domain/adventure/run-snares';
+import { stepsIntoFilth, stepsToKnownSnare, stepsToSnare } from '@axe/domain/adventure/run-snares';
 import { PeerCursor } from '@axe/domain/peer/peer-cursor';
-import { type Fighter, isUp } from '@axe/domain/rules5e/battle';
-import { GROUND, groundIs, reachOf, wayTo } from '@axe/domain/rules5e/battle-ground';
+import { type Fighter, isHere, isUnbeaten, isUp } from '@axe/domain/rules5e/battle';
+import {
+  footprintOf,
+  GROUND,
+  groundIs,
+  isEthereal,
+  type Reach,
+  reachOf,
+  wayTo,
+} from '@axe/domain/rules5e/battle-ground';
+import { cryingOf, hearsCry } from '@axe/domain/rules5e/cries';
+import { strollerOf } from '@axe/domain/rules5e/gait';
+import { isInJar } from '@axe/domain/rules5e/magic-jar';
 import { shutBySnares } from '@axe/domain/rules5e/snares';
+import { cellsOfFilth, FILTH_DREAD } from '@axe/domain/rules5e/trodden-ground';
 import { holdOn } from '@axe/domain/rules5e/uses';
 
 /** One a hand has carried, with the cell it was taken up from. */
@@ -32,7 +44,7 @@ export interface Carried extends RunCast {
  * floor that has been seen, a foe making the walker out, somebody standing where it would stop, or there
  * being no way there at all.
  */
-export type WalkStop = 'held' | 'snare' | 'door' | 'unseen' | 'noticed' | 'crowded' | 'noWay';
+export type WalkStop = 'held' | 'snare' | 'filth' | 'door' | 'unseen' | 'noticed' | 'crowded' | 'noWay';
 
 /** How a walk along a way goes: how many of its steps are taken, and what ends it short of its end. */
 export interface WalkPlan {
@@ -77,9 +89,7 @@ export class AdventureLookoutService {
     for (const { from, ...one } of moved) {
       const to = one.fighter.at;
       this.march.leave(one);
-      const walker = { at: from, span: one.fighter.span, opens: true };
-      const shut = shutBySnares(board.battle, one.fighter);
-      const way = wayTo(reachOf(board.battle.ground, walker, Infinity, { shut }), to);
+      const way = wayTo(this.reachAfoot(board, one.fighter, from), to);
       const steps = way.length > 1 ? this.stepsOf(board, one, way, companions) : 0;
       if (way.length < 2) isStuck = true;
       if (way.length < 2 || steps < way.length - 1) this.boards.stand(board, one.piece, way[steps] ?? from);
@@ -100,6 +110,7 @@ export class AdventureLookoutService {
     for (const [index, cell] of cells.entries()) {
       if (!this.boards.isExplored(board)) break;
       await this.steps.step(walker.piece, board.table, board.grid, cell, index === cells.length - 1);
+      this.boards.bringRiders(board, walker.piece);
       if (walker.fighter.hidden !== undefined) await new Promise((rest) => setTimeout(rest, MOVE_STEP_MS));
     }
     return cells.length > 0;
@@ -113,8 +124,7 @@ export class AdventureLookoutService {
    */
   foresee(board: AdventureBoard, one: RunCast, from: number): (to: number) => WalkPlan | null {
     const companions = this.march.companions(board, one);
-    const walker = { at: from, span: one.fighter.span, opens: true };
-    const reach = reachOf(board.battle.ground, walker, Infinity, { shut: shutBySnares(board.battle, one.fighter) });
+    const reach = this.reachAfoot(board, one.fighter, from);
     return (to) => {
       if (to === from) return null;
       const way = wayTo(reach, to);
@@ -125,17 +135,19 @@ export class AdventureLookoutService {
 
   /**
    * The bands that make out one of the party now, by their names, pieces still carried by a hand left out.
-   * With a fight going on, only one that is close by does.
+   * With a fight going on, only one that is close by does, and one that hears a creature cry out (see `hearsCry`).
    */
   noticing(board: AdventureBoard): string[] {
     const within = readRunFight(board.run.fight) ? NOTICED_IN_FIGHT_FEET : NOTICED_FEET;
     const carried = new Set(PeerCursor.linkedCursors().map(({ carrying }) => carrying));
     const party = board.cast.filter(({ mark, band, fighter }) => !band && isUp(fighter) && !carried.has(mark));
+    const criers = board.cast.flatMap(({ fighter }) => (cryingOf(fighter) ? [fighter] : []));
     const bands = new Set<string>();
     for (const { band, fighter } of board.cast) {
       if (!band || band.roused || bands.has(band.id)) continue;
       const watcher = { fighter, mood: band.mood };
-      if (party.some((hero) => makesOut(board.battle, watcher, hero.fighter, within))) bands.add(band.id);
+      const isMadeOut = party.some((hero) => makesOut(board.battle, watcher, hero.fighter, within));
+      if (isMadeOut || criers.some((crier) => hearsCry(board.battle, fighter, crier))) bands.add(band.id);
     }
     return [...bands];
   }
@@ -147,12 +159,15 @@ export class AdventureLookoutService {
       watchers.some((watcher) => makesOut(board.battle, watcher, { ...hero, at }, NOTICED_IN_FIGHT_FEET));
   }
 
-  /** The bands the party sees and has not been noticed by, each by its name and with those of it that are seen. */
+  /**
+   * The bands the party sees and has not been noticed by, each by its name and with those of it that are seen: those
+   * who are up, or who lie helpless in their resting places.
+   */
   unaware({ cast, seen }: AdventureBoard): { readonly id: string; readonly seen: readonly RunCast[] }[] {
     const bands = new Map<string, RunCast[]>();
     for (const one of cast) {
       const { band, fighter, mark } = one;
-      if (!band || band.roused || band.stung || !isUp(fighter) || !seen.has(mark)) continue;
+      if (!band || band.roused || band.stung || !isUnbeaten(fighter) || !seen.has(mark)) continue;
       bands.set(band.id, [...(bands.get(band.id) ?? []), one]);
     }
     return [...bands].map(([id, seen]) => ({ id, seen }));
@@ -175,9 +190,20 @@ export class AdventureLookoutService {
     return plan.steps;
   }
 
+  /** Where one of the party gets to from a cell afoot: round the traps it knows of, and round filth where it can. */
+  private reachAfoot({ battle }: AdventureBoard, fighter: Fighter, from: number): Reach {
+    const shut = shutBySnares(battle, fighter);
+    const filth = cellsOfFilth(battle, fighter);
+    const dread = (_: number, to: number): number => {
+      const under = footprintOf(battle.ground.grid, { at: to, span: fighter.span });
+      return under.some((cell) => filth.has(cell)) ? FILTH_DREAD : 0;
+    };
+    return reachOf(battle.ground, strollerOf(fighter, from), Infinity, { shut, ...(filth.size > 0 ? { dread } : {}) });
+  }
+
   /**
    * How a walk along a way goes, and what ends it short of its end: as it is walked, or, told before it is,
-   * by the traps the party knows of and the foes it has seen alone.
+   * by the traps the party knows of and the foes it has seen alone. A container with a soul in it is carried along one.
    */
   private planOf(
     board: AdventureBoard,
@@ -187,7 +213,8 @@ export class AdventureLookoutService {
     isTold: boolean
   ): WalkPlan {
     const { battle } = board;
-    if (holdOn(fighter)) return { way, steps: 0, stop: 'held', door: null, isNoticed: false };
+    if ((fighter.gone && !isInJar(fighter)) || holdOn(fighter))
+      return { way, steps: 0, stop: 'held', door: null, isNoticed: false };
     let steps = way.length - 1;
     let stop: WalkStop | null = null;
     const cut = (to: number, why: WalkStop): void => {
@@ -198,10 +225,13 @@ export class AdventureLookoutService {
     const party = board.cast.flatMap(({ band, fighter: one }) => (band ? [] : [one]));
     const snare = isTold ? stepsToKnownSnare(battle, fighter, way) : stepsToSnare(battle, fighter, way, party);
     if (snare !== null) cut(snare, 'snare');
-    const door = way.findIndex((cell) => groundIs(battle.ground, cell, GROUND.door));
+    const filth = stepsIntoFilth(battle, fighter, way);
+    if (filth !== null) cut(filth, 'filth');
+    const isThrough = isEthereal(fighter);
+    const door = isThrough ? -1 : way.findIndex((cell) => groundIs(battle.ground, cell, GROUND.door));
     if (door > 0) cut(door - 1, 'door');
     const unseen = way.findIndex((cell, at) => at > 0 && !this.vision.isCellShown(board.grid, cell));
-    if (unseen > 0) cut(unseen - 1, 'unseen');
+    if (unseen > 0 && !isThrough) cut(unseen - 1, 'unseen');
     let isNoticed = false;
     if (readRunOptions(board.run.options).stopsAtNotice) {
       if (!piece.lightEnabled) this.boards.shade(board, way);
@@ -214,7 +244,8 @@ export class AdventureLookoutService {
     }
     const others = new Set(
       board.cast
-        .filter((one) => one.piece !== piece && !one.fighter.dead && !companions.includes(one))
+        .filter((one) => one.piece !== piece && isHere(one.fighter) && !companions.includes(one))
+        .filter((one) => isEthereal(one.fighter) === isThrough)
         .map((one) => one.fighter.at)
     );
     while (steps > 0 && others.has(way[steps])) {

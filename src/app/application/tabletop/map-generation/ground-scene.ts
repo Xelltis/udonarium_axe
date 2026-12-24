@@ -14,7 +14,14 @@ import {
 } from '@axe/domain/map-editor/scene';
 import { IMAGE_TEXTURE_PREFIX } from '@axe/domain/map-editor/textures';
 import { GridType } from '@axe/domain/tabletop/game-table';
-import { type GroundPatch, type MapBlocks, MapPaint, type MapPoint, MapSize } from '@axe/domain/tabletop/map-blocks';
+import {
+  type GroundPatch,
+  type MapBlocks,
+  MapPaint,
+  type MapPoint,
+  MapSize,
+  type MapTint,
+} from '@axe/domain/tabletop/map-blocks';
 
 /** What lies past the walls of a place whose walls say where it ends. */
 const PAST_WALLS = '#000000';
@@ -46,7 +53,8 @@ function fillFor(material: DungeonMaterial): FillStyle {
  * the table and every one of them synced.
  *
  * Under walls thinner than their cells the floor is darkened round where they stand, and everything past
- * the outer ones is black, so that the place ends at its walls.
+ * the outer ones is black, so that the place ends at its walls. What is laid thinly over the ground, as
+ * snow is, lies on the floor and under all of that.
  */
 export function buildGroundScene(
   size: MapSize,
@@ -54,7 +62,8 @@ export function buildGroundScene(
   materials: GroundMaterials,
   cellPx: number,
   gridType: GridType = GridType.SQUARE,
-  wallGround?: MapBlocks['wallGround']
+  wallGround?: MapBlocks['wallGround'],
+  tints: readonly MapTint[] = []
 ): MapScene {
   // The ground is painted on the same cells the blocks stand on. Painted as squares under a
   // hex board it would drift from them by an eighth of a cell across, since a hex column is
@@ -77,7 +86,7 @@ export function buildGroundScene(
       }
     }
   }
-  scene.layers.push(layer);
+  scene.layers.push(layer, ...tintLayers(tints));
 
   if (wallGround) {
     scene.background = PAST_WALLS;
@@ -90,6 +99,25 @@ export function buildGroundScene(
   }
 
   return scene;
+}
+
+/** The tints as layers of cells over the floor, those of one colour that follow one another on one layer. */
+function tintLayers(tints: readonly MapTint[]): CellLayer[] {
+  const layers: CellLayer[] = [];
+  let last: MapTint | null = null;
+  for (const tint of tints) {
+    if (tint.color !== last?.color || tint.opacity !== last.opacity) {
+      layers.push({ ...(createLayer('cell', 'tint') as CellLayer), opacity: tint.opacity });
+    }
+    last = tint;
+    const { x, y, w, h } = tint.rect;
+    for (let row = y; row < y + h; row++) {
+      for (let col = x; col < x + w; col++) {
+        layers[layers.length - 1].cells[cellKey(col, row)] = { type: 'solid', color: tint.color };
+      }
+    }
+  }
+  return layers;
 }
 
 /** A layer of black patches given in cells, laid on a picture whose first cell begins at an origin. */

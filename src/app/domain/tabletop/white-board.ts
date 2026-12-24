@@ -3,6 +3,7 @@ import { SyncObject, SyncVar } from '@axe/core/sync/decorator';
 import { type SavedAttributes } from '@axe/core/sync/object-serializer';
 import { takePersistedIdentifierOut, takeUpPersistedIdentifier } from '@axe/core/sync/persisted-identifier';
 import { clamp } from '@axe/core/util/clamp';
+import { EVERY_TABLE, isEveryTableMark } from '@axe/domain/tabletop/every-table';
 import { appendPieceDataElements } from '@axe/domain/tabletop/piece-data-elements';
 import { TabletopObject } from '@axe/domain/tabletop/tabletop-object';
 
@@ -53,6 +54,22 @@ export class WhiteBoard extends TabletopObject {
   @SyncVar() benchSeenBy: string = '';
   /** On a bench, how many rows deep it is while nobody stands past them, written as text; empty for one. */
   @SyncVar() benchRows: string = '';
+  /**
+   * Which tables the board stands on, as {@link standsOnEveryTable} reads it: {@link EVERY_TABLE} for every
+   * table of the room, or empty for the one it was made on alone, which holds it either way.
+   */
+  @SyncVar() everyTable: string = '';
+
+  /**
+   * Whether the board stands on every table of the room, in the same place on each, rather than on the
+   * table that holds it alone. What waits or stands on it stands with it, wherever the table in view is.
+   */
+  get standsOnEveryTable(): boolean {
+    return isEveryTableMark(this.everyTable);
+  }
+  set standsOnEveryTable(every: boolean) {
+    this.everyTable = every ? EVERY_TABLE : '';
+  }
 
   /**
    * The pictures stuck onto the board, which have to travel with it when it is saved.

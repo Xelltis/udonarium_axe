@@ -1,0 +1,25 @@
+<!--
+  What is told of the spells under the pointer, beside it: the name of each, who cast it, how long it lasts, and the hit
+  points left of the part of a wall pointed at. It takes no press, which goes to the table under it.
+-->
+@if (told().length > 0 && place(); as at) {
+  <div
+    class="bg-ui-panel text-ui-text shadow-ui-md border-ui-border-panel pointer-events-none fixed flex w-max flex-col gap-1.5 rounded-xl border border-solid px-3 py-2 text-sm/snug"
+    data-testid="standing-told"
+    role="status"
+    [style.bottom.px]="at.bottom"
+    [style.left.px]="at.left"
+    [style.max-width.px]="width"
+    [style.top.px]="at.top"
+    [style.zIndex]="zIndex"
+  >
+    @for (one of told(); track one.id) {
+      <span class="flex flex-col" data-testid="standing-told-one">
+        <span class="truncate font-bold">{{ one.name }}</span>
+        @for (line of one.lines; track $index) {
+          <span class="truncate text-[0.9em]">{{ line }}</span>
+        }
+      </span>
+    }
+  </div>
+}

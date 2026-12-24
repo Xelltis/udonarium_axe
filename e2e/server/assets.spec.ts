@@ -42,9 +42,10 @@ test.describe('assets on the room server', () => {
     const gmCalls = watchAssets(gm.page, roomServer);
     const plCalls = watchAssets(pl.page, roomServer);
 
-    await addImage(gm.page, 'gm.png', uniquePng());
+    const picture = uniquePng();
+    await addImage(gm.page, 'gm.png', picture);
 
-    const upload = await uploadOf(gmCalls);
+    const upload = await uploadOf(gmCalls, picture);
     expect(upload).toMatchObject({ status: 201, authorized: true });
     await expect
       .poll(() => plCalls.some((call) => call.method === 'GET' && call.id === upload.id && call.status === 200), {
@@ -60,8 +61,9 @@ test.describe('assets on the room server', () => {
     const room = uniqueName('閉じた画像の卓');
     await createRoom(gm.page, room);
     const gmCalls = watchAssets(gm.page, roomServer);
-    await addImage(gm.page, 'closed.png', uniquePng());
-    const { roomKey, id } = await uploadOf(gmCalls);
+    const picture = uniquePng();
+    await addImage(gm.page, 'closed.png', picture);
+    const { roomKey, id } = await uploadOf(gmCalls, picture);
     const elsewhere = '0'.repeat(32);
 
     const seat = await askStore(roomServer, roomKey, id, `Bearer ${assetTokenFor(roomServer, roomKey, 'guest')}`);
@@ -83,8 +85,9 @@ test.describe('assets on the room server', () => {
     const room = uniqueName('消える画像の卓');
     await createRoom(gm.page, room);
     const gmCalls = watchAssets(gm.page, roomServer);
-    await addImage(gm.page, 'gone.png', uniquePng());
-    const { roomKey, id } = await uploadOf(gmCalls);
+    const picture = uniquePng();
+    await addImage(gm.page, 'gone.png', picture);
+    const { roomKey, id } = await uploadOf(gmCalls, picture);
     const token = `Bearer ${assetTokenFor(roomServer, roomKey, 'gm')}`;
     expect((await askStore(roomServer, roomKey, id, token)).status).toBe(200);
 
@@ -104,8 +107,9 @@ test.describe('assets on the room server', () => {
     const room = uniqueName('あとから入る卓');
     await createRoom(gm.page, room);
     const gmCalls = watchAssets(gm.page, roomServer);
-    await addImage(gm.page, 'before.png', uniquePng());
-    const upload = await uploadOf(gmCalls);
+    const picture = uniquePng();
+    await addImage(gm.page, 'before.png', picture);
+    const upload = await uploadOf(gmCalls, picture);
     expect(upload.status).toBe(201);
 
     const pl = await openSeat(browser, roomServer, 'PLさん');
@@ -185,9 +189,10 @@ test.describe('assets on the room server', () => {
     const gmCalls = watchAssets(gm.page, roomServer);
     const plCalls = watchAssets(pl.page, roomServer);
 
-    await addAudio(gm.page, 'gm.mp3', uniqueMp3());
+    const sound = uniqueMp3();
+    await addAudio(gm.page, 'gm.mp3', sound);
 
-    const upload = await uploadOf(gmCalls);
+    const upload = await uploadOf(gmCalls, sound);
     expect(upload).toMatchObject({ status: 201, authorized: true });
     await expect
       .poll(() => plCalls.some((call) => call.method === 'GET' && call.id === upload.id && call.status === 200), {

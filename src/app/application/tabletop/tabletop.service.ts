@@ -1,4 +1,4 @@
-import { computed, DestroyRef, inject, Injectable, Injector, Signal } from '@angular/core';
+import { computed, DestroyRef, inject, Injectable, Injector, Signal, untracked } from '@angular/core';
 import { TRANSLATE_FN } from '@axe/application/i18n/translate.token';
 import { RolePermissionService } from '@axe/application/permission/role-permission.service';
 import { ObjectChangeService } from '@axe/application/sync/object-change.service';
@@ -163,7 +163,10 @@ export class TabletopService {
 
   private locationMap: Map<ObjectIdentifier, LocationName> = new Map();
   private surfaceMap: Map<ObjectIdentifier, string> = new Map();
-  /** The bench each piece waits on, and for a board whether only the master sees it. */
+  /**
+   * The bench each piece waits on, and for a board whether only the master sees it and whether it stands
+   * on every table.
+   */
   private benchMap: Map<ObjectIdentifier, string> = new Map();
   private parentMap: Map<ObjectIdentifier, ObjectIdentifier> = new Map();
   private characterCache = new TabletopCache<GameCharacter>(() => {
@@ -191,7 +194,7 @@ export class TabletopService {
   private whiteBoardCache = new TabletopCache<WhiteBoard>(() => {
     const viewTable = this.tableSelecter.viewTable;
     if (!viewTable) return [];
-    const boards = viewTable.whiteBoards;
+    const boards = viewTable.boardsShown;
     return PeerCursor.isMyselfGameMaster ? boards : boards.filter((board) => !isMastersBench(board));
   });
   private terrainCache = new TabletopCache<Terrain>(() => {
@@ -243,7 +246,10 @@ export class TabletopService {
   get lightSources(): LightSource[] {
     return this.lightSourceCache.objects;
   }
-  /** The boards on the table in view; a bench only the master sees is among them only for the master. */
+  /**
+   * The boards standing on the table in view (`GameTable.boardsShown`), its own and those set to stand on
+   * every table; a bench only the master sees is among them only for the master.
+   */
   get whiteBoards(): WhiteBoard[] {
     return this.whiteBoardCache.objects;
   }
@@ -304,10 +310,14 @@ export class TabletopService {
     return bench instanceof WhiteBoard && bench.parent instanceof GameTable ? bench.parent : null;
   }
 
-  /** Whether a piece waits on the bench of a table other than the one in view. */
+  /**
+   * Whether a piece waits on the bench of a table other than the one in view, which is not drawn there: a
+   * bench set to stand on every table stands on the one in view too (`GameTable.boardsShown`).
+   */
   private waitsByAnotherTable(piece: GameCharacter): boolean {
-    const table = this.tableWaitedBy(piece);
-    return table !== null && table !== this.tableSelecter.viewTable;
+    const bench = this.objectStore.get(benchIdOf(piece));
+    if (!(bench instanceof WhiteBoard) || bench.standsOnEveryTable) return false;
+    return bench.parent instanceof GameTable && bench.parent !== this.tableSelecter.viewTable;
   }
 
   /** The cursor of every peer in the room, this reader's included. Not cached, unlike the rest. */
@@ -320,6 +330,28 @@ export class TabletopService {
   }
 
   /**
+   * A table came into the room or went out of it, which may change the table in view without the table
+   * selecter changing: the chosen table may come after the selecter that chose it, as a room is joined,
+   * where the first table stood in for it till then, or one in view may be taken out quietly. Whatever
+   * follows the selecter's version (`versionOf`) to find the table in view is told the selecter changed,
+   * and what stands on the table in view is found again.
+   */
+  private tableCameOrWent(): void {
+    untracked(() => {
+      this.refreshTableInView();
+      this.objectChange.notifyChanged(this.tableSelecter.identifier);
+    });
+  }
+
+  /** Finds again what stands on the table in view, and tells whatever follows each kind of it. */
+  private refreshTableInView(): void {
+    for (const aliasName of [...TABLE_CHILD_ALIASES, GameCharacter.aliasName]) {
+      this.refreshCache(aliasName);
+      this.objectChange.notifyCollectionChanged(aliasName);
+    }
+  }
+
+  /**
    * Keeps the caches of what stands on the table in step. Every change is heard, not only the table's
    * own kinds: a change to an object that is not on the table, or not there any more, refreshes its kind
    * as well.
@@ -328,14 +360,15 @@ export class TabletopService {
     this.refreshCacheAll();
     this.objectChange.objectAdded$.subscribe((e) => {
       this.refreshCache(e.aliasName);
+      if (e.aliasName === GameTable.aliasName) this.tableCameOrWent();
+    }, this.destroyRef);
+    this.objectChange.objectRemoved$.subscribe((e) => {
+      if (e.aliasName === GameTable.aliasName) this.tableCameOrWent();
     }, this.destroyRef);
     this.objectChange.objectChanged$.subscribe((event) => {
       this.followMySeat();
       if (event.identifier === this.currentTable.identifier || event.identifier === this.tableSelecter.identifier) {
-        for (const aliasName of [...TABLE_CHILD_ALIASES, GameCharacter.aliasName]) {
-          this.refreshCache(aliasName);
-          this.objectChange.notifyCollectionChanged(aliasName);
-        }
+        this.refreshTableInView();
         return;
       }
 
@@ -348,6 +381,7 @@ export class TabletopService {
         this.updateMap(object);
         this.objectChange.notifyCollectionChanged(event.aliasName);
         if (object instanceof GameCharacter) this.refreshCarried();
+        if (object instanceof WhiteBoard) this.refreshWaiting();
       }
     }, this.destroyRef);
     this.objectChange.objectDeleted$.subscribe((event) => {
@@ -542,6 +576,15 @@ export class TabletopService {
     if (cache) cache.refresh();
   }
 
+  /**
+   * Reads again the pieces out on the table, those waiting on a bench among them, which stand on the
+   * table in view or not as the bench does: set to stand on every table or not, held by another table.
+   */
+  private refreshWaiting(): void {
+    this.refreshCache(GameCharacter.aliasName);
+    this.objectChange.notifyCollectionChanged(GameCharacter.aliasName);
+  }
+
   /** Reads again what may follow a piece, which is on the table or off it as the piece is. */
   private refreshCarried(): void {
     for (const aliasName of CARRIED_ALIASES) {
@@ -618,7 +661,8 @@ export class TabletopService {
 
 /** What of a thing moves it on or off the table in view for waiting on a bench, or for being one. */
 function benchMarkOf(object: TabletopObject): string {
-  return object instanceof WhiteBoard ? (isMastersBench(object) ? 'master' : '') : benchIdOf(object);
+  if (!(object instanceof WhiteBoard)) return benchIdOf(object);
+  return `${isMastersBench(object) ? 'master' : ''}${object.standsOnEveryTable ? ' every table' : ''}`;
 }
 
 class TabletopCache<T extends TabletopObject> {

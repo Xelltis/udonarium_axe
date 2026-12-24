@@ -303,6 +303,19 @@ describe('GameTableSettingComponent', () => {
       expect(table.gridShow).toBe(true);
     });
 
+    it('takes the grid off the one wall whose box is cleared, the others keeping it', () => {
+      const box: HTMLInputElement = fixture.nativeElement.querySelector('[data-testid="table-wall-grid-east"]');
+
+      box.click();
+
+      expect([table.northWallGrid, table.eastWallGrid, table.southWallGrid, table.westWallGrid]).toEqual([
+        true,
+        false,
+        true,
+        true,
+      ]);
+    });
+
     it('offers the colour of the grid in a field for colours', () => {
       const field: HTMLInputElement = fixture.nativeElement.querySelector('input[name="tableGridColor"]');
 

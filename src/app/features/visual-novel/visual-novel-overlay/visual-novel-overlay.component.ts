@@ -327,6 +327,8 @@ export class VisualNovelOverlayComponent {
   /** What the stage shows for the line being read; see {@link VnStageViewService}. */
   readonly speakerName = this.stage.speakerName;
   readonly balloonShape = this.stage.balloonShape;
+  protected readonly balloonGround = this.stage.balloonGround;
+  protected readonly balloonInk = this.stage.balloonInk;
   readonly bubbleEnterClass = this.stage.bubbleEnterClass;
   protected readonly windowEnterClass = this.stage.windowEnterClass;
   protected readonly balloonInkClass = balloonInkClass;

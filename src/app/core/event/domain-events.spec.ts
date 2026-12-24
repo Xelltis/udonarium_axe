@@ -4,6 +4,7 @@ import {
   alarmTimeUp$,
   callDiceThrow,
   callHandOrder,
+  callLineToHear,
   callPartyOrder,
   diceThrow$,
   emitAlarmPop,
@@ -19,8 +20,10 @@ import {
   focusViews$,
   gatherViews$,
   handOrder$,
+  lineToHear$,
   messageAdded$,
   modelMotion$,
+  NO_FIGHT_NTH,
   partyOrder$,
   pieceWord$,
   revealSealedDice$,
@@ -30,6 +33,7 @@ import {
   sendMessage$,
   startCutIn$,
   stopCutInByBgm$,
+  type WallOrdered,
 } from '@axe/core/event/domain-events';
 import { Network } from '@axe/core/network/network';
 import { localDispatch } from '@axe/core/network/network-messaging';
@@ -262,6 +266,18 @@ describe('domain-events emit→subscribe wiring', () => {
     expect([most.length, most[0].dice.length]).toEqual([40, 60]);
   });
 
+  it('hears what is answered with no fight on, which nothing is counted in', () => {
+    const asked: unknown[] = [];
+    const unsub = handOrder$.subscribe((event) => asked.push(event));
+    const order = { run: 'run', who: 'hero', key: 'answer', answer: { key: 'ask', pick: '-' } };
+
+    localDispatch('HAND_ORDER', { ...order, nth: NO_FIGHT_NTH }, 'peer-a');
+    localDispatch('HAND_ORDER', { ...order, nth: NO_FIGHT_NTH - 1 }, 'peer-a');
+    unsub();
+
+    expect(asked).toEqual([{ ...order, nth: NO_FIGHT_NTH, from: 'peer-a' }]);
+  });
+
   it('tells of what a hand asks for in its turn and of whose seat it was, and of nothing it cannot read', () => {
     const asked: unknown[] = [];
     const unsub = handOrder$.subscribe((event) => asked.push(event));
@@ -274,12 +290,48 @@ describe('domain-events emit→subscribe wiring', () => {
     localDispatch('HAND_ORDER', { ...order, key: 'a'.repeat(201) }, 'peer-a');
     localDispatch('HAND_ORDER', { ...order, who: undefined }, 'peer-a');
     localDispatch('HAND_ORDER', null, 'peer-a');
+    localDispatch('HAND_ORDER', { ...order, amount: 9, cures: ['poisoned', 3, ''] }, 'peer-a');
+    localDispatch('HAND_ORDER', { ...order, amount: -1, cures: 'poisoned' }, 'peer-a');
+    localDispatch('HAND_ORDER', { ...order, amount: 1.5, cures: Array(99).fill('poisoned') }, 'peer-a');
+    localDispatch('HAND_ORDER', { ...order, at: 5, item: 'Shortbow' }, 'peer-a');
+    localDispatch('HAND_ORDER', { ...order, at: 5, up: 30 }, 'peer-a');
+    localDispatch('HAND_ORDER', { ...order, up: -5 }, 'peer-a');
+    localDispatch('HAND_ORDER', { ...order, to: 5, aloft: 30 }, 'peer-a');
+    localDispatch('HAND_ORDER', { ...order, to: 5, aloft: -5 }, 'peer-a');
+    localDispatch('HAND_ORDER', { ...order, item: 3 }, 'peer-a');
+    localDispatch('HAND_ORDER', { ...order, item: 'a'.repeat(201) }, 'peer-a');
+    localDispatch('HAND_ORDER', { ...order, at: 5, spared: ['friend', 4, ''] }, 'peer-a');
+    localDispatch('HAND_ORDER', { ...order, spared: 'friend' }, 'peer-a');
+    localDispatch('HAND_ORDER', { ...order, whoever: true }, 'peer-a');
+    localDispatch('HAND_ORDER', { ...order, whoever: 'yes' }, 'peer-a');
+    localDispatch('HAND_ORDER', { ...order, spared: Array(99).fill('friend') }, 'peer-a');
+    localDispatch('HAND_ORDER', { ...order, answer: { key: 'a'.repeat(400), pick: '-', more: 1 } }, 'peer-a');
+    localDispatch('HAND_ORDER', { ...order, answer: { key: 'a'.repeat(401), pick: '-' } }, 'peer-a');
+    localDispatch('HAND_ORDER', { ...order, answer: { key: 'ask' } }, 'peer-a');
     unsub();
 
     expect(asked).toEqual([
       { ...order, to: 12, at: 4, targets: ['foe'], from: 'peer-a' },
       { ...order, from: 'peer-a' },
       { ...order, targets: Array(40).fill('foe'), from: 'peer-a' },
+      { ...order, amount: 9, cures: ['poisoned'], from: 'peer-a' },
+      { ...order, from: 'peer-a' },
+      { ...order, cures: Array(20).fill('poisoned'), from: 'peer-a' },
+      { ...order, at: 5, item: 'Shortbow', from: 'peer-a' },
+      { ...order, at: 5, up: 30, from: 'peer-a' },
+      { ...order, from: 'peer-a' },
+      { ...order, to: 5, aloft: 30, from: 'peer-a' },
+      { ...order, to: 5, from: 'peer-a' },
+      { ...order, from: 'peer-a' },
+      { ...order, from: 'peer-a' },
+      { ...order, at: 5, spared: ['friend'], from: 'peer-a' },
+      { ...order, from: 'peer-a' },
+      { ...order, whoever: true, from: 'peer-a' },
+      { ...order, from: 'peer-a' },
+      { ...order, spared: Array(40).fill('friend'), from: 'peer-a' },
+      { ...order, answer: { key: 'a'.repeat(400), pick: '-' }, from: 'peer-a' },
+      { ...order, from: 'peer-a' },
+      { ...order, from: 'peer-a' },
     ]);
   });
 
@@ -294,6 +346,12 @@ describe('domain-events emit→subscribe wiring', () => {
     localDispatch('PARTY_ORDER', { run: 'run', doing: 'open', who: 'hero', what: 'f9' }, 'peer-a');
     localDispatch('PARTY_ORDER', { run: 'run', doing: 'putOn', who: 'hero', what: ['shield-1'] }, 'peer-a');
     localDispatch('PARTY_ORDER', { run: 'run', doing: 'dance' }, 'peer-a');
+    localDispatch(
+      'PARTY_ORDER',
+      { run: 'run', doing: 'cast', who: 'hero', order: { key: 'k', at: 4, up: 'x' } },
+      'peer-a'
+    );
+    localDispatch('PARTY_ORDER', { run: 'run', doing: 'cast', who: 'hero', order: { at: 4 } }, 'peer-a');
     localDispatch('PARTY_ORDER', { run: '', doing: 'longRest' }, 'peer-a');
     localDispatch('PARTY_ORDER', null, 'peer-a');
     expect(asked).toEqual([
@@ -304,15 +362,40 @@ describe('domain-events emit→subscribe wiring', () => {
       { run: 'run', doing: 'descend', from: 'peer-a' },
       { run: 'run', doing: 'open', who: 'hero', what: 'f9', from: 'peer-a' },
       { run: 'run', doing: 'putOn', who: 'hero', from: 'peer-a' },
+      { run: 'run', doing: 'cast', who: 'hero', order: { key: 'k', at: 4 }, from: 'peer-a' },
+      { run: 'run', doing: 'cast', who: 'hero', from: 'peer-a' },
     ]);
 
     const send = vi.spyOn(Network.instance, 'send').mockImplementation(() => undefined);
     callPartyOrder({ run: 'run', doing: 'longRest' }, null);
-    expect([asked.length, send.mock.calls.length]).toEqual([8, 0]);
+    expect([asked.length, send.mock.calls.length]).toEqual([10, 0]);
     callPartyOrder({ run: 'run', doing: 'longRest' }, 'peer-b');
     unsub();
-    expect(asked).toHaveLength(8);
+    expect(asked).toHaveLength(10);
     expect(send.mock.calls).toEqual([[expect.objectContaining({ eventName: 'PARTY_ORDER' }), 'peer-b']]);
+    send.mockRestore();
+  });
+
+  it('asks one seat to hear a line, reading nothing out of it that is not what it should be', () => {
+    const send = vi.spyOn(Network.instance, 'send').mockImplementation(() => undefined);
+    const asked: unknown[] = [];
+    const unsub = lineToHear$.subscribe((event) => asked.push(event));
+    const line = { line: 'line-1', rolled: 'line-0', trail: { chain: ['bell'], presser: 'hero', seat: 'me' } };
+
+    callLineToHear(line, 'peer-gm');
+    localDispatch('LINE_TO_HEAR', line, 'peer-a');
+    localDispatch('LINE_TO_HEAR', { line: 'line-2', trail: { chain: ['bell', 7, ''], presser: 3 } }, 'peer-a');
+    localDispatch('LINE_TO_HEAR', { line: 'line-3', rolled: {}, trail: { chain: Array(50).fill('x') } }, 'peer-a');
+    localDispatch('LINE_TO_HEAR', { line: 4 }, 'peer-a');
+    localDispatch('LINE_TO_HEAR', null, 'peer-a');
+    unsub();
+
+    expect(send.mock.calls).toEqual([[expect.objectContaining({ eventName: 'LINE_TO_HEAR', data: line }), 'peer-gm']]);
+    expect(asked).toEqual([
+      { ...line, from: 'peer-a' },
+      { line: 'line-2', rolled: '', trail: { chain: ['bell'], presser: '', seat: '' }, from: 'peer-a' },
+      { line: 'line-3', rolled: '', trail: { chain: Array(20).fill('x'), presser: '', seat: '' }, from: 'peer-a' },
+    ]);
     send.mockRestore();
   });
 
@@ -330,6 +413,94 @@ describe('domain-events emit→subscribe wiring', () => {
     expect(asked).toHaveLength(1);
     expect(send.mock.calls).toEqual([[expect.objectContaining({ eventName: 'HAND_ORDER', data: order }), 'peer-b']]);
     send.mockRestore();
+  });
+
+  it('hears how a wall is to be laid, and of one it cannot read nothing', () => {
+    const asked: { readonly wall?: unknown }[] = [];
+    const unsub = handOrder$.subscribe((event) => asked.push(event));
+    const order = { run: 'run', who: 'hero', nth: 3, key: 'wall' };
+    const wall = {
+      points: [4, 18, 20],
+      side: 'left',
+      flat: true,
+      slopes: true,
+      spares: ['friend'],
+      pushes: { foe: 7 },
+      about: 'up',
+      up: 15,
+      lifts: { ogre: 'under', giant: 'over' },
+    };
+
+    localDispatch('HAND_ORDER', { ...order, wall }, 'peer-a');
+    const told = {
+      points: [4],
+      side: 'up',
+      flat: 'yes',
+      slopes: 1,
+      spares: ['a', 3, ''],
+      pushes: { foe: -1, friend: 2 },
+      about: 7,
+      up: -5,
+      lifts: { ogre: 'beside', '': 'over', giant: 1 },
+    };
+    localDispatch('HAND_ORDER', { ...order, wall: told }, 'peer-a');
+    localDispatch('HAND_ORDER', { ...order, wall: { points: [4], pushes: 'foe', spares: 'friend' } }, 'peer-a');
+    for (const points of [undefined, [], [4, -1], [4, 1.5], Array(49).fill(4)])
+      localDispatch('HAND_ORDER', { ...order, wall: { ...wall, points } }, 'peer-a');
+    const lifts = Object.fromEntries(Array.from({ length: 99 }, (_, nth) => [`foe${nth}`, 'over']));
+    localDispatch('HAND_ORDER', { ...order, wall: { ...wall, lifts, spares: Array(99).fill('friend') } }, 'peer-a');
+    unsub();
+
+    expect(asked.slice(0, 3).map((one) => one.wall)).toEqual([
+      wall,
+      { points: [4], spares: ['a'], pushes: { friend: 2 } },
+      { points: [4] },
+    ]);
+    expect(asked.slice(3, 8).every((one) => !('wall' in one))).toBe(true);
+    expect(asked[8].wall).toMatchObject({ spares: Array(40).fill('friend') });
+    expect(Object.keys((asked[8].wall as WallOrdered).lifts!)).toHaveLength(40);
+  });
+
+  it('hears what is asked of a spell, by name and in words, leaving out what is too long and what is one too many', () => {
+    const heard: { readonly asked?: unknown }[] = [];
+    const unsub = handOrder$.subscribe((event) => heard.push(event));
+    const order = { run: 'run', who: 'hero', nth: 3, key: 'commune' };
+    const words = ['Is it far?', 7, '', 'a'.repeat(200), 'a'.repeat(201)];
+    for (const asked of [
+      { of: ['foes', 3], words },
+      { of: Array(40).fill('foes'), words: Array(40).fill('Why?') },
+    ])
+      localDispatch('HAND_ORDER', { ...order, asked }, 'peer-a');
+    for (const asked of ['foes', null, { of: ['foes'] }, { words }])
+      localDispatch('HAND_ORDER', { ...order, asked }, 'peer-a');
+    unsub();
+    expect(heard.map(({ asked }) => asked)).toEqual([
+      { of: ['foes'], words: ['Is it far?', 'a'.repeat(200)] },
+      { of: Array(10).fill('foes'), words: Array(10).fill('Why?') },
+      ...[undefined, undefined, undefined, undefined],
+    ]);
+  });
+
+  it('hears where lights are to be put up, leaving out what is no cell, and no more of them than there may be', () => {
+    const asked: { readonly points?: unknown }[] = [];
+    const unsub = handOrder$.subscribe((event) => asked.push(event));
+    const order = { run: 'run', who: 'hero', nth: 3, key: 'places' };
+    for (const points of [[4, 18], [4, -1, 1.5, '7'], 'here', Array(40).fill(4)])
+      localDispatch('HAND_ORDER', { ...order, points }, 'peer-a');
+    unsub();
+
+    expect(asked.map((one) => one.points)).toEqual([[4, 18], [4], undefined, Array(12).fill(4)]);
+  });
+
+  it('hears how the hit points a spell divides are shared out, by whole numbers alone and for as many as there may be', () => {
+    const asked: { readonly shares?: unknown }[] = [];
+    const unsub = handOrder$.subscribe((event) => asked.push(event));
+    const order = { run: 'run', who: 'hero', nth: 3, key: 'mass-heal', targets: ['a', 'b'] };
+    for (const shares of [[400, 300], [400, -1, 1.5, '7', null], 700, Array(60).fill(10)])
+      localDispatch('HAND_ORDER', { ...order, shares }, 'peer-a');
+    unsub();
+
+    expect(asked.map((one) => one.shares)).toEqual([[400, 300], [400], undefined, Array(40).fill(10)]);
   });
 
   it('has a word shown over a piece, meant as it says or neither way, and none too long to be one', () => {

@@ -4,9 +4,11 @@ import { ObjectChangeService } from '@axe/application/sync/object-change.service
 import { VisionService } from '@axe/application/tabletop/vision.service';
 import { TurnOrderService } from '@axe/application/turn/turn-order.service';
 import { ObjectStore } from '@axe/core/sync/object-store';
-import { readRunBands, readRunOptions, RUN_PACES, type RunPace } from '@axe/domain/adventure/run-records';
-import { actsByItself } from '@axe/domain/adventure/turn-hand';
+import { readRunOptions, RUN_PACES, type RunPace } from '@axe/domain/adventure/run-records';
 import { GameCharacter } from '@axe/domain/character/game-character';
+import { DroppedWeaponMarksComponent } from '@axe/features/dungeon-run/dropped-weapon-marks/dropped-weapon-marks.component';
+import { SensedMarksComponent } from '@axe/features/dungeon-run/sensed-marks/sensed-marks.component';
+import { StandingMarksComponent } from '@axe/features/dungeon-run/standing-marks/standing-marks.component';
 import { FootBandDirective } from '@axe/ui/directives/foot-band.directive';
 import { TableToolDirective } from '@axe/ui/directives/table-tool.directive';
 import { Z_TABLE_BANDS } from '@axe/ui/z-layers';
@@ -24,14 +26,22 @@ interface Mover {
  * The band at the foot of the table while somebody in a fight moves by themselves: whose turn it is, what
  * takes it in hand, and, for whoever leads, how fast it goes and what stops it. It stands where the band of
  * a turn a hand plays does, and goes as that comes round, but for a fight held, which is gone on with here
- * whoever's turn it is.
+ * whoever's turn it is. The weapons pulled out of hands that lie on the board are marked where they are drawn
+ * (`DroppedWeaponMarksComponent`) the whole fight through.
  */
 @Component({
   changeDetection: ChangeDetectionStrategy.OnPush,
   selector: 'fight-pace-band',
   templateUrl: './fight-pace-band.component.html',
   host: { class: 'contents' },
-  imports: [FootBandDirective, TableToolDirective, TranslocoModule],
+  imports: [
+    DroppedWeaponMarksComponent,
+    SensedMarksComponent,
+    StandingMarksComponent,
+    FootBandDirective,
+    TableToolDirective,
+    TranslocoModule,
+  ],
 })
 export class FightPaceBandComponent {
   private readonly adventure = inject(AdventureRunService);
@@ -57,8 +67,7 @@ export class FightPaceBandComponent {
     const piece = this.store.get(this.turns.currentIdentifier);
     if (!(piece instanceof GameCharacter)) return null;
     this.objectChange.versionOf(piece.identifier)();
-    const band = readRunBands(run.bands).find(({ pieces }) => pieces.includes(piece.sceneKey)) ?? null;
-    if (!actsByItself({ piece, band })) return null;
+    if (!this.adventure.goesByItself(piece)) return null;
     const mayTake = this.adventure.handOn(piece) && this.adventure.mayPlay(piece) ? piece : null;
     if (!this.leads() && !mayTake) return null;
     return { name: this.vision.mayBeNamed(piece) ? piece.name : '', mayTake };

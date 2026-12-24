@@ -419,40 +419,6 @@ describe('ChatTab', () => {
     });
   });
 
-  describe('escapeHtml()', () => {
-    it('escapes the markup', () => {
-      const tab = new ChatTab();
-      tab.initialize();
-      expect(tab.escapeHtml('<script>')).toBe('&lt;script&gt;');
-    });
-
-    it('escapes an ampersand', () => {
-      const tab = new ChatTab();
-      tab.initialize();
-      expect(tab.escapeHtml('a&b')).toBe('a&amp;b');
-    });
-
-    it('escapes a quote', () => {
-      const tab = new ChatTab();
-      tab.initialize();
-      expect(tab.escapeHtml('"test"')).toBe('&quot;test&quot;');
-    });
-
-    it('reads the ruby notation', () => {
-      const tab = new ChatTab();
-      tab.initialize();
-      const result = tab.escapeHtml('|漢字《かんじ》');
-      expect(result).toContain('<ruby class="chat-ruby">');
-      expect(result).toContain('<rt>かんじ</rt>');
-    });
-
-    it('renders anything that is not text as text', () => {
-      const tab = new ChatTab();
-      tab.initialize();
-      expect(tab.escapeHtml(123)).toBe('123');
-    });
-  });
-
   describe('displayableMessagesLength()', () => {
     it('starts at nothing', () => {
       const tab = new ChatTab();

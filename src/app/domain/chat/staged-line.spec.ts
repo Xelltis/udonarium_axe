@@ -30,7 +30,15 @@ describe('the lines that come up over the portraits of a docked chat', () => {
       animation: 'none',
       portraitEmote: 'none',
       emotionMark: 'none',
+      messBubbleLight: '',
+      messBubbleDark: '',
     });
+  });
+
+  it('sits in the bubble the line asked for, and an answer to a roll in that of the line it answers', () => {
+    const asked = { messBubbleLight: '#ffeeee', messBubbleDark: '#552222' };
+    expect(stagedLineOf(line(asked), null)).toMatchObject(asked);
+    expect(stagedLineOf(answer(), line(asked))).toMatchObject(asked);
   });
 
   it('draws a line plainly where balloons do not follow the words, and still as picked for it by hand', () => {
@@ -103,6 +111,8 @@ describe('the lines that come up over the portraits of a docked chat', () => {
         animation: 'none',
         portraitEmote: 'none',
         emotionMark: 'none',
+        messBubbleLight: '',
+        messBubbleDark: '',
       });
     });
 

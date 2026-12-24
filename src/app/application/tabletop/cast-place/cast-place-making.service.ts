@@ -86,7 +86,7 @@ export function floorOf(table: GameTable): CastFloor {
 /** What lies on the floor of a table that a place set out beside it keeps clear of, as it lies unturned. */
 function lyingOn(table: GameTable): FloorRect[] {
   const cell = table.gridSize;
-  const sided = [...table.whiteBoards, ...table.masks, ...table.floorPictures].map((thing) => ({
+  const sided = [...table.boardsShown, ...table.masks, ...table.floorPictures].map((thing) => ({
     x: thing.location.x,
     y: thing.location.y,
     width: thing.width * cell,

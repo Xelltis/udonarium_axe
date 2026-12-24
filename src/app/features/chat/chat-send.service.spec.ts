@@ -3,6 +3,7 @@ import { ChatMessageService } from '@axe/application/chat/chat-message.service';
 import { TRANSLATE_FN } from '@axe/application/i18n/translate.token';
 import { TurnOrderService } from '@axe/application/turn/turn-order.service';
 import { GameCharacter } from '@axe/domain/character/game-character';
+import { CHAT_COLORS } from '@axe/domain/chat/chat-decoration';
 import { ChatMessage, ChatMessageTargetContext } from '@axe/domain/chat/chat-message';
 import { ChatOutgoing } from '@axe/domain/chat/chat-outgoing';
 import { ChatTab } from '@axe/domain/chat/chat-tab';
@@ -282,6 +283,22 @@ describe('ChatSendService', () => {
       expect(sendMessage).toHaveBeenCalledTimes(1);
       expect(sendMessage.mock.calls[0][9]).toBe('answered');
       expect(showOnTicker).toHaveBeenCalledWith('sent-line-1');
+    });
+
+    it('reads the command where a bubble’s colour is written before it, and says every line in that bubble', () => {
+      service.send(tab, line({ text: '[吹き出し:桃] &RS 攻撃', messBubbleLight: '#ffffff' }));
+
+      expect(sendMessage.mock.calls.map((call: unknown[]) => call[1])).toEqual(['&RS', '攻撃']);
+      expect(rounds).toEqual([0, 1]);
+      const pink = { light: CHAT_COLORS.pink, dark: CHAT_COLORS.pink };
+      expect(sendMessage.mock.calls.map((call: unknown[]) => call[11])).toEqual([pink, pink]);
+    });
+
+    it('leaves a bubble’s colour written as words for the line to say as words', () => {
+      service.send(tab, line({ text: '\\[吹き出し:桃]&RS' }));
+
+      expect(sendMessage.mock.calls.map((call: unknown[]) => call[1])).toEqual(['\\[吹き出し:桃]&RS']);
+      expect(rounds).toEqual([0]);
     });
 
     it('reads no command in the middle of a line', () => {

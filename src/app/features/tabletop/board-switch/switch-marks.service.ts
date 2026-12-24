@@ -10,7 +10,7 @@ import { TabletopService } from '@axe/application/tabletop/tabletop.service';
 import { ObjectStore } from '@axe/core/sync/object-store';
 import { EffectField } from '@axe/domain/effect/effect-field';
 import { BlockFacePlane, blockFacePlanes } from '@axe/domain/tabletop/board-switch/block-face';
-import { BoardSwitch, switchPressedOn } from '@axe/domain/tabletop/board-switch/board-switch';
+import { BoardSwitch, switchOf } from '@axe/domain/tabletop/board-switch/board-switch';
 import { WHOLE_SWITCH_FACE } from '@axe/domain/tabletop/board-switch/switch-face';
 import {
   concealedMarkMiddleOf,
@@ -66,7 +66,7 @@ export interface FaintMark {
   readonly owner: string;
   /** The mark of the switch on the whole of it, or one that names it where it carries none. */
   readonly mark: SwitchMark;
-  /** Whether it carries a switch on the whole of it, which a click on the mark presses. */
+  /** Whether it carries a switch on the whole of it that a click on the mark presses. */
   readonly pressable: boolean;
   /** Where the mark hangs, in table pixels. */
   readonly middle: Vec3;
@@ -126,12 +126,13 @@ export class SwitchMarksService {
     const { gridSize } = this.tabletop.currentTableFields();
     return things.map((thing) => {
       this.objectChange.versionOf(thing.identifier)();
-      const whole = switchPressedOn(thing, WHOLE_SWITCH_FACE);
+      const held = switchOf(thing);
+      const whole = held && !held.retired ? held : null;
       const named = switchHostNameOf(thing).trim() || this.t('feature.boardSwitch.faintMark');
       return {
         owner: thing.identifier,
         mark: whole ? this.markOf(whole) : { id: `${thing.identifier}#faint`, label: named, faded: false },
-        pressable: whole !== null,
+        pressable: whole?.isPressable ?? false,
         middle: concealedMarkMiddleOf(thing, gridSize),
       };
     });

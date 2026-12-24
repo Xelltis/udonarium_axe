@@ -12,6 +12,7 @@ import { ScreenPlacesService } from '@axe/application/ui/screen-places.service';
 import { ViewportService } from '@axe/application/ui/viewport.service';
 import { Logger } from '@axe/core/logging/logger';
 import { browserLocalStorage } from '@axe/core/storage/local-preference';
+import type { MenuSurface } from '@axe/domain/ui/menu-command';
 import { type PanelCopyStand, type PanelPress, panelPress } from '@axe/domain/ui/panel-press';
 import {
   type AskedRoomPanel,
@@ -266,6 +267,13 @@ export class RoomPanelService {
   ): void {
     const panel = this.turnedTo(name);
     this.openFrom(panel, this.panelOf(panel).load, extra, setup, host);
+  }
+
+  /** Opens the arrangement of the menus on one menu, as a toolbar asks for the lineup it draws now. */
+  openMenuEditorOn(surface: MenuSurface): void {
+    this.open<{ surface: { set(surface: MenuSurface): void } }>('menuEditor', {}, (panel) =>
+      panel.surface.set(surface)
+    );
   }
 
   /**

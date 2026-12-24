@@ -1,5 +1,6 @@
+import type { TableWorldBoardShape } from '@axe/domain/tabletop/world/board-shape';
 import type { GroundMesh } from '@axe/domain/tabletop/world/ground-mesh';
-import type { TableWorldBoardShape, TableWorldCap, TableWorldWall } from '@axe/domain/tabletop/world/table-world';
+import type { TableWorldCap, TableWorldWall } from '@axe/domain/tabletop/world/table-world';
 import { canvasOfPicture, retakeCanvasPicture } from '@axe/infrastructure/table-3d/canvas-picture';
 import { shadowCastingPictures } from '@axe/infrastructure/table-3d/engine-rules';
 import { changedChunks, chunkSignatures, facesByOwner, OwnedFaces } from '@axe/infrastructure/table-3d/face-chunks';

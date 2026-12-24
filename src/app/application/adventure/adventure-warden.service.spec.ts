@@ -16,6 +16,8 @@ import { PeerRole } from '@axe/domain/peer/peer-role';
 import { pieceCornerOn } from '@axe/domain/tabletop/move/piece-on-grid';
 import { ADVENTURE_PROVIDERS, floorInFight, type LittleFloor, littleFloor } from '@axe/testing/adventure-room';
 
+const WAITS = '返事を待っているあいだは動かせません';
+
 describe('AdventureWardenService', () => {
   let warden: AdventureWardenService;
   let store: ObjectStore;
@@ -62,6 +64,23 @@ describe('AdventureWardenService', () => {
     carry(floor.piece('a'), 5, 2);
     expect(floor.standing(floor.piece('a'))).toEqual([5, 2]);
     expect(told).toEqual([]);
+  });
+
+  it('has nobody go anywhere while somebody is asked something with no fight on, and says so', async () => {
+    const floor = await floorOf('ab....', '......');
+    const { sceneKey } = floor.piece('b');
+    const options = [{ id: 'yes', name: 'Yes' }];
+    const asked = { key: 'the ask', who: sceneKey, about: { is: 'check', who: sceneKey }, options };
+    floor.run.asks = JSON.stringify({ asked, doing: { is: 'look' }, nth: -1, tape: [], answers: [] });
+    carry(floor.piece('a'), 3, 1);
+    expect(floor.standing(floor.piece('a'))).toEqual([0, 0]);
+    expect(await warden.walk(floor.piece('a'), way([0, 1], [1, 1]))).toBe(false);
+    expect(floor.standing(floor.piece('a'))).toEqual([0, 0]);
+    expect(told).toEqual([WAITS, WAITS]);
+
+    floor.run.asks = '';
+    carry(floor.piece('a'), 3, 1);
+    expect(floor.standing(floor.piece('a'))).toEqual([3, 1]);
   });
 
   it('puts one back that was carried through a wall to where there is no way', async () => {

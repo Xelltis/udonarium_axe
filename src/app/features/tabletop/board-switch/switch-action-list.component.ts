@@ -45,6 +45,7 @@ import {
   SWITCH_TOGGLES,
   SwitchAction,
   SwitchActionKind,
+  switchActionsOf,
   SwitchScene,
 } from '@axe/domain/tabletop/board-switch/switch-definition';
 import {
@@ -245,7 +246,7 @@ export class SwitchActionListComponent {
     const lists: (readonly SwitchAction[])[] = [this.actions()];
     for (const one of this.objectStore.getObjects<BoardSwitch>(BoardSwitch)) {
       this.objectChange.versionOf(one.identifier)();
-      lists.push(one.def.actions, one.def.offActions);
+      lists.push(switchActionsOf(one.def));
     }
     const titles = new Set<string>();
     for (const action of everySwitchAction(lists.flat())) {

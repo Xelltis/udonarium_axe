@@ -10,6 +10,7 @@ describe('run-began', () => {
       heroes: [
         { role: 'fighter', level: 3, name: 'ガルド' },
         { role: 'wizard', level: 2 },
+        { role: 'cleric', level: 2, seed: 'k2x9', picks: { order: 'thaumaturge' } },
       ],
       own: ['a', 'b'],
     };
@@ -26,8 +27,8 @@ describe('run-began', () => {
       zone: 'moon',
       floor: 99,
       heroes: [
-        { role: 'bard', level: 1 },
-        { role: 'rogue', level: 70, name: '' },
+        { role: 'jester', level: 1 },
+        { role: 'rogue', level: 70, name: '', seed: 'K/2', picks: { order: '1/2' } },
       ],
     };
     const { zone, floor, heroes } = readRunBegan(JSON.stringify(raw));

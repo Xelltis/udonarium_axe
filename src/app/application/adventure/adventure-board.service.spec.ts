@@ -4,13 +4,17 @@ import { AdventureWardenService } from '@axe/application/adventure/adventure-war
 import { RulesLibraryService } from '@axe/application/adventure/rules-library.service';
 import { Logger } from '@axe/core/logging/logger';
 import { ObjectStore } from '@axe/core/sync/object-store';
+import { HOUR_S, readRunTime, writeRunTime } from '@axe/domain/adventure/run-time';
 import { PeerCursor } from '@axe/domain/peer/peer-cursor';
 import { PeerRole } from '@axe/domain/peer/peer-role';
 import { GROUND, groundIs } from '@axe/domain/rules5e/battle-ground';
+import { isUnderwater } from '@axe/domain/rules5e/immersion';
 import { GameTable } from '@axe/domain/tabletop/game-table';
+import { TableAmbience } from '@axe/domain/tabletop/table-ambience';
 import { TableSelecter } from '@axe/domain/tabletop/table-selecter';
 import { Terrain } from '@axe/domain/tabletop/terrain';
 import { ADVENTURE_PROVIDERS, type LittleFloor, littleFloor } from '@axe/testing/adventure-room';
+import { mapModelOf } from '@axe/testing/map-models';
 
 describe('AdventureBoardService', () => {
   let boards: AdventureBoardService;
@@ -77,6 +81,81 @@ describe('AdventureBoardService', () => {
     other.initialize();
     TableSelecter.instance.viewTableIdentifier = other.identifier;
     expect(darkAt(floor, 9)).toBe(false);
+  });
+
+  it('finds dim what a light only just reaches, and neither dark nor bright ground so', async () => {
+    const floor = await inTheDark(['a.b......c'], 'a');
+    const isDim = (cell: number) => groundIs(boards.read(floor.run)!.battle.ground, cell, GROUND.dim);
+    expect([isDim(0), isDim(2), isDim(9)]).toEqual([false, true, false]);
+  });
+
+  it('puts those under the water laid on the table under it', async () => {
+    const floor = littleFloor(['a..b']);
+    const water = TableAmbience.create('水', 'water', 2, 1);
+    water.location = { name: 'table', x: 0, y: 0 };
+    water.surfaceHeight = 2;
+    floor.table.appendChild(water);
+    await boards.prepare(floor.run);
+    const { battle } = boards.read(floor.run)!;
+    expect(battle.fighters.map((one) => isUnderwater(battle, one))).toEqual([true, false]);
+  });
+
+  it('has the ground out of doors beneath the sky of its table, and in the storm laid on that', async () => {
+    const floor = littleFloor(['a..b']);
+    await boards.prepare(floor.run);
+    const over = () => {
+      const { outdoors, stormy } = boards.read(floor.run)!.battle.ground;
+      return [outdoors, stormy];
+    };
+    expect(over()).toEqual([undefined, undefined]);
+    floor.table.skyKind = 'clock';
+    expect(over()).toEqual([true, undefined]);
+    floor.table.weatherKind = 'storm';
+    expect(over()).toEqual([true, true]);
+  });
+
+  it('has a ceiling as high as its walls over the rooms of a table, and none over one out of doors', async () => {
+    const floor = littleFloor(['####.', '#a.#.', '####.']);
+    await boards.prepare(floor.run);
+    const over = () => {
+      const { ceiling } = boards.read(floor.run)!.battle.ground;
+      return ceiling && [ceiling.high, ceiling.cells.get(6), ceiling.cells.get(4)];
+    };
+    expect(over()).toEqual([10, true, false]);
+    floor.table.skyKind = 'clock';
+    expect(over()).toBeUndefined();
+  });
+
+  it('asks after the light on the ground all about one that light troubles, and only beneath the others', async () => {
+    const floor = await inTheDark(['a........c'], 'a');
+    expect(darkAt(floor, 7)).toBe(false);
+    floor.piece('c').rulesKey = '5.2.1/cloaker';
+    await boards.prepare(floor.run);
+    expect(darkAt(floor, 7)).toBe(true);
+  });
+
+  it('has what is left of the dead about, the things that stand loose, and whether it is night', async () => {
+    const floor = littleFloor(['a.%.G'], 'bandit');
+    const heap = Terrain.create('骨', 1, 1, 1, '', '');
+    heap.location = { name: 'table', x: 150, y: 0 };
+    heap.modelIdentifier = mapModelOf('prop_boneHeap');
+    floor.table.terrains[0].modelIdentifier = mapModelOf('prop_barrel');
+    floor.table.appendChild(heap);
+    const slain = floor.piece('G');
+    slain.setLocation('graveyard');
+    floor.run.fighters = JSON.stringify({ [slain.sceneKey]: { dead: true } });
+    await boards.prepare(floor.run);
+    const battleAt = (now: number) => {
+      floor.run.storyTime = writeRunTime({ ...readRunTime(floor.run.storyTime), now });
+      return boards.read(floor.run)!.battle;
+    };
+    const { remains, objects, isNight } = battleAt(12 * HOUR_S);
+    expect(remains!.map(({ of, at }) => [of, at])).toEqual([
+      ['corpse', 4],
+      ['bones', 3],
+    ]);
+    expect(objects!.map(({ kind, at }) => [kind, at])).toEqual([['barrel', 2]]);
+    expect([isNight, battleAt(23 * HOUR_S).isNight]).toEqual([false, true]);
   });
 
   it('knows of those the party see, or saw as the board was read, and of no others', async () => {

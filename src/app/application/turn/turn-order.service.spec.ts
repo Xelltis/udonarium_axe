@@ -111,6 +111,23 @@ describe('TurnOrderService', () => {
       expect(turnState.holding).toBe(standing.holding);
     });
 
+    it('neither marks a piece as having had its turn nor takes the mark off', () => {
+      beSeat(PeerRole.Player);
+      service.next();
+      service.next();
+      service.actOut(chars[1].identifier);
+      const acted = [...turnState.actedIdentifiers];
+
+      beSeat(PeerRole.Guest);
+      service.actOut(chars[2].identifier);
+      service.unact(chars[1].identifier);
+
+      expect(acted).toEqual([chars[1].identifier]);
+      expect(service.mayActOut(chars[2].identifier)).toBe(false);
+      expect(service.mayUnact(chars[1].identifier)).toBe(false);
+      expect(turnState.actedIdentifiers).toEqual(acted);
+    });
+
     it('is not asked what to do about the pieces still waiting', async () => {
       beSeat(PeerRole.Player);
       service.next();
@@ -312,6 +329,18 @@ describe('TurnOrderService', () => {
     expect(turnState.phase).toBe('acting');
     expect(turnState.currentIdentifier).toBe(chars[1].identifier);
     expect(turnState.round).toBe(1);
+  });
+
+  it('gives a piece one more turn in the round, for one that may take it or a seat that plays for all', () => {
+    for (let pressed = 0; pressed < 3; pressed += 1) service.next();
+    expect([service.currentIdentifier, turnState.round]).toEqual([chars[1].identifier, 1]);
+    vi.spyOn(service, 'mayTakeTurnFor').mockReturnValue(false);
+    service.takeAgain(chars[0].identifier);
+    expect(service.currentIdentifier).toBe(chars[1].identifier);
+    service.takeAgain(chars[0].identifier, { trusted: true });
+    expect([service.currentIdentifier, turnState.round]).toEqual([chars[0].identifier, 1]);
+    service.next();
+    expect(service.currentIdentifier).toBe(chars[2].identifier);
   });
 
   it('prev reverses the sequence back to idle', () => {

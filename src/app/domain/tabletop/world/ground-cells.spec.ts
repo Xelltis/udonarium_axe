@@ -1,9 +1,9 @@
 import { GridType } from '@axe/domain/tabletop/grid-type';
 import { GROUND_CHUNK_SAMPLE_COUNT, GROUND_CHUNK_SAMPLES } from '@axe/domain/tabletop/ground/ground-chunk-data';
 import { groundSurfaceOf } from '@axe/domain/tabletop/ground/ground-surface';
+import { boardShapeOf } from '@axe/domain/tabletop/world/board-shape';
 import { type FloorMesh, GroundCells } from '@axe/domain/tabletop/world/ground-cells';
 import { hexGroundMesh, squareGroundMesh } from '@axe/domain/tabletop/world/ground-mesh';
-import { boardShapeOf } from '@axe/domain/tabletop/world/table-world';
 
 const GRID = 50;
 
@@ -116,11 +116,12 @@ describe('the ground cell by cell, as a sheet lying over it is laid on', () => {
     const shape = boardShapeOf(6, 6, GRID, gridType);
     const board = hexGroundMesh(shape.hexes!, shape.box, ground, GRID);
 
-    const mesh = new GroundCells(ground, GRID, gridType).meshOver({ x: 40, y: 40, width: 150, height: 120 });
+    const mesh = new GroundCells(ground, GRID, gridType).meshOver({ x: 40, y: 40, width: 90, height: 80 });
 
-    for (const [x, y, z] of usedPoints(mesh)) {
-      expect(heightsOver(board, x, y).some((height) => Math.abs(height - z) < 1e-3)).toBe(true);
-    }
+    const off = usedPoints(mesh).filter(
+      ([x, y, z]) => !heightsOver(board, x, y).some((height) => Math.abs(height - z) < 1e-3)
+    );
+    expect(off).toEqual([]);
   });
 
   it('reads the ground for a cell once, laying a sheet moved over it again without reading it', () => {

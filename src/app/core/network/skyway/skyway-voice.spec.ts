@@ -249,6 +249,7 @@ describe('the voices of a room carried by SkyWay', () => {
       transport.onRenewed = renewed;
       await transport.send(track);
       const waiting = transport.receive('peer-b', 'pub-b');
+      await vi.waitFor(() => expect(room.listening).toBe(1));
       media.roomPerson = new FakePerson('me-again') as unknown as LocalPerson;
 
       media.roomJoined.emit();

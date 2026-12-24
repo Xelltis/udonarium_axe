@@ -1,3 +1,4 @@
+import { callingsTold, originOf } from '@axe/application/adventure/pick-names';
 import { RulesWords, signed } from '@axe/application/adventure/rules-words';
 import type { TranslateFn } from '@axe/application/i18n/translate.token';
 import {
@@ -19,6 +20,8 @@ import {
 import { ImportedCharacterFactory } from '@axe/domain/character/import/imported-character-factory';
 import { DataElement, DataElementAttribute } from '@axe/domain/data/data-element';
 import { FEET_A_CELL } from '@axe/domain/rules5e/battle-ground';
+import { PASSIVE_SHIFT } from '@axe/domain/rules5e/conditions';
+import { sizeMet } from '@axe/domain/rules5e/own-shapes';
 import {
   ABILITIES,
   CELLS_OF_SIZE,
@@ -26,9 +29,17 @@ import {
   type CreatureAction,
   modifierOf,
   proficiencyOf,
+  STEEL,
 } from '@axe/domain/rules5e/rules-data';
+import { versedChecksOf } from '@axe/domain/rules5e/versed';
+import { walkOf } from '@axe/domain/rules5e/wearing';
 
 const GROUP = 'feature.dungeonRun.sheet';
+
+/** A creature's passive perception as its sheet has it, the more where it notices everything the better. */
+function passiveOf({ passivePerception, traits = [] }: Creature): number {
+  return passivePerception + (traits.some(({ boon }) => boon?.noticesWell === true) ? PASSIVE_SHIFT : 0);
+}
 
 /** What a sheet is written from besides the creature itself. */
 export interface SheetAsked {
@@ -63,12 +74,12 @@ export function makeCreaturePiece(
     {
       ...createEmptyImportedCharacter('udonarium'),
       name,
-      size: CELLS_OF_SIZE[creature.size],
+      size: CELLS_OF_SIZE[sizeMet(creature)],
       statuses: [{ label: label.hp, value: creature.hp, max: creature.hp }],
       params: [
         { label: label.ac, value: `${creature.ac}` },
         { label: label.initiative, value: `${creature.initiative}` },
-        { label: label.speed, value: `${Math.floor(creature.speed.walk / FEET_A_CELL)}` },
+        { label: label.speed, value: `${cellsOf(creature)}` },
         { label: label.order, value: '' },
       ],
       commands: paletteOf(creature, t, words),
@@ -135,6 +146,8 @@ export function growSheet(
   if (ac) ac.value = (Number(ac.value) || from.ac) + to.ac - from.ac;
   const initiative = rulesFieldOf(piece, 'initiative');
   if (initiative) initiative.value = (Number(initiative.value) || 0) + to.initiative - from.initiative;
+  const speed = rulesFieldOf(piece, 'speed');
+  if (speed) speed.value = Math.max(0, (Number(speed.value) || 0) + cellsOf(to) - cellsOf(from));
   for (const section of rulesSectionsOf(piece)) section.destroy();
   writeSections(piece, to, t, words);
 
@@ -146,6 +159,11 @@ export function growSheet(
   }
   piece.rulesKey = writeRulesKey(key);
   return { before, after };
+}
+
+/** The cells a creature walks, as its sheet has them. */
+function cellsOf(creature: Creature): number {
+  return Math.floor(walkOf(creature) / FEET_A_CELL);
 }
 
 function writeSections(piece: GameCharacter, creature: Creature, t: TranslateFn, words: RulesWords): void {
@@ -185,29 +203,55 @@ function abilitiesOf(creature: Creature, t: TranslateFn, words: RulesWords): Imp
 /** What else of a creature a fight may turn on, a line each, those it has nothing to say in left out. */
 function moreOf(creature: Creature, saves: string, t: TranslateFn, words: RulesWords): ImportedField[] {
   const kinds = (list: readonly string[] | undefined): string =>
-    (list ?? [])
-      .map((one) => (one === 'nonmagical' ? t(`${GROUP}.nonmagical`) : words.damage(one as never)))
-      .join(t(`${GROUP}.comma`));
+    (list ?? []).map((one) => (one === 'nonmagical' ? ofSteel : words.damage(one as never))).join(t(`${GROUP}.comma`));
+  const { hide, weakTo } = creature;
+  const comma = t(`${GROUP}.comma`);
+  const ofSteel = t(`${GROUP}.nonmagical`, {
+    kinds: (hide?.of ?? STEEL).map((one) => words.damage(one)).join(t(`${GROUP}.dot`)),
+    but: hide?.but ? t(`${GROUP}.but.${hide.but}`) : '',
+  });
+  const weak = weakTo
+    ? t(`${GROUP}.weakTo.${weakTo.wielded}`, { kind: words.damage(weakTo.type), spell: words.spell('bless') })
+    : '';
   const senses = Object.entries(creature.senses ?? {}).map(([sense, feet]) => t(`${GROUP}.sense.${sense}`, { feet }));
-  const skills = Object.entries(creature.skills ?? {}).map(([skill, bonus]) => `${words.skill(skill)}${signed(bonus)}`);
+  const tongues = (creature.tongues ?? []).map((tongue) => t(`${GROUP}.tongue.${tongue}`));
+  const skills = [
+    ...Object.entries(creature.skills ?? {}).map(([skill, bonus]) => `${words.skill(skill)}${signed(bonus)}`),
+    ...versedChecksOf(creature)
+      .filter(({ better }) => !better)
+      .map((one) => `${words.versedCheck(one)}${signed(one.bonus)}`),
+  ];
+  const tools = Object.entries(creature.tools ?? {}).map(([tool, bonus]) => `${words.skill(tool)}${signed(bonus)}`);
   const lines: readonly (readonly [string, string])[] = [
     ...(creature.origin
       ? [
-          ['origin', words.told(creature.origin)] as const,
+          ['origin', originOf(creature.origin, t)] as const,
           ['level', t(`${GROUP}.levelIs`, { level: creature.cr, skill: signed(proficiencyOf(creature.cr)) })] as const,
+          ...(creature.callings ? [['callings', callingsTold(creature, t)] as const] : []),
         ]
       : [['type', words.creatureType(creature.type)] as const]),
+    ['acProne', creature.acProne === undefined ? '' : `${creature.acProne}`],
     ['saves', saves],
     ['skills', skills.join(' ')],
-    ['senses', [...senses, t(`${GROUP}.passive`, { value: creature.passivePerception })].join(t(`${GROUP}.comma`))],
-    ['resists', kinds(creature.resists)],
+    ['tools', tools.join(' ')],
+    ['senses', [...senses, t(`${GROUP}.passive`, { value: passiveOf(creature) })].join(t(`${GROUP}.comma`))],
+    ['languages', tongues.join(t(`${GROUP}.comma`))],
+    [
+      'resists',
+      [
+        kinds(creature.resists),
+        ...(creature.withstands ?? []).map((one) => t(`${GROUP}.butMagic`, { kind: words.damage(one) })),
+      ]
+        .filter((one) => one)
+        .join(t(`${GROUP}.comma`)),
+    ],
     [
       'immune',
       [kinds(creature.immune), ...(creature.conditionImmune ?? []).map((one) => words.condition(one))]
         .filter((one) => one)
         .join(t(`${GROUP}.comma`)),
     ],
-    ['vulnerable', kinds(creature.vulnerable)],
+    ['vulnerable', [kinds(creature.vulnerable), weak].filter((one) => one).join(comma)],
   ];
   return lines
     .filter(([, value]) => value !== '')
@@ -217,9 +261,10 @@ function moreOf(creature: Creature, saves: string, t: TranslateFn, words: RulesW
 function doingsOf(creature: Creature, t: TranslateFn, words: RulesWords): ImportedSection[] {
   const entry = (name: string, line: string, text: string): string =>
     [t(`${GROUP}.${line ? 'entry' : 'bareEntry'}`, { name, line }), text].filter((one) => one).join('\n');
-  const traits = (creature.traits ?? []).map(({ name, text, dice = '' }) =>
-    entry(words.trait(name), dice, words.told(text))
-  );
+  const traits = (creature.traits ?? []).map(({ name, text, dice, cantrips = [], deals }) => {
+    const chosen = [...cantrips.map((id) => words.spell(id)), ...(deals ? [words.damage(deals)] : [])];
+    return entry(words.trait(name), dice ?? chosen.join(t(`${GROUP}.comma`)), words.told(text));
+  });
   const told = (list: readonly CreatureAction[] | undefined) =>
     (list ?? []).map((action) => {
       const limit = words.limit(action);
@@ -260,5 +305,8 @@ function paletteOf(creature: Creature, t: TranslateFn, words: RulesWords): strin
     lines.push(`1d20${signed(modifierOf(creature.scores[at]))} ${words.ability(ability)}`);
     lines.push(`1d20${signed(creature.saves[at])} ${t(`${GROUP}.saveWith`, { ability: words.ability(ability) })}`);
   });
+  for (const one of versedChecksOf(creature)) {
+    lines.push(`${one.better ? '2d20kh1' : '1d20'}${signed(one.bonus)} ${paletteWords(words.versedCheck(one))}`);
+  }
   return lines.join('\n');
 }

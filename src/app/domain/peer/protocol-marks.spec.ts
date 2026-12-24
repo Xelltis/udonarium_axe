@@ -1,15 +1,15 @@
 import { PeerCursor } from '@axe/domain/peer/peer-cursor';
-import { markProtocols } from '@axe/domain/peer/protocol-marks';
+import { markProtocols, playsZones, runsProtocol } from '@axe/domain/peer/protocol-marks';
 
 describe('markProtocols', () => {
-  it('says every protocol this version runs on the cursor as 1', () => {
+  it('says every protocol this version runs on the cursor, the zones at their second version', () => {
     const cursor = new PeerCursor('peer-cursor-a');
     cursor.initialize();
 
     markProtocols(cursor);
 
     expect([cursor.zoneProtocol, cursor.groundProtocol, cursor.turnProtocol, cursor.handProtocol]).toEqual([
-      '1',
+      '2',
       '1',
       '1',
       '1',
@@ -17,7 +17,7 @@ describe('markProtocols', () => {
     expect(cursor.floorPictureProtocol).toBe('1');
     expect(cursor.playLimitsProtocol).toBe('1');
     expect(cursor.doorLockProtocol).toBe('1');
-    expect(cursor.adventureProtocol).toBe('1');
+    expect(cursor.adventureProtocol).toBe('2');
     expect(cursor.partTurnProtocol).toBe('1');
   });
 
@@ -30,5 +30,20 @@ describe('markProtocols', () => {
     markProtocols(cursor);
 
     expect(cursor.toContext().majorVersion).toBe(before);
+  });
+});
+
+describe('the versions a seat may play zones by', () => {
+  it('takes every one of them for playing zones, and only its own for keeping them the way this one does', () => {
+    const cursor = new PeerCursor('peer-cursor-a');
+    cursor.initialize();
+    const read = (mark: string) => {
+      cursor.zoneProtocol = mark;
+      return [playsZones(cursor), runsProtocol(cursor, 'zoneProtocol')];
+    };
+
+    expect(read('')).toEqual([false, false]);
+    expect(read('1')).toEqual([true, false]);
+    expect(read('2')).toEqual([true, true]);
   });
 });

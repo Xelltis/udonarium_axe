@@ -51,6 +51,16 @@ describe('zone-rules', () => {
     expect(resolveZoneRules({ stealthUnseen: true }).stealthUnseen).toBe(true);
   });
 
+  it('has a piece in a zone only as it joins, and stands tokens in a ring, until the room says otherwise', () => {
+    expect(resolveZoneRules(null)).toMatchObject({ joinOnEnter: false, arrange: 'ring' });
+    expect(resolveZoneRules({ joinOnEnter: true, arrange: 'columns' })).toMatchObject({
+      joinOnEnter: true,
+      arrange: 'columns',
+    });
+    expect(resolveZoneRules({ arrange: 'none' }).arrange).toBe('none');
+    expect(resolveZoneRules({ arrange: 'spiral' }).arrange).toBe('ring');
+  });
+
   it('blocks a line of fire half a metre out by default, and fires past nothing', () => {
     expect(resolveZoneRules(null).blockRadiusM).toBe(0.5);
     expect(resolveZoneRules({ blockRadiusM: 2, clearName: ' 精密 ' })).toMatchObject({

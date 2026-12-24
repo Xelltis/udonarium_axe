@@ -1,30 +1,21 @@
-import type { RulesEdition, SpellKnown, SpellsAction } from '@axe/domain/rules5e/rules-data';
+import type { RulesEdition } from '@axe/domain/rules5e/rules-data';
+import type { SpellReady } from '@axe/domain/rules5e/spell-learning';
 
-/** The adventurers who cast spells for a living. */
-export type CasterRole = 'cleric' | 'wizard';
-
-/** A spell an adventurer has at hand. */
-export interface SpellReady {
-  spell: string;
-  /** The level it is written at, nought for a cantrip. */
-  level: number;
-  /** Whether it is there without taking the place of another, for its calling, its people or its past. */
-  isExtra?: boolean;
-  /** Whether it may be cast once between two long rests without a slot. */
-  isFree?: boolean;
-  /** Whether it is cast ahead, before anybody goes down. */
-  isAhead?: boolean;
-}
+/** The adventurers who had the same spells at each level before any of them drew theirs by chance. */
+export type BookCaster = 'cleric' | 'wizard';
 
 /** A spell, its level, the levels of adventurer it is at hand from and to, and how. */
 type Row = readonly [spell: string, level: number, from?: number, to?: number, how?: Partial<SpellReady>];
 
 const EXTRA = { isExtra: true };
 const FREE = { isExtra: true, isFree: true };
-const AHEAD = { isAhead: true };
 const ALWAYS = 99;
 
-const BOOKS: Readonly<Record<CasterRole, Record<RulesEdition, readonly Row[]>>> = {
+/**
+ * The spells the cleric and the wizard had at the first five levels before any adventurer drew its spells
+ * by chance, kept for those made then, who have no seed to draw by.
+ */
+const BOOKS: Readonly<Record<BookCaster, Record<RulesEdition, readonly Row[]>>> = {
   cleric: {
     '5.2.1': [
       ['sacred-flame', 0],
@@ -86,7 +77,7 @@ const BOOKS: Readonly<Record<CasterRole, Record<RulesEdition, readonly Row[]>>> 
       ['mage-hand', 0, 1, ALWAYS, EXTRA],
       ['prestidigitation', 0, 1, ALWAYS, EXTRA],
       ['minor-illusion', 0, 4],
-      ['mage-armor', 1, 1, ALWAYS, { ...EXTRA, ...AHEAD }],
+      ['mage-armor', 1, 1, ALWAYS, EXTRA],
       ['magic-missile', 1],
       ['burning-hands', 1],
       ['sleep', 1],
@@ -106,7 +97,7 @@ const BOOKS: Readonly<Record<CasterRole, Record<RulesEdition, readonly Row[]>>> 
       ['shocking-grasp', 0],
       ['light', 0, 1, ALWAYS, EXTRA],
       ['mage-hand', 0, 4],
-      ['mage-armor', 1, 1, ALWAYS, AHEAD],
+      ['mage-armor', 1],
       ['magic-missile', 1],
       ['sleep', 1],
       ['shield', 1],
@@ -120,48 +111,9 @@ const BOOKS: Readonly<Record<CasterRole, Record<RulesEdition, readonly Row[]>>> 
   },
 };
 
-/** The spells an adventurer of a level has at hand. */
-export function spellsReadyOf(role: CasterRole, level: number, edition: RulesEdition): SpellReady[] {
+/** The spells an adventurer of a level, made before spells were drawn by chance, has at hand. */
+export function spellsReadyOf(role: BookCaster, level: number, edition: RulesEdition): SpellReady[] {
   return BOOKS[role][edition]
     .filter(([, , from = 1, to = ALWAYS]) => level >= from && level <= to)
     .map(([spell, at, , , how]) => ({ spell, level: at, ...how }));
-}
-
-/** Spell slots of one who casts for a living, by level and then by level of slot. */
-const SLOTS: readonly Record<string, number>[] = [
-  { '1': 2 },
-  { '1': 3 },
-  { '1': 4, '2': 2 },
-  { '1': 4, '2': 3 },
-  { '1': 4, '2': 3, '3': 2 },
-];
-
-/**
- * The spells of an adventurer as something it does, but for those cast ahead: the slot one of those took,
- * where it took one, is gone from those it has.
- */
-export function castingOfRole(
-  role: CasterRole,
-  { level, edition, mod, skill }: { level: number; edition: RulesEdition; mod: readonly number[]; skill: number }
-): SpellsAction {
-  const ready = spellsReadyOf(role, level, edition);
-  const slots = { ...SLOTS[level - 1] };
-  for (const { isAhead, isExtra, level: at } of ready) if (isAhead && !isExtra) slots[at]--;
-  const ability = role === 'wizard' ? 'int' : 'wis';
-  const bonus = skill + mod[ability === 'int' ? 3 : 4];
-  return {
-    kind: 'spells',
-    name: 'Spellcasting',
-    text: '',
-    ability,
-    dc: 8 + bonus,
-    bonus,
-    spells: ready
-      .filter(({ isAhead }) => !isAhead)
-      .flatMap(({ spell, level: at, isFree }): SpellKnown[] => [
-        ...(isFree ? [{ spell, perDay: 1 }] : []),
-        at > 0 ? { spell, slot: at } : { spell },
-      ]),
-    slots,
-  };
 }

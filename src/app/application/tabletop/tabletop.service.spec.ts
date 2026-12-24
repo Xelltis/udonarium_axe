@@ -1,5 +1,6 @@
 import { computed } from '@angular/core';
 import { inject, TestBed } from '@angular/core/testing';
+import { ObjectChangeService } from '@axe/application/sync/object-change.service';
 import { ConcealmentService } from '@axe/application/tabletop/concealment.service';
 import { TabletopService } from '@axe/application/tabletop/tabletop.service';
 import { SnackbarService } from '@axe/application/ui/snackbar.service';
@@ -30,8 +31,10 @@ import { GameTable } from '@axe/domain/tabletop/game-table';
 import { LightSource } from '@axe/domain/tabletop/light-source';
 import { RangeArea } from '@axe/domain/tabletop/range';
 import { TableSelecter } from '@axe/domain/tabletop/table-selecter';
+import { locationOnBench } from '@axe/domain/tabletop/table-surface';
 import { Terrain } from '@axe/domain/tabletop/terrain';
 import { TextNote } from '@axe/domain/tabletop/text-note';
+import { WhiteBoard } from '@axe/domain/tabletop/white-board';
 import { TEST_PROVIDERS } from '@axe/testing/test-providers';
 import { waitFor } from '@axe/testing/wait-for';
 
@@ -287,6 +290,110 @@ describe('TabletopService', () => {
 
       here.destroy();
       there.destroy();
+    });
+  });
+
+  describe('the boards of another table', () => {
+    let here: GameTable;
+    let there: GameTable;
+    let bench: WhiteBoard;
+    let waiting: GameCharacter;
+
+    beforeEach(async () => {
+      here = new GameTable();
+      here.initialize();
+      there = new GameTable();
+      there.initialize();
+      bench = WhiteBoard.create('控え', 4, 1, 1);
+      bench.place = 'bench';
+      bench.location = { name: 'table', x: 0, y: 0 };
+      there.appendChild(bench);
+      waiting = GameCharacter.create('待つ人', 1, '');
+      waiting.location = locationOnBench({ name: 'table', x: 0, y: 0 }, bench.identifier);
+      TableSelecter.instance.viewTableIdentifier = here.identifier;
+      await new Promise((resolve) => setTimeout(resolve, 20));
+    });
+
+    afterEach(() => {
+      for (const object of [waiting, bench, here, there]) object.destroy();
+    });
+
+    it('brings a bench set on every table, and whoever waits on it, to the table in view, and takes them away again', async () => {
+      const service = TestBed.inject(TabletopService);
+      expect(service.whiteBoards).toEqual([]);
+      expect(service.characters).not.toContain(waiting);
+
+      bench.standsOnEveryTable = true;
+      await waitFor(() => service.whiteBoards.includes(bench) && service.characters.includes(waiting), {
+        description: 'the bench and the piece waiting on it to stand on the table in view',
+      });
+
+      bench.standsOnEveryTable = false;
+      await waitFor(() => !service.whiteBoards.includes(bench) && !service.characters.includes(waiting), {
+        description: 'the bench and the piece waiting on it to leave the table in view',
+      });
+    });
+  });
+
+  describe('a table coming or going while the selecter stays as it was', () => {
+    let tables: GameTable[];
+
+    /** What finds the table in view as about twenty readers do: by the selecter's version alone. */
+    function followingTheSelecter() {
+      const objectChange = TestBed.inject(ObjectChangeService);
+      return TestBed.runInInjectionContext(() =>
+        computed(() => {
+          objectChange.versionOf(TableSelecter.instance.identifier)();
+          return TableSelecter.instance.viewTable?.identifier;
+        })
+      );
+    }
+
+    beforeEach(() => {
+      const first = new GameTable();
+      first.initialize();
+      tables = [first];
+    });
+
+    afterEach(() => {
+      for (const table of tables) if (ObjectStore.instance.get(table.identifier)) table.destroy();
+    });
+
+    it('turns to the chosen table as it comes after the selecter that chose it, as a room is joined', () => {
+      const service = TestBed.inject(TabletopService);
+      const following = followingTheSelecter();
+      TableSelecter.instance.viewTableIdentifier = 'table-chosen-later';
+      expect(service.tableInView()).not.toBe('table-chosen-later');
+      expect(following()).not.toBe('table-chosen-later');
+
+      const chosen = new GameTable('table-chosen-later');
+      chosen.gridSize = 61;
+      tables.push(chosen);
+      ObjectStore.instance.add(chosen, false);
+
+      expect(service.tableInView()).toBe('table-chosen-later');
+      expect(service.gridSize()).toBe(61);
+      expect(following()).toBe('table-chosen-later');
+    });
+
+    it('turns from the table in view as it is taken out quietly, and leaves what stood on it behind', () => {
+      const service = TestBed.inject(TabletopService);
+      const viewed = new GameTable();
+      viewed.initialize();
+      tables.push(viewed);
+      const board = WhiteBoard.create('板', 4, 1, 1);
+      board.location = { name: 'table', x: 0, y: 0 };
+      viewed.appendChild(board);
+      TableSelecter.instance.viewTableIdentifier = viewed.identifier;
+      const following = followingTheSelecter();
+      expect(following()).toBe(viewed.identifier);
+      expect(service.whiteBoards).toContain(board);
+
+      ObjectStore.instance.remove(viewed);
+
+      expect(following()).not.toBe(viewed.identifier);
+      expect(service.whiteBoards).not.toContain(board);
+      board.destroy();
     });
   });
 

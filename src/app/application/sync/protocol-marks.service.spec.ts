@@ -20,7 +20,7 @@ describe('ProtocolMarksService', () => {
     TestBed.tick();
 
     const mine = PeerCursor.myCursor!;
-    expect([mine.zoneProtocol, mine.groundProtocol, mine.turnProtocol]).toEqual(['1', '1', '1']);
+    expect([mine.zoneProtocol, mine.groundProtocol, mine.turnProtocol]).toEqual(['2', '1', '1']);
   });
 
   it('leaves the cursors of the other seats as their versions said', () => {
@@ -68,6 +68,15 @@ describe('ProtocolMarksService', () => {
       TestBed.inject(ObjectChangeService).notifyChanged(older.identifier);
 
       expect(count()).toBe(0);
+    });
+
+    it('counts a seat saying an older version of a protocol than this one runs', () => {
+      seat('cursor-older', 'peer-older', false).zoneProtocol = '1';
+      seat('cursor-newer', 'peer-newer', false).zoneProtocol = '2';
+
+      const without = TestBed.inject(ProtocolMarksService).seatsWithout('zoneProtocol');
+
+      expect(without.map((cursor) => cursor.identifier)).toEqual(['cursor-older']);
     });
 
     it('never counts this seat, whatever its cursor says', () => {

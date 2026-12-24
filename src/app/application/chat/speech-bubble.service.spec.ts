@@ -99,6 +99,24 @@ describe('SpeechBubbleService', () => {
     expect(shapeOver()).toBe('whisper');
   });
 
+  it('draws the bubble in the colour its line asked for, and in the new one where the line is given another', async () => {
+    const coloursOver = () => {
+      const bubble = service.bubbleOf(hero.identifier)();
+      return [bubble?.messBubbleLight, bubble?.messBubbleDark];
+    };
+    const line = say(hero, 'やあ', { messBubbleLight: '#ffeeee', messBubbleDark: '#330000' });
+    vi.advanceTimersByTime(SPEECH_BUBBLE_WAIT_MS);
+    expect(coloursOver()).toEqual(['#ffeeee', '#330000']);
+
+    line.messBubbleDark = '#003300';
+    await changesAnnounced();
+    expect(coloursOver()).toEqual(['#ffeeee', '#003300']);
+
+    line.messBubbleLight = '#eeffee';
+    await changesAnnounced();
+    expect(coloursOver()).toEqual(['#eeffee', '#003300']);
+  });
+
   it('draws it plainly in a room whose balloons keep one shape', () => {
     Config.instance.balloonsFollowWords = false;
     say(hero, '「かかってこい！」');

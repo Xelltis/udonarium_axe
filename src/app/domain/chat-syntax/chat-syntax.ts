@@ -7,6 +7,7 @@ import {
 } from '@axe/domain/character/buff-bulk-removal';
 import { buffCommandFields, halfWidthBuffCommand } from '@axe/domain/character/buff-command';
 import { readAimMarks } from '@axe/domain/chat/aim-set';
+import { bubbleNotationSites } from '@axe/domain/chat/chat-bubble-notation';
 import {
   chatDecorationLayout,
   type ChatDecorationMark,
@@ -113,6 +114,11 @@ export type SyntaxSpan = TextRange & { readonly parts: readonly SyntaxPart[] } &
     | { readonly kind: 'ruby' }
     /** A stamp put inside the line, by the identifier it is kept under and the name it was written with. */
     | { readonly kind: 'stamp'; readonly id: string; readonly label: string }
+    /**
+     * The bubble's colour written in the line, `[吹き出し:桃]`: the colour as `#rrggbb`, or null for one the
+     * chat does not know, which is said as written, and the colour as written.
+     */
+    | { readonly kind: 'bubble'; readonly color: string | null; readonly written: string }
     /** A decoration mark; `pairedWith` is where the mark it is paired with stands, if it is. */
     | { readonly kind: 'decoration'; readonly mark: ChatDecorationMark; readonly pairedWith: TextRange | null }
     | { readonly kind: 'quote' }
@@ -213,7 +219,10 @@ type At = (index: number) => number;
  * Reads a message as it is said: one that opens with a round command as the command and then what
  * follows it, which is said as a line of its own once the round has been moved.
  */
-function scanMessage(message: string, offset: number, spans: SyntaxSpan[], decorations: PlacedChatDecoration[]): void {
+function scanMessage(written: string, at: number, spans: SyntaxSpan[], decorations: PlacedChatDecoration[]): void {
+  const lifted = scanBubbles(written, at, spans);
+  const message = lifted.said.slice(lifted.from);
+  const offset = at + lifted.from;
   const round = readTurnChatCommand(message);
   if (!round) return scanSaidLine(message, offset, spans, decorations);
   const from = offset + round.from;
@@ -232,6 +241,42 @@ function scanMessage(message: string, offset: number, spans: SyntaxSpan[], decor
   if (round.restFrom < message.length) {
     scanSaidLine(message.slice(round.restFrom), offset + round.restFrom, spans, decorations);
   }
+}
+
+/**
+ * Reads the bubble's colour written in a message, and gives back the message as the rest of it is read,
+ * as it is said once the colour has been taken out of it (see `liftBubbleNotation`): each notation
+ * naming a colour the chat knows blanked out, and, where they open the message, how far they and the
+ * space after them reach, the rest being read from there. A message saying nothing but the colour is
+ * said as written, and read so.
+ */
+function scanBubbles(message: string, offset: number, spans: SyntaxSpan[]): { said: string; from: number } {
+  let said = message;
+  let opens = false;
+  for (const site of bubbleNotationSites(message)) {
+    if (site.escaped) continue;
+    const colon = site.from + message.slice(site.from, site.to).search(/[:：]/);
+    const colorFrom = message.indexOf(site.written, colon + 1);
+    spans.push({
+      kind: 'bubble',
+      color: site.color,
+      written: site.written,
+      from: offset + site.from,
+      to: offset + site.to,
+      parts: [
+        { role: 'marker', from: offset + site.from, to: offset + site.from + 1 },
+        { role: 'name', from: offset + site.from + 1, to: offset + colon },
+        { role: 'marker', from: offset + colon, to: offset + colon + 1 },
+        { role: 'field', from: offset + colorFrom, to: offset + colorFrom + site.written.length },
+        { role: 'marker', from: offset + site.to - 1, to: offset + site.to },
+      ],
+    });
+    if (site.color === null) continue;
+    opens ||= said.slice(0, site.from).trim().length < 1;
+    said = `${said.slice(0, site.from)}${' '.repeat(site.to - site.from)}${said.slice(site.to)}`;
+  }
+  if (said.trim().length < 1) return { said: message, from: 0 };
+  return { said, from: opens ? said.length - said.trimStart().length : 0 };
 }
 
 /**

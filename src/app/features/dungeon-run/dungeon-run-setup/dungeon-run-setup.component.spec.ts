@@ -7,6 +7,7 @@ import { DEFAULT_RUN_DRAFT, readRunDraft } from '@axe/application/adventure/run-
 import { RolePermissionService } from '@axe/application/permission/role-permission.service';
 import { PanelService } from '@axe/application/ui/panel.service';
 import { STORAGE_KEYS } from '@axe/core/storage/storage-keys';
+import { ADVENTURER_ROLES } from '@axe/domain/rules5e/adventurers';
 import { DungeonRunSetupComponent } from '@axe/features/dungeon-run/dungeon-run-setup/dungeon-run-setup.component';
 import { provideTranslocoTesting } from '@axe/testing/transloco-testing';
 
@@ -104,9 +105,10 @@ describe('DungeonRunSetupComponent', () => {
 
   it('goes down with what was chosen, and comes with it again the next time', async () => {
     await open();
-    for (const id of ['run-floor-2', 'run-grade-high', 'run-level-3', 'run-edition-5.1', 'run-treasure-much']) {
+    for (const id of ['run-floor-2', 'run-grade-high', 'run-level-more', 'run-level-more', 'run-edition-5.1']) {
       await press(id);
     }
+    await press('run-treasure-much');
     await press('run-pace-quick');
     await press('run-foe-look-coins');
     await press('run-surprise');
@@ -133,6 +135,7 @@ describe('DungeonRunSetupComponent', () => {
     fixture.destroy();
     await open();
     expect(find('run-floor-2').getAttribute('aria-pressed')).toBe('true');
+    expect(find<HTMLInputElement>('run-level-number').value).toBe('3');
     expect(find('run-foe-look-coins').getAttribute('aria-pressed')).toBe('true');
     expect(find<HTMLInputElement>('run-surprise').checked).toBe(false);
   });
@@ -147,7 +150,8 @@ describe('DungeonRunSetupComponent', () => {
     for (const role of ['fighter', 'fighter', 'fighter', 'cleric', 'rogue']) await press(`run-fewer-${role}`);
     expect(said('run-hero-count')).toContain('1人');
     expect(find('run-fewer-wizard').disabled).toBe(true);
-    expect(kept().party).toEqual({ fighter: 0, cleric: 0, rogue: 0, wizard: 1 });
+    expect(kept().party).toMatchObject({ fighter: 0, cleric: 0, rogue: 0, wizard: 1, warlock: 0 });
+    expect(Object.keys(kept().party)).toEqual([...ADVENTURER_ROLES]);
   });
 
   it('takes a character of somebody’s own along, who stays chosen for the next time', async () => {
@@ -164,7 +168,7 @@ describe('DungeonRunSetupComponent', () => {
     await open();
     expect(said('own-hero-name')).toBe('ally');
     for (const role of ['fighter', 'cleric', 'rogue', 'wizard']) await press(`run-fewer-${role}`);
-    expect([said('run-hero-count').includes('1人'), find('run-level-1')]).toEqual([true, null]);
+    expect([said('run-hero-count').includes('1人'), find('run-level-number')]).toEqual([true, null]);
     await press('own-hero-leave');
     expect(kept().own).toEqual(['ally']);
   });

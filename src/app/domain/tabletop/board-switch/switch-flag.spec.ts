@@ -1,6 +1,7 @@
 import { ObjectStore } from '@axe/core/sync/object-store';
 import { defaultSwitchDefinition, SwitchDefinition } from '@axe/domain/tabletop/board-switch/switch-definition';
 import { flagNamed, flagValueAfter, SwitchFlag, switchUsesFlag } from '@axe/domain/tabletop/board-switch/switch-flag';
+import { newSwitchWord, noSwitchHeard } from '@axe/domain/tabletop/board-switch/switch-heard';
 import { SWITCH_NUMBER_LIMIT } from '@axe/domain/tabletop/board-switch/switch-requirement';
 
 describe('a flag of the room the switches keep', () => {
@@ -88,6 +89,17 @@ describe('which switches use a flag', () => {
     expect(switchUsesFlag(lever(' レバー '), 'レバー')).toBe(true);
     expect(switchUsesFlag(asks, ' レバー')).toBe(true);
     expect(switchUsesFlag(weighsDeep, 'レバー')).toBe(true);
+  });
+
+  it('counts a switch that changes the flag for a word it listens for', () => {
+    const word = { ...newSwitchWord('鐘'), actions: lever('レバー').actions };
+    const listens: SwitchDefinition = {
+      ...defaultSwitchDefinition(),
+      heard: { ...noSwitchHeard(), words: [word] },
+    };
+
+    expect(switchUsesFlag(listens, 'レバー')).toBe(true);
+    expect(switchUsesFlag(listens, '扉')).toBe(false);
   });
 
   it('counts no switch that names another flag or a sheet value of the name, and nothing for no name', () => {

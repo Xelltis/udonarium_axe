@@ -5,6 +5,7 @@ import { TurnChatCommandService } from '@axe/application/turn/turn-chat-command.
 import { ObjectStore } from '@axe/core/sync/object-store';
 import { GameCharacter } from '@axe/domain/character/game-character';
 import { aimedAt, aimedAtNamesOf, aimLine } from '@axe/domain/chat/character-macro';
+import { liftBubbleNotation } from '@axe/domain/chat/chat-bubble-notation';
 import { ChatMessageTargetContext } from '@axe/domain/chat/chat-message';
 import { ChatOutgoing } from '@axe/domain/chat/chat-outgoing';
 import { evaluateCharacterReferences } from '@axe/domain/chat/chat-palette';
@@ -48,11 +49,18 @@ export class ChatSendService {
    * it; a stamp with words goes under them, the line going through all the rest as any line does.
    * A line that opens with a round command, `&T`, is said as the command, which moves the round,
    * and then as the rest (see `TurnChatCommandService.say`); the stamp, what the line answers and
-   * quotes, the ticker and how the line is staged go with the last of them said.
+   * quotes, the ticker and how the line is staged go with the last of them said. A bubble's colour
+   * written in the line, `[吹き出し:桃]`, is lifted out of it before anything else is read (see
+   * `liftBubbleNotation`), for a command to be read wherever it was written, and every line said of it
+   * sits in that bubble in place of the one the input gave.
    */
-  send(tab: ChatTab | null, value: ChatOutgoing): void {
+  send(tab: ChatTab | null, written: ChatOutgoing): void {
     if (!tab) return;
     if (!canRoleSpeakTab(tab, PeerCursor.myRole)) return;
+    const lifted = liftBubbleNotation(written.text);
+    const value = lifted.color
+      ? { ...written, text: lifted.text, messBubbleLight: lifted.color, messBubbleDark: lifted.color }
+      : written;
     if (this.chatMessageService.sendLoneStamp(tab, value)) return;
     this.turnCommands.say(value.text, value.sendFrom, tab, (text, last) =>
       this.sayLine(

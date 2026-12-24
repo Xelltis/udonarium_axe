@@ -63,6 +63,20 @@ describe('FadedEndsDirective', () => {
     expect(faded()).toEqual(['after']);
   });
 
+  it('fades the top and the foot of one that scrolls up and down, and tells which way it goes on', async () => {
+    const told = () => [row.dataset['goesOn'], row.style.maskImage.includes('to bottom')];
+    expect(told()).toEqual(['x', false]);
+    size = { scrollWidth: 200, clientWidth: 200 };
+    Object.defineProperties(row, { scrollHeight: { value: 900 }, clientHeight: { value: 300 } });
+    fixture.componentInstance.held.set(1);
+    await fixture.whenStable();
+    expect(told()).toEqual([undefined, false]);
+    row.style.overflowY = 'auto';
+    fixture.componentInstance.held.set(2);
+    await fixture.whenStable();
+    expect(told()).toEqual(['y', true]);
+  });
+
   it('fades neither of a row laid out whole', async () => {
     fixture.componentInstance.slides.set(false);
     await fixture.whenStable();

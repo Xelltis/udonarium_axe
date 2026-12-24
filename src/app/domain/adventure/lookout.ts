@@ -1,7 +1,11 @@
 import type { BandMood } from '@axe/domain/adventure/band-moods';
 import { type Battle, type Fighter, isUp } from '@axe/domain/rules5e/battle';
-import { FEET_A_CELL, feetBetween, hasLine, reachOf } from '@axe/domain/rules5e/battle-ground';
-import { canSee, findsOut } from '@axe/domain/rules5e/conditions';
+import { FEET_A_CELL, feetBetween, hasLine, NEIGHBOURS, reachOf } from '@axe/domain/rules5e/battle-ground';
+import { canSee, findsOut, passivePerceptionOf, traitOf } from '@axe/domain/rules5e/conditions';
+import { startles } from '@axe/domain/rules5e/cries';
+import { feelsStir } from '@axe/domain/rules5e/sensing';
+import { hearsSound, type Sound } from '@axe/domain/rules5e/sounds';
+import { cellColRow, cellIndexOf } from '@axe/domain/tabletop/fog/cell-grid';
 
 /**
  * The feet within which one of the party is made out by somebody awake. Short of how far there is to see
@@ -28,24 +32,37 @@ export interface Watcher {
   readonly mood: BandMood;
 }
 
+/** What somebody of a band is about: one that has a head awake at all times is so while the rest of it sleeps. */
+export function moodNow({ fighter, mood }: Watcher): BandMood {
+  return mood === 'asleep' && traitOf(fighter, 'wakeful') ? 'guard' : mood;
+}
+
+/** Whether somebody of a band is awake (see {@link moodNow}). */
+export function isAwake(watcher: Watcher): boolean {
+  return moodNow(watcher) !== 'asleep';
+}
+
 /**
  * Whether a foe that has not been roused makes out one of the party from where it is.
  *
  * Somebody awake sees as far as there is light to see by, or as far as it sees in the dark, and no
  * farther than `within`. A sleeper is woken by whoever comes close. Neither makes out one who goes
- * quietly, unless it is the sharper of the two.
+ * quietly, unless it is the sharper of the two, or feels them stir through the ground. One that cries out as somebody
+ * comes near does so however quietly they come (see `startles`).
  */
-export function makesOut(
-  battle: Battle,
-  { fighter: foe, mood }: Watcher,
-  hero: Fighter,
-  within: number = NOTICED_FEET
-): boolean {
+export function makesOut(battle: Battle, watcher: Watcher, hero: Fighter, within: number = NOTICED_FEET): boolean {
+  const { fighter: foe } = watcher;
+  const mood = moodNow(watcher);
   if (!isUp(foe) || !isUp(hero)) return false;
-  if (!findsOut(foe, hero, mood === 'asleep' ? ASLEEP_LESS : 0)) return false;
+  if (startles(battle, foe, hero)) return true;
+  if (!findsOut(battle, foe, hero, mood === 'asleep' ? ASLEEP_LESS : 0)) return false;
   const feet = feetBetween(battle.ground.grid, foe, hero);
   if (mood === 'asleep') return feet <= Math.min(within, WAKES_FEET) && hasLine(battle.ground, foe, hero);
-  return feet <= within && canSee(battle, foe, { ...hero, hidden: undefined });
+  if (feet > within) return false;
+  return (
+    canSee(battle, foe, { ...hero, hidden: undefined }) ||
+    (hasLine(battle.ground, foe, hero) && feelsStir(battle, foe, hero))
+  );
 }
 
 /**
@@ -69,13 +86,27 @@ export function stepsUnseen(
  * Whether a foe hears a fight from where it is: the farther off by the ways there are to it, the better
  * an ear it takes. A sleeper hears it no better than it would notice anything.
  */
-export function hearsFight(battle: Battle, { fighter: foe, mood }: Watcher, from: readonly Fighter[]): boolean {
+export function hearsFight(battle: Battle, watcher: Watcher, from: readonly Fighter[]): boolean {
+  const { fighter: foe } = watcher;
   if (!isUp(foe)) return false;
   const { feet } = reachOf(battle.ground, { at: foe.at, span: 1, opens: true }, HEARD_FEET);
   const near = Math.min(...from.map(({ at }) => feet[at]));
   if (!(near <= HEARD_FEET)) return false;
-  const sharpness = foe.creature.passivePerception - (mood === 'asleep' ? ASLEEP_LESS : 0);
+  const sharpness = passivePerceptionOf(battle, foe, 'hearing') - (moodNow(watcher) === 'asleep' ? ASLEEP_LESS : 0);
   return sharpness >= HEARD_FROM + near / FEET_A_CELL / 2;
+}
+
+/**
+ * Whether somebody of a band comes to see what a loud sound was, woken by it or awake: one that hears it, from no
+ * farther by the ways there are than a fight is heard.
+ */
+export function comesToSound(battle: Battle, fighter: Fighter, sound: Sound): boolean {
+  if (!isUp(fighter) || !hearsSound(battle, fighter, sound)) return false;
+  const { feet } = reachOf(battle.ground, { at: fighter.at, span: 1, opens: true }, HEARD_FEET);
+  const { grid } = battle.ground;
+  const { col, row } = cellColRow(grid, sound.at);
+  const about = NEIGHBOURS.map(([dx, dy]) => cellIndexOf(grid, col + dx, row + dy)).filter((cell) => cell >= 0);
+  return [sound.at, ...about].some((cell) => feet[cell] <= HEARD_FEET);
 }
 
 /** A band that would come into a fight. */

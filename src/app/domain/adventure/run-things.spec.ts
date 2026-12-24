@@ -5,6 +5,7 @@ import {
   isPartyAtStairs,
   isTouched,
   isWonder,
+  purifiedAt,
   readRunThings,
   type RunThing,
   stairsOf,
@@ -92,6 +93,27 @@ describe('run-things', () => {
       [],
     ]);
     expect(stairsOf('')).toBeNull();
+  });
+
+  it('reads which water is tainted, and that of an older seat as clean', () => {
+    const spring = { ...stairs, id: 'f1', kind: 'holyFountain' };
+    const read = readRunThings(JSON.stringify([{ ...spring, foul: true }, { ...spring, foul: 'yes' }, spring]));
+    expect(read.map((one) => 'foul' in one && one.foul)).toEqual([true, false, false]);
+  });
+
+  it('has the tainted water by a cell pure, and none any further', () => {
+    const spring: RunThing = { id: 'f1', kind: 'holyFountain', x: 5, y: 5, w: 2, h: 2, done: false, foul: true };
+    const { foul: _, ...pure } = spring;
+    const far = { ...spring, id: 'f2', x: 9 };
+    expect(purifiedAt([stairs, spring, far], { col: 7, row: 4 })).toEqual([stairs, pure, far]);
+    for (const [col, row] of [
+      [3, 5],
+      [5, 3],
+      [8, 5],
+      [5, 8],
+    ])
+      expect(purifiedAt([spring], { col, row })).toBeNull();
+    expect(purifiedAt([pure], { col: 5, row: 5 })).toBeNull();
   });
 
   it('finds the block a thing stands as by where it stands, the lowest of those piled up there', () => {

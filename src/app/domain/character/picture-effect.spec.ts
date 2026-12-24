@@ -525,24 +525,28 @@ describe('how fast a picture flashes', () => {
     expect(flashing(readPictureEffects('blink:shine/red'))).toBe(1);
   });
 
-  it('never goes up and down by a tenth of its brightness more than twice a second, nor in colour more than once, whatever effects come together', () => {
-    const colours = ['red', '#ff0000', 'white', 'black'];
-    const tooFast: string[] = [];
-    for (const colour of choices('color')) {
-      for (const glow of choices('glow')) {
-        for (const fade of choices('fade')) {
-          for (const blink of choices('blink', colours)) {
+  it.each(
+    choices('blink', ['red', '#ff0000', 'white', 'black']).map(
+      (blink) => [writePictureEffects(blink) || 'none', blink] as const
+    )
+  )(
+    'never goes up and down by a tenth of its brightness more than twice a second, nor in colour more than once, whatever effects come together with the blink %s',
+    (_name, blink) => {
+      const limit = blink.length > 0 && pictureEffectTakesColour(blink[0].kind) ? 1 : 2;
+      const tooFast: string[] = [];
+      for (const colour of choices('color')) {
+        for (const glow of choices('glow')) {
+          for (const fade of choices('fade')) {
             const effects = [...colour, ...glow, ...fade, ...blink];
-            const limit = blink.length > 0 && pictureEffectTakesColour(blink[0].kind) ? 1 : 2;
             const rate = flashing(effects);
             if (rate > limit) tooFast.push(`${writePictureEffects(effects)}: ${rate}`);
           }
         }
       }
-    }
 
-    expect(tooFast).toEqual([]);
-  });
+      expect(tooFast).toEqual([]);
+    }
+  );
 
   it('is never changed by a motion, which leaves every colour and opacity as it was', () => {
     const differs: string[] = [];

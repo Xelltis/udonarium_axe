@@ -129,6 +129,30 @@ export function mayHoldTurn(standing: TurnStanding, order: readonly string[], id
   return order.includes(identifier);
 }
 
+/** Where the round stands, with whoever is up, as far as who may be marked as having had a turn goes. */
+export interface TurnStandingNow extends TurnStanding {
+  readonly currentIdentifier: string;
+}
+
+/**
+ * Whether a piece may take its turn and end it at once: a round is under way, the round reaches it,
+ * and it has not had its turn this round, but for the piece up, whose turn that ends.
+ */
+export function mayActOutTurn(standing: TurnStandingNow, order: readonly string[], identifier: string): boolean {
+  if (!isTurnUnderWay(standing.phase) || !order.includes(identifier)) return false;
+  const isUp = standing.phase === 'acting' && standing.currentIdentifier === identifier;
+  return isUp || !standing.acted.includes(identifier);
+}
+
+/**
+ * Whether a piece that has had its turn this round may be marked as not having had it, for the round
+ * to come to it again: a round is under way, the round reaches it, and it is not the piece up.
+ */
+export function mayUnactTurn(standing: TurnStandingNow, order: readonly string[], identifier: string): boolean {
+  if (!isTurnUnderWay(standing.phase) || !order.includes(identifier)) return false;
+  return standing.acted.includes(identifier) && standing.currentIdentifier !== identifier;
+}
+
 /**
  * Whether a piece may step in now, which a piece still waiting may while the round is under way and
  * still reaches it.

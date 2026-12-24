@@ -16,6 +16,7 @@ import type {
   WaterPart,
 } from '@axe/domain/tabletop/world/table-water';
 import { LAID_OVER_FACES } from '@axe/infrastructure/table-3d/floor-order';
+import { repeatingTile } from '@axe/infrastructure/table-3d/repeating-tile';
 import type { DarknessTaking } from '@axe/infrastructure/table-3d/veil';
 import { lotusTileUrl } from '@axe/infrastructure/tabletop/water/lotus-texture';
 import { colourNode } from '@axe/infrastructure/three-kit/colour-node';
@@ -39,12 +40,9 @@ import {
 import {
   BackSide,
   BufferGeometry,
-  DataTexture,
   DoubleSide,
   Float32BufferAttribute,
   Group,
-  LinearFilter,
-  LinearMipmapLinearFilter,
   type Material,
   Mesh,
   MeshLambertNodeMaterial,
@@ -582,20 +580,6 @@ export class WaterLayer {
       ...(pulled ? LAID_OVER_FACES : {}),
     });
   }
-}
-
-/** A tile of white as opaque as the alpha given, to repeat, read between its pixels and from smaller copies of itself far off. */
-function repeatingTile(alpha: Uint8ClampedArray, size: number): Texture {
-  const data = new Uint8Array(alpha.length * 4);
-  for (let i = 0; i < alpha.length; i++) data.fill(alpha[i], i * 4, i * 4 + 4);
-  const tile = new DataTexture(data, size, size);
-  tile.wrapS = RepeatWrapping;
-  tile.wrapT = RepeatWrapping;
-  tile.magFilter = LinearFilter;
-  tile.minFilter = LinearMipmapLinearFilter;
-  tile.generateMipmaps = true;
-  tile.needsUpdate = true;
-  return tile;
 }
 
 /**

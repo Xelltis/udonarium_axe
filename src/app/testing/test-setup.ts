@@ -8,6 +8,7 @@ import { loadConfig$ } from '@axe/core/event/domain-events';
 import { Logger, LogLevel } from '@axe/core/logging/logger';
 import { Network } from '@axe/core/network/network';
 import { setNetworkIsolated } from '@axe/core/network/network-isolation';
+import { initializeNetworkMessaging } from '@axe/core/network/network-messaging';
 import { resetPeerContextProvider } from '@axe/core/network/peer-context-source';
 import { ObjectStore } from '@axe/core/sync/object-store';
 import { ObjectSynchronizer } from '@axe/core/sync/object-synchronizer';
@@ -19,12 +20,17 @@ import { PeerCursor } from '@axe/domain/peer/peer-cursor';
 import { forgetWithheldTable } from '@axe/domain/peer/withheld-table';
 import { resetChatBubbleBaseTone } from '@axe/domain/ui/chat-bubble-base';
 import { ComponentResources } from '@axe/testing/component-resources';
+import { forgetKeptFixtures } from '@axe/testing/kept-fixtures';
 import { lowerTimerFlags } from '@axe/testing/timer-flags';
 import { callOffWaitingTimers, keepWaitingTimers, putBackTimers } from '@axe/testing/waiting-timers';
 import { readFileSync } from 'fs';
 import { resolve } from 'path';
 
 Logger.setLevel(LogLevel.NONE);
+
+// As in the app, a page hears back what it sends. The wiring is done once for a page and never undone, so a spec that
+// wired it did so for every file the worker ran after, and what those saw went by the order the files were run in.
+initializeNetworkMessaging();
 
 const componentResources = new ComponentResources(resolve(process.cwd(), 'src/app'));
 
@@ -315,10 +321,18 @@ applyWaitForDefault();
 // timers it still has waiting are called off. A timer called off never takes down the mark its
 // keeper holds of it, so the marks kept by what lives on to the next file are taken down with them.
 keepWaitingTimers();
-afterAll(() => {
+afterAll(async () => {
+  callOffWaitingTimers();
+  // A part of the app still on its way as a file ends is taken for one that failed to load, and stays
+  // so for every file after that wants it, so the page is kept till all of them have arrived. What
+  // comes in may set timers of its own as it does.
+  await vi.dynamicImportSettled();
   callOffWaitingTimers();
   lowerTimerFlags();
 });
+
+// What Vitest lists of every test of the files before is of no use to this one, and would take a while to go over.
+forgetKeptFixtures();
 
 // A fake clock left running, or a spy that kept a fake clock's setInterval on after the clock was
 // put away, leaves every test after it on a clock that never moves, in other files too. Each test

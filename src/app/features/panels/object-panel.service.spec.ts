@@ -9,6 +9,7 @@ import { Terrain } from '@axe/domain/tabletop/terrain';
 import { GameCharacterSheetComponent } from '@axe/features/character/game-character-sheet/game-character-sheet.component';
 import { ChatPaletteComponent } from '@axe/features/chat/chat-palette/chat-palette.component';
 import { RemoteControllerComponent } from '@axe/features/controller/remote-controller/remote-controller.component';
+import { FoeSettlingComponent } from '@axe/features/dungeon-run/foe-settling/foe-settling.component';
 import { ObjectPanelService } from '@axe/features/panels/object-panel.service';
 import { keepPlayersToOwnPieces, pieceHeldBy, sitAsPlayerInRoom } from '@axe/testing/play-limits-stub';
 import { TEST_PROVIDERS } from '@axe/testing/test-providers';
@@ -47,6 +48,17 @@ describe('ObjectPanelService', () => {
     const sheet = { tabletopObject: null } as unknown as GameCharacterSheetComponent;
     setup(sheet);
     expect(sheet.tabletopObject).toBe(terrain);
+  });
+
+  it('opens what a book leaves to settle of a foe beside the pointer, about that foe', async () => {
+    service.openSettling(character);
+
+    const [load, option, setup] = openLazy.mock.calls[0];
+    expect(option).toMatchObject({ width: 300, height: 420, about: character });
+    await expect(load()).resolves.toBe(FoeSettlingComponent);
+    const settling = { pieceIdentifier: signal('') };
+    setup(settling);
+    expect(settling.pieceIdentifier()).toBe('c1');
   });
 
   it("opens a piece's sheet on its settings when asked to", () => {

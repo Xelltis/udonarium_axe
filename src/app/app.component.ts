@@ -90,6 +90,7 @@ import { ChohanTableShowComponent } from '@axe/features/chohan/chohan-table-show
 import { DiceChatEventHandlerService } from '@axe/features/dice/dice-chat-event-handler.service';
 import { DiceThrowEventHandlerService } from '@axe/features/dice/dice-throw-event-handler.service';
 import { SealedDiceEventHandlerService } from '@axe/features/dice/sealed-dice-event-handler.service';
+import { AskBandComponent } from '@axe/features/dungeon-run/ask-band/ask-band.component';
 import { DungeonRunEventHandlerService } from '@axe/features/dungeon-run/dungeon-run-event-handler.service';
 import { ExploreBandComponent } from '@axe/features/dungeon-run/explore-band/explore-band.component';
 import { FightCallComponent } from '@axe/features/dungeon-run/fight-call/fight-call.component';
@@ -139,6 +140,7 @@ import { SicboTableShowComponent } from '@axe/features/sicbo/sicbo-table-show/si
 import { StatusAilmentEffectEventHandlerService } from '@axe/features/status-ailment/status-ailment-effect-event-handler.service';
 import { StreamingOverlayComponent } from '@axe/features/streaming-overlay/streaming-overlay.component';
 import { SwitchApproachEventHandlerService } from '@axe/features/tabletop/board-switch/switch-approach-event-handler.service';
+import { SwitchHeardEventHandlerService } from '@axe/features/tabletop/board-switch/switch-heard-event-handler.service';
 import { SwitchNoticeComponent } from '@axe/features/tabletop/board-switch/switch-notice.component';
 import { SwitchTimerEventHandlerService } from '@axe/features/tabletop/board-switch/switch-timer-event-handler.service';
 import { CastPlaceEventHandlerService } from '@axe/features/tabletop/cast-place/cast-place-event-handler.service';
@@ -227,6 +229,7 @@ import { version as APP_VERSION } from '@pkg';
     BattleCutInOverlayComponent,
     ChohanTableShowComponent,
     FightCallComponent,
+    AskBandComponent,
     FightPaceBandComponent,
     ExploreBandComponent,
     RollShowComponent,
@@ -384,6 +387,7 @@ export class AppComponent {
     inject(ViewGatherEventHandlerService);
     inject(TargetReleaseEventHandlerService);
     inject(SwitchApproachEventHandlerService);
+    inject(SwitchHeardEventHandlerService);
     inject(CastPlaceEventHandlerService);
     inject(DungeonRunEventHandlerService);
     inject(SwitchTimerEventHandlerService);

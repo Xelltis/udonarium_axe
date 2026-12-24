@@ -40,7 +40,7 @@ describe('MoveInterruptService', () => {
     PeerCursor.createMyCursor();
     PeerCursor.myCursor.peerId = 'peer-a';
     PeerCursor.myCursor.role = PeerRole.GameMaster;
-    PeerCursor.myCursor.zoneProtocol = '1';
+    PeerCursor.myCursor.zoneProtocol = '2';
     service = TestBed.inject(MoveInterruptService);
     said = [];
     vi.spyOn(TestBed.inject(ChatMessageService), 'sendSystemNotice').mockImplementation((kind, text: string) => {
@@ -54,6 +54,7 @@ describe('MoveInterruptService', () => {
     Config.instance.interruptEnabled = false;
     Config.instance.zoneCountField = null;
     Config.instance.zoneSizes = null;
+    Config.instance.zoneJoinOnEnter = null;
     vi.useRealTimers();
     vi.restoreAllMocks();
     for (const object of ObjectStore.instance.getObjects()) ObjectStore.instance.remove(object);
@@ -190,28 +191,31 @@ describe('MoveInterruptService', () => {
     expect(await negotiated).toBeNull();
   });
 
-  it("waits for the owner of an enemy the player owns, and takes the owner's answer", async () => {
-    const hero = pieceAt(2, 2, 6);
-    const foe = pieceAt(5, 3, 2, true);
-    foe.owner = 'user-b';
-    const owner = new PeerCursor('owner-cursor');
-    owner.initialize();
-    owner.peerId = 'peer-b';
-    owner.userId = 'user-b';
-    owner.zoneProtocol = '1';
+  it.each(['1', '2'])(
+    'waits for the answer of an enemy’s owner whose seat plays zones at version %s',
+    async (version) => {
+      const hero = pieceAt(2, 2, 6);
+      const foe = pieceAt(5, 3, 2, true);
+      foe.owner = 'user-b';
+      const owner = new PeerCursor('owner-cursor');
+      owner.initialize();
+      owner.peerId = 'peer-b';
+      owner.userId = 'user-b';
+      owner.zoneProtocol = version;
 
-    let outcome: InterruptOutcome | null | undefined;
-    void service.negotiate(hero, WAY).then((result) => (outcome = result));
-    TestBed.tick();
-    expect(service.offer()?.pieces ?? []).toEqual([]);
-    await look();
-    expect(outcome).toBeUndefined();
+      let outcome: InterruptOutcome | null | undefined;
+      void service.negotiate(hero, WAY).then((result) => (outcome = result));
+      TestBed.tick();
+      expect(service.offer()?.pieces ?? []).toEqual([]);
+      await look();
+      expect(outcome).toBeUndefined();
 
-    owner.interruptAnswer = `${PeerCursor.myCursor.movingDeclared}|100|${foe.identifier}`;
-    await look();
+      owner.interruptAnswer = `${PeerCursor.myCursor.movingDeclared}|100|${foe.identifier}`;
+      await look();
 
-    expect(outcome).toEqual({ along: 100, pieces: [foe.identifier], zone: '', pullsIn: false, atOnce: false });
-  });
+      expect(outcome).toEqual({ along: 100, pieces: [foe.identifier], zone: '', pullsIn: false, atOnce: false });
+    }
+  );
 
   it('asks the game master rather than an owner made a guest, whose answer counts for nothing', async () => {
     const hero = pieceAt(2, 2, 6);
@@ -282,6 +286,18 @@ describe('MoveInterruptService', () => {
     expect(foe.engagementZone).toBe(zones[0].identifier);
     expect(zones[0].isForming).toBe(false);
     expect(said).toHaveLength(1);
+  });
+
+  it('says a move was stepped into before it says who else the new zone took in by standing in it', () => {
+    Config.instance.zoneJoinOnEnter = true;
+    const hero = pieceAt(5, 2, 6);
+    const foe = pieceAt(5, 3, 2, true);
+    const stander = pieceAt(6, 2, 2);
+
+    service.settle(hero, { along: 150, pieces: [foe.identifier] }, middleOf(5, 2));
+
+    expect(stander.engagementZone).toBe(hero.engagementZone);
+    expect(said.map((text) => /\.(\w+):/.exec(text)![1])).toEqual(['interrupted', 'joined']);
   });
 
   it('stops a move drawn as straight legs at the point it is stepped into at', async () => {

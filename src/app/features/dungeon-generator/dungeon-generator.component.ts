@@ -10,6 +10,9 @@ import {
   MapGenerationService,
 } from '@axe/application/tabletop/map-generation/map-generation.service';
 import {
+  battlefieldMapOf,
+  battlefieldPlanOf,
+  DEFAULT_MAP_SETTINGS,
   dungeonPlanOf,
   fieldPlanOf,
   fieldShapeOf,
@@ -21,6 +24,7 @@ import {
   mapEntranceOf,
   mapFloorOf,
   type MapKind,
+  type MapPlan,
   type MapSettings,
   mapWallHeightOf,
   mapWallOf,
@@ -36,6 +40,8 @@ import {
   WALL_TEXTURE_ASSET_URLS,
   WALL_TEXTURE_IDS,
 } from '@axe/domain/media/texture-catalog';
+import type { BattlefieldTownStyleId } from '@axe/domain/tabletop/battlefield/battlefield-ground';
+import type { BattlefieldMakeup } from '@axe/domain/tabletop/battlefield/battlefield-request';
 import {
   clampDoorWidth,
   clampDoubleDoorPercent,
@@ -96,6 +102,9 @@ import {
   type GeneratedLightMotion,
   generatedLightMotionOf,
 } from '@axe/domain/tabletop/vision-types';
+import { BattlefieldKeyComponent } from '@axe/features/dungeon-generator/battlefield-key.component';
+import { BattlefieldMakeupComponent } from '@axe/features/dungeon-generator/battlefield-makeup.component';
+import { buildBattlefieldPreview } from '@axe/features/dungeon-generator/battlefield-preview';
 import {
   DungeonMaterialPickerComponent,
   type DungeonOwnMaterial,
@@ -107,7 +116,13 @@ import { TranslocoModule } from '@jsverse/transloco';
   changeDetection: ChangeDetectionStrategy.OnPush,
   selector: 'dungeon-generator',
   templateUrl: './dungeon-generator.component.html',
-  imports: [FormsModule, TranslocoModule, DungeonMaterialPickerComponent],
+  imports: [
+    FormsModule,
+    TranslocoModule,
+    DungeonMaterialPickerComponent,
+    BattlefieldMakeupComponent,
+    BattlefieldKeyComponent,
+  ],
 })
 export class DungeonGeneratorComponent {
   private readonly viewContainerRef = inject(ViewContainerRef);
@@ -151,9 +166,12 @@ export class DungeonGeneratorComponent {
   protected readonly fieldAtmosphere = signal<FieldAtmosphereId>('woodland');
   protected readonly fieldSize = signal(40);
   protected readonly fieldDensity = signal(50);
-  /** How high the ground of open country is raised, in cells; a town is never raised. */
+  /** How high the ground of open country is raised, or the mountains of a battlefield, in cells. */
   protected readonly fieldRelief = signal(DEFAULT_FIELD_RELIEF);
-  protected readonly fieldRaises = computed(() => !fieldAtmosphereById(this.fieldAtmosphere()).town);
+  /** Whether there is ground to raise: a town never is, nor a battlefield without mountains. */
+  protected readonly fieldRaises = computed(() =>
+    this.battlefield() ? this.makeup().mountain !== 'none' : !fieldAtmosphereById(this.fieldAtmosphere()).town
+  );
   /**
    * Whether the trees, bushes and rocks of open country and the furniture of a dungeon are stood as the
    * bundled 3D models, as a table drawn on a canvas draws them; a seat whose table the page draws
@@ -161,8 +179,17 @@ export class DungeonGeneratorComponent {
    */
   protected readonly models = signal(true);
   protected readonly fieldSeasons = FIELD_SEASONS;
-  /** The season the trees of open country are grown in; none in particular grows them as in summer. */
+  /**
+   * The season the trees of open country are grown in, and a battlefield lies in; none in particular is
+   * as summer.
+   */
   protected readonly fieldSeason = signal<FieldSeason>('');
+  /** What a battlefield is made up of, and what its towns are built as. */
+  protected readonly makeup = signal<BattlefieldMakeup>(DEFAULT_MAP_SETTINGS.makeup);
+  protected readonly townStyle = signal<BattlefieldTownStyleId>(DEFAULT_MAP_SETTINGS.townStyle);
+  /** Whether a battlefield shows where the two sides come up, and has its slow ground cost more. */
+  protected readonly sideZones = signal(DEFAULT_MAP_SETTINGS.sideZones);
+  protected readonly slowGround = signal(DEFAULT_MAP_SETTINGS.slowGround);
   protected readonly roomCount = signal(8);
   protected readonly trapCount = signal(0);
   protected readonly seed = signal(Math.floor(Math.random() * MAP_SEED_LIMIT));
@@ -208,6 +235,8 @@ export class DungeonGeneratorComponent {
   }
 
   protected readonly field = computed(() => this.kind() === 'field');
+  protected readonly battlefield = computed(() => this.kind() === 'battlefield');
+  protected readonly dungeon = computed(() => this.kind() === 'dungeon');
 
   protected readonly wall = computed<DungeonMaterial>(() =>
     mapWallOf({
@@ -269,7 +298,7 @@ export class DungeonGeneratorComponent {
    */
   protected readonly ownWall = computed<DungeonOwnMaterial | null>(() => {
     this.language.currentLang();
-    if (this.field()) return null;
+    if (!this.dungeon()) return null;
     const kit = wallKitOf(atmosphereById(this.atmosphere()), { models: this.models() });
     if (!kit) return null;
     return {
@@ -285,7 +314,7 @@ export class DungeonGeneratorComponent {
    */
   protected readonly ownFloor = computed<DungeonOwnMaterial | null>(() => {
     this.language.currentLang();
-    if (this.field()) return null;
+    if (!this.dungeon()) return null;
     const atmosphere = atmosphereById(this.atmosphere());
     const floors = roleFloorsOf(atmosphere, {});
     if (!floors) return null;
@@ -346,6 +375,25 @@ export class DungeonGeneratorComponent {
 
   protected readonly fieldPlan = computed<FieldPlan>(() => fieldPlanOf(this.fieldShape(), this.settings()));
 
+  /** Laid out apart from what is stood on it, so that how it is built does not lay it out again. */
+  protected readonly battlefieldPlan = computed(() =>
+    battlefieldPlanOf({
+      makeup: this.makeup(),
+      townStyle: this.townStyle(),
+      fieldSize: this.fieldSize(),
+      fieldRelief: this.fieldRelief(),
+      fieldSeason: this.fieldSeason(),
+      seed: this.seed(),
+      gridType: this.gridType(),
+    })
+  );
+
+  /** The map the panel is set to, whichever kind it is. */
+  private readonly laidOut = computed<MapPlan>(() => {
+    if (this.battlefield()) return battlefieldMapOf(this.battlefieldPlan(), this.settings());
+    return this.field() ? this.fieldPlan() : this.plan();
+  });
+
   /**
    * Everything the map is made from as the panel is set now, which the plans above are laid out from
    * and the build is handed, so the map previewed is the map built.
@@ -358,6 +406,10 @@ export class DungeonGeneratorComponent {
     fieldDensity: this.fieldDensity(),
     fieldRelief: this.fieldRelief(),
     fieldSeason: this.fieldSeason(),
+    makeup: this.makeup(),
+    townStyle: this.townStyle(),
+    sideZones: this.sideZones(),
+    slowGround: this.slowGround(),
     models: this.models(),
     roomCount: this.roomCount(),
     trapCount: this.trapCount(),
@@ -376,7 +428,7 @@ export class DungeonGeneratorComponent {
     doubleDoors: this.doubleDoorOverride(),
   }));
 
-  protected readonly blocks = computed(() => (this.field() ? this.fieldPlan().blocks : this.plan().blocks));
+  protected readonly blocks = computed(() => this.laidOut().blocks);
   protected readonly terrainCount = computed(() => this.blocks().blocks.length);
   protected readonly lightCount = computed(() => this.blocks().lights.length);
   protected readonly paintCount = computed(() => this.blocks().paint.length);
@@ -385,23 +437,23 @@ export class DungeonGeneratorComponent {
   protected readonly heavy = computed(() => this.terrainCount() > MAP_HEAVY_TERRAINS && !this.tooMany());
 
   protected readonly preview = computed(() => {
+    if (this.battlefield()) return buildBattlefieldPreview(this.battlefieldPlan(), this.sideZones());
     const wall = this.wall();
     const floor = this.floor();
-    const size = this.field() ? this.fieldPlan().layout : this.plan().layout;
     const colors = previewColors(
       wall.kind === 'texture' ? wall.id : '',
       floor.kind === 'texture' ? floor.id : '',
       this.field() ? '' : (this.plan().atmosphere.hazard?.floor ?? '')
     );
-    return buildMapPreview(size, this.blocks(), colors, this.gridType());
+    return buildMapPreview(this.laidOut().layout, this.blocks(), colors, this.gridType());
   });
 
   protected readonly roomsFound = computed(() => this.plan().layout.rooms.length);
   protected readonly roomsDiffer = computed(
-    () => !this.field() && this.roomsFound() !== clampRoomCount(this.roomCount())
+    () => this.dungeon() && this.roomsFound() !== clampRoomCount(this.roomCount())
   );
   protected readonly boardSize = computed(() => {
-    const layout = this.field() ? this.fieldPlan().layout : this.plan().layout;
+    const { layout } = this.laidOut();
     return `${layout.width} x ${layout.height}`;
   });
 
@@ -535,7 +587,7 @@ export class DungeonGeneratorComponent {
         this.settings(),
         {
           name: this.nameFor(),
-          fogEnabled: this.fogEnabled(),
+          fogEnabled: !this.battlefield() && this.fogEnabled(),
           musterParty: this.musterParty(),
           lightMotion: this.lightMotion(),
         },

@@ -1,6 +1,9 @@
+import type { Battle, Fighter } from '@axe/domain/rules5e/battle';
 import { orderOf, rollInitiative } from '@axe/domain/rules5e/initiative';
 import { beginTurn, endTurn } from '@axe/domain/rules5e/turn-bounds';
 import { battleOf, dummy, fighterIn, rolls } from '@axe/testing/rules5e-fights';
+
+const foesIn = ({ fighters }: Battle): Fighter[] => fighters.filter(({ side }) => side === 'foes');
 
 describe('rollInitiative', () => {
   it('rolls one die for each with its own bonus, and writes it on them', () => {
@@ -8,7 +11,7 @@ describe('rollInitiative', () => {
       ['hero', dummy({ initiative: 3 }), 1, 1],
       ['foe', dummy({ initiative: -1 }), 5, 1],
     ]);
-    const told = rollInitiative(battle, battle.fighters, null, rolls([12, 20], [17, 20]));
+    const told = rollInitiative(battle, battle.fighters, [], rolls([12, 20], [17, 20]));
     expect(told).toEqual([
       { who: 'hero', faces: [12], mode: 'plain', bonus: 3, total: 15 },
       { who: 'foe', faces: [17], mode: 'plain', bonus: -1, total: 16 },
@@ -21,10 +24,32 @@ describe('rollInitiative', () => {
       ['hero', dummy(), 1, 1],
       ['foe', dummy(), 5, 1],
     ]);
-    const told = rollInitiative(battle, battle.fighters, 'foes', rolls([9, 20], [18, 20], [4, 20]));
+    const told = rollInitiative(battle, battle.fighters, foesIn(battle), rolls([9, 20], [18, 20], [4, 20]));
     expect(told[0]).toMatchObject({ faces: [9], mode: 'plain' });
     expect(told[1]).toMatchObject({ faces: [18, 4], mode: 'disadvantage', total: 4 });
     expect(fighterIn(battle, 'foe').effects).toEqual([]);
+  });
+
+  it('rolls nothing for a mount that somebody leads, which acts right after that one, and for one left to itself does', () => {
+    const actsIn = (leads: boolean): string[] => {
+      const battle = battleOf([
+        ['horse', dummy({ size: 'large' }), 1, 1],
+        ['hero', dummy(), 1, 1],
+        ['foe', dummy(), 8, 1],
+      ]);
+      fighterIn(battle, 'hero').riding = {
+        on: 'horse',
+        at: fighterIn(battle, 'horse').at,
+        ...(leads ? { leads } : {}),
+      };
+      const drawn = leads ? rolls([12, 20], [5, 20]) : rolls([3, 20], [12, 20], [5, 20]);
+      rollInitiative(battle, battle.fighters, [], drawn);
+      return orderOf(battle).map(({ id }) => id);
+    };
+    expect([actsIn(true), actsIn(false)]).toEqual([
+      ['hero', 'horse', 'foe'],
+      ['hero', 'foe', 'horse'],
+    ]);
   });
 
   it('has it go without its first turn by the earlier ones, and without more', () => {
@@ -36,7 +61,7 @@ describe('rollInitiative', () => {
       { edition: '5.1' }
     );
     const foe = fighterIn(battle, 'foe');
-    expect(rollInitiative(battle, battle.fighters, 'foes', rolls())[1].faces).toHaveLength(1);
+    expect(rollInitiative(battle, battle.fighters, foesIn(battle), rolls())[1].faces).toHaveLength(1);
     expect(foe.reacted).toBe(true);
 
     beginTurn(battle, foe, rolls());
@@ -58,7 +83,7 @@ describe('rollInitiative', () => {
         ],
         { edition }
       );
-      const told = rollInitiative(battle, battle.fighters, null, rolls([5, 20], [11, 20], [8, 20], [16, 20]));
+      const told = rollInitiative(battle, battle.fighters, [], rolls([5, 20], [11, 20], [8, 20], [16, 20]));
 
       expect(told, edition).toEqual([
         { who: 'hero-a', faces: [5], mode: 'plain', bonus: 2, total: 7 },
@@ -82,7 +107,7 @@ describe('rollInitiative', () => {
       ['foe-1', dummy({ id: 'goblin' }), 5, 1],
       ['foe-2', dummy({ id: 'goblin' }), 6, 1],
     ]);
-    const told = rollInitiative(battle, battle.fighters, 'foes', rolls([9, 20], [18, 20], [4, 20]));
+    const told = rollInitiative(battle, battle.fighters, foesIn(battle), rolls([9, 20], [18, 20], [4, 20]));
 
     expect(told[1]).toEqual({
       who: 'foe-1',

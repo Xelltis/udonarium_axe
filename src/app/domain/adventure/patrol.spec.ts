@@ -53,6 +53,20 @@ describe('planRound', () => {
     expect(ends).toEqual([18, 17, 16]);
   });
 
+  it('has nobody go over the cells they shun, each their own', () => {
+    const ground = openGround(COLS, 1);
+    const members = [
+      { at: 10, span: 1 },
+      { at: 9, span: 1 },
+    ];
+    const shunned = [new Set([12]), new Set([10])];
+    for (let seed = 1; seed < 20; seed++) {
+      const [first, second] = planRound(ground, members, none, 10, seededDraw(seed), shunned);
+      expect(Math.max(...first)).toBeLessThan(12);
+      expect(Math.max(...second)).toBeLessThan(10);
+    }
+  });
+
   it('opens no shut door, and stays where there is nowhere to go', () => {
     const ground = openGround(COLS, 16);
     for (let row = 0; row < 16; row++) for (const col of [3, 5]) ground.cells[at(col, row)] |= GROUND.solid;

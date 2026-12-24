@@ -1,0 +1,122 @@
+@if (asked(); as ask) {
+  <div
+    #box
+    class="table-centre-x table-over-band-28 pointer-events-auto fixed flex w-max max-w-[min(94vw,var(--axe-table-width),44rem)] -translate-x-1/2 flex-col items-center gap-1.5 rounded-2xl border border-solid border-[#ffd16699] bg-[#0b0d12e6] px-3 py-2 text-[13px] text-[#f3ead9] outline-none focus-visible:ring-2 focus-visible:ring-[#ffd166] max-sm:px-2.5"
+    data-testid="ask-band"
+    role="group"
+    tabindex="-1"
+    aria-labelledby="ask-band-about"
+    appTableTool
+    [style.zIndex]="zIndex"
+  >
+    <p
+      id="ask-band-about"
+      class="m-0 flex max-w-full flex-wrap items-baseline justify-center gap-x-2 gap-y-0.5 text-center leading-snug"
+      aria-live="polite"
+    >
+      @if (ask.name) {
+        <span class="font-bold text-[#ffd166]" data-testid="ask-band-who">{{
+          'feature.dungeonRun.ask.label' | transloco: { name: ask.name }
+        }}</span>
+      }
+      <span class="min-w-0 wrap-anywhere" data-testid="ask-band-what">{{ ask.said.what }}</span>
+      @if (ask.said.rolled) {
+        <span class="tabular-nums" data-testid="ask-band-rolled">{{ ask.said.rolled }}</span>
+      }
+      @if (ask.said.end) {
+        <span
+          class="font-bold"
+          [class]="ask.said.made ? 'text-[#8fe3a5]' : 'text-[#ff9a8a]'"
+          data-testid="ask-band-end"
+          >{{ ask.said.end }}</span
+        >
+      }
+      @if (ask.said.isUntold) {
+        <span class="text-[12px] opacity-80" data-testid="ask-band-untold">{{
+          'feature.dungeonRun.ask.untold' | transloco
+        }}</span>
+      }
+      @if (ask.isOfPlaces) {
+        <span class="text-[12px] opacity-80" data-testid="ask-band-places">{{
+          (ask.isOfLines ? 'feature.dungeonRun.ask.lines' : 'feature.dungeonRun.ask.places') | transloco
+        }}</span>
+      }
+    </p>
+    <div class="flex max-w-full flex-wrap items-center justify-center gap-x-2 gap-y-1.5">
+      @if (ask.forms.length > 0) {
+        <select
+          class="m-0 h-7.5 max-w-full rounded-full border border-solid border-[#6b5a3c] bg-[#1b1406] px-2.5 text-[12px] text-[#f3ead9]"
+          data-testid="ask-band-forms"
+          aria-labelledby="ask-band-about"
+          [disabled]="isSent()"
+          [(ngModel)]="pickedForm"
+          (click)="$event.stopPropagation()"
+        >
+          @for (form of ask.forms; track form.id) {
+            <option [ngValue]="form.id">{{ form.said }}</option>
+          }
+        </select>
+        <button
+          type="button"
+          class="touch-target m-0 inline-flex min-h-7.5 cursor-pointer items-center rounded-full border-none bg-[#ffd166] px-3 text-[13px] font-bold whitespace-nowrap text-[#1b1406] shadow-none hover:shadow-none disabled:cursor-default disabled:opacity-50"
+          data-testid="ask-band-take-form"
+          [disabled]="isSent()"
+          (click)="answer(pickedForm(), $event)"
+        >
+          {{ 'feature.dungeonRun.ask.takeShape' | transloco }}
+        </button>
+      }
+      @for (option of ask.options; track option.id) {
+        <button
+          type="button"
+          class="touch-target m-0 inline-flex min-h-7.5 max-w-full cursor-pointer flex-wrap items-center justify-center gap-x-1.5 rounded-2xl border-none bg-[#ffd166] px-3 py-1 text-[13px] font-bold text-[#1b1406] shadow-none hover:shadow-none disabled:cursor-default disabled:opacity-50"
+          data-testid="ask-band-option"
+          [disabled]="isSent()"
+          (click)="answer(option.id, $event)"
+        >
+          <span class="min-w-0 wrap-anywhere">{{ option.name }}</span>
+          @for (note of option.notes; track $index) {
+            <span class="text-[11px] font-semibold whitespace-nowrap opacity-80" data-testid="ask-band-note">{{
+              note
+            }}</span>
+          }
+        </button>
+      }
+      <button
+        type="button"
+        class="touch-target m-0 inline-flex min-h-7.5 cursor-pointer items-center rounded-full border-none bg-white/15 px-3 text-[13px] font-bold whitespace-nowrap text-[#f3ead9] shadow-none hover:bg-white/25 hover:shadow-none disabled:cursor-default disabled:opacity-50"
+        data-testid="ask-band-pass"
+        [disabled]="isSent()"
+        (click)="answer(pass, $event)"
+      >
+        {{ ask.said.pass }}
+      </button>
+    </div>
+  </div>
+} @else if (waitsFor() !== null) {
+  <div
+    class="table-centre-x table-over-band-28 pointer-events-none fixed flex w-max max-w-[min(94vw,var(--axe-table-width))] -translate-x-1/2 flex-wrap items-center justify-center gap-x-2 gap-y-1 rounded-2xl border border-solid border-white/25 bg-[#0b0d12e6] px-3 py-1.5 text-[12px] text-[#f3ead9]"
+    data-testid="ask-band-waits"
+    role="status"
+    appTableTool
+    [style.zIndex]="zIndex"
+  >
+    <span class="min-w-0 wrap-anywhere">
+      @if (waitsFor()) {
+        {{ 'feature.dungeonRun.ask.waits' | transloco: { name: waitsFor() } }}
+      } @else {
+        {{ 'feature.dungeonRun.ask.waitsUnseen' | transloco }}
+      }
+    </span>
+    @if (mayTakeOver()) {
+      <button
+        type="button"
+        class="touch-target pointer-events-auto m-0 inline-flex min-h-6.5 cursor-pointer items-center rounded-full border-none bg-white/15 px-3 text-[12px] font-bold whitespace-nowrap text-[#f3ead9] shadow-none hover:bg-white/25 hover:shadow-none"
+        data-testid="ask-band-take"
+        (click)="takeOver($event)"
+      >
+        {{ 'feature.dungeonRun.ask.takeOver' | transloco }}
+      </button>
+    }
+  </div>
+}

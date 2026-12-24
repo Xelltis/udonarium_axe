@@ -8,13 +8,15 @@ import {
 import { RulesWords } from '@axe/application/adventure/rules-words';
 import { TRANSLATE_FN, type TranslateFn } from '@axe/application/i18n/translate.token';
 import { SUPPORTED_LANGS } from '@axe/application/i18n/transloco.config';
-import { ObjectStore } from '@axe/core/sync/object-store';
 import { rulesFieldOf } from '@axe/domain/adventure/rules-fields';
 import { type RulesKey, writeRulesKey } from '@axe/domain/adventure/rules-key';
 import { GameCharacter } from '@axe/domain/character/game-character';
 import { DataElement } from '@axe/domain/data/data-element';
 import { ADVENTURER_ROLES, adventurerOf } from '@axe/domain/rules5e/adventurers';
+import type { ClassPicks } from '@axe/domain/rules5e/class-choices';
 import { type Creature, RULES_EDITIONS, type RulesEdition } from '@axe/domain/rules5e/rules-data';
+import { TONGUES } from '@axe/domain/rules5e/tongues';
+import { heroOf } from '@axe/testing/rules5e-adventurers';
 import { rulesNames, rulesShelf } from '@axe/testing/rules5e-fights';
 import { provideTranslocoTesting } from '@axe/testing/transloco-testing';
 import { TranslocoService } from '@jsverse/transloco';
@@ -38,6 +40,34 @@ describe('makeCreaturePiece', () => {
     return DataElement.findElementByReference(piece.rootDataElement!, name)?.value;
   }
 
+  it('writes the passive perception of one that notices everything the better as it comes to', () => {
+    const ghoul = rulesShelf('5.2.1').monster('ghoul');
+    const keen = {
+      ...ghoul,
+      traits: [...(ghoul.traits ?? []), { name: 'Keen', text: '', boon: { noticesWell: true as const } }],
+    };
+    const smells = {
+      ...ghoul,
+      traits: [...(ghoul.traits ?? []), { name: 'Nose', text: '', boon: { noticesWell: ['smell' as const] } }],
+    };
+    const passive = (creature: Creature) => /受動\D*(\d+)/.exec(String(valueOf(pieceOf(creature), '感覚')))?.[1];
+    expect([ghoul, keen, smells].map(passive)).toEqual(['10', '15', '10']);
+  });
+
+  it('tells what an adventurer has chosen a trait of its own for', () => {
+    const traitsOf = (role: 'warlock' | 'sorcerer', level: number, edition: RulesEdition, picks: ClassPicks) => {
+      const creature = heroOf(role, level, edition, picks);
+      return String(valueOf(pieceOf(creature, { edition, role, level, picks }), '特徴'));
+    };
+    const blast = { 'cantrip@1.1': 'true-strike', 'invocation@2.1': 'agonizing-blast+true-strike' };
+    const push = { 'cantrip@1.2': 'chill-touch', 'invocation@2.2': 'repelling-blast+chill-touch' };
+    const told = traitsOf('warlock', 2, '5.2.1', { ...blast, ...push });
+    expect(told).toContain(`**${words.trait('Agonizing Blast')}**：${words.spell('true-strike')}\n`);
+    expect(told).toContain(`**${words.trait('Repelling Blast')}**：${words.spell('chill-touch')}\n`);
+    const blood = traitsOf('sorcerer', 1, '5.1', { 'dragon-ancestor': 'silver-dragon' });
+    expect(blood).toContain(`**${words.trait('Dragon Ancestor')}**：${words.damage('cold')}\n`);
+  });
+
   it('writes a monster out as a piece anybody can play by hand', () => {
     const piece = pieceOf(rulesShelf('5.2.1').monster('ghoul'));
 
@@ -50,16 +80,46 @@ describe('makeCreaturePiece', () => {
       22,
       'true',
     ]);
-    expect(valueOf(piece, '行動')).toContain(
-      '**爪**：近接命中+4、間合い5フィート、1d4+2斬撃、難易度10の耐久力セーヴ、失敗すると麻痺'
+    expect(valueOf(piece, 'アクション')).toContain(
+      '**爪**：近接命中+4、間合い5フィート、1d4+2斬撃、アンデッドかエルフ以外は難易度10の耐久力セーヴ、失敗すると麻痺'
     );
-    expect(valueOf(piece, '行動')).toContain('Constitution Saving Throw: DC 10');
-    expect(valueOf(piece, '行動')).toContain('**連続攻撃**：かみつきを2回');
+    expect(valueOf(piece, 'アクション')).toContain('Constitution Saving Throw: DC 10');
+    expect(valueOf(piece, 'アクション')).toContain('**連続攻撃**：かみつきを2回');
     expect(valueOf(piece, '免疫')).toBe('毒、魅了、消耗、毒に侵されている');
     const palette = piece.chatPalette!.getPalette().map((line) => `${line}`);
     expect(palette).toContain('1d20+4 かみつき');
     expect(palette).toContain('1d6+2 かみつき 刺突');
     expect(palette).toContain('1d20-2 魅力セーヴ');
+  });
+
+  it('has the checks an adventurer is versed in among its skills and in its palette', () => {
+    const lines = (role: 'cleric' | 'ranger') => {
+      const piece = pieceOf(adventurerOf(role, 1, '5.1'));
+      return [String(valueOf(piece, '技能')), piece.chatPalette!.getPalette().map((line) => `${line}`)] as const;
+    };
+    const [skills, palette] = lines('cleric');
+    expect(skills).toMatch(/歴史（石造りの由来）\+\d/);
+    expect(palette).toContainEqual(expect.stringMatching(/^1d20\+\d 歴史（石造りの由来）$/));
+    const [tracking, checks] = lines('ranger');
+    expect(tracking).not.toContain('得意な敵');
+    expect(checks).toContainEqual(expect.stringMatching(/^2d20kh1\+\d 野外の知識（得意な敵）$/));
+  });
+
+  it('tells the languages it knows, and nothing of them for one with none', () => {
+    const { monster } = rulesShelf('5.2.1');
+    expect(valueOf(pieceOf(monster('goblin-warrior')), '言語')).toBe('共通語、ゴブリン語');
+    expect(valueOf(pieceOf(monster('wolf')), '言語')).toBeUndefined();
+    const transloco = TestBed.inject(TranslocoService);
+    for (const language of SUPPORTED_LANGS) {
+      const named = TONGUES.map((tongue) =>
+        transloco.translate(`feature.dungeonRun.sheet.tongue.${tongue}`, {}, language)
+      );
+      expect([language, new Set(named).size, named.filter((name) => name.includes('feature.'))]).toEqual([
+        language,
+        TONGUES.length,
+        [],
+      ]);
+    }
   });
 
   it('finds its numbers again by their marks, whatever the items are called', () => {
@@ -79,33 +139,30 @@ describe('makeCreaturePiece', () => {
     ]);
   });
 
-  it('has words for every adventurer and every monster of both editions, in every language', () => {
-    const transloco = TestBed.inject(TranslocoService);
-    for (const lang of SUPPORTED_LANGS) {
-      transloco.setActiveLang(lang);
-      for (const edition of RULES_EDITIONS) {
-        const told = new RulesWords(t, lang === 'ja' ? rulesNames() : null, (id) => rulesShelf(edition).spellOf(id));
-        const creatures = [
-          ...rulesShelf(edition).monsters,
-          ...ADVENTURER_ROLES.flatMap((role) => [1, 5].map((level) => adventurerOf(role, level, edition))),
-        ];
-        for (const creature of creatures) {
-          const piece = makeCreaturePiece(creature, {
-            key: { edition, monster: creature.id },
-            name: told.creature(creature),
-            imageIdentifier: '',
-            t,
-            words: told,
-          });
-          const written = [...namesAndValues(piece.detailDataElement!), ...piece.chatPalette!.getPalette()].join('\n');
-          expect(written, `${lang} ${edition} ${creature.id}`).not.toMatch(/feature\.|undefined|NaN|\{\{/);
-          expect(rulesFieldOf(piece, 'speed'), `${lang} ${creature.id}`).not.toBeNull();
-          piece.destroy();
-        }
-        ObjectStore.instance.clearDeleteHistory();
+  it.each(SUPPORTED_LANGS.flatMap((lang) => RULES_EDITIONS.map((edition) => [lang, edition] as const)))(
+    'has words in %s for every adventurer and every monster, %s',
+    (lang, edition) => {
+      TestBed.inject(TranslocoService).setActiveLang(lang);
+      const told = new RulesWords(t, lang === 'ja' ? rulesNames() : null, (id) => rulesShelf(edition).spellOf(id));
+      const creatures = [
+        ...rulesShelf(edition).monsters,
+        ...ADVENTURER_ROLES.flatMap((role) => [1, 5].map((level) => adventurerOf(role, level, edition))),
+      ];
+      for (const creature of creatures) {
+        const piece = makeCreaturePiece(creature, {
+          key: { edition, monster: creature.id },
+          name: told.creature(creature),
+          imageIdentifier: '',
+          t,
+          words: told,
+        });
+        const written = [...namesAndValues(piece.detailDataElement!), ...piece.chatPalette!.getPalette()].join('\n');
+        expect(written, creature.id).not.toMatch(/feature\.|undefined|NaN|\{\{/);
+        expect(rulesFieldOf(piece, 'speed'), creature.id).not.toBeNull();
+        piece.destroy();
       }
     }
-  }, 60_000);
+  );
 
   it('writes what an adventurer is by the rules, for the level to be read back', () => {
     const key: RulesKey = { edition: '5.1', role: 'cleric', level: 3 };
@@ -113,8 +170,10 @@ describe('makeCreaturePiece', () => {
     expect(piece.rulesKey).toBe(writeRulesKey(key));
     expect(piece.name).toBe('僧侶');
     expect(valueOf(piece, '技能')).toContain('宗教+');
-    expect(valueOf(piece, '行動')).toContain('**呪文**：難易度13・命中+5\nいつでも：聖なる炎、');
-    expect(valueOf(piece, '行動')).toContain('**不死者を退ける（神の力を使う、休憩ごとに1回）**：周囲30フィート');
+    expect(valueOf(piece, 'アクション')).toContain('**呪文**：難易度13・命中+5\nいつでも：聖なる炎、');
+    expect(valueOf(piece, 'アクション')).toContain(
+      '**不死者を退ける（神性伝導を使う、休憩ごとに1回）**：周囲30フィート'
+    );
   });
 
   it('lends a piece an item for its place in the round, and takes away no more than it lent', () => {
@@ -164,8 +223,8 @@ describe('makeCreaturePiece', () => {
     expect(Number(rulesFieldOf(piece, 'ac')!.value)).toBe(to.ac + 1);
     expect(Number(rulesFieldOf(piece, 'initiative')!.value)).toBe(to.initiative + 2);
     expect(piece.rulesKey).toBe('5.2.1/@cleric/5');
-    for (const name of ['行動', '技能', '能力値']) expect(valueOf(piece, name)).toEqual(valueOf(asIfNew, name));
-    expect(valueOf(piece, '行動')).not.toEqual(valueOf(pieceOf(from, keyAt(1)), '行動'));
+    for (const name of ['アクション', '技能', '能力値']) expect(valueOf(piece, name)).toEqual(valueOf(asIfNew, name));
+    expect(valueOf(piece, 'アクション')).not.toEqual(valueOf(pieceOf(from, keyAt(1)), 'アクション'));
     expect([...namesOf(piece)].sort()).toEqual([...namesOf(asIfNew), '持ち物'].sort());
     expect(piece.chatPalette!.getPalette().map(String)).toEqual([
       ...asIfNew.chatPalette!.getPalette().map(String),
@@ -185,29 +244,32 @@ describe('makeCreaturePiece', () => {
   it('says how often something may be done', () => {
     const { monster } = rulesShelf('5.2.1');
     const dragon = pieceOf(monster('young-red-dragon'));
-    expect(valueOf(dragon, '行動')).toContain('（1d6で5以上なら戻る）**：30フィートの円錐、難易度17の敏捷力セーヴ');
-    const often = (edition: RulesEdition) => valueOf(pieceOf(adventurerOf('fighter', 1, edition)), 'ボーナス行動');
+    expect(valueOf(dragon, 'アクション')).toContain(
+      '（1d6で5以上なら戻る）**：30フィートの円錐、難易度17の敏捷力セーヴ'
+    );
+    const often = (edition: RulesEdition) =>
+      valueOf(pieceOf(adventurerOf('fighter', 1, edition)), 'ボーナスアクション');
     expect(often('5.2.1')).toContain('息を整える（1日2回・短い休憩で1回戻る）');
     expect(often('5.1')).toContain('息を整える（休憩ごとに1回）');
   });
 
   it('lists spells by how often they may be cast, with the slots there are, and what is drawn from one store', () => {
     const cleric = pieceOf(adventurerOf('cleric', 2, '5.2.1'));
-    expect(valueOf(cleric, '行動')).toContain(
+    expect(valueOf(cleric, 'アクション')).toContain(
       [
         '**呪文**：難易度13・命中+5',
         'いつでも：聖なる炎、瀕死の手当て、導き、明かり、奇跡のわざ',
         '1日1回：癒やしの言葉',
-        '1環（3枠）：癒やしの言葉、祝福、傷の治療、導きの矢、信仰の盾、命令',
+        '1レベル（3枠）：癒やしの言葉、祝福、傷の治療、導きの矢、信仰の盾、命令',
         '',
-        '**不死者を退ける（神の力を使う、1日2回・短い休憩で1回戻る）**：',
+        '**不死者を退ける（神性伝導を使う、1日2回・短い休憩で1回戻る）**：',
       ].join('\n')
     );
   });
 
   it('keeps what is told at length in sight on the sheet, each with a gap after the one before', () => {
     const hero = pieceOf(adventurerOf('fighter', 3, '5.2.1'));
-    for (const name of ['特徴', '行動', 'ボーナス行動']) {
+    for (const name of ['特徴', 'アクション', 'ボーナスアクション']) {
       expect(DataElement.findElementByReference(hero.rootDataElement!, name)!.isFormatted, name).toBe(true);
     }
     expect(`${valueOf(hero, '特徴')}`.split('\n\n').every((told) => told.startsWith('**'))).toBe(true);
@@ -224,15 +286,17 @@ describe('makeCreaturePiece', () => {
     expect(valueOf(pieceOf(adventurerOf('fighter', 2, '5.2.1')), '種別')).toBeUndefined();
   });
 
-  it('tells where an adventurer comes from and what is ruled by hand, in the words of the screen', () => {
+  it('tells where an adventurer comes from and what its features do, in the words of the screen', () => {
     const hero = pieceOf(adventurerOf('fighter', 2, '5.2.1'));
-    expect(valueOf(hero, '生まれと育ち')).toBe('人間・元兵士');
+    expect(valueOf(hero, '種族と背景')).toBe('人間・元兵士');
     expect(valueOf(hero, 'レベル')).toBe('2（習熟ボーナス+2）');
     expect(valueOf(pieceOf(adventurerOf('fighter', 5, '5.2.1')), 'レベル')).toBe('5（習熟ボーナス+3）');
-    expect(valueOf(pieceOf(adventurerOf('rogue', 5, '5.2.1')), '特徴')).toContain('**急所攻撃**：3d6\nターンに1回');
-    expect(valueOf(hero, '特徴')).toMatch(/\*\*戦術の頭\*\*\n能力値判定に失敗したとき、.*手で裁きます。/);
-    expect(valueOf(hero, 'ボーナス行動')).toContain('自分のターンに、もう1回行動します。');
-    expect(valueOf(pieceOf(rulesShelf('5.2.1').monster('ghoul')), '生まれと育ち')).toBeUndefined();
+    expect(valueOf(pieceOf(adventurerOf('rogue', 5, '5.2.1')), '特徴')).toContain('**急所攻撃**：3d6\n手番に1回');
+    expect(valueOf(hero, '特徴')).toMatch(/\*\*戦術の頭\*\*\n能力値判定に失敗したとき、(?!.*手で裁きます)/);
+    const wizard = pieceOf(adventurerOf('wizard', 2, '5.2.1'));
+    expect(valueOf(wizard, '特徴')).toMatch(/\*\*儀式の達人\*\*\n(?!.*手で裁きます)/);
+    expect(valueOf(hero, 'ボーナスアクション')).toContain('自分の手番に、もう1回アクションを取ります。');
+    expect(valueOf(pieceOf(rulesShelf('5.2.1').monster('ghoul')), '種族と背景')).toBeUndefined();
   });
 });
 

@@ -1,4 +1,5 @@
 import { Page } from '@playwright/test';
+import { strToU8, zipSync } from 'fflate';
 
 import { chatInput, openChatSettingsMenuItem } from '../helpers';
 import {
@@ -14,10 +15,54 @@ import {
   reloadLobby,
   roleShown,
   say,
+  Seat,
   serverRole,
   test,
   uniqueName,
 } from './room-server';
+
+/** A room save holding one square table of the given cells, named as a prepared one is. */
+function roomZip(width: number, height: number): string {
+  const xml =
+    '<room>' +
+    `<game-table name="準備した卓" width="${width}" height="${height}" gridSize="50" gridType="0" ` +
+    'imageIdentifier="" backgroundImageIdentifier="" selected="true"></game-table>' +
+    '</room>';
+  return Buffer.from(zipSync({ 'data.xml': strToU8(xml) })).toString('base64');
+}
+
+/** Reads a room save in on the page by dropping it on the table, and waits until its table is in view. */
+async function readRoomIn(seat: Seat, width: number, height: number): Promise<void> {
+  await seat.page.evaluate(
+    (zip) => {
+      const bytes = Uint8Array.from(atob(zip), (char) => char.charCodeAt(0));
+      const carried = new DataTransfer();
+      carried.items.add(new File([bytes], 'room.zip', { type: 'application/zip' }));
+      const drop = { bubbles: true, cancelable: true, clientX: 400, clientY: 400, dataTransfer: carried };
+      document.body.dispatchEvent(new DragEvent('drop', drop));
+    },
+    roomZip(width, height)
+  );
+  await expect.poll(() => boardOf(seat), { timeout: 20_000 }).toEqual({ widthPx: width * 50, depthPx: height * 50 });
+}
+
+/** The size of the table the page draws, in pixels. */
+const boardOf = (seat: Seat) => seat.page.evaluate(() => window.__axeTable.sceneBoard());
+
+/**
+ * Has each of two seats say a line the other hears, the first and then the second, so that whatever
+ * either sent before, and what the first sent on hearing it, is through to the other.
+ */
+async function talkThrough(first: Seat, second: Seat): Promise<void> {
+  for (const [speaker, hearer] of [
+    [first, second],
+    [second, first],
+  ]) {
+    const line = uniqueName(`${speaker.name}から`);
+    await say(speaker.page, line);
+    await expect(hearer.page.locator('chat-window').first()).toContainText(line, { timeout: 20_000 });
+  }
+}
 
 /** The role picker the GM's peer menu shows for the peer of this name. */
 const rolePickerFor = (page: Page, name: string) =>
@@ -234,6 +279,80 @@ test.describe('joining a room', () => {
       await expect(samplePieces(seat.page)).toHaveCount(0);
     }
     await leaveAll(gm, pl, guest);
+  });
+});
+
+test.describe('joining a room whose table was read from a save', () => {
+  /**
+   * The GM reads a prepared room in before making the room, which takes the first table of the GM's
+   * page away before the room server knows of it. A player's page has a first table of its own, in
+   * view: coming in, the player sees the GM's table, and the GM's view stays on it.
+   */
+  test('a player sees the table the GM read in, and the first table of the player’s page stays out of the room', async ({
+    browser,
+    roomServer,
+  }) => {
+    const gm = await openSeat(browser, roomServer, 'GMさん');
+    const pl = await openSeat(browser, roomServer, 'PLさん');
+    const room = uniqueName('読んだ卓');
+    await readRoomIn(gm, 12, 9);
+
+    await createRoom(gm.page, room);
+    await joinRoom(pl.page, room);
+    await expect.poll(() => boardOf(pl), { timeout: 20_000 }).toEqual({ widthPx: 600, depthPx: 450 });
+    await talkThrough(pl, gm);
+
+    for (const seat of [gm, pl]) await expect.poll(() => boardOf(seat)).toEqual({ widthPx: 600, depthPx: 450 });
+    expect(await gm.page.evaluate(() => window.__axeTable.aliasOf('gameTable'))).toBeNull();
+    await leaveAll(gm, pl);
+  });
+
+  test('a player who opens the invite link sees the table the GM read in, and nothing of what the page set out', async ({
+    browser,
+    roomServer,
+  }) => {
+    const gm = await openSeat(browser, roomServer, 'GMさん');
+    const room = uniqueName('招待で読んだ卓');
+    await readRoomIn(gm, 12, 9);
+    await createRoom(gm.page, room);
+    await expect(gm.page.getByTestId('peer-menu-invite-expires')).toBeVisible({ timeout: 10_000 });
+    const link = await gm.page.locator('peer-menu input[readonly]').first().inputValue();
+    const invitation = link.replace(/^https?:\/\/[^/]+\//, `${roomServer.appUrl}/`);
+
+    const pl = await openSeat(browser, roomServer, 'PLさん', loginFor(roomServer, 'PLさん'), invitation);
+    await expectInRoom(pl.page, room);
+    await expect.poll(() => boardOf(pl), { timeout: 20_000 }).toEqual({ widthPx: 600, depthPx: 450 });
+    await talkThrough(pl, gm);
+
+    for (const seat of [gm, pl]) {
+      await expect.poll(() => boardOf(seat)).toEqual({ widthPx: 600, depthPx: 450 });
+      expect(await seat.page.evaluate(() => window.__axeTable.aliasOf('gameTable'))).toBeNull();
+    }
+    await leaveAll(gm, pl);
+  });
+
+  /**
+   * A player who has read in tables of their own, choosing a table more often than the GM did, comes in
+   * with them; the room's choice of table stays the GM's for everyone. Each table read in is of a width
+   * the one before is not, so each read is seen through before the next and before the player joins.
+   */
+  test('a player whose page chose its own tables more often than the GM still sees the GM’s table, as the GM does', async ({
+    browser,
+    roomServer,
+  }) => {
+    const gm = await openSeat(browser, roomServer, 'GMさん');
+    const pl = await openSeat(browser, roomServer, 'PLさん');
+    const room = uniqueName('選んだ卓');
+    await readRoomIn(gm, 12, 9);
+    for (const width of [10, 11, 10]) await readRoomIn(pl, width, 8);
+
+    await createRoom(gm.page, room);
+    await joinRoom(pl.page, room);
+    await expect.poll(() => boardOf(pl), { timeout: 20_000 }).toEqual({ widthPx: 600, depthPx: 450 });
+    await talkThrough(pl, gm);
+
+    for (const seat of [gm, pl]) await expect.poll(() => boardOf(seat)).toEqual({ widthPx: 600, depthPx: 450 });
+    await leaveAll(gm, pl);
   });
 });
 

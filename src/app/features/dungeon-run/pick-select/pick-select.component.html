@@ -1,0 +1,25 @@
+<label
+  class="box-border flex min-w-0 flex-col gap-1 rounded-2xl border border-solid border-[#6b5a3c] bg-[#0b0d12e6] px-3 py-2"
+>
+  <span class="truncate text-[#c9b994]">{{ label() }}</span>
+  <select
+    class="m-0 box-border min-h-7.5 w-full min-w-0 cursor-pointer rounded-lg border border-solid border-[#6b5a3c] bg-[#0b0d12] px-1.5 py-0 text-[12.5px] text-[#f3ead9] outline-none focus:border-[#ffd166]"
+    [attr.data-testid]="testId()"
+    [ngModel]="value()"
+    (ngModelChange)="picked.emit($event)"
+  >
+    @for (shelf of shelves(); track shelf.name) {
+      @if (shelf.name) {
+        <optgroup [label]="shelf.name">
+          @for (option of shelf.options; track option.id) {
+            <option [ngValue]="option.id">{{ option.name }}</option>
+          }
+        </optgroup>
+      } @else {
+        @for (option of shelf.options; track option.id) {
+          <option [ngValue]="option.id">{{ option.name }}</option>
+        }
+      }
+    }
+  </select>
+</label>

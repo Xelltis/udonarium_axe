@@ -29,21 +29,28 @@ export function readRunTally(raw: unknown): RunTally {
   return { foes: count('foes'), bosses: count('bosses'), floors: count('floors'), ms: count('ms') };
 }
 
-/** Those of the bands of a floor who have been felled, whether they lie in the graveyard yet or not. */
+/**
+ * Those of the bands of a floor who have been felled, whether they lie in the graveyard yet or not, but for those who
+ * got `away` as they were brought down, by their marks. Those `spared` with a hit point left were felled too, and are
+ * once they have come round again.
+ */
 export function felledOf(
   bands: readonly RunBand[],
-  pieces: readonly GameCharacter[]
+  pieces: readonly GameCharacter[],
+  away: ReadonlySet<string> = new Set(),
+  spared: ReadonlySet<string> = new Set()
 ): Pick<RunTally, 'foes' | 'bosses'> {
   const named = piecesByKey(pieces);
   const isFelled = (mark: string): boolean => {
     const piece = named.get(mark);
-    if (!piece) return false;
+    if (!piece || (away.has(mark) && piece.location.name !== GRAVEYARD_LOCATION)) return false;
+    if (spared.has(mark)) return true;
     const left = `${rulesFieldOf(piece, 'hp')?.currentValue ?? ''}`.trim();
     return piece.location.name === GRAVEYARD_LOCATION || (left !== '' && Number(left) <= 0);
   };
   return {
-    foes: bands.reduce((sum, { pieces: marks }) => sum + marks.filter(isFelled).length, 0),
-    bosses: bands.filter(({ boss, pieces: marks }) => boss && marks.every(isFelled)).length,
+    foes: bands.reduce((sum, { pieces: marks, woken }) => sum + (woken ? marks : marks.filter(isFelled)).length, 0),
+    bosses: bands.filter(({ boss, pieces: marks, woken }) => boss && (woken || marks.every(isFelled))).length,
   };
 }
 
