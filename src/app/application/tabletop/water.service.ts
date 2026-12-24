@@ -4,7 +4,7 @@ import { GroundService } from '@axe/application/tabletop/ground.service';
 import { TableAmbienceService } from '@axe/application/tabletop/table-ambience.service';
 import { TabletopService } from '@axe/application/tabletop/tabletop.service';
 import { VisionService } from '@axe/application/tabletop/vision.service';
-import { type CellGrid, cellIndexAt } from '@axe/domain/tabletop/fog/cell-grid';
+import { type CellGrid, cellIndexAt, tableColRowOf } from '@axe/domain/tabletop/fog/cell-grid';
 import { ICE_BEARS_AT } from '@axe/domain/tabletop/ground/ground-over-ice';
 import { canBeStoodOn, landingHeightsOn } from '@axe/domain/tabletop/move/landing-height';
 import { pieceModelOf } from '@axe/domain/tabletop/piece-model';
@@ -155,11 +155,25 @@ export class WaterService {
     return ground && index >= 0 && index < ground.length ? ground[index] : 0;
   };
 
-  /** How high the ground stands in a cell as the water's banks show it; see {@link bankGround}. */
+  /**
+   * How high the ground stands in a cell as the water's banks show it; see {@link bankGround}. Past the
+   * edge of the table there is none but the blocks standing there: the floor ends with the table, and
+   * what is drawn on over the land beside water would have nothing there to go under.
+   */
   readonly bankGroundOf = (index: number): number => {
+    if (!this.isOnTable(index) && !this.terrainsByCell().has(index)) return -Infinity;
     const ground = this.bankGround();
     return ground && index >= 0 && index < ground.length ? ground[index] : 0;
   };
+
+  /** Whether a cell of the water's grid is one of the table's own. */
+  private isOnTable(index: number): boolean {
+    const table = this.vision.cellGrid();
+    const grid = this.grid();
+    if (!table || !grid) return false;
+    const { col, row } = tableColRowOf(grid, index);
+    return col >= 0 && row >= 0 && col < table.cols && row < table.rows;
+  }
 
   /**
    * The cells under water, by index.
