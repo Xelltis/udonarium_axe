@@ -1,3 +1,4 @@
+import { atOnce } from '@axe/core/util/slices';
 import type { Battle, Beat, Fighter } from '@axe/domain/rules5e/battle';
 import { freshTurn } from '@axe/domain/rules5e/battle';
 import { takeStep } from '@axe/domain/rules5e/choose';
@@ -55,9 +56,19 @@ function played({ battle, me }: Scene): string[] {
   throw new Error('never ends its turn');
 }
 
+/** Where somebody would do something from, worked out as it is asked for. */
+function standing(cell?: number): RidingAbout['standWith'] {
+  return function* () {
+    yield;
+    return cell;
+  };
+}
+
+const rides = (...asked: Parameters<typeof rideByItself>): Beat[] | null => atOnce(rideByItself(...asked));
+
 /** What somebody has worked out of its turn: that it can do nothing where it gets to, on its way to a foe. */
 function about(over: Partial<RidingAbout> = {}): RidingAbout {
-  return { feet: 30, standWith: () => undefined, dreadTo: () => 0, hasWay: () => true, goTo: () => null, ...over };
+  return { feet: 30, standWith: standing(), dreadTo: () => 0, hasWay: () => true, goTo: () => null, ...over };
 }
 
 function inShort(beat: Beat): string[] {
@@ -125,7 +136,7 @@ describe.each(BOTH)('riding left to oneself, by the rules of %s', (edition) => {
     ]) {
       const { battle, me, mount } = riding(edition, foeAt);
       haltIn(battle, mount);
-      expect(rideByItself(battle, me, about(), rolls())).toMatchObject([{ is: 'dismounts', who: 'me' }]);
+      expect(rides(battle, me, about(), rolls())).toMatchObject([{ is: 'dismounts', who: 'me' }]);
       expect([foeAt, me.at]).toEqual([foeAt, down]);
     }
   });
@@ -133,30 +144,31 @@ describe.each(BOTH)('riding left to oneself, by the rules of %s', (edition) => {
   it('stays on one held fast where it reaches somebody from there, or nobody at all on foot', () => {
     const { battle, me, mount } = riding(edition, 11);
     haltIn(battle, mount);
-    expect(rideByItself(battle, me, about({ standWith: () => me.at }), rolls())).toBeNull();
-    expect(rideByItself(battle, me, about({ hasWay: () => false }), rolls())).toBeNull();
+    expect(rides(battle, me, about({ standWith: standing(me.at) }), rolls())).toBeNull();
+    expect(rideByItself(battle, me, about(), rolls()).next().done).toBe(false);
+    expect(rides(battle, me, about({ hasWay: () => false }), rolls())).toBeNull();
   });
 
   it('has its mount do nothing more, and gets on none, once it has taken its action', () => {
     const { battle, me } = riding(edition, 11);
     me.spent.action = true;
-    expect(rideByItself(battle, me, about(), rolls())).toBeNull();
+    expect(rides(battle, me, about(), rolls())).toBeNull();
     const afoot = scene(edition, 16);
     afoot.me.spent.action = true;
-    expect(rideByItself(afoot.battle, afoot.me, about(), rolls())).toBeNull();
+    expect(rides(afoot.battle, afoot.me, about(), rolls())).toBeNull();
   });
 
   it('has its mount not dash, and gets on none, where there is no way to anybody', () => {
     const { battle, me } = riding(edition, 11);
-    expect(rideByItself(battle, me, about({ hasWay: () => false }), rolls())).toBeNull();
+    expect(rides(battle, me, about({ hasWay: () => false }), rolls())).toBeNull();
     const afoot = scene(edition, 16);
-    expect(rideByItself(afoot.battle, afoot.me, about({ hasWay: () => false }), rolls())).toBeNull();
+    expect(rides(afoot.battle, afoot.me, about({ hasWay: () => false }), rolls())).toBeNull();
   });
 
   it('keeps the feet back that getting on takes as it goes up to a mount', () => {
     const { battle, me } = scene(edition, 17, 9);
     const goTo = vi.fn(() => null);
-    rideByItself(battle, me, about({ goTo }), rolls());
+    rides(battle, me, about({ goTo }), rolls());
     expect(goTo).toHaveBeenCalledExactlyOnceWith(expect.any(Function), 30 - halfSpeedOf(battle, me));
   });
 

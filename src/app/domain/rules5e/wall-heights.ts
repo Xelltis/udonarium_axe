@@ -56,7 +56,23 @@ export function groundPast(ground: BattleGround, from: Footing, to: Footing = fr
   const { raised = [], blocks = [] } = ground;
   const isOff = Boolean(from.up || to.up);
   if (isOff ? raised.length + blocks.length < 1 : !raised.some(({ low }) => low)) return ground;
-  const walls = isOff ? [...raised, ...blocks] : raised;
+  let known = PAST.get(ground);
+  if (!known) PAST.set(ground, (known = new Map()));
+  const way = `${goesBy(from)}${from === to ? '' : `>${goesBy(to)}`}`;
+  let found = known.get(way);
+  if (!found) known.set(way, (found = pastOf(ground, isOff ? [...raised, ...blocks] : raised, from, to)));
+  return found;
+}
+
+/** The grounds as they are to what goes from one space to another, by those spaces. */
+const PAST = new WeakMap<BattleGround, Map<string, BattleGround>>();
+
+/** All of a space that how it lies to a wall goes by. */
+function goesBy({ at, span, up = 0 }: Footing): string {
+  return `${at}/${span}/${up}`;
+}
+
+function pastOf(ground: BattleGround, walls: readonly RaisedWall[], from: Footing, to: Footing): BattleGround {
   const past = walls.map((wall) => wayPast(ground, wall, from, to));
   const key = past.map((way, nth) => (walls[nth].low ? (way ? '-' : 'm') : way ? way[0] : '-')).join('');
   if (!/[oum]/.test(key)) return ground;
@@ -195,6 +211,30 @@ export function groundOnSlab({ raised = [] }: BattleGround, past: BattleGround, 
   return { ...past, cells: past.cells.map((bits, cell) => (isOn(cell) ? bits & ~(DROP | ROUGH) : bits | DROP)) };
 }
 
+/** The columns and the rows the cells of a wall lie between, the first and the last of both. */
+type Bounds = readonly [left: number, top: number, right: number, bottom: number];
+
+const BOUNDS = new WeakMap<RaisedWall['marks'], Bounds>();
+
+function boundsOf(marks: RaisedWall['marks'], cols: number): Bounds {
+  let found = BOUNDS.get(marks);
+  if (!found) {
+    let [left, top, right, bottom] = [Infinity, Infinity, -Infinity, -Infinity];
+    for (const cell of marks.keys()) {
+      const [x, y] = [cell % cols, Math.floor(cell / cols)];
+      [left, top, right, bottom] = [Math.min(left, x), Math.min(top, y), Math.max(right, x), Math.max(bottom, y)];
+    }
+    BOUNDS.set(marks, (found = [left, top, right, bottom]));
+  }
+  return found;
+}
+
+/** Whether the way from one point to another may come over any of the cells within some bounds. */
+function isAcross([left, top, right, bottom]: Bounds, a: readonly number[], b: readonly number[]): boolean {
+  if (Math.max(a[0], b[0]) < left || Math.min(a[0], b[0]) >= right + 1) return false;
+  return Math.max(a[1], b[1]) >= top && Math.min(a[1], b[1]) < bottom + 1;
+}
+
 /** Whether what goes from one space to another goes over a wall or under it, or neither. */
 function wayPast(
   ground: BattleGround,
@@ -207,6 +247,7 @@ function wayPast(
   const isUnder = here === 'under' || there === 'under';
   const { cols } = ground.grid;
   const [a, b] = [middleOf(ground, from), middleOf(ground, to)];
+  if (!isAcross(boundsOf(marks, cols), a, b)) return low > 0 ? (isUnder ? 'under' : 'over') : undefined;
   const steps = Math.max(1, Math.ceil(Math.max(Math.abs(b[0] - a[0]), Math.abs(b[1] - a[1])) * LOOKS));
   let isMet = false;
   for (let step = 0; step <= steps; step++) {

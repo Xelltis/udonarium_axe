@@ -5302,6 +5302,18 @@ export function magicOf({ notSpell, mundane }: Pick<Spell, 'notSpell' | 'mundane
  * cast, and having to see where it was put, are no part of what is done by it later.
  */
 export function spellInWay(spell: Spell, way: string | undefined): Spell {
+  if (way === undefined) return spell;
+  let known = IN_WAYS.get(spell);
+  if (!known) IN_WAYS.set(spell, (known = new Map()));
+  let found = known.get(way);
+  if (!found) known.set(way, (found = putInWay(spell, way)));
+  return found;
+}
+
+/** The spells of the books as they are cast each of their ways, by those as they are written. */
+const IN_WAYS = new WeakMap<Spell, Map<string, Spell>>();
+
+function putInWay(spell: Spell, way: string): Spell {
   const { ways = [], after = [] } = spell;
   const found = [...ways, ...after].find(({ id }) => id === way);
   if (!found) return spell;

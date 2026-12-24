@@ -3617,8 +3617,8 @@ function* planning(
         const reach = asItGoes(fighter, action, () => reachOfOwn(battle, fighter, most, dread, aim));
         return { reach, stands: standsOf(battle, fighter, reach, most, temper, aim) };
       });
-      const stands = ways.flatMap((one) => one.stands);
-      found = { reach: ways[0].reach, stands, few: thinned(stands, fighter) };
+      const all = ways.flatMap((one) => one.stands);
+      found = { reach: ways[0].reach, stands: lookedFrom(battle, fighter, all), few: thinned(all, fighter) };
       grounds.set(key, found);
     }
     return found;
@@ -3653,6 +3653,28 @@ function* planning(
     }
   }
   return best;
+}
+
+/** How many places at the most things are looked at from one by one, besides those a foe is within reach of a blow from. */
+const MOST_STANDS = 160;
+
+/**
+ * Where one with a great many places to go, as one that flies at any of several heights has, looks at things from:
+ * from where it stands, wherever it comes within reach of a foe with a blow, and of the rest from those that cost it the
+ * least and as many spread over all there is.
+ */
+function lookedFrom(battle: Battle, fighter: Fighter, stands: Stand[]): Stand[] {
+  if (stands.length <= MOST_STANDS) return stands;
+  const { grid } = battle.ground;
+  const [foes, reach] = [foesOf(battle, fighter), strikesNear(fighter)];
+  const isNear = ({ cell, up }: Stand): boolean =>
+    foes.some((foe) => feetBetween(grid, { at: cell, span: fighter.span, up }, foe) <= reach);
+  const near = stands.filter((stand) => isAsItIs(fighter, stand) || isNear(stand));
+  const most = MOST_STANDS / 2;
+  const cheap = [...stands].sort((a, b) => a.cost - b.cost).slice(0, most);
+  const spread = Array.from({ length: most }, (_, at) => stands[Math.floor((at * stands.length) / most)]);
+  const kept = new Set([...near, ...cheap, ...spread]);
+  return stands.filter((stand) => kept.has(stand));
 }
 
 function thinned(stands: Stand[], fighter: Fighter): Stand[] {
@@ -3772,16 +3794,18 @@ function* stepOn(battle: Battle, fighter: Fighter, draw: Draw): Slow<Beat[] | nu
   if (isIdleShape(fighter)) return drawOff(battle, fighter, feet, temper, draw);
   const fetched = fetchWeapon(battle, fighter, feet, draw);
   if (fetched) return fetched;
-  const ridden = compelled
-    ? null
-    : rideByItself(battle, fighter, ridingAbout(battle, fighter, feet, temper, draw), draw);
+  const riding = ridingAbout(battle, fighter, feet, temper, draw);
+  const ridden = compelled ? null : yield* rideByItself(battle, fighter, riding, draw);
   if (ridden) return ridden;
   const held = releasable(battle, fighter);
   if (held.length > 0 && !held.some(isUp)) spent.leaves = true;
   const busy = !spent.action || (spent.pending?.length ?? 0) > 0 || isHastened(fighter);
   const limits = oneOfOn(fighter);
   if (busy) {
-    const plan = yield* planning(battle, fighter, 'action', countsMoving(limits) ? 0 : feet, temper);
+    const isPlanned = held.length === 0 && !countsMoving(limits);
+    const plan = isPlanned
+      ? yield* riding.plan()
+      : yield* planning(battle, fighter, 'action', countsMoving(limits) ? 0 : feet, temper);
     const bonus = spent.pending ? null : yield* planning(battle, fighter, 'bonus', 0, temper);
     if (bonus && isFirst(bonus, plan) && !(plan && limits.length > 0))
       return perform(battle, fighter, bonus.use, bonus.aim, draw);
@@ -3835,12 +3859,29 @@ function* stepOn(battle: Battle, fighter: Fighter, draw: Draw): Slow<Beat[] | nu
   );
 }
 
-/** What a fighter rides by in a turn it plays by itself, with so many feet to go (see `rideByItself`). */
-function ridingAbout(battle: Battle, fighter: Fighter, feet: number, temper: Temper, draw: Draw): RidingAbout {
+/**
+ * What a fighter rides by in a turn it plays by itself, with so many feet to go (see `rideByItself`), and the best it can
+ * do with its action so, which that goes by: worked out once, however often it is asked for.
+ */
+function ridingAbout(
+  battle: Battle,
+  fighter: Fighter,
+  feet: number,
+  temper: Temper,
+  draw: Draw
+): RidingAbout & { readonly plan: () => Slow<Plan | null> } {
   const dread = dreadOf(battle, fighter);
+  let planned: { readonly best: Plan | null } | undefined;
+  const plan = function* (): Slow<Plan | null> {
+    planned ??= { best: yield* planning(battle, fighter, 'action', feet, temper) };
+    return planned.best;
+  };
   return {
     feet,
-    standWith: (most) => bestPlan(battle, fighter, 'action', most, temper)?.cell,
+    plan,
+    standWith: function* () {
+      return (yield* plan())?.cell;
+    },
     dreadTo: (cell) => reachOfOwn(battle, fighter, feet, dread).dread[cell],
     hasWay: () => wayToFoe(battle, fighter).length > 1,
     goTo: (isThere, most) => {

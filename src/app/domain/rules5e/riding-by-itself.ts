@@ -1,3 +1,4 @@
+import type { Slow } from '@axe/core/util/slices';
 import type { Battle, Beat, Fighter } from '@axe/domain/rules5e/battle';
 import { canAct, foesOf } from '@axe/domain/rules5e/battle';
 import { feetBetween } from '@axe/domain/rules5e/battle-ground';
@@ -19,7 +20,7 @@ import { doPlain } from '@axe/domain/rules5e/uses';
 /** What somebody left to itself has worked out of its turn, for it to ride by. */
 export interface RidingAbout {
   /** The cell it would do something with its action from, had it so many feet to go, or nothing where it can do nothing. */
-  readonly standWith: (feet: number) => number | undefined;
+  readonly standWith: () => Slow<number | undefined>;
   /** The feet it still goes this turn, and what it draws upon itself on its way to a cell. */
   readonly feet: number;
   readonly dreadTo: (cell: number) => number;
@@ -34,13 +35,13 @@ export interface RidingAbout {
  * faster, where it reaches nobody by itself; takes the lead of one it may; has the one it leads disengage where the way
  * draws a blow, and dash where that alone brings anybody in reach; and gets off one that takes it nowhere.
  */
-export function rideByItself(battle: Battle, rider: Fighter, about: RidingAbout, draw: Draw): Beat[] | null {
+export function* rideByItself(battle: Battle, rider: Fighter, about: RidingAbout, draw: Draw): Slow<Beat[] | null> {
   if (rider.spent.action) return null;
-  if (!rider.riding) return mountUp(battle, rider, about, draw);
+  if (!rider.riding) return yield* mountUp(battle, rider, about, draw);
   const reins = rider.riding.leads ? [] : turnReins(battle, rider, draw);
   if (reins.length > 0) return reins;
   const mount = mountLedBy(battle, rider);
-  const stand = about.standWith(about.feet);
+  const stand = yield* about.standWith();
   if (stand === undefined && !about.hasWay()) return null;
   if (!mount || isStopped(battle, mount) || speedOf(battle, mount) <= 0)
     return stand === undefined ? getOffNearer(battle, rider) : null;
@@ -71,12 +72,13 @@ function spur(battle: Battle, mount: Fighter, what: 'dash' | 'slip' | 'dodge', d
 }
 
 /** Has somebody that reaches nobody on its own feet get on a faster mount it may lead, or go up to one. */
-function mountUp(battle: Battle, rider: Fighter, about: RidingAbout, draw: Draw): Beat[] | null {
+function* mountUp(battle: Battle, rider: Fighter, about: RidingAbout, draw: Draw): Slow<Beat[] | null> {
   if (rider.creature.type !== 'humanoid') return null;
   const speed = speedOf(battle, rider);
   const isWorth = (mount: Fighter): boolean =>
     isRideFor(battle, rider, mount) && mayLeadNow(battle, rider, mount) && speedOf(battle, mount) > speed;
-  if (!battle.fighters.some(isWorth) || about.standWith(about.feet) !== undefined || !about.hasWay()) return null;
+  if (!battle.fighters.some(isWorth) || !about.hasWay()) return null;
+  if ((yield* about.standWith()) !== undefined) return null;
   const isWorthHere = (): Fighter | undefined =>
     mountsBeside(battle, rider).find((one) => isWorth(one) && mayGetOn(battle, rider, one));
   const beside = isWorthHere();
