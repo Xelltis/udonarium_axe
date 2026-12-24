@@ -1,8 +1,8 @@
+import { readableMessageName, readableMessageText } from '@axe/application/chat/readable-message';
 import { encodeI18nMessage } from '@axe/application/i18n/i18n-message';
 import { ChatMessage } from '@axe/domain/chat/chat-message';
-import { readableMessageName, readableMessageText } from '@axe/features/visual-novel/visual-novel-message';
 
-describe('what a line says in novel mode', () => {
+describe('what a line says to whoever reads it', () => {
   const translate = (key: string, params?: Record<string, unknown>) =>
     key === 'common.chat.logClearedBy' ? `${params?.['user']} がログを消しました` : key;
 

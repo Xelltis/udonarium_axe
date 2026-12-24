@@ -1,12 +1,9 @@
+import { readableMessageName } from '@axe/application/chat/readable-message';
 import { TranslateFn } from '@axe/application/i18n/translate.token';
 import { toHalfWidth } from '@axe/core/util/string-util';
 import { normalizeSearchText } from '@axe/core/util/text-search';
 import { ChatMessage } from '@axe/domain/chat/chat-message';
-import {
-  isChatTextHidden,
-  readableChatName,
-  readableChatText,
-} from '@axe/features/chat/chat-message/chat-readable-text';
+import { isChatTextHidden, readableChatText } from '@axe/features/chat/chat-message/chat-readable-text';
 
 /**
  * What the reader looks for, in the form search compares: half-width, lowercase and trimmed. The
@@ -23,7 +20,7 @@ export function chatSearchQuery(raw: string): string {
  */
 export function chatSearchText(message: ChatMessage, canSeeHidden: boolean, translate: TranslateFn): string {
   const hidden = isChatTextHidden(message, canSeeHidden);
-  return `${readableChatName(message, translate)}\n${readableChatText(message, hidden, translate)}`;
+  return `${readableMessageName(message, translate)}\n${readableChatText(message, hidden, translate)}`;
 }
 
 /**

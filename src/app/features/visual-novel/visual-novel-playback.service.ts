@@ -1,5 +1,6 @@
 import { computed, DestroyRef, effect, inject, Injectable, linkedSignal, signal, untracked } from '@angular/core';
 import { ChatMessageService } from '@axe/application/chat/chat-message.service';
+import { readableMessageText } from '@axe/application/chat/readable-message';
 import { VisibleChatTabsService } from '@axe/application/chat/visible-chat-tabs.service';
 import { LanguageService } from '@axe/application/i18n/language.service';
 import { TRANSLATE_FN } from '@axe/application/i18n/translate.token';
@@ -12,7 +13,6 @@ import { ChatTab } from '@axe/domain/chat/chat-tab';
 import { PeerCursor } from '@axe/domain/peer/peer-cursor';
 import { PeerRole } from '@axe/domain/peer/peer-role';
 import { vnBodyOf, vnEmoteOf } from '@axe/domain/visual-novel/vn-emote';
-import { readableMessageText } from '@axe/features/visual-novel/visual-novel-message';
 import { isPlayerAside, VnLineSpeaker, VnScriptLine } from '@axe/features/visual-novel/visual-novel-script';
 import {
   VisualNovelSettingsService,

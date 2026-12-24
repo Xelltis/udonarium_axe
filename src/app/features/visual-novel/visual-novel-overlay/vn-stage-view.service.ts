@@ -1,6 +1,7 @@
 import { computed, inject, Injectable } from '@angular/core';
 import { BalloonShapeService } from '@axe/application/chat/balloon-shape.service';
 import { ChatPreferencesService } from '@axe/application/chat/chat-preferences.service';
+import { readableMessageName, readableMessageText } from '@axe/application/chat/readable-message';
 import { SystemAvatarKind, SystemAvatarService } from '@axe/application/chat/system-avatar.service';
 import { LanguageService } from '@axe/application/i18n/language.service';
 import { TRANSLATE_FN } from '@axe/application/i18n/translate.token';
@@ -26,7 +27,6 @@ import {
   VnStageCharacter,
   VnStageSource,
 } from '@axe/domain/visual-novel/vn-stage-cast';
-import { readableMessageName, readableMessageText } from '@axe/features/visual-novel/visual-novel-message';
 import { VnBalloonAnchor, vnBalloonAnchor } from '@axe/features/visual-novel/visual-novel-overlay/vn-balloon-anchor';
 import { VisualNovelPlaybackService } from '@axe/features/visual-novel/visual-novel-playback.service';
 import { VisualNovelSettingsService, VnLayout } from '@axe/features/visual-novel/visual-novel-settings.service';

@@ -1,4 +1,4 @@
-import { decodeI18nMessage } from '@axe/application/i18n/i18n-message';
+import { readableMessageText } from '@axe/application/chat/readable-message';
 import { TranslateFn } from '@axe/application/i18n/translate.token';
 import { withoutChatDecoration } from '@axe/domain/chat/chat-decoration';
 import { ChatMessage } from '@axe/domain/chat/chat-message';
@@ -26,15 +26,9 @@ const ESCAPED_SPACE = /\\s/g;
  */
 export function readableChatText(message: ChatMessage, hidden: boolean, translate: TranslateFn): string {
   if (hidden) return '';
-  const text = decodeI18nMessage(message.text, translate);
+  const text = readableMessageText(message, translate);
   return withoutChatDecoration(vnBodyOf(message.vnEmote, text))
     .replace(RUBY_NOTATION, (_, base: string, reading: string) => `${base}（${readingOf(reading)}）`)
     .replace(ESCAPED_SPACE, ' ')
     .trim();
-}
-
-/** The name a line is shown under; a notice from the room is read in the reader's language. */
-export function readableChatName(message: ChatMessage, translate: TranslateFn): string {
-  const name = message.name ?? '';
-  return message.isSystemMessage ? decodeI18nMessage(name, translate) : name;
 }

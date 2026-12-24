@@ -11,6 +11,8 @@ import {
   signal,
   viewChild,
 } from '@angular/core';
+import { readsLinesIn } from '@axe/application/chat/readable-message';
+import { TRANSLATE_FN } from '@axe/application/i18n/translate.token';
 import { ObjectChangeService } from '@axe/application/sync/object-change.service';
 import { TabletopService } from '@axe/application/tabletop/tabletop.service';
 import { ObjectStore } from '@axe/core/sync/object-store';
@@ -47,6 +49,7 @@ export class ChatTickerComponent {
   private readonly chatTickerSelection = inject(ChatTickerSelectionService);
   private readonly tabletopService = inject(TabletopService);
   private readonly objectStore = inject(ObjectStore);
+  private readonly read = readsLinesIn(inject(TRANSLATE_FN));
   private get chatTabList(): ChatTabList {
     return ChatTabList.instance;
   }
@@ -82,7 +85,7 @@ export class ChatTickerComponent {
       (event) => {
         if (event.identifier !== this.currentIdentifier) return;
         const message = this.objectStore.get<ChatMessage>(event.identifier);
-        if (!(message instanceof ChatMessage) || !formatChatTickerMessage(message)) this.clearMessage();
+        if (!(message instanceof ChatMessage) || !formatChatTickerMessage(message, this.read)) this.clearMessage();
       },
       this.destroyRef
     );
@@ -96,7 +99,7 @@ export class ChatTickerComponent {
   }
 
   private replaceMessage(message: ChatMessage): void {
-    const text = formatChatTickerMessage(message);
+    const text = formatChatTickerMessage(message, this.read);
     if (!text) return;
 
     // A full perimeter takes one to two minutes at the default speed on a desktop screen.

@@ -51,12 +51,20 @@ describe('chat ticker layout', () => {
   });
 
   it('formats only ordinary public ticker messages', () => {
-    expect(formatChatTickerMessage({ name: '案内役', text: '扉が開く\n音がした' })).toBe(
+    const asWritten = (text: string) => text;
+    expect(formatChatTickerMessage({ name: '案内役', text: '扉が開く\n音がした' }, asWritten)).toBe(
       '案内役：扉が開く 音がした　◆'
     );
-    expect(formatChatTickerMessage({ name: '案内役', text: '[赤]**扉**[/]が開く' })).toBe('案内役：扉が開く　◆');
-    expect(formatChatTickerMessage({ text: '秘密', isDirect: true })).toBeNull();
-    expect(formatChatTickerMessage({ text: '秘匿', isSecret: true })).toBeNull();
-    expect(formatChatTickerMessage({ text: 'システム', isSystem: true })).toBeNull();
+    expect(formatChatTickerMessage({ name: '案内役', text: '[赤]**扉**[/]が開く' }, asWritten)).toBe(
+      '案内役：扉が開く　◆'
+    );
+    expect(formatChatTickerMessage({ text: '秘密', isDirect: true }, asWritten)).toBeNull();
+    expect(formatChatTickerMessage({ text: '秘匿', isSecret: true }, asWritten)).toBeNull();
+    expect(formatChatTickerMessage({ text: 'システム', isSystem: true }, asWritten)).toBeNull();
+  });
+
+  it('runs the words as whoever sees them reads them', () => {
+    const read = (text: string) => (text === '@packed' ? '点呼：\n準備完了(1/3)' : text);
+    expect(formatChatTickerMessage({ name: 'アリス', text: '@packed' }, read)).toBe('アリス：点呼： 準備完了(1/3)　◆');
   });
 });

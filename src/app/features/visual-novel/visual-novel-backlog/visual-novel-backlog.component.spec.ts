@@ -1,5 +1,7 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
+import { encodeI18nMessage } from '@axe/application/i18n/i18n-message';
+import { TRANSLATE_FN } from '@axe/application/i18n/translate.token';
 import { PointerDeviceService } from '@axe/application/input/pointer-device.service';
 import { ContextMenuAction, ContextMenuService } from '@axe/application/ui/context-menu.service';
 import { ViewportService } from '@axe/application/ui/viewport.service';
@@ -150,6 +152,21 @@ describe('VisualNovelBacklogComponent', () => {
     const message = TestBed.inject(VisualNovelPlaybackService).messages()[0];
     expect(message.text).toBe('これだけ');
     expect(message.attachmentImageIdentifierList).toEqual([]);
+  });
+
+  it('opens a notice, kept as a key, in the words of the reader, and leaves it a key where they stay as they were', () => {
+    const kept = encodeI18nMessage('feature.vote.rollCallStart');
+    addMessage(kept, 'アリス', { imageIdentifier: addImage() });
+    createComponent();
+
+    component.startEditEntry(component.entries()[0]);
+    expect(component.editText()).toBe(TestBed.inject(TRANSLATE_FN)('feature.vote.rollCallStart'));
+    component.editShape.set('shout');
+    component.saveEditEntry();
+
+    const message = TestBed.inject(VisualNovelPlaybackService).messages()[0];
+    expect(message.vnEmote).toBe('shape:shout');
+    expect(message.text).toBe(kept);
   });
 
   it('takes the staging off a line when it is all taken away, keeping the words as they were', () => {

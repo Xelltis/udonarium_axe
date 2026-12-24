@@ -13,6 +13,7 @@ import { FormsModule } from '@angular/forms';
 import { ChatClockService } from '@axe/application/chat/chat-clock.service';
 import { ChatLineEditService } from '@axe/application/chat/chat-line-edit.service';
 import { ChatMessageService } from '@axe/application/chat/chat-message.service';
+import { readableMessageName, readableMessageText } from '@axe/application/chat/readable-message';
 import { LanguageService } from '@axe/application/i18n/language.service';
 import { TRANSLATE_FN } from '@axe/application/i18n/translate.token';
 import { PointerDeviceService } from '@axe/application/input/pointer-device.service';
@@ -45,7 +46,6 @@ import { VN_STAGE_SLOT_INDEXES } from '@axe/domain/visual-novel/vn-stage-cast';
 import { buildBacklogEntryContextMenu } from '@axe/features/visual-novel/visual-novel-backlog/visual-novel-backlog-context-menu';
 import { VisualNovelDirectorService } from '@axe/features/visual-novel/visual-novel-director.service';
 import { VisualNovelEmoteSelectionService } from '@axe/features/visual-novel/visual-novel-emote-selection.service';
-import { readableMessageName, readableMessageText } from '@axe/features/visual-novel/visual-novel-message';
 import { VisualNovelPlaybackService } from '@axe/features/visual-novel/visual-novel-playback.service';
 import { EffectPictureComponent } from '@axe/ui/components/effect-picture/effect-picture.component';
 import { UiEmptyStateComponent } from '@axe/ui/components/empty-state/empty-state.component';
@@ -291,9 +291,9 @@ export class VisualNovelBacklogComponent {
    */
   startEditEntry(entry: { message: ChatMessage; index: number }): void {
     if (!this.canEdit(entry.message)) return;
-    const raw = entry.message.text ?? '';
-    const parsed = vnEmoteOf(entry.message.vnEmote, raw);
-    const body = vnBodyOf(entry.message.vnEmote, raw);
+    const said = readableMessageText(entry.message, this.translate);
+    const parsed = vnEmoteOf(entry.message.vnEmote, said);
+    const body = vnBodyOf(entry.message.vnEmote, said);
     this.editText.set(entry.message.sentStamp ? saidWithStamp(body) : body);
     this.editKind.set(parsed.kind);
     this.editShape.set(parsed.shape);
@@ -315,7 +315,8 @@ export class VisualNovelBacklogComponent {
   /**
    * Writes the edit form back to the line and closes the form.
    *
-   * Empty text is not kept, and the form stays open for it. The line is marked as edited only where
+   * Empty text is not kept, and the form stays open for it. Words left as they were stay as the line
+   * holds them, so that a line each reads in their own language goes on being so. The line is marked as edited only where
    * its text or emote changed, and what it said before goes into its history as an edit in the chat
    * does; a line that may no longer be changed closes the form without a word.
    */
@@ -336,9 +337,11 @@ export class VisualNovelBacklogComponent {
       flipped: this.editFlipped(),
       exited: this.editExited(),
     });
-    const said = message.sentStamp ? saidWithStamp(message.text ?? '') : message.text;
+    const read = readableMessageText(message, this.translate);
+    const said = message.sentStamp ? saidWithStamp(read) : read;
     if (said !== text || message.vnEmote !== emote) {
-      this.chatMessages.editMessage(message, text, emote, this.clock.now());
+      const words = said === text && !message.sentStamp ? message.text : text;
+      this.chatMessages.editMessage(message, words, emote, this.clock.now());
     }
     if (message.vnPortraitPos !== this.editSlot()) {
       message.vnPortraitPos = this.editSlot();

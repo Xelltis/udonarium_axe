@@ -10,7 +10,7 @@
  */
 import { type BalloonShape, balloonShapeFor } from '@axe/domain/chat/balloon-shape';
 import type { ChatMessage } from '@axe/domain/chat/chat-message';
-import { isSpeechLine, rollAnswerTextOf, speechTextOf } from '@axe/domain/chat/speech-bubble';
+import { isSpeechLine, type ReadsLine, rollAnswerTextOf, speechTextOf } from '@axe/domain/chat/speech-bubble';
 import {
   vnBodyOf,
   type VnBubbleAnimation,
@@ -65,40 +65,42 @@ function spokenInPlace(line: ChatMessage): boolean {
  * A line said aloud by a character standing in a place shows its words, or its stamp, as a bubble
  * over a piece does. The tool's answer to a roll shows the whole result, over the place of the line
  * it answers (`rollSource`, see `ChatTab.findRollSource`), in its balloon, as long as that line would
- * come up itself; an answer kept secret or said to some of the room does not. `followsWords` is whether the room
- * has balloons take the shape of their words, which a result, said by nobody, never does.
+ * come up itself; an answer kept secret or said to some of the room does not. `read` reads the words
+ * as whoever sees the balloon does. `followsWords` is whether the room has balloons take the shape of
+ * their words, which a result, said by nobody, never does.
  */
 export function stagedLineOf(
   line: ChatMessage,
   rollSource: ChatMessage | null,
+  read: ReadsLine,
   followsWords = true
 ): StagedLine | null {
   if (line.isDicebot) {
     if (line.isSecret || line.isDirect || line.isPseudoDeleted || line.isOutOfStory) return null;
     if (!rollSource || !spokenInPlace(rollSource)) return null;
-    const text = rollAnswerTextOf(`${line.text ?? ''}`);
-    return text.length > 0 ? { ...lookOf(rollSource, false), text, stamp: null } : null;
+    const text = rollAnswerTextOf(read(`${line.text ?? ''}`));
+    return text.length > 0 ? { ...lookOf(rollSource, read, false), text, stamp: null } : null;
   }
   if (!spokenInPlace(line)) return null;
   const stamp = line.sentStamp;
-  const text = speechTextOf(stamp ? line.saidWithStamp : bodyOf(line));
-  return stamp || text.length > 0 ? { ...lookOf(line, followsWords), text, stamp } : null;
+  const text = speechTextOf(stamp ? read(line.saidWithStamp) : bodyOf(line, read));
+  return stamp || text.length > 0 ? { ...lookOf(line, read, followsWords), text, stamp } : null;
 }
 
-function bodyOf(line: ChatMessage): string {
-  return vnBodyOf(line.vnEmote, `${line.text ?? ''}`);
+function bodyOf(line: ChatMessage, read: ReadsLine): string {
+  return vnBodyOf(line.vnEmote, read(`${line.text ?? ''}`));
 }
 
 /**
  * Where a line's speaker stands, who it is, the shape, motion and colour of its balloon, and the speaker's
  * motion and mark.
  */
-function lookOf(line: ChatMessage, followsWords: boolean): Omit<StagedLine, 'text' | 'stamp'> {
-  const emote = vnEmoteOf(line.vnEmote, `${line.text ?? ''}`);
+function lookOf(line: ChatMessage, read: ReadsLine, followsWords: boolean): Omit<StagedLine, 'text' | 'stamp'> {
+  const emote = vnEmoteOf(line.vnEmote, read(`${line.text ?? ''}`));
   return {
     pos: placeOf(line) ?? 0,
     name: `${line.name ?? ''}`,
-    shape: balloonShapeFor(emote.shape, bodyOf(line), followsWords),
+    shape: balloonShapeFor(emote.shape, bodyOf(line, read), followsWords),
     animation: emote.bubbleAnimation,
     portraitEmote: emote.portraitEmote,
     emotionMark: emote.emotionMark,

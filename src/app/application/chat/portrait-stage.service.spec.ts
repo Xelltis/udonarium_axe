@@ -2,6 +2,8 @@ import { TestBed } from '@angular/core/testing';
 import { ChatClockService } from '@axe/application/chat/chat-clock.service';
 import { PortraitStageService, STAGE_BALLOON_LEAVE_MS } from '@axe/application/chat/portrait-stage.service';
 import { SPEECH_BUBBLE_WAIT_MS } from '@axe/application/chat/speech-bubble.service';
+import { encodeI18nList, encodeI18nMessage } from '@axe/application/i18n/i18n-message';
+import { TRANSLATE_FN } from '@axe/application/i18n/translate.token';
 import { IPeerContext } from '@axe/core/network/peer-context';
 import { resetPeerContextProvider, setPeerContextProvider } from '@axe/core/network/peer-context-source';
 import { ChatMessage, ChatMessageContext } from '@axe/domain/chat/chat-message';
@@ -161,6 +163,24 @@ describe('PortraitStageService', () => {
       expect(stage.balloonsOf(tab.identifier)[0].leaving).toBe(true);
       vi.advanceTimersByTime(STAGE_BALLOON_LEAVE_MS);
       expect(shown()).toEqual([]);
+    });
+
+    it('shows the answer to a roll call, kept as keys, in the words of whoever sees it', () => {
+      const t = TestBed.inject(TRANSLATE_FN);
+      const said = `${t('feature.vote.rollCallPrefix')}${t('feature.vote.voteResult', { choice: '準備完了', voted: 1, total: 3 })}`;
+      say(
+        'ヒロ',
+        2,
+        encodeI18nList(
+          [
+            encodeI18nMessage('feature.vote.rollCallPrefix'),
+            encodeI18nMessage('feature.vote.voteResult', { choice: '準備完了', voted: 1, total: 3 }),
+          ],
+          ''
+        )
+      );
+      vi.advanceTimersByTime(SPEECH_BUBBLE_WAIT_MS);
+      expect(shown()).toEqual([`2:${said}`]);
     });
 
     it('keeps one balloon for each speaker, its latest line, and puts the one said last at the end', () => {

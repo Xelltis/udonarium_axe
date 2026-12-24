@@ -44,11 +44,22 @@ describe('the bubble over a speaking piece', () => {
       expect(speechTextOf('👨‍👩‍👧'.repeat(SPEECH_BUBBLE_MAX_LETTERS))).toBe('👨‍👩‍👧'.repeat(SPEECH_BUBBLE_MAX_LETTERS));
     });
 
+    const asWritten = (text: string) => text;
+
     it('shows a stamp with the words said with it, and nothing for a line of no words', () => {
       const stamped = line({ stamp: 'seal:ok' }, joinStampLine('「よし」', '[OK]'));
-      expect(speechBubbleContentOf(stamped)).toEqual({ text: 'よし', stamp: 'seal:ok' });
-      expect(speechBubbleContentOf(line({ stamp: 'seal:ok' }, '[OK]'))).toEqual({ text: '', stamp: 'seal:ok' });
-      expect(speechBubbleContentOf(line({}, '   '))).toBeNull();
+      expect(speechBubbleContentOf(stamped, asWritten)).toEqual({ text: 'よし', stamp: 'seal:ok' });
+      expect(speechBubbleContentOf(line({ stamp: 'seal:ok' }, '[OK]'), asWritten)).toEqual({
+        text: '',
+        stamp: 'seal:ok',
+      });
+      expect(speechBubbleContentOf(line({}, '   '), asWritten)).toBeNull();
+    });
+
+    it('reads the words before it cuts them short', () => {
+      const packed = `@packed:${'x'.repeat(SPEECH_BUBBLE_MAX_LETTERS * 2)}`;
+      const read = (text: string) => (text === packed ? '準備完了(1/3)' : text);
+      expect(speechBubbleContentOf(line({}, packed), read)).toEqual({ text: '準備完了(1/3)', stamp: null });
     });
 
     it('stays longer for more words, within bounds, and a little longer for a stamp alone', () => {

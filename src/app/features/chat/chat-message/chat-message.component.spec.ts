@@ -202,6 +202,20 @@ describe('ChatMessageComponent', () => {
       expect(fixture.nativeElement.textContent).not.toContain('→ 3');
     });
 
+    it('shows a notice answered or quoted, kept as a key, in the words of the reader', () => {
+      const words = TestBed.inject(TRANSLATE_FN)('feature.vote.rollCallStart');
+      const notice = line({
+        from: 'someone-else',
+        name: 'アリス',
+        text: encodeI18nMessage('feature.vote.rollCallStart'),
+      });
+
+      answering('replyTo', notice);
+      expect(component.replyPreview()).toEqual({ name: 'アリス', text: words });
+      answering('quoteOf', notice);
+      expect(component.quotePreview()).toEqual({ name: 'アリス', text: words });
+    });
+
     it('shows the roll to a reader who may see what is hidden', () => {
       vi.spyOn(TestBed.inject(RolePermissionService), 'canSeeHidden').mockReturnValue(true);
       answering('replyTo', secretRoll());
@@ -1015,6 +1029,22 @@ describe('ChatMessageComponent', () => {
         const created = ObjectStore.instance.getObjects(TextNote).find((n) => !beforeNotes.includes(n));
         created?.destroy();
       }
+    });
+
+    it('writes a notice, kept as a key, on the note in the words of whoever lays it', () => {
+      const words = TestBed.inject(TRANSLATE_FN)('feature.vote.rollCallStart');
+      const message = new ChatMessage();
+      message.initialize();
+      message.from = 'tester';
+      message.name = '勇者';
+      message.text = encodeI18nMessage('feature.vote.rollCallStart');
+      fixture.componentRef.setInput('chatMessage', message);
+      const beforeNotes = ObjectStore.instance.getObjects(TextNote);
+
+      component.clickShareAsMemo();
+      const created = ObjectStore.instance.getObjects(TextNote).find((note) => !beforeNotes.includes(note));
+      expect(created?.text).toBe(words);
+      created?.destroy();
     });
 
     it('lays a note shared from chat flat in 2D mode', () => {
@@ -2410,6 +2440,34 @@ describe('ChatMessageComponent', () => {
       await settle();
 
       expect(message.versions.map((version) => version.text)).toEqual(['こんばんわ', 'こんばんは']);
+    });
+
+    it('edits a notice, kept as a key, in the words of the reader, and leaves it a key when saved as it was', async () => {
+      const kept = encodeI18nMessage('feature.vote.rollCallStart');
+      const message = shown('me', kept);
+
+      component.startEdit();
+      expect(component.editDraft()).toBe(TestBed.inject(TRANSLATE_FN)('feature.vote.rollCallStart'));
+      component.saveEdit();
+      await settle();
+
+      expect(message.text).toBe(kept);
+      expect(message.versions).toEqual([]);
+    });
+
+    it('opens a notice since rewritten, kept as a key, in the words of the reader', async () => {
+      const message = shown('someone', encodeI18nMessage('feature.vote.rollCallStart'));
+      message.edit('遅れます', '', 2000);
+      await settle();
+
+      testId('chat-message-history-toggle')!.click();
+      fixture.detectChanges();
+
+      const first = (fixture.nativeElement as HTMLElement).querySelector(
+        '[data-testid="chat-message-history-version"]'
+      );
+      expect(first?.textContent).toContain(TestBed.inject(TRANSLATE_FN)('feature.vote.rollCallStart'));
+      expect(first?.textContent).not.toContain('@i18n');
     });
 
     it('edits only what was said with a stamp under the line, the words standing in for it kept', async () => {

@@ -16,6 +16,7 @@ import { ChatLineEditService } from '@axe/application/chat/chat-line-edit.servic
 import { ChatMessageService } from '@axe/application/chat/chat-message.service';
 import { ChatPreferencesService } from '@axe/application/chat/chat-preferences.service';
 import { ChatTabNameService } from '@axe/application/chat/chat-tab-name.service';
+import { readableMessageName, readableMessageText, readsLinesIn } from '@axe/application/chat/readable-message';
 import { SystemAvatarKind } from '@axe/application/chat/system-avatar.service';
 import { LanguageService } from '@axe/application/i18n/language.service';
 import { TRANSLATE_FN } from '@axe/application/i18n/translate.token';
@@ -262,7 +263,8 @@ export class ChatMessageComponent {
 
   /** An earlier wording of the line as HTML, with markup escaped and the chat's decorations applied. */
   protected decorateVersion(text: string): string {
-    return decorateChatStyleText(text);
+    this.language.currentLang();
+    return decorateChatStyleText(readsLinesIn(this.t)(text));
   }
 
   readonly isEdited = computed(() => {
@@ -575,9 +577,12 @@ export class ChatMessageComponent {
     this.editDraft.set(this.wordsToEdit());
   }
 
-  /** The words a reader edits: what the line says, or what it says with the stamp under it. */
+  /**
+   * The words a reader edits, as the reader reads them: what the line says, or what it says with the
+   * stamp under it.
+   */
   private wordsToEdit(): string {
-    const body = vnBodyOf(this.chatMessage.vnEmote, this.chatMessage.text ?? '');
+    const body = vnBodyOf(this.chatMessage.vnEmote, readableMessageText(this.chatMessage, this.t));
     return this.chatMessage.sentStamp ? saidWithStamp(body) : body;
   }
 
@@ -622,6 +627,7 @@ export class ChatMessageComponent {
   readonly replyPreview = computed<{ name: string; text: string } | null>(() => {
     const msg = this.chatMessageInput();
     if (!msg.replyTo) return null;
+    this.language.currentLang();
     this.objectChange.versionOf(msg.identifier)();
     this.objectChange.versionOf(msg.replyTo)();
     const target = msg.replyToMessage;
@@ -630,11 +636,9 @@ export class ChatMessageComponent {
     if (!target || !target.isShownInChat) return null;
     const text = this.isTextKeptFromReader(target)
       ? this.t('feature.chat.message.secretDice')
-      : vnBodyOf(target.vnEmote, target.text ?? '')
-          .replace(/\s+/g, ' ')
-          .trim();
+      : vnBodyOf(target.vnEmote, readableMessageText(target, this.t)).replace(/\s+/g, ' ').trim();
     return {
-      name: target.name ?? '',
+      name: readableMessageName(target, this.t),
       text: text.length > 120 ? text.slice(0, 120) + '…' : text,
     };
   });
@@ -642,15 +646,16 @@ export class ChatMessageComponent {
   readonly quotePreview = computed<{ name: string; text: string } | null>(() => {
     const msg = this.chatMessageInput();
     if (!msg.quoteOf) return null;
+    this.language.currentLang();
     this.objectChange.versionOf(msg.identifier)();
     this.objectChange.versionOf(msg.quoteOf)();
     const target = this.objectStore.get<ChatMessage>(msg.quoteOf);
     if (!(target instanceof ChatMessage) || !target.isShownInChat) return null;
     const text = this.isTextKeptFromReader(target)
       ? this.t('feature.chat.message.secretDice')
-      : vnBodyOf(target.vnEmote, target.text ?? '').trim();
+      : vnBodyOf(target.vnEmote, readableMessageText(target, this.t)).trim();
     return {
-      name: target.name ?? '',
+      name: readableMessageName(target, this.t),
       text: text.length > 280 ? text.slice(0, 280) + '…' : text,
     };
   });
