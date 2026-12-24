@@ -11,7 +11,7 @@
     "test": "vitest run"
   },
   "dependencies": {
-    "@anthropic-ai/sdk": "1.23.0",
+    "@anthropic-ai/sdk": "1.25.0",
     "@modelcontextprotocol/sdk": "1.32.3",
     "ws": "8.23.4",
     "zod": "^4.6.7"
