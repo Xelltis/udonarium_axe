@@ -45,6 +45,14 @@ async function confirmWith(page: Page, label: string): Promise<void> {
   await expect(dialog).toHaveCount(0);
 }
 
+/**
+ * Has whatever the party is asked in the middle of something, as whether to roll again with Heroic
+ * Inspiration, left at that whenever it comes up, for the rest of the test.
+ */
+async function leaveEveryQuestion(page: Page): Promise<void> {
+  await page.addLocatorHandler(page.getByTestId('ask-band-pass'), (pass) => pass.click(), { noWaitAfter: true });
+}
+
 test.describe('an adventure down a dungeon', () => {
   test.describe.configure({ timeout: 240_000 });
 
@@ -98,6 +106,7 @@ test.describe('an adventure down a dungeon', () => {
   }) => {
     await goDown(page, SEED_WITH_A_BAND_IN_SIGHT);
     await closePanels(page);
+    await leaveEveryQuestion(page);
 
     const strike = page.locator('[data-testid^="first-strike-"]');
     await expect(strike).toHaveCount(1);
