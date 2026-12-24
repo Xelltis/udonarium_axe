@@ -14,9 +14,9 @@ import { acrossOf, glow, type Point } from '@axe/domain/effect/scene/parts';
 
 /** A shot of fire of each grade: how wide its head is and how long its tail, in cells, how many sparks it sheds, and whether it leaves smoke. */
 const SHOTS = {
-  1: { head: 0.3, tail: 1.5, sparks: 4, smokes: false },
-  2: { head: 0.5, tail: 2.1, sparks: 6, smokes: true },
-  3: { head: 0.64, tail: 2.6, sparks: 8, smokes: true },
+  1: { head: 0.52, tail: 2.2, sparks: 9, smokes: false },
+  2: { head: 0.68, tail: 2.6, sparks: 12, smokes: true },
+  3: { head: 0.84, tail: 3, sparks: 16, smokes: true },
 } as const;
 
 /** A shot of fire as it flies: where it is, which way it flies, and the way it has come. */

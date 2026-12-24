@@ -55,7 +55,6 @@ describe('the looks of the states a curse is drawn as', () => {
     confuse: 'swirl',
     charm: 'heart',
     fear: 'eyes',
-    blind: 'bar',
     silence: 'cross',
     slow: 'dial',
     shock: 'pentagram',
@@ -112,13 +111,33 @@ describe('the looks of the states a curse is drawn as', () => {
     expect(JSON.stringify(staged(unknown, 1500))).toBe(JSON.stringify(staged(curseOf(''), 1500)));
   });
 
-  it('winds vines up round one bound, drawn only where they pass before it', () => {
-    const vines = staged(curseOf('bind', 5500), 2000).ribbons;
+  it('winds the body of every state up in sheets of its own, but one held by chains, by stone or by a current', () => {
+    const wrapsOf = (look: string) =>
+      staged(curseOf(look), 1500).ribbons.filter((ribbon) => ribbon.lies !== undefined && ribbon.points.length === 23);
+    const held = ['bind', 'petrify', 'arc'];
 
-    expect(vines.length).toBeGreaterThanOrEqual(3);
-    expect(vines.every((ribbon) => ribbon.half === 'near' && ribbon.about?.length === ribbon.points.length)).toBe(true);
-    const tops = vines.map((ribbon) => Math.max(...ribbon.points.map((point) => point.z)));
-    expect(Math.max(...tops)).toBeGreaterThan(CELL * 0.7);
+    for (const look of [...AILMENT_LOOKS, 'arc', 'haze']) {
+      if (held.includes(look)) expect(wrapsOf(look), look).toHaveLength(0);
+      else expect(wrapsOf(look).length, look).toBeGreaterThan(1);
+    }
+  });
+
+  it('binds with an iron chain wound up the body and two more made fast to the floor on either side', () => {
+    const links = staged(curseOf('bind', 5500), 2000).things;
+    const outOf = (link: { x: number; y: number }) => Math.hypot(link.x - FOOT.x, link.y - FOOT.y);
+
+    expect(links.every((link) => link.shape === 'link')).toBe(true);
+    expect(links.filter((link) => outOf(link) < CELL * 0.5).length).toBeGreaterThan(20);
+    expect(Math.max(...links.map((link) => link.z))).toBeGreaterThan(CELL * 0.7);
+    expect(links.some((link) => outOf(link) > CELL * 0.85 && link.x > FOOT.x)).toBe(true);
+    expect(links.some((link) => outOf(link) > CELL * 0.85 && link.x < FOOT.x)).toBe(true);
+  });
+
+  it('shuts a band of dark cloth right round the eyes of one blinded', () => {
+    const [band] = staged(curseOf('blind'), 1500).ribbons.filter((ribbon) => ribbon.points.length === 29);
+
+    expect(band.points[0].x).toBeCloseTo(band.points.at(-1)!.x, 3);
+    expect(band.lies!.every((way) => way.z === 1)).toBe(true);
   });
 
   it('climbs a crust of stone up a body from its feet until it closes over the head, and cracks it', () => {
@@ -194,18 +213,18 @@ describe('the states that play for as long as their sound', () => {
     }
   });
 
-  it('tightens the vines on one bound at every beat through the whole of five and a half seconds', () => {
+  it('tightens the chain on one bound at every beat through the whole of five and a half seconds', () => {
     const bind = curseOf('bind', 5512);
     const girthAt = (ms: number) => {
-      const [vine] = staged(bind, ms).ribbons;
-      return Math.hypot(vine.points[4].x - FOOT.x, vine.points[4].y - FOOT.y);
+      const coil = staged(bind, ms).things.slice(4, 24);
+      return coil.reduce((sum, link) => sum + Math.hypot(link.x - FOOT.x, link.y - FOOT.y), 0) / coil.length;
     };
 
     for (const beat of [1, 2, 3]) {
       const squeezes = 900 + beat * 1100;
       expect(girthAt(squeezes + 20), `${beat}`).toBeLessThan(girthAt(squeezes + 900));
     }
-    expect(staged(bind, 4800).ribbons.length).toBeGreaterThanOrEqual(3);
+    expect(staged(bind, 4800).things.length).toBeGreaterThanOrEqual(20);
   });
 
   it('draws the same frame at the same moment, whatever was drawn before it', () => {

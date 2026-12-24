@@ -82,8 +82,8 @@ describe('a current of lightning held on one target', () => {
       Math.max(0, ...stagedAt(current, cast, reaches + after).lights.map((light) => light.strength));
 
     expect(widthAt(0)).toBeGreaterThan(widthAt(0.3) * 1.3);
-    expect(lightAt(0)).toBeGreaterThan(0.8);
-    expect(lightAt(0.3)).toBeGreaterThan(0.5);
+    expect(lightAt(0)).toBeGreaterThan(lightAt(0.3));
+    expect(lightAt(0.3)).toBeGreaterThan(0.3);
   });
 
   it('leaves its track glowing as colour when it breaks, and crackles over the piece after', () => {
@@ -152,7 +152,7 @@ describe('a current of lightning on two targets or more, a chain', () => {
     links.forEach(([, to], link) => {
       const drawn = stagedAt(chain, cast, reaches + beat * link + 0.01);
 
-      expect(drawn.lights.some((light) => Math.hypot(light.x - to.x, light.y - to.y) < 1 && light.strength > 0.8)).toBe(
+      expect(drawn.lights.some((light) => Math.hypot(light.x - to.x, light.y - to.y) < 1 && light.strength > 0.4)).toBe(
         true
       );
       expect(drawn.floor.some((mark) => mark.shape === 'ring' && Math.hypot(mark.x - to.x, mark.y - to.y) < 1)).toBe(

@@ -71,7 +71,7 @@ describe('a burst of light rounds', () => {
   });
 
   it('kicks dirt up off the ground beside the target with every fourth round', () => {
-    const jets = (index: number) => roundAt(0.2, index).motes.filter((mote) => mote.shape === 'jet');
+    const jets = (index: number) => roundAt(0.2, index).motes.filter((mote) => mote.shape === 'gust');
 
     expect(jets(3).length).toBeGreaterThan(0);
     expect(jets(2)).toEqual([]);

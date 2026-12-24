@@ -138,7 +138,7 @@ describe('a strike, a bolt of the middle grade', () => {
     const drawn = stagedAt(strike, cast, strikes);
     const trunk = boltsOnto(drawn, TARGET).find((ribbon) => ribbon.points[0].z > CELL * 2)!;
     const under = drawn.ribbons.filter(
-      (ribbon) => ribbon.blend === 'color' && ribbon.points.length === trunk.points.length
+      (ribbon) => ribbon.blend === 'color' && ribbon.soft && ribbon.points[0] === trunk.points[0]
     );
 
     expect(Math.max(...under.map(widestOf))).toBeGreaterThan(widestOf(trunk) * 2);

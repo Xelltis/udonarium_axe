@@ -349,22 +349,24 @@ describe('the elements of a breath', () => {
 
     expect(
       thunder.ribbons.filter(
-        (ribbon) => ribbon.core === '#ffffff' && [1.5, 2].some((thick) => ribbon.widths === CELL * 0.16 * thick)
+        (ribbon) => ribbon.core === '#ffffff' && [1.5, 2].some((thick) => ribbon.widths === CELL * 0.12 * thick)
       ).length
     ).toBe(4);
     expect(shapeOf(thunder)).not.toBe(shapeOf(next));
-    expect(thunder.ribbons.length).toBeGreaterThan(4 * 7);
+    expect(thunder.ribbons.length).toBeGreaterThan(4 * 6);
     expect(thunder.floor.some((mark) => mark.shape === 'scorch')).toBe(true);
   });
 
-  it('blows wind as white streaks and coils with leaves and grit, throwing no light and leaving no mark', () => {
+  it('blows wind as white streaks and strands wound down the cone with leaves and grit, throwing no light and leaving no mark', () => {
     const wind = at('風');
-    const coils = wind.ribbons.filter((ribbon) => ribbon.color === '#ffffff' && ribbon.blend === 'color');
+    const strands = wind.ribbons.filter((ribbon) => ribbon.lies !== undefined);
 
-    expect(coils).toHaveLength(4);
-    expect(
-      coils.every((coil) => (coil.widths as number[])[0] < 0.001 && (coil.widths as number[]).at(-1)! < 0.001)
-    ).toBe(true);
+    expect(strands).toHaveLength(5);
+    for (const strand of strands) {
+      const torn = strand.torn as number[];
+      expect(torn.at(-1)!).toBeGreaterThan(torn[0]);
+      expect(strand.lies![0]).not.toEqual(strand.lies!.at(-1));
+    }
     expect(wind.motes.filter((mote) => mote.shape === 'spark' && mote.color === '#ffffff').length).toBeGreaterThan(15);
     expect(shapes(wind).has('chunk')).toBe(true);
     expect(wind.lights).toHaveLength(0);

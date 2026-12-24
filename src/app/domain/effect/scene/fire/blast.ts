@@ -242,7 +242,7 @@ export function drawBlastBeat(
   }
   if (t >= BLAST_WHITE_S) return;
   const left = 1 - t / BLAST_WHITE_S;
-  drawn.floor.push(floorMark('disc', floor, cell * 1.7 * power, 1, ramp[5], 0.55, 'light', 0));
+  drawn.floor.push(floorMark('disc', floor, cell * 1.7 * power, 1, ramp[5], 0.4 * Math.min(1, power), 'light', 0));
   drawn.motes.push(glow(heart, cell * 2.6 * power, ramp[4], 0.75, forward));
   drawn.motes.push(glow(heart, cell * 1.5 * power, '#ffffff', 0.9, forward + 1));
   drawn.motes.push({

@@ -66,10 +66,17 @@ export function layCurrent(drawn: Staged, link: CurrentLink): void {
     const under = lerpPoint(from, to, 0.2 + 0.6 * next());
     grounds.push({ x: under.x + (next() - 0.5) * cell * 0.9, y: under.y + (next() - 0.5) * cell * 0.9, z: lies });
   }
-  const trunk = boltShape(from, to, seed, flicker, { breaks: 5, jag: 0.09, reaches: grounds, floorZ: lies });
+  const trunk = boltShape(from, to, seed, flicker, {
+    breaks: 5,
+    jag: 0.11,
+    forks: 3,
+    forkReach: 0.2,
+    reaches: grounds,
+    floorZ: lies,
+  });
   drawn.ribbons.push(...boltRibbons(trunk, cell, ramp, power, thick));
   for (const strand of [1, 2]) {
-    const wound = boltShape(from, to, seed + strand * 17, flicker, { breaks: 4, jag: 0.16, floorZ: lies });
+    const wound = boltShape(from, to, seed + strand * 17, flicker, { breaks: 5, jag: 0.17, floorZ: lies });
     drawn.ribbons.push(...boltRibbons(wound, cell, ramp, 0.85 * power, thick * 0.5));
   }
   for (const [index, ground] of grounds.entries()) {
@@ -84,7 +91,7 @@ export function layCurrent(drawn: Staged, link: CurrentLink): void {
     const under = lerpPoint(from, to, share);
     drawn.floor.push(floorMark('disc', { ...under, z: floorZ }, cell * 0.9, 1, hueOf(ramp), 0.16 * power, 'light', 0));
   }
-  drawn.lights.push({ ...lerpPoint(from, to, 0.5), color: ramp[4], strength: 0.9 * power, reachPx: cell * 3 });
+  drawn.lights.push({ ...lerpPoint(from, to, 0.5), color: ramp[4], strength: 0.4 * power, reachPx: cell * 2.5 });
 }
 
 /** The ball of sparks in the hand a current leaves, as large as `grown` says. */
@@ -140,13 +147,13 @@ export function drawCurrent(stage: Stage): Staged {
   if (t < breaks) {
     const surge = 1 - within(u, 0, 0.14);
     const power = Math.min(1, 0.76 + 0.2 * Math.sin(t * 31 + stage.seed) + 0.4 * surge);
-    layCurrent(drawn, { ...link, flicker, power, thick: heavy * (1.15 + 0.6 * surge), grounds: 3 });
+    layCurrent(drawn, { ...link, flicker, power, thick: heavy * (0.72 + 0.5 * surge), grounds: 3 });
     layHandSparks(drawn, hand, cell, ramp, stage.seed, flicker, 1);
     layBodyArcs(drawn, body, cell, ramp, stage.seed, flicker, 5, power, 0.42);
     drawn.motes.push(haze(chest, cell * 1.6, hue, 0.4 * power, forward));
     drawn.motes.push({ ...glow(chest, cell * 0.9, '#ffffff', power, forward + 1), shape: 'star', spin: flicker });
-    if (surge > 0) layStrikeFlash(drawn, chest, body.floor, cell, ramp, surge, forward, 1);
-    else drawn.lights.push({ ...chest, color: ramp[4], strength: 1.6 * power, reachPx: cell * 4 });
+    if (surge > 0) layStrikeFlash(drawn, chest, body.floor, cell, ramp, surge, forward, 0.8, 0.32);
+    else drawn.lights.push({ ...chest, color: ramp[4], strength: 0.7 * power, reachPx: cell * 3 });
     const next = seededRun(stage.seed * 29 + flicker);
     for (let spark = 0; spark < 3; spark++) {
       const turn = next() * Math.PI * 2;

@@ -44,10 +44,14 @@ function cruiseAt(seconds: number, fields: Partial<FiredShot> = {}): Staged {
   return drawn;
 }
 
-const smokeOf = (drawn: Staged) => drawn.motes.filter((mote) => mote.shape === 'smoke' && mote.x > TUBE.x + CELL);
-const flamesOf = (drawn: Staged) => drawn.motes.filter((mote) => mote.shape === 'lick');
-const noseOf = (drawn: Staged) =>
-  drawn.ribbons.find((ribbon) => ribbon.blend === 'color' && !ribbon.soft)!.points.at(-1)!;
+const smokeOf = (drawn: Staged) => drawn.motes.filter((mote) => mote.shape === 'billow' && mote.x > TUBE.x + CELL);
+const jetsOf = (drawn: Staged) =>
+  drawn.ribbons.filter((ribbon) => ribbon.blend === 'color' && ribbon.core === '#ffffff');
+const missilesOf = (drawn: Staged) => drawn.things.filter((thing) => ['missile', 'cruise'].includes(thing.shape));
+const noseOf = (drawn: Staged) => {
+  const [{ x, y, z, size, way }] = missilesOf(drawn);
+  return { x: x + (way.x * size) / 2, y: y + (way.y * size) / 2, z: z + (way.z * size) / 2 };
+};
 
 describe('a missile', () => {
   it('leaves slowly and comes in fast, a flame streaming from its motor', () => {
@@ -55,8 +59,35 @@ describe('a missile', () => {
     const late = noseOf(missileAt(LANDS * 0.75)).x - noseOf(missileAt(LANDS * 0.5)).x;
 
     expect(early).toBeLessThan(late);
-    expect(flamesOf(missileAt(LANDS * 0.5))).toHaveLength(2);
-    expect(flamesOf(missileAt(LANDS + 0.1))).toHaveLength(0);
+    const [jet] = jetsOf(missileAt(LANDS * 0.5));
+    expect(jet.points.at(-1)!.x).toBeLessThan(jet.points[0].x);
+    expect(jet.points[0].x).toBeLessThan(noseOf(missileAt(LANDS * 0.5)).x - CELL);
+    expect(jetsOf(missileAt(LANDS + 0.1))).toHaveLength(0);
+  });
+
+  it('is a solid thing flying nose first, gone the moment it strikes: a slim one that rolls, or a winged one twice as long', () => {
+    const [slim] = missilesOf(missileAt(LANDS * 0.5));
+    const [later] = missilesOf(missileAt(LANDS * 0.7));
+    const [winged] = missilesOf(cruiseAt(0.7));
+
+    expect([slim.shape, winged.shape]).toEqual(['missile', 'cruise']);
+    expect(slim.way.x).toBeGreaterThan(0.9);
+    expect(slim.face).not.toEqual(later.face);
+    expect(winged.size).toBeGreaterThan(CELL * 1.8);
+    expect(missilesOf(missileAt(LANDS + 0.01))).toEqual([]);
+  });
+
+  it('leans a winged missile over into the turn it is making, the other way for the other turn, and level flying straight', () => {
+    const turning = (hand: number) => (along: number) => ({
+      x: TUBE.x + 500 * along,
+      y: 300 + hand * 220 * Math.sin(Math.PI * along),
+      z: 60,
+    });
+    const leanOf = (pathAt: FiredShot['pathAt']) => missilesOf(cruiseAt(0.75, { pathAt }))[0].face.y;
+
+    expect(leanOf(turning(1)) * leanOf(turning(-1))).toBeLessThan(0);
+    expect(Math.abs(leanOf(turning(1)))).toBeGreaterThan(0.1);
+    expect(missilesOf(cruiseAt(0.75))[0].face.z).toBeCloseTo(1, 2);
   });
 
   it('leaves a trail of smoke along the whole of its way, which hangs long after it has struck and thins away', () => {
@@ -64,15 +95,15 @@ describe('a missile', () => {
     const hanging = smokeOf(missileAt(LANDS + 0.8));
     const alphaOf = (motes: readonly { alpha: number }[]) => Math.max(...motes.map((mote) => mote.alpha));
 
-    expect(flying.length).toBeGreaterThan(30);
-    expect(hanging.length).toBeGreaterThan(15);
+    expect(flying.length).toBeGreaterThan(10);
+    expect(hanging.length).toBeGreaterThan(8);
     expect(Math.max(...hanging.map((mote) => mote.x))).toBeGreaterThan(MARK.x - CELL * 2);
     expect(alphaOf(hanging)).toBeLessThan(alphaOf(flying));
     expect(smokeOf(missileAt(LANDS + 1.7))).toHaveLength(0);
   });
 
   it('swells its smoke as it ages, the oldest of it the widest', () => {
-    const trail = missileAt(LANDS).ribbons.find((ribbon) => ribbon.soft === 0.7)!;
+    const trail = missileAt(LANDS).ribbons.find((ribbon) => ribbon.soft === 0.9)!;
     const widths = trail.widths as number[];
 
     expect(widths[0]).toBeGreaterThan(widths.at(-1)! * 1.5);

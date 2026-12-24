@@ -51,7 +51,7 @@ const tonguesOf = (drawn: Staged) =>
   );
 const casingOf = (drawn: Staged) => drawn.motes.find((mote) => mote.shape === 'chunk' && mote.color.startsWith('#'));
 const linesOf = (drawn: Staged) => drawn.ribbons.filter((ribbon) => ribbon.points.length === 2 && !ribbon.about);
-const jetsOf = (drawn: Staged) => drawn.motes.filter((mote) => mote.shape === 'jet');
+const jetsOf = (drawn: Staged) => drawn.motes.filter((mote) => mote.shape === 'gust');
 const sparksOf = (drawn: Staged) => drawn.motes.filter((mote) => mote.shape === 'spark');
 const ringsOf = (drawn: Staged) => drawn.ribbons.filter((ribbon) => ribbon.half !== undefined);
 

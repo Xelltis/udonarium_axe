@@ -21,8 +21,8 @@ import { ball, floorMark, haze, smokePuff } from '@axe/domain/effect/scene/parts
  */
 
 /** How far the shadow stands off the head, in cells across the screen: to the right of it and over it. */
-const SHADOW_RIGHT = 0.8;
-const SHADOW_UP = 0.02;
+const SHADOW_RIGHT = 0.5;
+const SHADOW_UP = 0.62;
 /** How long a drop of sweat flies, in seconds. */
 const SWEAT_S = 0.55;
 
@@ -47,7 +47,7 @@ export function drawFear(stage: Stage): Staged {
 
   if (risen > 0) {
     const hung = byHead(a, SHADOW_RIGHT, SHADOW_UP * risen + 0.04 * Math.sin(t * 1.7));
-    const wide = cell * 1.15 * risen * looms;
+    const wide = cell * 1.75 * risen * looms;
     const far = cell * 0.2;
     const off = (right: number, up: number): Aside => ({ right: hung.aside.right + right, up: hung.aside.up + up });
     for (let index = 0; index < 6; index++) {

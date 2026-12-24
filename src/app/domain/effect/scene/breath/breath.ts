@@ -26,6 +26,7 @@ import {
 } from '@axe/domain/effect/scene/breath/breath-leftovers';
 import { type BreathLook, breathLookOf } from '@axe/domain/effect/scene/breath/breath-looks';
 import { laySandBand } from '@axe/domain/effect/scene/breath/breath-sand';
+import { drawStrands } from '@axe/domain/effect/scene/breath/breath-strands';
 import {
   type Gout,
   goutAt,
@@ -91,9 +92,6 @@ const HAZE_DISCS = 12;
 const HAZE_WIDEST_CELLS = 2.8;
 /** Where along the cone a breath of ice lays its frost on the floor under it, as shares of the cone's length. */
 const FROST_UNDER = [0.3, 0.52, 0.74, 0.94] as const;
-/** How many coils of wind wind down a cone at once, and how many points each is drawn through. */
-const COILS = 4;
-const COIL_POINTS = 12;
 /** How far nearer the eye a disc of the haze is drawn, as a share of its size: enough that the floor under it does not cut it. */
 const HAZE_NEARER = 0.35;
 
@@ -274,6 +272,21 @@ function drawStream(
     drawJet(drawn, sheets, jet, pass);
     drawLayers(pass, (layer) => layer === 'body' || layer === 'core');
   }
+  const running = Math.max(
+    blowing,
+    0.8 * (1 - within(tail, 0, cone.ends)) * within(t, timing.burstsAt, timing.burstsAt + 0.05)
+  );
+  drawStrands(drawn, look.element, ramp, {
+    cone,
+    axis,
+    axisAt,
+    tail,
+    front: Math.max(tail, jetEnds + Math.min(U * 0.6, front - jetEnds)),
+    pace,
+    seconds: t,
+    strength: running * surge,
+    seed: stage.seed,
+  });
   drawLayers(0, (layer) => layer === 'carried' || layer === 'streak');
 
   const crackle = Math.floor(t / 0.05);
@@ -301,8 +314,6 @@ function drawStream(
   }
   if ((look.element === 'wind' || look.element === 'sand') && front > tail) {
     drawDustStrip(drawn, cone, axis, tail, front, t, blowing, U);
-    if (look.element === 'wind')
-      drawCoils(drawn, cone, axis, axisAt, jetEnds, (t * pace) / cone.ends, blowing * surge, U);
   }
   if (blowing > 0) drawMouth(drawn, look, ramp, cone, blowing, surge * flashing, U);
   for (let index = drawnBefore; index < drawn.motes.length; index++) {
@@ -491,45 +502,6 @@ function drawDustStrip(
       ...smokePuff(at, U * (0.4 + 0.5 * share), DUST, 0.3 * blowing * Math.sin(Math.PI * share), U * 0.2),
       exactDepth: true,
     });
-  }
-}
-
-/**
- * The coils of a wind: white bands winding round the axis of the cone as they run down it, each thin
- * at both its ends, which show the wind turning as it blows.
- */
-function drawCoils(
-  drawn: Staged,
-  cone: BreathCone,
-  axis: BreathAxis,
-  axisAt: (along: number) => Point,
-  reach: number,
-  flowed: number,
-  strength: number,
-  U: number
-): void {
-  if (strength <= 0.02 || reach < U) return;
-  for (let coil = 0; coil < COILS; coil++) {
-    const middle = (flowed * 0.8 + coil / COILS) % 1;
-    const points: Point[] = [];
-    const widths: number[] = [];
-    const alphas: number[] = [];
-    for (let index = 0; index < COIL_POINTS; index++) {
-      const share = index / (COIL_POINTS - 1);
-      const along = reach * Math.min(1, Math.max(0.04, middle + (share - 0.5) * 0.34));
-      const round = (along / U) * 1.9 + coil * 1.7;
-      const out = (coneWidthAt(cone, along) / 2) * 0.78;
-      const at = axisAt(along);
-      points.push({
-        x: at.x + (axis.side.x * Math.cos(round) + axis.lift.x * Math.sin(round) * 0.6) * out,
-        y: at.y + (axis.side.y * Math.cos(round) + axis.lift.y * Math.sin(round) * 0.6) * out,
-        z: Math.max(cone.floorZ + U * 0.05, at.z + axis.lift.z * Math.sin(round) * 0.6 * out),
-      });
-      widths.push(U * 0.1 * Math.sin(Math.PI * share));
-      alphas.push(Math.sin(Math.PI * share));
-    }
-    const shown = Math.sin(Math.PI * middle) * strength;
-    drawn.ribbons.push({ points, widths, color: '#ffffff', alpha: 0.8 * shown, alphas, blend: 'color' });
   }
 }
 

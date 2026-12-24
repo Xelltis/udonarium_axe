@@ -1,6 +1,7 @@
 import { type Choreography, nothingStaged, outCubic, within } from '@axe/domain/effect/scene/choreography';
 import { mixColor, rampOf } from '@axe/domain/effect/scene/effect-ramp';
-import { type Cloud, drawCloud, SMOKE } from '@axe/domain/effect/scene/fire/fire-parts';
+import { drawBillowClouds } from '@axe/domain/effect/scene/fire/fire-body';
+import { type Cloud, SMOKE } from '@axe/domain/effect/scene/fire/fire-parts';
 import { ball, floorMark, glow, hueOf, keptFor, stageKey, throwerFor } from '@axe/domain/effect/scene/parts';
 
 function swell(t: number, duration: number, rises = 0.25, falls = 0.5): number {
@@ -48,14 +49,14 @@ export const miasma: Choreography = {
             drag: 0.8,
             bounce: 0,
           }),
-          size: th.range(0.9, 1.4),
-          color: th.chance(0.5) ? hueOf(ramp) : mixColor(ramp[1], SMOKE, 0.25),
-          alpha: 0.7,
+          size: th.range(0.75, 1.2),
+          color: th.chance(0.5) ? mixColor(hueOf(ramp), ramp[3], 0.25) : mixColor(ramp[1], SMOKE, 0.25),
+          alpha: 0.72,
         });
       }
       return { clouds };
     });
-    for (const cloud of thrown.clouds) drawCloud(drawn, cloud, t, cell, forward);
+    drawBillowClouds(drawn, thrown.clouds, t, cell, { forward });
     if (shown > 0) {
       drawn.floor.push(floorMark('disc', floor, reach + cell * 0.6, 1, hueOf(ramp), 0.5 * shown, 'color', 0));
       // Bubbles rising out of it and bursting.
@@ -72,7 +73,10 @@ export const miasma: Choreography = {
         drawn.motes.push(
           bursting
             ? { ...glow(at, cell * 0.3, ramp[4], (1 - rise) * 6 * shown, forward), shape: 'star', spin: index }
-            : { ...ball(at, cell * (0.08 + rise * 0.1), ramp[3], 0.85 * shown, forward, index), blend: 'color' }
+            : {
+                ...ball(at, cell * (0.14 + rise * 0.2), ramp[4], 0.95 * shown, forward + cell * 0.4, index),
+                shape: 'bubble',
+              }
         );
       }
     }

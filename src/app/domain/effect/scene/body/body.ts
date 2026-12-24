@@ -35,8 +35,8 @@ export const gore: Choreography = {
       const th = throwerFor(stage, ends);
       return {
         drops: [
-          ...flungDrops(th, wound, th.count(40), 0, 0.05, 1, { away: way, lean: 0.9 }),
-          ...flungDrops(th, wound, th.count(24), 0.15, duration * 0.6, 0.6, { away: way, lean: 0.6 }),
+          ...flungDrops(th, wound, th.count(70), 0, 0.06, 1.5, { away: way, lean: 0.9 }),
+          ...flungDrops(th, wound, th.count(34), 0.15, duration * 0.6, 0.9, { away: way, lean: 0.6 }),
         ],
         splash: starSpikes(9, { ...way, z: 0.2 }, 0.75, stage.seed),
       };
@@ -46,7 +46,7 @@ export const gore: Choreography = {
       floorMark(
         'scorch',
         floor,
-        cell * (0.3 + 0.55 * pooling),
+        cell * (0.45 + 0.85 * pooling),
         1,
         blood[0],
         0.75 * fade,
@@ -55,7 +55,7 @@ export const gore: Choreography = {
       )
     );
     drawn.floor.push(
-      floorMark('scorch', floor, cell * (0.2 + 0.4 * pooling), 1, blood[1], 0.6 * fade, 'color', (stage.seed % 61) + 7)
+      floorMark('scorch', floor, cell * (0.3 + 0.6 * pooling), 1, blood[1], 0.6 * fade, 'color', (stage.seed % 61) + 7)
     );
     const landsAt = stage.blowsAt[0] ?? 0;
     const since = t - landsAt;
@@ -68,7 +68,7 @@ export const gore: Choreography = {
         hot: blood[2],
         glow: blood[2],
       };
-      drawStar(drawn, wound, cell * 0.8, thrown.splash, tones, open, forward, blood[2]);
+      drawStar(drawn, wound, cell * 1.3, thrown.splash, tones, open, forward, blood[2]);
       drawn.motes.push(haze(wound, cell * (0.9 + since * 3), blood[1], 0.7 * open, forward - 1));
     }
     const toward = Math.atan2(way.y, way.x);
@@ -77,7 +77,7 @@ export const gore: Choreography = {
       const local = within(t, born, born + 0.35);
       if (local <= 0 || local >= 1) continue;
       const angle = toward + ((stage.seed % 7) / 7 - 0.5) * 0.9 + (pulse - 1) * 0.5;
-      const reach = cell * (1.1 - pulse * 0.2) * outCubic(local);
+      const reach = cell * (2 - pulse * 0.35) * outCubic(local);
       const lean = { x: Math.cos(angle), y: Math.sin(angle) };
       const points = Array.from({ length: 7 }, (_unused, index) => {
         const share = index / 6;
@@ -89,11 +89,13 @@ export const gore: Choreography = {
       });
       drawn.ribbons.push({
         points,
-        widths: points.map((_point, index) => cell * (0.18 - pulse * 0.03) * (1 - index / 7)),
+        widths: points.map((_point, index) => cell * (0.34 - pulse * 0.05) * (1 - index / 7)),
         color: blood[1],
         core: blood[2],
         alpha: 1 - local,
         blend: 'color',
+        torn: 0.5 + 0.4 * local,
+        flowed: local * 3 + pulse,
       });
     }
     drawDrops(drawn, thrown.drops, t, cell, blood, fade, forward);

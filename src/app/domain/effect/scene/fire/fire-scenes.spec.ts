@@ -154,9 +154,9 @@ describe('the grades of a piece set ablaze', () => {
     const tallest = (grade: number) =>
       Math.max(...[1300, 1400, 1500, 1600, 1700].map((atMs) => tallestOf(burning(grade, atMs))));
 
-    expect(tallest(1)).toBeLessThan(CELL * 1.1);
+    expect(tallest(1)).toBeLessThan(CELL * 1.4);
     expect(tallest(2)).toBeGreaterThan(tallest(1) * 1.15);
-    expect(tallest(3)).toBeGreaterThan(tallest(2) * 1.4);
+    expect(tallest(3)).toBeGreaterThan(tallest(2) * 1.1);
     expect(burning(3).motes.filter(isFire).length).toBeGreaterThan(burning(1).motes.filter(isFire).length * 1.5);
   });
 

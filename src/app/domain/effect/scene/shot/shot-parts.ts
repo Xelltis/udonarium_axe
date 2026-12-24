@@ -230,9 +230,12 @@ export function layDustKick(
   }
 }
 
+/** How many clods of earth fly in a jet of dirt. */
+const CLODS = 6;
+
 /**
  * A jet of dirt stood up out of the floor where a shot goes into it: a plume thrown up, `tall` cells
- * high at its most, falling back as dust, with a dark root.
+ * high at its most, clods of earth flung up in it, falling back as dust, with a dark root.
  */
 export function layDirtJet(
   drawn: Staged,
@@ -252,25 +255,38 @@ export function layDirtJet(
   const heading = { x: lean.x * 0.35, y: lean.y * 0.35, z: 1 };
   const wavers = (seed % 7) * 0.9;
   const shown = (1 - age) ** 0.8;
+  const wide = cell * tall * (0.22 + 0.2 * age);
+  const foot = { ...at, z: at.z + cell * 0.02 };
   drawn.motes.push(
     smokePuff(offsetBy(at, heading, high * 0.6), cell * tall * (0.45 + 0.6 * age), KICKED, 0.6 * shown, forward - 1),
-    flowingMote(
-      'jet',
-      { ...at, z: at.z + cell * 0.02 },
-      heading,
-      cell * tall * (0.15 + 0.13 * age),
-      Math.max(cell * 0.2, high),
-      since * 9 + wavers,
-      {
-        color: DIRT,
-        core: DARK_DIRT,
-        alpha: Math.min(1, shown * 1.4),
-        forward,
-        variant: wavers,
-      }
-    ),
+    flowingMote('gust', foot, heading, wide * 1.5, Math.max(cell * 0.2, high), since * 9 + wavers, {
+      color: DIRT,
+      core: DARK_DIRT,
+      alpha: 0.9 * shown,
+      forward,
+      variant: wavers,
+    }),
     smokePuff({ ...at, z: at.z + cell * 0.08 }, cell * tall * (0.3 + 0.3 * age), DIRT, 0.7 * shown, forward)
   );
+  const next = seededRun(seed * 31 + 7);
+  for (let clod = 0; clod < CLODS; clod++) {
+    const turn = next() * Math.PI * 2;
+    const out = cell * tall * (0.15 + 0.5 * next()) * age;
+    const flung = cell * tall * (0.9 + 0.9 * next()) * 4 * age * (1 - age * 0.95);
+    drawn.motes.push({
+      x: at.x + heading.x * flung + Math.cos(turn) * out,
+      y: at.y + heading.y * flung + Math.sin(turn) * out,
+      z: at.z + flung,
+      size: cell * tall * (0.05 + 0.07 * next()),
+      color: clod % 2 ? DIRT : DARK_DIRT,
+      alpha: Math.min(1, (1 - age) * 4),
+      blend: 'color',
+      shape: 'chunk',
+      spin: since * 14 + clod,
+      variant: clod,
+      forward: forward + 1,
+    });
+  }
 }
 
 /**

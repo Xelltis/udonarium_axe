@@ -162,12 +162,13 @@ export function layStrikeFlash(
   glare = 1
 ): void {
   if (power <= 0) return;
+  const lit = power * (0.3 + 0.7 * glare);
   const hue = hueOf(ramp);
   drawn.motes.push(haze(at, cell * 2.2 * wide, hue, 0.55 * power, forward));
   drawn.motes.push(glow(at, cell * 1.5 * wide, ramp[4], 0.9 * power, forward));
   drawn.motes.push(lightBall(at, cell * 0.55 * wide, '#ffffff', power, forward + 1));
-  drawn.floor.push(floorMark('disc', floor, cell * 2.6 * wide, 1, ramp[4], 0.5 * power, 'light', 0));
-  drawn.floor.push(floorMark('disc', floor, cell * 1.1 * wide, 1, '#ffffff', 0.6 * power, 'light', 0));
+  drawn.floor.push(floorMark('disc', floor, cell * 2.6 * wide, 1, ramp[4], 0.5 * lit, 'light', 0));
+  drawn.floor.push(floorMark('disc', floor, cell * 1.1 * wide, 1, '#ffffff', 0.6 * lit, 'light', 0));
   drawn.lights.push({
     x: floor.x,
     y: floor.y,

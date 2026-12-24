@@ -141,9 +141,9 @@ export function byHead(a: Afflicted, right: number, up: number): { readonly at: 
 }
 
 /** Where the sign of a state hangs by the head and how large it is, in cells: at the piece's shoulder, as the eye sees it. */
-export const SIGN_RIGHT = 0.68;
-export const SIGN_UP = -0.06;
-export const SIGN_SIZE = 0.64;
+export const SIGN_RIGHT = 0.62;
+export const SIGN_UP = 0.3;
+export const SIGN_SIZE = 1;
 
 /** How large a thing that pops in is, some time after it does, against its full size: past it and back, as a thing on a spring. */
 export function popIn(age: number, over = 0.22): number {
@@ -263,13 +263,13 @@ export function takeHold(drawn: Staged, a: Afflicted, color: string, strength = 
   if (age < 0 || age >= 0.3) return;
   const left = 1 - age / 0.3;
   const chest = onBody(a, 0, 0.55, 0);
-  drawn.motes.push(glow(chest, a.cell * (1.5 + 1.2 * (1 - left)), color, 0.75 * left * strength * a.shown, a.over));
-  drawn.motes.push(glow(chest, a.cell * 0.8, '#ffffff', 0.5 * left * left * strength * a.shown, a.over + 1));
+  drawn.motes.push(glow(chest, a.cell * (2 + 1.8 * (1 - left)), color, 0.85 * left * strength * a.shown, a.over));
+  drawn.motes.push(glow(chest, a.cell * 1.1, '#ffffff', 0.7 * left * left * strength * a.shown, a.over + 1));
   drawn.floor.push(
     floorMark(
       'ring',
       a.floor,
-      a.cell * (0.4 + 0.9 * reach * outCubic(1 - left)),
+      a.cell * (0.5 + 1.4 * reach * outCubic(1 - left)),
       0.14 * left + 0.03,
       color,
       left * a.shown,

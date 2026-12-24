@@ -54,8 +54,8 @@ describe('a shot of fire in flight', () => {
           .map((mote) => (mote.trail ?? 0) * 100 + mote.size)
       );
 
-    expect(widthOf(2)).toBeGreaterThan(widthOf(1) * 1.4);
-    expect(tailOf(2)).toBeGreaterThan(tailOf(1) * 1.2);
+    expect(widthOf(2)).toBeGreaterThan(widthOf(1) * 1.2);
+    expect(tailOf(2)).toBeGreaterThan(tailOf(1) * 1.1);
     expect(drawnOf(1).motes.some((mote) => mote.shape === 'billow')).toBe(false);
     expect(drawnOf(2).motes.some((mote) => mote.shape === 'billow')).toBe(true);
   });

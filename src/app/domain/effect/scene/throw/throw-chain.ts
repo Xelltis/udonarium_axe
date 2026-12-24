@@ -9,7 +9,12 @@ const SHOWS = 0.66;
 const MOST_LINKS = 80;
 
 /** Lays a chain along points, its links turned a quarter from one to the next. */
-export function layChain(drawn: Staged, points: readonly Point[], shot: FiredShot, alpha: number): void {
+export function layChain(
+  drawn: Staged,
+  points: readonly Point[],
+  shot: Pick<FiredShot, 'cell' | 'floorZ'>,
+  alpha: number
+): void {
   if (alpha <= 0.01) return;
   const long = points.slice(1).reduce((sum, point, at) => sum + wayBetween(points[at], point).length, 0);
   const step = Math.max(shot.cell * LINK * SHOWS, long / MOST_LINKS);

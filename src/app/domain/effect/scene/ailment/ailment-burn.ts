@@ -38,9 +38,9 @@ export function drawBurn(stage: Stage): Staged {
   if (a.shown <= 0) return drawn;
   const { cell, t } = a;
   const salt = stage.seed % 83;
-  const hot = a.ramp[5];
-  const body = a.light;
-  const deep = mixColor(a.dark, a.light, 0.25);
+  const hot = a.ramp[4];
+  const body = a.ramp[3];
+  const deep = a.ramp[1];
   const caught = within(a.since, -0.12, 0.08);
   const flare = 1 + 0.55 * a.pulse + 0.9 * Math.max(0, 1 - Math.abs(a.since) / 0.14);
   drawn.floor.push(floorMark('disc', a.floor, cell * 0.8, 1, shaded(SMOKE, 0.2), 0.5 * a.shown * caught, 'color', 0));
@@ -53,8 +53,8 @@ export function drawBurn(stage: Stage): Staged {
     const onHead = index === FLAME_SEATS.length - 1;
     const root = onHead ? { ...a.head, z: a.head.z - cell * 0.08 } : onBody(a, turn + salt, share, 0.27);
     const waver = 0.82 + 0.18 * Math.sin(t * 13 + index * 2.3) + 0.1 * Math.sin(t * 29 + index);
-    const wide = cell * 0.34 * weight * caught * (0.85 + 0.15 * flare);
-    const long = cell * 0.7 * weight * waver * flare * caught;
+    const wide = cell * 0.56 * weight * caught * (0.85 + 0.15 * flare);
+    const long = cell * 1.05 * weight * waver * flare * caught;
     if (wide <= 0) continue;
     const lean = { x: Math.sin(t * 3.1 + index) * 0.16, y: Math.cos(t * 2.3 + index * 2) * 0.16, z: 1 };
     const flowed = t * 3.4 + index * 1.7;

@@ -78,12 +78,12 @@ export function drawChain(stage: Stage): Staged {
     const surged = u - surgesAt;
     const surging = surged >= 0 && surged < SURGE_S ? 1 - 0.5 * (surged / SURGE_S) : 0;
     const power = Math.min(1, 0.62 + 0.14 * Math.sin(u * 37 + stage.seed) + 0.5 * landing + 0.6 * surging);
-    const thick = heavy * (0.85 + 0.6 * landing + 0.9 * surging);
+    const thick = heavy * (0.6 + 0.45 * landing + 0.6 * surging);
     const grounds = landing > 0 || surging > 0 || flicker % 3 === 0 ? 1 : 0;
     layCurrent(drawn, { from, to, seed: stage.seed, flicker, cell, ramp, power, thick, floorZ: body.floor.z, grounds });
     if (!before) layHandSparks(drawn, from, cell, ramp, stage.seed, flicker, 1);
     const lit = Math.max(landing, surging);
-    if (lit > 0) layStrikeFlash(drawn, to, body.floor, cell, ramp, lit, forward, 1 + 0.3 * surging);
+    if (lit > 0) layStrikeFlash(drawn, to, body.floor, cell, ramp, lit, forward, 0.8 + 0.3 * surging, 0.32);
     layBodyArcs(drawn, body, cell, ramp, stage.seed, flicker, 4, power, 0.42);
     drawn.motes.push(...starBurst(to, cell * 3.4, hue, surged / 0.3, forward * 1.5, 8, stage.seed + 3));
   } else {

@@ -61,8 +61,8 @@ const LINGER_S = 1.8;
 /** The fireball of a burst of each grade, in cells and seconds. */
 const BLASTS: Record<1 | 2 | 3, BlastSize> = {
   1: { reach: 0.46, lobes: 4, licks: 6, swellS: 0.14, burnsS: 0.42, smokeS: 0.7, rises: 0.9 },
-  2: { reach: 0.68, lobes: 6, licks: 9, swellS: 0.18, burnsS: 0.6, smokeS: 0.95, rises: 1.3 },
-  3: { reach: 0.92, lobes: 9, licks: 12, swellS: 0.22, burnsS: 0.8, smokeS: 1.15, rises: 1.8 },
+  2: { reach: 0.8, lobes: 11, licks: 16, swellS: 0.2, burnsS: 0.75, smokeS: 1.05, rises: 1.2 },
+  3: { reach: 1.05, lobes: 15, licks: 20, swellS: 0.24, burnsS: 0.95, smokeS: 1.25, rises: 1.7 },
 };
 /** How strong the beat a burst of each grade strikes in is, and how far its scorch reaches, in cells. */
 const BEAT: Record<1 | 2 | 3, number> = { 1: 0.6, 2: 1, 3: 1.4 };

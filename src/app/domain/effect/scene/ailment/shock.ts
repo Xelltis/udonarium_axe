@@ -4,7 +4,7 @@ import { nothingStaged, type Stage, type Staged } from '@axe/domain/effect/scene
 import { mixColor } from '@axe/domain/effect/scene/effect-ramp';
 import { seededRun } from '@axe/domain/effect/scene/effect-sim';
 import { floorMark, glow, haze, type Point } from '@axe/domain/effect/scene/parts';
-import { lightningRibbons } from '@axe/domain/effect/scene/storm/lightning';
+import { boltRibbons, boltShape } from '@axe/domain/effect/scene/storm/lightning';
 
 /*
  * A paralysis: the body caught in a current, small bolts crawling over it and leaping from one part
@@ -30,38 +30,41 @@ export function drawShock(stage: Stage): Staged {
   const flicker = Math.floor(t / 0.05);
   const sinceJolt = a.since >= 0 ? a.phase * a.every : t % a.every;
   const jolting = sinceJolt < JOLT_S;
-  const bodyAt = (turn: number, share: number): Point => onBody(a, turn, 0.07 + share * 0.93, 0.3);
+  const bodyAt = (turn: number, share: number): Point => onBody(a, turn, 0.07 + share * 1.05, 0.46);
   const next = seededRun(stage.seed * 131 + flicker * 17);
-  const bolts = jolting ? 9 : 5;
+  const bolts = jolting ? 11 : 7;
   for (let bolt = 0; bolt < bolts; bolt++) {
     const turn = next() * Math.PI * 2;
     const share = next();
     const from = bodyAt(turn, share);
     const to = bodyAt(turn + (next() - 0.5) * 2.6, clamp(share + (next() - 0.5) * 0.9, 0, 1));
     drawn.ribbons.push(
-      ...lightningRibbons(
-        from,
-        to,
-        stage.seed + bolt,
-        flicker,
+      ...boltRibbons(
+        boltShape(from, to, stage.seed + bolt, flicker, { breaks: 4, jag: 0.2, forks: 1, floorZ: a.floor.z }),
         cell,
         ramp,
         (jolting ? 1 : 0.85) * shown,
-        a.floor.z,
-        0.36
+        jolting ? 0.62 : 0.46
+      )
+    );
+  }
+  for (let bolt = 0; bolt < (jolting ? 6 : 3); bolt++) {
+    const turn = next() * Math.PI * 2;
+    const from = bodyAt(turn, next() * 0.3);
+    const out = cell * (0.9 + next() * 0.9);
+    const to = { x: a.floor.x + Math.cos(turn) * out, y: a.floor.y + Math.sin(turn) * out, z: a.floor.z };
+    drawn.ribbons.push(
+      ...boltRibbons(
+        boltShape(from, to, stage.seed + 9 + bolt, flicker, { breaks: 4, jag: 0.16, forks: 1, floorZ: a.floor.z }),
+        cell,
+        ramp,
+        shown,
+        0.5,
+        0.2
       )
     );
   }
   if (jolting) {
-    for (let bolt = 0; bolt < 3; bolt++) {
-      const turn = next() * Math.PI * 2;
-      const from = bodyAt(turn, next() * 0.3);
-      const out = cell * (0.5 + next() * 0.5);
-      const to = { x: a.floor.x + Math.cos(turn) * out, y: a.floor.y + Math.sin(turn) * out, z: a.floor.z };
-      drawn.ribbons.push(
-        ...lightningRibbons(from, to, stage.seed + 9 + bolt, flicker, cell, ramp, shown, a.floor.z, 0.22)
-      );
-    }
     for (let spark = 0; spark < 8; spark++) {
       const turn = next() * Math.PI * 2;
       const at = bodyAt(turn, next());
