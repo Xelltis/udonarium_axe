@@ -4,10 +4,10 @@ import { toSignal } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
 import type { AfreshNamed, AfreshSheet, AfreshSpell } from '@axe/application/adventure/adventure-afresh.service';
 import type { ShopBar } from '@axe/application/adventure/adventure-shop.service';
-import { type PickShelf, shelvesOf } from '@axe/application/adventure/pick-names';
+import { ofCalling, type PickShelf, shelvesOf } from '@axe/application/adventure/pick-names';
 import type { TranslateFn } from '@axe/application/i18n/translate.token';
-import type { AfreshAsked } from '@axe/domain/rules5e/choosing-afresh';
-import type { SpellChanger } from '@axe/domain/rules5e/rules-data';
+import type { AfreshAsked, ChangedBy } from '@axe/domain/rules5e/choosing-afresh';
+import { writeChangedBy } from '@axe/domain/rules5e/choosing-afresh';
 import { CampRowsComponent } from '@axe/features/dungeon-run/camp-rows/camp-rows.component';
 import { PickSelectComponent } from '@axe/features/dungeon-run/pick-select/pick-select.component';
 import { lastingName, type SayOfHand } from '@axe/features/dungeon-run/turn-hand-band/hand-tiles';
@@ -19,8 +19,10 @@ import { TranslocoModule, TranslocoService } from '@jsverse/transloco';
 const GROUP = 'feature.dungeonRun';
 
 /** One of the ways to change spells, with what was taken up in its lists. */
-interface SpellRow {
-  readonly by: SpellChanger;
+interface SpellRow extends ChangedBy {
+  /** What tells it from the others, and what it is called. */
+  readonly key: string;
+  readonly name: string;
   readonly gone: string;
   readonly come: string;
   readonly mayGo: readonly PickShelf<AfreshSpell>[];
@@ -83,7 +85,7 @@ export class AfreshBandComponent {
 
   protected readonly zIndex = Z_TABLE_BANDS;
 
-  private readonly takenUp = signal<Partial<Record<SpellChanger, TakenUp>>>({});
+  private readonly takenUp = signal<Partial<Record<string, TakenUp>>>({});
 
   protected readonly parts = PARTS;
   /** What of it is laid out, as somebody asked for it. */
@@ -107,12 +109,17 @@ export class AfreshBandComponent {
   });
 
   protected readonly spells = computed((): SpellRow[] =>
-    this.sheet().spells.map(({ by, gone: mayGo, comeFor, seconds }) => {
-      const taken = this.takenUp()[by] ?? {};
+    this.sheet().spells.map(({ by, calling, gone: mayGo, comeFor, seconds }) => {
+      const key = writeChangedBy({ by, calling });
+      const taken = this.takenUp()[key] ?? {};
+      const what = this.words(`${GROUP}.explore.afresh.by.${by}`);
       const gone = (mayGo.find(({ id }) => id === taken.gone) ?? mayGo[0]).id;
       const mayCome = comeFor(gone);
       return {
         by,
+        ...(calling === undefined ? {} : { calling }),
+        key,
+        name: ofCalling(what, calling, this.words),
         gone,
         come: mayCome.find(({ id }) => id === taken.come)?.id ?? '',
         mayGo: shelvesOf(mayGo, this.words),
@@ -166,13 +173,13 @@ export class AfreshBandComponent {
     this.chosen.emit({ is: 'settle' });
   }
 
-  protected takeUp(by: SpellChanger, taken: TakenUp): void {
-    this.takenUp.update((all) => ({ ...all, [by]: { ...all[by], ...taken } }));
+  protected takeUp(key: string, taken: TakenUp): void {
+    this.takenUp.update((all) => ({ ...all, [key]: { ...all[key], ...taken } }));
   }
 
-  protected change({ by, gone, come }: SpellRow, event: Event): void {
+  protected change({ by, calling, gone, come }: SpellRow, event: Event): void {
     event.stopPropagation();
-    if (come) this.chosen.emit({ is: 'spell', by, gone, come });
+    if (come) this.chosen.emit({ is: 'spell', by, ...(calling === undefined ? {} : { calling }), gone, come });
   }
 
   protected copy(spell: string, event: Event): void {

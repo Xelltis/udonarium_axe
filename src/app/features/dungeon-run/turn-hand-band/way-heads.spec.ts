@@ -1,5 +1,6 @@
 import { readFileSync } from 'node:fs';
 
+import { CREATURE_TYPES } from '@axe/domain/rules5e/creature-types';
 import { isAbility, isConditionName, isDamageKind } from '@axe/domain/rules5e/rules-data';
 import { isSkill } from '@axe/domain/rules5e/skills';
 import { wayHeadOf } from '@axe/features/dungeon-run/turn-hand-band/way-heads';
@@ -8,8 +9,13 @@ import { rulesShelf } from '@axe/testing/rules5e-fights';
 const EDITIONS = ['5.1', '5.2.1'] as const;
 const LANGUAGES = ['ja', 'en', 'ko'] as const;
 
+const isKindOfCreature = (way: string): boolean => CREATURE_TYPES.some((one) => one === way);
+
+/** Whether a way is told by what it is of: goods made, a kind of damage, or how wide it is (see `wayOfThing`). */
+const isOfThing = (way: string): boolean => /^(creation-(?!else)|wish-resist-|growth-)/.test(way);
+
 /** What tells the ways that go by a name of the rules, whose words are those of that. */
-const NAMED = [isAbility, isConditionName, isDamageKind, isSkill];
+const NAMED = [isAbility, isConditionName, isDamageKind, isSkill, isKindOfCreature, isOfThing];
 
 /** The words of the band a turn is taken with, in a language. */
 function handWords(language: string): { way: Record<string, string>; wayHeads: Record<string, string> } {
@@ -41,7 +47,7 @@ describe('what the ways a spell may be cast are a choice of', () => {
   });
 
   it('is nothing where it knows none of them', () => {
-    expect(wayHeadOf([undefined, 'object'])).toBeNull();
+    expect(wayHeadOf([undefined, 'nothing'])).toBeNull();
     expect(wayHeadOf([])).toBeNull();
   });
 });

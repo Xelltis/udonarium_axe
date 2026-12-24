@@ -324,7 +324,15 @@
 - **自分の姿を見る** — メデューサとバジリスクは、掲げられた鏡に自分の姿を見ると、自分の凝視のセーヴを行う（`SaveAsked.mirrored`、`domain/rules5e/reflections`）。5.1では30フィート以内の明るい所にある鏡を手番の始めに見たとき、5.2.1では凝視の範囲に鏡があるときに起こる。鏡は`BoonGiven.mirrors`で表し、掲げる行動は5.1の盗賊道具を持つ者にだけ出る
 - **叫び茸** — 叫び茸のリアクションは`cryOut`（`domain/rules5e/cries`）が決める。5.1は30フィート以内の生き物か明るい光、5.2.1は30フィート以内で動いた生き物か光に反応する。生き物は壁の向こうにいても数え、光は壁に遮られる。自動で動くときは相手とその明かりにだけ、手で動かすときは味方と自分の側の明かりにも叫べる
 - **獣を従わせる特徴と、乗り手への恩恵** — サフアグンは、120フィート以内で相手の側について戦うサメを念話で従わせる。`CreatureTrait.commandsKin`に書き、手番の始めに`commandKin`（`domain/rules5e/kin-commands`）が従わせる。悪夢の馬が乗り手に与える火への抵抗のような恩恵は`CreatureTrait.toRider`に書き、`giftsToRider`（`domain/rules5e/mount-gifts`）で引く
-- **探索の中で効き目のない呪文** — 《clone》と《astral-projection》は、1つの探索の間に起こることがないので、本文だけを載せる
+- **言葉を伝える呪文** — 伝言や夢のように、書いた言葉を伝えるだけの呪文は`works`の`says`で表し、`Spell.says`に何を書かせるか（伝える言葉・記憶・見た目・行き先・願い）を持つ。書いた言葉はチャットに出し、結果はGMに任せる
+- **話せる相手を増やす呪文** — 言葉が通じるかは`sharesTongue`（`domain/rules5e/tongues`）の1か所で決め、`BoonGiven.tongues`が話せる相手を足す。獣・草木・死体に尋ねる呪文は、答えられる者がそばにいるかを`hasInformant`（`domain/rules5e/informants`）で確かめる
+- **言葉で命じる呪文** — `BoonGiven.worded`の付いた者は、命じられたとおりにGMが動かす。《geas》は`BoonGiven.strays`に背いたときの害を持ち、その者の帯に「命令に背く」を出す（`goAgainst`、`domain/rules5e/talked-into`）。害を受けるのは1日に1回だけ
+- **異界の者を従わせる呪文** — 《planar-binding》は`HitEffect.serves`で相手を使い手の側に移す（`domain/rules5e/bound-to-serve`）。《planar-ally》は`SummonAsked.paid`の礼を袋から払い、足りなければ来た者を帰す
+- **場所を守る呪文** — 《private-sanctum》は`Spell.sanctum`に、境目で止めるもの（音・視線・占術・移動）を書く（`domain/rules5e/sanctums`）。《alarm》は敵が来たことを知らせ、眠る者を起こす（`domain/rules5e/alarms`）。《guards-and-wards》は霧を置き、範囲の扉に錠をかける（`domain/rules5e/warded-house`）。本文にあるほかの仕掛けは、唱えるときに書いてGMに任せる
+- **天候を変える呪文** — 《control-weather》は降水・気温・風を段階で持ち（`StandingSpell.sky`）、続いているあいだ卓の天候の代わりに読む（`underSkyHeld`、`domain/rules5e/controlled-sky`）
+- **物を作る・印を付ける呪文** — 作った物は一行の袋に入れ、消えるまでの時間を`Fighter.conjured`に持つ（`domain/rules5e/made-by-magic`）。《instant-summons》で印を付けた物は、宝石を砕く行動で手に戻る
+- **願い** — 《wish》は8レベル以下の呪文の代わりのほかに、本文の挙げた願いを使い方として持つ。呪文の代わりでない願いは`Spell.wearies`が付き、使い手が反動を受ける（`domain/rules5e/wish-strain`）。自動で動く者は、反動のある願いをしない
+- **本文だけの呪文** — 《clone》と《astral-projection》は、1つの探索の間に起こることがないので、本文だけを載せる。《druidcraft》・《prestidigitation》・《elementalism》と5.1の《thaumaturgy》も、起こせる奇跡がどれも演出なので本文だけを載せる
 - **盤面に出す** — 進める席の`AdventureCalledService`が、ルールの出した結果（`summon`・`vanish`・`turnOn`・`shape`の`Beat`）を卓に写す。呼び出された者はコマとして置き、目印を`allies`（敵が呼んだなら唱えた敵の一団）に足す。持ち主と`autoPlay`は唱えた者と同じにするので、手で動かす冒険者が呼んだ者は手で動かす。消えるときはコマと記録を取り除く。姿を変えた者は、絵・3Dモデル・大きさを変身先のものに替え、元の姿を`shaped`に覚えておいて、戻るときと探索を終えるときに返す
 - **戦闘のあと** — 勝った一行は、手番ごとに続くものがなくなるまで自分たちの手当てをする（`seeToAfter`、`domain/rules5e/aftermath`）。戦闘の順番のまま手番を進め、出血や火の害を受け、セーヴを受け直す。動ける者は手当てか揺り起こしの要る味方のところまで歩いてアクションを使う。床に残る呪文の範囲からは出たものとして扱う。長くても100ラウンドで打ち切る。戦い続ける間だけの激怒は、手当ての前に終える。手当てのあとに残るのは、残り時間のある効果、休憩か治すまで続く効果、消耗、変身だけである（`outlasts`、`domain/rules5e/conditions`）
 - **戦闘の外** — 呼び出された者と変身は戦闘が終わっても残り、階を降りるときも一緒に降りる。戦闘の外では、物語の時間が進んだ分だけ残り時間を減らす（`wearBetweenFights`）。階段に集まったか、降りられるか、経験点、遭遇の予算は、冒険者だけで数える
@@ -333,6 +341,13 @@
 ## 成長と結果
 
 - **経験点** — 戦闘に勝つと、倒した敵の経験点を、倒れている者も含めた冒険者で等分する（`xpEach`）。`AdventureGrowthService`が見本の冒険者のレベルを上げてシートを書き換え、連れてきたキャラクターのレベルは上げない。レベルは20まで（`MOST_LEVEL`）
+- **マルチクラス** — どのレベルをどのクラスで上がったかは、選んだ物の`calling@{レベル}`に書く（`CALLING`、`domain/rules5e/multiclass`）。`rulesKey`の職は最初のクラス、レベルは合計のまま変えない
+  - 進めるクラスは`callingsOpen`が、そのレベルに上がる前の能力値で決める。前に選んだクラスの条件を満たさなくなると、`adventurerOf`はその選択をなかったことにして組み立て直す
+  - 選ぶ物は`ChoicesOfCalling`（`domain/rules5e/class-choices`）がクラスごとに分け、最初のクラスでない物の名前に`~{クラス}`を付ける。出てくるレベルは合計のレベルに読み替える
+  - 各クラスの`make`はそのクラスだけのレベル（`Numbers.level`）でシートを作り、`mixed`（`domain/rules5e/mixed`）が1人分にまとめる。連続攻撃の回数・神性伝導の回数・防具なしの守りは足し合わせない
+  - 呪文を唱える行動はクラスごとに1つ持ち（`SpellsAction.calling`）、呪文枠は`slotsTogether`の表を共有する。契約の枠は`SpellsAction.apart`で別に数え、どちらの枠でも唱えられるように行動を2つずつ置く
+  - 種類の違うヒットダイスは、使った数を種類ごとに数える（`domain/rules5e/hit-dice`）
+  - クラスのレベルで決まる処理は`levelIn`、そのクラスかどうかは`followsAny`（`domain/rules5e/callings`）で見る。`Creature.cr`は合計のレベル
 - **倒れる** — HPが0になると倒れ、死亡セーヴは自分の手番に自動で振る（`saveAgainstDeath`、`domain/rules5e/harm`）。死亡セーヴにもすべてのセーヴに付く修正（守りの品・パラディンのオーラ・消耗）を当てる（`rollDeathSave`、`domain/rules5e/battle-rolls`）。20の目が出るとHP1で起き、1の目は失敗2回に数える。容体が安定した者は、安定させた方法によらず`settleDying`（`domain/rules5e/stable`）で記録する
 - **応急手当と気絶** — 倒れた者には、医術の判定（難易度10）で応急手当ができる（`giveAid`、`domain/rules5e/first-aid`）。判定の要らない治療具は、同じ関数に`isSure`を渡して使う。近接攻撃でHPを0にするときは、殺すか気絶させるかを聞く（`sparesLife`、`domain/rules5e/knocking-out`。AIはとどめを刺す）。気絶した敵も倒した数と経験点に入れる。だれが気絶しているかは`noteSpared`（`domain/adventure/spared-foes`）が一団の記録に残し、起きた者は経験点のない別の一団として扱う
 - **戦いのあとの手当て** — 戦闘が終わったときや、戦闘の外で倒れたときは、`seeToDying`（`domain/rules5e/aftermath`）が、死亡セーヴを続けている者がいなくなるまで、時間を1ラウンドずつ進める。燃えている者がいれば先に火を消し、動ける味方が1人ずつ、確実に安定させる物、医術の判定、回復の順に使う（`keepAlive`、`domain/rules5e/keeping-alive`）。失敗が2回になった者には、先に回復を使う
@@ -450,6 +465,7 @@
 - **壁の欄** — 盤に残る呪文の記録の`wall`の`flat`・`spares`・`slopes`・`up`・`built`と`forGood`、形の`globe`は、v1.93.0で足した。空なら、立てた壁、使い手の側の全員が通れる層、床から立つ壁、地形を置いていない壁、時間が切れれば消える呪文として読む。`slopes`は、斜面を1フィート上がるのに使う移動と、縁のマスの組で、片方でも読めなければ寝かせた壁として読む
 - **道具の欄** — `pouch`の`goods`・`change`、`rulesKey`の`pack`、探索の設定の`market`、戦った者の記録の`venomDrawn`、盤に残る呪文の記録の`sprung`・`venom`は、v1.93.0で足した。`goods`が空なら、一行のクラスと背景が置く道具を持っている探索として読み、戦闘を始めたときか、道具が初めて増減したときに書く。`pack`が空ならクラスと背景の武器、`market`が空なら町として読む
 - **野営と灯りの欄** — `DungeonRun`の`camp`、探索の設定の`supplies`・`climate`・`altitude`・`dreads`、戦った者の記録の`fare`・`lamp`・`bears`・`learnt`は、v1.93.0で足した。`camp`の`larder`が空なら食事を数えない探索、`lights`が空ならコマの光が燃え尽きない探索として読む。`climate`と`altitude`が空なら、区域のとおりの暑さ寒さと低い土地として読む
+- **マルチクラスの欄** — 選んだ物の`calling@{レベル}`、戦った者の記録の`readied`の`calling`、使った数の`slot:pact/{レベル}`と`hitDice:d{面}`は、v1.93.0で足した。なければ、1つのクラスで上がった冒険者として読む
 - **足した欄** — `DungeonRun`のほかに、`PeerCursor.adventureProtocol`と`carrying`（手で運んでいるコマ）、`GameCharacter`の`rulesKey`・`rulesOwn`・`autoPlay`、地形の`wallLook`を足した。どれも空なら、これまでどおりに読む
 - **前の版の席** — 探索を知らない版の席（`adventureProtocol`が空）は、コマが動くのを見るだけで、進める席にならない
 - **部屋のサーバー** — サーバーは決まった欄のほかは同期データを読まずに保存して配り、知らせも種類を選ばずに中継するので、探索のためのサーバーの変更はない

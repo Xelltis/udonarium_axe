@@ -10472,7 +10472,23 @@
             "swim": "swim",
             "plus": "{{by}} to Athletics checks to {{what}}",
             "better": "Advantage on Athletics checks to {{what}}"
-          }
+          },
+          "tongues": {
+            "all": "Understands every language, and is understood by anybody who has one",
+            "heard": "Understands every language it hears",
+            "kinds": "Speaks with {{kinds}}"
+          },
+          "linked": "Speaks mind to mind with all others under the same spell, however far off",
+          "truthful": "Cannot tell a lie",
+          "seems": "Magic takes it for {{kind}}",
+          "melded": "In the stone, where nothing reaches it and from where it sees nothing",
+          "worn": "Hurt by each spell it casts till a long rest",
+          "forgets": "Can never cast again: {{spells}}",
+          "recalls": "Can call the marked {{what}} back to hand",
+          "vulnerableTo": "Vulnerable to {{kinds}} damage",
+          "stows": "Keeps {{pounds}} pounds of goods on another plane",
+          "veiled": "Hidden from divination",
+          "strays": "Takes {{dice}} {{kind}} damage, once a day, for going against the command"
         },
         "holding": "Concentrating: {{spell}}",
         "aloft": "Aloft {{feet}} ft",
@@ -11475,7 +11491,14 @@
             "draws": "Draws a card, and what is on it befalls you",
             "sends": "A DC 25 Intelligence (Arcana) check sends the sphere straight to a space you choose; failing that, it comes 10 feet at you",
             "peers": "Charisma against DC 15 gives you power over the orb, or it power over you",
-            "teaches": "Read to its end in six days, it raises an ability by 2 for good"
+            "teaches": "Read to its end in six days, it raises an ability by 2 for good",
+            "says": "Carries the words written as it is cast. The GM says what is answered",
+            "conjures": "Makes one thing that is gone again in time",
+            "fabricates": "Makes one thing the caster could make with the tools they know, for the cost of what it is made of",
+            "mends": "Mends one thing that has corroded; the GM says of whatever else is broken",
+            "marks": "Marks something in hand, which comes back there from anywhere as the gem is crushed with an action",
+            "wards": "Fills fifty feet square with fog that hides everything from all but friends, and locks every door there. What else it has there is said in words",
+            "weathers": "Changes one thing of the weather by a stage, in ten to forty minutes"
           },
           "tells": {
             "traps": "Tells whether there are traps in line of sight within 120 feet and what danger they pose, but not where they are",
@@ -11567,7 +11590,34 @@
             "wind": "arrows, bolts, thrown weapons and other ordinary projectiles at whoever is behind it miss (a giant’s boulders and the like do not); no small flier and nobody in gaseous form passes through it, nor do fog, smoke and other gases",
             "pushes": "pushes aside those it cuts"
           },
-          "betterOnMetal": "advantage against a target in metal armor"
+          "betterOnMetal": "advantage against a target in metal armor",
+          "place": {
+            "alarms": {
+              "mental": "Tells its caster in their mind of any enemy that comes through it, and wakes them",
+              "audible": "Rings aloud as any enemy comes through it, and wakes all friends within 60 feet"
+            },
+            "sanctum": {
+              "sound": "No sound goes over its edge",
+              "sight": "Nothing is seen across its edge",
+              "divining": "Those in it are hidden from divination",
+              "going": "Nobody teleports or goes between planes into it or out of it"
+            },
+            "smooths": "No ground in it is difficult terrain",
+            "needsLand": {
+              "plants": "It is cast only where there are plants",
+              "natural": "It is cast only where nature made the ground",
+              "outdoors": "It is cast only under the open sky"
+            },
+            "hallowed": "None of the kinds named comes into it by any way, nor charms, frightens or possesses those in it",
+            "namesKinds": "Its caster names the kinds of creature it is for",
+            "namesHarm": {
+              "half": "Friends in it resist the kind of damage its caster names",
+              "twice": "Enemies in it are vulnerable to the kind of damage its caster names"
+            },
+            "clearToSide": "It hides nothing from friends of its caster",
+            "paid": "It costs {{gold}} GP, or whoever comes goes home at once",
+            "wearies": "It wears its caster out: 1d10 necrotic damage for each level of every spell cast before a long rest, a strength of 3 for 2d4 days, and a chance of 33% never to cast it again"
+          }
         },
         "gives": {
           "hp": "maximum HP +{{by}}",
@@ -12449,7 +12499,11 @@
           "omen-toll": "Curse of the Toll",
           "pull-out": "Pull it out of the ground",
           "douse-the-flames": "The flames put out",
-          "pick-a-pocket": "Pick a pocket"
+          "pick-a-pocket": "Pick a pocket",
+          "leave-the-stone": "Step out of the stone",
+          "crush-the-sapphire": "Crush the gem to call it back",
+          "say-it-came": "Say that it has come to pass",
+          "go-against-it": "Go against the command"
         },
         "ethereal": "Ethereal Plane",
         "inGround": "Underground",
@@ -12743,7 +12797,9 @@
         "origin": "Species and background",
         "originIs": "{{people}}, {{past}}",
         "level": "Level",
-        "levelIs": "{{level}} (proficiency bonus {{skill}})"
+        "levelIs": "{{level}} (proficiency bonus {{skill}})",
+        "callings": "Classes",
+        "callingIs": "{{calling}} {{level}}"
       },
       "floorName": "{{zone}}, Floor {{floor}}",
       "copyName": "Copy of {{name}}",
@@ -13033,7 +13089,8 @@
           "primal-order": "Primal Order",
           "elemental-fury": "Elemental Fury",
           "circle-of-the-land": "Circle of the Land",
-          "known-form": "Known Form {{number}}"
+          "known-form": "Known Form {{number}}",
+          "calling": "Class to go on in at this level"
         },
         "of": {
           "defense": "Defense",
@@ -13152,7 +13209,8 @@
           "scale-mail": "Scale Mail",
           "leather": "Leather Armor",
           "blade": "Pact of the Blade"
-        }
+        },
+        "ofCalling": "{{what}} ({{calling}})"
       },
       "barred": {
         "master": "In a room with a game master, it is the game master who begins and ends an adventure.",
@@ -13472,7 +13530,19 @@
           "yielded": "{{who}} has {{count}} × {{goods}} by {{what}}",
           "judged": "{{who}} uses {{what}}. The GM says what comes of it",
           "taught": "{{who}} has read {{what}} to its end, and is the better for it",
-          "holy": "{{who}} knows of what is consecrated or desecrated within 60 feet: {{many}}"
+          "holy": "{{who}} knows of what is consecrated or desecrated within 60 feet: {{many}}",
+          "says": "{{what}} of {{who}}: “{{words}}”",
+          "faded": "What {{who}} had conjured up is gone: {{thing}}",
+          "wornOut": "{{who}} is worn out by {{what}}: a strength of 3 for {{days}} days, and hurt by each spell cast before a long rest (d100: {{face}})",
+          "wornOutLost": "{{who}} is worn out by {{what}}: a strength of 3 for {{days}} days, hurt by each spell cast before a long rest, and never to cast it again (d100: {{face}})",
+          "warded": "{{what}} of {{who}} fills the place with fog and locks its doors ({{doors}})",
+          "unpaid": "Whoever answered {{what}} goes home at once, the {{gold}} GP for it not being paid",
+          "weather": "{{what}} of {{who}} has {{side}} come to stage {{stage}} in {{minutes}} minutes",
+          "sky": {
+            "falls": "the rain or snow",
+            "heat": "the warmth",
+            "wind": "the wind"
+          }
         },
         "back": "{{who}} is back",
         "away": "{{who}} is gone for good",
@@ -13721,7 +13791,8 @@
           "nothing": {
             "legend": "{{who}}’s {{what}}: nobody on this floor is a legend",
             "silence": "{{who}}’s {{what}} is met with silence",
-            "built": "{{who}}’s {{what}} finds nothing, as nature has no voice where walls are built"
+            "built": "{{who}}’s {{what}} finds nothing, as nature has no voice where walls are built",
+            "informant": "{{what}} of {{who}}. There is nobody near to answer"
           }
         },
         "callsHeard": "{{who}}’s {{what}} was heard ({{face}} on a d100, {{of}} or less). It cannot call again for {{days}} days",
@@ -14113,7 +14184,20 @@
           "sought": "What to seek",
           "touched": "What to touch",
           "minds": "How to read",
-          "use": "Use"
+          "use": "Use",
+          "told": "How it tells",
+          "talks": "What the plants do",
+          "terrain": "How the land changes",
+          "warding": "What it shuts out",
+          "hallowing": "What else is on it",
+          "drawing": "To draw or to repel",
+          "sky": "What of the weather",
+          "made": "What it makes",
+          "earthwork": "What becomes of the earth",
+          "wished": "The wish",
+          "wonder": "The wonder",
+          "wide": "How wide",
+          "masked": "What it passes for"
         },
         "bend": "Bend it",
         "water": {
@@ -14376,7 +14460,53 @@
           "narrower": "Narrow",
           "brace-10": "10 feet less",
           "brace-5": "5 feet less",
-          "pour": "Pour out on the ground"
+          "pour": "Pour out on the ground",
+          "resistTo": "Resistance ({{kind}})",
+          "radius": "Radius {{feet}} feet",
+          "mental": "In the mind",
+          "audible": "Aloud",
+          "enrich": "Enrich the land (8 hours)",
+          "ask": "Ask",
+          "plants-ask": "Ask the plants",
+          "plants-part": "Have plants part",
+          "plants-tangle": "Have plants tangle",
+          "terrain-hard": "Hard going",
+          "terrain-easy": "Easy going",
+          "terrain-looks": "Another look",
+          "sanctum-whole": "Shut everything out",
+          "sanctum-open": "Open to sight and sound",
+          "hallow-courage": "Courage",
+          "hallow-darkness": "Darkness",
+          "hallow-daylight": "Daylight",
+          "hallow-rest": "Peaceful rest",
+          "hallow-interference": "Extradimensional interference",
+          "hallow-fear": "Fear",
+          "hallow-guard": "Resistance",
+          "hallow-silence": "Silence",
+          "hallow-tongues": "Tongues",
+          "hallow-bane": "Vulnerability",
+          "antipathy": "Antipathy",
+          "sympathy": "Sympathy",
+          "sky-falls-up": "More rain or snow",
+          "sky-falls-down": "Less rain or snow",
+          "sky-heat-up": "Colder",
+          "sky-heat-down": "Warmer",
+          "sky-wind-up": "More wind",
+          "sky-wind-down": "Less wind",
+          "creation-else": "Something else",
+          "earth-trench": "Dig a trench",
+          "earth-wall": "Raise a wall of earth",
+          "earth-level": "Level the ground",
+          "earth-else": "Another shape",
+          "wish-health": "Heal everybody",
+          "wish-object": "Make an object",
+          "wish-immunity": "Immunity to a spell",
+          "wish-redo": "Redo a roll",
+          "wish-learning": "Another feat",
+          "wish-else": "Any other wish",
+          "booming-voice": "Booming voice",
+          "small-wonder": "A small wonder",
+          "said": "When what was said comes to pass"
         },
         "uses": "{{count}} left",
         "byItself": "Auto",
@@ -14519,7 +14649,23 @@
           "count": "Questions {{count}}/{{most}}",
           "write": "Ask in words (the GM answers)",
           "add": "Add",
-          "strike": "Take back “{{question}}”"
+          "strike": "Take back “{{question}}”",
+          "messageHead": "What to say",
+          "message": "Write what to say, in 25 words (the GM answers)",
+          "messageFirst": "Add what to say first",
+          "memoryHead": "What it is to remember",
+          "memory": "Write what it is to remember (the GM rules on it)",
+          "memoryFirst": "Add what it is to remember first",
+          "imageHead": "What it looks like",
+          "image": "Write what it looks like and does (the GM rules on it)",
+          "imageFirst": "Add what it looks like first",
+          "placeHead": "Where to",
+          "place": "Write which circle it leads to (the GM rules on it)",
+          "placeFirst": "Add where it leads to first",
+          "wishHead": "What to wish for",
+          "wish": "Write the wish (the GM rules on it)",
+          "wishFirst": "Add the wish first",
+          "when": "Say in words what it waits for (you tell when it comes)"
         },
         "doAsChosen": "Use it",
         "aside": {
@@ -14708,7 +14854,9 @@
         "pieces": "{{count}} at once",
         "slotKept": "Cast in at level {{level}}",
         "slotOfRod": "Level {{level}} (from the rod)",
-        "keptBy": "the {{what}} of {{who}}"
+        "keptBy": "the {{what}} of {{who}}",
+        "slotOfPact": "Pact slot, level {{level}}",
+        "pactLeft": "pact: {{count}} left"
       },
       "ask": {
         "comesBack": "{{what}}: {{target}} comes back. You choose where",
@@ -14878,7 +15026,9 @@
         "swears": "You aim at {{target}} with {{what}}, and may swear it to be your enemy (once a day)",
         "fates": "{{what}}: you may choose what the card does",
         "draws": "Draw again",
-        "bonds": "{{what}}: choose which weapon it is"
+        "bonds": "{{what}}: choose which weapon it is",
+        "harms": "{{what}}: choose the kind of damage",
+        "makes": "{{what}}: choose what is made or mended"
       },
       "notItsTurn": "In a fight a piece moves in its own turn",
       "tooFar": "It cannot walk that far in what is left of its turn",

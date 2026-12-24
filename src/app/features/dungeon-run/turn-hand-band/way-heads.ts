@@ -5,6 +5,21 @@ import { THIEVES_TOOLS } from '@axe/domain/rules5e/helping';
 import { ABILITIES, DAMAGE_KINDS } from '@axe/domain/rules5e/rules-data';
 import { SKILLS } from '@axe/domain/rules5e/skills';
 
+/** The goods a spell that makes something out of nothing has a way for each of. */
+const GOODS_CREATED = [
+  'rope',
+  'ladder',
+  'pole',
+  'chest',
+  'barrel',
+  'torch',
+  'portable-ram',
+  'bottle',
+  'chain',
+  'iron-spikes',
+  'crowbar',
+];
+
 /** The ways a spell may be cast, under what each of them is a choice of, by the words that are told in. */
 const WAYS = {
   suggest: ['leave', 'stop', 'words'],
@@ -66,6 +81,38 @@ const WAYS = {
     'dry',
     'vessel',
   ],
+  told: ['mental', 'audible'],
+  talks: ['plants-ask', 'plants-part', 'plants-tangle'],
+  terrain: ['terrain-hard', 'terrain-easy', 'terrain-looks'],
+  wide: ['growth-100', 'growth-60', 'growth-30', 'growth-15', 'enrich'],
+  warding: ['sanctum-whole', 'sanctum-open'],
+  hallowing: [
+    'courage',
+    'darkness',
+    'daylight',
+    'rest',
+    'interference',
+    'fear',
+    'guard',
+    'silence',
+    'tongues',
+    'bane',
+  ].map((one) => `hallow-${one}`),
+  drawing: ['antipathy', 'sympathy'],
+  masked: [...CREATURE_TYPES, 'object'],
+  sky: ['falls', 'heat', 'wind'].flatMap((side) => [`sky-${side}-up`, `sky-${side}-down`]),
+  made: [...GOODS_CREATED, 'else'].map((one) => `creation-${one}`),
+  earthwork: ['earth-trench', 'earth-wall', 'earth-level', 'earth-else'],
+  wished: [
+    'wish-health',
+    ...DAMAGE_KINDS.map((kind) => `wish-resist-${kind}`),
+    'wish-object',
+    'wish-immunity',
+    'wish-redo',
+    'wish-learning',
+    'wish-else',
+  ],
+  wonder: ['booming-voice', 'small-wonder'],
   focus: ['focused', 'unfocused'],
   mastery: ['push', 'sap', 'slow', 'vex', 'graze', 'topple', 'cleave', 'nick'],
   globe: ['globe-fired', 'globe-kept'],

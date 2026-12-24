@@ -10897,7 +10897,23 @@
             "swim": "헤엄",
             "plus": "{{what}} 운동 판정에 {{by}}",
             "better": "{{what}} 운동 판정에 이점"
-          }
+          },
+          "tongues": {
+            "all": "모든 말을 알아듣고, 말을 가진 누구와도 이야기할 수 있다",
+            "heard": "어떤 말이든 들으면 뜻을 안다",
+            "kinds": "{{kinds}}와(과) 이야기할 수 있다"
+          },
+          "linked": "같은 주문을 받은 자끼리 말이 달라도 아무리 멀어도 마음으로 이야기할 수 있다",
+          "truthful": "거짓말을 할 수 없다",
+          "seems": "마법은 {{kind}}(으)로 취급한다",
+          "melded": "돌 속에 있다. 밖에서 아무것도 닿지 않고 밖도 보이지 않는다",
+          "worn": "긴 휴식까지 주문을 외울 때마다 다친다",
+          "forgets": "다시는 외울 수 없음: {{spells}}",
+          "recalls": "표식을 남긴 {{what}}을(를) 손으로 불러올 수 있다",
+          "vulnerableTo": "{{kinds}} 피해에 약하다",
+          "stows": "{{pounds}}파운드까지의 짐을 다른 차원에 넣어 둘 수 있다",
+          "veiled": "점술로 찾을 수 없다",
+          "strays": "명령을 거스르면 하루에 한 번 {{dice}}의 {{kind}} 피해를 받는다"
         },
         "holding": "집중: {{spell}}",
         "aloft": "공중 {{feet}}피트",
@@ -11900,7 +11916,14 @@
             "draws": "카드를 한 장 뽑고, 적힌 일이 일어남",
             "sends": "지능(비전학) 판정(DC 25)에 성공하면 구가 고른 칸으로 곧게 나아감. 실패하면 10피트 다가옴",
             "peers": "매력(DC 15)에 성공하면 구슬을 다룸. 실패하면 구슬에 매혹됨",
-            "teaches": "6일 동안 다 읽으면 능력치가 2 오른 채로 남음"
+            "teaches": "6일 동안 다 읽으면 능력치가 2 오른 채로 남음",
+            "says": "시전할 때 적은 말이 전해진다. 대답은 GM이 정한다",
+            "conjures": "물건 하나를 정해진 시간만 만들어 낸다",
+            "fabricates": "재료값을 내고, 익숙한 도구로 만들 수 있는 물건 하나를 바로 만든다",
+            "mends": "녹슬거나 상한 물건 하나를 고친다. 그 밖의 것은 GM이 정한다",
+            "marks": "손에 든 물건에 표식을 남긴다. 행동으로 보석을 부수면 어디에 있든 손으로 돌아온다",
+            "wards": "주위 50피트 사방을 동료 외의 시야를 가리는 안개로 채우고, 그곳의 문을 모두 마법으로 잠근다",
+            "weathers": "날씨 하나를 한 단계 바꾼다. 바뀌는 데 10~40분이 걸린다"
           },
           "tells": {
             "traps": "120피트 이내에서 시선이 닿는 함정의 유무와 위험의 종류를 안다. 위치는 알 수 없다",
@@ -11992,7 +12015,34 @@
             "wind": "너머의 자를 노린 화살·볼트·던진 무기 등 평범한 투사체는 반드시 빗나감(거인이 던지는 바위 등은 예외). 날고 있는 소형 이하의 자와 기체 형태의 자는 통과하지 못하고, 안개나 연기 같은 기체도 넘지 못함",
             "pushes": "걸린 자를 밀어냄"
           },
-          "betterOnMetal": "금속 갑옷을 입은 대상에게는 공격이 유리"
+          "betterOnMetal": "금속 갑옷을 입은 대상에게는 공격이 유리",
+          "place": {
+            "alarms": {
+              "mental": "적이 그곳을 지나오면 시전자만 마음속으로 알고 잠에서 깬다",
+              "audible": "적이 그곳을 지나오면 종이 울려 60피트 안의 동료가 깬다"
+            },
+            "sanctum": {
+              "sound": "경계로 소리가 지나지 못한다",
+              "sight": "경계 너머는 안에서도 밖에서도 보이지 않는다",
+              "divining": "안에 있는 자는 점술로 찾을 수 없다",
+              "going": "순간이동이나 차원 이동으로 드나들 수 없다"
+            },
+            "smooths": "안의 발판은 이동 곤란 지형이 아니게 된다",
+            "needsLand": {
+              "plants": "초목이 있는 곳에서만 외울 수 있다",
+              "natural": "사람의 손이 닿지 않은 곳에서만 외울 수 있다",
+              "outdoors": "하늘이 보이는 곳에서만 외울 수 있다"
+            },
+            "hallowed": "정한 종류의 존재는 어떤 방법으로도 들어올 수 없고, 안의 자를 매혹하거나 겁주거나 빙의하지 못한다",
+            "namesKinds": "시전할 때 효과를 줄 크리처의 종류를 고른다",
+            "namesHarm": {
+              "half": "시전할 때 고른 종류의 피해에 안의 동료가 저항을 얻는다",
+              "twice": "시전할 때 고른 종류의 피해에 안의 적이 약해진다"
+            },
+            "clearToSide": "시전자의 동료의 시야는 가리지 않는다",
+            "paid": "사례로 금화 {{gold}}닢을 낸다. 모자라면 온 자는 곧바로 돌아간다",
+            "wearies": "시전자는 반동을 받는다: 긴 휴식까지 주문을 외울 때마다 레벨당 1d10의 괴사 피해, 2d4일 동안 근력 3, 33% 확률로 다시는 이 주문을 외울 수 없다"
+          }
         },
         "gives": {
           "hp": "최대 HP +{{by}}",
@@ -12874,7 +12924,11 @@
           "omen-toll": "목숨을 깎는 저주",
           "pull-out": "땅에서 뽑기",
           "douse-the-flames": "무기의 불꽃 끄기",
-          "pick-a-pocket": "주머니 뒤지기"
+          "pick-a-pocket": "주머니 뒤지기",
+          "leave-the-stone": "돌 속에서 나오기",
+          "crush-the-sapphire": "보석을 부숴 불러오기",
+          "say-it-came": "그때가 왔다고 알리기",
+          "go-against-it": "명령을 거스르기"
         },
         "ethereal": "에테르계",
         "inGround": "땅속",
@@ -13168,7 +13222,9 @@
         "origin": "종족과 배경",
         "originIs": "{{people}} · {{past}}",
         "level": "레벨",
-        "levelIs": "{{level}}(숙련 보너스 {{skill}})"
+        "levelIs": "{{level}}(숙련 보너스 {{skill}})",
+        "callings": "클래스",
+        "callingIs": "{{calling}} {{level}}"
       },
       "floorName": "{{zone}} 지하 {{floor}}층",
       "copyName": "{{name}}의 복제",
@@ -13458,7 +13514,8 @@
           "primal-order": "원초의 길",
           "elemental-fury": "원소의 분노",
           "circle-of-the-land": "대지 회합의 땅",
-          "known-form": "익힌 모습 {{number}}"
+          "known-form": "익힌 모습 {{number}}",
+          "calling": "이 레벨에 나아갈 클래스"
         },
         "of": {
           "defense": "방어 자세",
@@ -13577,7 +13634,8 @@
           "scale-mail": "비늘 갑옷",
           "leather": "가죽 갑옷",
           "blade": "칼날의 계약"
-        }
+        },
+        "ofCalling": "{{what}} ({{calling}})"
       },
       "barred": {
         "master": "GM이 있는 방에서는 GM만 시작하고 끝낼 수 있습니다.",
@@ -13897,7 +13955,19 @@
           "yielded": "{{who}}은(는) {{what}}(으)로 {{goods}} {{count}}개를 얻었음",
           "judged": "{{who}}이(가) {{what}}을(를) 사용함. 어떻게 되는지는 GM이 정함",
           "taught": "{{who}}은(는) {{what}}을(를) 다 읽고 그 가르침을 익혔음",
-          "holy": "{{who}}은(는) 60피트 안에 축성되거나 모독된 곳이 {{many}}곳 있음을 알았다"
+          "holy": "{{who}}은(는) 60피트 안에 축성되거나 모독된 곳이 {{many}}곳 있음을 알았다",
+          "says": "{{who}}의 {{what}}: 「{{words}}」",
+          "faded": "{{who}}이(가) 만들어 낸 {{thing}}이(가) 사라졌다",
+          "wornOut": "{{who}}은(는) {{what}}의 반동으로 {{days}}일 동안 근력이 3이 되고, 긴 휴식까지 주문을 외울 때마다 다친다(d100: {{face}})",
+          "wornOutLost": "{{who}}은(는) {{what}}의 반동으로 {{days}}일 동안 근력이 3이 되고, 다시는 소원을 외울 수 없다(d100: {{face}})",
+          "warded": "{{who}}의 {{what}}이(가) 주위를 안개로 감싸고 문을 잠갔다({{doors}}개)",
+          "unpaid": "{{what}}에 응한 자는 금화 {{gold}}닢의 사례를 받지 못해 곧바로 돌아갔다",
+          "weather": "{{who}}의 {{what}}(으)로 {{side}}이(가) {{minutes}}분에 걸쳐 {{stage}}단계로 바뀐다",
+          "sky": {
+            "falls": "강수",
+            "heat": "기온",
+            "wind": "바람"
+          }
         },
         "back": "{{who}} 돌아옴",
         "away": "{{who}} 돌아오지 않음",
@@ -14146,7 +14216,8 @@
           "nothing": {
             "legend": "{{who}}의 {{what}}. 이 층에는 전승이 남은 이름난 자가 없다",
             "silence": "{{who}}의 {{what}}에 답이 돌아오지 않았다",
-            "built": "{{who}}의 {{what}}. 사람이 지은 곳에는 자연의 목소리가 닿지 않는다"
+            "built": "{{who}}의 {{what}}. 사람이 지은 곳에는 자연의 목소리가 닿지 않는다",
+            "informant": "{{who}}의 {{what}}. 대답할 수 있는 자가 곁에 없다"
           }
         },
         "callsHeard": "{{who}}의 「{{what}}」이(가) 받아들여졌다 (d100 {{face}}, {{of}} 이하). 다음에 쓸 수 있는 것은 {{days}}일 뒤",
@@ -14538,7 +14609,20 @@
           "sought": "찾을 것",
           "touched": "만질 것",
           "minds": "마음을 읽는 법",
-          "use": "쓰는 법"
+          "use": "쓰는 법",
+          "told": "알리는 방법",
+          "talks": "초목이 할 일",
+          "terrain": "지형을 바꾸는 방법",
+          "warding": "차단할 것",
+          "hallowing": "더할 효과",
+          "drawing": "끌어들일지 멀리할지",
+          "sky": "바꿀 날씨",
+          "made": "만들 것",
+          "earthwork": "흙을 움직이는 방법",
+          "wished": "소원",
+          "wonder": "일으킬 기적",
+          "wide": "넓이",
+          "masked": "꾸밀 종류"
         },
         "bend": "변형",
         "water": {
@@ -14801,7 +14885,53 @@
           "narrower": "좁히기",
           "brace-10": "10피트 줄이기",
           "brace-5": "5피트 줄이기",
-          "pour": "땅에 붓기"
+          "pour": "땅에 붓기",
+          "resistTo": "저항({{kind}})",
+          "radius": "반지름 {{feet}}피트",
+          "mental": "마음으로 알림",
+          "audible": "소리로 알림",
+          "enrich": "땅을 기름지게(8시간)",
+          "ask": "묻기",
+          "plants-ask": "초목에게 묻기",
+          "plants-part": "초목을 비키게 하기",
+          "plants-tangle": "초목을 우거지게 하기",
+          "terrain-hard": "걷기 힘든 지형으로",
+          "terrain-easy": "걷기 쉬운 지형으로",
+          "terrain-looks": "겉모습 바꾸기",
+          "sanctum-whole": "모두 차단",
+          "sanctum-open": "보고 들을 수 있게",
+          "hallow-courage": "용기",
+          "hallow-darkness": "어둠",
+          "hallow-daylight": "햇빛",
+          "hallow-rest": "평안한 안식",
+          "hallow-interference": "차원 방해",
+          "hallow-fear": "공포",
+          "hallow-guard": "피해 저항",
+          "hallow-silence": "정적",
+          "hallow-tongues": "말이 통함",
+          "hallow-bane": "피해 취약",
+          "antipathy": "멀리하게 하기",
+          "sympathy": "끌어들이기",
+          "sky-falls-up": "강수를 강하게",
+          "sky-falls-down": "강수를 약하게",
+          "sky-heat-up": "춥게",
+          "sky-heat-down": "덥게",
+          "sky-wind-up": "바람을 강하게",
+          "sky-wind-down": "바람을 약하게",
+          "creation-else": "다른 물건",
+          "earth-trench": "도랑 파기",
+          "earth-wall": "흙벽 세우기",
+          "earth-level": "평평하게 하기",
+          "earth-else": "다른 모양으로",
+          "wish-health": "모두를 치유",
+          "wish-object": "물건 만들기",
+          "wish-immunity": "주문 면역",
+          "wish-redo": "다시 굴리게 하기",
+          "wish-learning": "특기 바꾸기",
+          "wish-else": "그 밖의 소원",
+          "booming-voice": "목소리 울리기",
+          "small-wonder": "작은 기적",
+          "said": "말로 정한 때"
         },
         "uses": "{{count}} 남음",
         "byItself": "맡기기",
@@ -14944,7 +15074,23 @@
           "count": "질문 {{count}}/{{most}}",
           "write": "말로 묻기(GM이 답한다)",
           "add": "더하기",
-          "strike": "\"{{question}}\" 취소"
+          "strike": "\"{{question}}\" 취소",
+          "messageHead": "전할 말",
+          "message": "전할 말을 적기(25단어까지. 대답은 GM)",
+          "messageFirst": "전할 말을 먼저 더해 주세요",
+          "memoryHead": "기억을 어떻게 바꿀지",
+          "memory": "어떻게 기억하게 할지 적기(GM이 판정)",
+          "memoryFirst": "어떻게 기억하게 할지 먼저 더해 주세요",
+          "imageHead": "어떻게 보일지",
+          "image": "어떻게 보일지, 무엇을 할지 적기(GM이 판정)",
+          "imageFirst": "어떻게 보일지 먼저 더해 주세요",
+          "placeHead": "행선지",
+          "place": "행선지의 원을 적기(GM이 판정)",
+          "placeFirst": "행선지를 먼저 더해 주세요",
+          "wishHead": "빌 소원",
+          "wish": "소원을 적기(GM이 판정)",
+          "wishFirst": "소원을 먼저 더해 주세요",
+          "when": "언제 발동할지 말로 정하기(때가 오면 본인이 알린다)"
         },
         "doAsChosen": "사용한다",
         "aside": {
@@ -15133,7 +15279,9 @@
         "pieces": "{{count}}개",
         "slotKept": "{{level}}레벨로 담은 것",
         "slotOfRod": "{{level}}레벨 (로드의 힘)",
-        "keptBy": "{{who}}의 {{what}}"
+        "keptBy": "{{who}}의 {{what}}",
+        "slotOfPact": "계약 슬롯 {{level}}레벨",
+        "pactLeft": "계약 {{count}}회 남음"
       },
       "ask": {
         "comesBack": "{{what}}: {{target}}이(가) 돌아옵니다. 어디에 나타나게 할지 고를 수 있습니다",
@@ -15303,7 +15451,9 @@
         "swears": "{{target}}을(를) {{what}}(으)로 노리고 있습니다. 맹세의 적으로 삼을 수 있습니다(하루 한 번)",
         "fates": "{{what}}: 카드의 효과를 고를 수 있습니다",
         "draws": "한 장 더 뽑기",
-        "bonds": "{{what}}: 어떤 무기로 할지 고를 수 있습니다"
+        "bonds": "{{what}}: 어떤 무기로 할지 고를 수 있습니다",
+        "harms": "{{what}}: 어떤 종류의 피해로 할지 고를 수 있습니다",
+        "makes": "{{what}}: 무엇을 만들거나 고칠지 고를 수 있습니다"
       },
       "notItsTurn": "전투 중에는 그 말의 차례에 움직일 수 있습니다",
       "tooFar": "이번 차례에 남은 이동으로는 거기까지 걸어갈 수 없습니다",

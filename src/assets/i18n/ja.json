@@ -10472,7 +10472,23 @@
             "swim": "泳ぐ",
             "plus": "{{what}}ための〈運動〉の判定に{{by}}",
             "better": "{{what}}ための〈運動〉の判定が有利"
-          }
+          },
+          "tongues": {
+            "all": "どんな言葉もわかり、言葉を持つ者ならだれとでも話せる",
+            "heard": "どんな言葉も、聞けば意味がわかる",
+            "kinds": "{{kinds}}と話せる"
+          },
+          "linked": "同じ呪文を受けた者どうし、言葉が違っても、どれだけ離れていても心で話せる",
+          "truthful": "うそをつけない",
+          "seems": "魔法には{{kind}}として扱われる",
+          "melded": "石の中に入っている。外からは何も届かず、外も見えない",
+          "worn": "長い休憩まで、呪文を唱えるたびに傷つく",
+          "forgets": "もう唱えられない：{{spells}}",
+          "recalls": "印を付けた{{what}}を手元に呼び戻せる",
+          "vulnerableTo": "{{kinds}}のダメージに弱い",
+          "stows": "{{pounds}}ポンドまでの荷を、別の次元にしまっておける",
+          "veiled": "占術で探られない",
+          "strays": "命令に背くと、1日に1回だけ{{dice}}の{{kind}}ダメージを受ける"
         },
         "holding": "集中：{{spell}}",
         "aloft": "宙 {{feet}}フィート",
@@ -11475,7 +11491,14 @@
             "draws": "札を1枚引き、書かれたことが起きる",
             "sends": "知力〈魔法学〉判定（難易度25）に成功すると、球が選んだマスへまっすぐ進む。失敗すると10フィート寄ってくる",
             "peers": "魅力（難易度15）に成功すると宝珠を操れる。失敗すると宝珠に魅了される",
-            "teaches": "6日かけて読み終えると、能力値が2上がったままになる"
+            "teaches": "6日かけて読み終えると、能力値が2上がったままになる",
+            "says": "唱えるときに書いた言葉が伝わる。返事や、どう受け取られるかはGMが決める",
+            "conjures": "品物を1つ、決まった時間だけ作り出す。時間が来ると消える",
+            "fabricates": "材料の代金を払って、使い慣れた道具で作れる品を1つ、すぐに作る",
+            "mends": "さびたり傷んだりした物を1つ直す。そのほかの壊れた物を直せるかはGMが決める",
+            "marks": "手に持っている物に印を付ける。アクションで宝石を砕くと、どこにあっても手に戻る",
+            "wards": "まわり50フィート四方を、仲間以外の視界をさえぎる霧で満たし、そこの扉すべてに魔法の錠をかける。ほかの仕掛けは言葉で決める（GMが裁く）",
+            "weathers": "天気の1つを1段階だけ変える。変わりきるまで10分から40分かかる。空の見える所でしか唱えられない"
           },
           "tells": {
             "traps": "120フィート以内で視線の通る罠について、あるかどうかと危険の種類が分かる。場所は分からない",
@@ -11567,7 +11590,34 @@
             "wind": "向こうの者への矢・ボルト・投げた武器など普通の飛び道具は必ず外れる（巨人の投げる岩などは別）。飛んでいる小型以下の者と、気体の姿の者は通り抜けられず、霧や煙などの気体も越えない",
             "pushes": "かかった者を押し出す"
           },
-          "betterOnMetal": "金属の鎧を着た相手への攻撃は有利"
+          "betterOnMetal": "金属の鎧を着た相手への攻撃は有利",
+          "place": {
+            "alarms": {
+              "mental": "敵がそこを通って来ると、使い手だけが心の中で知り、眠っていても目が覚める",
+              "audible": "敵がそこを通って来ると鐘の音が鳴り、60フィート以内の仲間が気づいて目を覚ます"
+            },
+            "sanctum": {
+              "sound": "境目を音が通らない",
+              "sight": "境目の向こうは、中からも外からも見えない",
+              "divining": "中の者は占術で探られない",
+              "going": "瞬間移動やほかの次元への移動で、出入りできない"
+            },
+            "smooths": "中の足場は移動困難でなくなる",
+            "needsLand": {
+              "plants": "草木のある所でだけ唱えられる",
+              "natural": "人の手が入っていない所でだけ唱えられる",
+              "outdoors": "空の見える所でだけ唱えられる"
+            },
+            "hallowed": "決めた種別の者は、どんな方法でも入れず、中の者を魅了したり、おびえさせたり、取り憑いたりできない",
+            "namesKinds": "唱えるときに、効かせるクリーチャーの種別を選ぶ",
+            "namesHarm": {
+              "half": "唱えるときに選んだ種別のダメージに、中の仲間が耐性を得る",
+              "twice": "唱えるときに選んだ種別のダメージに、中の敵が弱くなる"
+            },
+            "clearToSide": "使い手の仲間の視界はさえぎらない",
+            "paid": "礼として金貨{{gold}}枚を払う。足りなければ、来た者はすぐに帰る",
+            "wearies": "使い手は反動を受ける：長い休憩まで、呪文を唱えるたびにレベルごと1d10の壊死ダメージ。筋力が2d4日のあいだ3になる。33%で、二度とこの呪文を唱えられない"
+          }
         },
         "gives": {
           "hp": "最大HP+{{by}}",
@@ -12449,7 +12499,11 @@
           "omen-toll": "命を削る呪い",
           "pull-out": "地面から引き抜く",
           "douse-the-flames": "武器の炎を消す",
-          "pick-a-pocket": "懐を探る"
+          "pick-a-pocket": "懐を探る",
+          "leave-the-stone": "石の中から出る",
+          "crush-the-sapphire": "宝石を砕いて呼び戻す",
+          "say-it-came": "その時が来たと告げる",
+          "go-against-it": "命令に背く"
         },
         "ethereal": "エーテル界",
         "inGround": "地中",
@@ -12743,7 +12797,9 @@
         "origin": "種族と背景",
         "originIs": "{{people}}・{{past}}",
         "level": "レベル",
-        "levelIs": "{{level}}（習熟ボーナス{{skill}}）"
+        "levelIs": "{{level}}（習熟ボーナス{{skill}}）",
+        "callings": "クラス",
+        "callingIs": "{{calling}}{{level}}"
       },
       "floorName": "{{zone}} 地下{{floor}}階",
       "copyName": "{{name}}の写し身",
@@ -13033,7 +13089,8 @@
           "primal-order": "原初の道",
           "elemental-fury": "元素の怒り",
           "circle-of-the-land": "円環の土地",
-          "known-form": "覚えている姿{{number}}"
+          "known-form": "覚えている姿{{number}}",
+          "calling": "このレベルで進むクラス"
         },
         "of": {
           "defense": "守りの構え",
@@ -13152,7 +13209,8 @@
           "scale-mail": "鱗札の鎧",
           "leather": "革鎧",
           "blade": "刃の契約"
-        }
+        },
+        "ofCalling": "{{what}}（{{calling}}）"
       },
       "barred": {
         "master": "GMのいる部屋では、始めるのも終えるのもGMです。",
@@ -13472,7 +13530,19 @@
           "yielded": "{{who}}は{{what}}で、{{goods}}を{{count}}つ手に入れた",
           "judged": "{{who}}が{{what}}を使った。どうなるかはGMが決める",
           "taught": "{{who}}は{{what}}を読み終え、その教えを身につけた",
-          "holy": "{{who}}は、60フィート以内に聖別されたか冒涜された所が{{many}}か所あると知った"
+          "holy": "{{who}}は、60フィート以内に聖別されたか冒涜された所が{{many}}か所あると知った",
+          "says": "{{who}}の{{what}}：「{{words}}」",
+          "faded": "{{who}}が作り出した{{thing}}が消えた",
+          "wornOut": "{{who}}は{{what}}の反動で、{{days}}日のあいだ筋力が3になり、長い休憩までは呪文を唱えるたびに傷つく（d100：{{face}}）",
+          "wornOutLost": "{{who}}は{{what}}の反動で、{{days}}日のあいだ筋力が3になり、長い休憩までは呪文を唱えるたびに傷つく。もう二度と願いを唱えられない（d100：{{face}}）",
+          "warded": "{{who}}の{{what}}が、あたりを霧で包み、扉に錠をかけた（{{doors}}枚）",
+          "unpaid": "{{what}}に応じて来た者は、金貨{{gold}}枚の礼がもらえず、すぐに帰った",
+          "weather": "{{who}}の{{what}}で、{{side}}が{{minutes}}分かけて段階{{stage}}に変わる",
+          "sky": {
+            "falls": "降水",
+            "heat": "気温",
+            "wind": "風"
+          }
         },
         "back": "{{who}}が戻ってきた",
         "away": "{{who}}は戻ってこなかった",
@@ -13721,7 +13791,8 @@
           "nothing": {
             "legend": "{{who}}の{{what}}。この階に、伝承の残る名高い者はいない",
             "silence": "{{who}}の{{what}}に答えは返ってこなかった",
-            "built": "{{who}}の{{what}}。人の建てた所には自然の声が届かない"
+            "built": "{{who}}の{{what}}。人の建てた所には自然の声が届かない",
+            "informant": "{{who}}の{{what}}。答えられる者がそばにいない"
           }
         },
         "callsHeard": "{{who}}の「{{what}}」が聞き届けられた（d100の{{face}}が{{of}}以下）。次に使えるのは{{days}}日後",
@@ -14113,7 +14184,20 @@
           "sought": "探すもの",
           "touched": "触れるもの",
           "minds": "心の読み方",
-          "use": "使い方"
+          "use": "使い方",
+          "told": "知らせ方",
+          "talks": "草木にさせること",
+          "terrain": "地形の変え方",
+          "warding": "閉ざすもの",
+          "hallowing": "加える効果",
+          "drawing": "寄せるか遠ざけるか",
+          "sky": "変える天気",
+          "made": "作る物",
+          "earthwork": "土の動かし方",
+          "wished": "願い",
+          "wonder": "起こす奇跡",
+          "wide": "広さ",
+          "masked": "見せかける種別"
         },
         "bend": "曲げ方",
         "water": {
@@ -14376,7 +14460,53 @@
           "narrower": "狭める",
           "brace-10": "10フィート縮める",
           "brace-5": "5フィート縮める",
-          "pour": "地面に流す"
+          "pour": "地面に流す",
+          "resistTo": "耐性（{{kind}}）",
+          "radius": "半径{{feet}}フィート",
+          "mental": "心に知らせる",
+          "audible": "音で知らせる",
+          "enrich": "土地を豊かにする（8時間）",
+          "ask": "尋ねる",
+          "plants-ask": "草木に尋ねる",
+          "plants-part": "草木を退かせる",
+          "plants-tangle": "草木を茂らせる",
+          "terrain-hard": "歩きにくい地形にする",
+          "terrain-easy": "歩きやすい地形にする",
+          "terrain-looks": "見た目を変える",
+          "sanctum-whole": "すべて閉ざす",
+          "sanctum-open": "見聞きはできる",
+          "hallow-courage": "勇気",
+          "hallow-darkness": "暗闇",
+          "hallow-daylight": "陽光",
+          "hallow-rest": "安らかな眠り",
+          "hallow-interference": "次元の妨げ",
+          "hallow-fear": "恐怖",
+          "hallow-guard": "ダメージへの耐性",
+          "hallow-silence": "静寂",
+          "hallow-tongues": "言葉が通じる",
+          "hallow-bane": "ダメージへの弱さ",
+          "antipathy": "遠ざける",
+          "sympathy": "引き寄せる",
+          "sky-falls-up": "降水を強める",
+          "sky-falls-down": "降水を弱める",
+          "sky-heat-up": "寒くする",
+          "sky-heat-down": "暑くする",
+          "sky-wind-up": "風を強める",
+          "sky-wind-down": "風を弱める",
+          "creation-else": "ほかの物",
+          "earth-trench": "溝を掘る",
+          "earth-wall": "土の壁を立てる",
+          "earth-level": "平らにする",
+          "earth-else": "ほかの形にする",
+          "wish-health": "全員を治す",
+          "wish-object": "品物を作る",
+          "wish-immunity": "呪文や効果への免疫",
+          "wish-redo": "ダイスを振り直させる",
+          "wish-learning": "特技を取り替える",
+          "wish-else": "そのほかの願い",
+          "booming-voice": "声を響かせる",
+          "small-wonder": "ささやかな奇跡",
+          "said": "言葉で決めた時"
         },
         "uses": "残り{{count}}",
         "byItself": "おまかせ",
@@ -14519,7 +14649,23 @@
           "count": "問い {{count}}/{{most}}",
           "write": "言葉で尋ねる（GMが答える）",
           "add": "加える",
-          "strike": "「{{question}}」を取り消す"
+          "strike": "「{{question}}」を取り消す",
+          "messageHead": "伝える言葉",
+          "message": "伝える言葉を書く（25語まで。返事はGM）",
+          "messageFirst": "伝える言葉を、先に加えてください",
+          "memoryHead": "記憶をどう変えるか",
+          "memory": "どう覚えさせるかを書く（GMが裁く）",
+          "memoryFirst": "どう覚えさせるかを、先に加えてください",
+          "imageHead": "どう見せるか",
+          "image": "どう見せるか、何をするかを書く（GMが裁く）",
+          "imageFirst": "どう見せるかを、先に加えてください",
+          "placeHead": "行き先",
+          "place": "行き先の円を書く（GMが裁く）",
+          "placeFirst": "行き先を、先に加えてください",
+          "wishHead": "願うこと",
+          "wish": "願いを書く（GMが裁く）",
+          "wishFirst": "願いを、先に加えてください",
+          "when": "いつ効くかを言葉で決める（来たら本人が告げる）"
         },
         "doAsChosen": "使う",
         "aside": {
@@ -14708,7 +14854,9 @@
         "pieces": "{{count}}個",
         "slotKept": "{{level}}レベルで込めた物",
         "slotOfRod": "{{level}}レベル（ロッドの力）",
-        "keptBy": "{{who}}の{{what}}"
+        "keptBy": "{{who}}の{{what}}",
+        "slotOfPact": "契約の枠 {{level}}レベル",
+        "pactLeft": "契約の枠はあと{{count}}回"
       },
       "ask": {
         "comesBack": "{{what}}：{{target}}が戻ってきます。どこに出すか選べます",
@@ -14878,7 +15026,9 @@
         "swears": "{{target}}を{{what}}で狙っています。誓いの敵にできます（1日1回）",
         "fates": "{{what}}：札の効き目を選べます",
         "draws": "もう1枚引く",
-        "bonds": "{{what}}：どの武器にするか選べます"
+        "bonds": "{{what}}：どの武器にするか選べます",
+        "harms": "{{what}}：どの種別のダメージにするか選べます",
+        "makes": "{{what}}：何を作るか、直すか選べます"
       },
       "notItsTurn": "戦闘中は、そのコマの手番に動かせます",
       "tooFar": "この手番の残りでは、そこまで歩けません",

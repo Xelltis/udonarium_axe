@@ -38,6 +38,13 @@ const picturesIn = (folder: string): string[] =>
 const blow = (name: string, more: Partial<HandUse> = {}): string =>
   pictureOfUse({ key: '', as: 'action', sort: 'blow', name, asks: 'foe', most: 1, times: 1, isReady: true, ...more });
 
+/** How many magic things one has on and holds at once, for all there are to be looked at in few turns. */
+const AT_ONCE = 12;
+
+function inSome<T>(all: readonly T[], many: number): T[][] {
+  return Array.from({ length: Math.ceil(all.length / many) }, (_, at) => all.slice(at * many, (at + 1) * many));
+}
+
 describe('the pictures of what a turn offers', () => {
   it('are there for every weapon and deed told of, and for nothing else', () => {
     expect(picturesIn('weapons')).toEqual([...PICTURED.weapons].sort());
@@ -85,26 +92,40 @@ describe('the pictures of what a turn offers', () => {
   it.each(EDITIONS)(
     'are there for all that is done with anything magic one has on or holds, by the %s rules',
     (edition) => {
-      const isThere = (use: HandUse): boolean =>
-        pictureOfUse(use) !== deedPicture('items') && existsSync(join(process.cwd(), 'src', pictureOfUse(use)));
+      const known = new Map<string, boolean>([[deedPicture('items'), false]]);
+      const isThere = (use: HandUse): boolean => {
+        const picture = pictureOfUse(use);
+        const isIn = known.get(picture) ?? existsSync(join(process.cwd(), 'src', picture));
+        known.set(picture, isIn);
+        return isIn;
+      };
       const missing = new Set<string>();
       const seen = new Set<string>();
+      const { spells } = rulesShelf(edition);
       for (const role of ['fighter', 'wizard', 'druid'] as const) {
-        const { spells } = rulesShelf(edition);
-        const made = (clothes = {}) => adventurerOf(role, 11, edition, { spells, clothes });
-        const blows = ownBlowsOf(made()).slice(0, 1);
-        for (const id of RARITIES.flatMap((rarity) => gearOf(rarity, edition, [made()]))) {
-          if (seen.has(id.split('/')[0]) || (isMagicArm(id) && !blows.some((blow) => id.endsWith(`/${blow}`))))
-            continue;
+        const wearing = (clothes: ReturnType<typeof clothesAmong>) =>
+          adventurerOf(role, 11, edition, { spells, clothes });
+        const plain = wearing({});
+        const blows = ownBlowsOf(plain).slice(0, 1);
+        const all = RARITIES.flatMap((rarity) => gearOf(rarity, edition, [plain])).filter(
+          (id) => !seen.has(id.split('/')[0]) && (!isMagicArm(id) || blows.some((blow) => id.endsWith(`/${blow}`)))
+        );
+        const usesWith = (ids: readonly string[]): readonly HandUse[] => {
+          const clothes = clothesAmong(ids);
+          const bare = Object.keys(clothes).length > 0 ? wearing(clothes) : plain;
           const battle = battleOf(
             [
-              ['me', withGear(made(clothesAmong([id])), [id], edition), 1, 1],
+              ['me', withGear(bare, [...ids], edition), 1, 1],
               ['foe1', dummy(), 2, 1],
             ],
             { edition }
           );
-          const uses = handUsesOf(battle, fighterIn(battle, 'me'));
-          if (uses.some(({ name }) => name.startsWith(id.split('/')[0]))) seen.add(id.split('/')[0]);
+          return handUsesOf(battle, fighterIn(battle, 'me'));
+        };
+        for (const ids of inSome(all, AT_ONCE)) {
+          const uses = usesWith(ids);
+          for (const id of ids)
+            if (uses.some(({ name }) => name.startsWith(id.split('/')[0]))) seen.add(id.split('/')[0]);
           for (const use of uses) if (!isThere(use)) missing.add(use.name);
         }
       }

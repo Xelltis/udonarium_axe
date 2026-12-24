@@ -21,6 +21,7 @@ import {
   takesAside,
   toldOfTile,
 } from '@axe/features/dungeon-run/turn-hand-band/hand-tiles';
+import { followerOf } from '@axe/testing/rules5e-adventurers';
 import {
   battleOf,
   casterOf,
@@ -217,6 +218,28 @@ describe('what a turn offers, as it is drawn', () => {
     mover.spent = freshTurn();
     expect(wordTile()).toMatchObject({ count: null, isReady: true });
     expect(wordTile().use?.key).toBe('bonus/spell/healing-word/1');
+  });
+
+  it('tells the slots of a pact from the others of one who follows another calling besides, and whose spell each is', () => {
+    const both = followerOf('5.2.1', 'warlock', 6, { 4: 'cleric' });
+    battle = battleOf([
+      ['me', both, 5, 5],
+      ['foe1', dummy(), 6, 5],
+    ]);
+    mover = fighterIn(battle, 'me');
+    const { spells } = spread();
+    expect(spells.map(({ name, left }) => [name, left])).toEqual([
+      ['初級', '何度でも'],
+      ['1レベル', 'あと4回'],
+      ['2レベル', 'あと2回 契約の枠はあと2回'],
+    ]);
+    const all = spells.flatMap(({ tiles }) => tiles);
+    const cure = all.find(({ use }) => use?.name === 'cure-wounds')!;
+    expect(cure.ways.map((way) => slotName(way, say))).toEqual(['1レベル', '2レベル', '契約の枠 2レベル']);
+    const names = all.map(({ use }) => use!.name);
+    const twice = all.filter(({ use }) => names.filter((name) => name === use!.name).length > 1);
+    expect(twice.every(({ note }) => ['契約術師', '僧侶'].includes(note))).toBe(true);
+    expect(all.filter((one) => !twice.includes(one)).every(({ note }) => !/契約術師|僧侶/.test(note))).toBe(true);
   });
 
   it('draws apart the spells cast immediately after a hit, on what it struck, and only after one', () => {

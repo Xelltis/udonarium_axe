@@ -172,12 +172,13 @@ function takenBy({ hurried }: HandUse, isBonus: boolean): string {
  * a thing go into it, with the level a spell is cast at by that; or how many of what is thrown go at once.
  */
 export function slotName(use: HandUse, say: SayOfHand): string {
-  const { sort, slot, ritual, charges, castWith, rod, keptAt } = use;
+  const { sort, slot, ritual, charges, castWith, rod, keptAt, pact } = use;
   if (ritual) return say('ritual');
   if (charges && sort === 'item') return say('pieces', charges);
   if (charges) return say(castWith && charges.level > 0 ? 'chargesAt' : 'charges', charges);
   if (keptAt) return say('slotKept', { level: keptAt });
   if (rod && slot) return say('slotOfRod', { level: slot });
+  if (pact && slot) return say('slotOfPact', { level: slot });
   return slot ? say('slot', { level: slot }) : say('noSlot');
 }
 
@@ -272,29 +273,34 @@ function pieceNameOf({ board }: HandTurn, mark: string): string {
 /**
  * The spells among some uses, each with every way it may be cast, and those a magic item casts apart for each of those.
  * One is taken up the cheapest way it can be cast now: without a slot, at the lowest level there is a slot left for, or
- * with the fewest charges.
+ * with the fewest charges. One that somebody has by several of its callings is there for each of those, under its name.
  */
 function spellTilesOf(turn: HandTurn, uses: readonly HandUse[], say: SayOfHand): SpellTile[] {
   const ways = new Map<string, HandUse[]>();
   for (const use of uses) {
     if (use.sort !== 'spell') continue;
     const isQuick = readBentKey(use.key).ids.includes('quickened');
-    const by = use.castWith ?? use.from ?? '';
+    const by = use.castWith ?? use.from ?? use.calling ?? '';
     const key = `${isQuick ? 'action' : use.as}/${by}/${use.name}/${use.again ?? ''}`;
     ways.set(key, [...(ways.get(key) ?? []), use]);
   }
-  return [...ways.values()].map((each): SpellTile => {
+  const all = [...ways.values()];
+  const isOfSeveral = ({ name, calling }: HandUse): boolean =>
+    calling !== undefined && all.some(([one]) => one.name === name && (one.calling ?? calling) !== calling);
+  return all.map((each): SpellTile => {
     const sorted = [...each].sort(byCost);
     const use = sorted.find(({ isReady }) => isReady) ?? sorted[0];
     const tile = tileOf(turn, use, say);
     const level = turn.board.shelf.spellOf(use.name)?.level ?? 0;
-    return { ...tile, count: use.slot || use.from ? null : tile.count, ways: sorted, level };
+    const note = tile.note || (use.calling && isOfSeveral(use) ? turn.board.words.role(use.calling) : '');
+    return { ...tile, note, count: use.slot || use.from ? null : tile.count, ways: sorted, level };
   });
 }
 
 /** The ways of casting a spell by the level of slot they take, and by how many charges after that. */
 function byCost(one: HandUse, other: HandUse): number {
-  return (one.slot ?? 0) - (other.slot ?? 0) || (one.charges?.count ?? 0) - (other.charges?.count ?? 0);
+  const ofPact = Number(one.pact === true) - Number(other.pact === true);
+  return (one.slot ?? 0) - (other.slot ?? 0) || ofPact || (one.charges?.count ?? 0) - (other.charges?.count ?? 0);
 }
 
 /**
@@ -358,12 +364,22 @@ function shelvesOf(turn: HandTurn, say: SayOfHand): SpellShelf[] {
     say
   );
   const own = levelled(tiles.filter(({ use }) => use?.from === undefined)).map(([level, among]): SpellShelf => {
-    const slot = turn.uses.find((use) => use.sort === 'spell' && use.slot === level && level > 0);
+    const isOfLevel = (use: HandUse): boolean => use.sort === 'spell' && use.slot === level && level > 0;
+    const slot = turn.uses.find((use) => isOfLevel(use) && !use.pact);
+    const ofPact = turn.uses.find((use) => isOfLevel(use) && use.pact);
     return {
       key: `${level}`,
       level,
       name: level > 0 ? say('slot', { level }) : say('cantrips'),
-      left: level < 1 ? say('always') : slot ? say('slotsLeft', { count: slot.left ?? 0 }) : '',
+      left:
+        level < 1
+          ? say('always')
+          : [
+              slot ? say('slotsLeft', { count: slot.left ?? 0 }) : '',
+              ofPact ? say('pactLeft', { count: ofPact.left ?? 0 }) : '',
+            ]
+              .filter((one) => one)
+              .join(' '),
       tiles: among,
     };
   });
