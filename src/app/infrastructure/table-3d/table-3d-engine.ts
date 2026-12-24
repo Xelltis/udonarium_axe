@@ -12,6 +12,7 @@ import type { SkyDome } from '@axe/domain/tabletop/world/sky-dome';
 import { type SkyLight, skyLightAt } from '@axe/domain/tabletop/world/sky-light';
 import type { TableWorldSpellWall } from '@axe/domain/tabletop/world/spell-walls';
 import type { TableWorld, TableWorldBoard } from '@axe/domain/tabletop/world/table-world';
+import { lightUnder, skyUnder, type WeatherOverhead } from '@axe/domain/tabletop/world/weather/under-weather';
 import { BackdropRing } from '@axe/infrastructure/table-3d/backdrop-ring';
 import { BoardLayers } from '@axe/infrastructure/table-3d/board-layers';
 import { BoardSkirt, type SkirtedBoard } from '@axe/infrastructure/table-3d/board-skirt';
@@ -269,6 +270,10 @@ class ThreeTableEngine implements Table3dEngine {
   private readonly skyDome = new SkyLayer();
   private readonly backdrops = new BackdropRing((url) => this.sharedPicture(url, true));
   private laidBackdrops: TableWorld['backdrops'] = [];
+  /** The light and the sky as they are without the weather, and the weather they are drawn under. */
+  private clearLight: SkyLight = skyLightAt(0.5);
+  private clearSky: SkyDome | null = null;
+  private laidWeather: WeatherOverhead | null = null;
   private laidSky: SkyDome | null = null;
   private laidModels: TableWorld['models'] = [];
   private laidSkyKey = 'null';
@@ -322,7 +327,7 @@ class ThreeTableEngine implements Table3dEngine {
     this.scene.add(this.backdrops.group);
     this.lights.addTo(this.scene);
     this.setQuality(TABLE_3D_QUALITY.standard);
-    this.setSkyLight(skyLightAt(0.5));
+    this.setSkyLight(this.clearLight);
   }
 
   setQuality(plan: Table3dQualityPlan): void {
@@ -351,7 +356,8 @@ class ThreeTableEngine implements Table3dEngine {
   }
 
   setSkyLight(light: SkyLight): void {
-    if (this.lights.setSkyLight(light)) this.changed = true;
+    this.clearLight = light;
+    if (this.lights.setSkyLight(lightUnder(this.laidWeather, light))) this.changed = true;
   }
 
   onNeedsFrame(listener: () => void): void {
@@ -609,7 +615,9 @@ class ThreeTableEngine implements Table3dEngine {
     return slowly ? Math.min(pictureDue, timeMs + SLOW_MOTION_FRAME_MS) : pictureDue;
   }
 
-  setSky(sky: SkyDome | null): void {
+  setSky(clear: SkyDome | null): void {
+    this.clearSky = clear;
+    const sky = skyUnder(this.laidWeather, clear);
     const laid = JSON.stringify([sky, this.board ? this.boardBox : null]);
     if (laid === this.laidSkyKey) return;
     this.laidSkyKey = laid;
@@ -676,6 +684,9 @@ class ThreeTableEngine implements Table3dEngine {
 
   setWeather(weather: Table3dWeather | null): void {
     this.weather.set(weather);
+    this.laidWeather = weather;
+    this.setSkyLight(this.clearLight);
+    this.setSky(this.clearSky);
     if (!weather) this.lights.calm();
     this.takeChanges();
   }
@@ -876,7 +887,7 @@ class ThreeTableEngine implements Table3dEngine {
     this.lights.standSunOver(this.boardBox);
     this.board.renderOrder = BOARD_ORDER;
     this.scene.add(this.board);
-    if (this.laidSky) this.setSky(this.laidSky);
+    if (this.clearSky) this.setSky(this.clearSky);
   }
 
   /**

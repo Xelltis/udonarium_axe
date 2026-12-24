@@ -46,12 +46,15 @@ function skyScale(nodes: WeatherNodes): Num {
   return max(nodes.boardSize.x, nodes.boardSize.y).div(LAID_OUT_FOR_PX);
 }
 
-/** The middle of the board, and the way across the view over it. */
-function overBoard(nodes: WeatherNodes): { middle: Vec3; across: Vec3 } {
-  return {
-    middle: vec3(nodes.boardMin.x.add(nodes.boardSize.x.mul(0.5)), 0, nodes.boardMin.y.add(nodes.boardSize.y.mul(0.5))),
-    across: cross(nodes.far, vec3(0, 1, 0)),
-  };
+/**
+ * The point of the board's far edge the camera looks towards, and the way across the view over it. What
+ * stands in the sky stands past that edge, so that it is behind the walls and the boards on them.
+ */
+function pastBoard(nodes: WeatherNodes): { edge: Vec3; across: Vec3 } {
+  const half = nodes.boardSize.mul(0.5);
+  const reach = abs(nodes.far.x).mul(half.x).add(abs(nodes.far.z).mul(half.y));
+  const middle = vec3(nodes.boardMin.x.add(half.x), 0, nodes.boardMin.y.add(half.y));
+  return { edge: middle.add(nodes.far.mul(reach)), across: cross(nodes.far, vec3(0, 1, 0)) };
 }
 
 /** How much the light of the sky shows, for how thick the weather is laid. */
@@ -132,7 +135,7 @@ const CURTAINS = 3;
 /** Draws the curtains of an aurora waving over the far side of the board. */
 export const curtains: WeatherBuilder<WeatherCurtains> = (part, nodes) => {
   const { seconds } = nodes;
-  const { middle, across } = overBoard(nodes);
+  const { edge, across } = pastBoard(nodes);
   const scale = skyScale(nodes);
   const [foot, body, top] = part.colours.map((hex) => nodes.colour(hex));
   return Array.from({ length: CURTAINS }, (_, nth) => {
@@ -145,9 +148,9 @@ export const curtains: WeatherBuilder<WeatherCurtains> = (part, nodes) => {
     )
       .mul(90)
       .add(sin(x.mul(17).sub(seconds.mul(0.31))).mul(34));
-    const at = middle
+    const at = edge
       .add(across.mul(x.mul(2300)).mul(scale))
-      .add(nodes.far.mul(wave.add(330 + nth * 150)).mul(scale))
+      .add(nodes.far.mul(wave.add(190 + nth * 150)).mul(scale))
       .add(
         vec3(
           0,
@@ -188,12 +191,12 @@ const RAINBOW: readonly { readonly hex: string; readonly at: number; readonly br
 
 /** Draws a rainbow standing over the far side of the board. */
 export const rainbow: WeatherBuilder<WeatherRainbow> = (part, nodes) => {
-  const { middle, across } = overBoard(nodes);
+  const { edge, across } = pastBoard(nodes);
   const scale = skyScale(nodes);
   const round = positionGeometry.x.add(0.5).mul(Math.PI);
   const out = positionGeometry.y.mul(150).add(760).mul(scale);
-  const at = middle
-    .add(nodes.far.mul(scale.mul(620)))
+  const at = edge
+    .add(nodes.far.mul(scale.mul(150)))
     .add(across.mul(cos(round).mul(out).mul(1.25)))
     .add(vec3(0, sin(round).mul(out).sub(60), 0));
   const { x, y } = uv();
@@ -217,7 +220,7 @@ const METEOR_SHARE = 1.9;
 /** Draws stars falling across the sky over the far side, each with a long tail and another way each time. */
 export const meteors: WeatherBuilder<WeatherMeteors> = (part, nodes) => {
   const { seedNode: seed, seconds } = nodes;
-  const { middle, across } = overBoard(nodes);
+  const { edge, across } = pastBoard(nodes);
   const scale = skyScale(nodes);
   const turns = seconds.div(METEOR_TURN).add(seed.w.mul(11));
   const nth = floor(turns);
@@ -230,9 +233,9 @@ export const meteors: WeatherBuilder<WeatherMeteors> = (part, nodes) => {
       .add(vec3(0, -0.52, 0))
       .add(nodes.far.mul(0.12))
   );
-  const start = middle
+  const start = edge
     .add(across.mul(chance(seed.x).sub(0.5).mul(2300).add(500)).mul(scale))
-    .add(nodes.far.mul(deep.mul(700).sub(60)).mul(scale))
+    .add(nodes.far.mul(deep.mul(600).add(80)).mul(scale))
     .add(vec3(0, deep.mul(300).add(640).mul(scale), 0));
   const head = start.add(along.mul(through.mul(1150).mul(scale)));
   const side = normalize(cross(along, normalize(cameraPosition.sub(head))));

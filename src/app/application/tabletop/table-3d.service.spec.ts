@@ -1818,24 +1818,6 @@ describe('Table3dService', () => {
     expect(engine.weathers.at(-1)).toBeNull();
   });
 
-  it('dims the light and clouds the sky over a table with a storm on it, and clears both with the storm', () => {
-    const scene = service();
-    const table = TestBed.inject(TabletopService).currentTable;
-    table.skyKind = 'clock';
-    TestBed.inject(ObjectChangeService).notifyChanged(table.identifier);
-    const [light, sky] = [scene.skyLight(), scene.sky()!];
-
-    table.weatherKind = 'storm';
-    TestBed.inject(ObjectChangeService).notifyChanged(table.identifier);
-    expect(scene.skyLight().skyStrength).toBeLessThan(light.skyStrength * 0.6);
-    expect(scene.sky()!.hidden).toBe(1);
-
-    table.weatherKind = '';
-    TestBed.inject(ObjectChangeService).notifyChanged(table.identifier);
-    expect(scene.skyLight()).toEqual(light);
-    expect(scene.sky()).toEqual(sky);
-  });
-
   it('draws at the quality the seat chose, and again at another once it chooses that', async () => {
     const scene = service();
     scene.attach(document.createElement('canvas'));

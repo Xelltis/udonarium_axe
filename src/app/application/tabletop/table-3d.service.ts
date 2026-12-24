@@ -86,8 +86,7 @@ import {
   type TableWorldWall,
 } from '@axe/domain/tabletop/world/table-world';
 import { type WallJoinCell, wallJoinsOf } from '@axe/domain/tabletop/world/wall-joins';
-import { weatheredLight, weatheredSky, type WeatherTint } from '@axe/domain/tabletop/world/weather/weather-air';
-import { weatherLookOf } from '@axe/domain/tabletop/world/weather/weather-looks';
+import type { WeatherTint } from '@axe/domain/tabletop/world/weather/weather-air';
 import { readyAhead } from '@axe/infrastructure/table-3d/ready-ahead';
 import type {
   Table3dBackend,
@@ -186,23 +185,12 @@ export class Table3dService {
 
   /**
    * The light of the sky over the table at the story's hour, as the room's clock tells it, in the
-   * colours of the sky drawn over it where one is, as the weather lets it through.
+   * colours of the sky drawn over it where one is. The weather dims it where the scene is drawn.
    */
-  readonly skyLight = computed(() => {
-    const light = skyLightAt(this.dayFraction(), this.underClockSky());
-    const weather = this.ambience.weather();
-    const air = weather && weatherLookOf(weather.kind)?.air;
-    return air ? weatheredLight(light, air, weather.density, tintOf(weather)) : light;
-  });
+  readonly skyLight = computed(() => skyLightAt(this.dayFraction(), this.underClockSky()));
 
-  /** The sky drawn past the board of the table in view, as it is at the story's hour, or none where the table shows its background picture; the weather clouds it over. */
-  readonly sky = computed(() => {
-    if (!this.underClockSky()) return null;
-    const sky = skyDomeAt(this.dayFraction());
-    const weather = this.ambience.weather();
-    const air = weather && weatherLookOf(weather.kind)?.air;
-    return air ? weatheredSky(sky, air, weather.density, tintOf(weather)) : sky;
-  });
+  /** The sky drawn past the board of the table in view, as it is at the story's hour, or none where the table shows its background picture. */
+  readonly sky = computed(() => (this.underClockSky() ? skyDomeAt(this.dayFraction()) : null));
 
   /**
    * Whether the table in view has the clock's sky drawn over it, which tells only as that changes, not

@@ -14,6 +14,8 @@ const FORKS = 0.24;
 const STRAYS_PX = 95;
 const FALLS_PX = 50;
 const LAID_OUT_FOR_PX = 1600;
+/** How far past the far edge of the board it stands, in table pixels, behind the walls there. */
+const PAST_BOARD_PX = 150;
 /** How narrow a stroke has to be not to fork again. */
 const FORKS_ABOVE_PX = 9;
 
@@ -74,9 +76,10 @@ export class LightningBolt {
     const random = seededRandom(nth * 7919 + 3);
     const scale = Math.max(board.width, board.height) / LAID_OUT_FOR_PX;
     const across = new Vector3().crossVectors(far, UP);
+    const reach = (Math.abs(far.x) * board.width + Math.abs(far.z) * board.height) / 2;
     const top = new Vector3(board.x + board.width / 2, 1000 * scale, board.y + board.height / 2)
       .addScaledVector(across, (random() - 0.5) * 1100 * scale)
-      .addScaledVector(far, 640 * scale);
+      .addScaledVector(far, reach + PAST_BOARD_PX * scale);
     this.stretches = 0;
     const run = (from: Vector3, steps: number, widthPx: number, strays: number, falls: number) => {
       let at = from.clone();
