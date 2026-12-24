@@ -99,12 +99,12 @@ function featOfPeople(made: ChoicesMade, { isVersatile }: People, { feat }: Past
 /** What somebody of a level has about it by its birth: what its people gives it told from the rest. */
 export function traitsOfBirth(
   { people, past }: Pick<Birth, 'people' | 'past'>,
-  { level, mod, picks }: Pick<Numbers, 'level' | 'mod' | 'picks'>
+  { level, mod, picks, skill }: Pick<Numbers, 'level' | 'mod' | 'picks' | 'skill'>
 ): CreatureTrait[] {
   const traitsOf = (features: readonly Feature[], more: Pick<CreatureTrait, 'of'>): CreatureTrait[] =>
     features
       .filter(({ from }) => level >= from)
-      .map(({ trait, scale, chosen }) => ({ ...trait, ...scale?.(level, mod), ...chosen?.(picks), ...more }));
+      .map(({ trait, scale, chosen }) => ({ ...trait, ...scale?.(level, mod, skill), ...chosen?.(picks), ...more }));
   return [...traitsOf(people.features, { of: 'people' }), ...traitsOf(past.features ?? [], {})];
 }
 

@@ -18,11 +18,11 @@ import { armourTrainingOf } from '@axe/domain/rules5e/armour-laid-out';
 import type { Art, ArtAsked } from '@axe/domain/rules5e/arts';
 import { familiarBent, FIND_FAMILIAR, PACT_FORMS } from '@axe/domain/rules5e/familiar-forms';
 import { castOfFeature } from '@axe/domain/rules5e/feature-spells';
+import { HIT_DICE } from '@axe/domain/rules5e/hit-dice';
 import { armsChoices, kitOf, trainedOf } from '@axe/domain/rules5e/kits';
 import { PACT_BLADE, withPactOf } from '@axe/domain/rules5e/pact-arms';
 import { pactDeeds } from '@axe/domain/rules5e/pact-deeds';
 import { type Practised, skillsOf } from '@axe/domain/rules5e/proficiencies';
-import { HIT_DICE } from '@axe/domain/rules5e/resting';
 import { FEATS } from '@axe/domain/rules5e/roles/feats';
 import { EXTRA_ATTACK_TEXT } from '@axe/domain/rules5e/roles/shared-features';
 import { castingOf } from '@axe/domain/rules5e/roles/spells-action';
@@ -252,7 +252,7 @@ const NEWER: readonly Invocation[] = [
     from: 5,
     needs: BLADE,
     text: 'Once a turn, as it hits a creature with its pact weapon, it can spend a slot to deal 1d8 force damage more, 1d8 more for each level of the slot, and knock the creature prone if it is huge or smaller.',
-    casts: { spell: ELDRITCH_SMITE, slot: 1 },
+    casts: { spell: ELDRITCH_SMITE, slot: 1, ofPact: true },
   },
   {
     name: SPEAR,
@@ -653,6 +653,9 @@ function beguiling({ practised }: Numbers): Practised {
   return { deception: 1, persuasion: 1, ...practised };
 }
 
+/** What a warlock is armed with, for its other callings to make something of before the weapon of its pact is among that. */
+const asIs = <T>(armed: T): T => armed;
+
 function warlock(numbers: Numbers): Made {
   const { level, edition, mod, skill, arts, made, walk } = numbers;
   const newer = edition === '5.2.1';
@@ -712,7 +715,7 @@ function warlock(numbers: Numbers): Made {
     perDay: 1,
     ...(newer ? { restoredBySlot: pact } : {}),
   });
-  const feeds = castOfFeature(LIFE, LIFEDRINKER, { pool: HIT_DICE, perDay: level, ability: 'con' });
+  const feeds = castOfFeature(LIFE, LIFEDRINKER, { pool: HIT_DICE, perDay: numbers.whole ?? level, ability: 'con' });
   const times = options.includes('Devouring Blade') ? 3 : options.includes(THIRSTING) ? 2 : 1;
   const many: CreatureAction = {
     kind: 'multi',
@@ -726,7 +729,7 @@ function warlock(numbers: Numbers): Made {
     hit: { damage: [{ dice: `${Math.max(1, mod[CHA])}`, type: 'necrotic', creature: true }] },
     onlyIf: { with: [PACT_BLADE] },
   };
-  const { arms, actions, bonus } = withPactOf({
+  const { arms, actions, bonus } = (numbers.isMixed ? asIs : withPactOf)({
     arms: armed.arms,
     actions: [
       ...(bladed && times > 1 ? [many] : []),

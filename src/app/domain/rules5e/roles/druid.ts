@@ -1,5 +1,4 @@
 import {
-  byProficiency,
   CHA,
   CON,
   DEX,
@@ -383,7 +382,7 @@ export const DRUID: RoleSheet = {
         'A beast or plant that attacks it must make a wisdom saving throw against its spells first. One that fails chooses another target or misses, and one that succeeds is immune to this for 24 hours.',
         'shunned',
         14,
-        { only: ['beast', 'plant'], scale: (level, mod) => ({ dc: 8 + byProficiency(level) + mod[WIS] }) }
+        { only: ['beast', 'plant'], scale: (_, mod, skill) => ({ dc: 8 + skill + mod[WIS] }) }
       ),
       has('Timeless Body', 'It ages a year for every ten that pass.', undefined, 18),
       has(

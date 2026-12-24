@@ -12,7 +12,7 @@ import { ROGUE } from '@axe/domain/rules5e/roles/rogue';
 import { SORCERER } from '@axe/domain/rules5e/roles/sorcerer';
 import { WARLOCK } from '@axe/domain/rules5e/roles/warlock';
 import { WIZARD } from '@axe/domain/rules5e/roles/wizard';
-import type { CreatureTrait, RulesEdition } from '@axe/domain/rules5e/rules-data';
+import { type CreatureTrait, proficiencyOf, type RulesEdition } from '@axe/domain/rules5e/rules-data';
 
 /** Those who go down into a dungeon when nobody brings a character of their own: the four of a first party, then the rest by name. */
 export const ADVENTURER_ROLES = [
@@ -49,7 +49,8 @@ export const ROLE_SHEETS: Readonly<Record<AdventurerRole, RoleSheet>> = {
 
 /**
  * What an adventurer of a level, with its ability modifiers, has about it for its people, its past and its calling, with
- * something on against blows or nothing (`isClad`).
+ * something on against blows or nothing (`isClad`). The level is that it has in the calling, and the proficiency bonus
+ * that of all its levels.
  */
 export function featuresOf(
   role: AdventurerRole,
@@ -57,14 +58,14 @@ export function featuresOf(
   edition: RulesEdition,
   mod: readonly number[],
   picks: ClassPicks = {},
-  isClad = false
+  { isClad = false, skill = proficiencyOf(level) }: { readonly isClad?: boolean; readonly skill?: number } = {}
 ): CreatureTrait[] {
   const features = ROLE_SHEETS[role].features[edition]
     .filter(({ from, to }) => level >= from && level <= (to ?? Infinity))
     .filter(({ picked }) => !picked || picks[picked[0]] === picked[1])
     .map(({ trait, scale, chosen, unclad }) =>
       scale || chosen || unclad
-        ? { ...trait, ...scale?.(level, mod), ...chosen?.(picks), ...(isClad ? {} : unclad) }
+        ? { ...trait, ...scale?.(level, mod, skill), ...chosen?.(picks), ...(isClad ? {} : unclad) }
         : trait
     );
   if (role !== 'rogue') return features;

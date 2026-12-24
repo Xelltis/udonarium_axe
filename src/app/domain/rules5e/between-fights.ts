@@ -87,8 +87,8 @@ function closeMeanwhile(battle: Battle, fighter: Fighter, rounds: number, draw: 
 function restedOut(fighter: Fighter, draw: Draw): Beat[] {
   const { hp, id: who } = fighter;
   const thrown = restShort(fighter, draw);
-  if (!thrown || fighter.hp <= hp) return [];
-  return [{ is: 'heal', who, name: KNOCKED_OUT, amount: fighter.hp - hp, hp: fighter.hp, thrown: [thrown] }];
+  if (thrown.length < 1 || fighter.hp <= hp) return [];
+  return [{ is: 'heal', who, name: KNOCKED_OUT, amount: fighter.hp - hp, hp: fighter.hp, thrown }];
 }
 
 /**

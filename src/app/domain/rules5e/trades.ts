@@ -4,15 +4,21 @@ import type { CreatureType } from '@axe/domain/rules5e/creature-types';
 import { kindsOfCreature } from '@axe/domain/rules5e/kin';
 import { ROUNDS_A_MINUTE } from '@axe/domain/rules5e/rounds';
 import type { SlotTrade, SmallAction } from '@axe/domain/rules5e/rules-data';
+import { PACT_SLOTS, slotKeyOf } from '@axe/domain/rules5e/slot-keys';
 import { giveUsesBack, mostUsesOf, usesLeftOf } from '@axe/domain/rules5e/stores';
 
 /** The highest level of slot one left to itself gives up for something else. */
 const HIGHEST_GIVEN_UP = 2;
 
 /** One trade there is to be made, with the level of the slot it takes, or that it gives. */
-export interface TradeMade {
+export interface TradeMade extends Partial<SlotHad> {
   readonly by: SlotTrade;
-  readonly slot?: number;
+}
+
+/** A level of slot, and what it is counted under where that is apart from the others (see `slotKeyOf`). */
+interface SlotHad {
+  readonly slot: number;
+  readonly apart?: string;
 }
 
 /**
@@ -28,8 +34,8 @@ export function tradesOpen(fighter: Fighter, action: SmallAction): TradeMade[] {
       const left = usesLeftOf(fighter, gain.pool);
       if (left >= (mostUsesOf(fighter.creature, gain.pool) ?? 0) || (ifNone && left > 0)) return [];
     }
-    if (pay === 'slot') return levelsLeft(fighter).map((slot) => ({ by, slot }));
-    if ('back' in gain) return levelsBack(fighter, gain).map((slot) => ({ by, slot }));
+    if (pay === 'slot') return slotsHad(fighter).map((one) => ({ by, ...one }));
+    if ('back' in gain) return slotsBack(fighter, gain).map((one) => ({ by, ...one }));
     if (pay === 'nothing') return [{ by }];
     if (usesLeftOf(fighter, pay.pool) < pay.uses) return [];
     return ['slot' in gain ? { by, slot: gain.slot } : { by }];
@@ -41,27 +47,38 @@ export function tradesOf(fighter: Fighter, action: SmallAction, as: Use['as']): 
   return tradesOpen(fighter, action).map((trade) => ({ as, action, trade }));
 }
 
-/** The levels of slot that come back to a fighter by what gives it one it has spent back (see `SlotTrade`). */
-function levelsBack({ used }: Fighter, { back, lowered }: { back: number; lowered?: boolean }): number[] {
-  const spent = Object.entries(used).flatMap(([key, count]) =>
-    key.startsWith('slot:') && count > 0 ? [Number(key.slice('slot:'.length))] : []
-  );
-  const levels = spent.flatMap((level) => (level <= back ? [level] : lowered ? [back] : []));
-  return [...new Set(levels)].sort((a, b) => a - b);
+/** The slots that come back to a fighter by what gives it one it has spent back (see `SlotTrade`). */
+function slotsBack({ used }: Fighter, { back, lowered }: { back: number; lowered?: boolean }): SlotHad[] {
+  return [undefined, PACT_SLOTS].flatMap((apart) => {
+    const before = slotKeyOf({ apart }, '');
+    const spent = Object.entries(used).flatMap(([key, count]) =>
+      key.startsWith(before) && count > 0 ? [Number(key.slice(before.length))] : []
+    );
+    const levels = spent.flatMap((level) => (level <= back ? [level] : lowered && level > back ? [back] : []));
+    const sorted = [...new Set(levels)].sort((a, b) => a - b);
+    return sorted.map((slot) => ({ slot, ...(apart === undefined ? {} : { apart }) }));
+  });
 }
 
 /**
  * Has a fighter give up what a trade takes for what it gives. A slot it gains is had besides those it has, where none
  * of that level is spent, till the long rest that gives all of them back.
  */
-export function makeTrade(battle: Battle, fighter: Fighter, { name }: SmallAction, { by, slot }: TradeMade): Beat[] {
+export function makeTrade(
+  battle: Battle,
+  fighter: Fighter,
+  { name }: SmallAction,
+  { by, slot, apart }: TradeMade
+): Beat[] {
   const { pay, gain, oncePerTurn } = by;
   if (oncePerTurn) (fighter.spent.traded ??= []).push(name);
-  if (pay === 'slot') fighter.used[`slot:${slot}`] = (fighter.used[`slot:${slot}`] ?? 0) + 1;
+  const paid = slotKeyOf({ apart }, slot ?? 1);
+  if (pay === 'slot') fighter.used[paid] = (fighter.used[paid] ?? 0) + 1;
   else if (pay !== 'nothing') fighter.used[pay.pool] = (fighter.used[pay.pool] ?? 0) + pay.uses;
   if ('slot' in gain || 'back' in gain) {
     const level = 'slot' in gain ? gain.slot : (slot ?? gain.back);
-    fighter.used[`slot:${level}`] = (fighter.used[`slot:${level}`] ?? 0) - 1;
+    const key = slotKeyOf({ apart }, level);
+    fighter.used[key] = (fighter.used[key] ?? 0) - 1;
     return [{ is: 'regains', who: fighter.id, name, slot: level }];
   }
   if ('senses' in gain) {
@@ -131,8 +148,12 @@ export function worthOfTrade(fighter: Fighter, { by: { pay, gain }, slot = 0 }: 
   return usesLeftOf(fighter, pay.pool) >= pay.uses * 2 ? gain.slot : 0;
 }
 
-/** The levels a fighter has a slot left of, the lowest first. */
-function levelsLeft(fighter: Fighter): number[] {
+/** The levels a fighter has a slot left of, the lowest first, and after those what of a pact is counted apart from them. */
+function slotsHad(fighter: Fighter): SlotHad[] {
   const all = Array.from({ length: highestSlotOf(fighter) }, (_, at) => at + 1);
-  return all.filter((level) => slotsOfLevelLeft(fighter, level) > 0);
+  return [undefined, PACT_SLOTS].flatMap((apart) =>
+    all
+      .filter((level) => slotsOfLevelLeft(fighter, level, apart) > 0)
+      .map((slot) => ({ slot, ...(apart === undefined ? {} : { apart }) }))
+  );
 }

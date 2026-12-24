@@ -302,6 +302,44 @@ const BY_CALLING: Readonly<Record<AdventurerRole, Readonly<Record<RulesEdition, 
   },
 };
 
+/** Anything a calling has those choose or be proficient with who take it up beside another. */
+const TAKEN_UP: Readonly<Partial<Record<AdventurerRole, CallingPractice>>> = {
+  bard: {
+    chosen: [
+      skills(1, undefined, ['persuasion', 'performance']),
+      { id: 'instruments', from: 1, many: 1, of: INSTRUMENTS, first: ['lute'] },
+    ],
+  },
+  ranger: { chosen: [skills(1, OF_RANGER, ['survival', 'nature', 'athletics'])] },
+  rogue: {
+    given: ['thieves-tools'],
+    chosen: [skills(1, OF_ROGUE, ['stealth', 'perception', 'acrobatics'])],
+  },
+};
+const NOTHING_GAINED: CallingPractice = { chosen: [] };
+
+/** What a calling has those be proficient with who take it up beside another: of its first level, that alone. */
+function takenUp(role: AdventurerRole, edition: RulesEdition): CallingPractice {
+  const { given, chosen } = TAKEN_UP[role] ?? NOTHING_GAINED;
+  const { chosen: own, expert } = BY_CALLING[role][edition];
+  const ofRogue =
+    role === 'rogue' && edition === '5.1'
+      ? chosen.map((one) => ({ ...one, of: [...OF_ROGUE, 'performance'] }))
+      : chosen;
+  return {
+    ...(given ? { given } : {}),
+    chosen: [...ofRogue, ...own.filter(({ from }) => from > 1)],
+    ...(expert ? { expert } : {}),
+  };
+}
+
+/** Which of its callings has somebody be proficient with something, and what has it choose that. */
+export interface PracticedBy {
+  readonly role: AdventurerRole;
+  readonly isFirst: boolean;
+  readonly made: ChoicesMade;
+}
+
 /** How many times over somebody adds its proficiency bonus to a check, by the skill or the tool of it. */
 export type Practised = Readonly<Record<string, 1 | 2>>;
 
@@ -344,8 +382,8 @@ export class Practice {
    * the older rules somebody that would come to the same proficiency twice takes any other of its kind instead: as many
    * of those it chooses may be such as there are it has already of what they are chosen from.
    */
-  learn({ id, from, many, of = EVERY_SKILL, first }: PracticeChosen): void {
-    const said = this.made.saidOfAny([...this.sorts]);
+  learn({ id, from, many, of = EVERY_SKILL, first }: PracticeChosen, made: ChoicesMade = this.made): void {
+    const said = made.saidOfAny([...this.sorts]);
     const newOf = (names: readonly string[]) => ({
       of: names.filter((name) => this.by[name] === undefined),
       pool: names.filter((name) => !this.given.has(name)),
@@ -356,7 +394,7 @@ export class Practice {
     const drawn = [...first, ...open.of];
     const spared = [...drawn.filter((name) => !said.has(name)), ...drawn.filter((name) => said.has(name))];
     const asked = { id, from, are: 'skills', among: LEARNT, ...open } as const;
-    this.take(this.made.makeSome(asked, many, spared, (nth) => (nth <= twice ? any : {})));
+    this.take(made.makeSome(asked, many, spared, (nth) => (nth <= twice ? any : {})));
   }
 
   /**
@@ -364,26 +402,31 @@ export class Practice {
    * two let it, so that nothing it chooses is what it has anyway.
    */
   begin(born: readonly BornPractice[]): void {
-    for (const { given = [] } of [this.calling, ...born]) this.give(given);
-    for (const { chosen = [] } of [this.calling, ...born]) for (const { id } of chosen) this.sorts.add(id);
+    const calling = BY_CALLING[this.role][this.edition];
+    for (const { given = [] } of [calling, ...born]) this.give(given);
+    for (const { chosen = [] } of [calling, ...born]) for (const { id } of chosen) this.sorts.add(id);
     for (const { chosen = [] } of born) for (const one of chosen) this.learn(one);
   }
 
-  /** Has it come to all its calling gives it at a level, what it is an expert in out of what it has by then. */
-  reach(level: number): void {
-    const { chosen, expert = [] } = this.calling;
-    for (const one of chosen) if (one.from === level) this.learn(one);
-    for (const one of expert) if (one.from === level) this.master(one);
+  /**
+   * Has it come to all one of its callings gives it at a level in that, what it is an expert in out of what it has by
+   * then.
+   */
+  reach(level: number, { role, isFirst, made }: PracticedBy): void {
+    const {
+      given = [],
+      chosen,
+      expert = [],
+    } = isFirst ? { ...BY_CALLING[role][this.edition], given: [] } : takenUp(role, this.edition);
+    if (level === 1) this.give(given);
+    for (const one of chosen) if (one.from === level) this.learn(one, made);
+    for (const one of expert) if (one.from === level) this.master(one, made);
   }
 
-  private get calling(): CallingPractice {
-    return BY_CALLING[this.role][this.edition];
-  }
-
-  private master({ from, many, of = EVERY_SKILL, first }: ExpertiseChosen): void {
+  private master({ from, many, of = EVERY_SKILL, first }: ExpertiseChosen, made: ChoicesMade): void {
     const open = of.filter((name) => this.by[name] === 1);
     const id = idAtLevel(EXPERTISE, from);
-    for (const name of this.made.makeSome({ id, from, of: open, are: 'skills' }, many, first)) this.by[name] = 2;
+    for (const name of made.makeSome({ id, from, of: open, are: 'skills' }, many, first)) this.by[name] = 2;
   }
 }
 

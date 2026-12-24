@@ -1,4 +1,12 @@
-import type { ArmourName, ArmourWeight, RulesEdition } from '@axe/domain/rules5e/rules-data';
+import {
+  ABILITIES,
+  type Ability,
+  type ArmourName,
+  type ArmourWeight,
+  modifierOf,
+  type RulesEdition,
+  type Unarmoured,
+} from '@axe/domain/rules5e/rules-data';
 
 /** What each suit of armour, and a shield, costs, in copper pieces, and weighs, in pounds: both books have them alike. */
 type Priced = readonly [cost: number, weight: number];
@@ -97,6 +105,14 @@ export function dexIn(armour: ArmourName | undefined, mod: number): number {
 /** The armour class some armour gives one with such a modifier of dexterity, before all else. */
 export function acIn(armour: ArmourName | undefined, mod: number): number {
   return (armour ? ARMOURS[armour].ac : BARE_AC) + dexIn(armour, mod);
+}
+
+/** The armour class one of some scores has without armour, before its shield, by the best way it has of going without. */
+export function bareAcBy(scores: readonly number[], guard: Unarmoured | undefined, hasShield: boolean): number {
+  const add = (ability: Ability): number => modifierOf(scores[ABILITIES.indexOf(ability)]);
+  const ways = guard ? [guard, ...(guard.or ?? [])].filter(({ noShield }) => !(noShield && hasShield)) : [];
+  if (ways.length < 1) return BARE_AC + add('dex');
+  return Math.max(...ways.map(({ base, by }) => base + add('dex') + by.reduce((sum, one) => sum + add(one), 0)));
 }
 
 /** What somebody has on against blows, with no magic in it: a suit of armour, and a shield. */

@@ -3,6 +3,7 @@ import { type Arming, type CarriedWeapon, type Pack, type Quiver, together } fro
 import { armourAsTrained, armourTrainingOf, type Calling } from '@axe/domain/rules5e/armour-laid-out';
 import { type ChoiceSheet, type ClassPicks, UNSETTLED } from '@axe/domain/rules5e/class-choices';
 import { isArmourName } from '@axe/domain/rules5e/gear-armour';
+import { armsLaterOf } from '@axe/domain/rules5e/multiclass';
 import { PAST, PEOPLE, type People } from '@axe/domain/rules5e/origins/origin-kit';
 import { PEOPLES_OLDER } from '@axe/domain/rules5e/origins/peoples-older';
 import type { ArmourName } from '@axe/domain/rules5e/rules-data';
@@ -56,12 +57,19 @@ const TRAINED_WITH_FEW: Partial<Record<Calling, readonly WeaponId[]>> = {
 /** The callings trained with every weapon by both books. */
 const WARRIORS: readonly Calling[] = ['Barbarian', 'Fighter', 'Paladin', 'Ranger'];
 
-/** The weapons one of a calling is trained with, by that and by its people, one trained with martial ones told of. */
+/**
+ * The weapons one of a calling is trained with, by that and by its people, one trained with martial ones told of; by a
+ * calling taken up beside another, no more than that brings to such.
+ */
 export function trainedOf(
   calling: Calling,
-  { edition, trained }: Pick<Numbers, 'edition' | 'trained'>,
+  { edition, trained, isTakenUp }: Pick<Numbers, 'edition' | 'trained' | 'isTakenUp'>,
   isOfWar = false
 ): Arming['trained'] {
+  if (isTakenUp && !isOfWar) {
+    const later = armsLaterOf(calling.toLowerCase() as Lowercase<Calling>, edition);
+    return later === 'all' ? later : [...new Set([...(later ? weaponsWith(edition, later) : []), ...trained])];
+  }
   if (WARRIORS.includes(calling)) return 'all';
   if (edition === '5.1') {
     const few = TRAINED_WITH_FEW[calling] ?? [...weaponsWith(edition, isSimple), ...(TRAINED_OLDER[calling] ?? [])];
@@ -252,7 +260,7 @@ export interface StyleKit {
 }
 
 /** What somebody of a calling goes by to be fitted out (see {@link kitOf}). */
-type FittedOut = Pick<Numbers, 'edition' | 'level' | 'picks' | 'scores' | 'mod' | 'pack' | 'clothes'>;
+type FittedOut = Pick<Numbers, 'edition' | 'level' | 'whole' | 'picks' | 'scores' | 'mod' | 'pack' | 'clothes'>;
 
 /**
  * What somebody carries to fight with: what is told of it, or what its calling and what it chose of it set it out with;

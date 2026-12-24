@@ -1,5 +1,6 @@
 import { type Battle, type Beat, type Fighter, homeOf, isUp } from '@axe/domain/rules5e/battle';
 import { feetBetween } from '@axe/domain/rules5e/battle-ground';
+import { followsAny } from '@axe/domain/rules5e/callings';
 import { goodsLeft, takeGoods } from '@axe/domain/rules5e/gear-held';
 import type { Draw } from '@axe/domain/rules5e/rules-dice';
 import { anoint, mayAnoint } from '@axe/domain/rules5e/sicknesses';
@@ -21,7 +22,7 @@ const TOUCH_FEET = 5;
  * flower of eyebright to make it of by the older book.
  */
 function knowsHow(battle: Battle, { creature }: Fighter): boolean {
-  const isHerbalist = HERBALISTS.includes(creature.id) || creature.tools?.['herbalism-kit'] !== undefined;
+  const isHerbalist = followsAny(creature, HERBALISTS) || creature.tools?.['herbalism-kit'] !== undefined;
   return isHerbalist && (battle.edition !== '5.1' || goodsLeft(battle, EYEBRIGHT) > 0);
 }
 

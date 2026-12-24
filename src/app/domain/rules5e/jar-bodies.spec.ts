@@ -4,6 +4,7 @@ import { type Fighter, freshTurn } from '@axe/domain/rules5e/battle';
 import { doAside } from '@axe/domain/rules5e/casting-aside';
 import { shielded } from '@axe/domain/rules5e/clothing';
 import { ROPED } from '@axe/domain/rules5e/gear-kit';
+import { HIT_DICE } from '@axe/domain/rules5e/hit-dice';
 import {
   DOFF,
   DOFF_SHIELD,
@@ -15,7 +16,7 @@ import {
   soulOf,
 } from '@axe/domain/rules5e/jar-bodies';
 import { curseOf, withGear } from '@axe/domain/rules5e/magic-items';
-import { HIT_DICE, restLong } from '@axe/domain/rules5e/resting';
+import { restLong } from '@axe/domain/rules5e/resting';
 import {
   type ArmourName,
   type Creature,

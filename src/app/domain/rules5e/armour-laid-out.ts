@@ -1,5 +1,6 @@
 import type { Numbers } from '@axe/domain/rules5e/adventurer-kit';
 import { acIn, ARMOUR_ASKS, ARMOURS } from '@axe/domain/rules5e/gear-armour';
+import { trainingLaterOf } from '@axe/domain/rules5e/multiclass';
 import { PEOPLE } from '@axe/domain/rules5e/origins/origin-kit';
 import type { ArmourName, ArmourTraining, ArmourWeight } from '@axe/domain/rules5e/rules-data';
 
@@ -41,13 +42,15 @@ const TRAINED: Readonly<Record<Calling, ArmourTraining>> = {
 /**
  * What a calling trains those of it to wear, one that chose to be `better` trained by the newer rules told of: a cleric of
  * the older rules is so by the domain of life. A druid of those will wear nothing of metal, and one of the newer is
- * trained in light armour alone where it did not choose more.
+ * trained in light armour alone where it did not choose more. One taken up beside another trains in less (see
+ * `trainingLaterOf`).
  */
 export function armourTrainingOf(
   calling: Calling,
-  { edition }: Pick<Numbers, 'edition'>,
+  { edition, isTakenUp }: Pick<Numbers, 'edition' | 'isTakenUp'>,
   isBetter = false
 ): ArmourTraining {
+  if (isTakenUp && !isBetter) return trainingLaterOf(calling.toLowerCase() as Lowercase<Calling>, edition);
   if (calling === 'Cleric') return edition === '5.1' || isBetter ? IN_ALL : IN_MEDIUM;
   if (calling !== 'Druid') return TRAINED[calling];
   if (edition === '5.1') return { ...IN_MEDIUM, noMetal: true };
@@ -92,11 +95,12 @@ function gladlyIn(calling: Calling, { armour }: ArmourTraining, isLight: boolean
  */
 export function armourAsTrained(
   calling: Calling,
-  numbers: Pick<Numbers, 'edition' | 'level' | 'picks' | 'scores' | 'mod'>,
+  numbers: Pick<Numbers, 'edition' | 'level' | 'whole' | 'picks' | 'scores' | 'mod'>,
   training: ArmourTraining,
   isLight = false
 ): ArmourName | undefined {
-  const { edition, level, picks, scores, mod } = numbers;
+  const { edition, picks, scores, mod } = numbers;
+  const level = numbers.whole ?? numbers.level;
   const first = isLight && edition === '5.2.1' ? 'studded-leather' : LAID_OUT[edition]?.[calling];
   const isSturdy = edition === '5.1' && picks[PEOPLE]?.includes('dwarf') === true;
   const mayWear = (one: ArmourName): boolean =>

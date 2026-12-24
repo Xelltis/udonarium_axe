@@ -51,8 +51,8 @@ describe('the hit points of a level', () => {
       [2, 1],
       [3, 4],
     ]);
-    expect(hitPointsOf(6, 3, -2, rolled)).toBe(4 + 1 + 2);
-    expect(hitPointsOf(6, 3, -2, new Map())).toBe(4 + 2 + 2);
+    expect(hitPointsOf([6, 6, 6], -2, rolled)).toBe(4 + 1 + 2);
+    expect(hitPointsOf([6, 6, 6], -2, new Map())).toBe(4 + 2 + 2);
   });
 });
 

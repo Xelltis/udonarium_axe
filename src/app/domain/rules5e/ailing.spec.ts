@@ -122,7 +122,7 @@ describe('mummy rot', () => {
   it('has nothing healed by a short rest, nor hit dice spent on it', () => {
     const at = older();
     at.a.hp = 100;
-    expect(restShort(at.a, rolls())?.faces ?? []).toEqual([]);
+    expect(restShort(at.a, rolls())).toEqual([]);
     expect([at.a.hp, at.a.used]).toEqual([100, {}]);
   });
 
@@ -268,7 +268,7 @@ describe('a curse that spoils the rest of the one it is on', () => {
     at.a.used = { 'slot:1': 1 };
     const { hp } = at.a;
     expect([restShort(at.a, rolls()), restLong(at.a, edition), at.a.hp, at.a.used]).toEqual([
-      null,
+      [],
       false,
       hp,
       { 'slot:1': 1 },

@@ -25,10 +25,7 @@ export function restBySpell(battle: Battle, caster: Fighter, target: Fighter, sp
   const before = target.hp;
   const thrown = restShort(target, draw);
   const beats: Beat[] = [{ is: 'rests', who: target.id, name: spell }];
-  if (!thrown) return beats;
+  if (thrown.length < 1) return beats;
   const amount = target.hp - before;
-  return [
-    ...beats,
-    { is: 'heal', who: target.id, by: caster.id, name: spell, amount, hp: target.hp, thrown: [thrown] },
-  ];
+  return [...beats, { is: 'heal', who: target.id, by: caster.id, name: spell, amount, hp: target.hp, thrown }];
 }

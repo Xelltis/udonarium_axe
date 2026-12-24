@@ -147,7 +147,7 @@ describe('what comes with a level', () => {
     const choices = asked('rogue', 6);
     expect(idsOf(me, choices)).toEqual([]);
     me.grownFrom = 5;
-    expect(idsOf(me, choices)).toEqual(['hp@6', 'expertise@6.1', 'expertise@6.2']);
+    expect(idsOf(me, choices)).toEqual(['calling@6', 'hp@6', 'expertise@6.1', 'expertise@6.2']);
     me.grownFrom = 3;
     expect(idsOf(me, choices)).toEqual(expect.arrayContaining(['hp@4', 'grows@4', 'hp@5', 'hp@6']));
   });
@@ -166,10 +166,10 @@ describe('what comes with a level', () => {
   it('is over with once a die was rolled for it', () => {
     const { me } = alone('rogue', 5);
     me.grownFrom = 4;
-    expect(idsOf(me, asked('rogue', 5))).toEqual(['hp@5']);
+    expect(idsOf(me, asked('rogue', 5))).toEqual(['calling@5', 'hp@5']);
     const picks = pickOne(me, asked('rogue', 5), {}, { id: 'hp@5', option: 'rolled' })!;
-    expect(idsOf(me, asked('rogue', 5, '5.2.1', picks))).toEqual([]);
-    expect(idsOf(me, asked('rogue', 5, '5.2.1', { hp: 'rolled' }))).toEqual([]);
+    expect(idsOf(me, asked('rogue', 5, '5.2.1', picks))).toEqual(['calling@5']);
+    expect(idsOf(me, asked('rogue', 5, '5.2.1', { hp: 'rolled' }))).toEqual(['calling@5']);
   });
 
   it('may be what is only drawn for another choice of its sort, and not what somebody said for one', () => {
@@ -217,8 +217,8 @@ describe('spells changed for others', () => {
     restLong(me, battle.edition);
     const [first, second] = open(one, 'prepares')!.gone;
     const [come, next] = open(one, 'prepares')!.comeFor(first);
-    expect(changeSpell(battle, me, 'prepares', first, come)).toBe(0);
-    expect(changeSpell(battle, me, 'prepares', second, next)).toBe(0);
+    expect(changeSpell(battle, me, { by: 'prepares' }, first, come)).toBe(0);
+    expect(changeSpell(battle, me, { by: 'prepares' }, second, next)).toBe(0);
     expect(readyOf(me)).toEqual(expect.arrayContaining([come, next]));
     expect(readyOf(me)).not.toContain(first);
     expect(readyOf({ ...me, creature: asChosen(heroOf('cleric', 5, '5.2.1', {}, SEED), me, battle.spellOf) })).toEqual(
@@ -232,11 +232,11 @@ describe('spells changed for others', () => {
     restLong(me, battle.edition);
     const [first, second] = open(one, 'prepares')!.gone;
     const [come, other] = open(one, 'prepares')!.comeFor(first);
-    changeSpell(battle, me, 'prepares', first, come);
+    changeSpell(battle, me, { by: 'prepares' }, first, come);
     expect(open(one, 'prepares')!.gone).toEqual([come]);
-    expect(changeSpell(battle, me, 'prepares', second, other)).toBeNull();
-    expect(changeSpell(battle, me, 'prepares', come, other)).toBe(0);
-    changeSpell(battle, me, 'prepares', other, first);
+    expect(changeSpell(battle, me, { by: 'prepares' }, second, other)).toBeNull();
+    expect(changeSpell(battle, me, { by: 'prepares' }, come, other)).toBe(0);
+    changeSpell(battle, me, { by: 'prepares' }, other, first);
     expect(open(one, 'prepares')!.gone).toContain(second);
     expect(me.readied).toBeUndefined();
   });
@@ -248,7 +248,7 @@ describe('spells changed for others', () => {
     const { gone, seconds, comeFor } = open(one, 'prepares')!;
     const levels = gone.reduce((sum, id) => sum + battle.spellOf(id)!.level, 0);
     expect(seconds).toBe(levels * 60);
-    expect(changeSpell(battle, me, 'prepares', gone[0], comeFor(gone[0])[0])).toBe(levels * 60);
+    expect(changeSpell(battle, me, { by: 'prepares' }, gone[0], comeFor(gone[0])[0])).toBe(levels * 60);
     expect(open(one, 'prepares')!.seconds).toBe(0);
     restLong(me, battle.edition);
     expect(open(one, 'prepares')!.seconds).toBeGreaterThan(0);
@@ -269,7 +269,7 @@ describe('spells changed for others', () => {
     const { gone, comeFor } = open(one, 'memorizes')!;
     expect(comeFor(gone[0]).length).toBeGreaterThan(0);
     expect(comeFor(gone[0]).every((id) => book.includes(id) && !readyOf(one.me).includes(id))).toBe(true);
-    changeSpell(one.battle, one.me, 'memorizes', gone[0], comeFor(gone[0])[0]);
+    changeSpell(one.battle, one.me, { by: 'memorizes' }, gone[0], comeFor(gone[0])[0]);
     expect(open(one, 'memorizes')!.gone).toHaveLength(1);
     const younger = alone('wizard', 4);
     restShort(younger.me, rolls());
@@ -292,7 +292,7 @@ describe('spells changed for others', () => {
     expect(bys(older)).toEqual(['masters']);
     const [one, two] = open(older, 'masters')!.gone;
     const change = (from: string): number | null =>
-      changeSpell(older.battle, older.me, 'masters', from, open(older, 'masters')!.comeFor(from)[0]);
+      changeSpell(older.battle, older.me, { by: 'masters' }, from, open(older, 'masters')!.comeFor(from)[0]);
     expect([change(one), change(two)]).toEqual([28_800, 0]);
     expect(older.me.afresh?.after).toBe('study');
   });
@@ -322,7 +322,7 @@ describe('spells changed for others', () => {
     for (const id of cantrips.gone) {
       const come = open(one, 'bookCantrips')!.comeFor(id)[0];
       expect(known.has(come)).toBe(false);
-      expect(changeSpell(battle, me, 'bookCantrips', id, come)).toBe(0);
+      expect(changeSpell(battle, me, { by: 'bookCantrips' }, id, come)).toBe(0);
     }
   });
 });

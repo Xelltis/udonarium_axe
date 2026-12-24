@@ -65,7 +65,6 @@ const FALLS = has(
 );
 /** What it takes off the damage of an attack: 1d10, its dexterity modifier and its level. */
 const deflects = (level: number, mod: readonly number[]): string => `1d10+${mod[DEX] + level}`;
-const skillAt = (level: number): number => 2 + Math.floor((level - 1) / 4);
 const EMPOWERED = (name: string, text: string) => has(name, text, undefined, 6);
 const TECHNIQUE = (text: string) => has('Open Hand Technique', text, undefined, 3);
 const STUNS = (text: string) => has('Stunning Strike', text, undefined, 5);
@@ -132,13 +131,13 @@ export const MONK: RoleSheet = {
         3,
         {
           pool: KI,
-          scale: (level, mod) => ({
+          scale: (level, mod, skill) => ({
             lessens: {
               dice: deflects(level, mod),
               ...(level >= 13 ? { of: 'any' } : {}),
               back: {
                 save: 'dex',
-                dc: 8 + skillAt(level) + mod[WIS],
+                dc: 8 + skill + mod[WIS],
                 dice: `2d${martialDie(level, '5.2.1')}+${mod[DEX]}`,
               },
             },
@@ -233,13 +232,13 @@ export const MONK: RoleSheet = {
         3,
         {
           pool: KI,
-          scale: (level, mod) => ({
+          scale: (level, mod, skill) => ({
             lessens: {
               dice: deflects(level, mod),
               of: 'missile',
               back: {
                 missile: true,
-                bonus: mod[DEX] + skillAt(level),
+                bonus: mod[DEX] + skill,
                 dice: `1d${martialDie(level, '5.1')}`,
                 plus: mod[DEX],
               },
@@ -269,10 +268,10 @@ export const MONK: RoleSheet = {
         undefined,
         11,
         {
-          scale: (level, mod) => ({
+          scale: (_, mod, skill) => ({
             afterLongRest: {
               spell: 'sanctuary',
-              dc: 8 + skillAt(level) + mod[WIS],
+              dc: 8 + skill + mod[WIS],
               gives: { sanctuary: true, endsOnAct: ['attacks', 'castsAtFoe'] },
             },
           }),

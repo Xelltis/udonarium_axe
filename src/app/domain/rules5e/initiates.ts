@@ -36,8 +36,8 @@ export interface InitiateAsked {
   readonly rank: Ranking;
   /** The ability it casts them with where nobody chose. */
   readonly by: Ability;
-  /** What it casts by its calling, whose own cantrips these are where they are of the same list. */
-  readonly role?: CasterRole;
+  /** What it casts by its callings, whose own cantrips these are where they are of the same list. */
+  readonly roles?: readonly CasterRole[];
 }
 
 /** The list an initiate chose out of, and what it has by that. */
@@ -48,7 +48,7 @@ export interface Initiated {
 
 /** Two cantrips and a spell of the first level out of one list, with the changes made to them level by level since. */
 export function initiated(made: ChoicesMade, asked: InitiateAsked): Initiated | undefined {
-  const { from, level, spells, rank, role, tag = '' } = asked;
+  const { from, level, spells, rank, roles = [], tag = '' } = asked;
   const idOf = (sort: string): string => idAtLevel(sort, from) + tag;
   const open = INITIATE_LISTS.filter((one) => !asked.before.includes(one));
   const list = (asked.list ??
@@ -116,7 +116,7 @@ export function initiated(made: ChoicesMade, asked: InitiateAsked): Initiated | 
       level: isCantrip ? 0 : 1,
       isExtra: true,
       by,
-      ...(isCantrip ? (list === role ? { of: role } : {}) : { isFree: true }),
+      ...(isCantrip ? (roles.includes(list) ? { of: list } : {}) : { isFree: true }),
     };
   });
   return { list, ready };
@@ -135,11 +135,11 @@ export function cantripOfPeople(
     by,
     spells,
     rank,
-    role,
-  }: Pick<InitiateAsked, 'spells' | 'rank' | 'role' | 'by'> & { readonly list: CasterRole }
+    roles = [],
+  }: Pick<InitiateAsked, 'spells' | 'rank' | 'roles' | 'by'> & { readonly list: CasterRole }
 ): SpellReady[] {
   const open = spells.filter((one) => one.level === 0 && one.classes?.includes(list)).map(({ id }) => id);
   const one = made.make({ id: 'people-cantrip', from: 1, of: open, are: 'spells', drawn: inOrder(open, rank)[0] });
   if (one === undefined) return [];
-  return [{ spell: one, level: 0, isExtra: true, by, ...(list === role ? { of: role } : {}) }];
+  return [{ spell: one, level: 0, isExtra: true, by, ...(roles.includes(list) ? { of: list } : {}) }];
 }

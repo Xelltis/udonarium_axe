@@ -1,6 +1,11 @@
 import { seededRandom, seedOf } from '@axe/core/util/seeded-random';
-import { type AdventurerRole, featuresOf, ROLE_SHEETS } from '@axe/domain/rules5e/adventurer-features';
-import { CHA, CON, DEX, INT, type Numbers, plus, type RoleSheet, WIS } from '@axe/domain/rules5e/adventurer-kit';
+import {
+  ADVENTURER_ROLES,
+  type AdventurerRole,
+  featuresOf,
+  ROLE_SHEETS,
+} from '@axe/domain/rules5e/adventurer-features';
+import { CHA, CON, DEX, INT, type Numbers, plus, WIS } from '@axe/domain/rules5e/adventurer-kit';
 import { spellsReadyOf } from '@axe/domain/rules5e/adventurer-spells';
 import { adventurerTongues } from '@axe/domain/rules5e/adventurer-tongues';
 import type { Pack } from '@axe/domain/rules5e/arming';
@@ -9,6 +14,7 @@ import {
   type ChoiceMade,
   type ChoiceSheet,
   ChoicesMade,
+  ChoicesOfCalling,
   chooseBySheet,
   type ClassPicks,
   idAtLevel,
@@ -20,16 +26,25 @@ import { BARE_AC, type ClothesOver } from '@axe/domain/rules5e/gear-armour';
 import { ROPED } from '@axe/domain/rules5e/gear-kit';
 import { halfSkillOf } from '@axe/domain/rules5e/half-skill';
 import { cantripOfPeople, type InitiateAsked, initiated } from '@axe/domain/rules5e/initiates';
-import { FIRST_ARMS, isOfArms } from '@axe/domain/rules5e/kits';
+import { FIRST_ARMS, isOfArms, MASTERED } from '@axe/domain/rules5e/kits';
 import { type LearningAsked, learntSpells } from '@axe/domain/rules5e/learning-spells';
 import { ritualsFor } from '@axe/domain/rules5e/leisurely';
-import { grow, type Grown, HIT_POINTS, hitPointsOf } from '@axe/domain/rules5e/leveling';
+import {
+  type CallingGrown,
+  grow,
+  type Grown,
+  HIT_POINTS,
+  hitPointsOf,
+  type LevelGained,
+} from '@axe/domain/rules5e/leveling';
+import { type CallingMade, mixed, traitsTogether } from '@axe/domain/rules5e/mixed';
+import { CALLING, type CastingLevel, slotsTogether } from '@axe/domain/rules5e/multiclass';
 import { actionsWith, type Birth, bornOf, traitsOfBirth } from '@axe/domain/rules5e/origins/birth';
 import { firstScores } from '@axe/domain/rules5e/origins/first-scores';
 import type { People } from '@axe/domain/rules5e/origins/origin-kit';
 import { Practice, toolBonuses } from '@axe/domain/rules5e/proficiencies';
 import { ALERT, type Feat, FEATS, traitOfFeat } from '@axe/domain/rules5e/roles/feats';
-import { suitedTo } from '@axe/domain/rules5e/roles/fighting-styles';
+import { STYLE, stylesOf, suitedTo } from '@axe/domain/rules5e/roles/fighting-styles';
 import { castingOf } from '@axe/domain/rules5e/roles/spells-action';
 import type {
   Ability,
@@ -102,13 +117,18 @@ export function nextFeatXp(xp: number): number | null {
   return next > MOST_BEYOND ? null : xpAtLevel(MOST_LEVEL) + next * BEYOND_XP;
 }
 
-/** What the hit die an adventurer rolls for the hit points of a level comes up as, the same whenever it is asked. */
+/**
+ * What the hit die an adventurer rolls for the hit points of a level comes up as, the same whenever it is asked: that of
+ * the calling it goes on in there, the one it set out in where that is not told. Going on in another it is as lucky, by
+ * the die of that.
+ */
 export function hitDieOf(
   { role, edition, seed = '' }: { role: AdventurerRole; edition: RulesEdition; seed?: string },
-  level: number
+  level: number,
+  calling: AdventurerRole = role
 ): number {
   const roll = seededRandom(seedOf(`${seed}/${role}/${edition}/${HIT_POINTS}/${level}`))();
-  return 1 + Math.floor(roll * ROLE_SHEETS[role].die);
+  return 1 + Math.floor(roll * hitDieSides(calling));
 }
 
 /** How many sides the hit die of a calling has. */
@@ -135,9 +155,13 @@ const UNDRAWN_LEVELS = 5;
 /** The callings there were then. One of any other draws its choices by an empty seed where it has none. */
 const UNDRAWN_ROLES: readonly AdventurerRole[] = ['fighter', 'cleric', 'rogue', 'wizard'];
 
-/** What a calling has those of it choose, in the order it is written down in (see `writePicks`). */
-export function choicesOf(role: AdventurerRole): readonly ChoiceSheet[] {
-  return ROLE_SHEETS[role].choices ?? [];
+/**
+ * What a calling has those of it choose, in the order it is written down in (see `writePicks`): one it was taken up
+ * beside sets nobody out with anything, so that of its arms there is no more to choose than what it masters.
+ */
+export function choicesOf(role: AdventurerRole, isFirst = true): readonly ChoiceSheet[] {
+  const { choices = [] } = ROLE_SHEETS[role];
+  return isFirst ? choices : choices.filter((one) => one.group === MASTERED || !isOfArms(one));
 }
 
 /** Whether nobody chose anything for an adventurer but the weapons it carries and those it masters. */
@@ -161,7 +185,7 @@ interface Built {
  * people and a past, and all that its calling brings it up to its level. What the rules leave to its choice, what it
  * is proficient in, the abilities it raises, its feats and its spells, is what was chosen for it, and is drawn by its
  * seed where nobody did. One without a seed, as those made before seeds were, is the same one at the first five levels
- * it always was.
+ * it always was. One that chose to go on in another calling at some of its levels follows all of those (see `mixed`).
  */
 export function adventurerOf(
   role: AdventurerRole,
@@ -182,19 +206,73 @@ export function choicesMadeBy(
   return built(role, level, edition, book).made.all;
 }
 
-function built(
-  role: AdventurerRole,
-  level: number,
+/**
+ * The calling an adventurer goes on in at each of its levels, by what it chose: at one it said nothing of, the one it
+ * went on in at the level before.
+ */
+export function callingsBy(role: AdventurerRole, level: number, picks: ClassPicks = {}): AdventurerRole[] {
+  const all = [role];
+  for (let at = 2; at <= level; at++) {
+    const said = picks[idAtLevel(CALLING, at)];
+    all.push(ADVENTURER_ROLES.find((one) => one === said) ?? all[at - 2]);
+  }
+  return all;
+}
+
+/**
+ * Puts an adventurer together. Where it was said to go on in a calling that is not open to it at some level, as its
+ * scores have it, it is put together again as if nothing had been said of that level.
+ */
+function built(role: AdventurerRole, level: number, edition: RulesEdition, book: AdventurerBook): Built {
+  const lv = Math.min(MOST_LEVEL, Math.max(1, Math.floor(level)));
+  let { picks: said = {} } = book;
+  for (;;) {
+    const one = builtBy(callingsBy(role, lv, said), edition, { ...book, picks: said });
+    if (typeof one !== 'number') return one;
+    const { [idAtLevel(CALLING, one)]: _, ...rest } = said;
+    said = rest;
+  }
+}
+
+/** One of the callings of an adventurer as it stands, the level it has in it, and its level altogether as it came to each. */
+interface Followed extends CallingGrown {
+  readonly level: number;
+  readonly levelAt: (level: number) => number;
+}
+
+/** The callings some levels were gained in, the first of them first, each with what has it choose what it brings. */
+function followedOf(all: readonly AdventurerRole[], base: ChoicesMade): Followed[] {
+  const roles = [...new Set(all)];
+  return roles.map((role, nth) => {
+    const at = all.flatMap((one, index) => (one === role ? [index + 1] : []));
+    const levelAt = (level: number): number => at[level - 1] ?? all.length;
+    const isFirst = nth < 1;
+    const made = roles.length < 2 ? base : new ChoicesOfCalling(base, { calling: role, isFirst, levelAt });
+    return { role, sheet: ROLE_SHEETS[role], isFirst, made, level: at.length, levelAt };
+  });
+}
+
+/** Puts an adventurer together by the calling it goes on in at each level; or tells the first of those not open to it. */
+function builtBy(
+  callingAt: readonly AdventurerRole[],
   edition: RulesEdition,
   { spells = [], seed, picks: said = {}, pack, clothes }: AdventurerBook
-): Built {
-  const lv = Math.min(MOST_LEVEL, Math.max(1, Math.floor(level)));
+): Built | number {
+  const lv = callingAt.length;
+  const [role] = callingAt;
   const made = new ChoicesMade(said);
   const drawn = seed ?? '';
   const birth = bornOf(made, ROLE_SHEETS[role].born[edition], edition);
   const { people, past } = birth;
-  chooseBySheet(made, choicesOf(role), lv, edition);
-  const sheet = suitedTo(ROLE_SHEETS[role], made.picks);
+  const followed = followedOf(callingAt, made);
+  const styles: string[] = [];
+  for (const { role: one, made: own, isFirst, level } of followed) {
+    chooseBySheet(own, choicesOf(one, isFirst), level, edition, { [STYLE]: styles });
+    styles.push(...stylesOf({ picks: own.picks, edition }));
+  }
+  const [main] = followed;
+  const isMixed = followed.length > 1;
+  const sheet = suitedTo(main.sheet, main.made.picks);
   const isUndrawn =
     seed === undefined && hasSaidNothing(role, edition, said) && lv <= UNDRAWN_LEVELS && UNDRAWN_ROLES.includes(role);
   const byChance = (of: string): (() => number) => seededRandom(seedOf(`${drawn}/${role}/${edition}/${of}`));
@@ -203,84 +281,127 @@ function built(
   practice.begin(birth.practice);
   const inTongues = rankingOf(`${drawn}/${role}/${edition}/tongues`);
   const { known: tongues, born: tonguesBorn } = adventurerTongues(made, {
-    role,
-    level: lv,
+    callings: followed,
     edition,
     birth,
     practice,
     rank: inTongues,
   });
+  const growing = followed.map((one): CallingGrown => (one.isFirst ? { ...one, sheet } : one));
+  const counted = new Map<AdventurerRole, number>();
+  const levels = callingAt.map((one): LevelGained => {
+    const of = (counted.get(one) ?? 0) + 1;
+    counted.set(one, of);
+    return { calling: growing.find((each) => each.role === one)!, level: of };
+  });
   const grown = grow(
     {
-      role,
-      sheet,
+      levels,
       edition,
-      level: lv,
       scores: first,
       feats: birth.feats,
       draw: byChance('growth'),
-      faceOf: (at) => hitDieOf({ role, edition, seed: drawn }, at),
+      faceOf: (at) => hitDieOf({ role, edition, seed: drawn }, at, callingAt[at - 1]),
       isUndrawn,
     },
     made,
     practice
   );
+  if (grown.refused !== undefined) return grown.refused;
   const { raised } = grown;
   const scores = [...grown.scoresAt[lv - 1]];
   const mod = scores.map(modifierOf);
   const skill = proficiencyOf(lv);
-  const hand: ReadyAtHand = isUndrawn
-    ? undrawnReady(role, lv, edition, spells)
-    : readyOf({ sheet, birth, level: lv, edition, spells, grown, seed: drawn, made });
-  const { readies, changes, spellBook } = hand;
-  const rituals = ritualsFor(role, edition, spells, spellBook);
-  const inscribes = spellBook && wizardsBook(lv, edition, highestSlotOf('wizard', lv, edition), spellBook);
-  const { since = new Map<string, number>() } = hand;
-  const rank = rankingOf(`${drawn}/${sheet.name}/${edition}/options`);
-  const { arts: taught } = sheet;
-  const known = { level: lv, edition, feats: grown.feats, since, spells, rank };
-  const arts = isUndrawn || !taught ? [] : taughtArts(taught, known, made);
-  const lessons = arts.flatMap((art) => {
-    const feat = featOf(taught?.featOf?.(art), edition);
-    return feat ? [{ feat, at: art.at }] : [];
+  const casters = followed.flatMap((one) => castingAt(one, edition));
+  const hands: HandOfCalling[] = isUndrawn
+    ? [{ ...undrawnReady(role, lv, edition, spells), of: main }]
+    : readyOf({ followed, casters, birth, level: lv, edition, spells, grown, seed: drawn, made });
+  const slots = slotsTogether(casters, edition);
+  const taughtBy = hands.map((hand) => {
+    const { of } = hand;
+    const { arts: taught } = of.sheet;
+    const { since = new Map<string, number>() } = hand;
+    const rank = rankingOf(`${drawn}/${of.sheet.name}/${edition}/options`);
+    const known = { level: of.level, edition, feats: grown.feats, since, spells, rank };
+    const arts = isUndrawn || !taught ? [] : taughtArts(taught, known, of.made);
+    const lessons = arts.flatMap((art) => {
+      const feat = featOf(taught?.featOf?.(art), edition);
+      return feat ? [{ feat, at: of.levelAt(art.at) }] : [];
+    });
+    return { hand, arts, lessons };
   });
+  const lessons = taughtBy.flatMap((one) => one.lessons);
   const feats = [...grown.feats, ...lessons.map(({ feat }) => feat.id)];
   for (const { feat, at } of lessons)
     if (feat.learns) practice.learn({ ...feat.learns, id: idAtLevel(feat.id, at) + BY_LESSON, from: at });
-  const initiations = lessons.filter(({ feat }) => feat.initiates).map(({ at }) => ({ from: at, tag: BY_LESSON }));
-  const ready = initiations.length > 0 ? mergedReady([...hand.ready, ...hand.initiate(initiations)]) : hand.ready;
-  const numbers: Numbers = {
-    level: lv,
+  const common = {
     edition,
     scores,
     mod,
     skill,
+    whole: lv,
     walk: birth.walk,
     trained: people.trained ?? [],
-    ready,
-    readies,
-    changes,
-    slots: sheet.casting ? slotsOf(sheet.casting.role, lv, edition) : {},
     practised: practice.all,
     feats,
-    arts,
-    picks: made.picks,
-    made,
     ...(pack ? { pack } : {}),
     ...(clothes ? { clothes } : {}),
     book: spells,
-    rank: rankingOf(`${drawn}/${role}/${edition}/make`),
   };
-  const { traits: ownTraits = [], ...shaped } = sheet.make(numbers);
+  let worn = pack;
+  const parts = taughtBy.map(({ hand, arts, lessons: own }): CallingMade => {
+    const { of, readies, changes, spellBook, initiate } = hand;
+    const initiations = own.filter(({ feat }) => feat.initiates).map(({ at }) => ({ from: at, tag: BY_LESSON }));
+    const ready = initiations.length > 0 ? mergedReady([...hand.ready, ...initiate(initiations)]) : hand.ready;
+    const isPact = of.role === 'warlock';
+    const casts = castingAt(of, edition).length > 0;
+    const numbers: Numbers = {
+      ...common,
+      level: of.level,
+      ready,
+      readies,
+      changes,
+      slots: !casts ? {} : isPact ? slots.pact : slots.own,
+      arts,
+      picks: of.made.picks,
+      made: of.made,
+      ...(worn ? { pack: worn } : {}),
+      ...(of.isFirst ? {} : { isTakenUp: true as const }),
+      ...(isMixed ? { isMixed: true as const } : {}),
+      rank: rankingOf(`${drawn}/${of.role}/${edition}/make`),
+    };
+    const shaped = of.sheet.make(numbers);
+    worn ??= shaped.arms?.pack;
+    const rituals = ritualsFor(of.role, edition, spells, spellBook);
+    const top = of.role === 'wizard' ? highestSlotOf('wizard', of.level, edition) : 0;
+    const inscribes = spellBook && wizardsBook(of.level, edition, top, spellBook);
+    const actions = shaped.actions?.map((one) => withBook(one, { rituals, inscribes }));
+    return { role: of.role, level: of.level, numbers, made: { ...shaped, ...(actions ? { actions } : {}) } };
+  });
+  const { traits: ownTraits = [], ...shaped } = isMixed ? mixed(parts, { edition, walk: birth.walk }) : parts[0].made;
   const { armour, shield } = shaped.arms?.pack ?? NOTHING;
   const isClad = armour !== undefined || shield === true;
+  const numbers: Numbers = { ...parts[0].numbers, level: lv };
   const deeds = people.deeds?.(numbers) ?? {};
-  const { toughFrom } = sheet;
-  const tough = (people.tough ?? 0) + (toughFrom && lv >= toughFrom[edition] ? 1 : 0);
-  const toughness = lv * tough;
-  const proficient = sheet.savesAt?.(lv, edition) ?? sheet.saves;
+  const tough = lv * (people.tough ?? 0);
+  const toughness = followed.reduce((sum, { sheet: { toughFrom }, level: of }) => {
+    return sum + (toughFrom && of >= toughFrom[edition] ? of : 0);
+  }, tough);
+  const proficient = [
+    ...new Set(
+      followed.flatMap(({ sheet: { saves, savesAt }, level: of, isFirst }) => {
+        const all = savesAt?.(of, edition) ?? saves;
+        return isFirst ? all : all.filter((one) => !saves.includes(one));
+      })
+    ),
+  ];
   const taken = feats.flatMap((id) => featOf(id, edition) ?? []).filter(({ kind }) => kind !== 'style');
-  const byCalling = featuresOf(role, lv, edition, mod, made.picks, isClad);
+  const byCalling = traitsTogether(
+    followed.map(({ role: one, level: of, made: { picks } }) =>
+      featuresOf(one, of, edition, mod, picks, { isClad, skill })
+    ),
+    edition
+  );
   const isOfCalling = ({ name }: CreatureTrait): boolean => byCalling.some((one) => one.name === name);
   const traits: CreatureTrait[] = [
     ...traitsOfBirth(birth, numbers).filter((one) => !isOfCalling(one)),
@@ -288,7 +409,7 @@ function built(
     ...taken.map((feat) => traitOfFeat(feat, scores[raised.get(feat.id) ?? -1])),
     ...ownTraits,
   ];
-  const isInGold = edition === '5.2.1' && made.picks[FIRST_ARMS] === FOR_GOLD;
+  const isInGold = edition === '5.2.1' && main.made.picks[FIRST_ARMS] === FOR_GOLD;
   const senses = farthest([people.senses, shaped.senses, ...taken.map((feat) => feat.senses)]);
   const bonus = [...(shaped.bonus ?? []), ...(deeds.bonus ?? []), ...taken.flatMap((feat) => feat.bonus ?? [])];
   const reactions = [...(shaped.reactions ?? []), ...(deeds.reactions ?? [])];
@@ -299,19 +420,23 @@ function built(
     ...(edition === '5.2.1' && WITH_ROPES.includes(role) && !isInGold ? [ROPED] : []),
   ];
   const tools = toolBonuses(practice.all, skill);
-  const learnt = sheet.casting || ready.length < 1 ? [] : [castingOf(numbers, ABILITIES.indexOf(ready[0].by ?? 'wis'))];
+  const { ready: unled } = parts[0].numbers;
+  const isLed = casters.length > 0 || unled.length < 1;
+  const learnt = isLed ? [] : [castingOf(parts[0].numbers, ABILITIES.indexOf(unled[0].by ?? 'wis'))];
   const actions = actionsWith([...(shaped.actions ?? []), ...learnt], deeds);
+  const dice = callingAt.map((one) => ROLE_SHEETS[one].die);
   const bare: Creature = {
     id: role,
     ac: BARE_AC,
     name: sheet.name,
     origin: birth.origin,
+    ...(isMixed ? { callings: Object.fromEntries(followed.map((one) => [one.role, one.level])) } : {}),
     size: birth.size,
     type: 'humanoid',
     alignment: 'neutral good',
     initiative: mod[DEX] + (feats.includes(ALERT) ? skill : halfSkillOf({ traits, cr: lv }, 'dex')),
-    hp: hitPointsOf(sheet.die, lv, mod[CON], grown.rolled) + toughness,
-    hitDice: `${lv}d${sheet.die}${plus(lv * mod[CON] + toughness)}`,
+    hp: hitPointsOf(dice, mod[CON], grown.rolled) + toughness,
+    hitDice: `${hitDiceTold(dice)}${plus(lv * mod[CON] + toughness)}`,
     speed: { walk: birth.walk },
     scores,
     saves: mod.map((one, at) => one + (proficient.includes(at) ? skill : 0)),
@@ -323,9 +448,7 @@ function built(
     xp: 0,
     traits,
     ...shaped,
-    ...(actions.length > 0
-      ? { actions: [...actions.map((one) => withBook(one, { rituals, inscribes })), ...wishesOf(actions, spells)] }
-      : {}),
+    ...(actions.length > 0 ? { actions: [...actions, ...wishesOf(actions, spells)] } : {}),
     ...(Object.keys(tools).length > 0 ? { tools } : {}),
     tags,
     ...(resists.length > 0 ? { resists } : {}),
@@ -334,6 +457,18 @@ function built(
     ...(reactions.length > 0 ? { reactions } : {}),
   };
   return { creature: clothed(bare, { ...(armour ? { armour } : {}), ...(shield ? { shield } : {}) }, edition), made };
+}
+
+/** The hit dice of somebody by those of each level, the most sides first, as they are written. */
+function hitDiceTold(dice: readonly number[]): string {
+  const kinds = [...new Set(dice)].sort((a, b) => b - a);
+  return kinds.map((sides) => `${dice.filter((one) => one === sides).length}d${sides}`).join('+');
+}
+
+/** What one of the callings somebody follows casts spells by, where it does at the level it has in that. */
+function castingAt({ sheet: { casting }, level }: Followed, edition: RulesEdition): CastingLevel[] {
+  if (!casting) return [];
+  return Object.keys(slotsOf(casting.role, level, edition)).length > 0 ? [{ role: casting.role, level }] : [];
 }
 
 /** What one carries that carries nothing. */
@@ -381,6 +516,11 @@ interface ReadyAtHand {
   initiate: (by: readonly Pick<InitiateAsked, 'from' | 'list' | 'tag'>[]) => SpellReady[];
 }
 
+/** The same by one of the callings it follows. */
+interface HandOfCalling extends ReadyAtHand {
+  readonly of: Followed;
+}
+
 /**
  * The spells at hand of one who chooses nothing by chance, as the books had them; what a wizard has in its book is not
  * told.
@@ -401,7 +541,8 @@ function undrawnReady(
 
 /** What the spells at hand of an adventurer go by. */
 interface ReadyAsked {
-  readonly sheet: RoleSheet;
+  readonly followed: readonly Followed[];
+  readonly casters: readonly CastingLevel[];
   readonly birth: Birth;
   readonly level: number;
   readonly edition: RulesEdition;
@@ -412,69 +553,84 @@ interface ReadyAsked {
 }
 
 /**
- * The spells an adventurer has at hand: those its calling, its people and its past give it, those its past or a feat
- * lets it choose out of a list, the cantrip its people do, and those it chooses by its calling, as many as its level
- * and its ability let it. Its calling may make some of them more after.
+ * The spells an adventurer has at hand by each of its callings: those that, its people and its past give it, those its
+ * past or a feat lets it choose out of a list, the cantrip its people do, and those it chooses by its calling, as many
+ * as its level in that and its ability let it. Its calling may make some of them more after. What no calling gives it
+ * stands with those of the first that casts, or with the first of all where none does.
  */
-function readyOf({ sheet, birth, level, edition, spells, grown, seed, made }: ReadyAsked): ReadyAtHand {
-  const casting = sheet.casting;
+function readyOf(asked: ReadyAsked): HandOfCalling[] {
+  const { followed, casters, birth, level, edition, spells, grown, seed, made } = asked;
+  const { people } = birth;
   const byId = spellsById(spells);
   const atLevel = (one: Omit<SpellReady, 'level'>): SpellReady[] => {
     const spell = byId.get(one.spell);
     return spell ? [{ ...one, level: spell.level }] : [];
   };
-  const rank = rankingOf(`${seed}/${sheet.name}/${edition}/given`);
-  const picks = made.picks;
-  const asked = { spells, rank, ...(casting ? { role: casting.role } : {}) };
-  const by = initiateAbility(casting?.ability, grown.scoresAt[level - 1]);
-  const { people } = birth;
+  const holder = followed.find(({ sheet }) => casters.some(({ role }) => role === sheet.casting?.role)) ?? followed[0];
+  const rank = rankingOf(`${seed}/${holder.sheet.name}/${edition}/given`);
+  const roles = casters.map(({ role }) => role);
+  const by = initiateAbility(holder.sheet.casting?.ability, grown.scoresAt[level - 1]);
   const ofPeople = abilityOfPeople(made, people, by);
   const chosen: SpellReady[] = people.cantripOf
-    ? cantripOfPeople(made, { ...asked, list: people.cantripOf, by: ofPeople ?? by })
+    ? cantripOfPeople(made, { spells, rank, roles, list: people.cantripOf, by: ofPeople ?? by })
     : [];
   const lists: CasterRole[] = [];
   const initiate: ReadyAtHand['initiate'] = (all) =>
     all.flatMap((one) => {
-      const more = initiated(made, { ...asked, ...one, level, by, before: [...lists] });
+      const more = initiated(made, { spells, rank, roles, ...one, level, by, before: [...lists] });
       if (!more) return [];
       lists.push(more.list);
       return more.ready;
     });
   chosen.push(...initiate(grown.initiated));
-  const ownOf = (one: SpellReady): SpellReady => (casting ? { ...one, of: casting.role } : one);
-  const given = mergedReady([
-    ...(casting?.given?.(level, edition, picks) ?? []).flatMap(atLevel).map(ownOf),
+  const ofBirth = [
     ...(people.spells?.(level) ?? []).flatMap((one) =>
       atLevel({ isExtra: true, ...one, ...(ofPeople ? { by: ofPeople } : {}) })
     ),
     ...chosen,
-  ]);
-  if (!casting) return { ready: given, initiate };
-  const learning: LearningAsked = {
-    role: casting.role,
-    level,
-    edition,
-    mods: grown.scoresAt.map((scores) => modifierOf(scores[casting.ability])),
-    spells,
-    seed,
-    given,
-    listsAt: casting.listsAt ? (lv) => casting.listsAt?.(lv, edition) ?? [] : undefined,
-    wider: casting.wider?.(edition),
-    secretsAt: casting.secretsAt?.(edition),
-    extraAt: casting.extraAt?.(edition, picks),
-  };
-  const { ready: learnt, book: spellBook, since } = learntSpells(learning, made);
-  const all = [...given, ...learnt.map(ownOf)];
-  const ready = casting.after ? casting.after(all, { level, spells, picks }) : all;
-  const { traded } = people;
-  return {
-    ready,
-    readies: readyingOf(learning, ready, spellBook),
-    changes: spellChangesOf({ role: casting.role, level, edition, spells, book: spellBook, traded }, ready),
-    spellBook,
-    since,
-    initiate,
-  };
+  ];
+  return followed.map((of): HandOfCalling => {
+    const { sheet, made: own } = of;
+    const { casting } = sheet;
+    const isHolder = of === holder;
+    const casts = casting !== undefined && casters.some(({ role }) => role === casting.role);
+    if (!casts) return { of, ready: isHolder ? mergedReady(ofBirth) : [], initiate };
+    const { role } = casting;
+    const picks = own.picks;
+    const ownOf = (one: SpellReady): SpellReady => ({ ...one, of: role });
+    const given = mergedReady([
+      ...(casting.given?.(of.level, edition, picks) ?? []).flatMap(atLevel).map(ownOf),
+      ...(isHolder ? ofBirth : []),
+    ]);
+    const learning: LearningAsked = {
+      role,
+      level: of.level,
+      edition,
+      mods: Array.from({ length: of.level }, (_, at) =>
+        modifierOf(grown.scoresAt[of.levelAt(at + 1) - 1][casting.ability])
+      ),
+      spells,
+      seed,
+      given,
+      listsAt: casting.listsAt ? (lv) => casting.listsAt?.(lv, edition) ?? [] : undefined,
+      wider: casting.wider?.(edition),
+      secretsAt: casting.secretsAt?.(edition),
+      extraAt: casting.extraAt?.(edition, picks),
+    };
+    const { ready: learnt, book: spellBook, since } = learntSpells(learning, own);
+    const all = [...given, ...learnt.map(ownOf)];
+    const ready = casting.after ? casting.after(all, { level: of.level, spells, picks }) : all;
+    const traded = isHolder ? people.traded : undefined;
+    return {
+      of,
+      ready,
+      readies: readyingOf(learning, ready, spellBook),
+      changes: spellChangesOf({ role, level: of.level, edition, spells, book: spellBook, traded }, ready),
+      spellBook,
+      since,
+      initiate,
+    };
+  });
 }
 
 /** The ability somebody casts the spells of its people by, which those of some choose, or nothing where it has none. */

@@ -1,5 +1,4 @@
 import {
-  byProficiency,
   CHA,
   CON,
   DEX,
@@ -35,7 +34,7 @@ const reliable = (from: number): Feature =>
     { least: { tests: ['check'], die: 10 } }
   );
 /** How hard what it does with a sneak attack besides is to resist. */
-const difficultyOf = (level: number, mod: readonly number[]): number => 8 + byProficiency(level) + mod[DEX];
+const difficultyOf = (skill: number, mod: readonly number[]): number => 8 + skill + mod[DEX];
 const ELUSIVE = 'No attack roll against it has advantage while it is not incapacitated.';
 
 export const ROGUE: RoleSheet = {
@@ -83,8 +82,8 @@ export const ROGUE: RoleSheet = {
         undefined,
         5,
         {
-          scale: (level, mod) => ({
-            cunning: { strikes: ['poison', 'trip', 'withdraw'], dc: difficultyOf(level, mod) },
+          scale: (_, mod, skill) => ({
+            cunning: { strikes: ['poison', 'trip', 'withdraw'], dc: difficultyOf(skill, mod) },
           }),
         }
       ),

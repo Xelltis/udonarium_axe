@@ -34,7 +34,8 @@ export function addedOnceBy(
     const plus = modifierOf(scoreOf(caster, ability));
     return trait && plus > 0 ? [{ name: trait.name, plus, ...(kind ? { kind } : {}) }] : [];
   };
-  const evoker = spell.school === 'evocation' ? traitOf(caster, 'empoweredEvocation') : undefined;
+  const isWizards = known.of === undefined || known.of === 'wizard';
+  const evoker = isWizards && spell.school === 'evocation' ? traitOf(caster, 'empoweredEvocation') : undefined;
   const potent = spell.level === 0 && known.of !== undefined ? traitOf(caster, 'potentSpellcasting') : undefined;
   const akin = traitOf(caster, 'elementalAffinity');
   return [

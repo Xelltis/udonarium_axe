@@ -30,7 +30,7 @@ export type FightingStyle =
 const EMPTY_HANDED: readonly FightingStyle[] = ['defense', 'blessed-warrior', 'druidic-warrior', 'archery'];
 
 /** What the first style is chosen by, and the one a champion takes later. */
-const STYLE = 'fighting-style';
+export const STYLE = 'fighting-style';
 const STYLE_MORE = 'second-fighting-style';
 /** The level a champion takes that at by each edition. */
 const MORE_FROM: Readonly<Record<RulesEdition, number>> = { '5.2.1': 7, '5.1': 10 };
@@ -155,8 +155,9 @@ export const STYLE_FEATS: readonly Feat[] = STYLES['5.2.1'].map((style) => ({
   id: style,
   kind: 'style',
   trait: TRAITS[style]['5.2.1'].trait,
-  may: (_scores, _casts, { role, level, picks }) =>
-    level >= (TAUGHT_AT[role] ?? Infinity) && !stylesOf({ picks, edition: '5.2.1' }, level).includes(style),
+  may: (_scores, _casts, followed) =>
+    followed.some(({ role, level }) => level >= (TAUGHT_AT[role] ?? Infinity)) &&
+    !followed.some(({ picks }) => stylesOf({ picks, edition: '5.2.1' }).includes(style)),
 }));
 
 function both(feature: Feature): Readonly<Record<RulesEdition, Feature>> {

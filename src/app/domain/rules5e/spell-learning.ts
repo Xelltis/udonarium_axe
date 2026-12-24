@@ -119,6 +119,11 @@ export function slotsOf(role: CasterRole, level: number, edition: RulesEdition):
   return Object.fromEntries(countsOf(role, level, edition).map((count, at) => [`${at + 1}`, count]));
 }
 
+/** The slots of one who casts with all their might at a level, by the level of slot. */
+export function fullSlotsAt(level: number): Record<string, number> {
+  return Object.fromEntries((FULL[level - 1] ?? []).map((count, at) => [`${at + 1}`, count]));
+}
+
 /** How many slots of each level of spell from the first a caster of a level has, for any but a warlock. */
 function countsOf(role: CasterRole, level: number, edition: RulesEdition): readonly number[] {
   const isHalf = role === 'paladin' || role === 'ranger';

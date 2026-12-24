@@ -79,7 +79,6 @@ import type {
   ShellAsked,
   SmallAction,
   Spell,
-  SpellChanger,
   SpellKnown,
   StepsFollowed,
   StepSwap,
@@ -433,6 +432,8 @@ export interface Readied {
   readonly instead: SpellKnown;
   /** Whether it stays so past its next long rest, till it changes that one again (see `SpellChange`). */
   readonly stays?: true;
+  /** The calling whose spells those are, for one who follows several. */
+  readonly calling?: string;
 }
 
 /**
@@ -444,7 +445,7 @@ export interface Afresh {
   readonly after: 'shortRest' | 'longRest' | 'study';
   readonly picks?: Readonly<Record<string, string>>;
   readonly spells?: Readonly<Record<string, string>>;
-  readonly studied?: readonly SpellChanger[];
+  readonly studied?: readonly string[];
 }
 
 /** A shape a creature has been turned into, as is kept of it. */

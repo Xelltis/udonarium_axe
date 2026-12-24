@@ -21,6 +21,7 @@ import { isPastHealing } from '@axe/domain/rules5e/harm';
 import { GO_HOME } from '@axe/domain/rules5e/jar-bodies';
 import { isSoulInJar, leftBodyOf } from '@axe/domain/rules5e/magic-jar';
 import { heldAgain } from '@axe/domain/rules5e/reasserting';
+import { slotKeyOf } from '@axe/domain/rules5e/slot-keys';
 import { wearsArmour } from '@axe/domain/rules5e/wearing';
 import { mayDress } from '@axe/domain/rules5e/worn-in-shape';
 
@@ -255,9 +256,15 @@ function healingBy(battle: Battle, fighter: Fighter, use: HandUse, whom: Fighter
 
 /** The share of the slots of a creature that is left, by their levels; none for one who has none. */
 export function slotShareLeft({ creature: { actions = [] }, used }: Fighter): number {
-  const slots = actions.flatMap((one) => (one.kind === 'spells' ? Object.entries(one.slots ?? {}) : []));
-  const worth = (count: (level: string, most: number) => number): number =>
-    slots.reduce((sum, [level, most]) => sum + Number(level) * count(level, most), 0);
+  const slots = new Map(
+    actions.flatMap((one) =>
+      one.kind === 'spells'
+        ? Object.entries(one.slots ?? {}).map(([level, most]) => [slotKeyOf(one, level), { level, most }] as const)
+        : []
+    )
+  );
+  const worth = (count: (key: string, most: number) => number): number =>
+    [...slots].reduce((sum, [key, { level, most }]) => sum + Number(level) * count(key, most), 0);
   const whole = worth((_, most) => most);
-  return whole > 0 ? worth((level, most) => Math.max(0, most - (used[`slot:${level}`] ?? 0))) / whole : 0;
+  return whole > 0 ? worth((key, most) => Math.max(0, most - (used[key] ?? 0))) / whole : 0;
 }

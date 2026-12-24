@@ -54,6 +54,12 @@ export interface Pack {
   readonly shield?: true;
 }
 
+/** What somebody casts by without a hand to spare for that: what is on its shield, or some of what it wields. */
+interface CastsBy {
+  readonly shield?: true;
+  readonly held?: readonly string[];
+}
+
 /** What an adventurer makes its blows out of, as its calling, its level and what it carries have them. */
 export interface Arming {
   /** What its strength and its dexterity add, and its proficiency bonus. */
@@ -79,7 +85,9 @@ export interface Arming {
   /** How many attacks its Attack action comes to, where that is more than one. */
   readonly times?: number;
   /** What it casts by without a hand to spare for that: the holy symbol on its shield, or some of what it wields. */
-  readonly focus?: { readonly shield?: true; readonly held?: readonly string[] };
+  readonly focus?: CastsBy;
+  /** The same by each of its callings, whose own spells alone it is for, where it follows several. */
+  readonly focusOf?: Readonly<Partial<Record<string, CastsBy>>>;
   readonly pack: Pack;
   /** That it has a weapon by a pact, by the rules of an edition, and what the blows with that go by (see `withPact`). */
   readonly pact?: { readonly edition: RulesEdition; readonly name?: string };

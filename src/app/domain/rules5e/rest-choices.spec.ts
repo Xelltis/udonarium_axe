@@ -36,7 +36,7 @@ describe('rest-choices', () => {
       const [beats, sated] = [[] as Beat[], new Set<string>()];
       const draw = rolls(...faces);
       try {
-        const thrown = restShort(
+        const [thrown] = restShort(
           at.me,
           draw,
           askedAtRest(at.battle, draw, (beat) => beats.push(beat), sated)
@@ -85,7 +85,7 @@ describe('rest-choices', () => {
         rolls(),
         askedAtRest(battle, rolls(), () => undefined, new Set(['me']))
       )
-    ).toBeNull();
+    ).toEqual([]);
   });
 
   it('throws a hit die again with the inspiration of the newer rules, where whoever rests would', () => {

@@ -1,3 +1,4 @@
+import { followsAny } from '@axe/domain/rules5e/callings';
 import { wearsAnyones } from '@axe/domain/rules5e/device-lore';
 import { type GearBook, isOwn, withAction, withBoon } from '@axe/domain/rules5e/gear-kit';
 import type { ItemStore, StoresHeld } from '@axe/domain/rules5e/item-stores';
@@ -287,9 +288,9 @@ export const WONDERS: Readonly<Record<string, GearBook>> = {
     {
       of: 'beads',
       attunes: (creature, _, edition) =>
-        wearsAnyones(creature, edition) || isOwn(creature) || PRIESTS.includes(creature.id),
+        wearsAnyones(creature, edition) || isOwn(creature) || followsAny(creature, PRIESTS),
       suits: (creature, _, edition) =>
-        wearsAnyones(creature, edition) || isOwn(creature) || PRIESTS.includes(creature.id),
+        wearsAnyones(creature, edition) || isOwn(creature) || followsAny(creature, PRIESTS),
       holdsBy: (of) => Object.fromEntries(partsOfBeads(of).map(([part]) => [part, ONCE])),
     }
   ),

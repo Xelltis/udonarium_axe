@@ -167,7 +167,7 @@ describe('growing and resting', () => {
     expect([hitDiceLeft(a), a.hp]).toEqual([2, a.maxHp]);
     a.hp = 0;
     a.used['Second Wind'] = 2;
-    expect(restShort(a, rolls())).toBeNull();
+    expect(restShort(a, rolls())).toEqual([]);
     expect([a.hp, hitDiceLeft(a), a.used['Second Wind']]).toEqual([0, 2, 2]);
     a.hp = 1;
     restShort(a, rolls());
@@ -180,15 +180,15 @@ describe('growing and resting', () => {
     const battle = battleOf([['a', adventurerOf('fighter', 3, '5.2.1'), 1, 1]]);
     const a = fighterIn(battle, 'a');
     const con = modifierOf(a.creature.scores[2]);
-    expect(restShort(a, rolls())).toBeNull();
+    expect(restShort(a, rolls())).toEqual([]);
     a.hp = a.maxHp - 12;
-    expect(restShort(a, rolls([4, 10], [7, 10]))).toEqual({ sides: 10, faces: [4, 7], plus: 2 * con });
+    expect(restShort(a, rolls([4, 10], [7, 10]))).toEqual([{ sides: 10, faces: [4, 7], plus: 2 * con }]);
     expect(a.hp).toBe(Math.min(a.maxHp, a.maxHp - 1 + 2 * con));
     a.creature = { ...a.creature, scores: [10, 10, 6, 10, 10, 10] };
     a.hp = a.maxHp - 2;
-    expect(restShort(a, rolls([1, 10]))).toEqual({ sides: 10, faces: [1], plus: 0 });
+    expect(restShort(a, rolls([1, 10]))).toEqual([{ sides: 10, faces: [1], plus: 0 }]);
     a.dead = true;
-    expect(restShort(a, rolls())).toBeNull();
+    expect(restShort(a, rolls())).toEqual([]);
   });
 
   it('has a short rest give back one use of what the later rules say so of, and all of it by the earlier ones', () => {

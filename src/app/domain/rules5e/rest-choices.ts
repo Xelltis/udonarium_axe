@@ -4,7 +4,7 @@ import { dropEffects } from '@axe/domain/rules5e/conditions';
 import type { HouseName } from '@axe/domain/rules5e/house-names';
 import { throwFor } from '@axe/domain/rules5e/inspired-dice';
 import { isInWildShape } from '@axe/domain/rules5e/kept-in-change';
-import { type RestChoices, restingByItself } from '@axe/domain/rules5e/resting';
+import { type HitDieAhead, type RestChoices, restingByItself } from '@axe/domain/rules5e/resting';
 import type { Draw } from '@axe/domain/rules5e/rules-dice';
 
 /** What a hit die is called as somebody is asked about one. */
@@ -29,15 +29,31 @@ export function askedAtRest(
   sated: Set<string> = new Set()
 ): RestChoices {
   const itself = restingByItself(draw);
+  const aboutOf = (fighter: Fighter, { hp, maxHp, faces }: HitDieAhead) =>
+    ({ is: 'mends', who: fighter.id, faces, total: hp, dc: maxHp }) as const;
+  const sateIf = (isDone: boolean, fighter: Fighter): void => {
+    if (isDone && !battle.asking?.byItself(fighter)) sated.add(fighter.id);
+  };
   return {
     rollsOn: (fighter, ahead) => {
       if (sated.has(fighter.id)) return false;
-      const { sides, left, hp, maxHp, faces } = ahead;
-      const about = { is: 'mends', who: fighter.id, faces, total: hp, dc: maxHp } as const;
-      const option = { id: HIT_DIE, name: HIT_DIE, dice: `d${sides}`, left };
-      const rolls = decides(battle, fighter, about, option, () => itself.rollsOn(fighter, ahead));
-      if (!rolls && !battle.asking?.byItself(fighter)) sated.add(fighter.id);
+      const option = { id: HIT_DIE, name: HIT_DIE, dice: `d${ahead.sides}`, left: ahead.left };
+      const rolls = decides(battle, fighter, aboutOf(fighter, ahead), option, () => itself.rollsOn(fighter, ahead));
+      sateIf(!rolls, fighter);
       return rolls;
+    },
+    picksDie: (fighter, ahead) => {
+      if (sated.has(fighter.id)) return null;
+      const idOf = ({ sides }: HitDieAhead): string => `${HIT_DIE}:d${sides}`;
+      const options = ahead.map((one) => ({ id: idOf(one), name: HIT_DIE, dice: `d${one.sides}`, left: one.left }));
+      const usual = (): string => {
+        const next = itself.picksDie(fighter, ahead);
+        return next ? idOf(next) : PASS;
+      };
+      const pick = decide(battle, fighter, aboutOf(fighter, ahead[0]), options, usual);
+      const next = ahead.find((one) => idOf(one) === pick) ?? null;
+      sateIf(!next, fighter);
+      return next;
     },
     throwDie: (fighter, sides) => throwFor(battle, fighter, `1d${sides}`, HIT_DIE, draw, tell).total,
     least: battle.edition === '5.1' ? 0 : 1,

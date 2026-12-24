@@ -1,4 +1,5 @@
 import type { Battle, Beat, Fighter } from '@axe/domain/rules5e/battle';
+import { followsAny } from '@axe/domain/rules5e/callings';
 import { boonsAbout } from '@axe/domain/rules5e/conditions';
 import { isAtHand } from '@axe/domain/rules5e/grips';
 import { breakItem } from '@axe/domain/rules5e/item-charges';
@@ -34,7 +35,7 @@ export function slotsLent(
   const own = Math.max(0, ...Object.keys(slots ?? {}).map(Number));
   if (ability === undefined || own < 1) return [];
   const free = boonsAbout(battle, fighter).flatMap(({ freeSlots }) =>
-    freeSlots && freeSlots.of.includes(fighter.creature.id) && least <= freeSlots.level
+    freeSlots && followsAny(fighter.creature, freeSlots.of) && least <= freeSlots.level
       ? [{ slot: freeSlots.level, rod: FREELY }]
       : []
   );

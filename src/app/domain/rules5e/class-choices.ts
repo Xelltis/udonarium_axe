@@ -75,6 +75,8 @@ export interface ChoiceAsked {
   readonly nth?: number;
   /** The calling whose list it is about, for one feat that gives spells to be told from another. */
   readonly about?: AdventurerRole;
+  /** The calling it comes with, for one who has taken up more than one of them. */
+  readonly calling?: AdventurerRole;
   /** The score it lays out over an ability, and the ability it is about, where it is one of either. */
   readonly worth?: number;
   readonly ability?: Ability;
@@ -107,6 +109,8 @@ export class ChoicesMade {
   private readonly came: { readonly asked: ChoiceAsked; readonly value: string; readonly isSaid: boolean }[] = [];
   private readonly told: ChoiceMade[] = [];
   private readonly by: Record<string, string> = {};
+  /** What of that no calling it took up alone had it choose (see {@link ChoicesOfCalling}). */
+  private readonly shared: Record<string, string> = {};
   /** All that somebody said, each with the sort of choice it was said of. */
   private readonly bySort: readonly (readonly [sort: string, option: string])[];
 
@@ -136,6 +140,18 @@ export class ChoicesMade {
     return new Set(this.bySort.flatMap(([sort, option]) => (sorts.includes(sort) ? [option] : [])));
   }
 
+  /** What all of that came to but what a calling alone had it choose. */
+  get ownPicks(): ClassPicks {
+    return this.shared;
+  }
+
+  /** What it has of something one of its callings alone has it choose (see {@link make}). */
+  makeFor(asked: ChoiceAsked): string | undefined {
+    const value = this.make(asked);
+    delete this.shared[asked.id];
+    return value;
+  }
+
   /** What it has of something, or nothing where there is nothing open to choose from. */
   make(asked: ChoiceAsked): string | undefined {
     const { of, drawn } = asked;
@@ -144,11 +160,12 @@ export class ChoicesMade {
   }
 
   /** What it has of something: what somebody said of it, where that is open, or else what is drawn. */
-  private settle(asked: ChoiceAsked, drawn: string): string {
+  protected settle(asked: ChoiceAsked, drawn: string): string {
     const said = this.said[asked.id];
     const isSaid = said !== undefined && asked.of.includes(said);
     const value = isSaid ? said : drawn;
     this.by[asked.id] = value;
+    this.shared[asked.id] = value;
     this.came.push({ asked, value, isSaid });
     return value;
   }
@@ -165,7 +182,7 @@ export class ChoicesMade {
     each?: (nth: number) => Partial<Pick<ChoiceAsked, 'of' | 'pool' | 'worth'>>
   ): string[] {
     const ids = Array.from({ length: many }, (_, at) => idOfNth(asked.id, at + 1));
-    const said = ids.map((id) => this.said[id] ?? '');
+    const said = ids.map((id) => this.saidOf(id) ?? '');
     const group = asked.group ?? asked.id;
     const taken: string[] = [];
     for (let nth = 1; nth <= many; nth++) {
@@ -180,6 +197,72 @@ export class ChoicesMade {
       taken.push(this.settle(one, first ?? of[0]));
     }
     return taken;
+  }
+}
+
+/** What stands between what a choice goes by and the calling that has it made, for one that is not the first of them. */
+const OF = '~';
+/** The wider sorts of things nobody has twice, whichever of their callings they come to them by. */
+const FOR_ALL: readonly string[] = ['learnt', 'tongues'];
+
+/** How one of several callings has an adventurer choose (see {@link ChoicesOfCalling}). */
+export interface CallingView {
+  readonly calling: AdventurerRole;
+  /** Whether it is the one it set out in, whose choices go by the names they have where there is no other. */
+  readonly isFirst: boolean;
+  /** The level it was of altogether as it came to one in the calling. */
+  readonly levelAt: (level: number) => number;
+}
+
+/**
+ * What one of several callings has an adventurer choose, by the names the calling has for the choices and at the levels
+ * it has in that alone: it is written with all the rest under names that tell the callings apart, and told of as coming
+ * at the level the adventurer was of altogether.
+ */
+export class ChoicesOfCalling extends ChoicesMade {
+  private readonly own: Record<string, string> = {};
+
+  constructor(
+    private readonly base: ChoicesMade,
+    private readonly view: CallingView
+  ) {
+    super();
+  }
+
+  override get all(): readonly ChoiceMade[] {
+    return this.base.all;
+  }
+
+  override get picks(): ClassPicks {
+    return { ...this.base.ownPicks, ...this.own };
+  }
+
+  override saidOf(id: string): string | undefined {
+    return this.base.saidOf(this.named(id));
+  }
+
+  override saidOfAny(sorts: readonly string[]): ReadonlySet<string> {
+    return this.base.saidOfAny(sorts);
+  }
+
+  protected override settle(asked: ChoiceAsked, drawn: string): string {
+    const { calling, levelAt } = this.view;
+    const { id, group, among } = asked;
+    const value = this.base.makeFor({
+      ...asked,
+      id: this.named(id),
+      from: levelAt(asked.from),
+      drawn,
+      calling,
+      ...(group === undefined ? {} : { group: this.named(group) }),
+      ...(among === undefined || FOR_ALL.includes(among) ? {} : { among: this.named(among) }),
+    })!;
+    this.own[id] = value;
+    return value;
+  }
+
+  private named(id: string): string {
+    return this.view.isFirst ? id : `${id}${OF}${this.view.calling}`;
   }
 }
 
@@ -241,18 +324,20 @@ export function openTo(
 
 /**
  * Has an adventurer of a level choose what its calling lays out for it, the first of each where nobody said: of several
- * choices of one thing, the first that none of the others comes to.
+ * choices of one thing, the first that none of the others comes to. What it has already by another of its callings, by
+ * the choice of that, is not open to it again.
  */
 export function chooseBySheet(
   made: ChoicesMade,
   choices: readonly ChoiceSheet[],
   level: number,
-  edition: RulesEdition
+  edition: RulesEdition,
+  had: Readonly<Record<string, readonly string[]>> = {}
 ): void {
   const open = choicesAt(choices, level, edition);
   for (const one of open) {
     const { id, from, again, are, group } = one;
-    const of = optionsAt(one, level, made.picks);
+    const of = optionsAt(one, level, made.picks).filter((option) => !had[id]?.includes(option));
     const alike = group === undefined ? [] : open.filter((each) => each.group === group);
     const others = alike.filter((each) => each !== one).map((each) => made.picks[each.id] ?? made.saidOf(each.id));
     made.make({

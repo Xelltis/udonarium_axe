@@ -3,6 +3,7 @@ import type { Battle, Beat, Fighter } from '@axe/domain/rules5e/battle';
 import { magicItemOf } from '@axe/domain/rules5e/magic-items';
 import type {
   Creature,
+  CreatureAction,
   Inscribing,
   RulesEdition,
   Spell,
@@ -34,10 +35,18 @@ export function wizardsBook(level: number, edition: RulesEdition, top: number, h
   return { of: 'wizard', top, holds, ...(edition === '5.1' && level >= 2 ? { halves: 'evocation' } : {}) };
 }
 
-function bookedOf({ actions = [] }: Creature): (SpellsAction & Required<Pick<SpellsAction, 'inscribes'>>) | undefined {
-  return actions.find(
-    (one): one is ReturnType<typeof bookedOf> & SpellsAction => one.kind === 'spells' && !!one.inscribes
-  );
+/** What somebody casts by that has a book to write spells into. */
+type Booked = SpellsAction & Required<Pick<SpellsAction, 'inscribes'>>;
+
+/** What somebody casts by that has such a book, by each of its callings that gives it one. */
+function booksOf({ actions = [] }: Creature): Booked[] {
+  return actions.filter((one): one is Booked => one.kind === 'spells' && !!one.inscribes);
+}
+
+/** Whether a spell may be written into a book as it is. */
+function mayHold({ inscribes: { of, top, holds } }: Booked, { id, level, ritual, classes }: Spell): boolean {
+  if (level < 1 || level > top || holds.includes(id)) return false;
+  return of === 'rituals' ? ritual === true : classes?.includes(of) === true;
 }
 
 /**
@@ -45,14 +54,14 @@ function bookedOf({ actions = [] }: Creature): (SpellsAction & Required<Pick<Spe
  * it.
  */
 export function copyingOf(battle: Battle, { creature, dead, hp }: Fighter): Copying[] {
-  const inscribes = bookedOf(creature)?.inscribes;
-  if (!inscribes || dead || hp <= 0) return [];
-  const { of, top, holds, halves } = inscribes;
+  const books = booksOf(creature);
+  if (books.length < 1 || dead || hp <= 0) return [];
   return Object.entries(battle.pouch ?? {}).flatMap(([item, count]) => {
     const scroll = count > 0 ? magicItemOf(item) : null;
     const spell = scroll?.sort === 'scroll' && scroll.of ? battle.spellOf(scroll.of) : undefined;
-    if (!spell || spell.level < 1 || spell.level > top || holds.includes(spell.id)) return [];
-    if (of === 'rituals' ? !spell.ritual : !spell.classes?.includes(of)) return [];
+    const book = spell && books.find((one) => mayHold(one, spell));
+    if (!spell || !book) return [];
+    const { halves } = book.inscribes;
     const share = halves !== undefined && spell.school === halves ? 0.5 : 1;
     const cost = spell.level * COPIED_GOLD * share;
     if (cost > (battle.purse ?? 0)) return [];
@@ -83,19 +92,35 @@ export function copyInto(battle: Battle, fighter: Fighter, spell: string, draw: 
 }
 
 /**
- * A creature with spells written into its book besides those it had: it casts them as rituals, and has them to ready.
+ * A creature with spells written into its book besides those it had, each into the first that may hold it where it has
+ * more than one: it casts them as rituals, and has them to ready.
  */
 export function withScribed(
   creature: Creature,
   scribed: readonly string[] | undefined,
   spellOf: (id: string) => Spell | undefined
 ): Creature {
-  const casting = bookedOf(creature);
-  const spells = (scribed ?? []).flatMap((id) => (casting?.inscribes.holds.includes(id) ? [] : (spellOf(id) ?? [])));
-  if (!casting || spells.length < 1) return creature;
+  const books = booksOf(creature);
+  if (books.length < 1 || !scribed?.length) return creature;
+  const written = new Map<CreatureAction, SpellsAction>();
+  for (const book of books) {
+    const spells = scribed
+      .flatMap((id) => spellOf(id) ?? [])
+      .filter((spell) => {
+        const holder = books.length < 2 ? book : books.find((one) => mayHold(one, spell));
+        return holder === book && !book.inscribes.holds.includes(spell.id);
+      });
+    if (spells.length > 0) written.set(book, bookWith(book, spells));
+  }
+  if (written.size < 1) return creature;
+  return { ...creature, actions: creature.actions?.map((one) => written.get(one) ?? one) };
+}
+
+/** What somebody casts by with some spells written into its book. */
+function bookWith(casting: Booked, spells: readonly Spell[]): SpellsAction {
   const ids = spells.map(({ id }) => id);
   const rituals = spells.filter(({ ritual }) => ritual).map(({ id }) => id);
-  const written: SpellsAction = {
+  return {
     ...casting,
     inscribes: { ...casting.inscribes, holds: [...casting.inscribes.holds, ...ids] },
     ...(rituals.length > 0
@@ -105,7 +130,6 @@ export function withScribed(
       ? { changes: casting.changes.map((one) => ({ ...one, come: [...one.come, ...meantFor(one, spells)] })) }
       : {}),
   };
-  return { ...creature, actions: creature.actions?.map((one) => (one === casting ? written : one)) };
 }
 
 /** Those of the spells written into a book that a change may take out of it (see `SpellChange.fromBook`). */

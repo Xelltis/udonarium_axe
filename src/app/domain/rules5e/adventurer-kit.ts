@@ -32,7 +32,13 @@ export const CHA = 5;
 
 /** What an adventurer comes to at a level, which its calling makes its sheet out of. */
 export interface Numbers {
+  /** The level it has in the calling its sheet is made by, and of all it follows together where that is told. */
   level: number;
+  whole?: number;
+  /** Whether that calling is one it took up beside the one it set out in, which trains it in less. */
+  isTakenUp?: true;
+  /** Whether what its callings make of it is put together after (see `mixed`). */
+  isMixed?: true;
   edition: RulesEdition;
   scores: readonly number[];
   mod: readonly number[];
@@ -78,8 +84,8 @@ export interface Feature {
   trait: CreatureTrait;
   /** The choice of its calling it is there by, and what has to have been chosen. */
   picked?: readonly [choice: string, option: string];
-  /** What of it goes by the level and the ability modifiers, such as how often it may be used. */
-  scale?: (level: number, mod: readonly number[]) => Partial<CreatureTrait>;
+  /** What of it goes by the level, the ability modifiers and the proficiency bonus, such as how often it may be used. */
+  scale?: (level: number, mod: readonly number[], skill: number) => Partial<CreatureTrait>;
   /** What of it goes by what was chosen by its calling, so far as its level has it choose. */
   chosen?: (picks: ClassPicks) => Partial<CreatureTrait>;
   /** What of it is there only while it wears no armour and carries no shield. */

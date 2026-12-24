@@ -1,4 +1,5 @@
 import { BRILLIANT_HELM, HELM_OF_BRILLIANCE } from '@axe/domain/rules5e/brilliant-helm';
+import { followsAny } from '@axe/domain/rules5e/callings';
 import { CUBE_FACES, FORCE_CUBE } from '@axe/domain/rules5e/cube-faces';
 import { wearsAnyones } from '@axe/domain/rules5e/device-lore';
 import {
@@ -70,7 +71,7 @@ const ANY_CASTER = ['bard', 'cleric', 'druid', ...ARCANE];
 
 function isOneOf(callings: readonly string[]): GearBook['suits'] {
   return (creature, _, edition) =>
-    wearsAnyones(creature, edition) || (isOwn(creature) ? isCaster(creature) : callings.includes(creature.id));
+    wearsAnyones(creature, edition) || (isOwn(creature) ? isCaster(creature) : followsAny(creature, callings));
 }
 
 /** Whether somebody casts spells, or puts on what is meant for those who do. */

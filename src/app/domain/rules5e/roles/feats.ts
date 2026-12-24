@@ -8,18 +8,21 @@ import type { Creature, CreatureAction, CreatureTrait, RulesEdition } from '@axe
 import { DAMAGE_KINDS } from '@axe/domain/rules5e/rules-data';
 import { SKILLS } from '@axe/domain/rules5e/skills';
 
+/** One of the callings somebody follows so far, the level it has in that, and what it chose by it. */
+export interface FollowedSoFar {
+  readonly role: AdventurerRole;
+  readonly level: number;
+  readonly picks: ClassPicks;
+}
+
 /** A feat an adventurer may take in place of raising its abilities, and what it asks of it. */
 export interface Feat {
   id: string;
   trait: CreatureTrait;
   /** The abilities one of which it raises by one, where it raises any. */
   raises?: readonly number[];
-  /** Whether it may be taken by one with these scores and spells, of this calling and level, who chose this so far. */
-  may?: (
-    scores: readonly number[],
-    casts: boolean,
-    asked: { readonly role: AdventurerRole; readonly level: number; readonly picks: ClassPicks }
-  ) => boolean;
+  /** Whether it may be taken by one with these scores and spells who follows these callings. */
+  may?: (scores: readonly number[], casts: boolean, followed: readonly FollowedSoFar[]) => boolean;
   /**
    * Which of the kinds of its book it is: one of a past, one of those anybody of the fourth level may take, a style of
    * fighting for those whose calling teaches any, or a boon of the nineteenth.

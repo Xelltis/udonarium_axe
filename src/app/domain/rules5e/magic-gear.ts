@@ -1,4 +1,5 @@
 import { armsMade } from '@axe/domain/rules5e/arming';
+import { followsAny } from '@axe/domain/rules5e/callings';
 import { UNTRAINED } from '@axe/domain/rules5e/clothing';
 import { wearsAnyones } from '@axe/domain/rules5e/device-lore';
 import { ARMOURS, WEIGHT_OF } from '@axe/domain/rules5e/gear-armour';
@@ -102,7 +103,7 @@ const byCaster: GearBook['suits'] = (creature, _, edition) => wearsAnyones(creat
 /** Whether somebody is a sorcerer, a warlock or a wizard, or is attuned to what is meant for them. */
 const byArcane: GearBook['suits'] = (creature, _, edition) =>
   wearsAnyones(creature, edition) ||
-  (isOwn(creature) ? isCaster(creature) : ['wizard', 'sorcerer', 'warlock'].includes(creature.id));
+  (isOwn(creature) ? isCaster(creature) : followsAny(creature, ['wizard', 'sorcerer', 'warlock']));
 
 /** What the clawed gauntlets of demon armour have whoever wears it strike unarmed with. */
 const CLAWS = { dice: '1d8', type: 'slashing', toHit: 1, toHarm: 1 } as const;

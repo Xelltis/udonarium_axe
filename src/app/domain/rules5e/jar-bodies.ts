@@ -4,6 +4,7 @@ import { clothed, hampersOf, lessWorn } from '@axe/domain/rules5e/clothing';
 import { isWeaponBlow } from '@axe/domain/rules5e/dropped-weapons';
 import { doffingS } from '@axe/domain/rules5e/gear-armour';
 import { abilityOfSkill, ROPED } from '@axe/domain/rules5e/gear-kit';
+import { hitDiceOf } from '@axe/domain/rules5e/hit-dice';
 import { asOnlyWeapon } from '@axe/domain/rules5e/item-stores';
 import { isAttuned, isCurse, withGear } from '@axe/domain/rules5e/magic-items';
 import {
@@ -295,9 +296,10 @@ function inBody(host: Creature, mind: Creature, edition: RulesEdition): Creature
   const scores = scoresOf(host, mind);
   const common = {
     id: mind.id,
+    callings: mind.callings,
     alignment: mind.alignment,
     scores,
-    hitDiceMany: Number(/^(\d+)d/.exec(host.hitDice)?.[1] ?? 1),
+    hitDiceMany: hitDiceOf(host),
     cr: mind.cr,
     xp: host.xp,
     everySave: mind.everySave,

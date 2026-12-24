@@ -2128,6 +2128,8 @@ export interface SpellKnown {
   of?: string;
   /** The ability it is cast with, where that is another than that of what casts it. */
   by?: Ability;
+  /** Whether it takes a slot of the pact of a warlock, and no other. */
+  ofPact?: true;
 }
 
 /**
@@ -2670,6 +2672,8 @@ export interface SpellsAction extends ActionBase {
   restoredBySlot?: number;
   /** What its slots are counted under apart from the others of whoever casts by it (see `slotKeyOf`). */
   apart?: string;
+  /** The calling whose spells it casts, for one who follows several (see `mixed`). */
+  calling?: string;
   /** Where the one who casts may go at once after it. */
   onward?: Going;
   /** Whether it casts them on behalf of another alone, who tells it what they wish for (see `isWishedOf`). */
@@ -3611,6 +3615,8 @@ export interface Unarmoured {
   readonly by: readonly Ability[];
   /** Whether it goes by that only while it holds no shield either. */
   readonly noShield?: true;
+  /** What else it has to go by, by another of its callings: it goes by the best of all that hold as things stand. */
+  readonly or?: readonly Unarmoured[];
 }
 
 /** What somebody has been trained to wear and to hold against blows. */
@@ -3631,6 +3637,8 @@ export interface Creature {
   name: string;
   /** What people an adventurer is of, and what it was before. */
   origin?: { readonly people: string; readonly past: string };
+  /** The level it has in each of its callings, for an adventurer who follows more than one (see `levelIn`). */
+  callings?: Readonly<Partial<Record<string, number>>>;
   /** What it makes its blows out of, for an adventurer who keeps track of the weapons it carries (see `Arming`). */
   arms?: Arming;
   size: CreatureSize;

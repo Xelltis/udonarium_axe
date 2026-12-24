@@ -49,7 +49,12 @@ export function plansToUse(battle: Battle, fighter: Fighter): (use: Use) => Hand
   };
   let isFull: boolean | undefined;
   let isArmed: boolean | undefined;
-  let hasFocus: boolean | undefined;
+  const hasFocus = new Map<string | undefined, boolean>();
+  const mayFocus = (calling?: string): boolean => {
+    const known = hasFocus.get(calling) ?? hasFocusUp(battle, fighter, calling);
+    hasFocus.set(calling, known);
+    return known;
+  };
   let freed: HandsPlan | null | undefined;
   return (use) => {
     const { action, cast, standing, released, bursts } = use;
@@ -68,7 +73,7 @@ export function plansToUse(battle: Battle, fighter: Fighter): (use: Use) => Hand
       return isArmed ? AS_IT_IS : null;
     }
     const isByFocus = takes === 'free' || TAKE_SYMBOL.includes(spell.id);
-    if (isByFocus && (hasFocus ??= hasFocusUp(battle, fighter))) return AS_IT_IS;
+    if (isByFocus && mayFocus(action.kind === 'spells' ? action.calling : undefined)) return AS_IT_IS;
     if (freed === undefined) freed = planToFree(battle, fighter);
     return freed;
   };
@@ -84,11 +89,15 @@ function isArcaneFocus(name: string): boolean {
   return item !== null && /^(?:staff|wand)-of-/.test(item.base);
 }
 
-/** Whether a fighter has up what it may cast by in place of the components of a spell: on its shield, or in its hand. */
-function hasFocusUp(battle: Battle, fighter: Fighter): boolean {
-  const { shield, held } = armsOfOwn(fighter)?.focus ?? {};
+/**
+ * Whether a fighter has up what it may cast by in place of the components of a spell, of one of its callings where it
+ * follows several: on its shield, or in its hand.
+ */
+function hasFocusUp(battle: Battle, fighter: Fighter, calling?: string): boolean {
+  const arms = armsOfOwn(fighter);
+  const { shield, held } = (calling === undefined ? arms?.focus : arms?.focusOf?.[calling]) ?? {};
   if (shield && hasShieldUp(fighter)) return true;
-  const isArcane = battle.edition !== '5.1' && BY_ARCANE_FOCUS.includes(fighter.creature.id);
+  const isArcane = battle.edition !== '5.1' && BY_ARCANE_FOCUS.includes(calling ?? fighter.creature.id);
   return gripOf(battle, fighter).some((name) => held?.includes(name) || (isArcane && isArcaneFocus(name)));
 }
 

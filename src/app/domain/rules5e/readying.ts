@@ -1,11 +1,12 @@
 import type { Battle, Fighter, Readied } from '@axe/domain/rules5e/battle';
-import type { Creature, SpellKnown, SpellsAction } from '@axe/domain/rules5e/rules-data';
+import type { Creature, CreatureAction, SpellKnown, SpellsAction } from '@axe/domain/rules5e/rules-data';
 
-/** What somebody casts the spells it prepares by, where it may change them as it finishes a long rest. */
-function castingOf({ actions = [] }: Creature): (SpellsAction & Required<Pick<SpellsAction, 'readies'>>) | undefined {
-  return actions.find(
-    (one): one is ReturnType<typeof castingOf> & SpellsAction => one.kind === 'spells' && !!one.readies
-  );
+/** What somebody casts the spells it prepares by. */
+type Preparing = SpellsAction & Required<Pick<SpellsAction, 'readies'>>;
+
+/** What somebody casts the spells it prepares by, by each of its callings that lets it change them after a long rest. */
+function castingsOf({ actions = [] }: Creature): Preparing[] {
+  return actions.filter((one): one is Preparing => one.kind === 'spells' && !!one.readies);
 }
 
 /** One of the spells of a creature with another in its place, which is cast as the first was: by its slots, or without. */
@@ -13,14 +14,26 @@ function takingPlace({ as: _, slot, ...one }: SpellKnown, { slot: at, ...come }:
   return { ...one, ...come, ...(slot === undefined ? {} : { slot: at ?? slot }) };
 }
 
-/** The same creature with a spell it has ready given up for another, or as it is where it has not the one or has the other. */
-function exchanged(creature: Creature, gone: string, come: SpellKnown): Creature {
-  const isIn = (one: SpellsAction): boolean => one.spells.some(({ spell }) => spell === gone);
-  const all = (creature.actions ?? []).filter((one): one is SpellsAction => one.kind === 'spells');
-  const casting = [castingOf(creature), ...all].find((one) => one && isIn(one));
-  if (!casting || casting.spells.some(({ spell }) => spell === come.spell)) return creature;
-  const spells = casting.spells.map((one) => (one.spell === gone ? takingPlace(one, come) : one));
-  return { ...creature, actions: creature.actions?.map((one) => (one === casting ? { ...casting, spells } : one)) };
+/**
+ * The same creature with a spell it has ready by a calling given up for another, or as it is where it has not the one or
+ * has the other: out of whatever slots it casts the spells of that calling, it has the other among them.
+ */
+function exchanged(creature: Creature, gone: string, come: SpellKnown, calling?: string): Creature {
+  const isIn = (one: SpellsAction, id: string): boolean => one.spells.some(({ spell }) => spell === id);
+  const all = (creature.actions ?? []).filter((one): one is SpellsAction => {
+    return one.kind === 'spells' && (calling === undefined || one.calling === calling);
+  });
+  const having = [...castingsOf(creature).filter((one) => all.includes(one)), ...all].filter((one) => isIn(one, gone));
+  const changing = new Set<CreatureAction>(calling === undefined ? having.slice(0, 1) : having);
+  if (changing.size < 1 || having.slice(0, 1).some((one) => isIn(one, come.spell))) return creature;
+  const change = (one: SpellsAction): SpellsAction => ({
+    ...one,
+    spells: one.spells.map((each) => (each.spell === gone ? takingPlace(each, come) : each)),
+  });
+  return {
+    ...creature,
+    actions: creature.actions?.map((one) => (one.kind === 'spells' && changing.has(one) ? change(one) : one)),
+  };
 }
 
 /**
@@ -30,16 +43,19 @@ function exchanged(creature: Creature, gone: string, come: SpellKnown): Creature
 export function withReadied(creature: Creature, readied: readonly Readied[] = []): Creature {
   const left = [...readied];
   for (;;) {
-    const at = left.findIndex(({ spell, instead }) => exchanged(creature, instead.spell, spell) !== creature);
+    const changedBy = ({ spell, instead, calling }: Readied): Creature => {
+      return exchanged(creature, instead.spell, spell, calling);
+    };
+    const at = left.findIndex((one) => changedBy(one) !== creature);
     if (at < 0) return creature;
-    const [{ spell, instead }] = left.splice(at, 1);
-    creature = exchanged(creature, instead.spell, spell);
+    const [one] = left.splice(at, 1);
+    creature = changedBy(one);
   }
 }
 
 /** Has somebody have a spell ready in place of another of its own till its next long rest. */
 export function readyInstead(fighter: Fighter, change: Readied): void {
-  fighter.creature = exchanged(fighter.creature, change.instead.spell, change.spell);
+  fighter.creature = exchanged(fighter.creature, change.instead.spell, change.spell, change.calling);
   fighter.readied = [...(fighter.readied ?? []), change];
 }
 
@@ -47,13 +63,14 @@ export function readyInstead(fighter: Fighter, change: Readied): void {
  * Has somebody have a spell ready in place of one it has ready now, till it changes that again: what it gave up for
  * that one before stays what it has given up.
  */
-export function readyForGood(fighter: Fighter, gone: string, come: SpellKnown): void {
+export function readyForGood(fighter: Fighter, gone: string, come: SpellKnown, calling?: string): void {
   const readied = [...(fighter.readied ?? [])];
-  const at = readied.findIndex(({ spell }) => spell.spell === gone);
+  const at = readied.findIndex((one) => one.spell.spell === gone && one.calling === calling);
   const instead = at < 0 ? { spell: gone } : readied[at].instead;
   const isBack = instead.spell === come.spell;
-  readied.splice(at < 0 ? readied.length : at, 1, ...(isBack ? [] : [{ spell: come, instead, stays: true as const }]));
-  fighter.creature = exchanged(fighter.creature, gone, come);
+  const now: Readied = { spell: come, instead, stays: true, ...(calling === undefined ? {} : { calling }) };
+  readied.splice(at < 0 ? readied.length : at, 1, ...(isBack ? [] : [now]));
+  fighter.creature = exchanged(fighter.creature, gone, come, calling);
   fighter.readied = readied.length > 0 ? readied : undefined;
 }
 
@@ -65,7 +82,8 @@ export function readyAsBefore(fighter: Fighter, count = Infinity): void {
   const readied = [...(fighter.readied ?? [])];
   const own = fighter.unshaped ? 'unshaped' : 'creature';
   const undone = readied.filter(({ stays }) => !stays).slice(-Math.min(count, readied.length));
-  for (const { spell, instead } of undone.reverse()) fighter[own] = exchanged(fighter[own]!, spell.spell, instead);
+  for (const { spell, instead, calling } of undone.reverse())
+    fighter[own] = exchanged(fighter[own]!, spell.spell, instead, calling);
   const left = readied.filter((one) => !undone.includes(one));
   fighter.readied = left.length > 0 ? left : undefined;
 }
@@ -75,15 +93,15 @@ export function readyAsBefore(fighter: Fighter, count = Infinity): void {
  * without, as long as it may change any more of those it has.
  */
 export function cureChangesOf({ spellOf }: Pick<Battle, 'spellOf'>, { creature, readied = [] }: Fighter): Readied[] {
-  const casting = castingOf(creature);
-  const { cures = [], spares = [], most = Infinity } = casting?.readies ?? {};
-  const given = spares.find((id) => !readied.some(({ instead }) => instead.spell === id));
-  const instead = casting?.spells.find(({ spell }) => spell === given);
-  if (!instead || readied.filter(({ stays }) => !stays).length >= most) return [];
-  return cures.flatMap((id) => {
-    const level = spellOf(id)?.level;
-    return level === undefined || readied.some(({ spell }) => spell.spell === id)
-      ? []
-      : [{ spell: { spell: id, slot: level }, instead }];
+  return castingsOf(creature).flatMap(({ calling, spells, readies: { cures, spares, most = Infinity } }) => {
+    const own = readied.filter((one) => one.calling === calling);
+    const given = spares.find((id) => !own.some(({ instead }) => instead.spell === id));
+    const instead = spells.find(({ spell }) => spell === given);
+    if (!instead || own.filter(({ stays }) => !stays).length >= most) return [];
+    return cures.flatMap((id): Readied[] => {
+      const level = spellOf(id)?.level;
+      if (level === undefined || own.some(({ spell }) => spell.spell === id)) return [];
+      return [{ spell: { spell: id, slot: level }, instead, ...(calling === undefined ? {} : { calling }) }];
+    });
   });
 }

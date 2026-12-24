@@ -3,6 +3,7 @@ import { homeOf, isTagged, othersAbout } from '@axe/domain/rules5e/battle';
 import { footprintOf, hasRoom } from '@axe/domain/rules5e/battle-ground';
 import { hasSeenBeast } from '@axe/domain/rules5e/beasts-met';
 import type { SpellCast } from '@axe/domain/rules5e/blows';
+import { levelIn } from '@axe/domain/rules5e/callings';
 import { beInShape } from '@axe/domain/rules5e/changing';
 import { dropEffects, traitOf } from '@axe/domain/rules5e/conditions';
 import { isInWater } from '@axe/domain/rules5e/immersion';
@@ -10,6 +11,7 @@ import { isKeptByChange, keptByChange } from '@axe/domain/rules5e/kept-in-change
 import { inOwnShape, shapeMetIn } from '@axe/domain/rules5e/own-shapes';
 import type { Creature, RulesEdition, ShapeAsked, ShapeKept, Spell } from '@axe/domain/rules5e/rules-data';
 import { CELLS_OF_SIZE, CREATURE_SIZES, modifierOf } from '@axe/domain/rules5e/rules-data';
+import { slotKeyOf } from '@axe/domain/rules5e/slot-keys';
 import { harmARound, mightOf } from '@axe/domain/rules5e/summons';
 import { turnedThingsFor } from '@axe/domain/rules5e/turned-things';
 import { keptInShape } from '@axe/domain/rules5e/wild-shapes';
@@ -62,6 +64,7 @@ export function shapedOf(
     scores,
     saves: form.saves.map((save, at) => save + modifierOf(scores[at]) - modifierOf(form.scores[at])),
     cr: own.cr,
+    ...(own.callings ? { callings: own.callings } : {}),
     xp: own.xp,
     ...(mind ? { tongues: own.tongues, ...voiceIn(form, keeps) } : {}),
     ...(legendary ? {} : { legendary: undefined, legendaryUses: undefined, lair: undefined }),
@@ -308,7 +311,7 @@ function givesUpCasting({ creature: { actions, traits }, used }: Fighter): boole
   return (actions ?? []).some(
     (one) =>
       one.kind === 'spells' &&
-      Object.entries(one.slots ?? {}).some(([level, count]) => count > (used[`slot:${level}`] ?? 0))
+      Object.entries(one.slots ?? {}).some(([level, count]) => count > (used[slotKeyOf(one, level)] ?? 0))
   );
 }
 
@@ -336,7 +339,8 @@ export function worthOfShape(battle: Battle, caster: Fighter, { spell }: SpellCa
 /** The temporary hit points a shape brings whoever takes it by a spell, where it brings any (see `ShapeAsked.temp`). */
 export function tempHpOf({ temp }: ShapeAsked, caster: Fighter, form: Creature): number {
   if (!temp) return 0;
-  return temp === 'form' ? form.hp : Math.floor(caster.creature.cr);
+  const { creature } = caster;
+  return temp === 'form' ? form.hp : levelIn(creature, 'druid') || Math.floor(creature.cr);
 }
 
 /** Whether one who keeps what a spell lets it keep in a shape goes on casting its own spells in it. */

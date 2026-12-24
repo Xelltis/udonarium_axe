@@ -126,9 +126,10 @@ describe('the tools', () => {
 
 describe('what is practised', () => {
   it('is given without a word, and never less for being given again', () => {
-    const practice = new Practice(new ChoicesMade({ 'expertise@1.1': 'stealth' }), 'rogue', '5.2.1');
+    const made = new ChoicesMade({ 'expertise@1.1': 'stealth' });
+    const practice = new Practice(made, 'rogue', '5.2.1');
     practice.begin([{ given: ['stealth', 'arcana'] }]);
-    practice.reach(1);
+    practice.reach(1, { role: 'rogue', isFirst: true, made });
     practice.give(['stealth']);
     expect(practice.all).toMatchObject({ stealth: 2, arcana: 1 });
   });

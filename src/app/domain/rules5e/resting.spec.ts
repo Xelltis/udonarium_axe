@@ -1,11 +1,11 @@
 import type { Fighter } from '@axe/domain/rules5e/battle';
 import { GONE } from '@axe/domain/rules5e/conditions';
+import { HIT_DICE } from '@axe/domain/rules5e/hit-dice';
 import {
   clearAfterFight,
   giveSlotsBack,
   hasRestedLong,
   hasSpentSlots,
-  HIT_DICE,
   mendByRest,
   restingByItself,
   restLong,

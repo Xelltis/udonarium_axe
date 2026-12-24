@@ -16,6 +16,12 @@ import {
 } from '@axe/domain/rules5e/rules-data';
 import { withScribed } from '@axe/domain/rules5e/scribing';
 
+/** By what of its calling somebody changes a spell for another, and which calling, for one who follows several. */
+export interface ChangedBy {
+  readonly by: SpellChanger;
+  readonly calling?: string;
+}
+
 /**
  * Something somebody has chosen anew, or done about its book, as a seat asks for it; or some days it has the party stay
  * somewhere, or a journey it has that go on.
@@ -23,7 +29,7 @@ import { withScribed } from '@axe/domain/rules5e/scribing';
 export type AfreshAsked =
   | { readonly is: 'pick'; readonly id: string; readonly option: string }
   | { readonly is: 'settle' }
-  | { readonly is: 'spell'; readonly by: SpellChanger; readonly gone: string; readonly come: string }
+  | ({ readonly is: 'spell'; readonly gone: string; readonly come: string } & ChangedBy)
   | { readonly is: 'name'; readonly who: string }
   | { readonly is: 'copy'; readonly spell: string }
   | { readonly is: 'stay'; readonly days: number }
@@ -35,6 +41,20 @@ const PART = '/';
 const ON_ROAD = 'road';
 const AT_GALLOP = 'gallop';
 
+/** What stands between by what a spell is changed and the calling that is of. */
+const OF = '~';
+
+/** Writes down by what somebody changes a spell, which tells one row of such changes from another as well. */
+export function writeChangedBy({ by, calling }: ChangedBy): string {
+  return calling === undefined ? by : `${by}${OF}${calling}`;
+}
+
+function readChangedBy(written: string): ChangedBy | undefined {
+  const [named, calling] = written.split(OF);
+  const by = SPELL_CHANGERS.find((each) => each === named);
+  return by && { by, ...(calling ? { calling } : {}) };
+}
+
 /** Writes down what somebody chooses anew, for the seat that is to see to it. */
 export function writeAfresh(asked: AfreshAsked): string {
   switch (asked.is) {
@@ -43,7 +63,7 @@ export function writeAfresh(asked: AfreshAsked): string {
     case 'settle':
       return asked.is;
     case 'spell':
-      return [asked.is, asked.by, asked.gone, asked.come].join(PART);
+      return [asked.is, writeChangedBy(asked), asked.gone, asked.come].join(PART);
     case 'name':
       return [asked.is, asked.who].join(PART);
     case 'copy':
@@ -64,10 +84,10 @@ export function writeAfresh(asked: AfreshAsked): string {
 /** Reads what somebody chooses anew, or null for anything else. */
 export function readAfresh(written: string): AfreshAsked | null {
   const [is, one = '', two = '', three = '', ...more] = written.split(PART);
-  const by = SPELL_CHANGERS.find((each) => each === one);
+  const by = readChangedBy(one);
   if (is === 'pick' && one && two) return { is, id: one, option: written.slice([is, one, ''].join(PART).length) };
   if (is === 'settle' && one === '') return { is };
-  if (is === 'spell' && by && two && three) return { is, by, gone: two, come: three };
+  if (is === 'spell' && by && two && three) return { is, ...by, gone: two, come: three };
   if (is === 'name' && one) return { is, who: written.slice(is.length + PART.length) };
   if (is === 'copy' && one) return { is, spell: one };
   if (is === 'stay' && isCount(one)) return { is, days: Number(one) };
@@ -104,6 +124,8 @@ export interface PickOpen {
   readonly are?: ChoiceKind;
   /** The calling whose list it is about, where one feat is to be told from another. */
   readonly about?: ChoiceMade['about'];
+  /** The calling it comes with, for one who follows several. */
+  readonly calling?: ChoiceMade['calling'];
   /** What it has now, and all there is to choose from. */
   readonly value: string;
   readonly options: readonly string[];
@@ -112,8 +134,7 @@ export interface PickOpen {
 }
 
 /** Some of its spells somebody may change for others as things stand. */
-export interface SpellsOpen {
-  readonly by: SpellChanger;
+export interface SpellsOpen extends ChangedBy {
   /** Those it may change, by the ids of what it has ready now. */
   readonly gone: readonly string[];
   /** What may be ready in place of each, by the ids of those. */
@@ -143,7 +164,7 @@ export function picksOpen({ afresh, grownFrom }: Fighter, choices: readonly Choi
   const isChanged = ({ id, value }: ChoiceMade): boolean => isOther(afresh?.picks, id, value);
   const hasRested = afresh !== undefined && afresh.after !== 'study';
   return choices.flatMap((one) => {
-    const { id, from, group, nth, are, about, value } = one;
+    const { id, from, group, nth, are, about, calling, value } = one;
     const rest = group ? choices.filter((each) => each !== one && each.group === group) : [];
     const isNew = isGrown(one);
     if (!isNew && !(hasRested && isRested(one) && !rest.some(isChanged))) return [];
@@ -154,6 +175,7 @@ export function picksOpen({ afresh, grownFrom }: Fighter, choices: readonly Choi
       ...(nth === undefined ? {} : { nth }),
       ...(are ? { are } : {}),
       ...(about ? { about } : {}),
+      ...(calling ? { calling } : {}),
     };
     return [{ id, from, ...place, value, options, ...(isNew ? { isGrown: true as const } : {}) }];
   });
@@ -199,15 +221,21 @@ export function asChosen(
 }
 
 /** What somebody has ready now where it had a spell by its calling before it changed any. */
-function nowOf({ readied = [] }: Fighter, first: string): string {
-  return readied.find(({ instead }) => instead.spell === first)?.spell.spell ?? first;
+function nowOf({ readied = [] }: Fighter, first: string, calling?: string): string {
+  const changed = readied.find((one) => one.instead.spell === first && one.calling === calling);
+  return changed?.spell.spell ?? first;
 }
 
-/** What somebody casts its spells by that it may change any of. */
-function changingOf({ creature }: Fighter): (SpellsAction & Required<Pick<SpellsAction, 'changes'>>) | undefined {
-  return creature.actions?.find(
-    (one): one is ReturnType<typeof changingOf> & SpellsAction => one.kind === 'spells' && !!one.changes
-  );
+type Changing = SpellsAction & Required<Pick<SpellsAction, 'changes'>>;
+
+/** What somebody casts its spells by that it may change any of, by each of its callings. */
+function changingOf({ creature }: Fighter): Changing[] {
+  return (creature.actions ?? []).filter((one): one is Changing => one.kind === 'spells' && !!one.changes);
+}
+
+/** What a spell somebody first had by a calling is written down as, once it has changed it. */
+function firstKey(spell: string, calling?: string): string {
+  return calling === undefined ? spell : `${spell}${OF}${calling}`;
 }
 
 /**
@@ -216,22 +244,35 @@ function changingOf({ creature }: Fighter): (SpellsAction & Required<Pick<Spells
  * another creature changes none.
  */
 export function spellsAfresh({ spellOf }: Pick<Battle, 'spellOf'>, fighter: Fighter): SpellsOpen[] {
-  const { afresh, unshaped } = fighter;
-  const casting = changingOf(fighter);
-  if (!casting || unshaped) return [];
-  const has = new Set(casting.spells.map(({ spell }) => spell));
   const levelOf = (id: string): number => spellOf(id)?.level ?? 0;
-  return casting.changes.flatMap(({ by, gone, come, after, most = Infinity, sameLevel, studies, seconds = 0 }) => {
+  if (fighter.unshaped) return [];
+  return changingOf(fighter).flatMap((casting) =>
+    changesOf(fighter, casting, levelOf, (id) => spellOf(id) !== undefined)
+  );
+}
+
+/** The changes one of the callings of somebody lets it make of its spells as things stand. */
+function changesOf(
+  fighter: Fighter,
+  { spells, changes, calling }: Changing,
+  levelOf: (id: string) => number,
+  isKnown: (id: string) => boolean
+): SpellsOpen[] {
+  const { afresh } = fighter;
+  const has = new Set(spells.map(({ spell }) => spell));
+  const now = (id: string): string => nowOf(fighter, id, calling);
+  return changes.flatMap(({ by, gone, come, after, most = Infinity, sameLevel, studies, seconds = 0 }) => {
     if (!isOpenAfter(after, afresh)) return [];
-    const changed = gone.filter((id) => isOther(afresh?.spells, id, nowOf(fighter, id)));
-    const open = (changed.length >= most ? changed : gone).map((id) => nowOf(fighter, id)).filter((id) => has.has(id));
-    const fresh = come.filter((id) => !has.has(id) && spellOf(id) !== undefined);
+    const changed = gone.filter((id) => isOther(afresh?.spells, firstKey(id, calling), now(id)));
+    const open = (changed.length >= most ? changed : gone).map(now).filter((id) => has.has(id));
+    const fresh = come.filter((id) => !has.has(id) && isKnown(id));
     if (open.length < 1 || fresh.length < 1) return [];
     const comeFor = (one: string): readonly string[] =>
       sameLevel ? fresh.filter((id) => levelOf(id) === levelOf(one)) : fresh;
-    const isStudied = afresh?.studied?.includes(by) === true;
+    const isStudied = afresh?.studied?.includes(writeChangedBy({ by, calling })) === true;
     const prayed = open.reduce((sum, id) => sum + levelOf(id), 0) * PREPARED_S;
-    return [{ by, gone: open, comeFor, seconds: isStudied ? 0 : studies ? prayed : seconds }];
+    const wait = isStudied ? 0 : studies ? prayed : seconds;
+    return [{ by, ...(calling === undefined ? {} : { calling }), gone: open, comeFor, seconds: wait }];
   });
 }
 
@@ -244,20 +285,21 @@ function atHand({ id, level }: Spell): SpellKnown {
 export function changeSpell(
   battle: Pick<Battle, 'spellOf'>,
   fighter: Fighter,
-  by: SpellChanger,
+  { by, calling }: ChangedBy,
   gone: string,
   come: string
 ): number | null {
-  const open = spellsAfresh(battle, fighter).find((one) => one.by === by);
+  const open = spellsAfresh(battle, fighter).find((one) => one.by === by && one.calling === calling);
   const spell = battle.spellOf(come);
   if (!open?.gone.includes(gone) || !spell || !open.comeFor(gone).includes(come)) return null;
-  const first = fighter.readied?.find((one) => one.spell.spell === gone)?.instead.spell ?? gone;
+  const had = fighter.readied?.find((one) => one.spell.spell === gone && one.calling === calling);
+  const first = firstKey(had?.instead.spell ?? gone, calling);
   const afresh: Afresh = fighter.afresh ?? { after: 'study' };
   fighter.afresh = {
     ...afresh,
     spells: { [first]: gone, ...afresh.spells },
-    ...(open.seconds > 0 ? { studied: [...(afresh.studied ?? []), by] } : {}),
+    ...(open.seconds > 0 ? { studied: [...(afresh.studied ?? []), writeChangedBy({ by, calling })] } : {}),
   };
-  readyForGood(fighter, gone, atHand(spell));
+  readyForGood(fighter, gone, atHand(spell), calling);
   return open.seconds;
 }

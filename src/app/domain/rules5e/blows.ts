@@ -153,6 +153,7 @@ import {
 } from '@axe/domain/rules5e/harm';
 import { metalsOf, touchingHeat } from '@axe/domain/rules5e/heated';
 import { atopLeap, leapToStrike } from '@axe/domain/rules5e/high-jumps';
+import { hitDiceOf } from '@axe/domain/rules5e/hit-dice';
 import { laidByPool, takenByPool } from '@axe/domain/rules5e/hp-pools';
 import { breakHorde, fendOff, turnTide } from '@axe/domain/rules5e/hunting';
 import { hears } from '@axe/domain/rules5e/hushed';
@@ -1279,7 +1280,7 @@ export function mayBeGiven(battle: Battle, giver: Fighter, one: Fighter, action:
 
 /** Whether a spell takes something for each hit die of its target of which the party has not enough for this one. */
 function isTooDear(battle: Battle, priced: NonNullable<Spell['priced']>, { creature }: Fighter): boolean {
-  const dice = Math.max(1, Number.parseInt(creature.hitDice, 10) || 1);
+  const dice = Math.max(1, hitDiceOf(creature));
   return timesPaidFor(battle, { priced }, 'hitDie', dice) < dice;
 }
 
@@ -2125,15 +2126,18 @@ export function slotsLeft(fighter: Fighter, action: SpellsAction, least: number)
  * The level of the slot a creature spends to give back a use of what casts spells that has none left, where that may
  * be given back so and it has a slot of that level left; none where it may not.
  */
-function slotRestoring(fighter: Fighter, { restoredBySlot: level }: SpellsAction): number | undefined {
-  return level !== undefined && slotsOfLevelLeft(fighter, level) > 0 ? level : undefined;
+function slotRestoring(fighter: Fighter, { restoredBySlot: level, apart }: SpellsAction): number | undefined {
+  return level !== undefined && slotsOfLevelLeft(fighter, level, apart) > 0 ? level : undefined;
 }
 
-/** How many slots of a level a creature has left, of those of whatever it casts spells with slots by. */
-export function slotsOfLevelLeft(fighter: Fighter, level: number): number {
+/**
+ * How many slots of a level a creature has left, of those of whatever it casts spells with slots by, or of those that
+ * are counted `under` something apart from them (see `slotKeyOf`).
+ */
+export function slotsOfLevelLeft(fighter: Fighter, level: number, under?: string): number {
   const lists = (fighter.creature.actions ?? []).filter((one): one is SpellsAction => one.kind === 'spells');
-  const most = Math.max(0, ...lists.map(({ slots, apart }) => (apart ? 0 : (slots?.[level] ?? 0))));
-  return most - (fighter.used[`slot:${level}`] ?? 0);
+  const most = Math.max(0, ...lists.map(({ slots, apart }) => (apart === under ? (slots?.[level] ?? 0) : 0)));
+  return most - (fighter.used[slotKeyOf({ apart: under }, level)] ?? 0);
 }
 
 /**
@@ -2171,7 +2175,8 @@ export function spend(fighter: Fighter, use: Use): void {
   const { action, cast } = use;
   if (cast?.restores !== undefined) {
     const key = action.pool ?? action.name;
-    fighter.used[`slot:${cast.restores}`] = (fighter.used[`slot:${cast.restores}`] ?? 0) + 1;
+    const paid = slotKeyOf(action.kind === 'spells' ? action : undefined, cast.restores);
+    fighter.used[paid] = (fighter.used[paid] ?? 0) + 1;
     fighter.used[key] = Math.max(0, (fighter.used[key] ?? 0) - 1);
   }
   const isPaid = use.pending === true && action.kind === 'spells' && (action.casts ?? 1) > 1;

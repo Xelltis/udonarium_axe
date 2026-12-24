@@ -205,7 +205,7 @@ import { castingFrom } from '@axe/domain/rules5e/shared-senses';
 import { mayDoffShield, mayDonShield } from '@axe/domain/rules5e/shields';
 import { groundUnshut, mayLift, mayRollTo, rollingOf, shutInAt } from '@axe/domain/rules5e/shutting';
 import { underSky } from '@axe/domain/rules5e/skies';
-import { slotKeyOf } from '@axe/domain/rules5e/slot-keys';
+import { PACT_SLOTS, slotKeyOf } from '@axe/domain/rules5e/slot-keys';
 import { blastsFrom, caughtByBlast, isFiery, kegsInReach } from '@axe/domain/rules5e/snares';
 import { mayWatchFrom } from '@axe/domain/rules5e/spell-eyes';
 import type { MaterialNeeded } from '@axe/domain/rules5e/spell-materials';
@@ -325,6 +325,10 @@ export interface HandUse {
   readonly left?: number;
   /** The level of the slot a spell takes, or that is spent to give back a use of what casts it. */
   readonly slot?: number;
+  /** Whether that slot is one of the pact of a warlock, which stand beside those of another calling. */
+  readonly pact?: true;
+  /** The calling whose spell it is, for one who follows several. */
+  readonly calling?: string;
   /** How many of what is left of a thing go into it, where that is chosen, and the level a spell is cast at by that. */
   readonly charges?: { readonly count: number; readonly level: number };
   /** The magic item a spell is cast with, where it is out of none of the caster's own, by what that goes by. */
@@ -1101,18 +1105,26 @@ function plainKeyOf({ as, action, cast, standing, trade, way, into, hurried, mak
   if (cast && action.asked) {
     return `${as}/asked/${action.name}/${cast.spell.id}${cast.way ? `/${cast.way}` : ''}`;
   }
-  if (cast?.ritual) return `${as}/spell/${cast.spell.id}/ritual${cast.way ? `/${cast.way}` : ''}`;
+  if (cast?.ritual) return `${as}/spell/${cast.spell.id}/ritual${callingPart(action)}${cast.way ? `/${cast.way}` : ''}`;
   if (cast) return `${as}/spell/${cast.spell.id}/${levelKeyOf(action, cast)}${cast.way ? `/${cast.way}` : ''}`;
   const deed = `${as}/${hurried ? 'hurried' : action.kind === 'attack' ? 'blow' : 'deed'}/${action.name}`;
-  return [deed, trade?.slot, way, into].filter((one) => one !== undefined).join('/');
+  return [deed, trade?.slot, trade?.apart, way, into].filter((one) => one !== undefined).join('/');
+}
+
+/** What tells what one of several callings casts from what the others do. */
+function callingPart(action: CreatureAction): string {
+  return action.kind === 'spells' && action.calling !== undefined ? `~${action.calling}` : '';
 }
 
 /**
  * What tells the casts of a spell by what they take: the slot, or how many charges, and the thing whose those are, two
  * of which may cast the same spell.
  */
-function levelKeyOf({ name }: CreatureAction, { slot, restores, charges, spell, rod, known }: SpellCast): string {
-  const by = spell.notSpell || !magicItemOf(name) ? '' : `@${name.replaceAll('/', '.')}`;
+function levelKeyOf(action: CreatureAction, { slot, restores, charges, spell, rod, known }: SpellCast): string {
+  const { name } = action;
+  const isOfPact = action.kind === 'spells' && action.apart === PACT_SLOTS && slot !== undefined;
+  const item = spell.notSpell || !magicItemOf(name) ? '' : `@${name.replaceAll('/', '.')}`;
+  const by = `${isOfPact ? `~${PACT_SLOTS}` : ''}${callingPart(action)}${item}`;
   return `${slot ?? restores ?? 0}${charges ? `*${charges}` : ''}${rod ? `~${rod}` : ''}${known.keptIn ? `.${known.keptIn.nth}` : ''}${by}`;
 }
 
@@ -1191,6 +1203,11 @@ function wayOf({
   };
 }
 
+/** Whether what a use takes is a slot of a pact that is counted apart from the others of whoever does it. */
+function isPaidByPact({ action, trade }: Use): boolean {
+  return trade?.apart === PACT_SLOTS || (action.kind === 'spells' && action.apart === PACT_SLOTS);
+}
+
 /** A use found behind a key, as a hand is offered it. */
 export function told(
   battle: Battle,
@@ -1254,6 +1271,8 @@ export function told(
     ...(action.asked ? { from: action.name } : {}),
     ...awaitedBy(fighter, action),
     ...(slot ? { slot } : {}),
+    ...(slot && !cast?.rod && isPaidByPact(use) ? { pact: true as const } : {}),
+    ...(action.kind === 'spells' && action.calling !== undefined ? { calling: action.calling } : {}),
     ...(cast?.rod ? { rod: cast.rod } : {}),
     ...(cast?.known.keptIn ? { keptAt: cast.level } : {}),
     ...(cast?.charges ? { charges: { count: cast.charges, level: cast.level } } : {}),
@@ -1327,7 +1346,10 @@ function leftOf(fighter: Fighter, action: CreatureAction, cast: Use['cast']): { 
   if (cast?.slot && action.kind === 'spells') {
     return { left: (action.slots?.[cast.slot] ?? 0) - (fighter.used[slotKeyOf(action, cast.slot)] ?? 0) };
   }
-  if (cast?.restores !== undefined) return { left: slotsOfLevelLeft(fighter, cast.restores) };
+  if (cast?.restores !== undefined) {
+    const under = action.kind === 'spells' ? action.apart : undefined;
+    return { left: slotsOfLevelLeft(fighter, cast.restores, under) };
+  }
   const isOwn = cast && !cast.spell.notSpell && !action.asked && !magicItemOf(action.name);
   if (isOwn || action.perDay === undefined) return {};
   if (fighter.awaits?.[action.pool ?? action.name]) return { left: 0 };

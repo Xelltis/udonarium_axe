@@ -31,8 +31,11 @@ describe('what a feature adds to one damage roll of a spell', () => {
   };
 
   it('is the modifier of the ability of that feature, whichever the spell is cast with', () => {
-    expect(adds('fire-bolt', 'cleric', EVOKER, POTENT, AKIN)).toEqual([
+    expect(adds('fire-bolt', 'wizard', EVOKER, POTENT, AKIN)).toEqual([
       ['Empowered Evocation', 4, undefined],
+      ['Elemental Affinity', 2, 'fire'],
+    ]);
+    expect(adds('fire-bolt', 'cleric', EVOKER, POTENT, AKIN)).toEqual([
       ['Potent Spellcasting', 3, undefined],
       ['Elemental Affinity', 2, 'fire'],
     ]);

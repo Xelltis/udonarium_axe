@@ -1,6 +1,7 @@
 import { restLostBy } from '@axe/domain/rules5e/ailing';
 import type { Battle, Beat, Corrodible, Fighter, Readied } from '@axe/domain/rules5e/battle';
 import { canAct, homeOf } from '@axe/domain/rules5e/battle';
+import { followsAny } from '@axe/domain/rules5e/callings';
 import { readyInstead } from '@axe/domain/rules5e/readying';
 import type { Spell, SpellKnown } from '@axe/domain/rules5e/rules-data';
 import { corrodedOf } from '@axe/domain/rules5e/wearing';
@@ -79,7 +80,7 @@ function cantripToChange(
   able: readonly Fighter[]
 ): { readonly by: Fighter; readonly change: Readied } | undefined {
   for (const by of able) {
-    if (by.creature.id !== CHANGES_CANTRIPS || restLostBy(by, 'longRest') !== undefined) continue;
+    if (!followsAny(by.creature, [CHANGES_CANTRIPS]) || restLostBy(by, 'longRest') !== undefined) continue;
     const instead = knownBy(by).find(({ spell, of = CHANGES_CANTRIPS }) => {
       const book = spellOf(spell);
       return of === CHANGES_CANTRIPS && book?.level === 0 && IDLE_IN_FIGHTS.includes(book.kind);

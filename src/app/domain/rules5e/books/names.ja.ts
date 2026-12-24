@@ -442,7 +442,7 @@ export const NAMES_JA: RulesNames = {
     'Cast a Spell': '呪文を唱える',
     Chain: '鎖',
     'Change Shape': '変身',
-    'Channel Divinity': '神の力',
+    'Channel Divinity': '神性伝導',
     'Channel Negative Energy': '負の力の放出',
     Charge: '突撃',
     'Charged Tendril': '帯電した蔓',

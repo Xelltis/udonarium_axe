@@ -4,11 +4,11 @@ import { feetBetween, type Footing } from '@axe/domain/rules5e/battle-ground';
 import { cellsInCircle } from '@axe/domain/rules5e/circles';
 import { GONE, letGo, LOSES_TURN, stopActing } from '@axe/domain/rules5e/conditions';
 import { growInto } from '@axe/domain/rules5e/growing';
+import { HIT_DICE } from '@axe/domain/rules5e/hit-dice';
 import { outlastingRest } from '@axe/domain/rules5e/item-charges';
 import { bareOf, hamperedBy, housedAs, SOUL_FEET, soulOf } from '@axe/domain/rules5e/jar-bodies';
 import { inOwnShape } from '@axe/domain/rules5e/own-shapes';
 import { comeOutOf, isPossessed } from '@axe/domain/rules5e/possessing';
-import { HIT_DICE } from '@axe/domain/rules5e/resting';
 import {
   type BoonGiven,
   type Creature,
@@ -213,7 +213,8 @@ function moveBody(battle: Battle, from: Fighter, to: Fighter): void {
   const kept = (from.suspended ?? []).filter(isOnSoul);
   to.suspended = aside.length > 0 ? aside : undefined;
   from.suspended = kept.length > 0 ? kept : undefined;
-  for (const key of [HIT_DICE, ...Object.keys(outlastingRest(from.used, battle.edition))]) {
+  const ofBody = Object.keys(from.used).filter((key) => key.startsWith(HIT_DICE));
+  for (const key of [...ofBody, ...Object.keys(outlastingRest(from.used, battle.edition))]) {
     if (from.used[key] !== undefined) to.used[key] = from.used[key];
     delete from.used[key];
   }

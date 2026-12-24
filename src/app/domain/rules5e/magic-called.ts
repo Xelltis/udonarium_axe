@@ -1,3 +1,4 @@
+import { followsAny } from '@axe/domain/rules5e/callings';
 import { isTrainedIn } from '@axe/domain/rules5e/clothing';
 import { wearsAnyones } from '@axe/domain/rules5e/device-lore';
 import {
@@ -79,7 +80,7 @@ const SIMPLE_ARMED = ['barbarian', 'bard', 'cleric', 'fighter', 'monk', 'paladin
 const MARTIAL_ARMED = ['barbarian', 'fighter', 'paladin', 'ranger'];
 
 function isOneOf(callings: readonly string[]): (creature: Creature) => boolean {
-  return (creature) => isOwn(creature) || callings.includes(creature.id);
+  return (creature) => isOwn(creature) || followsAny(creature, callings);
 }
 
 const elemental = (of: string): Pick<Calling, 'calls' | 'hours' | 'olderAsSpell' | 'range' | 'follows' | 'sent'> => ({

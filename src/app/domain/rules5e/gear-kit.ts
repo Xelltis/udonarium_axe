@@ -1,4 +1,4 @@
-import { dexIn } from '@axe/domain/rules5e/gear-armour';
+import { bareAcBy, dexIn } from '@axe/domain/rules5e/gear-armour';
 import type { StoresHeld } from '@axe/domain/rules5e/item-stores';
 import { addsNone } from '@axe/domain/rules5e/off-hand';
 import {
@@ -406,11 +406,14 @@ export function guarded(creature: Creature, ac = 1, saves = 1): Creature {
 }
 
 /** What more of a score adds to the armour class of a creature in what it wears. */
-function acGained({ wears, guard, tags }: Creature, ability: Ability, before: number, after: number): number {
-  const [was, is] = [before, after].map(modifierOf);
-  if (ability === 'dex') return dexIn(wears, is) - dexIn(wears, was);
-  const isBare = wears === undefined && !(guard?.noShield && tags?.includes('shield'));
-  return isBare && guard?.by.includes(ability) ? is - was : 0;
+function acGained({ wears, guard, tags, scores }: Creature, ability: Ability, after: number): number {
+  const at = ABILITIES.indexOf(ability);
+  if (wears !== undefined) {
+    return ability === 'dex' ? dexIn(wears, modifierOf(after)) - dexIn(wears, modifierOf(scores[at])) : 0;
+  }
+  const hasShield = tags?.includes('shield') === true;
+  const now = scores.map((score, index) => (index === at ? after : score));
+  return bareAcBy(now, guard, hasShield) - bareAcBy(scores, guard, hasShield);
 }
 
 /**
@@ -453,7 +456,7 @@ export function withScore(creature: Creature, ability: Ability, becomes: (score:
       ? { actions: creature.actions.map((action) => (action.kind === 'spells' ? cast(action) : action)) }
       : {}),
     ...(ability === 'dex' ? { initiative: creature.initiative + more } : {}),
-    ac: creature.ac + acGained(creature, ability, before, after),
+    ac: creature.ac + acGained(creature, ability, after),
     ...(ability === 'con' ? { hp: creature.hp + more * Math.max(1, Math.floor(creature.cr)) } : {}),
     ...(ability === 'wis' ? { passivePerception: creature.passivePerception + more } : {}),
   };

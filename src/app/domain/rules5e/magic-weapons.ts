@@ -1,4 +1,5 @@
 import { acrobatic, ACROBATS_STAFF, asAcrobats, DEFLECTION } from '@axe/domain/rules5e/acrobats-staff';
+import { followsAny, levelIn } from '@axe/domain/rules5e/callings';
 import { shootingEnergy } from '@axe/domain/rules5e/energy-bow';
 import { SUN_BLADE } from '@axe/domain/rules5e/feature-spells';
 import {
@@ -130,10 +131,11 @@ export const MAGIC_WEAPONS: Readonly<Record<string, GearBook>> = Object.fromEntr
     rarity: ['legendary'],
     attuned: true,
     olderBlow: ANY_SWORD,
-    attunes: (creature) => isOwn(creature) || creature.id === 'paladin',
+    attunes: (creature) => isOwn(creature) || followsAny(creature, ['paladin']),
     change: (blow) => withMore(sharpened(blow, 3), { dice: '2d10', type: 'radiant', vs: [...UNHOLY] }),
     also: (creature, blow, id) => {
-      const feet = creature.cr >= AVENGER.from ? AVENGER.farther : AVENGER.feet;
+      const level = isOwn(creature) ? creature.cr : levelIn(creature, 'paladin');
+      const feet = level >= AVENGER.from ? AVENGER.farther : AVENGER.feet;
       return whileHeld(creature, blow, id, { savesWellAgainst: ['magic'] }, { lends: { feet } });
     },
   }),

@@ -1,8 +1,15 @@
 import type { Corroded, Corrodible, Fighter } from '@axe/domain/rules5e/battle';
-import { acIn, ARMOUR_ASKS, ARMOURS, BARE_AC, type Clothes, SHIELD_AC } from '@axe/domain/rules5e/gear-armour';
+import {
+  acIn,
+  ARMOUR_ASKS,
+  ARMOURS,
+  BARE_AC,
+  bareAcBy,
+  type Clothes,
+  SHIELD_AC,
+} from '@axe/domain/rules5e/gear-armour';
 import { blowNamed, IDLE_SHIELD, isKnownAs, MITHRAL, STURDY } from '@axe/domain/rules5e/gear-kit';
 import {
-  ABILITIES,
   type ArmourName,
   type AttackAction,
   type Creature,
@@ -25,10 +32,7 @@ export function shieldOf({ tags }: Creature): number {
 
 /** The armour class of a creature without armour or shield, by its own way of going without where it has one. */
 export function bareAcOf({ scores, guard, tags }: Creature): number {
-  const dex = modifierOf(scores[1]);
-  const isKept = guard !== undefined && !(guard.noShield && tags?.includes('shield'));
-  if (!isKept) return BARE_AC + dex;
-  return guard.base + dex + guard.by.reduce((sum, ability) => sum + modifierOf(scores[ABILITIES.indexOf(ability)]), 0);
+  return bareAcBy(scores, guard, tags?.includes('shield') === true);
 }
 
 /** How much the worse a weapon has to be to be ruined. */

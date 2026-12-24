@@ -1,4 +1,4 @@
-import type { AdventurerRole } from '@axe/domain/rules5e/adventurer-features';
+import { ADVENTURER_ROLES, type AdventurerRole } from '@axe/domain/rules5e/adventurer-features';
 import type { RoleSheet } from '@axe/domain/rules5e/adventurer-kit';
 import {
   type ChoicesMade,
@@ -9,9 +9,10 @@ import {
   MOST_BEYOND,
 } from '@axe/domain/rules5e/class-choices';
 import type { InitiateAsked } from '@axe/domain/rules5e/initiates';
+import { CALLING, callingsOpen } from '@axe/domain/rules5e/multiclass';
 import type { FeatOfBirth } from '@axe/domain/rules5e/origins/origin-kit';
 import type { Practice } from '@axe/domain/rules5e/proficiencies';
-import { type Feat, FEATS } from '@axe/domain/rules5e/roles/feats';
+import { type Feat, FEATS, type FollowedSoFar } from '@axe/domain/rules5e/roles/feats';
 import { ABILITIES, type RulesEdition } from '@axe/domain/rules5e/rules-data';
 
 /** What an adventurer takes in place of a feat, by the id a feat would have: to raise its abilities. */
@@ -49,14 +50,34 @@ export interface Grown {
   readonly initiated: readonly Pick<InitiateAsked, 'from' | 'list' | 'tag'>[];
   /** What it rolled for the hit points of the levels it did, by the level. */
   readonly rolled: ReadonlyMap<number, number>;
+  /**
+   * The level at which it was said to go on in a calling that is not open to it there, where it was: nothing it came to
+   * from there on is right then (see `built`).
+   */
+  readonly refused?: number;
+}
+
+/** One of the callings an adventurer follows, as it grows in it. */
+export interface CallingGrown {
+  readonly role: AdventurerRole;
+  readonly sheet: RoleSheet;
+  /** Whether it is the one it set out in. */
+  readonly isFirst: boolean;
+  /** What has it choose what the calling brings. */
+  readonly made: ChoicesMade;
+}
+
+/** One level of an adventurer: the calling it went on in, and the level it came to in that. */
+export interface LevelGained {
+  readonly calling: CallingGrown;
+  readonly level: number;
 }
 
 /** What an adventurer grows by. */
 export interface GrowthAsked {
-  readonly role: AdventurerRole;
-  readonly sheet: RoleSheet;
+  /** The levels it gained, one after another from the first. */
+  readonly levels: readonly LevelGained[];
   readonly edition: RulesEdition;
-  readonly level: number;
   /** The scores it sets out with, and the feats it has by its birth. */
   readonly scores: readonly number[];
   readonly feats: readonly FeatOfBirth[];
@@ -83,26 +104,32 @@ function beyondOf(made: ChoicesMade, edition: RulesEdition, level: number): numb
  * at a time to the first of its main abilities that is odd, or else to the first, short of the highest. At the
  * nineteenth level of the newer edition it draws one of the boons, which raise one ability past that. At the twentieth
  * its calling may raise some more; and past that come the feats its room hands out besides.
+ *
+ * At each level past the first it goes on in one of the callings it follows, or takes up another, and has what the level
+ * it comes to in that alone brings (see `callingsOpen`).
  */
 export function grow(
-  { role, sheet, edition, level, scores: first, feats: born, draw, faceOf, isUndrawn }: GrowthAsked,
+  { levels, edition, scores: first, feats: born, draw, faceOf, isUndrawn }: GrowthAsked,
   made: ChoicesMade,
   practice: Practice
 ): Grown {
-  const { grows = [] } = sheet.born[edition];
+  const level = levels.length;
+  const callings = [...new Set(levels.map(({ calling }) => calling))];
+  const { grows = [] } = callings[0].sheet.born[edition];
   const scores = [...first];
   const feats = born.map(({ id }) => id);
   const raised = new Map<string, number>();
   const rolled = new Map<number, number>();
   const initiated: Pick<InitiateAsked, 'from' | 'list' | 'tag'>[] = [];
   const scoresAt: number[][] = [];
-  const growth = new Set([...GROWTH_LEVELS, ...(sheet.moreGrowth ?? [])]);
-  const order = [...sheet.main, ...scores.map((_, at) => at).filter((at) => !sheet.main.includes(at))];
-  const names = new Set(sheet.features[edition].map(({ trait }) => trait.name));
-  const casts = sheet.casting !== undefined;
+  const names = new Set(callings.flatMap(({ sheet }) => sheet.features[edition].map(({ trait }) => trait.name)));
+  const orderOf = ({ main }: RoleSheet): number[] => [
+    ...main,
+    ...scores.map((_, at) => at).filter((at) => !main.includes(at)),
+  ];
 
   const raise = (at: number, nth: number, among: readonly number[], most: number, birthright?: number): number => {
-    const open = order.filter((one) => among.includes(one) && scores[one] < most);
+    const open = orderOf(reached(at).calling.sheet).filter((one) => among.includes(one) && scores[one] < most);
     const drawn = birthright ?? open.find((one) => scores[one] % 2 === 1) ?? open[0];
     const chosen = made.make({
       id: idOfNth(idAtLevel(RAISES, at), nth),
@@ -117,15 +144,23 @@ export function grow(
     return which;
   };
 
+  const reached = (at: number): LevelGained => levels[Math.min(at, level) - 1];
+  const followedAt = (at: number): FollowedSoFar[] =>
+    callings.flatMap((calling) => {
+      const count = levels.slice(0, at).filter((one) => one.calling === calling).length;
+      return count > 0 ? [{ role: calling.role, level: count, picks: calling.made.picks }] : [];
+    });
+  const castsAt = (at: number): boolean =>
+    levels.slice(0, at).some(({ calling }) => calling.sheet.casting !== undefined);
   const mayTake = (feat: Feat, at: number): boolean =>
     (feat.repeats || (!feats.includes(feat.id) && !names.has(feat.trait.name))) &&
     (feat.kind !== 'epic' || at >= EPIC_LEVEL) &&
-    (feat.may?.(scores, casts, { role, level: at, picks: made.picks }) ?? true);
+    (feat.may?.(scores, castsAt(at), followedAt(at)) ?? true);
 
   const takeSomething = (at: number): void => {
     const chance = isUndrawn ? 0 : draw();
     const open = FEATS[edition].filter((feat) => mayTake(feat, at));
-    const isEpic = edition === '5.2.1' && at === EPIC_LEVEL;
+    const isEpic = edition === '5.2.1' && at <= level && reached(at).level === EPIC_LEVEL;
     const byChance = open.filter(({ kind }) => (isEpic ? kind === 'epic' : kind === 'general')).map(({ id }) => id);
     const pool = isEpic ? byChance : [SCORES, ...byChance];
     const taken = made.make({
@@ -155,8 +190,22 @@ export function grow(
   };
 
   const usual = made.make({ id: HIT_POINTS, from: 1, of: [FIXED, ROLLED] });
+  let refused: number | undefined;
   for (let at = 1; at <= level; at++) {
+    const { calling, level: of } = reached(at);
+    const { role, sheet, made: own } = calling;
     if (at > 1) {
+      const followed = levels.slice(0, at - 1).map((one) => one.calling.role);
+      const goesOnIn = made.make({
+        id: idAtLevel(CALLING, at),
+        from: at,
+        of: callingsOpen(ADVENTURER_ROLES, followed, scores),
+        are: 'callings',
+      });
+      if (goesOnIn !== role) {
+        refused = at;
+        break;
+      }
       const how = made.make({
         id: idAtLevel(HIT_POINTS, at),
         from: at,
@@ -165,14 +214,14 @@ export function grow(
         settled: [ROLLED],
       });
       if (how === ROLLED) rolled.set(at, faceOf(at));
-      sheet.trades?.(made, edition, at);
+      sheet.trades?.(own, edition, of);
     }
-    if (growth.has(at)) takeSomething(at);
-    practice.reach(at);
+    if (GROWTH_LEVELS.includes(of) || sheet.moreGrowth?.includes(of)) takeSomething(at);
+    practice.reach(of, calling);
     if (at === 1)
       for (const { id, ...by } of born)
         for (const feat of FEATS[edition].filter((one) => one.id === id)) gives(feat, { from: at, ...by });
-    const champion = at === LAST_LEVEL ? sheet.champion?.[edition] : undefined;
+    const champion = of === LAST_LEVEL ? sheet.champion?.[edition] : undefined;
     if (champion) {
       champion.scores.forEach(
         (more, one) => (scores[one] = Math.max(scores[one], Math.min(champion.most, scores[one] + more)))
@@ -180,19 +229,22 @@ export function grow(
     }
     scoresAt.push([...scores]);
   }
+  if (refused !== undefined) return { scoresAt, feats, raised, initiated, rolled, refused };
   for (let more = 1; more <= beyondOf(made, edition, level); more++) takeSomething(LAST_LEVEL + more);
   scoresAt[scoresAt.length - 1] = [...scores];
   return { scoresAt, feats, raised, initiated, rolled };
 }
 
 /**
- * The hit points of an adventurer: all of its first hit die, and for each level after that the number its book fixes or
- * what it rolled, with its modifier for constitution, no roll coming to less than one with that.
+ * The hit points of an adventurer by the hit die of each of its levels: all of its first, and for each level after that
+ * the number its book fixes or what it rolled, with its modifier for constitution, no roll coming to less than one with
+ * that.
  */
-export function hitPointsOf(die: number, level: number, con: number, rolled: ReadonlyMap<number, number>): number {
-  let hp = die + con;
-  for (let at = 2; at <= level; at++) {
+export function hitPointsOf(dice: readonly number[], con: number, rolled: ReadonlyMap<number, number>): number {
+  let hp = dice[0] + con;
+  for (let at = 2; at <= dice.length; at++) {
     const face = rolled.get(at);
+    const die = dice[at - 1];
     hp += face === undefined ? die / 2 + 1 + con : Math.max(1, face + con);
   }
   return hp;
