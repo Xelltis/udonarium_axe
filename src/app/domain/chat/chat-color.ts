@@ -53,8 +53,13 @@ export function chatBubbleShown(line: Readonly<ChatLineColors>, dark: boolean): 
  * the screen, the balloons and the log saved to a file alike.
  */
 export function bubbleGroundOf(line: Readonly<ChatLineColors>, dark: boolean): string {
-  const bubble = chatBubbleShown(line, dark).trim();
-  const rgb = bubble.startsWith('#') ? parseHexColor(bubble) : null;
+  return hexOf(chatBubbleShown(line, dark));
+}
+
+/** A colour written `#rgb` or `#rrggbb` as `#rrggbb`, or an empty string for anything else. */
+function hexOf(color: string | undefined): string {
+  const written = (color ?? '').trim();
+  const rgb = written.startsWith('#') ? parseHexColor(written) : null;
   if (!rgb) return '';
   return `#${rgb
     .map((channel) =>
@@ -63,6 +68,21 @@ export function bubbleGroundOf(line: Readonly<ChatLineColors>, dark: boolean): s
         .padStart(2, '0')
     )
     .join('')}`;
+}
+
+/** How far a colour has to stand out from what it is written on to be made out at all. */
+const MADE_OUT_RATIO = 3;
+
+/**
+ * The colour of the words of a line laid on a ground it asked for, where they have to be read whatever
+ * was chosen: the line's own colour where it can be made out there, and {@link inkOnGround} where it cannot.
+ */
+export function inkOfLineOn(line: Readonly<ChatLineColors>, ground: string): string {
+  const own = hexOf(line.messColor);
+  const rgb = parseHexColor(own);
+  const under = parseHexColor(ground);
+  const reads = rgb && under && contrastRatio(relativeLuminance(rgb), relativeLuminance(under)) >= MADE_OUT_RATIO;
+  return reads ? own : (inkOnGround(ground) ?? '');
 }
 
 /**

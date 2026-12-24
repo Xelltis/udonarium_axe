@@ -126,6 +126,14 @@ describe('AgentChatTools', () => {
     ]);
   });
 
+  it('says a line in the colour written for the writing in its bubble', async () => {
+    await call('send_chat', { text: '[bubble:#335/white]グルル' });
+
+    expect(said().map((line) => [line.text, line.messColor, line.messBubbleDark])).toEqual([
+      ['グルル', CHAT_COLORS.white, '#333355'],
+    ]);
+  });
+
   it('reads a turn command written after a bubble’s colour as it reads one at the start', async () => {
     await expect(call('send_chat', { text: '[吹き出し:桃]&RN 次のラウンドです' })).rejects.toThrow(/line of its own/);
     expect(said()).toEqual([]);

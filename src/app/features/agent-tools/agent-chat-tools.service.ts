@@ -120,7 +120,7 @@ export class AgentChatTools {
     signal?: AbortSignal,
     speaks = false
   ): Promise<AgentSaid> {
-    const { text, color: bubble } = liftBubbleNotation(written);
+    const { text, color: bubble, ink } = liftBubbleNotation(written);
     const turn = readTurnChatCommand(text);
     if (turn && turnChatCommandRest(text, turn).length > 0) {
       throw new AgentToolError(
@@ -140,7 +140,7 @@ export class AgentChatTools {
       sendFrom,
       sendTo,
       portraitIndex: 0,
-      color: '',
+      color: ink ?? '',
       bubbles: bubble ? { light: bubble, dark: bubble } : chatBubbleOf(this.colorsOf(sendFrom), 0),
       replyTo: '',
       quoteOf: '',

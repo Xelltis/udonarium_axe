@@ -1,4 +1,5 @@
-import { bubbleGroundOf, inkOnGround } from '@axe/domain/chat/chat-color';
+import { contrastRatio, parseHexColor, relativeLuminance } from '@axe/core/util/tonal-color';
+import { bubbleGroundOf, inkOfLineOn } from '@axe/domain/chat/chat-color';
 import { CHAT_DECORATION_LOG_CSS, withoutChatDecoration } from '@axe/domain/chat/chat-decoration';
 import {
   ChatLogEntry,
@@ -219,7 +220,7 @@ function castOf(entries: readonly ChatLogEntry[], context: RenderContext): { nam
     if (kindOf(message) !== 'say') continue;
     const name = decode(message.name, context).trim();
     if (!name || seen.has(name)) continue;
-    seen.set(name, colorOf(message.messColor));
+    seen.set(name, colorOnPage(message.messColor, context));
     if (seen.size >= CAST_LIMIT) break;
   }
   return [...seen].map(([name, color]) => ({ name, color }));
@@ -290,7 +291,7 @@ function renderSay(entry: ChatLogEntry, continuation: boolean, context: RenderCo
     (message.isPseudoDeleted ? `<span class="ed">${esc(labels.pseudoDeleted)}</span>` : '');
 
   return (
-    `<article class="${classes.join(' ')}" data-t="${entry.tabIndex}" style="--c:${colorOf(message.messColor)}">` +
+    `<article class="${classes.join(' ')}" data-t="${entry.tabIndex}" style="--c:${colorOnPage(message.messColor, context)}">` +
     `<div class="pt">${renderPortrait(message, name, context)}</div>` +
     '<div class="bd">' +
     `<div class="hd"><span class="nm">${esc(name)}</span>${tabBadge(entry, context)}${timeOf(message)}</div>` +
@@ -319,7 +320,7 @@ function renderRoll(entry: ChatLogEntry, context: RenderContext): string {
     : `<span class="seal">${esc(labels.secret)}</span>`;
 
   return (
-    `<article class="${classes.join(' ')}" data-t="${entry.tabIndex}" style="--c:${colorOf(message.messColor)}">` +
+    `<article class="${classes.join(' ')}" data-t="${entry.tabIndex}" style="--c:${colorOnPage(message.messColor, context)}">` +
     `<div class="pt">${DIE_ICON}</div>` +
     '<div class="bd">' +
     `<div class="hd"><span class="nm">${esc(roller)}</span>${badge}${tabBadge(entry, context)}${timeOf(message)}</div>` +
@@ -342,12 +343,13 @@ function wordsAttributes(message: ChatLogLine, context: RenderContext): string {
 
 /**
  * The class and colours of a box laid on the bubble a line asked for on a page of the style's shade, its
- * words in black or white as they read on it; empty where the line asked for none.
+ * words in the line's colour or, where that cannot be read on it, in black or white; empty where the line
+ * asked for none.
  */
 function bubbleAttributes(message: ChatLogLine, also: string, context: RenderContext): string {
   const ground = bubbleGroundOf(message, context.dark);
   if (!ground) return '';
-  return `class="${also ? `${also} ` : ''}bb" style="--bb:${ground};--bi:${inkOnGround(ground)}"`;
+  return `class="${also ? `${also} ` : ''}bb" style="--bb:${ground};--bi:${inkOfLineOn(message, ground)}"`;
 }
 
 function tabBadge(entry: ChatLogEntry, context: RenderContext): string {
@@ -438,6 +440,20 @@ function rollerName(name: string): string {
 
 function decode(text: string | null | undefined, context: RenderContext): string {
   return ChatLogExporter.decode(text, context.options.textDecoder);
+}
+
+/** How near the colour of a light page a speaker's colour may come before their name is lost on it. */
+const LOST_ON_PAGE_RATIO = 1.8;
+
+/**
+ * The colour a speaker is marked with on the page itself, their name first: their own, but the page's ink
+ * for one so pale that it would be lost on a light page. A dark page mixes enough of its own ink in for
+ * any colour to be seen.
+ */
+function colorOnPage(color: string | null | undefined, context: RenderContext): string {
+  const own = colorOf(color);
+  const rgb = context.dark ? null : parseHexColor(own);
+  return rgb && contrastRatio(relativeLuminance(rgb), 1) < LOST_ON_PAGE_RATIO ? 'var(--ink)' : own;
 }
 
 function colorOf(color: string | null | undefined): string {

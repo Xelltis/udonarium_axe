@@ -45,14 +45,15 @@ export class TurnChatCommandService {
    * whole, where it is not said, so no command in it is carried out either. A bubble's colour written
    * in the line, `[吹き出し:桃]`, is lifted out of it before the command is looked for (see
    * `liftBubbleNotation`), for the command to be read wherever the colour was written, and each text
-   * said of the line is given that colour written at its start, for it to sit in that bubble.
+   * said of the line is given that colour written at its start, and the colour of the writing given with
+   * it, for it to sit in that bubble.
    */
   say<T>(line: string, sendFrom: string, tab: ChatTab, send: (text: string, last: boolean) => T): T {
     const lifted = liftBubbleNotation(line);
     const site = readTurnChatCommand(lifted.text);
     if (!site || !this.chat.maySendAs(sendFrom)) return send(line, true);
 
-    const bubble = lifted.color ? bubbleNotationOf(lifted.color, 'en') : '';
+    const bubble = lifted.color ? bubbleNotationOf(lifted.color, 'en', lifted.ink) : '';
     const sendInBubble = (text: string, last: boolean) => send(`${bubble}${text}`, last);
     const word = lifted.text.slice(site.from, site.to);
     const rest = turnChatCommandRest(lifted.text, site);

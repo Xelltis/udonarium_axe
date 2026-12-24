@@ -359,6 +359,15 @@ describe('TurnChatCommandService', () => {
       ]);
     });
 
+    it('says each part in the colour written for the writing in the bubble as well', () => {
+      turns.next();
+      turns.next();
+
+      const said = say('[吹き出し:#335/白] &TE 2d6', PeerCursor.myCursor.identifier);
+
+      expect(said.map((part) => part.text)).toEqual(['[bubble:#333355/#ffffff]&TE', '[bubble:#333355/#ffffff]2d6']);
+    });
+
     it('says a line whole, the bubble in it, where no command follows the bubble or it is written as words', () => {
       turns.next();
       turns.next();

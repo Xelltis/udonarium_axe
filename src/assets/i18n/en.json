@@ -5411,7 +5411,8 @@
         "gray": "Gray",
         "white": "White",
         "black": "Black",
-        "bubble": "Bubble colour"
+        "bubble": "Bubble colour",
+        "bubbleInk": "Colour of the writing in the bubble"
       },
       "tab": {
         "unnamedCharacter": "Unnamed character",
@@ -5978,7 +5979,7 @@
           "denied": "“{{name}}” is a stamp this room has stopped, so its name is sent instead"
         },
         "bubble": {
-          "unknownColor": "\"{{color}}\" is not a colour the bubble can be, so it goes out as written. Write a colour name such as red or blue, or #rrggbb",
+          "unknownColor": "\"{{color}}\" is not a colour the chat knows, so the bubble notation goes out as written. Write a colour name such as red or blue, or #rrggbb",
           "nothingSaid": "A bubble colour alone is not a line, so it goes out as written. Add what is said"
         }
       },
@@ -6049,7 +6050,9 @@
         "applyRuby": "Add",
         "removeRuby": "Remove the ruby",
         "clearBubble": "Take the bubble colour off",
-        "bubbleOf": "Make the bubble {{color}}"
+        "bubbleOf": "Make the bubble {{color}}",
+        "clearBubbleInk": "Write it in the line’s own colour",
+        "bubbleInkOf": "Write it in {{color}}"
       }
     },
     "visualNovel": {

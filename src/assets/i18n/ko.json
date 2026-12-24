@@ -5411,7 +5411,8 @@
         "gray": "회색",
         "white": "흰색",
         "black": "검정",
-        "bubble": "말풍선 색"
+        "bubble": "말풍선 색",
+        "bubbleInk": "말풍선 안의 글자 색"
       },
       "tab": {
         "unnamedCharacter": "이름 없는 캐릭터",
@@ -5978,7 +5979,7 @@
           "denied": "「{{name}}」은(는) 이 방에서 막힌 스탬프라 이름이 글자로 전송됩니다"
         },
         "bubble": {
-          "unknownColor": "「{{color}}」은(는) 말풍선 색으로 읽을 수 없어 글자 그대로 보내집니다. 빨강・파랑 같은 색 이름이나 #rrggbb로 쓸 수 있습니다",
+          "unknownColor": "「{{color}}」은(는) 색으로 읽을 수 없어 말풍선 색 기법이 글자 그대로 보내집니다. 빨강・파랑 같은 색 이름이나 #rrggbb로 쓸 수 있습니다",
           "nothingSaid": "말풍선 색만으로는 보낼 수 없어 글자 그대로 보내집니다. 할 말을 덧붙이세요"
         }
       },
@@ -6049,7 +6050,9 @@
         "applyRuby": "달기",
         "removeRuby": "루비 빼기",
         "clearBubble": "말풍선 색 빼기",
-        "bubbleOf": "말풍선을 {{color}}(으)로"
+        "bubbleOf": "말풍선을 {{color}}(으)로",
+        "clearBubbleInk": "글자를 발언 색으로 되돌리기",
+        "bubbleInkOf": "말풍선 안의 글자를 {{color}}(으)로"
       }
     },
     "visualNovel": {

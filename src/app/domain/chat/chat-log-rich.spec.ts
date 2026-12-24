@@ -264,19 +264,39 @@ describe('renderRichChatLog', () => {
     expect(html).toContain('--c:#666666');
   });
 
-  it('lays what was said on the bubble asked for, the one for the shade of the page, in ink that reads on it', () => {
-    const lines = [line({ messBubbleLight: '#fc8', messBubbleDark: '#223344' })];
+  it('lays what was said on the bubble asked for, the one for the shade of the page, in the colour of the line', () => {
+    const lines = [line({ messColor: '#c0c0c0', messBubbleLight: '#333', messBubbleDark: '#223344' })];
 
     expect(renderRichChatLog('washi', 'tab', [tab('メイン', lines)])).toContain(
-      '<div class="tx bb" style="--bb:#ffcc88;--bi:#000000">'
+      '<div class="tx bb" style="--bb:#333333;--bi:#c0c0c0">'
     );
     expect(renderRichChatLog('neon', 'tab', [tab('メイン', lines)])).toContain(
-      '<div class="tx bb" style="--bb:#223344;--bi:#ffffff">'
+      '<div class="tx bb" style="--bb:#223344;--bi:#c0c0c0">'
     );
   });
 
+  it('writes it in black or white where the colour of the line cannot be made out on the bubble', () => {
+    const html = renderRichChatLog('washi', 'tab', [
+      tab('メイン', [
+        line({ messColor: '#000000', messBubbleLight: '#333355' }),
+        line({ messColor: '#ffffff', messBubbleLight: '#ffcc88' }),
+      ]),
+    ]);
+
+    expect(html).toContain('--bb:#333355;--bi:#ffffff');
+    expect(html).toContain('--bb:#ffcc88;--bi:#000000');
+  });
+
+  it('marks a speaker in the ink of the page where their colour would be lost on a light one', () => {
+    const lines = [line({ messColor: '#ffffff' })];
+
+    expect(renderRichChatLog('washi', 'tab', [tab('メイン', lines)])).not.toContain('--c:#ffffff');
+    expect(renderRichChatLog('washi', 'tab', [tab('メイン', lines)])).toContain('style="--c:var(--ink)"');
+    expect(renderRichChatLog('neon', 'tab', [tab('メイン', lines)])).toContain('style="--c:#ffffff"');
+  });
+
   it('lays a roll and a notice on the bubble they were sent in as well', () => {
-    const bubble = { messBubbleLight: '#ffcc88' };
+    const bubble = { messColor: '#000000', messBubbleLight: '#ffcc88' };
     const html = renderRichChatLog('washi', 'tab', [
       tab('メイン', [
         roll('(2D6) → 7', 'success', bubble),

@@ -5411,7 +5411,8 @@
         "gray": "灰",
         "white": "白",
         "black": "黒",
-        "bubble": "吹き出しの色"
+        "bubble": "吹き出しの色",
+        "bubbleInk": "吹き出しの中の文字の色"
       },
       "tab": {
         "unnamedCharacter": "無名のキャラクター",
@@ -5978,7 +5979,7 @@
           "denied": "「{{name}}」はこの部屋で止められているスタンプのため、名前の文字で送られます"
         },
         "bubble": {
-          "unknownColor": "「{{color}}」は吹き出しの色として読めないため、文字のまま送られます。赤・青などの色の名前か、#rrggbb で書けます",
+          "unknownColor": "「{{color}}」は色として読めないため、吹き出しの色の記法は文字のまま送られます。赤・青などの色の名前か、#rrggbb で書けます",
           "nothingSaid": "吹き出しの色だけでは送れないため、文字のまま送られます。言うことを書き足してください"
         }
       },
@@ -6049,7 +6050,9 @@
         "applyRuby": "振る",
         "removeRuby": "ルビを外す",
         "clearBubble": "吹き出しの色を外す",
-        "bubbleOf": "吹き出しを{{color}}にする"
+        "bubbleOf": "吹き出しを{{color}}にする",
+        "clearBubbleInk": "中の文字を発言の色に戻す",
+        "bubbleInkOf": "吹き出しの中の文字を{{color}}にする"
       }
     },
     "visualNovel": {

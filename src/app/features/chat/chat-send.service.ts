@@ -52,14 +52,20 @@ export class ChatSendService {
    * quotes, the ticker and how the line is staged go with the last of them said. A bubble's colour
    * written in the line, `[吹き出し:桃]`, is lifted out of it before anything else is read (see
    * `liftBubbleNotation`), for a command to be read wherever it was written, and every line said of it
-   * sits in that bubble in place of the one the input gave.
+   * sits in that bubble in place of the one the input gave, written in the colour given with it if any.
    */
   send(tab: ChatTab | null, written: ChatOutgoing): void {
     if (!tab) return;
     if (!canRoleSpeakTab(tab, PeerCursor.myRole)) return;
     const lifted = liftBubbleNotation(written.text);
     const value = lifted.color
-      ? { ...written, text: lifted.text, messBubbleLight: lifted.color, messBubbleDark: lifted.color }
+      ? {
+          ...written,
+          text: lifted.text,
+          messBubbleLight: lifted.color,
+          messBubbleDark: lifted.color,
+          messColor: lifted.ink ?? written.messColor,
+        }
       : written;
     if (this.chatMessageService.sendLoneStamp(tab, value)) return;
     this.turnCommands.say(value.text, value.sendFrom, tab, (text, last) =>

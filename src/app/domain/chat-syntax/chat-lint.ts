@@ -534,7 +534,7 @@ function lintMessage(
           add(span, 'warning', 'stamp.denied', { params: { name: span.label } });
         break;
       case 'bubble':
-        if (span.color === null) add(span, 'warning', 'bubble.unknownColor', { params: { color: span.written } });
+        if (span.unknown !== null) add(span, 'warning', 'bubble.unknownColor', { params: { color: span.unknown } });
         else if (takeBubbleNotation(text).color === null) add(span, 'info', 'bubble.nothingSaid');
         break;
       case 'vnSuffix':

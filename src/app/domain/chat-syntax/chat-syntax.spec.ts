@@ -67,11 +67,21 @@ describe('scanChatSyntax', () => {
       expect(textsOf(scan, 'bubble')).toEqual(['［吹き出し：桃］', '[bubble:むらさきいろ]']);
       expect(markersOf(scan, 'bubble')).toEqual(['［', '：', '］', '[', ':', ']']);
       expect(scan.spans.filter((span) => span.kind === 'bubble')).toEqual([
-        expect.objectContaining({ color: CHAT_COLORS.pink, written: '桃' }),
-        expect.objectContaining({ color: null, written: 'むらさきいろ' }),
+        expect.objectContaining({ color: CHAT_COLORS.pink, ink: null, unknown: null }),
+        expect.objectContaining({ color: null, unknown: 'むらさきいろ' }),
       ]);
       const field = scan.spans.find((span) => span.kind === 'bubble')!.parts.find((part) => part.role === 'field')!;
       expect(scan.text.slice(field.from, field.to)).toBe('桃');
+    });
+
+    it('reads the colour of the writing after a slash, each colour a part of its own', () => {
+      const scan = scanChatSyntax('[吹き出し: #335 / 白 ]こんにちは');
+      const span = scan.spans.find((one) => one.kind === 'bubble')!;
+      const fields = span.parts.filter((part) => part.role === 'field');
+
+      expect(span).toMatchObject({ color: '#333355', ink: CHAT_COLORS.white, unknown: null });
+      expect(fields.map((part) => scan.text.slice(part.from, part.to))).toEqual(['#335', '白']);
+      expect(markersOf(scan, 'bubble')).toEqual(['[', ':', '/', ']']);
     });
 
     it('reads a round command and a roll after one at the start of the line as at its start', () => {
