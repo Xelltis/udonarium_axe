@@ -118,7 +118,7 @@
 
 - **切り替え** — FABの「表示」で「描画: 自動」「描画: 軽くする」「描画: 通常」を切り替える。スマホ版の画面では、メニューの下の段のボタンで切り替える。選んだ値だけをlocalStorage（`ui-render-lite`）に書き、自動の判定は開くたびにやり直す（`RenderLiteService`、`application/ui/render-lite.service`）。軽くしている間は`<html>`に`render-lite`クラスが付く
 - **自動で軽くする端末** — Firefoxと、コア数（`hardwareConcurrency`）が2以下か、メモリ（`deviceMemory`）が2GB以下の端末（`prefersLightRendering`）。Firefoxは、動いている3Dの卓の上でパネルの背後をぼかす負担がChromiumよりずっと大きい。iPhoneとiPadはコア数とメモリで判定しない。WebKitはチップを問わずコア数を2と返し、メモリを返さないので、新しい機種まで遅い端末に数えてしまうため
-- **軽くするもの** — パネルの背後のすりガラス（`backdrop-filter`）を外す。環境エフェクトの時刻を32ms刻みで進め、天候と地表の演出を描く回数をおよそ半分にする（`LIGHT_RENDERING_FRAME_STEP_MS`、`application/tabletop/ambience.service`）。天候の覆いは、投影し直す間隔を100msから400msに延ばし、覆いの画素を8px刻みで作る。視界の覆いとグリッドのcanvasは、画素の上限を1200万から400万に下げる（`LIGHT_OVERLAY_PIXEL_BUDGET`）。コマの頭上の吹き出しの影を消す。ダイスは画素比を1.5までにし、半透明の材質を樹脂で描き、同時に転がす数を200個までにする（[ダイス](dice.md#ダイス)）。「卓の画質: 自動」は「卓の画質: 軽」になる（`table3dQualityOf`）
+- **軽くするもの** — パネルの背後のすりガラス（`backdrop-filter`）を外す。環境エフェクトの時刻を32ms刻みで進め、地表の演出を描く回数をおよそ半分にする（`LIGHT_RENDERING_FRAME_STEP_MS`、`application/tabletop/ambience.service`）。天候は、粒と霧の層を減らして描く（[環境エフェクト](map-effects.md#環境エフェクト天候地表)）。視界の覆いとグリッドのcanvasは、画素の上限を1200万から400万に下げる（`LIGHT_OVERLAY_PIXEL_BUDGET`）。コマの頭上の吹き出しの影を消す。ダイスは画素比を1.5までにし、半透明の材質を樹脂で描き、同時に転がす数を200個までにする（[ダイス](dice.md#ダイス)）。「卓の画質: 自動」は「卓の画質: 軽」になる（`table3dQualityOf`）
 
 ## 詰めた表示
 

@@ -393,12 +393,30 @@
 
 ### 環境エフェクト（天候・地表）
 
-戦闘プリセットの繰り返しとは別に、**場の状態そのもの**を描く経路を持つ。種類は`domain/effect/ambience/ambience-kind`の16種で、マップ全体向けの`SKY_AMBIENCE_KINDS`（濃霧・雨・雷雨・雪・降灰・火の粉・砂塵・瘴気・光の粒・水中）と、範囲向けの`GROUND_AMBIENCE_KINDS`（毒沼・地面の炎上・地面の噴出・濃霧・瘴気・溶岩・氷結・光の粒・水）の2つの一覧に振り分ける。水と水中は[水域](water-ground.md#水域)と[水中の天候](water-ground.md#水中の天候)にある。ページのcanvasに描く粒は、経過時間から毎回まるごと計算し直す純関数で、位置を端で折り返して繰り返す。
+戦闘プリセットの繰り返しとは別に、**場の状態そのもの**を描く経路を持つ。種類は`domain/effect/ambience/ambience-kind`の36種で、マップ全体向けの`SKY_AMBIENCE_KINDS`（30種）と、範囲向けの`GROUND_AMBIENCE_KINDS`（毒沼・地面の炎上・地面の噴出・濃霧・瘴気・溶岩・氷結・光の粒・水）の2つの一覧に振り分ける。水と水中は[水域](water-ground.md#水域)と[水中の天候](water-ground.md#水中の天候)にある。ページのcanvasに描く範囲向けの粒は、経過時間から毎回まるごと計算し直す純関数で、位置を端で折り返して繰り返す。
 
-- **霧と瘴気の濃さは塗りではなく雲の重なりで作る** — 塗りを濃くすると雲が沈んで団子になる。塊は流れながら回り、大きさ・伸び・濃さが別々の周期で揺れる（`haze()`）。平行移動だけだと板が流れて見える
-- **稲光は経過時間だけの純関数**（`skyAmbienceFlash`） — 5.2秒（`STRIKE_CYCLE_MS`）ごとに1回、種から決めた時刻に光る。1回で消さず二度光らせないと、雷ではなく写真のフラッシュに見える。雷雨の卓では、`Table3dEngine`が場面を描くたびにこの値で場面の明かりを上げる
+**マップ全体（天候）** は`GameTable`の`weatherKind` / `weatherColor` / `weatherDensity`と、`weatherGround`（地面の変化、0〜1、既定0.5）/ `weatherWind`（風の向き、卓の上を0とした時計回りの度数、既定90）。選ぶ欄では`SKY_AMBIENCE_KINDS_BY_GROUP`の5つの組に分けて並べる。
 
-**マップ全体（天候）** は`GameTable`の`weatherKind` / `weatherColor` / `weatherDensity`。雨・雷雨・雪（`domain/tabletop/world/weather-fall`の`WEATHER_FALL_KINDS`）は卓の場面が降らせる（`infrastructure/table-3d/weather-layer`）。雨粒と雪片は、カメラの見ている所を中心にした四角の中で、それぞれ決まった出発点から経過時間ぶん進めた所に折り返して描き、四角の端・盤の外・空から出てくる所で薄れる。一度に描くのは最大6000粒（`MAX_WEATHER_FALL`）。ほかの天候の粒と、すべての天候の空気の色（`skyAmbienceWash`）は、`features/tabletop/table-weather-overlay`が画面大の1枚として卓のcanvasの上に重ねる。大きさはhostの`ResizeObserver`で測る（`observeSize`）。盤から天井（壁の高さ、最低10マス）までの箱の8つの角を`pageOfTablePoint`で画面へ投影し、それを覆う楕円の`mask-image`で盤の外へ向けて薄れさせる（`weatherMaskImage`。盤の端まで濃さを保ち、その1.55倍の所で消える）。多角形で切ると、空中にガラスケースのような直線の縁が出る。**床の四角形だけで覆ってはいけない**。盤の上空に降っているぶんが消えて、粒が地面に貼り付いて見える。投影は100msごと（描画を軽くしている間は400ms）に、カメラが動いていればやり直し、動かなくても1秒ごとにやり直す（バーが開くなど、カメラが動かずにページが動くことがある）。空気の色は盤の奥から手前へ薄くなる向きに塗る（`weatherDepthDirection`）。一人称のビューでは、マスクを掛けず画面全体に描く（`fromInside`）。
+| 組       | 種類                                             |
+| -------- | ------------------------------------------------ |
+| 雨と雪   | 雨・雷雨・雪・吹雪・雹・ダイヤモンドダスト       |
+| 霧と風   | 濃霧・地を這う霧・瘴気・闇の靄・砂塵・強風       |
+| 舞うもの | 桜吹雪・落ち葉・羽根・紙吹雪・蝶・シャボン玉     |
+| 光と空   | 曇り・木漏れ日・光の粒・蛍・虹・オーロラ・流星群 |
+| 火と異界 | 火の粉・降灰・火の雨・電子の雨・水中             |
+
+- **見た目はデータで持つ** — 1つの種類は、空気（`WeatherAir`）と部品（`WeatherPart`）の並び（`WeatherLook`、`domain/tabletop/world/weather/weather-looks`）。部品は、粒・舞う板・散った物・しぶき・霧の層・地面の濡れ・積もり・光と影・光の筋・稲妻など21種（`weather-parts`）で、`infrastructure/table-3d/weather/`の関数が部品ごとにメッシュを作る。種類を足すときは、`AmbienceKind`・配色・組・`WEATHER_LOOKS`・文言の5か所に書く
+- **すべて卓の場面が描く** — `infrastructure/table-3d/weather-layer`の`WeatherLayer`が部品をまとめる。粒の動きは、種ごとに決めた出発点と経過時間からGPUが計算する。ページ側が毎フレーム渡すのは時刻とカメラだけで、粒を1つずつ計算しない。コマの後ろの粒はコマに隠れる
+- **粒を降らせる範囲** — カメラの見ている所を中心にした四角の中で折り返して描き、四角の端・盤の外・空から出てくる所・目のすぐ前で薄れさせる。1つの部品で一度に描くのは最大6000個（`MAX_WEATHER_FALL`）。経過時間は30分で0に戻す。長く続けると、GPUの計算の桁が足りなくなって粒の動きがかくつくため
+- **設定を動かしても作り直さない** — 濃さ・地面の変化・風の向き・色は、シェーダーに渡す数値（`WeatherNodes`のuniform）を書き換えるだけにする。作り直すのは、種類・動きの有無・画質・卓が暗いかどうか・地面を変えるかどうかが変わったときだけ
+- **地面の変化は卓の面に重ねる** — 雪・水たまり・灰・雲の影は、盤と、上を向いた地形の面を同じ形でもう一度描いて重ねる（`weatherGroundGeometry`）。ヘクスの盤や坂でも形が合い、家や木の3Dモデルの箱の上には積もらない。しぶき・雹・散った花びらの高さは、同じ面から作った高さの絵（`weatherHeightsOf`）を読む。水面が地面より高い所では水面に落ち、水の底には積もらせない。重ねる順はグリッドの下なので、マス目は雪の上に見える
+- **空気は照明と空で表す** — 天候は卓を照らす光の強さと色を変え（`weatheredLight`）、空を表示した卓では空を曇らせるか夜にする（`weatheredSky`、`weather-air`）。画面全体に色を塗る方法は使わない。塗ると、ランプの周りの明るさまで同じだけ沈む。選んだ色は粒にはそのまま使い、光には3割だけ混ぜる。全部混ぜると、赤い雨の卓でコマが見えなくなる
+- **暗い卓** — 暗い卓では、ランプの光が届く所だけ粒と霧を明るくする。盤の外には暗さの絵がないので、盤の外の粒は周りの暗さまで薄める（`litPast`）。明るい卓では、ランプの計算を省いた`undimmed`で描く
+- **稲妻は経過時間だけの純関数**（`weatherStrikeAt`、`weather-strike`） — 5.2秒（`STRIKE_CYCLE_MS`）ごとに1回、種から決めた時刻に光り、場面の明かりを上げる。1回で消さず二度光らせないと、雷ではなく写真のフラッシュに見える。稲妻の筋（`LightningBolt`）は盤の奥の外側に立てる。盤の上に落とすと、攻撃の演出と区別できない
+- **霧は高さの違う層の重なりで作る** — 層ごとに流れる速さと模様の大きさを変え、視点を動かすとずれて見えるようにする。床から70px（`FOLLOWS_BELOW_PX`）より低い層は地面に沿わせる。目の高さに近い層は、真横から見ると線に見えるので薄れさせる
+- **重さの上限** — ゆっくり動く種類（`WeatherLook.slow`）は、水面と同じ毎秒30回の描画にする。1つの種類のメッシュは8つまでで、`weather-looks.spec`が確かめる。画質「軽」では、粒を半分、霧の層を2枚までにし、しぶきを出さず、水たまりのさざ波を省く（`Table3dQualityPlan.weather`）
+- **動きを止めた画面** — 地面の変化・霧の層・光と影だけを、止めたまま残す（`staysWithoutMotion`）。消すと、そこが霧の中だという情報までなくなる
+- **旧版での見え方** — v1.93.0までの版は、それまでの10種だけを読み、ほかの20種では何も描かない。地面の変化と風の向きも読まない
 
 **範囲**は`TableAmbience`（`TabletopObject`）。マップマスクと同じくテーブルの子なので、マップを切り替えると一緒に切り替わる。`ambience-ground`が面（`groundSurfaceLayer`）と立ち上り（`groundVaporSheets`）を別々の層で返す。`features/tabletop/table-ambience`は、面の塗りと粒を、卓のcanvasがその範囲の地面の四隅を描く画面上の位置へ`matrix3d`で貼り（`quadMatrix`）、立ち上りの板は、板が立つ地面の点が描かれる画面上の位置に、カメラへ向けて立てる。水は自分の粒を持たず、水面は卓の場面が描く（`groundAmbienceHasParticles`）。粒の大きさは`unit`（1マス）を基準に決めるので、範囲を広げても粒が巨大化しない。
 
@@ -411,7 +429,7 @@
 - **canvas 1枚の画素数に上限を置く**（`features/effect/effect-canvas`の`pixelRatioFor`、`MAX_CANVAS_PIXELS`＝400万） — マップ全体を覆う範囲は一辺数千pxになり、高精細画面では数億画素を確保しようとする。画素比は2までで、上限を超える層は粗く描く
 - **canvasは範囲より一回り大きく取る**（面は0.9マス＝`SURFACE_PAD_UNITS`、立ち上りは最大の粒の半径＋0.2マス＝`VAPOR_PAD_MARGIN_UNITS`） — 粒はcanvasの形に切り取られるので、粒の直径が範囲と同じくらい大きいと、中心が真ん中にあっても裾が枠で切られて灰色の四角が浮く。中心からの距離で透明度を落としても防げない
 - **塗りのグラデーションは`closest-side`** — 既定のfarthest-cornerだと、中心を寄せた塊が箱からはみ出し、はみ出した側が不透明なまま直線で切られる
-- **演出を止めていても面の塗り（`groundSurfaceWash` / `skyAmbienceWash`）は残す** — 発動する演出と違い、消すと「そこが毒沼である」という盤面の情報ごと消える
+- **演出を止めていても面の塗り（`groundSurfaceWash`）は残す** — 発動する演出と違い、消すと「そこが毒沼である」という盤面の情報ごと消える
 - **OSの設定は既定値であって最終決定ではない**（`application/ui/motion.service`、`auto` / `on` / `off`） — Windowsは描画を軽くする目的で「アニメーション効果」を切る。`prefers-reduced-motion`にそのまま従うと、音だけ鳴って画面には何も出ない卓ができあがる
 - **描画ループの持ち主は複数いる** — `EffectPlaybackService.setPersistent(source, boolean)`はソース名で持ち主を数える。真偽値ひとつだと、場と環境演出のうち後から来たほうが前の要求を消してしまう
 
@@ -419,7 +437,7 @@
 
 演出は卓のthree.jsの場面の中に、コマや壁と一緒に描く。見た目ごとの振り付け（`Choreography`）は`domain/effect/scene/`配下の純関数で、1つの対象について、その瞬間に描く物（`EffectFrame`。粒`motes`・帯`ribbons`・床の印`floor`・光`lights`）を卓の座標（卓のpx。xは東、yは南、zは上）で返す。受け取る`Stage`は、対象の足元と床の高さ・1マスの大きさ・対象の背丈（`tall`。絵やモデルの描かれた高さ）・経過秒と尺・当たりの時刻（`blowsAt`）・範囲の広さ・発射元・口元（`mouth`）・種のほか、キャストの全対象（`targets`）と、見た目が求めたときだけ通り道のほかのコマ（`bystanders`）を持つ。`application/effect/effect-frame.service`が再生中の演出と置きっぱなしの場を毎フレーム1つの`EffectFrame`にまとめ、`application/tabletop/table-3d.service`が`infrastructure/table-3d/effect-layer`の`EffectLayer`へ渡す。描く物が何もなければ、同じ空のフレームを返して時計を読まない。見た目の本体（`domain/effect/scene/effect-frame`）は大きいので別に読み込み（`EffectSceneLooksService`）、卓を最初に描くときに読み始める。読み込みに失敗したら5秒あけて読み直す（`EFFECT_LOOKS_RETRY_MS`）。
 
-overlay（`features/effect/table-effect-overlay`）に残るのは、崩壊と両断が切ったコマの絵の破片だけで、卓のcanvasがそのコマを描く画面上の位置に重ねる（1フレーム400枚まで、`MAX_SPRITES`）。環境エフェクトのうち、雨・雷雨・雪の粒と水面は場面で描き、ほかはページに重ねる（[環境エフェクト](#環境エフェクト天候地表)）。[プレビュー](#プレビュー)（`features/effect/effect-preview`）は、盤と代役のコマを置いた小さな舞台（`infrastructure/table-3d/effect-stage`の`createEffectStage`）に、戦闘カットインは舞台の上の透明なcanvasに、同じ`EffectLayer`で描く（[戦闘カットイン](battle-cut-in.md#戦闘カットイン)）。視界外の対象には描かない。演出を止めているとき（`MotionService.enabled`が偽）は何も描かずSEだけ鳴らす。
+overlay（`features/effect/table-effect-overlay`）に残るのは、崩壊と両断が切ったコマの絵の破片だけで、卓のcanvasがそのコマを描く画面上の位置に重ねる（1フレーム400枚まで、`MAX_SPRITES`）。環境エフェクトのうち、天候と水面は場面で描き、範囲の粒と塗りはページに重ねる（[環境エフェクト](#環境エフェクト天候地表)）。[プレビュー](#プレビュー)（`features/effect/effect-preview`）は、盤と代役のコマを置いた小さな舞台（`infrastructure/table-3d/effect-stage`の`createEffectStage`）に、戦闘カットインは舞台の上の透明なcanvasに、同じ`EffectLayer`で描く（[戦闘カットイン](battle-cut-in.md#戦闘カットイン)）。視界外の対象には描かない。演出を止めているとき（`MotionService.enabled`が偽）は何も描かずSEだけ鳴らす。
 
 - **対象ごとと、キャストに1つ** — `stageEffect`は対象ごとに振り付けを呼ぶ。ブレスの円錐、大剣、蝕、特異点、恩寵、範囲のある凍結・奈落・天の光・聖域のように、キャスト全体で1つの物は、最初に描く対象の呼び出しで`targets`を見て描き、ほかの対象の呼び出しではそのまわりの物だけを描く
 - **大きさ** — 対象のまわりで起きる見た目は対象の大きさで大きくするが、狙って撃つ見た目と、土・氷結・斬撃・落雷は、対象の大きさの平方根でしか大きくしない（`GROWS_BY_ROOT`。竜ほどの大きさで岩や結晶や三日月を描くと卓を塞ぐ）
