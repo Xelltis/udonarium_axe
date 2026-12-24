@@ -410,9 +410,9 @@ describe('DungeonBuildService', () => {
     for (const terrain of pipes) expect(groundLiftOfBlock(ground, GRID, terrain)).toBeLessThan(walkway);
   });
 
-  it('raises the ground of a field as its layout raises it, and leaves a flat one with none kept', async () => {
+  it('raises and paints the ground of a field as its layout has it, and keeps none for a town', async () => {
     const raised = planField({ atmosphere: 'woodland', size: 20, density: 50, seed: 3, relief: 2 });
-    const flat = planField({ atmosphere: 'woodland', size: 20, density: 50, seed: 3 });
+    const flat = planField({ atmosphere: 'city', size: 20, density: 50, seed: 3 });
 
     const built = await service.build(
       raised.layout,
@@ -431,6 +431,7 @@ describe('DungeonBuildService', () => {
     const relief = raised.layout.relief!;
     const highest = relief.heights.indexOf(Math.max(...relief.heights));
     expect(ground.sampleAt(highest % relief.columns, Math.floor(highest / relief.columns))).toBe(2);
+    expect(Array.from(ground.paintAt(3, 5) ?? []).some((share) => share > 0)).toBe(true);
     expect(groundFieldOn(plain.table)).toBeNull();
   });
 

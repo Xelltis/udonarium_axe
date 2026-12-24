@@ -20,7 +20,15 @@ import { FieldBuilding } from '@axe/domain/tabletop/field/town-layout';
 import { roofUnitModelOf, TOWN_KITS } from '@axe/domain/tabletop/field/town-models';
 import { watersOver } from '@axe/domain/tabletop/field/water-areas';
 import { GridType } from '@axe/domain/tabletop/grid-type';
-import { MapAmbience, MapBlock, MapBlocks, MapLight, MapLightKind, MapPaint } from '@axe/domain/tabletop/map-blocks';
+import {
+  MapAmbience,
+  MapBlock,
+  MapBlocks,
+  MapLight,
+  MapLightKind,
+  MapPaint,
+  MapTint,
+} from '@axe/domain/tabletop/map-blocks';
 
 /**
  * How wide a clump of the same thing is allowed to grow before it is broken in two.
@@ -258,9 +266,11 @@ export function fieldToBlocks(
     room,
   }));
 
+  const washes = washesOver(layout, atmosphere, season);
   return {
     blocks,
     paint,
+    ...(washes.length > 0 ? { tints: washes } : {}),
     ambiences: [
       ...watersOf(layout, atmosphere, gridType),
       ...layout.pools.map((pool) => ({
@@ -269,6 +279,7 @@ export function fieldToBlocks(
         density: pool.density,
         name: pool.name,
       })),
+      ...layout.dressings,
       ...(settled?.ambiences ?? []),
     ],
     ...(settled && settled.slows.length > 0 ? { slows: settled.slows } : {}),
@@ -277,6 +288,31 @@ export function fieldToBlocks(
     torchSpots: lights.map((light) => ({ x: light.x, y: light.y })),
     lights,
   };
+}
+
+/** The snow lying over the pictures of the land in winter, and the withered leaf of autumn over what is green of it. */
+const SNOW_COLOR = '#eef3fa';
+const WINTER_SNOW = 0.86;
+const AUTUMN_LEAF = { color: '#c98f3f', opacity: 0.5 };
+/** How much grass a band wears to be green, out of what ground may be painted. */
+const GREEN = 5;
+
+/**
+ * What a season lays over the pictures of the land of a field, where it is painted over them at all: snow in
+ * winter, or all the year round where it is that cold, over the land and whatever water of it is frozen, and
+ * in autumn the colour of dry leaf over the bands that are green.
+ */
+function washesOver(layout: FieldLayout, atmosphere: FieldAtmosphere, season: FieldSeason): MapTint[] {
+  const { bands, wear, snow } = atmosphere;
+  if (!wear) return [];
+  const opacity = snow ?? (season === 'winter' ? WINTER_SNOW : 0);
+  const [wash, lies] =
+    opacity > 0
+      ? [{ color: SNOW_COLOR, opacity }, (band: number) => (bands[band].water?.ice ?? 1) === 1]
+      : [AUTUMN_LEAF, (band: number) => season === 'autumn' && !bands[band].water && wear.bands[band][0] >= GREEN];
+  const { width, height, ground } = layout;
+  const mask = ground.map((band) => (lies(band) ? 1 : 0));
+  return mergeMaskToRects(mask, width, height, Math.max(width, height)).map((rect) => ({ rect, ...wash }));
 }
 
 /** Each band of ground, painted as merged rectangles of its floor texture. */

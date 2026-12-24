@@ -283,7 +283,9 @@ describe('planField()', () => {
         expect(water.water!.surface).toBe(0);
         expect(water.water!.ice).toBe(atmosphere === 'snowfield' ? 1 : 0);
       }
-      expect(plan.blocks.ambiences.length).toBe(waters.length + plan.layout.pools.length);
+      expect(plan.blocks.ambiences.length).toBe(
+        waters.length + plan.layout.pools.length + plan.layout.dressings.length
+      );
     }
     expect(watersOf('woodland').waters).toEqual([]);
   });
@@ -296,8 +298,9 @@ describe('planField()', () => {
     expect(withPools.length).toBeGreaterThan(0);
     expect(withPools.length).toBeLessThan(found.length);
     for (const plan of withPools) {
-      for (const pool of plan.blocks.ambiences.filter((ambience) => ambience.kind !== 'water')) {
-        expect(pool.kind).toBe('miasma');
+      const pools = plan.blocks.ambiences.filter((ambience) => ambience.kind === 'miasma');
+      expect(pools).toHaveLength(plan.layout.pools.length);
+      for (const pool of pools) {
         expect(pool.density).toBeGreaterThan(0);
         // The bed of it is painted, so the ground reads as water rather than as marsh.
         expect(plan.blocks.paint.some((patch) => patch.rect.x === pool.rect.x && patch.kind === 'hazard')).toBe(true);
@@ -495,10 +498,12 @@ describe('the ground of a field raised as high as asked', () => {
   });
 
   it('raises nothing where no height is asked for', () => {
-    expect(planField({ atmosphere: 'woodland', size: 40, density: 50, seed: 7 }).layout.relief ?? null).toBeNull();
-    expect(
-      planField({ atmosphere: 'woodland', size: 40, density: 50, seed: 7, relief: 0 }).layout.relief ?? null
-    ).toBeNull();
+    const asked = { atmosphere: 'woodland', size: 40, density: 50, seed: 7 } as const;
+
+    for (const plan of [planField(asked), planField({ ...asked, relief: 0 })]) {
+      expect(plan.layout.relief!.heights.every((height) => height === 0)).toBe(true);
+    }
+    expect(planField({ ...asked, atmosphere: 'city' }).layout.relief).toBeNull();
   });
 
   it('raises the highest ground to the height asked, leaves the lowest on the board, and covers it all', () => {

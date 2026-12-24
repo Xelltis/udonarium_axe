@@ -170,6 +170,8 @@ export interface MapAmbience {
   kind: string;
   density: number;
   name: string;
+  /** The colour it is, where it is not the one an effect of its kind usually is. */
+  color?: string;
   /** How the water looks, for an effect that is water. */
   water?: MapWater;
 }

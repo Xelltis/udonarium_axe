@@ -5,6 +5,7 @@ import {
   FieldAtmosphere,
   fieldAtmosphereById,
   FieldAtmosphereId,
+  fieldAtmosphereIn,
 } from '@axe/domain/tabletop/field/field-atmosphere';
 import { FIELD_MERGE_SPAN, fieldToBlocks } from '@axe/domain/tabletop/field/field-blocks';
 import { FieldLayout, generateField } from '@axe/domain/tabletop/field/field-layout';
@@ -50,24 +51,17 @@ export function fieldBoardSize(size: number, gridType: GridType = GridType.SQUAR
  * requested density, and the map blocks built from them for the grid shape.
  */
 export function planField(request: FieldRequest): FieldPlan {
-  const atmosphere = fieldAtmosphereById(request.atmosphere);
+  const season = request.season ?? '';
+  const atmosphere = fieldAtmosphereIn(fieldAtmosphereById(request.atmosphere), season);
   const grid: MapGrid = { type: request.gridType ?? GridType.SQUARE, sizePx: 1 };
   const { width, height } = fieldBoardSize(request.size, grid.type);
   const density = clampFieldDensity(request.density);
   const relief = clampFieldRelief(request.relief ?? 0);
-  const layout = generateField(atmosphere, width, height, request.seed, density, relief, grid.type);
+  const layout = generateField(atmosphere, width, height, request.seed, density, relief, grid.type, season);
   const span = mergeSpanFor(grid, FIELD_MERGE_SPAN);
   return {
     atmosphere,
     layout,
-    blocks: fieldToBlocks(
-      layout,
-      atmosphere,
-      request.seed,
-      span,
-      request.models === true,
-      request.season ?? '',
-      grid.type
-    ),
+    blocks: fieldToBlocks(layout, atmosphere, request.seed, span, request.models === true, season, grid.type),
   };
 }

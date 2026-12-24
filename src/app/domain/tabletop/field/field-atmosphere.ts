@@ -1,5 +1,7 @@
 import { clamp } from '@axe/core/util/clamp';
 import { TextureId, WallTextureId } from '@axe/domain/media/texture-catalog';
+import type { FieldDressing, FieldWear } from '@axe/domain/tabletop/field/field-ground';
+import type { FieldSeason } from '@axe/domain/tabletop/field/field-models';
 import { type SettlementKind } from '@axe/domain/tabletop/field/settlement-layout';
 import { HazardKind } from '@axe/domain/tabletop/hazard-presets';
 import { MapLightKind, MapMood } from '@axe/domain/tabletop/map-blocks';
@@ -418,6 +420,16 @@ export interface FieldAtmosphere extends MapMood {
   settlement?: SettlementKind;
   /** What it is lit by and where. Left out, fires anywhere on open ground. */
   fires?: FieldFirePlan;
+  /** What its land is painted with over the pictures of its bands. Left out, the pictures are all it wears. */
+  wear?: FieldWear;
+  /** The effects laid over patches of it: tall grass, flowers, toadstools. */
+  dressings?: readonly FieldDressing[];
+  /** How much of the ground nothing grows on at all, where it is thinnest. Left out, as open country has it. */
+  openness?: number;
+  /** What fills its air in a season, where that is not what does the rest of the year. */
+  seasonWeathers?: Readonly<Partial<Record<FieldSeason, Pick<MapMood, 'weatherKind' | 'weatherDensity'>>>>;
+  /** How thick the snow lies on it whatever the season, from none to 1, which hides what is under it. Left out, none. */
+  snow?: number;
 }
 
 export const MIN_FIELD_SIZE = 20;
@@ -466,21 +478,45 @@ export const FIELD_ATMOSPHERES: Record<FieldAtmosphereId, FieldAtmosphere> = {
     // The wood is trees standing on the ground, not a picture of a wood painted on it: the
     // high band is the floor of the forest and what makes it a forest is what stands there.
     bands: [
-      { upTo: 0.26, texture: 'swamp_mud' },
+      { upTo: 0.26, texture: 'swamp_mud', floor: 'steppe' },
       { upTo: 0.58, texture: 'steppe' },
-      { upTo: 1, texture: 'black_soil' },
+      { upTo: 1, texture: 'black_soil', floor: 'steppe' },
     ],
+    wear: {
+      bands: [
+        [5, 6, 1, 0],
+        [9, 2, 0, 0],
+        [6, 6, 0, 0],
+      ],
+      mottles: [
+        { wears: [2, 10, 0, 0], share: 0.2, across: 4 },
+        { wears: [10, 0, 0, 0], share: 0.24, across: 5 },
+        { wears: [5, 3, 7, 0], share: 0.06, across: 2.6 },
+      ],
+      trail: { wears: [1, 11, 0, 2], wide: 1.8 },
+    },
+    openness: 0.12,
     props: [
       { prop: 'giantTree', chance: 0.02, bands: [1, 2] },
-      { prop: 'tree', chance: 0.85, bands: [2] },
-      { prop: 'tree', chance: 0.14, bands: [1] },
-      { prop: 'bush', chance: 0.05, bands: [0, 1] },
-      { prop: 'boulder', chance: 0.03, bands: [2] },
+      { prop: 'tree', chance: 0.95, bands: [2] },
+      { prop: 'tree', chance: 0.3, bands: [1] },
+      { prop: 'tree', chance: 0.08, bands: [0] },
+      { prop: 'bush', chance: 0.08, bands: [0, 1, 2] },
+      { prop: 'boulder', chance: 0.03, bands: [0, 1, 2] },
+    ],
+    dressings: [
+      { kind: 'grass', bands: [0, 1], share: 0.14, across: 3, density: 0.45, most: 30 },
+      { kind: 'mushrooms', bands: [2], share: 0.05, across: 2, density: 0.4, most: 9 },
     ],
     darkness: 0,
     ambientColor: '#101a12',
-    weatherKind: '',
-    weatherDensity: 0,
+    weatherKind: 'sunbeams',
+    weatherDensity: 0.25,
+    seasonWeathers: {
+      spring: { weatherKind: 'petals', weatherDensity: 0.2 },
+      autumn: { weatherKind: 'leaves', weatherDensity: 0.25 },
+      winter: { weatherKind: 'snow', weatherDensity: 0.2 },
+    },
     gridShow: true,
     torches: 1,
   },
@@ -491,21 +527,42 @@ export const FIELD_ATMOSPHERES: Record<FieldAtmosphereId, FieldAtmosphere> = {
     relief: 12,
     damp: 0.45,
     bands: [
-      { upTo: 0.38, texture: 'black_soil' },
+      { upTo: 0.38, texture: 'black_soil', floor: 'steppe' },
       { upTo: 0.82, texture: 'steppe' },
-      { upTo: 1, texture: 'gravel' },
+      { upTo: 1, texture: 'gravel', floor: 'steppe' },
     ],
+    wear: {
+      bands: [
+        [8, 3, 0, 0],
+        [9, 0, 0, 0],
+        [6, 2, 4, 0],
+      ],
+      mottles: [
+        { wears: [6, 0, 0, 4], share: 0.26, across: 7 },
+        { wears: [3, 8, 1, 0], share: 0.08, across: 3 },
+      ],
+      trail: { wears: [1, 10, 0, 3], wide: 2 },
+    },
     props: [
       { prop: 'hill', chance: 0.08, bands: [1] },
-      { prop: 'bush', chance: 0.06, bands: [1] },
-      { prop: 'tree', chance: 0.09, bands: [1] },
+      { prop: 'bush', chance: 0.09, bands: [0, 1] },
+      { prop: 'tree', chance: 0.12, bands: [1] },
       { prop: 'giantTree', chance: 0.012, bands: [1] },
-      { prop: 'boulder', chance: 0.06, bands: [2] },
+      { prop: 'boulder', chance: 0.08, bands: [2] },
+      { prop: 'boulder', chance: 0.015, bands: [0, 1] },
+    ],
+    dressings: [
+      { kind: 'flowers', bands: [0, 1], share: 0.13, across: 3.5, density: 0.5, most: 30 },
+      { kind: 'grass', bands: [0, 1, 2], share: 0.12, across: 3.5, density: 0.45, most: 30 },
     ],
     darkness: 0,
     ambientColor: '#141a10',
-    weatherKind: 'bloom',
-    weatherDensity: 0.15,
+    weatherKind: 'butterflies',
+    weatherDensity: 0.12,
+    seasonWeathers: {
+      autumn: { weatherKind: 'leaves', weatherDensity: 0.15 },
+      winter: { weatherKind: 'snow', weatherDensity: 0.2 },
+    },
     gridShow: true,
     torches: 1,
   },
@@ -526,17 +583,34 @@ export const FIELD_ATMOSPHERES: Record<FieldAtmosphereId, FieldAtmosphere> = {
       {
         upTo: 0.46,
         texture: 'shallows',
+        floor: 'sea',
         bare: true,
         water: { depth: 1.5, color: '#4f9fb0', turbidity: 0.15, dirt: 0, leaves: 0, ice: 0 },
       },
       { upTo: 0.68, texture: 'sand' },
       { upTo: 1, texture: 'steppe' },
     ],
+    wear: {
+      bands: [
+        [0, 0, 2, 2],
+        [0, 0, 0, 8],
+        [0, 0, 0, 13],
+        [9, 0, 0, 1],
+      ],
+      mottles: [
+        { wears: [7, 0, 0, 8], share: 0.18, across: 3, bands: [2] },
+        { wears: [1, 1, 11, 2], share: 0.1, across: 3, bands: [2] },
+        { wears: [6, 1, 0, 4], share: 0.24, across: 5, bands: [3] },
+      ],
+    },
     props: [
-      { prop: 'boulder', chance: 0.06, bands: [2] },
-      { prop: 'bush', chance: 0.04, bands: [3] },
-      { prop: 'outcrop', chance: 0.05, bands: [3] },
+      { prop: 'boulder', chance: 0.09, bands: [2] },
+      { prop: 'boulder', chance: 0.03, bands: [3] },
+      { prop: 'bush', chance: 0.08, bands: [3] },
+      { prop: 'tree', chance: 0.12, bands: [3] },
+      { prop: 'outcrop', chance: 0.05, bands: [2, 3] },
     ],
+    dressings: [{ kind: 'grass', bands: [3], share: 0.16, across: 3, density: 0.45, most: 28 }],
     darkness: 0,
     ambientColor: '#0e161c',
     weatherKind: '',
@@ -562,17 +636,36 @@ export const FIELD_ATMOSPHERES: Record<FieldAtmosphereId, FieldAtmosphere> = {
       { upTo: 0.74, texture: 'swamp_mud' },
       { upTo: 1, texture: 'moss_stone_floor' },
     ],
+    wear: {
+      bands: [
+        [4, 10, 1, 0],
+        [6, 9, 0, 0],
+        [11, 4, 0, 0],
+      ],
+      mottles: [
+        { wears: [1, 13, 1, 0], share: 0.24, across: 3.5 },
+        { wears: [14, 1, 0, 0], share: 0.18, across: 4, bands: [1, 2] },
+      ],
+      trail: { wears: [3, 11, 1, 0], wide: 1.6 },
+    },
+    openness: 0.15,
     props: [
-      { prop: 'tree', chance: 0.13, bands: [1, 2] },
-      { prop: 'bush', chance: 0.07, bands: [1] },
+      { prop: 'tree', chance: 0.24, bands: [1, 2] },
+      { prop: 'bush', chance: 0.1, bands: [1, 2] },
+      { prop: 'boulder', chance: 0.02, bands: [1, 2] },
+    ],
+    dressings: [
+      { kind: 'grass', bands: [1, 2], share: 0.16, across: 2.6, density: 0.55, most: 30 },
+      { kind: 'mushrooms', bands: [2], share: 0.05, across: 2, density: 0.45, most: 8 },
+      { kind: 'insects', bands: [1], share: 0.02, across: 3, density: 0.35, most: 2 },
     ],
     pools: [
       { kind: 'miasma', texture: 'poison_pool', density: 0.55, size: 3, chance: 5, bands: [0, 1], hazard: 'bog' },
     ],
     darkness: 0.35,
     ambientColor: '#101511',
-    weatherKind: 'fog',
-    weatherDensity: 0.3,
+    weatherKind: 'lowmist',
+    weatherDensity: 0.25,
     gridShow: true,
     torches: 2,
   },
@@ -592,10 +685,25 @@ export const FIELD_ATMOSPHERES: Record<FieldAtmosphereId, FieldAtmosphere> = {
       { upTo: 0.85, texture: 'gravel' },
       { upTo: 1, texture: 'rock' },
     ],
+    snow: 0.92,
+    wear: {
+      bands: [
+        [0, 0, 0, 0],
+        [0, 0, 0, 0],
+        [0, 1, 5, 0],
+      ],
+      mottles: [
+        { wears: [2, 3, 2, 0], share: 0.12, across: 4, bands: [1] },
+        { wears: [0, 1, 10, 0], share: 0.16, across: 2.4, bands: [2] },
+      ],
+      trail: { wears: [0, 4, 1, 0], wide: 1.8 },
+    },
+    openness: 0.15,
     props: [
-      { prop: 'tree', chance: 0.06, bands: [1] },
+      { prop: 'tree', chance: 0.34, bands: [1] },
+      { prop: 'tree', chance: 0.12, bands: [2] },
       { prop: 'boulder', chance: 0.05, bands: [1, 2] },
-      { prop: 'outcrop', chance: 0.06, bands: [2] },
+      { prop: 'outcrop', chance: 0.08, bands: [2] },
     ],
     darkness: 0,
     ambientColor: '#141c22',
@@ -611,16 +719,31 @@ export const FIELD_ATMOSPHERES: Record<FieldAtmosphereId, FieldAtmosphere> = {
     relief: 11,
     damp: 0.45,
     bands: [
-      { upTo: 0.38, texture: 'packed_earth' },
+      { upTo: 0.38, texture: 'packed_earth', floor: 'desert' },
       { upTo: 0.82, texture: 'desert' },
-      { upTo: 1, texture: 'rubble_floor' },
+      { upTo: 1, texture: 'rubble_floor', floor: 'desert' },
     ],
+    wear: {
+      bands: [
+        [0, 9, 1, 2],
+        [0, 1, 0, 8],
+        [0, 4, 6, 3],
+      ],
+      mottles: [
+        { wears: [0, 6, 0, 5], share: 0.26, across: 6 },
+        { wears: [0, 3, 10, 2], share: 0.1, across: 2.6 },
+        { wears: [5, 3, 0, 7], share: 0.08, across: 3, bands: [0, 1] },
+      ],
+      trail: { wears: [0, 5, 0, 8], wide: 2 },
+    },
     props: [
-      { prop: 'boulder', chance: 0.07, bands: [1, 2] },
-      { prop: 'cactus', chance: 0.06, bands: [1] },
-      { prop: 'outcrop', chance: 0.08, bands: [2] },
-      { prop: 'bush', chance: 0.04, bands: [0], skin: { side: 'rock_moss', top: 'rock_moss' } },
+      { prop: 'boulder', chance: 0.08, bands: [0, 1, 2] },
+      { prop: 'cactus', chance: 0.08, bands: [0, 1] },
+      { prop: 'outcrop', chance: 0.16, bands: [2] },
+      { prop: 'outcrop', chance: 0.015, bands: [0, 1] },
+      { prop: 'bush', chance: 0.05, bands: [0], skin: { side: 'rock_moss', top: 'rock_moss' } },
     ],
+    dressings: [{ kind: 'whirlwind', bands: [1], share: 0.01, across: 3, density: 0.4, most: 1 }],
     darkness: 0,
     ambientColor: '#1a140e',
     weatherKind: 'sand',
@@ -928,6 +1051,11 @@ export const FIELD_ATMOSPHERES: Record<FieldAtmosphereId, FieldAtmosphere> = {
     torches: 0,
   },
 };
+
+/** A mood of open country as it is in a season: what fills its air then. */
+export function fieldAtmosphereIn(atmosphere: FieldAtmosphere, season: FieldSeason): FieldAtmosphere {
+  return { ...atmosphere, ...atmosphere.seasonWeathers?.[season] };
+}
 
 /** The mood with that id, or woodland for an unknown one. */
 export function fieldAtmosphereById(id: string): FieldAtmosphere {
