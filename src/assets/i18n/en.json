@@ -15028,7 +15028,9 @@
         "draws": "Draw again",
         "bonds": "{{what}}: choose which weapon it is",
         "harms": "{{what}}: choose the kind of damage",
-        "makes": "{{what}}: choose what is made or mended"
+        "makes": "{{what}}: choose what is made or mended",
+        "legends": "{{who}} may take a legendary action ({{left}} left)",
+        "takes": "costs {{count}}"
       },
       "notItsTurn": "In a fight a piece moves in its own turn",
       "tooFar": "It cannot walk that far in what is left of its turn",

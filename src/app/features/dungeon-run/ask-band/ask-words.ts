@@ -109,7 +109,7 @@ export function placeSaid({ id, toward, feet, runs }: AskPlace, nth: number, t: 
 /** Puts one thing somebody may do in words: whom it is about, where it is one of several to be picked. */
 export function optionSaid(option: AskOption, words: RulesWords, nameOf: NameOf, t: TranslateFn): OptionSaid {
   const { id, name, who, dice, against, condition, creature, way, feet, slot, left, initiative, ac } = option;
-  const { reaction, thing, ability, gear, count, face, eases, charges, castWith, scroll, stands } = option;
+  const { reaction, thing, ability, gear, count, face, eases, charges, castWith, scroll, stands, at, takes } = option;
   const itself = gear
     ? t(`${GROUP}.gear.${gear}`)
     : thing === 'ammo' && count !== undefined
@@ -144,6 +144,8 @@ export function optionSaid(option: AskOption, words: RulesWords, nameOf: NameOf,
       ...(slot ? [t('feature.dungeonRun.hand.slot', { level: slot })] : []),
       ...(scroll ? [t(`${GROUP}.scroll`)] : []),
       ...(castWith && castWith !== name ? [words.action(castWith)] : []),
+      ...(at ? [nameOf(at)] : []),
+      ...(takes ? [t(`${GROUP}.takes`, { count: takes })] : []),
       ...(charges ? [t('feature.dungeonRun.hand.charges', { count: charges })] : []),
       ...(left === undefined ? [] : [t('feature.dungeonRun.hand.uses', { count: left })]),
       ...(initiative === undefined ? [] : [t(`${GROUP}.initiative`, { total: initiative })]),
