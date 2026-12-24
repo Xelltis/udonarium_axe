@@ -188,8 +188,12 @@
               (ngModelChange)="setWeather({ kind: $event })"
             >
               <option [ngValue]="''">{{ 'feature.tabletop.tableSetting.weatherNone' | transloco }}</option>
-              @for (kind of weatherKinds; track kind) {
-                <option [ngValue]="kind">{{ weatherKindLabel(kind) }}</option>
+              @for (group of weatherGroups; track group) {
+                <optgroup [label]="'feature.ambience.group.' + group | transloco">
+                  @for (kind of weatherKindsOf[group]; track kind) {
+                    <option [ngValue]="kind">{{ weatherKindLabel(kind) }}</option>
+                  }
+                </optgroup>
               }
             </select>
             @if (shownWeather.kind) {
@@ -205,6 +209,36 @@
                   [ngModel]="shownWeather.density * 100"
                   (ngModelChange)="setWeather({ density: $event / 100 })"
                 />
+              </label>
+              <label class="flex items-center gap-2">
+                <span class="text-ui-muted w-20 shrink-0">{{ 'feature.ambience.weatherGroundLabel' | transloco }}</span>
+                <input
+                  type="range"
+                  min="0"
+                  max="100"
+                  step="5"
+                  class="min-w-0 flex-1 [accent-color:var(--ui-accent)]"
+                  data-testid="scene-weather-ground"
+                  [disabled]="!canEdit()"
+                  [ngModel]="shownWeather.ground * 100"
+                  (ngModelChange)="setWeather({ ground: $event / 100 })"
+                />
+              </label>
+              <label class="flex items-center gap-2">
+                <span class="text-ui-muted w-20 shrink-0">{{ 'feature.ambience.weatherWindLabel' | transloco }}</span>
+                <select
+                  [class]="fieldClass"
+                  data-testid="scene-weather-wind"
+                  [disabled]="!canEdit()"
+                  [ngModel]="shownWeather.wind"
+                  (ngModelChange)="setWeather({ wind: $event })"
+                >
+                  @for (direction of windDirections; track direction) {
+                    <option [ngValue]="direction">
+                      {{ 'feature.ambience.flowDirection_' + direction | transloco }}
+                    </option>
+                  }
+                </select>
               </label>
             }
           }

@@ -110,7 +110,20 @@ describe('the parts of a scene', () => {
     it('reads weather it cannot make out as leaving the sky alone', () => {
       expect(sceneWeatherOf('not json')).toBeNull();
       expect(sceneWeatherOf('[]')).toBeNull();
-      expect(sceneWeatherOf('{"kind":"snow","density":2}')).toEqual({ kind: 'snow', color: '', density: 1 });
+      expect(sceneWeatherOf('{"kind":"snow","density":2}')).toEqual({
+        kind: 'snow',
+        color: '',
+        density: 1,
+        ground: null,
+        wind: null,
+      });
+    });
+
+    it('reads how weather changes the ground and which way its wind blows, where the scene says', () => {
+      expect(sceneWeatherOf('{"kind":"snow","density":0.6,"ground":3,"wind":-90}')).toMatchObject({
+        ground: 1,
+        wind: 270,
+      });
     });
   });
 
@@ -168,6 +181,23 @@ describe('the parts of a scene', () => {
       expect(sceneTableWrites(scene({ skyKind: 'none' }), table({ skyKind: 'clock' }))).toEqual({ skyKind: '' });
       expect(sceneTableWrites(scene({ skyKind: 'none' }), table())).toEqual({});
       expect(sceneTableWrites(scene({ skyKind: 'aurora' }), table({ skyKind: 'clock' }))).toEqual({});
+    });
+
+    it('leaves the ground and the wind of the table as they are for a scene made before it could say', () => {
+      const blown = table({ weatherKind: 'rain', weatherGround: 0.2, weatherWind: 180 });
+      const writes = sceneTableWrites(scene({ weather: '{"kind":"snow","color":"","density":0.6}' }), blown);
+
+      expect(Object.keys(writes)).not.toContain('weatherGround');
+      expect(Object.keys(writes)).not.toContain('weatherWind');
+    });
+
+    it('writes the ground and the wind a scene says', () => {
+      const weather = '{"kind":"snow","color":"","density":0.6,"ground":0.8,"wind":45}';
+
+      expect(sceneTableWrites(scene({ weather }), table({ weatherKind: 'snow', weatherDensity: 0.6 }))).toEqual({
+        weatherGround: 0.8,
+        weatherWind: 45,
+      });
     });
 
     it('clears the sky for a scene whose weather has no kind', () => {

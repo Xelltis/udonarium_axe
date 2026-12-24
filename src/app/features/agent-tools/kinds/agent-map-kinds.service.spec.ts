@@ -158,6 +158,17 @@ describe('AgentMapKinds', () => {
       expect(ObjectStore.instance.getObjects(GameTable)).toEqual([table]);
     });
 
+    it('lays weather as hard on the ground as said, its wind blowing the nearest of the eight ways', () => {
+      const laid = call('change_object', {
+        kind: 'game-table',
+        id: table.identifier,
+        fields: { weather: 'petals', weather_ground: 80, weather_wind: 200 },
+      });
+
+      expect(laid).toMatchObject({ weather: 'petals', weather_ground: 80, weather_wind: 180 });
+      expect([table.weatherKind, table.weatherGround, table.weatherWind]).toEqual(['petals', 0.8, 180]);
+    });
+
     it('takes the grid off one wall and leaves it on the others, as the panel does', () => {
       expect(
         call('change_object', { kind: 'game-table', id: table.identifier, fields: { north_wall_grid: false } })

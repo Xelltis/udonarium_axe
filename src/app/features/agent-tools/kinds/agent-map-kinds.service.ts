@@ -168,6 +168,8 @@ import {
   TRIGGER_RESULT_SUBJECTS,
   writeTriggerResults,
 } from '@axe/domain/tabletop/trigger-rules';
+import { nearestFlowDirection } from '@axe/domain/tabletop/water/water-flow';
+import { weatherGroundOf, weatherWindOf } from '@axe/domain/tabletop/world/weather/weather-laid';
 import { EngagementZone } from '@axe/domain/tabletop/zone/engagement-zone';
 import { findOne } from '@axe/features/agent-tools/agent-lookup';
 import {
@@ -1014,6 +1016,26 @@ export class AgentMapKinds {
           (table) => ambienceDensityOf(table.weatherDensity),
           (table, fraction) => {
             table.weatherDensity = fraction;
+          }
+        ),
+        percentField<GameTable>(
+          'weather_ground',
+          'How much the weather changes the ground: snow that lies, puddles, fallen petals. 0 leaves the ground as it is.',
+          'write',
+          0,
+          (table) => weatherGroundOf(table.weatherGround),
+          (table, fraction) => {
+            table.weatherGround = fraction;
+          }
+        ),
+        numberField<GameTable>(
+          'weather_wind',
+          'Which way the wind of the weather blows, in degrees clockwise from north, in steps of 45.',
+          'write',
+          { minimum: 0, maximum: 360 },
+          (table) => nearestFlowDirection(weatherWindOf(table.weatherWind)),
+          (table, value) => {
+            table.weatherWind = nearestFlowDirection(value);
           }
         ),
         {
