@@ -89,8 +89,38 @@ interface Finish {
   readonly alight?: boolean;
   /** How strongly it spills its light round it; only for what is alight. */
   readonly glow?: number;
+  /** The colour of that light where it is not the colour it is seen in. */
+  readonly light?: Vec3;
+  /** Whether it is seen by its own light though it covers what is behind it, as lava is. */
+  readonly selfLit?: boolean;
+  /** Whether it is a solid thing that hides what is behind it, rather than seen through. */
+  readonly solid?: boolean;
   /** How far ahead of the floor it is drawn, for what lies on it. */
   readonly pull?: FloorPull;
+}
+
+/** The tile of noise everything uneven in the scene is read from, made when it is first asked for. */
+export class SharedNoise {
+  private made: DataTexture | null = null;
+
+  /** The tile, repeating both ways. */
+  get picture(): Texture {
+    if (this.made) return this.made;
+    const noise = new DataTexture(weatherNoiseTile(), WEATHER_NOISE_PX, WEATHER_NOISE_PX, RGBAFormat);
+    noise.wrapS = noise.wrapT = RepeatWrapping;
+    noise.magFilter = LinearFilter;
+    noise.minFilter = LinearMipmapLinearFilter;
+    noise.generateMipmaps = true;
+    noise.needsUpdate = true;
+    this.made = noise;
+    return noise;
+  }
+
+  /** Lets go of the tile. */
+  dispose(): void {
+    this.made?.dispose();
+    this.made = null;
+  }
 }
 
 /** Has a material taken into the darkness and the fog of war of the table, as light it gives off or as a colour it is seen in. */
@@ -132,19 +162,16 @@ export class WeatherNodes {
   private readonly heightNode;
   private readonly heightFrom = uniform(new Vector2());
   private readonly heightSize = uniform(new Vector2(1, 1));
-  private readonly seeds = new InstancedBufferAttribute(weatherFallSeeds(MAX_WEATHER_FALL), 4);
+  private seeds: InstancedBufferAttribute | null = null;
   private readonly colours: { readonly node: { value: Color }; readonly hex: string }[] = [];
   private tint: WeatherTint = { own: '#ffffff', chosen: null };
   private named = 0;
 
-  constructor(private readonly covering: WeatherCovering = () => undefined) {
-    const noise = new DataTexture(weatherNoiseTile(), WEATHER_NOISE_PX, WEATHER_NOISE_PX, RGBAFormat);
-    noise.wrapS = noise.wrapT = RepeatWrapping;
-    noise.magFilter = LinearFilter;
-    noise.minFilter = LinearMipmapLinearFilter;
-    noise.generateMipmaps = true;
-    noise.needsUpdate = true;
-    this.noise = noise;
+  constructor(
+    noise: SharedNoise,
+    private readonly covering: WeatherCovering = () => undefined
+  ) {
+    this.noise = noise.picture;
     this.heights = heightsPicture(new Float32Array(4), 1, 1);
     this.heightNode = texture(this.heights);
   }
@@ -170,10 +197,9 @@ export class WeatherNodes {
     this.colours.length = 0;
   }
 
-  /** Lets go of the noise and the heights. */
+  /** Lets go of the heights; the noise is shared, and whoever made it lets go of it. */
   dispose(): void {
     this.setHeights(null);
-    this.noise.dispose();
     this.heights.dispose();
   }
 
@@ -333,6 +359,7 @@ export class WeatherNodes {
     geometry.index = plane.index;
     geometry.setAttribute('position', plane.getAttribute('position'));
     geometry.setAttribute('uv', plane.getAttribute('uv'));
+    this.seeds ??= new InstancedBufferAttribute(weatherFallSeeds(MAX_WEATHER_FALL), 4);
     geometry.setAttribute('seed', this.seeds);
     geometry.instanceCount = 0;
     return geometry;
@@ -349,8 +376,8 @@ export class WeatherNodes {
     finish: Finish = {}
   ): Mesh {
     const material = new MeshBasicNodeMaterial({
-      transparent: true,
-      depthWrite: false,
+      transparent: !finish.solid,
+      depthWrite: finish.solid === true,
       side: DoubleSide,
       forceSinglePass: true,
       ...(finish.alight ? { blending: AdditiveBlending } : {}),
@@ -360,9 +387,10 @@ export class WeatherNodes {
     if (drawn.at) material.positionNode = drawn.at;
     material.colorNode = drawn.colour;
     material.opacityNode = clamp(drawn.opacity, 0, 1);
-    this.covering(material, finish.alight ? 'glow' : this.dark ? 'unlit' : 'undimmed');
+    if (finish.solid) material.alphaTest = 0.5;
+    this.covering(material, finish.alight || finish.selfLit ? 'glow' : this.dark ? 'unlit' : 'undimmed');
     const spilled = finish.glow
-      ? vec4(drawn.colour.mul(finish.glow), clamp(drawn.opacity, 0, 1))
+      ? vec4((finish.light ?? drawn.colour).mul(finish.glow), clamp(drawn.opacity, 0, 1))
       : vec4(0, 0, 0, output.a);
     material.mrtNode = mrt({ '': output, glow: spilled });
     const mesh = new Mesh(geometry, material);

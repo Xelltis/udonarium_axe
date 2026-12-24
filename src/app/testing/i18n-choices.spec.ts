@@ -15,6 +15,12 @@ import { CHAT_OFFER_KINDS, CHAT_OFFER_REFUSALS } from '@axe/domain/chat/chat-off
 import { CHAT_SOUND_TYPES } from '@axe/domain/chat/chat-sound';
 import { AILMENT_LOOKS } from '@axe/domain/effect/ailment-looks';
 import { AMBIENCE_BRIGHTNESS } from '@axe/domain/effect/ambience/ambience-brightness';
+import {
+  GROUND_AMBIENCE_GROUPS,
+  GROUND_AMBIENCE_KINDS,
+  SKY_AMBIENCE_GROUPS,
+  SKY_AMBIENCE_KINDS,
+} from '@axe/domain/effect/ambience/ambience-kind';
 import { BEAM_LOOKS } from '@axe/domain/effect/beam-looks';
 import { EFFECT_MOTE_OPTIONS } from '@axe/domain/effect/effect-motes';
 import { OFFERED_SLOT_REFUSALS } from '@axe/domain/hotbar/hotbar-page-offer';
@@ -171,6 +177,9 @@ const CHOICES: Record<string, readonly string[]> = {
   'feature.roomSettings.piecePassage_': PIECE_PASSAGE_MODES,
   'feature.roomSettings.moveRounding_': MOVE_ROUNDINGS,
   'feature.ambience.brightness_': AMBIENCE_BRIGHTNESS,
+  'feature.ambience.kind.': [...SKY_AMBIENCE_KINDS, ...GROUND_AMBIENCE_KINDS],
+  'feature.ambience.group.': SKY_AMBIENCE_GROUPS,
+  'feature.ambience.groundGroup.': GROUND_AMBIENCE_GROUPS,
   'feature.tabletop.shownTo_': SHOWN_TO,
   'feature.character.moveMode_': MOVE_MODES,
   'feature.character.pictureEffect.family.': PICTURE_EFFECT_FAMILIES,

@@ -3,7 +3,9 @@ import {
   ambienceDensityOf,
   ambienceKindOf,
   ambiencePalette,
+  GROUND_AMBIENCE_GROUPS,
   GROUND_AMBIENCE_KINDS,
+  GROUND_AMBIENCE_KINDS_BY_GROUP,
   isAmbienceKind,
   SKY_AMBIENCE_GROUPS,
   SKY_AMBIENCE_KINDS,
@@ -55,6 +57,12 @@ describe('the list of kinds', () => {
     expect(SKY_AMBIENCE_KINDS).toHaveLength(30);
     expect(new Set(SKY_AMBIENCE_KINDS).size).toBe(30);
     expect(SKY_AMBIENCE_GROUPS.every((group) => SKY_AMBIENCE_KINDS_BY_GROUP[group].length > 0)).toBe(true);
+  });
+
+  it('offers thirty kinds of area, each once and in one group', () => {
+    expect(GROUND_AMBIENCE_KINDS).toHaveLength(30);
+    expect(new Set(GROUND_AMBIENCE_KINDS).size).toBe(30);
+    expect(GROUND_AMBIENCE_GROUPS.every((group) => GROUND_AMBIENCE_KINDS_BY_GROUP[group].length > 0)).toBe(true);
   });
 
   it('gives every kind on either list a colour', () => {

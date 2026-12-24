@@ -2,6 +2,7 @@ import { TranslateFn } from '@axe/application/i18n/translate.token';
 import { TabletopActionService } from '@axe/application/tabletop/tabletop-action.service';
 import { ContextMenuAction } from '@axe/application/ui/context-menu.service';
 import { ObjectStore } from '@axe/core/sync/object-store';
+import { GROUND_AMBIENCE_GROUPS, GROUND_AMBIENCE_KINDS } from '@axe/domain/effect/ambience/ambience-kind';
 import { PresetSound, SoundEffect } from '@axe/domain/media/sound-effect';
 import { Party } from '@axe/domain/party/party';
 import type { Making } from '@axe/domain/peer/play-limits';
@@ -149,9 +150,9 @@ describe('buildCreateObjectMenuGroups', () => {
     makes = true;
     editsBoard = false;
     first.find((entry) => entry.id === 'terrain')!.make!(position);
-    keptAmbience.children![0].make!(position);
+    leaf(keptAmbience).make!(position);
     first.find((entry) => entry.id === 'note')!.make!(position);
-    ambience.children![0].make!(position);
+    leaf(ambience).make!(position);
     expect(actions['createTerrain']).not.toHaveBeenCalled();
     expect(actions['createTextNote']).toHaveBeenCalledTimes(1);
     expect(actions['createTableAmbience']).toHaveBeenCalledTimes(1);
@@ -220,14 +221,18 @@ describe('buildCreateObjectMenuGroups', () => {
     expect(SoundEffect.play).not.toHaveBeenCalled();
   });
 
-  it('offers each kind of ground ambience and makes it at the point', () => {
+  it('offers each kind of ground ambience in its group, and makes it at the point', () => {
     const [, second] = buildCreateObjectMenuGroups(position, hands);
-    const ambience = second.find((entry) => entry.name.endsWith('createAmbience'))!.subActions!;
+    const groups = second.find((entry) => entry.name.endsWith('createAmbience'))!.subActions!;
+    expect(groups.map((group) => group.name)).toEqual(
+      GROUND_AMBIENCE_GROUPS.map((group) => `feature.ambience.groundGroup.${group}`)
+    );
+    const kinds = groups.flatMap((group) => group.subActions!);
+    expect(kinds.map((entry) => entry.name)).toEqual(
+      GROUND_AMBIENCE_KINDS.map((kind) => `feature.ambience.kind.${kind}`)
+    );
 
-    expect(ambience.length).toBeGreaterThan(0);
-    expect(ambience.every((entry) => entry.name.startsWith('feature.ambience.kind.'))).toBe(true);
-
-    ambience[0].action?.();
+    kinds[0].action?.();
     expect(actions['createTableAmbience']).toHaveBeenCalledWith(position, expect.any(String));
   });
 });

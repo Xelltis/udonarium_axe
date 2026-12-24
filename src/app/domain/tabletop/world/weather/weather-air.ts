@@ -16,6 +16,8 @@ const MOST_CHANGED = 1.3;
 /** How far a colour chosen for the weather tinges the light and the clouds, which would lose the pieces in it whole. */
 const CHOSEN_TINGES = 0.3;
 const CHOSEN_CLOUDS = 0.6;
+/** How much of its brightness a colour may fall short by, which is no more than its channels are rounded by. */
+const SEEN_MISSING = 0.01;
 /** The least of its light the sky keeps, however thick the weather. */
 const LEAST_LIGHT = 0.25;
 /** How bright clouds stay by night, beside how bright they are by day. */
@@ -28,13 +30,16 @@ export function weatherShare(density: number): number {
 
 /**
  * A colour of the weather as it is drawn once another colour has been chosen for it: the colour
- * chosen, as much brighter or darker as this one is beside the weather's own. As it is, where none was.
+ * chosen, as much brighter or darker as this one is beside the weather's own, paler where the colour is
+ * too deep to be as bright as that by itself. As it is, where none was.
  */
 export function recoloured(colour: string, { own, chosen }: WeatherTint): string {
   const wanted = chosen === null ? null : hexChannels(chosen);
   if (!wanted) return colour;
   const scale = brightnessOf(colour) / Math.max(brightnessOf(own), 0.02);
-  return hexOf(wanted.map((channel) => channel * scale));
+  const deep = hexOf(wanted.map((channel) => channel * scale));
+  const missing = Math.min(brightnessOf(hexOf(wanted)) * scale, 1) - brightnessOf(deep);
+  return missing > SEEN_MISSING ? mixHex(deep, '#ffffff', missing / (1 - brightnessOf(deep))) : deep;
 }
 
 /** The light of the sky as the weather lets it through: weaker and tinged, the more the thicker the weather is laid. */

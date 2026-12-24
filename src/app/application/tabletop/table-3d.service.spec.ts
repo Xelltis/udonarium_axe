@@ -55,6 +55,7 @@ import type { TableWorldSprite } from '@axe/domain/tabletop/world/table-sprites'
 import type { TableWorld, TableWorldCap } from '@axe/domain/tabletop/world/table-world';
 import { readiesAhead, readyAhead } from '@axe/infrastructure/table-3d/ready-ahead';
 import type {
+  Table3dArea,
   Table3dCamera,
   Table3dDiceThrow,
   Table3dEffectLight,
@@ -92,6 +93,7 @@ class FakeEngine implements Table3dEngine {
   spoutsHeard: (spouts: readonly WaterSpout[]) => void = () => undefined;
   modelMotions: boolean[] = [];
   weathers: (Table3dWeather | null)[] = [];
+  areasLaid: { areas: readonly Table3dArea[]; moving: boolean }[] = [];
   diceThrows: (readonly Table3dDiceThrow[])[] = [];
   domes: (SkyDome | null)[] = [];
   qualities: Table3dQualityPlan[] = [];
@@ -171,6 +173,10 @@ class FakeEngine implements Table3dEngine {
 
   setWeather(weather: Table3dWeather | null): void {
     this.weathers.push(weather);
+  }
+
+  setAreas(areas: readonly Table3dArea[], moving: boolean): void {
+    this.areasLaid.push({ areas, moving });
   }
 
   setDice(throws: readonly Table3dDiceThrow[]): void {
@@ -296,6 +302,7 @@ class FakeEngine implements Table3dEngine {
       fogAirSheets: 0,
       spellWalls: 0,
       weatherDrops: 0,
+      areas: 0,
       sky: false,
       backdrops: 0,
       models: 0,
@@ -1816,6 +1823,35 @@ describe('Table3dService', () => {
     TestBed.tick();
 
     expect(engine.weathers.at(-1)).toBeNull();
+  });
+
+  it('lays the areas of the table where they are, but for water, and follows one as it is dragged', async () => {
+    const scene = service();
+    const table = new GameTable();
+    table.gridSize = 50;
+    table.initialize();
+    TableSelecter.instance.viewTableIdentifier = table.identifier;
+    const marsh = TableAmbience.create('marsh', 'swamp', 4, 3);
+    marsh.location = { name: 'table', x: 100, y: 150 };
+    marsh.ambienceDensity = 0.8;
+    for (const area of [marsh, TableAmbience.create('pond', 'water', 2, 2)]) table.appendChild(area);
+
+    try {
+      scene.attach(document.createElement('canvas'));
+      await scene.whenIdle();
+      await new Promise((resolve) => setTimeout(resolve, 0));
+      TestBed.tick();
+      const engine = engines[0];
+      const laid = { identifier: marsh.identifier, kind: 'swamp', colour: null, density: 0.8, width: 200, height: 150 };
+      expect(engine.areasLaid.at(-1)!.areas).toEqual([expect.objectContaining({ ...laid, left: 100, top: 150 })]);
+
+      TestBed.inject(TransientPlacementService).place(marsh.identifier, { surface: 'table', x: 175, y: 160, z: 0 });
+      TestBed.tick();
+      expect(engine.areasLaid.at(-1)!.areas).toEqual([expect.objectContaining({ ...laid, left: 175, top: 160 })]);
+    } finally {
+      TestBed.inject(TransientPlacementService).release(marsh.identifier);
+      table.destroy();
+    }
   });
 
   it('draws at the quality the seat chose, and again at another once it chooses that', async () => {

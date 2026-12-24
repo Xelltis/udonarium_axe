@@ -7186,6 +7186,14 @@
         "brightness": "Brightness",
         "shownTo": "Shown to"
       },
+      "groundGroup": {
+        "fire": "Fire and smoke",
+        "liquid": "Water and liquids",
+        "haze": "Fog and wind",
+        "growth": "Plants and creatures",
+        "magic": "Magic",
+        "device": "Devices"
+      },
       "group": {
         "fall": "Rain and snow",
         "air": "Fog and wind",
@@ -7232,7 +7240,28 @@
         "aurora": "Aurora",
         "meteors": "Shooting stars",
         "firerain": "Rain of fire",
-        "signs": "Digital rain"
+        "signs": "Digital rain",
+        "smoke": "Smoke screen",
+        "oil": "Oil",
+        "blood": "Pool of blood",
+        "quicksand": "Quicksand",
+        "whirlwind": "Whirlwind",
+        "briar": "Briars",
+        "web": "Spider webs",
+        "grass": "Tall grass",
+        "flowers": "Flower field",
+        "mushrooms": "Mushrooms and spores",
+        "insects": "Swarm of insects",
+        "circle": "Magic circle",
+        "barrier": "Barrier",
+        "holy": "Holy light",
+        "shadowpool": "Pool of shadow",
+        "wisps": "Will-o'-the-wisps",
+        "rift": "Rift",
+        "crystal": "Crystals",
+        "electric": "Electrified floor",
+        "hologram": "Hologram floor",
+        "spikes": "Spiked floor"
       },
       "blocksSightLabel": "Blocks sight",
       "brightnessLabel": "Brightness",
@@ -8994,12 +9023,12 @@
           "name": "Weather and ambient effects",
           "summary": "Lays a state over the whole table or a stretch of it: rain, snow, a poison swamp, a wall of fire.",
           "way": "For a stretch of the table, right-click an empty spot and choose under “Place ambient effect”. Weather over the whole table is set in “Table settings”.",
-          "keywords": "weather rain snow blizzard mist wind petals leaves rainbow aurora fireflies swamp lava fire ambience"
+          "keywords": "weather rain snow blizzard mist wind petals leaves rainbow aurora fireflies swamp lava fire smoke briars web grass flowers mushrooms magic circle barrier crystal spikes ambience"
         },
         "water": {
           "name": "Water",
           "summary": "Puts down ponds, rivers and shores. The whole table can be put under water as well.",
-          "way": "Right-click an empty spot on the table and choose “Water” under “Place ambient effect”.",
+          "way": "Right-click an empty spot on the table and choose “Water” under “Place ambient effect” → “Water and liquids”.",
           "keywords": "pond river sea shore waterfall underwater swim"
         },
         "groundBrush": {

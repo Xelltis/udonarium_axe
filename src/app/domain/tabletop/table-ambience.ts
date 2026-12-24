@@ -175,8 +175,8 @@ export class TableAmbience extends TabletopObject {
   }
 
   /**
-   * How far the repetition is offset, in milliseconds.
-   * Several of these side by side all moving together would look pasted on.
+   * A number of its own, the same on every seat, which what is set out over it is scattered by.
+   * Several of these side by side all alike would look pasted on.
    */
   get phaseOffset(): number {
     let hash = 0;

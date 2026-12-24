@@ -8,11 +8,21 @@ import {
   RangeMenuItem,
 } from '@axe/application/tabletop/tabletop-action-helpers';
 import { ContextMenuAction } from '@axe/application/ui/context-menu.service';
-import { GROUND_AMBIENCE_KINDS } from '@axe/domain/effect/ambience/ambience-kind';
+import { GROUND_AMBIENCE_GROUPS, GROUND_AMBIENCE_KINDS_BY_GROUP } from '@axe/domain/effect/ambience/ambience-kind';
 import { PresetSound, SoundEffect } from '@axe/domain/media/sound-effect';
 import { Party } from '@axe/domain/party/party';
 import type { Making } from '@axe/domain/peer/play-limits';
 import type { CastPlace } from '@axe/domain/tabletop/cast-place/cast-place';
+
+/** The picture each family of areas goes by, on its own line and on those of the kinds in it. */
+const AMBIENCE_GROUP_ICONS: Record<(typeof GROUND_AMBIENCE_GROUPS)[number], string> = {
+  fire: 'local_fire_department',
+  liquid: 'water_drop',
+  haze: 'foggy',
+  growth: 'grass',
+  magic: 'auto_awesome',
+  device: 'bolt',
+};
 
 /** The table's create menu at a point, as the menus of the objects standing on the table offer it. */
 export interface CreateObjectMenu {
@@ -216,11 +226,20 @@ function everyCreateEntry(hands: CreateMenuHands): [CreateEntry[], CreateEntry[]
         icon: 'water_drop',
         name: t('feature.tabletop.action.createAmbience'),
         board: true,
-        children: GROUND_AMBIENCE_KINDS.map((kind) =>
-          made(`ambience-${kind}`, 'water_drop', `feature.ambience.kind.${kind}`, PresetSound.cardPut, (at) =>
-            actions.createTableAmbience(at, kind)
-          )
-        ),
+        children: GROUND_AMBIENCE_GROUPS.map((group) => ({
+          id: `ambience-group-${group}`,
+          icon: AMBIENCE_GROUP_ICONS[group],
+          name: t(`feature.ambience.groundGroup.${group}`),
+          children: GROUND_AMBIENCE_KINDS_BY_GROUP[group].map((kind) =>
+            made(
+              `ambience-${kind}`,
+              AMBIENCE_GROUP_ICONS[group],
+              `feature.ambience.kind.${kind}`,
+              PresetSound.cardPut,
+              (at) => actions.createTableAmbience(at, kind)
+            )
+          ),
+        })),
       },
       {
         id: 'deck',

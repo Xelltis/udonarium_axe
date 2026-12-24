@@ -149,6 +149,22 @@ export interface Table3dWeather {
   readonly still: boolean;
 }
 
+/** An area of the board with a look laid over it, in table pixels. */
+export interface Table3dArea {
+  readonly identifier: string;
+  readonly kind: AmbienceKind;
+  /** The colour chosen for it in place of its kind's own, or null. */
+  readonly colour: string | null;
+  /** How thick it is laid, from 0 to 1. */
+  readonly density: number;
+  readonly left: number;
+  readonly top: number;
+  readonly width: number;
+  readonly height: number;
+  /** A number of its own, which sets its things out its own way. */
+  readonly seed: number;
+}
+
 /** What the engine holds, counted. */
 export interface Table3dStats {
   readonly chunks: number;
@@ -175,6 +191,8 @@ export interface Table3dStats {
   readonly fogAirSheets: number;
   /** The things of the weather in the air now, a sheet of fog counted as one. */
   readonly weatherDrops: number;
+  /** The kinds of look laid over parts of the board now, each colour of a kind counted apart. */
+  readonly areas: number;
   /** Whether a sky is drawn past the board. */
   readonly sky: boolean;
   /** The pictures stood round the board behind everything, under a sky. */
@@ -259,6 +277,8 @@ export interface Table3dEngine {
    * the scene in a storm, or stops it with null.
    */
   setWeather(weather: Table3dWeather | null): void;
+  /** Lays looks over parts of the board, moving where things may move. */
+  setAreas(areas: readonly Table3dArea[], moving: boolean): void;
   /** Draws what the effects being played draw at a moment, among the pieces and the walls. */
   setEffects(frame: EffectFrame): void;
   /** Lays the marks effects leave on the floor over the ground as it rises and falls, or flat with null. */

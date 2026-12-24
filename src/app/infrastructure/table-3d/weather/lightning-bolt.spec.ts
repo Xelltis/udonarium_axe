@@ -1,12 +1,12 @@
 import { LightningBolt } from '@axe/infrastructure/table-3d/weather/lightning-bolt';
-import { WeatherNodes } from '@axe/infrastructure/table-3d/weather/weather-nodes';
+import { SharedNoise, WeatherNodes } from '@axe/infrastructure/table-3d/weather/weather-nodes';
 import { Vector3 } from 'three/webgpu';
 
 const BOARD = { x: 0, y: 0, width: 1600, height: 1000 };
 const EYE = new Vector3(800, 900, 2400);
 
 describe('a stroke of lightning', () => {
-  const nodes = new WeatherNodes();
+  const nodes = new WeatherNodes(new SharedNoise());
   afterAll(() => nodes.dispose());
 
   /** The corners of the stretches laid for a strike, seen from a side of the board. */

@@ -30,6 +30,7 @@ import { SolidRangeService } from '@axe/application/tabletop/solid-range.service
 import { SpellWallsService } from '@axe/application/tabletop/spell-walls.service';
 import { StandingGroundService } from '@axe/application/tabletop/standing-ground.service';
 import { Table3dQualityService } from '@axe/application/tabletop/table-3d-quality.service';
+import { TableAmbienceService } from '@axe/application/tabletop/table-ambience.service';
 import { TableCameraService } from '@axe/application/tabletop/table-camera.service';
 import { TableCoverService } from '@axe/application/tabletop/table-cover.service';
 import { TableEyeService } from '@axe/application/tabletop/table-eye.service';
@@ -89,6 +90,7 @@ import { type WallJoinCell, wallJoinsOf } from '@axe/domain/tabletop/world/wall-
 import type { WeatherTint } from '@axe/domain/tabletop/world/weather/weather-air';
 import { readyAhead } from '@axe/infrastructure/table-3d/ready-ahead';
 import type {
+  Table3dArea,
   Table3dBackend,
   Table3dCamera,
   Table3dDiceThrow,
@@ -180,6 +182,7 @@ export class Table3dService {
   private readonly motion = inject(MotionService);
   private readonly waterCells = inject(WaterService);
   private readonly ambience = inject(AmbienceService);
+  private readonly ambiences = inject(TableAmbienceService);
   private readonly transient = inject(TransientPlacementService);
   private readonly cover = inject(TableCoverService);
 
@@ -577,6 +580,32 @@ export class Table3dService {
       return waterColumnsOf(grid, cells, spouts, (x, y, belowPx) => this.pieces.landingPxAt(x, y, belowPx));
     },
     { equal: sameEntries }
+  );
+
+  /** The looks laid over parts of the table in view that this seat sees, where each is or is being dragged to. Water is drawn as water. */
+  private readonly areas = computed<readonly Table3dArea[]>(
+    () => {
+      this.transient.version();
+      const cellPx = this.boardSize().gridSize;
+      return this.ambiences
+        .shown()
+        .filter((look) => look.kind !== 'water')
+        .map((look) => {
+          const at = this.transient.placementOf(look.identifier) ?? look.location;
+          return {
+            identifier: look.identifier,
+            kind: look.kind,
+            colour: look.ambienceColor.trim() || null,
+            density: look.density,
+            left: at.x,
+            top: at.y,
+            width: Math.max(look.width, 1) * cellPx,
+            height: Math.max(look.height, 1) * cellPx,
+            seed: look.phaseOffset,
+          };
+        });
+    },
+    { equal: (a, b) => JSON.stringify(a) === JSON.stringify(b) }
   );
 
   /**
@@ -1045,6 +1074,7 @@ export class Table3dService {
       }),
       told(() => engine.setModelMotion(this.motion.enabled())),
       told(() => engine.setWeather(this.weather())),
+      told(() => engine.setAreas(this.areas(), this.motion.enabled())),
       told(() => engine.setSkyLight(this.skyLight())),
       told(() => engine.setSky(this.sky())),
       told(() => this.cover.covered()),

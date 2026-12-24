@@ -10,7 +10,12 @@ import {
   AmbienceBrightness,
   DEFAULT_AMBIENCE_BRIGHTNESS,
 } from '@axe/domain/effect/ambience/ambience-brightness';
-import { type AmbienceKind, ambiencePalette, GROUND_AMBIENCE_KINDS } from '@axe/domain/effect/ambience/ambience-kind';
+import {
+  type AmbienceKind,
+  ambiencePalette,
+  GROUND_AMBIENCE_GROUPS,
+  GROUND_AMBIENCE_KINDS_BY_GROUP,
+} from '@axe/domain/effect/ambience/ambience-kind';
 import { SHOWN_TO, ShownTo } from '@axe/domain/tabletop/shown-to';
 import { TableAmbience } from '@axe/domain/tabletop/table-ambience';
 import { FLOW_DIRECTIONS } from '@axe/domain/tabletop/water/water-flow';
@@ -60,7 +65,8 @@ export class TableAmbienceSettingsComponent {
     this.target.update();
   }
 
-  readonly kinds = GROUND_AMBIENCE_KINDS;
+  protected readonly groups = GROUND_AMBIENCE_GROUPS;
+  protected readonly kindsOf = GROUND_AMBIENCE_KINDS_BY_GROUP;
 
   /** The translated name of a kind of ground ambience, for the kind dropdown. */
   kindLabel(kind: AmbienceKind): string {

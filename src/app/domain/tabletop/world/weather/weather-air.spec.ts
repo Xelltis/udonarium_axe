@@ -17,6 +17,13 @@ describe('the colour of weather another colour was chosen for', () => {
     expect(recoloured('#808080', red)).toBe('#800000');
     expect(recoloured('#404040', red)).toBe('#400000');
   });
+
+  it('pales a colour too deep to be as bright as it should be', () => {
+    const blue = { own: '#404040', chosen: '#2020ff' };
+    const bright = recoloured('#c0c0c0', blue);
+    expect(bright).toMatch(/^#[0-9a-f]{4}ff$/);
+    expect(parseInt(bright.slice(1, 3), 16)).toBeGreaterThan(0x20 * 3);
+  });
 });
 
 describe('the light of the sky under weather', () => {

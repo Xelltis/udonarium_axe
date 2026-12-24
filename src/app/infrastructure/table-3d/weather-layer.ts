@@ -15,6 +15,7 @@ import {
 import { fires, hail, splash } from '@axe/infrastructure/table-3d/weather/weather-landing';
 import {
   BOARD_FADE_PX,
+  SharedNoise,
   type WeatherBuilder,
   type WeatherCovering,
   WeatherNodes,
@@ -130,7 +131,10 @@ export class WeatherLayer {
   private ambient = 1;
   private changed = false;
 
-  constructor(private readonly covering: WeatherCovering = () => undefined) {}
+  constructor(
+    private readonly covering: WeatherCovering = () => undefined,
+    private readonly noise = new SharedNoise()
+  ) {}
 
   /** How many things are in the air now, a sheet of fog counted as one. */
   get shown(): number {
@@ -232,7 +236,7 @@ export class WeatherLayer {
     this.clear();
     this.laidKey = key;
     if (!laid || !look) return;
-    const nodes = (this.nodes ??= new WeatherNodes(this.covering));
+    const nodes = (this.nodes ??= new WeatherNodes(this.noise, this.covering));
     nodes.plain = this.detail === 'light';
     nodes.dark = this.ambient < 1;
     nodes.ambient.value = this.ambient;
