@@ -1,11 +1,7 @@
+import type { TableWorldBoardShape } from '@axe/domain/tabletop/world/board-shape';
 import type { FloorMesh } from '@axe/domain/tabletop/world/ground-cells';
 import type { GroundMesh } from '@axe/domain/tabletop/world/ground-mesh';
-import type {
-  TableWorldBoard,
-  TableWorldBoardShape,
-  TableWorldCap,
-  TableWorldWall,
-} from '@axe/domain/tabletop/world/table-world';
+import type { TableWorldBoard, TableWorldCap, TableWorldWall } from '@axe/domain/tabletop/world/table-world';
 import {
   BufferAttribute,
   BufferGeometry,

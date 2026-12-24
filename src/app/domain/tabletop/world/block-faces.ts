@@ -7,12 +7,8 @@ import { terrainTopPx } from '@axe/domain/tabletop/terrain-height';
 import { SlopePoint, slopeProfileAlong, SlopeRoof } from '@axe/domain/tabletop/terrain-slope-roof';
 import { terrainSlopeRoofOf, terrainTopOutline } from '@axe/domain/tabletop/terrain-slope-surface';
 import { terrainTileOf, tilePhaseOf } from '@axe/domain/tabletop/terrain-tile';
-import type {
-  TableWorldCap,
-  TableWorldPoint,
-  TableWorldSheet,
-  TableWorldWall,
-} from '@axe/domain/tabletop/world/table-world';
+import type { TableWorldPoint } from '@axe/domain/tabletop/world/board-shape';
+import type { TableWorldCap, TableWorldSheet, TableWorldWall } from '@axe/domain/tabletop/world/table-world';
 
 /** The sides of a rectangular block, in the order its top's outline runs round them. */
 const BOX_SIDES: readonly TerrainImageSlot[] = ['north', 'east', 'south', 'west'];

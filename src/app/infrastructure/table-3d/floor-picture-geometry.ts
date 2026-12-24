@@ -1,5 +1,6 @@
+import type { TableWorldPoint } from '@axe/domain/tabletop/world/board-shape';
 import type { TableWorldFloorPicture } from '@axe/domain/tabletop/world/floor-pictures';
-import type { TableWorldBoard, TableWorldPoint } from '@axe/domain/tabletop/world/table-world';
+import type { TableWorldBoard } from '@axe/domain/tabletop/world/table-world';
 import { BufferAttribute, BufferGeometry, Float32BufferAttribute } from 'three/webgpu';
 
 /**

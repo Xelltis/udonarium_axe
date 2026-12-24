@@ -2,6 +2,7 @@ import { TestBed } from '@angular/core/testing';
 import { Network } from '@axe/core/network/network';
 import { ObjectSerializer } from '@axe/core/sync/object-serializer';
 import { ObjectStore } from '@axe/core/sync/object-store';
+import { ChatLogExporter } from '@axe/domain/chat/chat-log-exporter';
 import { ChatTab } from '@axe/domain/chat/chat-tab';
 import { ChatTabList } from '@axe/domain/chat/chat-tab-list';
 import { canRoleSpeakTab } from '@axe/domain/chat/chat-tab-permission';
@@ -376,7 +377,7 @@ describe('ChatTabList', () => {
         imageIdentifier: '',
       });
 
-      const html = list.logHtml();
+      const html = ChatLogExporter.exportAllTabsHtml(list.chatTabs, 0);
       expect(html).toContain('会話の行');
       expect(html).not.toContain('退室の知らせ');
     });

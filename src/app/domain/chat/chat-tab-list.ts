@@ -2,7 +2,6 @@ import { SyncObject, SyncVar } from '@axe/core/sync/decorator';
 import { ObjectNode } from '@axe/core/sync/object-node';
 import { identifiersIn, InnerXml, ObjectSerializer } from '@axe/core/sync/object-serializer';
 import { ObjectStore } from '@axe/core/sync/object-store';
-import { ChatLogExporter } from '@axe/domain/chat/chat-log-exporter';
 import { ChatMessage } from '@axe/domain/chat/chat-message';
 import { ChatTab } from '@axe/domain/chat/chat-tab';
 import { SYSTEM_CHAT_TAB_IDENTIFIER, SYSTEM_CHAT_TAB_NAME } from '@axe/domain/chat/constants';
@@ -231,17 +230,5 @@ export class ChatTabList extends ObjectNode implements InnerXml {
       tab.destroy();
     }
     this.appendChild(system);
-  }
-
-  /**
-   * The standard-layout log page of every spoken tab, with times when `simpleDispFlagTime` is on.
-   */
-  logHtml(): string {
-    return ChatLogExporter.exportAllTabsHtml(this.spokenChatTabs, this.simpleDispFlagTime);
-  }
-
-  /** The classic-layout log page of every spoken tab. */
-  logHtmlCoc(): string {
-    return ChatLogExporter.exportAllTabsHtmlCoc(this.spokenChatTabs);
   }
 }

@@ -95,8 +95,8 @@ import {
   setBoardHeightKeepingFoot,
   WhiteBoard,
 } from '@axe/domain/tabletop/white-board';
+import { boardShapeOf, isOnBoardShape, type TableWorldBoardShape } from '@axe/domain/tabletop/world/board-shape';
 import { floorPicturesBackToFront } from '@axe/domain/tabletop/world/floor-pictures';
-import { boardShapeOf, isOnBoardShape, type TableWorldBoardShape } from '@axe/domain/tabletop/world/table-world';
 import { findOne } from '@axe/features/agent-tools/agent-lookup';
 import {
   type AgentArgs,

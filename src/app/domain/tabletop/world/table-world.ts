@@ -1,21 +1,12 @@
-import { clamp } from '@axe/core/util/clamp';
 import { firstPersonWorldOf } from '@axe/domain/tabletop/first-person/first-person-world';
 import { GameTable, GridType } from '@axe/domain/tabletop/game-table';
 import { FLAT_GROUND, groundLiftOfBlock, GroundSurface } from '@axe/domain/tabletop/ground/ground-surface';
-import {
-  HEX_CUT_OVERLAP_PX,
-  hexCellCenter,
-  hexCircumradius,
-  hexCornerOffsets,
-  hexSpacing,
-  isFlatTopGrid,
-} from '@axe/domain/tabletop/hex-geometry';
-import { computeHexMaskGeometry } from '@axe/domain/tabletop/hex-mask-geometry';
 import { tableWallSettings } from '@axe/domain/tabletop/table-walls';
 import { Terrain } from '@axe/domain/tabletop/terrain';
 import { TerrainFogCover } from '@axe/domain/tabletop/terrain-cover';
 import { beamFacesOf } from '@axe/domain/tabletop/world/beam-faces';
 import { blockFacesOf } from '@axe/domain/tabletop/world/block-faces';
+import { boardShapeOf, type TableWorldBoardShape, type TableWorldPoint } from '@axe/domain/tabletop/world/board-shape';
 import type { TableWorldFloorPicture } from '@axe/domain/tabletop/world/floor-pictures';
 import { GroundMesh, hexGroundMesh, squareGroundMesh } from '@axe/domain/tabletop/world/ground-mesh';
 import { TableWorldCoin } from '@axe/domain/tabletop/world/table-coins';
@@ -24,22 +15,6 @@ import type { TableWorldModel } from '@axe/domain/tabletop/world/table-models';
 import type { TableWorldGuide, TableWorldSolid } from '@axe/domain/tabletop/world/table-solids';
 import { TableWorldSprite } from '@axe/domain/tabletop/world/table-sprites';
 import { NO_WATER, type TableWorldWater } from '@axe/domain/tabletop/world/table-water';
-
-/** A point of the board, in table pixels. */
-export interface TableWorldPoint {
-  readonly x: number;
-  readonly y: number;
-}
-
-/**
- * Where the board's picture is stretched and what of it shows, in table pixels. A square board
- * shows the whole box; a hex board reaches past its cells, and is cut to them.
- */
-export interface TableWorldBoardShape {
-  readonly box: { readonly x: number; readonly y: number; readonly width: number; readonly height: number };
-  /** The six corners of each cell a hex board is cut to, or null for a board that shows its whole box. */
-  readonly hexes: readonly (readonly TableWorldPoint[])[] | null;
-}
 
 /** The board of the table in view, as the scene lays it out, in table pixels. */
 export interface TableWorldBoard {
@@ -382,72 +357,4 @@ export function blockFacesOn(
     pictureOf
   );
   return { walls: [...blocks.walls, ...beams.walls], caps: [...blocks.caps, ...beams.caps] };
-}
-
-/** The box a board's picture is stretched over, and the hexes it is cut to where its cells are hexes. */
-export function boardShapeOf(cols: number, rows: number, gridSize: number, gridType: GridType): TableWorldBoardShape {
-  const geo = computeHexMaskGeometry(cols, rows, gridSize, gridType);
-  if (!geo) return { box: { x: 0, y: 0, width: cols * gridSize, height: rows * gridSize }, hexes: null };
-  const isFlatTop = isFlatTopGrid(gridType);
-  const { colSpacing, rowSpacing } = hexSpacing(gridSize, isFlatTop);
-  const corners = hexCornerOffsets(hexCircumradius(gridSize) + HEX_CUT_OVERLAP_PX, isFlatTop);
-  const hexes: TableWorldPoint[][] = [];
-  for (let col = 0; col < cols; col++) {
-    for (let row = 0; row < rows; row++) {
-      const middle = hexCellCenter(col, row, colSpacing, rowSpacing, isFlatTop);
-      hexes.push(corners.map((corner) => ({ x: middle.x + corner.x, y: middle.y + corner.y })));
-    }
-  }
-  return { box: { x: -geo.offsetX, y: -geo.offsetY, width: geo.pixelW, height: geo.pixelH }, hexes };
-}
-
-/**
- * Whether a point of the table, in table pixels, lies on the board a shape is cut to: within its box,
- * and on a board of hexes within one of its cells, as the board and what is laid over it are drawn.
- */
-export function isOnBoardShape(shape: TableWorldBoardShape, point: TableWorldPoint): boolean {
-  const { box } = shape;
-  if (point.x < box.x || point.y < box.y || point.x > box.x + box.width || point.y > box.y + box.height) return false;
-  return !shape.hexes || shape.hexes.some((hex) => isWithinHex(hex, point));
-}
-
-/**
- * The point of the board a shape is cut to that is nearest a point of the table, in table pixels: the
- * point itself where it lies on the board; otherwise the nearest point of the box of a board of squares,
- * and the middle of the nearest cell of a board of hexes.
- */
-export function nearestPointOnBoardShape(shape: TableWorldBoardShape, point: TableWorldPoint): TableWorldPoint {
-  const { box, hexes } = shape;
-  if (!hexes) {
-    return { x: clamp(point.x, box.x, box.x + box.width), y: clamp(point.y, box.y, box.y + box.height) };
-  }
-  if (isOnBoardShape(shape, point)) return { x: point.x, y: point.y };
-  let nearest: TableWorldPoint = { x: point.x, y: point.y };
-  let shortest = Infinity;
-  for (const hex of hexes) {
-    const middle = {
-      x: hex.reduce((sum, corner) => sum + corner.x, 0) / hex.length,
-      y: hex.reduce((sum, corner) => sum + corner.y, 0) / hex.length,
-    };
-    const distance = (middle.x - point.x) ** 2 + (middle.y - point.y) ** 2;
-    if (distance < shortest) {
-      shortest = distance;
-      nearest = middle;
-    }
-  }
-  return nearest;
-}
-
-/** Whether a point lies within a cell that goes round without turning back, on no side of it outside. */
-function isWithinHex(hex: readonly TableWorldPoint[], point: TableWorldPoint): boolean {
-  let side = 0;
-  for (let i = 0; i < hex.length; i++) {
-    const from = hex[i];
-    const to = hex[(i + 1) % hex.length];
-    const cross = Math.sign((to.x - from.x) * (point.y - from.y) - (to.y - from.y) * (point.x - from.x));
-    if (cross === 0) continue;
-    if (side === 0) side = cross;
-    else if (cross !== side) return false;
-  }
-  return true;
 }

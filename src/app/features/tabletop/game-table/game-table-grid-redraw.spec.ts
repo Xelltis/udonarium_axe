@@ -4,7 +4,7 @@ import { StartRoomService } from '@axe/application/file/start-room.service';
 import { Table3dService } from '@axe/application/tabletop/table-3d.service';
 import { RenderLiteService } from '@axe/application/ui/render-lite.service';
 import { GridType } from '@axe/domain/tabletop/game-table';
-import { boardShapeOf } from '@axe/domain/tabletop/world/table-world';
+import { boardShapeOf } from '@axe/domain/tabletop/world/board-shape';
 import { GameTableComponent } from '@axe/features/tabletop/game-table/game-table.component';
 import { GridLineRender } from '@axe/features/tabletop/game-table/grid-line-render';
 import { TEST_PROVIDERS } from '@axe/testing/test-providers';

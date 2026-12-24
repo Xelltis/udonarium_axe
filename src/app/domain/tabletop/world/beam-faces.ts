@@ -4,7 +4,8 @@ import { surfaceOf } from '@axe/domain/tabletop/tabletop-object';
 import { Terrain, TerrainImageSlot } from '@axe/domain/tabletop/terrain';
 import { terrainTileOf } from '@axe/domain/tabletop/terrain-tile';
 import { SHEET_LIFT_PX } from '@axe/domain/tabletop/world/block-faces';
-import type { TableWorldCap, TableWorldPoint, TableWorldWall } from '@axe/domain/tabletop/world/table-world';
+import type { TableWorldPoint } from '@axe/domain/tabletop/world/board-shape';
+import type { TableWorldCap, TableWorldWall } from '@axe/domain/tabletop/world/table-world';
 
 /** A corner of a beam, in its wall's own axes: along the wall, down it, and out from it, each 0 or 1. */
 type BeamCorner = readonly [0 | 1, 0 | 1, 0 | 1];

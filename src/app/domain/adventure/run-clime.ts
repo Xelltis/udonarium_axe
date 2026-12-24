@@ -1,14 +1,7 @@
 import type { AdventureZone } from '@axe/domain/adventure/adventure-zone';
+import type { RunAltitude, RunClimate } from '@axe/domain/adventure/run-records';
 import { DAY_S, RUN_DAWN_S } from '@axe/domain/adventure/run-time';
 import type { Clime } from '@axe/domain/rules5e/climate';
-
-/** How warm it is where an adventure goes on: as its place is of itself, or as the seat that set it out had it. */
-export const RUN_CLIMATES = ['place', 'mild', 'cold', 'heat'] as const;
-export type RunClimate = (typeof RUN_CLIMATES)[number];
-
-/** How high up it goes on: no higher than anybody lives, ten thousand feet up, or twenty thousand. */
-export const RUN_ALTITUDES = ['low', 'high', 'highest'] as const;
-export type RunAltitude = (typeof RUN_ALTITUDES)[number];
 
 /** The days somebody spends high up before the air there is nothing out of the common to them. */
 export const DAYS_TO_ACCLIMATE = 30;

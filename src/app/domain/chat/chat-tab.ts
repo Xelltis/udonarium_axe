@@ -6,7 +6,6 @@ import { InnerXml, ObjectSerializer, SavedAttributes } from '@axe/core/sync/obje
 import { ObjectStore } from '@axe/core/sync/object-store';
 import { GameCharacter } from '@axe/domain/character/game-character';
 import { pictureLookOf } from '@axe/domain/character/picture-look-of';
-import { ChatLogExporter } from '@axe/domain/chat/chat-log-exporter';
 import { ChatMessage, ChatMessageContext } from '@axe/domain/chat/chat-message';
 import { SYSTEM_CHAT_TAB_IDENTIFIER } from '@axe/domain/chat/constants';
 import { CutInLauncher } from '@axe/domain/media/cut-in-launcher';
@@ -419,30 +418,5 @@ export class ChatTab extends ObjectNode implements InnerXml {
       xml += ObjectSerializer.instance.toXml(child);
     }
     return xml;
-  }
-
-  /** One line in the standard log layout, as the local user sees it. */
-  messageHtml(isTime: boolean, tabName: string, message: ChatMessage): string {
-    return ChatLogExporter.formatMessageStandard(isTime, tabName, message);
-  }
-
-  /** One line in the classic log layout, as the local user sees it. */
-  messageHtmlCoc(tabName: string, message: ChatMessage): string {
-    return ChatLogExporter.formatMessageCoc(tabName, message);
-  }
-
-  /** Escapes text for log html; see `ChatLogExporter.escapeHtml`. */
-  escapeHtml(value: unknown): string {
-    return ChatLogExporter.escapeHtml(value);
-  }
-
-  /** The standard-layout log page of this tab, as the local user sees it. */
-  logHtml(): string {
-    return ChatLogExporter.exportTabHtml(this);
-  }
-
-  /** The classic-layout log page of this tab, as the local user sees it. */
-  logHtmlCoc(): string {
-    return ChatLogExporter.exportTabHtmlCoc(this);
   }
 }

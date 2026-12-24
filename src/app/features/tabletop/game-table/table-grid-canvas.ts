@@ -4,7 +4,7 @@ import { RenderLiteService } from '@axe/application/ui/render-lite.service';
 import { GameTable, GridType } from '@axe/domain/tabletop/game-table';
 import { computeHexMaskGeometry } from '@axe/domain/tabletop/hex-mask-geometry';
 import { squareSpanOf } from '@axe/domain/tabletop/move/move-grid';
-import { boardShapeOf } from '@axe/domain/tabletop/world/table-world';
+import { boardShapeOf } from '@axe/domain/tabletop/world/board-shape';
 import { GameTableGestureService } from '@axe/features/tabletop/game-table/game-table-gesture.service';
 import { gridCanvasScale } from '@axe/features/tabletop/game-table/grid-canvas-scale';
 import { GridLineRender } from '@axe/features/tabletop/game-table/grid-line-render';

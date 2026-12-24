@@ -21,11 +21,12 @@ import { Logger } from '@axe/core/logging/logger';
 import { readLocal, writeLocal } from '@axe/core/storage/local-preference';
 import { STORAGE_KEYS } from '@axe/core/storage/storage-keys';
 import { ADVENTURE_ZONE_IDS, type AdventureZoneId, adventureZoneOf } from '@axe/domain/adventure/adventure-zone';
-import { RUN_ALTITUDES, RUN_CLIMATES } from '@axe/domain/adventure/run-clime';
 import {
   FOE_LOOKS,
   MOST_RUN_TRAPS,
   readRunOptions,
+  RUN_ALTITUDES,
+  RUN_CLIMATES,
   RUN_PACES,
   RUN_ROOMS,
   RUN_TREASURES,

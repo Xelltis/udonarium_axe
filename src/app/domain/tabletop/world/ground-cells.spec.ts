@@ -1,9 +1,9 @@
 import { GridType } from '@axe/domain/tabletop/grid-type';
 import { GROUND_CHUNK_SAMPLE_COUNT, GROUND_CHUNK_SAMPLES } from '@axe/domain/tabletop/ground/ground-chunk-data';
 import { groundSurfaceOf } from '@axe/domain/tabletop/ground/ground-surface';
+import { boardShapeOf } from '@axe/domain/tabletop/world/board-shape';
 import { type FloorMesh, GroundCells } from '@axe/domain/tabletop/world/ground-cells';
 import { hexGroundMesh, squareGroundMesh } from '@axe/domain/tabletop/world/ground-mesh';
-import { boardShapeOf } from '@axe/domain/tabletop/world/table-world';
 
 const GRID = 50;
 

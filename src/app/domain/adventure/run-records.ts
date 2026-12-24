@@ -1,5 +1,4 @@
 import { BAND_MOODS, type BandMood } from '@axe/domain/adventure/band-moods';
-import { RUN_ALTITUDES, RUN_CLIMATES, type RunAltitude, type RunClimate } from '@axe/domain/adventure/run-clime';
 import { listOf, parsed, recordOf, strings, whole } from '@axe/domain/adventure/run-text';
 import type { DroppedWeapon, Fighter, StandingSpell, StandingWall, WallSection } from '@axe/domain/rules5e/battle';
 import { ENCOUNTER_GRADES, type EncounterGrade } from '@axe/domain/rules5e/encounter-grades';
@@ -14,6 +13,14 @@ export type RunPace = (typeof RUN_PACES)[number];
 /** How much treasure a floor holds. */
 export const RUN_TREASURES = ['little', 'plain', 'much'] as const;
 export type RunTreasure = (typeof RUN_TREASURES)[number];
+
+/** How warm it is where an adventure goes on: as its place is of itself, or as the seat that set it out had it. */
+export const RUN_CLIMATES = ['place', 'mild', 'cold', 'heat'] as const;
+export type RunClimate = (typeof RUN_CLIMATES)[number];
+
+/** How high up it goes on: no higher than anybody lives, ten thousand feet up, or twenty thousand. */
+export const RUN_ALTITUDES = ['low', 'high', 'highest'] as const;
+export type RunAltitude = (typeof RUN_ALTITUDES)[number];
 
 /** What the foes of an adventure are drawn as: each as the creature it is, or as the coin of its kind. */
 export const FOE_LOOKS = ['pictures', 'coins'] as const;

@@ -33,12 +33,7 @@ import { xml2element } from '@axe/core/util/xml-util';
 import { GameCharacter } from '@axe/domain/character/game-character';
 import { StatusAilmentCatalog } from '@axe/domain/character/status-ailment-catalog';
 import type { ChatLogImages, exportChatLog } from '@axe/domain/chat/chat-log-export';
-import {
-  ChatLogExporter,
-  ChatLogImageSrcResolver,
-  ChatLogTab,
-  ChatLogTextDecoder,
-} from '@axe/domain/chat/chat-log-exporter';
+import type { ChatLogImageSrcResolver, ChatLogTab, ChatLogTextDecoder } from '@axe/domain/chat/chat-log-exporter';
 import type { ChatLogLabels, ChatLogScope } from '@axe/domain/chat/chat-log-rich';
 import { ChatLogStyle, isPlainChatLogStyle } from '@axe/domain/chat/chat-log-style';
 import { ChatTabList } from '@axe/domain/chat/chat-tab-list';
@@ -495,11 +490,14 @@ export class SaveDataService {
     label: string,
     options: { omitDeleted?: boolean } = {}
   ): Promise<void> {
+    // Fetched only now: the log's pages and their themes are no part of starting the app.
+    const [{ exportChatLog: render }, { ChatLogExporter }] = await Promise.all([
+      import('@axe/domain/chat/chat-log-export'),
+      import('@axe/domain/chat/chat-log-exporter'),
+    ]);
     const logTabs = options.omitDeleted ? ChatLogExporter.withoutDeleted(tabs) : tabs;
     const plain = isPlainChatLogStyle(style);
     const images = plain ? SaveDataService.NO_CHAT_LOG_IMAGES : await this.prepareChatLogImages(logTabs);
-    // Fetched only now: the log's pages and their themes are no part of starting the app.
-    const { exportChatLog: render } = await import('@axe/domain/chat/chat-log-export');
     const text = this.renderChatLog(render, style, scope, logTabs, images);
     const blob = new Blob([text], { type: 'text/plain;charset=utf-8' });
     downloadBlob(blob, this.appendTimestamp(`${this.chatLogRoomName()}_log_${label}`) + (plain ? '.txt' : '.html'));
