@@ -472,6 +472,16 @@ describe('planField()', () => {
     expect(many.blocks.blocks.length).toBeGreaterThan(some.blocks.blocks.length);
   });
 
+  it('is thinned out where a table could not hold all that grows on the largest and thickest of boards', () => {
+    for (const atmosphere of ['woodland', 'barbarianFort', 'castleTown'] as const) {
+      const { layout, blocks } = planField({ atmosphere, size: 60, density: 100, seed: 977, relief: 2 });
+
+      expect(blocks.blocks.length, atmosphere).toBeLessThanOrEqual(MAP_MAX_TERRAINS);
+      expect(blocks.blocks.filter(({ thing }) => thing === 'tree').length, atmosphere).toBeGreaterThan(50);
+      expect(layout.objects.length, atmosphere).toBeGreaterThan(0);
+    }
+  });
+
   it('stays inside the budget at the size and thickness it starts on', () => {
     for (const id of FIELD_ATMOSPHERE_IDS) {
       for (const seed of SEEDS) {
@@ -503,7 +513,7 @@ describe('the ground of a field raised as high as asked', () => {
     for (const plan of [planField(asked), planField({ ...asked, relief: 0 })]) {
       expect(plan.layout.relief!.heights.every((height) => height === 0)).toBe(true);
     }
-    expect(planField({ ...asked, atmosphere: 'city' }).layout.relief).toBeNull();
+    expect(planField({ ...asked, atmosphere: 'sfCity' }).layout.relief).toBeNull();
   });
 
   it('raises the highest ground to the height asked, leaves the lowest on the board, and covers it all', () => {
@@ -581,7 +591,7 @@ describe('the ground of a field raised as high as asked', () => {
     const flat = planField({ atmosphere: 'stoneFort', size: 40, density: 50, seed: 7 });
     const asked = planField({ atmosphere: 'stoneFort', size: 40, density: 50, seed: 7, relief: 0 });
 
-    expect(asked.layout.relief ?? null).toBeNull();
+    expect(asked.layout.relief!.heights.every((height) => height === 0)).toBe(true);
     expect(asked.blocks).toEqual(flat.blocks);
   });
 

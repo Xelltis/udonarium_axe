@@ -217,6 +217,8 @@ export interface SettlementLayout {
   readonly stream?: SettlementStream;
   /** The mills a village works. Left out, it has none. */
   readonly mills?: readonly SettlementMill[];
+  /** The buildings with rooms in them, each by its walls and all within, a tent and a barn among them. */
+  readonly houses: readonly MapRect[];
   /** The rooms of a town's buildings, each with what it is. Left out where they are not furnished. */
   readonly rooms?: readonly SettlementRoom[];
   /** What stands in a town's streets and hangs on its walls. Left out, nothing. */
@@ -263,6 +265,7 @@ class Plot {
   readonly crops: SettlementCrop[] = [];
   readonly things: SettlementThing[] = [];
   readonly fires: SettlementFire[] = [];
+  readonly houses: MapRect[] = [];
   readonly rooms: SettlementRoom[] = [];
   readonly fixtures: SettlementFixture[] = [];
   ring: { readonly middle: MapPoint; readonly reach: MapPoint } | null = null;
@@ -393,6 +396,7 @@ class Plot {
       fires: this.fires,
       taken: this.taken.map((cell, index) => cell | this.stood[index]),
       ring: this.ring,
+      houses: this.houses,
       ...(this.rooms.length > 0 ? { rooms: this.rooms } : {}),
       ...(this.fixtures.length > 0 ? { fixtures: this.fixtures } : {}),
     };
@@ -444,6 +448,7 @@ function houseWithRooms(
   { floor = SETTLEMENT_ZONES.floor, open = false }: { readonly floor?: number; readonly open?: boolean } = {}
 ): { readonly rooms: readonly MapRect[]; readonly entrance: MapPoint } {
   plot.take(rect);
+  plot.houses.push(rect);
   const inner = { x: rect.x + 1, y: rect.y + 1, w: rect.w - 2, h: rect.h - 2 };
   plot.paint(inner, floor);
   const walls: MapPoint[] = [];

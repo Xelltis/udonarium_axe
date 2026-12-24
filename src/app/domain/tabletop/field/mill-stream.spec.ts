@@ -157,6 +157,7 @@ function openVillage(width: number, height: number, road: number, taken: (x: num
     fires: [],
     taken: takenCells,
     ring: null,
+    houses: [],
   };
   return village;
 }
@@ -507,7 +508,7 @@ describe('a village with a stream and mills on the table', () => {
 
   it('leaves the ground of a fort flat where no height is asked for, as nothing is dug into it', () => {
     const plan = planField({ atmosphere: 'stoneFort', size: 40, density: 50, seed: 7 });
-    expect(plan.layout.relief ?? null).toBeNull();
+    expect(plan.layout.relief!.heights.every((height) => height === 0)).toBe(true);
     expect(plan.layout.settlementLevel).toBe(0);
   });
 

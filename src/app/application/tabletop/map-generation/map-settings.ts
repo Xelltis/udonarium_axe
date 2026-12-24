@@ -18,8 +18,10 @@ import {
   DEFAULT_FIELD_RELIEF,
   fieldAtmosphereById,
   type FieldAtmosphereId,
+  isOwnGround,
 } from '@axe/domain/tabletop/field/field-atmosphere';
 import { type FieldPlan, planField } from '@axe/domain/tabletop/field/field-generator';
+import { withoutPaintOn } from '@axe/domain/tabletop/field/field-layout';
 import type { FieldSeason } from '@axe/domain/tabletop/field/field-models';
 import { GridType } from '@axe/domain/tabletop/game-table';
 import type { GroundRaster } from '@axe/domain/tabletop/ground/ground-raster';
@@ -243,12 +245,20 @@ export function fieldShapeOf(settings: FieldShapeSettings): FieldPlan {
   });
 }
 
-/** Open country as laid out, wearing the floor chosen and the obstacles' material where one was. */
+/**
+ * Open country as laid out, wearing the floor chosen and the obstacles' material where one was. Nothing is
+ * painted over ground a floor was chosen for, which is chosen to be seen.
+ */
 export function fieldPlanOf(
   shape: FieldPlan,
-  settings: Pick<MapSettings, 'kind' | 'atmosphere' | 'fieldAtmosphere' | 'floor' | 'wall'>
+  settings: Pick<MapSettings, 'kind' | 'atmosphere' | 'fieldAtmosphere' | 'floor' | 'wall' | 'gridType'>
 ): FieldPlan {
-  return { ...shape, blocks: withFieldMaterials(shape.blocks, shape.atmosphere, mapFloorOf(settings), settings.wall) };
+  const { layout, atmosphere } = shape;
+  const { floor, wall } = settings;
+  const blocks = withFieldMaterials(shape.blocks, floor, wall);
+  if (!floor) return { ...shape, blocks };
+  const chosen = Array.from(atmosphere.bands.keys()).filter((band) => isOwnGround(atmosphere, band));
+  return { ...shape, blocks, layout: withoutPaintOn(layout, chosen, settings.gridType) };
 }
 
 /** The settings that shape a battlefield. */

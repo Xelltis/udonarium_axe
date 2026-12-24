@@ -6,16 +6,11 @@ import {
 } from '@axe/domain/tabletop/battlefield/battlefield-ground';
 import { battlefieldLookOf, type BattlefieldWear } from '@axe/domain/tabletop/battlefield/battlefield-look';
 import type { BattlefieldPlan } from '@axe/domain/tabletop/battlefield/battlefield-plan';
-import { fbm, levelOfShare, makeValueNoise } from '@axe/domain/tabletop/field/field-noise';
+import { makeValueNoise } from '@axe/domain/tabletop/field/field-noise';
 import { cellsOver } from '@axe/domain/tabletop/field/field-sample-points';
+import { kindPaint } from '@axe/domain/tabletop/field/kind-wear';
 import { type GroundRaster, groundRasterOver, paintedRaster } from '@axe/domain/tabletop/ground/ground-raster';
-import {
-  BARE_GROUND,
-  type GroundShares,
-  meanShares,
-  mixShares,
-  sharesInSeason,
-} from '@axe/domain/tabletop/ground/ground-shares';
+import { BARE_GROUND, type GroundShares, mixShares, sharesInSeason } from '@axe/domain/tabletop/ground/ground-shares';
 
 /** The kinds of ground that are rock, on which turf holds here and there and the rock is bare elsewhere. */
 const ROCKY: ReadonlySet<BattlefieldGroundId> = new Set(['mountain', 'peak']);
@@ -26,8 +21,6 @@ const BANKED: ReadonlySet<BattlefieldGroundId> = new Set(['plain', 'forest', 'sa
 
 /** How far across a patch of turf or of bare rock on a slope is, in cells to the fold of its noise. */
 const PATCH = 1.9;
-/** How far the edge of a patch takes to fade out, over a share of its noise. */
-const PATCH_EDGE = 0.09;
 /** How much of a road is still seen in winter, being trodden, against the ground beside it. */
 const WINTER_ROAD = 0.6;
 
@@ -65,11 +58,6 @@ export function battlefieldRelief(plan: BattlefieldPlan, showsZones = false): Gr
     return Math.max(...near.map((level) => Math.min(level, land)));
   });
   const slopes = makeValueNoise(seed + 4099);
-  const mottles = wear.mottles.map((mottle, at) => ({
-    ...mottle,
-    noise: makeValueNoise(seed + 8209 + at * 97),
-    from: levelOfShare(mottle.share),
-  }));
   const banks = banksOf(kinds, width, height, wear.bank.reach);
 
   const isZone = new Set(
@@ -78,30 +66,19 @@ export function battlefieldRelief(plan: BattlefieldPlan, showsZones = false): Gr
     )
   );
 
-  const wornBy = (index: number, thick: readonly number[], held: number, bare: number): GroundShares => {
-    const kind = kinds[index];
-    if (!isPainted.get(kind) || isZone.has(index)) return BARE_GROUND;
-    let worn = wear.grounds[kind] ?? BARE_GROUND;
-    mottles.forEach(({ on, wears }, at) => {
-      if (on.includes(kind)) worn = mixShares(worn, wears, thick[at]);
-    });
-    if (banks[index] > 0) worn = mixShares(worn, wear.bank.wears, banks[index]);
-    if (ROCKY.has(kind)) worn = mixShares(mixShares(worn, wear.held, held), wear.bare, (1 - held) * bare);
+  const kindOf = (index: number) => (isPainted.get(kinds[index]) && !isZone.has(index) ? kinds[index] : null);
+  const finish = (own: GroundShares, kind: BattlefieldGroundId, index: number, x: number, y: number): GroundShares => {
+    let worn = banks[index] > 0 ? mixShares(own, wear.bank.wears, banks[index]) : own;
+    if (ROCKY.has(kind)) {
+      const held = clamp((slopes.at(x / PATCH, y / PATCH) - 0.56) * 6, 0, 0.9);
+      const bare = clamp((slopes.at(x / PATCH + 19, y / PATCH + 7) - 0.5) * 5, 0, 0.9);
+      worn = mixShares(mixShares(worn, wear.held, held), wear.bare, (1 - held) * bare);
+    }
     return kind === 'road' && season === 'winter'
       ? mixShares(BARE_GROUND, worn, WINTER_ROAD)
       : sharesInSeason(worn, season);
   };
-
-  return paintedRaster(raster, (x, y) => {
-    const near = cellsOver(gridType, x, y).filter((cell) => !isOff(cell.x, cell.y));
-    if (near.length === 0) return null;
-    const held = clamp((slopes.at(x / PATCH, y / PATCH) - 0.56) * 6, 0, 0.9);
-    const bare = clamp((slopes.at(x / PATCH + 19, y / PATCH + 7) - 0.5) * 5, 0, 0.9);
-    const thick = mottles.map(({ noise, across, from }) =>
-      clamp((fbm(noise, x / across, y / across, 2) - from) / PATCH_EDGE, 0, 1)
-    );
-    return meanShares(near.map((cell) => wornBy(cell.y * width + cell.x, thick, held, bare)));
-  });
+  return paintedRaster(raster, kindPaint(wear, kindOf, finish, { width, height }, gridType, seed));
 }
 
 /**

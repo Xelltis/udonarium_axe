@@ -5,6 +5,7 @@ import type { AmbiencePatches } from '@axe/domain/tabletop/field/ambience-patche
 import { FIELD_ATMOSPHERES } from '@axe/domain/tabletop/field/field-atmosphere';
 import { dressingsInSeason } from '@axe/domain/tabletop/field/field-ground';
 import type { FieldSeason } from '@axe/domain/tabletop/field/field-models';
+import type { KindWear } from '@axe/domain/tabletop/field/kind-wear';
 import type { GeneratedWater } from '@axe/domain/tabletop/field/water-areas';
 import type { GroundShares } from '@axe/domain/tabletop/ground/ground-shares';
 import type { MapMood } from '@axe/domain/tabletop/map-blocks';
@@ -17,29 +18,16 @@ export interface BattlefieldWash {
 
 type ByGround<T> = Readonly<Partial<Record<BattlefieldGroundId, T>>>;
 
-/** Patches of the ground that wear something else than the rest of its kind. */
-export interface BattlefieldMottle {
-  readonly on: readonly BattlefieldGroundId[];
-  readonly wears: GroundShares;
-  /** How much of it they come to, from none of it to 1. */
-  readonly share: number;
-  /** About how far across one is, in cells. */
-  readonly across: number;
-}
-
 /** An effect laid over patches of the kinds of ground given. */
 export interface BattlefieldDressing extends AmbiencePatches {
   readonly on: readonly BattlefieldGroundId[];
 }
 
 /** What the wild ground of a land wears, painted over its pictures so that one kind of it runs into the next. */
-export interface BattlefieldWear {
-  /** What each kind wears. What is left out shows its picture alone. */
-  readonly grounds: ByGround<GroundShares>;
+export interface BattlefieldWear extends KindWear<BattlefieldGroundId> {
   /** What a slope of rock wears where something has held on it, and where it is bare. */
   readonly held: GroundShares;
   readonly bare: GroundShares;
-  readonly mottles: readonly BattlefieldMottle[];
   /** What the ground beside a river or a lake wears, and how far from it, in cells. */
   readonly bank: { readonly wears: GroundShares; readonly reach: number };
 }

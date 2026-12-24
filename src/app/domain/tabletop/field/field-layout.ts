@@ -1,16 +1,19 @@
 import { clamp } from '@axe/core/util/clamp';
 import { seededRandom } from '@axe/core/util/seeded-random';
+import { builtPaint } from '@axe/domain/tabletop/field/built-ground';
 import { FIELD_PROP_SHAPES, FieldAtmosphere, FieldPropId } from '@axe/domain/tabletop/field/field-atmosphere';
 import { dressField, dressingsInSeason, fieldPaint, layTrail } from '@axe/domain/tabletop/field/field-ground';
 import type { FieldSeason } from '@axe/domain/tabletop/field/field-models';
 import { makeValueNoise, ValueNoise, warpedFbm } from '@axe/domain/tabletop/field/field-noise';
-import { layoutPointOf } from '@axe/domain/tabletop/field/field-sample-points';
+import { cellsOver, layoutPointOf } from '@axe/domain/tabletop/field/field-sample-points';
+import { houseWallsOf } from '@axe/domain/tabletop/field/house-floors';
 import { layMillStream } from '@axe/domain/tabletop/field/mill-stream';
 import { furnishSettlement } from '@axe/domain/tabletop/field/settlement-furnishing';
 import { laySettlement, type SettlementLayout } from '@axe/domain/tabletop/field/settlement-layout';
 import { digStreamBed, terraceSettlement } from '@axe/domain/tabletop/field/settlement-terrace';
 import { FieldBuilding, layTown } from '@axe/domain/tabletop/field/town-layout';
 import { GridType } from '@axe/domain/tabletop/grid-type';
+import { GROUND_PAINT_LAYERS, GROUND_SAMPLES_PER_CELL } from '@axe/domain/tabletop/ground/ground-chunk-data';
 import { GroundRaster, groundRasterOver, paintedRaster } from '@axe/domain/tabletop/ground/ground-raster';
 import { HazardKind } from '@axe/domain/tabletop/hazard-presets';
 import { isHexGrid } from '@axe/domain/tabletop/hex-geometry';
@@ -346,7 +349,7 @@ function crowded(props: FieldGroundMark[], width: number, height: number, x: num
  * Raised so, the ground makes its own hills, and none is built of steps of blocks on it.
  *
  * What the land wears is painted over it along the same height, so that one band runs into the next, with a
- * trail across it where its mood has one.
+ * trail across it where its mood has one. A place people have built wears what each part of it does.
  *
  * A village has a stream run through it and its mills put up after the rest of it is laid, and the
  * stream's bed is dug into the ground it stands on, raised or not.
@@ -437,6 +440,24 @@ export function generateField(
     }
   }
 
+  if (atmosphere.built) {
+    const walled = settlement ? houseWallsOf(settlement, width) : null;
+    raster = paintedRaster(
+      raster ?? groundRasterOver({ width, height }, gridType),
+      builtPaint(
+        atmosphere.built,
+        ground,
+        (index) => atmosphere.town !== undefined && props[index] === 'building',
+        (index) => walled?.[index] === 1,
+        (settlement?.stream?.cells ?? []).filter(({ bridge }) => !bridge),
+        { width, height },
+        gridType,
+        seed,
+        season
+      )
+    );
+  }
+
   // Levelled over the board, the same way the height is, so that the bare places are as bare
   // and the thick places as thick whatever this particular board's noise happened to span.
   const growthField = new Float64Array(width * height);
@@ -508,6 +529,28 @@ export function generateField(
     settlement,
     ...(settlement ? { settlementLevel } : {}),
   };
+}
+
+/** A layout with nothing painted over the ground of the bands given, for the pictures they are laid with to be seen. */
+export function withoutPaintOn(layout: FieldLayout, bands: readonly number[], gridType: GridType): FieldLayout {
+  const { relief, ground, width, height } = layout;
+  if (!relief?.paint) return layout;
+  const layers = GROUND_PAINT_LAYERS.length;
+  const paint = relief.paint.slice();
+  for (let sample = 0; sample < relief.columns * relief.rows; sample++) {
+    const x = (sample % relief.columns) / GROUND_SAMPLES_PER_CELL;
+    const y = Math.floor(sample / relief.columns) / GROUND_SAMPLES_PER_CELL;
+    const isBare = cellsOver(gridType, x, y).some(
+      (cell) =>
+        cell.x >= 0 &&
+        cell.y >= 0 &&
+        cell.x < width &&
+        cell.y < height &&
+        bands.includes(ground[cell.y * width + cell.x])
+    );
+    if (isBare) paint.fill(0, sample * layers, (sample + 1) * layers);
+  }
+  return { ...layout, relief: { ...relief, paint } };
 }
 
 /**

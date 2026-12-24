@@ -200,7 +200,8 @@ export class MapGenerationService {
       fine ? FINE_FLOOR_SIZE : DUNGEON_GRID_SIZE,
       settings.gridType,
       plan.blocks.wallGround,
-      plan.blocks.tints
+      plan.blocks.tints,
+      plan.blocks.inlays
     );
     try {
       const blob = await this.exportScene(scene, [], {

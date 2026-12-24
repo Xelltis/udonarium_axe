@@ -1,10 +1,12 @@
 import { seededRandom } from '@axe/core/util/seeded-random';
+import { thinned } from '@axe/core/util/thinned';
 import { mergeMaskToRects } from '@axe/domain/tabletop/dungeon/rect-merge';
 import {
   FIELD_PROP_IDS,
   FIELD_PROP_SHAPES,
   FieldAtmosphere,
   FieldPropId,
+  isOwnGround,
   TownPlan,
 } from '@axe/domain/tabletop/field/field-atmosphere';
 import { FieldLayout, FieldObject } from '@axe/domain/tabletop/field/field-layout';
@@ -15,12 +17,14 @@ import {
   type FieldModelId,
   type FieldSeason,
 } from '@axe/domain/tabletop/field/field-models';
+import { houseFloorsOf } from '@axe/domain/tabletop/field/house-floors';
 import { settlementBlocks } from '@axe/domain/tabletop/field/settlement-blocks';
 import { FieldBuilding } from '@axe/domain/tabletop/field/town-layout';
 import { roofUnitModelOf, TOWN_KITS } from '@axe/domain/tabletop/field/town-models';
 import { watersOver } from '@axe/domain/tabletop/field/water-areas';
 import { GridType } from '@axe/domain/tabletop/grid-type';
 import {
+  MAP_MAX_TERRAINS,
   MapAmbience,
   MapBlock,
   MapBlocks,
@@ -221,7 +225,8 @@ function buildingBlocks(building: FieldBuilding, plan: TownPlan, span: number, m
  * Each band of ground is painted as merged rectangles of its texture, cell-marked props become
  * merged blocks, pools become hazard paint with an ambience over each, and standing things become
  * layered props with any trunk and arms. Open fires go on open ground well apart, as many as the
- * mood asks for. `mergeSpan` caps how wide a merged rectangle grows.
+ * mood asks for. `mergeSpan` caps how wide a merged rectangle grows. Where a table could not hold all of it, the
+ * standing things are thinned out until it can.
  */
 export function fieldToBlocks(
   layout: FieldLayout,
@@ -259,7 +264,8 @@ export function fieldToBlocks(
   }
 
   paint.push(...poolPaint(layout));
-  for (const object of layout.objects) blocks.push(...standingThingBlocks(object, atmosphere, seed, models, season));
+  const standing = layout.objects.map((object) => standingThingBlocks(object, atmosphere, seed, models, season));
+  blocks.push(...withinRoom(standing, MAP_MAX_TERRAINS - blocks.length).flat());
 
   const lights = [...findFires(layout, atmosphere, seed), ...(settled?.lights ?? [])].map((light, room) => ({
     ...light,
@@ -267,10 +273,19 @@ export function fieldToBlocks(
   }));
 
   const washes = washesOver(layout, atmosphere, season);
+  const floors = models && layout.settlement ? houseFloorsOf(layout.settlement, layout, gridType) : [];
   return {
     blocks,
     paint,
     ...(washes.length > 0 ? { tints: washes } : {}),
+    ...(floors.length > 0
+      ? {
+          inlays: floors.map(({ zone, patches }) => {
+            const { texture, floor = texture } = atmosphere.bands[zone];
+            return { patches, material: { kind: 'texture' as const, id: floor } };
+          }),
+        }
+      : {}),
     ambiences: [
       ...watersOf(layout, atmosphere, gridType),
       ...layout.pools.map((pool) => ({
@@ -290,6 +305,15 @@ export function fieldToBlocks(
   };
 }
 
+/** As many of what stands as there is room for the blocks of, thinned out evenly where that is not all of them. */
+function withinRoom(standing: readonly (readonly MapBlock[])[], room: number): readonly (readonly MapBlock[])[] {
+  const total = standing.reduce((sum, parts) => sum + parts.length, 0);
+  if (total <= room) return standing;
+  let left = Math.floor((standing.length * Math.max(0, room)) / total);
+  while (left > 0 && thinned(standing, left).reduce((sum, parts) => sum + parts.length, 0) > room) left--;
+  return thinned(standing, left);
+}
+
 /** The snow lying over the pictures of the land in winter, and the withered leaf of autumn over what is green of it. */
 const SNOW_COLOR = '#eef3fa';
 const WINTER_SNOW = 0.86;
@@ -300,19 +324,27 @@ const GREEN = 5;
 /**
  * What a season lays over the pictures of the land of a field, where it is painted over them at all: snow in
  * winter, or all the year round where it is that cold, over the land and whatever water of it is frozen, and
- * in autumn the colour of dry leaf over the bands that are green.
+ * in autumn the colour of dry leaf over the bands that are green. A place people have built is snowed on band by
+ * band, thinly where it is trodden and nowhere under a roof.
  */
 function washesOver(layout: FieldLayout, atmosphere: FieldAtmosphere, season: FieldSeason): MapTint[] {
-  const { bands, wear, snow } = atmosphere;
+  const { bands, wear, built, snow } = atmosphere;
+  const { width, height, ground } = layout;
+  const over = (lies: (band: number) => boolean, wash: Omit<MapTint, 'rect'>): MapTint[] => {
+    const mask = ground.map((band) => (lies(band) ? 1 : 0));
+    return mergeMaskToRects(mask, width, height, Math.max(width, height)).map((rect) => ({ rect, ...wash }));
+  };
+  if (built && season === 'winter') {
+    const depths = [...new Set(built.snow)].filter((depth) => depth > 0);
+    return depths.flatMap((opacity) => over((band) => built.snow[band] === opacity, { color: SNOW_COLOR, opacity }));
+  }
+  if (built) {
+    return season === 'autumn' ? over((band) => (built.grounds[band]?.[0] ?? 0) >= GREEN, AUTUMN_LEAF) : [];
+  }
   if (!wear) return [];
   const opacity = snow ?? (season === 'winter' ? WINTER_SNOW : 0);
-  const [wash, lies] =
-    opacity > 0
-      ? [{ color: SNOW_COLOR, opacity }, (band: number) => (bands[band].water?.ice ?? 1) === 1]
-      : [AUTUMN_LEAF, (band: number) => season === 'autumn' && !bands[band].water && wear.bands[band][0] >= GREEN];
-  const { width, height, ground } = layout;
-  const mask = ground.map((band) => (lies(band) ? 1 : 0));
-  return mergeMaskToRects(mask, width, height, Math.max(width, height)).map((rect) => ({ rect, ...wash }));
+  if (opacity > 0) return over((band) => (bands[band].water?.ice ?? 1) === 1, { color: SNOW_COLOR, opacity });
+  return season === 'autumn' ? over((band) => !bands[band].water && wear.bands[band][0] >= GREEN, AUTUMN_LEAF) : [];
 }
 
 /** Each band of ground, painted as merged rectangles of its floor texture. */
@@ -320,8 +352,9 @@ function bandPaint(layout: FieldLayout, atmosphere: FieldAtmosphere, span: numbe
   const paint: MapPaint[] = [];
   atmosphere.bands.forEach((band, index) => {
     const mask = maskOfBand(layout, index);
+    const own = isOwnGround(atmosphere, index) ? { isOwnGround: true } : {};
     for (const rect of mergeMaskToRects(mask, layout.width, layout.height, span)) {
-      paint.push({ kind: 'floor', rect, material: { kind: 'texture', id: band.floor ?? band.texture } });
+      paint.push({ kind: 'floor', rect, material: { kind: 'texture', id: band.floor ?? band.texture }, ...own });
     }
   });
   return paint;

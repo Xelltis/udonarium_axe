@@ -1017,7 +1017,8 @@ interface PaintedGroundLook {
  * The board's picture as the page draws it, in sRGB: over a little white where nothing is laid
  * under the board, which shows through where the picture is clear, and over what lies behind. Where
  * the ground is painted, the pictures of its kinds are tiled across the board and laid over it in
- * the shares the ground is painted in.
+ * the shares the ground is painted in. Along the edge of a face the shares are read a little past it, and
+ * are held to none there, for less than none of a picture would be drawn as light.
  *
  * With `holed`, wherever the picture is clearer than {@link FLOOR_HOLE_CLEARNESS} and no ground is
  * painted over it, the board is not there at all: it is drawn wholly clear, which the material's
@@ -1039,7 +1040,7 @@ function boardColour(
     .div(max(alpha, float(0.0001)));
   const kept = (solid: Node<'float'>) => (holed ? step(float(1 - FLOOR_HOLE_CLEARNESS), solid) : float(1));
   if (!painted) return vec4(colourNode(sRGBTransferEOTF(shown)), alpha.mul(kept(sampled.a)));
-  const shares = attribute('paint', 'vec4');
+  const shares = max(attribute('paint', 'vec4'), vec4(0, 0, 0, 0));
   const at = vec2(positionLocal.x, positionLocal.z).div(painted.tilePx);
   const [grass, dirt, rock, sand] = painted.pictures.map((kind) => colourNode(sRGBTransferOETF(texture(kind, at).rgb)));
   const covered = shares.x.add(shares.y).add(shares.z).add(shares.w);

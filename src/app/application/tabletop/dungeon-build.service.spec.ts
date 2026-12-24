@@ -414,7 +414,7 @@ describe('DungeonBuildService', () => {
 
   it('raises and paints the ground of a field as its layout has it, and keeps none for a town', async () => {
     const raised = planField({ atmosphere: 'woodland', size: 20, density: 50, seed: 3, relief: 2 });
-    const flat = planField({ atmosphere: 'city', size: 20, density: 50, seed: 3 });
+    const flat = planField({ atmosphere: 'sfCity', size: 20, density: 50, seed: 3 });
 
     const built = await service.build(
       raised.layout,
