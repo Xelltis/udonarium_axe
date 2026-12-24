@@ -38,6 +38,13 @@ describe('the dangerous ground a master can lay in one stroke', () => {
     expect(HAZARD_PRESETS.water).toMatchObject({ ambience: 'water', extraCost: 1, amount: '', ailment: '' });
   });
 
+  it('hurts whoever steps onto spikes or a live floor, burns whoever stays in a fire, and holds whoever walks into a web', () => {
+    expect(HAZARD_PRESETS.spikes).toMatchObject({ ambience: 'spikes', amount: '1d6', moment: 'enter' });
+    expect(HAZARD_PRESETS.electric).toMatchObject({ ambience: 'electric', amount: '1d6', moment: 'enter' });
+    expect(HAZARD_PRESETS.fire).toMatchObject({ ambience: 'blaze', amount: '1d6', moment: 'turnStart' });
+    expect(HAZARD_PRESETS.web).toMatchObject({ ambience: 'web', extraCost: 2, amount: '', ailment: '' });
+  });
+
   it('reads what the brush charges, leaving anything unset to the kind rather than to nothing', () => {
     expect(asHazardExtraCost(undefined)).toBeNull();
     expect(asHazardExtraCost(null)).toBeNull();
