@@ -99,6 +99,8 @@ export class AdventureTurnService {
   private readonly store = inject(ObjectStore);
 
   private isPlaying = false;
+  /** What a hand asked for last while the fight was being played on, to be seen to next. */
+  private next: (() => Promise<void>) | null = null;
   /** How many things the one whose turn it is has done by itself. */
   private steps = 0;
   /** How often the round was pressed since it last came to somebody of the fight; past the most, it is left to a hand. */
@@ -116,12 +118,15 @@ export class AdventureTurnService {
   /**
    * Does what a seat's hand asks of whoever's turn it is, or goes on with what somebody was asked in the middle of as
    * they answer, and plays the fight on from there. What was asked before the last thing was done, or of somebody that
-   * seat may not play, comes to nothing.
+   * seat may not play, comes to nothing, and so does what is asked while something done is being shown. What comes in
+   * while the fight is played on and nothing is shown any more is seen to right after that.
    */
-  obey(run: DungeonRun, order: Omit<HandOrderEvent, 'run'>, seat: PeerCursor): Promise<void> {
-    return this.playing(async () => {
+  async obey(run: DungeonRun, order: Omit<HandOrderEvent, 'run'>, seat: PeerCursor): Promise<void> {
+    const carry = async (): Promise<void> => {
       if (await this.carryOut(run, order, seat)) await this.playOn(run);
-    });
+    };
+    if (!this.isPlaying) await this.playing(carry);
+    else if (!readRunFight(run.fight)?.busy) this.next = carry;
   }
 
   /** Does one thing after another, the rest of the app let in between any two however little time they take. */
@@ -139,6 +144,9 @@ export class AdventureTurnService {
     } finally {
       this.isPlaying = false;
     }
+    const next = this.next;
+    this.next = null;
+    if (next) await this.playing(next);
   }
 
   /** Whether this seat may play an adventure's fight on now: its rounds are, or somebody may change places before them. */

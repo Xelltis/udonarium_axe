@@ -219,6 +219,29 @@ describe('HandTurnService', () => {
     expect(readFightersKept(floor.run.fighters)[b]?.effects ?? []).toEqual([]);
   });
 
+  it('has a turn whose end was called for while something was being done over as soon as that is, and no other', async () => {
+    const floor = await floorInFight(['a..G..']);
+    spendInspiration(floor);
+    const who = floor.piece('a').sceneKey;
+    hand.choose(useOf(LONGSWORD));
+    hand.turnOn(floor.piece('G').sceneKey);
+    hand.end();
+    expect(asked).toHaveLength(1);
+
+    await obeyed(floor);
+    TestBed.tick();
+    expect(asked[1]).toMatchObject({ who, nth: now(floor).nth, key: HAND_END });
+
+    floor.run.fight = JSON.stringify({ ...now(floor), busy: true });
+    await settled();
+    hand.end();
+    floor.run.fight = JSON.stringify({ ...now(floor), busy: false, who: floor.piece('G').sceneKey });
+    TestBed.tick();
+    floor.run.fight = JSON.stringify({ ...now(floor), who });
+    TestBed.tick();
+    expect(asked).toHaveLength(2);
+  });
+
   it('is busy while somebody is asked in the middle of it, though not for whoever waits for it to be quiet', async () => {
     const floor = await floorInFight(['aG....']);
     regainInspiration(floor);

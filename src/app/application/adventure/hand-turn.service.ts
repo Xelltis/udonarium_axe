@@ -1,4 +1,4 @@
-import { computed, DestroyRef, effect, inject, Injectable, linkedSignal, signal } from '@angular/core';
+import { computed, DestroyRef, effect, inject, Injectable, linkedSignal, signal, untracked } from '@angular/core';
 import { type AdventureBoard, AdventureBoardService } from '@axe/application/adventure/adventure-board.service';
 import { AdventureRunService } from '@axe/application/adventure/adventure-run.service';
 import { HAND_END } from '@axe/application/adventure/adventure-turn.service';
@@ -390,6 +390,11 @@ export class HandTurnService {
     return at !== null && !at.isAsking && (at.isShowing || (asked?.who === at.who && asked.nth === at.nth));
   });
 
+  /** Whose turn is being played, by their mark. */
+  private readonly whose = computed(() => this.at()?.who);
+  /** Whether that turn is to be done with as soon as nothing is being done in it any more. */
+  private readonly endsNext = linkedSignal({ source: this.whose, computation: () => false });
+
   /** Whether it is being chosen what to get ready to do, out of what may be, in place of what to do now. */
   readonly isPoising = computed(() => {
     const turn = this.turn();
@@ -513,6 +518,13 @@ export class HandTurnService {
   constructor() {
     effect(() => {
       if (!this.isDoing()) for (const tell of this.waiting.splice(0)) tell();
+    });
+    effect(() => {
+      if (!this.endsNext() || this.isBusy()) return;
+      untracked(() => {
+        this.endsNext.set(false);
+        this.end();
+      });
     });
     inject(DestroyRef).onDestroy(() => this.stopWaiting());
   }
@@ -945,9 +957,13 @@ export class HandTurnService {
     this.ask({ key: HAND_COMPELLED });
   }
 
-  /** Has the turn done with, or puts away what somebody of the party casts and does with no fight on. */
+  /**
+   * Has the turn done with, or puts away what somebody of the party casts and does with no fight on. Called while what
+   * was done last is still being shown, it has the turn done with once that has been.
+   */
   end(): void {
     if (this.turn()?.isAside) this.callFor(null);
+    else if (this.isDoing()) this.endsNext.set(true);
     else this.ask({ key: HAND_END });
   }
 

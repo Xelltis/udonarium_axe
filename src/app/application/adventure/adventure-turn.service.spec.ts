@@ -652,6 +652,21 @@ describe('AdventureTurnService', () => {
       expect([now().busy, turns.currentIdentifier]).toEqual([false, floor.piece('a').identifier]);
     });
 
+    it('sees to what is asked for as the last of the fight is still being played on, once that is over', async () => {
+      const stage = TestBed.inject(AdventureStageService);
+      const show = stage.show.bind(stage);
+      const second = vi.fn();
+      vi.spyOn(stage, 'show').mockImplementationOnce(async (...shows) => {
+        await show(...shows);
+        floor.run.fight = JSON.stringify({ ...now(), busy: false });
+        second(await obey({ key: HAND_END }));
+      });
+      floor.piece('G').autoPlay = '0';
+      await obey({ to: 1 });
+      expect(second).toHaveBeenCalledOnce();
+      expect(turns.currentIdentifier).toBe(floor.piece('G').identifier);
+    });
+
     it('is taken up again where a seat left in the middle of showing something', async () => {
       floor.run.fight = JSON.stringify({ ...now(), busy: true });
       await turn.play(floor.run);
