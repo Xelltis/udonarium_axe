@@ -22,7 +22,10 @@ import {
   SKY_AMBIENCE_KINDS,
 } from '@axe/domain/effect/ambience/ambience-kind';
 import { BEAM_LOOKS } from '@axe/domain/effect/beam-looks';
+import { PROJECTILE_STYLES } from '@axe/domain/effect/effect-kind';
 import { EFFECT_MOTE_OPTIONS } from '@axe/domain/effect/effect-motes';
+import { PROJECTILE_STYLE_GROUPS, THROWN_TIP_TURNS } from '@axe/domain/effect/effect-preset-form';
+import { THROWN_ENDS, THROWN_FLIGHTS } from '@axe/domain/effect/thrown-looks';
 import { OFFERED_SLOT_REFUSALS } from '@axe/domain/hotbar/hotbar-page-offer';
 import { HOTBAR_SLOT_KINDS } from '@axe/domain/hotbar/hotbar-slot-kind';
 import { CUT_IN_EASING_NAMES } from '@axe/domain/media/cubic-bezier';
@@ -176,6 +179,11 @@ const CHOICES: Record<string, readonly string[]> = {
   'feature.roomSettings.hostilityBy_': HOSTILITY_BY,
   'feature.roomSettings.piecePassage_': PIECE_PASSAGE_MODES,
   'feature.roomSettings.moveRounding_': MOVE_ROUNDINGS,
+  'feature.effect.projectileStyle.': PROJECTILE_STYLES,
+  'feature.effect.projectileStyleGroup.': PROJECTILE_STYLE_GROUPS.map(({ group }) => group),
+  'feature.effect.thrownFlight_': THROWN_FLIGHTS,
+  'feature.effect.thrownEnd_': THROWN_ENDS,
+  'feature.effect.thrownTip_': THROWN_TIP_TURNS.map(String),
   'feature.ambience.brightness_': AMBIENCE_BRIGHTNESS,
   'feature.ambience.kind.': [...SKY_AMBIENCE_KINDS, ...GROUND_AMBIENCE_KINDS],
   'feature.ambience.group.': SKY_AMBIENCE_GROUPS,

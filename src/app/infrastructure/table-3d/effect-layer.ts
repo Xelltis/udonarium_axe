@@ -19,6 +19,7 @@ import {
   THINS_MARK,
   UNTURNED_FROM,
 } from '@axe/infrastructure/table-3d/effect-materials';
+import { ThingLayer } from '@axe/infrastructure/table-3d/things/thing-layer';
 import { texture, uniform } from 'three/tsl';
 import {
   AdditiveBlending,
@@ -108,6 +109,7 @@ export class EffectLayer {
   private readonly motes: Record<EffectBlend, Batch>;
   private readonly marks: Record<EffectBlend, Batch>;
   private readonly ribbons: Record<EffectBlend, RibbonBatch>;
+  private readonly things = new ThingLayer(this.fromWithin, () => (this.changed = true));
   private readonly colour = new Color();
   private changed = false;
   private drawing = false;
@@ -120,19 +122,20 @@ export class EffectLayer {
     this.motes = { light: this.moteBatch('light'), color: this.moteBatch('color') };
     this.marks = { light: this.markBatch('light'), color: this.markBatch('color') };
     this.ribbons = { light: this.ribbonBatch('light'), color: this.ribbonBatch('color') };
+    this.group.add(this.things.group);
   }
 
-  /** How many particles and marks are drawn now. */
+  /** How many particles, marks and solid things are drawn now. */
   get shown(): number {
     return [this.motes.light, this.motes.color, this.marks.light, this.marks.color].reduce(
       (sum, batch) => sum + batch.geometry.instanceCount,
-      0
+      this.things.shown
     );
   }
 
   /** Lays what the effects draw at a moment. */
   set(frame: EffectFrame): void {
-    const empty = frame.motes.length === 0 && frame.floor.length === 0 && frame.ribbons.length === 0;
+    const empty = frame.motes.length + frame.floor.length + frame.ribbons.length + frame.things.length === 0;
     if (empty && !this.drawing) return;
     this.drawing = !empty;
     for (const blend of ['light', 'color'] as const) {
@@ -140,6 +143,7 @@ export class EffectLayer {
       this.fillMarks(this.marks[blend], frame.floor, blend);
       this.fillRibbons(this.ribbons[blend], frame.ribbons, blend);
     }
+    this.things.set(frame.things);
     this.changed = true;
   }
 
@@ -217,6 +221,7 @@ export class EffectLayer {
       batch.geometry.dispose();
       (batch.mesh.material as MeshBasicNodeMaterial).dispose();
     }
+    this.things.dispose();
     if (this.groundHeights.value !== NO_GROUND) this.groundHeights.value.dispose();
   }
 

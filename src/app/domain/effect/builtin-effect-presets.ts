@@ -4,6 +4,7 @@ import { clamp } from '@axe/core/util/clamp';
 import { EffectKind, EffectTargeting, ProjectileStyle, SlashStyle } from '@axe/domain/effect/effect-kind';
 import { EffectPreset } from '@axe/domain/effect/effect-preset';
 import { type EffectStage, encodeEffectStages } from '@axe/domain/effect/effect-stage';
+import { THROWN_SEEDS } from '@axe/domain/effect/thrown-effect-seeds';
 import { PresetSound } from '@axe/domain/media/sound-effect';
 
 /** The sounds, chosen by family and size from a free library. */
@@ -1891,6 +1892,7 @@ export const DEFAULT_EFFECT_PRESET_SEEDS: readonly EffectPresetSeed[] = [
     soundKey: 'buff',
     grade: 2,
   },
+  ...THROWN_SEEDS,
   ...HOLY_SEEDS,
   ...STAGED_SEEDS,
 ];

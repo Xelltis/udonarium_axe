@@ -3,6 +3,7 @@ import { EffectKind, type ProjectileStyle } from '@axe/domain/effect/effect-kind
 import { EffectPreset } from '@axe/domain/effect/effect-preset';
 import { stageLayoutOf } from '@axe/domain/effect/effect-stage';
 import { isSpiritShot } from '@axe/domain/effect/magic-looks';
+import { thrownLookOf } from '@axe/domain/effect/thrown-looks';
 import { blowsAsStorm } from '@axe/domain/effect/wind-looks';
 
 /**
@@ -73,14 +74,17 @@ const HARD_SHOTS: ReadonlySet<ProjectileStyle> = new Set<ProjectileStyle>(['bull
 
 /**
  * How hard a shot on its own jolts the screen for being fired to hit hard, or null for one that is
- * not: a round of a gun or a missile, by its grade; and, lightly and no harder, an arrow of the
- * highest grade, which goes through its target, and a shot of spirit above the lowest, which bursts
+ * not: a round of a gun, a missile or something heavy thrown, by its grade; and, lightly and no harder,
+ * a lighter weapon thrown or an arrow of the highest grade, which goes through its target, and a shot of spirit above the lowest, which bursts
  * with a clap.
  */
 function hitsHardAsShot(preset: EffectPreset): EffectShake | null {
   if (preset.isStaged || preset.effectKind !== 'projectile') return null;
   if (HARD_SHOTS.has(preset.projectileLook)) return SHAKE_BY_GRADE[preset.gradeLevel];
   if (preset.projectileLook === 'arrow') return preset.gradeLevel === 3 ? 'soft' : null;
+  const thrown = thrownLookOf(preset);
+  if (thrown?.weight === 2) return SHAKE_BY_GRADE[preset.gradeLevel];
+  if (thrown) return preset.gradeLevel === 3 ? 'soft' : null;
   if (isSpiritShot(preset)) return preset.gradeLevel === 1 ? '' : 'soft';
   return null;
 }

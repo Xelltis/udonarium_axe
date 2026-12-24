@@ -1,9 +1,9 @@
 import {
   EffectKind,
   EffectTargeting,
-  PROJECTILE_STYLES,
   ProjectileStyle,
   SlashStyle,
+  THROWN_STYLES,
 } from '@axe/domain/effect/effect-kind';
 
 /**
@@ -15,11 +15,22 @@ import {
 
 export const EFFECT_TARGETING_OPTIONS: readonly EffectTargeting[] = ['self', 'single', 'multi'];
 
-export const PROJECTILE_STYLE_OPTIONS: readonly ProjectileStyle[] = PROJECTILE_STYLES;
+/** What a projectile may look like, in the groups it is chosen from: what is shot, what is thrown by hand, and what is of magic or the sky. */
+export const PROJECTILE_STYLE_GROUPS: readonly {
+  readonly group: 'shot' | 'thrown' | 'magic';
+  readonly styles: readonly ProjectileStyle[];
+}[] = [
+  { group: 'magic', styles: ['bolt', 'crescent', 'meteor'] },
+  { group: 'shot', styles: ['arrow', 'bullet', 'tracer', 'blaster', 'missile', 'cruise'] },
+  { group: 'thrown', styles: THROWN_STYLES },
+];
 
 export const SLASH_STYLE_OPTIONS: readonly SlashStyle[] = ['single', 'combo', 'iai', 'wide', 'heavy'];
 
 export const EFFECT_GRADE_OPTIONS: readonly number[] = [1, 2, 3];
+
+/** Which way the tip of a picture thrown may be said to point in it, in degrees clockwise from the top. */
+export const THROWN_TIP_TURNS: readonly number[] = [0, 45, 90, 135, 180, 225, 270, 315];
 
 /** The kinds that fly, from an origin to a target, and so need a look and a landing. */
 export function usesProjectileFields(kind: EffectKind): boolean {

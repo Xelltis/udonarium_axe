@@ -28,6 +28,7 @@ import {
   MIN_STAGE_MS,
 } from '@axe/domain/effect/effect-stage';
 import { kindsForRole } from '@axe/domain/effect/effect-stage-form';
+import { THROWN_ENDS, THROWN_FLIGHTS } from '@axe/domain/effect/thrown-looks';
 import { AudioTag } from '@axe/domain/media/audio-tag';
 import { BackgroundSound } from '@axe/domain/media/background-sound';
 import { defaultCutInIdentifiers } from '@axe/domain/media/builtin-cut-ins';
@@ -2100,6 +2101,36 @@ export class AgentMediaKinds {
           PROJECTILE_STYLES,
           (preset) => preset.projectileStyle,
           (preset, value) => (preset.projectileStyle = value)
+        ),
+        choice<string>(
+          'thrown_flight',
+          'For most weapons thrown and a picture: point first, turning over or spinning flat; empty for as the weapon does.',
+          ['', ...THROWN_FLIGHTS],
+          (preset) => preset.thrownFlight,
+          (preset, value) => (preset.thrownFlight = value)
+        ),
+        choice<string>(
+          'thrown_end',
+          'For the same: what becomes of it where it strikes; recalled is held a moment and called back to the hand; empty for as the weapon does.',
+          ['', ...THROWN_ENDS],
+          (preset) => preset.thrownEnd,
+          (preset, value) => (preset.thrownEnd = value)
+        ),
+        {
+          ...text(
+            'thrown_picture',
+            'For the projectile_style picture: the picture thrown, by id (a name is taken when written); empty for none.',
+            (preset) => preset.thrownImageIdentifier,
+            (preset, value) => (preset.thrownImageIdentifier = value ? this.picture(value) : '')
+          ),
+          refuse: (_preset, value) => (value ? refusalOf(() => this.picture(value as string)) : null),
+        },
+        amount(
+          'thrown_tip',
+          'Which way the tip points in that picture, in degrees clockwise from the top.',
+          { minimum: 0, maximum: 359, integer: true },
+          (preset) => preset.thrownTipTurn,
+          (preset, value) => (preset.thrownImageTurn = value)
         ),
         amount(
           'shots',

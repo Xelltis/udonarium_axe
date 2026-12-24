@@ -68,7 +68,7 @@ describe('the seal, a light that smites at the lowest grade', () => {
 
     expect(stain.some((mark) => mark.shape === 'scorch' && mark.blend === 'color')).toBe(true);
     expect(stain.some((mark) => mark.shape === 'crest')).toBe(true);
-    expect(stagedAt(seal, cast, ends + 0.001)).toEqual({ motes: [], ribbons: [], floor: [], lights: [] });
+    expect(stagedAt(seal, cast, ends + 0.001)).toEqual({ motes: [], ribbons: [], floor: [], lights: [], things: [] });
   });
 });
 

@@ -1,8 +1,9 @@
 import { clamp } from '@axe/core/util/clamp';
 import { isRockShot } from '@axe/domain/effect/earth-looks';
-import { type ProjectileStyle } from '@axe/domain/effect/effect-kind';
+import { type ProjectileStyle, THROWN_STYLES, type ThrownStyle } from '@axe/domain/effect/effect-kind';
 import { type EffectPreset } from '@axe/domain/effect/effect-preset';
 import { isSpiritShot, SPIRIT_GATHERS_MS } from '@axe/domain/effect/magic-looks';
+import { THROWN_LOOKS } from '@axe/domain/effect/thrown-looks';
 
 /**
  * When the things an effect throws are let go and land, as shares of its playback: what the sound
@@ -24,6 +25,10 @@ const PROJECTILE_TRAVEL_MS: Record<ProjectileStyle, number> = {
   missile: 420,
   cruise: 1400,
   meteor: 1050,
+  ...(Object.fromEntries(THROWN_STYLES.map((style) => [style, THROWN_LOOKS[style].travelMs])) as Record<
+    ThrownStyle,
+    number
+  >),
 };
 
 /** How long a shot of rock is in the air: a boulder thrown, slower than the bolt of light it is written as. */

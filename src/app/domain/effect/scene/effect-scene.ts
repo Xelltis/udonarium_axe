@@ -14,6 +14,7 @@ export interface EffectFrame {
   readonly ribbons: readonly EffectRibbon[];
   readonly floor: readonly EffectFloorMark[];
   readonly lights: readonly EffectLight[];
+  readonly things: readonly EffectThing[];
 }
 
 /** Whether a part is added as light or laid as colour. */
@@ -182,6 +183,65 @@ export interface EffectRibbon {
   readonly thins?: boolean;
 }
 
+/** The solid things effects throw: the weapons, a board cut to a picture, a link of a chain and the lead at the hem of a net. */
+export type EffectThingShape =
+  | 'knife'
+  | 'kunai'
+  | 'shuriken'
+  | 'card'
+  | 'axe'
+  | 'sword'
+  | 'javelin'
+  | 'trident'
+  | 'scythe'
+  | 'hammer'
+  | 'stone'
+  | 'flail'
+  | 'boomerang'
+  | 'chakram'
+  | 'shield'
+  | 'sickle'
+  | 'flask'
+  | 'bomb'
+  | 'grenade'
+  | 'spear'
+  | 'mallet'
+  | 'picture'
+  | 'link'
+  | 'weight';
+
+/**
+ * A solid thing at a moment, seen from every side as what stands on the table is: where the point it
+ * turns about is, and how it is turned, by the way its length runs and the way its flat side looks.
+ */
+export interface EffectThing {
+  readonly shape: EffectThingShape;
+  readonly x: number;
+  readonly y: number;
+  readonly z: number;
+  /** How long it is from end to end, in table pixels. */
+  readonly size: number;
+  /** The way its length runs, from its butt to its tip. */
+  readonly way: { readonly x: number; readonly y: number; readonly z: number };
+  /** The way its flat side looks, across its length. */
+  readonly face: { readonly x: number; readonly y: number; readonly z: number };
+  /** The colour of what of it takes the colour of the effect, as its cloth, its enamel or what is in a bottle. */
+  readonly color: string;
+  readonly alpha: number;
+  /** How far it is taken to light of its colour, from nothing to 1. */
+  readonly alight?: number;
+  /** Whether it is but the after-image of a thing gone by: a shape of its colour seen through, hiding nothing. */
+  readonly ghost?: boolean;
+  /** What is on a board cut to a picture. */
+  readonly picture?: ThrownPicture;
+}
+
+/** A picture thrown: where it is fetched from, and which way its tip points in it, in radians clockwise from the top. */
+export interface ThrownPicture {
+  readonly url: string;
+  readonly turn: number;
+}
+
 /**
  * The kinds of mark laid on the floor. A crest is a seal of light: a doubled rim with ticks between
  * its rings, two squares crossed into a star of eight points, and a ring about a cross at its heart.
@@ -227,14 +287,14 @@ export interface EffectFloorMark {
   readonly seed: number;
 }
 
-export const EMPTY_EFFECT_FRAME: EffectFrame = { motes: [], ribbons: [], floor: [], lights: [] };
+export const EMPTY_EFFECT_FRAME: EffectFrame = { motes: [], ribbons: [], floor: [], lights: [], things: [] };
 
 /**
  * How much the effects may draw in the scene in a frame, of each kind of blend: as many particles, as
- * many marks on the floor, and as many points along their bands. What is drawn is laid out to keep
- * within it, and what goes past it is not drawn.
+ * many marks on the floor, as many points along their bands and as many solid things of one shape.
+ * What is drawn is laid out to keep within it, and what goes past it is not drawn.
  */
-export const EFFECT_FRAME_BUDGET = { motes: 4096, marks: 256, ribbonPoints: 4096 } as const;
+export const EFFECT_FRAME_BUDGET = { motes: 4096, marks: 256, ribbonPoints: 4096, things: 256 } as const;
 
 /**
  * The height of the ground the board lies over, sampled on a grid from the board's corner, for the

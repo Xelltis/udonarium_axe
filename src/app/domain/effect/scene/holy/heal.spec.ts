@@ -58,7 +58,7 @@ describe('a mending', () => {
     const late = stagedAt(mend, cast, 1.698 + 0.3);
 
     expect(late.motes.some((mote) => mote.shape === 'feather')).toBe(true);
-    expect(stagedAt(mend, cast, 1.698 + 1.25)).toEqual({ motes: [], ribbons: [], floor: [], lights: [] });
+    expect(stagedAt(mend, cast, 1.698 + 1.25)).toEqual({ motes: [], ribbons: [], floor: [], lights: [], things: [] });
   });
 
   it('lands no blow, so nothing holds still for it', () => {
@@ -140,7 +140,13 @@ describe('a grace', () => {
       );
 
     expect(reachOf(setsDown + 0.5)).toBeGreaterThan(reachOf(setsDown - 0.1) * 1.2);
-    expect(stagedAt(grace, both, 3.605 + 0.15 + 1.25)).toEqual({ motes: [], ribbons: [], floor: [], lights: [] });
+    expect(stagedAt(grace, both, 3.605 + 0.15 + 1.25)).toEqual({
+      motes: [],
+      ribbons: [],
+      floor: [],
+      lights: [],
+      things: [],
+    });
   });
 });
 

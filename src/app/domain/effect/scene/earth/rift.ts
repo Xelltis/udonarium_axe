@@ -1,6 +1,6 @@
 import { quakeStrikesOf } from '@axe/domain/effect/earth-looks';
 import { flowingMote } from '@axe/domain/effect/scene/breath/breath-draw';
-import { outCubic, type Stage, type Staged, within } from '@axe/domain/effect/scene/choreography';
+import { nothingStaged, outCubic, type Stage, type Staged, within } from '@axe/domain/effect/scene/choreography';
 import { earthPlumes, kickedDust } from '@axe/domain/effect/scene/earth/earth-dust';
 import { drawSlab, type EarthTones, layDent, type Slab, throwSlabs } from '@axe/domain/effect/scene/earth/earth-parts';
 import { drawRock, type Rock, throwRocks } from '@axe/domain/effect/scene/earth/earth-rocks';
@@ -262,7 +262,7 @@ function throwBlast(
 
 /** A rift: see the head of this file. One a shot or a blade lands in opens close before its target, all at once. */
 export function drawRift(stage: Stage, tones: EarthTones, lingerS: number, landing = false): Staged {
-  const drawn: Staged = { motes: [], ribbons: [], floor: [], lights: [] };
+  const drawn: Staged = nothingStaged();
   const U = stage.cell;
   const t = stage.seconds;
   const ends = stage.duration + lingerS;

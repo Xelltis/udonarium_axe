@@ -69,7 +69,7 @@ describe('a ward', () => {
   it('stands for as long as it sounds and folds away from its crown down after it', () => {
     expect(edgesOf(stagedAt(ward, cast, 1.0), 'far').length).toBe(35);
     expect(topOf(1.45)).toBeLessThan(topOf(1.0));
-    expect(stagedAt(ward, cast, 1.08 + 0.85)).toEqual({ motes: [], ribbons: [], floor: [], lights: [] });
+    expect(stagedAt(ward, cast, 1.08 + 0.85)).toEqual({ motes: [], ribbons: [], floor: [], lights: [], things: [] });
   });
 
   it('keeps the dark edges of its near side for a cast on one or two, and lets them go for more', () => {

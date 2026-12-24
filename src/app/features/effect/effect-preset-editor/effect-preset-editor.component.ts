@@ -10,6 +10,7 @@ import { closeWhenOffTheTable } from '@axe/application/ui/close-when-off-the-tab
 import { ModalService } from '@axe/application/ui/modal.service';
 import { PanelService } from '@axe/application/ui/panel.service';
 import { AudioStorage } from '@axe/core/storage/audio-storage';
+import { ImageStorage } from '@axe/core/storage/image-storage';
 import { AILMENT_LOOKS, isAilmentLook } from '@axe/domain/effect/ailment-looks';
 import { BEAM_LOOKS, isBeamLook } from '@axe/domain/effect/beam-looks';
 import { EFFECT_KINDS, EffectKind } from '@axe/domain/effect/effect-kind';
@@ -23,8 +24,9 @@ import {
 import {
   EFFECT_GRADE_OPTIONS,
   EFFECT_TARGETING_OPTIONS,
-  PROJECTILE_STYLE_OPTIONS,
+  PROJECTILE_STYLE_GROUPS,
   SLASH_STYLE_OPTIONS,
+  THROWN_TIP_TURNS,
   usesImpactKindField,
   usesProjectileFields,
   usesShotFields,
@@ -50,9 +52,11 @@ import {
   updateBranchStage,
   updateStage,
 } from '@axe/domain/effect/effect-stage-form';
+import { mayBeThrownOtherwise, THROWN_ENDS, THROWN_FLIGHTS } from '@axe/domain/effect/thrown-looks';
 import { presetSoundLabelKey, soundFileName } from '@axe/domain/media/preset-sound-labels';
 import { EffectPreviewComponent } from '@axe/features/effect/effect-preview/effect-preview.component';
 import { UiEmptyStateComponent } from '@axe/ui/components/empty-state/empty-state.component';
+import { FileSelecterComponent } from '@axe/ui/components/file-selecter/file-selecter.component';
 import { SafePipe } from '@axe/ui/pipes/safe.pipe';
 import { TranslocoModule } from '@jsverse/transloco';
 
@@ -79,6 +83,7 @@ export class EffectPresetEditorComponent {
   private readonly castService = inject(EffectCastService);
   private readonly objectChange = inject(ObjectChangeService);
   private readonly audioStorage = inject(AudioStorage);
+  private readonly images = inject(ImageStorage);
   private readonly modalService = inject(ModalService);
   private readonly panelService = inject(PanelService);
   private readonly saveDataService = inject(SaveDataService);
@@ -109,8 +114,11 @@ export class EffectPresetEditorComponent {
   protected readonly kinds = EFFECT_KINDS;
   protected readonly targetings = EFFECT_TARGETING_OPTIONS;
   protected readonly grades = EFFECT_GRADE_OPTIONS;
-  protected readonly projectileStyles = PROJECTILE_STYLE_OPTIONS;
+  protected readonly projectileStyleGroups = PROJECTILE_STYLE_GROUPS;
   protected readonly slashStyles = SLASH_STYLE_OPTIONS;
+  protected readonly thrownFlights = THROWN_FLIGHTS;
+  protected readonly thrownEnds = THROWN_ENDS;
+  protected readonly thrownTips = THROWN_TIP_TURNS;
   protected readonly motes = EFFECT_MOTE_OPTIONS;
   /** The states a curse may be drawn as, offered among the particles: see {@link offersAilmentLooks}. */
   protected readonly ailmentLooks = AILMENT_LOOKS;
@@ -141,6 +149,17 @@ export class EffectPresetEditorComponent {
     return this.preset()?.effectKind ?? 'burst';
   });
   protected readonly showsProjectile = computed(() => usesProjectileFields(this.effectKind()));
+  /** Whether how it flies and what becomes of it where it strikes is chosen: for most of the weapons thrown by hand. */
+  protected readonly showsThrown = computed(() => {
+    this.version();
+    const preset = this.preset();
+    return !!preset && this.showsProjectile() && mayBeThrownOtherwise(preset.projectileLook);
+  });
+  protected readonly thrownPictureUrl = computed<string>(() => {
+    this.version();
+    this.objectChange.fileVersion();
+    return this.images.get(this.preset()?.thrownImageIdentifier ?? '')?.url ?? '';
+  });
   protected readonly showsSlash = computed(() => usesSlashFields(this.effectKind()));
   protected readonly showsShots = computed(() => usesShotFields(this.effectKind()));
   protected readonly showsImpactKind = computed(() => usesImpactKindField(this.effectKind()));
@@ -222,6 +241,13 @@ export class EffectPresetEditorComponent {
     preset.update();
     this.objectChange.notifyChanged(preset.identifier);
     this.notice.set('');
+  }
+
+  /** Asks for the picture to throw, and takes what is chosen; choosing none takes it away. */
+  protected chooseThrownPicture(): void {
+    void this.modalService.open<string>(FileSelecterComponent, { isAllowedEmpty: true }).then((identifier) => {
+      if (identifier != null) this.edit('thrownImageIdentifier', identifier);
+    });
   }
 
   /** The bounds each number field offers, the same an effect is held to as it plays. */

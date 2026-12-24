@@ -59,6 +59,7 @@ describe('EffectLayer', () => {
       ribbons: [],
       floor: [],
       lights: [],
+      things: [],
     });
 
     expect(looksOf(layer, 'color').map((look) => look[3])).toEqual([8, -9]);
@@ -80,6 +81,7 @@ describe('EffectLayer', () => {
       ribbons: [],
       floor: [],
       lights: [],
+      things: [],
     });
     const [lick, gust, chunk] = looksOf(layer, 'color');
 
@@ -103,6 +105,7 @@ describe('EffectLayer', () => {
       ribbons: [],
       floor: [],
       lights: [],
+      things: [],
     });
     const [gust, blaze, billow] = looksOf(layer, 'color');
 
@@ -125,6 +128,7 @@ describe('EffectLayer', () => {
       ribbons: [],
       floor: [],
       lights: [],
+      things: [],
     });
     const [crag, plume, lick] = looksOf(layer, 'color');
 
@@ -143,6 +147,7 @@ describe('EffectLayer', () => {
       ribbons: [],
       floor: [],
       lights: [],
+      things: [],
     });
     const [billow, crystal] = looksOf(layer, 'color');
 
@@ -174,6 +179,7 @@ describe('EffectLayer', () => {
         { ...mark, shape: 'rime' },
       ],
       lights: [],
+      things: [],
     });
     const meshes = layer.group.children.filter((object) => (object as Mesh).isMesh) as Mesh[];
     const marks = meshes
@@ -212,6 +218,7 @@ describe('EffectLayer', () => {
         { ...mark, shape: 'seal' },
       ],
       lights: [],
+      things: [],
     });
     const meshes = layer.group.children.filter((object) => (object as Mesh).isMesh) as Mesh[];
     const marks = meshes
@@ -252,6 +259,7 @@ describe('EffectLayer', () => {
         { ...mark, shape: 'crest' },
       ],
       lights: [],
+      things: [],
     });
     const meshes = layer.group.children.filter((object) => (object as Mesh).isMesh) as Mesh[];
     const marks = meshes
@@ -295,6 +303,7 @@ describe('EffectLayer', () => {
       ribbons: [],
       floor: [],
       lights: [],
+      things: [],
     });
     const looks = looksOf(layer, 'color');
     const numbers = looks.map((look) => look[0]);
@@ -319,9 +328,9 @@ describe('EffectLayer', () => {
       ]);
     };
 
-    layer.set({ motes: [mote({ aside: { right: 24, up: -6 } })], ribbons: [], floor: [], lights: [] });
+    layer.set({ motes: [mote({ aside: { right: 24, up: -6 } })], ribbons: [], floor: [], lights: [], things: [] });
     expect(asidesOf()).toEqual([[24, -6]]);
-    layer.set({ motes: [mote({})], ribbons: [], floor: [], lights: [] });
+    layer.set({ motes: [mote({})], ribbons: [], floor: [], lights: [], things: [] });
     expect(asidesOf()).toEqual([[0, 0]]);
     layer.dispose();
   });
@@ -329,12 +338,13 @@ describe('EffectLayer', () => {
   it('tells the colour of the middle of a particle that has one, and none for the rest, whatever was drawn before', () => {
     const layer = new EffectLayer();
 
-    layer.set({ motes: [mote({ shape: 'lick', core: '#ffffff' })], ribbons: [], floor: [], lights: [] });
+    layer.set({ motes: [mote({ shape: 'lick', core: '#ffffff' })], ribbons: [], floor: [], lights: [], things: [] });
     layer.set({
       motes: [mote({ shape: 'puff' }), mote({ shape: 'jet', core: '#ff0000' })],
       ribbons: [],
       floor: [],
       lights: [],
+      things: [],
     });
     const [plain, cored] = coresOf(layer);
 
@@ -358,8 +368,8 @@ describe('EffectLayer', () => {
 
   it('draws nothing more once the effects are over', () => {
     const layer = new EffectLayer();
-    layer.set({ motes: [mote({})], ribbons: [], floor: [], lights: [] });
-    layer.set({ motes: [], ribbons: [], floor: [], lights: [] });
+    layer.set({ motes: [mote({})], ribbons: [], floor: [], lights: [], things: [] });
+    layer.set({ motes: [], ribbons: [], floor: [], lights: [], things: [] });
 
     expect(layer.shown).toBe(0);
     layer.dispose();
@@ -382,6 +392,7 @@ describe('EffectLayer', () => {
       ],
       floor: [],
       lights: [],
+      things: [],
     });
     const frays = bandsOf(layer, 'fray', 3);
 
@@ -409,6 +420,7 @@ describe('EffectLayer', () => {
       ],
       floor: [],
       lights: [],
+      things: [],
     });
 
     expect(bandsOf(layer, 'hub', 4)).toEqual([
@@ -433,8 +445,9 @@ describe('EffectLayer', () => {
       ribbons: [ribbon({ points: [at(0), at(10)], about, half: 'far', torn: 0.5, soft: 0.5, flowed: 3, leans: 0.6 })],
       floor: [],
       lights: [],
+      things: [],
     });
-    layer.set({ motes: [], ribbons: [ribbon({ points: [at(0), at(10)] })], floor: [], lights: [] });
+    layer.set({ motes: [], ribbons: [ribbon({ points: [at(0), at(10)] })], floor: [], lights: [], things: [] });
 
     expect(bandsOf(layer, 'fray', 2)).toEqual(Array.from({ length: 4 }, () => [0, 0, 0, 0]));
     expect(bandsOf(layer, 'hub', 2).map((hub) => hub[3])).toEqual([0, 0, 0, 0]);
@@ -454,6 +467,7 @@ describe('EffectLayer', () => {
       ],
       floor: [],
       lights: [],
+      things: [],
     });
 
     expect(bandsOf(layer, 'hub', 6).map((hub) => hub[3])).toEqual([4, 4, 4, 4, 3, 3, 3, 3, 1, 1, 1, 1]);
@@ -468,6 +482,7 @@ describe('EffectLayer', () => {
       ribbons: [ribbon({ points: [at(0), at(10)], about: [at(0), at(10)] })],
       floor: [],
       lights: [],
+      things: [],
     });
 
     expect(bandsOf(layer, 'hub', 2).map((hub) => hub[3])).toEqual([0, 0, 0, 0]);

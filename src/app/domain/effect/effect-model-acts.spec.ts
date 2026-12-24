@@ -1,5 +1,6 @@
 import type { EffectCast } from '@axe/domain/effect/effect-cast';
-import { type ActedCast, modelActsOf } from '@axe/domain/effect/effect-model-acts';
+import { type ActedCast, castRoleOf, modelActsOf } from '@axe/domain/effect/effect-model-acts';
+import { EffectPreset } from '@axe/domain/effect/effect-preset';
 
 const NOWHERE = () => null;
 
@@ -15,7 +16,7 @@ function cast(fields: Partial<EffectCast> = {}): EffectCast {
 }
 
 function acted(fields: Partial<ActedCast> = {}): ActedCast {
-  return { key: 7, cast: cast(), kind: 'slash', startedAt: 1000, blows: [], ...fields };
+  return { key: 7, cast: cast(), kind: 'slash', castRole: 'attack', startedAt: 1000, blows: [], ...fields };
 }
 
 const blow = (atMs: number, holdMs = 0) => ({ atMs, holdMs, shake: '' as const, push: 0 });
@@ -32,7 +33,8 @@ describe('modelActsOf', () => {
 
   it('has the one who cast work a spell for a look worked or loosed from afar', () => {
     for (const kind of ['projectile', 'flame', 'heal', 'beam'] as const) {
-      expect(modelActsOf([acted({ kind })], NOWHERE).get('knight')?.role).toBe('cast');
+      const castRole = castRoleOf(Object.assign(new EffectPreset(), { kind }));
+      expect(modelActsOf([acted({ kind, castRole })], NOWHERE).get('knight')?.role).toBe('cast');
     }
   });
 
@@ -79,6 +81,7 @@ describe('modelActsOf', () => {
   it('does not strike the one who cast an effect on itself', () => {
     const self = acted({
       kind: 'nova',
+      castRole: 'cast',
       cast: cast({ targets: [{ identifier: 'knight', x: 0, y: 0, z: 0 }] }),
       blows: [blow(100)],
     });

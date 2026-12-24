@@ -449,8 +449,86 @@
                 [ngModel]="target.projectileStyle"
                 (ngModelChange)="edit('projectileStyle', $event)"
               >
-                @for (style of projectileStyles; track style) {
-                  <option [value]="style">{{ projectileLabel(style) }}</option>
+                @for (choice of projectileStyleGroups; track choice.group) {
+                  <optgroup [label]="'feature.effect.projectileStyleGroup.' + choice.group | transloco">
+                    @for (style of choice.styles; track style) {
+                      <option [value]="style">{{ projectileLabel(style) }}</option>
+                    }
+                  </optgroup>
+                }
+              </select>
+            </label>
+          }
+
+          @if (showsThrown()) {
+            @if (target.projectileLook === 'picture') {
+              <div class="flex items-center gap-2" data-testid="effect-thrown-picture">
+                <span class="text-ui-muted w-20 shrink-0 text-[11px]">{{
+                  'feature.effect.thrownPictureLabel' | transloco
+                }}</span>
+                <button
+                  type="button"
+                  class="border-ui-border-panel bg-ui-input rounded-ui-sm m-0 grid size-12 shrink-0 cursor-pointer place-items-center overflow-hidden border border-solid p-0.5"
+                  data-testid="effect-choose-thrown-picture"
+                  [attr.aria-label]="'feature.effect.thrownPictureChoose' | transloco"
+                  [title]="'feature.effect.thrownPictureChoose' | transloco"
+                  (click)="chooseThrownPicture()"
+                >
+                  @if (thrownPictureUrl(); as url) {
+                    <img class="max-h-full max-w-full object-contain" alt="" [src]="url | safe: 'resourceUrl'" />
+                  } @else {
+                    <i class="material-icons text-ui-dim text-[20px]!" aria-hidden="true">add_photo_alternate</i>
+                  }
+                </button>
+                <span class="text-ui-muted min-w-0 text-[11px]">{{
+                  'feature.effect.thrownPictureHint' | transloco
+                }}</span>
+              </div>
+              <label class="flex items-center gap-2">
+                <span class="text-ui-muted w-20 shrink-0 text-[11px]">{{
+                  'feature.effect.thrownTipLabel' | transloco
+                }}</span>
+                <select
+                  class="bg-ui-input border-ui-border-panel text-ui-text rounded-ui-sm min-w-0 flex-1 border border-solid px-2 py-1 text-[12px] outline-none"
+                  name="effect-thrown-tip"
+                  [ngModel]="target.thrownTipTurn"
+                  (ngModelChange)="edit('thrownImageTurn', $event)"
+                >
+                  @for (turn of thrownTips; track turn) {
+                    <option [ngValue]="turn">{{ 'feature.effect.thrownTip_' + turn | transloco }}</option>
+                  }
+                </select>
+              </label>
+            }
+            <label class="flex items-center gap-2">
+              <span class="text-ui-muted w-20 shrink-0 text-[11px]">{{
+                'feature.effect.thrownFlightLabel' | transloco
+              }}</span>
+              <select
+                class="bg-ui-input border-ui-border-panel text-ui-text rounded-ui-sm min-w-0 flex-1 border border-solid px-2 py-1 text-[12px] outline-none"
+                name="effect-thrown-flight"
+                [ngModel]="target.thrownFlight"
+                (ngModelChange)="edit('thrownFlight', $event)"
+              >
+                <option value="">{{ 'feature.effect.thrownAsItIs' | transloco }}</option>
+                @for (flight of thrownFlights; track flight) {
+                  <option [value]="flight">{{ 'feature.effect.thrownFlight_' + flight | transloco }}</option>
+                }
+              </select>
+            </label>
+            <label class="flex items-center gap-2">
+              <span class="text-ui-muted w-20 shrink-0 text-[11px]">{{
+                'feature.effect.thrownEndLabel' | transloco
+              }}</span>
+              <select
+                class="bg-ui-input border-ui-border-panel text-ui-text rounded-ui-sm min-w-0 flex-1 border border-solid px-2 py-1 text-[12px] outline-none"
+                name="effect-thrown-end"
+                [ngModel]="target.thrownEnd"
+                (ngModelChange)="edit('thrownEnd', $event)"
+              >
+                <option value="">{{ 'feature.effect.thrownAsItIs' | transloco }}</option>
+                @for (end of thrownEnds; track end) {
+                  <option [value]="end">{{ 'feature.effect.thrownEnd_' + end | transloco }}</option>
                 }
               </select>
             </label>

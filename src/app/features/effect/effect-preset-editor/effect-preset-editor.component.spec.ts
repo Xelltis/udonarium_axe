@@ -3,6 +3,7 @@ import { By } from '@angular/platform-browser';
 import { EffectCastService } from '@axe/application/effect/effect-cast.service';
 import { SaveDataService } from '@axe/application/file/save-data.service';
 import { ObjectChangeService } from '@axe/application/sync/object-change.service';
+import { ModalService } from '@axe/application/ui/modal.service';
 import { GameObject } from '@axe/core/sync/game-object';
 import { ObjectStore } from '@axe/core/sync/object-store';
 import { AILMENT_LOOKS } from '@axe/domain/effect/ailment-looks';
@@ -45,6 +46,47 @@ describe('EffectPresetEditorComponent', () => {
 
   it('closes once its seat is made a guest, who may no longer write what it writes', () => {
     expectClosesForAGuest(() => TestBed.createComponent(EffectPresetEditorComponent));
+  });
+
+  describe('a projectile thrown by hand', () => {
+    const field = (name: string) => (fixture.nativeElement as HTMLElement).querySelector(`[name="${name}"]`);
+
+    function throwing(style: string): void {
+      preset.kind = 'projectile';
+      preset.projectileStyle = style;
+      change.notifyChanged(preset.identifier);
+      fixture.detectChanges();
+    }
+
+    it('is asked how it flies and what becomes of it, but for one that does one thing alone', () => {
+      throwing('axe');
+      expect(field('effect-thrown-flight')).not.toBeNull();
+      expect(field('effect-thrown-end')).not.toBeNull();
+      expect(field('effect-thrown-tip')).toBeNull();
+
+      for (const style of ['net', 'arrow']) {
+        throwing(style);
+        expect(field('effect-thrown-end'), style).toBeNull();
+      }
+    });
+
+    it('takes the picture chosen from those of the room, and keeps the one it had where the choosing is given up', async () => {
+      throwing('picture');
+      const open = vi.spyOn(TestBed.inject(ModalService), 'open').mockResolvedValueOnce('axe.png');
+      const choose = () =>
+        (fixture.nativeElement as HTMLElement)
+          .querySelector<HTMLElement>('[data-testid="effect-choose-thrown-picture"]')!
+          .click();
+      choose();
+      await fixture.whenStable();
+      expect(preset.thrownImageIdentifier).toBe('axe.png');
+
+      open.mockResolvedValueOnce(undefined as never);
+      choose();
+      await fixture.whenStable();
+      expect(preset.thrownImageIdentifier).toBe('axe.png');
+      open.mockRestore();
+    });
   });
 
   describe('the preview at the top', () => {

@@ -17,6 +17,7 @@ import {
 import { EffectSceneLooksService } from '@axe/application/effect/effect-scene-looks.service';
 import { EFFECT_STAGE_LOADER } from '@axe/application/effect/effect-stage-loader';
 import { MotionService } from '@axe/application/ui/motion.service';
+import { ImageStorage } from '@axe/core/storage/image-storage';
 import { observeSize } from '@axe/core/util/observe-size';
 import { effectBlowsOf, heldEffectClock, heldMsOf } from '@axe/domain/effect/effect-blows';
 import { EffectCast } from '@axe/domain/effect/effect-cast';
@@ -86,6 +87,7 @@ export class EffectPreviewComponent {
   private readonly motion = inject(MotionService);
   private readonly loadStage = inject(EFFECT_STAGE_LOADER);
   private readonly sceneLooks = inject(EffectSceneLooksService);
+  private readonly images = inject(ImageStorage);
 
   /** The effect to play; nothing plays without one. */
   readonly preset = input<EffectPreset | null>(null);
@@ -155,7 +157,11 @@ export class EffectPreviewComponent {
       preset,
       cast,
       this.frame().elapsed,
-      { cellPx: CELL_PX, resolveFooting: (identifier) => (identifier === TARGET.identifier ? TARGET_FOOTING : null) },
+      {
+        cellPx: CELL_PX,
+        resolveFooting: (identifier) => (identifier === TARGET.identifier ? TARGET_FOOTING : null),
+        resolvePicture: (identifier) => this.images.get(identifier)?.url ?? '',
+      },
       drawn
     );
     return drawn;

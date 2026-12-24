@@ -119,7 +119,13 @@ describe('a sanctuary', () => {
     expect(footAt(liftsAt - 0.1)).toBeCloseTo(0);
     expect(footAt(liftsAt + 0.4)).toBeGreaterThan(CELL * 0.5);
     expect(wallsOf(stagedAt(sanctuary, cast, liftsAt + 0.75))).toEqual([]);
-    expect(stagedAt(sanctuary, cast, ends + 0.001)).toEqual({ motes: [], ribbons: [], floor: [], lights: [] });
+    expect(stagedAt(sanctuary, cast, ends + 0.001)).toEqual({
+      motes: [],
+      ribbons: [],
+      floor: [],
+      lights: [],
+      things: [],
+    });
   });
 
   it('opens a cell or two wide about its target where it is cast over no area', () => {

@@ -1,5 +1,7 @@
+import { THROWN_STYLES } from '@axe/domain/effect/effect-kind';
 import type { EffectPreset } from '@axe/domain/effect/effect-preset';
 import { type MagicShot, magicShotOf } from '@axe/domain/effect/magic-looks';
+import type { ThrownPicture } from '@axe/domain/effect/scene/effect-scene';
 import { drawArcaneShot } from '@axe/domain/effect/scene/shot/arcane-shot';
 import { drawArrowShot } from '@axe/domain/effect/scene/shot/arrow-shot';
 import { drawCurseShot } from '@axe/domain/effect/scene/shot/curse-shot';
@@ -9,6 +11,8 @@ import { drawCruiseShot, drawMissileShot } from '@axe/domain/effect/scene/shot/m
 import type { ShotLook } from '@axe/domain/effect/scene/shot/shot-flight';
 import { drawSniperShot } from '@axe/domain/effect/scene/shot/sniper-shot';
 import { drawSpiritShot } from '@axe/domain/effect/scene/shot/spirit-shot';
+import { thrownShot } from '@axe/domain/effect/scene/throw/thrown-shot';
+import { THROWN_LOOKS, thrownLookOf } from '@axe/domain/effect/thrown-looks';
 
 /*
  * Which looks of a shot are drawn whole, from the firing to what is left where it struck, by a look
@@ -35,14 +39,24 @@ const MAGIC: Readonly<Record<MagicShot, ShotLook>> = {
 };
 
 /** The looks that strike by themselves where they land in an impact or in rubble, leaving the ground to what they draw of it. */
-const STRIKES_ITSELF: ReadonlySet<string> = new Set(['arrow', 'bullet', 'tracer']);
+const STRIKES_ITSELF: ReadonlySet<string> = new Set([
+  'arrow',
+  'bullet',
+  'tracer',
+  ...THROWN_STYLES.filter((style) => THROWN_LOOKS[style].ends !== 'breaks'),
+]);
 const STRUCK_GROUND: ReadonlySet<string> = new Set(['impact', 'rubble']);
 
 /** What a bolt may land in that leaves it the flight of a bolt of light. */
 const LIGHT_FLIGHT_LANDINGS: ReadonlySet<string> = new Set(['frost']);
 
-/** The look that draws the whole of a shot of a preset, or null for one drawn as it flies and landed by another. */
-export function shotLookOf(preset: EffectPreset): ShotLook | null {
+/**
+ * The look that draws the whole of a shot of a preset, or null for one drawn as it flies and landed by
+ * another. `picture` is the picture it throws, for one that throws a picture.
+ */
+export function shotLookOf(preset: EffectPreset, picture: ThrownPicture | null = null): ShotLook | null {
+  const thrown = thrownLookOf(preset);
+  if (thrown) return thrownShot(preset, thrown, picture);
   if (preset.projectileLook === 'bolt') {
     return LIGHT_FLIGHT_LANDINGS.has(preset.impactEffectKind) ? null : MAGIC[magicShotOf(preset)];
   }

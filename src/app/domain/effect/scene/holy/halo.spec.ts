@@ -88,6 +88,6 @@ describe('a halo', () => {
     const ends = (halo.duration + sceneLingerMsOf(halo)) / 1000;
 
     expect(stagedAt(halo, cast, ends - 0.05).floor.length).toBeGreaterThan(0);
-    expect(stagedAt(halo, cast, ends + 0.001)).toEqual({ motes: [], ribbons: [], floor: [], lights: [] });
+    expect(stagedAt(halo, cast, ends + 0.001)).toEqual({ motes: [], ribbons: [], floor: [], lights: [], things: [] });
   });
 });

@@ -1,6 +1,6 @@
 import { clamp } from '@axe/core/util/clamp';
 import { quakeStrikesOf } from '@axe/domain/effect/earth-looks';
-import { outCubic, type Stage, type Staged, within } from '@axe/domain/effect/scene/choreography';
+import { nothingStaged, outCubic, type Stage, type Staged, within } from '@axe/domain/effect/scene/choreography';
 import { driftingDust, earthPlumes, kickedDust } from '@axe/domain/effect/scene/earth/earth-dust';
 import { crag, type EarthTones, layDent } from '@axe/domain/effect/scene/earth/earth-parts';
 import { drawRock, type Rock, throwRocks } from '@axe/domain/effect/scene/earth/earth-rocks';
@@ -325,7 +325,7 @@ function throwQuake(stage: Stage, tones: EarthTones, ends: number, reach: number
 
 /** A quake over an area, on the piece at its middle: see the head of this file. */
 export function drawEarthquake(stage: Stage, tones: EarthTones, lingerS: number): Staged {
-  const drawn: Staged = { motes: [], ribbons: [], floor: [], lights: [] };
+  const drawn: Staged = nothingStaged();
   const U = stage.cell;
   const t = stage.seconds;
   const ends = stage.duration + lingerS;
@@ -474,7 +474,7 @@ function drawRipple(
 
 /** A piece caught in a quake: slabs jumping about its feet at every heave over a crack of its own, and dust thrown up. */
 export function drawCaughtQuake(stage: Stage, tones: EarthTones, lingerS: number): Staged {
-  const drawn: Staged = { motes: [], ribbons: [], floor: [], lights: [] };
+  const drawn: Staged = nothingStaged();
   const U = stage.cell;
   const t = stage.seconds;
   const ends = stage.duration + lingerS;

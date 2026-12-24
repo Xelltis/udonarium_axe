@@ -58,8 +58,41 @@ export function isSlashStyle(value: unknown): value is SlashStyle {
  * A flying cut, a blaster bolt, a sniper's tracer, a small missile or a guided one; and a meteor,
  * which is not shot from the caster at all but falls burning out of the sky onto the target.
  */
-export type ProjectileStyle =
-  'bolt' | 'arrow' | 'bullet' | 'crescent' | 'blaster' | 'tracer' | 'missile' | 'cruise' | 'meteor';
+type ShotStyle = 'bolt' | 'arrow' | 'bullet' | 'crescent' | 'blaster' | 'tracer' | 'missile' | 'cruise' | 'meteor';
+
+/**
+ * The weapons and other things a projectile may be that are thrown by hand, each seen as the solid thing
+ * it is; the last is whatever a picture of the room shows, thrown as a board cut to it.
+ */
+export const THROWN_STYLES = [
+  'knife',
+  'kunai',
+  'shuriken',
+  'card',
+  'axe',
+  'sword',
+  'javelin',
+  'trident',
+  'scythe',
+  'hammer',
+  'stone',
+  'flail',
+  'boomerang',
+  'chakram',
+  'shield',
+  'sickle',
+  'flask',
+  'bomb',
+  'grenade',
+  'net',
+  'spear',
+  'mallet',
+  'picture',
+] as const;
+
+export type ThrownStyle = (typeof THROWN_STYLES)[number];
+
+export type ProjectileStyle = ShotStyle | ThrownStyle;
 
 export const PROJECTILE_STYLES: readonly ProjectileStyle[] = [
   'bolt',
@@ -71,6 +104,7 @@ export const PROJECTILE_STYLES: readonly ProjectileStyle[] = [
   'missile',
   'cruise',
   'meteor',
+  ...THROWN_STYLES,
 ];
 
 const PROJECTILE_STYLE_SET = new Set<string>(PROJECTILE_STYLES);

@@ -273,6 +273,52 @@ function oneShotBody(style: string, landing: string, colors: ShapeColors): strin
       return `<path d="M8 88 Q10 34 50 40" ${edgeLine}/><path d="M46 24 L92 40 L50 58 Z" ${solid}/>`;
     case 'meteor':
       return `<path d="M10 8 L78 50 L50 78 Z" ${edge}/><circle cx="68" cy="68" r="22" ${solid}/>`;
+    case 'knife':
+      return `<path d="M92 8 L86 34 L52 62 L38 48 L66 14 Z" ${solid}/><path d="M32 44 L56 68 M42 58 L14 86" ${edgeLine}/>`;
+    case 'kunai':
+      return `<path d="M94 6 L76 46 L54 56 L44 46 L54 24 Z" ${solid}/><path d="M48 52 L28 72" ${edgeLine}/><circle cx="20" cy="80" r="10" fill="none" stroke="${colors.edge}" stroke-width="6"/>`;
+    case 'shuriken':
+      return `<path d="M50 4 L62 34 L96 50 L66 62 L50 96 L38 66 L4 50 L34 38 Z" ${solid}/><circle cx="50" cy="50" r="9" ${edge}/>`;
+    case 'card':
+      return `<rect x="26" y="14" width="48" height="70" rx="7" transform="rotate(18 50 50)" ${solid}/><path d="M52 34 L62 50 L48 64 L38 48 Z" ${edge}/>`;
+    case 'axe':
+      return `<path d="M16 92 L66 22" ${edgeLine}/><path d="M56 12 Q90 6 94 46 Q80 40 72 46 L52 32 Z" ${solid}/>`;
+    case 'sword':
+      return `<path d="M94 6 L86 28 L44 70 L30 56 L72 14 Z" ${solid}/><path d="M22 52 L48 78 M32 68 L12 88" ${edgeLine}/>`;
+    case 'javelin':
+      return `<path d="M8 92 L70 30" ${edgeLine}/><path d="M96 4 L84 38 L74 34 L66 26 L62 16 Z" ${solid}/>`;
+    case 'trident':
+      return `<path d="M10 90 L58 42" ${edgeLine}/><path d="M44 36 L64 56 M44 36 L66 14 M64 56 L86 34 M54 46 L90 10" ${line}/>`;
+    case 'scythe':
+      return `<path d="M22 94 L62 18" ${edgeLine}/><path d="M58 8 Q100 16 94 66 Q82 34 54 28 Z" ${solid}/>`;
+    case 'hammer':
+      return `<path d="M14 92 L56 44" ${edgeLine}/><path d="M38 24 L60 6 L94 42 L74 62 Z" ${solid}/>`;
+    case 'stone':
+      return `<path d="M28 34 L52 16 L82 28 L90 58 L66 82 L34 76 L18 54 Z" ${solid}/><path d="M52 16 L58 48 L90 58 M58 48 L34 76" fill="none" stroke="${colors.edge}" stroke-width="4"/>`;
+    case 'flail':
+      return `<circle cx="68" cy="34" r="19" ${solid}/><path d="M68 4 L73 16 L63 16 Z M98 34 L86 39 L86 29 Z M68 64 L63 52 L73 52 Z M46 12 L56 18 L50 24 Z M90 12 L86 24 L80 18 Z M90 56 L80 50 L86 44 Z" ${solid}/><path d="M50 50 L8 92" fill="none" stroke="${colors.edge}" stroke-width="8" stroke-dasharray="10 6"/>`;
+    case 'boomerang':
+      return `<path d="M16 82 Q22 16 86 14 Q92 24 84 32 Q42 36 34 86 Q24 92 16 82 Z" ${solid}/>`;
+    case 'chakram':
+      return `<circle cx="50" cy="50" r="33" fill="none" stroke="${colors.core}" stroke-width="14"/><circle cx="50" cy="50" r="43" fill="none" stroke="${colors.edge}" stroke-width="4"/>`;
+    case 'shield':
+      return `<circle cx="50" cy="50" r="42" ${solid}/><circle cx="50" cy="50" r="28" fill="none" stroke="${colors.edge}" stroke-width="7"/><circle cx="50" cy="50" r="10" ${edge}/>`;
+    case 'sickle':
+      return `<path d="M54 44 Q46 8 86 10 Q98 34 72 52 Q82 26 62 26 Q58 34 62 44 Z" ${solid}/><path d="M56 46 L38 64" ${line}/><path d="M34 68 L6 94" fill="none" stroke="${colors.edge}" stroke-width="8" stroke-dasharray="9 6"/>`;
+    case 'flask':
+      return `<path d="M56 8 L72 24 L64 34 Q84 58 62 80 Q36 98 18 76 Q8 54 34 38 L46 34 Z" ${solid}/><path d="M54 6 L74 26" ${edgeLine}/>`;
+    case 'bomb':
+      return `<circle cx="42" cy="60" r="32" ${solid}/><path d="M62 34 Q72 18 86 24" ${edgeLine}/><path d="M88 6 L92 16 L100 20 L92 26 L88 36 L82 26 L74 22 L82 16 Z" ${edge}/>`;
+    case 'grenade':
+      return `<path d="M30 38 Q50 26 70 38 L74 66 Q66 92 50 92 Q34 92 26 66 Z" ${solid}/><path d="M42 28 L42 14 L72 14 L82 40" ${edgeLine}/><circle cx="26" cy="20" r="9" fill="none" stroke="${colors.edge}" stroke-width="5"/>`;
+    case 'net':
+      return `<path d="M10 70 Q50 -20 90 70 M30 70 Q44 6 50 20 Q56 6 70 70 M18 48 Q50 62 82 48 M30 26 Q50 36 70 26" fill="none" stroke="${colors.core}" stroke-width="5" stroke-linecap="round"/><path d="M8 72 H92" fill="none" stroke="${colors.edge}" stroke-width="8" stroke-linecap="round" stroke-dasharray="1 14"/>`;
+    case 'spear':
+      return `<path d="M20 74 L66 30" ${edgeLine}/><path d="M96 4 L88 36 L74 40 L60 26 L66 12 Z" ${solid}/><path d="M52 62 Q40 94 10 88 M10 88 L22 78 M10 88 L22 98" ${line}/>`;
+    case 'mallet':
+      return `<path d="M30 70 L50 50" ${edgeLine}/><path d="M36 26 L62 4 L96 38 L74 64 Z" ${solid}/><path d="M56 78 Q40 98 12 88 M12 88 L24 78 M12 88 L24 98" ${line}/>`;
+    case 'picture':
+      return `<rect x="16" y="20" width="68" height="60" rx="6" fill="none" stroke="${colors.core}" stroke-width="7"/><path d="M24 72 L44 46 L56 60 L66 50 L78 72 Z" ${edge}/><circle cx="64" cy="36" r="6" ${solid}/>`;
     default:
       return shotTrail(colors) + boltHead(landing, colors);
   }
