@@ -48,6 +48,9 @@ for (const [preset, name, at, differs] of [
   // its picture is held to where the beam runs and what colour it is rather than to each streak.
   ['一閃', 'effect-slash', 1700, 0],
   ['極太ビーム', 'effect-beam', 1400, 0.08],
+  // Solid things thrown: one on its chain wound round its target, and one on its way back to the hand.
+  ['鎖鎌', 'effect-chain-sickle', 700, 0],
+  ['戻ってくるハンマー', 'effect-returning-hammer', 1000, 0],
 ] as const) {
   test(`${name} looks the same ${at}ms into the cast`, async ({ page }, testInfo) => {
     // Drawn through WebGPU in software, an effect's scene alone takes over a minute to put together,
