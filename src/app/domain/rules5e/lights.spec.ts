@@ -3,7 +3,7 @@ import { GROUND, openGround } from '@axe/domain/rules5e/battle-ground';
 import { modeOfBlow, saveOddsOf } from '@axe/domain/rules5e/battle-rolls';
 import { strike } from '@axe/domain/rules5e/blows';
 import { bestAim, temperOf } from '@axe/domain/rules5e/choose';
-import { canSee, checkModeOf, isLightWorse, lookModeOf, stopHolding, canSeeAt } from '@axe/domain/rules5e/conditions';
+import { canSee, canSeeAt, checkModeOf, isLightWorse, lookModeOf, stopHolding } from '@axe/domain/rules5e/conditions';
 import { leftIdOf, leftNamed } from '@axe/domain/rules5e/dispel';
 import { handUsesOf, takenBy } from '@axe/domain/rules5e/hand';
 import {

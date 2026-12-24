@@ -1,4 +1,3 @@
-import { throwFor } from '@axe/domain/rules5e/inspired-dice';
 import type { Battle, Beat, Fighter } from '@axe/domain/rules5e/battle';
 import { friendsOf, settleBack } from '@axe/domain/rules5e/battle';
 import { ETHEREAL, feetBetween, isEthereal } from '@axe/domain/rules5e/battle-ground';
@@ -6,6 +5,7 @@ import { crossCircles } from '@axe/domain/rules5e/circle-crossing';
 import { dropEffects } from '@axe/domain/rules5e/conditions';
 import { grant, hurt, letGoAll, partFrom, tellOf } from '@axe/domain/rules5e/harm';
 import type { HouseName } from '@axe/domain/rules5e/house-names';
+import { throwFor } from '@axe/domain/rules5e/inspired-dice';
 import { type Ethereal, roundsOf, type SmallAction } from '@axe/domain/rules5e/rules-data';
 import { type Draw } from '@axe/domain/rules5e/rules-dice';
 import { catchBy } from '@axe/domain/rules5e/standing-spells';

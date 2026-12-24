@@ -1,4 +1,3 @@
-import { throwFor } from '@axe/domain/rules5e/inspired-dice';
 import type { AskAbout, AskOption } from '@axe/domain/rules5e/asking';
 import { decide, decides, PASS } from '@axe/domain/rules5e/asking';
 import type { Battle, Beat, Fighter } from '@axe/domain/rules5e/battle';
@@ -17,6 +16,7 @@ import {
   howTaken,
   tellOf,
 } from '@axe/domain/rules5e/harm';
+import { throwFor } from '@axe/domain/rules5e/inspired-dice';
 import {
   type AttackAction,
   type CreatureTrait,

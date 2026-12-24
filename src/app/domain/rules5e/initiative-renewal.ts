@@ -1,7 +1,7 @@
-import { throwFor } from '@axe/domain/rules5e/inspired-dice';
 import { decides } from '@axe/domain/rules5e/asking';
 import type { Battle, Beat, Fighter } from '@axe/domain/rules5e/battle';
 import { heal, tellOf } from '@axe/domain/rules5e/harm';
+import { throwFor } from '@axe/domain/rules5e/inspired-dice';
 import { type Draw } from '@axe/domain/rules5e/rules-dice';
 import { giveUsesBack, mostUsesOf, usesLeftOf } from '@axe/domain/rules5e/stores';
 

@@ -1,15 +1,15 @@
-import { usesOf } from '@axe/domain/rules5e/uses';
-import { bestAim, temperOf } from '@axe/domain/rules5e/choose';
 import { FLURRY_STRIKE } from '@axe/domain/rules5e/after-hit-spells';
 import { type Beat, freshTurn, hasCondition } from '@axe/domain/rules5e/battle';
 import { saveOddsOf } from '@axe/domain/rules5e/battle-rolls';
 import { strike } from '@axe/domain/rules5e/blows';
+import { bestAim, temperOf } from '@axe/domain/rules5e/choose';
 import { isDodging } from '@axe/domain/rules5e/dodging';
 import { hurt, inflict } from '@axe/domain/rules5e/harm';
 import { renewAtInitiative } from '@axe/domain/rules5e/initiative-renewal';
 import { restLong, restShort } from '@axe/domain/rules5e/resting';
 import type { AttackAction, DamageKind, RulesEdition } from '@axe/domain/rules5e/rules-data';
 import { beginTurn, endTurn } from '@axe/domain/rules5e/turn-bounds';
+import { usesOf } from '@axe/domain/rules5e/uses';
 import { askedBy, type Faced, facing, handDoes, heroOf, offered } from '@axe/testing/rules5e-adventurers';
 import { rolls } from '@axe/testing/rules5e-fights';
 

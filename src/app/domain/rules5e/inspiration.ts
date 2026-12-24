@@ -1,4 +1,4 @@
-import { decide, type AskOption } from '@axe/domain/rules5e/asking';
+import { type AskOption, decide } from '@axe/domain/rules5e/asking';
 import type { Battle, EffectOn, Fighter } from '@axe/domain/rules5e/battle';
 import { traitOf } from '@axe/domain/rules5e/conditions';
 import type { RulesEdition } from '@axe/domain/rules5e/rules-data';

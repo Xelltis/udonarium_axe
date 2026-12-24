@@ -1,10 +1,10 @@
-import { throwFor } from '@axe/domain/rules5e/inspired-dice';
 import { decides } from '@axe/domain/rules5e/asking';
 import type { Battle, Beat, Fighter } from '@axe/domain/rules5e/battle';
 import { foesOf } from '@axe/domain/rules5e/battle';
 import { kindsDealtBy } from '@axe/domain/rules5e/bending';
 import type { SpellCast } from '@axe/domain/rules5e/blows';
 import { type DamageThrown, hurt, tellOf } from '@axe/domain/rules5e/harm';
+import { throwFor } from '@axe/domain/rules5e/inspired-dice';
 import type { Spell } from '@axe/domain/rules5e/rules-data';
 import { averageOf, type Draw, highestOf } from '@axe/domain/rules5e/rules-dice';
 import { aboutCast } from '@axe/domain/rules5e/spell-bent';

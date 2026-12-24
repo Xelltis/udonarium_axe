@@ -1,9 +1,9 @@
-import { throwFor } from '@axe/domain/rules5e/inspired-dice';
 import { type AskOption, decide, PASS } from '@axe/domain/rules5e/asking';
 import type { Battle, Beat, Fighter } from '@axe/domain/rules5e/battle';
 import { scaled, type SpellCast } from '@axe/domain/rules5e/blows';
 import { traitOf } from '@axe/domain/rules5e/conditions';
 import { heal, tellOf } from '@axe/domain/rules5e/harm';
+import { throwFor } from '@axe/domain/rules5e/inspired-dice';
 import type { Spell } from '@axe/domain/rules5e/rules-data';
 import { type Draw, highestOf } from '@axe/domain/rules5e/rules-dice';
 

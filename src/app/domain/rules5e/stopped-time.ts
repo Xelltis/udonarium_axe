@@ -1,7 +1,7 @@
-import { tellOf } from '@axe/domain/rules5e/harm';
-import { throwFor } from '@axe/domain/rules5e/inspired-dice';
 import { type Battle, type Beat, type Fighter, isUp } from '@axe/domain/rules5e/battle';
 import { feetBetween } from '@axe/domain/rules5e/battle-ground';
+import { tellOf } from '@axe/domain/rules5e/harm';
+import { throwFor } from '@axe/domain/rules5e/inspired-dice';
 import { type Draw } from '@axe/domain/rules5e/rules-dice';
 
 /** How many turns in a row somebody has that stops time for everybody else. */
