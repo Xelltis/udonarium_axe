@@ -102,6 +102,21 @@ describe('the water on a table as the scene draws it', () => {
     expect(water.shore.points.length).toBeGreaterThan(0);
   });
 
+  it('lays the shore no further over the land than where its ground comes up, and none where it never does', () => {
+    const cells = waterCellsOf(grid, [area({ width: G })]);
+    const shore = { key: 's', index: 5, across: 6, x0: 2 * G, y0: G, x1: 2 * G, y1: 2 * G, surfacePx: 25 };
+    const acrossOf = (rises: readonly (number | null)[]) => {
+      const { points } = tableWaterOf(grid, cells, [], [{ ...shore, rises }], true).shore;
+      return [...points].filter((_, index) => index % 3 === 0);
+    };
+
+    expect(Math.max(...acrossOf([0.25, 0.5]))).toBe(2.5 * G);
+    expect(Math.min(...acrossOf([0.25, 0.5]))).toBeLessThan(2 * G);
+    expect(Math.max(...acrossOf([0.25, null, null]))).toBe(2.25 * G);
+    expect(acrossOf([0.25, null, null])).toHaveLength(6);
+    expect(acrossOf([null, null])).toEqual([]);
+  });
+
   it('carries the surface along the way flowing water flows', () => {
     const water = tableWaterOf(grid, waterCellsOf(grid, [area({ flowSpeed: 1, flowDirection: 90 })]), [], [], true);
 

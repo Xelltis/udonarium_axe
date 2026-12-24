@@ -394,7 +394,9 @@ function sidesOf(sides: readonly WaterSide[], cells: ReadonlyMap<number, WaterCe
  * The strips along the shore, each lying on the surface along one side of a cell, reaching out into
  * the water, which lies to the right of the way the side runs, and back over the land the surface is
  * carried on over: the waves run in over the strip until the ground rising through the surface hides
- * them.
+ * them. Where a shore tells how the land behind it rises, its strip is laid in stretches, each ending
+ * where the ground comes up, and none where the land stands under the surface all the way over, so that
+ * no foam lies out on open water over a dip in the land.
  */
 function shoreOf(shores: readonly WaterShore[], cellPx: number): WaterPart {
   const part = new PartBuilder();
@@ -402,18 +404,29 @@ function shoreOf(shores: readonly WaterShore[], cellPx: number): WaterPart {
     const length = Math.hypot(shore.x1 - shore.x0, shore.y1 - shore.y0);
     if (length <= 0) continue;
     const inward = { x: -(shore.y1 - shore.y0) / length, y: (shore.x1 - shore.x0) / length };
-    const out = { x: inward.x * cellPx * SHORE_REACH_CELLS, y: inward.y * cellPx * SHORE_REACH_CELLS };
-    const on = { x: -inward.x * cellPx * SHORE_LAND_CELLS, y: -inward.y * cellPx * SHORE_LAND_CELLS };
     const z = shore.surfacePx + SHORE_LIFT_PX;
-    const corners = [
-      { x: shore.x0 + on.x, y: shore.y0 + on.y, away: 0 },
-      { x: shore.x1 + on.x, y: shore.y1 + on.y, away: 0 },
-      { x: shore.x1 + out.x, y: shore.y1 + out.y, away: 1 },
-      { x: shore.x0 + out.x, y: shore.y0 + out.y, away: 1 },
-    ];
-    for (const index of [0, 1, 2, 0, 2, 3]) {
-      const corner = corners[index];
-      part.add(corner.x, corner.y, z, WHITE, corner.away);
+    const reach = SHORE_LAND_CELLS + SHORE_REACH_CELLS;
+    const at = (along: number, out: number) => ({
+      x: shore.x0 + (shore.x1 - shore.x0) * along + inward.x * cellPx * out,
+      y: shore.y0 + (shore.y1 - shore.y0) * along + inward.y * cellPx * out,
+      away: (SHORE_LAND_CELLS + out) / reach,
+    });
+    const rises = shore.rises ?? [SHORE_LAND_CELLS, SHORE_LAND_CELLS];
+    const stretches = rises.length - 1;
+    for (let stretch = 0; stretch < stretches; stretch++) {
+      const start = rises[stretch] ?? rises[stretch + 1];
+      const end = rises[stretch + 1] ?? rises[stretch];
+      if (start === null || end === null) continue;
+      const corners = [
+        at(stretch / stretches, -start),
+        at((stretch + 1) / stretches, -end),
+        at((stretch + 1) / stretches, SHORE_REACH_CELLS),
+        at(stretch / stretches, SHORE_REACH_CELLS),
+      ];
+      for (const index of [0, 1, 2, 0, 2, 3]) {
+        const corner = corners[index];
+        part.add(corner.x, corner.y, z, WHITE, corner.away);
+      }
     }
   }
   return part.part();

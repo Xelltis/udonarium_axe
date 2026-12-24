@@ -559,7 +559,7 @@ export class Table3dService {
       grid,
       cells,
       waterSidesOf(grid, cells, this.waterCells.groundAt),
-      waterShoreOf(grid, cells, this.waterCells.bankGroundOf),
+      waterShoreOf(grid, cells, this.waterCells.bankGroundOf, this.waterCells.bankAt),
       moving,
       underwater,
       { falls: waterFallsOf(grid, cells), columns }

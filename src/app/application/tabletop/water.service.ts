@@ -166,6 +166,16 @@ export class WaterService {
     return ground && index >= 0 && index < ground.length ? ground[index] : 0;
   };
 
+  /**
+   * How high the land of one cell stands at a point of it: the raised ground there, or a block filling the
+   * cell that stands higher. It tells the shore where within a cell the ground comes up through the water.
+   */
+  readonly bankAt = (index: number, x: number, y: number): number => {
+    const size = this.grid()?.sizePx ?? 0;
+    if (size <= 0) return 0;
+    return Math.max(this.groundAt(index, x, y), this.raisedGround.surface().heightAt(x / size, y / size) * size);
+  };
+
   /** Whether a cell of the water's grid is one of the table's own. */
   private isOnTable(index: number): boolean {
     const table = this.vision.cellGrid();
