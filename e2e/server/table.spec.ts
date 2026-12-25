@@ -182,10 +182,13 @@ test.describe('the table on the room server', () => {
 
     const tableMenu = await openTableContextMenu(gm.page);
     await (await revealMenuEntry(gm.page, tableMenu, 'トランプの山札を作成')).click();
-    await sendMenuEvent(gm.page.locator('card-stack').first());
-    await (await revealMenuEntry(gm.page, gm.page.locator('context-menu'), '全員に配り切る', true)).click();
+    // A deal goes to whoever the GM's page knows to be in the room, which hears of the player after the
+    // player's own page has gone in.
     await openPanel(gm.page, '全員の手札');
     const theirs = gm.page.getByTestId('hand-overview-section').filter({ hasText: 'PLさん' });
+    await expect(theirs).toHaveCount(1, { timeout: 20_000 });
+    await sendMenuEvent(gm.page.locator('card-stack').first());
+    await (await revealMenuEntry(gm.page, gm.page.locator('context-menu'), '全員に配り切る', true)).click();
     await expect.poll(() => theirs.getByTestId('hand-overview-card').count(), { timeout: 15_000 }).toBeGreaterThan(20);
     const held = await theirs.getByTestId('hand-overview-card').count();
     await pl.context.close();
