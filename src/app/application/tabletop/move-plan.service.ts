@@ -754,7 +754,7 @@ export class MovePlanService {
         this.interrupts.settle(character, stopped.outcome, stopped.point);
       } else if (!inPlace) {
         this.zones.offerFight(character);
-        this.ride.offerRide(character);
+        this.ride.offerStoodOn(character);
       }
     });
     return true;

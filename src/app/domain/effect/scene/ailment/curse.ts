@@ -18,6 +18,7 @@ import {
 } from '@axe/domain/effect/scene/ailment/ailment-parts';
 import { drawBlind, drawSilence, drawSlow } from '@axe/domain/effect/scene/ailment/ailment-senses';
 import { drawPetrify } from '@axe/domain/effect/scene/ailment/ailment-stone';
+import { wrapBody } from '@axe/domain/effect/scene/ailment/ailment-wrap';
 import { drawShock } from '@axe/domain/effect/scene/ailment/shock';
 import {
   type Choreography,
@@ -112,7 +113,7 @@ function drawCurse(stage: Stage): Staged {
   if (risen > 0) {
     const hung = byHead(a, SIGN_RIGHT, SIGN_UP + 0.03 * Math.sin(t * 2.1));
     const pale = mixColor(ramp[4], '#ffffff', 0.5);
-    litSign(drawn, 'skull', hung.at, cell * SIGN_SIZE * 1.1 * risen, pale, a.hue, shown, cell * 0.6, {
+    litSign(drawn, 'skull', hung.at, cell * SIGN_SIZE * 1.35 * risen, pale, a.hue, shown, cell * 0.6, {
       spin: Math.sin(t * 1.6) * 0.12,
       core: a.pulse > 0.4 ? '#ffffff' : ramp[3],
       aside: hung.aside,
@@ -144,5 +145,10 @@ const DRAWN_AS: Record<CurseLook, (stage: Stage) => Staged> = {
 /** A curse: see the header. */
 export const curse: Choreography = {
   lingerS: 0.6,
-  draw: (stage) => DRAWN_AS[curseLookOf(stage.preset)](stage),
+  draw: (stage) => {
+    const look = curseLookOf(stage.preset);
+    const drawn = DRAWN_AS[look](stage);
+    wrapBody(drawn, afflictedOf(stage, look), look);
+    return drawn;
+  },
 };

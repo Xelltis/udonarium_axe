@@ -7,6 +7,7 @@ import {
   layCrescent,
   layDent,
   layFissure,
+  layWave,
   type Slab,
   throwSlabs,
 } from '@axe/domain/effect/scene/earth/earth-parts';
@@ -32,6 +33,12 @@ const LINGER_S = SCENE_LINGER_S.impact ?? 1.2;
 export const IMPACT_FRONT = { reach: 2.4, lastsS: 0.6, spread: 1.05 } as const;
 /** The lesser crescent, thrown back the other way a moment later. */
 const BACK_FRONT = { reach: 1.7, lastsS: 0.5, spread: 0.85, afterS: 0.04 } as const;
+/** The rings of pressure thrown out all round: how long after the blow, how far out, and how high each stands, in cells; and how long each races, in seconds. */
+const RINGS = [
+  [0, 2.9, 0.62],
+  [0.1, 1.9, 0.4],
+] as const;
+const RING_S = 0.55;
 /** How long the flat white flash lies on the floor, in seconds. */
 const FLASH_S = 0.07;
 /** How long the cracks take to go cold, and how long before it clears everything left starts to fade, in seconds. */
@@ -43,10 +50,10 @@ export const IMPACT_THROWS = {
   heavy: 5,
   grit: 100,
   slabs: 9,
-  dust: 22,
-  column: 16,
-  skirt: 10,
-  sparks: 14,
+  dust: 14,
+  column: 6,
+  skirt: 6,
+  sparks: 26,
   jets: 16,
 } as const;
 
@@ -191,6 +198,19 @@ export const impact: Choreography = {
     if (heat > 0.02) drawn.floor.push(floorMark('disc', floor, cell * 0.9, 1, tones.glow, 0.5 * heat, 'light', 0));
     for (const slab of thrown.slabs) drawSlab(drawn, slab, t, cell, tones, clearing);
 
+    for (const [after, reach, high] of RINGS) {
+      const out = within(t, after, after + RING_S);
+      if (out <= 0 || out >= 1) continue;
+      layWave(drawn, floor, toward, Math.PI, cell * (0.35 + reach * outCubic(out)), {
+        color: tones.sand,
+        core: '#fffaf0',
+        high: cell * high * (0.5 + 0.8 * Math.sin(Math.PI * Math.min(1, out * 1.4))),
+        alpha: 0.85 * Math.min(1, (1 - out) * 2),
+        torn: 0.4 + 0.5 * out,
+        flowed: t * 5 + after * 40,
+        soft: 0.7,
+      });
+    }
     const racing = within(t, 0, IMPACT_FRONT.lastsS);
     if (racing < 1) {
       layCrescent(
@@ -226,8 +246,10 @@ export const impact: Choreography = {
     if (t < FLASH_S) {
       const left = 1 - t / FLASH_S;
       const struck = { ...floor, z: floor.z + cell * 0.12 };
-      drawn.floor.push(floorMark('disc', floor, cell * (1.3 + 0.6 * (1 - left)), 1, '#ffffff', 0.7 * left, 'light', 0));
-      drawn.floor.push(floorMark('disc', floor, cell * 0.8, 1, '#ffffff', left, 'light', 0));
+      drawn.floor.push(
+        floorMark('disc', floor, cell * (1.3 + 0.6 * (1 - left)), 1, '#ffffff', 0.34 * left, 'light', 0)
+      );
+      drawn.floor.push(floorMark('disc', floor, cell * 0.7, 1, '#ffffff', 0.7 * left, 'light', 0));
       drawn.motes.push(lightBall(struck, cell * 0.7 * (0.7 + 0.3 * left), '#ffffff', left, cell * 0.4));
       drawn.motes.push({ ...glow(struck, cell * 0.5, '#fff4dc', left, cell * 0.4), shape: 'flare', trail: 7, spin: 0 });
       drawn.motes.push({

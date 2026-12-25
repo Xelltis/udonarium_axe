@@ -11,10 +11,14 @@ function walk(from: DungeonPoint, to: DungeonPoint): number {
 }
 
 describe('where a party stands when it walks in', () => {
-  it('stands the first of them on the way in itself', () => {
+  it('stands the first of them on the way in itself, or beside a stair stood against a wall', () => {
+    const mouth = generateDungeon({ atmosphere: 'cavern', roomCount: 8, seed: 7 });
     const layout = dungeon();
+    const [first] = musterCells(layout, layout.entrance, 1);
 
-    expect(musterCells(layout, layout.entrance, 1)).toEqual([layout.entrance]);
+    expect(musterCells(mouth, mouth.entrance, 1)).toEqual([mouth.entrance]);
+    expect(layout.stairsFrom).toBeDefined();
+    expect(walk(layout.entrance, first)).toBe(1);
   });
 
   it('gives every one of them a cell of their own', () => {

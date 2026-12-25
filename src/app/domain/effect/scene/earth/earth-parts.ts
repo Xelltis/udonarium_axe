@@ -148,6 +148,8 @@ export function drawSlab(drawn: Staged, slab: Slab, t: number, cell: number, ton
       : slab.rests + (slab.peak - slab.rests) * (1 - falling) * (1 - falling);
   const way = { x: -slab.out.x * Math.cos(tilt), y: -slab.out.y * Math.cos(tilt), z: Math.sin(tilt) };
   const long = cell * slab.long;
+  // Every other one snaps off to a point rather than square across, as broken ground does.
+  const broken = slab.variant % 2 < 1 ? SLAB_BROKEN : 0;
   const hole = {
     x: slab.hinge.x - slab.out.x * long * 0.5,
     y: slab.hinge.y - slab.out.y * long * 0.5,
@@ -155,10 +157,18 @@ export function drawSlab(drawn: Staged, slab: Slab, t: number, cell: number, ton
   };
   drawn.floor.push(floorMark('scorch', hole, long * 0.85, 1, tones.earth, 0.7 * alpha, 'color', slab.variant));
   drawn.motes.push(
-    crag(slab.hinge, way, long / (1 - SLAB_BROKEN), cell * slab.wide, tones.rock[slab.tone] ?? tones.rock[1], alpha, {
-      variant: slab.variant,
-      broken: SLAB_BROKEN,
-    })
+    crag(
+      slab.hinge,
+      way,
+      (long * (broken ? 1 : 1.35)) / (1 - broken),
+      cell * slab.wide,
+      tones.rock[slab.tone] ?? tones.rock[1],
+      alpha,
+      {
+        variant: slab.variant,
+        broken,
+      }
+    )
   );
 }
 
@@ -199,9 +209,58 @@ export function layFissure(
   );
 }
 
+/** How far back a wave leans as it stands, as the cosine of its tilt off the floor. */
+const WAVE_LEANS = 0.55;
+
+/** How a wave of dust is seen: its colour and that of its foot, how high it stands, in table pixels, how torn it is and how far its strands have run. */
+export interface WaveLook {
+  readonly color: string;
+  readonly core: string;
+  readonly high: number;
+  readonly alpha: number;
+  readonly torn: number;
+  readonly flowed: number;
+  /** How softly its strands thin to nothing, for a wave of air; hard without it. */
+  readonly soft?: number;
+}
+
+/**
+ * A wave of dust or of air racing out over the floor about a foot, as far out as `radius`, bowed
+ * `spread` either side of the way it goes, or all the way round for half a turn: a sheet standing up
+ * off the floor and leaning back, hard and bright along its foot, which leads, and torn into strands
+ * over it.
+ */
+export function layWave(
+  drawn: Staged,
+  foot: Point,
+  toward: number,
+  spread: number,
+  radius: number,
+  look: WaveLook
+): void {
+  if (look.alpha <= 0.01 || radius <= 1 || look.torn >= 1) return;
+  const round = spread >= Math.PI;
+  const steps = round ? 48 : 24;
+  const shares = Array.from({ length: steps + 1 }, (_unused, index) => index / steps);
+  const turns = shares.map((share) => toward + (share * 2 - 1) * Math.min(spread, Math.PI));
+  const widths = shares.map((share) => look.high * (round ? 1 : Math.pow(Math.sin(Math.PI * share), 0.6)));
+  const lies = turns.map((turn) => ({
+    x: Math.cos(turn) * WAVE_LEANS,
+    y: Math.sin(turn) * WAVE_LEANS,
+    z: -Math.sqrt(1 - WAVE_LEANS * WAVE_LEANS),
+  }));
+  const points = turns.map((turn, index) => ({
+    x: foot.x + Math.cos(turn) * radius - (lies[index].x * widths[index]) / 2,
+    y: foot.y + Math.sin(turn) * radius - (lies[index].y * widths[index]) / 2,
+    z: foot.z + 3 - (lies[index].z * widths[index]) / 2,
+  }));
+  const { color, core, alpha, torn, flowed, soft } = look;
+  drawn.ribbons.push({ points, widths, lies, color, core, alpha, blend: 'color', torn, flowed, soft });
+}
+
 /**
  * A crescent of force on the floor about a foot, as far out as `radius` and bowed about the way it
- * races: a torn band of dust, and a pale hard edge leading it.
+ * races: a wave of dust standing up off the floor, and light along its foot.
  */
 export function layCrescent(
   drawn: Staged,
@@ -215,40 +274,19 @@ export function layCrescent(
   flowed: number
 ): void {
   if (alpha <= 0 || radius <= 0) return;
+  const look = { color: tones.dust, core: tones.sand, high: thick * 1.7, alpha: Math.min(1, alpha * 1.4), flowed };
+  layWave(drawn, foot, toward, spread, radius, { ...look, torn: 0.3 + 0.65 * (1 - Math.min(1, alpha)) });
   const steps = 14;
-  const arc = (far: number): Point[] =>
-    Array.from({ length: steps + 1 }, (_unused, index) => {
+  drawn.ribbons.push({
+    points: Array.from({ length: steps + 1 }, (_unused, index) => {
       const turn = toward + ((index / steps) * 2 - 1) * spread;
-      return { x: foot.x + Math.cos(turn) * far, y: foot.y + Math.sin(turn) * far, z: foot.z + 3 };
-    });
-  const bowed = Array.from({ length: steps + 1 }, (_unused, index) =>
-    Math.pow(Math.sin((Math.PI * index) / steps), 0.6)
-  );
-  drawn.ribbons.push({
-    points: arc(Math.max(1, radius - thick * 0.45)),
-    widths: bowed.map((share) => thick * share),
-    color: tones.dust,
-    core: tones.sand,
-    alpha: 0.85 * alpha,
-    blend: 'color',
-    torn: 0.7,
-    soft: 0.3,
-    flowed,
-  });
-  drawn.ribbons.push({
-    points: arc(radius),
-    widths: bowed.map((share) => thick * 0.3 * share),
-    color: tones.sand,
-    core: '#fff6e4',
-    alpha,
-    blend: 'color',
-  });
-  drawn.ribbons.push({
-    points: arc(radius),
-    widths: bowed.map((share) => thick * 0.55 * share),
+      return { x: foot.x + Math.cos(turn) * radius, y: foot.y + Math.sin(turn) * radius, z: foot.z + 3 };
+    }),
+    widths: Array.from({ length: steps + 1 }, (_unused, index) => thick * 0.5 * Math.sin((Math.PI * index) / steps)),
     color: tones.hot,
-    alpha: 0.5 * alpha,
+    alpha: 0.45 * alpha,
     blend: 'light',
+    soft: 1,
   });
 }
 

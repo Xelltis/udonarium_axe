@@ -15,8 +15,17 @@ import { CHAT_OFFER_KINDS, CHAT_OFFER_REFUSALS } from '@axe/domain/chat/chat-off
 import { CHAT_SOUND_TYPES } from '@axe/domain/chat/chat-sound';
 import { AILMENT_LOOKS } from '@axe/domain/effect/ailment-looks';
 import { AMBIENCE_BRIGHTNESS } from '@axe/domain/effect/ambience/ambience-brightness';
+import {
+  GROUND_AMBIENCE_GROUPS,
+  GROUND_AMBIENCE_KINDS,
+  SKY_AMBIENCE_GROUPS,
+  SKY_AMBIENCE_KINDS,
+} from '@axe/domain/effect/ambience/ambience-kind';
 import { BEAM_LOOKS } from '@axe/domain/effect/beam-looks';
+import { PROJECTILE_STYLES } from '@axe/domain/effect/effect-kind';
 import { EFFECT_MOTE_OPTIONS } from '@axe/domain/effect/effect-motes';
+import { PROJECTILE_STYLE_GROUPS, THROWN_TIP_TURNS } from '@axe/domain/effect/effect-preset-form';
+import { THROWN_ENDS, THROWN_FLIGHTS } from '@axe/domain/effect/thrown-looks';
 import { OFFERED_SLOT_REFUSALS } from '@axe/domain/hotbar/hotbar-page-offer';
 import { HOTBAR_SLOT_KINDS } from '@axe/domain/hotbar/hotbar-slot-kind';
 import { CUT_IN_EASING_NAMES } from '@axe/domain/media/cubic-bezier';
@@ -43,6 +52,10 @@ import { DEVICE_KINDS } from '@axe/domain/rules5e/gear-names';
 import { ABILITIES, CONDITION_NAMES, DAMAGE_KINDS } from '@axe/domain/rules5e/rules-data';
 import { WARE_SHELVES } from '@axe/domain/rules5e/wares';
 import { BATTLEFIELD_THING_IDS } from '@axe/domain/tabletop/battlefield/battlefield-blocks';
+import {
+  BATTLEFIELD_CLIMATE_IDS,
+  BATTLEFIELD_GROUND_NAMES,
+} from '@axe/domain/tabletop/battlefield/battlefield-climate';
 import {
   BATTLEFIELD_GROUND_IDS,
   BATTLEFIELD_TOWN_STYLE_IDS,
@@ -136,13 +149,15 @@ const CHOICES: Record<string, readonly string[]> = {
   ),
   'feature.tabletop.dungeonGenerator.kind.': MAP_KINDS,
   'feature.tabletop.dungeonGenerator.trap.': TRAP_KINDS,
+  'feature.tabletop.dungeonGenerator.battlefield.climate.': BATTLEFIELD_CLIMATE_IDS,
   'feature.tabletop.dungeonGenerator.battlefield.composition.': [...BATTLEFIELD_COMPOSITION_IDS, 'own'],
   'feature.tabletop.dungeonGenerator.battlefield.part.': BATTLEFIELD_PARTS.map(({ part }) => part),
   'feature.tabletop.dungeonGenerator.battlefield.amount.': BATTLEFIELD_AMOUNT_WORDS,
   'feature.tabletop.dungeonGenerator.battlefield.townStyle.': BATTLEFIELD_TOWN_STYLE_IDS,
-  'feature.tabletop.dungeonGenerator.battlefield.ground.': BATTLEFIELD_GROUND_IDS.filter(
-    (ground) => !(ground in BATTLEFIELD_COUNTED_AS)
-  ),
+  'feature.tabletop.dungeonGenerator.battlefield.ground.': [
+    ...BATTLEFIELD_GROUND_IDS.filter((ground) => !(ground in BATTLEFIELD_COUNTED_AS)),
+    ...BATTLEFIELD_GROUND_NAMES,
+  ],
   'feature.tabletop.dungeonGenerator.battlefield.side.': BATTLEFIELD_SIDES,
   'feature.dungeonRun.zone.': ADVENTURE_ZONE_IDS,
   'feature.dungeonRun.grade.': ENCOUNTER_GRADES,
@@ -170,7 +185,15 @@ const CHOICES: Record<string, readonly string[]> = {
   'feature.roomSettings.hostilityBy_': HOSTILITY_BY,
   'feature.roomSettings.piecePassage_': PIECE_PASSAGE_MODES,
   'feature.roomSettings.moveRounding_': MOVE_ROUNDINGS,
+  'feature.effect.projectileStyle.': PROJECTILE_STYLES,
+  'feature.effect.projectileStyleGroup.': PROJECTILE_STYLE_GROUPS.map(({ group }) => group),
+  'feature.effect.thrownFlight_': THROWN_FLIGHTS,
+  'feature.effect.thrownEnd_': THROWN_ENDS,
+  'feature.effect.thrownTip_': THROWN_TIP_TURNS.map(String),
   'feature.ambience.brightness_': AMBIENCE_BRIGHTNESS,
+  'feature.ambience.kind.': [...SKY_AMBIENCE_KINDS, ...GROUND_AMBIENCE_KINDS],
+  'feature.ambience.group.': SKY_AMBIENCE_GROUPS,
+  'feature.ambience.groundGroup.': GROUND_AMBIENCE_GROUPS,
   'feature.tabletop.shownTo_': SHOWN_TO,
   'feature.character.moveMode_': MOVE_MODES,
   'feature.character.pictureEffect.family.': PICTURE_EFFECT_FAMILIES,

@@ -102,6 +102,7 @@ async function layPond(page: Page, position: { x: number; y: number }, ponds = 1
   const at = await clearOfMarks(page, position);
   const menu = await rightClickTable(page, at);
   await hoverMenu(page, menu, '環境エフェクトを置く');
+  await hoverMenu(page, menu, '水と液体');
   await chooseMenu(page, menu, '水');
   await expect(page.locator('table-ambience')).toHaveCount(ponds);
   await settle(page, 400);

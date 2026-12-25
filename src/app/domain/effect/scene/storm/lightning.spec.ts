@@ -84,8 +84,8 @@ describe('boltRibbons()', () => {
   const ribbons = boltRibbons(shape, CELL, RAMP, 1);
   const trunk = ribbons.filter((ribbon) => ribbon.points === shape.main);
 
-  it('lays a dark sheath under the light of the bolt, wider than it, so that it reads on a bright floor', () => {
-    const sheath = trunk[0];
+  it('lays a dark sheath under the light of the bolt, wider than it, with fewer bends, so that it reads on a bright floor', () => {
+    const [sheath] = ribbons;
     const light = trunk.find((ribbon) => ribbon.blend === 'light')!;
 
     expect(sheath.blend).toBe('color');
@@ -93,6 +93,7 @@ describe('boltRibbons()', () => {
     expect(widestOf(sheath.widths)).toBeGreaterThan(widestOf(light.widths) * 2);
     const channels = [1, 3, 5].map((at) => parseInt(sheath.color.slice(at, at + 2), 16));
     expect(Math.max(...channels)).toBeLessThan(110);
+    expect(sheath.points.length).toBeLessThan(light.points.length);
   });
 
   it('keeps white for its heart: the light is white in its middle and a hard white core lies over it', () => {
@@ -135,15 +136,15 @@ describe('boltAfterimage()', () => {
 });
 
 describe('lightningRibbons()', () => {
-  it('draws the small bolts of a breath and of a paralysis as it always did', () => {
-    const ribbons = lightningRibbons(SKY, HEAD, 3, 0, CELL, RAMP, 1, 0);
+  it('draws the small bolts of a breath as a jagged trunk, white at heart in a soft light, with forks that thin away', () => {
+    const [light, trunk, heart, ...forks] = lightningRibbons(SKY, HEAD, 3, 0, CELL, RAMP, 1, 0);
 
-    expect(ribbons.slice(0, 4).map((ribbon) => [ribbon.widths, ribbon.blend])).toEqual([
-      [CELL * 0.7, 'color'],
-      [CELL * 0.5, 'light'],
-      [CELL * 0.16, 'light'],
-      [CELL * 0.05, 'color'],
-    ]);
-    expect(ribbons).toHaveLength(7);
+    expect([light.blend, light.soft]).toEqual(['light', 1]);
+    expect([trunk.blend, trunk.core]).toEqual(['color', '#ffffff']);
+    expect(trunk.points).toHaveLength(17);
+    expect(widestOf(light.widths)).toBeGreaterThan(widestOf(trunk.widths) * 3);
+    expect(widestOf(heart.widths)).toBeLessThan(widestOf(trunk.widths));
+    expect(forks).toHaveLength(4);
+    for (const fork of forks) expect((fork.widths as number[]).at(-1)).toBe(0);
   });
 });

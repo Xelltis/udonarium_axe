@@ -1,4 +1,5 @@
 import type { DiceMaterial } from '@axe/domain/dice/dice-3d/dice-look';
+import type { AmbienceKind } from '@axe/domain/effect/ambience/ambience-kind';
 import type { EffectLight } from '@axe/domain/effect/effect-light';
 import type { EffectFrame, EffectGround } from '@axe/domain/effect/scene/effect-scene';
 import type { ModelAct } from '@axe/domain/tabletop/model-motions';
@@ -11,7 +12,7 @@ import type { SkyLight } from '@axe/domain/tabletop/world/sky-light';
 import type { TableWorldSpellWall } from '@axe/domain/tabletop/world/spell-walls';
 import type { EyeAxes } from '@axe/domain/tabletop/world/table-sprites';
 import type { TableWorld } from '@axe/domain/tabletop/world/table-world';
-import type { WeatherFall } from '@axe/domain/tabletop/world/weather-fall';
+import type { WeatherTint } from '@axe/domain/tabletop/world/weather/weather-air';
 import type { ThrowToDraw } from '@axe/infrastructure/dice-3d/dice-3d-engine';
 import type { Table3dQualityPlan } from '@axe/infrastructure/table-3d/table-3d-quality';
 
@@ -134,11 +135,34 @@ export interface Table3dFogAirSheet {
   readonly revision: number;
 }
 
-/** What the scene lets fall through the air, laid over a board of a size, up to a height over its floor, in table pixels. */
-export interface Table3dWeatherFall {
-  readonly fall: WeatherFall;
-  readonly board: { readonly width: number; readonly depth: number };
+/** The weather over the whole board: its kind and how it is laid, and how high and how finely it is drawn. */
+export interface Table3dWeather {
+  readonly kind: AmbienceKind;
+  /** How thick it is laid, how much it changes the ground, each from 0 to 1, and which way the wind blows, in degrees clockwise from the top of the table. */
+  readonly density: number;
+  readonly ground: number;
+  readonly wind: number;
+  readonly tint: WeatherTint;
+  /** How high over the board it reaches, in table pixels. */
   readonly ceilingPx: number;
+  /** Whether nothing of it may move, which leaves the ground as it is changed and the fog where it hangs. */
+  readonly still: boolean;
+}
+
+/** An area of the board with a look laid over it, in table pixels. */
+export interface Table3dArea {
+  readonly identifier: string;
+  readonly kind: AmbienceKind;
+  /** The colour chosen for it in place of its kind's own, or null. */
+  readonly colour: string | null;
+  /** How thick it is laid, from 0 to 1. */
+  readonly density: number;
+  readonly left: number;
+  readonly top: number;
+  readonly width: number;
+  readonly height: number;
+  /** A number of its own, which sets its things out its own way. */
+  readonly seed: number;
 }
 
 /** What the engine holds, counted. */
@@ -165,8 +189,10 @@ export interface Table3dStats {
   readonly waterParts: number;
   /** The sheets of fog hanging in the air. */
   readonly fogAirSheets: number;
-  /** The drops or flakes of the weather falling through the air now. */
+  /** The things of the weather in the air now, a sheet of fog counted as one. */
   readonly weatherDrops: number;
+  /** The kinds of look laid over parts of the board now, each colour of a kind counted apart. */
+  readonly areas: number;
   /** Whether a sky is drawn past the board. */
   readonly sky: boolean;
   /** The pictures stood round the board behind everything, under a sky. */
@@ -250,7 +276,9 @@ export interface Table3dEngine {
    * Lets rain, a storm or snow fall through the air round where the camera looks, lightning lighting
    * the scene in a storm, or stops it with null.
    */
-  setWeather(weather: Table3dWeatherFall | null): void;
+  setWeather(weather: Table3dWeather | null): void;
+  /** Lays looks over parts of the board, moving where things may move. */
+  setAreas(areas: readonly Table3dArea[], moving: boolean): void;
   /** Draws what the effects being played draw at a moment, among the pieces and the walls. */
   setEffects(frame: EffectFrame): void;
   /** Lays the marks effects leave on the floor over the ground as it rises and falls, or flat with null. */
@@ -324,6 +352,8 @@ export interface Table3dEngine {
    * what a frame drawn at once does not wait for, which a picture of the page has to.
    */
   whenDrawn(): Promise<void>;
+  /** How many of the frames handed to the graphics card it has not finished drawing yet. */
+  framesInHand(): number;
   /** What the engine holds, counted, for the end-to-end specs to read. */
   stats(): Table3dStats;
   /**

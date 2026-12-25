@@ -1,10 +1,12 @@
 import { seededRandom } from '@axe/core/util/seeded-random';
+import { thinned } from '@axe/core/util/thinned';
 import { mergeMaskToRects } from '@axe/domain/tabletop/dungeon/rect-merge';
 import {
   FIELD_PROP_IDS,
   FIELD_PROP_SHAPES,
   FieldAtmosphere,
   FieldPropId,
+  isOwnGround,
   TownPlan,
 } from '@axe/domain/tabletop/field/field-atmosphere';
 import { FieldLayout, FieldObject } from '@axe/domain/tabletop/field/field-layout';
@@ -15,12 +17,26 @@ import {
   type FieldModelId,
   type FieldSeason,
 } from '@axe/domain/tabletop/field/field-models';
+import { houseFloorsOf } from '@axe/domain/tabletop/field/house-floors';
 import { settlementBlocks } from '@axe/domain/tabletop/field/settlement-blocks';
+import { heightOverCell, type RoofThing } from '@axe/domain/tabletop/field/town-buildings';
 import { FieldBuilding } from '@axe/domain/tabletop/field/town-layout';
-import { roofUnitModelOf, TOWN_KITS } from '@axe/domain/tabletop/field/town-models';
+import { ROOF_THING_LOOKS, TOWN_KITS } from '@axe/domain/tabletop/field/town-models';
+import { roadMarkingsOf } from '@axe/domain/tabletop/field/town-roads';
 import { watersOver } from '@axe/domain/tabletop/field/water-areas';
 import { GridType } from '@axe/domain/tabletop/grid-type';
-import { MapAmbience, MapBlock, MapBlocks, MapLight, MapLightKind, MapPaint } from '@axe/domain/tabletop/map-blocks';
+import {
+  MAP_MAX_TERRAINS,
+  MapAmbience,
+  MapBlock,
+  MapBlocks,
+  type MapInlay,
+  MapLight,
+  MapLightKind,
+  MapPaint,
+  MapRect,
+  MapTint,
+} from '@axe/domain/tabletop/map-blocks';
 
 /**
  * How wide a clump of the same thing is allowed to grow before it is broken in two.
@@ -34,13 +50,6 @@ const OPEN_FIRES: readonly MapLightKind[] = ['campfire', 'stand', 'brazier'];
 
 /** What a town is built of, besides what grows in it: the buildings and what stands on their roofs. */
 export const TOWN_PIECE_IDS = ['building', 'roofUnit'] as const;
-
-/**
- * A tank or a plant room on a roof, which is most of what tells a roof from a car park seen
- * from above. Dressed in steel off the ground shelf, so a building material chosen for the
- * town leaves it alone.
- */
-const ROOF_PLANT = { side: 'metal_grate', top: 'metal_grate', height: 0.5, fill: 0.7 } as const;
 
 /**
  * A standing thing drawn as a bundled 3D model: one block as wide and as tall as the model is drawn
@@ -140,18 +149,19 @@ function watersOf(layout: FieldLayout, atmosphere: FieldAtmosphere, gridType: Gr
 }
 
 /**
- * The blocks one building is built of.
- *
- * On squares it is one block to the lot, or a podium the size of the lot with the tower set a
- * cell in from its edge on top of it. On a board whose cells will not gather into rectangles it
- * is a column to a cell, those round the edge of a podium standing only as tall as the podium.
+ * The blocks one building is built of: on squares a block to each of the boxes it is massed of, and on a
+ * board whose cells will not gather into rectangles a column to a cell, each as tall as the building
+ * stands over it.
  */
 function buildingBlocks(building: FieldBuilding, plan: TownPlan, span: number, models: boolean): MapBlock[] {
   const skin = plan.skins[building.skin] ?? plan.skins[0];
   // A building built of a block a cell, as on a board of hexes, is built of its blocks all the same.
-  const kit = models && span > 1 ? TOWN_KITS[skin.side] : undefined;
-  const standing = (): Omit<MapBlock, 'rect'> => ({
+  const gathers = span > 1;
+  const kit = models && gathers ? TOWN_KITS[skin.side] : undefined;
+  const standing = (rect: MapRect, height: number): MapBlock => ({
     kind: 'prop',
+    rect,
+    height,
     blocksSight: true,
     locked: false,
     rooms: [],
@@ -159,52 +169,45 @@ function buildingBlocks(building: FieldBuilding, plan: TownPlan, span: number, m
     thing: 'building',
     ...(kit ? { model: kit } : {}),
   });
-  const { x, y, w, h, podium } = building;
-  const blocks: MapBlock[] = [];
-
-  if (span > 1) {
-    const rotate = building.spin || undefined;
-    const inset = plan.inset ?? 0;
-    const footprint = inset > 0 ? { w: w - inset * 2, d: h - inset * 2 } : undefined;
-    blocks.push({ ...standing(), rect: { x, y, w, h }, height: podium || building.height, footprint, rotate });
-    if (podium > 0) {
-      blocks.push({
-        ...standing(),
-        rect: { x: x + 1, y: y + 1, w: w - 2, h: h - 2 },
-        height: building.height - podium,
-        altitude: podium,
-        rotate,
-      });
-    }
-  } else {
-    for (let dy = 0; dy < h; dy++) {
-      for (let dx = 0; dx < w; dx++) {
-        const edge = dx === 0 || dy === 0 || dx === w - 1 || dy === h - 1;
-        const height = podium > 0 && edge ? podium : building.height;
-        blocks.push({ ...standing(), rect: { x: x + dx, y: y + dy, w: 1, h: 1 }, height });
-      }
-    }
-  }
-
-  if (building.plant) {
-    blocks.push({
-      kind: 'prop',
-      rect: { x: building.plant.x, y: building.plant.y, w: 1, h: 1 },
-      blocksSight: false,
-      locked: false,
-      rooms: [],
-      skin: {
-        side: { kind: 'texture', id: plan.plantSkin?.side ?? ROOF_PLANT.side },
-        top: { kind: 'texture', id: plan.plantSkin?.top ?? ROOF_PLANT.top },
-      },
-      height: ROOF_PLANT.height,
-      footprint: { w: ROOF_PLANT.fill, d: ROOF_PLANT.fill },
-      altitude: building.height,
-      thing: 'roofUnit',
-      ...(models ? { model: roofUnitModelOf(plan) } : {}),
+  const { x, y, w, h, masses } = building;
+  const things = building.roof.filter((thing) => gathers || (thing.w === 1 && thing.h === 1));
+  const roof = things.map((thing) => roofThingBlock(thing, models));
+  if (!gathers) {
+    const columns = Array.from({ length: w * h }, (_unused, at) => {
+      const cell = { x: x + (at % w), y: y + Math.floor(at / w) };
+      return standing({ ...cell, w: 1, h: 1 }, heightOverCell(masses, cell));
     });
+    return [...columns, ...roof];
   }
-  return blocks;
+  const rotate = building.spin || undefined;
+  const inset = plan.inset ?? 0;
+  const boxes = masses.map(({ foot, top, ...rect }) => ({
+    ...standing({ x: rect.x, y: rect.y, w: rect.w, h: rect.h }, top - foot),
+    footprint: inset > 0 ? { w: rect.w - inset * 2, d: rect.h - inset * 2 } : undefined,
+    rotate,
+    ...(foot > 0 ? { altitude: foot } : {}),
+  }));
+  return [...boxes, ...roof];
+}
+
+/** What stands on a roof, as a block over the cells it covers: its model over the whole of them, or a box of its own stuff. */
+function roofThingBlock({ kind, foot, turn, x, y, w, h }: RoofThing, models: boolean): MapBlock {
+  const { models: drawn, height, asBlock = height, fill, skin } = ROOF_THING_LOOKS[kind];
+  const model = drawn[(x * 5 + y * 3) % drawn.length];
+  const share = models ? 1 : fill;
+  return {
+    kind: 'prop',
+    rect: { x, y, w, h },
+    blocksSight: false,
+    locked: false,
+    rooms: [],
+    skin: { side: { kind: 'texture', id: skin }, top: { kind: 'texture', id: skin } },
+    height: models ? height : asBlock,
+    footprint: { w: w * share, d: h * share },
+    altitude: foot,
+    thing: 'roofUnit',
+    ...(models ? { model, ...(turn ? { modelTurn: turn } : {}) } : {}),
+  };
 }
 
 /**
@@ -213,7 +216,8 @@ function buildingBlocks(building: FieldBuilding, plan: TownPlan, span: number, m
  * Each band of ground is painted as merged rectangles of its texture, cell-marked props become
  * merged blocks, pools become hazard paint with an ambience over each, and standing things become
  * layered props with any trunk and arms. Open fires go on open ground well apart, as many as the
- * mood asks for. `mergeSpan` caps how wide a merged rectangle grows.
+ * mood asks for. `mergeSpan` caps how wide a merged rectangle grows. Where a table could not hold all of it, the
+ * standing things are thinned out until it can.
  */
 export function fieldToBlocks(
   layout: FieldLayout,
@@ -251,16 +255,31 @@ export function fieldToBlocks(
   }
 
   paint.push(...poolPaint(layout));
-  for (const object of layout.objects) blocks.push(...standingThingBlocks(object, atmosphere, seed, models, season));
+  const standing = layout.objects.map((object) => standingThingBlocks(object, atmosphere, seed, models, season));
+  blocks.push(...withinRoom(standing, MAP_MAX_TERRAINS - blocks.length).flat());
 
   const lights = [...findFires(layout, atmosphere, seed), ...(settled?.lights ?? [])].map((light, room) => ({
     ...light,
     room,
   }));
 
+  const washes = washesOver(layout, atmosphere, season);
+  const floors = models && layout.settlement ? houseFloorsOf(layout.settlement, layout, gridType) : [];
+  const markings = atmosphere.town?.markings;
+  const inlays: MapInlay[] = [
+    ...floors.map(({ zone, patches }) => {
+      const { texture, floor = texture } = atmosphere.bands[zone];
+      return { patches, of: { material: { kind: 'texture' as const, id: floor } } };
+    }),
+    ...(markings && layout.streets
+      ? [{ patches: roadMarkingsOf(layout.streets, layout, gridType), of: { color: markings } }]
+      : []),
+  ];
   return {
     blocks,
     paint,
+    ...(washes.length > 0 ? { tints: washes } : {}),
+    ...(inlays.length > 0 ? { inlays } : {}),
     ambiences: [
       ...watersOf(layout, atmosphere, gridType),
       ...layout.pools.map((pool) => ({
@@ -269,6 +288,7 @@ export function fieldToBlocks(
         density: pool.density,
         name: pool.name,
       })),
+      ...layout.dressings,
       ...(settled?.ambiences ?? []),
     ],
     ...(settled && settled.slows.length > 0 ? { slows: settled.slows } : {}),
@@ -279,13 +299,56 @@ export function fieldToBlocks(
   };
 }
 
+/** As many of what stands as there is room for the blocks of, thinned out evenly where that is not all of them. */
+function withinRoom(standing: readonly (readonly MapBlock[])[], room: number): readonly (readonly MapBlock[])[] {
+  const total = standing.reduce((sum, parts) => sum + parts.length, 0);
+  if (total <= room) return standing;
+  let left = Math.floor((standing.length * Math.max(0, room)) / total);
+  while (left > 0 && thinned(standing, left).reduce((sum, parts) => sum + parts.length, 0) > room) left--;
+  return thinned(standing, left);
+}
+
+/** The snow lying over the pictures of the land in winter, and the withered leaf of autumn over what is green of it. */
+const SNOW_COLOR = '#eef3fa';
+const WINTER_SNOW = 0.86;
+const AUTUMN_LEAF = { color: '#c98f3f', opacity: 0.5 };
+/** How much grass a band wears to be green, out of what ground may be painted. */
+const GREEN = 5;
+
+/**
+ * What a season lays over the pictures of the land of a field, where it is painted over them at all: snow in
+ * winter, or all the year round where it is that cold, over the land and whatever water of it is frozen, and
+ * in autumn the colour of dry leaf over the bands that are green. A place people have built is snowed on band by
+ * band, thinly where it is trodden and nowhere under a roof.
+ */
+function washesOver(layout: FieldLayout, atmosphere: FieldAtmosphere, season: FieldSeason): MapTint[] {
+  const { bands, wear, built, snow } = atmosphere;
+  const { width, height, ground } = layout;
+  const over = (lies: (band: number) => boolean, wash: Omit<MapTint, 'rect'>): MapTint[] => {
+    const mask = ground.map((band) => (lies(band) ? 1 : 0));
+    return mergeMaskToRects(mask, width, height, Math.max(width, height)).map((rect) => ({ rect, ...wash }));
+  };
+  if (built && season === 'winter') {
+    const depths = [...new Set(built.snow)].filter((depth) => depth > 0);
+    return depths.flatMap((opacity) => over((band) => built.snow[band] === opacity, { color: SNOW_COLOR, opacity }));
+  }
+  if (built) {
+    return season === 'autumn' ? over((band) => (built.grounds[band]?.[0] ?? 0) >= GREEN, AUTUMN_LEAF) : [];
+  }
+  if (!wear) return [];
+  const opacity = snow ?? (season === 'winter' ? WINTER_SNOW : 0);
+  if (opacity > 0) return over((band) => (bands[band].water?.ice ?? 1) === 1, { color: SNOW_COLOR, opacity });
+  return season === 'autumn' ? over((band) => !bands[band].water && wear.bands[band][0] >= GREEN, AUTUMN_LEAF) : [];
+}
+
 /** Each band of ground, painted as merged rectangles of its floor texture. */
 function bandPaint(layout: FieldLayout, atmosphere: FieldAtmosphere, span: number): MapPaint[] {
   const paint: MapPaint[] = [];
   atmosphere.bands.forEach((band, index) => {
     const mask = maskOfBand(layout, index);
+    const own = isOwnGround(atmosphere, index) ? { isOwnGround: true } : {};
     for (const rect of mergeMaskToRects(mask, layout.width, layout.height, span)) {
-      paint.push({ kind: 'floor', rect, material: { kind: 'texture', id: band.floor ?? band.texture } });
+      paint.push({ kind: 'floor', rect, material: { kind: 'texture', id: band.floor ?? band.texture }, ...own });
     }
   });
   return paint;
@@ -358,7 +421,7 @@ function poolPaint(layout: FieldLayout): MapPaint[] {
  * lifted. A rock or a hill starts on the earth: carrying its own variation upward would leave it
  * floating a fraction of a cell above the ground it sits on.
  */
-function standingThingBlocks(
+export function standingThingBlocks(
   object: FieldObject,
   atmosphere: FieldAtmosphere,
   seed: number,

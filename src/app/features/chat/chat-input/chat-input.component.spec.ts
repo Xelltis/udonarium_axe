@@ -2,6 +2,8 @@ import { Component, input } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
 import { ChatLintService } from '@axe/application/chat/chat-lint.service';
+import { encodeI18nMessage } from '@axe/application/i18n/i18n-message';
+import { TRANSLATE_FN } from '@axe/application/i18n/translate.token';
 import { DisclosureService } from '@axe/application/permission/disclosure.service';
 import { ObjectChangeService } from '@axe/application/sync/object-change.service';
 import { TabletopDisplayService } from '@axe/application/tabletop/tabletop-display.service';
@@ -1196,6 +1198,24 @@ describe('ChatInputComponent', () => {
 
       expect(one.input.replyTarget()).toBe(message);
       expect(other.input.replyTarget()).toBeNull();
+      message.destroy();
+    });
+
+    it('heads a reply and a quotation with a notice, kept as a key, in the words of the reader', () => {
+      const words = TestBed.inject(TRANSLATE_FN)('feature.vote.rollCallStart');
+      const message = new ChatMessage();
+      message.initialize();
+      message.name = 'アリス';
+      message.text = encodeI18nMessage('feature.vote.rollCallStart');
+      const panel = inPanel();
+
+      panel.asked.requestReply(message.identifier);
+      TestBed.tick();
+      expect([panel.input.replyToName(), panel.input.replyToText()]).toEqual(['アリス', words]);
+
+      panel.asked.requestQuote(message.identifier);
+      TestBed.tick();
+      expect([panel.input.quoteToName(), panel.input.quoteToText()]).toEqual(['アリス', words]);
       message.destroy();
     });
 

@@ -54,6 +54,7 @@ export class ModelActsService {
           key,
           cast,
           kind: preset.effectKind,
+          castRole: looks.castRoleOf(preset),
           startedAt,
           blows,
         })),

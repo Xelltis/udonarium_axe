@@ -1,7 +1,22 @@
 import type { FurnishingId } from '@axe/domain/tabletop/dungeon/dungeon-layout';
 
 /** The bundled 3D models the walls, the arches and the doors of a place are drawn out of. */
-export const DUNGEON_KIT_IDS = ['wall_cathedral', 'wall_ossuary', 'wall_lavaMine', 'wall_abyssKeep'] as const;
+export const DUNGEON_KIT_IDS = [
+  'wall_cathedral',
+  'wall_ossuary',
+  'wall_lavaMine',
+  'wall_abyssKeep',
+  'wall_stoneDungeon',
+  'wall_crypt',
+  'wall_ruins',
+  'wall_cavern',
+  'wall_iceCave',
+  'wall_sandTomb',
+  'wall_illegalBar',
+  'wall_abandonedBuilding',
+  'wall_containerWarehouse',
+  'wall_sewer',
+] as const;
 
 export type DungeonKitId = (typeof DUNGEON_KIT_IDS)[number];
 
@@ -14,19 +29,24 @@ export function dungeonKitPictureUrl(kit: DungeonKitId): string {
 
 /** The furniture that has stood long in the dark: each of these is bundled a second time, dirty and dark. */
 export const AGED_FURNISHINGS = [
+  'alchemyTable',
   'altar',
   'anvil',
   'barrel',
   'bookPile',
   'bookshelf',
+  'bunkBed',
   'candelabra',
   'cauldron',
+  'chairWood',
   'crate',
   'forge',
   'gargoyle',
   'lectern',
   'pew',
+  'potionShelf',
   'storageJars',
+  'tableWood',
   'treasureChest',
   'wardrobe',
   'weaponRack',

@@ -1,6 +1,9 @@
+import { isWallTextureId } from '@axe/domain/media/texture-catalog';
 import { FIELD_ATMOSPHERES, TownPlan } from '@axe/domain/tabletop/field/field-atmosphere';
 import { planField } from '@axe/domain/tabletop/field/field-generator';
+import { heightOverCell } from '@axe/domain/tabletop/field/town-buildings';
 import { FieldBuilding, layTown, TownGround } from '@axe/domain/tabletop/field/town-layout';
+import { ROOF_THING_LOOKS } from '@axe/domain/tabletop/field/town-models';
 import { GridType } from '@axe/domain/tabletop/game-table';
 
 const SEEDS = [1, 7, 42, 1234, 99999];
@@ -139,30 +142,54 @@ describe('layTown()', () => {
     }
   });
 
-  it('sets a tall tower back from the edge of its lot on a podium, and a row house not at all', () => {
-    const buildings = SEEDS.flatMap((seed) => layTown(CITY, WIDTH, HEIGHT, seed, 100).buildings);
-    const podiums = buildings.filter((building) => building.podium > 0);
-
-    expect(podiums.length).toBeGreaterThan(0);
-    for (const building of podiums) {
-      expect(building.height).toBeGreaterThan(CITY.setbackAbove!);
-      expect(Math.min(building.w, building.h)).toBeGreaterThanOrEqual(4);
-      expect(building.podium).toBeLessThan(building.height);
+  it('masses a building of boxes that cover its lot, no two over one another, the highest as tall as it stands', () => {
+    for (const plan of TOWNS) {
+      for (const seed of SEEDS) {
+        for (const { x, y, w, h, height, masses } of layTown(plan, WIDTH, HEIGHT, seed, 100).buildings) {
+          expect(Math.max(...masses.map(({ top }) => top))).toBe(height);
+          for (let at = 0; at < w * h; at++) {
+            const over = masses.filter(
+              (mass) =>
+                x + (at % w) >= mass.x &&
+                x + (at % w) < mass.x + mass.w &&
+                y + Math.floor(at / w) >= mass.y &&
+                y + Math.floor(at / w) < mass.y + mass.h
+            );
+            expect(over[0].foot).toBe(0);
+            for (let next = 1; next < over.length; next++) expect(over[next].foot).toBe(over[next - 1].top);
+          }
+        }
+      }
     }
-    for (const building of layTown(ROWS, WIDTH, HEIGHT, 42, 100).buildings) expect(building.podium).toBe(0);
   });
 
-  it('puts what stands on a roof on that roof, and on the tower rather than the podium', () => {
+  it('shapes the tall buildings of a city, and leaves the houses of a row plain', () => {
     const buildings = SEEDS.flatMap((seed) => layTown(CITY, WIDTH, HEIGHT, seed, 100).buildings);
-    const planted = buildings.filter((building) => building.plant);
+    const shaped = buildings.filter(({ masses }) => masses.length > 1);
 
-    expect(planted.length).toBeGreaterThan(0);
-    for (const building of planted) {
-      const inset = building.podium > 0 ? 1 : 0;
-      expect(building.plant!.x).toBeGreaterThanOrEqual(building.x + inset);
-      expect(building.plant!.x).toBeLessThan(building.x + building.w - inset);
-      expect(building.plant!.y).toBeGreaterThanOrEqual(building.y + inset);
-      expect(building.plant!.y).toBeLessThan(building.y + building.h - inset);
+    expect(shaped.length).toBeGreaterThan(buildings.length * 0.4);
+    expect(new Set(shaped.map(({ masses }) => masses.length))).toEqual(new Set([2, 3]));
+    for (const { masses } of layTown(ROWS, WIDTH, HEIGHT, 42, 100).buildings) expect(masses.length).toBe(1);
+  });
+
+  it('dresses a building only in a facade that is built as high as it stands', () => {
+    for (const plan of [CITY, FUTURE]) {
+      for (const seed of SEEDS) {
+        for (const { height, skin } of layTown(plan, WIDTH, HEIGHT, seed, 100).buildings) {
+          const { least = 0, most = Infinity } = plan.skins[skin];
+          expect(height).toBeGreaterThanOrEqual(least);
+          expect(height).toBeLessThanOrEqual(most);
+        }
+      }
+    }
+  });
+
+  it('dresses no two buildings put up one after another alike, where their town has another facade for them', () => {
+    for (const seed of SEEDS) {
+      const { buildings } = layTown(CITY, WIDTH, HEIGHT, seed, 100);
+      for (let next = 1; next < buildings.length; next++) {
+        expect(buildings[next].skin).not.toBe(buildings[next - 1].skin);
+      }
     }
   });
 
@@ -241,54 +268,56 @@ describe('layTown()', () => {
 });
 
 describe('a town on the table', () => {
-  it('builds a building as one block on squares, and a podium with its tower on top', () => {
+  it('builds a building as a block to each of the boxes it is massed of on squares', () => {
     const plan = planField({ atmosphere: 'city', size: 40, density: 100, seed: 42 });
     const blocks = plan.blocks.blocks.filter((block) => block.thing === 'building');
-    const stepped = plan.layout.buildings.filter((building) => building.podium > 0);
+    const { buildings } = plan.layout;
 
-    expect(blocks.length).toBe(plan.layout.buildings.length + stepped.length);
-    for (const building of stepped) {
-      const tower = blocks.find(
-        (block) => block.rect.x === building.x + 1 && block.rect.y === building.y + 1 && block.altitude
-      )!;
-      expect(tower.altitude).toBe(building.podium);
-      expect(tower.height).toBeCloseTo(building.height - building.podium);
-      expect(tower.rect.w).toBe(building.w - 2);
-    }
-    for (const building of plan.layout.buildings) {
-      const block = blocks.find((each) => each.rect.x === building.x && each.rect.y === building.y)!;
-      expect(block.blocksSight).toBe(true);
-      expect(block.skin?.side).toEqual({ kind: 'texture', id: CITY.skins[building.skin].side });
-      expect(block.skin?.top).toEqual({ kind: 'texture', id: CITY.skins[building.skin].top });
+    expect(blocks.length).toBe(buildings.reduce((sum, { masses }) => sum + masses.length, 0));
+    for (const { masses, skin } of buildings) {
+      for (const { foot, top, ...rect } of masses) {
+        const block = blocks.find(
+          (each) => (each.altitude ?? 0) === foot && each.rect.x === rect.x && each.rect.y === rect.y
+        )!;
+        expect(block.rect).toEqual(rect);
+        expect(block.height).toBeCloseTo(top - foot);
+        expect(block.blocksSight).toBe(true);
+        expect(block.skin?.side).toEqual({ kind: 'texture', id: CITY.skins[skin].side });
+        expect(block.skin?.top).toEqual({ kind: 'texture', id: CITY.skins[skin].top });
+      }
     }
   });
 
-  it('builds a column to a cell on hexes, the edge of a podium standing only as tall as the podium', () => {
+  it('builds a column to a cell on hexes, each as tall as the building stands over it, and only small things on them', () => {
     const plan = planField({ atmosphere: 'city', size: 60, density: 100, seed: 42, gridType: GridType.HEX_VERTICAL });
     const blocks = plan.blocks.blocks.filter((block) => block.thing === 'building');
     const cells = plan.layout.buildings.reduce((sum, building) => sum + building.w * building.h, 0);
 
     expect(blocks.length).toBe(cells);
     expect(blocks.every((block) => block.rect.w === 1 && block.rect.h === 1 && !block.altitude)).toBe(true);
-    const stepped = plan.layout.buildings.find((building) => building.podium > 0);
-    if (stepped) {
-      const heightAt = (x: number, y: number) =>
-        blocks.find((block) => block.rect.x === x && block.rect.y === y)!.height;
-      expect(heightAt(stepped.x, stepped.y)).toBe(stepped.podium);
-      expect(heightAt(stepped.x + 1, stepped.y + 1)).toBe(stepped.height);
+    for (const { x, y, w, h, masses } of plan.layout.buildings) {
+      for (let at = 0; at < w * h; at++) {
+        const cell = { x: x + (at % w), y: y + Math.floor(at / w) };
+        const block = blocks.find(({ rect }) => rect.x === cell.x && rect.y === cell.y)!;
+        expect(block.height).toBe(heightOverCell(masses, cell));
+      }
     }
+    const units = plan.blocks.blocks.filter((block) => block.thing === 'roofUnit');
+    expect(units.length).toBeGreaterThan(0);
+    expect(units.every(({ rect }) => rect.w === 1 && rect.h === 1)).toBe(true);
   });
 
-  it('stands a roof unit on top of its roof, in steel the building material leaves alone', () => {
+  it('stands what is on a roof on that roof, in stuff the building material leaves alone', () => {
     const plan = planField({ atmosphere: 'city', size: 40, density: 100, seed: 42 });
     const units = plan.blocks.blocks.filter((block) => block.thing === 'roofUnit');
-    const planted = plan.layout.buildings.filter((building) => building.plant);
+    const things = plan.layout.buildings.flatMap(({ roof }) => roof);
 
-    expect(units.length).toBe(planted.length);
-    for (const building of planted) {
-      const unit = units.find((each) => each.rect.x === building.plant!.x && each.rect.y === building.plant!.y)!;
-      expect(unit.altitude).toBe(building.height);
-      expect(unit.skin?.side.kind === 'texture' && unit.skin.side.id).toBe('metal_grate');
+    expect(units.length).toBe(things.length);
+    for (const { x, y, w, h, foot, kind } of things) {
+      const unit = units.find(({ rect, altitude }) => rect.x === x && rect.y === y && altitude === foot)!;
+      expect(unit.rect).toEqual({ x, y, w, h });
+      expect(unit.skin?.side).toEqual({ kind: 'texture', id: ROOF_THING_LOOKS[kind].skin });
+      expect(isWallTextureId(ROOF_THING_LOOKS[kind].skin)).toBe(false);
     }
   });
 
@@ -303,12 +332,14 @@ describe('a town on the table', () => {
     expect(block.footprint).toEqual({ w: shack.w - DUMP.inset! * 2, d: shack.h - DUMP.inset! * 2 });
   });
 
-  it('keeps the water of an old walk-up in a wooden tank on its roof', () => {
+  it('keeps the water of an old walk-up in a wooden tank on its roof, and marks its streets as a city does', () => {
     const plan = planField({ atmosphere: 'slum', size: 40, density: 100, seed: 42 });
-    const units = plan.blocks.blocks.filter((block) => block.thing === 'roofUnit');
+    const kinds = plan.layout.buildings.flatMap(({ roof }) => roof.map(({ kind }) => kind));
 
-    expect(units.length).toBeGreaterThan(0);
-    for (const unit of units) expect(unit.skin?.side).toEqual({ kind: 'texture', id: 'wood_plank' });
+    expect(kinds).toContain('tub');
+    expect(kinds).not.toContain('tank');
+    expect(plan.blocks.inlays?.map(({ of }) => of)).toEqual([{ color: ROWS.markings }]);
+    expect(planField({ atmosphere: 'dump', size: 40, density: 50, seed: 42 }).blocks.inlays).toBeUndefined();
   });
 
   it('lights its pavements by the lamps of the place, in the colours it asks for', () => {

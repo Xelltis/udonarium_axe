@@ -10,7 +10,7 @@ import {
   buildLockToggleAction,
 } from '@axe/application/ui/tabletop-context-menu-actions';
 import { AMBIENCE_BRIGHTNESS } from '@axe/domain/effect/ambience/ambience-brightness';
-import { GROUND_AMBIENCE_KINDS } from '@axe/domain/effect/ambience/ambience-kind';
+import { GROUND_AMBIENCE_GROUPS, GROUND_AMBIENCE_KINDS_BY_GROUP } from '@axe/domain/effect/ambience/ambience-kind';
 import { PresetSound, SoundEffect } from '@axe/domain/media/sound-effect';
 import { SHOWN_TO } from '@axe/domain/tabletop/shown-to';
 import { TableAmbience } from '@axe/domain/tabletop/table-ambience';
@@ -53,13 +53,20 @@ export function buildTableAmbienceContextMenuModel(
   const kindAction: ContextMenuAction = {
     name: t('feature.ambience.contextMenu.kind'),
     action: undefined,
-    subActions: GROUND_AMBIENCE_KINDS.map((kind) => ({
-      name: (ambience.kind === kind ? '✔ ' : '') + t(`feature.ambience.kind.${kind}`),
-      action: () => {
-        ambience.ambienceKind = kind;
-        SoundEffect.play(PresetSound.sweep);
-      },
-    })),
+    subActions: GROUND_AMBIENCE_GROUPS.map((group) => {
+      const kinds = GROUND_AMBIENCE_KINDS_BY_GROUP[group];
+      return {
+        name: (kinds.includes(ambience.kind) ? '✔ ' : '') + t(`feature.ambience.groundGroup.${group}`),
+        action: undefined,
+        subActions: kinds.map((kind) => ({
+          name: (ambience.kind === kind ? '✔ ' : '') + t(`feature.ambience.kind.${kind}`),
+          action: () => {
+            ambience.ambienceKind = kind;
+            SoundEffect.play(PresetSound.sweep);
+          },
+        })),
+      };
+    }),
   };
 
   const densityAction: ContextMenuAction = {

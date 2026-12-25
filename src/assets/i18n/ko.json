@@ -166,6 +166,15 @@
       "mine_planks": "갱도의 널빤지",
       "lava_crust": "굳어 가는 용암",
       "black_slabs": "피에 젖은 검은 돌바닥",
+      "cave_floor": "동굴 바닥",
+      "blue_ice": "푸른 얼음 바닥",
+      "tomb_slabs": "모래 쌓인 돌바닥",
+      "mossy_flags": "이끼 낀 돌길",
+      "crypt_slabs": "묘소의 돌바닥",
+      "cracked_concrete": "금 간 콘크리트 바닥",
+      "sewer_bricks": "하수도의 젖은 벽돌",
+      "oak_parquet": "나무 쪽모이 바닥",
+      "dock_concrete": "창고 콘크리트",
       "wall_facade_concrete": "콘크리트 빌딩 외벽",
       "wall_sf_glass": "빛줄기 흑유리",
       "wall_sf_panel": "빛나는 이음새 흰 패널",
@@ -178,6 +187,13 @@
       "door_shutter": "셔터",
       "wall_sewer_brick": "하수도 벽돌 벽",
       "wall_bar_brick": "술집 벽돌 벽",
+      "wall_tower_glass": "유리 빌딩",
+      "wall_tower_banded": "흰 띠의 유리 빌딩",
+      "wall_tower_concrete": "콘크리트 빌딩",
+      "wall_tower_stone": "석조 빌딩",
+      "wall_tower_tile": "타일 상가 빌딩",
+      "wall_tower_flats": "발코니가 있는 공동주택",
+      "wall_sf_neon": "네온 간판의 상가 빌딩",
       "ladder_up": "올라가는 사다리"
     },
     "reorder": {
@@ -983,7 +999,16 @@
         "jingleThenResume": "끝나면 \"{{name}}\"을(를) 멈춘 곳부터 이어서 재생합니다",
         "jingleThenResumeUnnamed": "끝나면 이전 곡을 멈춘 곳부터 이어서 재생합니다",
         "jingleThenStay": "끝나면 멈춥니다",
-        "jingleSkip": "징글 건너뛰기"
+        "jingleSkip": "징글 건너뛰기",
+        "tick": "\"{{name}}\" 체크",
+        "tagTicked": "선택한 음원의 분류 바꾸기",
+        "tagTickedDone": "{{count}}개를 \"{{tag}}\"(으)로 분류했습니다",
+        "tagTickedKept": "재생 목록에 들어 있는 {{count}}개는 분류를 바꿀 수 없어 그대로 두었습니다",
+        "addTicked": "선택한 BGM을 재생 목록 \"{{name}}\"에 추가",
+        "addTickedDone": "{{count}}개를 재생 목록 \"{{name}}\"에 추가했습니다",
+        "addTickedAlready": "선택한 BGM은 이미 재생 목록 \"{{name}}\"에 들어 있습니다",
+        "addTickedOthers": "BGM이 아닌 {{count}}개는 재생 목록에 넣을 수 없어 제외했습니다",
+        "removeTicked": "선택한 음원을 방에서 삭제"
       },
       "miniJukebox": {
         "stopped": "— 정지 중 —",
@@ -2091,6 +2116,34 @@
         "single": "단일",
         "multi": "다중"
       },
+      "thrownPictureLabel": "던질 이미지",
+      "thrownPictureChoose": "던질 이미지 고르기",
+      "thrownPictureHint": "배경이 투명한 이미지는 그 모양 그대로 날아갑니다. 고르지 않으면 카드가 날아갑니다.",
+      "thrownTipLabel": "이미지의 앞쪽",
+      "thrownTip_0": "↑ 위",
+      "thrownTip_45": "↗ 오른쪽 위",
+      "thrownTip_90": "→ 오른쪽",
+      "thrownTip_135": "↘ 오른쪽 아래",
+      "thrownTip_180": "↓ 아래",
+      "thrownTip_225": "↙ 왼쪽 아래",
+      "thrownTip_270": "← 왼쪽",
+      "thrownTip_315": "↖ 왼쪽 위",
+      "thrownFlightLabel": "나는 방식",
+      "thrownEndLabel": "맞은 뒤",
+      "thrownAsItIs": "무기에 맞춤",
+      "thrownFlight_point": "끝을 앞으로 향해 난다",
+      "thrownFlight_tumble": "세로로 돌며 난다",
+      "thrownFlight_flat": "수평으로 돌며 난다",
+      "thrownEnd_sticks": "꽂혀서 남는다",
+      "thrownEnd_falls": "튕겨서 떨어진다",
+      "thrownEnd_returns": "돌아서 손으로 돌아온다",
+      "thrownEnd_recalled": "손으로 불려 돌아온다",
+      "thrownEnd_breaks": "산산이 부서진다",
+      "projectileStyleGroup": {
+        "magic": "마법과 하늘",
+        "shot": "쏘는 것",
+        "thrown": "던지는 무기"
+      },
       "projectileStyle": {
         "bolt": "마법탄",
         "arrow": "화살",
@@ -2100,7 +2153,30 @@
         "tracer": "예광탄",
         "missile": "미사일",
         "cruise": "유도탄",
-        "meteor": "운석"
+        "meteor": "운석",
+        "knife": "투척 나이프",
+        "kunai": "쿠나이",
+        "shuriken": "수리검",
+        "card": "카드",
+        "axe": "도끼",
+        "sword": "검",
+        "javelin": "투창",
+        "trident": "삼지창",
+        "scythe": "대낫",
+        "hammer": "망치",
+        "stone": "돌",
+        "flail": "사슬 철구",
+        "boomerang": "부메랑",
+        "chakram": "차크람",
+        "shield": "방패",
+        "sickle": "사슬낫",
+        "flask": "병",
+        "bomb": "폭탄",
+        "grenade": "수류탄",
+        "net": "투망",
+        "spear": "돌아오는 창",
+        "mallet": "돌아오는 망치",
+        "picture": "방의 이미지"
       },
       "slashStyle": {
         "single": "한 칼",
@@ -2818,7 +2894,10 @@
         "lockTag": "자기 전용으로 하기",
         "unlockTag": "자기 전용 해제",
         "lockTagHint": "이 태그의 이미지를 자신과 GM에게만 보이게 합니다. 다른 사람의 이미지 목록이나 선택 화면에는 나오지 않게 됩니다. 탁자에 놓은 이미지는 지금처럼 모두에게 보입니다",
-        "tagKeptByOther": "그 태그는 다른 사람이 자기 전용으로 하고 있습니다. 다른 이름을 붙여 주세요"
+        "tagKeptByOther": "그 태그는 다른 사람이 자기 전용으로 하고 있습니다. 다른 이름을 붙여 주세요",
+        "tagChanged": "{{count}}장의 태그를 \"{{tag}}\"(으)로 변경했습니다",
+        "makeSecretShort": "숨김",
+        "clearSecretShort": "해제"
       },
       "tooLarge": {
         "one": "「{{name}}」은(는) 너무 커서 불러오지 못했습니다({{limits}})",
@@ -2849,7 +2928,8 @@
         "modelRefused": "방에서 삭제된 3D 모델입니다. 다시 추가할 수 있는 것은 GM뿐입니다",
         "notRemovable": "동봉된 파일, URL로 가리키는 파일, 시스템 예약 이미지는 삭제할 수 없습니다",
         "notYours": "다른 사람이 올린 것은 삭제할 수 없습니다. 삭제할 수 있는 것은 올린 사람과 GM뿐입니다",
-        "othersKept": "다른 사람이 올린 {{count}}개는 삭제하지 않고 남깁니다."
+        "othersKept": "다른 사람이 올린 {{count}}개는 삭제하지 않고 남깁니다.",
+        "fixedKept": "동봉된 파일 등 삭제할 수 없는 {{count}}개는 그대로 남습니다."
       }
     },
     "character": {
@@ -3854,6 +3934,81 @@
           "chamber": "작은 방"
         },
         "roleIn": {
+          "stoneDungeon": {
+            "entrance": "내려오는 방",
+            "hall": "샘의 대청",
+            "treasure": "보물고",
+            "boss": "미궁 주인의 방",
+            "deadEnd": "막다른 방",
+            "chamber": "작은 방",
+            "guard": "초병 대기실",
+            "store": "저장고",
+            "armory": "무기고",
+            "shrine": "기도실",
+            "cells": "감옥",
+            "remains": "해골의 방"
+          },
+          "crypt": {
+            "entrance": "내려오는 방",
+            "hall": "묘소의 대청",
+            "treasure": "부장품의 방",
+            "boss": "주인의 묘실",
+            "deadEnd": "안쪽 묘실",
+            "chamber": "묘실",
+            "burial": "관의 방",
+            "chapel": "예배당",
+            "offerings": "공물의 방",
+            "tomb": "묘소"
+          },
+          "ruins": {
+            "entrance": "무너진 현관",
+            "hall": "분수 안뜰",
+            "treasure": "보물고 터",
+            "boss": "안쪽 제단",
+            "deadEnd": "파묻힌 방",
+            "chamber": "방의 터",
+            "library": "서고 터",
+            "store": "저장고 터",
+            "shrine": "사당 터",
+            "garden": "황폐한 정원",
+            "remains": "해골의 방"
+          },
+          "cavern": {
+            "entrance": "야영 터",
+            "hall": "대공동",
+            "treasure": "수정 동굴",
+            "boss": "동굴 주인의 보금자리",
+            "deadEnd": "막다른 동굴",
+            "chamber": "바위 방"
+          },
+          "lavaCavern": {
+            "entrance": "화구의 틈",
+            "hall": "용암 대공동",
+            "treasure": "광석 동굴",
+            "boss": "불의 주인의 보금자리",
+            "deadEnd": "연기 동굴",
+            "chamber": "그을린 바위 방"
+          },
+          "iceCave": {
+            "entrance": "빙하의 틈",
+            "hall": "얼음 대공동",
+            "treasure": "빙정 동굴",
+            "boss": "얼음 주인의 보금자리",
+            "deadEnd": "얼어붙은 막다른 곳",
+            "chamber": "얼음 방"
+          },
+          "sandTomb": {
+            "entrance": "봉인된 입구",
+            "hall": "열주의 방",
+            "treasure": "왕의 보물고",
+            "boss": "왕의 현실",
+            "deadEnd": "모래에 묻힌 방",
+            "chamber": "부실",
+            "burial": "종자의 묘실",
+            "offerings": "부장품의 방",
+            "embalming": "방부 처리실",
+            "tomb": "왕족의 묘실"
+          },
           "illegalBar": {
             "entrance": "위장 가게",
             "hall": "술집",
@@ -3889,7 +4044,7 @@
             "chamber": "작업실"
           },
           "wizardTower": {
-            "entrance": "나선 계단실",
+            "entrance": "계단실",
             "hall": "소환의 방",
             "treasure": "비보고",
             "boss": "마법사의 서재",
@@ -3979,6 +4134,7 @@
           "church": "교회",
           "bridge": "다리",
           "jetty": "잔교",
+          "lava": "용암",
           "roofUnit": "옥상 설비",
           "counter": "카운터",
           "stool": "스툴",
@@ -4106,7 +4262,8 @@
           "tortureRack": "고문대",
           "hangingChains": "매달린 사슬",
           "bloodSigil": "피의 마법진",
-          "throneSigil": "옥좌의 마법진"
+          "throneSigil": "옥좌의 마법진",
+          "summoningCircle": "소환의 마법진"
         },
         "summary": {
           "title": "던전 개요",
@@ -4211,13 +4368,21 @@
         },
         "battlefield": {
           "props": {
+            "climate": "지역",
             "composition": "구성",
             "amounts": "지형의 양",
             "townStyle": "마을 양식",
             "models": "나무·바위·집·다리를 3D 모델로 놓기 (3D 테이블에서 보입니다)",
             "zones": "출격 위치를 칠하기",
-            "costs": "움직이기 어려운 지형에 이동 비용 놓기",
+            "costs": "움직이기 어려운 지형에 이동 비용 놓기(용암은 피해도)",
             "relief": "산의 높이(칸)"
+          },
+          "climate": {
+            "green": "초록",
+            "snow": "설국",
+            "desert": "사막",
+            "marsh": "습지",
+            "volcano": "화산"
           },
           "composition": {
             "town": "마을만",
@@ -4226,6 +4391,30 @@
             "fort": "산간 요새",
             "port": "항구 마을",
             "lake": "숲과 호수",
+            "plain": "넓은 평원",
+            "forest": "깊은 숲",
+            "valley": "산과 계곡",
+            "twinTowns": "강을 낀 두 마을",
+            "lakeTown": "호숫가 마을",
+            "townAndFort": "마을과 요새",
+            "riverFort": "강가의 요새",
+            "coastFort": "바닷가 요새",
+            "snowPlain": "설원",
+            "snowTown": "눈 덮인 마을",
+            "snowFort": "설산의 요새",
+            "frozenLake": "얼어붙은 호수",
+            "desert": "사막",
+            "oasis": "오아시스 마을",
+            "canyon": "황야의 협곡",
+            "desertFort": "사막의 요새",
+            "marsh": "습지대",
+            "marshVillage": "늪지 마을",
+            "marshWood": "늪의 숲",
+            "marshFort": "늪지 요새",
+            "volcano": "용암이 흐르는 산",
+            "volcanoTown": "화산 기슭의 마을",
+            "lavaFort": "용암의 요새",
+            "burntWood": "불탄 숲",
             "own": "직접 정하기"
           },
           "part": {
@@ -4273,7 +4462,20 @@
             "lake": "호수",
             "sea": "바다",
             "house": "건물",
-            "rampart": "요새 벽과 탑"
+            "rampart": "요새 벽과 탑",
+            "snowPlain": "설원",
+            "frozenShallows": "얼어붙은 얕은 물",
+            "frozenRiver": "얼어붙은 강",
+            "frozenLake": "얼어붙은 호수",
+            "desertPlain": "사막",
+            "scrub": "드문 나무숲",
+            "marshPlain": "젖은 풀밭",
+            "bog": "늪",
+            "ashPlain": "재가 쌓인 땅",
+            "burntForest": "불탄 숲",
+            "lavaCrust": "굳은 용암",
+            "lavaRiver": "용암의 강",
+            "lavaLake": "용암 호수"
           },
           "houses": "건물",
           "bridges": "다리",
@@ -5360,7 +5562,8 @@
         "gray": "회색",
         "white": "흰색",
         "black": "검정",
-        "bubble": "말풍선 색"
+        "bubble": "말풍선 색",
+        "bubbleInk": "말풍선 안의 글자 색"
       },
       "tab": {
         "unnamedCharacter": "이름 없는 캐릭터",
@@ -5927,7 +6130,7 @@
           "denied": "「{{name}}」은(는) 이 방에서 막힌 스탬프라 이름이 글자로 전송됩니다"
         },
         "bubble": {
-          "unknownColor": "「{{color}}」은(는) 말풍선 색으로 읽을 수 없어 글자 그대로 보내집니다. 빨강・파랑 같은 색 이름이나 #rrggbb로 쓸 수 있습니다",
+          "unknownColor": "「{{color}}」은(는) 색으로 읽을 수 없어 말풍선 색 기법이 글자 그대로 보내집니다. 빨강・파랑 같은 색 이름이나 #rrggbb로 쓸 수 있습니다",
           "nothingSaid": "말풍선 색만으로는 보낼 수 없어 글자 그대로 보내집니다. 할 말을 덧붙이세요"
         }
       },
@@ -5998,7 +6201,9 @@
         "applyRuby": "달기",
         "removeRuby": "루비 빼기",
         "clearBubble": "말풍선 색 빼기",
-        "bubbleOf": "말풍선을 {{color}}(으)로"
+        "bubbleOf": "말풍선을 {{color}}(으)로",
+        "clearBubbleInk": "글자를 발언 색으로 되돌리기",
+        "bubbleInkOf": "말풍선 안의 글자를 {{color}}(으)로"
       }
     },
     "visualNovel": {
@@ -6384,6 +6589,10 @@
         "hazardKind_ice": "얼음(밟으면 넘어짐)",
         "hazardKind_briar": "가시덤불(밟으면 다침)",
         "hazardKind_vent": "분출구(머물면 탐)",
+        "hazardKind_fire": "불(머물면 탐)",
+        "hazardKind_web": "거미줄(발이 묶임)",
+        "hazardKind_spikes": "가시 바닥(밟으면 다침)",
+        "hazardKind_electric": "전기 바닥(밟으면 감전됨)",
         "hazardKind_water": "물(수면 높이까지 잠김)",
         "triggerWarpTable": "보낼 테이블",
         "triggerWarpHere": "(이 테이블)",
@@ -6745,14 +6954,43 @@
         "model_shop_front": "가게(2×2칸)",
         "model_inn_house": "여관(3×3칸)",
         "model_church_steeple": "교회(3×3칸)",
+        "model_mount_crag": "바위산(1×1칸)",
+        "model_mount_cragSnow": "바위산(1×1칸·눈)",
+        "model_mount_cragDesert": "바위산(1×1칸·사막)",
+        "model_mount_cragVolcano": "바위산(1×1칸·화산)",
+        "model_mount_low": "낮은 산(2×2칸)",
+        "model_mount_lowSnow": "낮은 산(2×2칸·눈)",
+        "model_mount_lowDesert": "낮은 산(2×2칸·사막)",
+        "model_mount_lowVolcano": "낮은 산(2×2칸·화산)",
+        "model_mount_high": "산(3×3칸)",
+        "model_mount_highSnow": "산(3×3칸·눈)",
+        "model_mount_highDesert": "산(3×3칸·사막)",
+        "model_mount_highVolcano": "산(3×3칸·화산)",
+        "model_mount_great": "큰 산(4×4칸)",
+        "model_mount_greatSnow": "큰 산(4×4칸·눈)",
+        "model_mount_greatDesert": "큰 산(4×4칸·사막)",
+        "model_mount_greatVolcano": "큰 산(4×4칸·화산)",
         "model_grove_single": "작은 숲",
         "model_grove_singleSpring": "작은 숲(봄)",
         "model_grove_singleAutumn": "작은 숲(가을)",
         "model_grove_singleWinter": "작은 숲(겨울)",
+        "model_grove_singleDesert": "작은 숲(사막)",
+        "model_grove_singleMarsh": "작은 숲(습지)",
+        "model_grove_singleBurnt": "작은 숲(불탄 자리)",
         "model_bridge_wood": "나무 다리",
         "model_pier_wood": "잔교",
-        "model_roof_plant": "옥상 화분",
-        "model_roof_tank": "옥상 탱크"
+        "model_roof_plant": "옥상 실외기",
+        "model_roof_tank": "옥상 탱크",
+        "model_roof_stair": "옥상 계단실",
+        "model_roof_cistern": "물탱크",
+        "model_roof_antenna": "전파탑",
+        "model_roof_chiller": "대형 실외기",
+        "model_roof_solar": "태양광 패널",
+        "model_roof_billboard": "간판(불꽃 축제)",
+        "model_roof_billboardCoffee": "간판(커피)",
+        "model_roof_hologram": "빛의 간판",
+        "model_roof_helipad": "헬기장",
+        "model_roof_garden": "옥상 정원"
       }
     },
     "roomArchive": {
@@ -7188,6 +7426,24 @@
         "brightness": "밝기",
         "shownTo": "보여줄 대상"
       },
+      "groundGroup": {
+        "fire": "불과 연기",
+        "liquid": "물과 액체",
+        "haze": "안개와 바람",
+        "growth": "초목과 생물",
+        "magic": "마법",
+        "device": "장치"
+      },
+      "group": {
+        "fall": "비와 눈",
+        "air": "안개와 바람",
+        "flutter": "흩날리는 것",
+        "sky": "빛과 하늘",
+        "otherworld": "불과 이계"
+      },
+      "weatherGroundLabel": "지면의 변화",
+      "weatherGroundHint": "눈 쌓임, 물웅덩이, 흩어진 꽃잎 등의 짙기입니다. 0%로 하면 지면은 바뀌지 않습니다.",
+      "weatherWindLabel": "바람의 방향",
       "kind": {
         "fog": "짙은 안개",
         "rain": "비",
@@ -7204,7 +7460,48 @@
         "blaze": "지면 화재",
         "frost": "빙결",
         "water": "물",
-        "underwater": "수중"
+        "underwater": "수중",
+        "blizzard": "눈보라",
+        "hail": "우박",
+        "diamonddust": "다이아몬드 더스트",
+        "lowmist": "깔리는 안개",
+        "gloom": "어둠의 안개",
+        "gale": "강풍",
+        "petals": "벚꽃잎",
+        "leaves": "낙엽",
+        "feathers": "깃털",
+        "confetti": "색종이",
+        "butterflies": "나비",
+        "soapbubbles": "비눗방울",
+        "clouds": "흐림",
+        "sunbeams": "나뭇잎 사이 햇빛",
+        "fireflies": "반딧불이",
+        "rainbow": "무지개",
+        "aurora": "오로라",
+        "meteors": "유성우",
+        "firerain": "불의 비",
+        "signs": "전자의 비",
+        "smoke": "연막",
+        "oil": "기름",
+        "blood": "피 웅덩이",
+        "quicksand": "유사",
+        "whirlwind": "회오리바람",
+        "briar": "가시덤불",
+        "web": "거미줄",
+        "grass": "풀숲",
+        "flowers": "꽃밭",
+        "mushrooms": "버섯과 포자",
+        "insects": "벌레 떼",
+        "circle": "마법진",
+        "barrier": "결계",
+        "holy": "성스러운 빛",
+        "shadowpool": "어둠 웅덩이",
+        "wisps": "도깨비불",
+        "rift": "차원의 균열",
+        "crystal": "수정",
+        "electric": "전기 바닥",
+        "hologram": "홀로그램 바닥",
+        "spikes": "가시 바닥"
       },
       "blocksSightLabel": "시선을 가린다",
       "brightnessLabel": "밝기",
@@ -8585,6 +8882,53 @@
       "offerActionUp_cargo": "일어나서 실리기",
       "part": {
         "attach": "{{body}}의 부위로 만들기",
+        "offer": "{{name}}을(를) {{body}}의 부위로 할까요?",
+        "offerAction": "부위로 하기",
+        "joinChosen": "선택한 {{count}}개를 {{body}}의 부위로 하기",
+        "setup": {
+          "open": "부위…",
+          "title": "부위 - {{name}}",
+          "add": "부위 추가 (이름과 HP를 이어서 쓰기)",
+          "example": "머리30 오른팔20 왼팔20",
+          "addButton": "추가",
+          "sets": "한꺼번에",
+          "set_humanoid": "인간형",
+          "set_beast": "네발",
+          "set_dragon": "용",
+          "word_head": "머리",
+          "word_body": "몸통",
+          "word_rightArm": "오른팔",
+          "word_leftArm": "왼팔",
+          "word_legs": "다리",
+          "word_wings": "날개",
+          "word_tail": "꼬리",
+          "word_foreLegs": "앞다리",
+          "word_hindLegs": "뒷다리",
+          "word_rightWing": "오른날개",
+          "word_leftWing": "왼날개",
+          "none": "아직 부위가 없습니다. 위 칸에 이름을 쓰면 본체에 붙은 부위가 만들어집니다.",
+          "name": "부위 이름",
+          "now": "{{name}}의 {{life}} (현재)",
+          "max": "{{name}}의 {{life}} (최대)",
+          "life": "HP",
+          "takeOff": "떼기",
+          "more": "{{name}}의 다른 조작",
+          "openSheet": "시트 열기",
+          "editLook": "부위의 모습 편집",
+          "up": "위로",
+          "down": "아래로",
+          "remove": "삭제",
+          "removeConfirm": "부위 “{{name}}”을(를) 삭제합니다. 괜찮습니까?",
+          "turns": "차례",
+          "together": "본체와 동시",
+          "own": "부위마다",
+          "ownHeld": "이전 버전의 참가자가 있어 지금은 본체와 동시에 움직입니다",
+          "pick": "테이블의 말에서 고르기",
+          "pickNone": "부위로 할 수 있는 말이 테이블에 없습니다.",
+          "pickJoin": "선택한 {{count}}개를 부위로 하기",
+          "readOnly": "이 말의 부위는 바꿀 수 없습니다.",
+          "cannotMake": "이 방에서는 새 부위를 만들 수 없습니다."
+        },
         "someone": "부위",
         "detach": "{{body}}의 부위에서 떼기",
         "turns": {
@@ -9389,12 +9733,12 @@
           "name": "날씨와 환경 이펙트",
           "summary": "비나 눈, 독늪이나 불의 벽처럼 테이블 전체 또는 한 구역에 장소의 상태를 깝니다.",
           "way": "한 구역에 까는 것은 테이블의 빈 곳을 우클릭하고 「환경 이펙트 놓기」에서 고릅니다. 테이블 전체의 날씨는 「테이블 설정」에서 정합니다.",
-          "keywords": "날씨 비 눈 안개 독늪 용암 불"
+          "keywords": "날씨 비 눈 안개 독늪 용암 불 연기 가시덤불 거미줄 풀숲 꽃밭 버섯 마법진 결계 수정 전기 가시"
         },
         "water": {
           "name": "물가와 물속",
           "summary": "연못이나 강, 바닷가를 놓습니다. 테이블 전체를 물속으로 만들 수도 있습니다.",
-          "way": "테이블의 빈 곳을 우클릭하고 「환경 이펙트 놓기」에서 「물」을(를) 고릅니다.",
+          "way": "테이블의 빈 곳을 우클릭하고 「환경 이펙트 놓기」의 「물과 액체」에서 「물」을(를) 고릅니다.",
           "keywords": "물 강 연못 바다 폭포 물속 수영"
         },
         "groundBrush": {
@@ -17068,6 +17412,25 @@
     "numberStepper": {
       "fewer": "{{what}} 하나 줄이기",
       "more": "{{what}} 하나 늘리기"
+    },
+    "tickBar": {
+      "label": "여러 개 선택",
+      "all": "전체 선택",
+      "allOf": "\"{{name}}\" 전체 선택",
+      "none": "전체 해제",
+      "rangeHint": "Shift 키를 누른 채 체크하면 바로 전에 체크한 것과의 사이도 한꺼번에 선택됩니다",
+      "image": {
+        "count": "{{shown}}장 중 {{ticked}}장 선택 중",
+        "elsewhere": "다른 태그에 {{count}}장"
+      },
+      "audio": {
+        "count": "{{shown}}개 중 {{ticked}}개 선택 중",
+        "elsewhere": "다른 분류에 {{count}}개"
+      },
+      "model": {
+        "count": "{{shown}}개 중 {{ticked}}개 선택 중",
+        "elsewhere": "다른 태그에 {{count}}개"
+      }
     }
   }
 }

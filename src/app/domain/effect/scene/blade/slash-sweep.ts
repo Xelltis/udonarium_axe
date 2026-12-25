@@ -1,5 +1,5 @@
 import { bladeTonesOf } from '@axe/domain/effect/scene/blade/blade-tones';
-import { crescentRibbons, drawTipShreds, speedLines, swingPoint } from '@axe/domain/effect/scene/blade/crescent';
+import { crescentRibbons, drawTipSparks, speedLines, swingPoint } from '@axe/domain/effect/scene/blade/crescent';
 import {
   drawDrift,
   drawImpact,
@@ -7,8 +7,9 @@ import {
   type Impact,
   layCutScore,
   layHush,
+  LINE_REACH_SWUNG,
 } from '@axe/domain/effect/scene/blade/cut-impact';
-import { drawGathering, heldBlade } from '@axe/domain/effect/scene/blade/held-blade';
+import { drawGathering } from '@axe/domain/effect/scene/blade/gathered-light';
 import { chestOf, cutFrameOf, strokeClock, swingOf } from '@axe/domain/effect/scene/blade/slash-swing';
 import { nothingStaged, outCubic, type Stage, type Staged, within } from '@axe/domain/effect/scene/choreography';
 import { earthTonesOf, layCrescent } from '@axe/domain/effect/scene/earth/earth-parts';
@@ -19,21 +20,27 @@ import { scatter } from '@axe/domain/effect/scene/wind/wind-parts';
 import { slashHits } from '@axe/domain/effect/timeline/blade';
 
 /*
- * A wide sweep. A long blade of light is drawn far back to one side of the target and held there,
- * growing and trembling as light is pulled in to it and the floor darkens; then it is swung level
- * right across, and its crescent is vast: cells wide either side of the target, as thick as a piece,
- * with afterimages behind it. Everything stops on the line it cut. The cut itself flies on: a
- * crescent of force leaves the stroke and races on past the target, scoring the floor under it, and
- * a wall of dust stands up along the stroke behind it. Where it takes several targets the one blade
- * is gathered at the first, and goes on through each of the rest in turn.
+ * A wide sweep, seen by the way the blade went and never by the blade itself. It is drawn far back to one
+ * side of the target, its way back a thin trail in the air, and held there, a point of light that grows and
+ * trembles as more is pulled in to it and the floor darkens; then it is swung level right across, and its
+ * crescent is vast: cells wide either side of the target, as thick as a piece, with afterimages behind it.
+ * Everything stops on the line it cut. The cut itself flies on: a crescent of force leaves the stroke and
+ * races on past the target, scoring the floor under it, and a wall of dust stands up along the stroke
+ * behind it. Where it takes several targets the one stroke is gathered at the first, and goes on through
+ * each of the rest in turn.
  */
 
-/** How long the blade takes to sweep across, and how long its crescent hangs, in seconds. */
+/** How long the blade takes to sweep across, and how long its crescent hangs and its lines of speed, in seconds. */
 const SWEEPS_S = 0.13;
-const HANGS_S = 0.6;
+const HANGS_S = 1;
+const LINES_S = 0.4;
 /** How far its arc reaches against the reach its form gives, and how thick its crescent is, in cells. */
 const REACH = 1.1;
 const THICK_CELLS = 0.8;
+/** How far round the stroke is drawn back along its arc, in radians, by what share of its gathering, and how thick the trail of it is, in cells. */
+const DRAWN_ROUND = 1.5;
+const DRAWN_BACK = 0.75;
+const TRAIL_CELLS = 0.3;
 /** How far the cut flies on past the target, in cells, and how long it takes. */
 const FLIES_CELLS = 5;
 const FLIES_S = 0.5;
@@ -62,27 +69,25 @@ export function drawSweep(stage: Stage, lingerS: number): Staged {
   const clock = strokeClock(swing, crosses, SWEEPS_S, HANGS_S, t);
   const forward = cell * 0.5;
   const ends = duration + lingerS;
-  const hilt = {
-    x: centre.x + frame.toward.x * swing.radius * 0.5,
-    y: centre.y + frame.toward.y * swing.radius * 0.5,
-    z: centre.z,
-  };
-  const wide = cell * 0.24;
   const leads = stage.targets.every((target) => target.index >= stage.index);
 
   if (t < clock.starts) {
     if (!leads) return drawn;
     const charge = within(t, 0, clock.starts);
-    const drawnBack = swing.from - 0.22 * (1 - outCubic(charge)) + Math.sin(t * 67) * 0.012 * charge;
-    const tip = swingPoint(swing, drawnBack);
-    const grown = 0.35 + 0.65 * outCubic(charge);
-    const point = {
-      x: hilt.x + (tip.x - hilt.x) * grown,
-      y: hilt.y + (tip.y - hilt.y) * grown,
-      z: hilt.z + (tip.z - hilt.z) * grown,
-    };
+    const back = outCubic(within(charge, 0, DRAWN_BACK));
+    const turn = swing.from + DRAWN_ROUND * (1 - back) + Math.sin(t * 67) * 0.012 * charge;
+    const point = swingPoint(swing, turn);
     layHush(drawn, floor, cell * 4, 0.4 * charge);
-    drawn.ribbons.push(...heldBlade(hilt, point, wide * (0.4 + 0.6 * charge), tones, Math.min(1, charge * 4)));
+    drawn.ribbons.push(
+      ...crescentRibbons(swing, swing.from + DRAWN_ROUND, turn, {
+        tones,
+        thick: cell * TRAIL_CELLS,
+        alpha: 0.85,
+        spent: within(charge, DRAWN_BACK * 0.6, 0.95),
+        flowed: t * 3,
+        ghosts: 0,
+      })
+    );
     drawGathering(drawn, point, cell, ramp, charge, seed, forward);
     drawn.motes.push(glow(point, cell * 1.6 * charge, ramp[3], 0.5 * charge, forward));
     drawn.motes.push({
@@ -105,11 +110,9 @@ export function drawSweep(stage: Stage, lingerS: number): Staged {
     ghosts: 3,
   };
   drawn.ribbons.push(...crescentRibbons(swing, swing.from, clock.head, look));
-  drawn.ribbons.push(...speedLines(swing, swing.from, clock.head, look, cell, seed, 10));
-  if (clock.swung < 1) {
-    drawTipShreds(drawn, swing, clock.head, look, cell, t, seed);
-    if (leads) drawn.ribbons.push(...heldBlade(hilt, swingPoint(swing, clock.head), wide, tones, 1));
-  }
+  const lines = { ...look, spent: within(t, clock.ends, clock.ends + LINES_S) };
+  drawn.ribbons.push(...speedLines(swing, swing.from, clock.head, lines, cell, seed, 10));
+  if (clock.swung < 1) drawTipSparks(drawn, swing, clock.head, look, cell, seed);
   if (since < 0) return drawn;
 
   const impact: Impact = {
@@ -120,6 +123,7 @@ export function drawSweep(stage: Stage, lingerS: number): Staged {
     ramp,
     tones,
     weight: 1.6,
+    lineReach: LINE_REACH_SWUNG,
     forward,
     lowestZ: frame.lowestZ,
     floor,
@@ -186,7 +190,7 @@ export function drawSweep(stage: Stage, lingerS: number): Staged {
       );
     }
   }
-  const dust = mixColor(DUST, ramp[3], 0.25);
+  const dust = mixColor(DUST, ramp[3], 0.08);
   for (let cloud = 0; cloud < DUST_CLOUDS; cloud++) {
     const along = (cloud / (DUST_CLOUDS - 1)) * 2 - 1;
     const age = (since - 0.03 - Math.abs(along) * 0.05 - scatter(cloud, seed + 31) * 0.1) / DUST_HANGS_S;
@@ -198,11 +202,11 @@ export function drawSweep(stage: Stage, lingerS: number): Staged {
         {
           x: floor.x + across.x * out + onward.x * drift,
           y: floor.y + across.y * out + onward.y * drift,
-          z: floor.z + cell * (0.25 + 0.9 * outCubic(age)) * (0.6 + 0.4 * scatter(cloud, seed + 33)),
+          z: floor.z + cell * (0.2 + 0.45 * outCubic(age)) * (0.6 + 0.4 * scatter(cloud, seed + 33)),
         },
         cell * (0.7 + 0.8 * outCubic(age)),
         dust,
-        0.5 * Math.min(1, age * 8, (1 - age) * 1.6),
+        0.34 * Math.min(1, age * 8, (1 - age) * 1.6),
         forward * 0.5
       )
     );

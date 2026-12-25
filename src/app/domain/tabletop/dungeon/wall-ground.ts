@@ -24,8 +24,11 @@ export interface WallGround {
   readonly feet: readonly GroundPatch[];
 }
 
+/** What of a place its walls are found in: those of a dungeon, or of anything else drawn with walls as thin. */
+export type WalledPlace = Pick<DungeonLayout, 'width' | 'height' | 'cells' | 'outside' | 'stones'>;
+
 /** Works out the ground along the walls of a place whose buried rock is marked as no part of it. */
-export function groundAlongWalls(layout: DungeonLayout, gridType: GridType = GridType.SQUARE): WallGround {
+export function groundAlongWalls(layout: WalledPlace, gridType: GridType = GridType.SQUARE): WallGround {
   if (isHexGrid(gridType)) return groundAlongHexWalls(layout, gridType);
   return { past: pastWalls(layout), feet: wallFeet(layout) };
 }
@@ -36,7 +39,7 @@ export function groundAlongWalls(layout: DungeonLayout, gridType: GridType = Gri
  * in halves of its six sides: both of a side with nothing of the place across it, and of a side the wall
  * runs on through, the half next to such a side.
  */
-function groundAlongHexWalls(layout: DungeonLayout, gridType: GridType): WallGround {
+function groundAlongHexWalls(layout: WalledPlace, gridType: GridType): WallGround {
   const { width, height } = layout;
   const grid = { type: gridType, sizePx: 1 };
   const flat = isFlatTopGrid(gridType);
@@ -107,17 +110,17 @@ function stripBetween(from: MapPoint, to: MapPoint, breadth: number): GroundPatc
 }
 
 /** Whether a cell is none of the place: off the board, or rock nothing of the place touches. */
-function isPast({ width, height, outside }: DungeonLayout, x: number, y: number): boolean {
+function isPast({ width, height, outside }: WalledPlace, x: number, y: number): boolean {
   return x < 0 || y < 0 || x >= width || y >= height || outside?.[y * width + x] === 1;
 }
 
 /** The cells of the piers standing by themselves, broken off or whole. */
-function piersOf(layout: DungeonLayout): MapPoint[] {
+function piersOf(layout: WalledPlace): MapPoint[] {
   return (layout.stones ?? []).filter((stone) => standsAlone(stone.look)).map(({ x, y }) => ({ x, y }));
 }
 
 /** Tells whether a cell is wall of the place, leaving out the piers standing by themselves. */
-function wallsOf(layout: DungeonLayout): (x: number, y: number) => boolean {
+function wallsOf(layout: WalledPlace): (x: number, y: number) => boolean {
   const { width, cells } = layout;
   const alone = new Set(piersOf(layout).map(({ x, y }) => y * width + x));
   return (x, y) => !isPast(layout, x, y) && cells[y * width + x] === DungeonCell.Rock && !alone.has(y * width + x);
@@ -127,7 +130,7 @@ function wallsOf(layout: DungeonLayout): (x: number, y: number) => boolean {
  * The quarters of the outer walls' cells that lie past the wall's middle line, as few rectangles as cover
  * them: each quarter with nothing of the place on a side of it, or at its corner.
  */
-function pastWalls(layout: DungeonLayout): MapRect[] {
+function pastWalls(layout: WalledPlace): MapRect[] {
   const { width, height, cells } = layout;
   const gone = (x: number, y: number): boolean => isPast(layout, x, y);
   const quarters = new Uint8Array(width * height * 4);
@@ -151,7 +154,7 @@ function halved({ x, y, w, h }: MapRect): MapRect {
 }
 
 /** Where the walls stand, each run of them as one strip along its middle line, and each pier by itself. */
-function wallFeet(layout: DungeonLayout): MapRect[] {
+function wallFeet(layout: WalledPlace): MapRect[] {
   const { width, height } = layout;
   const isWall = wallsOf(layout);
   const inset = (1 - WALL_THICKNESS) / 2;

@@ -31,8 +31,9 @@ import { ball, floorMark, glow, haze, type Point, smokePuff, starBurst } from '@
 /** How far up a body its eyes are and how far up its mouth, as shares of its height. */
 const EYES_AT = 0.78;
 const MOUTH_AT = 0.68;
-/** How wide the band shut over the eyes of the blind is drawn, in cells. */
-const BAND_WIDE = 0.86;
+/** How far out from the middle of the head the band shut over the eyes lies, and how deep it is, in cells. */
+const BAND_OUT = 0.32;
+const BAND_DEEP = 0.3;
 
 /** A blindness: see the header. */
 export function drawBlind(stage: Stage): Staged {
@@ -41,7 +42,6 @@ export function drawBlind(stage: Stage): Staged {
   if (a.shown <= 0) return drawn;
   const { cell, t } = a;
   const black = '#08060c';
-  const edge = mixColor(a.dark, a.light, 0.35);
   const salt = stage.seed % 61;
   const eyes: Point = { x: a.foot.x, y: a.foot.y, z: a.foot.z + a.tall * EYES_AT };
   const shut = within(a.since, -0.2, 0);
@@ -71,7 +71,7 @@ export function drawBlind(stage: Stage): Staged {
     });
   }
 
-  drawn.motes.push(haze(eyes, cell * 1.5, black, 0.45 * shut * a.shown, cell * 0.3));
+  drawn.motes.push(haze(eyes, cell * 2.6, black, 0.85 * shut * a.shown, cell * 0.3));
   for (let index = 0; index < countOf(a, 4); index++) {
     const turn = (index / 4) * Math.PI * 2 + t * 0.9;
     const at = {
@@ -85,34 +85,8 @@ export function drawBlind(stage: Stage): Staged {
   }
 
   const near = cell * 0.6;
-  const wide = cell * BAND_WIDE * (1 + 1.4 * (1 - outCubic(shut))) * (1 - 0.04 * a.pulse);
   const cloth = shaded(a.dark, 0.5);
-  const tilt = -0.07;
-  for (const [index, long] of [0.42, 0.6].entries()) {
-    const sway = Math.sin(t * 4.2 + index * 1.8) * 0.3 + 0.35;
-    const reach = cell * long * shut;
-    const tail = cell * 0.13;
-    drawn.motes.push({
-      ...ball({ ...eyes, z: eyes.z - reach }, tail, index ? black : cloth, shut * a.shown, near + index, index),
-      shape: 'tongue',
-      velocity: { x: 0, y: 0, z: -cell },
-      trail: Math.max(0, reach - tail) / cell,
-      aside: { right: wide * 0.36 + reach * sway * 0.5, up: -cell * 0.02 },
-    });
-  }
-  drawn.motes.push(sign('bar', eyes, wide, cloth, shut * a.shown, near + 2, { spin: tilt }));
-  drawn.motes.push({
-    ...glow(eyes, cell * 0.035, edge, 0.55 * shut * a.shown, near + 3),
-    shape: 'flare',
-    trail: (wide * 0.62) / (cell * 0.035),
-    spin: tilt,
-    aside: { right: 0, up: wide * 0.035 },
-  });
-  drawn.motes.push({
-    ...ball(eyes, cell * 0.16, black, shut * a.shown, near + 4, 1),
-    aside: { right: wide * 0.36, up: -wide * 0.02 },
-  });
-
+  layBlindfold(drawn, eyes, cell, t, shut, { cloth: black, sheen: cloth, alpha: shut * a.shown });
   if (a.since >= 0 && a.since < 0.25) {
     const left = 1 - a.since / 0.25;
     drawn.motes.push({
@@ -123,11 +97,60 @@ export function drawBlind(stage: Stage): Staged {
       ...glow(eyes, cell * 0.12 * left, '#ffffff', left * a.shown, near + 5),
       shape: 'flare',
       trail: 7,
-      spin: tilt,
+      spin: 0,
     });
   }
   return drawn;
 }
+
+/**
+ * The band shut over the eyes: a strip of dark cloth wound right round the head, drawn tight as `shut`
+ * runs from 0 to 1, and its two ends hanging loose from the knot behind, swaying.
+ */
+function layBlindfold(
+  drawn: Staged,
+  eyes: Point,
+  cell: number,
+  t: number,
+  shut: number,
+  look: { readonly cloth: string; readonly sheen: string; readonly alpha: number }
+): void {
+  if (look.alpha <= 0.01) return;
+  const out = cell * BAND_OUT * (1 + 1.2 * (1 - outCubic(shut)));
+  const steps = 28;
+  const shares = Array.from({ length: steps + 1 }, (_unused, index) => index / steps);
+  const strip = { color: look.cloth, core: look.sheen, alpha: look.alpha, blend: 'color', torn: 0, white: 0 } as const;
+  drawn.ribbons.push({
+    ...strip,
+    points: shares.map((share) => {
+      const turn = share * Math.PI * 2;
+      return { x: eyes.x + Math.cos(turn) * out, y: eyes.y + Math.sin(turn) * out, z: eyes.z };
+    }),
+    widths: cell * BAND_DEEP,
+    lies: shares.map(() => ({ x: 0, y: 0, z: 1 })),
+  });
+  for (const [index, long] of [0.95, 0.7].entries()) {
+    const heading = KNOT_TURN + index * 0.5;
+    drawn.ribbons.push({
+      ...strip,
+      points: Array.from({ length: 9 }, (_unused, step) => {
+        const share = step / 8;
+        const sway = Math.sin(t * 5 - share * 3 + index * 1.8) * 0.16 * share;
+        const reach = out + cell * long * share * shut;
+        return {
+          x: eyes.x + Math.cos(heading + sway) * reach,
+          y: eyes.y + Math.sin(heading + sway) * reach,
+          z: eyes.z - cell * 0.45 * share * share,
+        };
+      }),
+      widths: Array.from({ length: 9 }, (_unused, step) => cell * BAND_DEEP * (0.45 + 0.055 * step)),
+      lies: Array.from({ length: 9 }, () => ({ x: 0, y: 0, z: 1 })),
+    });
+  }
+}
+
+/** Which way the knot of a blindfold lies, in radians over the floor: to the right of the piece as it is set down. */
+const KNOT_TURN = 0.1;
 
 /** How far through a beat the ring of a voice gets before it breaks on the cross. */
 const VOICE_BREAKS_AT = 0.36;
@@ -195,7 +218,7 @@ export function drawSilence(stage: Stage): Staged {
       }
     }
     const struck = a.beat > 0 && a.phase >= VOICE_BREAKS_AT ? Math.exp(-(a.phase - VOICE_BREAKS_AT) * 9) : 0;
-    const size = cell * 0.62 * stampIn(a.since) * (1 + 0.1 * struck);
+    const size = cell * 0.95 * stampIn(a.since) * (1 + 0.1 * struck);
     litSign(drawn, 'cross', mouth, size, struck > 0.3 ? voice : a.light, a.hue, a.shown, near + 4, {
       spin: Math.sin(a.since * 40) * 0.12 * Math.max(0, 1 - a.since / 0.25),
     });

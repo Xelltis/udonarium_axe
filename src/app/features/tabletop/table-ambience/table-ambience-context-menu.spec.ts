@@ -8,6 +8,7 @@ const t = ((key: string) => key) as Parameters<typeof buildTableAmbienceContextM
 
 type Menu = ReturnType<typeof buildTableAmbienceContextMenuModel>['actions'];
 type SubMenu = { subActions: { name: string; action: () => void }[] };
+type GroupedMenu = { subActions: ({ name: string } & SubMenu)[] };
 
 function findByName(menu: Menu, fragment: string) {
   return menu.find((item) => 'name' in item && item.name.includes(fragment));
@@ -27,6 +28,12 @@ describe('buildTableAmbienceContextMenuModel', () => {
 
   function makeAmbience(): TableAmbience {
     return TableAmbience.create('毒沼', 'swamp', 4, 4);
+  }
+
+  /** The groups the kinds of an area are chosen from, each holding its kinds. */
+  function kindsOf(ambience: TableAmbience): GroupedMenu['subActions'] {
+    const menu = buildTableAmbienceContextMenuModel(ambience, 50, () => undefined, t).actions;
+    return (findByName(menu, 'contextMenu.kind') as unknown as GroupedMenu).subActions;
   }
 
   it('hangs a copy on the table the original hangs on', () => {
@@ -52,21 +59,19 @@ describe('buildTableAmbienceContextMenuModel', () => {
 
   it('switches kind on a choice', () => {
     const ambience = makeAmbience();
-    const kinds = findByName(
-      buildTableAmbienceContextMenuModel(ambience, 50, () => undefined, t).actions,
-      'kind'
-    ) as SubMenu;
-    kinds.subActions.find((item) => item.name.includes('vent'))!.action();
+    kindsOf(ambience)
+      .flatMap((group) => group.subActions)
+      .find((item) => item.name.endsWith('kind.vent'))!
+      .action();
     expect(ambience.kind).toBe('vent');
   });
 
-  it('marks the kind in use', () => {
-    const ambience = makeAmbience();
-    const kinds = findByName(
-      buildTableAmbienceContextMenuModel(ambience, 50, () => undefined, t).actions,
-      'kind'
-    ) as SubMenu;
-    expect(kinds.subActions.find((item) => item.name.includes('swamp'))!.name.startsWith('✔')).toBe(true);
+  it('marks the kind in use, and the group it is chosen from', () => {
+    const groups = kindsOf(makeAmbience());
+    const marked = (items: readonly { name: string }[]) =>
+      items.filter((item) => item.name.startsWith('✔')).map((item) => item.name);
+    expect(marked(groups)).toEqual(['✔ feature.ambience.groundGroup.liquid']);
+    expect(marked(groups.flatMap((group) => group.subActions))).toEqual(['✔ feature.ambience.kind.swamp']);
   });
 
   it('takes a change of density', () => {

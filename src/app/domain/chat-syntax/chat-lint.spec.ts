@@ -75,6 +75,13 @@ describe('lintChatSyntax', () => {
       expect(codes('[吹き出し:桃]やあ')).toEqual([]);
     });
 
+    it('finds a colour of the writing the chat does not know, and tells which of the two it is', () => {
+      expect(lint('[吹き出し:桃/むらさきいろ]やあ')).toEqual([
+        expect.objectContaining({ code: 'bubble.unknownColor', params: { color: 'むらさきいろ' } }),
+      ]);
+      expect(codes('[吹き出し:#335/白]やあ')).toEqual([]);
+    });
+
     it('finds one written with nothing else said, which goes out as the words it is', () => {
       expect(lint('[吹き出し:桃]')).toEqual([
         expect.objectContaining({ severity: 'info', code: 'bubble.nothingSaid', from: 0, to: 8 }),

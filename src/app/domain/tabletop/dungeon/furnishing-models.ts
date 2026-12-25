@@ -113,9 +113,12 @@ export function furnishingModelUrl(id: FurnishingModelId): string {
 
 /**
  * The pieces of furniture stood as a model named otherwise than `prop_` and the piece's own name, as
- * the bar's table is stood as the model it was made as.
+ * the bar's table is stood as the model it was made as, and a summoning circle as a magic circle drawn larger.
  */
-const MODELS_NAMED_OTHERWISE: Readonly<Partial<Record<FurnishingId, FurnishingModelId>>> = { table: 'prop_barTable' };
+const MODELS_NAMED_OTHERWISE: Readonly<Partial<Record<FurnishingId, FurnishingModelId>>> = {
+  table: 'prop_barTable',
+  summoningCircle: 'prop_magicCircle',
+};
 
 /**
  * The model each piece of furniture is stood as: the bundled one named `prop_` and the piece's name,

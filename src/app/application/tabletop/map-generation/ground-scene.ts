@@ -25,6 +25,7 @@ import {
 
 /** What lies past the walls of a place whose walls say where it ends. */
 const PAST_WALLS = '#000000';
+const BLACK: FillStyle = { type: 'solid', color: PAST_WALLS };
 /**
  * How far each of the two darks round the foot of a wall reaches out over the floor, in cells, and how
  * deep it is: one close in where the wall meets the floor, and one further out, which takes the corners
@@ -54,7 +55,7 @@ function fillFor(material: DungeonMaterial): FillStyle {
  *
  * Under walls thinner than their cells the floor is darkened round where they stand, and everything past
  * the outer ones is black, so that the place ends at its walls. What is laid thinly over the ground, as
- * snow is, lies on the floor and under all of that.
+ * snow is, lies on the floor and under all of that, and under the floors laid into houses.
  */
 export function buildGroundScene(
   size: MapSize,
@@ -63,7 +64,8 @@ export function buildGroundScene(
   cellPx: number,
   gridType: GridType = GridType.SQUARE,
   wallGround?: MapBlocks['wallGround'],
-  tints: readonly MapTint[] = []
+  tints: readonly MapTint[] = [],
+  inlays: MapBlocks['inlays'] = []
 ): MapScene {
   // The ground is painted on the same cells the blocks stand on. Painted as squares under a
   // hex board it would drift from them by an eighth of a cell across, since a hex column is
@@ -87,15 +89,19 @@ export function buildGroundScene(
     }
   }
   scene.layers.push(layer, ...tintLayers(tints));
+  const origin = cellOriginOffset(gridType, cellPx);
+  for (const { patches, of } of inlays) {
+    const fill: FillStyle = 'color' in of ? { type: 'solid', color: of.color } : fillFor(of.material);
+    scene.layers.push(patchLayer('inlay', patches, fill, cellPx, origin));
+  }
 
   if (wallGround) {
     scene.background = PAST_WALLS;
-    const origin = cellOriginOffset(gridType, cellPx);
     for (const { name, cells, colour } of FOOT_SHADES) {
       const shade = { color: colour, blur: cells * cellPx, offsetX: 0, offsetY: 0 };
-      scene.layers.push(blackLayer(name, wallGround.feet, cellPx, origin, shade));
+      scene.layers.push(patchLayer(name, wallGround.feet, BLACK, cellPx, origin, shade));
     }
-    scene.layers.push(blackLayer('past', wallGround.past, cellPx, origin));
+    scene.layers.push(patchLayer('past', wallGround.past, BLACK, cellPx, origin));
   }
 
   return scene;
@@ -120,10 +126,11 @@ function tintLayers(tints: readonly MapTint[]): CellLayer[] {
   return layers;
 }
 
-/** A layer of black patches given in cells, laid on a picture whose first cell begins at an origin. */
-function blackLayer(
+/** A layer of patches given in cells, laid on a picture whose first cell begins at an origin. */
+function patchLayer(
   name: string,
   patches: readonly GroundPatch[],
+  fill: FillStyle,
   cellPx: number,
   origin: MapPoint,
   shadow?: ShapeShadow
@@ -135,7 +142,7 @@ function blackLayer(
     ...('corners' in patch
       ? { shape: 'polygon', points: patch.corners.flatMap(at) }
       : { shape: 'rect', points: [...at(patch), patch.w * cellPx, patch.h * cellPx] }),
-    fill: { type: 'solid', color: PAST_WALLS },
+    fill,
     stroke: null,
     rotation: 0,
     ...(shadow ? { shadow } : {}),

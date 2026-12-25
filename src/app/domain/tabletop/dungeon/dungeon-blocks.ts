@@ -23,7 +23,9 @@ import {
   FURNISHING_MODELS,
   FURNISHING_SEGMENT_MODELS,
 } from '@axe/domain/tabletop/dungeon/furnishing-models';
+import { growthAbout } from '@axe/domain/tabletop/dungeon/open-country';
 import { mergeMaskToRects } from '@axe/domain/tabletop/dungeon/rect-merge';
+import { dressRooms } from '@axe/domain/tabletop/dungeon/room-dressing';
 import { furnishedCells, FURNISHING_SHAPES } from '@axe/domain/tabletop/dungeon/room-furnishing';
 import { awayFrom, reliefOfWaterways } from '@axe/domain/tabletop/dungeon/sewer-channels';
 import { groundAlongWalls, PIER_BREADTH } from '@axe/domain/tabletop/dungeon/wall-ground';
@@ -520,6 +522,22 @@ function pavingOf(
   return paving;
 }
 
+/**
+ * The ground along the walls of a place: darkened round the foot of the walls of a kit, and black past them, or past
+ * the walls of a place cut away from its rock whatever they are built of. Under the open sky nothing past them is.
+ */
+function wallGroundOf(
+  layout: DungeonLayout,
+  { about, cutAway }: DungeonAtmosphere,
+  kit: string | undefined,
+  gridType: GridType
+): Pick<MapBlocks, 'wallGround'> {
+  if (kit) return { wallGround: { ...groundAlongWalls(layout, gridType), ...(about ? { past: [] } : {}) } };
+  if (!cutAway || about || !layout.outside || isHexGrid(gridType)) return {};
+  const { width, height, outside } = layout;
+  return { wallGround: { past: mergeMaskToRects(outside, width, height, Math.max(width, height)), feet: [] } };
+}
+
 function doorPropFor(atmosphere: DungeonAtmosphere): DungeonPropId {
   if (atmosphere.door) return atmosphere.door;
   if (atmosphere.algorithm === 'cave') return 'door_stone';
@@ -535,6 +553,9 @@ function doorPropFor(atmosphere: DungeonAtmosphere): DungeonPropId {
  * tunnel mouth, and no down stair when the exit is the entrance. Furniture stands on the floor it was put
  * on, a pillar made of the walls of the place and anything else of its own stuff. Lights go in rooms up to
  * the atmosphere's torch count, lit the way the atmosphere is lit.
+ *
+ * The country about a place under the open sky is painted past its walls, with trees standing in it, and the effects
+ * of its rooms are laid over their floors.
  *
  * The floor under water is painted as any other floor is. The water over it is laid as areas of water,
  * and as ground that costs something to wade and harms whoever is caught in it, both gathered on the
@@ -553,7 +574,7 @@ export function layoutToBlocks(
   const gridType = options.gridType ?? GridType.SQUARE;
   const kit = wallKitOf(atmosphere, options);
 
-  // A round place is no wider than its round: what lies outside it is no part of it, and stands bare.
+  // The rock no room touches is no part of the place, and nothing is built on it.
   const rockMask = maskOfKind(layout, [DungeonCell.Rock]);
   layout.outside?.forEach((outside, cell) => {
     if (outside) rockMask[cell] = 0;
@@ -569,6 +590,14 @@ export function layoutToBlocks(
     for (const rect of mergeMaskToRects(mask, layout.width, layout.height, span)) {
       paint.push({ kind: 'floor', rect, ...(material ? { material: { kind: 'texture', id: material } } : {}) });
     }
+  }
+
+  const { about } = atmosphere;
+  if (about && layout.outside) {
+    for (const rect of mergeMaskToRects(layout.outside, layout.width, layout.height, span)) {
+      paint.push({ kind: 'floor', rect, material: { kind: 'texture', id: about.floor } });
+    }
+    blocks.push(...growthAbout(layout, options.models === true));
   }
 
   const hazardMask = maskOfKind(layout, [DungeonCell.Hazard]);
@@ -590,10 +619,10 @@ export function layoutToBlocks(
     const doorStyle = options.door ? DOOR_KIND_STYLES[options.door] : atmosphere.doorStyle;
     for (const leaf of layout.doorLeaves) {
       const hung = { x: leaf.x, y: leaf.y, w: leaf.w, h: leaf.h };
-      // A door dressed as its wall stays its wall's faces: a model of a door would give it away.
-      const gate = kit && !options.door && !isHexGrid(gridType) ? kit : undefined;
-      const model = options.models && !leaf.hidden ? (gate ?? DOOR_MODELS[prop]) : undefined;
-      const modelTurn = gate ? undefined : doorModelTurn(leaf.across, leaf.mirrored) || undefined;
+      // A door dressed as its wall is drawn as that wall too: a model of a door would give it away.
+      const gate = kit && !options.door && !atmosphere.ownDoors && !isHexGrid(gridType) ? kit : undefined;
+      const model = !options.models ? undefined : leaf.hidden ? kit : (gate ?? DOOR_MODELS[prop]);
+      const modelTurn = gate || leaf.hidden ? undefined : doorModelTurn(leaf.across, leaf.mirrored) || undefined;
       for (const rect of span > 1 ? [hung] : cellsOf(leaf)) {
         blocks.push({
           kind: 'door',
@@ -608,6 +637,7 @@ export function layoutToBlocks(
           doorMirrored: leaf.mirrored,
           disguised: leaf.hidden || undefined,
           ...(model ? { model, modelTurn } : {}),
+          ...(model && leaf.hidden ? { look: 'secret' as const } : {}),
         });
       }
     }
@@ -647,6 +677,8 @@ export function layoutToBlocks(
     blocks.push(...furnishingBlocks(piece, span, options, atmosphere.aged));
   }
 
+  if (atmosphere.dressings) ambiences.push(...dressRooms(layout, atmosphere.dressings, gridType));
+
   const waterways = atmosphere.waterways;
   const wading = waterways ? wadingOf(layout, waterways, gridType) : { slows: [], harms: [] };
   if (waterways) {
@@ -676,6 +708,6 @@ export function layoutToBlocks(
     torchRooms: lights.map((light) => light.room),
     torchSpots: lights.map((light) => ({ x: light.x, y: light.y })),
     lights,
-    ...(kit ? { wallGround: groundAlongWalls(layout, gridType) } : {}),
+    ...wallGroundOf(layout, atmosphere, kit, gridType),
   };
 }

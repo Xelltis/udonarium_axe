@@ -29,6 +29,12 @@ const CUT_SHORT = '…';
 
 const QUOTED = /「([^「」]*)」/g;
 
+/**
+ * How the words of a line are read by whoever it is shown to: a line may be kept as a key to be looked
+ * up in the reader's own language rather than as words.
+ */
+export type ReadsLine = (text: string) => string;
+
 /** What a bubble shows: the words, and the stamp sent with them, either of which may be missing. */
 export interface SpeechBubbleContent {
   readonly text: string;
@@ -118,9 +124,9 @@ export function isSpeechLine(message: ChatMessage): boolean {
 }
 
 /** What the bubble for a line shows, or null where it would show nothing. */
-export function speechBubbleContentOf(message: ChatMessage): SpeechBubbleContent | null {
+export function speechBubbleContentOf(message: ChatMessage, read: ReadsLine): SpeechBubbleContent | null {
   const stamp = message.sentStamp;
-  const text = speechTextOf(stamp ? message.saidWithStamp : message.text);
+  const text = speechTextOf(read(stamp ? message.saidWithStamp : `${message.text ?? ''}`));
   if (!stamp && text.length < 1) return null;
   return { text, stamp };
 }

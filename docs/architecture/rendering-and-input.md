@@ -37,6 +37,16 @@ DOMなので地形には隠れず、canvasより常に手前に出る。game-tab
 
 卓がページのどこを占めるか（卓の範囲）は、`PanelDockService.tableRange()`と、ページの根に書く`--axe-table-left`・`--axe-table-right`・`--axe-table-top`・`--axe-table-bottom`の1か所で答える。パネルをドッキングした列と帯のぶん卓の層は狭くなるので、卓の上に描く物と卓に収める物は、ウィンドウの大きさでなくここを読む（[画面とUI](../features/ui.md)のパネルのドッキング。番人は`table-range-guard.spec`）。
 
+## 描き直しの間隔
+
+卓は、何かが変わったコマだけ描く。`Table3dService`が次のコマを頼み、`Table3dEngine.advance`が、自分で動く物があるかを答える。
+
+- **速い物** — 雨・歩くモデル・転がるダイスは、画面と同じ頻度で描く（`advance`が`true`）
+- **ゆっくりの物** — 水面・霧・雪・蝶・落ち葉のような物だけが動くときは、毎秒30回にする（`'slowly'`、`SLOW_MOTION_FRAME_MS`）
+- **GPUの待ち** — 渡したコマのうちGPUが描き終えていない物が2枚あるときは、次のコマを出さずに待つ（`FRAMES_IN_HAND`、`infrastructure/table-3d/frames-in-hand`）。ページはコマを渡すとすぐ先へ進むので、待たないと、遅いGPUでは描き終えていないコマが溜まり、操作の結果が何秒も遅れて出る。時計を止めたテスト（`holdMotion`）では待たない
+
+卓の全体を描き直すので、動く物を足すときは、その物の重さより、描き直しの頻度に気を付ける。
+
 ## 画質と軽い描き方
 
 「卓の画質」（`Table3dQualityService`、localStorageの`axe.table.quality`）は、engineに渡す描き方の組を選ぶ（`infrastructure/table-3d/table-3d-quality`）。
@@ -52,7 +62,7 @@ DOMなので地形には隠れず、canvasより常に手前に出る。game-tab
 
 軽く描くかどうかは`RenderLiteService`（`application/ui/render-lite.service`、localStorageの`ui-render-lite`）が決める。
 「描画: 自動」では、Firefoxと、コアが2つ以下かメモリが2GB以下の端末を軽く描く。iPhoneとiPadは、コアの数とメモリでは判定しない。
-軽く描くあいだは、`<html>`の`render-lite`クラスでパネルの背景のぼかしを消す。格子・暗闇・天気の絵は粗く描き、環境エフェクトはフレームを間引き、転がすダイスの数と画素比を下げ、ガラスのダイスを樹脂で描く。
+軽く描くあいだは、`<html>`の`render-lite`クラスでパネルの背景のぼかしを消す。格子・暗闇・天気の絵は粗く描き、環境エフェクトは天候の粒と範囲に並べる物を減らし、転がすダイスの数と画素比を下げ、ガラスのダイスを樹脂で描く。
 重い描画を足すときは、`RenderLiteService.active()`を読んで軽い描き方を用意する。
 
 描き方そのものは、URLの`?renderer=`で`three`・`three-webgl2`・`none`から選べ、localStorageの`axe.table.renderer`に残る。

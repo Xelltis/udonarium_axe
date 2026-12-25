@@ -115,10 +115,16 @@ export type SyntaxSpan = TextRange & { readonly parts: readonly SyntaxPart[] } &
     /** A stamp put inside the line, by the identifier it is kept under and the name it was written with. */
     | { readonly kind: 'stamp'; readonly id: string; readonly label: string }
     /**
-     * The bubble's colour written in the line, `[吹き出し:桃]`: the colour as `#rrggbb`, or null for one the
-     * chat does not know, which is said as written, and the colour as written.
+     * The bubble's colour written in the line, `[吹き出し:桃]`, and the colour of the writing after it,
+     * `[吹き出し:桃/白]`: each as `#rrggbb`, null for none and for one the chat does not know, and the first
+     * it does not know as written, null for none; the whole is said as written where there is one.
      */
-    | { readonly kind: 'bubble'; readonly color: string | null; readonly written: string }
+    | {
+        readonly kind: 'bubble';
+        readonly color: string | null;
+        readonly ink: string | null;
+        readonly unknown: string | null;
+      }
     /** A decoration mark; `pairedWith` is where the mark it is paired with stands, if it is. */
     | { readonly kind: 'decoration'; readonly mark: ChatDecorationMark; readonly pairedWith: TextRange | null }
     | { readonly kind: 'quote' }
@@ -257,21 +263,31 @@ function scanBubbles(message: string, offset: number, spans: SyntaxSpan[]): { sa
     if (site.escaped) continue;
     const colon = site.from + message.slice(site.from, site.to).search(/[:：]/);
     const colorFrom = message.indexOf(site.written, colon + 1);
+    const colorTo = colorFrom + site.written.length;
+    const slash = site.inkWritten === null ? -1 : colorTo + message.slice(colorTo).search(/[/／]/);
+    const inkFrom = message.indexOf(site.inkWritten ?? '', slash + 1);
     spans.push({
       kind: 'bubble',
       color: site.color,
-      written: site.written,
+      ink: site.ink,
+      unknown: site.unknown,
       from: offset + site.from,
       to: offset + site.to,
       parts: [
         { role: 'marker', from: offset + site.from, to: offset + site.from + 1 },
         { role: 'name', from: offset + site.from + 1, to: offset + colon },
         { role: 'marker', from: offset + colon, to: offset + colon + 1 },
-        { role: 'field', from: offset + colorFrom, to: offset + colorFrom + site.written.length },
+        { role: 'field', from: offset + colorFrom, to: offset + colorTo },
+        ...(site.inkWritten === null
+          ? []
+          : [
+              { role: 'marker' as const, from: offset + slash, to: offset + slash + 1 },
+              { role: 'field' as const, from: offset + inkFrom, to: offset + inkFrom + site.inkWritten.length },
+            ]),
         { role: 'marker', from: offset + site.to - 1, to: offset + site.to },
       ],
     });
-    if (site.color === null) continue;
+    if (site.unknown !== null) continue;
     opens ||= said.slice(0, site.from).trim().length < 1;
     said = `${said.slice(0, site.from)}${' '.repeat(site.to - site.from)}${said.slice(site.to)}`;
   }

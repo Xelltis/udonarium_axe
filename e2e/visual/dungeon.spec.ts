@@ -2,6 +2,7 @@ import { expect, Locator, Page, test } from '@playwright/test';
 
 import {
   becomeGm,
+  clickSeeded,
   closePanels,
   freeze,
   holdFlicker,
@@ -46,8 +47,13 @@ async function settleUntilVisible(page: Page, locator: Locator, limitMs: number)
  * The generated torches flicker by the clock. Started on real time and stopped afterwards, the
  * flicker is left at whatever moment the stop caught it; stopped first, it is drawn at the same
  * moments every run.
+ *
+ * The page's randomness is started over as it is built, for the grass, the flames and the haze laid over
+ * it take how far along their motion is from their identifiers.
+ *
+ * Without `models` its walls are the blocks they are built of rather than the models drawn for them.
  */
-async function buildDungeon(page: Page, gridLabel: string, atmosphere?: string, rooms = ROOMS) {
+async function buildDungeon(page: Page, gridLabel: string, atmosphere?: string, rooms = ROOMS, models = true) {
   await (await openMenuGroup(page, 'table')).getByTestId('fab-entry-dungeonGenerator').click();
   const panel = page.locator('ui-panel').filter({ hasText: 'マップ生成' });
   const grid = panel.getByRole('button', { name: gridLabel, exact: true });
@@ -58,14 +64,26 @@ async function buildDungeon(page: Page, gridLabel: string, atmosphere?: string, 
     await panel.getByRole('button', { name: atmosphere, exact: true }).click();
     await settle(page);
   }
+  if (!models) {
+    await panel.getByTestId('furnishing-models').uncheck();
+    await settle(page);
+  }
   await typeInto(page, panel.locator('input[name="room-count-number"]'), rooms);
   await typeInto(page, panel.locator('#seed'), SEED);
-  await panel.getByRole('button', { name: '生成する' }).click();
+  await clickSeeded(panel.getByRole('button', { name: '生成する' }));
   const goTo = panel.getByRole('button', { name: 'このテーブルへ移動' });
   await settleUntilVisible(page, goTo, 120000);
   await goTo.click();
   await settle(page, 400);
-  await expect.poll(() => page.evaluate(() => window.__axeTable?.sceneStats()?.chunks ?? 0)).toBeGreaterThan(0);
+  // A place may be built of boxes, of models, or of both.
+  await expect
+    .poll(() =>
+      page.evaluate(() => {
+        const stats = window.__axeTable?.sceneStats();
+        return stats ? stats.chunks + stats.models : 0;
+      })
+    )
+    .toBeGreaterThan(0);
 }
 
 /**
@@ -121,7 +139,7 @@ async function hidePieces(page: Page) {
 }
 
 /**
- * A generated dungeon, seen as the table first shows it and again with the camera turned.
+ * A generated dungeon built of blocks, seen as the table first shows it and again with the camera turned.
  *
  * Blocks packed wall to wall hide most of each other's sides, so these pictures hold whatever
  * decides which of those sides are drawn to what the table looked like before.
@@ -133,7 +151,7 @@ for (const grid of GRIDS) {
     await becomeGm(page);
     await closePanels(page);
     await freeze(page);
-    await buildDungeon(page, grid.label);
+    await buildDungeon(page, grid.label, undefined, ROOMS, false);
     await hideFloorLight(page);
     await holdTorches(page);
     await hidePieces(page);
@@ -170,7 +188,7 @@ async function buildSettlement(page: Page, mood: string, seed: string, gridLabel
   await panel.getByRole('button', { name: mood, exact: true }).click();
   await settle(page);
   await typeInto(page, panel.locator('#seed'), seed);
-  await panel.getByRole('button', { name: '生成する' }).click();
+  await clickSeeded(panel.getByRole('button', { name: '生成する' }));
   const goTo = panel.getByRole('button', { name: 'このテーブルへ移動' });
   await settleUntilVisible(page, goTo, 120000);
   await goTo.click();
@@ -317,6 +335,33 @@ for (const grid of [
     await closePanels(page);
     await freeze(page);
     await buildSettlement(page, '城下町', '20261106', grid.label);
+    await hideFloorLight(page);
+    await holdTorches(page);
+    await hidePieces(page);
+    await closePanels(page);
+    await settle(page, 400);
+    await letImagesArrive(page);
+    await letImagesArrive(page);
+    await holdSceneAt(page, MILLS_HELD_AT_MS);
+    await snap(page, grid.name, { timeout: 150000 });
+  });
+}
+
+/**
+ * A generated city: towers of glass, of stone and of concrete, stepped and in wings, with shops and doors at
+ * their feet and plant, signs and gardens on their roofs, on streets marked with lines and crossings.
+ */
+for (const grid of [
+  { label: '四角', name: 'city' },
+  { label: 'ヘクス（縦）', name: 'city-hex-flat' },
+]) {
+  test(`a generated ${grid.name} builds its towers of their kits, and marks its streets`, async ({ page }) => {
+    test.setTimeout(600000);
+    await prepare(page);
+    await becomeGm(page);
+    await closePanels(page);
+    await freeze(page);
+    await buildSettlement(page, 'ビル群', '2024', grid.label);
     await hideFloorLight(page);
     await holdTorches(page);
     await hidePieces(page);

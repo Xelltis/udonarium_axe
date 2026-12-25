@@ -6,6 +6,7 @@ import {
   isPlainChatLogStyle,
   isRichChatLogStyle,
 } from '@axe/domain/chat/chat-log-style';
+import { isDarkChatLogStyle } from '@axe/domain/chat/chat-log-swatch';
 import { CHAT_LOG_THEME_CSS } from '@axe/domain/chat/chat-log-theme-css';
 
 describe('the chat log styles', () => {
@@ -36,5 +37,14 @@ describe('the chat log styles', () => {
     expect(isChatLogStyle('washi')).toBe(true);
     expect(isChatLogStyle('vaporwave')).toBe(false);
     expect(isChatLogStyle(null)).toBe(false);
+  });
+
+  it('takes a style for a dark page just where its stylesheet draws one', () => {
+    for (const style of CHAT_LOG_STYLES.filter(isRichChatLogStyle)) {
+      const drawnDark = CHAT_LOG_THEME_CSS[style].includes('color-scheme:dark');
+      expect(isDarkChatLogStyle(style), style).toBe(drawnDark);
+    }
+    expect(isDarkChatLogStyle('standard')).toBe(false);
+    expect(isDarkChatLogStyle('coc')).toBe(false);
   });
 });

@@ -494,7 +494,7 @@ export class BattleCutInOverlayComponent {
     const entry = fighterEntry(elapsed);
     const step = attackerStep(elapsed, timeline);
     const blow = this.blow();
-    const role = blow ? castRoleOf(blow.effectKind) : 'attack';
+    const role = blow ? castRoleOf(blow) : 'attack';
     const nowMs = frameClock();
     const playing = this.serial();
     return this.views().flatMap((view) => {
@@ -723,6 +723,7 @@ export class BattleCutInOverlayComponent {
           cellPx: BATTLE_SCENE_CELL_PX,
           resolveFooting: (identifier) => footings.get(identifier) ?? null,
           resolveHeight: (identifier) => (footings.has(identifier) ? BATTLE_FIGURE_PX : null),
+          resolvePicture: (identifier) => this.images.get(identifier)?.url ?? '',
         },
         drawn
       );

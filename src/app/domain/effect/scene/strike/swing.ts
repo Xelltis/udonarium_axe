@@ -1,4 +1,4 @@
-import { speedLines, type Swing } from '@axe/domain/effect/scene/blade/crescent';
+import { crescentRibbons, speedLines, type Swing } from '@axe/domain/effect/scene/blade/crescent';
 import { flowingMote } from '@axe/domain/effect/scene/breath/breath-draw';
 import { nothingStaged, outCubic, type Stage, type Staged, within } from '@axe/domain/effect/scene/choreography';
 import { kickedDust } from '@axe/domain/effect/scene/earth/earth-dust';
@@ -14,19 +14,23 @@ import {
   layShockRing,
   thrownSparks,
 } from '@axe/domain/effect/scene/fire/fire-parts';
-import { ball, floorMark, keptFor, stageKey, throwerFor } from '@axe/domain/effect/scene/parts';
-import { bluntArcRibbons, bluntHeads } from '@axe/domain/effect/scene/strike/blunt-arc';
+import {
+  ball,
+  floorMark,
+  keptFor,
+  type Point,
+  stageKey,
+  starBurst,
+  throwerFor,
+  wayBetween,
+} from '@axe/domain/effect/scene/parts';
 import {
   along,
-  drawFist,
   drawPressureRings,
   drawStamp,
-  drawStar,
   dustOf,
   laySkid,
   speedFan,
-  type StarSpike,
-  starSpikes,
   strikeFrameOf,
   strikeTonesOf,
   unit,
@@ -34,10 +38,9 @@ import {
 import { knockTurnOf } from '@axe/domain/effect/strike-looks';
 
 /*
- * A swing: a heavy blow brought down and round from overhead. The weight of it, a great fist of force,
- * is hauled back up over the one who swings it and a little to its left; it comes down in the thick
- * hard-edged arc of a blunt weapon, copies of its head left standing along it and lines of speed
- * along its sweep, dragging its afterimages through the target, and lands. A star bursts out of the point
+ * A swing: a heavy blow brought down and round from overhead. A great hammer is hauled
+ * back up over the one who swings it and a little to its left; it comes down through the air, which it
+ * leaves torn into strands behind it with lines of speed along its sweep, and lands. A star bursts out of the point
  * struck, leaning the way the blow carries on, three rings of pressure snap out round it and then go
  * on ringing, quivering about it while the sound of the blow rings; a cone of force and lines of speed
  * burst out the way it is thrown, and it is sent skidding: two scores are dragged along the floor
@@ -57,13 +60,16 @@ const SWING_DEPTH = 0.6;
 /** How thick the arc of the swing is at its head, in cells, and how far round behind its head it trails, in radians. */
 const ARC_THICK = 0.86;
 const TRAIL_TURN = 1.6;
+/** How long the hammer is, in cells, how far along it from its middle its head is, as a share of that, and how long it stands after the blow, in seconds. */
+const HAMMER_CELLS = 1.9;
+const HEAD_AT = 0.3;
+const STANDS_S = 0.22;
 /** When the rings go on ringing, and when they are still, in seconds after the blow, and how fast they quiver, in turns a second. */
 const RINGS_FROM_S = 0.08;
 const RINGS_UNTIL_S = 0.45;
 const RINGS_HZ = 13;
 
 interface SwingThrow {
-  readonly spikes: readonly StarSpike[];
   readonly dust: readonly Cloud[];
   readonly chips: readonly Rock[];
   readonly sparks: readonly ThrownMote[];
@@ -105,17 +111,17 @@ export function drawSwing(stage: Stage, lingerS: number): Staged {
 
   if (stage.seconds < sweepsAt) {
     const hauling = within(stage.seconds, 0, sweepsAt);
-    drawFist(drawn, tip, cell * (0.3 + 0.18 * hauling), heading, 0, tones, Math.min(1, hauling * 3), cell * 0.3);
+    layHammer(drawn, swing, tip, heading, cell, tones.body, Math.min(1, hauling * 4), 0);
     return drawn;
   }
   const spent = within(t, FOLLOWS_S, FOLLOWS_S + 0.3);
-  const look = { tones, thick: cell * ARC_THICK, alpha: 1, spent, ghosts: 2, heads: 4, forward };
+  const look = { tones, thick: cell * ARC_THICK, alpha: 1, spent, flowed: (stage.seconds - sweepsAt) * 5, ghosts: 2 };
   const sweptFrom = Math.max(FROM_TURN - HAULED_TURN, head - TRAIL_TURN);
-  drawn.ribbons.push(...bluntArcRibbons(swing, sweptFrom, head, look));
-  drawn.motes.push(...bluntHeads(swing, sweptFrom, head, look));
+  drawn.ribbons.push(...crescentRibbons(swing, sweptFrom, head, look));
   const lines = { tones, thick: look.thick, alpha: 1, spent: within(t, 0, 0.2), flowed: 0, ghosts: 0 };
   drawn.ribbons.push(...speedLines(swing, sweptFrom, head, lines, cell, stage.seed, 7));
-  if (t < FOLLOWS_S) drawFist(drawn, tip, cell * 0.62, heading, 0, tones, 1 - within(t, 0, FOLLOWS_S), forward);
+  const shown = 1 - within(t, STANDS_S, STANDS_S + 0.14);
+  layHammer(drawn, swing, tip, heading, cell, tones.body, shown, 0.5 * (1 - within(Math.abs(t), 0, 0.12)));
   if (t < 0) return drawn;
 
   const ends = stage.duration + lingerS - landsAt;
@@ -130,7 +136,6 @@ export function drawSwing(stage: Stage, lingerS: number): Staged {
   const thrown = keptFor(thrownByStage, stageKey(stage, ends), () => {
     const th = throwerFor(stage, ends);
     return {
-      spikes: starSpikes(14, knock, 0.55, stage.seed),
       dust: kickedDust(th, floor, th.count(12), dustOf(earth), {
         speed: [1.4, 3.6],
         size: [0.45, 0.8],
@@ -180,14 +185,40 @@ export function drawSwing(stage: Stage, lingerS: number): Staged {
     );
   }
   speedFan(drawn, struck, knock, 0.6, cell * 2.1, t, 0.3, 14, tones, stage.seed, forward);
-  const open = (0.8 + 0.2 * outCubic(within(t, 0, 0.035))) * (1 - within(t, 0.08, 0.27));
-  drawStar(drawn, along(struck, knock, cell * 0.06), cell * 1.35, thrown.spikes, tones, open, forward);
+  drawn.motes.push(...starBurst(struck, cell * 3.2, tones.glow, t / 0.25, forward + 2, 10, stage.seed));
   drawStamp(drawn, struck, cell * 0.6 * (1 - within(t, 0.03, 0.16)), tones, 1, forward + 4);
-  drawPressureRings(drawn, struck, cell * 2.3, tones, t, 0.24, 3, forward - 2);
+  drawPressureRings(drawn, struck, knock, cell * 3.6, tones, t, 0.38, 3, floor.z);
   drawRinging(drawn, stage, t, tones, forward - 3);
   for (const [index, spark] of thrown.sparks.entries()) drawSpark(drawn, spark, t, cell, ramp, index, forward);
   if (t < 0.14) drawn.lights.push({ ...struck, color: tones.pale, strength: 1 * (1 - t / 0.14), reachPx: cell * 2.2 });
   return drawn;
+}
+
+/**
+ * The hammer a heavy blow is swung with, its head at a point of the swing and driven the way it is
+ * going, its haft back to the hand within the arc; `alight` is how far it is taken to light.
+ */
+function layHammer(
+  drawn: Staged,
+  swing: Swing,
+  head: Point,
+  heading: Point,
+  cell: number,
+  color: string,
+  alpha: number,
+  alight: number
+): void {
+  if (alpha <= 0.02) return;
+  const hand = along(swing.centre, swing.toward, swing.radius * swing.depth);
+  const { way } = wayBetween(hand, head);
+  const face = unit({
+    x: way.y * heading.z - way.z * heading.y,
+    y: way.z * heading.x - way.x * heading.z,
+    z: way.x * heading.y - way.y * heading.x,
+  });
+  const size = cell * HAMMER_CELLS;
+  const at = along(head, way, -size * HEAD_AT);
+  drawn.things.push({ shape: 'mallet', ...at, size, way, face, color, alpha, alight });
 }
 
 /** A point on a swing a turn round from where it lands. */

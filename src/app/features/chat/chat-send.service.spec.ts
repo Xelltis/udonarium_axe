@@ -294,6 +294,14 @@ describe('ChatSendService', () => {
       expect(sendMessage.mock.calls.map((call: unknown[]) => call[11])).toEqual([pink, pink]);
     });
 
+    it('says every line in the colour written for the writing in the bubble, or else in the one the input gave', () => {
+      service.send(tab, line({ text: '[吹き出し:桃/白] &RS 攻撃', messColor: '#112233' }));
+      service.send(tab, line({ text: '[吹き出し:桃]攻撃', messColor: '#112233' }));
+
+      const colours = sendMessage.mock.calls.map((call: unknown[]) => call[6]);
+      expect(colours).toEqual([CHAT_COLORS.white, CHAT_COLORS.white, '#112233']);
+    });
+
     it('leaves a bubble’s colour written as words for the line to say as words', () => {
       service.send(tab, line({ text: '\\[吹き出し:桃]&RS' }));
 

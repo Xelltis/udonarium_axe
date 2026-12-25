@@ -104,6 +104,12 @@ export class EffectPreset extends GameObject {
   @SyncVar() areaRadius: number = 0;
   /** The particles scattered along the way. Empty for whatever the family gives. */
   @SyncVar() moteStyle: string = '';
+  /** How a weapon thrown flies, and what becomes of it where it strikes. Empty for as that weapon does. */
+  @SyncVar() thrownFlight: string = '';
+  @SyncVar() thrownEnd: string = '';
+  /** The picture thrown, for a projectile that is one, and which way its tip points in it, in degrees clockwise from the top. */
+  @SyncVar() thrownImageIdentifier: string = '';
+  @SyncVar() thrownImageTurn: number = 0;
 
   /**
    * The run this effect goes through, written as a list of stages.
@@ -250,6 +256,12 @@ export class EffectPreset extends GameObject {
   /** What a projectile looks like in flight. A stored look the tool does not know reads as a bolt. */
   get projectileLook(): ProjectileStyle {
     return isProjectileStyle(this.projectileStyle) ? this.projectileStyle : 'bolt';
+  }
+
+  /** Which way the tip of the picture thrown points in it, in degrees clockwise from the top. */
+  get thrownTipTurn(): number {
+    const turn = Number(this.thrownImageTurn);
+    return Number.isFinite(turn) ? ((turn % 360) + 360) % 360 : 0;
   }
 
   /** The grade as one of 1, 2 or 3. A stored grade that is not a number reads as 2. */

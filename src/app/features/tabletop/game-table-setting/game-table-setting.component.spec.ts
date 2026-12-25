@@ -273,6 +273,24 @@ describe('GameTableSettingComponent', () => {
       expect(table.name).toBe('テスト卓');
     });
 
+    it('offers every kind of weather in its group, and lays the one picked with its ground and its wind', async () => {
+      const root: HTMLElement = fixture.nativeElement;
+      const kinds = root.querySelector<HTMLSelectElement>('select[name="tableWeatherKind"]')!;
+      expect(kinds.querySelectorAll('optgroup')).toHaveLength(5);
+      expect(kinds.querySelectorAll('optgroup option')).toHaveLength(30);
+
+      kinds.value = 'petals';
+      kinds.dispatchEvent(new Event('change'));
+      fixture.detectChanges();
+      await fixture.whenStable();
+      enter('tableWeatherGroundPercent', '80');
+      const winds = root.querySelector<HTMLSelectElement>('select[name="tableWeatherWind"]')!;
+      winds.value = winds.options[4].value;
+      winds.dispatchEvent(new Event('change'));
+
+      expect([table.weatherKind, table.weatherGround, table.weatherWind]).toEqual(['petals', 0.8, 180]);
+    });
+
     it('sizes the table from its width and height sliders', () => {
       enter('tableWidth', '30');
       enter('table-height-range', '25');

@@ -1,37 +1,41 @@
+import { thinned } from '@axe/core/util/thinned';
+import { groundRuleOf } from '@axe/domain/tabletop/battlefield/battlefield-climate';
 import type { BattlefieldFort, BattlefieldRampart } from '@axe/domain/tabletop/battlefield/battlefield-fort';
 import {
   BATTLEFIELD_GROUND_IDS,
-  BATTLEFIELD_GROUNDS,
   type BattlefieldGroundId,
   battlefieldTexture,
 } from '@axe/domain/tabletop/battlefield/battlefield-ground';
 import {
+  type BattlefieldFluid,
+  type BattlefieldGroves,
+  battlefieldGroves,
+  type BattlefieldLook,
+  battlefieldLookOf,
+} from '@axe/domain/tabletop/battlefield/battlefield-look';
+import {
   BATTLEFIELD_BUILDING_LOOKS,
   BATTLEFIELD_MODEL_SIZES,
 } from '@axe/domain/tabletop/battlefield/battlefield-models';
+import { mountainLookOf } from '@axe/domain/tabletop/battlefield/battlefield-mountains';
+import { battlefieldRelief, isPaintedGround } from '@axe/domain/tabletop/battlefield/battlefield-paint';
 import type { BattlefieldPlan } from '@axe/domain/tabletop/battlefield/battlefield-plan';
 import type { BattlefieldCrossing } from '@axe/domain/tabletop/battlefield/battlefield-roads';
-import {
-  battlefieldCrown,
-  type BattlefieldGroves,
-  battlefieldGroves,
-  battlefieldWash,
-} from '@axe/domain/tabletop/battlefield/battlefield-season';
 import type { BattlefieldSide } from '@axe/domain/tabletop/battlefield/battlefield-sites';
 import type { BattlefieldBuilding, BattlefieldFixture } from '@axe/domain/tabletop/battlefield/battlefield-town';
 import type { BattlefieldGrove } from '@axe/domain/tabletop/battlefield/battlefield-woods';
 import { TURN_TO_FACE } from '@axe/domain/tabletop/cell-steps';
 import { mergeMaskToRects } from '@axe/domain/tabletop/dungeon/rect-merge';
+import { patchesOver } from '@axe/domain/tabletop/field/ambience-patches';
 import { FIELD_ATMOSPHERES, FIELD_PROP_SHAPES } from '@axe/domain/tabletop/field/field-atmosphere';
-import { fieldModelDrawnSize } from '@axe/domain/tabletop/field/field-models';
-import { levelUnder } from '@axe/domain/tabletop/field/field-sample-points';
 import { FIXTURES, THINGS, WALLS } from '@axe/domain/tabletop/field/settlement-blocks';
 import { SETTLEMENT_WALL_HEIGHTS } from '@axe/domain/tabletop/field/settlement-layout';
 import { outwardTurn } from '@axe/domain/tabletop/field/settlement-models';
 import { TOWN_KITS } from '@axe/domain/tabletop/field/town-models';
-import { type GeneratedWater, watersInLots, watersOver } from '@axe/domain/tabletop/field/water-areas';
+import { areasOver, watersInLots, watersOver } from '@axe/domain/tabletop/field/water-areas';
 import { blockLiftsTo } from '@axe/domain/tabletop/ground/block-lift';
-import { type GroundRaster, groundRasterOver } from '@axe/domain/tabletop/ground/ground-raster';
+import type { GroundRaster } from '@axe/domain/tabletop/ground/ground-raster';
+import { hazardPresetOf } from '@axe/domain/tabletop/hazard-presets';
 import { isHexGrid } from '@axe/domain/tabletop/hex-geometry';
 import {
   MAP_HEAVY_TERRAINS,
@@ -39,6 +43,7 @@ import {
   type MapAmbience,
   type MapBlock,
   type MapBlocks,
+  type MapHarm,
   type MapMood,
   type MapPaint,
   type MapRect,
@@ -47,6 +52,7 @@ import {
   type MapTint,
 } from '@axe/domain/tabletop/map-blocks';
 import { isBundledModelName } from '@axe/domain/tabletop/placeable-models';
+import { mixHex } from '@axe/domain/tabletop/world/sky-dome';
 
 /** How a planned battlefield is to be built. */
 export interface BattlefieldBuildOptions {
@@ -55,7 +61,7 @@ export interface BattlefieldBuildOptions {
    * built of blocks.
    */
   readonly models?: boolean;
-  /** Whether what is slow to cross costs a piece more. Left out, it does. */
+  /** Whether what is slow to cross costs a piece more, and lava burns whoever is in it. Left out, they do. */
   readonly costs?: boolean;
   /** Whether where the two sides come up is shown on the ground. Left out, it is. */
   readonly zones?: boolean;
@@ -78,17 +84,10 @@ export interface BattlefieldBuild {
 }
 
 /** What things of a battlefield are called on the table that no other generated map names already. */
-export const BATTLEFIELD_THING_IDS = ['house', 'shop', 'inn', 'church', 'bridge', 'jetty'] as const;
+export const BATTLEFIELD_THING_IDS = ['house', 'shop', 'inn', 'church', 'bridge', 'jetty', 'lava'] as const;
 
-/** A battlefield is fought on by day, in the open and under no weather, with its cells drawn. */
-const MOOD: MapMood = {
-  darkness: 0,
-  ambientColor: '#141a10',
-  weatherKind: '',
-  weatherDensity: 0,
-  gridShow: true,
-  torches: 0,
-};
+/** A battlefield is fought on by day and in the open, with its cells drawn, under the weather of its land. */
+const DAYLIGHT = { darkness: 0, gridShow: true, torches: 0 };
 
 /** The colour of each side, laid so thickly on the ground it comes up on that it is told for itself on any of it. */
 export const BATTLEFIELD_SIDE_COLORS: Readonly<Record<BattlefieldSide, string>> = {
@@ -115,16 +114,19 @@ export function battlefieldZoneTints(plan: BattlefieldPlan): BattlefieldZoneTint
 export function buildBattlefield(plan: BattlefieldPlan, options: BattlefieldBuildOptions = {}): BattlefieldBuild {
   const { models = false, costs = true, zones = true, hasModel = isBundledModelName } = options;
   const has = (model: string) => models && hasModel(model);
-  const ground = battlefieldRelief(plan);
+  const ground = battlefieldRelief(plan, zones);
+  const look = battlefieldLookOf(plan.request.makeup.climate, plan.request.season);
+  const harms = costs ? harmfulGround(plan, look) : [];
   return {
     size: { width: plan.width, height: plan.height },
-    mood: MOOD,
+    mood: { ...DAYLIGHT, ...look.weather },
     blocks: {
-      blocks: standing(plan, ground, has),
-      paint: painted(plan),
-      tints: [...washed(plan), ...(zones ? battlefieldZoneTints(plan) : [])],
-      ambiences: watersOf(plan),
-      ...(costs ? { slows: slowGround(plan) } : {}),
+      blocks: standing(plan, look, ground, has),
+      paint: painted(plan, look),
+      tints: [...washed(plan, look), ...(zones ? battlefieldZoneTints(plan) : [])],
+      ambiences: [...fluidsOf(plan, look), ...dressed(plan, look)],
+      ...(costs ? { slows: slowGround(plan, look) } : {}),
+      ...(harms.length > 0 ? { harms } : {}),
       traps: [],
       torchRooms: [],
       torchSpots: [],
@@ -132,24 +134,6 @@ export function buildBattlefield(plan: BattlefieldPlan, options: BattlefieldBuil
     },
     ground,
   };
-}
-
-/**
- * The ground of a battlefield as the table keeps it, or null where it is flat: every cell at its own
- * level over its middle, and the slopes between a raised cell and the plain within the raised one, as
- * those down to the bed of water are within the water, so that the plain and all that stands on it is
- * level to its edges.
- */
-export function battlefieldRelief(plan: BattlefieldPlan): GroundRaster | null {
-  if (plan.levels.every((level) => level === 0)) return null;
-  const { width, height, land, levels, request } = plan;
-  const levelAt = (x: number, y: number) =>
-    x < 0 || y < 0 || x >= width || y >= height ? land : levels[y * width + x];
-  return groundRasterOver({ width, height }, request.gridType, (x, y) => {
-    const raised = -levelUnder(request.gridType, x, y, (cx, cy) => -Math.max(levelAt(cx, cy), land));
-    const sunk = levelUnder(request.gridType, x, y, (cx, cy) => Math.min(levelAt(cx, cy), land));
-    return raised + sunk - land;
-  });
 }
 
 function maskOf(plan: BattlefieldPlan, grounds: readonly BattlefieldGroundId[]): Uint8Array {
@@ -162,10 +146,10 @@ function rectsOf(plan: BattlefieldPlan, grounds: readonly BattlefieldGroundId[])
 }
 
 /** The ground painted a picture at a time, in as few rectangles as cover it. */
-function painted(plan: BattlefieldPlan): MapPaint[] {
+function painted(plan: BattlefieldPlan, look: BattlefieldLook): MapPaint[] {
   const kinds = new Map<string, BattlefieldGroundId[]>();
   for (const ground of BATTLEFIELD_GROUND_IDS) {
-    const texture = battlefieldTexture(ground, plan.request.townStyle);
+    const texture = battlefieldTexture(ground, plan.request.townStyle, look.textures);
     kinds.set(texture, [...(kinds.get(texture) ?? []), ground]);
   }
   return [...kinds].flatMap(([texture, grounds]) =>
@@ -177,54 +161,106 @@ function painted(plan: BattlefieldPlan): MapPaint[] {
   );
 }
 
-/** What the season lays over the ground, in as few rectangles as cover each kind of it. */
-function washed(plan: BattlefieldPlan): MapTint[] {
+/**
+ * What the land and its season lay over the ground, in as few rectangles as cover each kind of it. A road of
+ * tarmac wears what the streets do.
+ */
+function washed(plan: BattlefieldPlan, { washes, wear }: BattlefieldLook): MapTint[] {
   return BATTLEFIELD_GROUND_IDS.flatMap((ground) => {
-    const wash = battlefieldWash(ground, plan.request.season);
+    const isPaved = ground === 'road' && !isPaintedGround(ground, wear, plan.request.townStyle);
+    const wash = washes[isPaved ? 'street' : ground];
     return wash ? rectsOf(plan, [ground]).map((rect) => ({ rect, ...wash })) : [];
   });
 }
 
-/** What is slow to cross, a kind of ground at a time, each shown in its own colour of the legend. */
-function slowGround(plan: BattlefieldPlan): MapSlowGround[] {
+/** How much of the colour of the snow is in the colour ground slow to cross is shown in under it. */
+const SNOWED_OVER = 0.6;
+
+/**
+ * What is slow to cross, a kind of ground at a time, each shown in its own colour of the legend, and
+ * under snow in a paler one.
+ */
+function slowGround(plan: BattlefieldPlan, { washes }: BattlefieldLook): MapSlowGround[] {
+  const { makeup, season } = plan.request;
   return BATTLEFIELD_GROUND_IDS.flatMap((ground) => {
-    const { extraCost, color } = BATTLEFIELD_GROUNDS[ground];
-    return extraCost > 0 ? rectsOf(plan, [ground]).map((rect) => ({ rect, extraCost, color })) : [];
+    const { extraCost, color } = groundRuleOf(ground, makeup.climate);
+    if (extraCost === 0) return [];
+    const wash = season === 'winter' ? washes[ground] : undefined;
+    const shown = wash ? mixHex(color, wash.color, SNOWED_OVER) : color;
+    return rectsOf(plan, [ground]).map((rect) => ({ rect, extraCost, color: shown }));
   });
 }
 
-/** The water of a river: clear and running. */
-const RIVER_WATER = { surface: 0, color: '#3f7f94', turbidity: 0.2, dirt: 0, leaves: 0, ice: 0, flowSpeed: 0.45 };
-
 /**
- * The water over everything wet, its surface at the board: a coast's own over the sea, the lakes and
- * the shallows, and a river's running the way it runs.
+ * What lies in every bed of water, its surface at the board: water of the kind's own look, a river's running
+ * the way it runs where it runs at all, and in place of it lava.
  */
-function watersOf(plan: BattlefieldPlan): MapAmbience[] {
+function fluidsOf(plan: BattlefieldPlan, { fluids, runs }: BattlefieldLook): MapAmbience[] {
   const { width, height, request, rivers } = plan;
-  const [deep, shallow] = FIELD_ATMOSPHERES.coast.bands.map(({ water }): GeneratedWater => {
-    const { color = '', turbidity = 0, dirt = 0, leaves = 0, ice = 0 } = water ?? {};
-    return { surface: 0, color, turbidity, dirt, leaves, ice };
+  const lying = new Map<BattlefieldFluid, BattlefieldGroundId[]>();
+  for (const ground of BATTLEFIELD_GROUND_IDS) {
+    const fluid = fluids[ground];
+    if (fluid && !(ground === 'river' && runs > 0)) lying.set(fluid, [...(lying.get(fluid) ?? []), ground]);
+  }
+  const still = [...lying].flatMap(([fluid, grounds]) => {
+    const mask = maskOf(plan, grounds);
+    if ('water' in fluid) return watersOver(mask, width, height, request.gridType, fluid.water);
+    return areasOver(mask, width, height, request.gridType).map((rect): MapAmbience => ({
+      rect,
+      kind: 'lava',
+      density: fluid.lava,
+      name: 'lava',
+    }));
   });
+  const river = fluids.river;
+  if (!river || !('water' in river) || runs === 0) return still;
   const running = rivers.flatMap(({ cells, flows }) =>
     cells.flatMap((index, at) =>
       BATTLEFIELD_GROUND_IDS[plan.ground[index]] === 'river' ? [{ index, lot: String(flows[at]) }] : []
     )
   );
   return [
-    ...watersOver(maskOf(plan, ['sea', 'lake']), width, height, request.gridType, deep),
-    ...watersOver(maskOf(plan, ['shallows']), width, height, request.gridType, shallow),
+    ...still,
     ...watersInLots(running, width, height, request.gridType, (flow) => ({
-      ...RIVER_WATER,
+      ...river.water,
+      flowSpeed: runs,
       flowDirection: Number(flow),
     })),
   ];
 }
 
+/** The ground that burns whoever is in it: wherever there is lava, as a pool of it laid by hand does. */
+function harmfulGround(plan: BattlefieldPlan, { fluids }: BattlefieldLook): MapHarm[] {
+  const burning = BATTLEFIELD_GROUND_IDS.filter((ground) => fluids[ground] && 'lava' in fluids[ground]);
+  const { amount, ailment, moment, color } = hazardPresetOf('lava');
+  return rectsOf(plan, burning).map((rect) => ({ rect, thing: 'lava', amount, ailment, moment, color }));
+}
+
+/** What grows, blows and smokes on the ground, in patches clear of where the sides come up. */
+function dressed(plan: BattlefieldPlan, { dressings }: BattlefieldLook): MapAmbience[] {
+  const { width, height, request, zones } = plan;
+  const inZone = (index: number) =>
+    zones.some(({ rect: { x, y, w, h } }) => {
+      const column = (index % width) - x;
+      const row = Math.floor(index / width) - y;
+      return column >= 0 && row >= 0 && column < w && row < h;
+    });
+  return dressings.flatMap((dressing, at) => {
+    const mask = maskOf(plan, dressing.on);
+    const cells = Array.from(mask.keys()).filter((index) => mask[index] && !inZone(index));
+    return patchesOver(dressing, cells, { width, height }, 1, request.gridType, request.seed + 9973 + at * 131);
+  });
+}
+
 type HasModel = (model: string) => boolean;
 
 /** Everything that stands on a battlefield, the trees last and as many blocks to each as the table has room for. */
-function standing(plan: BattlefieldPlan, ground: GroundRaster | null, has: HasModel): MapBlock[] {
+function standing(
+  plan: BattlefieldPlan,
+  look: BattlefieldLook,
+  ground: GroundRaster | null,
+  has: HasModel
+): MapBlock[] {
   const isHex = isHexGrid(plan.request.gridType);
   const built = [
     ...plan.towns.flatMap((town, at) => [
@@ -234,23 +270,15 @@ function standing(plan: BattlefieldPlan, ground: GroundRaster | null, has: HasMo
     ...plan.forts.flatMap((fort) => fort.ramparts.map((rampart) => rampartBlock(rampart, fort, isHex, has))),
     ...plan.crossings.flatMap((crossing) => crossingBlocks(crossing, isHex, has)),
   ];
-  const grown = battlefieldGroves(plan.request.season, has);
+  const grown = battlefieldGroves(look, has);
   const leastTrees = plan.groves.length;
-  const courses = built.length + plan.peaks.length * PEAK_COURSES.length + leastTrees <= MAP_HEAVY_TERRAINS;
-  const peaks = peakBlocks(plan, ground, courses ? PEAK_COURSES : [PEAK_WHOLE], has);
+  const courses = built.length + plan.peaks.length * MOUNTAIN_COURSES.length + leastTrees <= MAP_HEAVY_TERRAINS;
+  const peaks = mountainBlocks(plan, look, ground, courses ? MOUNTAIN_COURSES : [MOUNTAIN_WHOLE], has);
   const others = built.length + peaks.length;
   const parts = grown ? 1 : partsWithin(MAP_HEAVY_TERRAINS - others, plan.groves.length);
   const groves = thinned(plan.groves, Math.floor((MAP_MAX_TERRAINS - others) / parts));
-  const crown = battlefieldCrown(plan.request.season);
-  const trees = groves.flatMap((grove) => (grown ? [groveBlock(grove, grown)] : treeBlocks(grove, parts, crown)));
+  const trees = groves.flatMap((grove) => (grown ? [groveBlock(grove, grown)] : treeBlocks(grove, parts, look.crown)));
   return [...built, ...peaks, ...trees];
-}
-
-/** So many of a list spread evenly along it, or all of it where there are no more. */
-function thinned<T>(list: readonly T[], most: number): readonly T[] {
-  if (list.length <= most) return list;
-  const left = Math.max(0, most);
-  return list.filter((_, at) => Math.floor(((at + 1) * left) / list.length) > Math.floor((at * left) / list.length));
 }
 
 /** What a thing is where it is a box no piece gets past or onto. */
@@ -485,58 +513,85 @@ function treeBlocks({ rect }: BattlefieldGrove, parts: number, crown: string): M
 const TRUNK_SHARE = 0.22;
 const SOLID_CROWN = 0.72;
 
-/** How much of a peak's rock is let into the ground it stands on, in cells, so that it rises out of the slope. */
-const PEAK_SUNK = 0.5;
-/** The courses a peak is built of, each by how much of its width it is and how tall, in cells over the ground. */
-const PEAK_COURSES = [
-  { share: 1, tall: 0.55 },
-  { share: 0.68, tall: 0.5 },
+/** How much of a mountain is let into the ground it stands on, in cells, so that it rises out of the slope. */
+const MOUNTAIN_SUNK = 0.3;
+/**
+ * How far the foot of a mountain reaches past its cells, taken over both sides, in cells: into the foot of
+ * the next, so that they make one range, but over the middle of no cell that is not its own.
+ */
+const MOUNTAIN_REACH = 0.8;
+/** The same on a hex alone, whose neighbours lie nearer. */
+const LONE_HEX_REACH = 0.6;
+/** The courses a mountain is built of without a model, each by how much of its width and of its height it is. */
+const MOUNTAIN_COURSES = [
+  { share: 1, tall: 0.42 },
+  { share: 0.66, tall: 0.33 },
+  { share: 0.36, tall: 0.25 },
 ];
-/** A peak built of one block, where a table has many. */
-const PEAK_WHOLE = { share: 1, tall: 0.9 };
-const PEAK_MODEL = 'rock_outcrop';
+/** A mountain built of one block, where a table has many. */
+const MOUNTAIN_WHOLE = { share: 0.9, tall: 0.6 };
+
+/** How tall a mountain stands against how it was made, by how high the board was asked to be raised, in cells. */
+function mountainRise(relief: number): number {
+  return 0.7 + relief * 0.15;
+}
 
 /**
- * The rock on every peak, which no piece gets past or onto: its model as large as its cells let it be,
- * or its courses.
+ * The mountains on the peaks, which no piece gets past or onto, each its model or its courses of rock,
+ * turned and steep by where it stands, and as much taller or lower than it was made as it is wider or
+ * narrower.
  */
-function peakBlocks(
+function mountainBlocks(
   plan: BattlefieldPlan,
+  { rock, summit, mountains }: BattlefieldLook,
   ground: GroundRaster | null,
   courses: readonly { share: number; tall: number }[],
   has: HasModel
 ): MapBlock[] {
-  const { side, top } = FIELD_PROP_SHAPES.outcrop;
+  const { gridType, relief, seed } = plan.request;
+  const isHex = isHexGrid(gridType);
   const lifts = new Map<number, ReturnType<typeof blockLiftsTo>>();
   const liftTo = (level: number) => {
     let lift = lifts.get(level);
-    if (!lift) lifts.set(level, (lift = blockLiftsTo(level, ground, plan.request.gridType)));
+    if (!lift) lifts.set(level, (lift = blockLiftsTo(level, ground, gridType)));
     return lift;
   };
   return plan.peaks.flatMap((rect) => {
-    const over = ground ? plan.levels[rect.y * plan.width + rect.x] - PEAK_SUNK : 0;
-    const wide = rect.w - LOT_MARGIN;
-    const sunk = ground ? PEAK_SUNK : 0;
-    if (has(PEAK_MODEL)) {
-      const drawn = fieldModelDrawnSize(PEAK_MODEL, wide, Infinity);
-      const stand = { rect, footprint: { w: wide, d: wide } };
-      const altitude = liftTo(over + sunk / 2)(stand);
+    const { model, side, turn, steep } = mountainLookOf(rect, seed, plan.width);
+    const ofSeven = isHex && rect.w > 1;
+    const middle = ofSeven ? { x: rect.x + 1, y: rect.y + 1 } : rect;
+    const over = ground ? plan.levels[middle.y * plan.width + middle.x] - MOUNTAIN_SUNK : 0;
+    const sunk = ground ? MOUNTAIN_SUNK : 0;
+    const drawn = [`${model}${mountains}`, model].find(has);
+    const seven = drawn ? SEVEN_HEXES.drawn : SEVEN_HEXES.built;
+    const reach = isHex ? LONE_HEX_REACH : MOUNTAIN_REACH;
+    const across = ofSeven ? seven : { w: rect.w + reach, d: rect.h + reach };
+    const slope = (steep * Math.sqrt(across.w * across.d)) / (side + MOUNTAIN_REACH);
+    const tall = BATTLEFIELD_MODEL_SIZES[model].tall * slope * mountainRise(relief);
+    const standsOn = ofSeven ? { standsOn: middle } : {};
+    if (drawn) {
+      const stand = { rect, footprint: across, ...standsOn };
+      const altitude = liftTo(over)(stand);
       return [
         {
-          ...shutBox(rect, 'outcrop', drawn.tall, side, top),
+          ...shutBox(rect, 'outcrop', tall + sunk, rock, rock),
           ...stand,
           ...(altitude ? { altitude } : {}),
-          model: PEAK_MODEL,
+          model: drawn,
+          modelTurn: turn,
         },
       ];
     }
     let from = 0;
-    return courses.map(({ share, tall }) => {
-      const height = from === 0 ? tall + sunk : tall;
-      const stand = { rect, footprint: { w: wide * share, d: wide * share } };
+    return courses.map((course, at) => {
+      const top = side > 1 && at === MOUNTAIN_COURSES.length - 1 ? summit : rock;
+      const height = course.tall * tall + (from === 0 ? sunk : 0);
+      const foot = ofSeven ? seven : { w: rect.w - LOT_MARGIN, d: rect.h - LOT_MARGIN };
+      const footprint = { w: foot.w * course.share, d: foot.d * course.share };
+      const stand = { rect, footprint, ...standsOn };
       const altitude = (liftTo(over)(stand) ?? 0) + from;
       from += height;
-      return { ...shutBox(rect, 'outcrop', height, side, top), ...stand, ...(altitude ? { altitude } : {}) };
+      return { ...shutBox(rect, 'outcrop', height, rock, top), ...stand, ...(altitude ? { altitude } : {}) };
     });
   });
 }

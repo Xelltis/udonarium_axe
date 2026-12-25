@@ -121,7 +121,8 @@ describe('riding in an adventure', () => {
       };
       const floor = await mounted(key);
       expect(floor.piece('a').rideSeat).toBe(seat);
-      harden(floor.piece('m'));
+      // A rider knocked down lets go of the reins, and a mount left to itself has its turn after all.
+      for (const letter of ['m', 'a']) harden(floor.piece(letter));
       expect((await turnsOf(floor)).includes('m')).toBe(hasTurn);
     });
 

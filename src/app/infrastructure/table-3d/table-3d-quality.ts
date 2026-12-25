@@ -37,6 +37,11 @@ export interface Table3dQualityPlan {
    * of it, or moving thirty times a second, the edge read from four and fainter.
    */
   readonly pictureEffects: 'full' | 'light';
+  /**
+   * How much of the weather is drawn: all of it, or half of what is in the air, two sheets of fog at
+   * the most, no splashes where the rain lands and nothing shown in the puddles.
+   */
+  readonly weather: 'full' | 'light';
 }
 
 export const TABLE_3D_QUALITY: Readonly<Record<Table3dQuality, Table3dQualityPlan>> = {
@@ -49,6 +54,7 @@ export const TABLE_3D_QUALITY: Readonly<Record<Table3dQuality, Table3dQualityPla
     standingMotion: true,
     floorPicturePx: 4096,
     pictureEffects: 'full',
+    weather: 'full',
   },
   standard: {
     shadowedLights: 2,
@@ -59,6 +65,7 @@ export const TABLE_3D_QUALITY: Readonly<Record<Table3dQuality, Table3dQualityPla
     standingMotion: true,
     floorPicturePx: 4096,
     pictureEffects: 'full',
+    weather: 'full',
   },
   light: {
     shadowedLights: 0,
@@ -69,6 +76,7 @@ export const TABLE_3D_QUALITY: Readonly<Record<Table3dQuality, Table3dQualityPla
     standingMotion: false,
     floorPicturePx: 2048,
     pictureEffects: 'light',
+    weather: 'light',
   },
 };
 

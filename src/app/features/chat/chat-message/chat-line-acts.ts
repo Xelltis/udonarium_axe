@@ -5,6 +5,7 @@ import { ChatLineEditService } from '@axe/application/chat/chat-line-edit.servic
 import { ChatLogClearService } from '@axe/application/chat/chat-log-clear.service';
 import { ChatMessageService } from '@axe/application/chat/chat-message.service';
 import { ChatReactionService } from '@axe/application/chat/chat-reaction.service';
+import { readableMessageName, readableMessageText, readsLinesIn } from '@axe/application/chat/readable-message';
 import { StampRulesService } from '@axe/application/chat/stamp-rules.service';
 import { TRANSLATE_FN } from '@axe/application/i18n/translate.token';
 import { RolePermissionService } from '@axe/application/permission/role-permission.service';
@@ -233,7 +234,7 @@ export class ChatLineActs {
     if (!this.tabletopDisplay.settings().multiAngleTickerEnabled) return false;
     const message = this.host.message();
     this.objectChange.versionOf(message.identifier)();
-    return formatChatTickerMessage(message) != null;
+    return formatChatTickerMessage(message, readsLinesIn(this.t)) != null;
   });
 
   /** Puts this line in the ticker running round the table, where that ticker is shown at all. */
@@ -384,6 +385,9 @@ export class ChatLineActs {
   clickShareAsMemo(): void {
     if (!this.abilities.shareAsMemo) return;
     const msg = this.chatMessage;
-    if (this.tabletopActions.layChatLineAsNote(msg.name ?? '', msg.text ?? '')) SoundEffect.play(PresetSound.cardPut);
+    const words = readableMessageText(msg, this.t);
+    if (this.tabletopActions.layChatLineAsNote(readableMessageName(msg, this.t), words)) {
+      SoundEffect.play(PresetSound.cardPut);
+    }
   }
 }

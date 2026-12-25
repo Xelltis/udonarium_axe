@@ -59,6 +59,12 @@ function writtenBodyOf<P extends PartPiece>(piece: P, find: (identifier: string)
   return body && body.isSetOut ? body : null;
 }
 
+/** The parts of a body in the order they are listed under it: by the place each is given, and as they came where that is alike. */
+export function inPartOrder<P extends { readonly partOrder: number }>(parts: readonly P[]): P[] {
+  const placeOf = (part: P) => Number(part.partOrder) || 0;
+  return [...parts].sort((a, b) => placeOf(a) - placeOf(b));
+}
+
 /** How the parts of a body take their turns: together with the body, in its turn, or each a turn of its own. */
 export type PartTurns = 'together' | 'own';
 

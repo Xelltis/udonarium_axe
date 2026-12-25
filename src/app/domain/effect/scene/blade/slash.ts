@@ -1,13 +1,19 @@
 import { type BladeTones, bladeTonesOf } from '@axe/domain/effect/scene/blade/blade-tones';
 import {
   crescentRibbons,
-  drawTipShreds,
+  drawTipSparks,
   speedLines,
   type Swing,
   swingPoint,
 } from '@axe/domain/effect/scene/blade/crescent';
-import { drawDrift, drawImpact, drawSeam, type Impact, layCutScore } from '@axe/domain/effect/scene/blade/cut-impact';
-import { drawImpactFrame } from '@axe/domain/effect/scene/blade/impact-frame';
+import {
+  drawDrift,
+  drawImpact,
+  drawSeam,
+  type Impact,
+  layCutScore,
+  LINE_REACH_SWUNG,
+} from '@axe/domain/effect/scene/blade/cut-impact';
 import { drawCleave } from '@axe/domain/effect/scene/blade/slash-cleave';
 import { drawDrawingCut } from '@axe/domain/effect/scene/blade/slash-iai';
 import { drawSweep } from '@axe/domain/effect/scene/blade/slash-sweep';
@@ -27,12 +33,13 @@ import { SLASH_COMBO_OPENS_AT, slashHits } from '@axe/domain/effect/timeline/bla
 import { cutsAsWind } from '@axe/domain/effect/wind-looks';
 
 /*
- * A cut. Steel glints where the blade is drawn back, and the blade sweeps a great crescent through
- * the air across the target from the side its caster stands: thick, bright, with afterimages behind
- * it, lines of speed along it and the air torn off its point. Where it crosses, everything stops on
- * a line of light right through the target and far past it, sparks and shards burst out and a glint
- * is left; then the cut opens into a seam that sprays light and closes, the crescent hangs and
- * dissolves from its tail, the floor under the stroke is left scored, and motes drift up.
+ * A cut, seen by the way the blade went and never by the blade itself. Steel glints where it is drawn
+ * back, and a great crescent is swept through the air across the target from the side its caster stands:
+ * thick, bright, white where the edge goes, with afterimages behind it, lines of speed along it and the
+ * air torn off its point. Where it crosses, everything stops on a line of light through the target,
+ * sparks and shards burst out and a glint is left; then the cut opens into a seam that sprays light and
+ * closes, the crescent hangs and dissolves from its tail, the floor under the stroke is left scored, and
+ * motes drift up.
  *
  * The forms differ. One stroke is that and no more. A flurry is five, each from its own side and of
  * its own tint, quick and uneven and the last the largest; their crescents hang about the target
@@ -47,7 +54,7 @@ const LINGER_S = SCENE_LINGER_S.slash ?? 0.6;
 const STROKE_S = 0.13;
 const LAST_STROKE_S = 0.16;
 /** How long the crescent of one stroke hangs before it is gone, in seconds, and those of a flurry once their cuts have opened. */
-const HANGS_S = 0.5;
+const HANGS_S = 0.8;
 const BLOSSOM_FADES_S = 0.4;
 /** How long after a stroke its afterimages and its lines of speed are gone, in seconds. */
 const GHOSTS_S = 0.22;
@@ -58,18 +65,17 @@ const OPENS_AFTER_S = 0.07;
 const GAPES_S = 0.65;
 const FLURRY_GAPES_S = 0.85;
 /** How far the arc of one stroke, and of each stroke of a flurry, reaches against the reach its form gives. */
-const REACH_ALONE = 0.84;
+const REACH_ALONE = 1;
 const REACH_FLURRY = 1.05;
 /**
  * How one stroke on its own is drawn, which no stroke of a flurry is, in cells: how thick its crescent
  * is at its belly and how much further its dark rim stands out, as a share of that; how long the cut it
- * leaves is either side of the target; how hard it lands; and how large the star of its impact frame is.
+ * leaves is either side of the target; and how hard it lands.
  */
-const THICK_ALONE = 0.5;
+const THICK_ALONE = 0.68;
 const RIM_ALONE = 0.3;
 const HALF_ALONE = 1.05;
 const WEIGHT_ALONE = 1.4;
-const FRAME_ALONE = 1.6;
 /** How far towards its paler band the pale of one stroke on its own is taken from its body. */
 const PALE_ALONE = 0.45;
 /** The tints the strokes of a flurry are taken towards, the last its own colour. */
@@ -128,7 +134,7 @@ function drawStrokes(stage: Stage): Staged {
     if (before > 0 && before < GLINTS_S)
       drawGlint(drawn, swingPoint(swing, swing.from), cell * 0.9 * (1 - before / GLINTS_S), forward);
     const weight = flurry ? (last ? 1.25 : 0.75) : WEIGHT_ALONE;
-    const thick = cell * (flurry ? (last ? 0.62 : 0.38) : THICK_ALONE);
+    const thick = cell * (flurry ? (last ? 0.74 : 0.46) : THICK_ALONE);
     if (t >= clock.starts) {
       const spent = flurry
         ? Math.max(0.3 * within(t, clock.ends, clock.ends + 0.3), within(t, opensAt, opensAt + BLOSSOM_FADES_S))
@@ -145,7 +151,7 @@ function drawStrokes(stage: Stage): Staged {
       const lines = { ...look, spent: within(t, clock.ends, clock.ends + GHOSTS_S) };
       drawn.ribbons.push(...crescentRibbons(swing, swing.from, clock.head, look));
       drawn.ribbons.push(...speedLines(swing, swing.from, clock.head, lines, cell, seed + index * 13));
-      if (clock.swung < 1) drawTipShreds(drawn, swing, clock.head, look, cell, t, seed + index * 17);
+      if (clock.swung < 1) drawTipSparks(drawn, swing, clock.head, look, cell, seed + index * 17);
     }
     const impact: Impact = {
       at: swing.centre,
@@ -155,6 +161,7 @@ function drawStrokes(stage: Stage): Staged {
       ramp,
       tones,
       weight,
+      lineReach: LINE_REACH_SWUNG,
       forward,
       lowestZ: frame.lowestZ,
       floor,
@@ -165,7 +172,6 @@ function drawStrokes(stage: Stage): Staged {
       drawWaitingCut(drawn, { ...swing, travel: impact.way }, impact.half, t - crosses, opensAt - crosses);
       drawSeam(drawn, impact, t - opensAt, FLURRY_GAPES_S, last ? 2.2 : 1.8);
     } else {
-      drawImpactFrame(drawn, impact, cell * FRAME_ALONE, t - crosses);
       drawSeam(drawn, impact, t - crosses - OPENS_AFTER_S, GAPES_S, 2);
       const level = Math.hypot(swing.travel.x, swing.travel.y) || 1;
       const scored = (cell * SCORE_CELLS * within(t, crosses, crosses + 0.08)) / level;

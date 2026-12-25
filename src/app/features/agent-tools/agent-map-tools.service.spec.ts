@@ -18,6 +18,7 @@ import {
 import { agentToolOf } from '@axe/core/agent/agent-tools';
 import { selectGameTable$ } from '@axe/core/event/domain-events';
 import type { Party } from '@axe/domain/party/party';
+import { BATTLEFIELD_CLIMATE_IDS } from '@axe/domain/tabletop/battlefield/battlefield-climate';
 import { BATTLEFIELD_TOWN_STYLE_IDS } from '@axe/domain/tabletop/battlefield/battlefield-ground';
 import {
   BATTLEFIELD_AMOUNTS,
@@ -124,13 +125,15 @@ describe('AgentMapTools', () => {
   it('is described to the AI with every kind, amount, season and style of town there is, and no other', () => {
     const { input } = agentToolOf('generate_map')!;
     const enumOf = (schema: AgentSchema) => (schema as AgentStringSchema).enum;
-    const { harbour, towns, forts, ...country } = (input.properties['amounts'] as AgentObjectSchema).properties;
+    const { climate, harbour, towns, forts, ...country } = (input.properties['amounts'] as AgentObjectSchema)
+      .properties;
 
     expect(enumOf(input.properties['kind'])).toEqual(MAP_KINDS);
     expect(enumOf(input.properties['season'])).toEqual(FIELD_SEASONS);
     expect(enumOf(input.properties['town_style'])).toEqual(BATTLEFIELD_TOWN_STYLE_IDS);
+    expect(enumOf(climate)).toEqual(BATTLEFIELD_CLIMATE_IDS);
     for (const schema of Object.values(country)) expect(enumOf(schema)).toEqual(BATTLEFIELD_AMOUNTS);
-    expect(Object.keys({ harbour, towns, forts, ...country }).sort()).toEqual(
+    expect(Object.keys({ climate, harbour, towns, forts, ...country }).sort()).toEqual(
       Object.keys(BATTLEFIELD_COMPOSITIONS.town).sort()
     );
     const given = (amounts: unknown) => checkAgentInput(input, { kind: 'battlefield', amounts });

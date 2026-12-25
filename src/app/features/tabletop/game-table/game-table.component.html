@@ -240,11 +240,6 @@
     }
   </div>
 </div>
-@defer (when hasWeather()) {
-  <table-weather-overlay></table-weather-overlay>
-} @error {
-  <ng-container appReloadNotice />
-}
 @defer (when laysForeground()) {
   <table-foreground-overlay></table-foreground-overlay>
 } @error {

@@ -11,7 +11,7 @@ import {
   upCleave,
 } from '@axe/domain/effect/scene/blade/cleave-sword';
 import { drawDrift, drawImpact, drawSeam, type Impact, layHush } from '@axe/domain/effect/scene/blade/cut-impact';
-import { drawGathering } from '@axe/domain/effect/scene/blade/held-blade';
+import { drawGathering } from '@axe/domain/effect/scene/blade/gathered-light';
 import { drawImpactFrame } from '@axe/domain/effect/scene/blade/impact-frame';
 import { chestOf, cutFrameOf } from '@axe/domain/effect/scene/blade/slash-swing';
 import { nothingStaged, outCubic, type Stage, type Staged, within } from '@axe/domain/effect/scene/choreography';
@@ -135,7 +135,7 @@ export function drawCleave(stage: Stage, lingerS: number): Staged {
     seed,
   };
   drawImpact(drawn, impact, since);
-  drawImpactFrame(drawn, { ...impact, at: { ...floor, z: floor.z + cell * 0.15 } }, cell * FRAME_CELLS, since, 0.3);
+  drawImpactFrame(drawn, { ...impact, at: { ...floor, z: floor.z + cell * 0.15 } }, cell * FRAME_CELLS, since);
   drawSeam(drawn, impact, since - 0.08, 0.8, 1.5);
   const clearing = 1 - within(t, ends - CLEARS_S, ends);
   drawPillar(drawn, floor, cell, ramp, since, forward);

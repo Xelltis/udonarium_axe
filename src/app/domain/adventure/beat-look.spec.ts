@@ -9,6 +9,7 @@ import {
 } from '@axe/domain/adventure/beat-look';
 import { DEFAULT_EFFECT_PRESET_SEEDS } from '@axe/domain/effect/builtin-effect-presets';
 import type { Beat } from '@axe/domain/rules5e/battle';
+import { gearName } from '@axe/domain/rules5e/gear-names';
 import { CONDITION_NAMES, DAMAGE_KINDS, type DamageKind, type EffectArea } from '@axe/domain/rules5e/rules-data';
 import { calledSnare, SNARE_KINDS } from '@axe/domain/rules5e/snares';
 
@@ -72,6 +73,15 @@ describe('beat-look', () => {
       ]),
       ...SNARE_KINDS.flatMap((kind) => lookOfSnare(calledSnare(kind))?.preset ?? []),
       ...['Greataxe', 'Claw', 'Slam', 'Bite'].map((name) => lookOfAttack(blow(name, 'slashing'))),
+      ...['Dagger', 'Handaxe', 'Warhammer', 'Javelin', 'Trident', 'Net', 'Sling'].map((name) =>
+        lookOfAttack({ ...blow(name, 'piercing'), far: true })
+      ),
+      ...['Dwarven Thrower', 'Javelin of Lightning'].map((name) =>
+        lookOfAttack({ ...blow(name, 'piercing'), far: true })
+      ),
+      ...['acid', 'alchemists-fire', 'holy-water', 'oil', 'net'].map(
+        (id) => lookOfUse(use({ name: gearName(id, 'throw') }), [], false)?.preset
+      ),
       ...CONDITION_NAMES.map(lookOfCondition),
       lookOfDeath(true),
       lookOfDeath(false),
@@ -90,6 +100,32 @@ describe('beat-look', () => {
     expect(lookOfAttack(blow('Flaming Claw', 'fire', 'slashing'))).toBe('EffectPreset_flame_2');
     expect(lookOfAttack({ name: 'Claw', far: true, types: ['slashing'] })).toBe('EffectPreset_crescent_wave');
     expect(lookOfAttack(blow('Odd'))).toBe('EffectPreset_bash_1');
+  });
+
+  it('throws the weapon that was thrown, but shoots a bow and slings a spell as ever', () => {
+    const far = (name: string, ...types: DamageKind[]) => lookOfAttack({ name, far: true, types });
+    expect(far('Dagger', 'piercing')).toBe('EffectPreset_throw_knife_1');
+    expect(far('Handaxe', 'slashing')).toBe('EffectPreset_throw_axe_1');
+    expect(far('Light Hammer', 'bludgeoning')).toBe('EffectPreset_throw_hammer_2');
+    expect(far('Spear', 'piercing')).toBe('EffectPreset_throw_javelin_1');
+    expect(far('Trident', 'piercing')).toBe('EffectPreset_throw_trident_2');
+    expect(far('Sling', 'bludgeoning')).toBe('EffectPreset_throw_stone_1');
+    expect(far('Dwarven Thrower', 'bludgeoning')).toBe('EffectPreset_throw_mallet_3');
+    expect(far('Longbow', 'piercing')).toBe('EffectPreset_arrow_1');
+    expect(far('Rock', 'bludgeoning')).toBe('EffectPreset_stonebolt_2');
+    expect(far('Umbral Dagger', 'necrotic')).toBe('EffectPreset_darkbolt_2');
+    expect(lookOfAttack(blow('Dagger', 'piercing'))).toBe('EffectPreset_slash_iai');
+  });
+
+  it('throws what is thrown of the goods, by either book', () => {
+    expect(lookOfAttack({ name: gearName('acid', 'throw'), far: true, types: ['acid'] })).toBe(
+      'EffectPreset_throw_flask_1'
+    );
+    const lobbed = (id: string) => lookOfUse(use({ name: gearName(id, 'throw') }), [], false);
+    expect(lobbed('alchemists-fire')).toEqual({ preset: 'EffectPreset_throw_flask_2', on: 'targets' });
+    expect(lobbed('holy-water')?.preset).toBe('EffectPreset_throw_flask_holy');
+    expect(lobbed('oil')?.preset).toBe('EffectPreset_throw_flask_oil');
+    expect(lobbed('net')?.preset).toBe('EffectPreset_throw_net_1');
   });
 
   it('sends a burst to the cell aimed at, and one about its caster to the caster', () => {

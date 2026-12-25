@@ -111,7 +111,8 @@ Change the speaker's sheet values by name.
 - \`[bubble:pink]\` (or \`[吹き出し:桃]\`) anywhere in a line colours the bubble it is shown in: in the log, over its
   piece on the table, by its portrait and in the novel view. The colour is red, orange, yellow, green, cyan, blue,
   purple, pink, gray, white or black, or \`#rgb\` / \`#rrggbb\`. It is taken out of the line said; the last one
-  written wins. A line without it, spoken as a piece the seat may edit, takes that piece's chat_bubbles.
+  written wins. A second colour after a slash writes the name, the time and the words in it: \`[bubble:#335/white]\`.
+  A line without it, spoken as a piece the seat may edit, takes that piece's chat_bubbles.
 
 ## Portraits and pictures
 - \`@2\` or \`@笑顔\` as the last word picks the portrait the line is spoken with, counted from 1 or by the name given

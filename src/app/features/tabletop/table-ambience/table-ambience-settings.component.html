@@ -21,8 +21,12 @@
         [(ngModel)]="kind"
         name="ambienceKind"
       >
-        @for (k of kinds; track k) {
-          <option [value]="k">{{ kindLabel(k) }}</option>
+        @for (group of groups; track group) {
+          <optgroup [label]="'feature.ambience.groundGroup.' + group | transloco">
+            @for (k of kindsOf[group]; track k) {
+              <option [value]="k">{{ kindLabel(k) }}</option>
+            }
+          </optgroup>
         }
       </select>
 

@@ -12,39 +12,32 @@ function halved(drawn: Staged, points: number, half: 'near' | 'far') {
 
 describe('an aura of fighting spirit', () => {
   const aura = holyPresetOf('aura', 2, { durationMs: 2064, colorPrimary: '#ffe27a', colorSecondary: '#ff8a1f' });
-  const flamesOf = (drawn: Staged, half: 'near' | 'far') =>
-    halved(drawn, 7, half).filter((flame) => flame.blend === 'color');
+  const flamesOf = (drawn: Staged) => drawn.motes.filter((mote) => mote.shape === 'lick' && mote.exactDepth);
+  const tallOf = (drawn: Staged) => Math.max(...flamesOf(drawn).map((flame) => flame.z));
 
-  it('stands flames about the piece by halves, those before it thin enough to see it through', () => {
-    const drawn = stagedAt(aura, cast, 0.6);
-    const far = flamesOf(drawn, 'far');
-    const near = flamesOf(drawn, 'near');
+  it('stands flames on every side of the piece, hidden by it where they are beyond it and thin enough to see it through', () => {
+    const flames = flamesOf(stagedAt(aura, cast, 0.6));
 
-    expect(far.length).toBeGreaterThan(20);
-    expect(near.length).toBe(far.length);
-    expect(Math.max(...near.map((flame) => flame.alpha))).toBeLessThan(0.4);
-    expect(Math.max(...far.flatMap((flame) => flame.points.map((point) => point.z)))).toBeGreaterThan(CELL * 1.6);
+    expect(flames.length).toBeGreaterThan(20);
+    expect(flames.some((flame) => flame.y < TARGET.y) && flames.some((flame) => flame.y > TARGET.y)).toBe(true);
+    expect(Math.max(...flames.map((flame) => flame.alpha))).toBeLessThan(0.5);
+    expect(tallOf(stagedAt(aura, cast, 0.6))).toBeGreaterThan(CELL * 1.6);
   });
 
-  it('stands its blaze close about the piece and licks straight up past its head, rather than closing over it', () => {
-    const far = flamesOf(stagedAt(aura, cast, 0.6), 'far');
-    const offAt = (flame: (typeof far)[number], index: number) =>
-      Math.hypot(flame.points[index].x - TARGET.x, flame.points[index].y - TARGET.y);
+  it('winds sheets of force up round its flames, torn further the higher they climb', () => {
+    const sheets = stagedAt(aura, cast, 0.6).ribbons.filter((ribbon) => ribbon.lies !== undefined);
+    const highOf = (sheet: (typeof sheets)[number]) => Math.max(...sheet.points.map((point) => point.z));
+    const climbing = [...sheets].sort((a, b) => highOf(a) - highOf(b));
 
-    for (const flame of far) {
-      expect(offAt(flame, 0)).toBeLessThan(CELL * 0.6);
-      expect(offAt(flame, flame.points.length - 1)).toBeGreaterThan(offAt(flame, 0) * 0.4);
-    }
+    expect(sheets).toHaveLength(4);
+    expect(climbing.at(-1)!.torn).toBeGreaterThan(climbing[0].torn as number);
   });
 
   it('breaks out in a leap that throws sparks, and sinks back from it', () => {
     const sparks = stagedAt(aura, cast, 0.2).motes.filter(
       (mote) => mote.shape === 'spark' && Math.hypot(mote.velocity?.x ?? 0, mote.velocity?.y ?? 0) > CELL
     );
-    const tallAt = (seconds: number) =>
-      Math.max(
-        ...flamesOf(stagedAt(aura, cast, seconds), 'far').flatMap((flame) => flame.points.map((point) => point.z))
-      );
+    const tallAt = (seconds: number) => tallOf(stagedAt(aura, cast, seconds));
 
     expect(sparks.length).toBeGreaterThan(20);
     expect(tallAt(0.2)).toBeGreaterThan(tallAt(0.7) * 1.15);
@@ -59,10 +52,7 @@ describe('an aura of fighting spirit', () => {
   });
 
   it('leaps as its sound surges', () => {
-    const tallAt = (seconds: number) =>
-      Math.max(
-        ...flamesOf(stagedAt(aura, cast, seconds), 'far').flatMap((flame) => flame.points.map((point) => point.z))
-      );
+    const tallAt = (seconds: number) => tallOf(stagedAt(aura, cast, seconds));
     const calm = Math.max(tallAt(0.7), tallAt(0.74), tallAt(0.78));
 
     expect(Math.max(tallAt(0.86), tallAt(0.9), tallAt(0.94))).toBeGreaterThan(calm);

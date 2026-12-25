@@ -6,6 +6,7 @@ import { sceneCastOf } from '@axe/domain/scene/scene-cast';
 import { FilterType, type GameTable } from '@axe/domain/tabletop/game-table';
 import { foregroundFitOf, foregroundOpacityOf } from '@axe/domain/tabletop/table-foreground';
 import { TableSkyKind, tableSkyKindOf } from '@axe/domain/tabletop/table-sky';
+import { weatherGroundOf, weatherWindOf } from '@axe/domain/tabletop/world/weather/weather-laid';
 import { VOICE_ROOM_SPACES, type VoiceRoomSpace } from '@axe/domain/voice/voice-room-space';
 
 /** What a scene writes in a picture's place to take the picture away. */
@@ -149,6 +150,8 @@ export type SceneTableFields = Pick<
   | 'weatherKind'
   | 'weatherColor'
   | 'weatherDensity'
+  | 'weatherGround'
+  | 'weatherWind'
   | 'darknessEnabled'
   | 'fogEnabled'
 >;
@@ -171,11 +174,17 @@ const WALL_SHOWN_FIELD = {
 export type SceneBgs =
   { readonly mode: 'replace'; readonly identifiers: readonly string[] } | { readonly mode: 'stop' };
 
-/** The weather a scene lays: its kind, empty for a clear sky, its colour and how thick it is. */
+/**
+ * The weather a scene lays: its kind, empty for a clear sky, its colour and how thick it is, how much
+ * it changes the ground and which way its wind blows, each of the last two null where the scene leaves
+ * the table's as it is, as one made before there were any does.
+ */
 export interface SceneWeather {
   readonly kind: string;
   readonly color: string;
   readonly density: number;
+  readonly ground: number | null;
+  readonly wind: number | null;
 }
 
 function text(value: unknown): string {
@@ -247,6 +256,8 @@ export function sceneWeatherOf(value: unknown): SceneWeather | null {
     kind: typeof parsed['kind'] === 'string' ? parsed['kind'] : '',
     color: typeof parsed['color'] === 'string' ? parsed['color'] : '',
     density: ambienceDensityOf(parsed['density'] as number),
+    ground: typeof parsed['ground'] === 'number' ? weatherGroundOf(parsed['ground']) : null,
+    wind: typeof parsed['wind'] === 'number' ? weatherWindOf(parsed['wind']) : null,
   };
 }
 
@@ -355,6 +366,9 @@ export function sceneTableWrites(scene: BoardSceneLookFields, table: SceneTableF
     put('weatherKind', weather.kind);
     put('weatherColor', weather.color);
     if (ambienceDensityOf(table.weatherDensity) !== weather.density) writes.weatherDensity = weather.density;
+    const { ground, wind } = weather;
+    if (ground !== null && weatherGroundOf(table.weatherGround) !== ground) writes.weatherGround = ground;
+    if (wind !== null && weatherWindOf(table.weatherWind) !== wind) writes.weatherWind = wind;
   }
   const darkness = sceneToggleOf(scene.darkness);
   if (darkness !== undefined) put('darknessEnabled', darkness);
@@ -391,6 +405,8 @@ export function captureTableLook(table: SceneTableFields): BoardSceneLookFields 
       kind: text(table.weatherKind),
       color: text(table.weatherColor),
       density: ambienceDensityOf(table.weatherDensity),
+      ground: weatherGroundOf(table.weatherGround),
+      wind: weatherWindOf(table.weatherWind),
     }),
     darkness: table.darknessEnabled === true ? 'on' : 'off',
     fog: table.fogEnabled === true ? 'on' : 'off',

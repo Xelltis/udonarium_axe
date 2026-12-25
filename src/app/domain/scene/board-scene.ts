@@ -45,7 +45,7 @@ export class BoardScene extends GameObject {
   /** From 0 to 1, written as text so that empty can leave it alone. */
   @SyncVar() foregroundOpacity = '';
   @SyncVar() foregroundFit = '';
-  /** The weather, as JSON of its kind, colour and density; an empty kind clears the sky. */
+  /** The weather, as JSON of its kind, colour and density, its hold on the ground and its wind; an empty kind clears the sky. */
   @SyncVar() weather = '';
   /**
    * What the table shows past its board: `clock` for a sky that turns with the story's clock, or

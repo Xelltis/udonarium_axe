@@ -1,19 +1,17 @@
-import type { EffectMote, EffectRibbon } from '@axe/domain/effect/scene/effect-scene';
-import { acrossOf, glow, haze, hueOf, type Point } from '@axe/domain/effect/scene/parts';
+import type { Staged } from '@axe/domain/effect/scene/choreography';
+import type { EffectRibbon } from '@axe/domain/effect/scene/effect-scene';
+import { acrossOf, hueOf, type Point } from '@axe/domain/effect/scene/parts';
 
 /*
  * The things that fly, drawn as what they are, whatever look flies them: an arrow, with its wooden
- * shaft, its iron head and its feathers; and a missile, with its pale body, its coloured nose, its
- * fins and the flame of its motor. Each is laid along the way it flies, nose first, as long as the
- * cell it is drawn at says.
+ * shaft, its iron head and its feathers, as long as the cell it is drawn at says; and a missile, solid
+ * as the weapons thrown are. Each is laid along the way it flies, nose first.
  */
 
 const SHAFT = '#7a5532';
 const HEAD = '#c9ced6';
 const HEAD_RIM = '#4a4f57';
 const FEATHER = '#f2ece0';
-const BODY = '#e8ebef';
-const BODY_SHADE = '#8d939b';
 
 /** A point a way back from a tip along the way it flies, and aside or up from that line. */
 function along(tip: Point, way: Point, back: number, aside = 0, side: Point = { x: 0, y: 0, z: 0 }): Point {
@@ -114,76 +112,32 @@ export function stuckArrow(
     .map((ribbon) => ({ ...ribbon, alpha: ribbon.alpha * alpha }));
 }
 
+/** The missiles there are: a slim one that flies in swarms, a winged one that hunts, and a great rocket. */
+export type MissileShape = 'missile' | 'cruise' | 'rocket';
+
 /**
- * A missile flying, its nose at `tip` and pointing the way it flies: a pale body shaded beneath, a
- * coloured nose cone, four fins at its tail seen as two, and the flame of its motor streaming from the
- * tail with a light about it.
+ * Lays a missile, solid, its nose at `tip` and pointing the way it flies, `long` from nose to motor in
+ * table pixels, rolled about its length by `roll` radians from lying level; its nose and its fins are of
+ * the colour of the effect.
  */
-export function missileBody(
+export function layMissile(
+  drawn: Staged,
+  shape: MissileShape,
   tip: Point,
   way: Point,
-  cell: number,
-  ramp: readonly string[],
-  velocity: Point,
-  speed: number,
-  forward: number,
-  flicker: number
-): { ribbons: EffectRibbon[]; motes: EffectMote[] } {
-  const long = cell * 0.95;
-  const { side } = acrossOf(way);
-  const tail = along(tip, way, long);
-  const ribbons: EffectRibbon[] = [
-    // The fins, flaring out from the body at the tail.
-    {
-      points: [along(tip, way, long * 0.62), along(tip, way, long * 0.98)],
-      widths: [0, cell * 0.5],
-      color: BODY_SHADE,
-      alpha: 1,
-      blend: 'color',
-    },
-    // The body, its shade beneath and its light along it.
-    {
-      points: [along(tip, way, long), along(tip, way, cell * 0.24)],
-      widths: cell * 0.22,
-      color: BODY_SHADE,
-      alpha: 1,
-      blend: 'color',
-    },
-    {
-      points: [along(tip, way, long * 0.98, cell * 0.02, side), along(tip, way, cell * 0.26, cell * 0.02, side)],
-      widths: cell * 0.13,
-      color: BODY,
-      alpha: 1,
-      blend: 'color',
-    },
-    // A band of its colour round the body, and its nose cone.
-    {
-      points: [along(tip, way, long * 0.55), along(tip, way, long * 0.47)],
-      widths: cell * 0.225,
-      color: hueOf(ramp),
-      alpha: 1,
-      blend: 'color',
-    },
-    {
-      points: [along(tip, way, cell * 0.27), tip],
-      widths: [cell * 0.22, 0],
-      color: hueOf(ramp),
-      alpha: 1,
-      blend: 'color',
-    },
-  ];
-  const flame = 0.8 + 0.2 * Math.sin(flicker);
-  const motes: EffectMote[] = [
-    haze(tail, cell * 0.8, hueOf(ramp), 0.45, forward),
-    {
-      ...glow(along(tip, way, long + cell * 0.12), cell * 0.26 * flame, ramp[4], 1, forward),
-      blend: 'light',
-      shape: 'comet',
-      velocity,
-      trail: (cell * 0.7 * flame) / Math.max(speed, 1),
-    },
-    { ...glow(along(tip, way, long + cell * 0.06), cell * 0.12, '#ffffff', 1, forward + 1), shape: 'puff' },
-    glow(tail, cell * 0.7, ramp[5], 0.8, forward),
-  ];
-  return { ribbons, motes };
+  long: number,
+  roll: number,
+  ramp: readonly string[]
+): void {
+  const { side, lift } = acrossOf(way);
+  const [c, s] = [Math.cos(roll), Math.sin(roll)];
+  drawn.things.push({
+    shape,
+    ...along(tip, way, long / 2),
+    size: long,
+    way,
+    face: { x: lift.x * c + side.x * s, y: lift.y * c + side.y * s, z: lift.z * c + side.z * s },
+    color: hueOf(ramp),
+    alpha: 1,
+  });
 }

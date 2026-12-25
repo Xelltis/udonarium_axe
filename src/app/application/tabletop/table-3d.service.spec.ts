@@ -27,6 +27,7 @@ import { ObjectStore } from '@axe/core/sync/object-store';
 import { TableGraphics } from '@axe/core/util/graphics-acceleration';
 import { GameCharacter } from '@axe/domain/character/game-character';
 import { DiceSymbol, DiceType } from '@axe/domain/dice/dice-symbol';
+import { ambiencePalette } from '@axe/domain/effect/ambience/ambience-kind';
 import { effectBlowsOf } from '@axe/domain/effect/effect-blows';
 import { strongestEffectLights } from '@axe/domain/effect/effect-light';
 import { EffectPreset } from '@axe/domain/effect/effect-preset';
@@ -54,6 +55,7 @@ import type { TableWorldSprite } from '@axe/domain/tabletop/world/table-sprites'
 import type { TableWorld, TableWorldCap } from '@axe/domain/tabletop/world/table-world';
 import { readiesAhead, readyAhead } from '@axe/infrastructure/table-3d/ready-ahead';
 import type {
+  Table3dArea,
   Table3dCamera,
   Table3dDiceThrow,
   Table3dEffectLight,
@@ -65,7 +67,7 @@ import type {
   Table3dLightMap,
   Table3dShadowLight,
   Table3dVeil,
-  Table3dWeatherFall,
+  Table3dWeather,
 } from '@axe/infrastructure/table-3d/table-3d-port';
 import { TABLE_3D_QUALITY, type Table3dQualityPlan } from '@axe/infrastructure/table-3d/table-3d-quality';
 import { binaryGltf } from '@axe/testing/binary-gltf';
@@ -90,7 +92,8 @@ class FakeEngine implements Table3dEngine {
   spellWalls: readonly TableWorldSpellWall[] = [];
   spoutsHeard: (spouts: readonly WaterSpout[]) => void = () => undefined;
   modelMotions: boolean[] = [];
-  weathers: (Table3dWeatherFall | null)[] = [];
+  weathers: (Table3dWeather | null)[] = [];
+  areasLaid: { areas: readonly Table3dArea[]; moving: boolean }[] = [];
   diceThrows: (readonly Table3dDiceThrow[])[] = [];
   domes: (SkyDome | null)[] = [];
   qualities: Table3dQualityPlan[] = [];
@@ -168,8 +171,12 @@ class FakeEngine implements Table3dEngine {
     this.spoutsHeard = heard;
   }
 
-  setWeather(weather: Table3dWeatherFall | null): void {
+  setWeather(weather: Table3dWeather | null): void {
     this.weathers.push(weather);
+  }
+
+  setAreas(areas: readonly Table3dArea[], moving: boolean): void {
+    this.areasLaid.push({ areas, moving });
   }
 
   setDice(throws: readonly Table3dDiceThrow[]): void {
@@ -269,6 +276,11 @@ class FakeEngine implements Table3dEngine {
     return new Promise((resolve) => this.drawing.push(resolve));
   }
 
+  inHand = 0;
+  framesInHand(): number {
+    return this.inHand;
+  }
+
   finishDrawing(): void {
     for (const resolve of this.drawing.splice(0)) resolve();
   }
@@ -295,6 +307,7 @@ class FakeEngine implements Table3dEngine {
       fogAirSheets: 0,
       spellWalls: 0,
       weatherDrops: 0,
+      areas: 0,
       sky: false,
       backdrops: 0,
       models: 0,
@@ -584,6 +597,50 @@ describe('Table3dService', () => {
       requestAnimationFrame(() => requestAnimationFrame(() => requestAnimationFrame(resolve)))
     );
     expect(engine.advanced).toBeGreaterThan(advanced + 2);
+  });
+
+  it('waits for a graphics card with two frames in hand, whatever asked for the next, and draws it as one is done', async () => {
+    const scene = service();
+    scene.attach(document.createElement('canvas'));
+    await scene.whenIdle();
+    TestBed.tick();
+    await scene.whenIdle();
+    const engine = engines[0];
+    const frames: FrameRequestCallback[] = [];
+    vi.stubGlobal('requestAnimationFrame', (callback: FrameRequestCallback) => frames.push(callback));
+    const runFrames = (from: number, count: number) => {
+      const before = engine.advanced;
+      for (let i = 0; i < count; i++) for (const callback of frames.splice(0)) callback(from + i * (1000 / 60));
+      return engine.advanced - before;
+    };
+    try {
+      engine.moving = true;
+      TestBed.inject(TableCameraService).showView({ ...DEFAULT_TABLE_CAMERA_VIEW, rotateZ: 20 });
+      TestBed.tick();
+      engine.inHand = 1;
+      expect(runFrames(0, 4)).toBe(4);
+      engine.inHand = 2;
+      expect(runFrames(100, 4)).toBe(0);
+
+      TestBed.inject(TableCameraService).showView({ ...DEFAULT_TABLE_CAMERA_VIEW, rotateZ: 25 });
+      TestBed.tick();
+      expect(runFrames(200, 4)).toBe(0);
+      engine.inHand = 1;
+      expect(runFrames(300, 1)).toBe(1);
+
+      // With motion held the clock is the test's own, which no card is waited for by.
+      scene.holdMotion(true);
+      engine.inHand = 2;
+      TestBed.inject(TableCameraService).showView({ ...DEFAULT_TABLE_CAMERA_VIEW, rotateZ: 30 });
+      TestBed.tick();
+      expect(runFrames(400, 1)).toBe(1);
+    } finally {
+      scene.holdMotion(false);
+      engine.inHand = 0;
+      engine.moving = false;
+      runFrames(3000, 4);
+      vi.unstubAllGlobals();
+    }
   });
 
   it('draws frame after frame while something moves fast, and every other frame while all that moves drifts slowly', async () => {
@@ -1780,7 +1837,7 @@ describe('Table3dService', () => {
     expect(engine.domes.at(-1)).toEqual(skyDomeAt(0));
   });
 
-  it('lets rain fall over the board as high as its walls or ten cells, and stops it once the sky clears', async () => {
+  it('lays the weather of the table as high as its walls or ten cells, and takes it away once the sky clears', async () => {
     const scene = service();
     scene.attach(document.createElement('canvas'));
     await scene.whenIdle();
@@ -1800,10 +1857,14 @@ describe('Table3dService', () => {
     await new Promise((resolve) => setTimeout(resolve, 0));
     TestBed.tick();
 
-    expect(engine.weathers.at(-1)).toMatchObject({
-      fall: { shape: 'streak', density: 0.5 },
-      board: { width: 1000, depth: 500 },
+    expect(engine.weathers.at(-1)).toEqual({
+      kind: 'rain',
+      density: 0.5,
+      ground: 0.5,
+      wind: 90,
+      tint: { own: ambiencePalette('rain').primary, chosen: null },
       ceilingPx: 500,
+      still: false,
     });
 
     table.weatherKind = '';
@@ -1811,6 +1872,35 @@ describe('Table3dService', () => {
     TestBed.tick();
 
     expect(engine.weathers.at(-1)).toBeNull();
+  });
+
+  it('lays the areas of the table where they are, but for water, and follows one as it is dragged', async () => {
+    const scene = service();
+    const table = new GameTable();
+    table.gridSize = 50;
+    table.initialize();
+    TableSelecter.instance.viewTableIdentifier = table.identifier;
+    const marsh = TableAmbience.create('marsh', 'swamp', 4, 3);
+    marsh.location = { name: 'table', x: 100, y: 150 };
+    marsh.ambienceDensity = 0.8;
+    for (const area of [marsh, TableAmbience.create('pond', 'water', 2, 2)]) table.appendChild(area);
+
+    try {
+      scene.attach(document.createElement('canvas'));
+      await scene.whenIdle();
+      await new Promise((resolve) => setTimeout(resolve, 0));
+      TestBed.tick();
+      const engine = engines[0];
+      const laid = { identifier: marsh.identifier, kind: 'swamp', colour: null, density: 0.8, width: 200, height: 150 };
+      expect(engine.areasLaid.at(-1)!.areas).toEqual([expect.objectContaining({ ...laid, left: 100, top: 150 })]);
+
+      TestBed.inject(TransientPlacementService).place(marsh.identifier, { surface: 'table', x: 175, y: 160, z: 0 });
+      TestBed.tick();
+      expect(engine.areasLaid.at(-1)!.areas).toEqual([expect.objectContaining({ ...laid, left: 175, top: 160 })]);
+    } finally {
+      TestBed.inject(TransientPlacementService).release(marsh.identifier);
+      table.destroy();
+    }
   });
 
   it('draws at the quality the seat chose, and again at another once it chooses that', async () => {

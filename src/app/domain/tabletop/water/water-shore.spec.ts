@@ -46,6 +46,19 @@ describe('waterShoreOf()', () => {
     });
   });
 
+  it('tells how far into the land the ground comes up along it, where it may ask, and where it never does', () => {
+    const grid = cellGridOf(3, 1, G, GridType.SQUARE);
+    const groundOf = (index: number) => (index === 1 ? 50 : 0);
+    const cells = waterCellsOf(grid, [area({})], groundOf);
+    // The land slopes up from the water at its north end and lies under the surface at its south.
+    const groundAt = (_index: number, x: number, y: number) => (y > G / 2 ? 0 : 25 + (x - G));
+
+    const [shore] = waterShoreOf(grid, cells, groundOf, groundAt);
+
+    expect(waterShoreOf(grid, cells, groundOf)[0].rises).toBeUndefined();
+    expect(shore.rises).toEqual([0.5, 0.5, 0.5, null, null]);
+  });
+
   it('breaks no waves against lower ground, water, or the edge of the board', () => {
     const grid = cellGridOf(3, 1, G, GridType.SQUARE);
     const cells = waterCellsOf(grid, [area({ left: G })], () => 0);

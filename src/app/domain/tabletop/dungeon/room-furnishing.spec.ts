@@ -437,7 +437,7 @@ describe('a furnished place on the table', () => {
 
   it('builds each piece out of its own stuff, and a column out of the walls of the place', () => {
     const plan = planDungeon({ atmosphere: 'abandonedBuilding', roomCount: 12, seed: 7 });
-    const pieces = plan.blocks.blocks.filter((block) => block.thing);
+    const pieces = plan.blocks.blocks.filter((block) => block.thing && block.thing in FURNISHING_SHAPES);
 
     expect(pieces.length).toBe(plan.layout.furnishings!.length);
     for (const block of pieces) {
@@ -478,7 +478,7 @@ describe('a furnished place on the table', () => {
       { atmosphere: 'abandonedBuilding', roomCount: 12, seed: 7 },
       { placeDoors: true, placeStairs: true, sheerWalls: true }
     );
-    for (const block of plan.blocks.blocks.filter((each) => each.thing)) {
+    for (const block of plan.blocks.blocks.filter((each) => each.thing && each.thing in FURNISHING_SHAPES)) {
       expect(block.blocksClimb).toBe(block.thing === 'pillar');
     }
   });
@@ -581,9 +581,9 @@ describe('a furnished place on the table', () => {
     ).toBe(false);
   });
 
-  it('stands every door as the model of its kind, hinged where the door turns, but no door dressed as its wall', () => {
+  it('stands every door as the model of its kind, hinged where the door turns, a hidden one as the wall it is in', () => {
     const options = { placeDoors: true, placeStairs: true, models: true };
-    const plans = ['stoneDungeon', 'illegalBar', 'containerWarehouse'].flatMap((atmosphere) =>
+    const plans = ['sewer', 'illegalBar', 'containerWarehouse'].flatMap((atmosphere) =>
       SEEDS.map((seed) => planDungeon({ atmosphere: atmosphere as never, roomCount: 8, seed }, options))
     );
     const doors = plans.flatMap((plan) => plan.blocks.blocks.filter((block) => block.kind === 'door'));
@@ -591,8 +591,11 @@ describe('a furnished place on the table', () => {
     const shown = doors.filter((door) => !door.disguised);
 
     expect(hidden.length).toBeGreaterThan(0);
-    expect(hidden.every((door) => door.model === undefined)).toBe(true);
-    expect(new Set(shown.map((door) => door.model))).toEqual(new Set(['door_wood', 'door_steel', 'door_shutter']));
+    expect(hidden.every((door) => door.model === 'wall_illegalBar' && door.look === 'secret')).toBe(true);
+    expect(shown.every((door) => door.look === undefined)).toBe(true);
+    expect(new Set(shown.map((door) => door.model))).toEqual(
+      new Set(['door_iron_grate', 'door_steel', 'door_shutter'])
+    );
     for (const door of shown) {
       expect(door.model).toBe(DOOR_MODELS[door.prop!]);
       expect(door.modelTurn ?? 0).toBe(doorModelTurn(door.across!, door.doorMirrored === true));

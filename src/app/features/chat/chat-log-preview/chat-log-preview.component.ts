@@ -6,12 +6,8 @@ import { TRANSLATE_FN } from '@axe/application/i18n/translate.token';
 import { ChatLogImages, exportChatLog } from '@axe/domain/chat/chat-log-export';
 import { ChatLogExporter, ChatLogTab } from '@axe/domain/chat/chat-log-exporter';
 import { ChatLogScope } from '@axe/domain/chat/chat-log-rich';
-import {
-  CHAT_LOG_STYLE_SWATCHES,
-  CHAT_LOG_STYLES,
-  ChatLogStyle,
-  isPlainChatLogStyle,
-} from '@axe/domain/chat/chat-log-style';
+import { CHAT_LOG_STYLES, ChatLogStyle, isPlainChatLogStyle } from '@axe/domain/chat/chat-log-style';
+import { CHAT_LOG_STYLE_SWATCHES } from '@axe/domain/chat/chat-log-swatch';
 import { ChatTab } from '@axe/domain/chat/chat-tab';
 import { buildChatLogPreviewSample } from '@axe/features/chat/chat-log-preview/chat-log-preview-sample';
 import { ChatLogStylePreferenceService } from '@axe/features/chat/chat-log-style-preference.service';

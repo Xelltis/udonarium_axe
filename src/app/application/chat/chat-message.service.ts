@@ -453,7 +453,7 @@ export class ChatMessageService {
     ];
 
     const imgIndex = resolvePortraitIndex(portraitIndex);
-    const messageColor = resolveMessageColor(color, '#000000');
+    const messageColor = resolveMessageColor(stamped.ink ?? color, '#000000');
 
     const dicebot = this.objectStore.get<DiceBot>('DiceBot')!;
     const chatMessageTag = resolveChatMessageTag(gameSystem, text, dicebot);
@@ -559,7 +559,7 @@ export class ChatMessageService {
       tag: resolveChatMessageTag(gameSystem, text, dicebot),
       text,
       imagePos: -1,
-      messColor: resolveMessageColor(color, '#000000'),
+      messColor: resolveMessageColor(stamped.ink ?? color, '#000000'),
       sendFrom: '',
       senderRole: PeerCursor.myRole,
       ...this.speakerMarks(),
@@ -631,6 +631,7 @@ export class ChatMessageService {
     }
     if (to.length > 0) chatMessage.to = to.map((identifier) => this.whisperTo(identifier)).join(' ');
     if (stamped.bubble) chatMessage.messBubbleLight = chatMessage.messBubbleDark = stamped.bubble;
+    if (stamped.ink) chatMessage.messColor = stamped.ink;
     if (stamped.pictures.length > 0) {
       chatMessage.attachmentImageIdentifiers = JSON.stringify(stamped.pictures);
       chatMessage.stampAttachments = JSON.stringify(stamped.pictures);
@@ -662,6 +663,7 @@ export class ChatMessageService {
     message.edit(stamped.text, staging, at);
     if (stamped.bubble && message.messBubbleLight !== stamped.bubble) message.messBubbleLight = stamped.bubble;
     if (stamped.bubble && message.messBubbleDark !== stamped.bubble) message.messBubbleDark = stamped.bubble;
+    if (stamped.ink && message.messColor !== stamped.ink) message.messColor = stamped.ink;
     const written = attachments.length > 0 ? JSON.stringify(attachments) : '';
     if ((message.attachmentImageIdentifiers ?? '') !== written) message.attachmentImageIdentifiers = written;
     if (stamped.pictures.length > 0 || recorded !== null) {
@@ -675,14 +677,21 @@ export class ChatMessageService {
    *
    * The bubble's colour written in it, `[吹き出し:桃]`, is taken out of the words and comes back as
    * `bubble` (see {@link takeBubbleNotation}), for the line to sit in on a light and on a dark page
-   * alike, whatever bubble it was given else; null where none is written. Of the stamps put inside
+   * alike, whatever bubble it was given else; null where none is written. The colour of the writing
+   * after it, `[吹き出し:桃/白]`, comes back as `ink`, for the line to be written in whatever colour it
+   * was given else. Of the stamps put inside
    * it, one this version does not know, or one the room does not let be sent, is written as its name
    * instead, with a space between it and any word it touches, as a stamp ends a word for the commands
    * in a line; a picture from the room's sets goes among the attachments as well, for the room saved
    * to carry it.
    */
-  private lineGoingOut(said: string): { text: string; pictures: string[]; bubble: string | null } {
-    const { text, color: bubble } = takeBubbleNotation(said);
+  private lineGoingOut(said: string): {
+    text: string;
+    pictures: string[];
+    bubble: string | null;
+    ink: string | null;
+  } {
+    const { text, color: bubble, ink } = takeBubbleNotation(said);
     const pictures: string[] = [];
     let out = '';
     let at = 0;
@@ -699,7 +708,7 @@ export class ChatMessageService {
       }
       at = site.to;
     }
-    return { text: out + text.slice(at), pictures, bubble };
+    return { text: out + text.slice(at), pictures, bubble, ink };
   }
 
   /**

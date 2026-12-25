@@ -1,9 +1,6 @@
 import { battlefieldZoneTints } from '@axe/domain/tabletop/battlefield/battlefield-blocks';
-import {
-  BATTLEFIELD_GROUND_IDS,
-  BATTLEFIELD_GROUNDS,
-  type BattlefieldGroundId,
-} from '@axe/domain/tabletop/battlefield/battlefield-ground';
+import { groundRuleOf } from '@axe/domain/tabletop/battlefield/battlefield-climate';
+import { BATTLEFIELD_GROUND_IDS, type BattlefieldGroundId } from '@axe/domain/tabletop/battlefield/battlefield-ground';
 import {
   BATTLEFIELD_BUILDING_LOOKS,
   type BattlefieldBuildingKind,
@@ -15,6 +12,7 @@ import { mergeMaskToRects } from '@axe/domain/tabletop/dungeon/rect-merge';
 import { isHexGrid } from '@axe/domain/tabletop/hex-geometry';
 import type { MapPoint, MapRect } from '@axe/domain/tabletop/map-blocks';
 import type { MapGrid } from '@axe/domain/tabletop/map-grid';
+import { mixHex } from '@axe/domain/tabletop/world/sky-dome';
 import {
   laidOut,
   type MapPreview,
@@ -45,13 +43,18 @@ export function buildBattlefieldPreview(plan: BattlefieldPlan, showsZones: boole
   const painted = (rect: MapRect, fill: string, opacity?: number): PreviewRect[] =>
     cellsOf(rect).map((cell) => ({ ...laidOut(cell, grid), fill, ...(opacity === undefined ? {} : { opacity }) }));
   const rects = [
-    ...groundRects(plan).flatMap(({ ground, rect }) => painted(rect, BATTLEFIELD_GROUNDS[ground].color)),
+    ...groundRects(plan).flatMap(({ ground, rect }) => painted(rect, colorOf(ground, plan))),
     ...plan.towns.flatMap((town) => town.buildings.flatMap((building) => roofRects(building, plan, grid))),
     ...(showsZones ? battlefieldZoneTints(plan) : []).flatMap(({ rect, color, opacity }) =>
       painted(rect, color, opacity)
     ),
   ];
   return { viewBox: viewBoxFor(plan, grid, rects), rects, marks: marksOf(plan, grid) };
+}
+
+/** The colour a kind of ground is drawn in on the plan of a battlefield, by the land it lies in. */
+function colorOf(ground: BattlefieldGroundId, plan: BattlefieldPlan): string {
+  return groundRuleOf(ground, plan.request.makeup.climate).color;
 }
 
 function cellByCell({ x, y, w, h }: MapRect): MapRect[] {
@@ -70,7 +73,7 @@ function groundRects(plan: BattlefieldPlan): { ground: BattlefieldGroundId; rect
 
 /** The colour a building is drawn in: that of its roof in a tiled town, and one for all of them in any other. */
 function roofColor(kind: BattlefieldBuildingKind, plan: BattlefieldPlan): string {
-  return plan.request.townStyle === 'tiled' ? BATTLEFIELD_BUILDING_LOOKS[kind].color : BATTLEFIELD_GROUNDS.house.color;
+  return plan.request.townStyle === 'tiled' ? BATTLEFIELD_BUILDING_LOOKS[kind].color : colorOf('house', plan);
 }
 
 /**
@@ -78,7 +81,7 @@ function roofColor(kind: BattlefieldBuildingKind, plan: BattlefieldPlan): string
  * of the lots of its buildings those of the roofs there are.
  */
 export function battlefieldKeyColors(ground: BattlefieldGroundId, plan: BattlefieldPlan): string[] {
-  if (ground !== 'house') return [BATTLEFIELD_GROUNDS[ground].color];
+  if (ground !== 'house') return [colorOf(ground, plan)];
   return [...new Set(plan.towns.flatMap((town) => town.buildings.map(({ kind }) => roofColor(kind, plan))))];
 }
 
@@ -97,15 +100,17 @@ function cellRect(index: number, plan: BattlefieldPlan, grid: MapGrid): MapRect 
 /** What is marked on every cell of a kind of ground: a tree in a wood, a summit on a peak. */
 interface CellMark {
   readonly ground: BattlefieldGroundId;
+  /** The colour it is marked in, mixed over that of its ground so that a burnt wood is marked darker and not green. */
   readonly fill: string;
+  readonly share: number;
   /** Where in the cell its outline starts, in cells, and how it goes on from there. */
   readonly from: MapPoint;
   readonly outline: string;
 }
 
 const CELL_MARKS: readonly CellMark[] = [
-  { ground: 'forest', fill: '#22552a', from: { x: 0.5, y: 0.1 }, outline: 'l.34 .7h-.68z' },
-  { ground: 'peak', fill: '#e9e5df', from: { x: 0.5, y: 0.05 }, outline: 'l.45 .85h-.9z' },
+  { ground: 'forest', fill: '#0c2614', share: 0.5, from: { x: 0.5, y: 0.1 }, outline: 'l.34 .7h-.68z' },
+  { ground: 'peak', fill: '#e9e5df', share: 1, from: { x: 0.5, y: 0.05 }, outline: 'l.45 .85h-.9z' },
 ];
 
 /** How far across the round mark of what stands in a square is, of what a square as large as its cells would be. */
@@ -113,17 +118,17 @@ const ROUND_MARK = 0.7;
 
 /** The marks over the ground, all of one kind as one outline, for as many kinds as there are any of. */
 function marksOf(plan: BattlefieldPlan, grid: MapGrid): PreviewMark[] {
-  const marked = CELL_MARKS.map(({ ground, fill, from, outline }) => {
+  const marked = CELL_MARKS.map(({ ground, fill, share, from, outline }) => {
     const wanted = BATTLEFIELD_GROUND_IDS.indexOf(ground);
     const starts = Array.from(plan.ground).flatMap((number, index) => {
       if (number !== wanted) return [];
       const { x, y } = cellRect(index, plan, grid);
       return [`M${hundredths(x + from.x)} ${hundredths(y + from.y)}${outline}`];
     });
-    return { d: starts.join(''), fill };
+    return { d: starts.join(''), fill: mixHex(colorOf(ground, plan), fill, share) };
   });
   const fixtures = plan.towns.flatMap((town) => town.fixtures.map((fixture) => roundMark(fixture, plan, grid)));
-  return [...marked, { d: fixtures.join(''), fill: BATTLEFIELD_GROUNDS.fixture.color }].filter(({ d }) => d !== '');
+  return [...marked, { d: fixtures.join(''), fill: colorOf('fixture', plan) }].filter(({ d }) => d !== '');
 }
 
 /** What stands in a square as a circle over the middle of its cells, the larger the more of them it takes. */

@@ -1,5 +1,6 @@
 import { inject, Injectable } from '@angular/core';
 import { CardHandsService } from '@axe/application/card/card-hands.service';
+import { PieceNameService } from '@axe/application/character/piece-name.service';
 import { ResourceSliderService } from '@axe/application/character/resource-slider.service';
 import { StealthService } from '@axe/application/character/stealth.service';
 import { DiceRollService } from '@axe/application/dice/dice-roll.service';
@@ -8,10 +9,13 @@ import { GameObjectInventoryService } from '@axe/application/inventory/game-obje
 import { DisclosureService } from '@axe/application/permission/disclosure.service';
 import { RolePermissionService } from '@axe/application/permission/role-permission.service';
 import { EngagementZoneService, type ZoneMenuModel } from '@axe/application/tabletop/engagement-zone.service';
+import { PartJoinService } from '@axe/application/tabletop/part-join.service';
+import { PiecePartsService } from '@axe/application/tabletop/piece-parts.service';
 import { PieceTargetService } from '@axe/application/tabletop/piece-target.service';
 import { type RideMenuModel, RideService } from '@axe/application/tabletop/ride.service';
 import { ContextMenuAction } from '@axe/application/ui/context-menu.service';
 import type { SelectionMenuGroups } from '@axe/application/ui/selection-menu-groups';
+import { SelectionSignalService } from '@axe/application/ui/selection-signal.service';
 import { buildBulkAltitudeAction, buildBulkToggleAction } from '@axe/application/ui/tabletop-context-menu-actions';
 import { Card } from '@axe/domain/card/card';
 import { characterHolderOf } from '@axe/domain/card/hand-location';
@@ -56,7 +60,8 @@ function ticked(label: string): { on: string; off: string } {
  * whatever among it carries a disclosure, characters, notes, cards and dice alike. Each setting is
  * set for every one of them at once, ticked where it holds for all, filled where for some alone (see
  * `buildBulkToggleAction`), and passes over each one this seat may not change, as the menu of that one
- * would offer it nothing.
+ * would offer it nothing. Before them, the others chosen may be made parts of the one the menu was
+ * opened on.
  *
  * Fetched apart from the code the page starts with, and handed to the menu of a selection from the
  * composition root as `SELECTION_MENU_GROUPS`.
@@ -74,12 +79,17 @@ export class PieceSelectionGroupsService implements SelectionMenuGroups {
   private readonly ride = inject(RideService);
   private readonly stealth = inject(StealthService);
   private readonly diceRoll = inject(DiceRollService);
+  private readonly parts = inject(PiecePartsService);
+  private readonly partJoin = inject(PartJoinService);
+  private readonly names = inject(PieceNameService);
+  private readonly selection = inject(SelectionSignalService);
 
-  groupsFor(objects: readonly TabletopObject[]): ContextMenuAction[] {
+  groupsFor(objects: readonly TabletopObject[], clicked: TabletopObject): ContextMenuAction[] {
     const handled = objects.filter(
       (object): object is GameCharacter => object instanceof GameCharacter && this.rolePermission.canHandle(object)
     );
     return [
+      ...this.partsMenuOf(clicked, objects),
       ...this.group('handlingGroup', handled.length > 0 ? this.handlingOf(handled) : []),
       ...this.group('conditionGroup', handled.length > 0 ? this.conditionOf(handled) : []),
       ...this.group(
@@ -88,6 +98,24 @@ export class PieceSelectionGroupsService implements SelectionMenuGroups {
           this.clearOwnerOf(object)
         )
       ),
+    ];
+  }
+
+  /** Making the others chosen parts of the piece clicked, those of them that may be; nothing where none may. */
+  private partsMenuOf(body: TabletopObject, objects: readonly TabletopObject[]): ContextMenuAction[] {
+    if (!(body instanceof GameCharacter)) return [];
+    const joining = objects.filter(
+      (one): one is GameCharacter => one instanceof GameCharacter && this.parts.mayJoin(one, body)
+    );
+    if (joining.length < 1) return [];
+    return [
+      {
+        name: this.t('feature.ride.part.joinChosen', { count: joining.length, body: this.names.shown(body) }),
+        action: () => {
+          this.partJoin.join(joining, body);
+          this.selection.clearSelection();
+        },
+      },
     ];
   }
 

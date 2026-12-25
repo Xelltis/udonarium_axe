@@ -1,13 +1,11 @@
 import { seededRandom } from '@axe/core/util/seeded-random';
 import { BattlefieldBoard } from '@axe/domain/tabletop/battlefield/battlefield-board';
+import { groundRuleOf } from '@axe/domain/tabletop/battlefield/battlefield-climate';
 import { type BattlefieldFort, layFort } from '@axe/domain/tabletop/battlefield/battlefield-fort';
-import {
-  BATTLEFIELD_GROUND_IDS,
-  BATTLEFIELD_GROUNDS,
-  type BattlefieldGroundId,
-} from '@axe/domain/tabletop/battlefield/battlefield-ground';
+import { BATTLEFIELD_GROUND_IDS, type BattlefieldGroundId } from '@axe/domain/tabletop/battlefield/battlefield-ground';
 import { layPiers } from '@axe/domain/tabletop/battlefield/battlefield-harbour';
 import { layMountains, levelsOf } from '@axe/domain/tabletop/battlefield/battlefield-hills';
+import { mountainsOf } from '@axe/domain/tabletop/battlefield/battlefield-mountains';
 import { keepOpen } from '@axe/domain/tabletop/battlefield/battlefield-open';
 import {
   type BattlefieldRequest,
@@ -30,12 +28,7 @@ import {
   settleSites,
 } from '@axe/domain/tabletop/battlefield/battlefield-sites';
 import { type BattlefieldTown, layTown } from '@axe/domain/tabletop/battlefield/battlefield-town';
-import {
-  type BattlefieldGrove,
-  grovesOf,
-  layWoods,
-  squaresOfTwo,
-} from '@axe/domain/tabletop/battlefield/battlefield-woods';
+import { type BattlefieldGrove, grovesOf, layWoods } from '@axe/domain/tabletop/battlefield/battlefield-woods';
 import { fieldBoardSize } from '@axe/domain/tabletop/field/field-generator';
 import type { MapRect } from '@axe/domain/tabletop/map-blocks';
 
@@ -57,7 +50,7 @@ export interface BattlefieldPlan {
   readonly towns: readonly BattlefieldTown[];
   readonly forts: readonly BattlefieldFort[];
   readonly groves: readonly BattlefieldGrove[];
-  /** The peaks no piece climbs, each a cell or a square of four. */
+  /** The mountains no piece climbs, each on up to four cells by four; see `mountainsOf` for hexes. */
   readonly peaks: readonly MapRect[];
   readonly crossings: readonly BattlefieldCrossing[];
   readonly rivers: readonly BattlefieldRiver[];
@@ -84,10 +77,10 @@ export function planBattlefield(request: BattlefieldRequest): BattlefieldPlan {
     width,
     height,
     ground: board.ground,
-    ...levelsOf(board, asked.relief),
+    ...levelsOf(board, asked.relief, asked.makeup.climate),
     ...laid,
     groves: grovesOf(board),
-    peaks: squaresOfTwo(board, board.maskOf('peak')),
+    peaks: mountainsOf(board, asked.seed),
   };
 }
 
@@ -152,6 +145,6 @@ export function battlefieldCellAt(plan: BattlefieldPlan, x: number, y: number): 
   if (x < 0 || y < 0 || x >= plan.width || y >= plan.height) return null;
   const index = y * plan.width + x;
   const ground = BATTLEFIELD_GROUND_IDS[plan.ground[index]];
-  const { extraCost, barred } = BATTLEFIELD_GROUNDS[ground];
+  const { extraCost, barred } = groundRuleOf(ground, plan.request.makeup.climate);
   return { ground, height: plan.levels[index], extraCost, passable: !barred };
 }

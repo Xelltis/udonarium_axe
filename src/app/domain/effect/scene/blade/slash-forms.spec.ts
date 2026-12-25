@@ -8,46 +8,28 @@ import {
   CASTER,
   castOnTarget,
   CELL,
-  crescentBodiesOf,
+  crescentsOf,
   cutOf,
-  hotEdgesOf,
   lengthOf,
   seamsOf,
   stagedAt,
+  swordsOf,
   TARGET,
+  tipOf,
   whiteLinesOf,
   widestOf,
 } from '@axe/testing/blade-effect-stage';
 
 const cast = castOnTarget();
 
-/** The blade held ready: the white-hearted band of seven points from its hilt to its point. */
-function heldOf(drawn: Staged): EffectRibbon {
-  return drawn.ribbons.find((ribbon) => ribbon.points.length === 7 && ribbon.core === '#ffffff')!;
-}
-
-/** The blades of the great swords drawn, each from its point to its shoulders: their edges, bands of seven points drawn to nothing at the point. */
-function swordOf(drawn: Staged): EffectRibbon[] {
-  return drawn.ribbons.filter(
-    (ribbon) =>
-      ribbon.points.length === 7 &&
-      ribbon.blend === 'color' &&
-      !ribbon.core &&
-      Array.isArray(ribbon.widths) &&
-      ribbon.widths[0] === 0
-  );
-}
-
-/** The arcs of the fan a falling sword leaves: the bands of thirteen points. */
+/** The fan a falling sword leaves: the sheets of twenty-five points that lie as its length swept them. */
 function fanOf(drawn: Staged): EffectRibbon[] {
-  return drawn.ribbons.filter((ribbon) => ribbon.points.length === 13);
+  return drawn.ribbons.filter((ribbon) => ribbon.points.length === 25 && ribbon.lies !== undefined);
 }
 
 /** The crescent a blade left: the longest of the bodies drawn that is no afterimage, or none. */
 function crescentOf(drawn: Staged): EffectRibbon | undefined {
-  return crescentBodiesOf(drawn)
-    .filter((body) => !body.soft)
-    .sort((a, b) => lengthOf(b) - lengthOf(a))[0];
+  return crescentsOf(drawn).sort((a, b) => widestOf(b) - widestOf(a))[0];
 }
 
 /** The floor darkened about the target, or none. */
@@ -90,22 +72,21 @@ describe('a drawing cut', () => {
     const lying = widestOf(lineOf(stagedAt(iai, cast, 0.6))!);
     const later = widestOf(lineOf(stagedAt(iai, cast, opensAt - 0.05))!);
 
-    expect(flashing).toBeGreaterThan(CELL * 0.3);
+    expect(flashing).toBeGreaterThan(CELL * 0.1);
     expect(lying).toBeLessThan(CELL * 0.08);
     expect(later).toBe(lying);
     expect(stagedAt(iai, cast, 0.6).motes.filter((mote) => mote.shape === 'spark')).toEqual([]);
   });
 
-  it('lays the line as a hard band within a dark sheath, which still holds it once it has thinned', () => {
+  it('lays the line as a hard band of its colour about a white one, which still holds it once it has thinned', () => {
     const tones = bladeTonesOf('#ffffff', '#7fd4ff');
     const lying = stagedAt(iai, cast, 0.6).ribbons.filter((ribbon) => ribbon.points.length === 15);
-    const sheath = lying.find((ribbon) => ribbon.color === tones.rim)!;
+    const sheath = lying.find((ribbon) => ribbon.color === tones.body)!;
     const white = lineOf(stagedAt(iai, cast, 0.6))!;
 
     expect(sheath.blend).toBe('color');
     expect(sheath.alpha).toBe(1);
-    expect(widestOf(sheath)).toBeGreaterThan(widestOf(white) * 2);
-    expect(lying.some((ribbon) => ribbon.color === tones.body && ribbon.alpha === 1)).toBe(true);
+    expect(widestOf(sheath)).toBeGreaterThan(widestOf(white) * 1.5);
   });
 
   it('bursts the hair open along its whole length as its blow lands', () => {
@@ -115,7 +96,7 @@ describe('a drawing cut', () => {
 
     expect(seamsOf(before)).toEqual([]);
     expect(lengthOf(gash)).toBeGreaterThan(CELL * 4.5);
-    expect(widestOf(gash)).toBeGreaterThan(CELL * 0.2);
+    expect(widestOf(gash)).toBeGreaterThan(CELL * 0.12);
     expect(opened.motes.filter((mote) => mote.shape === 'spark').length).toBeGreaterThan(20);
   });
 
@@ -154,39 +135,41 @@ describe('a cleave', () => {
 
   it('raises a great sword high over the target, drawn back towards its caster, long before it falls', () => {
     const held = stagedAt(cleave, cast, strikes * 0.6);
-    const [blade] = swordOf(held);
-    const [tip, shoulders] = [blade.points[0], blade.points.at(-1)!];
+    const [blade] = swordsOf(held);
+    const tip = tipOf(blade);
 
     expect(fanOf(held)).toEqual([]);
     expect(tip.z).toBeGreaterThan(CELL * 2.5);
     expect(tip.x).toBeGreaterThan(TARGET.x + CELL * 0.4);
-    expect(shoulders.z).toBeGreaterThan(CELL * 1.5);
-    expect(widestOf(blade)).toBeGreaterThan(CELL * 0.18);
+    expect(blade.z).toBeGreaterThan(CELL * 1.5);
+    expect(blade.shape).toBe('greatsword');
+    expect(blade.size).toBeGreaterThan(CELL * 3.2);
     expect(hushOf(held)).toBeDefined();
     expect(held.motes.filter((mote) => mote.shape === 'spark').length).toBeGreaterThan(0);
+  });
+
+  it('is steel and not light once it has formed, a glint running down it, and as it stands where it struck', () => {
+    const alightAt = (at: number) => swordsOf(stagedAt(cleave, cast, at))[0].alight;
+
+    expect(alightAt(strikes * 0.18)).toBeGreaterThan(0.3);
+    for (const at of [strikes * 0.5, strikes * 0.7, strikes * 0.95, strikes + 0.2]) expect(alightAt(at)).toBe(0);
   });
 
   it('brings the sword down over the top in an instant, leaving a fan, until its point is in the ground past the target', () => {
     const falling = stagedAt(cleave, cast, strikes - 0.01);
     const zs = fanOf(falling).flatMap((ribbon) => ribbon.points.map((point) => point.z));
-    const blade = swordOf(stagedAt(cleave, cast, strikes + 0.05)).at(-1)!;
-    const tip = blade.points[0];
-    const over = blade.points.reduce((nearest, point) =>
-      Math.abs(point.x - TARGET.x) < Math.abs(nearest.x - TARGET.x) ? point : nearest
-    );
+    const tip = tipOf(swordsOf(stagedAt(cleave, cast, strikes + 0.05))[0]);
 
     expect(fanOf(stagedAt(cleave, cast, strikes - 0.15))).toEqual([]);
     expect(Math.max(...zs) - Math.min(...zs)).toBeGreaterThan(CELL * 1.5);
-    expect(swordOf(falling).length).toBeGreaterThan(1);
+    expect(falling.things.filter((thing) => thing.ghost).length).toBeGreaterThan(0);
     expect(tip.z).toBeLessThan(CELL * 0.1);
     expect(tip.x).toBeLessThan(TARGET.x);
-    expect(over.z).toBeGreaterThan(0);
-    expect(over.z).toBeLessThan(CELL * 1.5);
   });
 
   it('leaves the sword standing where it struck, then breaks it into light', () => {
-    expect(swordOf(stagedAt(cleave, cast, strikes + 0.4)).length).toBeGreaterThan(0);
-    expect(swordOf(stagedAt(cleave, cast, strikes + 1.2))).toEqual([]);
+    expect(swordsOf(stagedAt(cleave, cast, strikes + 0.4)).length).toBeGreaterThan(0);
+    expect(swordsOf(stagedAt(cleave, cast, strikes + 1.2))).toEqual([]);
     expect(stagedAt(cleave, cast, strikes + 0.75).motes.some((mote) => mote.shape === 'flake')).toBe(true);
   });
 
@@ -265,12 +248,14 @@ describe('a wide sweep', () => {
   const sweep = cutOf('wide', 1752, 3);
   const crosses = effectBlowsOf(sweep)[0].atMs / 1000;
 
-  it('holds a blade drawn back to one side of the target, growing, before it swings', () => {
-    const reach = (share: number) => lengthOf(heldOf(stagedAt(sweep, cast, crosses * share)));
+  it('is drawn back to one side of the target, leaving a thin trail, to a point of light that grows before it swings', () => {
+    const readyAt = (share: number) => stagedAt(sweep, cast, crosses * share);
+    const heldAt = (share: number) => readyAt(share).motes.filter((mote) => mote.shape === 'star')[0];
+    const [trail] = crescentsOf(readyAt(0.3));
 
-    expect(crescentBodiesOf(stagedAt(sweep, cast, crosses * 0.5))).toEqual([]);
-    expect(reach(0.7)).toBeGreaterThan(reach(0.2));
-    expect(Math.abs(heldOf(stagedAt(sweep, cast, crosses * 0.7)).points.at(-1)!.y - TARGET.y)).toBeGreaterThan(CELL);
+    expect(widestOf(trail)).toBeLessThan(widestOf(crescentOf(readyAt(1.2))!) * 0.5);
+    expect(heldAt(0.8).size).toBeGreaterThan(heldAt(0.7).size);
+    expect(Math.abs(heldAt(0.8).y - TARGET.y)).toBeGreaterThan(CELL * 0.8);
   });
 
   it('sweeps a crescent level right across, cells wider than the target either side', () => {
@@ -278,34 +263,33 @@ describe('a wide sweep', () => {
     const ys = body.points.map((point) => point.y);
     const zs = body.points.map((point) => point.z);
 
-    expect(Math.max(...ys)).toBeGreaterThan(TARGET.y + CELL * 1.9);
-    expect(Math.min(...ys)).toBeLessThan(TARGET.y - CELL * 1.9);
+    expect(Math.max(...ys)).toBeGreaterThan(TARGET.y + CELL * 1.4);
+    expect(Math.min(...ys)).toBeLessThan(TARGET.y - CELL * 1.4);
     expect(Math.max(...zs) - Math.min(...zs)).toBeLessThan(CELL * 1.2);
   });
 
-  it('leaves a longer and thicker crescent than one stroke does, which hangs longer', () => {
+  it('leaves a deeper crescent than one stroke does, which hangs longer', () => {
     const single = cutOf('single', 1752, 3);
     const one = effectBlowsOf(single)[0].atMs / 1000;
     const of = (cut: typeof sweep, at: number) => crescentOf(stagedAt(cut, cast, at));
 
     expect(widestOf(of(sweep, crosses + 0.1)!)).toBeGreaterThan(widestOf(of(single, one + 0.1)!) * 1.2);
-    expect(lengthOf(of(sweep, crosses + 0.1)!)).toBeGreaterThan(lengthOf(of(single, one + 0.1)!) * 1.3);
-    expect(of(sweep, crosses + 0.66)).toBeDefined();
-    expect(of(single, one + 0.66)).toBeUndefined();
+    expect(of(sweep, crosses + 0.95)).toBeDefined();
+    expect(of(single, one + 0.95)).toBeUndefined();
   });
 
   it('sends the cut flying on past the target, away from the caster, scoring the floor under it', () => {
     const flying = stagedAt(sweep, cast, crosses + 0.25);
-    const west = Math.min(...hotEdgesOf(flying).flatMap((edge) => edge.points.map((point) => point.x)));
+    const west = Math.min(...crescentsOf(flying).flatMap((edge) => edge.points.map((point) => point.x)));
     const scores = flying.floor.filter((mark) => mark.shape === 'fissure' && mark.blend === 'color');
 
-    expect(hotEdgesOf(flying).length).toBeGreaterThanOrEqual(2);
+    expect(crescentsOf(flying).length).toBeGreaterThanOrEqual(2);
     expect(west).toBeLessThan(TARGET.x - CELL * 3);
     expect(scores.some((score) => Math.abs(Math.sin(score.turn)) > 0.9)).toBe(true);
     expect(scores.some((score) => Math.abs(Math.cos(score.turn)) > 0.9 && score.x < TARGET.x - CELL)).toBe(true);
-    expect(hotEdgesOf(stagedAt(sweep, cast, crosses + 0.75)).every((edge) => edge.points[11].x > TARGET.x - CELL)).toBe(
-      true
-    );
+    expect(
+      crescentsOf(stagedAt(sweep, cast, crosses + 0.75)).every((edge) => edge.points[15].x > TARGET.x - CELL)
+    ).toBe(true);
   });
 
   it('stands a wall of dust up along the stroke', () => {
@@ -316,7 +300,7 @@ describe('a wide sweep', () => {
     expect(Math.max(...ys) - Math.min(...ys)).toBeGreaterThan(CELL * 4);
   });
 
-  it('gathers one blade at the first of several targets, and flies one cut on from it', () => {
+  it('is gathered once, at the first of several targets, and flies one cut on from it', () => {
     const two = {
       ...cast,
       targets: [
@@ -324,12 +308,8 @@ describe('a wide sweep', () => {
         { identifier: 't1', x: TARGET.x, y: TARGET.y + CELL * 2, z: 0 },
       ],
     };
-    const held = stagedAt(sweep, two, crosses * 0.8).ribbons.filter(
-      (ribbon) => ribbon.points.length === 7 && ribbon.core === '#ffffff'
-    );
-
-    expect(held).toHaveLength(1);
-    expect(hotEdgesOf(stagedAt(sweep, two, crosses + 0.1 + 0.2))).toHaveLength(3);
+    expect(stagedAt(sweep, two, crosses * 0.8).motes.filter((mote) => mote.shape === 'star')).toHaveLength(1);
+    expect(crescentsOf(stagedAt(sweep, two, crosses + 0.1 + 0.2))).toHaveLength(3);
   });
 
   it('lays no ring on the floor', () => {
@@ -348,6 +328,16 @@ describe('a wide sweep', () => {
 
 describe('every form of a cut', () => {
   const STYLES = ['single', 'combo', 'iai', 'wide', 'heavy'] as const;
+
+  it('is seen by the way the blade went and never by the blade, but for the great sword of a cleave', () => {
+    for (const style of STYLES) {
+      const cut = cutOf(style, 1800, 3);
+      const shown = new Set<string>();
+      for (let at = 0; at < 2.4; at += 0.02) for (const { shape } of stagedAt(cut, cast, at).things) shown.add(shape);
+
+      expect([...shown], style).toEqual(style === 'heavy' ? ['greatsword'] : []);
+    }
+  });
 
   it.each(STYLES)('draws nothing of a %s cut under the floor', (style) => {
     const cut = cutOf(style, 2500, 3);

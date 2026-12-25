@@ -29,6 +29,7 @@ function village(): SettlementLayout {
     fires: [],
     taken,
     ring: null,
+    houses: [],
   };
 }
 

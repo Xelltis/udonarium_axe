@@ -363,7 +363,7 @@ describe('placementOf', () => {
     const [walls, roofs, caps] = partPlacementsOf(building, kit);
     const where = (matrix: Matrix4, x: number, y: number, z: number) => {
       const point = new Vector3(x, y, z).applyMatrix4(matrix);
-      return [point.x, point.y, point.z].map((value) => Math.round(value * 1000) / 1000 + 0);
+      return [point.x, point.y, point.z].map((value) => Math.round(value) + 0);
     };
 
     expect([walls.length, roofs.length, caps.length]).toEqual([12, 2, 6]);

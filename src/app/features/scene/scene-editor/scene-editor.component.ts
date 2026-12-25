@@ -17,7 +17,8 @@ import { ChatTabList } from '@axe/domain/chat/chat-tab-list';
 import {
   type AmbienceKind,
   DEFAULT_AMBIENCE_DENSITY,
-  SKY_AMBIENCE_KINDS,
+  SKY_AMBIENCE_GROUPS,
+  SKY_AMBIENCE_KINDS_BY_GROUP,
 } from '@axe/domain/effect/ambience/ambience-kind';
 import { findByReference } from '@axe/domain/hotbar/hotbar-reference';
 import { AUDIO_TAG_BGS, AudioTag } from '@axe/domain/media/audio-tag';
@@ -46,6 +47,8 @@ import {
 import { GameTable } from '@axe/domain/tabletop/game-table';
 import { foregroundFitOf, foregroundOpacityOf, TABLE_FOREGROUND_FITS } from '@axe/domain/tabletop/table-foreground';
 import { TABLE_SKY_KINDS, tableSkyKindOf } from '@axe/domain/tabletop/table-sky';
+import { FLOW_DIRECTIONS, nearestFlowDirection } from '@axe/domain/tabletop/water/water-flow';
+import { DEFAULT_WEATHER_GROUND, DEFAULT_WEATHER_WIND } from '@axe/domain/tabletop/world/weather/weather-laid';
 import { VOICE_ROOM_SPACES, type VoiceRoomSpace } from '@axe/domain/voice/voice-room-space';
 import { ChatLineEditorComponent } from '@axe/features/chat/chat-line-editor/chat-line-editor.component';
 import { SceneCastEditorComponent } from '@axe/features/scene/scene-cast-editor/scene-cast-editor.component';
@@ -55,6 +58,15 @@ import { NgSelectWindowDirective } from '@axe/ui/directives/ng-select-window.dir
 import { SafePipe } from '@axe/ui/pipes/safe.pipe';
 import { TranslocoModule } from '@jsverse/transloco';
 import { NgSelectModule } from '@ng-select/ng-select';
+
+/** The weather of a scene as its fields show it, the usual where the scene leaves the table's as it is. */
+interface ShownWeather {
+  readonly kind: string;
+  readonly color: string;
+  readonly density: number;
+  readonly ground: number;
+  readonly wind: number;
+}
 
 /** The fields a scene names a picture in. */
 const PICTURE_FIELDS = [
@@ -153,7 +165,9 @@ export class SceneEditorComponent {
   protected readonly wallPictureField = WALL_PICTURE_FIELD;
   protected readonly foregroundFits = TABLE_FOREGROUND_FITS;
   protected readonly skyKinds = TABLE_SKY_KINDS;
-  protected readonly weatherKinds = SKY_AMBIENCE_KINDS;
+  protected readonly weatherGroups = SKY_AMBIENCE_GROUPS;
+  protected readonly weatherKindsOf = SKY_AMBIENCE_KINDS_BY_GROUP;
+  protected readonly windDirections = FLOW_DIRECTIONS;
   protected readonly noPicture = SCENE_NO_PICTURE;
 
   protected readonly fieldClass =
@@ -334,11 +348,18 @@ export class SceneEditorComponent {
 
   protected readonly weather = computed(() => this.weatherOf(this.current()));
 
-  private weatherOf(scene: BoardScene): { kind: string; color: string; density: number } {
-    return sceneWeatherOf(scene.weather) ?? { kind: '', color: '', density: DEFAULT_AMBIENCE_DENSITY };
+  private weatherOf(scene: BoardScene): ShownWeather {
+    const weather = sceneWeatherOf(scene.weather);
+    return {
+      kind: weather?.kind ?? '',
+      color: weather?.color ?? '',
+      density: weather?.density ?? DEFAULT_AMBIENCE_DENSITY,
+      ground: weather?.ground ?? DEFAULT_WEATHER_GROUND,
+      wind: nearestFlowDirection(weather?.wind ?? DEFAULT_WEATHER_WIND),
+    };
   }
 
-  protected setWeather(change: Partial<{ kind: string; color: string; density: number }>): void {
+  protected setWeather(change: Partial<ShownWeather>): void {
     this.write({ weather: JSON.stringify({ ...this.weatherOf(this.scene()), ...change }) });
   }
 

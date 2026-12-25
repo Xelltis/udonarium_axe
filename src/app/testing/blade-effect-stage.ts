@@ -4,7 +4,7 @@ import { type EffectKind, type SlashStyle } from '@axe/domain/effect/effect-kind
 import { EffectPreset } from '@axe/domain/effect/effect-preset';
 import { nothingStaged, type Staged } from '@axe/domain/effect/scene/choreography';
 import { stageEffect } from '@axe/domain/effect/scene/effect-frame';
-import { type EffectRibbon } from '@axe/domain/effect/scene/effect-scene';
+import { type EffectRibbon, type EffectThing } from '@axe/domain/effect/scene/effect-scene';
 
 /* What the specs of the looks of a blade share: a preset of one, a cast of it from the east, and what it draws at a moment. */
 
@@ -69,23 +69,54 @@ export function hardEdgesOf(drawn: Staged): EffectRibbon[] {
 
 /** The torn bands among those drawn: the wakes blades leave. */
 export function wakesOf(drawn: Staged): EffectRibbon[] {
-  return drawn.ribbons.filter((ribbon) => (ribbon.torn ?? 0) > 0);
+  return drawn.ribbons.filter((ribbon) => tornOf(ribbon) > 0);
+}
+
+/** How far a band is torn where it is torn the most. */
+export function tornOf(ribbon: EffectRibbon): number {
+  return typeof ribbon.torn === 'number' ? ribbon.torn : Math.max(0, ...(ribbon.torn ?? []));
 }
 
 /** How many points the bands of a crescent are drawn through, and those of a line or a seam laid straight through a target. */
-export const CRESCENT_POINTS = 23;
+export const CRESCENT_POINTS = 31;
 export const CUT_POINTS = 9;
 
-/** The white-hot edges of the crescents drawn, one a crescent, its afterimages having none. */
-export function hotEdgesOf(drawn: Staged): EffectRibbon[] {
-  return drawn.ribbons.filter(
-    (ribbon) => ribbon.points.length === CRESCENT_POINTS && ribbon.core === '#ffffff' && ribbon.blend === 'color'
-  );
+/** Whether a band is a sheet of a crescent: it lies the way the blade swept it. */
+function sweptAsCrescent(ribbon: EffectRibbon | undefined): boolean {
+  return ribbon?.points.length === CRESCENT_POINTS && ribbon.lies !== undefined;
 }
 
-/** The bodies of the crescents drawn and of their afterimages: the bands of a blade's colour whose heart is set to one side. */
+/** The crescents drawn, one a stroke, paling to white at their edge; their rims and afterimages have no paler heart. */
+export function crescentsOf(drawn: Staged): EffectRibbon[] {
+  return drawn.ribbons.filter((ribbon) => sweptAsCrescent(ribbon) && ribbon.core !== undefined);
+}
+
+/** The crescents drawn and their afterimages, but not the dark rim laid under each crescent. */
 export function crescentBodiesOf(drawn: Staged): EffectRibbon[] {
-  return drawn.ribbons.filter((ribbon) => ribbon.points.length === CRESCENT_POINTS && ribbon.leans !== undefined);
+  return drawn.ribbons.filter((ribbon, index, all) => {
+    const over = all[index + 1];
+    const isRim = ribbon.core === undefined && sweptAsCrescent(over) && over.core !== undefined;
+    return sweptAsCrescent(ribbon) && !isRim;
+  });
+}
+
+/** Where the outer edge of a band that lies as it was swept is, at one of its points: the path of the blade itself. */
+export function outerEdgeOf(ribbon: EffectRibbon, at: number): { x: number; y: number; z: number } {
+  const wide = typeof ribbon.widths === 'number' ? ribbon.widths : ribbon.widths[at];
+  const point = ribbon.points[at];
+  const way = ribbon.lies![at];
+  return { x: point.x + (way.x * wide) / 2, y: point.y + (way.y * wide) / 2, z: point.z + (way.z * wide) / 2 };
+}
+
+/** The swords drawn, solid, but not the afterimages of one. */
+export function swordsOf(drawn: Staged): EffectThing[] {
+  return drawn.things.filter((thing) => (thing.shape === 'sword' || thing.shape === 'greatsword') && !thing.ghost);
+}
+
+/** The point of a solid thing: its far end along the way it runs. */
+export function tipOf(thing: EffectThing): { x: number; y: number; z: number } {
+  const half = thing.size / 2;
+  return { x: thing.x + thing.way.x * half, y: thing.y + thing.way.y * half, z: thing.z + thing.way.z * half };
 }
 
 /** The straight bands laid through a target that are white all through: the lines of impacts and the hearts of seams. */

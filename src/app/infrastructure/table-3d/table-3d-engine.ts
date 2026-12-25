@@ -1,6 +1,5 @@
 import { LONG_FRAME_MS } from '@axe/core/util/held-clock';
 import type { DiceMaterial } from '@axe/domain/dice/dice-3d/dice-look';
-import { skyAmbienceFlash } from '@axe/domain/effect/ambience/ambience-sky';
 import { MAX_EFFECT_LIGHTS } from '@axe/domain/effect/effect-light';
 import type { EffectFrame, EffectGround } from '@axe/domain/effect/scene/effect-scene';
 import { cameraDepthOver, squareDepthOver } from '@axe/domain/tabletop/camera/camera-depth';
@@ -13,6 +12,8 @@ import type { SkyDome } from '@axe/domain/tabletop/world/sky-dome';
 import { type SkyLight, skyLightAt } from '@axe/domain/tabletop/world/sky-light';
 import type { TableWorldSpellWall } from '@axe/domain/tabletop/world/spell-walls';
 import type { TableWorld, TableWorldBoard } from '@axe/domain/tabletop/world/table-world';
+import { lightUnder, skyUnder, type WeatherOverhead } from '@axe/domain/tabletop/world/weather/under-weather';
+import { AreaLayer } from '@axe/infrastructure/table-3d/areas/area-layer';
 import { BackdropRing } from '@axe/infrastructure/table-3d/backdrop-ring';
 import { BoardLayers } from '@axe/infrastructure/table-3d/board-layers';
 import { BoardSkirt, type SkirtedBoard } from '@axe/infrastructure/table-3d/board-skirt';
@@ -37,6 +38,7 @@ import { boardGeometry, groundGeometry } from '@axe/infrastructure/table-3d/face
 import { FloorCanvasLayer } from '@axe/infrastructure/table-3d/floor-canvas-layer';
 import { FloorPictureLayer } from '@axe/infrastructure/table-3d/floor-picture-layer';
 import { FogAirLayer } from '@axe/infrastructure/table-3d/fog-air-layer';
+import { FramesInHand } from '@axe/infrastructure/table-3d/frames-in-hand';
 import { ModelLayer } from '@axe/infrastructure/table-3d/model-layer';
 import { MovingPictures, type PictureWearer } from '@axe/infrastructure/table-3d/moving-pictures';
 import { readiesAhead } from '@axe/infrastructure/table-3d/ready-ahead';
@@ -45,6 +47,7 @@ import { SolidLayer } from '@axe/infrastructure/table-3d/solid-layer';
 import { SpellWallLayer } from '@axe/infrastructure/table-3d/spell-wall-layer';
 import { SpriteLayer } from '@axe/infrastructure/table-3d/sprite-layer';
 import type {
+  Table3dArea,
   Table3dCamera,
   Table3dDiceThrow,
   Table3dEffectLight,
@@ -57,7 +60,7 @@ import type {
   Table3dShadowLight,
   Table3dStats,
   Table3dVeil,
-  Table3dWeatherFall,
+  Table3dWeather,
 } from '@axe/infrastructure/table-3d/table-3d-port';
 import { FRAME_SLACK_MS, LONGEST_PICTURE_PX, SLOW_MOTION_FRAME_MS } from '@axe/infrastructure/table-3d/table-3d-port';
 import { TABLE_3D_QUALITY, type Table3dQualityPlan } from '@axe/infrastructure/table-3d/table-3d-quality';
@@ -67,6 +70,7 @@ import { SHADOW_LIGHTS, TableLights, TALLEST_PX } from '@axe/infrastructure/tabl
 import { TablePost } from '@axe/infrastructure/table-3d/table-post';
 import { SceneVeil } from '@axe/infrastructure/table-3d/veil';
 import { WaterLayer } from '@axe/infrastructure/table-3d/water-layer';
+import { SharedNoise } from '@axe/infrastructure/table-3d/weather/weather-nodes';
 import { WeatherLayer } from '@axe/infrastructure/table-3d/weather-layer';
 import { BOARD_TO_SCENE } from '@axe/infrastructure/three-kit/board-space';
 import { createCanvasRenderer } from '@axe/infrastructure/three-kit/canvas-renderer';
@@ -222,6 +226,7 @@ class ThreeTableEngine implements Table3dEngine {
   /** What the quality the table is drawn at draws. */
   private plan: Table3dQualityPlan = TABLE_3D_QUALITY.standard;
   private readonly post: TablePost;
+  private readonly inHand: FramesInHand;
   private draws = 0;
   private drawCalls = 0;
   private laidSprites: TableWorld['sprites'] = [];
@@ -245,7 +250,20 @@ class ThreeTableEngine implements Table3dEngine {
   private readonly solids = new SolidLayer();
   private readonly fogAir = new FogAirLayer();
   private readonly spellWalls = new SpellWallLayer((material, taking) => this.veil.cover(material, taking, true));
-  private readonly weather = new WeatherLayer();
+  /** The noise the weather and the looks laid over the ground are both read from. */
+  private readonly noise = new SharedNoise();
+  private readonly weather = new WeatherLayer(
+    (material, taking) => this.veil.cover(material, taking, true),
+    this.noise
+  );
+  private readonly areas = new AreaLayer(
+    (material, taking) => this.veil.cover(material, taking, true),
+    {
+      coverLit: (material) => this.veil.cover(material, 'lit', true),
+      shadowsMoved: () => this.lights.shadowsMoved(),
+    },
+    this.noise
+  );
   private readonly effects = new EffectLayer();
   private readonly models = new ModelLayer(
     (material, moonlit, byLamps) => this.veil.cover(material, byLamps ? 'lamps' : 'lit', moonlit, true),
@@ -270,8 +288,11 @@ class ThreeTableEngine implements Table3dEngine {
   private readonly skyDome = new SkyLayer();
   private readonly backdrops = new BackdropRing((url) => this.sharedPicture(url, true));
   private laidBackdrops: TableWorld['backdrops'] = [];
+  /** The light and the sky as they are without the weather, and the weather they are drawn under. */
+  private clearLight: SkyLight = skyLightAt(0.5);
+  private clearSky: SkyDome | null = null;
+  private laidWeather: WeatherOverhead | null = null;
   private laidSky: SkyDome | null = null;
-  private laidWeather: Table3dWeatherFall | null = null;
   private laidModels: TableWorld['models'] = [];
   private laidSkyKey = 'null';
   private skyFog: FogExp2 | null = null;
@@ -304,6 +325,7 @@ class ThreeTableEngine implements Table3dEngine {
     readonly backend: 'webgpu' | 'webgl2'
   ) {
     this.post = new TablePost(renderer, this.veil.glowNode as unknown as Node<'vec3'>);
+    this.inHand = new FramesInHand(renderer.backend as ConstructorParameters<typeof FramesInHand>[0]);
     for (const camera of [this.perspective, this.orthographic]) camera.matrixAutoUpdate = false;
     this.scene.add(this.faces.root);
     this.scene.add(this.sprites.group);
@@ -316,6 +338,7 @@ class ThreeTableEngine implements Table3dEngine {
     this.scene.add(this.water.group);
     this.scene.add(this.fogAir.group);
     this.scene.add(this.weather.group);
+    this.scene.add(this.areas.group);
     this.scene.add(this.effects.group);
     this.scene.add(this.models.group);
     this.scene.add(this.skirt.mesh);
@@ -324,7 +347,7 @@ class ThreeTableEngine implements Table3dEngine {
     this.scene.add(this.backdrops.group);
     this.lights.addTo(this.scene);
     this.setQuality(TABLE_3D_QUALITY.standard);
-    this.setSkyLight(skyLightAt(0.5));
+    this.setSkyLight(this.clearLight);
   }
 
   setQuality(plan: Table3dQualityPlan): void {
@@ -336,6 +359,8 @@ class ThreeTableEngine implements Table3dEngine {
     this.floorPictures.setLongest(plan.floorPicturePx);
     this.sprites.setEffectDetail(plan.pictureEffects);
     this.models.setPictureEffects(plan.pictureEffects);
+    this.weather.setDetail(plan.weather);
+    this.areas.setDetail(plan.weather);
     if (this.lights.setSlots(plan.shadowedLights, plan.skyShadows)) this.changed = true;
   }
 
@@ -352,7 +377,8 @@ class ThreeTableEngine implements Table3dEngine {
   }
 
   setSkyLight(light: SkyLight): void {
-    if (this.lights.setSkyLight(light)) this.changed = true;
+    this.clearLight = light;
+    if (this.lights.setSkyLight(lightUnder(this.laidWeather, light))) this.changed = true;
   }
 
   onNeedsFrame(listener: () => void): void {
@@ -392,6 +418,10 @@ class ThreeTableEngine implements Table3dEngine {
     return device ? device.queue.onSubmittedWorkDone() : Promise.resolve();
   }
 
+  framesInHand(): number {
+    return this.inHand.count();
+  }
+
   stopHoldingBack(): void {
     if (this.lights.stopHoldingShadows()) this.changed = true;
   }
@@ -411,6 +441,7 @@ class ThreeTableEngine implements Table3dEngine {
       waterParts: this.water.shown,
       fogAirSheets: this.fogAir.shown,
       weatherDrops: this.weather.shown,
+      areas: this.areas.shown,
       sky: this.skyDome.shown,
       backdrops: this.backdrops.shown,
       models: this.models.shown,
@@ -461,6 +492,19 @@ class ThreeTableEngine implements Table3dEngine {
     this.laidBackdrops = world.backdrops;
     this.standBackdrops();
     this.water.set(world.water, shape, shapeKey);
+    const lies =
+      board && shape
+        ? {
+            board: shape,
+            boardKey: shapeKey,
+            caps: world.caps,
+            water: world.water.surface.points,
+            box: board.shape.box,
+            gridSize: board.gridSize,
+          }
+        : null;
+    this.weather.layOver(lies);
+    this.areas.layOver(lies);
     if (world.sprites !== this.laidSprites) {
       this.laidSprites = world.sprites;
       this.lights.piecesMoved();
@@ -559,6 +603,8 @@ class ThreeTableEngine implements Table3dEngine {
 
   setLightMap(map: Table3dLightMap | null): void {
     if (!this.veil.setLightMap(map)) return;
+    this.weather.setAmbient(this.veil.ambient);
+    this.areas.setAmbient(this.veil.ambient);
     this.lights.relight();
     this.changed = true;
   }
@@ -577,20 +623,31 @@ class ThreeTableEngine implements Table3dEngine {
     const passing = this.backdrops.advance(timeMs);
     const modelled = this.models.advance(timeMs);
     this.skirt.lay(this.boardEdge, this.models.hasSunk);
-    const falling = this.weather.advance(timeMs, this.camera);
+    const weathering = this.weather.advance(timeMs, this.camera, this.renderer.domElement.height);
+    const laid = this.areas.advance(timeMs, this.camera, this.renderer.domElement.height);
     const pictureDue = this.movingPictures.advance(timeMs);
     const posed = this.sprites.advance(timeMs);
     if (posed !== false) this.changed = true;
-    this.strike(timeMs);
+    if (this.lights.flashTo(this.weather.flash)) this.changed = true;
     this.takeChanges();
-    if (modelled === true || falling || posed === true) return true;
+    if (modelled === true || weathering === true || laid === true || posed === true) return true;
     const slowly =
-      drifting || flowing || hanging || flickering || passing || modelled === 'slowly' || posed === 'slowly';
+      drifting ||
+      flowing ||
+      hanging ||
+      flickering ||
+      passing ||
+      weathering === 'slowly' ||
+      laid === 'slowly' ||
+      modelled === 'slowly' ||
+      posed === 'slowly';
     if (pictureDue === null) return slowly ? 'slowly' : false;
     return slowly ? Math.min(pictureDue, timeMs + SLOW_MOTION_FRAME_MS) : pictureDue;
   }
 
-  setSky(sky: SkyDome | null): void {
+  setSky(clear: SkyDome | null): void {
+    this.clearSky = clear;
+    const sky = skyUnder(this.laidWeather, clear);
     const laid = JSON.stringify([sky, this.board ? this.boardBox : null]);
     if (laid === this.laidSkyKey) return;
     this.laidSkyKey = laid;
@@ -655,18 +712,18 @@ class ThreeTableEngine implements Table3dEngine {
     this.effects.setGround(ground);
   }
 
-  setWeather(weather: Table3dWeatherFall | null): void {
-    this.laidWeather = weather;
-    this.weather.set(weather);
-    if (!weather?.fall.flashes) this.lights.calm();
+  setAreas(areas: readonly Table3dArea[], moving: boolean): void {
+    this.areas.set(areas, moving);
     this.takeChanges();
   }
 
-  /** Lights the scene as hard as the lightning of a storm strikes at a moment, in milliseconds. */
-  private strike(timeMs: number): void {
-    const fall = this.laidWeather?.fall;
-    const power = fall?.flashes ? skyAmbienceFlash('storm', timeMs, fall.density) : 0;
-    if (this.lights.flashTo(power)) this.changed = true;
+  setWeather(weather: Table3dWeather | null): void {
+    this.weather.set(weather);
+    this.laidWeather = weather;
+    this.setSkyLight(this.clearLight);
+    this.setSky(this.clearSky);
+    if (!weather) this.lights.calm();
+    this.takeChanges();
   }
 
   renderIfChanged(): boolean {
@@ -679,6 +736,7 @@ class ThreeTableEngine implements Table3dEngine {
     this.post.render(this.scene, this.camera, this.finishing());
     const spent = performance.now() - began;
     if (spent > LONG_FRAME_MS) this.held += spent;
+    this.inHand.handed();
     this.drawCalls = this.renderer.info.render.drawCalls;
     this.draws++;
     this.seeMovingPictures();
@@ -773,13 +831,16 @@ class ThreeTableEngine implements Table3dEngine {
     const drifted = this.layers.takeChanged();
     const laid = this.floorPictures.takeChanged();
     const flowed = this.water.takeChanged();
-    const hung = this.fogAir.takeChanged() || this.weather.takeChanged();
+    const hung = this.fogAir.takeChanged();
+    const blew = this.weather.takeChanged();
+    const covered = this.areas.takeChanged();
     const stood = this.backdrops.takeChanged();
     const modelled = this.models.takeChanged();
     const thrown = this.dice.takeChanged();
     const played = this.effects.takeChanged();
     const raised = this.spellWalls.takeChanged();
-    if (drifted || laid || flowed || hung || stood || modelled || thrown || played || raised) this.changed = true;
+    if (drifted || laid || flowed || hung || blew || covered || stood || modelled || thrown || played || raised)
+      this.changed = true;
   }
 
   dispose(): void {
@@ -796,6 +857,8 @@ class ThreeTableEngine implements Table3dEngine {
     this.water.dispose();
     this.fogAir.dispose();
     this.weather.dispose();
+    this.areas.dispose();
+    this.noise.dispose();
     this.effects.dispose();
     this.skyDome.dispose();
     this.backdrops.dispose();
@@ -865,7 +928,7 @@ class ThreeTableEngine implements Table3dEngine {
     this.lights.standSunOver(this.boardBox);
     this.board.renderOrder = BOARD_ORDER;
     this.scene.add(this.board);
-    if (this.laidSky) this.setSky(this.laidSky);
+    if (this.clearSky) this.setSky(this.clearSky);
   }
 
   /**
@@ -962,7 +1025,8 @@ interface PaintedGroundLook {
  * The board's picture as the page draws it, in sRGB: over a little white where nothing is laid
  * under the board, which shows through where the picture is clear, and over what lies behind. Where
  * the ground is painted, the pictures of its kinds are tiled across the board and laid over it in
- * the shares the ground is painted in.
+ * the shares the ground is painted in. Along the edge of a face the shares are read a little past it, and
+ * are held to none there, for less than none of a picture would be drawn as light.
  *
  * With `holed`, wherever the picture is clearer than {@link FLOOR_HOLE_CLEARNESS} and no ground is
  * painted over it, the board is not there at all: it is drawn wholly clear, which the material's
@@ -984,7 +1048,7 @@ function boardColour(
     .div(max(alpha, float(0.0001)));
   const kept = (solid: Node<'float'>) => (holed ? step(float(1 - FLOOR_HOLE_CLEARNESS), solid) : float(1));
   if (!painted) return vec4(colourNode(sRGBTransferEOTF(shown)), alpha.mul(kept(sampled.a)));
-  const shares = attribute('paint', 'vec4');
+  const shares = max(attribute('paint', 'vec4'), vec4(0, 0, 0, 0));
   const at = vec2(positionLocal.x, positionLocal.z).div(painted.tilePx);
   const [grass, dirt, rock, sand] = painted.pictures.map((kind) => colourNode(sRGBTransferOETF(texture(kind, at).rgb)));
   const covered = shares.x.add(shares.y).add(shares.z).add(shares.w);

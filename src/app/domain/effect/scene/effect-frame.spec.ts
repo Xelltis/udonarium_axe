@@ -180,7 +180,7 @@ describe('the looks of fire drawn in the scene', () => {
 });
 
 describe('the cuts and blows drawn in the scene', () => {
-  it('draws a cut as bands of light sweeping across the target, and a blow as a star of spikes', () => {
+  it('draws a cut as the air a blade swept across the target, and a blow as a burst of rays', () => {
     const cut = makePreset('slash', { durationMs: 1000 });
     cut.slashStyle = 'single';
     const cast = { ...castOn([100, 100]), origin: { x: 300, y: 100, z: 30 } };
@@ -190,7 +190,7 @@ describe('the cuts and blows drawn in the scene', () => {
     expect(staged(cut, cast, crosses).ribbons.length).toBeGreaterThan(0);
     const blow = makePreset('bash', { durationMs: 1000 });
     const struck = staged(blow, cast, effectBlowsOf(blow)[0].atMs + 30);
-    expect(struck.motes.some((mote) => mote.shape === 'tongue')).toBe(true);
+    expect(struck.motes.some((mote) => mote.shape === 'flare')).toBe(true);
   });
 
   it('draws the great blade in the scene with the look it strikes with, a picture it cuts left over the table', () => {
@@ -283,9 +283,9 @@ describe('a volley of missiles', () => {
     volley.shotInterval = 120;
     volley.impactKind = 'burst';
     const cast = { ...castOn([100, 100]), origin: { x: 500, y: 100, z: 30 } };
-    // Two missiles in the air at once: their heads, the comets of their bodies, are in different places.
-    const flying = staged(volley, cast, 330).motes.filter((mote) => mote.shape === 'comet' && mote.color !== '#d9dde2');
-    const ys = flying.map((mote) => Math.round(mote.y));
+    // Two missiles in the air at once: their bodies are in different places.
+    const flying = staged(volley, cast, 330).things.filter((thing) => thing.shape === 'missile');
+    const ys = flying.map((missile) => Math.round(missile.y));
     expect(new Set(ys).size).toBeGreaterThan(1);
     // Every one has landed by the end: the marks they leave are not all on one spot.
     const landed = staged(volley, cast, 2000).floor.filter((mark) => mark.shape === 'scorch');
@@ -295,7 +295,7 @@ describe('a volley of missiles', () => {
 
 describe('the things that fly', () => {
   const cast = { ...castOn([100, 100]), origin: { x: 600, y: 100, z: 30 } };
-  /** Whether what is drawn holds a band drawn to a point: the head of an arrow or the nose of a missile. */
+  /** Whether what is drawn holds a band drawn to a point: the head of an arrow or the flame of a missile. */
   const pointed = (drawn: Staged) =>
     drawn.ribbons.some(
       (ribbon) =>
@@ -311,13 +311,13 @@ describe('the things that fly', () => {
     expect(flying.ribbons.filter((ribbon) => ribbon.blend === 'color').length).toBeGreaterThanOrEqual(5);
   });
 
-  it('flies a cruise missile as a missile, with its nose, its fins and its flame', () => {
+  it('flies a cruise missile as a solid thing on a flame drawn out behind it', () => {
     const missile = makePreset('projectile', { durationMs: 2600 });
     missile.projectileStyle = 'cruise';
     const flying = staged(missile, cast, 600);
 
+    expect(flying.things.map((thing) => thing.shape)).toEqual(['cruise']);
     expect(pointed(flying)).toBe(true);
-    expect(flying.motes.some((mote) => mote.shape === 'comet' && mote.blend === 'light')).toBe(true);
   });
 
   it('rains arrows as arrows, falling and then standing where they struck', () => {
@@ -410,8 +410,12 @@ describe('the looks the fourth review asked to be drawn again', () => {
     const paralysis = makePreset('curse', { durationMs: 1500, staggerMs: 0, moteStyle: 'arc' });
     const curse = makePreset('curse', { durationMs: 1500, staggerMs: 0, moteStyle: 'haze' });
 
+    const wraps = (preset: EffectPreset) =>
+      staged(preset, cast, 700).ribbons.filter((ribbon) => ribbon.lies !== undefined).length;
+
     expect(staged(paralysis, cast, 700).ribbons.length).toBeGreaterThan(0);
-    expect(staged(curse, cast, 700).ribbons).toHaveLength(0);
+    expect(wraps(paralysis)).toBe(0);
+    expect(wraps(curse)).toBeGreaterThan(0);
   });
 
   it('sets a piece ablaze up its body as well as round its feet', () => {

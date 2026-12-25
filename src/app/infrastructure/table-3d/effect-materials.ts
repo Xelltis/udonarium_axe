@@ -31,6 +31,7 @@ import {
   smoothstep,
   sqrt,
   uv,
+  varying,
   vec2,
   vec3,
   vec4,
@@ -171,8 +172,16 @@ export function ribbonMaterial(fromWithin: UniformNode<'float'>, blending: Blend
   // Seen end on, a band is drawn narrow, as it is, rather than as a stub as wide as its width.
   const sideways = cross(along, toEye);
   const seen = length(sideways);
-  const across = sideways.div(max(seen, 0.0001));
-  const broad = clamp(seen.div(0.6), 0, 1);
+  const faced = sideways.div(max(seen, 0.0001));
+  const hubNode = attribute<'vec4'>('hub', 'vec4');
+  // A band that lies as it was swept is laid the way it is given, and told so by a mark added to which
+  // half of it is drawn; as it comes edge on to the eye it is turned to it, so it is never lost.
+  const lying = hubNode.w.greaterThan(LIES_MARK / 2);
+  const edgeOn = smoothstep(0.5, 0.1, abs(dot(normalize(cross(along, hubNode.xyz)), toEye)));
+  const towardOuter = clamp(dot(faced, hubNode.xyz).mul(4), -1, 1);
+  const laid = normalize(hubNode.xyz.add(faced.mul(towardOuter).mul(edgeOn)));
+  const across = select(lying, laid, faced);
+  const broad = select(lying, float(1), clamp(seen.div(0.6), 0, 1));
   const placed = spineNode.xyz.add(across.mul(spineNode.w.mul(0.5).mul(broad).mul(flowNode.w)));
   const side = abs(flowNode.w);
   const edge = clamp(
@@ -184,7 +193,6 @@ export function ribbonMaterial(fromWithin: UniformNode<'float'>, blending: Blend
     1
   );
   const frayNode = attribute<'vec4'>('fray', 'vec4');
-  const hubNode = attribute<'vec4'>('hub', 'vec4');
   const torn = frayNode.y;
   const softness = frayNode.z;
   const frays = torn.greaterThan(0).or(softness.greaterThan(0));
@@ -199,14 +207,61 @@ export function ribbonMaterial(fromWithin: UniformNode<'float'>, blending: Blend
     clamp(field.div(max(fwidth(field), 0.001)).add(0.5), 0, 1)
   );
   const heart = smoothstep(0.75, 0.05, abs(flowNode.w.sub(frayNode.w))).mul(coreNode.w);
+  // A band that lies as it was swept: strands long the way it was swept and fine across it, which are
+  // eaten back from its inner edge as it is torn, its colour stepping up to its core's and to white
+  // towards its outer edge.
+  // Across a band that widens and narrows, what is carried to its points bends at the fold of each
+  // piece of it; carried by its width and taken back out, it runs straight.
+  const carried = max(spineNode.w, 0.5);
+  const outer = varying(flowNode.w.mul(carried)).div(varying(carried)).mul(0.5).add(0.5);
+  const strands = softNoise(vec2(outer.mul(8), frayNode.x.mul(0.16)))
+    .mul(0.5)
+    .add(softNoise(vec2(outer.mul(25).add(31), frayNode.x.mul(0.22))).mul(0.5));
+  const unwhite = frayNode.w;
+  const sweptField = min(
+    outer.add(strands.sub(0.5).mul(1.3)).sub(torn.mul(1.65)).add(0.32),
+    float(1).sub(outer).sub(strands.sub(0.25).mul(unwhite).mul(0.45)).add(float(1).sub(unwhite))
+  );
+  const sweptEdge = clamp(
+    float(1)
+      .sub(outer)
+      .div(max(fwidth(outer), 0.001)),
+    0,
+    1
+  );
+  const swept = select(
+    softness.greaterThan(0),
+    smoothstep(0, max(softness, 0.001), sweptField).mul(outer),
+    clamp(sweptField.div(max(fwidth(sweptField), 0.001)).add(0.5), 0, 1)
+  )
+    .mul(sweptEdge)
+    .mul(smoothstep(-0.1, 0.55, outer));
+  const heatAt = outer.add(strands.sub(0.5).mul(0.8));
+  const stepUp = (from: number) =>
+    clamp(
+      heatAt
+        .sub(from)
+        .div(max(fwidth(heatAt), 0.001))
+        .add(0.5),
+      0,
+      1
+    );
+  const sweptColour = mix(
+    mix(tintNode.rgb, coreNode.rgb, smoothstep(0.25, 1, outer).mul(0.55).add(stepUp(0.7).mul(0.45)).mul(coreNode.w)),
+    vec3(1, 1, 1),
+    max(stepUp(0.97), smoothstep(0.86, 0.9, outer))
+      .mul(coreNode.w)
+      .mul(float(1).sub(unwhite))
+  );
   // Which side of what it winds about a point of a band is on, as the eye sees it: the two halves of
   // a band drawn by halves add up to the whole of it.
   const outward = spineNode.xyz.sub(hubNode.xyz);
   const facing = dot(outward.div(max(length(outward), 0.0001)), toEye);
   const nearSide = smoothstep(-0.2, 0.2, facing);
   // A band that thins near the eye is told so by a mark added to which half of it is drawn.
-  const thins = hubNode.w.greaterThan(THINS_MARK / 2);
-  const halfMark = hubNode.w.sub(select(thins, float(THINS_MARK), float(0)));
+  const told = hubNode.w.sub(select(lying, float(LIES_MARK), float(0)));
+  const thins = told.greaterThan(THINS_MARK / 2);
+  const halfMark = told.sub(select(thins, float(THINS_MARK), float(0)));
   const halved = select(
     halfMark.greaterThan(0.5),
     nearSide,
@@ -225,8 +280,10 @@ export function ribbonMaterial(fromWithin: UniformNode<'float'>, blending: Blend
     ...blending,
   });
   material.positionNode = placed.add(normalize(cameraPosition.sub(placed)).mul(RIBBON_NEARER_PX));
-  material.colorNode = vec4(mix(tintNode.rgb, coreNode.rgb, heart), 1);
-  material.opacityNode = select(frays, frayed, edge).mul(tintNode.w).mul(halved).mul(seenFromWithin);
+  material.colorNode = vec4(select(lying, sweptColour, mix(tintNode.rgb, coreNode.rgb, heart)), 1);
+  material.opacityNode = select(lying, swept, select(frays, frayed, edge).mul(halved))
+    .mul(tintNode.w)
+    .mul(seenFromWithin);
   return material;
 }
 
@@ -922,6 +979,8 @@ export function nearerOf(mote: Pick<EffectMote, 'forward' | 'exactDepth'>): numb
  * comes close enough to the eye to fill the view.
  */
 export const THINS_MARK = 4;
+/** What is added to it again for a band that lies the way it was swept rather than facing the eye. */
+export const LIES_MARK = 16;
 
 /** A number from 0 to 1 for each point of a grid, as good as random. */
 

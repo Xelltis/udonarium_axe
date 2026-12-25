@@ -25,6 +25,7 @@ import { ContextMenuService } from '@axe/application/ui/context-menu.service';
 import { ModalService } from '@axe/application/ui/modal.service';
 import { PanelOption, PanelService } from '@axe/application/ui/panel.service';
 import { buildReorderContextMenu } from '@axe/application/ui/reorder-context-menu';
+import { SnackbarService } from '@axe/application/ui/snackbar.service';
 import { ViewportService } from '@axe/application/ui/viewport.service';
 import { AssetHttpStore } from '@axe/core/storage/asset-http-store';
 import { AudioFile } from '@axe/core/storage/audio-file';
@@ -33,6 +34,7 @@ import { AudioPlayer } from '@axe/core/storage/audio-player';
 import { AudioStorage } from '@axe/core/storage/audio-storage';
 import { FileArchiver } from '@axe/core/storage/file-archiver';
 import { SoundEffects } from '@axe/core/storage/sound-effects';
+import { GameObject } from '@axe/core/sync/game-object';
 import { ObjectStore } from '@axe/core/sync/object-store';
 import { AUDIO_TAG_BGS, AudioTag } from '@axe/domain/media/audio-tag';
 import { Jukebox } from '@axe/domain/media/jukebox';
@@ -49,6 +51,8 @@ import { ReportDialogComponent } from '@axe/features/moderation/report-dialog/re
 import { RoomPanelService } from '@axe/features/panels/room-panel.service';
 import { UiEmptyActionComponent } from '@axe/ui/components/empty-state/empty-action.component';
 import { UiEmptyStateComponent } from '@axe/ui/components/empty-state/empty-state.component';
+import { UiTickBarComponent } from '@axe/ui/components/tick-bar/tick-bar.component';
+import { TickList } from '@axe/ui/components/tick-bar/tick-list';
 import { UiVolumeRowComponent } from '@axe/ui/components/volume-row/volume-row.component';
 import { TextTooltipDirective } from '@axe/ui/directives/text-tooltip.directive';
 import { TranslocoModule } from '@jsverse/transloco';
@@ -80,6 +84,7 @@ const JUKEBOX_VOLUME_LABELS: Readonly<Record<(typeof JUKEBOX_VOLUME_KINDS)[numbe
     UiVolumeRowComponent,
     UiEmptyStateComponent,
     UiEmptyActionComponent,
+    UiTickBarComponent,
   ],
 })
 export class JukeboxComponent {
@@ -103,6 +108,7 @@ export class JukeboxComponent {
   protected readonly roomVolumes = inject(RoomVolumeService);
   private readonly assetRemoval = inject(AssetRemovalService);
   private readonly ownership = inject(AssetOwnershipService);
+  private readonly snackbar = inject(SnackbarService);
 
   /** Whether this player may change what the room plays, which a guest may not. */
   readonly canOperate = this.playback.canOperate;
@@ -158,7 +164,7 @@ export class JukeboxComponent {
     this.objectChange.fileVersion();
     trackEvery(this.objectChange, 'audio-tag');
     this.objectChange.versionOf('Jukebox')();
-    const all = this.audioStorage.audios.filter((audio) => !audio.isHidden);
+    const all = this.listable();
     const tag = this.selectTag();
     if (tag === null) return all;
     return all.filter((audio) => {
@@ -182,6 +188,36 @@ export class JukeboxComponent {
       return { audio, tag, isBackgroundSound, isMusic: tag !== 'SE' && !isBackgroundSound };
     })
   );
+
+  /** Every file the library lists with no tag picked. */
+  private listable(): AudioFile[] {
+    return this.audioStorage.audios.filter((audio) => !audio.isHidden);
+  }
+
+  /** The files ticked in the library, for what is done to several at once. */
+  protected readonly ticks = new TickList(
+    () => this.audios().map((audio) => audio.identifier),
+    () => this.listable().map((audio) => audio.identifier)
+  );
+
+  /** What the button ticking all listed calls them by: the tag picked, or null for every file. */
+  protected readonly tickScope = computed(() => {
+    const tag = this.selectTag();
+    return tag === null ? null : this.playback.tagLabel(tag);
+  });
+
+  /** Whether this seat may remove any of the files listed. */
+  protected readonly mayRemoveListed = computed(() => this.audios().some((audio) => this.mayRemove(audio)));
+
+  /**
+   * Ticks or unticks a file from its place at the head of the row, all from the last one pressed with
+   * Shift held. The press is taken here rather than by the box, which some browsers leave alone when
+   * its label is pressed with a key held.
+   */
+  protected tick(audio: AudioFile, event: MouseEvent): void {
+    event.preventDefault();
+    this.ticks.toggle(audio.identifier, event.shiftKey);
+  }
 
   /** The tag the library is narrowed to, or null to list every file. */
   readonly selectTag = signal<string | null>(null);
@@ -279,10 +315,83 @@ export class JukeboxComponent {
    */
   setTagOf(audio: AudioFile, tag: string) {
     if (!this.canOperate() || this.isOnAnyPlaylist(audio)) return;
-    let audioTag = AudioTag.get(audio.identifier);
-    if (!audioTag) audioTag = AudioTag.create(audio.identifier);
-    audioTag.tag = tag;
+    this.fileUnder([audio.identifier], tag);
+  }
+
+  private fileUnder(identifiers: readonly string[], tag: string): void {
+    GameObject.batch(() => {
+      for (const identifier of identifiers) (AudioTag.get(identifier) ?? AudioTag.create(identifier)).tag = tag;
+    });
     this.objectChange.notifyCollectionChanged('audio-tag');
+  }
+
+  /** Offers the tags to file the ticked files under, below the button pressed. */
+  protected openTickedTagMenu(event: Event): void {
+    if (!this.canOperate() || this.ticks.acted().length === 0) return;
+    const button = (event.currentTarget as HTMLElement).getBoundingClientRect();
+    const actions = this.tagList().map((tag) => ({
+      name: this.playback.tagLabel(tag),
+      action: () => this.tagTicked(tag),
+    }));
+    this.contextMenuService.open(
+      { x: button.left, y: button.bottom },
+      actions,
+      this.t('feature.media.jukebox.tagTicked')
+    );
+  }
+
+  /**
+   * Files the ticked files under a tag, and says how many. Those on a playlist keep theirs, as they do
+   * one by one, which is said too. Files the change takes out of the list are unticked, being done with.
+   */
+  tagTicked(tag: string): void {
+    if (!this.canOperate()) return;
+    const acted = this.ticks.acted();
+    const free = acted.filter((identifier) => !this.tracksOnPlaylists().has(identifier));
+    if (free.length > 0) this.fileUnder(free, tag);
+    const shown = this.selectTag();
+    if (shown !== null && shown !== tag) this.ticks.untick(free);
+    this.tell([
+      ['tagTickedDone', free.length, this.playback.tagLabel(tag)],
+      ['tagTickedKept', acted.length - free.length],
+    ]);
+  }
+
+  /** Puts the ticked files that are music on the playlist shown, and says how many and how many it left out. */
+  addTickedToPlaylist(): void {
+    const playlist = this.playlist;
+    if (!playlist || !this.canOperate()) return;
+    const acted = this.ticks.acted();
+    const music = acted.filter((identifier) => (AudioTag.get(identifier)?.tag || 'BGM') === 'BGM');
+    const fresh = music.filter((identifier) => !playlist.hasEntry(identifier));
+    GameObject.batch(() => fresh.forEach((identifier) => playlist.addEntry(identifier)));
+    const name = this.playback.labelOf(playlist);
+    this.tell([
+      ['addTickedDone', fresh.length, name],
+      ['addTickedAlready', fresh.length === 0 ? music.length : 0, name],
+      ['addTickedOthers', acted.length - music.length],
+    ]);
+  }
+
+  /** Says what came of acting on several, leaving out what counts nothing. */
+  private tell(outcomes: readonly (readonly [word: string, count: number, name?: string])[]): void {
+    const told = outcomes
+      .filter(([, count]) => count > 0)
+      .map(([word, count, name]) => this.t(`feature.media.jukebox.${word}`, { count, name, tag: name }));
+    if (told.length > 0) this.snackbar.show(told.join('\n'));
+  }
+
+  /**
+   * Removes the ticked files from the whole room, once whoever asked has said so, stops the one being
+   * tried here if it was among them, and unticks them.
+   */
+  async removeTicked(): Promise<void> {
+    if (!this.mayRemoveListed()) return;
+    const acted = this.ticks.acted();
+    if ((await this.assetRemoval.removeAfterAsking('audio', acted)) < 1) return;
+    this.ticks.untick(acted);
+    const tried = this.auditionPlayer.audio;
+    if (tried && acted.includes(tried.identifier) && this.mayRemove(tried)) this.stop();
   }
 
   /** Whether a track is on the playlist shown; false while there is none. */

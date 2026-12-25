@@ -1,8 +1,8 @@
-import { type Swing, swingPoint } from '@axe/domain/effect/scene/blade/crescent';
+import { crescentRibbons, type Swing, swingPoint } from '@axe/domain/effect/scene/blade/crescent';
 import { chestOf, cutFrameOf, strokeClock, swingOf } from '@axe/domain/effect/scene/blade/slash-swing';
 import { flowingMote } from '@axe/domain/effect/scene/breath/breath-draw';
 import { nothingStaged, type Stage, type Staged, within } from '@axe/domain/effect/scene/choreography';
-import { mixColor, rampOf } from '@axe/domain/effect/scene/effect-ramp';
+import { rampOf } from '@axe/domain/effect/scene/effect-ramp';
 import type { EffectRibbon } from '@axe/domain/effect/scene/effect-scene';
 import { floorMark, glow, type Point, smokePuff, starBurst } from '@axe/domain/effect/scene/parts';
 import {
@@ -16,85 +16,35 @@ import {
   streakRibbon,
   type WindPaint,
   windPaintOf,
+  windTonesOf,
 } from '@axe/domain/effect/scene/wind/wind-parts';
 import { slashHits } from '@axe/domain/effect/timeline/blade';
 
 /*
  * Sickles of wind: blades no one holds, made of the air itself. Each stroke the form of the cut gives
- * is a crescent of white wind sweeping through the target from its own side, a dark slate sheath
- * under it so it holds over a bright table, two afterimages trailing and streaks of air peeled off
- * its points. Where it crosses there is a hard white glint, the cut it leaves hangs in the air
- * through the target as a thin white line, and leaves and grit are torn off and flung the way it went.
- * The cuts hang until a moment after the last stroke, when a gust whips round the target and blows
- * them apart, and curls of wind are left turning on the floor while the leaves come down.
+ * is a crescent of the air it swept through the target from its own side, torn into strands as it goes,
+ * two afterimages trailing and streaks of air peeled off its points. Where it crosses there is a hard
+ * white glint, the cut it leaves flashes through the target as a thin white line and parts, and leaves
+ * and grit are torn off and flung the way it went. A moment after the last stroke a gust whips round
+ * the target, and curls of wind are left turning on the floor while the leaves come down.
  *
  * Every length is in cells.
  */
 
 /** How long a stroke takes to sweep through, and how long its crescent hangs and fades after, in seconds. */
 const SWEEPS_S = 0.12;
-const FADES_S = 0.3;
+const FADES_S = 0.42;
 /** How long the cut a stroke leaves hangs in the air at the least, and how long the gust that ends them takes, in seconds. */
 const HANGS_LEAST_S = 0.35;
 const GUST_S = 0.55;
 /** How thick a crescent is at its belly, and how far its arc reaches against the reach its form gives. */
-const THICK_CELLS = 0.42;
-const REACH_SHARE = 0.75;
-/** How many points a crescent is drawn through, and how far behind it each afterimage hangs, in radians. */
-const STEPS = 18;
-const GHOST_LAGS = [0.24, 0.48] as const;
+const THICK_CELLS = 0.62;
+const REACH_SHARE = 1.05;
+/** How long the cut a stroke leaves hangs in the air before it parts, in seconds. */
+const CUT_HANGS_S = 0.12;
 /** How many leaves each stroke tears off, and how long they fly, in seconds. */
 const LEAVES = 4;
 const LEAF_FLIES_S = 1.1;
-
-/** How wide a crescent is a share of the way from its tail to its head: needle points at both ends and its belly towards the head. */
-function bellyAt(share: number): number {
-  return Math.pow(Math.sin(Math.PI * Math.pow(share, 1.3)), 1.2);
-}
-
-/** The bands of a crescent of wind along a swing from one turn to another, shown `alpha`, `thick` at its belly. */
-function crescentOf(
-  swing: Swing,
-  from: number,
-  to: number,
-  thick: number,
-  alpha: number,
-  paint: WindPaint,
-  flowed: number
-): EffectRibbon[] {
-  if (alpha <= 0.01 || Math.abs(to - from) < 0.02) return [];
-  const shares = Array.from({ length: STEPS + 1 }, (_unused, index) => index / STEPS);
-  const points = shares.map((share) => swingPoint(swing, from + (to - from) * share));
-  const edge = shares.map((share) => swingPoint(swing, from + (to - from) * share, -thick * 0.22 * bellyAt(share)));
-  const widths = shares.map((share) => thick * bellyAt(share));
-  const alphas = shares.map((share) => Math.min(1, share * 3));
-  return [
-    {
-      points,
-      widths: widths.map((wide) => wide * 1.35),
-      color: paint.shadow,
-      alpha: 0.7 * alpha,
-      alphas,
-      blend: 'color',
-      torn: 0.45,
-      soft: 0.3,
-      flowed,
-    },
-    {
-      points,
-      widths,
-      color: paint.pale,
-      core: '#ffffff',
-      alpha: 0.95 * alpha,
-      alphas,
-      blend: 'color',
-      torn: 0.3,
-      soft: 0.15,
-      flowed: flowed * 1.3 + 2,
-    },
-    { points: edge, widths: widths.map((wide) => wide * 0.3), color: '#ffffff', alpha, alphas, blend: 'light' },
-  ];
-}
 
 /** Sickles of wind on one target: see the head of this file. */
 export function drawSickles(stage: Stage): Staged {
@@ -103,6 +53,7 @@ export function drawSickles(stage: Stage): Staged {
   const t = stage.seconds;
   const ramp = rampOf(stage.preset.colorPrimary, stage.preset.colorSecondary, 7);
   const paint = windPaintOf(ramp);
+  const tones = windTonesOf(ramp, paint);
   const frame = cutFrameOf(stage);
   const chest = chestOf(stage);
   const hits = slashHits(stage.preset.slashLook);
@@ -116,18 +67,8 @@ export function drawSickles(stage: Stage): Staged {
     if (t < clock.starts) continue;
     const thick = U * THICK_CELLS * (index === hits.length - 1 && hits.length > 1 ? 1.3 : 1);
     const flowed = t * 9 + index * 3;
-    const shown = 1 - clock.spent;
-    const tail = swing.from + (clock.head - swing.from) * Math.max(0, clock.spent);
-    layRibbons(drawn, crescentOf(swing, tail, clock.head, thick, shown, paint, flowed));
-    for (const [ghost, lag] of GHOST_LAGS.entries()) {
-      const head = Math.max(swing.from, clock.head - lag);
-      const faded = shown * (ghost === 0 ? 0.42 : 0.2) * (1 - clock.spent);
-      const ghostly: WindPaint = { ...paint, pale: mixColor(paint.pale, paint.edge, 0.4) };
-      layRibbons(
-        drawn,
-        crescentOf(swing, Math.max(swing.from, tail - lag), head, thick * 1.15, faded, ghostly, flowed)
-      );
-    }
+    const look = { tones, thick, alpha: 1, spent: clock.spent, flowed, ghosts: 2 };
+    layRibbons(drawn, crescentRibbons(swing, swing.from, clock.head, look));
     if (clock.swung > 0 && clock.swung < 1) {
       for (const horn of [-1, 1]) {
         const tip = swingPoint(swing, clock.head, thick * 0.3 * horn);
@@ -137,7 +78,7 @@ export function drawSickles(stage: Stage): Staged {
         );
       }
     }
-    drawCrossing(drawn, swing, t - crossings[index], blown - crossings[index], U, paint, index, stage.seed);
+    drawCrossing(drawn, swing, t - crossings[index], CUT_HANGS_S, U, paint, index, stage.seed);
     drawTornLeaves(drawn, swing, chest, t - crossings[index], U, stage.seed + index * 13, stage.groundZ);
   }
   drawGust(drawn, stage, chest, t - blown, U, paint, forward);

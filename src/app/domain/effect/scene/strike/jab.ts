@@ -14,18 +14,15 @@ import {
   layShockRing,
   thrownSparks,
 } from '@axe/domain/effect/scene/fire/fire-parts';
-import { floorMark, keptFor, lerpPoint, stageKey, throwerFor } from '@axe/domain/effect/scene/parts';
+import { floorMark, keptFor, lerpPoint, stageKey, starBurst, throwerFor } from '@axe/domain/effect/scene/parts';
 import {
   along,
   drawFist,
   drawPressureRings,
   drawStamp,
-  drawStar,
   dustOf,
   laySkid,
   speedFan,
-  type StarSpike,
-  starSpikes,
   strikeFrameOf,
   strikeTonesOf,
 } from '@axe/domain/effect/scene/strike/strike-parts';
@@ -45,13 +42,10 @@ const DRIVE_S = 0.04;
 /** How far out on its thrower's side the fist is drawn back, in cells, at the start and at the most. */
 const DRAWN_FROM = 1.05;
 const DRAWN_MOST = 1.35;
-/** How long the star takes to burst open, how long it holds, and when it has shrunk away, in seconds. */
-const STAR_OPENS_S = 0.03;
-const STAR_HOLDS_S = 0.07;
-const STAR_GONE_S = 0.24;
+/** How long the rays thrown out of the blow last, in seconds. */
+const RAYS_S = 0.22;
 
 interface JabThrow {
-  readonly spikes: readonly StarSpike[];
   readonly dust: readonly Cloud[];
   readonly chips: readonly Rock[];
   readonly sparks: readonly ThrownMote[];
@@ -103,7 +97,6 @@ export function drawJab(stage: Stage, lingerS: number): Staged {
     const th = throwerFor(stage, ends);
     const tones = earthTonesOf(ramp);
     return {
-      spikes: starSpikes(12, way, 0.6, stage.seed),
       dust: [
         ...kickedDust(th, floor, th.count(10), dustOf(tones), {
           speed: [1.6, 4.4],
@@ -178,10 +171,9 @@ export function drawJab(stage: Stage, lingerS: number): Staged {
     );
   }
   speedFan(drawn, struck, way, 0.55, cell * 1.9, t, 0.28, 12, tones, stage.seed, forward);
-  const open = (0.8 + 0.2 * outCubic(within(t, 0, STAR_OPENS_S))) * (1 - within(t, STAR_HOLDS_S, STAR_GONE_S));
-  drawStar(drawn, along(struck, way, cell * 0.06), cell * 1.15, thrown.spikes, tones, open, forward);
+  drawn.motes.push(...starBurst(struck, cell * 2.6, tones.glow, t / RAYS_S, forward + 2, 8, stage.seed));
   drawStamp(drawn, struck, cell * 0.5 * (1 - within(t, 0.03, 0.14)), tones, 1, forward + 4);
-  drawPressureRings(drawn, struck, cell * 2, tones, t, 0.22, 2, forward - 2);
+  drawPressureRings(drawn, struck, way, cell * 2.9, tones, t, 0.34, 3, floor.z);
   for (const [index, spark] of thrown.sparks.entries()) drawSpark(drawn, spark, t, cell, ramp, index, forward);
   drawDrift(drawn, struck, cell, ramp, t, ends * 0.8, 8, stage.seed, 0.7);
   if (t < 0.12)

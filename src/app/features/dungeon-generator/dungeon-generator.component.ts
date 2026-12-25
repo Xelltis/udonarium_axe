@@ -179,6 +179,8 @@ export class DungeonGeneratorComponent {
    */
   protected readonly models = signal(true);
   protected readonly fieldSeasons = FIELD_SEASONS;
+  /** Whether there is a season to choose: a battlefield has one in green country alone. */
+  protected readonly turns = computed(() => (this.battlefield() ? this.makeup().climate === 'green' : this.models()));
   /**
    * The season the trees of open country are grown in, and a battlefield lies in; none in particular is
    * as summer.

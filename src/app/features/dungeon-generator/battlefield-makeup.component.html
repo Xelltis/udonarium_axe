@@ -1,5 +1,29 @@
 <div class="flex flex-col gap-3.5">
   <div>
+    <span class="text-ui-muted mb-1.25 block text-[0.78rem] font-semibold tracking-[0.04em] uppercase">
+      {{ 'feature.tabletop.dungeonGenerator.battlefield.props.climate' | transloco }}
+    </span>
+    <div class="grid grid-cols-5 gap-1">
+      @for (climate of climates; track climate) {
+        <button
+          class="rounded-ui-sm min-w-0 cursor-pointer truncate border border-solid px-0.5 py-1.5 text-center text-[0.82rem] transition-[background,color]"
+          type="button"
+          [class]="
+            makeup().climate === climate
+              ? 'border-ui-accent bg-ui-accent-bg text-ui-accent font-semibold'
+              : 'border-ui-border-panel bg-ui-input text-ui-text hover:bg-ui-hover'
+          "
+          [attr.aria-pressed]="makeup().climate === climate"
+          [attr.data-testid]="'climate-' + climate"
+          (click)="settle(climate)"
+        >
+          {{ 'feature.tabletop.dungeonGenerator.battlefield.climate.' + climate | transloco }}
+        </button>
+      }
+    </div>
+  </div>
+
+  <div>
     <div class="mb-1.25 flex items-baseline justify-between gap-2">
       <span class="text-ui-muted shrink-0 text-[0.78rem] font-semibold tracking-[0.04em] uppercase">
         {{ 'feature.tabletop.dungeonGenerator.battlefield.props.composition' | transloco }}
@@ -14,7 +38,7 @@
       </span>
     </div>
     <div class="grid grid-cols-2 gap-1.5">
-      @for (id of compositions; track id) {
+      @for (id of compositions(); track id) {
         <button
           class="rounded-ui-sm inline-flex min-w-0 cursor-pointer items-center gap-1 border border-solid px-2 py-1.5 text-left text-[0.82rem] transition-[background,color]"
           type="button"

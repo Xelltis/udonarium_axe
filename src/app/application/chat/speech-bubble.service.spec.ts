@@ -1,6 +1,8 @@
 import { TestBed } from '@angular/core/testing';
 import { ChatClockService } from '@axe/application/chat/chat-clock.service';
 import { SPEECH_BUBBLE_WAIT_MS, SpeechBubbleService } from '@axe/application/chat/speech-bubble.service';
+import { encodeI18nList, encodeI18nMessage } from '@axe/application/i18n/i18n-message';
+import { TRANSLATE_FN } from '@axe/application/i18n/translate.token';
 import { localDispatch } from '@axe/core/network/network-messaging';
 import { IPeerContext } from '@axe/core/network/peer-context';
 import { resetPeerContextProvider, setPeerContextProvider } from '@axe/core/network/peer-context-source';
@@ -85,6 +87,23 @@ describe('SpeechBubbleService', () => {
 
     vi.advanceTimersByTime(10_000);
     expect(bubbleText(hero)).toBeNull();
+  });
+
+  it('shows the answer to a roll call, kept as keys, in the words of whoever sees it', () => {
+    const t = TestBed.inject(TRANSLATE_FN);
+    const said = `${t('feature.vote.rollCallPrefix')}${t('feature.vote.voteResult', { choice: '準備完了', voted: 1, total: 3 })}`;
+    say(
+      hero,
+      encodeI18nList(
+        [
+          encodeI18nMessage('feature.vote.rollCallPrefix'),
+          encodeI18nMessage('feature.vote.voteResult', { choice: '準備完了', voted: 1, total: 3 }),
+        ],
+        ''
+      )
+    );
+    vi.advanceTimersByTime(SPEECH_BUBBLE_WAIT_MS);
+    expect(bubbleText(hero)).toBe(said);
   });
 
   it('draws the bubble in the shape the words are said in, or as picked for the line by hand', () => {

@@ -1,7 +1,13 @@
 import { clamp } from '@axe/core/util/clamp';
 import type { EffectLight } from '@axe/domain/effect/effect-light';
 import type { EffectPreset } from '@axe/domain/effect/effect-preset';
-import type { EffectFloorMark, EffectMote, EffectRibbon } from '@axe/domain/effect/scene/effect-scene';
+import type {
+  EffectFloorMark,
+  EffectMote,
+  EffectRibbon,
+  EffectThing,
+  ThrownPicture,
+} from '@axe/domain/effect/scene/effect-scene';
 
 /** One target of a cast as it stands now: its foot, the floor under it and how wide it is, in table pixels. */
 export interface StageTarget {
@@ -72,6 +78,8 @@ export interface Stage {
   readonly blowsAt: readonly number[];
   readonly seed: number;
   readonly preset: EffectPreset;
+  /** The picture the effect throws, for one that throws a picture and where it is at hand. */
+  readonly picture?: ThrownPicture | null;
 }
 
 /** What an effect draws on one target at a moment, and the light it throws over the table. */
@@ -80,6 +88,7 @@ export interface Staged {
   readonly ribbons: EffectRibbon[];
   readonly floor: EffectFloorMark[];
   readonly lights: EffectLight[];
+  readonly things: EffectThing[];
 }
 
 /** One look of effect: how it is drawn on one target at a moment, and how long it lingers after its playback, in seconds. */
@@ -90,7 +99,7 @@ export interface Choreography {
 
 /** An empty drawing, to be filled. */
 export function nothingStaged(): Staged {
-  return { motes: [], ribbons: [], floor: [], lights: [] };
+  return { motes: [], ribbons: [], floor: [], lights: [], things: [] };
 }
 
 /** How far a share of a span is, from 0 before it to 1 after it. */

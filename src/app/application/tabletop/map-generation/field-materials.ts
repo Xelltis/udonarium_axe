@@ -1,5 +1,4 @@
 import { isPropOwnWallTextureId, WALL_TEXTURE_ASSET_URLS } from '@axe/domain/media/texture-catalog';
-import { FieldAtmosphere } from '@axe/domain/tabletop/field/field-atmosphere';
 import { MapBlock, MapBlocks, MapMaterial } from '@axe/domain/tabletop/map-blocks';
 
 /**
@@ -20,22 +19,16 @@ function wearsWalls(block: MapBlock): boolean {
  *
  * A field is painted in bands, so there is no one floor to swap: the ground the panel
  * offers stands for the band the preset calls its own, and the rest keep their places.
- * The obstacles are dressed in `prop` only once one has been chosen. Until then each keeps
+ * Either is left as it is where none has been chosen, and the obstacles are dressed in `prop` only once one has been. Until then each keeps
  * the skin the preset gave it, since a town builds in more than one facade and plants its
  * trees on trunks of wood.
  */
-export function withFieldMaterials(
-  blocks: MapBlocks,
-  atmosphere: FieldAtmosphere,
-  ground: MapMaterial,
-  prop: MapMaterial | null
-): MapBlocks {
-  const base = atmosphere.defaultGround;
+export function withFieldMaterials(blocks: MapBlocks, ground: MapMaterial | null, prop: MapMaterial | null): MapBlocks {
   return {
     ...blocks,
-    paint: blocks.paint.map((patch) =>
-      patch.material?.kind === 'texture' && patch.material.id === base ? { ...patch, material: ground } : patch
-    ),
+    paint: ground
+      ? blocks.paint.map((patch) => (patch.isOwnGround ? { ...patch, material: ground } : patch))
+      : blocks.paint,
     blocks: prop
       ? blocks.blocks.map((block) => (wearsWalls(block) ? { ...block, skin: { ...block.skin!, side: prop } } : block))
       : blocks.blocks,

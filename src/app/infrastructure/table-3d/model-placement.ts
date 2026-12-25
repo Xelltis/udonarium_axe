@@ -2,6 +2,12 @@ import type { PictureEffectSample } from '@axe/domain/character/picture-effect';
 import type { WaterCurrent } from '@axe/domain/tabletop/water/water-current';
 import type { WaterSpout } from '@axe/domain/tabletop/water/water-falls';
 import type { TableWorldModel } from '@axe/domain/tabletop/world/table-models';
+import {
+  facadePartOf,
+  facadePlacementsOf,
+  type KitLook,
+  type KitRole,
+} from '@axe/infrastructure/table-3d/facade-placement';
 import { joinedPlacementsOf, type KitPart, kitPartOf, swungAbout } from '@axe/infrastructure/table-3d/wall-placement';
 import { Box3, Matrix4, Mesh, type Object3D, Vector3 } from 'three/webgpu';
 
@@ -26,26 +32,26 @@ export interface ModelPart {
     readonly degPerSecond: number;
     readonly reach: number;
   };
-  /** Which part of a building's kit it is, as its node says in its extras as `{ "part": ... }`; a wall if it says none. */
+  /** Which part of a building's kit it is and which look of that, as its node says in its extras (see `facadePartOf`). */
   readonly role?: KitRole;
+  readonly look?: KitLook;
   /** Which part of a joined wall's kit it is (see `kitPartOf`). */
   readonly kit?: KitPart;
 }
-
-/** The parts of a building's kit: its wall, its roof and its parapet. */
-export type KitRole = 'wall' | 'roof' | 'cap';
 
 /** What a model's placement is worked out from: its size as made, whether it is stretched, and its leaves. */
 export interface ModelMeasure {
   readonly size: Vector3;
   readonly stretch?: boolean;
   readonly facade?: boolean;
+  /** For a building's kit whose corners are round, how far in from each they reach, in cells. */
+  readonly round?: number;
   readonly tile?: boolean;
   readonly madeHeight?: boolean;
   readonly joined?: boolean;
   /** For a joined wall of more than one picture of its plain stretch, how many stretches its kit is dealt out over. */
   readonly bays?: number;
-  readonly parts?: readonly Pick<ModelPart, 'within' | 'swing' | 'spin' | 'role' | 'kit'>[];
+  readonly parts?: readonly Pick<ModelPart, 'within' | 'swing' | 'spin' | 'role' | 'look' | 'kit'>[];
 }
 
 /** How many radians a degree is. */
@@ -154,8 +160,10 @@ export function placedPartsOf(
   timeMs = 0
 ): { readonly placements: Matrix4[][]; readonly spins: SpinPlacement[] } {
   if (!placedPartByPart(model, loaded)) {
-    const kit = loaded.facade ? facadePlacementsOf : loaded.tile ? tilePlacementsOf : joinedPlacementsOf;
-    return { placements: kit(model, loaded), spins: [] };
+    if (loaded.facade) {
+      return { placements: facadePlacementsOf(model, loaded, placementPartsOf(model, loaded).frame), spins: [] };
+    }
+    return { placements: (loaded.tile ? tilePlacementsOf : joinedPlacementsOf)(model, loaded), spins: [] };
   }
   const { frame, scaling } = placementPartsOf(model, loaded);
   const placement = frame.clone().multiply(scaling);
@@ -263,72 +271,6 @@ export function senseInCurrent(
   return Math.sign(degPerSecond) * along < -LEAST_DRIVE ? -1 : 1;
 }
 
-/** The four sides of a block, each as the turn that faces a part made facing south out of it. */
-const SIDES = [
-  { turn: 0, along: 'x', out: [0, 1] },
-  { turn: Math.PI, along: 'x', out: [0, -1] },
-  { turn: Math.PI / 2, along: 'z', out: [1, 0] },
-  { turn: -Math.PI / 2, along: 'z', out: [-1, 0] },
-] as const;
-
-/**
- * Where the parts of a building's kit stand to make the building of a block: its wall, one cell wide
- * and one storey tall facing out, repeated round all four sides and up every storey; its roof, one
- * cell square, laid over the top; its parapet, one cell long, along every edge of the roof. Each side
- * takes as many whole cells as fit it and each storey as much of the height as its share, so the kit
- * fills the block however many cells it is and however tall.
- */
-function facadePlacementsOf(model: TableWorldModel, loaded: ModelMeasure): Matrix4[][] {
-  const box = model.boxPx!;
-  const cell = Math.max(1, box.cellPx ?? box.widthPx);
-  const { frame } = placementPartsOf(model, loaded);
-  const width = box.widthPx;
-  const depth = box.depthPx;
-  const height = Math.max(1e-6, model.heightPx);
-  const storeys = Math.max(1, Math.round(height / cell));
-  const storey = height / storeys;
-  const along = (length: number) => Math.max(1, Math.round(length / cell));
-  const placed = (x: number, y: number, z: number, turn: number, sx: number, sy: number, sz: number, within: Matrix4) =>
-    frame
-      .clone()
-      .multiply(new Matrix4().makeTranslation(x, y, z))
-      .multiply(new Matrix4().makeRotationY(turn))
-      .multiply(new Matrix4().makeScale(sx, sy, sz))
-      .multiply(within);
-  return (loaded.parts ?? []).map(({ within, role }) => {
-    const matrices: Matrix4[] = [];
-    if (role === 'roof') {
-      const across = along(width);
-      const deep = along(depth);
-      for (let i = 0; i < across; i++) {
-        for (let j = 0; j < deep; j++) {
-          const x = -width / 2 + (width / across) * (i + 0.5);
-          const z = -depth / 2 + (depth / deep) * (j + 0.5);
-          matrices.push(placed(x, height, z, 0, width / across, cell, depth / deep, within));
-        }
-      }
-      return matrices;
-    }
-    for (const side of SIDES) {
-      const length = side.along === 'x' ? width : depth;
-      const count = along(length);
-      const step = length / count;
-      const outX = (side.out[0] * width) / 2;
-      const outZ = (side.out[1] * depth) / 2;
-      for (let i = 0; i < count; i++) {
-        const offset = -length / 2 + step * (i + 0.5);
-        const x = side.along === 'x' ? (side.out[1] > 0 ? offset : -offset) : outX;
-        const z = side.along === 'z' ? (side.out[0] > 0 ? -offset : offset) : outZ;
-        if (role === 'cap') matrices.push(placed(x, height, z, side.turn, step, cell, cell, within));
-        else
-          for (let k = 0; k < storeys; k++)
-            matrices.push(placed(x, storey * k, z, side.turn, step, storey, cell, within));
-      }
-    }
-    return matrices;
-  });
-}
-
 /**
  * Where a tile stands on every cell of a block: one to each whole cell it is across and deep, as the
  * block is turned, each stretched to its cell across and to the block's height up, or for a tile that
@@ -361,23 +303,6 @@ function tilePlacementsOf(model: TableWorldModel, loaded: ModelMeasure): Matrix4
     }
     return matrices;
   });
-}
-
-/** Which part of a building's kit a mesh is, as its node (or one it hangs from) says: a wall if none says. */
-function kitRoleOf(object: Object3D): KitRole {
-  return partOf(object, ['roof', 'cap', 'wall']) ?? 'wall';
-}
-
-/**
- * Which of the parts asked about a mesh is, as the nearest of its node and those it hangs from that
- * names one of them says, passing over any that names another; null where none does.
- */
-function partOf<Part extends string>(object: Object3D, parts: readonly Part[]): Part | null {
-  for (let node: Object3D | null = object; node; node = node.parent) {
-    const part = (node.userData as { part?: unknown }).part;
-    if ((parts as readonly unknown[]).includes(part)) return part as Part;
-  }
-  return null;
 }
 
 /**
@@ -476,7 +401,7 @@ export function modelPartsOf(
       parts.push({
         mesh: object,
         within: object.matrixWorld.clone(),
-        ...(facade ? { role: kitRoleOf(object) } : {}),
+        ...(facade ? facadePartOf(object) : {}),
         ...(joined ? { kit: kitPartOf(object) } : {}),
         ...(joined && swing ? { swing } : {}),
       });

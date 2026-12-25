@@ -5,6 +5,7 @@ import {
   battlefieldZoneTints,
   buildBattlefield,
 } from '@axe/domain/tabletop/battlefield/battlefield-blocks';
+import { groundRuleOf } from '@axe/domain/tabletop/battlefield/battlefield-climate';
 import { BATTLEFIELD_GROUND_IDS, BATTLEFIELD_GROUNDS } from '@axe/domain/tabletop/battlefield/battlefield-ground';
 import {
   BATTLEFIELD_BUILDING_LOOKS,
@@ -38,6 +39,7 @@ const LOOKS: Readonly<Record<'models' | 'blocks', BattlefieldBuildOptions>> = {
 const BOTH_LOOKS = ['models', 'blocks'] as const;
 
 const EVERYTHING: BattlefieldMakeup = {
+  climate: 'green',
   towns: 2,
   forts: 1,
   forest: 'many',
@@ -117,7 +119,8 @@ describe('how many blocks a battlefield is', () => {
   );
 
   it.each(BOTH_LOOKS)('leaves a few trees out where there are more of them than a table carries, in %s', (look) => {
-    const plan = planFor({ ...EVERYTHING, towns: 1, river: 'none', coast: 'none', harbour: false }, 4, 60);
+    const laid = planFor({ ...EVERYTHING, towns: 1, river: 'none', coast: 'none', harbour: false }, 4, 60);
+    const plan = { ...laid, groves: [...laid.groves, ...laid.groves.slice(0, 40)] };
     const { blocks } = buildBattlefield(plan, LOOKS[look]).blocks;
     const trees = blocks.filter(({ thing }) => thing === 'tree').length;
 
@@ -187,12 +190,13 @@ describe('where a piece may stand on a battlefield', () => {
 
 describe('the ground of a battlefield', () => {
   it('costs what the rules of its grounds say, once each, and nothing where costs are left off', () => {
-    for (const id of ['coast', 'fort', 'river'] as const) {
+    for (const id of ['coast', 'fort', 'river', 'frozenLake', 'volcano'] as const) {
       const plan = planOf(id, 2);
+      const { climate } = plan.request.makeup;
       const { slows = [] } = buildBattlefield(plan).blocks;
       const costs = new Uint8Array(plan.ground.length);
       for (const { rect, extraCost } of slows) for (const index of coveredBy(plan, [rect])) costs[index] += extraCost;
-      const wanted = plan.ground.map((ground) => BATTLEFIELD_GROUNDS[BATTLEFIELD_GROUND_IDS[ground]].extraCost);
+      const wanted = plan.ground.map((ground) => groundRuleOf(BATTLEFIELD_GROUND_IDS[ground], climate).extraCost);
       expect(costs).toEqual(wanted);
       expect(buildBattlefield(plan, { costs: false }).blocks.slows).toBeUndefined();
     }
@@ -215,7 +219,7 @@ describe('the ground of a battlefield', () => {
     for (const gridType of GRIDS) {
       for (const id of ['port', 'river', 'lake'] as const) {
         const plan = planOf(id, 2, 40, gridType);
-        const { ambiences } = buildBattlefield(plan).blocks;
+        const ambiences = buildBattlefield(plan).blocks.ambiences.filter(({ kind }) => kind === 'water');
         const wet = groundsOf(plan, (index) =>
           ['sea', 'lake', 'shallows', 'river'].includes(BATTLEFIELD_GROUND_IDS[plan.ground[index]])
         );
@@ -229,6 +233,53 @@ describe('the ground of a battlefield', () => {
         const river = groundsOf(plan, (index) => BATTLEFIELD_GROUND_IDS[plan.ground[index]] === 'river');
         expect(coveredBy(plan, running)).toEqual(river);
       }
+    }
+  });
+
+  it('runs with lava where a volcano has it, which burns whoever is in it unless costs are left off', () => {
+    const plan = planOf('volcano', 2);
+    const { ambiences, harms = [] } = buildBattlefield(plan).blocks;
+    const lava = groundsOf(plan, (index) => BATTLEFIELD_GROUND_IDS[plan.ground[index]] === 'river');
+    const covered = (rects: readonly { rect: MapRect }[]) =>
+      coveredBy(
+        plan,
+        rects.map(({ rect }) => rect)
+      );
+
+    expect(lava.length).toBeGreaterThan(0);
+    expect(covered(ambiences.filter(({ kind }) => kind === 'lava'))).toEqual(lava);
+    expect(ambiences.filter(({ kind }) => kind === 'water')).toEqual([]);
+    expect(covered(harms)).toEqual(lava);
+    expect(harms.every(({ amount, thing }) => amount !== '' && thing === 'lava')).toBe(true);
+    expect(buildBattlefield(plan, { costs: false }).blocks.harms).toBeUndefined();
+    expect(buildBattlefield(planOf('river', 2)).blocks.harms).toBeUndefined();
+  });
+
+  it('is frozen over in a land of snow, its ice lying still', () => {
+    const { ambiences } = buildBattlefield(planOf('snowTown', 2)).blocks;
+
+    expect(ambiences.length).toBeGreaterThan(0);
+    expect(ambiences.every(({ water }) => water?.ice === 1 && !water.flowSpeed)).toBe(true);
+  });
+
+  it('is grown over only where it is wild, clear of where the sides come up', () => {
+    const plan = planOf('marsh', 2);
+    const grown = buildBattlefield(plan).blocks.ambiences.filter(({ kind }) => kind === 'grass');
+    const under = coveredBy(
+      plan,
+      grown.map(({ rect }) => rect)
+    );
+    const zoned = new Set(
+      coveredBy(
+        plan,
+        plan.zones.map(({ rect }) => rect)
+      )
+    );
+
+    expect(under.length).toBeGreaterThan(0);
+    for (const index of under) {
+      expect(BATTLEFIELD_GROUND_IDS[plan.ground[index]]).toBe('plain');
+      expect(zoned.has(index)).toBe(false);
     }
   });
 
@@ -247,6 +298,39 @@ describe('the ground of a battlefield', () => {
         }
       });
     }
+  });
+
+  it('wears its land where nobody has built, and nothing over the middle of anything built or where a side comes up', () => {
+    for (const gridType of GRIDS) {
+      const plan = planOf('fort', 2, 40, gridType);
+      const zoned = new Set(
+        coveredBy(
+          plan,
+          plan.zones.map(({ rect }) => rect)
+        )
+      );
+      const surface = groundSurfaceOf(groundChunksOfRaster(buildBattlefield(plan).ground!));
+      const grid = cellGridOf(plan.width, plan.height, 1, gridType);
+      plan.ground.forEach((ground, index) => {
+        const { x, y } = cellCenterOf(grid, index);
+        const shares = surface.paintAt(Math.round(x * 2), Math.round(y * 2));
+        const worn = Array.from(shares ?? []).reduce((sum, share) => sum + share, 0);
+        const kind = BATTLEFIELD_GROUND_IDS[ground];
+        if (zoned.has(index) || kind === 'court' || kind === 'rampart') expect(worn, kind).toBe(0);
+        else if (['plain', 'road', 'forest', 'mountain', 'peak'].includes(kind)) expect(worn, kind).toBeGreaterThan(5);
+      });
+    }
+  });
+
+  it('shows what is slow to cross in a paler colour under snow', () => {
+    const colorsOf = (season: '' | 'winter') => {
+      const plan = planBattlefield({ makeup: WILDS, size: 20, season, seed: 3 });
+      return new Set((buildBattlefield(plan).blocks.slows ?? []).map(({ color }) => color));
+    };
+
+    expect(colorsOf('')).toContain(BATTLEFIELD_GROUNDS.hill.color);
+    expect(colorsOf('winter')).not.toContain(BATTLEFIELD_GROUNDS.hill.color);
+    expect(colorsOf('winter')).toContain(BATTLEFIELD_GROUNDS.river.color);
   });
 
   it('is left flat on a board with neither water nor hills', () => {
@@ -363,6 +447,17 @@ describe('what stands on a battlefield', () => {
     const crowns = treesOf(LOOKS.blocks).map(({ skin }) => JSON.stringify(skin?.top));
     expect(crowns.some((crown) => crown?.includes('"sand"'))).toBe(true);
     expect(crowns.some((crown) => crown?.includes('"forest"'))).toBe(false);
+  });
+
+  it('stands the mountains of its land, and the ordinary ones where there are none of its own', () => {
+    const plan = planOf('canyon', 2);
+    const mountainsOf = (options: BattlefieldBuildOptions) =>
+      buildBattlefield(plan, options).blocks.blocks.flatMap(({ thing, model }) => (thing === 'outcrop' ? [model] : []));
+    const ordinary = { models: true, hasModel: (model: string) => !model.endsWith('Desert') };
+
+    expect(mountainsOf(LOOKS.models).length).toBeGreaterThan(0);
+    expect(mountainsOf(LOOKS.models).every((model) => model?.endsWith('Desert'))).toBe(true);
+    expect(mountainsOf(ordinary)).toEqual(mountainsOf(LOOKS.models).map((model) => model?.replace('Desert', '')));
   });
 
   it('is laid and built on a table without cells as on squares', () => {

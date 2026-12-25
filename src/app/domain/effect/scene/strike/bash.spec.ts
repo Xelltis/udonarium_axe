@@ -54,34 +54,44 @@ describe('a strike', () => {
     expect(fist.every((mote) => mote.x < TARGET.x - CELL * 0.8)).toBe(true);
   });
 
-  it('bursts a star of spikes out of the point struck at the very instant each blow lands, as its stop holds it', () => {
+  it('bursts rays out of the point struck at the very instant each blow lands, as its stop holds it, and spikes out of a crushing one', () => {
     for (const grade of [1, 2, 3] as const) {
       const preset = strikeOf(grade);
-      const spikes = staged(preset, landsAtOf(preset)).motes.filter((mote) => mote.shape === 'tongue');
+      const shape = grade === 3 ? 'tongue' : 'flare';
+      const burst = staged(preset, landsAtOf(preset)).motes.filter((mote) => mote.shape === shape);
 
-      expect([grade, spikes.length > 8]).toEqual([grade, true]);
+      expect([grade, burst.length > 8]).toEqual([grade, true]);
     }
   });
 
-  it('grows by the root of the size of its target, so its star does not cover a giant and those beside it', () => {
+  /** The rings of pressure of a strike: the sheets drawn right round a point. */
+  const ringsOf = (drawn: Staged) =>
+    drawn.ribbons.filter((ribbon) => ribbon.points.length === 41 && ribbon.lies !== undefined);
+
+  it('throws rings of air open across the way each blow drives, carried on past the target and torn away', () => {
     const jab = strikeOf(1);
-    const reach = (drawn: Staged) =>
-      Math.max(...drawn.motes.filter((mote) => mote.shape === 'tongue').map((mote) => Math.abs(mote.x - TARGET.x)));
+    const at = (since: number) => ringsOf(staged(jab, landsAtOf(jab) + since));
+    const middleOf = (ring: ReturnType<typeof at>[number]) =>
+      ring.points.reduce((sum, point) => sum + point.x, 0) / ring.points.length;
 
-    const onGiant = reach(stagedOnGiant(jab, landsAtOf(jab)));
-    const onMan = reach(staged(jab, landsAtOf(jab)));
-
-    expect(onGiant / onMan).toBeGreaterThan(1.6);
-    expect(onGiant / onMan).toBeLessThan(2.6);
+    expect(at(60).length).toBeGreaterThan(0);
+    expect(middleOf(at(200)[0])).toBeGreaterThan(TARGET.x + CELL * 0.2);
+    expect(at(200)[0].torn).toBeGreaterThan(at(60)[0].torn as number);
+    expect(at(900)).toEqual([]);
+    expect(at(60).every((ring) => ring.points.every((point) => point.z > 0))).toBe(true);
   });
 
-  it('bursts the star of a jab out longest from the far side of the target, the way the blow drives', () => {
+  it('grows by the root of the size of its target, so its rings do not cover a giant and those beside it', () => {
     const jab = strikeOf(1);
-    const spikes = staged(jab, landsAtOf(jab) + 20).motes.filter((mote) => mote.shape === 'tongue');
-    const reach = (far: boolean) =>
-      Math.max(...spikes.filter((mote) => mote.x > TARGET.x === far).map((mote) => Math.abs(mote.x - TARGET.x)));
+    const reach = (drawn: Staged) => {
+      const ys = ringsOf(drawn)[0].points.map((point) => point.y);
+      return Math.max(...ys) - Math.min(...ys);
+    };
 
-    expect(reach(true)).toBeGreaterThan(reach(false) * 1.2);
+    const ratio = reach(stagedOnGiant(jab, landsAtOf(jab) + 100)) / reach(staged(jab, landsAtOf(jab) + 100));
+
+    expect(ratio).toBeGreaterThan(1.6);
+    expect(ratio).toBeLessThan(2.6);
   });
 
   it('brings a swing round in a crescent through the target, from high on the side it is swung from', () => {
@@ -94,19 +104,18 @@ describe('a strike', () => {
     expect(Math.min(...points.map((point) => point.x))).toBeLessThan(TARGET.x - CELL * 0.3);
   });
 
-  it('draws a swing as the hard thick arc of a blunt weapon, full at its head, with outlines of the head along it', () => {
+  it('brings a swing down with a hammer, the air it swept torn into strands behind its head', () => {
     const swing = strikeOf(2);
-    const sweeping = staged(swing, landsAtOf(swing) - 20);
-    const arcs = sweeping.ribbons.filter((ribbon) => ribbon.points.length === 17);
-    const smear = arcs.find((ribbon) => ribbon.core === '#ffffff')!;
-    const widths = smear.widths as number[];
+    const hauled = staged(swing, landsAtOf(swing) - 160).things.find((thing) => thing.shape === 'mallet')!;
+    const landing = staged(swing, landsAtOf(swing));
+    const hammer = landing.things.find((thing) => thing.shape === 'mallet')!;
+    const wake = landing.ribbons.filter((ribbon) => ribbon.lies !== undefined);
 
-    expect(arcs.length).toBeGreaterThan(3);
-    expect(arcs.every((ribbon) => !ribbon.torn && !ribbon.soft && ribbon.blend === 'color')).toBe(true);
-    expect(widths.at(-1)).toBeGreaterThan(Math.max(...widths) * 0.95);
-    expect(widths.at(-1)).toBeGreaterThan(CELL * 0.5);
-    expect(widths[0]).toBeLessThan(widths.at(-1)! * 0.4);
-    expect(sweeping.motes.filter((mote) => mote.shape === 'hoop').length).toBeGreaterThanOrEqual(6);
+    expect(hauled.z).toBeGreaterThan(hammer.z + CELL * 0.8);
+    expect(Math.hypot(hammer.x - TARGET.x, hammer.y - TARGET.y)).toBeLessThan(CELL * 1.5);
+    expect(wake.length).toBeGreaterThan(1);
+    expect(staged(swing, landsAtOf(swing) + 500).things).toEqual([]);
+    expect(staged(strikeOf(1), landsAtOf(strikeOf(1))).things).toEqual([]);
   });
 
   it('drives a cone of force out of the back of what a crushing blow lands on and on past it, which no lighter blow does', () => {

@@ -676,6 +676,35 @@ describe('ChatMessageService', () => {
       service.editMessage(message, 'やはり', '', 3000);
       expect([message.text, ...bubblesOf(message)]).toEqual(['やはり', CHAT_COLORS.green, CHAT_COLORS.green]);
     });
+
+    it('writes the line in the colour given for the writing, however the line is said', () => {
+      const hero = GameCharacter.create('ヒロ', 1, '');
+      hero.chatColorCode = ['#ff0000', '', ''];
+      const written = '[吹き出し:#335/白]行くぞ';
+      const again = said('まずは');
+      service.editMessage(again, written, '', 2000);
+
+      for (const message of [
+        said(written),
+        service.sendAsNamed(chatTab, written, null, '扉', '#ff0000'),
+        service.sendVerbatim(chatTab, written, { kind: 'character', character: hero })!,
+        again,
+      ]) {
+        expect([message.text, message.messColor, ...bubblesOf(message)]).toEqual([
+          '行くぞ',
+          CHAT_COLORS.white,
+          '#333355',
+          '#333355',
+        ]);
+      }
+      hero.destroy();
+    });
+
+    it('leaves the line the colour it is said in where none is given for the writing', () => {
+      const message = service.sendAsNamed(chatTab, '[吹き出し:#335]扉が開く', null, '扉', '#ff0000');
+
+      expect(message.messColor).toBe('#ff0000');
+    });
   });
 
   describe('what a line records about who spoke it', () => {

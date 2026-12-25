@@ -31,6 +31,7 @@ import { rubble } from '@axe/domain/effect/scene/earth/rubble';
 import { struckImpact, struckRubble } from '@axe/domain/effect/scene/earth/struck';
 import { upheaval } from '@axe/domain/effect/scene/earth/upheaval';
 import { type BreathingBody, handsBefore, mouthBefore } from '@axe/domain/effect/scene/effect-mouth';
+import type { ThrownPicture } from '@axe/domain/effect/scene/effect-scene';
 import { burst } from '@axe/domain/effect/scene/fire/burst';
 import { flame } from '@axe/domain/effect/scene/fire/flame';
 import { mushroom } from '@axe/domain/effect/scene/fire/mushroom';
@@ -56,7 +57,7 @@ import { vortex } from '@axe/domain/effect/scene/wind/vortex';
 import { projectileTiming } from '@axe/domain/effect/timeline/flight-timing';
 import { targetScaleOf } from '@axe/domain/effect/timeline/shared';
 
-export { modelActsOf } from '@axe/domain/effect/effect-model-acts';
+export { castRoleOf, modelActsOf } from '@axe/domain/effect/effect-model-acts';
 export { effectJoltsOf } from '@axe/domain/effect/effect-reaction';
 export {
   drawsOnlyPicturesOver,
@@ -211,6 +212,8 @@ export interface EffectStagingOptions {
    * by a look that breaks on them, and never sent, each seat telling of the pieces it draws.
    */
   readonly resolveStanding?: () => readonly string[];
+  /** Where the picture of an identifier is fetched from, for an effect that throws one; empty for one not at hand. */
+  readonly resolvePicture?: (identifier: string) => string;
 }
 
 /**
@@ -261,6 +264,7 @@ function stageRun(
   const views = windows.map((window) => stageView(preset, window));
   // When each stage's blows land, worked out once a frame for every target the run strikes.
   const blowsAtOf = views.map((view) => effectBlowsOf(view).map((blow) => blow.atMs / 1000));
+  const picture = pictureOf(preset, options);
   cast.targets.forEach((target, index) => {
     if (options.hiddenIdentifiers?.has(target.identifier)) return;
     const localMs = elapsedMs - preset.stagger * index;
@@ -307,11 +311,13 @@ function stageRun(
           : body && mouthBefore(body, [places.center]),
         seed: cast.seed + index * 7919 + order * 104729,
         preset: view,
+        picture,
       });
       into.motes.push(...staged.motes);
       into.ribbons.push(...staged.ribbons);
       into.floor.push(...staged.floor);
       into.lights.push(...staged.lights);
+      into.things.push(...staged.things);
     });
   });
 }
@@ -345,6 +351,7 @@ export function stageEffect(
   const body = bodyOf(cast, casterFooting, options);
   const mouth: StageMouth | null = body && mouthBefore(body, targets);
   const bystanders = BREAKS_ON_BYSTANDERS.has(preset.effectKind) ? bystandersOf(cast, options) : undefined;
+  const picture = pictureOf(preset, options);
   for (const standing of targets) {
     const index = standing.index;
     const target = cast.targets[index];
@@ -373,12 +380,21 @@ export function stageEffect(
       mouth,
       seed: cast.seed + index * 7919,
       preset,
+      picture,
     });
     into.motes.push(...staged.motes);
     into.ribbons.push(...staged.ribbons);
     into.floor.push(...staged.floor);
     into.lights.push(...staged.lights);
+    into.things.push(...staged.things);
   }
+}
+
+/** The picture an effect throws, or null for one that throws none or one not at hand. */
+function pictureOf(preset: EffectPreset, options: EffectStagingOptions): ThrownPicture | null {
+  if (preset.projectileLook !== 'picture' || !preset.thrownImageIdentifier) return null;
+  const url = options.resolvePicture?.(preset.thrownImageIdentifier) ?? '';
+  return url ? { url, turn: (preset.thrownTipTurn * Math.PI) / 180 } : null;
 }
 
 /** How short and how tall a target is counted against its width, however it is drawn: a picture laid flat, or a banner. */

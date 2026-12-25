@@ -1,7 +1,7 @@
 import { mixColor } from '@axe/domain/effect/scene/effect-ramp';
 import type { EffectRibbon } from '@axe/domain/effect/scene/effect-scene';
 import { seededRun } from '@axe/domain/effect/scene/effect-sim';
-import { acrossOf, hueOf, lerpPoint, lightningPaths, type Point, wayBetween } from '@axe/domain/effect/scene/parts';
+import { acrossOf, hueOf, lerpPoint, type Point, wayBetween } from '@axe/domain/effect/scene/parts';
 
 /**
  * A bolt of lightning between two points as bands: a pale light about it, the bolt white-hot, and its
@@ -18,17 +18,33 @@ export function lightningRibbons(
   floorZ: number,
   thick = 1
 ): EffectRibbon[] {
-  const { main, forks } = lightningPaths(from, to, seed, flicker, { floorZ: floorZ + cell * 0.05 });
+  const lies = floorZ + cell * 0.05;
+  const { main, forks } = boltShape(from, to, seed, flicker, {
+    breaks: 4,
+    jag: 0.1,
+    rough: 0.72,
+    forks: 4,
+    forkBreaks: 2,
+    floorZ: lies,
+  });
   const ribbons: EffectRibbon[] = [
-    { points: main, widths: cell * 0.7 * thick, color: hueOf(ramp), alpha: 0.3 * alpha, blend: 'color' },
-    { points: main, widths: cell * 0.5 * thick, color: hueOf(ramp), alpha: 0.45 * alpha, blend: 'light' },
-    { points: main, widths: cell * 0.16 * thick, color: ramp[3], core: '#ffffff', alpha, blend: 'light' },
+    {
+      ...sheathOf(
+        main,
+        main.map(() => cell * 0.6 * thick)
+      ),
+      color: hueOf(ramp),
+      alpha: 0.6 * alpha,
+      blend: 'light',
+      soft: 1,
+    },
+    { points: main, widths: cell * 0.12 * thick, color: hueOf(ramp), core: '#ffffff', alpha, blend: 'color' },
     { points: main, widths: cell * 0.05 * thick, color: '#ffffff', alpha, blend: 'color' },
   ];
   for (const fork of forks) {
     ribbons.push({
       points: fork,
-      widths: [cell * 0.07 * thick, cell * 0.05 * thick, 0],
+      widths: fork.map((_point, index) => cell * 0.07 * thick * (1 - index / (fork.length - 1))),
       color: ramp[4],
       core: '#ffffff',
       alpha: 0.8 * alpha,
@@ -48,6 +64,8 @@ export interface BoltShape {
 export interface BoltLayout {
   /** How far its first bend is thrown aside, as a share of its length; each bend between is thrown half as far again. */
   readonly jag?: number;
+  /** How far each later break is thrown against the one before it: half as far without it, and the nearer 1 the rougher. */
+  readonly rough?: number;
   /** How many times its line is broken in two: 5 makes a trunk of 32 strokes. */
   readonly breaks?: number;
   /** How many forks it throws of its own, each a share of the way down it and reaching on the way it runs. */
@@ -92,7 +110,7 @@ export function boltShape(from: Point, to: Point, seed: number, flicker: number,
         broken.push(aside(lerpPoint(points[index - 1], points[index], 0.5), thrown), points[index]);
       }
       points = broken;
-      thrown *= 0.5;
+      thrown *= layout.rough ?? 0.5;
     }
     return points;
   };
@@ -132,6 +150,26 @@ export function partOf(points: readonly Point[], share: number): Point[] {
   return points.slice(0, until + 1);
 }
 
+/**
+ * A sheath about a bolt, as wide as it is given at each of its points: drawn through no more of them
+ * than lie a share of its width apart, as a band wider than its bends are far apart folds over itself
+ * at each and tears into barbs.
+ */
+function sheathOf(points: readonly Point[], widths: readonly number[]): Pick<EffectRibbon, 'points' | 'widths'> {
+  const kept = [0];
+  const last = points.length - 1;
+  for (let index = 1; index < last; index++) {
+    const before = points[kept[kept.length - 1]];
+    const far = Math.hypot(points[index].x - before.x, points[index].y - before.y, points[index].z - before.z);
+    if (far >= widths[index] * SHEATH_BENDS) kept.push(index);
+  }
+  kept.push(last);
+  return { points: kept.map((index) => points[index]), widths: kept.map((index) => widths[index]) };
+}
+
+/** How far apart the bends of a sheath are at the least, as a share of how wide it is. */
+const SHEATH_BENDS = 1.3;
+
 /** The dark of the sky about a bolt, laid under its light so that it reads on a bright floor. */
 const BOLT_SHADOW = '#150a33';
 
@@ -159,8 +197,14 @@ export function boltRibbons(
   const taper = shape.main.map((_point, index) => 1 - ((1 - tip) * index) / Math.max(1, shape.main.length - 1));
   const widthsOf = (wide: number) => taper.map((share) => U * wide * share);
   const ribbons: EffectRibbon[] = [
-    { points: shape.main, widths: widthsOf(1.05), color: dark, alpha: 0.85 * shown * shown, blend: 'color', soft: 0.6 },
-    { points: shape.main, widths: widthsOf(0.58), color: hue, alpha: 0.95 * shown, blend: 'color', soft: 0.35 },
+    {
+      ...sheathOf(shape.main, widthsOf(1.05)),
+      color: dark,
+      alpha: 0.7 * shown * shown * Math.min(1, thick),
+      blend: 'color',
+      soft: 1,
+    },
+    { ...sheathOf(shape.main, widthsOf(0.62)), color: hue, alpha: 0.95 * shown, blend: 'color', soft: 0.8 },
     { points: shape.main, widths: widthsOf(0.34), color: ramp[4], core: '#ffffff', alpha: shown, blend: 'light' },
     { points: shape.main, widths: widthsOf(0.13), color: '#ffffff', alpha: shown, blend: 'color' },
   ];
@@ -172,7 +216,7 @@ export function boltRibbons(
         points: fork,
         widths: thins.map((share) => F * (0.14 + 0.5 * share)),
         color: dark,
-        alpha: 0.75 * shown * shown,
+        alpha: 0.75 * shown * shown * Math.min(1, thick),
         blend: 'color',
         soft: 0.6,
       },

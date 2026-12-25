@@ -24,6 +24,7 @@ import { ChatLintService } from '@axe/application/chat/chat-lint.service';
 import { ChatMessageService } from '@axe/application/chat/chat-message.service';
 import { ChatPreferencesService } from '@axe/application/chat/chat-preferences.service';
 import { ChatSpeakerService } from '@axe/application/chat/chat-speaker.service';
+import { readableMessageName, readableMessageText } from '@axe/application/chat/readable-message';
 import { StampPackService } from '@axe/application/chat/stamp-pack.service';
 import { StampRulesService } from '@axe/application/chat/stamp-rules.service';
 import { stampLabel, stampWords } from '@axe/application/chat/stamp-words';
@@ -783,13 +784,15 @@ export class ChatInputComponent {
   readonly chat = output<ChatOutgoing>();
 
   readonly replyTarget = signal<ChatMessage | null>(null);
-  readonly replyToName = computed(() => this.replyTarget()?.name ?? '');
+  readonly replyToName = computed(() => {
+    this.language.currentLang();
+    return readableMessageName(this.replyTarget(), this.t);
+  });
   readonly replyToText = computed(() => {
     const target = this.replyTarget();
     if (!target) return '';
-    const text = withoutChatDecoration(target.text ?? '')
-      .replace(/\s+/g, ' ')
-      .trim();
+    this.language.currentLang();
+    const text = withoutChatDecoration(readableMessageText(target, this.t)).replace(/\s+/g, ' ').trim();
     return text.length > 80 ? text.slice(0, 80) + '…' : text;
   });
 
@@ -801,13 +804,15 @@ export class ChatInputComponent {
   }
 
   readonly quoteTarget = signal<ChatMessage | null>(null);
-  readonly quoteToName = computed(() => this.quoteTarget()?.name ?? '');
+  readonly quoteToName = computed(() => {
+    this.language.currentLang();
+    return readableMessageName(this.quoteTarget(), this.t);
+  });
   readonly quoteToText = computed(() => {
     const target = this.quoteTarget();
     if (!target) return '';
-    const text = withoutChatDecoration(target.text ?? '')
-      .replace(/\s+/g, ' ')
-      .trim();
+    this.language.currentLang();
+    const text = withoutChatDecoration(readableMessageText(target, this.t)).replace(/\s+/g, ' ').trim();
     return text.length > 80 ? text.slice(0, 80) + '…' : text;
   });
 

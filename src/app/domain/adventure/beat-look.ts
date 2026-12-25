@@ -1,4 +1,5 @@
 import type { Beat } from '@axe/domain/rules5e/battle';
+import { gearBehind } from '@axe/domain/rules5e/gear-names';
 import type { ConditionName, DamageKind } from '@axe/domain/rules5e/rules-data';
 import { snareCalled, type SnareKind } from '@axe/domain/rules5e/snares';
 import { isIllOmen } from '@axe/domain/rules5e/wonders';
@@ -92,11 +93,42 @@ const WEAPONS: readonly (readonly [words: RegExp, key: string])[] = [
   [/\b(?:bites?|beaks?|gore|pincers?)\b/i, 'bash_1'],
 ];
 
+/** What is thrown from the hand, the first whose words are in the name of the blow: a weapon, or a stone from a sling. */
+const HURLED: readonly (readonly [words: RegExp, key: string])[] = [
+  [/\bdwarven thrower\b/i, 'throw_mallet_3'],
+  [/\bjavelin of lightning\b/i, 'throw_javelin_3'],
+  [/\b(?:daggers?|knife|knives)\b/i, 'throw_knife_1'],
+  [/\b(?:handaxes?|axes?)\b/i, 'throw_axe_1'],
+  [/\b(?:hammers?|warhammers?)\b/i, 'throw_hammer_2'],
+  [/\b(?:javelins?|spears?)\b/i, 'throw_javelin_1'],
+  [/\btridents?\b/i, 'throw_trident_2'],
+  [/\bnets?\b/i, 'throw_net_1'],
+  [/\bslings?\b/i, 'throw_stone_1'],
+];
+
+/** What of the goods is thrown, by what it goes by (see `gearName`). */
+const FLUNG: Readonly<Record<string, string>> = {
+  acid: 'throw_flask_1',
+  'alchemists-fire': 'throw_flask_2',
+  'holy-water': 'throw_flask_holy',
+  oil: 'throw_flask_oil',
+  net: 'throw_net_1',
+};
+
+/** The effect of some goods thrown, or null for the name of anything else. */
+function lookOfFlung(name: string): string | null {
+  const gear = gearBehind(name);
+  const key = gear?.deed === 'throw' ? FLUNG[gear.id] : undefined;
+  return key ? preset(key) : null;
+}
+
 /** The effect a blow is shown by: by what it is struck with where that has a look of its own, by the harm it does else. */
 export function lookOfAttack({ name, far, types }: Pick<AttackBeat, 'name' | 'far' | 'types'>): string {
+  const flung = lookOfFlung(name);
+  if (flung) return flung;
   const kind = types[0] ?? 'bludgeoning';
-  if (far) return preset(BOLTS[kind]);
   const steel = kind === 'slashing' || kind === 'piercing' || kind === 'bludgeoning';
+  if (far) return preset((steel && HURLED.find(([words]) => words.test(name))?.[1]) || BOLTS[kind]);
   const weapon = steel ? WEAPONS.find(([words]) => words.test(name)) : undefined;
   return preset(weapon?.[1] ?? BLOWS[kind]);
 }
@@ -111,10 +143,12 @@ export function lookOfAttack({ name, far, types }: Pick<AttackBeat, 'name' | 'fa
  * `helps` says whether it is done for those of the same side, as a boon that is a bane to a foe shows nothing.
  */
 export function lookOfUse(
-  { area, types = [], aim, targets, who, spell, charge }: UseBeat,
+  { name, area, types = [], aim, targets, who, spell, charge }: UseBeat,
   came: readonly Beat[],
   helps: boolean
 ): BeatLook | null {
+  const flung = lookOfFlung(name);
+  if (flung) return { preset: flung, on: 'targets' };
   if (came.some((beat) => (beat.is === 'boon' || beat.is === 'hurt') && isIllOmen(beat.name)))
     return { preset: preset('miasma_2'), on: 'targets' };
   if (came.some((beat) => beat.is === 'heal' && beat.by === who)) return { preset: preset('heal_2'), on: 'targets' };

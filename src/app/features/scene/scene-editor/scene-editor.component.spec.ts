@@ -79,6 +79,21 @@ describe('SceneEditorComponent', () => {
     expect(root.querySelector('[data-testid="scene-picture-floorImageIdentifier"]')).toBeNull();
   });
 
+  it('takes the weather of the board with its ground and its wind, and writes a change to one of them alone', async () => {
+    const root = open();
+    tick(root, 'weather');
+    await redraw();
+    const kinds = root.querySelector<HTMLSelectElement>('[data-testid="scene-weather"]')!;
+    kinds.selectedIndex = [...kinds.options].findIndex((option) => option.textContent?.trim() === '吹雪');
+    kinds.dispatchEvent(new Event('change'));
+    await redraw();
+    const ground = root.querySelector<HTMLInputElement>('[data-testid="scene-weather-ground"]')!;
+    ground.value = '80';
+    ground.dispatchEvent(new Event('input'));
+
+    expect(JSON.parse(scene.weather)).toMatchObject({ kind: 'blizzard', density: 0.6, ground: 0.8, wind: 90 });
+  });
+
   it('offers the system tab for the words under its name in the reader language', async () => {
     const system = ChatTabList.instance.ensureSystemTab();
     try {

@@ -125,7 +125,7 @@ export class PieceContextMenuService {
       tellNoRoomForFloorPictures: () => this.floorPictures.tellTableFull(),
       pictureEffects: PICTURE_EFFECTS_OFFERED ? this.pictureEffects : undefined,
       cast: this.castPlaces,
-      groups: groups ? (objects) => groups.groupsFor(objects) : undefined,
+      groups: groups ? (objects) => groups.groupsFor(objects, self) : undefined,
     });
   }
 

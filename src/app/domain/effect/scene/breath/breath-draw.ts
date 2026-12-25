@@ -267,7 +267,7 @@ export function drawGout(brush: StreamBrush, layer: GoutLayer, gout: Gout, state
           alpha: 0.8 * state.left,
         });
       if (pass === 2 && sick)
-        shred('lick', risen(state.heading, 0.15), 0.85, 2.2, {
+        shred('wisp', risen(state.heading, 0.15), 1.1, 2.4, {
           color: mixColor(SICKLY, ramp[1], 0.35),
           core: mixColor(SICKLY, '#ffffff', 0.25),
           alpha: 0.9 * dying,

@@ -2,6 +2,7 @@ import { flowingMote } from '@axe/domain/effect/scene/breath/breath-draw';
 import { type Staged } from '@axe/domain/effect/scene/choreography';
 import { mixColor } from '@axe/domain/effect/scene/effect-ramp';
 import { seededRun } from '@axe/domain/effect/scene/effect-sim';
+import { type Flame, layFlames } from '@axe/domain/effect/scene/fire/fire-body';
 import { type AuraTones } from '@axe/domain/effect/scene/holy/aura-parts';
 import { glow, haze, type Point } from '@axe/domain/effect/scene/parts';
 
@@ -41,20 +42,13 @@ export interface Blaze {
   readonly seed: number;
 }
 
-/** How wide a tongue is along it, from its root to its tip, as shares of its width. */
-const SHARES = [0, 0.14, 0.32, 0.52, 0.72, 0.88, 1];
-const WIDTHS = [0.8, 1, 0.95, 0.78, 0.5, 0.22, 0];
-/** How much of the blaze is seen where it stands before the piece, against where it stands behind it. */
-const SEEN_BEFORE = 0.3;
+/** How much wider than its tongues their flames are, and how much of them is seen, so the piece shows through its own blaze. */
+const TONGUES_WIDE = 1.35;
+const FLAMES_SEEN = 0.42;
+/** How many sheets of force wind up round it at once. */
+const STRANDS = 4;
 /** How fast the pattern runs up the tongues, in widths a second. */
 const RUNS_UP = 7;
-/** The sheets the tongues are laid in, the widest first. */
-const SHEETS = [
-  { wide: 1.5, tint: 'shade', core: undefined, alpha: 1, torn: 0.35, soft: 0.1, blend: 'color' },
-  { wide: 1.15, tint: 'rim', core: 'deep', alpha: 1, torn: 0.5, soft: 0, blend: 'color' },
-  { wide: 0.66, tint: 'deep', core: 'gold', alpha: 1, torn: 0.55, soft: 0, blend: 'color' },
-  { wide: 0.26, tint: 'gold', core: 'pale', alpha: 0.45, torn: 0.3, soft: 0.4, blend: 'light' },
-] as const;
 
 /** The tones a blaze is laid in: the aura's own, its rim taken towards its shadow and its body towards its rim, so it burns deep. */
 function blazeTonesOf(tones: AuraTones): AuraTones & { readonly deep: string } {
@@ -86,50 +80,69 @@ function tonguesOf(blaze: Blaze): Tongue[] {
   });
 }
 
-/** Lays the tongues of a blaze, a sheet at a time over all of them so they run together into one body. */
+/**
+ * Lays the tongues of a blaze as one fire of its own colours: rooted in a ring about the piece, those
+ * beyond it hidden by it, and sheets of it torn into strands winding up round them.
+ */
 export function layBlaze(drawn: Staged, blaze: Blaze, aura: AuraTones): void {
   if (blaze.alpha <= 0.01) return;
   const tones = blazeTonesOf(aura);
-  const { foot, seconds: t } = blaze;
+  const { foot, seconds: t, cell } = blaze;
   const tongues = tonguesOf(blaze);
-  const bands = tongues.map((tongue) => {
-    const points: Point[] = [];
-    const about: Point[] = [];
-    for (const share of SHARES) {
-      const sway = Math.sin(t * 6.1 + tongue.phase + share * 5.4) * 0.22 * share;
-      const turn = tongue.turn + sway;
-      const out =
-        tongue.out * (1 + 0.25 * share - 0.45 * share * share) +
-        Math.sin(t * 8.3 + tongue.phase * 1.7 + share * 5) * tongue.wide * 0.25 * share;
-      const z = foot.z + tongue.tall * share;
-      points.push({ x: foot.x + Math.cos(turn) * out, y: foot.y + Math.sin(turn) * out, z });
-      about.push({ x: foot.x, y: foot.y, z });
-    }
-    return { tongue, points, about, widths: WIDTHS.map((share) => share * tongue.wide) };
-  });
-  for (const sheet of SHEETS) {
-    for (const band of bands) {
-      for (const [half, seen] of [
-        ['far', 1],
-        ['near', SEEN_BEFORE],
-      ] as const) {
-        drawn.ribbons.push({
-          points: band.points,
-          about: band.about,
-          half,
-          widths: band.widths.map((wide) => wide * sheet.wide),
-          color: tones[sheet.tint],
-          core: sheet.core ? tones[sheet.core] : undefined,
-          alpha: sheet.alpha * blaze.alpha * seen,
-          blend: sheet.blend,
-          torn: sheet.torn,
-          soft: sheet.soft,
-          flowed: -t * RUNS_UP + band.tongue.phase,
-        });
-      }
-    }
-  }
+  const ramp = [tones.shade, tones.rim, tones.body, tones.gold, tones.gold, tones.pale, '#ffffff'];
+  const flames = tongues.map((tongue, index): Flame => ({
+    shape: 'lick',
+    at: {
+      x: foot.x + Math.cos(tongue.turn) * tongue.out,
+      y: foot.y + Math.sin(tongue.turn) * tongue.out,
+      z: foot.z + cell * 0.04,
+    },
+    heading: {
+      x: -Math.cos(tongue.turn) * 0.14 + 0.1 * Math.sin(t * 6.1 + tongue.phase),
+      y: -Math.sin(tongue.turn) * 0.14 + 0.1 * Math.cos(t * 5.3 + tongue.phase),
+      z: 1,
+    },
+    wide: tongue.wide * TONGUES_WIDE,
+    long: tongue.tall,
+    heat: index % 3 === 2 ? 0.8 : 0.62,
+    flowed: t * RUNS_UP * 0.8 + tongue.phase * 3,
+    variant: tongue.phase,
+    alpha: blaze.alpha * FLAMES_SEEN,
+  }));
+  layFlames(drawn, flames, ramp, { forward: cell * 0.1, exact: true });
+  layStrands(drawn, blaze, tones);
   layBreakingOff(drawn, blaze, tongues, tones);
+}
+
+/** Sheets of force winding up round a blaze, hard along their foot and torn into strands over it. */
+function layStrands(drawn: Staged, blaze: Blaze, tones: AuraTones): void {
+  const { foot, seconds: t, cell } = blaze;
+  const steps = 18;
+  const shares = Array.from({ length: steps + 1 }, (_unused, index) => index / steps);
+  for (let sheet = 0; sheet < STRANDS; sheet++) {
+    const climb = (t * 1.1 + sheet / STRANDS) % 1;
+    const starts = (sheet / STRANDS) * Math.PI * 2 + blaze.seed + t * 3.4;
+    const width = cell * 0.5;
+    const out = blaze.out * (2 - 0.7 * climb) + cell * 0.12;
+    const turns = shares.map((share) => starts + share * 3.4);
+    const lies = turns.map((turn) => ({ x: Math.cos(turn) * 0.4, y: Math.sin(turn) * 0.4, z: -0.917 }));
+    drawn.ribbons.push({
+      points: turns.map((turn, index) => ({
+        x: foot.x + Math.cos(turn) * out - (lies[index].x * width) / 2,
+        y: foot.y + Math.sin(turn) * out - (lies[index].y * width) / 2,
+        z: foot.z + blaze.tall * (0.7 * climb + 0.12 * shares[index]) + width / 2,
+      })),
+      widths: shares.map((share) => width * Math.pow(Math.sin(Math.PI * share), 0.6)),
+      lies,
+      color: tones.body,
+      core: tones.gold,
+      alpha: blaze.alpha * Math.min(1, climb * 5, (1 - climb) * 2.5),
+      blend: 'color',
+      torn: 0.36 + 0.3 * climb,
+      white: 0.35,
+      flowed: t * 3 + sheet * 5,
+    });
+  }
 }
 
 /** Tongues broken off the tips of a blaze, each rising over the piece as it burns out, a dark rim under its colour. */

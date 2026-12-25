@@ -16,7 +16,7 @@ import { LanguageService } from '@axe/application/i18n/language.service';
 import { TRANSLATE_FN } from '@axe/application/i18n/translate.token';
 import { chatFontWanted$ } from '@axe/core/event/domain-events';
 import { isHtmlElement, isHtmlTag } from '@axe/core/util/dom-node';
-import { bubbleNotationOf, rewriteBubbleNotation } from '@axe/domain/chat/chat-bubble-notation';
+import { bubbleNotationOf, bubbleWrittenIn, rewriteBubbleNotation } from '@axe/domain/chat/chat-bubble-notation';
 import {
   CHAT_COLORS,
   CHAT_FONT_KEYS,
@@ -142,6 +142,8 @@ export class ChatToolbarComponent {
     return asked && (!popover || popover.isOpen()) ? asked : null;
   });
   protected readonly syntaxButtons = SYNTAX_BUTTONS;
+  /** Whether the line was written with a bubble of its own when the style popover opened, for its writing to be coloured. */
+  protected readonly inBubble = signal(false);
   /** The kind of syntax whose list stands open, as it was worked out when it opened. */
   protected readonly openGroup = signal<ChatSyntaxGroup | null>(null);
   protected readonly rubyBase = signal('');
@@ -192,13 +194,29 @@ export class ChatToolbarComponent {
 
   /**
    * Gives the line the bubble of a colour, written at its start in the language the screen is in, in
-   * place of every bubble written in it; or, for none, takes them all out.
+   * place of every bubble written in it, the colour of the writing in it kept; or, for none, takes them
+   * all out.
    */
   protected setBubble(color: ChatColorKey | null): void {
+    const written = bubbleWrittenIn(this.field()?.text() ?? '');
+    this.writeBubble(color ? this.colorName(color) : null, written?.inkWritten ?? null);
+  }
+
+  /** Gives the writing in the line's bubble a colour, or, for none, takes it back to the colour the line is said in. */
+  protected setBubbleInk(ink: ChatColorKey | null): void {
+    const written = bubbleWrittenIn(this.field()?.text() ?? '');
+    if (written) this.writeBubble(written.written, ink ? this.colorName(ink) : null);
+  }
+
+  /** A colour as the notations of the chat write it in the language the screen is in. */
+  private colorName(color: ChatColorKey): string {
+    return CHAT_TAG_NAMES[`color:${color}`][this.language.currentLang()][0];
+  }
+
+  private writeBubble(color: string | null, ink: string | null): void {
     const field = this.field();
     if (!field) return;
-    const language = this.language.currentLang();
-    const notation = color ? bubbleNotationOf(CHAT_TAG_NAMES[`color:${color}`][language][0], language) : '';
+    const notation = color ? bubbleNotationOf(color, this.language.currentLang(), ink) : '';
     const { from, to } = field.selection();
     const line = rewriteBubbleNotation(field.text(), notation);
     field.setText(line.text, { from: line.moved(from), to: line.moved(to) });
@@ -229,7 +247,10 @@ export class ChatToolbarComponent {
       return;
     }
     this.close();
-    if (which === 'style') for (const font of this.fonts) chatFontWanted$.emit(font);
+    if (which === 'style') {
+      for (const font of this.fonts) chatFontWanted$.emit(font);
+      this.inBubble.set(bubbleWrittenIn(this.field()?.text() ?? '') !== null);
+    }
     if (which === 'ruby') this.startRuby();
     const group = which === 'style' || which === 'ruby' ? null : which;
     if (group) {

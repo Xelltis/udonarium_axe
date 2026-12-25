@@ -1,6 +1,7 @@
 import { computed, inject, Injectable } from '@angular/core';
 import { BalloonShapeService } from '@axe/application/chat/balloon-shape.service';
 import { ChatPreferencesService } from '@axe/application/chat/chat-preferences.service';
+import { readableMessageName, readableMessageText } from '@axe/application/chat/readable-message';
 import { SystemAvatarKind, SystemAvatarService } from '@axe/application/chat/system-avatar.service';
 import { LanguageService } from '@axe/application/i18n/language.service';
 import { TRANSLATE_FN } from '@axe/application/i18n/translate.token';
@@ -13,6 +14,7 @@ import { ObjectStore } from '@axe/core/sync/object-store';
 import { GameCharacter } from '@axe/domain/character/game-character';
 import { showsPictureLook } from '@axe/domain/character/picture-look-of';
 import { balloonShapeFor } from '@axe/domain/chat/balloon-shape';
+import { bubbleGroundOf, inkOnGround } from '@axe/domain/chat/chat-color';
 import { ChatMessage } from '@axe/domain/chat/chat-message';
 import { PeerCursor } from '@axe/domain/peer/peer-cursor';
 import { pieceModelOf } from '@axe/domain/tabletop/piece-model';
@@ -26,11 +28,9 @@ import {
   VnStageCharacter,
   VnStageSource,
 } from '@axe/domain/visual-novel/vn-stage-cast';
-import { readableMessageName, readableMessageText } from '@axe/features/visual-novel/visual-novel-message';
 import { VnBalloonAnchor, vnBalloonAnchor } from '@axe/features/visual-novel/visual-novel-overlay/vn-balloon-anchor';
 import { VisualNovelPlaybackService } from '@axe/features/visual-novel/visual-novel-playback.service';
 import { VisualNovelSettingsService, VnLayout } from '@axe/features/visual-novel/visual-novel-settings.service';
-import { balloonGroundOf, balloonInkOn } from '@axe/ui/balloon/balloon-look';
 import { vnBubbleEnterClass, vnBubbleMotionClass } from '@axe/ui/visual-novel/vn-bubble-look';
 import { vnEmotionMarkLook, vnPortraitMotionClass } from '@axe/ui/visual-novel/vn-emote-look';
 
@@ -94,11 +94,11 @@ export class VnStageViewService {
     const message = this.currentMessage();
     if (!message) return '';
     this.objectChange.versionOf(message.identifier)();
-    return balloonGroundOf(message, this.theme.resolved() === 'dark');
+    return bubbleGroundOf(message, this.theme.resolved() === 'dark');
   });
 
   /** The colour the words of that balloon are written in on a ground its line asked for, null for the shape's own. */
-  readonly balloonInk = computed(() => balloonInkOn(this.balloonGround()));
+  readonly balloonInk = computed(() => inkOnGround(this.balloonGround()));
 
   /** The class the balloon comes up with. */
   readonly bubbleEnterClass = computed(() =>

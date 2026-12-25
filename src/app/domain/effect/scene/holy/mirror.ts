@@ -177,11 +177,10 @@ export function drawMirror(stage: Stage, lingers: number): Staged {
         : Math.max(most, (1 - since / FLASH_S) * (off === 0 ? 1 : 0.5));
     }, 0);
     layPane(drawn, points, widths, about, {
-      rim: mixColor(tones.rim, tones.glow, 0.35),
-      glass: face % 2 === 0 ? mixColor(tones.glow, '#ffffff', 0.45) : mixColor(tones.glow, tones.pale, 0.3),
-      backing: mixColor(tones.rim, '#2a1400', 0.4),
-      alpha: 0.9 * Math.min(1, closed * 2) * standing,
-      nearShare: 0.24,
+      rim: prism(face / FACES + t * 0.35),
+      glass: mixColor(prism(face / FACES + t * 0.35 + 0.12), '#ffffff', 0.78),
+      alpha: 0.42 * Math.min(1, closed * 2) * standing,
+      nearShare: 0.55,
       lit: Math.max(locked, struck, sheen, 0.12) * standing,
       light: tones.pale,
     });
@@ -204,9 +203,9 @@ export function drawMirror(stage: Stage, lingers: number): Staged {
           points: line,
           about: hubs,
           half,
-          widths: cell * 0.16,
-          color: mixColor(tones.rim, '#2a1400', 0.4),
-          alpha: 0.8 * closed * standing * seen,
+          widths: cell * 0.13,
+          color: mixColor(tones.glow, tones.rim, 0.45),
+          alpha: 0.75 * closed * standing * seen,
           blend: 'color',
         },
         {

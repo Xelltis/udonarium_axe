@@ -28,7 +28,8 @@ import {
   ambienceKindOf,
   ambiencePalette,
   DEFAULT_AMBIENCE_DENSITY,
-  SKY_AMBIENCE_KINDS,
+  SKY_AMBIENCE_GROUPS,
+  SKY_AMBIENCE_KINDS_BY_GROUP,
 } from '@axe/domain/effect/ambience/ambience-kind';
 import { CutIn } from '@axe/domain/media/cut-in';
 import { soundFileName } from '@axe/domain/media/preset-sound-labels';
@@ -55,6 +56,8 @@ import {
 } from '@axe/domain/tabletop/table-foreground';
 import { TableSelecter } from '@axe/domain/tabletop/table-selecter';
 import { TABLE_SKY_KINDS, type TableSkyKind, tableSkyKindOf } from '@axe/domain/tabletop/table-sky';
+import { FLOW_DIRECTIONS, nearestFlowDirection } from '@axe/domain/tabletop/water/water-flow';
+import { weatherGroundOf, weatherWindOf } from '@axe/domain/tabletop/world/weather/weather-laid';
 import { RoomPanelService } from '@axe/features/panels/room-panel.service';
 import { TableBackgroundLayersComponent } from '@axe/features/tabletop/game-table-setting/table-background-layers.component';
 import {
@@ -476,7 +479,9 @@ export class GameTableSettingComponent {
     ensureFogMemoryOn(table).reset();
   }
 
-  protected readonly weatherKinds = SKY_AMBIENCE_KINDS;
+  protected readonly weatherGroups = SKY_AMBIENCE_GROUPS;
+  protected readonly weatherKindsOf = SKY_AMBIENCE_KINDS_BY_GROUP;
+  protected readonly windDirections = FLOW_DIRECTIONS;
 
   /** The translated name of a weather kind, for the weather dropdown. */
   weatherKindLabel(kind: AmbienceKind): string {
@@ -507,6 +512,22 @@ export class GameTableSettingComponent {
   }
   set tableWeatherDensityPercent(value: number) {
     if (this.isEditable && this.selectedTable) this.selectedTable.weatherDensity = Number(value) / 100;
+  }
+
+  /** How much the picked table's weather changes the ground, as a percentage. */
+  get tableWeatherGroundPercent(): number {
+    return Math.round(weatherGroundOf(this.selectedTable?.weatherGround) * 100);
+  }
+  set tableWeatherGroundPercent(value: number) {
+    if (this.isEditable && this.selectedTable) this.selectedTable.weatherGround = Number(value) / 100;
+  }
+
+  /** Which way the wind of the picked table's weather blows, as the nearest of the ways offered. */
+  get tableWeatherWind(): number {
+    return nearestFlowDirection(weatherWindOf(this.selectedTable?.weatherWind));
+  }
+  set tableWeatherWind(value: number) {
+    if (this.isEditable && this.selectedTable) this.selectedTable.weatherWind = Number(value);
   }
 
   /** The picked table's weather colour, falling back to the weather kind's own colour when none is set. */

@@ -3,8 +3,10 @@ import { DungeonPropId, TextureId, WallTextureId } from '@axe/domain/media/textu
 import type { DungeonRoomRoleValue, FurnishingId } from '@axe/domain/tabletop/dungeon/dungeon-layout';
 import type { DungeonKitId, DungeonStairId } from '@axe/domain/tabletop/dungeon/dungeon-models';
 import type { MasonryPlan } from '@axe/domain/tabletop/dungeon/masonry';
+import type { RoomDressing } from '@axe/domain/tabletop/dungeon/room-dressing';
 import { FurnishingPlan } from '@axe/domain/tabletop/dungeon/room-furnishing';
 import { RoomShape } from '@axe/domain/tabletop/dungeon/room-shapes';
+import type { WornWalls } from '@axe/domain/tabletop/dungeon/worn-walls';
 import { HazardKind } from '@axe/domain/tabletop/hazard-presets';
 import { MapLighting } from '@axe/domain/tabletop/map-blocks';
 import type { TableSkyKind } from '@axe/domain/tabletop/table-sky';
@@ -52,8 +54,6 @@ export interface RoomPlan {
   shapes: readonly RoomShape[];
   /** How wide a passage is cut when the table has not said, in cells. Left out, one. */
   corridor?: number;
-  /** Whether the place is round, as a floor of a tower is, on a square board. Left out, it fills the board. */
-  round?: boolean;
 }
 
 export interface CaveShape {
@@ -106,6 +106,13 @@ export const DUNGEON_ROLE_NAMINGS = [
   'ossuary',
   'lavaMine',
   'abyssKeep',
+  'stoneDungeon',
+  'crypt',
+  'ruins',
+  'cavern',
+  'lavaCavern',
+  'iceCave',
+  'sandTomb',
 ] as const;
 
 export type DungeonRoleNaming = (typeof DUNGEON_ROLE_NAMINGS)[number];
@@ -146,6 +153,14 @@ export interface WaterwayPlan {
   wading: { extraCost: number; amount: string; ailment: string; moment: TriggerMoment; color: string; thing: string };
 }
 
+/** The country about a place that stands under the open sky. */
+export interface DungeonSurroundings {
+  /** What the ground of it is a picture of, under the grass it is painted with. */
+  readonly floor: TextureId;
+  /** How far it goes past the walls of the place on every side, in cells, an even number of them. */
+  readonly margin: number;
+}
+
 export interface DungeonAtmosphere {
   id: DungeonAtmosphereId;
   /** How it is dug: rooms with a maze of passages between them, a cave, or masonry laid to one plan or another. */
@@ -171,6 +186,8 @@ export interface DungeonAtmosphere {
    * for walls left as the place has them. Left out, its walls are blocks faced with their material.
    */
   wallKit?: DungeonKitId;
+  /** Whether its doors are its own, as a shutter or a grate is, hung in the walls of its kit and not the kit's. */
+  ownDoors?: boolean;
   /** What its table shows past the board. Left out, the table's background picture. */
   skyKind?: TableSkyKind;
   /** What the rooms playing a part are paved with, where not with the floor of the rest of the place. */
@@ -187,6 +204,17 @@ export interface DungeonAtmosphere {
   lighting?: MapLighting;
   /** What stands in its rooms. Left out, they are bare. */
   furnishings?: readonly FurnishingPlan[];
+  /** The effects laid in its rooms, to be looked at and no more. */
+  dressings?: readonly RoomDressing[];
+  /**
+   * Whether the rock past its walls is left away, so that its walls stand by themselves with nothing beyond them,
+   * as those of a place of masonry always do.
+   */
+  cutAway?: boolean;
+  /** What years or water have made of its stone. Left out, it stands as it was built. */
+  worn?: WornWalls;
+  /** The country it stands in under the open sky. Left out, it lies under rock, with nothing about it. */
+  about?: DungeonSurroundings;
   /** Whether its furniture has stood long in the dark, and so is stood as the dirty, dark model of it where there is one. */
   aged?: boolean;
   /** What its rooms are called. Left out, they are called what the rooms of a dungeon are. */
@@ -209,20 +237,41 @@ export interface DungeonAtmosphere {
 const NEON_SIGNS: readonly FurnishingId[] = ['neonCocktail', 'neonDice', 'neonHeart'];
 
 export const DUNGEON_ATMOSPHERES: Record<DungeonAtmosphereId, DungeonAtmosphere> = {
+  /**
+   * A labyrinth of dressed stone somebody built to keep something in, or everybody out.
+   *
+   * Rooms lie in a maze of narrow passages, all of it walled in great blocks and paved in worn flags. Whoever
+   * holds it keeps guards in some of the small rooms, with their bunks and their table, and arms, stores and
+   * a place to pray in the others; the dead ends are cells. The biggest room has a spring in it, and the
+   * deepest a circle on its floor.
+   */
   stoneDungeon: {
     id: 'stoneDungeon',
     algorithm: 'rooms',
     defaultWall: 'wall_ashlar',
-    defaultFloor: 'stone_paving_big',
-    wallHeight: 2,
-    darkness: 0.92,
-    ambientColor: '#05060a',
+    defaultFloor: 'flagstone_worn',
+    wallHeight: 2.5,
+    darkness: 0.82,
+    ambientColor: '#0a0b10',
     weatherKind: '',
     weatherDensity: 0,
     gridShow: true,
-    torches: 4,
+    torches: 12,
     entrance: 'stair',
     doorStyle: 'swing',
+    wallKit: 'wall_stoneDungeon',
+    aged: true,
+    cutAway: true,
+    stairModels: { up: 'stone_stairsUp', down: 'stone_stairsDown' },
+    worn: { fallen: 0.05, looks: ['grate', 'grate', 'ruin'] },
+    skyKind: 'dark',
+    roleFloors: { hall: 'flagstone_inlaid', boss: 'flagstone_inlaid' },
+    lighting: { wall: ['sconce'], open: ['brazier', 'stand'] },
+    roleNames: 'stoneDungeon',
+    roomSets: {
+      chamber: ['guard', 'store', 'armory', 'shrine', 'guard'],
+      deadEnd: ['cells', 'store', 'remains'],
+    },
     rooms: {
       minRoom: 5,
       maxRoom: 9,
@@ -231,131 +280,539 @@ export const DUNGEON_ATMOSPHERES: Record<DungeonAtmosphereId, DungeonAtmosphere>
       wallBreakChance: 0,
       shapes: ['rect', 'overlap'],
     },
+    furnishings: [
+      { piece: 'magicCircle', arrangement: 'centre', roles: ['boss'], every: 0 },
+      { piece: 'holyFountain', arrangement: 'centre', roles: ['hall'], every: 0 },
+      { piece: 'bunkBed', arrangement: 'wall', farFirst: true, roles: ['chamber'], every: 12, most: 2, set: 'guard' },
+      { piece: 'tableWood', arrangement: 'scatter', roles: ['chamber'], every: 26, set: 'guard' },
+      { piece: 'chairWood', arrangement: 'scatter', roles: ['chamber'], every: 18, set: 'guard' },
+      {
+        piece: 'weaponRack',
+        arrangement: 'wall',
+        farFirst: true,
+        roles: ['chamber'],
+        every: 12,
+        most: 2,
+        set: ['guard', 'armory'],
+      },
+      { piece: 'anvil', arrangement: 'scatter', roles: ['chamber'], every: 40, set: 'armory' },
+      { piece: 'treasureChest', arrangement: 'wall', roles: ['chamber'], every: 40, most: 1, set: 'armory' },
+      { piece: 'altar', arrangement: 'wall', farFirst: true, roles: ['chamber'], every: 40, most: 1, set: 'shrine' },
+      { piece: 'pew', arrangement: 'scatter', roles: ['chamber'], every: 16, set: 'shrine' },
+      {
+        piece: 'hangingChains',
+        arrangement: 'wall',
+        farFirst: true,
+        roles: ['deadEnd'],
+        every: 12,
+        most: 2,
+        set: 'cells',
+      },
+      { piece: 'treasureChest', arrangement: 'corners', roles: ['treasure'], every: 12 },
+      { piece: 'gargoyle', arrangement: 'corners', roles: ['treasure', 'boss'], every: 24 },
+      { piece: 'candelabra', arrangement: 'corners', roles: ['entrance', 'boss'], every: 22 },
+      { piece: 'candelabra', arrangement: 'corners', roles: ['chamber'], every: 18, set: 'shrine' },
+      {
+        piece: 'crate',
+        arrangement: 'corners',
+        roles: ['chamber', 'deadEnd'],
+        every: 6,
+        pieces: ['crate', 'barrel', 'crate', 'storageJars'],
+        set: 'store',
+      },
+      { piece: 'barrel', arrangement: 'corners', roles: ['entrance', 'hall'], every: 24, pieces: ['barrel', 'crate'] },
+      { piece: 'boneHeap', arrangement: 'corners', roles: ['deadEnd'], every: 10, set: ['cells', 'remains'] },
+      { piece: 'skeleton', arrangement: 'scatter', roles: ['deadEnd'], every: 14, set: ['cells', 'remains'] },
+      { piece: 'skeleton', arrangement: 'scatter', roles: ['hall', 'boss'], every: 44 },
+      {
+        piece: 'stoneHeap',
+        arrangement: 'corners',
+        roles: ['entrance', 'hall', 'boss', 'chamber', 'deadEnd'],
+        every: 34,
+      },
+      { piece: 'powderKeg', arrangement: 'scatter', roles: ['hall', 'chamber'], every: 90 },
+    ],
+    dressings: [
+      { kind: 'web', roles: ['deadEnd', 'chamber'], share: 0.05, across: 2, density: 0.4, most: 5 },
+      { kind: 'fog', roles: ['hall', 'boss'], share: 0.2, across: 3, density: 0.06, most: 6, color: '#8d99a8' },
+      { kind: 'wisps', roles: ['deadEnd'], set: 'remains', size: 2, density: 0.4, most: 2 },
+    ],
   },
+  /**
+   * The crypt under a church, where those who gave to it are walled up behind slabs of pale stone.
+   *
+   * Small rooms lie close along narrow passages, paved in pale slabs with dark ones let into their corners. They
+   * are kept in turn for coffins, for a chapel and for what is brought for the dead, and the dead ends for the
+   * tombs of those who could pay for one. Mist lies on the floor, a light comes down in the chapels, and over
+   * some of the tombs something else does.
+   */
   crypt: {
     id: 'crypt',
     algorithm: 'rooms',
     defaultWall: 'wall_bone',
-    defaultFloor: 'bone_floor',
-    wallHeight: 2,
-    darkness: 0.95,
-    ambientColor: '#070409',
+    defaultFloor: 'crypt_slabs',
+    wallHeight: 2.5,
+    darkness: 0.84,
+    ambientColor: '#0a0c14',
     weatherKind: '',
     weatherDensity: 0,
     gridShow: true,
-    torches: 3,
+    torches: 12,
     entrance: 'stair',
     doorStyle: 'sink',
+    wallKit: 'wall_crypt',
+    aged: true,
+    cutAway: true,
+    stairModels: { up: 'stone_stairsUp', down: 'stone_stairsDown' },
+    worn: { fallen: 0.05, looks: ['grate'] },
+    skyKind: 'dark',
+    roleFloors: { boss: 'grave_slabs' },
+    lighting: { wall: ['sconce'], open: ['stand'], colors: ['#ffd9a0', '#bcd6ff'] },
+    roleNames: 'crypt',
+    roomSets: { chamber: ['burial', 'chapel', 'burial', 'offerings'], deadEnd: ['tomb', 'burial'] },
     rooms: {
-      minRoom: 3,
-      maxRoom: 5,
+      minRoom: 5,
+      maxRoom: 7,
       windingPercent: 45,
       extraConnectorChance: 0.12,
       wallBreakChance: 0,
       shapes: ['rect', 'cross'],
     },
+    furnishings: [
+      { piece: 'sarcophagus', arrangement: 'centre', roles: ['boss'], every: 0 },
+      { piece: 'holyFountain', arrangement: 'centre', roles: ['hall'], every: 0 },
+      { piece: 'pew', arrangement: 'rows', roles: ['chamber'], every: 0, back: 'altar', set: 'chapel' },
+      { piece: 'sarcophagus', arrangement: 'wall', farFirst: true, roles: ['deadEnd'], every: 9, most: 2, set: 'tomb' },
+      {
+        piece: 'coffin',
+        arrangement: 'wall',
+        farFirst: true,
+        roles: ['chamber', 'deadEnd'],
+        every: 6,
+        most: 3,
+        set: 'burial',
+      },
+      { piece: 'sarcophagus', arrangement: 'wall', farFirst: true, roles: ['hall', 'treasure'], every: 26, most: 2 },
+      { piece: 'treasureChest', arrangement: 'corners', roles: ['treasure'], every: 12 },
+      { piece: 'candelabra', arrangement: 'corners', roles: ['boss', 'entrance', 'treasure'], every: 12 },
+      {
+        piece: 'candelabra',
+        arrangement: 'corners',
+        roles: ['chamber', 'deadEnd'],
+        every: 16,
+        set: ['chapel', 'tomb', 'burial'],
+      },
+      { piece: 'gargoyle', arrangement: 'corners', roles: ['entrance', 'boss'], every: 26 },
+      {
+        piece: 'storageJars',
+        arrangement: 'corners',
+        roles: ['chamber'],
+        every: 6,
+        pieces: ['storageJars', 'storageJars', 'bookPile'],
+        set: 'offerings',
+      },
+      {
+        piece: 'shrine',
+        arrangement: 'wall',
+        farFirst: true,
+        roles: ['chamber'],
+        every: 40,
+        most: 1,
+        set: 'offerings',
+      },
+      { piece: 'skeleton', arrangement: 'scatter', roles: ['deadEnd', 'hall'], every: 30 },
+      { piece: 'boneHeap', arrangement: 'corners', roles: ['deadEnd'], every: 22 },
+    ],
+    dressings: [
+      {
+        kind: 'fog',
+        roles: ['entrance', 'hall', 'treasure', 'boss', 'chamber', 'deadEnd'],
+        share: 0.25,
+        across: 3,
+        density: 0.06,
+        most: 12,
+        color: '#93a3bd',
+      },
+      { kind: 'holy', roles: ['chamber'], set: 'chapel', size: 2, density: 0.35, most: 2 },
+      { kind: 'wisps', roles: ['deadEnd'], set: 'tomb', size: 3, density: 0.45, most: 3 },
+      { kind: 'web', roles: ['deadEnd', 'chamber'], share: 0.05, across: 2, density: 0.4, most: 4 },
+    ],
   },
+  /**
+   * What is left of a great house in a wood that has taken it back.
+   *
+   * It stands under the open sky with trees about it, its walls green with moss and ivy and a good many of them
+   * fallen in, grass and flowers come up between its flags. The biggest room was a court with a fountain in it;
+   * the small ones are still to be told for a library, a store and a shrine.
+   */
   ruins: {
     id: 'ruins',
     algorithm: 'rooms',
     defaultWall: 'wall_mossy_stone',
-    defaultFloor: 'moss_stone_floor',
-    wallHeight: 1.5,
+    defaultFloor: 'mossy_flags',
+    wallHeight: 2,
     darkness: 0,
     ambientColor: '#0b0d0a',
-    weatherKind: '',
-    weatherDensity: 0,
+    weatherKind: 'sunbeams',
+    weatherDensity: 0.25,
     gridShow: true,
     torches: 0,
     entrance: 'tunnel',
     doorStyle: 'swing',
+    wallKit: 'wall_ruins',
+    aged: true,
+    cutAway: true,
+    stairModels: { up: 'stone_stairsUp', down: 'stone_stairsDown' },
+    worn: { fallen: 0.3, looks: ['ruin', 'ruin', 'ruin', 'window'], pillars: 40, broken: 0.7 },
+    skyKind: 'clock',
+    about: { floor: 'steppe', margin: 4 },
+    roleNames: 'ruins',
+    roomSets: { chamber: ['library', 'store', 'shrine', 'garden'], deadEnd: ['store', 'remains'] },
     rooms: {
       minRoom: 5,
-      maxRoom: 13,
+      maxRoom: 11,
       windingPercent: 15,
       extraConnectorChance: 0.1,
       wallBreakChance: 0.05,
       shapes: ['rect', 'overlap', 'circle'],
     },
+    furnishings: [
+      { piece: 'holyFountain', arrangement: 'centre', roles: ['hall'], every: 0 },
+      { piece: 'altar', arrangement: 'wall', farFirst: true, roles: ['boss'], every: 60, most: 1 },
+      { piece: 'shrine', arrangement: 'wall', farFirst: true, roles: ['chamber'], every: 40, most: 1, set: 'shrine' },
+      {
+        piece: 'bookshelf',
+        arrangement: 'wall',
+        farFirst: true,
+        roles: ['chamber'],
+        every: 7,
+        most: 3,
+        set: 'library',
+      },
+      { piece: 'bookPile', arrangement: 'corners', roles: ['chamber'], every: 16, set: 'library' },
+      { piece: 'gargoyle', arrangement: 'corners', roles: ['entrance', 'hall', 'boss', 'treasure'], every: 30 },
+      { piece: 'treasureChest', arrangement: 'corners', roles: ['treasure'], every: 16 },
+      {
+        piece: 'storageJars',
+        arrangement: 'corners',
+        roles: ['chamber', 'deadEnd'],
+        every: 7,
+        pieces: ['storageJars', 'barrel', 'crate'],
+        set: 'store',
+      },
+      {
+        piece: 'stoneHeap',
+        arrangement: 'corners',
+        roles: ['entrance', 'hall', 'treasure', 'boss', 'chamber', 'deadEnd'],
+        every: 18,
+      },
+      { piece: 'stoneHeap', arrangement: 'scatter', roles: ['hall', 'boss', 'chamber'], every: 34 },
+      { piece: 'skeleton', arrangement: 'scatter', roles: ['deadEnd', 'boss'], every: 26 },
+    ],
+    dressings: [
+      {
+        kind: 'grass',
+        roles: ['entrance', 'hall', 'treasure', 'boss', 'chamber', 'deadEnd'],
+        share: 0.16,
+        across: 2.4,
+        density: 0.4,
+        most: 22,
+      },
+      { kind: 'flowers', roles: ['hall', 'chamber'], share: 0.07, across: 2.4, density: 0.45, most: 8 },
+      { kind: 'flowers', roles: ['chamber'], set: 'garden', share: 0.4, across: 3, density: 0.5, most: 8 },
+      { kind: 'mushrooms', roles: ['deadEnd', 'chamber'], share: 0.04, across: 2, density: 0.4, most: 4 },
+    ],
   },
+  /**
+   * A cave water made, one cavern running into the next, pillars of stone left standing in it.
+   *
+   * Stalagmites crowd its floor and ore shows in its walls; toadstools glow in the damp, mist lies in the hollows,
+   * and somebody camped here once and did not leave.
+   */
   cavern: {
     id: 'cavern',
     algorithm: 'cave',
     defaultWall: 'wall_cave_rock',
-    defaultFloor: 'packed_earth',
+    defaultFloor: 'cave_floor',
     wallHeight: 3,
-    darkness: 0.9,
-    ambientColor: '#06070a',
+    darkness: 0.82,
+    ambientColor: '#0a0b0e',
+    weatherKind: '',
+    weatherDensity: 0,
+    gridShow: false,
+    torches: 9,
+    entrance: 'tunnel',
+    doorStyle: 'lift',
+    wallKit: 'wall_cavern',
+    aged: true,
+    cutAway: true,
+    stairModels: { up: 'stone_stairsUp', down: 'stone_stairsDown' },
+    worn: { fallen: 0, looks: [], pillars: 26, clumped: true },
+    skyKind: 'dark',
+    lighting: { wall: ['sconce', 'lantern'], open: ['campfire', 'lantern'] },
+    roleNames: 'cavern',
+    cave: { wallFill: 0.56, iterations: 4, birth: 5, survive: 4, tunnelWidth: 2, hazardPoolsPerRoom: 0 },
+    furnishings: [
+      {
+        piece: 'oreVein',
+        arrangement: 'wall',
+        farFirst: true,
+        roles: ['entrance', 'hall', 'treasure', 'boss', 'chamber', 'deadEnd'],
+        every: 22,
+        most: 2,
+      },
+      {
+        piece: 'stalagmites',
+        arrangement: 'scatter',
+        roles: ['entrance', 'hall', 'treasure', 'boss', 'chamber', 'deadEnd'],
+        every: 12,
+      },
+      {
+        piece: 'stoneHeap',
+        arrangement: 'scatter',
+        roles: ['entrance', 'hall', 'treasure', 'boss', 'chamber', 'deadEnd'],
+        every: 22,
+      },
+      { piece: 'treasureChest', arrangement: 'corners', roles: ['treasure'], every: 14 },
+      { piece: 'crate', arrangement: 'corners', roles: ['entrance'], every: 10, pieces: ['crate', 'barrel'] },
+      { piece: 'skeleton', arrangement: 'scatter', roles: ['deadEnd', 'boss', 'hall'], every: 26 },
+      { piece: 'boneHeap', arrangement: 'corners', roles: ['boss', 'deadEnd'], every: 16 },
+    ],
+    dressings: [
+      { kind: 'mushrooms', roles: ['hall', 'chamber', 'deadEnd'], share: 0.09, across: 2.6, density: 0.45, most: 9 },
+      {
+        kind: 'fog',
+        roles: ['entrance', 'hall', 'treasure', 'boss', 'chamber', 'deadEnd'],
+        share: 0.16,
+        across: 3,
+        density: 0.06,
+        most: 8,
+        color: '#8a8f94',
+      },
+      { kind: 'crystal', roles: ['treasure', 'deadEnd'], size: 2, density: 0.45, most: 2 },
+      { kind: 'web', roles: ['deadEnd', 'boss'], share: 0.08, across: 2, density: 0.45, most: 4 },
+      { kind: 'insects', roles: ['hall'], size: 3, density: 0.3, most: 1 },
+    ],
+  },
+  /**
+   * A cave with the fire still under it: columns of black rock, pools of lava between them, vents and smoke.
+   */
+  lavaCavern: {
+    id: 'lavaCavern',
+    algorithm: 'cave',
+    defaultWall: 'wall_obsidian',
+    defaultFloor: 'basalt_floor',
+    wallHeight: 3,
+    darkness: 0.78,
+    ambientColor: '#1f0b05',
     weatherKind: '',
     weatherDensity: 0,
     gridShow: false,
     torches: 5,
     entrance: 'tunnel',
-    doorStyle: 'lift',
-    cave: { wallFill: 0.45, iterations: 4, birth: 5, survive: 4, tunnelWidth: 2, hazardPoolsPerRoom: 0 },
-  },
-  lavaCavern: {
-    id: 'lavaCavern',
-    algorithm: 'cave',
-    defaultWall: 'wall_obsidian',
-    defaultFloor: 'obsidian',
-    wallHeight: 3,
-    darkness: 0.88,
-    ambientColor: '#1a0a04',
-    weatherKind: '',
-    weatherDensity: 0,
-    gridShow: false,
-    torches: 2,
-    entrance: 'tunnel',
     doorStyle: 'sink',
+    wallKit: 'wall_lavaMine',
+    aged: true,
+    cutAway: true,
+    stairModels: { up: 'stone_stairsUp', down: 'stone_stairsDown' },
+    worn: { fallen: 0, looks: [], pillars: 30, clumped: true },
+    skyKind: 'dark',
+    lighting: { wall: ['sconce'], open: ['brazier'] },
+    roleNames: 'lavaCavern',
     cave: {
-      wallFill: 0.47,
+      wallFill: 0.55,
       iterations: 4,
       birth: 5,
       survive: 4,
       tunnelWidth: 2,
-      hazardPoolsPerRoom: 0.34,
+      hazardPoolsPerRoom: 0.75,
     },
-    hazard: { floor: 'lava', kind: 'lava' },
+    hazard: { floor: 'lava_crust', kind: 'lava' },
+    furnishings: [
+      {
+        piece: 'oreVein',
+        arrangement: 'wall',
+        farFirst: true,
+        roles: ['entrance', 'hall', 'treasure', 'boss', 'chamber', 'deadEnd'],
+        every: 26,
+        most: 2,
+      },
+      {
+        piece: 'stalagmites',
+        arrangement: 'scatter',
+        roles: ['entrance', 'hall', 'treasure', 'boss', 'chamber', 'deadEnd'],
+        every: 16,
+      },
+      {
+        piece: 'stoneHeap',
+        arrangement: 'scatter',
+        roles: ['entrance', 'hall', 'treasure', 'boss', 'chamber', 'deadEnd'],
+        every: 26,
+      },
+      { piece: 'treasureChest', arrangement: 'corners', roles: ['treasure'], every: 14 },
+      { piece: 'skeleton', arrangement: 'scatter', roles: ['deadEnd', 'boss', 'hall'], every: 26 },
+      { piece: 'boneHeap', arrangement: 'corners', roles: ['boss'], every: 14 },
+    ],
+    dressings: [
+      {
+        kind: 'bloom',
+        roles: ['entrance', 'hall', 'treasure', 'boss', 'chamber', 'deadEnd'],
+        share: 0.14,
+        across: 5,
+        density: 0.22,
+        most: 6,
+        color: '#ff8a3a',
+      },
+      { kind: 'vent', roles: ['hall', 'chamber', 'deadEnd'], size: 1, density: 0.5, most: 4 },
+      {
+        kind: 'smoke',
+        roles: ['entrance', 'hall', 'treasure', 'boss', 'chamber', 'deadEnd'],
+        share: 0.1,
+        across: 3.5,
+        density: 0.3,
+        most: 5,
+      },
+    ],
   },
+  /**
+   * A cave in the heart of a glacier: walls and pillars of blue ice, drifts of snow blown in, crystals grown out of
+   * the floor, and whoever came looking for them still lying where they froze.
+   */
   iceCave: {
     id: 'iceCave',
     algorithm: 'cave',
     defaultWall: 'wall_ice',
-    defaultFloor: 'ice',
+    defaultFloor: 'blue_ice',
     wallHeight: 3,
-    darkness: 0.85,
-    ambientColor: '#0a1420',
+    darkness: 0.62,
+    ambientColor: '#13263a',
     weatherKind: '',
     weatherDensity: 0,
     gridShow: false,
-    torches: 4,
+    torches: 7,
     entrance: 'tunnel',
     doorStyle: 'lift',
-    cave: { wallFill: 0.44, iterations: 4, birth: 5, survive: 4, tunnelWidth: 2, hazardPoolsPerRoom: 0 },
+    wallKit: 'wall_iceCave',
+    aged: true,
+    cutAway: true,
+    stairModels: { up: 'stone_stairsUp', down: 'stone_stairsDown' },
+    worn: { fallen: 0, looks: [], pillars: 22, clumped: true },
+    skyKind: 'dark',
+    lighting: { wall: ['lantern'], open: ['campfire', 'lantern'], colors: ['#ffd7a0', '#a8dcff'] },
+    roleNames: 'iceCave',
+    cave: { wallFill: 0.56, iterations: 4, birth: 5, survive: 4, tunnelWidth: 2, hazardPoolsPerRoom: 0 },
+    furnishings: [
+      { piece: 'treasureChest', arrangement: 'corners', roles: ['treasure'], every: 14 },
+      { piece: 'crate', arrangement: 'corners', roles: ['entrance'], every: 10, pieces: ['crate', 'barrel'] },
+      {
+        piece: 'skeleton',
+        arrangement: 'scatter',
+        roles: ['entrance', 'hall', 'treasure', 'boss', 'chamber', 'deadEnd'],
+        every: 34,
+      },
+      { piece: 'boneHeap', arrangement: 'corners', roles: ['boss'], every: 14 },
+    ],
+    dressings: [
+      {
+        kind: 'bloom',
+        roles: ['entrance', 'hall', 'treasure', 'boss', 'chamber', 'deadEnd'],
+        share: 0.4,
+        across: 5,
+        density: 0.3,
+        most: 12,
+        color: '#d8efff',
+      },
+      { kind: 'crystal', roles: ['treasure', 'boss', 'hall'], size: 2, density: 0.5, most: 3 },
+      {
+        kind: 'crystal',
+        roles: ['entrance', 'hall', 'treasure', 'boss', 'chamber', 'deadEnd'],
+        share: 0.03,
+        across: 1.6,
+        density: 0.45,
+        most: 6,
+      },
+      {
+        kind: 'frost',
+        roles: ['entrance', 'hall', 'treasure', 'boss', 'chamber', 'deadEnd'],
+        share: 0.08,
+        across: 2.6,
+        density: 0.35,
+        most: 7,
+      },
+    ],
   },
+  /**
+   * The tomb of a king of the desert, dug down out of the light and shut.
+   *
+   * Straight passages run between rooms walled in smooth sandstone written over with pictures, and sand has run in
+   * through the roof ever since. Guardians of stone stand in the halls; the small rooms are kept for the king's
+   * household, for what he took with him and for those who made him ready, and he lies in the deepest.
+   */
   sandTomb: {
     id: 'sandTomb',
     algorithm: 'rooms',
     defaultWall: 'wall_sandstone',
-    defaultFloor: 'sandstone_floor',
-    wallHeight: 2,
-    darkness: 0.92,
-    ambientColor: '#0d0904',
+    defaultFloor: 'tomb_slabs',
+    wallHeight: 2.5,
+    darkness: 0.78,
+    ambientColor: '#140d05',
     weatherKind: '',
     weatherDensity: 0,
     gridShow: true,
-    torches: 4,
+    torches: 12,
     entrance: 'stair',
     doorStyle: 'lift',
+    wallKit: 'wall_sandTomb',
+    aged: true,
+    cutAway: true,
+    stairModels: { up: 'stone_stairsUp', down: 'stone_stairsDown' },
+    worn: { fallen: 0.03, looks: ['ruin'], pillars: 46, broken: 0.25 },
+    skyKind: 'dark',
+    lighting: { wall: ['sconce'], open: ['brazier'] },
+    roleNames: 'sandTomb',
+    roomSets: { chamber: ['burial', 'offerings', 'embalming', 'offerings'], deadEnd: ['tomb', 'offerings'] },
     rooms: {
       minRoom: 5,
-      maxRoom: 7,
+      maxRoom: 9,
       windingPercent: 10,
       extraConnectorChance: 0.05,
       wallBreakChance: 0,
       shapes: ['rect', 'cross'],
     },
+    furnishings: [
+      { piece: 'sarcophagus', arrangement: 'centre', roles: ['boss'], every: 0 },
+      {
+        piece: 'sarcophagus',
+        arrangement: 'wall',
+        farFirst: true,
+        roles: ['chamber', 'deadEnd'],
+        every: 10,
+        most: 2,
+        set: ['burial', 'tomb'],
+      },
+      { piece: 'altar', arrangement: 'wall', farFirst: true, roles: ['hall'], every: 60, most: 1 },
+      { piece: 'alchemyTable', arrangement: 'wall', roles: ['chamber'], every: 16, most: 2, set: 'embalming' },
+      { piece: 'potionShelf', arrangement: 'wall', roles: ['chamber'], every: 20, most: 1, set: 'embalming' },
+      { piece: 'gargoyle', arrangement: 'corners', roles: ['entrance', 'hall', 'boss', 'treasure'], every: 16 },
+      { piece: 'treasureChest', arrangement: 'corners', roles: ['treasure', 'boss'], every: 12 },
+      {
+        piece: 'storageJars',
+        arrangement: 'corners',
+        roles: ['chamber', 'deadEnd'],
+        every: 5,
+        pieces: ['storageJars', 'storageJars', 'storageJars', 'treasureChest'],
+        set: 'offerings',
+      },
+      { piece: 'storageJars', arrangement: 'corners', roles: ['treasure', 'boss', 'hall', 'chamber'], every: 18 },
+      { piece: 'skeleton', arrangement: 'scatter', roles: ['entrance', 'deadEnd', 'hall'], every: 34 },
+      { piece: 'stoneHeap', arrangement: 'corners', roles: ['entrance', 'hall', 'deadEnd'], every: 26 },
+    ],
+    dressings: [
+      { kind: 'holy', roles: ['boss'], size: 3, density: 0.4, most: 1 },
+      { kind: 'insects', roles: ['deadEnd', 'chamber'], share: 0.05, across: 2, density: 0.4, most: 3 },
+      { kind: 'web', roles: ['deadEnd', 'chamber'], share: 0.05, across: 2, density: 0.4, most: 4 },
+      { kind: 'wisps', roles: ['deadEnd'], set: 'tomb', size: 2, density: 0.4, most: 2, color: '#ffcf7a' },
+    ],
   },
   /**
    * A bar nobody is meant to find, under a shop that is only there to hide it, in a city of neon
@@ -383,6 +840,10 @@ export const DUNGEON_ATMOSPHERES: Record<DungeonAtmosphereId, DungeonAtmosphere>
     torches: 5,
     entrance: 'stair',
     doorStyle: 'slide',
+    wallKit: 'wall_illegalBar',
+    ownDoors: true,
+    cutAway: true,
+    skyKind: 'dark',
     door: 'door_steel',
     lighting: { wall: ['neon'], open: [], colors: ['#ff3b5c', '#ff2bd6', '#b44dff'] },
     roleNames: 'illegalBar',
@@ -438,6 +899,18 @@ export const DUNGEON_ATMOSPHERES: Record<DungeonAtmosphereId, DungeonAtmosphere>
       { piece: 'safe', arrangement: 'corners', roles: ['boss'], every: 40 },
       { piece: 'plant', arrangement: 'corners', roles: ['hall', 'boss', 'chamber'], every: 40 },
     ],
+    dressings: [
+      {
+        kind: 'smoke',
+        roles: ['hall', 'treasure', 'boss'],
+        share: 0.12,
+        across: 3,
+        density: 0.08,
+        most: 6,
+        color: '#a58fb8',
+      },
+      { kind: 'hologram', roles: ['chamber'], set: 'arcade', size: 3, density: 0.4, most: 2, color: '#ff2bd6' },
+    ],
   },
   /**
    * A floor of an office block left to rot.
@@ -450,7 +923,7 @@ export const DUNGEON_ATMOSPHERES: Record<DungeonAtmosphereId, DungeonAtmosphere>
     id: 'abandonedBuilding',
     algorithm: 'rooms',
     defaultWall: 'wall_concrete',
-    defaultFloor: 'concrete_floor',
+    defaultFloor: 'cracked_concrete',
     wallHeight: 2.5,
     darkness: 0.75,
     ambientColor: '#0a0c0f',
@@ -460,6 +933,11 @@ export const DUNGEON_ATMOSPHERES: Record<DungeonAtmosphereId, DungeonAtmosphere>
     torches: 3,
     entrance: 'stair',
     doorStyle: 'swing',
+    wallKit: 'wall_abandonedBuilding',
+    ownDoors: true,
+    cutAway: true,
+    skyKind: 'dark',
+    worn: { fallen: 0.14, looks: ['ruin'] },
     door: 'door_steel',
     lighting: { wall: ['lantern'], open: ['brazier'] },
     roleNames: 'building',
@@ -475,12 +953,31 @@ export const DUNGEON_ATMOSPHERES: Record<DungeonAtmosphereId, DungeonAtmosphere>
       { piece: 'pillar', arrangement: 'grid', roles: ['entrance', 'hall', 'boss'], every: 4 },
       { piece: 'desk', arrangement: 'scatter', roles: ['chamber', 'treasure', 'boss'], every: 9 },
       { piece: 'crate', arrangement: 'scatter', roles: ['deadEnd'], every: 6 },
+      { piece: 'vendingMachine', arrangement: 'wall', farFirst: true, roles: ['entrance', 'hall'], every: 40, most: 2 },
+      { piece: 'goodsShelf', arrangement: 'wall', farFirst: true, roles: ['chamber', 'deadEnd'], every: 14, most: 2 },
+      { piece: 'executiveDesk', arrangement: 'centre', roles: ['boss'], every: 0 },
+      { piece: 'safe', arrangement: 'corners', roles: ['treasure', 'boss'], every: 30 },
+      { piece: 'plant', arrangement: 'corners', roles: ['entrance', 'hall', 'boss'], every: 30 },
+      { piece: 'bed', arrangement: 'wall', farFirst: true, roles: ['deadEnd'], every: 16, most: 1 },
       {
         piece: 'rubble',
         arrangement: 'scatter',
         roles: ['entrance', 'hall', 'treasure', 'boss', 'deadEnd', 'chamber'],
         every: 14,
       },
+    ],
+    dressings: [
+      {
+        kind: 'grass',
+        roles: ['entrance', 'hall', 'treasure', 'boss', 'chamber', 'deadEnd'],
+        share: 0.05,
+        across: 2,
+        density: 0.35,
+        most: 9,
+      },
+      { kind: 'web', roles: ['deadEnd', 'chamber', 'treasure'], share: 0.05, across: 2, density: 0.4, most: 5 },
+      { kind: 'smoke', roles: ['hall', 'entrance'], share: 0.08, across: 3, density: 0.07, most: 3 },
+      { kind: 'insects', roles: ['deadEnd'], size: 2, density: 0.3, most: 1 },
     ],
   },
   /**
@@ -495,7 +992,7 @@ export const DUNGEON_ATMOSPHERES: Record<DungeonAtmosphereId, DungeonAtmosphere>
     id: 'containerWarehouse',
     algorithm: 'rooms',
     defaultWall: 'wall_warehouse',
-    defaultFloor: 'warehouse_floor',
+    defaultFloor: 'dock_concrete',
     wallHeight: 4,
     darkness: 0.7,
     ambientColor: '#0a0c10',
@@ -505,6 +1002,10 @@ export const DUNGEON_ATMOSPHERES: Record<DungeonAtmosphereId, DungeonAtmosphere>
     torches: 6,
     entrance: 'tunnel',
     doorStyle: 'lift',
+    wallKit: 'wall_containerWarehouse',
+    ownDoors: true,
+    cutAway: true,
+    skyKind: 'dark',
     door: 'door_shutter',
     lighting: { wall: ['fluorescent'], open: [], colors: ['#e6f0ff'] },
     roleNames: 'warehouse',
@@ -528,6 +1029,17 @@ export const DUNGEON_ATMOSPHERES: Record<DungeonAtmosphereId, DungeonAtmosphere>
       { piece: 'desk', arrangement: 'scatter', roles: ['deadEnd'], every: 7 },
       { piece: 'crate', arrangement: 'scatter', roles: ['entrance', 'deadEnd'], every: 12 },
     ],
+    dressings: [
+      {
+        kind: 'oil',
+        roles: ['entrance', 'hall', 'treasure', 'boss', 'chamber', 'deadEnd'],
+        share: 0.025,
+        across: 2,
+        density: 0.45,
+        most: 6,
+      },
+      { kind: 'fog', roles: ['entrance', 'hall'], share: 0.1, across: 3.5, density: 0.05, most: 4, color: '#9aa6b4' },
+    ],
   },
   /**
    * A city's sewers.
@@ -543,7 +1055,7 @@ export const DUNGEON_ATMOSPHERES: Record<DungeonAtmosphereId, DungeonAtmosphere>
     id: 'sewer',
     algorithm: 'rooms',
     defaultWall: 'wall_sewer_brick',
-    defaultFloor: 'stone_paving_wet',
+    defaultFloor: 'sewer_bricks',
     wallHeight: 2.5,
     darkness: 0.92,
     ambientColor: '#04080a',
@@ -553,6 +1065,10 @@ export const DUNGEON_ATMOSPHERES: Record<DungeonAtmosphereId, DungeonAtmosphere>
     torches: 5,
     entrance: 'stair',
     doorStyle: 'lift',
+    wallKit: 'wall_sewer',
+    ownDoors: true,
+    cutAway: true,
+    skyKind: 'dark',
     door: 'door_iron_grate',
     stairs: { up: 'ladder_up', down: 'stair_down' },
     lighting: { wall: ['lantern'], open: [] },
@@ -582,13 +1098,27 @@ export const DUNGEON_ATMOSPHERES: Record<DungeonAtmosphereId, DungeonAtmosphere>
       { piece: 'barrel', arrangement: 'corners', roles: ['entrance', 'chamber'], every: 14 },
       { piece: 'pipe', arrangement: 'pipeRun', roles: ['chamber'], every: 2, most: 6 },
     ],
+    dressings: [
+      {
+        kind: 'miasma',
+        roles: ['entrance', 'treasure', 'boss', 'chamber'],
+        share: 0.08,
+        across: 2.6,
+        density: 0.2,
+        most: 6,
+        color: '#7f9a5c',
+      },
+      { kind: 'mushrooms', roles: ['treasure', 'chamber', 'boss'], share: 0.03, across: 2, density: 0.35, most: 4 },
+      { kind: 'web', roles: ['treasure', 'chamber'], share: 0.04, across: 2, density: 0.4, most: 3 },
+      { kind: 'insects', roles: ['chamber'], size: 2, density: 0.35, most: 2 },
+    ],
   },
   /**
-   * A floor of a wizard's tower: round, walled in stone, its rooms opening off passages that wind
-   * between them, a spiral stair the way up and down.
+   * A floor of a wizard's tower: round, walled in stone, and rooms from wall to wall, each opening straight
+   * into those beside it, about a round hall at its heart.
    *
-   * The stair comes up in a room lit by candles, watched over by a gargoyle. The biggest room is the
-   * summoning chamber, a circle of runes glowing on its floor; the hardest to reach keeps the
+   * The stair comes up in a room lit by candles, watched over by a gargoyle. The biggest room, or the
+   * hall, is the summoning chamber, a circle of runes glowing on its floor; the hardest to reach keeps the
    * wizard's treasures round a crystal floating over its pedestal; and the deepest is the wizard's
    * own study, its desk among bookshelves. The dead ends are stores of jars and ingredients, and the
    * small rooms are kept in turn as a library, a workshop round a cauldron, an observatory with its
@@ -596,10 +1126,10 @@ export const DUNGEON_ATMOSPHERES: Record<DungeonAtmosphereId, DungeonAtmosphere>
    */
   wizardTower: {
     id: 'wizardTower',
-    algorithm: 'rooms',
+    algorithm: 'tower',
     defaultWall: 'wall_ashlar',
-    defaultFloor: 'wood_plank',
-    wallHeight: 2,
+    defaultFloor: 'oak_parquet',
+    wallHeight: 2.5,
     darkness: 0.85,
     ambientColor: '#0d0a1c',
     weatherKind: '',
@@ -608,22 +1138,16 @@ export const DUNGEON_ATMOSPHERES: Record<DungeonAtmosphereId, DungeonAtmosphere>
     torches: 6,
     entrance: 'stair',
     doorStyle: 'swing',
+    wallKit: 'wall_stoneDungeon',
+    skyKind: 'dark',
     door: 'door_wood',
     stairs: { up: 'stair_spiral', down: 'stair_spiral' },
+    stairModels: { up: 'stone_stairsUp', down: 'stone_stairsDown' },
     lighting: { wall: ['sconce'], open: ['stand'], colors: ['#b48cff', '#7fd6ff', '#ffcf7a'] },
     roleNames: 'wizardTower',
     roomSets: { chamber: ['library', 'workshop', 'observatory', 'bedroom'] },
-    rooms: {
-      minRoom: 5,
-      maxRoom: 7,
-      windingPercent: 30,
-      extraConnectorChance: 0.1,
-      wallBreakChance: 0,
-      shapes: ['rect', 'circle'],
-      round: true,
-    },
     furnishings: [
-      { piece: 'magicCircle', arrangement: 'centre', roles: ['hall'], every: 0 },
+      { piece: 'summoningCircle', arrangement: 'centre', roles: ['hall'], every: 0, instead: 'magicCircle' },
       { piece: 'crystalPedestal', arrangement: 'centre', roles: ['treasure'], every: 0 },
       { piece: 'cauldron', arrangement: 'centre', roles: ['chamber'], every: 0, set: 'workshop' },
       { piece: 'orrery', arrangement: 'centre', roles: ['chamber'], every: 0, set: 'observatory' },
@@ -650,6 +1174,27 @@ export const DUNGEON_ATMOSPHERES: Record<DungeonAtmosphereId, DungeonAtmosphere>
         every: 3,
         pieces: ['storageJars', 'storageJars', 'crate', 'barrel'],
       },
+    ],
+    dressings: [
+      {
+        kind: 'bloom',
+        roles: ['hall', 'boss', 'chamber'],
+        share: 0.12,
+        across: 2.6,
+        density: 0.25,
+        most: 6,
+        color: '#b79bff',
+      },
+      {
+        kind: 'wisps',
+        roles: ['chamber'],
+        set: ['library', 'observatory'],
+        size: 2,
+        density: 0.4,
+        most: 2,
+        color: '#9fd8ff',
+      },
+      { kind: 'crystal', roles: ['treasure'], size: 1, density: 0.4, most: 1 },
     ],
   },
   /**
@@ -758,6 +1303,11 @@ export const DUNGEON_ATMOSPHERES: Record<DungeonAtmosphereId, DungeonAtmosphere>
       { piece: 'powderKeg', arrangement: 'scatter', roles: ['hall', 'boss'], every: 45 },
       { piece: 'powderKeg', arrangement: 'corners', roles: ['chamber', 'deadEnd'], every: 40, set: 'store' },
     ],
+    dressings: [
+      { kind: 'holy', roles: ['chamber'], set: 'chapel', size: 2, density: 0.35, most: 1 },
+      { kind: 'web', roles: ['deadEnd', 'chamber'], share: 0.04, across: 2, density: 0.4, most: 4 },
+      { kind: 'fog', roles: ['hall', 'boss'], share: 0.1, across: 3, density: 0.05, most: 4, color: '#8d99a8' },
+    ],
   },
   /**
    * The vaults under a hill where a town laid its dead for longer than it can remember, and does no more.
@@ -862,6 +1412,19 @@ export const DUNGEON_ATMOSPHERES: Record<DungeonAtmosphereId, DungeonAtmosphere>
       { piece: 'powderKeg', arrangement: 'scatter', roles: ['hall', 'boss'], every: 50 },
       { piece: 'powderKeg', arrangement: 'corners', roles: ['chamber'], every: 30, set: 'offerings' },
     ],
+    dressings: [
+      {
+        kind: 'fog',
+        roles: ['hall', 'boss', 'deadEnd'],
+        share: 0.14,
+        across: 3,
+        density: 0.05,
+        most: 6,
+        color: '#8f9a86',
+      },
+      { kind: 'wisps', roles: ['deadEnd'], set: 'tomb', size: 2, density: 0.4, most: 2 },
+      { kind: 'web', roles: ['deadEnd', 'chamber'], share: 0.04, across: 2, density: 0.4, most: 4 },
+    ],
   },
   lavaMine: {
     id: 'lavaMine',
@@ -958,6 +1521,10 @@ export const DUNGEON_ATMOSPHERES: Record<DungeonAtmosphereId, DungeonAtmosphere>
       },
       { piece: 'powderKeg', arrangement: 'scatter', roles: ['hall', 'boss'], every: 40 },
       { piece: 'powderKeg', arrangement: 'corners', roles: ['chamber'], every: 26, set: 'store' },
+    ],
+    dressings: [
+      { kind: 'smoke', roles: ['hall', 'boss', 'chamber'], share: 0.06, across: 3, density: 0.1, most: 4 },
+      { kind: 'vent', roles: ['deadEnd', 'chamber'], size: 1, density: 0.4, most: 2 },
     ],
   },
   /**
@@ -1072,6 +1639,19 @@ export const DUNGEON_ATMOSPHERES: Record<DungeonAtmosphereId, DungeonAtmosphere>
         pieces: ['stoneHeap', 'boneHeap'],
       },
       { piece: 'powderKeg', arrangement: 'scatter', roles: ['hall', 'boss'], every: 110 },
+    ],
+    dressings: [
+      { kind: 'shadowpool', roles: ['deadEnd'], set: ['cells', 'remains'], size: 2, density: 0.45, most: 2 },
+      {
+        kind: 'blood',
+        roles: ['chamber', 'deadEnd'],
+        set: ['torture', 'cells'],
+        share: 0.07,
+        across: 2,
+        density: 0.45,
+        most: 4,
+      },
+      { kind: 'smoke', roles: ['chamber'], set: 'cauldron', size: 2, density: 0.1, most: 1 },
     ],
   },
 };

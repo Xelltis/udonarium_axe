@@ -41,6 +41,7 @@ import { TabletopMenuStyle } from '@axe/domain/tabletop/tabletop-menu-style';
 import { Terrain } from '@axe/domain/tabletop/terrain';
 import { DEFAULT_AMBIENT_COLOR } from '@axe/domain/tabletop/vision-types';
 import { WhiteBoard } from '@axe/domain/tabletop/white-board';
+import { DEFAULT_WEATHER_GROUND, DEFAULT_WEATHER_WIND } from '@axe/domain/tabletop/world/weather/weather-laid';
 
 export { GridSnapStyle, keepsPiecesOnCells } from '@axe/domain/tabletop/grid-snap-style';
 export { GridType } from '@axe/domain/tabletop/grid-type';
@@ -227,6 +228,9 @@ export class GameTable extends ObjectNode {
   @SyncVar() weatherKind: string = '';
   @SyncVar() weatherColor: string = '';
   @SyncVar() weatherDensity: number = DEFAULT_AMBIENCE_DENSITY;
+  /** How much the weather changes the ground, from 0 to 1, and which way its wind blows, in degrees clockwise from the top. */
+  @SyncVar() weatherGround: number = DEFAULT_WEATHER_GROUND;
+  @SyncVar() weatherWind: number = DEFAULT_WEATHER_WIND;
 
   /** Cut-ins to play when this table is chosen. Several are separated by commas, and one is drawn. */
   @SyncVar() cutInIdentifiers: string = '';

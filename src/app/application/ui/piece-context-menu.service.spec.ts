@@ -83,7 +83,8 @@ describe('PieceContextMenuService', () => {
   });
 
   describe('the groups the bulk menu offers for the things selected', () => {
-    const groups: SelectionMenuGroups = { groupsFor: () => [{ name: '公開とオーナー', subActions: [] }] };
+    const groupsFor = vi.fn<SelectionMenuGroups['groupsFor']>(() => [{ name: '公開とオーナー', subActions: [] }]);
+    const groups: SelectionMenuGroups = { groupsFor };
     let fetchGroups: ReturnType<typeof vi.fn<() => Promise<SelectionMenuGroups>>>;
 
     function withGroups(): void {
@@ -121,6 +122,7 @@ describe('PieceContextMenuService', () => {
 
       expect(open).toHaveBeenCalledOnce();
       expect(namesOf(open)).toContain('公開とオーナー');
+      expect(groupsFor.mock.lastCall?.[1].name).toBe('斥候');
     });
 
     it('fetches the groups ahead once the loading screen has gone, so the first press opens the menu at once', async () => {

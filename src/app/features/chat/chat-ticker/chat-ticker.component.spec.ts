@@ -1,4 +1,6 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { encodeI18nMessage } from '@axe/application/i18n/i18n-message';
+import { TRANSLATE_FN } from '@axe/application/i18n/translate.token';
 import { localDispatch } from '@axe/core/network/network-messaging';
 import { ChatMessage } from '@axe/domain/chat/chat-message';
 import { GameTable } from '@axe/domain/tabletop/game-table';
@@ -61,6 +63,12 @@ describe('ChatTickerComponent', () => {
 
     select('ticker-second', '案内役', '次の案内');
     expect(currentText()).toBe('案内役：次の案内　◆');
+  });
+
+  it('runs a notice said as a character, kept as a key, in the words of whoever sees it', () => {
+    const words = TestBed.inject(TRANSLATE_FN)('feature.vote.rollCallStart');
+    select('ticker-notice', 'アリス', encodeI18nMessage('feature.vote.rollCallStart'));
+    expect(currentText()).toBe(`アリス：${words}　◆`);
   });
 
   it('temporarily replaces the ticker with any selected public message', () => {

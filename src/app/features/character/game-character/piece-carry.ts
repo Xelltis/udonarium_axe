@@ -193,7 +193,7 @@ export class PieceCarry {
     this.from.triggers.putDown(character);
     if (this.waitsOnBench()) return;
     this.from.zones.offerFight(character);
-    this.from.ride.offerRide(character);
+    this.from.ride.offerStoodOn(character);
   }
 
   /**

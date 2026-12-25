@@ -1,10 +1,14 @@
+import { contrastRatio, parseHexColor, relativeLuminance } from '@axe/core/util/tonal-color';
 import {
   answerColorsOf,
+  bubbleGroundOf,
   chatBubbleOf,
   chatBubbleShown,
   chatColorOf,
   DEFAULT_CHAT_COLOR,
+  inkOnGround,
 } from '@axe/domain/chat/chat-color';
+import { CHAT_COLORS } from '@axe/domain/chat/chat-decoration';
 
 describe('chat colours', () => {
   const speaker = {
@@ -61,5 +65,37 @@ describe('chatBubbleShown()', () => {
   it('gives none where the line asked for none there', () => {
     expect(chatBubbleShown({ messBubbleLight: '#ffeeee' }, true)).toBe('');
     expect(chatBubbleShown({}, false)).toBe('');
+  });
+});
+
+describe('the ground and the ink of a line laid in its bubble', () => {
+  const line = (light: string, dark = '') => ({ messBubbleLight: light, messBubbleDark: dark });
+
+  it('lays a line on the bubble it asked for on the shade of page it is looked at on', () => {
+    expect(bubbleGroundOf(line('#FC8', '#223344'), false)).toBe('#ffcc88');
+    expect(bubbleGroundOf(line('#FC8', '#223344'), true)).toBe('#223344');
+    expect(bubbleGroundOf(line(' #ffcc88 '), false)).toBe('#ffcc88');
+    expect(bubbleGroundOf(line('#05a'), false)).toBe('#0055aa');
+  });
+
+  it('gives no ground where the line asked for none, or for what is not a colour', () => {
+    for (const asked of ['', 'ffcc88', 'red', 'rgb(1,2,3)', 'url(#x)', '#ffcc8']) {
+      expect(bubbleGroundOf(line(asked), false), asked).toBe('');
+    }
+  });
+
+  it('writes the words in black or in white, whichever reads on the ground, never by less than 4.5 to 1', () => {
+    const grounds = [...Object.values(CHAT_COLORS), '#767676', '#777777', '#808080', '#5a5a5a', '#ffff00', '#0000ff'];
+    for (const ground of grounds) {
+      const ink = inkOnGround(ground);
+      const ratio = contrastRatio(relativeLuminance(parseHexColor(ground)!), relativeLuminance(parseHexColor(ink!)!));
+      expect(ratio, ground).toBeGreaterThanOrEqual(4.5);
+    }
+    expect(inkOnGround('#ffffff')).toBe('#000000');
+    expect(inkOnGround('#1c2024')).toBe('#ffffff');
+  });
+
+  it('gives no ink of its own where there is no ground', () => {
+    expect(inkOnGround('')).toBeNull();
   });
 });

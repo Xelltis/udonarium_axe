@@ -1,8 +1,9 @@
-import { flowingMote } from '@axe/domain/effect/scene/breath/breath-draw';
+import { clamp } from '@axe/core/util/clamp';
 import type { Staged } from '@axe/domain/effect/scene/choreography';
 import { mixColor } from '@axe/domain/effect/scene/effect-ramp';
-import { ball, floorMark, glow, hueOf, type Point, smokePuff, wayBetween } from '@axe/domain/effect/scene/parts';
-import { missileBody } from '@axe/domain/effect/scene/shot/bodies';
+import { roundMote } from '@axe/domain/effect/scene/fire/fire-body';
+import { acrossOf, floorMark, glow, hueOf, type Point, wayBetween } from '@axe/domain/effect/scene/parts';
+import { layMissile } from '@axe/domain/effect/scene/shot/bodies';
 import {
   aboutWay,
   detailOf,
@@ -34,6 +35,12 @@ const PUFFS = 26;
 /** How far the missiles of a swarm wind off their courses, in cells, and how many turns they make. */
 const WINDS_CELLS = 0.5;
 const WINDS_TURNS = 1.4;
+/** How fast a slim missile rolls as it flies, in radians a second, how hard a winged one leans into its turns, and how far out its wings reach, against its length. */
+const ROLLS = 7;
+const BANKS = 5;
+const WING_REACH = 0.42;
+/** How far behind the nose of a missile its smoke begins, against its length. */
+const SMOKES_BEHIND = 1.25;
 const SMOKE_NEW = '#f4f0ea';
 const SMOKE_OLD = '#a39d97';
 const SMOKE_UNDER = '#77716d';
@@ -83,51 +90,65 @@ export function laySmokeTrail(
   const points: Point[] = [];
   const widths: number[] = [];
   const alphas: number[] = [];
-  for (let puff = 0; puff <= trail.puffs; puff++) {
-    const share = puff / trail.puffs;
+  const steps = trail.puffs * 2;
+  for (let step = 0; step <= steps; step++) {
+    const share = step / steps;
     const age = (since - share * trail.flies) / trail.hangs;
     if (age < 0) break;
     if (age >= 1) continue;
     const on = trail.at(share);
-    const curl = cell * trail.wide * (0.15 + 0.75 * age);
-    const turn = puff * 1.9 + trail.seed + age * 2.5;
+    const curl = cell * trail.wide * 0.3 * age;
+    const turn = share * 11 + trail.seed;
     const at = {
-      x: on.x + Math.cos(turn) * curl * 0.6 + cell * 0.35 * age,
-      y: on.y + Math.sin(turn * 1.3) * curl * 0.4,
-      z: Math.max(trail.floorZ + cell * 0.2, on.z + Math.sin(turn) * curl * 0.5 + cell * 0.7 * age * age),
+      x: on.x + Math.cos(turn) * curl + cell * 0.35 * age,
+      y: on.y + Math.sin(turn * 1.3) * curl,
+      z: Math.max(trail.floorZ + cell * 0.2, on.z + Math.sin(turn) * curl + cell * 0.7 * age * age),
     };
-    const size = cell * trail.wide * (0.45 + 0.95 * age ** 0.7);
+    const size = cell * trail.wide * (0.4 + 0.95 * age ** 0.7);
     const alpha = (1 - age) ** 0.9 * trail.left;
+    const before = points[points.length - 1];
+    if (!before || wayBetween(before, at).length > size * 0.45) {
+      points.push(at);
+      widths.push(size);
+      alphas.push(alpha);
+    }
+    if (step % 2 === 0) continue;
     const fresh = Math.max(0, 1 - age / 0.12);
     const color = mixColor(mixColor(SMOKE_NEW, SMOKE_OLD, age), trail.lit, 0.6 * fresh);
-    if (trail.full) {
-      const under = { ...at, z: Math.max(trail.floorZ, at.z - size * 0.22) };
-      drawn.motes.push(smokePuff(under, size * 0.95, SMOKE_UNDER, alpha * 0.55, forward - 1));
-    }
-    drawn.motes.push(smokePuff(at, size, color, alpha, forward));
-    if (age < 0.6) drawn.motes.push(ball(at, size * 0.62, color, alpha * (1 - age / 0.6), forward, puff % 6));
-    points.push(at);
-    widths.push(size * 0.3);
-    alphas.push(alpha * 0.6);
+    const rolls = { x: Math.cos(turn * 2.1), y: Math.sin(turn * 1.7), z: 0.6 };
+    const paint = { color, alpha: alpha * (trail.full ? 0.75 : 0.5), variant: (step * 1.7 + trail.seed) % 6 };
+    const wide = size * (1.05 + 0.3 * Math.sin(step * 2.3));
+    drawn.motes.push(roundMote('billow', at, rolls, wide, wide * 1.15, since * 0.8 + step, paint, { forward }));
   }
-  if (points.length >= 2) {
-    drawn.ribbons.push({
-      points,
-      widths,
+  if (points.length < 2) return;
+  const flowed = since * 0.6;
+  const thick = trail.full ? 0.7 : 0.55;
+  drawn.ribbons.push(
+    { points, widths, alphas, color: SMOKE_UNDER, alpha: thick * 0.7, blend: 'color', soft: 1, torn: 0.5, flowed },
+    {
+      points: points.map((at, index) => ({ ...at, z: at.z + widths[index] * 0.14 })),
+      widths: widths.map((width) => width * 0.8),
       alphas,
       color: SMOKE_NEW,
-      alpha: 1,
+      alpha: thick,
       blend: 'color',
-      soft: 0.7,
-      torn: 0.45,
-      flowed: since * 0.6,
-    });
-  }
+      soft: 0.9,
+      torn: 0.6,
+      flowed: flowed + 3,
+    }
+  );
 }
 
+/** How wide the flame of a motor is along it, from the bell to its end, against its widest. */
+const FLAME_WIDE = [0.62, 0.86, 0.98, 1, 0.93, 0.8, 0.62, 0.36, 0] as const;
+/** How many knots of light stand in the jet of a motor. */
+const KNOTS = 4;
+
 /**
- * Lays the flame of a missile's motor, streaming from its tail the way given, `long` times as long as
- * the missile is large, a dark flame under a bright one with a glow about them; none of it under the floor.
+ * Lays the flame of a missile's motor, blown from its bell at `tail` the way given: a jet white-hot down
+ * its middle with knots of light standing in it, a flame of its colour torn about that and light thrown
+ * round it. `size` is how long the missile is and `long` how many times its bell the jet reaches; none
+ * of it goes under the floor.
  */
 export function layMotorFlame(
   drawn: Staged,
@@ -141,25 +162,70 @@ export function layMotorFlame(
   forward: number,
   floorZ: number
 ): void {
+  const reach = reachOver(tail, back, size * long * 1.15, floorZ) / 1.15;
+  drawn.motes.push(glow(tail, size * 0.75, ramp[4], 0.75, forward));
+  if (reach < size * 0.16) return;
   const hue = hueOf(ramp);
-  const reach = reachOver(tail, back, size * long * 1.1, floorZ) / 1.1;
-  drawn.motes.push(glow(tail, size * 1.8, ramp[4], 0.55, forward));
-  if (reach < size * 0.62) return;
-  drawn.motes.push(
-    flowingMote('lick', tail, back, size * 0.62, reach * 1.1, t * 14 + salt, {
-      color: mixColor(hue, '#190608', 0.35),
-      alpha: 0.85,
-      forward: forward - 1,
-      variant: salt % 6,
-    }),
-    flowingMote('lick', tail, back, size * 0.46, reach, t * 18 + salt + 2, {
-      color: hue,
-      core: '#ffffff',
-      alpha: 1,
-      forward,
-      variant: (salt + 2) % 6,
-    })
+  const flicker = 0.9 + 0.1 * Math.sin(t * 83 + salt * 2.1);
+  const jet = (far: number, wide: number) => ({
+    points: FLAME_WIDE.map((_wide, at) => offsetBy(tail, back, (reach * far * at) / (FLAME_WIDE.length - 1))),
+    widths: FLAME_WIDE.map((share) => size * wide * share * flicker),
+  });
+  drawn.ribbons.push(
+    { ...jet(1.15, 0.6), color: hue, alpha: 0.6, blend: 'light', soft: 1 },
+    { ...jet(1, 0.27), color: hue, core: ramp[4], alpha: 0.95, blend: 'color', torn: 0.5, flowed: -t * 16 - salt },
+    { ...jet(0.66, 0.15), color: ramp[5], core: '#ffffff', alpha: 1, blend: 'color', soft: 0.35 }
   );
+  for (let knot = 0; knot < KNOTS; knot++) {
+    const far = (knot + 0.6) / (KNOTS + 1);
+    const at = offsetBy(tail, back, reach * 0.7 * far);
+    const wide = size * 0.13 * (1 - 0.6 * far) * (0.85 + 0.15 * Math.sin(t * 97 + knot * 1.9 + salt));
+    drawn.motes.push(glow(at, wide * 1.9, '#ffffff', 0.95 * (1 - 0.5 * far), forward + 1));
+  }
+}
+
+/** How far a winged missile leans over into the turn it is making, a share of the way along its course, in radians. */
+function bankOf(at: (share: number) => Point, share: number): number {
+  const heading = (from: number) => wayBetween(at(from), at(Math.min(1, from + 0.03))).way;
+  const now = heading(Math.max(0, share - 0.06));
+  const next = heading(Math.min(0.97, share));
+  return clamp((now.x * next.y - now.y * next.x) * BANKS, -1, 1);
+}
+
+/** The threads of vapour torn off the tips of a winged missile's wings, hanging a moment along the way it has come. */
+function layWingVapour(
+  drawn: Staged,
+  at: (share: number) => Point,
+  share: number,
+  size: number,
+  left: number,
+  floorZ: number
+): void {
+  const steps = 10;
+  for (const hand of [-1, 1]) {
+    const points: Point[] = [];
+    for (let step = 0; step <= steps; step++) {
+      const was = share - step * 0.01;
+      if (was <= 0.02) break;
+      const { way } = wayBetween(at(was - 0.02), at(was));
+      const { side, lift } = acrossOf(way);
+      const bank = bankOf(at, was);
+      const root = offsetBy(at(was), way, -size * 0.7);
+      const out = offsetBy(root, side, hand * size * WING_REACH * Math.cos(bank));
+      const tip = offsetBy(out, lift, -hand * size * WING_REACH * Math.sin(bank));
+      points.push({ ...tip, z: Math.max(floorZ + 2, tip.z) });
+    }
+    if (points.length < 3) continue;
+    drawn.ribbons.push({
+      points,
+      widths: points.map((_point, step) => size * 0.022 * (1 + step * 0.16)),
+      alphas: points.map((_point, step) => 1 - step / points.length),
+      color: '#ffffff',
+      alpha: 0.75 * left,
+      blend: 'color',
+      soft: 0.6,
+    });
+  }
 }
 
 /** Draws one missile at a moment, a cruise missile or one that may be of a swarm. */
@@ -200,11 +266,13 @@ function drawMissile(drawn: Staged, shot: FiredShot, ramp: readonly string[], cr
     });
   }
 
+  const size = cell * (cruise ? 1.95 : swarm ? 1.1 : 1.45) * power;
+  const paces = Math.max(cell, wayBetween(shot.from, shot.to).length) / flies;
   laySmokeTrail(
     drawn,
     {
       at,
-      since,
+      since: since - Math.min(flies * 0.3, (size * SMOKES_BEHIND) / paces),
       flies,
       hangs: cruise ? TRAIL_S.cruise : swarm ? TRAIL_S.swarm : TRAIL_S.single,
       cell,
@@ -235,27 +303,26 @@ function drawMissile(drawn: Staged, shot: FiredShot, ramp: readonly string[], cr
     const behind = at(Math.max(0, share - 0.02));
     const { way, length } = wayBetween(behind, ahead);
     const speed = length / (flies * (Math.min(1, share + 0.02) - Math.max(0, share - 0.02)));
-    const size = cell * (cruise ? 0.95 : swarm ? 1.05 : 1.2) * power;
     const flown = at(share);
-    const sunk = shot.floorZ + cell * 0.05 - (flown.z - Math.max(0, way.z) * size * 1.15);
+    const sunk = shot.floorZ + cell * 0.12 - (flown.z - Math.max(0, way.z) * size);
     const tip = sunk > 0 ? { ...flown, z: flown.z + sunk } : flown;
-    const tail = offsetBy(tip, way, -size * 0.95);
-    const burns = 0.85 + 0.15 * Math.sin(t * 70 + shot.index);
-    const drawnOut = Math.min(2.6, 0.9 + speed / (cell * 9)) * burns;
+    const tail = offsetBy(tip, way, -size * 0.98);
     const back = { x: -way.x, y: -way.y, z: -way.z };
-    layMotorFlame(drawn, tail, back, size, 1.05 * drawnOut, t, shot.index, ramp, forward, shot.floorZ);
-    const body = missileBody(
-      tip,
-      way,
+    const roll = cruise ? bankOf(at, share) : shot.index * 1.3 + since * ROLLS;
+    layMotorFlame(
+      drawn,
+      tail,
+      back,
       size,
+      Math.min(1.5, 0.5 + speed / (cell * 26)),
+      t,
+      shot.index,
       ramp,
-      { x: way.x * speed, y: way.y * speed, z: way.z * speed },
-      speed,
       forward,
-      t * 60
+      shot.floorZ
     );
-    drawn.ribbons.push(...body.ribbons);
-    drawn.motes.push(...body.motes);
+    layMissile(drawn, cruise ? 'cruise' : 'missile', tip, way, size, roll, ramp);
+    if (cruise) layWingVapour(drawn, at, share, size, left, shot.floorZ);
     drawn.lights.push({ ...tail, color: ramp[4], strength: cruise ? 1.2 : 0.7, reachPx: cell * (cruise ? 3.4 : 2.2) });
   }
 

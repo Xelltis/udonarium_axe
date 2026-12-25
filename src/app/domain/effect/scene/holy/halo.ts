@@ -12,8 +12,9 @@ import {
   layLightRing,
   layLightScorch,
 } from '@axe/domain/effect/scene/holy/holy-parts';
-import { floorMark, glow, haze, type Point, starBurst } from '@axe/domain/effect/scene/parts';
+import { floorMark, glow, haze, type Point, starBurst, wayBetween } from '@axe/domain/effect/scene/parts';
 import { SCENE_LINGER_S } from '@axe/domain/effect/scene/scene-kinds';
+import { offsetBy } from '@axe/domain/effect/scene/shot/shot-flight';
 
 /*
  * A halo. A wide ring of light appears level about the target at the height of its middle, two
@@ -28,6 +29,8 @@ const LINGER_S = SCENE_LINGER_S.halo ?? 0.8;
 /** How wide the ring is as it appears and as it bursts, in cells from its middle. */
 const WIDE_CELLS = 1.75;
 const TIGHT_CELLS = 0.46;
+/** How deep in from each of its lesser rings the light is swept, as a share of how wide the ring is. */
+const RING_DEEP = 0.42;
 /** How long its pieces fly for, in seconds. */
 const FLIES_S = 0.5;
 
@@ -109,7 +112,7 @@ export const halo: Choreography = {
       const shown = outCubic(within(t, 0, 0.22));
       const trembles = cell * 0.025 * Math.sin(t * 95) * within(closing, 0.82, 1);
       const radius = cell * (WIDE_CELLS - (WIDE_CELLS - TIGHT_CELLS) * closed) + trembles;
-      const thick = cell * (0.08 + 0.07 * closed);
+      const thick = cell * (0.13 + 0.09 * closed);
       const spun = t * 1.3 + closed * 9;
       drawHoop(drawn, middle, radius, thick, tones, shown);
       for (const [tilt, way] of [
@@ -117,6 +120,18 @@ export const halo: Choreography = {
         [-0.55, -1.4],
       ] as const) {
         const points = tiltedRing(middle, radius * 0.94, (stage.seed % 7) + spun * way, tilt);
+        const outward = points.map((point) => wayBetween(middle, point).way);
+        drawn.ribbons.push({
+          points: points.map((point, index) => offsetBy(point, outward[index], -radius * RING_DEEP * 0.5)),
+          widths: radius * RING_DEEP,
+          lies: outward,
+          color: tones.gold,
+          core: tones.hot,
+          alpha: 0.85 * shown,
+          blend: 'color',
+          torn: 0.5 - 0.15 * closed,
+          flowed: spun * 1.4 * way,
+        });
         drawn.ribbons.push(
           { points, widths: thick * 0.8, color: tones.gold, core: tones.hot, alpha: 0.9 * shown, blend: 'color' },
           { points, widths: thick * 0.5, color: tones.pale, core: '#ffffff', alpha: 0.9 * shown, blend: 'light' }

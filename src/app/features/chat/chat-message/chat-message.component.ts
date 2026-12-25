@@ -16,6 +16,7 @@ import { ChatLineEditService } from '@axe/application/chat/chat-line-edit.servic
 import { ChatMessageService } from '@axe/application/chat/chat-message.service';
 import { ChatPreferencesService } from '@axe/application/chat/chat-preferences.service';
 import { ChatTabNameService } from '@axe/application/chat/chat-tab-name.service';
+import { readableMessageName, readableMessageText, readsLinesIn } from '@axe/application/chat/readable-message';
 import { SystemAvatarKind } from '@axe/application/chat/system-avatar.service';
 import { LanguageService } from '@axe/application/i18n/language.service';
 import { TRANSLATE_FN } from '@axe/application/i18n/translate.token';
@@ -33,7 +34,7 @@ import { ViewportService } from '@axe/application/ui/viewport.service';
 import { Network } from '@axe/core/network/network';
 import { ObjectStore } from '@axe/core/sync/object-store';
 import { isElementNode } from '@axe/core/util/dom-node';
-import { chatBubbleShown } from '@axe/domain/chat/chat-color';
+import { bubbleGroundOf } from '@axe/domain/chat/chat-color';
 import { ChatMessage } from '@axe/domain/chat/chat-message';
 import { chatOfferShown } from '@axe/domain/chat/chat-offer';
 import { ChatTab } from '@axe/domain/chat/chat-tab';
@@ -60,7 +61,7 @@ import { DiceRollStageComponent } from '@axe/ui/components/dice-roll-stage/dice-
 import { EffectPictureComponent } from '@axe/ui/components/effect-picture/effect-picture.component';
 import { StampComponent } from '@axe/ui/components/stamp/stamp.component';
 import { ReloadNoticeDirective } from '@axe/ui/directives/reload-notice.directive';
-import { ChatColorStylePipe } from '@axe/ui/pipes/chat-color-style.pipe';
+import { ChatColorStylePipe, readableOnPage } from '@axe/ui/pipes/chat-color-style.pipe';
 import { LinkifyPipe } from '@axe/ui/pipes/linkify.pipe';
 import { SafePipe } from '@axe/ui/pipes/safe.pipe';
 import { decorateChatStyleText } from '@axe/ui/text-decoration/decorate-chat-text';
@@ -213,9 +214,19 @@ export class ChatMessageComponent {
   readonly simpleDispFlagUserId = input(false);
   readonly chatSimpleDispFlag = input(false);
 
-  /** The bubble the sender asked for on the theme being looked at, if they asked for one. */
+  /** The bubble the sender asked for on the theme being looked at, or an empty string if they asked for none. */
   protected bubbleFor(message: ChatMessage): string {
-    return chatBubbleShown(message, this.theme.resolved() === 'dark');
+    return bubbleGroundOf(message, this.theme.resolved() === 'dark');
+  }
+
+  /**
+   * Whether the line has to be drawn on its bubble even where the row about it is tinted as a whisper's:
+   * the sender asked for the bubble, or the colour they speak in cannot be made out on the page without it.
+   */
+  protected needsBubble(message: ChatMessage): boolean {
+    if (this.bubbleFor(message)) return true;
+    const theme = this.theme.resolved();
+    return !!message.messColor && readableOnPage(message.messColor, theme, this.skins.toneOf(theme)) === null;
   }
 
   /**
@@ -262,7 +273,8 @@ export class ChatMessageComponent {
 
   /** An earlier wording of the line as HTML, with markup escaped and the chat's decorations applied. */
   protected decorateVersion(text: string): string {
-    return decorateChatStyleText(text);
+    this.language.currentLang();
+    return decorateChatStyleText(readsLinesIn(this.t)(text));
   }
 
   readonly isEdited = computed(() => {
@@ -575,9 +587,12 @@ export class ChatMessageComponent {
     this.editDraft.set(this.wordsToEdit());
   }
 
-  /** The words a reader edits: what the line says, or what it says with the stamp under it. */
+  /**
+   * The words a reader edits, as the reader reads them: what the line says, or what it says with the
+   * stamp under it.
+   */
   private wordsToEdit(): string {
-    const body = vnBodyOf(this.chatMessage.vnEmote, this.chatMessage.text ?? '');
+    const body = vnBodyOf(this.chatMessage.vnEmote, readableMessageText(this.chatMessage, this.t));
     return this.chatMessage.sentStamp ? saidWithStamp(body) : body;
   }
 
@@ -622,6 +637,7 @@ export class ChatMessageComponent {
   readonly replyPreview = computed<{ name: string; text: string } | null>(() => {
     const msg = this.chatMessageInput();
     if (!msg.replyTo) return null;
+    this.language.currentLang();
     this.objectChange.versionOf(msg.identifier)();
     this.objectChange.versionOf(msg.replyTo)();
     const target = msg.replyToMessage;
@@ -630,11 +646,9 @@ export class ChatMessageComponent {
     if (!target || !target.isShownInChat) return null;
     const text = this.isTextKeptFromReader(target)
       ? this.t('feature.chat.message.secretDice')
-      : vnBodyOf(target.vnEmote, target.text ?? '')
-          .replace(/\s+/g, ' ')
-          .trim();
+      : vnBodyOf(target.vnEmote, readableMessageText(target, this.t)).replace(/\s+/g, ' ').trim();
     return {
-      name: target.name ?? '',
+      name: readableMessageName(target, this.t),
       text: text.length > 120 ? text.slice(0, 120) + '…' : text,
     };
   });
@@ -642,15 +656,16 @@ export class ChatMessageComponent {
   readonly quotePreview = computed<{ name: string; text: string } | null>(() => {
     const msg = this.chatMessageInput();
     if (!msg.quoteOf) return null;
+    this.language.currentLang();
     this.objectChange.versionOf(msg.identifier)();
     this.objectChange.versionOf(msg.quoteOf)();
     const target = this.objectStore.get<ChatMessage>(msg.quoteOf);
     if (!(target instanceof ChatMessage) || !target.isShownInChat) return null;
     const text = this.isTextKeptFromReader(target)
       ? this.t('feature.chat.message.secretDice')
-      : vnBodyOf(target.vnEmote, target.text ?? '').trim();
+      : vnBodyOf(target.vnEmote, readableMessageText(target, this.t)).trim();
     return {
-      name: target.name ?? '',
+      name: readableMessageName(target, this.t),
       text: text.length > 280 ? text.slice(0, 280) + '…' : text,
     };
   });

@@ -1,7 +1,6 @@
 <!--
-  The look lies on the screen where the table's canvas draws the ground it covers, and what rises
-  from it stands on the screen there. The area is pressed where it lies; a press on it that lands on
-  something the canvas draws in front reaches that through picking.
+  The area is pressed where the table's canvas draws the ground it covers; the canvas draws what it
+  looks like. A press on it that lands on something drawn in front reaches that through picking.
 -->
 <div
   class="group pointer-events-none absolute top-0 left-0 select-none"
@@ -19,13 +18,9 @@
         class="pointer-events-auto absolute inset-0"
         data-part="area"
         [attr.data-table-passthrough]="isLock() ? '' : null"
-        [style.background]="surfaceWash()"
         [appTooltip]="ambience()"
         [appTooltipOff]="isLock()"
       ></div>
-      @if (surfaceLayer(); as layer) {
-        <effect-canvas [ngStyle]="canvasStyle(layer)" [layer]="layer"></effect-canvas>
-      }
       @if (!isLock()) {
         <div
           class="outline-ui-border-panel pointer-events-none absolute inset-0 -outline-offset-2 group-hover:outline-2"
@@ -33,8 +28,5 @@
         ></div>
       }
     </div>
-    @for (placed of vaporSheetsOnScreen(); track placed.sheet.key) {
-      <effect-canvas [ngStyle]="placed.style" [layer]="placed.sheet.layer"></effect-canvas>
-    }
   }
 </div>

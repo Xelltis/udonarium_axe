@@ -196,6 +196,7 @@ export const FURNISHING_IDS = [
   'hangingChains',
   'bloodSigil',
   'throneSigil',
+  'summoningCircle',
 ] as const;
 
 export type FurnishingId = (typeof FURNISHING_IDS)[number];
@@ -298,9 +299,8 @@ export interface DungeonLayout {
   /** The stone of it that is not plain wall, where any is. */
   stones?: DungeonStone[];
   /**
-   * For a round place, as a tower is, the cells outside it, and for a place of halls the rock no room
-   * touches, each as 1: no part of the place at all, so nothing is built or painted on them. Left out,
-   * the place fills the board.
+   * The rock no room touches, each cell as 1: no part of the place at all, so nothing is built or painted
+   * on them. Left out, the place fills the board.
    */
   outside?: Uint8Array;
   /** The floor laid over ground nobody walks on, each cell of it as 1, where there is any to cross. */

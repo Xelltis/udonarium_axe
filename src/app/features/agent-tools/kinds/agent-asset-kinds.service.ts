@@ -13,6 +13,7 @@ import { RolePermissionService } from '@axe/application/permission/role-permissi
 import { ObjectChangeService } from '@axe/application/sync/object-change.service';
 import { CastEntranceService } from '@axe/application/tabletop/cast-place/cast-entrance.service';
 import { CastPlaceService } from '@axe/application/tabletop/cast-place/cast-place.service';
+import { PartJoinService } from '@axe/application/tabletop/part-join.service';
 import { PiecePartsService } from '@axe/application/tabletop/piece-parts.service';
 import { PiecePlaceService } from '@axe/application/tabletop/piece-place.service';
 import { RideService } from '@axe/application/tabletop/ride.service';
@@ -194,6 +195,7 @@ export class AgentAssetKinds {
   private readonly parties = inject(PartyService);
   private readonly ride = inject(RideService);
   private readonly parts = inject(PiecePartsService);
+  private readonly partJoin = inject(PartJoinService);
   private readonly castPlaces = inject(CastPlaceService);
   private readonly castEntrance = inject(CastEntranceService);
   private readonly cardHands = inject(CardHandsService);
@@ -1390,15 +1392,14 @@ export class AgentAssetKinds {
       {
         name: 'attach_to',
         description:
-          'Makes it a part of a body whose base it stands on, on the table; it then goes where the body goes.',
+          'Makes it a part of a body on the table, wherever it stands; it is put on the body and goes where the body goes.',
         access: 'write',
         input: objectInput({ body: { type: 'string', description: 'The id or name of the body.' } }, ['body']),
         run: (piece, args: AgentArgs) => {
           const body = this.seenPiece(String(args['body']));
-          if (!this.parts.attach(piece, body)) {
-            const offered = this.parts.bodiesFor(piece).map((each) => this.views.nameOf(each));
+          if (!this.partJoin.attach(piece, body)) {
             refused(
-              `It cannot be a part of ${this.views.nameOf(body)}: a piece on the table becomes a part of a body whose base it stands on, that is no part itself${offered.length ? ` (it may join ${offered.join(', ')})` : ''}.`
+              `It cannot be a part of ${this.views.nameOf(body)}: both stand on the table, the body is no part itself, and the piece rides nothing, carries nobody, has no parts and is not held on to.`
             );
           }
           return { part_of: body.identifier };
@@ -1410,7 +1411,7 @@ export class AgentAssetKinds {
         access: 'write',
         input: objectInput(),
         run: (piece) => {
-          if (!this.parts.detach(piece)) throw new AgentToolError('invalid_input', 'It is a part of no body.');
+          if (!this.partJoin.detach(piece)) throw new AgentToolError('invalid_input', 'It is a part of no body.');
           return { part_of: '' };
         },
       },

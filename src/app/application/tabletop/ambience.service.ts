@@ -1,6 +1,5 @@
-import { computed, effect, inject, Injectable, signal } from '@angular/core';
+import { computed, inject, Injectable, signal } from '@angular/core';
 import { EffectPlaybackService } from '@axe/application/effect/effect-playback.service';
-import { ObjectChangeService } from '@axe/application/sync/object-change.service';
 import { TabletopService } from '@axe/application/tabletop/tabletop.service';
 import { MotionService } from '@axe/application/ui/motion.service';
 import { RenderLiteService } from '@axe/application/ui/render-lite.service';
@@ -12,24 +11,24 @@ import {
   type AmbienceKind,
   isAmbienceKind,
 } from '@axe/domain/effect/ambience/ambience-kind';
-import { TableAmbience } from '@axe/domain/tabletop/table-ambience';
+import { weatherGroundOf, weatherWindOf } from '@axe/domain/tabletop/world/weather/weather-laid';
 
 /** The weather over the whole map. */
 export interface WeatherAmbience {
   kind: AmbienceKind;
   color: string;
   density: number;
-  /**
-   * The water flowing past the eye, in cells a second across the view to the right and toward
-   * the eye, where the weather is the water the eye stands in; left out for still water.
-   */
-  current?: { readonly across: number; readonly toward: number } | null;
+  /** The colour chosen for it in place of its own, or null where none was. */
+  chosenColor: string | null;
+  /** How much it changes the ground, from 0 to 1. */
+  ground: number;
+  /** Which way its wind blows, in degrees clockwise from the top of the table. */
+  wind: number;
 }
 
-const PERSISTENT_SOURCE = 'ambience';
 /**
  * The step the ambience moves by while the table is drawn the lighter way: about every other
- * frame of a 60Hz screen, which halves the drawing of weather and ground effects.
+ * frame of a 60Hz screen, which halves the drawing.
  */
 const LIGHT_RENDERING_FRAME_STEP_MS = 32;
 
@@ -46,24 +45,15 @@ export function storedAmbienceFrameStepMs(): number {
 }
 
 /**
- * Ambient effects on the board: weather over the whole map, and ground effects within a marked area.
- *
- * Both belong to the table, so switching maps switches them too.
+ * The weather over the whole map, and the clock and the leave to move that what the page draws of the
+ * water round an eye goes by. The weather belongs to the table, so switching maps switches it too.
  */
 @Injectable({ providedIn: 'root' })
 export class AmbienceService {
-  private readonly objectChange = inject(ObjectChangeService);
   private readonly tabletopService = inject(TabletopService);
   private readonly playbackService = inject(EffectPlaybackService);
   private readonly motion = inject(MotionService);
   private readonly renderLite = inject(RenderLiteService);
-
-  readonly areas = computed<TableAmbience[]>(() => {
-    this.objectChange.collectionOf(TableAmbience.aliasName)();
-    const areas = this.tabletopService.ambiences;
-    for (const area of areas) this.objectChange.versionOf(area.identifier)();
-    return areas;
-  });
 
   readonly weather = computed<WeatherAmbience | null>(() => {
     const table = this.tabletopService.currentTableFields();
@@ -72,12 +62,14 @@ export class AmbienceService {
       kind: table.weatherKind,
       color: ambienceColorOf(table.weatherKind, table.weatherColor),
       density: ambienceDensityOf(table.weatherDensity),
+      chosenColor: `${table.weatherColor ?? ''}`.trim() || null,
+      ground: weatherGroundOf(table.weatherGround),
+      wind: weatherWindOf(table.weatherWind),
     };
   });
 
   /**
-   * Whether the particles may move.
-   * Motion turned off stops them, but the swamp and lava washes stay.
+   * Whether anything may move.
    */
   readonly motionEnabled = this.motion.enabled;
 
@@ -88,13 +80,4 @@ export class AmbienceService {
     const now = this.playbackService.now();
     return step > 0 ? Math.floor(now / step) * step : now;
   });
-
-  constructor() {
-    // The draw loop runs for as long as an ambience exists; unlike a cast, it never ends.
-    // Water moves by the page's own animation and needs no frame of it.
-    effect(() => {
-      const active = this.areas().some((area) => area.kind !== 'water') || this.weather() != null;
-      this.playbackService.setPersistent(PERSISTENT_SOURCE, active && this.motionEnabled());
-    });
-  }
 }

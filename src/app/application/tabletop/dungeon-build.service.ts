@@ -454,6 +454,7 @@ export class DungeonBuildService {
         patch.rect.h
       );
       ambience.ambienceDensity = patch.density;
+      if (patch.color) ambience.ambienceColor = patch.color;
       if (patch.water) {
         ambience.surfaceHeight = patch.water.surface;
         ambience.ambienceColor = patch.water.color;

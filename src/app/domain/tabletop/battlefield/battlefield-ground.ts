@@ -74,10 +74,13 @@ export const BATTLEFIELD_TOWN_STYLE_IDS = ['tiled', 'modern', 'sf'] as const;
 
 export type BattlefieldTownStyleId = (typeof BATTLEFIELD_TOWN_STYLE_IDS)[number];
 
-/** The picture each kind of ground is painted with. What stands on a cell is painted as the ground round it. */
+/**
+ * The picture each kind of ground of green country is painted with. What stands on a cell is painted as the
+ * ground round it, and what is worn into the plain, a road or the floor of a wood, as the plain under it.
+ */
 const TEXTURES: Readonly<Record<BattlefieldGroundId, TextureId>> = {
   plain: 'steppe',
-  road: 'slum_ground',
+  road: 'steppe',
   street: 'stone_paving_small',
   plaza: 'stone_tile',
   court: 'flagstone_worn',
@@ -85,10 +88,10 @@ const TEXTURES: Readonly<Record<BattlefieldGroundId, TextureId>> = {
   bridge: 'wood_plank',
   pier: 'wood_plank',
   sand: 'sand',
-  forest: 'forest',
-  hill: 'rock_moss',
-  mountain: 'rock',
-  peak: 'rubble_floor',
+  forest: 'steppe',
+  hill: 'steppe',
+  mountain: 'gravel',
+  peak: 'gravel',
   shallows: 'shallows',
   river: 'gravel',
   lake: 'sea',
@@ -107,7 +110,11 @@ const TOWN_TEXTURES: Readonly<
   sf: { road: 'sf_road', street: 'sf_road', house: 'sf_walkway', plaza: 'sf_walkway', fixture: 'sf_walkway' },
 };
 
-/** The picture a kind of ground is painted with where the towns are of a style. */
-export function battlefieldTexture(ground: BattlefieldGroundId, style: BattlefieldTownStyleId): TextureId {
-  return TOWN_TEXTURES[style][ground] ?? TEXTURES[ground];
+/** The picture a kind of ground is painted with where the towns are of a style, on land with pictures of its own. */
+export function battlefieldTexture(
+  ground: BattlefieldGroundId,
+  style: BattlefieldTownStyleId,
+  land: Readonly<Partial<Record<BattlefieldGroundId, TextureId>>> = {}
+): TextureId {
+  return TOWN_TEXTURES[style][ground] ?? land[ground] ?? TEXTURES[ground];
 }

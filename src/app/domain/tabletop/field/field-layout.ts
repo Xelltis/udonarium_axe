@@ -1,17 +1,24 @@
 import { clamp } from '@axe/core/util/clamp';
 import { seededRandom } from '@axe/core/util/seeded-random';
+import { builtPaint } from '@axe/domain/tabletop/field/built-ground';
 import { FIELD_PROP_SHAPES, FieldAtmosphere, FieldPropId } from '@axe/domain/tabletop/field/field-atmosphere';
+import { dressField, dressingsInSeason, fieldPaint, layTrail } from '@axe/domain/tabletop/field/field-ground';
+import type { FieldSeason } from '@axe/domain/tabletop/field/field-models';
 import { makeValueNoise, ValueNoise, warpedFbm } from '@axe/domain/tabletop/field/field-noise';
-import { layoutPointOf } from '@axe/domain/tabletop/field/field-sample-points';
+import { cellsOver, layoutPointOf } from '@axe/domain/tabletop/field/field-sample-points';
+import { houseWallsOf } from '@axe/domain/tabletop/field/house-floors';
 import { layMillStream } from '@axe/domain/tabletop/field/mill-stream';
 import { furnishSettlement } from '@axe/domain/tabletop/field/settlement-furnishing';
 import { laySettlement, type SettlementLayout } from '@axe/domain/tabletop/field/settlement-layout';
 import { digStreamBed, terraceSettlement } from '@axe/domain/tabletop/field/settlement-terrace';
 import { FieldBuilding, layTown } from '@axe/domain/tabletop/field/town-layout';
+import type { TownStreets } from '@axe/domain/tabletop/field/town-roads';
 import { GridType } from '@axe/domain/tabletop/grid-type';
-import { GroundRaster, groundRasterOver } from '@axe/domain/tabletop/ground/ground-raster';
+import { GROUND_PAINT_LAYERS, GROUND_SAMPLES_PER_CELL } from '@axe/domain/tabletop/ground/ground-chunk-data';
+import { GroundRaster, groundRasterOver, paintedRaster } from '@axe/domain/tabletop/ground/ground-raster';
 import { HazardKind } from '@axe/domain/tabletop/hazard-presets';
 import { isHexGrid } from '@axe/domain/tabletop/hex-geometry';
+import type { MapAmbience } from '@axe/domain/tabletop/map-blocks';
 
 export interface FieldLayout {
   width: number;
@@ -24,9 +31,13 @@ export interface FieldLayout {
   objects: FieldObject[];
   /** Patches of ground with something in the air over them: a poisoned pool, a vent, a mire. */
   pools: FieldPool[];
+  /** The effects laid over patches of the land, which are to be looked at and no more: tall grass, flowers. */
+  dressings: readonly MapAmbience[];
   /** What stands on the lots of a town. Open country has none. */
   buildings: FieldBuilding[];
-  /** How high the ground stands over the board, where it was raised at all. */
+  /** The streets of a town that run straight across the board. Left out elsewhere. */
+  streets?: TownStreets;
+  /** How high the ground stands over the board and what it is painted with, where it is either. */
   relief?: GroundRaster | null;
   /** The village or fort laid out on it, where it is one. */
   settlement?: SettlementLayout | null;
@@ -39,7 +50,7 @@ export interface FieldLayout {
 
 /**
  * What a cell is taken up by: something standing on it, a patch poured over it, a building, a
- * clearing kept round a mill for nothing to grow in, or nothing.
+ * clearing kept round a mill or along a trail for nothing to grow in, or nothing.
  */
 export type FieldGroundMark = FieldPropId | 'pool' | 'building' | 'clearing' | '';
 
@@ -104,6 +115,9 @@ export const RAMPS: readonly ((x: number, y: number, w: number, h: number) => nu
 /** How many cells round a mill are kept clear of whatever grows, so that it and what turns on it are seen. */
 const MILL_CLEARING = 2;
 
+/** How far past the edge of a trail nothing grows, in cells. */
+const TRAIL_VERGE = 0.6;
+
 /** How many neighbours may already be taken before a cell is left clear, so ground stays open. */
 const CROWD_LIMIT = 2;
 
@@ -134,6 +148,12 @@ const STANDING_PROPS: readonly FieldPropId[] = [
 /** Below this share of the growth field nothing grows, and above it the stand thickens. */
 const GROWTH_FLOOR = 0.3;
 const GROWTH_GAIN = 2.4;
+
+/** How thick things grow at a place in a mood, from nothing, by how high the growth field stands there. */
+function clumpOf(thickness: number, atmosphere: FieldAtmosphere): number {
+  const floor = atmosphere.openness ?? GROWTH_FLOOR;
+  return thickness <= floor ? 0 : ((thickness - floor) / (1 - floor)) * GROWTH_GAIN;
+}
 
 function bandFor(height: number, cuts: number[]): number {
   for (let i = 0; i < cuts.length; i++) {
@@ -182,7 +202,7 @@ function plant(
       if (atmosphere.bands[ground[index]].bare) continue;
 
       const thickness = (growthField[index] - thinnest) / growthSpan;
-      const clump = thickness <= GROWTH_FLOOR ? 0 : ((thickness - GROWTH_FLOOR) / (1 - GROWTH_FLOOR)) * GROWTH_GAIN;
+      const clump = clumpOf(thickness, atmosphere);
       if (rng() >= plan.chance * scale * clump) continue;
       if (standing.some((other) => Math.abs(other.x - x) < spacing && Math.abs(other.y - y) < spacing)) continue;
 
@@ -331,6 +351,9 @@ function crowded(props: FieldGroundMark[], width: number, height: number, x: num
  * same height the bands are cut from, with open water left level; nothing is raised where it is 0.
  * Raised so, the ground makes its own hills, and none is built of steps of blocks on it.
  *
+ * What the land wears is painted over it along the same height, so that one band runs into the next, with a
+ * trail across it where its mood has one. A place people have built wears what each part of it does.
+ *
  * A village has a stream run through it and its mills put up after the rest of it is laid, and the
  * stream's bed is dug into the ground it stands on, raised or not.
  */
@@ -341,7 +364,8 @@ export function generateField(
   seed: number,
   density: number,
   reliefCells = 0,
-  gridType: GridType = GridType.SQUARE
+  gridType: GridType = GridType.SQUARE,
+  season: FieldSeason = ''
 ): FieldLayout {
   const relief = Math.max(1, atmosphere.relief);
   const ground = new Uint8Array(width * height);
@@ -357,6 +381,7 @@ export function generateField(
   const ramp = RAMPS[Math.floor(rng() * RAMPS.length) % RAMPS.length];
 
   const buildings: FieldBuilding[] = [];
+  let streets: TownStreets | null = null;
   let raster: GroundRaster | null = null;
   let settlement: SettlementLayout | null = null;
   let settlementLevel = 0;
@@ -393,6 +418,7 @@ export function generateField(
     const town = layTown(atmosphere.town, width, height, seed, density);
     ground.set(town.ground);
     buildings.push(...town.buildings);
+    streets = town.streets;
     for (const building of buildings) {
       for (let dy = 0; dy < building.h; dy++) {
         for (let dx = 0; dx < building.w; dx++) props[(building.y + dy) * width + building.x + dx] = 'building';
@@ -401,6 +427,40 @@ export function generateField(
   } else {
     const raised = raiseGround(atmosphere, ground, width, height, heightAt);
     if (reliefCells > 0) raster = reliefOf(atmosphere, { width, height }, gridType, reliefCells, raised, heightAt);
+    const { wear } = atmosphere;
+    if (wear) {
+      const isDry = (x: number, y: number) => !atmosphere.bands[ground[y * width + x]].bare;
+      const trail = wear.trail ? layTrail({ width, height }, wear.trail.wide, seed, isDry) : null;
+      if (trail && wear.trail) {
+        const kept = wear.trail.wide / 2 + TRAIL_VERGE;
+        for (let index = 0; index < props.length; index++) {
+          if (trail(index % width, Math.floor(index / width)) < kept) props[index] = 'clearing';
+        }
+      }
+      const heights = { heightAt, cuts: raised.cuts, span: spanOf(raised.raised) };
+      raster = paintedRaster(
+        raster ?? groundRasterOver({ width, height }, gridType),
+        fieldPaint(wear, heights, trail, gridType, seed, season)
+      );
+    }
+  }
+
+  if (atmosphere.built) {
+    const walled = settlement ? houseWallsOf(settlement, width) : null;
+    raster = paintedRaster(
+      raster ?? groundRasterOver({ width, height }, gridType),
+      builtPaint(
+        atmosphere.built,
+        ground,
+        (index) => atmosphere.town !== undefined && props[index] === 'building',
+        (index) => walled?.[index] === 1,
+        (settlement?.stream?.cells ?? []).filter(({ bridge }) => !bridge),
+        { width, height },
+        gridType,
+        seed,
+        season
+      )
+    );
   }
 
   // Levelled over the board, the same way the height is, so that the bare places are as bare
@@ -430,7 +490,7 @@ export function generateField(
       // rather than dusting them, which is what makes a stand of trees read as a stand.
       const thickness = (growthField[y * width + x] - thinnest) / growthSpan;
       // Below the line nothing grows at all, which is what leaves clearings between the stands.
-      const clump = thickness <= GROWTH_FLOOR ? 0 : ((thickness - GROWTH_FLOOR) / (1 - GROWTH_FLOOR)) * GROWTH_GAIN;
+      const clump = clumpOf(thickness, atmosphere);
       for (const plan of atmosphere.props) {
         if (STANDING_PROPS.includes(plan.prop)) continue;
         if (!plan.bands.includes(band)) continue;
@@ -447,10 +507,19 @@ export function generateField(
   }
 
   for (const prop of STANDING_PROPS) {
-    if (raster && FIELD_PROP_SHAPES[prop].claimsGround) continue;
+    if (raster && reliefCells > 0 && FIELD_PROP_SHAPES[prop].claimsGround) continue;
     plant(prop, atmosphere, ground, props, objects, width, height, growthField, thinnest, growthSpan, rng, scale);
   }
   pourPools(atmosphere, ground, props, pools, width, height, rng);
+  const dressings = dressField(
+    dressingsInSeason(atmosphere.dressings ?? [], season),
+    { width, height },
+    (index) => ground[index],
+    (index) => !['pool', 'building', 'clearing'].includes(props[index]),
+    scale,
+    gridType,
+    seed
+  );
 
   return {
     width,
@@ -459,11 +528,35 @@ export function generateField(
     props,
     objects,
     pools,
+    dressings,
     buildings,
+    ...(streets ? { streets } : {}),
     relief: raster,
     settlement,
     ...(settlement ? { settlementLevel } : {}),
   };
+}
+
+/** A layout with nothing painted over the ground of the bands given, for the pictures they are laid with to be seen. */
+export function withoutPaintOn(layout: FieldLayout, bands: readonly number[], gridType: GridType): FieldLayout {
+  const { relief, ground, width, height } = layout;
+  if (!relief?.paint) return layout;
+  const layers = GROUND_PAINT_LAYERS.length;
+  const paint = relief.paint.slice();
+  for (let sample = 0; sample < relief.columns * relief.rows; sample++) {
+    const x = (sample % relief.columns) / GROUND_SAMPLES_PER_CELL;
+    const y = Math.floor(sample / relief.columns) / GROUND_SAMPLES_PER_CELL;
+    const isBare = cellsOver(gridType, x, y).some(
+      (cell) =>
+        cell.x >= 0 &&
+        cell.y >= 0 &&
+        cell.x < width &&
+        cell.y < height &&
+        bands.includes(ground[cell.y * width + cell.x])
+    );
+    if (isBare) paint.fill(0, sample * layers, (sample + 1) * layers);
+  }
+  return { ...layout, relief: { ...relief, paint } };
 }
 
 /**
@@ -497,6 +590,13 @@ export function raiseGround(
     }
   }
   return { raised, cuts };
+}
+
+function spanOf(values: Float64Array): number {
+  return (
+    values.reduce((most, value) => Math.max(most, value), -Infinity) -
+    values.reduce((least, value) => Math.min(least, value), Infinity)
+  );
 }
 
 /** How high open country stands at a point, in cells across and down, before it is cut into bands. */

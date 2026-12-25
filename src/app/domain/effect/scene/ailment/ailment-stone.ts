@@ -1,5 +1,6 @@
 import { afflictedOf, countOf, onBody, popIn, scatter, shaded } from '@axe/domain/effect/scene/ailment/ailment-parts';
 import { nothingStaged, outCubic, type Stage, type Staged, within } from '@axe/domain/effect/scene/choreography';
+import { crag } from '@axe/domain/effect/scene/earth/earth-parts';
 import { mixColor } from '@axe/domain/effect/scene/effect-ramp';
 import { floorMark, glow, haze, lightningPaths, smokePuff } from '@axe/domain/effect/scene/parts';
 
@@ -18,6 +19,8 @@ const STANDS_ON_S = 0.12;
 const FALLS_FOR_S = 0.46;
 /** How hard a flake of stone falls, in cells a second squared. */
 const FLAKE_FALL = 9;
+/** How many crags of stone stand up round the body as it is closed in. */
+const CRAGS = 11;
 
 /** A turning to stone: see the header. */
 export function drawPetrify(stage: Stage): Staged {
@@ -54,6 +57,25 @@ export function drawPetrify(stage: Stage): Staged {
     haze(onBody(a, 0, 0.45 * climbed, 0), Math.max(cell, a.tall) * 1.3, stones[2], 0.3 * climbed * stays, a.over)
   );
 
+  for (let index = 0; index < CRAGS; index++) {
+    const turn = (index / CRAGS) * Math.PI * 2 + 0.5 * scatter(index, salt + 30);
+    const grown = outCubic(
+      within(climbed, 0.1 + 0.45 * scatter(index, salt + 31), 0.7 + 0.3 * scatter(index, salt + 31))
+    );
+    if (grown <= 0.02) continue;
+    const sinks = within(t, fallsAt, fallsAt + FALLS_FOR_S);
+    const tall = a.tall * (0.62 + 0.55 * scatter(index, salt + 32)) * grown * (1 - 0.6 * sinks);
+    const root = onBody(a, turn, 0, 0.42);
+    const lean = { x: -Math.cos(turn) * 0.2, y: -Math.sin(turn) * 0.2, z: 1 };
+    const size = Math.hypot(lean.x, lean.y, lean.z);
+    const way = { x: lean.x / size, y: lean.y / size, z: lean.z / size };
+    drawn.motes.push({
+      ...crag(root, way, tall, cell * (0.42 + 0.16 * scatter(index, salt + 33)), stones[index % 3], stays, {
+        variant: salt + index * 1.7,
+      }),
+      exactDepth: true,
+    });
+  }
   const plates = countOf(a, 40);
   for (let index = 0; index < plates; index++) {
     const share = (index + 0.5 + 0.8 * (scatter(index, salt) - 0.5)) / plates;
@@ -70,7 +92,7 @@ export function drawPetrify(stage: Stage): Staged {
       x: at.x + (letsGo > 0 ? Math.cos(turn) * cell * 0.5 * letsGo : 0),
       y: at.y + (letsGo > 0 ? Math.sin(turn) * cell * 0.5 * letsGo : 0),
       z: Math.max(a.floor.z + cell * 0.04, at.z - dropped),
-      size: cell * (0.19 + 0.09 * scatter(index, salt + 4)) * popIn(age, 0.12),
+      size: cell * (0.24 + 0.13 * scatter(index, salt + 4)) * popIn(age, 0.12),
       color: fresh > 0 ? mixColor(tone, '#ffffff', 0.6 * fresh) : tone,
       alpha: 0.97 * stays,
       blend: 'color',

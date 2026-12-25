@@ -21,14 +21,6 @@
   }
 }
 
-.fly-in {
-  animation: flyIn 100ms ease-out;
-}
-
-.bg-fade-in {
-  animation: bgFadeIn 200ms ease-out forwards;
-}
-
 /* object show/hide animations */
 @keyframes fadeIn {
   from {
@@ -53,7 +45,6 @@
 
 :root.motion-reduced
   :is(
-    .animate-bounce-in,
     .animate-roll-came,
     .animate-stamp-pop,
     .animate-stamp-shiver,
@@ -123,16 +114,11 @@
     .animate-bg-fade-in,
     .animate-chat-slide-in,
     .animate-chat-fade-in,
-    .animate-coin-flip,
-    .animate-coin-flip-turn,
     .animate-cursor-ping,
     .animate-defeat-bisect,
     .animate-defeat-dissolve,
     .animate-defeat-flinch,
     .animate-dice-pop,
-    .animate-dice-tumble-a,
-    .animate-dice-tumble-b,
-    .animate-dice-tumble-c,
     .animate-disc-spin,
     .animate-effect-shake-hard,
     .animate-effect-shake-soft,
@@ -148,14 +134,7 @@
     .animate-target-bob,
     .animate-target-ring,
     .animate-title-scroll,
-    .bg-fade-in,
     .bouncing,
-    .chat-fade-in,
-    .chat-slide-in,
-    .dice-rolling,
-    .fade-in,
-    .fly-in,
-    .rotate-state,
     .vibration-amine
   ) {
   animation-duration: 1ms !important;
@@ -172,23 +151,6 @@
     opacity: 1;
     transform: translateY(0);
   }
-}
-
-@keyframes rotateOut {
-  from {
-    transform: rotateY(0deg);
-  }
-  to {
-    transform: rotateY(-90deg);
-  }
-}
-
-.fade-in {
-  animation: fadeIn 100ms ease-out;
-}
-
-.rotate-state {
-  animation: rotateOut 132ms ease-in-out;
 }
 
 /* terrain blink */
@@ -313,24 +275,6 @@
   }
 }
 
-@keyframes diceRoll {
-  0% {
-    transform: scale3d(0.8, 0.8, 0.8) rotateZ(0deg);
-  }
-  50% {
-    transform: scale3d(1.2, 1.2, 1.2) rotateZ(360deg);
-  }
-  75% {
-    transform: scale3d(0.75, 0.75, 0.75) rotateZ(520deg);
-  }
-  87.5% {
-    transform: scale3d(1.125, 1.125, 1.125) rotateZ(630deg);
-  }
-  100% {
-    transform: scale3d(1, 1, 1) rotateZ(720deg);
-  }
-}
-
 /* The face it came to rest on, called out over the die and gone again. */
 @keyframes dicePop {
   0% {
@@ -363,9 +307,6 @@
     opacity: 1;
     transform: none;
   }
-}
-.dice-rolling {
-  animation: diceRoll 800ms ease;
 }
 
 /* chat message animations */
@@ -484,14 +425,6 @@
   to {
     opacity: 1;
   }
-}
-
-.chat-slide-in {
-  animation: chatSlideIn 200ms ease-out;
-}
-
-.chat-fade-in {
-  animation: chatFadeIn 200ms ease-out;
 }
 
 /* game-character focus/arrow animations */

@@ -190,11 +190,10 @@ export interface TableTestHookSources {
 }
 
 /**
- * Puts the table's test hooks on the window, in a browser that says automation drives it and in
- * no other. Answers the function that takes them off again.
+ * Puts the table's test hooks on the window, and answers the function that takes them off again. The
+ * table fetches this file only where automation drives the browser.
  */
 export function installTableTestHooks(win: Window, sources: TableTestHookSources): () => void {
-  if (!win.navigator.webdriver) return () => undefined;
   const {
     pick,
     camera,

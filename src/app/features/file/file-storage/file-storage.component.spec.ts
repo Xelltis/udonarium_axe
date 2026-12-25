@@ -66,24 +66,24 @@ describe('FileStorageComponent', () => {
   describe('keeping track of which files are picked', () => {
     it('picks one that was not picked', () => {
       component.imgBlockClick('img-123');
-      expect(component['checkedFiles']().has('img-123')).toBe(true);
+      expect(component['ticks'].has('img-123')).toBe(true);
     });
 
     it('unpicks one that was', () => {
       component.imgBlockClick('img-123');
       component.imgBlockClick('img-123');
-      expect(component['checkedFiles']().has('img-123')).toBe(false);
+      expect(component['ticks'].has('img-123')).toBe(false);
     });
 
     it('keeps several apart', () => {
       component.imgBlockClick('img-a');
       component.imgBlockClick('img-b');
-      expect(component['checkedFiles']().has('img-a')).toBe(true);
-      expect(component['checkedFiles']().has('img-b')).toBe(true);
+      expect(component['ticks'].has('img-a')).toBe(true);
+      expect(component['ticks'].has('img-b')).toBe(true);
 
       component.imgBlockClick('img-a');
-      expect(component['checkedFiles']().has('img-a')).toBe(false);
-      expect(component['checkedFiles']().has('img-b')).toBe(true);
+      expect(component['ticks'].has('img-a')).toBe(false);
+      expect(component['ticks'].has('img-b')).toBe(true);
     });
   });
 
@@ -114,17 +114,96 @@ describe('FileStorageComponent', () => {
     });
 
     it('returns early for the tag that means everything', () => {
-      component['checkedFiles'].set(new Set(['img-1']));
+      component.imgBlockClick('img-1');
       component.newTagName.set('全て');
       component.changeTag();
       // finishes without error, changing no tag
     });
 
     it('returns early for the reserved tag', () => {
-      component['checkedFiles'].set(new Set(['img-1']));
+      component.imgBlockClick('img-1');
       component.newTagName.set('システム予約');
       component.changeTag();
       // finishes without error
+    });
+  });
+
+  describe('several pictures at once', () => {
+    const names = ['goblin', 'orc', 'town', 'road'];
+    const part = (id: string) =>
+      (fixture.nativeElement as HTMLElement).querySelector<HTMLButtonElement>(`[data-testid="${id}"]`)!;
+
+    beforeEach(async () => {
+      PeerCursor.createMyCursor().role = PeerRole.GameMaster;
+      for (const name of names) TestBed.inject(ImageStorage).add(name);
+      for (const name of ['goblin', 'orc']) ImageTag.create(name).tag = '敵';
+      for (const name of ['town', 'road']) ImageTag.create(name).tag = '街';
+      component.selectTag.set('敵');
+      await fixture.whenStable();
+    });
+
+    afterEach(() => {
+      for (const name of names) {
+        TestBed.inject(ImageStorage).delete(name);
+        ImageTag.get(name)?.destroy();
+      }
+      PeerCursor.myCursor = null!;
+    });
+
+    it('ticks all of the tag shown from its button and no picture of another tag', async () => {
+      part('tick-bar-all').click();
+      await fixture.whenStable();
+
+      expect(names.filter((name) => component['ticks'].has(name))).toEqual(['goblin', 'orc']);
+    });
+
+    it('offers to file, keep back and remove only while a picture shown is ticked', async () => {
+      const offered = () => ['file-storage-change-tag', 'file-storage-remove'].map((id) => !part(id).disabled);
+      expect(offered()).toEqual([false, false]);
+
+      part('tick-bar-all').click();
+      await fixture.whenStable();
+      expect(offered()).toEqual([true, true]);
+
+      component.selectTag.set('街');
+      await fixture.whenStable();
+      expect(offered()).toEqual([false, false]);
+    });
+
+    it('files all ticked under the tag typed, says how many, and unticks what left the list', async () => {
+      const show = vi.spyOn(TestBed.inject(SnackbarService), 'show');
+      component.imgBlockClick('goblin');
+      component.imgBlockClick('orc');
+      component.newTagName.set('街');
+
+      component.changeTag();
+
+      expect(names.map((name) => ImageTag.get(name)?.tag)).toEqual(['街', '街', '街', '街']);
+      expect(names.some((name) => component['ticks'].has(name))).toBe(false);
+      expect(show).toHaveBeenCalledExactlyOnceWith(
+        TestBed.inject(TRANSLATE_FN)('feature.file.fileStorage.tagChanged', { count: 2, tag: '街' })
+      );
+    });
+
+    it('keeps a picture ticked that stays in the list once filed, as with every picture shown', () => {
+      component.selectTag.set(component.tagList()[1]);
+      component.imgBlockClick('goblin');
+      component.newTagName.set('街');
+
+      component.changeTag();
+
+      expect(component['ticks'].has('goblin')).toBe(true);
+    });
+
+    it('ticks everything from the last picture pressed with Shift held', () => {
+      component.selectTag.set(component.tagList()[1]);
+      const listed = component.images().map((image) => image.identifier);
+      const [from, to] = [listed.indexOf('goblin'), listed.indexOf('road')];
+      component.imgBlockClick('goblin');
+      component.imgBlockClick('road', new MouseEvent('click', { shiftKey: true }));
+
+      expect(component['ticks'].acted()).toEqual(listed.slice(Math.min(from, to), Math.max(from, to) + 1));
+      expect(component['ticks'].acted().length).toBeGreaterThan(2);
     });
   });
 
@@ -170,14 +249,14 @@ describe('FileStorageComponent', () => {
       component.imgBlockClick(pictureId);
 
       await component.removeChecked();
-      expect(component['checkedFiles']().has(pictureId)).toBe(true);
+      expect(component['ticks'].has(pictureId)).toBe(true);
       await component.removeChecked();
 
       expect(removeAfterAsking.mock.calls).toEqual([
         ['image', [pictureId]],
         ['image', [pictureId]],
       ]);
-      expect(component['checkedFiles']().size).toBe(0);
+      expect(component['ticks'].has(pictureId)).toBe(false);
     });
 
     it('is offered to a player while a picture they added is listed', async () => {
@@ -254,7 +333,7 @@ describe('FileStorageComponent', () => {
         ReportDialogComponent,
         expect.objectContaining({ target: 'asset', assetId: pictureId })
       );
-      expect(component['checkedFiles']().size).toBe(0);
+      expect(component['ticks'].has(pictureId)).toBe(false);
     });
 
     it('offers none among peers, where there is no operator to tell', async () => {
@@ -483,7 +562,7 @@ describe('FileStorageComponent', () => {
 
         component.imgBlockClick('map-one-edited');
         component.imgBlockClick('map-one-edited');
-        component['checkedFiles'].update((checked) => new Set([...checked, 'map-one']));
+        component['ticks'].toggle('map-one');
         expect(component.checkedImage()?.identifier).toBe('map-one-edited');
       } finally {
         storage.delete('map-one');

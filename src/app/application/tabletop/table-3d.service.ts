@@ -15,7 +15,7 @@ import { EffectLightService } from '@axe/application/effect/effect-light.service
 import { GameClockService } from '@axe/application/game-clock/game-clock.service';
 import { ImageService } from '@axe/application/storage/image.service';
 import { ObjectChangeService } from '@axe/application/sync/object-change.service';
-import { AmbienceService } from '@axe/application/tabletop/ambience.service';
+import { AmbienceService, type WeatherAmbience } from '@axe/application/tabletop/ambience.service';
 import { BundledModelsService } from '@axe/application/tabletop/bundled-models.service';
 import { FaintConcealedService } from '@axe/application/tabletop/faint-concealed.service';
 import { FloorCanvasesService } from '@axe/application/tabletop/floor-canvases.service';
@@ -30,6 +30,7 @@ import { SolidRangeService } from '@axe/application/tabletop/solid-range.service
 import { SpellWallsService } from '@axe/application/tabletop/spell-walls.service';
 import { StandingGroundService } from '@axe/application/tabletop/standing-ground.service';
 import { Table3dQualityService } from '@axe/application/tabletop/table-3d-quality.service';
+import { TableAmbienceService } from '@axe/application/tabletop/table-ambience.service';
 import { TableCameraService } from '@axe/application/tabletop/table-camera.service';
 import { TableCoverService } from '@axe/application/tabletop/table-cover.service';
 import { TableEyeService } from '@axe/application/tabletop/table-eye.service';
@@ -43,8 +44,9 @@ import { MotionService } from '@axe/application/ui/motion.service';
 import { readLocal, writeLocal } from '@axe/core/storage/local-preference';
 import { STORAGE_KEYS } from '@axe/core/storage/storage-keys';
 import { TableGraphics, tableGraphicsOf } from '@axe/core/util/graphics-acceleration';
-import { sameEntries, sameFields } from '@axe/core/util/same-fields';
+import { sameEntries } from '@axe/core/util/same-fields';
 import type { DiceMaterial } from '@axe/domain/dice/dice-3d/dice-look';
+import { ambiencePalette } from '@axe/domain/effect/ambience/ambience-kind';
 import { effectGroundOf } from '@axe/domain/effect/scene/effect-ground';
 import { EMPTY_EFFECT_FRAME } from '@axe/domain/effect/scene/effect-scene';
 import { dayFractionOf } from '@axe/domain/game-clock/game-clock';
@@ -85,9 +87,10 @@ import {
   type TableWorldWall,
 } from '@axe/domain/tabletop/world/table-world';
 import { type WallJoinCell, wallJoinsOf } from '@axe/domain/tabletop/world/wall-joins';
-import { weatherFallOf } from '@axe/domain/tabletop/world/weather-fall';
+import type { WeatherTint } from '@axe/domain/tabletop/world/weather/weather-air';
 import { readyAhead } from '@axe/infrastructure/table-3d/ready-ahead';
 import type {
+  Table3dArea,
   Table3dBackend,
   Table3dCamera,
   Table3dDiceThrow,
@@ -95,7 +98,7 @@ import type {
   Table3dEngineModule,
   Table3dGrid,
   Table3dStats,
-  Table3dWeatherFall,
+  Table3dWeather,
 } from '@axe/infrastructure/table-3d/table-3d-port';
 import { FRAME_SLACK_MS, SLOW_MOTION_FRAME_MS } from '@axe/infrastructure/table-3d/table-3d-port';
 
@@ -179,12 +182,13 @@ export class Table3dService {
   private readonly motion = inject(MotionService);
   private readonly waterCells = inject(WaterService);
   private readonly ambience = inject(AmbienceService);
+  private readonly ambiences = inject(TableAmbienceService);
   private readonly transient = inject(TransientPlacementService);
   private readonly cover = inject(TableCoverService);
 
   /**
    * The light of the sky over the table at the story's hour, as the room's clock tells it, in the
-   * colours of the sky drawn over it where one is.
+   * colours of the sky drawn over it where one is. The weather dims it where the scene is drawn.
    */
   readonly skyLight = computed(() => skyLightAt(this.dayFraction(), this.underClockSky()));
 
@@ -555,7 +559,7 @@ export class Table3dService {
       grid,
       cells,
       waterSidesOf(grid, cells, this.waterCells.groundAt),
-      waterShoreOf(grid, cells, this.waterCells.bankGroundOf),
+      waterShoreOf(grid, cells, this.waterCells.bankGroundOf, this.waterCells.bankAt),
       moving,
       underwater,
       { falls: waterFallsOf(grid, cells), columns }
@@ -578,32 +582,52 @@ export class Table3dService {
     { equal: sameEntries }
   );
 
+  /** The looks laid over parts of the table in view that this seat sees, where each is or is being dragged to. Water is drawn as water. */
+  private readonly areas = computed<readonly Table3dArea[]>(
+    () => {
+      this.transient.version();
+      const cellPx = this.boardSize().gridSize;
+      return this.ambiences
+        .shown()
+        .filter((look) => look.kind !== 'water')
+        .map((look) => {
+          const at = this.transient.placementOf(look.identifier) ?? look.location;
+          return {
+            identifier: look.identifier,
+            kind: look.kind,
+            colour: look.ambienceColor.trim() || null,
+            density: look.density,
+            left: at.x,
+            top: at.y,
+            width: Math.max(look.width, 1) * cellPx,
+            height: Math.max(look.height, 1) * cellPx,
+            seed: look.phaseOffset,
+          };
+        });
+    },
+    { equal: (a, b) => JSON.stringify(a) === JSON.stringify(b) }
+  );
+
   /**
-   * The rain, storm or snow falling through the air over the table in view, up to its walls or ten
-   * cells, whichever is higher, where things may move.
+   * The weather over the table in view, up to its walls or ten cells, whichever is higher, holding
+   * still where nothing may move.
    */
-  private readonly weatherFall = computed<Table3dWeatherFall | null>(
+  private readonly weather = computed<Table3dWeather | null>(
     () => {
       const weather = this.ambience.weather();
-      if (!weather || !this.motion.enabled()) return null;
-      const fall = weatherFallOf(weather.kind, weather.color, weather.density);
-      if (!fall) return null;
+      if (!weather) return null;
       const table = this.tabletop.currentTableFields();
       return {
-        fall,
-        board: { width: table.width * table.gridSize, depth: table.height * table.gridSize },
+        kind: weather.kind,
+        density: weather.density,
+        ground: weather.ground,
+        wind: weather.wind,
+        tint: tintOf(weather),
         ceilingPx: Math.max(table.wallHeight, WEATHER_CEILING_CELLS) * table.gridSize,
+        still: !this.motion.enabled(),
       };
     },
-    {
-      equal: (a, b) =>
-        a === b ||
-        (a !== null &&
-          b !== null &&
-          a.ceilingPx === b.ceilingPx &&
-          sameFields(a.fall, b.fall) &&
-          sameFields(a.board, b.board)),
-    }
+    { equal: (a, b) => JSON.stringify(a) === JSON.stringify(b) }
   );
 
   /** The pictures the table in view lays under and over its board, drifting where things may move. */
@@ -1049,7 +1073,8 @@ export class Table3dService {
         engine.setSpellWalls(walls, cellPx, this.motion.enabled());
       }),
       told(() => engine.setModelMotion(this.motion.enabled())),
-      told(() => engine.setWeather(this.weatherFall())),
+      told(() => engine.setWeather(this.weather())),
+      told(() => engine.setAreas(this.areas(), this.motion.enabled())),
       told(() => engine.setSkyLight(this.skyLight())),
       told(() => engine.setSky(this.sky())),
       told(() => this.cover.covered()),
@@ -1105,9 +1130,14 @@ export class Table3dService {
     this.frame = requestAnimationFrame((time) => this.onFrame(engine, time));
   }
 
-  /** Draws on a frame, or waits for a later one where only slow motion asked for it and its moment is not come. */
+  /**
+   * Draws on a frame, or waits for a later one where only slow motion asked for it and its moment is not
+   * come, or where the graphics card is still at work on the frames before it. Handed more than it keeps up
+   * with, a slow card shows what is done on the table later and later; one that keeps up is never waited for.
+   */
   private onFrame(engine: Table3dEngine, time: number): void {
-    if (time < this.notBefore - FRAME_SLACK_MS) {
+    const isBehind = !this.motionHeld && engine.framesInHand() >= FRAMES_IN_HAND;
+    if (isBehind || time < this.notBefore - FRAME_SLACK_MS) {
       this.frame = requestAnimationFrame((later) => this.onFrame(engine, later));
       return;
     }
@@ -1171,6 +1201,14 @@ export class Table3dService {
     return busy;
   }
 }
+
+/** The colour of the weather's own kind, and the one chosen in its place. */
+function tintOf(weather: WeatherAmbience): WeatherTint {
+  return { own: ambiencePalette(weather.kind).primary, chosen: weather.chosenColor };
+}
+
+/** How many frames the graphics card may have in hand: the one it draws, and one more, so that it never stands idle between them. */
+const FRAMES_IN_HAND = 2;
 
 /** How high the weather falls from over a table with lower walls or none, in cells, so that it still has a sky. */
 const WEATHER_CEILING_CELLS = 10;

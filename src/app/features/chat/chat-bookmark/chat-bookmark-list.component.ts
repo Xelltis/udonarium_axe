@@ -12,17 +12,14 @@ import {
   viewChild,
 } from '@angular/core';
 import { ChatTabNameService } from '@axe/application/chat/chat-tab-name.service';
+import { readableMessageName } from '@axe/application/chat/readable-message';
 import { LanguageService } from '@axe/application/i18n/language.service';
 import { TRANSLATE_FN } from '@axe/application/i18n/translate.token';
 import { RolePermissionService } from '@axe/application/permission/role-permission.service';
 import { ChatBookmarkKind } from '@axe/domain/chat/chat-bookmark';
 import { ChatMessage } from '@axe/domain/chat/chat-message';
 import { ChatBookmarkService } from '@axe/features/chat/chat-bookmark.service';
-import {
-  isChatTextHidden,
-  readableChatName,
-  readableChatText,
-} from '@axe/features/chat/chat-message/chat-readable-text';
+import { isChatTextHidden, readableChatText } from '@axe/features/chat/chat-message/chat-readable-text';
 import { TranslocoModule } from '@jsverse/transloco';
 
 /** How much of a line stands for it where its mark has no name of its own. */
@@ -94,7 +91,7 @@ export class ChatBookmarkListComponent {
       const words = hidden
         ? this.t('feature.chat.message.secretDice')
         : readableChatText(message, false, this.t).replace(/\s+/g, ' ');
-      const speaker = readableChatName(message, this.t);
+      const speaker = readableMessageName(message, this.t);
       return {
         key: `${kind}:${message.identifier}`,
         message,

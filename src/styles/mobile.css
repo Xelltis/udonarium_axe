@@ -28,7 +28,6 @@ body.mobile-layout :is(ui-panel, mobile-shell, modal, context-menu, hand-rail, h
   max-width: 100%;
 }
 
-body.mobile-layout .modal-window,
 body.mobile-layout :is(ui-panel, mobile-shell, modal, context-menu, hand-rail, hotbar) {
   -webkit-text-size-adjust: 100%;
 }

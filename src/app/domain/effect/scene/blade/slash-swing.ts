@@ -19,9 +19,13 @@ const STEEP = 0.9;
 /** How deep an arc bows back towards the caster, as a share of its reach. */
 const ARC_DEPTH = 0.95;
 /** How far round the arc a blade sweeps, either side of the target, in radians. */
-const SWEEP = 1.25;
-/** How far round a slanting stroke sweeps at the least, in radians: where it would go into the floor it skims along it instead. */
+const SWEEP = 1.95;
+/**
+ * How far round a slanting stroke sweeps at the least, in radians: where it would go into the floor it skims
+ * along it instead, the less far the more steeply it falls, so that it ends in a point where it comes down.
+ */
 const SKIMS = 1;
+const SKIMS_FALLING = 1.6;
 /** How far past the middle of its arc a blade is as its blow lands, in radians: just through what it cuts. */
 const CROSSED = 0.16;
 
@@ -96,7 +100,8 @@ export function swingOf(hit: SlashHit, frame: CutFrame, centre: Point, cell: num
   const falls = travel.z * radius;
   const room = centre.z - frame.lowestZ;
   const reaches = Math.abs(falls) < 0.001 ? SWEEP : Math.asin(clamp(room / Math.abs(falls), 0, 1));
-  const stop = steep ? reaches : Math.max(reaches, SKIMS);
+  const skims = SKIMS * Math.min(1, SKIMS_FALLING * (1 - Math.abs(travel.z)));
+  const stop = steep ? reaches : Math.max(reaches, skims);
   return {
     centre,
     travel,

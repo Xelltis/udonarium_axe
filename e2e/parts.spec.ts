@@ -73,6 +73,31 @@ test.describe('the parts of a piece', () => {
     expect(Math.abs(partAt.x - moved.x)).toBeLessThan(cell / 2);
   });
 
+  test('makes the parts of a piece from one line written in its panel, and lists them under it to set there', async ({
+    page,
+  }) => {
+    await waitAppReady(page);
+    await becomeGm(page);
+    await closePanels(page);
+
+    const body = piece(page, 'キャラクターB');
+    await settle(body);
+    await chooseFrom(page, () => rightClickPiece(body), '部位…');
+    const panel = page.getByTestId('part-setup');
+    await panel.getByTestId('part-setup-line').fill('頭30 右腕20 尾');
+    await panel.getByTestId('part-setup-line').press('Enter');
+
+    const rows = body.locator('[data-body-part]');
+    await expect(rows).toHaveText([/頭/, /右腕/, /尾/], { timeout: 10000 });
+    await panel.getByTestId('part-setup-name').nth(2).fill('長い尾');
+    await panel.getByTestId('part-setup-name').nth(2).press('Enter');
+    await expect(rows.nth(2)).toContainText('長い尾');
+
+    await panel.getByTestId('part-setup-take-off').nth(1).click();
+    await expect(rows).toHaveText([/頭/, /長い尾/]);
+    await expect(piece(page, '右腕')).toHaveCount(1);
+  });
+
   test('saves a piece with its parts from its sheet, and brings the file back in as a piece with its own parts', async ({
     page,
   }) => {

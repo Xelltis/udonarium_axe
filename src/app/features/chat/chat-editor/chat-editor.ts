@@ -1002,7 +1002,7 @@ export class ChatEditorField implements ChatTextField {
       const from = out.toPos(span.from, 1);
       const to = out.toPos(span.to, -1);
       if (from >= to) continue;
-      const tint = span.kind === 'bubble' && span.color ? { style: `--syntax-tint:${span.color}` } : {};
+      const tint = span.kind === 'bubble' && span.unknown === null ? { style: `--syntax-tint:${span.color}` } : {};
       decorations.push(Decoration.inline(from, to, { class: className, ...tint }));
     }
   }

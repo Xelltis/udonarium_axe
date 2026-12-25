@@ -4,6 +4,7 @@ import { DiceRollService } from '@axe/application/dice/dice-roll.service';
 import { RideService } from '@axe/application/tabletop/ride.service';
 import { TabletopService } from '@axe/application/tabletop/tabletop.service';
 import { ContextMenuAction, ContextMenuService } from '@axe/application/ui/context-menu.service';
+import { SelectionSignalService } from '@axe/application/ui/selection-signal.service';
 import { Card } from '@axe/domain/card/card';
 import { GameCharacter } from '@axe/domain/character/game-character';
 import { DiceSymbol, DiceType } from '@axe/domain/dice/dice-symbol';
@@ -53,7 +54,9 @@ describe('PieceSelectionGroupsService', () => {
   const named = (actions: readonly ContextMenuAction[] | undefined) => (actions ?? []).map((action) => action.name);
 
   function groupOf(objects: unknown[], name: string): ContextMenuAction[] {
-    return service.groupsFor(objects as never).find((group) => group.name === name)?.subActions ?? [];
+    return (
+      service.groupsFor(objects as never, objects[0] as never).find((group) => group.name === name)?.subActions ?? []
+    );
   }
 
   function entryOf(actions: readonly ContextMenuAction[], name: string): ContextMenuAction {
@@ -105,7 +108,7 @@ describe('PieceSelectionGroupsService', () => {
     const die = DiceSymbol.create('d6', DiceType.D6, 1);
     made.push(card, die);
 
-    expect(named(service.groupsFor([card, die]))).toEqual(['公開とオーナー']);
+    expect(named(service.groupsFor([card, die], card))).toEqual(['公開とオーナー']);
   });
 
   it('offers a player the settings of their own piece alone, leaving one of the game master as it is', () => {
@@ -123,7 +126,8 @@ describe('PieceSelectionGroupsService', () => {
   it('offers no group of a piece where the selection holds none the seat may handle', () => {
     beKeptPlayer();
 
-    expect(named(service.groupsFor([foe('GMの駒', 'gm')]))).toEqual([]);
+    const kept = foe('GMの駒', 'gm');
+    expect(named(service.groupsFor([kept], kept))).toEqual([]);
   });
 
   it('words the display and handling entries for a selection as the menu of one piece words them', () => {
@@ -184,7 +188,7 @@ describe('PieceSelectionGroupsService', () => {
     const piece = foe('勇者');
     PeerCursor.myCursor = { role: PeerRole.Guest, userId: 'guest', identifier: 'seat' } as PeerCursor;
 
-    expect(named(service.groupsFor([piece]))).toEqual([]);
+    expect(named(service.groupsFor([piece], piece))).toEqual([]);
   });
 
   it('shows a die kept to a seat through the dice service where its owner is cleared, as its own menu does', () => {
@@ -197,5 +201,39 @@ describe('PieceSelectionGroupsService', () => {
 
     expect(reveal).toHaveBeenCalledWith(die);
     expect(die.owner).toBe('p2');
+  });
+
+  describe('making the others chosen parts of the piece clicked', () => {
+    it('makes those of them parts that may be, wherever they stand, and clears the choice', () => {
+      const [head, body, arm, horse, rider] = ['頭', '竜', '腕', '馬', '騎士'].map((name) => foe(name));
+      head.location.x = 700;
+      horse.mountable = '1';
+      rider.ridingOn = horse.identifier;
+      const selection = TestBed.inject(SelectionSignalService);
+      const chosen = [head, body, arm, horse];
+      for (const piece of chosen) selection.addSelection(piece.identifier, piece.aliasName);
+
+      const lead = service.groupsFor(chosen, body)[0];
+      expect(lead.name).toBe('選んだ2体を竜の部位にする');
+      lead.action!();
+
+      expect(body.partsAlong()).toEqual([head, arm]);
+      expect(selection.selectionSize()).toBe(0);
+    });
+
+    it('is offered where none of the others may be one no more than for a card clicked', () => {
+      const [horse, rider] = [foe('馬'), foe('騎士')];
+      horse.mountable = '1';
+      rider.ridingOn = horse.identifier;
+      const card = Card.create('切り札', 'front.webp', 'back.webp');
+      made.push(card);
+
+      for (const [objects, clicked] of [
+        [[horse, rider], horse],
+        [[card, horse], card],
+      ] as const) {
+        expect(named(service.groupsFor(objects, clicked)).some((name) => name.includes('部位にする'))).toBe(false);
+      }
+    });
   });
 });

@@ -7,6 +7,7 @@ import { PiecePlaceService } from '@axe/application/tabletop/piece-place.service
 import { TablePiecesService } from '@axe/application/tabletop/table-pieces.service';
 import { TabletopService } from '@axe/application/tabletop/tabletop.service';
 import { VisionService } from '@axe/application/tabletop/vision.service';
+import { ImageStorage } from '@axe/core/storage/image-storage';
 import { ObjectStore } from '@axe/core/sync/object-store';
 import { GameCharacter } from '@axe/domain/character/game-character';
 import { nothingStaged, type Staged } from '@axe/domain/effect/scene/choreography';
@@ -38,6 +39,7 @@ export class EffectFrameService {
   private readonly pieces = inject(TablePiecesService);
   private readonly piecePlace = inject(PiecePlaceService);
   private readonly sceneLooks = inject(EffectSceneLooksService);
+  private readonly images = inject(ImageStorage);
   private readonly fields = inject(EffectFieldService);
 
   constructor() {
@@ -68,17 +70,24 @@ export class EffectFrameService {
             resolveSize: (identifier) => this.sizeOf(identifier),
             resolveHeight: (identifier) => this.heightOf(identifier),
             resolveStanding: () => this.tabletop.characters.map((character) => character.identifier),
+            resolvePicture: this.pictureUrlOf,
           },
           drawn
         );
       }
-      for (const field of fields) this.stageField(looks, field, { cellPx }, drawn);
-      const empty = drawn.motes.length + drawn.floor.length + drawn.ribbons.length + drawn.lights.length < 1;
+      for (const field of fields) {
+        this.stageField(looks, field, { cellPx, resolvePicture: this.pictureUrlOf }, drawn);
+      }
+      const empty =
+        drawn.motes.length + drawn.floor.length + drawn.ribbons.length + drawn.lights.length + drawn.things.length < 1;
       if (empty) return EMPTY_EFFECT_FRAME;
       return drawn;
     },
     { equal: (a, b) => a === b }
   );
+
+  /** Where a picture an effect throws is fetched from, or nothing for one the room has not. */
+  private readonly pictureUrlOf = (identifier: string): string => this.images.get(identifier)?.url ?? '';
 
   /**
    * Stages the rounds of an effect left standing that are under way: each sets off before the last

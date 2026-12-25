@@ -138,7 +138,7 @@ describe('MapGenerationService', () => {
     expect(build.mock.calls[0][3].muster?.map((stand) => stand.piece)).toEqual([here, away]);
   });
 
-  it('lays a cathedral in the dark, and any other dungeon before the background picture', async () => {
+  it('lays a dungeon in the dark, and one under the open sky beneath the sky of the clock', async () => {
     vi.spyOn(maps as unknown as { paintFloor: () => Promise<string> }, 'paintFloor').mockResolvedValue('painted');
     const build = vi
       .spyOn(TestBed.inject(DungeonBuildService), 'build')
@@ -146,9 +146,9 @@ describe('MapGenerationService', () => {
     const options = { name: '', fogEnabled: false, musterParty: '', lightMotion: '' } as const;
 
     await maps.build({ ...DEFAULT_MAP_SETTINGS, atmosphere: 'cathedral', seed: 1 }, options);
-    await maps.build({ ...DEFAULT_MAP_SETTINGS, atmosphere: 'crypt', seed: 1 }, options);
+    await maps.build({ ...DEFAULT_MAP_SETTINGS, atmosphere: 'ruins', seed: 1 }, options);
 
-    expect(build.mock.calls.map((call) => call[3].skyKind)).toEqual(['dark', '']);
+    expect(build.mock.calls.map((call) => call[3].skyKind)).toEqual(['dark', 'clock']);
   });
 
   describe('a battlefield', () => {

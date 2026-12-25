@@ -1,6 +1,6 @@
 import type { Stage, Staged } from '@axe/domain/effect/scene/choreography';
 import { floorMark, glow, lerpPoint, type Point, smokePuff, wayBetween } from '@axe/domain/effect/scene/parts';
-import { missileBody } from '@axe/domain/effect/scene/shot/bodies';
+import { layMissile } from '@axe/domain/effect/scene/shot/bodies';
 import { layMotorFlame, laySmokeTrail } from '@axe/domain/effect/scene/shot/missile-shot';
 import { offsetBy } from '@axe/domain/effect/scene/shot/shot-flight';
 import { layDustKick, layHitFlash, layVapourRing } from '@axe/domain/effect/scene/shot/shot-parts';
@@ -15,8 +15,9 @@ import { layDustKick, layHitFlash, layVapourRing } from '@axe/domain/effect/scen
 
 /** How high it climbs out of sight before it turns over and dives, in cells. */
 const CLIMB_CELLS = 7;
-/** How long it is drawn, against the cell. */
-const BODY = 1.6;
+/** How long it is, in cells, and how fast it turns about its length, in radians a second. */
+const BODY = 2.7;
+const TURNS = 1.6;
 /** The red of the ring that marks where it will come down. */
 const TARGETED = '#ff4a3a';
 /** How long the smoke of its climb hangs, and that of its dive, in seconds. */
@@ -66,7 +67,7 @@ export function layBallisticFlight(
       );
     }
   }
-  const climbAt = (share: number): Point => ({ x: pad.x, y: pad.y, z: pad.z + body * 0.4 + share * share * sky });
+  const climbAt = (share: number): Point => ({ x: pad.x, y: pad.y, z: pad.z + body * 0.14 + share * share * sky });
   laySmokeTrail(
     drawn,
     {
@@ -87,32 +88,20 @@ export function layBallisticFlight(
   );
   if (t >= 0 && t < climbs) {
     const up = t / climbs;
-    const tip = { x: pad.x, y: pad.y, z: pad.z + body * 1.4 + up * up * sky };
-    const speed = Math.max(cell, (2 * up * sky) / climbs);
-    const missile = missileBody(
-      tip,
-      { x: 0, y: 0, z: 1 },
-      body,
-      ramp,
-      { x: 0, y: 0, z: speed },
-      speed,
-      forward,
-      t * 60
-    );
+    const tip = { x: pad.x, y: pad.y, z: pad.z + body * 1.12 + up * up * sky };
     layMotorFlame(
       drawn,
-      { ...tip, z: tip.z - body * 0.95 },
+      { ...tip, z: tip.z - body * 0.98 },
       { x: 0, y: 0, z: -1 },
       body,
-      1.3 + up,
+      0.55 + 0.8 * up,
       t,
       1,
       ramp,
       forward,
       pad.z
     );
-    drawn.ribbons.push(...missile.ribbons);
-    drawn.motes.push(...missile.motes);
+    layMissile(drawn, 'rocket', tip, { x: 0, y: 0, z: 1 }, body, t * TURNS, ramp);
     drawn.lights.push({ ...tip, color: ramp[4], strength: 1.6 * (1 - up * 0.6), reachPx: cell * 4 });
   }
   if (t >= climbs * 0.7 && t < lands) {
@@ -183,23 +172,11 @@ export function layBallisticFlight(
   }
   if (t >= dives && t < lands) {
     const share = (t - dives) / (lands - dives);
-    const { way, length } = wayBetween(high, floor);
+    const { way } = wayBetween(high, floor);
     const tip = diveAt(share);
-    const speed = (1.6 * share ** 0.6 * length) / (lands - dives);
-    const missile = missileBody(
-      tip,
-      way,
-      body,
-      ramp,
-      { x: way.x * speed, y: way.y * speed, z: way.z * speed },
-      speed,
-      forward,
-      t * 60
-    );
     const back = { x: -way.x, y: -way.y, z: -way.z };
-    layMotorFlame(drawn, offsetBy(tip, way, -body * 0.95), back, body, 1.6 + 1.6 * share, t, 1, ramp, forward, pad.z);
-    drawn.ribbons.push(...missile.ribbons);
-    drawn.motes.push(...missile.motes);
+    layMotorFlame(drawn, offsetBy(tip, way, -body * 0.98), back, body, 0.9 + 0.7 * share, t, 1, ramp, forward, pad.z);
+    layMissile(drawn, 'rocket', tip, way, body, t * TURNS * 2, ramp);
     drawn.lights.push({ ...tip, color: ramp[4], strength: 1.4, reachPx: cell * 4 });
   }
   layHitFlash(

@@ -130,6 +130,8 @@ export interface MapPaint {
    * here, the table is given the going and the burning as well as the look.
    */
   hazard?: HazardKind;
+  /** Whether it is the ground a preset calls its own, which a ground chosen by the master is laid in place of. */
+  isOwnGround?: boolean;
 }
 
 /** A trap set on one cell of the board, which the table is given as ground that goes off. */
@@ -170,6 +172,8 @@ export interface MapAmbience {
   kind: string;
   density: number;
   name: string;
+  /** The colour it is, where it is not the one an effect of its kind usually is. */
+  color?: string;
   /** How the water looks, for an effect that is water. */
   water?: MapWater;
 }
@@ -248,6 +252,18 @@ export interface MapBlocks {
    * black, and where the walls stand, which it is darkened round. Left out, the ground is as painted.
    */
   wallGround?: { readonly past: readonly GroundPatch[]; readonly feet: readonly GroundPatch[] };
+  /**
+   * Floors laid over the painted cells and whatever lies on them, in cells and parts of them: those of the
+   * houses of a settlement, carried in under walls thinner than their cells. Left out, there are none.
+   */
+  inlays?: readonly MapInlay[];
+}
+
+/** A floor laid in patches that need not fill their cells, and what it is made of. */
+export interface MapInlay {
+  readonly patches: readonly GroundPatch[];
+  /** What it is of: a material, or a plain colour, as the lines on a road are. */
+  readonly of: { readonly material: MapMaterial } | { readonly color: string };
 }
 
 /** A patch of the ground in cells and parts of them, as a rectangle or by its corners in order round it. */

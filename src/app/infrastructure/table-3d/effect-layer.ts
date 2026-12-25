@@ -9,6 +9,7 @@ import {
 } from '@axe/domain/effect/scene/effect-scene';
 import {
   type BlendingParameters,
+  LIES_MARK,
   MARK_LIFT_PX,
   MARK_SHAPE,
   markMaterial,
@@ -19,6 +20,8 @@ import {
   THINS_MARK,
   UNTURNED_FROM,
 } from '@axe/infrastructure/table-3d/effect-materials';
+import { ThingLayer } from '@axe/infrastructure/table-3d/things/thing-layer';
+import { writtenAfresh } from '@axe/infrastructure/three-kit/written-afresh';
 import { texture, uniform } from 'three/tsl';
 import {
   AdditiveBlending,
@@ -29,7 +32,6 @@ import {
   CustomBlending,
   DataTexture,
   DataUtils,
-  DynamicDrawUsage,
   Group,
   HalfFloatType,
   InstancedBufferAttribute,
@@ -108,6 +110,7 @@ export class EffectLayer {
   private readonly motes: Record<EffectBlend, Batch>;
   private readonly marks: Record<EffectBlend, Batch>;
   private readonly ribbons: Record<EffectBlend, RibbonBatch>;
+  private readonly things = new ThingLayer(this.fromWithin, () => (this.changed = true));
   private readonly colour = new Color();
   private changed = false;
   private drawing = false;
@@ -120,19 +123,20 @@ export class EffectLayer {
     this.motes = { light: this.moteBatch('light'), color: this.moteBatch('color') };
     this.marks = { light: this.markBatch('light'), color: this.markBatch('color') };
     this.ribbons = { light: this.ribbonBatch('light'), color: this.ribbonBatch('color') };
+    this.group.add(this.things.group);
   }
 
-  /** How many particles and marks are drawn now. */
+  /** How many particles, marks and solid things are drawn now. */
   get shown(): number {
     return [this.motes.light, this.motes.color, this.marks.light, this.marks.color].reduce(
       (sum, batch) => sum + batch.geometry.instanceCount,
-      0
+      this.things.shown
     );
   }
 
   /** Lays what the effects draw at a moment. */
   set(frame: EffectFrame): void {
-    const empty = frame.motes.length === 0 && frame.floor.length === 0 && frame.ribbons.length === 0;
+    const empty = frame.motes.length + frame.floor.length + frame.ribbons.length + frame.things.length === 0;
     if (empty && !this.drawing) return;
     this.drawing = !empty;
     for (const blend of ['light', 'color'] as const) {
@@ -140,6 +144,7 @@ export class EffectLayer {
       this.fillMarks(this.marks[blend], frame.floor, blend);
       this.fillRibbons(this.ribbons[blend], frame.ribbons, blend);
     }
+    this.things.set(frame.things);
     this.changed = true;
   }
 
@@ -217,6 +222,7 @@ export class EffectLayer {
       batch.geometry.dispose();
       (batch.mesh.material as MeshBasicNodeMaterial).dispose();
     }
+    this.things.dispose();
     if (this.groundHeights.value !== NO_GROUND) this.groundHeights.value.dispose();
   }
 
@@ -310,8 +316,7 @@ export class EffectLayer {
     geometry.setAttribute('uv', plane.getAttribute('uv'));
     const buffers: Record<string, InstancedBufferAttribute> = {};
     for (const name of names) {
-      const buffer = new InstancedBufferAttribute(new Float32Array(max * 4), 4);
-      buffer.setUsage(DynamicDrawUsage);
+      const buffer = writtenAfresh(new InstancedBufferAttribute(new Float32Array(max * 4), 4));
       geometry.setAttribute(name, buffer);
       buffers[name] = buffer;
     }
@@ -335,9 +340,11 @@ export class EffectLayer {
       const [r, g, b] = [this.colour.r, this.colour.g, this.colour.b];
       this.colour.setStyle(ribbon.core ?? ribbon.color);
       const [cr, cg, cb] = [this.colour.r, this.colour.g, this.colour.b];
-      const frays = (ribbon.torn ?? 0) > 0 || (ribbon.soft ?? 0) > 0;
+      const torn = ribbon.torn ?? 0;
+      const lies = ribbon.lies;
+      const frays = lies !== undefined || typeof torn !== 'number' || torn > 0 || (ribbon.soft ?? 0) > 0;
       const widest = frays ? widestOf(ribbon) : 1;
-      const half = ribbon.about ? HALF_MARK[ribbon.half ?? 'whole'] : 0;
+      const half = ribbon.about && !lies ? HALF_MARK[ribbon.half ?? 'whole'] : 0;
       let run = -(ribbon.flowed ?? 0);
       for (let at = 0; at < count; at++) {
         const point = ribbon.points[at];
@@ -346,7 +353,7 @@ export class EffectLayer {
         const width = typeof ribbon.widths === 'number' ? ribbon.widths : (ribbon.widths[at] ?? 0);
         const alpha = ribbon.alpha * (ribbon.alphas?.[at] ?? 1);
         if (frays && at > 0) run += Math.hypot(point.x - before.x, point.y - before.y, point.z - before.z) / widest;
-        const about = half !== 0 ? (ribbon.about?.[at] ?? point) : point;
+        const about = lies ? (lies[at] ?? lies[lies.length - 1]) : half !== 0 ? (ribbon.about?.[at] ?? point) : point;
         for (const side of [-1, 1]) {
           const vertex = (points + at) * 2 + (side > 0 ? 1 : 0);
           const at4 = vertex * 4;
@@ -367,13 +374,13 @@ export class EffectLayer {
           core.array[at4 + 2] = cb;
           core.array[at4 + 3] = ribbon.core ? 1 : 0;
           fray.array[at4] = frays ? run : 0;
-          fray.array[at4 + 1] = ribbon.torn ?? 0;
+          fray.array[at4 + 1] = typeof torn === 'number' ? torn : (torn[at] ?? 0);
           fray.array[at4 + 2] = ribbon.soft ?? 0;
-          fray.array[at4 + 3] = ribbon.leans ?? 0;
+          fray.array[at4 + 3] = lies ? 1 - (ribbon.white ?? 1) : (ribbon.leans ?? 0);
           hub.array[at4] = about.x;
           hub.array[at4 + 1] = about.z;
           hub.array[at4 + 2] = about.y;
-          hub.array[at4 + 3] = half + (ribbon.thins ? THINS_MARK : 0);
+          hub.array[at4 + 3] = half + (ribbon.thins ? THINS_MARK : 0) + (lies ? LIES_MARK : 0);
         }
         if (at < count - 1) {
           const a = (points + at) * 2;
@@ -400,8 +407,7 @@ export class EffectLayer {
     const geometry = new BufferGeometry();
     const vertices = MAX_RIBBON_POINTS * 2;
     const made = (name: string) => {
-      const buffer = new BufferAttribute(new Float32Array(vertices * 4), 4);
-      buffer.setUsage(DynamicDrawUsage);
+      const buffer = writtenAfresh(new BufferAttribute(new Float32Array(vertices * 4), 4));
       geometry.setAttribute(name, buffer);
       return buffer;
     };
@@ -413,8 +419,7 @@ export class EffectLayer {
     const core = made('core');
     const fray = made('fray');
     const hub = made('hub');
-    const index = new BufferAttribute(new Uint32Array((MAX_RIBBON_POINTS - 1) * 6), 1);
-    index.setUsage(DynamicDrawUsage);
+    const index = writtenAfresh(new BufferAttribute(new Uint32Array((MAX_RIBBON_POINTS - 1) * 6), 1));
     geometry.setIndex(index);
     geometry.setDrawRange(0, 0);
 

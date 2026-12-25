@@ -2,32 +2,33 @@ import { clamp } from '@axe/core/util/clamp';
 import { seededRandom } from '@axe/core/util/seeded-random';
 import { TownPlan } from '@axe/domain/tabletop/field/field-atmosphere';
 import { fbm, makeValueNoise } from '@axe/domain/tabletop/field/field-noise';
-import { MapPoint, MapRect } from '@axe/domain/tabletop/map-blocks';
+import { type BuildingMass, massesOf, type RoofThing, roofThingsOf } from '@axe/domain/tabletop/field/town-buildings';
+import type { StreetSpan, TownStreets } from '@axe/domain/tabletop/field/town-roads';
+import type { MapRect, MapSize } from '@axe/domain/tabletop/map-blocks';
 
 /** One building standing on its lot. */
 export interface FieldBuilding extends MapRect {
-  /** How tall it stands to its roof, in cells. */
+  /** How tall it stands to its highest roof, in cells. */
   height: number;
-  /** How tall the podium it rises from is, in cells; nothing where it rises sheer from its lot. */
-  podium: number;
+  /** The boxes it is massed of, which together cover its lot. */
+  masses: readonly BuildingMass[];
   /** Which of the town's facades it wears, by index. */
   skin: number;
   /** How far it stands off square, in degrees. */
   spin: number;
-  /** The cell of its roof a tank or a plant room stands on, if it carries one. */
-  plant: MapPoint | null;
+  /** What stands on its roofs. */
+  roof: readonly RoofThing[];
 }
 
 /** A town laid out: the band of ground each cell is painted with, and what stands on the lots. */
 export interface TownGround {
   ground: Uint8Array;
   buildings: FieldBuilding[];
+  /** The streets that run straight across the board; none where the lanes of a town wander. */
+  streets: TownStreets;
 }
 
-interface Span {
-  start: number;
-  size: number;
-}
+type Span = StreetSpan;
 
 /** The narrowest a lot may be and still carry a building rather than a sliver of one. */
 const MIN_BUILT_LOT = 2;
@@ -56,6 +57,17 @@ function blockSpans(total: number, plan: TownPlan, rng: () => number): Span[] {
     at += size + between(plan.street.least, plan.street.most, rng);
   }
   return spans;
+}
+
+/** The streets between the blocks along one side of the board. */
+function streetsBetween(blocks: readonly Span[], total: number): Span[] {
+  const streets: Span[] = [];
+  let at = 0;
+  for (const { start, size } of [...blocks, { start: total, size: 0 }]) {
+    if (start > at) streets.push({ start: at, size: start - at });
+    at = start + size;
+  }
+  return streets;
 }
 
 /** Cuts a block into lots no bigger than the plan allows, cutting the longer way first. */
@@ -137,18 +149,30 @@ function heightFor(lot: MapRect, plan: TownPlan, width: number, height: number, 
   return Math.round((least + (most - least) * share) * 10) / 10;
 }
 
-function build(lot: MapRect, plan: TownPlan, width: number, height: number, rng: () => number): FieldBuilding {
+/** The facades a building of this height may wear, not that of the one put up before it where there is another. */
+function skinsFor(tall: number, plan: TownPlan, before: number): number[] {
+  const all = plan.skins.map((_skin, index) => index);
+  const fitting = all.filter((index) => {
+    const { least = 0, most = Infinity } = plan.skins[index];
+    return tall >= least && tall <= most;
+  });
+  const others = fitting.filter((index) => index !== before);
+  return [others, fitting, all].find((skins) => skins.length > 0)!;
+}
+
+function build(
+  lot: MapRect,
+  plan: TownPlan,
+  { width, height }: MapSize,
+  before: number,
+  rng: () => number
+): FieldBuilding {
   const tall = heightFor(lot, plan, width, height, rng);
-  const setback = plan.setbackAbove !== undefined && tall > plan.setbackAbove && lot.w >= 4 && lot.h >= 4;
-  const podium = setback ? 1 + Math.floor(rng() * 2) : 0;
-  const skin = Math.floor(rng() * plan.skins.length) % plan.skins.length;
+  const skins = skinsFor(tall, plan, before);
+  const skin = skins[Math.floor(rng() * skins.length) % skins.length];
   const spin = plan.spin ? Math.round((rng() * 2 - 1) * plan.spin) : 0;
-  let plant: MapPoint | null = null;
-  if (rng() * 100 < plan.roofPlant) {
-    const roof = podium > 0 ? { x: lot.x + 1, y: lot.y + 1, w: lot.w - 2, h: lot.h - 2 } : lot;
-    plant = { x: roof.x + Math.floor(rng() * roof.w), y: roof.y + Math.floor(rng() * roof.h) };
-  }
-  return { ...lot, height: tall, podium, skin, spin, plant };
+  const masses = massesOf(lot, tall, plan, rng);
+  return { ...lot, height: tall, masses, skin, spin, roof: roofThingsOf(masses, plan, rng) };
 }
 
 /** Lays standing water over the lowest share of the street, in patches rather than cell by cell. */
@@ -212,11 +236,14 @@ export function layTown(plan: TownPlan, width: number, height: number, seed: num
       else cutLots(inner, plan, rng, lots);
       for (const lot of lots) {
         if (lot.w < MIN_BUILT_LOT || lot.h < MIN_BUILT_LOT || rng() >= built) continue;
-        buildings.push(build(lot, plan, width, height, rng));
+        buildings.push(build(lot, plan, { width, height }, buildings.at(-1)?.skin ?? -1, rng));
       }
     }
   }
 
   flood(ground, plan, width, height, seed);
-  return { ground, buildings };
+  const streets = plan.crooked
+    ? { down: [], across: [] }
+    : { down: streetsBetween(shared, width), across: streetsBetween(rows, height) };
+  return { ground, buildings, streets };
 }

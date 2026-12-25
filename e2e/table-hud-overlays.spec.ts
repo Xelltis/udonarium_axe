@@ -53,6 +53,7 @@ function holds(box: Box, point: Point, slack = 0): boolean {
 async function layMarsh(page: Page): Promise<string> {
   const menu = await openTableContextMenu(page);
   await menu.getByText('環境エフェクトを置く').hover();
+  await menu.getByText('水と液体', { exact: true }).hover();
   await menu.getByText('毒沼', { exact: true }).click();
   const look = page.locator('table-ambience');
   await expect(look).toHaveCount(1);

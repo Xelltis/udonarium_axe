@@ -27,6 +27,7 @@ import { VisualNovelModeService } from '@axe/application/ui/visual-novel-mode.se
 import { ImageStorage } from '@axe/core/storage/image-storage';
 import { ObjectStore } from '@axe/core/sync/object-store';
 import { showsPictureLook } from '@axe/domain/character/picture-look-of';
+import { bubbleGroundOf, inkOnGround } from '@axe/domain/chat/chat-color';
 import { ChatTab } from '@axe/domain/chat/chat-tab';
 import { ChatTabList } from '@axe/domain/chat/chat-tab-list';
 import { PORTRAIT_CUE_MS } from '@axe/domain/chat/portrait-cue';
@@ -35,7 +36,7 @@ import { showsStagedPortraits, stagedPortraitHeight } from '@axe/domain/chat/por
 import { STAGED_LINE_MS } from '@axe/domain/chat/staged-line';
 import { portraitMotionOf } from '@axe/domain/visual-novel/portrait-motion';
 import { StageBalloonDirective } from '@axe/features/chat/chat-portrait-img/stage-balloon.directive';
-import { balloonGroundOf, balloonInkClass, balloonInkOn, balloonWordsClass } from '@axe/ui/balloon/balloon-look';
+import { balloonInkClass, balloonWordsClass } from '@axe/ui/balloon/balloon-look';
 import { BalloonOutlineComponent } from '@axe/ui/balloon/balloon-outline.component';
 import { EffectPictureComponent } from '@axe/ui/components/effect-picture/effect-picture.component';
 import { StampComponent } from '@axe/ui/components/stamp/stamp.component';
@@ -323,12 +324,12 @@ export class ChatPortraitImageComponent {
 
   /** The colour a balloon's body is filled with on this reader's shade of page, empty for the shape's own. */
   protected balloonGroundOf(balloon: StageBalloon): string {
-    return balloonGroundOf(balloon, this.theme.resolved() === 'dark');
+    return bubbleGroundOf(balloon, this.theme.resolved() === 'dark');
   }
 
   /** The colour a balloon's words are written in on a ground its line asked for, null for the shape's own. */
   protected balloonInkOf(balloon: StageBalloon): string | null {
-    return balloonInkOn(this.balloonGroundOf(balloon));
+    return inkOnGround(this.balloonGroundOf(balloon));
   }
 
   /** The classes a balloon's box is drawn and comes up with, for its shape. */

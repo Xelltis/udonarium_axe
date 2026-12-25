@@ -670,7 +670,7 @@ describe('a sewer laid on the table', () => {
 
     expect(plan.layout.waterway).toBeUndefined();
     expect(plan.layout.relief).toBeUndefined();
-    expect(plan.blocks.ambiences).toEqual([]);
+    expect(plan.blocks.ambiences.some(({ kind }) => kind === 'water')).toBe(false);
     expect(plan.blocks.slows).toBeUndefined();
     expect(plan.blocks.harms).toBeUndefined();
   });

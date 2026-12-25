@@ -11,7 +11,19 @@ import { TriggerMoment } from '@axe/domain/tabletop/trigger-event';
  * over the same cells, and keeping the three in step as the map is edited is work nobody
  * should have to do. Named here, one brush lays all three and the table keeps them together.
  */
-export const HAZARD_KINDS = ['bog', 'lava', 'fog', 'ice', 'briar', 'vent', 'water'] as const;
+export const HAZARD_KINDS = [
+  'bog',
+  'lava',
+  'fire',
+  'fog',
+  'ice',
+  'briar',
+  'web',
+  'vent',
+  'spikes',
+  'electric',
+  'water',
+] as const;
 
 export type HazardKind = (typeof HAZARD_KINDS)[number];
 
@@ -87,7 +99,7 @@ export const HAZARD_PRESETS: Record<HazardKind, HazardPreset> = {
     color: '#7fc8e8',
   },
   briar: {
-    ambience: 'swamp',
+    ambience: 'briar',
     extraCost: 1,
     blocksSight: false,
     amount: '1d6',
@@ -103,6 +115,44 @@ export const HAZARD_PRESETS: Record<HazardKind, HazardPreset> = {
     moment: 'turnStart',
     ailment: '',
     color: '#d98f3a',
+  },
+  // A fire is run through at the price of a scorching, and burns whoever stays in it the same.
+  fire: {
+    ambience: 'blaze',
+    extraCost: 0,
+    blocksSight: false,
+    amount: '1d6',
+    moment: 'turnStart',
+    ailment: '',
+    color: '#e0662a',
+  },
+  // A web hurts nobody: it holds whoever walks into it.
+  web: {
+    ambience: 'web',
+    extraCost: 2,
+    blocksSight: false,
+    amount: '',
+    moment: 'stop',
+    ailment: '',
+    color: '#c9ced6',
+  },
+  spikes: {
+    ambience: 'spikes',
+    extraCost: 1,
+    blocksSight: false,
+    amount: '1d6',
+    moment: 'enter',
+    ailment: '',
+    color: '#8d939c',
+  },
+  electric: {
+    ambience: 'electric',
+    extraCost: 0,
+    blocksSight: false,
+    amount: '1d6',
+    moment: 'enter',
+    ailment: '',
+    color: '#5c86ff',
   },
   // Water is slow going and nothing more: whether it drowns, chills or carries a piece off is a
   // thing each table settles, and the move cost it lays can be set from the brush.

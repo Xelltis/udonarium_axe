@@ -1,5 +1,6 @@
 import { clamp } from '@axe/core/util/clamp';
 import { withoutChatDecoration } from '@axe/domain/chat/chat-decoration';
+import type { ReadsLine } from '@axe/domain/chat/speech-bubble';
 
 export interface ChatTickerPathSegment {
   readonly x: number;
@@ -93,15 +94,15 @@ export function makeChatTickerRepeatOffsets(
 }
 
 /**
- * The text a chat line runs as in the ticker: `name：text` on one line, followed by a separator mark,
- * the chat's decorations left out.
+ * The text a chat line runs as in the ticker: `name：text` on one line, read as whoever sees it does,
+ * followed by a separator mark, the chat's decorations left out.
  *
  * Whispers, secret rolls, system lines, pseudo-deleted lines and lines with no words give null,
  * meaning they are never shown in the ticker.
  */
-export function formatChatTickerMessage(message: ChatTickerMessageLike): string | null {
+export function formatChatTickerMessage(message: ChatTickerMessageLike, read: ReadsLine): string | null {
   if (message.isDirect || message.isSecret || message.isSystem || message.isPseudoDeleted) return null;
-  const text = withoutChatDecoration(message.text ?? '')
+  const text = withoutChatDecoration(read(message.text ?? ''))
     .replace(/\s+/g, ' ')
     .trim();
   if (!text) return null;

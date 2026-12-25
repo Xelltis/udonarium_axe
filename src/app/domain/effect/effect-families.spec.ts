@@ -20,10 +20,11 @@ describe('the families of effects', () => {
 
   it('lists every family of the effects that come with the tool, in the order they are shown', () => {
     expect(bundled.filter((family) => !EFFECT_FAMILY_ORDER.includes(family))).toEqual([]);
-    expect([...bundled].sort((left, right) => effectFamilyRank(left) - effectFamilyRank(right)).slice(0, 4)).toEqual([
+    expect([...bundled].sort((left, right) => effectFamilyRank(left) - effectFamilyRank(right)).slice(0, 5)).toEqual([
       '物理',
       '打撃',
       '射撃',
+      '投擲',
       '炎',
     ]);
   });

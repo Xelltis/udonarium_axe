@@ -1,5 +1,5 @@
 import { clamp } from '@axe/core/util/clamp';
-import type { SkyCurrent } from '@axe/domain/effect/ambience/ambience-sky';
+import type { SkyCurrent } from '@axe/domain/effect/ambience/underwater-sight';
 
 /** The longest step one pass counts, in milliseconds, so a screen coming back from a pause does not jump. */
 const LONGEST_STEP_MS = 100;

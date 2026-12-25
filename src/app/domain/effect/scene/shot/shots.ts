@@ -16,6 +16,7 @@ import { shotLookOf, strikesByItself } from '@axe/domain/effect/scene/shot/shot-
 import { drawThunderShot, isThunderShot } from '@axe/domain/effect/scene/shot/thunder-shot';
 import { drawVacuumBurst, drawVacuumFlight } from '@axe/domain/effect/scene/wind/vacuum-wave';
 import { drawWindBurst, drawWindKnot } from '@axe/domain/effect/scene/wind/wind-shot';
+import { sticksWhereItStrikes } from '@axe/domain/effect/thrown-looks';
 import { projectileTiming } from '@axe/domain/effect/timeline/flight-timing';
 import { fliesAsVacuum, isWindShot } from '@axe/domain/effect/wind-looks';
 
@@ -82,6 +83,7 @@ function addInto(drawn: Staged, landed: Staged): void {
   drawn.ribbons.push(...landed.ribbons);
   drawn.floor.push(...landed.floor);
   drawn.lights.push(...landed.lights);
+  drawn.things.push(...landed.things);
 }
 
 /**
@@ -167,7 +169,10 @@ function drawProjectile(stage: Stage, lands: LandingLook | null): Staged {
   const icy = isIceShot(stage.preset);
   const breaks: LandingLook = (landed) =>
     drawRockBreak(landed, Math.round((stage.duration + LINGER_S - (stage.seconds - landed.seconds)) * 1000) / 1000);
-  const whole = windy || rocky || burning || charged || icy || style === 'crescent' ? null : shotLookOf(stage.preset);
+  const whole =
+    windy || rocky || burning || charged || icy || style === 'crescent'
+      ? null
+      : shotLookOf(stage.preset, stage.picture);
   const strikes = whole !== null && strikesByItself(stage.preset);
   const landWith =
     lands === null || strikes
@@ -187,7 +192,7 @@ function drawProjectile(stage: Stage, lands: LandingLook | null): Staged {
   const t = stage.seconds;
   const from = originOf(stage);
   const middle = { x: stage.x, y: stage.y, z: stage.z + cell * STRIKES_AT };
-  const to = style === 'arrow' ? onNearSide(stage, from, middle) : middle;
+  const to = sticksWhereItStrikes(stage.preset) ? onNearSide(stage, from, middle) : middle;
   const { length } = wayBetween(from, to);
   const timing = projectileTiming(stage.preset);
   const forward = cell * 0.4;

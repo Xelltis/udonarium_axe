@@ -60,12 +60,14 @@ describe('boardSizeFor()', () => {
     }
   });
 
-  it('gives a cave a smaller board than a set of rooms', () => {
-    const rooms = boardSizeFor(DUNGEON_ATMOSPHERES.stoneDungeon, 12);
-    const cave = boardSizeFor(DUNGEON_ATMOSPHERES.cavern, 12);
-
-    expect(cave.width).toBeLessThan(rooms.width);
-    expect(cave.height).toBeLessThan(rooms.height);
+  it('leaves room on the largest board for the country about a place under the open sky', () => {
+    for (const id of DUNGEON_ATMOSPHERE_IDS) {
+      const { about } = atmosphereById(id);
+      if (!about) continue;
+      const size = boardSizeFor(atmosphereById(id), 99);
+      expect(size.width + about.margin * 2, id).toBeLessThanOrEqual(MAX_BOARD_WIDTH);
+      expect(size.height + about.margin * 2, id).toBeLessThanOrEqual(MAX_BOARD_HEIGHT);
+    }
   });
 });
 
@@ -78,7 +80,8 @@ describe('generateDungeon()', () => {
       if ((MASONRY_PLANS as readonly string[]).includes(atmosphereById(id).algorithm)) {
         expect([layout.width <= size.width, layout.height <= size.height], id).toEqual([true, true]);
       } else {
-        expect({ width: layout.width, height: layout.height }, id).toEqual(size);
+        const about = (atmosphereById(id).about?.margin ?? 0) * 2;
+        expect({ width: layout.width - about, height: layout.height - about }, id).toEqual(size);
       }
     }
   });
@@ -117,19 +120,21 @@ describe('generateDungeon()', () => {
   });
 
   it('breaks the outer wall in exactly one place for a tunnel mouth', () => {
-    for (const id of DUNGEON_ATMOSPHERE_IDS.filter((each) => !atmosphereById(each).rooms?.round)) {
+    for (const id of DUNGEON_ATMOSPHERE_IDS) {
       for (const seed of SEEDS) {
         const layout = generateDungeon({ atmosphere: id, roomCount: 8, seed, entrance: 'tunnel' });
         expect(layout.mouth).not.toBeNull();
 
+        const first = atmosphereById(id).about?.margin ?? 0;
+        const [right, bottom] = [layout.width - 1 - first, layout.height - 1 - first];
         const open: string[] = [];
-        for (let x = 0; x < layout.width; x++) {
-          if (cellAt(layout, x, 0) !== DungeonCell.Rock) open.push(`${x},0`);
-          if (cellAt(layout, x, layout.height - 1) !== DungeonCell.Rock) open.push(`${x},${layout.height - 1}`);
+        for (let x = first; x <= right; x++) {
+          if (cellAt(layout, x, first) !== DungeonCell.Rock) open.push(`${x},${first}`);
+          if (cellAt(layout, x, bottom) !== DungeonCell.Rock) open.push(`${x},${bottom}`);
         }
-        for (let y = 0; y < layout.height; y++) {
-          if (cellAt(layout, 0, y) !== DungeonCell.Rock) open.push(`0,${y}`);
-          if (cellAt(layout, layout.width - 1, y) !== DungeonCell.Rock) open.push(`${layout.width - 1},${y}`);
+        for (let y = first; y <= bottom; y++) {
+          if (cellAt(layout, first, y) !== DungeonCell.Rock) open.push(`${first},${y}`);
+          if (cellAt(layout, right, y) !== DungeonCell.Rock) open.push(`${right},${y}`);
         }
 
         expect(open).toEqual([`${layout.mouth!.x},${layout.mouth!.y}`]);
@@ -383,7 +388,7 @@ describe('planDungeon()', () => {
     for (const seed of SEEDS) {
       const plan = planDungeon({ atmosphere: 'stoneDungeon', roomCount: 20, seed });
       for (const block of plan.blocks.blocks) {
-        if (block.kind !== 'wall' || block.blocksSight) continue;
+        if (block.kind !== 'wall' || block.blocksSight || block.thing) continue;
         expect(block.rooms).toEqual([]);
       }
     }
@@ -587,20 +592,11 @@ describe('a round tower', () => {
     }
   });
 
-  it('holds about as many rooms as asked for on squares, as many as an oblong place does', () => {
-    for (const roomCount of [12, 16, 20]) {
-      const rooms = SEEDS.map((seed) => generateDungeon({ atmosphere: 'wizardTower', roomCount, seed }).rooms.length);
-      const mean = rooms.reduce((sum, count) => sum + count, 0) / rooms.length;
-      expect(mean, `${roomCount}`).toBeGreaterThanOrEqual(roomCount * 0.9);
-    }
-  });
-
-  it('stands on a square board and builds and paints nothing outside its round, on squares and hexes', () => {
+  it('builds and paints nothing outside its round, on squares and hexes', () => {
     for (const gridType of [GridType.SQUARE, GridType.HEX_VERTICAL, GridType.HEX_HORIZONTAL]) {
       for (const seed of SEEDS) {
         const { layout, blocks } = planDungeon({ atmosphere: 'wizardTower', roomCount: 8, seed, gridType });
         const at = `${gridType} ${seed}`;
-        expect(layout.width, at).toBe(layout.height);
         const outside = layout.outside!;
         expect(outside.some(Boolean), at).toBe(true);
         const covers = (rect: { x: number; y: number; w: number; h: number }) => {

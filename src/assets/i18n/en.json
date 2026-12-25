@@ -166,6 +166,15 @@
       "mine_planks": "Mine planking",
       "lava_crust": "Crusted lava",
       "black_slabs": "Bloodstained black slabs",
+      "cave_floor": "Cave floor",
+      "blue_ice": "Blue ice",
+      "tomb_slabs": "Sandstone slabs under sand",
+      "mossy_flags": "Mossy flagstones",
+      "crypt_slabs": "Crypt slabs",
+      "cracked_concrete": "Cracked concrete",
+      "sewer_bricks": "Wet sewer bricks",
+      "oak_parquet": "Oak parquet",
+      "dock_concrete": "Warehouse concrete",
       "wall_facade_concrete": "Concrete office facade",
       "wall_sf_glass": "Light-banded black glass",
       "wall_sf_panel": "Glowing white panels",
@@ -178,6 +187,13 @@
       "door_shutter": "Roller shutter",
       "wall_sewer_brick": "Sewer brick wall",
       "wall_bar_brick": "Bar brick wall",
+      "wall_tower_glass": "Glass tower",
+      "wall_tower_banded": "Glass tower with white bands",
+      "wall_tower_concrete": "Concrete office block",
+      "wall_tower_stone": "Stone building",
+      "wall_tower_tile": "Tiled shop block",
+      "wall_tower_flats": "Flats with balconies",
+      "wall_sf_neon": "Shop block hung with neon",
       "ladder_up": "Ladder up"
     },
     "reorder": {
@@ -983,7 +999,16 @@
         "jingleThenResume": "Then back to “{{name}}” where it left off",
         "jingleThenResumeUnnamed": "Then back to the music where it left off",
         "jingleThenStay": "Then the music stays stopped",
-        "jingleSkip": "Skip the jingle"
+        "jingleSkip": "Skip the jingle",
+        "tick": "Tick \"{{name}}\"",
+        "tagTicked": "Change the category of the selected sounds",
+        "tagTickedDone": "Sounds now filed under \"{{tag}}\": {{count}}",
+        "tagTickedKept": "{{count}} on a playlist were left as they are, as their category cannot be changed",
+        "addTicked": "Add the selected BGM to the playlist \"{{name}}\"",
+        "addTickedDone": "Added to the playlist \"{{name}}\": {{count}}",
+        "addTickedAlready": "The selected BGM is on the playlist \"{{name}}\" already",
+        "addTickedOthers": "{{count}} that are not BGM were left out, as a playlist takes none",
+        "removeTicked": "Delete the selected sounds from the room"
       },
       "miniJukebox": {
         "stopped": "— Stopped —",
@@ -2091,6 +2116,34 @@
         "single": "Single",
         "multi": "Multiple"
       },
+      "thrownPictureLabel": "Picture",
+      "thrownPictureChoose": "Choose the picture to throw",
+      "thrownPictureHint": "A picture with a clear background flies cut to its shape. With none chosen, a card flies.",
+      "thrownTipLabel": "Its tip points",
+      "thrownTip_0": "↑ Up",
+      "thrownTip_45": "↗ Up right",
+      "thrownTip_90": "→ Right",
+      "thrownTip_135": "↘ Down right",
+      "thrownTip_180": "↓ Down",
+      "thrownTip_225": "↙ Down left",
+      "thrownTip_270": "← Left",
+      "thrownTip_315": "↖ Up left",
+      "thrownFlightLabel": "Flight",
+      "thrownEndLabel": "After it strikes",
+      "thrownAsItIs": "As the weapon does",
+      "thrownFlight_point": "Point first",
+      "thrownFlight_tumble": "Turning over",
+      "thrownFlight_flat": "Spinning flat",
+      "thrownEnd_sticks": "Stands where it struck",
+      "thrownEnd_falls": "Bounces off and falls",
+      "thrownEnd_returns": "Swings round to the hand",
+      "thrownEnd_recalled": "Is called back to the hand",
+      "thrownEnd_breaks": "Breaks to pieces",
+      "projectileStyleGroup": {
+        "magic": "Magic and sky",
+        "shot": "Shot",
+        "thrown": "Thrown by hand"
+      },
       "projectileStyle": {
         "bolt": "Magic bolt",
         "arrow": "Arrow",
@@ -2100,7 +2153,30 @@
         "tracer": "Tracer",
         "missile": "Missile",
         "cruise": "Guided missile",
-        "meteor": "Meteor"
+        "meteor": "Meteor",
+        "knife": "Throwing knife",
+        "kunai": "Kunai",
+        "shuriken": "Shuriken",
+        "card": "Playing card",
+        "axe": "Axe",
+        "sword": "Sword",
+        "javelin": "Javelin",
+        "trident": "Trident",
+        "scythe": "Scythe",
+        "hammer": "Hammer",
+        "stone": "Stone",
+        "flail": "Ball and chain",
+        "boomerang": "Boomerang",
+        "chakram": "Chakram",
+        "shield": "Shield",
+        "sickle": "Chain sickle",
+        "flask": "Flask",
+        "bomb": "Bomb",
+        "grenade": "Grenade",
+        "net": "Net",
+        "spear": "Returning spear",
+        "mallet": "Returning hammer",
+        "picture": "A picture of the room"
       },
       "slashStyle": {
         "single": "Single",
@@ -2818,7 +2894,10 @@
         "lockTag": "Keep to myself",
         "unlockTag": "Stop keeping to myself",
         "lockTagHint": "Show this tag's images only to you and the GM. They no longer appear in anyone else's image lists or pickers. Images already on the table are still seen by everyone",
-        "tagKeptByOther": "Someone else keeps that tag to themselves. Choose another name"
+        "tagKeptByOther": "Someone else keeps that tag to themselves. Choose another name",
+        "tagChanged": "Images now tagged \"{{tag}}\": {{count}}",
+        "makeSecretShort": "Keep",
+        "clearSecretShort": "Free"
       },
       "tooLarge": {
         "one": "“{{name}}” was not loaded because it is too large ({{limits}})",
@@ -2849,7 +2928,8 @@
         "modelRefused": "This 3D model was deleted from the room. Only the GM can add it again.",
         "notRemovable": "Bundled files, files linked by URL and system-reserved images cannot be deleted.",
         "notYours": "You cannot delete what someone else added. Only the person who added it, or the GM, can.",
-        "othersKept": "{{count}} added by someone else will be kept."
+        "othersKept": "{{count}} added by someone else will be kept.",
+        "fixedKept": "{{count}} that cannot be deleted, such as bundled files, will be kept."
       }
     },
     "character": {
@@ -3854,6 +3934,81 @@
           "chamber": "Chamber"
         },
         "roleIn": {
+          "stoneDungeon": {
+            "entrance": "Way Down",
+            "hall": "Hall of the Spring",
+            "treasure": "Treasury",
+            "boss": "Lair of the Maze’s Master",
+            "deadEnd": "Dead End",
+            "chamber": "Chamber",
+            "guard": "Guardroom",
+            "store": "Storeroom",
+            "armory": "Armoury",
+            "shrine": "Prayer Room",
+            "cells": "Cells",
+            "remains": "Room of Bones"
+          },
+          "crypt": {
+            "entrance": "Way Down",
+            "hall": "Crypt Hall",
+            "treasure": "Grave Goods",
+            "boss": "Founder’s Tomb",
+            "deadEnd": "Far Tomb",
+            "chamber": "Tomb",
+            "burial": "Burial Chamber",
+            "chapel": "Chapel",
+            "offerings": "Offerings",
+            "tomb": "Tomb"
+          },
+          "ruins": {
+            "entrance": "Fallen Porch",
+            "hall": "Fountain Court",
+            "treasure": "Ruined Treasury",
+            "boss": "Far Altar",
+            "deadEnd": "Buried Room",
+            "chamber": "Ruined Room",
+            "library": "Ruined Library",
+            "store": "Ruined Storeroom",
+            "shrine": "Ruined Shrine",
+            "garden": "Overgrown Garden",
+            "remains": "Room of Bones"
+          },
+          "cavern": {
+            "entrance": "Old Camp",
+            "hall": "Great Cavern",
+            "treasure": "Crystal Hollow",
+            "boss": "Den",
+            "deadEnd": "Blind Hollow",
+            "chamber": "Rock Chamber"
+          },
+          "lavaCavern": {
+            "entrance": "Fissure",
+            "hall": "Lava Cavern",
+            "treasure": "Ore Hollow",
+            "boss": "Fire’s Den",
+            "deadEnd": "Smoke Hollow",
+            "chamber": "Scorched Chamber"
+          },
+          "iceCave": {
+            "entrance": "Crevasse",
+            "hall": "Ice Cavern",
+            "treasure": "Crystal Hollow",
+            "boss": "Ice Den",
+            "deadEnd": "Frozen Dead End",
+            "chamber": "Ice Chamber"
+          },
+          "sandTomb": {
+            "entrance": "Sealed Entrance",
+            "hall": "Pillared Hall",
+            "treasure": "King’s Treasury",
+            "boss": "King’s Chamber",
+            "deadEnd": "Sand-Filled Room",
+            "chamber": "Side Chamber",
+            "burial": "Household Tomb",
+            "offerings": "Grave Goods",
+            "embalming": "Embalming Room",
+            "tomb": "Royal Tomb"
+          },
           "illegalBar": {
             "entrance": "Front shop",
             "hall": "Bar room",
@@ -3979,6 +4134,7 @@
           "church": "Church",
           "bridge": "Bridge",
           "jetty": "Pier",
+          "lava": "Lava",
           "roofUnit": "Rooftop unit",
           "counter": "Counter",
           "stool": "Stool",
@@ -4106,7 +4262,8 @@
           "tortureRack": "Torture rack",
           "hangingChains": "Hanging chains",
           "bloodSigil": "Blood sigil",
-          "throneSigil": "Throne sigil"
+          "throneSigil": "Throne sigil",
+          "summoningCircle": "Summoning circle"
         },
         "summary": {
           "title": "Dungeon notes",
@@ -4211,13 +4368,21 @@
         },
         "battlefield": {
           "props": {
+            "climate": "Land",
             "composition": "Made up of",
             "amounts": "How much of each",
             "townStyle": "Towns",
             "models": "Stand trees, rocks, houses and bridges as 3D models (seen on a 3D table)",
             "zones": "Paint the starting areas",
-            "costs": "Make slow ground cost more to cross",
+            "costs": "Make slow ground cost more to cross (and lava burn)",
             "relief": "Mountain height (cells)"
+          },
+          "climate": {
+            "green": "Green",
+            "snow": "Snow",
+            "desert": "Desert",
+            "marsh": "Marsh",
+            "volcano": "Volcano"
           },
           "composition": {
             "town": "All town",
@@ -4226,6 +4391,30 @@
             "fort": "Mountain fort",
             "port": "Harbour town",
             "lake": "Woods and lake",
+            "plain": "Open plain",
+            "forest": "Deep woods",
+            "valley": "Mountain valley",
+            "twinTowns": "Two towns",
+            "lakeTown": "Lakeside town",
+            "townAndFort": "Town and fort",
+            "riverFort": "River fort",
+            "coastFort": "Coastal fort",
+            "snowPlain": "Snowfield",
+            "snowTown": "Snowy town",
+            "snowFort": "Snow mountain fort",
+            "frozenLake": "Frozen lake",
+            "desert": "Desert",
+            "oasis": "Oasis town",
+            "canyon": "Canyon",
+            "desertFort": "Desert fort",
+            "marsh": "Wetlands",
+            "marshVillage": "Bog village",
+            "marshWood": "Swamp woods",
+            "marshFort": "Bog fort",
+            "volcano": "Lava slopes",
+            "volcanoTown": "Town under a volcano",
+            "lavaFort": "Lava fort",
+            "burntWood": "Burnt woods",
             "own": "Your own"
           },
           "part": {
@@ -4273,7 +4462,20 @@
             "lake": "Lake",
             "sea": "Sea",
             "house": "Buildings",
-            "rampart": "Walls, towers"
+            "rampart": "Walls, towers",
+            "snowPlain": "Snowfield",
+            "frozenShallows": "Frozen shallows",
+            "frozenRiver": "Frozen river",
+            "frozenLake": "Frozen lake",
+            "desertPlain": "Desert",
+            "scrub": "Scrub",
+            "marshPlain": "Wet grass",
+            "bog": "Bog",
+            "ashPlain": "Ashen ground",
+            "burntForest": "Burnt woods",
+            "lavaCrust": "Lava crust",
+            "lavaRiver": "Lava river",
+            "lavaLake": "Lava lake"
           },
           "houses": "Buildings",
           "bridges": "Bridges",
@@ -5360,7 +5562,8 @@
         "gray": "Gray",
         "white": "White",
         "black": "Black",
-        "bubble": "Bubble colour"
+        "bubble": "Bubble colour",
+        "bubbleInk": "Colour of the writing in the bubble"
       },
       "tab": {
         "unnamedCharacter": "Unnamed character",
@@ -5927,7 +6130,7 @@
           "denied": "“{{name}}” is a stamp this room has stopped, so its name is sent instead"
         },
         "bubble": {
-          "unknownColor": "\"{{color}}\" is not a colour the bubble can be, so it goes out as written. Write a colour name such as red or blue, or #rrggbb",
+          "unknownColor": "\"{{color}}\" is not a colour the chat knows, so the bubble notation goes out as written. Write a colour name such as red or blue, or #rrggbb",
           "nothingSaid": "A bubble colour alone is not a line, so it goes out as written. Add what is said"
         }
       },
@@ -5998,7 +6201,9 @@
         "applyRuby": "Add",
         "removeRuby": "Remove the ruby",
         "clearBubble": "Take the bubble colour off",
-        "bubbleOf": "Make the bubble {{color}}"
+        "bubbleOf": "Make the bubble {{color}}",
+        "clearBubbleInk": "Write it in the line’s own colour",
+        "bubbleInkOf": "Write it in {{color}}"
       }
     },
     "visualNovel": {
@@ -6384,6 +6589,10 @@
         "hazardKind_ice": "Ice (puts a piece off its feet)",
         "hazardKind_briar": "Briars (cut whoever steps in)",
         "hazardKind_vent": "Vent (burns those who stay)",
+        "hazardKind_fire": "Fire (burns those who stay)",
+        "hazardKind_web": "Webs (heavy going)",
+        "hazardKind_spikes": "Spikes (cut whoever steps in)",
+        "hazardKind_electric": "Electrified floor (shocks whoever steps in)",
         "hazardKind_water": "Water (pieces wade or sink in it)",
         "triggerWarpTable": "Table it opens onto",
         "triggerWarpHere": "(this table)",
@@ -6745,14 +6954,43 @@
         "model_shop_front": "Shop (2×2)",
         "model_inn_house": "Inn (3×3)",
         "model_church_steeple": "Church (3×3)",
+        "model_mount_crag": "Crag (1×1)",
+        "model_mount_cragSnow": "Crag, snow (1×1)",
+        "model_mount_cragDesert": "Crag, desert (1×1)",
+        "model_mount_cragVolcano": "Crag, volcano (1×1)",
+        "model_mount_low": "Low mountain (2×2)",
+        "model_mount_lowSnow": "Low mountain, snow (2×2)",
+        "model_mount_lowDesert": "Low mountain, desert (2×2)",
+        "model_mount_lowVolcano": "Low mountain, volcano (2×2)",
+        "model_mount_high": "Mountain (3×3)",
+        "model_mount_highSnow": "Mountain, snow (3×3)",
+        "model_mount_highDesert": "Mountain, desert (3×3)",
+        "model_mount_highVolcano": "Mountain, volcano (3×3)",
+        "model_mount_great": "Great mountain (4×4)",
+        "model_mount_greatSnow": "Great mountain, snow (4×4)",
+        "model_mount_greatDesert": "Great mountain, desert (4×4)",
+        "model_mount_greatVolcano": "Great mountain, volcano (4×4)",
         "model_grove_single": "Grove",
         "model_grove_singleSpring": "Grove (spring)",
         "model_grove_singleAutumn": "Grove (autumn)",
         "model_grove_singleWinter": "Grove (winter)",
+        "model_grove_singleDesert": "Grove (desert)",
+        "model_grove_singleMarsh": "Grove (marsh)",
+        "model_grove_singleBurnt": "Grove (burnt)",
         "model_bridge_wood": "Wooden bridge",
         "model_pier_wood": "Pier",
-        "model_roof_plant": "Rooftop plant",
-        "model_roof_tank": "Rooftop tank"
+        "model_roof_plant": "Rooftop air conditioner",
+        "model_roof_tank": "Rooftop tank",
+        "model_roof_stair": "Roof stairhead",
+        "model_roof_cistern": "Water cistern",
+        "model_roof_antenna": "Radio mast",
+        "model_roof_chiller": "Large air conditioner",
+        "model_roof_solar": "Solar panels",
+        "model_roof_billboard": "Billboard (fireworks)",
+        "model_roof_billboardCoffee": "Billboard (coffee)",
+        "model_roof_hologram": "Sign of light",
+        "model_roof_helipad": "Helipad",
+        "model_roof_garden": "Roof garden"
       }
     },
     "roomArchive": {
@@ -7186,6 +7424,24 @@
         "brightness": "Brightness",
         "shownTo": "Shown to"
       },
+      "groundGroup": {
+        "fire": "Fire and smoke",
+        "liquid": "Water and liquids",
+        "haze": "Fog and wind",
+        "growth": "Plants and creatures",
+        "magic": "Magic",
+        "device": "Devices"
+      },
+      "group": {
+        "fall": "Rain and snow",
+        "air": "Fog and wind",
+        "flutter": "Fluttering",
+        "sky": "Light and sky",
+        "otherworld": "Fire and other worlds"
+      },
+      "weatherGroundLabel": "Change of the ground",
+      "weatherGroundHint": "How strongly snow lies, puddles form and petals gather. At 0% the ground stays as it is.",
+      "weatherWindLabel": "Wind direction",
       "kind": {
         "fog": "Dense fog",
         "rain": "Rain",
@@ -7202,7 +7458,48 @@
         "blaze": "Burning ground",
         "frost": "Frost",
         "water": "Water",
-        "underwater": "Underwater"
+        "underwater": "Underwater",
+        "blizzard": "Blizzard",
+        "hail": "Hail",
+        "diamonddust": "Diamond dust",
+        "lowmist": "Creeping mist",
+        "gloom": "Dark haze",
+        "gale": "Gale",
+        "petals": "Cherry petals",
+        "leaves": "Falling leaves",
+        "feathers": "Feathers",
+        "confetti": "Confetti",
+        "butterflies": "Butterflies",
+        "soapbubbles": "Soap bubbles",
+        "clouds": "Cloudy",
+        "sunbeams": "Sunbeams",
+        "fireflies": "Fireflies",
+        "rainbow": "Rainbow",
+        "aurora": "Aurora",
+        "meteors": "Shooting stars",
+        "firerain": "Rain of fire",
+        "signs": "Digital rain",
+        "smoke": "Smoke screen",
+        "oil": "Oil",
+        "blood": "Pool of blood",
+        "quicksand": "Quicksand",
+        "whirlwind": "Whirlwind",
+        "briar": "Briars",
+        "web": "Spider webs",
+        "grass": "Tall grass",
+        "flowers": "Flower field",
+        "mushrooms": "Mushrooms and spores",
+        "insects": "Swarm of insects",
+        "circle": "Magic circle",
+        "barrier": "Barrier",
+        "holy": "Holy light",
+        "shadowpool": "Pool of shadow",
+        "wisps": "Will-o'-the-wisps",
+        "rift": "Rift",
+        "crystal": "Crystals",
+        "electric": "Electrified floor",
+        "hologram": "Hologram floor",
+        "spikes": "Spiked floor"
       },
       "blocksSightLabel": "Blocks sight",
       "brightnessLabel": "Brightness",
@@ -8160,6 +8457,53 @@
       "offerActionUp_cargo": "Get up and be loaded",
       "part": {
         "attach": "Make a part of {{body}}",
+        "offer": "Make {{name}} a part of {{body}}?",
+        "offerAction": "Make it a part",
+        "joinChosen": "Make the {{count}} chosen parts of {{body}}",
+        "setup": {
+          "open": "Parts…",
+          "title": "Parts - {{name}}",
+          "add": "Add parts (names, each with its HP)",
+          "example": "head30 right-arm20 left-arm20",
+          "addButton": "Add",
+          "sets": "All at once",
+          "set_humanoid": "Humanoid",
+          "set_beast": "Beast",
+          "set_dragon": "Dragon",
+          "word_head": "head",
+          "word_body": "body",
+          "word_rightArm": "right-arm",
+          "word_leftArm": "left-arm",
+          "word_legs": "legs",
+          "word_wings": "wings",
+          "word_tail": "tail",
+          "word_foreLegs": "forelegs",
+          "word_hindLegs": "hind-legs",
+          "word_rightWing": "right-wing",
+          "word_leftWing": "left-wing",
+          "none": "No parts yet. Write a name above and a part is made on the body.",
+          "name": "Name of the part",
+          "now": "{{life}} left of {{name}}",
+          "max": "Full {{life}} of {{name}}",
+          "life": "HP",
+          "takeOff": "Take off",
+          "more": "More for {{name}}",
+          "openSheet": "Open the sheet",
+          "editLook": "Edit how the parts look",
+          "up": "Move up",
+          "down": "Move down",
+          "remove": "Delete",
+          "removeConfirm": "Delete the part “{{name}}”?",
+          "turns": "Turns",
+          "together": "With the body",
+          "own": "Each its own",
+          "ownHeld": "Somebody here runs an older version, so they act with the body for now",
+          "pick": "Choose from the pieces on the table",
+          "pickNone": "No piece on the table can be made a part.",
+          "pickJoin": "Make the {{count}} chosen parts",
+          "readOnly": "You cannot change the parts of this piece.",
+          "cannotMake": "New parts cannot be made in this room."
+        },
         "someone": "Part",
         "detach": "Stop being a part of {{body}}",
         "turns": {
@@ -8964,12 +9308,12 @@
           "name": "Weather and ambient effects",
           "summary": "Lays a state over the whole table or a stretch of it: rain, snow, a poison swamp, a wall of fire.",
           "way": "For a stretch of the table, right-click an empty spot and choose under “Place ambient effect”. Weather over the whole table is set in “Table settings”.",
-          "keywords": "weather rain snow mist swamp lava fire ambience"
+          "keywords": "weather rain snow blizzard mist wind petals leaves rainbow aurora fireflies swamp lava fire smoke briars web grass flowers mushrooms magic circle barrier crystal spikes ambience"
         },
         "water": {
           "name": "Water",
           "summary": "Puts down ponds, rivers and shores. The whole table can be put under water as well.",
-          "way": "Right-click an empty spot on the table and choose “Water” under “Place ambient effect”.",
+          "way": "Right-click an empty spot on the table and choose “Water” under “Place ambient effect” → “Water and liquids”.",
           "keywords": "pond river sea shore waterfall underwater swim"
         },
         "groundBrush": {
@@ -17066,6 +17410,25 @@
     "numberStepper": {
       "fewer": "One less: {{what}}",
       "more": "One more: {{what}}"
+    },
+    "tickBar": {
+      "label": "Select several",
+      "all": "Select all",
+      "allOf": "Select all \"{{name}}\"",
+      "none": "Deselect all",
+      "rangeHint": "Hold Shift while ticking one to select everything between it and the last one ticked",
+      "image": {
+        "count": "{{ticked}} of {{shown}} selected",
+        "elsewhere": "{{count}} more under other tags"
+      },
+      "audio": {
+        "count": "{{ticked}} of {{shown}} selected",
+        "elsewhere": "{{count}} more in other categories"
+      },
+      "model": {
+        "count": "{{ticked}} of {{shown}} selected",
+        "elsewhere": "{{count}} more under other tags"
+      }
     }
   },
   "error": {}

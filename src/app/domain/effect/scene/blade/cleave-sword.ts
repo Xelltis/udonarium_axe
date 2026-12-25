@@ -1,8 +1,8 @@
 import type { BladeTones } from '@axe/domain/effect/scene/blade/blade-tones';
-import { greatBlade } from '@axe/domain/effect/scene/blade/great-blade';
 import type { CutFrame } from '@axe/domain/effect/scene/blade/slash-swing';
 import type { Stage, Staged } from '@axe/domain/effect/scene/choreography';
-import type { Point } from '@axe/domain/effect/scene/parts';
+import type { EffectRibbon } from '@axe/domain/effect/scene/effect-scene';
+import { glow, type Point } from '@axe/domain/effect/scene/parts';
 
 /*
  * The great blade of a cleave. It is raised high over the target, held from a little on its caster's
@@ -14,8 +14,8 @@ import type { Point } from '@axe/domain/effect/scene/parts';
  */
 
 /** How long the blade is, in cells, and against how tall the target stands, at the least. */
-const LENGTH_CELLS = 2.2;
-const LENGTH_BY_TALL = 1.8;
+const LENGTH_CELLS = 3.4;
+const LENGTH_BY_TALL = 2.7;
 /** Where along the blade, from its point, it is held. */
 const HELD_AT = 0.86;
 /** How far over the target's head it is held raised, and on its caster's side, in cells. */
@@ -28,22 +28,18 @@ const PULLED_BACK = 0.3;
 const LIES = 0.87;
 const BURIED_PAST = 0.5;
 const BURIED_DEEP = 0;
-/** Where along the blade, from its point, the middle of its fan lies, and how wide the fan is, as shares of its length. */
-const FAN_AT = 0.08;
-const FAN_WIDE = 0.24;
-/** How much broader its blade is than a great sword's, how broad that is against its length, and where its shoulders are from its point. */
-const BROAD = 1.75;
-const BROAD_WIDE = 0.14 * BROAD;
-const SHOULDERS = 0.72;
-/** How wide the edge about the blade is along it, from its point to its shoulders, against its width there. */
-const EDGE_SHAPE: readonly (readonly [along: number, wide: number])[] = [
-  [0, 0.1],
-  [0.06, 0.5],
-  [0.2, 0.8],
-  [0.5, 0.94],
-  [1, 1],
+/** How deep the fan its fall leaves is, in from the path of its point, as a share of its length. */
+const FAN_WIDE = 0.62;
+const FAN_STEPS = 24;
+/** Where the light thrown off its edge lies on either side, by shares of its length: from its point, out from its middle, and how wide. */
+const EDGE_LIT: readonly (readonly [share: number, out: number, wide: number])[] = [
+  [0, 0.02, 0.04],
+  [0.12, 0.11, 0.1],
+  [0.4, 0.15, 0.12],
+  [0.7, 0.16, 0.08],
 ];
-const FAN_STEPS = 12;
+/** Where along the blade, from its point, a glint sets out from towards its point. */
+const GLINT_FROM = 0.72;
 /** How far behind it, through its fall, each afterimage hangs. */
 const GHOSTS_LAG = [0.22, 0.42];
 
@@ -56,6 +52,8 @@ export interface CleaveSword {
   readonly down: Point;
   /** Level and towards its caster, and up. */
   readonly toward: Point;
+  /** How high the ground it strikes lies, which no light of it falls under. */
+  readonly groundZ: number;
 }
 
 /** Where the blade of a cleave on a stage is held; see the head of this file. */
@@ -81,6 +79,7 @@ export function cleaveSwordOf(stage: Stage, frame: CutFrame): CleaveSword {
     },
     down: { x: tip.x - lies.x * held, y: tip.y - lies.y * held, z: tip.z - lies.z * held },
     toward,
+    groundZ: stage.groundZ,
   };
 }
 
@@ -144,37 +143,55 @@ export interface CleaveLook {
 }
 
 /**
- * The blade held so: a great sword broad as a cleaver, its steel deep within pale edges, and about
- * its blade an edge of its own colour, light thrown about that.
+ * The blade held so: a great sword that is a slab of raw iron, its worn edge turned the way it falls, light only
+ * as it forms, a glint running down it to its point and a little of its colour thrown off its edge.
  */
-export function drawCleaveSword(drawn: Staged, sword: CleaveSword, hold: CleaveHold, look: CleaveLook): void {
-  const axis = { x: -hold.way.x, y: -hold.way.y, z: -hold.way.z };
-  const tip = upCleave(sword, hold, 0);
-  if (look.alpha > 0.01) {
-    const points = EDGE_SHAPE.map(([share]) => upCleave(sword, hold, share * SHOULDERS));
-    const widths = EDGE_SHAPE.map(([, wide]) => sword.length * BROAD_WIDE * wide * (0.3 + 0.7 * look.formed));
-    drawn.ribbons.push(
-      {
-        points,
-        widths: widths.map((width) => width * 2.4),
-        color: look.tones.glow,
-        alpha: 0.35 * look.alpha,
-        blend: 'light',
-        soft: 1,
-      },
-      {
-        points,
-        widths: widths.map((width) => width * 1.32 + sword.cell * 0.03),
-        color: look.tones.body,
-        core: look.tones.pale,
-        alpha: look.alpha,
-        blend: 'color',
-      }
-    );
+export function drawCleaveSword(
+  drawn: Staged,
+  sword: CleaveSword,
+  hold: CleaveHold,
+  look: CleaveLook,
+  ghost = false
+): void {
+  if (look.alpha <= 0.01) return;
+  const middle = upCleave(sword, hold, 0.5);
+  const { x, y } = sword.toward;
+  drawn.things.push({
+    shape: 'greatsword',
+    ...middle,
+    size: sword.length * (0.6 + 0.4 * look.formed),
+    way: hold.way,
+    face: { x: -y, y: x, z: 0 },
+    color: look.tones.body,
+    alpha: look.alpha,
+    alight: ghost ? 1 : 1 - look.formed,
+    ghost,
+  });
+  if (ghost) return;
+  if (look.glint > 0 && look.glint < 1) {
+    const shine = Math.sin(Math.PI * look.glint);
+    const at = upCleave(sword, hold, GLINT_FROM * (1 - look.glint));
+    drawn.motes.push(glow(at, sword.length * 0.42 * shine, look.tones.pale, 0.8 * shine, look.forward), {
+      ...glow(at, sword.length * 0.34 * shine, '#ffffff', shine, look.forward + 1),
+      shape: 'star',
+    });
   }
-  const blade = greatBlade(tip, axis, sword.length, { ...look, broad: BROAD });
-  drawn.ribbons.push(...blade.ribbons);
-  drawn.motes.push(...blade.motes);
+  const edge = { x: hold.way.z * x, y: hold.way.z * y, z: -(hold.way.x * x + hold.way.y * y) };
+  for (const side of [1, -1]) {
+    const beside = (share: number, out: number): Point => {
+      const at = upCleave(sword, hold, share);
+      const far = side * out * sword.length;
+      return { x: at.x + edge.x * far, y: at.y + edge.y * far, z: Math.max(sword.groundZ, at.z + edge.z * far) };
+    };
+    drawn.ribbons.push({
+      points: EDGE_LIT.map(([share, out]) => beside(share, out)),
+      widths: EDGE_LIT.map(([, , wide]) => sword.length * wide),
+      color: look.tones.glow,
+      alpha: 0.2 * look.alpha,
+      blend: 'light',
+      soft: 1,
+    });
+  }
 }
 
 /** The afterimages of the blade hanging behind it `fallen` of the way through its fall. */
@@ -182,14 +199,19 @@ export function drawFallGhosts(drawn: Staged, sword: CleaveSword, fallen: number
   GHOSTS_LAG.forEach((lag, index) => {
     const behind = fallen - lag;
     if (behind <= 0) return;
-    drawCleaveSword(drawn, sword, fallenHold(sword, behind), { ...look, alpha: look.alpha * (0.42 - 0.18 * index) });
+    drawCleaveSword(
+      drawn,
+      sword,
+      fallenHold(sword, behind),
+      { ...look, alpha: look.alpha * (0.42 - 0.18 * index) },
+      true
+    );
   });
 }
 
 /**
- * The fan the fall leaves, from `tail` to `head` of the way through it: a crescent swept by the
- * blade's length from its point half way up, widening towards where the blade is, dark at its rim
- * and the blade's colour within, and a white line along the point's own path.
+ * The fan the fall leaves, from `tail` to `head` of the way through it: the air swept by the blade's
+ * length, hard along the path of its point and torn into strands within, the more the further behind.
  */
 export function drawFallFan(
   drawn: Staged,
@@ -202,27 +224,15 @@ export function drawFallFan(
   if (head - tail < 0.02 || alpha <= 0.01) return;
   const shares = Array.from({ length: FAN_STEPS + 1 }, (_unused, index) => index / FAN_STEPS);
   const holds = shares.map((share) => fallenHold(sword, tail + (head - tail) * share));
-  const alphas = shares.map((share) => Math.pow(share, 1.4));
-  const points = holds.map((hold) => upCleave(sword, hold, FAN_AT));
-  const widths = shares.map((share) => sword.length * FAN_WIDE * Math.pow(share, 0.8));
-  const edge = holds.map((hold) => upCleave(sword, hold, 0));
+  const lies = holds.map((hold) => hold.way);
+  const sheet = (wider: number, look: Partial<EffectRibbon>): EffectRibbon => {
+    const widths = shares.map((share) => sword.length * FAN_WIDE * Math.pow(share, 0.7) * wider);
+    const points = holds.map((hold, index) => upCleave(sword, hold, widths[index] / 2 / sword.length));
+    return { points, widths, lies, color: tones.body, alpha, blend: 'color', flowed: head * 3, ...look };
+  };
+  const torn = shares.map((share) => 0.2 + 0.5 * (1 - share) + 0.75 * (1 - alpha));
   drawn.ribbons.push(
-    {
-      points,
-      widths: widths.map((width) => width * 1.1 + sword.cell * 0.05),
-      color: tones.rim,
-      alpha: 0.9 * alpha,
-      alphas,
-      blend: 'color',
-    },
-    { points, widths, color: tones.body, core: tones.pale, leans: -0.5, alpha, alphas, blend: 'color' },
-    {
-      points: edge,
-      widths: shares.map((share) => sword.cell * 0.14 * Math.pow(share, 0.6)),
-      color: '#ffffff',
-      alpha,
-      alphas,
-      blend: 'color',
-    }
+    sheet(1.08, { color: tones.rim, torn: torn.map((share) => share - 0.05) }),
+    sheet(1, { core: tones.pale, torn })
   );
 }
