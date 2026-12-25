@@ -1,6 +1,6 @@
 import { TestBed } from '@angular/core/testing';
 import { AssetOwnershipService } from '@axe/application/file/asset-ownership.service';
-import { AssetRemovalService } from '@axe/application/file/asset-removal.service';
+import { AssetRemovalService, STORE_LOT, STORE_LOT_MS } from '@axe/application/file/asset-removal.service';
 import { TRANSLATE_FN } from '@axe/application/i18n/translate.token';
 import { RolePermissionService } from '@axe/application/permission/role-permission.service';
 import { ConfirmService } from '@axe/application/ui/confirm.service';
@@ -341,6 +341,22 @@ describe('AssetRemovalService', () => {
       await vi.advanceTimersByTimeAsync(0);
 
       expect(remove.mock.calls).toEqual([[pictureId], [otherId]]);
+    });
+
+    it('takes many out a lot at a time, so that the room server is not asked for more than it takes in a minute', async () => {
+      remove.mockResolvedValue('removed');
+      const many = Array.from({ length: STORE_LOT * 2 + 1 }, (_, at) => at.toString(16).padStart(64, '0'));
+
+      expect(service.remove('image', many)).toBe(many.length);
+      const asked: number[] = [];
+      for (let minute = 0; minute < 6; minute++) {
+        await vi.advanceTimersByTimeAsync(minute === 0 ? 0 : STORE_LOT_MS);
+        asked.push(remove.mock.calls.length);
+        remove.mockClear();
+      }
+
+      expect(asked).toEqual([STORE_LOT, STORE_LOT, 1 + STORE_LOT, STORE_LOT, 1, 0]);
+      expect(many.every((identifier) => AssetRemoval.get(identifier)?.isRemoved)).toBe(true);
     });
 
     /** How long the tries again of one request take in all. */

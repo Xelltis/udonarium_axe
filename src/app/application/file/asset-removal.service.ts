@@ -26,6 +26,14 @@ import { ImageTag, SYSTEM_RESERVED_TAG } from '@axe/domain/media/image-tag';
 import { Jukebox } from '@axe/domain/media/jukebox';
 import { ModelTag } from '@axe/domain/media/model-tag';
 
+/**
+ * How many the room's store is asked to take out in one go, and how long the next lot waits. A room
+ * server counts what one sender adds and takes out together, a hundred a minute, and each is asked for
+ * twice (see {@link AssetRemovalService.remove}), so a lot this small leaves room for what is added meanwhile.
+ */
+export const STORE_LOT = 30;
+export const STORE_LOT_MS = 60_000;
+
 /** The words for asking and telling, for each kind removed. */
 const WORDS: Readonly<Record<AssetRemovalKind, { title: string; confirm: string; removed: string }>> = {
   image: {
@@ -113,8 +121,8 @@ export class AssetRemovalService {
    * Removes them from the room, those this seat may, and gives back how many were. What the room is
    * playing of the sounds, as music, a background sound or the cut-in shown, is stopped first, and a
    * jingle among them is ended as though it had played out, so that nothing it plays names one gone.
-   * The room's store is asked once more a while later, for bytes a player's upload under way put
-   * there after them.
+   * The room's store is asked for a lot at a time ({@link STORE_LOT}), and once more a while later, for
+   * bytes a player's upload under way put there after them.
    */
   remove(kind: AssetRemovalKind, identifiers: readonly string[]): number {
     const targets = this.removable(kind, identifiers);
@@ -124,10 +132,8 @@ export class AssetRemovalService {
       for (const identifier of targets) AssetRemoval.remove(identifier, kind);
     });
     const roomKey = Network.roomKey;
-    for (const identifier of targets) this.takeOutOfStore(identifier, roomKey);
-    setTimeout(() => {
-      for (const identifier of targets) this.takeOutOfStore(identifier, roomKey);
-    }, ASSET_LAST_TRY_DELAY_MS);
+    this.takeOutInLots(targets, roomKey);
+    setTimeout(() => this.takeOutInLots(targets, roomKey), ASSET_LAST_TRY_DELAY_MS);
     return targets.length;
   }
 
@@ -147,8 +153,20 @@ export class AssetRemovalService {
    * an older version put them up again.
    */
   takeOut(identifiers: readonly string[]): void {
-    for (const identifier of identifiers) {
-      if (this.mayRemove(identifier)) this.takeOutOfStore(identifier, Network.roomKey);
+    this.takeOutInLots(
+      identifiers.filter((identifier) => this.mayRemove(identifier)),
+      Network.roomKey
+    );
+  }
+
+  /** Asks the room's store to take out these, the first lot now and one more each {@link STORE_LOT_MS}. */
+  private takeOutInLots(identifiers: readonly string[], roomKey: string | null): void {
+    const takeOut = (lot: readonly string[]) => {
+      for (const identifier of lot) this.takeOutOfStore(identifier, roomKey);
+    };
+    takeOut(identifiers.slice(0, STORE_LOT));
+    for (let at = STORE_LOT; at < identifiers.length; at += STORE_LOT) {
+      setTimeout(() => takeOut(identifiers.slice(at, at + STORE_LOT)), (at / STORE_LOT) * STORE_LOT_MS);
     }
   }
 
