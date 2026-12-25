@@ -193,6 +193,19 @@ export class TriggerFireService {
   }
 
   /**
+   * Springs the ground over a cell that goes off only as a walk ends, for a piece that has come to rest there
+   * after steps none of which was known to be the last.
+   */
+  rested(piece: GameCharacter, grid: CellGrid, cell: number): TriggerFiring[] {
+    const wants = (trigger: TableTrigger) => trigger.firesOn === 'stop';
+    return this.springing(piece, grid, cell, wants, () => {
+      const firings = this.history.recordApart(() => this.fire(piece, grid, cell, true, wants));
+      emitPieceStepped({ piece: piece.identifier, from: cell, cell, ending: true });
+      return firings;
+    });
+  }
+
+  /**
    * Springs whatever the piece is standing on as a turn of theirs opens or closes.
    *
    * Ground that burns, chokes or heals is ground a piece stands in rather than ground it

@@ -84,6 +84,8 @@ describe('the list of keys', () => {
       'nextTarget',
       'disclosure',
       'ruler',
+      'walk',
+      'walkHex',
       'copy',
       'paste',
     ]);

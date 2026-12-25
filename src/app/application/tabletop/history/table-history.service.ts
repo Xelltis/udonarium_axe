@@ -7,11 +7,16 @@ import { trackLazyLoad } from '@axe/core/util/lazy-loads';
 export interface FollowedAction {
   /** Runs work as part of it, whatever the work changes. */
   include<T>(work: () => T): T;
+  /**
+   * Says that nothing goes on for now, though it may be gone on with. Before the reader takes anything back,
+   * `settle` is called to end it, so that it is what is taken back. Null says that it goes on again.
+   */
+  rest(settle: (() => void) | null): void;
   /** Ends it. Nothing more is kept, however often it is ended. */
   end(): void;
 }
 
-const UNKEPT: FollowedAction = { include: (work) => work(), end: () => undefined };
+const UNKEPT: FollowedAction = { include: (work) => work(), rest: () => undefined, end: () => undefined };
 
 /**
  * Keeps what this seat does to the table, so it can be taken back and made again.
@@ -79,12 +84,12 @@ export class TableHistoryService {
   }
 
   /**
-   * Starts keeping what becomes of one thing as an action of its own that goes on by itself, as a piece
-   * walking does, however much the hand does meanwhile. Not to be taken back, as {@link quietly} has it,
+   * Starts keeping what becomes of a thing, or of several, as an action of its own that goes on by itself, as
+   * a piece walking does, however much the hand does meanwhile. Not to be taken back, as {@link quietly} has it,
    * where it is started in work that is not.
    */
-  follow(object: GameObject): FollowedAction {
-    return this.engine()?.follow(object) ?? UNKEPT;
+  follow(followed: GameObject | readonly GameObject[]): FollowedAction {
+    return this.engine()?.follow([followed].flat()) ?? UNKEPT;
   }
 
   /**

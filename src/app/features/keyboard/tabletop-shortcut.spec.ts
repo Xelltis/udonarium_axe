@@ -1,5 +1,5 @@
 import { shortcutProbesOf } from '@axe/domain/ui/keyboard-shortcuts';
-import { TabletopKeyContext, tabletopKeyDown } from '@axe/features/keyboard/tabletop-shortcut';
+import { TabletopKeyContext, tabletopKeyDown, walkOfCommand } from '@axe/features/keyboard/tabletop-shortcut';
 
 describe('tabletopKeyDown', () => {
   const idle: TabletopKeyContext = {
@@ -51,6 +51,29 @@ describe('tabletopKeyDown', () => {
     expect(tabletopKeyDown('m', idle)).toBe('toggleRuler');
     expect(tabletopKeyDown('Ｍ', idle)).toBe('toggleRuler');
     expect(tabletopKeyDown('M', { ...idle, shift: true })).toBeNull();
+  });
+
+  it('walks the picked pieces on W, A, S, D, Z and C, by where the keys stand, and not with anything held', () => {
+    const on = (code: string, context: Partial<TabletopKeyContext> = {}, key = '') =>
+      tabletopKeyDown(key, { ...idle, code, ...context });
+
+    expect(['KeyW', 'KeyA', 'KeyS', 'KeyD', 'KeyZ', 'KeyC'].map((code) => on(code))).toEqual([
+      'walk:forward',
+      'walk:left',
+      'walk:back',
+      'walk:right',
+      'walk:backLeft',
+      'walk:backRight',
+    ]);
+    expect(on('KeyW', {}, 'Process')).toBe('walk:forward');
+    expect(on('KeyZ', { chord: true }, 'z')).toBeNull();
+    expect(on('KeyW', { shift: true }, 'W')).toBeNull();
+    expect(on('KeyW', { alt: true })).toBeNull();
+    expect(on('KeyW', { typing: true })).toBeNull();
+    expect(on('KeyW', { focus: 'pressed' })).toBeNull();
+    expect(on('KeyW', { modal: true })).toBeNull();
+    expect(walkOfCommand('walk:backLeft')).toBe('backLeft');
+    expect(walkOfCommand('target')).toBeNull();
   });
 
   it('aims at the next piece of the other side on Tab, and the one before on Shift+Tab, but not while typing', () => {

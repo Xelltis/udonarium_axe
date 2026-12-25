@@ -1,19 +1,16 @@
-import { PieceNameService } from '@axe/application/character/piece-name.service';
-import { TranslateFn } from '@axe/application/i18n/translate.token';
 import { CastPlaceService } from '@axe/application/tabletop/cast-place/cast-place.service';
 import { EngagementZoneService } from '@axe/application/tabletop/engagement-zone.service';
 import { MovePlannerService } from '@axe/application/tabletop/move-planner.service';
 import { MoveRangeService } from '@axe/application/tabletop/move-range.service';
+import { MoveRefusalService } from '@axe/application/tabletop/move-refusal.service';
 import { MoveWardenService } from '@axe/application/tabletop/move-warden.service';
 import { PieceLinksService } from '@axe/application/tabletop/piece-links.service';
 import { RideService } from '@axe/application/tabletop/ride.service';
 import { TriggerFireService } from '@axe/application/tabletop/trigger-fire.service';
 import { MultiMovableService } from '@axe/application/ui/multi-movable.service';
 import { SnackbarService } from '@axe/application/ui/snackbar.service';
-import { ObjectStore } from '@axe/core/sync/object-store';
 import { GameCharacter } from '@axe/domain/character/game-character';
 import { PresetSound, SoundEffect } from '@axe/domain/media/sound-effect';
-import { Config } from '@axe/domain/peer/config';
 import { PeerCursor } from '@axe/domain/peer/peer-cursor';
 import { benchIdOf } from '@axe/domain/tabletop/tabletop-object';
 import { MovableDirective } from '@axe/ui/directives/movable.directive';
@@ -30,9 +27,7 @@ export interface PieceCarrySources {
   readonly castPlaces: CastPlaceService;
   readonly multiMovable: MultiMovableService;
   readonly snackbar: SnackbarService;
-  readonly names: PieceNameService;
-  readonly store: ObjectStore;
-  readonly t: TranslateFn;
+  readonly refusals: MoveRefusalService;
   /** The piece carried, or null while none is bound. */
   readonly character: () => GameCharacter | null;
   /** Whether the piece is locked in place. */
@@ -77,52 +72,12 @@ export class PieceCarry {
     if (this.asksForTheOtherMove(event) === this.isStrictMove()) return;
     const character = this.from.character();
     if (!character || this.from.locked()) return;
-    const { movePlan, ride, snackbar, names, t } = this.from;
+    const { movePlan, refusals, snackbar } = this.from;
     if (!movePlan.begin(character)) {
-      const seat = ride.seatOf(character);
-      const carriedBy = seat === 'passenger' || seat === 'cargo' ? ride.mountOf(character) : null;
-      const unridden = character.mountable === '1' && !ride.riderOf(character) && !PeerCursor.isMyselfGameMaster;
-      if (carriedBy || unridden) {
-        queueMicrotask(() => this.from.movable()?.cancel());
-        const why = carriedBy ? 'feature.ride.carriedInPlace' : 'feature.ride.noRider';
-        snackbar.show(
-          t(why, {
-            name: names.shown(character),
-            mount: carriedBy ? names.shown(carriedBy) : '',
-          })
-        );
-        return;
-      }
-      const rideRefusal = ride.moveRefusal(character);
-      if (rideRefusal) {
-        queueMicrotask(() => this.from.movable()?.cancel());
-        const mount = ride.mountOf(character) ?? ride.leftMountOf(character);
-        snackbar.show(
-          t(`feature.ride.${rideRefusal}`, {
-            name: names.shown(character),
-            mount: mount ? names.shown(mount) : '',
-          })
-        );
-        return;
-      }
-      if (this.isHeldByZone(character)) {
-        queueMicrotask(() => this.from.movable()?.cancel());
-        const holder = this.from.store.get<GameCharacter>(character.grabbedBy);
-        const why =
-          character.downed === '1'
-            ? 'feature.zone.downInPlace'
-            : character.heldFast === '1'
-              ? 'feature.zone.heldFastInPlace'
-              : holder instanceof GameCharacter
-                ? 'feature.zone.grabbedInPlace'
-                : 'feature.zone.heldInPlace';
-        snackbar.show(
-          t(why, {
-            name: names.shown(character),
-            holder: holder instanceof GameCharacter ? names.shown(holder) : '',
-          })
-        );
-      }
+      const why = refusals.ofSeat(character) ?? refusals.ofRules(character);
+      if (why === null) return;
+      queueMicrotask(() => this.from.movable()?.cancel());
+      snackbar.show(why);
       return;
     }
     queueMicrotask(() => this.from.movable()?.cancel());
@@ -197,15 +152,6 @@ export class PieceCarry {
   }
 
   /**
-   * Whether an engagement zone holds the piece whatever kind of move it makes, in a room that holds
-   * pieces to the way they could walk. The game master may still carry it.
-   */
-  private isHeldByZone(character: GameCharacter): boolean {
-    if (!this.isStrictMove() || PeerCursor.isMyselfGameMaster) return false;
-    return this.from.zones.kindFor(character, '') === null;
-  }
-
-  /**
    * Whether the press asks for the other kind of move to the one the room works in.
    *
    * Shift asks for it. In a room that holds pieces to a way they could have walked, it is the
@@ -224,6 +170,6 @@ export class PieceCarry {
   }
 
   private isStrictMove(): boolean {
-    return this.from.store.get<Config>('Config')?.moveStrict === true;
+    return this.from.refusals.isStrict();
   }
 }

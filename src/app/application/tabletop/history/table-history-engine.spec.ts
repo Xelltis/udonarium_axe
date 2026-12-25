@@ -147,6 +147,26 @@ describe('TableHistoryService', () => {
     expect([walker.location.x, rider.location.x, history.nextUndo()]).toEqual([0, 0, null]);
   });
 
+  it('takes a walk of several back as one, gone on with after a rest, and ends one at rest to take it back', () => {
+    const one = piece('Alice');
+    const other = piece('Bob');
+    const walk = history.follow([one, other]);
+    const settle = vi.fn(() => walk.end());
+
+    move(one, 50);
+    move(other, 50);
+    walk.rest(settle);
+    walk.rest(null);
+    move(one, 100);
+    walk.rest(settle);
+    history.undo();
+
+    expect(settle).toHaveBeenCalledTimes(1);
+    expect([one.location.x, other.location.x]).toEqual([0, 0]);
+    history.undo();
+    expect(settle).toHaveBeenCalledTimes(1);
+  });
+
   it('keeps no walk begun quietly, nor gives it to what the hand does meanwhile', () => {
     const walker = piece('Alice');
     const walk = history.quietly(() => history.follow(walker));

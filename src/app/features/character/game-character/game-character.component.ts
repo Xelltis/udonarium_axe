@@ -35,6 +35,7 @@ import type { HudClearance } from '@axe/application/tabletop/hud-frame.service';
 import { ModelActsService } from '@axe/application/tabletop/model-acts.service';
 import { MovePlannerService } from '@axe/application/tabletop/move-planner.service';
 import { MoveRangeService } from '@axe/application/tabletop/move-range.service';
+import { MoveRefusalService } from '@axe/application/tabletop/move-refusal.service';
 import { MoveWardenService } from '@axe/application/tabletop/move-warden.service';
 import { PieceLinksService } from '@axe/application/tabletop/piece-links.service';
 import { PieceMotionsService } from '@axe/application/tabletop/piece-motions.service';
@@ -171,6 +172,7 @@ export class GameCharacterComponent {
   /** Whether the press now on the piece has carried it, rather than only pressed it. */
   private carriedThisPress = false;
   private readonly movePlan = inject(MovePlannerService);
+  private readonly moveRefusals = inject(MoveRefusalService);
   private readonly firstPerson = inject(FirstPersonService);
   private readonly effectAutoPlay = inject(EffectAutoPlayService);
   private readonly effectPlayback = inject(EffectPlaybackService);
@@ -1024,9 +1026,7 @@ export class GameCharacterComponent {
     castPlaces: this.castPlaces,
     multiMovable: this.multiMovable,
     snackbar: this.snackbar,
-    names: this.names,
-    store: this.objectStore,
-    t: this.translateFn,
+    refusals: this.moveRefusals,
     character: () => this.gameCharacter(),
     locked: () => this.isLock,
     movable: () => this.movableRef(),

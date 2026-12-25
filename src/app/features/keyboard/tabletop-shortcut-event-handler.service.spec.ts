@@ -6,12 +6,16 @@ import { DisclosureService } from '@axe/application/permission/disclosure.servic
 import { ReplayStateService } from '@axe/application/replay/replay-state.service';
 import { SHELF_HANDS, type ShelfHands } from '@axe/application/shelf/shelf-hands';
 import { FirstPersonService } from '@axe/application/tabletop/first-person.service';
+import { MovePlannerService } from '@axe/application/tabletop/move-planner.service';
+import { PieceKeyWalkService } from '@axe/application/tabletop/piece-key-walk.service';
 import { PieceTargetService } from '@axe/application/tabletop/piece-target.service';
+import { ThirdPersonService } from '@axe/application/tabletop/third-person.service';
 import { VisionService } from '@axe/application/tabletop/vision.service';
 import { TurnOrderService } from '@axe/application/turn/turn-order.service';
 import { ModalService } from '@axe/application/ui/modal.service';
 import { SelectionSignalService } from '@axe/application/ui/selection-signal.service';
 import { SnackbarService } from '@axe/application/ui/snackbar.service';
+import { UiSignalService } from '@axe/application/ui/ui-signal.service';
 import { ObjectStore } from '@axe/core/sync/object-store';
 import { GameCharacter } from '@axe/domain/character/game-character';
 import { EffectPreset } from '@axe/domain/effect/effect-preset';
@@ -92,6 +96,43 @@ describe('TabletopShortcutEventHandlerService', () => {
 
       expect(event.defaultPrevented).toBe(false);
       expect(shelf.paste).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('walking the pieces', () => {
+    it('asks for the pieces picked to be walked, the one clicked last first, by how far the table is turned', () => {
+      const pressed = vi.spyOn(TestBed.inject(PieceKeyWalkService), 'press').mockReturnValue(true);
+      const one = GameCharacter.create('一', 1, '');
+      const last = GameCharacter.create('二', 1, '');
+      const note = TextNote.create('メモ', '', 14, 1, 1);
+      pick(one, note, last);
+      selection.selectedObject.set({ identifier: last.identifier, className: last.aliasName });
+      TestBed.inject(UiSignalService).tableViewRotation.set({ x: 0, y: 0, z: -90 });
+
+      expect(press('w', { code: 'KeyW' }).defaultPrevented).toBe(true);
+      press('w', { code: 'KeyW', repeat: true });
+
+      expect(pressed.mock.calls.map(([pieces, step]) => [pieces, step.move, step.held])).toEqual([
+        [[last, one], 'forward', false],
+        [[last, one], 'forward', true],
+      ]);
+      expect(pressed.mock.calls[0][1].bearing).toBe(90);
+    });
+
+    it('leaves the keys to the piece followed from behind, but while a move is being worked out', () => {
+      const pressed = vi.spyOn(TestBed.inject(PieceKeyWalkService), 'press').mockReturnValue(true);
+      vi.spyOn(TestBed.inject(ThirdPersonService), 'following').mockReturnValue(true);
+      const planning = vi.spyOn(TestBed.inject(MovePlannerService), 'isPlanning').mockReturnValue(false);
+      pick(GameCharacter.create('一', 1, ''));
+
+      expect(press('w', { code: 'KeyW' }).defaultPrevented).toBe(false);
+      planning.mockReturnValue(true);
+      expect(press('w', { code: 'KeyW' }).defaultPrevented).toBe(true);
+      expect(pressed).toHaveBeenCalledTimes(1);
+    });
+
+    it('leaves a key that walks nothing to the page', () => {
+      expect(press('w', { code: 'KeyW' }).defaultPrevented).toBe(false);
     });
   });
 

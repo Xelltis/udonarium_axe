@@ -31,6 +31,7 @@ import { cheapestPath } from '@axe/domain/tabletop/move/cheapest-path';
 import { walkedHeightAt } from '@axe/domain/tabletop/move/landing-height';
 import { fineGridOf, isSquareGrid } from '@axe/domain/tabletop/move/move-grid';
 import { moveModeTermsOf } from '@axe/domain/tabletop/move/move-mode';
+import { moveNeighbourToward } from '@axe/domain/tabletop/move/move-neighbours';
 import { cellsFrom, stepsFor } from '@axe/domain/tabletop/move/move-steps';
 import {
   cellsCoveredAt,
@@ -628,6 +629,50 @@ export class MovePlanService {
             })
           : new CellBits(plan.reach.count),
     });
+  }
+
+  /**
+   * Draws the settled way on by a cell, over the side of the cell it ends on that `facing` counts
+   * (`moveNeighbourToward`), or takes it back by one where that is the cell it came from. Answers whether it
+   * did: not onto ground out of reach of what the move has left, nor past a wall there, nor onto a cell the
+   * piece could not end the move on.
+   */
+  stretch(facing: number): boolean {
+    const plan = this.held();
+    const terms = this.terms;
+    if (!plan || !terms || this.walking) return false;
+    const to = moveNeighbourToward(plan.grid, plan.from, facing);
+    if (to < 0) return false;
+    if (plan.settled.length > 1 && to === plan.settled[plan.settled.length - 2]) {
+      this.drawBack();
+      return true;
+    }
+    if (!plan.reach.get(to)) return false;
+    const leg = [plan.from, to];
+    const options = { ...terms.options, cornersCut: plan.cornersCut };
+    const walked = walkedPath(plan.grid, leg, this.stopsFor(plan), options);
+    if (!walked.walkable || walked.cost > this.legRoom(plan.budget - plan.spent, plan.jumping)) return false;
+    const { x, y } = cellCenterOf(plan.grid, to);
+    const { landing, nowhere } = this.landingAt(plan, to, plan.from, x, y);
+    if (nowhere) return false;
+    this.nowhere = null;
+    this.settleUnmarked({ ...plan, ahead: leg, landing });
+    return true;
+  }
+
+  /** Takes the settled way back by its last cell, whether that was drawn on by itself or in a longer leg. */
+  private drawBack(): void {
+    const leg = this.legs[this.legs.length - 1]?.ahead.slice(0, -1) ?? [];
+    this.unsettle();
+    const plan = this.held();
+    if (plan && leg.length > 1) this.settleUnmarked({ ...plan, ahead: leg, landing: null });
+  }
+
+  /** Settles a way drawn without marking where it ends as a corner somebody chose. */
+  private settleUnmarked(plan: MovePlan): void {
+    this.held.set(plan);
+    this.settle();
+    this.held.update((settled) => settled && { ...settled, waypoints: plan.waypoints });
   }
 
   /** Takes back the corner set last, and only that one. */

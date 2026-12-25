@@ -2780,9 +2780,11 @@
           "nextTarget": "Target the pieces of the other side one at a time, nearest first",
           "disclosure": "Switch who the picked pieces are disclosed to (GM only ⇔ everyone)",
           "ruler": "Take up or put away the ruler",
+          "walk": "Walk the picked pieces a cell (W is up the screen)",
+          "walkHex": "Walk the picked pieces a cell (W and S up and down, A, D, Z and C aslant)",
           "copy": "Copy what is picked",
           "paste": "Paste what was copied, in another room too",
-          "enter": "Confirm the targets picked for an effect",
+          "enter": "Confirm the targets picked for an effect, or walk the way drawn",
           "escape": "Stop picking targets, or drop the selection",
           "undo": "Undo what you did",
           "redo": "Redo what you undid"

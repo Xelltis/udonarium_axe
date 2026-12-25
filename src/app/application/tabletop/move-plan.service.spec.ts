@@ -311,6 +311,48 @@ describe('MovePlanService', () => {
     expect(plan.settled).toEqual([cell(5, 5), cell(6, 5), cell(7, 5)]);
   });
 
+  describe('drawn on a cell at a time', () => {
+    const NORTH = 0;
+    const EAST = 1;
+    const WEST = 3;
+
+    it('goes on from where the settled way ends, whatever the pointer drew ahead, marking no corner', () => {
+      service.begin(pieceAt(5, 5, 4));
+      service.lookAt(5 * GRID + 10, 8 * GRID + 10);
+
+      expect(service.stretch(EAST)).toBe(true);
+      expect(service.stretch(NORTH)).toBe(true);
+
+      expect(service.wholeWay()).toEqual([cell(5, 5), cell(6, 5), cell(6, 4)]);
+      expect(service.plan()!.waypoints).toEqual([]);
+      expect(service.plan()!.spent).toBe(stepsFor(2));
+    });
+
+    it('goes back by a cell onto the cell it came from, through a leg the pointer settled as well', () => {
+      service.begin(pieceAt(5, 5, 4));
+      service.lookAt(8 * GRID + 10, 5 * GRID + 10);
+      service.settle();
+
+      expect(service.stretch(WEST)).toBe(true);
+      expect(service.wholeWay()).toEqual([cell(5, 5), cell(6, 5), cell(7, 5)]);
+      expect(service.plan()!.spent).toBe(stepsFor(2));
+      expect(service.stretch(WEST)).toBe(true);
+      expect(service.stretch(WEST)).toBe(true);
+      expect(service.wholeWay()).toEqual([cell(5, 5)]);
+    });
+
+    it('goes neither past what the move has left, nor into a wall, nor off the board', () => {
+      wallOver(6, 0, 1);
+      service.begin(pieceAt(5, 0, 1));
+
+      expect(service.stretch(NORTH)).toBe(false);
+      expect(service.stretch(EAST)).toBe(false);
+      expect(service.stretch(WEST)).toBe(true);
+      expect(service.stretch(WEST)).toBe(false);
+      expect(service.wholeWay()).toEqual([cell(5, 0), cell(4, 0)]);
+    });
+  });
+
   it('leaves only what is unspent to reach with after a leg is settled', () => {
     service.begin(pieceAt(5, 5, 3));
     service.lookAt(7 * GRID + 10, 5 * GRID + 10);

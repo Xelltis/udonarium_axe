@@ -1,3 +1,5 @@
+import type { FirstPersonMove } from '@axe/domain/tabletop/first-person/first-person-lattice';
+
 /** What a key on the table asks for, done to the pieces picked out on it. */
 export type TabletopShortcutCommand =
   | 'target'
@@ -9,7 +11,29 @@ export type TabletopShortcutCommand =
   | 'toggleDisclosure'
   | 'toggleRuler'
   | 'copy'
-  | 'paste';
+  | 'paste'
+  | TabletopWalkCommand;
+
+/** A step the pieces picked out are to take, by the way it goes from the top of the screen. */
+export type TabletopWalkCommand = `walk:${FirstPersonMove}`;
+
+/**
+ * The keys that walk the pieces, by where they stand on the keyboard and as the first-person view has them:
+ * the four in the hand on squares, and Z and C besides on hexes, whose ways back lie aslant.
+ */
+const WALKS: ReadonlyMap<string, FirstPersonMove> = new Map([
+  ['KeyW', 'forward'],
+  ['KeyS', 'back'],
+  ['KeyA', 'left'],
+  ['KeyD', 'right'],
+  ['KeyZ', 'backLeft'],
+  ['KeyC', 'backRight'],
+] as const);
+
+/** The way a command walks the pieces, or null for a command that walks none. */
+export function walkOfCommand(command: TabletopShortcutCommand): FirstPersonMove | null {
+  return command.startsWith('walk:') ? (command.slice('walk:'.length) as FirstPersonMove) : null;
+}
 
 /**
  * Where the focus is as a key is pressed: on nothing; on a control pressed with the pointer, which
@@ -35,8 +59,8 @@ export interface TabletopKeyContext {
   /** Shift is down, which turns aiming at the picked pieces into taking every aim away. */
   shift: boolean;
   /**
-   * Where on the keyboard the key is, as `KeyboardEvent.code` tells, which a key held with Alt is
-   * read by, since Option on a Mac writes another letter in its place.
+   * Where on the keyboard the key is, as `KeyboardEvent.code` tells, which the keys that walk the pieces are
+   * read by, and a key held with Alt, since Option on a Mac writes another letter in its place.
    */
   code: string;
 }
@@ -48,7 +72,8 @@ export interface TabletopKeyContext {
  * Alt+T aims at every piece on the table, and Alt+Shift+T at every piece on the side of the one
  * picked, the T read where it stands on the keyboard. Tab aims at the next piece of the other side,
  * nearest first, and Shift+Tab at the one before. G switches who they are disclosed to, and M takes
- * the ruler up or puts it away. The letters are read without regard to case and in their full-width
+ * the ruler up or puts it away. W, A, S and D, and on hexes Z and C, walk the pieces a step ({@link WALKS}).
+ * The letters are read without regard to case and in their full-width
  * forms too, for a board left in Japanese input.
  *
  * Ctrl+C copies the pieces picked and Ctrl+V lays what was copied, with Command on a Mac, where the reader is
@@ -76,7 +101,8 @@ export function tabletopKeyDown(key: string, context: TabletopKeyContext): Table
   if (letter === 't') return context.shift ? 'clearTargets' : 'target';
   if (letter === 'g' && !context.shift) return 'toggleDisclosure';
   if (letter === 'm' && !context.shift) return 'toggleRuler';
-  return null;
+  const walk = context.shift ? undefined : WALKS.get(context.code);
+  return walk ? `walk:${walk}` : null;
 }
 
 function chordOf(key: string, context: TabletopKeyContext): TabletopShortcutCommand | null {
