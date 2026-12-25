@@ -999,7 +999,16 @@
         "jingleThenResume": "Then back to “{{name}}” where it left off",
         "jingleThenResumeUnnamed": "Then back to the music where it left off",
         "jingleThenStay": "Then the music stays stopped",
-        "jingleSkip": "Skip the jingle"
+        "jingleSkip": "Skip the jingle",
+        "tick": "Tick \"{{name}}\"",
+        "tagTicked": "Change the category of the selected sounds",
+        "tagTickedDone": "Sounds now filed under \"{{tag}}\": {{count}}",
+        "tagTickedKept": "{{count}} on a playlist were left as they are, as their category cannot be changed",
+        "addTicked": "Add the selected BGM to the playlist \"{{name}}\"",
+        "addTickedDone": "Added to the playlist \"{{name}}\": {{count}}",
+        "addTickedAlready": "The selected BGM is on the playlist \"{{name}}\" already",
+        "addTickedOthers": "{{count}} that are not BGM were left out, as a playlist takes none",
+        "removeTicked": "Delete the selected sounds from the room"
       },
       "miniJukebox": {
         "stopped": "— Stopped —",
@@ -2885,7 +2894,10 @@
         "lockTag": "Keep to myself",
         "unlockTag": "Stop keeping to myself",
         "lockTagHint": "Show this tag's images only to you and the GM. They no longer appear in anyone else's image lists or pickers. Images already on the table are still seen by everyone",
-        "tagKeptByOther": "Someone else keeps that tag to themselves. Choose another name"
+        "tagKeptByOther": "Someone else keeps that tag to themselves. Choose another name",
+        "tagChanged": "Images now tagged \"{{tag}}\": {{count}}",
+        "makeSecretShort": "Keep",
+        "clearSecretShort": "Free"
       },
       "tooLarge": {
         "one": "“{{name}}” was not loaded because it is too large ({{limits}})",
@@ -2916,7 +2928,8 @@
         "modelRefused": "This 3D model was deleted from the room. Only the GM can add it again.",
         "notRemovable": "Bundled files, files linked by URL and system-reserved images cannot be deleted.",
         "notYours": "You cannot delete what someone else added. Only the person who added it, or the GM, can.",
-        "othersKept": "{{count}} added by someone else will be kept."
+        "othersKept": "{{count}} added by someone else will be kept.",
+        "fixedKept": "{{count}} that cannot be deleted, such as bundled files, will be kept."
       }
     },
     "character": {
@@ -17397,6 +17410,25 @@
     "numberStepper": {
       "fewer": "One less: {{what}}",
       "more": "One more: {{what}}"
+    },
+    "tickBar": {
+      "label": "Select several",
+      "all": "Select all",
+      "allOf": "Select all \"{{name}}\"",
+      "none": "Deselect all",
+      "rangeHint": "Hold Shift while ticking one to select everything between it and the last one ticked",
+      "image": {
+        "count": "{{ticked}} of {{shown}} selected",
+        "elsewhere": "{{count}} more under other tags"
+      },
+      "audio": {
+        "count": "{{ticked}} of {{shown}} selected",
+        "elsewhere": "{{count}} more in other categories"
+      },
+      "model": {
+        "count": "{{ticked}} of {{shown}} selected",
+        "elsewhere": "{{count}} more under other tags"
+      }
     }
   },
   "error": {}

@@ -999,7 +999,16 @@
         "jingleThenResume": "終わると「{{name}}」の続きに戻ります",
         "jingleThenResumeUnnamed": "終わると前の曲の続きに戻ります",
         "jingleThenStay": "終わると止まります",
-        "jingleSkip": "ジングルを飛ばす"
+        "jingleSkip": "ジングルを飛ばす",
+        "tick": "「{{name}}」にチェック",
+        "tagTicked": "選んだ音源の分類を変える",
+        "tagTickedDone": "{{count}}件を「{{tag}}」に分類しました",
+        "tagTickedKept": "再生リストに入っている{{count}}件は、分類を変えられないためそのままです",
+        "addTicked": "選んだBGMを再生リスト「{{name}}」に追加",
+        "addTickedDone": "{{count}}件を再生リスト「{{name}}」に追加しました",
+        "addTickedAlready": "選んだBGMは、もう再生リスト「{{name}}」に入っています",
+        "addTickedOthers": "BGM以外の{{count}}件は、再生リストに入れられないため除きました",
+        "removeTicked": "選んだ音源を部屋から削除"
       },
       "miniJukebox": {
         "stopped": "— 停止中 —",
@@ -2885,7 +2894,10 @@
         "lockTag": "自分専用にする",
         "unlockTag": "自分専用を解く",
         "lockTagHint": "このタグの画像を、自分とGMだけに見えるようにします。ほかの人の画像の一覧や選択画面には出なくなります。卓に置いた画像は、これまでどおり全員に見えます",
-        "tagKeptByOther": "そのタグはほかの人が自分専用にしています。別の名前を付けてください"
+        "tagKeptByOther": "そのタグはほかの人が自分専用にしています。別の名前を付けてください",
+        "tagChanged": "{{count}}枚のタグを「{{tag}}」に変更しました",
+        "makeSecretShort": "秘匿",
+        "clearSecretShort": "解除"
       },
       "tooLarge": {
         "one": "「{{name}}」は大きすぎるため読み込めませんでした（{{limits}}）",
@@ -2916,7 +2928,8 @@
         "modelRefused": "部屋から削除された3Dモデルです。足し直せるのはGMだけです",
         "notRemovable": "同梱のもの、URLで指すもの、システム予約の画像は削除できません",
         "notYours": "ほかの人が上げたものは削除できません。削除できるのは、上げた本人とGMだけです",
-        "othersKept": "ほかの人が上げた{{count}}件は削除せずに残ります。"
+        "othersKept": "ほかの人が上げた{{count}}件は削除せずに残ります。",
+        "fixedKept": "同梱のものなど、削除できない{{count}}件はそのまま残ります。"
       }
     },
     "character": {
@@ -17397,6 +17410,25 @@
     "numberStepper": {
       "fewer": "{{what}}を1つ減らす",
       "more": "{{what}}を1つ増やす"
+    },
+    "tickBar": {
+      "label": "まとめて選ぶ",
+      "all": "全選択",
+      "allOf": "「{{name}}」を全選択",
+      "none": "全解除",
+      "rangeHint": "Shiftキーを押しながらチェックすると、1つ前にチェックしたものとの間もまとめて選べます",
+      "image": {
+        "count": "{{shown}}枚中{{ticked}}枚を選択中",
+        "elsewhere": "ほかのタグに{{count}}枚"
+      },
+      "audio": {
+        "count": "{{shown}}件中{{ticked}}件を選択中",
+        "elsewhere": "ほかの分類に{{count}}件"
+      },
+      "model": {
+        "count": "{{shown}}個中{{ticked}}個を選択中",
+        "elsewhere": "ほかのタグに{{count}}個"
+      }
     }
   },
   "error": {}

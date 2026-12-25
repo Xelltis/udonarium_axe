@@ -1,31 +1,74 @@
 <div class="flex flex-col gap-2" data-testid="model-library">
-  <div class="flex flex-wrap gap-1" role="radiogroup" [attr.aria-label]="'feature.media.modelLibrary.tags' | transloco">
-    <button
-      type="button"
-      role="radio"
-      class="border-ui-border-panel text-ui-muted hover:bg-ui-hover hover:text-ui-text inline-flex cursor-pointer items-center rounded-full border border-solid bg-transparent px-2.5 py-0.75 text-[12px] font-medium whitespace-nowrap"
-      [class.bg-ui-accent-bg!]="shownTag() === ''"
-      [class.text-ui-accent!]="shownTag() === ''"
-      [class.border-ui-accent!]="shownTag() === ''"
-      [attr.aria-checked]="shownTag() === ''"
-      (click)="shownTag.set('')"
+  <div
+    class="bg-ui-panel border-ui-border-panel sticky -top-2 z-2 -mx-2 -mt-2 flex shrink-0 flex-col gap-2 border-b border-solid px-2.5 py-2 backdrop-blur-md"
+  >
+    <div
+      class="flex max-h-16 flex-wrap gap-1 overflow-y-auto"
+      role="radiogroup"
+      [attr.aria-label]="'feature.media.modelLibrary.tags' | transloco"
     >
-      {{ 'feature.media.modelLibrary.everyTag' | transloco }}
-    </button>
-    @for (tag of tags(); track $index) {
       <button
         type="button"
         role="radio"
         class="border-ui-border-panel text-ui-muted hover:bg-ui-hover hover:text-ui-text inline-flex cursor-pointer items-center rounded-full border border-solid bg-transparent px-2.5 py-0.75 text-[12px] font-medium whitespace-nowrap"
-        [class.bg-ui-accent-bg!]="shownTag() === tag"
-        [class.text-ui-accent!]="shownTag() === tag"
-        [class.border-ui-accent!]="shownTag() === tag"
-        [attr.aria-checked]="shownTag() === tag"
-        data-testid="model-library-tag"
-        (click)="shownTag.set(tag)"
+        [class.bg-ui-accent-bg!]="shownTag() === ''"
+        [class.text-ui-accent!]="shownTag() === ''"
+        [class.border-ui-accent!]="shownTag() === ''"
+        [attr.aria-checked]="shownTag() === ''"
+        (click)="shownTag.set('')"
       >
-        {{ tag }}
+        {{ 'feature.media.modelLibrary.everyTag' | transloco }}
       </button>
+      @for (tag of tags(); track $index) {
+        <button
+          type="button"
+          role="radio"
+          class="border-ui-border-panel text-ui-muted hover:bg-ui-hover hover:text-ui-text inline-flex cursor-pointer items-center rounded-full border border-solid bg-transparent px-2.5 py-0.75 text-[12px] font-medium whitespace-nowrap"
+          [class.bg-ui-accent-bg!]="shownTag() === tag"
+          [class.text-ui-accent!]="shownTag() === tag"
+          [class.border-ui-accent!]="shownTag() === tag"
+          [attr.aria-checked]="shownTag() === tag"
+          data-testid="model-library-tag"
+          (click)="shownTag.set(tag)"
+        >
+          {{ tag }}
+        </button>
+      }
+    </div>
+    @if (canEdit()) {
+      <ui-tick-bar [ticks]="ticks" kind="model" [scope]="shownTag() || null" />
+      <div class="flex flex-wrap items-center gap-1.5">
+        <input
+          class="bg-ui-input border-ui-border-panel text-ui-text rounded-ui-sm focus:border-ui-accent placeholder:text-ui-dim min-w-0 flex-1 border border-solid px-2 py-1 text-[12px] outline-none"
+          maxlength="12"
+          data-testid="model-library-new-tag"
+          [attr.aria-label]="'feature.media.modelLibrary.newTag' | transloco"
+          [placeholder]="'feature.media.modelLibrary.newTag' | transloco"
+          [value]="newTag()"
+          (input)="newTag.set($any($event.target).value)"
+        />
+        <button
+          type="button"
+          class="bg-ui-elevated border-ui-border-panel text-ui-muted rounded-ui-sm hover:bg-ui-hover hover:text-ui-text hover:border-ui-accent inline-flex cursor-pointer items-center gap-1 border border-solid px-2.5 py-1 text-[12px] whitespace-nowrap disabled:cursor-default disabled:opacity-40 [&_.material-icons]:text-[14px]!"
+          data-testid="model-library-tag-checked"
+          [disabled]="acted().length === 0"
+          (click)="tagActed()"
+        >
+          <i class="material-icons">label</i>
+          {{ 'feature.media.modelLibrary.tagActed' | transloco: { count: acted().length } }}
+        </button>
+        @if (removable().length > 0) {
+          <button
+            type="button"
+            class="bg-ui-elevated border-ui-border-panel text-ui-muted rounded-ui-sm hover:bg-ui-hover hover:text-ui-danger hover:border-ui-danger inline-flex cursor-pointer items-center gap-1 border border-solid px-2.5 py-1 text-[12px] whitespace-nowrap [&_.material-icons]:text-[14px]!"
+            data-testid="model-library-remove"
+            (click)="removeActed()"
+          >
+            <i class="material-icons">delete</i>
+            {{ 'feature.media.modelLibrary.remove' | transloco: { count: removable().length } }}
+          </button>
+        }
+      </div>
     }
   </div>
 
@@ -86,39 +129,6 @@
         (change)="read($event)"
       />
     </label>
-
-    <div class="flex flex-wrap items-center gap-1.5">
-      <input
-        class="bg-ui-input border-ui-border-panel text-ui-text rounded-ui-sm focus:border-ui-accent placeholder:text-ui-dim min-w-0 flex-1 border border-solid px-2 py-1 text-[12px] outline-none"
-        maxlength="12"
-        data-testid="model-library-new-tag"
-        [attr.aria-label]="'feature.media.modelLibrary.newTag' | transloco"
-        [placeholder]="'feature.media.modelLibrary.newTag' | transloco"
-        [value]="newTag()"
-        (input)="newTag.set($any($event.target).value)"
-      />
-      <button
-        type="button"
-        class="bg-ui-elevated border-ui-border-panel text-ui-muted rounded-ui-sm hover:bg-ui-hover hover:text-ui-text hover:border-ui-accent inline-flex cursor-pointer items-center gap-1 border border-solid px-2.5 py-1 text-[12px] whitespace-nowrap disabled:cursor-default disabled:opacity-40 [&_.material-icons]:text-[14px]!"
-        data-testid="model-library-tag-checked"
-        [disabled]="acted().length === 0"
-        (click)="tagActed()"
-      >
-        <i class="material-icons">label</i>
-        {{ 'feature.media.modelLibrary.tagActed' | transloco: { count: acted().length } }}
-      </button>
-      @if (removable().length > 0) {
-        <button
-          type="button"
-          class="bg-ui-elevated border-ui-border-panel text-ui-muted rounded-ui-sm hover:bg-ui-hover hover:text-ui-danger hover:border-ui-danger inline-flex cursor-pointer items-center gap-1 border border-solid px-2.5 py-1 text-[12px] whitespace-nowrap [&_.material-icons]:text-[14px]!"
-          data-testid="model-library-remove"
-          (click)="removeActed()"
-        >
-          <i class="material-icons">delete</i>
-          {{ 'feature.media.modelLibrary.remove' | transloco: { count: removable().length } }}
-        </button>
-      }
-    </div>
   }
 
   <div
@@ -136,8 +146,8 @@
         <button
           type="button"
           class="bg-ui-elevated border-ui-border-panel text-ui-muted rounded-ui-sm hover:bg-ui-hover hover:border-ui-accent flex w-full min-w-0 cursor-pointer flex-col items-center gap-1 border border-solid p-1.5 select-none"
-          [class.border-ui-accent!]="chosen() === entry.model.identifier || checked().has(entry.model.identifier)"
-          [class.bg-ui-accent-bg!]="checked().has(entry.model.identifier)"
+          [class.border-ui-accent!]="chosen() === entry.model.identifier || ticks.has(entry.model.identifier)"
+          [class.bg-ui-accent-bg!]="ticks.has(entry.model.identifier)"
           [attr.aria-pressed]="chosen() === entry.model.identifier"
           [attr.aria-label]="'feature.media.modelLibrary.show' | transloco: { name: nameOf(entry.model) }"
           [draggable]="canEdit() && entry.model.isReady && !isMotion(entry.model)"
@@ -171,14 +181,18 @@
           }
         </button>
         @if (canEdit()) {
-          <input
-            type="checkbox"
-            class="absolute top-1.5 left-1.5 size-3.5 cursor-pointer [accent-color:var(--ui-accent)]"
-            data-testid="model-library-tick"
-            [attr.aria-label]="'feature.media.modelLibrary.tick' | transloco: { name: nameOf(entry.model) }"
-            [checked]="checked().has(entry.model.identifier)"
-            (change)="toggle(entry.model.identifier)"
-          />
+          <label
+            class="absolute top-0 left-0 flex cursor-pointer pt-1.5 pr-2 pb-2 pl-1.5 select-none"
+            (click)="toggle(entry.model.identifier, $event)"
+          >
+            <input
+              type="checkbox"
+              class="size-3.5 cursor-pointer [accent-color:var(--ui-accent)]"
+              data-testid="model-library-tick"
+              [attr.aria-label]="'feature.media.modelLibrary.tick' | transloco: { name: nameOf(entry.model) }"
+              [checked]="ticks.has(entry.model.identifier)"
+            />
+          </label>
         }
       </div>
     }

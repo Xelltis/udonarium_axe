@@ -8,6 +8,7 @@ import { ObjectChangeService } from '@axe/application/sync/object-change.service
 import { ConfirmService } from '@axe/application/ui/confirm.service';
 import { ContextMenuAction, ContextMenuService } from '@axe/application/ui/context-menu.service';
 import { ModalService } from '@axe/application/ui/modal.service';
+import { SnackbarService } from '@axe/application/ui/snackbar.service';
 import { Network } from '@axe/core/network/network';
 import { AssetHttpStore } from '@axe/core/storage/asset-http-store';
 import { AudioFile } from '@axe/core/storage/audio-file';
@@ -410,6 +411,137 @@ describe('JukeboxComponent', () => {
       await component.removeAudio(AudioStorage.instance.get(trackId)!);
 
       expect(removeAfterAsking).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('several files at once', () => {
+    const music = ['1', '2'].map((digit) => digit.repeat(64));
+    const effects = ['3', '4'].map((digit) => digit.repeat(64));
+    let show: ReturnType<typeof vi.spyOn>;
+    const part = (id: string) =>
+      (fixture.nativeElement as HTMLElement).querySelector<HTMLButtonElement>(`[data-testid="${id}"]`);
+    const boxes = () => [
+      ...(fixture.nativeElement as HTMLElement).querySelectorAll<HTMLInputElement>('[data-testid="jukebox-tick"]'),
+    ];
+    const t = (word: string, params?: object) =>
+      TestBed.inject(TRANSLATE_FN)(`feature.media.jukebox.${word}`, params as never);
+
+    let playlist: Playlist;
+
+    async function play(role: PeerRole): Promise<void> {
+      PeerCursor.myCursor.role = role;
+      TestBed.inject(ObjectChangeService).notifyChanged(PeerCursor.myCursor.identifier);
+      await fixture.whenStable();
+    }
+
+    beforeEach(async () => {
+      PeerCursor.createMyCursor().role = PeerRole.GameMaster;
+      playlist = new Playlist(Playlist.DEFAULT_IDENTIFIER);
+      playlist.initialize();
+      for (const id of [...music, ...effects]) AudioStorage.instance.add(makeReadyAudio(id, id[0]));
+      for (const id of effects) AudioTag.create(id).tag = 'SE';
+      show = vi.spyOn(TestBed.inject(SnackbarService), 'show').mockImplementation(() => {});
+      await fixture.whenStable();
+    });
+
+    it('ticks all of the category shown from the button, and says so in the boxes of its rows', async () => {
+      component.selectTag.set('SE');
+      await fixture.whenStable();
+
+      part('tick-bar-all')!.click();
+      await fixture.whenStable();
+
+      expect(component['ticks'].acted()).toEqual(effects);
+      expect(boxes().map((box) => box.checked)).toEqual([true, true]);
+    });
+
+    it('ticks a file by its box, and everything in between by a second with Shift held', async () => {
+      boxes()[0].click();
+      await fixture.whenStable();
+      expect(boxes().map((box) => box.checked)).toEqual([true, false, false, false]);
+
+      boxes()[2].dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, shiftKey: true }));
+      await fixture.whenStable();
+
+      expect(boxes().map((box) => box.checked)).toEqual([true, true, true, false]);
+    });
+
+    it('has no boxes for a guest, who may do nothing to several', async () => {
+      await play(PeerRole.Guest);
+
+      expect(boxes()).toEqual([]);
+      expect(part('tick-bar-all')).toBeNull();
+    });
+
+    it('asks to remove the ones ticked together, unticks them once removed, and stops trying one of them here', async () => {
+      const removeAfterAsking = vi
+        .spyOn(TestBed.inject(AssetRemovalService), 'removeAfterAsking')
+        .mockResolvedValueOnce(0)
+        .mockResolvedValueOnce(2);
+      component.selectTag.set('SE');
+      component['ticks'].tickShown();
+      component.auditionPlayer.audio = AudioStorage.instance.get(effects[1])!;
+      const stopTrying = vi.spyOn(component.auditionPlayer, 'stop').mockImplementation(() => {});
+      await fixture.whenStable();
+
+      part('jukebox-remove-ticked')!.click();
+      await fixture.whenStable();
+      expect([component['ticks'].acted(), stopTrying.mock.calls.length]).toEqual([effects, 0]);
+      part('jukebox-remove-ticked')!.click();
+      await fixture.whenStable();
+
+      expect(removeAfterAsking.mock.calls).toEqual([
+        ['audio', effects],
+        ['audio', effects],
+      ]);
+      expect([component['ticks'].acted(), stopTrying.mock.calls.length]).toEqual([[], 1]);
+    });
+
+    it('offers a player to remove several only while one they added is listed', async () => {
+      await play(PeerRole.Player);
+      expect(part('jukebox-remove-ticked')).toBeNull();
+
+      AssetOwner.claim(music[0], 'audio', TestBed.inject(AssetOwnershipService).myOwnerKey());
+      await fixture.whenStable();
+
+      expect(part('jukebox-remove-ticked')).not.toBeNull();
+      for (const record of AssetOwner.all()) ObjectStore.instance.remove(record);
+    });
+
+    it('files the ones ticked under a category from the menu, but those on a playlist, and says how many of each', async () => {
+      playlist.addEntry(music[0]);
+      const open = vi.spyOn(TestBed.inject(ContextMenuService), 'open').mockImplementation(() => {});
+      component.selectTag.set('BGM');
+      component['ticks'].tickShown();
+      await fixture.whenStable();
+
+      part('jukebox-tag-ticked')!.click();
+      const offered = open.mock.calls[0][1] as ContextMenuAction[];
+      const label = TestBed.inject(JukeboxPlaybackService).tagLabel(AUDIO_TAG_BGS);
+      offered.find((action) => action.name === label)!.action!();
+
+      expect(music.map((id) => AudioTag.get(id)?.tag || 'BGM')).toEqual(['BGM', AUDIO_TAG_BGS]);
+      expect(show).toHaveBeenCalledExactlyOnceWith(
+        [t('tagTickedDone', { count: 1, tag: label }), t('tagTickedKept', { count: 1 })].join('\n')
+      );
+      expect(music.map((id) => component['ticks'].has(id))).toEqual([true, false]);
+    });
+
+    it('puts the music among the ones ticked on the playlist shown, and says how many it left out', async () => {
+      component['ticks'].tickShown();
+      await fixture.whenStable();
+      const name = component.viewedPlaylist()!.label;
+
+      part('jukebox-add-ticked')!.click();
+      expect(playlist.entries).toEqual(music);
+      expect(show).toHaveBeenLastCalledWith(
+        [t('addTickedDone', { count: 2, name }), t('addTickedOthers', { count: 2 })].join('\n')
+      );
+
+      component['ticks'].untick(effects);
+      component.addTickedToPlaylist();
+      expect(playlist.entries).toEqual(music);
+      expect(show).toHaveBeenLastCalledWith(t('addTickedAlready', { name }));
     });
   });
 

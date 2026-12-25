@@ -153,8 +153,9 @@ export class AssetRemovalService {
   }
 
   /**
-   * Asks first, saying how many things use them, how many chosen are someone else's to remove and how
-   * to bring them back, then removes them and says how many went. Gives back how many were removed.
+   * Asks first, saying how many things use them, how many chosen are someone else's to remove or
+   * nobody's, and how to bring them back, then removes them and says how many went. Gives back how many
+   * were removed.
    * Chosen ones none of which this seat may remove are said to be so.
    */
   async removeAfterAsking(kind: AssetRemovalKind, identifiers: readonly string[]): Promise<number> {
@@ -171,9 +172,11 @@ export class AssetRemovalService {
     const words = WORDS[kind];
     const uses = this.countUses(targets);
     const kept = anyones.length - targets.length;
+    const fixed = new Set(identifiers).size - anyones.length;
     const message = [
       this.t(words.confirm, { count: targets.length }),
       ...(kept > 0 ? [this.t('feature.file.removal.othersKept', { count: kept })] : []),
+      ...(fixed > 0 ? [this.t('feature.file.removal.fixedKept', { count: fixed })] : []),
       ...(uses > 0 ? [this.t('feature.file.removal.uses', { uses })] : []),
       this.t('feature.file.removal.restore'),
     ].join('\n');

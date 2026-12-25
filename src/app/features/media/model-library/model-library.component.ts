@@ -10,12 +10,15 @@ import { SnackbarService } from '@axe/application/ui/snackbar.service';
 import { FileArchiver } from '@axe/core/storage/file-archiver';
 import { isModelMotion, type ModelFile, modelNameOf } from '@axe/core/storage/model-file';
 import { ModelStorage } from '@axe/core/storage/model-storage';
+import { GameObject } from '@axe/core/sync/game-object';
 import { ObjectStore } from '@axe/core/sync/object-store';
 import { MODEL_TAG_ALIAS, ModelTag } from '@axe/domain/media/model-tag';
 import { attachModel, MODEL_DRAG_TYPE, takesModel } from '@axe/features/media/model-library/attach-model';
 import { ModelStageComponent } from '@axe/features/media/model-library/model-stage.component';
 import { UiEmptyActionComponent } from '@axe/ui/components/empty-state/empty-action.component';
 import { UiEmptyStateComponent } from '@axe/ui/components/empty-state/empty-state.component';
+import { UiTickBarComponent } from '@axe/ui/components/tick-bar/tick-bar.component';
+import { TickList } from '@axe/ui/components/tick-bar/tick-list';
 import { TextTooltipDirective } from '@axe/ui/directives/text-tooltip.directive';
 import { TranslocoModule } from '@jsverse/transloco';
 
@@ -32,7 +35,14 @@ const EVERY_TAG = '';
   selector: 'model-library',
   templateUrl: './model-library.component.html',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [ModelStageComponent, TextTooltipDirective, TranslocoModule, UiEmptyStateComponent, UiEmptyActionComponent],
+  imports: [
+    ModelStageComponent,
+    TextTooltipDirective,
+    TranslocoModule,
+    UiEmptyStateComponent,
+    UiEmptyActionComponent,
+    UiTickBarComponent,
+  ],
   host: { class: 'block' },
 })
 export class ModelLibraryComponent {
@@ -58,21 +68,22 @@ export class ModelLibraryComponent {
   /** The tag the list shows the models of, or every model for none. */
   protected readonly shownTag = signal(EVERY_TAG);
   /** The models ticked, for what is done to several at once. */
-  protected readonly checked = signal<ReadonlySet<string>>(new Set());
+  protected readonly ticks = new TickList(
+    () => this.models().map((entry) => entry.model.identifier),
+    () => this.held().map((entry) => entry.model.identifier)
+  );
   /** The model shown turning, the last one pressed. */
   protected readonly chosen = signal<string | null>(null);
   /**
-   * What tagging and removing act on: the models ticked that are held here, or, while none is, the
+   * What tagging and removing act on: the models ticked that the list shows, or, while none is, the
    * one chosen in the list, still coming or not.
    */
   protected readonly acted = computed<readonly string[]>(() => {
     this.objectChange.fileVersion();
-    const held = (identifier: string | null): identifier is string =>
-      identifier !== null && this.modelStorage.get(identifier) !== null;
-    const checked = [...this.checked()].filter(held);
-    if (checked.length > 0) return checked;
+    const ticked = this.ticks.acted();
+    if (ticked.length > 0) return ticked;
     const chosen = this.chosen();
-    return held(chosen) ? [chosen] : [];
+    return chosen !== null && this.modelStorage.get(chosen) !== null ? [chosen] : [];
   });
   protected readonly newTag = signal('');
 
@@ -150,12 +161,14 @@ export class ModelLibraryComponent {
     this.chosen.set(identifier);
   }
 
-  /** Ticks a model, or unticks it, for what is done to several at once. */
-  protected toggle(identifier: string): void {
-    const next = new Set(this.checked());
-    if (next.has(identifier)) next.delete(identifier);
-    else next.add(identifier);
-    this.checked.set(next);
+  /**
+   * Ticks a model, or unticks it, for what is done to several at once, all from the last one pressed with
+   * Shift held. The press is taken here rather than by the box, which some browsers leave alone when its
+   * label is pressed with a key held.
+   */
+  protected toggle(identifier: string, event: MouseEvent): void {
+    event.preventDefault();
+    this.ticks.toggle(identifier, event.shiftKey);
   }
 
   protected startDrag(event: DragEvent, model: ModelFile): void {
@@ -173,10 +186,16 @@ export class ModelLibraryComponent {
     if (models.length > 0) this.chosen.set(models[0]);
   }
 
-  /** Tags the models acted on with the tag typed, or untags them for an empty one. */
+  /**
+   * Tags the models acted on with the tag typed, or untags them for an empty one. Those the change takes
+   * out of the list are unticked, being done with.
+   */
   protected tagActed(): void {
     const tag = this.newTag().trim();
-    for (const identifier of this.acted()) ModelTag.tagWith(identifier, tag);
+    const acted = this.acted();
+    GameObject.batch(() => acted.forEach((identifier) => ModelTag.tagWith(identifier, tag)));
+    const shown = this.shownTag();
+    if (shown !== EVERY_TAG && shown !== tag) this.ticks.untick(acted);
   }
 
   /** Puts the model shown on every piece and block chosen on the table. */
@@ -190,7 +209,7 @@ export class ModelLibraryComponent {
 
   /** Removes the models acted on from the room, after asking. */
   protected async removeActed(): Promise<void> {
-    const removed = await this.assetRemoval.removeAfterAsking('model', this.acted());
-    if (removed > 0) this.checked.set(new Set());
+    const acted = this.acted();
+    if ((await this.assetRemoval.removeAfterAsking('model', acted)) > 0) this.ticks.untick(acted);
   }
 }

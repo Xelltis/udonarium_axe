@@ -1,0 +1,49 @@
+<div
+  class="flex flex-wrap items-center gap-1.5"
+  role="group"
+  [attr.aria-label]="'ui.tickBar.label' | transloco"
+  data-testid="tick-bar"
+>
+  <button
+    type="button"
+    class="bg-ui-elevated border-ui-border-panel text-ui-muted rounded-ui-sm hover:bg-ui-hover hover:text-ui-text hover:border-ui-accent inline-flex max-w-full min-w-0 cursor-pointer items-center border border-solid px-2 py-1 text-[12px] whitespace-nowrap transition-[background,color,border-color] disabled:cursor-default disabled:opacity-40"
+    [title]="'ui.tickBar.rangeHint' | transloco"
+    [disabled]="count().shown === 0 || ticks().allShownTicked()"
+    (click)="ticks().tickShown()"
+    data-testid="tick-bar-all"
+  >
+    <span class="truncate">
+      @if (scope(); as name) {
+        {{ 'ui.tickBar.allOf' | transloco: { name } }}
+      } @else {
+        {{ 'ui.tickBar.all' | transloco }}
+      }
+    </span>
+  </button>
+  <button
+    type="button"
+    class="bg-ui-elevated border-ui-border-panel text-ui-muted rounded-ui-sm hover:bg-ui-hover hover:text-ui-text hover:border-ui-accent inline-flex cursor-pointer items-center border border-solid px-2 py-1 text-[12px] whitespace-nowrap transition-[background,color,border-color] disabled:cursor-default disabled:opacity-40"
+    [disabled]="count().ticked + elsewhere() === 0"
+    (click)="ticks().clear()"
+    data-testid="tick-bar-none"
+  >
+    {{ 'ui.tickBar.none' | transloco }}
+  </button>
+  <span
+    class="min-w-0 text-[11px] leading-tight tabular-nums"
+    [class.text-ui-accent]="count().ticked > 0"
+    [class.text-ui-dim]="count().ticked === 0"
+    aria-live="polite"
+    data-testid="tick-bar-count"
+  >
+    {{ 'ui.tickBar.' + kind() + '.count' | transloco: count() }}
+    @if (elsewhere() > 0) {
+      <span class="text-ui-dim block" data-testid="tick-bar-elsewhere">{{
+        'ui.tickBar.' + kind() + '.elsewhere' | transloco: { count: elsewhere() }
+      }}</span>
+    }
+  </span>
+  <div class="ml-auto flex items-center gap-1">
+    <ng-content />
+  </div>
+</div>

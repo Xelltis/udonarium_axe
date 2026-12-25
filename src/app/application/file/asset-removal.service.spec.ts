@@ -302,6 +302,18 @@ describe('AssetRemovalService', () => {
       expect(AssetRemoval.get(otherId)).toBeNull();
     });
 
+    it('says how many chosen are left as nobody’s to remove, as a picture the tool brought with it', async () => {
+      const t = TestBed.inject(TRANSLATE_FN);
+
+      expect(await service.removeAfterAsking('image', [pictureId, 'none_icon', 'none_icon'])).toBe(1);
+
+      expect(ask.mock.calls[0][0].message.split('\n')).toEqual([
+        t('feature.file.removal.imageConfirm', { count: 1 }),
+        t('feature.file.removal.fixedKept', { count: 1 }),
+        t('feature.file.removal.restore'),
+      ]);
+    });
+
     it('asks nothing, and says nothing, of a seat that only watches', async () => {
       isGameMaster = false;
       isPlaying = false;

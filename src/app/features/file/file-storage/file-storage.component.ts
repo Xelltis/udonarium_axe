@@ -18,12 +18,15 @@ import { FileArchiver } from '@axe/core/storage/file-archiver';
 import { ImageFile } from '@axe/core/storage/image-file';
 import { ImageStorage } from '@axe/core/storage/image-storage';
 import * as MimeType from '@axe/core/storage/mime-type';
+import { GameObject } from '@axe/core/sync/game-object';
 import { browsableImageTags, canBrowseImage, ImageTag, SYSTEM_RESERVED_TAG } from '@axe/domain/media/image-tag';
 import { isAccountAvatar } from '@axe/domain/peer/account-avatar';
 import { ReportDialogComponent } from '@axe/features/moderation/report-dialog/report-dialog.component';
 import { UiEmptyActionComponent } from '@axe/ui/components/empty-state/empty-action.component';
 import { UiEmptyStateComponent } from '@axe/ui/components/empty-state/empty-state.component';
 import { ImageEditQueue } from '@axe/ui/components/image-editor/image-edit-queue.service';
+import { UiTickBarComponent } from '@axe/ui/components/tick-bar/tick-bar.component';
+import { TickList } from '@axe/ui/components/tick-bar/tick-list';
 import { TextTooltipDirective } from '@axe/ui/directives/text-tooltip.directive';
 import { SafePipe } from '@axe/ui/pipes/safe.pipe';
 import { TranslocoModule } from '@jsverse/transloco';
@@ -42,6 +45,7 @@ const ALL_TAG = '__all__';
     TranslocoModule,
     UiEmptyStateComponent,
     UiEmptyActionComponent,
+    UiTickBarComponent,
   ],
 })
 export class FileStorageComponent {
@@ -77,9 +81,6 @@ export class FileStorageComponent {
     if (!tag) return this.t('feature.file.fileStorage.unset');
     return tag;
   }
-
-  /** The pictures ticked, by identifier. */
-  protected readonly checkedFiles = signal<ReadonlySet<string>>(new Set());
 
   /** Only the master may keep a picture back, or see one that is being kept. */
   get canKeepSecret(): boolean {
@@ -148,6 +149,18 @@ export class FileStorageComponent {
     return imageFileList;
   });
 
+  /** The pictures ticked, for what is done to several at once. */
+  protected readonly ticks = new TickList(
+    () => this.images().map((image) => image.identifier),
+    () => this.getAllImage().map((image) => image.identifier)
+  );
+
+  /** What the button ticking all listed calls them by: the tag picked, or null for every picture. */
+  protected readonly tickScope = computed(() => {
+    const tag = this.selectTag();
+    return tag === ALL_TAG ? null : this.displayTagName(tag);
+  });
+
   selectedFile: ImageFile | null = null;
   /** Whether a picture has been selected. */
   get isSelected(): boolean {
@@ -205,10 +218,11 @@ export class FileStorageComponent {
   }
 
   /**
-   * Files every ticked picture in the current list under the typed tag.
+   * Files every ticked picture in the current list under the typed tag, and says so.
    *
    * Typing the untagged label clears their tag instead. The names reserved for all pictures and for
    * the tool's own pictures are refused. Tag records are shared, so the change reaches every peer.
+   * Pictures the change takes out of the list are unticked, being done with.
    */
   changeTag() {
     if (!this.rolePermission.canEditTabletop()) return;
@@ -221,19 +235,17 @@ export class FileStorageComponent {
       return;
     }
 
-    const changeableImages = this.images();
-
-    for (const img of changeableImages) {
-      if (this.checkedFiles().has(img.context.identifier)) {
-        let imageTag = ImageTag.get(img.context.identifier);
-        imageTag = imageTag ? imageTag : ImageTag.create(img.context.identifier);
-        if (candidate === this.t('feature.file.fileStorage.unset')) {
-          imageTag.tag = '';
-        } else {
-          imageTag.tag = candidate;
-        }
-      }
-    }
+    const acted = this.ticks.acted();
+    if (acted.length === 0) return;
+    const tag = candidate === this.t('feature.file.fileStorage.unset') ? '' : candidate;
+    GameObject.batch(() => {
+      for (const identifier of acted) (ImageTag.get(identifier) ?? ImageTag.create(identifier)).tag = tag;
+    });
+    const shown = this.selectTag();
+    if (shown !== ALL_TAG && shown !== tag) this.ticks.untick(acted);
+    this.snackbar.show(
+      this.t('feature.file.fileStorage.tagChanged', { count: acted.length, tag: this.displayTagName(tag) })
+    );
   }
 
   /** Whether the picture is being kept back by the master. */
@@ -245,14 +257,14 @@ export class FileStorageComponent {
   setCheckedSecret(secret: boolean): void {
     if (!this.canKeepSecret) return;
 
-    for (const image of this.images()) {
-      const identifier = image.context.identifier;
-      if (!this.checkedFiles().has(identifier)) continue;
-      const tag = ImageTag.get(identifier) ?? ImageTag.create(identifier);
-      // What the tool brought with it is nobody's to keep or to give up.
-      if (tag.tag === SYSTEM_RESERVED_TAG) continue;
-      tag.isSecret = secret;
-    }
+    GameObject.batch(() => {
+      for (const identifier of this.ticks.acted()) {
+        const tag = ImageTag.get(identifier) ?? ImageTag.create(identifier);
+        // What the tool brought with it is nobody's to keep or to give up.
+        if (tag.tag === SYSTEM_RESERVED_TAG) continue;
+        tag.isSecret = secret;
+      }
+    });
   }
 
   /** Whether a picture is one that may be reported: one a person added, named by its hash. */
@@ -273,14 +285,12 @@ export class FileStorageComponent {
 
   /**
    * Removes every picture ticked in the current list from the whole room, once the master has said
-   * so, and unticks them.
+   * so, and unticks them. Ticks under other tags stay.
    */
   async removeChecked(): Promise<void> {
     if (!this.canRemove()) return;
-    const checked = this.images()
-      .map((image) => image.context.identifier)
-      .filter((identifier) => this.checkedFiles().has(identifier));
-    if ((await this.assetRemoval.removeAfterAsking('image', checked)) > 0) this.checkedFiles.set(new Set());
+    const acted = this.ticks.acted();
+    if ((await this.assetRemoval.removeAfterAsking('image', acted)) > 0) this.ticks.untick(acted);
   }
 
   readonly selectTag = signal('');
@@ -354,8 +364,8 @@ export class FileStorageComponent {
    * is. A ticked picture that has left the list, as one replaced by its edit, does not count.
    */
   checkedImage(): ImageFile | null {
-    const checked = this.images().filter((image) => this.checkedFiles().has(image.identifier));
-    return checked.length === 1 ? checked[0] : null;
+    const acted = this.ticks.acted();
+    return acted.length === 1 ? (this.images().find((image) => image.identifier === acted[0]) ?? null) : null;
   }
 
   /**
@@ -374,13 +384,7 @@ export class FileStorageComponent {
       return;
     }
     const outcome = await this.editQueue.edit({ blob, name: image.name, replaces: image });
-    if (outcome.kind !== 'added') return;
-    this.checkedFiles.update((checked) => {
-      const next = new Set(checked);
-      next.delete(image.identifier);
-      next.add(outcome.image.identifier);
-      return next;
-    });
+    if (outcome.kind === 'added') this.ticks.passOn(image.identifier, outcome.image.identifier);
   }
 
   /** Selects a picture and announces it as the chosen file to anything waiting for one. */
@@ -390,13 +394,9 @@ export class FileStorageComponent {
     this.selectedFile = file;
   }
 
-  /** Ticks or unticks a picture for the bulk tag and keep-back actions. */
-  imgBlockClick(identifier: string) {
-    this.checkedFiles.update((checked) => {
-      const next = new Set(checked);
-      if (!next.delete(identifier)) next.add(identifier);
-      return next;
-    });
+  /** Ticks or unticks a picture for what is done to several at once, all from the last one pressed with Shift held. */
+  imgBlockClick(identifier: string, event?: MouseEvent) {
+    this.ticks.toggle(identifier, event?.shiftKey ?? false);
   }
 }
 

@@ -202,6 +202,34 @@ describe('ModelLibraryComponent', () => {
     expect(remove).toHaveBeenLastCalledWith('model', [chairId]);
   });
 
+  it('ticks all of the tag shown from the button, and acts on no model ticked under another tag', () => {
+    vi.spyOn(TestBed.inject(AssetRemovalService), 'removable').mockImplementation((_kind, ids) => [...ids]);
+    const remove = vi.spyOn(TestBed.inject(AssetRemovalService), 'removeAfterAsking').mockResolvedValue(0);
+    const host = open();
+    press(host, 'tick-bar-all');
+    press(host, 'model-library-remove');
+    expect(remove).toHaveBeenLastCalledWith('model', [chairId, oakId]);
+
+    press(host, 'model-library-tag');
+    press(host, 'model-library-remove');
+    expect(remove).toHaveBeenLastCalledWith('model', [oakId]);
+
+    press(host, 'tick-bar-none');
+    expect(host.querySelector('[data-testid="model-library-remove"]')).toBeNull();
+  });
+
+  it('ticks everything from the last model pressed with Shift held', () => {
+    hold(waveId, 'Wave.vrma');
+    const host = open();
+    const ticks = () => [...host.querySelectorAll<HTMLInputElement>('[data-testid="model-library-tick"]')];
+
+    ticks()[0].click();
+    ticks()[2].dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, shiftKey: true }));
+    fixture.detectChanges();
+
+    expect(ticks().map((tick) => tick.checked)).toEqual([true, true, true]);
+  });
+
   it('follows a tag changed on a model, its pill and its list', () => {
     const host = open();
 

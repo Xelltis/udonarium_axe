@@ -409,27 +409,69 @@
   <div class="low:flex low:min-w-0 low:flex-1 low:flex-col low:overflow-y-auto contents">
     @if (viewMode() === 'library') {
       <div
-        class="bg-ui-panel border-ui-border-panel low:top-0 low:mx-0 sticky -top-2 z-2 -mx-2 flex shrink-0 flex-wrap gap-1 border-b border-solid px-2.5 py-1.5"
+        class="bg-ui-panel border-ui-border-panel low:top-0 low:mx-0 sticky -top-2 z-2 -mx-2 flex shrink-0 flex-col gap-1.5 border-b border-solid px-2.5 py-1.5 backdrop-blur-md"
       >
-        <button
-          class="border-ui-border-panel text-ui-muted hover:bg-ui-hover hover:text-ui-text inline-flex cursor-pointer items-center rounded-full border border-solid bg-transparent px-2.5 py-0.75 text-[11px] font-medium whitespace-nowrap transition-[background,color,border-color] select-none"
-          [class.bg-ui-accent-bg!]="selectTag() === null"
-          [class.text-ui-accent!]="selectTag() === null"
-          [class.border-ui-accent!]="selectTag() === null"
-          (click)="selectTag.set(null)"
-        >
-          {{ 'feature.media.jukebox.tagAll' | transloco }}
-        </button>
-        @for (tag of tagList(); track tag) {
+        <div class="flex flex-wrap gap-1">
           <button
             class="border-ui-border-panel text-ui-muted hover:bg-ui-hover hover:text-ui-text inline-flex cursor-pointer items-center rounded-full border border-solid bg-transparent px-2.5 py-0.75 text-[11px] font-medium whitespace-nowrap transition-[background,color,border-color] select-none"
-            [class.bg-ui-accent-bg!]="selectTag() === tag"
-            [class.text-ui-accent!]="selectTag() === tag"
-            [class.border-ui-accent!]="selectTag() === tag"
-            (click)="selectTag.set(tag)"
+            [class.bg-ui-accent-bg!]="selectTag() === null"
+            [class.text-ui-accent!]="selectTag() === null"
+            [class.border-ui-accent!]="selectTag() === null"
+            (click)="selectTag.set(null)"
           >
-            {{ playback.tagLabel(tag) }}
+            {{ 'feature.media.jukebox.tagAll' | transloco }}
           </button>
+          @for (tag of tagList(); track tag) {
+            <button
+              class="border-ui-border-panel text-ui-muted hover:bg-ui-hover hover:text-ui-text inline-flex cursor-pointer items-center rounded-full border border-solid bg-transparent px-2.5 py-0.75 text-[11px] font-medium whitespace-nowrap transition-[background,color,border-color] select-none"
+              [class.bg-ui-accent-bg!]="selectTag() === tag"
+              [class.text-ui-accent!]="selectTag() === tag"
+              [class.border-ui-accent!]="selectTag() === tag"
+              (click)="selectTag.set(tag)"
+            >
+              {{ playback.tagLabel(tag) }}
+            </button>
+          }
+        </div>
+        @if (canOperate()) {
+          <ui-tick-bar [ticks]="ticks" kind="audio" [scope]="tickScope()">
+            <button
+              type="button"
+              class="bg-ui-elevated border-ui-border-panel text-ui-muted rounded-ui-sm hover:bg-ui-hover hover:text-ui-text hover:border-ui-accent inline-flex size-7 cursor-pointer items-center justify-center border border-solid p-0 transition-[background,color,border-color] disabled:cursor-not-allowed disabled:opacity-35 [&_.material-icons]:text-base!"
+              [disabled]="ticks.acted().length === 0"
+              [title]="'feature.media.jukebox.tagTicked' | transloco"
+              [attr.aria-label]="'feature.media.jukebox.tagTicked' | transloco"
+              aria-haspopup="menu"
+              (click)="openTickedTagMenu($event)"
+              data-testid="jukebox-tag-ticked"
+            >
+              <i class="material-icons">label</i>
+            </button>
+            <button
+              type="button"
+              class="bg-ui-elevated border-ui-border-panel text-ui-muted rounded-ui-sm hover:bg-ui-hover hover:text-ui-text hover:border-ui-accent inline-flex size-7 cursor-pointer items-center justify-center border border-solid p-0 transition-[background,color,border-color] disabled:cursor-not-allowed disabled:opacity-35 [&_.material-icons]:text-base!"
+              [disabled]="ticks.acted().length === 0 || !viewedPlaylist()"
+              [title]="'feature.media.jukebox.addTicked' | transloco: { name: viewedPlaylist()?.label }"
+              [attr.aria-label]="'feature.media.jukebox.addTicked' | transloco: { name: viewedPlaylist()?.label }"
+              (click)="addTickedToPlaylist()"
+              data-testid="jukebox-add-ticked"
+            >
+              <i class="material-icons">playlist_add</i>
+            </button>
+            @if (mayRemoveListed()) {
+              <button
+                type="button"
+                class="bg-ui-elevated border-ui-border-panel text-ui-muted rounded-ui-sm hover:bg-ui-hover hover:text-ui-danger hover:border-ui-danger inline-flex size-7 cursor-pointer items-center justify-center border border-solid p-0 transition-[background,color,border-color] disabled:cursor-not-allowed disabled:opacity-35 [&_.material-icons]:text-base!"
+                [disabled]="ticks.acted().length === 0"
+                [title]="'feature.media.jukebox.removeTicked' | transloco"
+                [attr.aria-label]="'feature.media.jukebox.removeTicked' | transloco"
+                (click)="removeTicked()"
+                data-testid="jukebox-remove-ticked"
+              >
+                <i class="material-icons">delete</i>
+              </button>
+            }
+          </ui-tick-bar>
         }
       </div>
 
@@ -439,7 +481,7 @@
           @let audioTag = row.tag;
           @let sePlaying = audioTag === 'SE' && isSePlaying(audio);
           <div
-            class="border-ui-border-panel hover:bg-ui-hover flex items-center gap-2 border-b border-solid px-2.5 py-1.5 transition-[background]"
+            class="border-ui-border-panel hover:bg-ui-hover finger:flex-wrap flex items-center gap-2 border-b border-solid px-2.5 py-1.5 transition-[background]"
             (contextmenu)="onLibraryContextMenu($event, audio)"
             [class.bg-ui-accent-bg!]="
               audio === nowPlaying || (audio === auditionPlayer.audio && !auditionPlayer.paused)
@@ -448,7 +490,22 @@
             [class.border-l-[3px]]="audio === nowPlaying || (audio === auditionPlayer.audio && !auditionPlayer.paused)"
             [class.border-l-ui-accent!]="audio === nowPlaying"
             [class.border-l-ui-dim!]="audio === auditionPlayer.audio && !auditionPlayer.paused && audio !== nowPlaying"
+            data-testid="jukebox-library-row"
           >
+            @if (canOperate()) {
+              <label
+                class="-my-1.5 -mr-1.5 -ml-2.5 flex shrink-0 cursor-pointer items-center self-stretch pr-1.5 pl-2.5 select-none"
+                (click)="tick(audio, $event)"
+              >
+                <input
+                  type="checkbox"
+                  class="size-3.5 cursor-pointer [accent-color:var(--ui-accent)]"
+                  [checked]="ticks.has(audio.identifier)"
+                  [attr.aria-label]="'feature.media.jukebox.tick' | transloco: { name: audio.name }"
+                  data-testid="jukebox-tick"
+                />
+              </label>
+            }
             <div class="w-5 shrink-0 text-center">
               @if (audio === nowPlaying) {
                 <i class="material-icons text-ui-accent text-base!">library_music</i>
@@ -464,7 +521,9 @@
                 <i class="material-icons text-ui-dim text-base! opacity-40">music_note</i>
               }
             </div>
-            <div class="flex min-w-0 flex-1 flex-col gap-0.5">
+            <div
+              class="finger:flex-row finger:items-center finger:justify-between finger:gap-2 flex min-w-0 flex-1 flex-col gap-0.5"
+            >
               <div class="flex min-w-0 items-baseline gap-1.5">
                 <div class="text-ui-text min-w-0 truncate text-[12px] font-medium" [appTextTooltip]="audio.name">
                   {{ audio.name }}
@@ -479,7 +538,7 @@
                 }
               </div>
               <select
-                class="bg-ui-input border-ui-border-panel text-ui-muted rounded-ui-sm focus:border-ui-accent w-fit cursor-pointer border border-solid px-1 py-px text-[10px] outline-none disabled:cursor-not-allowed disabled:opacity-40"
+                class="bg-ui-input border-ui-border-panel text-ui-muted rounded-ui-sm focus:border-ui-accent w-fit shrink-0 cursor-pointer border border-solid px-1 py-px text-[10px] outline-none disabled:cursor-not-allowed disabled:opacity-40"
                 [ngModel]="audioTag"
                 (ngModelChange)="setTagOf(audio, $event)"
                 [disabled]="!canOperate() || isOnAnyPlaylist(audio)"
@@ -490,7 +549,7 @@
                 }
               </select>
             </div>
-            <div class="flex shrink-0 gap-1">
+            <div class="finger:w-full finger:justify-end flex shrink-0 gap-1">
               @if (audio !== auditionPlayer.audio || auditionPlayer.paused) {
                 <button
                   class="bg-ui-elevated border-ui-border-panel text-ui-muted rounded-ui-sm hover:bg-ui-hover hover:text-ui-text hover:border-ui-accent inline-flex size-7 cursor-pointer items-center justify-center border border-solid p-0 transition-[background,color,border-color] disabled:cursor-not-allowed disabled:opacity-35 [&_.material-icons]:text-base!"
