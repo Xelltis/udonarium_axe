@@ -143,9 +143,17 @@ describe('a cleave', () => {
     expect(tip.z).toBeGreaterThan(CELL * 2.5);
     expect(tip.x).toBeGreaterThan(TARGET.x + CELL * 0.4);
     expect(blade.z).toBeGreaterThan(CELL * 1.5);
-    expect(blade.size).toBeGreaterThan(CELL * 2);
+    expect(blade.shape).toBe('greatsword');
+    expect(blade.size).toBeGreaterThan(CELL * 2.4);
     expect(hushOf(held)).toBeDefined();
     expect(held.motes.filter((mote) => mote.shape === 'spark').length).toBeGreaterThan(0);
+  });
+
+  it('is steel and not light once it has formed, a glint running down it, and as it stands where it struck', () => {
+    const alightAt = (at: number) => swordsOf(stagedAt(cleave, cast, at))[0].alight;
+
+    expect(alightAt(strikes * 0.18)).toBeGreaterThan(0.3);
+    for (const at of [strikes * 0.5, strikes * 0.7, strikes * 0.95, strikes + 0.2]) expect(alightAt(at)).toBe(0);
   });
 
   it('brings the sword down over the top in an instant, leaving a fan, until its point is in the ground past the target', () => {

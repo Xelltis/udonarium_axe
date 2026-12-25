@@ -2,7 +2,7 @@ import type { BladeTones } from '@axe/domain/effect/scene/blade/blade-tones';
 import type { CutFrame } from '@axe/domain/effect/scene/blade/slash-swing';
 import type { Stage, Staged } from '@axe/domain/effect/scene/choreography';
 import type { EffectRibbon } from '@axe/domain/effect/scene/effect-scene';
-import type { Point } from '@axe/domain/effect/scene/parts';
+import { glow, type Point } from '@axe/domain/effect/scene/parts';
 
 /*
  * The great blade of a cleave. It is raised high over the target, held from a little on its caster's
@@ -14,8 +14,8 @@ import type { Point } from '@axe/domain/effect/scene/parts';
  */
 
 /** How long the blade is, in cells, and against how tall the target stands, at the least. */
-const LENGTH_CELLS = 2.2;
-const LENGTH_BY_TALL = 1.8;
+const LENGTH_CELLS = 2.5;
+const LENGTH_BY_TALL = 2;
 /** Where along the blade, from its point, it is held. */
 const HELD_AT = 0.86;
 /** How far over the target's head it is held raised, and on its caster's side, in cells. */
@@ -31,6 +31,15 @@ const BURIED_DEEP = 0;
 /** How deep the fan its fall leaves is, in from the path of its point, as a share of its length. */
 const FAN_WIDE = 0.62;
 const FAN_STEPS = 24;
+/** Where the light thrown off its edge lies on either side, by shares of its length: from its point, out from its middle, and how wide. */
+const EDGE_LIT: readonly (readonly [share: number, out: number, wide: number])[] = [
+  [0, 0.02, 0.05],
+  [0.12, 0.13, 0.13],
+  [0.4, 0.19, 0.16],
+  [0.7, 0.2, 0.1],
+];
+/** Where along the blade, from its point, a glint sets out from towards its point. */
+const GLINT_FROM = 0.72;
 /** How far behind it, through its fall, each afterimage hangs. */
 const GHOSTS_LAG = [0.22, 0.42];
 
@@ -43,6 +52,8 @@ export interface CleaveSword {
   readonly down: Point;
   /** Level and towards its caster, and up. */
   readonly toward: Point;
+  /** How high the ground it strikes lies, which no light of it falls under. */
+  readonly groundZ: number;
 }
 
 /** Where the blade of a cleave on a stage is held; see the head of this file. */
@@ -68,6 +79,7 @@ export function cleaveSwordOf(stage: Stage, frame: CutFrame): CleaveSword {
     },
     down: { x: tip.x - lies.x * held, y: tip.y - lies.y * held, z: tip.z - lies.z * held },
     toward,
+    groundZ: stage.groundZ,
   };
 }
 
@@ -130,7 +142,10 @@ export interface CleaveLook {
   readonly forward: number;
 }
 
-/** The blade held so: a great sword of solid steel, its edge the way it falls, and light of its own colour thrown about it. */
+/**
+ * The blade held so: a great sword as broad as a cleaver, of solid black steel with an edge burning in its own
+ * colour turned the way it falls, light only as it forms, a glint running down it to its point.
+ */
 export function drawCleaveSword(
   drawn: Staged,
   sword: CleaveSword,
@@ -142,26 +157,41 @@ export function drawCleaveSword(
   const middle = upCleave(sword, hold, 0.5);
   const { x, y } = sword.toward;
   drawn.things.push({
-    shape: 'sword',
+    shape: 'greatsword',
     ...middle,
     size: sword.length * (0.6 + 0.4 * look.formed),
     way: hold.way,
     face: { x: -y, y: x, z: 0 },
     color: look.tones.body,
     alpha: look.alpha,
-    alight: ghost ? 1 : 1 - 0.85 * look.formed + 0.5 * Math.sin(Math.PI * look.glint),
+    alight: ghost ? 1 : 1 - look.formed,
     ghost,
   });
   if (ghost) return;
-  const points = [upCleave(sword, hold, 0), upCleave(sword, hold, 0.35), upCleave(sword, hold, 0.75)];
-  drawn.ribbons.push({
-    points,
-    widths: [sword.length * 0.1, sword.length * 0.34, sword.length * 0.2],
-    color: look.tones.glow,
-    alpha: 0.4 * look.alpha,
-    blend: 'light',
-    soft: 1,
-  });
+  if (look.glint > 0 && look.glint < 1) {
+    const shine = Math.sin(Math.PI * look.glint);
+    const at = upCleave(sword, hold, GLINT_FROM * (1 - look.glint));
+    drawn.motes.push(glow(at, sword.length * 0.42 * shine, look.tones.pale, 0.8 * shine, look.forward), {
+      ...glow(at, sword.length * 0.34 * shine, '#ffffff', shine, look.forward + 1),
+      shape: 'star',
+    });
+  }
+  const edge = { x: hold.way.z * x, y: hold.way.z * y, z: -(hold.way.x * x + hold.way.y * y) };
+  for (const side of [1, -1]) {
+    const beside = (share: number, out: number): Point => {
+      const at = upCleave(sword, hold, share);
+      const far = side * out * sword.length;
+      return { x: at.x + edge.x * far, y: at.y + edge.y * far, z: Math.max(sword.groundZ, at.z + edge.z * far) };
+    };
+    drawn.ribbons.push({
+      points: EDGE_LIT.map(([share, out]) => beside(share, out)),
+      widths: EDGE_LIT.map(([, , wide]) => sword.length * wide),
+      color: look.tones.glow,
+      alpha: 0.5 * look.alpha,
+      blend: 'light',
+      soft: 1,
+    });
+  }
 }
 
 /** The afterimages of the blade hanging behind it `fallen` of the way through its fall. */

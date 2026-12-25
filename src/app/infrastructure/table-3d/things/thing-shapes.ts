@@ -192,6 +192,84 @@ function sword(kit: ThingKit): void {
   kit.ball([-0.215, 0, 0], 0.034, 8, ENAMEL);
 }
 
+/** What the flat of a great sword is of, and the edge that burns about it in the colour of the effect. */
+const BLACK_STEEL: Paint = { color: '#17131a', metal: 0.3 };
+const PALE_BEVEL: Paint = { color: '#f4f0e8', metal: 0.25 };
+const BURNING: Paint = { color: '#ffffff', tinted: 1, metal: 0.15 };
+/** The outline of its blade to one side, from its shoulder to its point: how far along it is and how far out. */
+const BROAD_BLADE: readonly Flat[] = [
+  [-0.225, 0.11],
+  [-0.195, 0.168],
+  [0, 0.16],
+  [0.2, 0.152],
+  [0.32, 0.135],
+  [0.415, 0.093],
+  [0.47, 0.046],
+];
+
+/** The blade's outline all round, drawn in towards its middle line by a share and short of its point by a length. */
+function broadBlade(share: number, short: number): Flat[] {
+  const side = BROAD_BLADE.map(([x, y]): Flat => [x > 0 ? x - (x * short) / 0.5 : x + short * 0.4, y * share]);
+  return [...side, [0.5 - short * 1.25, 0], ...side.map(([x, y]): Flat => [x, -y]).reverse()];
+}
+
+/**
+ * A great sword as broad as a cleaver: a flat of black steel within a pale bevel, an edge burning in the colour
+ * of the effect all round it and a line of it let into the fuller, on a guard like a pair of horns.
+ */
+function greatsword(kit: ThingKit): void {
+  kit.plate(broadBlade(1, 0), 0.034, 0.02, BURNING);
+  kit.plate(broadBlade(0.8, 0.035), 0.054, 0.014, PALE_BEVEL, EDGE);
+  kit.plate(broadBlade(0.6, 0.085), 0.07, 0.012, BLACK_STEEL, IRON);
+  kit.plate(
+    [
+      [-0.17, 0.014],
+      [0.24, 0.011],
+      [0.32, 0],
+      [0.24, -0.011],
+      [-0.17, -0.014],
+    ],
+    0.077,
+    0.005,
+    BURNING
+  );
+  for (const x of [-0.1, 0.02, 0.14]) {
+    kit.plate(
+      [
+        [x - 0.034, 0],
+        [x, 0.033],
+        [x + 0.034, 0],
+        [x, -0.033],
+      ],
+      0.082,
+      0.008,
+      BURNING
+    );
+  }
+  for (const side of [1, -1]) {
+    kit.plate(
+      [
+        [-0.275, 0],
+        [-0.272, side * 0.14],
+        [-0.24, side * 0.235],
+        [-0.16, side * 0.275],
+        [-0.2, side * 0.18],
+        [-0.215, 0],
+      ],
+      0.1,
+      0.018,
+      IRON,
+      GOLD
+    );
+  }
+  kit.box([-0.245, 0, 0], [0.075, 0.11, 0.115], 0.018, IRON, GOLD);
+  kit.ball([-0.245, 0, 0], 0.066, 10, ENAMEL, X, 0.6);
+  kit.rod([-0.27, 0, 0], [-0.45, 0, 0], 0.031, 0.027, 8, LEATHER);
+  wound(kit, -0.44, -0.29, 0.032, 6, IRON);
+  kit.ball([-0.462, 0, 0], 0.05, 10, GOLD);
+  kit.ring([-0.462, 0, 0], X, 0.05, 0.012, 10, IRON);
+}
+
 /** A leaf of a spearhead at the end of a shaft. */
 function spearhead(kit: ThingKit, from: number, to: number, wide: number): void {
   const long = to - from;
@@ -562,6 +640,7 @@ const BUILT: Readonly<Record<BuiltShape, (kit: ThingKit) => void>> = {
   card,
   axe,
   sword,
+  greatsword,
   javelin,
   trident,
   scythe,

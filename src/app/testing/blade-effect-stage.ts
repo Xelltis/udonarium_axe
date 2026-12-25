@@ -110,7 +110,7 @@ export function outerEdgeOf(ribbon: EffectRibbon, at: number): { x: number; y: n
 
 /** The swords drawn, solid, but not the afterimages of one. */
 export function swordsOf(drawn: Staged): EffectThing[] {
-  return drawn.things.filter((thing) => thing.shape === 'sword' && !thing.ghost);
+  return drawn.things.filter((thing) => (thing.shape === 'sword' || thing.shape === 'greatsword') && !thing.ghost);
 }
 
 /** The point of a solid thing: its far end along the way it runs. */

@@ -200,7 +200,7 @@ export interface EffectRibbon {
 }
 
 /**
- * The solid things effects throw: the weapons, a board cut to a picture, a link of a chain and the lead
+ * The solid things effects throw or swing: the weapons, the broad great sword of a cleave, a board cut to a picture, a link of a chain and the lead
  * at the hem of a net; and those they fire: a slim missile, a winged one and a great rocket.
  */
 export type EffectThingShape =
@@ -210,6 +210,7 @@ export type EffectThingShape =
   | 'card'
   | 'axe'
   | 'sword'
+  | 'greatsword'
   | 'javelin'
   | 'trident'
   | 'scythe'
