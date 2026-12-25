@@ -1,16 +1,29 @@
-import { ChangeDetectionStrategy, Component, computed, effect, inject, signal, untracked } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  computed,
+  effect,
+  inject,
+  Injector,
+  signal,
+  untracked,
+} from '@angular/core';
+import { ChatPreferencesService } from '@axe/application/chat/chat-preferences.service';
 import { ChatTabNameService } from '@axe/application/chat/chat-tab-name.service';
 import { VisibleChatTabsService } from '@axe/application/chat/visible-chat-tabs.service';
 import { SaveDataService } from '@axe/application/file/save-data.service';
 import { TRANSLATE_FN } from '@axe/application/i18n/translate.token';
+import { RolePermissionService } from '@axe/application/permission/role-permission.service';
 import { ChatLogImages, exportChatLog } from '@axe/domain/chat/chat-log-export';
 import { ChatLogExporter, ChatLogTab } from '@axe/domain/chat/chat-log-exporter';
 import { ChatLogScope } from '@axe/domain/chat/chat-log-rich';
 import { CHAT_LOG_STYLES, ChatLogStyle, isPlainChatLogStyle } from '@axe/domain/chat/chat-log-style';
 import { CHAT_LOG_STYLE_SWATCHES } from '@axe/domain/chat/chat-log-swatch';
+import { ChatMessage } from '@axe/domain/chat/chat-message';
 import { ChatTab } from '@axe/domain/chat/chat-tab';
 import { buildChatLogPreviewSample } from '@axe/features/chat/chat-log-preview/chat-log-preview-sample';
 import { ChatLogStylePreferenceService } from '@axe/features/chat/chat-log-style-preference.service';
+import { wordsToTranslate } from '@axe/features/chat/chat-message/chat-readable-text';
 import { SafePipe } from '@axe/ui/pipes/safe.pipe';
 import { TranslocoModule } from '@jsverse/transloco';
 
@@ -19,6 +32,8 @@ export const CHAT_LOG_PREVIEW_LIMIT = 60;
 interface PreparedPreview {
   readonly tabs: readonly ChatLogTab[];
   readonly images: ChatLogImages;
+  /** The lines in the reader's own language, by identifier; empty where the log goes without them. */
+  readonly translations: ReadonlyMap<string, string>;
   readonly limited: boolean;
   readonly sample: boolean;
 }
@@ -36,6 +51,15 @@ export class ChatLogPreviewComponent {
   private readonly preference = inject(ChatLogStylePreferenceService);
   private readonly t = inject(TRANSLATE_FN);
   private readonly tabNames = inject(ChatTabNameService);
+  private readonly injector = inject(Injector);
+  private readonly permission = inject(RolePermissionService);
+
+  /** Whether the log may be given the translations the reader is shown, as they ask for them in the chat. */
+  protected readonly mayTranslate = inject(ChatPreferencesService).translate;
+  /** Whether the log is written with the translation of each line under it. */
+  readonly withTranslations = signal(false);
+  /** How many lines have been turned for the log being saved, out of how many, while they are. */
+  readonly turning = signal<{ readonly done: number; readonly all: number } | null>(null);
 
   readonly styles = CHAT_LOG_STYLES;
   readonly swatches = CHAT_LOG_STYLE_SWATCHES;
@@ -64,7 +88,8 @@ export class ChatLogPreviewComponent {
       this.effectiveStyle(),
       this.effectiveScope(),
       prepared.tabs,
-      prepared.images
+      prepared.images,
+      (identifier) => prepared.translations.get(identifier)
     );
   });
 
@@ -80,6 +105,7 @@ export class ChatLogPreviewComponent {
       const tab = this.tab();
       const scope = this.effectiveScope();
       const omitDeleted = this.omitDeleted();
+      this.withTranslations();
       untracked(() => void this.load(tab, scope, omitDeleted));
     });
   }
@@ -112,12 +138,38 @@ export class ChatLogPreviewComponent {
     this.isSaving.set(true);
     try {
       const label = scope === 'all' ? this.t('feature.chat.tabSetting.allTabsLogName') : this.tabNames.nameOf(tabs[0]);
+      const translations = await this.translationsOf(tabs, (done, all) => this.turning.set({ done, all }));
       await this.saveDataService.saveChatLog(this.effectiveStyle(), scope, tabs, label, {
         omitDeleted: this.omitDeleted(),
+        ...(translations.size > 0 ? { translationOf: (identifier: string) => translations.get(identifier) } : {}),
       });
     } finally {
+      this.turning.set(null);
       this.isSaving.set(false);
     }
+  }
+
+  /** The lines of a log in the reader's own language, where the log is to have them, telling how far that has come. */
+  private async translationsOf(
+    tabs: readonly ChatLogTab[],
+    onTurned: (done: number, all: number) => void = () => undefined
+  ): Promise<ReadonlyMap<string, string>> {
+    const translations = new Map<string, string>();
+    if (!this.withTranslations() || !this.mayTranslate()) return translations;
+    const canSeeHidden = this.permission.canSeeHidden();
+    const lines = tabs
+      .flatMap((tab) => tab.chatMessages)
+      .filter((line) => line instanceof ChatMessage)
+      .map((line) => ({ line, text: wordsToTranslate(line, canSeeHidden, this.t) }))
+      .filter((one): one is { line: ChatMessage; text: string } => one.text !== null);
+    const { ChatTranslationService } = await import('@axe/application/chat/chat-translation.service');
+    const translator = this.injector.get(ChatTranslationService);
+    for (const [at, { line, text }] of lines.entries()) {
+      onTurned(at, lines.length);
+      const said = await translator.translate({ text, speaker: line.from });
+      if (said) translations.set(line.identifier, said);
+    }
+    return translations;
   }
 
   /**
@@ -148,6 +200,8 @@ export class ChatLogPreviewComponent {
 
     const images = await this.saveDataService.prepareChatLogImages(tabs);
     if (count !== this.loadCount) return;
-    this.prepared.set({ tabs, images, limited, sample });
+    const translations = await this.translationsOf(tabs);
+    if (count !== this.loadCount) return;
+    this.prepared.set({ tabs, images, translations, limited, sample });
   }
 }

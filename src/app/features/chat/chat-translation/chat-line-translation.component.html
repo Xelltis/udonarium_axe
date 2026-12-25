@@ -1,0 +1,34 @@
+@switch (translation().kind) {
+  @case ('done') {
+    @let done = $any(translation());
+    <p
+      class="text-ui-muted m-0 flex items-start gap-1 px-2.5 pt-0.5 text-[calc(var(--chat-font-size)*0.92)] leading-normal group-data-bubble/body:text-inherit group-data-bubble/body:opacity-85"
+      data-testid="chat-line-translation"
+      [title]="'feature.chat.translation.from' | transloco: { language: nameOf(done.from) }"
+    >
+      <i class="material-icons mt-0.5 shrink-0 text-[13px]!" aria-hidden="true">translate</i>
+      <span class="min-w-0 whitespace-pre-line select-text">{{ done.text }}</span>
+    </p>
+  }
+  @case ('press') {
+    @let press = $any(translation());
+    <button
+      type="button"
+      class="text-ui-accent hover:bg-ui-hover rounded-ui-sm m-0 ml-2 inline-flex cursor-pointer items-center gap-1 border-0 bg-transparent px-1 py-0.5 text-[11px] hover:shadow-none"
+      data-testid="chat-line-translation-fetch"
+      [title]="'feature.chat.translation.fetchHint' | transloco"
+      (click)="press.fetch()"
+    >
+      <i class="material-icons text-[13px]!" aria-hidden="true">translate</i>
+      {{ 'feature.chat.translation.fetch' | transloco: { language: nameOf(press.from) } }}
+    </button>
+  }
+  @case ('fetching') {
+    @let fetching = $any(translation());
+    <p class="text-ui-dim m-0 px-2.5 pt-0.5 text-[11px]" data-testid="chat-line-translation-fetching">
+      {{
+        'feature.chat.translation.fetching' | transloco: { language: nameOf(fetching.from), percent: fetching.percent }
+      }}
+    </p>
+  }
+}

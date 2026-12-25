@@ -37,6 +37,7 @@ body{margin:0;background:var(--bg);color:var(--ink);font-family:var(--font-body)
 .hd time{margin-left:auto;color:var(--muted);font-family:var(--font-mono);font-size:11.5px;letter-spacing:.04em}
 .tx{overflow-wrap:anywhere}
 .tx rt{font-size:.5em}
+.tr{display:block;margin-top:2px;font-size:.88em;opacity:.75}
 .ed{margin-left:8px;color:var(--muted);font-size:11px}
 .ref{display:flex;gap:8px;max-width:100%;margin:4px 0 6px;padding:5px 12px;border-left:3px solid var(--accent);border-radius:0 var(--radius-sm) var(--radius-sm) 0;background:var(--quote-bg);color:var(--muted);font-size:13px;line-height:1.6}
 .rn{flex:none;font-weight:700}

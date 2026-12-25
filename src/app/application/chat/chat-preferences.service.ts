@@ -73,6 +73,8 @@ interface StoredChatPreferences {
   richInput?: boolean;
   /** Whether the speaker's chat palette stands under a chat window's input. Off unless asked for. */
   paletteUnderInput?: boolean;
+  /** Whether lines in another language are shown in the reader's own under them. Off unless asked for. */
+  translate?: boolean;
   colors?: string[];
   display?: ChatDisplayPreferences;
   portrait?: ChatScopedSetting;
@@ -156,6 +158,13 @@ export class ChatPreferencesService {
   readonly paletteUnderInput = computed(() => this.stored().paletteUnderInput === true);
 
   /**
+   * Whether a line in another language is shown in this reader's own under it, turned by the browser itself.
+   *
+   * Off by default, as the browser fetches each language the first time it meets it. Kept in this browser only.
+   */
+  readonly translate = computed(() => this.stored().translate === true);
+
+  /**
    * How this reader has ruby drawn: over its word or in brackets after it or not at all, over the
    * middle of the word or from its first letter, spread 1:2:1 or kept together, and how large.
    *
@@ -217,6 +226,11 @@ export class ChatPreferencesService {
   /** Has the speaker's chat palette stand under a chat window's input, or not; see {@link paletteUnderInput}. */
   setPaletteUnderInput(v: boolean): void {
     this.patch({ paletteUnderInput: v });
+  }
+
+  /** Has lines in another language shown in this reader's own under them, or not; see {@link translate}. */
+  setTranslate(v: boolean): void {
+    this.patch({ translate: v });
   }
 
   /** Sets the chat text size, clamped to the allowed range; anything not a number falls back to the default. */
@@ -336,6 +350,7 @@ function readStored(): StoredChatPreferences {
     if (source['showMessageCount'] === true) stored.showMessageCount = true;
     if (typeof source['richInput'] === 'boolean') stored.richInput = source['richInput'];
     if (source['paletteUnderInput'] === true) stored.paletteUnderInput = true;
+    if (source['translate'] === true) stored.translate = true;
     const colors = readColors(source['colors']);
     if (colors) stored.colors = colors;
     const display = readDisplay(source['display']);

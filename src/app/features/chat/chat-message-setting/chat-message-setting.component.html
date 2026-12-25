@@ -291,6 +291,12 @@
     </div>
   </section>
 
+  @defer (on immediate) {
+    <chat-translation-setting />
+  } @error {
+    <ng-container appReloadNotice />
+  }
+
   <section class="mb-3" data-testid="chat-tools-settings">
     <h3
       class="border-ui-border-panel text-ui-dim m-0 mb-1.5 border-b border-solid pb-1 text-[10px] font-semibold tracking-[0.06em] uppercase"

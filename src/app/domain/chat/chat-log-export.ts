@@ -49,7 +49,7 @@ function renderHtmlChatLog(
   tabs: readonly ChatLogTab[],
   options: ChatLogExportOptions
 ): string {
-  const { userId, imageSrcResolver, textDecoder, reactionsOf } = options;
+  const { userId, imageSrcResolver, textDecoder, reactionsOf, translationOf } = options;
   const tab = tabs[0] ?? EMPTY_TAB;
   switch (style) {
     case 'standard':
@@ -60,9 +60,10 @@ function renderHtmlChatLog(
             userId,
             imageSrcResolver,
             textDecoder,
-            reactionsOf
+            reactionsOf,
+            translationOf
           )
-        : ChatLogExporter.exportTabHtml(tab, userId, imageSrcResolver, textDecoder, reactionsOf);
+        : ChatLogExporter.exportTabHtml(tab, userId, imageSrcResolver, textDecoder, reactionsOf, translationOf);
     case 'coc':
       return scope === 'all'
         ? ChatLogExporter.exportAllTabsHtmlCoc(tabs, userId, imageSrcResolver, textDecoder)

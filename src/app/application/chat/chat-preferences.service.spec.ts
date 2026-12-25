@@ -101,6 +101,19 @@ describe('ChatPreferencesService', () => {
     });
   });
 
+  describe('whether lines in another language are translated', () => {
+    it('is not until the reader asks for it, and keeps the choice either way for the next visit', () => {
+      expect(make().translate()).toBe(false);
+      make().setTranslate(true);
+      TestBed.tick();
+      expect(make().translate()).toBe(true);
+
+      make().setTranslate(false);
+      TestBed.tick();
+      expect(make().translate()).toBe(false);
+    });
+  });
+
   describe('whether a portrait hops as its speaker speaks', () => {
     it('hops until the reader turns it off', () => {
       expect(make().portraitHop()).toBe(true);

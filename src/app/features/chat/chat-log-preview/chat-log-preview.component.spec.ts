@@ -1,5 +1,7 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { ChatMessageService } from '@axe/application/chat/chat-message.service';
+import { ChatPreferencesService } from '@axe/application/chat/chat-preferences.service';
+import { ChatTranslationService } from '@axe/application/chat/chat-translation.service';
 import { SaveDataService } from '@axe/application/file/save-data.service';
 import { STORAGE_KEYS } from '@axe/core/storage/storage-keys';
 import { ChatTab } from '@axe/domain/chat/chat-tab';
@@ -43,6 +45,7 @@ describe('ChatLogPreviewComponent', () => {
   beforeEach(() => {
     localStorage.removeItem(STORAGE_KEYS.chatLogStyle);
     localStorage.removeItem(STORAGE_KEYS.chatLogOmitDeleted);
+    localStorage.removeItem(STORAGE_KEYS.chatPreferences);
     TestBed.configureTestingModule({ imports: [ChatLogPreviewComponent], providers: [...TEST_PROVIDERS] });
     saveData = TestBed.inject(SaveDataService);
     vi.spyOn(saveData, 'prepareChatLogImages').mockResolvedValue({ resolver: () => '', registryScript: '' });
@@ -67,6 +70,39 @@ describe('ChatLogPreviewComponent', () => {
     expect(html).toContain('line-002');
     expect(component.style()).toBe('neon');
     expect(localStorage.getItem(STORAGE_KEYS.chatLogStyle)).toBe('neon');
+  });
+
+  describe('the translations of its lines', () => {
+    const tick = () =>
+      (fixture.nativeElement as HTMLElement).querySelector<HTMLInputElement>(
+        '[data-testid="chat-log-preview-translate"]'
+      );
+
+    it('are offered only to a reader who is shown them in the chat', async () => {
+      component.tab.set(addTab('メイン', 1));
+      await shown();
+      expect(tick()).toBeNull();
+    });
+
+    it('are written under each line once asked for, in the preview and in the log saved', async () => {
+      beMyself('me');
+      TestBed.inject(ChatPreferencesService).setTranslate(true);
+      vi.spyOn(TestBed.inject(ChatTranslationService), 'translate').mockImplementation(({ text }) =>
+        Promise.resolve(`${text} を訳した文`)
+      );
+      const save = vi.spyOn(saveData, 'saveChatLog').mockResolvedValue(undefined);
+      const tab = addTab('メイン', 2);
+      component.tab.set(tab);
+      expect(await shown()).not.toContain('を訳した文');
+
+      tick()!.click();
+      fixture.detectChanges();
+      await vi.waitFor(() => expect(component.html()).toContain('line-001 を訳した文'));
+
+      await component.save();
+      const { translationOf } = save.mock.calls[0][4]!;
+      expect(translationOf!(tab.chatMessages[0].identifier)).toBe('line-000 を訳した文');
+    });
   });
 
   it('follows another pick without loading the tab again', async () => {

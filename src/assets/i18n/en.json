@@ -5860,6 +5860,8 @@
         "previewSample": "Nothing has been said yet, so a sample conversation is shown.",
         "omitDeleted": "Leave deleted lines out of the log",
         "omitDeletedHint": "Deleted lines are left out of the saved log",
+        "withTranslations": "Include translations",
+        "turning": "Translating ({{done}}/{{all}})",
         "styles": {
           "standard": {
             "name": "Standard",
@@ -6255,6 +6257,17 @@
         "bubbleOf": "Make the bubble {{color}}",
         "clearBubbleInk": "Write it in the line’s own colour",
         "bubbleInkOf": "Write it in {{color}}"
+      },
+      "translation": {
+        "section": "Translation",
+        "show": "Translate lines in other languages",
+        "hint": "Shows a small translation under each line that is not in the language of your screen. It is made inside this browser and sent nowhere. The browser fetches each language the first time it is needed",
+        "notHere": "This browser cannot translate. A recent Chrome or Edge on a computer can",
+        "cannot": "This browser cannot translate these languages: {{languages}}",
+        "from": "Translated from {{language}}",
+        "fetch": "Translate from {{language}}",
+        "fetchHint": "The browser fetches what it needs to translate. After that, translations appear at once",
+        "fetching": "Getting ready to translate {{language}} ({{percent}}%)"
       }
     },
     "visualNovel": {
@@ -9709,6 +9722,12 @@
           "summary": "Marks a line so you can come straight back to it later.",
           "way": "Rest the pointer on a line and press the bookmark button on the row of tools that comes out.",
           "keywords": "bookmark mark pin save"
+        },
+        "chatTranslation": {
+          "name": "Translated lines",
+          "summary": "Shows a small translation under each line that is not in the language of your screen. It is made on your device and sent nowhere.",
+          "keywords": "translate translation language Japanese Korean Chinese foreign multilingual",
+          "way": "Open “Chat settings” from the gear in the chat and tick “Translate lines in other languages”."
         },
         "stamps": {
           "name": "Stamps",

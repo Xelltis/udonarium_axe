@@ -51,6 +51,9 @@ export interface ChatLogReaction {
 /** The stamps on a line, by the line's identifier, in the order a log lists them. */
 export type ChatLogReactionResolver = (messageIdentifier: string) => readonly ChatLogReaction[];
 
+/** A line in the language of whoever saves the log, by the line's identifier; nothing for one that has none. */
+export type ChatLogTranslationResolver = (messageIdentifier: string) => string | undefined;
+
 export interface ChatLogTab {
   readonly name: string;
   readonly chatMessages: readonly ChatLogLine[];
@@ -98,6 +101,7 @@ export class ChatLogExporter {
     '.bn{font-weight:bold;margin-right:4px}' +
     '.ai{max-width:180px;max-height:120px;width:auto;height:auto;object-fit:contain;border:1px solid #ccc;border-radius:4px;background:#fff;vertical-align:top;margin:2px 4px 2px 0}' +
     '.aw{display:block;margin-top:6px;white-space:normal}' +
+    '.tr{display:block;color:#666;font-size:.9em}' +
     CHAT_DECORATION_LOG_CSS +
     '</style>\n';
   /**
@@ -142,7 +146,8 @@ export class ChatLogExporter {
     userId?: string,
     imageSrcResolver?: ChatLogImageSrcResolver,
     textDecoder?: ChatLogTextDecoder,
-    reactionsOf?: ChatLogReactionResolver
+    reactionsOf?: ChatLogReactionResolver,
+    translationOf?: ChatLogTranslationResolver
   ): string {
     if (!message) return '';
     let str = '<div class="m">';
@@ -176,6 +181,8 @@ export class ChatLogExporter {
       const decodedText = vnBodyOf(message.vnEmote, ChatLogExporter.decode(message.text, textDecoder));
       if (decodedText) str += ChatLogExporter.escapeHtmlLines(decodedText);
       str += ChatLogExporter.formatAttachmentImages(message, imageSrcResolver);
+      const translation = ChatLogExporter.translationOf(message, translationOf);
+      if (translation) str += `<span class="tr">${ChatLogExporter.escapeHtmlLines(translation)}</span>`;
       const reactions = ChatLogExporter.reactionSummary(message, reactionsOf);
       if (reactions) str += ` 〔${ChatLogExporter.escapeHtml(reactions)}〕`;
     } else {
@@ -267,7 +274,8 @@ export class ChatLogExporter {
     userId?: string,
     imageSrcResolver?: ChatLogImageSrcResolver,
     textDecoder?: ChatLogTextDecoder,
-    reactionsOf?: ChatLogReactionResolver
+    reactionsOf?: ChatLogReactionResolver,
+    translationOf?: ChatLogTranslationResolver
   ): string {
     const head = `<?xml version='1.0' encoding='UTF-8'?>
 <!DOCTYPE html PUBLIC '-//W3C//DTD XHTML 1.0 Transitional//EN' 'http://www.w3.org/TR/xhtml1/DTD/xhtml1-transitional.dtd'>
@@ -282,7 +290,16 @@ export class ChatLogExporter {
     for (const mess of tab.chatMessages) {
       if (!ChatLogExporter.isVisibleMessage(mess, userId)) continue;
       parts.push(
-        ChatLogExporter.formatMessageStandard(true, '', mess, userId, imageSrcResolver, textDecoder, reactionsOf)
+        ChatLogExporter.formatMessageStandard(
+          true,
+          '',
+          mess,
+          userId,
+          imageSrcResolver,
+          textDecoder,
+          reactionsOf,
+          translationOf
+        )
       );
     }
     return head + parts.join('') + '\n  </body>\n</html>';
@@ -333,7 +350,8 @@ export class ChatLogExporter {
     userId?: string,
     imageSrcResolver?: ChatLogImageSrcResolver,
     textDecoder?: ChatLogTextDecoder,
-    reactionsOf?: ChatLogReactionResolver
+    reactionsOf?: ChatLogReactionResolver,
+    translationOf?: ChatLogTranslationResolver
   ): string {
     const head = `<?xml version='1.0' encoding='UTF-8'?>
 <!DOCTYPE html PUBLIC '-//W3C//DTD XHTML 1.0 Transitional//EN' 'http://www.w3.org/TR/xhtml1/DTD/xhtml1-transitional.dtd'>
@@ -354,7 +372,8 @@ export class ChatLogExporter {
           userId,
           imageSrcResolver,
           textDecoder,
-          reactionsOf
+          reactionsOf,
+          translationOf
         ),
       userId
     );
@@ -516,6 +535,11 @@ export class ChatLogExporter {
   static referencedLine(target: ChatLogLine | null, userId?: string): ChatLogLine | null {
     if (!target || target.isPseudoDeleted) return null;
     return ChatLogExporter.isVisibleMessage(target, userId) ? target : null;
+  }
+
+  /** A line in the language of whoever saves the log; empty for one that has no translation. */
+  static translationOf(message: ChatLogLine, translationOf?: ChatLogTranslationResolver): string {
+    return (message.identifier && translationOf?.(message.identifier)) || '';
   }
 
   /**

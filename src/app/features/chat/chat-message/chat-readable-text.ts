@@ -13,6 +13,17 @@ export function isChatTextHidden(message: ChatMessage, canSeeHidden: boolean): b
   return message.isSecret && !message.isSendFromSelf && !canSeeHidden;
 }
 
+/**
+ * The words of a line that a reader may want in their own language, as plain text: what another person said, where
+ * the reader may read it. Null for the reader's own lines, for what the app or a dice bot says, for a stamp and
+ * for a line taken back.
+ */
+export function wordsToTranslate(message: ChatMessage, canSeeHidden: boolean, translate: TranslateFn): string | null {
+  if (message.isSystemMessage || message.isSystem || message.isDicebot || message.isSendFromSelf) return null;
+  if (message.sentStamp || message.isPseudoDeleted) return null;
+  return readableChatText(message, isChatTextHidden(message, canSeeHidden), translate) || null;
+}
+
 /** The `\s` the chat writes a space as. */
 const ESCAPED_SPACE = /\\s/g;
 

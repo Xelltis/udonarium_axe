@@ -129,6 +129,7 @@
           >
             <ng-container [ngTemplateOutlet]="lineBody" [ngTemplateOutletContext]="{ compact: false }" />
           </div>
+          <ng-container [ngTemplateOutlet]="translation" />
           <ng-container [ngTemplateOutlet]="historyPanel" />
           @if (chatMessage.isDicebot && !isEditing()) {
             <div class="docked:px-0 px-2.5">
@@ -221,6 +222,7 @@
               <ng-container [ngTemplateOutlet]="lineBody" [ngTemplateOutletContext]="{ compact: true }" />
             </font>
           </span>
+          <ng-container [ngTemplateOutlet]="translation" />
           <ng-container [ngTemplateOutlet]="historyPanel" />
           <chat-message-reactions [message]="chatMessage" [mayAnswer]="canAnswerWithStamps" />
           <ng-container [ngTemplateOutlet]="actionToolbar" />
@@ -229,6 +231,17 @@
     }
   </div>
 </div>
+
+<!-- The line in the reader's own language, where they ask for it. -->
+<ng-template #translation>
+  @if (wordsToTranslate(); as words) {
+    @defer (on immediate) {
+      <chat-line-translation [text]="words" [speaker]="chatMessage.from" />
+    } @error {
+      <ng-container appReloadNotice />
+    }
+  }
+</ng-template>
 
 <!-- The line this one answers or quotes, as a chip in the run of the compact line that jumps to it. -->
 <ng-template #compactPreview let-preview="preview" let-icon="icon" let-isReply="isReply">

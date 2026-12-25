@@ -9,6 +9,7 @@ import {
   ChatLogReactionResolver,
   ChatLogTab,
   ChatLogTextDecoder,
+  ChatLogTranslationResolver,
 } from '@axe/domain/chat/chat-log-exporter';
 import type { RichChatLogStyle } from '@axe/domain/chat/chat-log-style';
 import { isDarkChatLogStyle } from '@axe/domain/chat/chat-log-swatch';
@@ -63,6 +64,8 @@ export interface ChatLogRenderOptions {
   exportedAt?: number;
   /** The stamps put on each line, for the log to list under it. */
   reactionsOf?: ChatLogReactionResolver;
+  /** Each line in the language of whoever saves the log, written under it where it has one. */
+  translationOf?: ChatLogTranslationResolver;
   /** How the reader saving the log has ruby drawn, which the log keeps; the default where none is given. */
   ruby?: RubyDisplay;
 }
@@ -285,7 +288,9 @@ function renderSay(entry: ChatLogEntry, continuation: boolean, context: RenderCo
   if (!visible) classes.push('sealed');
 
   const body = visible
-    ? textHtml(vnBodyOf(message.vnEmote, decode(message.text, context))) + renderAttachments(message, context)
+    ? textHtml(vnBodyOf(message.vnEmote, decode(message.text, context))) +
+      renderAttachments(message, context) +
+      renderTranslation(message, context)
     : `<span class="seal">${esc(labels.secret)}</span>`;
   const edited =
     (message.fixd ? `<span class="ed">${esc(labels.edited)}</span>` : '') +
@@ -301,6 +306,11 @@ function renderSay(entry: ChatLogEntry, continuation: boolean, context: RenderCo
     (visible ? renderReactions(message, context) : '') +
     '</div></article>\n'
   );
+}
+
+function renderTranslation(message: ChatLogLine, context: RenderContext): string {
+  const translation = ChatLogExporter.translationOf(message, context.options.translationOf);
+  return translation ? `<span class="tr">${textHtml(translation)}</span>` : '';
 }
 
 function renderRoll(entry: ChatLogEntry, context: RenderContext): string {

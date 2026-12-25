@@ -55,8 +55,13 @@ import {
   buildChatMessageContextMenu,
 } from '@axe/features/chat/chat-message/chat-message-context-menu';
 import { ChatMessageReactionsComponent } from '@axe/features/chat/chat-message/chat-message-reactions.component';
-import { isChatTextHidden, readableChatText } from '@axe/features/chat/chat-message/chat-readable-text';
+import {
+  isChatTextHidden,
+  readableChatText,
+  wordsToTranslate,
+} from '@axe/features/chat/chat-message/chat-readable-text';
 import { CHAT_OFFER_BUTTONS, openChatOffer } from '@axe/features/chat/chat-offer/open-chat-offer';
+import { ChatLineTranslationComponent } from '@axe/features/chat/chat-translation/chat-line-translation.component';
 import { SystemAvatarMenuService } from '@axe/features/chat/system-avatar-menu.service';
 import { DiceRollStageComponent } from '@axe/ui/components/dice-roll-stage/dice-roll-stage.component';
 import { EffectPictureComponent } from '@axe/ui/components/effect-picture/effect-picture.component';
@@ -95,6 +100,7 @@ const LINE_FLASH_MS = 1800;
     DiceRollStageComponent,
     ChatLineEditorComponent,
     EffectPictureComponent,
+    ChatLineTranslationComponent,
   ],
 })
 export class ChatMessageComponent {
@@ -284,6 +290,14 @@ export class ChatMessageComponent {
     const chatMessage = this.chatMessageInput();
     this.objectChange.versionOf(chatMessage.identifier)();
     return chatMessage.fixd;
+  });
+
+  /** The words of the line to be shown in the reader's own language as well, where they ask for that; else null. */
+  protected readonly wordsToTranslate = computed(() => {
+    if (!this.chatPrefs.translate() || this.isEditing()) return null;
+    const message = this.chatMessageInput();
+    this.objectChange.versionOf(message.identifier)();
+    return wordsToTranslate(message, this.canRevealSecret, this.t);
   });
 
   /** The picture drawn for the app's own lines and a dice bot's; see {@link ChatLineSpeaker.systemAvatarImage}. */

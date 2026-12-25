@@ -334,6 +334,7 @@ export const FEATURE_CATALOG: readonly FeatureEntry[] = [
     shortcut: ['chat', 'search'],
   }),
   entry('chat', 'bookmarks', 'bookmark_add', { manual: 'chat#しおり', way: true }),
+  entry('chat', 'chatTranslation', 'translate', { manual: 'chat#translate', way: true }),
   entry('chat', 'stamps', 'emoji_emotions', { audience: 'playing', manual: 'chat#スタンプを送る', way: true }),
   entry('chat', 'balloonShapes', 'chat_bubble', { audience: 'playing', manual: 'chat#balloon-shape', way: true }),
   entry('chat', 'streamChat', 'forum', { manual: 'chat#ストリームチャットウィジェット', way: true }),
