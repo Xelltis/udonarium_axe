@@ -352,6 +352,8 @@ export interface Table3dEngine {
    * what a frame drawn at once does not wait for, which a picture of the page has to.
    */
   whenDrawn(): Promise<void>;
+  /** How many of the frames handed to the graphics card it has not finished drawing yet. */
+  framesInHand(): number;
   /** What the engine holds, counted, for the end-to-end specs to read. */
   stats(): Table3dStats;
   /**

@@ -1130,9 +1130,14 @@ export class Table3dService {
     this.frame = requestAnimationFrame((time) => this.onFrame(engine, time));
   }
 
-  /** Draws on a frame, or waits for a later one where only slow motion asked for it and its moment is not come. */
+  /**
+   * Draws on a frame, or waits for a later one where only slow motion asked for it and its moment is not
+   * come, or where the graphics card is still at work on the frames before it. Handed more than it keeps up
+   * with, a slow card shows what is done on the table later and later; one that keeps up is never waited for.
+   */
   private onFrame(engine: Table3dEngine, time: number): void {
-    if (time < this.notBefore - FRAME_SLACK_MS) {
+    const isBehind = !this.motionHeld && engine.framesInHand() >= FRAMES_IN_HAND;
+    if (isBehind || time < this.notBefore - FRAME_SLACK_MS) {
       this.frame = requestAnimationFrame((later) => this.onFrame(engine, later));
       return;
     }
@@ -1201,6 +1206,9 @@ export class Table3dService {
 function tintOf(weather: WeatherAmbience): WeatherTint {
   return { own: ambiencePalette(weather.kind).primary, chosen: weather.chosenColor };
 }
+
+/** How many frames the graphics card may have in hand: the one it draws, and one more, so that it never stands idle between them. */
+const FRAMES_IN_HAND = 2;
 
 /** How high the weather falls from over a table with lower walls or none, in cells, so that it still has a sky. */
 const WEATHER_CEILING_CELLS = 10;

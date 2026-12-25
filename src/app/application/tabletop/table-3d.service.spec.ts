@@ -276,6 +276,11 @@ class FakeEngine implements Table3dEngine {
     return new Promise((resolve) => this.drawing.push(resolve));
   }
 
+  inHand = 0;
+  framesInHand(): number {
+    return this.inHand;
+  }
+
   finishDrawing(): void {
     for (const resolve of this.drawing.splice(0)) resolve();
   }
@@ -592,6 +597,50 @@ describe('Table3dService', () => {
       requestAnimationFrame(() => requestAnimationFrame(() => requestAnimationFrame(resolve)))
     );
     expect(engine.advanced).toBeGreaterThan(advanced + 2);
+  });
+
+  it('waits for a graphics card with two frames in hand, whatever asked for the next, and draws it as one is done', async () => {
+    const scene = service();
+    scene.attach(document.createElement('canvas'));
+    await scene.whenIdle();
+    TestBed.tick();
+    await scene.whenIdle();
+    const engine = engines[0];
+    const frames: FrameRequestCallback[] = [];
+    vi.stubGlobal('requestAnimationFrame', (callback: FrameRequestCallback) => frames.push(callback));
+    const runFrames = (from: number, count: number) => {
+      const before = engine.advanced;
+      for (let i = 0; i < count; i++) for (const callback of frames.splice(0)) callback(from + i * (1000 / 60));
+      return engine.advanced - before;
+    };
+    try {
+      engine.moving = true;
+      TestBed.inject(TableCameraService).showView({ ...DEFAULT_TABLE_CAMERA_VIEW, rotateZ: 20 });
+      TestBed.tick();
+      engine.inHand = 1;
+      expect(runFrames(0, 4)).toBe(4);
+      engine.inHand = 2;
+      expect(runFrames(100, 4)).toBe(0);
+
+      TestBed.inject(TableCameraService).showView({ ...DEFAULT_TABLE_CAMERA_VIEW, rotateZ: 25 });
+      TestBed.tick();
+      expect(runFrames(200, 4)).toBe(0);
+      engine.inHand = 1;
+      expect(runFrames(300, 1)).toBe(1);
+
+      // With motion held the clock is the test's own, which no card is waited for by.
+      scene.holdMotion(true);
+      engine.inHand = 2;
+      TestBed.inject(TableCameraService).showView({ ...DEFAULT_TABLE_CAMERA_VIEW, rotateZ: 30 });
+      TestBed.tick();
+      expect(runFrames(400, 1)).toBe(1);
+    } finally {
+      scene.holdMotion(false);
+      engine.inHand = 0;
+      engine.moving = false;
+      runFrames(3000, 4);
+      vi.unstubAllGlobals();
+    }
   });
 
   it('draws frame after frame while something moves fast, and every other frame while all that moves drifts slowly', async () => {

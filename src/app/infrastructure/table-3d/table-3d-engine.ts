@@ -38,6 +38,7 @@ import { boardGeometry, groundGeometry } from '@axe/infrastructure/table-3d/face
 import { FloorCanvasLayer } from '@axe/infrastructure/table-3d/floor-canvas-layer';
 import { FloorPictureLayer } from '@axe/infrastructure/table-3d/floor-picture-layer';
 import { FogAirLayer } from '@axe/infrastructure/table-3d/fog-air-layer';
+import { FramesInHand } from '@axe/infrastructure/table-3d/frames-in-hand';
 import { ModelLayer } from '@axe/infrastructure/table-3d/model-layer';
 import { MovingPictures, type PictureWearer } from '@axe/infrastructure/table-3d/moving-pictures';
 import { readiesAhead } from '@axe/infrastructure/table-3d/ready-ahead';
@@ -225,6 +226,7 @@ class ThreeTableEngine implements Table3dEngine {
   /** What the quality the table is drawn at draws. */
   private plan: Table3dQualityPlan = TABLE_3D_QUALITY.standard;
   private readonly post: TablePost;
+  private readonly inHand: FramesInHand;
   private draws = 0;
   private drawCalls = 0;
   private laidSprites: TableWorld['sprites'] = [];
@@ -323,6 +325,7 @@ class ThreeTableEngine implements Table3dEngine {
     readonly backend: 'webgpu' | 'webgl2'
   ) {
     this.post = new TablePost(renderer, this.veil.glowNode as unknown as Node<'vec3'>);
+    this.inHand = new FramesInHand(renderer.backend as ConstructorParameters<typeof FramesInHand>[0]);
     for (const camera of [this.perspective, this.orthographic]) camera.matrixAutoUpdate = false;
     this.scene.add(this.faces.root);
     this.scene.add(this.sprites.group);
@@ -413,6 +416,10 @@ class ThreeTableEngine implements Table3dEngine {
   whenDrawn(): Promise<void> {
     const device = (this.renderer.backend as { device?: { queue: { onSubmittedWorkDone(): Promise<void> } } }).device;
     return device ? device.queue.onSubmittedWorkDone() : Promise.resolve();
+  }
+
+  framesInHand(): number {
+    return this.inHand.count();
   }
 
   stopHoldingBack(): void {
@@ -729,6 +736,7 @@ class ThreeTableEngine implements Table3dEngine {
     this.post.render(this.scene, this.camera, this.finishing());
     const spent = performance.now() - began;
     if (spent > LONG_FRAME_MS) this.held += spent;
+    this.inHand.handed();
     this.drawCalls = this.renderer.info.render.drawCalls;
     this.draws++;
     this.seeMovingPictures();
