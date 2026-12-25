@@ -123,6 +123,11 @@ export interface ShelfDroppedEvent {
   entries: readonly ZipEntry[];
 }
 
+/** A map drawn for a virtual table was dropped or loaded, with its walls, doors and lights beside its picture. */
+export interface MapFileDroppedEvent {
+  readonly file: File;
+}
+
 /** A file a load left out for being larger than its kind may be, with the limit it went over. */
 export interface FileTooLarge {
   name: string;
@@ -565,6 +570,7 @@ export const ccfoliaRoomDropped$ = new EventChannel<CcfoliaRoomDroppedEvent>();
 export const stampPackDropped$ = new EventChannel<StampPackDroppedEvent>();
 export const scenarioPackDropped$ = new EventChannel<ScenarioPackDroppedEvent>();
 export const shelfDropped$ = new EventChannel<ShelfDroppedEvent>();
+export const mapFileDropped$ = new EventChannel<MapFileDroppedEvent>();
 export const filesTooLarge$ = new EventChannel<FilesTooLargeEvent>();
 // The configuration load can emit before the app component subscribes, so this channel is
 // sticky: without it the event is missed and the peer id stays unset.
@@ -695,6 +701,10 @@ export function emitScenarioPackDropped(event: ScenarioPackDroppedEvent) {
 /** Announces that a zip of a whole shelf was dropped or loaded, to be put on this browser's own. */
 export function emitShelfDropped(event: ShelfDroppedEvent) {
   shelfDropped$.emit(event);
+}
+/** Announces that a map drawn for a virtual table was dropped or loaded, for a table to be made of it. */
+export function emitMapFileDropped(event: MapFileDroppedEvent) {
+  mapFileDropped$.emit(event);
 }
 /** Announces the files a load left out for being too large, once the whole load is done. */
 export function emitFilesTooLarge(event: FilesTooLargeEvent) {

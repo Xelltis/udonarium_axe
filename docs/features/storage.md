@@ -38,6 +38,15 @@
 - **記録を消さない** — `AssetRemoval`・`AssetOwner`・`ImageTagLock`はどれもdestroyしない。一度破棄した識別子は作り直せないので、削除を戻すときは`removed`を、鍵を外すときは`locked`を空にする。画像や音声のタグに印を付けずに別の種類にしたのは、旧版がタグを丸ごと書き換えて送り、知らない種類は読み飛ばすから
 - **保存** — 追加した人と自分専用のタグは部屋の保存に入り、読み込むと戻る。コマなど1つの物の保存には入れない（`AssetOwnerList`・`ImageTagLockList`。仕組みは[保存と素材](../architecture/save-and-assets.md)）
 
+## 地図ファイルの取り込み
+
+- **受け口** — 拡張子`.dd2vtt`・`.uvtt`・`.df2vtt`（`core/storage/map-file`の`isMapFileName`）のファイルは、`FileArchiver`がほかの読み方を試さずに`mapFileDropped$`で渡す。テーブル設定の「地図を読み込む」も同じ`load`を通る。受け手は`MapImportEventHandlerService`（`features/map-import`）で、盤面を変えられる席だけが使え、読む所とダイアログは初めて使うときに取りに行く
+- **読み取り** — `readUvtt`（`domain/map-import/uvtt`）が、マス単位の壁（`line_of_sight`）・物の輪郭（`objects_line_of_sight`）・扉（`portals`）・光源（`lights`）と絵（base64）を取り出す。`map_origin`を引き、マス数が整数でない地図は絵と一緒に整数のマス数へ伸ばす。読めない物は飛ばして数える。色の8桁は、書き出すツールによって不透明度の位置が違うので、`ff`のある側を不透明度と読む（どちらでもなければ先頭）。`RGBA(…)`と小数で書くツールもある。絵の入っていないファイルも読み、床の空いたテーブルにする
+- **壁のまとめ** — `joinedLines`（`domain/map-import/wall-lines`）が、同じ直線の上で触れるか重なる線を1本にする。許すずれは1マスの2%。円い壁の短い線は、向きが違うのでそのまま残る
+- **テーブルを組む** — `UvttBuildService`（`application/tabletop/uvtt-build.service`）が、新しいテーブルと、固定した通れない地形（`passage`が`shut`）・扉・光源を作る。今のテーブルは変えず、切り替えもしない。取り消しの対象にもしない（マップ生成と同じく、テーブルごと消す）
+- **絵のままの壁** — 厚み0.05マスの地形に、透明な画像（`assets/images/clear.png`）を貼る。画像の1枚もない地形はガラスとして描かれるので、見えなくするには画像が要る。厚みを0にしないのは、厚みのない板が、斜めに通るマスを丸ごと塞ぐため（[移動範囲](movement.md#移動範囲)）
+- **絵の大きさ** — 2MBを超える絵は`shrinkFileToFit`で縮める。収まらなければ、テーブルを作らずに知らせる
+
 ## ルームの取り込み（実験的）
 
 - **ココフォリア ルームデータzip** — `__data.json`を持つzipをテーブルに落とすと、通常のzip展開を止めて取り込みへ回す（`core/storage/room-archive`、`core/storage/file-archiver`、`features/ccfolia-room-import`）

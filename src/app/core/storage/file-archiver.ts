@@ -3,6 +3,7 @@ import {
   emitFileLoaded,
   emitFilesTooLarge,
   emitImageDropped,
+  emitMapFileDropped,
   emitScenarioPackDropped,
   emitShelfDropped,
   emitStampPackDropped,
@@ -18,6 +19,7 @@ import { gltfFactsOf, MAX_MODEL_TRIANGLES } from '@axe/core/storage/gltf-facts';
 import type { ImageFile } from '@axe/core/storage/image-file';
 import { imageTypeOf } from '@axe/core/storage/image-sniff';
 import { ImageStorage } from '@axe/core/storage/image-storage';
+import { isMapFileName } from '@axe/core/storage/map-file';
 import * as MimeType from '@axe/core/storage/mime-type';
 import { MODEL_TYPE } from '@axe/core/storage/model-file';
 import { ModelStorage } from '@axe/core/storage/model-storage';
@@ -364,6 +366,11 @@ export class FileArchiver {
 
     let droppedImageCount = 0;
     for (const file of loadFiles) {
+      if (isMapFileName(file.name)) {
+        emitMapFileDropped({ file });
+        emitFileLoaded();
+        continue;
+      }
       const imageDropPoint = placesDroppedImages ? this.offsetDropPoint(dropPoint, droppedImageCount) : undefined;
       const isImageDropped = await this.handleImage(file, imageDropPoint, run, placesDroppedImages);
       if (isImageDropped) droppedImageCount++;

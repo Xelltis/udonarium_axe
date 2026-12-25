@@ -118,6 +118,7 @@ import { InviteJoinComponent } from '@axe/features/lobby/invite-join/invite-join
 import { NetworkEventHandlerService } from '@axe/features/lobby/network-event-handler.service';
 import { NetworkIndicatorComponent } from '@axe/features/lobby/network-indicator/network-indicator.component';
 import { PeerHeartbeatEventHandlerService } from '@axe/features/lobby/peer-heartbeat-event-handler.service';
+import { MapImportEventHandlerService } from '@axe/features/map-import/map-import-event-handler.service';
 import { BeatLightComponent } from '@axe/features/media/beat-light/beat-light.component';
 import { CutInEventHandlerService } from '@axe/features/media/cut-in-event-handler.service';
 import { MiniJukeboxComponent } from '@axe/features/media/mini-jukebox/mini-jukebox.component';
@@ -431,6 +432,7 @@ export class AppComponent {
     inject(CcfoliaRoomImportEventHandlerService);
     inject(StampPackDropEventHandlerService);
     inject(ScenarioPackEventHandlerService);
+    inject(MapImportEventHandlerService);
     inject(ShelfEventHandlerService);
     inject(FogMemoryEventHandlerService);
     inject(SceneAskEventHandlerService);

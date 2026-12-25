@@ -76,6 +76,7 @@ const FEATURE_DEPENDENCIES: Record<string, readonly string[]> = {
   keyboard: [],
   'light-settings': [],
   lobby: ['moderation', 'room-archive'],
+  'map-import': [],
   'map-editor': ['tabletop'],
   minigame: ['chohan', 'sicbo'],
   mobile: ['chat', 'menu'],

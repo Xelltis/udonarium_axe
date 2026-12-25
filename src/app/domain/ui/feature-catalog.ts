@@ -410,6 +410,7 @@ export const FEATURE_CATALOG: readonly FeatureEntry[] = [
     audience: 'playing',
   }),
   entry('records', 'replay', 'movie_filter', { commands: ['replay', 'widgetRecording'], manual: 'replay' }),
+  entry('records', 'mapImport', 'architecture', { audience: 'playing', manual: 'map-import', way: true }),
   entry('records', 'roomImport', 'move_to_inbox', { audience: 'playing', manual: 'room-import', way: true }),
 
   entry('screenSettings', 'theme', 'palette', { commands: ['theme', 'skin', 'motion'], manual: 'theme' }),

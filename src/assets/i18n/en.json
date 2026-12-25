@@ -7044,6 +7044,40 @@
         "model_roof_garden": "Roof garden"
       }
     },
+    "mapImport": {
+      "title": "Make a table of a map",
+      "name": "Name of the table",
+      "size": "{{cols}} × {{rows}} squares",
+      "noPicture": "This file holds no picture. Pick one for the floor in the settings of the table made",
+      "skipped": "Left out {{count}} walls, doors and lights that could not be read",
+      "bring": "What to bring",
+      "part": {
+        "walls": "Walls",
+        "things": "Outlines of things (pillars, trees)",
+        "doors": "Doors",
+        "lights": "Lights"
+      },
+      "blocks": "The walls come to {{count}} blocks (lines that run on straight are one)",
+      "many": "That is over 1,000 blocks, which may slow the table down",
+      "look": "How the walls look",
+      "asPicture": "As in the picture (unseen walls stop moves, sight and light)",
+      "standing": "Stand the walls up as blocks",
+      "dark": "Make it dark, lit by its lights",
+      "make": "Make the table",
+      "making": "Making “{{name}}”",
+      "made": "Made the table “{{name}}”",
+      "goTo": "Turn to it",
+      "unreadable": "“{{name}}” could not be read as a map",
+      "pictureTooLarge": "The picture of the map could not be brought under 2 MB",
+      "failed": "The table could not be made",
+      "tag": "Maps",
+      "button": "Load a map",
+      "piece": {
+        "wall": "Wall",
+        "door": "Door",
+        "light": "Light"
+      }
+    },
     "roomArchive": {
       "banner": {
         "message": "A room from your last session is still stored in this browser",
@@ -9797,6 +9831,12 @@
           "name": "Session log (replay)",
           "summary": "Records what happens at the table, to read back, play again, edit and write out as a video.",
           "keywords": "replay log record video MP4 playback"
+        },
+        "mapImport": {
+          "name": "Bringing in map files",
+          "summary": "Drop a file from a map drawing tool (.dd2vtt, .uvtt, .df2vtt) on the table to make a table with its walls, doors and lights.",
+          "keywords": "map dd2vtt uvtt df2vtt universal vtt walls import",
+          "way": "Drop the map file on the table, or pick it from “Load a map” over the list of the table settings"
         },
         "roomImport": {
           "name": "Importing a Ccfolia room",

@@ -49,6 +49,7 @@ const MADE_ONCE: Record<string, string> = {
   'features/lobby/withheld-entry.ts': 'asks before a room is entered',
   'features/map-editor/editor/texture-intake.service.ts': 'cuts a picture to a texture, made into a new one',
   'features/menu/menu-command.service.ts': 'asks before what the menu does to the whole room',
+  'features/map-import/map-import.service.ts': 'asks what of a map is wanted before there is a table of it',
   'features/room-settings/browser-data-wipe.service.ts': "asks before the browser's own data is wiped",
   'features/room-settings/room-settings-access.service.ts': 'fits the table to the size of the screen',
   'features/scenario-pack/room-way-in.service.ts': 'asks before a saved room is brought in',

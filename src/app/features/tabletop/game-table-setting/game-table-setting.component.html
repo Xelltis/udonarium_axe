@@ -10,6 +10,24 @@
         <span class="text-ui-muted text-[11px] font-semibold tracking-wider uppercase">{{
           'feature.tabletop.tableSetting.sidebarTitle' | transloco
         }}</span>
+        <input
+          #mapFile
+          type="file"
+          class="hidden"
+          data-testid="table-map-file"
+          [accept]="mapFileAccept"
+          (change)="loadMap(mapFile)"
+        />
+        <button
+          type="button"
+          class="rounded-ui-sm border-ui-border-panel text-ui-muted hover:border-ui-accent hover:bg-ui-hover hover:text-ui-text m-0 mr-1 ml-auto inline-flex size-7 shrink-0 cursor-pointer items-center justify-center border border-solid bg-transparent transition-colors hover:shadow-none disabled:cursor-not-allowed disabled:opacity-[0.35] [&_.material-icons]:text-[16px]!"
+          data-testid="table-load-map"
+          [attr.aria-label]="'feature.mapImport.button' | transloco"
+          [title]="'feature.mapImport.button' | transloco"
+          (click)="mapFile.click()"
+        >
+          <i class="material-icons" aria-hidden="true">map</i>
+        </button>
         <button
           type="button"
           class="rounded-ui-sm border-ui-border-panel text-ui-muted hover:border-ui-accent hover:bg-ui-hover hover:text-ui-text m-0 inline-flex size-7 shrink-0 cursor-pointer items-center justify-center border border-solid bg-transparent transition-colors hover:shadow-none disabled:cursor-not-allowed disabled:opacity-[0.35] [&_.material-icons]:text-[16px]!"

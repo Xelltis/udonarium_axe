@@ -17,7 +17,9 @@ import { PanelService } from '@axe/application/ui/panel.service';
 import { ViewportService } from '@axe/application/ui/viewport.service';
 import { emitSelectGameTable, triggerUpdateGameObject } from '@axe/core/event/domain-events';
 import { AudioStorage } from '@axe/core/storage/audio-storage';
+import { FileArchiver } from '@axe/core/storage/file-archiver';
 import { ImageFile } from '@axe/core/storage/image-file';
+import { MAP_FILE_ACCEPT } from '@axe/core/storage/map-file';
 import { ObjectSerializer } from '@axe/core/sync/object-serializer';
 import { ObjectStore } from '@axe/core/sync/object-store';
 import { sameList } from '@axe/core/util/same-list';
@@ -153,6 +155,8 @@ const WALLS: readonly WallField[] = [
 export class GameTableSettingComponent {
   protected readonly isCompact = inject(ViewportService).isCompact;
   private readonly rolePermission = inject(RolePermissionService);
+  private readonly fileArchiver = inject(FileArchiver);
+  protected readonly mapFileAccept = MAP_FILE_ACCEPT;
   private readonly t = inject(TRANSLATE_FN);
 
   /**
@@ -879,6 +883,13 @@ export class GameTableSettingComponent {
   /** Every table in the room, for the table list. */
   getGameTables(): GameTable[] {
     return this.gameTables();
+  }
+
+  /** Has a table made of a map drawn for a virtual table, as one dropped on the table is. */
+  protected loadMap(input: HTMLInputElement): void {
+    const files = [...(input.files ?? [])];
+    input.value = '';
+    if (files.length > 0) void this.fileArchiver.load(files);
   }
 
   /**
