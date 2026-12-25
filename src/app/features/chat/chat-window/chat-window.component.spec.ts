@@ -13,6 +13,7 @@ import { childrenChanged$, objectChanged$ } from '@axe/core/sync/object-event-ex
 import { ObjectStore } from '@axe/core/sync/object-store';
 import { withdraw } from '@axe/core/sync/object-synchronizer';
 import { GameCharacter } from '@axe/domain/character/game-character';
+import { ChatMessage } from '@axe/domain/chat/chat-message';
 import { ChatTab } from '@axe/domain/chat/chat-tab';
 import { ChatTabList } from '@axe/domain/chat/chat-tab-list';
 import { DataElement, DataElementFieldType } from '@axe/domain/data/data-element';
@@ -1082,6 +1083,21 @@ describe('ChatWindowComponent', () => {
       expect(component.bookmarksOpen()).toBe(false);
       await vi.waitFor(() => expect(flash).toHaveBeenCalledWith(line));
     });
+  });
+
+  it('lets go of the foot of the log as it goes to a line, though a move there was still to come', async () => {
+    fixture.detectChanges();
+    await fixture.whenStable();
+    const panelEl = TestBed.inject(PanelService).scrollablePanel!;
+    Object.defineProperty(panelEl, 'scrollHeight', { value: 1000, configurable: true });
+    panelEl.scrollTop = 120;
+
+    component.scrollToBottom(true);
+    await component.revealLine(new ChatMessage());
+    component.scrollToBottom();
+    await new Promise<void>((resolve) => setTimeout(resolve, 0));
+
+    expect(panelEl.scrollTop).toBe(120);
   });
 
   describe('moving between tabs by keyboard', () => {

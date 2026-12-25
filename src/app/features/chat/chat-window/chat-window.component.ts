@@ -389,9 +389,15 @@ export class ChatWindowComponent {
   /** How many marks this reader can see, shown on the button that opens their list. */
   readonly bookmarkCount = computed(() => this.chatBookmarks.entries().length);
 
-  /** Brings a line the search lands on into view, through the tab drawing the log. */
-  readonly revealLine = (message: ChatMessage): Promise<HTMLElement | null> =>
-    this.chatTabRef()?.reveal(message) ?? Promise.resolve(null);
+  /**
+   * Brings a line into view, through the tab drawing the log, as the search, a mark or the line a reply came
+   * from asks. The log lets go of its foot first, as turning to a tab sends it there a task later, which would
+   * take the line out of sight again wherever that task came after the line had been found.
+   */
+  readonly revealLine = (message: ChatMessage): Promise<HTMLElement | null> => {
+    this.letGoOfFoot();
+    return this.chatTabRef()?.reveal(message) ?? Promise.resolve(null);
+  };
 
   /** Opens the search, or puts the caret back in it with what is typed picked out. */
   openSearch(): void {
@@ -460,7 +466,6 @@ export class ChatWindowComponent {
     if (!(tab instanceof ChatTab)) return;
     if (this.chatTabidentifier !== tab.identifier) {
       this.chatTabidentifier = tab.identifier;
-      // Turning to a tab sends the log to its foot a task later; the line is sought after that.
       await delay();
       await new Promise<void>((resolve) => afterNextRender(() => resolve(), { injector: this.injector }));
     }
@@ -810,6 +815,16 @@ export class ChatWindowComponent {
     }
     this.movesScrollOnSettle = shouldMoveScroll;
     this.settleAtBottom();
+  }
+
+  /** Stops following the foot of the log, marking the tab read at once where a move there was still to come. */
+  private letGoOfFoot(): void {
+    if (this.settleAtBottom.pending()) {
+      this.movesScrollOnSettle = false;
+      this.settleAtBottom.flush();
+    }
+    this.linesFollowed = this.linesHeard;
+    this.isAutoScroll = false;
   }
 
   /** Whether the scroll waiting in {@link settleAtBottom} moves the log, as the call that asked for it decided. */

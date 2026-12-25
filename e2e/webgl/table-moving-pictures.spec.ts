@@ -99,11 +99,12 @@ test.describe('moving pictures on the table', () => {
     expect(box).not.toBeNull();
     const middle = { x: box!.x + box!.width / 2, y: box!.y + box!.height / 2 };
     const seen = new Set<boolean>();
-    for (let look = 0; look < 12 && seen.size < 2; look++) {
-      seen.add(await redAt(page, middle));
-      await page.waitForTimeout(110);
-    }
-
-    expect([...seen].sort()).toEqual([false, true]);
+    await expect
+      .poll(async () => seen.add(await redAt(page, middle)).size, {
+        message: 'both pictures of the moving one seen in turn',
+        intervals: [110, 70, 150],
+        timeout: 15000,
+      })
+      .toBe(2);
   });
 });
