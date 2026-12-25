@@ -43,10 +43,27 @@ describe('what each kind of weather is put together from', () => {
 
   it('draws what goes slowly seldom, and what goes fast as often as the screen shows', () => {
     const slow = new Set(looks.filter(({ look }) => look.slow).map(({ kind }) => kind));
-    for (const kind of ['fog', 'snow', 'clouds', 'aurora'] as const) expect(slow.has(kind), kind).toBe(true);
+    for (const kind of ['fog', 'snow', 'clouds', 'aurora', 'butterflies', 'leaves'] as const) {
+      expect(slow.has(kind), kind).toBe(true);
+    }
     for (const kind of ['rain', 'storm', 'blizzard', 'sand', 'firerain'] as const) {
       expect(slow.has(kind), kind).toBe(false);
     }
+  });
+
+  it('draws nothing that only drifts, no faster than snow and hardly turning, as often as the screen shows', () => {
+    const hurries = new Set(['bolts', 'gusts', 'meteors', 'fires', 'signs', 'splash', 'hail', 'shade']);
+    const drifts = looks.filter(({ look }) =>
+      look.parts.every((part) => {
+        if (hurries.has(part.part)) return false;
+        const pace = 'pace' in part && Array.isArray(part.pace) ? Math.hypot(...(part.pace as number[])) : 0;
+        const blinks = 'blink' in part ? ((part.blink as { rate: number }).rate ?? 0) : 0;
+        return pace <= 125 && blinks <= 3 && ('spin' in part ? Number(part.spin) <= 2 : true);
+      })
+    );
+
+    expect(drifts.length).toBeGreaterThan(8);
+    for (const { kind, look } of drifts) expect(look.slow, kind).toBe(true);
   });
 
   it('leaves the ground as snow covers it and the fog where it hangs with nothing moving, and no drops in the air', () => {

@@ -21,6 +21,7 @@ import {
   UNTURNED_FROM,
 } from '@axe/infrastructure/table-3d/effect-materials';
 import { ThingLayer } from '@axe/infrastructure/table-3d/things/thing-layer';
+import { writtenAfresh } from '@axe/infrastructure/three-kit/written-afresh';
 import { texture, uniform } from 'three/tsl';
 import {
   AdditiveBlending,
@@ -31,7 +32,6 @@ import {
   CustomBlending,
   DataTexture,
   DataUtils,
-  DynamicDrawUsage,
   Group,
   HalfFloatType,
   InstancedBufferAttribute,
@@ -316,8 +316,7 @@ export class EffectLayer {
     geometry.setAttribute('uv', plane.getAttribute('uv'));
     const buffers: Record<string, InstancedBufferAttribute> = {};
     for (const name of names) {
-      const buffer = new InstancedBufferAttribute(new Float32Array(max * 4), 4);
-      buffer.setUsage(DynamicDrawUsage);
+      const buffer = writtenAfresh(new InstancedBufferAttribute(new Float32Array(max * 4), 4));
       geometry.setAttribute(name, buffer);
       buffers[name] = buffer;
     }
@@ -408,8 +407,7 @@ export class EffectLayer {
     const geometry = new BufferGeometry();
     const vertices = MAX_RIBBON_POINTS * 2;
     const made = (name: string) => {
-      const buffer = new BufferAttribute(new Float32Array(vertices * 4), 4);
-      buffer.setUsage(DynamicDrawUsage);
+      const buffer = writtenAfresh(new BufferAttribute(new Float32Array(vertices * 4), 4));
       geometry.setAttribute(name, buffer);
       return buffer;
     };
@@ -421,8 +419,7 @@ export class EffectLayer {
     const core = made('core');
     const fray = made('fray');
     const hub = made('hub');
-    const index = new BufferAttribute(new Uint32Array((MAX_RIBBON_POINTS - 1) * 6), 1);
-    index.setUsage(DynamicDrawUsage);
+    const index = writtenAfresh(new BufferAttribute(new Uint32Array((MAX_RIBBON_POINTS - 1) * 6), 1));
     geometry.setIndex(index);
     geometry.setDrawRange(0, 0);
 

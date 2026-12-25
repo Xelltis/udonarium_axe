@@ -8,10 +8,10 @@ import {
 } from '@axe/infrastructure/table-3d/things/thing-materials';
 import { boardShape, ThingPictures } from '@axe/infrastructure/table-3d/things/thing-pictures';
 import { type BuiltShape, thingShape } from '@axe/infrastructure/table-3d/things/thing-shapes';
+import { writtenAfresh } from '@axe/infrastructure/three-kit/written-afresh';
 import {
   type BufferGeometry,
   Color,
-  DynamicDrawUsage,
   Group,
   InstancedBufferAttribute,
   InstancedBufferGeometry,
@@ -207,8 +207,7 @@ export class ThingLayer {
 
   private roomFor(geometry: InstancedBufferGeometry, room: number): Batch['buffers'] {
     const made = (name: string, numbers: number) => {
-      const buffer = new InstancedBufferAttribute(new Float32Array(room * numbers), numbers);
-      buffer.setUsage(DynamicDrawUsage);
+      const buffer = writtenAfresh(new InstancedBufferAttribute(new Float32Array(room * numbers), numbers));
       geometry.setAttribute(name, buffer);
       return buffer;
     };

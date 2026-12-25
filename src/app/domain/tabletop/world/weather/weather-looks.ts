@@ -482,6 +482,7 @@ const WEATHER_LOOKS: Partial<Record<AmbienceKind, WeatherLook>> = {
         colours: ['#c4662a', '#9c3a1d', '#cf9630', '#7a4e22'],
       },
     ],
+    slow: true,
   },
   feathers: {
     air: { light: 1.02, tinge: '#f4f6ff' },
@@ -563,6 +564,7 @@ const WEATHER_LOOKS: Partial<Record<AmbienceKind, WeatherLook>> = {
         topPx: 260,
       },
     ],
+    slow: true,
   },
   soapbubbles: {
     air: { light: 1.03, tinge: '#ffffff' },
