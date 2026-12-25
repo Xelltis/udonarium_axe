@@ -262,7 +262,8 @@ export interface MapBlocks {
 /** A floor laid in patches that need not fill their cells, and what it is made of. */
 export interface MapInlay {
   readonly patches: readonly GroundPatch[];
-  readonly material: MapMaterial;
+  /** What it is of: a material, or a plain colour, as the lines on a road are. */
+  readonly of: { readonly material: MapMaterial } | { readonly color: string };
 }
 
 /** A patch of the ground in cells and parts of them, as a rectangle or by its corners in order round it. */

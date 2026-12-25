@@ -19,8 +19,10 @@ import {
 } from '@axe/domain/tabletop/field/field-models';
 import { houseFloorsOf } from '@axe/domain/tabletop/field/house-floors';
 import { settlementBlocks } from '@axe/domain/tabletop/field/settlement-blocks';
+import { heightOverCell, type RoofThing } from '@axe/domain/tabletop/field/town-buildings';
 import { FieldBuilding } from '@axe/domain/tabletop/field/town-layout';
-import { roofUnitModelOf, TOWN_KITS } from '@axe/domain/tabletop/field/town-models';
+import { ROOF_THING_LOOKS, TOWN_KITS } from '@axe/domain/tabletop/field/town-models';
+import { roadMarkingsOf } from '@axe/domain/tabletop/field/town-roads';
 import { watersOver } from '@axe/domain/tabletop/field/water-areas';
 import { GridType } from '@axe/domain/tabletop/grid-type';
 import {
@@ -28,9 +30,11 @@ import {
   MapAmbience,
   MapBlock,
   MapBlocks,
+  type MapInlay,
   MapLight,
   MapLightKind,
   MapPaint,
+  MapRect,
   MapTint,
 } from '@axe/domain/tabletop/map-blocks';
 
@@ -46,13 +50,6 @@ const OPEN_FIRES: readonly MapLightKind[] = ['campfire', 'stand', 'brazier'];
 
 /** What a town is built of, besides what grows in it: the buildings and what stands on their roofs. */
 export const TOWN_PIECE_IDS = ['building', 'roofUnit'] as const;
-
-/**
- * A tank or a plant room on a roof, which is most of what tells a roof from a car park seen
- * from above. Dressed in steel off the ground shelf, so a building material chosen for the
- * town leaves it alone.
- */
-const ROOF_PLANT = { side: 'metal_grate', top: 'metal_grate', height: 0.5, fill: 0.7 } as const;
 
 /**
  * A standing thing drawn as a bundled 3D model: one block as wide and as tall as the model is drawn
@@ -152,18 +149,19 @@ function watersOf(layout: FieldLayout, atmosphere: FieldAtmosphere, gridType: Gr
 }
 
 /**
- * The blocks one building is built of.
- *
- * On squares it is one block to the lot, or a podium the size of the lot with the tower set a
- * cell in from its edge on top of it. On a board whose cells will not gather into rectangles it
- * is a column to a cell, those round the edge of a podium standing only as tall as the podium.
+ * The blocks one building is built of: on squares a block to each of the boxes it is massed of, and on a
+ * board whose cells will not gather into rectangles a column to a cell, each as tall as the building
+ * stands over it.
  */
 function buildingBlocks(building: FieldBuilding, plan: TownPlan, span: number, models: boolean): MapBlock[] {
   const skin = plan.skins[building.skin] ?? plan.skins[0];
   // A building built of a block a cell, as on a board of hexes, is built of its blocks all the same.
-  const kit = models && span > 1 ? TOWN_KITS[skin.side] : undefined;
-  const standing = (): Omit<MapBlock, 'rect'> => ({
+  const gathers = span > 1;
+  const kit = models && gathers ? TOWN_KITS[skin.side] : undefined;
+  const standing = (rect: MapRect, height: number): MapBlock => ({
     kind: 'prop',
+    rect,
+    height,
     blocksSight: true,
     locked: false,
     rooms: [],
@@ -171,52 +169,45 @@ function buildingBlocks(building: FieldBuilding, plan: TownPlan, span: number, m
     thing: 'building',
     ...(kit ? { model: kit } : {}),
   });
-  const { x, y, w, h, podium } = building;
-  const blocks: MapBlock[] = [];
-
-  if (span > 1) {
-    const rotate = building.spin || undefined;
-    const inset = plan.inset ?? 0;
-    const footprint = inset > 0 ? { w: w - inset * 2, d: h - inset * 2 } : undefined;
-    blocks.push({ ...standing(), rect: { x, y, w, h }, height: podium || building.height, footprint, rotate });
-    if (podium > 0) {
-      blocks.push({
-        ...standing(),
-        rect: { x: x + 1, y: y + 1, w: w - 2, h: h - 2 },
-        height: building.height - podium,
-        altitude: podium,
-        rotate,
-      });
-    }
-  } else {
-    for (let dy = 0; dy < h; dy++) {
-      for (let dx = 0; dx < w; dx++) {
-        const edge = dx === 0 || dy === 0 || dx === w - 1 || dy === h - 1;
-        const height = podium > 0 && edge ? podium : building.height;
-        blocks.push({ ...standing(), rect: { x: x + dx, y: y + dy, w: 1, h: 1 }, height });
-      }
-    }
-  }
-
-  if (building.plant) {
-    blocks.push({
-      kind: 'prop',
-      rect: { x: building.plant.x, y: building.plant.y, w: 1, h: 1 },
-      blocksSight: false,
-      locked: false,
-      rooms: [],
-      skin: {
-        side: { kind: 'texture', id: plan.plantSkin?.side ?? ROOF_PLANT.side },
-        top: { kind: 'texture', id: plan.plantSkin?.top ?? ROOF_PLANT.top },
-      },
-      height: ROOF_PLANT.height,
-      footprint: { w: ROOF_PLANT.fill, d: ROOF_PLANT.fill },
-      altitude: building.height,
-      thing: 'roofUnit',
-      ...(models ? { model: roofUnitModelOf(plan) } : {}),
+  const { x, y, w, h, masses } = building;
+  const things = building.roof.filter((thing) => gathers || (thing.w === 1 && thing.h === 1));
+  const roof = things.map((thing) => roofThingBlock(thing, models));
+  if (!gathers) {
+    const columns = Array.from({ length: w * h }, (_unused, at) => {
+      const cell = { x: x + (at % w), y: y + Math.floor(at / w) };
+      return standing({ ...cell, w: 1, h: 1 }, heightOverCell(masses, cell));
     });
+    return [...columns, ...roof];
   }
-  return blocks;
+  const rotate = building.spin || undefined;
+  const inset = plan.inset ?? 0;
+  const boxes = masses.map(({ foot, top, ...rect }) => ({
+    ...standing({ x: rect.x, y: rect.y, w: rect.w, h: rect.h }, top - foot),
+    footprint: inset > 0 ? { w: rect.w - inset * 2, d: rect.h - inset * 2 } : undefined,
+    rotate,
+    ...(foot > 0 ? { altitude: foot } : {}),
+  }));
+  return [...boxes, ...roof];
+}
+
+/** What stands on a roof, as a block over the cells it covers: its model over the whole of them, or a box of its own stuff. */
+function roofThingBlock({ kind, foot, turn, x, y, w, h }: RoofThing, models: boolean): MapBlock {
+  const { models: drawn, height, asBlock = height, fill, skin } = ROOF_THING_LOOKS[kind];
+  const model = drawn[(x * 5 + y * 3) % drawn.length];
+  const share = models ? 1 : fill;
+  return {
+    kind: 'prop',
+    rect: { x, y, w, h },
+    blocksSight: false,
+    locked: false,
+    rooms: [],
+    skin: { side: { kind: 'texture', id: skin }, top: { kind: 'texture', id: skin } },
+    height: models ? height : asBlock,
+    footprint: { w: w * share, d: h * share },
+    altitude: foot,
+    thing: 'roofUnit',
+    ...(models ? { model, ...(turn ? { modelTurn: turn } : {}) } : {}),
+  };
 }
 
 /**
@@ -274,18 +265,21 @@ export function fieldToBlocks(
 
   const washes = washesOver(layout, atmosphere, season);
   const floors = models && layout.settlement ? houseFloorsOf(layout.settlement, layout, gridType) : [];
+  const markings = atmosphere.town?.markings;
+  const inlays: MapInlay[] = [
+    ...floors.map(({ zone, patches }) => {
+      const { texture, floor = texture } = atmosphere.bands[zone];
+      return { patches, of: { material: { kind: 'texture' as const, id: floor } } };
+    }),
+    ...(markings && layout.streets
+      ? [{ patches: roadMarkingsOf(layout.streets, layout, gridType), of: { color: markings } }]
+      : []),
+  ];
   return {
     blocks,
     paint,
     ...(washes.length > 0 ? { tints: washes } : {}),
-    ...(floors.length > 0
-      ? {
-          inlays: floors.map(({ zone, patches }) => {
-            const { texture, floor = texture } = atmosphere.bands[zone];
-            return { patches, material: { kind: 'texture' as const, id: floor } };
-          }),
-        }
-      : {}),
+    ...(inlays.length > 0 ? { inlays } : {}),
     ambiences: [
       ...watersOf(layout, atmosphere, gridType),
       ...layout.pools.map((pool) => ({

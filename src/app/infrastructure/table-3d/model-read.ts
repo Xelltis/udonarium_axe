@@ -42,9 +42,12 @@ export interface LoadedModel {
   readonly stretch?: boolean;
   /**
    * Whether it is the kit a building is made of, its scene saying `{ "fit": "facade" }` in its extras:
-   * a wall, a roof and a parapet, each one cell across, which are repeated to fill the block.
+   * a wall, a roof and a parapet, each one cell across, which are repeated to fill the block (see
+   * `facadePlacementsOf`).
    */
   readonly facade?: boolean;
+  /** For such a kit whose corners are round, how far in from each they reach, in cells: `{ "round": 0.5 }`. */
+  readonly round?: number;
   /**
    * Whether it is one cell of something that runs along a block, its scene saying `{ "fit": "tile" }` in
    * its extras: made one cell square and of a height of one, it is repeated on every cell of the block
@@ -190,7 +193,7 @@ export function measured(gltf: Pick<GLTF, 'scene' | 'animations'>): Omit<LoadedM
   const middle = box.getCenter(new Vector3());
   const foot = new Vector3(middle.x, box.min.y, middle.z);
   const fromFoot = new Matrix4().makeTranslation(-foot.x, -foot.y, -foot.z);
-  const extras = gltf.scene.userData as { fit?: unknown; height?: unknown; bays?: unknown };
+  const extras = gltf.scene.userData as { fit?: unknown; height?: unknown; bays?: unknown; round?: unknown };
   const fit = extras.fit;
   const facade = fit === 'facade';
   const tile = fit === 'tile';
@@ -207,6 +210,7 @@ export function measured(gltf: Pick<GLTF, 'scene' | 'animations'>): Omit<LoadedM
     parts,
     stretch,
     facade,
+    ...(facade && typeof extras.round === 'number' ? { round: extras.round } : {}),
     tile,
     madeHeight,
     joined,

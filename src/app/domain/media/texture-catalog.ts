@@ -203,6 +203,13 @@ export const WALL_TEXTURE_IDS = [
   'cactus_skin',
   'wall_sewer_brick',
   'wall_bar_brick',
+  'wall_tower_glass',
+  'wall_tower_banded',
+  'wall_tower_concrete',
+  'wall_tower_stone',
+  'wall_tower_tile',
+  'wall_tower_flats',
+  'wall_sf_neon',
 ] as const;
 
 export type WallTextureId = (typeof WALL_TEXTURE_IDS)[number];
@@ -239,6 +246,13 @@ export const WALL_TOP_TEXTURE: Record<WallTextureId, TextureId> = {
   cactus_skin: 'steppe',
   wall_sewer_brick: 'moss_stone_floor',
   wall_bar_brick: 'metal_grate',
+  wall_tower_glass: 'rooftop',
+  wall_tower_banded: 'rooftop',
+  wall_tower_concrete: 'rooftop',
+  wall_tower_stone: 'rooftop',
+  wall_tower_tile: 'rooftop',
+  wall_tower_flats: 'rooftop',
+  wall_sf_neon: 'sf_rooftop',
 };
 
 export const WALL_TEXTURE_BASE_COLOR: Record<WallTextureId, string> = {
@@ -270,6 +284,13 @@ export const WALL_TEXTURE_BASE_COLOR: Record<WallTextureId, string> = {
   cactus_skin: '#1d6411',
   wall_sewer_brick: '#2f2110',
   wall_bar_brick: '#262026',
+  wall_tower_glass: '#5f7b88',
+  wall_tower_banded: '#707c7f',
+  wall_tower_concrete: '#8b918f',
+  wall_tower_stone: '#9e9680',
+  wall_tower_tile: '#947460',
+  wall_tower_flats: '#a9a9a4',
+  wall_sf_neon: '#3e495c',
 };
 
 /** Whether a stored value names one of the bundled wall textures. */

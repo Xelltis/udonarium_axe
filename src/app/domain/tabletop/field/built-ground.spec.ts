@@ -132,10 +132,9 @@ describe('the floors of the houses of a settlement', () => {
       expect(covered(x + 0.25, y + 0.25)).toBe(false);
       expect(covered(x + 0.25, y + h / 2)).toBe(false);
     }
-    expect(blocks.inlays!.map(({ material }) => material)).toEqual(
+    expect(blocks.inlays!.map(({ of }) => of)).toEqual(
       floors.map(({ zone }) => ({
-        kind: 'texture',
-        id: atmosphere.bands[zone].floor ?? atmosphere.bands[zone].texture,
+        material: { kind: 'texture', id: atmosphere.bands[zone].floor ?? atmosphere.bands[zone].texture },
       }))
     );
   });

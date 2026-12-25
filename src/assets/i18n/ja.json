@@ -187,6 +187,13 @@
       "door_shutter": "シャッター",
       "wall_sewer_brick": "下水道のレンガ壁",
       "wall_bar_brick": "酒場のレンガ壁",
+      "wall_tower_glass": "ガラスのビル",
+      "wall_tower_banded": "白い帯のガラスのビル",
+      "wall_tower_concrete": "コンクリートのビル",
+      "wall_tower_stone": "石造りのビル",
+      "wall_tower_tile": "タイル張りの雑居ビル",
+      "wall_tower_flats": "ベランダのある集合住宅",
+      "wall_sf_neon": "ネオン看板の雑居ビル",
       "ladder_up": "上りはしご"
     },
     "reorder": {
@@ -6959,8 +6966,18 @@
         "model_grove_singleBurnt": "木立（焼け跡）",
         "model_bridge_wood": "木の橋",
         "model_pier_wood": "桟橋",
-        "model_roof_plant": "屋上の植木",
-        "model_roof_tank": "屋上のタンク"
+        "model_roof_plant": "空調の室外機",
+        "model_roof_tank": "屋上のタンク",
+        "model_roof_stair": "屋上の階段室",
+        "model_roof_cistern": "貯水槽",
+        "model_roof_antenna": "電波塔",
+        "model_roof_chiller": "大型の室外機",
+        "model_roof_solar": "太陽光パネル",
+        "model_roof_billboard": "看板（花火大会）",
+        "model_roof_billboardCoffee": "看板（珈琲）",
+        "model_roof_hologram": "光の看板",
+        "model_roof_helipad": "ヘリポート",
+        "model_roof_garden": "屋上庭園"
       }
     },
     "roomArchive": {

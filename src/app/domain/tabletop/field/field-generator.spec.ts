@@ -110,7 +110,8 @@ describe('planField()', () => {
     }
     const plant = modelled.blocks.blocks.filter((block) => block.thing === 'roofUnit');
     expect(plant.length).toBeGreaterThan(0);
-    expect(plant.every((block) => block.model === 'roof_plant')).toBe(true);
+    expect(plant.every((block) => block.model?.startsWith('roof_'))).toBe(true);
+    expect(new Set(plant.map((block) => block.model)).size).toBeGreaterThan(3);
     expect(built.blocks.blocks.some((block) => block.model)).toBe(false);
     expect(hexed.blocks.blocks.filter((block) => block.thing === 'building').some((block) => block.model)).toBe(false);
   });

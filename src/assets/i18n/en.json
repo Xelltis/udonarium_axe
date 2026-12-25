@@ -187,6 +187,13 @@
       "door_shutter": "Roller shutter",
       "wall_sewer_brick": "Sewer brick wall",
       "wall_bar_brick": "Bar brick wall",
+      "wall_tower_glass": "Glass tower",
+      "wall_tower_banded": "Glass tower with white bands",
+      "wall_tower_concrete": "Concrete office block",
+      "wall_tower_stone": "Stone building",
+      "wall_tower_tile": "Tiled shop block",
+      "wall_tower_flats": "Flats with balconies",
+      "wall_sf_neon": "Shop block hung with neon",
       "ladder_up": "Ladder up"
     },
     "reorder": {
@@ -6959,8 +6966,18 @@
         "model_grove_singleBurnt": "Grove (burnt)",
         "model_bridge_wood": "Wooden bridge",
         "model_pier_wood": "Pier",
-        "model_roof_plant": "Rooftop plant",
-        "model_roof_tank": "Rooftop tank"
+        "model_roof_plant": "Rooftop air conditioner",
+        "model_roof_tank": "Rooftop tank",
+        "model_roof_stair": "Roof stairhead",
+        "model_roof_cistern": "Water cistern",
+        "model_roof_antenna": "Radio mast",
+        "model_roof_chiller": "Large air conditioner",
+        "model_roof_solar": "Solar panels",
+        "model_roof_billboard": "Billboard (fireworks)",
+        "model_roof_billboardCoffee": "Billboard (coffee)",
+        "model_roof_hologram": "Sign of light",
+        "model_roof_helipad": "Helipad",
+        "model_roof_garden": "Roof garden"
       }
     },
     "roomArchive": {

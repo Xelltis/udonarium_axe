@@ -90,8 +90,9 @@ export function buildGroundScene(
   }
   scene.layers.push(layer, ...tintLayers(tints));
   const origin = cellOriginOffset(gridType, cellPx);
-  for (const { patches, material } of inlays) {
-    scene.layers.push(patchLayer('inlay', patches, fillFor(material), cellPx, origin));
+  for (const { patches, of } of inlays) {
+    const fill: FillStyle = 'color' in of ? { type: 'solid', color: of.color } : fillFor(of.material);
+    scene.layers.push(patchLayer('inlay', patches, fill, cellPx, origin));
   }
 
   if (wallGround) {

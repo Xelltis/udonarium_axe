@@ -234,8 +234,18 @@ const SETTLEMENT: readonly Row[] = [
 
 /** What stands on the roofs of a town; its buildings are built of their facades, not painted cell by cell. */
 const TOWN: readonly Row[] = [
-  ['roof_plant', 0.714, 0.714, 0.565, 0.71, true, false],
+  ['roof_plant', 1, 1, 0.56, 1, true, false],
   ['roof_tank', 0.571, 0.58, 0.7, 0.58, true, false],
+  ['roof_stair', 1, 1, 0.82, 1, true, false],
+  ['roof_cistern', 1, 1, 0.95, 1, true, false],
+  ['roof_antenna', 1, 1, 1.8, 1, true, false],
+  ['roof_chiller', 2, 1, 0.5, 2, true, false],
+  ['roof_solar', 2, 1, 0.5, 2, false, false],
+  ['roof_billboard', 2, 1, 1.32, 2, true, true],
+  ['roof_billboardCoffee', 2, 1, 1.32, 2, true, true],
+  ['roof_hologram', 2, 1, 1.32, 2, true, false],
+  ['roof_helipad', 3, 3, 0.33, 3, false, false],
+  ['roof_garden', 2, 2, 0.9, 2, false, false],
 ];
 
 /**

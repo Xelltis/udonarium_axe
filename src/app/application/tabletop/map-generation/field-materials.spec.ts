@@ -66,16 +66,16 @@ describe('withFieldMaterials', () => {
     expect(facades).toEqual(new Set(slum.town!.skins.map((skin) => skin.side)));
   });
 
-  it('dresses the buildings of a town in the material asked for, and leaves what stands on their roofs in steel', () => {
+  it('dresses the buildings of a town in the material asked for, and leaves what stands on their roofs as it is', () => {
     const plan = planField({ atmosphere: 'city', size: 40, density: 100, seed: 42 });
     const glass: MapMaterial = { kind: 'library', identifier: 'glass' };
     const result = withFieldMaterials(plan.blocks, ground, glass);
 
     for (const block of result.blocks.filter((each) => each.thing === 'building'))
       expect(block.skin!.side).toEqual(glass);
-    const units = result.blocks.filter((each) => each.thing === 'roofUnit');
-    expect(units.length).toBeGreaterThan(0);
-    for (const unit of units) expect(unit.skin!.side).toEqual({ kind: 'texture', id: 'metal_grate' });
+    const unitsOf = ({ blocks }: typeof result) => blocks.filter((each) => each.thing === 'roofUnit');
+    expect(unitsOf(result).length).toBeGreaterThan(0);
+    expect(unitsOf(result)).toEqual(unitsOf(plan.blocks));
   });
 });
 

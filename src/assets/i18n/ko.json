@@ -187,6 +187,13 @@
       "door_shutter": "셔터",
       "wall_sewer_brick": "하수도 벽돌 벽",
       "wall_bar_brick": "술집 벽돌 벽",
+      "wall_tower_glass": "유리 빌딩",
+      "wall_tower_banded": "흰 띠의 유리 빌딩",
+      "wall_tower_concrete": "콘크리트 빌딩",
+      "wall_tower_stone": "석조 빌딩",
+      "wall_tower_tile": "타일 상가 빌딩",
+      "wall_tower_flats": "발코니가 있는 공동주택",
+      "wall_sf_neon": "네온 간판의 상가 빌딩",
       "ladder_up": "올라가는 사다리"
     },
     "reorder": {
@@ -6959,8 +6966,18 @@
         "model_grove_singleBurnt": "작은 숲(불탄 자리)",
         "model_bridge_wood": "나무 다리",
         "model_pier_wood": "잔교",
-        "model_roof_plant": "옥상 화분",
-        "model_roof_tank": "옥상 탱크"
+        "model_roof_plant": "옥상 실외기",
+        "model_roof_tank": "옥상 탱크",
+        "model_roof_stair": "옥상 계단실",
+        "model_roof_cistern": "물탱크",
+        "model_roof_antenna": "전파탑",
+        "model_roof_chiller": "대형 실외기",
+        "model_roof_solar": "태양광 패널",
+        "model_roof_billboard": "간판(불꽃 축제)",
+        "model_roof_billboardCoffee": "간판(커피)",
+        "model_roof_hologram": "빛의 간판",
+        "model_roof_helipad": "헬기장",
+        "model_roof_garden": "옥상 정원"
       }
     },
     "roomArchive": {

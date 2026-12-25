@@ -12,6 +12,7 @@ import { furnishSettlement } from '@axe/domain/tabletop/field/settlement-furnish
 import { laySettlement, type SettlementLayout } from '@axe/domain/tabletop/field/settlement-layout';
 import { digStreamBed, terraceSettlement } from '@axe/domain/tabletop/field/settlement-terrace';
 import { FieldBuilding, layTown } from '@axe/domain/tabletop/field/town-layout';
+import type { TownStreets } from '@axe/domain/tabletop/field/town-roads';
 import { GridType } from '@axe/domain/tabletop/grid-type';
 import { GROUND_PAINT_LAYERS, GROUND_SAMPLES_PER_CELL } from '@axe/domain/tabletop/ground/ground-chunk-data';
 import { GroundRaster, groundRasterOver, paintedRaster } from '@axe/domain/tabletop/ground/ground-raster';
@@ -34,6 +35,8 @@ export interface FieldLayout {
   dressings: readonly MapAmbience[];
   /** What stands on the lots of a town. Open country has none. */
   buildings: FieldBuilding[];
+  /** The streets of a town that run straight across the board. Left out elsewhere. */
+  streets?: TownStreets;
   /** How high the ground stands over the board and what it is painted with, where it is either. */
   relief?: GroundRaster | null;
   /** The village or fort laid out on it, where it is one. */
@@ -378,6 +381,7 @@ export function generateField(
   const ramp = RAMPS[Math.floor(rng() * RAMPS.length) % RAMPS.length];
 
   const buildings: FieldBuilding[] = [];
+  let streets: TownStreets | null = null;
   let raster: GroundRaster | null = null;
   let settlement: SettlementLayout | null = null;
   let settlementLevel = 0;
@@ -414,6 +418,7 @@ export function generateField(
     const town = layTown(atmosphere.town, width, height, seed, density);
     ground.set(town.ground);
     buildings.push(...town.buildings);
+    streets = town.streets;
     for (const building of buildings) {
       for (let dy = 0; dy < building.h; dy++) {
         for (let dx = 0; dx < building.w; dx++) props[(building.y + dy) * width + building.x + dx] = 'building';
@@ -525,6 +530,7 @@ export function generateField(
     pools,
     dressings,
     buildings,
+    ...(streets ? { streets } : {}),
     relief: raster,
     settlement,
     ...(settlement ? { settlementLevel } : {}),

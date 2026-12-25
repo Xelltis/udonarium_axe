@@ -346,3 +346,30 @@ for (const grid of [
     await snap(page, grid.name, { timeout: 150000 });
   });
 }
+
+/**
+ * A generated city: towers of glass, of stone and of concrete, stepped and in wings, with shops and doors at
+ * their feet and plant, signs and gardens on their roofs, on streets marked with lines and crossings.
+ */
+for (const grid of [
+  { label: '四角', name: 'city' },
+  { label: 'ヘクス（縦）', name: 'city-hex-flat' },
+]) {
+  test(`a generated ${grid.name} builds its towers of their kits, and marks its streets`, async ({ page }) => {
+    test.setTimeout(600000);
+    await prepare(page);
+    await becomeGm(page);
+    await closePanels(page);
+    await freeze(page);
+    await buildSettlement(page, 'ビル群', '2024', grid.label);
+    await hideFloorLight(page);
+    await holdTorches(page);
+    await hidePieces(page);
+    await closePanels(page);
+    await settle(page, 400);
+    await letImagesArrive(page);
+    await letImagesArrive(page);
+    await holdSceneAt(page, MILLS_HELD_AT_MS);
+    await snap(page, grid.name, { timeout: 150000 });
+  });
+}

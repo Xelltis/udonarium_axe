@@ -4,6 +4,7 @@ import type { BuiltWear } from '@axe/domain/tabletop/field/built-ground';
 import type { FieldDressing, FieldWear } from '@axe/domain/tabletop/field/field-ground';
 import type { FieldSeason } from '@axe/domain/tabletop/field/field-models';
 import { type SettlementKind } from '@axe/domain/tabletop/field/settlement-layout';
+import type { BuildingFormId, RoofThingId } from '@axe/domain/tabletop/field/town-buildings';
 import type { GroundShares } from '@axe/domain/tabletop/ground/ground-shares';
 import { HazardKind } from '@axe/domain/tabletop/hazard-presets';
 import { MapLightKind, MapMood } from '@axe/domain/tabletop/map-blocks';
@@ -358,14 +359,22 @@ export interface TownPlan {
   downtown: boolean;
   /** How many lots in a hundred stand empty at a middling density. */
   vacancy: number;
-  /** What the buildings are made of; each building wears one of these. */
-  skins: readonly { side: WallTextureId; top: WallTextureId | TextureId }[];
-  /** How tall a building has to be before it rises from a podium, set back from the edge of its lot. */
+  /**
+   * What the buildings are made of; each building wears one of these, of those built as low as `least` and as
+   * high as `most`, in cells, where they say.
+   */
+  skins: readonly { side: WallTextureId; top: WallTextureId | TextureId; least?: number; most?: number }[];
+  /** What the buildings are massed as, each as often as its weight against the others. Left out, plain blocks. */
+  forms?: Partial<Record<BuildingFormId, number>>;
+  /** How tall a building has to be before it is built in wings or with a room over its roof. Left out, three and a half cells. */
+  shapedAbove?: number;
+  /** How tall a building has to be before it is set back from the edge of its lot, on a podium or in steps. */
   setbackAbove?: number;
-  /** How many buildings in a hundred carry a tank or a plant room on the roof. */
-  roofPlant: number;
-  /** What the tank on a roof is made of. Left out, steel; an old walk-up keeps its water in a wooden tub. */
-  plantSkin?: { side: WallTextureId | TextureId; top: WallTextureId | TextureId };
+  /**
+   * What stands on the roofs: how many buildings in a hundred carry anything, how many things at the most, and
+   * each kind as often as its weight against the others. Left out, the roofs are bare.
+   */
+  roof?: { share: number; most: number; things: Partial<Record<RoofThingId, number>> };
   /**
    * How deep a row house runs back from the pavement, in cells, where a block is lined with
    * them rather than filled; the middle of the block is left for yards.
@@ -379,6 +388,8 @@ export interface TownPlan {
   inset?: number;
   /** How much of the street stands under water, from none of it to all of it. */
   puddles?: number;
+  /** The colour the streets are marked in, their crossings among it. Left out, nothing is painted on them. */
+  markings?: string;
   /** Which band of ground each part of the town is painted with. */
   zones: { street: number; kerb: number; lot: number; puddle?: number };
 }
@@ -820,11 +831,31 @@ export const FIELD_ATMOSPHERES: Record<FieldAtmosphereId, FieldAtmosphere> = {
       downtown: true,
       vacancy: 18,
       skins: [
-        { side: 'wall_facade', top: 'rooftop' },
-        { side: 'wall_facade_concrete', top: 'rooftop' },
+        { side: 'wall_tower_glass', top: 'rooftop', least: 4 },
+        { side: 'wall_tower_banded', top: 'rooftop', least: 4 },
+        { side: 'wall_tower_concrete', top: 'rooftop' },
+        { side: 'wall_tower_stone', top: 'rooftop' },
+        { side: 'wall_tower_tile', top: 'rooftop', most: 5 },
+        { side: 'wall_tower_flats', top: 'rooftop', most: 5.5 },
       ],
+      forms: { block: 1, podium: 2.4, stepped: 2.2, wings: 2.4, core: 1.6 },
       setbackAbove: 4.5,
-      roofPlant: 45,
+      markings: 'rgba(236, 232, 218, 0.82)',
+      roof: {
+        share: 92,
+        most: 3,
+        things: {
+          plant: 2,
+          stair: 3,
+          tank: 3,
+          antenna: 1.6,
+          chiller: 3,
+          solar: 1.4,
+          billboard: 2.4,
+          helipad: 1.4,
+          garden: 1.8,
+        },
+      },
       zones: { street: 0, kerb: 1, lot: 2 },
     },
     fires: { kinds: ['streetlamp'], bands: [1] },
@@ -868,9 +899,16 @@ export const FIELD_ATMOSPHERES: Record<FieldAtmosphereId, FieldAtmosphere> = {
       skins: [
         { side: 'wall_sf_glass', top: 'sf_rooftop' },
         { side: 'wall_sf_panel', top: 'sf_rooftop' },
+        { side: 'wall_sf_neon', top: 'sf_rooftop', most: 6.5 },
       ],
+      forms: { block: 1, podium: 2.4, stepped: 2, wings: 2, core: 1.4 },
       setbackAbove: 5,
-      roofPlant: 50,
+      markings: 'rgba(92, 226, 255, 0.7)',
+      roof: {
+        share: 90,
+        most: 3,
+        things: { plant: 3, antenna: 2.6, chiller: 2.4, hologram: 3, helipad: 1.8 },
+      },
       zones: { street: 0, kerb: 1, lot: 2 },
     },
     fires: { kinds: ['neonpole'], bands: [1], colors: ['#00e5ff', '#ff2bd6'] },
@@ -923,9 +961,9 @@ export const FIELD_ATMOSPHERES: Record<FieldAtmosphereId, FieldAtmosphere> = {
         { side: 'wall_brick_tenement', top: 'tar_roof' },
         { side: 'wall_brownstone', top: 'tar_roof' },
       ],
-      roofPlant: 30,
-      plantSkin: { side: 'wood_plank', top: 'wood_plank' },
+      roof: { share: 70, most: 2, things: { tub: 3, stair: 2, antenna: 1.2, chiller: 0.8 } },
       frontage: 3,
+      markings: 'rgba(214, 206, 184, 0.42)',
       zones: { street: 0, kerb: 1, lot: 2 },
     },
     fires: { kinds: ['streetlamp', 'streetlamp', 'brazier'], bands: [1] },
@@ -972,11 +1010,12 @@ export const FIELD_ATMOSPHERES: Record<FieldAtmosphereId, FieldAtmosphere> = {
       block: { least: 4, most: 7 },
       kerb: 0,
       lot: { least: 2, most: 3 },
-      storeys: { least: 1, most: 1.8 },
+      storeys: { least: 1, most: 2.7 },
       downtown: false,
       vacancy: 24,
       skins: [{ side: 'wall_corrugated', top: 'wall_corrugated' }],
-      roofPlant: 0,
+      forms: { block: 1.6, core: 2 },
+      shapedAbove: 2,
       crooked: true,
       spin: 6,
       inset: 0.22,
