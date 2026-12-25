@@ -70,25 +70,28 @@
         <span class="text-ui-muted flex-none text-[11px] leading-none @max-xs:hidden" [class.hidden]="onPhone()"
           >▶</span
         >
-        <ng-select
-          #toList
-          (pointerdown)="aimList(toList, $event)"
-          (focusin)="aimList(toList, $event)"
-          name="send-to"
-          class="ud-select chat-select chat-select--to"
-          [(ngModel)]="sendTo"
-          [clearable]="false"
+        <button
+          #targetButton
+          type="button"
+          data-testid="chat-input-target"
+          aria-haspopup="listbox"
+          [class]="targetFieldClass"
+          [class.min-w-16]="onPhone()"
+          [attr.data-whisper]="isDirect ? '' : null"
+          [attr.aria-expanded]="openPanel() === 'target'"
+          [attr.aria-label]="('feature.chat.input.pickTarget' | transloco) + ': ' + targetLabel()"
+          [title]="targetLabel()"
+          (click)="togglePanel('target')"
         >
-          <ng-option [value]="''">{{ 'feature.chat.input.everyone' | transloco }}</ng-option>
-          @for (peer of otherPeers; track peer) {
-            <ng-option [value]="peer.identifier"
-              >{{ peer.name }}
-              @if (peer === myPeer) {
-                {{ 'feature.chat.input.you' | transloco }}
-              }
-            </ng-option>
+          @if (isDirect) {
+            <i class="material-icons shrink-0 text-[13px]!" aria-hidden="true">lock</i>
           }
-        </ng-select>
+          <span class="min-w-0 truncate">{{ targetLabel() }}</span>
+          <span
+            class="border-t-ui-muted mt-0.5 ml-auto size-0 shrink-0 border-x-[5px] border-t-[5px] border-b-[2.5px] border-solid border-x-transparent border-b-transparent"
+            aria-hidden="true"
+          ></span>
+        </button>
       </div>
       <div
         class="flex shrink-0 items-center gap-0.5"
@@ -137,6 +140,7 @@
 
     <chat-input-colors [colors]="colors" [open]="openPanel() === 'colors'" (closed)="closePanel()" />
     <chat-input-staging [staging]="staging" [open]="openPanel() === 'staging'" />
+    <ng-container [ngTemplateOutlet]="targetPicker" />
 
     @if (!boxFullWidth()) {
       <div
@@ -247,7 +251,7 @@
           [attr.data-whisper]="isDirect ? '' : null"
           [attr.aria-expanded]="openPanel() === 'target'"
           [attr.aria-label]="('feature.chat.input.pickTarget' | transloco) + ': ' + targetLabel()"
-          [title]="'feature.chat.input.pickTarget' | transloco"
+          [title]="targetLabel()"
           (click)="togglePanel('target')"
         >
           @if (isDirect) {
@@ -285,15 +289,7 @@
       [label]="'feature.chat.input.pickSpeaker' | transloco"
       (picked)="pickSpeaker($event)"
     />
-    <chat-pick-list
-      #targetList
-      testId="chat-input-targets"
-      [rows]="targetRows()"
-      [chosen]="sendTo"
-      [open]="openPanel() === 'target'"
-      [label]="'feature.chat.input.pickTarget' | transloco"
-      (picked)="pickTarget($event)"
-    />
+    <ng-container [ngTemplateOutlet]="targetPicker" />
 
     <ng-container [ngTemplateOutlet]="notices" />
 
@@ -562,6 +558,40 @@
     [searchFn]="searchDiceBot"
   ></ng-select>
   <button type="button" [class]="barWordButtonClass" (click)="showDicebotHelp()">?</button>
+</ng-template>
+
+<!-- Whom the line goes to: everyone, a group whispered to lately, or the seats, one by its name or several by the
+     boxes before them. Under them stands what a whisper keeps from the game master, and a button to let them in. -->
+<ng-template #targetPicker>
+  <chat-pick-list
+    #targetList
+    testId="chat-input-targets"
+    [rows]="targets.rows()"
+    [chosen]="targets.chosenRow()"
+    [open]="openPanel() === 'target'"
+    [label]="'feature.chat.input.pickTarget' | transloco"
+    (picked)="pickTarget($event)"
+    (ticked)="targets.toggle($event)"
+  >
+    @if (targets.keptFromGameMaster()) {
+      <div
+        class="border-ui-border-panel text-ui-muted flex shrink-0 items-center gap-2 border-t border-solid px-2 pt-1.5 text-[12px]"
+        data-testid="chat-input-kept-from-gm"
+      >
+        <span class="min-w-0 flex-1">{{ 'feature.chat.input.keptFromGameMaster' | transloco }}</span>
+        @if (targets.gameMasters().length > 0) {
+          <button
+            type="button"
+            data-testid="chat-input-add-gm"
+            class="border-ui-border-input bg-ui-input text-ui-text hover:bg-ui-hover rounded-ui-sm m-0 shrink-0 cursor-pointer border border-solid px-2 py-0.5 text-[12px] whitespace-nowrap hover:shadow-none pointer-coarse:py-1.5"
+            (click)="targets.addGameMasters()"
+          >
+            {{ 'feature.chat.input.addGameMaster' | transloco }}
+          </button>
+        }
+      </div>
+    }
+  </chat-pick-list>
 </ng-template>
 
 <!-- What the line answers, quotes or rolls against, told over the box until it is sent or put away. -->

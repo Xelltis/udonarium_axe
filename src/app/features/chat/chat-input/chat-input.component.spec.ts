@@ -13,9 +13,9 @@ import { PanelService } from '@axe/application/ui/panel.service';
 import { UiSignalService } from '@axe/application/ui/ui-signal.service';
 import { ViewModePreferenceService } from '@axe/application/ui/view-mode-preference.service';
 import { VoiceSlotsService } from '@axe/application/voice/voice-slots.service';
-import { Network } from '@axe/core/network/network';
 import { localDispatch } from '@axe/core/network/network-messaging';
 import { getPeerContext } from '@axe/core/network/peer-context-source';
+import { STORAGE_KEYS } from '@axe/core/storage/storage-keys';
 import { ObjectStore } from '@axe/core/sync/object-store';
 import { GameCharacter } from '@axe/domain/character/game-character';
 import { ChatMessage } from '@axe/domain/chat/chat-message';
@@ -37,6 +37,7 @@ import { StampPickerService } from '@axe/features/chat/stamp/stamp-picker.servic
 import { RoomPanelService } from '@axe/features/panels/room-panel.service';
 import { keepPlayersToOwnPieces, pieceHeldBy, sitAsPlayerInRoom } from '@axe/testing/play-limits-stub';
 import { TEST_PROVIDERS } from '@axe/testing/test-providers';
+import { AnchoredPopover } from '@axe/ui/anchored-popover';
 
 type Outgoing = Parameters<Parameters<ChatInputComponent['chat']['subscribe']>[0]>[0];
 
@@ -118,7 +119,7 @@ describe('ChatInputComponent', () => {
     component.sendTo = 'bob-gone';
     component.text = 'こ';
     component.onInput();
-    expect(tell).not.toHaveBeenCalled();
+    expect(tell).toHaveBeenLastCalledWith(expect.any(String), [], component.sendFrom);
 
     const bob = new PeerCursor('bob-here');
     bob.peerId = 'peer-of-bob';
@@ -127,7 +128,7 @@ describe('ChatInputComponent', () => {
       component.sendTo = 'bob-here';
       component.text = 'こん';
       component.onInput();
-      expect(tell).toHaveBeenCalledWith(expect.any(String), 'peer-of-bob', component.sendFrom);
+      expect(tell).toHaveBeenLastCalledWith(expect.any(String), ['peer-of-bob'], component.sendFrom);
     } finally {
       ObjectStore.instance.remove(bob);
     }
@@ -253,51 +254,150 @@ describe('ChatInputComponent', () => {
     });
   });
 
-  describe('the seats to whisper to', () => {
-    it('offers on a room server this seat and the seats logged in, and no seat whose id anybody may take', () => {
-      vi.spyOn(Network, 'authorityPeerId', 'get').mockReturnValue('@authority');
-      const guest = new PeerCursor();
-      guest.initialize();
-      guest.userId = 'guest-tab';
-      guest.role = PeerRole.Guest;
-      const player = new PeerCursor();
-      player.initialize();
-      player.userId = 'acct_player';
-      player.role = PeerRole.Player;
-      try {
-        expect(component.otherPeers).toContain(PeerCursor.myCursor);
-        expect(component.otherPeers).toContain(player);
-        expect(component.otherPeers).not.toContain(guest);
-      } finally {
-        guest.destroy();
-        player.destroy();
-      }
+  describe('whom the line goes to', () => {
+    const root = () => fixture.nativeElement as HTMLElement;
+    const button = () => root().querySelector<HTMLButtonElement>('[data-testid="chat-input-target"]')!;
+    const rows = () => Array.from(root().querySelectorAll<HTMLElement>('[data-testid="chat-pick-list-row"]'));
+    const rowOf = (name: string) => rows().find((row) => row.textContent?.includes(name))!;
+    const tickOf = (name: string) => rowOf(name).querySelector<HTMLElement>('[data-testid="chat-pick-list-tick"]')!;
+    const seats: PeerCursor[] = [];
+
+    function seat(name: string, role: PeerRole = PeerRole.Player): PeerCursor {
+      const cursor = new PeerCursor(`seat-${name}`);
+      cursor.initialize();
+      cursor.userId = `user-${name}`;
+      cursor.peerId = `peer-${name}`;
+      cursor.name = name;
+      cursor.role = role;
+      seats.push(cursor);
+      return cursor;
+    }
+
+    function openList(): void {
+      fixture.detectChanges();
+      const list = root().querySelector<HTMLElement>('[data-testid="chat-input-targets"]')!;
+      list.showPopover = () => undefined;
+      list.hidePopover = () => undefined;
+      button().click();
+      fixture.detectChanges();
+    }
+
+    beforeEach(() => localStorage.removeItem(STORAGE_KEYS.recentWhisperGroups));
+
+    afterEach(() => {
+      for (const cursor of seats.splice(0)) cursor.destroy();
+      localStorage.removeItem(STORAGE_KEYS.recentWhisperGroups);
     });
 
-    it('keeps offering on a room server the seat already whispered to, so that it can be put back to everyone', () => {
-      vi.spyOn(Network, 'authorityPeerId', 'get').mockReturnValue('@authority');
-      const guest = new PeerCursor();
-      guest.initialize();
-      guest.userId = 'old-account';
-      guest.role = PeerRole.Guest;
-      try {
-        component.sendTo = guest.identifier;
-        expect(component.otherPeers).toContain(guest);
-      } finally {
-        guest.destroy();
-      }
+    it.each([
+      ['floating', false],
+      ['docked', true],
+    ])('adds seats by the boxes before their names and keeps the list open, in a %s input', (_case, docked) => {
+      const [akira, mina] = [seat('アキラ'), seat('ミナ')];
+      fixture.componentRef.setInput('docked', docked);
+      openList();
+
+      tickOf('アキラ').click();
+      fixture.detectChanges();
+      tickOf('ミナ').click();
+      fixture.detectChanges();
+
+      expect(component.sendTo).toBe(`${akira.identifier} ${mina.identifier}`);
+      expect(button().textContent).toContain('秘話：アキラ、ミナ');
+      expect(button().hasAttribute('data-whisper')).toBe(true);
+      expect(rowOf('アキラ').getAttribute('aria-selected')).toBe('true');
+
+      tickOf('アキラ').click();
+      fixture.detectChanges();
+      expect(component.sendTo).toBe(mina.identifier);
     });
 
-    it('offers among peers every seat', () => {
-      vi.spyOn(Network, 'authorityPeerId', 'get').mockReturnValue(null);
-      const guest = new PeerCursor();
-      guest.initialize();
-      guest.userId = 'guest-tab';
-      guest.role = PeerRole.Guest;
+    it('puts the list back over its button as what stands under the seats comes and goes', async () => {
+      PeerCursor.myCursor.role = PeerRole.Player;
+      seat('アキラ');
+      openList();
+      await fixture.whenStable();
+      const place = vi.spyOn(AnchoredPopover.prototype, 'place');
+
+      tickOf('アキラ').click();
+      fixture.detectChanges();
+      await fixture.whenStable();
+
+      expect(place).toHaveBeenCalled();
+    });
+
+    it('goes to the one seat whose name is pressed, whoever was chosen, and shuts the list', () => {
+      const [akira, mina] = [seat('アキラ'), seat('ミナ')];
+      component.sendTo = `${akira.identifier} ${mina.identifier}`;
+      openList();
+
+      rowOf('ミナ').click();
+      fixture.detectChanges();
+
+      expect(component.sendTo).toBe(mina.identifier);
+      expect(rows()).toEqual([]);
+    });
+
+    it('offers the group whispered to last again, in one press', async () => {
+      const [akira, mina] = [seat('アキラ'), seat('ミナ')];
+      component.sendTo = `${akira.identifier} ${mina.identifier}`;
+      component.text = 'ひそひそ';
+      const outgoing = sent();
+      component.sendChat(null);
+      expect((await outgoing).sendTo).toBe(`${akira.identifier} ${mina.identifier}`);
+      component.sendTo = '';
+      openList();
+
+      const group = rows().find((row) => row.textContent?.includes('アキラ、ミナ'))!;
+      group.click();
+      fixture.detectChanges();
+
+      expect(component.sendTo).toBe(`${akira.identifier} ${mina.identifier}`);
+    });
+
+    it('says a whisper is kept from the game master, and lets them in at a press', () => {
+      PeerCursor.myCursor.role = PeerRole.Player;
+      const [akira, master] = [seat('アキラ'), seat('進行役', PeerRole.GameMaster)];
+      const kept = () => root().querySelector('[data-testid="chat-input-kept-from-gm"]');
+      openList();
+      expect(kept()).toBeNull();
+
+      tickOf('アキラ').click();
+      fixture.detectChanges();
+      expect(kept()?.textContent).toContain('GMには見えません');
+      root().querySelector<HTMLButtonElement>('[data-testid="chat-input-add-gm"]')!.click();
+      fixture.detectChanges();
+
+      expect(component.sendTo).toBe(`${akira.identifier} ${master.identifier}`);
+      expect(kept()).toBeNull();
+    });
+
+    it('goes on to those still here as one of them leaves', () => {
+      const [akira, mina] = [seat('アキラ'), seat('ミナ')];
+      component.sendTo = `${akira.identifier} ${mina.identifier}`;
+
+      localDispatch('DISCONNECT_PEER', { peerId: akira.peerId }, akira.peerId);
+
+      expect(component.sendTo).toBe(mina.identifier);
+    });
+
+    it('answers a whisper to everyone in it, and goes on whispering to them once the answer is dropped', () => {
+      const [akira, mina] = [seat('アキラ'), seat('ミナ')];
+      const whisper = new ChatMessage();
+      whisper.initialize();
+      whisper.from = akira.userId;
+      whisper.to = `${getPeerContext().userId} ${mina.userId}`;
+      PeerCursor.myCursor.userId = getPeerContext().userId;
       try {
-        expect(component.otherPeers).toContain(guest);
+        TestBed.inject(UiSignalService).requestChatReply(whisper.identifier);
+        fixture.detectChanges();
+        expect(component.sendTo).toBe(`${akira.identifier} ${mina.identifier}`);
+
+        component.cancelReply();
+        fixture.detectChanges();
+        expect(component.sendTo).toBe(`${akira.identifier} ${mina.identifier}`);
       } finally {
-        guest.destroy();
+        whisper.destroy();
       }
     });
   });
@@ -453,9 +553,9 @@ describe('ChatInputComponent', () => {
       expect(edits.getAttribute('role')).toBe('toolbar');
       expect(Array.from(selects.querySelectorAll('ng-select')).map((select) => select.getAttribute('name'))).toEqual([
         'send-from',
-        'send-to',
         'game-type',
       ]);
+      expect(selects.querySelector('[data-testid="chat-input-target"]')).not.toBeNull();
       expect(edits.querySelector('[data-testid="chat-toolbar"]')).not.toBeNull();
       expect(edits.querySelector('[data-testid="chat-input-stamp"]')).not.toBeNull();
       expect(edits.querySelector('[data-testid="chat-input-color"]')).not.toBeNull();
@@ -471,7 +571,8 @@ describe('ChatInputComponent', () => {
       fixture.detectChanges();
 
       expect(find('[data-testid="chat-toolbar"]')).toBeNull();
-      expect(root().querySelectorAll('ng-select')).toHaveLength(3);
+      expect(root().querySelectorAll('ng-select')).toHaveLength(2);
+      expect(find('[data-testid="chat-input-target"]')).not.toBeNull();
       expect(find('[data-testid="chat-input-selects"] [data-testid="chat-input-color"]')).not.toBeNull();
       expect(find('[data-chat-input-box]')).toBeNull();
     });
@@ -620,7 +721,7 @@ describe('ChatInputComponent', () => {
       fixture.detectChanges();
 
       expect(component.sendTo).toBe('');
-      expect(find('ng-select[name="send-to"] .ng-value-label')?.textContent?.trim()).toBe('全員');
+      expect(find('[data-testid="chat-input-target"] span')?.textContent?.trim()).toBe('全員');
     });
   });
 
@@ -945,7 +1046,6 @@ describe('ChatInputComponent', () => {
 
       expect(find('[data-testid="chat-input-selects"]')).toBeNull();
       expect(find('ng-select[name="send-from"]')).toBeNull();
-      expect(find('ng-select[name="send-to"]')).toBeNull();
       expect(find('[data-testid="chat-input-speaker-name"]')?.textContent?.trim()).toBe(PeerCursor.myCursor.name);
       expect(find('[data-testid="chat-input-target"]')?.textContent).toContain('全員へ');
 
@@ -1054,7 +1154,7 @@ describe('ChatInputComponent', () => {
         fixture.detectChanges();
 
         expect(component.sendTo).toBe('bob-docked');
-        expect(find('[data-testid="chat-input-target"]')?.textContent).toContain('ボブへ秘話');
+        expect(find('[data-testid="chat-input-target"]')?.textContent).toContain('秘話：ボブ');
         expect(find('[data-testid="chat-input-target"]')?.hasAttribute('data-whisper')).toBe(true);
         expect(find('[data-testid="chat-input-frame"]')?.hasAttribute('data-whisper')).toBe(true);
 

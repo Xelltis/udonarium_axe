@@ -35,6 +35,7 @@
       [id]="listId"
       [attr.tabindex]="filterable() ? null : 0"
       [attr.aria-label]="label()"
+      [attr.aria-multiselectable]="multiple() ? 'true' : null"
       [attr.aria-activedescendant]="filterable() ? null : activeId()"
       (keydown)="onKey($event)"
     >
@@ -50,10 +51,27 @@
               [id]="listId + '-' + item.index"
               [class]="rowClass"
               [attr.data-active]="item.index === active() ? '' : null"
-              [attr.aria-selected]="item.row.id === chosen()"
+              [attr.aria-selected]="isSelected(item.row)"
               (pointerenter)="active.set(item.index)"
               (click)="pick(item.row)"
             >
+              @if (item.row.ticked !== undefined) {
+                <span
+                  data-testid="chat-pick-list-tick"
+                  class="-my-1 -ml-2 flex shrink-0 items-center self-stretch pr-1 pl-2 pointer-coarse:py-2 pointer-coarse:pr-2"
+                  aria-hidden="true"
+                  (click)="tick(item.row, $event)"
+                >
+                  <span
+                    class="border-ui-muted data-ticked:border-ui-accent-solid data-ticked:bg-ui-accent-solid flex size-4.5 items-center justify-center rounded-sm border border-solid text-white"
+                    [attr.data-ticked]="item.row.ticked ? '' : null"
+                  >
+                    @if (item.row.ticked) {
+                      <i class="material-icons text-[14px]!">check</i>
+                    }
+                  </span>
+                </span>
+              }
               @if (item.row.face; as face) {
                 <span
                   class="flex size-7 shrink-0 items-center justify-center overflow-hidden rounded-md text-[12px] font-bold text-white"
@@ -86,5 +104,6 @@
         <div class="text-ui-dim px-2 py-1.5 text-[12px]">{{ 'feature.chat.input.pickNone' | transloco }}</div>
       }
     </div>
+    <ng-content />
   }
 </div>

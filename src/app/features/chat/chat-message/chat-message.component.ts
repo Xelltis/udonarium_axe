@@ -26,6 +26,7 @@ import { ObjectChangeService } from '@axe/application/sync/object-change.service
 import { ConfirmService } from '@axe/application/ui/confirm.service';
 import { ContextMenuAction, ContextMenuService } from '@axe/application/ui/context-menu.service';
 import { MenuLayoutService } from '@axe/application/ui/menu-layout.service';
+import { ModalService } from '@axe/application/ui/modal.service';
 import { PanelService } from '@axe/application/ui/panel.service';
 import { SkinService } from '@axe/application/ui/skin.service';
 import { ThemeService } from '@axe/application/ui/theme.service';
@@ -125,6 +126,7 @@ export class ChatMessageComponent {
   private readonly chatPrefs = inject(ChatPreferencesService);
   private readonly contextMenuService = inject(ContextMenuService);
   private readonly confirm = inject(ConfirmService);
+  private readonly modal = inject(ModalService);
   private readonly pointerDeviceService = inject(PointerDeviceService);
   private readonly viewport = inject(ViewportService);
   private readonly panels = inject(PanelService);
@@ -161,7 +163,8 @@ export class ChatMessageComponent {
       message: () => this.chatMessageInput(),
       readOnly: () => this.readOnly(),
     },
-    this.confirm
+    this.confirm,
+    this.modal
   );
 
   /** Whether the pencil is offered on this line. */
@@ -339,6 +342,7 @@ export class ChatMessageComponent {
         afterWhisperTargets: abilities.makeAfterWhisper
           ? acts.whisperTargets().map((peer) => ({ identifier: peer.identifier, name: peer.name }))
           : null,
+        afterWhisperGroups: abilities.makeAfterWhisper ? acts.whisperGroups() : [],
         bookmarkKinds: acts.bookmarkKinds(),
         canUndoAfterWhisper: abilities.undoAfterWhisper,
         canPseudoDelete: abilities.pseudoDelete,
@@ -365,10 +369,8 @@ export class ChatMessageComponent {
         },
         shareAsMemo: () => this.clickShareAsMemo(),
         edit: () => this.startEdit(),
-        whisperTo: (identifier) => {
-          const peer = acts.whisperTargets().find((candidate) => candidate.identifier === identifier);
-          if (peer) acts.whisperTo(peer);
-        },
+        whisperTo: (chosen) => acts.whisperTo(chosen),
+        whisperToSeveral: () => void acts.whisperToSeveral(),
         toggleBookmark: (kind) => acts.toggleBookmark(kind),
         undoAfterWhisper: () => acts.undoAfterWhisper(),
         pseudoDelete: () => void acts.pseudoDelete(),

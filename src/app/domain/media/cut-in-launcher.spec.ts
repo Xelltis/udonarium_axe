@@ -443,6 +443,29 @@ describe('CutInLauncher', () => {
       (Network.instance.peerContext as { userId: string }).userId = origUserId;
     });
 
+    it('launches at each of several it is addressed to, and at nobody else', () => {
+      const context = Network.instance.peerContext as { userId: string };
+      const origUserId = context.userId;
+      const launchedAt = (userId: string): boolean => {
+        const launcher = new CutInLauncher('CutInLauncher');
+        launcher.initialize();
+        launcher.apply(launcher.toContext());
+        const startSpy = vi.spyOn(launcher, 'startSelfCutIn').mockImplementation(() => {});
+        context.userId = userId;
+        const said = launcher.toContext();
+        said.syncData = { ...said.syncData, sendTo: 'akira mina', launchIsStart: true, launchTimeStamp: 1 };
+        launcher.apply(said);
+        return startSpy.mock.calls.length > 0;
+      };
+      try {
+        expect(launchedAt('akira')).toBe(true);
+        expect(launchedAt('mina')).toBe(true);
+        expect(launchedAt('haru')).toBe(false);
+      } finally {
+        context.userId = origUserId;
+      }
+    });
+
     it('says the music stopped the cut-ins when that stamp changes', () => {
       const launcher = new CutInLauncher('CutInLauncher');
       launcher.initialize();

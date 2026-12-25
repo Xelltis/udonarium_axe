@@ -52,6 +52,35 @@ describe('ChatPickListComponent', () => {
     expect(picked).toEqual(['', 'carol']);
   });
 
+  it('ticks a row by its box or with Space, picking nothing, and says which are ticked', () => {
+    fixture.componentRef.setInput('rows', [
+      { id: '', name: '全員' },
+      { id: 'bob', name: 'ボブ', ticked: true },
+      { id: 'carol', name: 'キャロル', ticked: false },
+    ]);
+    fixture.detectChanges();
+    const picked: string[] = [];
+    const ticked: string[] = [];
+    fixture.componentInstance.picked.subscribe((id) => picked.push(id));
+    fixture.componentInstance.ticked.subscribe((id) => ticked.push(id));
+    const boxes = () => root().querySelectorAll<HTMLElement>('[data-testid="chat-pick-list-tick"]');
+
+    expect(boxes()).toHaveLength(2);
+    expect(list().getAttribute('aria-multiselectable')).toBe('true');
+    expect(
+      Array.from(root().querySelectorAll('[role="option"]')).map((row) => row.getAttribute('aria-selected'))
+    ).toEqual(['false', 'true', 'false']);
+
+    boxes()[1].click();
+    key(list(), 'Home');
+    key(list(), ' ');
+    key(list(), 'ArrowDown');
+    key(list(), ' ');
+
+    expect(ticked).toEqual(['carol', 'bob']);
+    expect(picked).toEqual([]);
+  });
+
   it('draws nothing while it stands shut', () => {
     fixture.componentRef.setInput('open', false);
     fixture.detectChanges();

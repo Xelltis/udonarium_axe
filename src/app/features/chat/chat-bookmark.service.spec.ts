@@ -96,7 +96,7 @@ describe('ChatBookmarkService', () => {
     service.add(line, 'shared');
     expect(service.entries()).toHaveLength(1);
 
-    line.makeAfterWhisper('third', 'サード', 2000);
+    line.makeAfterWhisper(['third'], ['サード'], 2000);
     await settle();
     expect(service.entries()).toHaveLength(0);
 

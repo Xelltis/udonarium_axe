@@ -70,6 +70,7 @@ export const STORAGE_KEYS = {
   pieceOverlay: 'ui-piece-overlay',
   recentEffects: 'axe.effect.recent',
   recentStamps: 'ui-stamp-recent',
+  recentWhisperGroups: 'chat-whisper-groups',
   renderLite: 'ui-render-lite',
   replayPreference: 'axe-replay-preference',
   replayVoiceMix: 'axe.replay-voice-mix',

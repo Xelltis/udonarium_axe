@@ -2,6 +2,7 @@ import { inject, Injectable, signal } from '@angular/core';
 import { ActiveChatTabService } from '@axe/application/chat/active-chat-tab.service';
 import { ChatMessageService, type VerbatimSpeaker } from '@axe/application/chat/chat-message.service';
 import { ChatSpeakerService } from '@axe/application/chat/chat-speaker.service';
+import { WhisperTargetsService } from '@axe/application/chat/whisper-targets.service';
 import { TRANSLATE_FN } from '@axe/application/i18n/translate.token';
 import { RolePermissionService } from '@axe/application/permission/role-permission.service';
 import { Network } from '@axe/core/network/network';
@@ -12,6 +13,7 @@ import { ObjectStore } from '@axe/core/sync/object-store';
 import { chatColorOf, DEFAULT_CHAT_COLOR } from '@axe/domain/chat/chat-color';
 import { ChatMessage } from '@axe/domain/chat/chat-message';
 import { ChatTab } from '@axe/domain/chat/chat-tab';
+import { writeRecipients } from '@axe/domain/chat/whisper-recipients';
 import { fileUnderFolder } from '@axe/domain/folder/folder-path';
 import { numberInOrder, withMovedInFolder } from '@axe/domain/folder/folder-tree';
 import { ScenarioText, type ScenarioTextSpeaker, scenarioTextSpeakerOf } from '@axe/domain/scenario-text/scenario-text';
@@ -45,6 +47,7 @@ export class ScenarioTextService {
   private readonly chat = inject(ChatMessageService);
   private readonly activeTab = inject(ActiveChatTabService);
   private readonly speaking = inject(ChatSpeakerService);
+  private readonly whisperTargets = inject(WhisperTargetsService);
   private readonly objectStore = inject(ObjectStore);
   private readonly t = inject(TRANSLATE_FN);
 
@@ -111,7 +114,10 @@ export class ScenarioTextService {
       to: options.to ?? [],
       ...(color ? { color } : {}),
     });
-    if (message) this.markSent(text.identifier);
+    if (message) {
+      this.markSent(text.identifier);
+      this.whisperTargets.noteWhispered(writeRecipients(options.to ?? []));
+    }
     return message;
   }
 

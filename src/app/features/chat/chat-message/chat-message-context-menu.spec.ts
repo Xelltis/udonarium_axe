@@ -15,6 +15,7 @@ function state(partial: Partial<ChatMessageMenuState> = {}): ChatMessageMenuStat
     canChange: true,
     bookmarkKinds: [],
     afterWhisperTargets: null,
+    afterWhisperGroups: [],
     canUndoAfterWhisper: false,
     canPseudoDelete: false,
     canClearBefore: false,
@@ -41,6 +42,7 @@ function callbacks(): ChatMessageMenuCallbacks {
     edit: vi.fn(),
     toggleBookmark: vi.fn(),
     whisperTo: vi.fn(),
+    whisperToSeveral: vi.fn(),
     undoAfterWhisper: vi.fn(),
     pseudoDelete: vi.fn(),
     clearBefore: vi.fn(),
@@ -212,6 +214,34 @@ describe('buildChatMessageContextMenu()', () => {
     expect(whisper.subActions?.map((peer) => peer.name)).toEqual(['ノア']);
     whisper.subActions?.[0].action?.();
     expect(calls.whisperTo).toHaveBeenCalledWith('peer-noa');
+  });
+
+  it('offers the groups whispered to lately before the seats, and picking several last of all', () => {
+    const calls = callbacks();
+    const menu = buildChatMessageContextMenu(
+      state({
+        afterWhisperTargets: [
+          { identifier: 'peer-noa', name: 'ノア' },
+          { identifier: 'peer-mina', name: 'ミナ' },
+        ],
+        afterWhisperGroups: [{ chosen: 'peer-noa peer-mina', name: 'ノア、ミナ' }],
+      }),
+      calls,
+      translate
+    );
+    const offered = menu.find((action) => action.name === 'feature.chat.message.afterWhisper')!.subActions!;
+    const named = offered.filter((action) => action.name.length > 0);
+
+    expect(named.map((action) => action.name)).toEqual([
+      'ノア、ミナ',
+      'ノア',
+      'ミナ',
+      'feature.chat.message.afterWhisperSeveral',
+    ]);
+    named[0].action?.();
+    expect(calls.whisperTo).toHaveBeenCalledWith('peer-noa peer-mina');
+    named[3].action?.();
+    expect(calls.whisperToSeveral).toHaveBeenCalled();
   });
 
   it('says so, and offers nothing to press, when nobody else is in the room', () => {

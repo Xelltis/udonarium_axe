@@ -20,11 +20,12 @@ import { TranslocoModule } from '@jsverse/transloco';
 let nextListId = 0;
 
 /**
- * The popover a docked chat input opens to pick from: who speaks, with their faces and a box to
- * filter them by name, or whom the line goes to.
+ * The popover a chat part opens to pick from: who speaks, with their faces and a box to filter them
+ * by name, or whom a line goes to, several at once by the boxes before their names.
  *
- * The input it belongs to opens and places it, as it does its other popovers, so that only one
- * stands open at a time; this draws the rows, follows the keys and says which row was picked.
+ * The part it belongs to opens and places it, as it does its other popovers, so that only one stands
+ * open at a time; this draws the rows, follows the keys and says which row was picked or ticked. What
+ * that part puts inside it stands under the rows.
  */
 @Component({
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -50,6 +51,8 @@ export class ChatPickListComponent {
   readonly testId = input('chat-pick-list');
   /** The row picked, by its id. */
   readonly picked = output<string>();
+  /** The row whose box was pressed, by its id, to be added to the others chosen or taken off them. */
+  readonly ticked = output<string>();
 
   /** The popover's own element, which the input shows and places over its button. */
   readonly panel = viewChild.required<ElementRef<HTMLElement>>('panel');
@@ -66,6 +69,9 @@ export class ChatPickListComponent {
     this.shown().length > 0 ? `${this.listId}-${Math.min(this.active(), this.shown().length - 1)}` : null
   );
 
+  /** Whether more than one row may be chosen, by the boxes before their names. */
+  protected readonly multiple = computed(() => this.rows().some((row) => row.ticked !== undefined));
+
   protected readonly rowClass =
     'text-ui-text rounded-ui-sm m-0 flex w-full min-w-0 cursor-pointer items-center gap-2 px-2 py-1 text-left text-[13px] data-[active]:bg-ui-hover aria-selected:font-bold';
 
@@ -79,8 +85,10 @@ export class ChatPickListComponent {
   /** Starts each opening afresh: no filter, the keys on the row chosen, and the focus in the popover. */
   private begin(): void {
     this.query.set('');
-    const chosen = this.rows().findIndex((row) => row.id === this.chosen());
-    this.active.set(Math.max(0, chosen));
+    const rows = this.rows();
+    const chosen = rows.findIndex((row) => row.id === this.chosen());
+    const at = chosen < 0 ? rows.findIndex((row) => row.ticked) : chosen;
+    this.active.set(Math.max(0, at));
     afterNextRender(
       () => {
         (this.search()?.nativeElement ?? this.list()?.nativeElement)?.focus();
@@ -95,7 +103,7 @@ export class ChatPickListComponent {
     this.active.set(0);
   }
 
-  /** Moves the keys through the rows, and picks the one they stand on with Enter. */
+  /** Moves the keys through the rows, picks the one they stand on with Enter, and ticks it with Space. */
   protected onKey(event: KeyboardEvent): void {
     const last = this.shown().length - 1;
     const moves: Record<string, () => number> = {
@@ -111,10 +119,26 @@ export class ChatPickListComponent {
       this.showActive();
       return;
     }
-    if (event.key !== 'Enter' || event.isComposing) return;
-    event.preventDefault();
+    if (event.isComposing) return;
     const row = this.shown()[this.active()];
-    if (row) this.picked.emit(row.id);
+    if (event.key === ' ' && !this.search() && row?.ticked !== undefined) {
+      event.preventDefault();
+      this.ticked.emit(row.id);
+    } else if (event.key === 'Enter') {
+      event.preventDefault();
+      if (row) this.picked.emit(row.id);
+    }
+  }
+
+  /** Whether a row stands chosen, for a screen reader: ticked, where it can be, or the one chosen. */
+  protected isSelected(row: ChatPickRow): boolean {
+    return row.ticked ?? row.id === this.chosen();
+  }
+
+  /** Ticks a row by its box, which picks nothing. */
+  protected tick(row: ChatPickRow, event: Event): void {
+    event.stopPropagation();
+    this.ticked.emit(row.id);
   }
 
   protected pick(row: ChatPickRow): void {

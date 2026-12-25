@@ -166,12 +166,12 @@ test.describe('the character a chat line is sent as', () => {
   test('opens the list of recipients upward from the chat at the foot of the screen, on the screen', async ({
     page,
   }) => {
-    const select = page.locator('chat-window ng-select[name="send-to"]');
-    await select.click();
-    const list = page.locator('ng-dropdown-panel');
+    const button = page.locator('chat-window').getByTestId('chat-input-target');
+    await button.click();
+    const list = page.locator('chat-window').getByTestId('chat-input-targets');
     await expect(list).toBeVisible();
     const opened = (await list.boundingBox())!;
-    const anchor = (await select.boundingBox())!;
+    const anchor = (await button.boundingBox())!;
     expect(opened.y + opened.height).toBeLessThanOrEqual(anchor.y + 1);
     expect(opened.y).toBeGreaterThanOrEqual(0);
   });

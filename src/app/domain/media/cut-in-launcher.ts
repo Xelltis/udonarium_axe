@@ -3,6 +3,7 @@ import { getPeerContext } from '@axe/core/network/peer-context-source';
 import { SyncObject, SyncVar } from '@axe/core/sync/decorator';
 import { GameObject, ObjectContext } from '@axe/core/sync/game-object';
 import { ObjectStore } from '@axe/core/sync/object-store';
+import { recipientsOf } from '@axe/domain/chat/whisper-recipients';
 import { CutIn } from '@axe/domain/media/cut-in';
 import { type CutInSpeaker, encodeLaunchSpeaker, readLaunchSpeaker } from '@axe/domain/media/cut-in-speaker';
 
@@ -28,7 +29,8 @@ export class CutInLauncher extends GameObject {
   /**
    * Plays only the sound of a cut-in, here at once and on the other peers as the change arrives.
    *
-   * With `sendTo`, the other peers leave it to the one user whose id it names.
+   * With `sendTo`, the other peers leave it to the users whose ids it names, as `writeRecipients`
+   * writes them.
    */
   startSoundOnlyCutIn(cutIn: CutIn, sendTo?: string) {
     this.soundOnlyCutInIdentifier = cutIn.identifier;
@@ -60,8 +62,8 @@ export class CutInLauncher extends GameObject {
   /**
    * Shows a cut-in here at once and on the other peers as the change arrives.
    *
-   * With `sendTo`, the other peers leave it to the one user whose id it names. With `speaker`, it is
-   * played for that speaker everywhere: their portrait and their name where its layers ask for them.
+   * With `sendTo`, the other peers leave it to the users whose ids it names, as `writeRecipients`
+   * writes them. With `speaker`, it is played for that speaker everywhere: their portrait and their name where its layers ask for them.
    */
   startCutIn(cutIn: CutIn, sendTo?: string, speaker: CutInSpeaker | null = null) {
     this.launchCutInIdentifier = cutIn.identifier;
@@ -176,7 +178,8 @@ export class CutInLauncher extends GameObject {
       emitStopCutInByBgm();
     }
 
-    if (this.sendTo !== '' && this.sendTo !== getPeerContext().userId) {
+    const meantFor = recipientsOf(this.sendTo);
+    if (meantFor.length > 0 && !meantFor.includes(getPeerContext().userId)) {
       return;
     }
 

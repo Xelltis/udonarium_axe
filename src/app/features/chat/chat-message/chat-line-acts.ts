@@ -7,6 +7,8 @@ import { ChatMessageService } from '@axe/application/chat/chat-message.service';
 import { ChatReactionService } from '@axe/application/chat/chat-reaction.service';
 import { readableMessageName, readableMessageText, readsLinesIn } from '@axe/application/chat/readable-message';
 import { StampRulesService } from '@axe/application/chat/stamp-rules.service';
+import { WhisperTargetsService } from '@axe/application/chat/whisper-targets.service';
+import { LanguageService } from '@axe/application/i18n/language.service';
 import { TRANSLATE_FN } from '@axe/application/i18n/translate.token';
 import { RolePermissionService } from '@axe/application/permission/role-permission.service';
 import { ObjectChangeService } from '@axe/application/sync/object-change.service';
@@ -14,19 +16,23 @@ import { TabletopService } from '@axe/application/tabletop/tabletop.service';
 import { TabletopActionService } from '@axe/application/tabletop/tabletop-action.service';
 import { TabletopDisplayService } from '@axe/application/tabletop/tabletop-display.service';
 import { ConfirmService } from '@axe/application/ui/confirm.service';
+import { ModalService } from '@axe/application/ui/modal.service';
 import { UiSignalService } from '@axe/application/ui/ui-signal.service';
 import { ObjectStore } from '@axe/core/sync/object-store';
 import { isElementNode } from '@axe/core/util/dom-node';
+import { joinList } from '@axe/core/util/join-list';
 import { ChatBookmarkKind } from '@axe/domain/chat/chat-bookmark';
 import { ChatMessage } from '@axe/domain/chat/chat-message';
 import { ChatTab } from '@axe/domain/chat/chat-tab';
 import { ChatTabList } from '@axe/domain/chat/chat-tab-list';
 import { canRoleSpeakTab } from '@axe/domain/chat/chat-tab-permission';
 import { canPinAsTargetNumber, mayPinTargetNumber } from '@axe/domain/chat/target-number';
+import { recipientsOf, writeRecipients } from '@axe/domain/chat/whisper-recipients';
 import { PresetSound, SoundEffect } from '@axe/domain/media/sound-effect';
 import { PeerCursor } from '@axe/domain/peer/peer-cursor';
 import { ChatBookmarkService } from '@axe/features/chat/chat-bookmark.service';
 import { ChatComposeService } from '@axe/features/chat/chat-compose.service';
+import { pickAfterWhisperSeats } from '@axe/features/chat/chat-message/after-whisper-pick';
 import {
   ChatLineAbilities,
   chatLineAbilities,
@@ -78,10 +84,13 @@ export class ChatLineActs {
   private readonly reactions = inject(ChatReactionService);
   private readonly stampPicker = inject(StampPickerService);
   private readonly stampRules = inject(StampRulesService);
+  private readonly targets = inject(WhisperTargetsService);
+  private readonly language = inject(LanguageService);
 
   constructor(
     private readonly host: ChatLineActsHost,
-    private readonly confirm: ConfirmService
+    private readonly confirm: ConfirmService,
+    private readonly modal: ModalService
   ) {}
 
   /** The line, as the host reads it. */
@@ -285,10 +294,36 @@ export class ChatLineActs {
     return this.lineEdit.afterWhisperCandidates(this.chatMessage);
   }
 
-  /** Makes the line an after-the-fact whisper to the seat chosen, from the list or the line's menu. */
-  whisperTo(peer: PeerCursor): void {
+  /** The groups whispered to lately that the line could be whispered to at once, each with its members' names. */
+  whisperGroups(): { chosen: string; name: string }[] {
+    const seats = this.whisperTargets();
+    const names = new Map(seats.map((seat) => [seat.identifier, seat.name]));
+    return this.targets.recentGroups(seats).map((chosen) => ({
+      chosen,
+      name: joinList(
+        recipientsOf(chosen).map((identifier) => names.get(identifier) ?? ''),
+        this.language.currentLang()
+      ),
+    }));
+  }
+
+  /**
+   * Makes the line an after-the-fact whisper to the seats chosen, as `writeRecipients` writes them, from
+   * the line's menu. Nothing is done where one of them is no longer among those it may be whispered to.
+   */
+  whisperTo(chosen: string): void {
     if (!this.abilities.makeAfterWhisper) return;
-    this.lineEdit.makeAfterWhisper(this.chatMessage, peer);
+    const seats = new Map(this.whisperTargets().map((seat) => [seat.identifier, seat]));
+    const peers = recipientsOf(chosen).map((identifier) => seats.get(identifier));
+    if (peers.every((peer) => peer !== undefined)) this.lineEdit.makeAfterWhisper(this.chatMessage, peers);
+  }
+
+  /** Asks which seats to whisper the line to afterwards, and whispers it to those picked. */
+  async whisperToSeveral(): Promise<void> {
+    if (!this.abilities.makeAfterWhisper) return;
+    const title = this.t('feature.chat.message.afterWhisperTo');
+    const picked = await pickAfterWhisperSeats(this.modal, title, this.whisperTargets());
+    if (picked.length > 0) this.whisperTo(writeRecipients(picked.map((peer) => peer.identifier)));
   }
 
   /** Puts an after-the-fact whisper back for everyone, from the list or the line's menu. */

@@ -1867,7 +1867,7 @@ describe('ChatMessageComponent', () => {
       shown('third', { replyTo: original.identifier, quoteOf: original.identifier } as Partial<ChatMessage>);
       expect(fixture.nativeElement.textContent).toContain('秘密の合言葉');
 
-      original.makeAfterWhisper('third', 'サード', 2000);
+      original.makeAfterWhisper(['third'], ['サード'], 2000);
       await settle();
 
       expect(fixture.nativeElement.textContent).not.toContain('秘密の合言葉');

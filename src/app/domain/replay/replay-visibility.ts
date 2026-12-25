@@ -1,5 +1,6 @@
 import { cardFrontShownTo, isFaceDownState } from '@axe/domain/card/card-front';
 import { characterOfHolder, handHolderOf, keeperOfHolderOwnedBy } from '@axe/domain/card/hand-location';
+import { recipientsOf } from '@axe/domain/chat/whisper-recipients';
 import { DisclosureMode } from '@axe/domain/disclosure/disclosure';
 import { type PartyMemberLike, type PartyPlayersLike, readPartyIdentifiers } from '@axe/domain/party/party-membership';
 import { syncValueOf } from '@axe/domain/replay/replay-diff';
@@ -220,10 +221,7 @@ export function visibilityOfChatLine(
   detail: Readonly<Record<string, unknown>>,
   tab: { plCanView: boolean; guestCanView: boolean } | null
 ): ReplayVisibility {
-  const to = String(detail['to'] ?? '')
-    .trim()
-    .split(/\s+/)
-    .filter((userId) => userId.length > 0);
+  const to = recipientsOf(String(detail['to'] ?? ''));
   if (String(detail['tag'] ?? '').includes('secret')) return { kind: 'direct', to: [] };
   if (to.length > 0) return { kind: 'direct', to };
   if (tab && !tab.plCanView) return GM_ONLY_VISIBILITY;

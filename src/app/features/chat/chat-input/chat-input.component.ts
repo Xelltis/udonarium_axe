@@ -28,7 +28,8 @@ import { readableMessageName, readableMessageText } from '@axe/application/chat/
 import { StampPackService } from '@axe/application/chat/stamp-pack.service';
 import { StampRulesService } from '@axe/application/chat/stamp-rules.service';
 import { stampLabel, stampWords } from '@axe/application/chat/stamp-words';
-import { WRITING_NOTICE_SEND, WritingNotice, writingNoticePeerOf } from '@axe/application/chat/writing-notice';
+import { WhisperTargetsService } from '@axe/application/chat/whisper-targets.service';
+import { WRITING_NOTICE_SEND, WritingNotice, writingNoticePeersOf } from '@axe/application/chat/writing-notice';
 import { DiceBotCatalogService } from '@axe/application/dice/dice-bot-catalog.service';
 import { LanguageService } from '@axe/application/i18n/language.service';
 import { TRANSLATE_FN } from '@axe/application/i18n/translate.token';
@@ -61,13 +62,13 @@ import { ChatTab } from '@axe/domain/chat/chat-tab';
 import { inlineStampsAlone, inlineStampToken, isInlineStampId } from '@axe/domain/chat/inline-stamp';
 import { stampOf } from '@axe/domain/chat/stamp-catalog';
 import { holdsTargetNumber, mayPinTargetNumber } from '@axe/domain/chat/target-number';
+import { recipientsOf } from '@axe/domain/chat/whisper-recipients';
 import type { ChatDiagnostic } from '@axe/domain/chat-syntax/chat-lint';
 import { lintFindingText } from '@axe/domain/chat-syntax/chat-lint-message';
 import { DataElement } from '@axe/domain/data/data-element';
 import { DiceBot } from '@axe/domain/dice/dice-bot';
 import { matchesDiceBotSearch } from '@axe/domain/dice/dice-bot-search';
 import { gameTypeRolled } from '@axe/domain/dice/room-game-type';
-import { mayBeChosen } from '@axe/domain/peer/chosen-seat';
 import { Config } from '@axe/domain/peer/config';
 import { PeerCursor } from '@axe/domain/peer/peer-cursor';
 import { PeerRole } from '@axe/domain/peer/peer-role';
@@ -95,6 +96,7 @@ import {
   type ChatSyntaxWriter,
 } from '@axe/features/chat/chat-input/chat-syntax-items';
 import { ChatSyntaxSourceService } from '@axe/features/chat/chat-input/chat-syntax-source.service';
+import { ChatTargetChoices } from '@axe/features/chat/chat-input/chat-target-choices';
 import { type ChatTextField, TextareaChatField } from '@axe/features/chat/chat-input/chat-text-field';
 import { targetNumberBarOf } from '@axe/features/chat/chat-input/target-number-bar';
 import { ChatToolbarComponent } from '@axe/features/chat/chat-toolbar/chat-toolbar.component';
@@ -125,7 +127,7 @@ const POPOVER_WIDTHS: Record<InputPopover, number> = {
   keys: 290,
   speaker: 260,
   staging: 300,
-  target: 220,
+  target: 260,
 };
 
 /**
@@ -188,6 +190,12 @@ export class ChatInputComponent {
   /** The mark on what was found in the line where it stands along the foot of a docked frame, by the send button. */
   protected readonly findingsFootClass =
     'border-ui-border-panel bg-ui-elevated text-ui-muted data-[severity=error]:text-ui-danger data-[severity=warning]:text-ui-warning data-[severity=info]:text-ui-accent m-0 mr-0.5 flex h-5 cursor-pointer items-center gap-0.5 rounded-full border border-solid px-1.5 text-[11px] leading-none font-semibold hover:shadow-none [&_i]:text-[13px]!';
+  /**
+   * The button saying whom the line goes to over a floating input's box, drawn as the selects it stands
+   * between are: as wide as what it says, up to a width that leaves the row to the rest.
+   */
+  protected readonly targetFieldClass =
+    'text-ui-text border-ui-border-panel bg-ui-input aria-expanded:border-ui-accent rounded-ui-sm dense:h-5.5 m-0 box-border flex h-6.5 max-w-48 min-w-14 shrink cursor-pointer items-center gap-1 border border-solid py-0 pr-1.5 pl-2 text-[12px] font-normal hover:shadow-none data-[whisper]:text-ui-accent data-[whisper]:font-semibold';
   /** The chip saying whom a docked input's line goes to, which turns the colour of a whisper while it is one. */
   protected readonly targetChipClass =
     'text-ui-muted hover:bg-ui-hover hover:text-ui-text aria-expanded:bg-ui-hover data-[whisper]:bg-ui-accent-bg data-[whisper]:text-ui-accent rounded-ui-sm m-0 flex h-7 max-w-[55%] min-w-0 shrink cursor-pointer items-center gap-1 border-none bg-transparent pr-0.5 pl-1.5 text-[12.5px] transition-colors hover:shadow-none data-[whisper]:font-bold';
@@ -289,6 +297,7 @@ export class ChatInputComponent {
   private readonly chatMessageService = inject(ChatMessageService);
   private readonly tabletopDisplay = inject(TabletopDisplayService);
   private readonly tabletopService = inject(TabletopService);
+  private readonly whisperTargets = inject(WhisperTargetsService);
 
   /**
    * Whether this seat has a ticker to send a line to.
@@ -737,8 +746,8 @@ export class ChatInputComponent {
   readonly sendToChange = output<string>();
   private readonly _sendTo = linkedSignal(() => this.sendToInput());
   /**
-   * The identifier of the peer cursor being whispered to, or empty for everyone; setting it reports
-   * through `sendToChange`.
+   * The peer cursors being whispered to, as `writeRecipients` writes them, or empty for everyone;
+   * setting it reports through `sendToChange`.
    */
   get sendTo(): string {
     return this._sendTo();
@@ -844,18 +853,15 @@ export class ChatInputComponent {
       if (!this.speakers.maySpeakAs(this.sendFrom)) this.giveWay();
     }, this.destroyRef);
     this.objectChange.peerDisconnect$.subscribe((event) => {
-      const object = this.objectStore.get(this.sendTo);
-      if (object instanceof PeerCursor && object.peerId === event.peerId) {
-        this.sendTo = '';
-      }
+      this.changeSendTo(this.whisperTargets.without(this.sendTo, event.peerId));
     }, this.destroyRef);
     this.objectChange.onObjectChangedForAlias(
       [PeerCursor.aliasName],
-      () => this.followWhisperTarget(),
+      () => this.followWhisperTargets(),
       this.destroyRef
     );
     this.objectChange.objectDeleted$.subscribe((event) => {
-      if (event.identifier === this.sendTo) this.followWhisperTarget();
+      if (recipientsOf(this.sendTo).includes(event.identifier)) this.followWhisperTargets();
     }, this.destroyRef);
     this.destroyRef.onDestroy(() => {
       this.batchService.remove(this);
@@ -865,6 +871,13 @@ export class ChatInputComponent {
       if (this.canSpeak() && this.chatPreferences.richInput()) untracked(() => this.requestEditor());
     });
     effect(() => this.editor.follow());
+    // The list of targets stays open as seats are ticked, and grows or shrinks with what stands under them.
+    effect(() => {
+      this.targets.rows();
+      this.targets.keptFromGameMaster();
+      const open = untracked(() => this.panel());
+      if (open?.which === 'target') afterNextRender(() => open.popover.place(), { injector: this.injector });
+    });
     this.refitAcrossLayouts();
     // Written on the box itself rather than bound, so that letting go of it leaves a height the
     // reader gave the box by its corner as it is: a height on the box other than the one last written
@@ -932,7 +945,11 @@ export class ChatInputComponent {
       untracked(() => {
         const target = this.objectStore.get<ChatMessage>(req.messageIdentifier);
         this.replyTarget.set(target instanceof ChatMessage ? target : null);
-        if (target instanceof ChatMessage) this.focusInput();
+        if (!(target instanceof ChatMessage)) return;
+        // Kept once the answer is sent or dropped: going back to everyone by itself would say aloud
+        // what is written next as the rest of the exchange.
+        this.changeSendTo(this.whisperTargets.answering(target) ?? this.sendTo);
+        this.focusInput();
       });
     });
     effect(() => {
@@ -993,7 +1010,7 @@ export class ChatInputComponent {
    */
   readonly hasPortraitSlider = computed(() => this.portraitChoices().length > 1);
 
-  /** Whether the line is a whisper to one peer rather than a message to everyone. */
+  /** Whether the line is a whisper to the seats chosen rather than a message to everyone. */
   get isDirect(): boolean {
     return this.sendTo != null && this.sendTo.length > 0;
   }
@@ -1149,33 +1166,16 @@ export class ChatInputComponent {
     });
   });
 
-  /** Whom a docked input's line goes to, as its chip says it: everyone, or a whisper to one seat. */
-  protected readonly targetLabel = computed(() => {
-    this.language.currentLang();
-    const to = this._sendTo();
-    if (!to) return this.t('feature.chat.input.toEveryone');
-    this.objectChange.versionOf(to)();
-    const peer = this.objectStore.get(to);
-    return this.t('feature.chat.input.whisperTo', { name: peer instanceof PeerCursor ? peer.name : '' });
+  /** Whom the line goes to, as its button says it and its list offers it. */
+  protected readonly targets = new ChatTargetChoices({
+    chosen: () => this._sendTo(),
+    choose: (chosen) => (this.sendTo = chosen),
   });
 
-  /** The seats a docked input lists to send the line to: everyone first, then each seat to whisper to. */
-  protected readonly targetRows = computed<ChatPickRow[]>(() => {
+  /** What the button that chooses whom the line goes to says: everyone, or a whisper and to whom. */
+  protected readonly targetLabel = computed(() => {
     this.language.currentLang();
-    this.objectChange.collectionOf(PeerCursor.aliasName)();
-    this.objectChange.trackMyCursor();
-    this._sendTo();
-    const peers = this.otherPeers;
-    for (const peer of peers) this.objectChange.versionOf(peer.identifier)();
-    return [
-      { id: '', name: this.t('feature.chat.input.everyone'), icon: 'groups' },
-      ...peers.map((peer) => ({
-        id: peer.identifier,
-        name: peer.name,
-        note: peer === this.myPeer ? this.t('feature.chat.input.you') : undefined,
-        icon: 'lock',
-      })),
-    ];
+    return this.targets.whisperLabel() || this.t(`feature.chat.input.${this.docked() ? 'toEveryone' : 'everyone'}`);
   });
 
   /** Speaks as the one picked from the list, and goes back to the box. */
@@ -1185,10 +1185,10 @@ export class ChatInputComponent {
     this.focusInput();
   }
 
-  /** Sends the line to the one picked from the list, and goes back to the box. */
-  protected pickTarget(identifier: string): void {
+  /** Sends the line to everyone, the one seat or the group picked from the list, and goes back to the box. */
+  protected pickTarget(chosen: string): void {
     this.closePanel();
-    this.sendTo = identifier;
+    this.sendTo = chosen;
     this.focusInput();
   }
 
@@ -1272,38 +1272,30 @@ export class ChatInputComponent {
   get myPeer(): PeerCursor {
     return PeerCursor.myCursor;
   }
-  /**
-   * Every peer cursor in the room offered as whisper targets: this seat's own, the one whispered to
-   * now, so that it can be put back, and every other that may be chosen, which on a room server
-   * leaves out a seat not logged in, as whoever names itself the same would be handed the whisper.
-   */
-  get otherPeers(): PeerCursor[] {
-    return this.objectStore
-      .getObjects(PeerCursor)
-      .filter((peer) => peer === this.myPeer || peer.identifier === this.sendTo || mayBeChosen(peer));
-  }
 
   /**
-   * Moves the whisper onto the cursor its target came back on, as after the target opened the page
+   * Moves the whisper onto the cursors its targets came back on, as after a target opened the page
    * again, so that the choice shows who it still goes to.
    */
-  private followWhisperTarget(): void {
-    if (!this.sendTo) return;
-    const standing = PeerCursor.standingFor(this.sendTo);
-    if (standing && standing.identifier !== this.sendTo) this.sendTo = standing.identifier;
+  private followWhisperTargets(): void {
+    this.changeSendTo(this.whisperTargets.followed(this.sendTo));
+  }
+
+  /** Changes whom the line goes to where that is not whom it goes to already. */
+  private changeSendTo(chosen: string): void {
+    if (chosen !== this.sendTo) this.sendTo = chosen;
   }
 
   /**
    * Tells the other peers this seat is typing, and grows the text area to fit.
    *
    * The notice goes out at most once every 200ms and only while the text is getting longer. A
-   * whisper only notifies the peer being whispered to.
+   * whisper only notifies the peers being whispered to.
    */
   onInput() {
     this.openUp();
     if (!this.writingNotice.resting && this.previousWritingLength <= this.text.length) {
-      const sendTo = this.isDirect ? writingNoticePeerOf(this.sendTo) : undefined;
-      if (sendTo !== null) this.writingNotice.tell(this.chatTabidentifier(), sendTo, this.sendFrom);
+      this.writingNotice.tell(this.chatTabidentifier(), writingNoticePeersOf(this.sendTo), this.sendFrom);
     }
     this.previousWritingLength = this.text.length;
     this.calcFitHeight();
@@ -1403,6 +1395,7 @@ export class ChatInputComponent {
       targetNumber: this.lintSession.targetNumber()?.chosen?.total,
       vnEmote: this.staging.code(),
     };
+    this.whisperTargets.noteWhispered(this.sendTo);
     this.chosenTargetNumber.set('');
     this.staging.reset();
     DiceBot.gameSystemForLineAsync(this.gameType, draft.text)
@@ -1450,6 +1443,7 @@ export class ChatInputComponent {
     const words = stampWords(stampId, this.t, (imageIdentifier) => this.stampPacks.nameOf(imageIdentifier));
     if (words.length < 1) return;
     if (!this.sendFrom.length) this.sendFrom = this.myPeer.identifier;
+    this.whisperTargets.noteWhispered(this.sendTo);
     this.chat.emit(
       composeStampOutgoing(
         {

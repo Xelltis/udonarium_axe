@@ -10,6 +10,7 @@ import {
 import type { ChatMessage } from '@axe/domain/chat/chat-message';
 import { rubyMarkupOfLine } from '@axe/domain/chat/chat-ruby-notation';
 import { withInlineStampsAsWords } from '@axe/domain/chat/inline-stamp';
+import { recipientsOf } from '@axe/domain/chat/whisper-recipients';
 import { vnBodyOf } from '@axe/domain/visual-novel/vn-emote';
 
 export type ChatLogLine = Pick<
@@ -404,10 +405,10 @@ export class ChatLogExporter {
    * reader sent or was sent. Without `userId` the reader is the local user.
    */
   static isVisibleMessage(message: ChatLogLine, userId?: string): boolean {
-    const to = message.to;
-    if (!to) return true;
+    const to = recipientsOf(message.to);
+    if (to.length < 1) return true;
     if (userId != null) {
-      return to === userId || message.from === userId;
+      return to.includes(userId) || message.from === userId;
     }
     return message.isDisplayable;
   }

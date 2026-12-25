@@ -26,6 +26,7 @@ import { saidNameOf } from '@axe/domain/character/hidden-name';
 import { answerColorsOf } from '@axe/domain/chat/chat-color';
 import { ChatMessage, ChatMessageContext, ChatMessageTargetContext } from '@axe/domain/chat/chat-message';
 import { ChatTab } from '@axe/domain/chat/chat-tab';
+import { writeRecipients } from '@axe/domain/chat/whisper-recipients';
 import { hasSecretEditMark, resourceCommandSites } from '@axe/domain/data/resource-command-words';
 import { DiceRollResult, ResourceEditProcessor } from '@axe/domain/data/resource-edit-processor';
 import { diceRollDetailOf, encodeDiceRollDetail } from '@axe/domain/dice/dice-roll-detail';
@@ -79,12 +80,7 @@ function resultMessageContextOf(
     diceImageIdentifier: originalMessage.diceImageIdentifier,
   };
 
-  if (originalMessage.to != null && 0 < originalMessage.to.length) {
-    context.to = originalMessage.to;
-    if (!originalMessage.to.includes(originalMessage.from)) {
-      context.to += ` ${originalMessage.from}`;
-    }
-  }
+  if (originalMessage.isDirect) context.to = writeRecipients([...originalMessage.sendTo, originalMessage.from]);
   if (rolledAt.length > 0) context.rolledAt = rolledAt;
   return context;
 }
