@@ -400,6 +400,7 @@ export const MENU_COMMANDS: readonly MenuCommand[] = [
     audience: 'playing',
   }),
   panel('roomSnapshot', 'history', 'roomSnapshot', 'app.fab.roomSnapshot'),
+  panel('scenarioPack', 'library_add', 'scenarioPack', 'app.fab.scenarioPack', { audience: 'playing' }),
   panel('replay', 'movie_filter', 'replay', 'app.fab.replay'),
   panel('menuEditor', 'tune', 'menuEditor', 'feature.menuEditor.title'),
   panel('panelLayouts', 'view_quilt', 'panelLayouts', 'feature.panelLayout.title', { testId: 'fab-panel-layouts' }),

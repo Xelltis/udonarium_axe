@@ -112,6 +112,12 @@ export interface StampPackDroppedEvent {
   entries: readonly ZipEntry[];
 }
 
+/** A zip with something in it to be picked from and added to the room, parts of a scenario or a whole room. */
+export interface ScenarioPackDroppedEvent {
+  entries: readonly ZipEntry[];
+  fileName: string;
+}
+
 /** A file a load left out for being larger than its kind may be, with the limit it went over. */
 export interface FileTooLarge {
   name: string;
@@ -552,6 +558,7 @@ export const xmlLoaded$ = new EventChannel<XmlLoadedEvent>();
 export const imageDropped$ = new EventChannel<ImageDroppedEvent>();
 export const ccfoliaRoomDropped$ = new EventChannel<CcfoliaRoomDroppedEvent>();
 export const stampPackDropped$ = new EventChannel<StampPackDroppedEvent>();
+export const scenarioPackDropped$ = new EventChannel<ScenarioPackDroppedEvent>();
 export const filesTooLarge$ = new EventChannel<FilesTooLargeEvent>();
 // The configuration load can emit before the app component subscribes, so this channel is
 // sticky: without it the event is missed and the peer id stays unset.
@@ -674,6 +681,10 @@ export function emitCcfoliaRoomDropped(event: CcfoliaRoomDroppedEvent) {
 /** Announces that a zip of a room's stamp set was dropped or loaded, with its entries, for the set to be added. */
 export function emitStampPackDropped(event: StampPackDroppedEvent) {
   stampPackDropped$.emit(event);
+}
+/** Announces that a zip was dropped or loaded whose things are to be picked from and added to the room. */
+export function emitScenarioPackDropped(event: ScenarioPackDroppedEvent) {
+  scenarioPackDropped$.emit(event);
 }
 /** Announces the files a load left out for being too large, once the whole load is done. */
 export function emitFilesTooLarge(event: FilesTooLargeEvent) {

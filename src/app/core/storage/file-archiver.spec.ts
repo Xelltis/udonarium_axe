@@ -5,6 +5,8 @@ import {
   type FilesTooLargeEvent,
   imageDropped$,
   type ImageDroppedEvent,
+  scenarioPackDropped$,
+  type ScenarioPackDroppedEvent,
   stampPackDropped$,
   type StampPackDroppedEvent,
   xmlLoaded$,
@@ -93,6 +95,7 @@ describe('FileArchiver', () => {
       reset: vi.fn(),
       answerWithheldCheck: () => true,
       answerCheck: () => true,
+      wayIn: () => Promise.resolve('replace'),
     } as unknown as ReturnType<typeof ObjectStore.instance.get>);
     Object.defineProperty(Network.instance, 'peerContext', {
       get: () => ({ roomName: '' }),
@@ -119,6 +122,7 @@ describe('FileArchiver', () => {
       reset: vi.fn(),
       answerWithheldCheck: () => true,
       answerCheck: () => true,
+      wayIn: () => Promise.resolve('replace'),
     };
     vi.spyOn(ObjectStore.instance, 'get').mockReturnValue(
       guard as unknown as ReturnType<typeof ObjectStore.instance.get>
@@ -285,6 +289,7 @@ describe('FileArchiver', () => {
         reset: vi.fn(),
         answerWithheldCheck: () => true,
         answerCheck: () => true,
+        wayIn: () => Promise.resolve('replace'),
       };
       vi.spyOn(ObjectStore.instance, 'get').mockReturnValue(
         guard as unknown as ReturnType<typeof ObjectStore.instance.get>
@@ -1372,6 +1377,59 @@ describe('FileArchiver', () => {
       expect(dropped).toHaveLength(1);
       expect(Object.keys(dropped[0].entries).sort()).toEqual(['__data.json', 'aaaa.png']);
       expect(addAsync).not.toHaveBeenCalled();
+    });
+
+    describe('a zip to pick from', () => {
+      async function load(entries: Record<string, Uint8Array>) {
+        const heard: ScenarioPackDroppedEvent[] = [];
+        const read: string[] = [];
+        const offs = [
+          scenarioPackDropped$.subscribe((event) => heard.push(event)),
+          xmlLoaded$.subscribe((event) => read.push(event.xmlElement.tagName)),
+        ];
+        const addAsync = vi
+          .spyOn(ImageStorage.instance, 'addAsync')
+          .mockImplementation(() => Promise.resolve(ImageFile.createEmpty('image')));
+        try {
+          await FileArchiver.instance.load([
+            new File([zipSync(entries).slice()], '第2話.zip', { type: 'application/zip' }),
+          ]);
+        } finally {
+          for (const off of offs) off();
+        }
+        return { heard, read, added: addAsync.mock.calls.length };
+      }
+
+      const PICTURE = { [`${'a'.repeat(64)}.png`]: new Uint8Array([0x89, 0x50, 0x4e, 0x47]) };
+
+      it.each([
+        ['as written', ''],
+        ['packed again inside a folder', '第2話/'],
+      ])('hands parts of a scenario on whole, taking nothing in, %s', async (_name, folder) => {
+        const parts = strToU8('<?xml version="1.0" encoding="UTF-8"?><scenario-pack version="1"></scenario-pack>');
+
+        const { heard, read, added } = await load({ [`${folder}scenario.xml`]: parts, ...PICTURE });
+
+        expect(heard.map(({ fileName, entries }) => [fileName, entries.length])).toEqual([['第2話.zip', 2]]);
+        expect([read, added]).toEqual([[], 0]);
+      });
+
+      it('hands a saved room on where some of it is to be picked, taking nothing in', async () => {
+        vi.spyOn(ObjectStore.instance, 'get').mockReturnValue({
+          reloadCheckStart: vi.fn(),
+          reset: vi.fn(),
+          isLoadOk: () => false,
+          mayTakeRoomOwn: () => false,
+          answerWithheldCheck: () => true,
+          answerCheck: () => false,
+          wayIn: () => Promise.resolve('pick'),
+        } as unknown as ReturnType<typeof ObjectStore.instance.get>);
+
+        const { heard, read, added } = await load({ 'data.xml': strToU8('<room></room>'), ...PICTURE });
+
+        expect(heard).toHaveLength(1);
+        expect([read, added]).toEqual([[], 0]);
+      });
     });
 
     describe('a zip of a room’s stamp set', () => {

@@ -23,6 +23,7 @@ import { ImageStorage } from '@axe/core/storage/image-storage';
 import * as MimeType from '@axe/core/storage/mime-type';
 import { isModelMotion, MODEL_TYPE, type ModelFile, modelNameOf } from '@axe/core/storage/model-file';
 import { ModelStorage } from '@axe/core/storage/model-storage';
+import { SCENARIO_PACK_ENTRY } from '@axe/core/storage/scenario-pack-archive';
 import { createZipBlob, ZipCodeUnavailableError } from '@axe/core/storage/zip-archive';
 import { GameObject } from '@axe/core/sync/game-object';
 import { ObjectStore } from '@axe/core/sync/object-store';
@@ -347,6 +348,53 @@ export class SaveDataService {
     this.carryModels(this.searchModelFiles(xml + partsXml), files, true, { adding: true });
 
     return this.saveAsync(files, this.appendTimestamp(fileName), updateCallback);
+  }
+
+  /**
+   * The pictures and 3D models some written data names, held here, with those the things in it have drawn
+   * on them: what a save of that data carries.
+   */
+  assetsNamedIn(
+    xml: string,
+    carriers: readonly unknown[]
+  ): { readonly images: readonly ImageFile[]; readonly models: readonly ModelFile[] } {
+    const wrapped = /^\s*<\?xml/.test(xml) ? xml : `<parts>${xml}</parts>`;
+    return {
+      images: this.withCarried(this.searchImageFiles(wrapped), carriers),
+      models: this.searchModelFiles(xml).filter((model) => !isBundledModel(model.identifier)),
+    };
+  }
+
+  /**
+   * Saves parts of a scenario, as `writeScenarioPack` wrote them, as a zip download with the pictures and
+   * the 3D models they name and the sounds given. Nothing of the room's own goes with them, its settings or
+   * who added what, as they are added to a room that has its own. Queued with the other saves.
+   */
+  saveScenarioPackAsync(
+    xml: string,
+    carriers: readonly unknown[],
+    audios: readonly AudioFile[],
+    fileName: string,
+    updateCallback?: UpdateCallback
+  ): Promise<void> {
+    return this.queue.add(() => {
+      const files: File[] = [new File([xml], SCENARIO_PACK_ENTRY, { type: 'text/plain' })];
+      const images = this.withCarried(this.searchImageFiles(xml), carriers);
+      for (const image of images) {
+        const file = this.createImageArchiveFile(image);
+        if (file) files.push(file);
+      }
+      files.push(new File([this.convertToXml(ImageTagList.create(images))], 'imagetag.xml', { type: 'text/plain' }));
+      files.push(new File([this.convertToXml(ImageLinkList.create(images))], 'imagelink.xml', { type: 'text/plain' }));
+      this.carryModels(this.searchModelFiles(xml), files, true, { adding: true });
+      if (audios.length > 0) {
+        files.push(...audioArchiveFiles([...audios], files));
+        files.push(
+          new File([this.convertToXml(AudioTagList.create([...audios]))], 'audiotag.xml', { type: 'text/plain' })
+        );
+      }
+      return this.saveAsync(files, this.appendTimestamp(fileName), updateCallback);
+    });
   }
 
   /**

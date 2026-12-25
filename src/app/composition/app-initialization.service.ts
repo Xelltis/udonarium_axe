@@ -1,4 +1,4 @@
-import { DestroyRef, inject, Injectable } from '@angular/core';
+import { DestroyRef, inject, Injectable, Injector } from '@angular/core';
 import { TRANSLATE_FN } from '@axe/application/i18n/translate.token';
 import { PointerDeviceService } from '@axe/application/input/pointer-device.service';
 import { JukeboxEngineService } from '@axe/application/media/jukebox-engine.service';
@@ -50,12 +50,14 @@ import { TableSelecter } from '@axe/domain/tabletop/table-selecter';
 import { TurnState } from '@axe/domain/tabletop/turn-state';
 import { VN_STAGE_IDENTIFIER, VnStage } from '@axe/domain/visual-novel/vn-stage';
 import { Vote } from '@axe/domain/vote/vote';
+import { RoomWayInService } from '@axe/features/scenario-pack/room-way-in.service';
 
 const PREFETCH_IDLE_TIMEOUT_MS = 5000;
 const PREFETCH_FALLBACK_DELAY_MS = 1500;
 
 @Injectable({ providedIn: 'root' })
 export class AppInitializationService {
+  private readonly injector = inject(Injector);
   private readonly fileArchiver = inject(FileArchiver);
   private readonly rolePermission = inject(RolePermissionService);
   private readonly snackbar = inject(SnackbarService);
@@ -204,6 +206,7 @@ export class AppInitializationService {
       mayBringIn: () => this.rolePermission.canBringInRoom(),
       tellRefused: () => this.snackbar.show(this.t('feature.roomSettings.roomKeptFromPlayers')),
     };
+    reloadCheck.askWayIn = () => this.injector.get(RoomWayInService).ask();
 
     const soundEffect = new SoundEffect('SoundEffect');
     soundEffect.initialize();

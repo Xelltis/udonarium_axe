@@ -81,6 +81,7 @@ const FAB: MenuLayout = {
       'startRoomKeep',
       'startRoomForget',
       'roomSnapshot',
+      'scenarioPack',
       'replay',
     ]),
     group('widgets', 'widgets', 'app.fab.widgets', [

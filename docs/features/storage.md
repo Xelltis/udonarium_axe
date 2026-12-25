@@ -3,6 +3,11 @@
 ## 画像 / ストレージ
 
 - **ルームの自動保存** — テーブル変更の20秒デバウンス（最長3分）で手動保存と同じzipをIndexedDBへ保存。編集権限を持つピアのみが保存し、直近5世代 / 合計256MBを上限に古い世代を自動削除。未接続起動時の復元バナーと世代一覧パネルから復元できる（`core/storage/room-snapshot-store`、`application/file/room-snapshot.service`、`features/room-archive`）
+- **シナリオの部品** — テーブル・シーン・キャラクターなどを選んで1つのzipにし、ほかの部屋に足す（`features/scenario-pack`・`application/scenario-pack`・`domain/scenario-pack`）。zipの`scenario.xml`は根が`scenario-pack`で、子はふつうの保存と同じ要素。知らない根は前の版が読み飛ばすので、部屋は消えない
+  - つながり。ふつうの保存は識別子をほとんど書かないので、`writeCarrying`（`core/sync/carried-identifiers`）の間だけ、入れ子の物まで全部に`carried-id`を書く。足す前に`giveFreshIdentifiers`が部品の中のUUIDを全部新しくし、属性と文の中の同じUUIDも書き換え、`sceneKey`とシーンの`castMembers`も新しくする。`readCarrying`の間に読んだ物は、その識別子を名乗る。同じzipを何度足しても、前に足した物とぶつからない。利用者・画像・部品に入れなかった物のIDは変えない
+  - 一緒に入る物。`ScenarioPackSource.usedIn`が、書いたXMLに出てくる識別子から部屋の物をたどる（地形やスイッチは、それが載っているテーブルまで）。シーンの登場キャラは`sceneKey`、スイッチのカットインとエフェクトの合図は名前で探す。立っている場所（`location.*`）は使っている物に数えない。選び方は`domain/scenario-pack/pack-selection`の純関数
+  - 置き場所。コマは`common`へ、GMだけの控えごと入ったコマはそのまま、カードとメモは伏せて入れる。見ている印の付いたテーブルは、印を外してから読む（全員の卓が切り替わらないように）。シーンとテキストの`order`は最後尾に続ける。足した分は1回で取り消せる（`TableHistoryService.recordApart`）
+  - 部屋のzip。参加中に落とすと`ReloadCheck.askWayIn`が「入れ替える・選んで足す・やめる」を聞く。選んで足すときは`carryRoomIdentifiers`が識別子のない物に付け、シーンのテーブルは同じzipの中の同じ名前の物につなぐ
 - **画像ドロップからのコマ生成** — テーブル上に落とした画像をキャラクターコマ化。ファイル名を名前に、複数枚はずらして配置し、生成位置はテーブル範囲にクランプ（`features/tabletop/image-drop`）
 - アップロード / 読み込み画像の**WebP変換**
 - canvasベースの画像ダウンスケーラ（`downscaleImageBlob`）

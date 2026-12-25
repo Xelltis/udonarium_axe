@@ -873,6 +873,14 @@ export class RoomPanelService {
             ),
           option: { width: 460, height: 460 },
         };
+      case 'scenarioPack':
+        return {
+          load: () =>
+            import('@axe/features/scenario-pack/scenario-pack-panel/scenario-pack-panel.component').then(
+              (m) => m.ScenarioPackPanelComponent
+            ),
+          option: { width: 480, height: 640, minWidth: 320, minHeight: 360, single: 'scenario-pack' },
+        };
       case 'replay':
         return {
           load: () =>

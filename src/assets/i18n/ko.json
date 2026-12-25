@@ -78,6 +78,7 @@
       "characterRoster": "테이블 위의 캐릭터",
       "handOverview": "모두의 패",
       "roomSnapshot": "자동 저장",
+      "scenarioPack": "시나리오 부품",
       "replay": "리플레이",
       "popOut": "별도 창으로 열기",
       "joinWindow": "열려 있는 다른 창에 탭으로 넣기",
@@ -8810,6 +8811,52 @@
         "body": "시간이 되었습니다"
       }
     },
+    "scenarioPack": {
+      "tabExport": "내보내기",
+      "tabAdd": "추가",
+      "exportHint": "고른 것만 하나의 zip으로 만듭니다. 씬을 고르면 사용하는 테이블·등장 캐릭터·컷인도 들어갑니다.",
+      "addHint": "내보낸 zip이나 방의 zip에서 고른 것을 이 방에 추가합니다. 지금 있는 것은 사라지지 않습니다.",
+      "kind": {
+        "scene": "씬",
+        "table": "테이블",
+        "character": "캐릭터",
+        "card": "카드",
+        "note": "메모",
+        "scenarioText": "시나리오 텍스트",
+        "cutIn": "컷인",
+        "effect": "이펙트",
+        "diceTable": "다이스 표"
+      },
+      "unnamed": "(이름 없음)",
+      "usedBy": "「{{name}}」에서 사용",
+      "leftOut": "「{{name}}」에서 사용하고 있습니다",
+      "sameName": "같은 이름이 있습니다",
+      "sounds": "곡 파일도 넣기",
+      "soundsHint": "배포해도 되는지 확인하세요 ({{count}}곡)",
+      "fileName": "파일 이름",
+      "fileDefault": "시나리오",
+      "total": "{{count}}개, 약 {{size}}",
+      "save": "zip으로 내보내기",
+      "saving": "내보내는 중… {{percent}}%",
+      "nothingToExport": "내보낼 것이 아직 없습니다",
+      "choose": "zip 고르기",
+      "contents": "「{{name}}」의 내용",
+      "keeps": "지금 있는 것은 사라지지 않습니다",
+      "cancel": "취소",
+      "add": "이 방에 추가",
+      "adding": "추가하는 중…",
+      "added": "{{count}}개를 추가했습니다. 말은 공유 인벤토리에, 카드와 메모는 숨긴 것에 들어 있습니다",
+      "unreadable": "「{{name}}」에는 추가할 수 있는 것이 없습니다",
+      "notAllowed": "이 방에서는 GM만 데이터를 가져올 수 있습니다",
+      "all": "모두",
+      "way": {
+        "title": "방 데이터 불러오기",
+        "ask": "방을 바꾸면 지금 방의 것이 모두 사라지고 불러온 방이 됩니다.",
+        "replace": "방 바꾸기",
+        "pick": "골라서 추가",
+        "leave": "취소"
+      }
+    },
     "soundSettings": {
       "noticeHeading": "다른 화면을 볼 때의 알림",
       "notice": {
@@ -10019,6 +10066,11 @@
           "name": "시작 방",
           "summary": "지금의 방을 이 브라우저에서 Axe를 열었을 때 처음 나오는 방으로 삼습니다.",
           "keywords": "시작 초기 기본 템플릿 샘플"
+        },
+        "scenarioPack": {
+          "name": "시나리오 부품",
+          "summary": "테이블·씬·캐릭터 등을 골라 하나의 zip으로 내보내고 다른 방에 추가합니다. 지금 있는 것은 사라지지 않습니다.",
+          "keywords": "내보내기 가져오기 추가 배포 팩"
         },
         "roomSnapshot": {
           "name": "자동 저장과 복원",
@@ -16447,6 +16499,7 @@
       "startRoomKeep": "이 방을 시작 방으로 하기",
       "startRoomForget": "시작 방을 원래대로 되돌리기",
       "roomSnapshot": "자동 저장 / 복원",
+      "scenarioPack": "시나리오 부품 (내보내기·추가)",
       "createObject": "말 만들기",
       "replay": "리플레이",
       "recording": "녹화",

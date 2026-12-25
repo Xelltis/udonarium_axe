@@ -399,6 +399,11 @@ export const FEATURE_CATALOG: readonly FeatureEntry[] = [
     manual: 'save-load#start-room',
   }),
   entry('records', 'roomSnapshot', 'history', { commands: ['roomSnapshot'], manual: 'save-load#自動保存' }),
+  entry('records', 'scenarioPack', 'library_add', {
+    commands: ['scenarioPack'],
+    manual: 'save-load#シナリオの部品',
+    audience: 'playing',
+  }),
   entry('records', 'replay', 'movie_filter', { commands: ['replay', 'widgetRecording'], manual: 'replay' }),
   entry('records', 'roomImport', 'move_to_inbox', { audience: 'playing', manual: 'room-import', way: true }),
 

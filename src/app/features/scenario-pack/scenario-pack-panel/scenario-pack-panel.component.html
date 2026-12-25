@@ -1,0 +1,130 @@
+<div data-panel-ground class="text-ui-text bg-ui-elevated flex h-full min-h-0 flex-col text-[13px]">
+  <div class="border-ui-border-panel flex shrink-0 border-b border-solid px-3" role="tablist">
+    @if (mayExport) {
+      <button
+        type="button"
+        role="tab"
+        data-testid="scenario-pack-tab-export"
+        class="text-ui-muted hover:text-ui-text aria-selected:border-b-ui-accent aria-selected:text-ui-text m-0 cursor-pointer border-0 border-b-2 border-solid border-b-transparent bg-transparent px-3 py-2 text-[13px] hover:shadow-none aria-selected:font-semibold"
+        [attr.aria-selected]="view() === 'export'"
+        (click)="show('export')"
+      >
+        {{ 'feature.scenarioPack.tabExport' | transloco }}
+      </button>
+    }
+    <button
+      type="button"
+      role="tab"
+      data-testid="scenario-pack-tab-add"
+      class="text-ui-muted hover:text-ui-text aria-selected:border-b-ui-accent aria-selected:text-ui-text m-0 cursor-pointer border-0 border-b-2 border-solid border-b-transparent bg-transparent px-3 py-2 text-[13px] hover:shadow-none aria-selected:font-semibold"
+      [attr.aria-selected]="view() === 'add'"
+      (click)="show('add')"
+    >
+      {{ 'feature.scenarioPack.tabAdd' | transloco }}
+    </button>
+  </div>
+
+  @if (view() === 'export') {
+    <div class="flex min-h-0 flex-1 flex-col gap-2 overflow-y-auto p-3" data-testid="scenario-pack-export">
+      <p class="text-ui-dim m-0 text-[12px]">{{ 'feature.scenarioPack.exportHint' | transloco }}</p>
+      @if (exportRows().length > 0) {
+        <pack-list [rows]="exportRows()" (tick)="tickExport($event)" />
+      } @else {
+        <p class="text-ui-dim m-0 text-[12px]">{{ 'feature.scenarioPack.nothingToExport' | transloco }}</p>
+      }
+    </div>
+    <div class="border-ui-border-panel flex shrink-0 flex-col gap-2 border-t border-solid p-3">
+      @if (sounds().length > 0) {
+        <label class="flex cursor-pointer flex-wrap items-center gap-x-2 text-[12px]">
+          <input
+            type="checkbox"
+            name="scenario-pack-sounds"
+            class="m-0 size-3.5 cursor-pointer [accent-color:var(--ui-accent)]"
+            [checked]="withSounds()"
+            (change)="withSounds.set($any($event.target).checked)"
+          />
+          {{ 'feature.scenarioPack.sounds' | transloco }}
+          <span class="text-ui-dim text-[11px]">{{
+            'feature.scenarioPack.soundsHint' | transloco: { count: sounds().length }
+          }}</span>
+        </label>
+      }
+      <div class="flex flex-wrap items-center gap-2">
+        <input
+          type="text"
+          name="scenario-pack-file"
+          class="border-ui-border-input bg-ui-input text-ui-text rounded-ui-sm min-w-0 flex-[1_1_9rem] border border-solid px-2 py-1.25 text-[13px]"
+          [attr.aria-label]="'feature.scenarioPack.fileName' | transloco"
+          [ngModel]="fileName()"
+          (ngModelChange)="fileName.set($event)"
+        />
+        <span class="text-ui-dim text-[12px] tabular-nums" data-testid="scenario-pack-total">{{
+          'feature.scenarioPack.total' | transloco: total()
+        }}</span>
+        <button
+          type="button"
+          data-testid="scenario-pack-save"
+          class="rounded-ui-sm bg-ui-accent-solid m-0 inline-flex cursor-pointer items-center gap-1 border border-solid border-transparent px-3 py-1.25 text-[13px] font-semibold text-white transition-opacity hover:opacity-85 hover:shadow-none disabled:cursor-not-allowed disabled:opacity-40"
+          [disabled]="total().count < 1 || saving() !== null"
+          (click)="save()"
+        >
+          <i class="material-icons text-[16px]!" aria-hidden="true">file_download</i>
+          @if (saving(); as percent) {
+            {{ 'feature.scenarioPack.saving' | transloco: { percent } }}
+          } @else {
+            {{ 'feature.scenarioPack.save' | transloco }}
+          }
+        </button>
+      </div>
+    </div>
+  } @else {
+    <div class="flex min-h-0 flex-1 flex-col gap-2 overflow-y-auto p-3" data-testid="scenario-pack-add-view">
+      @if (contents(); as held) {
+        <p class="m-0 text-[13px] font-semibold break-all">
+          {{ 'feature.scenarioPack.contents' | transloco: { name: held.fileName } }}
+        </p>
+        <pack-list [rows]="addRows()" (tick)="tickAdd($event)" />
+      } @else {
+        <p class="text-ui-dim m-0 text-[12px]">
+          {{ (mayAdd ? 'feature.scenarioPack.addHint' : 'feature.scenarioPack.notAllowed') | transloco }}
+        </p>
+        @if (mayAdd) {
+          <label
+            class="rounded-ui-sm bg-ui-accent-solid inline-flex cursor-pointer items-center gap-1 self-start px-3 py-1.5 text-[13px] font-semibold text-white transition-opacity hover:opacity-85"
+          >
+            <i class="material-icons text-[16px]!" aria-hidden="true">folder_open</i>
+            {{ 'feature.scenarioPack.choose' | transloco }}
+            <input
+              type="file"
+              accept=".zip,application/zip"
+              class="sr-only"
+              data-testid="scenario-pack-file-input"
+              (change)="choose($event)"
+            />
+          </label>
+        }
+      }
+    </div>
+    @if (contents()) {
+      <div class="border-ui-border-panel flex shrink-0 flex-wrap items-center gap-2 border-t border-solid p-3">
+        <span class="text-ui-dim min-w-0 flex-1 text-[12px]">{{ 'feature.scenarioPack.keeps' | transloco }}</span>
+        <button
+          type="button"
+          class="border-ui-border-input bg-ui-input text-ui-text hover:bg-ui-hover rounded-ui-sm m-0 cursor-pointer border border-solid px-3 py-1.25 text-[13px] hover:shadow-none"
+          (click)="leave()"
+        >
+          {{ 'feature.scenarioPack.cancel' | transloco }}
+        </button>
+        <button
+          type="button"
+          data-testid="scenario-pack-add"
+          class="rounded-ui-sm bg-ui-accent-solid m-0 cursor-pointer border border-solid border-transparent px-3 py-1.25 text-[13px] font-semibold text-white transition-opacity hover:opacity-85 hover:shadow-none disabled:cursor-not-allowed disabled:opacity-40"
+          [disabled]="pickedCount() < 1 || adding()"
+          (click)="add()"
+        >
+          {{ (adding() ? 'feature.scenarioPack.adding' : 'feature.scenarioPack.add') | transloco }}
+        </button>
+      </div>
+    }
+  }
+</div>

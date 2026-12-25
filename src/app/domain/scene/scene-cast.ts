@@ -126,7 +126,8 @@ export function piecesOfScene(
 
 const KEY_LENGTH = 8;
 
-function freshKey(taken: ReadonlySet<string>): string {
+/** A mark for a piece to go by in scenes that none of those taken is. */
+export function freshKey(taken: ReadonlySet<string>): string {
   for (;;) {
     const key = generateUuid().replaceAll('-', '').slice(0, KEY_LENGTH);
     if (!taken.has(key)) return key;

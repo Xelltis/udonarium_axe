@@ -10,6 +10,12 @@ export interface RoomDataSeat {
   tellRefused(): void;
 }
 
+/**
+ * What becomes of a saved room brought into one in play: it takes the room's place, some of it is picked
+ * to be added to the room as it stands, or it is left alone.
+ */
+export type RoomWayIn = 'replace' | 'pick' | 'leave';
+
 /** A seat let bring in any room data, as one is until the app says what the room lets it do. */
 const ANY_SEAT: RoomDataSeat = { mayBringIn: () => true, tellRefused: () => undefined };
 
@@ -26,6 +32,12 @@ export class ReloadCheck extends TabletopObject {
    * on declining, however the load came, agreed in advance included. The seat is told so once a load.
    */
   seat: RoomDataSeat = ANY_SEAT;
+
+  /**
+   * Asks the person which way a saved room brought into one in play is to go, set where the app is put
+   * together; without it they are asked only whether it may take the room's place.
+   */
+  askWayIn: (() => Promise<RoomWayIn>) | null = null;
 
   /**
    * Gets ready for a file about to be loaded.
@@ -71,6 +83,20 @@ export class ReloadCheck extends TabletopObject {
       this.isAnswer = true;
     }
     return this.reloadOK;
+  }
+
+  /**
+   * Which way the saved room of the current load goes: in the room's place without a word where that is
+   * agreed already, as outside a room, and else as the person says. Once some of it is to be picked, or it
+   * is left alone, the load goes no further.
+   */
+  async wayIn(): Promise<RoomWayIn> {
+    if (!this.seatMayBringIn()) return 'leave';
+    if (this.isAnswer || !this.askWayIn) return this.answerCheck() ? 'replace' : 'leave';
+    const way = await this.askWayIn();
+    this.isAnswer = true;
+    this.reloadOK = way === 'replace';
+    return way;
   }
 
   /**

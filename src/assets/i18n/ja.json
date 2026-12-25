@@ -78,6 +78,7 @@
       "characterRoster": "卓上のキャラクター",
       "handOverview": "全員の手札",
       "roomSnapshot": "自動保存",
+      "scenarioPack": "シナリオの部品",
       "replay": "リプレイ",
       "popOut": "別のウィンドウで開く",
       "joinWindow": "開いている別のウィンドウにタブで入れる",
@@ -8385,6 +8386,52 @@
         "body": "時間になりました"
       }
     },
+    "scenarioPack": {
+      "tabExport": "書き出す",
+      "tabAdd": "足す",
+      "exportHint": "選んだ物だけを1つのzipにします。シーンを選ぶと、使うテーブル・登場キャラ・カットインも入ります。",
+      "addHint": "書き出したzipか部屋のzipから、選んだ物をこの部屋に足します。今ある物は消えません。",
+      "kind": {
+        "scene": "シーン",
+        "table": "テーブル",
+        "character": "キャラクター",
+        "card": "カード",
+        "note": "メモ",
+        "scenarioText": "シナリオテキスト",
+        "cutIn": "カットイン",
+        "effect": "エフェクト",
+        "diceTable": "ダイス表"
+      },
+      "unnamed": "（名前なし）",
+      "usedBy": "「{{name}}」で使用",
+      "leftOut": "「{{name}}」で使っています",
+      "sameName": "同じ名前があります",
+      "sounds": "曲のファイルも入れる",
+      "soundsHint": "配布の許可があるか確かめてください（{{count}}曲）",
+      "fileName": "ファイル名",
+      "fileDefault": "シナリオ",
+      "total": "{{count}}点・およそ{{size}}",
+      "save": "zipに書き出す",
+      "saving": "書き出しています… {{percent}}%",
+      "nothingToExport": "書き出せる物がまだありません",
+      "choose": "zipを選ぶ",
+      "contents": "「{{name}}」の中身",
+      "keeps": "今ある物は消えません",
+      "cancel": "やめる",
+      "add": "この部屋に足す",
+      "adding": "足しています…",
+      "added": "{{count}}点を足しました。コマは共有インベントリに、カードとメモは伏せた物に入っています",
+      "unreadable": "「{{name}}」には、足せる物がありません",
+      "notAllowed": "この部屋では、データの持ち込みはGMだけができます",
+      "all": "すべて",
+      "way": {
+        "title": "部屋のデータの読み込み",
+        "ask": "「部屋を入れ替える」と、今の部屋の物はすべて消えて、読み込んだ部屋になります。",
+        "replace": "部屋を入れ替える",
+        "pick": "選んで足す",
+        "leave": "やめる"
+      }
+    },
     "soundSettings": {
       "noticeHeading": "ほかの画面を見ているときの通知",
       "notice": {
@@ -9594,6 +9641,11 @@
           "name": "開始時の部屋",
           "summary": "今の部屋を、このブラウザでAxeを開いたときに最初に出る部屋にします。",
           "keywords": "かいしじ 初期 しょき 既定 きてい テンプレート ひな形 サンプル"
+        },
+        "scenarioPack": {
+          "name": "シナリオの部品",
+          "summary": "テーブル・シーン・キャラクターなどを選んで1つのzipに書き出し、ほかの部屋に足します。今ある物は消えません。",
+          "keywords": "しなりお ぶひん 書き出し かきだし 配布 はいふ 追加 ついか 足す たす 取り込み エクスポート インポート パック"
         },
         "roomSnapshot": {
           "name": "自動保存と復元",
@@ -16022,6 +16074,7 @@
       "startRoomKeep": "この部屋を開始時の部屋にする",
       "startRoomForget": "開始時の部屋を元に戻す",
       "roomSnapshot": "自動保存 / 復元",
+      "scenarioPack": "シナリオの部品（書き出す・足す）",
       "createObject": "コマを作る",
       "replay": "リプレイ",
       "recording": "録画",

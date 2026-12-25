@@ -78,6 +78,7 @@
       "characterRoster": "Characters on the table",
       "handOverview": "Everyone's hands",
       "roomSnapshot": "Auto Save",
+      "scenarioPack": "Scenario parts",
       "replay": "Replay",
       "popOut": "Open in its own window",
       "joinWindow": "Add to a window already open, as a tab",
@@ -8385,6 +8386,52 @@
         "body": "Time is up"
       }
     },
+    "scenarioPack": {
+      "tabExport": "Write out",
+      "tabAdd": "Add",
+      "exportHint": "Puts only what you pick into one zip. Picking a scene brings the table, the cast and the cut-ins it uses.",
+      "addHint": "Adds what you pick from such a zip, or from a saved room, to this room. Nothing here is taken away.",
+      "kind": {
+        "scene": "Scenes",
+        "table": "Tables",
+        "character": "Characters",
+        "card": "Cards",
+        "note": "Notes",
+        "scenarioText": "Scenario texts",
+        "cutIn": "Cut-ins",
+        "effect": "Effects",
+        "diceTable": "Dice tables"
+      },
+      "unnamed": "(no name)",
+      "usedBy": "Used in “{{name}}”",
+      "leftOut": "“{{name}}” uses this",
+      "sameName": "One of this name is here",
+      "sounds": "Include the music files",
+      "soundsHint": "Make sure you may hand them out ({{count}})",
+      "fileName": "File name",
+      "fileDefault": "scenario",
+      "total": "{{count}} items, about {{size}}",
+      "save": "Write the zip",
+      "saving": "Writing… {{percent}}%",
+      "nothingToExport": "Nothing to write out yet",
+      "choose": "Choose a zip",
+      "contents": "What is in “{{name}}”",
+      "keeps": "Nothing here is taken away",
+      "cancel": "Cancel",
+      "add": "Add to this room",
+      "adding": "Adding…",
+      "added": "Added {{count}} items. Characters are in the shared inventory, cards and notes out of sight",
+      "unreadable": "There is nothing to add in “{{name}}”",
+      "notAllowed": "Only the GM may bring data into this room",
+      "all": "All",
+      "way": {
+        "title": "Loading a room",
+        "ask": "Replacing the room takes away everything here and puts the loaded room in its place.",
+        "replace": "Replace the room",
+        "pick": "Pick what to add",
+        "leave": "Cancel"
+      }
+    },
     "soundSettings": {
       "noticeHeading": "Notices while you look elsewhere",
       "notice": {
@@ -9594,6 +9641,11 @@
           "name": "The room to start on",
           "summary": "Makes the room as it stands the one this browser opens Axe on.",
           "keywords": "start room default template initial sample"
+        },
+        "scenarioPack": {
+          "name": "Scenario parts",
+          "summary": "Writes the tables, scenes, characters and more you pick into one zip, and adds them to another room without taking anything away.",
+          "keywords": "export import pack add distribute parts episode"
         },
         "roomSnapshot": {
           "name": "Auto-save and restore",
@@ -16022,6 +16074,7 @@
       "startRoomKeep": "Start on this room",
       "startRoomForget": "Start on the sample room again",
       "roomSnapshot": "Auto save / restore",
+      "scenarioPack": "Scenario parts (write out / add)",
       "createObject": "Create a piece",
       "replay": "Replay",
       "recording": "Recording",

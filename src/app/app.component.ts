@@ -136,6 +136,7 @@ import { ReplayStagingBannerComponent } from '@axe/features/replay/replay-stagin
 import { RoomArchiveEventHandlerService } from '@axe/features/room-archive/room-archive-event-handler.service';
 import { RoomRestoreBannerComponent } from '@axe/features/room-archive/room-restore-banner/room-restore-banner.component';
 import { RoomRestoreOfferService } from '@axe/features/room-archive/room-restore-banner/room-restore-offer.service';
+import { ScenarioPackEventHandlerService } from '@axe/features/scenario-pack/scenario-pack-event-handler.service';
 import { SceneAskEventHandlerService } from '@axe/features/scene/scene-ask-event-handler.service';
 import { SicboEventHandlerService } from '@axe/features/sicbo/sicbo-event-handler.service';
 import { SicboTableShowComponent } from '@axe/features/sicbo/sicbo-table-show/sicbo-table-show.component';
@@ -422,6 +423,7 @@ export class AppComponent {
     inject(MovePlanEventHandlerService);
     inject(CcfoliaRoomImportEventHandlerService);
     inject(StampPackDropEventHandlerService);
+    inject(ScenarioPackEventHandlerService);
     inject(FogMemoryEventHandlerService);
     inject(SceneAskEventHandlerService);
     inject(CutInService);

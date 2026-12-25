@@ -3,6 +3,7 @@ import {
   emitFileLoaded,
   emitFilesTooLarge,
   emitImageDropped,
+  emitScenarioPackDropped,
   emitStampPackDropped,
   emitXmlLoaded,
   type FileTooLarge,
@@ -20,6 +21,7 @@ import * as MimeType from '@axe/core/storage/mime-type';
 import { MODEL_TYPE } from '@axe/core/storage/model-file';
 import { ModelStorage } from '@axe/core/storage/model-storage';
 import { ccfoliaRoomFolderOf } from '@axe/core/storage/room-archive';
+import { scenarioPackFolderOf } from '@axe/core/storage/scenario-pack-archive';
 import { stampPackFolderOf } from '@axe/core/storage/stamp-pack-archive';
 import { createZipBlob, readZipEntries, ZipCodeUnavailableError } from '@axe/core/storage/zip-archive';
 import type { ZipEntry } from '@axe/core/storage/zip-archive-message';
@@ -42,6 +44,7 @@ interface LoadGuard extends GameObject {
   mayTakeRoomOwn(): boolean;
   answerWithheldCheck(): boolean;
   answerCheck(): boolean;
+  wayIn(): Promise<'replace' | 'pick' | 'leave'>;
 }
 
 const MEGA_BYTE = 1024 * 1024;
@@ -581,7 +584,12 @@ export class FileArchiver {
       return;
     }
 
-    if (!(await this.roomLoadAgreed(entries))) return;
+    if ((await scenarioPackFolderOf(entries)) !== null) {
+      emitScenarioPackDropped({ entries, fileName: file.name });
+      return;
+    }
+
+    if (!(await this.roomLoadAgreed(entries, file.name))) return;
     const isolated = isNetworkIsolated();
 
     // Pictures first, so the room data beside them can be read under the ids they were stored as.
@@ -644,13 +652,15 @@ export class FileArchiver {
    * first about a save withheld in part, then about overwriting the room in play; the answers hold
    * for the rest of the load.
    */
-  private async roomLoadAgreed(entries: ZipEntry[]): Promise<boolean> {
+  private async roomLoadAgreed(entries: ZipEntry[], fileName: string): Promise<boolean> {
     const guard = this.reloadCheck;
     if (!guard) return true;
     const root = await this.roomRootOf(entries);
     if (root === null) return true;
     if (/\swithheld="true"/.test(root) && !guard.answerWithheldCheck()) return false;
-    return guard.answerCheck();
+    const way = await guard.wayIn();
+    if (way === 'pick') emitScenarioPackDropped({ entries, fileName });
+    return way === 'replace';
   }
 
   /** The opening tag of the room an archive's `data.xml` holds, or null where it holds none. */
