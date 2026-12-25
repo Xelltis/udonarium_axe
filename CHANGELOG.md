@@ -1,3 +1,76 @@
+## [1.94.0](https://github.com/Xelltis/udonarium_axe/compare/v1.93.0...v1.94.0) (2026-12-25)
+
+### ✨ Features
+
+* **battlefield:** lay battlefields in five lands, thirty boards in all ([4918ec3](https://github.com/Xelltis/udonarium_axe/commit/4918ec3d03ea765924cbae46dff82c2d63e73aa3))
+* **battlefield:** raise ranges of snow-capped mountains on the peaks ([ff4ad5c](https://github.com/Xelltis/udonarium_axe/commit/ff4ad5cac88c61aa4bb7f41c3769187dfae1764a))
+* **character:** make the parts of a piece from one line in a panel of their own ([ee73f20](https://github.com/Xelltis/udonarium_axe/commit/ee73f20d9f378e21b4a7dddd24d5bc7e78a7a8f1))
+* **chat:** give the writing in a bubble a colour with the bubble's ([fa6a744](https://github.com/Xelltis/udonarium_axe/commit/fa6a74481190a7f382de723b3ea6bf6216599431))
+* **dungeon-run:** show the weapon, the flask or the net that was thrown ([8feace1](https://github.com/Xelltis/udonarium_axe/commit/8feace1c996857ba246a475b2538dcfcba11c266))
+* **dungeon:** fill the wizard's tower with rooms from wall to wall ([8db352c](https://github.com/Xelltis/udonarium_axe/commit/8db352cd56cbd207fc16280ffe3ef9161445c467))
+* **dungeon:** stand every dungeon in walls of its own, furnished and dressed ([360c0ea](https://github.com/Xelltis/udonarium_axe/commit/360c0eae2b90b2f78afb8c904e7a8edb31155f5b))
+* **effect:** draw the breaths, the bolts, the fires and the states again ([40a66ee](https://github.com/Xelltis/udonarium_axe/commit/40a66ee4acdfa4378c585f403cd0d93192999173))
+* **effect:** make the great sword of a cleave a slab of raw iron ([bd41cbe](https://github.com/Xelltis/udonarium_axe/commit/bd41cbe44de1c1a934aab11a241f9f45b93d372f))
+* **effect:** show a cut by the way the blade went, not by the blade ([5b09d5a](https://github.com/Xelltis/udonarium_axe/commit/5b09d5a9759a160c654823e607c0da04fa80ecea))
+* **effect:** swing solid blades and leave the air they swept torn behind them ([e3fe492](https://github.com/Xelltis/udonarium_axe/commit/e3fe49223b1478021c94b1cff2ca6159276e844c))
+* **effect:** throw weapons by hand, each seen as the solid thing it is ([13a5052](https://github.com/Xelltis/udonarium_axe/commit/13a5052a49cac559beec342754a089512377f2ac))
+* **field:** build towns that are no rows of boxes ([478fd1a](https://github.com/Xelltis/udonarium_axe/commit/478fd1a43f01fb90f18158cc5f4e928e506f6993))
+* **field:** paint open country over its height, with trails, growth and seasons ([390719d](https://github.com/Xelltis/udonarium_axe/commit/390719d5ec6bf5542a00bff0a21e1aaf15628e73))
+* **field:** paint the ground of villages, forts, towns and city streets ([bf0c4f3](https://github.com/Xelltis/udonarium_axe/commit/bf0c4f35b0a6ebac0e97e73d9a2ff44cfc44988d))
+* **file:** tick all, none or a run of the pictures, sounds and models listed ([9fa6217](https://github.com/Xelltis/udonarium_axe/commit/9fa6217da2e51fd01fa0b4257876104a19353f88))
+* **map-editor:** paint fire, webs, spikes and a live floor as dangerous ground ([7e80e00](https://github.com/Xelltis/udonarium_axe/commit/7e80e0026fbd5ae740ba0884843c7a18b1535060))
+* **scene:** let scenes and the AI set the ground and the wind of the weather ([d187085](https://github.com/Xelltis/udonarium_axe/commit/d187085f716192cc3593945a7e47c883fdbcb018))
+* **tabletop:** offer thirty kinds of area, each drawn in the scene of the table ([3a07f74](https://github.com/Xelltis/udonarium_axe/commit/3a07f74b12acb363025ba63633d8d7831147c83d))
+* **tabletop:** offer thirty kinds of weather, each drawn in the scene of the table ([0882d19](https://github.com/Xelltis/udonarium_axe/commit/0882d196ecd18cea2ec5a46cc48d9e972938adf5))
+
+### 🐛 Bug Fixes
+
+* **chat:** lay a line on the bubble it asked for in a saved log as well ([1a50cc3](https://github.com/Xelltis/udonarium_axe/commit/1a50cc33026035dcdd1b3756c1658a34b92fa169))
+* **chat:** read a line in the reader's own language wherever it is shown ([ab1c2a1](https://github.com/Xelltis/udonarium_axe/commit/ab1c2a1e7ed47a10944aea6e662e90c5bca2aeec))
+* **effect:** bring a cleave down with a great sword again ([ee55a45](https://github.com/Xelltis/udonarium_axe/commit/ee55a45d2298f2f4029baccc9050e0f44b5de092))
+* **file:** ask the room server to take many files out a lot at a time ([40786a2](https://github.com/Xelltis/udonarium_axe/commit/40786a20d95914d3431fec1a96d4b89c55be650c))
+* **room:** keep the parts of a piece its parts when the room is opened again ([f432a71](https://github.com/Xelltis/udonarium_axe/commit/f432a71792e1ae5bb1331e8a475d4db94f48bc54))
+* **tabletop:** stand what weather shows in the sky past the board's far edge ([c46eae1](https://github.com/Xelltis/udonarium_axe/commit/c46eae1c3006f8029a8956f26ae1e9702511dece))
+* **water:** end the foam of a shore where the ground comes up ([4b5c4ad](https://github.com/Xelltis/udonarium_axe/commit/4b5c4ad9751adc019fa813dc8de3831c95edcf05))
+
+### ⚡ Performance
+
+* **character:** fetch what writes the parts of a piece as it is wanted ([d518014](https://github.com/Xelltis/udonarium_axe/commit/d518014acd2c062ae360bc45ff0211e605649c1f))
+* **effect:** tell the bundled effects in rows ([840aff9](https://github.com/Xelltis/udonarium_axe/commit/840aff9cf0c1f1385e32d2a36b28ec70e280715d))
+* **i18n:** read the words of a language with the page's own fetch ([1b16a70](https://github.com/Xelltis/udonarium_axe/commit/1b16a70d2e8d60becd39f27fac2da3dc197597ad))
+* **media:** work the addresses of the bundled pictures out from their names ([0434a59](https://github.com/Xelltis/udonarium_axe/commit/0434a599c2b4a1daa80f30d6430d6dbc48a522a9))
+* **styles:** take out what no page wears ([5d8fc46](https://github.com/Xelltis/udonarium_axe/commit/5d8fc46d3a256c7402754c3d0e819bada22e6c30))
+* **table:** send the buffers of effects only as they are written ([4a3875d](https://github.com/Xelltis/udonarium_axe/commit/4a3875d16b52b98c5380e41956bd50da273ea21b))
+* **table:** send the hooks of the end-to-end suite only to a browser it drives ([63e032e](https://github.com/Xelltis/udonarium_axe/commit/63e032e1f6d13901e1ecf277b82a158d46a6b99c))
+* **table:** wait for a graphics card that has fallen behind ([6c69814](https://github.com/Xelltis/udonarium_axe/commit/6c698148d4d3e3a2fa5ecd85a16e09ad7c6934f1))
+
+### 📝 Documentation
+
+* describe the effects drawn again and the bubbles of a saved log ([b3794a2](https://github.com/Xelltis/udonarium_axe/commit/b3794a24d42e714ed83ad578c9d0566b67233ff7))
+* describe the thirty kinds of area and how the scene draws them ([a3ee835](https://github.com/Xelltis/udonarium_axe/commit/a3ee835d7d991f2531aec55db6c3edb7e385c123))
+* describe the thirty kinds of weather and how the scene draws them ([f222874](https://github.com/Xelltis/udonarium_axe/commit/f222874e9be1c092287910847a867cca2c21d3de))
+* describe the weapons thrown, and tell of them in the notes of v1.94.0 ([bcfdcce](https://github.com/Xelltis/udonarium_axe/commit/bcfdcce3a3d8560f06fe93ee1e4056c31eafbfb7))
+* describe ticking several files at once, and tell of it in the notes of v1.94.0 ([418d8a1](https://github.com/Xelltis/udonarium_axe/commit/418d8a16fb1d245e53c75a02e23560e360a5c0ce))
+* **release-notes:** date the notes of v1.94.0 ([fa2dcbd](https://github.com/Xelltis/udonarium_axe/commit/fa2dcbdbaa14a33554c372a224bb9e44e8723bdb))
+* **release-notes:** tell of the notices read in words over a docked chat ([d80c7ce](https://github.com/Xelltis/udonarium_axe/commit/d80c7ceefdc88f08a00844a047f638bac08ab5d9))
+* **release-notes:** write the notes of v1.94.0 ([ea3c549](https://github.com/Xelltis/udonarium_axe/commit/ea3c5493f6ff34e87b0239d0b1dacba087c6d615))
+* **website:** show the generated maps as they are made now ([903c2b9](https://github.com/Xelltis/udonarium_axe/commit/903c2b9e4bb02d28bd1d7517a9a761f2049d64fd))
+
+### ✅ Tests
+
+* **adventure:** keep a rider up as well as its mount until their turns come round ([716188a](https://github.com/Xelltis/udonarium_axe/commit/716188a9600e8a68d4f15f328910db7fb566e8b3))
+* **e2e:** take the pointer off the table before a piece is photographed ([854f324](https://github.com/Xelltis/udonarium_axe/commit/854f324316df0a9c2a860b42f4b016bca646229e))
+* **server:** deal the deck out once the game master's page knows of the player ([807c318](https://github.com/Xelltis/udonarium_axe/commit/807c3185be1565f25164fa2f4532497254df4156))
+* **visual:** hold the areas laid over the ground to pictures ([882d7b8](https://github.com/Xelltis/udonarium_axe/commit/882d7b8ff0527175a48fd2d90c1aa67b49c2edd1))
+* **visual:** hold the wake of a blade and the strands of a wind to pictures ([aa4a478](https://github.com/Xelltis/udonarium_axe/commit/aa4a47889588f2125cd211fa028c2ac6eee3173d))
+* **visual:** hold the weather's parts to pictures, the sky among them ([ff6e2ff](https://github.com/Xelltis/udonarium_axe/commit/ff6e2ff777c237a993edcfae120bd318bd19eab4))
+* **visual:** hold two weapons thrown to pictures ([b53d97b](https://github.com/Xelltis/udonarium_axe/commit/b53d97b2898c24bddc1fddf7a81343f34075016d))
+* **visual:** retake the generated maps, their growth and flames held still ([3dadca0](https://github.com/Xelltis/udonarium_axe/commit/3dadca0d3483af3ac8b333d2623f84db19ec44f5))
+
+### 💄 Style
+
+* **ui:** write the size and the leading of the count of ticks as one class ([910d592](https://github.com/Xelltis/udonarium_axe/commit/910d592007996068843889517599920eeb13354e))
+
 ## [1.93.0](https://github.com/Xelltis/udonarium_axe/compare/v1.92.0...v1.93.0) (2026-12-24)
 
 ### ✨ Features
