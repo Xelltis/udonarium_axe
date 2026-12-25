@@ -231,10 +231,16 @@ body {
   color-scheme: dark light;
 }
 
+/* How many times as large as they are written the words of the screen are drawn: scripts/postcss-word-size.cjs
+   multiplies every size of letters by it, and WordSizeService writes over it what the reader chose. */
+:root {
+  --axe-words: 1;
+}
+
 /* Draws the words in a box, and in everything in it, at the sizes they are written with, whatever size the
    reader chose for the words of the screen: for what is a picture of the game, as the names over the pieces. */
 @utility own-word-size {
-  --axe-word-size: 1;
+  --axe-words: 1;
 
   font-size: 16px;
 }

@@ -1,19 +1,14 @@
 import * as FileReaderUtil from '@axe/core/storage/file-reader-util';
+import { SHELF_LIST_ENTRY, SHELF_MARKER, shelfListOf } from '@axe/core/storage/shelf-list-file';
 import { SHELF_KINDS, type ShelfEntry, type ShelfItem, type ShelfKind } from '@axe/core/storage/shelf-store';
 import { storedBytesOf } from '@axe/core/storage/stored-bytes';
 import type { ZipEntry } from '@axe/core/storage/zip-archive-message';
-
-/** The entry a zip of a whole shelf lists what it holds in. */
-export const SHELF_LIST_ENTRY = 'shelf.json';
 
 /**
  * What the name of a thing's data ends in. A version that knows nothing of shelves takes every `.xml` in a zip
  * for something to make in its room, and would have a room kept here take the place of the one it is in.
  */
 const DATA_SUFFIX = '.shelf';
-
-/** What the list says it is, so that a zip of something else is never read as a shelf. */
-const SHELF_MARKER = 'udonarium-axe-shelf';
 
 /** A file of a thing as the list names it: what it is called there, and the entry of the zip that holds it. */
 interface ListedFile {
@@ -70,7 +65,7 @@ export async function readShelf(entries: readonly ZipEntry[]): Promise<ShelfItem
     )
   );
   const items: ShelfItem[] = [];
-  for (const thing of listed.things) {
+  for (const thing of listed.things.filter(isListedThing)) {
     const { id, kind, name, folder, tag, savedAt, picture, files: named } = thing;
     const files = named.flatMap((file) => {
       const blob = held.get(file.entry);
@@ -86,32 +81,8 @@ export async function readShelf(entries: readonly ZipEntry[]): Promise<ShelfItem
   return items;
 }
 
-/** Whether a zip is one of a whole shelf. */
-export async function isShelfArchive(entries: readonly ZipEntry[]): Promise<boolean> {
-  return (await shelfListOf(entries)) !== null;
-}
-
 async function thumbnailOf(blob: Blob): Promise<ShelfEntry['thumbnail']> {
   return { type: 'image/webp', bytes: (await storedBytesOf(blob)).bytes };
-}
-
-async function shelfListOf(
-  entries: readonly ZipEntry[]
-): Promise<{ readonly folder: string; readonly things: readonly ListedThing[] } | null> {
-  for (const { name, blob } of entries) {
-    if (name !== SHELF_LIST_ENTRY && !name.endsWith(`/${SHELF_LIST_ENTRY}`)) continue;
-    try {
-      const list = JSON.parse(await blob.text()) as { kind?: unknown; things?: unknown } | null;
-      if (list?.kind !== SHELF_MARKER || !Array.isArray(list.things)) continue;
-      return {
-        folder: name.slice(0, name.length - SHELF_LIST_ENTRY.length),
-        things: list.things.filter(isListedThing),
-      };
-    } catch {
-      continue;
-    }
-  }
-  return null;
 }
 
 function isListedThing(value: unknown): value is ListedThing {

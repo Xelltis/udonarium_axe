@@ -8,7 +8,7 @@
 
 /* An icon keeps the size it is written with as the words of the screen grow, so that it stays in its button. */
 .material-icons {
-  --axe-word-size: 1;
+  --axe-words: 1;
   font-family: 'Material Icons';
   font-weight: normal;
   font-style: normal;

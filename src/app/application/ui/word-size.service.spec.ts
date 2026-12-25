@@ -3,11 +3,11 @@ import { WORD_SCALES, WordSizeService } from '@axe/application/ui/word-size.serv
 import { AttachedDocuments } from '@axe/domain/ui/attached-documents';
 
 describe('WordSizeService', () => {
-  const written = (page: Document = document) => page.documentElement.style.getPropertyValue('--axe-word-size');
+  const written = (page: Document = document) => page.documentElement.style.getPropertyValue('--axe-words');
 
   beforeEach(() => localStorage.clear());
 
-  afterEach(() => document.documentElement.style.removeProperty('--axe-word-size'));
+  afterEach(() => document.documentElement.style.removeProperty('--axe-words'));
 
   it('goes through the sizes round again, writing each on the page and keeping it for the browser', () => {
     const words = TestBed.inject(WordSizeService);

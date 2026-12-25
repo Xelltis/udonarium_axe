@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, signal, viewChild } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { TRANSLATE_FN } from '@axe/application/i18n/translate.token';
 import { ProgressClockService } from '@axe/application/progress-clock/progress-clock.service';
@@ -11,6 +11,7 @@ import {
   type ProgressClock,
   USUAL_CLOCK_SEGMENTS,
 } from '@axe/domain/progress-clock/progress-clock';
+import { progressClockLookOf } from '@axe/features/widgets/progress-clock/progress-clock-look';
 import { DraggableDirective } from '@axe/ui/directives/draggable.directive';
 import { TableToolDirective } from '@axe/ui/directives/table-tool.directive';
 import { TextTooltipDirective } from '@axe/ui/directives/text-tooltip.directive';
@@ -68,6 +69,8 @@ export class ProgressClockWidgetComponent {
     label: 'app.fab.progressClocks',
     hide: () => this.close(),
   };
+  private readonly toolDock = viewChild(ToolDockDirective);
+  protected readonly look = computed(() => progressClockLookOf(this.toolDock()?.markedSide() ?? null));
   protected readonly face = FACE;
   protected readonly usualSegments = USUAL_CLOCK_SEGMENTS;
   protected readonly minSegments = MIN_CLOCK_SEGMENTS;

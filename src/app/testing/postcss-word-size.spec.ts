@@ -24,9 +24,9 @@ function drawn(value: string): string {
 
 describe('postcss-word-size', () => {
   it('multiplies a size written as a length, or as one of the named sizes, by that of the words of the screen', () => {
-    expect(drawn('12px')).toBe('calc(12px * var(--axe-word-size, 1))');
-    expect(drawn('0.72rem')).toBe('calc(0.72rem * var(--axe-word-size, 1))');
-    expect(drawn('var(--text-xs)')).toBe('calc(var(--text-xs) * var(--axe-word-size, 1))');
+    expect(drawn('12px')).toBe('calc(12px * var(--axe-words))');
+    expect(drawn('0.72rem')).toBe('calc(0.72rem * var(--axe-words))');
+    expect(drawn('var(--text-xs)')).toBe('calc(var(--text-xs) * var(--axe-words))');
   });
 
   it('leaves a size told by what surrounds it, one of a setting of its own, and one already worked out', () => {

@@ -38,7 +38,7 @@ type NewEntry = ShelfItem['entry'];
  */
 @Injectable({ providedIn: 'root' })
 export class ShelfService {
-  private readonly store = inject(ShelfStore);
+  private readonly store = ShelfStore.instance;
   private readonly saveData = inject(SaveDataService);
   private readonly pictures = inject(ShelfPictureService);
   private readonly archiver = inject(FileArchiver);

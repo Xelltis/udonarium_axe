@@ -637,6 +637,7 @@ export class GameTableComponent {
           import('@axe/features/character/game-data-element-buff/game-data-element-buff.component')
         ).catch(() => undefined);
         void trackLazyLoad(import('@axe/application/tabletop/piece-arrange.service')).catch(() => undefined);
+        void trackLazyLoad(import('@axe/application/tabletop/piece-key-walk.service')).catch(() => undefined);
         void trackLazyLoad(this.contextMenus.fetchPlainMenuAhead());
         void this.tableHistory.start();
         void trackLazyLoad(this.switchPresses.fetchRunAhead());

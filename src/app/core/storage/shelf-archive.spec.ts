@@ -1,6 +1,7 @@
 import { isXmlCandidateFile } from '@axe/core/storage/file-archiver';
 import * as MimeType from '@axe/core/storage/mime-type';
-import { isShelfArchive, packShelf, readShelf } from '@axe/core/storage/shelf-archive';
+import { packShelf, readShelf } from '@axe/core/storage/shelf-archive';
+import { isShelfArchive } from '@axe/core/storage/shelf-list-file';
 import type { ShelfEntry } from '@axe/core/storage/shelf-store';
 import type { ZipEntry } from '@axe/core/storage/zip-archive-message';
 

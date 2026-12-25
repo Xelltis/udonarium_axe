@@ -18,7 +18,7 @@ export const WORD_SCALES: Readonly<Record<WordSize, number>> = {
 };
 
 /** The property of the page the styles multiply every size of letters by (`scripts/postcss-word-size.cjs`). */
-const WORD_SIZE_PROPERTY = '--axe-word-size';
+const WORD_SIZE_PROPERTY = '--axe-words';
 
 /**
  * How large the words of the panels, the menus and the widgets are drawn on this screen, chosen by the reader

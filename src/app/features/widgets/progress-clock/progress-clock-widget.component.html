@@ -17,8 +17,9 @@
   </button>
 } @else {
   <div
-    class="group rounded-ui-lg text-ui-text border-ui-border-panel bg-ui-panel/80 shadow-ui-sm docked-band:w-auto docked-band:max-w-[min(48rem,var(--axe-table-width))] docked-band:flex-row-reverse docked-band:items-center fixed top-0 left-0 box-border flex w-60 cursor-grab flex-col overflow-hidden border border-solid [backdrop-filter:blur(20px)_saturate(1.4)] select-none [-webkit-backdrop-filter:blur(20px)_saturate(1.4)] active:cursor-grabbing"
+    class="group rounded-ui-lg text-ui-text border-ui-border-panel bg-ui-panel/80 shadow-ui-sm fixed top-0 left-0 box-border flex cursor-grab overflow-hidden border border-solid [backdrop-filter:blur(20px)_saturate(1.4)] select-none [-webkit-backdrop-filter:blur(20px)_saturate(1.4)] active:cursor-grabbing"
     [class.z-170]="isSmall()"
+    [class]="look().box"
     data-testid="progress-clocks"
     role="group"
     [attr.aria-label]="'feature.progressClock.title' | transloco"
@@ -32,7 +33,7 @@
     [draggable.unhandle]="'button, input, select, label'"
   >
     <div class="flex items-center gap-1 px-2 pt-1.5 text-[12px]">
-      <span class="text-ui-muted docked-column:invisible docked-band:hidden min-w-0 flex-1 truncate font-semibold">{{
+      <span class="text-ui-muted min-w-0 flex-1 truncate font-semibold" [class]="look().title">{{
         'feature.progressClock.title' | transloco
       }}</span>
       @if (clocks.canEdit()) {
@@ -50,7 +51,8 @@
       }
       <button
         type="button"
-        class="text-ui-muted hover:bg-ui-hover hover:text-ui-text rounded-ui-sm docked-column:hidden docked-band:hidden m-0 inline-flex size-7 cursor-pointer items-center justify-center border-0 bg-transparent p-0 hover:shadow-none"
+        class="text-ui-muted hover:bg-ui-hover hover:text-ui-text rounded-ui-sm m-0 size-7 cursor-pointer items-center justify-center border-0 bg-transparent p-0 hover:shadow-none"
+        [class]="look().close"
         data-testid="progress-clocks-close"
         [attr.aria-label]="'common.button.close' | transloco"
         (click)="close()"
@@ -59,12 +61,13 @@
       </button>
     </div>
 
-    <div
-      class="docked-column:max-h-none docked-column:pt-0 docked-band:min-w-0 docked-band:flex-1 docked-band:flex-row docked-band:overflow-x-auto flex max-h-[50vh] flex-col gap-2 overflow-y-auto p-2"
-    >
+    <div class="flex gap-2 px-2 pb-2" [class]="look().body">
       @if (!isSetting()) {
         <div
-          class="docked-column:grid-cols-[repeat(auto-fill,minmax(4.25rem,1fr))] docked-band:grid-flow-col docked-band:grid-cols-none docked-band:auto-cols-19 grid grid-cols-3 gap-x-1 gap-y-2"
+          class="grid gap-x-1 gap-y-2"
+          [class]="look().faces"
+          [style.grid-template-columns]="look().columns"
+          [style.grid-auto-columns]="look().columns === 'none' ? '4.75rem' : null"
         >
           @for (one of faces(); track one.clock.identifier) {
             <button
@@ -108,10 +111,7 @@
           }
         </div>
       } @else {
-        <div
-          class="docked-band:w-52 docked-band:shrink-0 flex flex-col gap-1.5 text-[11px]"
-          data-testid="progress-clock-new"
-        >
+        <div class="flex flex-col gap-1.5 text-[11px]" [class]="look().card" data-testid="progress-clock-new">
           <input
             type="text"
             name="progress-clock-name"
@@ -145,7 +145,8 @@
         </div>
         @for (one of faces(); track one.clock.identifier) {
           <div
-            class="border-ui-border-panel rounded-ui-sm docked-band:w-52 docked-band:shrink-0 flex flex-col gap-1 border border-solid p-1.5 text-[11px]"
+            class="border-ui-border-panel rounded-ui-sm flex flex-col gap-1 border border-solid p-1.5 text-[11px]"
+            [class]="look().card"
             data-testid="progress-clock-setting"
           >
             <div class="flex items-center gap-1">

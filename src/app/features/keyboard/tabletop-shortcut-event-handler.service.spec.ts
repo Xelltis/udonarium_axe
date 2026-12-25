@@ -100,7 +100,21 @@ describe('TabletopShortcutEventHandlerService', () => {
   });
 
   describe('walking the pieces', () => {
-    it('asks for the pieces picked to be walked, the one clicked last first, by how far the table is turned', () => {
+    const fetched = () => TestBed.inject(TabletopShortcutEventHandlerService).fetchWalkAhead();
+
+    it('takes the first key though what walks the pieces has yet to be fetched, but none held or for no piece', async () => {
+      const pressed = vi.spyOn(TestBed.inject(PieceKeyWalkService), 'press').mockReturnValue(true);
+      expect(press('w', { code: 'KeyW' }).defaultPrevented).toBe(false);
+
+      pick(GameCharacter.create('一', 1, ''));
+      expect(press('w', { code: 'KeyW' }).defaultPrevented).toBe(true);
+      press('w', { code: 'KeyW', repeat: true });
+
+      await vi.waitFor(() => expect(pressed).toHaveBeenCalledTimes(1));
+    });
+
+    it('asks for the pieces picked to be walked, the one clicked last first, by how far the table is turned', async () => {
+      await fetched();
       const pressed = vi.spyOn(TestBed.inject(PieceKeyWalkService), 'press').mockReturnValue(true);
       const one = GameCharacter.create('一', 1, '');
       const last = GameCharacter.create('二', 1, '');
@@ -119,7 +133,8 @@ describe('TabletopShortcutEventHandlerService', () => {
       expect(pressed.mock.calls[0][1].bearing).toBe(90);
     });
 
-    it('leaves the keys to the piece followed from behind, but while a move is being worked out', () => {
+    it('leaves the keys to the piece followed from behind, but while a move is being worked out', async () => {
+      await fetched();
       const pressed = vi.spyOn(TestBed.inject(PieceKeyWalkService), 'press').mockReturnValue(true);
       vi.spyOn(TestBed.inject(ThirdPersonService), 'following').mockReturnValue(true);
       const planning = vi.spyOn(TestBed.inject(MovePlannerService), 'isPlanning').mockReturnValue(false);
@@ -131,7 +146,8 @@ describe('TabletopShortcutEventHandlerService', () => {
       expect(pressed).toHaveBeenCalledTimes(1);
     });
 
-    it('leaves a key that walks nothing to the page', () => {
+    it('leaves a key that walks nothing to the page', async () => {
+      await fetched();
       expect(press('w', { code: 'KeyW' }).defaultPrevented).toBe(false);
     });
   });

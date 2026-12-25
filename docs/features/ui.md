@@ -123,8 +123,8 @@
 
 ## 画面の文字の大きさ
 
-- **切り替え** — FABの「表示」の「文字の大きさ」（メニュー命令`wordSize`）。標準・大（1.15倍）・特大（1.3倍）・小（0.9倍）を順に送る。この端末だけの設定で、localStorageの`ui-word-size`に残す。`WordSizeService`（`application/ui/word-size.service`）が、倍率をページと別ウィンドウの`--axe-word-size`に書く
-- **倍率を掛ける所** — ビルドのPostCSS（`scripts/postcss-word-size.cjs`）が、px・rem・Tailwindの名前（`text-xs`など）で書いた`font-size`を`calc(… * var(--axe-word-size, 1))`に書き換える。テンプレートは今までどおり`text-[12px]`と書けばよく、倍率を気にしない。`em`と`%`は周りの大きさに従うので触らない。`clamp()`のような計算と、`--chat-font-size`のような別の設定の値も触らない。`zoom`を使わないのは、ドラッグや描画の座標がずれるため
+- **切り替え** — FABの「表示」の「文字の大きさ」（メニュー命令`wordSize`）。標準・大（1.15倍）・特大（1.3倍）・小（0.9倍）を順に送る。この端末だけの設定で、localStorageの`ui-word-size`に残す。`WordSizeService`（`application/ui/word-size.service`）が、倍率をページと別ウィンドウの`--axe-words`に書く
+- **倍率を掛ける所** — ビルドのPostCSS（`scripts/postcss-word-size.cjs`）が、px・rem・Tailwindの名前（`text-xs`など）で書いた`font-size`を`calc(… * var(--axe-words))`に書き換える。テンプレートは今までどおり`text-[12px]`と書けばよく、倍率を気にしない。`em`と`%`は周りの大きさに従うので触らない。`clamp()`のような計算と、`--chat-font-size`のような別の設定の値も触らない。`zoom`を使わないのは、ドラッグや描画の座標がずれるため
 - **枠は大きくしない** — 広がるのは文字だけで、高さや幅のpxはそのまま。文字を入れる枠の高さは固定せず、`min-h-*`と余白で決める
 - **倍率を外す所** — ゲームの絵として描く文字は`own-word-size`（`styles/base.css`の`@utility`）を付けた要素の中に置く。卓の層・一人称・立ち絵の舞台・カットイン・ノベルモード・配信オーバーレイ・ティッカーに付けてある。アイコンは`.material-icons`自身が倍率を1に戻す
 - **右クリックのメニュー** — 円形のメニューは文字の倍率から枠の幅と高さを計算するので、CSSではなく`fontScale()`に倍率を掛ける（多方向表示のメニューの文字の倍率との積）

@@ -1,4 +1,4 @@
-import { DestroyRef, inject, Injectable } from '@angular/core';
+import { DestroyRef, inject, Injectable, Injector } from '@angular/core';
 import { ActiveCharacterService } from '@axe/application/character/active-character.service';
 import { PieceNameService } from '@axe/application/character/piece-name.service';
 import { EffectTargetingService } from '@axe/application/effect/effect-targeting.service';
@@ -10,7 +10,7 @@ import { SHELF_HANDS } from '@axe/application/shelf/shelf-hands';
 import { goesOnShelf } from '@axe/application/shelf/shelf-menu.service';
 import { FirstPersonService } from '@axe/application/tabletop/first-person.service';
 import { MovePlannerService } from '@axe/application/tabletop/move-planner.service';
-import { PieceKeyWalkService } from '@axe/application/tabletop/piece-key-walk.service';
+import type { PieceKeyWalkService } from '@axe/application/tabletop/piece-key-walk.service';
 import { PieceTargetService } from '@axe/application/tabletop/piece-target.service';
 import { RulerService } from '@axe/application/tabletop/ruler.service';
 import { TargetSetsService } from '@axe/application/tabletop/target-sets.service';
@@ -27,6 +27,7 @@ import { isTypingTarget } from '@axe/core/input/typing-target';
 import { GameObject } from '@axe/core/sync/game-object';
 import { ObjectStore } from '@axe/core/sync/object-store';
 import { isElementNode } from '@axe/core/util/dom-node';
+import { trackLazyLoad } from '@axe/core/util/lazy-loads';
 import { Card } from '@axe/domain/card/card';
 import { GameCharacter } from '@axe/domain/character/game-character';
 import { DiceSymbol } from '@axe/domain/dice/dice-symbol';
@@ -91,11 +92,13 @@ export class TabletopShortcutEventHandlerService {
   private readonly names = inject(PieceNameService);
   private readonly modal = inject(ModalService);
   private readonly shelfHands = inject(SHELF_HANDS);
-  private readonly keyWalk = inject(PieceKeyWalkService);
+  private readonly injector = inject(Injector);
   private readonly thirdPerson = inject(ThirdPersonService);
   private readonly movePlanner = inject(MovePlannerService);
   private readonly uiSignal = inject(UiSignalService);
 
+  /** What walks the pieces by keys, once it has been fetched (`fetchWalkAhead`). */
+  private keyWalk: PieceKeyWalkService | null = null;
   /** Whether the keyboard has moved the focus since the pointer last pressed anything. */
   private keyboardMoved = false;
   /** Whether what the pointer last pressed was the table. */
@@ -151,7 +154,7 @@ export class TabletopShortcutEventHandlerService {
 
   /** Does what a command asks of the picked pieces, telling the user how many it touched. */
   run(command: TabletopShortcutCommand): void {
-    this.keyWalk.settle();
+    this.keyWalk?.settle();
     if (command === 'target') this.aimAtPicked();
     else if (command === 'clearTargets') this.takeAimsAway();
     else if (command === 'targetAll') this.targetSets.aimAtAll();
@@ -215,7 +218,21 @@ export class TabletopShortcutEventHandlerService {
     const last = this.selection.selectedObject()?.identifier;
     const pieces = this.pickedPieces().filter((piece) => piece instanceof GameCharacter);
     pieces.sort((a, b) => Number(b.identifier === last) - Number(a.identifier === last));
-    return this.keyWalk.press(pieces, { bearing: screenBearingOf(this.uiSignal.tableViewRotationZ()), move, held });
+    const step = { bearing: screenBearingOf(this.uiSignal.tableViewRotationZ()), move, held };
+    if (this.keyWalk) return this.keyWalk.press(pieces, step);
+    if (pieces.length < 1 && !this.movePlanner.isPlanning()) return false;
+    if (!held) void this.fetchWalkAhead().then(() => this.keyWalk?.press(pieces, step));
+    return true;
+  }
+
+  /** Fetches what walks the pieces by keys ahead of the first key pressed for it, as the table does once it stands. */
+  fetchWalkAhead(): Promise<void> {
+    return trackLazyLoad(import('@axe/application/tabletop/piece-key-walk.service')).then(
+      ({ PieceKeyWalkService }) => {
+        this.keyWalk ??= this.injector.get(PieceKeyWalkService);
+      },
+      () => undefined
+    );
   }
 
   /** Copies the things picked, to be pasted in this room or another. */
