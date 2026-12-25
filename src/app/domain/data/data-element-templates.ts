@@ -117,6 +117,34 @@ export function appendElementTemplateToSheet(detail: DataElement, template: Data
 }
 
 /**
+ * Adds to the end of a sheet's detail element what was written out of another sheet: the whole of one, as
+ * its detail element is written, but for the sections named to be left out, or one section or group of it.
+ * Each part is named so it does not clash with what the sheet has, with its role settled. Answers what was
+ * added; what cannot be read is passed over.
+ */
+export function appendWrittenSheet(
+  detail: DataElement,
+  written: Element,
+  isWhole: boolean,
+  leavingOut: ReadonlySet<string> = new Set()
+): DataElement[] {
+  const added: DataElement[] = [];
+  const sections = Array.from(written.children).filter((one) => !leavingOut.has(one.getAttribute('name') ?? ''));
+  for (const one of isWhole ? sections : [written]) {
+    const element = ObjectSerializer.instance.parseXml(one);
+    if (!(element instanceof DataElement)) {
+      element?.destroy();
+      continue;
+    }
+    element.name = DataElement.createUniqueSiblingName(detail, element.name);
+    detail.appendChild(element);
+    settleElementRole(element);
+    added.push(element);
+  }
+  return added;
+}
+
+/**
  * A copy of an element and everything under it, named so it does not clash with the parent's children.
  *
  * The copy is not added anywhere; the caller places it. Returns null when the element could not be copied.

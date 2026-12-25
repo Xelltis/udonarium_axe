@@ -26,6 +26,7 @@ function hands() {
   return {
     openCharacterGenerator: vi.fn<() => void>(),
     openTableSetting: vi.fn<() => void>(),
+    openShelf: vi.fn<() => void>(),
     openSwitchFlags: vi.fn<() => void>(),
     setViewLocked: vi.fn<(locked: boolean) => void>(),
     snapToRealSize: vi.fn<() => void>(),
@@ -41,7 +42,14 @@ describe('the table’s right-click menu', () => {
   it('offers making things there, in the two halves it is handed, and the table’s settings, set apart', () => {
     const menu = buildGameTableContextMenu(state(), hands(), t);
 
-    expect(names(menu.actions)).toEqual(['make A', '---', 'make B', '---', 'feature.tabletop.tableSetting.title']);
+    expect(names(menu.actions)).toEqual([
+      'make A',
+      '---',
+      'make B',
+      '---',
+      'feature.tabletop.tableSetting.title',
+      'feature.shelf.open',
+    ]);
   });
 
   it('opens what each entry is for', () => {
@@ -49,8 +57,10 @@ describe('the table’s right-click menu', () => {
     const menu = buildGameTableContextMenu(state(), doing, t);
 
     named(menu.actions, 'feature.tabletop.tableSetting.title').action!();
+    named(menu.actions, 'feature.shelf.open').action!();
 
     expect(doing.openTableSetting).toHaveBeenCalledOnce();
+    expect(doing.openShelf).toHaveBeenCalledOnce();
   });
 
   it('offers making a piece with options on a phone', () => {
@@ -84,6 +94,7 @@ describe('the table’s right-click menu', () => {
       'feature.boardSwitch.menu.flags',
       '---',
       'feature.tabletop.tableSetting.title',
+      'feature.shelf.open',
     ]);
     expect(menu.rotatingGroups.map((group) => group.icon)).toEqual([
       'add_circle',
@@ -152,8 +163,9 @@ describe('the table’s right-click menu', () => {
     );
 
     const flat = buildGameTableContextMenu(state({ mode2d: true }), doing, t);
-    expect(names(flat.actions).slice(-2)).toEqual([
+    expect(names(flat.actions).slice(-3)).toEqual([
       'feature.tabletop.tableSetting.title',
+      'feature.shelf.open',
       'feature.tabletop.contextMenu.viewLockOff',
     ]);
     named(flat.actions, 'feature.tabletop.contextMenu.viewLockOff').action!();

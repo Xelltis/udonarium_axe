@@ -84,6 +84,8 @@ describe('the list of keys', () => {
       'nextTarget',
       'disclosure',
       'ruler',
+      'copy',
+      'paste',
     ]);
   });
 

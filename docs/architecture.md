@@ -58,7 +58,7 @@ composition → features → ui → application → infrastructure → domain �
 
 純粋ドメインモデル層。Angular / DOM非依存。
 
-- **配下**: `alarm`, `battle`, `card`, `character`, `chat`, `chat-syntax`, `coin`, `data`, `dice`, `disclosure`, `effect`, `folder`, `game-clock`, `hotbar`, `inventory`, `map-editor`, `media`, `party`, `peer`, `replay`, `scenario-text`, `scene`, `tabletop`, `ui`, `visual-novel`, `vote`
+- **配下**: `alarm`, `battle`, `card`, `character`, `chat`, `chat-syntax`, `coin`, `data`, `dice`, `disclosure`, `effect`, `folder`, `game-clock`, `hotbar`, `inventory`, `map-editor`, `media`, `party`, `peer`, `replay`, `scenario-pack`, `scenario-text`, `scene`, `shelf`, `tabletop`, `ui`, `visual-novel`, `vote`
 - **依存可能**: `core`
 - **入れる**: `@SyncObject`クラス、純粋計算（hex-geometry, table-layout, skill-table-judgement, 交戦エリアの`tabletop/zone/zone-queries`, 視界の`tabletop/vision-scene/`と`tabletop/los/`, 移動範囲の`tabletop/move/reach-build`, 手番の`tabletop/turn-machine`等）
 - **入れない**: DOM API直接呼び出し（`document.*` / `window.confirm` / `addEventListener`）、Angularの`@Injectable` / `inject`、`infrastructure`以上のレイヤー

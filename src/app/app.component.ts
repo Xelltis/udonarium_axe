@@ -138,6 +138,7 @@ import { RoomRestoreBannerComponent } from '@axe/features/room-archive/room-rest
 import { RoomRestoreOfferService } from '@axe/features/room-archive/room-restore-banner/room-restore-offer.service';
 import { ScenarioPackEventHandlerService } from '@axe/features/scenario-pack/scenario-pack-event-handler.service';
 import { SceneAskEventHandlerService } from '@axe/features/scene/scene-ask-event-handler.service';
+import { ShelfEventHandlerService } from '@axe/features/shelf/shelf-event-handler.service';
 import { SicboEventHandlerService } from '@axe/features/sicbo/sicbo-event-handler.service';
 import { SicboTableShowComponent } from '@axe/features/sicbo/sicbo-table-show/sicbo-table-show.component';
 import { StatusAilmentEffectEventHandlerService } from '@axe/features/status-ailment/status-ailment-effect-event-handler.service';
@@ -424,6 +425,7 @@ export class AppComponent {
     inject(CcfoliaRoomImportEventHandlerService);
     inject(StampPackDropEventHandlerService);
     inject(ScenarioPackEventHandlerService);
+    inject(ShelfEventHandlerService);
     inject(FogMemoryEventHandlerService);
     inject(SceneAskEventHandlerService);
     inject(CutInService);

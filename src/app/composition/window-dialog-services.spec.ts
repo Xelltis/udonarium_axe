@@ -52,6 +52,7 @@ const MADE_ONCE: Record<string, string> = {
   'features/room-settings/browser-data-wipe.service.ts': "asks before the browser's own data is wiped",
   'features/room-settings/room-settings-access.service.ts': 'fits the table to the size of the screen',
   'features/scenario-pack/room-way-in.service.ts': 'asks before a saved room is brought in',
+  'features/shelf/shelf-hands.service.ts': "asks before a thing takes the place of one on the browser's own shelf",
   'features/tabletop/board-switch/switch-choice.service.ts':
     "puts a switch's question to the presser, whose answer goes only to what the switch does",
   'features/tabletop/board-switch/switch-handout.service.ts':

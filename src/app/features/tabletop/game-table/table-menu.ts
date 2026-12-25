@@ -85,6 +85,7 @@ export class TableMenu {
       {
         openCharacterGenerator: () => from.roomPanels.open('characterGenerator', CHARACTER_GENERATOR_PANEL),
         openTableSetting: () => void this.openTableSetting(),
+        openShelf: () => from.roomPanels.show('shelf'),
         openSwitchFlags: () => from.switchFlags.open(),
         setViewLocked: (locked) => {
           from.viewLock.set(locked);

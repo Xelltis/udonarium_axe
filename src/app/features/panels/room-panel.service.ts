@@ -881,6 +881,11 @@ export class RoomPanelService {
             ),
           option: { width: 480, height: 640, minWidth: 320, minHeight: 360, single: 'scenario-pack' },
         };
+      case 'shelf':
+        return {
+          load: () => import('@axe/features/shelf/shelf-panel.component').then((m) => m.ShelfPanelComponent),
+          option: { width: 460, height: 620, minWidth: 300, minHeight: 360, single: 'shelf' },
+        };
       case 'replay':
         return {
           load: () =>

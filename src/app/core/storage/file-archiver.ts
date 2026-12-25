@@ -4,6 +4,7 @@ import {
   emitFilesTooLarge,
   emitImageDropped,
   emitScenarioPackDropped,
+  emitShelfDropped,
   emitStampPackDropped,
   emitXmlLoaded,
   type FileTooLarge,
@@ -22,6 +23,7 @@ import { MODEL_TYPE } from '@axe/core/storage/model-file';
 import { ModelStorage } from '@axe/core/storage/model-storage';
 import { ccfoliaRoomFolderOf } from '@axe/core/storage/room-archive';
 import { scenarioPackFolderOf } from '@axe/core/storage/scenario-pack-archive';
+import { isShelfArchive } from '@axe/core/storage/shelf-archive';
 import { stampPackFolderOf } from '@axe/core/storage/stamp-pack-archive';
 import { createZipBlob, readZipEntries, ZipCodeUnavailableError } from '@axe/core/storage/zip-archive';
 import type { ZipEntry } from '@axe/core/storage/zip-archive-message';
@@ -586,6 +588,11 @@ export class FileArchiver {
 
     if ((await scenarioPackFolderOf(entries)) !== null) {
       emitScenarioPackDropped({ entries, fileName: file.name });
+      return;
+    }
+
+    if (await isShelfArchive(entries)) {
+      emitShelfDropped({ entries });
       return;
     }
 

@@ -113,6 +113,11 @@ export const KEYBOARD_SHORTCUTS: readonly KeyboardShortcut[] = [
   line('tabletop', 'nextTarget', [['Tab'], ['Shift', 'Tab']], { probe: { key: 'Tab', command: 'nextTarget' } }),
   line('tabletop', 'disclosure', [['G']], { audience: 'playing', probe: { key: 'g', command: 'toggleDisclosure' } }),
   line('tabletop', 'ruler', [['M']], { audience: 'playing', probe: { key: 'm', command: 'toggleRuler' } }),
+  line('tabletop', 'copy', [['Ctrl', 'C']], { audience: 'playing', probe: { key: 'c', ctrl: true, command: 'copy' } }),
+  line('tabletop', 'paste', [['Ctrl', 'V']], {
+    audience: 'playing',
+    probe: { key: 'v', ctrl: true, command: 'paste' },
+  }),
   line('tabletop', 'undo', UNDO, { audience: 'playing' }),
   line('tabletop', 'redo', REDO, { audience: 'playing' }),
   line('tabletop', 'enter', [['Enter']], { audience: 'playing' }),

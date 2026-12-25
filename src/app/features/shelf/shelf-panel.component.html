@@ -1,0 +1,269 @@
+<div
+  data-panel-ground
+  data-shelf-catch
+  data-testid="shelf-panel"
+  class="text-ui-text bg-ui-elevated pointer-events-auto relative flex h-full min-h-0 flex-col text-[13px]"
+>
+  <div class="border-ui-border-panel flex shrink-0 flex-wrap border-b border-solid px-2" role="tablist">
+    @for (one of kinds; track one) {
+      <button
+        type="button"
+        role="tab"
+        class="text-ui-muted hover:text-ui-text aria-selected:border-b-ui-accent aria-selected:text-ui-text m-0 cursor-pointer border-0 border-b-2 border-solid border-b-transparent bg-transparent px-2.5 py-2 text-[13px] hover:shadow-none aria-selected:font-semibold"
+        [attr.aria-selected]="kind() === one"
+        [attr.data-testid]="'shelf-tab-' + one"
+        (click)="show(one)"
+      >
+        {{ 'feature.shelf.kind.' + one | transloco }}
+        <span class="text-ui-dim text-[11px] font-normal tabular-nums">{{ countOf(one) }}</span>
+      </button>
+    }
+  </div>
+
+  @if (isUsable() === false) {
+    <p class="text-ui-muted m-0 p-3 text-[13px] leading-[1.7]" data-testid="shelf-unusable">
+      {{ 'feature.shelf.unusable' | transloco }}
+    </p>
+  } @else {
+    <div class="flex shrink-0 flex-wrap items-center gap-2 px-3 pt-2.5 pb-1">
+      <label
+        class="border-ui-border-input bg-ui-input rounded-ui-sm flex min-w-0 flex-[1_1_9rem] items-center gap-1 border border-solid px-2"
+      >
+        <i class="material-icons text-ui-muted text-[16px]!" aria-hidden="true">search</i>
+        <input
+          type="search"
+          name="shelf-words"
+          class="text-ui-text m-0 min-w-0 flex-1 border-0 bg-transparent px-0 py-1.25 text-[13px] outline-none"
+          [placeholder]="'feature.shelf.search' | transloco"
+          [attr.aria-label]="'feature.shelf.search' | transloco"
+          [ngModel]="words()"
+          (ngModelChange)="words.set($event)"
+        />
+      </label>
+      @if (kind() !== 'room') {
+        <button
+          type="button"
+          data-testid="shelf-keep-chosen"
+          class="border-ui-border-input bg-ui-input text-ui-text hover:bg-ui-hover rounded-ui-sm m-0 inline-flex cursor-pointer items-center gap-1 border border-solid px-2.5 py-1.25 text-[13px] hover:shadow-none disabled:cursor-not-allowed disabled:opacity-40"
+          [disabled]="keepable().length < 1 || !mayLay() || isBusy()"
+          (click)="keepChosen()"
+        >
+          <i class="material-icons text-[16px]!" aria-hidden="true">add</i>
+          {{ 'feature.shelf.keepChosen.' + kind() | transloco }}
+        </button>
+      }
+    </div>
+    @if (kind() === 'room') {
+      <div class="flex shrink-0 flex-wrap items-center gap-2 px-3 py-1">
+        <input
+          type="text"
+          name="shelf-room-name"
+          class="border-ui-border-input bg-ui-input text-ui-text rounded-ui-sm m-0 min-w-0 flex-[1_1_9rem] border border-solid px-2 py-1.25 text-[13px]"
+          [attr.aria-label]="'feature.shelf.roomName' | transloco"
+          [ngModel]="roomName()"
+          (ngModelChange)="roomName.set($event)"
+        />
+        <button
+          type="button"
+          data-testid="shelf-keep-room"
+          class="rounded-ui-sm bg-ui-accent-solid m-0 inline-flex cursor-pointer items-center gap-1 border border-solid border-transparent px-3 py-1.25 text-[13px] font-semibold text-white transition-opacity hover:opacity-85 hover:shadow-none disabled:cursor-not-allowed disabled:opacity-40"
+          [disabled]="isBusy()"
+          (click)="keepRoom()"
+        >
+          <i class="material-icons text-[16px]!" aria-hidden="true">save</i>
+          {{ 'feature.shelf.keepRoom' | transloco }}
+        </button>
+      </div>
+    }
+
+    <div class="flex min-h-0 flex-1 flex-col gap-2 overflow-y-auto px-3 py-2" data-testid="shelf-list">
+      @for (folder of folders(); track folder.name) {
+        @if (folder.name) {
+          <div class="text-ui-muted mt-1 flex items-center gap-1 text-[12px] font-semibold break-all">
+            <i class="material-icons text-[16px]!" aria-hidden="true">folder_open</i>{{ folder.name }}
+          </div>
+        }
+        <div class="grid grid-cols-[repeat(auto-fill,minmax(96px,1fr))] content-start gap-2">
+          @for (card of folder.cards; track card.entry.id) {
+            <button
+              type="button"
+              class="bg-ui-panel border-ui-border-panel text-ui-text rounded-ui-sm hover:bg-ui-hover hover:border-ui-accent aria-pressed:border-ui-accent aria-pressed:bg-ui-accent-bg m-0 flex min-w-0 cursor-grab flex-col gap-0.5 border border-solid p-1.5 text-left select-none hover:shadow-none"
+              data-testid="shelf-card"
+              draggable="true"
+              [attr.data-shelf-id]="card.entry.id"
+              [attr.aria-pressed]="isPicked(card.entry)"
+              [appTextTooltip]="card.told"
+              (dragstart)="startDrag($event, card.entry)"
+              (click)="pick(card.entry)"
+              (dblclick)="bringOut(card.entry)"
+            >
+              @if (card.picture) {
+                <img
+                  class="block h-19 w-full rounded-xs object-contain"
+                  [src]="card.picture"
+                  alt=""
+                  draggable="false"
+                />
+              } @else {
+                <span class="flex h-19 w-full items-center justify-center opacity-45" aria-hidden="true">
+                  <i class="material-icons text-[32px]!">{{ card.icon }}</i>
+                </span>
+              }
+              <span class="block w-full truncate text-[12px] leading-[1.4] font-semibold">{{ card.name }}</span>
+              <span class="text-ui-dim block w-full truncate text-[11px] leading-[1.3]">{{ card.note }}</span>
+            </button>
+          }
+        </div>
+      } @empty {
+        <ui-empty-state
+          icon="shelves"
+          [message]="(words() ? 'feature.shelf.notFound' : 'feature.shelf.empty.' + kind()) | transloco"
+        />
+      }
+    </div>
+
+    @if (picked(); as card) {
+      <div
+        class="border-ui-border-panel bg-ui-panel flex shrink-0 flex-col gap-2 border-t border-solid p-3"
+        data-testid="shelf-picked"
+      >
+        <div class="flex flex-wrap gap-2">
+          <label class="text-ui-dim flex min-w-0 flex-[1_1_9rem] flex-col gap-0.5 text-[11px]">
+            {{ 'feature.shelf.name' | transloco }}
+            <input
+              type="text"
+              name="shelf-name"
+              class="border-ui-border-input bg-ui-input text-ui-text rounded-ui-sm m-0 w-full min-w-0 border border-solid px-2 py-1.25 text-[13px]"
+              [value]="card.entry.name"
+              (change)="rename(card.entry, $event)"
+            />
+          </label>
+          <label class="text-ui-dim flex min-w-0 flex-[1_1_7rem] flex-col gap-0.5 text-[11px]">
+            {{ 'feature.shelf.folder' | transloco }}
+            <input
+              type="text"
+              name="shelf-folder"
+              list="shelf-folders"
+              autocomplete="off"
+              class="border-ui-border-input bg-ui-input text-ui-text rounded-ui-sm m-0 w-full min-w-0 border border-solid px-2 py-1.25 text-[13px]"
+              [value]="card.entry.folder"
+              [placeholder]="'feature.shelf.noFolder' | transloco"
+              (change)="file(card.entry, $event)"
+            />
+          </label>
+          <datalist id="shelf-folders">
+            @for (name of folderNames(); track name) {
+              <option [value]="name"></option>
+            }
+          </datalist>
+        </div>
+        <div class="flex flex-wrap items-center gap-2">
+          @if (kind() === 'sheet') {
+            <button
+              type="button"
+              data-testid="shelf-fill-in"
+              class="rounded-ui-sm bg-ui-accent-solid m-0 cursor-pointer border border-solid border-transparent px-3 py-1.25 text-[13px] font-semibold text-white transition-opacity hover:opacity-85 hover:shadow-none disabled:cursor-not-allowed disabled:opacity-40"
+              [disabled]="chosenPieces().length < 1 || !mayLay()"
+              (click)="fillIn(card.entry)"
+            >
+              {{ 'feature.shelf.fillIn' | transloco }}
+            </button>
+            <button
+              type="button"
+              data-testid="shelf-bring-out"
+              class="border-ui-border-input bg-ui-input text-ui-text hover:bg-ui-hover rounded-ui-sm m-0 cursor-pointer border border-solid px-3 py-1.25 text-[13px] hover:shadow-none disabled:cursor-not-allowed disabled:opacity-40"
+              [disabled]="!mayLay()"
+              (click)="bringOut(card.entry)"
+            >
+              {{ 'feature.shelf.makeWith' | transloco }}
+            </button>
+          } @else {
+            <button
+              type="button"
+              data-testid="shelf-bring-out"
+              class="rounded-ui-sm bg-ui-accent-solid m-0 cursor-pointer border border-solid border-transparent px-3 py-1.25 text-[13px] font-semibold text-white transition-opacity hover:opacity-85 hover:shadow-none disabled:cursor-not-allowed disabled:opacity-40"
+              [disabled]="!mayLay()"
+              (click)="bringOut(card.entry)"
+            >
+              {{ (kind() === 'room' ? 'feature.shelf.openRoom' : 'feature.shelf.bringOut') | transloco }}
+            </button>
+          }
+          @if (kind() === 'room') {
+            <button
+              type="button"
+              data-testid="shelf-update"
+              class="border-ui-border-input bg-ui-input text-ui-text hover:bg-ui-hover rounded-ui-sm m-0 cursor-pointer border border-solid px-3 py-1.25 text-[13px] hover:shadow-none disabled:cursor-not-allowed disabled:opacity-40"
+              [disabled]="isBusy()"
+              (click)="keepRoom(card.entry)"
+            >
+              {{ 'feature.shelf.updateRoom' | transloco }}
+            </button>
+          } @else if (kind() !== 'sheet') {
+            <button
+              type="button"
+              data-testid="shelf-update"
+              class="border-ui-border-input bg-ui-input text-ui-text hover:bg-ui-hover rounded-ui-sm m-0 min-w-0 cursor-pointer border border-solid px-3 py-1.25 text-[13px] hover:shadow-none disabled:cursor-not-allowed disabled:opacity-40"
+              [disabled]="!successor() || isBusy()"
+              (click)="update(card.entry)"
+            >
+              @if (successor(); as object) {
+                {{ 'feature.shelf.updateWith' | transloco: { name: object.name } }}
+              } @else {
+                {{ 'feature.shelf.update' | transloco }}
+              }
+            </button>
+          }
+          <button
+            type="button"
+            data-testid="shelf-remove"
+            class="danger rounded-ui-sm m-0 ml-auto cursor-pointer px-3 py-1.25 text-[13px]"
+            (click)="remove(card.entry)"
+          >
+            {{ 'common.button.delete' | transloco }}
+          </button>
+        </div>
+      </div>
+    }
+
+    <div class="border-ui-border-panel flex shrink-0 flex-wrap items-center gap-2 border-t border-solid px-3 py-2">
+      <span class="text-ui-dim min-w-0 flex-[1_1_8rem] text-[12px] tabular-nums" data-testid="shelf-usage">{{
+        'feature.shelf.usage' | transloco: usage()
+      }}</span>
+      <button
+        type="button"
+        data-testid="shelf-write-out"
+        class="border-ui-border-input bg-ui-input text-ui-text hover:bg-ui-hover rounded-ui-sm m-0 cursor-pointer border border-solid px-2.5 py-1 text-[12px] hover:shadow-none disabled:cursor-not-allowed disabled:opacity-40"
+        [disabled]="usage().count < 1 || isBusy()"
+        (click)="writeOut()"
+      >
+        {{ 'feature.shelf.writeOut' | transloco }}
+      </button>
+      <button
+        type="button"
+        data-testid="shelf-read-in"
+        class="border-ui-border-input bg-ui-input text-ui-text hover:bg-ui-hover rounded-ui-sm m-0 cursor-pointer border border-solid px-2.5 py-1 text-[12px] hover:shadow-none disabled:cursor-not-allowed disabled:opacity-40"
+        [disabled]="isBusy()"
+        (click)="chosenFile.click()"
+      >
+        {{ 'feature.shelf.readIn' | transloco }}
+      </button>
+      <input
+        #chosenFile
+        type="file"
+        accept=".zip,application/zip"
+        class="hidden"
+        data-testid="shelf-file-input"
+        (change)="choose($event)"
+      />
+    </div>
+  }
+
+  @if (isCarrying() && isUsable() !== false) {
+    <div
+      class="border-ui-accent bg-ui-accent-bg text-ui-text pointer-events-none absolute inset-1 flex items-center justify-center rounded-md border-2 border-dashed text-[14px] font-semibold"
+      data-testid="shelf-drop-hint"
+    >
+      <span class="bg-ui-panel rounded-ui-sm px-3 py-1.5">{{ 'feature.shelf.dropHere' | transloco }}</span>
+    </div>
+  }
+</div>

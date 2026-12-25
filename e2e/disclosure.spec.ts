@@ -35,7 +35,8 @@ test.describe('how far information is disclosed', () => {
 
   /** The menu closes on a mousedown outside it, not on Escape. */
   async function dismissMenu(page: Page) {
-    await page.locator('#app-table-layer').click({ position: { x: 40, y: 640 } });
+    const menu = (await page.locator('context-menu [data-context-menu-root]').boundingBox())!;
+    await page.mouse.click(menu.x + menu.width + 30, menu.y + menu.height / 2);
     await expect(page.locator('context-menu')).toHaveCount(0, { timeout: 5000 });
   }
 

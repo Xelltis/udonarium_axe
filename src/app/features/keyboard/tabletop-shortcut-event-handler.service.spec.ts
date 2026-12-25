@@ -4,6 +4,7 @@ import { EffectTargetingService } from '@axe/application/effect/effect-targeting
 import { TRANSLATE_FN } from '@axe/application/i18n/translate.token';
 import { DisclosureService } from '@axe/application/permission/disclosure.service';
 import { ReplayStateService } from '@axe/application/replay/replay-state.service';
+import { SHELF_HANDS, type ShelfHands } from '@axe/application/shelf/shelf-hands';
 import { FirstPersonService } from '@axe/application/tabletop/first-person.service';
 import { PieceTargetService } from '@axe/application/tabletop/piece-target.service';
 import { VisionService } from '@axe/application/tabletop/vision.service';
@@ -23,11 +24,15 @@ import { type MockInstance, onTestFinished } from 'vitest';
 describe('TabletopShortcutEventHandlerService', () => {
   let show: MockInstance<SnackbarService['show']>;
   let selection: SelectionSignalService;
+  const shelf = { copy: vi.fn<ShelfHands['copy']>(), paste: vi.fn<ShelfHands['paste']>() };
 
   beforeEach(() => {
+    shelf.copy.mockReset();
+    shelf.paste.mockReset();
     TestBed.configureTestingModule({
       providers: [
         ...TEST_PROVIDERS,
+        { provide: SHELF_HANDS, useValue: async () => shelf },
         {
           provide: TRANSLATE_FN,
           useValue: (key: string, params?: Record<string, unknown>) =>
@@ -55,6 +60,40 @@ describe('TabletopShortcutEventHandlerService', () => {
   function pick(...pieces: { identifier: string; aliasName: string }[]): void {
     selection.replaceSelection(pieces.map((piece) => piece.identifier));
   }
+
+  describe('copying and pasting', () => {
+    it('copies what is picked and pastes what was copied, keeping both keys from the page', async () => {
+      const mina = GameCharacter.create('ミナ', 1, '');
+      pick(mina);
+
+      expect(press('c', { ctrlKey: true }).defaultPrevented).toBe(true);
+      expect(press('v', { metaKey: true }).defaultPrevented).toBe(true);
+
+      await vi.waitFor(() => expect(shelf.paste).toHaveBeenCalledOnce());
+      expect(shelf.copy).toHaveBeenCalledWith([mina]);
+    });
+
+    it('leaves copying to the page with nothing picked, or with words of it picked out', () => {
+      expect(press('c', { ctrlKey: true }).defaultPrevented).toBe(false);
+
+      pick(GameCharacter.create('ミナ', 1, ''));
+      vi.spyOn(document, 'getSelection').mockReturnValue({ isCollapsed: false } as Selection);
+      expect(press('c', { ctrlKey: true }).defaultPrevented).toBe(false);
+      expect(shelf.copy).not.toHaveBeenCalled();
+    });
+
+    it('leaves both keys to a field being written in', () => {
+      pick(GameCharacter.create('ミナ', 1, ''));
+      const field = document.createElement('input');
+      document.body.append(field);
+      const event = new KeyboardEvent('keydown', { key: 'v', ctrlKey: true, bubbles: true, cancelable: true });
+      field.dispatchEvent(event);
+      field.remove();
+
+      expect(event.defaultPrevented).toBe(false);
+      expect(shelf.paste).not.toHaveBeenCalled();
+    });
+  });
 
   describe('Tab', () => {
     function on(name: string, x: number, side: string): GameCharacter {

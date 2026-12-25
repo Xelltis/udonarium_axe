@@ -92,6 +92,7 @@ describe('buildContainerActions', () => {
       'togglePopup',
       'duplicate',
       'saveTemplate',
+      'keepOnShelf',
       'addGroup',
       'addTable',
       'addFromTemplate',
@@ -128,6 +129,7 @@ describe('buildContainerActions', () => {
       'togglePopup',
       'duplicate',
       'saveTemplate',
+      'keepOnShelf',
       'addImage',
       'delete',
     ]);

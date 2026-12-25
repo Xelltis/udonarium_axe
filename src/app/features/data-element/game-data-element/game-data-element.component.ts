@@ -776,6 +776,9 @@ export class GameDataElementComponent {
         return this.duplicateElement();
       case 'saveTemplate':
         return this.saveAsTemplate();
+      case 'keepOnShelf':
+        this.edit.keepOnShelf(this.gameDataElement());
+        return;
       case 'addImage':
         return this.addImageElement();
       case 'addGroup':

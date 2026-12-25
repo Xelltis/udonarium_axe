@@ -1,9 +1,6 @@
-import { Logger } from '@axe/core/logging/logger';
+import { KeptDatabase } from '@axe/core/storage/kept-database';
 import { blobFromStored, storedBytesOf } from '@axe/core/storage/stored-bytes';
 
-const DB_VERSION = 1;
-/** How long an open may go unanswered before it is given up on, and tried afresh on the next use. */
-const OPEN_TIMEOUT_MS = 5000;
 const STORE_NAME = 'images';
 
 /**
@@ -15,17 +12,16 @@ const STORE_NAME = 'images';
  * where it refuses the picture itself.
  */
 export class IndexedBlobStore {
-  private dbPromise: Promise<IDBDatabase | null> | null = null;
+  private readonly database: KeptDatabase;
 
   /** Names the database the pictures are kept in, and what they are for, which warnings say. */
-  constructor(
-    private readonly dbName: string,
-    private readonly purpose: string
-  ) {}
+  constructor(dbName: string, purpose: string) {
+    this.database = new KeptDatabase(dbName, purpose, { [STORE_NAME]: {} });
+  }
 
   /** Whether the browser offers IndexedDB; without it nothing is stored and every read comes back empty. */
   isAvailable(): boolean {
-    return typeof indexedDB !== 'undefined' && indexedDB !== null;
+    return this.database.isAvailable();
   }
 
   /** The picture stored under a key, or null when there is none or storage is unavailable. */
@@ -67,101 +63,13 @@ export class IndexedBlobStore {
 
   /** Forgets the open handle, so a test can start again against a fresh database. */
   reset(): void {
-    this.dbPromise = null;
+    this.database.reset();
   }
 
-  /**
-   * The open handle, opening the database on first use. An open refused outright, failed or left
-   * unanswered too long gives null and is tried afresh on the next use; one that answers after it
-   * was given up on is closed, and leaves the open made since alone.
-   */
-  private open(): Promise<IDBDatabase | null> {
-    if (!this.isAvailable()) return Promise.resolve(null);
-    if (this.dbPromise) return this.dbPromise;
-    let answer!: (db: IDBDatabase | null) => void;
-    const opening = new Promise<IDBDatabase | null>((resolve) => (answer = resolve));
-    this.dbPromise = opening;
-    let settled = false;
-    const settle = (db: IDBDatabase | null) => {
-      if (settled) {
-        db?.close();
-        return;
-      }
-      settled = true;
-      clearTimeout(timer);
-      if (!db) this.letGo(opening);
-      answer(db);
-    };
-    const timer = setTimeout(() => {
-      Logger.warn(`${this.purpose} storage did not open`);
-      settle(null);
-    }, OPEN_TIMEOUT_MS);
-    // A browser that keeps nothing for the site refuses the open outright rather than failing it.
-    try {
-      const request = indexedDB.open(this.dbName, DB_VERSION);
-      request.onupgradeneeded = () => {
-        if (!request.result.objectStoreNames.contains(STORE_NAME)) request.result.createObjectStore(STORE_NAME);
-      };
-      request.onsuccess = () => settle(this.letGoWhenAsked(request.result, opening));
-      request.onerror = () => {
-        Logger.warn(`${this.purpose} storage is unavailable`, request.error);
-        settle(null);
-      };
-    } catch (error) {
-      Logger.warn(`${this.purpose} storage is unavailable`, error);
-      settle(null);
-    }
-    return opening;
-  }
-
-  /** Forgets an open handle, unless an open made since has taken its place. */
-  private letGo(opening: Promise<IDBDatabase | null>): void {
-    if (this.dbPromise === opening) this.dbPromise = null;
-  }
-
-  /**
-   * Closes the handle when another tab deletes or upgrades the database, which would otherwise
-   * wait for as long as this page keeps it open, and lets go of one the browser closes, as when the
-   * site's data is cleared; the next use opens it again.
-   */
-  private letGoWhenAsked(db: IDBDatabase, opening: Promise<IDBDatabase | null>): IDBDatabase {
-    db.onversionchange = () => {
-      db.close();
-      this.letGo(opening);
-    };
-    db.onclose = () => this.letGo(opening);
-    return db;
-  }
-
-  /**
-   * Runs one request in a transaction of its own and answers its result once the transaction is
-   * done, or null where it failed. A write the browser takes and then cannot keep, as when it runs
-   * out of room, fails only as the transaction ends, so the answer waits for that.
-   */
-  private async request<T>(mode: IDBTransactionMode, run: (store: IDBObjectStore) => IDBRequest): Promise<T | null> {
-    const db = await this.open();
-    if (!db) return null;
-    return new Promise<T | null>((resolve) => {
-      let settled = false;
-      const fail = (error: unknown) => {
-        if (settled) return;
-        settled = true;
-        Logger.warn(`${this.purpose} storage failed`, error);
-        resolve(null);
-      };
-      try {
-        const transaction = db.transaction(STORE_NAME, mode);
-        const request = run(transaction.objectStore(STORE_NAME));
-        request.onerror = () => fail(request.error);
-        transaction.onabort = () => fail(transaction.error);
-        transaction.oncomplete = () => {
-          if (settled) return;
-          settled = true;
-          resolve(request.result as T);
-        };
-      } catch (error) {
-        fail(error);
-      }
+  private request<T>(mode: IDBTransactionMode, run: (store: IDBObjectStore) => IDBRequest): Promise<T | null> {
+    return this.database.transact([STORE_NAME], mode, (storeOf) => {
+      const request = run(storeOf(STORE_NAME));
+      return () => request.result as T;
     });
   }
 }

@@ -147,6 +147,11 @@ export class SaveDataService {
     );
   }
 
+  /** The files the room is saved as, as `createRoomArchiveAsync` packs them. Queued with the saves. */
+  roomFilesAsync(): Promise<File[]> {
+    return this.queue.add(() => Promise.resolve(this.buildRoomFiles(false)));
+  }
+
   /**
    * Builds the archive a browser starts on: the room as `createRoomArchiveAsync` writes it, with
    * every picture and sound this browser holds the bytes of, whether or not anything in the room
@@ -328,6 +333,14 @@ export class SaveDataService {
     fileName: string = 'xml_data',
     updateCallback?: UpdateCallback
   ): Promise<void> {
+    return this.saveAsync(this.objectFiles(gameObject), this.appendTimestamp(fileName), updateCallback);
+  }
+
+  /**
+   * The files one object is saved as: its data, the parts that stand with a character beside it, the
+   * pictures and the 3D models they refer to, and the tags and links of those.
+   */
+  objectFiles(gameObject: GameObject): File[] {
     const files: File[] = [];
     const xml: string = this.convertToXml(gameObject);
 
@@ -347,8 +360,7 @@ export class SaveDataService {
     const imageLinkXml = this.convertToXml(ImageLinkList.create(images));
     files.push(new File([imageLinkXml], 'imagelink.xml', { type: 'text/plain' }));
     this.carryModels(this.searchModelFiles(xml + partsXml), files, true, { adding: true });
-
-    return this.saveAsync(files, this.appendTimestamp(fileName), updateCallback);
+    return files;
   }
 
   /**

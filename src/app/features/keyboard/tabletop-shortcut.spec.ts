@@ -4,6 +4,8 @@ import { TabletopKeyContext, tabletopKeyDown } from '@axe/features/keyboard/tabl
 describe('tabletopKeyDown', () => {
   const idle: TabletopKeyContext = {
     focus: 'none',
+    onTable: true,
+    wordsPicked: false,
     modal: false,
     typing: false,
     composing: false,
@@ -85,6 +87,24 @@ describe('tabletopKeyDown', () => {
     expect(tabletopKeyDown('t', { ...idle, chord: true })).toBeNull();
   });
 
+  it('copies and pastes with Ctrl at the table, leaving words picked out on the page to the browser', () => {
+    const chord = { ...idle, chord: true };
+    expect(tabletopKeyDown('c', chord)).toBe('copy');
+    expect(tabletopKeyDown('v', chord)).toBe('paste');
+    expect(tabletopKeyDown('c', { ...chord, wordsPicked: true })).toBeNull();
+    expect(tabletopKeyDown('v', { ...chord, shift: true })).toBeNull();
+    expect(tabletopKeyDown('v', { ...chord, alt: true })).toBeNull();
+    expect(tabletopKeyDown('v', { ...chord, modal: true })).toBeNull();
+  });
+
+  it('pastes nothing on the table while a field is written in, or where the reader is at a panel', () => {
+    const chord = { ...idle, chord: true };
+    expect(tabletopKeyDown('v', { ...chord, typing: true })).toBeNull();
+    expect(tabletopKeyDown('v', { ...chord, focus: 'pressed', onTable: false })).toBeNull();
+    expect(tabletopKeyDown('v', { ...chord, focus: 'keyboard' })).toBeNull();
+    expect(tabletopKeyDown('v', { ...chord, focus: 'pressed', onTable: true })).toBe('paste');
+  });
+
   it('answers no other key', () => {
     expect(tabletopKeyDown('r', idle)).toBeNull();
     expect(tabletopKeyDown('Enter', idle)).toBeNull();
@@ -96,6 +116,8 @@ describe('the table’s lines on the list of keys', () => {
     it(`answers ${id} as listed`, () => {
       const context: TabletopKeyContext = {
         focus: 'none',
+        onTable: true,
+        wordsPicked: false,
         modal: false,
         typing: false,
         composing: false,

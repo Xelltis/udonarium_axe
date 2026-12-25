@@ -17,6 +17,7 @@ import { BOARD_SWITCH_MENU_PROVIDER } from '@axe/composition/board-switch-menu.p
 import { CLASS_SINGLETON_PROVIDERS } from '@axe/composition/class-provider';
 import { OVERLAY_PROVIDERS } from '@axe/composition/overlay-providers';
 import { SELECTION_MENU_GROUPS_PROVIDER } from '@axe/composition/selection-menu-groups.provider';
+import { SHELF_HANDS_PROVIDER } from '@axe/composition/shelf-hands.provider';
 import { provideTransloco } from '@jsverse/transloco';
 
 /**
@@ -34,6 +35,7 @@ export const APP_PROVIDERS: (Provider | EnvironmentProviders)[] = [
   BEFORE_RELOAD_PROVIDER,
   BOARD_SWITCH_MENU_PROVIDER,
   SELECTION_MENU_GROUPS_PROVIDER,
+  SHELF_HANDS_PROVIDER,
   PanelService,
 ];
 

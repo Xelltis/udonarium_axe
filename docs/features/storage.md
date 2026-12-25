@@ -8,6 +8,15 @@
   - 一緒に入る物。`ScenarioPackSource.usedIn`が、書いたXMLに出てくる識別子から部屋の物をたどる（地形やスイッチは、それが載っているテーブルまで）。シーンの登場キャラは`sceneKey`、スイッチのカットインとエフェクトの合図は名前で探す。立っている場所（`location.*`）は使っている物に数えない。選び方は`domain/scenario-pack/pack-selection`の純関数
   - 置き場所。コマは`common`へ、GMだけの控えごと入ったコマはそのまま、カードとメモは伏せて入れる。見ている印の付いたテーブルは、印を外してから読む（全員の卓が切り替わらないように）。シーンとテキストの`order`は最後尾に続ける。足した分は1回で取り消せる（`TableHistoryService.recordApart`）
   - 部屋のzip。参加中に落とすと`ReloadCheck.askWayIn`が「入れ替える・選んで足す・やめる」を聞く。選んで足すときは`carryRoomIdentifiers`が識別子のない物に付け、シーンのテーブルは同じzipの中の同じ名前の物につなぐ
+- **自分の棚** — コマ・シートのひな形・卓の物・部屋を、このブラウザに置いておき、どの部屋でも出せる（`features/shelf`・`application/shelf`・`domain/shelf`）。部屋の物ではないので、同期にも部屋の保存にも何も足さない
+  - 置き場所。IndexedDBの`axe-shelf`（`core/storage/shelf-store`）に、一覧の`entries`、1点ごとのファイルの組の`files`、画像とモデルの`assets`の3つを持つ。1点の中身は「コマを1つ保存」のzipと同じファイルの組（`SaveDataService.objectFiles`）で、部屋は`roomFilesAsync`。`assets`は中身のハッシュを鍵にするので、同じ画像は何点が使っていても1つになり、使う物がなくなったら`sweep`が消す。開く・閉じる・ほかのタブに譲る決まりは`core/storage/kept-database`にあり、スキンやダイスの画像の置き場と共用する
+  - 出し方。`ShelfPlaceService`が画像とモデルを`SavedAssetsService`で取り込み、`TabletopService.bringInWritten`で卓に置く。zipを落としたときと同じ関数なので、持ち主・パーティ・部位・スイッチのつなぎ直し・取り消しの扱いも同じになる。何点かを貼るときは、保存した位置どうしの並びを保つ
+  - 入れてよいか。`CarryOutService.refusalOf`（`application/tabletop`）が、伏せた形で届いた物・面の読めないカードとダイス・公開されていない物・名前を隠した物を断る。シートの「保存」も同じ判定を使う
+  - 入り口。右クリックの「棚に入れる」は、どの種類の物のメニューも通る`BoardSwitchMenuService.entriesFor`に足している。画面とキーは`SHELF_HANDS`のトークンから`ShelfHandsService`を動的に読むので、初期バンドルには入らない
+  - 引きずり。テーブルから棚の上へ運んで放すと、`TableHistoryService.takingBack`でその移動を戻してから入れる（`ShelfCarryService`）
+  - コピー。`Ctrl`＋`C`は同じ置き場に`copied`として書き、一覧には出さない。別のタブの`Ctrl`＋`V`はそれを読む。IndexedDBのないブラウザでは、コピーしたタブの中でだけ貼れる
+  - 消した物。一覧から外す印（`removedAt`）だけを付け、1時間たってから次に棚を開いたときに片付ける。知らせの「元に戻す」はその印を外す
+  - 丸ごとの書き出し。zipの`shelf.json`が一覧で、画像は1つずつ入る（`core/storage/shelf-archive`）。読み込むときは識別子で照らし、同じ物は新しいほうを残す
 - **画像ドロップからのコマ生成** — テーブル上に落とした画像をキャラクターコマ化。ファイル名を名前に、複数枚はずらして配置し、生成位置はテーブル範囲にクランプ（`features/tabletop/image-drop`）
 - アップロード / 読み込み画像の**WebP変換**
 - canvasベースの画像ダウンスケーラ（`downscaleImageBlob`）

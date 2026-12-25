@@ -6,6 +6,8 @@ import { TRANSLATE_FN } from '@axe/application/i18n/translate.token';
 import { DisclosureService } from '@axe/application/permission/disclosure.service';
 import { RolePermissionService } from '@axe/application/permission/role-permission.service';
 import { ReplayStateService } from '@axe/application/replay/replay-state.service';
+import { SHELF_HANDS } from '@axe/application/shelf/shelf-hands';
+import { goesOnShelf } from '@axe/application/shelf/shelf-menu.service';
 import { FirstPersonService } from '@axe/application/tabletop/first-person.service';
 import { PieceTargetService } from '@axe/application/tabletop/piece-target.service';
 import { RulerService } from '@axe/application/tabletop/ruler.service';
@@ -20,6 +22,7 @@ import { VisualNovelModeService } from '@axe/application/ui/visual-novel-mode.se
 import { isTypingTarget } from '@axe/core/input/typing-target';
 import { GameObject } from '@axe/core/sync/game-object';
 import { ObjectStore } from '@axe/core/sync/object-store';
+import { isElementNode } from '@axe/core/util/dom-node';
 import { Card } from '@axe/domain/card/card';
 import { GameCharacter } from '@axe/domain/character/game-character';
 import { DiceSymbol } from '@axe/domain/dice/dice-symbol';
@@ -27,6 +30,7 @@ import { DisclosureMode, switchedDisclosureMode } from '@axe/domain/disclosure/d
 import { PeerCursor } from '@axe/domain/peer/peer-cursor';
 import { TextNote } from '@axe/domain/tabletop/text-note';
 import { tabletopKeyDown, TabletopKeyFocus, TabletopShortcutCommand } from '@axe/features/keyboard/tabletop-shortcut';
+import { isTabletopDropTarget } from '@axe/ui/tabletop/table-drop-target';
 
 type DisclosablePiece = GameCharacter | Card | DiceSymbol | TextNote;
 
@@ -44,7 +48,8 @@ function isDisclosablePiece(object: GameObject): object is DisclosablePiece {
  * aim away, Alt+T to aim at every piece on the table and Alt+Shift+T at every piece on the side of
  * the first picked, or else of the one the player tools act for, and G to switch who they are
  * disclosed to; M, which takes the ruler up or puts it away;
- * and Tab and Shift+Tab, which aim at the pieces of the other side one at a time, nearest first.
+ * Tab and Shift+Tab, which aim at the pieces of the other side one at a time, nearest first; and
+ * Ctrl+C and Ctrl+V, which copy them and lay what was copied, in this room or another.
  *
  * The picked pieces are the ones gathered with Ctrl+click or a dragged box, or else the one piece
  * clicked last. Keys are only taken while nothing else holds the keyboard: not while typing, not
@@ -73,9 +78,12 @@ export class TabletopShortcutEventHandlerService {
   private readonly activeCharacter = inject(ActiveCharacterService);
   private readonly names = inject(PieceNameService);
   private readonly modal = inject(ModalService);
+  private readonly shelfHands = inject(SHELF_HANDS);
 
   /** Whether the keyboard has moved the focus since the pointer last pressed anything. */
   private keyboardMoved = false;
+  /** Whether what the pointer last pressed was the table. */
+  private pressedTable = false;
   /** What the reader last used, the keyboard or the pointer, heard everywhere on the page, whatever is showing. */
   private lastInput: 'keyboard' | 'pointer' = 'pointer';
   /** What had the focus last, which it comes back to as the reader comes back to the window. */
@@ -98,9 +106,10 @@ export class TabletopShortcutEventHandlerService {
     this.lastInput = 'keyboard';
   };
 
-  private readonly onPointerDown = (): void => {
+  private readonly onPointerDown = (event: Event): void => {
     this.lastInput = 'pointer';
     this.keyboardMoved = false;
+    this.pressedTable = isElementNode(event.target) && isTabletopDropTarget(event.target);
   };
 
   /**
@@ -133,6 +142,8 @@ export class TabletopShortcutEventHandlerService {
     else if (command === 'nextTarget') this.aimOnward(1);
     else if (command === 'previousTarget') this.aimOnward(-1);
     else if (command === 'toggleRuler') this.takeRuler();
+    else if (command === 'copy') this.copyPicked();
+    else if (command === 'paste') this.paste();
     else this.switchDisclosure();
   }
 
@@ -150,6 +161,8 @@ export class TabletopShortcutEventHandlerService {
     if (event.defaultPrevented || this.blocked()) return;
     const command = tabletopKeyDown(event.key, {
       focus: this.focusOf(document.activeElement),
+      onTable: this.pressedTable,
+      wordsPicked: document.getSelection()?.isCollapsed === false,
       modal: this.modal.isShow || document.querySelector('[aria-modal="true"]') !== null,
       typing: isTypingTarget(event.target),
       composing: event.isComposing,
@@ -165,9 +178,21 @@ export class TabletopShortcutEventHandlerService {
     ) {
       return;
     }
+    if (command === 'copy' && !this.pickedPieces().some(goesOnShelf)) return;
     event.preventDefault();
     this.run(command);
   };
+
+  /** Copies the things picked, to be pasted in this room or another. */
+  private copyPicked(): void {
+    const things = this.pickedPieces().filter(goesOnShelf);
+    void this.shelfHands?.().then((shelf) => shelf.copy(things));
+  }
+
+  /** Lays what was last copied under the pointer. */
+  private paste(): void {
+    void this.shelfHands?.().then((shelf) => shelf.paste());
+  }
 
   /** Takes the ruler up or puts it away, for a seat playing at the table; one watching has none. */
   private takeRuler(): void {

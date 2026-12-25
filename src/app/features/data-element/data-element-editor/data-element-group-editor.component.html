@@ -241,6 +241,15 @@
             <i class="material-icons text-ui-muted text-[22px]!">bookmark_add</i>
             <span>{{ 'feature.dataElement.action.saveTemplate' | transloco }}</span>
           </button>
+          <button
+            type="button"
+            class="border-ui-border-panel text-ui-text active:bg-ui-hover flex min-h-13 w-full cursor-pointer items-center gap-3 border-0 border-b border-solid bg-transparent px-1 text-left text-[15px]"
+            (click)="keepOnShelf()"
+            data-testid="group-editor-keep-on-shelf"
+          >
+            <i class="material-icons text-ui-muted text-[22px]!">shelves</i>
+            <span>{{ 'feature.dataElement.action.keepOnShelf' | transloco }}</span>
+          </button>
         }
       </section>
 

@@ -2489,6 +2489,7 @@
         "copyWithheld": "This cannot be copied: part of it came from a room server in its withheld shape.",
         "saveWithheld": "This cannot be saved: part of it came from a room server in its withheld shape.",
         "saveFaceHidden": "This cannot be saved: its front or face is not shown to you.",
+        "saveUndisclosed": "Its contents are not disclosed to you, so it cannot be saved",
         "saveSealed": "A sealed die cannot be saved, as its face is in this browser alone. Reveal it first.",
         "popupWidth": "Popup width",
         "popupMaxHeight": "Popup max height",
@@ -2779,6 +2780,8 @@
           "nextTarget": "Target the pieces of the other side one at a time, nearest first",
           "disclosure": "Switch who the picked pieces are disclosed to (GM only ⇔ everyone)",
           "ruler": "Take up or put away the ruler",
+          "copy": "Copy what is picked",
+          "paste": "Paste what was copied, in another room too",
           "enter": "Confirm the targets picked for an effect",
           "escape": "Stop picking targets, or drop the selection",
           "undo": "Undo what you did",
@@ -8432,6 +8435,85 @@
         "leave": "Cancel"
       }
     },
+    "shelf": {
+      "title": "My shelf",
+      "open": "Open my shelf",
+      "told": "{{name}} ({{savedAt}}, {{size}})",
+      "unnamed": "No name",
+      "kind": {
+        "piece": "Pieces",
+        "sheet": "Sheets",
+        "thing": "Table items",
+        "room": "Rooms"
+      },
+      "menu": {
+        "keep": "Put on my shelf",
+        "keepAll": "Put {{count}} on my shelf"
+      },
+      "search": "Find by name",
+      "notFound": "Nothing found",
+      "empty": {
+        "piece": "No pieces yet. Right-click a piece on the table and choose “Put on my shelf”, or drag it here",
+        "sheet": "No sheets yet. Pick a piece and press the button above to put its sheet here",
+        "thing": "Nothing yet. Right-click terrain, a card or the like and choose “Put on my shelf”, or drag it here",
+        "room": "No rooms yet. Name the room you are in and press “Save this room to the shelf”"
+      },
+      "keepChosen": {
+        "piece": "Put the picked pieces here",
+        "sheet": "Put the picked piece’s sheet here",
+        "thing": "Put the picked items here"
+      },
+      "roomName": "Room name",
+      "keepRoom": "Save this room to the shelf",
+      "name": "Name",
+      "folder": "Folder",
+      "noFolder": "None",
+      "bringOut": "Place on the table",
+      "openRoom": "Open this room",
+      "openRoomConfirm": "This replaces the table you have now with “{{name}}”. What is on it will be gone. Open it?",
+      "fillIn": "Add to the picked piece’s sheet",
+      "makeWith": "Make a piece with this sheet",
+      "update": "Update from the picked piece",
+      "updateWith": "Update from “{{name}}” on the table",
+      "updateRoom": "Update from this room",
+      "sheetWhole": "Whole sheet",
+      "sheetPart": "Part of a sheet",
+      "usage": "{{count}} kept, {{size}} used",
+      "writeOut": "Export shelf",
+      "readIn": "Import",
+      "fileName": "my-shelf",
+      "dropHere": "Let go here to put it on the shelf",
+      "kept": "Put “{{name}}” on the shelf",
+      "keptAll": "Put {{count}} on the shelf",
+      "updated": "Updated “{{name}}” on the shelf",
+      "updatedAll": "Updated {{count}} on the shelf",
+      "someRefused": " ({{count}} could not be put there)",
+      "removed": "Took “{{name}}” off the shelf",
+      "refused": {
+        "withheld": "It is face down to you and its contents never arrived, so it cannot go on the shelf",
+        "faceHidden": "You cannot see its face, so it cannot go on the shelf",
+        "undisclosed": "Its contents are not disclosed to you, so it cannot go on the shelf",
+        "notYours": "You may not handle this piece, so it cannot go on the shelf"
+      },
+      "unusable": "This browser cannot keep a shelf. Save pieces to a file with “Save” on their sheet, and the room with “Save” under Save & Load in the menu",
+      "full": "Could not be kept. The browser may be out of room. Delete what you do not need from the shelf and try again",
+      "unreadable": "“{{name}}” on the shelf could not be read",
+      "notShelf": "This is not a zip of an exported shelf, so it was not imported",
+      "takenIn": "Imported {{count}} to the shelf",
+      "copied": "Copied “{{name}}”. Paste with Ctrl+V",
+      "copiedAll": "Copied {{count}}. Paste with Ctrl+V",
+      "nothingCopied": "Nothing has been copied. Pick a piece and press Ctrl+C",
+      "guest": "You cannot place anything while watching",
+      "sheetNoPiece": "Pick a piece on the table to add the sheet to",
+      "sheetAdded": "Added “{{sheet}}” to the sheet of “{{name}}”",
+      "twin": {
+        "ask": "“{{name}}” is on the shelf already. What should happen?",
+        "askAll": "{{count}} of the same names are on the shelf already. What should happen?",
+        "update": "Update the shelf",
+        "add": "Add separately",
+        "leave": "Cancel"
+      }
+    },
     "soundSettings": {
       "noticeHeading": "Notices while you look elsewhere",
       "notice": {
@@ -9646,6 +9728,11 @@
           "name": "Scenario parts",
           "summary": "Writes the tables, scenes, characters and more you pick into one zip, and adds them to another room without taking anything away.",
           "keywords": "export import pack add distribute parts episode"
+        },
+        "shelf": {
+          "name": "My shelf",
+          "summary": "Keeps pieces, sheets, terrain, rooms and more in this browser to bring out in another room. Pieces can be pasted with Ctrl+C and Ctrl+V as well.",
+          "keywords": "shelf library copy paste reuse template storage another room"
         },
         "roomSnapshot": {
           "name": "Auto-save and restore",
@@ -16460,6 +16547,7 @@
       "addTable": "Add a table",
       "duplicate": "Duplicate",
       "saveTemplate": "Save as template",
+      "keepOnShelf": "Put on my shelf",
       "addFromTemplate": "Add from template",
       "deleteTemplate": "Delete template",
       "moveTo": "Move to…"

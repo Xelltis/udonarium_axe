@@ -199,6 +199,11 @@ export class DataElementGroupEditorComponent {
     if (this.state().templates.length < 1) this.view.set('main');
   }
 
+  /** Puts a copy of the group on this browser's own shelf, which says how it went. */
+  keepOnShelf(): void {
+    this.edit.keepOnShelf(this.current());
+  }
+
   /** Saves a copy of the group among the sheet's templates, and says so. */
   saveAsTemplate(): void {
     this.edit.saveAsTemplate(this.current());
