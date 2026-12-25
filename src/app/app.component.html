@@ -112,6 +112,13 @@
   } @error {
     <ng-container appReloadNotice />
   }
+  @defer (when progressClocks.isShown()) {
+    @if (progressClocks.isShown()) {
+      <progress-clock-widget />
+    }
+  } @error {
+    <ng-container appReloadNotice />
+  }
   @if (mobile.isActive()) {
     @if (!visualNovel.active()) {
       @defer (on immediate) {

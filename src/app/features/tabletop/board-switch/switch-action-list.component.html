@@ -345,6 +345,8 @@
         <switch-handout-fields [action]="action" [images]="images()" (actionChange)="replace(index, $event)" />
       } @else if (action.kind === 'clock') {
         <switch-clock-fields [action]="action" (actionChange)="replace(index, $event)" />
+      } @else if (action.kind === 'progress') {
+        <switch-progress-fields [action]="action" (actionChange)="replace(index, $event)" />
       } @else if (action.kind === 'focus') {
         <switch-focus-fields
           [action]="action"

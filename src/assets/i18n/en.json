@@ -8009,6 +8009,7 @@
         "deal": "Deal cards",
         "handout": "Handout",
         "clock": "Story time",
+        "progress": "Move a progress clock",
         "focus": "Bring the view",
         "turn": "Turns",
         "timer": "Timer",
@@ -8347,6 +8348,8 @@
       },
       "clockSteps": "Steps (negative goes back)",
       "clockHint": "Moves the room's clock as it is set up, and says so in the chat where the clock is set to. On a table whose sky follows the story time, the sky changes too. A clock told by the hour keeps its part of the day, and one told by parts keeps its time.",
+      "progressBy": "Segments to fill (minus to go back)",
+      "progressHint": "Moves the clock of the name chosen. One shown to the GM only moves only when the GM presses.",
       "focusOn": {
         "host": "To the switch",
         "presser": "To the presser's piece",
@@ -8868,6 +8871,25 @@
       "sky_21": "Late evening (21:00)",
       "sky_0": "Night (0:00)",
       "sky_3": "Small hours (3:00)"
+    },
+    "progressClock": {
+      "title": "Progress clocks",
+      "setting": "Make and change clocks",
+      "defaultName": "Clock",
+      "label": "{{name}} {{filled}}/{{segments}}",
+      "full": "Full",
+      "none": "There are no clocks yet. They show once the GM makes one",
+      "color": "Colour",
+      "name": "Name",
+      "segments": "Segments",
+      "newName": "Name of a new clock",
+      "add": "Make",
+      "masterOnly": "Show to the GM only",
+      "masterOnlyLater": "Available once the room server is updated",
+      "openToPlayers": "Players may move it too",
+      "announces": "Say it in the chat when moved",
+      "announce": "{{name}}: {{filled}}/{{segments}}",
+      "announceFull": "{{name}}: {{filled}}/{{segments}}, full"
     },
     "scene": {
       "title": "Scenes",
@@ -9533,6 +9555,11 @@
           "name": "Time in the story",
           "summary": "Moves the hour of the story on, and turns the sky with the time of day.",
           "keywords": "game clock time day night dawn dusk sky"
+        },
+        "progressClock": {
+          "name": "Progress clocks",
+          "summary": "Circles parted into segments, filled one at a time for all to see, such as “guards arrive: 6”. The GM can keep some to themselves.",
+          "keywords": "clock progress countdown threat segments blades gauge"
         },
         "switch": {
           "name": "Switches",
@@ -16145,6 +16172,7 @@
       "media": "Media",
       "clock": "Clock",
       "gameClock": "Time in the story",
+      "progressClocks": "Progress clocks",
       "compass": "Compass",
       "turnBar": "Turn order bar",
       "connectionQuality": "Connection quality",

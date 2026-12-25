@@ -8009,6 +8009,7 @@
         "deal": "カードを配る",
         "handout": "資料",
         "clock": "ゲーム内時間",
+        "progress": "進行度の時計を進める",
         "focus": "画面を寄せる",
         "turn": "手番",
         "timer": "タイマー",
@@ -8347,6 +8348,8 @@
       },
       "clockSteps": "進める区切り（マイナスで戻す）",
       "clockHint": "部屋の時計の設定どおりに動かし、進めたことを知らせる設定ならチャットに出します。空が「ゲーム内時間で移る空」の卓では空も変わります。時刻で数える時計では時間帯を、時間帯で数える時計では時刻を変えません。",
+      "progressBy": "進める数（マイナスで戻す）",
+      "progressHint": "名前で選んだ時計を進めます。GMだけに見せる時計は、GMが押したときだけ進みます。",
       "focusOn": {
         "host": "スイッチへ",
         "presser": "押した人のコマへ",
@@ -8868,6 +8871,25 @@
       "sky_21": "宵（21時）",
       "sky_0": "夜（0時）",
       "sky_3": "未明（3時）"
+    },
+    "progressClock": {
+      "title": "進行度の時計",
+      "setting": "時計を作る・変える",
+      "defaultName": "時計",
+      "label": "{{name}} {{filled}}/{{segments}}",
+      "full": "埋まりました",
+      "none": "まだ時計がありません。GMが作ると出ます",
+      "color": "色",
+      "name": "名前",
+      "segments": "区切りの数",
+      "newName": "新しい時計の名前",
+      "add": "作る",
+      "masterOnly": "GMだけに見せる",
+      "masterOnlyLater": "部屋のサーバーが新しくなると使えます",
+      "openToPlayers": "PLも進められる",
+      "announces": "進めたらチャットに出す",
+      "announce": "{{name}}：{{filled}}/{{segments}}",
+      "announceFull": "{{name}}：{{filled}}/{{segments}} 埋まりました"
     },
     "scene": {
       "title": "シーン",
@@ -9533,6 +9555,11 @@
           "name": "ゲーム内時間",
           "summary": "物語の中の時刻を進め、時間帯に合わせて空の色を変えます。",
           "keywords": "じかん 時刻 じこく 昼 ひる 夜 よる 朝 夕方 空 そら 時計"
+        },
+        "progressClock": {
+          "name": "進行度の時計",
+          "summary": "「警備が来るまで6」のような、円を区切った時計を全員に見せて進めます。GMだけに見せる時計も作れます。",
+          "keywords": "しんこうど とけい クロック 進捗 カウントダウン プログレス 脅威 円グラフ ゲージ"
         },
         "switch": {
           "name": "スイッチ",
@@ -16145,6 +16172,7 @@
       "media": "メディア",
       "clock": "時計",
       "gameClock": "ゲーム内時間",
+      "progressClocks": "進行度の時計",
       "compass": "方位磁石",
       "turnBar": "行動順バー",
       "connectionQuality": "通信品質",

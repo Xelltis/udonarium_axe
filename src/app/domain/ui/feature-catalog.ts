@@ -301,6 +301,10 @@ export const FEATURE_CATALOG: readonly FeatureEntry[] = [
     commands: ['widgetGameClock'],
     manual: 'screen#ゲーム内時間',
   }),
+  entry('environment', 'progressClock', 'data_usage', {
+    commands: ['widgetProgressClocks'],
+    manual: 'screen#進行度の時計',
+  }),
   entry('environment', 'switch', 'toggle_on', {
     commands: ['switchMarks', 'faintConcealed'],
     manual: 'switch',

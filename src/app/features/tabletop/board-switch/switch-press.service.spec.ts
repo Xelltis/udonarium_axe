@@ -7,6 +7,7 @@ import { ChatSpeakerService } from '@axe/application/chat/chat-speaker.service';
 import { RollAnswerService } from '@axe/application/dice/roll-answer.service';
 import { NamedCueService } from '@axe/application/media/named-cue.service';
 import { TableBgmService } from '@axe/application/media/table-bgm.service';
+import { ProgressClockService } from '@axe/application/progress-clock/progress-clock.service';
 import { BoardSceneService } from '@axe/application/tabletop/board-scene.service';
 import { ConcealmentService } from '@axe/application/tabletop/concealment.service';
 import { SwitchFlagService } from '@axe/application/tabletop/switch-flag.service';
@@ -1484,6 +1485,18 @@ describe('SwitchPressService', () => {
       expect(await presses.press(switchWith({ actions: [clock] }))).toBe('pressed');
 
       expect(setClock).toHaveBeenCalledWith(clock);
+    });
+
+    it('moves the clock of progress the switch names, for a player who may not move it by hand', async () => {
+      PeerCursor.myCursor.role = PeerRole.GameMaster;
+      const guards = TestBed.inject(ProgressClockService).add('警備', 6)!;
+      PeerCursor.myCursor.role = PeerRole.Player;
+
+      expect(
+        await presses.press(switchWith({ actions: [{ ...newSwitchAction('progress'), name: ' 警備 ', by: 2 }] }))
+      ).toBe('pressed');
+
+      expect(guards.progress).toBe(2);
     });
 
     it("changes the turn order as the switch says, knowing the presser's piece and that nothing was called up", async () => {

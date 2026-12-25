@@ -26,6 +26,7 @@ import { Party } from '@axe/domain/party/party';
 import { PeerCursor } from '@axe/domain/peer/peer-cursor';
 import { ReloadCheck } from '@axe/domain/peer/reload-check';
 import { markLoadedWithheld } from '@axe/domain/peer/withheld-table';
+import { ProgressClock } from '@axe/domain/progress-clock/progress-clock';
 import { ScenarioText } from '@axe/domain/scenario-text/scenario-text';
 import { BoardScene } from '@axe/domain/scene/board-scene';
 import { knownHere } from '@axe/domain/tabletop/board-switch/my-sight-seat';
@@ -103,6 +104,9 @@ export class Room extends GameObject implements InnerXml {
       ...BoardScene.all(),
       ...ScenarioText.all(),
       ...ObjectStore.instance.getObjects(SwitchFlag),
+      ...ObjectStore.instance
+        .getObjects(ProgressClock)
+        .filter((clock) => !clock.masterOnly || PeerCursor.isMyselfGameMaster),
       ...ObjectStore.instance.getObjects(DungeonRun),
       ...ObjectStore.instance
         .getObjects(ChatReaction)
@@ -163,6 +167,7 @@ export class Room extends GameObject implements InnerXml {
       ...ObjectStore.instance.getObjects(BoardScene),
       ...ObjectStore.instance.getObjects(ScenarioText),
       ...ObjectStore.instance.getObjects(SwitchFlag),
+      ...ObjectStore.instance.getObjects(ProgressClock),
       ...ObjectStore.instance.getObjects(DungeonRun),
       ...(bringsReactions ? ObjectStore.instance.getObjects(ChatReaction) : []),
     ];

@@ -59,6 +59,7 @@ export const AGENT_KIND_COVERAGE: Readonly<Record<string, AgentKindCoverage>> = 
   'table-move-cost': KIND,
   'board-switch': KIND,
   'switch-flag': KIND,
+  'progress-clock': KIND,
   'board-stash': KIND,
   'fog-memory': KIND,
   'engagement-zone': KIND,

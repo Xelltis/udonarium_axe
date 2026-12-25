@@ -26,6 +26,7 @@ import { AudioAnalysisService } from '@axe/application/media/audio-analysis.serv
 import { CutInService } from '@axe/application/media/cut-in.service';
 import { MinigameTableShowService } from '@axe/application/minigame/minigame-table-show.service';
 import { RolePermissionService } from '@axe/application/permission/role-permission.service';
+import { ProgressClockService } from '@axe/application/progress-clock/progress-clock.service';
 import { ReplayStateService } from '@axe/application/replay/replay-state.service';
 import { ObjectChangeService } from '@axe/application/sync/object-change.service';
 import { FirstPersonService } from '@axe/application/tabletop/first-person.service';
@@ -174,6 +175,7 @@ import { CompassComponent } from '@axe/features/widgets/compass/compass.componen
 import { ConnectionQualityComponent } from '@axe/features/widgets/connection-quality/connection-quality.component';
 import { DigitalClockComponent } from '@axe/features/widgets/digital-clock/digital-clock.component';
 import { GameClockWidgetComponent } from '@axe/features/widgets/game-clock/game-clock-widget.component';
+import { ProgressClockWidgetComponent } from '@axe/features/widgets/progress-clock/progress-clock-widget.component';
 import { RenderStatsComponent } from '@axe/features/widgets/render-stats/render-stats.component';
 import { TurnBarComponent } from '@axe/features/widgets/turn-bar/turn-bar.component';
 import { PanelDockLayerComponent } from '@axe/ui/components/panel-dock-layer/panel-dock-layer.component';
@@ -202,6 +204,7 @@ import { version as APP_VERSION } from '@pkg';
     RenderStatsComponent,
     DigitalClockComponent,
     GameClockWidgetComponent,
+    ProgressClockWidgetComponent,
     CompassComponent,
     TurnBarComponent,
     VoteWidgetComponent,
@@ -295,6 +298,7 @@ export class AppComponent {
   /** Whether the page was opened from an invitation, which the join is fetched for only then. */
   protected readonly invited = parseInviteLink(location.hash) !== null;
   protected readonly widgets = inject(WidgetVisibilityService);
+  protected readonly progressClocks = inject(ProgressClockService);
   private readonly rolePermission = inject(RolePermissionService);
   /**
    * Whether this seat draws the game master's bar, which only the game master does while it is not

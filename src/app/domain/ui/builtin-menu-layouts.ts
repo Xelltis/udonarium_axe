@@ -90,6 +90,7 @@ const FAB: MenuLayout = {
       'widgetGmToolbar',
       'widgetClock',
       'widgetGameClock',
+      'widgetProgressClocks',
       'widgetCompass',
       'widgetTurnBar',
       'widgetRecording',

@@ -24,7 +24,7 @@ export const SWITCH_ACTION_GROUPS: readonly SwitchActionGroup[] = [
   { key: 'fork', kinds: ['branch', 'choice', 'random'] },
   { key: 'link', kinds: ['switch', 'flag'] },
   { key: 'staging', kinds: ['sound', 'effect', 'cutIn', 'battle', 'focus'] },
-  { key: 'tableTime', kinds: ['showTable', 'tableSetting', 'scene', 'clock', 'timer', 'timerStop'] },
+  { key: 'tableTime', kinds: ['showTable', 'tableSetting', 'scene', 'clock', 'progress', 'timer', 'timerStop'] },
 ];
 
 /**

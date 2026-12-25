@@ -7,6 +7,7 @@ import { TRANSLATE_FN } from '@axe/application/i18n/translate.token';
 import { PointerDeviceService } from '@axe/application/input/pointer-device.service';
 import { MinigameViewService } from '@axe/application/minigame/minigame-view.service';
 import { RolePermissionService } from '@axe/application/permission/role-permission.service';
+import { ProgressClockService } from '@axe/application/progress-clock/progress-clock.service';
 import { ObjectChangeService } from '@axe/application/sync/object-change.service';
 import { FirstPersonService } from '@axe/application/tabletop/first-person.service';
 import { GroundBrushService } from '@axe/application/tabletop/ground-brush.service';
@@ -171,6 +172,7 @@ export class MenuCommandService {
   private readonly toolbarScenes = inject(ToolbarSceneService);
   private readonly recent = inject(MenuRecentService);
   private readonly widgets = inject(WidgetVisibilityService);
+  private readonly progressClocks = inject(ProgressClockService);
   private readonly buttonGuide = inject(ButtonGuideService);
   private readonly firstPerson = inject(FirstPersonService);
   private readonly startRoom = inject(StartRoomService);
@@ -562,6 +564,8 @@ export class MenuCommandService {
         return this.widgets.placeDock();
       case 'widgetTurnBar':
         return this.widgets.turnBar();
+      case 'widgetProgressClocks':
+        return this.progressClocks.isShown();
     }
   }
 
@@ -749,6 +753,9 @@ export class MenuCommandService {
         return;
       case 'widgetTurnBar':
         this.widgets.toggleTurnBar();
+        return;
+      case 'widgetProgressClocks':
+        this.progressClocks.toggleShown();
         return;
       case 'widgetCompass':
         this.widgets.toggleCompass();

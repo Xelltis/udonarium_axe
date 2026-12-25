@@ -47,6 +47,8 @@ export const SERVER_FEATURE_VERSIONS = {
   chatTabReaders: 11,
   /** A game master having somebody leave the room, and keeping them from coming back into it. */
   expelMember: 11,
+  /** Clocks of progress kept to the game master: an older server hands them to everybody. */
+  masterClocks: 11,
 } as const satisfies Record<string, number>;
 
 /** A feature that needs a room server of some protocol version on. */

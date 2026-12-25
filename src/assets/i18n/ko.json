@@ -8435,6 +8435,7 @@
         "deal": "카드 나눠주기",
         "handout": "자료",
         "clock": "게임 내 시간",
+        "progress": "진행도 시계 진행",
         "focus": "화면 이동",
         "turn": "차례",
         "timer": "타이머",
@@ -8773,6 +8774,8 @@
       },
       "clockSteps": "진행할 구간(음수는 되돌리기)",
       "clockHint": "방의 시계 설정대로 움직이고, 알리는 설정이면 채팅에 표시합니다. 하늘이 「게임 내 시간으로 바뀌는 하늘」인 테이블에서는 하늘도 바뀝니다. 시각으로 세는 시계에서는 시간대를, 시간대로 세는 시계에서는 시각을 바꾸지 않습니다.",
+      "progressBy": "진행할 칸 수 (마이너스는 되돌리기)",
+      "progressHint": "이름으로 고른 시계를 진행합니다. GM에게만 보이는 시계는 GM이 눌렀을 때만 진행합니다.",
       "focusOn": {
         "host": "스위치로",
         "presser": "누른 사람의 말로",
@@ -9294,6 +9297,25 @@
       "sky_21": "초저녁（21시）",
       "sky_0": "밤（0시）",
       "sky_3": "새벽（3시）"
+    },
+    "progressClock": {
+      "title": "진행도 시계",
+      "setting": "시계 만들기·바꾸기",
+      "defaultName": "시계",
+      "label": "{{name}} {{filled}}/{{segments}}",
+      "full": "가득 찼습니다",
+      "none": "아직 시계가 없습니다. GM이 만들면 나옵니다",
+      "color": "색",
+      "name": "이름",
+      "segments": "칸 수",
+      "newName": "새 시계 이름",
+      "add": "만들기",
+      "masterOnly": "GM에게만 보이기",
+      "masterOnlyLater": "방 서버가 새로워지면 쓸 수 있습니다",
+      "openToPlayers": "PL도 진행할 수 있음",
+      "announces": "진행하면 채팅에 알리기",
+      "announce": "{{name}}: {{filled}}/{{segments}}",
+      "announceFull": "{{name}}: {{filled}}/{{segments}} 가득 찼습니다"
     },
     "scene": {
       "title": "장면",
@@ -9959,6 +9981,11 @@
           "name": "게임 내 시간",
           "summary": "이야기 속의 시각을 진행시키고 시간대에 맞춰 하늘색을 바꿉니다.",
           "keywords": "시간 시각 낮 밤 아침 저녁 하늘 시계"
+        },
+        "progressClock": {
+          "name": "진행도 시계",
+          "summary": "“경비가 올 때까지 6”처럼 원을 나눈 시계를 모두에게 보이며 진행합니다. GM에게만 보이는 시계도 만들 수 있습니다.",
+          "keywords": "시계 진행 카운트다운 게이지 클락"
         },
         "switch": {
           "name": "스위치",
@@ -16571,6 +16598,7 @@
       "media": "미디어",
       "clock": "시계",
       "gameClock": "게임 내 시간",
+      "progressClocks": "진행도 시계",
       "compass": "나침반",
       "turnBar": "행동 순서 바",
       "connectionQuality": "통신 품질",

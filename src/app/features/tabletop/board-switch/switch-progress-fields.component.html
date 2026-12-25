@@ -1,0 +1,22 @@
+<select
+  switchChoice
+  data-testid="switch-action-progress-name"
+  [choices]="names()"
+  [missingName]="action().name"
+  [blankLabel]="'feature.boardSwitch.unchosen' | transloco"
+  [value]="action().name.trim()"
+  (picked)="setName($event)"
+></select>
+<label class="text-ui-muted flex items-center gap-1 text-[12px]">
+  {{ 'feature.boardSwitch.progressBy' | transloco }}
+  <input
+    type="number"
+    [min]="-max"
+    [max]="max"
+    class="border-ui-border-panel bg-ui-elevated text-ui-text w-16 rounded-[3px] border border-solid px-1 py-0.5 text-[12px]"
+    data-testid="switch-action-progress-by"
+    [value]="action().by"
+    (change)="setBy($any($event.target).value)"
+  />
+</label>
+<p class="text-ui-muted m-0 text-[11px]/snug">{{ 'feature.boardSwitch.progressHint' | transloco }}</p>

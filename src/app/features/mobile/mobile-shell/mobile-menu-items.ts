@@ -59,6 +59,7 @@ export const MOBILE_KEPT_COMMANDS: readonly string[] = [
   'targetList',
   'objectList',
   'partyList',
+  'widgetProgressClocks',
   'darkness',
   'turnPrev',
   'turnNext',

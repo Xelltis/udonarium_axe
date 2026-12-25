@@ -1,4 +1,5 @@
 import { MAX_GAME_CLOCK_PERIODS } from '@axe/domain/game-clock/game-clock';
+import { MAX_CLOCK_SEGMENTS } from '@axe/domain/progress-clock/progress-clock';
 import type { SwitchActionBase, SwitchTargetRef } from '@axe/domain/tabletop/board-switch/switch-definition';
 import {
   namesSwitchTarget,
@@ -156,6 +157,16 @@ export interface SwitchClock extends SwitchActionBase {
   minutes: number;
 }
 
+/** As many segments as a switch moves a clock of progress on or back at once. */
+export const MAX_SWITCH_PROGRESS = MAX_CLOCK_SEGMENTS;
+
+/** One of the room's clocks of progress, by its name, moved on so many segments, or back below nought. */
+export interface SwitchProgress extends SwitchActionBase {
+  kind: 'progress';
+  name: string;
+  by: number;
+}
+
 /** What a switch turns the room's screens to: the switch, the presser's piece, a cell, or a thing. */
 export const SWITCH_FOCUS_ON = ['host', 'presser', 'cell', 'thing'] as const;
 
@@ -206,6 +217,7 @@ export type SwitchEffectAction =
   | SwitchDeal
   | SwitchHandout
   | SwitchClock
+  | SwitchProgress
   | SwitchFocus
   | SwitchTurn
   | SwitchTimerStop;
@@ -218,6 +230,7 @@ export const SWITCH_EFFECT_KINDS = [
   'deal',
   'handout',
   'clock',
+  'progress',
   'focus',
   'turn',
   'timerStop',
@@ -238,6 +251,7 @@ const KEYS: Record<SwitchEffectKind, readonly string[]> = {
   deal: ['kind', 'delayMs', 'deck', 'count', 'to'],
   handout: ['kind', 'delayMs', 'title', 'image', 'text'],
   clock: ['kind', 'delayMs', 'move', 'steps', 'period', 'minutes'],
+  progress: ['kind', 'delayMs', 'name', 'by'],
   focus: ['kind', 'delayMs', 'on', 'col', 'row', 'target'],
   turn: ['kind', 'delayMs', 'move', 'who', 'target'],
   timerStop: ['kind', 'delayMs', 'title'],
@@ -328,6 +342,14 @@ export function readEffectAction(raw: Record<string, unknown>, delayMs: number):
         period: readSwitchCount(raw['period'], 0, MAX_SWITCH_PERIOD, 0),
         minutes: readSwitchCount(raw['minutes'], 0, LAST_SWITCH_MINUTE, 0),
       };
+    case 'progress':
+      return {
+        kind,
+        delayMs,
+        extra,
+        name: readSwitchText(raw['name']),
+        by: readSwitchCount(raw['by'], -MAX_SWITCH_PROGRESS, MAX_SWITCH_PROGRESS, 1),
+      };
     case 'focus':
       return {
         kind,
@@ -384,6 +406,8 @@ export function newEffectAction(kind: SwitchEffectKind): SwitchEffectAction {
       return { ...base, kind, title: '', image: nothingNamed(), text: '' };
     case 'clock':
       return { ...base, kind, move: 'advance', steps: 1, period: 0, minutes: 0 };
+    case 'progress':
+      return { ...base, kind, name: '', by: 1 };
     case 'focus':
       return { ...base, kind, on: 'host', col: 0, row: 0, target: nothingNamed() };
     case 'turn':
@@ -416,6 +440,8 @@ export function effectDoesAnything(action: SwitchEffectAction): boolean {
       return action.title.trim().length > 0 || action.text.trim().length > 0 || namesSwitchTarget(action.image);
     case 'clock':
       return action.move !== 'advance' || action.steps !== 0;
+    case 'progress':
+      return action.name.trim().length > 0 && action.by !== 0;
     case 'focus':
       return action.on !== 'thing' || namesSwitchTarget(action.target);
     case 'turn':

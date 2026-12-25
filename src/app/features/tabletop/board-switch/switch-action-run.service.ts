@@ -393,6 +393,9 @@ export class SwitchActionRunService {
       case 'handout':
         this.tableActions.showHandout(action, this.tablePress(context));
         return;
+      case 'progress':
+        this.roomActions.moveProgress(action);
+        return;
       case 'clock':
         this.roomActions.setClock(action);
         return;
