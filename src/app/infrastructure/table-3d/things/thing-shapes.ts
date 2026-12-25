@@ -192,82 +192,143 @@ function sword(kit: ThingKit): void {
   kit.ball([-0.215, 0, 0], 0.034, 8, ENAMEL);
 }
 
-/** What the flat of a great sword is of, and the edge that burns about it in the colour of the effect. */
-const BLACK_STEEL: Paint = { color: '#17131a', metal: 0.3 };
-const PALE_BEVEL: Paint = { color: '#f4f0e8', metal: 0.25 };
-const BURNING: Paint = { color: '#ffffff', tinted: 1, metal: 0.15 };
-/** The outline of its blade to one side, from its shoulder to its point: how far along it is and how far out. */
-const BROAD_BLADE: readonly Flat[] = [
-  [-0.225, 0.11],
-  [-0.195, 0.168],
-  [0, 0.16],
-  [0.2, 0.152],
-  [0.32, 0.135],
-  [0.415, 0.093],
-  [0.47, 0.046],
+/** The iron of a great sword: raw and dark on its flat, in the greys the hammer left, and worn bright along its edge. */
+const RAW_IRON: Paint = { color: '#4a494d', metal: 0.35 };
+const HAMMERED: readonly Paint[] = ['#55545a', '#3f3e43', '#5f5d61', '#47454b'].map((color) => ({
+  color,
+  metal: 0.35,
+}));
+const WORN_EDGE: Paint = { color: '#b4b5b8', metal: 0.75 };
+const SCORED: Paint = { color: '#85858a', metal: 0.6 };
+const FORGE_BLACK: Paint = { color: '#36373d', metal: 0.75 };
+const BANDAGE: Paint = { color: '#8c7a62' };
+/** Its outline: a slab as wide at its point as at its guard, cut off slantwise, its edges chipped, never two alike. */
+const SLAB: readonly Flat[] = [
+  [-0.235, 0.1193],
+  [-0.15, 0.126],
+  [-0.055, 0.1226],
+  [-0.03, 0.1151],
+  [0.0, 0.1252],
+  [0.12, 0.1268],
+  [0.2, 0.1235],
+  [0.222, 0.1134],
+  [0.25, 0.1243],
+  [0.345, 0.126],
+  [0.43, 0.0689],
+  [0.5, -0.0101],
+  [0.445, -0.0638],
+  [0.365, -0.1235],
+  [0.28, -0.1268],
+  [0.17, -0.1235],
+  [0.145, -0.1117],
+  [0.115, -0.1243],
+  [-0.02, -0.126],
+  [-0.1, -0.1218],
+  [-0.122, -0.1134],
+  [-0.15, -0.1235],
+  [-0.235, -0.1201],
+];
+/** Where the hammer left its marks on the flat: the corners of each, laid a hair over the slab. */
+const HAMMER_MARKS: readonly (readonly Flat[])[] = [
+  [
+    [-0.2, 0.0798],
+    [-0.09, 0.084],
+    [-0.06, 0.0168],
+    [-0.17, 0.0],
+  ],
+  [
+    [-0.07, 0.084],
+    [0.07, 0.0798],
+    [0.05, 0.0252],
+    [-0.04, 0.0168],
+  ],
+  [
+    [0.09, 0.0823],
+    [0.24, 0.084],
+    [0.22, 0.0294],
+    [0.07, 0.021],
+  ],
+  [
+    [0.26, 0.0756],
+    [0.34, 0.0672],
+    [0.39, 0.0168],
+    [0.24, 0.0252],
+  ],
+  [
+    [-0.21, -0.0168],
+    [-0.1, -0.0084],
+    [-0.11, -0.0798],
+    [-0.2, -0.084],
+  ],
+  [
+    [-0.08, -0.0042],
+    [0.04, 0.0042],
+    [0.06, -0.0756],
+    [-0.07, -0.0823],
+  ],
+  [
+    [0.07, 0.0],
+    [0.21, 0.0084],
+    [0.2, -0.0798],
+    [0.08, -0.084],
+  ],
+  [
+    [0.23, 0.0042],
+    [0.38, -0.0042],
+    [0.34, -0.0714],
+    [0.22, -0.0798],
+  ],
+];
+/** Scores across the flat: from where to where, each a thin line of bare metal. */
+const SCORES: readonly (readonly [number, number, number, number])[] = [
+  [-0.12, 0.0672, 0.05, -0.0252],
+  [0.1, -0.0672, 0.27, 0.0504],
+  [0.16, 0.0588, 0.31, 0.0126],
+  [-0.18, -0.0252, -0.05, -0.0714],
 ];
 
-/** The blade's outline all round, drawn in towards its middle line by a share and short of its point by a length. */
-function broadBlade(share: number, short: number): Flat[] {
-  const side = BROAD_BLADE.map(([x, y]): Flat => [x > 0 ? x - (x * short) / 0.5 : x + short * 0.4, y * share]);
-  return [...side, [0.5 - short * 1.25, 0], ...side.map(([x, y]): Flat => [x, -y]).reverse()];
-}
-
 /**
- * A great sword as broad as a cleaver: a flat of black steel within a pale bevel, an edge burning in the colour
- * of the effect all round it and a line of it let into the fuller, on a guard like a pair of horns.
+ * A great sword that is a slab of iron before it is a sword: too broad, too thick and as wide at its point as at
+ * its guard, hammered out and never dressed, its edge chipped and worn bright. Its guard is a bar of iron riveted
+ * on, and its long grip is bound in rags, an end of them in the colour of the effect.
  */
 function greatsword(kit: ThingKit): void {
-  kit.plate(broadBlade(1, 0), 0.034, 0.02, BURNING);
-  kit.plate(broadBlade(0.8, 0.035), 0.054, 0.014, PALE_BEVEL, EDGE);
-  kit.plate(broadBlade(0.6, 0.085), 0.07, 0.012, BLACK_STEEL, IRON);
-  kit.plate(
-    [
-      [-0.17, 0.014],
-      [0.24, 0.011],
-      [0.32, 0],
-      [0.24, -0.011],
-      [-0.17, -0.014],
-    ],
-    0.077,
-    0.005,
-    BURNING
-  );
-  for (const x of [-0.1, 0.02, 0.14]) {
+  const HALF = 0.042;
+  kit.plate(SLAB, HALF * 2, 0.029, RAW_IRON, WORN_EDGE);
+  HAMMER_MARKS.forEach((mark, at) => kit.plate(mark, HALF * 2 + 0.006, 0.005, HAMMERED[at % HAMMERED.length]));
+  for (const [x0, y0, x1, y1] of SCORES) {
+    const long = Math.hypot(x1 - x0, y1 - y0);
+    const [ax, ay] = [(-(y1 - y0) / long) * 0.0032, ((x1 - x0) / long) * 0.0032];
     kit.plate(
       [
-        [x - 0.034, 0],
-        [x, 0.033],
-        [x + 0.034, 0],
-        [x, -0.033],
+        [x0, y0],
+        [(x0 + x1) / 2 + ax, (y0 + y1) / 2 + ay],
+        [x1, y1],
+        [(x0 + x1) / 2 - ax, (y0 + y1) / 2 - ay],
       ],
-      0.082,
-      0.008,
-      BURNING
+      HALF * 2 + 0.012,
+      0,
+      SCORED
     );
   }
-  for (const side of [1, -1]) {
-    kit.plate(
-      [
-        [-0.275, 0],
-        [-0.272, side * 0.14],
-        [-0.24, side * 0.235],
-        [-0.16, side * 0.275],
-        [-0.2, side * 0.18],
-        [-0.215, 0],
-      ],
-      0.1,
-      0.018,
-      IRON,
-      GOLD
-    );
+  kit.box([-0.255, 0, 0], [0.055, 0.31, 0.112], 0.011, FORGE_BLACK, STEEL);
+  for (const y of [-0.105, 0, 0.105]) {
+    for (const up of [1, -1]) kit.ball([-0.255, y, up * 0.055], 0.015, 6, WORN_EDGE);
   }
-  kit.box([-0.245, 0, 0], [0.075, 0.11, 0.115], 0.018, IRON, GOLD);
-  kit.ball([-0.245, 0, 0], 0.066, 10, ENAMEL, X, 0.6);
-  kit.rod([-0.27, 0, 0], [-0.45, 0, 0], 0.031, 0.027, 8, LEATHER);
-  wound(kit, -0.44, -0.29, 0.032, 6, IRON);
-  kit.ball([-0.462, 0, 0], 0.05, 10, GOLD);
-  kit.ring([-0.462, 0, 0], X, 0.05, 0.012, 10, IRON);
+  kit.rod([-0.28, 0, 0], [-0.47, 0, 0], 0.029, 0.027, 8, LEATHER);
+  wound(kit, -0.465, -0.29, 0.033, 8, BANDAGE);
+  for (const [out, down, far] of [
+    [0.05, 0.03, 0.13],
+    [-0.035, 0.05, 0.1],
+  ]) {
+    const [from, to]: [Place, Place] = [
+      [-0.45, 0.02, 0.02],
+      [-0.45, -0.02, 0.02],
+    ];
+    const end: Place = [-0.45 - far, out, down];
+    kit.face([from, to, end], DYED).face([end, to, from], DYED);
+  }
+  kit.box([-0.478, 0, 0], [0.036, 0.078, 0.078], 0.011, FORGE_BLACK, STEEL);
 }
 
 /** A leaf of a spearhead at the end of a shaft. */

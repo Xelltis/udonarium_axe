@@ -144,7 +144,7 @@ describe('a cleave', () => {
     expect(tip.x).toBeGreaterThan(TARGET.x + CELL * 0.4);
     expect(blade.z).toBeGreaterThan(CELL * 1.5);
     expect(blade.shape).toBe('greatsword');
-    expect(blade.size).toBeGreaterThan(CELL * 2.4);
+    expect(blade.size).toBeGreaterThan(CELL * 3.2);
     expect(hushOf(held)).toBeDefined();
     expect(held.motes.filter((mote) => mote.shape === 'spark').length).toBeGreaterThan(0);
   });

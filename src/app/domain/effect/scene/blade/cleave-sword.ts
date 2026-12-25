@@ -14,8 +14,8 @@ import { glow, type Point } from '@axe/domain/effect/scene/parts';
  */
 
 /** How long the blade is, in cells, and against how tall the target stands, at the least. */
-const LENGTH_CELLS = 2.5;
-const LENGTH_BY_TALL = 2;
+const LENGTH_CELLS = 3.4;
+const LENGTH_BY_TALL = 2.7;
 /** Where along the blade, from its point, it is held. */
 const HELD_AT = 0.86;
 /** How far over the target's head it is held raised, and on its caster's side, in cells. */
@@ -33,10 +33,10 @@ const FAN_WIDE = 0.62;
 const FAN_STEPS = 24;
 /** Where the light thrown off its edge lies on either side, by shares of its length: from its point, out from its middle, and how wide. */
 const EDGE_LIT: readonly (readonly [share: number, out: number, wide: number])[] = [
-  [0, 0.02, 0.05],
-  [0.12, 0.13, 0.13],
-  [0.4, 0.19, 0.16],
-  [0.7, 0.2, 0.1],
+  [0, 0.02, 0.04],
+  [0.12, 0.11, 0.1],
+  [0.4, 0.15, 0.12],
+  [0.7, 0.16, 0.08],
 ];
 /** Where along the blade, from its point, a glint sets out from towards its point. */
 const GLINT_FROM = 0.72;
@@ -143,8 +143,8 @@ export interface CleaveLook {
 }
 
 /**
- * The blade held so: a great sword as broad as a cleaver, of solid black steel with an edge burning in its own
- * colour turned the way it falls, light only as it forms, a glint running down it to its point.
+ * The blade held so: a great sword that is a slab of raw iron, its worn edge turned the way it falls, light only
+ * as it forms, a glint running down it to its point and a little of its colour thrown off its edge.
  */
 export function drawCleaveSword(
   drawn: Staged,
@@ -187,7 +187,7 @@ export function drawCleaveSword(
       points: EDGE_LIT.map(([share, out]) => beside(share, out)),
       widths: EDGE_LIT.map(([, , wide]) => sword.length * wide),
       color: look.tones.glow,
-      alpha: 0.5 * look.alpha,
+      alpha: 0.2 * look.alpha,
       blend: 'light',
       soft: 1,
     });
