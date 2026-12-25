@@ -120,7 +120,7 @@ describe('generateDungeon()', () => {
   });
 
   it('breaks the outer wall in exactly one place for a tunnel mouth', () => {
-    for (const id of DUNGEON_ATMOSPHERE_IDS.filter((each) => !atmosphereById(each).rooms?.round)) {
+    for (const id of DUNGEON_ATMOSPHERE_IDS) {
       for (const seed of SEEDS) {
         const layout = generateDungeon({ atmosphere: id, roomCount: 8, seed, entrance: 'tunnel' });
         expect(layout.mouth).not.toBeNull();
@@ -592,20 +592,11 @@ describe('a round tower', () => {
     }
   });
 
-  it('holds about as many rooms as asked for on squares, as many as an oblong place does', () => {
-    for (const roomCount of [12, 16, 20]) {
-      const rooms = SEEDS.map((seed) => generateDungeon({ atmosphere: 'wizardTower', roomCount, seed }).rooms.length);
-      const mean = rooms.reduce((sum, count) => sum + count, 0) / rooms.length;
-      expect(mean, `${roomCount}`).toBeGreaterThanOrEqual(roomCount * 0.9);
-    }
-  });
-
-  it('stands on a square board and builds and paints nothing outside its round, on squares and hexes', () => {
+  it('builds and paints nothing outside its round, on squares and hexes', () => {
     for (const gridType of [GridType.SQUARE, GridType.HEX_VERTICAL, GridType.HEX_HORIZONTAL]) {
       for (const seed of SEEDS) {
         const { layout, blocks } = planDungeon({ atmosphere: 'wizardTower', roomCount: 8, seed, gridType });
         const at = `${gridType} ${seed}`;
-        expect(layout.width, at).toBe(layout.height);
         const outside = layout.outside!;
         expect(outside.some(Boolean), at).toBe(true);
         const covers = (rect: { x: number; y: number; w: number; h: number }) => {

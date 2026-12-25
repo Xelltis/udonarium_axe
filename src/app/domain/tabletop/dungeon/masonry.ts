@@ -10,13 +10,14 @@ import {
   DungeonRoomRole,
   type DungeonStone,
 } from '@axe/domain/tabletop/dungeon/dungeon-layout';
+import type { GridType } from '@axe/domain/tabletop/grid-type';
 
 /**
  * The ways the rooms of a floor of masonry are laid: halls opening straight into one another, vaults with
- * passages between them, chambers dug out of the rock with tunnels between them, or a keep laid out the same
- * on both sides of its middle.
+ * passages between them, chambers dug out of the rock with tunnels between them, a keep laid out the same
+ * on both sides of its middle, or a round tower parted into rooms from wall to wall.
  */
-export const MASONRY_PLANS = ['halls', 'vaults', 'caverns', 'keep'] as const;
+export const MASONRY_PLANS = ['halls', 'vaults', 'caverns', 'keep', 'tower'] as const;
 export type MasonryPlan = (typeof MASONRY_PLANS)[number];
 
 /** What a floor of masonry is asked for: the board, how many rooms, and the seed it is to be written down with. */
@@ -26,6 +27,8 @@ export interface MasonryRequest {
   height: number;
   roomCount: number;
   seed: number;
+  /** What shape the cells are, for a place whose own shape is measured on the table. Left out, squares. */
+  gridType?: GridType;
 }
 
 /** The least floor the party is let into. */

@@ -21,19 +21,6 @@ describe('cutAwayRock()', () => {
     const outside = Array.from({ length: 5 }, (_, y) => [...layout.outside!.subarray(y * 6, y * 6 + 6)].join(''));
     expect(outside).toEqual(['000011', '000011', '000011', '000011', '111111']);
   });
-
-  it('keeps the wall round a round place whole, though nothing dug touches all of it', () => {
-    const { outside, width, height } = generateDungeon({ atmosphere: 'wizardTower', roomCount: 8, seed: 7 });
-    const isOut = (x: number, y: number) => x < 0 || y < 0 || x >= width || y >= height || !!outside![y * width + x];
-    const rows = Array.from({ length: height }, (_, y) =>
-      Array.from({ length: width }, (_, x) => x).filter((x) => !isOut(x, y))
-    );
-
-    expect(rows.every((cells) => cells.length > 0)).toBe(true);
-    for (const [y, cells] of rows.entries()) {
-      expect(isOut(cells[0] - 1, y) && isOut(cells[cells.length - 1] + 1, y)).toBe(true);
-    }
-  });
 });
 
 describe('leavePillars()', () => {

@@ -4024,7 +4024,7 @@
             "chamber": "작업실"
           },
           "wizardTower": {
-            "entrance": "나선 계단실",
+            "entrance": "계단실",
             "hall": "소환의 방",
             "treasure": "비보고",
             "boss": "마법사의 서재",
@@ -4242,7 +4242,8 @@
           "tortureRack": "고문대",
           "hangingChains": "매달린 사슬",
           "bloodSigil": "피의 마법진",
-          "throneSigil": "옥좌의 마법진"
+          "throneSigil": "옥좌의 마법진",
+          "summoningCircle": "소환의 마법진"
         },
         "summary": {
           "title": "던전 개요",

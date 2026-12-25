@@ -574,7 +574,7 @@ export function layoutToBlocks(
   const gridType = options.gridType ?? GridType.SQUARE;
   const kit = wallKitOf(atmosphere, options);
 
-  // A round place is no wider than its round: what lies outside it is no part of it, and stands bare.
+  // The rock no room touches is no part of the place, and nothing is built on it.
   const rockMask = maskOfKind(layout, [DungeonCell.Rock]);
   layout.outside?.forEach((outside, cell) => {
     if (outside) rockMask[cell] = 0;

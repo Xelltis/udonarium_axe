@@ -391,6 +391,15 @@ export const FURNISHING_SHAPES: Record<FurnishingId, FurnishingShape> = {
     whole: true,
     floor: true,
   },
+  summoningCircle: {
+    skin: { side: 'obsidian', top: 'stone_mosaic' },
+    height: 0.05,
+    fill: 1,
+    blocksSight: false,
+    cells: { w: 5, d: 5 },
+    whole: true,
+    floor: true,
+  },
   shrine: { skin: { side: 'wall_ashlar', top: 'stone_tile' }, height: 1.9, fill: 0.8, blocksSight: false, whole: true },
   lever: { skin: { side: 'wall_ashlar', top: 'stone_tile' }, height: 0.84, fill: 0.7, blocksSight: false, whole: true },
   holyFountain: {

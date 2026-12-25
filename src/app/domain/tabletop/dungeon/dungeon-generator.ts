@@ -29,6 +29,7 @@ import { assignRoomRoles, assignRoomSets, waysByDoor, waysByPassage } from '@axe
 import { fitBoardTo, generateRoomsAndMazes } from '@axe/domain/tabletop/dungeon/rooms-and-mazes';
 import { cutWaterways, reliefOfWaterways } from '@axe/domain/tabletop/dungeon/sewer-channels';
 import { standStairsByWalls } from '@axe/domain/tabletop/dungeon/stairs-by-walls';
+import { generateTower, towerBoardFor } from '@axe/domain/tabletop/dungeon/tower';
 import { clampTrapCount, placeTraps } from '@axe/domain/tabletop/dungeon/trap-placing';
 import { openTunnelMouth } from '@axe/domain/tabletop/dungeon/tunnel-mouth';
 import { generateVaults, vaultBoardFor } from '@axe/domain/tabletop/dungeon/vaults';
@@ -36,7 +37,7 @@ import { cutAwayRock, leavePillars, wearWalls } from '@axe/domain/tabletop/dunge
 import { GridType } from '@axe/domain/tabletop/game-table';
 import { isHexGrid } from '@axe/domain/tabletop/hex-geometry';
 import { MapBlocks } from '@axe/domain/tabletop/map-blocks';
-import { boardSizeOn, cellCentre, MapGrid, mergeSpanFor } from '@axe/domain/tabletop/map-grid';
+import { boardSizeOn, MapGrid, mergeSpanFor } from '@axe/domain/tabletop/map-grid';
 
 export const MIN_ROOM_COUNT = 3;
 export const MAX_ROOM_COUNT = 20;
@@ -44,18 +45,6 @@ export const MAX_ROOM_COUNT = 20;
 export const MAX_BOARD_WIDTH = 50;
 export const MAX_BOARD_HEIGHT = 38;
 
-/** How much larger a round place's board is made than its round alone would take: its rim and the board's corners hold no room. */
-const ROUND_SLACK = 1.15;
-
-/**
- * How much smaller a round place's board is made on hexes, and the longest side it is made from there.
- * A board of hexes is made smaller, as every one of its cells is a block of its own; a round place
- * builds nothing outside its round, so it is made only a little smaller, from a side no longer than
- * an oblong board is tall, which keeps its blocks within what a table carries however many rooms are
- * asked for.
- */
-const ROUND_HEX_FACTOR = 0.95;
-const ROUND_HEX_LONGEST = MAX_BOARD_HEIGHT;
 /** A cave merges worse than a set of rooms, so it gets a smaller board for the same count. */
 const CAVE_BOARD_SCALE = 1;
 
@@ -103,13 +92,19 @@ export function clampRoomCount(roomCount: number): number {
 const MASONRIES: Readonly<
   Record<
     MasonryPlan,
-    { dig: (request: MasonryRequest, rng: () => number) => DungeonLayout; board: (rooms: number) => DungeonBoardSize }
+    {
+      dig: (request: MasonryRequest, rng: () => number) => DungeonLayout;
+      board: (rooms: number) => DungeonBoardSize;
+      /** The board it is dug on where the cells are hexes, for one that is not made smaller there as the others are. */
+      hexBoard?: (rooms: number) => DungeonBoardSize;
+    }
   >
 > = {
   halls: { dig: generateHalls, board: hallBoardFor },
   vaults: { dig: generateVaults, board: vaultBoardFor },
   caverns: { dig: generateCaverns, board: cavernBoardFor },
   keep: { dig: generateKeep, board: keepBoardFor },
+  tower: { dig: generateTower, board: towerBoardFor, hexBoard: (rooms) => towerBoardFor(rooms, true) },
 };
 
 /** What an atmosphere digs with: the shape of its cave, the plan of its rooms, or a plan of masonry, which needs no more. */
@@ -192,14 +187,6 @@ export function boardSizeFor(
   const about = (atmosphere.about?.margin ?? 0) * 2;
   const width = Math.min(MAX_BOARD_WIDTH - about, Math.round((22 + rooms * 1.8) * spread));
   const height = Math.min(MAX_BOARD_HEIGHT - about, Math.round((16 + rooms * 1.4) * spread));
-  if (atmosphere.rooms?.round) {
-    // A round place on a square board, as much floor inside its round as the oblong board would hold,
-    // and more for what its rim and the corners of the board leave no room to dig: as long a side as
-    // the oblong board's longest, which holds as much inside its round as the largest oblong one.
-    const round = Math.sqrt((width * height * 4) / Math.PI) * ROUND_SLACK;
-    const side = fitBoardTo(Math.min(MAX_BOARD_WIDTH, Math.round(round)), wide);
-    return { width: side, height: side };
-  }
   return { width: fitBoardTo(width, wide), height: fitBoardTo(height, wide) };
 }
 
@@ -225,16 +212,13 @@ export function generateDungeon(request: DungeonRequest): DungeonLayout {
   const widths = corridorWidthsFor(atmosphere, request.corridorWidth);
   const asked = boardSizeFor(atmosphere, rooms, widths.most);
   const gridType = request.gridType ?? GridType.SQUARE;
-  const roundOnHexes = Math.round(Math.min(asked.width, ROUND_HEX_LONGEST) * ROUND_HEX_FACTOR);
-  const { width, height } =
-    atmosphere.rooms?.round && isHexGrid(gridType)
-      ? { width: roundOnHexes, height: roundOnHexes }
-      : boardSizeOn(asked, { type: gridType, sizePx: 1 });
-  const rng = seededRandom(request.seed);
   const digging = diggingOf(atmosphere);
+  const hexBoard = digging.masonry && isHexGrid(gridType) ? MASONRIES[digging.masonry].hexBoard : undefined;
+  const { width, height } = hexBoard?.(rooms) ?? boardSizeOn(asked, { type: gridType, sizePx: 1 });
+  const rng = seededRandom(request.seed);
 
   const layout = digging.masonry
-    ? MASONRIES[digging.masonry].dig({ width, height, roomCount: rooms, seed: request.seed }, rng)
+    ? MASONRIES[digging.masonry].dig({ width, height, roomCount: rooms, seed: request.seed, gridType }, rng)
     : digging.cave
       ? generateCave(
           {
@@ -266,12 +250,6 @@ export function generateDungeon(request: DungeonRequest): DungeonLayout {
             minCorridor: widths.least,
             maxCorridor: widths.most,
             seed: request.seed,
-            ...(digging.rooms.round
-              ? {
-                  round: (x: number, y: number) =>
-                    cellCentre({ x, y }, { type: request.gridType ?? GridType.SQUARE, sizePx: 1 }),
-                }
-              : {}),
           },
           rng
         );

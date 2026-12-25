@@ -75,7 +75,15 @@ async function buildDungeon(page: Page, gridLabel: string, atmosphere?: string, 
   await settleUntilVisible(page, goTo, 120000);
   await goTo.click();
   await settle(page, 400);
-  await expect.poll(() => page.evaluate(() => window.__axeTable?.sceneStats()?.chunks ?? 0)).toBeGreaterThan(0);
+  // A place may be built of boxes, of models, or of both.
+  await expect
+    .poll(() =>
+      page.evaluate(() => {
+        const stats = window.__axeTable?.sceneStats();
+        return stats ? stats.chunks + stats.models : 0;
+      })
+    )
+    .toBeGreaterThan(0);
 }
 
 /**

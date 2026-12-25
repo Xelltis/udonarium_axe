@@ -54,8 +54,6 @@ export interface RoomPlan {
   shapes: readonly RoomShape[];
   /** How wide a passage is cut when the table has not said, in cells. Left out, one. */
   corridor?: number;
-  /** Whether the place is round, as a floor of a tower is, on a square board. Left out, it fills the board. */
-  round?: boolean;
 }
 
 export interface CaveShape {
@@ -1116,11 +1114,11 @@ export const DUNGEON_ATMOSPHERES: Record<DungeonAtmosphereId, DungeonAtmosphere>
     ],
   },
   /**
-   * A floor of a wizard's tower: round, walled in stone, its rooms opening off passages that wind
-   * between them, a spiral stair the way up and down.
+   * A floor of a wizard's tower: round, walled in stone, and rooms from wall to wall, each opening straight
+   * into those beside it, about a round hall at its heart.
    *
-   * The stair comes up in a room lit by candles, watched over by a gargoyle. The biggest room is the
-   * summoning chamber, a circle of runes glowing on its floor; the hardest to reach keeps the
+   * The stair comes up in a room lit by candles, watched over by a gargoyle. The biggest room, or the
+   * hall, is the summoning chamber, a circle of runes glowing on its floor; the hardest to reach keeps the
    * wizard's treasures round a crystal floating over its pedestal; and the deepest is the wizard's
    * own study, its desk among bookshelves. The dead ends are stores of jars and ingredients, and the
    * small rooms are kept in turn as a library, a workshop round a cauldron, an observatory with its
@@ -1128,7 +1126,7 @@ export const DUNGEON_ATMOSPHERES: Record<DungeonAtmosphereId, DungeonAtmosphere>
    */
   wizardTower: {
     id: 'wizardTower',
-    algorithm: 'rooms',
+    algorithm: 'tower',
     defaultWall: 'wall_ashlar',
     defaultFloor: 'oak_parquet',
     wallHeight: 2.5,
@@ -1141,24 +1139,15 @@ export const DUNGEON_ATMOSPHERES: Record<DungeonAtmosphereId, DungeonAtmosphere>
     entrance: 'stair',
     doorStyle: 'swing',
     wallKit: 'wall_stoneDungeon',
-    cutAway: true,
     skyKind: 'dark',
     door: 'door_wood',
     stairs: { up: 'stair_spiral', down: 'stair_spiral' },
+    stairModels: { up: 'stone_stairsUp', down: 'stone_stairsDown' },
     lighting: { wall: ['sconce'], open: ['stand'], colors: ['#b48cff', '#7fd6ff', '#ffcf7a'] },
     roleNames: 'wizardTower',
     roomSets: { chamber: ['library', 'workshop', 'observatory', 'bedroom'] },
-    rooms: {
-      minRoom: 5,
-      maxRoom: 7,
-      windingPercent: 30,
-      extraConnectorChance: 0.1,
-      wallBreakChance: 0,
-      shapes: ['rect', 'circle'],
-      round: true,
-    },
     furnishings: [
-      { piece: 'magicCircle', arrangement: 'centre', roles: ['hall'], every: 0 },
+      { piece: 'summoningCircle', arrangement: 'centre', roles: ['hall'], every: 0, instead: 'magicCircle' },
       { piece: 'crystalPedestal', arrangement: 'centre', roles: ['treasure'], every: 0 },
       { piece: 'cauldron', arrangement: 'centre', roles: ['chamber'], every: 0, set: 'workshop' },
       { piece: 'orrery', arrangement: 'centre', roles: ['chamber'], every: 0, set: 'observatory' },

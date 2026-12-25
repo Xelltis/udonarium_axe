@@ -23,20 +23,10 @@ export interface WornWalls {
 
 /**
  * Leaves the rock past the outer walls of a place out of it: only the stone something of the place touches is
- * built, with nothing beyond it. What lies outside a round place stays outside, and the wall round it stands.
+ * built, with nothing beyond it.
  */
 export function cutAwayRock(layout: DungeonLayout): void {
-  const buried = buriedRock(layout);
-  const { width, height, outside } = layout;
-  if (outside) {
-    const isOut = (x: number, y: number) => x < 0 || y < 0 || x >= width || y >= height || outside[y * width + x] === 1;
-    for (let cell = 0; cell < buried.length; cell++) {
-      const [x, y] = [cell % width, Math.floor(cell / width)];
-      if (isOut(x, y)) buried[cell] = 1;
-      else if (SQUARE_STEPS_WITH_CORNERS.some(([dx, dy]) => isOut(x + dx, y + dy))) buried[cell] = 0;
-    }
-  }
-  layout.outside = buried;
+  layout.outside = buriedRock(layout);
 }
 
 /**
