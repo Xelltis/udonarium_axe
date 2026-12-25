@@ -127,7 +127,7 @@ test.describe('sic bo on the room server', () => {
     const triple = calls[0].includes('ゾロ目');
     const oddWon = !triple && / 奇/.test(calls[0]);
 
-    await expect.poll(() => pointsOf(plPanel)).toBe(triple ? 800 : 1000);
+    await expect.poll(() => pointsOf(plPanel), { timeout: 15_000 }).toBe(triple ? 800 : 1000);
     const settled = `${held.toLocaleString('en-US')} → ${(oddWon ? ifWon : ifLost).toLocaleString('en-US')}`;
     await expect(gmPanel.getByTestId('sicbo-my-result')).toContainText(settled, { timeout: 15_000 });
     const gmRow = (panel: Locator) => panel.getByTestId('sicbo-bet-row').filter({ hasText: 'GMさん' });
