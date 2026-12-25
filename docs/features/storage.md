@@ -47,6 +47,16 @@
 - **絵のままの壁** — 厚み0.05マスの地形に、透明な画像（`assets/images/clear.png`）を貼る。画像の1枚もない地形はガラスとして描かれるので、見えなくするには画像が要る。厚みを0にしないのは、厚みのない板が、斜めに通るマスを丸ごと塞ぐため（[移動範囲](movement.md#移動範囲)）
 - **絵の大きさ** — 2MBを超える絵は`shrinkFileToFit`で縮める。収まらなければ、テーブルを作らずに知らせる
 
+## PDFの資料
+
+- **受け口** — PDF（`core/storage/pdf-file`の`isPdfFile`）は、`FileArchiver`が`pdfDropped$`で渡す。`DocumentsEventHandlerService`（`features/documents`）が`DocumentsInboxService`に入れてパネルを開き、パネルが取り出す。パネル・読み取りの部品（`pdfjs-dist`）・文字の表は、どれも初めて使うときに取りに行く
+- **部屋に送らない** — PDFは`ImageStorage`にも部屋の保存にも入れない。一覧としおりは席の設定でもなく、ブラウザごとの`DocumentStore`（`core/storage/document-store`、データベースは`axe-documents`）にだけ書く。一覧の`entries`とファイルの`files`を分け、ページをめくるたびに書くのは一覧の1件だけにする
+- **ファイルのまま持つ** — ほかの置き場はバイトに読み出してから書くが、PDFは数百MBになりうるので`Blob`のまま書く。`Blob`を断るブラウザ（WebKitのプライベートウィンドウ）と空きの足りないブラウザでは、保存せずに、ページを閉じるまで読めるようにする（`DocumentsService.isUnkept`）
+- **読み取り** — `openPdf`（`infrastructure/pdf/pdf-book`）が、ファイルを要る所だけ切り出して`pdfjs-dist`へ渡す（`FileStretches`）。解析はワーカーで行う。文字の表・書体・画像の読み取りは、ビルドのときに`node_modules`から`assets/pdf/`へ写した物を使い、外のサーバーには取りに行かない。`DocumentsService`は`PDF_OPENER`を通して開くので、specは代役を渡せる
+- **描画** — 1ページだけを別のcanvasに描き、終わってから画面のcanvasへ写す（`DocumentReaderComponent`）。ページをめくったら、前のページの描画をやめ、そのページの絵を手放す
+- **検索** — `placesOf`（`domain/documents/document-search`）が、空白を除き、NFKCと小文字にそろえて探す。日本語のPDFは1文字ずつ間を空けて置かれることがあるため。紙面の色は、文字の層にCSS Custom Highlight APIで付ける（`document-search-light`）
+- **ページを見せる** — `DocumentsService.show`が、そのページを長辺2000pxで描いて画像にし、時間で閉じない`CutIn`を作って流す。同期されるのはこの2つだけで、同じページをもう一度見せるときは作った物を使う。盤面を変えられ、物を置ける席だけが使える
+
 ## ルームの取り込み（実験的）
 
 - **ココフォリア ルームデータzip** — `__data.json`を持つzipをテーブルに落とすと、通常のzip展開を止めて取り込みへ回す（`core/storage/room-archive`、`core/storage/file-archiver`、`features/ccfolia-room-import`）

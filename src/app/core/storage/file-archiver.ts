@@ -4,6 +4,7 @@ import {
   emitFilesTooLarge,
   emitImageDropped,
   emitMapFileDropped,
+  emitPdfDropped,
   emitScenarioPackDropped,
   emitShelfDropped,
   emitStampPackDropped,
@@ -23,6 +24,7 @@ import { isMapFileName } from '@axe/core/storage/map-file';
 import * as MimeType from '@axe/core/storage/mime-type';
 import { MODEL_TYPE } from '@axe/core/storage/model-file';
 import { ModelStorage } from '@axe/core/storage/model-storage';
+import { isPdfFile } from '@axe/core/storage/pdf-file';
 import { ccfoliaRoomFolderOf } from '@axe/core/storage/room-archive';
 import { scenarioPackFolderOf } from '@axe/core/storage/scenario-pack-archive';
 import { isShelfArchive } from '@axe/core/storage/shelf-list-file';
@@ -368,6 +370,11 @@ export class FileArchiver {
     for (const file of loadFiles) {
       if (isMapFileName(file.name)) {
         emitMapFileDropped({ file });
+        emitFileLoaded();
+        continue;
+      }
+      if (isPdfFile(file)) {
+        emitPdfDropped({ file });
         emitFileLoaded();
         continue;
       }

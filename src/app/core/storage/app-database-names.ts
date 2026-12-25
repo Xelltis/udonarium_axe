@@ -19,6 +19,9 @@ export const START_ROOM_DATABASE = 'axe-start-room';
 /** The name of the database this browser's own shelf of pieces, sheets and rooms is kept in. */
 export const SHELF_DATABASE = 'axe-shelf';
 
+/** The name of the database the PDF documents this browser opens are kept in. */
+export const DOCUMENT_DATABASE = 'axe-documents';
+
 /** Every database the app keeps in this browser. */
 export const APP_DATABASES = [
   ROOM_SNAPSHOT_DATABASE,
@@ -28,4 +31,5 @@ export const APP_DATABASES = [
   DICE_IMAGE_DATABASE,
   START_ROOM_DATABASE,
   SHELF_DATABASE,
+  DOCUMENT_DATABASE,
 ];

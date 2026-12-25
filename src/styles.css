@@ -26,6 +26,7 @@
 @import './styles/mobile.css';
 @import './styles/touch-targets.css';
 @import './styles/fog-and-backdrop.css';
+@import './styles/pdf.css';
 
 /* The sources Tailwind scans, relative to this CSS file.
    Automatic detection is off so that docs and dist are not picked up. Specs are left out as well:

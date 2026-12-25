@@ -63,6 +63,7 @@ const FEATURE_DEPENDENCIES: Record<string, readonly string[]> = {
   'data-element': ['range-shape-editor'],
   dice: [],
   disclosure: [],
+  documents: [],
   'dungeon-generator': [],
   effect: [],
   'feature-guide': ['menu', 'tabletop'],

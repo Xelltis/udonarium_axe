@@ -8,10 +8,15 @@ interface MemoryRequest<T> {
 
 type Rows = Map<IDBValidKey, unknown>;
 
+/** A value as a store hands it over: a copy, or a file as it is, which nothing changes and this page cannot copy. */
+function copyOf<T>(value: T): T {
+  return value instanceof Blob ? value : structuredClone(value);
+}
+
 /**
  * A stand-in for the browser's databases, held in memory for as long as a spec runs, with as much of them as
- * the app's own stores ask for. A transaction works on a copy of its stores that takes their place once it is
- * done, so one that fails leaves everything as it was.
+ * the app's own stores ask for. A transaction works on a copy of its stores that, where it writes, takes
+ * their place once it is done, so one that fails leaves everything as it was.
  */
 export class MemoryDatabases {
   private readonly databases = new Map<string, Map<string, { readonly keyPath: string | null; rows: Rows }>>();
@@ -34,7 +39,7 @@ export class MemoryDatabases {
           stores.set(store, { keyPath: (options?.keyPath as string | undefined) ?? null, rows: new Map() });
         },
         close: () => undefined,
-        transaction: (names: readonly string[]) => this.begin(stores, names),
+        transaction: (names: readonly string[], mode?: IDBTransactionMode) => this.begin(stores, names, mode),
       },
       onupgradeneeded: null as (() => void) | null,
       onsuccess: null as (() => void) | null,
@@ -48,7 +53,8 @@ export class MemoryDatabases {
 
   private begin(
     stores: Map<string, { readonly keyPath: string | null; rows: Rows }>,
-    names: readonly string[]
+    names: readonly string[],
+    mode: IDBTransactionMode = 'readonly'
   ): unknown {
     const working = new Map(names.map((name) => [name, new Map(stores.get(name)?.rows)]));
     const transaction = {
@@ -60,15 +66,15 @@ export class MemoryDatabases {
         if (!rows) throw new DOMException(name, 'NotFoundError');
         const keyPath = stores.get(name)?.keyPath ?? null;
         return {
-          getAll: () => ask(() => structuredClone([...rows.values()])),
+          getAll: () => ask(() => copyOf([...rows.values()])),
           getAllKeys: () => ask(() => [...rows.keys()]),
-          get: (key: IDBValidKey) => ask(() => structuredClone(rows.get(key))),
+          get: (key: IDBValidKey) => ask(() => copyOf(rows.get(key))),
           count: (key: IDBValidKey) => ask(() => (rows.has(key) ? 1 : 0)),
           put: (value: Record<string, unknown>, key?: IDBValidKey) =>
             ask(() => {
               if (this.full) throw new DOMException('full', 'QuotaExceededError');
               const at = keyPath ? (value[keyPath] as IDBValidKey) : (key as IDBValidKey);
-              rows.set(at, structuredClone(value));
+              rows.set(at, copyOf(value));
               return at;
             }),
           delete: (key: IDBValidKey) => ask(() => void rows.delete(key)),
@@ -82,7 +88,7 @@ export class MemoryDatabases {
         transaction.onabort?.();
         return;
       }
-      for (const [name, rows] of working) stores.get(name)!.rows = rows;
+      if (mode !== 'readonly') for (const [name, rows] of working) stores.get(name)!.rows = rows;
       transaction.oncomplete?.();
     };
     const ask = <T>(work: () => T): MemoryRequest<T> => {

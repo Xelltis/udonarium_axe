@@ -886,6 +886,12 @@ export class RoomPanelService {
           load: () => import('@axe/features/shelf/shelf-panel.component').then((m) => m.ShelfPanelComponent),
           option: { width: 460, height: 620, minWidth: 300, minHeight: 360, single: 'shelf' },
         };
+      case 'documents':
+        return {
+          load: () =>
+            import('@axe/features/documents/documents-panel.component').then((m) => m.DocumentsPanelComponent),
+          option: { width: 640, height: 760, minWidth: 320, minHeight: 360, single: 'documents' },
+        };
       case 'replay':
         return {
           load: () =>

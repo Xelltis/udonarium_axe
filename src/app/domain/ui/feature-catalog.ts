@@ -404,6 +404,7 @@ export const FEATURE_CATALOG: readonly FeatureEntry[] = [
   }),
   entry('records', 'roomSnapshot', 'history', { commands: ['roomSnapshot'], manual: 'save-load#自動保存' }),
   entry('records', 'shelf', 'shelves', { commands: ['shelf'], manual: 'shelf', audience: 'playing' }),
+  entry('records', 'documents', 'menu_book', { commands: ['documents'], manual: 'documents' }),
   entry('records', 'scenarioPack', 'library_add', {
     commands: ['scenarioPack'],
     manual: 'save-load#シナリオの部品',

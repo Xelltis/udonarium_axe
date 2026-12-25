@@ -8573,6 +8573,45 @@
         "leave": "Cancel"
       }
     },
+    "documents": {
+      "title": "PDF documents",
+      "about": "Reads PDFs such as rulebooks and scenarios. The files stay in this browser and are never sent to anyone",
+      "add": "Open a PDF",
+      "empty": "Nothing here yet. Choose a file with “Open a PDF”, or drop one here",
+      "note": "Page {{page}} of {{pages}} · {{size}}",
+      "notPdf": "That is not a PDF file, so it could not be opened",
+      "unkept": "This browser could not keep the file, so it can be read only until this page is closed",
+      "unkeptMark": "not kept",
+      "unreadable": "“{{name}}” could not be read as a PDF",
+      "gone": "The file of “{{name}}” is no longer in this browser. Please choose it again with “Open a PDF”",
+      "removeTitle": "Delete the document",
+      "removeAsk": "“{{name}}” and its bookmarks will be deleted from this browser. The original file is not deleted. Is that all right?",
+      "passwordAsk": "Password to open “{{name}}”",
+      "passwordWrong": "That password is wrong. Password to open “{{name}}”",
+      "openIt": "Open",
+      "list": "List",
+      "contents": "Contents",
+      "marks": "Bookmarks",
+      "search": "Search",
+      "searchFor": "Words to look for",
+      "searching": "Looking at page {{page}} of {{pages}}",
+      "found": "{{count}} found",
+      "noWords": "Nothing found. A PDF with no words in it, only pictures, cannot be searched",
+      "pageOf": "Page {{page}}",
+      "pageNumber": "Page number",
+      "previous": "Previous page",
+      "next": "Next page",
+      "smaller": "Zoom out",
+      "larger": "Zoom in",
+      "fit": "Fit to the width",
+      "markHere": "Bookmark this page",
+      "markName": "Name of the bookmark",
+      "noMarks": "No bookmarks yet. The bookmark button at the lower left marks the open page",
+      "show": "Show this page",
+      "shown": "Page {{page}} is now on everyone’s screen",
+      "notShown": "Page {{page}} could not be shown",
+      "shownName": "{{name}} p.{{page}}"
+    },
     "soundSettings": {
       "noticeHeading": "Notices while you look elsewhere",
       "notice": {
@@ -9821,6 +9860,11 @@
           "name": "My shelf",
           "summary": "Keeps pieces, sheets, terrain, rooms and more in this browser to bring out in another room. Pieces can be pasted with Ctrl+C and Ctrl+V as well.",
           "keywords": "shelf library copy paste reuse template storage another room"
+        },
+        "documents": {
+          "name": "PDF documents",
+          "summary": "Reads rulebooks and scenarios beside the table, and shows everyone only the page you choose. The file itself is never sent to anyone.",
+          "keywords": "pdf rulebook scenario handout document book read bookmark contents search show"
         },
         "roomSnapshot": {
           "name": "Auto-save and restore",

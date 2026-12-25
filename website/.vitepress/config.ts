@@ -328,6 +328,7 @@ export default defineConfig({
           items: [
             { text: '保存と読み込み', link: '/manual/save-load' },
             { text: '自分の棚', link: '/manual/shelf' },
+            { text: 'PDFの資料', link: '/manual/documents' },
             { text: 'セッションログ（リプレイ）', link: '/manual/replay' },
             { text: '地図ファイルの取り込み', link: '/manual/map-import' },
             { text: 'ココフォリアのルーム取り込み（実験的）', link: '/manual/room-import' },

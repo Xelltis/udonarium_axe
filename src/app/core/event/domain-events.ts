@@ -128,6 +128,11 @@ export interface MapFileDroppedEvent {
   readonly file: File;
 }
 
+/** A PDF was dropped or loaded, which is read here alone and never sent to the room. */
+export interface PdfDroppedEvent {
+  readonly file: File;
+}
+
 /** A file a load left out for being larger than its kind may be, with the limit it went over. */
 export interface FileTooLarge {
   name: string;
@@ -571,6 +576,7 @@ export const stampPackDropped$ = new EventChannel<StampPackDroppedEvent>();
 export const scenarioPackDropped$ = new EventChannel<ScenarioPackDroppedEvent>();
 export const shelfDropped$ = new EventChannel<ShelfDroppedEvent>();
 export const mapFileDropped$ = new EventChannel<MapFileDroppedEvent>();
+export const pdfDropped$ = new EventChannel<PdfDroppedEvent>();
 export const filesTooLarge$ = new EventChannel<FilesTooLargeEvent>();
 // The configuration load can emit before the app component subscribes, so this channel is
 // sticky: without it the event is missed and the peer id stays unset.
@@ -705,6 +711,10 @@ export function emitShelfDropped(event: ShelfDroppedEvent) {
 /** Announces that a map drawn for a virtual table was dropped or loaded, for a table to be made of it. */
 export function emitMapFileDropped(event: MapFileDroppedEvent) {
   mapFileDropped$.emit(event);
+}
+/** Announces that a PDF was dropped or loaded, to be read on this browser alone. */
+export function emitPdfDropped(event: PdfDroppedEvent) {
+  pdfDropped$.emit(event);
 }
 /** Announces the files a load left out for being too large, once the whole load is done. */
 export function emitFilesTooLarge(event: FilesTooLargeEvent) {

@@ -8999,6 +8999,45 @@
         "leave": "그만두기"
       }
     },
+    "documents": {
+      "title": "PDF 자료",
+      "about": "룰북이나 시나리오 PDF를 읽습니다. 파일은 이 브라우저 안에만 있고 다른 사람에게 보내지 않습니다",
+      "add": "PDF 열기",
+      "empty": "아직 자료가 없습니다. ‘PDF 열기’로 고르거나 여기에 파일을 놓으세요",
+      "note": "{{pages}}쪽 중 {{page}}쪽·{{size}}",
+      "notPdf": "PDF 파일이 아니라서 열 수 없었습니다",
+      "unkept": "이 브라우저에 저장할 수 없어서, 페이지를 닫을 때까지만 읽을 수 있습니다",
+      "unkeptMark": "저장되지 않음",
+      "unreadable": "‘{{name}}’은(는) PDF로 읽을 수 없었습니다",
+      "gone": "‘{{name}}’의 파일이 이 브라우저에서 사라졌습니다. ‘PDF 열기’로 다시 골라 주세요",
+      "removeTitle": "자료 삭제",
+      "removeAsk": "‘{{name}}’과(와) 책갈피를 이 브라우저에서 지웁니다. 원래 파일은 지워지지 않습니다. 괜찮습니까?",
+      "passwordAsk": "‘{{name}}’을(를) 여는 비밀번호",
+      "passwordWrong": "비밀번호가 틀립니다. ‘{{name}}’을(를) 여는 비밀번호",
+      "openIt": "열기",
+      "list": "목록",
+      "contents": "목차",
+      "marks": "책갈피",
+      "search": "검색",
+      "searchFor": "찾을 말",
+      "searching": "{{pages}}쪽 중 {{page}}쪽을 찾는 중",
+      "found": "{{count}}곳 찾음",
+      "noWords": "찾지 못했습니다. 글자 데이터가 없는(이미지뿐인) PDF는 검색할 수 없습니다",
+      "pageOf": "{{page}}쪽",
+      "pageNumber": "쪽 번호",
+      "previous": "이전 쪽",
+      "next": "다음 쪽",
+      "smaller": "축소",
+      "larger": "확대",
+      "fit": "너비에 맞추기",
+      "markHere": "이 쪽에 책갈피",
+      "markName": "책갈피 이름",
+      "noMarks": "아직 책갈피가 없습니다. 왼쪽 아래의 책갈피 버튼으로 열린 쪽에 끼웁니다",
+      "show": "이 쪽 보여 주기",
+      "shown": "{{page}}쪽을 모두의 화면에 띄웠습니다",
+      "notShown": "{{page}}쪽을 보여 줄 수 없었습니다",
+      "shownName": "{{name}} {{page}}쪽"
+    },
     "soundSettings": {
       "noticeHeading": "다른 화면을 볼 때의 알림",
       "notice": {
@@ -10247,6 +10286,11 @@
           "name": "내 선반",
           "summary": "말·시트·지형·방 등을 이 브라우저의 선반에 두었다가 다른 방에서 꺼냅니다. 말은 Ctrl+C와 Ctrl+V로도 붙여넣을 수 있습니다.",
           "keywords": "선반 보관 복사 붙여넣기 재사용 양식 라이브러리"
+        },
+        "documents": {
+          "name": "PDF 자료",
+          "summary": "룰북이나 시나리오 PDF를 테이블 옆에서 읽고, 보여 주고 싶은 쪽만 모두의 화면에 띄웁니다. 파일 자체는 누구에게도 보내지 않습니다.",
+          "keywords": "pdf 룰북 시나리오 핸드아웃 자료 책 읽기 책갈피 목차 검색 보여주기"
         },
         "roomSnapshot": {
           "name": "자동 저장과 복원",

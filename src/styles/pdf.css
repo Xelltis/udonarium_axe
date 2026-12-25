@@ -1,0 +1,41 @@
+/* The words of a page of a PDF, laid unseen over its picture to be selected, as pdf.js places them. */
+.pdf-words {
+  position: absolute;
+  inset: 0;
+  overflow: clip;
+  line-height: 1;
+  transform-origin: 0 0;
+
+  --min-font-size: 1;
+
+  & :is(span, br) {
+    position: absolute;
+    color: transparent;
+    white-space: pre;
+    cursor: text;
+    transform-origin: 0 0;
+    user-select: text;
+  }
+
+  & > :not(.markedContent),
+  & .markedContent span:not(.markedContent) {
+    --font-height: 0;
+    --scale-x: 1;
+    --rotate: 0deg;
+
+    font-size: calc(var(--total-scale-factor) * var(--font-height) * var(--min-font-size));
+    transform: rotate(var(--rotate)) scaleX(var(--scale-x)) scale(calc(1 / var(--min-font-size)));
+  }
+
+  & .markedContent {
+    display: contents;
+  }
+
+  & ::selection {
+    background: rgb(0 90 255 / 0.3);
+  }
+}
+
+::highlight(document-search) {
+  background-color: rgb(255 200 0 / 0.45);
+}
