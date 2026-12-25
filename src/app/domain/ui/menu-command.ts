@@ -155,6 +155,7 @@ export type MenuToggleName = (typeof MENU_TOGGLES)[number];
 export const MENU_CYCLES = [
   'viewMode',
   'theme',
+  'wordSize',
   'motion',
   'turnFocus',
   'renderLite',
@@ -485,6 +486,7 @@ export const MENU_COMMANDS: readonly MenuCommand[] = [
 
   cycle('viewMode', 'view_in_ar', 'app.fab.viewPerspective', { testId: 'seat-view' }),
   cycle('theme', 'brightness_auto', 'common.theme.auto', { testId: 'seat-theme' }),
+  cycle('wordSize', 'format_size', 'common.wordSize.standard', { testId: 'seat-word-size' }),
   cycle('motion', 'motion_photos_auto', 'common.motion.auto', { testId: 'seat-motion' }),
   cycle('turnFocus', 'center_focus_strong', 'feature.turnFocus.all', { testId: 'seat-turn-focus' }),
   cycle('renderLite', 'blur_circular', 'common.renderLite.auto', { testId: 'seat-render-lite' }),

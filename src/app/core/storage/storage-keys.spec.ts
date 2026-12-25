@@ -101,6 +101,7 @@ describe('the keys the app keeps settings under in the browser', () => {
       voiceCall: 'axe.voice-call',
       widgetLayout: 'ui-widget-layout',
       widgets: 'ui-widgets',
+      wordSize: 'ui-word-size',
     });
     expect(STORAGE_KEY_PREFIXES).toEqual({
       menuLayout: 'axe.menu',

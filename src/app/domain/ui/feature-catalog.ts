@@ -413,6 +413,7 @@ export const FEATURE_CATALOG: readonly FeatureEntry[] = [
   entry('records', 'roomImport', 'move_to_inbox', { audience: 'playing', manual: 'room-import', way: true }),
 
   entry('screenSettings', 'theme', 'palette', { commands: ['theme', 'skin', 'motion'], manual: 'theme' }),
+  entry('screenSettings', 'wordSize', 'format_size', { commands: ['wordSize'], manual: 'screen#word-size' }),
   entry('screenSettings', 'rendering', 'speed', { commands: ['renderLite', 'tableQuality'], manual: 'screen' }),
   entry('screenSettings', 'denseLayout', 'density_small', { commands: ['denseLayout'], manual: 'screen#dense-layout' }),
   entry('screenSettings', 'docking', 'view_sidebar', { commands: ['docking'], manual: 'screen#dock-off' }),

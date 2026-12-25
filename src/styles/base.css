@@ -231,6 +231,14 @@ body {
   color-scheme: dark light;
 }
 
+/* Draws the words in a box, and in everything in it, at the sizes they are written with, whatever size the
+   reader chose for the words of the screen: for what is a picture of the game, as the names over the pieces. */
+@utility own-word-size {
+  --axe-word-size: 1;
+
+  font-size: 16px;
+}
+
 /* The page draws its own layers over its ground: what stands under the docked panels and tools, as the
    islands they stand on (Z_DOCK_ISLAND), is drawn over the ground of the body rather than under it. */
 body {
@@ -451,6 +459,7 @@ body {
   font-family:
     -apple-system, BlinkMacSystemFont, 'Helvetica Neue', Verdana, Meiryo, 'M+ 1p', 'Apple SD Gothic Neo',
     'Malgun Gothic', 'Noto Sans KR', sans-serif;
+  font-size: 16px;
   position: relative;
   display: flow-root;
   overflow: clip;

@@ -45,6 +45,12 @@
       "dark": "Theme: Dark",
       "light": "Theme: Light"
     },
+    "wordSize": {
+      "standard": "Text size: Standard",
+      "large": "Text size: Large",
+      "extraLarge": "Text size: Extra large",
+      "small": "Text size: Small"
+    },
     "motion": {
       "auto": "Animation: Auto",
       "on": "Animation: Always play",
@@ -9323,6 +9329,11 @@
           "name": "Theme and skin",
           "summary": "Light or dark, the colours of the panels (the skin), and whether effects move.",
           "keywords": "dark mode light colours colors palette animation reduced motion background"
+        },
+        "wordSize": {
+          "name": "Text size of the screen",
+          "summary": "Draws the words of the panels and menus small, standard, large or extra large, on this device only.",
+          "keywords": "font text size larger smaller zoom readable accessibility"
         },
         "denseLayout": {
           "name": "Dense layout",

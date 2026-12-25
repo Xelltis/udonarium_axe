@@ -114,6 +114,7 @@ const FAB: MenuLayout = {
       'renderLite',
       'tableQuality',
       'language',
+      'wordSize',
       'denseLayout',
       'docking',
       'menuEditor',

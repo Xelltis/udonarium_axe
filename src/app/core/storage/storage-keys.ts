@@ -105,6 +105,7 @@ export const STORAGE_KEYS = {
   voiceCall: 'axe.voice-call',
   widgetLayout: 'ui-widget-layout',
   widgets: 'ui-widgets',
+  wordSize: 'ui-word-size',
 } as const;
 
 /**

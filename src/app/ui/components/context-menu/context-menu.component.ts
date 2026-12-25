@@ -18,6 +18,7 @@ import { ActionPresentation, actionPresentationOf } from '@axe/application/ui/ac
 import { ContextMenuAction, ContextMenuService } from '@axe/application/ui/context-menu.service';
 import { ModalService } from '@axe/application/ui/modal.service';
 import { PanelService } from '@axe/application/ui/panel.service';
+import { WordSizeService } from '@axe/application/ui/word-size.service';
 import { screenDeltaToElementDelta } from '@axe/core/transform/screen-delta';
 import { debounce } from '@axe/core/util/debounce';
 import { documentOf } from '@axe/core/util/dom-node';
@@ -38,6 +39,7 @@ const SUBMENU_RISE_PX = 16;
 export class ContextMenuComponent {
   private readonly elementRef = inject<ElementRef<HTMLElement>>(ElementRef);
   contextMenuService = inject(ContextMenuService);
+  private readonly wordSize = inject(WordSizeService);
   private readonly panelService = inject(PanelService);
   private readonly modalService = inject(ModalService);
   private readonly pointerDeviceService = inject(PointerDeviceService);
@@ -72,9 +74,9 @@ export class ContextMenuComponent {
     return this.contextMenuService.layer;
   }
 
-  /** How much larger than usual this menu draws its text; see {@link ContextMenuService.fontScale}. */
+  /** How much larger than usual this menu draws its text: {@link ContextMenuService.fontScale} at the size of the screen's words. */
   protected fontScale(): number {
-    return this.contextMenuService.fontScale;
+    return this.contextMenuService.fontScale * this.wordSize.scale();
   }
   protected readonly titleInput = input('', { alias: 'title' });
   readonly titleColor = input('');

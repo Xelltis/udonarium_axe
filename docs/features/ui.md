@@ -121,6 +121,15 @@
 - **自動で軽くする端末** — Firefoxと、コア数（`hardwareConcurrency`）が2以下か、メモリ（`deviceMemory`）が2GB以下の端末（`prefersLightRendering`）。Firefoxは、動いている3Dの卓の上でパネルの背後をぼかす負担がChromiumよりずっと大きい。iPhoneとiPadはコア数とメモリで判定しない。WebKitはチップを問わずコア数を2と返し、メモリを返さないので、新しい機種まで遅い端末に数えてしまうため
 - **軽くするもの** — パネルの背後のすりガラス（`backdrop-filter`）を外す。一人称の画面に重ねる水中の粒は、時刻を32ms刻みで進め、描く回数をおよそ半分にする（`LIGHT_RENDERING_FRAME_STEP_MS`、`application/tabletop/ambience.service`）。環境エフェクトは、天候の粒と霧の層を減らし、範囲に並べる物を半分にして描く（[環境エフェクト](map-effects.md#環境エフェクト天候地表)）。視界の覆いとグリッドのcanvasは、画素の上限を1200万から400万に下げる（`LIGHT_OVERLAY_PIXEL_BUDGET`）。コマの頭上の吹き出しの影を消す。ダイスは画素比を1.5までにし、半透明の材質を樹脂で描き、同時に転がす数を200個までにする（[ダイス](dice.md#ダイス)）。「卓の画質: 自動」は「卓の画質: 軽」になる（`table3dQualityOf`）
 
+## 画面の文字の大きさ
+
+- **切り替え** — FABの「表示」の「文字の大きさ」（メニュー命令`wordSize`）。標準・大（1.15倍）・特大（1.3倍）・小（0.9倍）を順に送る。この端末だけの設定で、localStorageの`ui-word-size`に残す。`WordSizeService`（`application/ui/word-size.service`）が、倍率をページと別ウィンドウの`--axe-word-size`に書く
+- **倍率を掛ける所** — ビルドのPostCSS（`scripts/postcss-word-size.cjs`）が、px・rem・Tailwindの名前（`text-xs`など）で書いた`font-size`を`calc(… * var(--axe-word-size, 1))`に書き換える。テンプレートは今までどおり`text-[12px]`と書けばよく、倍率を気にしない。`em`と`%`は周りの大きさに従うので触らない。`clamp()`のような計算と、`--chat-font-size`のような別の設定の値も触らない。`zoom`を使わないのは、ドラッグや描画の座標がずれるため
+- **枠は大きくしない** — 広がるのは文字だけで、高さや幅のpxはそのまま。文字を入れる枠の高さは固定せず、`min-h-*`と余白で決める
+- **倍率を外す所** — ゲームの絵として描く文字は`own-word-size`（`styles/base.css`の`@utility`）を付けた要素の中に置く。卓の層・一人称・立ち絵の舞台・カットイン・ノベルモード・配信オーバーレイ・ティッカーに付けてある。アイコンは`.material-icons`自身が倍率を1に戻す
+- **右クリックのメニュー** — 円形のメニューは文字の倍率から枠の幅と高さを計算するので、CSSではなく`fontScale()`に倍率を掛ける（多方向表示のメニューの文字の倍率との積）
+- **スマートフォンの入力欄** — iOSが入力のときに画面を拡大しないよう、小でも16pxより小さくしない（`styles/mobile.css`）
+
 ## 詰めた表示
 
 - **切り替え** — FABの「表示」の「詰めた表示」（メニュー命令`denseLayout`）。この端末だけの設定で、localStorageの`ui-dense-layout`に`1`を書き、オフにすると消す。既定はオフ

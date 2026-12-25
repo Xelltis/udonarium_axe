@@ -36,6 +36,7 @@ import { ViewModePreferenceService } from '@axe/application/ui/view-mode-prefere
 import { ViewportService } from '@axe/application/ui/viewport.service';
 import { VisualNovelModeService } from '@axe/application/ui/visual-novel-mode.service';
 import { WidgetVisibilityService } from '@axe/application/ui/widget-visibility.service';
+import { type WordSize, WordSizeService } from '@axe/application/ui/word-size.service';
 import { ObjectStore } from '@axe/core/sync/object-store';
 import { BUFF_ICON_SCALE_LABEL_KEYS } from '@axe/domain/character/buff-icon-scale';
 import { BUFF_VIEW_LABEL_KEYS, type BuffViewMode } from '@axe/domain/character/buff-view-mode';
@@ -75,6 +76,12 @@ const TURN_FOCUS_ICONS: Readonly<Record<TurnFocusSetting, string>> = {
   all: 'center_focus_strong',
   own: 'person_pin_circle',
   none: 'location_disabled',
+};
+const WORD_SIZE_ICONS: Readonly<Record<WordSize, string>> = {
+  small: 'text_decrease',
+  standard: 'format_size',
+  large: 'text_increase',
+  extraLarge: 'text_increase',
 };
 const RENDER_LITE_ICONS: Readonly<Record<RenderLiteSetting, string>> = {
   auto: 'blur_circular',
@@ -184,6 +191,7 @@ export class MenuCommandService {
   private readonly motion = inject(MotionService);
   private readonly turnFocus = inject(TurnFocusPreferenceService);
   private readonly renderLite = inject(RenderLiteService);
+  private readonly wordSize = inject(WordSizeService);
   private readonly tableQuality = inject(Table3dQualityService);
   private readonly language = inject(LanguageService);
   private readonly buffView = inject(BuffViewPreferenceService);
@@ -330,6 +338,8 @@ export class MenuCommandService {
           return viewModeIcon(this.viewMode.mode(), this.tabletop.mode2d());
         case 'theme':
           return THEME_ICONS[this.theme.theme()];
+        case 'wordSize':
+          return WORD_SIZE_ICONS[this.wordSize.setting()];
         case 'motion':
           return MOTION_ICONS[this.motion.setting()];
         case 'turnFocus':
@@ -383,6 +393,8 @@ export class MenuCommandService {
           return viewModeLabelKey(this.viewMode.mode(), this.tabletop.mode2d());
         case 'theme':
           return `common.theme.${this.theme.theme()}`;
+        case 'wordSize':
+          return `common.wordSize.${this.wordSize.setting()}`;
         case 'motion':
           return `common.motion.${this.motion.setting()}`;
         case 'turnFocus':
@@ -785,6 +797,9 @@ export class MenuCommandService {
         return;
       case 'theme':
         this.theme.cycle();
+        return;
+      case 'wordSize':
+        this.wordSize.cycle();
         return;
       case 'motion':
         this.motion.cycle();

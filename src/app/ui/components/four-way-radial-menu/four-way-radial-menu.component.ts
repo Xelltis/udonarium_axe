@@ -18,6 +18,7 @@ import {
 } from '@axe/application/ui/context-menu.service';
 import { ModalService } from '@axe/application/ui/modal.service';
 import { PanelRotationDegrees, PanelService } from '@axe/application/ui/panel.service';
+import { WordSizeService } from '@axe/application/ui/word-size.service';
 import { clamp } from '@axe/core/util/clamp';
 import {
   DEFAULT_RADIAL_MENU_ROTATION_SPEED,
@@ -84,6 +85,7 @@ export class FourWayRadialMenuComponent {
   private readonly elementRef = inject<ElementRef<HTMLElement>>(ElementRef);
   private readonly destroyRef = inject(DestroyRef);
   protected readonly contextMenuService = inject(ContextMenuService);
+  private readonly wordSize = inject(WordSizeService);
   private readonly panelService = inject(PanelService);
   private readonly modalService = inject(ModalService);
   private readonly t = inject(TRANSLATE_FN);
@@ -367,9 +369,9 @@ export class FourWayRadialMenuComponent {
     return Math.round(ROOT_LABEL_HEIGHT_PX * this.fontScale());
   }
 
-  /** How much larger than usual the menu draws its text; see {@link ContextMenuService.fontScale}. */
+  /** How much larger than usual the menu draws its text: {@link ContextMenuService.fontScale} at the size of the screen's words. */
   protected fontScale(): number {
-    const scale = Number(this.contextMenuService.fontScale);
+    const scale = Number(this.contextMenuService.fontScale) * this.wordSize.scale();
     return Number.isFinite(scale) && scale > 0 ? scale : 1;
   }
 

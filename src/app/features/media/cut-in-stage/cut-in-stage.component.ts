@@ -86,7 +86,7 @@ const CLOCK_TICK_MS = 1000;
   changeDetection: ChangeDetectionStrategy.OnPush,
   selector: 'cut-in-stage',
   templateUrl: './cut-in-stage.component.html',
-  host: { class: 'block' },
+  host: { class: 'own-word-size block' },
   imports: [SafePipe],
 })
 export class CutInStageComponent {
