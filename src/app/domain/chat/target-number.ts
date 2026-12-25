@@ -2,7 +2,7 @@ import { toHalfWidth } from '@axe/core/util/string-util';
 import { SAID_HIDDEN_NAME } from '@axe/domain/character/hidden-name';
 import type { ChatMessage } from '@axe/domain/chat/chat-message';
 import type { ChatTab } from '@axe/domain/chat/chat-tab';
-import { canRoleSpeakTab } from '@axe/domain/chat/chat-tab-permission';
+import { canSpeakInTab, type ChatTabSeat } from '@axe/domain/chat/chat-tab-permission';
 import { rollTargetSuffix } from '@axe/domain/dice/roll-target-suffix';
 import { canRoleEdit, PeerRole } from '@axe/domain/peer/peer-role';
 
@@ -209,11 +209,11 @@ export function canPinAsTargetNumber(message: ChatMessage): boolean {
 }
 
 /**
- * Whether a reader of a role may set a tab's number to beat or take it off, which changes the tab
- * for everyone: anyone but a guest, in a tab they may speak in.
+ * Whether a seat may set a tab's number to beat or take it off, which changes the tab for everyone:
+ * anyone but a guest, in a tab they may speak in.
  */
-export function mayPinTargetNumber(tab: ChatTab, role: PeerRole): boolean {
-  return canRoleEdit(role) && canRoleSpeakTab(tab, role);
+export function mayPinTargetNumber(tab: ChatTab, seat: ChatTabSeat): boolean {
+  return canRoleEdit(seat.role) && canSpeakInTab(tab, seat);
 }
 
 /** An answer a reader may pick as the number to beat for a line they are about to send, with what it came to. */

@@ -497,7 +497,7 @@ export class ChatInputComponent {
     const speaker = this.objectStore.get(this._sendFrom());
     this.objectChange.trackMyCursor();
     const tab = this.objectStore.get(this.chatTabidentifier());
-    const mayPin = tab instanceof ChatTab && mayPinTargetNumber(tab, PeerCursor.myRole);
+    const mayPin = tab instanceof ChatTab && mayPinTargetNumber(tab, PeerCursor.mySeat);
     return targetNumberBarOf(number, speaker instanceof GameCharacter ? speaker.name : '', mayPin);
   });
 
@@ -510,7 +510,7 @@ export class ChatInputComponent {
   /** Takes the tab's own number to beat off, from the bar that shows it, and goes back to the box. */
   protected unpinTargetNumber(): void {
     const tab = this.objectStore.get(this.chatTabidentifier());
-    if (tab instanceof ChatTab && mayPinTargetNumber(tab, PeerCursor.myRole)) tab.pinnedTargetNumber = '';
+    if (tab instanceof ChatTab && mayPinTargetNumber(tab, PeerCursor.mySeat)) tab.pinnedTargetNumber = '';
     this.textField()?.focus();
   }
 

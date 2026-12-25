@@ -49,7 +49,7 @@ import { isChangeableElementType } from '@axe/domain/character/status-accessor';
 import { ChatMessage } from '@axe/domain/chat/chat-message';
 import { ChatPalette } from '@axe/domain/chat/chat-palette';
 import { ChatTab } from '@axe/domain/chat/chat-tab';
-import { canRoleSpeakTab } from '@axe/domain/chat/chat-tab-permission';
+import { canSpeakInTab } from '@axe/domain/chat/chat-tab-permission';
 import { tellThoseWhoMaySee } from '@axe/domain/chat/game-master-lines';
 import { PaletteRow, paletteRowsOf } from '@axe/domain/chat/palette-rows';
 import { DataElement } from '@axe/domain/data/data-element';
@@ -243,14 +243,14 @@ export class RemoteControllerComponent {
   private readonly visibleChatTabs = inject(VisibleChatTabsService).tabs;
 
   /**
-   * The tabs the panel may send its word to: those this seat's role may read and speak in, which
+   * The tabs the panel may send its word to: those this seat may read and speak in, which
    * leaves out the system tab, where nobody speaks.
    */
   readonly sendableChatTabs = computed(() => {
     const tabs = this.visibleChatTabs();
     this.objectChange.trackMyCursor();
-    const role = PeerCursor.myRole;
-    return tabs.filter((tab) => canRoleSpeakTab(tab, role));
+    const seat = PeerCursor.mySeat;
+    return tabs.filter((tab) => canSpeakInTab(tab, seat));
   });
   /** This user's own cursor. */
   get myPeer(): PeerCursor {

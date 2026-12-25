@@ -5,7 +5,7 @@ import { ObjectChangeService } from '@axe/application/sync/object-change.service
 import { ChatMessage } from '@axe/domain/chat/chat-message';
 import { ChatTab } from '@axe/domain/chat/chat-tab';
 import { ChatTabList } from '@axe/domain/chat/chat-tab-list';
-import { canRoleManageTab } from '@axe/domain/chat/chat-tab-permission';
+import { canManageTab, hasChosenReaders } from '@axe/domain/chat/chat-tab-permission';
 import { PeerCursor } from '@axe/domain/peer/peer-cursor';
 import { canRoleEdit } from '@axe/domain/peer/peer-role';
 import { heldToGameMasterByServer } from '@axe/domain/peer/server-held';
@@ -46,7 +46,7 @@ export class ChatTabEditService {
   mayManage(tab: ChatTab): boolean {
     this.objectChange.trackMyCursor();
     this.objectChange.versionOf(tab.identifier)();
-    return canRoleManageTab(tab, PeerCursor.myRole);
+    return canManageTab(tab, PeerCursor.mySeat);
   }
 
   /** Whether this reader may rename or move a tab, which the system tab never is. */
@@ -66,10 +66,12 @@ export class ChatTabEditService {
   /**
    * Whether this reader may change one of a tab's permissions. In a room server's room, who may read
    * a tab is the game master's alone to change; anyone else may change who may speak only where those
-   * who would speak may already read, since speaking brings reading with it.
+   * who would speak may already read, since speaking brings reading with it. Where the game master
+   * chose a tab's readers one by one, nobody else opens it to a role.
    */
   mayChangePermission(tab: ChatTab, key: ChatTabPermissionKey): boolean {
     if (!this.mayRearrange(tab)) return false;
+    if (hasChosenReaders(tab) && !PeerCursor.isMyselfGameMaster) return false;
     if (!this.heldByServer()) return true;
     if (key === 'plCanSpeak') return tab.plCanView;
     if (key === 'guestCanSpeak') return tab.guestCanView;

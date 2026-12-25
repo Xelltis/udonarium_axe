@@ -25,7 +25,7 @@ import { ChatBookmarkKind } from '@axe/domain/chat/chat-bookmark';
 import { ChatMessage } from '@axe/domain/chat/chat-message';
 import { ChatTab } from '@axe/domain/chat/chat-tab';
 import { ChatTabList } from '@axe/domain/chat/chat-tab-list';
-import { canRoleSpeakTab } from '@axe/domain/chat/chat-tab-permission';
+import { canSpeakInTab } from '@axe/domain/chat/chat-tab-permission';
 import { canPinAsTargetNumber, mayPinTargetNumber } from '@axe/domain/chat/target-number';
 import { recipientsOf, writeRecipients } from '@axe/domain/chat/whisper-recipients';
 import { PresetSound, SoundEffect } from '@axe/domain/media/sound-effect';
@@ -162,7 +162,7 @@ export class ChatLineActs {
     const message = this.chatMessage;
     if (this.host.readOnly() || !canPinAsTargetNumber(message)) return null;
     const tab = this.objectStore.get<ChatTab>(message.tabIdentifier);
-    if (!tab || !mayPinTargetNumber(tab, PeerCursor.myRole)) return null;
+    if (!tab || !mayPinTargetNumber(tab, PeerCursor.mySeat)) return null;
     if (tab.pinnedTargetNumber === message.identifier) return 'unpin';
     return message.isDicebot ? 'pin' : 'pinPresented';
   }
@@ -385,9 +385,9 @@ export class ChatLineActs {
   copyTargets(): ChatTab[] {
     this.objectChange.collectionOf(ChatTab.aliasName)();
     this.objectChange.trackMyCursor();
-    const role = PeerCursor.myRole;
+    const seat = PeerCursor.mySeat;
     const here = this.chatMessage.tabIdentifier ?? '';
-    return ChatTabList.instance.chatTabs.filter((tab) => tab.identifier !== here && canRoleSpeakTab(tab, role));
+    return ChatTabList.instance.chatTabs.filter((tab) => tab.identifier !== here && canSpeakInTab(tab, seat));
   }
 
   /**
@@ -406,12 +406,12 @@ export class ChatLineActs {
   /**
    * Posts a copy of this line into another tab, closing the tab list and playing the card sound.
    *
-   * Nothing is sent when the line may not be copied or this player's role may not speak in that tab.
+   * Nothing is sent when the line may not be copied or this player may not speak in that tab.
    */
   copyToTab(tab: ChatTab): void {
     if (!this.canCopyToTab) return;
     const message = this.chatMessage;
-    if (!canRoleSpeakTab(tab, PeerCursor.myRole)) return;
+    if (!canSpeakInTab(tab, PeerCursor.mySeat)) return;
     this.chatMessageService.copyMessageToTab(message, tab);
     SoundEffect.play(PresetSound.cardPut);
   }

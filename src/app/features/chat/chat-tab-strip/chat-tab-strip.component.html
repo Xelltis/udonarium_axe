@@ -22,6 +22,14 @@
         (change)="selected.set(chatTab.identifier)"
       />
       <div [class]="pillTone()">
+        @if (hasChosenReaders(chatTab)) {
+          <i
+            class="material-icons mr-0.75 text-[13px]! leading-none"
+            data-testid="chat-tab-chosen-readers"
+            [title]="'feature.chat.tabReaders.mark' | transloco"
+            >group</i
+          >
+        }
         {{ tabNames.nameOf(chatTab) }}
         @if (voiceSlots.chatTabMark(); as voiceMark) {
           <ng-container *ngComponentOutlet="voiceMark; inputs: { tab: chatTab.identifier }" />

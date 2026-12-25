@@ -27,7 +27,7 @@ import { STORAGE_KEYS } from '@axe/core/storage/storage-keys';
 import { ObjectStore } from '@axe/core/sync/object-store';
 import { GameCharacter } from '@axe/domain/character/game-character';
 import { ChatTab } from '@axe/domain/chat/chat-tab';
-import { canRoleSpeakTab } from '@axe/domain/chat/chat-tab-permission';
+import { canSpeakInTab } from '@axe/domain/chat/chat-tab-permission';
 import { PeerCursor } from '@axe/domain/peer/peer-cursor';
 import { canRoleEdit } from '@axe/domain/peer/peer-role';
 import { AgentReadTools } from '@axe/features/agent-tools/agent-read-tools.service';
@@ -349,7 +349,7 @@ export class AiLinkService {
     } catch {
       return null;
     }
-    if (!(tab instanceof ChatTab) || !canRoleSpeakTab(tab, PeerCursor.myRole)) return null;
+    if (!(tab instanceof ChatTab) || !canSpeakInTab(tab, PeerCursor.mySeat)) return null;
     const seat = PeerCursor.myCursor?.identifier ?? '';
     const piece = said ? this.objectStore.get(said.speaker) : null;
     const speaker =

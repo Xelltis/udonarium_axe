@@ -1,6 +1,6 @@
 import writes from '@axe/core/network/server/contract/writes.json';
 import { withinReactionLimits } from '@axe/domain/chat/chat-reaction';
-import { canRoleViewTab } from '@axe/domain/chat/chat-tab-permission';
+import { canViewTab, type ChatTabSeat } from '@axe/domain/chat/chat-tab-permission';
 import { canRoleEditShared, PeerRole } from '@axe/domain/peer/peer-role';
 import {
   mayClaimPiece,
@@ -68,19 +68,20 @@ function stampsOf(thing: Thing | undefined): string[] {
 }
 
 /** Whether a line in the room of a case reaches a reader, by the tab it is said in. */
-function lineReaches(before: readonly Thing[], lineId: string, role: PeerRole): boolean {
+function lineReaches(before: readonly Thing[], lineId: string, reader: ChatTabSeat): boolean {
   const line = before.find((thing) => thing.identifier === lineId);
   const tab = before.find((thing) => thing.identifier === line?.syncData['parentIdentifier']);
   if (!tab) return false;
   const attributes = attributesOf(tab);
-  return canRoleViewTab(
+  return canViewTab(
     {
       plCanView: attributes['plCanView'] !== false,
       plCanSpeak: true,
       guestCanView: attributes['guestCanView'] !== false,
       guestCanSpeak: true,
+      readers: `${attributes['readers'] ?? ''}`,
     },
-    role
+    reader
   );
 }
 
@@ -117,7 +118,7 @@ function axeWouldWrite(entry: Case): boolean {
     );
     return (
       mayReact(limits, reader) &&
-      lineReaches(before, lineId, reader.role) &&
+      lineReaches(before, lineId, reader) &&
       !another &&
       withinReactionLimits(stampsOf(after))
     );

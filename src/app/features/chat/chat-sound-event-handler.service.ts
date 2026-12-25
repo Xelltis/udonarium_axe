@@ -5,7 +5,7 @@ import { ObjectStore } from '@axe/core/sync/object-store';
 import { ChatMessage } from '@axe/domain/chat/chat-message';
 import { playChatSound } from '@axe/domain/chat/chat-sound';
 import { ChatTab } from '@axe/domain/chat/chat-tab';
-import { canRoleViewTab } from '@axe/domain/chat/chat-tab-permission';
+import { canViewTab } from '@axe/domain/chat/chat-tab-permission';
 import { PeerCursor } from '@axe/domain/peer/peer-cursor';
 
 /**
@@ -22,7 +22,8 @@ const JUST_SAID_MS = 30_000;
  *
  * Only what other people say is heard: a reader knows their own line has gone. What the room
  * says of itself - a roll, a notice - is left to the sounds those already carry, and a tab
- * the reader may not read is not announced to them either.
+ * the reader may not read is not announced to them either, nor a whisper between others, whose sound
+ * would tell of it.
  */
 @Injectable({ providedIn: 'root' })
 export class ChatSoundEventHandlerService {
@@ -34,12 +35,12 @@ export class ChatSoundEventHandlerService {
   constructor() {
     this.objectChange.messageAdded$.subscribe((event) => {
       const message = this.objectStore.get<ChatMessage>(event.messageIdentifier);
-      if (!message || message.isSendFromSelf || message.isSystem) return;
+      if (!message || message.isSendFromSelf || message.isSystem || !message.isDisplayable) return;
       // A line older than this arrived by sync or by loading a room, and was not just said.
       if (Date.now() - message.timestamp > JUST_SAID_MS) return;
 
       const tab = this.objectStore.get<ChatTab>(event.tabIdentifier);
-      if (!tab || !canRoleViewTab(tab, PeerCursor.myRole)) return;
+      if (!tab || !canViewTab(tab, PeerCursor.mySeat)) return;
       const setting = this.preferences.soundOfTab(tab.name);
       if (!setting.enabled) return;
 

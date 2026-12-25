@@ -46,7 +46,7 @@ import { ChatMessage } from '@axe/domain/chat/chat-message';
 import { ChatOutgoing } from '@axe/domain/chat/chat-outgoing';
 import { ChatTab } from '@axe/domain/chat/chat-tab';
 import { type HeldTab, keptTabOf, NOTHING_HELD, tabBeside } from '@axe/domain/chat/chat-tab-cycle';
-import { canRoleSpeakTab } from '@axe/domain/chat/chat-tab-permission';
+import { canSpeakInTab } from '@axe/domain/chat/chat-tab-permission';
 import { PaletteRow } from '@axe/domain/chat/palette-rows';
 import { PeerCursor } from '@axe/domain/peer/peer-cursor';
 import { ScenarioText, scenarioTextsMatching } from '@axe/domain/scenario-text/scenario-text';
@@ -66,6 +66,7 @@ import { ChatSearchBarComponent } from '@axe/features/chat/chat-search/chat-sear
 import { ChatSendService } from '@axe/features/chat/chat-send.service';
 import { ChatStreamPanelService } from '@axe/features/chat/chat-stream/chat-stream-panel.service';
 import { ChatTabComponent } from '@axe/features/chat/chat-tab/chat-tab.component';
+import { ChatTabReadersBandComponent } from '@axe/features/chat/chat-tab-readers-band/chat-tab-readers-band.component';
 import { ChatTabSettingComponent } from '@axe/features/chat/chat-tab-setting/chat-tab-setting.component';
 import { ChatTabStripComponent } from '@axe/features/chat/chat-tab-strip/chat-tab-strip.component';
 import { buildChatSettingsMenu } from '@axe/features/chat/chat-window/chat-settings-menu';
@@ -104,6 +105,7 @@ const STREAM_CONTROL_ICON = 'forum';
     SafePipe,
     TranslocoModule,
     ChatTabStripComponent,
+    ChatTabReadersBandComponent,
     ChatSearchBarComponent,
     ChatBookmarkListComponent,
     ChatPaletteListComponent,
@@ -500,7 +502,7 @@ export class ChatWindowComponent {
     if (!tab) return false;
     this.objectChange.trackMyCursor();
     this.objectChange.versionOf(tab.identifier)();
-    return canRoleSpeakTab(tab, PeerCursor.myRole);
+    return canSpeakInTab(tab, PeerCursor.mySeat);
   });
 
   private isAutoScroll = true;

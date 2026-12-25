@@ -83,6 +83,7 @@ import { ResetUndoEventHandlerService } from '@axe/features/character/reset-undo
 import { ChatPortraitStageComponent } from '@axe/features/chat/chat-portrait-stage/chat-portrait-stage.component';
 import { ChatSettingsEventHandlerService } from '@axe/features/chat/chat-settings-event-handler.service';
 import { ChatSoundEventHandlerService } from '@axe/features/chat/chat-sound-event-handler.service';
+import { ChatTabReadersEventHandlerService } from '@axe/features/chat/chat-tab-readers-event-handler.service';
 import { ChatTickerComponent } from '@axe/features/chat/chat-ticker/chat-ticker.component';
 import { StampPackDropEventHandlerService } from '@axe/features/chat/stamp-pack-panel/stamp-pack-drop-event-handler.service';
 import { ChohanEventHandlerService } from '@axe/features/chohan/chohan-event-handler.service';
@@ -382,6 +383,7 @@ export class AppComponent {
     inject(DiceThrowService);
     inject(ChatSettingsEventHandlerService);
     inject(ChatSoundEventHandlerService);
+    inject(ChatTabReadersEventHandlerService);
     inject(TurnSoundEventHandlerService);
     inject(TurnFocusEventHandlerService);
     inject(ViewGatherEventHandlerService);

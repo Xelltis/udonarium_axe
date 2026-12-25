@@ -13,7 +13,7 @@ import {
   playChatSound,
 } from '@axe/domain/chat/chat-sound';
 import { ChatTabList } from '@axe/domain/chat/chat-tab-list';
-import { canRoleViewTab } from '@axe/domain/chat/chat-tab-permission';
+import { canViewTab } from '@axe/domain/chat/chat-tab-permission';
 import { PeerCursor } from '@axe/domain/peer/peer-cursor';
 import { TextTooltipDirective } from '@axe/ui/directives/text-tooltip.directive';
 import { TranslocoModule } from '@jsverse/transloco';
@@ -60,9 +60,9 @@ export class UiChatSoundSettingsComponent {
     this.objectChange.collectionOf('chat-tab')();
     this.objectChange.trackMyCursor();
     this.chatPrefs.sound();
-    const role = PeerCursor.myRole;
+    const seat = PeerCursor.mySeat;
     return this.chatTabList.chatTabs
-      .filter((tab) => canRoleViewTab(tab, role))
+      .filter((tab) => canViewTab(tab, seat))
       .map((tab) => {
         this.objectChange.versionOf(tab.identifier)();
         return {

@@ -196,6 +196,7 @@ export class SwitchPressService {
     return {
       definition,
       role: who.role,
+      userId: who.userId,
       tab: this.tabOf(definition, saidIn),
       retired: target.retired,
       hasGo: switchHasGoFor(target, presserKey(character, who), this.round()),

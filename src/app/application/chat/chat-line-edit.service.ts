@@ -7,7 +7,7 @@ import { ObjectStore } from '@axe/core/sync/object-store';
 import { ChatMessage } from '@axe/domain/chat/chat-message';
 import { ChatTab } from '@axe/domain/chat/chat-tab';
 import { ChatTabList } from '@axe/domain/chat/chat-tab-list';
-import { canRoleViewTab } from '@axe/domain/chat/chat-tab-permission';
+import { canSpeakInTab, canViewTab } from '@axe/domain/chat/chat-tab-permission';
 import { dieRollTag } from '@axe/domain/chat/die-roll-tag';
 import { mayBeChosen } from '@axe/domain/peer/chosen-seat';
 import { PeerCursor } from '@axe/domain/peer/peer-cursor';
@@ -66,13 +66,13 @@ export class ChatLineEditService {
 
   /**
    * Whether this reader may not write to a line where it stands, whatever else allows it: on a room
-   * server a guest writes only in a tab guests may speak in, and the server puts back any change
+   * server a guest writes only in a tab they may speak in, and the server puts back any change
    * elsewhere. Among peers nothing is held back.
    */
   private keptFromWriting(message: ChatMessage): boolean {
     if (!PeerCursor.isMyselfKeptOffTable) return false;
     const tab = message.parent;
-    return !(tab instanceof ChatTab) || !tab.guestCanSpeak;
+    return !(tab instanceof ChatTab) || !canSpeakInTab(tab, PeerCursor.mySeat);
   }
 
   /**
@@ -109,7 +109,7 @@ export class ChatLineEditService {
 
   /**
    * The seats a line can be whispered to afterwards: everyone in the room but this reader, who said
-   * it and keeps it either way, but those whose role may not read the tab it is in, who could never
+   * it and keeps it either way, but those who may not read the tab it is in, who could never
    * see it, and but those who may not be chosen.
    */
   afterWhisperCandidates(message: ChatMessage): PeerCursor[] {
@@ -118,7 +118,7 @@ export class ChatLineEditService {
     return this.objectStore
       .getObjects(PeerCursor)
       .filter((peer) => peer !== me && !!peer.userId && mayBeChosen(peer))
-      .filter((peer) => !(tab instanceof ChatTab) || canRoleViewTab(tab, peer.role));
+      .filter((peer) => !(tab instanceof ChatTab) || canViewTab(tab, peer));
   }
 
   /**

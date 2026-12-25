@@ -5765,6 +5765,14 @@
         "changeImage": "{{kind}}の画像を差し替え",
         "resetImage": "既定の画像に戻す"
       },
+      "tabReaders": {
+        "band": "このタブを読める人：{{names}}",
+        "mark": "選んだ人だけが読めるタブ",
+        "master": "GM",
+        "tab": "「{{name}}」",
+        "wasReader": "{{name}}は{{tabs}}を読める人でした",
+        "letBack": "読めるようにする"
+      },
       "tabSetting": {
         "deleteTurnedDown": "部屋のサーバーがタブの削除を戻しました。サーバーが振ったダイスの結果（自分には見えない秘話を含む）があるタブは、GMだけが削除できます。",
         "panelTitle": "チャットタブ設定",
@@ -5775,6 +5783,17 @@
         "createTab": "タブを作成",
         "tabNameLabel": "タブ名",
         "tabNamePlaceholder": "タブ名を入力",
+        "readers": {
+          "label": "見られる人",
+          "byRole": "役割で決める",
+          "byChoice": "人を選ぶ",
+          "chosenNote": "選んだ人とGMだけが読めて話せます。ほかの人の画面には、タブ自体が出ません。",
+          "noneYet": "1人選ぶまでは、今の役割の決まりのままです。",
+          "masterOnly": "今はGMだけが読めます。",
+          "nobodyHere": "選べる人が部屋にいません",
+          "gone": "退室した人：{{name}}",
+          "handOver": "引き継がせる…"
+        },
         "permissionLabel": "閲覧・発言の権限",
         "permView": "閲覧",
         "permSpeak": "発言",

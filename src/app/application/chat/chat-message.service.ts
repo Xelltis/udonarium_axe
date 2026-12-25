@@ -44,7 +44,7 @@ import {
 } from '@axe/domain/chat/chat-portrait-command';
 import { ChatTab } from '@axe/domain/chat/chat-tab';
 import { ChatTabList } from '@axe/domain/chat/chat-tab-list';
-import { canRoleSpeakTab } from '@axe/domain/chat/chat-tab-permission';
+import { canSpeakInTab } from '@axe/domain/chat/chat-tab-permission';
 import { OUT_OF_STORY_TAG } from '@axe/domain/chat/constants';
 import { dieRollTag } from '@axe/domain/chat/die-roll-tag';
 import { inlineStampSites } from '@axe/domain/chat/inline-stamp';
@@ -265,12 +265,12 @@ export class ChatMessageService {
    * ({@link maySendAs}), as a notice of something done is said all the same.
    *
    * It goes to the named tab, or the system tab when none is named or the name is not a tab. A guest
-   * on a room server says nothing in a tab guests may not speak in, which the server would take back.
+   * on a room server says nothing in a tab they may not speak in, which the server would take back.
    * It is a notice however it is said, and no switch hears it.
    */
   sendSystemMessageAsLastSpeaker(text: string, chatTabIdentifier?: string) {
     const sysTab = this.resolveChatTab(chatTabIdentifier) ?? this.chatTabList.systemMessageTab!;
-    if (PeerCursor.isMyselfKeptOffTable && !sysTab?.guestCanSpeak) return;
+    if (PeerCursor.isMyselfKeptOffTable && !(sysTab && canSpeakInTab(sysTab, PeerCursor.mySeat))) return;
     const last = PeerCursor.myCursor.lastControlSendFrom || PeerCursor.myCursor.identifier;
     const sendFrom = this.maySendAs(last) ? last : PeerCursor.myCursor.identifier;
     let imgIndex = PeerCursor.myCursor.lastControlImageIndex;
@@ -330,7 +330,7 @@ export class ChatMessageService {
   ): ChatMessage | null {
     const stamp = stampOf(stampId);
     if (!stamp || !this.stampRules.allows('line', stampId)) return null;
-    if (!canRoleSpeakTab(chatTab, PeerCursor.myRole)) return null;
+    if (!canSpeakInTab(chatTab, PeerCursor.mySeat)) return null;
     if (!this.passesSpeaker(sendFrom)) return null;
 
     const imgIndex = resolvePortraitIndex(portraitIndex);
@@ -366,7 +366,7 @@ export class ChatMessageService {
    */
   sendOffer(chatTab: ChatTab, words: string, offer: string): ChatMessage | null {
     const cursor = PeerCursor.myCursor;
-    if (!cursor || !canRoleSpeakTab(chatTab, PeerCursor.myRole)) return null;
+    if (!cursor || !canSpeakInTab(chatTab, PeerCursor.mySeat)) return null;
     return chatTab.addMessage({
       from: Network.instance.peerContext.userId,
       name: this.makeMessageName(cursor.identifier),
@@ -593,7 +593,7 @@ export class ChatMessageService {
     as: VerbatimSpeaker,
     options: { to?: readonly string[]; color?: string } = {}
   ): ChatMessage | null {
-    if (as.kind !== 'system' && !canRoleSpeakTab(chatTab, PeerCursor.myRole)) return null;
+    if (as.kind !== 'system' && !canSpeakInTab(chatTab, PeerCursor.mySeat)) return null;
     if (as.kind === 'character' && !this.passesSpeaker(as.character.identifier)) return null;
     const stamped = this.lineGoingOut(text);
     const to = (options.to ?? []).filter((identifier) => identifier.length > 0);

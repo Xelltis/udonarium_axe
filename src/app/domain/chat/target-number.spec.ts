@@ -15,6 +15,9 @@ import {
 import { PeerRole } from '@axe/domain/peer/peer-role';
 import { beMyself } from '@axe/testing/peer-context-stub';
 
+/** A seat of a role, chosen for nothing. */
+const seat = (role: PeerRole, userId = 'somebody') => ({ role, userId });
+
 describe('target-number', () => {
   describe('rollTotalOf()', () => {
     it('reads the last number the arrows lead to', () => {
@@ -436,14 +439,14 @@ describe('target-number', () => {
 
     describe('mayPinTargetNumber()', () => {
       it('lets anyone but a guest set it, in a tab they may speak in', () => {
-        expect(mayPinTargetNumber(tab, PeerRole.GameMaster)).toBe(true);
-        expect(mayPinTargetNumber(tab, PeerRole.Player)).toBe(true);
-        expect(mayPinTargetNumber(tab, PeerRole.Guest)).toBe(false);
+        expect(mayPinTargetNumber(tab, seat(PeerRole.GameMaster))).toBe(true);
+        expect(mayPinTargetNumber(tab, seat(PeerRole.Player))).toBe(true);
+        expect(mayPinTargetNumber(tab, seat(PeerRole.Guest))).toBe(false);
 
         tab.plCanSpeak = false;
 
-        expect(mayPinTargetNumber(tab, PeerRole.Player)).toBe(false);
-        expect(mayPinTargetNumber(tab, PeerRole.GameMaster)).toBe(true);
+        expect(mayPinTargetNumber(tab, seat(PeerRole.Player))).toBe(false);
+        expect(mayPinTargetNumber(tab, seat(PeerRole.GameMaster))).toBe(true);
       });
     });
 

@@ -36,7 +36,7 @@ import { portraitNameOf } from '@axe/domain/character/character-portrait';
 import { GameCharacter } from '@axe/domain/character/game-character';
 import { chatColorOf } from '@axe/domain/chat/chat-color';
 import type { ChatTab } from '@axe/domain/chat/chat-tab';
-import { canRoleSpeakTab } from '@axe/domain/chat/chat-tab-permission';
+import { canSpeakInTab } from '@axe/domain/chat/chat-tab-permission';
 import { isPaletteTabLine } from '@axe/domain/chat/palette-rows';
 import { DataElement } from '@axe/domain/data/data-element';
 import { DiceBot } from '@axe/domain/dice/dice-bot';
@@ -449,7 +449,7 @@ export class VisualNovelOverlayComponent {
     const tab = this.chatTab();
     if (!tab) return false;
     this.objectChange.trackMyCursor();
-    return canRoleSpeakTab(tab, PeerCursor.myRole);
+    return canSpeakInTab(tab, PeerCursor.mySeat);
   });
 
   /**

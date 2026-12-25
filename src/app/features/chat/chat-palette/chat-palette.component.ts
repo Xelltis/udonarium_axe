@@ -40,7 +40,7 @@ import { ChatOutgoing } from '@axe/domain/chat/chat-outgoing';
 import { ChatPalette } from '@axe/domain/chat/chat-palette';
 import { ChatTab } from '@axe/domain/chat/chat-tab';
 import { type HeldTab, keptTabOf, NOTHING_HELD, tabBeside } from '@axe/domain/chat/chat-tab-cycle';
-import { canRoleSpeakTab } from '@axe/domain/chat/chat-tab-permission';
+import { canSpeakInTab } from '@axe/domain/chat/chat-tab-permission';
 import { PaletteRow } from '@axe/domain/chat/palette-rows';
 import { holdsTargetNumber } from '@axe/domain/chat/target-number';
 import { DataElement } from '@axe/domain/data/data-element';
@@ -302,7 +302,7 @@ export class ChatPaletteComponent {
   readonly canSpeakCurrentTab = computed(() => {
     const tab = this.visibleChatTabs().find((candidate) => candidate.identifier === this.chatTabidentifier());
     if (!tab) return false;
-    return canRoleSpeakTab(tab, PeerCursor.myRole);
+    return canSpeakInTab(tab, PeerCursor.mySeat);
   });
 
   /** Puts a line clicked into the palette's input, and sends it from there on a second click. */

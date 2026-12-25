@@ -104,60 +104,68 @@
           </div>
         </div>
 
-        <div class="mb-0.5 flex flex-col gap-1.5">
-          <label class="text-ui-muted text-[11px] font-semibold tracking-[0.04em] uppercase">{{
-            'feature.chat.tabSetting.permissionLabel' | transloco
-          }}</label>
-          <div class="grid grid-cols-[1fr_auto_auto] items-center gap-x-3 gap-y-1.5 text-[12px]">
-            <span></span>
-            <span class="text-ui-muted w-10 text-center text-[11px]">{{
-              'feature.chat.tabSetting.permView' | transloco
-            }}</span>
-            <span class="text-ui-muted w-10 text-center text-[11px]">{{
-              'feature.chat.tabSetting.permSpeak' | transloco
-            }}</span>
+        @if (mayChooseReaders(); as tab) {
+          <chat-tab-readers [tab]="tab" [(picking)]="pickingReaders" />
+        }
 
-            <span class="text-ui-text">{{ 'feature.role.player' | transloco }}</span>
-            <input
-              type="checkbox"
-              class="size-3.25 cursor-pointer justify-self-center [accent-color:var(--ui-accent)]"
-              name="pl-view"
-              [ngModel]="perm('plCanView') || perm('plCanSpeak')"
-              (ngModelChange)="setPerm('plCanView', $event)"
-              [disabled]="!canEditPerm('plCanView') || perm('plCanSpeak')"
-            />
-            <input
-              type="checkbox"
-              class="size-3.25 cursor-pointer justify-self-center [accent-color:var(--ui-accent)]"
-              name="pl-speak"
-              [ngModel]="perm('plCanSpeak')"
-              (ngModelChange)="setPerm('plCanSpeak', $event)"
-              [disabled]="!canEditPerm('plCanSpeak')"
-            />
+        @if (!pickingReaders()) {
+          <div class="mb-0.5 flex flex-col gap-1.5">
+            <label class="text-ui-muted text-[11px] font-semibold tracking-[0.04em] uppercase">{{
+              'feature.chat.tabSetting.permissionLabel' | transloco
+            }}</label>
+            <div class="grid grid-cols-[1fr_auto_auto] items-center gap-x-3 gap-y-1.5 text-[12px]">
+              <span></span>
+              <span class="text-ui-muted w-10 text-center text-[11px]">{{
+                'feature.chat.tabSetting.permView' | transloco
+              }}</span>
+              <span class="text-ui-muted w-10 text-center text-[11px]">{{
+                'feature.chat.tabSetting.permSpeak' | transloco
+              }}</span>
 
-            <span class="text-ui-text">{{ 'feature.role.guest' | transloco }}</span>
-            <input
-              type="checkbox"
-              class="size-3.25 cursor-pointer justify-self-center [accent-color:var(--ui-accent)]"
-              name="guest-view"
-              [ngModel]="perm('guestCanView') || perm('guestCanSpeak')"
-              (ngModelChange)="setPerm('guestCanView', $event)"
-              [disabled]="!canEditPerm('guestCanView') || perm('guestCanSpeak')"
-            />
-            <input
-              type="checkbox"
-              class="size-3.25 cursor-pointer justify-self-center [accent-color:var(--ui-accent)]"
-              name="guest-speak"
-              [ngModel]="perm('guestCanSpeak')"
-              (ngModelChange)="setPerm('guestCanSpeak', $event)"
-              [disabled]="!canEditPerm('guestCanSpeak')"
-            />
+              <span class="text-ui-text">{{ 'feature.role.player' | transloco }}</span>
+              <input
+                type="checkbox"
+                class="size-3.25 cursor-pointer justify-self-center [accent-color:var(--ui-accent)]"
+                name="pl-view"
+                [ngModel]="perm('plCanView') || perm('plCanSpeak')"
+                (ngModelChange)="setPerm('plCanView', $event)"
+                [disabled]="!canEditPerm('plCanView') || perm('plCanSpeak')"
+              />
+              <input
+                type="checkbox"
+                class="size-3.25 cursor-pointer justify-self-center [accent-color:var(--ui-accent)]"
+                name="pl-speak"
+                [ngModel]="perm('plCanSpeak')"
+                (ngModelChange)="setPerm('plCanSpeak', $event)"
+                [disabled]="!canEditPerm('plCanSpeak')"
+              />
+
+              <span class="text-ui-text">{{ 'feature.role.guest' | transloco }}</span>
+              <input
+                type="checkbox"
+                class="size-3.25 cursor-pointer justify-self-center [accent-color:var(--ui-accent)]"
+                name="guest-view"
+                [ngModel]="perm('guestCanView') || perm('guestCanSpeak')"
+                (ngModelChange)="setPerm('guestCanView', $event)"
+                [disabled]="!canEditPerm('guestCanView') || perm('guestCanSpeak')"
+              />
+              <input
+                type="checkbox"
+                class="size-3.25 cursor-pointer justify-self-center [accent-color:var(--ui-accent)]"
+                name="guest-speak"
+                [ngModel]="perm('guestCanSpeak')"
+                (ngModelChange)="setPerm('guestCanSpeak', $event)"
+                [disabled]="!canEditPerm('guestCanSpeak')"
+              />
+            </div>
+            <span class="text-ui-dim text-[11px]">{{ 'feature.chat.tabSetting.permGmNote' | transloco }}</span>
+            @if (canEditPermission && isKeptToGameMasterByServer) {
+              <span class="text-ui-dim text-[11px]">{{
+                'feature.chat.tabSetting.permViewGmOnServer' | transloco
+              }}</span>
+            }
           </div>
-          <span class="text-ui-dim text-[11px]">{{ 'feature.chat.tabSetting.permGmNote' | transloco }}</span>
-          @if (canEditPermission && isKeptToGameMasterByServer) {
-            <span class="text-ui-dim text-[11px]">{{ 'feature.chat.tabSetting.permViewGmOnServer' | transloco }}</span>
-          }
-        </div>
+        }
       }
 
       @if (isDeleted) {

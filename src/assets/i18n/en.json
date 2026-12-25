@@ -5765,6 +5765,14 @@
         "changeImage": "Change the {{kind}} picture",
         "resetImage": "Restore the default picture"
       },
+      "tabReaders": {
+        "band": "Can read this tab: {{names}}",
+        "mark": "Only those picked can read this tab",
+        "master": "GM",
+        "tab": " “{{name}}”",
+        "wasReader": "{{name}} could read{{tabs}}",
+        "letBack": "Let them read it"
+      },
       "tabSetting": {
         "deleteTurnedDown": "The room server put the tab back. Only the GM may delete a tab holding dice the server rolled, whispers you cannot see included.",
         "panelTitle": "Chat tab settings",
@@ -5775,6 +5783,17 @@
         "createTab": "Create tab",
         "tabNameLabel": "Tab name",
         "tabNamePlaceholder": "Enter tab name",
+        "readers": {
+          "label": "Who can read it",
+          "byRole": "By role",
+          "byChoice": "Pick people",
+          "chosenNote": "Only those picked and the GM can read it and speak in it. Nobody else sees the tab at all.",
+          "noneYet": "The roles decide, as now, until you pick somebody.",
+          "masterOnly": "Only the GM can read it now.",
+          "nobodyHere": "Nobody in the room to pick",
+          "gone": "Left the room: {{name}}",
+          "handOver": "Hand over to…"
+        },
         "permissionLabel": "View / speak permissions",
         "permView": "View",
         "permSpeak": "Speak",

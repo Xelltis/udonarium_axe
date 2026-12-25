@@ -53,6 +53,20 @@ describe('ChatTabEditService', () => {
       expect(service.mayManage(closed)).toBe(false);
     });
 
+    it('lets one chosen to read a tab see and manage it, but not open it to a role', () => {
+      PeerCursor.myCursor.userId = 'me';
+      closed.chooseReader('me', 'わたし');
+      closed.chooseReader('somebody', 'だれか');
+
+      expect(service.isOffered(closed)).toBe(true);
+      expect(service.mayManage(closed)).toBe(true);
+      expect(service.setPermission(closed, 'plCanView', true)).toBe(false);
+      expect(closed.plCanView).toBe(false);
+
+      closed.dropReader('me');
+      expect(service.isOffered(closed)).toBe(false);
+    });
+
     it('changes nothing of a tab kept from them, by any way there is to change one', () => {
       const index = ChatTabList.instance.systemMessageTabIndex;
 

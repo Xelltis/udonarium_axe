@@ -6,6 +6,7 @@
   >
     <chat-tab-strip tone="panel" [tabs]="visibleChatTabs()" [(selected)]="tabIdentifier" />
   </div>
+  <chat-tab-readers-band [tab]="chatTab()" />
   <div
     class="min-h-0 flex-1 overflow-y-auto overscroll-contain p-1"
     data-testid="chat-stream-log"
