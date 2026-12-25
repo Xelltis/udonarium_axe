@@ -3,6 +3,7 @@ import { ChatClockService } from '@axe/application/chat/chat-clock.service';
 import { ChatMessageService } from '@axe/application/chat/chat-message.service';
 import { encodeI18nMessage } from '@axe/application/i18n/i18n-message';
 import { TRANSLATE_FN } from '@axe/application/i18n/translate.token';
+import { dropInvitationFromAddress } from '@axe/application/lobby/invitation-address';
 import { LinkDropHistoryService } from '@axe/application/lobby/link-drop-history.service';
 import { ServerAuthService } from '@axe/application/lobby/server-auth.service';
 import { ObjectChangeService } from '@axe/application/sync/object-change.service';
@@ -13,6 +14,7 @@ import { Network } from '@axe/core/network/network';
 import { isNetworkIsolated } from '@axe/core/network/network-isolation';
 import { LOBBY_ADRIFT, networkMessage$ } from '@axe/core/network/network-messaging';
 import { IPeerContext, PeerContext } from '@axe/core/network/peer-context';
+import { EXPELLED } from '@axe/core/network/server/expel-events';
 import { operatorContactText } from '@axe/core/network/server/operator-contact';
 import { NO_BACKEND, SERVER_UNREACHABLE } from '@axe/core/network/server/server-errors';
 import { AuthorityEvent, MAX_MEMBERS } from '@axe/core/network/server/server-protocol';
@@ -273,6 +275,17 @@ export class NetworkEventHandlerService {
       },
       this.destroyRef
     );
+  }
+
+  /**
+   * Goes back to waiting outside the room among peers this seat was made to leave, and says so. The
+   * invitation goes from the page's address, or a reload would walk straight back in.
+   */
+  leaveAsTold(): void {
+    dropInvitationFromAddress(window);
+    Network.openStandby(this.standbyUserId());
+    this.chatMessageService.sendSystemMessage(encodeI18nMessage('feature.lobby.errors.expelled'));
+    this.snackbar.show(this.t('feature.lobby.errors.expelled'), { ms: LEFT_ALONE_NOTICE_MS });
   }
 
   /**
@@ -600,6 +613,8 @@ export class NetworkEventHandlerService {
         return encodeI18nMessage('feature.lobby.errors.roomServerBanned');
       case 'room-deleted':
         return encodeI18nMessage('feature.lobby.errors.roomServerDeleted');
+      case EXPELLED:
+        return encodeI18nMessage('feature.lobby.errors.expelled');
       case 'hello-required':
       case 'bad-message':
       case 'too-many-messages':

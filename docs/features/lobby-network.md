@@ -34,7 +34,10 @@
 ## 運営者への通報
 
 - **通報** — 部屋のサーバーの部屋にいる人は、役割を問わず、部屋・画像・音声を部屋のサーバーの運営者に通報できる。通報のボタンは、接続パネルの「この部屋を運営者に通報」、ファイル一覧の「この画像を運営者に通報」、ジュークボックスの「この音声を運営者に通報」の3つ。出すのは`ReportService.canReport`が真のときで、部屋のサーバーの部屋に入っていて、部屋の画像と音声の置き場（`AssetHttpStore`）が使えるときだけ（`application/moderation/report.service`）。通報できる画像と音声は、SHA-256の名前の物（人が上げた物）だけ。理由は前後の空白を除いて1〜500文字（`MAX_REPORT_REASON_LENGTH`）。ダイアログ（`features/moderation/report-dialog`）は、通報に送り手の回線とアカウントの情報が付くこと（運営者がいたずらを見分けるため）を書き、受け付けると受付番号を出す。サーバーが通報を受け付けていない・通報が多すぎる・断った・送れなかった、の4つはそれぞれ別の文で知らせる
-- **止めるのは運営者** — キックやBANの操作はAxeに無い。部屋のサーバーの運営者がアカウントか回線を止めると、サーバーは`banned`で接続を閉じ、Axeはチャットに「部屋のサーバーの運営者が、このアカウントか回線を止めているため、部屋に入れません」と運営者の問い合わせ先を出す（`features/lobby/network-event-handler.service`）。問い合わせ先はhttpsのページかメールアドレスだけをリンクにし（`readOperatorContact`、`core/network/server/operator-contact`）、ロビー・部屋の作成・招待のバナー・ログインの欄でも、断られたときに出す（`features/lobby/operator-contact`）。運営者が置けないようにした画像か音声は、ほかの参加者に届かず、上げた人の画面にその旨を出す
+- **GMが退室させる** — GMは接続パネルの参加者の行から、部屋にいる人を退室させられる（`ExpelService`、`application/lobby/expel.service`）。自分とほかのGMは選べない
+  - SkyWay版は、GMが`EXPEL_MEMBER`を全員に送る。名指しされた人は部屋の外の待ち受けに戻り（`NetworkEventHandlerService.leaveAsTold`）、ほかの人はその人とのつながりを切る。送り主がGMでない知らせと、GMを名指しした知らせには従わない。入り直しを断るときは、`RoomBar`（`room-bar`）を1つ作る。あとから入った人にも届き、部屋の保存には入らない。各自が`Network.refusesPeer`で、その`peerId`からのつながりも、人づてに届いた知らせも受けない。`peerId`は利用者IDと部屋から決まるので、読み込み直した人は分かるが、新しく開き直した人は別人になる
+  - 部屋のサーバーは、サーバーが席を閉じ、断っている人の一覧も持つ（`core/network/server/expel-events`）。版11からなので、`SERVER_FEATURE_VERSIONS.expelMember`より古いサーバーでは操作を出さない
+- **止めるのは運営者** — アカウントや回線ごと止めるのは、部屋のサーバーの運営者だけができる。運営者がアカウントか回線を止めると、サーバーは`banned`で接続を閉じ、Axeはチャットに「部屋のサーバーの運営者が、このアカウントか回線を止めているため、部屋に入れません」と運営者の問い合わせ先を出す（`features/lobby/network-event-handler.service`）。問い合わせ先はhttpsのページかメールアドレスだけをリンクにし（`readOperatorContact`、`core/network/server/operator-contact`）、ロビー・部屋の作成・招待のバナー・ログインの欄でも、断られたときに出す（`features/lobby/operator-contact`）。運営者が置けないようにした画像か音声は、ほかの参加者に届かず、上げた人の画面にその旨を出す
 
 ## 同期 / 内部基盤
 

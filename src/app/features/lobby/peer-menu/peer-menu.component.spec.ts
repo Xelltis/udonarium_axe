@@ -3,12 +3,15 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { ChatMessageService } from '@axe/application/chat/chat-message.service';
 import { encodeI18nMessage } from '@axe/application/i18n/i18n-message';
 import { TRANSLATE_FN } from '@axe/application/i18n/translate.token';
+import { ExpelService } from '@axe/application/lobby/expel.service';
 import { PeerLinkRow, PeerLinkService, SyncProgress } from '@axe/application/lobby/peer-link.service';
 import { ServerAuthService } from '@axe/application/lobby/server-auth.service';
 import { ObjectChangeService } from '@axe/application/sync/object-change.service';
+import { ContextMenuService } from '@axe/application/ui/context-menu.service';
 import { FirstStepsService } from '@axe/application/ui/first-steps.service';
 import { ModalService } from '@axe/application/ui/modal.service';
 import { PanelService } from '@axe/application/ui/panel.service';
+import { SnackbarService } from '@axe/application/ui/snackbar.service';
 import { WelcomeService } from '@axe/application/ui/welcome.service';
 import { loadConfig$ } from '@axe/core/event/domain-events';
 import { Network } from '@axe/core/network/network';
@@ -1100,6 +1103,47 @@ describe('PeerMenuComponent', () => {
       picker.dispatchEvent(new Event('change'));
 
       expect(aoi.role).toBe(PeerRole.Guest);
+    });
+
+    describe('having somebody leave', () => {
+      const more = () => rowOf('peer-aoi').querySelector<HTMLButtonElement>('[data-testid="peer-menu-more-peer-aoi"]');
+
+      beforeEach(() => links.set([{ peerId: 'peer-aoi', state: 'direct' }]));
+
+      it('is offered on the rows of those who may be made to leave alone', () => {
+        const mayExpel = vi.spyOn(TestBed.inject(ExpelService), 'mayExpel').mockReturnValue(false);
+        open();
+        expect(more()).toBeNull();
+
+        fixture.destroy();
+        mayExpel.mockReturnValue(true);
+        open();
+        expect(more()?.getAttribute('aria-label')).toContain('さんの操作');
+      });
+
+      it('asks first, and does it as answered', async () => {
+        const expelling = TestBed.inject(ExpelService);
+        vi.spyOn(expelling, 'mayExpel').mockReturnValue(true);
+        const expel = vi.spyOn(expelling, 'expel').mockImplementation(() => undefined);
+        const menu = vi.spyOn(TestBed.inject(ContextMenuService), 'open').mockImplementation(() => undefined);
+        const ask = vi.spyOn(TestBed.inject(ModalService), 'openLazy').mockResolvedValue(null);
+        const show = vi.spyOn(TestBed.inject(SnackbarService), 'show').mockImplementation(() => undefined);
+        open();
+        const act = async () => {
+          more()!.click();
+          menu.mock.lastCall![1][0].action!();
+          await vi.waitFor(() => expect(ask).toHaveBeenCalled());
+          await Promise.resolve();
+        };
+
+        await act();
+        expect(expel).not.toHaveBeenCalled();
+
+        ask.mockResolvedValue({ bar: false });
+        await act();
+        await vi.waitFor(() => expect(expel).toHaveBeenCalledWith('peer-aoi', false));
+        expect(show).toHaveBeenCalledWith(expect.stringContaining('退室させました'));
+      });
     });
 
     it('watches the links while it is open, and stops once it closes', () => {

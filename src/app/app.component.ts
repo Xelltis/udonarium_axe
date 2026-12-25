@@ -112,6 +112,7 @@ import { GpuNoticeComponent } from '@axe/features/gpu-notice/gpu-notice.componen
 import { HotbarBarComponent } from '@axe/features/hotbar/hotbar-bar/hotbar-bar.component';
 import { ShortcutSheetComponent } from '@axe/features/keyboard/shortcut-sheet.component';
 import { TabletopShortcutEventHandlerService } from '@axe/features/keyboard/tabletop-shortcut-event-handler.service';
+import { ExpelEventHandlerService } from '@axe/features/lobby/expel-event-handler.service';
 import { InviteJoinComponent } from '@axe/features/lobby/invite-join/invite-join.component';
 import { NetworkEventHandlerService } from '@axe/features/lobby/network-event-handler.service';
 import { NetworkIndicatorComponent } from '@axe/features/lobby/network-indicator/network-indicator.component';
@@ -413,6 +414,7 @@ export class AppComponent {
     inject(CutInEventHandlerService);
     inject(MixEventHandlerService);
     inject(NetworkEventHandlerService);
+    inject(ExpelEventHandlerService);
     inject(PeerHeartbeatEventHandlerService);
     inject(RoomArchiveEventHandlerService);
     inject(ReplayEventHandlerService);

@@ -15,6 +15,7 @@ import { FormsModule } from '@angular/forms';
 import { ChatMessageService } from '@axe/application/chat/chat-message.service';
 import { encodeI18nMessage } from '@axe/application/i18n/i18n-message';
 import { TRANSLATE_FN } from '@axe/application/i18n/translate.token';
+import { ExpelService } from '@axe/application/lobby/expel.service';
 import { dropInvitationFromAddress } from '@axe/application/lobby/invitation-address';
 import { leavingLoss, leavingLossText } from '@axe/application/lobby/leaving-loss';
 import { LinkWatchService } from '@axe/application/lobby/link-watch.service';
@@ -25,10 +26,12 @@ import { ReportService } from '@axe/application/moderation/report.service';
 import { ObjectChangeService } from '@axe/application/sync/object-change.service';
 import { TabletopActionService } from '@axe/application/tabletop/tabletop-action.service';
 import { ConfirmService } from '@axe/application/ui/confirm.service';
+import { ContextMenuService } from '@axe/application/ui/context-menu.service';
 import { FirstStepsService } from '@axe/application/ui/first-steps.service';
 import { LocalModePreferenceService } from '@axe/application/ui/local-mode-preference.service';
 import { ModalService } from '@axe/application/ui/modal.service';
 import { PanelService } from '@axe/application/ui/panel.service';
+import { SnackbarService } from '@axe/application/ui/snackbar.service';
 import { transientSignal } from '@axe/application/ui/transient-signal';
 import { WelcomeService } from '@axe/application/ui/welcome.service';
 import { VoiceSlotsService } from '@axe/application/voice/voice-slots.service';
@@ -55,6 +58,7 @@ import {
 import { TableSelecter } from '@axe/domain/tabletop/table-selecter';
 import { IdleSeatService } from '@axe/features/lobby/idle-seat.service';
 import { LobbyComponent } from '@axe/features/lobby/lobby/lobby.component';
+import type { ExpelAnswer } from '@axe/features/lobby/peer-menu/expel-dialog.component';
 import { InviteLinkService } from '@axe/features/lobby/peer-menu/invite-link.service';
 import { ReConnectComponent } from '@axe/features/lobby/re-connect/re-connect.component';
 import { roomDeletionMessageKey, RoomDeletionService } from '@axe/features/lobby/room-deletion.service';
@@ -336,6 +340,9 @@ export class PeerMenuComponent {
   }
   private readonly objectChange = inject(ObjectChangeService);
   private readonly watching = inject(ServerWatchService);
+  private readonly expelling = inject(ExpelService);
+  private readonly contextMenu = inject(ContextMenuService);
+  private readonly snackbar = inject(SnackbarService);
   private readonly chatMessageService = inject(ChatMessageService);
   private readonly destroyRef = inject(DestroyRef);
   readonly help = signal('');
@@ -593,6 +600,29 @@ export class PeerMenuComponent {
     }
     cursor.role = role;
     cursor.update();
+  }
+
+  /** Whether the reader may have a peer leave the room; see {@link ExpelService.mayExpel}. */
+  protected mayExpel(peerId: string): boolean {
+    this.objectChange.networkVersion();
+    return this.expelling.mayExpel(peerId);
+  }
+
+  /** Opens what the game master may do about somebody in the room, below the button pressed. */
+  protected openMemberMenu(event: Event, peerId: string, name: string): void {
+    const button = (event.currentTarget as HTMLElement).getBoundingClientRect();
+    const act = { name: this.t('feature.lobby.expel.act'), action: () => void this.expelMember(peerId, name) };
+    this.contextMenu.open({ x: button.left, y: button.bottom }, [act], name);
+  }
+
+  private async expelMember(peerId: string, name: string): Promise<void> {
+    const answer = await this.modalService.openLazy<ExpelAnswer>(
+      () => import('@axe/features/lobby/peer-menu/expel-dialog.component').then((m) => m.ExpelDialogComponent),
+      { title: this.t('feature.lobby.expel.act'), name }
+    );
+    if (!answer || !this.expelling.mayExpel(peerId)) return;
+    this.expelling.expel(peerId, answer.bar);
+    this.snackbar.show(this.t('feature.lobby.expel.done', { name }));
   }
 
   constructor() {

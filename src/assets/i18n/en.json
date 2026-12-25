@@ -5201,6 +5201,19 @@
         "deleteRoomHint": "Everyone in the room leaves, and the room is removed from the server. Only a GM of the room can delete it.",
         "serverBehind": "The room server runs an older version, so some features are unavailable until it is updated."
       },
+      "expel": {
+        "act": "Have them leave",
+        "more": "What to do about {{name}}",
+        "ask": "Have “{{name}}” leave the room?",
+        "bar": "Keep them from coming back into this room",
+        "barHintPeers": "Opening the page anew, they may come in as another participant",
+        "barHintServer": "Somebody not logged in can come back as another participant",
+        "done": "“{{name}}” was made to leave",
+        "rejected": "They could not be made to leave. They have left already, or are a GM now",
+        "listTitle": "People kept out",
+        "listHint": "Let back in, they can enter the room again. A saved room does not hold this list",
+        "admit": "Let back in"
+      },
       "lobby": {
         "title": "Lobby",
         "reload": "Refresh list",
@@ -5292,6 +5305,7 @@
         "roomServerRefused": "The room server refused the connection ({{code}})",
         "roomServerUnauthorized": "Your login expired, or you logged in as someone else. Please join the room again.",
         "roomServerDeleted": "The room's GM or the room server's operator deleted the room",
+        "expelled": "The GM had you leave this room",
         "roomServerBanned": "The room server's operator has blocked this account or connection, so you cannot be in the room."
       },
       "deleteRoom": {

@@ -209,7 +209,7 @@ export class SkyWayConnection implements Connection {
       return false;
     }
 
-    if (this.peerId === peerId) {
+    if (this.peerId === peerId || this.callback.refuses?.(peerId)) {
       return false;
     }
 
@@ -365,6 +365,10 @@ export class SkyWayConnection implements Connection {
 
       if (!(await this.peer.verifyPeer(stream.peer.peerId))) {
         Logger.warn(`[SkyWay] 不正なピアからの接続を拒否: ${stream.peer.peerId}`);
+        stream.reject();
+        return;
+      }
+      if (this.callback.refuses?.(stream.peer.peerId)) {
         stream.reject();
         return;
       }

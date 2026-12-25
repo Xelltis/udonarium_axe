@@ -1128,6 +1128,27 @@ describe('SkyWayConnection', () => {
     });
   });
 
+  describe('a peer kept out of the room', () => {
+    it('is not dialled, though it stands among the members of the room', async () => {
+      const inside = insidesOf(new SkyWayConnection());
+      const me = PeerContext.parse('me');
+      vi.spyOn(me, 'verifyPeer').mockResolvedValue(true);
+      inside.skyWay = {
+        isOpen: true,
+        peer: me,
+        room: { members: [{ name: 'kept-out' }, { name: 'welcome' }] },
+        close: vi.fn(),
+      };
+      inside.callback.refuses = (peerId) => peerId === 'kept-out';
+      const dialled = vi.fn();
+      inside.connectStream = dialled;
+
+      expect(await inside.connect(PeerContext.parse('kept-out'))).toBe(false);
+      expect(dialled).not.toHaveBeenCalled();
+      expect(await inside.connect(PeerContext.parse('welcome'))).toBe(true);
+    });
+  });
+
   describe('dialling from the user list', () => {
     it('leaves a peer with a reconnect attempt waiting to that attempt', async () => {
       vi.useFakeTimers();

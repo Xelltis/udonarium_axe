@@ -45,6 +45,8 @@ export const SERVER_FEATURE_VERSIONS = {
    * hands such a tab to the game master and to none of those chosen.
    */
   chatTabReaders: 11,
+  /** A game master having somebody leave the room, and keeping them from coming back into it. */
+  expelMember: 11,
 } as const satisfies Record<string, number>;
 
 /** A feature that needs a room server of some protocol version on. */

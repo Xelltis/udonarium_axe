@@ -2,6 +2,7 @@ import { EventChannel } from '@axe/core/event/event-channel';
 import { Logger } from '@axe/core/logging/logger';
 import { Network } from '@axe/core/network/network';
 import { isNetworkIsolated } from '@axe/core/network/network-isolation';
+import { EXPEL_ANSWERS } from '@axe/core/network/server/expel-events';
 import { AUTHORITY_ONLY_EVENTS } from '@axe/core/network/server/server-protocol';
 
 export interface EventContext<T = unknown> {
@@ -151,12 +152,18 @@ export const LOCAL_ONLY_EVENTS: ReadonlySet<string> = new Set([
   FIRST_SYNC_SETTLED,
 ]);
 
+/** Whether an event is the room server's alone to send. */
+function isAuthoritysAlone(eventName: string): boolean {
+  return AUTHORITY_ONLY_EVENTS.includes(eventName) || EXPEL_ANSWERS.includes(eventName);
+}
+
 /**
  * Delivers events received from the network on networkMessage$, each as a message from its sender.
  *
  * An event only the room server may send, whose word outranks any version, is dropped unless the
  * room server itself sent it: another seat, or any seat with SkyWay, could send one by that name.
- * An event this device only tells itself is dropped from anybody. With `own` set the events are
+ * An event this device only tells itself is dropped from anybody, and every event of a peer this seat keeps
+ * no link with (`Network.refusesPeer`), handed on by another. With `own` set the events are
  * this device's own, handed back to it as they went out, and are its own though its peer has come
  * to be called otherwise since they were sent, as when its connection opens or gives up, and are
  * marked as heard back (`isEcho`).
@@ -173,10 +180,11 @@ export function receiveEvents(events: EventContext[], own = false): void {
       );
       continue;
     }
-    if (AUTHORITY_ONLY_EVENTS.includes(ctx.eventName) && !isFromAuthority(ctx.sendFrom)) {
+    if (isAuthoritysAlone(ctx.eventName) && !isFromAuthority(ctx.sendFrom)) {
       Logger.warn('[NetworkMessaging]', `${ctx.eventName} from <${ctx.sendFrom}>, not the room server, dropped`);
       continue;
     }
+    if (!own && Network.instance.refusesPeer(ctx.sendFrom)) continue;
     networkMessage$.emitEach(
       {
         eventName: ctx.eventName,
