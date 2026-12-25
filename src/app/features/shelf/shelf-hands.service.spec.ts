@@ -136,7 +136,7 @@ describe('ShelfHandsService', () => {
     expect(told()).toContain('ファイルに書き出してください');
   });
 
-  it('pastes what was copied and picks it out, once the copy is made', async () => {
+  it('says a thing is copied once it is kept, and pastes it and picks it out only then', async () => {
     let done!: () => void;
     vi.mocked(shelf.copy).mockReturnValue(new Promise((resolve) => (done = resolve)));
     const things = [[new File(['<x/>'], 'data.xml')]];
@@ -144,13 +144,15 @@ describe('ShelfHandsService', () => {
     const laid = piece('写し');
     const lay = vi.spyOn(place, 'lay').mockResolvedValue([laid as TabletopObject]);
 
-    void hands.copy([piece('ミナ')]);
-    expect(told()).toBe('「ミナ」をコピーしました。Ctrl+Vで貼れます');
+    const copying = hands.copy([piece('ミナ')]);
     const pasting = hands.paste();
     await Promise.resolve();
     expect(lay).not.toHaveBeenCalled();
+    expect(told()).toBeUndefined();
 
     done();
+    await copying;
+    expect(told()).toBe('「ミナ」をコピーしました。Ctrl+Vで貼れます');
     await pasting;
     expect(lay.mock.lastCall?.[0]).toBe(things);
     expect([...TestBed.inject(SelectionSignalService).selectedObjects()]).toEqual([laid.identifier]);

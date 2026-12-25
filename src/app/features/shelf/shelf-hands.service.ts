@@ -96,12 +96,11 @@ export class ShelfHandsService implements ShelfHands {
   copy(objects: readonly TabletopObject[]): Promise<void> {
     const { taken } = this.takable(objects);
     if (taken.length < 1) return Promise.resolve();
-    this.copying = this.shelf.copy(taken);
-    this.snackbar.show(
+    const told =
       taken.length > 1
         ? this.t('feature.shelf.copiedAll', { count: taken.length })
-        : this.t('feature.shelf.copied', { name: this.nameOf(shelfNameOf(taken[0])) })
-    );
+        : this.t('feature.shelf.copied', { name: this.nameOf(shelfNameOf(taken[0])) });
+    this.copying = this.shelf.copy(taken).then(() => this.snackbar.show(told));
     return this.copying;
   }
 
