@@ -271,7 +271,7 @@
 
 ### 斬撃・打撃
 
-斬撃（`slash`）は、撃ち手の立つ側から対象を横切る弧を剣が掃き、その跡に三日月を描く（`scene/blade/slash`・`crescent`）。剣は投げる武器と同じ立体の物で描く（`held-blade`の`heldSword`）。三日月は掃いたとおりに寝る帯（`EffectRibbon.lies`）で描く。外側の縁が切っ先の通った道で、白く硬い。内側は筋に裂け、刃が過ぎると尾から裂け広がって消える。残像・速度線・切っ先の火花を付ける。横切る瞬間を1フレームの当たりにして、対象を貫く光の線・火花と破片・十字の光を出し、そのあと斬り口を開いて光を噴かせ、床の斬り跡を冷まし、粒を昇らせる（`cut-impact`）。太刀筋は等級と無関係で、`slashStyle`が決める。一太刀と連撃は`slash`、居合は`slash-iai`、薙ぎ払いは`slash-sweep`、唐竹割りは`slash-cleave`が描く。刃の線は`domain/effect/timeline/blade`の`slashHits`が持ち、場面・当たり・コマの動きがこれを読む。系統が風か粒が木の葉の斬撃は、風の刃（`scene/wind/sickle`、`cutsAsWind`）で描く。斬られたコマは各太刀の刃の向きへ流し（`cutCarriesOf`）、唐竹割りでは上から押し込む（`strikesFromOverhead`）。
+斬撃（`slash`）は、撃ち手の立つ側から対象を横切る弧を刃が掃き、その軌道を三日月で描く（`scene/blade/slash`・`crescent`）。見せるのは軌道で、剣の形は描かない。剣を描くのは兜割りだけにする（`cleave-sword`）。当たった瞬間の直線は、三日月より短く抑える（`Impact.lineReach`）。大斬撃の溜めは、引いた刃の細い跡と、一点に集まる光で見せる。三日月は掃いたとおりに寝る帯（`EffectRibbon.lies`）で描く。外側の縁が切っ先の通った道で、白く硬い。内側は筋に裂け、刃が過ぎると尾から裂け広がって消える。残像・速度線・切っ先の火花を付ける。横切る瞬間を1フレームの当たりにして、対象を貫く光の線・火花と破片・十字の光を出し、そのあと斬り口を開いて光を噴かせ、床の斬り跡を冷まし、粒を昇らせる（`cut-impact`）。太刀筋は等級と無関係で、`slashStyle`が決める。一太刀と連撃は`slash`、居合は`slash-iai`、薙ぎ払いは`slash-sweep`、唐竹割りは`slash-cleave`が描く。刃の線は`domain/effect/timeline/blade`の`slashHits`が持ち、場面・当たり・コマの動きがこれを読む。系統が風か粒が木の葉の斬撃は、風の刃（`scene/wind/sickle`、`cutsAsWind`）で描く。斬られたコマは各太刀の刃の向きへ流し（`cutCarriesOf`）、唐竹割りでは上から押し込む（`strikesFromOverhead`）。
 
 飛ぶ斬撃は`scene/blade/flying-slash`が、刃から放つ大きな三日月として描く。床に光る線を刻んで対象を抜け、着弾が斬撃なら斬り跡を交差させる。
 

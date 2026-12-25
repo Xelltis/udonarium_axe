@@ -6,7 +6,7 @@ import { scatter } from '@axe/domain/effect/scene/wind/wind-parts';
 
 /*
  * What a blade does to what it cuts. The instant it crosses is one frame: the cut is a bright line
- * right through the target and far past it on both sides, sparks and shards burst out from where it
+ * right through the target and past it on both sides, sparks and shards burst out from where it
  * crossed, and the floor is lit; then a glint in the shape of a cross is left at the point of contact.
  * After it the cut opens: a seam of light that splits wider, sprays light from its lips, and closes.
  * The floor is scored where a stroke passed over it, the score glowing and cooling, and motes of the
@@ -19,8 +19,12 @@ import { scatter } from '@axe/domain/effect/scene/wind/wind-parts';
 const LINE_S = 0.11;
 const BURST_S = 0.34;
 const GLINT_S = 0.42;
-/** How far past the cut either way the line of an impact reaches, against how long the cut is. */
+/**
+ * How far past the cut either way the line of an impact reaches, against how long the cut is; and that of a
+ * stroke swung in an arc, which stays within its crescent, for the arc is what such a stroke is seen by.
+ */
 const LINE_REACH = 4.2;
+export const LINE_REACH_SWUNG = 1.5;
 
 /** Where and how hard a blade crosses what it cuts. */
 export interface Impact {
@@ -34,6 +38,8 @@ export interface Impact {
   readonly tones: BladeTones;
   /** How heavy the blow is: 1 for a plain stroke. */
   readonly weight: number;
+  /** How far past the cut its line reaches, against how long the cut is; far past it without. */
+  readonly lineReach?: number;
   readonly forward: number;
   /** The lowest anything of it is drawn, in table pixels up, and the floor under what it cuts, where that is lit. */
   readonly lowestZ: number;
@@ -71,7 +77,12 @@ export function drawImpact(drawn: Staged, impact: Impact, since: number): void {
   const { at, way, half, cell, tones, weight, forward, seed } = impact;
   const flash = 1 - within(since, 0, LINE_S);
   if (flash > 0) {
-    const long = lineThrough(at, way, half * LINE_REACH * (0.8 + 0.2 * (1 - flash)), impact.lowestZ);
+    const long = lineThrough(
+      at,
+      way,
+      half * (impact.lineReach ?? LINE_REACH) * (0.8 + 0.2 * (1 - flash)),
+      impact.lowestZ
+    );
     const fine = half * (0.3 + 0.7 * flash);
     drawn.ribbons.push(
       {

@@ -14,9 +14,7 @@ import {
   outerEdgeOf,
   seamsOf,
   stagedAt,
-  swordsOf,
   TARGET,
-  tipOf,
   tornOf,
   whiteLinesOf,
   widestOf,
@@ -34,6 +32,11 @@ function wayOf(ribbon: EffectRibbon): { x: number; y: number; z: number } {
   return { x: (to.x - from.x) / far, y: (to.y - from.y) / far, z: (to.z - from.z) / far };
 }
 
+/** The way the blade itself went, which is the outer edge of the crescent it leaves. */
+function pathOf(body: EffectRibbon): { x: number; y: number; z: number }[] {
+  return body.points.map((_point, at) => outerEdgeOf(body, at));
+}
+
 describe('one stroke of a cut', () => {
   const cut = cutOf('single', 1000);
   const crosses = effectBlowsOf(cut)[0].atMs / 1000;
@@ -47,7 +50,10 @@ describe('one stroke of a cut', () => {
   });
 
   it('is just through the target as its blow lands, and swings on past it', () => {
-    const head = (seconds: number) => tipOf(swordsOf(stagedAt(cut, cast, seconds))[0]);
+    const head = (seconds: number) => {
+      const [body] = crescentBodiesOf(stagedAt(cut, cast, seconds)).slice(-1);
+      return pathOf(body).at(-1)!;
+    };
     const landing = head(crosses);
 
     expect(Math.hypot(landing.x - TARGET.x, landing.y - TARGET.y)).toBeLessThan(CELL * 0.6);
@@ -56,9 +62,9 @@ describe('one stroke of a cut', () => {
 
   it('swings its arc about its caster, through the target, its ends bowed back', () => {
     const [body] = crescentBodiesOf(stagedAt(cut, cast, hung)).slice(-1);
-    const xs = body.points.map((point) => point.x);
+    const xs = pathOf(body).map((point) => point.x);
 
-    expect(Math.min(...xs)).toBeLessThan(TARGET.x + CELL * 0.4);
+    expect(Math.min(...xs)).toBeLessThan(TARGET.x + CELL * 0.1);
     expect(xs[0]).toBeGreaterThan(TARGET.x + CELL * 0.5);
     expect(xs[xs.length - 1]).toBeGreaterThan(TARGET.x + CELL * 0.5);
   });
@@ -67,12 +73,6 @@ describe('one stroke of a cut', () => {
     const [body] = crescentBodiesOf(stagedAt(cut, cast, hung)).slice(-1);
 
     expect(lengthOf(body)).toBeGreaterThan(CELL * 2);
-  });
-
-  it('is swung by a sword, seen as it is drawn back and gone once it has swung through', () => {
-    expect(swordsOf(stagedAt(cut, cast, crosses - 0.09))).toHaveLength(1);
-    expect(swordsOf(stagedAt(cut, cast, crosses + 0.05))).toHaveLength(1);
-    expect(swordsOf(stagedAt(cut, cast, crosses + 0.4))).toEqual([]);
   });
 
   it('is a crescent and no lens: thinner at its belly than its arc bows', () => {
@@ -143,15 +143,19 @@ describe('one stroke of a cut', () => {
     expect(going.points.at(-1)!.y).toBeCloseTo(fresh.points.at(-1)!.y, 3);
     expect(Math.abs(going.points[0].y - TARGET.y)).toBeLessThan(Math.abs(fresh.points[0].y - TARGET.y));
     expect(tornOf(going)).toBeGreaterThan(tornOf(fresh));
-    expect(crescentBodiesOf(stagedAt(cut, cast, crosses + 0.75))).toEqual([]);
+    expect(bodyAt(crosses + 0.7)).toBeDefined();
+    expect(bodyAt(crosses + 0.95)).toBeUndefined();
   });
 
-  it('stops on one bright line through the target, cells past it both ways, as its blow lands', () => {
+  it('stops on one bright line through the target, no longer than the way it was swung, as its blow lands', () => {
     const [line] = whiteLinesOf(stagedAt(cut, cast, crosses + 0.02));
+    const swept = pathOf(crescentBodiesOf(stagedAt(cut, cast, hung)).at(-1)!);
+    const long = Math.max(...swept.map(({ y }) => y)) - Math.min(...swept.map(({ y }) => y));
     const middle = line.points[Math.floor(line.points.length / 2)];
 
     expect(Math.hypot(middle.x - TARGET.x, middle.y - TARGET.y)).toBeLessThan(1);
-    expect(lengthOf(line)).toBeGreaterThan(CELL * 5);
+    expect(lengthOf(line)).toBeGreaterThan(CELL * 2);
+    expect(lengthOf(line)).toBeLessThan(long);
     expect(widestOf(line)).toBeLessThan(CELL * 0.12);
     expect(whiteLinesOf(stagedAt(cut, cast, crosses - 0.02))).toEqual([]);
   });
@@ -192,11 +196,11 @@ describe('one stroke of a cut', () => {
 
   it('strikes from the south where no one casts it', () => {
     const body = crescentBodiesOf(stagedAt(cut, castOnTarget(false), hung)).at(-1)!;
-    const ys = body.points.map((point) => point.y);
+    const ys = pathOf(body).map((point) => point.y);
 
     expect(ys[0]).toBeGreaterThan(TARGET.y + CELL * 0.5);
     expect(ys[ys.length - 1]).toBeGreaterThan(TARGET.y + CELL * 0.5);
-    expect(Math.min(...ys)).toBeLessThan(TARGET.y + CELL * 0.4);
+    expect(Math.min(...ys)).toBeLessThan(TARGET.y + CELL * 0.1);
   });
 });
 

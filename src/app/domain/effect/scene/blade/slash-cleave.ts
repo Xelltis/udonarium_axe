@@ -11,7 +11,7 @@ import {
   upCleave,
 } from '@axe/domain/effect/scene/blade/cleave-sword';
 import { drawDrift, drawImpact, drawSeam, type Impact, layHush } from '@axe/domain/effect/scene/blade/cut-impact';
-import { drawGathering } from '@axe/domain/effect/scene/blade/held-blade';
+import { drawGathering } from '@axe/domain/effect/scene/blade/gathered-light';
 import { drawImpactFrame } from '@axe/domain/effect/scene/blade/impact-frame';
 import { chestOf, cutFrameOf } from '@axe/domain/effect/scene/blade/slash-swing';
 import { nothingStaged, outCubic, type Stage, type Staged, within } from '@axe/domain/effect/scene/choreography';

@@ -8,7 +8,6 @@ import {
   CASTER,
   castOnTarget,
   CELL,
-  crescentBodiesOf,
   crescentsOf,
   cutOf,
   lengthOf,
@@ -249,12 +248,14 @@ describe('a wide sweep', () => {
   const sweep = cutOf('wide', 1752, 3);
   const crosses = effectBlowsOf(sweep)[0].atMs / 1000;
 
-  it('holds a blade drawn back to one side of the target, growing, before it swings', () => {
-    const heldAt = (share: number) => swordsOf(stagedAt(sweep, cast, crosses * share))[0];
+  it('is drawn back to one side of the target, leaving a thin trail, to a point of light that grows before it swings', () => {
+    const readyAt = (share: number) => stagedAt(sweep, cast, crosses * share);
+    const heldAt = (share: number) => readyAt(share).motes.filter((mote) => mote.shape === 'star')[0];
+    const [trail] = crescentsOf(readyAt(0.3));
 
-    expect(crescentBodiesOf(stagedAt(sweep, cast, crosses * 0.5))).toEqual([]);
-    expect(heldAt(0.6).size).toBeGreaterThan(heldAt(0.2).size);
-    expect(Math.abs(tipOf(heldAt(0.6)).y - TARGET.y)).toBeGreaterThan(CELL * 0.8);
+    expect(widestOf(trail)).toBeLessThan(widestOf(crescentOf(readyAt(1.2))!) * 0.5);
+    expect(heldAt(0.8).size).toBeGreaterThan(heldAt(0.7).size);
+    expect(Math.abs(heldAt(0.8).y - TARGET.y)).toBeGreaterThan(CELL * 0.8);
   });
 
   it('sweeps a crescent level right across, cells wider than the target either side', () => {
@@ -273,8 +274,8 @@ describe('a wide sweep', () => {
     const of = (cut: typeof sweep, at: number) => crescentOf(stagedAt(cut, cast, at));
 
     expect(widestOf(of(sweep, crosses + 0.1)!)).toBeGreaterThan(widestOf(of(single, one + 0.1)!) * 1.2);
-    expect(of(sweep, crosses + 0.66)).toBeDefined();
-    expect(of(single, one + 0.66)).toBeUndefined();
+    expect(of(sweep, crosses + 0.95)).toBeDefined();
+    expect(of(single, one + 0.95)).toBeUndefined();
   });
 
   it('sends the cut flying on past the target, away from the caster, scoring the floor under it', () => {
@@ -299,7 +300,7 @@ describe('a wide sweep', () => {
     expect(Math.max(...ys) - Math.min(...ys)).toBeGreaterThan(CELL * 4);
   });
 
-  it('gathers one blade at the first of several targets, and flies one cut on from it', () => {
+  it('is gathered once, at the first of several targets, and flies one cut on from it', () => {
     const two = {
       ...cast,
       targets: [
@@ -307,7 +308,7 @@ describe('a wide sweep', () => {
         { identifier: 't1', x: TARGET.x, y: TARGET.y + CELL * 2, z: 0 },
       ],
     };
-    expect(swordsOf(stagedAt(sweep, two, crosses * 0.6))).toHaveLength(1);
+    expect(stagedAt(sweep, two, crosses * 0.8).motes.filter((mote) => mote.shape === 'star')).toHaveLength(1);
     expect(crescentsOf(stagedAt(sweep, two, crosses + 0.1 + 0.2))).toHaveLength(3);
   });
 
@@ -327,6 +328,16 @@ describe('a wide sweep', () => {
 
 describe('every form of a cut', () => {
   const STYLES = ['single', 'combo', 'iai', 'wide', 'heavy'] as const;
+
+  it('is seen by the way the blade went and never by the blade, but for the great sword of a cleave', () => {
+    for (const style of STYLES) {
+      const cut = cutOf(style, 1800, 3);
+      const shown = new Set<string>();
+      for (let at = 0; at < 2.4; at += 0.02) for (const { shape } of stagedAt(cut, cast, at).things) shown.add(shape);
+
+      expect([...shown], style).toEqual(style === 'heavy' ? ['greatsword'] : []);
+    }
+  });
 
   it.each(STYLES)('draws nothing of a %s cut under the floor', (style) => {
     const cut = cutOf(style, 2500, 3);
