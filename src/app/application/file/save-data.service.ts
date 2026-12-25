@@ -335,7 +335,8 @@ export class SaveDataService {
     const parts = gameObject instanceof GameCharacter ? gameObject.partsAlong() : [];
     const partsXml = parts.length > 0 ? this.partsToXml(parts) : '';
     if (partsXml) files.push(new File([partsXml], ALONG_DATA_FILE, { type: 'text/plain' }));
-    const images: ImageFile[] = this.withCarried(this.searchImageFiles(xml + partsXml), [gameObject, ...parts]);
+    const named = [xml, partsXml].flatMap((written) => (written ? this.searchImageFiles(written) : []));
+    const images: ImageFile[] = this.withCarried(named, [gameObject, ...parts]);
     for (const image of images) {
       const file = this.createImageArchiveFile(image);
       if (file) files.push(file);
@@ -467,6 +468,10 @@ export class SaveDataService {
     return this.modelStorage.models.filter((model) => named.has(model.identifier));
   }
 
+  /**
+   * The pictures some written data names, held here. It is read as one document: two of them put together
+   * are none to a browser, which would find no picture in either.
+   */
   private searchImageFiles(xml: string): ImageFile[] {
     const xmlElement: Element | null = xml2element(xml);
 

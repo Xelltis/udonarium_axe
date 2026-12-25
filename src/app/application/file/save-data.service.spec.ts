@@ -723,7 +723,9 @@ describe('SaveDataService', () => {
       expect(files['parts.xml'].match(/<character /g)).toHaveLength(2);
       expect(files['parts.xml']).toContain('<data name="name">右腕</data>');
       expect(files['parts.xml']).toContain('<data name="name">左腕</data>');
-      expect(searched.mock.calls[0][0]).toContain('右腕');
+      const documents = searched.mock.calls.map(([xml]) => xml);
+      expect(documents.some((xml) => xml.includes('右腕'))).toBe(true);
+      for (const xml of documents) expect(xml.match(/<\?xml/g)).toHaveLength(1);
     });
 
     it('leaves out a part standing elsewhere, and saves a part on its own as it is', async () => {
