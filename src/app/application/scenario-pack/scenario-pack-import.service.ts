@@ -1,8 +1,7 @@
 import { inject, Injectable } from '@angular/core';
+import { baseNameOf, SavedAssetsService } from '@axe/application/file/saved-assets.service';
 import { RolePermissionService } from '@axe/application/permission/role-permission.service';
 import { TableHistoryService } from '@axe/application/tabletop/history/table-history.service';
-import { FileArchiver } from '@axe/core/storage/file-archiver';
-import * as MimeType from '@axe/core/storage/mime-type';
 import { SCENARIO_PACK_TAG } from '@axe/core/storage/scenario-pack-archive';
 import type { ZipEntry } from '@axe/core/storage/zip-archive-message';
 import { CARRIED_IDENTIFIER, readCarrying } from '@axe/core/sync/carried-identifiers';
@@ -32,14 +31,6 @@ import { WhiteBoard } from '@axe/domain/tabletop/white-board';
 /** Where a piece brought in is put, among the things the room shares. */
 const STORE = 'common';
 
-/** The notes a save keeps of its pictures, sounds and models, with the attribute each entry names one by. */
-const NOTE_FILES: Readonly<Record<string, string>> = {
-  'imagetag.xml': 'imageIdentifier',
-  'imagelink.xml': 'image',
-  'audiotag.xml': 'audioIdentifier',
-  'modeltag.xml': 'modelIdentifier',
-};
-
 /** The entries a room, or parts of a scenario, are read from. */
 const DATA_ENTRIES: ReadonlySet<string> = new Set(['scenario.xml', 'data.xml']);
 
@@ -56,14 +47,10 @@ export interface PackContents {
 /** What came of adding: how many things of each kind went in. */
 export type PackAdded = ReadonlyMap<PackKind, number>;
 
-function baseNameOf(path: string): string {
-  return path.slice(path.lastIndexOf('/') + 1);
-}
-
 /** Opens zips of scenario parts, or of whole rooms, and adds what is picked from them to the room as it stands. */
 @Injectable({ providedIn: 'root' })
 export class ScenarioPackImportService {
-  private readonly archiver = inject(FileArchiver);
+  private readonly assets = inject(SavedAssetsService);
   private readonly permission = inject(RolePermissionService);
   private readonly store = inject(ObjectStore);
   private readonly serializer = inject(ObjectSerializer);
@@ -103,7 +90,9 @@ export class ScenarioPackImportService {
   /**
    * Adds what was picked, the parts of a piece with it, to the room as it stands. Nothing already there is
    * changed or taken away: all that comes in goes by identifiers of its own, which what points at it is
-   * given too, so the same zip may be added again and again.
+   * given too, so the same zip may be added again and again. The pictures and models it names come with it;
+   * the sounds of a pack do as well, under titles that say nothing of who plays them, and those a whole
+   * room was kept with stay behind, as most are nothing to do with what was picked.
    *
    * Nothing turns up on the table being played on. A piece goes among the things the room shares, but for
    * one waiting on a bench that came with its table; a card or a note is put out of sight for the game
@@ -114,7 +103,7 @@ export class ScenarioPackImportService {
     const root = contents.root.cloneNode(true) as Element;
     this.keepPicked(root, picked);
     const written = root.outerHTML;
-    await this.takeInAssets(contents, written);
+    await this.assets.takeIn(contents.entries, { namedIn: written, sounds: !contents.isRoom });
     giveFreshIdentifiers(root);
     return this.history.recordApart(() => GameObject.batch(() => this.read(root)));
   }
@@ -137,36 +126,6 @@ export class ScenarioPackImportService {
   /** Whether something the app comes with is here already, which goes by one identifier in every room. */
   private isHereAlready(element: Element): boolean {
     return comesWithApp(element) && this.store.get(element.getAttribute('identifier') ?? '') !== null;
-  }
-
-  /**
-   * Takes in the pictures and models the picked things name, and what was noted of those alone; and the
-   * sounds of a pack, which go in under titles that say nothing of who plays them. Those a whole room was
-   * kept with stay behind, as most are nothing to do with what was picked.
-   */
-  private async takeInAssets({ entries, isRoom }: PackContents, written: string): Promise<void> {
-    const files: File[] = [];
-    const notes: Element[] = [];
-    for (const entry of entries) {
-      const name = baseNameOf(entry.name);
-      const noted = NOTE_FILES[name];
-      if (noted) {
-        const list = xml2element(await entry.blob.text());
-        if (!list) continue;
-        for (const note of Array.from(list.children)) {
-          if (!written.includes(note.getAttribute(noted) || '\0')) note.remove();
-        }
-        if (list.children.length > 0) notes.push(list);
-        continue;
-      }
-      if (name.endsWith('.xml')) continue;
-      const stem = name.replace(/\.[^.]*$/, '');
-      const type = entry.type || entry.blob.type || MimeType.type(name);
-      const wanted = type.startsWith('audio/') ? !isRoom : written.includes(stem);
-      if (wanted) files.push(new File([entry.blob], name, { type }));
-    }
-    await this.archiver.loadAssets(files);
-    for (const list of notes) this.serializer.parseXml(list);
   }
 
   private read(root: Element): PackAdded {
