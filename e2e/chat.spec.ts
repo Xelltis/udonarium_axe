@@ -61,7 +61,8 @@ test.describe('the character a chat line is sent as', () => {
     const frame = input.getByTestId('chat-input-frame');
     const edits = frame.getByTestId('chat-input-edits');
     await expect(edits).toHaveAttribute('role', 'toolbar');
-    await expect(selects.locator('ng-select')).toHaveCount(3);
+    const choices = selects.locator('ng-select, [data-testid="chat-input-target"]');
+    await expect(choices).toHaveCount(3);
     await expect(selects.getByRole('button', { name: '?' })).toBeVisible();
     await expect(edits.getByTestId('chat-toolbar-bold')).toBeVisible();
     await expect(edits.getByTestId('chat-input-stamp')).toBeVisible();
@@ -87,7 +88,7 @@ test.describe('the character a chat line is sent as', () => {
     expect(box.y + box.height - (send.y + send.height)).toBeLessThan(6);
 
     const [from, to, gameType] = await Promise.all(
-      (await selects.locator('ng-select').all()).map(async (select) => (await select.boundingBox())!)
+      (await choices.all()).map(async (choice) => (await choice.boundingBox())!)
     );
     for (const pick of [from, to, gameType]) {
       expect(pick.width).toBeGreaterThanOrEqual(55);
