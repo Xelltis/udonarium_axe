@@ -25,9 +25,12 @@
 @import './styles/map-effects.css';
 @import './styles/mobile.css';
 @import './styles/touch-targets.css';
-@import './styles/water-and-fog.css';
+@import './styles/fog-and-backdrop.css';
 
 /* The sources Tailwind scans, relative to this CSS file.
-   Automatic detection is off so that docs and dist are not picked up */
+   Automatic detection is off so that docs and dist are not picked up. Specs are left out as well:
+   what they quote in brackets would come out as utilities no page wears. */
 @source './app/**/*.{ts,html}';
 @source './index.html';
+@source not './app/**/*.spec.ts';
+@source not './app/testing';

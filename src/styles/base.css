@@ -130,15 +130,6 @@
   }
 }
 
-/* A standalone item of the rotating menu also lays the hover colour over its backing, as the ordinary menu does. */
-button.rotating-menu-item:hover:not(:disabled) {
-  background: var(--ui-menu-bg);
-  box-shadow:
-    inset 0 0 0 9999px var(--ui-menu-hover),
-    var(--ui-shadow-lg);
-  color: var(--ui-accent);
-}
-
 /* A parent item of the rotating menu takes the same doughnut sector for its drawn shape and its click area. */
 button.radial-menu-sector {
   cursor: pointer;
@@ -527,16 +518,6 @@ body {
 
 .sk-cube-grid .sk-cube9 {
   animation-delay: 0.2s;
-}
-
-@keyframes anime1 {
-  0% {
-    transform: rotateZ(0deg);
-  }
-
-  100% {
-    transform: rotateZ(180deg);
-  }
 }
 
 @keyframes sk-cubeGridScaleDelay {

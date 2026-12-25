@@ -1,0 +1,18 @@
+/* The fog of war drifting in the air. Each layer shifts its duration and negative delay to scatter the phases. */
+@keyframes fogDrift {
+  from {
+    transform: translate3d(-2.5%, -1.5%, 0);
+  }
+  to {
+    transform: translate3d(2.5%, 1.5%, 0);
+  }
+}
+
+@keyframes bgLayerScrollX {
+  from {
+    transform: translateX(0);
+  }
+  to {
+    transform: translateX(calc(var(--bg-layer-tile-w, 0px) * -1));
+  }
+}

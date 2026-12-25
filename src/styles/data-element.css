@@ -143,37 +143,6 @@ game-data-element .portrait-button:hover,
   color: var(--ui-text);
 }
 
-game-data-element .sub-image,
-[game-data-element] .sub-image {
-  display: inline-block;
-  height: 120px;
-  max-height: 120px;
-  text-align: center;
-  vertical-align: top;
-}
-
-game-data-element .sub-image-box,
-[game-data-element] .sub-image-box {
-  width: 120px;
-  height: 120px;
-}
-
-game-data-element .sub-table,
-[game-data-element] .sub-table {
-  width: calc(100% - 120px);
-}
-
-game-data-element .table-cell-2,
-[game-data-element] .table-cell-2 {
-  display: table-cell;
-}
-
-game-data-element .table-2,
-[game-data-element] .table-2 {
-  display: table;
-  width: 100%;
-}
-
 game-data-element .hidden-spacer,
 [game-data-element] .hidden-spacer {
   visibility: hidden;
@@ -192,12 +161,6 @@ game-data-element .textarea-markdown,
   overflow-wrap: anywhere;
   white-space: pre-wrap;
   word-break: break-word;
-}
-
-game-data-element .elm-markdown-view,
-[game-data-element] .elm-markdown-view {
-  max-width: min(560px, calc(60vw));
-  overflow-x: auto;
 }
 
 /*
