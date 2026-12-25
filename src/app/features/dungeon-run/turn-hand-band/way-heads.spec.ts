@@ -4,10 +4,11 @@ import { CREATURE_TYPES } from '@axe/domain/rules5e/creature-types';
 import { isAbility, isConditionName, isDamageKind } from '@axe/domain/rules5e/rules-data';
 import { isSkill } from '@axe/domain/rules5e/skills';
 import { wayHeadOf } from '@axe/features/dungeon-run/turn-hand-band/way-heads';
+import { APP_LANGUAGES } from '@axe/testing/app-words';
 import { rulesShelf } from '@axe/testing/rules5e-fights';
 
 const EDITIONS = ['5.1', '5.2.1'] as const;
-const LANGUAGES = ['ja', 'en', 'ko'] as const;
+const LANGUAGES = APP_LANGUAGES;
 
 const isKindOfCreature = (way: string): boolean => CREATURE_TYPES.some((one) => one === way);
 

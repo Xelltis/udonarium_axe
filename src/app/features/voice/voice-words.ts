@@ -1,10 +1,18 @@
 import en from '@axe/features/voice/i18n/en.json';
 import ja from '@axe/features/voice/i18n/ja.json';
 import ko from '@axe/features/voice/i18n/ko.json';
+import zhHans from '@axe/features/voice/i18n/zh-Hans.json';
+import zhHant from '@axe/features/voice/i18n/zh-Hant.json';
 import type { Translation, TranslocoService } from '@jsverse/transloco';
 
 /** The voice call's words in each language, under `voice.` in the app's dictionaries once installed. */
-export const VOICE_WORDS: Readonly<Record<string, Translation>> = { ja, en, ko };
+export const VOICE_WORDS: Readonly<Record<string, Translation>> = {
+  ja,
+  en,
+  ko,
+  'zh-Hans': zhHans,
+  'zh-Hant': zhHant,
+};
 
 /**
  * Puts the voice call's words into the app's dictionaries: into each language already loaded, and

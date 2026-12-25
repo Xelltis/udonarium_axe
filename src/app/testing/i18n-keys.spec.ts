@@ -114,6 +114,17 @@ describe('translation keys', () => {
     expect(empty).toEqual([]);
   });
 
+  it('are in Chinese throughout, with the quotation marks of each way of writing it', () => {
+    const lines = (lang: string) => Object.entries(dictionaries[lang]);
+    // The site is called so everywhere, and the heading is the one written on the sheet itself.
+    const asItIs = /ゆとシート|バフの項目/g;
+    const chinese = [...lines('zh-Hans'), ...lines('zh-Hant')];
+
+    expect(chinese.filter(([, text]) => /[ぁ-ゖァ-ヺ]/.test(text.replace(asItIs, '')))).toEqual([]);
+    expect(lines('zh-Hans').filter(([, text]) => /[「」『』]/.test(text))).toEqual([]);
+    expect(lines('zh-Hant').filter(([, text]) => /[“”‘’]/.test(text))).toEqual([]);
+  });
+
   it('name, in the hint shown while an effect is held ready, the keys and the button that cast it and call it off', () => {
     for (const lang of SUPPORTED_LANGS) {
       const hint = dictionaries[lang]['feature.effect.pickingHint'];

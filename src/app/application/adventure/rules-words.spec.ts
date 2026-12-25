@@ -12,6 +12,7 @@ import {
   type Spell,
   spellInWay,
 } from '@axe/domain/rules5e/rules-data';
+import { APP_LANGUAGES } from '@axe/testing/app-words';
 import { dummy, rulesNames, rulesShelf } from '@axe/testing/rules5e-fights';
 import { createSyncTranslate } from '@axe/testing/transloco-testing';
 
@@ -59,14 +60,14 @@ describe('RulesWords', () => {
 
   it('names in every language what no book has a name for', () => {
     for (const name of HOUSE_NAMES)
-      for (const language of ['ja', 'en', 'ko'] as const) {
+      for (const language of APP_LANGUAGES) {
         const own = new RulesWords(createSyncTranslate(language), null, spellOf);
         expect([own.action(name), own.doing(name)].filter((said) => said === name || said.includes('.'))).toEqual([]);
       }
     expect([words.action('light-keg'), words.doing('snare-keg')]).toEqual(['火薬の樽に火をつける', '火薬の樽']);
   });
 
-  it.each(['ja', 'en', 'ko'] as const)('tells in %s all that somebody may be let find', (language) => {
+  it.each(APP_LANGUAGES)('tells in %s all that somebody may be let find', (language) => {
     const own = new RulesWords(createSyncTranslate(language), null, spellOf);
     const told = own.boon({
       finds: [
@@ -108,7 +109,7 @@ describe('RulesWords', () => {
       return told.casting(cast, scaled(caster, cast), attackOfSpell(caster, cast));
     }
 
-    it.each(['ja', 'en', 'ko'] as const)('is told in a line for every spell a fight does, in %s', (language) => {
+    it.each(APP_LANGUAGES)('is told in a line for every spell a fight does, in %s', (language) => {
       const translate = createSyncTranslate(language);
       for (const edition of ['5.1', '5.2.1'] as const) {
         const { spells, spellOf: found } = rulesShelf(edition);

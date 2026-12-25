@@ -237,6 +237,21 @@ body {
   --axe-words: 1;
 }
 
+/* The faces Chinese characters are drawn in, by the language the page is in: each country writes many of
+   them its own way, and a face lacks those only the others write, so that a line set in the wrong one
+   shows a character here and there in another. The Japanese ones stay behind, for lines in Japanese. */
+:root {
+  --ui-font-han: Meiryo, 'M+ 1p';
+}
+
+:root:lang(zh-Hans) {
+  --ui-font-han: 'PingFang SC', 'Microsoft YaHei', 'Noto Sans SC', 'Noto Sans CJK SC', Meiryo, 'M+ 1p';
+}
+
+:root:lang(zh-Hant) {
+  --ui-font-han: 'PingFang TC', 'Microsoft JhengHei', 'Noto Sans TC', 'Noto Sans CJK TC', Meiryo, 'M+ 1p';
+}
+
 /* Draws the words in a box, and in everything in it, at the sizes they are written with, whatever size the
    reader chose for the words of the screen: for what is a picture of the game, as the names over the pieces. */
 @utility own-word-size {
@@ -463,7 +478,7 @@ html[data-overlay] .sk-cube-grid {
    page moved up under the bars held to the screen. */
 body {
   font-family:
-    -apple-system, BlinkMacSystemFont, 'Helvetica Neue', Verdana, Meiryo, 'M+ 1p', 'Apple SD Gothic Neo',
+    -apple-system, BlinkMacSystemFont, 'Helvetica Neue', Verdana, var(--ui-font-han), 'Apple SD Gothic Neo',
     'Malgun Gothic', 'Noto Sans KR', sans-serif;
   font-size: 16px;
   position: relative;

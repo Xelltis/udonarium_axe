@@ -4,6 +4,7 @@ import { RoomFilesService } from '@axe/application/file/room-files.service';
 import { StartRoomService } from '@axe/application/file/start-room.service';
 import { LanguageService } from '@axe/application/i18n/language.service';
 import { TRANSLATE_FN } from '@axe/application/i18n/translate.token';
+import { SUPPORTED_LANGS } from '@axe/application/i18n/transloco.config';
 import { PointerDeviceService } from '@axe/application/input/pointer-device.service';
 import { MinigameViewService } from '@axe/application/minigame/minigame-view.service';
 import { RolePermissionService } from '@axe/application/permission/role-permission.service';
@@ -479,7 +480,7 @@ export class MenuCommandService {
   /** What is written in place of a mark, for the language, which has none. */
   textOf(command: MenuCommand): string | null {
     const action = command.action;
-    if (action.kind === 'cycle' && action.cycle === 'language') return this.language.currentLang().toUpperCase();
+    if (action.kind === 'cycle' && action.cycle === 'language') return this.language.mark();
     return null;
   }
 
@@ -639,6 +640,23 @@ export class MenuCommandService {
       { x: this.pointer.pointerX, y: this.pointer.pointerY },
       seats.map((seat) => ({ name: seat.name, action: () => this.firstPerson.enterSeat(seat.identifier) })),
       this.t('app.fab.firstPersonChoose')
+    );
+  }
+
+  /**
+   * Offers the languages the screen can be in, each by its own name, in a menu opened where the button
+   * was pressed. They are too many to press through, each being fetched as it is come to.
+   */
+  chooseLanguage(): void {
+    const now = this.language.currentLang();
+    this.contextMenu.open(
+      { x: this.pointer.pointerX, y: this.pointer.pointerY },
+      SUPPORTED_LANGS.map((lang) => ({
+        name: `${lang === now ? '◉' : '○'} ${this.t(`common.language.${lang}`)}`,
+        action: () => void this.language.setLang(lang),
+      })),
+      this.t('common.language.switchTooltip'),
+      { forGuests: true }
     );
   }
 
@@ -814,7 +832,7 @@ export class MenuCommandService {
         this.tableQuality.cycle();
         return;
       case 'language':
-        void this.language.toggle();
+        this.chooseLanguage();
         return;
       case 'buffView':
         this.buffView.cycle();

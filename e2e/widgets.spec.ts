@@ -1,15 +1,14 @@
 import { expect, Page, test } from '@playwright/test';
 
-import { connectionPanel, openSeatDisplay, openSeatWidgets, waitAppReady } from './helpers';
+import { openSeatWidgets, waitAppReady } from './helpers';
 
 /**
- * The small always-on pieces are toggled from the FAB: the widgets from their own menu, the
- * language from the display one.
+ * The small always-on pieces are toggled from the FAB, in a menu of their own.
  *
  * Their host elements stay in the DOM with no box of their own, so whether a
  * widget is showing is a question about its content, not about the host.
  */
-test.describe('widgets and switching the language', () => {
+test.describe('widgets', () => {
   /** Shows or hides a widget from the widget menu, and closes it again so it covers nothing. */
   async function toggleWidget(page: Page, key: string) {
     const widgets = await openSeatWidgets(page);
@@ -40,23 +39,5 @@ test.describe('widgets and switching the language', () => {
 
     await widgets.getByTestId('seat-widget-plToolbar').click();
     await expect(toolbar).toBeVisible();
-  });
-
-  test('changes the words on the screen when the language is switched', async ({ page }) => {
-    // Tab names are room data and are not translated, so a translated string is checked instead.
-    const panel = (await connectionPanel(page)).locator('peer-menu');
-    await expect(panel).toContainText('ニックネーム');
-
-    const display = await openSeatDisplay(page);
-    const language = display.getByTestId('seat-lang');
-    await language.click();
-    await expect(panel).toContainText('Nickname', { timeout: 10000 });
-
-    // It goes round all three and back, which checks that it does not stop on one.
-    await language.click();
-    await expect(panel).toContainText('닉네임', { timeout: 10000 });
-
-    await language.click();
-    await expect(panel).toContainText('ニックネーム', { timeout: 10000 });
   });
 });

@@ -7,7 +7,7 @@ import {
   roomPanelNamed,
   toCharacterPanelName,
 } from '@axe/domain/ui/room-panel';
-import { appWordsOf } from '@axe/testing/app-words';
+import { APP_LANGUAGES, appWordsOf } from '@axe/testing/app-words';
 
 describe('the panels that can be opened by name', () => {
   it('reads an unknown name as a chat palette, as an older slot meant', () => {
@@ -23,7 +23,7 @@ describe('the panels that can be opened by name', () => {
   });
 
   it('has a word for every panel in every language', () => {
-    for (const lang of ['ja', 'en', 'ko']) {
+    for (const lang of APP_LANGUAGES) {
       const dictionary = appWordsOf(lang);
       for (const panel of [...CHARACTER_PANELS, ...ROOM_PANELS]) {
         const held = panelLabelKey(panel)

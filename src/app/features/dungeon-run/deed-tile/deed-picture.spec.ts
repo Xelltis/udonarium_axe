@@ -21,6 +21,7 @@ import {
   THINGS,
   TOLD,
 } from '@axe/features/dungeon-run/deed-tile/deed-picture';
+import { APP_LANGUAGES } from '@axe/testing/app-words';
 import { battleOf, dummy, fighterIn, rulesShelf } from '@axe/testing/rules5e-fights';
 
 const HOME = join(process.cwd(), 'src/assets/images/deeds');
@@ -140,7 +141,7 @@ describe('the pictures of what a turn offers', () => {
 });
 
 describe('the words of its own a deed is told of in', () => {
-  it.each(['ja', 'en', 'ko'])('are there for those said to have some, and for no other: %s', (language) => {
+  it.each(APP_LANGUAGES)('are there for those said to have some, and for no other: %s', (language) => {
     const words = JSON.parse(readFileSync(join(process.cwd(), `src/assets/i18n/${language}.json`), 'utf8'));
     const about = Object.keys(words.feature.dungeonRun.hand.about);
     const others = [...TOLD_BY_SORT, 'stand'];

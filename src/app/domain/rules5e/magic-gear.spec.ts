@@ -23,6 +23,7 @@ import {
 import { diceOf, type Draw } from '@axe/domain/rules5e/rules-dice';
 import { NARROWER, perform, usesOf, WIDER } from '@axe/domain/rules5e/uses';
 import { blowOfItem, heldAs, itemOfBlow } from '@axe/domain/rules5e/weapons';
+import { APP_LANGUAGES } from '@axe/testing/app-words';
 import { battleOf, dummy, fighterIn, rolls, rulesNames } from '@axe/testing/rules5e-fights';
 
 const hero = (role: AdventurerRole, level = 3, edition: RulesEdition = '5.2.1'): Creature =>
@@ -83,7 +84,7 @@ describe('everything magic there is to wear and to hold', () => {
     expect(Object.keys(GEAR).filter((base) => !items[base])).toEqual([]);
     const thrown = ['bead-of-force', 'necklace-of-fireballs', ...Object.keys(CALLING_GEMS)];
     expect([...thrown, 'potion-of-flying', 'restorative-ointment'].filter((base) => !items[base])).toEqual([]);
-    for (const language of ['ja', 'en', 'ko']) {
+    for (const language of APP_LANGUAGES) {
       const words = JSON.parse(readFileSync(`src/assets/i18n/${language}.json`, 'utf8'));
       const does: Record<string, string> = words.feature.dungeonRun.rules.itemDoes;
       expect(

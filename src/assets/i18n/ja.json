@@ -33,7 +33,9 @@
       "ja": "日本語",
       "en": "English",
       "ko": "한국어",
-      "switchTooltip": "言語切替"
+      "zh-Hans": "简体中文",
+      "zh-Hant": "繁體中文",
+      "switchTooltip": "言語を選ぶ"
     },
     "chat": {
       "systemName": "システムメッセージ",
@@ -9438,8 +9440,8 @@
         },
         "language": {
           "name": "言語",
-          "summary": "画面の言葉を日本語・英語・韓国語で切り替えます。",
-          "keywords": "げんご にほんご 英語 えいご 韓国語 English 한국어 language 翻訳"
+          "summary": "画面の言葉を日本語・英語・韓国語・中国語（簡体字と繁体字）から選びます。",
+          "keywords": "げんご にほんご 英語 えいご 韓国語 中国語 ちゅうごくご 簡体字 繁体字 English 한국어 中文 language 翻訳"
         },
         "pieceOverlays": {
           "name": "コマの頭上の表示",

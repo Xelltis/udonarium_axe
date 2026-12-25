@@ -36,17 +36,25 @@ import { REPLAY_FONT_JP, REPLAY_FONT_KR } from '@axe/infrastructure/replay/video
 import { ReplayImageCache, type ReplayImageSource } from '@axe/infrastructure/replay/video/replay-image-cache';
 import { ReplayVideoRenderer } from '@axe/infrastructure/replay/video/replay-video-renderer';
 
+/** The device's own faces for Chinese, by the characters written. No face for them is bundled with the app. */
+const CHINESE_FACES: Readonly<Record<string, string>> = {
+  'zh-Hans': "'PingFang SC', 'Microsoft YaHei', 'Noto Sans SC', 'Noto Sans CJK SC'",
+  'zh-Hant': "'PingFang TC', 'Microsoft JhengHei', 'Noto Sans TC', 'Noto Sans CJK TC'",
+};
+
 /**
  * The font every word of a replay video is set in: the faces bundled with the app first, Korean or
  * Japanese first by the language, so a line mixing the two draws each from its own bundled face;
- * then the device's own faces for anything neither covers.
+ * then the device's own faces for anything neither covers. For Chinese the device's own come before
+ * them all, since the bundled ones hold only some of its characters, and a line would be set in two.
  */
 export function replayVideoFontFamily(lang: string): string {
+  const chinese = CHINESE_FACES[lang] ? `${CHINESE_FACES[lang]}, ` : '';
   const bundled = lang === 'ko' ? [REPLAY_FONT_KR, REPLAY_FONT_JP] : [REPLAY_FONT_JP, REPLAY_FONT_KR];
   const japanese = "'Noto Sans JP', 'Hiragino Kaku Gothic ProN', 'Hiragino Sans', 'Yu Gothic UI', 'Yu Gothic', Meiryo";
   const korean = "'Noto Sans KR', 'Apple SD Gothic Neo', 'Malgun Gothic'";
   const device = lang === 'ko' ? `${korean}, ${japanese}` : `${japanese}, ${korean}`;
-  return `${bundled.map((family) => `'${family}'`).join(', ')}, ${device}, 'Segoe UI', 'Helvetica Neue', Arial, sans-serif`;
+  return `${chinese}${bundled.map((family) => `'${family}'`).join(', ')}, ${device}, 'Segoe UI', 'Helvetica Neue', Arial, sans-serif`;
 }
 
 /** Everything a production is made from, gathered by the service that makes it. */

@@ -238,8 +238,8 @@ export class MobileShellComponent {
     this.theme.cycle();
   }
 
-  protected toggleLanguage(): void {
-    this.language.toggle();
+  protected chooseLanguage(): void {
+    this.menuCommands.chooseLanguage();
   }
 
   protected useDesktopLayout(): void {

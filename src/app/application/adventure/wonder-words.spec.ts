@@ -3,10 +3,11 @@ import { readFileSync } from 'node:fs';
 import { WONDERS_TOLD } from '@axe/application/adventure/wonder-words';
 import { facesOf } from '@axe/domain/rules5e/fateful-cards';
 import { wondersOf, type WonderTable } from '@axe/domain/rules5e/wonder-tables';
+import { APP_LANGUAGES } from '@axe/testing/app-words';
 import { rulesNames, rulesShelf } from '@axe/testing/rules5e-fights';
 import { describe, expect, it } from 'vitest';
 
-const LANGUAGES = ['ja', 'en', 'ko'] as const;
+const LANGUAGES = APP_LANGUAGES;
 const wonderIn = (language: string): Record<'came' | 'deed', Record<string, string>> =>
   JSON.parse(readFileSync(`src/assets/i18n/${language}.json`, 'utf8')).feature.dungeonRun.rules.wonder;
 

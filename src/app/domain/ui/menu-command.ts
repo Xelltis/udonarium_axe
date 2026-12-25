@@ -151,7 +151,10 @@ export const MENU_TOGGLES = [
 
 export type MenuToggleName = (typeof MENU_TOGGLES)[number];
 
-/** The settings that move on to their next choice when pressed, rather than having an off. */
+/**
+ * The settings that move on to their next choice when pressed, rather than having an off; the language,
+ * with more choices than anybody would press through, offers them in a menu.
+ */
 export const MENU_CYCLES = [
   'viewMode',
   'theme',

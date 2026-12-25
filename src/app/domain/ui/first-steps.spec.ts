@@ -10,6 +10,7 @@ import {
   firstStepTextKey,
 } from '@axe/domain/ui/first-steps';
 import { isMenuCommandOffered, menuCommandOf } from '@axe/domain/ui/menu-command';
+import { APP_LANGUAGES } from '@axe/testing/app-words';
 import { seatOf } from '@axe/testing/menu-seat';
 
 const ROLE_OF: Readonly<Record<FirstStepSeat, PeerRole>> = {
@@ -55,7 +56,7 @@ describe('the first steps of each seat', () => {
     expect(firstStepKey('player', 'name')).not.toBe(firstStepKey('guest', 'name'));
   });
 
-  it.each(['ja', 'en', 'ko'])(
+  it.each(APP_LANGUAGES)(
     'each have a title and what to do written in %s, and nothing is written for no step',
     (language) => {
       const written = JSON.parse(readFileSync(`src/assets/i18n/${language}.json`, 'utf8')).feature.featureGuide.steps;

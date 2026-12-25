@@ -1,0 +1,199 @@
+{
+  "title": "通话",
+  "withdrawn": "管理者已停止这个房间的通话。",
+  "badge": {
+    "idle": "通话",
+    "inCall": "通话中 {{count}}人",
+    "count": "{{count}}人",
+    "more": "+{{count}}",
+    "return": "回到通话",
+    "returnTitle": "回到重新加载之前所在的通话",
+    "recording": "{{name}}正在记录声音",
+    "open": "打开通话面板"
+  },
+  "join": "加入通话",
+  "joining": "正在加入…",
+  "joinHint": "第一次加入时，浏览器会询问是否可以使用麦克风。",
+  "leave": "离开",
+  "microphone": {
+    "on": "麦克风 开",
+    "off": "麦克风 关",
+    "turnOn": "打开麦克风",
+    "turnOff": "关闭麦克风"
+  },
+  "deafen": {
+    "on": "不听其他人的声音",
+    "off": "恢复听其他人的声音"
+  },
+  "talkMode": {
+    "label": "说话方式",
+    "detect": "检测到声音时发送",
+    "push": "只在按住期间"
+  },
+  "threshold": "灵敏度（发送比线更大的声音）",
+  "pushKey": {
+    "label": "按住说话的键",
+    "change": "更改",
+    "waiting": "请按一个键",
+    "hold": "按住说话",
+    "hint": "在输入文字的栏里时，按键会变成文字。"
+  },
+  "shortcut": {
+    "pushToTalk": "只在按住期间在通话中说话（可以在通话面板更改按键）"
+  },
+  "guestOnly": "旁观者只能听。",
+  "self": "{{name}}（自己）",
+  "selfHint": "说话时圆环会发光",
+  "person": {
+    "volume": "{{name}}的音量",
+    "mute": "只对自己把{{name}}静音",
+    "unmute": "取消{{name}}的静音"
+  },
+  "state": {
+    "speaking": "正在说话",
+    "on": "麦克风 开",
+    "off": "麦克风 关",
+    "listen": "只听"
+  },
+  "settings": {
+    "title": "麦克风与声音设置",
+    "microphone": "使用的麦克风",
+    "browserDefault": "浏览器默认",
+    "echoCancellation": "消除回声",
+    "noiseSuppression": "消除杂音",
+    "autoGainControl": "自动调整声音大小",
+    "earphones": "用扬声器听时，对方的声音可能会传回去。使用耳机可以防止。"
+  },
+  "speakAs": {
+    "label": "文字记录的名称",
+    "name": "名称",
+    "character": "角色"
+  },
+  "gmSettings": "GM的设置",
+  "transcription": {
+    "on": "正在转成文字（“{{tab}}”标签）",
+    "onShort": "正在转成文字",
+    "onHint": "房间服务器正在把通话中说的话转成文字，写进“{{tab}}”标签。",
+    "toggle": "语音转文字",
+    "tab": "写入的标签",
+    "newTab": "新建“{{name}}”标签",
+    "defaultTab": "通话",
+    "language": "语言",
+    "hint": "改变声音的人，语音转文字也使用原来的声音（不会传给其他人）。",
+    "refused": {
+      "not-game-master": "只有GM可以切换语音转文字。",
+      "invalid": "不能把文字写进这个标签。请重新选择标签。",
+      "unavailable": "这个房间的服务器现在不能使用语音转文字。",
+      "limit": "这个房间今天的语音转文字时间已用完。日本时间早上9点恢复。"
+    },
+    "stopped": {
+      "limit": "这个房间今天的语音转文字时间已用完，因此已停止。日本时间早上9点恢复。",
+      "tab-gone": "写入的标签已不存在，因此已停止语音转文字。",
+      "failed": "多次无法把声音转成文字，因此已停止语音转文字。",
+      "withdrawn": "管理者已停止语音转文字。"
+    }
+  },
+  "roomSpace": {
+    "label": "场所的回响",
+    "hint": "会在听者的设备上，为通话中所有人的声音加上回响。",
+    "spaces": {
+      "none": "无",
+      "room": "房间",
+      "hall": "大厅",
+      "cave": "洞窟",
+      "chapel": "圣堂",
+      "echo": "山谷回声"
+    }
+  },
+  "replaySound": {
+    "title": "播放的声音",
+    "music": "BGM、环境音",
+    "effects": "音效",
+    "voices": "通话的声音",
+    "hint": "通话的声音会在盘面播放期间响起。"
+  },
+  "replayVideo": {
+    "include": "放入通话的声音",
+    "recordedOnly": "声音会放在当天的时刻，因此只有选择“与当天相同的停顿”时才能放入。"
+  },
+  "replayArchive": {
+    "include": "放入通话的声音",
+    "size": "声音每人每小时约14MB。"
+  },
+  "trouble": {
+    "denied": "无法使用麦克风。请在浏览器的设置中允许这个页面使用麦克风。",
+    "missing": "找不到麦克风。",
+    "busy": "其他软件正在使用麦克风。",
+    "unsupported": "这个浏览器不能使用麦克风。",
+    "failed": "没能使用麦克风。",
+    "unavailable": "这个房间不能使用通话。",
+    "transport": "没能连接声音。"
+  },
+  "effects": {
+    "title": "声音效果",
+    "open": "打开声音效果",
+    "chip": "现在的声音是{{voice}}。按下后打开声音效果",
+    "back": "返回",
+    "presets": "准备好的声音",
+    "editing": "更改与{{name}}绑定的声音",
+    "preset": {
+      "plain": "原声",
+      "high": "高音",
+      "low": "低音",
+      "giant": "巨人",
+      "fairy": "妖精",
+      "robot": "机器人",
+      "radio": "无线电",
+      "phone": "电话",
+      "cave": "洞窟",
+      "echo": "山谷回声"
+    },
+    "custom": "自己调整",
+    "adjust": "自己调整…",
+    "hear": {
+      "on": "听自己的声音（开）",
+      "off": "听自己的声音（关）"
+    },
+    "hearHint": "请用耳机听。用扬声器时声音会传回麦克风。加入通话之前也可以试。",
+    "bind": {
+      "label": "与角色绑定",
+      "character": "要绑定的角色",
+      "button": "绑定现在的声音",
+      "remove": "从{{name}}移除声音",
+      "others": "没有绑定的角色和名称",
+      "othersVoice": "没有绑定的角色和名称的声音",
+      "none": "没有角色",
+      "hint": "在聊天栏选择角色后，会切换为绑定的声音。绑定的声音会存进房间的存档。"
+    },
+    "pitch": "音高",
+    "semitones": "{{value}} 半音",
+    "body": "厚度",
+    "bodyHint": "为了避免只提高音高时变成快放的声音，厚度要另外调整。",
+    "robot": "机器人",
+    "band": "频带",
+    "bands": {
+      "none": "无",
+      "phone": "电话",
+      "radio": "无线电"
+    },
+    "space": "回响",
+    "spaces": {
+      "none": "无",
+      "room": "房间",
+      "hall": "大厅",
+      "cave": "洞窟"
+    },
+    "echo": "山谷回声",
+    "echoNone": "无",
+    "echoDelay": "延迟",
+    "seconds": "{{value}}秒",
+    "reset": "恢复最初",
+    "fromPreset": "从准备好的声音开始"
+  },
+  "guide": {
+    "name": "通话",
+    "summary": "与房间里的人用声音交谈。旁观者只能听。",
+    "way": "按画面右上的“通话”。",
+    "keywords": "通话 语音 声音 语音聊天 麦克风 对话 voice"
+  }
+}

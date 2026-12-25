@@ -4,7 +4,7 @@
    until it arrives, and for the letters it lacks, Korean among them, the app's own stack stands in. */
 :root {
   --chat-font-own:
-    -apple-system, BlinkMacSystemFont, 'Helvetica Neue', Verdana, Meiryo, 'M+ 1p', 'Apple SD Gothic Neo',
+    -apple-system, BlinkMacSystemFont, 'Helvetica Neue', Verdana, var(--ui-font-han), 'Apple SD Gothic Neo',
     'Malgun Gothic', 'Noto Sans KR', sans-serif;
 }
 

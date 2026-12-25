@@ -1,31 +1,37 @@
 import { DOCUMENT } from '@angular/common';
-import { computed, inject, Injectable, signal } from '@angular/core';
+import { computed, DestroyRef, inject, Injectable, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import {
-  detectInitialLang,
-  isSupportedLang,
-  SUPPORTED_LANGS,
-  SupportedLang,
-} from '@axe/application/i18n/transloco.config';
+import { detectInitialLang, isSupportedLang, LANG_MARKS, SupportedLang } from '@axe/application/i18n/transloco.config';
 import { writeLocal } from '@axe/core/storage/local-preference';
 import { STORAGE_KEYS } from '@axe/core/storage/storage-keys';
+import { AttachedDocuments } from '@axe/domain/ui/attached-documents';
 import { TranslocoService } from '@jsverse/transloco';
 import { firstValueFrom } from 'rxjs';
 
 @Injectable({ providedIn: 'root' })
 export class LanguageService {
   private readonly transloco = inject(TranslocoService);
-  private readonly document = inject(DOCUMENT);
   private readonly _currentLang = signal<SupportedLang>('ja');
   readonly currentLang = this._currentLang.asReadonly();
-  readonly availableLangs = computed(() => [...SUPPORTED_LANGS]);
+  /** What the language the screen is in is written as where there is no room for its name. */
+  readonly mark = computed(() => LANG_MARKS[this._currentLang()]);
 
   constructor() {
     this.transloco.langChanges$.pipe(takeUntilDestroyed()).subscribe((lang) => {
       if (!isSupportedLang(lang)) return;
       this._currentLang.set(lang);
-      this.document.documentElement.lang = lang;
+      this.write(AttachedDocuments.all());
     });
+    AttachedDocuments.begin(inject(DOCUMENT));
+    inject(DestroyRef).onDestroy(AttachedDocuments.onChange((documents) => this.write(documents)));
+  }
+
+  /**
+   * Says on every page the app draws into what language it is in, the windows panels were taken out into
+   * among them: a browser chooses the faces of Chinese characters by it, and so do the styles.
+   */
+  private write(documents: readonly Document[]): void {
+    for (const { documentElement } of documents) documentElement.lang = this._currentLang();
   }
 
   /** Picks the starting language and waits for its translations, so the first screen is not drawn in keys. */
@@ -41,12 +47,5 @@ export class LanguageService {
     await firstValueFrom(this.transloco.load(lang));
     this.transloco.setActiveLang(lang);
     writeLocal(STORAGE_KEYS.language, lang);
-  }
-
-  /** Moves to the next supported language, wrapping round after the last. */
-  async toggle(): Promise<void> {
-    const langs = this.availableLangs();
-    const index = langs.indexOf(this._currentLang());
-    await this.setLang(langs[(index + 1) % langs.length]);
   }
 }

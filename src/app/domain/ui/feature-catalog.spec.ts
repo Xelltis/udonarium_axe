@@ -15,10 +15,10 @@ import {
 import { canIconFontDraw } from '@axe/domain/ui/icon-font';
 import { KEYBOARD_SHORTCUTS } from '@axe/domain/ui/keyboard-shortcuts';
 import { isAudienceOffered, MENU_COMMANDS, MenuAudience, menuCommandOf } from '@axe/domain/ui/menu-command';
-import { appWordsOf } from '@axe/testing/app-words';
+import { APP_LANGUAGES, appWordsOf } from '@axe/testing/app-words';
 import { seatOf } from '@axe/testing/menu-seat';
 
-const LANGUAGES = ['ja', 'en', 'ko'];
+const LANGUAGES = APP_LANGUAGES;
 
 function lookup(tree: Record<string, unknown>, key: string): unknown {
   return key.split('.').reduce<unknown>((node, part) => {

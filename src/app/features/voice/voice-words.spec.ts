@@ -1,5 +1,6 @@
 import { TestBed } from '@angular/core/testing';
 import { installVoiceWords, VOICE_WORDS } from '@axe/features/voice/voice-words';
+import { APP_LANGUAGES } from '@axe/testing/app-words';
 import { TEST_PROVIDERS } from '@axe/testing/test-providers';
 import { type Translation, type TranslocoEvents, TranslocoService } from '@jsverse/transloco';
 import { Subject } from 'rxjs';
@@ -23,7 +24,7 @@ describe("the voice call's words", () => {
   });
 
   it('leaves no words empty', () => {
-    for (const lang of ['ja', 'en', 'ko']) {
+    for (const lang of APP_LANGUAGES) {
       const empty = shapeOf(VOICE_WORDS[lang]).filter((key) => {
         const path = key.replace(/\{.*\}$/, '').split('.');
         const value = path.reduce<unknown>((at, name) => (at as Translation)[name], VOICE_WORDS[lang]);

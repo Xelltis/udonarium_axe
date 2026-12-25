@@ -33,7 +33,9 @@
       "ja": "日本語",
       "en": "English",
       "ko": "한국어",
-      "switchTooltip": "Switch language"
+      "zh-Hans": "简体中文",
+      "zh-Hant": "繁體中文",
+      "switchTooltip": "Choose the language"
     },
     "chat": {
       "systemName": "System",
@@ -9215,7 +9217,7 @@
       "sections": "Scenes of play",
       "allSections": "All",
       "notFound": "No feature answers that",
-      "manual": "Manual",
+      "manual": "Manual (in Japanese)",
       "unplaced": "The button below is on no menu of this device. It opens from here",
       "placeInside": "{{menu}}, under “{{group}}”",
       "showPlace": "Show where it is",
@@ -9438,8 +9440,8 @@
         },
         "language": {
           "name": "Language",
-          "summary": "Switches the words on screen between Japanese, English and Korean.",
-          "keywords": "Japanese English Korean 日本語 한국어 translation locale"
+          "summary": "Chooses the words on screen from Japanese, English, Korean and Chinese, Simplified or Traditional.",
+          "keywords": "Japanese English Korean Chinese Simplified Traditional 日本語 한국어 中文 translation locale"
         },
         "pieceOverlays": {
           "name": "What is shown over pieces",

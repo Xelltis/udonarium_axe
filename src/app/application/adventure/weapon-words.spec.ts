@@ -8,12 +8,13 @@ import { gearOf, magicItemOf, withGear } from '@axe/domain/rules5e/magic-items';
 import { MAGIC_WEAPONS } from '@axe/domain/rules5e/magic-weapons';
 import { type Creature, RULES_EDITIONS, type RulesEdition } from '@axe/domain/rules5e/rules-data';
 import { blowOfItem, BY_POWER, itemOfBlow } from '@axe/domain/rules5e/weapons';
+import { APP_LANGUAGES } from '@axe/testing/app-words';
 import { fighterIn, rulesNames, rulesShelf } from '@axe/testing/rules5e-fights';
 import { armedHero, dueling } from '@axe/testing/rules5e-weapons';
 import { createSyncTranslate } from '@axe/testing/transloco-testing';
 
 const KINDS = ['longsword', 'mace', 'warhammer', 'dagger', 'javelin', 'longbow', 'greatclub', 'quarterstaff'] as const;
-const LANGUAGES = ['ja', 'en', 'ko'] as const;
+const LANGUAGES = APP_LANGUAGES;
 
 /** A dwarf paladin of an edition who carries one of each. */
 const PALADINS = Object.fromEntries(

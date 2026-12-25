@@ -144,6 +144,14 @@ export const CHAT_TAG_NAMES: Readonly<
 /** The languages a tag's name is written in. */
 export type ChatTagLanguage = 'ja' | 'en' | 'ko';
 
+/**
+ * The language tags are written in for somebody reading the screen in a given one: their own where tags
+ * have names in it, else English, whose names every version that reads tags at all knows.
+ */
+export function tagLanguageOf(screen: string): ChatTagLanguage {
+  return screen === 'ja' || screen === 'ko' ? screen : 'en';
+}
+
 const TAG_BY_NAME: ReadonlyMap<string, ChatTagKey> = new Map(
   (Object.entries(CHAT_TAG_NAMES) as [ChatTagKey, (typeof CHAT_TAG_NAMES)[ChatTagKey]][]).flatMap(([key, names]) =>
     [...names.ja, ...names.en.map((name) => name.toLowerCase()), ...names.ko].map((name) => [name, key] as const)

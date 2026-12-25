@@ -1,7 +1,9 @@
 import { readFileSync } from 'node:fs';
 
+import { APP_LANGUAGES } from '@axe/testing/app-words';
+
 const TEMPLATE = 'src/app/features/mobile/mobile-shell/mobile-shell.component.html';
-const LANGUAGES = ['ja', 'en', 'ko'];
+const LANGUAGES = APP_LANGUAGES;
 /** The narrowest phone screen the menu is laid out for. */
 const NARROWEST_SCREEN_PX = 320;
 /** One step of Tailwind's spacing scale, in pixels at the default root size. */

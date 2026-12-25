@@ -208,4 +208,11 @@ describe('the font of a replay video', () => {
     const japanese = replayVideoFontFamily('ja');
     expect(japanese.indexOf('Yu Gothic')).toBeLessThan(japanese.indexOf('Malgun Gothic'));
   });
+
+  it('sets Chinese in the device faces of its own characters, before the bundled ones that hold only some', () => {
+    const [simplified, traditional] = ['zh-Hans', 'zh-Hant'].map(replayVideoFontFamily);
+    expect(simplified.startsWith("'PingFang SC', 'Microsoft YaHei', ")).toBe(true);
+    expect(traditional.startsWith("'PingFang TC', 'Microsoft JhengHei', ")).toBe(true);
+    for (const family of [simplified, traditional]) expect(family).toContain("'Axe Replay JP', 'Axe Replay KR', ");
+  });
 });

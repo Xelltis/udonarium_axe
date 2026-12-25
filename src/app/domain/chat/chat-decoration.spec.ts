@@ -15,6 +15,7 @@ import {
   decoratedRunsOf,
   keptFromDecoration,
   leaningPiecesOf,
+  tagLanguageOf,
   withoutChatDecoration,
   wrapChatSelection,
 } from '@axe/domain/chat/chat-decoration';
@@ -244,6 +245,7 @@ describe('the marks a button writes', () => {
     expect(chatDecorationMarks('font:mincho', 'ja')).toEqual({ open: '[明朝]', close: '[/明朝]' });
     expect(chatDecorationMarks('color:red', 'en')).toEqual({ open: '[red]', close: '[/red]' });
     expect(chatDecorationMarks('huge', 'ko')).toEqual({ open: '[아주크게]', close: '[/아주크게]' });
+    expect(['ja', 'en', 'ko', 'zh-Hans', 'zh-Hant'].map(tagLanguageOf)).toEqual(['ja', 'en', 'ko', 'en', 'en']);
   });
 
   it('writes marks that read back as what the button meant, in every language', () => {

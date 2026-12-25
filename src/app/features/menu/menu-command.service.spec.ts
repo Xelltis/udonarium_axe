@@ -3,6 +3,7 @@ import { TestBed } from '@angular/core/testing';
 import { ChohanService } from '@axe/application/chohan/chohan.service';
 import { RoomFilesService } from '@axe/application/file/room-files.service';
 import { StartRoomService } from '@axe/application/file/start-room.service';
+import { LanguageService } from '@axe/application/i18n/language.service';
 import { FirstPersonService } from '@axe/application/tabletop/first-person.service';
 import { TableHistoryService } from '@axe/application/tabletop/history/table-history.service';
 import { RulerService } from '@axe/application/tabletop/ruler.service';
@@ -622,6 +623,27 @@ describe('MenuCommandService', () => {
 
       expect(commands.textOf(commandOf('language'))?.length).toBeGreaterThan(0);
       expect(commands.textOf(commandOf('chat'))).toBeNull();
+    });
+
+    it('offers every language by its own name, a guest too, with the one the screen is in marked', () => {
+      seatAs(PeerRole.Guest);
+      const language = TestBed.inject(LanguageService);
+      const choose = vi.spyOn(language, 'setLang').mockResolvedValue();
+      const open = vi.spyOn(TestBed.inject(ContextMenuService), 'open').mockImplementation(() => {});
+
+      expect(commands.run(commandOf('language'))).toBe('done');
+
+      const [, actions, , options] = open.mock.calls[0];
+      expect(actions.map((action) => action.name)).toEqual([
+        '◉ 日本語',
+        '○ English',
+        '○ 한국어',
+        '○ 简体中文',
+        '○ 繁體中文',
+      ]);
+      expect(options?.forGuests).toBe(true);
+      actions[4].action!();
+      expect(choose).toHaveBeenCalledWith('zh-Hant');
     });
 
     it('keeps the small-screen switch out of the way on a wide screen', () => {
