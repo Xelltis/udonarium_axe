@@ -703,6 +703,7 @@ export async function waitMobileShell(page: Page): Promise<void> {
   keepLoadedParts(page);
   await page.goto('/', { timeout: APP_START_MS });
   await expect(page.locator('mobile-shell nav')).toBeVisible({ timeout: APP_START_MS });
+  await page.waitForFunction(() => !!window.__axeTable, undefined, { timeout: APP_START_MS });
 }
 
 /** Opens the app on a phone, waits for the phone's shell and closes the panel the app opens with. */

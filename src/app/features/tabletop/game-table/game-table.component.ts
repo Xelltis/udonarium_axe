@@ -65,7 +65,7 @@ import { PieceContextMenuService } from '@axe/application/ui/piece-context-menu.
 import { RenderLiteService } from '@axe/application/ui/render-lite.service';
 import { RotationGuideService } from '@axe/application/ui/rotation-guide.service';
 import { SelectionSignalService } from '@axe/application/ui/selection-signal.service';
-import { StartupLoadingService } from '@axe/application/ui/startup-loading.service';
+import { DRIVEN_BY_AUTOMATION, StartupLoadingService } from '@axe/application/ui/startup-loading.service';
 import { TabletopOverlapService } from '@axe/application/ui/tabletop-overlap.service';
 import { UiSignalService } from '@axe/application/ui/ui-signal.service';
 import { ViewLockService } from '@axe/application/ui/view-lock.service';
@@ -124,7 +124,6 @@ import { TableGridCanvas } from '@axe/features/tabletop/game-table/table-grid-ca
 import { TableHintBandComponent } from '@axe/features/tabletop/game-table/table-hint-band/table-hint-band.component';
 import { TableMarqueeOverlayComponent } from '@axe/features/tabletop/game-table/table-marquee-overlay/table-marquee-overlay.component';
 import { TableMenu } from '@axe/features/tabletop/game-table/table-menu';
-import { installTableTestHooks } from '@axe/features/tabletop/game-table/table-test-hooks';
 import { TableViewMode } from '@axe/features/tabletop/game-table/table-view-mode';
 import { GameTableMaskComponent } from '@axe/features/tabletop/game-table-mask/game-table-mask.component';
 import { TableInterruptOverlayComponent } from '@axe/features/tabletop/interrupt-prompt/table-interrupt-overlay.component';
@@ -277,6 +276,7 @@ export class GameTableComponent {
   private readonly tabletopActionService = inject(TabletopActionService);
   private readonly startRoom = inject(StartRoomService);
   private readonly startupLoading = inject(StartupLoadingService);
+  private readonly drivenByAutomation = inject(DRIVEN_BY_AUTOMATION);
   protected readonly visionService = inject(VisionService);
   private readonly modalService = inject(ModalService);
   private readonly panelService = inject(PanelService);
@@ -421,30 +421,44 @@ export class GameTableComponent {
         entryOf: (identifier) => this.tabletopOverlap.get(identifier) ?? faintPressEntryOf(identifier, this.injector),
       })
     );
-    this.destroyRef.onDestroy(
-      installTableTestHooks(window, {
-        pick: this.tablePick,
-        camera: this.tableCamera,
-        overlap: this.tabletopOverlap,
-        surfaces: this.tableSurfaces,
-        scene: this.table3d,
-        hud: this.hudFrame,
-        motions: this.pieceMotions,
-        ground: this.ground,
-        pictures: this.piecePictures,
-        dice: this.diceRender,
-        boards: this.boards,
-        store: this.objectStore,
-        moveCamera: (view) => this.gestureService.moveTo(view),
-        refresh: () => this.appRef.tick(),
-        partAt: (identifier, pageX, pageY) => {
-          const body = this.objectStore.get<GameCharacter>(identifier);
-          return body instanceof GameCharacter ? (this.partPick.partAt(body, pageX, pageY)?.identifier ?? null) : null;
-        },
-      })
-    );
+    this.putUpTestHooks();
     this.viewMode.sync();
     if (setsOutSample) this.frameFirstTable();
+  }
+
+  /**
+   * Puts what the end-to-end suite asks of the table on the window, where automation drives the
+   * browser; a reader's browser is never sent it.
+   */
+  private putUpTestHooks(): void {
+    if (!this.drivenByAutomation) return;
+    void trackLazyLoad(import('@axe/features/tabletop/game-table/table-test-hooks')).then((hooks) => {
+      if (this.destroyRef.destroyed) return;
+      this.destroyRef.onDestroy(
+        hooks.installTableTestHooks(window, {
+          pick: this.tablePick,
+          camera: this.tableCamera,
+          overlap: this.tabletopOverlap,
+          surfaces: this.tableSurfaces,
+          scene: this.table3d,
+          hud: this.hudFrame,
+          motions: this.pieceMotions,
+          ground: this.ground,
+          pictures: this.piecePictures,
+          dice: this.diceRender,
+          boards: this.boards,
+          store: this.objectStore,
+          moveCamera: (view) => this.gestureService.moveTo(view),
+          refresh: () => this.appRef.tick(),
+          partAt: (identifier, pageX, pageY) => {
+            const body = this.objectStore.get<GameCharacter>(identifier);
+            return body instanceof GameCharacter
+              ? (this.partPick.partAt(body, pageX, pageY)?.identifier ?? null)
+              : null;
+          },
+        })
+      );
+    });
   }
 
   /** Has the view refreshed when the camera takes to following a piece, or lets it go. */
