@@ -31,7 +31,16 @@ export function sameRecipients(one: string, other: string): boolean {
   return ones.length === others.size && ones.every((recipient) => others.has(recipient));
 }
 
+/** What stands between the speaker and those a whisper is to, in the name it is shown under. */
+const TO_MARK = ' > ';
+
+/** Who speaks, read out of the name a line is shown under, as {@link whisperName} writes a whisper's. */
+export function speakerOfName(name: string): string {
+  const to = name.indexOf(TO_MARK);
+  return to > 0 ? name.slice(0, to) : name;
+}
+
 /** The name a whisper is shown under: `speaker > listener、listener`, or the speaker's alone with nobody to name. */
 export function whisperName(speaker: string, listeners: readonly string[]): string {
-  return listeners.length > 0 ? `${speaker} > ${listeners.join('、')}` : speaker;
+  return listeners.length > 0 ? `${speaker}${TO_MARK}${listeners.join('、')}` : speaker;
 }

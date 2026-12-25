@@ -1,0 +1,55 @@
+<p class="text-ui-dim m-0 mb-1 text-[11px]">{{ 'feature.soundSettings.notice.hint' | transloco }}</p>
+<label class="flex cursor-pointer items-center justify-between gap-2 py-1">
+  <span class="text-ui-muted flex-1 text-[12px]">{{ 'feature.soundSettings.notice.title' | transloco }}</span>
+  <input
+    type="checkbox"
+    name="away-notice-title"
+    class="m-0 size-3.5 cursor-pointer [accent-color:var(--ui-accent)]"
+    [checked]="preference.setting().title"
+    (change)="preference.setTitle($any($event.target).checked)"
+  />
+</label>
+@if (notices.state() === 'unsupported') {
+  <p class="text-ui-dim m-0 py-1 text-[11px]" data-testid="away-notice-unsupported">
+    {{ 'feature.soundSettings.notice.unsupported' | transloco }}
+  </p>
+} @else {
+  <label class="flex cursor-pointer items-center justify-between gap-2 py-1">
+    <span class="text-ui-muted flex-1 text-[12px]">{{ 'feature.soundSettings.notice.browser' | transloco }}</span>
+    <input
+      type="checkbox"
+      name="away-notice-browser"
+      class="m-0 size-3.5 cursor-pointer [accent-color:var(--ui-accent)] disabled:cursor-not-allowed"
+      [checked]="preference.setting().browser && notices.state() === 'granted'"
+      [disabled]="notices.state() === 'denied'"
+      (change)="turnBrowser($any($event.target).checked)"
+    />
+  </label>
+  @if (notices.state() === 'denied') {
+    <p class="text-ui-danger m-0 py-1 text-[11px]" data-testid="away-notice-denied">
+      {{ 'feature.soundSettings.notice.denied' | transloco }}
+    </p>
+  } @else if (preference.setting().browser) {
+    <div
+      class="border-ui-border-panel ml-1 flex flex-col border-l border-solid pl-3"
+      role="group"
+      data-testid="away-notice-kinds"
+      [attr.aria-label]="'feature.soundSettings.notice.kindsLabel' | transloco"
+    >
+      @for (kind of kinds; track kind) {
+        <label class="flex cursor-pointer items-center justify-between gap-2 py-1">
+          <span class="text-ui-muted flex-1 text-[12px]">{{
+            'feature.soundSettings.notice.kind.' + kind | transloco
+          }}</span>
+          <input
+            type="checkbox"
+            class="m-0 size-3.5 cursor-pointer [accent-color:var(--ui-accent)]"
+            [name]="'away-notice-' + kind"
+            [checked]="preference.setting().kinds[kind]"
+            (change)="preference.setKind(kind, $any($event.target).checked)"
+          />
+        </label>
+      }
+    </div>
+  }
+}

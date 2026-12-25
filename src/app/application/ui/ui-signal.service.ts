@@ -69,6 +69,7 @@ export class UiSignalService {
   readonly chatReplyRequest = signal<ChatReplyRequest | null>(null);
   readonly chatQuoteRequest = signal<ChatQuoteRequest | null>(null);
   readonly chatJumpRequest = signal<ChatJumpRequest | null>(null);
+  readonly chatOpenRequest = signal<ChatJumpRequest | null>(null);
 
   /** Asks every chat tab to redraw its messages, after a change to how messages are displayed. */
   notifyChatRedraw(): void {
@@ -140,6 +141,20 @@ export class UiSignalService {
   /** Asks the chat log to scroll to a message and highlight it for a moment. */
   requestChatJump(messageIdentifier: string): void {
     this.chatJumpRequest.set({ messageIdentifier, timestamp: Date.now() });
+  }
+
+  /**
+   * Asks a chat window to turn to the tab a message is in and bring it into sight, from outside the
+   * chat. The first window to hear it does, and clears it with {@link clearChatOpen}; one opened for it
+   * finds it waiting.
+   */
+  requestChatOpen(messageIdentifier: string): void {
+    this.chatOpenRequest.set({ messageIdentifier, timestamp: Date.now() });
+  }
+
+  /** Marks a request to open a message as taken, so that no other window turns to it. */
+  clearChatOpen(): void {
+    this.chatOpenRequest.set(null);
   }
 
   /**

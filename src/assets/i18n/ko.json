@@ -8786,7 +8786,47 @@
       "timersFull": "방에서 동시에 도는 타이머는 {{max}}개까지입니다",
       "timerPanel": "타이머"
     },
+    "awayNotice": {
+      "whisper": {
+        "title": "{{speaker}}의 귓속말",
+        "body": "열면 읽을 수 있습니다"
+      },
+      "line": {
+        "title": "{{speaker}} ({{tab}})"
+      },
+      "turn": {
+        "title": "차례입니다",
+        "body": "{{name}}의 차례가 왔습니다 (라운드 {{round}})"
+      },
+      "rollCall": {
+        "title": "점호"
+      },
+      "vote": {
+        "title": "투표: {{title}}",
+        "body": "답해 주세요"
+      },
+      "alarm": {
+        "title": "알람: {{title}}",
+        "body": "시간이 되었습니다"
+      }
+    },
     "soundSettings": {
+      "noticeHeading": "다른 화면을 볼 때의 알림",
+      "notice": {
+        "hint": "다른 탭이나 앱을 보는 동안에만 작동합니다. 자신만의 설정이며 이 브라우저에 저장됩니다.",
+        "title": "제목에 읽지 않은 수 표시",
+        "browser": "브라우저 알림 표시",
+        "unsupported": "이 기기의 브라우저에서는 알림을 표시할 수 없습니다. 제목의 읽지 않은 수만 사용할 수 있습니다.",
+        "denied": "브라우저에서 알림이 차단되어 있습니다. 주소 왼쪽의 아이콘에서 이 사이트의 알림을 허용으로 바꿔 주세요.",
+        "kindsLabel": "알릴 항목",
+        "kind": {
+          "turn": "자신의 말의 차례",
+          "whisper": "귓속말 (내용은 표시하지 않음)",
+          "called": "자신이나 말의 이름이 들어간 발언",
+          "asked": "점호·투표·알람",
+          "lines": "모든 발언"
+        }
+      },
       "ownHeading": "내 음량",
       "ownHint": "나에게만 적용되며 이 브라우저에 저장됩니다. 왼쪽 버튼으로 종류별로 소리를 끌 수 있습니다.",
       "chatHeading": "채팅 알림음",

@@ -49,6 +49,7 @@ const FEATURE_DEPENDENCIES: Record<string, readonly string[]> = {
   'agent-tools': ['chat', 'media'],
   'ai-link': ['agent-tools'],
   alarm: [],
+  'away-notice': [],
   'battle-cut-in': ['effect'],
   buff: [],
   'button-guide': [],

@@ -8361,7 +8361,47 @@
       "timersFull": "A room runs up to {{max}} timers at once",
       "timerPanel": "Timers"
     },
+    "awayNotice": {
+      "whisper": {
+        "title": "A whisper from {{speaker}}",
+        "body": "Open it to read"
+      },
+      "line": {
+        "title": "{{speaker}} ({{tab}})"
+      },
+      "turn": {
+        "title": "Your turn",
+        "body": "It is {{name}}'s turn (round {{round}})"
+      },
+      "rollCall": {
+        "title": "Roll call"
+      },
+      "vote": {
+        "title": "Vote: {{title}}",
+        "body": "Your answer is asked for"
+      },
+      "alarm": {
+        "title": "Alarm: {{title}}",
+        "body": "Time is up"
+      }
+    },
     "soundSettings": {
+      "noticeHeading": "Notices while you look elsewhere",
+      "notice": {
+        "hint": "Only while you look at another tab or application. Yours alone, kept in this browser.",
+        "title": "Count new lines in the page title",
+        "browser": "Show browser notifications",
+        "unsupported": "This browser cannot show notifications. The count in the title still works.",
+        "denied": "Notifications are blocked in the browser. Allow them for this site from the icon left of the address.",
+        "kindsLabel": "What to be told of",
+        "kind": {
+          "turn": "Your character's turn",
+          "whisper": "Whispers (without the words)",
+          "called": "Lines with your or your character's name",
+          "asked": "Roll calls, votes and alarms",
+          "lines": "Every line"
+        }
+      },
       "ownHeading": "Your volume",
       "ownHint": "Only you hear these, and they are saved in this browser. Turn each kind off with the button on the left.",
       "chatHeading": "Chat notification",

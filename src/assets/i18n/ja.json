@@ -8361,7 +8361,47 @@
       "timersFull": "タイマーは部屋で同時に{{max}}個までです",
       "timerPanel": "タイマー"
     },
+    "awayNotice": {
+      "whisper": {
+        "title": "{{speaker}}から秘話",
+        "body": "開くと読めます"
+      },
+      "line": {
+        "title": "{{speaker}}（{{tab}}）"
+      },
+      "turn": {
+        "title": "手番です",
+        "body": "{{name}}の手番が来ました（ラウンド{{round}}）"
+      },
+      "rollCall": {
+        "title": "点呼"
+      },
+      "vote": {
+        "title": "投票：{{title}}",
+        "body": "答えてください"
+      },
+      "alarm": {
+        "title": "アラーム：{{title}}",
+        "body": "時間になりました"
+      }
+    },
     "soundSettings": {
+      "noticeHeading": "ほかの画面を見ているときの通知",
+      "notice": {
+        "hint": "ほかのタブやアプリを見ている間だけ働きます。自分だけの設定で、このブラウザに保存されます。",
+        "title": "題名に未読の数を出す",
+        "browser": "ブラウザの通知を出す",
+        "unsupported": "この端末のブラウザでは通知を出せません。題名の未読だけ使えます。",
+        "denied": "ブラウザの設定で通知が止められています。アドレスの左のアイコンから、このサイトの通知を許可に変えてください。",
+        "kindsLabel": "知らせるもの",
+        "kind": {
+          "turn": "自分のコマの手番",
+          "whisper": "秘話（中身は出しません）",
+          "called": "自分かコマの名前が入った発言",
+          "asked": "点呼・投票・アラーム",
+          "lines": "すべての発言"
+        }
+      },
       "ownHeading": "自分の音量",
       "ownHint": "自分にだけ効き、このブラウザに保存されます。左のボタンで種類ごとに音を消せます。",
       "chatHeading": "チャットの通知音",

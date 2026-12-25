@@ -67,6 +67,7 @@ import { PeerCursor } from '@axe/domain/peer/peer-cursor';
 import { PeerRole } from '@axe/domain/peer/peer-role';
 import type { Vote } from '@axe/domain/vote/vote';
 import { AlarmEventHandlerService } from '@axe/features/alarm/alarm-event-handler.service';
+import { AwayNoticeEventHandlerService } from '@axe/features/away-notice/away-notice-event-handler.service';
 import { BattleChatEventHandlerService } from '@axe/features/battle-cut-in/battle-chat-event-handler.service';
 import { BattleCutInEventHandlerService } from '@axe/features/battle-cut-in/battle-cut-in-event-handler.service';
 import { BattleCutInOverlayComponent } from '@axe/features/battle-cut-in/battle-cut-in-overlay/battle-cut-in-overlay.component';
@@ -384,6 +385,7 @@ export class AppComponent {
     inject(ChatSettingsEventHandlerService);
     inject(ChatSoundEventHandlerService);
     inject(ChatTabReadersEventHandlerService);
+    inject(AwayNoticeEventHandlerService);
     inject(TurnSoundEventHandlerService);
     inject(TurnFocusEventHandlerService);
     inject(ViewGatherEventHandlerService);

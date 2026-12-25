@@ -35,6 +35,7 @@ import { TabletopService } from '@axe/application/tabletop/tabletop.service';
 import { ContextMenuService } from '@axe/application/ui/context-menu.service';
 import { type PanelHeaderControl, PanelOption, PanelService } from '@axe/application/ui/panel.service';
 import { sheetPanelBox } from '@axe/application/ui/sheet-panel';
+import { UiSignalService } from '@axe/application/ui/ui-signal.service';
 import { ViewportService } from '@axe/application/ui/viewport.service';
 import { VoteService } from '@axe/application/vote/vote.service';
 import { ObjectStore } from '@axe/core/sync/object-store';
@@ -129,6 +130,7 @@ export class ChatWindowComponent {
   private readonly objectChange = inject(ObjectChangeService);
   private readonly panelService = inject(PanelService);
   private readonly roomPanels = inject(RoomPanelService);
+  private readonly uiSignal = inject(UiSignalService);
   private readonly pointerDeviceService = inject(PointerDeviceService);
   private readonly contextMenuService = inject(ContextMenuService);
   private readonly chatStreamPanel = inject(ChatStreamPanelService);
@@ -449,6 +451,11 @@ export class ChatWindowComponent {
    */
   async jumpToBookmark(message: ChatMessage): Promise<void> {
     this.bookmarksOpen.set(false);
+    await this.openLine(message);
+  }
+
+  /** Turns to the tab a line is in, brings the line into sight and flashes it. */
+  private async openLine(message: ChatMessage): Promise<void> {
     const tab = message.parent;
     if (!(tab instanceof ChatTab)) return;
     if (this.chatTabidentifier !== tab.identifier) {
@@ -541,6 +548,15 @@ export class ChatWindowComponent {
     });
     this.show(this._chatTabidentifier());
     this.followDock();
+    effect(() => {
+      const request = this.uiSignal.chatOpenRequest();
+      if (!request) return;
+      untracked(() => {
+        this.uiSignal.clearChatOpen();
+        const line = this.objectStore.get(request.messageIdentifier);
+        if (line instanceof ChatMessage) void this.openLine(line);
+      });
+    });
     this.objectChange.messageAdded$.subscribe((event) => {
       this.linesArrived.update((count) => count + 1);
       if (event.tabIdentifier !== this.chatTabidentifier) return;

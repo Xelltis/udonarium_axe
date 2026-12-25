@@ -7,6 +7,7 @@ describe('the keys the app keeps settings under in the browser', () => {
       aiLink: 'axe.ai-link',
       ambienceFrameStep: 'ui-ambience-frame-step',
       audioAnalyses: 'audio-analyses',
+      awayNotice: 'ui-away-notice',
       battleCutIn: 'axe.battle.cutIn',
       battleCutInRemote: 'axe.battle.remote',
       battleCutInWindow: 'axe.battle.window',

@@ -1,6 +1,7 @@
 import {
   recipientsOf,
   sameRecipients,
+  speakerOfName,
   toggleRecipient,
   whisperName,
   writeRecipients,
@@ -37,5 +38,7 @@ describe('whisper recipients', () => {
   it('names a whisper after everyone it is to', () => {
     expect(whisperName('ノア', ['アキラ', 'ミナ'])).toBe('ノア > アキラ、ミナ');
     expect(whisperName('ノア', [])).toBe('ノア');
+    expect(speakerOfName('ノア > アキラ、ミナ')).toBe('ノア');
+    expect(speakerOfName('ノア')).toBe('ノア');
   });
 });
