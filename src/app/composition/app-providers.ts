@@ -1,4 +1,3 @@
-import { provideHttpClient, withXhr } from '@angular/common/http';
 import {
   EnvironmentProviders,
   inject,
@@ -28,7 +27,6 @@ import { provideTransloco } from '@jsverse/transloco';
  */
 export const APP_PROVIDERS: (Provider | EnvironmentProviders)[] = [
   provideZonelessChangeDetection(),
-  provideHttpClient(withXhr()),
   provideTransloco({ config: transLocoConfig, loader: TranslocoHttpLoader }),
   ...CLASS_SINGLETON_PROVIDERS,
   ...OVERLAY_PROVIDERS,
