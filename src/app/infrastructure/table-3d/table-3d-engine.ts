@@ -165,7 +165,6 @@ const eyeOfView = new Matrix4();
 const toCamera = new Matrix4();
 /** Where the camera stands in the scene, read afresh each time it is set. */
 const cameraAt = new Vector3();
-const cameraLooks = new Vector3();
 
 /** Makes the engine that draws the table on a canvas, through WebGPU where it can and WebGL2 elsewhere. */
 export async function createTable3dEngine(
@@ -183,6 +182,8 @@ class ThreeTableEngine implements Table3dEngine {
   private readonly perspective = new PerspectiveCamera(50, 1, NEAR_PX, FAR_PX);
   private readonly orthographic = new OrthographicCamera(-1, 1, 1, -1, NEAR_PX, FAR_PX);
   private camera: Camera = this.perspective;
+  /** The way the camera looks. */
+  private readonly looks = new Vector3(0, 0, -1);
   private board: Mesh | null = null;
   private boardShape = '';
   private boardGround: GroundMesh | null = null;
@@ -546,7 +547,7 @@ class ThreeTableEngine implements Table3dEngine {
     const at = cameraAt.setFromMatrixPosition(this.camera.matrixWorld);
     const least = { near: view.nearPx ?? NEAR_PX, far: FAR_PX };
     const eye = { x: at.x, y: at.z, z: at.y };
-    const looking = this.camera.getWorldDirection(cameraLooks);
+    const looking = this.camera.getWorldDirection(this.looks);
     const depth = view.orthographic
       ? squareDepthOver(eye, { x: looking.x, y: looking.z, z: looking.y }, this.boardBox, TALLEST_PX, least)
       : cameraDepthOver(eye, this.boardBox, TALLEST_PX, least, view.nearPx === undefined ? MOST_NEAR_PX : least.near);
@@ -557,7 +558,7 @@ class ThreeTableEngine implements Table3dEngine {
       drawing.updateProjectionMatrix();
     }
     this.skyDome.follow(at, this.camera, view.nearPx !== undefined);
-    this.sprites.face(view.axes);
+    this.sprites.face(view.axes, { at: view.orthographic ? null : at, looks: this.looks });
     this.fadePx = view.fadePx ?? 0;
     this.water.lookFromAmongPieces(view.nearPx !== undefined);
     this.effects.seeFromWithin(view.nearPx !== undefined);
