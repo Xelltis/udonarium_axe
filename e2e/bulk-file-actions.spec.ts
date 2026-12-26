@@ -76,7 +76,7 @@ test.describe('several files at once', () => {
     await confirmRemoval(page);
     await expect(named('goblin')).toHaveCount(0);
 
-    await tag('全て').click();
+    await tag('すべて').click();
     await expect(named('keep')).toHaveCount(1);
     for (const name of ['orc', 'goblin', 'wolf']) await expect(named(name)).toHaveCount(0);
   });
@@ -112,7 +112,7 @@ test.describe('several files at once', () => {
     await confirmRemoval(page);
     await expect(jukebox.getByTestId('jukebox-library-row')).toHaveCount(0);
 
-    await jukebox.getByRole('button', { name: '全て', exact: true }).click();
+    await jukebox.getByRole('button', { name: 'すべて', exact: true }).click();
     await expect(jukebox.getByTestId('jukebox-library-row')).toHaveCount(1);
     await expect(row('Town.wav')).toHaveCount(1);
   });

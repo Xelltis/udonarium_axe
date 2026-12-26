@@ -79,7 +79,7 @@ describe('CutInBgmComponent', () => {
       await fixture.whenStable();
       const tabs = [...(fixture.nativeElement as HTMLElement).querySelectorAll<HTMLButtonElement>('button')];
 
-      expect(tabs[0].textContent?.trim()).toBe('全て');
+      expect(tabs[0].textContent?.trim()).toBe('すべて');
       tabs[0].click();
 
       expect(component.selectTag()).toBeNull();

@@ -228,7 +228,7 @@ describe('ReplayVideoPanelComponent', () => {
     await setup();
 
     expect(fixture.nativeElement.textContent).toContain('42');
-    buttonByText('やめる')?.click();
+    buttonByText('中止')?.click();
     expect(cancel).toHaveBeenCalledTimes(1);
   });
 

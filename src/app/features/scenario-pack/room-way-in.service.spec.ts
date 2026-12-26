@@ -27,7 +27,11 @@ describe('asking what becomes of a saved room', () => {
     fixture.detectChanges();
     const buttons = Array.from((fixture.nativeElement as HTMLElement).querySelectorAll('button'));
 
-    expect(buttons.map((button) => button.textContent?.trim())).toEqual(['部屋を入れ替える', '選んで足す', 'やめる']);
+    expect(buttons.map((button) => button.textContent?.trim())).toEqual([
+      '部屋を入れ替える',
+      '選んで足す',
+      'キャンセル',
+    ]);
     buttons[1].click();
     expect(answered).toHaveBeenCalledWith('pick');
   });
