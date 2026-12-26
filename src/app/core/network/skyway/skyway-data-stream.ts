@@ -32,6 +32,14 @@ const BULK_BUFFER_LIMIT_BYTES = 256 * 1024;
 /** How much control may go out ahead of waiting bulk before one piece of bulk is let through. */
 const BULK_FLOOR_BYTES = 64 * 1024;
 
+/**
+ * How often a peer turned away is told so, and how many times at most, before its channel is closed. The
+ * channel opens before the peer has begun to listen on it, so what is said once may never be heard; the
+ * peer closes the channel itself once it has heard.
+ */
+export const LAST_WORD_EVERY_MS = 250;
+export const LAST_WORD_TIMES = 20;
+
 /** How long the queue waits before asking a full channel again. */
 const SEND_RETRY_MS = 50;
 
@@ -111,6 +119,9 @@ export class SkyWayDataStream extends EventEmitter implements WebRTCConnection {
   isPublication = false;
   private isCanceled = false;
   private isRejected = false;
+  /** What a peer turned away is told before its channel closes, encoded, or null for nothing. */
+  private lastWord: Uint8Array | null = null;
+  private lastWordTimer: ReturnType<typeof setInterval> | null = null;
   private isOpened = false;
 
   private state: TransportConnectionState = 'new';
@@ -224,13 +235,35 @@ export class SkyWayDataStream extends EventEmitter implements WebRTCConnection {
     if (subscriptionId !== null) void this.skyWay.releaseSubscription(subscriptionId);
   }
 
-  /** Refuses the peer's connection, setting the stream up only to close its channel straight away. */
-  reject() {
+  /**
+   * Refuses the peer's connection, setting the stream up only to close its channel: straight away, or,
+   * with something to tell the peer, once the channel has opened and the peer has heard it.
+   */
+  reject(lastWord?: unknown) {
     this.isRejected = true;
+    this.lastWord = lastWord === undefined ? null : MessagePack.encode(lastWord);
     this.connect();
   }
 
+  /** Tells a peer turned away so, again and again until it closes the channel, or for as long as it is told at most. */
+  private sayLastWord() {
+    if (this.lastWordTimer !== null) return;
+    let said = 0;
+    const say = () => {
+      const channel = this.dataChannel;
+      if (channel?.readyState !== 'open' || said >= LAST_WORD_TIMES) {
+        this.dispose();
+        return;
+      }
+      said++;
+      channel.send(this.lastWord as unknown as ArrayBufferView<ArrayBuffer>);
+    };
+    this.lastWordTimer = setInterval(say, LAST_WORD_EVERY_MS);
+    say();
+  }
+
   private dispose() {
+    if (this.lastWordTimer !== null) clearInterval(this.lastWordTimer);
     this.peer.isOpen = false;
     this.stopMonitoring();
     this.removeAllListeners();
@@ -270,6 +303,7 @@ export class SkyWayDataStream extends EventEmitter implements WebRTCConnection {
     this.subscription = null;
     this.state = 'disconnected';
     this.emit('close');
+    if (this.isRejected) this.dispose();
   }
 
   private initializePublication() {
@@ -365,6 +399,7 @@ export class SkyWayDataStream extends EventEmitter implements WebRTCConnection {
     if (state === 'disconnected') {
       this.subscription = null;
       this.emit('close');
+      if (this.isRejected) this.dispose();
       return;
     }
     if (state === 'connected' && this.state === 'reconnecting') this.peer.isOpen = false;
@@ -384,7 +419,7 @@ export class SkyWayDataStream extends EventEmitter implements WebRTCConnection {
 
     const isOpen = dataChannel?.readyState === 'open';
 
-    if (dataChannel && ((this.isCanceled && isOpen) || this.isRejected)) {
+    if (dataChannel && ((this.isCanceled && isOpen) || (this.isRejected && !this.lastWord))) {
       dataChannel.close();
       this.dispose();
       this.state = 'disconnected';
@@ -412,6 +447,11 @@ export class SkyWayDataStream extends EventEmitter implements WebRTCConnection {
       this.onStreamAdded = p2pconnection.receiver.onStreamAdded.add((_event) => {
         this.refresh();
       });
+    }
+
+    if (this.isRejected) {
+      if (isOpen) this.sayLastWord();
+      return;
     }
 
     if (isOpen !== this.peer.isOpen) {

@@ -28,12 +28,23 @@ const DROPPED_UNICAST_LOG_INTERVAL_MS = 10_000;
  */
 export const CONNECT_DEADLINE_MS = 30_000;
 
+/**
+ * How long a peer whose channel has opened may say nothing before it counts as connected all the same. One
+ * that keeps the link sends whom it is connected to as its end opens, and one that refuses says that.
+ */
+export const FIRST_WORD_MS = 3_000;
+
 interface DataContainer {
   data: Uint8Array;
   users?: string[];
   ttl: number;
   isCompressed?: boolean;
+  /** Said by a peer that keeps no link with this seat, just before it closes the channel; see `ConnectionCallback.refuses`. */
+  refused?: boolean;
 }
+
+/** What a peer this seat keeps no link with is told. A seat from before it was told takes it for a message of nothing. */
+const REFUSAL: DataContainer = { data: MessagePack.encode([]), ttl: 0, refused: true };
 
 export class SkyWayConnection implements Connection {
   private get userIds(): string[] {
@@ -122,6 +133,8 @@ export class SkyWayConnection implements Connection {
   private readonly listedPeerIds: Map<PeerId, PeerId[]> = new Map();
   private readonly pendingRelayMapUpdates: Map<string, Promise<void>> = new Map();
   private readonly maybeUnavailablePeerIds: Set<string> = new Set();
+  /** The peers that said they keep no link with this seat, which are not dialled again. */
+  private readonly refusedBy: Set<PeerId> = new Set();
   private readonly droppedUnicastLog = new LogThrottle(DROPPED_UNICAST_LOG_INTERVAL_MS);
 
   /** Takes the backend URL from the app config; token requests on the next open go there. */
@@ -209,7 +222,7 @@ export class SkyWayConnection implements Connection {
       return false;
     }
 
-    if (this.peerId === peerId || this.callback.refuses?.(peerId)) {
+    if (this.peerId === peerId || this.callback.refuses?.(peerId) || this.refusedBy.has(peerId)) {
       return false;
     }
 
@@ -341,6 +354,7 @@ export class SkyWayConnection implements Connection {
     }
 
     this.trustedPeerIds.clear();
+    this.refusedBy.clear();
 
     this.skyWay.onOpen = (_peer) => {
       this.callback.onOpen?.(this.peer);
@@ -369,7 +383,7 @@ export class SkyWayConnection implements Connection {
         return;
       }
       if (this.callback.refuses?.(stream.peer.peerId)) {
-        stream.reject();
+        stream.reject(REFUSAL);
         return;
       }
       this.connectStream(stream);
@@ -395,7 +409,21 @@ export class SkyWayConnection implements Connection {
     this.maybeUnavailablePeerIds.add(stream.peer.peerId);
     this.watchConnectDeadline(stream);
 
-    stream.on('data', (data) => {
+    // A channel that opens is not yet a link: the peer may have opened it only to say that it keeps none.
+    let tellConnected: (() => void) | null = null;
+    const answered = () => {
+      const tell = tellConnected;
+      tellConnected = null;
+      if (this.streams.find(stream.peer.peerId) === stream) tell?.();
+    };
+
+    stream.on('data', (data: DataContainer) => {
+      if (data.refused) {
+        tellConnected = null;
+        this.onRefused(stream);
+        return;
+      }
+      answered();
       this.onData(stream, data);
     });
     stream.on('open', () => {
@@ -405,8 +433,11 @@ export class SkyWayConnection implements Connection {
       this.trustedPeerIds.add(stream.peer.peerId);
       this.maybeUnavailablePeerIds.delete(stream.peer.peerId);
       this.notifyUserList();
-      this.callback.onConnect?.(stream.peer);
-      if (wasReconnecting) this.callback.onReconnect?.(stream.peer, 'recovered');
+      tellConnected = () => {
+        this.callback.onConnect?.(stream.peer);
+        if (wasReconnecting) this.callback.onReconnect?.(stream.peer, 'recovered');
+      };
+      setTimeout(answered, FIRST_WORD_MS);
     });
     stream.on('close', () => {
       this.disconnectStream(stream, true);
@@ -416,6 +447,16 @@ export class SkyWayConnection implements Connection {
     });
 
     stream.connect();
+  }
+
+  /** Takes a peer at its word that it keeps no link with this seat: lets go of it, and does not dial it again. */
+  private onRefused(stream: SkyWayDataStream) {
+    const { peer } = stream;
+    Logger.info(`[SkyWay] 相手に接続を断られました: ${peer.peerId}`);
+    this.refusedBy.add(peer.peerId);
+    this.trustedPeerIds.delete(peer.peerId);
+    this.disconnectStream(stream);
+    this.callback.onRefused?.(peer);
   }
 
   /** Gives a stream up, to be tried again, when it has neither opened nor closed by the deadline. */

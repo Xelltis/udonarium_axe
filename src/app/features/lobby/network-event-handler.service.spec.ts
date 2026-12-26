@@ -263,6 +263,22 @@ describe('NetworkEventHandlerService', () => {
     expect(openStandbySpy).toHaveBeenCalledOnce();
   });
 
+  it('goes back to waiting outside the room it was made to leave, unless a join has done so already, and says so', () => {
+    const openStandbySpy = vi.spyOn(Network, 'openStandby').mockImplementation(() => {});
+    const requested = vi.spyOn(Network, 'requestedRoomId', 'get').mockReturnValue('room');
+    const handler = TestBed.inject(NetworkEventHandlerService);
+    handler.leaveAsTold();
+    expect(openStandbySpy).toHaveBeenCalledOnce();
+
+    requested.mockReturnValue('');
+    handler.leaveAsTold();
+    expect(openStandbySpy).toHaveBeenCalledOnce();
+    expect(chatStub.sendSystemMessage.mock.calls.map(([line]) => line as string)).toEqual([
+      expect.stringContaining('feature.lobby.errors.expelled'),
+      expect.stringContaining('feature.lobby.errors.expelled'),
+    ]);
+  });
+
   it('passes over an unavailable peer without a word or a reconnection', () => {
     const openStandbySpy = vi.spyOn(Network, 'openStandby').mockImplementation(() => {});
 
