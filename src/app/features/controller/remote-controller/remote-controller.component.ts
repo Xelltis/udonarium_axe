@@ -72,6 +72,7 @@ import {
 import { RemoteResourcePick } from '@axe/features/controller/remote-controller/remote-resource-pick';
 import { UiEmptyStateComponent } from '@axe/ui/components/empty-state/empty-state.component';
 import { askPanelNarrowBelow, injectPanelBodyFit } from '@axe/ui/components/ui-panel/panel-body';
+import { KeyPressDirective } from '@axe/ui/directives/key-press.directive';
 import { TextTooltipDirective } from '@axe/ui/directives/text-tooltip.directive';
 import { SafePipe } from '@axe/ui/pipes/safe.pipe';
 import { TranslocoModule } from '@jsverse/transloco';
@@ -93,6 +94,7 @@ const SIDE_BY_SIDE_FROM_PX = 600;
   selector: 'remote-controller',
   templateUrl: './remote-controller.component.html',
   imports: [
+    KeyPressDirective,
     TextTooltipDirective,
     FormsModule,
     ControllerInputComponent,

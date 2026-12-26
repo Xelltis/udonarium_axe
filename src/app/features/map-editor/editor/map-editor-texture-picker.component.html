@@ -25,7 +25,7 @@
       (click)="selectImageTexture(file)"
     >
       <span class="absolute inset-x-0 bottom-0 truncate bg-black/55 px-0.5 text-center text-[10px] text-white">
-        {{ file.name }}
+        {{ file.name | fileName: file.url }}
       </span>
     </button>
   }

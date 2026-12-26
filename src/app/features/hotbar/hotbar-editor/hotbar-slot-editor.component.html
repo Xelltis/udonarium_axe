@@ -651,7 +651,7 @@
         type="button"
         data-testid="hotbar-editor-icon"
         class="rounded-ui-sm border-ui-border-panel text-ui-text flex size-7 cursor-pointer items-center justify-center border border-solid bg-transparent p-0"
-        [class.border-ui-accent]="!draft().icon"
+        [class.border-ui-accent!]="!draft().icon"
         [attr.title]="'feature.hotbar.editor.iconAuto' | transloco"
         (click)="setIcon('')"
       >
@@ -662,8 +662,8 @@
           type="button"
           data-testid="hotbar-editor-icon"
           class="rounded-ui-sm border-ui-border-panel text-ui-text flex size-7 cursor-pointer items-center justify-center border border-solid bg-transparent p-0"
-          [class.border-ui-accent]="draft().icon === name"
-          [class.bg-ui-accent-bg]="draft().icon === name"
+          [class.border-ui-accent!]="draft().icon === name"
+          [class.bg-ui-accent-bg!]="draft().icon === name"
           [attr.title]="name"
           (click)="setIcon(name)"
         >
@@ -680,7 +680,7 @@
         type="button"
         data-testid="hotbar-editor-color"
         class="rounded-ui-sm border-ui-border-panel flex size-7 cursor-pointer items-center justify-center border border-solid bg-transparent p-0"
-        [class.border-ui-accent]="!draft().color"
+        [class.border-ui-accent!]="!draft().color"
         [attr.title]="'feature.hotbar.editor.colorAuto' | transloco"
         (click)="setColor('')"
       >
@@ -694,11 +694,12 @@
           [style.background]="swatch.hex"
           [class.border-ui-accent]="draft().color === swatch.id"
           [class.border-transparent]="draft().color !== swatch.id"
-          [attr.title]="swatch.id"
+          [attr.title]="'common.colour.' + swatch.id | transloco"
           (click)="setColor(swatch.id)"
         ></button>
       }
       <input
+        [attr.aria-label]="'feature.hotbar.editor.color' | transloco"
         class="border-ui-border-panel bg-ui-elevated text-ui-text w-24 rounded-[3px] border border-solid px-1.5 py-1"
         [value]="draft().color"
         [attr.placeholder]="'feature.hotbar.editor.colorHint' | transloco"

@@ -3,6 +3,7 @@ import { FormsModule } from '@angular/forms';
 import { StatusAilmentService } from '@axe/application/character/status-ailment.service';
 import { RolePermissionService } from '@axe/application/permission/role-permission.service';
 import { ObjectChangeService } from '@axe/application/sync/object-change.service';
+import { ConfirmService } from '@axe/application/ui/confirm.service';
 import { ModalService } from '@axe/application/ui/modal.service';
 import { BUFF_COLORS, resolveBuffColor } from '@axe/domain/character/buff-appearance';
 import { buffIconUrlOf } from '@axe/domain/character/buff-badge';
@@ -42,6 +43,7 @@ export class StatusAilmentPanelComponent {
   private readonly rolePermission = inject(RolePermissionService);
   private readonly objectChange = inject(ObjectChangeService);
   private readonly modalService = inject(ModalService);
+  private readonly confirm = inject(ConfirmService);
 
   readonly ailments = this.ailmentService.ailments;
   readonly timings = BUFF_TIMINGS;
@@ -101,8 +103,8 @@ export class StatusAilmentPanelComponent {
   }
 
   /** Takes a state off the room's list. Characters already carrying it keep it. */
-  remove(name: string): void {
-    if (!this.canEdit()) return;
+  async remove(name: string): Promise<void> {
+    if (!this.canEdit() || !(await this.confirm.askToDelete(name))) return;
     this.ailmentService.remove(name);
   }
 

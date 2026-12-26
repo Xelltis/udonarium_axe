@@ -1,6 +1,6 @@
 <div class="text-ui-text flex h-full min-h-0 flex-col text-[12px]">
   <div
-    class="border-ui-border-panel narrow:flex-wrap narrow:gap-y-1 flex shrink-0 items-center gap-2 border-b border-solid px-3 py-1.5"
+    class="border-ui-border-panel finger:flex-wrap narrow:flex-wrap narrow:gap-y-1 flex shrink-0 items-center gap-2 border-b border-solid px-3 py-1.5"
   >
     <span class="bg-ui-accent-bg text-ui-accent rounded-ui-sm px-1.5 py-0.5 text-[11px] font-bold whitespace-nowrap">{{
       'feature.buffManager.currentRound' | transloco: { n: round() }
@@ -66,8 +66,8 @@
         <div class="bg-ui-panel border-ui-border-panel sticky top-0 z-20 flex items-end border-b border-solid py-1">
           <div
             class="bg-ui-panel sticky left-0 z-10 flex shrink-0 items-end px-3"
-            [style.width.px]="labelWidthPx"
-            [style.min-width.px]="labelWidthPx"
+            [style.width.px]="labelWidthPx()"
+            [style.min-width.px]="labelWidthPx()"
           >
             <span class="text-ui-accent text-[10px]/tight font-bold">{{
               'feature.buffManager.nowMarker' | transloco
@@ -94,8 +94,8 @@
           <div data-testid="buff-group" class="flex items-center pt-2 pb-1">
             <div
               class="bg-ui-panel sticky left-0 z-10 flex shrink-0 items-center gap-1.5 px-3"
-              [style.width.px]="labelWidthPx"
-              [style.min-width.px]="labelWidthPx"
+              [style.width.px]="labelWidthPx()"
+              [style.min-width.px]="labelWidthPx()"
             >
               <div
                 class="rounded-ui-sm bg-ui-input border-ui-border-panel size-7 shrink-0 overflow-hidden border border-solid"
@@ -120,8 +120,8 @@
             <div class="hover:bg-ui-hover/40 flex items-center py-px transition-colors">
               <div
                 class="bg-ui-panel sticky left-0 z-10 flex shrink-0 items-baseline gap-1 pr-2 pl-6"
-                [style.width.px]="labelWidthPx"
-                [style.min-width.px]="labelWidthPx"
+                [style.width.px]="labelWidthPx()"
+                [style.min-width.px]="labelWidthPx()"
               >
                 @if (bar.iconUrl) {
                   <img class="size-3 shrink-0 object-contain" [src]="bar.iconUrl | safe: 'resourceUrl'" alt="" />
@@ -160,7 +160,7 @@
                   class="rounded-ui-sm relative flex h-5 shrink-0 cursor-pointer items-center gap-1 overflow-hidden border border-solid border-transparent px-1 text-left text-white transition-[filter,box-shadow] hover:brightness-125"
                   [style.width.px]="barWidthPx(bar)"
                   [style.background]="bar.color"
-                  [class.border-white]="selected() === bar.identifier"
+                  [class.border-white!]="selected() === bar.identifier"
                   [class.shadow-[0_0_0_2px_var(--ui-accent-glow)]]="selected() === bar.identifier"
                   [class.rounded-r-none]="isRunningOff(bar)"
                   [title]="bar.name + ' / ' + bar.effect + ' / ' + bar.rounds + 'R'"
@@ -203,12 +203,14 @@
       >
         <label class="text-ui-muted text-[11px]">{{ 'feature.character.buff.namePlaceholder' | transloco }}</label>
         <input
+          [attr.aria-label]="'feature.character.buff.namePlaceholder' | transloco"
           class="rounded-ui-sm border-ui-border-panel bg-ui-input text-ui-text min-w-0 border border-solid px-1 py-0.5 text-[11px] outline-none"
           [value]="element.name"
           (change)="onSetName($event)"
         />
         <label class="text-ui-muted text-[11px]">{{ 'feature.buffManager.rounds' | transloco }}</label>
         <input
+          [attr.aria-label]="'feature.buffManager.rounds' | transloco"
           type="number"
           min="0"
           class="rounded-ui-sm border-ui-border-panel bg-ui-input text-ui-text w-16 border border-solid px-1 py-0.5 text-right text-[11px] outline-none"
@@ -218,6 +220,7 @@
 
         <label class="text-ui-muted text-[11px]">{{ 'feature.buffManager.effect' | transloco }}</label>
         <input
+          [attr.aria-label]="'feature.buffManager.effect' | transloco"
           class="rounded-ui-sm border-ui-border-panel bg-ui-input text-ui-text min-w-0 border border-solid px-1 py-0.5 text-[11px] outline-none"
           [value]="element.currentValue"
           (change)="onSetEffect($event)"
@@ -225,6 +228,7 @@
         <label class="text-ui-muted text-[11px]">{{ 'feature.character.buff.timing' | transloco }}</label>
         <div class="flex min-w-0 items-center gap-1">
           <select
+            [attr.aria-label]="'feature.character.buff.timing' | transloco"
             class="rounded-ui-sm border-ui-border-panel bg-ui-input text-ui-text cursor-pointer border border-solid px-1 py-0.5 text-[11px]"
             name="selectedTiming"
             [ngModel]="selectedBar()?.timing"
@@ -236,6 +240,7 @@
           </select>
           @if (selectedBar()?.timing !== 'roundEnd') {
             <select
+              [attr.aria-label]="'feature.character.buff.triggerPlaceholder' | transloco"
               class="rounded-ui-sm border-ui-border-panel bg-ui-input text-ui-text min-w-0 flex-1 cursor-pointer border border-solid px-1 py-0.5 text-[11px]"
               name="selectedTrigger"
               [ngModel]="triggerValue()"
@@ -250,6 +255,7 @@
         </div>
         <label class="text-ui-muted text-[11px]">{{ 'feature.character.buff.kind' | transloco }}</label>
         <select
+          [attr.aria-label]="'feature.character.buff.kind' | transloco"
           class="rounded-ui-sm border-ui-border-panel bg-ui-input text-ui-text min-w-0 cursor-pointer border border-solid px-1 py-0.5 text-[11px]"
           name="selectedKind"
           data-testid="buff-selected-kind"
@@ -263,6 +269,7 @@
         @if (selectedBar()?.movesAtCounts || selectedBar()?.effectTiming) {
           <label class="text-ui-muted text-[11px]">{{ 'feature.character.buff.effectTiming' | transloco }}</label>
           <select
+            [attr.aria-label]="'feature.character.buff.effectTiming' | transloco"
             class="rounded-ui-sm border-ui-border-panel bg-ui-input text-ui-text min-w-0 cursor-pointer border border-solid px-1 py-0.5 text-[11px]"
             name="selectedEffectTiming"
             data-testid="buff-selected-effect-timing"
@@ -402,6 +409,7 @@
         @if (sweepKind() === 'name') {
           @if (sweepNames().length > 0) {
             <select
+              [attr.aria-label]="'feature.buffManager.sweepByName' | transloco"
               class="rounded-ui-sm border-ui-border-panel bg-ui-input text-ui-text min-w-0 cursor-pointer self-start border border-solid px-1 py-0.5 text-[11px]"
               name="sweepName"
               data-testid="buff-sweep-name-value"
@@ -470,6 +478,7 @@
       <div class="grid grid-cols-[auto_1fr_auto_1fr] items-center gap-x-2 gap-y-1.5 @max-[26rem]:grid-cols-[auto_1fr]">
         <label class="text-ui-muted text-[11px]">{{ 'feature.character.buff.namePlaceholder' | transloco }}</label>
         <input
+          [attr.aria-label]="'feature.character.buff.namePlaceholder' | transloco"
           class="rounded-ui-sm border-ui-border-panel bg-ui-input text-ui-text min-w-0 border border-solid px-1 py-0.5 text-[11px] outline-none"
           [ngModel]="builderName()"
           (ngModelChange)="builderName.set($event)"
@@ -477,6 +486,7 @@
         />
         <label class="text-ui-muted text-[11px]">{{ 'feature.buffManager.status' | transloco }}</label>
         <input
+          [attr.aria-label]="'feature.buffManager.status' | transloco"
           class="rounded-ui-sm border-ui-border-panel bg-ui-input text-ui-text min-w-0 border border-solid px-1 py-0.5 text-[11px] outline-none"
           [ngModel]="builderStatus()"
           (ngModelChange)="builderStatus.set($event)"
@@ -486,6 +496,7 @@
         <label class="text-ui-muted text-[11px]">{{ 'feature.buffManager.operator' | transloco }}</label>
         <div class="flex items-center gap-1">
           <select
+            [attr.aria-label]="'feature.buffManager.operator' | transloco"
             class="rounded-ui-sm border-ui-border-panel bg-ui-input text-ui-text cursor-pointer border border-solid px-1 py-0.5 text-[11px]"
             [ngModel]="builderOperator()"
             (ngModelChange)="builderOperator.set($event)"
@@ -496,6 +507,7 @@
             }
           </select>
           <input
+            [attr.aria-label]="'feature.buffManager.amount' | transloco"
             class="rounded-ui-sm border-ui-border-panel bg-ui-input text-ui-text w-14 border border-solid px-1 py-0.5 text-right text-[11px] outline-none"
             [ngModel]="builderAmount()"
             (ngModelChange)="builderAmount.set($event)"
@@ -504,6 +516,7 @@
         </div>
         <label class="text-ui-muted text-[11px]">{{ 'feature.buffManager.rounds' | transloco }}</label>
         <input
+          [attr.aria-label]="'feature.buffManager.rounds' | transloco"
           class="rounded-ui-sm border-ui-border-panel bg-ui-input text-ui-text w-16 border border-solid px-1 py-0.5 text-right text-[11px] outline-none"
           [ngModel]="builderRounds()"
           (ngModelChange)="builderRounds.set($event)"
@@ -526,6 +539,7 @@
 
         <label class="text-ui-muted text-[11px]">{{ 'feature.character.buff.timing' | transloco }}</label>
         <select
+          [attr.aria-label]="'feature.character.buff.timing' | transloco"
           class="rounded-ui-sm border-ui-border-panel bg-ui-input text-ui-text cursor-pointer border border-solid px-1 py-0.5 text-[11px]"
           [ngModel]="builderTiming()"
           (ngModelChange)="builderTiming.set($event)"
@@ -537,6 +551,7 @@
         </select>
         <label class="text-ui-muted text-[11px]">{{ 'feature.character.buff.trigger' | transloco }}</label>
         <select
+          [attr.aria-label]="'feature.character.buff.trigger' | transloco"
           class="rounded-ui-sm border-ui-border-panel bg-ui-input text-ui-text min-w-0 cursor-pointer border border-solid px-1 py-0.5 text-[11px]"
           [ngModel]="builderTrigger()"
           (ngModelChange)="builderTrigger.set($event)"
@@ -575,6 +590,7 @@
 
         <label class="text-ui-muted text-[11px]">{{ 'feature.character.buff.kind' | transloco }}</label>
         <select
+          [attr.aria-label]="'feature.character.buff.kind' | transloco"
           class="rounded-ui-sm border-ui-border-panel bg-ui-input text-ui-text min-w-0 cursor-pointer border border-solid px-1 py-0.5 text-[11px]"
           data-testid="buff-builder-kind"
           [ngModel]="builderKind()"
@@ -637,6 +653,7 @@
             [name]="'builderMoreStatus' + index"
           />
           <select
+            [attr.aria-label]="'feature.buffManager.operator' | transloco"
             class="rounded-ui-sm border-ui-border-panel bg-ui-input text-ui-text cursor-pointer border border-solid px-1 py-0.5 text-[11px]"
             [ngModel]="row.operator"
             (ngModelChange)="updateBuilderStatus(index, { operator: $event })"
@@ -647,6 +664,7 @@
             }
           </select>
           <input
+            [attr.aria-label]="'feature.buffManager.amount' | transloco"
             class="rounded-ui-sm border-ui-border-panel bg-ui-input text-ui-text w-12 border border-solid px-1 py-0.5 text-right text-[11px] outline-none"
             [ngModel]="row.amount"
             (ngModelChange)="updateBuilderStatus(index, { amount: $event })"

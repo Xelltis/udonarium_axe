@@ -13,6 +13,7 @@ import {
 import { DEFAULT_MAT_COLOR } from '@axe/domain/ui/skin-mat';
 import { MAX_LIFT, MAX_SPREAD, MIN_SPREAD, SkinMode, SkinRecipe } from '@axe/domain/ui/skin-palette';
 import { STANDARD_TOKENS } from '@axe/domain/ui/skin-standard';
+import { ColourNamePipe } from '@axe/ui/pipes/colour-name.pipe';
 import { TranslocoModule } from '@jsverse/transloco';
 
 /**
@@ -54,7 +55,7 @@ function swatchFrom(id: string, tokens: Readonly<Record<string, string>>): Swatc
 @Component({
   selector: 'skin-picker',
   templateUrl: './skin-picker.component.html',
-  imports: [TranslocoModule, FormsModule],
+  imports: [ColourNamePipe, FormsModule, TranslocoModule],
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class SkinPickerComponent {

@@ -262,7 +262,7 @@ describe('BuffManagerPanelComponent', () => {
 
       expect(component.span()).toBe(30);
       expect(component.isRunningOff(component.rows()[0].bars[0])).toBe(false);
-      expect(component.chartWidthPx()).toBe(component.labelWidthPx + 30 * component.columnWidth());
+      expect(component.chartWidthPx()).toBe(component.labelWidthPx() + 30 * component.columnWidth());
     });
 
     it('widens and narrows the chart on the zoom, and stops at both ends', () => {
@@ -273,7 +273,7 @@ describe('BuffManagerPanelComponent', () => {
 
       component.zoomIn();
       expect(component.columnWidth()).toBeGreaterThan(start);
-      expect(component.chartWidthPx()).toBe(component.labelWidthPx + component.span() * component.columnWidth());
+      expect(component.chartWidthPx()).toBe(component.labelWidthPx() + component.span() * component.columnWidth());
 
       while (component.canZoomOut()) component.zoomOut();
       expect(component.columnWidth()).toBe(16);

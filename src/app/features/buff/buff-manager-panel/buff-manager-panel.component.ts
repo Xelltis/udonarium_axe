@@ -10,10 +10,12 @@ import { RolePermissionService } from '@axe/application/permission/role-permissi
 import { ObjectChangeService } from '@axe/application/sync/object-change.service';
 import { VisionService } from '@axe/application/tabletop/vision.service';
 import { TurnOrderService } from '@axe/application/turn/turn-order.service';
+import { ClipboardService } from '@axe/application/ui/clipboard.service';
 import { closeWhenOffTheTable } from '@axe/application/ui/close-when-off-the-table';
 import { ConfirmService } from '@axe/application/ui/confirm.service';
 import { PanelService } from '@axe/application/ui/panel.service';
 import { transientSignal } from '@axe/application/ui/transient-signal';
+import { WordSizeService } from '@axe/application/ui/word-size.service';
 import { ObjectStore } from '@axe/core/sync/object-store';
 import { BuffRemovalCount, BuffRemovalRule, countBuffRemoval } from '@axe/domain/character/buff-bulk-removal';
 import {
@@ -82,6 +84,7 @@ export class BuffManagerPanelComponent {
   private readonly objectChange = inject(ObjectChangeService);
   private readonly inventory = inject(GameObjectInventoryService);
   private readonly panelService = inject(PanelService);
+  private readonly wordSize = inject(WordSizeService);
 
   constructor() {
     // Made a guest meanwhile, the seat may no longer write what this panel writes.
@@ -91,6 +94,7 @@ export class BuffManagerPanelComponent {
   private readonly turnOrder = inject(TurnOrderService);
   private readonly t = inject(TRANSLATE_FN);
   private readonly confirm = inject(ConfirmService);
+  private readonly clipboard = inject(ClipboardService);
   private readonly statusAilments = inject(StatusAilmentService);
   private readonly pieceReset = inject(PieceResetService);
 
@@ -137,7 +141,7 @@ export class BuffManagerPanelComponent {
 
   private readonly chartScroller = viewChild<ElementRef<HTMLElement>>('chartScroller');
 
-  readonly labelWidthPx = CHART_LABEL_WIDTH_PX;
+  readonly labelWidthPx = computed(() => Math.round(CHART_LABEL_WIDTH_PX * this.wordSize.scale()));
 
   /** How wide one round is drawn. The chart scrolls, so this is a zoom rather than a fit. */
   readonly columnWidth = signal(COLUMN_WIDTH_DEFAULT_PX);
@@ -161,7 +165,7 @@ export class BuffManagerPanelComponent {
     if (scroller) scroller.scrollLeft = 0;
   }
 
-  readonly chartWidthPx = computed(() => CHART_LABEL_WIDTH_PX + this.span() * this.columnWidth());
+  readonly chartWidthPx = computed(() => this.labelWidthPx() + this.span() * this.columnWidth());
 
   /** Rounds that fall inside the chart, so a longer buff runs to the edge rather than off it. */
   barWidth(bar: BuffTimelineBar): number {
@@ -634,16 +638,10 @@ export class BuffManagerPanelComponent {
    * Copies the `&!` command the builder has put together to the clipboard, and shows the copied
    * mark for a moment.
    *
-   * When the browser refuses the clipboard nothing is shown; the command stays on screen to copy by
-   * hand.
+   * Where it could not be copied the reader is told, and the command stays on screen to copy by hand.
    */
   async copyCommand(): Promise<void> {
-    try {
-      await navigator.clipboard.writeText(this.builderCommand());
-      this.copied.show(true);
-    } catch {
-      /* clipboard unavailable (permission, insecure context) — the text is on screen to copy by hand */
-    }
+    if (await this.clipboard.copy(this.builderCommand())) this.copied.show(true);
   }
 }
 

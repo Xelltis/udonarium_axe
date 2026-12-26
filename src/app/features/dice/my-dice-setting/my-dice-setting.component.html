@@ -60,7 +60,7 @@
         />
       }
       <label
-        class="rounded-ui-sm border-ui-border-panel text-ui-muted hover:border-ui-accent hover:text-ui-accent w-fit cursor-pointer border border-solid px-2.5 py-1 text-[12px] transition-colors"
+        class="rounded-ui-sm border-ui-border-panel text-ui-muted hover:border-ui-accent hover:text-ui-accent finger:content-center w-fit cursor-pointer border border-solid px-2.5 py-1 text-[12px] transition-colors"
       >
         {{ (look().picture ? 'feature.dice.myDice.changePicture' : 'feature.dice.myDice.choosePicture') | transloco }}
         <input
@@ -127,7 +127,8 @@
             class="size-5 shrink-0 cursor-pointer rounded-full border border-solid border-black/25 p-0 transition-transform hover:scale-125"
             [class]="look().body === color ? 'shadow-[0_0_0_2px_var(--ui-accent)]' : ''"
             [style.background-color]="color"
-            [attr.aria-label]="color"
+            [attr.aria-label]="color | colourName | transloco"
+            [title]="color | colourName | transloco"
             (click)="setBody(color)"
           ></button>
         }
@@ -164,7 +165,8 @@
             class="size-5 shrink-0 cursor-pointer rounded-full border border-solid border-black/25 p-0 transition-transform hover:scale-125"
             [class]="look().ink === color ? 'shadow-[0_0_0_2px_var(--ui-accent)]' : ''"
             [style.background-color]="color"
-            [attr.aria-label]="color"
+            [attr.aria-label]="color | colourName | transloco"
+            [title]="color | colourName | transloco"
             (click)="setInk(color)"
           ></button>
         }

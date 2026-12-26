@@ -59,7 +59,7 @@
         <span class="block max-w-full truncate text-[11px] leading-[1.3] font-medium">{{
           (uploading() ? 'ui.fileSelecter.uploading' : 'ui.fileSelecter.upload') | transloco
         }}</span>
-        <span class="block max-w-full truncate text-[10px] leading-[1.3] opacity-70">{{
+        <span class="block max-w-full truncate text-[10px] leading-[1.3]">{{
           'ui.fileSelecter.uploadLimit' | transloco
         }}</span>
         <input
@@ -89,18 +89,14 @@
         (click)="onSelectedFile(file)"
       >
         @if (file.url) {
-          <img
-            class="block size-25 rounded-xs object-contain"
-            [src]="file.url | safe: 'resourceUrl'"
-            [alt]="file.name"
-          />
+          <img class="block size-25 rounded-xs object-contain" [src]="file.url | safe: 'resourceUrl'" alt="" />
         } @else {
           <div class="flex size-25 items-center justify-center opacity-40">
             <i class="material-icons text-[28px]!">hourglass_empty</i>
           </div>
         }
         <span class="block max-w-full truncate text-center text-[11px] leading-[1.3]" [appTextTooltip]="file.name">{{
-          file.name
+          (file.name | fileName: file.url) || ('feature.boardSwitch.unnamedThing' | transloco)
         }}</span>
       </button>
     }

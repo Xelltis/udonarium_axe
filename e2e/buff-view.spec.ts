@@ -25,7 +25,7 @@ test.describe('the buff editing view (game-character-buff-view)', () => {
     const view = page.locator('game-character-buff-view');
     const picker = view.locator('details').first();
     await picker.locator('summary').click();
-    await picker.locator('button[title="red"]').click();
+    await picker.locator('button[title="赤"]').click();
     await expect(picker.locator('summary')).toHaveCSS('background-color', 'rgb(198, 40, 40)', { timeout: 5000 });
 
     const badge = page.locator('game-character').last().locator('[data-testid="buff-badge"] > span').first();

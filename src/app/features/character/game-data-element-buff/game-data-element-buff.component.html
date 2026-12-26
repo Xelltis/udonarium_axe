@@ -27,7 +27,7 @@
                       @for (choice of iconChoices; track choice) {
                         <button
                           class="hover:bg-ui-hover flex size-6 cursor-pointer items-center justify-center rounded-xs border-none bg-transparent p-0 text-[13px] leading-none"
-                          [class.bg-ui-accent-bg]="icon() === choice"
+                          [class.bg-ui-accent-bg!]="icon() === choice"
                           type="button"
                           (click)="selectIcon(choice)"
                         >
@@ -61,7 +61,7 @@
                           [class.border-ui-accent!]="color() === choice.hex"
                           type="button"
                           (click)="selectColor(choice.hex)"
-                          [title]="choice.id"
+                          [title]="'common.colour.' + choice.id | transloco"
                         ></button>
                       }
                     </div>

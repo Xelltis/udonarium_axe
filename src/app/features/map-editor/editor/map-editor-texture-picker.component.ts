@@ -8,6 +8,7 @@ import { ImageStorage } from '@axe/core/storage/image-storage';
 import { TEXTURE_ASSET_URLS, TEXTURE_BASE_COLOR, TEXTURE_IDS, TextureId } from '@axe/domain/media/texture-catalog';
 import { MapEditorState } from '@axe/features/map-editor/editor/map-editor-state';
 import { TextureIntakeService } from '@axe/features/map-editor/editor/texture-intake.service';
+import { FileNamePipe } from '@axe/ui/pipes/file-name.pipe';
 import { TranslocoModule } from '@jsverse/transloco';
 
 /**
@@ -18,7 +19,7 @@ import { TranslocoModule } from '@jsverse/transloco';
   selector: 'map-editor-texture-picker',
   templateUrl: './map-editor-texture-picker.component.html',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [FormsModule, TranslocoModule],
+  imports: [FileNamePipe, FormsModule, TranslocoModule],
   host: { class: 'contents' },
 })
 export class MapEditorTexturePickerComponent {

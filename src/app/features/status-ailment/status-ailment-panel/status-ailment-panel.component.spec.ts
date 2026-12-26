@@ -1,6 +1,7 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { StatusAilmentService } from '@axe/application/character/status-ailment.service';
 import { RolePermissionService } from '@axe/application/permission/role-permission.service';
+import { ConfirmService } from '@axe/application/ui/confirm.service';
 import { ModalService } from '@axe/application/ui/modal.service';
 import { ImageFile } from '@axe/core/storage/image-file';
 import { ImageStorage } from '@axe/core/storage/image-storage';
@@ -111,14 +112,20 @@ describe('StatusAilmentPanelComponent', () => {
     expect(service.ailments()[0].timing).toBe('none');
   });
 
-  it('moves one along the order and takes one away', () => {
+  it('moves one along the order and takes one away once told to', async () => {
     service.add('毒');
     service.add('麻痺');
 
     component.move('麻痺', -1);
     expect(service.ailments().map((entry) => entry.name)).toEqual(['麻痺', '毒']);
 
-    component.remove('麻痺');
+    const ask = vi.spyOn(TestBed.inject(ConfirmService), 'askToDelete').mockResolvedValue(false);
+    await component.remove('麻痺');
+    expect(ask).toHaveBeenCalledWith('麻痺');
+    expect(service.ailments().map((entry) => entry.name)).toEqual(['麻痺', '毒']);
+
+    ask.mockResolvedValue(true);
+    await component.remove('麻痺');
     expect(service.ailments().map((entry) => entry.name)).toEqual(['毒']);
   });
 
@@ -292,14 +299,14 @@ describe('StatusAilmentPanelComponent', () => {
     });
   });
 
-  it('lets nobody who cannot edit the table change the list', () => {
+  it('lets nobody who cannot edit the table change the list', async () => {
     service.add('毒');
     vi.spyOn(TestBed.inject(RolePermissionService), 'canEditTabletop').mockReturnValue(false);
     fixture.detectChanges();
 
     component.newName.set('麻痺');
     component.add();
-    component.remove('毒');
+    await component.remove('毒');
     component.setColor(service.ailments()[0], 'red');
 
     expect(service.ailments().map((entry) => entry.name)).toEqual(['毒']);
