@@ -15,6 +15,7 @@ import {
 } from '@axe/domain/tabletop/world/table-sprites';
 import { boxOverGround } from '@axe/infrastructure/table-3d/face-geometry';
 import { type FloorPull, HELD_OVER_FACES, LAID_OVER_FACES } from '@axe/infrastructure/table-3d/floor-order';
+import { standOn } from '@axe/infrastructure/table-3d/furthest-first';
 import { type FlatStand, liftToEye, type SeeingEye } from '@axe/infrastructure/table-3d/lift-to-eye';
 import {
   PictureEffectNodes,
@@ -318,6 +319,9 @@ export class SpriteLayer {
       mesh.visible = !sprite.hidden;
       if (this.drape(drawn, sprite)) continue;
       mesh.position.copy(sceneDirection(sprite.centre));
+      const [middle, half] = [sprite.centre.z, sprite.heightPx / 2];
+      const stand = standsUp(sprite) ? { from: middle - half, to: middle + half } : null;
+      for (const drawnAt of drawn.halo ? [mesh, drawn.halo] : [mesh]) standOn(drawnAt, stand);
       mesh.scale.set(sprite.widthPx, sprite.heightPx, 1);
       if (sprite.facing === 'eye') {
         facingEye.push({ mesh, sprite });
