@@ -6,6 +6,7 @@ import { type FollowedAction, TableHistoryService } from '@axe/application/table
 import { InterruptOutcome, MoveInterruptService } from '@axe/application/tabletop/move-interrupt.service';
 import {
   kindToChangeTo,
+  leaveCalledOff,
   mayWalkPlan,
   MoveKindBand,
   moveKindBandOf,
@@ -169,6 +170,8 @@ export class MovePlanService {
   /** The height last worked out for stepping into a square from the square before it. */
   private stepFrom: { readonly before: number; readonly px: number } | null = null;
   private walking = false;
+  /** Whether the reader has taken back the walk going on, which then goes no further than the step being taken. */
+  private calledOff = false;
   /** How the move stood before each corner was set, so the last one can be taken back up. */
   private legs: MovePlan[] = [];
 
@@ -253,6 +256,11 @@ export class MovePlanService {
   /** Whether this reader may still walk the piece the move is for (`mayWalkPlan`). */
   private mayWalk(plan: MovePlan): boolean {
     return mayWalkPlan(this.objectStore, plan, this.ride, this.rolePermission);
+  }
+
+  /** Whether a walk begun is still to go on: not once it has been called off. */
+  private goesOn(plan: MovePlan): boolean {
+    return !this.calledOff && this.mayWalk(plan);
   }
 
   /**
@@ -718,7 +726,8 @@ export class MovePlanService {
     const chosen = this.stillStanding(plan, table, character, way);
     if (inPlace && !chosen) return false;
 
-    const followed = this.history.follow(character);
+    this.calledOff = false;
+    const followed = this.history.follow(character, () => (this.calledOff = true));
     try {
       return await this.walk(plan, character, table, way, chosen, followed);
     } finally {
@@ -754,13 +763,13 @@ export class MovePlanService {
     try {
       const points = centresOf(plan.grid, way);
       if (!inPlace) this.ride.recordMove(character, points);
-      const outcome = await this.interrupts.negotiate(character, points, plan.kind);
+      const outcome = await this.interrupts.negotiate(character, points, plan.kind, () => this.calledOff);
       const end = outcome ? indexAtLength(points, outcome.along) : way.length - 1;
       if (outcome) stopped = { outcome, point: points[end] };
       const landing = outcome ? null : chosen;
       const steps = way.slice(1, end + 1);
       let standingZ = character.posZ;
-      if (inPlace && landing && this.mayWalk(plan)) {
+      if (inPlace && landing && this.goesOn(plan)) {
         standingZ = await this.pieceStep.stepOnto(character, table, plan.grid, -1, landing, true, standingZ);
       }
       const leaping = this.leaps(plan, character);
@@ -769,7 +778,7 @@ export class MovePlanService {
         ? (tableCell: number, px: number) => standable(tableCell, leaping ? null : px)
         : undefined;
       for (const [index, cell] of steps.entries()) {
-        if (!this.mayWalk(plan)) break;
+        if (!this.goesOn(plan)) break;
         const ending = index === steps.length - 1;
         // The cell chosen is asked once more from the height the walk has actually come to, which
         // the step before it may have reached by a cell other than the one it was reckoned from.
@@ -782,8 +791,9 @@ export class MovePlanService {
     } finally {
       this.walking = false;
     }
-    if (!this.mayWalk(plan)) {
+    if (!this.goesOn(plan)) {
       this.close();
+      if (this.calledOff) leaveCalledOff(character, followed, this.links, this.ride);
       return false;
     }
     SoundEffect.play(PresetSound.piecePut);
