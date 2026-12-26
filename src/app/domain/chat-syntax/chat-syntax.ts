@@ -15,7 +15,7 @@ import {
 } from '@axe/domain/chat/chat-decoration';
 import { aimMarkSites, paletteVariableSite } from '@axe/domain/chat/chat-palette';
 import { type PortraitCommand, portraitCommandSite } from '@axe/domain/chat/chat-portrait-command';
-import { CHARACTER_REFERENCE, type ReferenceSite, referenceSites } from '@axe/domain/chat/chat-reference';
+import { type ReferenceSite, referenceSites, withoutReferences } from '@axe/domain/chat/chat-reference';
 import { RUBY_NOTATION } from '@axe/domain/chat/chat-ruby-notation';
 import { inlineStampSites } from '@axe/domain/chat/inline-stamp';
 import { isPaletteTabLine } from '@axe/domain/chat/palette-rows';
@@ -601,7 +601,7 @@ function scanRoll(message: string, offset: number, spans: SyntaxSpan[]): void {
   }
   const site = rollWordSite(message);
   const word = rollable.slice(site.from, site.to);
-  if (word.length < 1 || !looksLikeRollWord(word.replace(CHARACTER_REFERENCE, ''))) return;
+  if (word.length < 1 || !looksLikeRollWord(withoutReferences(word))) return;
   const from = offset + site.from;
   spans.push({
     kind: 'roll',
