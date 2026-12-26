@@ -12,6 +12,7 @@ import {
   stampOf,
   stampsOfFamily,
 } from '@axe/domain/chat/stamp-catalog';
+import { APP_LANGUAGES } from '@axe/testing/app-words';
 
 function lookUp(dictionary: Record<string, unknown>, key: string): unknown {
   return key
@@ -37,7 +38,7 @@ describe('the stamps that come with the app', () => {
     }
   });
 
-  it.each(['ja', 'en', 'ko'])('names every one in %s, and gives the words to those that write any', (lang) => {
+  it.each(APP_LANGUAGES)('names every one in %s, and gives the words to those that write any', (lang) => {
     const dictionary = JSON.parse(readFileSync(`src/assets/i18n/${lang}.json`, 'utf-8'));
 
     for (const stamp of BUILTIN_STAMPS) {
@@ -51,7 +52,7 @@ describe('the stamps that come with the app', () => {
     }
   });
 
-  it.each(['ja', 'en', 'ko'])('gives every one, in %s, three to eight other words to be searched by', (lang) => {
+  it.each(APP_LANGUAGES)('gives every one, in %s, three to eight other words to be searched by', (lang) => {
     const dictionary = JSON.parse(readFileSync(`src/assets/i18n/${lang}.json`, 'utf-8'));
 
     const wanting = BUILTIN_STAMPS.filter((stamp) => {

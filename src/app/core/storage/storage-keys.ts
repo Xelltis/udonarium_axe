@@ -10,6 +10,7 @@ export const STORAGE_KEYS = {
   aiLink: 'axe.ai-link',
   ambienceFrameStep: 'ui-ambience-frame-step',
   audioAnalyses: 'audio-analyses',
+  awayNotice: 'ui-away-notice',
   battleCutIn: 'axe.battle.cutIn',
   battleCutInRemote: 'axe.battle.remote',
   battleCutInWindow: 'axe.battle.window',
@@ -70,6 +71,7 @@ export const STORAGE_KEYS = {
   pieceOverlay: 'ui-piece-overlay',
   recentEffects: 'axe.effect.recent',
   recentStamps: 'ui-stamp-recent',
+  recentWhisperGroups: 'chat-whisper-groups',
   renderLite: 'ui-render-lite',
   replayPreference: 'axe-replay-preference',
   replayVoiceMix: 'axe.replay-voice-mix',
@@ -103,6 +105,7 @@ export const STORAGE_KEYS = {
   voiceCall: 'axe.voice-call',
   widgetLayout: 'ui-widget-layout',
   widgets: 'ui-widgets',
+  wordSize: 'ui-word-size',
 } as const;
 
 /**

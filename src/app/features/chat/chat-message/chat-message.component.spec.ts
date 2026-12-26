@@ -146,6 +146,37 @@ describe('ChatMessageComponent', () => {
     }
   });
 
+  describe('a line in the reader’s own language', () => {
+    const translation = () => (fixture.nativeElement as HTMLElement).querySelector('chat-line-translation');
+
+    async function shown(fields: Partial<ChatMessage>, asked = true): Promise<void> {
+      beMyself('me');
+      TestBed.inject(ChatPreferencesService).setTranslate(asked);
+      const message = new ChatMessage();
+      message.from = 'ann';
+      message.name = 'Ann';
+      message.text = 'Open the gate';
+      Object.assign(message, fields);
+      message.initialize();
+      fixture.componentRef.setInput('chatMessage', message);
+      fixture.detectChanges();
+      await fixture.whenStable();
+      fixture.detectChanges();
+    }
+
+    afterEach(() => localStorage.removeItem('chat-preferences'));
+
+    it('stands under what another person said, once the reader asks for it', async () => {
+      await shown({});
+      await vi.waitFor(() => expect(translation()).not.toBeNull());
+    });
+
+    it('is not looked for unless the reader asks', async () => {
+      await shown({}, false);
+      expect(translation()).toBeNull();
+    });
+  });
+
   describe('a line answering a secret roll', () => {
     const made: ChatMessage[] = [];
 
@@ -1867,7 +1898,7 @@ describe('ChatMessageComponent', () => {
       shown('third', { replyTo: original.identifier, quoteOf: original.identifier } as Partial<ChatMessage>);
       expect(fixture.nativeElement.textContent).toContain('秘密の合言葉');
 
-      original.makeAfterWhisper('third', 'サード', 2000);
+      original.makeAfterWhisper(['third'], ['サード'], 2000);
       await settle();
 
       expect(fixture.nativeElement.textContent).not.toContain('秘密の合言葉');

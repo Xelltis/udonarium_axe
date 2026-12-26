@@ -359,7 +359,7 @@ describe('ObjectJournal', () => {
 
     it('hears of one object alone in a recording of it, whatever is begun around it meanwhile', () => {
       const [walker, other] = [piece('walker'), piece('other')];
-      const walk = journal.begin({ only: walker });
+      const walk = journal.begin({ only: [walker] });
       walker.place.x = 50;
       walker.update();
       const hand = journal.begin({ beneath: true });
@@ -383,7 +383,7 @@ describe('ObjectJournal', () => {
 
     it('takes what comes of a walk into the recording of the walker, as it stood just before', () => {
       const [walker, rider, other] = [piece('walker'), piece('rider'), piece('other')];
-      const walk = journal.begin({ only: walker });
+      const walk = journal.begin({ only: [walker] });
       const hand = journal.begin({ beneath: true });
       rider.place.x = 20;
       rider.update();

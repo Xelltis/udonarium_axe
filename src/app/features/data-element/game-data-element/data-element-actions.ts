@@ -13,6 +13,7 @@ export type DataElementActionId =
   | 'tableSettings'
   | 'duplicate'
   | 'saveTemplate'
+  | 'keepOnShelf'
   | 'addImage'
   | 'addGroup'
   | 'addTable'
@@ -185,6 +186,12 @@ export function buildContainerActions(ctx: ContainerActionContext): DataElementA
       id: 'saveTemplate',
       icon: 'bookmark_add',
       labelKey: 'feature.dataElement.action.saveTemplate',
+      inline: true,
+    });
+    actions.push({
+      id: 'keepOnShelf',
+      icon: 'shelves',
+      labelKey: 'feature.dataElement.action.keepOnShelf',
       inline: true,
     });
   }

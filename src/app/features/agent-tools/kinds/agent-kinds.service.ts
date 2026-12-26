@@ -6,6 +6,7 @@ import type { AnyAgentKind } from '@axe/features/agent-tools/kinds/agent-kind';
 import { AgentMapKinds } from '@axe/features/agent-tools/kinds/agent-map-kinds.service';
 import { AgentMediaKinds } from '@axe/features/agent-tools/kinds/agent-media-kinds.service';
 import { AgentPaletteKinds } from '@axe/features/agent-tools/kinds/agent-palette-kinds.service';
+import { AgentProgressKinds } from '@axe/features/agent-tools/kinds/agent-progress-kinds.service';
 import { AgentRoomKinds } from '@axe/features/agent-tools/kinds/agent-room-kinds.service';
 import { AgentTableKinds } from '@axe/features/agent-tools/kinds/agent-table-kinds.service';
 
@@ -20,6 +21,7 @@ export class AgentKinds {
     ...inject(AgentMapKinds).kinds,
     ...inject(AgentMediaKinds).kinds,
     ...inject(AgentRoomKinds).kinds,
+    ...inject(AgentProgressKinds).kinds,
     ...inject(AgentAssetKinds).kinds,
   ];
 

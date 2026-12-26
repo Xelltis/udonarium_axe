@@ -81,9 +81,13 @@ function entryLines(
   const reactions = ChatLogExporter.isSealed(message, options.userId)
     ? ''
     : ChatLogExporter.reactionSummary(message, options.reactionsOf);
+  const translation = ChatLogExporter.isSealed(message, options.userId)
+    ? ''
+    : ChatLogExporter.translationOf(message, options.translationOf);
   return [
     head + first + marks,
     ...rest.map((line) => INDENT + line),
+    ...(translation ? translation.split('\n').map((line) => `${INDENT}→ ${line}`) : []),
     ...referenceLines(message, labels, options).map((line) => INDENT + line),
     ...(reactions ? [`${INDENT}${labels.reactions}: ${reactions}`] : []),
   ];

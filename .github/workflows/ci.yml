@@ -12,6 +12,9 @@ name: CI
 # check's name tells which. Neither looks at types: npm run typecheck does, in a job of its own.
 # The MCP bridge in tools/axe-mcp is a Node program of its own, checked, tested and built in a job
 # of its own.
+#
+# A checkout takes under a minute. One that hangs would hold its job up for the six hours GitHub
+# allows, so in every workflow it fails after three minutes, to be run again.
 
 on:
   pull_request:
@@ -36,6 +39,7 @@ jobs:
       contents: read
     steps:
       - name: Checkout
+        timeout-minutes: 3
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
@@ -59,6 +63,7 @@ jobs:
       contents: read
     steps:
       - name: Checkout
+        timeout-minutes: 3
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
@@ -82,6 +87,7 @@ jobs:
       contents: read
     steps:
       - name: Checkout
+        timeout-minutes: 3
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
@@ -105,6 +111,7 @@ jobs:
       contents: read
     steps:
       - name: Checkout
+        timeout-minutes: 3
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
@@ -128,6 +135,7 @@ jobs:
       contents: read
     steps:
       - name: Checkout
+        timeout-minutes: 3
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
@@ -151,6 +159,7 @@ jobs:
       contents: read
     steps:
       - name: Checkout
+        timeout-minutes: 3
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
@@ -183,6 +192,7 @@ jobs:
       contents: read
     steps:
       - name: Checkout
+        timeout-minutes: 3
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
@@ -209,6 +219,7 @@ jobs:
         working-directory: website
     steps:
       - name: Checkout
+        timeout-minutes: 3
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false

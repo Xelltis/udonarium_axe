@@ -1,0 +1,28 @@
+<section class="mb-3" data-testid="chat-translation-settings">
+  <h3
+    class="border-ui-border-panel text-ui-dim m-0 mb-1.5 border-b border-solid pb-1 text-[10px] font-semibold tracking-[0.06em] uppercase"
+  >
+    {{ 'feature.chat.translation.section' | transloco }}
+  </h3>
+  <label class="flex cursor-pointer items-center justify-between gap-2 py-1">
+    <span class="text-ui-muted flex-1 text-[12px]" [class.opacity-50]="!mayTranslate">{{
+      'feature.chat.translation.show' | transloco
+    }}</span>
+    <input
+      type="checkbox"
+      name="chat-translate"
+      data-testid="chat-translate"
+      [disabled]="!mayTranslate"
+      [checked]="mayTranslate && asked()"
+      (change)="ask($any($event.target).checked)"
+    />
+  </label>
+  <p class="text-ui-dim m-0 pt-1 text-[11px] leading-relaxed">
+    {{ (mayTranslate ? 'feature.chat.translation.hint' : 'feature.chat.translation.notHere') | transloco }}
+  </p>
+  @if (untranslatable(); as languages) {
+    <p class="text-ui-dim m-0 pt-1 text-[11px] leading-relaxed">
+      {{ 'feature.chat.translation.cannot' | transloco: { languages } }}
+    </p>
+  }
+</section>

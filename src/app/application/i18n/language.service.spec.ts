@@ -2,7 +2,9 @@ import { DOCUMENT } from '@angular/common';
 import { createEnvironmentInjector, EnvironmentInjector } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { LanguageService } from '@axe/application/i18n/language.service';
+import { detectInitialLang, LANG_MARKS, SUPPORTED_LANGS } from '@axe/application/i18n/transloco.config';
 import { STORAGE_KEYS } from '@axe/core/storage/storage-keys';
+import { AttachedDocuments } from '@axe/domain/ui/attached-documents';
 import { TranslocoService } from '@jsverse/transloco';
 import { beforeEach, describe, expect, it } from 'vitest';
 
@@ -38,27 +40,26 @@ describe('LanguageService', () => {
     expect(html.lang).toBe('ja');
   });
 
-  it('follows a toggle', async () => {
-    localStorage.setItem(STORAGE_KEYS.language, 'ja');
-    await service.initialize();
+  it('goes to every language offered, and starts in the one chosen last', async () => {
+    for (const lang of SUPPORTED_LANGS) {
+      await service.setLang(lang);
 
-    await service.toggle();
-
-    expect(html.lang).toBe('en');
-    expect(service.currentLang()).toBe('en');
+      expect(service.currentLang()).toBe(lang);
+      expect(service.mark()).toBe(LANG_MARKS[lang]);
+      expect(detectInitialLang()).toBe(lang);
+    }
   });
 
-  it('comes back round to the first language it offers', async () => {
-    localStorage.setItem(STORAGE_KEYS.language, 'ja');
-    await service.initialize();
+  it('marks a window a panel was taken out into, as it opens and as the language changes', async () => {
+    await service.setLang('zh-Hant');
+    const page = document.implementation.createHTMLDocument('a window of its own');
 
-    const seen: string[] = [];
-    for (let step = 0; step < service.availableLangs().length; step++) {
-      await service.toggle();
-      seen.push(service.currentLang());
-    }
+    AttachedDocuments.attach(page);
+    expect(page.documentElement.lang).toBe('zh-Hant');
 
-    expect(seen).toEqual(['en', 'ko', 'ja']);
+    await service.setLang('ja');
+    expect(page.documentElement.lang).toBe('ja');
+    AttachedDocuments.detach(page);
   });
 
   it('serves Korean to a Korean browser', async () => {

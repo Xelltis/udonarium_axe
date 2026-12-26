@@ -79,6 +79,21 @@ describe('TriggerFireService', () => {
     return Number(DataElement.findElementByReference(piece.rootDataElement!, 'ライフ')!.currentValue);
   }
 
+  it('sets off, for a piece come to rest, only the ground that waits for a walk to end, and tells of it', () => {
+    const hero = heroWith(20);
+    hero.location = { name: 'table', x: 5 * GRID, y: 5 * GRID };
+    trapAt(5, 5, { moment: 'stop', repeat: 'always' });
+    trapAt(5, 5, { moment: 'enter', repeat: 'always', amount: '7' });
+    const told: { from: number; cell: number; ending: boolean }[] = [];
+    const listening = pieceStepped$.subscribe(({ from, cell, ending }) => told.push({ from, cell, ending }));
+
+    service.rested(hero, grid(), at(5, 5));
+    listening();
+
+    expect(hpOf(hero)).toBe(17);
+    expect(told).toEqual([{ from: at(5, 5), cell: at(5, 5), ending: true }]);
+  });
+
   it('carries a creature of many parts off whole, its parts stood on it where it lands', () => {
     const dragon = GameCharacter.create('竜', 3, '');
     dragon.location = { name: 'table', x: 0, y: 0 };

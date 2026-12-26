@@ -11,7 +11,7 @@ import { portraitNameOf } from '@axe/domain/character/character-portrait';
 import { GameCharacter } from '@axe/domain/character/game-character';
 import { pictureEffectNamesInRoom } from '@axe/domain/character/picture-look-of';
 import { resourceCatalogOf } from '@axe/domain/character/resource-catalog';
-import type { ChatTagLanguage } from '@axe/domain/chat/chat-decoration';
+import { type ChatTagLanguage, tagLanguageOf } from '@axe/domain/chat/chat-decoration';
 import {
   findImageIdentifierByName,
   portraitCommandSite,
@@ -52,7 +52,7 @@ export class ChatSyntaxSourceService {
     const system = this.systems.systemFor(gameType);
     return {
       ...this.namesFor(this.speakerOf(sendFrom)),
-      language: this.language.currentLang(),
+      language: this.tagLanguage(),
       diceExamples: system && !DiceBot.isUnreachable(system) ? this.examplesOf(system) : [],
       isGameMaster: PeerCursor.isMyselfGameMaster,
       canTakeTurns: this.turnOrder.canTakeTurns,
@@ -96,7 +96,7 @@ export class ChatSyntaxSourceService {
   completionWordsFor(sendFrom: string): ChatCompletionWords {
     const speaker = this.speakerOf(sendFrom);
     const names = this.namesFor(speaker);
-    const language = this.language.currentLang();
+    const language = this.tagLanguage();
     return {
       ...names,
       statuses: names.statuses.map((status) => status.name),
@@ -106,9 +106,9 @@ export class ChatSyntaxSourceService {
     };
   }
 
-  /** The language decorations are written in: the one the reader reads the tool in. */
+  /** The language decorations are written in: the one the reader reads the tool in, where they have names in it. */
   tagLanguage(): ChatTagLanguage {
-    return this.language.currentLang();
+    return tagLanguageOf(this.language.currentLang());
   }
 
   /** The cut-ins that start from chat, by name. */

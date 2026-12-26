@@ -92,7 +92,7 @@ describe('ChatTickerComponent', () => {
     expect(currentText()).toBe('');
 
     const whispered = select('whispered-later', '斥候', '内緒の話');
-    whispered.makeAfterWhisper('someone', 'ノア', 1000);
+    whispered.makeAfterWhisper(['someone'], ['ノア'], 1000);
     await settle();
     expect(currentText()).toBe('');
   });

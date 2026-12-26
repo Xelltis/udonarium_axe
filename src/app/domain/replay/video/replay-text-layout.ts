@@ -41,7 +41,13 @@ export function layoutReplayText(
 }
 
 /** How fast a language is read, in characters a second, for subtitles that stay long enough. */
-const CHARS_PER_SECOND: Readonly<Record<string, number>> = { ja: 7, ko: 9, en: 15 };
+const CHARS_PER_SECOND: Readonly<Record<string, number>> = {
+  ja: 7,
+  ko: 9,
+  en: 15,
+  'zh-Hans': 7,
+  'zh-Hant': 7,
+};
 
 export const REPLAY_PAGE_MIN_MS = 1_800;
 export const REPLAY_PAGE_MAX_MS = 9_000;

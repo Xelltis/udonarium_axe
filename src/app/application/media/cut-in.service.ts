@@ -73,9 +73,9 @@ export class CutInService {
    * Starts the cut-in named by the last word of a chat line.
    *
    * Only cut-ins set to start from chat answer, and a last word written with `@` plays the cut-in's
-   * sound alone. `sendTo` is the user id a direct line was sent to, or empty for a line to everyone.
-   * It goes onto the launcher, so the other peers leave the cut-in to that one user, while this peer
-   * plays it as well. The cut-in is played for `speaker` where given.
+   * sound alone. `sendTo` holds the user ids a direct line was sent to, as the line keeps them, or is
+   * empty for a line to everyone. It goes onto the launcher, so the other peers leave the cut-in to
+   * those users, while this peer plays it as well. The cut-in is played for `speaker` where given.
    */
   activateFromChatText(text: string, sendTo: string, speaker: CutInSpeaker | null = null): void {
     const tail = readCutInChatTail(text);

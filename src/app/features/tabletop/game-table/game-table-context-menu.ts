@@ -55,6 +55,8 @@ export interface GameTableMenuHands {
   openCharacterGenerator(): void;
   /** Opens the table's settings. */
   openTableSetting(): void;
+  /** Opens this browser's own shelf. */
+  openShelf(): void;
   /** Opens the master's list of the room's flags, which switches read and change. */
   openSwitchFlags(): void;
   /** Holds the view still, or lets it go. */
@@ -69,7 +71,7 @@ export interface GameTableMenuHands {
  * It offers making objects there, making a deck, gathering a party for the game master, lining pieces
  * up from there, bringing back what is out of sight, setting pressed ground back and the room's flags
  * for the master, the table's
- * settings and, in 2D, holding the view still. Over a picture laid on the floor and locked in place,
+ * settings, this browser's own shelf and, in 2D, holding the view still. Over a picture laid on the floor and locked in place,
  * the ways to let it go and to open it come first, as a press on it reaches the table alone. The
  * rotating menu shows the same entries in groups, so the two answer alike. A half of what can be made that holds nothing, as for a seat the room
  * offers nothing to make, is left out of both.
@@ -89,6 +91,7 @@ export function buildGameTableContextMenu(
   }
   const tableSettingActions: ContextMenuAction[] = [
     { name: t('feature.tabletop.tableSetting.title'), action: () => hands.openTableSetting() },
+    { name: t('feature.shelf.open'), action: () => hands.openShelf() },
     ...buildViewLockMenu(state, hands, t),
   ];
   const arrangeActions: ContextMenuAction[] =

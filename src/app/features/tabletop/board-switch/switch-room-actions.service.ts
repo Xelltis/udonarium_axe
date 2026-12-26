@@ -1,21 +1,28 @@
 import { inject, Injectable } from '@angular/core';
 import { GameClockService } from '@axe/application/game-clock/game-clock.service';
 import { GameObjectInventoryService } from '@axe/application/inventory/game-object-inventory.service';
+import { ProgressClockService } from '@axe/application/progress-clock/progress-clock.service';
 import { ConcealmentService } from '@axe/application/tabletop/concealment.service';
 import { TurnOrderService } from '@axe/application/turn/turn-order.service';
 import { GameCharacter } from '@axe/domain/character/game-character';
-import type { SwitchClock, SwitchTurn } from '@axe/domain/tabletop/board-switch/switch-effect-action';
+import type { SwitchClock, SwitchProgress, SwitchTurn } from '@axe/domain/tabletop/board-switch/switch-effect-action';
 
 /**
  * Carries out what a switch does to the room as a whole, on the seat that pressed it: moves the
- * story's clock and the turn order, as the master's switch does for whoever pressed it.
+ * story's clock, the clocks of progress and the turn order, as the master's switch does for whoever pressed it.
  */
 @Injectable({ providedIn: 'root' })
 export class SwitchRoomActionsService {
   private readonly clock = inject(GameClockService);
+  private readonly progress = inject(ProgressClockService);
   private readonly turns = inject(TurnOrderService);
   private readonly inventory = inject(GameObjectInventoryService);
   private readonly concealment = inject(ConcealmentService);
+
+  /** Moves one of the room's clocks of progress; nothing where none goes by the name any more. */
+  moveProgress(action: SwitchProgress): void {
+    this.progress.moveNamed(action.name, action.by);
+  }
 
   /**
    * Moves the story's clock on or back so many steps, or sets it to a part of the day or a time of it.

@@ -8,9 +8,10 @@ import {
 } from '@axe/domain/chat/chat-log-style';
 import { isDarkChatLogStyle } from '@axe/domain/chat/chat-log-swatch';
 import { CHAT_LOG_THEME_CSS } from '@axe/domain/chat/chat-log-theme-css';
+import { APP_LANGUAGES } from '@axe/testing/app-words';
 
 describe('the chat log styles', () => {
-  it.each(['ja', 'en', 'ko'])('names and describes every style in %s', (lang) => {
+  it.each(APP_LANGUAGES)('names and describes every style in %s', (lang) => {
     const dictionary = JSON.parse(readFileSync(`src/assets/i18n/${lang}.json`, 'utf-8'));
     const styles = dictionary.feature.chat.log.styles as Record<string, { name?: string; description?: string }>;
 

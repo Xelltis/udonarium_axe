@@ -416,6 +416,17 @@
                 >{{ roleShortLabelKey(row.role) | transloco }}</span
               >
             }
+            @if (mayExpel(row.peerId)) {
+              <button
+                type="button"
+                class="order-8 m-0 flex size-6 shrink-0 cursor-pointer items-center justify-center rounded-sm border-0 bg-transparent p-0 text-(--ui-text-muted) hover:text-(--ui-text) hover:shadow-none"
+                [attr.data-testid]="'peer-menu-more-' + row.peerId"
+                [attr.aria-label]="'feature.lobby.expel.more' | transloco: { name: row.name || shortId(row.peerId) }"
+                (click)="openMemberMenu($event, row.peerId, row.name || shortId(row.peerId))"
+              >
+                <i class="material-icons text-[18px]!" aria-hidden="true">more_horiz</i>
+              </button>
+            }
             <span
               class="shrink-0 text-(--ui-text-dim)"
               [class.order-5]="!!row.link && !isNarrow()"

@@ -586,7 +586,7 @@ describe('ChatMessage', () => {
     it('becomes a whisper like any other, reaching the one it is whispered to and its speaker alone', () => {
       const message = said('speaker');
 
-      message.makeAfterWhisper('test-user', 'ノア', 1000);
+      message.makeAfterWhisper(['test-user'], ['ノア'], 1000);
 
       expect(message.isAfterWhisper).toBe(true);
       expect(message.name).toBe('アリア > ノア');
@@ -596,17 +596,29 @@ describe('ChatMessage', () => {
       expect(message.isDisplayableTo('third-user')).toBe(false);
     });
 
+    it('can be whispered to several at once, reaching them all and nobody else', () => {
+      const message = said('speaker');
+
+      message.makeAfterWhisper(['second-user', 'test-user'], ['ミナ', 'ノア'], 1000);
+
+      expect(message.name).toBe('アリア > ミナ、ノア');
+      expect(message.to).toBe('second-user test-user');
+      expect(message.isDisplayableTo('second-user')).toBe(true);
+      expect(message.isDisplayableTo('test-user')).toBe(true);
+      expect(message.isDisplayableTo('third-user')).toBe(false);
+    });
+
     it('is a whisper to an older version too, which knows nothing of it', () => {
       const message = said('speaker');
 
-      message.makeAfterWhisper('test-user', 'ノア', 1000);
+      message.makeAfterWhisper(['test-user'], ['ノア'], 1000);
 
       expect(message.to).toBe('test-user');
     });
 
     it('says the line to everyone again when put back, under its own name, leaving nothing of having been one', () => {
       const message = said('speaker');
-      message.makeAfterWhisper('test-user', 'ノア', 1000);
+      message.makeAfterWhisper(['test-user'], ['ノア'], 1000);
 
       message.undoAfterWhisper();
 
@@ -621,9 +633,9 @@ describe('ChatMessage', () => {
 
     it('can be whispered to somebody else, named after them, and still goes back to everyone', () => {
       const message = said('speaker');
-      message.makeAfterWhisper('second-user', 'ミナ', 1000);
+      message.makeAfterWhisper(['second-user'], ['ミナ'], 1000);
 
-      message.makeAfterWhisper('test-user', 'ノア', 2000);
+      message.makeAfterWhisper(['test-user'], ['ノア'], 2000);
       expect(message.to).toBe('test-user');
       expect(message.name).toBe('アリア > ノア');
       expect(Number(message.afterWhisperAt)).toBe(1000);
@@ -636,7 +648,7 @@ describe('ChatMessage', () => {
     it('changes nothing without anyone to whisper to', () => {
       const message = said('speaker');
 
-      message.makeAfterWhisper('', 'ノア', 1000);
+      message.makeAfterWhisper([''], ['ノア'], 1000);
 
       expect(message.isAfterWhisper).toBe(false);
       expect(message.name).toBe('アリア');
@@ -644,7 +656,7 @@ describe('ChatMessage', () => {
 
     it('stays one through a save, and can still be put back after it', () => {
       const message = said('speaker');
-      message.makeAfterWhisper('test-user', 'ノア', 1000);
+      message.makeAfterWhisper(['test-user'], ['ノア'], 1000);
 
       const reloaded = reload(message);
 

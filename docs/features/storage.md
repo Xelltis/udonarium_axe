@@ -3,6 +3,20 @@
 ## 画像 / ストレージ
 
 - **ルームの自動保存** — テーブル変更の20秒デバウンス（最長3分）で手動保存と同じzipをIndexedDBへ保存。編集権限を持つピアのみが保存し、直近5世代 / 合計256MBを上限に古い世代を自動削除。未接続起動時の復元バナーと世代一覧パネルから復元できる（`core/storage/room-snapshot-store`、`application/file/room-snapshot.service`、`features/room-archive`）
+- **シナリオの部品** — テーブル・シーン・キャラクターなどを選んで1つのzipにし、ほかの部屋に足す（`features/scenario-pack`・`application/scenario-pack`・`domain/scenario-pack`）。zipの`scenario.xml`は根が`scenario-pack`で、子はふつうの保存と同じ要素。知らない根は前の版が読み飛ばすので、部屋は消えない
+  - つながり。ふつうの保存は識別子をほとんど書かないので、`writeCarrying`（`core/sync/carried-identifiers`）の間だけ、入れ子の物まで全部に`carried-id`を書く。足す前に`giveFreshIdentifiers`が部品の中のUUIDを全部新しくし、属性と文の中の同じUUIDも書き換え、`sceneKey`とシーンの`castMembers`も新しくする。`readCarrying`の間に読んだ物は、その識別子を名乗る。同じzipを何度足しても、前に足した物とぶつからない。利用者・画像・部品に入れなかった物のIDは変えない
+  - 一緒に入る物。`ScenarioPackSource.usedIn`が、書いたXMLに出てくる識別子から部屋の物をたどる（地形やスイッチは、それが載っているテーブルまで）。シーンの登場キャラは`sceneKey`、スイッチのカットインとエフェクトの合図は名前で探す。立っている場所（`location.*`）は使っている物に数えない。選び方は`domain/scenario-pack/pack-selection`の純関数
+  - 置き場所。コマは`common`へ、GMだけの控えごと入ったコマはそのまま、カードとメモは伏せて入れる。見ている印の付いたテーブルは、印を外してから読む（全員の卓が切り替わらないように）。シーンとテキストの`order`は最後尾に続ける。足した分は1回で取り消せる（`TableHistoryService.recordApart`）
+  - 部屋のzip。参加中に落とすと`ReloadCheck.askWayIn`が「入れ替える・選んで足す・やめる」を聞く。選んで足すときは`carryRoomIdentifiers`が識別子のない物に付け、シーンのテーブルは同じzipの中の同じ名前の物につなぐ
+- **自分の棚** — コマ・シートのひな形・卓の物・部屋を、このブラウザに置いておき、どの部屋でも出せる（`features/shelf`・`application/shelf`・`domain/shelf`）。部屋の物ではないので、同期にも部屋の保存にも何も足さない
+  - 置き場所。IndexedDBの`axe-shelf`（`core/storage/shelf-store`）に、一覧の`entries`、1点ごとのファイルの組の`files`、画像とモデルの`assets`の3つを持つ。1点の中身は「コマを1つ保存」のzipと同じファイルの組（`SaveDataService.objectFiles`）で、部屋は`roomFilesAsync`。`assets`は中身のハッシュを鍵にするので、同じ画像は何点が使っていても1つになり、使う物がなくなったら`sweep`が消す。開く・閉じる・ほかのタブに譲る決まりは`core/storage/kept-database`にあり、スキンやダイスの画像の置き場と共用する
+  - 出し方。`ShelfPlaceService`が画像とモデルを`SavedAssetsService`で取り込み、`TabletopService.bringInWritten`で卓に置く。zipを落としたときと同じ関数なので、持ち主・パーティ・部位・スイッチのつなぎ直し・取り消しの扱いも同じになる。何点かを貼るときは、保存した位置どうしの並びを保つ
+  - 入れてよいか。`CarryOutService.refusalOf`（`application/tabletop`）が、伏せた形で届いた物・面の読めないカードとダイス・公開されていない物・名前を隠した物を断る。シートの「保存」も同じ判定を使う
+  - 入り口。右クリックの「棚に入れる」は、どの種類の物のメニューも通る`BoardSwitchMenuService.entriesFor`に足している。画面とキーは`SHELF_HANDS`のトークンから`ShelfHandsService`を動的に読むので、初期バンドルには入らない
+  - 引きずり。テーブルから棚の上へ運んで放すと、`TableHistoryService.takingBack`でその移動を戻してから入れる（`ShelfCarryService`）
+  - コピー。`Ctrl`＋`C`は同じ置き場に`copied`として書き、一覧には出さない。別のタブの`Ctrl`＋`V`はそれを読む。IndexedDBのないブラウザでは、コピーしたタブの中でだけ貼れる
+  - 消した物。一覧から外す印（`removedAt`）だけを付け、1時間たってから次に棚を開いたときに片付ける。知らせの「元に戻す」はその印を外す
+  - 丸ごとの書き出し。zipの`shelf.json`が一覧で、画像は1つずつ入る（`core/storage/shelf-archive`）。読み込むときは識別子で照らし、同じ物は新しいほうを残す
 - **画像ドロップからのコマ生成** — テーブル上に落とした画像をキャラクターコマ化。ファイル名を名前に、複数枚はずらして配置し、生成位置はテーブル範囲にクランプ（`features/tabletop/image-drop`）
 - アップロード / 読み込み画像の**WebP変換**
 - canvasベースの画像ダウンスケーラ（`downscaleImageBlob`）
@@ -23,6 +37,25 @@
 - **タグを自分専用にする** — 「ファイル一覧」で選んだタグを「自分専用にする」と、そのタグの画像は、鍵をかけた人とGM以外の一覧と選択画面に出なくなる（`application/file/image-tag-lock.service`）。卓に置いた画像は全員に見え、どの席も画像のバイトを持ったままなので、隠れるのは一覧と選択画面からだけ。見学でない席なら、誰も鍵をかけていないタグに鍵をかけられる（「システム予約」のタグは除く）。鍵はかけた人とGMが外せる。GM以外は、ほかの人が鍵をかけたタグに画像を入れられない。記録は`ImageTagLock`（`@SyncObject('image-tag-lock')`、`domain/media/image-tag-lock`）の`tag`・`owner`・`locked`
 - **記録を消さない** — `AssetRemoval`・`AssetOwner`・`ImageTagLock`はどれもdestroyしない。一度破棄した識別子は作り直せないので、削除を戻すときは`removed`を、鍵を外すときは`locked`を空にする。画像や音声のタグに印を付けずに別の種類にしたのは、旧版がタグを丸ごと書き換えて送り、知らない種類は読み飛ばすから
 - **保存** — 追加した人と自分専用のタグは部屋の保存に入り、読み込むと戻る。コマなど1つの物の保存には入れない（`AssetOwnerList`・`ImageTagLockList`。仕組みは[保存と素材](../architecture/save-and-assets.md)）
+
+## 地図ファイルの取り込み
+
+- **受け口** — 拡張子`.dd2vtt`・`.uvtt`・`.df2vtt`（`core/storage/map-file`の`isMapFileName`）のファイルは、`FileArchiver`がほかの読み方を試さずに`mapFileDropped$`で渡す。テーブル設定の「地図を読み込む」も同じ`load`を通る。受け手は`MapImportEventHandlerService`（`features/map-import`）で、盤面を変えられる席だけが使え、読む所とダイアログは初めて使うときに取りに行く
+- **読み取り** — `readUvtt`（`domain/map-import/uvtt`）が、マス単位の壁（`line_of_sight`）・物の輪郭（`objects_line_of_sight`）・扉（`portals`）・光源（`lights`）と絵（base64）を取り出す。`map_origin`を引き、マス数が整数でない地図は絵と一緒に整数のマス数へ伸ばす。読めない物は飛ばして数える。色の8桁は、書き出すツールによって不透明度の位置が違うので、`ff`のある側を不透明度と読む（どちらでもなければ先頭）。`RGBA(…)`と小数で書くツールもある。絵の入っていないファイルも読み、床の空いたテーブルにする
+- **壁のまとめ** — `joinedLines`（`domain/map-import/wall-lines`）が、同じ直線の上で触れるか重なる線を1本にする。許すずれは1マスの2%。円い壁の短い線は、向きが違うのでそのまま残る
+- **テーブルを組む** — `UvttBuildService`（`application/tabletop/uvtt-build.service`）が、新しいテーブルと、固定した通れない地形（`passage`が`shut`）・扉・光源を作る。今のテーブルは変えず、切り替えもしない。取り消しの対象にもしない（マップ生成と同じく、テーブルごと消す）
+- **絵のままの壁** — 厚み0.05マスの地形に、透明な画像（`assets/images/clear.png`）を貼る。画像の1枚もない地形はガラスとして描かれるので、見えなくするには画像が要る。厚みを0にしないのは、厚みのない板が、斜めに通るマスを丸ごと塞ぐため（[移動範囲](movement.md#移動範囲)）
+- **絵の大きさ** — 2MBを超える絵は`shrinkFileToFit`で縮める。収まらなければ、テーブルを作らずに知らせる
+
+## PDFの資料
+
+- **受け口** — PDF（`core/storage/pdf-file`の`isPdfFile`）は、`FileArchiver`が`pdfDropped$`で渡す。`DocumentsEventHandlerService`（`features/documents`）が`DocumentsInboxService`に入れてパネルを開き、パネルが取り出す。パネル・読み取りの部品（`pdfjs-dist`）・文字の表は、どれも初めて使うときに取りに行く
+- **部屋に送らない** — PDFは`ImageStorage`にも部屋の保存にも入れない。一覧としおりは席の設定でもなく、ブラウザごとの`DocumentStore`（`core/storage/document-store`、データベースは`axe-documents`）にだけ書く。一覧の`entries`とファイルの`files`を分け、ページをめくるたびに書くのは一覧の1件だけにする
+- **ファイルのまま持つ** — ほかの置き場はバイトに読み出してから書くが、PDFは数百MBになりうるので`Blob`のまま書く。`Blob`を断るブラウザ（WebKitのプライベートウィンドウ）と空きの足りないブラウザでは、保存せずに、ページを閉じるまで読めるようにする（`DocumentsService.isUnkept`）
+- **読み取り** — `openPdf`（`infrastructure/pdf/pdf-book`）が、ファイルを要る所だけ切り出して`pdfjs-dist`へ渡す（`FileStretches`）。解析はワーカーで行う。文字の表・書体・画像の読み取りは、ビルドのときに`node_modules`から`assets/pdf/`へ写した物を使い、外のサーバーには取りに行かない。`DocumentsService`は`PDF_OPENER`を通して開くので、specは代役を渡せる
+- **描画** — 1ページだけを別のcanvasに描き、終わってから画面のcanvasへ写す（`DocumentReaderComponent`）。ページをめくったら、前のページの描画をやめ、そのページの絵を手放す
+- **検索** — `placesOf`（`domain/documents/document-search`）が、空白を除き、NFKCと小文字にそろえて探す。日本語のPDFは1文字ずつ間を空けて置かれることがあるため。紙面の色は、文字の層にCSS Custom Highlight APIで付ける（`document-search-light`）
+- **ページを見せる** — `DocumentsService.show`が、そのページを長辺2000pxで描いて画像にし、時間で閉じない`CutIn`を作って流す。同期されるのはこの2つだけで、同じページをもう一度見せるときは作った物を使う。盤面を変えられ、物を置ける席だけが使える
 
 ## ルームの取り込み（実験的）
 

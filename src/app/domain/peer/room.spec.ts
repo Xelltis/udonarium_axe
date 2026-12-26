@@ -15,9 +15,11 @@ import { createDefaultCutIns, DEFAULT_CUT_IN_SEEDS } from '@axe/domain/media/bui
 import { CutIn } from '@axe/domain/media/cut-in';
 import { Party, PARTY_COLORS } from '@axe/domain/party/party';
 import { PeerCursor } from '@axe/domain/peer/peer-cursor';
+import { PeerRole } from '@axe/domain/peer/peer-role';
 import { ReloadCheck } from '@axe/domain/peer/reload-check';
 import { Room } from '@axe/domain/peer/room';
 import { isTableWithheld } from '@axe/domain/peer/withheld-table';
+import { ProgressClock } from '@axe/domain/progress-clock/progress-clock';
 import { ScenarioText } from '@axe/domain/scenario-text/scenario-text';
 import { BoardScene } from '@axe/domain/scene/board-scene';
 import { CONCEALED_LOCATION } from '@axe/domain/tabletop/board-switch/concealed-place';
@@ -177,6 +179,36 @@ describe('Room', () => {
       mine.owner = 'pl';
       mine.setLocation(CONCEALED_LOCATION);
     }
+
+    it("writes the clocks of progress, one kept to the game master in the game master's save alone", () => {
+      const clock = (name: string, masterOnly: boolean): void => {
+        const made = new ProgressClock();
+        made.name = name;
+        made.segments = 8;
+        made.filled = 3;
+        made.masterOnly = masterOnly;
+        made.initialize();
+      };
+      clock('警備', false);
+      clock('黒幕', true);
+      PeerCursor.myCursor = { userId: 'pl', role: PeerRole.Player, isGameMaster: false } as PeerCursor;
+      expect(new Room().innerXml()).not.toContain('黒幕');
+      PeerCursor.myCursor = { userId: 'gm', role: PeerRole.GameMaster, isGameMaster: true } as PeerCursor;
+      const xml = new Room().innerXml();
+      clock('前の部屋の時計', false);
+
+      loadRoom(xml);
+
+      const read = store
+        .getObjects(ProgressClock)
+        .map((made) => [made.name, made.size, made.progress, made.masterOnly]);
+      expect(read.sort()).toEqual(
+        [
+          ['警備', 8, 3, false],
+          ['黒幕', 8, 3, true],
+        ].sort()
+      );
+    });
 
     it('leaves out at a player’s seat what the player was never shown, keeping what the player owns', () => {
       roomWithThingsOutOfSight();

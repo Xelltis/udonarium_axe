@@ -9,7 +9,7 @@ import { MovePlannerService } from '@axe/application/tabletop/move-planner.servi
 import { MoveRangeService } from '@axe/application/tabletop/move-range.service';
 import { MoveWardenService } from '@axe/application/tabletop/move-warden.service';
 import { PieceLinksService } from '@axe/application/tabletop/piece-links.service';
-import { PieceStepService } from '@axe/application/tabletop/piece-step.service';
+import { PieceWalkService } from '@axe/application/tabletop/piece-walk.service';
 import { RoomRulesService } from '@axe/application/tabletop/room-rules.service';
 import { StandingGroundService } from '@axe/application/tabletop/standing-ground.service';
 import { VisionService } from '@axe/application/tabletop/vision.service';
@@ -22,7 +22,6 @@ import { partyIdsOwnedBy } from '@axe/domain/party/party-membership';
 import { PeerCursor } from '@axe/domain/peer/peer-cursor';
 import { FIRST_PERSON_FOV_DEG } from '@axe/domain/tabletop/first-person/first-person-eye';
 import {
-  directionOf,
   eyePoseAt,
   facingIndexOf,
   FIRST_PERSON_EYE_HEIGHT_CELLS,
@@ -31,7 +30,7 @@ import {
   FirstPersonPose,
   headingVector,
   latticeOf,
-  rotateOfFacing,
+  offersMove,
   snappedRotate,
   turnedRotate,
 } from '@axe/domain/tabletop/first-person/first-person-lattice';
@@ -43,7 +42,6 @@ import {
   sharedViewPieceOf,
 } from '@axe/domain/tabletop/first-person/first-person-target';
 import { FirstPersonWorld, firstPersonWorldOf } from '@axe/domain/tabletop/first-person/first-person-world';
-import { freeStepClear } from '@axe/domain/tabletop/first-person/free-step';
 import { minimapLookOf, sameMinimapLook } from '@axe/domain/tabletop/first-person/minimap-look';
 import { MinimapView, minimapViewOf } from '@axe/domain/tabletop/first-person/minimap-view';
 import { CellBits } from '@axe/domain/tabletop/fog/cell-bits';
@@ -96,7 +94,7 @@ export class FirstPersonService {
   private readonly moveRange = inject(MoveRangeService);
   private readonly warden = inject(MoveWardenService);
   private readonly movePlan = inject(MovePlannerService);
-  private readonly pieceStep = inject(PieceStepService);
+  private readonly pieceWalk = inject(PieceWalkService);
   private readonly history = inject(TableHistoryService);
   private readonly replay = inject(ReplayStateService);
   private readonly raisedGround = inject(StandingGroundService);
@@ -631,54 +629,9 @@ export class FirstPersonService {
     return ahead >= 0 ? [cellCenterOf(grid, ahead), standing] : [standing];
   }
 
-  /**
-   * The pieces a step on a gridless table may not walk into: those standing on the floor that this
-   * seat can see. A piece the dark or the fog hides does not stop a step, as on a grid, or the
-   * refusal would tell of a piece nobody could see.
-   */
-  private othersOf(piece: GameCharacter, table: GameTable): CellPoint[] {
-    const rules = this.roomRules.rulesFor(table);
-    if (rules.piecesShareCells) return [];
-    const others: CellPoint[] = [];
-    for (const other of this.objectStore.getObjects<GameCharacter>(GameCharacter)) {
-      if (other.identifier === piece.identifier || !other.isVisibleOnTable || !standsInPlay(other)) continue;
-      if (!this.vision.isTokenVisible(other)) continue;
-      others.push(pieceCentreOf(other, table.gridSize));
-    }
-    return others;
-  }
-
   private async stepOnce(piece: GameCharacter | null, move: FirstPersonMove, allowed: boolean): Promise<boolean> {
-    const table = this.table();
-    const grid = this.grid();
-    if (!piece || !table || !grid || !allowed || this.movePlan.isWalking) return false;
-    const lattice = this.lattice();
-    const direction = directionOf(lattice, piece.rotate, move);
-    if (direction === null) return false;
-    if (lattice.kind === 'free') {
-      const from = this.standingPoint(piece, table, grid);
-      if (!from) return false;
-      const heading = headingVector(rotateOfFacing(lattice, direction));
-      const to = { x: from.x + heading.x * table.gridSize, y: from.y + heading.y * table.gridSize };
-      const ground = {
-        widthPx: table.width * table.gridSize,
-        heightPx: table.height * table.gridSize,
-        gridSize: table.gridSize,
-        terrains: table.terrains,
-        others: this.othersOf(piece, table),
-        raised: this.raisedGround.surface(),
-      };
-      if (!freeStepClear(from, to, ground)) return this.blocked();
-      return this.walkOnto(piece, () => this.pieceStep.stepToPoint(piece, table, to, true));
-    }
-    const from = pieceCellOf(grid, piece, table.gridSize);
-    const to = moveNeighbourToward(grid, from, direction);
-    if (to < 0 || !this.moveRange.canStepTo(piece, to)) return this.blocked();
-    const way = [from, to].map((cell) => cellCenterOf(grid, cell));
-    return this.walkOnto(
-      piece,
-      () => this.warden.current?.walk(piece, way) ?? this.pieceStep.step(piece, table, grid, to, true)
-    );
+    if (!piece || !allowed || this.movePlan.isWalking || !offersMove(this.lattice(), move)) return false;
+    return this.walkOnto(piece, () => this.pieceWalk.step(piece, piece.rotate, move));
   }
 
   /**

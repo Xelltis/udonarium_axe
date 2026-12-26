@@ -1,4 +1,4 @@
-import { canRoleSpeakTab, ChatTabPermission } from '@axe/domain/chat/chat-tab-permission';
+import { canSpeakInTab, ChatTabPermission } from '@axe/domain/chat/chat-tab-permission';
 import { PeerRole } from '@axe/domain/peer/peer-role';
 import { answersHand } from '@axe/domain/tabletop/board-switch/switch-approach';
 import {
@@ -50,6 +50,8 @@ export interface SwitchPressState {
    */
   heard?: readonly SwitchAction[];
   role: PeerRole;
+  /** The user id of whoever sets it off, for a tab only those chosen may speak in. */
+  userId?: string;
   /** The tab the switch would speak into, or null where the room has none. */
   tab: ChatTabPermission | null;
   retired: boolean;
@@ -95,7 +97,8 @@ export function pressRefusal(state: SwitchPressState): SwitchRefusal | null {
   if (!state.heard && !state.trial && !answersHand(definition.when)) return 'nothing';
   if (state.role === PeerRole.Guest && (state.guestsKeptOut || !definition.guests)) return 'watching';
   const speaks = everySwitchAction(does).some((action) => action.kind === 'say' && action.text.trim().length > 0);
-  if (speaks && (!state.tab || !canRoleSpeakTab(state.tab, state.role))) return 'cannotSpeak';
+  if (speaks && (!state.tab || !canSpeakInTab(state.tab, { role: state.role, userId: state.userId ?? '' })))
+    return 'cannotSpeak';
   if (!state.trial && state.hasGo === false) return 'spent';
   if (!state.trial && state.requirement !== undefined && state.requirement !== 'met') return state.requirement;
   if (state.role === PeerRole.GameMaster) return null;

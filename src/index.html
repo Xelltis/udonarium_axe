@@ -16,14 +16,25 @@
     <link rel="apple-touch-icon" href="assets/icons/icon-180.png" />
     <script>
       (function () {
-        var langs = ['ja', 'en', 'ko'];
+        var langs = ['ja', 'en', 'ko', 'zh-Hans', 'zh-Hant'];
         var stored = null;
         try {
           stored = localStorage.getItem('ui-lang');
         } catch (e) {}
         var nav = (navigator.language || '').toLowerCase();
-        var lang =
-          langs.indexOf(stored) >= 0 ? stored : nav.indexOf('ja') === 0 ? 'ja' : nav.indexOf('ko') === 0 ? 'ko' : 'en';
+        var own =
+          nav.indexOf('ja') === 0
+            ? 'ja'
+            : nav.indexOf('ko') === 0
+              ? 'ko'
+              : !/^zh\b/.test(nav)
+                ? 'en'
+                : /hant|^zh-(tw|hk|mo)\b/.test(nav)
+                  ? 'zh-Hant'
+                  : 'zh-Hans';
+        var lang = langs.indexOf(stored) >= 0 ? stored : own;
+        // The loading screen is written, and every font chosen, by the language the page says it is in.
+        document.documentElement.lang = lang;
         // The build writes the app's version in, as the app asks for the file under it. The
         // development server leaves the mark as it is, so nothing is asked ahead for there.
         var version = '__APP_VERSION__';
@@ -365,13 +376,14 @@
     </div>
     <script>
       (function () {
-        var words = { ja: 'アプリを読み込んでいます…', en: 'Loading the app…', ko: '앱을 불러오는 중…' };
-        var stored = null;
-        try {
-          stored = localStorage.getItem('ui-lang');
-        } catch (e) {}
-        var nav = (navigator.language || '').toLowerCase();
-        var lang = words[stored] ? stored : nav.indexOf('ja') === 0 ? 'ja' : nav.indexOf('ko') === 0 ? 'ko' : 'en';
+        var words = {
+          ja: 'アプリを読み込んでいます…',
+          en: 'Loading the app…',
+          ko: '앱을 불러오는 중…',
+          'zh-Hans': '正在加载应用…',
+          'zh-Hant': '正在載入應用程式…',
+        };
+        var lang = document.documentElement.lang;
         var screen = document.getElementById('app-loading');
         screen.setAttribute('aria-label', words[lang]);
         screen.querySelector('.app-loading-stage').textContent = words[lang];

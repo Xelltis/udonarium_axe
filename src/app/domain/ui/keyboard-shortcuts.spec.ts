@@ -8,7 +8,7 @@ import {
   shortcutSheetSections,
   ShortcutSituation,
 } from '@axe/domain/ui/keyboard-shortcuts';
-import { appWordsOf } from '@axe/testing/app-words';
+import { APP_LANGUAGES, appWordsOf } from '@axe/testing/app-words';
 import { seatOf } from '@axe/testing/menu-seat';
 
 function dictionary(language: string): Record<string, unknown> {
@@ -41,7 +41,7 @@ describe('the list of keys', () => {
     }
   });
 
-  for (const language of ['ja', 'en', 'ko']) {
+  for (const language of APP_LANGUAGES) {
     it(`names every line and every scope in ${language}`, () => {
       const tree = dictionary(language);
       const missing = [
@@ -84,6 +84,10 @@ describe('the list of keys', () => {
       'nextTarget',
       'disclosure',
       'ruler',
+      'walk',
+      'walkHex',
+      'copy',
+      'paste',
     ]);
   });
 

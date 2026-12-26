@@ -1,9 +1,11 @@
 import { shortcutProbesOf } from '@axe/domain/ui/keyboard-shortcuts';
-import { TabletopKeyContext, tabletopKeyDown } from '@axe/features/keyboard/tabletop-shortcut';
+import { TabletopKeyContext, tabletopKeyDown, walkOfCommand } from '@axe/features/keyboard/tabletop-shortcut';
 
 describe('tabletopKeyDown', () => {
   const idle: TabletopKeyContext = {
     focus: 'none',
+    onTable: true,
+    wordsPicked: false,
     modal: false,
     typing: false,
     composing: false,
@@ -51,6 +53,29 @@ describe('tabletopKeyDown', () => {
     expect(tabletopKeyDown('M', { ...idle, shift: true })).toBeNull();
   });
 
+  it('walks the picked pieces on W, A, S, D, Z and C, by where the keys stand, and not with anything held', () => {
+    const on = (code: string, context: Partial<TabletopKeyContext> = {}, key = '') =>
+      tabletopKeyDown(key, { ...idle, code, ...context });
+
+    expect(['KeyW', 'KeyA', 'KeyS', 'KeyD', 'KeyZ', 'KeyC'].map((code) => on(code))).toEqual([
+      'walk:forward',
+      'walk:left',
+      'walk:back',
+      'walk:right',
+      'walk:backLeft',
+      'walk:backRight',
+    ]);
+    expect(on('KeyW', {}, 'Process')).toBe('walk:forward');
+    expect(on('KeyZ', { chord: true }, 'z')).toBeNull();
+    expect(on('KeyW', { shift: true }, 'W')).toBeNull();
+    expect(on('KeyW', { alt: true })).toBeNull();
+    expect(on('KeyW', { typing: true })).toBeNull();
+    expect(on('KeyW', { focus: 'pressed' })).toBeNull();
+    expect(on('KeyW', { modal: true })).toBeNull();
+    expect(walkOfCommand('walk:backLeft')).toBe('backLeft');
+    expect(walkOfCommand('target')).toBeNull();
+  });
+
   it('aims at the next piece of the other side on Tab, and the one before on Shift+Tab, but not while typing', () => {
     expect(tabletopKeyDown('Tab', idle)).toBe('nextTarget');
     expect(tabletopKeyDown('Tab', { ...idle, shift: true })).toBe('previousTarget');
@@ -85,6 +110,24 @@ describe('tabletopKeyDown', () => {
     expect(tabletopKeyDown('t', { ...idle, chord: true })).toBeNull();
   });
 
+  it('copies and pastes with Ctrl at the table, leaving words picked out on the page to the browser', () => {
+    const chord = { ...idle, chord: true };
+    expect(tabletopKeyDown('c', chord)).toBe('copy');
+    expect(tabletopKeyDown('v', chord)).toBe('paste');
+    expect(tabletopKeyDown('c', { ...chord, wordsPicked: true })).toBeNull();
+    expect(tabletopKeyDown('v', { ...chord, shift: true })).toBeNull();
+    expect(tabletopKeyDown('v', { ...chord, alt: true })).toBeNull();
+    expect(tabletopKeyDown('v', { ...chord, modal: true })).toBeNull();
+  });
+
+  it('pastes nothing on the table while a field is written in, or where the reader is at a panel', () => {
+    const chord = { ...idle, chord: true };
+    expect(tabletopKeyDown('v', { ...chord, typing: true })).toBeNull();
+    expect(tabletopKeyDown('v', { ...chord, focus: 'pressed', onTable: false })).toBeNull();
+    expect(tabletopKeyDown('v', { ...chord, focus: 'keyboard' })).toBeNull();
+    expect(tabletopKeyDown('v', { ...chord, focus: 'pressed', onTable: true })).toBe('paste');
+  });
+
   it('answers no other key', () => {
     expect(tabletopKeyDown('r', idle)).toBeNull();
     expect(tabletopKeyDown('Enter', idle)).toBeNull();
@@ -96,6 +139,8 @@ describe('the table’s lines on the list of keys', () => {
     it(`answers ${id} as listed`, () => {
       const context: TabletopKeyContext = {
         focus: 'none',
+        onTable: true,
+        wordsPicked: false,
         modal: false,
         typing: false,
         composing: false,

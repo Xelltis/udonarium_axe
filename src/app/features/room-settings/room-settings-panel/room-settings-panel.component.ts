@@ -4,6 +4,7 @@ import { PanelService } from '@axe/application/ui/panel.service';
 import { RoomSettingsViewService } from '@axe/application/ui/room-settings-view.service';
 import { ROOM_SETTINGS_TABS, ROOM_SETTINGS_UI_TABS, RoomSettingsUiTab } from '@axe/domain/ui/room-settings-tab';
 import { RoomArchiveSettingsComponent } from '@axe/features/room-settings/room-archive-settings/room-archive-settings.component';
+import { RoomBarredSettingsComponent } from '@axe/features/room-settings/room-barred-settings/room-barred-settings.component';
 import { RoomElementAliasSettingsComponent } from '@axe/features/room-settings/room-element-alias-settings/room-element-alias-settings.component';
 import { RoomGeneralSettingsComponent } from '@axe/features/room-settings/room-general-settings/room-general-settings.component';
 import { RoomMoveRangeSettingsComponent } from '@axe/features/room-settings/room-move-range-settings/room-move-range-settings.component';
@@ -45,6 +46,7 @@ import { TranslocoModule } from '@jsverse/transloco';
     RoomGeneralSettingsComponent,
     RoomMoveRangeSettingsComponent,
     RoomNoticeSettingsComponent,
+    RoomBarredSettingsComponent,
     RoomPlayerLimitsSettingsComponent,
     RoomRoundSettingsComponent,
     RoomScreenSettingsComponent,

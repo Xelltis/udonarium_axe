@@ -189,10 +189,13 @@ SkyWayでは、部屋のデータはすべての席に届き、各席の画面�
 
 ## 言語
 
-翻訳は`@jsverse/transloco`で、言語は`ja`・`en`・`ko`の3つ、`defaultLang`と`fallbackLang`は`ja`である（`application/i18n/transloco.config`）。
-始めの言語は`detectInitialLang()`が決める。このブラウザで前に選んだ言語（localStorageの`ui-lang`）があればそれを使い、なければブラウザの言語が日本語なら`ja`、韓国語なら`ko`、ほかは`en`にする。
+翻訳は`@jsverse/transloco`で、言語は`ja`・`en`・`ko`・`zh-Hans`（簡体字）・`zh-Hant`（繁体字）の5つ、`defaultLang`と`fallbackLang`は`ja`である（`application/i18n/transloco.config`）。
+始めの言語は`detectInitialLang()`が決める。このブラウザで前に選んだ言語（localStorageの`ui-lang`）があればそれを使い、なければブラウザの言語が日本語なら`ja`、韓国語なら`ko`、中国語なら`zh-Hans`か`zh-Hant`、ほかは`en`にする。中国語は、`Hant`と書いてあるか地域が台湾・香港・マカオのときに繁体字とする。
+`index.html`の先頭のスクリプトも同じ決め方を持つ。アプリが動き出す前に、翻訳のファイルを先に取りに行き、読み込みの画面をその言語で書くためである。両方の答えがそろうことは`transloco.config.spec.ts`が確かめる。
 `LanguageService.initialize()`は`APP_INITIALIZERS`の最初に走り、翻訳を読み終えてから最初の画面を描く（[再描画と起動の順](sync-and-network.md#再描画と起動の順)）。
-メニューの命令`language`は`LanguageService.toggle()`で次の言語へ回し、`setLang`が翻訳を読んでから切り替えてlocalStorageに書く。
+メニューの命令`language`は、言語を並べた小さなメニューを開く（`MenuCommandService.chooseLanguage`）。選ぶと`setLang`が翻訳を読んでから切り替えてlocalStorageに書く。名前の入らない幅のボタンには`LANG_MARKS`の短い印を出す。
+選んだ言語は、アプリが描いているすべての文書（別ウィンドウに出したパネルも）の`<html lang>`に書く。漢字は国ごとに字形が違うので、`styles/base.css`がこの値で漢字の書体（`--ui-font-han`）を選ぶ。
+記法のように、読める名前が日・英・韓に限られる物を書き入れるときは`tagLanguageOf`（`domain/chat/chat-decoration`）を通す。中国語の画面では英語の名前を書くので、前の版でも読める。
 翻訳のファイルは`assets/i18n/<言語>.json?v=<アプリの版>`で読む（`TranslocoHttpLoader`）。版をアドレスに入れるのは、新しい版がブラウザに残った前の版のファイルで読まれ、足した語の鍵が画面に出るのを防ぐためである。
 
 ### 訳す場所
@@ -205,11 +208,12 @@ TypeScriptで文を組むメソッドや`computed`は、`LanguageService.current
 
 ### 鍵の決まり
 
-- 3つの言語で鍵をそろえ、空の訳を置かない。空の訳と無い鍵では、画面に鍵の文字列がそのまま出る。
+- 5つの言語で鍵をそろえ、空の訳を置かない。空の訳と無い鍵では、画面に鍵の文字列がそのまま出る。
   `testing/i18n-keys.spec.ts`が、鍵のそろい・空の訳・テンプレートに字で書いた鍵を確かめる
 - 値から組む鍵（`'feature.tabletop.shownTo_' + SHOWN_TO`の値）はテンプレートを読んでも見つからないので、`testing/i18n-choices.spec.ts`の`CHOICES`に値の一覧を足す
 - `ja.json`と`en.json`には`"feature.controller"`・`"feature.alarm"`・`"feature.vote"`・`"feature.dataElement"`というドット入りの最上位の鍵がある。
   `ko.json`は同じ物を`feature`の下に入れ子で持つ。Translocoは読み込むときに平らにするのでどちらでも引けるが、ja・enの`feature`の下に`controller`を作ると、同じ名前空間が2か所に分かれる。足すときは既にある塊に入れる
+- 繁体字は台湾の言い方で書き、簡体字の字だけを置き換えた物にしない（タブは`标签`と`分頁`、表の行と列は`行・列`と`列・欄`）。引用符は簡体字が`“”`、繁体字が`「」`で、日本語の消し忘れと合わせて`testing/i18n-keys.spec.ts`が確かめる
 - JSONだけを変えたコミットでは、`pre-commit`のテストは走らない（`lefthook.yml`の対象は`src/**/*.{ts,html,css}`など）。上の2つのspecは手で流す
 
 ### 同期する文

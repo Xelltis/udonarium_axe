@@ -5,7 +5,7 @@ import { ObjectChangeService } from '@axe/application/sync/object-change.service
 import { formatLogMoment } from '@axe/domain/chat/chat-log-rich';
 import { ChatMessage } from '@axe/domain/chat/chat-message';
 import { ChatTab } from '@axe/domain/chat/chat-tab';
-import { canRoleManageTab } from '@axe/domain/chat/chat-tab-permission';
+import { canManageTab } from '@axe/domain/chat/chat-tab-permission';
 import { PeerCursor } from '@axe/domain/peer/peer-cursor';
 import { canRoleEdit } from '@axe/domain/peer/peer-role';
 import { heldToGameMasterByServer } from '@axe/domain/peer/server-held';
@@ -54,7 +54,7 @@ export class ChatLogClearService {
    */
   mayClear(tab: ChatTab): boolean {
     this.objectChange.trackMyCursor();
-    return canRoleManageTab(tab, PeerCursor.myRole);
+    return canManageTab(tab, PeerCursor.mySeat);
   }
 
   /**

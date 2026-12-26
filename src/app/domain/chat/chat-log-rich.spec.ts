@@ -2,6 +2,7 @@ import type { ImageFile } from '@axe/core/storage/image-file';
 import { exportChatLog } from '@axe/domain/chat/chat-log-export';
 import { ChatLogExporter, ChatLogLine, ChatLogTab } from '@axe/domain/chat/chat-log-exporter';
 import { renderRichChatLog } from '@axe/domain/chat/chat-log-rich';
+import type { ChatLogStyle } from '@axe/domain/chat/chat-log-style';
 import { CHAT_LOG_THEME_CSS } from '@axe/domain/chat/chat-log-theme-css';
 import { DEFAULT_RUBY_DISPLAY, RubyDisplay, rubyDisplayCss } from '@axe/domain/chat/ruby-display';
 import type { DiceRollDetail } from '@axe/domain/dice/dice-roll-detail';
@@ -480,5 +481,21 @@ describe('exportChatLog', () => {
     expect(
       renderRichChatLog('washi', 'tab', [tab('メイン', [sealed])], { reactionsOf, userId: 'someone' })
     ).not.toContain('class="rx"');
+  });
+
+  it('writes the translation of a line under it in every style but the classic one, and none on a sealed roll', () => {
+    const translationOf = (id: string) => (id === 'line-1' ? '門を <開ける>' : undefined);
+    const told = line({ identifier: 'line-1' });
+    const sealed = roll('(1D100) → 3', '', { identifier: 'line-1', isSecret: true, isSentBy: () => false });
+    const write = (style: ChatLogStyle, said: ChatLogLine) =>
+      exportChatLog(style, 'tab', [tab('メイン', [said])], { translationOf, userId: 'someone' });
+
+    for (const style of ['washi', 'standard'] as const) {
+      expect(write(style, told)).toContain('<span class="tr">門を &lt;開ける&gt;</span>');
+      expect(write(style, sealed)).not.toContain('門を');
+    }
+    expect(write('text', told)).toContain('→ 門を <開ける>');
+    expect(write('text', sealed)).not.toContain('門を');
+    expect(write('coc', told)).not.toContain('門を');
   });
 });

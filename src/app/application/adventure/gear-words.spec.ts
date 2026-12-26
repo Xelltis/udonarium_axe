@@ -10,9 +10,10 @@ import { goodsOf, unpacked } from '@axe/domain/rules5e/gear-goods';
 import { GEAR_DEEDS } from '@axe/domain/rules5e/gear-names';
 import { venomOf } from '@axe/domain/rules5e/poison-vials';
 import { waresOf } from '@axe/domain/rules5e/wares';
+import { APP_LANGUAGES } from '@axe/testing/app-words';
 import { createSyncTranslate } from '@axe/testing/transloco-testing';
 
-const LANGUAGES = ['ja', 'en', 'ko'] as const;
+const LANGUAGES = APP_LANGUAGES;
 const EDITIONS = ['5.1', '5.2.1'] as const;
 const creature = (id: string) => `<${id}>`;
 const isTold = (said: string) => said !== '' && !said.includes('feature.') && !/[{}]|undefined|NaN/.test(said);

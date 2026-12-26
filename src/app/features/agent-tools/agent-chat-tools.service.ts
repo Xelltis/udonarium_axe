@@ -17,7 +17,7 @@ import { ChatMessage } from '@axe/domain/chat/chat-message';
 import { composeChatOutgoing } from '@axe/domain/chat/chat-outgoing';
 import { speaksInPieceColors } from '@axe/domain/chat/chat-speaker-colors';
 import type { ChatTab } from '@axe/domain/chat/chat-tab';
-import { canRoleSpeakTab } from '@axe/domain/chat/chat-tab-permission';
+import { canSpeakInTab } from '@axe/domain/chat/chat-tab-permission';
 import type { ChatDiagnostic } from '@axe/domain/chat-syntax/chat-lint';
 import { lintFindingText } from '@axe/domain/chat-syntax/chat-lint-message';
 import { DiceBot } from '@axe/domain/dice/dice-bot';
@@ -220,7 +220,7 @@ export class AgentChatTools {
   /** The chat tab a line goes to, which this seat must be let speak in, as the chat box lets it. */
   private spokenIn(tabName: string): ChatTab {
     const tab = this.read.tab(tabName);
-    if (!canRoleSpeakTab(tab, PeerCursor.myRole)) {
+    if (!canSpeakInTab(tab, PeerCursor.mySeat)) {
       throw new AgentToolError('not_allowed', `This seat may not speak in the chat tab ${tab.name}.`);
     }
     return tab;

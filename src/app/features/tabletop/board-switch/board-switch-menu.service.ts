@@ -1,5 +1,6 @@
 import { inject, Injectable } from '@angular/core';
 import { TRANSLATE_FN } from '@axe/application/i18n/translate.token';
+import { ShelfMenuService } from '@axe/application/shelf/shelf-menu.service';
 import { BoardSwitchService } from '@axe/application/tabletop/board-switch.service';
 import { BoardSwitchMenu, BoardSwitchMenuOptions, SwitchHostNode } from '@axe/application/tabletop/board-switch-menu';
 import { ConcealmentService } from '@axe/application/tabletop/concealment.service';
@@ -24,6 +25,7 @@ import { SwitchPressOutcome, SwitchPressService } from '@axe/features/tabletop/b
  * switch may hang under: pressing them for anybody, and writing, trying, setting again and taking
  * off for the master (`buildBoardSwitchMenu`), and after them the master's entry for putting the
  * thing out of sight until a switch brings it back, where it can go (`ConcealmentService.canConceal`).
+ * Last comes putting it on this browser's own shelf, which every kind's menu offers alike.
  * The composition root hands it to every menu as `BOARD_SWITCH_MENU`.
  */
 @Injectable({ providedIn: 'root' })
@@ -34,17 +36,19 @@ export class BoardSwitchMenuService implements BoardSwitchMenu {
   private readonly notices = inject(SwitchNoticeService);
   private readonly blockFaces = inject(BlockFaceService);
   private readonly concealment = inject(ConcealmentService);
+  private readonly shelfMenu = inject(ShelfMenuService);
   private readonly t = inject(TRANSLATE_FN);
 
   /**
    * The entries for the switches on something, and the master's entry for putting it out of sight
-   * where it can go; none where it may carry no switch.
+   * where it can go, for a thing that may carry a switch, with the entry for putting it on the shelf.
    *
    * A thing with faces, as a block is, is offered a new switch on the face the menu was opened on as
    * well as on the whole of it, and each switch on a face is named with the face it sits on.
    */
   entriesFor(host: SwitchHostNode, options: BoardSwitchMenuOptions = {}): ContextMenuAction[] {
-    if (!canCarrySwitch(host)) return [];
+    const shelf = this.shelfMenu.entriesFor([host]);
+    if (!canCarrySwitch(host)) return shelf;
     const held = switchesOf(host);
     const places: SwitchMenuPlace[] = [];
     const face = options.face;
@@ -62,6 +66,7 @@ export class BoardSwitchMenuService implements BoardSwitchMenu {
     return [
       ...buildBoardSwitchMenu({ canEdit, switches: held.map((target) => this.entryOf(target)), places }, this.t),
       ...buildConcealMenu(canEdit && this.mayConceal(host), () => this.conceal(host), this.t),
+      ...shelf,
     ];
   }
 

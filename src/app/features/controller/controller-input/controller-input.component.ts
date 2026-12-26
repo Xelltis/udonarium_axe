@@ -13,6 +13,7 @@ import {
 import { FormsModule } from '@angular/forms';
 import { PieceNameService } from '@axe/application/character/piece-name.service';
 import { ChatSpeakerService } from '@axe/application/chat/chat-speaker.service';
+import { WhisperTargetsService } from '@axe/application/chat/whisper-targets.service';
 import { TRANSLATE_FN } from '@axe/application/i18n/translate.token';
 import { PointerDeviceService } from '@axe/application/input/pointer-device.service';
 import { ObjectChangeService } from '@axe/application/sync/object-change.service';
@@ -26,6 +27,7 @@ import { clamp } from '@axe/core/util/clamp';
 import { portraitNameOf } from '@axe/domain/character/character-portrait';
 import { GameCharacter } from '@axe/domain/character/game-character';
 import { chatColorOf, DEFAULT_CHAT_COLOR } from '@axe/domain/chat/chat-color';
+import { recipientsOf } from '@axe/domain/chat/whisper-recipients';
 import { DataElement } from '@axe/domain/data/data-element';
 import { PeerCursor } from '@axe/domain/peer/peer-cursor';
 import { PortraitChoice, PortraitPickerComponent } from '@axe/ui/components/portrait-picker/portrait-picker.component';
@@ -56,6 +58,7 @@ export class ControllerInputComponent {
   protected readonly names = inject(PieceNameService);
   private readonly vision = inject(VisionService);
   private readonly speakers = inject(ChatSpeakerService);
+  private readonly whisperTargets = inject(WhisperTargetsService);
   private readonly panelService = inject(PanelService);
   private readonly pointerDeviceService = inject(PointerDeviceService);
   private readonly objectStore = inject(ObjectStore);
@@ -241,18 +244,15 @@ export class ControllerInputComponent {
     }, this.destroyRef);
 
     this.objectChange.peerDisconnect$.subscribe((event) => {
-      const object = this.objectStore.get(this.sendTo());
-      if (object instanceof PeerCursor && object.peerId === event.peerId) {
-        this.sendTo.set('');
-      }
+      this.sendTo.set(this.whisperTargets.without(this.sendTo(), event.peerId));
     }, this.destroyRef);
     this.objectChange.onObjectChangedForAlias(
       [PeerCursor.aliasName],
-      () => this.followWhisperTarget(),
+      () => this.followWhisperTargets(),
       this.destroyRef
     );
     this.objectChange.objectDeleted$.subscribe((event) => {
-      if (event.identifier === this.sendTo()) this.followWhisperTarget();
+      if (recipientsOf(this.sendTo()).includes(event.identifier)) this.followWhisperTargets();
     }, this.destroyRef);
   }
 
@@ -266,14 +266,11 @@ export class ControllerInputComponent {
   }
 
   /**
-   * Moves the whisper onto the cursor its target came back on, as after the target opened the page
+   * Moves the whisper onto the cursors its targets came back on, as after a target opened the page
    * again, so that the choice shows who it still goes to.
    */
-  private followWhisperTarget(): void {
-    const sendTo = this.sendTo();
-    if (!sendTo) return;
-    const standing = PeerCursor.standingFor(sendTo);
-    if (standing && standing.identifier !== sendTo) this.sendTo.set(standing.identifier);
+  private followWhisperTargets(): void {
+    this.sendTo.set(this.whisperTargets.followed(this.sendTo()));
   }
 
   /** Asks the parent to tick every character when none is selected, or to untick them all otherwise. */

@@ -42,6 +42,19 @@
   <section
     data-panel-card
     class="border-ui-border-panel bg-ui-surface rounded-ui flex flex-col gap-1 border border-solid p-3"
+    data-testid="sound-settings-notice"
+  >
+    <div class="border-ui-accent border-l-2 border-solid pl-2">
+      <span class="text-ui-text text-[12px] font-semibold">{{
+        'feature.soundSettings.noticeHeading' | transloco
+      }}</span>
+    </div>
+    <ui-away-notice-settings />
+  </section>
+
+  <section
+    data-panel-card
+    class="border-ui-border-panel bg-ui-surface rounded-ui flex flex-col gap-1 border border-solid p-3"
     data-testid="sound-settings-room"
   >
     <div class="border-ui-accent border-l-2 border-solid pl-2">

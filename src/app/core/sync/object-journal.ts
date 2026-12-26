@@ -139,10 +139,10 @@ export interface RecordingOptions {
   /** Keeps nothing, so that what is done meanwhile is not kept by the recordings around it either. */
   readonly discards?: boolean;
   /**
-   * Hears only what becomes of this object, as of a piece walking by itself while the hand is free for
-   * something else. It hears of it ahead of the recordings begun `beneath`, and of nothing made or deleted.
+   * Hears only what becomes of these objects, as of pieces walking by themselves while the hand is free for
+   * something else. It hears of them ahead of the recordings begun `beneath`, and of nothing made or deleted.
    */
-  readonly only?: GameObject;
+  readonly only?: readonly GameObject[];
   /** Begins around the recordings already open rather than within them. */
   readonly beneath?: boolean;
 }
@@ -159,7 +159,7 @@ export class Recording {
     readonly order: number,
     public held: Map<string, Map<string, unknown>>,
     readonly discards: boolean,
-    public only: GameObject | null
+    public only: readonly GameObject[] | null
   ) {}
 }
 
@@ -403,7 +403,7 @@ export class ObjectJournal implements ObjectWatcher {
   private innermost(object: GameObject | null = null): Recording | null {
     for (let at = this.open.length - 1; at >= 0; at--) {
       const { only } = this.open[at];
-      if (only === null || only === object) return this.open[at];
+      if (only === null || (object && only.includes(object))) return this.open[at];
     }
     return null;
   }

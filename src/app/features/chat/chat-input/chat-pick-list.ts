@@ -22,6 +22,11 @@ export interface ChatPickRow {
   face?: ChatPickFace;
   /** An icon drawn before the name, for a row without a face. */
   icon?: string;
+  /**
+   * Whether the box before the name is ticked, for a row that can be added to the others chosen;
+   * absent for one that is only ever picked alone.
+   */
+  ticked?: boolean;
 }
 
 /** The rows of one group, each with its place in the whole list. */

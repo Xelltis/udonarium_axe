@@ -67,6 +67,34 @@ describe('ChatTabSettingComponent', () => {
     await expectPanelDragRecovery(ChatTabSettingComponent);
   });
 
+  it('hides what the roles may do while the readers are picked one by one, and shows it on another tab', () => {
+    PeerCursor.createMyCursor();
+    PeerCursor.myCursor.role = PeerRole.GameMaster;
+    const [secret, open] = [ChatTabList.instance.addChatTab('密談'), ChatTabList.instance.addChatTab('雑談')];
+    const roles = () => (fixture.nativeElement as HTMLElement).querySelector('input[name="pl-view"]');
+    const byChoice = () =>
+      (fixture.nativeElement as HTMLElement).querySelector<HTMLInputElement>(
+        '[data-testid="chat-tab-readers-by-choice"]'
+      );
+    try {
+      component.selectedTab.set(secret);
+      fixture.detectChanges();
+      expect(roles()).not.toBeNull();
+
+      byChoice()!.dispatchEvent(new Event('change'));
+      fixture.detectChanges();
+      expect(roles()).toBeNull();
+
+      component.selectedTab.set(open);
+      fixture.detectChanges();
+      expect(roles()).not.toBeNull();
+      expect(byChoice()!.checked).toBe(false);
+    } finally {
+      secret.destroy();
+      open.destroy();
+    }
+  });
+
   it('picks a tab it deleted as it comes back under its name, rather than holding on to the one taken away', async () => {
     PeerCursor.createMyCursor();
     PeerCursor.myCursor.role = PeerRole.GameMaster;

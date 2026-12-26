@@ -6,7 +6,9 @@
   src: url('../assets/fonts/material-icons.woff2') format('woff2');
 }
 
+/* An icon keeps the size it is written with as the words of the screen grow, so that it stays in its button. */
 .material-icons {
+  --axe-words: 1;
   font-family: 'Material Icons';
   font-weight: normal;
   font-style: normal;

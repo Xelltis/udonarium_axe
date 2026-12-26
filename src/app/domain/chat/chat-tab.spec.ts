@@ -40,6 +40,74 @@ describe('ChatTab', () => {
     });
   });
 
+  describe('choosing who reads it one by one', () => {
+    const roles = (tab: ChatTab) => [tab.plCanView, tab.plCanSpeak, tab.guestCanView, tab.guestCanSpeak];
+
+    it('writes nothing of readers on a tab left to the roles', () => {
+      const tab = new ChatTab();
+      tab.initialize();
+
+      expect(tab.toXml()).not.toContain('readers');
+      expect(tab.toXml()).not.toContain('readerNames');
+    });
+
+    it('closes the tab to the roles with the first one chosen, and keeps the names of those chosen alone', () => {
+      const tab = new ChatTab();
+      tab.initialize();
+
+      tab.chooseReader('akira', 'アキラ');
+      tab.chooseReader('mina', 'ミナ');
+      expect(tab.readers).toBe('akira mina');
+      expect(roles(tab)).toEqual([false, false, false, false]);
+      expect([tab.readerNameOf('akira'), tab.readerNameOf('mina')]).toEqual(['アキラ', 'ミナ']);
+
+      tab.dropReader('akira');
+      expect(tab.readers).toBe('mina');
+      expect(tab.readerNameOf('akira')).toBe('');
+    });
+
+    it('puts another user in a reader’s place, and follows the name one goes by', () => {
+      const tab = new ChatTab();
+      tab.initialize();
+      tab.chooseReader('akira', 'アキラ');
+      tab.chooseReader('mina', 'ミナ');
+
+      tab.passReading('akira', 'akira-again', 'アキラ');
+      tab.noteReaderName('mina', '美奈');
+      tab.noteReaderName('haru', 'ハル');
+
+      expect(tab.readers).toBe('akira-again mina');
+      expect(tab.readerNameOf('akira-again')).toBe('アキラ');
+      expect(tab.readerNameOf('mina')).toBe('美奈');
+      expect(tab.readerNameOf('haru')).toBe('');
+    });
+
+    it('stays closed to the roles once it is left to them again, or the last reader is taken off', () => {
+      const [left, emptied] = [new ChatTab(), new ChatTab()];
+      for (const tab of [left, emptied]) {
+        tab.initialize();
+        tab.chooseReader('akira', 'アキラ');
+      }
+
+      left.leaveToRoles();
+      emptied.dropReader('akira');
+
+      for (const tab of [left, emptied]) {
+        expect(tab.readers).toBe('');
+        expect(roles(tab)).toEqual([false, false, false, false]);
+      }
+    });
+
+    it('reads names that cannot be read as none kept', () => {
+      const tab = new ChatTab();
+      tab.initialize();
+      tab.readers = 'akira';
+      tab.readerNames = '{broken';
+
+      expect(tab.readerNameOf('akira')).toBe('');
+    });
+  });
+
   describe('chatMessages', () => {
     it('starts empty', () => {
       const tab = new ChatTab();

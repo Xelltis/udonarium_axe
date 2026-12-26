@@ -4,6 +4,14 @@ import { MovePlanService } from '@axe/application/tabletop/move-plan.service';
 import { MoveKindBand, UnstoppableBand } from '@axe/application/tabletop/move-plan-common';
 import { RideService } from '@axe/application/tabletop/ride.service';
 import { GameCharacter } from '@axe/domain/character/game-character';
+import {
+  directionOf,
+  type FirstPersonMove,
+  latticeOf,
+  rotateOfFacing,
+} from '@axe/domain/tabletop/first-person/first-person-lattice';
+import { GridType } from '@axe/domain/tabletop/game-table';
+import { TableSelecter } from '@axe/domain/tabletop/table-selecter';
 
 /**
  * The one door a move being worked out is opened and steered through, whichever way it is measured.
@@ -66,6 +74,17 @@ export class MovePlannerService {
   settle(): void {
     if (this.free.isPlanning()) this.free.settle();
     else this.cells.settle();
+  }
+
+  /**
+   * Draws the settled way on by a step the way given from a bearing, clockwise from the top of the board in
+   * degrees, or takes it back by one where that is where it came from. Answers whether it did.
+   */
+  stretch(bearing: number, move: FirstPersonMove): boolean {
+    const lattice = latticeOf(TableSelecter.instance.viewTable?.gridType ?? GridType.SQUARE);
+    const facing = directionOf(lattice, bearing, move);
+    if (facing === null) return false;
+    return this.free.isPlanning() ? this.free.stretch(rotateOfFacing(lattice, facing)) : this.cells.stretch(facing);
   }
 
   /**

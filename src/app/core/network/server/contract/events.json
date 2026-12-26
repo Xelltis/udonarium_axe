@@ -1,6 +1,13 @@
 {
-  "description": "サーバーとのあいだだけで使うイベントの data の例。rollRequests はサーバーが振るもの（alike は同じ出目で相手ごとの式も振るもの）、invalidRollRequests は ROLL_REJECTED の invalid で断るもの（alike の1行でも形が違えば、全体を断る）。reasons は断る理由のすべて。authorityOnly はサーバーだけが送り、クライアントから来ても届けないもの。transcriptionLine はサーバーが文字起こしから書く発言の例（attributes.transcription は話した席のピアID）。transcriptionRefusals と transcriptionStops は、文字起こしを変えなかった理由と、サーバーが自分で切った理由のすべて",
-  "authorityOnly": ["AUTHORITATIVE_OBJECT", "WITHDRAW_GAME_OBJECT", "ROLE_REJECTED", "ROLL_REJECTED"],
+  "description": "サーバーとのあいだだけで使うイベントの data の例。rollRequests はサーバーが振るもの（alike は同じ出目で相手ごとの式も振るもの）、invalidRollRequests は ROLL_REJECTED の invalid で断るもの（alike の1行でも形が違えば、全体を断る）。reasons は断る理由のすべて。authorityOnly はサーバーだけが送り、クライアントから来ても届けないもの。transcriptionLine はサーバーが文字起こしから書く発言の例（attributes.transcription は話した席のピアID）。transcriptionRefusals と transcriptionStops は、文字起こしを変えなかった理由と、サーバーが自分で切った理由のすべて。expelRequest は GM が人を退室させる頼み（bar が true なら、また入れなくする）、expelRejected はそれを断ったとき、expelRejectReasons はその理由のすべて。admitRequest は入れなくした人をまた入れるようにする頼み。barredMembers は GM の席にだけ送る、入れなくした人の今の一覧の全部（古い順。barredAt は Unix ミリ秒）、barredMembersNone はだれもいないときと、GM でなくなった席に送るもの",
+  "authorityOnly": [
+    "AUTHORITATIVE_OBJECT",
+    "WITHDRAW_GAME_OBJECT",
+    "ROLE_REJECTED",
+    "ROLL_REJECTED",
+    "EXPEL_REJECTED",
+    "BARRED_MEMBERS"
+  ],
   "roleRequest": {
     "peerId": "Zz9Yy8XyZq9W8e7r6-",
     "role": "gm"
@@ -11,6 +18,30 @@
     "reason": "not-game-master"
   },
   "roleRejectReasons": ["not-game-master", "unknown-peer", "not-logged-in", "last-game-master"],
+  "expelRequest": {
+    "peerId": "Zz9Yy8XyZq9W8e7r6-",
+    "bar": true
+  },
+  "expelRejected": {
+    "peerId": "Zz9Yy8XyZq9W8e7r6-",
+    "reason": "game-master"
+  },
+  "expelRejectReasons": ["not-game-master", "unknown-peer", "game-master"],
+  "admitRequest": {
+    "userId": "acct_8c5b7f0e-2c1d-4e3f-9a8b-7c6d5e4f3a2b"
+  },
+  "barredMembers": {
+    "members": [
+      {
+        "userId": "acct_8c5b7f0e-2c1d-4e3f-9a8b-7c6d5e4f3a2b",
+        "name": "Kai",
+        "barredAt": 1792000000000
+      }
+    ]
+  },
+  "barredMembersNone": {
+    "members": []
+  },
   "rollRequests": {
     "plain": {
       "message": {

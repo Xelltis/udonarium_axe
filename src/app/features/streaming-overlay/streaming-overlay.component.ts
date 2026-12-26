@@ -7,7 +7,7 @@ import { ObjectChangeService } from '@axe/application/sync/object-change.service
 import { OverlayModeService } from '@axe/application/ui/overlay-mode.service';
 import type { ChatMessage } from '@axe/domain/chat/chat-message';
 import type { ChatTab } from '@axe/domain/chat/chat-tab';
-import { canRoleViewTab } from '@axe/domain/chat/chat-tab-permission';
+import { canViewTab } from '@axe/domain/chat/chat-tab-permission';
 import { PeerCursor } from '@axe/domain/peer/peer-cursor';
 import { PeerRole } from '@axe/domain/peer/peer-role';
 import { vnBodyOf } from '@axe/domain/visual-novel/vn-emote';
@@ -55,12 +55,13 @@ export class StreamingOverlayComponent {
     this.objectChange.collectionOf('chat-tab')();
     this.objectChange.trackMyCursor();
 
-    const role = this.viewerRole();
+    // As whoever watches, who is nobody chosen to read a tab: such a tab stays off the screen shown to them.
+    const seat = { role: this.viewerRole(), userId: '' };
     const sources: OverlaySource[] = [];
     for (const tab of this.chat.chatTabs) {
       // Lines arrive as children of a tab, and without watching the version of the tab nothing notices.
       this.objectChange.versionOf(tab.identifier)();
-      if (tab.isSystemTab || !canRoleViewTab(tab, role)) continue;
+      if (tab.isSystemTab || !canViewTab(tab, seat)) continue;
       for (const message of recentOf(tab)) sources.push(this.sourceOf(message));
     }
     sources.sort((a, b) => a.order - b.order);

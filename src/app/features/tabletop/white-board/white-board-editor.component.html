@@ -752,7 +752,7 @@
             (pointerup)="onPointerUp($event)"
           >
             @for (tick of stage.ticks('x'); track tick.at) {
-              <span class="text-ui-muted absolute bottom-0 text-[8px] leading-none" [style.left.px]="tick.px + 1">
+              <span class="text-ui-muted absolute bottom-0 text-[8px]/none" [style.left.px]="tick.px + 1">
                 {{ tick.at }}
               </span>
             }
@@ -766,7 +766,7 @@
             (pointerup)="onPointerUp($event)"
           >
             @for (tick of stage.ticks('y'); track tick.at) {
-              <span class="text-ui-muted absolute left-0 text-[8px] leading-none" [style.top.px]="tick.px + 1">
+              <span class="text-ui-muted absolute left-0 text-[8px]/none" [style.top.px]="tick.px + 1">
                 {{ tick.at }}
               </span>
             }

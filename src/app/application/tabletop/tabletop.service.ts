@@ -1,5 +1,6 @@
 import { computed, DestroyRef, inject, Injectable, Injector, Signal, untracked } from '@angular/core';
 import { TRANSLATE_FN } from '@axe/application/i18n/translate.token';
+import type { PointerCoordinate } from '@axe/application/input/pointer-device.service';
 import { RolePermissionService } from '@axe/application/permission/role-permission.service';
 import { ObjectChangeService } from '@axe/application/sync/object-change.service';
 import { ConcealmentService } from '@axe/application/tabletop/concealment.service';
@@ -10,6 +11,7 @@ import { SnackbarService } from '@axe/application/ui/snackbar.service';
 import { TabletopDisplayPreferenceService } from '@axe/application/ui/tabletop-display-preference.service';
 import { ViewModePreferenceService } from '@axe/application/ui/view-mode-preference.service';
 import type { XmlLoadedEvent } from '@axe/core/event/domain-events';
+import type { GameObject } from '@axe/core/sync/game-object';
 import { ObjectSerializer } from '@axe/core/sync/object-serializer';
 import { ObjectStore } from '@axe/core/sync/object-store';
 import { generateUuid } from '@axe/core/util/uuid';
@@ -64,6 +66,15 @@ type LocationName = string;
  * moved with the table in view as its cells change size, out on it or put out of sight from it.
  */
 const SHARED_KINDS = [GameCharacter, Card, CardStack, RangeArea, TextNote, Coin, DiceSymbol] as const;
+
+/** A thing as a save wrote it, to be made in the room, and where it is laid if it goes on the table. */
+export interface WrittenThing extends Pick<XmlLoadedEvent, 'xmlElement' | 'dropPoint' | 'along'> {
+  /**
+   * The point of the table it is laid at, in table px, rather than the one under `dropPoint` on the page;
+   * under the pointer where neither is said.
+   */
+  readonly at?: PointerCoordinate;
+}
 
 @Injectable({ providedIn: 'root' })
 export class TabletopService {
@@ -401,44 +412,52 @@ export class TabletopService {
       }
     }, this.destroyRef);
     this.objectChange.xmlLoaded$.subscribe((event) => {
-      const xmlElement: Element = event.xmlElement;
-      if (xmlElement.tagName === 'chat-tab') this.takeUpSavedNames(xmlElement);
-      if (!this.mayBringIn(xmlElement)) return;
-
-      this.injector.get(TableHistoryService).recordApart(() => this.bringIn(xmlElement, event));
+      if (event.xmlElement.tagName === 'chat-tab') this.takeUpSavedNames(event.xmlElement);
+      this.bringInWritten([event]);
     }, this.destroyRef);
   }
 
   /**
-   * Makes in the room what a file holds, and lays a thing that goes on the table where it was dropped, or
-   * under the pointer where it was dropped nowhere.
+   * Makes in the room what saves hold, those of it this seat may, as one action to take back, and answers
+   * what was made. A thing that goes on the table is laid where it is said to go (see {@link WrittenThing}).
    */
-  private bringIn(xmlElement: Element, event: XmlLoadedEvent): void {
+  bringInWritten(things: readonly WrittenThing[]): GameObject[] {
+    const allowed = things.filter(({ xmlElement }) => this.mayBringIn(xmlElement));
+    if (allowed.length < 1) return [];
+    const made = this.injector.get(TableHistoryService).recordApart(() => allowed.map((thing) => this.bringIn(thing)));
+    if (made.some((object) => object instanceof TabletopObject)) SoundEffect.play(PresetSound.piecePut);
+    return made.filter((object): object is GameObject => object !== null);
+  }
+
+  /** Makes one thing in the room as it was written, or null where there is no room for it or it cannot be read. */
+  private bringIn({ xmlElement, along, dropPoint, at }: WrittenThing): GameObject | null {
     const gameObject = this.objectSerializer.parseXml(xmlElement);
 
     if (gameObject instanceof FloorPicture && !this.injector.get(FloorPictureService).hasRoomOn(this.currentTable)) {
       gameObject.destroy();
-    } else if (gameObject instanceof TabletopObject) {
+      return null;
+    }
+    if (gameObject instanceof TabletopObject) {
       const pick = this.injector.get(TablePickService);
-      const pointer = event.dropPoint ? pick.landingAt(event.dropPoint.x, event.dropPoint.y) : pick.landingAtPointer();
+      const landing = at ?? (dropPoint ? pick.landingAt(dropPoint.x, dropPoint.y) : pick.landingAtPointer());
       const saved = { x: gameObject.location.x, y: gameObject.location.y, z: gameObject.posZ };
       gameObject.location = {
         ...locationOnBench(gameObject.location, ''),
-        x: pointer.x - this.gridSize() / 2,
-        y: pointer.y - this.gridSize() / 2,
+        x: landing.x - this.gridSize() / 2,
+        y: landing.y - this.gridSize() / 2,
       };
-      gameObject.posZ = pointer.z;
+      gameObject.posZ = landing.z;
       claimBroughtInPiece(gameObject, PeerCursor.myCursor?.userId ?? '');
       if (gameObject instanceof GameCharacter) gameObject.partyIdentifier = '';
       this.placeToTabletop(gameObject);
-      if (gameObject instanceof GameCharacter && event.along) this.placePartsOf(gameObject, event.along, saved);
-      SoundEffect.play(PresetSound.piecePut);
+      if (gameObject instanceof GameCharacter && along) this.placePartsOf(gameObject, along, saved);
     } else if (gameObject instanceof ChatTab) {
       this.chatTabList.addChatTab(gameObject);
     }
 
     this.injector.get(ConcealmentService).relinkSwitchesOf(gameObject);
     this.addWhatRoomArchiveLacks();
+    return gameObject;
   }
 
   /**

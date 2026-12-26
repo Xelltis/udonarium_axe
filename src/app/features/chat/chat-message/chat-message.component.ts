@@ -26,6 +26,7 @@ import { ObjectChangeService } from '@axe/application/sync/object-change.service
 import { ConfirmService } from '@axe/application/ui/confirm.service';
 import { ContextMenuAction, ContextMenuService } from '@axe/application/ui/context-menu.service';
 import { MenuLayoutService } from '@axe/application/ui/menu-layout.service';
+import { ModalService } from '@axe/application/ui/modal.service';
 import { PanelService } from '@axe/application/ui/panel.service';
 import { SkinService } from '@axe/application/ui/skin.service';
 import { ThemeService } from '@axe/application/ui/theme.service';
@@ -54,8 +55,13 @@ import {
   buildChatMessageContextMenu,
 } from '@axe/features/chat/chat-message/chat-message-context-menu';
 import { ChatMessageReactionsComponent } from '@axe/features/chat/chat-message/chat-message-reactions.component';
-import { isChatTextHidden, readableChatText } from '@axe/features/chat/chat-message/chat-readable-text';
+import {
+  isChatTextHidden,
+  readableChatText,
+  wordsToTranslate,
+} from '@axe/features/chat/chat-message/chat-readable-text';
 import { CHAT_OFFER_BUTTONS, openChatOffer } from '@axe/features/chat/chat-offer/open-chat-offer';
+import { ChatLineTranslationComponent } from '@axe/features/chat/chat-translation/chat-line-translation.component';
 import { SystemAvatarMenuService } from '@axe/features/chat/system-avatar-menu.service';
 import { DiceRollStageComponent } from '@axe/ui/components/dice-roll-stage/dice-roll-stage.component';
 import { EffectPictureComponent } from '@axe/ui/components/effect-picture/effect-picture.component';
@@ -94,6 +100,7 @@ const LINE_FLASH_MS = 1800;
     DiceRollStageComponent,
     ChatLineEditorComponent,
     EffectPictureComponent,
+    ChatLineTranslationComponent,
   ],
 })
 export class ChatMessageComponent {
@@ -125,6 +132,7 @@ export class ChatMessageComponent {
   private readonly chatPrefs = inject(ChatPreferencesService);
   private readonly contextMenuService = inject(ContextMenuService);
   private readonly confirm = inject(ConfirmService);
+  private readonly modal = inject(ModalService);
   private readonly pointerDeviceService = inject(PointerDeviceService);
   private readonly viewport = inject(ViewportService);
   private readonly panels = inject(PanelService);
@@ -161,7 +169,8 @@ export class ChatMessageComponent {
       message: () => this.chatMessageInput(),
       readOnly: () => this.readOnly(),
     },
-    this.confirm
+    this.confirm,
+    this.modal
   );
 
   /** Whether the pencil is offered on this line. */
@@ -283,6 +292,14 @@ export class ChatMessageComponent {
     return chatMessage.fixd;
   });
 
+  /** The words of the line to be shown in the reader's own language as well, where they ask for that; else null. */
+  protected readonly wordsToTranslate = computed(() => {
+    if (!this.chatPrefs.translate() || this.isEditing()) return null;
+    const message = this.chatMessageInput();
+    this.objectChange.versionOf(message.identifier)();
+    return wordsToTranslate(message, this.canRevealSecret, this.t);
+  });
+
   /** The picture drawn for the app's own lines and a dice bot's; see {@link ChatLineSpeaker.systemAvatarImage}. */
   readonly systemAvatarImage = this.speaker.systemAvatarImage;
 
@@ -339,6 +356,7 @@ export class ChatMessageComponent {
         afterWhisperTargets: abilities.makeAfterWhisper
           ? acts.whisperTargets().map((peer) => ({ identifier: peer.identifier, name: peer.name }))
           : null,
+        afterWhisperGroups: abilities.makeAfterWhisper ? acts.whisperGroups() : [],
         bookmarkKinds: acts.bookmarkKinds(),
         canUndoAfterWhisper: abilities.undoAfterWhisper,
         canPseudoDelete: abilities.pseudoDelete,
@@ -365,10 +383,8 @@ export class ChatMessageComponent {
         },
         shareAsMemo: () => this.clickShareAsMemo(),
         edit: () => this.startEdit(),
-        whisperTo: (identifier) => {
-          const peer = acts.whisperTargets().find((candidate) => candidate.identifier === identifier);
-          if (peer) acts.whisperTo(peer);
-        },
+        whisperTo: (chosen) => acts.whisperTo(chosen),
+        whisperToSeveral: () => void acts.whisperToSeveral(),
         toggleBookmark: (kind) => acts.toggleBookmark(kind),
         undoAfterWhisper: () => acts.undoAfterWhisper(),
         pseudoDelete: () => void acts.pseudoDelete(),

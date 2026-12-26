@@ -39,6 +39,8 @@ test.describe('switches', () => {
       .first()
       .dispatchEvent('click');
     await expect(page.locator('ui-panel').filter({ hasText: title })).toHaveCount(0, { timeout: 5000 });
+    // What the panel stood over is under the pointer now, and a piece there would open its detail over the table.
+    await pointerOff(page);
   }
 
   /**

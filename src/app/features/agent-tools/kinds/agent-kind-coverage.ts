@@ -59,6 +59,7 @@ export const AGENT_KIND_COVERAGE: Readonly<Record<string, AgentKindCoverage>> = 
   'table-move-cost': KIND,
   'board-switch': KIND,
   'switch-flag': KIND,
+  'progress-clock': KIND,
   'board-stash': KIND,
   'fog-memory': KIND,
   'engagement-zone': KIND,
@@ -110,6 +111,10 @@ export const AGENT_KIND_COVERAGE: Readonly<Record<string, AgentKindCoverage>> = 
     why: "Read only as another fork's room is loaded, and folded into the piece's chat palette at once.",
   },
   PeerCursor: { by: 'none', why: "A seat's own presence in the room, which each seat keeps for itself." },
+  'room-bar': {
+    by: 'none',
+    why: 'Whom the game master keeps out of the room, which is for the person who runs it to decide.',
+  },
   node: { by: 'none', why: 'The kind every synced thing is made from; nothing in a room is a bare node.' },
   TabletopObject: { by: 'none', why: 'The kind every thing on the table is made from; nothing is a bare one.' },
   'dungeon-run': { by: 'tools', tools: ['begin_dungeon'] },

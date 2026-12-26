@@ -24,7 +24,7 @@ import { Logger } from '@axe/core/logging/logger';
 import { AudioStorage } from '@axe/core/storage/audio-storage';
 import { ObjectStore } from '@axe/core/sync/object-store';
 import { GameCharacter } from '@axe/domain/character/game-character';
-import { canRoleSpeakTab } from '@axe/domain/chat/chat-tab-permission';
+import { canSpeakInTab } from '@axe/domain/chat/chat-tab-permission';
 import { decodeRangeShapeField } from '@axe/domain/data/range-shape-field';
 import { EffectField } from '@axe/domain/effect/effect-field';
 import { EffectPreset } from '@axe/domain/effect/effect-preset';
@@ -190,7 +190,7 @@ export class HotbarRunnerService {
     const options = slot.options;
     const tab = this.macro.currentTab(options.kind === 'chat' ? options.tab : '');
     if (!tab) return failed('noTab');
-    if (!canRoleSpeakTab(tab, PeerCursor.myRole)) return failed('notAllowed');
+    if (!canSpeakInTab(tab, PeerCursor.mySeat)) return failed('notAllowed');
     if (!this.speakers.maySpeakAs(character.identifier)) return failed('notAllowed');
 
     this.macro

@@ -71,7 +71,7 @@
           >
             <span class="flex w-full min-w-0 items-center gap-1">
               <span
-                class="rounded-ui shrink-0 px-1 text-[10px] leading-tight"
+                class="rounded-ui shrink-0 px-1 text-[10px]/tight"
                 [class]="item.kind === 'shared' ? 'bg-ui-accent-bg text-ui-accent' : 'bg-ui-hover text-ui-muted'"
                 data-testid="chat-bookmark-kind"
                 >{{ 'feature.chat.bookmark.kinds.' + item.kind | transloco }}</span
@@ -81,7 +81,7 @@
               }}</span>
             </span>
             @if (item.named && item.excerpt) {
-              <span class="text-ui-muted line-clamp-2 w-full text-[11px] leading-snug">{{ item.excerpt }}</span>
+              <span class="text-ui-muted line-clamp-2 w-full text-[11px]/snug">{{ item.excerpt }}</span>
             }
             <span class="text-ui-dim w-full truncate text-[10px]"
               >{{ item.tabName }} · {{ item.speaker }} · {{ item.placedAt | date: 'M/d H:mm' }}</span

@@ -1,8 +1,9 @@
-import { ChangeDetectionStrategy, Component, DestroyRef, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, DestroyRef, inject, linkedSignal, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { ChatLogClearReach, ChatLogClearService } from '@axe/application/chat/chat-log-clear.service';
 import { ChatTabEditService, ChatTabPermissionKey } from '@axe/application/chat/chat-tab-edit.service';
 import { ChatTabNameService } from '@axe/application/chat/chat-tab-name.service';
+import { ChatTabReadersService } from '@axe/application/chat/chat-tab-readers.service';
 import { SaveDataService } from '@axe/application/file/save-data.service';
 import { SaveProgress } from '@axe/application/file/save-progress';
 import { TRANSLATE_FN } from '@axe/application/i18n/translate.token';
@@ -20,9 +21,11 @@ import { formatLogMoment } from '@axe/domain/chat/chat-log-rich';
 import { CHAT_LOG_STYLES, ChatLogStyle } from '@axe/domain/chat/chat-log-style';
 import { ChatTab } from '@axe/domain/chat/chat-tab';
 import { ChatTabList } from '@axe/domain/chat/chat-tab-list';
+import { hasChosenReaders } from '@axe/domain/chat/chat-tab-permission';
 import { PeerCursor } from '@axe/domain/peer/peer-cursor';
 import { ChatLogPreviewComponent } from '@axe/features/chat/chat-log-preview/chat-log-preview.component';
 import { ChatLogStylePreferenceService } from '@axe/features/chat/chat-log-style-preference.service';
+import { ChatTabReadersComponent } from '@axe/features/chat/chat-tab-setting/chat-tab-readers.component';
 import { UiEmptyActionComponent } from '@axe/ui/components/empty-state/empty-action.component';
 import { UiEmptyStateComponent } from '@axe/ui/components/empty-state/empty-state.component';
 import { TextTooltipDirective } from '@axe/ui/directives/text-tooltip.directive';
@@ -36,7 +39,14 @@ const TURNED_DOWN_WITHIN_MS = 30_000;
   selector: 'chat-tab-setting',
   templateUrl: './chat-tab-setting.component.html',
   host: { class: 'block h-full' },
-  imports: [TextTooltipDirective, FormsModule, UiEmptyStateComponent, UiEmptyActionComponent, TranslocoModule],
+  imports: [
+    ChatTabReadersComponent,
+    TextTooltipDirective,
+    FormsModule,
+    UiEmptyStateComponent,
+    UiEmptyActionComponent,
+    TranslocoModule,
+  ],
 })
 export class ChatTabSettingComponent {
   private readonly panelService = inject(PanelService);
@@ -50,6 +60,7 @@ export class ChatTabSettingComponent {
   }
   private readonly objectChange = inject(ObjectChangeService);
   private readonly tabEdit = inject(ChatTabEditService);
+  private readonly tabReaders = inject(ChatTabReadersService);
   private readonly destroyRef = inject(DestroyRef);
   private readonly t = inject(TRANSLATE_FN);
   protected readonly tabNames = inject(ChatTabNameService);
@@ -205,6 +216,26 @@ export class ChatTabSettingComponent {
   get canEditTabs(): boolean {
     return this.tabEdit.mayEditTabs();
   }
+
+  /** The selected tab, where this seat may choose who reads it one by one; else null. */
+  protected mayChooseReaders(): ChatTab | null {
+    const tab = this.selectedTab();
+    return tab && this.isEditable && this.tabReaders.mayChoose(tab) ? tab : null;
+  }
+
+  /**
+   * Whether the readers of the selected tab are picked one by one, so that what the roles may do there
+   * is not shown, as nothing of it holds: as the tab stands, and while the game master goes on picking
+   * after the last one picked was taken off.
+   */
+  protected readonly pickingReaders = linkedSignal<{ tab: ChatTab | null; chosen: boolean }, boolean>({
+    source: () => {
+      const tab = this.selectedTab();
+      if (tab) this.objectChange.versionOf(tab.identifier)();
+      return { tab, chosen: !!tab && hasChosenReaders(tab) };
+    },
+    computation: (now, before) => now.chosen || (before?.source.tab === now.tab && !!before?.value),
+  });
 
   /** Whether the read and speak permissions of the selected tab can be changed from this seat. */
   get canEditPermission(): boolean {

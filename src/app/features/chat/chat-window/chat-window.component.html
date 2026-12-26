@@ -19,90 +19,93 @@
        flow it grew the block it sat in, which took its height off the log, so every line the
        reader was looking at moved the moment anybody touched a key. The strip it hangs over is
        always there, whether or not anybody is typing, so nothing moves either way. -->
-  <div class="relative min-h-0 min-w-0 flex-1">
-    <div
-      class="absolute inset-0 overflow-y-auto overscroll-contain"
-      data-testid="chat-log-scroll"
-      [style.padding-bottom.px]="writingStripPx"
-      #logScroll
-    >
-      @if (chatTab()) {
-        <chat-tab [chatTab]="chatTab()" (addMessage)="onAddMessage()"></chat-tab>
-      }
-    </div>
-
-    @if (bookmarksOpen()) {
-      <chat-bookmark-list
-        class="absolute top-1 right-1 z-20 w-80 max-w-[calc(100%-0.5rem)]"
-        (jump)="jumpToBookmark($event)"
-        (closed)="closeBookmarks()"
-      />
-    }
-
-    @if (searchOpen()) {
-      <chat-search-bar
-        class="absolute top-1 right-1 z-20 w-80 max-w-[calc(100%-0.5rem)]"
-        [tab]="chatTab()"
-        [log]="logScroll"
-        [reveal]="revealLine"
-        (closed)="closeSearch()"
-      />
-    }
-
-    @if (newMessageCount() > 0 || !isNearBottom()) {
-      <button
-        type="button"
-        data-testid="chat-scroll-latest"
-        class="bg-ui-accent-solid shadow-ui-md absolute bottom-2.5 left-1/2 z-10 m-0 inline-flex max-w-[calc(100%-1rem)] -translate-x-1/2 cursor-pointer items-center gap-1.5 rounded-full border-none px-3 py-1.25 text-[12px] font-medium whitespace-nowrap text-white transition-[opacity,box-shadow] hover:border-transparent hover:text-white hover:opacity-90 hover:shadow-[0_0_0_2px_var(--ui-accent-glow)] [&_.material-icons]:text-[14px]!"
-        (click)="onClickScrollToBottom()"
-      >
-        @if (newMessageCount() > 0) {
-          <i class="material-icons">arrow_downward</i>
-          <span class="truncate">{{
-            'feature.chat.window.scrollNewCount' | transloco: { count: newMessageCount() }
-          }}</span>
-        } @else {
-          <i class="material-icons">arrow_downward</i>
-          <span class="truncate">{{ 'feature.chat.window.scrollLatest' | transloco }}</span>
-        }
-      </button>
-    }
-
-    @if (chatTabRef()?.writingSpeakers()?.length) {
-      @let writingSpeakersList = chatTabRef()!.writingSpeakers();
-      @let writingOverflow = writingSpeakersList.length - 2;
+  <div class="flex min-h-0 min-w-0 flex-1 flex-col">
+    <chat-tab-readers-band [tab]="chatTab()" />
+    <div class="relative min-h-0 min-w-0 flex-1">
       <div
-        class="from-ui-panel pointer-events-none absolute inset-x-0 bottom-0 flex items-center justify-between gap-2 bg-linear-to-t from-60% to-transparent px-2"
-        [style.height.px]="writingStripPx"
-        data-testid="writing-strip"
-        aria-live="polite"
+        class="absolute inset-0 overflow-y-auto overscroll-contain"
+        data-testid="chat-log-scroll"
+        [style.padding-bottom.px]="writingStripPx"
+        #logScroll
       >
-        @if (writingSpeakersList[0]; as speaker) {
-          <ng-container
-            [ngTemplateOutlet]="writingBadge"
-            [ngTemplateOutletContext]="{ speaker: speaker, tail: false }"
-          ></ng-container>
-        }
-        @if (writingOverflow > 0) {
-          <div
-            class="border-ui-border-panel bg-ui-elevated text-ui-muted inline-flex shrink-0 items-center gap-1.5 rounded-full border border-solid px-2 py-0.5 text-[10px] leading-[1.2]"
-          >
-            {{ 'feature.chat.window.writingOthers' | transloco: { count: writingOverflow } }}
-            <span class="inline-flex items-center gap-0.5">
-              <span class="animate-writing-dot bg-ui-muted block size-1 rounded-full [animation-delay:0.06s]"></span>
-              <span class="animate-writing-dot bg-ui-muted block size-1 rounded-full [animation-delay:0.21s]"></span>
-              <span class="animate-writing-dot bg-ui-muted block size-1 rounded-full [animation-delay:0.36s]"></span>
-            </span>
-          </div>
-        }
-        @if (writingSpeakersList[1]; as speaker) {
-          <ng-container
-            [ngTemplateOutlet]="writingBadge"
-            [ngTemplateOutletContext]="{ speaker: speaker, tail: true }"
-          ></ng-container>
+        @if (chatTab()) {
+          <chat-tab [chatTab]="chatTab()" (addMessage)="onAddMessage()"></chat-tab>
         }
       </div>
-    }
+
+      @if (bookmarksOpen()) {
+        <chat-bookmark-list
+          class="absolute top-1 right-1 z-20 w-80 max-w-[calc(100%-0.5rem)]"
+          (jump)="jumpToBookmark($event)"
+          (closed)="closeBookmarks()"
+        />
+      }
+
+      @if (searchOpen()) {
+        <chat-search-bar
+          class="absolute top-1 right-1 z-20 w-80 max-w-[calc(100%-0.5rem)]"
+          [tab]="chatTab()"
+          [log]="logScroll"
+          [reveal]="revealLine"
+          (closed)="closeSearch()"
+        />
+      }
+
+      @if (newMessageCount() > 0 || !isNearBottom()) {
+        <button
+          type="button"
+          data-testid="chat-scroll-latest"
+          class="bg-ui-accent-solid shadow-ui-md absolute bottom-2.5 left-1/2 z-10 m-0 inline-flex max-w-[calc(100%-1rem)] -translate-x-1/2 cursor-pointer items-center gap-1.5 rounded-full border-none px-3 py-1.25 text-[12px] font-medium whitespace-nowrap text-white transition-[opacity,box-shadow] hover:border-transparent hover:text-white hover:opacity-90 hover:shadow-[0_0_0_2px_var(--ui-accent-glow)] [&_.material-icons]:text-[14px]!"
+          (click)="onClickScrollToBottom()"
+        >
+          @if (newMessageCount() > 0) {
+            <i class="material-icons">arrow_downward</i>
+            <span class="truncate">{{
+              'feature.chat.window.scrollNewCount' | transloco: { count: newMessageCount() }
+            }}</span>
+          } @else {
+            <i class="material-icons">arrow_downward</i>
+            <span class="truncate">{{ 'feature.chat.window.scrollLatest' | transloco }}</span>
+          }
+        </button>
+      }
+
+      @if (chatTabRef()?.writingSpeakers()?.length) {
+        @let writingSpeakersList = chatTabRef()!.writingSpeakers();
+        @let writingOverflow = writingSpeakersList.length - 2;
+        <div
+          class="from-ui-panel pointer-events-none absolute inset-x-0 bottom-0 flex items-center justify-between gap-2 bg-linear-to-t from-60% to-transparent px-2"
+          [style.height.px]="writingStripPx"
+          data-testid="writing-strip"
+          aria-live="polite"
+        >
+          @if (writingSpeakersList[0]; as speaker) {
+            <ng-container
+              [ngTemplateOutlet]="writingBadge"
+              [ngTemplateOutletContext]="{ speaker: speaker, tail: false }"
+            ></ng-container>
+          }
+          @if (writingOverflow > 0) {
+            <div
+              class="border-ui-border-panel bg-ui-elevated text-ui-muted inline-flex shrink-0 items-center gap-1.5 rounded-full border border-solid px-2 py-0.5 text-[10px] leading-[1.2]"
+            >
+              {{ 'feature.chat.window.writingOthers' | transloco: { count: writingOverflow } }}
+              <span class="inline-flex items-center gap-0.5">
+                <span class="animate-writing-dot bg-ui-muted block size-1 rounded-full [animation-delay:0.06s]"></span>
+                <span class="animate-writing-dot bg-ui-muted block size-1 rounded-full [animation-delay:0.21s]"></span>
+                <span class="animate-writing-dot bg-ui-muted block size-1 rounded-full [animation-delay:0.36s]"></span>
+              </span>
+            </div>
+          }
+          @if (writingSpeakersList[1]; as speaker) {
+            <ng-container
+              [ngTemplateOutlet]="writingBadge"
+              [ngTemplateOutletContext]="{ speaker: speaker, tail: true }"
+            ></ng-container>
+          }
+        </div>
+      }
+    </div>
   </div>
   <div
     [attr.data-panel-card]="docked() ? null : ''"

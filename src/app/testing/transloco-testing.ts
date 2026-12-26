@@ -6,11 +6,14 @@ import { readFileSync } from 'fs';
 import { resolve } from 'path';
 import { Observable, of } from 'rxjs';
 
-const jaDict = JSON.parse(readFileSync(resolve(process.cwd(), 'src/assets/i18n/ja.json'), 'utf-8')) as Translation;
-const enDict = JSON.parse(readFileSync(resolve(process.cwd(), 'src/assets/i18n/en.json'), 'utf-8')) as Translation;
-const koDict = JSON.parse(readFileSync(resolve(process.cwd(), 'src/assets/i18n/ko.json'), 'utf-8')) as Translation;
+/** What a thing made from each language comes to, by language. */
+function byLanguage<T>(made: (lang: SupportedLang) => T): Record<SupportedLang, T> {
+  return Object.fromEntries(SUPPORTED_LANGS.map((lang) => [lang, made(lang)])) as Record<SupportedLang, T>;
+}
 
-const dictionaries: Record<SupportedLang, Translation> = { ja: jaDict, en: enDict, ko: koDict };
+const dictionaries = byLanguage(
+  (lang) => JSON.parse(readFileSync(resolve(process.cwd(), `src/assets/i18n/${lang}.json`), 'utf-8')) as Translation
+);
 
 /**
  * A dictionary as Transloco keeps one: every string under the keys that lead to it, joined by dots.
@@ -37,11 +40,7 @@ function flattened(dictionary: Translation): Translation {
  * service copies a dictionary before it changes one, and these are frozen, so no spec can change them
  * for the next.
  */
-const flatDictionaries: Record<SupportedLang, Translation> = {
-  ja: Object.freeze(flattened(jaDict)),
-  en: Object.freeze(flattened(enDict)),
-  ko: Object.freeze(flattened(koDict)),
-};
+const flatDictionaries = byLanguage((lang) => Object.freeze(flattened(dictionaries[lang])));
 
 /**
  * Lays the dictionaries in a Transloco service as loaded. Where the service keeps what it has loaded

@@ -48,12 +48,23 @@ describe('receiveEvents', () => {
     AuthorityEvent.WITHDRAW,
     AuthorityEvent.ROLE_REJECTED,
     AuthorityEvent.ROLL_REJECTED,
+    AuthorityEvent.EXPEL_REJECTED,
+    AuthorityEvent.BARRED_MEMBERS,
   ])('drops %s from a seat that is not the room server', (eventName) => {
     vi.spyOn(Network, 'authorityPeerId', 'get').mockReturnValue(AUTHORITY);
 
     receiveEvents([event(eventName, 'peer-a'), event('UPDATE_GAME_OBJECT', 'peer-a')]);
 
     expect(received.map((message) => message.eventName)).toEqual(['UPDATE_GAME_OBJECT']);
+  });
+
+  it('drops everything from a peer this seat keeps no link with, though another hands it on', () => {
+    const refuses = vi.spyOn(Network.instance, 'refusesPeer').mockImplementation((peerId) => peerId === 'kept-out');
+
+    receiveEvents([event('UPDATE_GAME_OBJECT', 'kept-out'), event('UPDATE_GAME_OBJECT', 'peer-a')]);
+
+    expect(received.map((message) => message.sendFrom)).toEqual(['peer-a']);
+    refuses.mockRestore();
   });
 
   it.each([...LOCAL_ONLY_EVENTS])('drops %s, which only this device tells itself, from anybody', (eventName) => {

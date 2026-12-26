@@ -5,7 +5,7 @@ import { ObjectStore } from '@axe/core/sync/object-store';
 import { ChatLogExporter } from '@axe/domain/chat/chat-log-exporter';
 import { ChatTab } from '@axe/domain/chat/chat-tab';
 import { ChatTabList } from '@axe/domain/chat/chat-tab-list';
-import { canRoleSpeakTab } from '@axe/domain/chat/chat-tab-permission';
+import { canSpeakInTab } from '@axe/domain/chat/chat-tab-permission';
 import { SYSTEM_CHAT_TAB_IDENTIFIER, SYSTEM_CHAT_TAB_NAME } from '@axe/domain/chat/constants';
 import { PeerRole } from '@axe/domain/peer/peer-role';
 import { ReloadCheck } from '@axe/domain/peer/reload-check';
@@ -172,7 +172,7 @@ describe('ChatTabList', () => {
       expect(system.plCanSpeak).toBe(false);
       expect(system.guestCanSpeak).toBe(false);
       expect(system.plCanView).toBe(true);
-      expect(canRoleSpeakTab(system, PeerRole.GameMaster)).toBe(false);
+      expect(canSpeakInTab(system, { role: PeerRole.GameMaster, userId: 'gm' })).toBe(false);
     });
 
     it('sets it right again when it has been made speakable', () => {

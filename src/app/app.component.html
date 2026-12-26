@@ -1,6 +1,6 @@
 @if (overlayMode.active()) {
   @defer (on immediate) {
-    <streaming-overlay />
+    <streaming-overlay class="own-word-size" />
   } @error {
     <ng-container appReloadNotice />
   }
@@ -12,7 +12,7 @@
   -->
   <div
     id="app-table-layer"
-    class="table-inset-x absolute isolate overflow-hidden"
+    class="table-inset-x own-word-size absolute isolate overflow-hidden"
     [class.table-inset-y]="!isTableSplit()"
     [class.invisible]="firstPerson.showing()"
     [attr.inert]="firstPerson.showing() ? '' : null"
@@ -46,7 +46,7 @@
   @if (firstPerson.showing()) {
     <div
       id="app-first-person-layer"
-      class="table-inset-x absolute isolate overflow-hidden"
+      class="table-inset-x own-word-size absolute isolate overflow-hidden"
       [class.table-inset-y]="!isTableSplit()"
       [style.height]="isTableSplit() ? mobile.tableRatio() * 100 + '%' : null"
     >
@@ -60,7 +60,7 @@
   <beat-light />
   @defer (when fightCall.calling(); prefetch when fightCall.near()) {
     @if (fightCall.calling()) {
-      <fight-call />
+      <fight-call class="own-word-size" />
     }
   } @error {
     <ng-container appReloadNotice />
@@ -74,7 +74,7 @@
   }
   @defer (when adventure.isExploring() || adventure.isFighting()) {
     @if (adventure.isExploring() || adventure.isFighting()) {
-      <roll-show />
+      <roll-show class="own-word-size" />
     }
   } @error {
     <ng-container appReloadNotice />
@@ -108,7 +108,14 @@
     <ng-container appReloadNotice />
   }
   @defer (when portraitStage.staged()) {
-    <chat-portrait-stage />
+    <chat-portrait-stage class="own-word-size" />
+  } @error {
+    <ng-container appReloadNotice />
+  }
+  @defer (when progressClocks.isShown()) {
+    @if (progressClocks.isShown()) {
+      <progress-clock-widget />
+    }
   } @error {
     <ng-container appReloadNotice />
   }
@@ -250,13 +257,13 @@
   }
   @defer (when visualNovel.active()) {
     @if (visualNovel.active()) {
-      <visual-novel-overlay />
+      <visual-novel-overlay class="own-word-size" />
     }
   } @error {
     <ng-container appReloadNotice />
   }
   @defer (when tickerWanted()) {
-    <chat-ticker />
+    <chat-ticker class="own-word-size" />
   } @error {
     <ng-container appReloadNotice />
   }
@@ -276,7 +283,7 @@
 }
 @defer (when battleCutIn.active()) {
   @if (battleCutIn.active()) {
-    <battle-cut-in-overlay />
+    <battle-cut-in-overlay class="own-word-size" />
   }
 } @error {
   <ng-container appReloadNotice />

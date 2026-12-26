@@ -25,6 +25,7 @@ import {
   type ChatColorKey,
   type ChatFontKey,
   type ChatSizeKey,
+  tagLanguageOf,
 } from '@axe/domain/chat/chat-decoration';
 import type {
   ChatSyntaxGroup,
@@ -208,15 +209,15 @@ export class ChatToolbarComponent {
     if (written) this.writeBubble(written.written, ink ? this.colorName(ink) : null);
   }
 
-  /** A colour as the notations of the chat write it in the language the screen is in. */
+  /** A colour as the notations of the chat write it for the language the screen is in. */
   private colorName(color: ChatColorKey): string {
-    return CHAT_TAG_NAMES[`color:${color}`][this.language.currentLang()][0];
+    return CHAT_TAG_NAMES[`color:${color}`][tagLanguageOf(this.language.currentLang())][0];
   }
 
   private writeBubble(color: string | null, ink: string | null): void {
     const field = this.field();
     if (!field) return;
-    const notation = color ? bubbleNotationOf(color, this.language.currentLang(), ink) : '';
+    const notation = color ? bubbleNotationOf(color, tagLanguageOf(this.language.currentLang()), ink) : '';
     const { from, to } = field.selection();
     const line = rewriteBubbleNotation(field.text(), notation);
     field.setText(line.text, { from: line.moved(from), to: line.moved(to) });

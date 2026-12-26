@@ -378,6 +378,10 @@ export class PeerCursor extends GameObject {
   static get myRole(): PeerRole {
     return PeerCursor.myCursor?.role ?? DEFAULT_PEER_ROLE;
   }
+  /** This seat as a chat tab asks about it: the local user's role and id. */
+  static get mySeat(): { role: PeerRole; userId: string } {
+    return { role: PeerCursor.myRole, userId: PeerCursor.myUserId };
+  }
   /** Whether the local user is the game master; false until their own cursor exists. */
   static get isMyselfGameMaster(): boolean {
     return PeerCursor.myCursor?.isGameMaster ?? false;

@@ -1,5 +1,6 @@
 import { Logger } from '@axe/core/logging/logger';
 import { Attributes } from '@axe/core/sync/attributes';
+import { carriedAttribute, takeCarriedIdentifier } from '@axe/core/sync/carried-identifiers';
 import { GameObject, ObjectContext } from '@axe/core/sync/game-object';
 import { ObjectFactory } from '@axe/core/sync/object-factory';
 import { decodeEntityReference, encodeAttributeValue, xml2element } from '@axe/core/util/xml-util';
@@ -51,7 +52,8 @@ export class ObjectSerializer {
    * Writes a game object as an XML element named after its alias.
    *
    * Attributes come from toAttributes when the object has it, from the sync data otherwise, and
-   * innerXml supplies the content when defined. Identifiers and versions are not written.
+   * innerXml supplies the content when defined. Identifiers and versions are not written, but for data
+   * that carries every identifier with it (see `writeCarrying`).
    */
   toXml(gameObject: GameObject): string {
     const attributes =
@@ -60,7 +62,7 @@ export class ObjectSerializer {
         : ObjectSerializer.toAttributes(gameObject.toContext().syncData);
     const tagName = gameObject.aliasName;
 
-    let attrStr = '';
+    let attrStr = carriedAttribute(gameObject.identifier);
     for (const name of Object.keys(attributes)) {
       const attribute = encodeAttributeValue(`${attributes[name]}`);
       if (attribute == null) continue;
@@ -113,6 +115,8 @@ export class ObjectSerializer {
 
     const gameObject: GameObject | null = ObjectFactory.instance.create(xmlElement.tagName);
     if (!gameObject) return null;
+    const carried = takeCarriedIdentifier(xmlElement);
+    if (carried) gameObject.takeIdentifier(carried);
 
     if ('parseAttributes' in gameObject) {
       (gameObject as XmlAttributes).parseAttributes(xmlElement);

@@ -1,5 +1,7 @@
 import { cardFrontShownTo, isFaceDownState } from '@axe/domain/card/card-front';
 import { characterOfHolder, handHolderOf, keeperOfHolderOwnedBy } from '@axe/domain/card/hand-location';
+import type { ChatTabPermission } from '@axe/domain/chat/chat-tab-permission';
+import { recipientsOf } from '@axe/domain/chat/whisper-recipients';
 import { DisclosureMode } from '@axe/domain/disclosure/disclosure';
 import { type PartyMemberLike, type PartyPlayersLike, readPartyIdentifiers } from '@axe/domain/party/party-membership';
 import { syncValueOf } from '@axe/domain/replay/replay-diff';
@@ -214,19 +216,17 @@ function textOf(value: unknown): string {
 /**
  * Who may see a chat line as it was said: the speaker and the game master for a secret roll, even
  * one whispered, as its words were kept from the one it was whispered to; those it was whispered to,
- * with its speaker; and otherwise those who may read its tab then.
+ * with its speaker; and otherwise those who may read its tab then, by their role or as those chosen to.
  */
 export function visibilityOfChatLine(
   detail: Readonly<Record<string, unknown>>,
-  tab: { plCanView: boolean; guestCanView: boolean } | null
+  tab: Pick<ChatTabPermission, 'plCanView' | 'guestCanView' | 'readers'> | null
 ): ReplayVisibility {
-  const to = String(detail['to'] ?? '')
-    .trim()
-    .split(/\s+/)
-    .filter((userId) => userId.length > 0);
+  const to = recipientsOf(String(detail['to'] ?? ''));
   if (String(detail['tag'] ?? '').includes('secret')) return { kind: 'direct', to: [] };
   if (to.length > 0) return { kind: 'direct', to };
-  if (tab && !tab.plCanView) return GM_ONLY_VISIBILITY;
+  const readers = recipientsOf(tab?.readers);
+  if (tab && !tab.plCanView) return readers.length > 0 ? { kind: 'direct', to: readers } : GM_ONLY_VISIBILITY;
   if (tab && !tab.guestCanView) return PLAYERS_VISIBILITY;
   return PUBLIC_VISIBILITY;
 }
@@ -249,6 +249,7 @@ export function keepOlderLinesAsSeen(
         {
           plCanView: isTrue(syncValueOf(snapshot.syncData, 'plCanView')),
           guestCanView: isTrue(syncValueOf(snapshot.syncData, 'guestCanView')),
+          readers: textOf(syncValueOf(snapshot.syncData, 'readers')),
         },
       ])
   );

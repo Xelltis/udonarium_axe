@@ -62,6 +62,18 @@
         />
         {{ 'feature.chat.log.omitDeleted' | transloco }}
       </label>
+      @if (mayTranslate()) {
+        <label class="text-ui-muted flex cursor-pointer items-start gap-1.25 text-xs/tight select-none">
+          <input
+            type="checkbox"
+            class="m-0 mt-px size-3.25 shrink-0 cursor-pointer [accent-color:var(--ui-accent)]"
+            data-testid="chat-log-preview-translate"
+            [checked]="withTranslations()"
+            (change)="withTranslations.set($any($event.target).checked)"
+          />
+          {{ 'feature.chat.log.withTranslations' | transloco }}
+        </label>
+      }
       @if (!isSystemTab()) {
         <div
           class="rounded-ui-sm border-ui-border-panel grid grid-cols-2 overflow-hidden border border-solid"
@@ -101,7 +113,11 @@
         } @else {
           <i class="material-icons">download</i>
         }
-        {{ 'feature.chat.log.previewSave' | transloco }}
+        @if (turning(); as told) {
+          {{ 'feature.chat.log.turning' | transloco: told }}
+        } @else {
+          {{ 'feature.chat.log.previewSave' | transloco }}
+        }
       </button>
     </div>
   </aside>

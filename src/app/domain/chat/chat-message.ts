@@ -18,6 +18,7 @@ import { OUT_OF_STORY_TAG } from '@axe/domain/chat/constants';
 import { stampOf } from '@axe/domain/chat/stamp-catalog';
 import { saidWithStamp } from '@axe/domain/chat/stamp-line';
 import { presentedTotalOf } from '@axe/domain/chat/target-number';
+import { recipientsOf, whisperName, writeRecipients } from '@axe/domain/chat/whisper-recipients';
 import { type DiceRollDetail, parseDiceRollDetail } from '@axe/domain/dice/dice-roll-detail';
 import { vnBodyOf } from '@axe/domain/visual-novel/vn-emote';
 import { VN_PORTRAIT_POS_UNSET } from '@axe/domain/visual-novel/vn-portrait-position';
@@ -298,7 +299,7 @@ export class ChatMessage extends ObjectNode implements ChatMessageContext {
   get sendTo(): string[] {
     if (this._to !== this.to) {
       this._to = this.to;
-      this._sendTo = this.to != null && this.to.trim().length > 0 ? this.to.trim().split(/\s+/) : [];
+      this._sendTo = recipientsOf(this.to);
     }
     return this._sendTo;
   }
@@ -547,21 +548,24 @@ export class ChatMessage extends ObjectNode implements ChatMessageContext {
   }
 
   /**
-   * Makes the line a whisper to the user given, named as a whisper is, `speaker > listener`; or
+   * Makes the line a whisper to the users given, named as a whisper is, `speaker > listener`; or
    * whispers it to them instead of whoever it was whispered to afterwards before. Who it was said to
    * in the first place, and under what name, are kept for `undoAfterWhisper`. Nothing changes
    * without anyone to whisper to.
    */
-  makeAfterWhisper(to: string, toName: string, at: number): void {
-    if (!to) return;
+  makeAfterWhisper(to: readonly string[], toNames: readonly string[], at: number): void {
+    const recipients = writeRecipients(to);
+    if (!recipients) return;
     if (!this.isAfterWhisper) {
       this.afterWhisperTo = this.to ?? '';
       this.afterWhisperName = this.name ?? '';
       this.afterWhisperAt = at;
     }
-    this.to = to;
-    const speaker = String(this.afterWhisperName ?? '');
-    this.name = toName ? `${speaker} > ${toName}` : speaker;
+    this.to = recipients;
+    this.name = whisperName(
+      String(this.afterWhisperName ?? ''),
+      toNames.filter((name) => name.length > 0)
+    );
   }
 
   /** Puts an after-the-fact whisper back where it was, said again to whoever it was said to before. */

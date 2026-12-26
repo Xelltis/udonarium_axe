@@ -26,6 +26,7 @@ import { AudioAnalysisService } from '@axe/application/media/audio-analysis.serv
 import { CutInService } from '@axe/application/media/cut-in.service';
 import { MinigameTableShowService } from '@axe/application/minigame/minigame-table-show.service';
 import { RolePermissionService } from '@axe/application/permission/role-permission.service';
+import { ProgressClockService } from '@axe/application/progress-clock/progress-clock.service';
 import { ReplayStateService } from '@axe/application/replay/replay-state.service';
 import { ObjectChangeService } from '@axe/application/sync/object-change.service';
 import { FirstPersonService } from '@axe/application/tabletop/first-person.service';
@@ -67,6 +68,7 @@ import { PeerCursor } from '@axe/domain/peer/peer-cursor';
 import { PeerRole } from '@axe/domain/peer/peer-role';
 import type { Vote } from '@axe/domain/vote/vote';
 import { AlarmEventHandlerService } from '@axe/features/alarm/alarm-event-handler.service';
+import { AwayNoticeEventHandlerService } from '@axe/features/away-notice/away-notice-event-handler.service';
 import { BattleChatEventHandlerService } from '@axe/features/battle-cut-in/battle-chat-event-handler.service';
 import { BattleCutInEventHandlerService } from '@axe/features/battle-cut-in/battle-cut-in-event-handler.service';
 import { BattleCutInOverlayComponent } from '@axe/features/battle-cut-in/battle-cut-in-overlay/battle-cut-in-overlay.component';
@@ -83,6 +85,7 @@ import { ResetUndoEventHandlerService } from '@axe/features/character/reset-undo
 import { ChatPortraitStageComponent } from '@axe/features/chat/chat-portrait-stage/chat-portrait-stage.component';
 import { ChatSettingsEventHandlerService } from '@axe/features/chat/chat-settings-event-handler.service';
 import { ChatSoundEventHandlerService } from '@axe/features/chat/chat-sound-event-handler.service';
+import { ChatTabReadersEventHandlerService } from '@axe/features/chat/chat-tab-readers-event-handler.service';
 import { ChatTickerComponent } from '@axe/features/chat/chat-ticker/chat-ticker.component';
 import { StampPackDropEventHandlerService } from '@axe/features/chat/stamp-pack-panel/stamp-pack-drop-event-handler.service';
 import { ChohanEventHandlerService } from '@axe/features/chohan/chohan-event-handler.service';
@@ -90,6 +93,7 @@ import { ChohanTableShowComponent } from '@axe/features/chohan/chohan-table-show
 import { DiceChatEventHandlerService } from '@axe/features/dice/dice-chat-event-handler.service';
 import { DiceThrowEventHandlerService } from '@axe/features/dice/dice-throw-event-handler.service';
 import { SealedDiceEventHandlerService } from '@axe/features/dice/sealed-dice-event-handler.service';
+import { DocumentsEventHandlerService } from '@axe/features/documents/documents-event-handler.service';
 import { AskBandComponent } from '@axe/features/dungeon-run/ask-band/ask-band.component';
 import { DungeonRunEventHandlerService } from '@axe/features/dungeon-run/dungeon-run-event-handler.service';
 import { ExploreBandComponent } from '@axe/features/dungeon-run/explore-band/explore-band.component';
@@ -110,10 +114,12 @@ import { GpuNoticeComponent } from '@axe/features/gpu-notice/gpu-notice.componen
 import { HotbarBarComponent } from '@axe/features/hotbar/hotbar-bar/hotbar-bar.component';
 import { ShortcutSheetComponent } from '@axe/features/keyboard/shortcut-sheet.component';
 import { TabletopShortcutEventHandlerService } from '@axe/features/keyboard/tabletop-shortcut-event-handler.service';
+import { ExpelEventHandlerService } from '@axe/features/lobby/expel-event-handler.service';
 import { InviteJoinComponent } from '@axe/features/lobby/invite-join/invite-join.component';
 import { NetworkEventHandlerService } from '@axe/features/lobby/network-event-handler.service';
 import { NetworkIndicatorComponent } from '@axe/features/lobby/network-indicator/network-indicator.component';
 import { PeerHeartbeatEventHandlerService } from '@axe/features/lobby/peer-heartbeat-event-handler.service';
+import { MapImportEventHandlerService } from '@axe/features/map-import/map-import-event-handler.service';
 import { BeatLightComponent } from '@axe/features/media/beat-light/beat-light.component';
 import { CutInEventHandlerService } from '@axe/features/media/cut-in-event-handler.service';
 import { MiniJukeboxComponent } from '@axe/features/media/mini-jukebox/mini-jukebox.component';
@@ -134,7 +140,9 @@ import { ReplayStagingBannerComponent } from '@axe/features/replay/replay-stagin
 import { RoomArchiveEventHandlerService } from '@axe/features/room-archive/room-archive-event-handler.service';
 import { RoomRestoreBannerComponent } from '@axe/features/room-archive/room-restore-banner/room-restore-banner.component';
 import { RoomRestoreOfferService } from '@axe/features/room-archive/room-restore-banner/room-restore-offer.service';
+import { ScenarioPackEventHandlerService } from '@axe/features/scenario-pack/scenario-pack-event-handler.service';
 import { SceneAskEventHandlerService } from '@axe/features/scene/scene-ask-event-handler.service';
+import { ShelfEventHandlerService } from '@axe/features/shelf/shelf-event-handler.service';
 import { SicboEventHandlerService } from '@axe/features/sicbo/sicbo-event-handler.service';
 import { SicboTableShowComponent } from '@axe/features/sicbo/sicbo-table-show/sicbo-table-show.component';
 import { StatusAilmentEffectEventHandlerService } from '@axe/features/status-ailment/status-ailment-effect-event-handler.service';
@@ -169,6 +177,7 @@ import { CompassComponent } from '@axe/features/widgets/compass/compass.componen
 import { ConnectionQualityComponent } from '@axe/features/widgets/connection-quality/connection-quality.component';
 import { DigitalClockComponent } from '@axe/features/widgets/digital-clock/digital-clock.component';
 import { GameClockWidgetComponent } from '@axe/features/widgets/game-clock/game-clock-widget.component';
+import { ProgressClockWidgetComponent } from '@axe/features/widgets/progress-clock/progress-clock-widget.component';
 import { RenderStatsComponent } from '@axe/features/widgets/render-stats/render-stats.component';
 import { TurnBarComponent } from '@axe/features/widgets/turn-bar/turn-bar.component';
 import { PanelDockLayerComponent } from '@axe/ui/components/panel-dock-layer/panel-dock-layer.component';
@@ -197,6 +206,7 @@ import { version as APP_VERSION } from '@pkg';
     RenderStatsComponent,
     DigitalClockComponent,
     GameClockWidgetComponent,
+    ProgressClockWidgetComponent,
     CompassComponent,
     TurnBarComponent,
     VoteWidgetComponent,
@@ -290,6 +300,7 @@ export class AppComponent {
   /** Whether the page was opened from an invitation, which the join is fetched for only then. */
   protected readonly invited = parseInviteLink(location.hash) !== null;
   protected readonly widgets = inject(WidgetVisibilityService);
+  protected readonly progressClocks = inject(ProgressClockService);
   private readonly rolePermission = inject(RolePermissionService);
   /**
    * Whether this seat draws the game master's bar, which only the game master does while it is not
@@ -382,6 +393,8 @@ export class AppComponent {
     inject(DiceThrowService);
     inject(ChatSettingsEventHandlerService);
     inject(ChatSoundEventHandlerService);
+    inject(ChatTabReadersEventHandlerService);
+    inject(AwayNoticeEventHandlerService);
     inject(TurnSoundEventHandlerService);
     inject(TurnFocusEventHandlerService);
     inject(ViewGatherEventHandlerService);
@@ -407,6 +420,7 @@ export class AppComponent {
     inject(CutInEventHandlerService);
     inject(MixEventHandlerService);
     inject(NetworkEventHandlerService);
+    inject(ExpelEventHandlerService);
     inject(PeerHeartbeatEventHandlerService);
     inject(RoomArchiveEventHandlerService);
     inject(ReplayEventHandlerService);
@@ -418,6 +432,10 @@ export class AppComponent {
     inject(MovePlanEventHandlerService);
     inject(CcfoliaRoomImportEventHandlerService);
     inject(StampPackDropEventHandlerService);
+    inject(ScenarioPackEventHandlerService);
+    inject(MapImportEventHandlerService);
+    inject(DocumentsEventHandlerService);
+    inject(ShelfEventHandlerService);
     inject(FogMemoryEventHandlerService);
     inject(SceneAskEventHandlerService);
     inject(CutInService);

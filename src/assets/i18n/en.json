@@ -33,7 +33,9 @@
       "ja": "日本語",
       "en": "English",
       "ko": "한국어",
-      "switchTooltip": "Switch language"
+      "zh-Hans": "简体中文",
+      "zh-Hant": "繁體中文",
+      "switchTooltip": "Choose the language"
     },
     "chat": {
       "systemName": "System",
@@ -44,6 +46,12 @@
       "auto": "Theme: Auto",
       "dark": "Theme: Dark",
       "light": "Theme: Light"
+    },
+    "wordSize": {
+      "standard": "Text size: Standard",
+      "large": "Text size: Large",
+      "extraLarge": "Text size: Extra large",
+      "small": "Text size: Small"
     },
     "motion": {
       "auto": "Animation: Auto",
@@ -78,6 +86,7 @@
       "characterRoster": "Characters on the table",
       "handOverview": "Everyone's hands",
       "roomSnapshot": "Auto Save",
+      "scenarioPack": "Scenario parts",
       "replay": "Replay",
       "popOut": "Open in its own window",
       "joinWindow": "Add to a window already open, as a tab",
@@ -2488,6 +2497,7 @@
         "copyWithheld": "This cannot be copied: part of it came from a room server in its withheld shape.",
         "saveWithheld": "This cannot be saved: part of it came from a room server in its withheld shape.",
         "saveFaceHidden": "This cannot be saved: its front or face is not shown to you.",
+        "saveUndisclosed": "Its contents are not disclosed to you, so it cannot be saved",
         "saveSealed": "A sealed die cannot be saved, as its face is in this browser alone. Reveal it first.",
         "popupWidth": "Popup width",
         "popupMaxHeight": "Popup max height",
@@ -2778,7 +2788,11 @@
           "nextTarget": "Target the pieces of the other side one at a time, nearest first",
           "disclosure": "Switch who the picked pieces are disclosed to (GM only ⇔ everyone)",
           "ruler": "Take up or put away the ruler",
-          "enter": "Confirm the targets picked for an effect",
+          "walk": "Walk the picked pieces a cell (W is up the screen)",
+          "walkHex": "Walk the picked pieces a cell (W and S up and down, A, D, Z and C aslant)",
+          "copy": "Copy what is picked",
+          "paste": "Paste what was copied, in another room too",
+          "enter": "Confirm the targets picked for an effect, or walk the way drawn",
           "escape": "Stop picking targets, or drop the selection",
           "undo": "Undo what you did",
           "redo": "Redo what you undid"
@@ -5197,6 +5211,19 @@
         "deleteRoomHint": "Everyone in the room leaves, and the room is removed from the server. Only a GM of the room can delete it.",
         "serverBehind": "The room server runs an older version, so some features are unavailable until it is updated."
       },
+      "expel": {
+        "act": "Have them leave",
+        "more": "What to do about {{name}}",
+        "ask": "Have “{{name}}” leave the room?",
+        "bar": "Keep them from coming back into this room",
+        "barHintPeers": "Opening the page anew, they may come in as another participant",
+        "barHintServer": "Somebody not logged in can come back as another participant",
+        "done": "“{{name}}” was made to leave",
+        "rejected": "They could not be made to leave. They have left already, or are a GM now",
+        "listTitle": "People kept out",
+        "listHint": "Let back in, they can enter the room again. A saved room does not hold this list",
+        "admit": "Let back in"
+      },
       "lobby": {
         "title": "Lobby",
         "reload": "Refresh list",
@@ -5288,6 +5315,7 @@
         "roomServerRefused": "The room server refused the connection ({{code}})",
         "roomServerUnauthorized": "Your login expired, or you logged in as someone else. Please join the room again.",
         "roomServerDeleted": "The room's GM or the room server's operator deleted the room",
+        "expelled": "The GM had you leave this room",
         "roomServerBanned": "The room server's operator has blocked this account or connection, so you cannot be in the room."
       },
       "deleteRoom": {
@@ -5501,7 +5529,11 @@
         "recentSpeakers": "Spoken as lately",
         "otherSpeakers": "Other characters",
         "toEveryone": "To everyone",
-        "whisperTo": "Whisper to {{name}}",
+        "whisperTo": "Whisper: {{name}}",
+        "recentGroups": "Recent groups",
+        "whisperSeats": "In the room",
+        "keptFromGameMaster": "The GM cannot see this",
+        "addGameMaster": "Add the GM",
         "viewOnly": "View only — you can't post in this tab",
         "diceBotNotFound": "* Dice bot not found",
         "colorSetting": "Color settings",
@@ -5600,6 +5632,8 @@
         "selectText": "Select text",
         "afterWhisper": "Whisper it afterwards",
         "afterWhisperTo": "Whisper to",
+        "afterWhisperSeveral": "Choose several…",
+        "afterWhisperGo": "Whisper it",
         "afterWhisperNobody": "Whisper it afterwards (nobody to choose)",
         "undoAfterWhisper": "Undo the whisper and show it to everyone",
         "deleteLine": "Delete",
@@ -5759,6 +5793,14 @@
         "changeImage": "Change the {{kind}} picture",
         "resetImage": "Restore the default picture"
       },
+      "tabReaders": {
+        "band": "Can read this tab: {{names}}",
+        "mark": "Only those picked can read this tab",
+        "master": "GM",
+        "tab": " “{{name}}”",
+        "wasReader": "{{name}} could read{{tabs}}",
+        "letBack": "Let them read it"
+      },
       "tabSetting": {
         "deleteTurnedDown": "The room server put the tab back. Only the GM may delete a tab holding dice the server rolled, whispers you cannot see included.",
         "panelTitle": "Chat tab settings",
@@ -5769,6 +5811,17 @@
         "createTab": "Create tab",
         "tabNameLabel": "Tab name",
         "tabNamePlaceholder": "Enter tab name",
+        "readers": {
+          "label": "Who can read it",
+          "byRole": "By role",
+          "byChoice": "Pick people",
+          "chosenNote": "Only those picked and the GM can read it and speak in it. Nobody else sees the tab at all.",
+          "noneYet": "The roles decide, as now, until you pick somebody.",
+          "masterOnly": "Only the GM can read it now.",
+          "nobodyHere": "Nobody in the room to pick",
+          "gone": "Left the room: {{name}}",
+          "handOver": "Hand over to…"
+        },
         "permissionLabel": "View / speak permissions",
         "permView": "View",
         "permSpeak": "Speak",
@@ -5809,6 +5862,8 @@
         "previewSample": "Nothing has been said yet, so a sample conversation is shown.",
         "omitDeleted": "Leave deleted lines out of the log",
         "omitDeletedHint": "Deleted lines are left out of the saved log",
+        "withTranslations": "Include translations",
+        "turning": "Translating ({{done}}/{{all}})",
         "styles": {
           "standard": {
             "name": "Standard",
@@ -6204,6 +6259,17 @@
         "bubbleOf": "Make the bubble {{color}}",
         "clearBubbleInk": "Write it in the line’s own colour",
         "bubbleInkOf": "Write it in {{color}}"
+      },
+      "translation": {
+        "section": "Translation",
+        "show": "Translate lines in other languages",
+        "hint": "Shows a small translation under each line that is not in the language of your screen. It is made inside this browser and sent nowhere. The browser fetches each language the first time it is needed",
+        "notHere": "This browser cannot translate. A recent Chrome or Edge on a computer can",
+        "cannot": "This browser cannot translate these languages: {{languages}}",
+        "from": "Translated from {{language}}",
+        "fetch": "Translate from {{language}}",
+        "fetchHint": "The browser fetches what it needs to translate. After that, translations appear at once",
+        "fetching": "Getting ready to translate {{language}} ({{percent}}%)"
       }
     },
     "visualNovel": {
@@ -6991,6 +7057,40 @@
         "model_roof_hologram": "Sign of light",
         "model_roof_helipad": "Helipad",
         "model_roof_garden": "Roof garden"
+      }
+    },
+    "mapImport": {
+      "title": "Make a table of a map",
+      "name": "Name of the table",
+      "size": "{{cols}} × {{rows}} squares",
+      "noPicture": "This file holds no picture. Pick one for the floor in the settings of the table made",
+      "skipped": "Left out {{count}} walls, doors and lights that could not be read",
+      "bring": "What to bring",
+      "part": {
+        "walls": "Walls",
+        "things": "Outlines of things (pillars, trees)",
+        "doors": "Doors",
+        "lights": "Lights"
+      },
+      "blocks": "The walls come to {{count}} blocks (lines that run on straight are one)",
+      "many": "That is over 1,000 blocks, which may slow the table down",
+      "look": "How the walls look",
+      "asPicture": "As in the picture (unseen walls stop moves, sight and light)",
+      "standing": "Stand the walls up as blocks",
+      "dark": "Make it dark, lit by its lights",
+      "make": "Make the table",
+      "making": "Making “{{name}}”",
+      "made": "Made the table “{{name}}”",
+      "goTo": "Turn to it",
+      "unreadable": "“{{name}}” could not be read as a map",
+      "pictureTooLarge": "The picture of the map could not be brought under 2 MB",
+      "failed": "The table could not be made",
+      "tag": "Maps",
+      "button": "Load a map",
+      "piece": {
+        "wall": "Wall",
+        "door": "Door",
+        "light": "Light"
       }
     },
     "roomArchive": {
@@ -7966,6 +8066,7 @@
         "deal": "Deal cards",
         "handout": "Handout",
         "clock": "Story time",
+        "progress": "Move a progress clock",
         "focus": "Bring the view",
         "turn": "Turns",
         "timer": "Timer",
@@ -8304,6 +8405,8 @@
       },
       "clockSteps": "Steps (negative goes back)",
       "clockHint": "Moves the room's clock as it is set up, and says so in the chat where the clock is set to. On a table whose sky follows the story time, the sky changes too. A clock told by the hour keeps its part of the day, and one told by parts keeps its time.",
+      "progressBy": "Segments to fill (minus to go back)",
+      "progressHint": "Moves the clock of the name chosen. One shown to the GM only moves only when the GM presses.",
       "focusOn": {
         "host": "To the switch",
         "presser": "To the presser's piece",
@@ -8336,7 +8439,211 @@
       "timersFull": "A room runs up to {{max}} timers at once",
       "timerPanel": "Timers"
     },
+    "awayNotice": {
+      "whisper": {
+        "title": "A whisper from {{speaker}}",
+        "body": "Open it to read"
+      },
+      "line": {
+        "title": "{{speaker}} ({{tab}})"
+      },
+      "turn": {
+        "title": "Your turn",
+        "body": "It is {{name}}'s turn (round {{round}})"
+      },
+      "rollCall": {
+        "title": "Roll call"
+      },
+      "vote": {
+        "title": "Vote: {{title}}",
+        "body": "Your answer is asked for"
+      },
+      "alarm": {
+        "title": "Alarm: {{title}}",
+        "body": "Time is up"
+      }
+    },
+    "scenarioPack": {
+      "tabExport": "Write out",
+      "tabAdd": "Add",
+      "exportHint": "Puts only what you pick into one zip. Picking a scene brings the table, the cast and the cut-ins it uses.",
+      "addHint": "Adds what you pick from such a zip, or from a saved room, to this room. Nothing here is taken away.",
+      "kind": {
+        "scene": "Scenes",
+        "table": "Tables",
+        "character": "Characters",
+        "card": "Cards",
+        "note": "Notes",
+        "scenarioText": "Scenario texts",
+        "cutIn": "Cut-ins",
+        "effect": "Effects",
+        "diceTable": "Dice tables"
+      },
+      "unnamed": "(no name)",
+      "usedBy": "Used in “{{name}}”",
+      "leftOut": "“{{name}}” uses this",
+      "sameName": "One of this name is here",
+      "sounds": "Include the music files",
+      "soundsHint": "Make sure you may hand them out ({{count}})",
+      "fileName": "File name",
+      "fileDefault": "scenario",
+      "total": "{{count}} items, about {{size}}",
+      "save": "Write the zip",
+      "saving": "Writing… {{percent}}%",
+      "nothingToExport": "Nothing to write out yet",
+      "choose": "Choose a zip",
+      "contents": "What is in “{{name}}”",
+      "keeps": "Nothing here is taken away",
+      "cancel": "Cancel",
+      "add": "Add to this room",
+      "adding": "Adding…",
+      "added": "Added {{count}} items. Characters are in the shared inventory, cards and notes out of sight",
+      "unreadable": "There is nothing to add in “{{name}}”",
+      "notAllowed": "Only the GM may bring data into this room",
+      "all": "All",
+      "way": {
+        "title": "Loading a room",
+        "ask": "Replacing the room takes away everything here and puts the loaded room in its place.",
+        "replace": "Replace the room",
+        "pick": "Pick what to add",
+        "leave": "Cancel"
+      }
+    },
+    "shelf": {
+      "title": "My shelf",
+      "open": "Open my shelf",
+      "told": "{{name}} ({{savedAt}}, {{size}})",
+      "unnamed": "No name",
+      "kind": {
+        "piece": "Pieces",
+        "sheet": "Sheets",
+        "thing": "Table items",
+        "room": "Rooms"
+      },
+      "menu": {
+        "keep": "Put on my shelf",
+        "keepAll": "Put {{count}} on my shelf"
+      },
+      "search": "Find by name",
+      "notFound": "Nothing found",
+      "empty": {
+        "piece": "No pieces yet. Right-click a piece on the table and choose “Put on my shelf”, or drag it here",
+        "sheet": "No sheets yet. Pick a piece and press the button above to put its sheet here",
+        "thing": "Nothing yet. Right-click terrain, a card or the like and choose “Put on my shelf”, or drag it here",
+        "room": "No rooms yet. Name the room you are in and press “Save this room to the shelf”"
+      },
+      "keepChosen": {
+        "piece": "Put the picked pieces here",
+        "sheet": "Put the picked piece’s sheet here",
+        "thing": "Put the picked items here"
+      },
+      "roomName": "Room name",
+      "keepRoom": "Save this room to the shelf",
+      "name": "Name",
+      "folder": "Folder",
+      "noFolder": "None",
+      "bringOut": "Place on the table",
+      "openRoom": "Open this room",
+      "openRoomConfirm": "This replaces the table you have now with “{{name}}”. What is on it will be gone. Open it?",
+      "fillIn": "Add to the picked piece’s sheet",
+      "makeWith": "Make a piece with this sheet",
+      "update": "Update from the picked piece",
+      "updateWith": "Update from “{{name}}” on the table",
+      "updateRoom": "Update from this room",
+      "sheetWhole": "Whole sheet",
+      "sheetPart": "Part of a sheet",
+      "usage": "{{count}} kept, {{size}} used",
+      "writeOut": "Export shelf",
+      "readIn": "Import",
+      "fileName": "my-shelf",
+      "dropHere": "Let go here to put it on the shelf",
+      "kept": "Put “{{name}}” on the shelf",
+      "keptAll": "Put {{count}} on the shelf",
+      "updated": "Updated “{{name}}” on the shelf",
+      "updatedAll": "Updated {{count}} on the shelf",
+      "someRefused": " ({{count}} could not be put there)",
+      "removed": "Took “{{name}}” off the shelf",
+      "refused": {
+        "withheld": "It is face down to you and its contents never arrived, so it cannot go on the shelf",
+        "faceHidden": "You cannot see its face, so it cannot go on the shelf",
+        "undisclosed": "Its contents are not disclosed to you, so it cannot go on the shelf",
+        "notYours": "You may not handle this piece, so it cannot go on the shelf"
+      },
+      "unusable": "This browser cannot keep a shelf. Save pieces to a file with “Save” on their sheet, and the room with “Save” under Save & Load in the menu",
+      "full": "Could not be kept. The browser may be out of room. Delete what you do not need from the shelf and try again",
+      "unreadable": "“{{name}}” on the shelf could not be read",
+      "notShelf": "This is not a zip of an exported shelf, so it was not imported",
+      "takenIn": "Imported {{count}} to the shelf",
+      "copied": "Copied “{{name}}”. Paste with Ctrl+V",
+      "copiedAll": "Copied {{count}}. Paste with Ctrl+V",
+      "nothingCopied": "Nothing has been copied. Pick a piece and press Ctrl+C",
+      "guest": "You cannot place anything while watching",
+      "sheetNoPiece": "Pick a piece on the table to add the sheet to",
+      "sheetAdded": "Added “{{sheet}}” to the sheet of “{{name}}”",
+      "twin": {
+        "ask": "“{{name}}” is on the shelf already. What should happen?",
+        "askAll": "{{count}} of the same names are on the shelf already. What should happen?",
+        "update": "Update the shelf",
+        "add": "Add separately",
+        "leave": "Cancel"
+      }
+    },
+    "documents": {
+      "title": "PDF documents",
+      "about": "Reads PDFs such as rulebooks and scenarios. The files stay in this browser and are never sent to anyone",
+      "add": "Open a PDF",
+      "empty": "Nothing here yet. Choose a file with “Open a PDF”, or drop one here",
+      "note": "Page {{page}} of {{pages}} · {{size}}",
+      "notPdf": "That is not a PDF file, so it could not be opened",
+      "unkept": "This browser could not keep the file, so it can be read only until this page is closed",
+      "unkeptMark": "not kept",
+      "unreadable": "“{{name}}” could not be read as a PDF",
+      "gone": "The file of “{{name}}” is no longer in this browser. Please choose it again with “Open a PDF”",
+      "removeTitle": "Delete the document",
+      "removeAsk": "“{{name}}” and its bookmarks will be deleted from this browser. The original file is not deleted. Is that all right?",
+      "passwordAsk": "Password to open “{{name}}”",
+      "passwordWrong": "That password is wrong. Password to open “{{name}}”",
+      "openIt": "Open",
+      "list": "List",
+      "contents": "Contents",
+      "marks": "Bookmarks",
+      "search": "Search",
+      "searchFor": "Words to look for",
+      "searching": "Looking at page {{page}} of {{pages}}",
+      "found": "{{count}} found",
+      "noWords": "Nothing found. A PDF with no words in it, only pictures, cannot be searched",
+      "pageOf": "Page {{page}}",
+      "pageNumber": "Page number",
+      "previous": "Previous page",
+      "next": "Next page",
+      "smaller": "Zoom out",
+      "larger": "Zoom in",
+      "fit": "Fit to the width",
+      "markHere": "Bookmark this page",
+      "markName": "Name of the bookmark",
+      "noMarks": "No bookmarks yet. The bookmark button at the lower left marks the open page",
+      "show": "Show this page",
+      "shown": "Page {{page}} is now on everyone’s screen",
+      "notShown": "Page {{page}} could not be shown",
+      "shownName": "{{name}} p.{{page}}"
+    },
     "soundSettings": {
+      "noticeHeading": "Notices while you look elsewhere",
+      "notice": {
+        "hint": "Only while you look at another tab or application. Yours alone, kept in this browser.",
+        "title": "Count new lines in the page title",
+        "browser": "Show browser notifications",
+        "unsupported": "This browser cannot show notifications. The count in the title still works.",
+        "denied": "Notifications are blocked in the browser. Allow them for this site from the icon left of the address.",
+        "kindsLabel": "What to be told of",
+        "kind": {
+          "turn": "Your character's turn",
+          "whisper": "Whispers (without the words)",
+          "called": "Lines with your or your character's name",
+          "asked": "Roll calls, votes and alarms",
+          "lines": "Every line"
+        }
+      },
       "ownHeading": "Your volume",
       "ownHint": "Only you hear these, and they are saved in this browser. Turn each kind off with the button on the left.",
       "chatHeading": "Chat notification",
@@ -8661,6 +8968,25 @@
       "sky_0": "Night (0:00)",
       "sky_3": "Small hours (3:00)"
     },
+    "progressClock": {
+      "title": "Progress clocks",
+      "setting": "Make and change clocks",
+      "defaultName": "Clock",
+      "label": "{{name}} {{filled}}/{{segments}}",
+      "full": "Full",
+      "none": "There are no clocks yet. They show once the GM makes one",
+      "color": "Colour",
+      "name": "Name",
+      "segments": "Segments",
+      "newName": "Name of a new clock",
+      "add": "Make",
+      "masterOnly": "Show to the GM only",
+      "masterOnlyLater": "Available once the room server is updated",
+      "openToPlayers": "Players may move it too",
+      "announces": "Say it in the chat when moved",
+      "announce": "{{name}}: {{filled}}/{{segments}}",
+      "announceFull": "{{name}}: {{filled}}/{{segments}}, full"
+    },
     "scene": {
       "title": "Scenes",
       "create": "From the board",
@@ -8891,7 +9217,7 @@
       "sections": "Scenes of play",
       "allSections": "All",
       "notFound": "No feature answers that",
-      "manual": "Manual",
+      "manual": "Manual (in Japanese)",
       "unplaced": "The button below is on no menu of this device. It opens from here",
       "placeInside": "{{menu}}, under “{{group}}”",
       "showPlace": "Show where it is",
@@ -9092,6 +9418,11 @@
           "summary": "Light or dark, the colours of the panels (the skin), and whether effects move.",
           "keywords": "dark mode light colours colors palette animation reduced motion background"
         },
+        "wordSize": {
+          "name": "Text size of the screen",
+          "summary": "Draws the words of the panels and menus small, standard, large or extra large, on this device only.",
+          "keywords": "font text size larger smaller zoom readable accessibility"
+        },
         "denseLayout": {
           "name": "Dense layout",
           "summary": "Makes the menu column, the buttons of the GM and PL tools and the faces in the chat log smaller, so more of the table shows. Kept in this browser alone.",
@@ -9109,8 +9440,8 @@
         },
         "language": {
           "name": "Language",
-          "summary": "Switches the words on screen between Japanese, English and Korean.",
-          "keywords": "Japanese English Korean 日本語 한국어 translation locale"
+          "summary": "Chooses the words on screen from Japanese, English, Korean and Chinese, Simplified or Traditional.",
+          "keywords": "Japanese English Korean Chinese Simplified Traditional 日本語 한국어 中文 translation locale"
         },
         "pieceOverlays": {
           "name": "What is shown over pieces",
@@ -9326,6 +9657,11 @@
           "summary": "Moves the hour of the story on, and turns the sky with the time of day.",
           "keywords": "game clock time day night dawn dusk sky"
         },
+        "progressClock": {
+          "name": "Progress clocks",
+          "summary": "Circles parted into segments, filled one at a time for all to see, such as “guards arrive: 6”. The GM can keep some to themselves.",
+          "keywords": "clock progress countdown threat segments blades gauge"
+        },
         "switch": {
           "name": "Switches",
           "summary": "A thing on the table that, pressed, does what the GM set it to: says a line, plays an effect, brings things out.",
@@ -9388,6 +9724,12 @@
           "summary": "Marks a line so you can come straight back to it later.",
           "way": "Rest the pointer on a line and press the bookmark button on the row of tools that comes out.",
           "keywords": "bookmark mark pin save"
+        },
+        "chatTranslation": {
+          "name": "Translated lines",
+          "summary": "Shows a small translation under each line that is not in the language of your screen. It is made on your device and sent nowhere.",
+          "keywords": "translate translation language Japanese Korean Chinese foreign multilingual",
+          "way": "Open “Chat settings” from the gear in the chat and tick “Translate lines in other languages”."
         },
         "stamps": {
           "name": "Stamps",
@@ -9530,6 +9872,21 @@
           "summary": "Makes the room as it stands the one this browser opens Axe on.",
           "keywords": "start room default template initial sample"
         },
+        "scenarioPack": {
+          "name": "Scenario parts",
+          "summary": "Writes the tables, scenes, characters and more you pick into one zip, and adds them to another room without taking anything away.",
+          "keywords": "export import pack add distribute parts episode"
+        },
+        "shelf": {
+          "name": "My shelf",
+          "summary": "Keeps pieces, sheets, terrain, rooms and more in this browser to bring out in another room. Pieces can be pasted with Ctrl+C and Ctrl+V as well.",
+          "keywords": "shelf library copy paste reuse template storage another room"
+        },
+        "documents": {
+          "name": "PDF documents",
+          "summary": "Reads rulebooks and scenarios beside the table, and shows everyone only the page you choose. The file itself is never sent to anyone.",
+          "keywords": "pdf rulebook scenario handout document book read bookmark contents search show"
+        },
         "roomSnapshot": {
           "name": "Auto-save and restore",
           "summary": "Puts the room back as it was, from the copies this browser keeps by itself.",
@@ -9539,6 +9896,12 @@
           "name": "Session log (replay)",
           "summary": "Records what happens at the table, to read back, play again, edit and write out as a video.",
           "keywords": "replay log record video MP4 playback"
+        },
+        "mapImport": {
+          "name": "Bringing in map files",
+          "summary": "Drop a file from a map drawing tool (.dd2vtt, .uvtt, .df2vtt) on the table to make a table with its walls, doors and lights.",
+          "keywords": "map dd2vtt uvtt df2vtt universal vtt walls import",
+          "way": "Drop the map file on the table, or pick it from “Load a map” over the list of the table settings"
         },
         "roomImport": {
           "name": "Importing a Ccfolia room",
@@ -15927,6 +16290,7 @@
       "media": "Media",
       "clock": "Clock",
       "gameClock": "Time in the story",
+      "progressClocks": "Progress clocks",
       "compass": "Compass",
       "turnBar": "Turn order bar",
       "connectionQuality": "Connection quality",
@@ -15957,6 +16321,7 @@
       "startRoomKeep": "Start on this room",
       "startRoomForget": "Start on the sample room again",
       "roomSnapshot": "Auto save / restore",
+      "scenarioPack": "Scenario parts (write out / add)",
       "createObject": "Create a piece",
       "replay": "Replay",
       "recording": "Recording",
@@ -16342,6 +16707,7 @@
       "addTable": "Add a table",
       "duplicate": "Duplicate",
       "saveTemplate": "Save as template",
+      "keepOnShelf": "Put on my shelf",
       "addFromTemplate": "Add from template",
       "deleteTemplate": "Delete template",
       "moveTo": "Move to…"

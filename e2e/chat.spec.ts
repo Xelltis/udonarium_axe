@@ -61,7 +61,8 @@ test.describe('the character a chat line is sent as', () => {
     const frame = input.getByTestId('chat-input-frame');
     const edits = frame.getByTestId('chat-input-edits');
     await expect(edits).toHaveAttribute('role', 'toolbar');
-    await expect(selects.locator('ng-select')).toHaveCount(3);
+    const choices = selects.locator('ng-select, [data-testid="chat-input-target"]');
+    await expect(choices).toHaveCount(3);
     await expect(selects.getByRole('button', { name: '?' })).toBeVisible();
     await expect(edits.getByTestId('chat-toolbar-bold')).toBeVisible();
     await expect(edits.getByTestId('chat-input-stamp')).toBeVisible();
@@ -87,7 +88,7 @@ test.describe('the character a chat line is sent as', () => {
     expect(box.y + box.height - (send.y + send.height)).toBeLessThan(6);
 
     const [from, to, gameType] = await Promise.all(
-      (await selects.locator('ng-select').all()).map(async (select) => (await select.boundingBox())!)
+      (await choices.all()).map(async (choice) => (await choice.boundingBox())!)
     );
     for (const pick of [from, to, gameType]) {
       expect(pick.width).toBeGreaterThanOrEqual(55);
@@ -166,12 +167,12 @@ test.describe('the character a chat line is sent as', () => {
   test('opens the list of recipients upward from the chat at the foot of the screen, on the screen', async ({
     page,
   }) => {
-    const select = page.locator('chat-window ng-select[name="send-to"]');
-    await select.click();
-    const list = page.locator('ng-dropdown-panel');
+    const button = page.locator('chat-window').getByTestId('chat-input-target');
+    await button.click();
+    const list = page.locator('chat-window').getByTestId('chat-input-targets');
     await expect(list).toBeVisible();
     const opened = (await list.boundingBox())!;
-    const anchor = (await select.boundingBox())!;
+    const anchor = (await button.boundingBox())!;
     expect(opened.y + opened.height).toBeLessThanOrEqual(anchor.y + 1);
     expect(opened.y).toBeGreaterThanOrEqual(0);
   });

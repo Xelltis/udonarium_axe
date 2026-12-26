@@ -1,12 +1,13 @@
 import { inject, Injectable } from '@angular/core';
 import { ChatClockService } from '@axe/application/chat/chat-clock.service';
 import { calcChatTimestamp } from '@axe/application/chat/chat-message-helpers';
+import { RecentWhisperGroupsService } from '@axe/application/chat/recent-whisper-groups.service';
 import { RolePermissionService } from '@axe/application/permission/role-permission.service';
 import { ObjectStore } from '@axe/core/sync/object-store';
 import { ChatMessage } from '@axe/domain/chat/chat-message';
 import { ChatTab } from '@axe/domain/chat/chat-tab';
 import { ChatTabList } from '@axe/domain/chat/chat-tab-list';
-import { canRoleViewTab } from '@axe/domain/chat/chat-tab-permission';
+import { canSpeakInTab, canViewTab } from '@axe/domain/chat/chat-tab-permission';
 import { dieRollTag } from '@axe/domain/chat/die-roll-tag';
 import { mayBeChosen } from '@axe/domain/peer/chosen-seat';
 import { PeerCursor } from '@axe/domain/peer/peer-cursor';
@@ -23,6 +24,7 @@ export class ChatLineEditService {
     return ChatTabList.instance;
   }
   private readonly clock = inject(ChatClockService);
+  private readonly whisperGroups = inject(RecentWhisperGroupsService);
 
   /**
    * Opens the latest kept-back roll of a die to the table, across every tab.
@@ -64,13 +66,13 @@ export class ChatLineEditService {
 
   /**
    * Whether this reader may not write to a line where it stands, whatever else allows it: on a room
-   * server a guest writes only in a tab guests may speak in, and the server puts back any change
+   * server a guest writes only in a tab they may speak in, and the server puts back any change
    * elsewhere. Among peers nothing is held back.
    */
   private keptFromWriting(message: ChatMessage): boolean {
     if (!PeerCursor.isMyselfKeptOffTable) return false;
     const tab = message.parent;
-    return !(tab instanceof ChatTab) || !tab.guestCanSpeak;
+    return !(tab instanceof ChatTab) || !canSpeakInTab(tab, PeerCursor.mySeat);
   }
 
   /**
@@ -107,7 +109,7 @@ export class ChatLineEditService {
 
   /**
    * The seats a line can be whispered to afterwards: everyone in the room but this reader, who said
-   * it and keeps it either way, but those whose role may not read the tab it is in, who could never
+   * it and keeps it either way, but those who may not read the tab it is in, who could never
    * see it, and but those who may not be chosen.
    */
   afterWhisperCandidates(message: ChatMessage): PeerCursor[] {
@@ -116,17 +118,24 @@ export class ChatLineEditService {
     return this.objectStore
       .getObjects(PeerCursor)
       .filter((peer) => peer !== me && !!peer.userId && mayBeChosen(peer))
-      .filter((peer) => !(tab instanceof ChatTab) || canRoleViewTab(tab, peer.role));
+      .filter((peer) => !(tab instanceof ChatTab) || canViewTab(tab, peer));
   }
 
   /**
-   * Makes a line an after-the-fact whisper to one seat, which with the speaker are then the only ones
-   * it reaches. Does nothing for a line this reader may not, or for a seat not in the room.
+   * Makes a line an after-the-fact whisper to the seats given, which with the speaker are then the
+   * only ones it reaches. Does nothing for a line this reader may not, or where one of the seats is not
+   * in the room, as the line would then reach fewer than were chosen.
    */
-  makeAfterWhisper(message: ChatMessage, peer: PeerCursor): void {
+  makeAfterWhisper(message: ChatMessage, peers: readonly PeerCursor[]): void {
     if (!this.canMakeAfterWhisper(message)) return;
-    if (!this.afterWhisperCandidates(message).includes(peer)) return;
-    message.makeAfterWhisper(peer.userId, peer.name, this.clock.now());
+    const candidates = this.afterWhisperCandidates(message);
+    if (!peers.every((peer) => candidates.includes(peer))) return;
+    message.makeAfterWhisper(
+      peers.map((peer) => peer.userId),
+      peers.map((peer) => peer.name),
+      this.clock.now()
+    );
+    this.whisperGroups.note(peers.map((peer) => peer.userId));
   }
 
   /** Puts an after-the-fact whisper back where it was. Does nothing for a line this reader may not put back. */

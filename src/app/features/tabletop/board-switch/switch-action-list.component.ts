@@ -83,6 +83,7 @@ import { SwitchFocusFieldsComponent } from '@axe/features/tabletop/board-switch/
 import { SwitchHandoutFieldsComponent } from '@axe/features/tabletop/board-switch/switch-handout-fields.component';
 import { SwitchMoveFieldsComponent } from '@axe/features/tabletop/board-switch/switch-move-fields.component';
 import { SwitchOtherFieldsComponent } from '@axe/features/tabletop/board-switch/switch-other-fields.component';
+import { SwitchProgressFieldsComponent } from '@axe/features/tabletop/board-switch/switch-progress-fields.component';
 import { SwitchTestFieldsComponent } from '@axe/features/tabletop/board-switch/switch-test-fields.component';
 import { SwitchTimerFieldsComponent } from '@axe/features/tabletop/board-switch/switch-timer-fields.component';
 import { SwitchTimerStopFieldsComponent } from '@axe/features/tabletop/board-switch/switch-timer-stop-fields.component';
@@ -113,6 +114,7 @@ import { TranslocoModule } from '@jsverse/transloco';
     SwitchBgsFieldsComponent,
     SwitchChoiceSelectComponent,
     SwitchClockFieldsComponent,
+    SwitchProgressFieldsComponent,
     SwitchFocusFieldsComponent,
     SwitchTurnFieldsComponent,
     SwitchDealFieldsComponent,

@@ -10,7 +10,7 @@ import { ChatMessageTargetContext } from '@axe/domain/chat/chat-message';
 import { ChatOutgoing } from '@axe/domain/chat/chat-outgoing';
 import { evaluateCharacterReferences } from '@axe/domain/chat/chat-palette';
 import { ChatTab } from '@axe/domain/chat/chat-tab';
-import { canRoleSpeakTab } from '@axe/domain/chat/chat-tab-permission';
+import { canSpeakInTab } from '@axe/domain/chat/chat-tab-permission';
 import { PeerCursor } from '@axe/domain/peer/peer-cursor';
 import { ChatTickerSelectionService } from '@axe/features/chat/chat-ticker-selection.service';
 
@@ -56,7 +56,7 @@ export class ChatSendService {
    */
   send(tab: ChatTab | null, written: ChatOutgoing): void {
     if (!tab) return;
-    if (!canRoleSpeakTab(tab, PeerCursor.myRole)) return;
+    if (!canSpeakInTab(tab, PeerCursor.mySeat)) return;
     const lifted = liftBubbleNotation(written.text);
     const value = lifted.color
       ? {

@@ -97,6 +97,21 @@ describe('ChatSoundEventHandlerService', () => {
     expect(played).toEqual([]);
   });
 
+  it('sounds a whisper to the reader, and stays quiet for one between others, which its sound would tell of', () => {
+    enable({ scope: 'all', all: { enabled: true, volume: 0.5, type: 'bubble' }, tabs: {} });
+    start();
+    const tab = makeTab('メイン');
+
+    const whisper = (to: string) =>
+      tab.addMessage({ from: 'someone', to, name: '誰か', text: 'ひそひそ', tag: '', timestamp: Date.now() });
+
+    whisper('somebody else');
+    expect(played).toEqual([]);
+
+    whisper('somebody me');
+    expect(played).toHaveLength(1);
+  });
+
   it('leaves what the room says of itself to the sounds it already carries', () => {
     enable({ scope: 'all', all: { enabled: true, volume: 0.5, type: 'bubble' }, tabs: {} });
     start();

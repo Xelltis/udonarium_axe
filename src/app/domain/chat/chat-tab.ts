@@ -1,6 +1,7 @@
 import { emitMessageAdded } from '@axe/core/event/domain-events';
 import { Attributes } from '@axe/core/sync/attributes';
 import { SyncObject, SyncVar } from '@axe/core/sync/decorator';
+import { GameObject } from '@axe/core/sync/game-object';
 import { ObjectNode } from '@axe/core/sync/object-node';
 import { InnerXml, ObjectSerializer, SavedAttributes } from '@axe/core/sync/object-serializer';
 import { ObjectStore } from '@axe/core/sync/object-store';
@@ -8,6 +9,7 @@ import { GameCharacter } from '@axe/domain/character/game-character';
 import { pictureLookOf } from '@axe/domain/character/picture-look-of';
 import { ChatMessage, ChatMessageContext } from '@axe/domain/chat/chat-message';
 import { SYSTEM_CHAT_TAB_IDENTIFIER } from '@axe/domain/chat/constants';
+import { recipientsOf, writeRecipients } from '@axe/domain/chat/whisper-recipients';
 import { CutInLauncher } from '@axe/domain/media/cut-in-launcher';
 
 const PORTRAIT_SLOT_COUNT = 12;
@@ -42,6 +44,20 @@ export class ChatTab extends ObjectNode implements InnerXml {
   @SyncVar() plCanSpeak = true;
   @SyncVar() guestCanView = true;
   @SyncVar() guestCanSpeak = false;
+  /**
+   * The user ids chosen one by one to read and speak in the tab, written as `writeRecipients` writes
+   * them; read by `canViewTab` and `canSpeakInTab`. Choosing them closes the tab to the roles as well,
+   * so that a version that does not know of them keeps the tab from everyone but the game master
+   * rather than showing it to all.
+   *
+   * Left without an initialiser, as `pinnedTargetNumber` is: only a tab with readers chosen writes it.
+   */
+  @SyncVar() readers: string;
+  /**
+   * The name each chosen reader goes by, by user id, as a JSON object, to say who one was once they
+   * have left; read with `readerNameOf`. Left without an initialiser, as `readers` is.
+   */
+  @SyncVar() readerNames: string;
 
   @SyncVar() pos_num = -1;
   @SyncVar() imageIdentifier: string[] = [...DEFAULT_IMAGE_IDENTIFIERS];
@@ -77,6 +93,83 @@ export class ChatTab extends ObjectNode implements InnerXml {
   /** The room's cut-in launcher, looked up in the object store, or null when there is none. */
   get cutInLauncher(): CutInLauncher | null {
     return ObjectStore.instance.get<CutInLauncher>('CutInLauncher');
+  }
+
+  /** The name a chosen reader goes by, or went by as they left; empty where none was kept. */
+  readerNameOf(userId: string): string {
+    return this.keptReaderNames()[userId] ?? '';
+  }
+
+  /** Keeps the name a chosen reader goes by, where it is not the one kept already. */
+  noteReaderName(userId: string, name: string): void {
+    const names = this.keptReaderNames();
+    if (names[userId] === name || !recipientsOf(this.readers).includes(userId)) return;
+    this.readerNames = JSON.stringify({ ...names, [userId]: name });
+  }
+
+  /** Lets a user read and speak in the tab, and closes it to everyone who had only their role to let them. */
+  chooseReader(userId: string, name: string): void {
+    GameObject.batch(() => {
+      this.closeToRoles();
+      this.writeReaders([...recipientsOf(this.readers), userId], { ...this.keptReaderNames(), [userId]: name });
+    });
+  }
+
+  /** Keeps the tab from a chosen reader again. With the last one gone it is the game master's alone. */
+  dropReader(userId: string): void {
+    this.writeReaders(
+      recipientsOf(this.readers).filter((reader) => reader !== userId),
+      this.keptReaderNames()
+    );
+  }
+
+  /** Puts another user in a chosen reader's place, as when they came back as somebody else. */
+  passReading(fromUserId: string, toUserId: string, name: string): void {
+    this.writeReaders(
+      recipientsOf(this.readers).map((reader) => (reader === fromUserId ? toUserId : reader)),
+      { ...this.keptReaderNames(), [toUserId]: name }
+    );
+  }
+
+  /**
+   * Leaves who reads the tab to the roles again, still closed to them: what was said to those chosen is
+   * shown to a role only once it is let in on purpose.
+   */
+  leaveToRoles(): void {
+    GameObject.batch(() => {
+      this.closeToRoles();
+      this.writeReaders([], {});
+    });
+  }
+
+  private closeToRoles(): void {
+    this.plCanSpeak = false;
+    this.plCanView = false;
+    this.guestCanSpeak = false;
+    this.guestCanView = false;
+  }
+
+  /** Writes the readers, and the names of those alone. */
+  private writeReaders(readers: readonly string[], names: Readonly<Record<string, string>>): void {
+    const written = writeRecipients(readers);
+    const kept = Object.fromEntries(recipientsOf(written).map((userId) => [userId, names[userId] ?? '']));
+    GameObject.batch(() => {
+      this.readers = written;
+      this.readerNames = written ? JSON.stringify(kept) : '';
+    });
+  }
+
+  private keptReaderNames(): Readonly<Record<string, string>> {
+    const raw = `${this.readerNames ?? ''}`;
+    if (!raw.startsWith('{')) return {};
+    try {
+      const kept = JSON.parse(raw) as Record<string, unknown>;
+      return Object.fromEntries(
+        Object.entries(kept).filter((entry): entry is [string, string] => typeof entry[1] === 'string')
+      );
+    } catch {
+      return {};
+    }
   }
 
   private _displayableMessageNum = 0;

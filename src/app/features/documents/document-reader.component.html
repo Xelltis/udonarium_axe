@@ -1,0 +1,230 @@
+<div class="border-ui-border-panel flex shrink-0 items-center gap-1 border-b border-solid px-1.5 py-1">
+  <button
+    type="button"
+    class="text-ui-text hover:bg-ui-hover rounded-ui-sm m-0 inline-flex h-8 cursor-pointer items-center gap-0.5 border-0 bg-transparent px-1.5 text-[12px] hover:shadow-none"
+    data-testid="document-list"
+    (click)="left.emit()"
+  >
+    <i class="material-icons text-[18px]!" aria-hidden="true">chevron_left</i>
+    {{ 'feature.documents.list' | transloco }}
+  </button>
+  <span class="flex-1"></span>
+  @for (
+    one of [
+      { key: 'contents', icon: 'toc', shown: contents().length > 0 },
+      { key: 'marks', icon: 'bookmark', shown: true },
+      { key: 'search', icon: 'search', shown: true },
+    ];
+    track one.key
+  ) {
+    @if (one.shown) {
+      <button
+        type="button"
+        class="text-ui-muted hover:bg-ui-hover aria-pressed:text-ui-accent rounded-ui-sm m-0 inline-flex size-8 cursor-pointer items-center justify-center border-0 bg-transparent p-0 hover:shadow-none"
+        [attr.data-testid]="'document-' + one.key"
+        [attr.aria-pressed]="beside() === one.key"
+        [attr.aria-label]="'feature.documents.' + one.key | transloco"
+        [appTextTooltip]="'feature.documents.' + one.key | transloco"
+        (click)="toggle($any(one.key))"
+      >
+        <i class="material-icons text-[20px]!" aria-hidden="true">{{ one.icon }}</i>
+      </button>
+    }
+  }
+  @if (documents.mayShow()) {
+    <button
+      type="button"
+      class="rounded-ui-sm bg-ui-accent-solid m-0 inline-flex h-8 cursor-pointer items-center gap-1 border-0 px-2.5 text-[12px] font-semibold text-white hover:opacity-85 hover:shadow-none disabled:opacity-50"
+      data-testid="document-show"
+      [disabled]="showing()"
+      (click)="showPage()"
+    >
+      <i class="material-icons text-[16px]!" aria-hidden="true">co_present</i>
+      {{ 'feature.documents.show' | transloco }}
+    </button>
+  }
+</div>
+
+<div class="relative flex min-h-0 flex-1">
+  @if (beside() !== 'nothing') {
+    <aside
+      class="flex shrink-0 flex-col overflow-hidden text-[12px]"
+      data-testid="document-beside"
+      [class]="covers() ? 'absolute inset-0 z-10' : 'border-ui-border-panel w-56 border-r border-solid'"
+    >
+      @if (beside() === 'search') {
+        <div class="p-2">
+          <input
+            type="search"
+            class="border-ui-border-input bg-ui-input text-ui-text rounded-ui-sm m-0 box-border w-full border border-solid px-2 py-1 text-[13px]"
+            data-testid="document-search-box"
+            [placeholder]="'feature.documents.searchFor' | transloco"
+            [attr.aria-label]="'feature.documents.searchFor' | transloco"
+            [value]="looked()"
+            (change)="lookFor($any($event.target).value)"
+          />
+          <p class="text-ui-muted m-0 mt-1 text-[11px]" aria-live="polite">
+            @if (searchedTo(); as at) {
+              {{ 'feature.documents.searching' | transloco: { page: at, pages: pages() } }}
+            } @else if (hits().length > 0) {
+              {{ 'feature.documents.found' | transloco: { count: hits().length } }}
+            } @else if (looked()) {
+              {{ 'feature.documents.noWords' | transloco }}
+            }
+          </p>
+        </div>
+        <div class="min-h-0 flex-1 overflow-y-auto">
+          @for (hit of hits(); track $index) {
+            <button
+              type="button"
+              class="text-ui-text hover:bg-ui-hover m-0 block w-full cursor-pointer border-0 bg-transparent px-2 py-1.5 text-left text-xs/snug hover:shadow-none"
+              [class.bg-ui-accent-bg]="hit.page === page()"
+              data-testid="document-hit"
+              (click)="goTo(hit.page)"
+            >
+              <span class="text-ui-muted text-[11px]">{{
+                'feature.documents.pageOf' | transloco: { page: hit.page }
+              }}</span>
+              <br />{{ hit.before }}<b class="text-ui-accent">{{ hit.hit }}</b
+              >{{ hit.after }}
+            </button>
+          }
+        </div>
+      } @else if (beside() === 'contents') {
+        <div class="min-h-0 flex-1 overflow-y-auto py-1">
+          @for (heading of contents(); track $index) {
+            <button
+              type="button"
+              class="text-ui-text hover:bg-ui-hover m-0 flex w-full cursor-pointer items-baseline gap-1 border-0 bg-transparent py-1 pr-2 text-left text-xs/snug hover:shadow-none"
+              data-testid="document-heading"
+              [style.padding-left.px]="8 + heading.depth * 12"
+              (click)="goTo(heading.page)"
+            >
+              <span class="min-w-0 flex-1">{{ heading.title }}</span>
+              <span class="text-ui-muted text-[11px] tabular-nums">{{ heading.page }}</span>
+            </button>
+          }
+        </div>
+      } @else {
+        <div class="min-h-0 flex-1 overflow-y-auto py-1">
+          @for (mark of marks(); track mark.page) {
+            <div class="flex items-center gap-1 px-2 py-0.5" data-testid="document-mark">
+              <button
+                type="button"
+                class="text-ui-accent hover:bg-ui-hover rounded-ui-sm m-0 shrink-0 cursor-pointer border-0 bg-transparent p-1 text-[12px] tabular-nums hover:shadow-none"
+                (click)="goTo(mark.page)"
+              >
+                {{ 'feature.documents.pageOf' | transloco: { page: mark.page } }}
+              </button>
+              <input
+                type="text"
+                class="border-ui-border-input bg-ui-input text-ui-text rounded-ui-sm m-0 min-w-0 flex-1 border border-solid px-1 py-0.5 text-[12px]"
+                [placeholder]="'feature.documents.markName' | transloco"
+                [attr.aria-label]="'feature.documents.markName' | transloco"
+                [maxLength]="maxMarkName"
+                [value]="mark.name"
+                (change)="documents.mark(mark.page, $any($event.target).value)"
+              />
+              <button
+                type="button"
+                class="text-ui-muted hover:text-ui-danger m-0 inline-flex size-6 shrink-0 cursor-pointer items-center justify-center border-0 bg-transparent p-0 hover:shadow-none"
+                [attr.aria-label]="'common.button.delete' | transloco"
+                (click)="documents.unmark(mark.page)"
+              >
+                <i class="material-icons text-[16px]!" aria-hidden="true">close</i>
+              </button>
+            </div>
+          } @empty {
+            <p class="text-ui-muted m-0 px-2 py-1 text-xs/snug">{{ 'feature.documents.noMarks' | transloco }}</p>
+          }
+        </div>
+      }
+    </aside>
+  }
+  <div
+    #area
+    class="bg-ui-bg min-w-0 flex-1 scrollbar-gutter-stable overflow-auto p-2"
+    data-testid="document-area"
+    (pointerdown)="takeFocus()"
+    [class.invisible]="covers() && beside() !== 'nothing'"
+  >
+    <div class="relative mx-auto bg-white" [style.width.px]="drawn()?.width" [style.height.px]="drawn()?.height">
+      <canvas #canvas class="absolute inset-0 size-full" data-testid="document-page" [attr.data-page]="page()"></canvas>
+      <div #words class="pdf-words panel-no-drag" data-testid="document-words"></div>
+    </div>
+  </div>
+</div>
+
+<div class="border-ui-border-panel flex shrink-0 items-center gap-1 border-t border-solid px-1.5 py-1 text-[12px]">
+  <button
+    type="button"
+    class="text-ui-muted hover:bg-ui-hover aria-pressed:text-ui-accent rounded-ui-sm m-0 inline-flex size-8 cursor-pointer items-center justify-center border-0 bg-transparent p-0 hover:shadow-none"
+    data-testid="document-mark-here"
+    [attr.aria-pressed]="markHere() !== null"
+    [attr.aria-label]="'feature.documents.markHere' | transloco"
+    [appTextTooltip]="'feature.documents.markHere' | transloco"
+    (click)="toggleMark()"
+  >
+    <i class="material-icons text-[20px]!" aria-hidden="true">{{ markHere() ? 'bookmark' : 'bookmark_border' }}</i>
+  </button>
+  <span class="flex-1"></span>
+  @for (
+    one of [
+      { by: -1, icon: 'chevron_left', key: 'previous' },
+      { by: 1, icon: 'chevron_right', key: 'next' },
+    ];
+    track one.by
+  ) {
+    @if (one.by > 0) {
+      <input
+        #pageBox
+        type="number"
+        min="1"
+        class="border-ui-border-input bg-ui-input text-ui-text rounded-ui-sm m-0 w-14 border border-solid p-1 text-center text-[13px]"
+        data-testid="document-page-number"
+        [attr.aria-label]="'feature.documents.pageNumber' | transloco"
+        [max]="pages()"
+        [value]="page()"
+        (change)="writePage(pageBox)"
+      />
+      <span class="text-ui-muted tabular-nums">/ {{ pages() }}</span>
+    }
+    <button
+      type="button"
+      class="text-ui-text hover:bg-ui-hover rounded-ui-sm m-0 inline-flex size-8 cursor-pointer items-center justify-center border-0 bg-transparent p-0 hover:shadow-none disabled:opacity-30"
+      [attr.data-testid]="'document-' + one.key"
+      [attr.aria-label]="'feature.documents.' + one.key | transloco"
+      [disabled]="page() + one.by < 1 || page() + one.by > pages()"
+      (click)="turn(one.by)"
+    >
+      <i class="material-icons text-[22px]!" aria-hidden="true">{{ one.icon }}</i>
+    </button>
+  }
+  <span class="flex-1"></span>
+  <button
+    type="button"
+    class="text-ui-muted hover:bg-ui-hover rounded-ui-sm m-0 inline-flex size-8 cursor-pointer items-center justify-center border-0 bg-transparent p-0 hover:shadow-none"
+    data-testid="document-smaller"
+    [attr.aria-label]="'feature.documents.smaller' | transloco"
+    (click)="zoomBy(-1)"
+  >
+    <i class="material-icons text-[20px]!" aria-hidden="true">zoom_out</i>
+  </button>
+  <button
+    type="button"
+    class="text-ui-muted hover:bg-ui-hover rounded-ui-sm m-0 h-8 cursor-pointer border-0 bg-transparent px-1 text-[12px] tabular-nums hover:shadow-none"
+    [appTextTooltip]="'feature.documents.fit' | transloco"
+    (click)="zoom.set(1)"
+  >
+    {{ zoomPercent() }}%
+  </button>
+  <button
+    type="button"
+    class="text-ui-muted hover:bg-ui-hover rounded-ui-sm m-0 inline-flex size-8 cursor-pointer items-center justify-center border-0 bg-transparent p-0 hover:shadow-none"
+    data-testid="document-larger"
+    [attr.aria-label]="'feature.documents.larger' | transloco"
+    (click)="zoomBy(1)"
+  >
+    <i class="material-icons text-[20px]!" aria-hidden="true">zoom_in</i>
+  </button>
+</div>

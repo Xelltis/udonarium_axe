@@ -1,6 +1,7 @@
 import { type TaleNames, taleOf } from '@axe/application/adventure/battle-tale';
 import { RulesWords } from '@axe/application/adventure/rules-words';
 import { decodeI18nMessage } from '@axe/application/i18n/i18n-message';
+import type { SupportedLang } from '@axe/application/i18n/transloco.config';
 import { SUPPORTED_LANGS } from '@axe/application/i18n/transloco.config';
 import { scenesOf } from '@axe/domain/adventure/beat-look';
 import type { Beat } from '@axe/domain/rules5e/battle';
@@ -8,7 +9,7 @@ import { attackOfSpell, scaled } from '@axe/domain/rules5e/blows';
 import { battleOf, casterOf, fighterIn, rulesNames, rulesShelf } from '@axe/testing/rules5e-fights';
 import { createSyncTranslate } from '@axe/testing/transloco-testing';
 
-type Lang = 'ja' | 'en' | 'ko';
+type Lang = SupportedLang;
 
 /** What the tile of a spell says it does, in one language. */
 function toldOf(id: string, lang: Lang = 'ja'): string {

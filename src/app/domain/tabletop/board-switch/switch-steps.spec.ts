@@ -139,6 +139,7 @@ describe('a switch written in steps', () => {
         { ...newSwitchAction('timerStop'), title: '天井' },
         { ...newSwitchAction('switch'), target: { identifier: 'w1', name: '北壁', face: 'n' }, move: 'disable' },
         { ...newSwitchAction('clock'), move: 'period', period: 3 },
+        { ...newSwitchAction('progress'), name: '警備', by: -2 },
         { ...newSwitchAction('focus'), on: 'cell', col: 4, row: 5 },
         { ...newSwitchAction('turn'), move: 'add', who: 'made' },
         {

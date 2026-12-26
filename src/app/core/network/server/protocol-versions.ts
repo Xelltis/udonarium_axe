@@ -40,6 +40,15 @@ export const SERVER_FEATURE_VERSIONS = {
    * a player from taking or giving away a piece, and lets in a version that knows none of them.
    */
   playLimits: 8,
+  /**
+   * Chat tabs opened to seats chosen one by one: an older server goes by the seat's role alone, and
+   * hands such a tab to the game master and to none of those chosen.
+   */
+  chatTabReaders: 11,
+  /** A game master having somebody leave the room, and keeping them from coming back into it. */
+  expelMember: 11,
+  /** Clocks of progress kept to the game master: an older server hands them to everybody. */
+  masterClocks: 11,
 } as const satisfies Record<string, number>;
 
 /** A feature that needs a room server of some protocol version on. */

@@ -16,6 +16,7 @@ import {
   AUTHORITY_PEER_ID,
   AuthorityEvent,
   ERROR_CODES,
+  EXPEL_REJECT_REASONS,
   helloMessage,
   inviteRequest,
   isRollRejectReason,
@@ -61,6 +62,7 @@ describe('the room server protocol, held to the server’s fixtures', () => {
   it('knows the events only the server sends, and every reason it refuses with', () => {
     expect([...AUTHORITY_ONLY_EVENTS]).toEqual(events.authorityOnly);
     expect([...ROLE_REJECT_REASONS]).toEqual(events.roleRejectReasons);
+    expect([...EXPEL_REJECT_REASONS]).toEqual(events.expelRejectReasons);
     expect([...ROLL_REJECT_REASONS]).toEqual(events.rollRejectReasons);
     expect(isRollRejectReason(events.rollRejected.reason)).toBe(true);
     expect(isRollRejectReason('lost')).toBe(false);

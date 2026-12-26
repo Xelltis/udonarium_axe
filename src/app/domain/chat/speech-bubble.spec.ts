@@ -85,7 +85,7 @@ describe('the bubble over a speaking piece', () => {
 
     it('gives none to a line whispered after the fact', () => {
       const message = line();
-      message.makeAfterWhisper('you', 'あなた', 10);
+      message.makeAfterWhisper(['you'], ['あなた'], 10);
       expect(isSpeechLine(message)).toBe(false);
     });
 

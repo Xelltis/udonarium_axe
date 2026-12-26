@@ -24,6 +24,7 @@ import { ObjectStore } from '@axe/core/sync/object-store';
 import { GameCharacter } from '@axe/domain/character/game-character';
 import { PresetSound, SoundEffect } from '@axe/domain/media/sound-effect';
 import { Config } from '@axe/domain/peer/config';
+import { headingVector } from '@axe/domain/tabletop/first-person/first-person-lattice';
 import { GameTable, GridType } from '@axe/domain/tabletop/game-table';
 import { MoveBlock, MovePoint } from '@axe/domain/tabletop/move/blocked-path';
 import { clipToLength, LegLimits, stepsAlong, terrainMoveBlocks, walkLeg } from '@axe/domain/tabletop/move/free-path';
@@ -260,6 +261,30 @@ export class FreeMovePlanService {
       spentPx: plan.spentPx + leg.length,
       ended: leg.stopped,
     });
+  }
+
+  /**
+   * Draws the settled way on by the width of a cell towards a bearing, clockwise from the top of the board in
+   * degrees, as far as a leg may go there; or takes the last corner back where that is where it came from.
+   * Answers whether it did.
+   */
+  stretch(bearing: number): boolean {
+    const plan = this.held();
+    const cellPx = this.tableSelecter.viewTable?.gridSize ?? 0;
+    if (!plan || this.walking || cellPx <= 0) return false;
+    const from = plan.settled[plan.settled.length - 1];
+    const before = plan.settled[plan.settled.length - 2];
+    const heading = headingVector(bearing);
+    const to = { x: from.x + heading.x * cellPx, y: from.y + heading.y * cellPx };
+    if (before && Math.hypot(before.x - to.x, before.y - to.y) < 1) {
+      this.unsettle();
+      return true;
+    }
+    this.lookAt(to.x, to.y);
+    const [, reached] = this.held()?.ahead ?? [];
+    if (!reached || Math.hypot(reached.x - from.x, reached.y - from.y) < 1) return false;
+    this.settle();
+    return true;
   }
 
   /** Takes back the corner set last, and only that one. */

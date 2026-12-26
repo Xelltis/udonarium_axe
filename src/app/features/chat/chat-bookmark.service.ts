@@ -6,7 +6,7 @@ import { ObjectStore } from '@axe/core/sync/object-store';
 import { ChatBookmarkEntry, ChatBookmarkKind, collectChatBookmarks } from '@axe/domain/chat/chat-bookmark';
 import { ChatMessage } from '@axe/domain/chat/chat-message';
 import { ChatTab } from '@axe/domain/chat/chat-tab';
-import { canRoleViewTab } from '@axe/domain/chat/chat-tab-permission';
+import { canViewTab } from '@axe/domain/chat/chat-tab-permission';
 import { PeerCursor } from '@axe/domain/peer/peer-cursor';
 
 /**
@@ -65,13 +65,13 @@ export class ChatBookmarkService {
     this.objectChange.collectionOf(ChatTab.aliasName)();
     this.objectChange.trackMyCursor();
     const personal = this.personal.all();
-    const role = PeerCursor.myRole;
+    const seat = PeerCursor.mySeat;
     const lines = new Set<ChatMessage>();
     for (const identifier of [...this.shared(), ...personal.keys()]) {
       const line = this.objectStore.get(identifier);
       if (line instanceof ChatMessage) lines.add(line);
     }
-    return collectChatBookmarks(lines, personal, (tab) => canRoleViewTab(tab, role));
+    return collectChatBookmarks(lines, personal, (tab) => canViewTab(tab, seat));
   });
 
   /**

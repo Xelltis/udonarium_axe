@@ -2,6 +2,7 @@ import { readFileSync } from 'node:fs';
 
 import { chatFontsNamedIn } from '@axe/domain/chat/chat-decoration';
 import { CUT_IN_FONT_PRESETS } from '@axe/domain/media/cut-in-font-presets';
+import { APP_LANGUAGES } from '@axe/testing/app-words';
 
 describe('the kinds of lettering a cut-in offers', () => {
   it('ends every list of fonts in a generic family, for a screen that has none of them', () => {
@@ -22,7 +23,7 @@ describe('the kinds of lettering a cut-in offers', () => {
     }
   });
 
-  it.each(['ja', 'en', 'ko'])('names every one in %s', (lang) => {
+  it.each(APP_LANGUAGES)('names every one in %s', (lang) => {
     const dictionary = JSON.parse(readFileSync(`src/assets/i18n/${lang}.json`, 'utf-8'));
     const names = dictionary.feature.media.cutInEditor.fontPresets as Record<string, string>;
 

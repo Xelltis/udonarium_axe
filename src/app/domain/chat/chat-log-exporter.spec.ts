@@ -534,6 +534,14 @@ describe('ChatLogExporter', () => {
       expect(ChatLogExporter.isVisibleMessage(msg, 'user-A')).toBe(true);
     });
 
+    it('is true for everyone of several it is addressed to, and for nobody else', () => {
+      const msg = createMockMessage({ to: 'user-A user-B', from: 'user-C' });
+      expect(ChatLogExporter.isVisibleMessage(msg, 'user-A')).toBe(true);
+      expect(ChatLogExporter.isVisibleMessage(msg, 'user-B')).toBe(true);
+      expect(ChatLogExporter.isVisibleMessage(msg, 'user-D')).toBe(false);
+      expect(ChatLogExporter.isVisibleMessage(msg, 'user')).toBe(false);
+    });
+
     it('is true for the sender', () => {
       const msg = createMockMessage({ to: 'user-B', from: 'user-A' });
       expect(ChatLogExporter.isVisibleMessage(msg, 'user-A')).toBe(true);

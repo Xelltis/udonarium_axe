@@ -69,14 +69,14 @@
             [style.width.px]="labelWidthPx"
             [style.min-width.px]="labelWidthPx"
           >
-            <span class="text-ui-accent text-[10px] leading-tight font-bold">{{
+            <span class="text-ui-accent text-[10px]/tight font-bold">{{
               'feature.buffManager.nowMarker' | transloco
             }}</span>
           </div>
           @for (column of columns(); track column; let i = $index) {
             <div
               data-testid="round-column"
-              class="shrink-0 overflow-hidden border-l border-solid text-center text-[10px] leading-tight"
+              class="shrink-0 overflow-hidden border-l border-solid text-center text-[10px]/tight"
               [style.width.px]="columnWidth()"
               [style.min-width.px]="columnWidth()"
               [class.border-ui-accent]="i === 0"
@@ -126,7 +126,7 @@
                 @if (bar.iconUrl) {
                   <img class="size-3 shrink-0 object-contain" [src]="bar.iconUrl | safe: 'resourceUrl'" alt="" />
                 } @else {
-                  <span class="shrink-0 text-[11px] leading-none">{{ bar.icon }}</span>
+                  <span class="shrink-0 text-[11px]/none">{{ bar.icon }}</span>
                 }
                 <span
                   class="min-w-0 truncate text-[11px]"

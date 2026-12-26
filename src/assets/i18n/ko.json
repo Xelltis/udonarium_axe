@@ -33,7 +33,9 @@
       "ja": "日本語",
       "en": "English",
       "ko": "한국어",
-      "switchTooltip": "언어 전환"
+      "zh-Hans": "简体中文",
+      "zh-Hant": "繁體中文",
+      "switchTooltip": "언어 선택"
     },
     "chat": {
       "systemName": "시스템 메시지",
@@ -44,6 +46,12 @@
       "auto": "테마: 자동",
       "dark": "테마: 다크",
       "light": "테마: 라이트"
+    },
+    "wordSize": {
+      "standard": "글자 크기: 표준",
+      "large": "글자 크기: 크게",
+      "extraLarge": "글자 크기: 아주 크게",
+      "small": "글자 크기: 작게"
     },
     "motion": {
       "auto": "애니메이션: 자동",
@@ -78,6 +86,7 @@
       "characterRoster": "테이블 위의 캐릭터",
       "handOverview": "모두의 패",
       "roomSnapshot": "자동 저장",
+      "scenarioPack": "시나리오 부품",
       "replay": "리플레이",
       "popOut": "별도 창으로 열기",
       "joinWindow": "열려 있는 다른 창에 탭으로 넣기",
@@ -2488,6 +2497,7 @@
         "copyWithheld": "가려진 부분이 있어 복사할 수 없습니다. 방 서버에서 가려진 형태로 받은 부분이 있습니다.",
         "saveWithheld": "가려진 부분이 있어 저장할 수 없습니다. 방 서버에서 가려진 형태로 받은 부분이 있습니다.",
         "saveFaceHidden": "앞면이나 눈이 보이지 않아 저장할 수 없습니다.",
+        "saveUndisclosed": "내용이 공개되지 않아 저장할 수 없습니다",
         "saveSealed": "숨긴 주사위의 눈은 이 브라우저에만 있어 저장할 수 없습니다. 공개한 뒤에 저장하세요.",
         "popupWidth": "팝업 가로 폭",
         "popupMaxHeight": "팝업 세로 최대",
@@ -2778,7 +2788,11 @@
           "nextTarget": "반대편 말을 가까운 순으로 하나씩 타깃으로 삼기",
           "disclosure": "선택한 말의 공개 범위 전환(GM만 ⇔ 전원)",
           "ruler": "자를 들기・넣기",
-          "enter": "이펙트 대상 선택 확정",
+          "walk": "고른 말을 한 칸 움직이기 (W가 화면 위)",
+          "walkHex": "고른 말을 한 칸 움직이기 (W·S 위아래, A·D·Z·C 비스듬히)",
+          "copy": "고른 것을 복사",
+          "paste": "복사한 것을 붙여넣기 (다른 방에서도)",
+          "enter": "이펙트 대상 선택 확정·그은 길로 걷기",
           "escape": "대상 선택 중지·선택 해제",
           "undo": "내가 한 조작 되돌리기",
           "redo": "되돌린 조작 다시 실행"
@@ -5197,6 +5211,19 @@
         "deleteRoomHint": "방에 있는 모든 사람이 퇴장하고, 방은 서버에서 사라집니다. 방의 GM만 삭제할 수 있습니다.",
         "serverBehind": "방 서버의 버전이 오래되어 일부 기능을 사용할 수 없습니다. 서버가 업데이트되면 사용할 수 있습니다."
       },
+      "expel": {
+        "act": "퇴장시키기",
+        "more": "{{name}} 님에 대한 조작",
+        "ask": "“{{name}}” 님을 퇴장시킬까요?",
+        "bar": "이 방에 다시 들어올 수 없게 하기",
+        "barHintPeers": "상대가 페이지를 새로 열면 다른 참가자로 들어올 수 있습니다",
+        "barHintServer": "로그인하지 않은 사람은 다른 참가자로 다시 들어올 수 있습니다",
+        "done": "“{{name}}” 님을 퇴장시켰습니다",
+        "rejected": "퇴장시키지 못했습니다. 이미 방에 없거나 GM이 되었습니다",
+        "listTitle": "입장을 거절한 사람",
+        "listHint": "거절을 그만두면 다시 방에 들어올 수 있습니다. 방 저장에는 들어가지 않습니다",
+        "admit": "거절 그만두기"
+      },
       "lobby": {
         "title": "로비",
         "reload": "목록 새로고침",
@@ -5288,6 +5315,7 @@
         "roomServerRefused": "방 서버가 연결을 거부했습니다({{code}})",
         "roomServerUnauthorized": "로그인이 만료되었거나 다른 계정으로 다시 로그인했습니다. 방에 다시 들어가 주세요.",
         "roomServerDeleted": "방의 GM 또는 방 서버 운영자가 방을 삭제했습니다",
+        "expelled": "GM이 이 방에서 퇴장시켰습니다",
         "roomServerBanned": "방 서버 운영자가 이 계정 또는 회선을 차단했으므로 방에 들어갈 수 없습니다."
       },
       "deleteRoom": {
@@ -5501,7 +5529,11 @@
         "recentSpeakers": "방금 말한",
         "otherSpeakers": "다른 캐릭터",
         "toEveryone": "전원에게",
-        "whisperTo": "{{name}}에게 귓속말",
+        "whisperTo": "귓속말: {{name}}",
+        "recentGroups": "최근 그룹",
+        "whisperSeats": "참가자",
+        "keptFromGameMaster": "GM에게는 보이지 않습니다",
+        "addGameMaster": "GM도 넣기",
         "viewOnly": "이 탭은 열람만 가능합니다(발언할 수 없습니다)",
         "diceBotNotFound": "※ 다이스봇을 찾을 수 없습니다",
         "colorSetting": "색 설정",
@@ -5600,6 +5632,8 @@
         "selectText": "텍스트 선택",
         "afterWhisper": "나중에 귓속말로 바꾸기",
         "afterWhisperTo": "귓속말 상대",
+        "afterWhisperSeveral": "여러 명 선택…",
+        "afterWhisperGo": "귓속말로 바꾸기",
         "afterWhisperNobody": "나중에 귓속말로 바꾸기 (상대가 없습니다)",
         "undoAfterWhisper": "나중에 귓속말을 취소하고 모두에게 보이기",
         "deleteLine": "삭제",
@@ -5759,6 +5793,14 @@
         "changeImage": "{{kind}} 이미지 교체",
         "resetImage": "기본 이미지로 되돌리기"
       },
+      "tabReaders": {
+        "band": "이 탭을 읽을 수 있는 사람: {{names}}",
+        "mark": "고른 사람만 읽을 수 있는 탭",
+        "master": "GM",
+        "tab": "「{{name}}」",
+        "wasReader": "{{name}} 님은 {{tabs}}을(를) 읽을 수 있던 사람입니다",
+        "letBack": "읽을 수 있게 하기"
+      },
       "tabSetting": {
         "deleteTurnedDown": "방 서버가 탭 삭제를 되돌렸습니다. 서버가 굴린 주사위 결과(자신에게 보이지 않는 귓속말 포함)가 있는 탭은 GM만 삭제할 수 있습니다.",
         "panelTitle": "채팅 탭 설정",
@@ -5769,6 +5811,17 @@
         "createTab": "탭 만들기",
         "tabNameLabel": "탭 이름",
         "tabNamePlaceholder": "탭 이름 입력",
+        "readers": {
+          "label": "볼 수 있는 사람",
+          "byRole": "역할로 정하기",
+          "byChoice": "사람 고르기",
+          "chosenNote": "고른 사람과 GM만 읽고 말할 수 있습니다. 다른 사람의 화면에는 탭 자체가 나타나지 않습니다.",
+          "noneYet": "한 명을 고를 때까지는 지금의 역할 설정이 그대로 적용됩니다.",
+          "masterOnly": "지금은 GM만 읽을 수 있습니다.",
+          "nobodyHere": "고를 수 있는 사람이 방에 없습니다",
+          "gone": "나간 사람: {{name}}",
+          "handOver": "넘겨주기…"
+        },
         "permissionLabel": "열람·발언 권한",
         "permView": "열람",
         "permSpeak": "발언",
@@ -5809,6 +5862,8 @@
         "previewSample": "아직 발언이 없어 견본 대화로 표시하고 있습니다.",
         "omitDeleted": "삭제한 발언은 로그에 넣지 않기",
         "omitDeletedHint": "삭제한 발언을 저장하는 로그에서 뺍니다",
+        "withTranslations": "번역도 넣기",
+        "turning": "번역하는 중({{done}}/{{all}})",
         "styles": {
           "standard": {
             "name": "표준",
@@ -6204,6 +6259,17 @@
         "bubbleOf": "말풍선을 {{color}}(으)로",
         "clearBubbleInk": "글자를 발언 색으로 되돌리기",
         "bubbleInkOf": "말풍선 안의 글자를 {{color}}(으)로"
+      },
+      "translation": {
+        "section": "번역",
+        "show": "다른 언어의 발언을 번역",
+        "hint": "내 화면의 언어가 아닌 발언 아래에 번역을 작게 보여 줍니다. 번역은 이 브라우저 안에서 만들며 어디에도 보내지 않습니다. 처음 쓰는 언어는 브라우저가 필요한 부품을 받아 옵니다",
+        "notHere": "이 브라우저에는 번역 기능이 없습니다. 컴퓨터의 최신 Chrome이나 Edge에서 쓸 수 있습니다",
+        "cannot": "이 브라우저에서 번역할 수 없는 언어가 있었습니다: {{languages}}",
+        "from": "{{language}}에서 번역",
+        "fetch": "{{language}} 번역 보기",
+        "fetchHint": "브라우저가 번역에 필요한 부품을 받아 옵니다. 다음부터는 바로 번역이 나옵니다",
+        "fetching": "{{language}} 번역을 준비하는 중({{percent}}%)"
       }
     },
     "visualNovel": {
@@ -6991,6 +7057,40 @@
         "model_roof_hologram": "빛의 간판",
         "model_roof_helipad": "헬기장",
         "model_roof_garden": "옥상 정원"
+      }
+    },
+    "mapImport": {
+      "title": "지도로 테이블 만들기",
+      "name": "테이블 이름",
+      "size": "{{cols}} × {{rows}}칸",
+      "noPicture": "이 파일에는 그림이 없습니다. 바닥 이미지는 만든 테이블 설정에서 고를 수 있습니다",
+      "skipped": "읽을 수 없는 벽·문·광원 {{count}}개를 건너뛰었습니다",
+      "bring": "넣을 것",
+      "part": {
+        "walls": "벽",
+        "things": "물건의 윤곽 (기둥·나무 등)",
+        "doors": "문",
+        "lights": "광원"
+      },
+      "blocks": "벽은 지형 {{count}}장이 됩니다 (일직선으로 이어지는 선은 한 장으로 합칩니다)",
+      "many": "지형이 1,000개를 넘습니다. 느려질 수 있습니다",
+      "look": "벽 보이는 방식",
+      "asPicture": "그림 그대로 (보이지 않는 벽이 이동·시야·빛을 막습니다)",
+      "standing": "입체 벽 세우기",
+      "dark": "어둡게 하고 광원으로 비추기",
+      "make": "테이블 만들기",
+      "making": "“{{name}}” 만드는 중",
+      "made": "테이블 “{{name}}”을 만들었습니다",
+      "goTo": "전환하기",
+      "unreadable": "“{{name}}”은 지도로 읽을 수 없습니다",
+      "pictureTooLarge": "지도 그림을 2MB까지 줄일 수 없었습니다",
+      "failed": "테이블을 만들지 못했습니다",
+      "tag": "지도",
+      "button": "지도 불러오기",
+      "piece": {
+        "wall": "벽",
+        "door": "문",
+        "light": "광원"
       }
     },
     "roomArchive": {
@@ -7892,6 +7992,7 @@
         "addTable": "표 추가",
         "duplicate": "복제",
         "saveTemplate": "템플릿으로 저장",
+        "keepOnShelf": "내 선반에 넣기",
         "addFromTemplate": "템플릿에서 추가",
         "deleteTemplate": "템플릿 삭제",
         "moveTo": "이동할 곳 고르기…"
@@ -8391,6 +8492,7 @@
         "deal": "카드 나눠주기",
         "handout": "자료",
         "clock": "게임 내 시간",
+        "progress": "진행도 시계 진행",
         "focus": "화면 이동",
         "turn": "차례",
         "timer": "타이머",
@@ -8729,6 +8831,8 @@
       },
       "clockSteps": "진행할 구간(음수는 되돌리기)",
       "clockHint": "방의 시계 설정대로 움직이고, 알리는 설정이면 채팅에 표시합니다. 하늘이 「게임 내 시간으로 바뀌는 하늘」인 테이블에서는 하늘도 바뀝니다. 시각으로 세는 시계에서는 시간대를, 시간대로 세는 시계에서는 시각을 바꾸지 않습니다.",
+      "progressBy": "진행할 칸 수 (마이너스는 되돌리기)",
+      "progressHint": "이름으로 고른 시계를 진행합니다. GM에게만 보이는 시계는 GM이 눌렀을 때만 진행합니다.",
       "focusOn": {
         "host": "스위치로",
         "presser": "누른 사람의 말로",
@@ -8761,7 +8865,211 @@
       "timersFull": "방에서 동시에 도는 타이머는 {{max}}개까지입니다",
       "timerPanel": "타이머"
     },
+    "awayNotice": {
+      "whisper": {
+        "title": "{{speaker}}의 귓속말",
+        "body": "열면 읽을 수 있습니다"
+      },
+      "line": {
+        "title": "{{speaker}} ({{tab}})"
+      },
+      "turn": {
+        "title": "차례입니다",
+        "body": "{{name}}의 차례가 왔습니다 (라운드 {{round}})"
+      },
+      "rollCall": {
+        "title": "점호"
+      },
+      "vote": {
+        "title": "투표: {{title}}",
+        "body": "답해 주세요"
+      },
+      "alarm": {
+        "title": "알람: {{title}}",
+        "body": "시간이 되었습니다"
+      }
+    },
+    "scenarioPack": {
+      "tabExport": "내보내기",
+      "tabAdd": "추가",
+      "exportHint": "고른 것만 하나의 zip으로 만듭니다. 씬을 고르면 사용하는 테이블·등장 캐릭터·컷인도 들어갑니다.",
+      "addHint": "내보낸 zip이나 방의 zip에서 고른 것을 이 방에 추가합니다. 지금 있는 것은 사라지지 않습니다.",
+      "kind": {
+        "scene": "씬",
+        "table": "테이블",
+        "character": "캐릭터",
+        "card": "카드",
+        "note": "메모",
+        "scenarioText": "시나리오 텍스트",
+        "cutIn": "컷인",
+        "effect": "이펙트",
+        "diceTable": "다이스 표"
+      },
+      "unnamed": "(이름 없음)",
+      "usedBy": "「{{name}}」에서 사용",
+      "leftOut": "「{{name}}」에서 사용하고 있습니다",
+      "sameName": "같은 이름이 있습니다",
+      "sounds": "곡 파일도 넣기",
+      "soundsHint": "배포해도 되는지 확인하세요 ({{count}}곡)",
+      "fileName": "파일 이름",
+      "fileDefault": "시나리오",
+      "total": "{{count}}개, 약 {{size}}",
+      "save": "zip으로 내보내기",
+      "saving": "내보내는 중… {{percent}}%",
+      "nothingToExport": "내보낼 것이 아직 없습니다",
+      "choose": "zip 고르기",
+      "contents": "「{{name}}」의 내용",
+      "keeps": "지금 있는 것은 사라지지 않습니다",
+      "cancel": "취소",
+      "add": "이 방에 추가",
+      "adding": "추가하는 중…",
+      "added": "{{count}}개를 추가했습니다. 말은 공유 인벤토리에, 카드와 메모는 숨긴 것에 들어 있습니다",
+      "unreadable": "「{{name}}」에는 추가할 수 있는 것이 없습니다",
+      "notAllowed": "이 방에서는 GM만 데이터를 가져올 수 있습니다",
+      "all": "모두",
+      "way": {
+        "title": "방 데이터 불러오기",
+        "ask": "방을 바꾸면 지금 방의 것이 모두 사라지고 불러온 방이 됩니다.",
+        "replace": "방 바꾸기",
+        "pick": "골라서 추가",
+        "leave": "취소"
+      }
+    },
+    "shelf": {
+      "title": "내 선반",
+      "open": "내 선반 열기",
+      "told": "{{name}} ({{savedAt}}·{{size}})",
+      "unnamed": "이름 없음",
+      "kind": {
+        "piece": "말",
+        "sheet": "시트 양식",
+        "thing": "테이블의 물건",
+        "room": "방"
+      },
+      "menu": {
+        "keep": "선반에 넣기",
+        "keepAll": "{{count}}개를 선반에 넣기"
+      },
+      "search": "이름으로 찾기",
+      "notFound": "찾지 못했습니다",
+      "empty": {
+        "piece": "아직 말이 없습니다. 테이블의 말을 오른쪽 클릭해 “선반에 넣기”를 고르거나 여기로 드래그하면 들어갑니다",
+        "sheet": "아직 양식이 없습니다. 말을 고르고 위의 버튼을 누르면 그 시트가 들어갑니다",
+        "thing": "아직 아무것도 없습니다. 지형이나 카드 등을 오른쪽 클릭해 “선반에 넣기”를 고르거나 여기로 드래그하면 들어갑니다",
+        "room": "아직 방이 없습니다. 이름을 붙이고 “이 방을 선반에 저장”을 누르면 지금 방이 들어갑니다"
+      },
+      "keepChosen": {
+        "piece": "고른 말 넣기",
+        "sheet": "고른 말의 시트 넣기",
+        "thing": "고른 물건 넣기"
+      },
+      "roomName": "방 이름",
+      "keepRoom": "이 방을 선반에 저장",
+      "name": "이름",
+      "folder": "폴더",
+      "noFolder": "없음",
+      "bringOut": "테이블에 놓기",
+      "openRoom": "이 방 열기",
+      "openRoomConfirm": "지금 테이블을 “{{name}}”(으)로 바꿉니다. 지금 테이블에 있는 것은 사라집니다. 열까요?",
+      "fillIn": "고른 말의 시트에 추가",
+      "makeWith": "이 시트로 새 말 만들기",
+      "update": "고른 말로 갱신",
+      "updateWith": "테이블의 “{{name}}”(으)로 갱신",
+      "updateRoom": "지금 방으로 갱신",
+      "sheetWhole": "시트 전체",
+      "sheetPart": "시트의 일부",
+      "usage": "{{count}}개·{{size}} 사용",
+      "writeOut": "선반 내보내기",
+      "readIn": "가져오기",
+      "fileName": "내 선반",
+      "dropHere": "여기에 놓으면 선반에 들어갑니다",
+      "kept": "“{{name}}”을(를) 선반에 넣었습니다",
+      "keptAll": "{{count}}개를 선반에 넣었습니다",
+      "updated": "선반의 “{{name}}”을(를) 갱신했습니다",
+      "updatedAll": "선반의 {{count}}개를 갱신했습니다",
+      "someRefused": " ({{count}}개는 넣지 못했습니다)",
+      "removed": "“{{name}}”을(를) 선반에서 지웠습니다",
+      "refused": {
+        "withheld": "가려져 있어 내용이 도착하지 않았으므로 선반에 넣을 수 없습니다",
+        "faceHidden": "앞면이나 눈이 보이지 않아 선반에 넣을 수 없습니다",
+        "undisclosed": "내용이 공개되지 않아 선반에 넣을 수 없습니다",
+        "notYours": "다룰 수 없는 말이라 선반에 넣을 수 없습니다"
+      },
+      "unusable": "이 브라우저에는 선반을 저장할 수 없습니다. 말은 시트의 “저장”으로, 방은 메뉴의 저장으로 파일에 내보내 주세요",
+      "full": "선반에 저장하지 못했습니다. 브라우저의 공간이 부족할 수 있습니다. 쓰지 않는 것을 선반에서 지운 뒤 다시 넣어 주세요",
+      "unreadable": "선반의 “{{name}}”을(를) 읽지 못했습니다",
+      "notShelf": "선반을 내보낸 zip이 아니라서 가져오지 못했습니다",
+      "takenIn": "{{count}}개를 선반으로 가져왔습니다",
+      "copied": "“{{name}}”을(를) 복사했습니다. Ctrl+V로 붙여넣을 수 있습니다",
+      "copiedAll": "{{count}}개를 복사했습니다. Ctrl+V로 붙여넣을 수 있습니다",
+      "nothingCopied": "복사한 것이 없습니다. 말을 고르고 Ctrl+C를 눌러 주세요",
+      "guest": "견학 중에는 테이블에 물건을 놓을 수 없습니다",
+      "sheetNoPiece": "시트를 추가할 말을 테이블에서 골라 주세요",
+      "sheetAdded": "“{{sheet}}”을(를) “{{name}}”의 시트에 추가했습니다",
+      "twin": {
+        "ask": "선반에 “{{name}}”이(가) 있습니다. 어떻게 할까요?",
+        "askAll": "선반에 같은 이름의 것이 {{count}}개 있습니다. 어떻게 할까요?",
+        "update": "선반의 것을 갱신",
+        "add": "따로 넣기",
+        "leave": "그만두기"
+      }
+    },
+    "documents": {
+      "title": "PDF 자료",
+      "about": "룰북이나 시나리오 PDF를 읽습니다. 파일은 이 브라우저 안에만 있고 다른 사람에게 보내지 않습니다",
+      "add": "PDF 열기",
+      "empty": "아직 자료가 없습니다. ‘PDF 열기’로 고르거나 여기에 파일을 놓으세요",
+      "note": "{{pages}}쪽 중 {{page}}쪽·{{size}}",
+      "notPdf": "PDF 파일이 아니라서 열 수 없었습니다",
+      "unkept": "이 브라우저에 저장할 수 없어서, 페이지를 닫을 때까지만 읽을 수 있습니다",
+      "unkeptMark": "저장되지 않음",
+      "unreadable": "‘{{name}}’은(는) PDF로 읽을 수 없었습니다",
+      "gone": "‘{{name}}’의 파일이 이 브라우저에서 사라졌습니다. ‘PDF 열기’로 다시 골라 주세요",
+      "removeTitle": "자료 삭제",
+      "removeAsk": "‘{{name}}’과(와) 책갈피를 이 브라우저에서 지웁니다. 원래 파일은 지워지지 않습니다. 괜찮습니까?",
+      "passwordAsk": "‘{{name}}’을(를) 여는 비밀번호",
+      "passwordWrong": "비밀번호가 틀립니다. ‘{{name}}’을(를) 여는 비밀번호",
+      "openIt": "열기",
+      "list": "목록",
+      "contents": "목차",
+      "marks": "책갈피",
+      "search": "검색",
+      "searchFor": "찾을 말",
+      "searching": "{{pages}}쪽 중 {{page}}쪽을 찾는 중",
+      "found": "{{count}}곳 찾음",
+      "noWords": "찾지 못했습니다. 글자 데이터가 없는(이미지뿐인) PDF는 검색할 수 없습니다",
+      "pageOf": "{{page}}쪽",
+      "pageNumber": "쪽 번호",
+      "previous": "이전 쪽",
+      "next": "다음 쪽",
+      "smaller": "축소",
+      "larger": "확대",
+      "fit": "너비에 맞추기",
+      "markHere": "이 쪽에 책갈피",
+      "markName": "책갈피 이름",
+      "noMarks": "아직 책갈피가 없습니다. 왼쪽 아래의 책갈피 버튼으로 열린 쪽에 끼웁니다",
+      "show": "이 쪽 보여 주기",
+      "shown": "{{page}}쪽을 모두의 화면에 띄웠습니다",
+      "notShown": "{{page}}쪽을 보여 줄 수 없었습니다",
+      "shownName": "{{name}} {{page}}쪽"
+    },
     "soundSettings": {
+      "noticeHeading": "다른 화면을 볼 때의 알림",
+      "notice": {
+        "hint": "다른 탭이나 앱을 보는 동안에만 작동합니다. 자신만의 설정이며 이 브라우저에 저장됩니다.",
+        "title": "제목에 읽지 않은 수 표시",
+        "browser": "브라우저 알림 표시",
+        "unsupported": "이 기기의 브라우저에서는 알림을 표시할 수 없습니다. 제목의 읽지 않은 수만 사용할 수 있습니다.",
+        "denied": "브라우저에서 알림이 차단되어 있습니다. 주소 왼쪽의 아이콘에서 이 사이트의 알림을 허용으로 바꿔 주세요.",
+        "kindsLabel": "알릴 항목",
+        "kind": {
+          "turn": "자신의 말의 차례",
+          "whisper": "귓속말 (내용은 표시하지 않음)",
+          "called": "자신이나 말의 이름이 들어간 발언",
+          "asked": "점호·투표·알람",
+          "lines": "모든 발언"
+        }
+      },
       "ownHeading": "내 음량",
       "ownHint": "나에게만 적용되며 이 브라우저에 저장됩니다. 왼쪽 버튼으로 종류별로 소리를 끌 수 있습니다.",
       "chatHeading": "채팅 알림음",
@@ -9086,6 +9394,25 @@
       "sky_0": "밤（0시）",
       "sky_3": "새벽（3시）"
     },
+    "progressClock": {
+      "title": "진행도 시계",
+      "setting": "시계 만들기·바꾸기",
+      "defaultName": "시계",
+      "label": "{{name}} {{filled}}/{{segments}}",
+      "full": "가득 찼습니다",
+      "none": "아직 시계가 없습니다. GM이 만들면 나옵니다",
+      "color": "색",
+      "name": "이름",
+      "segments": "칸 수",
+      "newName": "새 시계 이름",
+      "add": "만들기",
+      "masterOnly": "GM에게만 보이기",
+      "masterOnlyLater": "방 서버가 새로워지면 쓸 수 있습니다",
+      "openToPlayers": "PL도 진행할 수 있음",
+      "announces": "진행하면 채팅에 알리기",
+      "announce": "{{name}}: {{filled}}/{{segments}}",
+      "announceFull": "{{name}}: {{filled}}/{{segments}} 가득 찼습니다"
+    },
     "scene": {
       "title": "장면",
       "create": "지금의 판으로 만들기",
@@ -9316,7 +9643,7 @@
       "sections": "장면",
       "allSections": "전체",
       "notFound": "해당하는 기능을 찾을 수 없습니다",
-      "manual": "매뉴얼",
+      "manual": "매뉴얼(일본어)",
       "unplaced": "아래 버튼은 이 기기의 메뉴에는 놓여 있지 않습니다. 여기서 열 수 있습니다",
       "placeInside": "{{menu}}의 「{{group}}」",
       "showPlace": "위치 보기",
@@ -9517,6 +9844,11 @@
           "summary": "라이트와 다크 전환, 패널 배색(스킨), 연출의 움직임 여부를 정합니다.",
           "keywords": "다크 모드 라이트 배색 색 애니메이션 배경"
         },
+        "wordSize": {
+          "name": "화면 글자 크기",
+          "summary": "패널과 메뉴의 글자를 작게·표준·크게·아주 크게 중에서 고릅니다. 이 기기에만 적용됩니다.",
+          "keywords": "글자 폰트 크기 크게 작게 확대"
+        },
         "denseLayout": {
           "name": "촘촘한 배치",
           "summary": "메뉴 열, GM 도구와 PL 도구의 버튼, 채팅 로그의 얼굴을 작게 해서 테이블을 넓게 씁니다. 이 브라우저에만 적용되는 설정입니다.",
@@ -9534,8 +9866,8 @@
         },
         "language": {
           "name": "언어",
-          "summary": "화면의 말을 일본어·영어·한국어로 전환합니다.",
-          "keywords": "일본어 영어 한국어 English 日本語 language 번역"
+          "summary": "화면의 말을 일본어·영어·한국어·중국어(간체와 번체)에서 고릅니다.",
+          "keywords": "일본어 영어 한국어 중국어 간체 번체 English 日本語 中文 language 번역"
         },
         "pieceOverlays": {
           "name": "말 머리 위 표시",
@@ -9751,6 +10083,11 @@
           "summary": "이야기 속의 시각을 진행시키고 시간대에 맞춰 하늘색을 바꿉니다.",
           "keywords": "시간 시각 낮 밤 아침 저녁 하늘 시계"
         },
+        "progressClock": {
+          "name": "진행도 시계",
+          "summary": "“경비가 올 때까지 6”처럼 원을 나눈 시계를 모두에게 보이며 진행합니다. GM에게만 보이는 시계도 만들 수 있습니다.",
+          "keywords": "시계 진행 카운트다운 게이지 클락"
+        },
         "switch": {
           "name": "스위치",
           "summary": "테이블의 물건을 누르면 GM이 정해 둔 일(발언·연출·물건 꺼내고 넣기)이 일어나는 장치입니다.",
@@ -9813,6 +10150,12 @@
           "summary": "발언에 책갈피를 끼워 두고 나중에 그 발언으로 바로 돌아갑니다.",
           "way": "발언에 마우스를 올리면 나오는 도구 줄에서 책갈피 버튼을 누릅니다.",
           "keywords": "북마크 책갈피 표시 핀"
+        },
+        "chatTranslation": {
+          "name": "발언 번역",
+          "summary": "내 화면의 언어가 아닌 발언 아래에 번역을 작게 보여 줍니다. 번역은 내 기기 안에서 만들며 밖으로 보내지 않습니다.",
+          "keywords": "번역 언어 영어 일본어 중국어 외국어 다국어",
+          "way": "채팅의 톱니바퀴에서 ‘채팅 설정’을 열고 ‘다른 언어의 발언을 번역’에 체크합니다."
         },
         "stamps": {
           "name": "스탬프",
@@ -9955,6 +10298,21 @@
           "summary": "지금의 방을 이 브라우저에서 Axe를 열었을 때 처음 나오는 방으로 삼습니다.",
           "keywords": "시작 초기 기본 템플릿 샘플"
         },
+        "scenarioPack": {
+          "name": "시나리오 부품",
+          "summary": "테이블·씬·캐릭터 등을 골라 하나의 zip으로 내보내고 다른 방에 추가합니다. 지금 있는 것은 사라지지 않습니다.",
+          "keywords": "내보내기 가져오기 추가 배포 팩"
+        },
+        "shelf": {
+          "name": "내 선반",
+          "summary": "말·시트·지형·방 등을 이 브라우저의 선반에 두었다가 다른 방에서 꺼냅니다. 말은 Ctrl+C와 Ctrl+V로도 붙여넣을 수 있습니다.",
+          "keywords": "선반 보관 복사 붙여넣기 재사용 양식 라이브러리"
+        },
+        "documents": {
+          "name": "PDF 자료",
+          "summary": "룰북이나 시나리오 PDF를 테이블 옆에서 읽고, 보여 주고 싶은 쪽만 모두의 화면에 띄웁니다. 파일 자체는 누구에게도 보내지 않습니다.",
+          "keywords": "pdf 룰북 시나리오 핸드아웃 자료 책 읽기 책갈피 목차 검색 보여주기"
+        },
         "roomSnapshot": {
           "name": "자동 저장과 복원",
           "summary": "이 브라우저 안에 자동으로 떠 둔 사본에서 방을 이전 상태로 되돌립니다.",
@@ -9964,6 +10322,12 @@
           "name": "세션 로그(리플레이)",
           "summary": "테이블에서 일어난 일을 기록하고, 다시 읽고, 재생하고, 편집해서 동영상으로 내보냅니다.",
           "keywords": "리플레이 로그 기록 녹화 동영상 MP4"
+        },
+        "mapImport": {
+          "name": "지도 파일 가져오기",
+          "summary": "지도를 그리는 도구의 파일(.dd2vtt·.uvtt·.df2vtt)을 테이블에 떨어뜨려 벽·문·광원이 있는 테이블을 만듭니다.",
+          "keywords": "지도 맵 dd2vtt uvtt df2vtt 벽 가져오기",
+          "way": "지도 파일을 테이블에 떨어뜨리거나, 테이블 설정 목록 위의 “지도 불러오기”에서 고릅니다"
         },
         "roomImport": {
           "name": "코코포리아 룸 가져오기",
@@ -16352,6 +16716,7 @@
       "media": "미디어",
       "clock": "시계",
       "gameClock": "게임 내 시간",
+      "progressClocks": "진행도 시계",
       "compass": "나침반",
       "turnBar": "행동 순서 바",
       "connectionQuality": "통신 품질",
@@ -16382,6 +16747,7 @@
       "startRoomKeep": "이 방을 시작 방으로 하기",
       "startRoomForget": "시작 방을 원래대로 되돌리기",
       "roomSnapshot": "자동 저장 / 복원",
+      "scenarioPack": "시나리오 부품 (내보내기·추가)",
       "createObject": "말 만들기",
       "replay": "리플레이",
       "recording": "녹화",

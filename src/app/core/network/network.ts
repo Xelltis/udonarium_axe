@@ -511,6 +511,12 @@ export class Network {
     Logger.debug('[Network] close');
   }
 
+  /**
+   * Whether this seat keeps no link with a peer, whichever of the two asks for one, and takes nothing it
+   * sends, handed on by another or not. What decides it lives above core; until it is given, nobody is refused.
+   */
+  refusesPeer: (peerId: string) => boolean = () => false;
+
   /** Starts connecting to a peer; false when there is no connection or the peer is refused. */
   async connect(peer: IPeerContext): Promise<boolean> {
     if (this.connection) return this.connection.connect(peer);
@@ -682,6 +688,7 @@ export class Network {
     connection.callback.onReconnect = (peer, state) => {
       if (this.callback.onReconnect) this.callback.onReconnect(peer, state);
     };
+    connection.callback.refuses = (peerId) => this.refusesPeer(peerId);
     connection.callback.onData = (peer, data) => {
       if (this.callback.onData) this.callback.onData(peer, data);
     };

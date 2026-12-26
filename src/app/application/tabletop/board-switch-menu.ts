@@ -20,7 +20,7 @@ export interface BoardSwitchMenuOptions {
 
 /** What gives the menu of anything on the table its entries for the switches on it. */
 export interface BoardSwitchMenu {
-  /** The entries for the switches on something, or none where it may carry none. */
+  /** The entries for the switches on something, where it may carry any, and for putting it on the reader's own shelf. */
   entriesFor(host: SwitchHostNode, options?: BoardSwitchMenuOptions): ContextMenuAction[];
 }
 

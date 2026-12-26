@@ -2,6 +2,7 @@ import { inject, TestBed } from '@angular/core/testing';
 import { ChatClockService } from '@axe/application/chat/chat-clock.service';
 import { ChatLineEditService } from '@axe/application/chat/chat-line-edit.service';
 import { ChatMessageService } from '@axe/application/chat/chat-message.service';
+import { RecentWhisperGroupsService } from '@axe/application/chat/recent-whisper-groups.service';
 import { Network } from '@axe/core/network/network';
 import { ChatMessage } from '@axe/domain/chat/chat-message';
 import { ChatTab } from '@axe/domain/chat/chat-tab';
@@ -92,7 +93,7 @@ describe('ChatLineEditService', () => {
       const mine = lineFrom('me');
 
       expect(lineEdit.afterWhisperCandidates(mine)).toEqual([]);
-      lineEdit.makeAfterWhisper(mine, other);
+      lineEdit.makeAfterWhisper(mine, [other]);
       expect(mine.isAfterWhisper).toBe(false);
 
       other.role = PeerRole.GameMaster;
@@ -105,7 +106,7 @@ describe('ChatLineEditService', () => {
       const mine = lineFrom('me');
 
       expect(lineEdit.afterWhisperCandidates(mine)).toEqual([]);
-      lineEdit.makeAfterWhisper(mine, other);
+      lineEdit.makeAfterWhisper(mine, [other]);
       expect(mine.isAfterWhisper).toBe(false);
 
       other.userId = 'acct_someone';
@@ -116,7 +117,7 @@ describe('ChatLineEditService', () => {
     it('whispers the reader’s own line to the one chosen, and puts it back', () => {
       const mine = lineFrom('me');
 
-      lineEdit.makeAfterWhisper(mine, other);
+      lineEdit.makeAfterWhisper(mine, [other]);
       expect(mine.isAfterWhisper).toBe(true);
       expect(mine.name).toBe('アリア > ノア');
       expect(mine.isDisplayableTo('someone')).toBe(true);
@@ -127,11 +128,28 @@ describe('ChatLineEditService', () => {
       expect(mine.isDisplayableTo('third')).toBe(true);
     });
 
+    it('whispers the line to several at once, named after them all, and offers their group again', () => {
+      const third = new PeerCursor();
+      third.initialize();
+      third.userId = 'third';
+      third.name = 'ミナ';
+      const mine = lineFrom('me');
+
+      lineEdit.makeAfterWhisper(mine, [other, third]);
+
+      expect(mine.name).toBe('アリア > ノア、ミナ');
+      expect(mine.sendTo).toEqual(['someone', 'third']);
+      expect(mine.isDisplayableTo('someone')).toBe(true);
+      expect(mine.isDisplayableTo('third')).toBe(true);
+      expect(mine.isDisplayableTo('fourth')).toBe(false);
+      expect(TestBed.inject(RecentWhisperGroupsService).groups()[0]).toBe('someone third');
+    });
+
     it('is not offered on somebody else’s line', () => {
       const theirs = lineFrom('someone');
 
       expect(lineEdit.canMakeAfterWhisper(theirs)).toBe(false);
-      lineEdit.makeAfterWhisper(theirs, other);
+      lineEdit.makeAfterWhisper(theirs, [other]);
 
       expect(theirs.isAfterWhisper).toBe(false);
     });
@@ -153,7 +171,7 @@ describe('ChatLineEditService', () => {
       const gone = new PeerCursor();
       gone.userId = 'gone';
 
-      lineEdit.makeAfterWhisper(mine, gone);
+      lineEdit.makeAfterWhisper(mine, [gone]);
 
       expect(mine.isAfterWhisper).toBe(false);
     });
@@ -175,7 +193,7 @@ describe('ChatLineEditService', () => {
       const mine = lineFrom('me');
 
       expect(lineEdit.canUndoAfterWhisper(mine)).toBe(false);
-      lineEdit.makeAfterWhisper(mine, other);
+      lineEdit.makeAfterWhisper(mine, [other]);
       expect(lineEdit.canUndoAfterWhisper(mine)).toBe(true);
     });
   });

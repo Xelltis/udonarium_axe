@@ -62,9 +62,8 @@ import { readElementAliases, writeElementAliases } from '@axe/domain/data/elemen
 import { DiceBot } from '@axe/domain/dice/dice-bot';
 import { normalizeFolderPath } from '@axe/domain/folder/folder-path';
 import { folderSiblingsOf } from '@axe/domain/folder/folder-tree';
-import { canBrowseImage, ImageTag } from '@axe/domain/media/image-tag';
+import { pickableImages } from '@axe/domain/media/pickable-images';
 import { Party, PARTY_COLORS } from '@axe/domain/party/party';
-import { isAccountAvatar } from '@axe/domain/peer/account-avatar';
 import { Config } from '@axe/domain/peer/config';
 import { PeerCursor } from '@axe/domain/peer/peer-cursor';
 import { connectedPeerIdsOf, peerFaceOf } from '@axe/domain/peer/peer-face';
@@ -722,9 +721,8 @@ export class AgentRoomKinds {
   /** A picture of the room this seat may pick, as the picture picker offers it, by id. */
   private pictureFor(identifier: string): { identifier: string; name: string } {
     const id = identifier.trim();
-    const image = this.imageStorage.get(id);
-    const shown = image && !isAccountAvatar(id) && canBrowseImage(ImageTag.get(id) ?? null, this.tagLock.sight());
-    if (!image || !shown) {
+    const image = pickableImages(this.imageStorage.images, this.tagLock.sight()).find((held) => held.identifier === id);
+    if (!image) {
       throw new AgentToolError('not_found', `There is no picture with the id ${id} that this seat can pick.`);
     }
     return { identifier: image.identifier, name: image.name };

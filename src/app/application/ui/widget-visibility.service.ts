@@ -15,6 +15,7 @@ export interface WidgetVisibility {
   readonly gmToolbar: boolean;
   readonly placeDock: boolean;
   readonly turnBar: boolean;
+  readonly progressClocks: boolean;
 }
 
 const DEFAULT_VISIBILITY: WidgetVisibility = {
@@ -30,6 +31,7 @@ const DEFAULT_VISIBILITY: WidgetVisibility = {
   gmToolbar: true,
   placeDock: true,
   turnBar: true,
+  progressClocks: true,
 };
 
 /**
@@ -64,6 +66,8 @@ export function parseWidgetVisibility(raw: string | null): WidgetVisibility {
       gmToolbar: typeof parsed.gmToolbar === 'boolean' ? parsed.gmToolbar : DEFAULT_VISIBILITY.gmToolbar,
       placeDock: typeof parsed.placeDock === 'boolean' ? parsed.placeDock : DEFAULT_VISIBILITY.placeDock,
       turnBar: typeof parsed.turnBar === 'boolean' ? parsed.turnBar : DEFAULT_VISIBILITY.turnBar,
+      progressClocks:
+        typeof parsed.progressClocks === 'boolean' ? parsed.progressClocks : DEFAULT_VISIBILITY.progressClocks,
     };
   } catch {
     return DEFAULT_VISIBILITY;
@@ -86,6 +90,8 @@ export class WidgetVisibilityService {
   readonly gmToolbar = signal(this.restored.gmToolbar);
   readonly placeDock = signal(this.restored.placeDock);
   readonly turnBar = signal(this.restored.turnBar);
+  /** Whether the clocks of progress are shown while there are any for this seat to see. */
+  readonly progressClocks = signal(this.restored.progressClocks);
 
   constructor() {
     effect(() => {
@@ -102,6 +108,7 @@ export class WidgetVisibilityService {
         gmToolbar: this.gmToolbar(),
         placeDock: this.placeDock(),
         turnBar: this.turnBar(),
+        progressClocks: this.progressClocks(),
       };
       writeLocal(STORAGE_KEYS.widgets, JSON.stringify({ ...state, review: DEFAULTS_REVIEW }));
     });

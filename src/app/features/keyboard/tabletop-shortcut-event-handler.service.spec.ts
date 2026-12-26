@@ -4,13 +4,18 @@ import { EffectTargetingService } from '@axe/application/effect/effect-targeting
 import { TRANSLATE_FN } from '@axe/application/i18n/translate.token';
 import { DisclosureService } from '@axe/application/permission/disclosure.service';
 import { ReplayStateService } from '@axe/application/replay/replay-state.service';
+import { SHELF_HANDS, type ShelfHands } from '@axe/application/shelf/shelf-hands';
 import { FirstPersonService } from '@axe/application/tabletop/first-person.service';
+import { MovePlannerService } from '@axe/application/tabletop/move-planner.service';
+import { PieceKeyWalkService } from '@axe/application/tabletop/piece-key-walk.service';
 import { PieceTargetService } from '@axe/application/tabletop/piece-target.service';
+import { ThirdPersonService } from '@axe/application/tabletop/third-person.service';
 import { VisionService } from '@axe/application/tabletop/vision.service';
 import { TurnOrderService } from '@axe/application/turn/turn-order.service';
 import { ModalService } from '@axe/application/ui/modal.service';
 import { SelectionSignalService } from '@axe/application/ui/selection-signal.service';
 import { SnackbarService } from '@axe/application/ui/snackbar.service';
+import { UiSignalService } from '@axe/application/ui/ui-signal.service';
 import { ObjectStore } from '@axe/core/sync/object-store';
 import { GameCharacter } from '@axe/domain/character/game-character';
 import { EffectPreset } from '@axe/domain/effect/effect-preset';
@@ -23,11 +28,15 @@ import { type MockInstance, onTestFinished } from 'vitest';
 describe('TabletopShortcutEventHandlerService', () => {
   let show: MockInstance<SnackbarService['show']>;
   let selection: SelectionSignalService;
+  const shelf = { copy: vi.fn<ShelfHands['copy']>(), paste: vi.fn<ShelfHands['paste']>() };
 
   beforeEach(() => {
+    shelf.copy.mockReset();
+    shelf.paste.mockReset();
     TestBed.configureTestingModule({
       providers: [
         ...TEST_PROVIDERS,
+        { provide: SHELF_HANDS, useValue: async () => shelf },
         {
           provide: TRANSLATE_FN,
           useValue: (key: string, params?: Record<string, unknown>) =>
@@ -55,6 +64,93 @@ describe('TabletopShortcutEventHandlerService', () => {
   function pick(...pieces: { identifier: string; aliasName: string }[]): void {
     selection.replaceSelection(pieces.map((piece) => piece.identifier));
   }
+
+  describe('copying and pasting', () => {
+    it('copies what is picked and pastes what was copied, keeping both keys from the page', async () => {
+      const mina = GameCharacter.create('ミナ', 1, '');
+      pick(mina);
+
+      expect(press('c', { ctrlKey: true }).defaultPrevented).toBe(true);
+      expect(press('v', { metaKey: true }).defaultPrevented).toBe(true);
+
+      await vi.waitFor(() => expect(shelf.paste).toHaveBeenCalledOnce());
+      expect(shelf.copy).toHaveBeenCalledWith([mina]);
+    });
+
+    it('leaves copying to the page with nothing picked, or with words of it picked out', () => {
+      expect(press('c', { ctrlKey: true }).defaultPrevented).toBe(false);
+
+      pick(GameCharacter.create('ミナ', 1, ''));
+      vi.spyOn(document, 'getSelection').mockReturnValue({ isCollapsed: false } as Selection);
+      expect(press('c', { ctrlKey: true }).defaultPrevented).toBe(false);
+      expect(shelf.copy).not.toHaveBeenCalled();
+    });
+
+    it('leaves both keys to a field being written in', () => {
+      pick(GameCharacter.create('ミナ', 1, ''));
+      const field = document.createElement('input');
+      document.body.append(field);
+      const event = new KeyboardEvent('keydown', { key: 'v', ctrlKey: true, bubbles: true, cancelable: true });
+      field.dispatchEvent(event);
+      field.remove();
+
+      expect(event.defaultPrevented).toBe(false);
+      expect(shelf.paste).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('walking the pieces', () => {
+    const fetched = () => TestBed.inject(TabletopShortcutEventHandlerService).fetchWalkAhead();
+
+    it('takes the first key though what walks the pieces has yet to be fetched, but none held or for no piece', async () => {
+      const pressed = vi.spyOn(TestBed.inject(PieceKeyWalkService), 'press').mockReturnValue(true);
+      expect(press('w', { code: 'KeyW' }).defaultPrevented).toBe(false);
+
+      pick(GameCharacter.create('一', 1, ''));
+      expect(press('w', { code: 'KeyW' }).defaultPrevented).toBe(true);
+      press('w', { code: 'KeyW', repeat: true });
+
+      await vi.waitFor(() => expect(pressed).toHaveBeenCalledTimes(1));
+    });
+
+    it('asks for the pieces picked to be walked, the one clicked last first, by how far the table is turned', async () => {
+      await fetched();
+      const pressed = vi.spyOn(TestBed.inject(PieceKeyWalkService), 'press').mockReturnValue(true);
+      const one = GameCharacter.create('一', 1, '');
+      const last = GameCharacter.create('二', 1, '');
+      const note = TextNote.create('メモ', '', 14, 1, 1);
+      pick(one, note, last);
+      selection.selectedObject.set({ identifier: last.identifier, className: last.aliasName });
+      TestBed.inject(UiSignalService).tableViewRotation.set({ x: 0, y: 0, z: -90 });
+
+      expect(press('w', { code: 'KeyW' }).defaultPrevented).toBe(true);
+      press('w', { code: 'KeyW', repeat: true });
+
+      expect(pressed.mock.calls.map(([pieces, step]) => [pieces, step.move, step.held])).toEqual([
+        [[last, one], 'forward', false],
+        [[last, one], 'forward', true],
+      ]);
+      expect(pressed.mock.calls[0][1].bearing).toBe(90);
+    });
+
+    it('leaves the keys to the piece followed from behind, but while a move is being worked out', async () => {
+      await fetched();
+      const pressed = vi.spyOn(TestBed.inject(PieceKeyWalkService), 'press').mockReturnValue(true);
+      vi.spyOn(TestBed.inject(ThirdPersonService), 'following').mockReturnValue(true);
+      const planning = vi.spyOn(TestBed.inject(MovePlannerService), 'isPlanning').mockReturnValue(false);
+      pick(GameCharacter.create('一', 1, ''));
+
+      expect(press('w', { code: 'KeyW' }).defaultPrevented).toBe(false);
+      planning.mockReturnValue(true);
+      expect(press('w', { code: 'KeyW' }).defaultPrevented).toBe(true);
+      expect(pressed).toHaveBeenCalledTimes(1);
+    });
+
+    it('leaves a key that walks nothing to the page', async () => {
+      await fetched();
+      expect(press('w', { code: 'KeyW' }).defaultPrevented).toBe(false);
+    });
+  });
 
   describe('Tab', () => {
     function on(name: string, x: number, side: string): GameCharacter {

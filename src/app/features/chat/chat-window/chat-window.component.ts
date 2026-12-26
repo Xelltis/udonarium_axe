@@ -35,6 +35,7 @@ import { TabletopService } from '@axe/application/tabletop/tabletop.service';
 import { ContextMenuService } from '@axe/application/ui/context-menu.service';
 import { type PanelHeaderControl, PanelOption, PanelService } from '@axe/application/ui/panel.service';
 import { sheetPanelBox } from '@axe/application/ui/sheet-panel';
+import { UiSignalService } from '@axe/application/ui/ui-signal.service';
 import { ViewportService } from '@axe/application/ui/viewport.service';
 import { VoteService } from '@axe/application/vote/vote.service';
 import { ObjectStore } from '@axe/core/sync/object-store';
@@ -46,7 +47,7 @@ import { ChatMessage } from '@axe/domain/chat/chat-message';
 import { ChatOutgoing } from '@axe/domain/chat/chat-outgoing';
 import { ChatTab } from '@axe/domain/chat/chat-tab';
 import { type HeldTab, keptTabOf, NOTHING_HELD, tabBeside } from '@axe/domain/chat/chat-tab-cycle';
-import { canRoleSpeakTab } from '@axe/domain/chat/chat-tab-permission';
+import { canSpeakInTab } from '@axe/domain/chat/chat-tab-permission';
 import { PaletteRow } from '@axe/domain/chat/palette-rows';
 import { PeerCursor } from '@axe/domain/peer/peer-cursor';
 import { ScenarioText, scenarioTextsMatching } from '@axe/domain/scenario-text/scenario-text';
@@ -66,6 +67,7 @@ import { ChatSearchBarComponent } from '@axe/features/chat/chat-search/chat-sear
 import { ChatSendService } from '@axe/features/chat/chat-send.service';
 import { ChatStreamPanelService } from '@axe/features/chat/chat-stream/chat-stream-panel.service';
 import { ChatTabComponent } from '@axe/features/chat/chat-tab/chat-tab.component';
+import { ChatTabReadersBandComponent } from '@axe/features/chat/chat-tab-readers-band/chat-tab-readers-band.component';
 import { ChatTabSettingComponent } from '@axe/features/chat/chat-tab-setting/chat-tab-setting.component';
 import { ChatTabStripComponent } from '@axe/features/chat/chat-tab-strip/chat-tab-strip.component';
 import { buildChatSettingsMenu } from '@axe/features/chat/chat-window/chat-settings-menu';
@@ -104,6 +106,7 @@ const STREAM_CONTROL_ICON = 'forum';
     SafePipe,
     TranslocoModule,
     ChatTabStripComponent,
+    ChatTabReadersBandComponent,
     ChatSearchBarComponent,
     ChatBookmarkListComponent,
     ChatPaletteListComponent,
@@ -127,6 +130,7 @@ export class ChatWindowComponent {
   private readonly objectChange = inject(ObjectChangeService);
   private readonly panelService = inject(PanelService);
   private readonly roomPanels = inject(RoomPanelService);
+  private readonly uiSignal = inject(UiSignalService);
   private readonly pointerDeviceService = inject(PointerDeviceService);
   private readonly contextMenuService = inject(ContextMenuService);
   private readonly chatStreamPanel = inject(ChatStreamPanelService);
@@ -385,9 +389,15 @@ export class ChatWindowComponent {
   /** How many marks this reader can see, shown on the button that opens their list. */
   readonly bookmarkCount = computed(() => this.chatBookmarks.entries().length);
 
-  /** Brings a line the search lands on into view, through the tab drawing the log. */
-  readonly revealLine = (message: ChatMessage): Promise<HTMLElement | null> =>
-    this.chatTabRef()?.reveal(message) ?? Promise.resolve(null);
+  /**
+   * Brings a line into view, through the tab drawing the log, as the search, a mark or the line a reply came
+   * from asks. The log lets go of its foot first, as turning to a tab sends it there a task later, which would
+   * take the line out of sight again wherever that task came after the line had been found.
+   */
+  readonly revealLine = (message: ChatMessage): Promise<HTMLElement | null> => {
+    this.letGoOfFoot();
+    return this.chatTabRef()?.reveal(message) ?? Promise.resolve(null);
+  };
 
   /** Opens the search, or puts the caret back in it with what is typed picked out. */
   openSearch(): void {
@@ -447,11 +457,15 @@ export class ChatWindowComponent {
    */
   async jumpToBookmark(message: ChatMessage): Promise<void> {
     this.bookmarksOpen.set(false);
+    await this.openLine(message);
+  }
+
+  /** Turns to the tab a line is in, brings the line into sight and flashes it. */
+  private async openLine(message: ChatMessage): Promise<void> {
     const tab = message.parent;
     if (!(tab instanceof ChatTab)) return;
     if (this.chatTabidentifier !== tab.identifier) {
       this.chatTabidentifier = tab.identifier;
-      // Turning to a tab sends the log to its foot a task later; the line is sought after that.
       await delay();
       await new Promise<void>((resolve) => afterNextRender(() => resolve(), { injector: this.injector }));
     }
@@ -500,7 +514,7 @@ export class ChatWindowComponent {
     if (!tab) return false;
     this.objectChange.trackMyCursor();
     this.objectChange.versionOf(tab.identifier)();
-    return canRoleSpeakTab(tab, PeerCursor.myRole);
+    return canSpeakInTab(tab, PeerCursor.mySeat);
   });
 
   private isAutoScroll = true;
@@ -539,6 +553,15 @@ export class ChatWindowComponent {
     });
     this.show(this._chatTabidentifier());
     this.followDock();
+    effect(() => {
+      const request = this.uiSignal.chatOpenRequest();
+      if (!request) return;
+      untracked(() => {
+        this.uiSignal.clearChatOpen();
+        const line = this.objectStore.get(request.messageIdentifier);
+        if (line instanceof ChatMessage) void this.openLine(line);
+      });
+    });
     this.objectChange.messageAdded$.subscribe((event) => {
       this.linesArrived.update((count) => count + 1);
       if (event.tabIdentifier !== this.chatTabidentifier) return;
@@ -792,6 +815,16 @@ export class ChatWindowComponent {
     }
     this.movesScrollOnSettle = shouldMoveScroll;
     this.settleAtBottom();
+  }
+
+  /** Stops following the foot of the log, marking the tab read at once where a move there was still to come. */
+  private letGoOfFoot(): void {
+    if (this.settleAtBottom.pending()) {
+      this.movesScrollOnSettle = false;
+      this.settleAtBottom.flush();
+    }
+    this.linesFollowed = this.linesHeard;
+    this.isAutoScroll = false;
   }
 
   /** Whether the scroll waiting in {@link settleAtBottom} moves the log, as the call that asked for it decided. */

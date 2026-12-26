@@ -83,6 +83,8 @@ export class TableHistoryEngine {
   private readonly working: Recording[] = [];
   /** The recordings of what goes on by itself, as pieces walking. */
   private readonly following = new Set<Recording>();
+  /** What ends those of them that stand still for now, as pieces walked by keys do between steps. */
+  private readonly resting = new Map<Recording, () => void>();
   private quietDepth = 0;
   /** The field the last action wrote in, which more written in it goes with; null once it was left. */
   private lastField: object | null = null;
@@ -136,12 +138,17 @@ export class TableHistoryEngine {
     this.undone.update(amended('redo'));
   }
 
-  follow(object: GameObject): FollowedAction {
-    const recording = this.journal.begin({ only: object, discards: this.quietDepth > 0 });
+  follow(objects: readonly GameObject[]): FollowedAction {
+    const recording = this.journal.begin({ only: objects, discards: this.quietDepth > 0 });
     this.following.add(recording);
     return {
       include: (work) => this.journal.within(recording, work),
+      rest: (settle) => {
+        if (settle && this.following.has(recording)) this.resting.set(recording, settle);
+        else this.resting.delete(recording);
+      },
       end: () => {
+        this.resting.delete(recording);
         if (this.following.delete(recording)) this.keep(recording, null);
       },
     };
@@ -202,6 +209,7 @@ export class TableHistoryEngine {
 
   /** Takes back the last action, or makes the one last taken back again, and tells the reader how that went. */
   revert(direction: StepDirection): void {
+    for (const settle of [...this.resting.values()]) settle();
     this.settle();
     this.step(direction, (direction === 'undo' ? this.done() : this.undone()).at(-1)?.order);
   }
@@ -213,6 +221,7 @@ export class TableHistoryEngine {
     this.hand = null;
     for (const recording of [...this.working.splice(0), ...this.following]) this.journal.finish(recording);
     this.following.clear();
+    this.resting.clear();
     this.lastField = null;
     this.done.set([]);
     this.undone.set([]);

@@ -607,6 +607,13 @@ describe('replay visibility', () => {
       );
       expect(visibilityOfChatLine({ to: '', tag: '' }, null)).toEqual(PUBLIC_VISIBILITY);
     });
+
+    it('keeps a line of a tab whose readers were chosen one by one to them and the GM', () => {
+      const chosen = { plCanView: false, guestCanView: false, readers: 'akira haru' };
+
+      expect(visibilityOfChatLine({ to: '', tag: '' }, chosen)).toEqual({ kind: 'direct', to: ['akira', 'haru'] });
+      expect(visibilityOfChatLine({ to: 'akira', tag: '' }, chosen)).toEqual({ kind: 'direct', to: ['akira'] });
+    });
   });
 
   describe('inheritOwnerVisibility', () => {

@@ -21,6 +21,7 @@ type Taken = { readonly url: string | null };
 export class ModelPictureService {
   private readonly loadViewer = inject(MODEL_VIEWER_LOADER);
   private readonly pictures = new Map<string, WritableSignal<Taken>>();
+  private readonly drawings = new Map<string, Promise<void>>();
   private painter: Promise<ModelPainter | null> | null = null;
 
   /** The picture of a model, or null while it is being drawn, before its bytes come, or where none can be. */
@@ -33,9 +34,15 @@ export class ModelPictureService {
       if (!model.isReady) return null;
       taken = signal<Taken>({ url: null });
       this.pictures.set(model.identifier, taken);
-      void this.draw(model.url, taken);
+      this.drawings.set(model.identifier, this.draw(model.url, taken));
     }
     return taken().url;
+  }
+
+  /** The picture of a model once it has been drawn, or null where none can be; see {@link pictureOf}. */
+  async drawnPictureOf(model: ModelFile): Promise<string | null> {
+    if (this.pictureOf(model) === null) await this.drawings.get(model.identifier);
+    return this.pictureOf(model);
   }
 
   private async draw(url: string, taken: WritableSignal<Taken>): Promise<void> {

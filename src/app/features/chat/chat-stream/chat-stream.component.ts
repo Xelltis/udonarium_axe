@@ -23,7 +23,7 @@ import { ObjectStore } from '@axe/core/sync/object-store';
 import { ChatOutgoing } from '@axe/domain/chat/chat-outgoing';
 import { ChatTab } from '@axe/domain/chat/chat-tab';
 import { tabBeside } from '@axe/domain/chat/chat-tab-cycle';
-import { canRoleSpeakTab } from '@axe/domain/chat/chat-tab-permission';
+import { canSpeakInTab } from '@axe/domain/chat/chat-tab-permission';
 import { PeerCursor } from '@axe/domain/peer/peer-cursor';
 import { ChatComposeService } from '@axe/features/chat/chat-compose.service';
 import { ChatInputComponent } from '@axe/features/chat/chat-input/chat-input.component';
@@ -31,6 +31,7 @@ import { editsTextInPlace } from '@axe/features/chat/chat-input/chat-input-helpe
 import { ChatSendService } from '@axe/features/chat/chat-send.service';
 import { chatStreamPanelName } from '@axe/features/chat/chat-stream/chat-stream-panel.service';
 import { ChatTabComponent } from '@axe/features/chat/chat-tab/chat-tab.component';
+import { ChatTabReadersBandComponent } from '@axe/features/chat/chat-tab-readers-band/chat-tab-readers-band.component';
 import { ChatTabStripComponent } from '@axe/features/chat/chat-tab-strip/chat-tab-strip.component';
 import { TranslocoModule } from '@jsverse/transloco';
 
@@ -56,7 +57,14 @@ import { TranslocoModule } from '@jsverse/transloco';
     '(keydown.control.arrowleft)': 'switchTabByKey($event, -1)',
     '(keydown.control.arrowright)': 'switchTabByKey($event, 1)',
   },
-  imports: [ChatInputComponent, ChatTabComponent, ChatTabStripComponent, NgClass, TranslocoModule],
+  imports: [
+    ChatInputComponent,
+    ChatTabComponent,
+    ChatTabReadersBandComponent,
+    ChatTabStripComponent,
+    NgClass,
+    TranslocoModule,
+  ],
   // One of these to a window, so answering a line in this one puts the caret in this one.
   providers: [ChatComposeService],
 })
@@ -112,7 +120,7 @@ export class ChatStreamComponent {
     const tab = this.chatTab();
     if (!tab) return false;
     this.objectChange.trackMyCursor();
-    return canRoleSpeakTab(tab, PeerCursor.myRole);
+    return canSpeakInTab(tab, PeerCursor.mySeat);
   });
 
   constructor() {

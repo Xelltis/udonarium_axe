@@ -1,0 +1,113 @@
+<div class="box-border flex w-110 max-w-full flex-col gap-3 p-3.5 text-[13px]" data-testid="map-import-dialog">
+  <div class="flex gap-3">
+    @if (pictureUrl) {
+      <img class="bg-ui-input rounded-ui-sm h-32 w-40 shrink-0 object-contain" alt="" [src]="pictureUrl" />
+    }
+    <div class="flex min-w-0 flex-1 flex-col gap-2">
+      <label class="flex flex-col gap-1">
+        <span class="text-ui-muted text-[12px]">{{ 'feature.mapImport.name' | transloco }}</span>
+        <input
+          type="text"
+          class="border-ui-border-input bg-ui-input text-ui-text rounded-ui-sm m-0 border border-solid px-2 py-1 text-[13px]"
+          data-testid="map-import-name"
+          [value]="name()"
+          (input)="name.set($any($event.target).value)"
+        />
+      </label>
+      <p class="text-ui-muted m-0 text-[12px]">
+        {{ 'feature.mapImport.size' | transloco: { cols: map.cols, rows: map.rows } }}
+      </p>
+      @if (!pictureUrl) {
+        <p class="text-ui-muted m-0 text-[12px]" data-testid="map-import-no-picture">
+          {{ 'feature.mapImport.noPicture' | transloco }}
+        </p>
+      }
+      @if (map.skipped > 0) {
+        <p class="text-ui-muted m-0 text-[12px]" data-testid="map-import-skipped">
+          {{ 'feature.mapImport.skipped' | transloco: { count: map.skipped } }}
+        </p>
+      }
+    </div>
+  </div>
+
+  <fieldset class="m-0 flex flex-col gap-1.5 border-0 p-0">
+    <legend class="text-ui-muted p-0 pb-1 text-[12px]">{{ 'feature.mapImport.bring' | transloco }}</legend>
+    @for (
+      one of [
+        { key: 'walls', on: walls, count: map.walls.length },
+        { key: 'things', on: things, count: map.things.length },
+        { key: 'doors', on: doors, count: map.doors.length },
+        { key: 'lights', on: lights, count: map.lights.length },
+      ];
+      track one.key
+    ) {
+      <label class="flex items-center gap-2" [class.opacity-50]="one.count < 1">
+        <input
+          type="checkbox"
+          class="m-0 size-4 [accent-color:var(--ui-accent)]"
+          [attr.data-testid]="'map-import-' + one.key"
+          [checked]="one.on() && one.count > 0"
+          [disabled]="one.count < 1"
+          (change)="one.on.set($any($event.target).checked)"
+        />
+        <span class="flex-1">{{ 'feature.mapImport.part.' + one.key | transloco }}</span>
+        <span class="text-ui-muted tabular-nums">{{ one.count }}</span>
+      </label>
+    }
+    <p class="text-ui-muted m-0 text-[12px]" data-testid="map-import-wall-count">
+      {{ 'feature.mapImport.blocks' | transloco: { count: wallCount() } }}
+    </p>
+    @if (isMany()) {
+      <p class="text-ui-danger m-0 text-[12px]" data-testid="map-import-many">
+        {{ 'feature.mapImport.many' | transloco }}
+      </p>
+    }
+  </fieldset>
+
+  <fieldset class="m-0 flex flex-col gap-1.5 border-0 p-0">
+    <legend class="text-ui-muted p-0 pb-1 text-[12px]">{{ 'feature.mapImport.look' | transloco }}</legend>
+    @for (stands of [false, true]; track stands) {
+      <label class="flex items-start gap-2">
+        <input
+          type="radio"
+          name="map-import-look"
+          class="mt-0.5 size-4 [accent-color:var(--ui-accent)]"
+          [attr.data-testid]="stands ? 'map-import-standing' : 'map-import-picture'"
+          [checked]="standing() === stands"
+          (change)="standing.set(stands)"
+        />
+        <span>{{ (stands ? 'feature.mapImport.standing' : 'feature.mapImport.asPicture') | transloco }}</span>
+      </label>
+    }
+    <label class="flex items-center gap-2">
+      <input
+        type="checkbox"
+        class="m-0 size-4 [accent-color:var(--ui-accent)]"
+        data-testid="map-import-dark"
+        [checked]="dark()"
+        (change)="dark.set($any($event.target).checked)"
+      />
+      <span>{{ 'feature.mapImport.dark' | transloco }}</span>
+    </label>
+  </fieldset>
+
+  <div class="flex justify-end gap-2">
+    <button
+      type="button"
+      class="rounded-ui-sm border-ui-border-input bg-ui-input text-ui-text hover:bg-ui-hover m-0 cursor-pointer border border-solid px-4 py-2 text-[13px] hover:shadow-none"
+      data-testid="map-import-leave"
+      (click)="leave()"
+    >
+      {{ 'common.button.cancel' | transloco }}
+    </button>
+    <button
+      #makeButton
+      type="button"
+      class="rounded-ui-sm bg-ui-accent-solid m-0 cursor-pointer border border-solid border-transparent px-4 py-2 text-[13px] font-semibold text-white hover:opacity-85 hover:shadow-none"
+      data-testid="map-import-make"
+      (click)="make()"
+    >
+      {{ 'feature.mapImport.make' | transloco }}
+    </button>
+  </div>
+</div>

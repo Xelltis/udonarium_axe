@@ -146,14 +146,19 @@ export const MENU_TOGGLES = [
   'widgetHotbar',
   'widgetPlaceDock',
   'widgetTurnBar',
+  'widgetProgressClocks',
 ] as const;
 
 export type MenuToggleName = (typeof MENU_TOGGLES)[number];
 
-/** The settings that move on to their next choice when pressed, rather than having an off. */
+/**
+ * The settings that move on to their next choice when pressed, rather than having an off; the language,
+ * with more choices than anybody would press through, offers them in a menu.
+ */
 export const MENU_CYCLES = [
   'viewMode',
   'theme',
+  'wordSize',
   'motion',
   'turnFocus',
   'renderLite',
@@ -400,6 +405,9 @@ export const MENU_COMMANDS: readonly MenuCommand[] = [
     audience: 'playing',
   }),
   panel('roomSnapshot', 'history', 'roomSnapshot', 'app.fab.roomSnapshot'),
+  panel('shelf', 'shelves', 'shelf', 'feature.shelf.title', { audience: 'playing' }),
+  panel('documents', 'menu_book', 'documents', 'feature.documents.title'),
+  panel('scenarioPack', 'library_add', 'scenarioPack', 'app.fab.scenarioPack', { audience: 'playing' }),
   panel('replay', 'movie_filter', 'replay', 'app.fab.replay'),
   panel('menuEditor', 'tune', 'menuEditor', 'feature.menuEditor.title'),
   panel('panelLayouts', 'view_quilt', 'panelLayouts', 'feature.panelLayout.title', { testId: 'fab-panel-layouts' }),
@@ -477,10 +485,12 @@ export const MENU_COMMANDS: readonly MenuCommand[] = [
     audience: 'maker',
     testId: 'seat-widget-placeDock',
   }),
+  widget('widgetProgressClocks', 'data_usage', 'app.fab.progressClocks', { testId: 'seat-widget-progressClocks' }),
   widget('widgetTurnBar', 'hourglass_top', 'app.fab.turnBar', { testId: 'seat-widget-turnBar' }),
 
   cycle('viewMode', 'view_in_ar', 'app.fab.viewPerspective', { testId: 'seat-view' }),
   cycle('theme', 'brightness_auto', 'common.theme.auto', { testId: 'seat-theme' }),
+  cycle('wordSize', 'format_size', 'common.wordSize.standard', { testId: 'seat-word-size' }),
   cycle('motion', 'motion_photos_auto', 'common.motion.auto', { testId: 'seat-motion' }),
   cycle('turnFocus', 'center_focus_strong', 'feature.turnFocus.all', { testId: 'seat-turn-focus' }),
   cycle('renderLite', 'blur_circular', 'common.renderLite.auto', { testId: 'seat-render-lite' }),

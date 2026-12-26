@@ -10,7 +10,7 @@ import { GameCharacter } from '@axe/domain/character/game-character';
 import { type BalloonShape, balloonShapeFor } from '@axe/domain/chat/balloon-shape';
 import { ChatMessage } from '@axe/domain/chat/chat-message';
 import { ChatTab } from '@axe/domain/chat/chat-tab';
-import { canRoleViewTab } from '@axe/domain/chat/chat-tab-permission';
+import { canViewTab } from '@axe/domain/chat/chat-tab-permission';
 import {
   answeredLineKeys,
   isSpeechLine,
@@ -172,7 +172,7 @@ export class SpeechBubbleService {
     if (!isSpeechLine(message)) return null;
     if (this.answered.has(this.lineKeyOf(message))) return null;
     const tab = this.objectStore.get<ChatTab>(message.tabIdentifier);
-    if (!(tab instanceof ChatTab) || !canRoleViewTab(tab, PeerCursor.myRole)) return null;
+    if (!(tab instanceof ChatTab) || !canViewTab(tab, PeerCursor.mySeat)) return null;
     const speaker = this.objectStore.get(`${message.sendFrom ?? ''}`);
     if (!(speaker instanceof GameCharacter) || !speaker.isVisibleOnTable) return null;
     return speaker;

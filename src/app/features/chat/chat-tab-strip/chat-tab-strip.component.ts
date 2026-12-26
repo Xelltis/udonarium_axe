@@ -20,6 +20,7 @@ import { ContextMenuService } from '@axe/application/ui/context-menu.service';
 import { VoiceSlotsService } from '@axe/application/voice/voice-slots.service';
 import { isHtmlElement } from '@axe/core/util/dom-node';
 import { ChatTab } from '@axe/domain/chat/chat-tab';
+import { hasChosenReaders } from '@axe/domain/chat/chat-tab-permission';
 import { ChatStreamPanelService } from '@axe/features/chat/chat-stream/chat-stream-panel.service';
 import { buildChatTabContextMenu } from '@axe/features/chat/chat-window/chat-tab-context-menu';
 import { BadgeComponent } from '@axe/ui/components/badge/badge.component';
@@ -110,6 +111,7 @@ export class ChatTabStripComponent {
   private readonly injector = inject(Injector);
   private readonly t = inject(TRANSLATE_FN);
   protected readonly tabNames = inject(ChatTabNameService);
+  protected readonly hasChosenReaders = hasChosenReaders;
   protected readonly voiceSlots = inject(VoiceSlotsService);
 
   readonly tabs = input.required<readonly ChatTab[]>();

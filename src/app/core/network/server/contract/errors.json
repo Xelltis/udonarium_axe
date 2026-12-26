@@ -8,7 +8,7 @@
       "message": {
         "type": "error",
         "code": "protocol-mismatch",
-        "protocolVersion": 10
+        "protocolVersion": 11
       }
     },
     {
@@ -18,7 +18,7 @@
       "message": {
         "type": "error",
         "code": "room-not-found",
-        "protocolVersion": 10
+        "protocolVersion": 11
       }
     },
     {
@@ -28,7 +28,7 @@
       "message": {
         "type": "error",
         "code": "room-full",
-        "protocolVersion": 10
+        "protocolVersion": 11
       }
     },
     {
@@ -38,7 +38,7 @@
       "message": {
         "type": "error",
         "code": "wrong-password",
-        "protocolVersion": 10
+        "protocolVersion": 11
       }
     },
     {
@@ -48,7 +48,7 @@
       "message": {
         "type": "error",
         "code": "hello-required",
-        "protocolVersion": 10
+        "protocolVersion": 11
       }
     },
     {
@@ -58,7 +58,7 @@
       "message": {
         "type": "error",
         "code": "bad-message",
-        "protocolVersion": 10
+        "protocolVersion": 11
       }
     },
     {
@@ -68,7 +68,7 @@
       "message": {
         "type": "error",
         "code": "too-many-messages",
-        "protocolVersion": 10
+        "protocolVersion": 11
       }
     },
     {
@@ -78,7 +78,7 @@
       "message": {
         "type": "error",
         "code": "replaced",
-        "protocolVersion": 10
+        "protocolVersion": 11
       }
     },
     {
@@ -88,7 +88,7 @@
       "message": {
         "type": "error",
         "code": "unauthorized",
-        "protocolVersion": 10
+        "protocolVersion": 11
       }
     },
     {
@@ -98,7 +98,17 @@
       "message": {
         "type": "error",
         "code": "banned",
-        "protocolVersion": 10
+        "protocolVersion": 11
+      }
+    },
+    {
+      "code": "expelled",
+      "when": "部屋の GM がその人を退室させた（EXPEL_REQUEST）。その人の席がすべて受け取る。bar を付けて退室させた人（BARRED_MEMBERS）の hello も、パスワードや役割を見る前に断る。その部屋だけのことで、運営する人の BAN（banned）とは別。bar の無い退室なら入り直せるが、Axe は自分ではつなぎ直さない",
+      "retry": false,
+      "message": {
+        "type": "error",
+        "code": "expelled",
+        "protocolVersion": 11
       }
     },
     {
@@ -108,7 +118,7 @@
       "message": {
         "type": "error",
         "code": "room-deleted",
-        "protocolVersion": 10
+        "protocolVersion": 11
       }
     },
     {
@@ -118,7 +128,7 @@
       "message": {
         "type": "error",
         "code": "idle",
-        "protocolVersion": 10
+        "protocolVersion": 11
       }
     }
   ]

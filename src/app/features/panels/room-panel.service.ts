@@ -873,6 +873,25 @@ export class RoomPanelService {
             ),
           option: { width: 460, height: 460 },
         };
+      case 'scenarioPack':
+        return {
+          load: () =>
+            import('@axe/features/scenario-pack/scenario-pack-panel/scenario-pack-panel.component').then(
+              (m) => m.ScenarioPackPanelComponent
+            ),
+          option: { width: 480, height: 640, minWidth: 320, minHeight: 360, single: 'scenario-pack' },
+        };
+      case 'shelf':
+        return {
+          load: () => import('@axe/features/shelf/shelf-panel.component').then((m) => m.ShelfPanelComponent),
+          option: { width: 460, height: 620, minWidth: 300, minHeight: 360, single: 'shelf' },
+        };
+      case 'documents':
+        return {
+          load: () =>
+            import('@axe/features/documents/documents-panel.component').then((m) => m.DocumentsPanelComponent),
+          option: { width: 640, height: 760, minWidth: 320, minHeight: 360, single: 'documents' },
+        };
       case 'replay':
         return {
           load: () =>

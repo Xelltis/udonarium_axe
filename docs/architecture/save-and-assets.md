@@ -176,9 +176,12 @@ XMLを読んだとき、画像の欄の値が手元に無く画像の拡張子�
 | `axe-skin-images`    | スキンの背景の画像     | `SkinImageStore`              |
 | `axe-dice-images`    | 席が選んだダイスの画像 | `DiceImageStore`              |
 | `axe-start-room`     | 開始時の部屋のzip      | `StartRoomStore`              |
+| `axe-shelf`          | 自分の棚に入れた物     | `ShelfStore`                  |
+| `axe-documents`      | 開いたPDFとしおり      | `DocumentStore`               |
 
 名前は`core/storage/app-database-names`の`APP_DATABASES`にまとめ、ブラウザのデータの消去（`browser-data-wipe`）はデータベースを並べられないブラウザでもこの名前で消す。データベースを足したらここに足す。
 値は、WebKitのプライベートウィンドウが`Blob`を保存しないので、バイトと型（`storedBytesOf`）で書く。
+`axe-documents`のPDFだけは、数百MBをメモリへ読み出さないように`Blob`のまま書き、断られたら保存しない（[PDFの資料](../features/storage.md#pdfの資料)）。
 
 ### 同梱の素材
 

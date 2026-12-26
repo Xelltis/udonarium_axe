@@ -1,0 +1,89 @@
+@if (documents.current()) {
+  <document-reader class="min-h-0 flex-1" (left)="documents.close()" />
+} @else {
+  <div class="border-ui-border-panel flex shrink-0 items-center gap-2 border-b border-solid px-3 py-2">
+    <p class="text-ui-muted m-0 flex-1 text-xs/snug">{{ 'feature.documents.about' | transloco }}</p>
+    <input
+      #file
+      type="file"
+      class="hidden"
+      accept=".pdf,application/pdf"
+      multiple
+      data-testid="documents-file"
+      (change)="pick(file)"
+    />
+    <button
+      type="button"
+      class="rounded-ui-sm bg-ui-accent-solid m-0 inline-flex shrink-0 cursor-pointer items-center gap-1 border-0 px-3 py-1.5 text-[13px] font-semibold text-white hover:opacity-85 hover:shadow-none"
+      data-testid="documents-add"
+      (click)="file.click()"
+    >
+      <i class="material-icons text-[16px]!" aria-hidden="true">add</i>
+      {{ 'feature.documents.add' | transloco }}
+    </button>
+  </div>
+  @if (locked(); as asked) {
+    <form
+      class="border-ui-border-panel flex shrink-0 flex-col gap-1.5 border-b border-solid px-3 py-2 text-[13px]"
+      data-testid="documents-password"
+      (submit)="$event.preventDefault(); answer(asked.entry, password)"
+    >
+      <label class="flex flex-col gap-1">
+        {{
+          (asked.wrong ? 'feature.documents.passwordWrong' : 'feature.documents.passwordAsk')
+            | transloco: { name: asked.entry.name }
+        }}
+        <input
+          #password
+          type="password"
+          autocomplete="off"
+          class="border-ui-border-input bg-ui-input text-ui-text rounded-ui-sm m-0 border border-solid px-2 py-1 text-[13px]"
+        />
+      </label>
+      <button
+        type="submit"
+        class="rounded-ui-sm border-ui-border-input bg-ui-input text-ui-text hover:bg-ui-hover m-0 cursor-pointer self-end border border-solid px-3 py-1 text-[13px] hover:shadow-none"
+      >
+        {{ 'feature.documents.openIt' | transloco }}
+      </button>
+    </form>
+  }
+  <div class="min-h-0 flex-1 overflow-y-auto p-2">
+    @for (entry of documents.entries(); track entry.id) {
+      <div class="hover:bg-ui-hover rounded-ui-sm flex items-center gap-1" data-testid="documents-entry">
+        <button
+          type="button"
+          class="text-ui-text m-0 flex min-w-0 flex-1 cursor-pointer items-center gap-2 border-0 bg-transparent p-2 text-left hover:shadow-none"
+          data-testid="documents-open"
+          [disabled]="opening() !== null"
+          (click)="open(entry)"
+        >
+          <i class="material-icons text-ui-muted shrink-0 text-[22px]!" aria-hidden="true">{{
+            opening() === entry.id ? 'hourglass_top' : 'picture_as_pdf'
+          }}</i>
+          <span class="flex min-w-0 flex-col">
+            <span class="truncate text-[14px]">{{ entry.name }}</span>
+            <span class="text-ui-muted text-[11px]">
+              {{ noteOf(entry) }}
+              @if (documents.isUnkept(entry)) {
+                · {{ 'feature.documents.unkeptMark' | transloco }}
+              }
+            </span>
+          </span>
+        </button>
+        <button
+          type="button"
+          class="text-ui-muted hover:text-ui-danger rounded-ui-sm m-0 inline-flex size-8 shrink-0 cursor-pointer items-center justify-center border-0 bg-transparent p-0 hover:shadow-none"
+          data-testid="documents-remove"
+          [attr.aria-label]="'common.button.delete' | transloco"
+          [title]="'common.button.delete' | transloco"
+          (click)="remove(entry)"
+        >
+          <i class="material-icons text-[18px]!" aria-hidden="true">delete</i>
+        </button>
+      </div>
+    } @empty {
+      <ui-empty-state icon="picture_as_pdf" [message]="'feature.documents.empty' | transloco" />
+    }
+  </div>
+}

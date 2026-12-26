@@ -7,7 +7,7 @@ import {
   WRITING_NOTICE_KEEP_MS,
   WRITING_NOTICE_SEND,
   WritingNotice,
-  writingNoticePeerOf,
+  writingNoticePeersOf,
 } from '@axe/application/chat/writing-notice';
 import { encodeI18nMessage } from '@axe/application/i18n/i18n-message';
 import { RolePermissionService } from '@axe/application/permission/role-permission.service';
@@ -27,7 +27,7 @@ import { STORAGE_KEYS } from '@axe/core/storage/storage-keys';
 import { ObjectStore } from '@axe/core/sync/object-store';
 import { GameCharacter } from '@axe/domain/character/game-character';
 import { ChatTab } from '@axe/domain/chat/chat-tab';
-import { canRoleSpeakTab } from '@axe/domain/chat/chat-tab-permission';
+import { canSpeakInTab } from '@axe/domain/chat/chat-tab-permission';
 import { PeerCursor } from '@axe/domain/peer/peer-cursor';
 import { canRoleEdit } from '@axe/domain/peer/peer-role';
 import { AgentReadTools } from '@axe/features/agent-tools/agent-read-tools.service';
@@ -327,16 +327,15 @@ export class AiLinkService {
     this.typingTimer = null;
   }
 
-  /** Shows the AI typing where it would speak now, to the one it whispered to alone where it did. */
+  /** Shows the AI typing where it would speak now, to those it whispered to alone where it did. */
   private tellTyping(): void {
     const voice = this.voiceNow();
     if (!voice) return;
-    const sendTo = writingNoticePeerOf(voice.to);
-    if (sendTo !== null) this.writingNotice.tell(voice.tab, sendTo, voice.speaker);
+    this.writingNotice.tell(voice.tab, writingNoticePeersOf(voice.to), voice.speaker);
   }
 
   /**
-   * Where the AI would speak now, as it last spoke, to the seat it whispered to if it did, or before
+   * Where the AI would speak now, as it last spoke, to the seats it whispered to if it did, or before
    * it has, the seat itself in the tab the seat would speak in by default (as send_chat takes it), to
    * the whole tab; null for a tab this seat may not speak in, where the chat box shows nobody typing
    * either. A piece the seat may no longer speak as (`RolePermissionService.canSpeakAs`) gives way to
@@ -350,7 +349,7 @@ export class AiLinkService {
     } catch {
       return null;
     }
-    if (!(tab instanceof ChatTab) || !canRoleSpeakTab(tab, PeerCursor.myRole)) return null;
+    if (!(tab instanceof ChatTab) || !canSpeakInTab(tab, PeerCursor.mySeat)) return null;
     const seat = PeerCursor.myCursor?.identifier ?? '';
     const piece = said ? this.objectStore.get(said.speaker) : null;
     const speaker =

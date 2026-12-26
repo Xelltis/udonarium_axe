@@ -301,6 +301,10 @@ export const FEATURE_CATALOG: readonly FeatureEntry[] = [
     commands: ['widgetGameClock'],
     manual: 'screen#ゲーム内時間',
   }),
+  entry('environment', 'progressClock', 'data_usage', {
+    commands: ['widgetProgressClocks'],
+    manual: 'screen#進行度の時計',
+  }),
   entry('environment', 'switch', 'toggle_on', {
     commands: ['switchMarks', 'faintConcealed'],
     manual: 'switch',
@@ -330,6 +334,7 @@ export const FEATURE_CATALOG: readonly FeatureEntry[] = [
     shortcut: ['chat', 'search'],
   }),
   entry('chat', 'bookmarks', 'bookmark_add', { manual: 'chat#しおり', way: true }),
+  entry('chat', 'chatTranslation', 'translate', { manual: 'chat#translate', way: true }),
   entry('chat', 'stamps', 'emoji_emotions', { audience: 'playing', manual: 'chat#スタンプを送る', way: true }),
   entry('chat', 'balloonShapes', 'chat_bubble', { audience: 'playing', manual: 'chat#balloon-shape', way: true }),
   entry('chat', 'streamChat', 'forum', { manual: 'chat#ストリームチャットウィジェット', way: true }),
@@ -399,10 +404,19 @@ export const FEATURE_CATALOG: readonly FeatureEntry[] = [
     manual: 'save-load#start-room',
   }),
   entry('records', 'roomSnapshot', 'history', { commands: ['roomSnapshot'], manual: 'save-load#自動保存' }),
+  entry('records', 'shelf', 'shelves', { commands: ['shelf'], manual: 'shelf', audience: 'playing' }),
+  entry('records', 'documents', 'menu_book', { commands: ['documents'], manual: 'documents' }),
+  entry('records', 'scenarioPack', 'library_add', {
+    commands: ['scenarioPack'],
+    manual: 'save-load#シナリオの部品',
+    audience: 'playing',
+  }),
   entry('records', 'replay', 'movie_filter', { commands: ['replay', 'widgetRecording'], manual: 'replay' }),
+  entry('records', 'mapImport', 'architecture', { audience: 'playing', manual: 'map-import', way: true }),
   entry('records', 'roomImport', 'move_to_inbox', { audience: 'playing', manual: 'room-import', way: true }),
 
   entry('screenSettings', 'theme', 'palette', { commands: ['theme', 'skin', 'motion'], manual: 'theme' }),
+  entry('screenSettings', 'wordSize', 'format_size', { commands: ['wordSize'], manual: 'screen#word-size' }),
   entry('screenSettings', 'rendering', 'speed', { commands: ['renderLite', 'tableQuality'], manual: 'screen' }),
   entry('screenSettings', 'denseLayout', 'density_small', { commands: ['denseLayout'], manual: 'screen#dense-layout' }),
   entry('screenSettings', 'docking', 'view_sidebar', { commands: ['docking'], manual: 'screen#dock-off' }),

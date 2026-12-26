@@ -10,7 +10,7 @@ import { ObjectStore } from '@axe/core/sync/object-store';
 import { BoundedMap, BoundedSet } from '@axe/core/util/bounded-map';
 import { ChatMessage } from '@axe/domain/chat/chat-message';
 import { ChatTab } from '@axe/domain/chat/chat-tab';
-import { canRoleViewTab } from '@axe/domain/chat/chat-tab-permission';
+import { canViewTab } from '@axe/domain/chat/chat-tab-permission';
 import { decodeDiceLook, DiceLook, wornDiceLook } from '@axe/domain/dice/dice-3d/dice-look';
 import { DiceStage, showsInFrame, showsOnTable } from '@axe/domain/dice/dice-3d/dice-stage';
 import { DieToThrow, labelOf, ThrowPlan, throwPlanOf, traysOf } from '@axe/domain/dice/dice-3d/dice-throw-plan';
@@ -554,7 +554,7 @@ export class DiceThrowService {
     if (!message.isDisplayable) return false;
     if (message.isSecret && !message.isSendFromSelf) return false;
     const tab = this.objectStore.get<ChatTab>(message.tabIdentifier);
-    return tab instanceof ChatTab && canRoleViewTab(tab, PeerCursor.myRole);
+    return tab instanceof ChatTab && canViewTab(tab, PeerCursor.mySeat);
   }
 
   private async worked(key: string, dice: readonly DieToThrow[], tray: Tray): Promise<DiceThrowResult | null> {

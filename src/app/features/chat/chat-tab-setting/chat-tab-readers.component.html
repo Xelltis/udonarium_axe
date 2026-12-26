@@ -1,0 +1,89 @@
+<span class="text-ui-muted text-[11px] font-semibold tracking-[0.04em] uppercase">{{
+  'feature.chat.tabSetting.readers.label' | transloco
+}}</span>
+<div
+  role="radiogroup"
+  class="flex flex-wrap gap-x-4 gap-y-1"
+  [attr.aria-label]="'feature.chat.tabSetting.readers.label' | transloco"
+>
+  <label class="text-ui-text inline-flex cursor-pointer items-center gap-1.5 text-[12px]">
+    <input
+      type="radio"
+      name="chat-tab-readers"
+      data-testid="chat-tab-readers-by-role"
+      class="m-0 cursor-pointer [accent-color:var(--ui-accent)]"
+      [checked]="!picking()"
+      (change)="pick(false)"
+    />
+    {{ 'feature.chat.tabSetting.readers.byRole' | transloco }}
+  </label>
+  <label class="text-ui-text inline-flex cursor-pointer items-center gap-1.5 text-[12px]">
+    <input
+      type="radio"
+      name="chat-tab-readers"
+      data-testid="chat-tab-readers-by-choice"
+      class="m-0 cursor-pointer [accent-color:var(--ui-accent)]"
+      [checked]="picking()"
+      (change)="pick(true)"
+    />
+    {{ 'feature.chat.tabSetting.readers.byChoice' | transloco }}
+  </label>
+</div>
+
+@if (picking()) {
+  <div class="border-ui-border-panel rounded-ui-sm flex flex-col border border-solid">
+    @for (seat of seats(); track seat.userId) {
+      <label
+        class="text-ui-text hover:bg-ui-hover flex min-w-0 cursor-pointer items-center gap-2 px-2 py-1.25 text-[12px]"
+        data-testid="chat-tab-reader"
+      >
+        <input
+          type="checkbox"
+          class="m-0 size-3.25 shrink-0 cursor-pointer [accent-color:var(--ui-accent)]"
+          [checked]="seat.chosen"
+          (change)="toggle(seat.userId)"
+        />
+        <span class="min-w-0 truncate">{{ seat.name }}</span>
+        @if (seat.isGuest) {
+          <span class="text-ui-dim shrink-0 text-[11px]">{{ 'feature.role.guest' | transloco }}</span>
+        }
+      </label>
+    } @empty {
+      <span class="text-ui-dim px-2 py-1.25 text-[12px]">{{
+        'feature.chat.tabSetting.readers.nobodyHere' | transloco
+      }}</span>
+    }
+    @for (gone of absent(); track gone.userId) {
+      <div
+        class="border-ui-border-panel text-ui-muted flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 border-t border-solid px-2 py-1.25 text-[12px]"
+        data-testid="chat-tab-absent-reader"
+      >
+        <input
+          type="checkbox"
+          class="m-0 size-3.25 shrink-0 cursor-pointer [accent-color:var(--ui-accent)]"
+          checked
+          [attr.aria-label]="'feature.chat.tabSetting.readers.gone' | transloco: { name: gone.name }"
+          (change)="toggle(gone.userId)"
+        />
+        <span class="min-w-0 flex-1 truncate">{{
+          'feature.chat.tabSetting.readers.gone' | transloco: { name: gone.name }
+        }}</span>
+        @if (takers().length > 0) {
+          <select
+            class="border-ui-border-panel bg-ui-input text-ui-text rounded-ui-sm max-w-full cursor-pointer border border-solid px-1.5 py-0.75 text-[12px]"
+            data-testid="chat-tab-hand-over"
+            ngModel=""
+            [ngModelOptions]="{ standalone: true }"
+            (ngModelChange)="handOver(gone.userId, $event)"
+          >
+            <option [ngValue]="''">{{ 'feature.chat.tabSetting.readers.handOver' | transloco }}</option>
+            @for (seat of takers(); track seat.userId) {
+              <option [ngValue]="seat.userId">{{ seat.name }}</option>
+            }
+          </select>
+        }
+      </div>
+    }
+  </div>
+  <span class="text-ui-dim text-[11px]" data-testid="chat-tab-readers-note">{{ note() | transloco }}</span>
+}

@@ -1,0 +1,199 @@
+{
+  "title": "通話",
+  "withdrawn": "管理者已停止這個房間的通話。",
+  "badge": {
+    "idle": "通話",
+    "inCall": "通話中 {{count}}人",
+    "count": "{{count}}人",
+    "more": "+{{count}}",
+    "return": "回到通話",
+    "returnTitle": "回到重新載入之前所在的通話",
+    "recording": "{{name}}正在記錄聲音",
+    "open": "打開通話面板"
+  },
+  "join": "加入通話",
+  "joining": "正在加入…",
+  "joinHint": "第一次加入時，瀏覽器會詢問是否可以使用麥克風。",
+  "leave": "離開",
+  "microphone": {
+    "on": "麥克風 開",
+    "off": "麥克風 關",
+    "turnOn": "打開麥克風",
+    "turnOff": "關閉麥克風"
+  },
+  "deafen": {
+    "on": "不聽其他人的聲音",
+    "off": "恢復聽其他人的聲音"
+  },
+  "talkMode": {
+    "label": "說話方式",
+    "detect": "檢測到聲音時發送",
+    "push": "只在按住期間"
+  },
+  "threshold": "靈敏度（發送比線更大的聲音）",
+  "pushKey": {
+    "label": "按住說話的鍵",
+    "change": "更改",
+    "waiting": "請按一個鍵",
+    "hold": "按住說話",
+    "hint": "在輸入文字的欄裡時，按鍵會變成文字。"
+  },
+  "shortcut": {
+    "pushToTalk": "只在按住期間在通話中說話（可以在通話面板更改按鍵）"
+  },
+  "guestOnly": "旁觀者只能聽。",
+  "self": "{{name}}（自己）",
+  "selfHint": "說話時圓環會發光",
+  "person": {
+    "volume": "{{name}}的音量",
+    "mute": "只對自己把{{name}}靜音",
+    "unmute": "取消{{name}}的靜音"
+  },
+  "state": {
+    "speaking": "正在說話",
+    "on": "麥克風 開",
+    "off": "麥克風 關",
+    "listen": "只聽"
+  },
+  "settings": {
+    "title": "麥克風與聲音設定",
+    "microphone": "使用的麥克風",
+    "browserDefault": "瀏覽器預設",
+    "echoCancellation": "消除回聲",
+    "noiseSuppression": "消除雜音",
+    "autoGainControl": "自動調整聲音大小",
+    "earphones": "用喇叭聽時，對方的聲音可能會傳回去。使用耳機可以防止。"
+  },
+  "speakAs": {
+    "label": "文字記錄的名稱",
+    "name": "名稱",
+    "character": "角色"
+  },
+  "gmSettings": "GM的設定",
+  "transcription": {
+    "on": "正在轉成文字（「{{tab}}」分頁）",
+    "onShort": "正在轉成文字",
+    "onHint": "房間伺服器正在把通話中說的話轉成文字，寫進「{{tab}}」分頁。",
+    "toggle": "語音轉文字",
+    "tab": "寫入的分頁",
+    "newTab": "新增「{{name}}」分頁",
+    "defaultTab": "通話",
+    "language": "語言",
+    "hint": "改變聲音的人，語音轉文字也使用原來的聲音（不會傳給其他人）。",
+    "refused": {
+      "not-game-master": "只有GM可以切換語音轉文字。",
+      "invalid": "不能把文字寫進這個分頁。請重新選擇分頁。",
+      "unavailable": "這個房間的伺服器現在不能使用語音轉文字。",
+      "limit": "這個房間今天的語音轉文字時間已用完。日本時間早上9點恢復。"
+    },
+    "stopped": {
+      "limit": "這個房間今天的語音轉文字時間已用完，因此已停止。日本時間早上9點恢復。",
+      "tab-gone": "寫入的分頁已不存在，因此已停止語音轉文字。",
+      "failed": "多次無法把聲音轉成文字，因此已停止語音轉文字。",
+      "withdrawn": "管理者已停止語音轉文字。"
+    }
+  },
+  "roomSpace": {
+    "label": "場所的迴響",
+    "hint": "會在聽者的裝置上，為通話中所有人的聲音加上回響。",
+    "spaces": {
+      "none": "無",
+      "room": "房間",
+      "hall": "大廳",
+      "cave": "洞窟",
+      "chapel": "聖堂",
+      "echo": "山谷回聲"
+    }
+  },
+  "replaySound": {
+    "title": "播放的聲音",
+    "music": "BGM、環境音",
+    "effects": "音效",
+    "voices": "通話的聲音",
+    "hint": "通話的聲音會在盤面播放期間響起。"
+  },
+  "replayVideo": {
+    "include": "放入通話的聲音",
+    "recordedOnly": "聲音會放在當天的時刻，因此只有選擇「與當天相同的停頓」時才能放入。"
+  },
+  "replayArchive": {
+    "include": "放入通話的聲音",
+    "size": "聲音每人每小時約14MB。"
+  },
+  "trouble": {
+    "denied": "無法使用麥克風。請在瀏覽器的設定中允許這個頁面使用麥克風。",
+    "missing": "找不到麥克風。",
+    "busy": "其他軟體正在使用麥克風。",
+    "unsupported": "這個瀏覽器不能使用麥克風。",
+    "failed": "沒能使用麥克風。",
+    "unavailable": "這個房間不能使用通話。",
+    "transport": "沒能連線聲音。"
+  },
+  "effects": {
+    "title": "聲音效果",
+    "open": "打開聲音效果",
+    "chip": "現在的聲音是{{voice}}。按下後打開聲音效果",
+    "back": "返回",
+    "presets": "準備好的聲音",
+    "editing": "更改與{{name}}綁定的聲音",
+    "preset": {
+      "plain": "原聲",
+      "high": "高音",
+      "low": "低音",
+      "giant": "巨人",
+      "fairy": "妖精",
+      "robot": "機器人",
+      "radio": "無線電",
+      "phone": "電話",
+      "cave": "洞窟",
+      "echo": "山谷回聲"
+    },
+    "custom": "自己調整",
+    "adjust": "自己調整…",
+    "hear": {
+      "on": "聽自己的聲音（開）",
+      "off": "聽自己的聲音（關）"
+    },
+    "hearHint": "請用耳機聽。用喇叭時聲音會傳回麥克風。加入通話之前也可以試。",
+    "bind": {
+      "label": "與角色綁定",
+      "character": "要綁定的角色",
+      "button": "綁定現在的聲音",
+      "remove": "從{{name}}移除聲音",
+      "others": "沒有綁定的角色和名稱",
+      "othersVoice": "沒有綁定的角色和名稱的聲音",
+      "none": "沒有角色",
+      "hint": "在聊天欄選擇角色後，會切換為綁定的聲音。綁定的聲音會存進房間的存檔。"
+    },
+    "pitch": "音高",
+    "semitones": "{{value}} 半音",
+    "body": "厚度",
+    "bodyHint": "為了避免只提高音高時變成快放的聲音，厚度要另外調整。",
+    "robot": "機器人",
+    "band": "頻帶",
+    "bands": {
+      "none": "無",
+      "phone": "電話",
+      "radio": "無線電"
+    },
+    "space": "迴響",
+    "spaces": {
+      "none": "無",
+      "room": "房間",
+      "hall": "大廳",
+      "cave": "洞窟"
+    },
+    "echo": "山谷回聲",
+    "echoNone": "無",
+    "echoDelay": "延遲",
+    "seconds": "{{value}}秒",
+    "reset": "恢復最初",
+    "fromPreset": "從準備好的聲音開始"
+  },
+  "guide": {
+    "name": "通話",
+    "summary": "與房間裡的人用聲音交談。旁觀者只能聽。",
+    "way": "按畫面右上的「通話」。",
+    "keywords": "通話 語音 聲音 語音聊天 麥克風 對話 voice"
+  }
+}

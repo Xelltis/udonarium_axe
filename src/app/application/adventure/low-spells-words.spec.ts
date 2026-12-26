@@ -5,6 +5,7 @@ import { scenesOf } from '@axe/domain/adventure/beat-look';
 import { type Beat, fighterFrom } from '@axe/domain/rules5e/battle';
 import { attackOfSpell, scaled, type SpellCast } from '@axe/domain/rules5e/blows';
 import { type RulesEdition, spellInWay } from '@axe/domain/rules5e/rules-data';
+import { APP_LANGUAGES } from '@axe/testing/app-words';
 import { dummy, rulesNames, rulesShelf } from '@axe/testing/rules5e-fights';
 import { createSyncTranslate } from '@axe/testing/transloco-testing';
 
@@ -73,7 +74,7 @@ describe('the words of the spells of the lowest levels', () => {
       words: new RulesWords(() => '', rulesNames(), rulesShelf('5.2.1').spellOf).said(),
     };
     const beats: Beat[] = [{ is: 'driven', who: 'g', from: 'f', name: 'dissonant-whispers' }];
-    const told = (['ja', 'en', 'ko'] as const).map((language) =>
+    const told = APP_LANGUAGES.map((language) =>
       scenesOf(beats).map((scene) => decodeI18nMessage(taleOf(scene, names), createSyncTranslate(language)))
     );
     expect(told[0]).toEqual(['Gは「不協和のささやき」に追い立てられ、リアクションでFから逃げる']);

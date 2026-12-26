@@ -6,6 +6,7 @@ import { VisionService } from '@axe/application/tabletop/vision.service';
 import { SnackbarService } from '@axe/application/ui/snackbar.service';
 import type { IPeerContext } from '@axe/core/network/peer-context';
 import { resetPeerContextProvider, setPeerContextProvider } from '@axe/core/network/peer-context-source';
+import { ImageStorage } from '@axe/core/storage/image-storage';
 import { ObjectStore } from '@axe/core/sync/object-store';
 import { Card } from '@axe/domain/card/card';
 import { GameCharacter } from '@axe/domain/character/game-character';
@@ -104,6 +105,23 @@ describe('AgentMapKinds', () => {
   }
 
   describe('game-table', () => {
+    it('lays on a table a picture just added, which nobody has filed under a tag', () => {
+      ImageStorage.instance.add('fresh');
+
+      call('change_object', {
+        kind: 'game-table',
+        id: table.identifier,
+        fields: { picture: 'fresh', background_picture: 'fresh', north_wall_picture: 'fresh' },
+      });
+
+      expect([table.imageIdentifier, table.backgroundImageIdentifier, table.northWallImageIdentifier]).toEqual([
+        'fresh',
+        'fresh',
+        'fresh',
+      ]);
+      ImageStorage.instance.delete('fresh');
+    });
+
     it('makes a table without switching to it, writes its settings as the panel does, and takes it away', () => {
       const made = call('create_object', {
         kind: 'game-table',

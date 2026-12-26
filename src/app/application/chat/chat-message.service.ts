@@ -44,7 +44,7 @@ import {
 } from '@axe/domain/chat/chat-portrait-command';
 import { ChatTab } from '@axe/domain/chat/chat-tab';
 import { ChatTabList } from '@axe/domain/chat/chat-tab-list';
-import { canRoleSpeakTab } from '@axe/domain/chat/chat-tab-permission';
+import { canSpeakInTab } from '@axe/domain/chat/chat-tab-permission';
 import { OUT_OF_STORY_TAG } from '@axe/domain/chat/constants';
 import { dieRollTag } from '@axe/domain/chat/die-roll-tag';
 import { inlineStampSites } from '@axe/domain/chat/inline-stamp';
@@ -53,6 +53,7 @@ import { joinStampLine, standInForStamp } from '@axe/domain/chat/stamp-line';
 import { DEFAULT_NOTICE_PLACE, NOTICE_OFF, noticeRouteOf, SystemNoticeKind } from '@axe/domain/chat/system-notices';
 import { fillTargetCount, targetCountOf } from '@axe/domain/chat/target-count';
 import { fillTargetNumber, holdsTargetNumber, targetNumberOnce } from '@axe/domain/chat/target-number';
+import { recipientsOf, whisperName, writeRecipients } from '@axe/domain/chat/whisper-recipients';
 import { DataElement } from '@axe/domain/data/data-element';
 import { encodeDiceLook } from '@axe/domain/dice/dice-3d/dice-look';
 import { DiceBot } from '@axe/domain/dice/dice-bot';
@@ -264,12 +265,12 @@ export class ChatMessageService {
    * ({@link maySendAs}), as a notice of something done is said all the same.
    *
    * It goes to the named tab, or the system tab when none is named or the name is not a tab. A guest
-   * on a room server says nothing in a tab guests may not speak in, which the server would take back.
+   * on a room server says nothing in a tab they may not speak in, which the server would take back.
    * It is a notice however it is said, and no switch hears it.
    */
   sendSystemMessageAsLastSpeaker(text: string, chatTabIdentifier?: string) {
     const sysTab = this.resolveChatTab(chatTabIdentifier) ?? this.chatTabList.systemMessageTab!;
-    if (PeerCursor.isMyselfKeptOffTable && !sysTab?.guestCanSpeak) return;
+    if (PeerCursor.isMyselfKeptOffTable && !(sysTab && canSpeakInTab(sysTab, PeerCursor.mySeat))) return;
     const last = PeerCursor.myCursor.lastControlSendFrom || PeerCursor.myCursor.identifier;
     const sendFrom = this.maySendAs(last) ? last : PeerCursor.myCursor.identifier;
     let imgIndex = PeerCursor.myCursor.lastControlImageIndex;
@@ -329,7 +330,7 @@ export class ChatMessageService {
   ): ChatMessage | null {
     const stamp = stampOf(stampId);
     if (!stamp || !this.stampRules.allows('line', stampId)) return null;
-    if (!canRoleSpeakTab(chatTab, PeerCursor.myRole)) return null;
+    if (!canSpeakInTab(chatTab, PeerCursor.mySeat)) return null;
     if (!this.passesSpeaker(sendFrom)) return null;
 
     const imgIndex = resolvePortraitIndex(portraitIndex);
@@ -365,7 +366,7 @@ export class ChatMessageService {
    */
   sendOffer(chatTab: ChatTab, words: string, offer: string): ChatMessage | null {
     const cursor = PeerCursor.myCursor;
-    if (!cursor || !canRoleSpeakTab(chatTab, PeerCursor.myRole)) return null;
+    if (!cursor || !canSpeakInTab(chatTab, PeerCursor.mySeat)) return null;
     return chatTab.addMessage({
       from: Network.instance.peerContext.userId,
       name: this.makeMessageName(cursor.identifier),
@@ -592,12 +593,12 @@ export class ChatMessageService {
     as: VerbatimSpeaker,
     options: { to?: readonly string[]; color?: string } = {}
   ): ChatMessage | null {
-    if (as.kind !== 'system' && !canRoleSpeakTab(chatTab, PeerCursor.myRole)) return null;
+    if (as.kind !== 'system' && !canSpeakInTab(chatTab, PeerCursor.mySeat)) return null;
     if (as.kind === 'character' && !this.passesSpeaker(as.character.identifier)) return null;
     const stamped = this.lineGoingOut(text);
     const to = (options.to ?? []).filter((identifier) => identifier.length > 0);
-    const toNames = to.map((identifier) => this.findObjectName(identifier)).join(', ');
-    const named = (name: string) => (toNames ? `${name} > ${toNames}` : name);
+    const listeners = to.map((identifier) => this.findObjectName(identifier));
+    const named = (name: string) => whisperName(name, listeners);
     const chatMessage: ChatMessageContext = {
       from: Network.instance.peerContext.userId,
       name: '',
@@ -629,7 +630,7 @@ export class ChatMessageService {
         if (bubbles.dark) chatMessage.messBubbleDark = bubbles.dark;
       }
     }
-    if (to.length > 0) chatMessage.to = to.map((identifier) => this.whisperTo(identifier)).join(' ');
+    if (to.length > 0) chatMessage.to = this.whisperTo(writeRecipients(to));
     if (stamped.bubble) chatMessage.messBubbleLight = chatMessage.messBubbleDark = stamped.bubble;
     if (stamped.ink) chatMessage.messColor = stamped.ink;
     if (stamped.pictures.length > 0) {
@@ -759,12 +760,15 @@ export class ChatMessageService {
   }
 
   /**
-   * Whom a whisper goes to. One whose target's cursor is not here at the moment, as while it is on
-   * its way back or after its seat opened the page again, goes to the user it stood for rather than
-   * out to everybody.
+   * Whom a whisper goes to, by user id, from the cursors chosen for it as `writeRecipients` writes
+   * them; empty for a line to everyone. One whose target's cursor is not here at the moment, as while
+   * it is on its way back or after its seat opened the page again, goes to the user it stood for
+   * rather than out to everybody.
    */
-  private whisperTo(identifier: string): string {
-    return this.findId(identifier) || PeerCursor.userIdOf(identifier) || identifier;
+  private whisperTo(chosen: string): string {
+    return writeRecipients(
+      recipientsOf(chosen).map((identifier) => this.findId(identifier) || PeerCursor.userIdOf(identifier) || identifier)
+    );
   }
 
   private findId(identifier: string): string {
@@ -910,10 +914,8 @@ export class ChatMessageService {
   }
 
   private makeMessageName(sendFrom: string, sendTo?: string): string {
-    const sendFromName = this.findObjectName(sendFrom);
-    if (sendTo == null || sendTo.length < 1) return sendFromName;
-    const sendToName = this.findObjectName(sendTo);
-    return sendFromName + ' > ' + sendToName;
+    const listeners = recipientsOf(sendTo).map((identifier) => this.findObjectName(identifier));
+    return whisperName(this.findObjectName(sendFrom), listeners);
   }
 
   private setLastControlInfoToPeer(sendFrom: string, imageIdentifier: string, imgindex: number, sendTo?: string): void {

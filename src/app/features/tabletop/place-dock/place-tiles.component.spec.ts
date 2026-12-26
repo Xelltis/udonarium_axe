@@ -7,6 +7,7 @@ import { PlaceSpotlightService } from '@axe/application/ui/place-spotlight.servi
 import { FEATURE_CATALOG } from '@axe/domain/ui/feature-catalog';
 import { CreateObjectMenuService } from '@axe/features/tabletop/create-menu/create-object-menu.service';
 import { PlaceTilesComponent } from '@axe/features/tabletop/place-dock/place-tiles.component';
+import { APP_LANGUAGES } from '@axe/testing/app-words';
 import { TEST_PROVIDERS } from '@axe/testing/test-providers';
 
 describe('PlaceTilesComponent', () => {
@@ -213,7 +214,7 @@ describe('PlaceTilesComponent', () => {
       expect(named.filter((entry) => !ids.has(entry.dock!)).map((entry) => entry.id)).toEqual([]);
     });
 
-    it.each(['ja', 'en', 'ko'])('each have the name of the thing in %s', (language) => {
+    it.each(APP_LANGUAGES)('each have the name of the thing in %s', (language) => {
       const things = JSON.parse(readFileSync(`src/assets/i18n/${language}.json`, 'utf8')).feature.placeDock.thing;
       const ids = TestBed.inject(CreateObjectMenuService)
         .entries()

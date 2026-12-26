@@ -1,0 +1,23 @@
+<div data-testid="after-whisper-dialog" class="box-border flex w-80 max-w-full flex-col gap-2 p-2">
+  <div class="max-h-[50vh] min-h-0 overflow-y-auto">
+    <ui-peer-pick-list
+      [peerIds]="pick.peerIds"
+      [(selected)]="ticked"
+      [noControlLabel]="'feature.vote.noControlCharacter' | transloco"
+      [disconnectedLabel]="'feature.vote.disconnected' | transloco"
+      checkboxName="after_whisper_chk"
+    />
+  </div>
+  <div class="flex justify-end px-2 pb-1">
+    <button
+      type="button"
+      data-testid="after-whisper-send"
+      class="rounded-ui-sm bg-ui-accent-solid m-0 inline-flex cursor-pointer items-center gap-1 border border-solid border-transparent px-4 py-1.5 text-[13px] font-semibold text-white transition-opacity hover:opacity-85 hover:shadow-none disabled:cursor-not-allowed disabled:opacity-40 [&_.material-icons]:text-[16px]!"
+      [disabled]="ticked().length < 1"
+      (click)="whisper()"
+    >
+      <i class="material-icons" aria-hidden="true">lock</i>
+      {{ 'feature.chat.message.afterWhisperGo' | transloco }}
+    </button>
+  </div>
+</div>

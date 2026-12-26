@@ -54,6 +54,18 @@ describe('FreeMovePlanService', () => {
 
   const middleOf = (col: number, row: number) => ({ x: (col + 0.5) * GRID, y: (row + 0.5) * GRID });
 
+  it('is drawn on the width of a cell towards a bearing, back where it came from, and no further than it may go', () => {
+    service.begin(pieceAt(5, 5, 2));
+
+    expect(service.stretch(90)).toBe(true);
+    expect(service.stretch(0)).toBe(true);
+    expect(service.wholeWay().map(({ x, y }) => ({ x, y }))).toEqual([middleOf(5, 5), middleOf(6, 5), middleOf(6, 4)]);
+    expect(service.stretch(0)).toBe(false);
+
+    expect(service.stretch(180)).toBe(true);
+    expect(service.wholeWay()).toHaveLength(2);
+  });
+
   describe('a seat made a guest', () => {
     afterEach(() => {
       PeerCursor.myCursor = null!;

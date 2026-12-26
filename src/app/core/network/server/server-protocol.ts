@@ -15,7 +15,7 @@
  * hello at another version is refused with protocol-mismatch. Each time it is raised, whether the
  * version before it goes on SPOKEN_PROTOCOL_VERSIONS is decided by hand.
  */
-export const PROTOCOL_VERSION = 10;
+export const PROTOCOL_VERSION = 11;
 
 /**
  * The versions this client says hello at, newest first: PROTOCOL_VERSION, then the older ones it may
@@ -31,8 +31,9 @@ export const PROTOCOL_VERSION = 10;
  * room's transcription asked for and told of), so a server of 8 or older is met by no version here.
  * Version 10 changed only what the server shows, but a server of 9 hands a light, a white board, an
  * ambience, a range, a ruler, an effect left standing or a loose card the master put out of sight to
- * every seat whole, so 9 is not on either, and this client goes out together with the room server
- * of 10.
+ * every seat whole, so 9 is not on either. Version 11 added events (a GM having somebody leave the
+ * room), and a server of 10 hands a clock kept to the game master to every seat, so 10 is not on, and
+ * this client goes out together with the room server of 11.
  */
 export const SPOKEN_PROTOCOL_VERSIONS: readonly number[] = [PROTOCOL_VERSION];
 
@@ -517,6 +518,7 @@ export const ERROR_CODES = [
   'replaced',
   'unauthorized',
   'banned',
+  'expelled',
   'room-deleted',
   'idle',
 ] as const;
@@ -576,6 +578,12 @@ export type ServerMessage =
  * - ROLL_REQUEST (to the server): a RollRequest, rolled with BCDice and said to everybody
  * - ROLL_REJECTED (from the server): `{ identifier, reason }`, a ROLL_REQUEST not rolled, named by
  *   the identifier of the result line asked for
+ * - EXPEL_REQUEST (to the server): `{ peerId, bar }`, a GM having somebody leave the room, and with
+ *   `bar` keeping them from coming back. Their seats are closed with `expelled`
+ * - EXPEL_REJECTED (from the server): `{ peerId, reason }`, an EXPEL_REQUEST turned down
+ * - ADMIT_REQUEST (to the server): `{ userId }`, a GM letting somebody kept out come back
+ * - BARRED_MEMBERS (from the server, to a GM's seat): `{ members: { userId, name, barredAt }[] }`,
+ *   everybody kept out, the whole list each time; an empty one to a seat that is a GM's no more
  *
  * The server never passes on one of those it sends itself when a client sends it.
  */
@@ -586,6 +594,10 @@ export const AuthorityEvent = {
   ROLE_REJECTED: 'ROLE_REJECTED',
   ROLL_REQUEST: 'ROLL_REQUEST',
   ROLL_REJECTED: 'ROLL_REJECTED',
+  EXPEL_REQUEST: 'EXPEL_REQUEST',
+  EXPEL_REJECTED: 'EXPEL_REJECTED',
+  ADMIT_REQUEST: 'ADMIT_REQUEST',
+  BARRED_MEMBERS: 'BARRED_MEMBERS',
 } as const;
 
 /** The events only the server sends. */
@@ -594,11 +606,17 @@ export const AUTHORITY_ONLY_EVENTS: readonly string[] = [
   AuthorityEvent.WITHDRAW,
   AuthorityEvent.ROLE_REJECTED,
   AuthorityEvent.ROLL_REJECTED,
+  AuthorityEvent.EXPEL_REJECTED,
+  AuthorityEvent.BARRED_MEMBERS,
 ];
 
 /** Why a ROLE_REQUEST was turned down. */
 export const ROLE_REJECT_REASONS = ['not-game-master', 'unknown-peer', 'not-logged-in', 'last-game-master'] as const;
 export type RoleRejectReason = (typeof ROLE_REJECT_REASONS)[number];
+
+/** Why an EXPEL_REQUEST was turned down. */
+export const EXPEL_REJECT_REASONS = ['not-game-master', 'unknown-peer', 'game-master'] as const;
+export type ExpelRejectReason = (typeof EXPEL_REJECT_REASONS)[number];
 
 /**
  * Why a ROLL_REQUEST was not rolled: a request of the wrong shape (a line not in a tab right under

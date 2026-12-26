@@ -14,13 +14,15 @@ import { UiSignalService } from '@axe/application/ui/ui-signal.service';
 import { ObjectStore } from '@axe/core/sync/object-store';
 import { ChatTab } from '@axe/domain/chat/chat-tab';
 import { ChatTabList } from '@axe/domain/chat/chat-tab-list';
-import { canRoleViewTab } from '@axe/domain/chat/chat-tab-permission';
+import { canViewTab } from '@axe/domain/chat/chat-tab-permission';
 import { RUBY_ALIGNS, RUBY_SHOWS, RUBY_SIZES, RUBY_SPACINGS, RubyDisplay } from '@axe/domain/chat/ruby-display';
 import { PeerCursor } from '@axe/domain/peer/peer-cursor';
 import type { MenuSurface } from '@axe/domain/ui/menu-command';
+import { ChatTranslationSettingComponent } from '@axe/features/chat/chat-translation/chat-translation-setting.component';
 import { SystemAvatarMenuService } from '@axe/features/chat/system-avatar-menu.service';
 import { RoomPanelService } from '@axe/features/panels/room-panel.service';
 import { UiChatSoundSettingsComponent } from '@axe/ui/components/chat-sound-settings/chat-sound-settings.component';
+import { ReloadNoticeDirective } from '@axe/ui/directives/reload-notice.directive';
 import { TextTooltipDirective } from '@axe/ui/directives/text-tooltip.directive';
 import { SafePipe } from '@axe/ui/pipes/safe.pipe';
 import { TranslocoModule } from '@jsverse/transloco';
@@ -29,7 +31,15 @@ import { TranslocoModule } from '@jsverse/transloco';
   selector: 'chat-message-setting',
   templateUrl: './chat-message-setting.component.html',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [TextTooltipDirective, FormsModule, SafePipe, TranslocoModule, UiChatSoundSettingsComponent],
+  imports: [
+    ChatTranslationSettingComponent,
+    ReloadNoticeDirective,
+    TextTooltipDirective,
+    FormsModule,
+    SafePipe,
+    TranslocoModule,
+    UiChatSoundSettingsComponent,
+  ],
 })
 export class ChatMessageSettingComponent {
   private readonly objectStore = inject(ObjectStore);
@@ -216,9 +226,9 @@ export class ChatMessageSettingComponent {
   readonly tabRows = computed<{ identifier: string; name: string; portrait: boolean; simple: boolean }[]>(() => {
     this.objectChange.collectionOf('chat-tab')();
     this.objectChange.trackMyCursor();
-    const role = PeerCursor.myRole;
+    const seat = PeerCursor.mySeat;
     return this.chatTabList.chatTabs
-      .filter((tab) => !tab.isSystemTab && canRoleViewTab(tab, role))
+      .filter((tab) => !tab.isSystemTab && canViewTab(tab, seat))
       .map((tab) => {
         this.objectChange.versionOf(tab.identifier)();
         return {

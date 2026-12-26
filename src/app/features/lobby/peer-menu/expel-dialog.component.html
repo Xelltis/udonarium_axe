@@ -1,0 +1,35 @@
+<div data-testid="expel-dialog" class="box-border flex w-100 max-w-full flex-col gap-3 p-3.5">
+  <p class="m-0 text-[14px] break-all">{{ 'feature.lobby.expel.ask' | transloco: { name } }}</p>
+  <label class="flex cursor-pointer items-start gap-2 text-[13px]">
+    <input
+      type="checkbox"
+      name="expel-bar"
+      class="mt-0.5 size-4 shrink-0 cursor-pointer [accent-color:var(--ui-accent)]"
+      [checked]="bar()"
+      (change)="tick($event)"
+    />
+    <span>
+      {{ 'feature.lobby.expel.bar' | transloco }}
+      <span class="text-ui-muted block text-xs/relaxed">{{ hintKey | transloco }}</span>
+    </span>
+  </label>
+  <div class="flex flex-wrap justify-end gap-2">
+    <button
+      #cancelButton
+      type="button"
+      data-testid="expel-cancel"
+      class="rounded-ui-sm border-ui-border-input bg-ui-input text-ui-text hover:bg-ui-hover m-0 cursor-pointer border border-solid px-4 py-1.5 text-[14px] hover:shadow-none"
+      (click)="answer(null)"
+    >
+      {{ 'common.button.cancel' | transloco }}
+    </button>
+    <button
+      type="button"
+      data-testid="expel-confirm"
+      class="danger rounded-ui-sm m-0 cursor-pointer px-4 py-1.5 text-[14px]"
+      (click)="answer({ bar: bar() })"
+    >
+      {{ 'feature.lobby.expel.act' | transloco }}
+    </button>
+  </div>
+</div>

@@ -13,6 +13,8 @@ export interface ChatMessageMenuState {
   bookmarkKinds: readonly { kind: ChatBookmarkKind; isBookmarked: boolean }[];
   /** The seats the line may be whispered to afterwards, or null where the reader may not. */
   afterWhisperTargets: readonly { identifier: string; name: string }[] | null;
+  /** The groups whispered to lately the line may be whispered to at once, by all their members. */
+  afterWhisperGroups: readonly { chosen: string; name: string }[];
   /** Whether the reader may put an after-the-fact whisper back for everyone. */
   canUndoAfterWhisper: boolean;
   /** Whether the reader may delete the line from the chat, leaving it in the log. */
@@ -59,7 +61,10 @@ export interface ChatMessageMenuCallbacks {
   shareAsMemo: () => void;
   edit: () => void;
   toggleBookmark: (kind: ChatBookmarkKind) => void;
-  whisperTo: (peerIdentifier: string) => void;
+  /** Whispers the line to the seats chosen, as `writeRecipients` writes them. */
+  whisperTo: (chosen: string) => void;
+  /** Asks which seats to whisper the line to, several at once. */
+  whisperToSeveral: () => void;
   undoAfterWhisper: () => void;
   pseudoDelete: () => void;
   clearBefore: () => void;
@@ -149,10 +154,23 @@ export function buildChatMessageContextMenu(
       targets.length > 0
         ? {
             name: t('feature.chat.message.afterWhisper'),
-            subActions: targets.map((peer) => ({
-              name: peer.name,
-              action: () => callbacks.whisperTo(peer.identifier),
-            })),
+            subActions: [
+              ...state.afterWhisperGroups.map((group) => ({
+                name: group.name,
+                action: () => callbacks.whisperTo(group.chosen),
+              })),
+              ...(state.afterWhisperGroups.length > 0 ? [ContextMenuSeparator] : []),
+              ...targets.map((peer) => ({ name: peer.name, action: () => callbacks.whisperTo(peer.identifier) })),
+              ...(targets.length > 1
+                ? [
+                    ContextMenuSeparator,
+                    {
+                      name: t('feature.chat.message.afterWhisperSeveral'),
+                      action: () => callbacks.whisperToSeveral(),
+                    },
+                  ]
+                : []),
+            ],
           }
         : { name: t('feature.chat.message.afterWhisperNobody'), enabled: false }
     );

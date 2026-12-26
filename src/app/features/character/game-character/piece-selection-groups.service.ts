@@ -8,6 +8,7 @@ import { TRANSLATE_FN } from '@axe/application/i18n/translate.token';
 import { GameObjectInventoryService } from '@axe/application/inventory/game-object-inventory.service';
 import { DisclosureService } from '@axe/application/permission/disclosure.service';
 import { RolePermissionService } from '@axe/application/permission/role-permission.service';
+import { ShelfMenuService } from '@axe/application/shelf/shelf-menu.service';
 import { EngagementZoneService, type ZoneMenuModel } from '@axe/application/tabletop/engagement-zone.service';
 import { PartJoinService } from '@axe/application/tabletop/part-join.service';
 import { PiecePartsService } from '@axe/application/tabletop/piece-parts.service';
@@ -61,7 +62,7 @@ function ticked(label: string): { on: string; off: string } {
  * set for every one of them at once, ticked where it holds for all, filled where for some alone (see
  * `buildBulkToggleAction`), and passes over each one this seat may not change, as the menu of that one
  * would offer it nothing. Before them, the others chosen may be made parts of the one the menu was
- * opened on.
+ * opened on, and after them all of it may be put on this browser's own shelf.
  *
  * Fetched apart from the code the page starts with, and handed to the menu of a selection from the
  * composition root as `SELECTION_MENU_GROUPS`.
@@ -83,6 +84,7 @@ export class PieceSelectionGroupsService implements SelectionMenuGroups {
   private readonly partJoin = inject(PartJoinService);
   private readonly names = inject(PieceNameService);
   private readonly selection = inject(SelectionSignalService);
+  private readonly shelfMenu = inject(ShelfMenuService);
 
   groupsFor(objects: readonly TabletopObject[], clicked: TabletopObject): ContextMenuAction[] {
     const handled = objects.filter(
@@ -98,6 +100,7 @@ export class PieceSelectionGroupsService implements SelectionMenuGroups {
           this.clearOwnerOf(object)
         )
       ),
+      ...this.shelfMenu.entriesFor(objects.filter((object) => this.rolePermission.canHandle(object))),
     ];
   }
 

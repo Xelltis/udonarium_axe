@@ -14,6 +14,9 @@ describe('PieceCarry', () => {
   const follower = {} as GameCharacter;
   const putDown = vi.fn();
   const told: string[] = [];
+  const refusals = { isStrict: () => false, ofSeat: () => null as string | null, ofRules: () => null };
+  const show = vi.fn();
+  const cancel = vi.fn();
   const warden = {
     current: null as MoveWarden | null,
   };
@@ -34,10 +37,11 @@ describe('PieceCarry', () => {
       warden,
       links: { carryBoundAll: vi.fn() },
       multiMovable: { carriedFollowersFor: () => [follower] },
-      store: { get: () => null },
+      refusals,
       character: () => piece,
       locked: () => false,
-      movable: () => undefined,
+      snackbar: { show },
+      movable: () => ({ cancel, commitPosition: () => undefined }),
     } as unknown as PieceCarrySources);
   });
 
@@ -85,6 +89,20 @@ describe('PieceCarry', () => {
 
     expect(movePlan.begin).toHaveBeenCalledWith(piece);
     expect(moveRange.show).toHaveBeenCalledWith(piece);
+  });
+
+  it('says why a piece that may not set out stays where it is, and carries one with nothing to keep it freely', async () => {
+    movePlan.begin.mockReturnValue(false);
+    carry.grab(press);
+    await Promise.resolve();
+    expect([show.mock.calls.length, cancel.mock.calls.length]).toEqual([0, 0]);
+
+    vi.spyOn(refusals, 'ofSeat').mockReturnValue('乗っています');
+    carry.grab(press);
+    await Promise.resolve();
+    expect(show).toHaveBeenCalledWith('乗っています');
+    expect(cancel).toHaveBeenCalledTimes(1);
+    movePlan.begin.mockReturnValue(true);
   });
 
   it('carries a piece waiting on a bench freely, no way drawn and no reach shown', () => {
