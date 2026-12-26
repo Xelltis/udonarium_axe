@@ -11,7 +11,7 @@
 - **自分の棚** — コマ・シートのひな形・卓の物・部屋を、このブラウザに置いておき、どの部屋でも出せる（`features/shelf`・`application/shelf`・`domain/shelf`）。部屋の物ではないので、同期にも部屋の保存にも何も足さない
   - 置き場所。IndexedDBの`axe-shelf`（`core/storage/shelf-store`）に、一覧の`entries`、1点ごとのファイルの組の`files`、画像とモデルの`assets`の3つを持つ。1点の中身は「コマを1つ保存」のzipと同じファイルの組（`SaveDataService.objectFiles`）で、部屋は`roomFilesAsync`。`assets`は中身のハッシュを鍵にするので、同じ画像は何点が使っていても1つになり、使う物がなくなったら`sweep`が消す。開く・閉じる・ほかのタブに譲る決まりは`core/storage/kept-database`にあり、スキンやダイスの画像の置き場と共用する
   - 出し方。`ShelfPlaceService`が画像とモデルを`SavedAssetsService`で取り込み、`TabletopService.bringInWritten`で卓に置く。zipを落としたときと同じ関数なので、持ち主・パーティ・部位・スイッチのつなぎ直し・取り消しの扱いも同じになる。何点かを貼るときは、保存した位置どうしの並びを保つ
-  - 入れてよいか。`CarryOutService.refusalOf`（`application/tabletop`）が、伏せた形で届いた物・面の読めないカードとダイス・公開されていない物・名前を隠した物を断る。シートの「保存」も同じ判定を使う
+  - 入れてよいか。`CarryOutService.refusalOf`（`application/tabletop`）が、伏せた形で届いた物・面の読めないカードとダイス・GMにも隠して伏せたダイス・公開されていない物・名前を隠した物を断る。コマとダイスのシートの「保存」も同じ判定を使う。棚に入れるときは、コマもコマのシートの全体と一部（`keepSheet`）も`ShelfHandsService.refusalOf`を通る
   - 入り口。右クリックの「棚に入れる」は、どの種類の物のメニューも通る`BoardSwitchMenuService.entriesFor`に足している。画面とキーは`SHELF_HANDS`のトークンから`ShelfHandsService`を動的に読むので、初期バンドルには入らない
   - 引きずり。テーブルから棚の上へ運んで放すと、`TableHistoryService.takingBack`でその移動を戻してから入れる（`ShelfCarryService`）
   - コピー。`Ctrl`＋`C`は同じ置き場に`copied`として書き、一覧には出さない。別のタブの`Ctrl`＋`V`はそれを読む。IndexedDBのないブラウザでは、コピーしたタブの中でだけ貼れる

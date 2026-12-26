@@ -49,7 +49,14 @@
 
 - **取り込みパイプライン** — ココフォリア コマJSON / キャラクター保管所 / キャラクターシート倉庫 / ゆとシート / CharaXivからキャラコマを生成（`domain/character/import`、`features/character/import-character`。取得と画像の解決は`application/character/character-import.service`で、AI連携の`import_character`も同じサービスを通る）
 - **取得経路** — 保管所は直fetch（`Access-Control-Allow-Origin: *`）、倉庫はJSONP（CORS不可のためscriptタグ注入）。ゆとシートはキャラクターのURLを`mode=json`のアドレスに直して直fetchする（このサービスはJSONの取得をどのオリジンにも許している）。CharaXivはココフォリア形式の貼り付け。URLから取得の仕方を選ぶのは`detectImportFetchPlan`（`domain/character/import/import-source`）
-- **正規化モデル** — `ImportedCharacter`（statuses / params / system固有sections）へ正規化し、`ImportedCharacterFactory`がdata-elementツリーを構築。保管所CoCは`NA1..NA14`を能力値・SANへ写像、倉庫は`base` / 配列（技能・コンボ・武器）をセクションへ展開。ゆとシートは、`weapon1Name`のように種類・番号・欄を並べたキーを、種類ごとのセクションと番号ごとのグループにまとめる。専用のプロファイル（`system-profiles/ytsheet-sw25-profile`）に合う形なら、そちらで読む
+- **パレットの参照** — 取り込みが作るパレットの行は、`ImportedCharacterFactory.settleReferences`が、コマのシートを組み終えたあとに参照を書き直す。読ませたい項目と同じ名前がシートのほかの所にもあれば`{技能/戦闘技能/日本刀}`のように階層で書き、なければ名前だけで書く。1つに決まらない名前（能力値と同じ名前の武器があるときなど）は、リソースかパラメータの項目を指すとみなし、そこにもなければシートで先に並ぶ項目を指すとみなす。ダイスを振る行の決まりは`coc-charasheet-shared.spec`が、2つの版のシートを実際のダイスボットで振って確かめる
+- **CoCの技能** — 6版と7版は`CocSkills`（`system-profiles/coc-charasheet-shared`）で読む。技能の名前に分野を付け（`運転(自動車)`）、記入欄の印の`*`は外す。同じ分類に同じ名前が並ぶときは`科学_2`と番号を付け、小数は切り捨てる
+- **正規化モデル** — `ImportedCharacter`（statuses / params / system固有sections）へ正規化し、`ImportedCharacterFactory`がdata-elementツリーを構築する。`table`の付いたセクションは表として見せる。名前しか書かれていない行には空のセルを1つ置く。セルのない行が1つでもあると、シートはセクション全体を表として描けないためである
+- **ページの見出し** — 3つのシートサービスのデータは、欄の名前が`NP1`や`arms_cate[]`のような内部のキーで、見出しを持たない。見出しは各サービスの入力ページから`scripts/generate-sheet-layouts.mjs`で読み、`layouts/*-layouts.generated.ts`に置く。読み方は`scripts/sheet-layout.mjs`にあり、`rowspan`と`colspan`を含めて表を格子に直し、欄ごとの行と列の見出し・節の題・選択肢の言葉を求める。ラジオボタンは同じ名前の組で読み、値も言葉もないもの（表示の切り替えなど）は載せない。ゆとシートで入力ページから読めない分は`ytsheet-documented-layouts.ts`に手で書く。出どころはサービスの公式のキー一覧である
+- **読む順** — `completeFromSheet`（`system-profiles/sheet-completion`）が、システムの数値を置いてから、残りの欄を全部ページの見出しで並べる（`SheetReading`、`domain/character/import/sheet-layout`）。専用のプロファイル（CoC・アリアンロッド2E・倉庫のDX3とサイフィク系など）には`SheetReads`越しにシートを渡すので、読まなかった欄が分かり、プロファイルが触れていない欄も落ちない。足した列は、同じ名前の行が並ぶセクションがあればそこへ入る
+- **システムの数値** — リソース・能力値・パレットの行は、サービスごとの宣言（`charasheet-numbers`・`appspot-numbers`・`ytsheet-numbers`）に、名前とキーで書く。名前は記憶や推測で書かず、ページの見出しに合わせる。`sheet-numbers-headings.spec`が、キーがページにあること、名前が見出しと合うこと、内訳ではなく合計の行を指していることを確かめる。ゆとシートのリソースは、シートが自分で持つ`unitStatus`から読む。遊ぶうちに増える値（侵蝕率など）は`rising`に名前を書くと、オーバーリソースを入れたリソースになる。最大値のない`unitStatus`の値も同じにする。リソースにある名前は、パラメータには置かない
+- **レベルで出る欄** — 保管所のソード・ワールド2.0は、自動習得の戦闘特技を全員分データに持ち、ページでは技能レベルに達した行だけを見せる。データに習得したかどうかの印はないので、`learnt`にキーと技能とレベルを書き、達していない分は載せない
+- **倉庫で見出しのない語** — 倉庫のページには、開いてから組み立てられる欄がある。見出しが分からない欄のうち日本語の書かれたものは「見出しのない項目」のセクションにキーの名前で残す
 
 ## データ要素（ゲームデータ）
 

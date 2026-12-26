@@ -2,6 +2,7 @@ import {
   CANVASES_OVER_ALL,
   FACES_OVER_FLOOR,
   type FloorPull,
+  HELD_OVER_FACES,
   LAID_OVER_FACES,
   LAYERS_OVER_BOARD,
   LINES_OVER_ALL,
@@ -40,11 +41,12 @@ describe('what is drawn ahead of what on the floor', () => {
     expect(PICTURES_OVER_BOARD.polygonOffsetFactor).toBeGreaterThan(FACES_OVER_FLOOR.polygonOffsetFactor);
   });
 
-  it('keeps the faces of the blocks clear of the floor, the sheets stood against them and what is laid over them in the same order, by the steps alone', () => {
+  it('keeps the faces of the blocks clear of the floor, the sheets and the pictures stood against them and what is laid over them in the same order, by the steps alone', () => {
     const faces = withoutSlant(FACES_OVER_FLOOR);
     const sheets = withoutSlant(SHEETS_OVER_FACES);
 
     expectEachAhead([faces, sheets, LAID_OVER_FACES]);
+    expectEachAhead([faces, sheets, HELD_OVER_FACES]);
     expect([faces.polygonOffsetFactor, sheets.polygonOffsetFactor]).toEqual([0, 0]);
     expect([faces.polygonOffsetUnits, sheets.polygonOffsetUnits]).toEqual([
       FACES_OVER_FLOOR.polygonOffsetUnits,

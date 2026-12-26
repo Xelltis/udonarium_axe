@@ -259,6 +259,17 @@ export class ObjectJournal implements ObjectWatcher {
     }
   }
 
+  /** Whether anything a recording still open has heard of stands otherwise than it found it. */
+  hasChanged(recording: Recording): boolean {
+    if (recording.added.size + recording.deleted.size + recording.lost > 0) return true;
+    return [...recording.drafts.values()].some(({ object, fields }) => {
+      const held = object.readSyncData();
+      return [...fields].some(
+        ([field, { before, after, closedBy }]) => !sameSyncData(before, closedBy ? after : readField(held, field))
+      );
+    });
+  }
+
   /** Ends a recording and answers what it kept, or null where it kept nothing. */
   finish(recording: Recording): ObjectStep | null {
     const at = this.open.indexOf(recording);

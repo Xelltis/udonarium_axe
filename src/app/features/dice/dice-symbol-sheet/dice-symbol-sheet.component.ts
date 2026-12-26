@@ -7,6 +7,7 @@ import { TRANSLATE_FN } from '@axe/application/i18n/translate.token';
 import { RolePermissionService } from '@axe/application/permission/role-permission.service';
 import { ImageService } from '@axe/application/storage/image.service';
 import { ObjectChangeService } from '@axe/application/sync/object-change.service';
+import { CarryOutService, SAVE_REFUSED } from '@axe/application/tabletop/carry-out.service';
 import { TabletopService } from '@axe/application/tabletop/tabletop.service';
 import { closeWhenOffTheTable } from '@axe/application/ui/close-when-off-the-table';
 import { ModalService } from '@axe/application/ui/modal.service';
@@ -64,6 +65,7 @@ function itemsOf(element: DataElement, visit: (element: DataElement) => void): D
 export class DiceSymbolSheetComponent {
   private readonly modalService = inject(ModalService);
   private readonly panelService = inject(PanelService);
+  private readonly carryOut = inject(CarryOutService);
   private readonly saveDataService = inject(SaveDataService);
   private readonly imageService = inject(ImageService);
   private readonly imageStorage = inject(ImageStorage);
@@ -316,25 +318,16 @@ export class DiceSymbolSheetComponent {
   }
 
   /**
-   * Downloads the die as a save file, showing progress until shortly after it finishes; does
-   * nothing while a save is running. Nor for a die a room server withholds the face of from this
-   * user, as for a copy, nor for a die another seat keeps from this one, whose face the file would
-   * hold, nor for a sealed die, whose face is in this browser alone and would not be in the file,
-   * each of which it says.
+   * Downloads the die as a save file, showing progress until shortly after it finishes; does nothing while a
+   * save is running, nor for a die this seat may not take out of the room, which is said
+   * ({@link CarryOutService.refusalOf}).
    */
   async saveToXML() {
     const dice = this._diceSymbol();
     if (!dice || this.isSaving()) return;
-    if (isWithheldHere(dice)) {
-      this.snackbar.show(this.translateFn('feature.inventory.sheet.saveWithheld'));
-      return;
-    }
-    if (!this.readsFace()) {
-      this.snackbar.show(this.translateFn('feature.inventory.sheet.saveFaceHidden'));
-      return;
-    }
-    if (dice.isSealed) {
-      this.snackbar.show(this.translateFn('feature.inventory.sheet.saveSealed'));
+    const refusal = this.carryOut.refusalOf(dice);
+    if (refusal) {
+      this.snackbar.show(this.translateFn(SAVE_REFUSED[refusal]));
       return;
     }
     await this.saveProgress.run((onProgress) =>

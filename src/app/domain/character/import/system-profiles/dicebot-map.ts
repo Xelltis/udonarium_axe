@@ -42,6 +42,59 @@ const APPSPOT_DICEBOT: Record<string, string> = {
   bbt: 'BeastBindTrinity',
   starrydolls: 'StarryDolls',
   satasupe: 'Satasupe',
+  '2s': 'FutariSousa',
+  ainecadette: 'Ainecadette',
+  al2: 'Alshard',
+  amadeus: 'Amadeus',
+  animaanimus: 'AnimaAnimus',
+  avandner: 'Avandner',
+  bakenokawa: 'Bakenokawa',
+  begidol: 'BeginningIdol',
+  blmythos: 'BlindMythos',
+  boa: 'BladeOfArcana',
+  boa3: 'BladeOfArcana',
+  boare: 'BladeOfArcana',
+  colossalhunter: 'ColossalHunter',
+  demonspike: 'DemonSpike',
+  divinecharger: 'DivineCharger',
+  dlh: 'DeadlineHeroes',
+  dracurouge: 'Dracurouge',
+  gehenna: 'GehennaAn',
+  juin: 'JuinKansen',
+  krcry: 'KurayamiCrying',
+  lostrecord: 'LostRecord',
+  lostroyal: 'LostRoyal',
+  mgr: 'MetallicGuardian',
+  mnt: 'MonotoneMuseum',
+  mura: 'NanimonaiMura',
+  neginegi: 'NegikureNegimaki',
+  nuekagami: 'Nuekagami',
+  owh: 'OneWayHeroics',
+  pkboo: 'Peekaboo',
+  shuumatsukikou: 'ShuumatsuKikou',
+  skynauts: 'Skynauts',
+  skynauts2: 'SkynautsBouken',
+  steampunk: 'SteamPunkers',
+  tenka: 'TenkaRyouran',
+  tensaigunshi: 'TensaiGunshiNiNaro',
+  tgs: 'TwilightGunsmoke',
+  tiw: 'KemonoNoMori',
+  tnd: 'TokyoNova',
+  tnx: 'TokyoNova',
+  unsung: 'UnsungDuet',
+  yu_myo_kishi: 'YuMyoKishi',
+};
+
+const YTSHEET_DICEBOT: Record<string, string> = {
+  ar2e: 'Arianrhod',
+  dx3rd: 'DoubleCross',
+  gc: 'GranCrest',
+  gs: 'GoblinSlayer',
+  kiz: 'KizunaBullet',
+  ms: 'MamonoScramble',
+  'sw2.0': 'SwordWorld2.0',
+  'sw2.5': 'SwordWorld2.5',
+  vc: 'VisionConnect',
 };
 
 /**
@@ -58,4 +111,12 @@ export function resolveCharasheetDicebot(game: string): string {
  */
 export function resolveAppspotDicebot(system: string): string {
   return APPSPOT_DICEBOT[system.trim().toLowerCase()] ?? '';
+}
+
+/**
+ * The dice bot id for a system of the sheet service, by its place in the service's addresses. Empty for one
+ * with no known dice bot.
+ */
+export function resolveYtsheetDicebot(system: string): string {
+  return YTSHEET_DICEBOT[system.trim().toLowerCase()] ?? '';
 }

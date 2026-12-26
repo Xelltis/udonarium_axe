@@ -53,6 +53,8 @@ export class ConnectionCallback {
   onData!: (peer: IPeerContext | null, data: unknown[], own?: boolean) => void;
   /** Whether this seat keeps no link with a peer, whichever of the two asks for one. */
   refuses?: (peerId: string) => boolean;
+  /** A peer said that it keeps no link with this seat, as one the game master keeps out of the room. */
+  onRefused?: (peer: IPeerContext) => void;
   onError!: (peer: IPeerContext, errorType: string, errorMessage: string, errorObject: unknown) => void;
   /** The room server gave this seat another role while it is in the room. */
   onRoleChange?: (role: ServerRole) => void;

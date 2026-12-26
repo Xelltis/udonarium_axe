@@ -1,5 +1,5 @@
 import { Logger } from '@axe/core/logging/logger';
-import { SkyWayDataStream } from '@axe/core/network/skyway/skyway-data-stream';
+import { LAST_WORD_EVERY_MS, LAST_WORD_TIMES, SkyWayDataStream } from '@axe/core/network/skyway/skyway-data-stream';
 import * as MessagePack from '@axe/core/util/message-pack';
 
 describe('SkyWayDataStream', () => {
@@ -671,6 +671,59 @@ describe('a stream over a data channel', () => {
     });
     return { skyWay, calls, subscribed, subscription };
   }
+
+  describe('turning a peer away with something to say', () => {
+    let channel: FakeChannel;
+    let stream: SkyWayDataStream;
+    const opened = vi.fn();
+
+    beforeEach(() => {
+      vi.useFakeTimers();
+      opened.mockReset();
+      channel = new FakeChannel();
+      channel.readyState = 'connecting';
+      const { skyWay } = subscribingSkyWay(channel);
+      stream = SkyWayDataStream.createSubscription(skyWay as never, PEER as never);
+      stream.on('open', opened);
+      stream.reject({ refused: true });
+      (stream as unknown as { refresh: () => void }).refresh();
+      expect([channel.send.mock.calls.length, channel.close.mock.calls.length]).toEqual([0, 0]);
+
+      channel.readyState = 'open';
+      channel.dispatchEvent(new Event('open'));
+    });
+
+    afterEach(() => vi.useRealTimers());
+
+    it('says it until the peer, having heard, closes the channel, and never counts as open', () => {
+      vi.advanceTimersByTime(LAST_WORD_EVERY_MS * 2);
+      const words = channel.send.mock.calls.map(([word]) => MessagePack.decode(word as Uint8Array));
+      expect(words).toEqual(Array(3).fill({ refused: true }));
+      expect(channel.close).not.toHaveBeenCalled();
+
+      channel.readyState = 'closed';
+      channel.dispatchEvent(new Event('close'));
+      vi.advanceTimersByTime(LAST_WORD_EVERY_MS * LAST_WORD_TIMES);
+      expect(channel.send).toHaveBeenCalledTimes(3);
+      expect([opened.mock.calls.length, stream.open]).toEqual([0, false]);
+    });
+
+    it('closes the channel itself on a peer that never answers', () => {
+      vi.advanceTimersByTime(LAST_WORD_EVERY_MS * (LAST_WORD_TIMES + 5));
+      expect(channel.send).toHaveBeenCalledTimes(LAST_WORD_TIMES);
+      expect(channel.close).toHaveBeenCalled();
+    });
+  });
+
+  it('turns a peer away without a word before the channel opens where it is given none', () => {
+    const channel = new FakeChannel();
+    channel.readyState = 'connecting';
+    const { skyWay } = subscribingSkyWay(channel);
+    const stream = SkyWayDataStream.createSubscription(skyWay as never, PEER as never);
+    stream.reject();
+    (stream as unknown as { refresh: () => void }).refresh();
+    expect([channel.send.mock.calls.length, channel.close.mock.calls.length > 0]).toEqual([0, true]);
+  });
 
   function openStream(channel: FakeChannel) {
     const { skyWay } = subscribingSkyWay(channel);

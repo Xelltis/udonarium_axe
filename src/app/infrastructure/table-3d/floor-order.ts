@@ -4,7 +4,8 @@
  * pictures a table lays over its board and the pictures laid on its floor, then the faces of the
  * blocks, so a block made as high as nothing is drawn over the floor it stands on, then the faces of
  * a block with no thickness, a sheet stood against the face of another or laid on its top, then the
- * grid and what is laid over a face, a sheet's among them, then the canvases laid on the floor, as
+ * grid, a picture held upright against a face and what is laid over a face, a sheet's among them, then
+ * the canvases laid on the floor, as
  * where a piece may move, which show over all of those, and last the lines drawn over the table, a
  * ruler laid on the floor among them, which show over everything they lie on.
  *
@@ -55,6 +56,13 @@ export const SHEETS_OVER_FACES = { polygonOffset: true, polygonOffsetFactor: -1,
 
 /** The grid, and a picture laid over a face, drawn ahead of the faces of the blocks and of the sheets; see {@link LAYERS_OVER_BOARD}. */
 export const LAID_OVER_FACES = { polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -4 } as const;
+
+/**
+ * A picture standing up a set way rather than turned to the eye, as a note or a white board stood
+ * against the side of a block, drawn ahead of the side it stands in the plane of and of a sheet's; as
+ * upright as the sides are, it is pulled by the steps alone, as they are. See {@link LAYERS_OVER_BOARD}.
+ */
+export const HELD_OVER_FACES = withoutSlant(LAID_OVER_FACES);
 
 /** The canvases laid on the floor, drawn ahead of all the rest of it; see {@link LAYERS_OVER_BOARD}. */
 export const CANVASES_OVER_ALL = { polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -8 } as const;

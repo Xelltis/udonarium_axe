@@ -3127,7 +3127,7 @@
         "successNoImage": "Character piece created (image could not be fetched; set it manually later).",
         "systemUnknown": "Taken in. A warehouse sheet pasted as its address brings its skill table and palette too.",
         "sourceAppspot": "Character Sheet Vault (character-sheets.appspot.com): paste JSON or the character URL (auto-fetched)",
-        "sourceYtsheet": "Yuto-sheet II (SW2.5, AR2E): paste the character URL (auto-fetched), or its ?mode=json JSON",
+        "sourceYtsheet": "Yuto-sheet II: paste the character URL (auto-fetched), or its ?mode=json JSON",
         "unsupported": "Unsupported URL. Paste a CCFOLIA character JSON instead.",
         "unsupportedCharaxiv": "CharaXiv URL fetching is not supported. Paste the JSON from CharaXiv’s \"Copy for CCFOLIA\" output.",
         "fetchFailed": "Fetch failed. A network error or invalid URL may be the cause. Try pasting the raw JSON instead.",
@@ -3135,7 +3135,7 @@
           "title": "Support matrix (service × data type)",
           "systemsTitle": "Supported game systems",
           "legend": "✅ supported / 🔸 partial / 🔁 via CCFOLIA / ✖ unsupported",
-          "verifiedNote": "★ = systems with a dedicated profile (optimized import). Others use generic import (name, key fields and data preserved structurally).",
+          "verifiedNote": "★ = systems whose resources and abilities come in with a chat palette that rolls them (no palette where the dice of the system are not known here). The others come in under the headings of the sheet's own page.",
           "source": {
             "ccfolia": "CCFOLIA format",
             "charasheet": "Character Storage",
@@ -3164,9 +3164,9 @@
           },
           "coverage": {
             "ccfolia": "System-agnostic (depends on the exporting service)",
-            "charasheet": "All hosted systems via generic import (★ optimized)",
-            "appspot": "All hosted systems via generic import (★ optimized; Saikoro Fiction gets a skill table)",
-            "ytsheet": "Dedicated import for Sword World 2.5 and Arianrhod RPG 2E",
+            "charasheet": "Every system under the headings of its own page (★ with resources, abilities and a palette)",
+            "appspot": "Every system under the headings of its own page (★ with resources, abilities and a palette; Saikoro Fiction gets a skill table)",
+            "ytsheet": "Ten systems under the headings of their own pages (★ with abilities and a palette)",
             "charaxiv": "Imported via \"Copy for CCFOLIA\""
           }
         }
@@ -8566,6 +8566,7 @@
       "refused": {
         "withheld": "It is face down to you and its contents never arrived, so it cannot go on the shelf",
         "faceHidden": "You cannot see its face, so it cannot go on the shelf",
+        "sealed": "A sealed die cannot go on the shelf, as its face is in this browser alone. Reveal it first",
         "undisclosed": "Its contents are not disclosed to you, so it cannot go on the shelf",
         "notYours": "You may not handle this piece, so it cannot go on the shelf"
       },

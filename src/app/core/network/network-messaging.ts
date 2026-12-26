@@ -109,6 +109,12 @@ export const FIRST_SYNC_SETTLED = 'FIRST_SYNC_SETTLED';
 export const LOBBY_ADRIFT = 'LOBBY_ADRIFT';
 
 /**
+ * The event a seat tells itself as a peer says that it keeps no link with this seat, with the peer it is as
+ * its data: `{ peerId }`.
+ */
+export const LINK_REFUSED = 'LINK_REFUSED';
+
+/**
  * The event a seat tells itself as the room server tells of the room's transcription, with the
  * `TranscriptionNews` as its data: the room server's word on it, and whether its admin took it away.
  */
@@ -127,7 +133,8 @@ export const VOICE_CHANGED = 'VOICE_CHANGED';
  * UPDATE_AUDIO_RESOURE or UPDATE_MODEL_RESOURE would hand in bytes under a picture's, sound's or
  * model's name that no transfer brought; its VN_MODE would turn this screen to novel mode; its
  * FIRST_SYNC_SETTLED would pass for this device's own objects having synced; its LOBBY_ADRIFT would
- * say this seat is out of the lobby when it is not; its SEAT_IDLE would show this seat as let out of its room;
+ * say this seat is out of the lobby when it is not; its LINK_REFUSED would speak for the other peers of the
+ * room, and have this seat leave it; its SEAT_IDLE would show this seat as let out of its room;
  * its TRANSCRIPTION_CHANGED would tell of a transcription the room server never turned on or off; its
  * VOICE_CHANGED would take this seat out of a call the room server never stopped.
  */
@@ -139,6 +146,7 @@ export const LOCAL_ONLY_EVENTS: ReadonlySet<string> = new Set([
   'PEER_RECONNECT',
   'NETWORK_ERROR',
   LOBBY_ADRIFT,
+  LINK_REFUSED,
   'SERVER_ROLE_CHANGED',
   'SEAT_IDLE',
   TRANSCRIPTION_CHANGED,
@@ -233,6 +241,10 @@ export function initializeNetworkMessaging(): void {
   callback.onDisconnect = (peer) => {
     Logger.debug('[NetworkMessaging]', `<${peer.peerId}> disconnect <DataConnection>`);
     localDispatch('DISCONNECT_PEER', { peerId: peer.peerId });
+  };
+
+  callback.onRefused = (peer) => {
+    localDispatch(LINK_REFUSED, { peerId: peer.peerId });
   };
 
   callback.onRoleChange = (role) => {

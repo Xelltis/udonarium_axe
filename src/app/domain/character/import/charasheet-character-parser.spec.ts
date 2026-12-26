@@ -2,6 +2,14 @@ import { parseCharasheetCharacter } from '@axe/domain/character/import/charashee
 import { ImportedSection } from '@axe/domain/character/import/imported-character';
 
 describe('parseCharasheetCharacter', () => {
+  it('goes by the title the sheet is kept under where nobody named the character', () => {
+    expect(parseCharasheetCharacter({ pc_name: '', data_title: '砂漠の案内人' })!.name).toBe('砂漠の案内人');
+    expect(parseCharasheetCharacter({ pc_name: ' ', pc_codename: 'ファング', data_title: '下書き' })!.name).toBe(
+      'ファング'
+    );
+    expect(parseCharasheetCharacter({ pc_name: '六条', data_title: '下書き' })!.name).toBe('六条');
+  });
+
   // built from real data of one system at the sheet archive
   const coc = {
     pc_name: 'すー',
@@ -88,14 +96,6 @@ describe('parseCharasheetCharacter', () => {
     const data = findSection(result.sections, 'データ')!;
     expect(data.groups[0].fields).toContainEqual({ label: 'NA1', value: 99, kind: 'number' });
     expect(result.sections.some((section) => section.label === 'skillName')).toBe(true);
-  });
-
-  it('replaces the positional keys with the labels of the page when it is given them', () => {
-    const other = { pc_name: 'X', game: 'somesystem', S1: '4', S2: '3' };
-    const result = parseCharasheetCharacter(other, { S1: '筋力', S2: '器用' })!;
-    const data = findSection(result.sections, 'データ')!;
-    expect(data.groups[0].fields).toContainEqual({ label: '筋力', value: 4, kind: 'number' });
-    expect(data.groups[0].fields).toContainEqual({ label: '器用', value: 3, kind: 'number' });
   });
 
   it('spreads an array family that carries its own names into a section of named rows and columns', () => {

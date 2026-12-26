@@ -52,6 +52,12 @@ interface HandGesture {
   left: boolean;
 }
 
+/** What goes on by itself until it is ended, as pieces walking, and how to have it end sooner. */
+interface GoingAction {
+  readonly recording: Recording;
+  readonly callOff?: () => void;
+}
+
 interface TableAction {
   /** When it began among the actions, which is the order they are taken back in. */
   readonly order: number;
@@ -81,10 +87,12 @@ export class TableHistoryEngine {
   private hand: HandGesture | null = null;
   /** The recordings of work under way now, the innermost last. */
   private readonly working: Recording[] = [];
-  /** The recordings of what goes on by itself, as pieces walking. */
-  private readonly following = new Set<Recording>();
-  /** What ends those of them that stand still for now, as pieces walked by keys do between steps. */
-  private readonly resting = new Map<Recording, () => void>();
+  /** What goes on by itself, the last begun last. */
+  private readonly following = new Set<GoingAction>();
+  /** What the reader has asked to have done, in turn, that is not done yet. */
+  private readonly asked: StepDirection[] = [];
+  /** What the first of that is to take back, which still goes on; null for nothing to wait for. */
+  private awaited: GoingAction | null = null;
   private quietDepth = 0;
   /** The field the last action wrote in, which more written in it goes with; null once it was left. */
   private lastField: object | null = null;
@@ -138,19 +146,13 @@ export class TableHistoryEngine {
     this.undone.update(amended('redo'));
   }
 
-  follow(objects: readonly GameObject[]): FollowedAction {
+  follow(objects: readonly GameObject[], callOff?: () => void): FollowedAction {
     const recording = this.journal.begin({ only: objects, discards: this.quietDepth > 0 });
-    this.following.add(recording);
+    const going: GoingAction = { recording, callOff };
+    this.following.add(going);
     return {
       include: (work) => this.journal.within(recording, work),
-      rest: (settle) => {
-        if (settle && this.following.has(recording)) this.resting.set(recording, settle);
-        else this.resting.delete(recording);
-      },
-      end: () => {
-        this.resting.delete(recording);
-        if (this.following.delete(recording)) this.keep(recording, null);
-      },
+      end: () => this.end(going),
     };
   }
 
@@ -207,11 +209,15 @@ export class TableHistoryEngine {
     return !this.modal.isShow && !this.overlayMode.active() && !isNetworkIsolated();
   }
 
-  /** Takes back the last action, or makes the one last taken back again, and tells the reader how that went. */
+  /**
+   * Takes back the last action begun, or makes the one last taken back again, and tells the reader how that
+   * went. An action still going on is called off, and taken back as soon as it has ended; what is asked for
+   * meanwhile waits its turn.
+   */
   revert(direction: StepDirection): void {
-    for (const settle of [...this.resting.values()]) settle();
-    this.settle();
-    this.step(direction, (direction === 'undo' ? this.done() : this.undone()).at(-1)?.order);
+    if (!this.mayStep()) return;
+    this.asked.push(direction);
+    this.answerAsked();
   }
 
   /** Forgets every action kept, and whatever is being kept now. */
@@ -219,12 +225,56 @@ export class TableHistoryEngine {
     if (this.hand?.letGo) clearTimeout(this.hand.letGo.timer);
     if (this.hand) this.journal.finish(this.hand.recording);
     this.hand = null;
-    for (const recording of [...this.working.splice(0), ...this.following]) this.journal.finish(recording);
+    const going = [...this.following].map(({ recording }) => recording);
+    for (const recording of [...this.working.splice(0), ...going]) this.journal.finish(recording);
     this.following.clear();
-    this.resting.clear();
+    this.asked.length = 0;
+    this.awaited = null;
     this.lastField = null;
     this.done.set([]);
     this.undone.set([]);
+  }
+
+  /** Does what the reader has asked for in turn, until it comes to taking back what still goes on. */
+  private answerAsked(): void {
+    while (this.asked.length > 0 && !this.awaited) {
+      this.settle();
+      const [direction] = this.asked;
+      const last = (direction === 'undo' ? this.done() : this.undone()).at(-1)?.order;
+      const going = direction === 'undo' ? this.begunSince(last).at(-1) : undefined;
+      if (going) {
+        going.callOff?.();
+        // One that stood still has ended by now, and is the last action done where it did anything at all.
+        if (this.following.has(going)) this.awaited = going;
+        continue;
+      }
+      this.asked.shift();
+      this.step(direction, last);
+    }
+  }
+
+  /**
+   * Ends what went on by itself. Where it was waited for to be taken back it is, ahead of anything it set off
+   * on its way; one called off before anything came of it has nothing to put back, and nothing else is.
+   */
+  private end(going: GoingAction): void {
+    if (!this.following.delete(going)) return;
+    const { recording } = going;
+    this.keep(recording, null);
+    if (this.awaited !== going) return;
+    this.awaited = null;
+    this.asked.shift();
+    if (this.done().some(({ order }) => order === recording.order)) this.step('undo', recording.order);
+    this.answerAsked();
+  }
+
+  /** What goes on by itself and was begun after the `order`th action, the last begun last; not what is not kept. */
+  private begunSince(order = 0): GoingAction[] {
+    return [...this.following].filter(({ recording }) => !recording.discards && recording.order > order);
+  }
+
+  private mayStep(): boolean {
+    return this.permission.canEditTabletop() && !isNetworkIsolated();
   }
 
   private keeping<T>(work: () => T): T {
@@ -282,14 +332,19 @@ export class TableHistoryEngine {
     });
   }
 
-  /** Takes back, or makes again, the action that began as the `order`th. */
+  /**
+   * Takes back, or makes again, the action that began as the `order`th. None is made again once something has
+   * been done since it was first made, even something still going on.
+   */
   private step(direction: StepDirection, order: number | undefined): void {
-    if (!this.permission.canEditTabletop() || isNetworkIsolated()) return;
+    if (!this.mayStep()) return;
     this.settle();
     this.lastField = null;
     const [from, to] = direction === 'undo' ? [this.done, this.undone] : [this.undone, this.done];
     const action = from().find((one) => one.order === order);
-    if (!action) {
+    const overtaken =
+      direction === 'redo' && this.begunSince(order).some(({ recording }) => this.journal.hasChanged(recording));
+    if (!action || overtaken) {
       this.snackbar.show(this.t(`feature.history.nothingTo_${direction}`));
       return;
     }

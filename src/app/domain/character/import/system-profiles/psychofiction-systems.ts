@@ -127,6 +127,7 @@ export const PF_APPSPOT_SYSTEMS: Record<string, PsychoFictionConfig> = {
     ],
   },
   hm: {
+    resourceLabels: { morals: 'モラル' },
     dicebot: 'HuntersMoon',
     categories: ['社会', '頭部', '腕部', '胴部', '脚部', '環境'],
     skillsByCategory: [
@@ -149,6 +150,7 @@ export const PF_APPSPOT_SYSTEMS: Record<string, PsychoFictionConfig> = {
     ],
   },
   blcr: {
+    resourceLabels: { morals: 'モラル', blood: 'ブラッド' },
     dicebot: 'BloodCrusade',
     categories: ['社会', '頭部', '腕部', '胴部', '脚部', '環境'],
     skillsByCategory: BLOOD_SKILLS,
@@ -213,6 +215,7 @@ export const PF_APPSPOT_SYSTEMS: Record<string, PsychoFictionConfig> = {
     ],
   },
   cardranker: {
+    resourceLabels: { lifepoint: 'LP' },
     dicebot: 'CardRanker',
     categories: ['白', '青', '緑', '金', '赤', '黒'],
     skillsByCategory: [
@@ -268,6 +271,7 @@ export const PF_APPSPOT_SYSTEMS: Record<string, PsychoFictionConfig> = {
     ],
   },
   yy: {
+    resourceLabels: { hp: 'HP' },
     dicebot: 'YankeeYogSothoth',
     categories: ['苦手', '部活', '中学時代', '趣味', 'スタイル', '好み'],
     skillsByCategory: [

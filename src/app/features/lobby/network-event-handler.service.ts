@@ -277,12 +277,13 @@ export class NetworkEventHandlerService {
   }
 
   /**
-   * Goes back to waiting outside the room among peers this seat was made to leave, and says so. The
-   * invitation goes from the page's address, or a reload would walk straight back in.
+   * Goes back to waiting outside the room among peers this seat was made to leave, or is kept out of, unless
+   * a join that came to nothing has already, and says so. The invitation goes from the page's address, or a
+   * reload would walk straight back in.
    */
   leaveAsTold(): void {
     dropInvitationFromAddress(window);
-    Network.openStandby(this.standbyUserId());
+    if (Network.requestedRoomId !== '') Network.openStandby(this.standbyUserId());
     this.chatMessageService.sendSystemMessage(encodeI18nMessage('feature.lobby.errors.expelled'));
     this.snackbar.show(this.t('feature.lobby.errors.expelled'), { ms: LEFT_ALONE_NOTICE_MS });
   }

@@ -57,6 +57,18 @@ const LYING_CLEAR: Partial<FaceLook>[] = [
 ];
 
 describe('the materials the faces of the blocks are drawn with', () => {
+  it('draws the parts of a half clear face as the whole of it but for what each hides, each with a material of its own', () => {
+    const whole: FaceLook = { pictureUrl: 'pane.png', tilePx: 50, glass: false };
+    const [solid, clear] = [made({ ...whole, part: 'solid' }), made({ ...whole, part: 'clear' })];
+
+    expect([solid.depthWrite, clear.depthWrite]).toEqual([true, false]);
+    expect(solid.alphaTest).toBeGreaterThan(clear.alphaTest);
+    expect([pullOf(solid), pullOf(clear)]).toEqual([pullOf(made(whole)), pullOf(made(whole))]);
+    const keys = [lookOf(whole), lookOf({ ...whole, part: 'solid' }), lookOf({ ...whole, part: 'clear' })];
+    expect(new Set(keys).size).toBe(3);
+    expect(keys.map(pictureOfLook)).toEqual(['pane.png', 'pane.png', 'pane.png']);
+  });
+
   it('draws a face ahead of the board whatever it wears, so a block made as high as nothing hides the board', () => {
     for (const face of WEARS) {
       for (const lie of [...LYING_ON, ...LYING_CLEAR]) {

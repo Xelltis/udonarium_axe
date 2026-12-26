@@ -38,6 +38,10 @@ describe('scanChatSyntax', () => {
       expect(textsOf(scan, 'buff')).toEqual(['&T']);
     });
 
+    it('reads a roll with a reference named after another in it', () => {
+      expect(textsOf(scanChatSyntax('2d+{修正}+{t{分類}命中} 命中'), 'roll')).toEqual(['2d+{修正}+{t{分類}命中}']);
+    });
+
     it('leaves a buff named as a command is a buff', () => {
       expect(textsOf(scanChatSyntax('&RS/効果/3'), 'turn')).toEqual([]);
       expect(textsOf(scanChatSyntax('&RS/効果/3'), 'buff')).toEqual(['&RS/効果/3']);

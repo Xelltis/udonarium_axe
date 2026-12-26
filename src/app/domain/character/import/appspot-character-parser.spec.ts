@@ -1,10 +1,10 @@
 import { isAppspotCharacter, parseAppspotCharacter } from '@axe/domain/character/import/appspot-character-parser';
 import { parseImportedCharacterText } from '@axe/domain/character/import/character-import-format';
 import { ImportedSection } from '@axe/domain/character/import/imported-character';
-import { loadLabelMaps } from '@axe/domain/character/import/system-profiles/label-maps';
+import { loadSheetLayouts } from '@axe/domain/character/import/system-profiles/sheet-layouts';
 
 describe('parseAppspotCharacter', () => {
-  beforeAll(() => loadLabelMaps());
+  beforeAll(() => loadSheetLayouts());
 
   // built from real data of one system at the sheet warehouse
   const dx3 = {
@@ -54,12 +54,6 @@ describe('parseAppspotCharacter', () => {
     expect(result.name).toBe('関橋 元基');
     expect(result.statuses).toContainEqual({ label: 'hp', value: 36, max: 36 });
     expect(result.params).toContainEqual({ label: 'body', value: '7' });
-  });
-
-  it('maps the ability keys onto the labels of the form when it is given them', () => {
-    const result = parseAppspotCharacter(dx3, { 'baseAbility.body': '肉体' })!;
-    expect(result.params).toContainEqual({ label: '肉体', value: '7' });
-    expect(result.params.some((param) => param.label === 'body')).toBe(false);
   });
 
   it('flattens the nested profile', () => {

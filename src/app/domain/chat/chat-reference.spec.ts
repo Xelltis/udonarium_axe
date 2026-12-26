@@ -1,4 +1,4 @@
-import { referenceSites } from '@axe/domain/chat/chat-reference';
+import { referenceSites, withoutReferences } from '@axe/domain/chat/chat-reference';
 
 describe('referenceSites', () => {
   it('places each reference and reads its name in half-width', () => {
@@ -13,5 +13,13 @@ describe('referenceSites', () => {
   it('finds the same references however often it is asked', () => {
     expect(referenceSites('{a} {b}')).toHaveLength(2);
     expect(referenceSites('{a} {b}')).toHaveLength(2);
+  });
+});
+
+describe('withoutReferences', () => {
+  it('takes a reference named after another out whole, however deep, and leaves a brace that closes nothing', () => {
+    expect(withoutReferences('2d+{命中力修正}+{t{分類}命中}')).toBe('2d++');
+    expect(withoutReferences('{対{{属性}t｛分類｝}特攻}+t{回避}')).toBe('+');
+    expect(withoutReferences('2d+{命中')).toBe('2d+{命中');
   });
 });

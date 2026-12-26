@@ -14,6 +14,9 @@ import {
 } from '@axe/infrastructure/table-3d/face-geometry';
 import { type FaceLook, faceMaterialOf, lookOf, pictureOfLook } from '@axe/infrastructure/table-3d/face-materials';
 import { LAID_OVER_FACES } from '@axe/infrastructure/table-3d/floor-order';
+import { standOn } from '@axe/infrastructure/table-3d/furthest-first';
+import { isHalfClear } from '@axe/infrastructure/table-3d/half-clear';
+import { SHADOW_CASTERS_LAYER, STANDING_ORDER } from '@axe/infrastructure/table-3d/sprite-layer';
 import type { Table3dGrid } from '@axe/infrastructure/table-3d/table-3d-port';
 import type { SceneVeil } from '@axe/infrastructure/table-3d/veil';
 import { forgetDrawn } from '@axe/infrastructure/three-kit/dispose';
@@ -36,6 +39,19 @@ import {
  * rather than over nothing.
  */
 const BLOCKS_ORDER = -1;
+
+/**
+ * Where the page's grid laid over a half clear wall comes in the order things are drawn: after the wall,
+ * which is drawn among the pictures standing on the table, and before what lies on the faces.
+ */
+const GRID_OVER_CLEAR_ORDER = STANDING_ORDER + 1;
+
+/**
+ * How many half clear faces of a chunk are drawn each by itself, so that they and what stands on the table
+ * are drawn from the furthest to the nearest. A chunk with more, as a maze walled in a tinted sheet, draws
+ * those wearing one picture as one shape, in no more calls than its other faces.
+ */
+const MOST_CLEAR_APART = 64;
 
 /** How far above the board the grid is laid, as the page lifts it. */
 const GRID_LIFT_PX = 0.15;
@@ -69,6 +85,9 @@ export class TableFaces {
   private laidCaps: readonly TableWorldCap[] | null = null;
   /** The shared pictures the faces of blocks and walls laid now wear and throw a shadow cut to. */
   private facePictures = new Set<Texture>();
+  /** The addresses of the pictures come so far that are half clear, as {@link isHalfClear} tells. */
+  private readonly halfClear = new Set<string>();
+  private gridSize = 0;
 
   constructor(
     private readonly scene: Scene,
@@ -101,7 +120,25 @@ export class TableFaces {
     if (walls === this.laidWalls && caps === this.laidCaps) return;
     this.laidWalls = walls;
     this.laidCaps = caps;
+    this.gridSize = gridSize;
     this.placeFaces(walls, caps, gridSize);
+  }
+
+  /**
+   * Takes note of a picture that has come, with the pixels it was read into: where it is half clear, the
+   * faces wearing it are laid again for what stands behind them to show through; see {@link FacePart}.
+   */
+  pictureCame(url: string, read: unknown): void {
+    if (this.halfClear.has(url) || !isHalfClear(read)) return;
+    this.halfClear.add(url);
+    const owned = facesByOwner(this.laidWalls ?? [], this.laidCaps ?? [], this.gridSize);
+    const wanted = chunkSignatures(owned);
+    const wearing = new Set<string>();
+    for (const { chunk, walls, caps } of owned.values()) {
+      if ([...walls, ...caps].some((face) => face.pictureUrl === url)) wearing.add(chunk);
+    }
+    for (const key of wearing) this.buildChunk(key, wanted.get(key) ?? null, owned);
+    if (wearing.size > 0) this.noteFacePictures();
   }
 
   /**
@@ -140,6 +177,7 @@ export class TableFaces {
 
   /** Lets go of the materials of the faces wearing a picture nothing in the scene wears any more. */
   forgetLooks(worn: ReadonlySet<string>): void {
+    for (const url of this.halfClear) if (!worn.has(url)) this.halfClear.delete(url);
     for (const [look, material] of this.looks) {
       const url = pictureOfLook(look);
       if (url === null || worn.has(url)) continue;
@@ -214,11 +252,14 @@ export class TableFaces {
     }
     this.host.shadowsMoved();
     if (!owners) return;
-    const byLook = new Map<string, { face: FaceLook; shapes: BufferGeometry[] }>();
+    const byLook: FacesByLook = new Map();
+    const thrown: FacesByLook = new Map();
+    const clear: FacesByLook = new Map();
     const add = (face: FaceLook, shape: BufferGeometry) => {
-      const look = byLook.get(lookOf(face)) ?? { face, shapes: [] };
-      look.shapes.push(shape);
-      byLook.set(lookOf(face), look);
+      if (!this.showsThrough(face)) return addTo(byLook, face, shape);
+      addTo(byLook, { ...face, part: 'solid' }, shape);
+      addTo(thrown, face, shape);
+      addTo(clear, { ...face, part: 'clear' }, shape);
     };
     for (const owner of owners.keys()) {
       const entry = owned.get(owner)!;
@@ -226,7 +267,8 @@ export class TableFaces {
         add(wall, wallGeometry(wall));
         if (wall.gridUrl) {
           const grid = { pictureUrl: wall.gridUrl, tilePx: 0, glass: false, laidOver: true };
-          add(
+          addTo(
+            this.showsThrough(wall) ? clear : byLook,
             grid,
             wallGeometry({ ...wall, tilePx: 0, uvs: wall.gridUvs ?? (wall.tilePx > 0 ? undefined : wall.uvs) })
           );
@@ -235,16 +277,43 @@ export class TableFaces {
       for (const cap of entry.caps) add(cap, capGeometry(cap));
     }
     const meshes = new Group();
-    for (const [look, { face, shapes }] of byLook) {
-      const mesh = new Mesh(mergedFaces(shapes), this.sharedLook(look, face));
-      mesh.castShadow = !face.glass && !face.colour && !face.laidOver && !face.faint;
+    const lay = (look: string, face: FaceLook, geometry: BufferGeometry) => {
+      const mesh = new Mesh(geometry, this.sharedLook(look, face));
       mesh.receiveShadow = true;
       mesh.renderOrder = BLOCKS_ORDER;
       meshes.add(mesh);
-      for (const shape of shapes) shape.dispose();
+      return mesh;
+    };
+    for (const [look, { face, shapes }] of byLook) {
+      const mesh = lay(look, face, mergedFaces(shapes));
+      mesh.castShadow = !face.glass && !face.colour && !face.laidOver && !face.faint && !face.part;
     }
+    // A half clear face throws the shadow of the whole of it, as one drawn in a piece does.
+    for (const [look, { face, shapes }] of thrown) {
+      const mesh = lay(look, face, mergedFaces(shapes));
+      mesh.castShadow = true;
+      mesh.layers.set(SHADOW_CASTERS_LAYER);
+    }
+    const apart = [...thrown.values()].reduce((count, { shapes }) => count + shapes.length, 0) <= MOST_CLEAR_APART;
+    for (const [look, { face, shapes }] of clear) {
+      for (const part of apart && !face.laidOver ? shapes.map((shape) => [shape]) : [shapes]) {
+        const mesh = lay(look, face, mergedFaces(part));
+        mesh.renderOrder = face.laidOver ? GRID_OVER_CLEAR_ORDER : STANDING_ORDER;
+        standAtMiddle(mesh);
+      }
+    }
+    const shapes = [...byLook.values(), ...thrown.values(), ...clear.values()].flatMap((faces) => faces.shapes);
+    for (const shape of new Set(shapes)) shape.dispose();
     this.chunks.set(key, { owners, meshes });
     this.root.add(meshes);
+  }
+
+  /**
+   * Whether what stands behind a face is to show through it: not the top of a block that wears the table's
+   * grid, which is laid over it before anything standing on the table is drawn.
+   */
+  private showsThrough(face: FaceLook & { readonly gridded?: boolean }): boolean {
+    return !face.faint && !face.glass && !face.laidOver && !face.gridded && this.halfClear.has(face.pictureUrl);
   }
 
   /** The material every face wearing one picture one way is drawn with, made once. */
@@ -294,6 +363,25 @@ export class TableFaces {
       (material, taking) => this.veil.cover(material, taking, true)
     );
   }
+}
+
+/** The faces of a chunk that are drawn alike, by the key of their look. */
+type FacesByLook = Map<string, { readonly face: FaceLook; readonly shapes: BufferGeometry[] }>;
+
+function addTo(faces: FacesByLook, face: FaceLook, shape: BufferGeometry): void {
+  const look = lookOf(face);
+  const alike = faces.get(look) ?? { face, shapes: [] };
+  alike.shapes.push(shape);
+  faces.set(look, alike);
+}
+
+/** Has a mesh stand at the middle of its own shape, drawn where it was, and be told from what stands about it as standing as high as it is. */
+function standAtMiddle(mesh: Mesh): void {
+  mesh.geometry.computeBoundingBox();
+  const { min, max } = mesh.geometry.boundingBox!;
+  mesh.geometry.boundingBox!.getCenter(mesh.position);
+  standOn(mesh, { from: min.y, to: max.y });
+  mesh.geometry.translate(-mesh.position.x, -mesh.position.y, -mesh.position.z);
 }
 
 /** How many triangles of a mesh are shown: none while it is hidden or not laid. */

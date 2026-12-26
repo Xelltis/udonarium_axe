@@ -3127,7 +3127,7 @@
         "successNoImage": "已生成角色棋子（未能取得图片，请之后再设置）。",
         "systemUnknown": "已导入。粘贴仓库的URL时，特技表和发言模板也会一起导入。",
         "sourceAppspot": "角色卡仓库(character-sheets.appspot.com)：粘贴JSON或角色URL（自动取得）",
-        "sourceYtsheet": "ゆとシートⅡ(SW2.5、AR2E)：粘贴角色URL（自动取得），或粘贴?mode=json的JSON",
+        "sourceYtsheet": "ゆとシートⅡ：粘贴角色URL（自动取得），或粘贴?mode=json的JSON",
         "unsupported": "不支持的URL。请粘贴CCFOLIA的棋子JSON。",
         "unsupportedCharaxiv": "不支持从CharaXiv的URL取得。请粘贴用CharaXiv的“复制到CCFOLIA用”输出的JSON。",
         "fetchFailed": "取得失败。可能是通信错误或URL不正确。也请尝试粘贴原始JSON。",
@@ -3135,7 +3135,7 @@
           "title": "支持状况（服务×数据种类）",
           "systemsTitle": "支持的游戏系统列表",
           "legend": "✅支持 / 🔸部分 / 🔁经由CCFOLIA / ✖不支持",
-          "verifiedNote": "★＝可用专用配置优化导入的系统。没有标记的为通用导入（保留名称、主要项目和数据的结构）。",
+          "verifiedNote": "★＝连同资源、能力值和可以掷骰的聊天面板一起导入的系统（不清楚掷骰方式的系统没有面板）。没有标记的系统按角色卡页面上的标题导入数据。",
           "source": {
             "ccfolia": "CCFOLIA格式",
             "charasheet": "角色保管所",
@@ -3164,9 +3164,9 @@
           },
           "coverage": {
             "ccfolia": "不依赖系统（取决于输出服务的系统）",
-            "charasheet": "通用导入所有托管系统（★为专用优化）",
-            "appspot": "通用导入所有托管系统（★为专用优化、Saikoro Fiction系列为特技表）",
-            "ytsheet": "Sword World 2.5、Arianrhod RPG 2E 专用导入",
+            "charasheet": "按页面上的标题导入所有系统（★还包括资源、能力值和面板）",
+            "appspot": "按页面上的标题导入所有系统（★还包括资源、能力值和面板；Saikoro Fiction系列为特技表）",
+            "ytsheet": "按页面上的标题导入10个系统（★还包括能力值和面板）",
             "charaxiv": "经由“复制到CCFOLIA用”导入"
           }
         }
@@ -8566,6 +8566,7 @@
       "refused": {
         "withheld": "被隐藏着，内容没有送达，因此不能放入架子",
         "faceHidden": "看不到正面或点数，因此不能放入架子",
+        "sealed": "盖住的骰子的点数只在这个浏览器里，因此不能放入架子。请公开后再放入",
         "undisclosed": "内容没有公开，因此不能放入架子",
         "notYours": "不能操作这个棋子，因此不能放入架子"
       },

@@ -7,16 +7,11 @@ import { trackLazyLoad } from '@axe/core/util/lazy-loads';
 export interface FollowedAction {
   /** Runs work as part of it, whatever the work changes. */
   include<T>(work: () => T): T;
-  /**
-   * Says that nothing goes on for now, though it may be gone on with. Before the reader takes anything back,
-   * `settle` is called to end it, so that it is what is taken back. Null says that it goes on again.
-   */
-  rest(settle: (() => void) | null): void;
   /** Ends it. Nothing more is kept, however often it is ended. */
   end(): void;
 }
 
-const UNKEPT: FollowedAction = { include: (work) => work(), rest: () => undefined, end: () => undefined };
+const UNKEPT: FollowedAction = { include: (work) => work(), end: () => undefined };
 
 /**
  * Keeps what this seat does to the table, so it can be taken back and made again.
@@ -87,9 +82,13 @@ export class TableHistoryService {
    * Starts keeping what becomes of a thing, or of several, as an action of its own that goes on by itself, as
    * a piece walking does, however much the hand does meanwhile. Not to be taken back, as {@link quietly} has it,
    * where it is started in work that is not.
+   *
+   * Taken back while it goes on, it is first waited for, so that all of it goes back. `callOff` is called then
+   * to have it end sooner: at once where nothing moves just now, as pieces walked by keys do not between
+   * steps, and otherwise as soon as it can stop.
    */
-  follow(followed: GameObject | readonly GameObject[]): FollowedAction {
-    return this.engine()?.follow([followed].flat()) ?? UNKEPT;
+  follow(followed: GameObject | readonly GameObject[], callOff?: () => void): FollowedAction {
+    return this.engine()?.follow([followed].flat(), callOff) ?? UNKEPT;
   }
 
   /**
@@ -100,7 +99,10 @@ export class TableHistoryService {
     return this.engine()?.takingBack() ?? null;
   }
 
-  /** Takes back the last action this seat made that has not been, and tells the reader how that went. */
+  /**
+   * Takes back the last action this seat began that has not been, and tells the reader how that went. One that
+   * still goes on is taken back as soon as it has ended; see {@link follow}.
+   */
   undo(): void {
     this.engine()?.revert('undo');
   }
