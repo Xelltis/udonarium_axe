@@ -233,4 +233,32 @@ describe('ImportedCharacterFactory', () => {
     expect(group.getFirstElementByName('attack')!.value).toBe(11);
     expect(group.getFirstElementByName('notes')!.fieldType).toBe(DataElementFieldType.LONG_TEXT);
   });
+
+  it('writes the references of a palette so that each reads the item it means, and leaves alone what is not the sheet’s to answer', () => {
+    const imported = createEmptyImportedCharacter('charasheet');
+    imported.statuses = [{ label: 'HP', value: 9, max: 12 }];
+    imported.params = [
+      { label: '命中', value: '7' },
+      { label: '筋力', value: '3' },
+    ];
+    imported.sections = [
+      { label: '特技', groups: [{ label: '命中', fields: [{ label: '効果', value: '回避+1', kind: 'text' }] }] },
+      { label: '武器', groups: [{ label: 'HP', fields: [{ label: '効果', value: '回復', kind: 'text' }] }] },
+    ];
+    imported.commands = [
+      '//修正=2',
+      '2d6+{命中}+{修正} 命中',
+      '2d6+{筋力}-t{命中}',
+      ':HP={HP^}',
+      '{特技/命中/効果} {ない項目} {効果}',
+    ].join('\n');
+    const palette = ImportedCharacterFactory.create(imported, '').chatPalette!;
+
+    expect(palette.paletteLines.map((line) => line.palette)).toEqual([
+      '2d6+{パラメータ/基本/命中}+{修正} 命中',
+      '2d6+{筋力}-t{命中}',
+      ':HP={リソース/基本/HP^}',
+      '{特技/命中/効果} {ない項目} {効果}',
+    ]);
+  });
 });

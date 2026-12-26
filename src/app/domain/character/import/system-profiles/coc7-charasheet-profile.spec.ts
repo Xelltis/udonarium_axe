@@ -125,8 +125,8 @@ describe('buildCoc7CharasheetCharacter', () => {
     expect(result.commands).toContain('CC<={STR} 【STR】');
     expect(result.commands).toContain('CC<={幸運} 【幸運】');
     expect(result.commands).toContain('CC<={正気度} 【正気度ロール】');
-    expect(result.commands).toContain('CC<={回避} 【回避】');
-    expect(result.commands).toContain('CC<={医学} 【医学】');
+    expect(result.commands).toContain('CC<={技能/戦闘技能/回避} 【回避】');
+    expect(result.commands).toContain('CC<={技能/知識技能/医学} 【医学】');
     expect(result.commands).toContain('1d4 【ダメージボーナス】');
     expect(result.commands).not.toContain('*5');
     expect(result.commands).not.toContain('CCB<=');

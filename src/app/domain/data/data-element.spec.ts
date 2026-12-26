@@ -470,6 +470,36 @@ describe('DataElement', () => {
       expect(reference).toBe('技能\\/戦闘/コスト');
       expect(DataElement.findElementByReference(detail, reference)).toBe(field);
     });
+
+    it('finds an element with a slash in its name by the name as it stands, where no path leads by it', () => {
+      const detail = DataElement.create('detail', '');
+      const [arts, dancing] = [DataElement.create('芸術/製作', 5), DataElement.create('芸術/舞踊', 45)];
+      const section = DataElement.create('芸術', '');
+      const danced = DataElement.create('舞踊', 60);
+      for (const element of [arts, dancing, section]) detail.appendChild(element);
+      section.appendChild(danced);
+
+      expect(DataElement.findElementByReference(detail, '芸術/製作')).toBe(arts);
+      expect(DataElement.findElementByReference(detail, '芸術/舞踊')).toBe(danced);
+      expect(DataElement.findElementByReference(detail, '芸術/演奏')).toBeNull();
+      detail.appendChild(DataElement.create('芸術/製作', 10));
+      expect(DataElement.findElementByReference(detail, '芸術/製作')).toBeNull();
+    });
+
+    it('finds an element named in full width by its name in half width, unless one goes by that', () => {
+      const detail = DataElement.create('detail', '');
+      const section = DataElement.create('技能（交渉）', '');
+      const english = DataElement.create('他の言語（英語）', 33);
+      detail.appendChild(section);
+      section.appendChild(english);
+
+      expect(DataElement.findElementByReference(detail, '他の言語(英語)')).toBe(english);
+      expect(DataElement.findElementByReference(detail, '技能(交渉)/他の言語(英語)')).toBe(english);
+      const typed = DataElement.create('他の言語(英語)', 50);
+      detail.appendChild(typed);
+      expect(DataElement.findElementByReference(detail, '他の言語(英語)')).toBe(typed);
+      expect(DataElement.findElementByReference(detail, '他の言語（英語）')).toBe(english);
+    });
   });
 
   describe('elementFinderOn()', () => {
@@ -487,6 +517,8 @@ describe('DataElement', () => {
       skillA.appendChild(nameA);
       skillB.appendChild(nameB);
       skillB.appendChild(cost);
+      section.appendChild(DataElement.create('芸術/製作', 5));
+      section.appendChild(DataElement.create('他の言語（英語）', 33));
       return { detail, nameA, cost };
     }
 
@@ -500,6 +532,9 @@ describe('DataElement', () => {
         '名称',
         '技能\\/戦闘/最終能力/名称',
         '最終能力/名称',
+        '芸術/製作',
+        '他の言語(英語)',
+        '他の言語（英語）',
         'ない',
         '',
       ]) {

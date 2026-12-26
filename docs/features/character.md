@@ -49,6 +49,8 @@
 
 - **取り込みパイプライン** — ココフォリア コマJSON / キャラクター保管所 / キャラクターシート倉庫 / ゆとシート / CharaXivからキャラコマを生成（`domain/character/import`、`features/character/import-character`。取得と画像の解決は`application/character/character-import.service`で、AI連携の`import_character`も同じサービスを通る）
 - **取得経路** — 保管所は直fetch（`Access-Control-Allow-Origin: *`）、倉庫はJSONP（CORS不可のためscriptタグ注入）。ゆとシートはキャラクターのURLを`mode=json`のアドレスに直して直fetchする（このサービスはJSONの取得をどのオリジンにも許している）。CharaXivはココフォリア形式の貼り付け。URLから取得の仕方を選ぶのは`detectImportFetchPlan`（`domain/character/import/import-source`）
+- **パレットの参照** — 取り込みが作るパレットの行は、`ImportedCharacterFactory.settleReferences`が、コマのシートを組み終えたあとに参照を書き直す。読ませたい項目と同じ名前がシートのほかの所にもあれば`{技能/戦闘技能/日本刀}`のように階層で書き、なければ名前だけで書く。1つに決まらない名前（能力値と同じ名前の武器があるときなど）は、リソースかパラメータの項目を指すとみなす。ダイスを振る行の決まりは`coc-charasheet-shared.spec`が、2つの版のシートを実際のダイスボットで振って確かめる
+- **CoCの技能** — 6版と7版は`CocSkills`（`system-profiles/coc-charasheet-shared`）で読む。技能の名前に分野を付け（`運転(自動車)`）、記入欄の印の`*`は外す。同じ分類に同じ名前が並ぶときは`科学_2`と番号を付け、小数は切り捨てる
 - **正規化モデル** — `ImportedCharacter`（statuses / params / system固有sections）へ正規化し、`ImportedCharacterFactory`がdata-elementツリーを構築。保管所CoCは`NA1..NA14`を能力値・SANへ写像、倉庫は`base` / 配列（技能・コンボ・武器）をセクションへ展開。ゆとシートは、`weapon1Name`のように種類・番号・欄を並べたキーを、種類ごとのセクションと番号ごとのグループにまとめる。専用のプロファイル（`system-profiles/ytsheet-sw25-profile`）に合う形なら、そちらで読む
 
 ## データ要素（ゲームデータ）

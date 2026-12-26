@@ -7,7 +7,8 @@ import {
   ImportedSkillTable,
   ImportedStatus,
 } from '@axe/domain/character/import/imported-character';
-import { ChatPalette } from '@axe/domain/chat/chat-palette';
+import { ChatPalette, paletteVariableSite } from '@axe/domain/chat/chat-palette';
+import { CHARACTER_REFERENCE, readReferenceName } from '@axe/domain/chat/chat-reference';
 import { DEFAULT_CHAT_COLOR_CODES } from '@axe/domain/chat/constants';
 import {
   DataElement,
@@ -67,8 +68,8 @@ export class ImportedCharacterFactory {
 
     if (imported.color !== '') character.chatColorCode = [imported.color, ...DEFAULT_CHAT_COLOR_CODES];
 
-    ImportedCharacterFactory.appendChatPalette(character, imported);
     character.addExtendData();
+    ImportedCharacterFactory.appendChatPalette(character, imported);
   }
 
   private static appendStatuses(character: GameCharacter, statuses: ImportedStatus[], usedNames: Set<string>): void {
@@ -211,9 +212,36 @@ export class ImportedCharacterFactory {
   private static appendChatPalette(character: GameCharacter, imported: ImportedCharacter): void {
     const palette = new ChatPalette(`ChatPalette_${character.identifier}`);
     if (imported.dicebot.trim() !== '') palette.dicebot = imported.dicebot.trim();
-    palette.setPalette(imported.commands.trim());
+    palette.setPalette(ImportedCharacterFactory.settleReferences(character, imported.commands.trim()));
     palette.initialize();
     character.appendChild(palette);
+  }
+
+  /**
+   * The palette with each reference to the sheet written so that it reads the item it means, and as short as it
+   * can be: by name alone where nothing else on the sheet goes by it, and otherwise by its path. A name more
+   * than one item goes by, as a weapon named like an ability, means the resource or the parameter. One that
+   * leads nowhere, one set by the palette itself and one read from a target are left as written.
+   */
+  private static settleReferences(character: GameCharacter, commands: string): string {
+    const sheet = character.rootDataElement;
+    if (!sheet) return commands;
+    const ownValues = [SECTION_RESOURCE, SECTION_PARAM].map((section) => [section, GROUP_BASIC]);
+    const setHere = new Set(commands.split('\n').flatMap((line) => paletteVariableSite(line)?.name ?? []));
+    const find = DataElement.elementFinderOn(sheet);
+    return commands.replace(CHARACTER_REFERENCE, (reference: string, raw: string) => {
+      const { name, useMax } = readReferenceName(raw);
+      if (/^[tTｔＴ]/.test(reference) || setHere.has(name)) return reference;
+      const meant =
+        find(name) ??
+        ownValues.map((path) => find(DataElement.joinReferencePath([...path, name]))).find((element) => element) ??
+        null;
+      if (!meant) return reference;
+      const shortest = [name, meant.name.trim(), DataElement.formatReferencePath(meant)]
+        .filter((written) => find(written) === meant)
+        .sort((a, b) => a.length - b.length)[0];
+      return `{${shortest ?? name}${useMax ? '^' : ''}}`;
+    });
   }
 
   private static createSection(character: GameCharacter, name: string): DataElement {
