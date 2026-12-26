@@ -1,5 +1,5 @@
 <div class="text-ui-text flex h-full flex-col gap-2 p-3">
-  <div class="flex items-center gap-2">
+  <div class="flex flex-wrap items-center gap-2 [&_button]:whitespace-nowrap">
     @if (isOpen()) {
       <div class="relative">
         <button
@@ -15,7 +15,7 @@
         @if (isChooserOpen()) {
           <div class="fixed inset-0 z-10" (click)="isChooserOpen.set(false)"></div>
           <div
-            class="border-ui-border-panel bg-ui-panel rounded-ui shadow-ui-md absolute top-[calc(100%+4px)] left-0 z-11 h-96 w-80 border border-solid p-2"
+            class="border-ui-border-panel panel-solid rounded-ui shadow-ui-md absolute top-[calc(100%+4px)] left-0 z-11 h-96 w-80 border border-solid p-2"
           >
             <replay-recording-list />
           </div>
@@ -27,6 +27,14 @@
         <span class="size-1.5 animate-pulse rounded-full bg-red-500"></span>
         {{ 'feature.replay.workspace.recording' | transloco }}
       </span>
+      <button
+        class="rounded-ui-sm cursor-pointer px-[0.8em] py-[0.3em] text-[0.74rem]"
+        data-testid="replay-stop"
+        [disabled]="!canEdit"
+        (click)="stopRecording()"
+      >
+        {{ 'feature.replay.indicator.stop' | transloco }}
+      </button>
     }
     <span class="flex-1"></span>
     @if (isOpen()) {
@@ -95,8 +103,8 @@
   </div>
 
   @if (isOpen()) {
-    <div class="flex min-h-0 flex-1 gap-3">
-      <div class="flex w-[42%] max-w-140 min-w-64 shrink-0 flex-col gap-2">
+    <div class="narrow:flex-col narrow:overflow-y-auto flex min-h-0 flex-1 gap-3">
+      <div class="narrow:w-full narrow:max-w-none flex w-[42%] max-w-140 min-w-64 shrink-0 flex-col gap-2">
         @if (isDigestOpen()) {
           <replay-digest-panel />
         } @else if (isPreviewOpen()) {
@@ -105,7 +113,7 @@
           <replay-stage />
         }
       </div>
-      <replay-entry-list class="min-w-0 flex-1" [editing]="isEditing()" />
+      <replay-entry-list class="narrow:h-150 narrow:flex-none min-w-0 flex-1" [editing]="isEditing()" />
     </div>
   } @else {
     <replay-recording-list class="min-h-0 flex-1" />

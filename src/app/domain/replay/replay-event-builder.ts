@@ -460,7 +460,9 @@ export class ReplayEventBuilder {
    * One whose cursor is gone, as after leaving, is who they were when last seen under that id.
    */
   private rememberActor(peerId: string): ReplayActorSnapshot {
-    const cursor = PeerCursor.findByPeerId(peerId);
+    // Alone at the table, with no room joined, the reader's own cursor is not known by the id yet.
+    const cursor =
+      PeerCursor.findByPeerId(peerId) ?? (peerId === this.room.selfPeerId() ? PeerCursor.myCursor : undefined);
     const seen = cursor
       ? undefined
       : (this.actors.get(peerId) ??

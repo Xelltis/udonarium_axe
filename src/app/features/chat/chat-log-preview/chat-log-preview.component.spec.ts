@@ -1,3 +1,5 @@
+import { readFileSync } from 'node:fs';
+
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { ChatMessageService } from '@axe/application/chat/chat-message.service';
 import { ChatPreferencesService } from '@axe/application/chat/chat-preferences.service';
@@ -272,5 +274,13 @@ describe('ChatLogPreviewComponent', () => {
       expect(spy.mock.calls[0][2]).toContain(open);
       expect(spy.mock.calls[0][2]).not.toContain(closed);
     });
+  });
+
+  it('begins its frame with no page, as one begun empty and then given the log may stay undrawn', () => {
+    const template = readFileSync('src/app/features/chat/chat-log-preview/chat-log-preview.component.html', 'utf8');
+    const frame = /<iframe\b[^>]*>/.exec(template)![0];
+
+    expect(frame).toContain('[srcdoc]=');
+    expect(frame).not.toMatch(/\ssrcdoc=/);
   });
 });

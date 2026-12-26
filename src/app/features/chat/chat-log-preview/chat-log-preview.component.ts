@@ -24,6 +24,8 @@ import { ChatTab } from '@axe/domain/chat/chat-tab';
 import { buildChatLogPreviewSample } from '@axe/features/chat/chat-log-preview/chat-log-preview-sample';
 import { ChatLogStylePreferenceService } from '@axe/features/chat/chat-log-style-preference.service';
 import { wordsToTranslate } from '@axe/features/chat/chat-message/chat-readable-text';
+import { askPanelNarrowBelow } from '@axe/ui/components/ui-panel/panel-body';
+import { KeyPressDirective } from '@axe/ui/directives/key-press.directive';
 import { SafePipe } from '@axe/ui/pipes/safe.pipe';
 import { TranslocoModule } from '@jsverse/transloco';
 
@@ -38,12 +40,15 @@ interface PreparedPreview {
   readonly sample: boolean;
 }
 
+/** How wide the styles and the page previewed need to stand side by side, in px; in less, the page stands under the styles. */
+const SIDE_BY_SIDE_PX = 560;
+
 @Component({
   changeDetection: ChangeDetectionStrategy.OnPush,
   selector: 'chat-log-preview',
   templateUrl: './chat-log-preview.component.html',
   host: { class: 'block h-full' },
-  imports: [TranslocoModule, SafePipe],
+  imports: [KeyPressDirective, TranslocoModule, SafePipe],
 })
 export class ChatLogPreviewComponent {
   private readonly saveDataService = inject(SaveDataService);
@@ -101,6 +106,7 @@ export class ChatLogPreviewComponent {
   });
 
   constructor() {
+    askPanelNarrowBelow(() => SIDE_BY_SIDE_PX);
     effect(() => {
       const tab = this.tab();
       const scope = this.effectiveScope();

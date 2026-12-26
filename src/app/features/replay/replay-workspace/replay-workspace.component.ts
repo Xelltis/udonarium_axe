@@ -15,6 +15,7 @@ import { ReplayLibraryService } from '@axe/application/replay/replay-library.ser
 import { ReplayPlaybackService } from '@axe/application/replay/replay-playback.service';
 import { ReplayRecorderService } from '@axe/application/replay/replay-recorder.service';
 import { ReplayStagingService } from '@axe/application/replay/replay-staging.service';
+import { SnackbarService } from '@axe/application/ui/snackbar.service';
 import { formatSnapshotSavedAt } from '@axe/core/util/snapshot-format';
 import { earliestReplaySeq } from '@axe/domain/replay/replay-edit';
 import { ReplayDigestPanelComponent } from '@axe/features/replay/replay-digest-panel/replay-digest-panel.component';
@@ -25,8 +26,12 @@ import { ReplayVideoPreviewComponent } from '@axe/features/replay/replay-video-p
 import { ReplayEntryListComponent } from '@axe/features/replay/replay-workspace/replay-entry-list.component';
 import { ReplayRecordingListComponent } from '@axe/features/replay/replay-workspace/replay-recording-list.component';
 import { ReplayStageComponent } from '@axe/features/replay/replay-workspace/replay-stage.component';
+import { askPanelNarrowBelow } from '@axe/ui/components/ui-panel/panel-body';
 import { TextTooltipDirective } from '@axe/ui/directives/text-tooltip.directive';
 import { TranslocoModule } from '@jsverse/transloco';
+
+/** How wide the scene and the list of what happened need to stand side by side, in px; in less, one stands over the other. */
+const SIDE_BY_SIDE_PX = 660;
 
 @Component({
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -54,6 +59,7 @@ export class ReplayWorkspaceComponent {
   private readonly rolePermission = inject(RolePermissionService);
   private readonly destroyRef = inject(DestroyRef);
   private readonly t = inject(TRANSLATE_FN);
+  private readonly snackbar = inject(SnackbarService);
 
   protected readonly isOpen = this.playback.isOpen;
   protected readonly isRecording = this.recorder.isRecording;
@@ -82,6 +88,7 @@ export class ReplayWorkspaceComponent {
   });
 
   constructor() {
+    askPanelNarrowBelow(() => SIDE_BY_SIDE_PX);
     this.destroyRef.onDestroy(() => {
       this.editor.cancel();
       void this.playback.close();
@@ -148,6 +155,11 @@ export class ReplayWorkspaceComponent {
     this.undo();
   }
 
+  /** Stops the recording under way, as the recorder's own mark on the screen does. */
+  protected async stopRecording(): Promise<void> {
+    if (this.canEdit) await this.recorder.stop();
+  }
+
   /**
    * Saves the edits as a recording of their own and opens it, unless another recording was opened
    * meanwhile. Nothing is saved while a scene is being acted out, which would be left out and thrown
@@ -166,7 +178,10 @@ export class ReplayWorkspaceComponent {
       () => this.library.boardBefore(id, earliestReplaySeq(this.editor.edited()), events),
       id
     );
-    if (derived == null) return;
+    if (derived == null) {
+      this.snackbar.show(this.t('feature.replay.editor.saveFailed'));
+      return;
+    }
     await this.recorder.refresh();
     if (this.playback.recordingId() !== id) return;
     await this.playback.open(derived);
