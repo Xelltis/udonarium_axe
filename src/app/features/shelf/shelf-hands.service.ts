@@ -6,7 +6,7 @@ import { shelfNameOf, ShelfService } from '@axe/application/shelf/shelf.service'
 import type { ShelfHands } from '@axe/application/shelf/shelf-hands';
 import { goesOnShelf } from '@axe/application/shelf/shelf-menu.service';
 import { ShelfPlaceService } from '@axe/application/shelf/shelf-place.service';
-import { CarryOutService } from '@axe/application/tabletop/carry-out.service';
+import { type CarryOutRefusal, CarryOutService } from '@axe/application/tabletop/carry-out.service';
 import { TablePickService } from '@axe/application/tabletop/table-pick.service';
 import { ConfirmService } from '@axe/application/ui/confirm.service';
 import { ModalService } from '@axe/application/ui/modal.service';
@@ -16,8 +16,10 @@ import { SnackbarService } from '@axe/application/ui/snackbar.service';
 import { Network } from '@axe/core/network/network';
 import { isNetworkIsolated } from '@axe/core/network/network-isolation';
 import type { ShelfEntry } from '@axe/core/storage/shelf-store';
+import type { GameObject } from '@axe/core/sync/game-object';
 import { GameCharacter } from '@axe/domain/character/game-character';
 import type { DataElement } from '@axe/domain/data/data-element';
+import { findElementTemplateOwner } from '@axe/domain/data/data-element-templates';
 import { TableSelecter } from '@axe/domain/tabletop/table-selecter';
 import type { TabletopObject } from '@axe/domain/tabletop/tabletop-object';
 import { tableRangeCentre } from '@axe/domain/ui/panel-dock';
@@ -27,6 +29,9 @@ import { clampToTable, isTabletopDropTarget } from '@axe/ui/tabletop/table-drop-
 export const TWIN_WAYS = ['update', 'add', 'leave'] as const;
 
 export type TwinWay = (typeof TWIN_WAYS)[number];
+
+/** Why a thing may not go on the shelf: it may not leave the room, or this seat may not handle it. */
+type ShelfRefusal = CarryOutRefusal | 'notYours';
 
 /** How long a notice stays that says something of more than one line. */
 const LONG_NOTICE_MS = 8000;
@@ -63,6 +68,12 @@ export class ShelfHandsService implements ShelfHands {
   }
 
   async keepSheet(element: DataElement, name: string, isWhole: boolean): Promise<void> {
+    const owner = findElementTemplateOwner(element);
+    const refusal = owner && this.refusalOf(owner);
+    if (refusal) {
+      this.tellRefused(refusal);
+      return;
+    }
     if (!(await this.isUsable())) return;
     const twin = this.shelf.sheetTwinOf(name, isWhole);
     const way = twin ? await this.askOfTwins([twin]) : 'add';
@@ -193,15 +204,20 @@ export class ShelfHandsService implements ShelfHands {
       object.isWrittenAsPart &&
       objects.some(({ identifier }) => identifier === object.ridingOn);
     const going = objects.filter((object) => goesOnShelf(object) && !goesWithBody(object));
-    const reasons = going.map((object) =>
-      this.permission.canHandle(object) ? this.carryOut.refusalOf(object) : ('notYours' as const)
-    );
+    const reasons = going.map((object) => this.refusalOf(object));
     const taken = going.filter((_, at) => reasons[at] === null);
     const refused = reasons.filter((reason) => reason !== null);
-    if (taken.length < 1 && refused.length > 0) {
-      this.snackbar.show(this.t(`feature.shelf.refused.${refused[0]}`), { ms: LONG_NOTICE_MS });
-    }
+    if (taken.length < 1 && refused.length > 0) this.tellRefused(refused[0]);
     return { taken, refused: refused.length };
+  }
+
+  /** Why a thing may not go on the shelf from this seat, nor the sheet of one or a part of it; null where it may. */
+  private refusalOf(object: GameObject): ShelfRefusal | null {
+    return this.permission.canHandle(object) ? this.carryOut.refusalOf(object) : 'notYours';
+  }
+
+  private tellRefused(refusal: ShelfRefusal): void {
+    this.snackbar.show(this.t(`feature.shelf.refused.${refusal}`), { ms: LONG_NOTICE_MS });
   }
 
   /** The things on the shelf already by the names of those about to go there, each in the place of one of them alone. */

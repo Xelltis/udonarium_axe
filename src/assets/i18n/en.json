@@ -8566,6 +8566,7 @@
       "refused": {
         "withheld": "It is face down to you and its contents never arrived, so it cannot go on the shelf",
         "faceHidden": "You cannot see its face, so it cannot go on the shelf",
+        "sealed": "A sealed die cannot go on the shelf, as its face is in this browser alone. Reveal it first",
         "undisclosed": "Its contents are not disclosed to you, so it cannot go on the shelf",
         "notYours": "You may not handle this piece, so it cannot go on the shelf"
       },
