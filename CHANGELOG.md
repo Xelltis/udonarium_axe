@@ -1,3 +1,58 @@
+## [1.95.0](https://github.com/Xelltis/udonarium_axe/compare/v1.94.0...v1.95.0) (2026-12-26)
+
+### ✨ Features
+
+* **chat:** open a tab to people chosen one by one ([231948f](https://github.com/Xelltis/udonarium_axe/commit/231948ff5fd5c030029247847df11e31c2c89870))
+* **chat:** show lines in other languages in the reader's own under them ([7350f49](https://github.com/Xelltis/udonarium_axe/commit/7350f491098d0219b04c33b83fb8bcfffa49077b))
+* **chat:** whisper to several seats at once ([9b2f993](https://github.com/Xelltis/udonarium_axe/commit/9b2f993e82ed7cb38e1c979eb2be7245f39e1b82))
+* **documents:** read a PDF beside the table and show one page of it to everyone ([c43ca76](https://github.com/Xelltis/udonarium_axe/commit/c43ca76fa0cbd3e55dbf07848f8b78f552178721))
+* **i18n:** put the screen in Simplified and Traditional Chinese ([04c29cf](https://github.com/Xelltis/udonarium_axe/commit/04c29cfcb8d441289c8e5591433d512b4d62720b))
+* **keyboard:** walk the picked pieces with W, A, S and D ([e951ae8](https://github.com/Xelltis/udonarium_axe/commit/e951ae8ab5fac69cf2fc6b3f39f098e209ea6dbc))
+* **lobby:** let the game master have somebody leave the room ([bdbcab5](https://github.com/Xelltis/udonarium_axe/commit/bdbcab51b04af093551a249d6c187d0277dfa597))
+* **map-import:** make a table of a map drawn for a virtual table ([aab8059](https://github.com/Xelltis/udonarium_axe/commit/aab80591c48c05e57e96b4778c9f58d70250b4e0))
+* **notice:** tell of the room while the reader looks elsewhere ([0a62d9d](https://github.com/Xelltis/udonarium_axe/commit/0a62d9da00379d453080cc9884e9104a48443dd0))
+* **scenario-pack:** write out parts of a scenario and add them to another room ([78c4862](https://github.com/Xelltis/udonarium_axe/commit/78c486220398cd440840e6f9d6746991551688a5))
+* **server:** speak protocol 11 with the room server ([b7ff930](https://github.com/Xelltis/udonarium_axe/commit/b7ff93004f26c32f213aa3c11f93552b357d105c))
+* **shelf:** keep pieces, sheets and rooms in the browser to bring out in any room ([663f078](https://github.com/Xelltis/udonarium_axe/commit/663f0786d828daad202c514fcd576cf98dd96105))
+* **ui:** let the reader choose how large the words of the screen are ([bdcb964](https://github.com/Xelltis/udonarium_axe/commit/bdcb9648898745c60d80a87d94297f5dea9b0767))
+* **widgets:** keep clocks of progress for the whole table ([e231d44](https://github.com/Xelltis/udonarium_axe/commit/e231d4405e8d62e566d8c25a073ac538500ebdb6))
+
+### 🐛 Bug Fixes
+
+* **agent-tools:** let an AI pick a picture nobody has filed yet ([dfd752e](https://github.com/Xelltis/udonarium_axe/commit/dfd752e7d2ec2bb8a8e30b7525b8ce153bed428f))
+* **chat:** stay at the line gone to rather than the foot of its tab ([ce50840](https://github.com/Xelltis/udonarium_axe/commit/ce50840cea8da43be806c97aba1f198d71db1af3))
+* **save:** carry the pictures of a piece saved with its parts ([e4f89a1](https://github.com/Xelltis/udonarium_axe/commit/e4f89a1a17b8cfa7ce94a58ce72e55e6f675cfe3))
+* **scenario-pack:** take in the 3D models of what is added ([06cfdac](https://github.com/Xelltis/udonarium_axe/commit/06cfdac4079adbdee677ccd32e6cc55bf4de0190))
+* **shelf:** say a piece is copied once the browser has kept it ([e34cbc5](https://github.com/Xelltis/udonarium_axe/commit/e34cbc53f34af3f8c9e1fa26e2719bee1ed53d9f))
+
+### ⚡ Performance
+
+* **bundle:** fetch the walk by keys and the shelf's files apart from the start ([0fccba2](https://github.com/Xelltis/udonarium_axe/commit/0fccba2c67d0a4db90a96804e78b61befe521305))
+
+### 📝 Documentation
+
+* **release-notes:** date the notes of v1.95.0 ([ec802ce](https://github.com/Xelltis/udonarium_axe/commit/ec802ced9ee0b6f6c392bae4318b4ce13e96e268))
+* **website:** tell of everything in this release on the page of v1.95.0 ([fae4dca](https://github.com/Xelltis/udonarium_axe/commit/fae4dca4ba83d105100110c50d64fe7ad8ff97e1))
+* **website:** tell of the line gone to that stays in sight ([1343551](https://github.com/Xelltis/udonarium_axe/commit/13435510efd0526b6370f81212e6a6bf1f3305d2))
+* **website:** tell of what one release brings on one page ([43d8d0a](https://github.com/Xelltis/udonarium_axe/commit/43d8d0a6fe4bddf423fe79aadf806cff684648d9))
+* **website:** tell that v1.95.0 goes out together with the room server ([c14a734](https://github.com/Xelltis/udonarium_axe/commit/c14a734d008b5c373efcbdbb3755a05c106ed905))
+
+### ✅ Tests
+
+* **e2e:** bring the shelf to another room in the same tab ([eb7f63e](https://github.com/Xelltis/udonarium_axe/commit/eb7f63e866ca094e1c319a17a5235316e2110dad))
+* **e2e:** follow a clock of progress, a walk by keys and larger words ([00b406f](https://github.com/Xelltis/udonarium_axe/commit/00b406fa43e843b35bb5d72cac85cd4e54125022))
+* **e2e:** follow the list of who a line is sent to ([bb017e7](https://github.com/Xelltis/udonarium_axe/commit/bb017e7f8f8b10c3faa22a2141ca8cea50bd2621))
+* **e2e:** give the points of a sic bo round as long as its result ([4de7432](https://github.com/Xelltis/udonarium_axe/commit/4de7432a5a95b1c058a5bd69cc5b793be6e1ebb2))
+* **e2e:** hold what a game master keeps from seats to the room server ([b53fbd2](https://github.com/Xelltis/udonarium_axe/commit/b53fbd21d91b42168be42f8176ed55e21cccc60f))
+
+### 🤖 CI
+
+* fail a checkout that hangs after three minutes ([b9369fd](https://github.com/Xelltis/udonarium_axe/commit/b9369fda298bba887b6087b06c7153731a28be17))
+
+### 💄 Style
+
+* write a size of letters and its line height one way ([171fcd9](https://github.com/Xelltis/udonarium_axe/commit/171fcd9b74f412f498f15fb451b4657fc7fbf13f))
+
 ## [1.94.0](https://github.com/Xelltis/udonarium_axe/compare/v1.93.0...v1.94.0) (2026-12-25)
 
 ### ✨ Features
