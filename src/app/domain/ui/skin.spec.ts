@@ -9,8 +9,9 @@ import {
   STANDARD_SKIN,
   tokensOfSkin,
 } from '@axe/domain/ui/skin';
-import { ACCENT_SOLID_CONTRAST, skinContrast, skinTokens } from '@axe/domain/ui/skin-palette';
+import { ACCENT_SOLID_CONTRAST, accentSolidTokens, skinContrast, skinTokens } from '@axe/domain/ui/skin-palette';
 import { STANDARD_TOKENS } from '@axe/domain/ui/skin-standard';
+import { colourOver, contrast, type Rgb } from '@axe/testing/colour-contrast';
 
 describe('the skins that ship with the app', () => {
   it('offers the standard one on both ladders', () => {
@@ -47,8 +48,17 @@ describe('the skins that ship with the app', () => {
       const pairs: [string, string][] = [
         ['--ui-text', '--ui-elevated'],
         ['--ui-text-muted', '--ui-elevated'],
+        ['--ui-text-dim', '--ui-elevated'],
         ['--ui-accent', '--ui-elevated'],
+        ['--ui-accent', '--ui-surface'],
+        ['--ui-text-muted', '--ui-surface'],
+        ['--ui-text-dim', '--ui-surface'],
         ['--ui-danger', '--ui-elevated'],
+        ['--ui-danger', '--ui-surface'],
+        ['--ui-success', '--ui-elevated'],
+        ['--ui-success', '--ui-surface'],
+        ['--ui-warning', '--ui-elevated'],
+        ['--ui-warning', '--ui-surface'],
         ['--ui-quote-name', '--ui-quote-bg'],
         ['--ui-text', '--ui-bg'],
         // Other surfaces are painted with the titlebar colour and carry the app's ordinary
@@ -65,6 +75,38 @@ describe('the skins that ship with the app', () => {
         );
       }
     }
+  });
+});
+
+describe('what every skin writes on a ground laid over another', () => {
+  /** What is written, on what, laid over the grounds beneath it from the page up. */
+  const WRITTEN: readonly (readonly [ink: string, ...grounds: string[]])[] = [
+    ['accent', 'elevated', 'accent-bg'],
+    ['accent', 'surface', 'accent-bg'],
+    ['text', 'elevated', 'accent-bg'],
+    ['text', 'surface', 'accent-bg'],
+    ['text', 'bg', 'panel-bg', 'selected'],
+    ['text-muted', 'elevated', 'accent-bg'],
+    ['titlebar-text', 'bg', 'titlebar-bg'],
+    ['titlebar-muted', 'bg', 'titlebar-bg'],
+    ['titlebar-text', 'bg', 'titlebar-bg', 'accent-bg'],
+    ['text', 'bg', 'menu-bg', 'menu-hover'],
+    ['accent', 'bg', 'menu-bg', 'menu-hover'],
+    ['text', 'bg', 'menu-bg', 'selected'],
+  ];
+
+  it('reads there as well: what is picked, the bar of a panel and a menu under the pointer', () => {
+    const unread: string[] = [];
+    for (const entry of SKINS) {
+      const tokens = tokensOfSkin(entry) ?? STANDARD_TOKENS[entry.mode];
+      for (const [ink, ...grounds] of WRITTEN) {
+        const under = grounds.reduce((held, ground) => colourOver(tokens[`--ui-${ground}`], held), [0, 0, 0] as Rgb);
+        const ratio = contrast(colourOver(tokens[`--ui-${ink}`], under), under);
+        if (ratio < 4.5) unread.push(`${entry.id}/${entry.mode} ${ink} on ${grounds.join(' < ')}: ${ratio.toFixed(2)}`);
+      }
+    }
+
+    expect(unread).toEqual([]);
   });
 });
 
@@ -86,11 +128,11 @@ describe('the accent every skin fills a button with', () => {
     const byHand = SKINS.filter((entry) => entry.recipe && entry.pinned?.['--ui-accent']);
     expect(byHand.length).toBeGreaterThan(0);
 
-    for (const entry of byHand) {
-      const fromRecipe = skinTokens(entry.recipe!, entry.mode);
-      if (fromRecipe['--ui-accent'] === entry.pinned!['--ui-accent']) continue;
-      expect(tokensOfSkin(entry)!['--ui-accent-solid'], entry.id).not.toBe(fromRecipe['--ui-accent-solid']);
-    }
+    const fromRecipe = byHand.map((entry) => skinTokens(entry.recipe!, entry.mode)['--ui-accent-solid']);
+    const worn = byHand.map((entry) => tokensOfSkin(entry)!['--ui-accent-solid']);
+
+    expect(worn).toEqual(byHand.map((entry) => accentSolidTokens(entry.pinned!['--ui-accent'])['--ui-accent-solid']));
+    expect(worn).not.toEqual(fromRecipe);
   });
 
   it('paints nothing for the standard skin, which the stylesheet dresses', () => {

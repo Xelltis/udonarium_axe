@@ -1,29 +1,7 @@
 import { TOKEN_ALIASES } from '@axe/domain/ui/skin-alias';
 import { STANDARD_TOKENS } from '@axe/domain/ui/skin-standard';
+import { colourOver, contrast } from '@axe/testing/colour-contrast';
 import { readGlobalStyles } from '@axe/testing/global-styles';
-
-type Rgb = [number, number, number];
-
-/** A `#rrggbb` or `rgba(r, g, b, a)` colour laid over an opaque one beneath it. */
-function colourOver(colour: string, under: Rgb): Rgb {
-  const hex = colour.match(/^#([0-9a-f]{2})([0-9a-f]{2})([0-9a-f]{2})$/i);
-  if (hex) return [parseInt(hex[1], 16), parseInt(hex[2], 16), parseInt(hex[3], 16)];
-  const [r, g, b, a = 1] = colour.match(/[\d.]+/g)!.map(Number);
-  return [r * a + under[0] * (1 - a), g * a + under[1] * (1 - a), b * a + under[2] * (1 - a)];
-}
-
-/** The WCAG contrast ratio between two opaque colours. */
-function contrast(one: Rgb, other: Rgb): number {
-  const luminance = ([r, g, b]: Rgb) => {
-    const channel = (value: number) => {
-      const v = value / 255;
-      return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4;
-    };
-    return 0.2126 * channel(r) + 0.7152 * channel(g) + 0.0722 * channel(b);
-  };
-  const [lighter, darker] = [luminance(one), luminance(other)].sort((x, y) => y - x);
-  return (lighter + 0.05) / (darker + 0.05);
-}
 
 /** The colours a skin recipe mixes, which the standard skin sets by hand instead. */
 function tokensDeclaredIn(block: string): Set<string> {
@@ -51,23 +29,54 @@ describe('the standard skin, which is what a room wears until it is given anothe
 
   /**
    * The faintest text is what the notes under the fields are written in, small as they are, and the
-   * panel's title stands in the title bar's muted colour; both stay readable on either ladder.
+   * accent is what a tab picked is written in on a tint of itself. Each reads on whatever a panel
+   * is made of, as do the colours that tell of danger, of a warning and of success, the panel's title
+   * in the title bar's muted colour, and the tab picked on the bar.
    */
-  it('keeps its faintest text and the panel titles readable on both ladders', () => {
+  it('keeps every text it writes readable on both ladders', () => {
+    const inks = ['--ui-text', '--ui-text-muted', '--ui-text-dim', '--ui-danger', '--ui-success', '--ui-warning'];
     for (const mode of ['light', 'dark'] as const) {
       const tokens = STANDARD_TOKENS[mode];
       const ground = colourOver(tokens['--ui-bg'], [0, 0, 0]);
       const panel = colourOver(tokens['--ui-panel-bg'], ground);
       const titlebar = colourOver(tokens['--ui-titlebar-bg'], ground);
 
-      expect(contrast(colourOver(tokens['--ui-text-dim'], panel), panel), `faint text, ${mode}`).toBeGreaterThanOrEqual(
-        3
-      );
+      for (const [name, under] of Object.entries({
+        panel,
+        surface: colourOver(tokens['--ui-surface'], ground),
+        elevated: colourOver(tokens['--ui-elevated'], ground),
+      })) {
+        for (const ink of inks) {
+          expect(contrast(colourOver(tokens[ink], under), under), `${ink} on ${name}, ${mode}`).toBeGreaterThanOrEqual(
+            4.5
+          );
+        }
+      }
+      const tint = colourOver(tokens['--ui-accent-bg'], panel);
+      for (const ink of [...inks, '--ui-accent']) {
+        expect(
+          contrast(colourOver(tokens[ink], tint), tint),
+          `${ink} on the accent’s tint, ${mode}`
+        ).toBeGreaterThanOrEqual(4.5);
+      }
       expect(
         contrast(colourOver(tokens['--ui-titlebar-muted'], titlebar), titlebar),
         `panel titles, ${mode}`
-      ).toBeGreaterThanOrEqual(4);
+      ).toBeGreaterThanOrEqual(4.5);
+      const picked = colourOver(tokens['--ui-accent-bg'], titlebar);
+      expect(
+        contrast(colourOver(tokens['--ui-titlebar-text'], picked), picked),
+        `tab picked on the bar, ${mode}`
+      ).toBeGreaterThanOrEqual(4.5);
     }
+  });
+
+  /** Asked for as the system has it instead, an empty box to tick stands black on a light panel. */
+  it('has what the browser draws itself go by the theme on the page', () => {
+    for (const mode of ['light', 'dark'] as const) {
+      expect(css).toMatch(new RegExp(`:root\\.theme-${mode}\\s*\\{\\s*color-scheme:\\s*${mode};`));
+    }
+    expect(css.match(/color-scheme:/g)).toHaveLength(3);
   });
 
   it('sets them in the stylesheet as well, which is what a page wears before any skin is chosen', () => {

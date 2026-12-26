@@ -72,7 +72,7 @@ export function roleShortLabelKey(role: PeerRole): string {
 export function roleBadgeClass(role: PeerRole): string {
   switch (role) {
     case PeerRole.GameMaster:
-      return 'bg-ui-warning/15 text-ui-warning border border-ui-warning/40';
+      return 'bg-ui-warning/15 text-ui-notable border border-ui-warning/40';
     case PeerRole.Guest:
       return 'bg-ui-muted/15 text-ui-muted border border-ui-muted/40';
     default:

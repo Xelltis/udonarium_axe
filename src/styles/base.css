@@ -95,6 +95,11 @@
     border-color: var(--ui-accent);
     box-shadow: 0 0 0 3px var(--ui-accent-glow);
   }
+  /* A box ticked and a choice made are filled with the accent, whichever panel they stand in */
+  input[type='checkbox'],
+  input[type='radio'] {
+    accent-color: var(--ui-accent);
+  }
   /* In a panel body made narrow, a select is never wider than the row it stands in, however long its choices are:
      the text of the chosen one is cut instead of the select standing out of the panel. */
   [data-panel-narrow] select {
@@ -143,7 +148,7 @@ button.radial-menu-sector {
    outside any layer it is not turned off with them, and :where keeps it below the focus rules a component
    writes for its own buttons, as the rotating menu's below. Drawn inside, so a box that clips does not
    hide it. */
-:where(button, [role='button'], summary, a[href]):focus-visible {
+:where(button, [role='button'], [role^='menuitem'], [appkeypress], summary, a[href]):focus-visible {
   outline: 2px solid var(--ui-accent);
   outline-offset: -2px;
 }
@@ -228,7 +233,6 @@ body {
   overflow: hidden;
   background-color: var(--ui-bg);
   touch-action: manipulation;
-  color-scheme: dark light;
 }
 
 /* How many times as large as they are written the words of the screen are drawn: scripts/postcss-word-size.cjs
@@ -250,6 +254,11 @@ body {
 
 :root:lang(zh-Hant) {
   --ui-font-han: 'PingFang TC', 'Microsoft JhengHei', 'Noto Sans TC', 'Noto Sans CJK TC', Meiryo, 'M+ 1p';
+}
+
+/* The ground of a panel with nothing of what lies under it showing through, for what is read over other words. */
+@utility panel-solid {
+  background: linear-gradient(var(--ui-panel-bg) 0 0), var(--ui-bg);
 }
 
 /* Draws the words in a box, and in everything in it, at the sizes they are written with, whatever size the

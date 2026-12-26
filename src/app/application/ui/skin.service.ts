@@ -33,7 +33,7 @@ import {
 } from '@axe/domain/ui/skin-layer';
 import { DiceMat, parseMat, PLAIN_MAT } from '@axe/domain/ui/skin-mat';
 import { panelTone, SkinMode, SkinRecipe, SkinTokens, skinTokens } from '@axe/domain/ui/skin-palette';
-import { STANDARD_TOKENS } from '@axe/domain/ui/skin-standard';
+import { STANDARD_ELEVATED } from '@axe/domain/ui/skin-standard-ground';
 
 /** A seat's whole wardrobe at one moment, which is what "put it back" restores. */
 export interface SkinSnapshot {
@@ -146,10 +146,10 @@ export class SkinService {
    */
   private readonly hovered = signal<string | null>(null);
 
-  /** The colours the panel's preview is showing, standard included, without painting any. */
-  readonly editedTokens = computed<SkinTokens>(() => {
+  /** The colours the panel's preview is showing, without painting any: null for the standard skin, whose own are `STANDARD_TOKENS`. */
+  readonly editedTokens = computed<SkinTokens | null>(() => {
     const mode = this.editing();
-    return this.preview(this.hovered() ?? this.chosen[mode](), mode) ?? STANDARD_TOKENS[mode];
+    return this.preview(this.hovered() ?? this.chosen[mode](), mode);
   });
 
   /**
@@ -161,7 +161,7 @@ export class SkinService {
    */
   toneOf(mode: SkinMode): number {
     const worn = mode === this.mode() ? this.tokens() : this.preview(this.chosen[mode](), mode);
-    return panelTone(worn ?? STANDARD_TOKENS[mode]);
+    return panelTone(worn ?? { '--ui-elevated': STANDARD_ELEVATED[mode] });
   }
 
   /** The stack being arranged, for the list in the panel. */

@@ -177,10 +177,39 @@ describe('what a skin has to be readable enough for', () => {
 
       expect(skinContrast(tokens, '--ui-text', '--ui-elevated')).toBeGreaterThanOrEqual(READING);
       expect(skinContrast(tokens, '--ui-text-muted', '--ui-elevated')).toBeGreaterThanOrEqual(READING);
+      expect(skinContrast(tokens, '--ui-text-dim', '--ui-elevated')).toBeGreaterThanOrEqual(READING);
       expect(skinContrast(tokens, '--ui-accent', '--ui-elevated')).toBeGreaterThanOrEqual(READING);
       expect(skinContrast(tokens, '--ui-danger', '--ui-elevated')).toBeGreaterThanOrEqual(READING);
     });
   }
+
+  it('writes on a panel and on the cards in it in colours that read, however far apart and how bright the knobs set them', () => {
+    const inks = ['text-muted', 'text-dim', 'accent', 'accent-hover', 'danger', 'danger-hover', 'success', 'warning'];
+    const unread: string[] = [];
+    for (const mode of ['light', 'dark'] as const) {
+      for (const contrast of ['normal', 'high'] as const) {
+        for (const spread of [MIN_SPREAD, 0, MAX_SPREAD]) {
+          for (const lift of [-MAX_LIFT, 0, MAX_LIFT]) {
+            for (const hue of [0, 82, 164, 246, 328]) {
+              const tokens = skinTokens(
+                { hue, chroma: 14, accentHue: hue, accentChroma: 45, contrast, spread, lift },
+                mode
+              );
+              for (const ink of inks) {
+                for (const ground of ['elevated', 'surface']) {
+                  const ratio = skinContrast(tokens, `--ui-${ink}`, `--ui-${ground}`);
+                  if (ratio < READING)
+                    unread.push(`${mode} ${contrast} s${spread} l${lift} h${hue} ${ink} on ${ground}: ${ratio}`);
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+
+    expect(unread).toEqual([]);
+  });
 
   it('answers nothing for a colour it was never given', () => {
     expect(skinContrast(skinTokens(PLAIN, 'light'), '--ui-text', '--ui-nothing')).toBe(0);
