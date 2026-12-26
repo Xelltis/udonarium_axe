@@ -4,7 +4,7 @@ import { ObjectChangeService } from '@axe/application/sync/object-change.service
 import { Network } from '@axe/core/network/network';
 import { networkMessage$, networkSend } from '@axe/core/network/network-messaging';
 import { PeerContext } from '@axe/core/network/peer-context';
-import { ExpelEvent } from '@axe/core/network/server/expel-events';
+import { AuthorityEvent } from '@axe/core/network/server/server-protocol';
 import { ObjectStore } from '@axe/core/sync/object-store';
 import { PeerCursor } from '@axe/domain/peer/peer-cursor';
 import { RoomBar } from '@axe/domain/peer/room-bar';
@@ -50,7 +50,7 @@ export class ExpelService {
 
   constructor() {
     networkMessage$.subscribe((message) => {
-      if (message.eventName === ExpelEvent.BARRED) this.told.set(readBarred(message.data));
+      if (message.eventName === AuthorityEvent.BARRED_MEMBERS) this.told.set(readBarred(message.data));
       else if (message.eventName === 'OPEN_NETWORK') this.told.set([]);
     }, inject(DestroyRef));
   }
@@ -73,7 +73,7 @@ export class ExpelService {
     if (!this.mayExpel(peerId)) return;
     const authority = Network.authorityPeerId;
     if (authority) {
-      networkSend(ExpelEvent.REQUEST, { peerId, bar }, authority);
+      networkSend(AuthorityEvent.EXPEL_REQUEST, { peerId, bar }, authority);
       return;
     }
     const cursor = PeerCursor.findByPeerId(peerId);
@@ -89,7 +89,8 @@ export class ExpelService {
     if (!PeerCursor.isMyselfGameMaster) return;
     const held = this.objectStore.get(member.key);
     if (held instanceof RoomBar) held.destroy();
-    else if (Network.authorityPeerId) networkSend(ExpelEvent.ADMIT, { userId: member.key }, Network.authorityPeerId);
+    else if (Network.authorityPeerId)
+      networkSend(AuthorityEvent.ADMIT_REQUEST, { userId: member.key }, Network.authorityPeerId);
   }
 
   /** Whether a peer is kept out of this room among peers, so that no link with it is made or taken. */

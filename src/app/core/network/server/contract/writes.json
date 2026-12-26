@@ -2083,6 +2083,596 @@
           }
         }
       }
+    },
+    {
+      "name": "the GM names a reader of a tab",
+      "config": null,
+      "before": [
+        {
+          "aliasName": "chat-tab-list",
+          "identifier": "ChatTabList",
+          "majorVersion": 1,
+          "minorVersion": 0.5,
+          "syncData": {}
+        },
+        {
+          "aliasName": "chat-tab",
+          "identifier": "tab1",
+          "majorVersion": 1,
+          "minorVersion": 0.5,
+          "syncData": {
+            "parentIdentifier": "ChatTabList",
+            "attributes": {
+              "name": "secret talk",
+              "plCanView": false,
+              "plCanSpeak": false,
+              "guestCanView": false,
+              "guestCanSpeak": false,
+              "readers": ""
+            }
+          }
+        }
+      ],
+      "by": "gm",
+      "after": {
+        "aliasName": "chat-tab",
+        "identifier": "tab1",
+        "majorVersion": 2,
+        "minorVersion": 0.5,
+        "syncData": {
+          "parentIdentifier": "ChatTabList",
+          "attributes": {
+            "name": "secret talk",
+            "plCanView": false,
+            "plCanSpeak": false,
+            "guestCanView": false,
+            "guestCanSpeak": false,
+            "readers": "u-pl",
+            "readerNames": "{\"u-pl\":\"Kai\"}"
+          }
+        }
+      },
+      "expect": "accept"
+    },
+    {
+      "name": "the GM takes a reader off a tab",
+      "config": null,
+      "before": [
+        {
+          "aliasName": "chat-tab-list",
+          "identifier": "ChatTabList",
+          "majorVersion": 1,
+          "minorVersion": 0.5,
+          "syncData": {}
+        },
+        {
+          "aliasName": "chat-tab",
+          "identifier": "tab1",
+          "majorVersion": 1,
+          "minorVersion": 0.5,
+          "syncData": {
+            "parentIdentifier": "ChatTabList",
+            "attributes": {
+              "name": "secret talk",
+              "plCanView": false,
+              "plCanSpeak": false,
+              "guestCanView": false,
+              "guestCanSpeak": false,
+              "readers": "u-pl"
+            }
+          }
+        }
+      ],
+      "by": "gm",
+      "after": {
+        "aliasName": "chat-tab",
+        "identifier": "tab1",
+        "majorVersion": 2,
+        "minorVersion": 0.5,
+        "syncData": {
+          "parentIdentifier": "ChatTabList",
+          "attributes": {
+            "name": "secret talk",
+            "plCanView": false,
+            "plCanSpeak": false,
+            "guestCanView": false,
+            "guestCanSpeak": false,
+            "readers": ""
+          }
+        }
+      },
+      "expect": "accept"
+    },
+    {
+      "name": "a reader of a tab may not name another",
+      "config": null,
+      "before": [
+        {
+          "aliasName": "chat-tab-list",
+          "identifier": "ChatTabList",
+          "majorVersion": 1,
+          "minorVersion": 0.5,
+          "syncData": {}
+        },
+        {
+          "aliasName": "chat-tab",
+          "identifier": "tab1",
+          "majorVersion": 1,
+          "minorVersion": 0.5,
+          "syncData": {
+            "parentIdentifier": "ChatTabList",
+            "attributes": {
+              "name": "secret talk",
+              "plCanView": false,
+              "plCanSpeak": false,
+              "guestCanView": false,
+              "guestCanSpeak": false,
+              "readers": "u-pl"
+            }
+          }
+        }
+      ],
+      "by": "player",
+      "after": {
+        "aliasName": "chat-tab",
+        "identifier": "tab1",
+        "majorVersion": 2,
+        "minorVersion": 0.5,
+        "syncData": {
+          "parentIdentifier": "ChatTabList",
+          "attributes": {
+            "name": "secret talk",
+            "plCanView": false,
+            "plCanSpeak": false,
+            "guestCanView": false,
+            "guestCanSpeak": false,
+            "readers": "u-pl u-owner"
+          }
+        }
+      },
+      "expect": "refused"
+    },
+    {
+      "name": "a player may not name themselves a reader",
+      "config": null,
+      "before": [
+        {
+          "aliasName": "chat-tab-list",
+          "identifier": "ChatTabList",
+          "majorVersion": 1,
+          "minorVersion": 0.5,
+          "syncData": {}
+        },
+        {
+          "aliasName": "chat-tab",
+          "identifier": "tab1",
+          "majorVersion": 1,
+          "minorVersion": 0.5,
+          "syncData": {
+            "parentIdentifier": "ChatTabList",
+            "attributes": {
+              "name": "secret talk",
+              "plCanView": false,
+              "plCanSpeak": false,
+              "guestCanView": false,
+              "guestCanSpeak": false,
+              "readers": "u-pl"
+            }
+          }
+        }
+      ],
+      "by": "owner",
+      "after": {
+        "aliasName": "chat-tab",
+        "identifier": "tab1",
+        "majorVersion": 2,
+        "minorVersion": 0.5,
+        "syncData": {
+          "parentIdentifier": "ChatTabList",
+          "attributes": {
+            "name": "secret talk",
+            "plCanView": false,
+            "plCanSpeak": false,
+            "guestCanView": false,
+            "guestCanSpeak": false,
+            "readers": "u-owner"
+          }
+        }
+      },
+      "expect": "refused"
+    },
+    {
+      "name": "a guest who is a reader of a tab writes a new line in it",
+      "config": null,
+      "before": [
+        {
+          "aliasName": "chat-tab-list",
+          "identifier": "ChatTabList",
+          "majorVersion": 1,
+          "minorVersion": 0.5,
+          "syncData": {}
+        },
+        {
+          "aliasName": "chat-tab",
+          "identifier": "tab1",
+          "majorVersion": 1,
+          "minorVersion": 0.5,
+          "syncData": {
+            "parentIdentifier": "ChatTabList",
+            "attributes": {
+              "name": "secret talk",
+              "plCanView": false,
+              "plCanSpeak": false,
+              "guestCanView": false,
+              "guestCanSpeak": false,
+              "readers": "u-guest"
+            }
+          }
+        }
+      ],
+      "by": "guest",
+      "after": {
+        "aliasName": "chat",
+        "identifier": "line1",
+        "majorVersion": 1,
+        "minorVersion": 0.5,
+        "syncData": {
+          "parentIdentifier": "tab1",
+          "value": "hello",
+          "attributes": {
+            "from": "u-guest",
+            "to": "",
+            "tag": ""
+          }
+        }
+      },
+      "expect": "accept"
+    },
+    {
+      "name": "a guest who is a reader of a tab rewrites its own line in it",
+      "config": null,
+      "before": [
+        {
+          "aliasName": "chat-tab-list",
+          "identifier": "ChatTabList",
+          "majorVersion": 1,
+          "minorVersion": 0.5,
+          "syncData": {}
+        },
+        {
+          "aliasName": "chat-tab",
+          "identifier": "tab1",
+          "majorVersion": 1,
+          "minorVersion": 0.5,
+          "syncData": {
+            "parentIdentifier": "ChatTabList",
+            "attributes": {
+              "name": "secret talk",
+              "plCanView": false,
+              "plCanSpeak": false,
+              "guestCanView": false,
+              "guestCanSpeak": false,
+              "readers": "u-guest"
+            }
+          }
+        },
+        {
+          "aliasName": "chat",
+          "identifier": "line1",
+          "majorVersion": 1,
+          "minorVersion": 0.5,
+          "syncData": {
+            "parentIdentifier": "tab1",
+            "value": "hello",
+            "attributes": {
+              "from": "u-guest",
+              "to": "",
+              "tag": ""
+            }
+          }
+        }
+      ],
+      "by": "guest",
+      "after": {
+        "aliasName": "chat",
+        "identifier": "line1",
+        "majorVersion": 2,
+        "minorVersion": 0.5,
+        "syncData": {
+          "parentIdentifier": "tab1",
+          "value": "hello again",
+          "attributes": {
+            "from": "u-guest",
+            "to": "",
+            "tag": ""
+          }
+        }
+      },
+      "expect": "accept"
+    },
+    {
+      "name": "a guest who is not a reader of a tab may not write in it",
+      "config": null,
+      "before": [
+        {
+          "aliasName": "chat-tab-list",
+          "identifier": "ChatTabList",
+          "majorVersion": 1,
+          "minorVersion": 0.5,
+          "syncData": {}
+        },
+        {
+          "aliasName": "chat-tab",
+          "identifier": "tab1",
+          "majorVersion": 1,
+          "minorVersion": 0.5,
+          "syncData": {
+            "parentIdentifier": "ChatTabList",
+            "attributes": {
+              "name": "secret talk",
+              "plCanView": false,
+              "plCanSpeak": false,
+              "guestCanView": false,
+              "guestCanSpeak": false,
+              "readers": "u-pl"
+            }
+          }
+        }
+      ],
+      "by": "guest",
+      "after": {
+        "aliasName": "chat",
+        "identifier": "line1",
+        "majorVersion": 1,
+        "minorVersion": 0.5,
+        "syncData": {
+          "parentIdentifier": "tab1",
+          "value": "hello",
+          "attributes": {
+            "from": "u-guest",
+            "to": "",
+            "tag": ""
+          }
+        }
+      },
+      "expect": "refused"
+    },
+    {
+      "name": "a player moves a clock on",
+      "config": null,
+      "before": [
+        {
+          "aliasName": "progress-clock",
+          "identifier": "clock1",
+          "majorVersion": 1,
+          "minorVersion": 0.5,
+          "syncData": {
+            "attributes": {
+              "name": "The guard arrives",
+              "segments": 6,
+              "filled": 2,
+              "color": "#d9534f",
+              "masterOnly": false,
+              "openToPlayers": true,
+              "announces": true,
+              "order": 0
+            }
+          }
+        }
+      ],
+      "by": "player",
+      "after": {
+        "aliasName": "progress-clock",
+        "identifier": "clock1",
+        "majorVersion": 2,
+        "minorVersion": 0.5,
+        "syncData": {
+          "attributes": {
+            "name": "The guard arrives",
+            "segments": 6,
+            "filled": 3,
+            "color": "#d9534f",
+            "masterOnly": false,
+            "openToPlayers": true,
+            "announces": true,
+            "order": 0
+          }
+        }
+      },
+      "expect": "accept"
+    },
+    {
+      "name": "a player moves a clock on whatever its openToPlayers, as a switch a player presses does",
+      "config": null,
+      "before": [
+        {
+          "aliasName": "progress-clock",
+          "identifier": "clock1",
+          "majorVersion": 1,
+          "minorVersion": 0.5,
+          "syncData": {
+            "attributes": {
+              "name": "The guard arrives",
+              "segments": 6,
+              "filled": 2,
+              "color": "#d9534f",
+              "masterOnly": false,
+              "openToPlayers": false,
+              "announces": true,
+              "order": 0
+            }
+          }
+        }
+      ],
+      "by": "player",
+      "after": {
+        "aliasName": "progress-clock",
+        "identifier": "clock1",
+        "majorVersion": 2,
+        "minorVersion": 0.5,
+        "syncData": {
+          "attributes": {
+            "name": "The guard arrives",
+            "segments": 6,
+            "filled": 3,
+            "color": "#d9534f",
+            "masterOnly": false,
+            "openToPlayers": false,
+            "announces": true,
+            "order": 0
+          }
+        }
+      },
+      "expect": "accept"
+    },
+    {
+      "name": "a player may not keep a clock to the GM: it is put back, and the rest is taken",
+      "config": null,
+      "before": [
+        {
+          "aliasName": "progress-clock",
+          "identifier": "clock1",
+          "majorVersion": 1,
+          "minorVersion": 0.5,
+          "syncData": {
+            "attributes": {
+              "name": "The guard arrives",
+              "segments": 6,
+              "filled": 2,
+              "color": "#d9534f",
+              "masterOnly": false,
+              "openToPlayers": true,
+              "announces": true,
+              "order": 0
+            }
+          }
+        }
+      ],
+      "by": "player",
+      "after": {
+        "aliasName": "progress-clock",
+        "identifier": "clock1",
+        "majorVersion": 2,
+        "minorVersion": 0.5,
+        "syncData": {
+          "attributes": {
+            "name": "The guard arrives",
+            "segments": 6,
+            "filled": 3,
+            "color": "#d9534f",
+            "masterOnly": true,
+            "openToPlayers": true,
+            "announces": true,
+            "order": 0
+          }
+        }
+      },
+      "expect": "corrected",
+      "correctedTo": {
+        "aliasName": "progress-clock",
+        "identifier": "clock1",
+        "majorVersion": 2,
+        "minorVersion": 0.5,
+        "syncData": {
+          "attributes": {
+            "name": "The guard arrives",
+            "segments": 6,
+            "filled": 3,
+            "color": "#d9534f",
+            "masterOnly": false,
+            "openToPlayers": true,
+            "announces": true,
+            "order": 0
+          }
+        }
+      }
+    },
+    {
+      "name": "a player's new clock is not kept to the GM",
+      "config": null,
+      "before": [],
+      "by": "player",
+      "after": {
+        "aliasName": "progress-clock",
+        "identifier": "clock1",
+        "majorVersion": 1,
+        "minorVersion": 0.5,
+        "syncData": {
+          "attributes": {
+            "name": "The guard arrives",
+            "segments": 6,
+            "filled": 2,
+            "color": "#d9534f",
+            "masterOnly": true,
+            "openToPlayers": false,
+            "announces": true,
+            "order": 0
+          }
+        }
+      },
+      "expect": "corrected",
+      "correctedTo": {
+        "aliasName": "progress-clock",
+        "identifier": "clock1",
+        "majorVersion": 1,
+        "minorVersion": 0.5,
+        "syncData": {
+          "attributes": {
+            "name": "The guard arrives",
+            "segments": 6,
+            "filled": 2,
+            "color": "#d9534f",
+            "masterOnly": false,
+            "openToPlayers": false,
+            "announces": true,
+            "order": 0
+          }
+        }
+      }
+    },
+    {
+      "name": "the GM keeps a clock to the GM",
+      "config": null,
+      "before": [
+        {
+          "aliasName": "progress-clock",
+          "identifier": "clock1",
+          "majorVersion": 1,
+          "minorVersion": 0.5,
+          "syncData": {
+            "attributes": {
+              "name": "The guard arrives",
+              "segments": 6,
+              "filled": 2,
+              "color": "#d9534f",
+              "masterOnly": false,
+              "openToPlayers": true,
+              "announces": true,
+              "order": 0
+            }
+          }
+        }
+      ],
+      "by": "gm",
+      "after": {
+        "aliasName": "progress-clock",
+        "identifier": "clock1",
+        "majorVersion": 2,
+        "minorVersion": 0.5,
+        "syncData": {
+          "attributes": {
+            "name": "The guard arrives",
+            "segments": 6,
+            "filled": 2,
+            "color": "#d9534f",
+            "masterOnly": true,
+            "openToPlayers": true,
+            "announces": true,
+            "order": 0
+          }
+        }
+      },
+      "expect": "accept"
     }
   ]
 }

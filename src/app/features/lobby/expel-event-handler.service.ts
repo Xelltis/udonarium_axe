@@ -5,7 +5,7 @@ import { ObjectChangeService } from '@axe/application/sync/object-change.service
 import { SnackbarService } from '@axe/application/ui/snackbar.service';
 import { Network } from '@axe/core/network/network';
 import { networkMessage$ } from '@axe/core/network/network-messaging';
-import { ExpelEvent } from '@axe/core/network/server/expel-events';
+import { AuthorityEvent } from '@axe/core/network/server/server-protocol';
 import { ObjectStore } from '@axe/core/sync/object-store';
 import { PeerCursor } from '@axe/domain/peer/peer-cursor';
 import { RoomBar } from '@axe/domain/peer/room-bar';
@@ -31,7 +31,7 @@ export class ExpelEventHandlerService {
     networkMessage$.subscribe((message) => {
       if (message.eventName === EXPEL_MEMBER && !message.isSendFromSelf) {
         this.follow(message.sendFrom, (message.data as { peerId?: unknown } | null)?.peerId);
-      } else if (message.eventName === ExpelEvent.REJECTED) {
+      } else if (message.eventName === AuthorityEvent.EXPEL_REJECTED) {
         this.snackbar.show(this.t('feature.lobby.expel.rejected'));
       }
     }, destroyRef);

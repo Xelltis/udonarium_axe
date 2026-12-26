@@ -1,7 +1,12 @@
 import writes from '@axe/core/network/server/contract/writes.json';
 import { withinReactionLimits } from '@axe/domain/chat/chat-reaction';
-import { canViewTab, type ChatTabSeat } from '@axe/domain/chat/chat-tab-permission';
-import { canRoleEditShared, PeerRole } from '@axe/domain/peer/peer-role';
+import {
+  canSpeakInTab,
+  canViewTab,
+  type ChatTabPermission,
+  type ChatTabSeat,
+} from '@axe/domain/chat/chat-tab-permission';
+import { canRoleEdit, canRoleEditShared, PeerRole } from '@axe/domain/peer/peer-role';
 import {
   mayClaimPiece,
   mayHandlePiece,
@@ -67,22 +72,27 @@ function stampsOf(thing: Thing | undefined): string[] {
   return `${thing?.syncData['stamps'] ?? ''}`.split(/\s+/).filter((id) => id.length > 0);
 }
 
+/** Who may read and speak in the tab a line of a case is in, or null where the room holds no such tab. */
+function tabOf(before: readonly Thing[], line: Thing | undefined): ChatTabPermission | null {
+  const tab = before.find((thing) => thing.identifier === line?.syncData['parentIdentifier']);
+  if (!tab) return null;
+  const attributes = attributesOf(tab);
+  return {
+    plCanView: attributes['plCanView'] !== false,
+    plCanSpeak: attributes['plCanSpeak'] !== false,
+    guestCanView: attributes['guestCanView'] !== false,
+    guestCanSpeak: attributes['guestCanSpeak'] === true,
+    readers: `${attributes['readers'] ?? ''}`,
+  };
+}
+
 /** Whether a line in the room of a case reaches a reader, by the tab it is said in. */
 function lineReaches(before: readonly Thing[], lineId: string, reader: ChatTabSeat): boolean {
-  const line = before.find((thing) => thing.identifier === lineId);
-  const tab = before.find((thing) => thing.identifier === line?.syncData['parentIdentifier']);
-  if (!tab) return false;
-  const attributes = attributesOf(tab);
-  return canViewTab(
-    {
-      plCanView: attributes['plCanView'] !== false,
-      plCanSpeak: true,
-      guestCanView: attributes['guestCanView'] !== false,
-      guestCanSpeak: true,
-      readers: `${attributes['readers'] ?? ''}`,
-    },
-    reader
+  const tab = tabOf(
+    before,
+    before.find((thing) => thing.identifier === lineId)
   );
+  return tab !== null && canViewTab(tab, reader);
 }
 
 /** Whether Axe would make the write of a case from one of its screens, by the rules the screens ask. */
@@ -100,6 +110,18 @@ function axeWouldWrite(entry: Case): boolean {
     const piece = pieceOf(stored!);
     if (!after) return mayHandlePiece(limits, reader, piece);
     return mayClaimPiece(limits, reader, piece, pieceOf(after).owner);
+  }
+  // Who reads a tab is chosen in its settings, which only the game master is offered.
+  if (alias === 'chat-tab') return canRoleEditShared(reader.role);
+  if (alias === 'chat') {
+    const tab = tabOf(before, after);
+    const own = stored === undefined || attributesOf(stored)['from'] === reader.userId;
+    return own && tab !== null && canSpeakInTab(tab, reader);
+  }
+  if (alias === 'progress-clock') {
+    // Making a clock and setting one up are the master's; a switch moves one for whoever presses it.
+    const settled = stored !== undefined && attributesOf(after)['masterOnly'] === attributesOf(stored)['masterOnly'];
+    return settled ? canRoleEdit(reader.role) : canRoleEditShared(reader.role);
   }
   if (alias === 'chat-reaction') {
     const records = [stored, after].filter((thing): thing is Thing => thing !== undefined);

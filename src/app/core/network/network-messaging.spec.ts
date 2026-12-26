@@ -8,7 +8,6 @@ import {
   networkMessage$,
   receiveEvents,
 } from '@axe/core/network/network-messaging';
-import { ExpelEvent } from '@axe/core/network/server/expel-events';
 import { AuthorityEvent } from '@axe/core/network/server/server-protocol';
 
 const AUTHORITY = '@authority';
@@ -49,8 +48,8 @@ describe('receiveEvents', () => {
     AuthorityEvent.WITHDRAW,
     AuthorityEvent.ROLE_REJECTED,
     AuthorityEvent.ROLL_REJECTED,
-    ExpelEvent.REJECTED,
-    ExpelEvent.BARRED,
+    AuthorityEvent.EXPEL_REJECTED,
+    AuthorityEvent.BARRED_MEMBERS,
   ])('drops %s from a seat that is not the room server', (eventName) => {
     vi.spyOn(Network, 'authorityPeerId', 'get').mockReturnValue(AUTHORITY);
 

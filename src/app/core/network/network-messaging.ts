@@ -2,7 +2,6 @@ import { EventChannel } from '@axe/core/event/event-channel';
 import { Logger } from '@axe/core/logging/logger';
 import { Network } from '@axe/core/network/network';
 import { isNetworkIsolated } from '@axe/core/network/network-isolation';
-import { EXPEL_ANSWERS } from '@axe/core/network/server/expel-events';
 import { AUTHORITY_ONLY_EVENTS } from '@axe/core/network/server/server-protocol';
 
 export interface EventContext<T = unknown> {
@@ -154,7 +153,7 @@ export const LOCAL_ONLY_EVENTS: ReadonlySet<string> = new Set([
 
 /** Whether an event is the room server's alone to send. */
 function isAuthoritysAlone(eventName: string): boolean {
-  return AUTHORITY_ONLY_EVENTS.includes(eventName) || EXPEL_ANSWERS.includes(eventName);
+  return AUTHORITY_ONLY_EVENTS.includes(eventName);
 }
 
 /**

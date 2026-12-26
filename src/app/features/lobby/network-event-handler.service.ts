@@ -14,7 +14,6 @@ import { Network } from '@axe/core/network/network';
 import { isNetworkIsolated } from '@axe/core/network/network-isolation';
 import { LOBBY_ADRIFT, networkMessage$ } from '@axe/core/network/network-messaging';
 import { IPeerContext, PeerContext } from '@axe/core/network/peer-context';
-import { EXPELLED } from '@axe/core/network/server/expel-events';
 import { operatorContactText } from '@axe/core/network/server/operator-contact';
 import { NO_BACKEND, SERVER_UNREACHABLE } from '@axe/core/network/server/server-errors';
 import { AuthorityEvent, MAX_MEMBERS } from '@axe/core/network/server/server-protocol';
@@ -613,7 +612,7 @@ export class NetworkEventHandlerService {
         return encodeI18nMessage('feature.lobby.errors.roomServerBanned');
       case 'room-deleted':
         return encodeI18nMessage('feature.lobby.errors.roomServerDeleted');
-      case EXPELLED:
+      case 'expelled':
         return encodeI18nMessage('feature.lobby.errors.expelled');
       case 'hello-required':
       case 'bad-message':

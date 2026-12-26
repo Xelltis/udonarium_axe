@@ -3,7 +3,7 @@ import { EXPEL_MEMBER, ExpelService } from '@axe/application/lobby/expel.service
 import { SnackbarService } from '@axe/application/ui/snackbar.service';
 import { Network } from '@axe/core/network/network';
 import { localDispatch } from '@axe/core/network/network-messaging';
-import { ExpelEvent } from '@axe/core/network/server/expel-events';
+import { AuthorityEvent } from '@axe/core/network/server/server-protocol';
 import { ObjectStore } from '@axe/core/sync/object-store';
 import { PeerCursor } from '@axe/domain/peer/peer-cursor';
 import { PeerRole } from '@axe/domain/peer/peer-role';
@@ -77,7 +77,7 @@ describe('ExpelEventHandlerService', () => {
 
   it('says so where a room server turned the request down', () => {
     const show = vi.spyOn(TestBed.inject(SnackbarService), 'show').mockImplementation(() => undefined);
-    localDispatch(ExpelEvent.REJECTED, { peerId: 'player', reason: 'unknown-peer' }, '@authority');
+    localDispatch(AuthorityEvent.EXPEL_REJECTED, { peerId: 'player', reason: 'unknown-peer' }, '@authority');
     expect(show).toHaveBeenCalledWith(expect.stringContaining('退室させられませんでした'));
   });
 });

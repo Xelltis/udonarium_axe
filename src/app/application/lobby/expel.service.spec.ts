@@ -4,7 +4,7 @@ import { ServerFeaturesService } from '@axe/application/lobby/server-features.se
 import { Network } from '@axe/core/network/network';
 import { EventContext, localDispatch } from '@axe/core/network/network-messaging';
 import { IPeerContext } from '@axe/core/network/peer-context';
-import { ExpelEvent } from '@axe/core/network/server/expel-events';
+import { AuthorityEvent } from '@axe/core/network/server/server-protocol';
 import { ObjectStore } from '@axe/core/sync/object-store';
 import { PeerCursor } from '@axe/domain/peer/peer-cursor';
 import { PeerRole } from '@axe/domain/peer/peer-role';
@@ -114,17 +114,21 @@ describe('ExpelService', () => {
     service.expel('player', true);
     vi.advanceTimersByTime(2000);
     expect(words()).toEqual([
-      { eventName: ExpelEvent.REQUEST, data: { peerId: 'player', bar: true }, to: '@authority' },
+      { eventName: AuthorityEvent.EXPEL_REQUEST, data: { peerId: 'player', bar: true }, to: '@authority' },
     ]);
     expect(disconnect).not.toHaveBeenCalled();
     expect(service.barred()).toEqual([]);
 
     const members = [{ userId: 'acct_1', name: '通りすがり', barredAt: 5 }, { name: 'no id' }, null];
-    localDispatch(ExpelEvent.BARRED, { members }, '@authority');
+    localDispatch(AuthorityEvent.BARRED_MEMBERS, { members }, '@authority');
     expect(service.barred()).toEqual([{ key: 'acct_1', name: '通りすがり', barredAt: 5 }]);
 
     service.admit(service.barred()[0]);
-    expect(words().at(-1)).toEqual({ eventName: ExpelEvent.ADMIT, data: { userId: 'acct_1' }, to: '@authority' });
+    expect(words().at(-1)).toEqual({
+      eventName: AuthorityEvent.ADMIT_REQUEST,
+      data: { userId: 'acct_1' },
+      to: '@authority',
+    });
 
     localDispatch('OPEN_NETWORK', {});
     expect(service.barred()).toEqual([]);

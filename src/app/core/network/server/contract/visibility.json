@@ -1477,6 +1477,186 @@
           }
         }
       }
+    ],
+    "chosenReadersTabLine": [
+      {
+        "aliasName": "chat-tab-list",
+        "identifier": "ChatTabList",
+        "majorVersion": 1,
+        "minorVersion": 0.5,
+        "syncData": {}
+      },
+      {
+        "aliasName": "chat-tab",
+        "identifier": "tab1",
+        "majorVersion": 1,
+        "minorVersion": 0.5,
+        "syncData": {
+          "parentIdentifier": "ChatTabList",
+          "attributes": {
+            "name": "secret talk",
+            "plCanView": false,
+            "plCanSpeak": false,
+            "guestCanView": false,
+            "guestCanSpeak": false,
+            "readers": "u-pl",
+            "readerNames": "{\"u-pl\":\"Kai\"}"
+          }
+        }
+      },
+      {
+        "aliasName": "chat",
+        "identifier": "line1",
+        "majorVersion": 1,
+        "minorVersion": 0.5,
+        "syncData": {
+          "parentIdentifier": "tab1",
+          "value": "hello",
+          "attributes": {
+            "from": "u-gm",
+            "to": "",
+            "tag": ""
+          }
+        }
+      }
+    ],
+    "chosenGuestTabLine": [
+      {
+        "aliasName": "chat-tab-list",
+        "identifier": "ChatTabList",
+        "majorVersion": 1,
+        "minorVersion": 0.5,
+        "syncData": {}
+      },
+      {
+        "aliasName": "chat-tab",
+        "identifier": "tab1",
+        "majorVersion": 1,
+        "minorVersion": 0.5,
+        "syncData": {
+          "parentIdentifier": "ChatTabList",
+          "attributes": {
+            "name": "secret talk",
+            "plCanView": false,
+            "plCanSpeak": false,
+            "guestCanView": false,
+            "guestCanSpeak": false,
+            "readers": "u-guest",
+            "readerNames": "{\"u-guest\":\"Mia\"}"
+          }
+        }
+      },
+      {
+        "aliasName": "chat",
+        "identifier": "line1",
+        "majorVersion": 1,
+        "minorVersion": 0.5,
+        "syncData": {
+          "parentIdentifier": "tab1",
+          "value": "hello",
+          "attributes": {
+            "from": "u-gm",
+            "to": "",
+            "tag": ""
+          }
+        }
+      }
+    ],
+    "whisperInChosenReadersTab": [
+      {
+        "aliasName": "chat-tab-list",
+        "identifier": "ChatTabList",
+        "majorVersion": 1,
+        "minorVersion": 0.5,
+        "syncData": {}
+      },
+      {
+        "aliasName": "chat-tab",
+        "identifier": "tab1",
+        "majorVersion": 1,
+        "minorVersion": 0.5,
+        "syncData": {
+          "parentIdentifier": "ChatTabList",
+          "attributes": {
+            "name": "secret talk",
+            "plCanView": false,
+            "plCanSpeak": false,
+            "guestCanView": false,
+            "guestCanSpeak": false,
+            "readers": " u-owner  u-pl u-guest "
+          }
+        }
+      },
+      {
+        "aliasName": "chat",
+        "identifier": "line1",
+        "majorVersion": 1,
+        "minorVersion": 0.5,
+        "syncData": {
+          "parentIdentifier": "tab1",
+          "value": "hello",
+          "attributes": {
+            "from": "u-owner",
+            "to": "u-pl",
+            "tag": ""
+          }
+        }
+      },
+      {
+        "aliasName": "chat",
+        "identifier": "line2",
+        "majorVersion": 1,
+        "minorVersion": 0.5,
+        "syncData": {
+          "parentIdentifier": "tab1",
+          "value": "hello",
+          "attributes": {
+            "from": "u-owner",
+            "to": "",
+            "tag": "system secret"
+          }
+        }
+      }
+    ],
+    "masterClock": [
+      {
+        "aliasName": "progress-clock",
+        "identifier": "clock1",
+        "majorVersion": 1,
+        "minorVersion": 0.5,
+        "syncData": {
+          "attributes": {
+            "name": "The guard arrives",
+            "segments": 6,
+            "filled": 2,
+            "color": "#d9534f",
+            "masterOnly": true,
+            "openToPlayers": false,
+            "announces": true,
+            "order": 0
+          }
+        }
+      }
+    ],
+    "openClock": [
+      {
+        "aliasName": "progress-clock",
+        "identifier": "clock1",
+        "majorVersion": 1,
+        "minorVersion": 0.5,
+        "syncData": {
+          "attributes": {
+            "name": "The guard arrives",
+            "segments": 6,
+            "filled": 2,
+            "color": "#d9534f",
+            "masterOnly": false,
+            "openToPlayers": true,
+            "announces": true,
+            "order": 0
+          }
+        }
+      }
     ]
   },
   "cases": [
@@ -2010,6 +2190,76 @@
         "owner": "full",
         "player": "hidden",
         "guest": "hidden"
+      }
+    },
+    {
+      "room": "chosenReadersTabLine",
+      "identifier": "tab1",
+      "expect": {
+        "gm": "full",
+        "owner": "full",
+        "player": "full",
+        "guest": "full"
+      }
+    },
+    {
+      "room": "chosenReadersTabLine",
+      "identifier": "line1",
+      "expect": {
+        "gm": "full",
+        "owner": "hidden",
+        "player": "full",
+        "guest": "hidden"
+      }
+    },
+    {
+      "room": "chosenGuestTabLine",
+      "identifier": "line1",
+      "expect": {
+        "gm": "full",
+        "owner": "hidden",
+        "player": "hidden",
+        "guest": "full"
+      }
+    },
+    {
+      "room": "whisperInChosenReadersTab",
+      "identifier": "line1",
+      "expect": {
+        "gm": "hidden",
+        "owner": "full",
+        "player": "full",
+        "guest": "hidden"
+      }
+    },
+    {
+      "room": "whisperInChosenReadersTab",
+      "identifier": "line2",
+      "expect": {
+        "gm": "full",
+        "owner": "full",
+        "player": "masked",
+        "guest": "masked"
+      }
+    },
+    {
+      "room": "masterClock",
+      "identifier": "clock1",
+      "expect": {
+        "gm": "full",
+        "owner": "hidden",
+        "player": "hidden",
+        "guest": "hidden"
+      }
+    },
+    {
+      "room": "openClock",
+      "identifier": "clock1",
+      "expect": {
+        "gm": "full",
+        "owner": "full",
+        "player": "full",
+        "guest": "full"
       }
     }
   ]
