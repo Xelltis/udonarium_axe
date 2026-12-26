@@ -63,7 +63,7 @@
           <div class="truncate text-[10px] font-medium opacity-90" [appTextTooltip]="speakerName">
             {{ speakerName }}
           </div>
-          <div class="truncate text-[11px] leading-snug">
+          <div class="truncate text-[11px]/snug">
             {{ 'feature.chat.colorSetting.sample' | transloco }}
           </div>
         </div>
@@ -95,7 +95,7 @@
 
         @if (isHardToRead(editing(), theme)) {
           <button
-            class="rounded-ui-sm flex cursor-pointer items-center gap-1 border border-solid border-[#c93c3c] bg-[#c93c3c]/15 px-1 py-0.5 text-left text-[10px] leading-tight text-[#c93c3c]"
+            class="rounded-ui-sm flex cursor-pointer items-center gap-1 border border-solid border-[#c93c3c] bg-[#c93c3c]/15 px-1 py-0.5 text-left text-[10px]/tight text-[#c93c3c]"
             type="button"
             (click)="autoAdjust(editing(), theme)"
           >

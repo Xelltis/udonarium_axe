@@ -67,9 +67,7 @@
         @if (voiceSlots.chatVoice(); as voiceChip) {
           <ng-container *ngComponentOutlet="voiceChip; inputs: { speaker: sendFrom, compact: onPhone() }" />
         }
-        <span class="text-ui-muted flex-none text-[11px] leading-none @max-xs:hidden" [class.hidden]="onPhone()"
-          >▶</span
-        >
+        <span class="text-ui-muted flex-none text-[11px]/none @max-xs:hidden" [class.hidden]="onPhone()">▶</span>
         <button
           #targetButton
           type="button"
@@ -602,10 +600,10 @@
     >
       <i class="material-icons text-ui-accent text-[14px]!">reply</i>
       <div class="flex min-w-0 flex-1 flex-col">
-        <span class="text-ui-accent text-[11px] leading-tight font-semibold">
+        <span class="text-ui-accent text-[11px]/tight font-semibold">
           {{ 'feature.chat.input.replyingTo' | transloco: { name: replyToName() } }}
         </span>
-        <span class="text-ui-muted truncate text-[11px] leading-tight" [appTextTooltip]="replyToText()">
+        <span class="text-ui-muted truncate text-[11px]/tight" [appTextTooltip]="replyToText()">
           {{ replyToText() }}
         </span>
       </div>
@@ -627,10 +625,10 @@
     >
       <i class="material-icons text-[14px]! text-(--ui-quote-name)">format_quote</i>
       <div class="flex min-w-0 flex-1 flex-col">
-        <span class="text-[11px] leading-tight font-semibold text-(--ui-quote-name)">
+        <span class="text-[11px]/tight font-semibold text-(--ui-quote-name)">
           {{ 'feature.chat.input.quoting' | transloco: { name: quoteToName() } }}
         </span>
-        <span class="truncate text-[11px] leading-tight text-(--ui-quote-text)" [appTextTooltip]="quoteToText()">
+        <span class="truncate text-[11px]/tight text-(--ui-quote-text)" [appTextTooltip]="quoteToText()">
           {{ quoteToText() }}
         </span>
       </div>

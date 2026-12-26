@@ -11,9 +11,7 @@
     @if (recorders(); as recording) {
       <span class="text-ui-danger flex max-w-48 min-w-0 items-center gap-1.5" data-testid="voice-badge-recording">
         <span class="size-2 shrink-0 animate-pulse rounded-full bg-current"></span>
-        <span class="truncate text-[11px] leading-none">{{
-          'voice.badge.recording' | transloco: { name: recording }
-        }}</span>
+        <span class="truncate text-[11px]/none">{{ 'voice.badge.recording' | transloco: { name: recording } }}</span>
       </span>
       <span class="bg-ui-border-panel h-3 w-px shrink-0" aria-hidden="true"></span>
     }
@@ -36,19 +34,19 @@
       >headset_mic</i
     >
     @if (returnable()) {
-      <span class="text-ui-accent text-[11px] leading-none whitespace-nowrap" data-testid="voice-badge-return">{{
+      <span class="text-ui-accent text-[11px]/none whitespace-nowrap" data-testid="voice-badge-return">{{
         'voice.badge.return' | transloco
       }}</span>
     } @else if (recorders()) {
-      <span class="text-[11px] leading-none whitespace-nowrap">{{
+      <span class="text-[11px]/none whitespace-nowrap">{{
         'voice.badge.count' | transloco: { count: members().length }
       }}</span>
     } @else if (members().length > 0) {
-      <span class="text-[11px] leading-none whitespace-nowrap">{{
+      <span class="text-[11px]/none whitespace-nowrap">{{
         'voice.badge.inCall' | transloco: { count: members().length }
       }}</span>
     } @else {
-      <span class="text-[11px] leading-none">{{ 'voice.badge.idle' | transloco }}</span>
+      <span class="text-[11px]/none">{{ 'voice.badge.idle' | transloco }}</span>
     }
     @if (!recorders() && members().length > 0) {
       <span class="flex items-center -space-x-1" data-testid="voice-badge-faces">
@@ -57,9 +55,7 @@
         }
       </span>
       @if (more() > 0) {
-        <span class="text-ui-dim text-[11px] leading-none">{{
-          'voice.badge.more' | transloco: { count: more() }
-        }}</span>
+        <span class="text-ui-dim text-[11px]/none">{{ 'voice.badge.more' | transloco: { count: more() } }}</span>
       }
     }
   </button>

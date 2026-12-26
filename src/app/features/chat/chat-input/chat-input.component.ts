@@ -180,7 +180,7 @@ export class ChatInputComponent {
     'text-ui-muted hover:bg-ui-hover hover:text-ui-text rounded-ui-sm m-0 flex h-7 min-w-6 shrink-0 cursor-pointer items-center justify-center border-none bg-transparent px-1 py-0 text-[12px] font-semibold transition-colors hover:shadow-none pointer-coarse:h-8 pointer-coarse:min-w-8 dense:pointer-fine:h-5.5';
   protected readonly ruleClass = 'bg-ui-border-panel h-4 w-px shrink-0 @max-[420px]:hidden';
   protected readonly findingsChipClass =
-    'border-ui-border-panel bg-ui-elevated text-ui-muted shadow-ui-sm data-[severity=error]:text-ui-danger data-[severity=warning]:text-ui-warning data-[severity=info]:text-ui-accent absolute right-5 bottom-1 z-1 m-0 flex h-4.5 min-h-4.5! cursor-pointer after:absolute after:-inset-x-1 after:-inset-y-2 items-center gap-0.5 rounded-full border border-solid px-1.5 text-[11px] leading-none font-semibold hover:shadow-none [&_i]:text-[13px]!';
+    'border-ui-border-panel bg-ui-elevated text-ui-muted shadow-ui-sm data-[severity=error]:text-ui-danger data-[severity=warning]:text-ui-warning data-[severity=info]:text-ui-accent absolute right-5 bottom-1 z-1 m-0 flex h-4.5 min-h-4.5! cursor-pointer after:absolute after:-inset-x-1 after:-inset-y-2 items-center gap-0.5 rounded-full border border-solid px-1.5 text-[11px]/none font-semibold hover:shadow-none [&_i]:text-[13px]!';
   /**
    * The bar over the box telling what `{目標値}` comes to, as tall whichever controls it holds, so that
    * the room it keeps for one does not change as it fills.
@@ -189,7 +189,7 @@ export class ChatInputComponent {
     'border-ui-border-panel text-ui-text rounded-ui-sm box-border flex min-h-7 min-w-0 items-center gap-2 border border-solid px-2 py-0 text-[11px]';
   /** The mark on what was found in the line where it stands along the foot of a docked frame, by the send button. */
   protected readonly findingsFootClass =
-    'border-ui-border-panel bg-ui-elevated text-ui-muted data-[severity=error]:text-ui-danger data-[severity=warning]:text-ui-warning data-[severity=info]:text-ui-accent m-0 mr-0.5 flex h-5 cursor-pointer items-center gap-0.5 rounded-full border border-solid px-1.5 text-[11px] leading-none font-semibold hover:shadow-none [&_i]:text-[13px]!';
+    'border-ui-border-panel bg-ui-elevated text-ui-muted data-[severity=error]:text-ui-danger data-[severity=warning]:text-ui-warning data-[severity=info]:text-ui-accent m-0 mr-0.5 flex h-5 cursor-pointer items-center gap-0.5 rounded-full border border-solid px-1.5 text-[11px]/none font-semibold hover:shadow-none [&_i]:text-[13px]!';
   /**
    * The button saying whom the line goes to over a floating input's box, drawn as the selects it stands
    * between are: as wide as what it says, up to a width that leaves the row to the rest.
