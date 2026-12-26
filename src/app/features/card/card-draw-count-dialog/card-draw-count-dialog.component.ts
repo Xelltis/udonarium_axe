@@ -1,6 +1,6 @@
 import { ChangeDetectionStrategy, Component, inject } from '@angular/core';
 import { FormsModule } from '@angular/forms';
-import { ModalService } from '@axe/application/ui/modal.service';
+import { type ModalContent, ModalService } from '@axe/application/ui/modal.service';
 import { clamp } from '@axe/core/util/clamp';
 import { TranslocoModule } from '@jsverse/transloco';
 
@@ -16,7 +16,9 @@ export interface CardDrawCountDialogOption {
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [FormsModule, TranslocoModule],
 })
-export class CardDrawCountDialogComponent {
+export class CardDrawCountDialogComponent implements ModalContent {
+  readonly modalFitsContent = true;
+
   private readonly modalService = inject(ModalService);
 
   readonly option = this.readOption();

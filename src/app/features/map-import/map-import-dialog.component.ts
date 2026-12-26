@@ -35,6 +35,7 @@ export class MapImportDialogComponent implements ModalContent {
   private readonly makeButton = viewChild<ElementRef<HTMLButtonElement>>('makeButton');
 
   readonly modalTitle = this.question.title;
+  readonly modalFitsContent = true;
   protected readonly map = this.question.map;
   /** Where the picture of the map is shown from, or null for a map without one. */
   protected readonly pictureUrl = this.question.picture && URL.createObjectURL(this.question.picture);

@@ -20,6 +20,7 @@ export class AfterWhisperDialogComponent implements ModalContent {
 
   protected readonly pick: AfterWhisperPick;
   readonly modalTitle: string;
+  readonly modalFitsContent = true;
   protected readonly ticked = signal<readonly string[]>([]);
 
   constructor() {

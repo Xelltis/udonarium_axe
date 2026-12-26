@@ -1,5 +1,17 @@
+import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
+import { join } from 'node:path';
+
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { ModalComponent } from '@axe/ui/components/modal/modal.component';
+
+/** The components with a template of their own under a directory. */
+function componentsUnder(directory: string): string[] {
+  return readdirSync(directory).flatMap((entry) => {
+    const path = join(directory, entry);
+    if (statSync(path).isDirectory()) return componentsUnder(path);
+    return path.endsWith('.component.ts') && existsSync(path.replace(/\.ts$/, '.html')) ? [path] : [];
+  });
+}
 
 describe('ModalComponent', () => {
   let component: ModalComponent;
@@ -51,6 +63,31 @@ describe('ModalComponent', () => {
       const panel = fixture.nativeElement.querySelector('.animate-fly-in') as HTMLElement;
       expect(panel.classList.contains('w-fit')).toBe(true);
       expect(panel.classList.contains('w-200')).toBe(false);
+    });
+  });
+
+  describe('a content with a width of its own', () => {
+    it('has the frame drawn as wide as it is', () => {
+      component.modalService.fitsContent.set(true);
+      fixture.detectChanges();
+      const panel = fixture.nativeElement.querySelector('.animate-fly-in') as HTMLElement;
+      expect(panel.classList.contains('w-fit')).toBe(true);
+      expect(panel.classList.contains('w-200')).toBe(false);
+    });
+
+    it('says so, in every dialog that is given one', () => {
+      const silent = componentsUnder('src/app').filter((path) => {
+        const source = readFileSync(path, 'utf8');
+        const root = /<(?:div|form)\b[^>]*>/.exec(readFileSync(path.replace(/\.ts$/, '.html'), 'utf8'))?.[0] ?? '';
+        return (
+          /dialog\.component\.ts$/.test(path) &&
+          /\bmax-w-full\b/.test(root) &&
+          /\bw-\d+/.test(root) &&
+          !source.includes('modalFitsContent')
+        );
+      });
+
+      expect(silent).toEqual([]);
     });
   });
 

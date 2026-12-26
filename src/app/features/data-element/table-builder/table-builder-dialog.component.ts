@@ -1,7 +1,7 @@
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { TRANSLATE_FN } from '@axe/application/i18n/translate.token';
-import { ModalService } from '@axe/application/ui/modal.service';
+import { type ModalContent, ModalService } from '@axe/application/ui/modal.service';
 import {
   movedAPlace,
   newTableColumn,
@@ -45,7 +45,9 @@ interface EditedRow extends TableShapeRow {
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [FormsModule, TranslocoModule],
 })
-export class TableBuilderDialogComponent {
+export class TableBuilderDialogComponent implements ModalContent {
+  readonly modalFitsContent = true;
+
   private readonly modalService = inject(ModalService);
   private readonly t = inject(TRANSLATE_FN);
   private readonly option = this.modalService.option as TableBuilderOption;

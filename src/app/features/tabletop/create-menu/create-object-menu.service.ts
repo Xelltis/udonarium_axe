@@ -189,9 +189,6 @@ export class CreateObjectMenuService implements CreateObjectMenu {
     const request = await this.modalService.openLazy<DiceCreateRequest | null>(this.loadDiceCreateDialog, {
       ...option,
       title: this.t('feature.dice.createDialog.title'),
-      // A few fields in a frame half the screen wide read as a mistake. It takes the width
-      // its own asking needs.
-      fitWidth: true,
     });
     if (!request || !this.hands.makes('thing')) return;
 

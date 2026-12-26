@@ -34,6 +34,7 @@ export class SwitchHandoutDialogComponent implements ModalContent {
 
   protected readonly page: SwitchHandoutPage;
   readonly modalTitle: string;
+  readonly modalFitsContent = true;
 
   /** Whether the picture is shown as large as the screen allows. */
   protected readonly enlarged = signal(false);

@@ -19,6 +19,7 @@ export class SwitchChoiceDialogComponent implements ModalContent {
 
   protected readonly question: SwitchQuestion;
   readonly modalTitle: string;
+  readonly modalFitsContent = true;
 
   constructor() {
     const raw = this.modalService.option as Partial<SwitchQuestion> | undefined;

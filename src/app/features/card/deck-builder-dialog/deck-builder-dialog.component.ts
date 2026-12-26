@@ -1,9 +1,10 @@
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { ImageTagLockService } from '@axe/application/file/image-tag-lock.service';
+import { TRANSLATE_FN } from '@axe/application/i18n/translate.token';
 import { ObjectChangeService } from '@axe/application/sync/object-change.service';
 import { trackEvery } from '@axe/application/sync/track-every';
-import { ModalService } from '@axe/application/ui/modal.service';
+import { type ModalContent, ModalService } from '@axe/application/ui/modal.service';
 import { ImageStorage } from '@axe/core/storage/image-storage';
 import { browsableImageTags, canBrowseImage, ImageTag } from '@axe/domain/media/image-tag';
 import { TranslocoModule } from '@jsverse/transloco';
@@ -20,11 +21,14 @@ export interface DeckBuilderResult {
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [FormsModule, TranslocoModule],
 })
-export class DeckBuilderDialogComponent {
+export class DeckBuilderDialogComponent implements ModalContent {
   private readonly modalService = inject(ModalService);
   private readonly imageStorage = inject(ImageStorage);
   private readonly tagLock = inject(ImageTagLockService);
   private readonly objectChange = inject(ObjectChangeService);
+
+  readonly modalFitsContent = true;
+  readonly modalTitle = inject(TRANSLATE_FN)('feature.card.deckDialog.title');
 
   readonly selectedTag = signal('');
   readonly useImageName = signal(true);
