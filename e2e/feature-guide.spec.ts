@@ -27,7 +27,12 @@ test.describe('the guide to the features', () => {
     await expect(guide).toBeVisible({ timeout: 10000 });
     await panelAtRest(guide);
     await expect(page.getByTestId('welcome-head')).toHaveCount(0);
-    await expect(page.locator('peer-menu')).toBeVisible();
+    const connection = page.getByTestId('ui-panel').filter({ has: page.locator('peer-menu') });
+    await expect(connection).toBeVisible();
+    await panelAtRest(connection);
+    const above = (await connection.boundingBox())!;
+    const below = (await page.getByTestId('ui-panel').filter({ has: guide }).boundingBox())!;
+    expect(below.y).toBeGreaterThanOrEqual(above.y + above.height);
 
     await guide.getByTestId('feature-guide-search').fill('いんべんとり');
     await expect(guide.locator('[data-feature="notes"]')).toHaveCount(0);
@@ -40,7 +45,7 @@ test.describe('the guide to the features', () => {
     await expect(page.locator('peer-menu')).toBeVisible();
   });
 
-  test('lets a browser new to it start at once from the welcome, the connection panel left in sight above the guide opened beside it, nothing docked', async ({
+  test('lets a browser new to it start at once from the welcome, the connection panel and the chat in sight, with no guide over the chat and nothing docked', async ({
     page,
   }) => {
     await firstTimeHere(page);
@@ -49,16 +54,12 @@ test.describe('the guide to the features', () => {
 
     await page.getByTestId('welcome-start').click();
 
-    const guide = page.locator('feature-guide-panel');
-    await expect(guide).toBeVisible({ timeout: 10000 });
-    await panelAtRest(guide);
     await expect(page.getByTestId('welcome-head')).toHaveCount(0);
     const connection = page.getByTestId('ui-panel').filter({ has: page.locator('peer-menu') });
     await expect(connection).toBeVisible();
     await panelAtRest(connection);
-    const above = (await connection.boundingBox())!;
-    const below = (await page.getByTestId('ui-panel').filter({ has: guide }).boundingBox())!;
-    expect(below.y).toBeGreaterThanOrEqual(above.y + above.height);
+    await chatInput(page).click();
+    await expect(page.locator('feature-guide-panel')).toHaveCount(0);
     await expect(page.locator('[data-panel-docked]')).toHaveCount(0);
   });
 

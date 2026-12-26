@@ -757,6 +757,20 @@ describe('what follows the welcome', () => {
     ]);
   });
 
+  it('leaves the guide closed where it would cover the chat window, unless its first steps are asked for', () => {
+    vi.spyOn(window, 'innerWidth', 'get').mockReturnValue(1280);
+    vi.spyOn(window, 'innerHeight', 'get').mockReturnValue(720);
+    const service = TestBed.inject(RoomPanelService);
+    const opened = vi.spyOn(service, 'openInTurn').mockImplementation(() => undefined);
+    const names = () => opened.mock.lastCall![0].map(([name]) => name);
+
+    service.afterWelcome(false);
+    expect(names()).toEqual(['peerMenu']);
+
+    service.afterWelcome(true);
+    expect(names()).toEqual(['peerMenu', 'featureGuide']);
+  });
+
   it('is the guide alone on a phone, and only where its first steps are asked for', () => {
     compact.set(true);
     const service = TestBed.inject(RoomPanelService);

@@ -459,6 +459,36 @@ describe('PeerMenuComponent', () => {
       expect(lobby()).not.toBeNull();
     });
 
+    it('puts the way into a room before the other settings while the reader is in none, and after everybody once in one', async () => {
+      const root = fixture.nativeElement as HTMLElement;
+      const comesFirst = (one: string, other: string) =>
+        !!(
+          root
+            .querySelector(`[data-testid="${one}"]`)!
+            .compareDocumentPosition(root.querySelector(`[data-testid="${other}"]`)!) & Node.DOCUMENT_POSITION_FOLLOWING
+        );
+      const context = Network.instance.peerContext;
+      const isRoom = vi.spyOn(context, 'isRoom', 'get').mockReturnValue(false);
+      fixture.detectChanges();
+      expect(comesFirst('peer-menu-show-lobby', 'online-settings')).toBe(true);
+
+      isRoom.mockReturnValue(true);
+      component.myTime.update((time) => time + 1000);
+      await fixture.whenStable();
+      expect(comesFirst('peer-menu-peers', 'peer-menu-show-lobby')).toBe(true);
+    });
+
+    it('tells the time only beside the times the others answered at, and never one that is not now', async () => {
+      const clock = () => (fixture.nativeElement as HTMLElement).querySelector('[data-testid="peer-menu-clock"]');
+      fixture.detectChanges();
+      expect(clock()).toBeNull();
+      expect(Date.now() - component.myTime()).toBeLessThan(60_000);
+
+      component.dispDetailFlag.set(true);
+      await fixture.whenStable();
+      expect(clock()?.textContent).toMatch(/今の時刻：\d\d:\d\d:\d\d/);
+    });
+
     it('lets the lobby be opened before the connection is, as the lobby says it is not reached yet', () => {
       vi.spyOn(Network.instance, 'isOpen', 'get').mockReturnValue(false);
       fixture.detectChanges();
