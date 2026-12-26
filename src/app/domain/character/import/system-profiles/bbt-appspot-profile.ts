@@ -17,10 +17,10 @@ interface FieldLabel {
 
 const ABILITIES: FieldLabel[] = [
   { key: 'body', label: '肉体' },
-  { key: 'emotion', label: '情動' },
+  { key: 'emotion', label: '感情' },
   { key: 'skill', label: '技術' },
   { key: 'society', label: '社会' },
-  { key: 'divine', label: '神威' },
+  { key: 'divine', label: '加護' },
 ];
 
 const ARTS_FIELDS: FieldLabel[] = [

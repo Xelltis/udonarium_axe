@@ -2,10 +2,10 @@ import {
   parseImportedCharacterJson,
   parseImportedCharacterText,
 } from '@axe/domain/character/import/character-import-format';
-import { loadLabelMaps } from '@axe/domain/character/import/system-profiles/label-maps';
+import { loadSheetLayouts } from '@axe/domain/character/import/system-profiles/sheet-layouts';
 
 describe('parseImportedCharacterText', () => {
-  beforeAll(() => loadLabelMaps());
+  beforeAll(() => loadSheetLayouts());
 
   it('turns a piece from the other tool into the model used here', () => {
     const json = JSON.stringify({

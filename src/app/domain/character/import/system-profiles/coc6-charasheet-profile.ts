@@ -9,7 +9,6 @@ import {
 } from '@axe/domain/character/import/imported-character';
 import {
   asArray,
-  buildOtherSection,
   buildParallelSection,
   charasheetCharacterOf,
   isCharasheetGame,
@@ -127,34 +126,6 @@ const SKILL_FIELD_KEYS: Readonly<Record<string, string>> = {
   芸術: 'geijutu_bunya',
 };
 
-const EXCLUDED_KEYS = new Set([
-  ...Object.values(SKILL_FIELD_KEYS),
-  'pc_name',
-  'color',
-  'base64Image',
-  'url',
-  'pc_making_environ',
-  'pc_id',
-  'password',
-  'pc_password',
-  'game',
-  'dmg_bonus',
-  'SAN_Left',
-  'SAN_Max',
-  'SAN_Danger',
-]);
-
-function isStructuredKey(key: string): boolean {
-  return (
-    EXCLUDED_KEYS.has(key) ||
-    /^NA\d+$/.test(key) ||
-    /^(NP|NS|NM)\d+$/.test(key) ||
-    /^T(BA|FA|AA|CA|KA)/.test(key) ||
-    key.startsWith('arms_') ||
-    key.startsWith('item_')
-  );
-}
-
 /** Whether the pasted json is an archive sheet under the `coc` system token. */
 export function isCoc6CharasheetCharacter(parsed: unknown): boolean {
   return isCharasheetGame(parsed, 'coc');
@@ -255,7 +226,6 @@ export function buildCoc6CharasheetCharacter(parsed: unknown): ImportedCharacter
     skills.section(),
     buildParallelSection('武器', 'arms_name', WEAPON_COLUMNS, record),
     buildParallelSection('所持品', 'item_name', ITEM_COLUMNS, record),
-    buildOtherSection(record, isStructuredKey),
   ].filter((section): section is ImportedSection => section != null);
 
   character.commands = buildPalette(params, statuses, skills, record);

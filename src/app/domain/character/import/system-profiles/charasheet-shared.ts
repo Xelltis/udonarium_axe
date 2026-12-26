@@ -2,11 +2,9 @@ import {
   asString,
   classifyScalar,
   createEmptyImportedCharacter,
-  FieldLabel,
   ImportedCharacter,
   ImportedField,
   ImportedGroup,
-  ImportedParam,
   ImportedSection,
   isNonEmptyScalar,
   normalizeHexColor,
@@ -42,6 +40,14 @@ export function asArray(value: unknown): unknown[] {
   return Array.isArray(value) ? value : [];
 }
 
+/** The name of the character, or what the sheet is kept as where nobody filled the name in. */
+export function charasheetNameOf(record: Record<string, unknown>): string {
+  return (
+    ['pc_name', 'pc_codename', 'data_title'].map((key) => asString(record[key]).trim()).find((name) => name !== '') ??
+    ''
+  );
+}
+
 /** The portrait an archive sheet carries inline. Only one without a header is given one. */
 export function normalizeImage(record: Record<string, unknown>): string {
   const raw = asString(record['base64Image']).trim();
@@ -56,7 +62,7 @@ export function normalizeImage(record: Record<string, unknown>): string {
  */
 export function charasheetCharacterOf(record: Record<string, unknown>, dicebot: string): ImportedCharacter {
   const character = createEmptyImportedCharacter('charasheet');
-  character.name = asString(record['pc_name']).trim();
+  character.name = charasheetNameOf(record);
   character.color = normalizeHexColor(record['color']);
   character.iconUrl = normalizeImage(record);
   character.memo = asString(record['pc_making_environ']);
@@ -64,18 +70,6 @@ export function charasheetCharacterOf(record: Record<string, unknown>, dicebot: 
   const url = asString(record['url']).trim();
   if (url !== '') character.externalUrl = url;
   return character;
-}
-
-/**
- * The parameters read from the listed keys of a sheet, in the order listed and under their labels.
- * A key that holds nothing is left off.
- */
-export function paramsOf(record: Record<string, unknown>, fields: readonly FieldLabel[]): ImportedParam[] {
-  const params: ImportedParam[] = [];
-  for (const field of fields) {
-    if (isNonEmptyScalar(record[field.key])) params.push({ label: field.label, value: asString(record[field.key]) });
-  }
-  return params;
 }
 
 /**
@@ -125,23 +119,4 @@ export function buildPrefixedSection(
     columns.map((column) => ({ key: `${prefix}_${column.suffix}`, label: column.label })),
     record
   );
-}
-
-/**
- * Gathers the sheet's remaining scalar keys into an `その他` section, under their raw key names.
- *
- * Keys the profile already handles, as `isStructuredKey` answers, and arrays are left out. Null
- * when nothing is left.
- */
-export function buildOtherSection(
-  record: Record<string, unknown>,
-  isStructuredKey: (key: string) => boolean
-): ImportedSection | null {
-  const fields: ImportedField[] = [];
-  for (const [key, raw] of Object.entries(record)) {
-    if (isStructuredKey(key) || Array.isArray(raw) || !isNonEmptyScalar(raw)) continue;
-    const classified = classifyScalar(raw);
-    fields.push({ label: key, value: classified.value, kind: classified.kind });
-  }
-  return fields.length > 0 ? { label: 'その他', groups: [{ label: '基本', fields }] } : null;
 }

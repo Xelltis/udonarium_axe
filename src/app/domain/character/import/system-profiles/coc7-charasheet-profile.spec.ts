@@ -107,19 +107,6 @@ describe('buildCoc7CharasheetCharacter', () => {
     expect(findSection(result.sections, '所持品')!.groups.map((group) => group.label)).toEqual(['カメラ']);
   });
 
-  it('keeps the abilities, the skill arrays, the totals and the duplicated columns out of the leftovers', () => {
-    const result = buildCoc7CharasheetCharacter(coc7)!;
-    const other = findSection(result.sections, 'その他');
-    const labels = other ? other.groups[0].fields.map((field) => field.label) : [];
-    expect(labels).toContain('age');
-    expect(labels).toContain('shuzoku');
-    expect(labels).not.toContain('NA1');
-    expect(labels).not.toContain('NP1');
-    expect(labels).not.toContain('SKAN');
-    expect(labels).not.toContain('works_param');
-    expect(labels).not.toContain('TS_Total');
-  });
-
   it('builds the rolls of that edition into the palette, its abilities unmultiplied, with the sanity, the luck, every skill and the bonus', () => {
     const result = buildCoc7CharasheetCharacter(coc7)!;
     expect(result.commands).toContain('CC<={STR} 【STR】');

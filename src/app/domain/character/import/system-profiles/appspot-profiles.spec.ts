@@ -1,8 +1,8 @@
 import { parseAppspotCharacterForSystem } from '@axe/domain/character/import/system-profiles/appspot-profiles';
-import { loadLabelMaps } from '@axe/domain/character/import/system-profiles/label-maps';
+import { loadSheetLayouts } from '@axe/domain/character/import/system-profiles/sheet-layouts';
 
 describe('parseAppspotCharacterForSystem', () => {
-  beforeAll(() => loadLabelMaps());
+  beforeAll(() => loadSheetLayouts());
 
   const dx3 = {
     base: { name: '六条' },
@@ -34,22 +34,52 @@ describe('parseAppspotCharacterForSystem', () => {
     expect(result.sections.some((section) => section.label === 'アビリティ')).toBe(true);
   });
 
-  it('hands a fourth to its own when the data has its shape', () => {
+  it('reads a system with no profile by its numbers and the words of its page', () => {
     const result = parseAppspotCharacterForSystem(
-      { base: { name: '架空', gift: { body: { value: '4' } } }, cond: { wallet: { value: '0' } } },
+      {
+        base: { name: '架空', sex: '女', gift: { body: { value: '4' } } },
+        weapons: [{ name: 'ナイフ', damage: '2' }],
+      },
       'satasupe'
     )!;
     expect(result.dicebot).toBe('Satasupe');
     expect(result.params).toContainEqual({ label: '肉体', value: '4' });
-    expect(result.sections.some((section) => section.label === '状態')).toBe(true);
+    expect(result.commands).toContain('{肉体}R>=5 【肉体判定】');
+    const labels = result.sections.flatMap((section) =>
+      section.groups.flatMap((group) => group.fields.map(({ label }) => label))
+    );
+    expect(labels).toContain('性別');
+    expect(labels.some((label) => /^[a-z]/.test(label))).toBe(false);
   });
 
-  it('still names the dice bot for a system with no profile', () => {
-    const result = parseAppspotCharacterForSystem(dx3, 'mglg')!;
-    expect(result.sourceFormat).toBe('appspot');
-    expect(result.dicebot).toBe('MagicaLogia');
-    // read by the general path, whose labels stay as they came
+  it('counts what is left and its most as one resource', () => {
+    const result = parseAppspotCharacterForSystem(
+      {
+        base: { name: '神子', hp: { max: '20', current: '14', vitality: '3' } },
+        ability: { brave: { eval: 'A', dice: '4' } },
+      },
+      'amadeus'
+    )!;
+    expect(result.statuses).toEqual([
+      { label: '生命力', value: 14, max: 20 },
+      { label: '活力', value: 3, max: 3 },
+    ]);
+    expect(result.commands).toContain('R{武勇} 【武勇判定】');
+  });
+
+  it('keeps the general reading of a sheet that is not of the system its address names', () => {
+    const result = parseAppspotCharacterForSystem(dx3, 'dracurouge')!;
+    expect(result.dicebot).toBe('Dracurouge');
     expect(result.params.some((param) => param.label === 'body')).toBe(true);
+  });
+
+  it('keeps words somebody wrote where the page has no heading for them', () => {
+    const result = parseAppspotCharacterForSystem(
+      { base: { name: '相棒', sex: '男' }, skills: { s1: { name: '尾行' } }, display: '0' },
+      '2s'
+    )!;
+    const rest = result.sections.find((section) => section.label === '見出しのない項目')!;
+    expect(rest.groups[0].fields).toEqual([{ label: 'skills.s1.name', value: '尾行', kind: 'text' }]);
   });
 
   it('reads pasted text with no system through the general path and names no dice bot', () => {

@@ -4,13 +4,14 @@ import { ImportedCharacterFactory } from '@axe/domain/character/import/imported-
 import { buildCoc6CharasheetCharacter } from '@axe/domain/character/import/system-profiles/coc6-charasheet-profile';
 import { buildCoc7CharasheetCharacter } from '@axe/domain/character/import/system-profiles/coc7-charasheet-profile';
 import { buildDx3AppspotCharacter } from '@axe/domain/character/import/system-profiles/dx3-appspot-profile';
-import { loadLabelMaps } from '@axe/domain/character/import/system-profiles/label-maps';
+import { loadSheetLayouts } from '@axe/domain/character/import/system-profiles/sheet-layouts';
 import { buildShinobigamiAppspotCharacter } from '@axe/domain/character/import/system-profiles/shinobigami-appspot-profile';
-import { buildYtsheetSw25Character } from '@axe/domain/character/import/system-profiles/ytsheet-sw25-profile';
+import { parseYtsheetCharacterForSystem } from '@axe/domain/character/import/system-profiles/ytsheet-profiles';
 import { DataElementFieldType, DataElementRole, DataElementType } from '@axe/domain/data/data-element';
+import { drawsAsTable } from '@axe/domain/data/table-layout';
 
 describe('ImportedCharacterFactory', () => {
-  beforeAll(() => loadLabelMaps());
+  beforeAll(() => loadSheetLayouts());
 
   beforeEach(() => {});
 
@@ -183,8 +184,9 @@ describe('ImportedCharacterFactory', () => {
   });
 
   it('resolves the dice bot and the ability bonuses of one system from the sheet service', () => {
-    const imported = buildYtsheetSw25Character({
+    const imported = parseYtsheetCharacterForSystem({
       characterName: 'SW',
+      level: 3,
       sttStr: 20,
       bonusStr: 6,
       sttDex: 18,
@@ -197,8 +199,60 @@ describe('ImportedCharacterFactory', () => {
     const detail = character.detailDataElement!;
 
     expect(palette.dicebot).toBe('SwordWorld2.5');
-    expect(palette.evaluate('2d6+{筋力B}', detail)).toBe('2d6+6');
+    expect(imported.commands).toContain('2d6+{冒険者レベル}+{筋力B} 【冒険者+筋力】');
+    expect(palette.evaluate('2d6+{冒険者レベル}+{筋力B}', detail)).toBe('2d6+3+6');
     expect(palette.evaluate('2d6+{器用B}', detail)).toBe('2d6+5');
+  });
+
+  it('reads a name two items of the sheet go by from the first of them, where neither is a resource or a parameter', () => {
+    const imported = createEmptyImportedCharacter('ytsheet');
+    const attack = (value: number) => ({
+      label: '基本',
+      fields: [{ label: '攻撃力', value, kind: 'number' as const }],
+    });
+    imported.sections = [
+      { label: '戦闘', groups: [attack(13)] },
+      { label: '戦闘の内訳', groups: [attack(4)] },
+    ];
+    imported.commands = '2d6+{攻撃力} 【ダメージ】';
+    const character = ImportedCharacterFactory.create(imported, '');
+
+    expect(character.chatPalette!.evaluate(character.chatPalette!.paletteLines[0], character.rootDataElement!)).toBe(
+      '2d6+13 【ダメージ】'
+    );
+  });
+
+  it('shows a list of things as a table, one of them having nothing but a name among them', () => {
+    const imported = createEmptyImportedCharacter('charasheet');
+    const cell = (label: string, value: string) => ({ label, value, kind: 'text' as const });
+    imported.sections = [
+      {
+        label: '呪文',
+        table: true,
+        groups: [
+          { label: '着火', fields: [cell('系統', '精霊')] },
+          { label: '転龍調息', fields: [] },
+        ],
+      },
+      { label: '設定', groups: [{ label: '基本', fields: [cell('種族', '只人')] }] },
+    ];
+    const detail = ImportedCharacterFactory.create(imported, '').detailDataElement!;
+
+    expect(drawsAsTable(detail.getFirstElementByName('呪文')!)).toBe(true);
+    expect(drawsAsTable(detail.getFirstElementByName('設定')!)).toBe(false);
+  });
+
+  it('gives a table with many columns the whole width of the sheet', () => {
+    const imported = createEmptyImportedCharacter('charasheet');
+    const fields = ['命中', '威力', '射程', '備考'].map((label) => ({ label, value: 1, kind: 'number' as const }));
+    imported.sections = [
+      { label: '武器', table: true, groups: [{ label: '剣', fields }] },
+      { label: '防具', table: true, groups: [{ label: '鎧', fields: fields.slice(2) }] },
+    ];
+    const detail = ImportedCharacterFactory.create(imported, '').detailDataElement!;
+
+    expect(detail.getFirstElementByName('武器')!.getAttribute('cs-colspan')).toBe('full');
+    expect(detail.getFirstElementByName('防具')!.getAttribute('cs-colspan')).toBe('2');
   });
 
   it('puts a colour, where one is given, at the head of the palette', () => {
@@ -258,7 +312,7 @@ describe('ImportedCharacterFactory', () => {
       '2d6+{パラメータ/基本/命中}+{修正} 命中',
       '2d6+{筋力}-t{命中}',
       ':HP={リソース/基本/HP^}',
-      '{特技/命中/効果} {ない項目} {効果}',
+      '{特技/命中/効果} {ない項目} {特技/命中/効果}',
     ]);
   });
 });

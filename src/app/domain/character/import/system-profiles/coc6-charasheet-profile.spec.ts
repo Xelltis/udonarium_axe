@@ -113,17 +113,6 @@ describe('buildCoc6CharasheetCharacter', () => {
     expect(items.groups.map((group) => group.label)).toEqual(['財布']);
   });
 
-  it('keeps the abilities, the skill arrays and the duplicated columns out of the leftovers, leaving the plain profile fields', () => {
-    const result = buildCoc6CharasheetCharacter(coc)!;
-    const other = findSection(result.sections, 'その他');
-    const labels = other ? other.groups[0].fields.map((field) => field.label) : [];
-    expect(labels).toContain('age');
-    expect(labels).not.toContain('NA1');
-    expect(labels).not.toContain('NP1');
-    expect(labels).not.toContain('TBAD');
-    expect(labels).not.toContain('arms_name');
-  });
-
   it('builds rolls for the abilities, the sanity, every skill and the damage bonus into the palette', () => {
     const result = buildCoc6CharasheetCharacter(coc)!;
     expect(result.commands).toContain('CCB<={STR}*5 【STR】');

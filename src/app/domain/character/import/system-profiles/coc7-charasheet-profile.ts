@@ -9,7 +9,6 @@ import {
 } from '@axe/domain/character/import/imported-character';
 import {
   asArray,
-  buildOtherSection,
   buildParallelSection,
   charasheetCharacterOf,
   isCharasheetGame,
@@ -40,55 +39,6 @@ const SKILL_CATEGORY_LABELS: Record<string, string> = {
   '4': '交渉技能',
   '5': '知識技能',
 };
-
-const EXCLUDED_KEYS = new Set([
-  'pc_name',
-  'color',
-  'base64Image',
-  'url',
-  'pc_making_environ',
-  'pc_id',
-  'password',
-  'pc_password',
-  'game',
-  'dmg_bonus',
-  'build_bonus',
-  'SAN_Left',
-  'SAN_Max',
-  'SAN_Danger',
-  'SAN_start',
-  'Luck_Left',
-  'Luck_start',
-  'works_param',
-  'phrase',
-  'money',
-  'block_account',
-  'mode',
-  'message',
-  'pc_tags',
-]);
-
-function isStructuredKey(key: string): boolean {
-  return (
-    EXCLUDED_KEYS.has(key) ||
-    /^NA\d+$/.test(key) ||
-    /^(NP|NS|NM)\d+$/.test(key) ||
-    /^SK[A-Z]/.test(key) ||
-    /_(Total|Maximum)$/.test(key) ||
-    key.startsWith('arms_') ||
-    key.startsWith('item_') ||
-    key.startsWith('V_') ||
-    key.startsWith('SL_') ||
-    key.startsWith('kihon_') ||
-    key.startsWith('is_disp') ||
-    key.startsWith('save_') ||
-    key.startsWith('data_') ||
-    key.startsWith('price_') ||
-    key.startsWith('color_') ||
-    key.startsWith('dodontof') ||
-    key.startsWith('pc_making')
-  );
-}
 
 /** Whether the pasted json is an archive sheet under the `coc7` system token. */
 export function isCoc7CharasheetCharacter(parsed: unknown): boolean {
@@ -188,7 +138,6 @@ export function buildCoc7CharasheetCharacter(parsed: unknown): ImportedCharacter
     skills.section(),
     buildParallelSection('武器', 'arms_name', WEAPON_COLUMNS, record),
     buildParallelSection('所持品', 'item_name', ITEM_COLUMNS, record),
-    buildOtherSection(record, isStructuredKey),
   ].filter((section): section is ImportedSection => section != null);
 
   character.commands = buildPalette(params, statuses, skills, record);

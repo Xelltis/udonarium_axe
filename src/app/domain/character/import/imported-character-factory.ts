@@ -16,6 +16,7 @@ import {
   DataElementFieldType,
   DataElementRole,
   DataElementType,
+  DataElementViewMode,
 } from '@axe/domain/data/data-element';
 import { FORMATTED_TEXT } from '@axe/domain/data/formatted-text';
 import { createSkillGapTableElement } from '@axe/domain/data/skill-gap-table';
@@ -24,6 +25,9 @@ const SECTION_RESOURCE = 'リソース';
 const SECTION_PARAM = 'パラメータ';
 const SECTION_PROFILE = 'プロフィール';
 const GROUP_BASIC = '基本';
+
+/** How many columns a table has at most to stand beside another section of the sheet. */
+const WIDE_TABLE = 2;
 
 /**
  * Builds a character piece out of the imported model, and nothing else.
@@ -155,7 +159,9 @@ export class ImportedCharacterFactory {
       const sectionElement = DataElement.create(section.label, '', {
         [DataElementAttribute.ROLE]: DataElementRole.SECTION,
       });
-      sectionElement.setAttribute('cs-colspan', '2');
+      const columns = new Set(section.groups.flatMap((group) => group.fields.map((field) => field.label)));
+      sectionElement.setAttribute('cs-colspan', section.table && columns.size > WIDE_TABLE ? 'full' : '2');
+      if (section.table) sectionElement.setViewMode(DataElementViewMode.TABLE);
       character.detailDataElement!.appendChild(sectionElement);
       written.push(sectionElement);
 
@@ -166,6 +172,13 @@ export class ImportedCharacterFactory {
         sectionElement.appendChild(groupElement);
         for (const field of group.fields) {
           groupElement.appendChild(ImportedCharacterFactory.createImportedField(field));
+        }
+        // A row of a table needs a cell to be one, and a single row without any keeps the rest from being a table.
+        if (section.table && group.fields.length === 0 && columns.size > 0) {
+          const [column] = columns;
+          groupElement.appendChild(
+            ImportedCharacterFactory.createImportedField({ label: column, value: '', kind: 'text' })
+          );
         }
       }
     }
@@ -203,6 +216,8 @@ export class ImportedCharacterFactory {
       attributes[DataElementAttribute.FIELD_TYPE] = DataElementFieldType.LONG_TEXT;
       attributes['type'] = DataElementType.NOTE;
       if (field.formatted) attributes[DataElementAttribute.TEXT_FORMAT] = FORMATTED_TEXT;
+    } else if (field.kind === 'check') {
+      attributes[DataElementAttribute.FIELD_TYPE] = DataElementFieldType.CHECK;
     } else {
       attributes[DataElementAttribute.FIELD_TYPE] = DataElementFieldType.TEXT;
     }
@@ -220,7 +235,8 @@ export class ImportedCharacterFactory {
   /**
    * The palette with each reference to the sheet written so that it reads the item it means, and as short as it
    * can be: by name alone where nothing else on the sheet goes by it, and otherwise by its path. A name more
-   * than one item goes by, as a weapon named like an ability, means the resource or the parameter. One that
+   * than one item goes by, as a weapon named like an ability, means the resource or the parameter, and where
+   * neither goes by it the first on the sheet, which is where a system's own numbers come before the rest. One that
    * leads nowhere, one set by the palette itself and one read from a target are left as written.
    */
   private static settleReferences(character: GameCharacter, commands: string): string {
@@ -235,6 +251,7 @@ export class ImportedCharacterFactory {
       const meant =
         find(name) ??
         ownValues.map((path) => find(DataElement.joinReferencePath([...path, name]))).find((element) => element) ??
+        character.detailDataElement?.getFirstElementByName(name) ??
         null;
       if (!meant) return reference;
       const shortest = [name, meant.name.trim(), DataElement.formatReferencePath(meant)]
