@@ -4,6 +4,8 @@ export interface ImportedStatus {
   label: string;
   value: number;
   max: number;
+  /** Whether it may go past `max`, as what only ever grows does, and what the sheet names no most for. */
+  rises?: boolean;
 }
 
 export interface ImportedParam {

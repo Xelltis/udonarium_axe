@@ -27,6 +27,33 @@ const swordWorldRolls = (abilities: readonly string[]): SheetRolls[] => [
   SWORD_WORLD_WEAPONS,
 ];
 
+/** The classes of Sword World 2.0 that cast spells, by the numbers their levels go by. */
+const SWORD_WORLD_CASTERS = [5, 6, 7, 8, 9, 17, 21, 24, 27];
+
+/**
+ * The feats of Sword World 2.0 that come by themselves with the level of a class: the ending their keys have, the
+ * numbers the levels of the classes go by, and the level each comes at.
+ */
+const SWORD_WORLD_FEATS: readonly (readonly [ending: string, classes: readonly number[], from: number])[] = [
+  ['fig1', [1], 7],
+  ['grp1', [2], 1],
+  ['grp2', [2], 1],
+  ['grp3', [2], 7],
+  ['grp4', [2], 5],
+  ['bdc1', [26], 7],
+  ['figgrp', [1, 2, 26], 13],
+  ['magicmaster', SWORD_WORLD_CASTERS, 11],
+  ...[5, 7, 9, 12, 15].flatMap((from, index) =>
+    (
+      [
+        ['scout', 10],
+        ['ranger', 11],
+        ['sage', 12],
+      ] as const
+    ).map(([name, number]) => [`${name}${index + 1}`, [number], from] as const)
+  ),
+];
+
 /** The names of a system's abilities and the number the first of their keys ends in, which goes on by one. */
 const inTurn = (names: readonly string[], prefix: string, suffix = '', from = 1): Record<string, string> =>
   Object.fromEntries(names.map((name, index) => [`${name}${suffix}`, `${prefix}${index + from}`]));
@@ -108,6 +135,7 @@ export const CHARASHEET_NUMBERS: Readonly<Record<string, SheetNumbers>> = {
   },
   dx3: {
     spent: { HP: 'NP5', 侵蝕率: 'NP6' },
+    rising: ['侵蝕率'],
     values: { ...inTurn(['肉体', '感覚', '精神', '社会'], 'NP'), 行動値: 'NP7', 戦闘移動: 'NP8' },
     rolls: [
       each('能力値', ['肉体', '感覚', '精神', '社会'], (name) => `{${name}}DX 【${name}】`),
@@ -419,6 +447,11 @@ export const CHARASHEET_NUMBERS: Readonly<Record<string, SheetNumbers>> = {
       先制力: 'sensei',
       移動力: 'ido',
     },
+    learnt: SWORD_WORLD_FEATS.map(([ending, classes, from]) => ({
+      keys: ['kouka', 'zentei', 'page'].map((part) => `ST_${part}_${ending}`),
+      levels: classes.map((number) => `V_GLv${number}`),
+      from,
+    })),
     rolls: swordWorldRolls(['器用', '敏捷', '筋力', '生命', '知力', '精神']),
   },
   utakaze: {
@@ -445,6 +478,7 @@ export const CHARASHEET_NUMBERS: Readonly<Record<string, SheetNumbers>> = {
   },
   yukoya: {
     spent: { ふしぎ: 'NP5', 想い: 'NP6' },
+    rising: ['ふしぎ', '想い'],
     values: { へんげ: 'NP1', けもの: 'NP2', おとな: 'NP3', こども: 'NP4' },
   },
 };

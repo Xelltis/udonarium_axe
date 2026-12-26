@@ -7,6 +7,7 @@ import { buildDx3AppspotCharacter } from '@axe/domain/character/import/system-pr
 import { loadSheetLayouts } from '@axe/domain/character/import/system-profiles/sheet-layouts';
 import { buildShinobigamiAppspotCharacter } from '@axe/domain/character/import/system-profiles/shinobigami-appspot-profile';
 import { parseYtsheetCharacterForSystem } from '@axe/domain/character/import/system-profiles/ytsheet-profiles';
+import { allowsOverResource } from '@axe/domain/character/over-resource';
 import { DataElementFieldType, DataElementRole, DataElementType } from '@axe/domain/data/data-element';
 import { drawsAsTable } from '@axe/domain/data/table-layout';
 
@@ -43,6 +44,19 @@ describe('ImportedCharacterFactory', () => {
     expect(hp.type).toBe(DataElementType.NUMBER_RESOURCE);
     expect(hp.value).toBe(12);
     expect(hp.currentValue).toBe('7');
+  });
+
+  it('lets a status that goes up as it is played with stand over its maximum, and no other', () => {
+    const imported = createEmptyImportedCharacter('appspot');
+    imported.name = 'X';
+    imported.statuses = [
+      { label: 'HP', value: 28, max: 28 },
+      { label: '侵蝕率', value: 35, max: 100, rises: true },
+    ];
+    const detail = ImportedCharacterFactory.create(imported, '').detailDataElement!;
+
+    expect(allowsOverResource(detail.getFirstElementByName('HP')!)).toBe(false);
+    expect(allowsOverResource(detail.getFirstElementByName('侵蝕率')!)).toBe(true);
   });
 
   it('builds each parameter as a number or a text field', () => {

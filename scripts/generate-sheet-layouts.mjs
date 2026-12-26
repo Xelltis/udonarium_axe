@@ -23,7 +23,7 @@ const systemsUnder = (name) =>
 
 // What only works the form or keeps its accounts, by service. None of it is said on the page of a finished sheet.
 const ARCHIVE_WORKINGS =
-  /^(_token|is_disp|V_|SL_|S_|sl_|s_|chk|dodontof|message$|mode$|game$|data_|phrase|is_readed|save_|isInput_|deathcheck|ボタン|pc_name$|pc_tags$|not_sel_)|passcode|ID$|_(id|header|input|Input|rows|ShowBox|Auto_Select|chk)(\[\])?$|_(input|Input)(\[\d+\])?$|^save_limitate/;
+  /^(_token|is_disp|V_|SL_|S_|sl_|s_|chk|dodontof|message$|mode$|game$|data_|phrase|is_readed|save_|isInput_|deathcheck|ボタン|pc_name$|pc_tags$|not_sel_)|^ST_(id|name)_|passcode|ID$|_(id|header|input|Input|rows|ShowBox|Auto_Select|chk)(\[\])?$|_(input|Input)(\[\d+\])?$|^save_limitate/;
 const WAREHOUSE_WORKINGS =
   /(^|\.)(up|down|delete|add|copy|edit|update|selected|changebutton|open)$|^(div|exp\.header|dodontof|tekey|discord|ccfolia|bcdice|display|cond\.span)\b|\.span\b|disp$|^base\.name$|\.url$|\.include|^skills\.(row\d|\w(span)?$)|learned(\[\])?\.(send|id)$|^judge\.skill/;
 const YTSHEET_WORKINGS =

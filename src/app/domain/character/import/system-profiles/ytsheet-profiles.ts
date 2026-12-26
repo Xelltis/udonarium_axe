@@ -29,7 +29,7 @@ export function ytsheetSystemOf(parsed: unknown): string {
   return typeof record['characterName'] === 'string' && 'sttStr' in record && 'bonusStr' in record ? 'sw2.5' : '';
 }
 
-/** What the piece spends, as the sheet itself says for the tools it is shown to: `{ "HP": "32/40" }` and the like. */
+/** What the piece spends, as the sheet itself says for the tools it is shown to: `{ "HP": "32/40" }`, or a count with no most to it. */
 function unitStatuses(record: Record<string, unknown>): ImportedStatus[] {
   const units = Array.isArray(record['unitStatus']) ? record['unitStatus'] : [];
   return units
@@ -38,7 +38,10 @@ function unitStatuses(record: Record<string, unknown>): ImportedStatus[] {
       const [now, most] = asString(said)
         .split('/')
         .map((part) => toFiniteNumber(part.trim(), Number.NaN));
-      return Number.isFinite(now) ? [{ label, value: now, max: Number.isFinite(most) ? most : now }] : [];
+      if (!Number.isFinite(now)) return [];
+      return Number.isFinite(most)
+        ? [{ label, value: now, max: most }]
+        : [{ label, value: now, max: now, rises: true }];
     });
 }
 

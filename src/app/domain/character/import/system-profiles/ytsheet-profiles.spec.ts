@@ -21,7 +21,25 @@ describe('parseYtsheetCharacterForSystem', () => {
     expect(character.statuses).toEqual([
       { label: 'HP', value: 20, max: 29 },
       { label: '天運', value: 3, max: 6 },
-      { label: '行動値', value: 13, max: 13 },
+      { label: '行動値', value: 13, max: 13, rises: true },
+    ]);
+  });
+
+  it('keeps what the sheet counts among what is spent from standing beside it as a value too', () => {
+    const { params, statuses } = sheet('vc', { unitStatus: [{ HP: '20/29' }, { 行動値: '13' }], battleTotalIni: '13' });
+
+    expect(statuses.map(({ label }) => label)).toEqual(['HP', '行動値']);
+    expect(params.map(({ label }) => label)).not.toContain('行動値');
+  });
+
+  it('says in words what was picked among the buttons of a form', () => {
+    const fields = sheet('sw2.5', { fellowExpCheck: '0', fellowRewardCheck: '1' }).sections.flatMap(({ groups }) =>
+      groups.flatMap((group) => group.fields.map(({ label, value }) => [label, value]))
+    );
+
+    expect(fields).toEqual([
+      ['経験点', 'なし'],
+      ['報酬', '要望'],
     ]);
   });
 

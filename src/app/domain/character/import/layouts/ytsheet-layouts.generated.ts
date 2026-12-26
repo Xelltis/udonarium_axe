@@ -1927,7 +1927,11 @@ export const LAYOUTS: Readonly<Record<string, SheetLayout>> = {
       },
       choices: { 'history#HonorType': { human: '人族名誉点(通常の名誉点)', barbaros: '蛮族名誉点', dragon: '盟竜点' } },
     },
-    { title: 'フェロー関連データ', fields: { fellowExpCheck: '経験点 あり', fellowRewardCheck: '報酬 要望' } },
+    {
+      title: 'フェロー関連データ',
+      fields: { fellowExpCheck: '経験点', fellowRewardCheck: '報酬' },
+      choices: { fellowExpCheck: { '0': 'なし', '1': 'あり' }, fellowRewardCheck: { '0': '不要', '1': '要望' } },
+    },
     { title: '自己紹介', fields: { fellowProfile: '自己紹介' } },
     {
       title: '行動表',

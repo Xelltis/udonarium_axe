@@ -10,12 +10,23 @@ import { SheetReading, SheetRow } from '@axe/domain/character/import/sheet-layou
 export interface SheetNumbers {
   /** What is spent and won back, by its name: the key of what it stands at, or that and the key of its most. */
   readonly spent?: Readonly<Record<string, string | readonly [now: string, most: string]>>;
+  /** Those of what is spent that go up as they are played with, and past where the sheet has them. */
+  readonly rising?: readonly string[];
   /** What the piece is rolled with or measured by, by its name. */
   readonly values?: Readonly<Record<string, string>>;
   /** Values only some pieces have, left off where they are nought: the power of a magic nobody learnt is 0. */
   readonly some?: Readonly<Record<string, string>>;
+  /** What the form writes on every sheet, though its page shows it only to those who have come to it. */
+  readonly learnt?: readonly LearntFields[];
   /** The chat palette, a heading and the lines under it at a time. */
   readonly rolls?: readonly SheetRolls[];
+}
+
+/** Fields that are the character's own once one of the levels a sheet has stands at a number or over. */
+export interface LearntFields {
+  readonly keys: readonly string[];
+  readonly levels: readonly string[];
+  readonly from: number;
 }
 
 /** Lines of a chat palette under a heading, which is left out along with them where there are none. */
@@ -78,10 +89,24 @@ export function putNumbers(character: ImportedCharacter, reading: SheetReading, 
     if (max === '') continue;
     const value = toFiniteNumber(max.normalize('NFKC'), Number.NaN);
     if (!Number.isFinite(value)) continue;
-    character.statuses.push({ label, value: toFiniteNumber(reading.at(now).normalize('NFKC'), value), max: value });
+    character.statuses.push({
+      label,
+      value: toFiniteNumber(reading.at(now).normalize('NFKC'), value),
+      max: value,
+      ...(numbers.rising?.includes(label) ? { rises: true } : {}),
+    });
     [now, most].forEach((key) => taken.add(key));
   }
+  for (const { keys, levels, from } of numbers.learnt ?? []) {
+    if (!levels.some((level) => toFiniteNumber(reading.at(level), 0) >= from)) keys.forEach((key) => taken.add(key));
+  }
+  // What the sheet itself counts among what is spent is no value beside it as well.
+  const spent = new Set(character.statuses.map(({ label }) => label));
   for (const [label, key] of Object.entries({ ...numbers.values, ...numbers.some })) {
+    if (spent.has(label)) {
+      taken.add(key);
+      continue;
+    }
     const value = reading.at(key).normalize('NFKC');
     if (numbers.some && label in numbers.some && (value === '' || value === '0')) taken.add(key);
     if (value === '' || (value === '0' && label in (numbers.some ?? {}))) continue;

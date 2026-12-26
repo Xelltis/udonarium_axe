@@ -174,7 +174,7 @@ function buildStatuses(root: Record<string, unknown>): ImportedStatus[] {
   const erotion = totalOf(sub, 'erotion');
   if (erotion !== '') {
     const value = toFiniteNumber(erotion, 0);
-    statuses.push({ label: '侵蝕率', value, max: Math.max(100, value) });
+    statuses.push({ label: '侵蝕率', value, max: Math.max(100, value), rises: true });
   }
   return statuses;
 }

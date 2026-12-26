@@ -62,6 +62,44 @@ describe('parseCharasheetCharacterForSystem', () => {
     ]);
   });
 
+  it('says what was picked among the buttons of a form, and nothing of those that only work its page', () => {
+    const fieldsOf = (sheet: Record<string, unknown>) =>
+      parseCharasheetCharacterForSystem({ pc_name: 'X', ...sheet })!.sections.flatMap(({ groups }) =>
+        groups.flatMap(({ fields }) => fields.map(({ label, value }) => [label, value]))
+      );
+
+    expect(fieldsOf({ game: 'ryutama', plus_weapon: '5' })).toContainEqual(['[武の嗜み]対象武器', '弓']);
+    expect(fieldsOf({ game: 'ryutama', plus_weapon: '7' })).toEqual([]);
+    expect(fieldsOf({ game: 'nechro', VS_S1: 'on', VS_P1: 'on', BN1: 'on' })).toEqual([]);
+  });
+
+  it('leaves the encroachment of Double Cross to go up from where the sheet has it', () => {
+    const { statuses } = parseCharasheetCharacterForSystem({ pc_name: 'X', game: 'dx3', NP5: '28', NP6: '35' })!;
+    expect(statuses.filter(({ rises }) => rises).map(({ label }) => label)).toEqual(['侵蝕率']);
+  });
+
+  it('lists the feats a class brings by itself from the level they come at, whatever the form holds of the rest', () => {
+    const feats = (levels: Record<string, string>) =>
+      parseCharasheetCharacterForSystem({
+        pc_name: 'X',
+        game: 'swordworld2',
+        ...Object.fromEntries(
+          ['fig1', 'grp1', 'figgrp', 'magicmaster', 'scout1', 'scout2', 'sage5'].flatMap((ending) => [
+            [`ST_name_${ending}`, ending],
+            [`ST_id_${ending}`, '72'],
+            [`ST_kouka_${ending}`, `効果${ending}`],
+          ])
+        ),
+        ...levels,
+      })!
+        .sections.filter(({ label }) => label.startsWith('戦闘特技'))
+        .flatMap(({ groups }) => groups.map(({ label }) => label));
+
+    expect(feats({ V_GLv1: '0', V_GLv10: '4' })).toEqual([]);
+    expect(feats({ V_GLv10: '7', V_GLv2: '1' })).toEqual(['追加攻撃', 'トレジャーハント', 'ファストアクション']);
+    expect(feats({ V_GLv1: '13', V_GLv24: '11' })).toEqual(['タフネス', 'バトルマスター', 'ルーンマスター']);
+  });
+
   it.each([
     ['gracre', { NB1: '24', NB6: '2' }, { 筋力: '24', 共感: '2' }],
     ['swordworld', { NB3: '4', NB4: '3' }, { 知力B: '4', 筋力B: '3' }],

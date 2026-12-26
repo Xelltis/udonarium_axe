@@ -62,7 +62,7 @@ describe('parseAppspotCharacterForSystem', () => {
     )!;
     expect(result.statuses).toEqual([
       { label: '生命力', value: 14, max: 20 },
-      { label: '活力', value: 3, max: 3 },
+      { label: '活力', value: 3, max: 3, rises: true },
     ]);
     expect(result.commands).toContain('R{武勇} 【武勇判定】');
   });

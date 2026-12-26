@@ -90,6 +90,7 @@ export class ImportedCharacterFactory {
           [DataElementAttribute.FIELD_TYPE]: DataElementFieldType.RESOURCE,
           type: DataElementType.NUMBER_RESOURCE,
           currentValue: String(status.value),
+          ...(status.rises ? { [DataElementAttribute.OVER_RESOURCE]: 'true' } : {}),
         })
       );
     }

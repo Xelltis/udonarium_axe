@@ -93,10 +93,12 @@ const HERO_SKILLS: readonly (readonly [ability: string, key: string, skills: rea
 export const APPSPOT_NUMBERS: Readonly<Record<string, SheetNumbers>> = {
   ainecadette: {
     spent: { HP: 'hp.value', もやもやカウンター: 'moyacounter.value', 絆カウンター: 'bondscounter.value' },
+    rising: ['もやもやカウンター', '絆カウンター'],
   },
   al2: srs(FANTASY_BATTLE, { 耐久: 'hp', 精神: 'mp' }),
   amadeus: {
     spent: { 生命力: ['base.hp.current', 'base.hp.max'], 活力: 'base.hp.vitality' },
+    rising: ['活力'],
     values: {
       レベル: 'base.level',
       ...Object.fromEntries(
@@ -120,7 +122,10 @@ export const APPSPOT_NUMBERS: Readonly<Record<string, SheetNumbers>> = {
   boa: BLADE_OF_ARCANA,
   boa3: BLADE_OF_ARCANA,
   boare: BLADE_OF_ARCANA,
-  cocorod: { spent: { 生命力: ['condition.hitpoint.current', 'condition.hitpoint.max'], 活力: 'condition.vitality' } },
+  cocorod: {
+    spent: { 生命力: ['condition.hitpoint.current', 'condition.hitpoint.max'], 活力: 'condition.vitality' },
+    rising: ['活力'],
+  },
   demonspike: {
     spent: Object.fromEntries(
       DEMON_ABILITIES.map((name, index) => [name, [`ability.abl${index + 1}.current`, `ability.abl${index + 1}.max`]])
@@ -195,6 +200,7 @@ export const APPSPOT_NUMBERS: Readonly<Record<string, SheetNumbers>> = {
   ),
   mglg: {
     spent: { 魔力: ['magic.value', 'magic.max'], 一時的魔力: 'magic.temp' },
+    rising: ['一時的魔力'],
     values: { 階梯: 'base.level', 攻撃力: 'base.attack', 防御力: 'base.defense', 根源力: 'base.source' },
     rolls: [plain('', '2D6>=5 【判定】')],
   },
@@ -235,6 +241,7 @@ export const APPSPOT_NUMBERS: Readonly<Record<string, SheetNumbers>> = {
       スクラップ: 'scrap.value',
       イニシアティブ: 'initiative.value',
     },
+    rising: ['クロガネ', 'スクラップ', 'イニシアティブ'],
   },
   satasupe: {
     values: {

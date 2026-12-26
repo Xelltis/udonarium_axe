@@ -227,6 +227,30 @@ function choicesOf(field) {
   return own < 2 && Object.keys(choices).length > own ? choices : null;
 }
 
+/**
+ * What the buttons to pick one of stand for, by the key their value is under: the words of each by its value, or
+ * null where they only work the form, holding nothing or no more than the place of the one picked. Buttons that
+ * are neither, as one alone or those whose value is a word, are left out and read as any other field.
+ */
+function picksOf(fields, keyOf) {
+  const buttons = new Map();
+  for (const field of fields) {
+    if (field.getAttribute('type') !== 'radio' || keyOf(field) === null) continue;
+    const label = field.closest('label');
+    const one = { value: field.getAttribute('value') ?? '', said: label ? wordsIn(label) : '' };
+    buttons.set(keyOf(field), [...(buttons.get(keyOf(field)) ?? []), one]);
+  }
+  const picks = new Map();
+  for (const [key, several] of buttons) {
+    if (several.every(({ value, said }) => value === '' || (said === '' && /^\d+$/.test(value)))) picks.set(key, null);
+    else if (several.length > 1 && several.every(({ value, said }) => /^\d+$/.test(value) && said !== '')) {
+      const said = several.filter((one) => one.said !== '選択なし');
+      picks.set(key, Object.fromEntries(said.map((one) => [one.value, one.said])));
+    }
+  }
+  return picks;
+}
+
 const unique = (list) => [...new Set(list)];
 const isName = (heading) => heading !== '' && !/^[\d.]+$/.test(heading);
 const saysNothing = (beside) => /^([-+/=x×~()*%\d.,→←]*|第)$/.test(beside) || beside.length > 14;
@@ -247,15 +271,20 @@ export function layoutOf(document, { fields, keyOf, controlOf = () => null, titl
   const read = [];
   const byKey = new Map();
   const controls = new Set(found.map(controlOf).filter(Boolean));
+  const picks = picksOf(found, keyOf);
   for (const field of found) {
     const key = keyOf(field);
     if (key === null || controls.has(field)) continue;
-    const heading = headingsOf(field, grids);
+    const pick = picks.get(key);
     const seen = byKey.get(key);
+    if (pick === null || (pick && seen)) continue;
+    const heading = headingsOf(field, grids);
     if (seen) {
       seen.rows.push(heading.row);
       continue;
     }
+    // The words of a button are the choice it stands for, not what the choice is of.
+    const beside = pick ? heading.beside.slice(0, -wordsIn(field.closest('label')).length).trim() : heading.beside;
     const entry = {
       key,
       title: titles.get(field) ?? '',
@@ -264,9 +293,9 @@ export function layoutOf(document, { fields, keyOf, controlOf = () => null, titl
       line: field.closest('tr'),
       check: field.getAttribute('type') === 'checkbox',
       memo: field.tagName === 'TEXTAREA',
-      choices: choicesOf(field) ?? choicesOf(controlOf(field)),
+      choices: pick ?? choicesOf(field) ?? choicesOf(controlOf(field)),
       over: heading.columns.at(-1) ?? '',
-      beside: saysNothing(heading.beside) ? '' : heading.beside,
+      beside: saysNothing(beside) ? '' : beside,
     };
     byKey.set(key, entry);
     read.push(entry);

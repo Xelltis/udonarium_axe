@@ -20,9 +20,9 @@ const NUMBERS: SheetNumbers = {
   ],
 };
 
-function numbered(data: Record<string, unknown>) {
+function numbered(data: Record<string, unknown>, more: SheetNumbers = {}) {
   const character = createEmptyImportedCharacter('charasheet');
-  const taken = putNumbers(character, new SheetReading(data, LAYOUT), NUMBERS);
+  const taken = putNumbers(character, new SheetReading(data, LAYOUT), { ...NUMBERS, ...more });
   return { character, taken };
 }
 
@@ -51,6 +51,30 @@ describe('putNumbers', () => {
 
     expect(character.params).toEqual([{ label: '体力', value: '0' }]);
     expect(character.commands).not.toContain('魔力');
+  });
+
+  it('marks what goes up as it is played with, and leaves the rest to stop at its most', () => {
+    const { character } = numbered({ HP: '30', fuel: '3', fuelMax: '8' }, { rising: ['燃料'] });
+
+    expect(character.statuses).toEqual([
+      { label: 'HP', value: 30, max: 30 },
+      { label: '燃料', value: 3, max: 8, rises: true },
+    ]);
+  });
+
+  it('puts a number that is spent on the piece once, though it is one of the values as well', () => {
+    const { character, taken } = numbered({ HP: '30', total: '30' }, { values: { HP: 'total' } });
+
+    expect(character.statuses).toEqual([{ label: 'HP', value: 30, max: 30 }]);
+    expect(character.params).toEqual([]);
+    expect(taken).toContain('total');
+  });
+
+  it('takes away what the form writes on every sheet until one of the levels it comes with is there', () => {
+    const learnt = [{ keys: ['feat', 'featPage'], levels: ['fighter', 'monk'], from: 7 }];
+
+    expect(numbered({ fighter: '6', monk: '', feat: 'x' }, { learnt }).taken).toContain('featPage');
+    expect(numbered({ fighter: '6', monk: '7', feat: 'x' }, { learnt }).taken).not.toContain('feat');
   });
 });
 
