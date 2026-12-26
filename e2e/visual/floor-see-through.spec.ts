@@ -93,7 +93,7 @@ test('a floor clear in part shows the door sunk under it only where the table as
 
   await openTableSetting(page);
   await page.locator('modal ui-image-picker-tile').first().locator('img, button').first().dispatchEvent('click');
-  const upload = page.locator('modal input[type="file"]');
+  const upload = page.locator('modal input[type="file"][accept^="image"]');
   await settleLazy(page, upload);
   await upload.setInputFiles({ name: 'half-clear.png', mimeType: 'image/png', buffer: halfClearFloor() });
   await expect(page.locator('modal')).toHaveCount(1, { timeout: 15_000 });
