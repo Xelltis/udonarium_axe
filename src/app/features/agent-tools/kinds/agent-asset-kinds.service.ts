@@ -46,12 +46,12 @@ import { readAudioAnalysis } from '@axe/domain/media/audio-analysis';
 import { AUDIO_TAG_BGS, AudioTag } from '@axe/domain/media/audio-tag';
 import { readBeatGrid } from '@axe/domain/media/beat-grid';
 import { readCuePoints } from '@axe/domain/media/cue-points';
-import { browsableImageTags, canBrowseImage, ImageTag, SYSTEM_RESERVED_TAG } from '@axe/domain/media/image-tag';
+import { browsableImageTags, ImageTag, SYSTEM_RESERVED_TAG } from '@axe/domain/media/image-tag';
 import { IMAGE_TAG_LOCK_ALIAS } from '@axe/domain/media/image-tag-lock';
 import { MODEL_TAG_ALIAS, ModelTag } from '@axe/domain/media/model-tag';
+import { pickableImages } from '@axe/domain/media/pickable-images';
 import { Playlist } from '@axe/domain/media/playlist';
 import type { Party } from '@axe/domain/party/party';
-import { isAccountAvatar } from '@axe/domain/peer/account-avatar';
 import { mayBeOffered } from '@axe/domain/peer/chosen-seat';
 import { PeerCursor } from '@axe/domain/peer/peer-cursor';
 import { asMoveMode, MOVE_MODES } from '@axe/domain/tabletop/move/move-mode';
@@ -213,15 +213,9 @@ export class AgentAssetKinds {
     anyKind(this.range()),
   ];
 
-  /**
-   * The pictures this seat may pick from, as the list of pictures shows them: none the master keeps
-   * from it, none filed under a tag someone else locked, none the tool brought, and no account's avatar.
-   */
+  /** The pictures this seat may pick from, as the list of pictures shows them. */
   private pictures(): ImageFile[] {
-    const sight = this.tagLock.sight();
-    return this.imageStorage.images.filter(
-      (image) => !isAccountAvatar(image.identifier) && canBrowseImage(ImageTag.get(image.identifier), sight)
-    );
+    return pickableImages(this.imageStorage.images, this.tagLock.sight());
   }
 
   /** The sounds the jukebox lists: every one held but those kept out of its list. */

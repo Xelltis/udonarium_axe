@@ -11,6 +11,7 @@ import { AgentToolError } from '@axe/core/agent/agent-error';
 import { agentToolOf } from '@axe/core/agent/agent-tools';
 import type { IPeerContext } from '@axe/core/network/peer-context';
 import { resetPeerContextProvider, setPeerContextProvider } from '@axe/core/network/peer-context-source';
+import { ImageStorage } from '@axe/core/storage/image-storage';
 import { ObjectStore } from '@axe/core/sync/object-store';
 import { delay } from '@axe/core/util/delay';
 import { setPortraitNameOf } from '@axe/domain/character/character-portrait';
@@ -668,6 +669,16 @@ describe('AgentPieceTools', () => {
       value: 15,
       currentValue: 15,
     });
+  });
+
+  it('puts on a new piece a picture just added, which nobody has filed under a tag', async () => {
+    ImageStorage.instance.add('fresh');
+
+    await call('create_piece', { name: 'スケルトン', col: 5, row: 2, image: 'fresh' });
+
+    const piece = views.visiblePieces().find((each) => each.name === 'スケルトン')!;
+    expect(piece.imageFile?.identifier).toBe('fresh');
+    ImageStorage.instance.delete('fresh');
   });
 
   it('takes a piece off the table into the shared inventory', async () => {

@@ -15,6 +15,7 @@ import { TabletopService } from '@axe/application/tabletop/tabletop.service';
 import { TabletopActionService } from '@axe/application/tabletop/tabletop-action.service';
 import { TurnOrderService } from '@axe/application/turn/turn-order.service';
 import { AgentToolError } from '@axe/core/agent/agent-error';
+import { ImageStorage } from '@axe/core/storage/image-storage';
 import { GameObject } from '@axe/core/sync/game-object';
 import { delay } from '@axe/core/util/delay';
 import { takesSharedValue, writeElementField } from '@axe/domain/character/alias-mate-follow';
@@ -27,7 +28,7 @@ import { findImageIdentifierByName } from '@axe/domain/chat/chat-portrait-comman
 import { DataElement } from '@axe/domain/data/data-element';
 import { SortOrder } from '@axe/domain/data/data-summary-setting';
 import { findReferencedElement } from '@axe/domain/data/element-reference';
-import { ImageTag } from '@axe/domain/media/image-tag';
+import { pickableImages } from '@axe/domain/media/pickable-images';
 import { cellCenterOf } from '@axe/domain/tabletop/fog/cell-grid';
 import { AgentChatTools } from '@axe/features/agent-tools/agent-chat-tools.service';
 import { findOne, numberArg, textArg } from '@axe/features/agent-tools/agent-lookup';
@@ -76,6 +77,7 @@ export class AgentPieceTools {
   private readonly inventory = inject(GameObjectInventoryService);
   private readonly permission = inject(RolePermissionService);
   private readonly tagLock = inject(ImageTagLockService);
+  private readonly imageStorage = inject(ImageStorage);
   private readonly pictureEffects = inject(PictureEffectService);
 
   readonly handlers: Readonly<Record<string, AgentHandler>> = {
@@ -464,7 +466,7 @@ export class AgentPieceTools {
     const imageReference = textArg(args, 'image');
     const image = imageReference
       ? findOne(
-          ImageTag.searchImages([], this.tagLock.sight()),
+          pickableImages(this.imageStorage.images, this.tagLock.sight()),
           imageReference,
           (each) => each.identifier,
           (each) => each.name,

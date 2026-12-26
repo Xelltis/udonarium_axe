@@ -22,11 +22,12 @@ import type { AgentAccess } from '@axe/core/agent/agent-tools';
 import { triggerUpdateGameObject } from '@axe/core/event/domain-events';
 import { AudioStorage } from '@axe/core/storage/audio-storage';
 import { ImageFile } from '@axe/core/storage/image-file';
+import { ImageStorage } from '@axe/core/storage/image-storage';
 import { ObjectStore } from '@axe/core/sync/object-store';
 import { GameCharacter } from '@axe/domain/character/game-character';
 import { ambienceDensityOf, SKY_AMBIENCE_KINDS } from '@axe/domain/effect/ambience/ambience-kind';
 import { CutIn } from '@axe/domain/media/cut-in';
-import { ImageTag } from '@axe/domain/media/image-tag';
+import { pickableImages } from '@axe/domain/media/pickable-images';
 import { tableBgmModeOf } from '@axe/domain/media/table-bgm';
 import { encodeCutInIdentifiers, parseCutInIdentifiers } from '@axe/domain/media/table-cut-in';
 import { BoardSwitch, faceSwitchOf, switchesOf } from '@axe/domain/tabletop/board-switch/board-switch';
@@ -465,6 +466,7 @@ export class AgentMapKinds {
   private readonly vision = inject(VisionService);
   private readonly images = inject(ImageService);
   private readonly tagLock = inject(ImageTagLockService);
+  private readonly imageStorage = inject(ImageStorage);
   private readonly audioStorage = inject(AudioStorage);
   private readonly objectStore = inject(ObjectStore);
   private readonly triggers = inject(TableTriggerService);
@@ -547,7 +549,7 @@ export class AgentMapKinds {
   /** The picture an id or name gives, among those the image picker offers this seat. */
   private imageNamed(reference: string): ImageFile {
     return findOne(
-      ImageTag.searchImages([], this.tagLock.sight()),
+      pickableImages(this.imageStorage.images, this.tagLock.sight()),
       reference,
       (each) => each.identifier,
       (each) => each.name,

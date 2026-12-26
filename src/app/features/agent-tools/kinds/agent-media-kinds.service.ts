@@ -92,8 +92,8 @@ import { type CutInSound, encodeCutInSounds, MAX_SOUNDS } from '@axe/domain/medi
 import { SPEAKER_NAME_TOKEN } from '@axe/domain/media/cut-in-speaker';
 import { CUT_IN_WIPES, type CutInWipe } from '@axe/domain/media/cut-in-wipe';
 import { CUT_IN_WORDS } from '@axe/domain/media/cut-in-words';
-import { ImageTag } from '@axe/domain/media/image-tag';
 import { Jukebox, type RepeatMode } from '@axe/domain/media/jukebox';
+import { pickableImages } from '@axe/domain/media/pickable-images';
 import { Playlist } from '@axe/domain/media/playlist';
 import { PeerCursor } from '@axe/domain/peer/peer-cursor';
 import { VN_STAGE_TRANSITIONS, VnStage, vnStageOf, type VnStageTransition } from '@axe/domain/visual-novel/vn-stage';
@@ -308,7 +308,7 @@ export class AgentMediaKinds {
   private picture(reference: string): string {
     if (!reference.trim()) return '';
     return findOne(
-      ImageTag.searchImages([], this.tagLock.sight()),
+      pickableImages(this.imageStorage.images, this.tagLock.sight()),
       reference,
       (image) => image.identifier,
       (image) => image.name,

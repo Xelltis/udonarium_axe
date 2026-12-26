@@ -308,6 +308,15 @@ describe('AgentMediaKinds', () => {
       expect(cutIn.audioName).toBe('咆哮');
     });
 
+    it('puts on it a picture just added, which nobody has filed under a tag', () => {
+      ImageStorage.instance.add('fresh');
+      const cutIn = cutInNamed('登場');
+
+      expect(
+        call('change_object', { kind: 'cut-in', id: cutIn.identifier, fields: { picture: 'fresh' } })
+      ).toMatchObject({ picture: 'fresh' });
+    });
+
     it('plays it and plays its sound alone through the cut-in service, and stops it', () => {
       const cutIn = cutInNamed('召喚');
       const launcher = ObjectStore.instance.get<CutInLauncher>('CutInLauncher')!;

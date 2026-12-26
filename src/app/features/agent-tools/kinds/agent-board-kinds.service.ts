@@ -30,8 +30,7 @@ import { GameCharacter } from '@axe/domain/character/game-character';
 import { AMBIENCE_BRIGHTNESS, type AmbienceBrightness } from '@axe/domain/effect/ambience/ambience-brightness';
 import { type AmbienceKind, GROUND_AMBIENCE_KINDS } from '@axe/domain/effect/ambience/ambience-kind';
 import { EffectField } from '@axe/domain/effect/effect-field';
-import { canBrowseImage, ImageTag } from '@axe/domain/media/image-tag';
-import { isAccountAvatar } from '@axe/domain/peer/account-avatar';
+import { pickableImages } from '@axe/domain/media/pickable-images';
 import {
   MAX_BACKGROUND_LAYER_SCALE,
   MAX_BACKGROUND_SCROLL_SPEED,
@@ -366,12 +365,8 @@ export class AgentBoardKinds {
   private pictureNamed(reference: string): string {
     const wanted = reference.trim();
     if (!wanted) return '';
-    const sight = this.tagLock.sight();
-    const pickable = this.imageStorage.images.filter(
-      (image) => !isAccountAvatar(image.identifier) && canBrowseImage(ImageTag.get(image.identifier), sight)
-    );
     return findOne(
-      pickable,
+      pickableImages(this.imageStorage.images, this.tagLock.sight()),
       wanted,
       (image) => image.identifier,
       (image) => image.name,

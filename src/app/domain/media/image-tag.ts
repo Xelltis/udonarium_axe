@@ -28,7 +28,9 @@ export class ImageTag extends ObjectNode {
 
   /**
    * The pictures whose tags hold every one of the words, among those the seat `sight` may come
-   * across, as {@link canBrowseImage} has it.
+   * across, as {@link canBrowseImage} has it. Only pictures somebody has filed are looked through, so
+   * one just added is never found here, whatever the words: every picture a seat may pick is given by
+   * `pickableImages`.
    */
   static searchImages(searchWords: string[], sight: ImageSight): ImageFile[] {
     return ObjectStore.instance
