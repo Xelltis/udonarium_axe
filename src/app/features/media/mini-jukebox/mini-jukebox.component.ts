@@ -35,6 +35,7 @@ import { RoomPanelService } from '@axe/features/panels/room-panel.service';
 import { UiEmptyActionComponent } from '@axe/ui/components/empty-state/empty-action.component';
 import { UiEmptyStateComponent } from '@axe/ui/components/empty-state/empty-state.component';
 import { DraggableDirective } from '@axe/ui/directives/draggable.directive';
+import { KeyPressDirective } from '@axe/ui/directives/key-press.directive';
 import { ReloadNoticeDirective } from '@axe/ui/directives/reload-notice.directive';
 import { TableBoundDirective } from '@axe/ui/directives/table-bound.directive';
 import { TextTooltipDirective } from '@axe/ui/directives/text-tooltip.directive';
@@ -53,6 +54,7 @@ export const MINI_PLAYER_TOP_PX = 40;
   templateUrl: './mini-jukebox.component.html',
   providers: [JukeboxSeekBar],
   imports: [
+    KeyPressDirective,
     ReloadNoticeDirective,
     TextTooltipDirective,
     FormsModule,

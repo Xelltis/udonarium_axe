@@ -324,8 +324,9 @@
         <ng-container *ngTemplateOutlet="under; context: { $implicit: entry }" />
         @if (entry.isNow) {
           <span
-            class="flex max-w-full justify-center text-[13px] leading-tight font-bold whitespace-nowrap"
+            class="flex max-w-full text-[13px] leading-tight font-bold whitespace-nowrap"
             data-testid="turn-bar-name"
+            [class]="nameSideOf(entry)"
             [style.width.px]="size.width"
           >
             <span class="w-max max-w-40 shrink-0 truncate px-1">{{

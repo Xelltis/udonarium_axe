@@ -179,7 +179,7 @@ describe('TurnHandBandComponent', () => {
     await press(`turn-hand-use-${LONGSWORD}`);
     expect(asked).toEqual([]);
     expect(found(`turn-hand-use-${LONGSWORD}`)!.getAttribute('aria-pressed')).toBe('true');
-    expect(words('turn-hand-armed')).toBe('長剣 相手を選んでください 味方にも向ける やめる');
+    expect(words('turn-hand-armed')).toBe('長剣 相手を選んでください 味方にも向ける キャンセル');
     expect(words(`turn-hand-target-${markOf('G')}`)).toMatch(/^G \d+%$/);
     expect(toldOf('G')).toMatch(/^G 命中\d+%・平均\d+ 2マス歩く$/);
     await press(`turn-hand-target-${markOf('G')}`);
@@ -362,7 +362,7 @@ describe('TurnHandBandComponent', () => {
     await begun(['a....G']);
     await press('turn-hand-use-poise');
     expect(words('turn-hand-poising')).toBe(
-      '構える きっかけが起きたらリアクションでする行動を、下から選んでください やめる'
+      '構える きっかけが起きたらリアクションでする行動を、下から選んでください キャンセル'
     );
     const offered = idsOf('turn-hand-use-');
     expect(offered).toEqual(expect.arrayContaining([LONGSWORD, 'action/plain/dodge', 'go']));
@@ -441,7 +441,7 @@ describe('TurnHandBandComponent', () => {
     Object.assign(hand, { prospects: () => [{ ...prospect, chance: 0.4, check }] });
     await struck(free);
     await press('turn-hand-use-action/plain/free');
-    expect(words('turn-hand-armed')).toBe('解く だれに使いますか やめる');
+    expect(words('turn-hand-armed')).toBe('解く だれに使いますか キャンセル');
     expect(words(`turn-hand-target-${markOf('b')}`)).toBe('b 40%');
     expect(toldOf('b')).toBe('b 筋力（運動）判定 難易度13・成功40%');
     Object.assign(hand, { prospects: () => [{ ...prospect, chance: 0.25, check: { ability: 'dex', dc: 12 } }] });
@@ -1015,7 +1015,7 @@ describe('TurnHandBandComponent', () => {
     it('asks before a walk put down where it would draw a blow, and walks it or drops it as told', async () => {
       await begun(['a....', 'G....']);
       await carriedTo(2, 0);
-      expect(words('turn-hand-tip')).toBe('2マス歩く 残り4マス 離れるときに攻撃を受けます 攻撃を受けて歩く やめる');
+      expect(words('turn-hand-tip')).toBe('2マス歩く 残り4マス 離れるときに攻撃を受けます 攻撃を受けて歩く キャンセル');
       await press('turn-hand-walk-drop');
       expect([found('turn-hand-tip'), asked]).toEqual([null, []]);
 

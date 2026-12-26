@@ -281,7 +281,7 @@
         <span [title]="'feature.media.djDeck.loudnessHint' | transloco">
           <span class="text-ui-dim">{{ 'feature.media.djDeck.loudness' | transloco }}</span>
           <span class="text-ui-text ml-1 [font-variant-numeric:tabular-nums]">{{ loudnessText() }}</span>
-          <span class="text-ui-dim ml-0.5 text-[9px]">LUFS</span>
+          <span class="text-ui-dim ml-0.5 text-[10px]">LUFS</span>
         </span>
         <span [title]="'feature.media.djDeck.levelHint' | transloco">
           <span class="text-ui-dim">{{ 'feature.media.djDeck.level' | transloco }}</span>
@@ -289,7 +289,7 @@
             dj.settings().autoLevel ? levelText() : ('feature.media.djDeck.off' | transloco)
           }}</span>
           @if (dj.settings().autoLevel) {
-            <span class="text-ui-dim ml-0.5 text-[9px]">dB</span>
+            <span class="text-ui-dim ml-0.5 text-[10px]">dB</span>
           }
         </span>
       </div>

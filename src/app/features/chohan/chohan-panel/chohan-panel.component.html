@@ -199,7 +199,7 @@
           @for (past of pastThrows(); track $index) {
             <li
               class="rounded-ui-sm border-ui-border-panel inline-flex items-baseline gap-1 border border-solid px-1.5 py-0.5 text-[11px] tabular-nums"
-              [class.border-ui-accent]="$first"
+              [class.border-ui-accent!]="$first"
             >
               <span class="font-bold" [class.text-ui-accent]="sideOf(past) === 'cho'">{{
                 'feature.chohan.' + sideOf(past) | transloco
@@ -235,7 +235,7 @@
     <span class="leading-none font-bold tabular-nums" [class]="over ? 'text-[16px]' : 'text-[22px]'">{{
       formatPoints(points())
     }}</span>
-    <span class="text-[11px]" [class]="over ? 'text-[#8b949e]' : 'text-ui-muted'">{{
+    <span class="text-[11px]" [class]="over ? 'text-[#c9d1d9]' : 'text-ui-muted'">{{
       'feature.minigame.pointsUnit' | transloco
     }}</span>
     @if (myChange(); as change) {
@@ -451,7 +451,7 @@
         @for (row of rows(); track row.peerId) {
           <li
             class="rounded-ui-sm border-ui-border-panel flex items-center gap-2 border border-solid px-2 py-1"
-            [class.border-ui-accent]="row.mine"
+            [class.border-ui-accent!]="row.mine"
             [attr.data-testid]="'chohan-bet-row' + (row.mine ? '-mine' : '')"
           >
             <span

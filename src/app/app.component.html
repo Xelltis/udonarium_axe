@@ -88,7 +88,8 @@
   }
   @defer (when adventure.isExploring() || adventure.isFighting()) {
     @if (adventure.isExploring() || adventure.isFighting()) {
-      <turn-hand-band />
+      <!-- Out of sight while the fight is called, which it would stand over; there still, so nothing chosen in it is lost. -->
+      <turn-hand-band [class.invisible]="fightCall.calling()" />
     }
   } @error {
     <ng-container appReloadNotice />

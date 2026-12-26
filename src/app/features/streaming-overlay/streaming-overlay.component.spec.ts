@@ -3,6 +3,7 @@ import { ChatClockService } from '@axe/application/chat/chat-clock.service';
 import { ChatMessageService } from '@axe/application/chat/chat-message.service';
 import { ObjectChangeService } from '@axe/application/sync/object-change.service';
 import { TurnOrderService } from '@axe/application/turn/turn-order.service';
+import { contrastRatio, parseHexColor, relativeLuminance } from '@axe/core/util/tonal-color';
 import { PeerCursor } from '@axe/domain/peer/peer-cursor';
 import { PeerRole } from '@axe/domain/peer/peer-role';
 import { StreamingOverlayComponent } from '@axe/features/streaming-overlay/streaming-overlay.component';
@@ -49,6 +50,14 @@ function tab(name: string, messages: FakeMessage[], overrides: Record<string, un
     chatMessages: messages,
     ...overrides,
   };
+}
+
+/** A colour as a style gives it back, `#rrggbb` or `rgb(…)`, with channels from 0 to 1. */
+function parseColour(colour: string): [number, number, number] {
+  const hex = parseHexColor(colour);
+  if (hex) return hex;
+  const [r, g, b] = colour.match(/\d+/g)!.map((channel) => Number(channel) / 255);
+  return [r, g, b];
 }
 
 describe('StreamingOverlayComponent', () => {
@@ -107,6 +116,26 @@ describe('StreamingOverlayComponent', () => {
     expect(line.querySelector('.chat-deco-bold')?.textContent).toBe('大成功');
     expect(line.querySelector('ruby rt')?.textContent).toBe('ドラゴン');
     expect(lines()[0]).not.toContain('**');
+  });
+
+  it('draws the name in the colour of the speaker, made light enough to be read on the dark box', async () => {
+    chatTabs = [
+      tab('メイン', [
+        message({ identifier: 'a', messColor: '#ffd479' }),
+        message({ identifier: 'b', messColor: '#006633', timestamp: 1001, index: 1001 }),
+        message({ identifier: 'c', messColor: '', timestamp: 1002, index: 1002 }),
+      ]),
+    ];
+    await setup();
+
+    const names = [...(fixture.nativeElement as HTMLElement).querySelectorAll('[data-testid="overlay-line"]')].map(
+      (line) => (line.querySelector('span') as HTMLElement).style.color
+    );
+    const lightness = (colour: string) => relativeLuminance(parseColour(colour));
+    expect(lightness(names[1])).toBeGreaterThan(lightness('#006633'));
+    for (const name of names) {
+      expect(contrastRatio(lightness(name), relativeLuminance([0.225, 0.225, 0.225]))).toBeGreaterThanOrEqual(4.5);
+    }
   });
 
   it('leaves out a tab a spectator cannot see', async () => {

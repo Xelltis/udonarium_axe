@@ -31,6 +31,7 @@
       [class.animate-disc-spin]="isSounding() && !artworkUrl()"
       [class.cursor-pointer]="isMinimized()"
       (mousedown)="isMinimized() && $event.stopPropagation()"
+      [appKeyPress]="isMinimized()"
       (click)="isMinimized() && toggleMinimize()"
     >
       @if (artworkUrl()) {
@@ -127,6 +128,7 @@
         </button>
         <div class="relative flex min-w-0 flex-1 items-center">
           <input
+            [attr.aria-label]="'feature.media.jukebox.seek' | transloco"
             type="range"
             class="seek-bar m-0 h-5 w-full cursor-pointer appearance-none bg-transparent p-0 [-webkit-appearance:none] disabled:pointer-events-none disabled:cursor-default disabled:opacity-40"
             [class.pointer-events-none]="isSeekLocked()"
@@ -238,6 +240,7 @@
       >
         <i class="material-icons text-ui-dim shrink-0 text-[14px]!">volume_up</i>
         <input
+          [attr.aria-label]="'feature.chat.messageSetting.soundVolume' | transloco"
           class="docked-column:max-w-none block h-1 max-w-20 min-w-0 flex-1 [accent-color:var(--ui-accent)]"
           [(ngModel)]="volume"
           type="range"
@@ -273,7 +276,7 @@
         <i class="material-icons text-ui-accent shrink-0 animate-[pulse_1.4s_ease-in-out_infinite] text-[14px]!"
           >campaign</i
         >
-        <span class="text-ui-accent shrink-0 text-[9px] font-bold tracking-widest uppercase">{{
+        <span class="text-ui-accent shrink-0 text-[10px] font-bold tracking-widest uppercase">{{
           'feature.media.jukebox.jingleHeading' | transloco
         }}</span>
         <span class="text-ui-muted min-w-0 flex-1 truncate text-[11px]" data-testid="mini-jukebox-jingle-name">{{
