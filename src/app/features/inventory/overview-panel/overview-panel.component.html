@@ -199,6 +199,7 @@
         <div class="relative w-full">
           <div class="absolute inset-0">
             <textarea
+              [attr.aria-label]="note.title || ('feature.gmObjectList.typeNote' | transloco)"
               class="text-ui-text hover:bg-ui-hover focus:bg-ui-input box-border size-full resize-none overflow-hidden rounded-xs border-none bg-transparent p-0 font-[inherit] leading-[inherit] wrap-anywhere [word-break:break-word] whitespace-pre-wrap outline-none"
               name="note-text"
               [(ngModel)]="note.text"
@@ -255,7 +256,7 @@
     </div>
     <div class="pointer-events-none [grid-area:1/2/3/3]"></div>
     <div
-      class="bg-ui-panel border-ui-border-panel border-b border-solid [grid-area:4/1/5/3]"
+      class="bg-ui-panel finger:panel-solid border-ui-border-panel border-b border-solid [grid-area:4/1/5/3]"
       [ngClass]="pointerEventsStyle"
     >
       @if (piece && showingMemo(piece)) {
@@ -265,6 +266,7 @@
         >
           <div class="relative leading-[1.8]">
             <textarea
+              [attr.aria-label]="'feature.inventory.overview.showMemo' | transloco"
               class="text-ui-text hover:bg-ui-hover focus:bg-ui-input absolute inset-0 box-border size-full resize-none overflow-hidden rounded-xs border-none bg-transparent p-0 font-[inherit] leading-[inherit] wrap-anywhere whitespace-pre-wrap outline-none"
               name="character-memo"
               data-testid="overview-memo"
@@ -304,8 +306,8 @@
               type="button"
               class="rounded-ui-sm border-ui-border-panel text-ui-text hover:border-ui-accent hover:text-ui-accent flex cursor-pointer items-center gap-0.5 border border-solid bg-transparent px-1.5 py-0.5 text-[11px] [&_i]:text-[14px]!"
               data-tooltip-control
-              [class.border-ui-accent]="action === 'target' && piece.targeted"
-              [class.text-ui-accent]="action === 'target' && piece.targeted"
+              [class.border-ui-accent!]="action === 'target' && piece.targeted"
+              [class.text-ui-accent!]="action === 'target' && piece.targeted"
               [attr.aria-pressed]="action === 'target' ? piece.targeted : null"
               [attr.data-testid]="'overview-action-' + action"
               (click)="runQuickAction(piece, action, $event)"
@@ -508,6 +510,7 @@
                           />
                         } @else if (cell.fieldType === 'select') {
                           <select
+                            [attr.aria-label]="cell.name"
                             class="overview-table-select text-ui-text hover:bg-ui-input focus:bg-ui-input w-full min-w-14 rounded-xs border-none bg-transparent font-[inherit] outline-none"
                             [disabled]="!canEdit"
                             (change)="setTableSelectCellValueFromEvent(cell, $event)"
@@ -549,6 +552,7 @@
             <span [hidden]="dataElm.isFormatted || !isUrlText(dataElm.value)">
               &nbsp;&nbsp;{{ 'feature.inventory.overview.urlEdit' | transloco
               }}<input
+                [attr.aria-label]="'feature.inventory.overview.urlEdit' | transloco"
                 type="checkbox"
                 [checked]="editCheckedIds.has(dataElm.myIdentifer)"
                 [disabled]="!canEdit"
@@ -566,6 +570,7 @@
             <div class="relative ml-2 text-[1em] leading-[1.8]">
               <div class="absolute inset-0">
                 <textarea
+                  [attr.aria-label]="dataElm.name"
                   class="text-ui-text hover:bg-ui-hover focus:bg-ui-input box-border size-full resize-none overflow-hidden rounded-xs border-none bg-transparent p-0 font-[inherit] leading-[inherit] wrap-anywhere [word-break:break-word] whitespace-pre-wrap outline-none"
                   name="data-value"
                   [ngModel]="dataElm.value"
@@ -611,9 +616,20 @@
         <div class="box-border pr-4 leading-6 wrap-anywhere">{{ dataElm.name }}</div>
         <div class="box-border truncate text-right text-[1.2em]/6">
           @if (dataElm.isChecked) {
-            <input type="checkbox" checked [disabled]="!canEdit" (click)="setCheckValue(dataElm, 0)" />
+            <input
+              [attr.aria-label]="dataElm.name"
+              type="checkbox"
+              checked
+              [disabled]="!canEdit"
+              (click)="setCheckValue(dataElm, 0)"
+            />
           } @else {
-            <input type="checkbox" [disabled]="!canEdit" (click)="setCheckValue(dataElm, 1)" />
+            <input
+              [attr.aria-label]="dataElm.name"
+              type="checkbox"
+              [disabled]="!canEdit"
+              (click)="setCheckValue(dataElm, 1)"
+            />
           }
         </div>
       }
@@ -641,6 +657,7 @@
               {{ shownCurrentValue(dataElm) }}
             </div>
             <input
+              [attr.aria-label]="dataElm.name"
               class="text-ui-text hover:bg-ui-hover focus:bg-ui-input box-border w-0 min-w-full [appearance:textfield] rounded-xs border-none bg-transparent p-0 text-right font-[inherit] leading-[inherit] font-bold outline-none [&::-webkit-inner-spin-button]:m-0 [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:m-0 [&::-webkit-outer-spin-button]:appearance-none"
               type="number"
               [style.color]="getPopupCurrentValueColor(dataElm)"
@@ -726,6 +743,7 @@
           } @else {
             <div class="invisible h-0 min-w-12 overflow-hidden whitespace-pre-wrap">{{ dataElm.value }}</div>
             <input
+              [attr.aria-label]="dataElm.name"
               class="text-ui-text hover:bg-ui-hover focus:bg-ui-input box-border w-full min-w-12 rounded-xs border-none bg-transparent p-0 text-right font-[inherit] leading-[inherit] outline-none"
               size="1"
               name="data-value"

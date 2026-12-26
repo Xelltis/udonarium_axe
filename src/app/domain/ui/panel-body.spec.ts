@@ -59,8 +59,9 @@ describe('panelBodyFit', () => {
     });
   });
 
-  it('lays out a body neither narrow nor low where it fills the screen, whatever a part asks for', () => {
-    expect(panelBodyFit({ width: 380, height: 700 }, false, true, false, [600])).toEqual({ narrow: false, low: false });
+  it('lays out narrow a body that fills a screen too narrow for the two parts it stands side by side, and none that has the room', () => {
+    expect(panelBodyFit({ width: 380, height: 700 }, false, true, false, [600])).toEqual({ narrow: true, low: false });
+    expect(panelBodyFit({ width: 700, height: 700 }, false, true, false, [600])).toEqual({ narrow: false, low: false });
   });
 });
 

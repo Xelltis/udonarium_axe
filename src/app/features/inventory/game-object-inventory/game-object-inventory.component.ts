@@ -85,6 +85,7 @@ import { UiEmptyStateComponent } from '@axe/ui/components/empty-state/empty-stat
 import { injectPanelBodyFit } from '@axe/ui/components/ui-panel/panel-body';
 import { AutoFocusDirective } from '@axe/ui/directives/auto-focus.directive';
 import { FindKeysDirective } from '@axe/ui/directives/find-keys.directive';
+import { KeyPressDirective } from '@axe/ui/directives/key-press.directive';
 import { TextTooltipDirective } from '@axe/ui/directives/text-tooltip.directive';
 import { NearRowDirective } from '@axe/ui/near-rows/near-row.directive';
 import { NearRowDrawnDirective } from '@axe/ui/near-rows/near-row-drawn.directive';
@@ -131,6 +132,7 @@ const MULTI_MOVE_TABS: readonly { tab: string; labelKey: string }[] = [
   host: { class: 'block' },
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
+    KeyPressDirective,
     TextTooltipDirective,
     NgClass,
     NgTemplateOutlet,
@@ -589,12 +591,12 @@ export class GameObjectInventoryComponent {
 
   /**
    * Whether the buttons beside the tabs stand at the end of the filter's strip instead: where the
-   * panel is laid out narrow or low, so that the tabs keep their row to themselves, and only while
-   * that strip is shown.
+   * panel is laid out narrow or low, or fills a phone's screen, so that the tabs keep their row to
+   * themselves, and only while that strip is shown.
    */
   readonly tabToolsInFilterRow = computed(() => {
     const fit = this.bodyFit();
-    return (fit.narrow || fit.low) && this.shows('filter');
+    return (fit.narrow || fit.low || this.isCompact()) && this.shows('filter');
   });
 
   /** What is on screen, which is the turn order whenever the panel is shrunk to it. */

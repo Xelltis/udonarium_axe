@@ -58,7 +58,22 @@ export function firstStepKey(seat: FirstStepSeat, id: string): string {
   return `${seat}:${id}`;
 }
 
-/** The translation key of one of a step's texts. */
-export function firstStepTextKey(seat: FirstStepSeat, id: string, part: 'title' | 'body'): string {
-  return `feature.featureGuide.steps.${seat}.${id}.${part}`;
+/** The steps done another way on a phone, where there is a finger for the mouse and a menu for the dock. */
+const STEPS_BY_FINGER: ReadonlySet<string> = new Set([
+  firstStepKey('gameMaster', 'pieces'),
+  firstStepKey('player', 'piece'),
+  firstStepKey('player', 'move'),
+  firstStepKey('player', 'resource'),
+  firstStepKey('guest', 'view'),
+]);
+
+/** The translation key of one of a step's texts: of what to do on a phone, where that is another thing there. */
+export function firstStepTextKey(
+  seat: FirstStepSeat,
+  id: string,
+  part: 'title' | 'body',
+  onPhone: boolean = false
+): string {
+  const byFinger = part === 'body' && onPhone && STEPS_BY_FINGER.has(firstStepKey(seat, id));
+  return `feature.featureGuide.steps.${seat}.${id}.${part}${byFinger ? 'Touch' : ''}`;
 }

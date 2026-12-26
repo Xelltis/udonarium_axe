@@ -11,6 +11,7 @@ import { ConcealmentService } from '@axe/application/tabletop/concealment.servic
 import { GameTableService } from '@axe/application/tabletop/game-table.service';
 import { TabletopService } from '@axe/application/tabletop/tabletop.service';
 import { GUEST_PERSONA, VisionService } from '@axe/application/tabletop/vision.service';
+import { ConfirmService } from '@axe/application/ui/confirm.service';
 import { ForegroundSeeThroughService } from '@axe/application/ui/foreground-see-through.service';
 import { ModalService } from '@axe/application/ui/modal.service';
 import { PanelService } from '@axe/application/ui/panel.service';
@@ -73,6 +74,7 @@ import { FileSelecterComponent } from '@axe/ui/components/file-selecter/file-sel
 import { UiImagePickerTileComponent } from '@axe/ui/components/image-picker-tile/image-picker-tile.component';
 import { UiListDetailComponent } from '@axe/ui/components/list-detail/list-detail.component';
 import { UiRangeNumberFieldComponent } from '@axe/ui/components/range-number-field/range-number-field.component';
+import { KeyPressDirective } from '@axe/ui/directives/key-press.directive';
 import { NgSelectWindowDirective } from '@axe/ui/directives/ng-select-window.directive';
 import { TextTooltipDirective } from '@axe/ui/directives/text-tooltip.directive';
 import { TranslocoModule } from '@jsverse/transloco';
@@ -136,6 +138,7 @@ const WALLS: readonly WallField[] = [
   templateUrl: './game-table-setting.component.html',
   host: { class: 'block', '[attr.inert]': "isReadOnly() ? '' : null" },
   imports: [
+    KeyPressDirective,
     UiListDetailComponent,
     TextTooltipDirective,
     NgClass,
@@ -158,6 +161,7 @@ export class GameTableSettingComponent {
   private readonly fileArchiver = inject(FileArchiver);
   protected readonly mapFileAccept = MAP_FILE_ACCEPT;
   private readonly t = inject(TRANSLATE_FN);
+  private readonly confirm = inject(ConfirmService);
 
   /**
    * Whether this reader may only read the tables here: a guest, and a player where the room keeps the
@@ -477,9 +481,15 @@ export class GameTableSettingComponent {
    * Clears what the picked table's fog of war remembers as explored; does nothing while the table
    * cannot be edited.
    */
-  resetFog(): void {
+  async resetFog(): Promise<void> {
     const table = this.selectedTable;
     if (!this.isEditable || !table) return;
+    const asked = await this.confirm.ask({
+      message: this.t('feature.tabletop.tableSetting.fogResetConfirm'),
+      okLabel: this.t('feature.tabletop.tableSetting.fogReset'),
+      danger: true,
+    });
+    if (!asked || !this.isEditable) return;
     ensureFogMemoryOn(table).reset();
   }
 

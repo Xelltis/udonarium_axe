@@ -3,7 +3,7 @@
     class="bg-ui-panel border-ui-border-panel sticky -top-2 z-2 -mx-2 -mt-2 flex shrink-0 flex-col gap-2 border-b border-solid px-2.5 py-2 backdrop-blur-md"
   >
     <div
-      class="flex max-h-16 flex-wrap gap-1 overflow-y-auto"
+      class="finger:max-h-23 relative flex max-h-16 flex-wrap gap-1 overflow-y-auto"
       role="radiogroup"
       [attr.aria-label]="'feature.media.modelLibrary.tags' | transloco"
     >
@@ -118,7 +118,7 @@
     >
       <i class="material-icons text-[32px]! opacity-55" aria-hidden="true">view_in_ar</i>
       <span class="text-[13px] font-medium wrap-anywhere">{{ 'feature.media.modelLibrary.dropHere' | transloco }}</span>
-      <span class="text-[11px] opacity-70">{{ 'feature.media.modelLibrary.maxSize' | transloco }}</span>
+      <span class="text-[11px]">{{ 'feature.media.modelLibrary.maxSize' | transloco }}</span>
       <input
         type="file"
         class="hidden"

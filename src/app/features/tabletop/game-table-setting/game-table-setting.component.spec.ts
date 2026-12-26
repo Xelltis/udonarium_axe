@@ -7,6 +7,7 @@ import { TableBgmService } from '@axe/application/media/table-bgm.service';
 import { RolePermissionService } from '@axe/application/permission/role-permission.service';
 import { ObjectChangeService } from '@axe/application/sync/object-change.service';
 import { TabletopService } from '@axe/application/tabletop/tabletop.service';
+import { ConfirmService } from '@axe/application/ui/confirm.service';
 import { Logger } from '@axe/core/logging/logger';
 import { AudioFile } from '@axe/core/storage/audio-file';
 import { AudioStorage } from '@axe/core/storage/audio-storage';
@@ -24,6 +25,7 @@ import {
   encodeSwitchDefinition,
   newSwitchAction,
 } from '@axe/domain/tabletop/board-switch/switch-definition';
+import { ensureFogMemoryOn } from '@axe/domain/tabletop/fog/fog-memory';
 import { FilterType, GameTable, GridSnapStyle, GridType } from '@axe/domain/tabletop/game-table';
 import { TableSelecter } from '@axe/domain/tabletop/table-selecter';
 import { PLAIN_TOP_DOWN_LOOK, topDownAdviceOf } from '@axe/domain/tabletop/top-down-look';
@@ -56,6 +58,22 @@ describe('GameTableSettingComponent', () => {
 
   it('should create', () => {
     expect(component).toBeTruthy();
+  });
+
+  it('covers the ground again only once told to, as nothing brings back what was cleared', async () => {
+    const table = new GameTable('table-with-fog');
+    table.initialize();
+    const reset = vi.spyOn(ensureFogMemoryOn(table), 'reset');
+    vi.spyOn(component, 'isEditable', 'get').mockReturnValue(true);
+    component.selectedTable = table;
+
+    const ask = vi.spyOn(TestBed.inject(ConfirmService), 'ask').mockResolvedValue(false);
+    await component.resetFog();
+    expect(reset).not.toHaveBeenCalled();
+
+    ask.mockResolvedValue(true);
+    await component.resetFog();
+    expect(reset).toHaveBeenCalledTimes(1);
   });
 
   describe('with no table selected', () => {

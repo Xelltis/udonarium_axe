@@ -50,6 +50,7 @@ const TURNED_TO_MS = 1800;
 export class FeatureGuidePanelComponent {
   private readonly view = inject(FeatureGuideViewService);
   private readonly guide = inject(FeatureGuideService);
+  protected readonly onPhone = this.view.onPhone;
   private readonly panel = inject(PanelService);
   private readonly listRef = viewChild.required<ElementRef<HTMLElement>>('list');
 
