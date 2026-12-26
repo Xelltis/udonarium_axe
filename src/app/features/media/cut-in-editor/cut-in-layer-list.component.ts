@@ -5,6 +5,7 @@ import { ContextMenuService } from '@axe/application/ui/context-menu.service';
 import { buildReorderContextMenu } from '@axe/application/ui/reorder-context-menu';
 import { CutInLayer } from '@axe/domain/media/cut-in-layer';
 import { TIMELINE_ROW_H_PX } from '@axe/features/media/cut-in-editor/cut-in-timeline-geometry';
+import { KeyPressDirective } from '@axe/ui/directives/key-press.directive';
 import { type DropSide, RowReorder } from '@axe/ui/dragging/row-reorder';
 import { TranslocoModule } from '@jsverse/transloco';
 
@@ -14,7 +15,7 @@ import { TranslocoModule } from '@jsverse/transloco';
   selector: 'cut-in-layer-list',
   templateUrl: './cut-in-layer-list.component.html',
   host: { class: 'block' },
-  imports: [TranslocoModule],
+  imports: [KeyPressDirective, TranslocoModule],
 })
 export class CutInLayerListComponent {
   private readonly contextMenuService = inject(ContextMenuService);

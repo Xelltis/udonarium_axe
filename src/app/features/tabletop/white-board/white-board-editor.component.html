@@ -7,7 +7,7 @@
   (keyup)="onKeyUp($event)"
   (copy)="onCopy($event)"
   (paste)="onPaste($event)"
-  [ngClass]="isCompact() ? 'grid-cols-[56px_1fr]' : 'grid-cols-[56px_216px_1fr_196px]'"
+  [ngClass]="isCompact() ? 'grid-cols-[56px_minmax(0,1fr)]' : 'grid-cols-[56px_216px_minmax(0,1fr)_196px]'"
   (mousedown)="$event.stopPropagation()"
   appKeepTouch
 >
@@ -28,7 +28,9 @@
         } @else {
           <i class="material-icons text-[18px]!">{{ def.icon }}</i>
         }
-        <span class="text-[9px] leading-tight">{{ 'feature.whiteBoard.tool.' + def.tool | transloco }}</span>
+        <span class="text-center text-[10px] leading-tight">{{
+          'feature.whiteBoard.tool.' + def.tool | transloco
+        }}</span>
       </button>
     }
   </div>
@@ -102,9 +104,9 @@
           (ngModelChange)="setInk({ fontSize: +$event })"
         />
       </label>
-      <div class="flex items-center gap-1">
+      <div class="flex flex-wrap items-center gap-1">
         <button
-          class="rounded-ui-sm hover:bg-ui-hover cursor-pointer border border-solid px-2 py-0.5 font-bold"
+          class="rounded-ui-sm hover:bg-ui-hover min-h-6 min-w-7 cursor-pointer border border-solid px-2 py-0.5 font-bold"
           type="button"
           [class.border-ui-accent]="bold()"
           [class.border-transparent]="!bold()"
@@ -113,7 +115,7 @@
           B
         </button>
         <button
-          class="rounded-ui-sm hover:bg-ui-hover cursor-pointer border border-solid px-2 py-0.5 italic"
+          class="rounded-ui-sm hover:bg-ui-hover min-h-6 min-w-7 cursor-pointer border border-solid px-2 py-0.5 italic"
           type="button"
           [class.border-ui-accent]="italic()"
           [class.border-transparent]="!italic()"
@@ -182,7 +184,7 @@
         </span>
       </label>
 
-      <label class="flex cursor-pointer items-center gap-1.5">
+      <label class="flex min-h-6 cursor-pointer items-center gap-1.5">
         <input
           type="checkbox"
           name="board-text-shadow"
@@ -212,10 +214,10 @@
     @if (tool() === 'shape') {
       <div class="flex flex-col gap-1.5">
         <div class="font-semibold">{{ 'feature.whiteBoard.editor.shape' | transloco }}</div>
-        <div class="grid grid-cols-4 gap-1">
+        <div class="grid grid-cols-3 gap-1">
           @for (kind of shapes; track kind) {
             <button
-              class="hover:bg-ui-hover rounded-ui-sm border border-solid p-1 text-[9px]"
+              class="hover:bg-ui-hover rounded-ui-sm min-h-6 border border-solid p-1 text-[11px]"
               type="button"
               [class.border-ui-accent]="shapeKind() === kind"
               [class.border-transparent]="shapeKind() !== kind"
@@ -225,7 +227,7 @@
             </button>
           }
         </div>
-        <label class="flex cursor-pointer items-center gap-1.5">
+        <label class="flex min-h-6 cursor-pointer items-center gap-1.5">
           <input
             type="checkbox"
             name="board-filled"
@@ -246,7 +248,7 @@
             />
           </label>
         }
-        <label class="flex cursor-pointer items-center gap-1.5">
+        <label class="flex min-h-6 cursor-pointer items-center gap-1.5">
           <input
             type="checkbox"
             name="board-shadow"
@@ -262,7 +264,7 @@
       <div class="flex flex-col gap-1.5">
         <div class="font-semibold">{{ 'feature.whiteBoard.tool.path' | transloco }}</div>
         <p class="text-ui-muted leading-snug">{{ 'feature.whiteBoard.editor.pathHint' | transloco }}</p>
-        <label class="flex cursor-pointer items-center gap-1.5">
+        <label class="flex min-h-6 cursor-pointer items-center gap-1.5">
           <input type="checkbox" name="board-curved" [ngModel]="curved()" (ngModelChange)="curved.set($event)" />
           {{ 'feature.whiteBoard.editor.curved' | transloco }}
         </label>
@@ -350,19 +352,19 @@
 
     <div class="flex flex-col gap-1.5">
       <div class="font-semibold">{{ 'feature.whiteBoard.editor.paper' | transloco }}</div>
-      <label class="flex cursor-pointer items-center gap-1.5">
+      <label class="flex min-h-6 cursor-pointer items-center gap-1.5">
         <input type="checkbox" name="board-ruled" [(ngModel)]="isRuled" />
         {{ 'feature.whiteBoard.editor.ruled' | transloco }}
       </label>
-      <label class="flex cursor-pointer items-center gap-1.5">
+      <label class="flex min-h-6 cursor-pointer items-center gap-1.5">
         <input type="checkbox" name="board-snap" [ngModel]="snapping()" (ngModelChange)="snapping.set($event)" />
         {{ 'feature.whiteBoard.editor.snap' | transloco }}
       </label>
-      <label class="flex cursor-pointer items-center gap-1.5">
+      <label class="flex min-h-6 cursor-pointer items-center gap-1.5">
         <input type="checkbox" name="board-guides" [ngModel]="guiding()" (ngModelChange)="guiding.set($event)" />
         {{ 'feature.whiteBoard.editor.guides' | transloco }}
       </label>
-      <label class="flex cursor-pointer items-center gap-1.5">
+      <label class="flex min-h-6 cursor-pointer items-center gap-1.5">
         <input
           type="checkbox"
           name="board-rulers"
@@ -391,11 +393,15 @@
         </label>
       }
       <div class="flex items-center gap-3">
-        <button class="text-ui-accent cursor-pointer border-0 bg-transparent p-0" type="button" (click)="clearBoard()">
+        <button
+          class="text-ui-accent min-h-6 cursor-pointer border-0 bg-transparent p-0"
+          type="button"
+          (click)="clearBoard()"
+        >
           {{ 'feature.whiteBoard.editor.clear' | transloco }}
         </button>
         <button
-          class="text-ui-accent cursor-pointer border-0 bg-transparent p-0"
+          class="text-ui-accent min-h-6 cursor-pointer border-0 bg-transparent p-0"
           type="button"
           (click)="saveAsPicture()"
         >
@@ -445,11 +451,11 @@
           [(ngModel)]="settings.boardColor"
         />
       </label>
-      <label class="flex cursor-pointer items-center gap-1.5">
+      <label class="flex min-h-6 cursor-pointer items-center gap-1.5">
         <input type="checkbox" name="board-see-through" [(ngModel)]="settings.isSeeThrough" />
         {{ 'feature.whiteBoard.settings.seeThrough' | transloco }}
       </label>
-      <label class="flex cursor-pointer items-center gap-1.5" [class.opacity-40]="!settings.setsTables">
+      <label class="flex min-h-6 cursor-pointer items-center gap-1.5" [class.opacity-40]="!settings.setsTables">
         <input
           type="checkbox"
           name="board-every-table"
@@ -488,11 +494,11 @@
           />
         </label>
       }
-      <label class="flex cursor-pointer items-center gap-1.5">
+      <label class="flex min-h-6 cursor-pointer items-center gap-1.5">
         <input type="checkbox" name="board-shadow" [(ngModel)]="settings.isDropShadow" />
         {{ 'feature.whiteBoard.settings.dropShadow' | transloco }}
       </label>
-      <label class="flex cursor-pointer items-center gap-1.5">
+      <label class="flex min-h-6 cursor-pointer items-center gap-1.5">
         <input type="checkbox" name="board-lock" [(ngModel)]="settings.isLock" />
         {{ 'feature.whiteBoard.settings.lock' | transloco }}
       </label>
@@ -502,7 +508,7 @@
   <div class="flex min-w-0 flex-col">
     <div
       data-panel-ground
-      class="bg-ui-panel border-ui-border-panel flex items-center gap-2 border-b border-solid px-2 py-1"
+      class="bg-ui-panel border-ui-border-panel flex flex-wrap items-center gap-x-2 gap-y-1 border-b border-solid px-2 py-1"
     >
       @if (isCompact()) {
         <button
@@ -685,6 +691,7 @@
           <i class="material-icons text-[16px]!">remove</i>
         </button>
         <select
+          [attr.aria-label]="'feature.whiteBoard.editor.zoom' | transloco"
           class="bg-ui-input rounded-ui-sm w-16 px-1 py-0.5 text-center"
           name="board-zoom"
           [ngModel]="stage.zoom()"

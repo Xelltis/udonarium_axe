@@ -55,6 +55,7 @@
       (dragover)="onLayerDragOver(layer, $event)"
       (drop)="onLayerDrop($event)"
       (dragend)="onLayerDragEnd()"
+      appKeyPress
       (click)="setActive(layer)"
     >
       <div class="flex items-center gap-1">
@@ -68,6 +69,7 @@
         <i class="material-icons text-ui-dim text-[15px]!">{{ layerIcon(layer.kind) }}</i>
         @if (renamingLayerId() === layer.id) {
           <input
+            [attr.aria-label]="'feature.media.cutInEditor.layerName' | transloco"
             class="bg-ui-input rounded-ui-sm min-w-0 flex-1 px-1"
             type="text"
             draggable="false"

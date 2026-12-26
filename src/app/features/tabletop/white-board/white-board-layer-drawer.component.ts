@@ -3,6 +3,7 @@ import { TRANSLATE_FN } from '@axe/application/i18n/translate.token';
 import { MapLayer } from '@axe/domain/map-editor/scene';
 import { TabletopObject } from '@axe/domain/tabletop/tabletop-object';
 import { LayerGroup } from '@axe/features/tabletop/white-board/white-board-scene';
+import { KeyPressDirective } from '@axe/ui/directives/key-press.directive';
 import { TextTooltipDirective } from '@axe/ui/directives/text-tooltip.directive';
 import { TranslocoModule } from '@jsverse/transloco';
 
@@ -27,7 +28,7 @@ export type LayerDrawerAction =
   selector: 'white-board-layer-drawer',
   templateUrl: './white-board-layer-drawer.component.html',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [TextTooltipDirective, TranslocoModule],
+  imports: [KeyPressDirective, TextTooltipDirective, TranslocoModule],
   host: { class: 'contents' },
 })
 export class WhiteBoardLayerDrawerComponent {
@@ -45,8 +46,10 @@ export class WhiteBoardLayerDrawerComponent {
 
   readonly action = output<LayerDrawerAction>();
 
+  /** What a layer is called: a name of its own, or what it holds for one named after its kind as it was made. */
   protected layerName(layer: MapLayer): string {
-    return layer.name?.length ? layer.name : this.t(`feature.whiteBoard.layer.${layer.kind}`);
+    const named = !!layer.name && layer.name !== layer.kind;
+    return named ? layer.name : this.t(`feature.whiteBoard.layer.${layer.kind}`);
   }
 
   protected groupLabel(group: LayerGroup): string {

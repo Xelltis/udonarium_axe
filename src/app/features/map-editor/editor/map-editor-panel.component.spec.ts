@@ -1,3 +1,4 @@
+import { signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { RASTER_IMAGE_LOADER } from '@axe/application/file/raster-image-loader';
 import { SCENE_IMAGE_EXPORTER } from '@axe/application/file/scene-image-exporter';
@@ -6,6 +7,7 @@ import { TabletopService } from '@axe/application/tabletop/tabletop.service';
 import { ModalService } from '@axe/application/ui/modal.service';
 import { PanelService } from '@axe/application/ui/panel.service';
 import { ShortcutScopeService } from '@axe/application/ui/shortcut-scope.service';
+import { ViewportService } from '@axe/application/ui/viewport.service';
 import { ImageStorage } from '@axe/core/storage/image-storage';
 import { pointToCell } from '@axe/domain/map-editor/grid-cells';
 import { sceneReliefChunks } from '@axe/domain/map-editor/relief';
@@ -27,6 +29,7 @@ import { MapEditorState } from '@axe/features/map-editor/editor/map-editor-state
 import { exportSceneToBlob } from '@axe/infrastructure/map-editor/export-image';
 import { loadRasterImage } from '@axe/infrastructure/map-editor/raster-image';
 import { TEST_PROVIDERS } from '@axe/testing/test-providers';
+import { PanelBody } from '@axe/ui/components/ui-panel/panel-body';
 
 /** The gesture is private; the tests borrow its name to reach it. */
 function gestureOf(component: MapEditorPanelComponent): MapEditorGesture {
@@ -715,6 +718,27 @@ describe('MapEditorPanelComponent', () => {
 
     expect(component['state'].current.cols).toBe(7);
     expect(component['state'].current.rows).toBe(6);
+  });
+});
+
+describe('MapEditorPanelComponent in the panel it is drawn in', () => {
+  it.each([
+    { screen: 'a phone, where the settings and the layers are drawers', compact: true, asked: 0 },
+    { screen: 'a wider screen, as wide as its columns stand side by side', compact: false, asked: 810 },
+  ])('asks for its columns to be stacked below the width of $screen', async ({ compact, asked }) => {
+    const askNarrowBelow = vi.fn(() => () => {});
+    await TestBed.configureTestingModule({
+      imports: [MapEditorPanelComponent],
+      providers: [
+        ...TEST_PROVIDERS,
+        { provide: PanelBody, useValue: { fit: signal({ narrow: false, low: false }), askNarrowBelow } },
+        { provide: ViewportService, useValue: { isCompact: signal(compact) } },
+      ],
+    }).compileComponents();
+
+    TestBed.createComponent(MapEditorPanelComponent).detectChanges();
+
+    expect(askNarrowBelow.mock.calls).toEqual([[asked]]);
   });
 });
 

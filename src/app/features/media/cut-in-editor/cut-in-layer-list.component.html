@@ -14,6 +14,7 @@
       [class.border-b-ui-accent]="dragging.isDropAfter(layer)"
       [class.border-b]="dragging.isDropAfter(layer)"
       [attr.draggable]="isEditable() ? 'true' : null"
+      appKeyPress
       (click)="selectLayer.emit(layer)"
       (dragstart)="onDragStart(layer)"
       (dragover)="onDragOver($event, layer, row)"

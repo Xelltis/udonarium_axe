@@ -2,6 +2,7 @@
   <div class="narrow:flex-col narrow:items-stretch mb-1 flex items-start gap-3">
     <div
       class="bg-ui-input border-ui-border-panel rounded-ui-sm group relative size-24 shrink-0 cursor-pointer overflow-hidden border border-solid"
+      appKeyPress
       (click)="openCutInImageModal()"
       [title]="'feature.media.cutIn.selectImageTitle' | transloco"
       role="button"
@@ -39,6 +40,7 @@
           'feature.media.cutIn.nameLabel' | transloco
         }}</label>
         <input
+          [attr.aria-label]="'feature.media.cutIn.nameLabel' | transloco"
           class="bg-ui-input border-ui-border-panel text-ui-text rounded-ui-sm focus:border-ui-accent box-border w-full border border-solid px-2 py-1.25 text-[13px] transition-[border-color] outline-none disabled:cursor-not-allowed disabled:opacity-50"
           name="cut-in-name"
           [(ngModel)]="cutInName"
@@ -120,9 +122,12 @@
 
   <div class="mb-1 flex items-end gap-2.5">
     <div class="mb-1 flex min-w-0 flex-1 flex-col gap-1">
-      <label class="text-ui-muted text-[11px] font-semibold tracking-[0.04em] uppercase">Width</label>
+      <label class="text-ui-muted text-[11px] font-semibold tracking-[0.04em] uppercase">{{
+        'feature.tabletop.tableSetting.width' | transloco
+      }}</label>
       <input
         class="bg-ui-input border-ui-border-panel text-ui-text rounded-ui-sm focus:border-ui-accent box-border w-full border border-solid px-2 py-1.25 text-[13px] transition-[border-color] outline-none disabled:cursor-not-allowed disabled:opacity-50"
+        [attr.aria-label]="'feature.tabletop.tableSetting.width' | transloco"
         name="cut-in-width"
         [ngModel]="cutInWidth"
         (change)="cutInWidth = $any($event.target).valueAsNumber; $any($event.target).value = cutInWidth"
@@ -133,9 +138,12 @@
       />
     </div>
     <div class="mb-1 flex min-w-0 flex-1 flex-col gap-1">
-      <label class="text-ui-muted text-[11px] font-semibold tracking-[0.04em] uppercase">Height</label>
+      <label class="text-ui-muted text-[11px] font-semibold tracking-[0.04em] uppercase">{{
+        'feature.tabletop.tableSetting.height' | transloco
+      }}</label>
       <input
         class="bg-ui-input border-ui-border-panel text-ui-text rounded-ui-sm focus:border-ui-accent box-border w-full border border-solid px-2 py-1.25 text-[13px] transition-[border-color] outline-none disabled:cursor-not-allowed disabled:opacity-50"
+        [attr.aria-label]="'feature.tabletop.tableSetting.height' | transloco"
         name="cut-in-height"
         [ngModel]="cutInHeight"
         (change)="cutInHeight = $any($event.target).valueAsNumber; $any($event.target).value = cutInHeight"
@@ -177,7 +185,8 @@
     }}</label>
     <div class="flex items-center gap-2">
       <input
-        class="flex-1 [accent-color:var(--ui-accent)] disabled:cursor-not-allowed disabled:opacity-50"
+        [attr.aria-label]="'feature.media.cutIn.xPosition' | transloco"
+        class="min-w-0 flex-1 [accent-color:var(--ui-accent)] disabled:cursor-not-allowed disabled:opacity-50"
         name="cut-in-x-pos"
         [(ngModel)]="cutInX_Pos"
         type="range"
@@ -186,6 +195,7 @@
         [disabled]="!isEditable()"
       />
       <input
+        [attr.aria-label]="'feature.media.cutIn.xPosition' | transloco"
         class="bg-ui-input border-ui-border-panel text-ui-text rounded-ui-sm focus:border-ui-accent box-border w-16! shrink-0 border border-solid px-2 py-1.25 text-right text-[13px] transition-[border-color] outline-none disabled:cursor-not-allowed disabled:opacity-50"
         name="cut-in-x-pos-num"
         [(ngModel)]="cutInX_Pos"
@@ -203,7 +213,8 @@
     }}</label>
     <div class="flex items-center gap-2">
       <input
-        class="flex-1 [accent-color:var(--ui-accent)] disabled:cursor-not-allowed disabled:opacity-50"
+        [attr.aria-label]="'feature.media.cutIn.yPosition' | transloco"
+        class="min-w-0 flex-1 [accent-color:var(--ui-accent)] disabled:cursor-not-allowed disabled:opacity-50"
         name="cut-in-y-pos"
         [(ngModel)]="cutInY_Pos"
         type="range"
@@ -212,6 +223,7 @@
         [disabled]="!isEditable()"
       />
       <input
+        [attr.aria-label]="'feature.media.cutIn.yPosition' | transloco"
         class="bg-ui-input border-ui-border-panel text-ui-text rounded-ui-sm focus:border-ui-accent box-border w-16! shrink-0 border border-solid px-2 py-1.25 text-right text-[13px] transition-[border-color] outline-none disabled:cursor-not-allowed disabled:opacity-50"
         name="cut-in-y-pos-num"
         [(ngModel)]="cutInY_Pos"
@@ -243,6 +255,7 @@
         'feature.media.cutIn.playSeconds' | transloco
       }}</label>
       <input
+        [attr.aria-label]="'feature.media.cutIn.playSeconds' | transloco"
         class="bg-ui-input border-ui-border-panel text-ui-text rounded-ui-sm focus:border-ui-accent box-border w-full border border-solid px-2 py-1.25 text-[13px] transition-[border-color] outline-none disabled:cursor-not-allowed disabled:opacity-50"
         name="cut-in-out-time"
         [(ngModel)]="cutInOutTime"
@@ -265,6 +278,7 @@
         'feature.media.cutIn.tagName' | transloco
       }}</label>
       <input
+        [attr.aria-label]="'feature.media.cutIn.tagName' | transloco"
         class="bg-ui-input border-ui-border-panel text-ui-text rounded-ui-sm focus:border-ui-accent box-border w-full border border-solid px-2 py-1.25 text-[13px] transition-[border-color] outline-none disabled:cursor-not-allowed disabled:opacity-50"
         name="cut-in-tag-name"
         [(ngModel)]="cutInTagName"
@@ -343,6 +357,7 @@
         'feature.media.cutIn.youtubeUrl' | transloco
       }}</label>
       <input
+        [attr.aria-label]="'feature.media.cutIn.youtubeUrl' | transloco"
         class="bg-ui-input border-ui-border-panel text-ui-text rounded-ui-sm focus:border-ui-accent box-border w-full border border-solid px-2 py-1.25 text-[13px] transition-[border-color] outline-none disabled:cursor-not-allowed disabled:opacity-50"
         name="cut-in-video-url"
         [(ngModel)]="cutInVideoURL"
@@ -356,7 +371,8 @@
       }}</label>
       <div class="flex items-center gap-2">
         <input
-          class="flex-1 [accent-color:var(--ui-accent)] disabled:cursor-not-allowed disabled:opacity-50"
+          [attr.aria-label]="'feature.media.cutIn.youtubeVolume' | transloco"
+          class="min-w-0 flex-1 [accent-color:var(--ui-accent)] disabled:cursor-not-allowed disabled:opacity-50"
           name="cut-in-video-volume"
           [(ngModel)]="cutInVideoVolume"
           type="range"
@@ -366,6 +382,7 @@
           [disabled]="!isEditable()"
         />
         <input
+          [attr.aria-label]="'feature.media.cutIn.youtubeVolume' | transloco"
           class="bg-ui-input border-ui-border-panel text-ui-text rounded-ui-sm focus:border-ui-accent box-border w-16! shrink-0 border border-solid px-2 py-1.25 text-right text-[13px] transition-[border-color] outline-none disabled:cursor-not-allowed disabled:opacity-50"
           name="cut-in-video-volume-num"
           [(ngModel)]="cutInVideoVolume"
@@ -389,12 +406,13 @@
         'feature.media.cutIn.modelSection' | transloco
       }}</label>
       @if (isEditable() && cutIn(); as shown) {
-        <piece-model-fields [target]="$any(shown)" />
+        <piece-model-fields class="text-base" [target]="$any(shown)" />
       }
       @if (model().shown) {
         <div class="flex items-center gap-2">
           <span class="text-ui-muted shrink-0 text-[11px]">{{ 'feature.media.cutIn.modelAct' | transloco }}</span>
           <select
+            [attr.aria-label]="'feature.media.cutIn.modelAct' | transloco"
             class="bg-ui-input border-ui-border-panel text-ui-text rounded-ui-sm min-w-0 flex-1 border border-solid px-2 py-1 text-[13px] disabled:cursor-not-allowed disabled:opacity-50"
             data-testid="cut-in-model-act"
             [ngModel]="model().act"

@@ -42,6 +42,9 @@
           class="rounded-ui-sm flex aspect-square items-center justify-center border border-solid p-1"
           [class.border-ui-accent]="state.stampId() === def.id"
           [class.border-ui-border-panel]="state.stampId() !== def.id"
+          [title]="'feature.mapEditor.stamps.' + def.id | transloco"
+          [attr.aria-label]="'feature.mapEditor.stamps.' + def.id | transloco"
+          [attr.aria-pressed]="state.stampId() === def.id"
           (click)="selectStamp(def.id)"
         >
           <img class="size-full" [src]="stampDataUri(def, state.stampColor())" alt="" />
@@ -102,6 +105,7 @@
           <span class="text-ui-muted text-[10px]">{{ 'feature.mapEditor.props.stampColorAuto' | transloco }}</span>
         </label>
         <input
+          [attr.aria-label]="'feature.mapEditor.props.color' | transloco"
           type="color"
           [ngModel]="state.stampColor() ?? '#1a1a1a'"
           [disabled]="state.stampColor() === null"
