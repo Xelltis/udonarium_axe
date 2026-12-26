@@ -1,6 +1,7 @@
 import {
   emitCcfoliaRoomDropped,
   emitFileLoaded,
+  emitFilesLoading,
   emitFilesTooLarge,
   emitImageDropped,
   emitMapFileDropped,
@@ -136,6 +137,10 @@ interface LoadRun {
   readonly tooLarge: FileTooLarge[];
   /** The names of the pictures inside a zip that were over the size limit and were taken in made smaller. */
   readonly shrunk: string[];
+  /** The names of the files dropped or chosen that nothing could be made of. */
+  readonly unread: string[];
+  /** Whether something was made of the file being read, or was refused with a word of its own. */
+  known: boolean;
   /** Asked before each file inside a zip; once it answers false, the rest of the load is left. */
   readonly stillWanted: () => boolean;
   dataRead: boolean;
@@ -301,18 +306,21 @@ export class FileArchiver {
    * every load, an earlier load's answers holding nothing here.
    *
    * A zip that cannot be read is logged rather than thrown, so whether a save's data was read at all
-   * is answered in the result. Given `stillWanted`, it is asked before each file inside a zip, and the
+   * is answered in the result. It is announced with the files too large, as is any other file nothing
+   * could be made of, unless the caller says it `tellsItself`. Given `stillWanted`, it is asked before each file inside a zip, and the
    * rest is left once it answers false.
    */
   async load(
     files: File[] | FileList,
     dropPoint?: { x: number; y: number },
-    options: { stillWanted?: () => boolean; check?: LoadCheck } = {}
+    options: { stillWanted?: () => boolean; check?: LoadCheck; tellsItself?: boolean } = {}
   ): Promise<LoadResult> {
     const guard = this.reloadCheck;
     this.beginCheck(guard, options.check ?? 'ask');
     try {
-      const run = await this.loadRun(files, dropPoint, options);
+      const running = this.loadRun(files, dropPoint, options);
+      if (options.check !== 'quiet') emitFilesLoading({ done: running });
+      const run = await running;
       return guard && !guard.isLoadOk() ? { ...run, declined: true } : run;
     } finally {
       guard?.reset();
@@ -332,11 +340,13 @@ export class FileArchiver {
   private async loadRun(
     files: File[] | FileList,
     dropPoint: { x: number; y: number } | undefined,
-    options: { stillWanted?: () => boolean }
+    options: { stillWanted?: () => boolean; tellsItself?: boolean }
   ): Promise<LoadResult> {
     const run: LoadRun = {
       tooLarge: [],
       shrunk: [],
+      unread: [],
+      known: false,
       stillWanted: options.stillWanted ?? (() => true),
       dataRead: false,
       images: [],
@@ -350,8 +360,13 @@ export class FileArchiver {
       Logger.warn('[FileArchiver] parts.xml は data.xml と一緒に読み込んでください');
     }
     await this.loadFiles(loose, dropPoint, true, run, along ?? undefined);
-    if (run.tooLarge.length > 0 || run.shrunk.length > 0) {
-      emitFilesTooLarge({ files: run.tooLarge, ...(run.shrunk.length > 0 ? { shrunk: run.shrunk } : {}) });
+    const unread = options.tellsItself ? [] : run.unread;
+    if (run.tooLarge.length > 0 || run.shrunk.length > 0 || unread.length > 0) {
+      emitFilesTooLarge({
+        files: run.tooLarge,
+        ...(run.shrunk.length > 0 ? { shrunk: run.shrunk } : {}),
+        ...(unread.length > 0 ? { unread } : {}),
+      });
     }
     return { dataRead: run.dataRead, images: run.images, audios: run.audios, models: run.models };
   }
@@ -368,6 +383,7 @@ export class FileArchiver {
 
     let droppedImageCount = 0;
     for (const file of loadFiles) {
+      if (placesDroppedImages) run.known = false;
       if (isMapFileName(file.name)) {
         emitMapFileDropped({ file });
         emitFileLoaded();
@@ -385,6 +401,7 @@ export class FileArchiver {
       await this.handleModel(file, run);
       await this.handleText(file, dropPoint, run, along);
       await this.handleZip(file, dropPoint, run);
+      if (placesDroppedImages && !run.known) run.unread.push(file.name);
       emitFileLoaded();
     }
   }
@@ -408,6 +425,8 @@ export class FileArchiver {
     const run: LoadRun = {
       tooLarge: [],
       shrunk: [],
+      unread: [],
+      known: false,
       stillWanted: () => true,
       dataRead: false,
       images: [],
@@ -471,6 +490,7 @@ export class FileArchiver {
     handsBackTooLarge: boolean
   ): Promise<boolean> {
     if (!file.type.startsWith('image/')) return false;
+    run.known = true;
     // With no guard there is nothing to stop it.
     if (!(this.reloadCheck?.isLoadOk() ?? true)) return false;
     return this.takeImage(file, dropPoint, run, handsBackTooLarge);
@@ -511,6 +531,7 @@ export class FileArchiver {
   private async handleAudio(given: File, run: LoadRun) {
     const file = asSound(given);
     if (!file) return;
+    run.known = true;
     if (file.size > MAX_LOADED_AUDIO_BYTES) {
       Logger.warn(`[FileArchiver] ファイルサイズ制限超過: ${file.name} (${(file.size / 1024 / 1024).toFixed(2)}MB)`);
       run.tooLarge.push({ name: file.name, kind: 'audio', limitBytes: MAX_LOADED_AUDIO_BYTES });
@@ -528,12 +549,14 @@ export class FileArchiver {
   private async handleModel(file: File, run: LoadRun) {
     if (file.type !== MODEL_TYPE && !/\.(glb|vrm|vrma)$/i.test(file.name)) return;
     if (file.size > MAX_LOADED_MODEL_BYTES) {
+      run.known = true;
       Logger.warn(`[FileArchiver] ファイルサイズ制限超過: ${file.name} (${(file.size / 1024 / 1024).toFixed(2)}MB)`);
       run.tooLarge.push({ name: file.name, kind: 'model', limitBytes: MAX_LOADED_MODEL_BYTES });
       return;
     }
     const facts = gltfFactsOf(await FileReaderUtil.readAsArrayBufferAsync(file));
     if (!facts) return;
+    run.known = true;
     if (facts.triangles > MAX_MODEL_TRIANGLES) {
       Logger.warn(`[FileArchiver] 三角形数の上限超過: ${file.name} (${facts.triangles})`);
       run.tooLarge.push({ name: file.name, kind: 'model', limitBytes: MAX_LOADED_MODEL_BYTES });
@@ -562,11 +585,13 @@ export class FileArchiver {
       : ASSET_NOTE_FILES.has(name)
         ? (this.reloadCheck?.isLoadOk() ?? true)
         : true;
+    if (!isLoadOk) run.known = true;
 
     if (isLoadOk) {
       try {
         const xmlElement: Element | null = xml2element(await FileReaderUtil.readAsTextAsync(file));
         if (xmlElement) {
+          run.known = true;
           if (name === 'data.xml') run.dataRead = true;
           const alongData = name === 'data.xml' && along ? { along } : {};
           emitXmlLoaded({ xmlElement, dropPoint, ...alongData });
@@ -584,11 +609,14 @@ export class FileArchiver {
       entries = await readZipEntries(file);
     } catch (reason) {
       Logger.warn('[FileArchiver] ZIP読み込みエラー', reason);
+      if (reason instanceof ZipCodeUnavailableError) run.known = true;
       this.noticeCodeUnavailable(reason);
       return;
     }
+    // A zip with nothing in it for the app is known by none of its files being so.
     const ccfoliaFolder = ccfoliaRoomFolderOf(entries.map((entry) => entry.name));
     if (ccfoliaFolder !== null) {
+      run.known = true;
       const inFolder = entries
         .filter((entry) => entry.name.startsWith(ccfoliaFolder))
         .map((entry) => ({ ...entry, name: entry.name.slice(ccfoliaFolder.length) }));
@@ -596,34 +624,44 @@ export class FileArchiver {
       return;
     }
     if ((await stampPackFolderOf(entries)) !== null) {
+      run.known = true;
       emitStampPackDropped({ entries });
       return;
     }
 
     if ((await scenarioPackFolderOf(entries)) !== null) {
+      run.known = true;
       emitScenarioPackDropped({ entries, fileName: file.name });
       return;
     }
 
     if (await isShelfArchive(entries)) {
+      run.known = true;
       emitShelfDropped({ entries });
       return;
     }
 
-    if (!(await this.roomLoadAgreed(entries, file.name))) return;
+    if (!(await this.roomLoadAgreed(entries, file.name))) {
+      run.known = true;
+      return;
+    }
     const isolated = isNetworkIsolated();
 
     // Pictures first, so the room data beside them can be read under the ids they were stored as.
     const renamed = new Map<string, string>();
     const rest: File[] = [];
     for (const entry of entries) {
-      if (!run.stillWanted()) return;
+      if (!run.stillWanted()) {
+        run.known = true;
+        return;
+      }
       try {
         const type = entry.type || (await imageTypeOf(entry.blob));
         const name = baseNameOf(entry.name);
         const saved = type.startsWith('image/') && SAVED_IMAGE_NAME.test(name);
         const file = new File([entry.blob], name, { type });
         if (type.startsWith('image/') && (!saved || file.size > MAX_LOADED_IMAGE_BYTES)) {
+          run.known = true;
           await this.loadArchivedImage(file, renamed, run);
         } else {
           rest.push(file);

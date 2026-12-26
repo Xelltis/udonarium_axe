@@ -55,7 +55,7 @@ export class RoomFilesService {
    */
   async loadAgreed(file: File): Promise<boolean> {
     if (!this.rolePermission.canEditTabletop()) return false;
-    const { dataRead } = await this.fileArchiver.load([file], undefined, { check: 'agreed' });
+    const { dataRead } = await this.fileArchiver.load([file], undefined, { check: 'agreed', tellsItself: true });
     return dataRead;
   }
 

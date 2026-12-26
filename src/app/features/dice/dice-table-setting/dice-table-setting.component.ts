@@ -17,6 +17,7 @@ import { DiceTable } from '@axe/domain/dice/dice-table';
 import { UiEmptyActionComponent } from '@axe/ui/components/empty-state/empty-action.component';
 import { UiEmptyStateComponent } from '@axe/ui/components/empty-state/empty-state.component';
 import { UiListDetailComponent } from '@axe/ui/components/list-detail/list-detail.component';
+import { KeyPressDirective } from '@axe/ui/directives/key-press.directive';
 import { NgSelectWindowDirective } from '@axe/ui/directives/ng-select-window.directive';
 import { TextTooltipDirective } from '@axe/ui/directives/text-tooltip.directive';
 import { TranslocoModule } from '@jsverse/transloco';
@@ -28,6 +29,7 @@ import { NgSelectComponent } from '@ng-select/ng-select';
   templateUrl: './dice-table-setting.component.html',
   host: { class: 'block h-full' },
   imports: [
+    KeyPressDirective,
     UiListDetailComponent,
     TextTooltipDirective,
     FormsModule,

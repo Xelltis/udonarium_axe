@@ -1,6 +1,11 @@
 <div class="flex size-full flex-col gap-2 p-2 text-sm">
-  <p class="text-xs opacity-80">{{ 'feature.character.import.description' | transloco }}</p>
-  <ul class="list-inside list-disc text-xs opacity-70">
+  <p class="text-xs">{{ 'feature.character.import.description' | transloco }}</p>
+  @if (!canEdit) {
+    <p class="text-ui-muted m-0 text-xs" data-testid="character-import-closed">
+      {{ 'common.seat.cannotMakeCharacter' | transloco }}
+    </p>
+  }
+  <ul class="text-ui-muted m-0 list-outside list-disc pl-4 text-xs">
     <li>{{ 'feature.character.import.sourceCcfolia' | transloco }}</li>
     <li>{{ 'feature.character.import.sourceCharasheet' | transloco }}</li>
     <li>{{ 'feature.character.import.sourceAppspot' | transloco }}</li>
@@ -8,7 +13,7 @@
   </ul>
 
   <textarea
-    class="min-h-40 w-full flex-1 resize-none rounded-sm border border-gray-400 bg-white/90 p-2 font-mono text-xs text-gray-900"
+    class="rounded-ui-sm border-ui-border-panel bg-ui-input text-ui-text placeholder:text-ui-dim min-h-40 w-full flex-1 resize-none border border-solid p-2 font-mono text-xs"
     [(ngModel)]="text"
     name="import-text"
     [disabled]="busy()"
@@ -17,13 +22,11 @@
 
   @if (feedback(); as message) {
     <p
-      class="rounded-sm px-2 py-1 text-xs"
-      [class.bg-green-200]="message.kind === 'success'"
-      [class.text-green-900]="message.kind === 'success'"
-      [class.bg-yellow-200]="message.kind === 'warning'"
-      [class.text-yellow-900]="message.kind === 'warning'"
-      [class.bg-red-200]="message.kind === 'error'"
-      [class.text-red-900]="message.kind === 'error'"
+      class="rounded-ui-sm bg-ui-elevated m-0 border border-solid border-current px-2 py-1 text-xs"
+      role="status"
+      [class.text-ui-success]="message.kind === 'success'"
+      [class.text-ui-warning]="message.kind === 'warning'"
+      [class.text-ui-danger]="message.kind === 'error'"
     >
       {{ message.text }}
     </p>
@@ -31,7 +34,7 @@
 
   <div class="flex gap-2">
     <button
-      class="rounded-sm bg-blue-600 px-3 py-1 text-white disabled:opacity-50"
+      class="rounded-ui-sm bg-ui-accent-solid hover:bg-ui-accent-solid-hover cursor-pointer border-none px-3 py-1 text-white transition-[background] disabled:cursor-not-allowed disabled:opacity-40"
       (click)="importCharacter()"
       [disabled]="busy() || !canEdit"
     >
@@ -46,28 +49,32 @@
   </div>
 
   <details class="@container text-xs">
-    <summary class="cursor-pointer opacity-80">
+    <summary class="cursor-pointer">
       {{ 'feature.character.import.capability.title' | transloco }}
     </summary>
     <div class="mt-2 overflow-x-auto @max-xl:hidden">
       <table class="border-collapse text-center text-[11px]">
         <thead>
           <tr>
-            <th class="border border-gray-300 px-1 py-0.5"></th>
+            <th class="border-ui-border-panel border border-solid px-1 py-0.5"></th>
             @for (source of sources; track source.id) {
-              <th class="border border-gray-300 px-1 py-0.5 font-normal">{{ source.labelKey | transloco }}</th>
+              <th class="border-ui-border-panel border border-solid px-1 py-0.5 font-normal">
+                {{ source.labelKey | transloco }}
+              </th>
             }
           </tr>
         </thead>
         <tbody>
           @for (dataType of dataTypes; track dataType.id) {
             <tr>
-              <th class="border border-gray-300 px-1 py-0.5 text-left font-normal whitespace-nowrap">
+              <th
+                class="border-ui-border-panel border border-solid px-1 py-0.5 text-left font-normal whitespace-nowrap"
+              >
                 {{ dataType.labelKey | transloco }}
               </th>
               @for (source of sources; track source.id) {
                 <td
-                  class="border border-gray-300 px-1 py-0.5"
+                  class="border-ui-border-panel border border-solid px-1 py-0.5"
                   [title]="levelLabelKey(source.id, dataType.id) | transloco"
                 >
                   {{ levelSymbol(source.id, dataType.id) }}
@@ -91,19 +98,19 @@
         </dd>
       }
     </dl>
-    <p class="mt-1 opacity-70">{{ 'feature.character.import.capability.legend' | transloco }}</p>
+    <p class="text-ui-muted mt-1">{{ 'feature.character.import.capability.legend' | transloco }}</p>
   </details>
 
   <details class="text-xs">
-    <summary class="cursor-pointer opacity-80">
+    <summary class="cursor-pointer">
       {{ 'feature.character.import.capability.systemsTitle' | transloco }}
     </summary>
-    <p class="mt-1 opacity-70">{{ 'feature.character.import.capability.verifiedNote' | transloco }}</p>
+    <p class="text-ui-muted mt-1">{{ 'feature.character.import.capability.verifiedNote' | transloco }}</p>
     <div class="mt-2 max-h-60 overflow-y-auto">
       @for (source of sources; track source.id) {
         <div class="mb-2">
           <div class="font-semibold">{{ source.labelKey | transloco }}</div>
-          <div class="opacity-70">{{ source.systemsCoverageKey | transloco }}</div>
+          <div class="text-ui-muted">{{ source.systemsCoverageKey | transloco }}</div>
           <div class="leading-relaxed">
             @for (system of source.systems; track $index) {
               <span class="mr-1 inline-block">

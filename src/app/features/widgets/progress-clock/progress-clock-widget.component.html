@@ -55,6 +55,7 @@
         [class]="look().close"
         data-testid="progress-clocks-close"
         [attr.aria-label]="'common.button.close' | transloco"
+        [title]="'common.button.close' | transloco"
         (click)="close()"
       >
         <i class="material-icons text-[18px]!" aria-hidden="true">close</i>
@@ -185,7 +186,7 @@
                 data-testid="progress-clock-remove"
                 [attr.aria-label]="'common.button.delete' | transloco"
                 [appTextTooltip]="'common.button.delete' | transloco"
-                (click)="clocks.remove(one.clock)"
+                (click)="remove(one)"
               >
                 <i class="material-icons text-[16px]!" aria-hidden="true">delete</i>
               </button>

@@ -2,6 +2,7 @@ import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@a
 import { AgentToolRunner } from '@axe/application/agent/agent-tool-runner.service';
 import { type AiLinkTab, AiLinkViewService } from '@axe/application/agent/ai-link-view.service';
 import { RolePermissionService } from '@axe/application/permission/role-permission.service';
+import { ClipboardService } from '@axe/application/ui/clipboard.service';
 import { AGENT_BRIDGE_PORT, AGENT_TRUSTED_ORIGINS, type AgentScope } from '@axe/core/agent/agent-protocol';
 import { agentToolOf } from '@axe/core/agent/agent-tools';
 import { canRoleEdit } from '@axe/domain/peer/peer-role';
@@ -31,6 +32,7 @@ export class AiLinkPanelComponent {
   protected readonly link = inject(AiLinkService);
   protected readonly runner = inject(AgentToolRunner);
   private readonly permission = inject(RolePermissionService);
+  private readonly clipboard = inject(ClipboardService);
 
   protected readonly view = inject(AiLinkViewService);
 
@@ -127,12 +129,7 @@ export class AiLinkPanelComponent {
 
   protected async copy(which: 'code' | 'desktop'): Promise<void> {
     const text = which === 'code' ? this.claudeCodeCommand() : this.claudeDesktopConfig();
-    try {
-      await navigator.clipboard.writeText(text);
-      this.copied.set(which);
-    } catch {
-      this.copied.set(null);
-    }
+    this.copied.set((await this.clipboard.copy(text)) ? which : null);
   }
 
   protected timeOf(at: number): string {

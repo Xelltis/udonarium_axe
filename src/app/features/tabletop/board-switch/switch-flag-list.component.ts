@@ -3,6 +3,7 @@ import { TRANSLATE_FN } from '@axe/application/i18n/translate.token';
 import { ObjectChangeService } from '@axe/application/sync/object-change.service';
 import { BoardSwitchService } from '@axe/application/tabletop/board-switch.service';
 import { SwitchFlagService } from '@axe/application/tabletop/switch-flag.service';
+import { ConfirmService } from '@axe/application/ui/confirm.service';
 import { ObjectStore } from '@axe/core/sync/object-store';
 import { BoardSwitch } from '@axe/domain/tabletop/board-switch/board-switch';
 import { SwitchFlag, switchUsesFlag } from '@axe/domain/tabletop/board-switch/switch-flag';
@@ -34,6 +35,7 @@ export class SwitchFlagListComponent {
   private readonly objectStore = inject(ObjectStore);
   private readonly objectChange = inject(ObjectChangeService);
   private readonly blockFaces = inject(BlockFaceService);
+  private readonly confirm = inject(ConfirmService);
   private readonly t = inject(TRANSLATE_FN);
 
   protected readonly canEdit = inject(BoardSwitchService).canEdit;
@@ -79,11 +81,17 @@ export class SwitchFlagListComponent {
     field.value = String(flag.amount);
   }
 
-  protected resetAll(): void {
-    this.flagService.resetAll();
+  protected async resetAll(): Promise<void> {
+    const asked = await this.confirm.ask({
+      message: this.t('feature.boardSwitch.flags.resetAllConfirm'),
+      okLabel: this.t('feature.boardSwitch.flags.resetAll'),
+      danger: true,
+    });
+    if (asked) this.flagService.resetAll();
   }
 
-  protected remove(flag: SwitchFlag): void {
+  protected async remove(flag: SwitchFlag): Promise<void> {
+    if (!(await this.confirm.askToDelete(flag.name))) return;
     if (this.refusedName() === flag.identifier) this.refusedName.set(null);
     this.flagService.remove(flag);
   }

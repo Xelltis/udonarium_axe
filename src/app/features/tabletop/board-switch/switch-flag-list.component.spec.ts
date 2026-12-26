@@ -1,5 +1,6 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { SwitchFlagService } from '@axe/application/tabletop/switch-flag.service';
+import { ConfirmService } from '@axe/application/ui/confirm.service';
 import { ObjectStore } from '@axe/core/sync/object-store';
 import { PeerCursor } from '@axe/domain/peer/peer-cursor';
 import { PeerRole } from '@axe/domain/peer/peer-role';
@@ -75,6 +76,12 @@ describe('SwitchFlagListComponent', () => {
 
     all<HTMLButtonElement>('switch-flag-add')[0].click();
     await settle();
+    const ask = vi.spyOn(TestBed.inject(ConfirmService), 'ask').mockResolvedValue(false);
+    all<HTMLButtonElement>('switch-flag-reset-all')[0].click();
+    await settle();
+    expect(flags.flags().map((flag) => flag.amount)).toEqual([5, 0]);
+
+    ask.mockResolvedValue(true);
     all<HTMLButtonElement>('switch-flag-reset-all')[0].click();
     await settle();
 
@@ -114,6 +121,13 @@ describe('SwitchFlagListComponent', () => {
     expect(lever.amount).toBe(3);
     expect(value.value).toBe('3');
 
+    const ask = vi.spyOn(TestBed.inject(ConfirmService), 'askToDelete').mockResolvedValue(false);
+    all<HTMLButtonElement>('switch-flag-remove')[0].click();
+    await settle();
+    expect(ask).toHaveBeenCalledWith('レバー');
+    expect(flags.flags()).toEqual([lever]);
+
+    ask.mockResolvedValue(true);
     all<HTMLButtonElement>('switch-flag-remove')[0].click();
     await settle();
 

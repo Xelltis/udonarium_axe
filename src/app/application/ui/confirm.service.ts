@@ -1,4 +1,5 @@
 import { inject, Injectable, Injector } from '@angular/core';
+import { TRANSLATE_FN } from '@axe/application/i18n/translate.token';
 import { ConfirmDialogOption } from '@axe/application/ui/confirm-option';
 import { ModalService } from '@axe/application/ui/modal.service';
 import { whileInSight } from '@axe/application/ui/out-of-sight-windows';
@@ -29,5 +30,18 @@ export class ConfirmService {
       .then((answer) => answer === true)
       .catch(() => false)
       .finally(() => kept?.stop());
+  }
+
+  /**
+   * Asks whether a thing of the room by this name is to be deleted for good, resolving true only on an
+   * explicit yes: for what no undo brings back, so that one press never costs the room what it wrote down.
+   */
+  askToDelete(name: string): Promise<boolean> {
+    const t = this.injector.get(TRANSLATE_FN);
+    return this.ask({
+      message: t('common.confirm.delete', { name }),
+      okLabel: t('common.button.delete'),
+      danger: true,
+    });
   }
 }

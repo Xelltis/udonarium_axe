@@ -56,4 +56,11 @@ describe('the message for files too large to take', () => {
       'shrunkMany{"count":2,"mb":2}sentenceSeparatorone{"name":"long.ogg","count":0,"limits":"audioLimit{\\"mb\\":10}"}'
     );
   });
+
+  it('names the first file nothing could be made of and counts the rest, after what was too large', () => {
+    expect(filesTooLargeMessage([], t, [], ['room.zip'])).toBe('unreadOne{"name":"room.zip","count":0}');
+    expect(
+      filesTooLargeMessage([{ name: 'long.ogg', kind: 'audio', limitBytes: 10 * MB }], t, [], ['room.zip', 'notes.rtf'])
+    ).toMatch(/^one\{.*\}sentenceSeparatorunreadMany\{"name":"room.zip","count":1\}$/);
+  });
 });

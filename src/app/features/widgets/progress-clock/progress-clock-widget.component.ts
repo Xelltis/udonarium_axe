@@ -2,6 +2,7 @@ import { ChangeDetectionStrategy, Component, computed, inject, signal, viewChild
 import { FormsModule } from '@angular/forms';
 import { TRANSLATE_FN } from '@axe/application/i18n/translate.token';
 import { ProgressClockService } from '@axe/application/progress-clock/progress-clock.service';
+import { ConfirmService } from '@axe/application/ui/confirm.service';
 import { MobileLayoutService } from '@axe/application/ui/mobile-layout.service';
 import { WIDGET_PROGRESS_CLOCKS } from '@axe/application/ui/widget-place';
 import {
@@ -58,6 +59,7 @@ interface ClockFace {
 })
 export class ProgressClockWidgetComponent {
   private readonly t = inject(TRANSLATE_FN);
+  private readonly confirm = inject(ConfirmService);
   protected readonly clocks = inject(ProgressClockService);
   protected readonly isSmall = inject(MobileLayoutService).isActive;
 
@@ -103,6 +105,11 @@ export class ProgressClockWidgetComponent {
     event.preventDefault();
     event.stopPropagation();
     this.clocks.move(face.clock, -1);
+  }
+
+  /** Takes a clock out of the room once the reader has said so, as nothing brings back how far it had run. */
+  protected async remove(face: ClockFace): Promise<void> {
+    if (await this.confirm.askToDelete(face.name)) this.clocks.remove(face.clock);
   }
 
   protected close(): void {

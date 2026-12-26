@@ -27,6 +27,7 @@
           [class.text-ui-accent!]="selectedTable?.identifier === diceTable.identifier"
           [class.cursor-not-allowed]="isEdit()"
           [class.opacity-50]="isEdit()"
+          [appKeyPress]="!isEdit()"
           (click)="chooseDiceTable(diceTable.identifier) && pane.showDetail()"
           role="option"
           [attr.aria-selected]="selectedTable?.identifier === diceTable.identifier"
@@ -40,7 +41,12 @@
 
   <main uiDetail data-panel-ground class="bg-ui-elevated flex flex-col gap-0 overflow-y-auto px-3.5 py-3">
     @if (tables().length === 0) {
-      <ui-empty-state class="h-full" icon="casino" [message]="'feature.dice.tableSetting.empty' | transloco">
+      <ui-empty-state
+        class="h-full"
+        icon="casino"
+        [message]="'feature.dice.tableSetting.empty' | transloco"
+        [hint]="canEditTables ? '' : ('common.seat.viewOnly' | transloco)"
+      >
         @if (canEditTables) {
           <ui-empty-action
             icon="add"
@@ -67,6 +73,7 @@
           'feature.dice.tableSetting.tableTitleLabel' | transloco
         }}</label>
         <input
+          [attr.aria-label]="'feature.dice.tableSetting.tableTitleLabel' | transloco"
           class="rounded-ui-sm border-ui-border-panel bg-ui-input text-ui-text focus:border-ui-accent box-border w-full border border-solid px-2 py-1.25 text-[13px] transition-colors outline-none disabled:cursor-not-allowed disabled:opacity-50"
           name="dice-table-name"
           [ngModel]="tableName()"
@@ -82,6 +89,7 @@
             'feature.dice.tableSetting.diceLabel' | transloco
           }}</label>
           <input
+            [attr.aria-label]="'feature.dice.tableSetting.diceLabel' | transloco"
             class="rounded-ui-sm border-ui-border-panel bg-ui-input text-ui-text focus:border-ui-accent box-border w-full border border-solid px-2 py-1.25 text-[13px] transition-colors outline-none disabled:cursor-not-allowed disabled:opacity-50"
             name="dice-table-dice"
             [ngModel]="tableDice()"
@@ -95,6 +103,7 @@
             'feature.dice.tableSetting.commandLabel' | transloco
           }}</label>
           <input
+            [attr.aria-label]="'feature.dice.tableSetting.commandLabel' | transloco"
             class="rounded-ui-sm border-ui-border-panel bg-ui-input text-ui-text focus:border-ui-accent box-border w-full border border-solid px-2 py-1.25 text-[13px] transition-colors outline-none disabled:cursor-not-allowed disabled:opacity-50"
             name="dice-table-command"
             [ngModel]="tableCommand()"
@@ -110,6 +119,7 @@
           'feature.dice.tableSetting.gameSystemLabel' | transloco
         }}</label>
         <ng-select
+          [ariaLabel]="'feature.dice.tableSetting.gameSystemLabel' | transloco"
           class="ud-select sys-select"
           [ngModel]="gameType()"
           (ngModelChange)="setGameType($event)"
