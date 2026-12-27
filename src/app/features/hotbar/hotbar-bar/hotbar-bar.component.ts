@@ -1,3 +1,4 @@
+import { NgClass } from '@angular/common';
 import {
   afterRenderEffect,
   ChangeDetectionStrategy,
@@ -108,6 +109,7 @@ const UNMARKED: Pick<HotbarCellView, 'mark' | 'markOn'> = { mark: 'none', markOn
   templateUrl: './hotbar-bar.component.html',
   host: { '(document:keydown)': 'onKeydown($event)' },
   imports: [
+    NgClass,
     DraggableDirective,
     TableToolDirective,
     WidgetPlaceDirective,

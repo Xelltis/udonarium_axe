@@ -1,34 +1,26 @@
-<!-- The slots share the width of the band evenly, the same key at the same place on every page. As they narrow, the
-     picture gives way first, and then the name takes a third line. In a band high enough anyway they stand in two rows
-     before that. -->
-<div class="@container/slots relative box-border min-w-0 flex-1 py-1 pr-1.5 pl-2.5" data-testid="hotbar-band">
-  <div
-    #row
-    class="grid gap-1"
-    [class]="
-      !named()
-        ? 'grid-cols-[repeat(10,2.75rem)]'
-        : twoRows()
-          ? 'grid-cols-[repeat(10,minmax(0,200px))] @max-[1010px]/slots:grid-cols-5'
-          : 'grid-cols-[repeat(10,minmax(0,200px))]'
-    "
-  >
+<!-- The slots share the width of the band evenly, the same key at the same place on every page. What a slot of a width
+     shows, and how large, is the component's to say (see `SlotFit`), as its look here is but few classes of its own: the
+     page's style sheet is loaded by every seat, and this bar by those who bring it out. -->
+<div class="relative box-border min-w-0 flex-1 py-1 pr-1.5 pl-2.5" data-testid="hotbar-band">
+  <div #row class="grid gap-1" [style.grid-template-columns]="tracks()">
     @for (cell of cells(); track cell.slotIndex) {
       @let slotIndex = cell.slotIndex;
+      @let idle = !!cell.slot && cell.needsCharacter && !cell.actor;
+      @let wide = named() ? fit() : pictureFit;
       <button
         type="button"
         data-testid="hotbar-slot"
-        class="group/slot @container/slot relative isolate m-0 box-border flex h-11 min-w-0 cursor-pointer items-stretch rounded-[7px] border-none p-0 text-left hover:shadow-none active:scale-[0.97]"
+        class="group hover:border-ui-accent relative isolate m-0 box-border flex h-11 min-w-0 cursor-pointer items-stretch overflow-hidden rounded-md border border-solid p-0 text-left hover:shadow-none"
         [ngClass]="
           landing() === slotIndex
-            ? 'bg-ui-accent-bg!'
-            : cell.slot
-              ? 'text-ui-text hover:text-ui-text bg-ui-elevated hover:bg-[color-mix(in_srgb,var(--ui-text)_9%,var(--ui-elevated))]'
-              : 'bg-ui-text/4 text-ui-dim hover:bg-ui-accent-bg hover:text-ui-accent!'
+            ? 'border-ui-accent bg-ui-accent-bg text-ui-text'
+            : !cell.slot
+              ? 'text-ui-dim bg-ui-hover/45 hover:bg-ui-accent-bg hover:text-ui-accent border-transparent'
+              : 'bg-ui-elevated text-ui-text hover:bg-ui-hover hover:text-ui-text border-ui-border-panel'
         "
-        [class.opacity-35!]="lifted() === slotIndex"
-        [class.shadow-[0_0_14px_var(--ui-accent-glow)]!]="fired() === slotIndex"
-        [style.--slot]="cell.slot ? cell.color : null"
+        [class.opacity-35]="lifted() === slotIndex"
+        [style.border-color]="edgeOf(slotIndex)"
+        [style.box-shadow]="glowOf(slotIndex)"
         [attr.data-slot]="slotIndex"
         [attr.data-filled]="cell.slot ? 'true' : 'false'"
         [attr.data-fired]="fired() === slotIndex ? '' : null"
@@ -51,73 +43,63 @@
         (contextmenu)="leave(); menuAsked.emit({ cell, event: $event })"
       >
         @if (cell.slot) {
-          @let idle = cell.needsCharacter && !cell.actor;
           <span
-            class="relative w-7.5 shrink-0 overflow-hidden rounded-l-[7px] bg-[linear-gradient(180deg,color-mix(in_srgb,var(--slot)_88%,#fff),var(--slot)_45%,color-mix(in_srgb,var(--slot)_82%,#000))]"
-            [ngClass]="
-              named()
-                ? '@max-[109px]/slot:w-6.5 @max-[97px]/slot:w-4.75 @max-[60px]/slot:w-3.75'
-                : 'w-full rounded-r-[7px]'
-            "
-            [class.grayscale-90]="idle"
-            [class.brightness-80]="idle"
+            class="relative shrink-0 overflow-hidden"
+            [class.grayscale]="idle"
+            [style.width]="named() ? wide.strip + 'px' : '100%'"
+            [style.background]="groundOf(cell.color)"
             aria-hidden="true"
           >
-            @if (cell.picture) {
+            @if (cell.picture && wide.pictured) {
               <img
-                class="absolute top-px left-1/2 max-w-none -translate-x-1/2 drop-shadow-[0_1px_1px_rgb(0_0_0/0.35)]"
-                [class]="named() ? '@max-[60px]/slot:hidden' : ''"
+                class="absolute top-0 left-1/2 max-w-none -translate-x-1/2"
                 [src]="cell.picture | safe: 'resourceUrl'"
                 [style.height.px]="46"
                 alt=""
                 draggable="false"
                 (load)="fitPicture($event)"
               />
-            } @else {
+            } @else if (wide.pictured) {
               <i
-                class="material-icons absolute inset-x-0 text-center leading-none text-white"
-                [ngClass]="
-                  named()
-                    ? 'top-1.25 text-[18px]! @max-[97px]/slot:text-[14px]! @max-[60px]/slot:hidden!'
-                    : 'top-1.5 text-[21px]!'
-                "
+                class="material-icons absolute inset-x-0 top-1 text-center leading-none text-white"
+                [style.font-size.px]="wide.icon"
                 >{{ cell.icon }}</i
               >
             }
           </span>
         } @else {
-          <i
-            class="material-icons absolute inset-0 hidden! items-center justify-center text-[18px]! group-hover/slot:flex! group-focus-visible/slot:flex!"
-            aria-hidden="true"
-            >add</i
+          <span class="absolute inset-0 hidden items-center justify-center group-hover:flex" aria-hidden="true"
+            ><i class="material-icons text-[18px]!">add</i></span
           >
         }
         <span
-          class="absolute bottom-0.75 left-0.75 box-border flex h-3.5 min-w-3.25 items-center justify-center rounded-[3.5px] px-px text-[11px]/none font-extrabold tabular-nums"
-          [ngClass]="
-            cell.slot
-              ? 'bg-[rgb(12_16_22/0.82)] text-white' +
-                (named() ? ' @max-[60px]/slot:left-px @max-[60px]/slot:bg-transparent' : '')
-              : ''
-          "
+          class="absolute bottom-0.5 left-0.5 box-border flex h-3.5 min-w-3.5 items-center justify-center rounded-sm text-[11px]/none font-extrabold tabular-nums"
+          [ngClass]="cell.slot ? (wide.pictured ? 'bg-black/75 text-white' : 'text-white') : ''"
           aria-hidden="true"
           >{{ cell.key }}</span
         >
         @if (cell.slot && named()) {
           <!-- A note that finds no room under a name of two lines goes on to a column out of sight. -->
           <span
-            class="my-auto mr-1.25 ml-1.5 flex max-h-7.75 min-w-0 flex-1 flex-col flex-wrap content-start justify-center overflow-hidden @max-[109px]/slot:mr-1 @max-[109px]/slot:ml-1.25 @max-[97px]/slot:mr-0.75 @max-[97px]/slot:ml-1 @max-[97px]/slot:max-h-9.75"
+            class="my-auto flex min-w-0 flex-1 flex-col flex-wrap content-start justify-center overflow-hidden"
+            [style.max-height.px]="wide.line * wide.lines + 1"
+            [style.margin-inline]="wide.edges"
             aria-hidden="true"
           >
             <span
-              class="line-clamp-2 w-full text-[12px]/[15px] font-semibold wrap-anywhere [word-break:auto-phrase] @max-[109px]/slot:text-[11.5px]/[14px] @max-[109px]/slot:[word-break:normal] @max-[97px]/slot:line-clamp-3 @max-[97px]/slot:text-[10.5px]/[13px] @max-[97px]/slot:break-all"
-              [class.text-ui-dim]="cell.needsCharacter && !cell.actor"
+              class="w-full font-semibold wrap-anywhere"
+              [ngClass]="wide.lines === 3 ? 'line-clamp-3' : 'line-clamp-2'"
+              [class.text-ui-dim]="idle"
+              [style.font-size.px]="wide.size"
+              [style.line-height.px]="wide.line"
+              [style.word-break]="wide.breaks"
               data-testid="hotbar-slot-name"
               >{{ nameOf(cell) }}</span
             >
-            @if (cell.note && cell.mark !== 'switch') {
+            @if (cell.note && wide.noted && cell.mark !== 'switch') {
               <span
-                class="text-ui-muted w-full truncate text-[10.5px]/[13px] tabular-nums @max-[97px]/slot:hidden"
+                class="text-ui-muted w-full truncate text-[10.5px] tabular-nums"
+                [style.line-height.px]="13"
                 data-testid="hotbar-slot-note"
                 >{{ cell.note }}</span
               >
@@ -126,29 +108,16 @@
         }
         <span
           class="pointer-events-none absolute isolate"
-          [ngClass]="cell.mark === 'tool' ? 'inset-0 rounded-[7px]' : 'inset-x-1.5 inset-y-1'"
+          [ngClass]="cell.mark === 'tool' ? 'inset-0 rounded-md' : 'inset-1'"
         >
           <ui-command-mark [mark]="cell.mark" [on]="cell.markOn" />
         </span>
-        <span
-          class="pointer-events-none absolute inset-0 rounded-[7px] transition-shadow ring-inset"
-          [ngClass]="
-            refusal()?.slotIndex === slotIndex
-              ? 'ring-ui-danger ring-2'
-              : landing() === slotIndex || fired() === slotIndex
-                ? 'ring-ui-accent ring-2'
-                : cell.slot
-                  ? 'ring-ui-text/11 group-hover/slot:ring-ui-text/55 ring-1'
-                  : 'group-hover/slot:ring-ui-accent ring-1 ring-transparent'
-          "
-          aria-hidden="true"
-        ></span>
       </button>
     }
   </div>
   @if (empty() && landing() === null) {
     <div
-      class="bg-ui-elevated text-ui-muted ring-ui-text/12 pointer-events-none absolute inset-y-0.75 left-1/2 flex max-w-[calc(100%-1rem)] -translate-x-1/2 items-center gap-2 rounded-[9px] px-6 text-[12.5px] whitespace-nowrap ring-1 @max-[640px]/slots:text-[11px]"
+      class="bg-ui-elevated text-ui-muted border-ui-border-panel pointer-events-none absolute inset-y-0.5 left-1/2 flex max-w-full -translate-x-1/2 items-center gap-2 rounded-lg border border-solid px-4 text-[12px] whitespace-nowrap"
       data-testid="hotbar-empty"
     >
       <i class="material-icons text-[17px]!" aria-hidden="true">touch_app</i>
@@ -163,12 +132,18 @@
 <div
   #bubble
   popover="manual"
-  class="bg-ui-elevated text-ui-text pointer-events-none fixed inset-auto m-0 box-border max-w-md overflow-visible rounded-lg border-none px-3 py-2 text-[12.5px]/[1.5] shadow-[0_8px_24px_rgb(0_0_0/0.4)] ring-1 before:absolute before:-bottom-1 before:left-[calc(var(--at)-4px)] before:size-2 before:rotate-45 before:bg-inherit before:content-[''] data-below:before:-top-1 data-below:before:bottom-auto"
-  [ngClass]="said()?.refused ? 'ring-ui-danger' : 'ring-ui-border-panel'"
+  class="bg-ui-elevated text-ui-text shadow-ui-lg pointer-events-none fixed inset-auto m-0 box-border max-w-md overflow-visible rounded-lg border border-solid px-3 py-2 text-xs/normal"
+  [ngClass]="said()?.refused ? 'border-ui-danger' : 'border-ui-border-panel'"
   [class.hidden]="!said()"
   [attr.role]="said()?.refused ? 'alert' : null"
   data-testid="hotbar-bubble"
 >
+  <span
+    #tail
+    class="bg-ui-elevated absolute size-2 rotate-45 border-solid"
+    [style.border-color]="said()?.refused ? 'var(--ui-danger)' : 'var(--ui-panel-border)'"
+    aria-hidden="true"
+  ></span>
   @if (said(); as words) {
     @if (words.cell; as cell) {
       <div class="font-bold wrap-anywhere" data-testid="hotbar-bubble-name">{{ cell.label }}</div>

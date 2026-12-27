@@ -47,7 +47,7 @@ describe('HotbarBandComponent', () => {
       '2d6+8',
     ]);
     expect(first.getAttribute('aria-label')).toBe('1: ロングソード 命中力判定');
-    expect(first.style.getPropertyValue('--slot')).toBe('#2e7d32');
+    expect(first.querySelector<HTMLElement>('[style*="gradient"]')?.style.background).toContain('#2e7d32');
     expect(last.getAttribute('aria-label')).toBe('0: HPを減らす');
   });
 
@@ -66,6 +66,60 @@ describe('HotbarBandComponent', () => {
     expect(said('hotbar-slot-name')).toBe('暗闇');
     expect(said('hotbar-slot-note')).toBeUndefined();
     expect(root().querySelector('[data-command-mark="off"]')).not.toBeNull();
+  });
+
+  describe('as it is given another width', () => {
+    let resize: (width: number) => void;
+    const row = () => slots()[0].parentElement!;
+    const name = () => root().querySelector<HTMLElement>('[data-testid="hotbar-slot-name"]')!;
+
+    beforeEach(() => {
+      vi.stubGlobal(
+        'ResizeObserver',
+        class {
+          constructor(tell: (entries: unknown[]) => void) {
+            resize = (width) => {
+              tell([{ contentRect: { width, height: 44 } }]);
+              fixture.detectChanges();
+            };
+          }
+          observe(): void {}
+          disconnect(): void {}
+        }
+      );
+      show([cell(0, { picture: 'leon.png' })]);
+    });
+
+    afterEach(() => vi.unstubAllGlobals());
+
+    it('gives the name a line more in place of what is said beside it, and leaves the picture out last of all', () => {
+      resize(1250);
+      expect(name().classList).toContain('line-clamp-2');
+      expect(said('hotbar-slot-note')).toBe('2d6+8');
+
+      resize(830);
+      expect(name().classList).toContain('line-clamp-3');
+      expect(said('hotbar-slot-note')).toBeUndefined();
+      expect(root().querySelector('img')).not.toBeNull();
+
+      resize(560);
+      expect(root().querySelector('img')).toBeNull();
+      expect(said('hotbar-slot-name')).toBe('ロングソード 命中力判定');
+    });
+
+    it('stands in two rows only where there is the height for them, and one would leave the names too little', () => {
+      const toRow = () => row().style.gridTemplateColumns.match(/repeat\((\d+)/)?.[1];
+      resize(490);
+      expect(toRow()).toBe('10');
+
+      fixture.componentRef.setInput('twoRows', true);
+      fixture.detectChanges();
+      expect(toRow()).toBe('5');
+      expect(name().classList).toContain('line-clamp-3');
+
+      resize(1250);
+      expect(toRow()).toBe('10');
+    });
   });
 
   it('draws a picture of a whole figure larger than one of a face', () => {
@@ -132,11 +186,9 @@ describe('HotbarBandComponent', () => {
 
   it('marks the slot that has run, the one carried away, and the one it would land in', () => {
     show([cell(0), cell(1), emptyCellView(2, '3')], { fired: 0, lifted: 1, landing: 2 });
-    const rings = slots().map((slot) => [...slot.children].some((child) => child.classList.contains('ring-ui-accent')));
-
-    expect(rings).toEqual([true, false, true]);
+    expect(slots().map((slot) => slot.style.boxShadow.includes('--ui-accent'))).toEqual([true, false, true]);
     expect(slots()[0].hasAttribute('data-fired')).toBe(true);
-    expect(slots()[1].classList).toContain('opacity-35!');
+    expect(slots()[1].classList).toContain('opacity-35');
   });
 
   it('says how it is filled while no page holds a slot, but as something is carried to it', () => {

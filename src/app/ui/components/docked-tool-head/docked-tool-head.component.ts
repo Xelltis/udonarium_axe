@@ -8,10 +8,10 @@ import { TranslocoModule } from '@jsverse/transloco';
 
 /** What every head is drawn as: its name and buttons faint on the island's ground. */
 const HEAD_CLASS =
-  'text-ui-muted absolute z-1 box-border flex text-[11.5px]/none font-semibold tracking-[0.06em] whitespace-nowrap select-none';
+  'text-ui-muted absolute z-1 box-border flex text-[11.5px]/none font-semibold whitespace-nowrap select-none';
 
 /** A head over a tool or a panel in a column, and over a panel in a band: one row the whole width of it, with a line over it below another. */
-const COLUMN_CLASS = 'top-0 right-0 left-0 h-[30px] flex-row items-center gap-[7px] pr-1.5 pl-3.5';
+const COLUMN_CLASS = 'tracking-[0.06em] top-0 right-0 left-0 h-[30px] flex-row items-center gap-[7px] pr-1.5 pl-3.5';
 const COLUMN_LINE_CLASS =
   "before:bg-ui-border-panel/35 before:absolute before:top-0 before:right-3.5 before:left-3.5 before:h-px before:content-['']";
 
@@ -19,17 +19,18 @@ const COLUMN_LINE_CLASS =
  * A head at the left of a tool in a band, the whole height of the band: its name over its buttons,
  * with a line before it beside another.
  */
-const BAND_CLASS = 'top-0 bottom-0 left-0 w-[124px] flex-col items-stretch justify-center gap-1.5 pr-1.5 pl-3.5';
+const BAND_CLASS =
+  'tracking-[0.06em] top-0 bottom-0 left-0 w-[124px] flex-col items-stretch justify-center gap-1.5 pr-1.5 pl-3.5';
 /** The same for a tool that puts a row of its own under its name: its name and its buttons in one row over that. */
 const BAND_FOOT_CLASS =
-  'top-0 bottom-0 left-0 w-(--axe-dock-head) flex-wrap content-center items-center gap-y-0.75 pr-1.5 pl-3 tracking-normal!';
+  'top-0 bottom-0 left-0 w-(--axe-dock-head) flex-wrap content-center items-center gap-y-0.5 pr-1.5 pl-3 tracking-normal';
 
 /**
  * A panel folded to its head in a band: a card in the band's row of tools, its mark, its name and
  * its buttons in one row, pressed to unfold the panel again.
  */
 const CARD_CLASS =
-  'inset-1 flex-row items-center gap-1.5 rounded-[8px] border border-solid border-ui-border-panel/45 bg-ui-hover/45 pr-0.5 pl-2.5';
+  'tracking-[0.06em] inset-1 flex-row items-center gap-1.5 rounded-[8px] border border-solid border-ui-border-panel/45 bg-ui-hover/45 pr-0.5 pl-2.5';
 const BAND_LINE_CLASS =
   "before:bg-ui-border-panel/35 before:absolute before:top-3.5 before:bottom-3.5 before:left-0 before:w-px before:content-['']";
 
@@ -38,7 +39,7 @@ const BUTTON_CLASS =
   'touch-target hover:bg-ui-hover m-0 inline-flex cursor-pointer items-center justify-center rounded-[7px] border-0 bg-transparent p-0 text-inherit opacity-55 transition-opacity hover:opacity-100';
 /** How large each is, and in a head whose name and buttons share a row over one of the tool's own. */
 const BUTTON_SIZE = 'size-[22px]';
-const BUTTON_SIZE_OVER_FOOT = 'h-[21px] w-[19px]';
+const BUTTON_SIZE_OVER_FOOT = 'size-5';
 
 /**
  * The head a tool or a panel docked at an edge of the screen is drawn with (see `ToolDockDirective`
