@@ -1,6 +1,7 @@
 import { NgTemplateOutlet } from '@angular/common';
 import {
   afterNextRender,
+  afterRenderEffect,
   ChangeDetectionStrategy,
   Component,
   computed,
@@ -47,7 +48,7 @@ const PIECE_LIST_FIT = { width: 260, minHeight: 180 } as const;
   changeDetection: ChangeDetectionStrategy.OnPush,
   selector: 'chat-palette-pane',
   templateUrl: './chat-palette-pane.component.html',
-  host: { class: 'flex min-h-0 min-w-0 flex-col', 'data-testid': 'chat-palette-pane' },
+  host: { class: '@container flex min-h-0 min-w-0 flex-col', 'data-testid': 'chat-palette-pane' },
   imports: [
     ChatPaletteColumnComponent,
     ChatPickListComponent,
@@ -97,8 +98,16 @@ export class ChatPalettePaneComponent {
   private readonly addButton = viewChild<ElementRef<HTMLElement>>('addButton');
   private readonly pieceList = viewChild('pieceList', { read: ChatPickListComponent });
 
+  private readonly pieceTabs = viewChild<ElementRef<HTMLElement>>('pieceTabs');
+
   constructor() {
     inject(DestroyRef).onDestroy(() => this.closePieces());
+    afterRenderEffect(() => {
+      this.desk().turned();
+      this.pieceTabs()
+        ?.nativeElement.querySelector('[data-shown]')
+        ?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+    });
   }
 
   /** The palette drawn: the one turned to, or none. */

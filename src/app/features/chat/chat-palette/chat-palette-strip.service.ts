@@ -8,7 +8,7 @@ import {
 } from '@axe/features/chat/chat-palette/chat-palette-strip.component';
 
 /** How high the strip of palettes under the table is until the reader draws its edge, in px. */
-export const PALETTE_STRIP_PX = 276;
+export const PALETTE_STRIP_PX = 288;
 
 /**
  * The strip under the table that has the palettes of a chat window docked at the side of the screen: the

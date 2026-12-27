@@ -9,7 +9,7 @@ import { ObjectStore } from '@axe/core/sync/object-store';
 import { GameCharacter } from '@axe/domain/character/game-character';
 import { PeerCursor } from '@axe/domain/peer/peer-cursor';
 import type { PalettesInStrip } from '@axe/features/chat/chat-palette/chat-palette-strip.component';
-import { ChatPaletteStripService } from '@axe/features/chat/chat-palette/chat-palette-strip.service';
+import { ChatPaletteStripService, PALETTE_STRIP_PX } from '@axe/features/chat/chat-palette/chat-palette-strip.service';
 import { PaletteDesk } from '@axe/features/chat/chat-palette/palette-desk';
 import { TEST_PROVIDERS } from '@axe/testing/test-providers';
 import type { MockInstance } from 'vitest';
@@ -43,6 +43,7 @@ describe('ChatPaletteStripService', () => {
       speakAs: vi.fn(),
       mayTake: () => true,
       putLineAwayByKey: vi.fn(),
+      switchTabByKey: vi.fn(),
       hide: vi.fn(),
       letOut: vi.fn(),
       use: vi.fn(),
@@ -78,7 +79,7 @@ describe('ChatPaletteStripService', () => {
 
     strip.show(palettes);
     expect(line()!.title).toBe('2d6 ゴブリンの一撃');
-    expect(setStrip).toHaveBeenLastCalledWith(276);
+    expect(setStrip).toHaveBeenLastCalledWith(PALETTE_STRIP_PX);
 
     strip.leave(palettes);
     expect(drawn()).toBeNull();
@@ -104,6 +105,7 @@ describe('ChatPaletteStripService', () => {
     drawn()!.querySelector<HTMLElement>('[data-testid="palette-speak-as"]')!.click();
     drawn()!.querySelector<HTMLElement>('[data-testid="palette-line-send"]')!.click();
     line()!.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+    line()!.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', ctrlKey: true, bubbles: true }));
     drawn()!.querySelector<HTMLElement>('[data-testid="chat-palette-strip-close"]')!.click();
 
     const said = expect.objectContaining({ sayers: [made[0].identifier] });
@@ -111,6 +113,7 @@ describe('ChatPaletteStripService', () => {
     expect(palettes.say).toHaveBeenCalledExactlyOnceWith(said);
     expect(palettes.speakAs).toHaveBeenCalledExactlyOnceWith(made[0].identifier);
     expect(palettes.putLineAwayByKey).toHaveBeenCalledOnce();
+    expect(palettes.switchTabByKey).toHaveBeenCalledExactlyOnceWith(expect.any(KeyboardEvent), 1);
     expect(palettes.hide).toHaveBeenCalledOnce();
   });
 

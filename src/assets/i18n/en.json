@@ -5754,6 +5754,7 @@
         "onTurn": "On turn",
         "addPiece": "Add or remove pieces",
         "sayAsAllOf": "{{name}} (all)",
+        "putPieceAway": "Put {{name}} away",
         "speak": "Speak",
         "speakAs": "Write as {{name}}",
         "speakAsSelf": "Write as yourself again",
@@ -5831,7 +5832,7 @@
         "richInput": "Use the formatted chat input",
         "richInputTooltip": "Write bold, colours and ruby in the chat input as they will look, with each syntax coloured and what will not work marked. Off, the input takes the syntax as typed. This screen only",
         "paletteInChat": "Show chat palettes in the chat",
-        "paletteInChatTooltip": "Shows the chat palettes of pieces in the chat window. Press a line to put it in the input as that piece’s, and press it again to send it. Who you speak as stays the same. This screen only"
+        "paletteInChatTooltip": "Shows the chat palettes of pieces in the chat window. Press a line to put it in the input as that piece’s, or the button at its end to send it at once. This screen only"
       },
       "systemAvatar": {
         "title": "System-chan",

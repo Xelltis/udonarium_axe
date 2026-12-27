@@ -167,6 +167,20 @@ describe('ChatPalettePaneComponent', () => {
     expect(all('[data-testid="palette-heading-chip"]')).toEqual([]);
   });
 
+  it('puts the palette turned to away from its own button, and turns to the next', () => {
+    for (const name of ['ゴブリン', 'ゴーレム', '騎士']) desk.open(piece(name, '2d6 攻撃').identifier);
+    fixture.detectChanges();
+    pieces()[1].click();
+    fixture.detectChanges();
+    const away = () => all('[data-testid="palette-piece-away"]');
+    expect(away()).toHaveLength(1);
+
+    away()[0].click();
+    fixture.detectChanges();
+
+    expect(tabs()).toEqual(['ゴブリン', '騎士*']);
+  });
+
   it('says how to get a palette out while none is', () => {
     fixture.detectChanges();
 

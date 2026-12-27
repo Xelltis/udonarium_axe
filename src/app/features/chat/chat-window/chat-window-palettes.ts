@@ -64,6 +64,8 @@ export interface ChatWindowPalettesHost {
   speaker(): string;
   /** The window's box, while it is drawn. */
   box(): ChatInputComponent | undefined;
+  /** Turns to the tab beside the one shown; see `ChatWindowComponent.switchTabByKey`. */
+  switchTabByKey(event: Event, direction: number): void;
   /** Has the window speak as a piece from here on, as choosing it from the list of speakers does. */
   speakAs(identifier: string): void;
 }
@@ -224,9 +226,10 @@ export class ChatWindowPalettes implements PalettesInStrip {
     return this.host.speaker();
   }
 
-  /** Has the window speak as a piece, or as this seat itself. */
+  /** Has the window speak as a piece, or as this seat itself, with the keys in the box for it, but under a finger. */
   speakAs(identifier: string): void {
     this.host.speakAs(identifier);
+    if (!this.viewport.isTouch()) this.host.box()?.focusInput();
   }
 
   /** Puts a line taken from a search with Enter in the box, with the caret after its command. */
@@ -249,6 +252,11 @@ export class ChatWindowPalettes implements PalettesInStrip {
   /** Puts a line in the box away unsent; see `ChatInputComponent.putLineAwayByKey`. */
   putLineAwayByKey(event: Event): void {
     this.host.box()?.putLineAwayByKey(event);
+  }
+
+  /** Turns to the chat tab beside the one shown, from the keys of a palette standing apart from the window. */
+  switchTabByKey(event: Event, direction: number): void {
+    this.host.switchTabByKey(event, direction);
   }
 
   /** Brings the palettes into view, or takes them out of it, from their button. */

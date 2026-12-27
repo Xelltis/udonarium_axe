@@ -1527,6 +1527,19 @@ describe('ChatWindowComponent', () => {
       expect(component.sendFrom).toBe(own.identifier);
     });
 
+    it('have the caret in the box as it is made to speak as their piece, to write on', () => {
+      PeerCursor.myCursor.role = PeerRole.GameMaster;
+      const goblin = pieceWith('ゴブリン', '2d6+3 棍棒');
+      getOut(goblin);
+      document.body.append(root());
+
+      pane()!.querySelector<HTMLButtonElement>('[data-testid="palette-speak-as"]')!.click();
+      fixture.detectChanges();
+
+      expect(component.sendFrom).toBe(goblin.identifier);
+      expect(document.activeElement?.closest('chat-input')).not.toBeNull();
+    });
+
     it('have the line put away by Escape wherever the keys are in the window', () => {
       getOut(pieceWith('ゴブリン', '2d6+3 棍棒'));
       input().text = '書きかけ';

@@ -256,6 +256,11 @@ export class ChatPaletteComponent {
 
   /** On the window rather than on the input, so it keeps working wherever focus sits inside it. */
   switchTabByKey(event: Event, direction: number): void {
+    const chat = this.chat();
+    if (chat) {
+      chat.switchTabByKey(event, direction);
+      return;
+    }
     if (editsTextInPlace(event.target)) return;
     event.preventDefault();
     const next = tabBeside(this.visibleChatTabs(), this.chatTabidentifier(), direction);

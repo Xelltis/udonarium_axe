@@ -281,6 +281,7 @@ describe('ChatPaletteComponent', () => {
           speakAs: vi.fn(),
           mayTake: vi.fn(() => true),
           putLineAwayByKey: vi.fn(),
+          switchTabByKey: vi.fn(),
         },
       } satisfies ChatPaletteHandle;
     }
@@ -301,6 +302,10 @@ describe('ChatPaletteComponent', () => {
       expect(lines.press).toHaveBeenCalledExactlyOnceWith(handed);
       expect(lines.say).toHaveBeenCalledExactlyOnceWith(handed);
       expect(lines.putLineAwayByKey).toHaveBeenCalledOnce();
+
+      const arrow = new KeyboardEvent('keydown', { key: 'ArrowLeft', ctrlKey: true, bubbles: true });
+      line('2d6 棍棒').dispatchEvent(arrow);
+      expect(lines.switchTabByKey).toHaveBeenCalledExactlyOnceWith(arrow, -1);
     });
 
     it('has one while the chat window is open on a tab this seat may not speak in', () => {

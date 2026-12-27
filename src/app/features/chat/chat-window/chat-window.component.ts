@@ -295,6 +295,7 @@ export class ChatWindowComponent {
     tab: () => this.chatTabidentifier,
     speaker: () => this._sendFrom(),
     box: () => this.chatInput(),
+    switchTabByKey: (event, direction) => this.switchTabByKey(event, direction),
     speakAs: (identifier) => (this.sendFrom = identifier),
   });
 

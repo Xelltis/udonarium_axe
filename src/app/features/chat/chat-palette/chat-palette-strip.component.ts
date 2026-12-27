@@ -44,6 +44,8 @@ const EDGE_STEP_PX = 24;
     '[style.z-index]': 'layer',
     '(pointerdown)': 'palettes().use()',
     '(keydown.escape)': 'palettes().putLineAwayByKey($event)',
+    '(keydown.control.arrowleft)': 'palettes().switchTabByKey($event, -1)',
+    '(keydown.control.arrowright)': 'palettes().switchTabByKey($event, 1)',
   },
   imports: [ChatPalettePaneComponent, TranslocoModule],
 })

@@ -82,7 +82,8 @@
         <button
           type="button"
           data-testid="palette-line-put"
-          class="text-ui-text m-0 block min-h-6.75 min-w-0 flex-1 cursor-pointer rounded-none border-none bg-transparent py-0.75 pr-0 pl-2.25 text-left text-[13px] leading-normal font-normal wrap-anywhere whitespace-pre-wrap hover:shadow-none pointer-coarse:min-h-11 pointer-coarse:text-[14px]"
+          [class]="flows() ? 'min-h-6 py-0.5' : 'min-h-6.75 py-0.75'"
+          class="text-ui-text m-0 block min-w-0 flex-1 cursor-pointer rounded-none border-none bg-transparent pr-0 pl-2.25 text-left text-[13px] leading-normal font-normal wrap-anywhere whitespace-pre-wrap hover:shadow-none pointer-coarse:min-h-11 pointer-coarse:text-[14px]"
           [title]="row.text"
           (pointerdown)="notePointer($event)"
           (click)="press(row, $event)"

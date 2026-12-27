@@ -33,6 +33,8 @@ export interface PaletteLineTaker {
   mayTake(): boolean;
   /** Puts a line in the box away unsent, as Escape asks for wherever the keys are. */
   putLineAwayByKey(event: Event): void;
+  /** Turns to the chat tab beside the one shown, as Ctrl and an arrow ask for wherever the keys are. */
+  switchTabByKey(event: Event, direction: number): void;
 }
 
 /** A window that shows chat palettes, as the bars and menus that get one out know it. */
