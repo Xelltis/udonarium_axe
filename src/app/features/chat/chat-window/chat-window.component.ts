@@ -293,24 +293,23 @@ export class ChatWindowComponent {
   protected readonly pressedLine = linkedSignal({ source: this.paletteSpeaker, computation: () => -1 });
 
   /**
-   * Puts a line of the speaker's palette pressed into this window's input, and sends it from there on
-   * a second press, as the palette's panel does with its own input: the line goes out as any line
-   * written in the window does, as the speaker, with the window's dice bot, through all that a line
-   * of the window goes through.
+   * Puts a line of a piece's palette pressed into this window's input, for that piece to say, and sends
+   * it from there on a second press. It goes through all that a line written in the window goes
+   * through, and leaves who writes in the window and what they were writing as they were (see
+   * `ChatInputComponent.putLine`).
    */
   private readonly paletteLines = new PaletteLinePicker({
     text: () => this.chatInput()?.text ?? '',
-    put: (text) => {
-      const input = this.chatInput();
-      if (input) input.text = text;
-    },
+    put: (text, owner) => this.chatInput()?.putLine(owner, text),
     send: () => this.chatInput()?.sendChat(null),
   });
 
   /** Picks out a line of the speaker's palette pressed under the input; see {@link paletteLines}. */
   protected pressPaletteLine(row: PaletteRow): void {
+    const piece = this.paletteSpeaker();
+    if (!piece) return;
     this.pressedLine.set(row.lineIndex);
-    this.paletteLines.press(row.text);
+    this.paletteLines.press(row.text, piece.identifier);
   }
 
   /** Puts the speaker's palette under the input, or takes it away, for this reader in this browser. */
@@ -323,6 +322,12 @@ export class ChatWindowComponent {
 
   /** What is being typed into the chat, followed for the scenario texts it brings up. */
   protected readonly typed = signal('');
+
+  /** Follows what the reader is writing, a piece's line put in the box over it left out (see `ChatInputComponent.writerText`). */
+  protected followTyped(text: string): void {
+    this.typed.set(this.chatInput()?.writerText() ?? text);
+  }
+
   /** The words of scenario texts with their decoration taken off, kept so that each key does not strip them all again. */
   private readonly plainWords = new Map<string, string>();
 
@@ -332,7 +337,7 @@ export class ChatWindowComponent {
    * is speaking. Nobody else is offered any.
    */
   protected readonly textSuggestions = computed(() => {
-    if (!this.scenarioTexts.canUse()) return [];
+    if (!this.scenarioTexts.canUse() || this.chatInput()?.holdsLentLine()) return [];
     this.objectChange.collectionOf(ScenarioText.aliasName)();
     const texts = ScenarioText.all();
     for (const text of texts) this.objectChange.versionOf(text.identifier)();

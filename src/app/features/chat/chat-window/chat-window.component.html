@@ -268,7 +268,7 @@
         [(sendFrom)]="sendFrom"
         [autoCompleteIndex]="suggestionIndex()"
         [autoCompleteListLen]="textSuggestions().length"
-        (textChange)="typed.set($event)"
+        (textChange)="followTyped($event)"
         (autoCompleteSwitch)="stepSuggestion($event)"
         (autoCompleteDo)="takeSuggestion($event)"
         (chat)="sendChat($event)"

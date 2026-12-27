@@ -12,8 +12,8 @@ export function paletteLineText(line: string): string {
 export interface PaletteLineTarget {
   /** What the input holds. */
   text(): string;
-  /** Puts a line in the input in place of what it held. */
-  put(text: string): void;
+  /** Puts a line of a piece's palette in the input in place of what it held. */
+  put(text: string, owner: string): void;
   /** Sends what the input holds, as its send button does. */
   send(): void;
 }
@@ -28,18 +28,24 @@ export interface PaletteLineTarget {
  */
 export class PaletteLinePicker {
   private readonly secondPress = debounce(() => {}, PALETTE_SECOND_PRESS_MS);
+  /** The piece in whose palette the line pressed last stands. */
+  private owner = '';
 
   constructor(private readonly target: PaletteLineTarget) {}
 
-  /** Puts a line in the input, or sends it where it is the line pressed just before and still there. */
-  press(line: string): void {
+  /**
+   * Puts a line of a piece's palette in the input, or sends it where it is the line pressed just before
+   * and still there: the same words in another piece's palette are another line, said by that piece.
+   */
+  press(line: string, owner: string): void {
     const text = paletteLineText(line);
-    if (this.secondPress.pending() && this.target.text() === text) {
+    if (this.secondPress.pending() && this.owner === owner && this.target.text() === text) {
       this.secondPress.cancel();
       this.target.send();
       return;
     }
-    this.target.put(text);
+    this.owner = owner;
+    this.target.put(text, owner);
     this.secondPress();
   }
 

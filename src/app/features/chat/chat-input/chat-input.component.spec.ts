@@ -458,6 +458,107 @@ describe('ChatInputComponent', () => {
     });
   });
 
+  describe('a line of a piece’s palette put in it', () => {
+    let writer: GameCharacter;
+    let goblin: GameCharacter;
+    let golem: GameCharacter;
+
+    const chip = () =>
+      (fixture.nativeElement as HTMLElement).querySelector<HTMLElement>('[data-testid="chat-input-lent-line"]');
+
+    beforeEach(() => {
+      writer = speaker('語り手');
+      goblin = speaker('ゴブリン');
+      golem = speaker('ゴーレム');
+      component.sendFrom = writer.identifier;
+      component.text = '巨体がゆっくりと立ち上がり';
+    });
+
+    afterEach(() => {
+      for (const piece of [writer, goblin, golem]) piece.destroy();
+    });
+
+    it('is said as the piece, and brings the writer and what they were writing back once it is sent', async () => {
+      const chosen = vi.fn();
+      component.sendFromChange.subscribe(chosen);
+      const outgoing = sent();
+      component.putLine(goblin.identifier, '2d6+3 棍棒');
+      fixture.detectChanges();
+      expect(component.sendFrom).toBe(goblin.identifier);
+      expect(chip()?.textContent).toContain('ゴブリンの行');
+
+      component.sendChat(null);
+
+      expect(await outgoing).toMatchObject({ text: '2d6+3 棍棒', sendFrom: goblin.identifier });
+      fixture.detectChanges();
+      expect([component.sendFrom, component.text]).toEqual([writer.identifier, '巨体がゆっくりと立ち上がり']);
+      expect(chip()).toBeNull();
+      expect(chosen).not.toHaveBeenCalled();
+    });
+
+    it('puts by what was written once, however many lines take the place of each other', () => {
+      component.putLine(goblin.identifier, '2d6+3 棍棒');
+      component.putLine(golem.identifier, '2d6+6 岩の拳');
+      expect([component.sendFrom, component.writerText()]).toEqual([golem.identifier, '巨体がゆっくりと立ち上がり']);
+
+      component.putLineAway();
+
+      expect([component.sendFrom, component.text]).toEqual([writer.identifier, '巨体がゆっくりと立ち上がり']);
+      expect(component.holdsLentLine()).toBe(false);
+    });
+
+    it('is put away by Escape, but not where something nearer the caret answered the key', () => {
+      const press = (answered: boolean) => {
+        const event = new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true });
+        if (answered) event.preventDefault();
+        (fixture.nativeElement as HTMLElement).dispatchEvent(event);
+      };
+      component.putLine(goblin.identifier, '2d6+3 棍棒');
+
+      press(true);
+      expect(component.holdsLentLine()).toBe(true);
+      press(false);
+
+      expect([component.sendFrom, component.text]).toEqual([writer.identifier, '巨体がゆっくりと立ち上がり']);
+    });
+
+    it('is put away as the reader chooses who writes', () => {
+      component.putLine(goblin.identifier, '2d6+3 棍棒');
+
+      component.sendFrom = golem.identifier;
+
+      expect([component.sendFrom, component.text]).toEqual([golem.identifier, '巨体がゆっくりと立ち上がり']);
+    });
+
+    it('is put away once its piece is gone', () => {
+      component.putLine(goblin.identifier, '2d6+3 棍棒');
+
+      goblin.destroy();
+      localDispatch(
+        'DELETE_GAME_OBJECT',
+        { aliasName: GameCharacter.aliasName, identifier: goblin.identifier },
+        'peer-b'
+      );
+
+      expect([component.sendFrom, component.text]).toEqual([writer.identifier, '巨体がゆっくりと立ち上がり']);
+    });
+
+    it('goes out answering and quoting nothing, what the writer was answering kept for their own line', async () => {
+      const message = new ChatMessage();
+      message.initialize();
+      component.replyTarget.set(message);
+      component.quoteTarget.set(message);
+      const outgoing = sent();
+      component.putLine(goblin.identifier, '2d6+3 棍棒');
+
+      component.sendChat(null);
+
+      expect(await outgoing).toMatchObject({ replyTo: '', quoteOf: '' });
+      expect([component.replyTarget(), component.quoteTarget()]).toEqual([message, message]);
+      message.destroy();
+    });
+  });
+
   describe('the characters on offer', () => {
     it('leaves out of a chat palette’s list a piece whose contents this seat may not view, as the chat keeps it', () => {
       const open = speaker('勇者');
@@ -563,6 +664,17 @@ describe('ChatInputComponent', () => {
         expect(component.gameCharacters()).not.toContain(theirs);
         expect(component.sendFrom).toBe(PeerCursor.myCursor.identifier);
         expect(told).toEqual([PeerCursor.myCursor.identifier]);
+      });
+
+      it('puts the line of a piece away once the room keeps this seat from speaking as it', async () => {
+        component.sendFrom = own.identifier;
+        component.text = '書きかけ';
+        component.putLine(theirs.identifier, '2d6+3 攻撃');
+
+        keepPlayersToOwnPieces(true);
+        await Promise.resolve();
+
+        expect([component.sendFrom, component.text]).toEqual([own.identifier, '書きかけ']);
       });
 
       it('speaks as its own seat again once the piece it speaks as passes to another, and keeps its own', async () => {

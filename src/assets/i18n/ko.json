@@ -5593,7 +5593,10 @@
         "targetNumberPresented": "자동: {{total}} ({{by}}이(가) 제시한 목표값)",
         "targetNumberNotFound": "자동: 찾을 수 없음 ({目標値} 그대로 보냅니다)",
         "targetNumberIdle": "{目標値}가 있는 줄에서 씁니다",
-        "targetNumberChoice": "{{total}} ({{by}})"
+        "targetNumberChoice": "{{total}} ({{by}})",
+        "lentLine": "{{name}}의 줄",
+        "lentLineHint": "이 줄은 {{name}}이(가) 말합니다. 보내거나 ×를 누르면 화자와 쓰던 글이 원래대로 돌아옵니다",
+        "lentLineAway": "그만두고 쓰던 글로 돌아가기"
       },
       "decoration": {
         "bold": "굵게",

@@ -496,7 +496,7 @@ export class ChatPaletteComponent {
    * within 400 ms; see {@link PaletteLinePicker}.
    */
   clickPalette(line: string) {
-    this.linePicker.press(line);
+    this.linePicker.press(line, this.sendFrom);
   }
 
   /**

@@ -46,25 +46,29 @@
             }
           </div>
         }
-        <ng-select
-          [ariaLabel]="'feature.boardSwitch.speaker' | transloco"
-          #fromList
-          (pointerdown)="aimList(fromList, $event)"
-          (focusin)="aimList(fromList, $event)"
-          name="send-from"
-          class="ud-select chat-select chat-select--from"
-          [(ngModel)]="sendFrom"
-          [clearable]="false"
-        >
-          @if (!onlyCharacters()) {
-            <ng-option [value]="myPeer.identifier"
-              >{{ myPeer.name }}{{ 'feature.chat.input.you' | transloco }}</ng-option
-            >
-          }
-          @for (gameCharacter of gameCharacters(); track gameCharacter.identifier) {
-            <ng-option [value]="gameCharacter.identifier">{{ names.shown(gameCharacter) }}</ng-option>
-          }
-        </ng-select>
+        @if (holdsLentLine()) {
+          <ng-container [ngTemplateOutlet]="lentLineChip" />
+        } @else {
+          <ng-select
+            [ariaLabel]="'feature.boardSwitch.speaker' | transloco"
+            #fromList
+            (pointerdown)="aimList(fromList, $event)"
+            (focusin)="aimList(fromList, $event)"
+            name="send-from"
+            class="ud-select chat-select chat-select--from"
+            [(ngModel)]="sendFrom"
+            [clearable]="false"
+          >
+            @if (!onlyCharacters()) {
+              <ng-option [value]="myPeer.identifier"
+                >{{ myPeer.name }}{{ 'feature.chat.input.you' | transloco }}</ng-option
+              >
+            }
+            @for (gameCharacter of gameCharacters(); track gameCharacter.identifier) {
+              <ng-option [value]="gameCharacter.identifier">{{ names.shown(gameCharacter) }}</ng-option>
+            }
+          </ng-select>
+        }
         @if (voiceSlots.chatVoice(); as voiceChip) {
           <ng-container *ngComponentOutlet="voiceChip; inputs: { speaker: sendFrom, compact: onPhone() }" />
         }
@@ -177,7 +181,8 @@
       <form name="chat-input" class="m-0 flex min-w-0 flex-1 items-end gap-2">
         <div
           data-testid="chat-input-frame"
-          class="border-ui-border-input rounded-ui-sm bg-ui-input has-[[data-chat-input-box]:focus-within]:border-ui-accent relative box-border flex min-w-0 flex-1 flex-col self-stretch overflow-hidden border border-solid transition-[border-color,box-shadow] has-[[data-chat-input-box]:focus-within]:shadow-[0_0_0_2px_var(--ui-accent-glow)]"
+          class="border-ui-border-input rounded-ui-sm bg-ui-input has-[[data-chat-input-box]:focus-within]:border-ui-accent data-lent:border-ui-accent relative box-border flex min-w-0 flex-1 flex-col self-stretch overflow-hidden border border-solid transition-[border-color,box-shadow] has-[[data-chat-input-box]:focus-within]:shadow-[0_0_0_2px_var(--ui-accent-glow)] data-lent:shadow-[0_0_0_2px_var(--ui-accent-glow)]"
+          [attr.data-lent]="holdsLentLine() ? '' : null"
         >
           @if (!barInSpeakerRow()) {
             <ng-container [ngTemplateOutlet]="editsBarTemplate" />
@@ -205,43 +210,56 @@
     @let speaker = speakerLook();
     <div class="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1" data-testid="chat-input-speaker-line">
       <div class="flex min-w-0 flex-[1_1_auto] items-center gap-2">
-        <button
-          #speakerButton
-          type="button"
-          data-testid="chat-input-speaker"
-          aria-haspopup="listbox"
-          class="hover:bg-ui-hover aria-expanded:bg-ui-hover rounded-ui-sm m-0 -my-0.5 -ml-0.5 flex min-w-0 shrink cursor-pointer items-center gap-2 border-none bg-transparent p-0.5 pr-0 text-left transition-colors hover:shadow-none"
-          [attr.aria-expanded]="openPanel() === 'speaker'"
-          [attr.aria-label]="('feature.chat.input.pickSpeaker' | transloco) + ': ' + speaker.name"
-          [title]="'feature.chat.input.pickSpeaker' | transloco"
-          (click)="togglePanel('speaker')"
-        >
-          <span
-            data-testid="chat-input-avatar"
-            class="flex size-10 shrink-0 items-center justify-center overflow-hidden rounded-lg text-[17px] font-bold text-white [text-shadow:0_0_2px_rgb(0_0_0/0.45)]"
-            [style.background-color]="speaker.url ? null : speaker.face"
-            aria-hidden="true"
-          >
+        @if (holdsLentLine()) {
+          <span class="flex size-10 shrink-0 overflow-hidden rounded-lg" aria-hidden="true">
             @if (speaker.url) {
               <img
                 class="block size-full object-cover object-[50%_0%]"
                 [src]="speaker.url | safe: 'resourceUrl'"
                 alt=""
               />
-            } @else {
-              {{ speaker.initial }}
             }
           </span>
-          <span
-            data-testid="chat-input-speaker-name"
-            class="min-w-0 truncate text-[15px] leading-tight font-bold"
-            [style.color]="speaker.ink"
-            >{{ speaker.name }}</span
+          <ng-container [ngTemplateOutlet]="lentLineChip" />
+        } @else {
+          <button
+            #speakerButton
+            type="button"
+            data-testid="chat-input-speaker"
+            aria-haspopup="listbox"
+            class="hover:bg-ui-hover aria-expanded:bg-ui-hover rounded-ui-sm m-0 -my-0.5 -ml-0.5 flex min-w-0 shrink cursor-pointer items-center gap-2 border-none bg-transparent p-0.5 pr-0 text-left transition-colors hover:shadow-none"
+            [attr.aria-expanded]="openPanel() === 'speaker'"
+            [attr.aria-label]="('feature.chat.input.pickSpeaker' | transloco) + ': ' + speaker.name"
+            [title]="'feature.chat.input.pickSpeaker' | transloco"
+            (click)="togglePanel('speaker')"
           >
-          <i class="material-icons -ml-1.5 shrink-0 text-[18px]!" [style.color]="speaker.ink" aria-hidden="true"
-            >arrow_drop_down</i
-          >
-        </button>
+            <span
+              data-testid="chat-input-avatar"
+              class="flex size-10 shrink-0 items-center justify-center overflow-hidden rounded-lg text-[17px] font-bold text-white [text-shadow:0_0_2px_rgb(0_0_0/0.45)]"
+              [style.background-color]="speaker.url ? null : speaker.face"
+              aria-hidden="true"
+            >
+              @if (speaker.url) {
+                <img
+                  class="block size-full object-cover object-[50%_0%]"
+                  [src]="speaker.url | safe: 'resourceUrl'"
+                  alt=""
+                />
+              } @else {
+                {{ speaker.initial }}
+              }
+            </span>
+            <span
+              data-testid="chat-input-speaker-name"
+              class="min-w-0 truncate text-[15px] leading-tight font-bold"
+              [style.color]="speaker.ink"
+              >{{ speaker.name }}</span
+            >
+            <i class="material-icons -ml-1.5 shrink-0 text-[18px]!" [style.color]="speaker.ink" aria-hidden="true"
+              >arrow_drop_down</i
+            >
+          </button>
+        }
         <button
           #targetButton
           type="button"
@@ -296,8 +314,9 @@
     <form name="chat-input" class="m-0 flex min-h-0 min-w-0 flex-1 flex-col">
       <div
         data-testid="chat-input-frame"
-        class="border-ui-border-input rounded-ui-sm bg-ui-input has-[[data-chat-input-box]:focus-within]:border-ui-accent data-whisper:border-ui-accent data-whisper:bg-ui-accent-bg relative box-border flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden border border-solid transition-[border-color,box-shadow] has-[[data-chat-input-box]:focus-within]:shadow-[0_0_0_2px_var(--ui-accent-glow)]"
+        class="border-ui-border-input rounded-ui-sm bg-ui-input has-[[data-chat-input-box]:focus-within]:border-ui-accent data-whisper:border-ui-accent data-whisper:bg-ui-accent-bg data-lent:border-ui-accent relative box-border flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden border border-solid transition-[border-color,box-shadow] has-[[data-chat-input-box]:focus-within]:shadow-[0_0_0_2px_var(--ui-accent-glow)] data-lent:shadow-[0_0_0_2px_var(--ui-accent-glow)]"
         [attr.data-whisper]="isDirect ? '' : null"
+        [attr.data-lent]="holdsLentLine() ? '' : null"
       >
         <div
           #editsBar
@@ -363,6 +382,28 @@
     <ng-container [ngTemplateOutlet]="findingsList" />
     <ng-container [ngTemplateOutlet]="keysList" />
   </div>
+</ng-template>
+
+<!-- Whose line the box holds, in the place of who speaks and as high as it, until the line is sent or put away: a
+     line of a palette is said as the piece whose palette it stands in. -->
+<ng-template #lentLineChip>
+  <span
+    data-testid="chat-input-lent-line"
+    class="border-ui-accent bg-ui-accent-bg text-ui-accent rounded-ui-sm dense:h-5.5 box-border flex h-6.5 max-w-60 min-w-0 shrink items-center gap-0.5 border border-solid pl-2 text-[12px] font-semibold"
+    [title]="'feature.chat.input.lentLineHint' | transloco: { name: lineOwnerName() }"
+  >
+    <span class="min-w-0 truncate">{{ 'feature.chat.input.lentLine' | transloco: { name: lineOwnerName() } }}</span>
+    <button
+      type="button"
+      data-testid="chat-input-lent-line-away"
+      class="touch-target hover:bg-ui-hover rounded-ui-sm m-0 flex size-5.5 shrink-0 cursor-pointer items-center justify-center border-none bg-transparent p-0 text-inherit hover:shadow-none [&_.material-icons]:text-[14px]!"
+      [title]="'feature.chat.input.lentLineAway' | transloco"
+      [attr.aria-label]="'feature.chat.input.lentLineAway' | transloco"
+      (click)="putLineAway(); focusInput()"
+    >
+      <i class="material-icons">close</i>
+    </button>
+  </span>
 </ng-template>
 
 <!-- What says how the line goes out rather than what it says: in the bar, or by the dice bot where the input is narrow. -->

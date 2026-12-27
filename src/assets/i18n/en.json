@@ -5593,7 +5593,10 @@
         "targetNumberPresented": "Auto: {{total}} (set out by {{by}})",
         "targetNumberNotFound": "Auto: none found ({目標値} is sent as typed)",
         "targetNumberIdle": "Used by a line with {目標値}",
-        "targetNumberChoice": "{{total}} ({{by}})"
+        "targetNumberChoice": "{{total}} ({{by}})",
+        "lentLine": "{{name}}’s line",
+        "lentLineHint": "{{name}} says this line. Once it is sent, or put away with ×, the speaker and what you were writing come back",
+        "lentLineAway": "Put it away and go back to what you were writing"
       },
       "decoration": {
         "bold": "Bold",

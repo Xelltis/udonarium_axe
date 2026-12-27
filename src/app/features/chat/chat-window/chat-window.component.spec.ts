@@ -2,6 +2,7 @@ import { ChangeDetectorRef, signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
 import { ActiveChatTabService } from '@axe/application/chat/active-chat-tab.service';
+import { ChatDraftService } from '@axe/application/chat/chat-draft.service';
 import { ChatMessageService } from '@axe/application/chat/chat-message.service';
 import { ChatPreferencesService } from '@axe/application/chat/chat-preferences.service';
 import { ChatSpeakerService } from '@axe/application/chat/chat-speaker.service';
@@ -1347,6 +1348,23 @@ describe('ChatWindowComponent', () => {
       expect(tab.chatMessages[0].text).toBe('2d6+2 攻撃');
       expect(tab.chatMessages[0].sendFrom).toBe(speaker.identifier);
       expect(input().text).toBe('');
+    });
+
+    it('leaves what was being written as it was once a line pressed twice is sent, and kept as the window goes', async () => {
+      vi.spyOn(DiceBot, 'gameSystemForLineAsync').mockResolvedValue(null as never);
+      speakAs(pieceWith('術者', '2d6+3 攻撃\n2d6+1 回避'));
+      input().text = '扉の向こうで';
+
+      line('2d6+3 攻撃').click();
+      line('2d6+3 攻撃').click();
+      await vi.waitFor(() => expect(tab.chatMessages).toHaveLength(1));
+      expect(input().text).toBe('扉の向こうで');
+
+      line('2d6+1 回避').click();
+      const keep = vi.spyOn(TestBed.inject(ChatDraftService), 'keep');
+      fixture.destroy();
+
+      expect(keep).toHaveBeenCalledWith(tab.identifier, '扉の向こうで');
     });
 
     it('sends a line pressed twice through the check on whom the reader may say lines as', async () => {

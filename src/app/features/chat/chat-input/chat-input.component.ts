@@ -85,6 +85,7 @@ import { ChatInputDiceBotHelper } from '@axe/features/chat/chat-input/chat-input
 import { ChatInputGameType } from '@axe/features/chat/chat-input/chat-input-game-type';
 import { allowsChat } from '@axe/features/chat/chat-input/chat-input-helpers';
 import { ChatInputHistory } from '@axe/features/chat/chat-input/chat-input-history';
+import { ChatInputLentLine } from '@axe/features/chat/chat-input/chat-input-lent-line';
 import { ChatInputStaging } from '@axe/features/chat/chat-input/chat-input-staging';
 import { ChatInputStagingComponent } from '@axe/features/chat/chat-input/chat-input-staging.component';
 import { type ChatPickRow, recentSpeakersOf, speakerRows } from '@axe/features/chat/chat-input/chat-pick-list';
@@ -145,7 +146,10 @@ const KEY_ROWS: readonly { readonly chord: readonly string[]; readonly label: st
   changeDetection: ChangeDetectionStrategy.OnPush,
   selector: 'chat-input',
   templateUrl: './chat-input.component.html',
-  host: { class: 'block min-w-0 [container-type:inline-size]' },
+  host: {
+    class: 'block min-w-0 [container-type:inline-size]',
+    '(keydown.escape)': 'putLineAwayByKey($event)',
+  },
   imports: [
     ReloadNoticeDirective,
     ComposingMarkDirective,
@@ -724,17 +728,78 @@ export class ChatInputComponent {
 
   readonly sendFromInput = input('', { alias: 'sendFrom' });
   readonly sendFromChange = output<string>();
-  private readonly _sendFrom = linkedSignal(() => this.sendFromInput());
+  private readonly writer = linkedSignal(() => this.sendFromInput());
+  private readonly lentLine = new ChatInputLentLine();
+  private readonly _sendFrom = computed(() => this.lentLine.owner() ?? this.writer());
   /**
-   * The identifier of who is speaking, a character or this seat's own cursor; setting it reports
-   * through `sendFromChange`.
+   * The identifier of who the line in the box is said as: the piece whose line was put in it (see
+   * {@link putLine}), else whoever writes in it, a character or this seat's own cursor. Setting it
+   * chooses who writes, puts a piece's line away and reports through `sendFromChange`.
    */
   get sendFrom(): string {
     return this._sendFrom();
   }
   set sendFrom(sendFrom: string) {
-    this._sendFrom.set(sendFrom);
+    this.putLineAway();
+    this.writer.set(sendFrom);
     this.sendFromChange.emit(sendFrom);
+  }
+
+  /** The piece whose line is in the box, as its name is shown, or null while the box holds the writer's own. */
+  protected readonly lineOwnerName = computed(() => {
+    const owner = this.lentLine.owner();
+    if (owner === null) return null;
+    this.objectChange.versionOf(owner)();
+    this.objectChange.trackMyCursor();
+    const piece = this.objectStore.get(owner);
+    return piece instanceof GameCharacter ? this.names.shown(piece) : '';
+  });
+
+  /** What the writer has written: what is in the box, or what was put by for a piece's line in it. */
+  readonly writerText = computed(() => this.lentLine.draft() ?? this._text());
+
+  /** Whether the box holds a piece's line, put in it with {@link putLine}. */
+  readonly holdsLentLine = computed(() => this.lentLine.owner() !== null);
+
+  /**
+   * Puts a line of a piece's palette in the box, to be said as that piece whoever writes in the box.
+   * What was being written is put by, and comes back with the writer once the line is sent or put
+   * away; what the writer is answering or quoting waits for it as well.
+   */
+  putLine(owner: string, text: string): void {
+    this.lentLine.lay(owner, this.text);
+    this.text = text;
+  }
+
+  /** Puts a piece's line in the box away unsent, and brings back what was being written. */
+  putLineAway(): void {
+    const draft = this.lentLine.release();
+    if (draft !== null) this.comeBackTo(draft);
+  }
+
+  /** Escape puts a piece's line away, where nothing nearer to the caret answered the key. */
+  protected putLineAwayByKey(event: Event): void {
+    if (event.defaultPrevented || !this.holdsLentLine()) return;
+    event.preventDefault();
+    event.stopPropagation();
+    this.putLineAway();
+  }
+
+  /** Has the box hold what was being written before a piece's line was put in it. */
+  private comeBackTo(draft: string): void {
+    this.text = draft;
+    this.textField()?.setText(draft, undefined, false);
+    this.previousWritingLength = draft.length;
+    this.kickCalcFitHeight();
+  }
+
+  /** Puts a line away whose piece is gone, or may no longer be spoken as by this seat. */
+  private dropLineOfLostPiece(): void {
+    const owner = this.lentLine.owner();
+    if (owner === null) return;
+    if (!(this.objectStore.get(owner) instanceof GameCharacter) || !this.speakers.maySpeakAs(owner)) {
+      this.putLineAway();
+    }
   }
 
   readonly sendToInput = input('', { alias: 'sendTo' });
@@ -838,14 +903,15 @@ export class ChatInputComponent {
     this.objectChange.onObjectChangedForAlias(
       [GameCharacter.aliasName],
       (event) => {
-        if (event.identifier !== this.sendFrom) return;
+        if (event.identifier !== this.writer()) return;
         const gameCharacter = this.objectStore.get<GameCharacter>(event.identifier);
         if (gameCharacter && !this.maySpeakOn(gameCharacter)) this.giveWay();
       },
       this.destroyRef
     );
     this.speakers.followWhoMaySpeak(() => {
-      if (!this.speakers.maySpeakAs(this.sendFrom)) this.giveWay();
+      this.dropLineOfLostPiece();
+      if (!this.speakers.maySpeakAs(this.writer())) this.giveWay();
     }, this.destroyRef);
     this.objectChange.peerDisconnect$.subscribe((event) => {
       this.changeSendTo(this.whisperTargets.without(this.sendTo, event.peerId));
@@ -856,6 +922,7 @@ export class ChatInputComponent {
       this.destroyRef
     );
     this.objectChange.objectDeleted$.subscribe((event) => {
+      this.dropLineOfLostPiece();
       if (recipientsOf(this.sendTo).includes(event.identifier)) this.followWhisperTargets();
     }, this.destroyRef);
     this.destroyRef.onDestroy(() => {
@@ -1228,7 +1295,7 @@ export class ChatInputComponent {
     const character = this.objectStore.get<GameCharacter>(identifier);
     if (!(character instanceof GameCharacter)) return false;
     const ignoreNonTalk = this.onlyCharacters();
-    const chosen = this.sendFrom;
+    const chosen = this.writer();
     // The one chosen stays listed, so the select does not go blank where it is kept from view since.
     return (
       allowsChat(character, this.myPeer.peerId, ignoreNonTalk) &&
@@ -1307,6 +1374,7 @@ export class ChatInputComponent {
    */
   moveHistory(event: Event | null, direction: number) {
     if (event) event.preventDefault();
+    this.putLineAway();
     this.text = this.chatHistory.navigate(direction);
     this.previousWritingLength = this.text.length;
     this.kickCalcFitHeight();
@@ -1355,6 +1423,7 @@ export class ChatInputComponent {
       this.previousWritingLength = 0;
       this.kickCalcFitHeight();
       this.sendStamp(lone);
+      this.putLineAway();
       return;
     }
     this.sendDraft();
@@ -1365,7 +1434,7 @@ export class ChatInputComponent {
    * such a line goes out as a stamp sent on its own, drawn large by every version.
    */
   private loneStamp(): string | null {
-    if (this.replyTarget() || this.quoteTarget()) return null;
+    if (!this.holdsLentLine() && (this.replyTarget() || this.quoteTarget())) return null;
     const stamps = inlineStampsAlone(this.text);
     if (stamps?.length !== 1) return null;
     const [stampId] = stamps;
@@ -1379,6 +1448,7 @@ export class ChatInputComponent {
    */
   private sendDraft(): void {
     if (!this.sendFrom.length) this.sendFrom = this.myPeer.identifier;
+    const lent = this.holdsLentLine();
 
     this.chatHistory.push(this.text);
 
@@ -1389,8 +1459,8 @@ export class ChatInputComponent {
       portraitIndex: this.portraitIndex,
       color: this.selectChatColor,
       bubbles: this.colors.selectedBubbles,
-      replyTo: this.replyTarget()?.identifier ?? '',
-      quoteOf: this.quoteTarget()?.identifier ?? '',
+      replyTo: lent ? '' : (this.replyTarget()?.identifier ?? ''),
+      quoteOf: lent ? '' : (this.quoteTarget()?.identifier ?? ''),
       toTicker: this.showsTickerSwitch() && this.sendsToTicker(),
       targetNumber: this.lintSession.targetNumber()?.chosen?.total,
       vnEmote: this.staging.code(),
@@ -1405,6 +1475,10 @@ export class ChatInputComponent {
     this.textField()?.setText('', undefined, false);
     this.previousWritingLength = this.text.length;
     this.kickCalcFitHeight();
+    if (lent) {
+      this.putLineAway();
+      return;
+    }
     this.cancelReply();
     this.cancelQuote();
   }

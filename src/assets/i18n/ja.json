@@ -5593,7 +5593,10 @@
         "targetNumberPresented": "自動: {{total}}（{{by}}が示した目標値）",
         "targetNumberNotFound": "自動: 見つかりません（{目標値}のまま送ります）",
         "targetNumberIdle": "{目標値}のある行で使います",
-        "targetNumberChoice": "{{total}}（{{by}}）"
+        "targetNumberChoice": "{{total}}（{{by}}）",
+        "lentLine": "{{name}}の行",
+        "lentLineHint": "この行は{{name}}が言います。送るか×を押すと、話者と書きかけの文が元に戻ります",
+        "lentLineAway": "やめて、書きかけの文に戻る"
       },
       "decoration": {
         "bold": "太字",

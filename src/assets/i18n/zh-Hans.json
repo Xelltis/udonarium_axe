@@ -5593,7 +5593,10 @@
         "targetNumberPresented": "自动: {{total}}（{{by}}给出的目标值）",
         "targetNumberNotFound": "自动: 找不到（保持{目標値}原样发送）",
         "targetNumberIdle": "在含有{目標値}的行中使用",
-        "targetNumberChoice": "{{total}}（{{by}}）"
+        "targetNumberChoice": "{{total}}（{{by}}）",
+        "lentLine": "{{name}}的发言",
+        "lentLineHint": "这一行由{{name}}说出。发送或按×后，说话者和写到一半的内容会恢复原样",
+        "lentLineAway": "放弃这一行，回到写到一半的内容"
       },
       "decoration": {
         "bold": "粗体",
