@@ -10,6 +10,7 @@ import {
 } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { PieceNameService } from '@axe/application/character/piece-name.service';
+import { ChatGameTypeService } from '@axe/application/chat/chat-game-type.service';
 import { ChatMessageService } from '@axe/application/chat/chat-message.service';
 import { ChatPaletteHandle, ChatPaletteRegistryService } from '@axe/application/chat/chat-palette-registry.service';
 import { ChatSpeakerService } from '@axe/application/chat/chat-speaker.service';
@@ -22,7 +23,6 @@ import { RolePermissionService } from '@axe/application/permission/role-permissi
 import { ImageService } from '@axe/application/storage/image.service';
 import { ObjectChangeService } from '@axe/application/sync/object-change.service';
 import { VisionService } from '@axe/application/tabletop/vision.service';
-import { TurnChatCommandService } from '@axe/application/turn/turn-chat-command.service';
 import { KeyboardInsetService } from '@axe/application/ui/keyboard-inset.service';
 import { PanelOption, PanelService } from '@axe/application/ui/panel.service';
 import { sheetPanelTitle } from '@axe/application/ui/sheet-panel';
@@ -35,14 +35,13 @@ import { isHtmlElement } from '@axe/core/util/dom-node';
 import { portraitNameOf } from '@axe/domain/character/character-portrait';
 import { GameCharacter } from '@axe/domain/character/game-character';
 import { chatColorOf } from '@axe/domain/chat/chat-color';
-import type { ChatTab } from '@axe/domain/chat/chat-tab';
+import { composeChatOutgoing } from '@axe/domain/chat/chat-outgoing';
 import { canSpeakInTab } from '@axe/domain/chat/chat-tab-permission';
-import { isPaletteTabLine } from '@axe/domain/chat/palette-rows';
+import type { PaletteRow } from '@axe/domain/chat/palette-rows';
 import { DataElement } from '@axe/domain/data/data-element';
 import { DiceBot } from '@axe/domain/dice/dice-bot';
-import { gameTypeRolled, PLAIN_GAME_TYPE } from '@axe/domain/dice/room-game-type';
+import { PLAIN_GAME_TYPE } from '@axe/domain/dice/room-game-type';
 import { Jukebox } from '@axe/domain/media/jukebox';
-import { Config } from '@axe/domain/peer/config';
 import { PeerCursor } from '@axe/domain/peer/peer-cursor';
 import { canRoleEdit } from '@axe/domain/peer/peer-role';
 import { keyboardShortcutsOf, shortcutKeysText } from '@axe/domain/ui/keyboard-shortcuts';
@@ -64,6 +63,10 @@ import {
 } from '@axe/domain/visual-novel/vn-stage-cast';
 import { GameCharacterSheetComponent } from '@axe/features/character/game-character-sheet/game-character-sheet.component';
 import { allowsChat } from '@axe/features/chat/chat-input/chat-input-helpers';
+import { ChatPaletteListComponent } from '@axe/features/chat/chat-palette/chat-palette-list.component';
+import { paletteLineText } from '@axe/features/chat/chat-palette/palette-line-picker';
+import { PaletteListView } from '@axe/features/chat/chat-palette/palette-list-view';
+import { ChatSendService } from '@axe/features/chat/chat-send.service';
 import { ChatStreamPanelService } from '@axe/features/chat/chat-stream/chat-stream-panel.service';
 import { SystemAvatarMenuService } from '@axe/features/chat/system-avatar-menu.service';
 import { VisualNovelBacklogComponent } from '@axe/features/visual-novel/visual-novel-backlog/visual-novel-backlog.component';
@@ -116,7 +119,6 @@ import { EmotionMarkComponent } from '@axe/ui/visual-novel/emotion-mark/emotion-
 import { Z_VISUAL_NOVEL_PANEL, Z_VISUAL_NOVEL_PANEL_ABOVE } from '@axe/ui/z-layers';
 import { TranslocoModule } from '@jsverse/transloco';
 import { NgOptionComponent, NgSelectComponent } from '@ng-select/ng-select';
-import type GameSystemClass from 'bcdice/lib/game_system';
 
 const WHEEL_THROTTLE_MS = 160;
 
@@ -143,6 +145,7 @@ type VisualNovelPopover = 'soundBoard' | 'slotGuide' | 'palette' | 'shortcutHelp
     NgSelectComponent,
     NgOptionComponent,
     NgSelectWindowDirective,
+    ChatPaletteListComponent,
     RubyTextComponent,
     VisualNovelSoundBoardComponent,
     ModelPreviewComponent,
@@ -173,7 +176,8 @@ export class VisualNovelOverlayComponent {
   private readonly objectChange = inject(ObjectChangeService);
   private readonly chatMessageService = inject(ChatMessageService);
   private readonly speakers = inject(ChatSpeakerService);
-  private readonly turnCommands = inject(TurnChatCommandService);
+  private readonly chatSend = inject(ChatSendService);
+  private readonly gameTypes = inject(ChatGameTypeService);
   private readonly imageService = inject(ImageService);
   private readonly systemAvatarMenu = inject(SystemAvatarMenuService);
   private readonly paletteRegistry = inject(ChatPaletteRegistryService);
@@ -286,20 +290,15 @@ export class VisualNovelOverlayComponent {
     this._sendFrom.set(identifier);
   }
 
-  private readonly gameTypeByUser = signal(false);
-
   /**
-   * The dice bot lines typed here are rolled with: the setting the chat input uses, the plain dice bot
-   * standing for the room's default until one is picked here, as it does there.
+   * The dice bot lines typed here are rolled with: the palette's of the piece spoken as, else the setting
+   * the chat input uses, else the room's (see `ChatGameTypeService.of`).
    */
   get gameType(): string {
-    this.objectChange.versionOf('Config')();
-    const own = this.chatMessageService.gameType.length > 0 ? this.chatMessageService.gameType : PLAIN_GAME_TYPE;
-    return gameTypeRolled(own, this.gameTypeByUser(), this.objectStore.get<Config>('Config')?.defaultDiceBot);
+    return this.gameTypes.of(this._sendFrom(), this.chatMessageService.gameType || PLAIN_GAME_TYPE);
   }
   set gameType(gameType: string) {
-    this.gameTypeByUser.set(true);
-    this.chatMessageService.gameType = gameType;
+    if (!this.gameTypes.pick(this._sendFrom(), gameType)) this.chatMessageService.gameType = gameType;
   }
 
   private readonly diceBotCatalog = inject(DiceBotCatalogService);
@@ -437,13 +436,8 @@ export class VisualNovelOverlayComponent {
     return options;
   });
 
-  readonly speakerPalette = computed(() => {
-    this.objectChange.collectionOf(GameCharacter.aliasName)();
-    const object = this.objectStore.get(this._sendFrom());
-    if (!(object instanceof GameCharacter)) return [] as string[];
-    this.objectChange.versionOf(object.identifier)();
-    return (object.chatPalette?.getPalette() ?? []).filter((line) => !isPaletteTabLine(line));
-  });
+  /** The chat palette of the piece spoken as, listed as the chat window lists it: its tabs, its headings and its folds. */
+  readonly speakerPalette = new PaletteListView(() => this.speakerCharacter());
 
   readonly canSpeak = computed(() => {
     const tab = this.chatTab();
@@ -884,9 +878,9 @@ export class VisualNovelOverlayComponent {
     this.togglePopover('palette');
   }
 
-  /** Puts a chat palette line into the input and closes the palette. */
-  pickPaletteLine(line: string): void {
-    this.text.set(line);
+  /** Puts a chat palette line into the input as it is written and closes the palette. */
+  pickPaletteLine(line: PaletteRow): void {
+    this.text.set(line.text);
     this.closePopovers();
   }
 
@@ -1006,80 +1000,49 @@ export class VisualNovelOverlayComponent {
   }
 
   /**
-   * Sends the typed line to the tab being read, as the speaker and with the chosen staging.
+   * Sends the typed line to the tab being read, as the speaker and with the chosen staging, as a line
+   * from any chat input goes (see `ChatSendService.send`): its references filled in, and aimed where it
+   * says. The input is one row high, so a break is written `\n` in it, as in a palette, and made a real
+   * one here.
    *
-   * The line goes through the speaker's chat palette first, and an attached sound is played once it
-   * is sent. Auto play stops. Nothing is sent without a tab, with an empty line, or when this user
-   * may not speak in the tab; a speaker that no longer exists, or that the room no longer lets this
-   * user speak as, is replaced by the first character, or this user's cursor. A scene line plays the
-   * transition, and the input and attached sound are cleared. A round command the line opens with is
-   * said first and moves the round, and the rest is said after it with the staging and the sound
-   * (see `TurnChatCommandService.say`).
+   * An attached sound is played once the line is sent. Auto play stops. Nothing is sent without a tab,
+   * with an empty line, or when this user may not speak in the tab; a speaker that no longer exists, or
+   * that the room no longer lets this user speak as, is replaced by the first character, or this user's
+   * cursor. A scene line plays the transition, and the input and attached sound are cleared.
    */
   send(): void {
     this.stopAutoPlay();
     const tab = this.chatTab();
-    const text = this.text().trim();
+    const text = paletteLineText(this.text().trim());
     if (!tab || text.length < 1 || !this.canSpeak()) return;
     let sendFrom = this._sendFrom();
     if (!this.objectStore.get(sendFrom) || !this.speakers.maySpeakAs(sendFrom)) {
       sendFrom = this.gameCharacters()[0]?.identifier ?? PeerCursor.myCursor?.identifier ?? '';
       this._sendFrom.set(sendFrom);
     }
-    const emote = encodeVnEmote({ ...this.emoteSelection.emote(), flipped: this.speakerFlip() === true });
+    const draft = {
+      text,
+      sendFrom,
+      sendTo: '',
+      portraitIndex: this.portraitIndexOf(sendFrom),
+      color: this.colorOf(sendFrom),
+      bubbles: { light: '', dark: '' },
+      replyTo: '',
+      quoteOf: '',
+      toTicker: false,
+      vnEmote: encodeVnEmote({ ...this.emoteSelection.emote(), flipped: this.speakerFlip() === true }),
+    };
     const attachedSe = this.attachedSe();
-    this.turnCommands.say(text, sendFrom, tab, (part, last) => {
-      if (last) this.speak(tab, part, sendFrom, emote, attachedSe);
-      else this.sayNow(tab, part, null, sendFrom, '');
-    });
+    DiceBot.gameSystemForLineAsync(this.gameType, text)
+      .then((gameSystem) => {
+        this.chatSend.send(tab, composeChatOutgoing({ ...draft, gameSystem }));
+        if (attachedSe && this.mayEditTable()) this.jukebox?.play(attachedSe.identifier);
+      })
+      .catch((reason: unknown) => Logger.error('[VisualNovel] 発言を送れませんでした', reason));
     if (this.selectedKind() === 'scene') this.scene.playTransition();
     this.attachedSe.set(null);
     this.text.set('');
     this.playback.followLatest();
-  }
-
-  /**
-   * Says one line as the speaker, through the speaker's palette and under the dice system the line
-   * is rolled with, and plays the sound attached to it once it is sent.
-   */
-  private speak(tab: ChatTab, text: string, sendFrom: string, emote: string, attachedSe: AttachedSound | null): void {
-    const speaker = this.objectStore.get(sendFrom);
-    let evaluated = text;
-    if (speaker instanceof GameCharacter) {
-      const palette = speaker.chatPalette;
-      if (palette) evaluated = palette.evaluate(text, speaker.rootDataElement ?? undefined);
-    }
-    DiceBot.gameSystemForLineAsync(this.gameType, evaluated)
-      .then((gameSystem) => {
-        this.sayNow(tab, evaluated, gameSystem, sendFrom, emote);
-        if (attachedSe && this.mayEditTable()) this.jukebox?.play(attachedSe.identifier);
-      })
-      .catch((reason: unknown) => Logger.error('[VisualNovel] 発言を送れませんでした', reason));
-  }
-
-  /** Sends a line worked out already to the tab, as the speaker and with the staging given. */
-  private sayNow(
-    tab: ChatTab,
-    text: string,
-    gameSystem: GameSystemClass | null,
-    sendFrom: string,
-    emote: string
-  ): void {
-    this.chatMessageService.sendMessage(
-      tab,
-      text,
-      gameSystem,
-      sendFrom,
-      undefined,
-      this.portraitIndexOf(sendFrom),
-      this.colorOf(sendFrom),
-      [{ text, object: null }],
-      undefined,
-      undefined,
-      undefined,
-      undefined,
-      emote
-    );
   }
 
   private portraitIndexOf(sendFrom: string): number {

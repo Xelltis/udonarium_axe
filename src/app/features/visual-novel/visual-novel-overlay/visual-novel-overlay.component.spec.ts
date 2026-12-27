@@ -282,15 +282,17 @@ describe('VisualNovelOverlayComponent', () => {
       'やあ',
       null,
       PeerCursor.myCursor.identifier,
-      undefined,
+      '',
       0,
       expect.any(String),
       [{ text: 'やあ', object: null }],
+      [],
+      '',
+      '',
+      { light: '', dark: '' },
       undefined,
       undefined,
-      undefined,
-      undefined,
-      ''
+      undefined
     );
     expect(component.text()).toBe('');
   });
@@ -1826,35 +1828,81 @@ describe('VisualNovelOverlayComponent', () => {
     character.destroy();
   });
 
-  it('reads the palette of the chosen character and puts a clicked row into the box', () => {
-    const character = GameCharacter.create('パレットテスト', 1, addImage());
-    createComponent();
-    component.sendFrom = character.identifier;
-    fixture.detectChanges();
-    const lines = component.speakerPalette();
-    expect(lines.length).toBeGreaterThan(0);
-    component.pickPaletteLine(lines[0]);
-    expect(component.text()).toBe(lines[0]);
-    character.destroy();
-  });
+  describe('with a piece’s palette', () => {
+    let piece: GameCharacter;
+    let sendSpy: ReturnType<typeof spyOnSending>;
 
-  it('evaluates the references on a palette row as it sends', async () => {
-    const character = GameCharacter.create('評価テスト', 1, addImage());
-    createComponent();
-    component.sendFrom = character.identifier;
-    const palette = character.chatPalette;
-    expect(palette).not.toBeNull();
-    const evaluateSpy = vi.spyOn(palette!, 'evaluate').mockReturnValue('評価済みテキスト');
-    const chatMessageService = TestBed.inject(ChatMessageService);
-    const sendSpy = vi.spyOn(chatMessageService, 'sendMessage').mockReturnValue(null as unknown as ChatMessage);
-    vi.spyOn(DiceBot, 'gameSystemForLineAsync').mockResolvedValue(null as unknown as GameSystemClass);
+    const spyOnSending = () =>
+      vi.spyOn(TestBed.inject(ChatMessageService), 'sendMessage').mockReturnValue(null as unknown as ChatMessage);
+    const said = () => sendSpy.mock.calls.map((call) => call[1]);
 
-    component.text.set('{HP}ダメージ！');
-    component.send();
-    await vi.waitFor(() => expect(sendSpy).toHaveBeenCalled(), { timeout: 5000 });
-    expect(evaluateSpy).toHaveBeenCalled();
-    expect(sendSpy.mock.calls[0][1]).toBe('評価済みテキスト');
-    character.destroy();
+    beforeEach(() => {
+      piece = GameCharacter.create('パレットテスト', 1, addImage());
+      piece.detailDataElement!.appendChild(DataElement.create('斬撃力', 12, {}, `muscle_${piece.identifier}`));
+      piece.chatPalette!.setPalette('◆攻撃\n2d6+{斬撃力} 斬る\n構えて\\n振り下ろす\n//残り=3');
+      createComponent();
+      component.sendFrom = piece.identifier;
+      sendSpy = spyOnSending();
+      vi.spyOn(DiceBot, 'gameSystemForLineAsync').mockResolvedValue(null as unknown as GameSystemClass);
+    });
+
+    afterEach(() => piece.destroy());
+
+    async function say(line: string): Promise<void> {
+      component.text.set(line);
+      component.send();
+      await vi.waitFor(() => expect(sendSpy).toHaveBeenCalled(), { timeout: 5000 });
+    }
+
+    it('lists it with its headings and puts a line pressed into the input', () => {
+      component.togglePalette();
+      fixture.detectChanges();
+      const list = (fixture.nativeElement as HTMLElement).querySelector<HTMLElement>('chat-palette-list')!;
+      expect(list.querySelector('[data-testid="palette-heading"]')!.textContent).toContain('攻撃');
+      const line = list.querySelector<HTMLElement>('[data-testid="palette-line-name"]')!;
+      expect(line.textContent).toBe('斬る');
+
+      line.click();
+      fixture.detectChanges();
+
+      expect(component.text()).toBe('2d6+{斬撃力} 斬る');
+      expect((fixture.nativeElement as HTMLElement).querySelector('chat-palette-list')).toBeNull();
+    });
+
+    it('fills a line’s references in from the piece as it sends, and leaves one nothing answers as typed', async () => {
+      await say('2d6+{斬撃力} {歓喜}');
+
+      expect(said()).toEqual(['2d6+12 {歓喜}']);
+    });
+
+    it('breaks a line where one is written in it', async () => {
+      await say('構えて\\n振り下ろす');
+
+      expect(said()).toEqual(['構えて\n振り下ろす']);
+    });
+
+    it('aims a line at the pieces it says', async () => {
+      const goblin = GameCharacter.create('ゴブリン', 1, addImage());
+      goblin.detailDataElement!.appendChild(DataElement.create('回避', 7, {}, `dodge_${goblin.identifier}`));
+      goblin.targeted = true;
+
+      await say('2d6>=t{回避} 斬る');
+
+      expect(said()[0]).toContain('2d6>=7 斬る');
+      expect(said()[0]).toContain('ゴブリン');
+      goblin.destroy();
+    });
+
+    it('rolls with the dice bot of the palette, and keeps one picked for the piece with it', () => {
+      piece.chatPalette!.dicebot = 'Cthulhu7th';
+      expect(component.gameType).toBe('Cthulhu7th');
+
+      component.gameType = 'SwordWorld2.5';
+      expect(piece.chatPalette!.dicebot).toBe('SwordWorld2.5');
+
+      component.sendFrom = PeerCursor.myCursor.identifier;
+      expect(component.gameType).not.toBe('SwordWorld2.5');
+    });
   });
 
   it('follows the character chosen in the non-player tool', () => {

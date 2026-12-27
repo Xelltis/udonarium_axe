@@ -768,21 +768,19 @@
           </button>
           @if (isPopover('palette')) {
             <div
-              class="border-ui-border-panel bg-ui-panel rounded-ui-lg shadow-ui-md absolute bottom-[calc(100%+8px)] left-0 z-20 max-h-80 w-80 overflow-y-auto border border-solid p-1.5 [backdrop-filter:blur(24px)_saturate(1.5)] contain-paint"
+              class="border-ui-border-panel bg-ui-panel rounded-ui-lg shadow-ui-md absolute bottom-[calc(100%+8px)] left-0 z-20 flex max-h-80 w-80 flex-col border border-solid p-1.5 text-[13px] [backdrop-filter:blur(24px)_saturate(1.5)] contain-paint"
             >
-              <div class="text-ui-muted px-1 pb-1 text-[11px] font-semibold">
+              <div class="text-ui-muted shrink-0 px-1 pb-1 text-[11px] font-semibold">
                 {{ 'feature.visualNovel.palette' | transloco }}
               </div>
-              @for (line of speakerPalette(); track $index) {
-                <button
-                  type="button"
-                  class="vn-palette-line text-ui-text hover:bg-ui-hover rounded-ui block w-full cursor-pointer truncate border-0 bg-transparent px-2 py-1 text-left text-[12px] transition-colors"
-                  [title]="line"
-                  (click)="pickPaletteLine(line)"
-                >
-                  {{ line }}
-                </button>
-              } @empty {
+              @if (speakerPalette.holdsLines()) {
+                <chat-palette-list
+                  [view]="speakerPalette"
+                  [fills]="false"
+                  [namesFirst]="true"
+                  (picked)="pickPaletteLine($event)"
+                />
+              } @else {
                 <ui-empty-state [dense]="true" [message]="'feature.visualNovel.paletteEmpty' | transloco" />
               }
             </div>
