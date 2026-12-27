@@ -262,6 +262,30 @@ export async function sendMenuEvent(piece: Locator): Promise<void> {
 }
 
 /**
+ * Gets the palette of a piece out from its menu, and gives back where it stands: in the chat window the
+ * room opens with. The piece may stand under that window, where no click reaches it.
+ */
+export async function openPalette(page: Page, piece = page.locator('game-character').first()): Promise<Locator> {
+  await sendMenuEvent(piece);
+  await page.locator('context-menu').getByText('チャットパレットを表示').click();
+  const pane = page.locator('chat-window chat-palette-pane');
+  await expect(pane).toBeVisible({ timeout: 10000 });
+  return pane;
+}
+
+/** Writes the lines of the palette in view afresh, in its editor. */
+export async function writePalette(page: Page, pane: Locator, lines: string): Promise<void> {
+  await pane.getByRole('button', { name: '編集', exact: true }).click();
+  const editor = pane.locator('[data-chat-palette-editor] .ProseMirror');
+  await expect(editor).toBeVisible({ timeout: 10000 });
+  await emptyEditor(page, editor);
+  await editor.fill(lines);
+  await expectChatText(editor, lines);
+  await pane.getByRole('button', { name: '確定', exact: true }).click();
+  await expect(editor).toHaveCount(0);
+}
+
+/**
  * Has the page try to connect as a seat does that is not set to play alone, for a spec about the
  * connection itself: the suite's backend answers nothing, so the seat waits outside any room, failing
  * and trying again. Call before the page is opened.

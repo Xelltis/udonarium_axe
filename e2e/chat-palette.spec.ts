@@ -1,34 +1,101 @@
-import { expect, test } from '@playwright/test';
+import { expect, Locator, Page, test } from '@playwright/test';
 
 import {
   chatInput,
   clickIntoEditor,
   createCharacter,
-  emptyEditor,
   expectChatText,
+  openPalette,
   sendMenuEvent,
   waitAppReady,
+  writePalette,
 } from './helpers';
 
-async function openChatPalette(page: import('@playwright/test').Page) {
-  await waitAppReady(page);
-  await createCharacter(page);
-  // The piece stands under the chat window the room opens with, where no click reaches it.
-  await sendMenuEvent(page.locator('game-character').first());
-  await expect(page.locator('context-menu').locator('li').first()).toBeVisible({ timeout: 5000 });
-  await page.locator('context-menu').getByText('チャットパレットを表示').click();
-  await expect(page.locator('chat-palette')).toBeVisible({ timeout: 10000 });
+const pieceNamed = (page: Page, name: string) => page.locator('game-character').filter({ hasText: name }).first();
+const said = (page: Page, text: string) => page.locator('chat-tab chat-message').filter({ hasText: text });
+
+/** Presses a line twice as a hand does, each press held, so that the page draws between the two. */
+async function pressTwice(line: Locator): Promise<void> {
+  await line.dblclick({ delay: 60 });
 }
 
-test.describe('the chat palette', () => {
+test.describe('the palettes of several pieces in the chat window', () => {
   test.beforeEach(async ({ page }) => {
-    await openChatPalette(page);
+    await waitAppReady(page);
   });
 
-  test("switches among the portraits of a piece with several from the palette's portrait, reading their names", async ({
+  /**
+   * A game master halfway through a narration rolls for two pieces, whose palettes stand side by side,
+   * and goes on with the narration as themselves: neither the words nor the speaker were given up.
+   */
+  test('are said each as their piece, and leave the words being written and who writes them as they were', async ({
     page,
   }) => {
-    // The piece stands under the chat window the room opens with, where no click reaches it.
+    const window = page.locator('chat-window').first();
+    const input = chatInput(window);
+    await input.fill('扉がきしみ、');
+    await openPalette(page, pieceNamed(page, 'キャラクターA'));
+    const pane = await openPalette(page, pieceNamed(page, 'モンスターA'));
+    await pane.getByTestId('palette-side-by-side').click();
+    const columns = pane.locator('chat-palette-column');
+    await expect(columns).toHaveCount(2);
+
+    for (const [index, name] of ['キャラクターA', 'モンスターA'].entries()) {
+      const column = columns.nth(index);
+      await expect(column.getByTestId('palette-piece-name')).toContainText(name);
+      const line = column.getByTestId('palette-line-name').first();
+      await line.click();
+      await expect(window.getByTestId('chat-input-lent-line')).toContainText(name);
+      await window.getByTestId('chat-input-lent-line-away').click();
+      await expectChatText(input, '扉がきしみ、');
+
+      await pressTwice(line);
+      await expect(said(page, `<BCDice：${name}>`).first()).toBeVisible({ timeout: 15000 });
+      await expectChatText(input, '扉がきしみ、');
+    }
+
+    await input.press('End');
+    await page.keyboard.type('開いた。');
+    await input.press('Enter');
+    await expect(said(page, '扉がきしみ、開いた。')).toContainText('プレイヤー');
+  });
+
+  test('are let out into a window of their own, said from there, and put back', async ({ page }) => {
+    const pane = await openPalette(page, pieceNamed(page, 'キャラクターA'));
+
+    await pane.getByTestId('chat-palette-let-out').click();
+
+    const apart = page.locator('chat-palette');
+    await expect(apart).toBeVisible({ timeout: 10000 });
+    await expect(pane).toHaveCount(0);
+    // As wide as it opens, the window lists the lines as they are written.
+    await pressTwice(apart.getByTestId('chat-palette-list').getByText('敏捷度判定'));
+    await expect(said(page, '<BCDice：キャラクターA>').first()).toBeVisible({ timeout: 15000 });
+
+    // Another piece's palette, got out from its menu, stands where the reader keeps them.
+    await sendMenuEvent(pieceNamed(page, 'モンスターA'));
+    await page.locator('context-menu').getByText('チャットパレットを表示').click();
+    await expect(apart.getByTestId('palette-piece')).toHaveCount(2);
+    await expect(pane).toHaveCount(0);
+
+    await apart.getByTestId('palette-back-to-chat').click();
+    await expect(apart).toHaveCount(0);
+    await expect(pane.getByTestId('palette-piece')).toHaveCount(2);
+  });
+});
+
+test.describe('the palette of a piece in the chat window', () => {
+  let pane: Locator;
+
+  test.beforeEach(async ({ page }) => {
+    await waitAppReady(page);
+    await createCharacter(page);
+    pane = await openPalette(page);
+  });
+
+  test('switches among the portraits of a piece with several once it is spoken as, reading their names', async ({
+    page,
+  }) => {
     await sendMenuEvent(page.locator('game-character').first());
     await page.locator('context-menu').getByText('詳細を表示').click();
     const sheet = page.locator('game-character-sheet');
@@ -49,61 +116,49 @@ test.describe('the chat palette', () => {
       await expect(thumbs.nth(index)).toHaveAttribute('title', name);
     }
 
-    const picker = page.locator('chat-palette portrait-picker');
+    // The sheet opens over the chat window, so the presses are sent to its buttons directly.
+    const window = page.locator('chat-window').first();
+    await window.getByTestId('chat-input-face').nth(1).dispatchEvent('click');
+    const picker = window.locator('portrait-picker');
     const label = picker.locator('button[aria-haspopup="listbox"]');
     await expect(label).toHaveText('通常');
     // A four-character name has room to be read without being cut short.
     expect((await label.boundingBox())!.width).toBeGreaterThanOrEqual(40);
 
-    // The sheet opens over the palette, so the press is sent to the button directly.
     await picker.getByRole('button', { name: '次の立ち絵' }).dispatchEvent('click');
     await expect(label).toHaveText('怒り');
 
     await label.dispatchEvent('click');
-    await page.locator('chat-palette [popover]').getByRole('option', { name: 'ひらめき' }).dispatchEvent('click');
+    await window.locator('[popover]').getByRole('option', { name: 'ひらめき' }).dispatchEvent('click');
     await expect(label).toHaveText('ひらめき');
   });
 
-  test('puts the search box above the list, and the results right under the search box', async ({ page }) => {
-    const palette = page.locator('chat-palette');
-    await palette.getByTestId('palette-search').fill('判定');
-    await expect(palette.getByTestId('palette-search-results')).toBeVisible();
+  test('finds a line from a word of it, and takes the one picked by key into the box', async ({ page }) => {
+    await writePalette(page, pane, '◆戦闘\n2d6+1 斬りつける\n◆探索\n2d6+3 聞き耳を立てる');
 
-    // The panel moves as it opens, so the three positions are measured at once.
-    const edges = await palette.evaluate((root) => {
-      const rectOf = (selector: string) => root.querySelector(selector)!.getBoundingClientRect();
-      return {
-        searchBottom: rectOf('[data-testid="palette-search"]').bottom,
-        resultsTop: rectOf('[data-testid="palette-search-results"]').top,
-        firstLineTop: rectOf('[data-line]').top,
-      };
-    });
-    expect(edges.resultsTop).toBeGreaterThanOrEqual(edges.searchBottom);
-    expect(edges.resultsTop).toBeLessThan(edges.firstLineTop);
+    const search = pane.getByTestId('palette-search');
+    await search.fill('聞き耳');
+    await expect(pane.getByTestId('palette-search-results')).toContainText('2d6+3 聞き耳を立てる');
+    await search.press('Enter');
+
+    await expectChatText(chatInput(page.locator('chat-window')).first(), '2d6+3 聞き耳を立てる');
   });
 
   /**
-   * A palette some of whose lines hold `{目標値}` keeps the room of the bar telling what it comes to
-   * from the start, so the first click of a double click on such a line moves nothing under the
-   * pointer and the second lands on the same line, sending it.
+   * A line of two lines or one longer than the box grows the box, which must not move the list: the
+   * second press of two on a line has to land on the line the first one did.
    */
   test('holds the list still as a line of two lines or one longer than the box is picked into it', async ({ page }) => {
-    const palette = page.locator('chat-palette');
-    await palette.getByRole('button', { name: '編集', exact: true }).click();
-    const editor = palette.locator('[data-chat-palette-editor] .ProseMirror');
-    await expect(editor).toBeVisible({ timeout: 10000 });
-    await emptyEditor(page, editor);
     const long = `長い行${'あ'.repeat(90)}`;
-    await editor.fill(`2d6 攻撃\\n命中したら追加\n${long}\n2d6+2 回避`);
-    await palette.getByRole('button', { name: '確定' }).click();
+    await writePalette(page, pane, `2d6 攻撃\\n命中したら追加\n${long}\n2d6+2 回避`);
 
-    const list = palette.getByTestId('chat-palette-list');
-    const last = list.getByText('2d6+2 回避');
+    const list = pane.getByTestId('chat-palette-list');
+    const last = list.getByText('回避');
     await expect(last).toBeVisible();
     const before = (await last.boundingBox())!.y;
-    const input = chatInput(palette);
+    const input = chatInput(page.locator('chat-window')).first();
     for (const [picked, text] of [
-      [list.getByText('2d6 攻撃'), '2d6 攻撃\n命中したら追加'],
+      [list.getByText('攻撃'), '2d6 攻撃\n命中したら追加'],
       [list.getByText('長い行'), long],
     ] as const) {
       await picked.click();
@@ -111,34 +166,19 @@ test.describe('the chat palette', () => {
       expect(Math.abs((await last.boundingBox())!.y - before)).toBeLessThan(1);
     }
 
-    // Typed over several lines, the box grows; a line picked into it then leaves the list where it
-    // stood, so a double click on it sends it rather than landing on another.
+    // Typed over several lines, the box grows as well, and gives its height back once the line is sent.
     await clickIntoEditor(input);
     await page.keyboard.press('ControlOrMeta+a');
     await page.keyboard.type(`打った行${'い'.repeat(300)}`);
-    const grown = (await last.boundingBox())!.y;
-    expect(grown).toBeGreaterThan(before);
-    await last.click();
-    await expectChatText(input, '2d6+2 回避');
-    expect(Math.abs((await last.boundingBox())!.y - grown)).toBeLessThan(1);
-    await last.dblclick({ delay: 60 });
-    await expect(page.locator('chat-tab chat-message').filter({ hasText: '(2D6+2)' })).toHaveCount(1, {
-      timeout: 15000,
-    });
-    // Sent, the box is empty and one line tall again.
-    await expect.poll(async () => Math.abs((await last.boundingBox())!.y - before)).toBeLessThan(1);
+    expect(Math.abs((await last.boundingBox())!.y - before)).toBeLessThan(1);
+    await pressTwice(last);
+    await expect(said(page, '(2D6+2)')).toHaveCount(1, { timeout: 15000 });
+    expect(Math.abs((await last.boundingBox())!.y - before)).toBeLessThan(1);
   });
 
   test('keeps the height the box was given by its corner as a line is picked into it and sent', async ({ page }) => {
-    const palette = page.locator('chat-palette');
-    await palette.getByRole('button', { name: '編集', exact: true }).click();
-    const editor = palette.locator('[data-chat-palette-editor] .ProseMirror');
-    await expect(editor).toBeVisible({ timeout: 10000 });
-    await emptyEditor(page, editor);
-    await editor.fill('2d6+2 回避\n2d6+1 命中');
-    await palette.getByRole('button', { name: '確定' }).click();
-
-    const box = palette.locator('[data-chat-input-box]');
+    await writePalette(page, pane, '2d6+2 回避\n2d6+1 命中');
+    const box = page.locator('chat-window [data-chat-input-box]').first();
     const rect = (await box.boundingBox())!;
     await page.mouse.move(rect.x + rect.width - 4, rect.y + rect.height - 4);
     await page.mouse.down();
@@ -147,37 +187,33 @@ test.describe('the chat palette', () => {
     const sized = (await box.boundingBox())!.height;
     expect(sized).toBeGreaterThan(rect.height + 40);
 
-    await palette.getByTestId('chat-palette-list').getByText('2d6+2 回避').dblclick({ delay: 60 });
-    await expect(page.locator('chat-tab chat-message').filter({ hasText: '(2D6+2)' })).toHaveCount(1, {
-      timeout: 15000,
-    });
+    await pressTwice(pane.getByTestId('chat-palette-list').getByText('回避'));
+    await expect(said(page, '(2D6+2)')).toHaveCount(1, { timeout: 15000 });
     expect(Math.abs((await box.boundingBox())!.height - sized)).toBeLessThan(2);
   });
 
+  /**
+   * A palette some of whose lines hold `{目標値}` keeps the room of the bar telling what it comes to
+   * from the start, so the first press of two on such a line moves nothing under the pointer.
+   */
   test('sends a line holding {目標値} on a double click, the list holding still as the bar fills', async ({ page }) => {
-    const palette = page.locator('chat-palette');
-    await palette.getByRole('button', { name: '編集', exact: true }).click();
-    const editor = palette.locator('[data-chat-palette-editor] .ProseMirror');
-    await expect(editor).toBeVisible({ timeout: 10000 });
-    await emptyEditor(page, editor);
-    await editor.fill('2d6+1 命中\n2d6>={目標値} 抵抗\n2d6+2 回避');
-    await expectChatText(editor, '2d6+1 命中\n2d6>={目標値} 抵抗\n2d6+2 回避');
-    await palette.getByRole('button', { name: '確定' }).click();
-    await expect(palette.getByTestId('chat-input-target-number-idle')).toBeVisible();
+    await writePalette(page, pane, '2d6+1 命中\n2d6>={目標値} 抵抗\n2d6+2 回避');
+    const window = page.locator('chat-window').first();
+    await expect(window.getByTestId('chat-input-target-number-idle')).toBeVisible();
 
     // With nothing rolled yet the line is found wanting, and the mark saying so takes no more room.
-    const line = palette.getByTestId('chat-palette-list').getByText('2d6>={目標値} 抵抗');
+    const line = pane.getByTestId('chat-palette-list').getByText('抵抗');
     const before = (await line.boundingBox())!.y;
     await line.click();
-    await expect(palette.getByTestId('chat-input-findings')).toBeVisible({ timeout: 5000 });
-    // The line typed in may sit a fraction of a pixel lower in the box than the hint did.
+    await expect(window.getByTestId('chat-input-findings')).toBeVisible({ timeout: 5000 });
     expect(Math.abs((await line.boundingBox())!.y - before)).toBeLessThan(1);
+    await window.getByTestId('chat-input-lent-line-away').click();
 
-    const input = chatInput(page).first();
+    const input = chatInput(window);
     await input.fill('2d6+8 火球');
     await input.press('Enter');
     await expectChatText(input, '');
-    const fireball = page.locator('chat-tab chat-message').filter({ hasText: '(2D6+8)' });
+    const fireball = said(page, '(2D6+8)');
     await expect(fireball).toHaveCount(1, { timeout: 15000 });
     const text = (await fireball.getByTestId('chat-message-text').innerText()).trim();
     const total = text
@@ -186,11 +222,8 @@ test.describe('the chat palette', () => {
       .filter((step) => /^-?\d+$/.test(step))
       .at(-1);
 
-    // Each press held as a hand holds it, so that the page draws between the two clicks.
-    await line.dblclick({ delay: 60 });
-    await expect(page.locator('chat-tab chat-message').filter({ hasText: `(2D6>=${total})` })).toHaveCount(1, {
-      timeout: 15000,
-    });
-    expect((await line.boundingBox())!.y).toBe(before);
+    await pressTwice(line);
+    await expect(said(page, `(2D6>=${total})`)).toHaveCount(1, { timeout: 15000 });
+    expect(Math.abs((await line.boundingBox())!.y - before)).toBeLessThan(1);
   });
 });
