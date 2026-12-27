@@ -124,11 +124,32 @@ export class PanelContentFit {
 
   /**
    * Widens the panel to a width its content asked for, keeping its height, where it stands narrower;
-   * given null, gives back the size it had before (see {@link resizeTo}).
+   * given null, gives back the size it had before (see {@link resizeTo}). In a window of its own, the
+   * window is what is widened.
    */
   widenTo(width: number | null): void {
-    if (width === null) this.resizeTo(null);
+    if (this.host.panel().windowed()) this.widenWindow(width);
+    else if (width === null) this.resizeTo(null);
     else if (this.host.width() < width) this.resizeTo({ width, height: this.host.height() });
+  }
+
+  /** How much the window of its own was widened by, in px, to give back. */
+  private windowWidenedBy = 0;
+
+  /**
+   * Widens the window the panel has to itself, moved to the left where it would run off the screen, or
+   * gives back what it was widened by; a browser that lets no page do so leaves it as it is.
+   */
+  private widenWindow(width: number | null): void {
+    const view = this.host.element().ownerDocument.defaultView;
+    if (!view) return;
+    const by = width === null ? -this.windowWidenedBy : Math.max(0, width - view.innerWidth);
+    this.windowWidenedBy = width === null ? 0 : this.windowWidenedBy + by;
+    if (by === 0) return;
+    const { availWidth } = view.screen;
+    const past = view.screenX + view.outerWidth + by - availWidth;
+    if (by > 0 && past > 0) view.moveBy(-Math.min(past, view.screenX), 0);
+    view.resizeBy(by, 0);
   }
 
   /** Stands the frame's corner here, by its own numbers and on its element alike. */

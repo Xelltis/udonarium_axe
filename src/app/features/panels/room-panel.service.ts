@@ -626,6 +626,9 @@ export class RoomPanelService {
           }
           const went = windows.popOut({
             key: `room:${name}`,
+            // As large as it stood, as a group of panels goes out: its content was laid out for that room.
+            width: frame?.pose().box.width,
+            height: frame?.pose().box.height,
             // Opened again the way it was opened here, so a panel asked for at a size, with a
             // title of its own or something to set up keeps all of it on the way out and back.
             open: (host) => this.open(name, { ...afloat(extra), left: 0, top: 0 }, setup, host),

@@ -66,6 +66,21 @@ describe('RoomPanelService', () => {
     return asked!;
   }
 
+  it('sends a panel to a window as large as it stood, for what was laid out for that room', () => {
+    let asked: PanelWindowRequest | null = null;
+    vi.spyOn(TestBed.inject(PanelWindowService), 'popOut').mockImplementation((request) => {
+      asked = request;
+      return true;
+    });
+    service.open('chatWindow');
+    const box = { left: 40, top: 60, width: 1016, height: 460 };
+    const frame = { panelCount: () => 1, pose: () => ({ box, folded: false, rotation: 0 }) };
+    const owner = { close: vi.fn(), windowed: () => false, standingFrame: frame };
+    option().controls![0].press(owner as unknown as PanelService);
+
+    expect(asked).toMatchObject({ width: 1016, height: 460 });
+  });
+
   it('opens the AI link panel on the game master’s half when asked for by that name, and only then turns it', () => {
     const view = TestBed.inject(AiLinkViewService);
     const hasSingle = vi.fn(() => true);
