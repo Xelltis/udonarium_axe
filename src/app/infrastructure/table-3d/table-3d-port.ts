@@ -287,6 +287,12 @@ export interface Table3dEngine {
   setDice(throws: readonly Table3dDiceThrow[]): void;
   /** Builds the shaders of the dice of these materials ahead, so the first throw that wears one does not wait for them. */
   warmDice(materials: readonly DiceMaterial[]): void;
+  /**
+   * Lets the engine ready the graphics card, once it has drawn the table, for what nobody has asked for
+   * yet: the effects and the dice warmed. Until then it readies only what the table shows, which the
+   * loading screen waits for.
+   */
+  readyTheRest(): void;
   /** Lights the scene as the sky does at the story's hour. */
   setSkyLight(light: SkyLight): void;
   /**

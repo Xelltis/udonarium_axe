@@ -1,5 +1,5 @@
 import { FACING_UP, lyingShare } from '@axe/infrastructure/table-3d/lying-faces';
-import { READIED_ONE_BY_ONE, readyThings } from '@axe/infrastructure/table-3d/readying';
+import { readyThings } from '@axe/infrastructure/table-3d/readying';
 import type { Table3dQualityPlan } from '@axe/infrastructure/table-3d/table-3d-quality';
 import { bloom } from 'three/addons/tsl/display/BloomNode.js';
 import { ao } from 'three/addons/tsl/display/GTAONode.js';
@@ -108,9 +108,8 @@ export class TablePost {
     const renderer = this.renderer;
     const pass = this.scenePass;
     const whole = () => (pass ? pass.compileAsync(renderer) : renderer.compileAsync(scene, camera));
-    const one = (thing: Object3D) => renderer.compileAsync(thing, camera, scene);
-    if (things.length > READIED_ONE_BY_ONE) await readyThings(things, scene, { one, whole });
-    else await this.throughFinishing(() => readyThings(things, scene, { one, whole }));
+    const one = (thing: Object3D) => this.throughFinishing(() => renderer.compileAsync(thing, camera, scene));
+    await readyThings(things, scene, { one, whole });
   }
 
   /**
@@ -124,10 +123,12 @@ export class TablePost {
   }
 
   /**
-   * Has the card readied with the scene's pass of the finishing as what is drawn into, and the outputs
-   * it writes, as the frames are drawn, and drawing onto the canvas again after.
+   * Begins readying the card with the scene's pass of the finishing as what is drawn into, and the
+   * outputs it writes, as the frames are drawn. The renderer keeps by what it was told as a readying
+   * began, so it is told to draw onto the canvas again as soon as this one has begun: a frame drawn
+   * before the readying is over would be drawn into the pass and never seen.
    */
-  private async throughFinishing(ready: () => Promise<unknown>): Promise<void> {
+  private throughFinishing<T>(begin: () => Promise<T>): Promise<T> {
     const renderer = this.renderer;
     const pass = this.scenePass;
     const target = renderer.getRenderTarget();
@@ -140,7 +141,7 @@ export class TablePost {
       renderer.setMRT(pass.getMRT());
     }
     try {
-      await ready();
+      return begin();
     } finally {
       renderer.setRenderTarget(target);
       renderer.setMRT(mrt);

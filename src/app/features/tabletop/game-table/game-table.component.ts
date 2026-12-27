@@ -589,9 +589,9 @@ export class GameTableComponent {
   }
 
   /**
-   * Ends the loading screen once the canvas has drawn, or at once where it draws nothing, and
-   * fetches the code that draws effects once the screen has gone, so the first effect is not cut
-   * short while it comes.
+   * Ends the loading screen once the canvas has drawn, or at once where it draws nothing, and once the
+   * screen has gone has the graphics card readied for effects and dice and fetches the code that draws
+   * them, so the first of either is not cut short while it comes.
    */
   private followStartupLoading(): void {
     effect(() => {
@@ -602,13 +602,14 @@ export class GameTableComponent {
           this.startupLoading.finish();
         } else if (drawing) {
           this.startupLoading.reach('pieces');
-          void this.startupLoading.finishAfter(() => this.table3d.whenIdle());
+          void this.startupLoading.finishAfter(() => this.table3d.whenFitToShow());
         }
       });
     });
     effect(() => {
       if (!this.startupLoading.finished()) return;
       untracked(() => {
+        this.table3d.readyTheRest();
         void trackLazyLoad(import('@axe/features/effect/table-effect-overlay/table-effect-overlay.component')).catch(
           () => undefined
         );
