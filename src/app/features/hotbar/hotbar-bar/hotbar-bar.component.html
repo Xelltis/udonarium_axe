@@ -3,7 +3,7 @@
     #bar
     data-testid="hotbar"
     data-shortcut-sheet-avoid
-    class="docked-column:w-40 fixed top-0 left-0 box-border flex cursor-grab flex-col gap-1 select-none active:cursor-grabbing"
+    class="docked-column:w-40 docked-band:min-h-13 docked-band:flex-row fixed top-0 left-0 box-border flex cursor-grab flex-col gap-1 select-none active:cursor-grabbing"
     [style.zIndex]="zIndex()"
     [attr.data-window-stack]="stacked() ? '' : null"
     [class.w-full!]="mobile.isActive()"
@@ -16,141 +16,219 @@
     [toolDock.enabled]="!mobile.isActive()"
     [toolDock.ownMenu]="true"
     [toolDock.head]="dockHead"
+    [toolDock.spread]="spread()"
     [widgetFallback]="fallback"
     [widgetPlaceEnabled]="!mobile.isActive()"
     (contextmenu)="openBarMenu($event)"
+    (wheel)="onWheel($event)"
   >
     <input #file type="file" accept=".zip,.xml" class="hidden" data-testid="hotbar-file" (change)="loadFile($event)" />
 
-    <div class="docked-column:flex-wrap docked-column:gap-y-1 flex items-center gap-2 px-1">
-      @if (failure(); as reason) {
-        <span
-          data-testid="hotbar-reason"
-          class="text-ui-danger docked-column:basis-full docked-column:whitespace-normal pointer-events-none min-w-0 flex-1 truncate text-[10px]/tight font-semibold"
-          >{{ 'feature.hotbar.failure.' + reason | transloco }}</span
-        >
-      } @else if (shareRefusal(); as refusal) {
-        <span
-          data-testid="hotbar-share-refused"
-          class="text-ui-danger docked-column:basis-full docked-column:whitespace-normal pointer-events-none min-w-0 flex-1 truncate text-[10px]/tight font-semibold"
-          >{{ 'feature.chatOffer.sendRefused.' + refusal | transloco }}</span
-        >
-      } @else if (preference.showsHint() && !mobile.isActive()) {
-        <span
-          data-testid="hotbar-hint"
-          class="text-ui-dim docked-column:basis-full docked-column:whitespace-normal pointer-events-none min-w-0 flex-1 truncate text-[10px]/tight"
-          >{{ 'feature.hotbar.shortcutHint' | transloco }}</span
-        >
-      } @else {
-        <span class="min-w-0 flex-1"></span>
-      }
-      <div class="docked-column:flex-wrap flex items-center gap-0.5">
-        @for (page of pages; track page) {
-          <button
-            type="button"
-            data-testid="hotbar-page"
-            [attr.data-page]="page"
-            class="touch-target rounded-ui-sm border-ui-border-panel flex size-6 cursor-pointer items-center justify-center border border-solid text-[11px]/none font-semibold [backdrop-filter:blur(12px)] transition-colors [-webkit-backdrop-filter:blur(12px)]"
-            [class.bg-ui-accent-solid]="preference.page() === page"
-            [class.text-white]="preference.page() === page"
-            [class.bg-ui-panel]="preference.page() !== page"
-            [class.text-ui-dim]="preference.page() !== page"
-            [attr.aria-current]="preference.page() === page"
-            [attr.title]="'feature.hotbar.pageTitle' | transloco: { page: page + 1 }"
-            (click)="preference.gotoPage(page)"
+    @if (inBand()) {
+      <hotbar-band
+        [cells]="cells()"
+        [named]="preference.showsLabel()"
+        [twoRows]="bandIsHigh()"
+        [empty]="isEmpty()"
+        [refusal]="refusal()"
+        [fired]="fired()"
+        [lifted]="lifted()"
+        [landing]="landing()"
+        (pressed)="press($event.cell, $event.event)"
+        (menuAsked)="openSlotMenu($event.cell, $event.event)"
+        (grabbed)="onSlotDown($event.cell, $event.event)"
+        (moved)="onSlotMove($event)"
+        (released)="onSlotUp($event)"
+        (lost)="onSlotCancel()"
+      />
+    } @else {
+      <div class="docked-column:flex-wrap docked-column:gap-y-1 flex items-center gap-2 px-1">
+        @if (failure(); as reason) {
+          <span
+            data-testid="hotbar-reason"
+            class="text-ui-danger docked-column:basis-full docked-column:whitespace-normal pointer-events-none min-w-0 flex-1 truncate text-[10px]/tight font-semibold"
+            >{{ 'feature.hotbar.failure.' + reason | transloco }}</span
           >
-            {{ page + 1 }}
-          </button>
+        } @else if (shareRefusal(); as refusal) {
+          <span
+            data-testid="hotbar-share-refused"
+            class="text-ui-danger docked-column:basis-full docked-column:whitespace-normal pointer-events-none min-w-0 flex-1 truncate text-[10px]/tight font-semibold"
+            >{{ 'feature.chatOffer.sendRefused.' + refusal | transloco }}</span
+          >
+        } @else if (preference.showsHint() && !mobile.isActive()) {
+          <span
+            data-testid="hotbar-hint"
+            class="text-ui-dim docked-column:basis-full docked-column:whitespace-normal pointer-events-none min-w-0 flex-1 truncate text-[10px]/tight"
+            >{{ 'feature.hotbar.shortcutHint' | transloco }}</span
+          >
+        } @else {
+          <span class="min-w-0 flex-1"></span>
         }
+        <div class="docked-column:flex-wrap flex items-center gap-0.5">
+          @for (page of pages; track page) {
+            <button
+              type="button"
+              data-testid="hotbar-page"
+              [attr.data-page]="page"
+              class="touch-target rounded-ui-sm border-ui-border-panel flex size-6 cursor-pointer items-center justify-center border border-solid text-[11px]/none font-semibold [backdrop-filter:blur(12px)] transition-colors [-webkit-backdrop-filter:blur(12px)]"
+              [class.bg-ui-accent-solid]="preference.page() === page"
+              [class.text-white]="preference.page() === page"
+              [class.bg-ui-panel]="preference.page() !== page"
+              [class.text-ui-dim]="preference.page() !== page"
+              [attr.aria-current]="preference.page() === page"
+              [attr.title]="'feature.hotbar.pageTitle' | transloco: { page: page + 1 }"
+              (click)="preference.gotoPage(page)"
+            >
+              {{ page + 1 }}
+            </button>
+          }
+        </div>
       </div>
-    </div>
 
-    <div
-      data-tool-card
-      class="rounded-ui-lg border-ui-border-panel bg-ui-panel text-ui-text shadow-ui-md docked-column:flex-col docked-column:items-stretch box-border flex items-center gap-1 border border-solid px-1.5 py-1 [backdrop-filter:blur(24px)_saturate(1.5)] [-webkit-backdrop-filter:blur(24px)_saturate(1.5)]"
-      [class.overflow-x-auto]="mobile.isActive()"
-    >
       <div
-        class="docked-column:grid docked-column:grid-cols-[repeat(auto-fill,2.75rem)] docked-column:justify-center flex items-center gap-1"
+        data-tool-card
+        class="rounded-ui-lg border-ui-border-panel bg-ui-panel text-ui-text shadow-ui-md docked-column:flex-col docked-column:items-stretch box-border flex items-center gap-1 border border-solid px-1.5 py-1 [backdrop-filter:blur(24px)_saturate(1.5)] [-webkit-backdrop-filter:blur(24px)_saturate(1.5)]"
+        [class.overflow-x-auto]="mobile.isActive()"
       >
-        @for (cell of cells(); track cell.slotIndex) {
-          <button
-            type="button"
-            data-testid="hotbar-slot"
-            [attr.data-slot]="cell.slotIndex"
-            [attr.data-filled]="cell.slot ? 'true' : 'false'"
-            class="rounded-ui-sm relative isolate flex size-11 shrink-0 cursor-pointer flex-col items-center justify-center gap-0.5 border border-solid p-0 transition-colors"
-            [class.border-ui-border-panel]="cell.slot"
-            [class.border-dashed]="!cell.slot"
-            [class.border-ui-dim]="!cell.slot"
-            [class.bg-transparent]="!cell.slot"
-            [class.pt-2]="cell.slot && cell.actorName"
-            [class.opacity-45]="cell.needsCharacter && !cell.actor"
-            [class.animate-hit-flash]="isFailing(cell.slotIndex)"
-            [class.opacity-50]="isDragging(cell.slotIndex)"
-            [class.scale-110]="isDragging(cell.slotIndex)"
-            [style.background]="cell.slot ? cell.color : null"
-            [attr.title]="
-              !cell.slot
-                ? ('feature.hotbar.emptySlot' | transloco)
-                : cell.actorName
-                  ? ('feature.hotbar.slotTitleAs' | transloco: { label: cell.label, actor: cell.actorName })
-                  : cell.label
-            "
-            (click)="press(cell, $event)"
-            (pointerdown)="onSlotDown(cell, $event)"
-            (pointermove)="onSlotMove($event)"
-            (pointerup)="onSlotUp($event)"
-            (pointercancel)="onSlotCancel()"
-            (contextmenu)="openSlotMenu(cell, $event)"
-          >
-            @if (cell.slot) {
-              <i class="material-icons text-[17px]! leading-none text-white">{{ cell.icon }}</i>
-              @if (preference.showsLabel() && cell.label) {
-                <span class="w-10 truncate text-center text-[10px]/tight text-white/90">{{ cell.label }}</span>
+        <div
+          class="docked-column:grid docked-column:grid-cols-[repeat(auto-fill,2.75rem)] docked-column:justify-center flex items-center gap-1"
+        >
+          @for (cell of cells(); track cell.slotIndex) {
+            <button
+              type="button"
+              data-testid="hotbar-slot"
+              [attr.data-slot]="cell.slotIndex"
+              [attr.data-filled]="cell.slot ? 'true' : 'false'"
+              class="rounded-ui-sm relative isolate flex size-11 shrink-0 cursor-pointer flex-col items-center justify-center gap-0.5 border border-solid p-0 transition-colors"
+              [class.border-ui-border-panel]="cell.slot"
+              [class.border-dashed]="!cell.slot"
+              [class.border-ui-dim]="!cell.slot"
+              [class.bg-transparent]="!cell.slot"
+              [class.pt-2]="cell.slot && cell.actorName"
+              [class.opacity-45]="cell.needsCharacter && !cell.actor"
+              [class.animate-hit-flash]="isFailing(cell.slotIndex)"
+              [class.opacity-50]="isDragging(cell.slotIndex)"
+              [class.scale-110]="isDragging(cell.slotIndex)"
+              [class.ring-2]="landing() === cell.slotIndex || fired() === cell.slotIndex"
+              [class.ring-ui-accent]="landing() === cell.slotIndex || fired() === cell.slotIndex"
+              [style.background]="cell.slot ? cell.color : null"
+              [attr.title]="
+                !cell.slot
+                  ? ('feature.hotbar.emptySlot' | transloco)
+                  : cell.actorName
+                    ? ('feature.hotbar.slotTitleAs' | transloco: { label: cell.label, actor: cell.actorName })
+                    : cell.label
+              "
+              (click)="press(cell, $event)"
+              (pointerdown)="onSlotDown(cell, $event)"
+              (pointermove)="onSlotMove($event)"
+              (pointerup)="onSlotUp($event)"
+              (pointercancel)="onSlotCancel()"
+              (contextmenu)="openSlotMenu(cell, $event)"
+            >
+              @if (cell.slot) {
+                <i class="material-icons text-[17px]! leading-none text-white">{{ cell.icon }}</i>
+                @if (preference.showsLabel() && cell.label) {
+                  <span class="w-10 truncate text-center text-[10px]/tight text-white/90">{{ cell.label }}</span>
+                }
+              } @else {
+                <i class="material-icons text-ui-dim text-[15px]! leading-none">add</i>
               }
-            } @else {
-              <i class="material-icons text-ui-dim text-[15px]! leading-none">add</i>
-            }
-            <span class="text-ui-dim pointer-events-none absolute top-0 right-0.5 text-[10px]/tight">{{
-              cell.key
-            }}</span>
-            @if (cell.actorName) {
-              <span
-                data-testid="hotbar-slot-actor"
-                class="bg-ui-panel text-ui-text pointer-events-none absolute top-0 left-0 max-w-[calc(100%-0.625rem)] truncate rounded-br-[3px] px-0.5 text-[8px] leading-tight"
-                >{{ cell.actorName }}</span
-              >
-            }
-            <ui-command-mark [mark]="cell.mark" [on]="cell.markOn" />
-          </button>
-        }
-      </div>
+              <span class="text-ui-dim pointer-events-none absolute top-0 right-0.5 text-[10px]/tight">{{
+                cell.key
+              }}</span>
+              @if (cell.actorName) {
+                <span
+                  data-testid="hotbar-slot-actor"
+                  class="bg-ui-panel text-ui-text pointer-events-none absolute top-0 left-0 max-w-[calc(100%-0.625rem)] truncate rounded-br-[3px] px-0.5 text-[8px] leading-tight"
+                  >{{ cell.actorName }}</span
+                >
+              }
+              <ui-command-mark [mark]="cell.mark" [on]="cell.markOn" />
+            </button>
+          }
+        </div>
 
-      <div
-        class="border-ui-border-panel docked-column:ml-0 docked-column:justify-center docked-column:border-l-0 docked-column:border-t docked-column:pl-0 docked-column:pt-1 ml-1 flex items-center gap-0.5 border-l border-solid pl-1.5"
-      >
-        <button
-          type="button"
-          data-testid="hotbar-save"
-          class="touch-target rounded-ui-sm text-ui-dim hover:bg-ui-hover hover:text-ui-text flex size-6 cursor-pointer items-center justify-center border-none bg-transparent p-0 transition-colors"
-          [attr.title]="'feature.hotbar.menu.save' | transloco"
-          (click)="saveToFile()"
+        <div
+          class="border-ui-border-panel docked-column:ml-0 docked-column:justify-center docked-column:border-l-0 docked-column:border-t docked-column:pl-0 docked-column:pt-1 ml-1 flex items-center gap-0.5 border-l border-solid pl-1.5"
         >
-          <i class="material-icons text-[14px]!">save</i>
-        </button>
-        <button
-          type="button"
-          data-testid="hotbar-lock"
-          class="touch-target rounded-ui-sm hover:bg-ui-hover hover:text-ui-text flex size-6 cursor-pointer items-center justify-center border-none bg-transparent p-0 transition-colors"
-          [class.text-ui-accent]="preference.locked()"
-          [class.text-ui-dim]="!preference.locked()"
-          [attr.title]="'feature.hotbar.lock' | transloco"
-          (click)="preference.setLocked(!preference.locked())"
-        >
-          <i class="material-icons text-[14px]!">{{ preference.locked() ? 'lock' : 'lock_open' }}</i>
-        </button>
+          <button
+            type="button"
+            data-testid="hotbar-save"
+            class="touch-target rounded-ui-sm text-ui-dim hover:bg-ui-hover hover:text-ui-text flex size-6 cursor-pointer items-center justify-center border-none bg-transparent p-0 transition-colors"
+            [attr.title]="'feature.hotbar.menu.save' | transloco"
+            (click)="saveToFile()"
+          >
+            <i class="material-icons text-[14px]!">save</i>
+          </button>
+          <button
+            type="button"
+            data-testid="hotbar-lock"
+            class="touch-target rounded-ui-sm hover:bg-ui-hover hover:text-ui-text flex size-6 cursor-pointer items-center justify-center border-none bg-transparent p-0 transition-colors"
+            [class.text-ui-accent]="preference.locked()"
+            [class.text-ui-dim]="!preference.locked()"
+            [attr.title]="'feature.hotbar.lock' | transloco"
+            (click)="preference.setLocked(!preference.locked())"
+          >
+            <i class="material-icons text-[14px]!">{{ preference.locked() ? 'lock' : 'lock_open' }}</i>
+          </button>
+        </div>
       </div>
-    </div>
+    }
+  </div>
+}
+
+<!-- The pages, in the head of the bar in a band: those that hold a slot are written brighter, with a line under them. -->
+<ng-template #pagesRow>
+  <div class="bg-ui-text/6 box-border flex h-5.75 gap-px rounded-md p-0.5" data-testid="hotbar-pages">
+    @for (page of pages; track page) {
+      @let count = pageCounts()[page];
+      @let shown = preference.page() === page;
+      <button
+        type="button"
+        data-testid="hotbar-page"
+        class="relative m-0 flex min-w-0 flex-1 cursor-pointer items-center justify-center rounded-sm border-none p-0 text-[12px]/none font-semibold tracking-normal tabular-nums transition-colors hover:shadow-none"
+        [class]="
+          shown
+            ? 'bg-ui-accent-solid text-white shadow-[0_1px_3px_rgb(0_0_0/0.3)] hover:text-white'
+            : count > 0
+              ? 'text-ui-text hover:bg-ui-hover hover:text-ui-text bg-transparent after:absolute after:bottom-[1.5px] after:h-0.5 after:w-2 after:rounded-full after:bg-current after:opacity-55'
+              : 'text-ui-dim hover:bg-ui-hover hover:text-ui-text bg-transparent'
+        "
+        [attr.data-page]="page"
+        [attr.aria-current]="shown"
+        [attr.title]="'feature.hotbar.pageHolding' | transloco: { page: page + 1, count }"
+        (click)="preference.gotoPage(page)"
+      >
+        {{ page + 1 }}
+      </button>
+    }
+  </div>
+</ng-template>
+
+@if (ghost(); as carried) {
+  <div
+    #ghostBox
+    popover="manual"
+    data-testid="hotbar-ghost"
+    class="bg-ui-elevated text-ui-text ring-ui-accent pointer-events-none fixed inset-auto m-0 flex max-w-72 rotate-[-1.5deg] items-center gap-1.75 overflow-visible rounded-[7px] border-none py-1.5 pr-2.75 pl-1.75 text-[12.5px] font-semibold whitespace-nowrap shadow-[0_10px_26px_rgb(0_0_0/0.45)] ring-[1.5px]"
+    [style.left.px]="carried.x + 10"
+    [style.top.px]="carried.y - 52"
+  >
+    <span
+      class="flex h-6 w-5 shrink-0 items-center justify-center overflow-hidden rounded-sm text-white"
+      [style.background]="carried.color"
+    >
+      @if (carried.picture) {
+        <img
+          class="block size-full object-cover object-[50%_0%]"
+          [src]="carried.picture | safe: 'resourceUrl'"
+          alt=""
+        />
+      } @else {
+        <i class="material-icons text-[14px]!" aria-hidden="true">{{ carried.icon }}</i>
+      }
+    </span>
+    <span class="min-w-0 truncate">{{ carried.name }}</span>
   </div>
 }
