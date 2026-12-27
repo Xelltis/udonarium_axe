@@ -129,6 +129,11 @@ test.describe('the palettes of a chat docked at the side', () => {
     await waitAppReady(page);
     const window = page.locator('chat-window').first();
     const log = window.getByTestId('chat-log-scroll');
+    for (const line of ['長い語り'.repeat(60), '続く語り'.repeat(60), '列に入れる前の最後の行']) {
+      await chatInput(window).fill(line);
+      await chatInput(window).press('Enter');
+      await expect(said(page, line.slice(0, 40)).last()).toBeInViewport();
+    }
     const dock = async (grip: Locator) => {
       await sendMenuEvent(grip);
       await page.locator('context-menu').getByText('右にドッキング', { exact: true }).click();
@@ -138,6 +143,8 @@ test.describe('the palettes of a chat docked at the side', () => {
     await expect(page.getByTestId('mini-jukebox-brief')).toBeVisible();
     const height = (await log.boundingBox())!.height;
     expect(height).toBeGreaterThan(page.viewportSize()!.height * 0.6);
+    // Broken anew at the width of the column, and at one go, the log still stands at its newest line.
+    await expect(said(page, '列に入れる前の最後の行')).toBeInViewport();
 
     await sendMenuEvent(pieceNamed(page, 'キャラクターA'));
     await page.locator('context-menu').getByText('チャットパレットを表示').click();
@@ -147,6 +154,17 @@ test.describe('the palettes of a chat docked at the side', () => {
     expect((await log.boundingBox())!.height).toBe(height);
     const table = (await page.locator('#app-table-layer').boundingBox())!;
     expect(table.y + table.height).toBeLessThanOrEqual((await strip.boundingBox())!.y);
+
+    // Its columns stand still: sized by the room their scrollbar leaves, they brought it and sent it away by turns.
+    const places = await strip.getByTestId('chat-palette-list').evaluate(async (list) => {
+      const seen = new Set<string>();
+      for (let frame = 0; frame < 20; frame++) {
+        await new Promise((drawn) => requestAnimationFrame(drawn));
+        seen.add([...list.children].map((line) => Math.round(line.getBoundingClientRect().x)).join());
+      }
+      return seen.size;
+    });
+    expect(places).toBe(1);
 
     await strip.getByText('敏捷度判定').click();
     await expect(window.getByTestId('chat-input-lent-line')).toContainText('キャラクターA');
@@ -219,7 +237,7 @@ test.describe('the palette of a piece in the chat window', () => {
     await pane.getByTestId('palette-search-open').click();
     const search = pane.getByTestId('palette-search');
     await search.fill('聞き耳');
-    await expect(pane.getByTestId('palette-search-results')).toContainText('2d6+3 聞き耳を立てる');
+    await expect(pane.getByTestId('palette-search-results')).toContainText('聞き耳を立てる2d6+3');
     await search.press('Enter');
 
     await expectChatText(chatInput(page.locator('chat-window')).first(), '2d6+3 聞き耳を立てる');
