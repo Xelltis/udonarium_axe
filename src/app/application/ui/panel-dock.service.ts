@@ -371,9 +371,10 @@ export class PanelDockService {
   /**
    * The part of the screen the table is drawn in, worked out against the window as it is at this
    * moment, so a caller answering the window being resized never reads it as it was. Called from a
-   * reactive context, it is followed again as columns come and go.
+   * reactive context, it is followed again as columns come and go and as the window is resized.
    */
   tableRange(): TableRange {
+    this.size();
     const screen = this.windowSize();
     return tableRangeOf(screen, this.columnsOn(screen));
   }

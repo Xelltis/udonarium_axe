@@ -1,4 +1,4 @@
-import { signal } from '@angular/core';
+import { computed, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { DockingChoiceService } from '@axe/application/ui/docking-choice.service';
 import { OverlayModeService } from '@axe/application/ui/overlay-mode.service';
@@ -307,6 +307,17 @@ describe('PanelDockService', () => {
     expect(columns.left + columns.right).toBe(1000 - DOCK_TABLE_LEAST_PX - 2 * GAPS);
     expect(dock.screen()).toEqual({ width: 1000, height: 800 });
     expect(written().left).toBe(`${columns.left + GAPS}px`);
+  });
+
+  it('has what is worked out from the range follow the window as it is resized, with nothing docked', () => {
+    const dock = setup();
+    const width = computed(() => dock.tableRange().width);
+    expect(width()).toBe(1280);
+
+    vi.spyOn(window, 'innerWidth', 'get').mockReturnValue(820);
+    window.dispatchEvent(new Event('resize'));
+
+    expect(width()).toBe(820);
   });
 
   it('draws no column on a compact screen, and draws the column again on a wider one', () => {
