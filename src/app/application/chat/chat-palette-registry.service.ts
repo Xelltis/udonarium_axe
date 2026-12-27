@@ -5,6 +5,8 @@ import type { PaletteRow } from '@axe/domain/chat/palette-rows';
 export interface ChatPaletteState {
   readonly pieces: readonly string[];
   readonly turnedTo: string;
+  /** The crowds a line is said as every one of, by what they are called. */
+  readonly saidByAll: readonly string[];
 }
 
 /** A line of a palette picked out, and the pieces it is said as: the one whose palette it is, or a crowd of its kind. */
@@ -110,6 +112,24 @@ export class ChatPaletteRegistryService {
   /** Whether a chat window stands with palettes in view. */
   shownInChat(): boolean {
     return this.handles().some((handle) => handle.kind === 'chat' && handle.goesAlong());
+  }
+
+  /** What the chat window closed last had out, until a chat window goes on with it. */
+  private left: ChatPaletteState | null = null;
+
+  /**
+   * Keeps what a chat window had out as it closes, for the next one opened to go on with, for as long as
+   * the page is open: closing the chat, or sending it to a window of its own, puts no palette away.
+   */
+  leave(state: ChatPaletteState): void {
+    this.left = state.pieces.length > 0 ? state : null;
+  }
+
+  /** Hands over what the chat window closed last had out, once; null where there is none. */
+  takeLeft(): ChatPaletteState | null {
+    const left = this.left;
+    this.left = null;
+    return left;
   }
 
   /** Records a window that has opened, as the one used last. */

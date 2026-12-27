@@ -1615,6 +1615,39 @@ describe('ChatWindowComponent', () => {
       expect(toggle()).toBeNull();
     });
 
+    it('are left by a window closed to the next one opened, turned to the piece they were turned to', () => {
+      const [goblin, golem] = [pieceWith('ゴブリン', '2d6+3 棍棒'), pieceWith('ゴーレム', '3d6 拳')];
+      getOut(golem);
+      getOut(goblin);
+      const out = () => [...root().querySelectorAll('[data-testid="palette-piece"]')].map((one) => one.textContent);
+      const before = out();
+      windows().chat()!.openPalette(golem.identifier);
+
+      fixture.destroy();
+      fixture = TestBed.createComponent(ChatWindowComponent);
+      component = fixture.componentInstance;
+      component.chatTabidentifier = tab.identifier;
+      fixture.detectChanges();
+
+      expect(before).toHaveLength(2);
+      expect(out()).toEqual(before);
+      expect(lines()).toEqual(['3d6 拳']);
+    });
+
+    it('are left alone by a window opened beside the one that has them, and closed again', () => {
+      getOut(pieceWith('ゴブリン', '2d6+3 棍棒'));
+
+      const second = TestBed.createComponent(ChatWindowComponent);
+      second.componentInstance.chatTabidentifier = tab.identifier;
+      second.detectChanges();
+      expect((second.nativeElement as HTMLElement).querySelector('[data-testid="chat-palette-pane"]')).toBeNull();
+      second.destroy();
+      fixture.destroy();
+
+      expect(windows().takeLeft()?.pieces).toHaveLength(1);
+      fixture = TestBed.createComponent(ChatWindowComponent);
+    });
+
     it('are let out into a window of their own, which goes on with them, and taken back in from it', () => {
       const goblin = pieceWith('ゴブリン');
       getOut(goblin);

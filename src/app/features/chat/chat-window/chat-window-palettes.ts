@@ -444,9 +444,12 @@ export class ChatWindowPalettes implements PalettesInStrip {
   /** Follows the room the window has, and tells the bars and menus that get a palette out of the window while it stands. */
   follow(): void {
     const stop = observeSize(this.host.element(), (size) => this.size.set(size));
+    const left = this.besideAnother ? null : this.windows.takeLeft();
+    if (left) this.desk.takeOver(left);
     this.windows.register(this.handle);
     this.destroyRef.onDestroy(() => {
       stop();
+      if (this.keepsPlace()) this.windows.leave(this.desk.state());
       this.lines.cancel();
       this.windows.unregister(this.handle);
       this.strip.leave(this);

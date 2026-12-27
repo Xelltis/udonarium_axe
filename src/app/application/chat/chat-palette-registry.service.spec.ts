@@ -76,6 +76,20 @@ describe('ChatPaletteRegistryService', () => {
     expect(service.showing('dragon')).toBeNull();
   });
 
+  it('hands what the chat window closed last had out over once, and nothing of one closed with none', () => {
+    const out = (...pieces: string[]) => ({ pieces, turnedTo: pieces.at(-1) ?? '', saidByAll: [] });
+    expect(service.takeLeft()).toBeNull();
+
+    service.leave(out('goblin'));
+    service.leave(out('goblin', 'golem'));
+    expect(service.takeLeft()).toEqual(out('goblin', 'golem'));
+    expect(service.takeLeft()).toBeNull();
+
+    service.leave(out('goblin'));
+    service.leave(out());
+    expect(service.takeLeft()).toBeNull();
+  });
+
   it('finds the window that goes along with a piece chosen elsewhere, whichever was used last', () => {
     const apart = handle('palette', ['goblin']);
     service.register(handle('chat'));

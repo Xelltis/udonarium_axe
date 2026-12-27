@@ -32,8 +32,8 @@ function holds(out: PaletteOut, piece: GameCharacter | null): boolean {
  * turns from one to the next without choosing who speaks. Pieces of one kind, as three goblins with one
  * palette among them, are out as one, and a line is said as any of them or as them all (see `crowdOf`).
  *
- * Whose palettes are out is this window's alone and lasts as long as it does. A piece this seat may no
- * longer see into, or speak as, is off the desk for as long as that holds, as one in the graveyard is.
+ * Whose palettes are out is this window's alone, until it closes and leaves them to the next (see
+ * `ChatPaletteRegistryService.leave`). A piece this seat may no longer see into, or speak as, is off the desk for as long as that holds, as one in the graveyard is.
  *
  * Made where services can be injected, as a field of the window it belongs to.
  */
@@ -207,13 +207,14 @@ export class PaletteDesk {
 
   /** What the desk holds, for a palette let out into a window of its own, or taken back in, to go on with. */
   state(): ChatPaletteState {
-    return { pieces: this.held(), turnedTo: this.turnedTo() };
+    return { pieces: this.held(), turnedTo: this.turnedTo(), saidByAll: [...this.saidByAll()] };
   }
 
   /** Goes on with what another desk held. */
   takeOver(state: ChatPaletteState): void {
     this.held.set([...state.pieces]);
     this.turnedTo.set(state.turnedTo);
+    this.saidByAll.set(new Set(state.saidByAll));
   }
 
   /** The crowd a piece is one of, among those on the table and those whose palettes are out already. */

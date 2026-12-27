@@ -337,6 +337,7 @@ describe('ChatPaletteComponent', () => {
       expect(chat.takeOver).toHaveBeenCalledWith({
         pieces: [goblin.identifier],
         turnedTo: goblin.identifier,
+        saidByAll: [],
       });
       expect(close).toHaveBeenCalled();
     });
