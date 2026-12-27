@@ -83,9 +83,6 @@ export class ChatPalettePaneComponent {
   /** A line taken from a search with Enter, to be put in the box with the caret after it. */
   readonly pickedByKey = output<PaletteLinePicked>();
 
-  /** Told as a palette's text opens to be written, and as it closes, for the pane to be given room. */
-  readonly editing = output<boolean>();
-
   /** Told as the reader sets the palettes side by side, or no longer, with how many are out. */
   readonly spread = output<boolean>();
 
@@ -94,9 +91,6 @@ export class ChatPalettePaneComponent {
 
   /** How wide the pane is drawn, in px; 0 until it is measured. */
   private readonly width = signal(0);
-
-  /** The piece whose palette's text is being written, which then has the pane to itself. */
-  private readonly written = signal<string | null>(null);
 
   constructor() {
     const destroyRef = inject(DestroyRef);
@@ -109,11 +103,11 @@ export class ChatPalettePaneComponent {
 
   /** The pieces whose palettes are drawn: the one turned to, or those side by side. */
   readonly shown = computed<GameCharacter[]>(() => {
-    const { pieces, current, sideBySide } = this.desk();
+    const { pieces, current, sideBySide, written } = this.desk();
     const piece = current();
     if (!piece) return [];
-    const written = pieces().find((one) => one.identifier === this.written());
-    if (written) return [written];
+    const alone = pieces().find((one) => one.identifier === written());
+    if (alone) return [alone];
     return sideBySide() ? palettesSideBySide(pieces(), piece, this.width()) : [piece];
   });
 
@@ -155,7 +149,7 @@ export class ChatPalettePaneComponent {
 
   /** Turns to a piece, or sets the palettes side by side with it among them. */
   protected turnTo(identifier: string): void {
-    this.written.set(null);
+    this.desk().written.set(null);
     this.desk().open(identifier);
   }
 
@@ -167,8 +161,7 @@ export class ChatPalettePaneComponent {
   }
 
   protected tellEditing(piece: GameCharacter, editing: boolean): void {
-    this.written.set(editing ? piece.identifier : null);
-    this.editing.emit(editing);
+    this.desk().written.set(editing ? piece.identifier : null);
   }
 
   /** The line picked out in the palette of a piece, or -1 for none. */

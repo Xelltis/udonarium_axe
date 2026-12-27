@@ -1,4 +1,4 @@
-import { computed, inject, signal } from '@angular/core';
+import { computed, inject, linkedSignal, signal } from '@angular/core';
 import type { ChatPaletteState } from '@axe/application/chat/chat-palette-registry.service';
 import { ChatSpeakerService } from '@axe/application/chat/chat-speaker.service';
 import { DisclosureService } from '@axe/application/permission/disclosure.service';
@@ -27,6 +27,16 @@ export class PaletteDesk {
 
   private readonly held = signal<readonly string[]>([]);
   private readonly turnedTo = signal('');
+
+  /**
+   * The piece whose palette's text is being written, by its identifier, which has the room of the others
+   * meanwhile; null while none is, and once the piece is off the desk.
+   */
+  readonly written = linkedSignal<readonly GameCharacter[], string | null>({
+    source: () => this.pieces(),
+    computation: (pieces, previous) =>
+      previous && pieces.some((piece) => piece.identifier === previous.value) ? previous.value : null,
+  });
 
   /** Whether the palettes stand side by side, as many as the window has the width for. */
   readonly sideBySide = signal(false);

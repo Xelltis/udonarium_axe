@@ -26,10 +26,7 @@
     [class.contents!]="palettes.place() === 'own'"
     [class.flex-col]="palettes.place() === 'stacked'"
   >
-    <div
-      class="flex min-h-0 min-w-0 flex-1 flex-col"
-      [class.hidden]="palettes.inLogsPlace() || (palettes.shown() && palettes.editing() && palettes.place() !== 'own')"
-    >
+    <div class="flex min-h-0 min-w-0 flex-1 flex-col" [class.hidden]="palettes.hidesLog()">
       <chat-tab-readers-band [tab]="chatTab()" />
       <div class="relative min-h-0 min-w-0 flex-1">
         <div
@@ -159,7 +156,6 @@
         [pressed]="palettes.pressed()"
         (picked)="palettes.press($event)"
         (pickedByKey)="palettes.take($event)"
-        (editing)="palettes.editing.set($event)"
         (spread)="palettes.makeRoomFor($event)"
       >
         @if (!isCompact() && palettes.desk.current()) {

@@ -285,8 +285,8 @@ export class ChatWindowComponent {
     pane: () => this.pane(),
   });
 
-  /** Whether the log is in view, so that what comes in it is read: not while the window is folded or palettes stand in its place. */
-  private readonly logInView = computed(() => !this.panelService.folded() && !this.palettes.inLogsPlace());
+  /** Whether the log is in view, so that what comes in it is read: not while the window is folded or palettes keep it out. */
+  private readonly logInView = computed(() => !this.panelService.folded() && !this.palettes.hidesLog());
 
   /**
    * The latest line of the tab this reader is shown in the log, told in one row while palettes stand in
@@ -407,6 +407,7 @@ export class ChatWindowComponent {
 
   /** Opens the search, or puts the caret back in it with what is typed picked out. */
   openSearch(): void {
+    this.palettes.showLog();
     this.bookmarksOpen.set(false);
     const bar = this.searchBar();
     if (bar) {
@@ -445,6 +446,7 @@ export class ChatWindowComponent {
       this.closeBookmarks();
       return;
     }
+    this.palettes.showLog();
     this.searchOpen.set(false);
     this.bookmarksOpen.set(true);
     afterNextRender(() => this.bookmarkList()?.focus(), { injector: this.injector });
@@ -466,12 +468,15 @@ export class ChatWindowComponent {
     await this.openLine(message);
   }
 
-  /** Turns to the tab a line is in, brings the line into sight and flashes it. */
+  /** Turns to the tab a line is in, with its log in view, brings the line into sight and flashes it. */
   private async openLine(message: ChatMessage): Promise<void> {
     const tab = message.parent;
     if (!(tab instanceof ChatTab)) return;
-    if (this.chatTabidentifier !== tab.identifier) {
-      this.chatTabidentifier = tab.identifier;
+    const elsewhere = this.chatTabidentifier !== tab.identifier;
+    const hidden = this.palettes.hidesLog();
+    if (elsewhere) this.chatTabidentifier = tab.identifier;
+    this.palettes.showLog();
+    if (elsewhere || hidden) {
       await delay();
       await new Promise<void>((resolve) => afterNextRender(() => resolve(), { injector: this.injector }));
     }

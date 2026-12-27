@@ -129,17 +129,16 @@ describe('ChatPalettePaneComponent', () => {
     for (const one of [goblin, golem]) desk.open(one.identifier);
     desk.sideBySide.set(true);
     measure(760);
-    const told: boolean[] = [];
-    component.editing.subscribe((editing) => told.push(editing));
 
     all<HTMLButtonElement>('[data-action="edit-palette"]')[0].click();
     fixture.detectChanges();
     expect(component.shown()).toEqual([goblin]);
+    expect(desk.written()).toBe(goblin.identifier);
 
     all<HTMLButtonElement>('[data-action="edit-palette"]')[0].click();
     fixture.detectChanges();
     expect(component.shown()).toEqual([goblin, golem]);
-    expect(told).toEqual([true, false]);
+    expect(desk.written()).toBeNull();
   });
 
   it('marks the piece whose turn it is', () => {

@@ -163,7 +163,19 @@ export class ChatWindowPalettes {
   }
 
   /** Whether the text of a palette is being written, which then has the log's place as well. */
-  readonly editing = signal(false);
+  readonly editing = computed(() => this.shown() && this.desk.written() !== null);
+
+  /** Whether the palettes keep the log out of view: in its place, or being written with its room. */
+  readonly hidesLog = computed(() => this.inLogsPlace() || (this.editing() && this.place() !== 'own'));
+
+  /**
+   * Brings the log back into view where the palettes keep it out, for whatever is about to be shown in
+   * it. A palette being written goes on being so, in the room it has beside the log.
+   */
+  showLog(): void {
+    if (this.inLogsPlace()) this.hide();
+    else if (this.hidesLog()) this.desk.written.set(null);
+  }
 
   /** How wide the reader has drawn the palettes beside the log, in px. */
   private readonly asked = signal(this.chatPrefs.paletteWidth() ?? PALETTE_BESIDE_PX);
@@ -378,6 +390,13 @@ export class ChatWindowPalettes {
         const out = this.inLogsPlace();
         if (wasOut && !out) untracked(() => this.mobileLayout.lowerChat());
         wasOut = out;
+      },
+      { injector: this.injector }
+    );
+    // A palette out of view is no longer being written: what was written in it went into it as it went.
+    effect(
+      () => {
+        if (!this.shown()) untracked(() => this.desk.written.set(null));
       },
       { injector: this.injector }
     );

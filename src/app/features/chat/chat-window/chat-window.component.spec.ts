@@ -1341,6 +1341,40 @@ describe('ChatWindowComponent', () => {
       other.destroy();
     });
 
+    it('leave the log in view as they come out again after they were put away half written, the words kept', () => {
+      const goblin = pieceWith('ゴブリン', '2d6+3 棍棒');
+      getOut(goblin);
+      const log = () => root().querySelector('[data-testid="chat-log-scroll"]')!.closest('.hidden');
+      pane()!.querySelector<HTMLButtonElement>('[data-action="edit-palette"]')!.click();
+      fixture.detectChanges();
+      expect(log()).not.toBeNull();
+      const area = pane()!.querySelector('textarea')!;
+      area.value = '2d6+4 棍棒';
+      area.dispatchEvent(new Event('input'));
+
+      toggle()!.click();
+      fixture.detectChanges();
+      toggle()!.click();
+      fixture.detectChanges();
+
+      expect(pane()).not.toBeNull();
+      expect(log()).toBeNull();
+      expect(goblin.chatPalette!.getPalette()).toEqual(['2d6+4 棍棒']);
+    });
+
+    it('go on being written beside the log once something is shown in it', () => {
+      getOut(pieceWith('ゴブリン', '2d6+3 棍棒'));
+      const log = () => root().querySelector('[data-testid="chat-log-scroll"]')!.closest('.hidden');
+      pane()!.querySelector<HTMLButtonElement>('[data-action="edit-palette"]')!.click();
+      fixture.detectChanges();
+
+      component.openSearch();
+      fixture.detectChanges();
+
+      expect(log()).toBeNull();
+      expect(pane()!.querySelector('textarea')).not.toBeNull();
+    });
+
     it('are drawn as the window opens where the reader left them in it, without a word against it', () => {
       const failed = vi.spyOn(console, 'error').mockImplementation(() => undefined);
       TestBed.inject(ChatPreferencesService).setPaletteShown(true);
@@ -1552,6 +1586,32 @@ describe('ChatWindowComponent', () => {
         expect(tab.unreadLength).toBe(1);
         expect(root().querySelector('[data-testid="chat-latest-line"]')!.textContent).toContain('足音が近づく');
         expect(root().querySelector('[data-testid="chat-palette-unseen"]')!.textContent).toBe('1');
+      });
+
+      it.each([
+        ['the search', () => component.openSearch(), 'chat-search-bar'],
+        ['the bookmarks', () => component.toggleBookmarks(), 'chat-bookmark-list'],
+      ] as const)('give it back for %s, which opens in it', (_, open, opened) => {
+        measure(382);
+        getOut(pieceWith('ゴブリン', '2d6+3 棍棒'));
+        expect(log()).not.toBeNull();
+
+        open();
+        fixture.detectChanges();
+
+        expect(log()).toBeNull();
+        expect(root().querySelector(opened)).not.toBeNull();
+      });
+
+      it('give it back for a line turned to from elsewhere', () => {
+        measure(382);
+        getOut(pieceWith('ゴブリン', '2d6+3 棍棒'));
+        const line = tab.addMessage({ from: 'someone', name: '誰か', text: '足音', timestamp: Date.now() } as never)!;
+
+        void component.jumpToBookmark(line);
+        fixture.detectChanges();
+
+        expect(log()).toBeNull();
       });
 
       it('tell of the latest line no more than the log would: no whisper to others, none taken back, no secret roll', () => {
