@@ -8,6 +8,7 @@ import { ChatPaletteRegistryService } from '@axe/application/chat/chat-palette-r
 import { ChatPreferencesService } from '@axe/application/chat/chat-preferences.service';
 import { ChatSpeakerService } from '@axe/application/chat/chat-speaker.service';
 import { DisclosureService } from '@axe/application/permission/disclosure.service';
+import { RolePermissionService } from '@axe/application/permission/role-permission.service';
 import { ObjectChangeService } from '@axe/application/sync/object-change.service';
 import { type PanelFrame, PanelService } from '@axe/application/ui/panel.service';
 import { STORAGE_KEYS } from '@axe/core/storage/storage-keys';
@@ -1528,6 +1529,32 @@ describe('ChatWindowComponent', () => {
         expect(tab.unreadLength).toBe(1);
         expect(root().querySelector('[data-testid="chat-latest-line"]')!.textContent).toContain('足音が近づく');
         expect(root().querySelector('[data-testid="chat-palette-unseen"]')!.textContent).toBe('1');
+      });
+
+      it('tell of the latest line no more than the log would: no whisper to others, none taken back, no secret roll', () => {
+        measure(382);
+        getOut(pieceWith('ゴブリン', '2d6+3 棍棒'));
+        beMyself('me');
+        vi.spyOn(TestBed.inject(RolePermissionService), 'canSeeHidden').mockReturnValue(false);
+        const say = (text: string, more: object = {}) =>
+          tab.addMessage({ from: 'someone', name: '誰か', text, timestamp: Date.now(), ...more } as never)!;
+        const row = () => {
+          fixture.detectChanges();
+          return root().querySelector('[data-testid="chat-latest-line"]')!.textContent!;
+        };
+        say('足音が近づく');
+
+        say('鍵は渡すな', { to: 'another' });
+        expect(row()).toContain('足音が近づく');
+        expect(row()).not.toContain('鍵は渡すな');
+
+        say('言いすぎた').pseudoDelete(Date.now());
+        expect(row()).toContain('足音が近づく');
+
+        const roll = say('(2D6) → 7', { tag: 'system secret' });
+        expect(roll.isSecret).toBe(true);
+        expect(row()).toContain('シークレットダイス');
+        expect(row()).not.toContain('→ 7');
       });
 
       it('unfold the box as the row is pressed, for the reader to write in', () => {

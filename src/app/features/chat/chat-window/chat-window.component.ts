@@ -24,12 +24,12 @@ import { ChatMessageService } from '@axe/application/chat/chat-message.service';
 import { ChatPreferencesService } from '@axe/application/chat/chat-preferences.service';
 import { ChatSpeakerService } from '@axe/application/chat/chat-speaker.service';
 import { ChatTabNameService } from '@axe/application/chat/chat-tab-name.service';
-import { readableMessageText } from '@axe/application/chat/readable-message';
 import { ScenarioTextService } from '@axe/application/chat/scenario-text.service';
 import { VisibleChatTabsService } from '@axe/application/chat/visible-chat-tabs.service';
 import { LanguageService } from '@axe/application/i18n/language.service';
 import { TRANSLATE_FN } from '@axe/application/i18n/translate.token';
 import { PointerDeviceService } from '@axe/application/input/pointer-device.service';
+import { RolePermissionService } from '@axe/application/permission/role-permission.service';
 import { ObjectChangeService } from '@axe/application/sync/object-change.service';
 import { TabletopService } from '@axe/application/tabletop/tabletop.service';
 import { ContextMenuService } from '@axe/application/ui/context-menu.service';
@@ -57,6 +57,7 @@ import { ChatComposeService } from '@axe/features/chat/chat-compose.service';
 import { ChatInputComponent } from '@axe/features/chat/chat-input/chat-input.component';
 import { editsTextInPlace } from '@axe/features/chat/chat-input/chat-input-helpers';
 import { CHAT_INPUT_ATTR } from '@axe/features/chat/chat-input/chat-text-field';
+import { isChatTextHidden, readableChatText } from '@axe/features/chat/chat-message/chat-readable-text';
 import { ChatMessageSettingComponent } from '@axe/features/chat/chat-message-setting/chat-message-setting.component';
 import { ChatPalettePaneComponent } from '@axe/features/chat/chat-palette/chat-palette-pane.component';
 import { ChatPortraitComponent } from '@axe/features/chat/chat-portrait/chat-portrait.component';
@@ -144,6 +145,7 @@ export class ChatWindowComponent {
   private readonly chatBookmarks = inject(ChatBookmarkService);
   private readonly votes = inject(VoteService);
   private readonly alarms = inject(AlarmService);
+  private readonly rolePermission = inject(RolePermissionService);
   private readonly t = inject(TRANSLATE_FN);
   private readonly language = inject(LanguageService);
   private readonly tabNames = inject(ChatTabNameService);
@@ -286,13 +288,26 @@ export class ChatWindowComponent {
   /** Whether the log is in view, so that what comes in it is read: not while the window is folded or palettes stand in its place. */
   private readonly logInView = computed(() => !this.panelService.folded() && !this.palettes.inLogsPlace());
 
-  /** The latest line of the tab, told in one row while palettes stand in the log's place. */
+  /**
+   * The latest line of the tab this reader is shown in the log, told in one row while palettes stand in
+   * the log's place, with what the log keeps from them of it kept here as well: a whisper to others or a
+   * line taken back is passed over, and a secret roll tells no more than that it is one.
+   */
   protected readonly latestLine = computed(() => {
     if (!this.palettes.inLogsPlace()) return '';
     this.linesArrived();
     this.language.currentLang();
-    const line = this.chatTab()?.chatMessages.at(-1);
-    return line ? withoutChatDecoration(readableMessageText(line, this.t)).replace(/\s+/g, ' ').trim() : '';
+    this.objectChange.trackMyCursor();
+    const tab = this.chatTab();
+    if (tab) this.objectChange.versionOf(tab.identifier)();
+    const lines = tab?.chatMessages ?? [];
+    let at = lines.length - 1;
+    while (at >= 0 && !lines[at].isShownInChat) at--;
+    if (at < 0) return '';
+    const line = lines[at];
+    this.objectChange.versionOf(line.identifier)();
+    if (isChatTextHidden(line, this.rolePermission.canSeeHidden())) return this.t('feature.chat.message.secretDice');
+    return readableChatText(line, false, this.t).replace(/\s+/g, ' ');
   });
 
   /** How many lines of the tab this reader has not seen, told on the way back to the log. */
