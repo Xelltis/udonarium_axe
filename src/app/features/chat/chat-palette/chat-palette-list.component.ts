@@ -16,6 +16,7 @@ import { type ObservedSize, observeSize } from '@axe/core/util/observe-size';
 import type { PaletteLineFace } from '@axe/domain/chat/palette-line-face';
 import { PaletteRow } from '@axe/domain/chat/palette-rows';
 import { PALETTE_FLOW_CLASS, paletteColumnPx, scrollAcrossByWheel } from '@axe/features/chat/chat-palette/palette-flow';
+import { PaletteLineCarryDirective } from '@axe/features/chat/chat-palette/palette-line-carry.directive';
 import { PaletteLineMenuService } from '@axe/features/chat/chat-palette/palette-line-menu.service';
 import { PaletteListView } from '@axe/features/chat/chat-palette/palette-list-view';
 import { TranslocoModule } from '@jsverse/transloco';
@@ -40,7 +41,7 @@ export interface PaletteLinePress {
   selector: 'chat-palette-list',
   templateUrl: './chat-palette-list.component.html',
   host: { class: 'contents' },
-  imports: [TranslocoModule],
+  imports: [PaletteLineCarryDirective, TranslocoModule],
 })
 export class ChatPaletteListComponent {
   private readonly contextMenuService = inject(ContextMenuService);

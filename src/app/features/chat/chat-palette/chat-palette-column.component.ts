@@ -50,6 +50,7 @@ import {
 import { ChatPaletteTabService } from '@axe/features/chat/chat-palette/chat-palette-tab.service';
 import { PaletteEditorMount } from '@axe/features/chat/chat-palette/palette-editor-mount';
 import { PALETTE_FLOW_CLASS, scrollAcrossByWheel } from '@axe/features/chat/chat-palette/palette-flow';
+import { PaletteLineCarryDirective } from '@axe/features/chat/chat-palette/palette-line-carry.directive';
 import { PaletteLineMenuService } from '@axe/features/chat/chat-palette/palette-line-menu.service';
 import { PaletteListView } from '@axe/features/chat/chat-palette/palette-list-view';
 import { GameDataElementComponent } from '@axe/features/data-element/game-data-element/game-data-element.component';
@@ -79,6 +80,7 @@ const PALETTE_TEXT_ATTR = 'data-chat-palette-text';
   host: { class: 'flex min-h-0 min-w-0 flex-col' },
   imports: [
     ComposingMarkDirective,
+    PaletteLineCarryDirective,
     TextTooltipDirective,
     FormsModule,
     ChatPaletteListComponent,

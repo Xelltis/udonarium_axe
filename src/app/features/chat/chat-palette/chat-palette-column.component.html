@@ -170,8 +170,10 @@
     @for (found of foundLines(); track found.result.row.lineIndex; let i = $index) {
       @let result = found.result;
       <div
-        class="text-ui-text hover:bg-ui-hover group box-border flex min-h-6.75 cursor-pointer break-inside-avoid items-stretch pointer-coarse:min-h-11"
+        class="text-ui-text hover:bg-ui-hover group box-border flex min-h-6.75 cursor-pointer break-inside-avoid items-stretch select-none pointer-coarse:min-h-11"
         role="option"
+        [paletteLineCarry]="result.row"
+        [paletteLineCarry.piece]="piece()"
         [class.bg-ui-accent-bg!]="activeSearchResult() === i"
         [attr.aria-selected]="activeSearchResult() === i"
         [attr.data-result-line]="result.row.lineIndex"
