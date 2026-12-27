@@ -199,11 +199,11 @@ export class VisualNovelOverlayComponent {
   readonly readabilityClass = computed(() => {
     switch (this.settings.readability()) {
       case 1:
-        return 'bg-black/25 backdrop-blur-[1px]';
+        return 'bg-black/25 [backdrop-filter:blur(1px)] [-webkit-backdrop-filter:blur(1px)]';
       case 2:
-        return 'bg-black/40 backdrop-blur-xs';
+        return 'bg-black/40 [backdrop-filter:blur(4px)] [-webkit-backdrop-filter:blur(4px)]';
       case 3:
-        return 'bg-black/55 backdrop-blur-sm';
+        return 'bg-black/55 [backdrop-filter:blur(8px)] [-webkit-backdrop-filter:blur(8px)]';
       default:
         return '';
     }

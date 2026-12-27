@@ -387,7 +387,7 @@
   >
     @for (message of currentMessageList(); track message.identifier) {
       <div
-        class="rounded-ui-lg flex h-full flex-col border border-solid border-white/15 bg-black/65 px-8 py-6 wrap-break-word text-white/95 backdrop-blur-sm contain-paint"
+        class="rounded-ui-lg flex h-full flex-col border border-solid border-white/15 bg-black/65 px-8 py-6 wrap-break-word text-white/95 [backdrop-filter:blur(8px)] contain-paint [-webkit-backdrop-filter:blur(8px)]"
         [class]="narrationTextSizeClass()"
       >
         @if (speakerName().length > 0) {
@@ -416,7 +416,9 @@
   >
     @for (message of currentMessageList(); track message.identifier) {
       @if (kind === 'scene') {
-        <div class="vn-enter-scene flex w-full flex-col items-center gap-3 bg-black/80 px-8 py-14 backdrop-blur-sm">
+        <div
+          class="vn-enter-scene flex w-full flex-col items-center gap-3 bg-black/80 px-8 py-14 [backdrop-filter:blur(8px)] [-webkit-backdrop-filter:blur(8px)]"
+        >
           <div class="text-ui-dim text-xs tracking-[0.5em]">✦ ✦ ✦</div>
           <div class="text-center text-xl font-semibold tracking-[0.25em] wrap-break-word text-white/90">
             <ruby-text [parts]="currentFullParts()" />
@@ -426,7 +428,9 @@
           }
         </div>
       } @else if (kind === 'location') {
-        <div class="vn-enter-location flex w-full flex-col items-center gap-4 bg-black/55 px-8 py-10 backdrop-blur-xs">
+        <div
+          class="vn-enter-location flex w-full flex-col items-center gap-4 bg-black/55 px-8 py-10 [backdrop-filter:blur(4px)] [-webkit-backdrop-filter:blur(4px)]"
+        >
           <div class="h-px w-[min(40rem,70vw)] bg-white/50"></div>
           <div
             class="px-4 text-center text-[clamp(1.8rem,4.5vw,3.2rem)] font-semibold tracking-[0.3em] wrap-break-word text-white drop-shadow-[0_2px_12px_rgba(0,0,0,0.8)]"
@@ -440,7 +444,7 @@
         </div>
       } @else {
         <div
-          class="vn-enter-narration w-full bg-black/45 px-[12%] py-6 text-center tracking-wider wrap-break-word text-white/95 backdrop-blur-xs"
+          class="vn-enter-narration w-full bg-black/45 px-[12%] py-6 text-center tracking-wider wrap-break-word text-white/95 [backdrop-filter:blur(4px)] [-webkit-backdrop-filter:blur(4px)]"
           [class]="narrationTextSizeClass()"
         >
           <span class="max-h-[36dvh]" [appVnMessageText]="isTyping()">

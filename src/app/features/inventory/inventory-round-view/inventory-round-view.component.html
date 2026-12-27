@@ -25,7 +25,7 @@
         <div class="flex items-center gap-1">
           <button
             type="button"
-            class="bg-ui-panel/80 text-ui-text border-ui-border-panel hover:border-ui-accent hover:text-ui-accent shadow-ui-sm m-0 flex size-7 cursor-pointer items-center justify-center rounded-full border border-solid backdrop-blur-sm transition-colors hover:shadow-none disabled:cursor-not-allowed disabled:opacity-40 [&_.material-icons]:text-[18px]!"
+            class="bg-ui-panel/80 text-ui-text border-ui-border-panel hover:border-ui-accent hover:text-ui-accent shadow-ui-sm m-0 flex size-7 cursor-pointer items-center justify-center rounded-full border border-solid [backdrop-filter:blur(8px)] transition-colors [-webkit-backdrop-filter:blur(8px)] hover:shadow-none disabled:cursor-not-allowed disabled:opacity-40 [&_.material-icons]:text-[18px]!"
             [disabled]="!turns.progress().canUndo"
             [attr.aria-label]="'feature.turnOrder.undo' | transloco"
             [title]="'feature.turnOrder.undo' | transloco"
@@ -48,7 +48,7 @@
           </button>
           <button
             type="button"
-            class="bg-ui-panel/80 text-ui-text border-ui-border-panel hover:border-ui-accent hover:text-ui-accent shadow-ui-sm m-0 flex size-7 cursor-pointer items-center justify-center rounded-full border border-solid backdrop-blur-sm transition-colors hover:shadow-none disabled:cursor-not-allowed disabled:opacity-40 [&_.material-icons]:text-[18px]!"
+            class="bg-ui-panel/80 text-ui-text border-ui-border-panel hover:border-ui-accent hover:text-ui-accent shadow-ui-sm m-0 flex size-7 cursor-pointer items-center justify-center rounded-full border border-solid [backdrop-filter:blur(8px)] transition-colors [-webkit-backdrop-filter:blur(8px)] hover:shadow-none disabled:cursor-not-allowed disabled:opacity-40 [&_.material-icons]:text-[18px]!"
             data-testid="turn-hold"
             [disabled]="!turns.mayHoldCurrent()"
             [attr.aria-label]="'feature.turnOrder.holdCurrent' | transloco"
