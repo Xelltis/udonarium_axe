@@ -16,7 +16,6 @@ import {
 } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { PieceNameService } from '@axe/application/character/piece-name.service';
-import { CharacterMacroService } from '@axe/application/chat/character-macro.service';
 import { ChatLintService } from '@axe/application/chat/chat-lint.service';
 import { ChatMessageService } from '@axe/application/chat/chat-message.service';
 import { ChatPaletteRegistryService } from '@axe/application/chat/chat-palette-registry.service';
@@ -44,6 +43,7 @@ import { canSpeakInTab } from '@axe/domain/chat/chat-tab-permission';
 import { PaletteRow } from '@axe/domain/chat/palette-rows';
 import { holdsTargetNumber } from '@axe/domain/chat/target-number';
 import { DataElement } from '@axe/domain/data/data-element';
+import { PLAIN_GAME_TYPE } from '@axe/domain/dice/room-game-type';
 import { PeerCursor } from '@axe/domain/peer/peer-cursor';
 import { ChatComposeService } from '@axe/features/chat/chat-compose.service';
 import { CHAT_HIGHLIGHT_LIMIT } from '@axe/features/chat/chat-editor/chat-editor-loader';
@@ -56,8 +56,8 @@ import { PaletteEditorMount } from '@axe/features/chat/chat-palette/palette-edit
 import { PaletteLineMenuService } from '@axe/features/chat/chat-palette/palette-line-menu.service';
 import { PaletteLinePicker, paletteLineText } from '@axe/features/chat/chat-palette/palette-line-picker';
 import { PaletteListView } from '@axe/features/chat/chat-palette/palette-list-view';
+import { ChatSendService } from '@axe/features/chat/chat-send.service';
 import { ChatTabStripComponent } from '@axe/features/chat/chat-tab-strip/chat-tab-strip.component';
-import { ChatTickerSelectionService } from '@axe/features/chat/chat-ticker-selection.service';
 import { GameDataElementComponent } from '@axe/features/data-element/game-data-element/game-data-element.component';
 import { UiEmptyStateComponent } from '@axe/ui/components/empty-state/empty-state.component';
 import { ComposingMarkDirective } from '@axe/ui/directives/composing-mark.directive';
@@ -106,8 +106,7 @@ export class ChatPaletteComponent {
   private readonly objectStore = inject(ObjectStore);
   private readonly disclosure = inject(DisclosureService);
   private readonly speakers = inject(ChatSpeakerService);
-  private readonly characterMacro = inject(CharacterMacroService);
-  private readonly chatTickerSelection = inject(ChatTickerSelectionService);
+  private readonly chatSend = inject(ChatSendService);
   private readonly objectChange = inject(ObjectChangeService);
   private readonly language = inject(LanguageService);
   private readonly destroyRef = inject(DestroyRef);
@@ -153,7 +152,6 @@ export class ChatPaletteComponent {
     text: computed(() => this.editPalette()),
     sendFrom: computed(() => this.character()?.identifier ?? ''),
     gameType: computed(() => this.rolledGameType()),
-    path: 'palette',
     mode: 'palette',
     tabIdentifier: computed(() => this.chatTabidentifier()),
   });
@@ -222,25 +220,16 @@ export class ChatPaletteComponent {
   /** Whether this seat may rewrite the palette and its dice bot, as {@link ChatPaletteWriteService.mayWrite} says. */
   readonly mayEdit = computed(() => this.paletteWrite.mayWrite(this.palette));
 
-  private readonly _gameType = linkedSignal(() => this.character()?.chatPalette?.dicebot ?? '');
-
   /**
-   * The dice bot lines from this palette are rolled with.
-   *
-   * Setting it also writes the choice to the selected character's palette, so it stays with the
-   * character, unless this seat may not rewrite the palette.
+   * The dice bot the chat window holds, which rolls the lines of a palette set to none of its own. One
+   * picked in the palette's input goes to the palette (see `ChatInputGameType`).
    */
   get gameType(): string {
-    return this._gameType();
+    return this.chatMessageService.gameType || PLAIN_GAME_TYPE;
   }
 
   /** The game system the palette's lines are rolled with, as its input sends them, taken from the input itself. */
   private readonly rolledGameType = computed(() => this.chatInputComponent().rolledGameType());
-  set gameType(gameType: string) {
-    this._gameType.set(gameType);
-    const char = this.character();
-    if (char?.chatPalette) this.paletteWrite.setDiceBot(char.chatPalette, gameType);
-  }
 
   /**
    * The identifier of the character the palette speaks as, or empty; setting it selects that
@@ -400,9 +389,8 @@ export class ChatPaletteComponent {
   /**
    * Switches the palette to the character with this identifier.
    *
-   * An open edit is saved first, and the character's dice bot is taken up when it has one. An
-   * identifier that is not a character leaves the selection as it was but still refreshes the
-   * title. A character whose contents this seat may not view, or that the room does not let it speak
+   * An open edit is saved first. An identifier that is not a character leaves the selection as it was
+   * but still refreshes the title. A character whose contents this seat may not view, or that the room does not let it speak
    * as, is not switched to, as its palette may not be opened from its piece either.
    */
   onSelectedCharacter(identifier: string) {
@@ -413,9 +401,6 @@ export class ChatPaletteComponent {
     if (object instanceof GameCharacter) {
       this.character.set(object);
       this.panelService.about.set(object);
-      const char = this.character()!;
-      const gameType = char.chatPalette ? char.chatPalette.dicebot : '';
-      if (0 < gameType.length) this.gameType = gameType;
     }
     this.updatePanelTitle();
   }
@@ -515,35 +500,12 @@ export class ChatPaletteComponent {
   }
 
   /**
-   * Sends what the chat input submitted, as the selected character and through that character's
-   * macros.
-   *
-   * Does nothing without a chat tab, a character or a palette. A line sent with the ticker switch
-   * on is shown on the ticker as well. A stamp with nothing said goes as a line of its own, past the
-   * macros, with nothing read out of the words standing in for it; a stamp with words goes under
-   * them, through the macros as any line does.
+   * Sends what the chat input submitted, as the selected character, as every window with an input does
+   * (see `ChatSendService.send`). Does nothing without a character or a palette.
    */
   sendChat(value: ChatOutgoing) {
-    const character = this.character();
-    if (!this.chatTab || !character || !this.palette) return;
-    if (this.chatMessageService.sendLoneStamp(this.chatTab, value)) return;
-
-    const sent = this.characterMacro.send(character, value.text, {
-      tab: this.chatTab,
-      gameSystem: value.gameSystem,
-      sendFrom: value.sendFrom,
-      sendTo: value.sendTo,
-      portraitIndex: value.portraitIndex,
-      color: value.messColor,
-      replyTo: value.replyTo,
-      quoteOf: value.quoteOf,
-      bubbles: { light: value.messBubbleLight ?? '', dark: value.messBubbleDark ?? '' },
-      stamp: value.stamp,
-      targetNumber: value.targetNumber,
-    });
-    // The palette carries the same input as the chat window, ticker switch and all, so a line
-    // sent from it goes to the ticker on the same terms.
-    if (sent && value.toTicker) this.chatTickerSelection.showMessage(sent.identifier);
+    if (!this.character() || !this.palette) return;
+    this.chatSend.send(this.chatTab, value);
   }
 
   /**

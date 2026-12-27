@@ -183,7 +183,6 @@ export class AgentChatTools {
       text: computed(() => text),
       sendFrom: computed(() => sendFrom),
       gameType: computed(() => gameType),
-      path: palette ? 'palette' : 'chatWindow',
       mode: palette ? 'palette' : 'chat',
       tabIdentifier: computed(() => tab.identifier),
     });

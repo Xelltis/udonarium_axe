@@ -1,5 +1,4 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { CharacterMacroService } from '@axe/application/chat/character-macro.service';
 import { ChatLintService } from '@axe/application/chat/chat-lint.service';
 import { ChatPaletteWriteService } from '@axe/application/chat/chat-palette-write.service';
 import { ChatPreferencesService } from '@axe/application/chat/chat-preferences.service';
@@ -12,7 +11,7 @@ import { STORAGE_KEYS } from '@axe/core/storage/storage-keys';
 import { childrenChanged$ } from '@axe/core/sync/object-event-extension';
 import { ObjectStore } from '@axe/core/sync/object-store';
 import { GameCharacter } from '@axe/domain/character/game-character';
-import { ChatMessage } from '@axe/domain/chat/chat-message';
+import { ChatOutgoing } from '@axe/domain/chat/chat-outgoing';
 import { ChatTab } from '@axe/domain/chat/chat-tab';
 import { ChatTabList } from '@axe/domain/chat/chat-tab-list';
 import { Config } from '@axe/domain/peer/config';
@@ -20,12 +19,11 @@ import { PeerCursor } from '@axe/domain/peer/peer-cursor';
 import { PeerRole } from '@axe/domain/peer/peer-role';
 import { CHAT_EDITOR_LOADER, type ChatEditorModule } from '@axe/features/chat/chat-editor/chat-editor-loader';
 import { ChatPaletteComponent } from '@axe/features/chat/chat-palette/chat-palette.component';
-import { ChatTickerSelectionService } from '@axe/features/chat/chat-ticker-selection.service';
+import { ChatSendService } from '@axe/features/chat/chat-send.service';
 import { expectPanelDragRecovery, PanelDragTestHostComponent } from '@axe/testing/panel-drag-recovery';
 import { keepPlayersToOwnPieces, sitAsPlayerInRoom } from '@axe/testing/play-limits-stub';
 import { TEST_PROVIDERS } from '@axe/testing/test-providers';
 import { TranslocoService } from '@jsverse/transloco';
-import GameSystemClass from 'bcdice/lib/game_system';
 
 describe('ChatPaletteComponent', () => {
   let component: ChatPaletteComponent;
@@ -198,134 +196,72 @@ describe('ChatPaletteComponent', () => {
   });
 
   describe('speaking a line', () => {
-    it('carries the bubble the sender picked, as the chat window does', () => {
-      const speaker = createChar('術者');
-      const tab = ChatTabList.instance.addChatTab('テストタブ');
-      component.character.set(speaker);
-      component.chatTabidentifier.set(tab.identifier);
-      const send = vi.spyOn(TestBed.inject(CharacterMacroService), 'send').mockReturnValue(null);
-
-      component.sendChat({
+    function outgoing(speaker: GameCharacter, overrides: Partial<ChatOutgoing> = {}): ChatOutgoing {
+      return {
         text: 'こんにちは',
-        gameSystem: null as unknown as GameSystemClass,
+        gameSystem: null,
         sendFrom: speaker.identifier,
         sendTo: '',
         portraitIndex: 0,
         messColor: '#112233',
+        replyTo: '',
+        quoteOf: '',
+        toTicker: false,
+        ...overrides,
+      };
+    }
+
+    it('sends it as every chat box does, with all that was picked for it', () => {
+      const speaker = createChar('術者');
+      const tab = ChatTabList.instance.addChatTab('テストタブ');
+      component.character.set(speaker);
+      component.chatTabidentifier.set(tab.identifier);
+      const send = vi.spyOn(TestBed.inject(ChatSendService), 'send').mockImplementation(() => undefined);
+      const line = outgoing(speaker, {
         messBubbleLight: '#ffeeee',
         messBubbleDark: '#332211',
-        replyTo: '',
-        quoteOf: '',
-        toTicker: false,
-      });
-
-      expect(send.mock.calls[0][2]).toEqual(
-        expect.objectContaining({ bubbles: { light: '#ffeeee', dark: '#332211' } })
-      );
-    });
-  });
-
-  describe('sending a stamp', () => {
-    it('sends one with nothing said as a line of its own, past the macros, as the chat window does', () => {
-      const speaker = createChar('術者');
-      const tab = ChatTabList.instance.addChatTab('テストタブ');
-      component.character.set(speaker);
-      component.chatTabidentifier.set(tab.identifier);
-      const macro = vi.spyOn(TestBed.inject(CharacterMacroService), 'send').mockReturnValue(null);
-      const stamp = vi.spyOn(component.chatMessageService, 'sendStamp').mockReturnValue(null);
-
-      component.sendChat({
-        text: '',
-        gameSystem: null,
-        sendFrom: speaker.identifier,
-        sendTo: '',
-        portraitIndex: 0,
-        messColor: '#112233',
-        replyTo: '',
-        quoteOf: '',
-        toTicker: false,
-        stamp: { id: 'seal:ok', words: '［了解］' },
-      });
-
-      expect(macro).not.toHaveBeenCalled();
-      expect(stamp.mock.calls[0].slice(1, 4)).toEqual(['seal:ok', '［了解］', speaker.identifier]);
-    });
-
-    it('sends one with words under them, through the macros', () => {
-      const speaker = createChar('術者');
-      const tab = ChatTabList.instance.addChatTab('テストタブ');
-      component.character.set(speaker);
-      component.chatTabidentifier.set(tab.identifier);
-      const macro = vi.spyOn(TestBed.inject(CharacterMacroService), 'send').mockReturnValue(null);
-      const stamp = vi.spyOn(component.chatMessageService, 'sendStamp').mockReturnValue(null);
-      const crit = { id: 'roll:critical', words: '［クリティカル!］' };
-
-      component.sendChat({
-        text: '2d6 いくぞ',
-        gameSystem: null,
-        sendFrom: speaker.identifier,
-        sendTo: '',
-        portraitIndex: 0,
-        messColor: '#112233',
-        replyTo: '',
-        quoteOf: '',
-        toTicker: false,
-        stamp: crit,
-      });
-
-      expect(stamp).not.toHaveBeenCalled();
-      expect(macro).toHaveBeenCalledWith(speaker, '2d6 いくぞ', expect.objectContaining({ stamp: crit }));
-    });
-  });
-
-  it('sends a line with the number to beat the reader picked for it, through the macros', () => {
-    const speaker = createChar('術者');
-    const tab = ChatTabList.instance.addChatTab('テストタブ');
-    component.character.set(speaker);
-    component.chatTabidentifier.set(tab.identifier);
-    const macro = vi.spyOn(TestBed.inject(CharacterMacroService), 'send').mockReturnValue(null);
-
-    component.sendChat({
-      text: '2d6+3>={目標値} 抵抗',
-      gameSystem: null,
-      sendFrom: speaker.identifier,
-      sendTo: '',
-      portraitIndex: 0,
-      messColor: '#112233',
-      replyTo: '',
-      quoteOf: '',
-      toTicker: false,
-      targetNumber: 15,
-    });
-
-    expect(macro).toHaveBeenCalledWith(speaker, '2d6+3>={目標値} 抵抗', expect.objectContaining({ targetNumber: 15 }));
-  });
-
-  describe('sending a line to the ticker', () => {
-    it('shows the line on the ticker where the switch is on, as the chat window does', () => {
-      const speaker = createChar('術者');
-      const tab = ChatTabList.instance.addChatTab('テストタブ');
-      component.character.set(speaker);
-      component.chatTabidentifier.set(tab.identifier);
-      const said = { identifier: 'said-line' } as ChatMessage;
-      vi.spyOn(TestBed.inject(CharacterMacroService), 'send').mockReturnValue(said);
-      const shown = vi
-        .spyOn(TestBed.inject(ChatTickerSelectionService), 'showMessage')
-        .mockImplementation(() => undefined);
-
-      component.sendChat({
-        text: 'こんにちは',
-        gameSystem: null as unknown as GameSystemClass,
-        sendFrom: speaker.identifier,
-        sendTo: '',
-        portraitIndex: 0,
-        messColor: '#112233',
-        replyTo: '',
-        quoteOf: '',
+        stamp: { id: 'roll:critical', words: '［クリティカル!］' },
+        targetNumber: 15,
         toTicker: true,
+        vnEmote: 'shake',
       });
 
-      expect(shown).toHaveBeenCalledWith('said-line');
+      component.sendChat(line);
+
+      expect(send).toHaveBeenCalledExactlyOnceWith(tab, line);
+    });
+
+    it('puts the staging picked in its input on the line said', () => {
+      const speaker = createChar('術者');
+      const tab = ChatTabList.instance.addChatTab('テストタブ');
+      component.character.set(speaker);
+      component.chatTabidentifier.set(tab.identifier);
+      const said = vi.spyOn(component.chatMessageService, 'sendMessage').mockReturnValue(null);
+
+      component.sendChat(outgoing(speaker, { vnEmote: 'shake' }));
+
+      expect(said.mock.calls[0][12]).toBe('shake');
+    });
+
+    it('keeps a reference nothing answers as it is written, for the reader to see it', () => {
+      const speaker = createChar('術者');
+      const tab = ChatTabList.instance.addChatTab('テストタブ');
+      component.character.set(speaker);
+      component.chatTabidentifier.set(tab.identifier);
+      const said = vi.spyOn(component.chatMessageService, 'sendMessage').mockReturnValue(null);
+
+      component.sendChat(outgoing(speaker, { text: '2d6+{無い項目} 判定' }));
+
+      expect(said.mock.calls[0][1]).toBe('2d6+{無い項目} 判定');
+    });
+
+    it('says nothing without a character to say it as', () => {
+      const speaker = createChar('術者');
+      const send = vi.spyOn(TestBed.inject(ChatSendService), 'send').mockImplementation(() => undefined);
+
+      component.sendChat(outgoing(speaker));
+
+      expect(send).not.toHaveBeenCalled();
     });
   });
 
@@ -376,7 +312,6 @@ describe('ChatPaletteComponent', () => {
     palette.detectChanges();
     TestBed.tick();
     const source = watch.mock.calls[0][0];
-    expect(source.path).toBe('palette');
     const before = Config.instance.defaultDiceBot;
     try {
       Config.instance.defaultDiceBot = 'Cthulhu7th';
@@ -447,10 +382,11 @@ describe('ChatPaletteComponent', () => {
 
     it('leaves a guest choosing a dice bot to roll with without writing it to the character', () => {
       beGuest();
+      fixture.detectChanges();
 
-      component.gameType = 'Cthulhu7th';
+      component.chatInputComponent().gameType = 'Cthulhu7th';
 
-      expect(component.gameType).toBe('Cthulhu7th');
+      expect(component.chatInputComponent().rolledGameType()).toBe('Cthulhu7th');
       expect(char.chatPalette!.dicebot).toBe('DiceBot');
     });
 
@@ -467,7 +403,7 @@ describe('ChatPaletteComponent', () => {
 
       vi.spyOn(write, 'mayWrite').mockReturnValue(false);
       component.toggleEditMode();
-      component.gameType = 'Cthulhu7th';
+      component.chatInputComponent().gameType = 'Cthulhu7th';
 
       expect(component.isEdit()).toBe(false);
       expect(char.chatPalette!.dicebot).toBe('DiceBot');

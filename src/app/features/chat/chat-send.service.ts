@@ -4,20 +4,18 @@ import { LineAimService } from '@axe/application/chat/line-aim.service';
 import { TurnChatCommandService } from '@axe/application/turn/turn-chat-command.service';
 import { ObjectStore } from '@axe/core/sync/object-store';
 import { GameCharacter } from '@axe/domain/character/game-character';
-import { aimedAt, aimedAtNamesOf, aimLine } from '@axe/domain/chat/character-macro';
+import { buildMacroMessage } from '@axe/domain/chat/character-macro';
 import { liftBubbleNotation } from '@axe/domain/chat/chat-bubble-notation';
-import { ChatMessageTargetContext } from '@axe/domain/chat/chat-message';
 import { ChatOutgoing } from '@axe/domain/chat/chat-outgoing';
-import { evaluateCharacterReferences } from '@axe/domain/chat/chat-palette';
 import { ChatTab } from '@axe/domain/chat/chat-tab';
 import { canSpeakInTab } from '@axe/domain/chat/chat-tab-permission';
 import { PeerCursor } from '@axe/domain/peer/peer-cursor';
 import { ChatTickerSelectionService } from '@axe/features/chat/chat-ticker-selection.service';
 
 /**
- * Says a line typed into a chat input, as the chat window does, so that every window with an input
- * sends a line the same way: its references filled in, aimed at the targets, stamped and shown on
- * the ticker as asked.
+ * Says a line typed or put into a chat input, a palette's line among them, so that every window with
+ * an input sends a line the same way: its references filled in, aimed at the targets, stamped and
+ * shown on the ticker as asked.
  */
 @Injectable({ providedIn: 'root' })
 export class ChatSendService {
@@ -37,7 +35,7 @@ export class ChatSendService {
    * Sends a line from a chat input to a tab.
    *
    * Character references in the text are filled in from the speaker. A line that targets characters,
-   * as typed or once the speaker's references in it are filled in (see `aimLine`), is sent once for
+   * as typed or once the speaker's references in it are filled in (see `buildMacroMessage`), is sent once for
    * each piece it goes to (see `LineAimService.aim`), filled in against that piece and tagged with
    * its name, with the parts that change the speaker's own resources or buffs taken out after the
    * first copy so they apply once, or once for them all where it is aimed at them all at once, as
@@ -80,48 +78,19 @@ export class ChatSendService {
 
   /** Says one line, its references filled in and aimed at the targets, as {@link send} tells. */
   private sayLine(tab: ChatTab, value: ChatOutgoing): void {
-    let outtext = '';
-    const messageTargetContext: ChatMessageTargetContext[] = [];
-
     const speaker = this.speakingCharacterOf(value.sendFrom);
-    const attachmentImageIdentifiers: string[] = [];
-    const appendAttachmentImages = (identifiers: string[]) => {
-      for (const identifier of identifiers) {
-        if (!attachmentImageIdentifiers.includes(identifier)) attachmentImageIdentifiers.push(identifier);
-      }
-    };
-    const fillIn = (text: string, target?: GameCharacter): string => {
-      if (!speaker && !target) return text;
-      const evaluated = evaluateCharacterReferences(text, speaker, target);
-      appendAttachmentImages(evaluated.attachmentImageIdentifiers);
-      return evaluated.text;
-    };
-
     const aim = this.lineAim.aim(value.text, speaker);
-    const aimed = aimLine(value.text, speaker, aimedAtNamesOf(aim.targets));
-    if (aimed.targeted) {
-      if (aim.targets.length === 0) {
-        outtext += aim.refusal;
-      } else {
-        appendAttachmentImages(aimed.attachmentImageIdentifiers);
-        const sent = aimedAt(aimed, aim.targets, fillIn);
-        outtext = aim.drawn ? `${aim.drawn}\n${sent.text}` : sent.text;
-        messageTargetContext.push(...sent.contexts);
-      }
-    } else {
-      outtext = fillIn(value.text);
-      messageTargetContext.push({ text: outtext, object: null });
-    }
+    const built = buildMacroMessage(speaker, value.text, aim.targets, aim.refusal, 'kept');
     const sent = this.chatMessageService.sendMessage(
       tab,
-      outtext,
+      aim.drawn ? `${aim.drawn}\n${built.text}` : built.text,
       value.gameSystem,
       value.sendFrom,
       value.sendTo,
       value.portraitIndex,
       value.messColor,
-      messageTargetContext,
-      attachmentImageIdentifiers,
+      built.targetContexts,
+      built.attachmentImageIdentifiers,
       value.replyTo,
       value.quoteOf,
       { light: value.messBubbleLight ?? '', dark: value.messBubbleDark ?? '' },

@@ -40,7 +40,6 @@ describe('ChatLintService', () => {
       text: signal(text),
       sendFrom: signal(speaker.identifier),
       gameType: signal('DiceBot'),
-      path: 'chatWindow' as const,
       ...overrides,
     };
     return { source, session: service.watch(source) };
@@ -191,7 +190,6 @@ describe('ChatLintService', () => {
       const { session } = watch('{抵抗} 生命抵抗', {
         sendFrom: signal(speaker.identifier),
         tabIdentifier: signal(tab.identifier),
-        path: 'palette',
       });
 
       expect(session.targetNumber()?.found).toMatchObject({ total: 15 });
@@ -291,7 +289,7 @@ describe('ChatLintService', () => {
       marked('ゴブリンB');
       marked('ゴブリンC');
 
-      const { session } = watch('2d6+{対象数} t:\n:MP-{対象数}', { path: 'palette', mode: 'palette' });
+      const { session } = watch('2d6+{対象数} t:\n:MP-{対象数}', { mode: 'palette' });
 
       expect(session.annotations().map((annotation) => annotation.label)).toEqual(['3', '0']);
       expect(codesOf(session)).toEqual(['ref.targetCountNone']);
@@ -353,7 +351,7 @@ describe('ChatLintService', () => {
     try {
       const lines = Array.from({ length: 100 }, (_, index) => `2d6+${index} 技能${index}`).join('\n');
       const text = signal(lines);
-      const { session } = watch('', { text, path: 'palette', mode: 'palette' });
+      const { session } = watch('', { text, mode: 'palette' });
       session.diagnostics();
       session.rolls();
       const rolled = roll.mock.calls.length;
@@ -667,8 +665,8 @@ describe('ChatLintService', () => {
   });
 
   it('finds no target missing in a palette as it is written, but does in the palette’s own box, sent at once', () => {
-    const palette = watch('t:HP-1', { path: 'palette', mode: 'palette' });
-    const box = watch('t:HP-1', { path: 'palette' });
+    const palette = watch('t:HP-1', { mode: 'palette' });
+    const box = watch('t:HP-1');
 
     expect(codesOf(palette.session)).not.toContain('target.none');
     expect(codesOf(box.session)).toContain('target.none');
@@ -733,16 +731,16 @@ describe('ChatLintService', () => {
     vi.spyOn(DiceBot, 'loadedGameSystem').mockReturnValue(
       system as unknown as ReturnType<typeof DiceBot.loadedGameSystem>
     );
-    const { session } = watch('2d6\\nBoom', { path: 'palette', mode: 'palette' });
+    const { session } = watch('2d6\\nBoom', { mode: 'palette' });
 
     expect(codesOf(session)).not.toContain('dice.unrollable');
     expect(roll).toHaveBeenCalledWith('2d6');
   });
 
   it('reads the variables written into a palette being edited', () => {
-    const { session } = watch('//強さ=3\n{強さ} 殴る\n{弱さ}', { path: 'palette', mode: 'palette' });
+    const { session } = watch('//強さ=3\n{強さ} 殴る\n{弱さ}', { mode: 'palette' });
     expect(session.diagnostics().map((found) => [found.code, found.params?.['name']])).toEqual([
-      ['ref.unknownEmptied', '弱さ'],
+      ['ref.unknownKept', '弱さ'],
     ]);
   });
 
@@ -790,12 +788,12 @@ describe('ChatLintService', () => {
     it('finds the same from a palette line calling it', () => {
       const written = String(speaker.chatPalette?.value);
       const palette = [written, '{攻撃}', 'やった{振る}'].join('\n');
-      expect(seen(palette, { path: 'palette', mode: 'palette' }).slice(-2)).toEqual([
+      expect(seen(palette, { mode: 'palette' }).slice(-2)).toEqual([
         ['res.unknownStatus', '攻撃', '{攻撃}'],
         ['call.rollNotAtHead', '', '{振る}'],
       ]);
       expect(
-        watch(palette, { path: 'palette', mode: 'palette' })
+        watch(palette, { mode: 'palette' })
           .session.diagnostics()
           .filter((found) => found.from > written.length)
       ).toHaveLength(2);
@@ -808,7 +806,7 @@ describe('ChatLintService', () => {
 
     it('checks the variables a palette being edited sets, and each value as a line said from it', () => {
       const palette = ['//X=1', '//X=2', '//HP=99', '//攻撃=', '//斬る=3d6 攻撃', '//A={B}', '//B={A}'].join('\n');
-      expect(seen(palette, { path: 'palette', mode: 'palette' })).toEqual([
+      expect(seen(palette, { mode: 'palette' })).toEqual([
         ['var.duplicate', '', 'X'],
         ['var.shadowsItem', '', 'HP'],
         ['var.noValue', '', '//攻撃='],

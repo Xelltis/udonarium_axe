@@ -202,8 +202,6 @@ export interface ChatDiagnostic extends TextRange {
 
 /** What the text is checked against: who speaks it, whom it is aimed at, and what the room holds. */
 export interface ChatLintContext {
-  /** Whether the text is typed into chat, where a reference nothing answers is kept, or sent from a palette, where it is emptied. */
-  readonly path: 'chatWindow' | 'palette';
   /** The piece the line is spoken as, or null for a speaker who is no piece. */
   readonly speaker: GameCharacter | null;
   /** The pieces marked on the table, which a line aimed with a `t` mark is sent to. */
@@ -435,7 +433,6 @@ function lintMessage(
           !span.site.targeted &&
           !context.speaker &&
           !targeting &&
-          context.path === 'chatWindow' &&
           !isTargetNumberReference(span.site.name) &&
           !isTargetCountReference(span.site.name)
         )
@@ -450,7 +447,7 @@ function lintMessage(
         else if (countsTargets(span.site)) {
           if (!targeting) add(span, 'info', 'ref.targetCountNone');
         } else if (context.referenceValue(span.site) == null) {
-          const emptied = context.path === 'palette' || emptiesUnanswered(text, span.site.from - message.from);
+          const emptied = emptiesUnanswered(text, span.site.from - message.from);
           const near = span.site.targeted ? null : (context.nearName?.(span.site.name) ?? null);
           add(span, 'warning', emptied ? 'ref.unknownEmptied' : 'ref.unknownKept', {
             params: { name: span.site.name },

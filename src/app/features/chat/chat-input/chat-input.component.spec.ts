@@ -2,6 +2,7 @@ import { Component, input } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
 import { ChatLintService } from '@axe/application/chat/chat-lint.service';
+import { ChatPaletteWriteService } from '@axe/application/chat/chat-palette-write.service';
 import { encodeI18nMessage } from '@axe/application/i18n/i18n-message';
 import { TRANSLATE_FN } from '@axe/application/i18n/translate.token';
 import { DisclosureService } from '@axe/application/permission/disclosure.service';
@@ -399,6 +400,61 @@ describe('ChatInputComponent', () => {
       } finally {
         whisper.destroy();
       }
+    });
+  });
+
+  describe('the dice bot its lines are rolled with', () => {
+    let piece: GameCharacter;
+
+    beforeEach(() => {
+      piece = speaker('術者');
+      fixture.componentRef.setInput('gameType', 'SwordWorld2.5');
+      component.sendFrom = piece.identifier;
+    });
+
+    afterEach(() => piece.destroy());
+
+    it('is the one the palette of the piece speaking is set to, and the window’s where it is set to none', () => {
+      expect(component.rolledGameType()).toBe('SwordWorld2.5');
+
+      piece.chatPalette!.dicebot = 'Cthulhu7th';
+      TestBed.inject(ObjectChangeService).notifyChanged(piece.chatPalette!.identifier);
+
+      expect(component.rolledGameType()).toBe('Cthulhu7th');
+      component.sendFrom = PeerCursor.myCursor.identifier;
+      expect(component.rolledGameType()).toBe('SwordWorld2.5');
+    });
+
+    it('goes to the palette of the piece speaking as it is picked, the window left with its own', () => {
+      const told = vi.fn();
+      component.gameTypeChange.subscribe(told);
+
+      component.gameType = 'Cthulhu7th';
+
+      expect(piece.chatPalette!.dicebot).toBe('Cthulhu7th');
+      expect(told).not.toHaveBeenCalled();
+      component.sendFrom = PeerCursor.myCursor.identifier;
+      component.gameType = 'Emoklore';
+      expect(told).toHaveBeenCalledExactlyOnceWith('Emoklore');
+      expect(piece.chatPalette!.dicebot).toBe('Cthulhu7th');
+    });
+
+    it('is the plain one while it is picked for the piece speaking, until its palette is set to another', () => {
+      component.gameType = 'DiceBot';
+
+      expect(component.rolledGameType()).toBe('DiceBot');
+      piece.chatPalette!.dicebot = 'Cthulhu7th';
+      TestBed.inject(ObjectChangeService).notifyChanged(piece.chatPalette!.identifier);
+      expect(component.rolledGameType()).toBe('Cthulhu7th');
+    });
+
+    it('rolls the lines of this input alone where this seat may not rewrite the palette', () => {
+      vi.spyOn(TestBed.inject(ChatPaletteWriteService), 'mayWrite').mockReturnValue(false);
+
+      component.gameType = 'Cthulhu7th';
+
+      expect(component.rolledGameType()).toBe('Cthulhu7th');
+      expect(piece.chatPalette!.dicebot).not.toBe('Cthulhu7th');
     });
   });
 

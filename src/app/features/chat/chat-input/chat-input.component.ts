@@ -68,7 +68,6 @@ import { lintFindingText } from '@axe/domain/chat-syntax/chat-lint-message';
 import { DataElement } from '@axe/domain/data/data-element';
 import { DiceBot } from '@axe/domain/dice/dice-bot';
 import { matchesDiceBotSearch } from '@axe/domain/dice/dice-bot-search';
-import { gameTypeRolled } from '@axe/domain/dice/room-game-type';
 import { Config } from '@axe/domain/peer/config';
 import { PeerCursor } from '@axe/domain/peer/peer-cursor';
 import { PeerRole } from '@axe/domain/peer/peer-role';
@@ -83,6 +82,7 @@ import { chatFieldWriter } from '@axe/features/chat/chat-input/chat-field-writer
 import { CHAT_INPUT_BAR_BUTTON_CLASS, ChatInputColors } from '@axe/features/chat/chat-input/chat-input-colors';
 import { ChatInputColorsComponent } from '@axe/features/chat/chat-input/chat-input-colors.component';
 import { ChatInputDiceBotHelper } from '@axe/features/chat/chat-input/chat-input-dicebot';
+import { ChatInputGameType } from '@axe/features/chat/chat-input/chat-input-game-type';
 import { allowsChat } from '@axe/features/chat/chat-input/chat-input-helpers';
 import { ChatInputHistory } from '@axe/features/chat/chat-input/chat-input-history';
 import { ChatInputStaging } from '@axe/features/chat/chat-input/chat-input-staging';
@@ -466,14 +466,10 @@ export class ChatInputComponent {
   /** What lines are typed into, while the reader may speak in the tab. */
   readonly textField = computed<ChatTextField | null>(() => this.richField() ?? this.plainField());
 
-  /** Whether lines are checked as they are sent: through a palette, which empties a reference nothing answers, or as chat. */
-  readonly lintPath = input<'chatWindow' | 'palette'>('chatWindow');
-
   private readonly lintSession = inject(ChatLintService).watch({
     text: computed(() => this._text()),
     sendFrom: computed(() => this._sendFrom()),
     gameType: computed(() => this.rolledGameType()),
-    path: () => this.lintPath(),
     tabIdentifier: computed(() => this.chatTabidentifier()),
     chosenTargetNumber: computed(() => this.chosenTargetNumber()),
   });
@@ -700,31 +696,30 @@ export class ChatInputComponent {
   readonly gameTypeInput = input('', { alias: 'gameType' });
   readonly gameTypeChange = output<string>();
 
-  private readonly _gameType = linkedSignal(() => this.gameTypeInput());
-  private readonly gameTypeByUser = signal(false);
-
-  /**
-   * The game system whose dice bot reads the lines sent from this input, read afresh as the room's
-   * default changes: until the user picks one, the plain dice bot stands for the room's default.
-   */
-  readonly rolledGameType = computed(() => {
-    this.objectChange.versionOf('Config')();
-    const room = this.objectStore.get<Config>('Config')?.defaultDiceBot;
-    return gameTypeRolled(this._gameType(), this.gameTypeByUser(), room);
+  private readonly heldGameType = linkedSignal(() => this.gameTypeInput());
+  private readonly gameSystem = new ChatInputGameType({
+    sendFrom: () => this._sendFrom(),
+    held: () => this.heldGameType(),
+    picked: (gameType) => {
+      this.heldGameType.set(gameType);
+      this.gameTypeChange.emit(gameType);
+    },
   });
+
+  /** The game system whose dice bot reads the lines sent from this input; see {@link ChatInputGameType.rolled}. */
+  readonly rolledGameType = this.gameSystem.rolled;
 
   /**
    * The game system whose dice bot reads the lines sent from this input; see {@link rolledGameType}.
-   * Picking one reports it through `gameTypeChange`.
+   * Picking one while a piece speaks sets it for the piece, and otherwise reports it through
+   * `gameTypeChange` (see {@link ChatInputGameType.pick}).
    */
   get gameType(): string {
     return this.rolledGameType();
   }
 
   set gameType(gameType: string) {
-    this.gameTypeByUser.set(true);
-    this._gameType.set(gameType);
-    this.gameTypeChange.emit(gameType);
+    this.gameSystem.pick(gameType);
   }
 
   readonly sendFromInput = input('', { alias: 'sendFrom' });
