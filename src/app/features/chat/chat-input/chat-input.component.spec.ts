@@ -568,21 +568,20 @@ describe('ChatInputComponent', () => {
       for (const one of crowd) one.destroy();
     });
 
-    it('is said by those left of a crowd as one of them is gone, and put away with the last', async () => {
+    it('is said by those left of a crowd as one of them is gone, and put away with the last', () => {
       const crowd = [speaker('オークA'), speaker('オークB')];
       component.putLine(
         crowd.map((one) => one.identifier),
         '2d6+5 棍棒'
       );
-      const leave = async (piece: GameCharacter) => {
-        piece.destroy();
-        TestBed.inject(ObjectChangeService).notifyChanged(PeerCursor.myCursor.identifier);
-        await fixture.whenStable();
+      const leave = ({ aliasName, identifier }: GameCharacter) => {
+        ObjectStore.instance.get(identifier)!.destroy();
+        localDispatch('DELETE_GAME_OBJECT', { aliasName, identifier }, 'peer-b');
       };
 
-      await leave(crowd[0]);
+      leave(crowd[0]);
       expect(component.sendFrom).toBe(crowd[1].identifier);
-      await leave(crowd[1]);
+      leave(crowd[1]);
 
       expect([component.sendFrom, component.text]).toEqual([writer.identifier, '巨体がゆっくりと立ち上がり']);
     });
