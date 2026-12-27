@@ -47,6 +47,7 @@
           </div>
         }
         <ng-select
+          [ariaLabel]="'feature.boardSwitch.speaker' | transloco"
           #fromList
           (pointerdown)="aimList(fromList, $event)"
           (focusin)="aimList(fromList, $event)"
@@ -74,7 +75,8 @@
           data-testid="chat-input-target"
           aria-haspopup="listbox"
           [class]="targetFieldClass"
-          [class.min-w-16]="onPhone()"
+          [class.max-w-28!]="onPhone()"
+          [class.shrink-0!]="onPhone()"
           [attr.data-whisper]="isDirect ? '' : null"
           [attr.aria-expanded]="openPanel() === 'target'"
           [attr.aria-label]="('feature.chat.input.pickTarget' | transloco) + ': ' + targetLabel()"
@@ -541,6 +543,7 @@
      frame where the input is docked. -->
 <ng-template #diceBotSelect>
   <ng-select
+    [ariaLabel]="'feature.dice.tableSetting.gameSystemLabel' | transloco"
     #gameTypeList
     (pointerdown)="aimList(gameTypeList, $event)"
     (focusin)="aimList(gameTypeList, $event)"

@@ -1661,6 +1661,25 @@ describe('ChatInputComponent', () => {
       expect(component.characterChatColor(2)).toBe('#333333');
     });
 
+    it('draws the box in the colours of the line only while there is a line, and as any other field while empty', () => {
+      component.sendFrom = speaker('アリス').identifier;
+      const look = () => component['lineLook']();
+
+      component.text = '';
+      expect(look()).toBeNull();
+
+      component.text = 'やあ';
+      expect(look()).not.toBeNull();
+    });
+
+    it('shows the colours in an empty box while they are out to be chosen from', () => {
+      component.sendFrom = speaker('アリス').identifier;
+      component.text = '';
+      vi.spyOn(component as unknown as { openPanel: () => string | null }, 'openPanel').mockReturnValue('colors');
+
+      expect(component['lineLook']()).toEqual(component['colors'].lineLook());
+    });
+
     it('keeps the colour choice within the three slots', () => {
       component.setColorNum(7);
       expect(component.colorSelectNo()).toBe(2);

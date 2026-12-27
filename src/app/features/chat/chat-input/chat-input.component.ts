@@ -1050,8 +1050,13 @@ export class ChatInputComponent {
     return this.colors.selectedColor;
   }
 
-  /** How the line being written will look, in the slot chosen. */
-  protected readonly lineLook = this.colors.lineLook;
+  /**
+   * How the line being written will look, in the slot chosen, shown as well while the slots are out to
+   * be chosen from. An empty box is drawn as any other field the rest of the time.
+   */
+  protected readonly lineLook = computed(() =>
+    this.hasText() || this.openPanel() === 'colors' ? this.colors.lineLook() : null
+  );
 
   /** The colour the line is sent in, as the colour button draws it; see {@link ChatInputColors.lineInk}. */
   protected readonly lineInk = this.colors.lineInk;
