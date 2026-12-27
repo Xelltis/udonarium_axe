@@ -146,7 +146,8 @@
     </div>
   }
   @if (flows()) {
-    <div class="ml-auto flex max-w-full items-center gap-0.5" data-testid="palette-toolbar">
+    <!-- As wide as its buttons at least; what the row has left goes to the names of the sections. -->
+    <div class="flex max-w-full grow items-center justify-end gap-0.5" data-testid="palette-toolbar">
       @if (column()?.head(); as head) {
         <ng-container [ngTemplateOutlet]="head" />
       }

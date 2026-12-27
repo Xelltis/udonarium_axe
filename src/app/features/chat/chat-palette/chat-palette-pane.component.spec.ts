@@ -155,8 +155,10 @@ describe('ChatPalettePaneComponent', () => {
     fixture.detectChanges();
     const inFirstRow = () =>
       root().querySelector('[data-testid="palette-pieces"] [data-testid="palette-search-open"]') !== null;
+    const chips = () => all('[data-testid="palette-heading-chip"]').map((chip) => chip.textContent!.trim());
     expect(inFirstRow()).toBe(false);
-    expect(all('[data-testid="palette-heading-chip"]').map((chip) => chip.textContent!.trim())).toEqual(['攻撃']);
+    expect(chips()).toEqual(['攻撃']);
+    expect(root().querySelector('[data-testid="palette-headings-menu"]')).toBeNull();
 
     fixture.componentRef.setInput('flows', true);
     fixture.detectChanges();
@@ -164,7 +166,9 @@ describe('ChatPalettePaneComponent', () => {
     fixture.detectChanges();
 
     expect(inFirstRow()).toBe(true);
-    expect(all('[data-testid="palette-heading-chip"]')).toEqual([]);
+    expect(chips()).toEqual(['攻撃']);
+    // Only as many of them show as the pieces leave room for, so the menu of them all stands as well.
+    expect(root().querySelector('[data-testid="palette-headings-menu"]')).not.toBeNull();
   });
 
   it('puts the palette turned to away from its own button, and turns to the next', () => {

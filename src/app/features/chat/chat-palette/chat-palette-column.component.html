@@ -74,7 +74,12 @@
       </div>
     } @else if (headingChips().length > 0) {
       <div
-        class="flex min-w-0 flex-1 scrollbar-none overflow-x-auto"
+        class="flex min-w-0"
+        [class]="
+          flows()
+            ? '@container/sections h-6.5 w-0 grow flex-wrap content-start overflow-hidden pointer-coarse:h-9'
+            : 'flex-1 scrollbar-none overflow-x-auto'
+        "
         role="group"
         data-testid="palette-headings"
         [attr.aria-label]="'feature.chat.palette.indexTitle' | transloco"
@@ -83,7 +88,7 @@
           <button
             type="button"
             data-testid="palette-heading-chip"
-            class="touch-target text-ui-accent hover:bg-ui-hover rounded-ui-sm relative m-0 shrink-0 cursor-pointer border-none bg-transparent px-1.75 py-0.75 text-[12.5px] whitespace-nowrap hover:shadow-none pointer-coarse:min-h-9 pointer-coarse:px-3 pointer-coarse:text-[14px]"
+            class="touch-target text-ui-accent hover:bg-ui-hover rounded-ui-sm relative m-0 shrink-0 cursor-pointer border-none bg-transparent px-1.75 py-0.75 text-[12.5px] whitespace-nowrap hover:shadow-none @max-[112px]/sections:hidden pointer-coarse:min-h-9 pointer-coarse:px-3 pointer-coarse:text-[14px]"
             (click)="goToLine(heading.lineIndex, 'start')"
           >
             {{ heading.headingName }}

@@ -199,18 +199,18 @@ export class ChatPaletteColumnComponent {
   /** The headings of the tab open, sub-headings among them. */
   readonly paletteHeadings = this.listView.headings;
 
-  /** The headings drawn in a row over the list to jump to, less those that stand under another where a menu has them. */
+  /** The headings drawn in a row beside or over the list to jump to, less those that stand under another where a menu has them. */
   protected readonly headingChips = computed(() =>
-    this.flows() ? [] : this.paletteHeadings().filter((row) => !row.parent || this.windowed())
+    this.paletteHeadings().filter((row) => !row.parent || this.windowed())
   );
 
   /**
-   * Whether the headings open from a button: where no row of them stands, and for the sub-headings it
-   * leaves out. The menu behind it is drawn in the window the app started in, so a palette in a window of
+   * Whether the headings open from a button: for the sub-headings the row leaves out, and in a strip, whose
+   * row shows only as many as the pieces before it leave room for. The menu behind it is drawn in the window the app started in, so a palette in a window of
    * its own has none.
    */
   protected readonly headingsOpen = computed(
-    () => !this.windowed() && this.paletteHeadings().length > this.headingChips().length
+    () => !this.windowed() && this.paletteHeadings().length > (this.flows() ? 0 : this.headingChips().length)
   );
 
   /** What is typed into the search box. */
