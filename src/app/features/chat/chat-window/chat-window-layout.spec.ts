@@ -1,6 +1,6 @@
 import {
   type ChatWindowRoom,
-  LOG_BESIDE_LEAST_PX,
+  LOG_BESIDE_KEPT_PX,
   palettePlaceOf,
   paletteWidthBeside,
 } from '@axe/features/chat/chat-window/chat-window-layout';
@@ -37,9 +37,14 @@ describe('palettePlaceOf', () => {
 });
 
 describe('paletteWidthBeside', () => {
-  it('is as wide as asked while the log keeps its least', () => {
+  it('is as wide as asked while the log keeps what is its own', () => {
     expect(paletteWidthBeside(340, 990)).toBe(340);
-    expect(990 - 8 - paletteWidthBeside(900, 990)).toBe(LOG_BESIDE_LEAST_PX);
+    expect(990 - 8 - paletteWidthBeside(900, 990)).toBe(LOG_BESIDE_KEPT_PX);
     expect(paletteWidthBeside(80, 990)).toBe(280);
+  });
+
+  it('gives way before the log does as the window is drawn narrower, down to the least it can be read at', () => {
+    expect(paletteWidthBeside(340, 720)).toBe(312);
+    for (const room of [588, 630, 688]) expect(paletteWidthBeside(340, room)).toBe(280);
   });
 });

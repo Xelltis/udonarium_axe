@@ -24,6 +24,8 @@ const BAND_PARTED_LEAST_PX = 720;
 export const PALETTE_BESIDE_PX = 340;
 /** The least the log keeps beside them, in px: a face and some fifteen letters after it. */
 export const LOG_BESIDE_LEAST_PX = 300;
+/** What the log keeps before the palettes are drawn at their least, in px: in a window drawn narrower they give way first. */
+export const LOG_BESIDE_KEPT_PX = 400;
 /** The least the log stands at beside palettes that come out by themselves, in px; a floating window is drawn wider for it. */
 export const LOG_BESIDE_GOOD_PX = 500;
 /** The least the palettes beside the log are drawn at, in px: a box to write in is under them. */
@@ -46,7 +48,7 @@ export function palettePlaceOf(room: ChatWindowRoom): PalettePlace {
   return room.compact ? 'stacked' : 'beside';
 }
 
-/** How wide the palettes stand beside the log: as wide as asked, as far as the log keeps its least. */
+/** How wide the palettes stand beside the log: as wide as asked, as far as the log keeps what is its own. */
 export function paletteWidthBeside(asked: number, room: number): number {
-  return Math.max(PALETTE_BESIDE_LEAST_PX, Math.min(asked, room - PALETTE_EDGE_PX - LOG_BESIDE_LEAST_PX));
+  return Math.max(PALETTE_BESIDE_LEAST_PX, Math.min(asked, room - PALETTE_EDGE_PX - LOG_BESIDE_KEPT_PX));
 }
