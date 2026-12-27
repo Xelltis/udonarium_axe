@@ -10,6 +10,8 @@ import { Network } from '@axe/core/network/network';
 import type { ShelfEntry } from '@axe/core/storage/shelf-store';
 import { ObjectStore } from '@axe/core/sync/object-store';
 import { GameCharacter } from '@axe/domain/character/game-character';
+import type { DataElement } from '@axe/domain/data/data-element';
+import { DiceSymbol, DiceType } from '@axe/domain/dice/dice-symbol';
 import { DisclosureMode } from '@axe/domain/disclosure/disclosure';
 import { PeerCursor } from '@axe/domain/peer/peer-cursor';
 import { PeerRole } from '@axe/domain/peer/peer-role';
@@ -116,6 +118,45 @@ describe('ShelfHandsService', () => {
     await hands.keep([goblin, piece('ミナ')]);
     expect(vi.mocked(shelf.keep).mock.lastCall?.[0].map(({ name }) => name)).toEqual(['ミナ']);
     expect(told()).toBe('「ミナ」を棚に入れました（1点は入れられませんでした）');
+  });
+
+  it('keeps the sheet of a piece kept from this seat off the shelf too, whole or in part', async () => {
+    const keepSheet = vi.spyOn(shelf, 'keepSheet').mockResolvedValue(entryOf('ゴブリン', { kind: 'sheet' }));
+    vi.spyOn(shelf, 'sheetTwinOf').mockReturnValue(null);
+    const goblin = piece('ゴブリン');
+    const detail = goblin.detailDataElement!;
+    goblin.disclosureMode = DisclosureMode.GameMaster;
+
+    for (const [element, isWhole] of [
+      [detail, true],
+      [detail.children[0] as DataElement, false],
+    ] as const) {
+      await hands.keepSheet(element, 'ゴブリン', isWhole);
+      expect(keepSheet).not.toHaveBeenCalled();
+      expect(told()).toBe('中身が公開されていないので、棚に入れられません');
+    }
+
+    PeerCursor.myCursor.role = PeerRole.GameMaster;
+    await hands.keepSheet(detail, 'ゴブリン', true);
+    expect(keepSheet).toHaveBeenCalledWith(detail, 'ゴブリン', true, undefined);
+  });
+
+  it('neither keeps nor copies a sealed die, whose face is in this browser alone', async () => {
+    const die = DiceSymbol.create('出目', DiceType.D6, 1);
+    die.setLocation('table');
+    die.owner = 'me';
+    die.seal();
+
+    for (const take of [() => hands.keep([die]), () => hands.copy([die])]) {
+      await take();
+      expect(shelf.keep).not.toHaveBeenCalled();
+      expect(shelf.copy).not.toHaveBeenCalled();
+      expect(told()).toContain('公開してから');
+    }
+
+    die.unseal();
+    await hands.keep([die]);
+    expect(shelf.keep).toHaveBeenCalled();
   });
 
   it('leaves a part to go with its body where both are picked', async () => {

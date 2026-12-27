@@ -23,17 +23,17 @@
         >
           <!--
           Scrolls sideways rather than running under the buttons in a narrow window. Laid out narrow or
-          low, the tabs are packed to share one row, and the buttons beside them move to the filter's
-          strip while it is shown (see tabToolsInFilterRow). The pixel of padding below keeps the picked
+          low, the tabs are packed to share one row. There, and on a phone, the buttons beside them move
+          to the filter's strip while it is shown (see tabToolsInFilterRow). The pixel of padding below keeps the picked
           tab's foot, which covers the line under the strip, in view.
         -->
           <form
             name="game-object-inventory"
-            class="narrow:gap-0 low:gap-0 -mb-px flex min-w-0 flex-1 scrollbar-none gap-0.5 overflow-x-auto overflow-y-hidden pb-px"
+            class="-mb-px flex min-w-0 flex-1 scrollbar-none overflow-x-auto overflow-y-hidden pb-px"
           >
             @for (inventoryType of inventoryTypes(); track inventoryType) {
               <label
-                class="text-ui-muted hover:bg-ui-hover hover:text-ui-text narrow:flex-auto narrow:justify-center narrow:gap-0.75 narrow:px-1 narrow:text-[11px] low:flex-auto low:justify-center low:gap-0.75 low:px-1 low:text-[11px] relative inline-flex cursor-pointer items-center gap-1 rounded-t-md border border-b-0 border-solid border-transparent px-2.5 py-1.25 text-[12px] whitespace-nowrap transition-[background,color] select-none [&_input[type=radio]]:hidden"
+                class="text-ui-muted hover:bg-ui-hover hover:text-ui-text narrow:flex-auto narrow:justify-center narrow:gap-0.75 narrow:px-1 narrow:text-[11px] low:flex-auto low:justify-center low:gap-0.75 low:px-1 low:text-[11px] relative inline-flex cursor-pointer items-center gap-0.75 rounded-t-md border border-b-0 border-solid border-transparent px-1.5 py-1.25 text-[12px] whitespace-nowrap transition-[background,color] select-none [&_input[type=radio]]:hidden"
                 [class.bg-ui-elevated!]="selectTab() === inventoryType"
                 [class.text-ui-accent!]="selectTab() === inventoryType"
                 [class.border-ui-border-panel!]="selectTab() === inventoryType"
@@ -520,6 +520,7 @@
                 [class.cursor-grab!]="drag.canDrag(row.object) && !drag.isDragging(row.object)"
                 [class.cursor-grabbing!]="drag.isDragging(row.object)"
                 (contextmenu)="onContextMenu($event, row.object)"
+                appKeyPress
                 (click)="selectGameObject(row.object)"
                 (dblclick)="focusToObject($event, row.object)"
                 (pointerdown)="drag.down($event, row.object)"
@@ -535,6 +536,7 @@
                 @if (isMultiMove()) {
                   <td class="border-ui-border-panel w-0 border-b border-solid px-1 py-0.5">
                     <input
+                      [attr.aria-label]="shownName"
                       class="size-3.5 cursor-pointer align-middle accent-(--ui-accent)"
                       type="checkbox"
                       [checked]="multiMoveTargets().has(row.object.identifier)"
@@ -621,6 +623,7 @@
                         }
                         @case ('numberResource') {
                           <input
+                            [attr.aria-label]="cell.element!.name"
                             class="border-ui-border-panel text-ui-text hover:border-b-ui-accent focus:border-b-ui-accent w-16 [appearance:textfield] rounded-none border-0 border-b border-solid bg-transparent px-0.5 text-center font-[inherit] text-[12px] font-bold outline-none"
                             type="number"
                             name="table-current-value"
@@ -634,6 +637,7 @@
                         }
                         @case ('check') {
                           <input
+                            [attr.aria-label]="cell.element!.name"
                             class="size-3.5 cursor-pointer align-middle accent-(--ui-accent)"
                             type="checkbox"
                             [checked]="cell.element!.isChecked"
@@ -647,6 +651,7 @@
                         }
                         @case ('value') {
                           <input
+                            [attr.aria-label]="cell.element!.name"
                             class="border-ui-border-panel text-ui-text hover:border-b-ui-accent focus:border-b-ui-accent w-16 rounded-none border-0 border-b border-solid bg-transparent px-0.5 text-center font-[inherit] text-[12px] outline-none"
                             name="table-value"
                             [ngModel]="cell.element!.value"
@@ -679,6 +684,7 @@
           <span class="flex min-w-0 items-center gap-0.75">
             <span class="text-ui-muted shrink-0 text-[10px] whitespace-nowrap">{{ dataElm.name }}</span>
             <input
+              [attr.aria-label]="dataElm.name"
               class="border-ui-border-panel text-ui-text hover:border-b-ui-accent focus:border-b-ui-accent box-border min-w-[2em] flex-1 [appearance:textfield] rounded-none border-0 border-b border-solid bg-transparent px-0.5 text-right font-[inherit] text-[13px] font-bold transition-[border-color] outline-none hover:[appearance:number-input] focus:[appearance:number-input]"
               type="number"
               [style.color]="dataElm.nowValueColor || null"
@@ -703,6 +709,7 @@
             picked row the gauge answers as it always has; the keyboard reaches it either way.
           -->
           <input
+            [attr.aria-label]="dataElm.name"
             class="block h-3.5 w-full accent-(--ui-accent)"
             [class.pointer-events-none]="selectedIdentifier() !== owner?.identifier"
             type="range"
@@ -720,9 +727,9 @@
           <span class="flex min-w-0 items-center gap-0.75">
             <span class="text-ui-muted shrink-0 text-[10px] whitespace-nowrap">{{ dataElm.name }}</span>
             @if (dataElm.isChecked) {
-              <input type="checkbox" checked (click)="dataElm.value = 0" />
+              <input [attr.aria-label]="dataElm.name" type="checkbox" checked (click)="dataElm.value = 0" />
             } @else {
-              <input type="checkbox" (click)="dataElm.value = 1" />
+              <input [attr.aria-label]="dataElm.name" type="checkbox" (click)="dataElm.value = 1" />
             }
           </span>
         }
@@ -736,6 +743,7 @@
               }}</span>
             } @else {
               <input
+                [attr.aria-label]="dataElm.name"
                 class="border-ui-border-panel text-ui-text hover:border-b-ui-accent focus:border-b-ui-accent box-border min-w-[2em] flex-1 [appearance:textfield] rounded-none border-0 border-b border-solid bg-transparent px-0.5 text-right font-[inherit] text-[13px] font-bold transition-[border-color] outline-none hover:[appearance:number-input] focus:[appearance:number-input]"
                 size="1"
                 name="data-value"
@@ -806,6 +814,7 @@
     [class.cursor-grab!]="drag.canDrag(gameObject) && !drag.isDragging(gameObject)"
     [class.cursor-grabbing!]="drag.isDragging(gameObject)"
     (contextmenu)="onContextMenu($event, gameObject)"
+    appKeyPress
     (click)="selectGameObject(gameObject)"
     (dblclick)="focusToObject($event, gameObject)"
     (pointerdown)="drag.down($event, gameObject)"
@@ -844,6 +853,7 @@
       }
       @if (isMultiMove()) {
         <input
+          [attr.aria-label]="shownName"
           class="size-3.5 shrink-0 cursor-pointer accent-(--ui-accent)"
           type="checkbox"
           [checked]="multiMoveTargets().has(gameObject.identifier)"
@@ -991,6 +1001,7 @@
     [class.text-ui-muted!]="!node.path"
     [class.bg-ui-accent-bg!]="drag.isDropFolder(node.path)"
     [class.border-ui-accent!]="drag.isDropFolder(node.path)"
+    appKeyPress
     (click)="folders.toggleFolder(node.path)"
     (contextmenu)="onFolderContextMenu($event, node.path)"
   >
@@ -1001,6 +1012,7 @@
     >
     @if (folders.isEditingFolder(node.path)) {
       <input
+        [attr.aria-label]="'common.folder.rename' | transloco"
         appAutoFocus
         class="border-ui-accent text-ui-text box-border min-w-0 flex-1 rounded-none border-0 border-b border-solid bg-transparent px-0.5 font-[inherit] text-[12px] font-semibold outline-none"
         name="folder-name"

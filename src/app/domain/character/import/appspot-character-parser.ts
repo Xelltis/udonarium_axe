@@ -72,6 +72,11 @@ function resolveRoot(parsed: Record<string, unknown>): Record<string, unknown> {
   return parsed;
 }
 
+/** The character itself in the warehouse's data, whether or not the system wraps it. */
+export function appspotRootOf(parsed: unknown): Record<string, unknown> {
+  return resolveRoot(asRecord(parsed) ?? {});
+}
+
 /**
  * Whether the pasted json is a character from the warehouse: one with a named `base` or a
  * `baseAbility`, bare or wrapped in `data`.
@@ -135,28 +140,22 @@ function arrayToGroups(keyLabel: string, array: unknown[]): ImportedGroup[] {
 }
 
 /** An object becomes a section, its scalars in the basic group and each nested part in its own. */
-function objectToSection(
-  label: string,
-  source: Record<string, unknown>,
-  sectionKey: string,
-  labelMap: Record<string, string>
-): ImportedSection | null {
+function objectToSection(label: string, source: Record<string, unknown>): ImportedSection | null {
   const baseFields: ImportedField[] = [];
   const groups: ImportedGroup[] = [];
   for (const [key, raw] of Object.entries(source)) {
     if (raw == null) continue;
-    const keyLabel = labelMap[`${sectionKey}.${key}`] ?? key;
     if (Array.isArray(raw)) {
-      groups.push(...arrayToGroups(keyLabel, raw));
+      groups.push(...arrayToGroups(key, raw));
     } else if (isScalar(raw)) {
       if (typeof raw === 'string' && raw.trim() === '') continue;
       const classified = classifyScalar(raw);
-      baseFields.push({ label: keyLabel, value: classified.value, kind: classified.kind });
+      baseFields.push({ label: key, value: classified.value, kind: classified.kind });
     } else {
       const child = asRecord(raw);
       if (!child) continue;
       const fields = flattenFields(child, '');
-      if (fields.length > 0) groups.push({ label: keyLabel, fields });
+      if (fields.length > 0) groups.push({ label: key, fields });
     }
   }
   if (baseFields.length > 0) groups.unshift({ label: '基本', fields: baseFields });
@@ -196,18 +195,14 @@ function asSpendable(value: unknown): { value: number; max: number } | null {
   return { value: now, max: isScalar(record['max']) ? toFiniteNumber(record['max'], now) : now };
 }
 
-function buildSections(
-  root: Record<string, unknown>,
-  labelMap: Record<string, string>,
-  handled: ReadonlySet<string>
-): ImportedSection[] {
+function buildSections(root: Record<string, unknown>, handled: ReadonlySet<string>): ImportedSection[] {
   const sections: ImportedSection[] = [];
 
   const base = asRecord(root['base']);
   if (base) {
     const profile: Record<string, unknown> = { ...base };
     delete profile['name'];
-    const section = objectToSection(sectionLabel('base'), profile, 'base', labelMap);
+    const section = objectToSection(sectionLabel('base'), profile);
     if (section) sections.push(section);
   }
 
@@ -223,7 +218,7 @@ function buildSections(
     } else {
       const child = asRecord(raw);
       if (!child) continue;
-      const section = objectToSection(label, child, key, labelMap);
+      const section = objectToSection(label, child);
       if (section) sections.push(section);
     }
   }
@@ -235,13 +230,9 @@ function buildSections(
  * Reads a warehouse character into the imported model without knowing its system.
  *
  * Sub-ability totals become resources, base-ability totals parameters, and everything else is kept
- * as sections. `labelMap` gives headings taken from the warehouse's own pages, keyed by json path;
- * a key it lacks keeps its own name. Null for anything that is not a warehouse character.
+ * as sections, each under its own key. Null for anything that is not a warehouse character.
  */
-export function parseAppspotCharacter(
-  parsed: unknown,
-  labelMap: Record<string, string> = {}
-): ImportedCharacter | null {
+export function parseAppspotCharacter(parsed: unknown): ImportedCharacter | null {
   const record = asRecord(parsed);
   if (!record || !isAppspotCharacter(record)) return null;
   const root = resolveRoot(record);
@@ -251,14 +242,14 @@ export function parseAppspotCharacter(
   character.name = asString(base?.['name'] ?? root['name']).trim();
 
   const statuses: ImportedStatus[] = collectTotals(root['subAbility']).map((entry) => ({
-    label: labelMap[`subAbility.${entry.label}`] ?? entry.label,
+    label: entry.label,
     value: entry.value,
     max: entry.value,
   }));
   character.statuses = statuses;
 
   const params: ImportedParam[] = collectTotals(root['baseAbility']).map((entry) => ({
-    label: labelMap[`baseAbility.${entry.label}`] ?? entry.label,
+    label: entry.label,
     value: String(entry.value),
   }));
   character.params = params;
@@ -270,10 +261,10 @@ export function parseAppspotCharacter(
     const spendable = asSpendable(raw);
     if (!spendable) continue;
     handled.add(key);
-    statuses.push({ label: labelMap[key] ?? key, value: spendable.value, max: spendable.max });
+    statuses.push({ label: key, value: spendable.value, max: spendable.max });
   }
 
-  character.sections = buildSections(root, labelMap, handled);
+  character.sections = buildSections(root, handled);
 
   return character;
 }

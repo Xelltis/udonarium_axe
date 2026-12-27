@@ -47,8 +47,8 @@
             decoding="async"
             [src]="'assets/images/chohan/' + look + '.webp'"
           />
-          <span class="flex min-w-0 items-baseline gap-1">
-            <span class="min-w-0 flex-1 truncate">{{ lookName(look) }}</span>
+          <span class="flex min-w-0 flex-wrap items-baseline gap-x-1 leading-tight">
+            <span class="min-w-0">{{ lookName(look) }}</span>
             @if (looks.roomLook() === look) {
               <span class="text-ui-dim shrink-0 text-[10px]">{{ 'feature.minigame.lookRoom' | transloco }}</span>
             }

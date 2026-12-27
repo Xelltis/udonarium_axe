@@ -82,6 +82,7 @@ describe('receiveEvents', () => {
         'CONNECT_PEER',
         'DISCONNECT_PEER',
         'FIRST_SYNC_SETTLED',
+        'LINK_REFUSED',
         'LOBBY_ADRIFT',
         'LOCAL_OBJECT_UPDATED',
         'NETWORK_ERROR',

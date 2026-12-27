@@ -2651,6 +2651,14 @@ describe('GameObjectInventoryComponent in a panel laid out narrow', () => {
     expect(settingsStrip()).toBe('filter');
   });
 
+  it('stands them there on a phone, whose screen the panel fills', () => {
+    fit.set({ narrow: false, low: false });
+    const compact = signal(true);
+    Object.defineProperty(fixture.componentInstance, 'isCompact', { value: compact });
+
+    expect(settingsStrip()).toBe('filter');
+  });
+
   it('keeps them beside the tabs while the filter strip is put away', () => {
     fit.set({ narrow: true, low: false });
     fixture.debugElement.injector.get(InventoryViewPreferenceService).setShown('filter', false);

@@ -62,6 +62,7 @@
             <span class="text-ui-muted text-[10px]">{{ 'feature.mapEditor.props.stampColorAuto' | transloco }}</span>
           </label>
           <input
+            [attr.aria-label]="'feature.mapEditor.props.color' | transloco"
             type="color"
             [ngModel]="stamp.color ?? '#1a1a1a'"
             [disabled]="stamp.color === null"

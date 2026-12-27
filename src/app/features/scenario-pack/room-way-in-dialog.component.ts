@@ -21,6 +21,7 @@ export class RoomWayInDialogComponent implements ModalContent {
 
   protected readonly ways = ROOM_WAYS_IN;
   readonly modalTitle = (this.modalService.option as { title?: string } | undefined)?.title ?? '';
+  readonly modalFitsContent = true;
 
   constructor() {
     afterNextRender(() => this.buttons()[this.ways.indexOf('leave')]?.nativeElement.focus());

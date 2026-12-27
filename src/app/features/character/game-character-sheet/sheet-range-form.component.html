@@ -118,17 +118,29 @@
     >
       <i class="material-icons">palette</i>{{ 'feature.inventory.sheet.color' | transloco }}
     </div>
-    <div class="flex items-center gap-1.5 text-[0.82em]">
+    <div class="flex flex-wrap items-center gap-1.5 text-[0.82em]">
       <span class="text-ui-muted min-w-[6em] shrink-0 text-[0.85em] whitespace-nowrap">{{
         'feature.inventory.sheet.rangeBorder' | transloco
       }}</span>
-      <input type="color" name="color01" (change)="onChangeRangeColor($event)" value="{{ rangeArea.rangeColor }}" />
+      <input
+        [attr.aria-label]="'feature.inventory.sheet.rangeBorder' | transloco"
+        type="color"
+        name="color01"
+        (change)="onChangeRangeColor($event)"
+        value="{{ rangeArea.rangeColor }}"
+      />
     </div>
-    <div class="flex items-center gap-1.5 text-[0.82em]">
+    <div class="flex flex-wrap items-center gap-1.5 text-[0.82em]">
       <span class="text-ui-muted min-w-[6em] shrink-0 text-[0.85em] whitespace-nowrap">{{
         'feature.inventory.sheet.rangeFill' | transloco
       }}</span>
-      <input type="color" name="color02" (change)="onChangeGridColor($event)" value="{{ rangeArea.gridColor }}" />
+      <input
+        [attr.aria-label]="'feature.inventory.sheet.rangeFill' | transloco"
+        type="color"
+        name="color02"
+        (change)="onChangeGridColor($event)"
+        value="{{ rangeArea.gridColor }}"
+      />
     </div>
   </div>
 
@@ -171,7 +183,7 @@
         </label>
       }
     </div>
-    <div class="flex items-center gap-1.5 text-[0.82em]">
+    <div class="flex flex-wrap items-center gap-1.5 text-[0.82em]">
       <span class="text-ui-muted min-w-[6em] shrink-0 text-[0.85em] whitespace-nowrap">{{
         'feature.inventory.sheet.halfCellShift' | transloco
       }}</span>

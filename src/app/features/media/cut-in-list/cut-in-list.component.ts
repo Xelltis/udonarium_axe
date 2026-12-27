@@ -22,6 +22,7 @@ import { CutInEditorComponent } from '@axe/features/media/cut-in-list/cut-in-edi
 import { UiEmptyActionComponent } from '@axe/ui/components/empty-state/empty-action.component';
 import { UiEmptyStateComponent } from '@axe/ui/components/empty-state/empty-state.component';
 import { UiListDetailComponent } from '@axe/ui/components/list-detail/list-detail.component';
+import { KeyPressDirective } from '@axe/ui/directives/key-press.directive';
 import { TextTooltipDirective } from '@axe/ui/directives/text-tooltip.directive';
 import { TranslocoModule } from '@jsverse/transloco';
 @Component({
@@ -29,6 +30,7 @@ import { TranslocoModule } from '@jsverse/transloco';
   selector: 'cut-in-list',
   templateUrl: './cut-in-list.component.html',
   imports: [
+    KeyPressDirective,
     UiListDetailComponent,
     TextTooltipDirective,
     FormsModule,

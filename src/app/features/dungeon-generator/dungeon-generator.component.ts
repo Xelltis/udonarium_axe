@@ -29,6 +29,7 @@ import {
   mapWallHeightOf,
   mapWallOf,
 } from '@axe/application/tabletop/map-generation/map-settings';
+import { ClipboardService } from '@axe/application/ui/clipboard.service';
 import { PanelService } from '@axe/application/ui/panel.service';
 import { emitSelectGameTable } from '@axe/core/event/domain-events';
 import { readLocal, writeLocal } from '@axe/core/storage/local-preference';
@@ -127,6 +128,7 @@ import { TranslocoModule } from '@jsverse/transloco';
 export class DungeonGeneratorComponent {
   private readonly viewContainerRef = inject(ViewContainerRef);
   private readonly panelService = inject(PanelService);
+  private readonly clipboard = inject(ClipboardService);
   private readonly rolePermission = inject(RolePermissionService);
   private readonly mapGeneration = inject(MapGenerationService);
   private readonly partyService = inject(PartyService);
@@ -620,12 +622,7 @@ export class DungeonGeneratorComponent {
   protected async copySummary(): Promise<void> {
     const text = this.summary();
     if (text.length === 0) return;
-    try {
-      await navigator.clipboard.writeText(text);
-      this.copied.set(true);
-    } catch {
-      this.copied.set(false);
-    }
+    this.copied.set(await this.clipboard.copy(text));
   }
 
   protected close(): void {

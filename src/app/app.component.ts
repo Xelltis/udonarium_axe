@@ -5,6 +5,7 @@ import {
   Component,
   computed,
   DestroyRef,
+  effect,
   inject,
   Injector,
   signal,
@@ -63,6 +64,7 @@ import { WelcomeService } from '@axe/application/ui/welcome.service';
 import { WidgetVisibilityService } from '@axe/application/ui/widget-visibility.service';
 import { FileArchiver } from '@axe/core/storage/file-archiver';
 import { ObjectStore } from '@axe/core/sync/object-store';
+import { trackLazyLoad } from '@axe/core/util/lazy-loads';
 import { parseInviteLink } from '@axe/domain/peer/invite-link';
 import { PeerCursor } from '@axe/domain/peer/peer-cursor';
 import { PeerRole } from '@axe/domain/peer/peer-role';
@@ -106,6 +108,7 @@ import { EffectChatEventHandlerService } from '@axe/features/effect/effect-chat-
 import { FeatureGuideEventHandlerService } from '@axe/features/feature-guide/feature-guide-event-handler.service';
 import { FeatureSearchComponent } from '@axe/features/feature-guide/feature-search/feature-search.component';
 import { AssetRemovalEventHandlerService } from '@axe/features/file/asset-removal-event-handler.service';
+import { FilesLoadingEventHandlerService } from '@axe/features/file/files-loading/files-loading-event-handler.service';
 import { FilesTooLargeEventHandlerService } from '@axe/features/file/files-too-large/files-too-large-event-handler.service';
 import { FirstPersonViewComponent } from '@axe/features/first-person/first-person-view/first-person-view.component';
 import { ThirdPersonHudComponent } from '@axe/features/first-person/third-person-hud/third-person-hud.component';
@@ -428,6 +431,7 @@ export class AppComponent {
     inject(ModelDropEventHandlerService);
     inject(ModelMotionEventHandlerService);
     inject(FilesTooLargeEventHandlerService);
+    inject(FilesLoadingEventHandlerService);
     inject(AssetRemovalEventHandlerService);
     inject(MovePlanEventHandlerService);
     inject(CcfoliaRoomImportEventHandlerService);
@@ -448,8 +452,8 @@ export class AppComponent {
 
     this.fileArchiver.onCodeUnavailable = inject(LOAD_FAILURE_NOTICE);
 
+    const injector = inject(Injector);
     if (AXE_EXPERIMENTAL_VOICE) {
-      const injector = inject(Injector);
       const notice = inject(LOAD_FAILURE_NOTICE);
       const destroyRef = inject(DestroyRef);
       import('@axe/features/voice/voice-entry').then(
@@ -463,6 +467,12 @@ export class AppComponent {
     }
 
     const startupLoading = inject(StartupLoadingService);
+    effect(() => {
+      if (!startupLoading.finished()) return;
+      trackLazyLoad(import('@axe/application/ui/cut-words.service'))
+        .then(({ CutWordsService }) => injector.get(CutWordsService))
+        .catch(() => undefined);
+    });
     afterNextRender(() => {
       startupLoading.begin();
       this.overlays.main = this.modalLayerViewContainerRef();

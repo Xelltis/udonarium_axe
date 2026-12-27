@@ -19,7 +19,7 @@ import { TRANSLATE_FN } from '@axe/application/i18n/translate.token';
 import { PointerDeviceService } from '@axe/application/input/pointer-device.service';
 import { RolePermissionService } from '@axe/application/permission/role-permission.service';
 import { ObjectChangeService } from '@axe/application/sync/object-change.service';
-import { type CarryOutRefusal, CarryOutService } from '@axe/application/tabletop/carry-out.service';
+import { CarryOutService, SAVE_REFUSED } from '@axe/application/tabletop/carry-out.service';
 import { TabletopService } from '@axe/application/tabletop/tabletop.service';
 import { BottomSheetService } from '@axe/application/ui/bottom-sheet.service';
 import { ConfirmService } from '@axe/application/ui/confirm.service';
@@ -85,13 +85,6 @@ import { PieceModelFieldsComponent } from '@axe/ui/components/piece-model-fields
 import { TextTooltipDirective } from '@axe/ui/directives/text-tooltip.directive';
 import { SafePipe } from '@axe/ui/pipes/safe.pipe';
 import { TranslocoModule } from '@jsverse/transloco';
-
-/** What the reader is told of a thing that may not be saved, by why. */
-const SAVE_REFUSED: Readonly<Record<CarryOutRefusal, string>> = {
-  withheld: 'feature.inventory.sheet.saveWithheld',
-  faceHidden: 'feature.inventory.sheet.saveFaceHidden',
-  undisclosed: 'feature.inventory.sheet.saveUndisclosed',
-};
 
 /** How long a section picked from the row of sections stays lit while the sheet scrolls to it. */
 const CHOSEN_SECTION_HOLD_MS = 1200;

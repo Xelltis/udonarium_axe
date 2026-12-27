@@ -173,7 +173,7 @@ describe('AiGmPanelComponent', () => {
     expect(spent.textContent).toContain('1,700,000');
     expect(spent.textContent).toContain('2,000,000');
     expect(spent.textContent).not.toContain('$');
-    expect(spent.classList).toContain('text-ui-danger');
+    expect(spent.classList).toContain('text-ui-danger!');
   });
 
   it('shows what the bridge says went wrong last', async () => {
@@ -208,7 +208,7 @@ describe('AiGmPanelComponent', () => {
     const { host } = await panel();
 
     expect(find(host, 'ai-gm-spent')?.textContent).toContain('4.20');
-    expect(find(host, 'ai-gm-spent')?.classList).toContain('text-ui-danger');
+    expect(find(host, 'ai-gm-spent')?.classList).toContain('text-ui-danger!');
     const direction = find<HTMLTextAreaElement>(host, 'ai-gm-direction')!;
     direction.value = '戦闘を始めて';
     direction.dispatchEvent(new Event('input'));

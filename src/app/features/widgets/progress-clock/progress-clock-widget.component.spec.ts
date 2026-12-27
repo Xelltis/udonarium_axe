@@ -3,6 +3,7 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { ChatMessageService } from '@axe/application/chat/chat-message.service';
 import { ProgressClockService } from '@axe/application/progress-clock/progress-clock.service';
 import { ObjectChangeService } from '@axe/application/sync/object-change.service';
+import { ConfirmService } from '@axe/application/ui/confirm.service';
 import { MobileLayoutService } from '@axe/application/ui/mobile-layout.service';
 import { ObjectStore } from '@axe/core/sync/object-store';
 import { PeerCursor } from '@axe/domain/peer/peer-cursor';
@@ -97,7 +98,7 @@ describe('ProgressClockWidgetComponent', () => {
     expect(all('progress-clock')).toHaveLength(1);
   });
 
-  it('sets a clock up and takes it away for the game master', () => {
+  it('sets a clock up and takes it away for the game master', async () => {
     clocks.add('警備', 4);
     open();
     press('progress-clocks-setting');
@@ -114,7 +115,15 @@ describe('ProgressClockWidgetComponent', () => {
     const [clock] = clocks.clocks();
     expect([clock.name, clock.size, clock.masterOnly]).toEqual(['警備隊', 10, true]);
 
+    const ask = vi.spyOn(TestBed.inject(ConfirmService), 'askToDelete').mockResolvedValue(false);
     press('progress-clock-remove');
+    await fixture.whenStable();
+    expect(ask).toHaveBeenCalledWith('警備隊');
+    expect(clocks.clocks()).toEqual([clock]);
+
+    ask.mockResolvedValue(true);
+    press('progress-clock-remove');
+    await fixture.whenStable();
     expect(clocks.clocks()).toEqual([]);
   });
 

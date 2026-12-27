@@ -127,6 +127,7 @@
             'feature.inventory.settingsTab.komaWidth' | transloco
           }}</span>
           <input
+            [attr.aria-label]="'feature.inventory.settingsTab.komaWidth' | transloco"
             type="range"
             name="komaWidthRange"
             [min]="komaWidthMin"
@@ -137,6 +138,7 @@
             (change)="onChkKomaWidth($event)"
           />
           <input
+            [attr.aria-label]="'feature.inventory.settingsTab.komaWidth' | transloco"
             class="bg-ui-input border-ui-border-input text-ui-text rounded-ui-sm w-[4.5em] border border-solid px-1.25 py-0.5 text-right text-[0.82em]"
             type="number"
             name="komaWidth"
@@ -156,6 +158,7 @@
             'feature.inventory.settingsTab.komaHeight' | transloco
           }}</span>
           <input
+            [attr.aria-label]="'feature.inventory.settingsTab.komaHeight' | transloco"
             type="range"
             name="komaHeightRange"
             [min]="komaHeightMin"
@@ -166,6 +169,7 @@
             (change)="onChkKomaSize($event)"
           />
           <input
+            [attr.aria-label]="'feature.inventory.settingsTab.komaHeight' | transloco"
             class="bg-ui-input border-ui-border-input text-ui-text rounded-ui-sm w-[4.5em] border border-solid px-1.25 py-0.5 text-right text-[0.82em]"
             type="number"
             name="komaHeight"
@@ -212,6 +216,7 @@
         'feature.inventory.settingsTab.altitude' | transloco
       }}</span>
       <input
+        [attr.aria-label]="'feature.inventory.settingsTab.altitude' | transloco"
         class="bg-ui-input border-ui-border-input text-ui-text rounded-ui-sm w-[5em] border border-solid px-1.25 py-0.5 text-right text-[0.82em]"
         type="number"
         [(ngModel)]="character().altitude"
@@ -230,6 +235,7 @@
           'feature.inventory.settingsTab.seatHeight' | transloco
         }}</span>
         <input
+          [attr.aria-label]="'feature.inventory.settingsTab.seatHeight' | transloco"
           class="bg-ui-input border-ui-border-input text-ui-text rounded-ui-sm w-[5em] border border-solid px-1.25 py-0.5 text-right text-[0.82em]"
           type="number"
           min="0"
@@ -241,6 +247,7 @@
           data-testid="seat-height"
         />
         <select
+          [attr.aria-label]="'feature.inventory.settingsTab.seatHeight' | transloco"
           class="bg-ui-input text-ui-text border-ui-border-input rounded-ui-sm cursor-pointer border border-solid px-1 py-0.5 text-[0.82em]"
           name="seatHeightUnit"
           [ngModel]="seat.unit"
@@ -329,6 +336,7 @@
         'feature.inventory.settingsTab.rotate' | transloco
       }}</span>
       <input
+        [attr.aria-label]="'feature.inventory.settingsTab.rotate' | transloco"
         class="bg-ui-input border-ui-border-input text-ui-text rounded-ui-sm w-[5em] border border-solid px-1.25 py-0.5 text-right text-[0.82em]"
         type="number"
         [ngModel]="characterPieceSignals().rotate"
@@ -348,6 +356,7 @@
         'feature.inventory.settingsTab.roll' | transloco
       }}</span>
       <input
+        [attr.aria-label]="'feature.inventory.settingsTab.roll' | transloco"
         class="bg-ui-input border-ui-border-input text-ui-text rounded-ui-sm w-[5em] border border-solid px-1.25 py-0.5 text-right text-[0.82em]"
         type="number"
         [ngModel]="characterPieceSignals().roll"
@@ -475,8 +484,15 @@
         <span class="text-ui-muted min-w-[6em] shrink-0 text-[0.85em] whitespace-nowrap">{{
           'feature.inventory.settingsTab.popupWidth' | transloco
         }}</span>
-        <input type="range" min="270" max="1000" [(ngModel)]="character().overViewWidth" />
         <input
+          [attr.aria-label]="'feature.inventory.settingsTab.popupWidth' | transloco"
+          type="range"
+          min="270"
+          max="1000"
+          [(ngModel)]="character().overViewWidth"
+        />
+        <input
+          [attr.aria-label]="'feature.inventory.settingsTab.popupWidth' | transloco"
           class="bg-ui-input border-ui-border-input text-ui-text rounded-ui-sm w-[4.5em] border border-solid px-1.25 py-0.5 text-right text-[0.82em]"
           type="number"
           min="270"
@@ -491,8 +507,15 @@
         <span class="text-ui-muted min-w-[6em] shrink-0 text-[0.85em] whitespace-nowrap">{{
           'feature.inventory.settingsTab.popupMaxHeight' | transloco
         }}</span>
-        <input type="range" min="250" max="1000" [(ngModel)]="character().overViewMaxHeight" />
         <input
+          [attr.aria-label]="'feature.inventory.settingsTab.popupMaxHeight' | transloco"
+          type="range"
+          min="250"
+          max="1000"
+          [(ngModel)]="character().overViewMaxHeight"
+        />
+        <input
+          [attr.aria-label]="'feature.inventory.settingsTab.popupMaxHeight' | transloco"
           class="bg-ui-input border-ui-border-input text-ui-text rounded-ui-sm w-[4.5em] border border-solid px-1.25 py-0.5 text-right text-[0.82em]"
           type="number"
           min="250"

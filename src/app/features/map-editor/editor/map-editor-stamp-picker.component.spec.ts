@@ -3,6 +3,8 @@ import { ObjectChangeService } from '@axe/application/sync/object-change.service
 import { SnackbarService } from '@axe/application/ui/snackbar.service';
 import { ImageFile } from '@axe/core/storage/image-file';
 import { ImageStorage } from '@axe/core/storage/image-storage';
+import { STAMP_CATEGORIES } from '@axe/domain/map-editor/stamp-types';
+import { getStampsByCategory } from '@axe/domain/map-editor/stamps';
 import { ImageTag } from '@axe/domain/media/image-tag';
 import { ImageTagLock } from '@axe/domain/media/image-tag-lock';
 import { MapEditorStampPickerComponent } from '@axe/features/map-editor/editor/map-editor-stamp-picker.component';
@@ -41,6 +43,21 @@ describe('MapEditorStampPickerComponent', () => {
 
   afterEach(() => {
     ImageStorage.instance.images.forEach((image) => ImageStorage.instance.delete(image.identifier));
+  });
+
+  it('names every stamp there is, as each is drawn with a picture alone', () => {
+    const names: string[] = [];
+    for (const category of STAMP_CATEGORIES.filter((each) => each !== 'image')) {
+      state.stampCategory.set(category);
+      fixture.detectChanges();
+      const drawn = [...(fixture.nativeElement as HTMLElement).querySelectorAll<HTMLElement>('button[aria-pressed]')];
+      expect(drawn).toHaveLength(getStampsByCategory(category).length);
+      names.push(...drawn.map((button) => button.title));
+    }
+
+    expect(names.length).toBeGreaterThan(40);
+    expect(names.filter((name) => name === '' || name.includes('.'))).toEqual([]);
+    expect(new Set(names).size).toBe(names.length);
   });
 
   it('lists the images tagged as stamps', () => {

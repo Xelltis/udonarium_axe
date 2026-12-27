@@ -408,7 +408,11 @@ export class StartRoomService {
     if (!blob) return null;
     try {
       const file = new File([blob], 'start-room.zip', { type: 'application/zip' });
-      const result = await this.fileArchiver.load([file], undefined, { stillWanted: hasTableToItself, check: 'quiet' });
+      const result = await this.fileArchiver.load([file], undefined, {
+        stillWanted: hasTableToItself,
+        check: 'quiet',
+        tellsItself: true,
+      });
       this.brought = { images: result.images, audios: result.audios };
       return result;
     } catch (reason) {

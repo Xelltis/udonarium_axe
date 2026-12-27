@@ -33,6 +33,7 @@ export class ConfirmDialogComponent implements ModalContent {
   readonly option: ConfirmDialogOption;
   /** The question's own title, or the plain one for a question asked without. */
   readonly modalTitle: string;
+  readonly modalFitsContent = true;
 
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
   private readonly cancelButton = viewChild.required<ElementRef<HTMLButtonElement>>('cancelButton');

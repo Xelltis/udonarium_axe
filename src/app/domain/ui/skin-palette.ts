@@ -115,15 +115,15 @@ const LIGHT: Ramp = {
   // Deep enough to be read on the titlebar tint as well as on the panel: other surfaces
   // are painted with the titlebar colour and carry this same secondary text.
   muted: 36,
-  dim: 56,
+  dim: 42,
   quoteText: 20,
   accent: 38,
   accentHover: 30,
   quoteName: 32,
   danger: 40,
   dangerHover: 35,
-  success: 47,
-  warning: 44,
+  success: 42,
+  warning: 42,
   edge: 0.3,
   ink: 'dark',
 };
@@ -140,8 +140,8 @@ const DARK: Ramp = {
   ghostHeader: { tone: 8, share: 1 },
   caret: { tone: 26, share: 0.9 },
   text: 92,
-  muted: 68,
-  dim: 40,
+  muted: 74,
+  dim: 67,
   quoteText: 88,
   accent: 70,
   accentHover: 80,
@@ -173,8 +173,8 @@ function stretch(ramp: Ramp): Ramp {
     ghostHeader: pull(ramp.ghostHeader),
     caret: pull(ramp.caret),
     text: ramp.ink === 'dark' ? 12 : 98,
-    muted: ramp.ink === 'dark' ? 34 : 72,
-    dim: ramp.ink === 'dark' ? 48 : 52,
+    muted: ramp.ink === 'dark' ? 34 : 76,
+    dim: ramp.ink === 'dark' ? 44 : 66,
     quoteText: ramp.ink === 'dark' ? 10 : 96,
     accent: ramp.ink === 'dark' ? 32 : 76,
     accentHover: ramp.ink === 'dark' ? 24 : 86,
@@ -256,6 +256,37 @@ export function accentSolidTokens(accent: string): SkinTokens {
   };
 }
 
+/** What a colour written on a panel is moved to, a little past the least body text is held to, as rounding it to a hex may take some away. */
+const INK_AIM = 4.6;
+
+/** How strongly the accent is laid over a ground to tint it, as what is picked and the cards of a sheet are. */
+const ACCENT_TINT = 0.12;
+
+/** A ground with a colour laid over it as strongly as a tint is. */
+function tinted(ground: Lch, tint: Lch): Rgb {
+  const under = lchToRgb(ground);
+  const over = lchToRgb(tint);
+  return [0, 1, 2].map((at) => under[at] * (1 - ACCENT_TINT) + over[at] * ACCENT_TINT) as Rgb;
+}
+
+/**
+ * A colour a panel is written in, as it is, or moved away from the grounds it is written on, its hue
+ * and strength kept, until it reads on every one of them. A skin may draw its panels' grounds further
+ * apart than the ladder has them (`spread`), and a colour set for the ladder's own would not follow.
+ * The grounds are asked for as the colour is moved, for one that is written on a tint of itself.
+ */
+function readableOn(ink: Lch, groundsUnder: (ink: Lch) => readonly Rgb[], onDark: boolean): Lch {
+  const reads = (tried: Lch) => {
+    const over = relativeLuminance(parseHexColor(hex(tried))!);
+    return groundsUnder(tried).every((ground) => contrastOf(over, relativeLuminance(ground)) >= INK_AIM);
+  };
+  let tried = ink;
+  while (!reads(tried) && tried.tone > 0 && tried.tone < 100) {
+    tried = { ...tried, tone: clamp(tried.tone + (onDark ? 1 : -1), 0, 100) };
+  }
+  return tried;
+}
+
 function alpha(lch: Lch, amount: number): string {
   const [r, g, b] = lchToRgb(lch);
   const byte = (channel: number) => Math.round(clamp(channel, 0, 1) * 255);
@@ -311,15 +342,25 @@ export function skinTokens(recipe: SkinRecipe, mode: SkinMode): SkinTokens {
   const elevated = at(ramp.elevated);
   const titlebar = at(ramp.titlebar);
   const ghostHeader = at(ramp.ghostHeader);
-  const accent: Lch = { tone: ramp.accent, chroma: recipe.accentChroma, hue: recipe.accentHue };
-  const danger: Lch = { tone: ramp.danger, chroma: 58, hue: 28 };
+  const card = at(ramp.surface);
+  /** The tone a colour goes to under the pointer: the ladder's own, or the colour's where it was moved past that. */
+  const past = (colour: Lch, tone: number) => (onDark ? Math.max(colour.tone, tone) : Math.min(colour.tone, tone));
+  const plain = [elevated, card].map(lchToRgb);
+  const accent = readableOn(
+    { tone: ramp.accent, chroma: recipe.accentChroma, hue: recipe.accentHue },
+    (tried) => [...plain, tinted(elevated, tried), tinted(card, tried)],
+    onDark
+  );
+  const beneath = [...plain, tinted(elevated, accent)];
+  const written = (colour: Lch) => readableOn(colour, () => beneath, onDark);
+  const danger = written({ tone: ramp.danger, chroma: 58, hue: 28 });
 
   const edge: Lch = { tone: onDark ? 62 : 30, chroma: Math.min(recipe.chroma, 10), hue: recipe.hue };
   const over = (amount: number) => alpha(edge, amount);
 
   return {
     '--ui-bg': hex(bg),
-    '--ui-surface': hex(at(ramp.surface)),
+    '--ui-surface': hex(card),
     '--ui-elevated': hex(elevated),
 
     '--ui-panel-bg': alpha(elevated, onDark ? 0.9 : 0.94),
@@ -345,13 +386,17 @@ export function skinTokens(recipe: SkinRecipe, mode: SkinMode): SkinTokens {
     '--ui-menu-separator': over(ramp.edge * 0.7),
 
     '--ui-text': hex({ tone: ramp.text, ...ink }),
-    '--ui-text-muted': hex({ tone: ramp.muted, hue: ink.hue, chroma: Math.min(ink.chroma + 1, 13) }),
-    '--ui-text-dim': hex({ tone: ramp.dim, hue: ink.hue, chroma: Math.min(ink.chroma + 2, 14) }),
+    '--ui-text-muted': hex(written({ tone: ramp.muted, hue: ink.hue, chroma: Math.min(ink.chroma + 1, 13) })),
+    '--ui-text-dim': hex(written({ tone: ramp.dim, hue: ink.hue, chroma: Math.min(ink.chroma + 2, 14) })),
 
     '--ui-accent': hex(accent),
-    '--ui-accent-hover': hex({ ...accent, tone: ramp.accentHover, chroma: Math.max(0, recipe.accentChroma - 3) }),
+    '--ui-accent-hover': hex({
+      ...accent,
+      tone: past(accent, ramp.accentHover),
+      chroma: Math.max(0, recipe.accentChroma - 3),
+    }),
     '--ui-accent-glow': alpha(accent, 0.28),
-    '--ui-accent-bg': alpha(accent, 0.12),
+    '--ui-accent-bg': alpha(accent, ACCENT_TINT),
     ...accentSolidTokens(hex(accent)),
 
     '--ui-quote-bg': hex(at(ramp.quoteBg)),
@@ -361,12 +406,12 @@ export function skinTokens(recipe: SkinRecipe, mode: SkinMode): SkinTokens {
     '--ui-quote-name': hex({ ...accent, tone: ramp.quoteName, chroma: Math.max(0, recipe.accentChroma - 4) }),
 
     '--ui-danger': hex(danger),
-    '--ui-danger-hover': hex({ ...danger, tone: ramp.dangerHover, chroma: 55 }),
+    '--ui-danger-hover': hex({ ...danger, tone: past(danger, ramp.dangerHover), chroma: 55 }),
     '--ui-danger-glow': alpha(danger, 0.28),
     '--ui-danger-bg': alpha(danger, 0.1),
 
-    '--ui-success': hex({ tone: ramp.success, chroma: 50, hue: 140 }),
-    '--ui-warning': hex({ tone: ramp.warning, chroma: 62, hue: 72 }),
+    '--ui-success': hex(written({ tone: ramp.success, chroma: 50, hue: 140 })),
+    '--ui-warning': hex(written({ tone: ramp.warning, chroma: 62, hue: 72 })),
 
     '--ui-suit-black': onDark ? hex(accent) : '#000000',
 

@@ -689,6 +689,7 @@ export class Network {
       if (this.callback.onReconnect) this.callback.onReconnect(peer, state);
     };
     connection.callback.refuses = (peerId) => this.refusesPeer(peerId);
+    connection.callback.onRefused = (peer) => this.callback.onRefused?.(peer);
     connection.callback.onData = (peer, data) => {
       if (this.callback.onData) this.callback.onData(peer, data);
     };

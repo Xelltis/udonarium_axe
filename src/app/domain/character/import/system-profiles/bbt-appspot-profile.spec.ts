@@ -62,7 +62,7 @@ describe('buildBbtAppspotCharacter', () => {
     expect(result.dicebot).toBe('BeastBindTrinity');
     expect(result.params).toContainEqual({ label: '肉体', value: '5' });
     expect(result.params).toContainEqual({ label: '社会', value: '7' });
-    expect(result.params).toContainEqual({ label: '神威', value: '3' });
+    expect(result.params).toContainEqual({ label: '加護', value: '3' });
     expect(result.params).toContainEqual({ label: 'FP', value: '36' });
     expect(result.statuses).toContainEqual({ label: '人間性', value: 57, max: 57 });
   });

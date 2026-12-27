@@ -690,7 +690,7 @@ describe('FabDrawerComponent', () => {
     const toggle = () => root.querySelector<HTMLButtonElement>('[data-testid="fab-toggle"]')!;
 
     /** Draws the drawer as a seat left it, having `before` set up what it reads first. */
-    async function drawn(standing: object | null, role = PeerRole.Player, before = () => {}): Promise<void> {
+    async function drawn(standing: object | null, role: PeerRole = PeerRole.Player, before = () => {}): Promise<void> {
       if (standing) localStorage.setItem(STORAGE_KEYS.menuState, JSON.stringify(standing));
       else localStorage.removeItem(STORAGE_KEYS.menuState);
       await TestBed.configureTestingModule({
@@ -780,6 +780,22 @@ describe('FabDrawerComponent', () => {
       sheet()!.querySelector<HTMLButtonElement>('[data-spot="fab:jukebox"]')!.click();
 
       expect(run.mock.calls.at(-1)![0].key).toBe('jukebox');
+    });
+
+    it('writes the whole of a name, and of a switch the name and how it stands, its tooltip saying the rest', async () => {
+      await drawn({ open: true, narrow: false, pinned: false }, PeerRole.GameMaster);
+      vi.spyOn(commands, 'entryLabel').mockImplementation(({ command }) =>
+        command.key === 'switchMarks' ? 'スイッチの印: 表示中（クリックで隠す）' : '視点: 自動（3D）'
+      );
+      within('fab-entry-display')!.click();
+      await settle();
+      const written = (key: string) => {
+        const words = sheet()!.querySelector<HTMLElement>(`[data-spot="fab:${key}"] > span[title]`)!;
+        return [words.textContent!.trim(), words.title];
+      };
+
+      expect(written('switchMarks')).toEqual(['スイッチの印: 表示中', 'スイッチの印: 表示中（クリックで隠す）']);
+      expect(written('theme')).toEqual(['視点: 自動（3D）', '視点: 自動（3D）']);
     });
 
     it('stays out after a press while it is set to, and after a switch pressed through its choices', async () => {

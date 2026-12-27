@@ -69,13 +69,15 @@
               {{ ailment.icon }}
             }
           </span>
-          <span class="narrow:min-w-[5em] min-w-0 flex-1 truncate font-semibold" [appTextTooltip]="ailment.name">{{
-            ailment.name
-          }}</span>
+          <span
+            class="narrow:min-w-[5em] min-w-[2.5em] flex-1 truncate font-semibold"
+            [appTextTooltip]="ailment.name"
+            >{{ ailment.name }}</span
+          >
           @if (canEdit()) {
             <i class="material-icons text-ui-dim shrink-0 text-[13px]! leading-none" aria-hidden="true">swap_vert</i>
             <select
-              class="text-ui-muted hover:bg-ui-hover focus:bg-ui-input rounded-ui-sm shrink-0 cursor-pointer border-none bg-transparent p-0.5 text-[11px] outline-none"
+              class="text-ui-muted hover:bg-ui-hover focus:bg-ui-input rounded-ui-sm min-w-0 cursor-pointer border-none bg-transparent p-0.5 text-[11px] outline-none"
               [attr.name]="'ailment-kind-' + ailment.name"
               [attr.data-testid]="'ailment-kind-' + ailment.name"
               [ngModel]="kindOf(ailment)"
@@ -122,6 +124,7 @@
           >
             <label class="text-ui-muted">{{ 'feature.statusAilment.color' | transloco }}</label>
             <select
+              [attr.aria-label]="'feature.statusAilment.color' | transloco"
               class="rounded-ui-sm border-ui-border-panel bg-ui-input text-ui-text min-w-0 cursor-pointer border border-solid px-1 py-0.5"
               [attr.name]="'ailment-color-' + ailment.name"
               [ngModel]="ailment.color"
@@ -129,7 +132,7 @@
             >
               <option value="">{{ 'feature.character.buff.colorDefault' | transloco }}</option>
               @for (color of colors; track color.id) {
-                <option [value]="color.id">{{ color.id }}</option>
+                <option [value]="color.id">{{ 'common.colour.' + color.id | transloco }}</option>
               }
             </select>
 
@@ -141,6 +144,7 @@
                 }}</span>
               } @else {
                 <input
+                  [attr.aria-label]="'feature.statusAilment.icon' | transloco"
                   class="rounded-ui-sm border-ui-border-panel bg-ui-input text-ui-text min-w-0 flex-1 border border-solid px-1 py-0.5 outline-none"
                   [attr.name]="'ailment-icon-' + ailment.name"
                   [ngModel]="ailment.icon"
@@ -171,6 +175,7 @@
 
             <label class="text-ui-muted">{{ 'feature.character.buff.timing' | transloco }}</label>
             <select
+              [attr.aria-label]="'feature.character.buff.timing' | transloco"
               class="rounded-ui-sm border-ui-border-panel bg-ui-input text-ui-text min-w-0 cursor-pointer border border-solid px-1 py-0.5"
               [attr.name]="'ailment-timing-' + ailment.name"
               [ngModel]="ailment.timing"
@@ -183,6 +188,7 @@
 
             <label class="text-ui-muted">{{ 'feature.statusAilment.effect' | transloco }}</label>
             <input
+              [attr.aria-label]="'feature.statusAilment.effect' | transloco"
               class="rounded-ui-sm border-ui-border-panel bg-ui-input text-ui-text narrow:col-span-1 col-span-3 min-w-0 border border-solid px-1 py-0.5 outline-none @max-[26rem]:col-span-1"
               [attr.name]="'ailment-effect-' + ailment.name"
               [ngModel]="ailment.effect"
@@ -225,6 +231,7 @@
             />
             @if (ailment.stat.length > 0) {
               <select
+                [attr.aria-label]="'feature.buffManager.operator' | transloco"
                 class="rounded-ui-sm border-ui-border-panel bg-ui-input text-ui-text min-w-0 cursor-pointer border border-solid px-1 py-0.5 outline-none"
                 [attr.name]="'ailment-op-' + ailment.name"
                 [ngModel]="ailment.op"
@@ -235,6 +242,7 @@
                 }
               </select>
               <input
+                [attr.aria-label]="'feature.buffManager.amount' | transloco"
                 class="rounded-ui-sm border-ui-border-panel bg-ui-input text-ui-text min-w-0 border border-solid px-1 py-0.5 outline-none"
                 [attr.name]="'ailment-amount-' + ailment.name"
                 [ngModel]="ailment.amount"

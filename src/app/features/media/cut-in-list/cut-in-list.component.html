@@ -41,6 +41,7 @@
           class="text-ui-muted hover:bg-ui-hover hover:text-ui-text mx-1 flex cursor-pointer items-center gap-1.5 rounded-sm px-2.5 py-1.5 transition-[background]"
           [class.bg-ui-accent-bg!]="selectedCutIn()?.identifier === cutIn.identifier"
           [class.text-ui-accent!]="selectedCutIn()?.identifier === cutIn.identifier"
+          appKeyPress
           (click)="selectCutIn(cutIn.identifier); pane.showDetail()"
           role="option"
           [attr.aria-selected]="selectedCutIn()?.identifier === cutIn.identifier"
@@ -106,7 +107,7 @@
             role="tab"
             [attr.aria-selected]="activeTab() === tab"
             [class.border-ui-border-panel!]="activeTab() === tab"
-            [class.bg-ui-elevated]="activeTab() === tab"
+            [class.bg-ui-elevated!]="activeTab() === tab"
             [class.text-ui-accent!]="activeTab() === tab"
             (click)="activeTab.set(tab)"
           >

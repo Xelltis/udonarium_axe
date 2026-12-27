@@ -154,6 +154,16 @@ export interface FilesTooLargeEvent {
    * fit, and so were taken in after all; left out where there were none.
    */
   shrunk?: readonly string[];
+  /**
+   * The names of the files nothing could be made of: a broken zip, or a kind the app does not read;
+   * left out where there were none.
+   */
+  unread?: readonly string[];
+}
+
+export interface FilesLoadingEvent {
+  /** Settles once the whole load is done, whichever way it went. */
+  done: Promise<unknown>;
 }
 
 export interface LoadConfigEvent {
@@ -578,6 +588,7 @@ export const shelfDropped$ = new EventChannel<ShelfDroppedEvent>();
 export const mapFileDropped$ = new EventChannel<MapFileDroppedEvent>();
 export const pdfDropped$ = new EventChannel<PdfDroppedEvent>();
 export const filesTooLarge$ = new EventChannel<FilesTooLargeEvent>();
+export const filesLoading$ = new EventChannel<FilesLoadingEvent>();
 // The configuration load can emit before the app component subscribes, so this channel is
 // sticky: without it the event is missed and the peer id stays unset.
 export const loadConfig$ = new StickyEventChannel<LoadConfigEvent>();
@@ -715,6 +726,10 @@ export function emitMapFileDropped(event: MapFileDroppedEvent) {
 /** Announces that a PDF was dropped or loaded, to be read on this browser alone. */
 export function emitPdfDropped(event: PdfDroppedEvent) {
   pdfDropped$.emit(event);
+}
+/** Announces that files dropped or chosen have begun to be read, for the reader to be told where it takes a while. */
+export function emitFilesLoading(event: FilesLoadingEvent) {
+  filesLoading$.emit(event);
 }
 /** Announces the files a load left out for being too large, once the whole load is done. */
 export function emitFilesTooLarge(event: FilesTooLargeEvent) {

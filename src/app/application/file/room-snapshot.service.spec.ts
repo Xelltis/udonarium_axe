@@ -167,6 +167,35 @@ describe('RoomSnapshotService', () => {
     ]);
   });
 
+  it('tells why a snapshot the reader asked for was not taken, and says nothing of one taken in the background', async () => {
+    const shown = vi.spyOn(TestBed.inject(SnackbarService), 'show').mockImplementation(() => {});
+    vi.spyOn(TestBed.inject(SaveDataService), 'createRoomArchiveAsync').mockRejectedValue(new Error('no room left'));
+
+    await expect(service.capture({ background: true })).resolves.toBeNull();
+    expect(shown).not.toHaveBeenCalled();
+    await expect(service.capture()).resolves.toBeNull();
+    expect(shown.mock.calls[0][0]).toContain('スナップショットを保存できませんでした');
+
+    setNetworkIsolated(true);
+    try {
+      await service.capture({ background: true });
+      expect(shown).toHaveBeenCalledTimes(1);
+      await service.capture();
+      expect(shown.mock.calls[1][0]).toContain('部屋を保存できません');
+    } finally {
+      setNetworkIsolated(false);
+    }
+  });
+
+  it('says so where loading a snapshot breaks off', async () => {
+    const meta = await service.capture();
+    const shown = vi.spyOn(TestBed.inject(SnackbarService), 'show').mockImplementation(() => {});
+    load.mockRejectedValue(new Error('broken'));
+
+    await expect(service.restore(meta!.id)).resolves.toBe(false);
+    expect(shown).toHaveBeenCalledWith('このスナップショットの部屋は読み込めませんでした。');
+  });
+
   it('stays quiet where the reader declined to overwrite the room with the snapshot', async () => {
     const meta = await service.capture();
     const shown = vi.spyOn(TestBed.inject(SnackbarService), 'show').mockImplementation(() => {});

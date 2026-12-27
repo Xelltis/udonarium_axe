@@ -100,6 +100,7 @@
           @if (editingIdentifier() === entry.message.identifier) {
             <span class="flex flex-col gap-1.5 py-1" (click)="$event.stopPropagation()">
               <textarea
+                [attr.aria-label]="'feature.visualNovel.edit.title' | transloco"
                 class="border-ui-accent bg-ui-input text-ui-text rounded-ui-sm focus:border-ui-accent block max-h-40 w-full resize-none border border-solid px-2 py-1 text-[13px] leading-normal outline-none"
                 rows="2"
                 [ngModel]="editText()"

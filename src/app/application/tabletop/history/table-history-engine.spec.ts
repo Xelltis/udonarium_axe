@@ -147,24 +147,88 @@ describe('TableHistoryService', () => {
     expect([walker.location.x, rider.location.x, history.nextUndo()]).toEqual([0, 0, null]);
   });
 
-  it('takes a walk of several back as one, gone on with after a rest, and ends one at rest to take it back', () => {
+  it('takes a walk of several back as one, calling off one that stands still', () => {
     const one = piece('Alice');
     const other = piece('Bob');
-    const walk = history.follow([one, other]);
-    const settle = vi.fn(() => walk.end());
+    const callOff = vi.fn(() => walk.end());
+    const walk = history.follow([one, other], callOff);
 
     move(one, 50);
     move(other, 50);
-    walk.rest(settle);
-    walk.rest(null);
     move(one, 100);
-    walk.rest(settle);
     history.undo();
 
-    expect(settle).toHaveBeenCalledTimes(1);
+    expect(callOff).toHaveBeenCalledTimes(1);
     expect([one.location.x, other.location.x]).toEqual([0, 0]);
     history.undo();
-    expect(settle).toHaveBeenCalledTimes(1);
+    expect(callOff).toHaveBeenCalledTimes(1);
+  });
+
+  it('waits for a walk still going on, and takes that back rather than what was done before it', () => {
+    const [walker, other] = [piece('Alice'), piece('Bob')];
+    history.record(() => move(walker, 50));
+    const callOff = vi.fn();
+    const walk = history.follow(walker, callOff);
+    move(walker, 100);
+    history.undo();
+    history.undo();
+    expect([walker.location.x, callOff.mock.calls.length]).toEqual([100, 1]);
+
+    move(walker, 150);
+    history.recordApart(() => move(other, 30));
+    walk.end();
+    expect([walker.location.x, other.location.x]).toEqual([50, 0]);
+    history.undo();
+    expect(walker.location.x).toBe(0);
+  });
+
+  it('puts nothing back in place of a walk called off before it went anywhere', () => {
+    const walker = piece('Alice');
+    history.record(() => move(walker, 50));
+    const walk = history.follow(walker);
+    history.undo();
+    walk.end();
+    expect([walker.location.x, history.nextUndo()]).toEqual([50, '「Alice」の移動']);
+  });
+
+  it('takes back what was done after a walk began without waiting for it, and makes that again', () => {
+    const [walker, other] = [piece('Alice'), piece('Bob')];
+    const callOff = vi.fn();
+    const walk = history.follow(walker, callOff);
+    move(walker, 50);
+    history.record(() => move(other, 50));
+    history.undo();
+    expect(other.location.x).toBe(0);
+    history.redo();
+    expect([other.location.x, callOff.mock.calls.length]).toEqual([50, 0]);
+    walk.end();
+  });
+
+  it('makes again what was taken back while something that has changed nothing goes on, and not what has', () => {
+    const one = piece('Alice');
+    history.record(() => move(one, 50));
+    history.undo();
+    const walk = history.follow(one);
+    history.redo();
+    expect(one.location.x).toBe(50);
+    walk.end();
+
+    history.undo();
+    const another = history.follow(one);
+    move(one, 70);
+    history.redo();
+    expect([one.location.x, shown()]).toEqual([70, 'やり直せる操作はありません']);
+    another.end();
+  });
+
+  it('forgets what was asked for along with a walk it waited for', () => {
+    const walker = piece('Alice');
+    const walk = history.follow(walker);
+    move(walker, 50);
+    history.undo();
+    roomReplaced$.emit();
+    walk.end();
+    expect(walker.location.x).toBe(50);
   });
 
   it('keeps no walk begun quietly, nor gives it to what the hand does meanwhile', () => {

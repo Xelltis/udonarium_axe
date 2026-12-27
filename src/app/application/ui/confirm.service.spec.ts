@@ -56,6 +56,16 @@ describe('ConfirmService', () => {
     await expect(service.ask('?')).resolves.toBe(false);
   });
 
+  it('asks to delete a thing by its name, as a dangerous press', async () => {
+    service = serviceWith(loadDialog);
+    openLazy.mockResolvedValue(true);
+
+    await expect(service.askToDelete('警備')).resolves.toBe(true);
+    const [, option] = openLazy.mock.calls[0] as [unknown, { message: string; danger: boolean }];
+    expect(option.message).toContain('警備');
+    expect(option.danger).toBe(true);
+  });
+
   it('falls back to the browser when no dialog is handed in', async () => {
     service = serviceWith(null);
     vi.stubGlobal(

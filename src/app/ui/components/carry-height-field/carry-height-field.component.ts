@@ -22,6 +22,8 @@ export class UiCarryHeightFieldComponent {
   readonly height = input.required<CarryHeight>();
   /** The `data-testid` the fields carry: this on the height, with `-mode` on the choice. */
   readonly testId = input('carry-height');
+  /** What the height is of, for a reader to whom the fields are read out; null where the group about them says so. */
+  readonly label = input<string | null>(null);
   /** The classes each field is drawn with, where a panel draws its fields its own way. */
   readonly fieldClass = input(FIELD_CLASS);
 

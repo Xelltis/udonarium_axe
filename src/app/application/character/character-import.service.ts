@@ -6,7 +6,7 @@ import { parseImportedCharacterJson } from '@axe/domain/character/import/charact
 import { detectImportFetchPlan, ImportFetchPlan } from '@axe/domain/character/import/import-source';
 import { ImportedCharacter } from '@axe/domain/character/import/imported-character';
 import { ImportedCharacterFactory } from '@axe/domain/character/import/imported-character-factory';
-import { loadLabelMaps } from '@axe/domain/character/import/system-profiles/label-maps';
+import { loadSheetLayouts } from '@axe/domain/character/import/system-profiles/sheet-layouts';
 import { DisclosureMode } from '@axe/domain/disclosure/disclosure';
 import { PeerCursor } from '@axe/domain/peer/peer-cursor';
 
@@ -80,7 +80,7 @@ export class CharacterImportService {
       };
     }
 
-    await loadLabelMaps();
+    await loadSheetLayouts();
     const imported = parseImportedCharacterJson(json, plan.kind === 'jsonp' ? plan.system : undefined);
     if (!imported) {
       return {

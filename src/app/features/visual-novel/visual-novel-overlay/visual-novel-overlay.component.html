@@ -75,6 +75,7 @@
   </button>
   <div class="flex items-center gap-1 px-1" [title]="'feature.visualNovel.playbackSpeed' | transloco">
     <input
+      [attr.aria-label]="'feature.visualNovel.playbackSpeed' | transloco"
       type="range"
       class="w-16 cursor-pointer"
       min="0.5"
@@ -263,7 +264,7 @@
       <button
         type="button"
         class="absolute inset-y-0 cursor-pointer border-0 border-x border-dashed border-white/25 bg-transparent transition-colors hover:bg-white/15"
-        [class.bg-white/10]="slotIndex === speakerSlot()"
+        [class.bg-white/10!]="slotIndex === speakerSlot()"
         [style.left.%]="slotBandLeft(slotIndex)"
         [style.width.%]="slotBandWidth(slotIndex)"
         (click)="pickSlot(slotIndex)"
@@ -302,7 +303,7 @@
         }
         <span class="relative z-10 flex min-h-0 flex-col">
           @if (speakerName().length > 0) {
-            <span class="block max-w-full shrink-0 self-start text-[11px] font-bold opacity-60" data-balloon-fit>{{
+            <span class="block max-w-full shrink-0 self-start text-[11px] font-bold opacity-80" data-balloon-fit>{{
               speakerName()
             }}</span>
           }
@@ -495,9 +496,9 @@
         >
           <span class="flex items-center justify-center gap-1.5">
             @if (system.speakerName.length > 0) {
-              <span class="text-[11px] font-bold text-amber-600">{{ system.speakerName }}</span>
+              <span class="text-[11px] font-bold text-amber-700">{{ system.speakerName }}</span>
             } @else if (!system.isSpeaker) {
-              <span class="text-[11px] font-bold text-amber-600">
+              <span class="text-[11px] font-bold text-amber-700">
                 {{ 'feature.visualNovel.systemChan' | transloco }}
               </span>
             }
@@ -576,11 +577,11 @@
           }
         </select>
         <ng-select
+          [ariaLabel]="'feature.visualNovel.speakerSelect' | transloco"
           class="ud-select vn-select"
           name="vn-send-from"
           data-testid="vn-speaker"
           [title]="'feature.visualNovel.speakerSelect' | transloco"
-          [attr.aria-label]="'feature.visualNovel.speakerSelect' | transloco"
           [(ngModel)]="sendFrom"
           [clearable]="false"
           [notFoundText]="'feature.visualNovel.speakerNotFound' | transloco"
@@ -631,8 +632,8 @@
           <button
             type="button"
             class="border-ui-border-panel bg-ui-input text-ui-text hover:border-ui-accent rounded-ui flex h-8 cursor-pointer items-center gap-0.5 border border-solid px-1.5 text-[11px] transition-colors [&_i]:text-[15px]"
-            [class.border-ui-accent]="isPopover('slotGuide')"
-            [class.text-ui-accent]="isPopover('slotGuide')"
+            [class.border-ui-accent!]="isPopover('slotGuide')"
+            [class.text-ui-accent!]="isPopover('slotGuide')"
             [title]="'feature.visualNovel.slot' | transloco"
             [attr.aria-label]="'feature.visualNovel.slot' | transloco"
             (click)="toggleSlotGuide()"
@@ -676,7 +677,7 @@
         <button
           type="button"
           class="text-ui-dim hover:text-ui-accent hover:bg-ui-accent-bg rounded-ui flex h-8 cursor-pointer items-center gap-1 border-0 bg-transparent px-1.5 transition-[color,background] [&_i]:text-[18px]"
-          [class.text-ui-accent]="isEmotePanelOpen() || hasEmoteSelection()"
+          [class.text-ui-accent!]="isEmotePanelOpen() || hasEmoteSelection()"
           [title]="'feature.visualNovel.emote.title' | transloco"
           [attr.aria-label]="'feature.visualNovel.emote.title' | transloco"
           (click)="toggleEmote($event)"
@@ -691,7 +692,7 @@
         <button
           type="button"
           class="text-ui-dim hover:text-ui-accent hover:bg-ui-accent-bg rounded-ui flex size-8 cursor-pointer items-center justify-center border-0 bg-transparent transition-[color,background] [&_i]:text-[18px]"
-          [class.text-ui-accent]="isDisplaySettingsOpen()"
+          [class.text-ui-accent!]="isDisplaySettingsOpen()"
           [title]="'feature.visualNovel.settings.title' | transloco"
           [attr.aria-label]="'feature.visualNovel.settings.title' | transloco"
           (click)="toggleDisplaySettings($event)"
@@ -701,7 +702,7 @@
         <button
           type="button"
           class="text-ui-dim hover:text-ui-accent hover:bg-ui-accent-bg rounded-ui flex size-8 cursor-pointer items-center justify-center border-0 bg-transparent transition-[color,background] [&_i]:text-[18px]"
-          [class.text-ui-accent]="isChatStreamOpen()"
+          [class.text-ui-accent!]="isChatStreamOpen()"
           [title]="'feature.chat.stream.title' | transloco"
           [attr.aria-label]="'feature.chat.stream.title' | transloco"
           (click)="toggleChatStream()"
@@ -712,7 +713,7 @@
           <button
             type="button"
             class="text-ui-dim hover:text-ui-accent hover:bg-ui-accent-bg rounded-ui flex size-8 cursor-pointer items-center justify-center border-0 bg-transparent transition-[color,background] [&_i]:text-[18px]"
-            [class.text-ui-accent]="isDirectionPanelOpen() || director.isDirector()"
+            [class.text-ui-accent!]="isDirectionPanelOpen() || director.isDirector()"
             [title]="'feature.visualNovel.direction.title' | transloco"
             [attr.aria-label]="'feature.visualNovel.direction.title' | transloco"
             (click)="toggleDirection($event)"
@@ -725,7 +726,7 @@
             <button
               type="button"
               class="text-ui-dim hover:text-ui-accent hover:bg-ui-accent-bg rounded-ui flex size-8 cursor-pointer items-center justify-center border-0 bg-transparent transition-[color,background] [&_i]:text-[18px]"
-              [class.text-ui-accent]="isPopover('soundBoard')"
+              [class.text-ui-accent!]="isPopover('soundBoard')"
               [title]="'feature.visualNovel.soundBoard' | transloco"
               [attr.aria-label]="'feature.visualNovel.soundBoard' | transloco"
               (click)="toggleSoundBoard()"
@@ -758,7 +759,7 @@
           <button
             type="button"
             class="text-ui-dim hover:text-ui-accent hover:bg-ui-accent-bg rounded-ui flex size-8 cursor-pointer items-center justify-center border-0 bg-transparent transition-[color,background] [&_i]:text-[18px]"
-            [class.text-ui-accent]="isPopover('palette')"
+            [class.text-ui-accent!]="isPopover('palette')"
             [title]="'feature.visualNovel.palette' | transloco"
             [attr.aria-label]="'feature.visualNovel.palette' | transloco"
             (click)="togglePalette()"
@@ -790,7 +791,7 @@
         <button
           type="button"
           class="text-ui-dim hover:text-ui-accent hover:bg-ui-accent-bg rounded-ui flex size-8 cursor-pointer items-center justify-center border-0 bg-transparent transition-[color,background] disabled:cursor-default disabled:opacity-40 [&_i]:text-[18px]"
-          [class.text-ui-accent]="sheetOpen()"
+          [class.text-ui-accent!]="sheetOpen()"
           [title]="'feature.visualNovel.sheet' | transloco"
           [attr.aria-label]="'feature.visualNovel.sheet' | transloco"
           [disabled]="speakerSlot() < 0"
@@ -803,7 +804,7 @@
         <button
           type="button"
           class="text-ui-dim hover:text-ui-accent hover:bg-ui-accent-bg rounded-ui flex size-8 cursor-pointer items-center justify-center border-0 bg-transparent transition-[color,background] [&_i]:text-[18px]"
-          [class.text-ui-accent]="isControlsOpen()"
+          [class.text-ui-accent!]="isControlsOpen()"
           [attr.aria-expanded]="isControlsOpen()"
           [title]="'feature.visualNovel.controls' | transloco"
           (click)="toggleControls()"

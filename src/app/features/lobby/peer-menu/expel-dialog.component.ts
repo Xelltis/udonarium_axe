@@ -34,6 +34,7 @@ export class ExpelDialogComponent implements ModalContent {
   private readonly option = this.modalService.option as { title?: string; name?: string } | undefined;
 
   readonly modalTitle = this.option?.title ?? '';
+  readonly modalFitsContent = true;
   protected readonly name = this.option?.name ?? '';
   protected readonly hintKey = `feature.lobby.expel.${Network.authorityPeerId ? 'barHintServer' : 'barHintPeers'}`;
   protected readonly bar = signal(true);

@@ -24,8 +24,12 @@ export class ModalComponent {
     return this.modalService.titleTooltip;
   }
 
-  /** Whether the modal was opened with `fitWidth`, so it is as wide as its content rather than a fixed width. */
+  /**
+   * Whether the modal is as wide as its content rather than a fixed width: opened with `fitWidth`, or
+   * holding a content that says it has a width of its own.
+   */
   get isFitWidth(): boolean {
+    if (this.modalService.fitsContent()) return true;
     const option = this.modalService.option;
     return option != null && typeof option === 'object' && (option as Record<string, unknown>)['fitWidth'] === true;
   }

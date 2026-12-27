@@ -145,3 +145,22 @@ describe('small buttons that stay on screen on a phone', () => {
     expect(crowded).toEqual([]);
   });
 });
+
+describe('the buttons of a title bar under a finger on a wide screen', () => {
+  const css = readGlobalStyles();
+  const bar = 'body.touch-input:not(.mobile-layout) panel-bar-button';
+
+  it('are pressed over the whole height of the bar, each by its own half of the gap beside it', () => {
+    expect(declarationsOf(css, `${bar} button`)).toMatch(/position:\s*relative;/);
+    expect(declarationsOf(css, `${bar} button::after`)).toMatch(/inset:\s*-6px -1px;/);
+  });
+
+  it('keep the one that closes the frame apart from its neighbour', () => {
+    const closing = `${bar} + panel-bar-button:last-child button`;
+    const apart = /margin-left:\s*(\d+)px;/.exec(declarationsOf(css, closing) ?? '')?.[1];
+    const reached = /inset-inline:\s*-(\d+)px/.exec(declarationsOf(css, `${closing}::after`) ?? '')?.[1];
+
+    expect(Number(apart)).toBe(8);
+    expect(Number(reached)).toBeLessThan(Number(apart));
+  });
+});

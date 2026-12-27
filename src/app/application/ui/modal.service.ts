@@ -16,10 +16,13 @@ import { Logger } from '@axe/core/logging/logger';
  * What a dialog's content tells the frame it stands in, read once the content is built.
  *
  * A content that names its title has it shown in the frame's bar, over whatever title the dialog
- * was opened with: the content is the one that knows what it is, and what it was opened with.
+ * was opened with: the content is the one that knows what it is, and what it was opened with. A content
+ * drawn at a width of its own says so, and the frame is as wide as it is rather than half the screen
+ * with the content at the left of it.
  */
 export interface ModalContent {
   readonly modalTitle?: string;
+  readonly modalFitsContent?: boolean;
 }
 
 class ModalContext {
@@ -63,6 +66,9 @@ export class ModalService {
   set titleTooltip(value: string) {
     this._titleTooltip.set(value);
   }
+
+  /** Whether the content shown has a width of its own, which the frame is to be as wide as. */
+  readonly fitsContent = signal(false);
 
   private readonly overlays = inject(OverlayLayers);
   private readonly loadFailureNotice = inject(LOAD_FAILURE_NOTICE);
@@ -163,6 +169,7 @@ export class ModalService {
       panelComponentRef = frameRef;
       const content = frameRef.instance.content().createComponent(childComponent).instance as ModalContent;
       if (typeof content.modalTitle === 'string') childModalService.title = content.modalTitle;
+      if (content.modalFitsContent) childModalService.fitsContent.set(true);
 
       const takeAway = () => panelComponentRef.destroy();
       panelComponentRef.onDestroy(() => {

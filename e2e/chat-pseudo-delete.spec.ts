@@ -26,6 +26,8 @@ test.describe('deleting a line', () => {
     await page.getByTestId('chat-log-preview-open').click();
     const log = page.frameLocator('[data-testid="chat-log-preview-frame"]').locator('body');
     await expect(log).toContainText('消す発言 (削除済)');
+    // Drawn, and not only there to be read: a frame left undrawn still holds its words, on a blank page.
+    await expect.poll(() => log.evaluate((body) => body.getBoundingClientRect().height)).toBeGreaterThan(0);
 
     await page.getByTestId('chat-log-preview-omit-deleted').check();
     await expect(log).toContainText('残る発言');

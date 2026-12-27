@@ -26,6 +26,7 @@
   <div class="narrow:w-full flex min-w-0 flex-col justify-center gap-1.5">
     <label class="text-xs text-(--ui-text-muted)">{{ 'feature.lobby.peerMenu.nickname' | transloco }}</label>
     <input
+      [attr.aria-label]="'feature.lobby.peerMenu.nickname' | transloco"
       class="w-full"
       name="peer-name"
       [(ngModel)]="myPeer.name"
@@ -85,7 +86,6 @@
           }
         }
       </div>
-      <div class="text-(--ui-text-dim)">{{ myTime() | date: 'yy/MM/dd HH:mm:ss' }}</div>
     </div>
   </div>
 </div>
@@ -204,6 +204,7 @@
         </div>
         <div class="flex items-center gap-1.5">
           <input
+            [attr.aria-label]="'feature.lobby.peerMenu.inviteLabel' | transloco"
             class="min-w-0 flex-1 text-[0.7rem]"
             readonly
             [value]="inviteLink()"
@@ -329,6 +330,10 @@
   }
 
   <div class="contents" [class.hidden!]="welcoming() && !detailsOpen()">
+    @if (!connection().isRoom) {
+      <ng-container [ngTemplateOutlet]="lobbyButton" />
+    }
+
     <div class="space-y-2 px-3 py-2 text-xs text-(--ui-text-muted)" data-testid="online-settings">
       <label class="flex items-center gap-2">
         <input class="w-16" name="peer-timeout" [(ngModel)]="myPeer.timeout" type="number" min="1" max="600" />
@@ -343,6 +348,11 @@
           (ngModelChange)="dispDetailFlag.set($event)"
         />
         <span>{{ 'feature.lobby.peerMenu.showDetail' | transloco }}</span>
+        @if (dispDetailFlag()) {
+          <span class="ml-auto shrink-0 text-(--ui-text-dim)" data-testid="peer-menu-clock"
+            >{{ 'feature.lobby.peerMenu.myTime' | transloco }}{{ myTime() | date: 'HH:mm:ss' }}</span
+          >
+        }
       </label>
     </div>
 
@@ -393,6 +403,7 @@
                  tracked by a key, as drawing anew is meant. -->
               @for (drawn of [roleSelectsDrawn()]; track 'drawn ' + drawn) {
                 <select
+                  [attr.aria-label]="'feature.lobby.peerMenu.roleLabel' | transloco"
                   class="shrink-0 text-[0.7rem]"
                   [class.order-4]="!!row.link && !isNarrow()"
                   [class.order-7]="!!row.link && isNarrow()"
@@ -457,11 +468,9 @@
       }
     </div>
 
-    <div class="px-3 py-2">
-      <button class="w-full" data-testid="peer-menu-show-lobby" (click)="showLobby()">
-        {{ 'feature.lobby.peerMenu.showLobby' | transloco }}
-      </button>
-    </div>
+    @if (connection().isRoom) {
+      <ng-container [ngTemplateOutlet]="lobbyButton" />
+    }
   </div>
 } @else {
   <div
@@ -471,6 +480,14 @@
     <p class="m-0">{{ 'feature.lobby.peerMenu.offlineNote' | transloco }}</p>
   </div>
 }
+<!-- The way into a room, which stands before anything else to set while the reader is in none. -->
+<ng-template #lobbyButton>
+  <div class="px-3 py-2">
+    <button class="w-full" data-testid="peer-menu-show-lobby" (click)="showLobby()">
+      {{ 'feature.lobby.peerMenu.showLobby' | transloco }}
+    </button>
+  </div>
+</ng-template>
 <div class="px-3 pb-2">
   <span class="text-xs text-(--ui-text-dim)">{{ help() }}</span>
 </div>

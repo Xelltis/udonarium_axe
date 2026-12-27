@@ -69,6 +69,7 @@ describe('ReplayWorkspaceComponent', () => {
   let isOpen: ReturnType<typeof signal<boolean>>;
   let recordings: ReplayRecordingMeta[];
   let open: ReturnType<typeof vi.fn>;
+  const stopRecording = vi.fn(() => Promise.resolve());
   let begin: ReturnType<typeof vi.fn>;
   let insert: ReturnType<typeof vi.fn>;
   let isEditing: ReturnType<typeof signal<boolean>>;
@@ -125,6 +126,7 @@ describe('ReplayWorkspaceComponent', () => {
           useValue: {
             recordings: signal<readonly ReplayRecordingMeta[]>(recordings).asReadonly(),
             isRecording: signal(true).asReadonly(),
+            stop: stopRecording,
             refresh: vi.fn().mockResolvedValue([]),
             remove: vi.fn().mockResolvedValue(undefined),
           },
@@ -168,6 +170,17 @@ describe('ReplayWorkspaceComponent', () => {
       (row as HTMLElement).className.includes('relative')
     ) as HTMLElement[];
   }
+
+  it('stops the recording under way beside where it says one is, for a seat that may', async () => {
+    await setup();
+    const stop = (fixture.nativeElement as HTMLElement).querySelector<HTMLButtonElement>(
+      '[data-testid="replay-stop"]'
+    )!;
+
+    expect(stop.textContent!.trim()).toBe('記録を止める');
+    stop.click();
+    expect(stopRecording).toHaveBeenCalledTimes(1);
+  });
 
   describe('the summary', () => {
     function summaryButton(): HTMLButtonElement | undefined {

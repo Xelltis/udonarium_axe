@@ -93,10 +93,10 @@ describe('buildDx3AppspotCharacter', () => {
     expect(result.params.some((param) => param.label === '侵蝕率')).toBe(false);
   });
 
-  it('takes the health and the encroachment as resources, the latter to a hundred', () => {
+  it('takes the health and the encroachment as resources, the latter out of a hundred and on past it', () => {
     const result = buildDx3AppspotCharacter(dx3)!;
     expect(result.statuses).toContainEqual({ label: 'HP', value: 31, max: 31 });
-    expect(result.statuses).toContainEqual({ label: '侵蝕率', value: 32, max: 100 });
+    expect(result.statuses).toContainEqual({ label: '侵蝕率', value: 32, max: 100, rises: true });
   });
 
   it('spreads the common skills under their abilities and the free ones among the rest', () => {

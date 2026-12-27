@@ -15,6 +15,7 @@ import { ObjectChangeService } from '@axe/application/sync/object-change.service
 import { TabletopService } from '@axe/application/tabletop/tabletop.service';
 import { TabletopActionService } from '@axe/application/tabletop/tabletop-action.service';
 import { TabletopDisplayService } from '@axe/application/tabletop/tabletop-display.service';
+import { ClipboardService } from '@axe/application/ui/clipboard.service';
 import { ConfirmService } from '@axe/application/ui/confirm.service';
 import { ModalService } from '@axe/application/ui/modal.service';
 import { UiSignalService } from '@axe/application/ui/ui-signal.service';
@@ -66,6 +67,7 @@ export interface ChatLineActsHost {
 export class ChatLineActs {
   private readonly chatMessageService = inject(ChatMessageService);
   private readonly lineEdit = inject(ChatLineEditService);
+  private readonly clipboard = inject(ClipboardService);
   private readonly logClear = inject(ChatLogClearService);
   private readonly resetUndo = inject(ResetUndoService);
   private readonly pieceReset = inject(PieceResetService);
@@ -191,7 +193,7 @@ export class ChatLineActs {
   /** Copies words of the line to the clipboard; nothing for no words. */
   copyText(text: string): void {
     if (text.length === 0) return;
-    void navigator.clipboard?.writeText(text).catch(() => undefined);
+    void this.clipboard.copy(text);
   }
 
   /** Whether the button to show a kept-back roll is this reader's to press. */

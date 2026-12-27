@@ -1,5 +1,6 @@
 <div class="flex flex-wrap items-center gap-1 text-[12px]">
   <select
+    [attr.aria-label]="'feature.boardSwitch.kind.area' | transloco"
     switchChoice
     class="min-w-0 flex-1"
     data-testid="switch-action-area-centre"
@@ -22,6 +23,7 @@
   </label>
 </div>
 <select
+  [attr.aria-label]="'feature.boardSwitch.kind.area' | transloco"
   switchChoice
   data-testid="switch-action-area-side"
   [keys]="sides"

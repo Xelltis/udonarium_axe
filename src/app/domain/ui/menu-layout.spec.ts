@@ -1,5 +1,6 @@
 import { DEFAULT_MENU_LAYOUTS, defaultMenuLayout } from '@axe/domain/ui/builtin-menu-layouts';
 import {
+  isLeftOutOfBuild,
   MENU_COMMANDS,
   MENU_SURFACES,
   type MenuCommand,
@@ -14,12 +15,31 @@ import {
   MenuGroup,
   MenuItem,
   menuItemsOf,
+  menuOfBuild,
   menuPlaceOf,
   parseMenuLayout,
 } from '@axe/domain/ui/menu-layout';
 import { roomPanelNamed } from '@axe/domain/ui/room-panel';
 
 describe('how a menu is arranged', () => {
+  describe('in a build that leaves a command out', () => {
+    const plain = (key: string) => isLeftOutOfBuild(key, false);
+
+    it('is without it, and with everything else as it was', () => {
+      const fab = DEFAULT_MENU_LAYOUTS.fab;
+      const keys = (layout: typeof fab) => menuItemsOf(layout).map(({ command }) => command);
+
+      expect(keys(fab)).toContain('voiceCall');
+      expect(keys(menuOfBuild(fab, plain))).toEqual(keys(fab).filter((key) => key !== 'voiceCall'));
+      expect(menuOfBuild(DEFAULT_MENU_LAYOUTS.gmToolbar, plain)).toBe(DEFAULT_MENU_LAYOUTS.gmToolbar);
+    });
+
+    it('still holds what this version does not know, as an arrangement of another version may', () => {
+      const kept = { ...DEFAULT_MENU_LAYOUTS.fab, nodes: [{ id: 'later', command: 'fromALaterVersion' }] };
+      expect(menuOfBuild(kept, plain)).toBe(kept);
+    });
+  });
+
   describe('writing it down and reading it back', () => {
     it('brings back what it wrote', () => {
       const written = encodeMenuLayout(DEFAULT_MENU_LAYOUTS.fab);

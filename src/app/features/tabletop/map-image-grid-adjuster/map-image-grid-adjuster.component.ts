@@ -12,6 +12,7 @@ import { FormsModule } from '@angular/forms';
 import { IMAGE_REGION_CROPPER } from '@axe/application/file/image-region-cropper';
 import { TRANSLATE_FN } from '@axe/application/i18n/translate.token';
 import { ModalService } from '@axe/application/ui/modal.service';
+import { ViewportService } from '@axe/application/ui/viewport.service';
 import { capturePointer, releasePointer } from '@axe/core/input/pointer-capture';
 import { Logger } from '@axe/core/logging/logger';
 import { ImageStorage } from '@axe/core/storage/image-storage';
@@ -68,6 +69,8 @@ export class MapImageGridAdjusterComponent {
   private readonly modalService = inject(ModalService);
   private readonly imageStorage = inject(ImageStorage);
   private readonly t = inject(TRANSLATE_FN);
+  /** Whether the picture stands over what is set about it, for want of room beside it. */
+  protected readonly isCompact = inject(ViewportService).isCompact;
 
   private readonly option = this.readOption();
 

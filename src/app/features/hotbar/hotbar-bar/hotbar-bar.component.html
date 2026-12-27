@@ -107,12 +107,12 @@
             @if (cell.slot) {
               <i class="material-icons text-[17px]! leading-none text-white">{{ cell.icon }}</i>
               @if (preference.showsLabel() && cell.label) {
-                <span class="w-10 truncate text-center text-[9px] leading-tight text-white/90">{{ cell.label }}</span>
+                <span class="w-10 truncate text-center text-[10px]/tight text-white/90">{{ cell.label }}</span>
               }
             } @else {
               <i class="material-icons text-ui-dim text-[15px]! leading-none">add</i>
             }
-            <span class="text-ui-dim pointer-events-none absolute top-0 right-0.5 text-[9px] leading-tight">{{
+            <span class="text-ui-dim pointer-events-none absolute top-0 right-0.5 text-[10px]/tight">{{
               cell.key
             }}</span>
             @if (cell.actorName) {

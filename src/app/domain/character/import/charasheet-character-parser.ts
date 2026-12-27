@@ -12,7 +12,7 @@ import {
   normalizeHexColor,
   toFiniteNumber,
 } from '@axe/domain/character/import/imported-character';
-import { normalizeImage } from '@axe/domain/character/import/system-profiles/charasheet-shared';
+import { charasheetNameOf, normalizeImage } from '@axe/domain/character/import/system-profiles/charasheet-shared';
 
 function isScalar(value: unknown): value is string | number {
   return typeof value === 'string' || (typeof value === 'number' && Number.isFinite(value));
@@ -300,21 +300,18 @@ function buildArraySections(
  * Reads an archive sheet into the imported model without a system-specific profile.
  *
  * Sanity and keys paired as current and maximum become resources, the remaining scalars a `データ`
- * section, and the arrays sections of their own, named where a family names its rows. `labelMap`
- * gives headings taken from the archive's own pages, keyed by input name. Null for anything that is
- * not an archive sheet.
+ * section, and the arrays sections of their own, named where a family names its rows. It reads the sheets of a
+ * system whose page is not known here, so a field goes by its own key. Null for anything that is not an archive
+ * sheet.
  */
-export function parseCharasheetCharacter(
-  parsed: unknown,
-  labelMap: Record<string, string> = {}
-): ImportedCharacter | null {
+export function parseCharasheetCharacter(parsed: unknown): ImportedCharacter | null {
   if (!isCharasheetCharacter(parsed)) return null;
   const record = parsed as Record<string, unknown>;
   const game = asString(record['game']);
   const isCoc = game === 'coc' || game === 'coc7';
 
   const character = createEmptyImportedCharacter('charasheet');
-  character.name = asString(record['pc_name']).trim();
+  character.name = charasheetNameOf(record);
   character.color = normalizeHexColor(record['color']);
   character.iconUrl = normalizeImage(record);
   character.memo = asString(record['pc_making_environ']);
@@ -334,7 +331,7 @@ export function parseCharasheetCharacter(
       if (raw.length > 0) arrayEntries.push([key, raw]);
     } else if (isNonEmptyScalar(raw)) {
       const classified = classifyScalar(raw);
-      scalarFields.push({ label: labelMap[key] ?? key, value: classified.value, kind: classified.kind });
+      scalarFields.push({ label: key, value: classified.value, kind: classified.kind });
     }
   }
 

@@ -357,7 +357,8 @@ export class RoomPanelService {
    * Opens what follows the welcome as it is put away (see `WelcomeService`): on a phone's screen, the
    * guide to the features where its first steps are asked for (`firstSteps`), as panels open there;
    * on a wider one, the connection panel where the room opens with it, and the guide to the features
-   * to its right (see `featureGuideStartPlace`).
+   * to its right (see `featureGuideStartPlace`). Where the guide would stand over the chat window, it
+   * opens only as its first steps are asked for: a reader who starts at once is given the chat.
    */
   afterWelcome(firstSteps: boolean): void {
     if (this.viewport.isCompact()) {
@@ -367,9 +368,11 @@ export class RoomPanelService {
     const window = this.document.defaultView;
     const view = { width: window?.innerWidth ?? 0, height: window?.innerHeight ?? 0 };
     const sheetOut = this.menuState.open() && !this.menuState.narrow();
+    const guide = featureGuideStartPlace(view, sheetOut);
+    const coversChat = guide.left <= startChatPlace(view, sheetOut).left;
     this.openInTurn([
       ['peerMenu', { ...peerMenuStartPlace(view, sheetOut), returnsToDock: true }],
-      ['featureGuide', featureGuideStartPlace(view, sheetOut)],
+      ...(firstSteps || !coversChat ? ([['featureGuide', guide]] as const) : []),
     ]);
   }
 
@@ -841,7 +844,7 @@ export class RoomPanelService {
             import('@axe/features/battle-cut-in/battle-cut-in-panel/battle-cut-in-panel.component').then(
               (m) => m.BattleCutInPanelComponent
             ),
-          option: { width: 420, height: 620, minWidth: 340, minHeight: 360, single: 'battle-cut-in' },
+          option: { width: 480, height: 620, minWidth: 340, minHeight: 360, single: 'battle-cut-in' },
         };
       case 'mapEditor':
         return {

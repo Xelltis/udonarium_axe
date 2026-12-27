@@ -28,6 +28,7 @@ import { ImageEditQueue } from '@axe/ui/components/image-editor/image-edit-queue
 import { UiTickBarComponent } from '@axe/ui/components/tick-bar/tick-bar.component';
 import { TickList } from '@axe/ui/components/tick-bar/tick-list';
 import { TextTooltipDirective } from '@axe/ui/directives/text-tooltip.directive';
+import { FileNamePipe } from '@axe/ui/pipes/file-name.pipe';
 import { SafePipe } from '@axe/ui/pipes/safe.pipe';
 import { TranslocoModule } from '@jsverse/transloco';
 
@@ -39,12 +40,13 @@ const ALL_TAG = '__all__';
   host: { class: 'block outline-none', tabindex: '-1', '(paste)': 'onPaste($event)' },
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
-    TextTooltipDirective,
+    FileNamePipe,
     FormsModule,
     SafePipe,
+    TextTooltipDirective,
     TranslocoModule,
-    UiEmptyStateComponent,
     UiEmptyActionComponent,
+    UiEmptyStateComponent,
     UiTickBarComponent,
   ],
 })

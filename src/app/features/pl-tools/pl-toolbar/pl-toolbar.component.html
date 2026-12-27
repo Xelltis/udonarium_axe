@@ -56,6 +56,8 @@
                   @for (item of rangeMenuItems; track item.typeName) {
                     <li
                       class="rounded-ui-sm hover:bg-ui-menu-hover hover:text-ui-accent flex cursor-pointer items-center gap-2 px-2 py-1.5 text-[12px]"
+                      appKeyPress
+                      role="button"
                       (click)="createRange(item.typeName)"
                     >
                       <span class="truncate">{{ item.menuName | transloco }}</span>
@@ -66,6 +68,8 @@
                     <li
                       class="rounded-ui-sm hover:bg-ui-menu-hover hover:text-ui-accent flex cursor-pointer items-center gap-2 px-2 py-1.5 text-[12px]"
                       [attr.data-testid]="'pl-solid-range-' + item.kind + '-' + item.typeName"
+                      appKeyPress
+                      role="button"
                       (click)="createRange(item.typeName, item.kind)"
                     >
                       <i class="material-icons text-ui-dim text-[14px]!">view_in_ar</i>
@@ -97,6 +101,8 @@
                     <li
                       class="rounded-ui-sm hover:bg-ui-menu-hover hover:text-ui-accent flex cursor-pointer items-center gap-2 px-2 py-1.5 text-[12px]"
                       data-testid="first-person-seat"
+                      appKeyPress
+                      role="button"
                       (click)="enterFirstPerson(seat.identifier)"
                     >
                       <span class="truncate">{{ seat.name }}</span>

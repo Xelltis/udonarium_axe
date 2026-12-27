@@ -463,6 +463,28 @@ describe('FileArchiver', () => {
       expect(announced[0].files).toEqual([{ name: 'dense.glb', kind: 'model', limitBytes: MAX_LOADED_MODEL_BYTES }]);
     });
 
+    it('tells of the files nothing could be made of, a broken zip among them, and of no other', async () => {
+      vi.spyOn(ImageStorage.instance, 'addAsync').mockResolvedValue(null);
+      const announced: FilesTooLargeEvent[] = [];
+      const off = filesTooLarge$.subscribe((event) => announced.push(event));
+      const broken = () =>
+        new File([new Uint8Array([0x50, 0x4b, 3, 4, 9, 9])], 'room.zip', { type: 'application/zip' });
+      const files = () => [
+        broken(),
+        new File(['a line'], 'notes.rtf', { type: 'application/rtf' }),
+        new File(['png'], 'gone.png', { type: 'image/png' }),
+        new File(['<text-note />'], 'note.xml', { type: 'text/xml' }),
+      ];
+      try {
+        await FileArchiver.instance.load(files());
+        await FileArchiver.instance.load(files(), undefined, { tellsItself: true });
+      } finally {
+        off();
+      }
+
+      expect(announced).toEqual([{ files: [], unread: ['room.zip', 'notes.rtf'] }]);
+    });
+
     it('leaves out a 3D model larger than a model may be, and says so', async () => {
       const added = vi.spyOn(ModelStorage.instance, 'addAsync').mockResolvedValue(null);
       const announced: FilesTooLargeEvent[] = [];

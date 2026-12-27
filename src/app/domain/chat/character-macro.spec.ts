@@ -63,6 +63,43 @@ describe('building a macro message', () => {
     expect(buildMacroMessage(character, 'k20+{物理特攻} 物理', [weak], '対象なし').text).toBe('k20+3 物理');
   });
 
+  describe("a target's 相手の buffs, beside a reference named after another", () => {
+    /** What a line aimed at a demon weak in some way says, of a speaker whose palette sets these variables. */
+    function saidAtDemon(line: string, variables: string, weakness: string): string {
+      const character = speaker('術者', variables);
+      character.detailDataElement!.appendChild(DataElement.create('属性', '炎'));
+      const demon = speaker('魔神');
+      demon.addBuffDataElement();
+      demon.detailDataElement!.appendChild(DataElement.create('分類', '魔神'));
+      applyBuffEdit({ command: `&!弱点/${weakness}/none`, object: demon, targeted: false }, demon);
+      return buildMacroMessage(character, line, [demon], '対象なし').text;
+    }
+
+    it.each([
+      ['2d+5+3+{命中力修正}+{t{分類}命中}', '//命中力修正=0\n//魔神命中=1', '2d+5+3+1+1'],
+      ['2d+5+3+{命中力修正}+{t{分類}命中}', '//魔神命中=1', '2d+5+3+1+1'],
+      ['2d+5+3+{t{分類}命中}+{命中力修正}', '//命中力修正=0\n//魔神命中=1', '2d+5+3+1+1'],
+      ['2d+5+3+{命中力修正}+{t{分類}}', '//命中力修正=0\n//魔神=1', '2d+5+3+1+1'],
+      ['2d+5+3＋｛命中力修正｝＋｛ｔ｛分類｝命中｝', '//命中力修正=0\n//魔神命中=1', '2d+5+3＋1＋1'],
+      ['2d+{命中力修正}+{{属性}特攻} t:', '//命中力修正=0\n//炎特攻=2', '2d+1+2'],
+    ])('are added to the reference they name in %s', (line, variables, said) => {
+      expect(saidAtDemon(line, variables, '相手の命中力修正+1')).toBe(`${said} [魔神]`);
+    });
+
+    it("leave the strength of the speaker's own buff read as a number in such a line", () => {
+      const character = speaker('術者', '//魔神命中=1');
+      character.addBuffDataElement();
+      applyBuffEdit({ command: '&加護/命中+2/3', object: character, targeted: false }, character);
+      const demon = speaker('魔神');
+      demon.detailDataElement!.appendChild(DataElement.create('分類', '魔神'));
+      expect(buildMacroMessage(character, '2d+{加護}+{t{分類}命中}', [demon], '対象なし').text).toBe('2d+2+1 [魔神]');
+    });
+
+    it('are added to that reference itself where they name what it comes to be called', () => {
+      expect(saidAtDemon('2d+5+{t{分類}命中}', '//魔神命中=1', '相手の魔神命中+3')).toBe('2d+5+4 [魔神]');
+    });
+  });
+
   it('rolls a line marked with a t:範囲 once for every marked piece at once, their names after it', () => {
     const character = speaker('術者', '');
     const first = speaker('相手A');

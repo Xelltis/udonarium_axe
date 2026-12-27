@@ -4,13 +4,14 @@
   [disabled]="selectedIndex() <= 0"
   (click)="step(-1)"
   [attr.aria-label]="'ui.portraitPicker.previous' | transloco"
+  [title]="'ui.portraitPicker.previous' | transloco"
 >
   <i class="material-icons">chevron_left</i>
 </button>
 <button
   type="button"
-  class="m-0 min-w-0 flex-1 cursor-pointer truncate border-none bg-transparent p-0 text-center text-[10px] leading-none text-white/90 transition-colors hover:text-white"
-  [class.text-ui-accent]="isOpen()"
+  class="m-0 min-w-0 flex-1 cursor-pointer truncate border-none bg-transparent p-0 text-center text-[10px]/none text-white/90 transition-colors hover:text-white"
+  [class.text-ui-accent!]="isOpen()"
   [title]="'ui.portraitPicker.open' | transloco: { name: label() }"
   aria-haspopup="listbox"
   [attr.aria-expanded]="isOpen()"
@@ -24,6 +25,7 @@
   [disabled]="selectedIndex() >= choices().length - 1"
   (click)="step(1)"
   [attr.aria-label]="'ui.portraitPicker.next' | transloco"
+  [title]="'ui.portraitPicker.next' | transloco"
 >
   <i class="material-icons">chevron_right</i>
 </button>
@@ -49,8 +51,8 @@
       <button
         type="button"
         class="rounded-ui-sm border-ui-border-panel hover:border-ui-accent hover:bg-ui-menu-hover relative flex cursor-pointer flex-col items-center gap-1 border border-solid bg-transparent p-1 transition-colors"
-        [class.border-ui-accent]="choice.index === selectedIndex()"
-        [class.bg-ui-selected]="choice.index === selectedIndex()"
+        [class.border-ui-accent!]="choice.index === selectedIndex()"
+        [class.bg-ui-selected!]="choice.index === selectedIndex()"
         role="option"
         [attr.aria-selected]="choice.index === selectedIndex()"
         [attr.data-current]="choice.index === selectedIndex() ? '' : null"

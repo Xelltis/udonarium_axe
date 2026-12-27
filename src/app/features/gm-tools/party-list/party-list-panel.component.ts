@@ -14,6 +14,7 @@ import { PeerCursor } from '@axe/domain/peer/peer-cursor';
 import { UiEmptyActionComponent } from '@axe/ui/components/empty-state/empty-action.component';
 import { UiEmptyStateComponent } from '@axe/ui/components/empty-state/empty-state.component';
 import { TextTooltipDirective } from '@axe/ui/directives/text-tooltip.directive';
+import { ColourNamePipe } from '@axe/ui/pipes/colour-name.pipe';
 import { SafePipe } from '@axe/ui/pipes/safe.pipe';
 import { TranslocoModule } from '@jsverse/transloco';
 
@@ -23,12 +24,13 @@ import { TranslocoModule } from '@jsverse/transloco';
   templateUrl: './party-list-panel.component.html',
   host: { class: 'block h-full' },
   imports: [
-    TextTooltipDirective,
+    ColourNamePipe,
     FormsModule,
     SafePipe,
+    TextTooltipDirective,
     TranslocoModule,
-    UiEmptyStateComponent,
     UiEmptyActionComponent,
+    UiEmptyStateComponent,
   ],
 })
 export class PartyListPanelComponent {

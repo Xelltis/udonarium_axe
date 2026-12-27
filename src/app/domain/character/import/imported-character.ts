@@ -4,6 +4,8 @@ export interface ImportedStatus {
   label: string;
   value: number;
   max: number;
+  /** Whether it may go past `max`, as what only ever grows does, and what the sheet names no most for. */
+  rises?: boolean;
 }
 
 export interface ImportedParam {
@@ -11,7 +13,7 @@ export interface ImportedParam {
   value: string;
 }
 
-export type ImportedFieldKind = 'text' | 'number' | 'note';
+export type ImportedFieldKind = 'text' | 'number' | 'note' | 'check';
 
 export interface ImportedField {
   label: string;
@@ -33,6 +35,8 @@ export interface ImportedGroup {
 export interface ImportedSection {
   label: string;
   groups: ImportedGroup[];
+  /** Whether the groups are rows of one table, as weapons with the same columns are, and the sheet shows them so. */
+  table?: boolean;
 }
 
 /**

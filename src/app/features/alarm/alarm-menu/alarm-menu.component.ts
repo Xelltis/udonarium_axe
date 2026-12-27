@@ -31,6 +31,7 @@ export class AlarmMenuComponent {
   protected readonly checkedPeers = signal<readonly string[]>([]);
   networkService = Network.instance;
   alarmTitle = this.t('feature.alarm.defaultTitle');
+  /** How long until it goes off, in seconds, which the boxes for the minutes and the seconds write together. */
   alarmTime = 60;
   includSelf = true;
   isSound = true;
@@ -108,5 +109,21 @@ export class AlarmMenuComponent {
    */
   changeAlarmTime() {
     this.alarmTime = clampAlarmSeconds(this.alarmTime);
+  }
+
+  /** The whole minutes of the time set. */
+  protected get minutes(): number {
+    return Math.floor(this.alarmTime / 60);
+  }
+  protected set minutes(minutes: number | null) {
+    this.alarmTime = clampAlarmSeconds((minutes ?? 0) * 60 + this.seconds);
+  }
+
+  /** The seconds of the time set past its whole minutes; written past a minute, they go over into the minutes. */
+  protected get seconds(): number {
+    return this.alarmTime % 60;
+  }
+  protected set seconds(seconds: number | null) {
+    this.alarmTime = clampAlarmSeconds(this.minutes * 60 + (seconds ?? 0));
   }
 }

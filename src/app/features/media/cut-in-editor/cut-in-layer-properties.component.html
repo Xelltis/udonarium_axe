@@ -4,6 +4,7 @@
       'feature.media.cutInEditor.layerName' | transloco
     }}</label>
     <input
+      [attr.aria-label]="'feature.media.cutInEditor.layerName' | transloco"
       class="bg-ui-input border-ui-border-panel text-ui-text rounded-ui-sm focus:border-ui-accent box-border w-full border border-solid px-2 py-1 text-[12px] outline-none disabled:cursor-not-allowed disabled:opacity-50"
       name="cut-in-layer-name"
       [(ngModel)]="name"
@@ -40,7 +41,7 @@
 
     @if (layer.kind === 'image') {
       <label
-        class="text-ui-muted flex cursor-pointer items-center gap-1 py-0.5 text-[11px] select-none [&_input]:size-3.5 [&_input]:[accent-color:var(--ui-accent)]"
+        class="text-ui-muted flex min-h-6 cursor-pointer items-center gap-1 py-0.5 text-[11px] select-none [&_input]:size-3.5 [&_input]:[accent-color:var(--ui-accent)]"
         [title]="'feature.media.cutInEditor.portraitSlotHint' | transloco"
       >
         <input
@@ -53,7 +54,7 @@
         {{ 'feature.media.cutInEditor.portraitSlot' | transloco }}
       </label>
       <label
-        class="text-ui-muted flex cursor-pointer items-center gap-1 py-0.5 text-[11px] select-none [&_input]:size-3.5 [&_input]:[accent-color:var(--ui-accent)]"
+        class="text-ui-muted flex min-h-6 cursor-pointer items-center gap-1 py-0.5 text-[11px] select-none [&_input]:size-3.5 [&_input]:[accent-color:var(--ui-accent)]"
       >
         <input type="checkbox" name="cut-in-layer-image-crops" [(ngModel)]="imageCrops" [disabled]="!isEditable()" />
         {{ 'feature.media.cutInEditor.imageCrops' | transloco }}
@@ -62,6 +63,7 @@
         <div class="grid grid-cols-[3.6rem_minmax(0,1fr)] items-center gap-x-1.5 gap-y-1">
           <label class="text-ui-muted text-[11px]">{{ 'feature.media.cutInEditor.objectPosX' | transloco }}</label>
           <input
+            [attr.aria-label]="'feature.media.cutInEditor.objectPosX' | transloco"
             class="w-full [accent-color:var(--ui-accent)] disabled:opacity-50"
             name="cut-in-layer-object-pos-x"
             type="range"
@@ -72,6 +74,7 @@
           />
           <label class="text-ui-muted text-[11px]">{{ 'feature.media.cutInEditor.objectPosY' | transloco }}</label>
           <input
+            [attr.aria-label]="'feature.media.cutInEditor.objectPosY' | transloco"
             class="w-full [accent-color:var(--ui-accent)] disabled:opacity-50"
             name="cut-in-layer-object-pos-y"
             type="range"
@@ -95,7 +98,7 @@
       <div class="flex items-center gap-1.5">
         <button
           type="button"
-          class="border-ui-border-panel text-ui-muted hover:bg-ui-hover hover:text-ui-text rounded-ui-sm cursor-pointer border border-solid bg-transparent px-1.5 py-0.5 text-[11px] transition-[background,color] disabled:cursor-default disabled:opacity-50"
+          class="border-ui-border-panel text-ui-muted hover:bg-ui-hover hover:text-ui-text rounded-ui-sm min-h-6 cursor-pointer border border-solid bg-transparent px-1.5 py-0.5 text-[11px] transition-[background,color] disabled:cursor-default disabled:opacity-50"
           data-testid="cut-in-insert-speaker-name"
           [disabled]="!isEditable()"
           (click)="insertSpeakerName()"
@@ -110,6 +113,7 @@
       <div class="grid grid-cols-[3.6rem_minmax(0,1fr)] items-center gap-x-1.5 gap-y-1">
         <label class="text-ui-muted text-[11px]">{{ 'feature.media.cutInEditor.fontSize' | transloco }}</label>
         <input
+          [attr.aria-label]="'feature.media.cutInEditor.fontSize' | transloco"
           class="bg-ui-input border-ui-border-panel text-ui-text rounded-ui-sm box-border w-full border border-solid px-1.5 py-1 text-right text-[12px] outline-none disabled:opacity-50"
           name="cut-in-layer-font-size"
           type="number"
@@ -119,6 +123,7 @@
         />
         <label class="text-ui-muted text-[11px]">{{ 'feature.media.cutInEditor.fontWeight' | transloco }}</label>
         <input
+          [attr.aria-label]="'feature.media.cutInEditor.fontWeight' | transloco"
           class="bg-ui-input border-ui-border-panel text-ui-text rounded-ui-sm box-border w-full border border-solid px-1.5 py-1 text-right text-[12px] outline-none disabled:opacity-50"
           name="cut-in-layer-font-weight"
           type="number"
@@ -130,6 +135,7 @@
         />
         <label class="text-ui-muted text-[11px]">{{ 'feature.media.cutInEditor.color' | transloco }}</label>
         <input
+          [attr.aria-label]="'feature.media.cutInEditor.color' | transloco"
           class="bg-ui-input border-ui-border-panel rounded-ui-sm box-border h-7 w-full border border-solid p-0.5 disabled:opacity-50"
           name="cut-in-layer-color"
           type="color"
@@ -138,6 +144,7 @@
         />
         <label class="text-ui-muted text-[11px]">{{ 'feature.media.cutInEditor.align' | transloco }}</label>
         <select
+          [attr.aria-label]="'feature.media.cutInEditor.align' | transloco"
           class="bg-ui-input border-ui-border-panel text-ui-text rounded-ui-sm box-border w-full border border-solid p-1 text-[12px] outline-none disabled:opacity-50"
           name="cut-in-layer-align"
           [(ngModel)]="textAlign"
@@ -149,6 +156,7 @@
         </select>
         <label class="text-ui-muted text-[11px]">{{ 'feature.media.cutInEditor.strokeColor' | transloco }}</label>
         <input
+          [attr.aria-label]="'feature.media.cutInEditor.strokeColor' | transloco"
           class="bg-ui-input border-ui-border-panel rounded-ui-sm box-border h-7 w-full border border-solid p-0.5 disabled:opacity-50"
           name="cut-in-layer-stroke-color"
           type="color"
@@ -157,6 +165,7 @@
         />
         <label class="text-ui-muted text-[11px]">{{ 'feature.media.cutInEditor.strokeWidth' | transloco }}</label>
         <input
+          [attr.aria-label]="'feature.media.cutInEditor.strokeWidth' | transloco"
           class="bg-ui-input border-ui-border-panel text-ui-text rounded-ui-sm box-border w-full border border-solid px-1.5 py-1 text-right text-[12px] outline-none disabled:opacity-50"
           name="cut-in-layer-stroke-width"
           type="number"
@@ -166,6 +175,7 @@
         />
         <label class="text-ui-muted text-[11px]">{{ 'feature.media.cutInEditor.letterSpacing' | transloco }}</label>
         <input
+          [attr.aria-label]="'feature.media.cutInEditor.letterSpacing' | transloco"
           class="bg-ui-input border-ui-border-panel text-ui-text rounded-ui-sm box-border w-full border border-solid px-1.5 py-1 text-right text-[12px] outline-none disabled:opacity-50"
           name="cut-in-layer-letter-spacing"
           type="number"
@@ -174,6 +184,7 @@
         />
         <label class="text-ui-muted text-[11px]">{{ 'feature.media.cutInEditor.lineHeight' | transloco }}</label>
         <input
+          [attr.aria-label]="'feature.media.cutInEditor.lineHeight' | transloco"
           class="bg-ui-input border-ui-border-panel text-ui-text rounded-ui-sm box-border w-full border border-solid px-1.5 py-1 text-right text-[12px] outline-none disabled:opacity-50"
           name="cut-in-layer-line-height"
           type="number"
@@ -183,13 +194,14 @@
           [disabled]="!isEditable()"
         />
         <label
-          class="text-ui-muted col-span-2 flex cursor-pointer items-center gap-1 py-0.5 text-[11px] select-none [&_input]:size-3.5 [&_input]:[accent-color:var(--ui-accent)]"
+          class="text-ui-muted col-span-2 flex min-h-6 cursor-pointer items-center gap-1 py-0.5 text-[11px] select-none [&_input]:size-3.5 [&_input]:[accent-color:var(--ui-accent)]"
         >
           <input type="checkbox" name="cut-in-layer-vertical" [(ngModel)]="vertical" [disabled]="!isEditable()" />
           {{ 'feature.media.cutInEditor.vertical' | transloco }}
         </label>
         <label class="text-ui-muted text-[11px]">{{ 'feature.media.cutInEditor.fontFamily' | transloco }}</label>
         <input
+          [attr.aria-label]="'feature.media.cutInEditor.fontFamily' | transloco"
           class="bg-ui-input border-ui-border-panel text-ui-text rounded-ui-sm box-border w-full border border-solid px-1.5 py-1 text-[12px] outline-none disabled:opacity-50"
           name="cut-in-layer-font-family"
           [(ngModel)]="fontFamily"
@@ -200,7 +212,7 @@
           @for (preset of fontPresets; track preset.id) {
             <button
               type="button"
-              class="border-ui-border-panel text-ui-muted hover:bg-ui-hover hover:text-ui-text rounded-ui-sm cursor-pointer border border-solid bg-transparent px-1.5 py-0.5 text-[11px] transition-[background,color] disabled:cursor-default disabled:opacity-50"
+              class="border-ui-border-panel text-ui-muted hover:bg-ui-hover hover:text-ui-text rounded-ui-sm min-h-6 cursor-pointer border border-solid bg-transparent px-1.5 py-0.5 text-[11px] transition-[background,color] disabled:cursor-default disabled:opacity-50"
               [class.border-ui-accent!]="fontFamily === preset.fontFamily"
               [class.text-ui-accent!]="fontFamily === preset.fontFamily"
               [style.font-family]="preset.fontFamily || null"
@@ -225,6 +237,7 @@
         <div class="grid grid-cols-[3.6rem_minmax(0,1fr)] items-center gap-x-1.5 gap-y-1">
           <label class="text-ui-muted text-[11px]">{{ 'feature.media.cutInEditor.letterMotion' | transloco }}</label>
           <select
+            [attr.aria-label]="'feature.media.cutInEditor.letterMotion' | transloco"
             class="bg-ui-input border-ui-border-panel text-ui-text rounded-ui-sm box-border w-full border border-solid p-1 text-[12px] outline-none disabled:opacity-50"
             name="cut-in-layer-letter-motion"
             data-testid="cut-in-letter-motion"
@@ -242,7 +255,7 @@
               @let on = letterPresetOn(preset);
               <button
                 type="button"
-                class="border-ui-border-panel text-ui-muted hover:bg-ui-hover hover:text-ui-text rounded-ui-sm cursor-pointer border border-solid bg-transparent px-1.5 py-0.5 text-[11px] transition-[background,color] disabled:cursor-default disabled:opacity-50"
+                class="border-ui-border-panel text-ui-muted hover:bg-ui-hover hover:text-ui-text rounded-ui-sm min-h-6 cursor-pointer border border-solid bg-transparent px-1.5 py-0.5 text-[11px] transition-[background,color] disabled:cursor-default disabled:opacity-50"
                 [class.border-ui-accent!]="on"
                 [class.text-ui-accent!]="on"
                 [attr.aria-pressed]="on"
@@ -257,6 +270,7 @@
           @if (letterTakes('stagger')) {
             <label class="text-ui-muted text-[11px]">{{ 'feature.media.cutInEditor.letterStagger' | transloco }}</label>
             <input
+              [attr.aria-label]="'feature.media.cutInEditor.letterStagger' | transloco"
               class="bg-ui-input border-ui-border-panel text-ui-text rounded-ui-sm box-border w-full border border-solid px-1.5 py-1 text-right text-[12px] outline-none disabled:opacity-50"
               name="cut-in-layer-letter-stagger"
               type="number"
@@ -273,6 +287,7 @@
               'feature.media.cutInEditor.letterDuration' | transloco
             }}</label>
             <input
+              [attr.aria-label]="'feature.media.cutInEditor.letterDuration' | transloco"
               class="bg-ui-input border-ui-border-panel text-ui-text rounded-ui-sm box-border w-full border border-solid px-1.5 py-1 text-right text-[12px] outline-none disabled:opacity-50"
               name="cut-in-layer-letter-duration"
               type="number"
@@ -295,6 +310,7 @@
             @if (letterTakes('order')) {
               <label class="text-ui-muted text-[11px]">{{ 'feature.media.cutInEditor.letterOrder' | transloco }}</label>
               <select
+                [attr.aria-label]="'feature.media.cutInEditor.letterOrder' | transloco"
                 class="bg-ui-input border-ui-border-panel text-ui-text rounded-ui-sm box-border w-full border border-solid p-1 text-[12px] outline-none disabled:opacity-50"
                 name="cut-in-layer-letter-order"
                 [ngModel]="detail.order"
@@ -309,6 +325,7 @@
             @if (letterTakes('dir')) {
               <label class="text-ui-muted text-[11px]">{{ 'feature.media.cutInEditor.letterDir' | transloco }}</label>
               <select
+                [attr.aria-label]="'feature.media.cutInEditor.letterDir' | transloco"
                 class="bg-ui-input border-ui-border-panel text-ui-text rounded-ui-sm box-border w-full border border-solid p-1 text-[12px] outline-none disabled:opacity-50"
                 name="cut-in-layer-letter-dir"
                 [ngModel]="detail.dir"
@@ -325,6 +342,7 @@
             @if (letterTakes('dist')) {
               <label class="text-ui-muted text-[11px]">{{ 'feature.media.cutInEditor.letterDist' | transloco }}</label>
               <input
+                [attr.aria-label]="'feature.media.cutInEditor.letterDist' | transloco"
                 class="bg-ui-input border-ui-border-panel text-ui-text rounded-ui-sm box-border w-full border border-solid px-1.5 py-1 text-right text-[12px] outline-none disabled:opacity-50"
                 name="cut-in-layer-letter-dist"
                 type="number"
@@ -339,6 +357,7 @@
             }
             <label class="text-ui-muted text-[11px]">{{ 'feature.media.cutInEditor.letterTilt' | transloco }}</label>
             <input
+              [attr.aria-label]="'feature.media.cutInEditor.letterTilt' | transloco"
               class="bg-ui-input border-ui-border-panel text-ui-text rounded-ui-sm box-border w-full border border-solid px-1.5 py-1 text-right text-[12px] outline-none disabled:opacity-50"
               name="cut-in-layer-letter-tilt"
               type="number"
@@ -354,6 +373,7 @@
                 'feature.media.cutInEditor.letterTiltMode' | transloco
               }}</label>
               <select
+                [attr.aria-label]="'feature.media.cutInEditor.letterTiltMode' | transloco"
                 class="bg-ui-input border-ui-border-panel text-ui-text rounded-ui-sm box-border w-full border border-solid p-1 text-[12px] outline-none disabled:opacity-50"
                 name="cut-in-layer-letter-tilt-mode"
                 [ngModel]="detail.tiltMode"
@@ -367,6 +387,7 @@
             }
             <label class="text-ui-muted text-[11px]">{{ 'feature.media.cutInEditor.letterExit' | transloco }}</label>
             <select
+              [attr.aria-label]="'feature.media.cutInEditor.letterExit' | transloco"
               class="bg-ui-input border-ui-border-panel text-ui-text rounded-ui-sm box-border w-full border border-solid p-1 text-[12px] outline-none disabled:opacity-50"
               name="cut-in-layer-letter-exit"
               [ngModel]="detail.exit"
@@ -382,6 +403,7 @@
                 'feature.media.cutInEditor.letterExitMs' | transloco
               }}</label>
               <input
+                [attr.aria-label]="'feature.media.cutInEditor.letterExitMs' | transloco"
                 class="bg-ui-input border-ui-border-panel text-ui-text rounded-ui-sm box-border w-full border border-solid px-1.5 py-1 text-right text-[12px] outline-none disabled:opacity-50"
                 name="cut-in-layer-letter-exit-ms"
                 type="number"
@@ -400,6 +422,7 @@
               }}</span>
               <label class="text-ui-muted text-[11px]">{{ 'feature.media.cutInEditor.letterFromX' | transloco }}</label>
               <input
+                [attr.aria-label]="'feature.media.cutInEditor.letterFromX' | transloco"
                 class="bg-ui-input border-ui-border-panel text-ui-text rounded-ui-sm box-border w-full border border-solid px-1.5 py-1 text-right text-[12px] outline-none disabled:opacity-50"
                 name="cut-in-layer-letter-from-x"
                 type="number"
@@ -412,6 +435,7 @@
               />
               <label class="text-ui-muted text-[11px]">{{ 'feature.media.cutInEditor.letterFromY' | transloco }}</label>
               <input
+                [attr.aria-label]="'feature.media.cutInEditor.letterFromY' | transloco"
                 class="bg-ui-input border-ui-border-panel text-ui-text rounded-ui-sm box-border w-full border border-solid px-1.5 py-1 text-right text-[12px] outline-none disabled:opacity-50"
                 name="cut-in-layer-letter-from-y"
                 type="number"
@@ -426,6 +450,7 @@
                 'feature.media.cutInEditor.letterFromScale' | transloco
               }}</label>
               <input
+                [attr.aria-label]="'feature.media.cutInEditor.letterFromScale' | transloco"
                 class="bg-ui-input border-ui-border-panel text-ui-text rounded-ui-sm box-border w-full border border-solid px-1.5 py-1 text-right text-[12px] outline-none disabled:opacity-50"
                 name="cut-in-layer-letter-from-scale"
                 type="number"
@@ -440,6 +465,7 @@
                 'feature.media.cutInEditor.letterFromRotate' | transloco
               }}</label>
               <input
+                [attr.aria-label]="'feature.media.cutInEditor.letterFromRotate' | transloco"
                 class="bg-ui-input border-ui-border-panel text-ui-text rounded-ui-sm box-border w-full border border-solid px-1.5 py-1 text-right text-[12px] outline-none disabled:opacity-50"
                 name="cut-in-layer-letter-from-rotate"
                 type="number"
@@ -454,6 +480,7 @@
                 'feature.media.cutInEditor.letterFromOpacity' | transloco
               }}</label>
               <input
+                [attr.aria-label]="'feature.media.cutInEditor.letterFromOpacity' | transloco"
                 class="bg-ui-input border-ui-border-panel text-ui-text rounded-ui-sm box-border w-full border border-solid px-1.5 py-1 text-right text-[12px] outline-none disabled:opacity-50"
                 name="cut-in-layer-letter-from-opacity"
                 type="number"
@@ -468,6 +495,7 @@
                 'feature.media.cutInEditor.letterFromBlur' | transloco
               }}</label>
               <input
+                [attr.aria-label]="'feature.media.cutInEditor.letterFromBlur' | transloco"
                 class="bg-ui-input border-ui-border-panel text-ui-text rounded-ui-sm box-border w-full border border-solid px-1.5 py-1 text-right text-[12px] outline-none disabled:opacity-50"
                 name="cut-in-layer-letter-from-blur"
                 type="number"
@@ -480,6 +508,7 @@
               />
               <label class="text-ui-muted text-[11px]">{{ 'feature.media.cutInEditor.letterCurve' | transloco }}</label>
               <select
+                [attr.aria-label]="'feature.media.cutInEditor.letterCurve' | transloco"
                 class="bg-ui-input border-ui-border-panel text-ui-text rounded-ui-sm box-border w-full border border-solid p-1 text-[12px] outline-none disabled:opacity-50"
                 name="cut-in-layer-letter-curve"
                 [ngModel]="detail.curve"
@@ -514,6 +543,7 @@
       <div class="grid grid-cols-[3.6rem_minmax(0,1fr)] items-center gap-x-1.5 gap-y-1">
         <label class="text-ui-muted text-[11px]">{{ 'feature.media.cutInEditor.fillFrom' | transloco }}</label>
         <input
+          [attr.aria-label]="'feature.media.cutInEditor.fillFrom' | transloco"
           class="bg-ui-input border-ui-border-panel rounded-ui-sm box-border h-7 w-full border border-solid p-0.5 disabled:opacity-50"
           name="cut-in-layer-fill-from"
           type="color"
@@ -521,7 +551,7 @@
           [disabled]="!isEditable()"
         />
         <label
-          class="text-ui-muted col-span-2 flex cursor-pointer items-center gap-1 py-0.5 text-[11px] select-none [&_input]:size-3.5 [&_input]:[accent-color:var(--ui-accent)]"
+          class="text-ui-muted col-span-2 flex min-h-6 cursor-pointer items-center gap-1 py-0.5 text-[11px] select-none [&_input]:size-3.5 [&_input]:[accent-color:var(--ui-accent)]"
         >
           <input
             type="checkbox"
@@ -533,6 +563,7 @@
         </label>
         <label class="text-ui-muted text-[11px]">{{ 'feature.media.cutInEditor.fillShape' | transloco }}</label>
         <select
+          [attr.aria-label]="'feature.media.cutInEditor.fillShape' | transloco"
           class="bg-ui-input border-ui-border-panel text-ui-text rounded-ui-sm box-border w-full border border-solid p-1 text-[12px] outline-none disabled:opacity-50"
           name="cut-in-layer-fill-shape-any"
           [(ngModel)]="fillShape"
@@ -545,6 +576,7 @@
         @if (fillRepeats) {
           <label class="text-ui-muted text-[11px]">{{ 'feature.media.cutInEditor.fillScale' | transloco }}</label>
           <input
+            [attr.aria-label]="'feature.media.cutInEditor.fillScale' | transloco"
             class="bg-ui-input border-ui-border-panel text-ui-text rounded-ui-sm box-border w-full border border-solid px-1.5 py-1 text-right text-[12px] outline-none disabled:opacity-50"
             name="cut-in-layer-fill-scale"
             type="number"
@@ -557,6 +589,7 @@
         @if (fillGradient) {
           <label class="text-ui-muted text-[11px]">{{ 'feature.media.cutInEditor.fillTo' | transloco }}</label>
           <input
+            [attr.aria-label]="'feature.media.cutInEditor.fillTo' | transloco"
             class="bg-ui-input border-ui-border-panel rounded-ui-sm box-border h-7 w-full border border-solid p-0.5 disabled:opacity-50"
             name="cut-in-layer-fill-to"
             type="color"
@@ -564,7 +597,7 @@
             [disabled]="!isEditable()"
           />
           <label
-            class="text-ui-muted col-span-2 flex cursor-pointer items-center gap-1 py-0.5 text-[11px] select-none [&_input]:size-3.5 [&_input]:[accent-color:var(--ui-accent)]"
+            class="text-ui-muted col-span-2 flex min-h-6 cursor-pointer items-center gap-1 py-0.5 text-[11px] select-none [&_input]:size-3.5 [&_input]:[accent-color:var(--ui-accent)]"
           >
             <input
               type="checkbox"
@@ -577,6 +610,7 @@
           @if (fillHasMid) {
             <label class="text-ui-muted text-[11px]">{{ 'feature.media.cutInEditor.fillMid' | transloco }}</label>
             <input
+              [attr.aria-label]="'feature.media.cutInEditor.fillMid' | transloco"
               class="bg-ui-input border-ui-border-panel rounded-ui-sm box-border h-7 w-full border border-solid p-0.5 disabled:opacity-50"
               name="cut-in-layer-fill-mid"
               type="color"
@@ -586,6 +620,7 @@
           }
           <label class="text-ui-muted text-[11px]">{{ 'feature.media.cutInEditor.fillAngle' | transloco }}</label>
           <input
+            [attr.aria-label]="'feature.media.cutInEditor.fillAngle' | transloco"
             class="bg-ui-input border-ui-border-panel text-ui-text rounded-ui-sm box-border w-full border border-solid px-1.5 py-1 text-right text-[12px] outline-none disabled:opacity-50"
             name="cut-in-layer-fill-angle"
             type="number"
@@ -596,7 +631,7 @@
       </div>
     }
 
-    <div class="grid grid-cols-[2.6rem_minmax(0,1fr)_auto] items-center gap-x-1.5 gap-y-1">
+    <div class="grid grid-cols-[3.6rem_minmax(0,1fr)_auto] items-center gap-x-1.5 gap-y-1">
       <cut-in-track-field
         label="X"
         name="cut-in-layer-x"
@@ -616,6 +651,7 @@
 
       <label class="text-ui-muted text-[11px]">{{ 'feature.media.cutInEditor.widthLabel' | transloco }}</label>
       <input
+        [attr.aria-label]="'feature.media.cutInEditor.widthLabel' | transloco"
         class="bg-ui-input border-ui-border-panel text-ui-text rounded-ui-sm col-span-2 box-border w-full border border-solid px-1.5 py-1 text-right text-[12px] outline-none disabled:opacity-50"
         name="cut-in-layer-width"
         type="number"
@@ -624,6 +660,7 @@
       />
       <label class="text-ui-muted text-[11px]">{{ 'feature.media.cutInEditor.heightLabel' | transloco }}</label>
       <input
+        [attr.aria-label]="'feature.media.cutInEditor.heightLabel' | transloco"
         class="bg-ui-input border-ui-border-panel text-ui-text rounded-ui-sm col-span-2 box-border w-full border border-solid px-1.5 py-1 text-right text-[12px] outline-none disabled:opacity-50"
         name="cut-in-layer-height"
         type="number"
@@ -670,6 +707,7 @@
 
       <label class="text-ui-muted text-[11px]">{{ 'feature.media.cutInEditor.skewXLabel' | transloco }}</label>
       <input
+        [attr.aria-label]="'feature.media.cutInEditor.skewXLabel' | transloco"
         class="bg-ui-input border-ui-border-panel text-ui-text rounded-ui-sm col-span-2 box-border w-full border border-solid px-1.5 py-1 text-right text-[12px] outline-none disabled:opacity-50"
         name="cut-in-layer-skew-x"
         type="number"
@@ -680,6 +718,7 @@
       />
       <label class="text-ui-muted text-[11px]">{{ 'feature.media.cutInEditor.skewYLabel' | transloco }}</label>
       <input
+        [attr.aria-label]="'feature.media.cutInEditor.skewYLabel' | transloco"
         class="bg-ui-input border-ui-border-panel text-ui-text rounded-ui-sm col-span-2 box-border w-full border border-solid px-1.5 py-1 text-right text-[12px] outline-none disabled:opacity-50"
         name="cut-in-layer-skew-y"
         type="number"
@@ -691,6 +730,7 @@
 
       <label class="text-ui-muted text-[11px]">{{ 'feature.media.cutInEditor.clipLabel' | transloco }}</label>
       <select
+        [attr.aria-label]="'feature.media.cutInEditor.clipLabel' | transloco"
         class="bg-ui-input border-ui-border-panel text-ui-text rounded-ui-sm col-span-2 box-border w-full border border-solid p-1 text-[12px] outline-none disabled:opacity-50"
         name="cut-in-layer-clip"
         [(ngModel)]="clip"
@@ -703,6 +743,7 @@
 
       <label class="text-ui-muted text-[11px]">{{ 'feature.media.cutInEditor.wipeLabel' | transloco }}</label>
       <select
+        [attr.aria-label]="'feature.media.cutInEditor.wipeLabel' | transloco"
         class="bg-ui-input border-ui-border-panel text-ui-text rounded-ui-sm col-span-2 box-border w-full border border-solid p-1 text-[12px] outline-none disabled:opacity-50"
         name="cut-in-layer-wipe"
         [(ngModel)]="wipeShape"
@@ -728,6 +769,7 @@
 
       <label class="text-ui-muted text-[11px]">{{ 'feature.media.cutInEditor.crumbleLabel' | transloco }}</label>
       <select
+        [attr.aria-label]="'feature.media.cutInEditor.crumbleLabel' | transloco"
         class="bg-ui-input border-ui-border-panel text-ui-text rounded-ui-sm col-span-2 box-border w-full border border-solid p-1 text-[12px] outline-none disabled:opacity-50"
         name="cut-in-layer-crumble"
         [(ngModel)]="crumbleShape"
@@ -753,6 +795,7 @@
 
       <label class="text-ui-muted text-[11px]">{{ 'feature.media.cutInEditor.startMsLabel' | transloco }}</label>
       <input
+        [attr.aria-label]="'feature.media.cutInEditor.startMsLabel' | transloco"
         class="bg-ui-input border-ui-border-panel text-ui-text rounded-ui-sm col-span-2 box-border w-full border border-solid px-1.5 py-1 text-right text-[12px] outline-none disabled:opacity-50"
         name="cut-in-layer-start"
         type="number"
@@ -762,6 +805,7 @@
       />
       <label class="text-ui-muted text-[11px]">{{ 'feature.media.cutInEditor.endMsLabel' | transloco }}</label>
       <input
+        [attr.aria-label]="'feature.media.cutInEditor.endMsLabel' | transloco"
         class="bg-ui-input border-ui-border-panel text-ui-text rounded-ui-sm col-span-2 box-border w-full border border-solid px-1.5 py-1 text-right text-[12px] outline-none disabled:opacity-50"
         name="cut-in-layer-end"
         type="number"
@@ -774,6 +818,7 @@
       <div class="border-ui-border-panel flex items-center gap-1.5 border-t border-solid pt-2">
         <label class="text-ui-muted shrink-0 text-[11px]">{{ 'feature.media.cutInEditor.easing' | transloco }}</label>
         <select
+          [attr.aria-label]="'feature.media.cutInEditor.easing' | transloco"
           class="bg-ui-input border-ui-border-panel text-ui-text rounded-ui-sm box-border w-full border border-solid p-1 text-[12px] outline-none disabled:opacity-50"
           name="cut-in-layer-easing"
           [(ngModel)]="easingHere"
@@ -796,6 +841,7 @@
       <div class="grid grid-cols-[3.6rem_minmax(0,1fr)] items-center gap-x-1.5 gap-y-1">
         <label class="text-ui-muted text-[11px]">{{ 'feature.media.cutInEditor.effect' | transloco }}</label>
         <select
+          [attr.aria-label]="'feature.media.cutInEditor.effect' | transloco"
           class="bg-ui-input border-ui-border-panel text-ui-text rounded-ui-sm box-border w-full border border-solid p-1 text-[12px] outline-none disabled:opacity-50"
           name="cut-in-layer-effect"
           [(ngModel)]="effect"
@@ -808,6 +854,7 @@
         @if (effect !== 'none') {
           <label class="text-ui-muted text-[11px]">{{ 'feature.media.cutInEditor.effectStrength' | transloco }}</label>
           <input
+            [attr.aria-label]="'feature.media.cutInEditor.effectStrength' | transloco"
             class="bg-ui-input border-ui-border-panel text-ui-text rounded-ui-sm box-border w-full border border-solid px-1.5 py-1 text-right text-[12px] outline-none disabled:opacity-50"
             name="cut-in-layer-effect-strength"
             type="number"
@@ -820,6 +867,7 @@
         @if (effectHasColor) {
           <label class="text-ui-muted text-[11px]">{{ 'feature.media.cutInEditor.effectColor' | transloco }}</label>
           <input
+            [attr.aria-label]="'feature.media.cutInEditor.effectColor' | transloco"
             class="bg-ui-input border-ui-border-panel rounded-ui-sm box-border h-7 w-full border border-solid p-0.5 disabled:opacity-50"
             name="cut-in-layer-effect-color"
             type="color"
@@ -829,6 +877,7 @@
         }
         <label class="text-ui-muted text-[11px]">{{ 'feature.media.cutInEditor.look' | transloco }}</label>
         <select
+          [attr.aria-label]="'feature.media.cutInEditor.look' | transloco"
           class="bg-ui-input border-ui-border-panel text-ui-text rounded-ui-sm box-border w-full border border-solid p-1 text-[12px] outline-none disabled:opacity-50"
           name="cut-in-layer-look"
           [(ngModel)]="look"
@@ -849,6 +898,7 @@
       <div class="grid grid-cols-[3.6rem_minmax(0,1fr)] items-center gap-x-1.5 gap-y-1">
         <label class="text-ui-muted text-[11px]">{{ 'feature.media.cutInEditor.entrance' | transloco }}</label>
         <select
+          [attr.aria-label]="'feature.media.cutInEditor.entrance' | transloco"
           class="bg-ui-input border-ui-border-panel text-ui-text rounded-ui-sm box-border w-full border border-solid p-1 text-[12px] outline-none disabled:opacity-50"
           name="cut-in-layer-entrance"
           [(ngModel)]="entrance"
@@ -861,6 +911,7 @@
         </select>
         <label class="text-ui-muted text-[11px]">{{ 'feature.media.cutInEditor.exit' | transloco }}</label>
         <select
+          [attr.aria-label]="'feature.media.cutInEditor.exit' | transloco"
           class="bg-ui-input border-ui-border-panel text-ui-text rounded-ui-sm box-border w-full border border-solid p-1 text-[12px] outline-none disabled:opacity-50"
           name="cut-in-layer-exit"
           [(ngModel)]="exit"
@@ -873,6 +924,7 @@
         </select>
         <label class="text-ui-muted text-[11px]">{{ 'feature.media.cutInEditor.presetMs' | transloco }}</label>
         <input
+          [attr.aria-label]="'feature.media.cutInEditor.presetMs' | transloco"
           class="bg-ui-input border-ui-border-panel text-ui-text rounded-ui-sm box-border w-full border border-solid px-1.5 py-1 text-right text-[12px] outline-none disabled:opacity-50"
           name="cut-in-layer-preset-ms"
           type="number"

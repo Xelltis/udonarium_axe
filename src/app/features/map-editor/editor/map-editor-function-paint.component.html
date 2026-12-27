@@ -759,6 +759,7 @@
           <span class="text-ui-muted">{{ 'feature.mapEditor.function.triggerWarpHeight' | transloco }}</span>
           <ui-carry-height-field
             testId="trigger-warp-height"
+            [label]="'feature.boardSwitch.carryHeight' | transloco"
             fieldClass="bg-ui-input rounded-ui-sm px-1 py-0.5"
             [height]="warpHeight()"
             (heightChange)="setTriggerPaint({ warpHeight: writeCarryHeight($event) })"

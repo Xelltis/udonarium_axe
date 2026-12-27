@@ -4,6 +4,7 @@ import {
   CHARASHEET_SYSTEMS,
   CHARAXIV_SYSTEMS,
   ImportSystem,
+  YTSHEET_SYSTEMS,
 } from '@axe/domain/character/import/import-systems';
 
 /**
@@ -119,7 +120,7 @@ export const IMPORT_SOURCES: ImportSourceDef[] = [
       name: 'full',
       icon: 'partial',
       resource: 'full',
-      ability: 'partial',
+      ability: 'full',
       skillTable: 'none',
       systemData: 'full',
       chatPalette: 'partial',
@@ -140,14 +141,14 @@ export const IMPORT_SOURCES: ImportSourceDef[] = [
     levels: {
       name: 'full',
       icon: 'none',
-      resource: 'partial',
+      resource: 'full',
       ability: 'full',
       skillTable: 'full',
       systemData: 'full',
       chatPalette: 'partial',
       dicebot: 'full',
       color: 'none',
-      memo: 'partial',
+      memo: 'full',
       externalUrl: 'none',
     },
   },
@@ -158,7 +159,7 @@ export const IMPORT_SOURCES: ImportSourceDef[] = [
     inputMethods: ['pasteJson', 'urlAutoFetch'],
     fetch: 'fetch',
     systemsCoverageKey: 'feature.character.import.capability.coverage.ytsheet',
-    systems: [{ name: 'ソード・ワールド2.5', verified: true }, { name: 'アリアンロッドRPG 2E' }],
+    systems: YTSHEET_SYSTEMS,
     levels: {
       name: 'full',
       icon: 'none',

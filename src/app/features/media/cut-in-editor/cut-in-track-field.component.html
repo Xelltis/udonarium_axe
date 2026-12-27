@@ -1,6 +1,7 @@
 <label class="text-ui-muted text-[11px]">{{ label() }}</label>
 @if (slider()) {
   <input
+    [attr.aria-label]="label()"
     class="w-full [accent-color:var(--ui-accent)] disabled:opacity-50"
     type="range"
     [attr.name]="name()"
@@ -11,6 +12,7 @@
   />
 } @else {
   <input
+    [attr.aria-label]="label()"
     class="bg-ui-input border-ui-border-panel text-ui-text rounded-ui-sm box-border w-full border border-solid px-1.5 py-1 text-right text-[12px] outline-none disabled:opacity-50"
     type="number"
     [attr.name]="name()"
@@ -21,7 +23,7 @@
   />
 }
 <button
-  class="text-ui-dim hover:text-ui-accent m-0 inline-flex size-5 items-center justify-center border-none bg-transparent p-0 shadow-none disabled:opacity-40 [&_.material-icons]:text-[13px]!"
+  class="text-ui-dim hover:text-ui-accent m-0 inline-flex size-6 items-center justify-center border-none bg-transparent p-0 shadow-none disabled:opacity-40 [&_.material-icons]:text-[13px]!"
   type="button"
   [class.text-ui-accent!]="keyed()"
   [disabled]="!editable()"

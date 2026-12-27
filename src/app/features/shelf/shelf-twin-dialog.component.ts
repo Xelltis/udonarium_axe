@@ -22,6 +22,7 @@ export class ShelfTwinDialogComponent implements ModalContent {
   protected readonly ways = TWIN_WAYS;
   protected readonly message = this.option?.message ?? '';
   readonly modalTitle = this.option?.title ?? '';
+  readonly modalFitsContent = true;
 
   constructor() {
     afterNextRender(() => this.buttons()[0]?.nativeElement.focus());

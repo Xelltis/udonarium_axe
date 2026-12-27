@@ -28,6 +28,7 @@ import { CutInBgmComponent } from '@axe/features/media/cut-in-bgm/cut-in-bgm.com
 import { FileSelecterComponent } from '@axe/ui/components/file-selecter/file-selecter.component';
 import { OpenUrlComponent } from '@axe/ui/components/open-url/open-url.component';
 import { PieceModelFieldsComponent } from '@axe/ui/components/piece-model-fields/piece-model-fields.component';
+import { KeyPressDirective } from '@axe/ui/directives/key-press.directive';
 import { SafePipe } from '@axe/ui/pipes/safe.pipe';
 import { TranslocoModule } from '@jsverse/transloco';
 
@@ -39,7 +40,7 @@ const STAND_IN_MAX_SIZE = 1200;
   changeDetection: ChangeDetectionStrategy.OnPush,
   selector: 'cut-in-editor',
   templateUrl: './cut-in-editor.component.html',
-  imports: [FormsModule, SafePipe, TranslocoModule, PieceModelFieldsComponent],
+  imports: [KeyPressDirective, FormsModule, SafePipe, TranslocoModule, PieceModelFieldsComponent],
 })
 export class CutInEditorComponent {
   private readonly modalService = inject(ModalService);

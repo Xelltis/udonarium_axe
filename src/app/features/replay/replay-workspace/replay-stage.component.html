@@ -35,7 +35,7 @@
       @for (bucket of timeline().buckets; track $index) {
         <span
           class="bg-ui-dim/40 min-h-px flex-1 rounded-t-[1px]"
-          [class.bg-ui-accent]="bucket.index <= cursor()"
+          [class.bg-ui-accent!]="bucket.index <= cursor()"
           [style.height.%]="bucket.ratio * 100"
         ></span>
       }

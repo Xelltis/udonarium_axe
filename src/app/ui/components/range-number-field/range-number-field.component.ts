@@ -19,6 +19,8 @@ export class UiRangeNumberFieldComponent {
   readonly min = input.required<number>();
   /** The most the fields offer. */
   readonly max = input.required<number>();
+  /** What the number is of, for a reader to whom it is read out; null where the group about it says so. */
+  readonly label = input<string | null>(null);
   /** The `name` the slider carries, for a spec to find it by. */
   readonly rangeName = input<string | null>(null);
   /** The `name` the typed field carries, for a spec to find it by. */

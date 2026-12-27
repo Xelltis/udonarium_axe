@@ -43,6 +43,7 @@
         </button>
         @if (group.name.length > 0) {
           <input
+            [attr.aria-label]="'feature.whiteBoard.settings.name' | transloco"
             class="min-w-0 flex-1 border-0 bg-transparent p-0 outline-none"
             [value]="group.name"
             (change)="emit({ kind: 'renameGroup', group, name: $any($event.target).value })"
@@ -59,6 +60,7 @@
         <div
           class="flex items-center gap-1 p-1"
           [class.bg-ui-hover]="activeLayerId() === layer.id"
+          appKeyPress
           (click)="emit({ kind: 'chooseLayer', layer })"
         >
           <button

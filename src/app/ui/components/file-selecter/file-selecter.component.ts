@@ -15,6 +15,7 @@ import { isAccountAvatar } from '@axe/domain/peer/account-avatar';
 import { UiEmptyStateComponent } from '@axe/ui/components/empty-state/empty-state.component';
 import { ImageEditQueue } from '@axe/ui/components/image-editor/image-edit-queue.service';
 import { TextTooltipDirective } from '@axe/ui/directives/text-tooltip.directive';
+import { FileNamePipe } from '@axe/ui/pipes/file-name.pipe';
 import { SafePipe } from '@axe/ui/pipes/safe.pipe';
 import { TranslocoModule } from '@jsverse/transloco';
 
@@ -23,7 +24,7 @@ import { TranslocoModule } from '@jsverse/transloco';
   templateUrl: './file-selecter.component.html',
   host: { class: 'block' },
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [TextTooltipDirective, FormsModule, SafePipe, TranslocoModule, UiEmptyStateComponent],
+  imports: [FileNamePipe, FormsModule, SafePipe, TextTooltipDirective, TranslocoModule, UiEmptyStateComponent],
 })
 export class FileSelecterComponent implements ModalContent {
   private readonly modalService = inject(ModalService);

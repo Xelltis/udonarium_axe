@@ -1,6 +1,7 @@
 import { ChangeDetectionStrategy, Component, effect, ElementRef, inject, viewChild } from '@angular/core';
 import { SkinService, SkinSnapshot } from '@axe/application/ui/skin.service';
 import { scopedTokens } from '@axe/domain/ui/skin-alias';
+import { STANDARD_TOKENS } from '@axe/domain/ui/skin-standard';
 import { SkinPickerComponent } from '@axe/features/skin/skin-picker/skin-picker.component';
 import { DiceMatComponent } from '@axe/ui/components/dice-roll-stage/dice-mat.component';
 import { TranslocoModule } from '@jsverse/transloco';
@@ -38,7 +39,7 @@ export class SkinPanelComponent {
 
   constructor() {
     effect(() => {
-      const tokens = scopedTokens(this.skins.editedTokens());
+      const tokens = scopedTokens(this.skins.editedTokens() ?? STANDARD_TOKENS[this.editing()]);
       // The query is read here rather than asserted: an effect declared in the constructor
       // can run before the view exists, and a required read would throw the effect away
       // before it ever painted. Reading the signal brings it back once the stage is there.

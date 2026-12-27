@@ -1,8 +1,8 @@
 <button
   type="button"
   class="rounded-ui-sm text-ui-dim hover:bg-ui-hover hover:text-ui-text flex size-6 cursor-pointer items-center justify-center border border-solid border-transparent bg-transparent transition-colors [&_i]:text-[18px]!"
-  [class.border-ui-accent]="isOpen()"
-  [class.text-ui-accent]="isOpen()"
+  [class.border-ui-accent!]="isOpen()"
+  [class.text-ui-accent!]="isOpen()"
   [title]="'ui.iconPicker.open' | transloco: { name: value() }"
   aria-haspopup="listbox"
   [attr.aria-expanded]="isOpen()"
@@ -21,7 +21,7 @@
     <i class="material-icons text-ui-dim text-[16px]!" aria-hidden="true">search</i>
     <input
       #search
-      class="rounded-ui-sm bg-ui-input text-ui-text min-w-0 grow border-none px-1 py-0.5 text-[11px] outline-none"
+      class="rounded-ui-sm bg-ui-input text-ui-text min-h-6 min-w-0 grow border-none px-1 py-0.5 text-[11px] outline-none"
       [ngModel]="query()"
       name="icon-picker-search"
       [placeholder]="'ui.iconPicker.search' | transloco"
@@ -31,7 +31,7 @@
     @if (clearable()) {
       <button
         type="button"
-        class="rounded-ui-sm border-ui-border-panel text-ui-muted hover:bg-ui-menu-hover shrink-0 cursor-pointer border border-solid bg-transparent px-1.5 py-0.5 text-[10px] transition-colors"
+        class="rounded-ui-sm border-ui-border-panel text-ui-muted hover:bg-ui-menu-hover min-h-6 shrink-0 cursor-pointer border border-solid bg-transparent px-1.5 py-0.5 text-[10px] transition-colors"
         data-testid="icon-picker-clear"
         (click)="pick('')"
       >
@@ -41,7 +41,7 @@
   </div>
 
   <div
-    class="grid min-h-0 flex-1 grid-cols-[repeat(auto-fill,minmax(34px,1fr))] content-start gap-0.5 overflow-y-auto p-1"
+    class="flex min-h-0 flex-1 flex-wrap content-start gap-0.5 overflow-y-auto p-1"
     role="listbox"
     data-testid="icon-picker-list"
   >
@@ -50,8 +50,8 @@
         <button
           type="button"
           class="rounded-ui-sm hover:bg-ui-menu-hover hover:text-ui-accent text-ui-text flex size-8 cursor-pointer items-center justify-center border border-solid border-transparent bg-transparent transition-colors [&_i]:text-[20px]!"
-          [class.border-ui-accent]="name === value()"
-          [class.bg-ui-selected]="name === value()"
+          [class.border-ui-accent!]="name === value()"
+          [class.bg-ui-selected!]="name === value()"
           role="option"
           [attr.aria-selected]="name === value()"
           [title]="name"

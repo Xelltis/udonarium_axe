@@ -330,7 +330,7 @@
             @for (past of pastThrows(); track $index) {
               <li
                 class="rounded-ui-sm border-ui-border-panel flex min-w-0 flex-col items-center gap-0.5 border border-solid px-0.5 py-1"
-                [class.border-ui-accent]="$first"
+                [class.border-ui-accent!]="$first"
               >
                 <span class="flex gap-px">
                   @for (face of past; track $index) {
@@ -385,8 +385,8 @@
               <button
                 type="button"
                 class="rounded-ui-sm border-ui-border-panel bg-ui-panel text-ui-text relative flex min-w-0 cursor-pointer flex-col items-center justify-center gap-px border border-solid p-0 disabled:cursor-default"
-                [class.border-ui-accent]="wonSpots().has(spot)"
-                [class.bg-ui-accent-bg]="wonSpots().has(spot)"
+                [class.border-ui-accent!]="wonSpots().has(spot)"
+                [class.bg-ui-accent-bg!]="wonSpots().has(spot)"
                 [class.opacity-40]="phase() === 'shown' && !wonSpots().has(spot)"
                 [style.height.px]="section.key === 'evenMoney' ? 52 : 42"
                 [attr.data-testid]="'sicbo-spot-' + spot"
@@ -413,13 +413,15 @@
               >
                 @switch (section.key) {
                   @case ('evenMoney') {
-                    <span class="flex items-baseline gap-1">
+                    <span class="flex flex-wrap items-baseline justify-center gap-x-1">
                       <span
                         class="text-[20px] leading-none font-extrabold"
                         [class.text-ui-accent]="spot === 'small' || spot === 'big'"
                         >{{ 'feature.sicbo.spot.' + spot | transloco }}</span
                       >
-                      <span class="text-[10px]">{{ 'feature.sicbo.spotHint.' + spot | transloco }}</span>
+                      <span class="text-[10px] whitespace-nowrap">{{
+                        'feature.sicbo.spotHint.' + spot | transloco
+                      }}</span>
                     </span>
                   }
                   @case ('totals') {
@@ -583,7 +585,7 @@
         @for (row of rows(); track row.peerId) {
           <li
             class="border-ui-border-panel bg-ui-panel flex items-center gap-1.5 rounded-full border border-solid px-2 py-0.5 text-[11px]"
-            [class.border-ui-accent]="row.mine"
+            [class.border-ui-accent!]="row.mine"
             [attr.data-testid]="'sicbo-bet-row' + (row.mine ? '-mine' : '')"
             [attr.title]="row.stakeLabel"
           >
@@ -640,7 +642,7 @@
     <span class="leading-none font-bold tabular-nums" [class]="over ? 'text-[16px]' : 'text-[22px]'">{{
       formatPoints(points())
     }}</span>
-    <span class="text-[11px]" [class]="over ? 'text-[#8b949e]' : 'text-ui-muted'">{{
+    <span class="text-[11px]" [class]="over ? 'text-[#c9d1d9]' : 'text-ui-muted'">{{
       'feature.minigame.pointsUnit' | transloco
     }}</span>
     @if (myChange(); as change) {

@@ -1,23 +1,24 @@
 import {
   asString,
   ImportedCharacter,
-  ImportedField,
-  ImportedGroup,
   ImportedParam,
   ImportedSection,
   ImportedStatus,
   isNonEmptyScalar,
-  paletteWords,
   toFiniteNumber,
 } from '@axe/domain/character/import/imported-character';
 import {
   asArray,
-  buildOtherSection,
   buildParallelSection,
   charasheetCharacterOf,
   isCharasheetGame,
 } from '@axe/domain/character/import/system-profiles/charasheet-shared';
-import { ITEM_COLUMNS, WEAPON_COLUMNS } from '@axe/domain/character/import/system-profiles/coc-charasheet-shared';
+import {
+  CocSkills,
+  damageBonusLines,
+  ITEM_COLUMNS,
+  WEAPON_COLUMNS,
+} from '@axe/domain/character/import/system-profiles/coc-charasheet-shared';
 
 interface SkillCategory {
   prefix: string;
@@ -116,38 +117,14 @@ const DERIVED: { key: string; label: string }[] = [
   { key: 'NA14', label: '知識' },
 ];
 
-const EXCLUDED_KEYS = new Set([
-  'pc_name',
-  'color',
-  'base64Image',
-  'url',
-  'pc_making_environ',
-  'pc_id',
-  'password',
-  'pc_password',
-  'game',
-  'dmg_bonus',
-  'SAN_Left',
-  'SAN_Max',
-  'SAN_Danger',
-]);
-
-interface CocSkill {
-  category: string;
-  name: string;
-  value: number;
-}
-
-function isStructuredKey(key: string): boolean {
-  return (
-    EXCLUDED_KEYS.has(key) ||
-    /^NA\d+$/.test(key) ||
-    /^(NP|NS|NM)\d+$/.test(key) ||
-    /^T(BA|FA|AA|CA|KA)/.test(key) ||
-    key.startsWith('arms_') ||
-    key.startsWith('item_')
-  );
-}
+/** The skills taken in one field or another, each with the key the sheet keeps the field under. */
+const SKILL_FIELD_KEYS: Readonly<Record<string, string>> = {
+  運転: 'unten_bunya',
+  製作: 'seisaku_bunya',
+  操縦: 'main_souju_norimono',
+  母国語: 'mylang_name',
+  芸術: 'geijutu_bunya',
+};
 
 /** Whether the pasted json is an archive sheet under the `coc` system token. */
 export function isCoc6CharasheetCharacter(parsed: unknown): boolean {
@@ -185,8 +162,8 @@ function buildParams(record: Record<string, unknown>): ImportedParam[] {
   return params;
 }
 
-function collectSkills(record: Record<string, unknown>): CocSkill[] {
-  const skills: CocSkill[] = [];
+function collectSkills(record: Record<string, unknown>): CocSkills {
+  const skills = new CocSkills();
   for (const category of SKILL_CATEGORIES) {
     const totals = asArray(record[`${category.prefix}P`]);
     const bases = asArray(record[`${category.prefix}D`]);
@@ -194,37 +171,18 @@ function collectSkills(record: Record<string, unknown>): CocSkill[] {
     const rowCount = Math.max(totals.length, bases.length, category.names.length + customNames.length);
 
     for (let i = 0; i < rowCount; i++) {
-      const name =
-        i < category.names.length ? category.names[i] : asString(customNames[i - category.names.length]).trim();
-      if (name === '') continue;
-
-      const total = toFiniteNumber(totals[i], NaN);
-      const base = toFiniteNumber(bases[i], NaN);
-      const value = Number.isFinite(total) ? total : base;
-      if (!Number.isFinite(value)) continue;
-
-      skills.push({ category: category.label, name, value });
+      const fixed: string | undefined = category.names[i];
+      const name = fixed ?? customNames[i - category.names.length];
+      skills.add(category.label, name, fixed && record[SKILL_FIELD_KEYS[fixed]], totals[i], bases[i]);
     }
   }
   return skills;
 }
 
-function buildSkillSection(skills: CocSkill[]): ImportedSection | null {
-  if (skills.length === 0) return null;
-  const groupsByCategory = new Map<string, ImportedField[]>();
-  for (const skill of skills) {
-    const fields = groupsByCategory.get(skill.category) ?? [];
-    fields.push({ label: skill.name, value: skill.value, kind: 'number' });
-    groupsByCategory.set(skill.category, fields);
-  }
-  const groups: ImportedGroup[] = [...groupsByCategory.entries()].map(([label, fields]) => ({ label, fields }));
-  return { label: '技能', groups };
-}
-
 function buildPalette(
   params: ImportedParam[],
   statuses: ImportedStatus[],
-  skills: CocSkill[],
+  skills: CocSkills,
   record: Record<string, unknown>
 ): string {
   const lines: string[] = ['CCB<=50 【1D100ロール】'];
@@ -239,11 +197,9 @@ function buildPalette(
 
   if (statuses.some((status) => status.label === '正気度')) lines.push('◆正気度', 'CCB<={正気度} 【正気度ロール】');
 
-  const skillLines = skills.map((skill) => `CCB<={${skill.name}} 【${paletteWords(skill.name)}】`);
+  const skillLines = skills.paletteLines('CCB<=');
   if (skillLines.length > 0) lines.push('◆技能', ...skillLines);
-
-  const damageBonus = asString(record['dmg_bonus']).trim();
-  if (damageBonus !== '' && damageBonus !== '0') lines.push('◆戦闘', `${damageBonus} 【ダメージボーナス】`);
+  lines.push(...damageBonusLines(record));
 
   return lines.join('\n');
 }
@@ -267,10 +223,9 @@ export function buildCoc6CharasheetCharacter(parsed: unknown): ImportedCharacter
   character.statuses = statuses;
   character.params = params;
   character.sections = [
-    buildSkillSection(skills),
+    skills.section(),
     buildParallelSection('武器', 'arms_name', WEAPON_COLUMNS, record),
     buildParallelSection('所持品', 'item_name', ITEM_COLUMNS, record),
-    buildOtherSection(record, isStructuredKey),
   ].filter((section): section is ImportedSection => section != null);
 
   character.commands = buildPalette(params, statuses, skills, record);

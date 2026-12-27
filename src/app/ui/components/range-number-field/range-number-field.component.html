@@ -1,6 +1,7 @@
 <input
   type="range"
-  class="flex-1 [accent-color:var(--ui-accent)] disabled:cursor-not-allowed disabled:opacity-50"
+  class="min-w-0 flex-1 [accent-color:var(--ui-accent)] disabled:cursor-not-allowed disabled:opacity-50"
+  [attr.aria-label]="label()"
   [ngModel]="value()"
   (ngModelChange)="value.set($event)"
   [min]="min()"
@@ -11,6 +12,7 @@
 <input
   type="number"
   class="rounded-ui-sm border-ui-border-panel bg-ui-input text-ui-text focus:border-ui-accent w-[4.5em] border border-solid px-1.5 py-1 text-right text-[13px] transition-colors outline-none disabled:cursor-not-allowed disabled:opacity-50"
+  [attr.aria-label]="label()"
   [ngModel]="value()"
   (ngModelChange)="value.set($event)"
   [min]="min()"

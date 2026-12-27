@@ -34,6 +34,7 @@
       @let list = autoCompleteListSignal();
       @if ((list.length === 1 && list[0] !== text()) || list.length > 1) {
         <select
+          [attr.aria-label]="'feature.inventory.panel.displayCandidates' | transloco"
           class="absolute -top-5 left-[15] z-10 box-border w-[calc(100%-155px)] min-w-55 resize-none overflow-y-auto font-sans opacity-80"
           #completeSelect
           size="5"

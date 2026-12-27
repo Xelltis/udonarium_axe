@@ -92,7 +92,7 @@ describe('RoomFilesService', () => {
       const room = new File(['x'], 'room.zip');
 
       await expect(service.loadAgreed(room)).resolves.toBe(true);
-      expect(load).toHaveBeenCalledWith([room], undefined, { check: 'agreed' });
+      expect(load).toHaveBeenCalledWith([room], undefined, { check: 'agreed', tellsItself: true });
     });
 
     it('loads nothing for a seat that may not change the table', async () => {

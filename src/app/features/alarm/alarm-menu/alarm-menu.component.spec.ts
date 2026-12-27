@@ -136,5 +136,30 @@ describe('AlarmMenuComponent', () => {
       component.changeAlarmTime();
       expect(component.alarmTime).toBe(3600);
     });
+
+    it('is written in minutes and seconds, seconds past a minute going over into the minutes', async () => {
+      const root = fixture.nativeElement as HTMLElement;
+      const box = (name: string) => root.querySelector<HTMLInputElement>(`input[name="${name}"]`)!;
+      const write = async (name: string, value: string) => {
+        box(name).value = value;
+        box(name).dispatchEvent(new Event('input'));
+        box(name).dispatchEvent(new Event('blur'));
+        fixture.changeDetectorRef.markForCheck();
+        await fixture.whenStable();
+      };
+      component.alarmTime = 60;
+      fixture.detectChanges();
+      await fixture.whenStable();
+
+      await write('alarmMinutes', '5');
+      expect(component.alarmTime).toBe(300);
+
+      await write('alarmTime', '90');
+      expect(component.alarmTime).toBe(390);
+      expect([box('alarmMinutes').value, box('alarmTime').value]).toEqual(['6', '30']);
+
+      await write('alarmMinutes', '');
+      expect(component.alarmTime).toBe(30);
+    });
   });
 });

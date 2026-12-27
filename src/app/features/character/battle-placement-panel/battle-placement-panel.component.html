@@ -25,6 +25,7 @@
     <div class="flex items-center gap-2">
       @if (distances().length > 0) {
         <select
+          [attr.aria-label]="'feature.zone.placement.distance' | transloco"
           class="rounded-ui-sm border-ui-border-panel bg-ui-input text-ui-text box-border min-w-0 flex-1 border border-solid px-2 py-1 text-[13px]"
           data-testid="placement-distance-row"
           (change)="chooseDistance($event)"

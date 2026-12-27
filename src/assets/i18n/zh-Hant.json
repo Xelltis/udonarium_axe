@@ -7,6 +7,28 @@
       "off": "OFF"
     },
     "hiddenName": "？？？",
+    "colour": {
+      "red": "紅",
+      "orange": "橙",
+      "brown": "棕",
+      "yellow": "黃",
+      "green": "綠",
+      "cyan": "淺藍",
+      "blue": "藍",
+      "purple": "紫",
+      "pink": "粉",
+      "white": "白",
+      "gray": "灰",
+      "black": "黑"
+    },
+    "seat": {
+      "viewOnly": "旁觀期間只能觀看",
+      "cannotMakeCharacter": "這個席位不能建立角色。可能是旁觀席位，或GM禁止了建立"
+    },
+    "confirm": {
+      "delete": "要刪除「{{name}}」。它會從房間裡消失，無法恢復。確定嗎？"
+    },
+    "copyFailed": "無法複製。請選取文字後手動複製",
     "button": {
       "ok": "確定",
       "cancel": "取消",
@@ -279,7 +301,7 @@
         "tabsHint": "一個都不選時，會聽所有分頁。選擇之後，其他分頁的發言不會傳給AI，寫了稱呼也不會行動（給AI席位的密語會傳到）",
         "pieces": "AI操作的棋子",
         "noPieces": "還沒有",
-        "piecesHint": "是帶有NPC標記的棋子，以及由這個席位擁有的棋子。NPC標記可以在棋子的右鍵選單「設為NPC」中新增"
+        "piecesHint": "是帶有NPC標記的棋子，以及由這個席位擁有的棋子。NPC標記可以在棋子的選單「設為NPC」中新增"
       },
       "instructions": {
         "heading": "給AI GM的指示",
@@ -683,7 +705,8 @@
         "gatherWithAway": "{{name}}（連同桌面外的{{count}}個）",
         "allies": "同盟:",
         "players": "玩家:",
-        "playersHint": "勾選的玩家會共享這個隊伍的棋子的視野，也可以用第一人稱從那些棋子觀看。如果大家一起移動一個棋子，請把那個棋子編入隊伍，再勾選玩家。"
+        "playersHint": "勾選的玩家會共享這個隊伍的棋子的視野，也可以用第一人稱從那些棋子觀看。如果大家一起移動一個棋子，請把那個棋子編入隊伍，再勾選玩家。",
+        "partyName": "隊伍名稱"
       }
     },
     "hotbar": {
@@ -740,7 +763,7 @@
         "soundOnly": "只播放聲音",
         "dock": "跟隨棋子",
         "takesInCaster": "以範圍內為對象時，也包括自己的棋子",
-        "takesInCasterHint": "使用範圍右鍵選單的「以範圍內為對象」時，所跟隨的棋子自身也會成為對象",
+        "takesInCasterHint": "使用範圍選單的「以範圍內為對象」時，所跟隨的棋子自身也會成為對象",
         "unchosen": "（請選擇）",
         "iconAuto": "根據內容自動決定",
         "colorAuto": "使用類別的顏色",
@@ -1392,7 +1415,7 @@
         "brakeHint": "像停下唱片一樣，邊降低音高邊停止",
         "resetEffects": "關閉所有效果",
         "cueSet": "在現在的位置放置標記 {{ slot }}",
-        "cueJump": "跳到標記 {{ slot }}。右鍵點擊可清除標記",
+        "cueJump": "跳到標記 {{ slot }}。右鍵點擊或長按可清除標記",
         "quantize": "量化",
         "quantizeHint": "切換樂曲會等到下一小節的開頭，跳到標記會等到下一拍。標記也會放在拍子上",
         "tab": {
@@ -1401,7 +1424,7 @@
           "mix": "混音"
         },
         "padEmpty": "空的打擊墊。GM按下後可以選擇要分配的音訊",
-        "padFire": "播放{{ name }}（音效播放一次，環境音為開關，BGM為切換樂曲）。GM可以右鍵點擊移除",
+        "padFire": "播放{{ name }}（音效播放一次，環境音為開關，BGM為切換樂曲）。GM可以右鍵點擊或長按移除",
         "padPickerTitle": "分配給打擊墊 {{ slot }} 的音訊",
         "beatLight": "節拍燈光",
         "beatLightHint": "隨著樂曲的節拍，讓所有人的畫面邊緣柔和發光。發光不會快於每秒3次",
@@ -1536,6 +1559,7 @@
         "handOverConfirm": "把{{from}}的{{count}}張手牌轉交給{{to}}。卡牌會蓋著移動（在公開給所有人的房間裡保持正面）。"
       },
       "deckDialog": {
+        "title": "用圖片製作牌堆",
         "hint": "每張帶有相同標籤的圖片做成1張卡牌，合成一個牌堆。",
         "tag": "圖片標籤",
         "tagUnset": "（請選擇）",
@@ -1692,7 +1716,7 @@
         "saving": "儲存中 {{percent}}%",
         "save": "儲存",
         "description": "說明",
-        "descriptionHint": "會出現在滑鼠移到骰子上時的顯示裡"
+        "descriptionHint": "會出現在滑鼠移到骰子上或按下骰子時的顯示裡"
       },
       "tableSetting": {
         "title": "骰子表設定",
@@ -2640,7 +2664,7 @@
         "hideName": "隱藏名稱",
         "hideBuff": "隱藏增益",
         "untargetable": "不能被設為目標",
-        "untargetableHint": "開啟後，無論用ta:或rand的候選、目標清單、右鍵選單的目標等任何方法，都不能把這個棋子設為目標。用於記錄筆記或資源的棋子",
+        "untargetableHint": "開啟後，無論用ta:或rand的候選、目標清單、棋子選單的目標等任何方法，都不能把這個棋子設為目標。用於記錄筆記或資源的棋子",
         "positionX": "位置 X",
         "positionY": "位置 Y",
         "rotate": "旋轉",
@@ -2913,6 +2937,7 @@
         "makeSecretShort": "隱秘",
         "clearSecretShort": "解除"
       },
+      "loading": "正在讀取檔案…",
       "tooLarge": {
         "one": "「{{name}}」太大，無法讀取（{{limits}}）",
         "many": "「{{name}}」等{{count}}項之外也太大，無法讀取（{{limits}}）",
@@ -2922,6 +2947,8 @@
         "separator": "、",
         "shrunkOne": "zip中有1張圖片太大，已縮小到{{mb}}MB以內並讀取",
         "shrunkMany": "zip中有{{count}}張圖片太大，已縮小到{{mb}}MB以內並讀取",
+        "unreadOne": "無法讀取「{{name}}」。檔案已損壞，或是不支援的類型",
+        "unreadMany": "無法讀取「{{name}}」以及另外{{count}}個檔案。檔案已損壞，或是不支援的類型",
         "sentenceSeparator": "。"
       },
       "removal": {
@@ -3127,7 +3154,7 @@
         "successNoImage": "已生成角色棋子（未能取得圖片，請之後再設定）。",
         "systemUnknown": "已匯入。貼上倉庫的URL時，特技表和發言範本也會一起匯入。",
         "sourceAppspot": "角色卡倉庫(character-sheets.appspot.com)：貼上JSON或角色URL（自動取得）",
-        "sourceYtsheet": "ゆとシートⅡ(SW2.5、AR2E)：貼上角色URL（自動取得），或貼上?mode=json的JSON",
+        "sourceYtsheet": "ゆとシートⅡ：貼上角色URL（自動取得），或貼上?mode=json的JSON",
         "unsupported": "不支援的URL。請貼上CCFOLIA的棋子JSON。",
         "unsupportedCharaxiv": "不支援從CharaXiv的URL取得。請貼上用CharaXiv的「複製到CCFOLIA用」輸出的JSON。",
         "fetchFailed": "取得失敗。可能是通訊錯誤或URL不正確。也請嘗試貼上原始JSON。",
@@ -3135,7 +3162,7 @@
           "title": "支援狀況（服務×資料種類）",
           "systemsTitle": "支援的遊戲系統清單",
           "legend": "✅支援 / 🔸部分 / 🔁經由CCFOLIA / ✖不支援",
-          "verifiedNote": "★＝可用專用配置最佳化匯入的系統。沒有標記的為通用匯入（保留名稱、主要項目和資料的結構）。",
+          "verifiedNote": "★＝連同資源、能力值和可以擲骰的聊天面板一起匯入的系統（不清楚擲骰方式的系統沒有面板）。沒有標記的系統按角色卡頁面上的標題匯入資料。",
           "source": {
             "ccfolia": "CCFOLIA格式",
             "charasheet": "角色保管所",
@@ -3164,9 +3191,9 @@
           },
           "coverage": {
             "ccfolia": "不依賴系統（取決於輸出服務的系統）",
-            "charasheet": "通用匯入所有託管系統（★為專用最佳化）",
-            "appspot": "通用匯入所有託管系統（★為專用最佳化、Saikoro Fiction系列為特技表）",
-            "ytsheet": "Sword World 2.5、Arianrhod RPG 2E 專用匯入",
+            "charasheet": "按頁面上的標題匯入所有系統（★還包括資源、能力值和面板）",
+            "appspot": "按頁面上的標題匯入所有系統（★還包括資源、能力值和面板；Saikoro Fiction系列為特技表）",
+            "ytsheet": "按頁面上的標題匯入10個系統（★還包括能力值和面板）",
             "charaxiv": "經由「複製到CCFOLIA用」匯入"
           }
         }
@@ -3857,6 +3884,7 @@
         "fogModeHint": "簡單模式下，揭開過一次的迷霧不會恢復，保持明亮；發現的敵人無論移動到哪裡都知道位置。普通模式下迷霧不會恢復，但離開的地方會變暗，敵人移到未踏足處也會跟丟。困難模式下，離開視野就會恢復為未踏足",
         "fogColor": "迷霧的顏色",
         "fogReset": "重置迷霧",
+        "fogResetConfirm": "要把這個桌面上已揭開的迷霧全部恢復為未踏足。無法復原。確定嗎？",
         "openRoomSettings": "打開房間設定",
         "roomSettingsHint": "移動範圍、ZOC、預設骰子機器人是整個房間的設定",
         "sectionMoveRange": "移動範圍",
@@ -4638,7 +4666,7 @@
       },
       "displaySetting": {
         "title": "桌上螢幕",
-        "intro": "這是面向實體跑團的設定，設想多人圍著一台大螢幕觀看。開啟上面的推薦設定後，除實際尺寸以外的項目都會設好。",
+        "intro": "這是面向實體跑團的設定，設想多人圍著一台大螢幕觀看。開啟下面的推薦設定後，除實際尺寸以外的項目都會設好。",
         "sectionView": "視角",
         "seatView": "自己的視角",
         "viewMode_auto": "自動（依照桌面）",
@@ -5172,6 +5200,7 @@
         "fullSyncRequestedFromServer": "已向房間伺服器請求重新同步房間資料。",
         "timeoutLabel": "秒以上無法通訊的參加者資訊顯示在聊天中",
         "showDetail": "顯示詳情",
+        "myTime": "目前時間：",
         "linkDirect": "直接",
         "linkTurn": "經由中繼伺服器",
         "linkRelayedOnly": "僅經由他人",
@@ -5723,7 +5752,7 @@
       },
       "messageSetting": {
         "sectionChatTools": "聊天工具",
-        "chatToolsHint": "這是滑鼠移到發言上時出現的按鈕排列。只是這台裝置的排列，可以新增、移除、重新排序。",
+        "chatToolsHint": "這是滑鼠移到發言上或長按發言時出現的按鈕排列。只是這台裝置的排列，可以新增、移除、重新排序。",
         "arrangeChatTools": "重新排列聊天工具",
         "sectionText": "文字",
         "fontSize": "文字大小",
@@ -6253,7 +6282,7 @@
         "style": "大小、字型、顏色",
         "normal": "標準",
         "clearColor": "取消顏色",
-        "applyRuby": "擲骰",
+        "applyRuby": "加上",
         "removeRuby": "取消注音",
         "clearBubble": "取消氣泡顏色",
         "bubbleOf": "把氣泡設為{{color}}",
@@ -6672,6 +6701,57 @@
         "role_object": "3D物件",
         "terrainModel": "用3D模型繪製的地形",
         "terrainModelClear": "移除模型"
+      },
+      "stamps": {
+        "door-single": "門",
+        "door-double": "雙開門",
+        "door-open": "打開的門",
+        "door-portcullis": "吊閘",
+        "door-secret": "暗門",
+        "door-archway": "拱門通道",
+        "stair-up": "上行樓梯",
+        "stair-down": "下行樓梯",
+        "stair-spiral": "螺旋樓梯",
+        "stair-ladder": "梯子",
+        "stair-ramp": "斜坡",
+        "furniture-table": "桌子",
+        "furniture-chair": "椅子",
+        "furniture-bed": "床",
+        "furniture-chest": "寶箱",
+        "furniture-bookshelf": "書架",
+        "furniture-barrel": "木桶",
+        "furniture-fireplace": "壁爐",
+        "furniture-throne": "王座",
+        "furniture-crate": "木箱",
+        "furniture-desk": "書桌",
+        "nature-tree": "樹",
+        "nature-pine": "針葉樹",
+        "nature-bush": "灌木叢",
+        "nature-rock": "岩石",
+        "nature-boulder": "巨石",
+        "nature-well": "水井",
+        "nature-pond": "池塘",
+        "nature-mushroom": "蘑菇",
+        "nature-stump": "樹樁",
+        "dungeon-pillar": "柱子",
+        "dungeon-statue": "雕像",
+        "dungeon-altar": "祭壇",
+        "dungeon-brazier": "火盆",
+        "dungeon-trap": "陷阱",
+        "dungeon-lever": "拉桿",
+        "dungeon-cage": "籠子",
+        "dungeon-sarcophagus": "石棺",
+        "dungeon-rubble": "瓦礫",
+        "marker-pin": "圖釘",
+        "marker-x": "叉號",
+        "marker-star": "星星",
+        "marker-arrow": "箭頭",
+        "marker-skull": "骷髏",
+        "marker-flag": "旗幟",
+        "marker-exclamation": "驚嘆號",
+        "marker-question": "問號",
+        "marker-target": "靶心",
+        "marker-footprints": "腳印"
       },
       "stampCategories": {
         "door": "門",
@@ -7130,7 +7210,8 @@
         "backAfterJoin": "無法進入房間，因此重新讀取了開始時的房間。沒有儲存的更改不會恢復。",
         "whileJoining": "進入房間的途中，不能設為開始時的房間。"
       },
-      "restoreUnreadable": "無法讀取這份快照的房間。"
+      "restoreUnreadable": "無法讀取這份快照的房間。",
+      "captureFailed": "無法儲存快照。瀏覽器的空間可能不足。可以用選單裡的「儲存」把房間留成檔案"
     },
     "mobile": {
       "menu": "選單",
@@ -7179,9 +7260,13 @@
         },
         "export": "匯出",
         "import": "讀取",
+        "openedEmpty": "這份記錄裡什麼都沒有，無法開啟",
+        "openedLive": "仍在記錄中。停止記錄後即可開啟",
+        "exportFailed": "無法匯出記錄。請再試一次",
+        "importFailed": "無法讀取記錄。請確認檔案是重播的zip",
         "withAssets": "也包括圖片",
         "noRecordings": "沒有已儲存的記錄",
-        "noRecordingsHint": "按畫面上的「無記錄」，選擇「開始記錄」，就會開始記錄。",
+        "noRecordingsHint": "按「開始記錄」，就會記錄發言和棋子的移動。也可以從畫面上的「無記錄」開始。",
         "soloRoom": "獨自一人的桌面",
         "showIncidental": "也播放附帶的聲音",
         "showSystem": "也顯示進出房間和設定更改",
@@ -7271,6 +7356,7 @@
         "begin": "編輯",
         "hint": "按下某一行，就能選擇插入位置。排序、刪除、修改台詞也在這裡。原來的記錄會保留。",
         "save": "另存為新記錄",
+        "saveFailed": "無法儲存編輯後的記錄。瀏覽器的空間可能不足",
         "revert": "全部恢復",
         "cancel": "放棄",
         "up": "上移一格",
@@ -7302,7 +7388,9 @@
         "removeCount": "刪除{{count}}行",
         "insertAfter": "會插入到{{time}}那一行之後",
         "insertAtEnd": "會插入到末尾",
-        "keysHint": "按Delete刪除、按Alt+↑↓移動、按Enter改寫"
+        "keysHint": "按Delete刪除、按Alt+↑↓移動、按Enter改寫",
+        "insertKind": "插入記錄的種類",
+        "actor": "記錄中的參與者"
       },
       "surface": {
         "floor": "地面",
@@ -7641,7 +7729,7 @@
       "builderKeepsHint": "結束後也不恢復變動的部分（毒、再生）",
       "builderStacks": "疊加",
       "builderStacksHint": "加到同名增益上（不覆蓋）",
-      "builderExtends": "輪數也相加",
+      "builderExtends": "輪數也疊加",
       "builderExtendsHint": "加到剩餘輪數上（不取較長的一方）",
       "builderEffectTimingHint": "每次計數時變動的量在什麼時候變動。不選擇則為剩餘輪數減少時（不消失的增益為輪結束時）",
       "copy": "複製",
@@ -7649,7 +7737,7 @@
       "buffCount": "{{n}}項",
       "groupCount": "增益 {{n}}個",
       "selectHint": "選擇條形後，可以在這裡修改名稱和剩餘輪數",
-      "emptyHint": "請右鍵點擊棋子來加上增益，或在聊天中輸入 &!名稱/狀態/+/2/3",
+      "emptyHint": "請右鍵點擊（手機上長按）棋子來加上增益，或在聊天中輸入 &!名稱/狀態/+/2/3",
       "overflow": "{{n}}R以上",
       "nowMarker": "現在",
       "zoomIn": "放大",
@@ -7668,7 +7756,8 @@
       "sweepRoundsWhat": "剩餘{{n}}R的增益",
       "sweepNameWhat": "「{{name}}」",
       "sweepConfirm": "從整桌移除{{what}}（{{characters}}個、{{buffs}}個）。確定嗎？",
-      "sweepDone": "已從整桌移除{{what}}（{{characters}}個、{{buffs}}個）"
+      "sweepDone": "已從整桌移除{{what}}（{{characters}}個、{{buffs}}個）",
+      "amount": "數值"
     },
     "whiteBoard": {
       "defaultName": "白板",
@@ -7726,7 +7815,7 @@
         "path": "折線"
       },
       "editor": {
-        "ink": "墨水顏色",
+        "ink": "墨水",
         "width": "粗細",
         "fontSize": "文字大小",
         "clear": "全部清除",
@@ -8008,7 +8097,8 @@
       "readIn": "讀取",
       "readFailed": "這個檔案無法作為這台裝置的排列讀取",
       "checklist": "從清單中選擇",
-      "checklistHint": "取消勾選後會從工具列移除，勾選後會加到末尾。要重新排序時，請關閉清單，用把手移動。"
+      "checklistHint": "取消勾選後會從工具列移除，勾選後會加到末尾。要重新排序時，請關閉清單，用把手移動。",
+      "itemName": "項目名稱"
     },
     "boardSwitch": {
       "panelTitle": "開關 - {{name}}",
@@ -8295,8 +8385,9 @@
         "name": "名稱",
         "value": "數值",
         "uses": "使用它的開關",
-        "add": "相加",
+        "add": "新增",
         "resetAll": "全部恢復為0",
+        "resetAllConfirm": "要把所有旗標恢復為0。現在的值無法恢復。確定嗎？",
         "remove": "刪除這個旗標",
         "empty": "還沒有旗標。開關第一次更改它時也會建立。",
         "nameTaken": "已經有這個名稱的旗標"
@@ -8437,7 +8528,8 @@
       "timerStopPlaceholder": "要停止的計時器標題",
       "timerStopHint": "停止所有以這個標題執行的計時器。不會執行被停止的計時器的「時間到時」動作。",
       "timersFull": "房間裡最多同時執行{{max}}個計時器",
-      "timerPanel": "計時器"
+      "timerPanel": "計時器",
+      "actionKind": "動作種類"
     },
     "awayNotice": {
       "whisper": {
@@ -8465,7 +8557,7 @@
     },
     "scenarioPack": {
       "tabExport": "匯出",
-      "tabAdd": "相加",
+      "tabAdd": "新增",
       "exportHint": "只把所選的東西做成1個zip。選擇場景時，也會放入所用的桌面、登場角色、切入演出。",
       "addHint": "從匯出的zip或房間的zip中，把所選的東西加到這個房間。現有的東西不會消失。",
       "kind": {
@@ -8527,9 +8619,9 @@
       "search": "按名稱尋找",
       "notFound": "沒有找到",
       "empty": {
-        "piece": "還沒有棋子。右鍵點擊桌面上的棋子選擇「放入架子」，或拖到這裡，就會放入",
+        "piece": "還沒有棋子。右鍵點擊（手機上長按）桌面上的棋子選擇「放入架子」，或拖到這裡，就會放入",
         "sheet": "還沒有範本。選擇棋子後按上面的按鈕，就會放入它的角色卡",
-        "thing": "還沒有任何東西。右鍵點擊地形或卡牌等選擇「放入架子」，或拖到這裡，就會放入",
+        "thing": "還沒有任何東西。右鍵點擊（手機上長按）地形或卡牌等選擇「放入架子」，或拖到這裡，就會放入",
         "room": "還沒有房間。取名後按「把這個房間存入架子」，就會放入現在的房間"
       },
       "keepChosen": {
@@ -8566,6 +8658,7 @@
       "refused": {
         "withheld": "被隱藏著，內容沒有送達，因此不能放入架子",
         "faceHidden": "看不到正面或點數，因此不能放入架子",
+        "sealed": "蓋住的骰子的點數只在這個瀏覽器裡，因此不能放入架子。請公開後再放入",
         "undisclosed": "內容沒有公開，因此不能放入架子",
         "notYours": "不能操作這個棋子，因此不能放入架子"
       },
@@ -8772,7 +8865,7 @@
           "title": "部位 - {{name}}",
           "add": "新增部位（名稱和HP連著寫）",
           "example": "頭30 右臂20 左臂20",
-          "addButton": "相加",
+          "addButton": "新增",
           "sets": "一次新增",
           "set_humanoid": "人型",
           "set_beast": "四足",
@@ -8871,7 +8964,7 @@
       "noLineup": "在左右兩側都放上棋子後就能播放。",
       "playForRoom": "播放給所有人",
       "playHere": "只有自己看",
-      "otherWays": "也可以從聊天的《vs》、遙控器、開關、棋子的右鍵選單中使用。",
+      "otherWays": "也可以從聊天的《vs》、遙控器、開關、棋子的選單中使用。",
       "watcherPlaysHere": "旁觀期間，只能在自己的畫面上播放。",
       "lineupHeading": "左右兩組",
       "lineupHint": "由GM把桌面上的棋子分到左右。以組播放時，如果回合中的棋子在組裡，就由該棋子攻擊，對側的棋子（最多4個）受到攻擊。",
@@ -9212,6 +9305,7 @@
     "featureGuide": {
       "title": "功能指南",
       "intro": "按場面列出Axe能做的事。帶有按鈕的項目，可以直接從這裡打開。按Ctrl+K後，隨時都能按名稱尋找。",
+      "introTouch": "按場面列出Axe能做的事。帶有按鈕的項目，可以直接從這裡打開。在上面的欄中，可以按名稱或想做的事尋找。",
       "searchPlaceholder": "尋找功能（名稱、想做的事）",
       "count": "{{count}}項",
       "sections": "場面",
@@ -9248,7 +9342,8 @@
           },
           "pieces": {
             "title": "放置棋子",
-            "body": "抓住「放置」Dock的「角色」搬到桌面。也可以按下後再按桌面來放置。"
+            "body": "抓住「放置」Dock的「角色」搬到桌面。也可以按下後再按桌面來放置。",
+            "bodyTouch": "在選單的「放置」中選擇「角色」，再按桌面上想放置的地方。"
           },
           "music": {
             "title": "播放BGM",
@@ -9266,7 +9361,8 @@
           },
           "piece": {
             "title": "建立、匯入自己的棋子",
-            "body": "抓住「放置」Dock的「角色」搬到桌面，就會產生棋子。要從角色卡網站帶入時，請把URL貼到選單「存檔與讀檔」的「匯入角色」。"
+            "body": "抓住「放置」Dock的「角色」搬到桌面，就會產生棋子。要從角色卡網站帶入時，請把URL貼到選單「存檔與讀檔」的「匯入角色」。",
+            "bodyTouch": "在選單的「放置」中選擇「角色」後按桌面，就會產生棋子。要從角色卡網站帶入時，請把URL貼到選單「存檔與讀檔」的「匯入角色」。"
           },
           "dice": {
             "title": "在聊天中擲骰子",
@@ -9274,11 +9370,13 @@
           },
           "move": {
             "title": "移動棋子",
-            "body": "抓住棋子來搬動。方向用滑鼠移到棋子上時出現的把手改變。"
+            "body": "抓住棋子來搬動。方向用滑鼠移到棋子上時出現的把手改變。",
+            "bodyTouch": "用手指抓住棋子來搬動。方向用按下棋子時出現的把手改變。"
           },
           "resource": {
             "title": "改變HP",
-            "body": "在滑鼠移到棋子上時出現的卡片中，按HP旁邊的「－」「＋」。也可以輸入數字來改變。"
+            "body": "在滑鼠移到棋子上時出現的卡片中，按HP旁邊的「－」「＋」。也可以輸入數字來改變。",
+            "bodyTouch": "在按下棋子時出現的卡片中，按HP旁邊的「－」「＋」。也可以輸入數字來改變。"
           }
         },
         "guest": {
@@ -9288,7 +9386,8 @@
           },
           "view": {
             "title": "移動視角",
-            "body": "按住左鍵拖曳會平行移動，按住右鍵拖曳會旋轉和傾斜。用滾輪拉近和拉遠。"
+            "body": "按住左鍵拖曳會平行移動，按住右鍵拖曳會旋轉和傾斜。用滾輪拉近和拉遠。",
+            "bodyTouch": "用一根手指拖曳會平行移動，用兩根手指轉動會旋轉和傾斜。兩指張開會拉近，捏合會拉遠。"
           },
           "talk": {
             "title": "在聊天中說話",
@@ -16473,6 +16572,7 @@
     "defaultTitle": "計時器",
     "title": "標題",
     "time": "時間",
+    "minuteUnit": "分",
     "timeUnit": "秒",
     "includeSelf": "包括自己",
     "sound": "聲音",

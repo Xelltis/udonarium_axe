@@ -12,7 +12,7 @@
           type="button"
           class="rounded-ui-sm border-ui-border-panel hover:border-ui-accent flex flex-1 cursor-pointer flex-col items-start gap-0.5 border border-solid px-2.5 py-1.5 transition-colors"
           [class.bg-ui-accent-bg]="editing() === ladder.mode"
-          [class.border-ui-accent]="editing() === ladder.mode"
+          [class.border-ui-accent!]="editing() === ladder.mode"
           [attr.aria-pressed]="editing() === ladder.mode"
           [attr.data-testid]="'skin-ladder-' + ladder.mode"
           (click)="editLadder(ladder.mode)"
@@ -41,7 +41,7 @@
           <button
             type="button"
             class="rounded-ui-sm border-ui-border-panel hover:border-ui-accent flex cursor-pointer flex-col gap-1 overflow-hidden border border-solid p-0 transition-colors"
-            [class.border-ui-accent]="chosen() === skin.id"
+            [class.border-ui-accent!]="chosen() === skin.id"
             [class.shadow-ui-sm]="chosen() === skin.id"
             [attr.aria-pressed]="chosen() === skin.id"
             [attr.data-testid]="'skin-' + skin.id"
@@ -63,7 +63,9 @@
                 <span class="h-1 flex-1 rounded-full" [style.background-color]="swatches().get(skin.id)!.ink"></span>
               </span>
             </span>
-            <span class="text-ui-text w-full truncate px-1 pb-1 text-center text-[10.5px]">
+            <span
+              class="text-ui-text flex min-h-7 w-full items-center justify-center px-0.5 pb-1 text-center text-[10.5px]/tight"
+            >
               {{ 'feature.skin.name_' + skin.id | transloco }}
             </span>
           </button>
@@ -77,9 +79,11 @@
       <button
         type="button"
         class="rounded-ui-sm border-ui-border-panel hover:border-ui-accent flex cursor-pointer flex-col overflow-hidden border border-solid p-0 transition-colors"
-        [class.border-ui-accent]="chosen() === custom"
+        [class.border-ui-accent!]="chosen() === custom"
         [attr.aria-pressed]="chosen() === custom"
         data-testid="skin-custom"
+        [attr.aria-label]="'feature.skin.group_custom' | transloco"
+        [title]="'feature.skin.group_custom' | transloco"
         (click)="pick(custom)"
       >
         <span class="flex h-9 w-20 items-end p-1" [style.background-color]="customSwatch().ground">
@@ -110,7 +114,7 @@
       track slider.field
     ) {
       <label class="text-ui-text narrow:flex-wrap narrow:gap-y-0.5 flex items-center gap-2 text-[12px] select-none">
-        <span class="narrow:basis-full w-[7.5em] shrink-0">{{ 'feature.skin.' + slider.field | transloco }}</span>
+        <span class="narrow:basis-full w-[8.5em] shrink-0">{{ 'feature.skin.' + slider.field | transloco }}</span>
         <input
           type="range"
           class="min-w-0 flex-1 [accent-color:var(--ui-accent)]"
@@ -260,7 +264,8 @@
             class="rounded-ui-sm size-5 shrink-0 cursor-pointer border border-solid border-black/25 p-0 transition-transform hover:scale-125"
             [class]="mat().color === color ? 'shadow-[0_0_0_2px_var(--ui-accent)]' : ''"
             [style.background-color]="color"
-            [attr.aria-label]="color"
+            [attr.aria-label]="color | colourName | transloco"
+            [title]="color | colourName | transloco"
             [attr.data-testid]="'skin-mat-color-' + $index"
             (click)="setMatColor(color)"
           ></button>
@@ -297,7 +302,7 @@
             <span class="w-[5em] shrink-0">{{ 'feature.skin.opacity' | transloco }}</span>
             <input
               type="range"
-              class="flex-1 [accent-color:var(--ui-accent)]"
+              class="min-w-0 flex-1 [accent-color:var(--ui-accent)]"
               min="0"
               max="100"
               step="5"

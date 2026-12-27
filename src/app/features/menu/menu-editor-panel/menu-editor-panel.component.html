@@ -10,7 +10,7 @@
         <button
           type="button"
           class="rounded-ui-sm border-ui-border-panel hover:bg-ui-menu-hover cursor-pointer border border-solid bg-transparent px-2 py-1 text-[11px] transition-colors"
-          [class.bg-ui-accent-bg]="isChosen(held)"
+          [class.bg-ui-accent-bg!]="isChosen(held)"
           [class.text-ui-accent]="isChosen(held)"
           [attr.aria-pressed]="isChosen(held)"
           [attr.data-testid]="'menu-editor-surface-' + held"
@@ -105,8 +105,8 @@
                 <button
                   type="button"
                   class="rounded-ui-sm text-ui-muted hover:text-ui-accent h-6 cursor-pointer border-none bg-transparent px-1.5 text-[11px] whitespace-nowrap transition-colors"
-                  [class.bg-ui-accent-bg]="scene() === choice"
-                  [class.text-ui-accent]="scene() === choice"
+                  [class.bg-ui-accent-bg!]="scene() === choice"
+                  [class.text-ui-accent!]="scene() === choice"
                   [class.font-semibold]="scene() === choice"
                   [attr.aria-pressed]="scene() === choice"
                   [attr.data-testid]="'menu-editor-scene-' + choice"
@@ -121,7 +121,7 @@
           <button
             type="button"
             class="rounded-ui-sm border-ui-border-panel hover:bg-ui-menu-hover flex cursor-pointer items-center gap-1 border border-solid bg-transparent px-2 py-1 text-[11px] transition-colors [&_i]:text-[15px]!"
-            [class.bg-ui-accent-bg]="listing()"
+            [class.bg-ui-accent-bg!]="listing()"
             [class.text-ui-accent]="listing()"
             [attr.aria-pressed]="listing()"
             data-testid="menu-editor-checklist-toggle"
@@ -135,7 +135,7 @@
     }
 
     @if (failed()) {
-      <p class="m-0 shrink-0 text-[11px] text-red-500" data-testid="menu-editor-failed">
+      <p class="text-ui-danger m-0 shrink-0 text-[11px]" data-testid="menu-editor-failed">
         {{ 'feature.menuEditor.readFailed' | transloco }}
       </p>
     }
@@ -229,7 +229,8 @@
           }
 
           <input
-            class="rounded-ui-sm border-ui-border-panel bg-ui-input text-ui-text w-0 min-w-16 grow border border-solid px-1 py-0.5 text-[11px] outline-none"
+            [attr.aria-label]="'feature.menuEditor.itemName' | transloco"
+            class="rounded-ui-sm border-ui-border-panel bg-ui-input text-ui-text min-h-6 w-0 min-w-16 grow border border-solid px-1 py-0.5 text-[11px] outline-none"
             [ngModel]="row.name"
             [name]="'menu-editor-name-' + row.node.id"
             [attr.data-testid]="'menu-editor-name-' + row.node.id"
@@ -238,7 +239,7 @@
 
           <button
             type="button"
-            class="rounded-ui-sm text-ui-dim flex size-6 shrink-0 cursor-pointer items-center justify-center border-none bg-transparent transition-colors hover:bg-red-500/20 hover:text-red-500 [&_i]:text-[16px]!"
+            class="rounded-ui-sm text-ui-dim hover:bg-ui-danger-bg hover:text-ui-danger flex size-6 shrink-0 cursor-pointer items-center justify-center border-none bg-transparent transition-colors [&_i]:text-[16px]!"
             [title]="'feature.menuEditor.remove' | transloco"
             [attr.data-testid]="'menu-editor-remove-' + row.node.id"
             (click)="remove(row)"

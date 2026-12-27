@@ -43,7 +43,7 @@
             class="border-ui-border-panel text-ui-text hover:bg-ui-hover m-0 h-6.5 cursor-pointer rounded-full border border-solid bg-transparent px-2.5 text-[0.9em] transition-colors"
             [class.border-ui-accent!]="chosenPreset() === preset.id"
             [class.text-ui-accent!]="chosenPreset() === preset.id"
-            [class.bg-ui-accent-bg]="chosenPreset() === preset.id"
+            [class.bg-ui-accent-bg!]="chosenPreset() === preset.id"
             [attr.aria-pressed]="chosenPreset() === preset.id"
             (click)="choosePreset(preset.id)"
           >
@@ -69,7 +69,7 @@
             class="border-ui-border-panel text-ui-muted hover:bg-ui-hover m-0 h-6.5 cursor-pointer rounded-full border border-solid bg-transparent px-2.5 text-[0.9em] transition-colors"
             [class.border-ui-accent!]="row.chosen === null"
             [class.text-ui-accent!]="row.chosen === null"
-            [class.bg-ui-accent-bg]="row.chosen === null"
+            [class.bg-ui-accent-bg!]="row.chosen === null"
             [attr.aria-pressed]="row.chosen === null"
             (click)="chooseKind(row.family, null)"
           >
@@ -82,7 +82,7 @@
               [class.border-ui-accent!]="row.chosen?.kind === kind || row.fromState?.kind === kind"
               [class.border-dashed!]="row.fromState?.kind === kind"
               [class.text-ui-accent!]="row.chosen?.kind === kind"
-              [class.bg-ui-accent-bg]="row.chosen?.kind === kind"
+              [class.bg-ui-accent-bg!]="row.chosen?.kind === kind"
               [attr.aria-pressed]="row.chosen?.kind === kind"
               [attr.data-from-state]="row.fromState?.kind === kind ? row.fromState?.name : null"
               (click)="chooseKind(row.family, kind)"

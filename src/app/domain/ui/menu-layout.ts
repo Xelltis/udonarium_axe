@@ -1,4 +1,4 @@
-import { MENU_SURFACES, MenuSurface } from '@axe/domain/ui/menu-command';
+import { isLeftOutOfBuild, MENU_SURFACES, MenuSurface } from '@axe/domain/ui/menu-command';
 
 /** One press on a menu, naming a command and, where somebody has said so, what to call it. */
 export interface MenuItem {
@@ -40,6 +40,19 @@ export type MenuLayouts = Readonly<Record<MenuSurface, MenuLayout>>;
 /** Whether the node is a small menu rather than a single press. */
 export function isMenuGroup(node: MenuNode): node is MenuGroup {
   return Array.isArray((node as MenuGroup).items);
+}
+
+/**
+ * An arrangement as the build at hand arranges it: without the commands it leaves out (see `isLeftOutOfBuild`),
+ * which it draws nowhere and which a reader could only wonder at. The arrangement itself where it holds none.
+ */
+export function menuOfBuild(layout: MenuLayout, isLeftOut: (key: string) => boolean = isLeftOutOfBuild): MenuLayout {
+  const kept = (item: MenuItem): boolean => !isLeftOut(item.command);
+  if (menuItemsOf(layout).every(kept)) return layout;
+  const nodes = layout.nodes.flatMap((node): MenuNode[] =>
+    isMenuGroup(node) ? [{ ...node, items: node.items.filter(kept) }] : kept(node) ? [node] : []
+  );
+  return { ...layout, nodes };
 }
 
 /** Every entry of a menu, the ones inside its small menus among them. */

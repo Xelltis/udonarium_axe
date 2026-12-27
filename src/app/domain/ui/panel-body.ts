@@ -19,7 +19,8 @@ export const PANEL_LOW_WIDE_PX = 600;
  * body as high as what it holds is never low, for it has whatever height it asks for. A body not
  * laid out yet, of no size, is neither. So is the body of a panel that fills the screen, as every
  * panel does on a small screen: nothing stands beside it, and it is laid out as that screen lays
- * things out, a phone's however narrow the phone.
+ * things out, a phone's however narrow the phone. Only a part that asks for more width than the
+ * screen has, as a list with a detail beside it, has such a body laid out narrow.
  */
 export interface PanelBodyFit {
   readonly narrow: boolean;
@@ -50,9 +51,14 @@ export function panelBodyFit(
   inBand = false,
   narrowAsked: readonly number[] = []
 ): PanelBodyFit {
-  const laidOut = !fillsScreen && size.width > 0 && size.height > 0;
+  const laidOut = size.width > 0 && size.height > 0;
   return {
-    narrow: laidOut && size.width < panelNarrowBelow(narrowAsked),
-    low: laidOut && !asHighAsHeld && size.width >= PANEL_LOW_WIDE_PX && (inBand || size.height < PANEL_LOW_BELOW_PX),
+    narrow: laidOut && size.width < (fillsScreen ? Math.max(0, ...narrowAsked) : panelNarrowBelow(narrowAsked)),
+    low:
+      laidOut &&
+      !fillsScreen &&
+      !asHighAsHeld &&
+      size.width >= PANEL_LOW_WIDE_PX &&
+      (inBand || size.height < PANEL_LOW_BELOW_PX),
   };
 }

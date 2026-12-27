@@ -223,9 +223,10 @@ Web Workerは起動する側のファイルと一緒に読み込まれるもの�
   生成される`src/app/domain/dice/bcdice/bcdice-importers.generated.ts`の一覧から読み込む。システムは継承の系統ごとに
   約300KBずつ`groups/`のチャンクにまとめ、翻訳はその手前の別チャンクに分ける（ビルドを1,000ファイル未満に保つため）。
   新しいシステムが一覧に無いと、そのシステムを選んでもDiceBotで振られる
-- **キャラクターシートの取り込み先のシステムを足したときと、取り込み元のサイトが入力欄を変えたときは**、スクリプトの先頭の一覧を直して
-  `node scripts/generate-charasheet-label-maps.mjs`（キャラクター保管所）か`node scripts/generate-appspot-label-maps.mjs`（キャラクターシート倉庫）を
-  リポジトリのルートで実行する。各サイトの入力ページを読んで`src/app/domain/character/import/`の`*-label-maps.generated.ts`を書き直すので、差分を確かめてコミットする
+- **キャラクターシートの取り込み先のシステムを足したときと、取り込み元のサイトが入力欄を変えたときは**、`import-systems.ts`の一覧を直して
+  `node scripts/generate-sheet-layouts.mjs archive`（キャラクター保管所。`warehouse`はキャラクターシート倉庫、`ytsheet`はゆとシート）を
+  リポジトリのルートで実行する。各サイトの入力ページの表を読んで`src/app/domain/character/import/layouts/`の`*-layouts.generated.ts`を書き直すので、差分を確かめてコミットする。
+  `--from <フォルダ>`を付けると、取ったページをそこに置き、次からはサイトに取りに行かない
 
 ## 依存の脆弱性（`npm audit`）
 

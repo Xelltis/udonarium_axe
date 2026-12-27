@@ -230,9 +230,10 @@ function numberedRows(
 ): Map<number, Map<string, unknown>> {
   const rows = new Map<number, Map<string, unknown>>();
   const pattern = new RegExp(`^${family}(\\d+)([A-Z][A-Za-z0-9]*)$`);
-  for (const [key, raw] of Object.entries(record)) {
+  for (const key of Object.keys(record)) {
     const match = pattern.exec(key);
     if (!match) continue;
+    const raw = record[key];
     const row = Number(match[1]);
     const cells = rows.get(row) ?? new Map<string, unknown>();
     cells.set(match[2], raw);
@@ -284,7 +285,7 @@ function buildEquipmentSection(record: Record<string, unknown>): ImportedSection
   }
   const longestFirst = [...slots].sort((a, b) => b.length - a.length);
   const cellsBySlot = new Map<string, Map<string, unknown>>();
-  for (const [key, raw] of Object.entries(record)) {
+  for (const key of Object.keys(record)) {
     if (!key.startsWith('armament')) continue;
     const rest = key.slice('armament'.length);
     const slot = longestFirst.find(
@@ -292,7 +293,7 @@ function buildEquipmentSection(record: Record<string, unknown>): ImportedSection
     );
     if (slot == null) continue;
     const cells = cellsBySlot.get(slot) ?? new Map<string, unknown>();
-    cells.set(rest.slice(slot.length), raw);
+    cells.set(rest.slice(slot.length), record[key]);
     cellsBySlot.set(slot, cells);
   }
 

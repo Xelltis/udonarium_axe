@@ -18,6 +18,7 @@ import {
 } from '@axe/features/character/game-character-sheet/cut-in-portrait-fit-dialog.component';
 import { ImportCharacterImgComponent } from '@axe/features/character/import-character-img/import-character-img.component';
 import { FileSelecterComponent } from '@axe/ui/components/file-selecter/file-selecter.component';
+import { KeyPressDirective } from '@axe/ui/directives/key-press.directive';
 import { SafePipe } from '@axe/ui/pipes/safe.pipe';
 import { TranslocoModule } from '@jsverse/transloco';
 
@@ -35,7 +36,7 @@ export const MAX_PORTRAIT_POSITION = 11;
   selector: 'character-portrait-panel',
   templateUrl: './character-portrait-panel.component.html',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [SafePipe, TranslocoModule],
+  imports: [KeyPressDirective, SafePipe, TranslocoModule],
   host: { class: 'flex min-w-0 flex-col gap-1.5' },
 })
 export class CharacterPortraitPanelComponent {

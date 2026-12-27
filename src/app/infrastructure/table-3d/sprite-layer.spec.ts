@@ -1,9 +1,12 @@
 import { GridType } from '@axe/domain/tabletop/grid-type';
 import { GROUND_CHUNK_SAMPLE_COUNT, GROUND_CHUNK_SAMPLES } from '@axe/domain/tabletop/ground/ground-chunk-data';
 import { groundSurfaceOf } from '@axe/domain/tabletop/ground/ground-surface';
+import { SHEET_LIFT_PX } from '@axe/domain/tabletop/world/block-faces';
 import type { TableWorldSprite } from '@axe/domain/tabletop/world/table-sprites';
+import { LYING_LIFT_PX } from '@axe/domain/tabletop/world/table-sprites';
+import { HELD_OVER_FACES } from '@axe/infrastructure/table-3d/floor-order';
 import { SHADOW_CASTERS_LAYER, SpriteLayer } from '@axe/infrastructure/table-3d/sprite-layer';
-import { FrontSide, type Material, type Mesh, type MeshBasicNodeMaterial, Texture } from 'three/webgpu';
+import { FrontSide, type Material, type Mesh, type MeshBasicNodeMaterial, Texture, Vector3 } from 'three/webgpu';
 import { vi } from 'vitest';
 
 /** A piece's picture standing up, turned to the eye. */
@@ -94,6 +97,29 @@ describe('SpriteLayer', () => {
 
     layer.set([standing('blob:hero'), standing('blob:other')]);
     expect(layer.casterCount).toBe(2);
+  });
+
+  it('draws both sides of a picture held upright nearer the eye than a block it stands against, over a sheet and under what lies on it, wherever the eye goes', () => {
+    const layer = new SpriteLayer(() => new Texture());
+    layer.set([
+      side('board#face', { kind: 'picture', url: 'blob:board' }),
+      side('board#back', { kind: 'colour', colour: '#336699' }, 0.4),
+      standing('blob:piece'),
+    ]);
+    const [face, back, piece] = layer.group.children as Mesh[];
+    const axes = { right: { x: 1, y: 0, z: 0 }, up: { x: 0, y: 0, z: 1 } };
+
+    for (const z of [600, -400]) {
+      layer.face(axes, { at: new Vector3(100, 50, z), looks: new Vector3(0, 0, -Math.sign(z)) });
+      for (const mesh of [face, back]) {
+        const nearer = Math.abs(mesh.position.z - 100);
+        expect(Math.sign(mesh.position.z - 100)).toBe(Math.sign(z));
+        expect(nearer).toBeGreaterThan(SHEET_LIFT_PX);
+        expect(nearer).toBeLessThan(LYING_LIFT_PX);
+        expect((mesh.material as Material).polygonOffsetUnits).toBe(HELD_OVER_FACES.polygonOffsetUnits);
+      }
+    }
+    expect([(piece.material as Material).polygonOffset, piece.position.toArray()]).toEqual([false, [50, 25, 50]]);
   });
 
   it('turns the back of a board to look the other way from its face', () => {

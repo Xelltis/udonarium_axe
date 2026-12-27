@@ -70,6 +70,7 @@
         }}</span>
         @if (takers().length > 0) {
           <select
+            [attr.aria-label]="'feature.card.overview.handOverTo' | transloco"
             class="border-ui-border-panel bg-ui-input text-ui-text rounded-ui-sm max-w-full cursor-pointer border border-solid px-1.5 py-0.75 text-[12px]"
             data-testid="chat-tab-hand-over"
             ngModel=""

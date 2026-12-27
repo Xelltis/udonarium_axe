@@ -75,12 +75,12 @@
     </div>
   }
   <div
-    class="rounded-t-ui-lg border-ui-border-titlebar bg-ui-titlebar text-ui-titlebar-muted relative box-border h-7 w-full border-b border-solid px-2 text-xs/7 font-medium tracking-[0.02em] select-none"
+    class="rounded-t-ui-lg border-ui-border-titlebar bg-ui-titlebar text-ui-titlebar-muted relative box-border flex h-7 w-full justify-end border-b border-solid px-2 text-xs/7 font-medium tracking-[0.02em] select-none"
     [ngClass]="
       risen()
-        ? 'flex! h-11! items-center rounded-t-2xl! px-3! text-[0.9rem]!'
+        ? 'h-11! items-center rounded-t-2xl! px-3! text-[0.9rem]!'
         : isCompact()
-          ? 'flex! h-[calc(2.75rem+env(safe-area-inset-top))]! items-center rounded-none! pt-[env(safe-area-inset-top)] pr-[max(0.75rem,env(safe-area-inset-right))]! pl-[max(0.75rem,env(safe-area-inset-left))]! text-[0.9rem]!'
+          ? 'h-[calc(2.75rem+env(safe-area-inset-top))]! items-center rounded-none! pt-[env(safe-area-inset-top)] pr-[max(0.75rem,env(safe-area-inset-right))]! pl-[max(0.75rem,env(safe-area-inset-left))]! text-[0.9rem]!'
           : ''
     "
     #titleBar
@@ -120,11 +120,12 @@
       />
     } @else if (title !== menuTitle) {
       <div
-        class="absolute top-0 right-0 flex h-7 items-center gap-0.5 px-1.5"
+        class="relative order-last -mr-2 flex h-7 shrink-0 items-center gap-0.5 self-start px-1.5"
         data-testid="panel-controls"
         [ngClass]="{
-          'top-[env(safe-area-inset-top)]! h-11! px-1!': isCompact() && !risen(),
-          'top-0! h-11! px-1!': risen(),
+          'h-11! px-1!': isCompact() || risen(),
+          '-mr-3!': risen(),
+          '-mr-[max(0.75rem,env(safe-area-inset-right))]!': isCompact() && !risen(),
           'rounded-ui shadow-ui-md bg-ui-ghost [&_button]:text-ui-text!': isGhost,
         }"
       >
@@ -205,8 +206,7 @@
     }
     @if (!dockHead()) {
       <div
-        class="block truncate"
-        [ngClass]="isCompact() ? 'min-w-0 flex-1 pr-11' : 'pr-38'"
+        class="block min-w-0 flex-1 truncate"
         [class.invisible]="contentMinimized || isGhost || showsTabs()"
         [appTextTooltip]="activePanel().titleTooltip"
       >

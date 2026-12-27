@@ -4,7 +4,7 @@ import { observeTap, TapGestureHandle, TapPoint } from '@axe/core/input/tap-gest
 
 const TOUCH_VISIBLE_MS = 2500;
 
-@Directive({ selector: '[appTextTooltip]' })
+@Directive({ selector: '[appTextTooltip]', host: { 'data-text-tooltip': '' } })
 export class TextTooltipDirective {
   private readonly el = inject(ElementRef<HTMLElement>);
   private readonly viewport = inject(ViewportService);

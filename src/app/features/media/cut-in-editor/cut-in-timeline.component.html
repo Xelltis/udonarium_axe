@@ -19,9 +19,13 @@
           [style.height.px]="tick.major ? 8 : 4"
         ></span>
         @if (tick.major) {
-          <span class="text-ui-dim absolute top-0 -translate-x-1/2 tabular-nums" [style.left.px]="tickX(tick)">{{
-            tickLabel(tick)
-          }}</span>
+          <!-- The number at the very end of the track stands before it, or it would leave the track something to scroll to. -->
+          <span
+            class="text-ui-dim absolute top-0 tabular-nums"
+            [class]="tickX(tick) > trackWidth() - 10 ? '-translate-x-full' : '-translate-x-1/2'"
+            [style.left.px]="tickX(tick)"
+            >{{ tickLabel(tick) }}</span
+          >
         }
       }
     </div>

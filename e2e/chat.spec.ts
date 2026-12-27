@@ -129,16 +129,17 @@ test.describe('the character a chat line is sent as', () => {
     expect(knob.x + knob.width).toBeLessThan(bold.x);
   });
 
-  test('writes the line in the box in the colour and on the bubble it will be shown in, as its button underlines', async ({
+  test('writes the line in the box in the colour and on the bubble it will be shown in, as its button underlines, and draws the empty box as any other field', async ({
     page,
   }) => {
+    const box = page.locator('chat-window [data-chat-input-box]');
+    const look = (element: Element) => [getComputedStyle(element).color, getComputedStyle(element).backgroundColor];
+    const plain = await box.evaluate(look);
     await page.locator('chat-window [data-testid="chat-input-color"]').click();
     const second = page.locator('chat-window').getByRole('button', { name: '持ち色2' }).locator('span');
-    const look = (element: Element) => [getComputedStyle(element).color, getComputedStyle(element).backgroundColor];
     const [color, bubble] = await second.evaluate(look);
+    expect(plain).not.toEqual([color, bubble]);
     await page.locator('chat-window').getByRole('button', { name: '持ち色2' }).click();
-    const box = page.locator('chat-window [data-chat-input-box]');
-    await expect.poll(() => box.evaluate(look)).toEqual([color, bubble]);
     await expect
       .poll(() =>
         page
@@ -149,7 +150,10 @@ test.describe('the character a chat line is sent as', () => {
     const input = chatInput(page);
     await input.click();
     await page.keyboard.type('色');
+    await expect.poll(() => box.evaluate(look)).toEqual([color, bubble]);
     await expect.poll(() => input.evaluate((element) => getComputedStyle(element).color)).toBe(color);
+    await page.keyboard.press('Backspace');
+    await expect.poll(() => box.evaluate(look)).toEqual(plain);
   });
 
   test('takes one Tab stop in the row of buttons, the arrows moving along it', async ({ page }) => {

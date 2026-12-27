@@ -6,7 +6,7 @@ import {
   type DiceOwnerCandidate,
   getDiceMenuItems,
 } from '@axe/application/tabletop/tabletop-action-helpers';
-import { ModalService } from '@axe/application/ui/modal.service';
+import { type ModalContent, ModalService } from '@axe/application/ui/modal.service';
 import { clamp } from '@axe/core/util/clamp';
 import { TranslocoModule } from '@jsverse/transloco';
 
@@ -20,7 +20,9 @@ const DEFAULT_MAX_COUNT = 30;
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [FormsModule, TranslocoModule],
 })
-export class DiceSymbolCreateDialogComponent {
+export class DiceSymbolCreateDialogComponent implements ModalContent {
+  readonly modalFitsContent = true;
+
   private readonly modalService = inject(ModalService);
 
   readonly diceItems = getDiceMenuItems();

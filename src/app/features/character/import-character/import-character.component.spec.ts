@@ -1,5 +1,6 @@
 import { TestBed } from '@angular/core/testing';
 import { CharacterImportService } from '@axe/application/character/character-import.service';
+import { RolePermissionService } from '@axe/application/permission/role-permission.service';
 import { IMPORT_DATA_TYPES, IMPORT_SOURCES } from '@axe/domain/character/import/import-capability';
 import { ImportCharacterComponent } from '@axe/features/character/import-character/import-character.component';
 import { TEST_PROVIDERS } from '@axe/testing/test-providers';
@@ -26,5 +27,14 @@ describe('ImportCharacterComponent', () => {
       expect(entries.querySelectorAll('span')).toHaveLength(IMPORT_DATA_TYPES.length);
     }
     expect(list.querySelectorAll('dd span')).toHaveLength(table.querySelectorAll('td').length);
+  });
+
+  it('says why nothing can be brought in from a seat that may not make characters', () => {
+    const mayMake = vi.spyOn(RolePermissionService.prototype, 'canMake').mockReturnValue(true);
+    expect(render().querySelector('[data-testid="character-import-closed"]')).toBeNull();
+
+    TestBed.resetTestingModule();
+    mayMake.mockReturnValue(false);
+    expect(render().querySelector('[data-testid="character-import-closed"]')).not.toBeNull();
   });
 });

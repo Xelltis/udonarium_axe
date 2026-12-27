@@ -43,6 +43,7 @@
             class="text-ui-muted hover:bg-ui-hover hover:text-ui-text mx-1 my-0 flex cursor-pointer items-center gap-1.5 rounded-sm px-2.5 py-1.5 transition-colors"
             [class.bg-ui-accent-bg!]="selectedTable?.identifier === gameTable.identifier"
             [class.text-ui-accent!]="selectedTable?.identifier === gameTable.identifier"
+            appKeyPress
             (click)="chooseGameTable(gameTable.identifier) && pane.showDetail()"
             role="option"
             [attr.aria-selected]="selectedTable?.identifier === gameTable.identifier"
@@ -87,10 +88,11 @@
             }}</span>
           </div>
           <div
-            class="narrow:grid-cols-1 narrow:gap-y-1 narrow:[&>label]:mt-1.5 grid grid-cols-[8rem_1fr] items-center gap-x-3 gap-y-2.5"
+            class="narrow:grid-cols-1 narrow:gap-y-1 narrow:[&>label]:mt-1.5 grid grid-cols-[8rem_minmax(0,1fr)] items-center gap-x-3 gap-y-2.5"
           >
             <label class="text-ui-muted text-[11px]">{{ 'feature.tabletop.tableSetting.tableName' | transloco }}</label>
             <input
+              [attr.aria-label]="'feature.tabletop.tableSetting.tableName' | transloco"
               class="rounded-ui-sm border-ui-border-panel bg-ui-input text-ui-text focus:border-ui-accent box-border w-full border border-solid px-2 py-1.25 text-[13px] transition-colors outline-none disabled:cursor-not-allowed disabled:opacity-50"
               name="table-name"
               [(ngModel)]="tableName"
@@ -102,6 +104,7 @@
             }}</label>
             <div class="flex flex-col gap-1">
               <ng-select
+                [ariaLabel]="'feature.tabletop.tableSetting.cutIns' | transloco"
                 class="ud-select"
                 [multiple]="true"
                 [(ngModel)]="tableCutIns"
@@ -151,12 +154,12 @@
             }}</span>
           </div>
           <div
-            class="narrow:grid-cols-1 narrow:gap-y-1 narrow:[&>label]:mt-1.5 grid grid-cols-[8rem_1fr] items-center gap-3"
+            class="narrow:grid-cols-1 narrow:gap-y-1 narrow:[&>label]:mt-1.5 grid grid-cols-[8rem_minmax(0,1fr)] items-center gap-3"
           >
             <label class="text-ui-muted text-[11px]">{{
               'feature.tabletop.tableSetting.imageTable' | transloco
             }}</label>
-            <div class="flex items-start gap-2">
+            <div class="flex flex-wrap items-start gap-2">
               <ui-image-picker-tile
                 [url]="tableBackgroundImage.url"
                 [alt]="'feature.tabletop.tableSetting.imageTableAlt' | transloco"
@@ -186,6 +189,7 @@
 
             <label class="text-ui-muted text-[11px]">{{ 'feature.tabletop.tableSetting.bgFilter' | transloco }}</label>
             <select
+              [attr.aria-label]="'feature.tabletop.tableSetting.bgFilter' | transloco"
               class="rounded-ui-sm border-ui-border-panel bg-ui-input text-ui-text focus:border-ui-accent box-border w-full border border-solid px-2 py-1.25 text-[13px] transition-colors outline-none disabled:cursor-not-allowed disabled:opacity-50"
               [(ngModel)]="tableDistanceviewFilter"
               name="tableDistanceviewFilter"
@@ -289,6 +293,9 @@
                   />
                   <label class="text-ui-text flex cursor-pointer items-center gap-1.5 text-[12px] select-none">
                     <input
+                      [attr.aria-label]="
+                        (wall.label | transloco) + ' ' + ('feature.tabletop.tableSetting.showWall' | transloco)
+                      "
                       type="checkbox"
                       class="size-3.5 cursor-pointer [accent-color:var(--ui-accent)]"
                       [ngModel]="wallShown(wall)"
@@ -302,6 +309,9 @@
                     [appTextTooltip]="'feature.tabletop.tableSetting.wallGridHint' | transloco"
                   >
                     <input
+                      [attr.aria-label]="
+                        (wall.label | transloco) + ' ' + ('feature.tabletop.tableSetting.wallGrid' | transloco)
+                      "
                       type="checkbox"
                       class="size-3.5 cursor-pointer [accent-color:var(--ui-accent)]"
                       [ngModel]="wallGridded(wall)"
@@ -325,10 +335,11 @@
             }}</span>
           </div>
           <div
-            class="narrow:grid-cols-1 narrow:gap-y-1 narrow:[&>label]:mt-1.5 grid grid-cols-[8rem_1fr] items-center gap-x-3 gap-y-2.5"
+            class="narrow:grid-cols-1 narrow:gap-y-1 narrow:[&>label]:mt-1.5 grid grid-cols-[8rem_minmax(0,1fr)] items-center gap-x-3 gap-y-2.5"
           >
             <label class="text-ui-muted text-[11px]">{{ 'feature.tabletop.tableSetting.width' | transloco }}</label>
             <ui-range-number-field
+              [label]="'feature.tabletop.tableSetting.width' | transloco"
               rangeName="tableWidth"
               numberName="table-width"
               [(value)]="tableWidth"
@@ -339,6 +350,7 @@
 
             <label class="text-ui-muted text-[11px]">{{ 'feature.tabletop.tableSetting.height' | transloco }}</label>
             <ui-range-number-field
+              [label]="'feature.tabletop.tableSetting.height' | transloco"
               rangeName="table-height-range"
               numberName="table-height-num"
               [(value)]="tableHeight"
@@ -351,6 +363,7 @@
               'feature.tabletop.tableSetting.wallHeight' | transloco
             }}</label>
             <ui-range-number-field
+              [label]="'feature.tabletop.tableSetting.wallHeight' | transloco"
               rangeName="tableWallHeight"
               numberName="table-wall-height-num"
               [(value)]="tableWallHeight"
@@ -364,8 +377,9 @@
             }}</label>
             <div class="flex items-center gap-2">
               <input
+                [attr.aria-label]="'feature.tabletop.tableSetting.cellSize' | transloco"
                 type="range"
-                class="flex-1 [accent-color:var(--ui-accent)] disabled:cursor-not-allowed disabled:opacity-50"
+                class="min-w-0 flex-1 [accent-color:var(--ui-accent)] disabled:cursor-not-allowed disabled:opacity-50"
                 [value]="tableCellSize"
                 (change)="commitTableCellSize($event)"
                 min="{{ minCellSize }}"
@@ -398,10 +412,11 @@
             }}</span>
           </div>
           <div
-            class="narrow:grid-cols-1 narrow:gap-y-1 narrow:[&>label]:mt-1.5 grid grid-cols-[8rem_1fr] items-center gap-x-3 gap-y-2.5"
+            class="narrow:grid-cols-1 narrow:gap-y-1 narrow:[&>label]:mt-1.5 grid grid-cols-[8rem_minmax(0,1fr)] items-center gap-x-3 gap-y-2.5"
           >
             <label class="text-ui-muted text-[11px]">{{ 'feature.tabletop.tableSetting.gridType' | transloco }}</label>
             <select
+              [attr.aria-label]="'feature.tabletop.tableSetting.gridType' | transloco"
               class="rounded-ui-sm border-ui-border-panel bg-ui-input text-ui-text focus:border-ui-accent box-border w-full border border-solid px-2 py-1.25 text-[13px] transition-colors outline-none disabled:cursor-not-allowed disabled:opacity-50"
               [(ngModel)]="tableGridType"
               name="tableGridType"
@@ -445,6 +460,7 @@
                   'feature.tabletop.tableSetting.gridLabel' | transloco
                 }}</span>
                 <input
+                  [attr.aria-label]="'feature.tabletop.tableSetting.gridLabel' | transloco"
                   type="color"
                   class="rounded-ui-sm border-ui-border-panel h-6.5 w-8 cursor-pointer border border-solid bg-transparent px-0.5 py-px disabled:cursor-not-allowed disabled:opacity-50"
                   [(ngModel)]="tableGridColor"
@@ -458,6 +474,7 @@
                   'feature.tabletop.tableSetting.coordinateLabel' | transloco
                 }}</span>
                 <input
+                  [attr.aria-label]="'feature.tabletop.tableSetting.coordinateLabel' | transloco"
                   type="color"
                   class="rounded-ui-sm border-ui-border-panel h-6.5 w-8 cursor-pointer border border-solid bg-transparent px-0.5 py-px disabled:cursor-not-allowed disabled:opacity-50"
                   [(ngModel)]="tableGridFontColor"
@@ -468,7 +485,7 @@
               </div>
             </div>
 
-            <label class="text-ui-text col-span-2 flex cursor-pointer items-center gap-1.5 text-[13px] select-none">
+            <label class="text-ui-text col-span-full flex cursor-pointer items-center gap-1.5 text-[13px] select-none">
               <input
                 type="checkbox"
                 class="size-3.5 cursor-pointer [accent-color:var(--ui-accent)]"
@@ -480,6 +497,7 @@
 
             <label class="text-ui-muted text-[11px]">{{ 'feature.tabletop.tableSetting.snap' | transloco }}</label>
             <select
+              [attr.aria-label]="'feature.tabletop.tableSetting.snap' | transloco"
               class="rounded-ui-sm border-ui-border-panel bg-ui-input text-ui-text focus:border-ui-accent box-border w-full border border-solid px-2 py-1.25 text-[13px] transition-colors outline-none disabled:cursor-not-allowed disabled:opacity-50"
               [(ngModel)]="tableSnapMode"
               name="tableSnapMode"
@@ -643,12 +661,13 @@
               </label>
 
               <div
-                class="narrow:grid-cols-[minmax(0,1fr)_2.5rem] narrow:gap-y-1 narrow:[&>label]:col-span-full narrow:[&>label]:mt-1.5 grid grid-cols-[8rem_1fr_2.5rem] items-center gap-x-3 gap-y-2.5"
+                class="narrow:grid-cols-[minmax(0,1fr)_2.5rem] narrow:gap-y-1 narrow:[&>label]:col-span-full narrow:[&>label]:mt-1.5 grid grid-cols-[8rem_minmax(0,1fr)_2.5rem] items-center gap-x-3 gap-y-2.5"
               >
                 <label class="text-ui-muted text-[11px]">{{
                   'feature.tabletop.tableSetting.darknessLevel' | transloco
                 }}</label>
                 <input
+                  [attr.aria-label]="'feature.tabletop.tableSetting.darknessLevel' | transloco"
                   type="range"
                   min="0"
                   max="100"
@@ -663,6 +682,7 @@
                   'feature.tabletop.tableSetting.globalIllumination' | transloco
                 }}</label>
                 <input
+                  [attr.aria-label]="'feature.tabletop.tableSetting.globalIllumination' | transloco"
                   type="range"
                   min="0"
                   max="100"
@@ -677,6 +697,7 @@
                   'feature.tabletop.tableSetting.ambientColor' | transloco
                 }}</label>
                 <input
+                  [attr.aria-label]="'feature.tabletop.tableSetting.ambientColor' | transloco"
                   type="color"
                   class="rounded-ui-sm border-ui-border-panel col-span-2 h-6.5 w-12 cursor-pointer border border-solid bg-transparent px-0.5 py-px disabled:cursor-not-allowed disabled:opacity-50"
                   [(ngModel)]="tableAmbientColor"
@@ -725,12 +746,13 @@
 
             @if (tableFogEnabled) {
               <div
-                class="narrow:grid-cols-[minmax(0,1fr)_2.5rem] narrow:gap-y-1 narrow:[&>label]:col-span-full narrow:[&>label]:mt-1.5 grid grid-cols-[8rem_1fr_2.5rem] items-center gap-x-3 gap-y-2.5"
+                class="narrow:grid-cols-[minmax(0,1fr)_2.5rem] narrow:gap-y-1 narrow:[&>label]:col-span-full narrow:[&>label]:mt-1.5 grid grid-cols-[8rem_minmax(0,1fr)_2.5rem] items-center gap-x-3 gap-y-2.5"
               >
                 <label class="text-ui-muted text-[11px]">{{
                   'feature.tabletop.tableSetting.fogMode' | transloco
                 }}</label>
                 <select
+                  [attr.aria-label]="'feature.tabletop.tableSetting.fogMode' | transloco"
                   class="rounded-ui-sm border-ui-border-panel bg-ui-input text-ui-text focus:border-ui-accent col-span-2 box-border w-full border border-solid px-2 py-1.25 text-[13px] transition-colors outline-none disabled:cursor-not-allowed disabled:opacity-50"
                   [(ngModel)]="tableFogMode"
                   name="tableFogMode"
@@ -745,6 +767,7 @@
                   'feature.tabletop.tableSetting.fogColor' | transloco
                 }}</label>
                 <input
+                  [attr.aria-label]="'feature.tabletop.tableSetting.fogColor' | transloco"
                   type="color"
                   class="rounded-ui-sm border-ui-border-panel col-span-2 h-6.5 w-12 cursor-pointer border border-solid bg-transparent px-0.5 py-px disabled:cursor-not-allowed disabled:opacity-50"
                   [(ngModel)]="tableFogColor"
@@ -775,12 +798,13 @@
             }}</span>
           </div>
           <div
-            class="narrow:grid-cols-[minmax(0,1fr)_2.5rem] narrow:gap-y-1 narrow:[&>label]:col-span-full narrow:[&>label]:mt-1.5 grid grid-cols-[8rem_1fr_2.5rem] items-center gap-x-3 gap-y-2.5"
+            class="narrow:grid-cols-[minmax(0,1fr)_2.5rem] narrow:gap-y-1 narrow:[&>label]:col-span-full narrow:[&>label]:mt-1.5 grid grid-cols-[8rem_minmax(0,1fr)_2.5rem] items-center gap-x-3 gap-y-2.5"
           >
             <label class="text-ui-muted text-[11px]">{{
               'feature.tabletop.tableSetting.weatherKind' | transloco
             }}</label>
             <select
+              [attr.aria-label]="'feature.tabletop.tableSetting.weatherKind' | transloco"
               class="rounded-ui-sm border-ui-border-panel bg-ui-input text-ui-text focus:border-ui-accent col-span-2 box-border w-full border border-solid px-2 py-1.25 text-[13px] transition-colors outline-none disabled:cursor-not-allowed disabled:opacity-50"
               [(ngModel)]="tableWeatherKind"
               name="tableWeatherKind"
@@ -798,6 +822,7 @@
 
             <label class="text-ui-muted text-[11px]">{{ 'feature.tabletop.tableSetting.skyKind' | transloco }}</label>
             <select
+              [attr.aria-label]="'feature.tabletop.tableSetting.skyKind' | transloco"
               class="rounded-ui-sm border-ui-border-panel bg-ui-input text-ui-text focus:border-ui-accent col-span-2 box-border w-full border border-solid px-2 py-1.25 text-[13px] transition-colors outline-none disabled:cursor-not-allowed disabled:opacity-50"
               [(ngModel)]="tableSkyKind"
               name="tableSkyKind"
@@ -815,6 +840,7 @@
             @if (tableWeatherKind) {
               <label class="text-ui-muted text-[11px]">{{ 'feature.ambience.densityLabel' | transloco }}</label>
               <input
+                [attr.aria-label]="'feature.ambience.densityLabel' | transloco"
                 type="range"
                 min="0"
                 max="100"
@@ -827,6 +853,7 @@
 
               <label class="text-ui-muted text-[11px]">{{ 'feature.ambience.colorLabel' | transloco }}</label>
               <input
+                [attr.aria-label]="'feature.ambience.colorLabel' | transloco"
                 type="color"
                 class="rounded-ui-sm border-ui-border-panel h-6.5 w-12 cursor-pointer border border-solid bg-transparent px-0.5 py-px disabled:cursor-not-allowed disabled:opacity-50"
                 [(ngModel)]="tableWeatherColor"
@@ -844,6 +871,7 @@
 
               <label class="text-ui-muted text-[11px]">{{ 'feature.ambience.weatherGroundLabel' | transloco }}</label>
               <input
+                [attr.aria-label]="'feature.ambience.weatherGroundLabel' | transloco"
                 type="range"
                 min="0"
                 max="100"
@@ -859,6 +887,7 @@
 
               <label class="text-ui-muted text-[11px]">{{ 'feature.ambience.weatherWindLabel' | transloco }}</label>
               <select
+                [attr.aria-label]="'feature.ambience.weatherWindLabel' | transloco"
                 class="rounded-ui-sm border-ui-border-panel bg-ui-input text-ui-text focus:border-ui-accent col-span-2 box-border w-full border border-solid px-2 py-1.25 text-[13px] transition-colors outline-none disabled:cursor-not-allowed disabled:opacity-50"
                 [(ngModel)]="tableWeatherWind"
                 name="tableWeatherWind"
@@ -927,7 +956,7 @@
 
   <footer
     data-panel-ground
-    class="border-ui-border-panel bg-ui-panel narrow:flex-wrap flex shrink-0 items-center gap-2.5 border-t border-solid px-3.5 py-2.5"
+    class="border-ui-border-panel bg-ui-panel narrow:flex-wrap finger:flex-wrap flex shrink-0 items-center gap-2.5 border-t border-solid px-3.5 py-2.5"
   >
     <button
       type="button"

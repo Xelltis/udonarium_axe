@@ -1,4 +1,4 @@
-import { sectionsBySide } from '@axe/domain/battle/side-sections';
+import { sectionsBySide, tellsSides } from '@axe/domain/battle/side-sections';
 
 describe('sectionsBySide', () => {
   const sides: Record<string, 'left' | 'right' | null> = { a: 'right', b: null, c: 'left', d: 'right', e: 'left' };
@@ -14,5 +14,17 @@ describe('sectionsBySide', () => {
   it('leaves out a side nothing stands on, and holds nothing for an empty list', () => {
     expect(sectionsBySide(['b', 'a'], (item) => sides[item]).map((section) => section.side)).toEqual(['right', 'none']);
     expect(sectionsBySide([], () => null)).toEqual([]);
+  });
+});
+
+describe('tellsSides', () => {
+  it('heads the sections where anything listed stands on a side', () => {
+    expect(tellsSides(sectionsBySide(['a'], () => 'left'))).toBe(true);
+    expect(tellsSides(sectionsBySide(['a', 'b'], (item) => (item === 'a' ? 'right' : null)))).toBe(true);
+  });
+
+  it('heads nothing before the sides are drawn up, all standing on neither', () => {
+    expect(tellsSides(sectionsBySide(['a', 'b'], () => null))).toBe(false);
+    expect(tellsSides([])).toBe(false);
   });
 });

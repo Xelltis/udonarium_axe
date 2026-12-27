@@ -44,6 +44,7 @@
   <div class="flex items-center gap-2">
     <span class="text-ui-muted w-20 shrink-0">{{ 'feature.boardSwitch.gameType' | transloco }}</span>
     <ng-select
+      [ariaLabel]="'feature.boardSwitch.gameType' | transloco"
       class="ud-select sys-select min-w-0 flex-1"
       data-testid="board-switch-game-type"
       [ngModel]="definition().gameType"
@@ -229,7 +230,7 @@
     >
       <i class="material-icons text-[16px]!" aria-hidden="true">chevron_right</i>
       <span class="shrink-0 text-[12px] font-bold">{{ 'feature.boardSwitch.requirements' | transloco }}</span>
-      <span class="text-ui-muted min-w-0 truncate text-[12px]" data-testid="board-switch-requirements-summary">{{
+      <span class="text-ui-muted min-w-0 text-xs/tight" data-testid="board-switch-requirements-summary">{{
         requirementsSummary()
       }}</span>
     </button>

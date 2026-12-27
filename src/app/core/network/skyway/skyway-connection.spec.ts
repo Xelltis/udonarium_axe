@@ -3,7 +3,7 @@ import { ConnectionCallback } from '@axe/core/network/connection';
 import { IPeerContext, PeerContext } from '@axe/core/network/peer-context';
 import { PeerLink } from '@axe/core/network/peer-link';
 import { PeerReconnectScheduler } from '@axe/core/network/peer-reconnect-scheduler';
-import { CONNECT_DEADLINE_MS, SkyWayConnection } from '@axe/core/network/skyway/skyway-connection';
+import { CONNECT_DEADLINE_MS, FIRST_WORD_MS, SkyWayConnection } from '@axe/core/network/skyway/skyway-connection';
 import { SkyWayVoiceTransport } from '@axe/core/network/skyway/skyway-voice';
 import { decompressAsync } from '@axe/core/util/compress';
 import * as MessagePack from '@axe/core/util/message-pack';
@@ -23,6 +23,7 @@ interface ContainerStandIn {
   ttl: number;
   users?: string[];
   isCompressed?: boolean;
+  refused?: boolean;
   seq?: number;
 }
 
@@ -1050,11 +1051,87 @@ describe('SkyWayConnection', () => {
         inside.streams.add = vi.fn().mockReturnValue(reopened);
 
         inside.connectStream(reopened);
+        inside.streams.find = () => reopened;
         handlers.get('open')!();
+        expect(onReconnect).not.toHaveBeenCalled();
+        (handlers.get('data') as (data: ContainerStandIn) => void)({ data: MessagePack.encode([]), ttl: 0 });
 
         expect(onReconnect.mock.calls.map(([, state]) => state)).toEqual(['recovered']);
         expect(inside.reconnectScheduler.attemptOf('peer-a')).toBe(0);
       });
+    });
+  });
+
+  describe('a stream that opens', () => {
+    let inside: ConnectionInsides;
+    let handlers: Map<string, (data?: ContainerStandIn) => void>;
+    let stream: { peer: PeerContext; open: boolean } & Record<string, unknown>;
+    const onConnect = vi.fn<(peer: IPeerContext) => void>();
+    const onRefused = vi.fn<(peer: IPeerContext) => void>();
+    const nothing = (): ContainerStandIn => ({ data: MessagePack.encode([]), ttl: 0 });
+
+    beforeEach(() => {
+      vi.useFakeTimers();
+      onConnect.mockReset();
+      onRefused.mockReset();
+      inside = insidesOf(new SkyWayConnection());
+      inside.skyWay = { isOpen: true, close: vi.fn(), room: { members: [{ name: 'peer-a' }] } };
+      inside.notifyUserList = vi.fn();
+      Object.assign(inside.callback, { onConnect, onRefused });
+      vi.spyOn(Logger, 'info').mockImplementation(() => {});
+      handlers = new Map();
+      stream = {
+        peer: PeerContext.parse('peer-a'),
+        open: false,
+        isDead: false,
+        sortKey: 'peer-a',
+        on: (name: string, handler: () => void) => handlers.set(name, handler),
+        connect: vi.fn(),
+        disconnect: vi.fn(),
+        removeAllListeners: vi.fn(),
+      };
+      inside.connectStream(stream);
+      stream.open = true;
+      handlers.get('open')!();
+    });
+
+    afterEach(() => {
+      inside.close();
+      vi.useRealTimers();
+      vi.restoreAllMocks();
+    });
+
+    it('counts as connected from the first thing the peer says, once', () => {
+      expect(onConnect).not.toHaveBeenCalled();
+      handlers.get('data')!(nothing());
+      handlers.get('data')!(nothing());
+      vi.advanceTimersByTime(FIRST_WORD_MS);
+      expect(onConnect).toHaveBeenCalledTimes(1);
+    });
+
+    it('counts as connected after a while to a peer that says nothing, unless it is gone by then', () => {
+      vi.advanceTimersByTime(FIRST_WORD_MS);
+      expect(onConnect).toHaveBeenCalledTimes(1);
+
+      onConnect.mockReset();
+      handlers.get('open')!();
+      inside.disconnectStream(stream);
+      vi.advanceTimersByTime(FIRST_WORD_MS);
+      expect(onConnect).not.toHaveBeenCalled();
+    });
+
+    it('is let go of for good, never having counted as connected, once the peer says it keeps no link', async () => {
+      Object.defineProperty(inside, 'peer', {
+        get: () => ({ peerId: 'me', verifyPeer: () => Promise.resolve(true) }),
+      });
+      handlers.get('data')!({ ...nothing(), refused: true });
+      vi.advanceTimersByTime(FIRST_WORD_MS);
+
+      expect(onConnect).not.toHaveBeenCalled();
+      expect(onRefused.mock.calls.map(([peer]) => peer.peerId)).toEqual(['peer-a']);
+      expect(inside.reconnectScheduler.isScheduled('peer-a')).toBe(false);
+      expect(inside.trustedPeerIds.has('peer-a')).toBe(false);
+      await expect(inside.connect(PeerContext.parse('peer-a'))).resolves.toBe(false);
     });
   });
 

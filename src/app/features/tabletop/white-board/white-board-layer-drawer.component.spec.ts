@@ -61,6 +61,14 @@ describe('WhiteBoardLayerDrawerComponent', () => {
     expect(actions).toEqual([{ kind: 'addSheet' }, { kind: 'makeGroup' }]);
   });
 
+  it('calls a layer named after its kind, as one is when it is made, by what it holds', () => {
+    const named = (layer: MapLayer) =>
+      (fixture.componentInstance as unknown as { layerName(layer: MapLayer): string }).layerName(layer);
+
+    expect(named(createLayer('shape', 'shape'))).toBe('図形');
+    expect(named(createLayer('shape', 'Plan'))).toBe('Plan');
+  });
+
   it('names an unnamed sheet after what it holds, and hands back a clearing rename as nothing', () => {
     const inputs: HTMLInputElement[] = Array.from(fixture.nativeElement.querySelectorAll('input:not([type])'));
     const kindName = (fixture.componentInstance as unknown as { layerName(layer: MapLayer): string }).layerName(sheet);

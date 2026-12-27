@@ -10,6 +10,7 @@
     [class.border-ui-accent!]="isDropTarget(text)"
     [class.panel-no-drag]="canEdit()"
     [attr.draggable]="canEdit() ? 'true' : null"
+    appKeyPress
     (click)="pick(text)"
     (contextmenu)="openMenu($event, text)"
     (dragstart)="dragStart($event, text)"
@@ -146,13 +147,6 @@
               [message]="'feature.scenarioText.empty' | transloco"
             >
               <ui-empty-action
-                icon="note_add"
-                [label]="'feature.scenarioText.create' | transloco"
-                [primary]="true"
-                testId="scenario-text-empty-create"
-                (press)="create()"
-              />
-              <ui-empty-action
                 icon="post_add"
                 [label]="'feature.scenarioText.import' | transloco"
                 testId="scenario-text-empty-import"
@@ -243,6 +237,7 @@
           </div>
           <div class="flex flex-wrap items-center gap-2">
             <ng-select
+              [ariaLabel]="'feature.scenarioText.whisperPlaceholder' | transloco"
               class="ud-select min-w-40 flex-1"
               data-testid="scenario-text-whisper"
               [multiple]="true"

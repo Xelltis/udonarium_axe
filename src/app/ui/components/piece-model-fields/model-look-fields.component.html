@@ -4,6 +4,7 @@
   <div [class]="styles.row">
     <span [class]="styles.label">{{ 'ui.pieceModel.lookScope' | transloco }}</span>
     <select
+      [attr.aria-label]="'ui.pieceModel.lookScope' | transloco"
       [class]="styles.input"
       data-testid="model-look-scope"
       [ngModel]="scope()"
@@ -27,6 +28,7 @@
   <div [class]="styles.row">
     <span [class]="styles.label">{{ 'ui.pieceModel.preset' | transloco }}</span>
     <select
+      [attr.aria-label]="'ui.pieceModel.preset' | transloco"
       [class]="styles.input"
       data-testid="model-look-preset"
       [ngModel]="preset()"
@@ -43,6 +45,7 @@
   <div [class]="styles.row">
     <span [class]="styles.label">{{ 'ui.pieceModel.finish' | transloco }}</span>
     <select
+      [attr.aria-label]="'ui.pieceModel.finish' | transloco"
       [class]="styles.input"
       data-testid="model-look-finish"
       [ngModel]="look().finish"
@@ -78,6 +81,7 @@
   </label>
   @if (now.tint) {
     <input
+      [attr.aria-label]="'ui.pieceModel.tint' | transloco"
       class="h-6 w-10 shrink-0 cursor-pointer border-0 bg-transparent p-0"
       type="color"
       data-testid="model-look-tint"
@@ -107,6 +111,7 @@
   </label>
   @if (now.metalness !== null) {
     <input
+      [attr.aria-label]="'ui.pieceModel.metalness' | transloco"
       class="min-w-0 flex-1"
       type="range"
       min="0"
@@ -133,6 +138,7 @@
   </label>
   @if (now.roughness !== null) {
     <input
+      [attr.aria-label]="'ui.pieceModel.roughness' | transloco"
       class="min-w-0 flex-1"
       type="range"
       min="0"
@@ -159,6 +165,7 @@
   </label>
   @if (now.glow) {
     <input
+      [attr.aria-label]="'ui.pieceModel.glow' | transloco"
       class="h-6 w-10 shrink-0 cursor-pointer border-0 bg-transparent p-0"
       type="color"
       data-testid="model-look-glow"
@@ -182,6 +189,7 @@
 <div [class]="styles.row">
   <span [class]="styles.label">{{ 'ui.pieceModel.opacity' | transloco }}</span>
   <input
+    [attr.aria-label]="'ui.pieceModel.opacity' | transloco"
     class="min-w-0 flex-1"
     type="range"
     min="0.05"

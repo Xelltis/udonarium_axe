@@ -50,3 +50,34 @@ describe('the names of the menu, the tool bars and the connection panel', () => 
     expect(formerNamesIn('page.md', '接続情報から再接続してください。')).toHaveLength(1);
   });
 });
+
+/** Words the screen writes in one way, each with the other ways it was once written in. */
+const FORMER_SPELLINGS: Readonly<Record<string, RegExp>> = {
+  部屋: /ルーム/,
+  すべて: /全て/,
+  '…': /\.\.\./,
+  サーバー: /サーバ(?!ー)/,
+  タイマー: /タイマ(?!ー)/,
+  キャンセル: /^やめる$/,
+};
+
+/** Every line of a translation by its key, the words a search answers to left out. */
+function linesOf(words: object, path = ''): [key: string, line: string][] {
+  return Object.entries(words).flatMap(([name, value]: [string, unknown]) => {
+    const key = path ? `${path}.${name}` : name;
+    if (typeof value === 'object' && value !== null) return linesOf(value, key);
+    return name === 'keywords' ? [] : [[key, `${value as string}`] as [string, string]];
+  });
+}
+
+describe('the words of the screen', () => {
+  /** ルーム is what CCFOLIA calls a room of its own, so what is brought in from there keeps the word. */
+  const isOfCcfolia = (key: string, line: string): boolean =>
+    /ccfolia|roomImport/i.test(key) || /ココフォリア/.test(line);
+
+  it.each(Object.entries(FORMER_SPELLINGS))('write %s one way', (word, former) => {
+    const lines = linesOf(JSON.parse(readFileSync('src/assets/i18n/ja.json', 'utf8')) as object);
+    const written = lines.filter(([key, line]) => former.test(line) && !(word === '部屋' && isOfCcfolia(key, line)));
+    expect(written).toEqual([]);
+  });
+});

@@ -1,4 +1,5 @@
 import type { ObjectContext } from '@axe/core/sync/game-object';
+import { PeerCursor } from '@axe/domain/peer/peer-cursor';
 import { ReplayDetailLevel, ReplayEventKind } from '@axe/domain/replay/replay-event';
 import { REPLAY_BASELINE_GRACE_MS, ReplayEventBuilder, type ReplayRoom } from '@axe/domain/replay/replay-event-builder';
 import { REPLAY_CAUGHT_UP_FLAG } from '@axe/domain/replay/replay-event-category';
@@ -113,5 +114,17 @@ describe('ReplayEventBuilder', () => {
 
     expect(builder.actorNameOf('peer-a')).toBe('peer-a');
     expect(builder.cast().actors.map((actor) => actor.peerId)).toEqual(['peer-a', 'me']);
+  });
+
+  it('names the reader alone at the table, whose cursor is not known by the id of the recording yet', () => {
+    const cursor = new PeerCursor('own-cursor');
+    cursor.name = 'アリス';
+    cursor.peerId = '???';
+    PeerCursor.myCursor = cursor;
+    try {
+      expect(builder.cast().recordedBy.name).toBe('アリス');
+    } finally {
+      PeerCursor.myCursor = null!;
+    }
   });
 });

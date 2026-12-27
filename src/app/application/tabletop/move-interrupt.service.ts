@@ -262,9 +262,15 @@ export class MoveInterruptService {
    *
    * Answers at once with no stop where nobody could step in. The way is the points the piece passes,
    * beginning where it stands: the middles of the cells on a grid, the corners of a way of straight
-   * legs on a table with none.
+   * legs on a table with none. Once `isCalledOff` says the move is no longer to be made, the room is
+   * asked no more and it is answered with no stop.
    */
-  async negotiate(mover: GameCharacter, path: readonly MovePoint[], kind = ''): Promise<InterruptOutcome | null> {
+  async negotiate(
+    mover: GameCharacter,
+    path: readonly MovePoint[],
+    kind = '',
+    isCalledOff: () => boolean = () => false
+  ): Promise<InterruptOutcome | null> {
     if (!this.applies() || path.length < 2) return null;
     const terms = this.zones.interruptersOf(mover, kind);
     if (!terms || terms.unstoppable) return null;
@@ -283,7 +289,7 @@ export class MoveInterruptService {
     const id = generateUuid();
     mine.movingDeclared = id;
     this.waitingMove.set({ id, deadline: Date.now() + INTERRUPT_WAIT_MS, waitingFor: responders.size });
-    const verdict = await this.waitForAnswers(id, responders);
+    const verdict = await this.waitForAnswers(id, responders, isCalledOff);
     mine.movingDeclared = '';
     this.waitingMove.set(null);
     if (verdict === 'drop') return null;
@@ -490,12 +496,16 @@ export class MoveInterruptService {
     mine.interruptVerdict = `${id}|${word}`;
   }
 
-  private waitForAnswers(id: string, responders: ReadonlySet<string>): Promise<'all' | 'now' | 'drop' | 'late'> {
+  private waitForAnswers(
+    id: string,
+    responders: ReadonlySet<string>,
+    isCalledOff: () => boolean
+  ): Promise<'all' | 'now' | 'drop' | 'late'> {
     const deadline = Date.now() + INTERRUPT_WAIT_MS;
     return new Promise((resolve) => {
       const look = () => {
         this.lookedAt.set(Date.now());
-        const verdict = this.verdictFor(id);
+        const verdict = isCalledOff() ? 'drop' : this.verdictFor(id);
         if (verdict) return resolve(verdict);
         if ([...responders].every((responder) => this.answerOf(responder, id) !== null)) return resolve('all');
         if (Date.now() >= deadline) return resolve('late');

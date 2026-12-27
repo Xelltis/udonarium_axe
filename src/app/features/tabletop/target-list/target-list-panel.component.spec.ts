@@ -69,6 +69,16 @@ describe('TargetListPanelComponent', () => {
     expect(sections[0].rows[0].gauge).toMatch(/^HP \d+\/\d+$/);
   });
 
+  it('heads the list by side only where a piece stands on one', () => {
+    const heads = () => render().element.querySelectorAll('[data-testid="target-list-side"]').length;
+
+    piece('村人');
+    expect(heads()).toBe(0);
+
+    piece('勇者', 'left');
+    expect(heads()).toBe(2);
+  });
+
   it('beside a piece, puts the first of the bars the room names where its sheet marks none', () => {
     const hero = piece('勇者', 'left');
     const hp = DataElement.findElementByReference(hero.rootDataElement!, 'HP')!;

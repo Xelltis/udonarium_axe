@@ -4,11 +4,13 @@
   data-testid="character-roster"
 >
   @for (section of sections(); track section.side) {
-    <div class="text-ui-muted my-1 px-1 text-[11px] font-bold" data-testid="character-roster-side">
-      {{ 'feature.tabletop.targetList.side_' + section.side | transloco }}
-    </div>
+    @if (tellsSides()) {
+      <div class="text-ui-muted my-1 px-1 text-[11px] font-bold" data-testid="character-roster-side">
+        {{ 'feature.tabletop.targetList.side_' + section.side | transloco }}
+      </div>
+    }
     <ul
-      class="m-0 grid list-none grid-cols-1 gap-1 p-0 @min-[260px]:grid-cols-[repeat(auto-fill,minmax(9.5rem,1fr))]"
+      class="m-0 grid list-none grid-cols-1 gap-1 p-0 @min-[260px]:grid-cols-[repeat(auto-fill,minmax(calc(9.5rem*var(--axe-words,1)),1fr))]"
       [attr.data-side]="section.side"
     >
       @for (card of section.items; track card.piece.identifier) {
@@ -18,7 +20,7 @@
           <button
             type="button"
             class="rounded-ui-sm border-ui-border-panel hover:bg-ui-menu-hover flex w-full min-w-0 cursor-pointer items-center gap-2 border border-solid bg-transparent p-1 text-left @min-[260px]:items-start @min-[260px]:p-1.5"
-            [class.border-ui-accent]="up"
+            [class.border-ui-accent!]="up"
             [attr.title]="'feature.tabletop.characterRoster.press' | transloco: { name: name }"
             [attr.data-identifier]="card.piece.identifier"
             [attr.data-turn]="up || null"
@@ -57,24 +59,26 @@
                   >
                 }
               </span>
-              @for (row of card.gauges; track row.gauge.identifier) {
-                <span
-                  class="flex min-w-0 items-center gap-1 text-[10px] leading-none"
-                  data-testid="character-roster-gauge"
-                  [attr.title]="row.gauge.name"
-                >
-                  <span class="text-ui-muted w-8 shrink-0 truncate">{{ row.gauge.name }}</span>
-                  <span class="bg-ui-elevated relative block h-1.5 min-w-0 flex-1 overflow-hidden rounded-full">
-                    <span
-                      class="absolute inset-y-0 left-0 block rounded-full"
-                      [attr.data-kept]="row.kept || null"
-                      [style.width.%]="row.gauge.ratio * 100"
-                      [style.background]="row.kept ? keptStripes : row.gauge.color"
-                    ></span>
+              <span class="grid grid-cols-[max-content_minmax(1.25rem,1fr)_auto] gap-x-1 gap-y-0.5">
+                @for (row of card.gauges; track row.gauge.identifier) {
+                  <span
+                    class="col-span-full grid min-w-0 grid-cols-subgrid items-center text-[10px] leading-none"
+                    data-testid="character-roster-gauge"
+                    [attr.title]="row.gauge.name"
+                  >
+                    <span class="text-ui-muted max-w-[3em] truncate">{{ row.gauge.name }}</span>
+                    <span class="bg-ui-elevated relative block h-1.5 min-w-0 overflow-hidden rounded-full">
+                      <span
+                        class="absolute inset-y-0 left-0 block rounded-full"
+                        [attr.data-kept]="row.kept || null"
+                        [style.width.%]="row.gauge.ratio * 100"
+                        [style.background]="row.kept ? keptStripes : row.gauge.color"
+                      ></span>
+                    </span>
+                    <span class="text-ui-muted text-right tabular-nums">{{ row.numbers }}</span>
                   </span>
-                  <span class="text-ui-muted shrink-0 tabular-nums">{{ row.numbers }}</span>
-                </span>
-              }
+                }
+              </span>
             </span>
           </button>
         </li>

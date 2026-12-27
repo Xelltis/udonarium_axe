@@ -320,14 +320,15 @@ describe('TabletopDisplaySettingComponent', () => {
       expect([box('northUp').checked, box('bare').checked, box('labelsBelow').checked]).toEqual([false, false, true]);
     });
 
-    it('shows the three faint, marked for 2D, while the table is not looked at straight down', () => {
+    it('frames the three in dashes, as easy to read as ever, while the table is not looked at straight down', () => {
       TestBed.inject(ViewModePreferenceService).choose('perspective');
       fixture.detectChanges();
-      expect(section().classList).toContain('opacity-60');
+      expect(section().classList).toContain('border-dashed!');
+      expect(section().className).not.toContain('opacity');
 
       TestBed.inject(ViewModePreferenceService).choose('flat');
       fixture.detectChanges();
-      expect(section().classList).not.toContain('opacity-60');
+      expect(section().classList).not.toContain('border-dashed!');
     });
 
     it('puts the three back, with the way of taking the table’s advice, when this screen is told to forget', () => {

@@ -24,6 +24,19 @@ export function readReferenceName(raw: string): { name: string; useMax: boolean 
   return withMax ? { name: withMax[1], useMax: true } : { name, useMax: false };
 }
 
+/**
+ * A line with every reference in it taken out, whole: one named after another, `{t{分類}命中}`, goes with the
+ * one in its name, rather than leaving the rest of its name behind.
+ */
+export function withoutReferences(text: string): string {
+  let left = text;
+  for (let before = ''; before !== left;) {
+    before = left;
+    left = left.replace(/[tTｔＴ]?[{｛][^{}｛｝]*[}｝]/g, '');
+  }
+  return left;
+}
+
 /** Every reference in a line as typed, before any is filled in. */
 export function referenceSites(text: string): ReferenceSite[] {
   return [...text.matchAll(CHARACTER_REFERENCE)].map((matched) => ({

@@ -5,7 +5,7 @@ import { DisclosureService } from '@axe/application/permission/disclosure.servic
 import { ObjectChangeService } from '@axe/application/sync/object-change.service';
 import { PieceTargetService } from '@axe/application/tabletop/piece-target.service';
 import { UiSignalService } from '@axe/application/ui/ui-signal.service';
-import { type ListedSide, sectionsBySide } from '@axe/domain/battle/side-sections';
+import { type ListedSide, sectionsBySide, tellsSides } from '@axe/domain/battle/side-sections';
 import type { GameCharacter } from '@axe/domain/character/game-character';
 import { selectPieceGauges, shownGauge } from '@axe/domain/character/piece-gauge';
 import { UiEmptyStateComponent } from '@axe/ui/components/empty-state/empty-state.component';
@@ -63,6 +63,9 @@ export class TargetListPanelComponent {
       ({ side, items }) => ({ side, rows: items.map((piece) => this.rowOf(piece)) })
     );
   });
+
+  /** Whether the sides are told by a heading. */
+  protected readonly tellsSides = computed(() => tellsSides(this.sections()));
 
   /** Aims at the piece of a row, or lets go of it where it is aimed at; a piece off the field is only let go of. */
   toggle(row: TargetRow): void {

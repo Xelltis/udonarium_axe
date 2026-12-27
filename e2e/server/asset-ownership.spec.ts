@@ -117,8 +117,8 @@ test.describe('what a player added, and a tag kept to one', () => {
     await openPanel(gm.page, '画像');
     await expect(tagIn(other.page, 'ひみつ')).toBeVisible({ timeout: 20_000 });
     // Every picture, so that one kept out shows by its absence.
-    await tagIn(other.page, '全て').click();
-    await tagIn(gm.page, '全て').click();
+    await tagIn(other.page, 'すべて').click();
+    await tagIn(gm.page, 'すべて').click();
     await expect(pictureIn(other.page, 'secret.png')).toBeVisible();
 
     await tagIn(pl.page, 'ひみつ').click();

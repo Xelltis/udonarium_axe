@@ -38,9 +38,9 @@
           <button
             type="button"
             class="text-ui-text hover:bg-ui-hover hover:border-ui-border-panel flex size-7 cursor-pointer items-center justify-center rounded-xs border border-transparent bg-transparent p-0 [&_.material-icons]:text-[16px]"
-            [class.bg-ui-accent-bg]="icon() === iconName"
+            [class.bg-ui-accent-bg!]="icon() === iconName"
             [class.border-ui-accent!]="icon() === iconName"
-            [class.text-ui-accent]="icon() === iconName"
+            [class.text-ui-accent!]="icon() === iconName"
             (click)="select(iconName)"
             [title]="iconName"
           >

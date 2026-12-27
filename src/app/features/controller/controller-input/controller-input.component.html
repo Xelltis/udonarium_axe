@@ -24,6 +24,7 @@
   <div class="flex min-w-0 flex-1 flex-col gap-1">
     <div class="flex min-w-0 items-center gap-1">
       <ng-select
+        [ariaLabel]="'feature.boardSwitch.speaker' | transloco"
         name="send-from"
         class="ud-select min-w-0 flex-1"
         [ngModel]="sendFrom()"
@@ -42,21 +43,17 @@
       </ng-select>
     </div>
     <div class="flex min-w-0 flex-wrap items-center gap-1">
-      <div
-        class="box-border inline-block size-4.5 shrink-0 cursor-pointer"
-        (click)="setColorNum(0)"
-        [ngStyle]="colorSelectorStyle(0)"
-      ></div>
-      <div
-        class="box-border inline-block size-4.5 shrink-0 cursor-pointer"
-        (click)="setColorNum(1)"
-        [ngStyle]="colorSelectorStyle(1)"
-      ></div>
-      <div
-        class="box-border inline-block size-4.5 shrink-0 cursor-pointer"
-        (click)="setColorNum(2)"
-        [ngStyle]="colorSelectorStyle(2)"
-      ></div>
+      @for (slot of [0, 1, 2]; track slot) {
+        <button
+          type="button"
+          class="m-0 box-border size-6 shrink-0 cursor-pointer p-0"
+          [attr.aria-pressed]="slot === colorSelectNo"
+          [attr.aria-label]="'feature.chat.input.colorSlot' | transloco: { n: slot + 1 }"
+          [title]="'feature.chat.input.colorSlot' | transloco: { n: slot + 1 }"
+          (click)="setColorNum(slot)"
+          [ngStyle]="colorSelectorStyle(slot)"
+        ></button>
+      }
       <button
         class="rounded-ui-sm border-ui-border-panel text-ui-muted hover:bg-ui-hover hover:text-ui-text flex cursor-pointer items-center border border-solid bg-transparent px-0.75 py-px [&_i]:text-[14px]"
         (click)="shoeColorSetting()"

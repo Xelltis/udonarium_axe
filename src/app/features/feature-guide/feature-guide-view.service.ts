@@ -173,6 +173,9 @@ export class FeatureGuideViewService {
     });
   });
 
+  /** Whether the guide is read on a phone, which it tells of the hand there is there. */
+  readonly onPhone = computed(() => this.mobile.isActive());
+
   /** The seat whose first steps this seat is shown, which follows its role. */
   readonly firstStepSeat = computed<FirstStepSeat>(() => firstStepSeatOf(this.menuCommands.role()));
 
@@ -185,7 +188,7 @@ export class FeatureGuideViewService {
       id: step.id,
       key: firstStepKey(seat, step.id),
       title: this.t(firstStepTextKey(seat, step.id, 'title')),
-      body: this.t(firstStepTextKey(seat, step.id, 'body')),
+      body: this.t(firstStepTextKey(seat, step.id, 'body', this.onPhone())),
       spot: this.spotOfStep(step, menuSeat),
     }));
   });

@@ -1,4 +1,4 @@
-import { DatePipe, NgComponentOutlet } from '@angular/common';
+import { DatePipe, NgComponentOutlet, NgTemplateOutlet } from '@angular/common';
 import {
   ChangeDetectionStrategy,
   Component,
@@ -25,6 +25,7 @@ import { ServerFeaturesService } from '@axe/application/lobby/server-features.se
 import { ReportService } from '@axe/application/moderation/report.service';
 import { ObjectChangeService } from '@axe/application/sync/object-change.service';
 import { TabletopActionService } from '@axe/application/tabletop/tabletop-action.service';
+import { ClipboardService } from '@axe/application/ui/clipboard.service';
 import { ConfirmService } from '@axe/application/ui/confirm.service';
 import { ContextMenuService } from '@axe/application/ui/context-menu.service';
 import { FirstStepsService } from '@axe/application/ui/first-steps.service';
@@ -35,7 +36,6 @@ import { SnackbarService } from '@axe/application/ui/snackbar.service';
 import { transientSignal } from '@axe/application/ui/transient-signal';
 import { WelcomeService } from '@axe/application/ui/welcome.service';
 import { VoiceSlotsService } from '@axe/application/voice/voice-slots.service';
-import { Logger } from '@axe/core/logging/logger';
 import { Network } from '@axe/core/network/network';
 import { isNetworkIsolated } from '@axe/core/network/network-isolation';
 import { networkMessage$, networkSend } from '@axe/core/network/network-messaging';
@@ -212,7 +212,15 @@ export type ConnectionMode = (typeof CONNECTION_MODES)[number];
   changeDetection: ChangeDetectionStrategy.OnPush,
   selector: 'peer-menu',
   templateUrl: './peer-menu.component.html',
-  imports: [FormsModule, DatePipe, NgComponentOutlet, SafePipe, ServerAccountComponent, TranslocoModule],
+  imports: [
+    FormsModule,
+    DatePipe,
+    NgComponentOutlet,
+    NgTemplateOutlet,
+    SafePipe,
+    ServerAccountComponent,
+    TranslocoModule,
+  ],
   providers: [InviteLinkService],
   host: { 'data-panel-sections': '' },
 })
@@ -225,6 +233,7 @@ export class PeerMenuComponent {
   private readonly localModePreference = inject(LocalModePreferenceService);
 
   private readonly confirm = inject(ConfirmService);
+  private readonly clipboard = inject(ClipboardService);
   protected readonly idleSeat = inject(IdleSeatService);
   /** What the room server takes, for the word that one behind this client keeps some features from the reader. */
   protected readonly serverFeatures = inject(ServerFeaturesService);
@@ -561,13 +570,7 @@ export class PeerMenuComponent {
   protected async copyInviteLink(): Promise<void> {
     const link = this.inviteLink();
     if (link.length < 1) return;
-
-    try {
-      await navigator.clipboard.writeText(link);
-      this.isInviteCopied.show(true);
-    } catch (reason) {
-      Logger.warn('[PeerMenu] 招待リンクをクリップボードにコピーできませんでした', reason);
-    }
+    if (await this.clipboard.copy(link)) this.isInviteCopied.show(true);
   }
 
   protected selectInviteLink(event: Event): void {
@@ -811,7 +814,7 @@ export class PeerMenuComponent {
   }
 
   /** The time on the clock shown in the menu, which the heartbeat figures of the list are read on. */
-  readonly myTime = signal(0);
+  readonly myTime = signal(Date.now());
   /** Moves on the clock shown in the menu, which the menu does every second while it is open. */
   dispInfo() {
     this.myTime.set(Date.now());

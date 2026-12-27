@@ -1,6 +1,7 @@
 import { Attributes } from '@axe/core/sync/attributes';
 import { SyncObject, SyncVar } from '@axe/core/sync/decorator';
 import { ObjectNode } from '@axe/core/sync/object-node';
+import { toHalfWidth } from '@axe/core/util/string-util';
 import { DataElementType, type DataElementTypeValue } from '@axe/domain/data/data-element-type';
 import { FORMATTED_TEXT, isFormattedText, TEXT_FORMAT_ATTRIBUTE } from '@axe/domain/data/formatted-text';
 
@@ -160,6 +161,14 @@ function escapeReferencePathPart(value: string): string {
   return value.replace(/\\/g, '\\\\').replace(/\//g, '\\/');
 }
 
+/**
+ * Whether a name with letters, digits or symbols in full width is the one a reference in half width says, as
+ * whatever fills a reference in reads it in half width first.
+ */
+function isNamedInHalfWidth(name: string, reference: string): boolean {
+  return /[！-～]/.test(name) && toHalfWidth(name) === reference;
+}
+
 function parseReferencePath(reference: string): string[] {
   const parts: string[] = [];
   let current = '';
@@ -186,6 +195,10 @@ function parseReferencePath(reference: string): string[] {
   parts.push(current.trim());
 
   return parts.filter((part) => part.length > 0);
+}
+
+function onlyOne(elements: readonly DataElement[]): DataElement | null {
+  return elements.length === 1 ? elements[0] : null;
 }
 
 @SyncObject('data')
@@ -550,15 +563,22 @@ export class DataElement extends ObjectNode {
     element: DataElement,
     scopeElement: DataElement = DataElement.getDetailNameScope(element)
   ): string {
-    return DataElement.getReferencePathParts(element, scopeElement).map(escapeReferencePathPart).join('/');
+    return DataElement.joinReferencePath(DataElement.getReferencePathParts(element, scopeElement));
+  }
+
+  /** The path leading through these names, as {@link formatReferencePath} writes it. */
+  static joinReferencePath(names: readonly string[]): string {
+    return names.map(escapeReferencePathPart).join('/');
   }
 
   /**
    * Finds the element a reference names, as written by {@link formatReferencePath}.
    *
    * A bare name must belong to exactly one element anywhere below the root. A path may start from the root or
-   * from any of its children, and each step must match exactly one child. Null when nothing matches or the
-   * reference could mean more than one element.
+   * from any of its children, and each step must match exactly one child. One that leads nowhere is the name of
+   * an element with a `/` in it, `芸術/製作`. A name nothing goes by is that of the one it writes in half width, as
+   * `他の言語(英語)` does `他の言語（英語）`. Null when nothing matches or the reference could mean more than
+   * one element.
    */
   static findElementByReference(rootElement: DataElement, reference: string): DataElement | null {
     const parts = parseReferencePath(reference);
@@ -572,7 +592,7 @@ export class DataElement extends ObjectNode {
       if (found && found !== match) return null;
       found = match;
     }
-    return found;
+    return found ?? DataElement.findUniqueElementByName(rootElement, reference);
   }
 
   /**
@@ -588,7 +608,8 @@ export class DataElement extends ObjectNode {
       if (parts.length !== 1) return DataElement.findElementByReference(rootElement, reference);
       named ??= DataElement.namesBelow(rootElement, new Map());
       const matches = named.get(parts[0]);
-      return matches?.length === 1 ? matches[0] : null;
+      if (matches) return onlyOne(matches);
+      return onlyOne([...named].flatMap(([name, same]) => (isNamedInHalfWidth(name.trim(), parts[0]) ? same : [])));
     };
   }
 
@@ -606,18 +627,32 @@ export class DataElement extends ObjectNode {
   }
 
   private static findUniqueElementByName(rootElement: DataElement, name: string): DataElement | null {
-    const matches = rootElement.getElementsByName(name.trim());
-    return matches.length === 1 ? matches[0] : null;
+    const wanted = name.trim();
+    const matches: DataElement[] = [];
+    const alike: DataElement[] = [];
+    const look = (element: DataElement) => {
+      for (const child of element.children) {
+        const own = child.getAttribute('name');
+        if (own === wanted) matches.push(child);
+        else if (typeof own === 'string' && isNamedInHalfWidth(own.trim(), wanted)) alike.push(child);
+        look(child);
+      }
+    };
+    look(rootElement);
+    return onlyOne(matches.length > 0 ? matches : alike);
   }
 
   private static findElementByPath(scopeElement: DataElement, parts: string[]): DataElement | null {
     let current: DataElement = scopeElement;
-    let index = current.name.trim() === parts[0] ? 1 : 0;
+    const own = current.name.trim();
+    let index = own === parts[0] || isNamedInHalfWidth(own, parts[0]) ? 1 : 0;
 
     while (index < parts.length) {
       const matches = current.children.filter((child) => child.name.trim() === parts[index]);
-      if (matches.length !== 1) return null;
-      current = matches[0];
+      const alike = () => current.children.filter((child) => isNamedInHalfWidth(child.name.trim(), parts[index]));
+      const next = onlyOne(matches.length > 0 ? matches : alike());
+      if (!next) return null;
+      current = next;
       index++;
     }
 

@@ -22,8 +22,8 @@ import { piecesByKey, sceneCastOf } from '@axe/domain/scene/scene-cast';
 import { buildSceneContextMenu } from '@axe/features/scene/scene-context-menu';
 import { SceneEditorComponent } from '@axe/features/scene/scene-editor/scene-editor.component';
 import { scenePartLabelKey } from '@axe/features/scene/scene-part-label';
-import { UiEmptyActionComponent } from '@axe/ui/components/empty-state/empty-action.component';
 import { UiEmptyStateComponent } from '@axe/ui/components/empty-state/empty-state.component';
+import { KeyPressDirective } from '@axe/ui/directives/key-press.directive';
 import { RowReorder } from '@axe/ui/dragging/row-reorder';
 import { FolderShelf } from '@axe/ui/folder-tree/folder-shelf';
 import { FolderTreeComponent } from '@axe/ui/folder-tree/folder-tree.component';
@@ -82,12 +82,12 @@ interface SceneRow {
   selector: 'scene-panel',
   templateUrl: './scene-panel.component.html',
   imports: [
+    KeyPressDirective,
     FolderTreeComponent,
     SceneEditorComponent,
     SafePipe,
     TranslocoModule,
     UiEmptyStateComponent,
-    UiEmptyActionComponent,
   ],
 })
 export class ScenePanelComponent {

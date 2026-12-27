@@ -486,6 +486,23 @@ describe('UIPanelComponent', () => {
     });
   });
 
+  describe('the name in the title bar', () => {
+    it('gives way to the buttons of the bar however many there are, neither one laid over the other', () => {
+      component.panelService.headerControls.set(
+        ['a', 'b', 'c'].map((icon) => ({ icon, label: icon, active: false, press: vi.fn() }))
+      );
+      fixture.detectChanges();
+
+      const buttons = fixture.nativeElement.querySelector('[data-testid="panel-controls"]') as HTMLElement;
+      const name = buttons.parentElement!.querySelector(':scope > .truncate') as HTMLElement;
+      expect(buttons.parentElement!.classList).toContain('flex');
+      expect(buttons.classList).toContain('shrink-0');
+      expect(buttons.classList).not.toContain('absolute');
+      expect(name.classList).toContain('min-w-0');
+      expect(name.classList).toContain('flex-1');
+    });
+  });
+
   describe('the bar that fades a panel', () => {
     const STORAGE_KEY = 'ui-panel-transparency';
 

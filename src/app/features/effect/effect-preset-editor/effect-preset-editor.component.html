@@ -53,6 +53,7 @@
             <div class="flex items-center gap-1.5">
               <span class="text-ui-muted w-4 shrink-0 text-center text-[11px]">{{ $index + 1 }}</span>
               <select
+                [attr.aria-label]="'feature.effect.sectionStages' | transloco"
                 class="bg-ui-input border-ui-border-panel text-ui-text rounded-ui-sm min-w-0 border border-solid px-1.5 py-1 text-[12px] outline-none"
                 [name]="'stage-role-' + $index"
                 [ngModel]="stage.role"
@@ -63,6 +64,7 @@
                 }
               </select>
               <select
+                [attr.aria-label]="'feature.effect.kindLabel' | transloco"
                 class="bg-ui-input border-ui-border-panel text-ui-text rounded-ui-sm min-w-0 flex-1 border border-solid px-1.5 py-1 text-[12px] outline-none"
                 [name]="'stage-kind-' + $index"
                 [ngModel]="stage.kind"
@@ -116,6 +118,7 @@
                     'feature.effect.stageBranches' | transloco
                   }}</span>
                   <input
+                    [attr.aria-label]="'feature.effect.stageBranches' | transloco"
                     class="bg-ui-input border-ui-border-panel text-ui-text rounded-ui-sm w-14 border border-solid px-1.5 py-1 text-[12px] outline-none"
                     type="number"
                     min="2"
@@ -126,6 +129,7 @@
                   />
                   <span class="text-ui-muted shrink-0 text-[11px]">{{ 'feature.effect.stageSpread' | transloco }}</span>
                   <input
+                    [attr.aria-label]="'feature.effect.stageSpread' | transloco"
                     class="bg-ui-input border-ui-border-panel text-ui-text rounded-ui-sm w-16 border border-solid px-1.5 py-1 text-[12px] outline-none"
                     type="number"
                     min="10"
@@ -141,6 +145,7 @@
                   <div class="flex items-center gap-1.5">
                     <i class="material-icons text-ui-muted text-[14px]!">subdirectory_arrow_right</i>
                     <select
+                      [attr.aria-label]="'feature.effect.kindLabel' | transloco"
                       class="bg-ui-input border-ui-border-panel text-ui-text rounded-ui-sm min-w-0 flex-1 border border-solid px-1.5 py-1 text-[12px] outline-none"
                       [name]="'branch-kind-' + branchIndex"
                       [ngModel]="branch.kind"
@@ -151,6 +156,7 @@
                       }
                     </select>
                     <input
+                      [attr.aria-label]="'feature.effect.stageDuration' | transloco"
                       class="bg-ui-input border-ui-border-panel text-ui-text rounded-ui-sm w-16 border border-solid px-1.5 py-1 text-[12px] outline-none"
                       type="number"
                       min="80"
@@ -315,7 +321,7 @@
         <label class="flex items-center gap-2">
           <span class="text-ui-muted w-20 shrink-0 text-[11px]">{{ 'feature.effect.scaleLabel' | transloco }}</span>
           <input
-            class="flex-1"
+            class="min-w-0 flex-1"
             type="range"
             name="effect-scale"
             [min]="bounds.scale.min"

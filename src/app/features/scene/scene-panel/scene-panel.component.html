@@ -10,6 +10,7 @@
     [class.border-ui-accent!]="isDropTarget(scene)"
     [class.panel-no-drag]="canEdit()"
     [attr.draggable]="canEdit() ? 'true' : null"
+    appKeyPress
     (click)="pick(scene)"
     (contextmenu)="openMenu($event, scene)"
     (dragstart)="dragStart($event, scene)"
@@ -120,13 +121,6 @@
       >
         @if (isEmpty()) {
           <ui-empty-state [dense]="true" data-testid="scene-empty" [message]="'feature.scene.empty' | transloco">
-            <ui-empty-action
-              icon="add_photo_alternate"
-              [label]="'feature.scene.create' | transloco"
-              [primary]="true"
-              testId="scene-empty-create"
-              (press)="create()"
-            />
           </ui-empty-state>
         }
         <folder-tree

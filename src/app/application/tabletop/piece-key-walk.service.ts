@@ -43,12 +43,20 @@ interface KeyWalk {
   /** Those that have gone anywhere. */
   readonly walked: Set<GameCharacter>;
   rest: ReturnType<typeof setTimeout> | undefined;
+  /** Whether a step of it is being taken just now, which it does not end in the middle of. */
+  isStepping: boolean;
+  /** How it is to end once that step has been taken; null while it goes on. */
+  ending: KeyWalkEnding | null;
 }
+
+/** Whether a walk by keys came to rest where its pieces stand, or was called off by the reader taking it back. */
+type KeyWalkEnding = 'rested' | 'calledOff';
 
 /**
  * Walks the pieces picked on the table a step at a time as keys are pressed, together and as far as each
  * may go. Steps taken one after another are one action to take back, and what follows from where a piece
- * stands, as ground that goes off under it or a fight offered, waits until it has come to rest.
+ * stands, as ground that goes off under it or a fight offered, waits until it has come to rest; a walk taken
+ * back before that never did.
  *
  * While a move is being worked out, and in a room that has every move worked out first, a key draws the way
  * on by a step instead of moving the piece.
@@ -112,10 +120,23 @@ export class PieceKeyWalkService {
     return true;
   }
 
-  /** Ends the walk going on, if any, as come to rest where the pieces stand. */
-  readonly settle = (): void => {
+  /** Ends the walk going on, if any, as come to rest where the pieces stand, once any step being taken has been. */
+  readonly settle = (): void => this.endAs('rested');
+
+  /** Ends the walk for the reader to take it back, with no more steps than the one being taken. */
+  private readonly callOff = (): void => {
+    this.queued = null;
+    this.endAs('calledOff');
+  };
+
+  private endAs(ending: KeyWalkEnding): void {
     const { walk } = this;
     if (!walk) return;
+    if (walk.ending !== 'calledOff') walk.ending = ending;
+    if (!walk.isStepping) this.finish(walk, walk.ending);
+  }
+
+  private finish(walk: KeyWalk, ending: KeyWalkEnding): void {
     this.walk = null;
     clearTimeout(walk.rest);
     document.removeEventListener('pointerdown', this.settle, true);
@@ -125,14 +146,14 @@ export class PieceKeyWalkService {
     walk.followed.include(() => {
       for (const piece of came) {
         this.ride.dropLeftBehind(piece);
-        this.walks.rest(piece);
+        if (ending === 'rested') this.walks.rest(piece);
       }
-      if (came.length < 1) return;
+      if (ending !== 'rested' || came.length < 1) return;
       this.zones.offerFight(came[0]);
       this.ride.offerStoodOn(came[0]);
     });
     walk.followed.end();
-  };
+  }
 
   private drawOn({ bearing, move, held }: KeyStep): boolean {
     if (!this.planner.stretch(bearing, move) && !held) SoundEffect.play(PresetSound.blockPut);
@@ -161,14 +182,17 @@ export class PieceKeyWalkService {
   private async stepAll(movers: readonly GameCharacter[], step: KeyStep): Promise<void> {
     const walk = this.walkOf(movers);
     clearTimeout(walk.rest);
-    walk.followed.rest(null);
-    const went = await this.stepInRanks(movers, step);
-    if (went.length > 0) walk.followed.include(() => this.links.carryBoundAll(went));
-    for (const piece of went) walk.walked.add(piece);
-    if (!step.held) SoundEffect.play(went.length > 0 ? PresetSound.piecePut : PresetSound.blockPut);
-    if (this.walk !== walk) return;
-    walk.followed.rest(this.settle);
-    walk.rest = setTimeout(this.settle, KEY_WALK_RESTS_MS);
+    walk.isStepping = true;
+    try {
+      const went = await this.stepInRanks(movers, step);
+      if (went.length > 0) walk.followed.include(() => this.links.carryBoundAll(went));
+      for (const piece of went) walk.walked.add(piece);
+      if (!step.held) SoundEffect.play(went.length > 0 ? PresetSound.piecePut : PresetSound.blockPut);
+    } finally {
+      walk.isStepping = false;
+      if (walk.ending) this.finish(walk, walk.ending);
+      else walk.rest = setTimeout(this.settle, KEY_WALK_RESTS_MS);
+    }
   }
 
   /**
@@ -217,11 +241,13 @@ export class PieceKeyWalkService {
       return walk;
     }
     this.settle();
-    const begun = {
+    const begun: KeyWalk = {
       pieces: [...movers],
-      followed: this.history.follow(movers),
+      followed: this.history.follow(movers, this.callOff),
       walked: new Set<GameCharacter>(),
       rest: undefined,
+      isStepping: false,
+      ending: null,
     };
     begun.followed.include(() => movers.forEach((piece) => piece.toTopmost()));
     this.walk = begun;

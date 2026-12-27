@@ -120,7 +120,7 @@
                     }
                     <span
                       class="rounded-sm bg-black/60 px-3 py-1 text-xl whitespace-nowrap text-white"
-                      [class.bg-red-700]="part.targeted"
+                      [class.bg-red-700!]="part.targeted"
                       ><i class="material-icons align-middle text-[1em]! opacity-70" aria-hidden="true">extension</i>
                       {{ part.label }}</span
                     >
@@ -145,7 +145,7 @@
                   }
                   @if (badge.strength) {
                     <span
-                      class="pointer-events-none absolute -top-2 -left-2 max-w-13 truncate rounded-sm bg-amber-600 px-1 text-base/tight font-bold text-white"
+                      class="pointer-events-none absolute -top-2 -left-2 max-w-13 truncate rounded-sm bg-amber-700 px-1 text-base/tight font-bold text-white"
                       >{{ badge.strength }}</span
                     >
                   }
@@ -199,7 +199,7 @@
               @if (piece.label) {
                 <span
                   class="rounded-sm bg-black/60 px-3 py-1 text-2xl whitespace-nowrap text-white"
-                  [class.bg-red-700]="piece.targeted"
+                  [class.bg-red-700!]="piece.targeted"
                   >{{ piece.label }}</span
                 >
               }
@@ -232,7 +232,7 @@
     <div class="flex items-center gap-2">
       <button
         type="button"
-        class="flex h-10 items-center gap-1 rounded-sm bg-amber-600 px-3 text-white hover:bg-amber-500 disabled:opacity-40 pointer-coarse:h-11"
+        class="flex h-10 items-center gap-1 rounded-sm bg-amber-700 px-3 text-white hover:bg-amber-600 disabled:opacity-40 pointer-coarse:h-11"
         data-testid="first-person-cast"
         [disabled]="pickCount() < 1"
         (click)="castPicks()"

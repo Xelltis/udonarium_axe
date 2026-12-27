@@ -13,6 +13,7 @@ import {
 } from '@axe/domain/dice/dice-3d/dice-look';
 import { PeerCursor } from '@axe/domain/peer/peer-cursor';
 import { DiceTrayFrameComponent } from '@axe/ui/components/dice-roll-stage/dice-tray-frame.component';
+import { ColourNamePipe } from '@axe/ui/pipes/colour-name.pipe';
 import { TranslocoModule } from '@jsverse/transloco';
 
 /** Colours dice are commonly cast in, offered without having to open a picker. */
@@ -46,7 +47,7 @@ const FIRST_INK = '#f6f3ec';
 @Component({
   selector: 'my-dice-setting',
   templateUrl: './my-dice-setting.component.html',
-  imports: [TranslocoModule, DiceTrayFrameComponent],
+  imports: [ColourNamePipe, DiceTrayFrameComponent, TranslocoModule],
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: { class: 'block h-full overflow-y-auto' },
 })

@@ -440,6 +440,24 @@ const happyDOM = (
 ).happyDOM;
 if (happyDOM) happyDOM.settings.navigation.disableFallbackToSetURL = true;
 
+/**
+ * happy-dom loads no page into a frame, and prints its refusal of `about:blank` as an error for every
+ * frame put in the document before it is given what it shows. Such a frame is put there without a page
+ * asked for, and shows what it is given afterwards as ever.
+ */
+function leaveEmptyFramesAlone(): void {
+  if (typeof HTMLIFrameElement === 'undefined') return;
+  const frame = HTMLIFrameElement.prototype as unknown as Record<symbol, (this: HTMLIFrameElement) => void>;
+  const put = Object.getOwnPropertySymbols(frame).find(({ description }) => description === 'connectedToDocument');
+  if (!put) return;
+  const loadsPage = frame[put];
+  const isPut = (Object.getPrototypeOf(frame) as typeof frame)[put];
+  frame[put] = function () {
+    (this.hasAttribute('src') || this.hasAttribute('srcdoc') ? loadsPage : isPut).call(this);
+  };
+}
+leaveEmptyFramesAlone();
+
 /** Puts the page back at the address the setup found it at, if a spec moved it. */
 function returnToPageUrl(): void {
   if (location.href !== PAGE_URL) happyDOM?.setURL(PAGE_URL);

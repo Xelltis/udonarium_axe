@@ -10,6 +10,15 @@ const EDGE_GAP_PX = 8;
 /** How far down from the top of the table's part of the screen a toolbar stands before it is moved, in px. */
 const FIRST_TOP_PX = 8;
 
+/**
+ * How much of each top corner of the screen is taken, in px: by the menu button in one and by the mark of the
+ * recording in the other.
+ */
+const CORNER_PX = 88;
+
+/** How far down a toolbar stands before it is moved where it would reach into a corner, in px: under both. */
+const UNDER_CORNERS_PX = 68;
+
 /** The widest a toolbar that names its tools is drawn on a window with room to spare, in px. */
 const MOST_WIDTH_PX = 1100;
 
@@ -58,6 +67,14 @@ export function toolbarTop(home: number, height: number, range: Pick<TableRange,
 }
 
 /**
+ * How far down a toolbar `width` wide stands before a hand has moved it: along the top of the table's part of
+ * the screen, or under the menu button and the mark of the recording where it is too wide to stand between them.
+ */
+export function toolbarFirstTop(width: number, range: Pick<TableRange, 'left' | 'right' | 'width'>): number {
+  return width > range.width - CORNER_PX * 2 ? UNDER_CORNERS_PX : FIRST_TOP_PX;
+}
+
+/**
  * Whether the font a toolbar's icons are drawn in has arrived. Until it has, each icon is laid out
  * as wide as its name is long, and the bar measures far wider than it will be.
  */
@@ -97,8 +114,8 @@ function topOf(element: HTMLElement): number | null {
  * It is drawn within the table's part of the screen, read from `range` each time it is settled:
  * panels docked at the sides move it in from them as they would a wider lineup, a band docked at the
  * top or the bottom moves it down or up out of the band, and it goes back to where it was put once
- * they are gone. Where it was put down the window is kept the same way, first a little under the
- * top of the table's part of the screen.
+ * they are gone. Where it was put down the window is kept the same way; until a hand puts it anywhere
+ * it stands a little under the top of the table's part of the screen (see `toolbarFirstTop`).
  *
  * A toolbar docked at an edge of the screen itself, or let go of to be, as `docked` says, is drawn
  * where docking has it: it only has its names fitted to the width it is drawn at there, and where it
@@ -106,7 +123,8 @@ function topOf(element: HTMLElement): number | null {
  */
 export class ToolbarHome {
   private home: number | null = null;
-  private homeTop = FIRST_TOP_PX;
+  /** Where down the window a hand put it, or null for one no hand has moved up or down. */
+  private homeTop: number | null = null;
   private guessed = false;
   private heldAt: number | null = null;
   private heldTop: number | null = null;
@@ -185,7 +203,7 @@ export class ToolbarHome {
       this.guessed = !iconsDrawn(element);
     }
     const left = toolbarLeft(this.home, width, range);
-    const top = toolbarTop(this.homeTop, element.offsetHeight, range);
+    const top = toolbarTop(this.homeTop ?? toolbarFirstTop(width, range), element.offsetHeight, range);
     element.style.left = `${left}px`;
     element.style.top = `${top}px`;
   }

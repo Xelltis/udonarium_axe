@@ -1,5 +1,6 @@
 <div class="flex items-center gap-1 text-[12px]">
   <select
+    [attr.aria-label]="'feature.boardSwitch.kind.deal' | transloco"
     switchChoice
     class="min-w-0 flex-1"
     data-testid="switch-action-deck"
@@ -23,6 +24,7 @@
   </label>
 </div>
 <select
+  [attr.aria-label]="'feature.boardSwitch.kind.deal' | transloco"
   switchChoice
   data-testid="switch-action-deal-to"
   [keys]="hands"

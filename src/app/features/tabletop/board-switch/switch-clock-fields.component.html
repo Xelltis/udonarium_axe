@@ -1,4 +1,5 @@
 <select
+  [attr.aria-label]="'feature.boardSwitch.kind.clock' | transloco"
   switchChoice
   data-testid="switch-action-clock-move"
   [keys]="moves"
@@ -23,6 +24,7 @@
   }
   @case ('period') {
     <select
+      [attr.aria-label]="'feature.boardSwitch.kind.clock' | transloco"
       switchChoice
       data-testid="switch-action-clock-period"
       [choices]="periods()"
@@ -32,6 +34,7 @@
   }
   @case ('minutes') {
     <input
+      [attr.aria-label]="'feature.boardSwitch.kind.clock' | transloco"
       type="time"
       class="border-ui-border-panel bg-ui-elevated text-ui-text w-28 rounded-[3px] border border-solid px-1 py-0.5 text-[12px]"
       data-testid="switch-action-clock-time"

@@ -1,4 +1,4 @@
-<div class="bg-ui-panel box-border flex h-[min(88dvh,720px)] w-[min(96vw,1400px)] flex-col gap-3 p-4">
+<div class="bg-ui-panel box-border flex h-[min(88dvh,720px)] w-[min(96vw,1400px)] flex-col gap-3 overflow-y-auto p-4">
   <p class="text-[13px]/relaxed">
     {{ 'feature.tabletop.displayCalibration.intro' | transloco }}<br />
     {{ 'feature.tabletop.displayCalibration.standardNote' | transloco }}
@@ -37,7 +37,7 @@
 
   <div
     #frameArea
-    class="border-ui-border-panel bg-ui-input flex min-h-0 flex-1 items-center justify-center overflow-auto border border-solid p-4"
+    class="border-ui-border-panel bg-ui-input finger:p-2 flex min-h-60 flex-1 items-center justify-center overflow-auto border border-solid p-4"
   >
     <div
       class="rounded-ui-sm border-ui-accent bg-ui-accent-bg relative box-border shrink-0 border-2 border-dashed"
@@ -74,7 +74,7 @@
       −1
     </button>
     <input
-      class="min-w-0 flex-1"
+      class="finger:order-first finger:basis-full min-w-0 flex-1"
       type="range"
       min="40"
       max="1600"

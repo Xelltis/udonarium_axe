@@ -7,6 +7,28 @@
       "off": "OFF"
     },
     "hiddenName": "???",
+    "colour": {
+      "red": "빨강",
+      "orange": "주황",
+      "brown": "갈색",
+      "yellow": "노랑",
+      "green": "초록",
+      "cyan": "하늘색",
+      "blue": "파랑",
+      "purple": "보라",
+      "pink": "분홍",
+      "white": "흰색",
+      "gray": "회색",
+      "black": "검정"
+    },
+    "seat": {
+      "viewOnly": "관전 중에는 보기만 할 수 있습니다",
+      "cannotMakeCharacter": "이 자리에서는 캐릭터를 만들 수 없습니다. 관전 자리이거나 GM이 만들기를 막아 둔 경우입니다"
+    },
+    "confirm": {
+      "delete": "\"{{name}}\"을(를) 삭제합니다. 방에서 사라지며 되돌릴 수 없습니다. 계속하시겠습니까?"
+    },
+    "copyFailed": "복사할 수 없었습니다. 글자를 선택해 직접 복사하세요",
     "button": {
       "ok": "확인",
       "cancel": "취소",
@@ -279,7 +301,7 @@
         "tabsHint": "아무것도 고르지 않으면 모든 탭을 듣습니다. 고르면 다른 탭의 발언은 AI에 닿지 않으며, 부르는 이름을 써도 움직이지 않습니다(AI 자리로의 귓속말은 닿습니다)",
         "pieces": "AI가 움직이는 말",
         "noPieces": "아직 없습니다",
-        "piecesHint": "NPC 표시가 있는 말과 이 자리가 주인인 말입니다. NPC 표시는 말의 오른쪽 클릭 메뉴에서 붙입니다"
+        "piecesHint": "NPC 표시가 있는 말과 이 자리가 주인인 말입니다. NPC 표시는 말의 메뉴에서 붙입니다"
       },
       "instructions": {
         "heading": "AI GM에게 주는 지시",
@@ -683,7 +705,8 @@
         "gatherWithAway": "{{name}}（테이블 밖 {{count}}명도 내보내기）",
         "allies": "동맹:",
         "players": "플레이어:",
-        "playersHint": "체크한 플레이어는 이 파티의 말의 시야를 공유하고, 1인칭에서도 그 말에서 볼 수 있습니다. 하나의 말을 함께 움직이는 탁에서는 그 말을 파티에 넣고 플레이어를 체크합니다."
+        "playersHint": "체크한 플레이어는 이 파티의 말의 시야를 공유하고, 1인칭에서도 그 말에서 볼 수 있습니다. 하나의 말을 함께 움직이는 탁에서는 그 말을 파티에 넣고 플레이어를 체크합니다.",
+        "partyName": "파티 이름"
       }
     },
     "hotbar": {
@@ -740,7 +763,7 @@
         "soundOnly": "소리만 재생",
         "dock": "말에 따라붙기",
         "takesInCaster": "범위 안을 대상으로 할 때 내 말도 포함",
-        "takesInCasterHint": "범위의 오른쪽 클릭 메뉴 「범위 안을 대상으로」에서 따라가는 말 자신도 대상으로 합니다",
+        "takesInCasterHint": "범위의 메뉴 「범위 안을 대상으로」에서 따라가는 말 자신도 대상으로 합니다",
         "unchosen": "(선택하세요)",
         "iconAuto": "내용에서 자동 결정",
         "colorAuto": "종류의 색 사용",
@@ -1392,7 +1415,7 @@
         "brakeHint": "레코드를 멈춘 것처럼 음정째 떨어뜨리며 멈춥니다",
         "resetEffects": "이펙트 모두 끄기",
         "cueSet": "지금 위치에 표시 {{ slot }} 두기",
-        "cueJump": "표시 {{ slot }}(으)로 이동. 우클릭하면 표시를 지웁니다",
+        "cueJump": "표시 {{ slot }}(으)로 이동. 오른쪽 클릭하거나 길게 누르면 표시를 지웁니다",
         "quantize": "퀀타이즈",
         "quantizeHint": "곡 전환은 다음 마디 첫머리까지, 표시로의 이동은 다음 박까지 기다립니다. 표시도 박 위에 둡니다",
         "tab": {
@@ -1401,7 +1424,7 @@
           "mix": "믹스"
         },
         "padEmpty": "빈 패드. GM이 누르면 할당할 음원을 고를 수 있습니다",
-        "padFire": "{{ name }} 재생(효과음은 한 번, 환경음은 켜고 끄기, BGM은 곡 전환). GM은 우클릭으로 해제",
+        "padFire": "{{ name }} 재생(효과음은 한 번, 환경음은 켜고 끄기, BGM은 곡 전환). GM은 오른쪽 클릭하거나 길게 눌러 해제",
         "padPickerTitle": "패드 {{ slot }}에 할당할 음원",
         "beatLight": "비트 라이트",
         "beatLightHint": "곡의 박자에 맞춰 모두의 화면 가장자리를 부드럽게 빛나게 합니다. 1초에 3번보다 빠르게 빛나지 않습니다",
@@ -1536,6 +1559,7 @@
         "handOverConfirm": "{{from}}의 패 {{count}}장을 {{to}}에게 넘깁니다. 카드는 뒷면으로 옮겨집니다(모두 공개인 방에서는 앞면 그대로)."
       },
       "deckDialog": {
+        "title": "이미지로 덱 만들기",
         "hint": "같은 태그가 붙은 이미지 1장당 카드 1장을 만들어 하나의 덱으로 묶습니다.",
         "tag": "이미지 태그",
         "tagUnset": "(선택해 주세요)",
@@ -1692,7 +1716,7 @@
         "saving": "저장 중 {{percent}}%",
         "save": "저장",
         "description": "설명",
-        "descriptionHint": "주사위에 마우스를 올리면 표시됩니다"
+        "descriptionHint": "주사위에 마우스를 올리거나 주사위를 누르면 표시됩니다"
       },
       "tableSetting": {
         "title": "주사위 표 설정",
@@ -2640,7 +2664,7 @@
         "hideName": "이름 숨기기",
         "hideBuff": "버프 숨기기",
         "untargetable": "타깃으로 지정되지 않음",
-        "untargetableHint": "켜면 ta:나 rand의 후보, 타깃 목록, 우클릭 타깃 등 어떤 방법으로도 이 말을 타깃으로 지정할 수 없습니다. 메모나 리소스를 기록하는 말에 씁니다",
+        "untargetableHint": "켜면 ta:나 rand의 후보, 타깃 목록, 말 메뉴의 타깃 등 어떤 방법으로도 이 말을 타깃으로 지정할 수 없습니다. 메모나 리소스를 기록하는 말에 씁니다",
         "positionX": "위치 X",
         "positionY": "위치 Y",
         "rotate": "회전",
@@ -2913,6 +2937,7 @@
         "makeSecretShort": "숨김",
         "clearSecretShort": "해제"
       },
+      "loading": "파일을 불러오는 중입니다…",
       "tooLarge": {
         "one": "「{{name}}」은(는) 너무 커서 불러오지 못했습니다({{limits}})",
         "many": "「{{name}}」 외 {{count}}개는 너무 커서 불러오지 못했습니다({{limits}})",
@@ -2922,6 +2947,8 @@
         "separator": ", ",
         "shrunkOne": "zip 안의 너무 큰 이미지 1개를 {{mb}}MB에 맞게 줄여서 불러왔습니다",
         "shrunkMany": "zip 안의 너무 큰 이미지 {{count}}개를 {{mb}}MB에 맞게 줄여서 불러왔습니다",
+        "unreadOne": "\"{{name}}\"을(를) 불러올 수 없었습니다. 손상되었거나 쓸 수 없는 종류의 파일입니다",
+        "unreadMany": "\"{{name}}\" 외 {{count}}개를 불러올 수 없었습니다. 손상되었거나 쓸 수 없는 종류의 파일입니다",
         "sentenceSeparator": ". "
       },
       "removal": {
@@ -3127,7 +3154,7 @@
         "successNoImage": "캐릭터 말을 만들었습니다(이미지를 가져오지 못했으니 나중에 설정해 주세요).",
         "systemUnknown": "가져왔습니다. 창고 데이터는 URL을 붙여넣으면 특기표와 채팅 팔레트도 함께 들어옵니다.",
         "sourceAppspot": "캐릭터 시트 창고(character-sheets.appspot.com): JSON 또는 캐릭터 URL 붙여넣기(자동 취득)",
-        "sourceYtsheet": "유토시트Ⅱ(SW2.5·AR2E): 캐릭터 URL 붙여넣기(자동 취득), 또는 ?mode=json 의 JSON 붙여넣기",
+        "sourceYtsheet": "유토시트Ⅱ: 캐릭터 URL 붙여넣기(자동 취득), 또는 ?mode=json 의 JSON 붙여넣기",
         "unsupported": "지원하지 않는 URL입니다. 코코포리아 말 JSON을 붙여넣어 주세요.",
         "unsupportedCharaxiv": "CharaXiv의 URL 취득은 지원하지 않습니다. CharaXiv의 \"코코포리아용 복사\"로 출력한 JSON을 붙여넣어 주세요.",
         "fetchFailed": "취득에 실패했습니다. 통신 오류이거나 URL이 올바르지 않을 수 있습니다. 원본 JSON 붙여넣기도 시도해 보세요.",
@@ -3135,7 +3162,7 @@
           "title": "지원 현황(서비스×데이터 종류)",
           "systemsTitle": "지원 게임 시스템 목록",
           "legend": "✅지원 / 🔸부분 / 🔁코코포리아 경유 / ✖미지원",
-          "verifiedNote": "★＝전용 프로파일로 최적화 가져오기가 되는 계통. 표시가 없으면 범용 가져오기(이름·주요 항목과 데이터를 구조 그대로 가져옵니다).",
+          "verifiedNote": "★＝리소스·능력치와 굴릴 수 있는 채팅 팔레트까지 가져오는 계통(다이스 굴리는 법을 알 수 없는 계통은 팔레트 없음). 표시가 없으면 시트 페이지와 같은 제목으로 데이터를 가져옵니다.",
           "source": {
             "ccfolia": "코코포리아 형식",
             "charasheet": "캐릭터 보관소",
@@ -3164,9 +3191,9 @@
           },
           "coverage": {
             "ccfolia": "시스템 비의존(출력한 서비스의 시스템에 따름)",
-            "charasheet": "모든 호스팅 시스템을 범용 가져오기(★는 전용 최적화)",
-            "appspot": "모든 호스팅 시스템을 범용 가져오기(★는 전용 최적화·사이코로 픽션 계열은 특기표)",
-            "ytsheet": "소드 월드 2.5·아리안로드 RPG 2E 전용 가져오기",
+            "charasheet": "모든 시스템을 페이지와 같은 제목으로 가져오기(★는 리소스·능력치·팔레트도)",
+            "appspot": "모든 시스템을 페이지와 같은 제목으로 가져오기(★는 리소스·능력치·팔레트도. 사이코로 픽션 계열은 특기표)",
+            "ytsheet": "10개 시스템을 페이지와 같은 제목으로 가져오기(★는 능력치·팔레트도)",
             "charaxiv": "코코포리아용 복사를 거쳐 가져오기"
           }
         }
@@ -3857,6 +3884,7 @@
         "fogModeHint": "이지는 한 번 걷힌 안개가 돌아오지 않고 계속 밝으며, 발견한 적은 어디로 움직여도 위치를 알 수 있습니다. 노멀은 안개는 돌아오지 않지만 떨어진 곳은 어두워지고, 적이 미탐색 지역으로 가면 놓칩니다. 하드는 시야에서 벗어나면 미탐색으로 돌아갑니다.",
         "fogColor": "안개 색",
         "fogReset": "안개 초기화",
+        "fogResetConfirm": "이 테이블에서 걷힌 안개를 모두 미탐색 상태로 되돌립니다. 되살릴 수 없습니다. 계속하시겠습니까?",
         "openRoomSettings": "방 설정 열기",
         "roomSettingsHint": "이동 범위·ZOC·기본 다이스봇은 방 전체 설정입니다",
         "sectionMoveRange": "이동 범위",
@@ -4638,7 +4666,7 @@
       },
       "displaySetting": {
         "title": "탁상 디스플레이",
-        "intro": "큰 디스플레이를 여러 명이 둘러싸고 보는 오프라인 세션용 설정입니다. 위의 권장 설정을 켜면 실측을 제외한 대부분이 들어갑니다.",
+        "intro": "큰 디스플레이를 여러 명이 둘러싸고 보는 오프라인 세션용 설정입니다. 아래의 권장 설정을 켜면 실측을 제외한 대부분이 들어갑니다.",
         "sectionView": "시점",
         "seatView": "내 시점",
         "viewMode_auto": "자동 (탁자를 따름)",
@@ -5172,6 +5200,7 @@
         "fullSyncRequestedFromServer": "방 서버에 방 데이터 재동기화를 요청했습니다.",
         "timeoutLabel": "초 이상 통신이 없는 참가자 정보를 채팅에 표시",
         "showDetail": "자세히 보기",
+        "myTime": "현재 시각: ",
         "linkDirect": "직접",
         "linkTurn": "중계 서버 경유",
         "linkRelayedOnly": "다른 사람 경유만",
@@ -5723,7 +5752,7 @@
       },
       "messageSetting": {
         "sectionChatTools": "채팅 도구",
-        "chatToolsHint": "발언에 마우스를 올렸을 때 나오는 버튼의 배열입니다. 이 기기만의 배열로, 추가·제거·순서 변경을 할 수 있습니다.",
+        "chatToolsHint": "발언에 마우스를 올리거나 발언을 길게 누르면 나오는 버튼의 배열입니다. 이 기기만의 배열로, 추가·제거·순서 변경을 할 수 있습니다.",
         "arrangeChatTools": "채팅 도구 배열하기",
         "sectionText": "글자",
         "fontSize": "글자 크기",
@@ -6673,6 +6702,57 @@
         "terrainModel": "3D 모델로 그리는 지형입니다",
         "terrainModelClear": "모델 해제"
       },
+      "stamps": {
+        "door-single": "문",
+        "door-double": "양쪽으로 여는 문",
+        "door-open": "열린 문",
+        "door-portcullis": "내리닫이 창살문",
+        "door-secret": "숨은 문",
+        "door-archway": "아치 통로",
+        "stair-up": "올라가는 계단",
+        "stair-down": "내려가는 계단",
+        "stair-spiral": "나선 계단",
+        "stair-ladder": "사다리",
+        "stair-ramp": "경사로",
+        "furniture-table": "탁자",
+        "furniture-chair": "의자",
+        "furniture-bed": "침대",
+        "furniture-chest": "보물 상자",
+        "furniture-bookshelf": "책장",
+        "furniture-barrel": "통",
+        "furniture-fireplace": "벽난로",
+        "furniture-throne": "왕좌",
+        "furniture-crate": "나무 상자",
+        "furniture-desk": "책상",
+        "nature-tree": "나무",
+        "nature-pine": "침엽수",
+        "nature-bush": "덤불",
+        "nature-rock": "바위",
+        "nature-boulder": "큰 바위",
+        "nature-well": "우물",
+        "nature-pond": "연못",
+        "nature-mushroom": "버섯",
+        "nature-stump": "그루터기",
+        "dungeon-pillar": "기둥",
+        "dungeon-statue": "석상",
+        "dungeon-altar": "제단",
+        "dungeon-brazier": "화로",
+        "dungeon-trap": "함정",
+        "dungeon-lever": "레버",
+        "dungeon-cage": "우리",
+        "dungeon-sarcophagus": "석관",
+        "dungeon-rubble": "잔해",
+        "marker-pin": "핀",
+        "marker-x": "×표",
+        "marker-star": "별",
+        "marker-arrow": "화살표",
+        "marker-skull": "해골",
+        "marker-flag": "깃발",
+        "marker-exclamation": "느낌표",
+        "marker-question": "물음표",
+        "marker-target": "과녁",
+        "marker-footprints": "발자국"
+      },
       "stampCategories": {
         "door": "문",
         "stair": "계단",
@@ -7130,7 +7210,8 @@
         "backAfterJoin": "방에 들어가지 못해 시작 방을 다시 불러왔습니다. 저장하지 않은 변경은 돌아오지 않았습니다.",
         "whileJoining": "방에 들어가는 도중에는 시작 방으로 할 수 없습니다."
       },
-      "restoreUnreadable": "이 스냅숏의 방을 불러오지 못했습니다."
+      "restoreUnreadable": "이 스냅숏의 방을 불러오지 못했습니다.",
+      "captureFailed": "스냅숏을 저장할 수 없었습니다. 브라우저의 여유 공간이 부족할 수 있습니다. 메뉴의 \"저장\"으로 방을 파일로 남길 수 있습니다"
     },
     "mobile": {
       "menu": "메뉴",
@@ -7179,9 +7260,13 @@
         },
         "export": "내보내기",
         "import": "불러오기",
+        "openedEmpty": "이 기록에는 아무것도 없어 열 수 없습니다",
+        "openedLive": "아직 기록하는 중입니다. 기록을 멈추면 열 수 있습니다",
+        "exportFailed": "기록을 내보낼 수 없었습니다. 다시 시도해 주세요",
+        "importFailed": "기록을 불러올 수 없었습니다. 리플레이 zip인지 확인해 주세요",
         "withAssets": "이미지도 포함",
         "noRecordings": "저장된 기록이 없습니다",
-        "noRecordingsHint": "화면의 “기록 없음”을 누르고 “기록 시작하기”를 고르면 기록이 시작됩니다.",
+        "noRecordingsHint": "“기록 시작하기”를 누르면 발언과 말의 움직임을 기록합니다. 화면의 “기록 없음”에서도 시작할 수 있습니다.",
         "soloRoom": "혼자인 탁상",
         "showIncidental": "딸린 소리도 내기",
         "showSystem": "입퇴장과 설정 변경도 표시",
@@ -7271,6 +7356,7 @@
         "begin": "편집",
         "hint": "행을 누르면 끼워 넣을 자리를 고를 수 있습니다. 순서 바꾸기·삭제·대사 수정도 여기서. 원래 기록은 그대로 남습니다.",
         "save": "다른 기록으로 저장",
+        "saveFailed": "편집한 기록을 저장할 수 없었습니다. 브라우저의 여유 공간이 부족할 수 있습니다",
         "revert": "전부 되돌리기",
         "cancel": "그만두기",
         "up": "하나 위로",
@@ -7304,7 +7390,9 @@
         "removeCount": "{{count}}행 지우기",
         "insertAfter": "{{time}} 행 뒤에 들어갑니다",
         "insertAtEnd": "맨 끝에 들어갑니다",
-        "keysHint": "Delete로 지우기 · Alt+↑↓로 옮기기 · Enter로 다시 쓰기"
+        "keysHint": "Delete로 지우기 · Alt+↑↓로 옮기기 · Enter로 다시 쓰기",
+        "insertKind": "끼워 넣을 기록의 종류",
+        "actor": "기록에 남길 참가자"
       },
       "surface": {
         "floor": "바닥",
@@ -7651,7 +7739,7 @@
       "buffCount": "{{n}}건",
       "groupCount": "버프 {{n}}건",
       "selectHint": "막대를 고르면 이름이나 남은 라운드를 여기서 고칠 수 있습니다",
-      "emptyHint": "말을 우클릭해 버프를 붙이거나, 채팅에 &!이름/스테이터스/+/2/3 이라고 입력해 주세요",
+      "emptyHint": "말을 오른쪽 클릭(스마트폰은 길게 누르기)해 버프를 붙이거나, 채팅에 &!이름/스테이터스/+/2/3 이라고 입력해 주세요",
       "overflow": "{{n}}R 이상",
       "nowMarker": "지금",
       "zoomIn": "넓히기",
@@ -7670,7 +7758,8 @@
       "sweepRoundsWhat": "남은 {{n}}R 버프",
       "sweepNameWhat": "「{{name}}」",
       "sweepConfirm": "테이블 전체에서 {{what}}을(를) 해제합니다({{characters}}명·{{buffs}}건). 계속할까요?",
-      "sweepDone": "테이블 전체에서 {{what}}을(를) 해제했습니다({{characters}}명·{{buffs}}건)"
+      "sweepDone": "테이블 전체에서 {{what}}을(를) 해제했습니다({{characters}}명·{{buffs}}건)",
+      "amount": "값"
     },
     "controller": {
       "input": {
@@ -7758,6 +7847,7 @@
       "defaultTitle": "타이머",
       "title": "제목",
       "time": "시간",
+      "minuteUnit": "분",
       "timeUnit": "초",
       "includeSelf": "자신을 포함",
       "sound": "소리",
@@ -8152,7 +8242,7 @@
         "path": "꺾은선"
       },
       "editor": {
-        "ink": "잉크 색",
+        "ink": "잉크",
         "width": "굵기",
         "fontSize": "글자 크기",
         "clear": "모두 지우기",
@@ -8434,7 +8524,8 @@
       "readIn": "불러오기",
       "readFailed": "메뉴 배열로 읽을 수 없는 파일입니다",
       "checklist": "목록에서 고르기",
-      "checklistHint": "체크를 해제하면 툴바에서 빠지고, 체크하면 끝에 들어갑니다. 순서는 목록을 닫고 손잡이로 옮깁니다."
+      "checklistHint": "체크를 해제하면 툴바에서 빠지고, 체크하면 끝에 들어갑니다. 순서는 목록을 닫고 손잡이로 옮깁니다.",
+      "itemName": "항목 이름"
     },
     "boardSwitch": {
       "panelTitle": "스위치 - {{name}}",
@@ -8723,6 +8814,7 @@
         "uses": "쓰는 스위치",
         "add": "추가",
         "resetAll": "모두 0으로",
+        "resetAllConfirm": "모든 플래그를 0으로 되돌립니다. 지금 값은 되살릴 수 없습니다. 계속하시겠습니까?",
         "remove": "이 플래그 지우기",
         "empty": "아직 플래그가 없습니다. 스위치가 처음 바꿀 때도 만들어집니다.",
         "nameTaken": "그 이름의 플래그가 이미 있습니다"
@@ -8863,7 +8955,8 @@
       "timerStopPlaceholder": "멈출 타이머의 제목",
       "timerStopHint": "이 제목으로 돌고 있는 타이머를 모두 멈춥니다. 멈춘 타이머의 「끝났을 때」 동작은 하지 않습니다.",
       "timersFull": "방에서 동시에 도는 타이머는 {{max}}개까지입니다",
-      "timerPanel": "타이머"
+      "timerPanel": "타이머",
+      "actionKind": "동작 종류"
     },
     "awayNotice": {
       "whisper": {
@@ -8953,9 +9046,9 @@
       "search": "이름으로 찾기",
       "notFound": "찾지 못했습니다",
       "empty": {
-        "piece": "아직 말이 없습니다. 테이블의 말을 오른쪽 클릭해 “선반에 넣기”를 고르거나 여기로 드래그하면 들어갑니다",
+        "piece": "아직 말이 없습니다. 테이블의 말을 오른쪽 클릭(스마트폰은 길게 누르기)해 “선반에 넣기”를 고르거나 여기로 드래그하면 들어갑니다",
         "sheet": "아직 양식이 없습니다. 말을 고르고 위의 버튼을 누르면 그 시트가 들어갑니다",
-        "thing": "아직 아무것도 없습니다. 지형이나 카드 등을 오른쪽 클릭해 “선반에 넣기”를 고르거나 여기로 드래그하면 들어갑니다",
+        "thing": "아직 아무것도 없습니다. 지형이나 카드 등을 오른쪽 클릭(스마트폰은 길게 누르기)해 “선반에 넣기”를 고르거나 여기로 드래그하면 들어갑니다",
         "room": "아직 방이 없습니다. 이름을 붙이고 “이 방을 선반에 저장”을 누르면 지금 방이 들어갑니다"
       },
       "keepChosen": {
@@ -8992,6 +9085,7 @@
       "refused": {
         "withheld": "가려져 있어 내용이 도착하지 않았으므로 선반에 넣을 수 없습니다",
         "faceHidden": "앞면이나 눈이 보이지 않아 선반에 넣을 수 없습니다",
+        "sealed": "숨긴 주사위의 눈은 이 브라우저에만 있어 선반에 넣을 수 없습니다. 공개한 뒤에 넣으세요",
         "undisclosed": "내용이 공개되지 않아 선반에 넣을 수 없습니다",
         "notYours": "다룰 수 없는 말이라 선반에 넣을 수 없습니다"
       },
@@ -9297,7 +9391,7 @@
       "noLineup": "왼쪽과 오른쪽 모두에 말을 두면 재생할 수 있습니다.",
       "playForRoom": "모두에게 재생",
       "playHere": "내 화면에서만 보기",
-      "otherWays": "채팅의 《vs》, 리모컨, 스위치, 말의 우클릭 메뉴에서도 재생할 수 있습니다.",
+      "otherWays": "채팅의 《vs》, 리모컨, 스위치, 말의 메뉴에서도 재생할 수 있습니다.",
       "watcherPlaysHere": "견학 중에는 자신의 화면에서만 재생할 수 있습니다.",
       "lineupHeading": "좌우 편성",
       "lineupHint": "GM이 테이블의 말을 왼쪽과 오른쪽으로 나눕니다. 편성으로 재생하면 차례인 말이 편성에 있을 때 그 말이 공격하고, 반대쪽 말(4개까지)이 공격을 받습니다.",
@@ -9638,6 +9732,7 @@
     "featureGuide": {
       "title": "기능 가이드",
       "intro": "Axe에서 할 수 있는 일을 장면별로 늘어놓았습니다. 버튼이 있는 항목은 여기서 바로 열 수 있습니다. Ctrl+K를 누르면 어디서든 이름으로 찾을 수 있습니다.",
+      "introTouch": "Axe에서 할 수 있는 일을 장면별로 늘어놓았습니다. 버튼이 있는 항목은 여기서 바로 열 수 있습니다. 위의 칸에서 이름이나 하고 싶은 일로 찾을 수 있습니다.",
       "searchPlaceholder": "기능 찾기(이름·하고 싶은 일)",
       "count": "{{count}}건",
       "sections": "장면",
@@ -9674,7 +9769,8 @@
           },
           "pieces": {
             "title": "말 놓기",
-            "body": "놓기 독의 “캐릭터”를 끌어 테이블로 옮깁니다. 누른 뒤 테이블을 눌러도 놓을 수 있습니다."
+            "body": "놓기 독의 “캐릭터”를 끌어 테이블로 옮깁니다. 누른 뒤 테이블을 눌러도 놓을 수 있습니다.",
+            "bodyTouch": "메뉴의 “놓기”에서 “캐릭터”를 고르고, 테이블에서 놓고 싶은 곳을 누릅니다."
           },
           "music": {
             "title": "BGM 틀기",
@@ -9692,7 +9788,8 @@
           },
           "piece": {
             "title": "내 말을 만들거나 가져오기",
-            "body": "놓기 독의 “캐릭터”를 끌어 테이블로 옮기면 말이 만들어집니다. 캐릭터 시트 사이트에서 가져올 때는 메뉴의 “저장 & 불러오기”에 있는 “캐릭터 가져오기”에 URL을 붙여 넣습니다."
+            "body": "놓기 독의 “캐릭터”를 끌어 테이블로 옮기면 말이 만들어집니다. 캐릭터 시트 사이트에서 가져올 때는 메뉴의 “저장 & 불러오기”에 있는 “캐릭터 가져오기”에 URL을 붙여 넣습니다.",
+            "bodyTouch": "메뉴의 “놓기”에서 “캐릭터”를 고르고 테이블을 누르면 말이 만들어집니다. 캐릭터 시트 사이트에서 가져올 때는 메뉴의 “저장 & 불러오기”에 있는 “캐릭터 가져오기”에 URL을 붙여 넣습니다."
           },
           "dice": {
             "title": "채팅으로 주사위 굴리기",
@@ -9700,11 +9797,13 @@
           },
           "move": {
             "title": "말 움직이기",
-            "body": "말을 잡아 옮깁니다. 방향은 말에 마우스를 올리면 나오는 손잡이로 바꿉니다."
+            "body": "말을 잡아 옮깁니다. 방향은 말에 마우스를 올리면 나오는 손잡이로 바꿉니다.",
+            "bodyTouch": "말을 손가락으로 잡아 옮깁니다. 방향은 말을 누르면 나오는 손잡이로 바꿉니다."
           },
           "resource": {
             "title": "HP 바꾸기",
-            "body": "말에 마우스를 올리면 나오는 카드에서 HP 옆의 “−” “＋”를 누릅니다. 숫자를 쳐도 바꿀 수 있습니다."
+            "body": "말에 마우스를 올리면 나오는 카드에서 HP 옆의 “−” “＋”를 누릅니다. 숫자를 쳐도 바꿀 수 있습니다.",
+            "bodyTouch": "말을 누르면 나오는 카드에서 HP 옆의 “−” “＋”를 누릅니다. 숫자를 쳐도 바꿀 수 있습니다."
           }
         },
         "guest": {
@@ -9714,7 +9813,8 @@
           },
           "view": {
             "title": "시점 움직이기",
-            "body": "왼쪽 버튼으로 드래그하면 평행으로 움직이고, 오른쪽 버튼으로 드래그하면 돌고 기울어집니다. 휠로 가까이 가고 멀어집니다."
+            "body": "왼쪽 버튼으로 드래그하면 평행으로 움직이고, 오른쪽 버튼으로 드래그하면 돌고 기울어집니다. 휠로 가까이 가고 멀어집니다.",
+            "bodyTouch": "한 손가락으로 드래그하면 평행으로 움직이고, 두 손가락으로 돌리면 돌고 기울어집니다. 두 손가락을 벌리면 가까이 가고, 오므리면 멀어집니다."
           },
           "talk": {
             "title": "채팅으로 말하기",

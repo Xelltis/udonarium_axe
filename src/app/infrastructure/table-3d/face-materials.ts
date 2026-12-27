@@ -6,6 +6,7 @@ import {
   SHEETS_OVER_FACES,
   withoutSlant,
 } from '@axe/infrastructure/table-3d/floor-order';
+import { SOLID_OPACITY } from '@axe/infrastructure/table-3d/half-clear';
 import type { DarknessTaking } from '@axe/infrastructure/table-3d/veil';
 import {
   BackSide,
@@ -23,7 +24,8 @@ import {
  * painted; for a face of a block with no thickness, how it is drawn as a sheet; how the face lies:
  * the way it looks where it lies flat, which an upright face has none of, the heights of its corners
  * where it is a piece of a slope, and whether it lies in the plane of the floor; and whether it is
- * of a block put out of sight, drawn faint.
+ * of a block put out of sight, drawn faint. One wearing a half clear picture is drawn as two, see
+ * {@link FacePart}.
  */
 export type FaceLook = {
   pictureUrl: string;
@@ -36,7 +38,15 @@ export type FaceLook = {
   heights?: readonly number[];
   onFloor?: boolean;
   faint?: boolean;
+  part?: FacePart;
 };
+
+/**
+ * Which part of a half clear picture a face drawn in two shows: what of it is `solid`, which hides what is
+ * behind it as any face does, or all of it as what is `clear` is drawn, hiding nothing, so that what stands
+ * behind the face shows through it.
+ */
+export type FacePart = 'solid' | 'clear';
 
 /** Whether a face lies level, rather than standing upright or running down a slope. */
 function liesLevel(face: FaceLook): boolean {
@@ -84,8 +94,12 @@ const GLASS_OPACITY = 0.25;
 /** What the key of the look of a face drawn faint begins with, before everything else. */
 const FAINT_KEY = 'faint|';
 
+/** What the key of the look of a part of a half clear face begins with, before everything else. */
+const PART_KEYS = { solid: 'solid|', clear: 'clear|' } as const satisfies Record<FacePart, string>;
+
 /** The key faces drawn with one material share. */
 export function lookOf(face: FaceLook): string {
+  if (face.part) return `${PART_KEYS[face.part]}${lookOf({ ...face, part: undefined })}`;
   if (face.faint) return `${FAINT_KEY}${lookOf({ ...face, faint: false })}`;
   if (face.laidOver) return `over|${face.pictureUrl}`;
   const pulled = pulledBySlant(face) ? `${SLANT_KEY}${wornOf(face)}` : wornOf(face);
@@ -100,6 +114,7 @@ function wornOf(face: FaceLook): string {
 
 /** The picture the faces sharing a key wear, or null for glass and for a painted colour, which wear none. */
 export function pictureOfLook(look: string): string | null {
+  for (const key of Object.values(PART_KEYS)) if (look.startsWith(key)) return pictureOfLook(look.slice(key.length));
   if (look.startsWith(FAINT_KEY)) return pictureOfLook(look.slice(FAINT_KEY.length));
   if (look.startsWith(SHEET_KEY)) return pictureOfLook(look.slice(look.indexOf('|') + 1));
   if (look.startsWith(SLANT_KEY)) return pictureOfLook(look.slice(SLANT_KEY.length));
@@ -118,6 +133,8 @@ export function pictureOfLook(look: string): string | null {
  * face with another of its block a hair behind it is drawn from outside only, so the two do not
  * show through each other.
  *
+ * A part of a half clear face is drawn as the whole of it would be, but for what it hides; see {@link FacePart}.
+ *
  * A face of a block put out of sight is drawn as it would be, as faint as such a thing is drawn
  * (`FAINT_OPACITY`), hiding nothing behind it.
  *
@@ -129,6 +146,12 @@ export function faceMaterialOf(
   pictureOf: (url: string, tiled: boolean) => Texture,
   cover: (material: Material, taking: DarknessTaking) => void
 ): MeshBasicNodeMaterial | MeshLambertNodeMaterial {
+  if (face.part) {
+    const part = faceMaterialOf({ ...face, part: undefined }, pictureOf, cover);
+    if (face.part === 'solid') part.alphaTest = SOLID_OPACITY;
+    else part.depthWrite = false;
+    return part;
+  }
   if (face.faint) {
     const faint = faceMaterialOf({ ...face, faint: false }, pictureOf, cover);
     faint.transparent = true;

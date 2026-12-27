@@ -1,6 +1,6 @@
 import { DOCK_ISLAND_GAP_PX, NO_DOCK_COLUMNS, type TableRange, tableRangeOf } from '@axe/domain/ui/panel-dock';
 import { BUTTON_NAME_MARK } from '@axe/ui/components/icon-button/icon-button.component';
-import { ToolbarHome, toolbarLeft, toolbarRoom, toolbarTop } from '@axe/ui/toolbar-home';
+import { toolbarFirstTop, ToolbarHome, toolbarLeft, toolbarRoom, toolbarTop } from '@axe/ui/toolbar-home';
 
 /** A window 1440 wide with nothing docked beside the table. */
 const WHOLE = { left: 0, right: 1440, top: 0, bottom: 0 };
@@ -52,6 +52,13 @@ describe('toolbarTop', () => {
 
   it('draws one a band docked at the bottom comes over as low as it goes above the band', () => {
     expect(toolbarTop(800, 44, { top: 0, bottom: 700 })).toBe(656);
+  });
+});
+
+describe('toolbarFirstTop', () => {
+  it('is along the top where the toolbar fits between the corners, and under what stands in them where it does not', () => {
+    expect(toolbarFirstTop(1055, { left: 0, right: 1280, width: 1280 })).toBe(8);
+    expect(toolbarFirstTop(1008, { left: 0, right: 1024, width: 1024 })).toBe(68);
   });
 });
 

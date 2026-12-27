@@ -12,9 +12,18 @@ import { isWithheldHere } from '@axe/domain/tabletop/withheld';
 
 /**
  * Why a thing may not be taken out of the room by this seat: some of it never came, being withheld by a room
- * server; it is a card or a die whose face this seat may not read; or what it says is kept from this seat.
+ * server; it is a card or a die whose face this seat may not read; it is a die sealed, whose face is in this
+ * browser alone and would not go along; or what it says is kept from this seat.
  */
-export type CarryOutRefusal = 'withheld' | 'faceHidden' | 'undisclosed';
+export type CarryOutRefusal = 'withheld' | 'faceHidden' | 'sealed' | 'undisclosed';
+
+/** What the reader is told of a thing that may not be saved, by why. */
+export const SAVE_REFUSED: Readonly<Record<CarryOutRefusal, string>> = {
+  withheld: 'feature.inventory.sheet.saveWithheld',
+  faceHidden: 'feature.inventory.sheet.saveFaceHidden',
+  sealed: 'feature.inventory.sheet.saveSealed',
+  undisclosed: 'feature.inventory.sheet.saveUndisclosed',
+};
 
 /**
  * Whether a thing may be taken out of the room as this seat holds it, saved to a file or put on the shelf,
@@ -33,6 +42,7 @@ export class CarryOutService {
     if (whole.some((one) => isWithheldHere(one))) return 'withheld';
     if (object instanceof Card && !this.cardGame.canReadFront(object)) return 'faceHidden';
     if (object instanceof DiceSymbol && !this.diceRoll.readsFace(object)) return 'faceHidden';
+    if (object instanceof DiceSymbol && object.isSealed) return 'sealed';
     return whole.some((one) => this.isKept(one)) ? 'undisclosed' : null;
   }
 

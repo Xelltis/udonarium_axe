@@ -82,12 +82,13 @@
     }
 
     <div
-      class="narrow:grid-cols-1 narrow:gap-y-1 narrow:[&>label]:mt-1.5 grid grid-cols-[8rem_1fr] items-center gap-x-3 gap-y-2"
+      class="narrow:grid-cols-1 narrow:gap-y-1 narrow:[&>label]:mt-1.5 grid grid-cols-[8rem_minmax(0,1fr)] items-center gap-x-3 gap-y-2"
     >
       <label class="text-ui-muted text-[11px]">{{
         'feature.tabletop.tableSetting.backgroundLayerPlacement' | transloco
       }}</label>
       <select
+        [attr.aria-label]="'feature.tabletop.tableSetting.backgroundLayerPlacement' | transloco"
         class="rounded-ui-sm border-ui-border-panel bg-ui-input text-ui-text cursor-pointer border border-solid px-1 py-0.5 text-[13px]"
         data-testid="background-layer-placement"
         [attr.name]="'backgroundLayerPlacement' + index"
@@ -105,6 +106,7 @@
         'feature.tabletop.tableSetting.backgroundLayerSpeedX' | transloco
       }}</label>
       <input
+        [attr.aria-label]="'feature.tabletop.tableSetting.backgroundLayerSpeedX' | transloco"
         type="number"
         class="rounded-ui-sm border-ui-border-panel bg-ui-input text-ui-text box-border w-24 border border-solid px-1 py-0.5 text-[13px]"
         [min]="-maxBackgroundScrollSpeed"
@@ -142,6 +144,7 @@
       }}</label>
       <div class="flex items-center gap-2">
         <input
+          [attr.aria-label]="'feature.tabletop.tableSetting.backgroundLayerOpacity' | transloco"
           type="range"
           class="min-w-20 flex-1 cursor-pointer [accent-color:var(--ui-accent)]"
           min="0"
@@ -159,6 +162,7 @@
         'feature.tabletop.tableSetting.backgroundLayerScale' | transloco
       }}</label>
       <input
+        [attr.aria-label]="'feature.tabletop.tableSetting.backgroundLayerScale' | transloco"
         type="number"
         class="rounded-ui-sm border-ui-border-panel bg-ui-input text-ui-text box-border w-24 border border-solid px-1 py-0.5 text-[13px]"
         [min]="minBackgroundLayerScale"
@@ -176,6 +180,7 @@
         }}</label>
         <div class="flex items-center gap-2">
           <input
+            [attr.aria-label]="'feature.tabletop.tableSetting.backgroundLayerFollow' | transloco"
             type="range"
             class="min-w-20 flex-1 cursor-pointer [accent-color:var(--ui-accent)]"
             min="0"
@@ -194,6 +199,7 @@
         }}</label>
         <div class="flex items-center gap-2">
           <input
+            [attr.aria-label]="'feature.tabletop.tableSetting.backgroundLayerHeight' | transloco"
             type="range"
             class="min-w-20 flex-1 cursor-pointer [accent-color:var(--ui-accent)]"
             min="0"

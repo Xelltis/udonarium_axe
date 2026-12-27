@@ -7,6 +7,28 @@
       "off": "OFF"
     },
     "hiddenName": "???",
+    "colour": {
+      "red": "Red",
+      "orange": "Orange",
+      "brown": "Brown",
+      "yellow": "Yellow",
+      "green": "Green",
+      "cyan": "Cyan",
+      "blue": "Blue",
+      "purple": "Purple",
+      "pink": "Pink",
+      "white": "White",
+      "gray": "Grey",
+      "black": "Black"
+    },
+    "seat": {
+      "viewOnly": "While watching you can only look",
+      "cannotMakeCharacter": "This seat cannot make characters: it is only watching, or the GM has kept players from making them"
+    },
+    "confirm": {
+      "delete": "Delete \"{{name}}\"? It is gone from the room and cannot be brought back."
+    },
+    "copyFailed": "Could not copy. Select the text and copy it by hand",
     "button": {
       "ok": "OK",
       "cancel": "Cancel",
@@ -279,7 +301,7 @@
         "tabsHint": "With none chosen, it listens to every tab. Once some are chosen, lines in the other tabs do not reach it, its call name included (a whisper to its seat still does)",
         "pieces": "Pieces the AI runs",
         "noPieces": "None yet",
-        "piecesHint": "Pieces marked as NPCs, and pieces this seat owns. Mark a piece as an NPC from its right-click menu"
+        "piecesHint": "Pieces marked as NPCs, and pieces this seat owns. Mark a piece as an NPC from its menu"
       },
       "instructions": {
         "heading": "Instructions for the AI GM",
@@ -683,7 +705,8 @@
         "gatherWithAway": "{{name}} (bring in {{count}} more)",
         "allies": "Stands with:",
         "players": "Players:",
-        "playersHint": "The players ticked share the sight of every piece of the party and may look out of any of them in first person. For a table that moves one piece together, put the piece in a party and tick its players."
+        "playersHint": "The players ticked share the sight of every piece of the party and may look out of any of them in first person. For a table that moves one piece together, put the piece in a party and tick its players.",
+        "partyName": "Party name"
       }
     },
     "hotbar": {
@@ -740,7 +763,7 @@
         "soundOnly": "Sound only",
         "dock": "Dock it to the piece",
         "takesInCaster": "Include my own piece when aiming at everything inside",
-        "takesInCasterHint": "“Aim at everything inside” on the range’s right-click menu aims at the piece it follows as well",
+        "takesInCasterHint": "“Aim at everything inside” on the range’s menu aims at the piece it follows as well",
         "unchosen": "(choose one)",
         "iconAuto": "Taken from what it holds",
         "colorAuto": "The colour of its kind",
@@ -1392,7 +1415,7 @@
         "brakeHint": "Stops the music as a record stops, its pitch falling as it slows",
         "resetEffects": "Turn every effect off",
         "cueSet": "Mark the place the track is at as cue {{ slot }}",
-        "cueJump": "Jump to cue {{ slot }}. Right-click to clear it",
+        "cueJump": "Jump to cue {{ slot }}. Right-click or hold to clear it",
         "quantize": "Quantize",
         "quantizeHint": "A change of track waits for the next bar, and a jump to a cue for the next beat. Cues are placed on the beat too",
         "tab": {
@@ -1401,7 +1424,7 @@
           "mix": "Mix"
         },
         "padEmpty": "Empty pad. The game master can press it to choose a sound",
-        "padFire": "Play {{ name }} (an effect once, a background sound on or off, music as the track). The game master can right-click to clear it",
+        "padFire": "Play {{ name }} (an effect once, a background sound on or off, music as the track). The game master can right-click or hold to clear it",
         "padPickerTitle": "Sound for pad {{ slot }}",
         "beatLight": "Beat light",
         "beatLightHint": "Makes the edges of everyone's screen glow softly with the beat of the track, never more than three times a second",
@@ -1536,6 +1559,7 @@
         "handOverConfirm": "Hand {{from}}'s {{count}} cards over to {{to}}? They move face down, or face up where the room shows every hand."
       },
       "deckDialog": {
+        "title": "Make a deck from pictures",
         "hint": "Makes one card per image carrying the tag, gathered into a single deck.",
         "tag": "Image tag",
         "tagUnset": "(pick one)",
@@ -1692,7 +1716,7 @@
         "saving": "Saving {{percent}}%",
         "save": "Save",
         "description": "Description",
-        "descriptionHint": "Shown when the pointer rests on the die"
+        "descriptionHint": "Shown when the pointer rests on the die, or the die is pressed"
       },
       "tableSetting": {
         "title": "Dice tables",
@@ -2913,6 +2937,7 @@
         "makeSecretShort": "Keep",
         "clearSecretShort": "Free"
       },
+      "loading": "Reading the files…",
       "tooLarge": {
         "one": "“{{name}}” was not loaded because it is too large ({{limits}})",
         "many": "“{{name}}” and {{count}} more were not loaded because they are too large ({{limits}})",
@@ -2922,6 +2947,8 @@
         "separator": ", ",
         "shrunkOne": "1 image in the zip was too large and was made smaller to fit {{mb}} MB",
         "shrunkMany": "{{count}} images in the zip were too large and were made smaller to fit {{mb}} MB",
+        "unreadOne": "\"{{name}}\" could not be read: it is broken, or of a kind that cannot be used",
+        "unreadMany": "\"{{name}}\" and {{count}} more could not be read: they are broken, or of a kind that cannot be used",
         "sentenceSeparator": ". "
       },
       "removal": {
@@ -3127,7 +3154,7 @@
         "successNoImage": "Character piece created (image could not be fetched; set it manually later).",
         "systemUnknown": "Taken in. A warehouse sheet pasted as its address brings its skill table and palette too.",
         "sourceAppspot": "Character Sheet Vault (character-sheets.appspot.com): paste JSON or the character URL (auto-fetched)",
-        "sourceYtsheet": "Yuto-sheet II (SW2.5, AR2E): paste the character URL (auto-fetched), or its ?mode=json JSON",
+        "sourceYtsheet": "Yuto-sheet II: paste the character URL (auto-fetched), or its ?mode=json JSON",
         "unsupported": "Unsupported URL. Paste a CCFOLIA character JSON instead.",
         "unsupportedCharaxiv": "CharaXiv URL fetching is not supported. Paste the JSON from CharaXiv’s \"Copy for CCFOLIA\" output.",
         "fetchFailed": "Fetch failed. A network error or invalid URL may be the cause. Try pasting the raw JSON instead.",
@@ -3135,7 +3162,7 @@
           "title": "Support matrix (service × data type)",
           "systemsTitle": "Supported game systems",
           "legend": "✅ supported / 🔸 partial / 🔁 via CCFOLIA / ✖ unsupported",
-          "verifiedNote": "★ = systems with a dedicated profile (optimized import). Others use generic import (name, key fields and data preserved structurally).",
+          "verifiedNote": "★ = systems whose resources and abilities come in with a chat palette that rolls them (no palette where the dice of the system are not known here). The others come in under the headings of the sheet's own page.",
           "source": {
             "ccfolia": "CCFOLIA format",
             "charasheet": "Character Storage",
@@ -3164,9 +3191,9 @@
           },
           "coverage": {
             "ccfolia": "System-agnostic (depends on the exporting service)",
-            "charasheet": "All hosted systems via generic import (★ optimized)",
-            "appspot": "All hosted systems via generic import (★ optimized; Saikoro Fiction gets a skill table)",
-            "ytsheet": "Dedicated import for Sword World 2.5 and Arianrhod RPG 2E",
+            "charasheet": "Every system under the headings of its own page (★ with resources, abilities and a palette)",
+            "appspot": "Every system under the headings of its own page (★ with resources, abilities and a palette; Saikoro Fiction gets a skill table)",
+            "ytsheet": "Ten systems under the headings of their own pages (★ with abilities and a palette)",
             "charaxiv": "Imported via \"Copy for CCFOLIA\""
           }
         }
@@ -3857,6 +3884,7 @@
         "fogModeHint": "Easy holds cleared ground lit for good, and a piece once found is followed wherever it goes. Normal keeps the ground cleared but lets it darken, and loses a piece that walks into ground nobody has reached. Hard closes the fog again the moment nobody is looking.",
         "fogColor": "Fog colour",
         "fogReset": "Reset the fog",
+        "fogResetConfirm": "Cover all the ground cleared on this table again? What was cleared cannot be brought back.",
         "openRoomSettings": "Open room settings",
         "roomSettingsHint": "Movement range, zone of control and the default dice bot belong to the room",
         "sectionMoveRange": "Movement range",
@@ -4638,7 +4666,7 @@
       },
       "displaySetting": {
         "title": "Tabletop display",
-        "intro": "Settings for a large display several people sit around, playing in the same room. The recommended settings above put in all but the real size at once.",
+        "intro": "Settings for a large display several people sit around, playing in the same room. The recommended settings below put in all but the real size at once.",
         "sectionView": "View",
         "seatView": "This screen",
         "viewMode_auto": "As the table asks",
@@ -5172,6 +5200,7 @@
         "fullSyncRequestedFromServer": "Requested a room data re-sync from the room server.",
         "timeoutLabel": "seconds — silent peers are reported in chat",
         "showDetail": "Show details",
+        "myTime": "Time now: ",
         "linkDirect": "Direct",
         "linkTurn": "Via relay server",
         "linkRelayedOnly": "Via other people only",
@@ -5723,7 +5752,7 @@
       },
       "messageSetting": {
         "sectionChatTools": "Chat tools",
-        "chatToolsHint": "The row of buttons the pointer resting on a line brings out. This device’s own arrangement: add, remove and reorder them.",
+        "chatToolsHint": "The row of buttons the pointer resting on a line, or holding the line, brings out. This device’s own arrangement: add, remove and reorder them.",
         "arrangeChatTools": "Arrange the chat tools",
         "sectionText": "Text",
         "fontSize": "Font size",
@@ -6673,6 +6702,57 @@
         "terrainModel": "This terrain is drawn as a 3D model",
         "terrainModelClear": "Remove the model"
       },
+      "stamps": {
+        "door-single": "Door",
+        "door-double": "Double door",
+        "door-open": "Open door",
+        "door-portcullis": "Portcullis",
+        "door-secret": "Secret door",
+        "door-archway": "Archway",
+        "stair-up": "Stairs up",
+        "stair-down": "Stairs down",
+        "stair-spiral": "Spiral stairs",
+        "stair-ladder": "Ladder",
+        "stair-ramp": "Ramp",
+        "furniture-table": "Table",
+        "furniture-chair": "Chair",
+        "furniture-bed": "Bed",
+        "furniture-chest": "Treasure chest",
+        "furniture-bookshelf": "Bookshelf",
+        "furniture-barrel": "Barrel",
+        "furniture-fireplace": "Fireplace",
+        "furniture-throne": "Throne",
+        "furniture-crate": "Crate",
+        "furniture-desk": "Desk",
+        "nature-tree": "Tree",
+        "nature-pine": "Pine",
+        "nature-bush": "Bush",
+        "nature-rock": "Rock",
+        "nature-boulder": "Boulder",
+        "nature-well": "Well",
+        "nature-pond": "Pond",
+        "nature-mushroom": "Mushroom",
+        "nature-stump": "Stump",
+        "dungeon-pillar": "Pillar",
+        "dungeon-statue": "Statue",
+        "dungeon-altar": "Altar",
+        "dungeon-brazier": "Brazier",
+        "dungeon-trap": "Trap",
+        "dungeon-lever": "Lever",
+        "dungeon-cage": "Cage",
+        "dungeon-sarcophagus": "Sarcophagus",
+        "dungeon-rubble": "Rubble",
+        "marker-pin": "Pin",
+        "marker-x": "Cross",
+        "marker-star": "Star",
+        "marker-arrow": "Arrow",
+        "marker-skull": "Skull",
+        "marker-flag": "Flag",
+        "marker-exclamation": "Exclamation mark",
+        "marker-question": "Question mark",
+        "marker-target": "Target",
+        "marker-footprints": "Footprints"
+      },
       "stampCategories": {
         "door": "Doors",
         "stair": "Stairs",
@@ -7130,7 +7210,8 @@
         "backAfterJoin": "The room could not be joined, so the room to start on was set out again. Changes not kept are not back.",
         "whileJoining": "The room cannot be kept to start on while a room is being joined."
       },
-      "restoreUnreadable": "The room in this snapshot could not be read."
+      "restoreUnreadable": "The room in this snapshot could not be read.",
+      "captureFailed": "The snapshot could not be saved. This browser may be short of room. \"Save\" in the menu keeps the room as a file instead"
     },
     "mobile": {
       "menu": "Menu",
@@ -7179,9 +7260,13 @@
         },
         "export": "Export",
         "import": "Import",
+        "openedEmpty": "This recording has nothing in it to open",
+        "openedLive": "This is still being recorded. Stop the recording to open it",
+        "exportFailed": "The recording could not be exported. Please try again",
+        "importFailed": "The recording could not be imported. Check that the file is a replay zip",
         "withAssets": "Include images",
         "noRecordings": "No saved recordings",
-        "noRecordingsHint": "Press “Not recording” on the screen and choose “Start recording” to begin one.",
+        "noRecordingsHint": "Press “Start recording” to record what is said and how the pieces move. “Not recording” on the screen starts one as well.",
         "soloRoom": "Solo table",
         "showIncidental": "Show incidental sounds",
         "showSystem": "Show joins and setting changes",
@@ -7271,6 +7356,7 @@
         "begin": "Edit",
         "hint": "Click an entry to choose where things go in. Reorder, delete and reword here too. The original recording is left alone.",
         "save": "Save as a new recording",
+        "saveFailed": "The edited recording could not be saved. This browser may be short of room",
         "revert": "Revert all",
         "cancel": "Stop editing",
         "up": "Move up",
@@ -7302,7 +7388,9 @@
         "removeCount": "Remove ({{count}})",
         "insertAfter": "Goes after the row at {{time}}",
         "insertAtEnd": "Goes at the end",
-        "keysHint": "Delete to remove · Alt+↑↓ to move · Enter to rewrite"
+        "keysHint": "Delete to remove · Alt+↑↓ to move · Enter to rewrite",
+        "insertKind": "Kind of entry to insert",
+        "actor": "Participant recorded"
       },
       "surface": {
         "floor": "floor",
@@ -7649,7 +7737,7 @@
       "buffCount": "{{n}} buffs",
       "groupCount": "{{n}} buffs",
       "selectHint": "Pick a bar to edit its name and the rounds it has left",
-      "emptyHint": "Right-click a piece to add a buff, or type &!name/status/+/2/3 into the chat",
+      "emptyHint": "Right-click a piece (hold it on a phone) to add a buff, or type &!name/status/+/2/3 into the chat",
       "overflow": "{{n}}R or more",
       "nowMarker": "now",
       "zoomIn": "Zoom in",
@@ -7668,7 +7756,8 @@
       "sweepRoundsWhat": "buffs with {{n}} rounds left",
       "sweepNameWhat": "\"{{name}}\"",
       "sweepConfirm": "Clear {{what}} from the whole table ({{buffs}} buffs on {{characters}} pieces)?",
-      "sweepDone": "Cleared {{what}} from the whole table ({{buffs}} buffs on {{characters}} pieces)"
+      "sweepDone": "Cleared {{what}} from the whole table ({{buffs}} buffs on {{characters}} pieces)",
+      "amount": "Amount"
     },
     "whiteBoard": {
       "defaultName": "Whiteboard",
@@ -8008,7 +8097,8 @@
       "readIn": "Read in",
       "readFailed": "That file does not hold an arrangement of the menus",
       "checklist": "Pick from a list",
-      "checklistHint": "Clear a box to take the entry off the toolbar, and tick one to put it on the end. To put them in order, close the list and move them by the grip."
+      "checklistHint": "Clear a box to take the entry off the toolbar, and tick one to put it on the end. To put them in order, close the list and move them by the grip.",
+      "itemName": "Item name"
     },
     "boardSwitch": {
       "panelTitle": "Switch - {{name}}",
@@ -8297,6 +8387,7 @@
         "uses": "Switches using it",
         "add": "Add",
         "resetAll": "Reset all to 0",
+        "resetAllConfirm": "Set every flag back to 0? What they hold now cannot be brought back.",
         "remove": "Remove this flag",
         "empty": "No flags yet. A switch also makes one the first time it changes it.",
         "nameTaken": "Another flag already has that name"
@@ -8437,7 +8528,8 @@
       "timerStopPlaceholder": "Title of the timer to stop",
       "timerStopHint": "Stops every timer running under this title. A stopped timer does none of its “When it runs out” actions.",
       "timersFull": "A room runs up to {{max}} timers at once",
-      "timerPanel": "Timers"
+      "timerPanel": "Timers",
+      "actionKind": "Kind of action"
     },
     "awayNotice": {
       "whisper": {
@@ -8527,9 +8619,9 @@
       "search": "Find by name",
       "notFound": "Nothing found",
       "empty": {
-        "piece": "No pieces yet. Right-click a piece on the table and choose “Put on my shelf”, or drag it here",
+        "piece": "No pieces yet. Right-click a piece on the table (hold it on a phone) and choose “Put on my shelf”, or drag it here",
         "sheet": "No sheets yet. Pick a piece and press the button above to put its sheet here",
-        "thing": "Nothing yet. Right-click terrain, a card or the like and choose “Put on my shelf”, or drag it here",
+        "thing": "Nothing yet. Right-click terrain, a card or the like (hold it on a phone) and choose “Put on my shelf”, or drag it here",
         "room": "No rooms yet. Name the room you are in and press “Save this room to the shelf”"
       },
       "keepChosen": {
@@ -8566,6 +8658,7 @@
       "refused": {
         "withheld": "It is face down to you and its contents never arrived, so it cannot go on the shelf",
         "faceHidden": "You cannot see its face, so it cannot go on the shelf",
+        "sealed": "A sealed die cannot go on the shelf, as its face is in this browser alone. Reveal it first",
         "undisclosed": "Its contents are not disclosed to you, so it cannot go on the shelf",
         "notYours": "You may not handle this piece, so it cannot go on the shelf"
       },
@@ -9212,6 +9305,7 @@
     "featureGuide": {
       "title": "Feature guide",
       "intro": "Everything Axe can do, gathered by the scene of play. An entry with a button opens from here. Press Ctrl+K anywhere to search by name.",
+      "introTouch": "Everything Axe can do, gathered by the scene of play. An entry with a button opens from here. The box above finds one by name or by what you want to do.",
       "searchPlaceholder": "Find a feature (its name, or what you want to do)",
       "count": "{{count}}",
       "sections": "Scenes of play",
@@ -9248,7 +9342,8 @@
           },
           "pieces": {
             "title": "Put pieces on the table",
-            "body": "Carry “Character” from the Place dock to the table. Pressing the tile and then the table puts one down too."
+            "body": "Carry “Character” from the Place dock to the table. Pressing the tile and then the table puts one down too.",
+            "bodyTouch": "Choose “Character” under “Place” in the menu, then press the table where it should stand."
           },
           "music": {
             "title": "Play some music",
@@ -9266,7 +9361,8 @@
           },
           "piece": {
             "title": "Make or bring in your piece",
-            "body": "Carry “Character” from the Place dock to the table to make a piece. To bring one in from a character sheet site, paste its URL into “Import Character”, under “Save & load” in the menu."
+            "body": "Carry “Character” from the Place dock to the table to make a piece. To bring one in from a character sheet site, paste its URL into “Import Character”, under “Save & load” in the menu.",
+            "bodyTouch": "Choose “Character” under “Place” in the menu and press the table to make a piece. To bring one in from a character sheet site, paste its URL into “Import Character”, under “Save & load” in the menu."
           },
           "dice": {
             "title": "Roll dice in chat",
@@ -9274,11 +9370,13 @@
           },
           "move": {
             "title": "Move your piece",
-            "body": "Drag the piece. The handle that shows when the pointer is over it turns it."
+            "body": "Drag the piece. The handle that shows when the pointer is over it turns it.",
+            "bodyTouch": "Drag the piece with a finger. The handle that shows once it is pressed turns it."
           },
           "resource": {
             "title": "Change your HP",
-            "body": "On the card that comes up when the pointer is over the piece, press − or + beside HP. Typing a number changes it too."
+            "body": "On the card that comes up when the pointer is over the piece, press − or + beside HP. Typing a number changes it too.",
+            "bodyTouch": "On the card that comes up when the piece is pressed, press − or + beside HP. Typing a number changes it too."
           }
         },
         "guest": {
@@ -9288,7 +9386,8 @@
           },
           "view": {
             "title": "Move the view",
-            "body": "Drag with the left button to move across, and with the right button to turn and tilt. The wheel moves in and out."
+            "body": "Drag with the left button to move across, and with the right button to turn and tilt. The wheel moves in and out.",
+            "bodyTouch": "Drag with one finger to move across, and turn two fingers to turn and tilt. Spread them to move in, and pinch to move out."
           },
           "talk": {
             "title": "Talk in chat",
@@ -16371,7 +16470,7 @@
       "denseOff": "Dense layout: off (click to turn on)",
       "dockingOn": "Docking: on (click to turn off)",
       "dockingOff": "Docking: off (click to turn on)",
-      "sheetSearch": "Search for a feature",
+      "sheetSearch": "Find a feature",
       "sheetRecent": "Used lately",
       "sheetFavorites": "Favourites",
       "sheetEdit": "Arrange",
@@ -16473,6 +16572,7 @@
     "defaultTitle": "Timer",
     "title": "Title",
     "time": "Time",
+    "minuteUnit": "min",
     "timeUnit": "s",
     "includeSelf": "Include myself",
     "sound": "Sound",

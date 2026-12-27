@@ -1,5 +1,7 @@
 import type { RolePermissionService } from '@axe/application/permission/role-permission.service';
 import { EngagementZoneService } from '@axe/application/tabletop/engagement-zone.service';
+import type { FollowedAction } from '@axe/application/tabletop/history/table-history.service';
+import type { PieceLinksService } from '@axe/application/tabletop/piece-links.service';
 import type { RideService } from '@axe/application/tabletop/ride.service';
 import { GameObject } from '@axe/core/sync/game-object';
 import { ObjectStore } from '@axe/core/sync/object-store';
@@ -128,6 +130,23 @@ export function kindToChangeTo(
 ): string | null {
   const kind = moveKindNamed(zones.moveKinds(), kindName).name;
   return kind !== plan.kind && zones.mayMove(piece, kind) ? kind : null;
+}
+
+/**
+ * Leaves a piece where a walk the reader took back had come to, with all that goes where it goes, so that the
+ * walk can be made again as far as that. Nothing follows from standing there, for it never came to rest.
+ */
+export function leaveCalledOff(
+  piece: GameCharacter,
+  walk: FollowedAction,
+  links: Pick<PieceLinksService, 'carryBound'>,
+  ride: Pick<RideService, 'dropLeftBehind'>
+): void {
+  if (piece.unstoppableMove !== '') piece.unstoppableMove = '';
+  walk.include(() => {
+    links.carryBound(piece);
+    ride.dropLeftBehind(piece);
+  });
 }
 
 /**

@@ -22,3 +22,8 @@ export function sectionsBySide<T>(items: readonly T[], sideOf: (item: T) => Batt
   for (const item of items) bySide[sideOf(item) ?? 'none'].push(item);
   return LISTED_SIDES.filter((side) => bySide[side].length > 0).map((side) => ({ side, items: bySide[side] }));
 }
+
+/** Whether the sections are worth telling apart by a heading: not where nothing listed stands on a side. */
+export function tellsSides(sections: readonly Pick<SideSection<unknown>, 'side'>[]): boolean {
+  return sections.some(({ side }) => side !== 'none');
+}

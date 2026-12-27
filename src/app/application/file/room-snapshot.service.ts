@@ -74,16 +74,22 @@ export class RoomSnapshotService {
    *
    * Answers null where snapshots are unsupported, while a capture is already running, while a replay's
    * board is on the table, cut off from the room, which is not the table, or when the save fails,
-   * which is logged. How long it took lands in `lastCaptureMs` either way. One taken in
-   * the `background` asks for no reload should the code for zips be missing; one the reader asked
-   * for does.
+   * which is logged. How long it took lands in `lastCaptureMs` either way. The reader is told why one
+   * they asked for was not taken, and asked to reload should the code for zips be missing; one taken in
+   * the `background` says nothing.
    */
   async capture(options: { background?: boolean } = {}): Promise<RoomSnapshotMeta | null> {
-    if (!this.isSupported || this._isCapturing() || isNetworkIsolated()) return null;
+    if (!this.isSupported || this._isCapturing()) return null;
+    if (isNetworkIsolated()) {
+      if (!options.background) this.snackbar.show(this.t('app.saveWhileReplayBoard'));
+      return null;
+    }
     const running = this.takeSnapshot(options);
     this.running = running;
     try {
-      return await running;
+      const taken = await running;
+      if (!taken && !options.background) this.snackbar.show(this.t('feature.roomArchive.captureFailed'));
+      return taken;
     } finally {
       if (this.running === running) this.running = null;
     }
@@ -151,6 +157,7 @@ export class RoomSnapshotService {
       const file = new File([archive], 'room-snapshot.zip', { type: 'application/zip' });
       const { dataRead, declined } = await this.fileArchiver.load([file], undefined, {
         check: options.agreed ? 'agreed' : 'ask',
+        tellsItself: true,
       });
       if (!dataRead && !declined) {
         this.snackbar.show(this.t('feature.roomArchive.restoreUnreadable'));
@@ -158,6 +165,7 @@ export class RoomSnapshotService {
       return dataRead;
     } catch (reason) {
       Logger.warn('[RoomSnapshot] スナップショットの復元に失敗しました', reason);
+      this.snackbar.show(this.t('feature.roomArchive.restoreUnreadable'));
       return false;
     } finally {
       this._isRestoring.set(false);

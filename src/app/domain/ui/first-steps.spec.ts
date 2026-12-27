@@ -70,4 +70,32 @@ describe('the first steps of each seat', () => {
       }
     }
   );
+
+  it('are told of anew on a phone only where a finger does them another way, and only in what to do', () => {
+    const told = FIRST_STEP_SEATS.flatMap((seat) =>
+      FIRST_STEPS[seat]
+        .filter(({ id }) => firstStepTextKey(seat, id, 'body', true) !== firstStepTextKey(seat, id, 'body'))
+        .map(({ id }) => firstStepKey(seat, id))
+    );
+
+    expect(told).toEqual(['gameMaster:pieces', 'player:piece', 'player:move', 'player:resource', 'guest:view']);
+    expect(firstStepTextKey('player', 'move', 'title', true)).toBe(firstStepTextKey('player', 'move', 'title'));
+  });
+
+  it.each(APP_LANGUAGES)('tell a phone in %s nothing of a mouse or of the dock it has none of', (language) => {
+    const words = JSON.parse(readFileSync(`src/assets/i18n/${language}.json`, 'utf8'));
+    const read = (key: string) => key.split('.').reduce((held, part) => held?.[part], words) as string | undefined;
+    const steps = words.feature.featureGuide.steps;
+
+    for (const seat of FIRST_STEP_SEATS) {
+      for (const { id } of FIRST_STEPS[seat]) {
+        const key = firstStepTextKey(seat, id, 'body', true);
+        expect(read(key), key).toBeTruthy();
+        expect(read(key), key).not.toMatch(
+          /マウス|ホイール|ボタンでドラッグ|ドック|[Pp]ointer|[Mm]ouse|[Ww]heel|\bbutton|\bdock|마우스|휠|도크|鼠标|滚轮|停靠|滑鼠|滾輪|停駐/
+        );
+        expect('bodyTouch' in steps[seat][id], key).toBe(key.endsWith('Touch'));
+      }
+    }
+  });
 });

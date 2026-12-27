@@ -102,6 +102,129 @@ describe('ContextMenuComponent', () => {
     }
   });
 
+  describe('worked with the keyboard', () => {
+    let opener: HTMLElement;
+    const run = vi.fn();
+
+    /** Opens the menu while an element of the page has the keyboard. */
+    function openFrom(tag: 'div' | 'button'): void {
+      opener = document.createElement(tag);
+      opener.tabIndex = 0;
+      document.body.append(opener, fixture.nativeElement);
+      opener.focus();
+      component.contextMenuService.title = '';
+      component.contextMenuService.actions = [
+        { name: '移動', action: () => run('move') },
+        { name: '使えない', enabled: false, action: () => run('off') },
+        { name: '☑ 固定する', action: () => run('lock') },
+        { name: '見た目', subActions: [{ name: '◉ 大きく', action: () => run('large') }, { name: '○ 小さく' }] },
+      ];
+      fixture.detectChanges();
+    }
+
+    beforeEach(() => run.mockReset());
+
+    afterEach(() => {
+      fixture.destroy();
+      opener.remove();
+    });
+
+    const focused = () => document.activeElement?.querySelector('span')?.textContent?.trim().replace(/^✔ /, '') ?? '';
+    const key = (key: string) => {
+      const event = new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true });
+      (document.activeElement ?? document.body).dispatchEvent(event);
+      fixture.detectChanges();
+      return event;
+    };
+
+    it('is gone into with the arrows and along round its rows, past the one that cannot be pressed', () => {
+      openFrom('div');
+      expect(focused()).toBe('');
+      expect(key('ArrowDown').defaultPrevented).toBe(true);
+      expect(focused()).toBe('移動');
+      key('ArrowDown');
+      expect(focused()).toBe('固定する');
+      key('End');
+      expect(focused()).toBe('見た目');
+      key('ArrowDown');
+      expect(focused()).toBe('移動');
+      key('ArrowUp');
+      expect(focused()).toBe('見た目');
+    });
+
+    it('presses a row with Enter, and goes into the submenu of one and back out', () => {
+      openFrom('div');
+      key('ArrowUp');
+      key('ArrowRight');
+      expect(focused()).toBe('大きく');
+      key('ArrowLeft');
+      expect(focused()).toBe('見た目');
+      expect(component.subMenu()).toBeUndefined();
+
+      key('Enter');
+      expect(focused()).toBe('大きく');
+      key('Enter');
+      expect(run.mock.calls).toEqual([['large']]);
+    });
+
+    it('is closed by Escape, from the page or from a row, and by nothing typed elsewhere', () => {
+      openFrom('div');
+      const close = vi.spyOn(component, 'close').mockImplementation(() => undefined);
+
+      expect(key('a').defaultPrevented).toBe(false);
+      expect(close).not.toHaveBeenCalled();
+      key('Escape');
+      key('ArrowDown');
+      key('Escape');
+
+      expect(close).toHaveBeenCalledTimes(2);
+    });
+
+    it('hangs from the button it was opened by with a key, and has the keyboard at once', () => {
+      vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function (this: HTMLElement) {
+        return this === opener ? new DOMRect(300, 200, 24, 24) : new DOMRect(0, 0, 0, 0);
+      });
+      const laid = (side: 'left' | 'top') =>
+        function (this: HTMLElement) {
+          return parseFloat(this.style[side]) || 0;
+        };
+      vi.spyOn(HTMLElement.prototype, 'offsetLeft', 'get').mockImplementation(laid('left'));
+      vi.spyOn(HTMLElement.prototype, 'offsetTop', 'get').mockImplementation(laid('top'));
+      openFrom('button');
+
+      expect(focused()).toBe('移動');
+      const root = component.rootElementRef().nativeElement;
+      expect([root.style.left, root.style.top]).toEqual(['300px', '224px']);
+      vi.restoreAllMocks();
+    });
+
+    it('gives the keyboard back to what had it before as it closes, and before what a row does', () => {
+      vi.spyOn(component.contextMenuService, 'close').mockImplementation(() => undefined);
+      openFrom('button');
+      key('Escape');
+      expect(document.activeElement).toBe(opener);
+
+      key('ArrowDown');
+      let had: Element | null = null;
+      run.mockImplementation(() => (had = document.activeElement));
+      key('Enter');
+      expect(had).toBe(opener);
+    });
+
+    it('tells a reader what each row is, and how a switch stands', () => {
+      openFrom('div');
+      const rows = [...fixture.nativeElement.querySelectorAll('[data-context-menu-item]')] as HTMLElement[];
+
+      expect(rows.map((row) => [row.getAttribute('role'), row.getAttribute('aria-checked')])).toEqual([
+        ['menuitem', null],
+        ['menuitem', null],
+        ['menuitemcheckbox', 'true'],
+        ['menuitem', null],
+      ]);
+      expect(rows[3].getAttribute('aria-haspopup')).toBe('menu');
+    });
+  });
+
   it('draws the tick of an item that is not enabled as one that cannot be ticked', () => {
     component.contextMenuService.actions = [{ name: '☑ 名前を隠す（GMのみ）', enabled: false }];
     fixture.detectChanges();

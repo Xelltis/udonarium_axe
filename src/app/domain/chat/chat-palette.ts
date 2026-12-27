@@ -7,7 +7,7 @@ import { parseBuffStrength } from '@axe/domain/character/buff-badge';
 import { GameCharacter } from '@axe/domain/character/game-character';
 import { SAID_HIDDEN_NAME } from '@axe/domain/character/hidden-name';
 import { aimSetsAsMarked } from '@axe/domain/chat/aim-set';
-import { CHARACTER_REFERENCE, readReferenceName } from '@axe/domain/chat/chat-reference';
+import { CHARACTER_REFERENCE, readReferenceName, withoutReferences } from '@axe/domain/chat/chat-reference';
 import { withInlineStampsAsSpaces } from '@axe/domain/chat/inline-stamp';
 import { paletteRowsOf } from '@axe/domain/chat/palette-rows';
 import { isTargetCountReference } from '@axe/domain/chat/target-count';
@@ -393,7 +393,7 @@ function inRollWord(line: string, offset: number): boolean {
 /** Whether a line starts with a roll, read from the word it rolls with the references in it taken out. */
 function leadsWithRoll(line: string): boolean {
   const site = rollWordSite(line);
-  return looksLikeRollWord(rollableText(line.slice(site.from, site.to)).replace(/[tTｔＴ]?[{｛][^{}｛｝]*[}｝]/g, ''));
+  return looksLikeRollWord(withoutReferences(rollableText(line.slice(site.from, site.to))));
 }
 
 /**

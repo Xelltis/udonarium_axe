@@ -2,6 +2,7 @@
   @let held = test();
   <div class="flex items-center gap-1">
     <select
+      [attr.aria-label]="'feature.boardSwitch.requirements' | transloco"
       switchChoice
       class="w-24 shrink-0"
       data-testid="switch-test-kind"

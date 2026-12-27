@@ -711,7 +711,7 @@ describe('EffectLibraryPanelComponent', () => {
     it('says a notice and whom the last cast was at on the one line, the later of the two', () => {
       fixture.detectChanges();
       const line = part('notice');
-      expect(line.textContent?.trim()).toBe('');
+      expect(line.textContent?.trim()).toMatch(/^\d+件$/);
 
       fixture.componentInstance.notice.set('書き出しました');
       fixture.detectChanges();

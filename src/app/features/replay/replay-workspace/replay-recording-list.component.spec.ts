@@ -4,6 +4,7 @@ import { ReplayLibraryService } from '@axe/application/replay/replay-library.ser
 import { ReplayPlaybackService } from '@axe/application/replay/replay-playback.service';
 import { ReplayRecorderService } from '@axe/application/replay/replay-recorder.service';
 import { ConfirmService } from '@axe/application/ui/confirm.service';
+import { SnackbarService } from '@axe/application/ui/snackbar.service';
 import type { ReplayRecordingMeta } from '@axe/core/storage/replay-log-store';
 import { formatSnapshotByteSize, formatSnapshotSavedAt } from '@axe/core/util/snapshot-format';
 import { PeerCursor } from '@axe/domain/peer/peer-cursor';
@@ -45,11 +46,13 @@ describe('ReplayRecordingListComponent', () => {
     isRecording,
     refresh: vi.fn(() => Promise.resolve()),
     remove: vi.fn(() => Promise.resolve()),
+    start: vi.fn(() => Promise.resolve()),
   };
+  const isBoardMode = signal(false);
   const library = {
     isBusy,
-    export: vi.fn(() => Promise.resolve()),
-    import: vi.fn(() => Promise.resolve()),
+    export: vi.fn(() => Promise.resolve(true)),
+    import: vi.fn((): Promise<number | null> => Promise.resolve(3)),
   };
   const openingId = signal<number | null>(null);
   const openingProgress = signal(0);
@@ -57,7 +60,8 @@ describe('ReplayRecordingListComponent', () => {
     recordingId: openedId,
     openingId,
     openingProgress,
-    open: vi.fn(() => Promise.resolve()),
+    isBoardMode,
+    open: vi.fn(() => Promise.resolve(true)),
     close: vi.fn(() => Promise.resolve()),
   };
   const editor = { isSaving, isEditing, isDirty, cancel: vi.fn() };
@@ -134,6 +138,20 @@ describe('ReplayRecordingListComponent', () => {
       await drawn();
 
       expect(host.textContent).toContain('保存された記録はありません');
+      expect(host.querySelector('input[type="checkbox"]')).toBeNull();
+    });
+
+    it('starts one from there, but not while a recording stands in place of the table', async () => {
+      recordings.set([]);
+      isBoardMode.set(true);
+      await drawn();
+      const start = () => host.querySelector<HTMLButtonElement>('[data-testid="replay-empty-start"]')!;
+      expect(start().disabled).toBe(true);
+
+      isBoardMode.set(false);
+      await drawn();
+      start().click();
+      expect(recorder.start).toHaveBeenCalledOnce();
     });
 
     it('marks the recording being made, and only while recording', async () => {
@@ -150,7 +168,7 @@ describe('ReplayRecordingListComponent', () => {
       openedId.set(2);
       await drawn();
 
-      expect(rows().map((row) => row.classList.contains('border-ui-accent'))).toEqual([false, true]);
+      expect(rows().map((row) => row.classList.contains('border-ui-accent!'))).toEqual([false, true]);
     });
   });
 
@@ -253,6 +271,43 @@ describe('ReplayRecordingListComponent', () => {
 
       expect(library.import).toHaveBeenCalledWith(file);
       expect(recorder.refresh).toHaveBeenCalledTimes(2);
+    });
+
+    it('says so where a recording could not be written out or read in, and where one has nothing to open', async () => {
+      const said = vi.spyOn(TestBed.inject(SnackbarService), 'show').mockImplementation(() => undefined);
+      const picker = host.querySelector<HTMLInputElement>('input[type="file"]')!;
+      Object.defineProperty(picker, 'files', { value: [new File(['?'], 'broken.zip')], configurable: true });
+      library.export.mockResolvedValueOnce(false);
+      library.import.mockResolvedValueOnce(null);
+      playback.open.mockResolvedValueOnce(false);
+
+      buttonOf(rows()[0], '書き出し').click();
+      await settled();
+      picker.dispatchEvent(new Event('change'));
+      await settled();
+      openedId.set(null);
+      rows()[0].click();
+      await settled();
+
+      expect(said.mock.calls.map(([message]) => message.slice(0, 12))).toEqual([
+        '記録を書き出せませんでし',
+        '記録を読み込めませんでし',
+        'この記録には何も入ってい',
+      ]);
+    });
+
+    it('says of the one still being made that stopping it lets it be opened', async () => {
+      const said = vi.spyOn(TestBed.inject(SnackbarService), 'show').mockImplementation(() => undefined);
+      isRecording.set(true);
+      recordings.set([{ ...FIRST, endedAt: null }]);
+      openedId.set(null);
+      await drawn();
+      playback.open.mockResolvedValueOnce(false);
+
+      rows()[0].click();
+      await settled();
+
+      expect(said.mock.calls[0][0]).toContain('まだ記録しているところ');
     });
 
     it('reads nothing in when no file was chosen', async () => {

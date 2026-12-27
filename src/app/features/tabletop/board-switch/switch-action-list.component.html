@@ -13,6 +13,7 @@
           }}</span>
         } @else {
           <select
+            [attr.aria-label]="'feature.boardSwitch.actionKind' | transloco"
             switchChoice
             class="flex-1"
             data-testid="switch-action-kind"
@@ -68,6 +69,7 @@
 
       @if (action.kind === 'secret') {
         <select
+          [attr.aria-label]="'feature.boardSwitch.kind.' + action.kind | transloco"
           switchChoice
           data-testid="switch-action-reader"
           [keys]="readers"
@@ -92,6 +94,7 @@
         ></textarea>
       } @else if (action.kind === 'sound' || action.kind === 'effect' || action.kind === 'cutIn') {
         <select
+          [attr.aria-label]="'feature.boardSwitch.kind.' + action.kind | transloco"
           switchChoice
           data-testid="switch-action-name"
           [choices]="namesFor(action.kind)"
@@ -102,6 +105,7 @@
         ></select>
       } @else if (action.kind === 'reveal' || action.kind === 'conceal') {
         <select
+          [attr.aria-label]="'feature.boardSwitch.kind.' + action.kind | transloco"
           switchChoice
           data-testid="switch-action-target"
           [choices]="targetsFor(action.kind)"
@@ -136,6 +140,7 @@
                 />
               </label>
               <select
+                [attr.aria-label]="'feature.boardSwitch.kind.' + action.kind | transloco"
                 switchChoice
                 class="flex-1"
                 data-testid="switch-action-copy-place"
@@ -155,6 +160,7 @@
         </p>
       } @else if (action.kind === 'door') {
         <select
+          [attr.aria-label]="'feature.boardSwitch.kind.' + action.kind | transloco"
           switchChoice
           data-testid="switch-action-target"
           [choices]="targetsFor(action.kind)"
@@ -164,6 +170,7 @@
           (picked)="setTarget(index, $event)"
         ></select>
         <select
+          [attr.aria-label]="'feature.boardSwitch.kind.' + action.kind | transloco"
           switchChoice
           data-testid="switch-action-door-move"
           [keys]="doorMoves"
@@ -179,6 +186,7 @@
         }
       } @else if (action.kind === 'spawn') {
         <select
+          [attr.aria-label]="'feature.boardSwitch.kind.' + action.kind | transloco"
           switchChoice
           data-testid="switch-action-target"
           [choices]="targetsFor(action.kind)"
@@ -201,6 +209,7 @@
             />
           </label>
           <select
+            [attr.aria-label]="'feature.boardSwitch.kind.' + action.kind | transloco"
             switchChoice
             class="flex-1"
             data-testid="switch-action-place"
@@ -213,6 +222,7 @@
         <p class="text-ui-muted m-0 text-[11px]/snug">{{ 'feature.boardSwitch.spawnHint' | transloco }}</p>
       } @else if (action.kind === 'showTable') {
         <select
+          [attr.aria-label]="'feature.boardSwitch.kind.' + action.kind | transloco"
           switchChoice
           data-testid="switch-action-table"
           [choices]="tables()"
@@ -223,6 +233,7 @@
         <p class="text-ui-muted m-0 text-[11px]/snug">{{ 'feature.boardSwitch.showTableHint' | transloco }}</p>
       } @else if (action.kind === 'scene') {
         <select
+          [attr.aria-label]="'feature.boardSwitch.kind.' + action.kind | transloco"
           switchChoice
           data-testid="switch-action-scene"
           [choices]="scenes()"
@@ -265,11 +276,13 @@
           {{ 'feature.boardSwitch.carryHeight' | transloco }}
           <ui-carry-height-field
             testId="switch-action-height"
+            [label]="'feature.boardSwitch.carryHeight' | transloco"
             [height]="action.height"
             (heightChange)="setCarryHeight(index, $event)"
           />
         </label>
         <select
+          [attr.aria-label]="'feature.boardSwitch.carryHeight' | transloco"
           switchChoice
           data-testid="switch-action-table"
           [choices]="tables()"
@@ -428,6 +441,7 @@
                 'feature.boardSwitch.option' | transloco: { index: at + 1 }
               }}</span>
               <input
+                [attr.aria-label]="'feature.boardSwitch.option' | transloco: { index: at + 1 }"
                 class="border-ui-border-panel bg-ui-elevated text-ui-text min-w-0 flex-1 rounded-[3px] border border-solid px-1 py-0.5 text-[12px]"
                 data-testid="switch-choice-label"
                 [placeholder]="'feature.boardSwitch.optionPlaceholder' | transloco"

@@ -77,4 +77,13 @@ describe('UiCarryHeightFieldComponent', () => {
     expect(find<HTMLInputElement>('trigger-warp-height')!.value).toBe('1.5');
     expect(find('trigger-warp-height-mode')).not.toBeNull();
   });
+
+  it('reads the choice and the height out under the label it is given', () => {
+    render(2);
+    fixture.componentRef.setInput('label', '着く高さ');
+    fixture.detectChanges();
+
+    expect(find('carry-height-mode')!.getAttribute('aria-label')).toBe('着く高さ');
+    expect(find('carry-height')!.getAttribute('aria-label')).toBe('着く高さ');
+  });
 });

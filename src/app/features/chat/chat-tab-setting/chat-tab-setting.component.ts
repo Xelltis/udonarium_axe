@@ -12,6 +12,7 @@ import { ObjectChangeService } from '@axe/application/sync/object-change.service
 import { PanelService } from '@axe/application/ui/panel.service';
 import { sheetPanelBox } from '@axe/application/ui/sheet-panel';
 import { SnackbarService } from '@axe/application/ui/snackbar.service';
+import { ViewportService } from '@axe/application/ui/viewport.service';
 import { Network } from '@axe/core/network/network';
 import { networkMessage$ } from '@axe/core/network/network-messaging';
 import { AuthorityEvent } from '@axe/core/network/server/server-protocol';
@@ -28,6 +29,7 @@ import { ChatLogStylePreferenceService } from '@axe/features/chat/chat-log-style
 import { ChatTabReadersComponent } from '@axe/features/chat/chat-tab-setting/chat-tab-readers.component';
 import { UiEmptyActionComponent } from '@axe/ui/components/empty-state/empty-action.component';
 import { UiEmptyStateComponent } from '@axe/ui/components/empty-state/empty-state.component';
+import { KeyPressDirective } from '@axe/ui/directives/key-press.directive';
 import { TextTooltipDirective } from '@axe/ui/directives/text-tooltip.directive';
 import { TranslocoModule } from '@jsverse/transloco';
 
@@ -40,6 +42,7 @@ const TURNED_DOWN_WITHIN_MS = 30_000;
   templateUrl: './chat-tab-setting.component.html',
   host: { class: 'block h-full' },
   imports: [
+    KeyPressDirective,
     ChatTabReadersComponent,
     TextTooltipDirective,
     FormsModule,
@@ -65,6 +68,8 @@ export class ChatTabSettingComponent {
   private readonly t = inject(TRANSLATE_FN);
   protected readonly tabNames = inject(ChatTabNameService);
   private readonly snackbar = inject(SnackbarService);
+  /** Whether the tabs stand over the settings of the one picked, as on a phone, whose width holds no two columns. */
+  protected readonly stacked = inject(ViewportService).isCompact;
   private readonly logClear = inject(ChatLogClearService);
   /** A tab this seat deleted in a room server's room, which the server may put back, and when. */
   private deletedOnServer: { identifier: string; at: number } | null = null;

@@ -48,6 +48,7 @@ import { UiIconButtonComponent } from '@axe/ui/components/icon-button/icon-butto
 import { UiToolbarScenesComponent } from '@axe/ui/components/toolbar-scenes/toolbar-scenes.component';
 import { DraggableDirective } from '@axe/ui/directives/draggable.directive';
 import { HangToRoomDirective } from '@axe/ui/directives/hang-to-room.directive';
+import { KeyPressDirective } from '@axe/ui/directives/key-press.directive';
 import { TableBoundDirective } from '@axe/ui/directives/table-bound.directive';
 import { TableToolDirective } from '@axe/ui/directives/table-tool.directive';
 import { ToolDockDirective } from '@axe/ui/directives/tool-dock.directive';
@@ -60,6 +61,7 @@ import { TranslocoModule } from '@jsverse/transloco';
   selector: 'gm-toolbar',
   templateUrl: './gm-toolbar.component.html',
   imports: [
+    KeyPressDirective,
     DraggableDirective,
     HangToRoomDirective,
     TableBoundDirective,

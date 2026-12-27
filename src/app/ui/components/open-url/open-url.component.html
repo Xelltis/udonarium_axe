@@ -2,7 +2,7 @@
   @if (urlObj) {
     <div class="break-all">
       {{ urlObj.protocol }}//<span [class.font-bold]="isOuter">{{ urlObj.host }}</span
-      >{{ urlObj.pathname }}<span class="text-gray-500">{{ urlObj.search }}{{ urlObj.hash }}</span>
+      >{{ urlObj.pathname }}<span class="text-ui-muted">{{ urlObj.search }}{{ urlObj.hash }}</span>
     </div>
   }
   @if (!urlObj) {

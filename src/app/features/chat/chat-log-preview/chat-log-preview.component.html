@@ -1,7 +1,9 @@
-<div class="text-ui-text grid h-full grid-cols-[208px_1fr] overflow-hidden text-[13px]">
+<div
+  class="text-ui-text narrow:grid-cols-1 narrow:grid-rows-[auto_minmax(0,1fr)] grid h-full grid-cols-[208px_1fr] overflow-hidden text-[13px]"
+>
   <aside
     data-panel-ground
-    class="border-ui-border-panel bg-ui-panel flex flex-col overflow-hidden border-r border-solid"
+    class="border-ui-border-panel bg-ui-panel narrow:border-r-0 narrow:border-b flex flex-col overflow-hidden border-r border-solid"
   >
     <div
       class="border-ui-border-panel text-ui-muted shrink-0 border-b border-solid px-2.5 py-2 text-[11px] font-semibold tracking-wider uppercase"
@@ -9,7 +11,7 @@
       {{ 'feature.chat.log.styleLabel' | transloco }}
     </div>
 
-    <ul class="m-0 flex-1 list-none overflow-y-auto p-1" role="listbox">
+    <ul class="narrow:h-36 narrow:flex-none m-0 flex-1 list-none overflow-y-auto p-1" role="listbox">
       @for (option of styles; track option) {
         <li
           class="rounded-ui-sm hover:bg-ui-hover flex cursor-pointer items-center gap-2.5 px-2 py-1.5 transition-colors"
@@ -17,6 +19,7 @@
           role="option"
           [attr.aria-selected]="option === style()"
           [attr.data-testid]="'chat-log-style-' + option"
+          appKeyPress
           (click)="choose(option)"
         >
           <span
@@ -138,11 +141,11 @@
           [textContent]="doc"
         ></pre>
       } @else {
+        <!-- Given no page to begin with: one begun empty and then given the log may stay undrawn, with the log in it. -->
         <iframe
           data-testid="chat-log-preview-frame"
           class="block min-h-0 w-full flex-1 border-0 bg-white"
           sandbox="allow-scripts"
-          srcdoc=""
           [title]="'feature.chat.log.previewFrameTitle' | transloco"
           [srcdoc]="doc | safe: 'html'"
         ></iframe>

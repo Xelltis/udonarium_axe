@@ -6,6 +6,7 @@ import { type FollowedAction, TableHistoryService } from '@axe/application/table
 import { InterruptOutcome, MoveInterruptService } from '@axe/application/tabletop/move-interrupt.service';
 import {
   kindToChangeTo,
+  leaveCalledOff,
   mayWalkPlan,
   MoveKindBand,
   moveKindBandOf,
@@ -104,6 +105,8 @@ export class FreeMovePlanService {
   private zoneStart: ZoneMoveStart | null = null;
   private corners: FreePlan[] = [];
   private walking = false;
+  /** Whether the reader has taken back the walk going on, which then goes no further than the step being taken. */
+  private calledOff = false;
 
   readonly plan = this.held.asReadonly();
   readonly isPlanning = computed(() => this.held() !== null);
@@ -144,6 +147,11 @@ export class FreeMovePlanService {
   /** Whether this reader may still walk the piece the move is for (`mayWalkPlan`). */
   private mayWalk(plan: FreePlan): boolean {
     return mayWalkPlan(this.objectStore, plan, this.ride, this.rolePermission);
+  }
+
+  /** Whether a walk begun is still to go on: not once it has been called off. */
+  private goesOn(plan: FreePlan): boolean {
+    return !this.calledOff && this.mayWalk(plan);
   }
 
   /** Whether moves on the table in view are drawn as ways of straight legs. */
@@ -317,7 +325,8 @@ export class FreeMovePlanService {
       return false;
     }
 
-    const followed = this.history.follow(character);
+    this.calledOff = false;
+    const followed = this.history.follow(character, () => (this.calledOff = true));
     try {
       return await this.walk(plan, character, table, way, followed);
     } finally {
@@ -338,19 +347,20 @@ export class FreeMovePlanService {
     let walked = way;
     try {
       this.ride.recordMove(character, way);
-      stopped = await this.interrupts.negotiate(character, movingPointsAsRead(way), plan.kind);
+      stopped = await this.interrupts.negotiate(character, movingPointsAsRead(way), plan.kind, () => this.calledOff);
       if (stopped) walked = clipToLength(way, stopped.along);
       const steps = stepsAlong(walked, table.gridSize / 2);
       let standingZ = character.posZ;
       for (const [index, point] of steps.entries()) {
-        if (!this.mayWalk(plan)) break;
+        if (!this.goesOn(plan)) break;
         standingZ = await this.pieceStep.stepToPoint(character, table, point, index === steps.length - 1, standingZ);
       }
     } finally {
       this.walking = false;
     }
-    if (!this.mayWalk(plan)) {
+    if (!this.goesOn(plan)) {
       this.close();
+      if (this.calledOff) leaveCalledOff(character, followed, this.links, this.ride);
       return false;
     }
     SoundEffect.play(PresetSound.piecePut);

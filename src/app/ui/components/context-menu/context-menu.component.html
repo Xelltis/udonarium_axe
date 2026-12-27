@@ -18,6 +18,7 @@
   [attr.data-menu-rotation]="!isSubmenu() ? contextMenuService.rotationDegrees : null"
   [attr.data-detached-items]="detachedItems() ? 'true' : null"
   (click)="$event.stopPropagation()"
+  (keydown)="onKeydown($event)"
   (mouseleave)="hideSubMenu()"
   #root
 >
@@ -93,6 +94,7 @@
               <span class="text-[small]">
                 ({{ 'ui.contextMenu.altitudeLabel' | transloco }}
                 <input
+                  [attr.aria-label]="'ui.contextMenu.altitudeLabel' | transloco"
                   name="altitude-number"
                   type="number"
                   step="0.1"
@@ -105,7 +107,7 @@
           </div>
         </div>
       }
-      <ul class="m-0 list-none px-0" [class.py-0.5]="!detachedItems()">
+      <ul data-context-menu-rows role="menu" class="m-0 list-none px-0" [class.py-0.5]="!detachedItems()">
         @for (action of actions; track $index; let first = $first) {
           @if (detachedItems() && !first) {
             <li
@@ -147,6 +149,8 @@
     [class.border-solid]="detachedItems()"
     [class.hover:bg-ui-menu-hover]="!detachedItems()"
     [class.mx-1]="!detachedItems()"
+    role="menuitem"
+    tabindex="-1"
     (click)="indexAction(action)"
   >
     <div class="inline-block">{{ action.line }}:{{ action.name }}</div>
@@ -166,7 +170,12 @@
     [class.hover:bg-ui-menu-hover]="!detachedItems() && action.enabled !== false"
     [class.mx-1]="!detachedItems()"
     [attr.aria-disabled]="action.enabled === false ? true : null"
+    [attr.role]="menuRoleOf(action)"
+    [attr.aria-checked]="actionPresentation(action).checked ?? null"
+    [attr.aria-haspopup]="action.subActions?.length ? 'menu' : null"
+    tabindex="-1"
     (click)="doAction(action, row)"
+    (keydown.arrowright)="enterSubMenu(action, row, $event)"
     (mouseenter)="showSubMenu(action, false, row)"
     #row
   >
@@ -174,16 +183,20 @@
     <div class="inline-flex items-center gap-1">
       @if (presentation.kind === 'checkbox') {
         <input
+          [attr.aria-label]="presentation.label"
           class="m-0 shrink-0 align-middle"
           type="checkbox"
+          tabindex="-1"
           [disabled]="action.enabled === false"
           [checked]="presentation.checked"
         />
       }
       @if (presentation.kind === 'radio') {
         <input
+          [attr.aria-label]="presentation.label"
           class="m-0 shrink-0 align-middle"
           type="radio"
+          tabindex="-1"
           [disabled]="action.enabled === false"
           [checked]="presentation.checked"
         />
@@ -193,7 +206,7 @@
       }}</span>
     </div>
     @if (action.subActions) {
-      <div class="absolute top-0.5 right-px bottom-0 inline-block">
+      <div class="absolute inset-y-0 right-px flex items-center">
         <i class="material-icons align-bottom text-[1em]!">arrow_forward_ios</i>
       </div>
     }
@@ -201,7 +214,7 @@
 </ng-template>
 
 <ng-template #separator let-action="action">
-  <li class="mx-1 my-0">
+  <li class="mx-1 my-0" role="separator">
     <hr class="bg-ui-border-separator mx-0 my-1 h-px border-0" />
   </li>
 </ng-template>

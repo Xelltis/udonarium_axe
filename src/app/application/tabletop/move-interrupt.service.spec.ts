@@ -142,6 +142,22 @@ describe('MoveInterruptService', () => {
     expect(service.secondsLeft()).toBe(0);
   });
 
+  it('asks the room no more once the move is called off', async () => {
+    const hero = pieceAt(2, 2, 6);
+    pieceAt(5, 3, 2, true);
+    moving(hero);
+    let isCalledOff = false;
+    let outcome: InterruptOutcome | null | undefined;
+
+    void service.negotiate(hero, WAY, '', () => isCalledOff).then((result) => (outcome = result));
+    await look();
+    expect(service.waiting()).not.toBeNull();
+
+    isCalledOff = true;
+    await look();
+    expect([outcome, service.waiting(), PeerCursor.myCursor.movingDeclared]).toEqual([null, null, '']);
+  });
+
   it('lets a move by at once, unasked, for a player who does not see the piece moving', async () => {
     PeerCursor.myCursor.role = PeerRole.Player;
     PeerCursor.myCursor.userId = 'user-a';

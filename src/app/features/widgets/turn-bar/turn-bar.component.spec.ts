@@ -124,6 +124,8 @@ describe('TurnBarComponent', () => {
     expect(found('turn-bar-next-round')).toBeNull();
     expect(faceOf(pieces[0]).getAttribute('aria-current')).toBe('step');
     expect(found('turn-bar-name')!.textContent!.trim()).toBe('戦士');
+    // First in the line, which cuts off what stands past its end: a name wider than the face runs inward.
+    expect(found('turn-bar-name')!.classList).toContain('justify-start');
 
     turnOf(pieces[1], { actedIdentifiers: [pieces[0].identifier] });
     await settled();

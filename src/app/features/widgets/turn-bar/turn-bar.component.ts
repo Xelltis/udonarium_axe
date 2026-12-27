@@ -392,6 +392,16 @@ export class TurnBarComponent {
     return `${this.look().sideName} ${sideNameClampOf(this.isInColumn() ? null : this.sizeOf(false).height, movable)}`;
   }
 
+  /**
+   * The side of its face the name of the one acting now is drawn from: a name wider than the face runs
+   * inward at either end of the line, which cuts off whatever stands past it.
+   */
+  protected nameSideOf(face: { readonly key: string }): string {
+    const line = this.entries();
+    if (line[0]?.key === face.key) return 'justify-start';
+    return line.at(-1)?.key === face.key ? 'justify-end' : 'justify-center';
+  }
+
   protected sizeOf(isNow: boolean): { readonly width: number; readonly height: number } {
     return faceSizeOf(isNow, this.mobile.isActive(), this.isInColumn());
   }

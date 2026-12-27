@@ -20,7 +20,7 @@
       type="button"
       class="rounded-ui-sm text-ui-muted hover:bg-ui-menu-hover hover:text-ui-accent flex size-8 shrink-0 cursor-pointer items-center justify-center border-none bg-transparent [&_i]:text-[18px]!"
       data-testid="menu-sheet-pin"
-      [class.text-ui-accent]="pinned()"
+      [class.text-ui-accent!]="pinned()"
       [attr.aria-pressed]="pinned()"
       [title]="(pinned() ? 'app.fab.sheetUnpin' : 'app.fab.sheetPin') | transloco"
       [attr.aria-label]="(pinned() ? 'app.fab.sheetUnpin' : 'app.fab.sheetPin') | transloco"
@@ -77,7 +77,7 @@
       </h3>
       <button
         type="button"
-        class="text-ui-dim hover:text-ui-accent cursor-pointer border-none bg-transparent p-0 text-[10px] underline"
+        class="text-ui-dim hover:text-ui-accent min-h-6 cursor-pointer border-none bg-transparent px-1 py-0 text-[10px] underline"
         data-testid="menu-sheet-edit"
         (click)="edit.emit()"
       >
@@ -89,7 +89,7 @@
         <button
           type="button"
           class="rounded-ui-sm text-ui-text hover:bg-ui-menu-hover hover:text-ui-accent flex h-8 w-full cursor-pointer items-center gap-2 border-none bg-transparent px-1.5 text-left text-[12px] [&_i]:text-[18px]!"
-          [class.text-ui-accent]="openGroup() === node.id"
+          [class.text-ui-accent!]="openGroup() === node.id"
           [attr.aria-expanded]="openGroup() === node.id"
           [attr.data-testid]="node.testId"
           (click)="groupToggle.emit(node.id)"
@@ -136,7 +136,7 @@
 <ng-template #row let-entry>
   <button
     type="button"
-    class="rounded-ui-sm text-ui-text hover:bg-ui-menu-hover hover:text-ui-accent flex h-8 w-full cursor-pointer items-center gap-2 border-none bg-transparent px-1.5 text-left text-[12px] disabled:cursor-default disabled:opacity-45 [&_i]:text-[18px]!"
+    class="rounded-ui-sm text-ui-text hover:bg-ui-menu-hover hover:text-ui-accent flex min-h-8 w-full cursor-pointer items-center gap-2 border-none bg-transparent px-1.5 py-0.5 text-left text-xs/tight disabled:cursor-default disabled:opacity-45 [&_i]:text-[18px]!"
     [disabled]="entry.disabled"
     [attr.aria-pressed]="entry.lit"
     [attr.data-testid]="entry.testId"
@@ -154,6 +154,6 @@
       }
       <ui-command-mark [mark]="entry.mark" [on]="entry.markOn" [notice]="entry.notice" />
     </span>
-    <span class="min-w-0 flex-1 truncate">{{ labelOf()(entry) }}</span>
+    <span class="min-w-0 flex-1" [title]="labelOf()(entry)">{{ writtenOf(entry) }}</span>
   </button>
 </ng-template>
