@@ -32,6 +32,8 @@ export const PALETTE_BESIDE_LEAST_PX = 280;
 export const PALETTE_EDGE_PX = 8;
 /** The least height of a window that has the box open under the palettes beside the log, in px. */
 export const BOX_BESIDE_LEAST_PX = 340;
+/** The same where a finger presses them, whose lines stand higher: with less, four of them would be left in sight. */
+export const BOX_BESIDE_LEAST_TOUCH_PX = 480;
 /** The most of the height the palettes stacked under the log take from it, as a share. */
 export const PALETTE_STACKED_MOST = 0.58;
 

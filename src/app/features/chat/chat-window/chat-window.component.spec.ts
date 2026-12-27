@@ -11,6 +11,7 @@ import { DisclosureService } from '@axe/application/permission/disclosure.servic
 import { ObjectChangeService } from '@axe/application/sync/object-change.service';
 import { type PanelFrame, PanelService } from '@axe/application/ui/panel.service';
 import { PanelDockService } from '@axe/application/ui/panel-dock.service';
+import { ViewportService } from '@axe/application/ui/viewport.service';
 import { STORAGE_KEYS } from '@axe/core/storage/storage-keys';
 import { childrenChanged$, objectChanged$ } from '@axe/core/sync/object-event-extension';
 import { ObjectStore } from '@axe/core/sync/object-store';
@@ -1770,6 +1771,20 @@ describe('ChatWindowComponent', () => {
 
         measure(990, 230);
         expect(folded()).not.toBeNull();
+      });
+
+      it('have the box folded in a higher window under a finger, whose lines stand higher', () => {
+        const touch = signal(false);
+        vi.spyOn(TestBed.inject(ViewportService), 'isTouch').mockImplementation(() => touch());
+        measure(890, 414);
+        getOut(pieceWith('ゴブリン', '2d6+3 棍棒'));
+        expect(folded()).toBeNull();
+
+        touch.set(true);
+        fixture.detectChanges();
+        expect(folded()).not.toBeNull();
+        measure(890, 640);
+        expect(folded()).toBeNull();
       });
 
       it('have a window opened with them, or taken off its edge, stand wider where the log would be left narrow', () => {

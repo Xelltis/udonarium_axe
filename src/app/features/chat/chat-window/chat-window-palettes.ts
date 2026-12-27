@@ -35,6 +35,7 @@ import { PaletteDesk } from '@axe/features/chat/chat-palette/palette-desk';
 import { PaletteLinePicker, paletteLineText } from '@axe/features/chat/chat-palette/palette-line-picker';
 import {
   BOX_BESIDE_LEAST_PX,
+  BOX_BESIDE_LEAST_TOUCH_PX,
   LOG_BESIDE_GOOD_PX,
   PALETTE_BESIDE_PX,
   PALETTE_EDGE_PX,
@@ -162,7 +163,8 @@ export class ChatWindowPalettes implements PalettesInStrip {
   readonly tight = computed(() => {
     const { height } = this.size();
     if (!this.shown()) return false;
-    return this.place() === 'stacked' || (this.place() === 'beside' && height > 0 && height < BOX_BESIDE_LEAST_PX);
+    const least = this.viewport.isTouch() ? BOX_BESIDE_LEAST_TOUCH_PX : BOX_BESIDE_LEAST_PX;
+    return this.place() === 'stacked' || (this.place() === 'beside' && height > 0 && height < least);
   });
   private readonly writing = linkedSignal({ source: this.tight, computation: () => false });
   readonly boxFolded = computed(() => this.tight() && !this.writing());
