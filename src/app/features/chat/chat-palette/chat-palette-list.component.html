@@ -78,9 +78,9 @@
         (click)="picked.emit(row)"
         (contextmenu)="onRowMenu(row, $event)"
       >
-        <span class="min-w-0 flex-1 truncate" data-testid="palette-line-name">{{ face.name }}</span>
+        <span class="max-w-full shrink-0 truncate" data-testid="palette-line-name">{{ face.name }}</span>
         @if (face.formula) {
-          <span class="text-ui-muted max-w-[45%] shrink-0 truncate text-[0.88em]">{{ face.formula }}</span>
+          <span class="text-ui-muted min-w-0 flex-1 truncate text-right text-[0.88em]">{{ face.formula }}</span>
         }
       </div>
     } @else {

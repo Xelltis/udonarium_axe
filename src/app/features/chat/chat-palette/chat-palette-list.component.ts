@@ -42,8 +42,8 @@ export class ChatPaletteListComponent {
   /**
    * Whether each line shows its name first, and its command with its references filled in after it, for
    * a list too narrow for lines as they are written: a line opens with its command, so the name that
-   * tells it from the others is what would be cut off. The line as written is told as the pointer rests
-   * on it, and is what is pressed.
+   * tells it from the others is what would be cut off. The name has what room it needs, and the command
+   * the rest. The line as written is told as the pointer rests on it, and is what is pressed.
    */
   readonly namesFirst = input(false);
 
