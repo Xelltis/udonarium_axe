@@ -1,4 +1,5 @@
 import { resolveBuffColor } from '@axe/domain/character/buff-appearance';
+import { paletteLineFace } from '@axe/domain/chat/palette-line-face';
 import { hasBattleChatToken, looksAskedIn, parseEffectChatToken } from '@axe/domain/effect/effect-chat-token';
 import { HotbarSlotKind } from '@axe/domain/hotbar/hotbar-slot-kind';
 import { menuCommandOf } from '@axe/domain/ui/menu-command';
@@ -69,13 +70,29 @@ export function hotbarSlotColor(kind: HotbarSlotKind, color = ''): string {
 }
 
 /**
- * `resolvedName` is what the slot points at, looked up as it is drawn, so a rename shows through.
+ * What a slot is called: the label the reader gave it, or what it points at (`resolvedName`, looked up as
+ * it is drawn, so a rename shows through), or else its first line, by the name written after its command,
+ * as a palette lists it (see `paletteLineFace`): slots whose lines open with dice are told apart by it.
  */
 export function hotbarSlotLabel(argument: string, label = '', resolvedName = ''): string {
   const held = label.trim();
   if (held.length > 0) return held;
   if (resolvedName.trim().length > 0) return resolvedName.trim();
-  return firstLine(argument);
+  const line = firstLine(argument);
+  return paletteLineFace(line)?.name ?? line;
+}
+
+/**
+ * What a line a slot says rolls or does, for it to be told beside what the slot is called: the command its
+ * first line opens with, or the whole of that line under a label of the reader's own. Empty where that
+ * would only say the name again.
+ */
+export function hotbarSlotFormula(argument: string, label = ''): string {
+  const line = firstLine(argument);
+  const formula = paletteLineFace(line)?.formula;
+  if (formula) return formula;
+  const held = label.trim();
+  return held.length > 0 && held !== line ? line : '';
 }
 
 function firstLine(argument: string): string {

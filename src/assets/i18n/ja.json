@@ -858,7 +858,46 @@
       },
       "lock": "位置を固定",
       "pageTitle": "{{page}} ページ目",
-      "shortcutHint": "1〜0 でスロット / Shift＋数字 でページ / [ ] でページ送り"
+      "shortcutHint": "1〜0 でスロット / Shift＋数字 でページ / [ ] でページ送り",
+      "deed": {
+        "turn": {
+          "next": "次の手番へ",
+          "prev": "前の手番へ",
+          "reset": "行動順をリセット"
+        },
+        "focus": "コマへ視点を移す",
+        "firstPerson": "コマの視点に入る",
+        "diceDeploy": "所持ダイスを出す",
+        "diceRoll": "所持ダイスを振り直す",
+        "appearance": "見た目を変える",
+        "group": "マルチアクション"
+      },
+      "note": {
+        "effect": "エフェクト",
+        "range": "範囲",
+        "diceDeploy": "所持ダイス",
+        "diceRoll": "所持ダイス",
+        "panel": "パネル",
+        "menu": "メニュー",
+        "focus": "視点",
+        "firstPerson": "視点",
+        "sound": "効果音",
+        "cutIn": "カットイン",
+        "scene": "シーン",
+        "prefill": "下書き",
+        "turn": "行動順",
+        "appearance": "見た目",
+        "group": "{{count}}枠を順に"
+      },
+      "emptyBar": {
+        "press": "枠を押すと登録できます。",
+        "carry": "チャットパレットの行は、つかんで枠へ運べます"
+      },
+      "tip": {
+        "actor": "{{actor}}として",
+        "key": "キー {{key}}"
+      },
+      "pageHolding": "{{page}} ページ目（Shift＋{{page}}）・{{count}}枠"
     },
     "plTools": {
       "buffView": "バフ表示（全体）",

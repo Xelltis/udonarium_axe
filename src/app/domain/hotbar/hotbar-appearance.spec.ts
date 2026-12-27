@@ -1,4 +1,9 @@
-import { hotbarSlotColor, hotbarSlotIcon, hotbarSlotLabel } from '@axe/domain/hotbar/hotbar-appearance';
+import {
+  hotbarSlotColor,
+  hotbarSlotFormula,
+  hotbarSlotIcon,
+  hotbarSlotLabel,
+} from '@axe/domain/hotbar/hotbar-appearance';
 import { menuCommandOf } from '@axe/domain/ui/menu-command';
 
 describe('how a hotbar slot shows itself', () => {
@@ -62,9 +67,24 @@ describe('how a hotbar slot shows itself', () => {
       expect(hotbarSlotLabel('effect-id', '', '爆炎')).toBe('爆炎');
     });
 
-    it('falls back to the first line that says anything', () => {
-      expect(hotbarSlotLabel('\n\n  2d6+3 攻撃\n:HP-5')).toBe('2d6+3 攻撃');
+    it('falls back to the first line that says anything, by the name after its command as a palette lists it', () => {
+      expect(hotbarSlotLabel('\n\n  2d6+3 攻撃\n:HP-5')).toBe('攻撃');
+      expect(hotbarSlotLabel(':HP-5')).toBe(':HP-5');
+      expect(hotbarSlotLabel('「下がっていろ」 と叫ぶ')).toBe('「下がっていろ」 と叫ぶ');
       expect(hotbarSlotLabel('   ')).toBe('');
+    });
+  });
+
+  describe('what it rolls or does', () => {
+    it('is the command its line opens with, whatever the slot is called', () => {
+      expect(hotbarSlotFormula('2d6+3 攻撃')).toBe('2d6+3');
+      expect(hotbarSlotFormula('2d6+3 攻撃', '斬る')).toBe('2d6+3');
+    });
+
+    it('is the whole line under a label of its own, and nothing where that says the name again', () => {
+      expect(hotbarSlotFormula(':HP-5', 'HPを減らす')).toBe(':HP-5');
+      expect(hotbarSlotFormula(':HP-5')).toBe('');
+      expect(hotbarSlotFormula(':HP-5', ' :HP-5 ')).toBe('');
     });
   });
 });

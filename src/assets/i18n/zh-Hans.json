@@ -858,7 +858,46 @@
       },
       "lock": "固定位置",
       "pageTitle": "第{{page}}页",
-      "shortcutHint": "1～0 选择栏位 / Shift＋数字 选择页 / [ ] 翻页"
+      "shortcutHint": "1～0 选择栏位 / Shift＋数字 选择页 / [ ] 翻页",
+      "deed": {
+        "turn": {
+          "next": "下一个回合",
+          "prev": "上一个回合",
+          "reset": "重置行动顺序"
+        },
+        "focus": "把视角移到棋子",
+        "firstPerson": "进入棋子的视角",
+        "diceDeploy": "取出持有的骰子",
+        "diceRoll": "重掷持有的骰子",
+        "appearance": "改变外观",
+        "group": "多重动作"
+      },
+      "note": {
+        "effect": "特效",
+        "range": "范围",
+        "diceDeploy": "持有的骰子",
+        "diceRoll": "持有的骰子",
+        "panel": "面板",
+        "menu": "菜单",
+        "focus": "视角",
+        "firstPerson": "视角",
+        "sound": "音效",
+        "cutIn": "切入演出",
+        "scene": "场景",
+        "prefill": "草稿",
+        "turn": "行动顺序",
+        "appearance": "外观",
+        "group": "依次执行{{count}}个栏位"
+      },
+      "emptyBar": {
+        "press": "按下栏位即可登记。",
+        "carry": "发言模板的行可以拖到栏位上"
+      },
+      "tip": {
+        "actor": "以{{actor}}的身份",
+        "key": "按键 {{key}}"
+      },
+      "pageHolding": "第 {{page}} 页（Shift+{{page}}）・{{count}}个栏位"
     },
     "plTools": {
       "buffView": "显示增益（全体）",

@@ -858,7 +858,46 @@
       },
       "lock": "固定位置",
       "pageTitle": "第{{page}}頁",
-      "shortcutHint": "1～0 選擇欄位 / Shift＋數字 選擇頁 / [ ] 翻頁"
+      "shortcutHint": "1～0 選擇欄位 / Shift＋數字 選擇頁 / [ ] 翻頁",
+      "deed": {
+        "turn": {
+          "next": "下一個回合",
+          "prev": "上一個回合",
+          "reset": "重設行動順序"
+        },
+        "focus": "把視角移到棋子",
+        "firstPerson": "進入棋子的視角",
+        "diceDeploy": "取出持有的骰子",
+        "diceRoll": "重擲持有的骰子",
+        "appearance": "改變外觀",
+        "group": "多重動作"
+      },
+      "note": {
+        "effect": "特效",
+        "range": "範圍",
+        "diceDeploy": "持有的骰子",
+        "diceRoll": "持有的骰子",
+        "panel": "面板",
+        "menu": "選單",
+        "focus": "視角",
+        "firstPerson": "視角",
+        "sound": "音效",
+        "cutIn": "切入演出",
+        "scene": "場景",
+        "prefill": "草稿",
+        "turn": "行動順序",
+        "appearance": "外觀",
+        "group": "依序執行{{count}}個欄位"
+      },
+      "emptyBar": {
+        "press": "按下欄位即可登記。",
+        "carry": "發言範本的行可以拖到欄位上"
+      },
+      "tip": {
+        "actor": "以{{actor}}的身分",
+        "key": "按鍵 {{key}}"
+      },
+      "pageHolding": "第 {{page}} 頁（Shift+{{page}}）・{{count}}個欄位"
     },
     "plTools": {
       "buffView": "顯示增益（全體）",

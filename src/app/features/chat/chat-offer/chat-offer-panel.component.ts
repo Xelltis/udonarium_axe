@@ -2,6 +2,7 @@ import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@a
 import { pictureEffectsSaid } from '@axe/application/character/picture-effect-label';
 import { PieceNameService } from '@axe/application/character/piece-name.service';
 import { HotbarOfferService, HotbarPageTaken } from '@axe/application/hotbar/hotbar-offer.service';
+import { hotbarDeedName } from '@axe/application/hotbar/hotbar-slot-name';
 import { TRANSLATE_FN } from '@axe/application/i18n/translate.token';
 import { RolePermissionService } from '@axe/application/permission/role-permission.service';
 import { ObjectChangeService } from '@axe/application/sync/object-change.service';
@@ -206,7 +207,8 @@ export class ChatOfferPanelComponent {
     const command = menuCommandOfDraft(draft);
     if (command) return this.t(command.labelKey);
     if (draft.payload.kind === 'scene') return draft.payload.sceneName;
-    return draft.valueName;
+    const deed = { kind: draft.kind, argument: draft.value, label: draft.label, payload: draft.payload };
+    return hotbarDeedName(deed, this.t) || draft.valueName;
   }
 }
 

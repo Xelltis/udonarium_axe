@@ -4,6 +4,7 @@ import { pictureEffectsSaid } from '@axe/application/character/picture-effect-la
 import { PieceNameService } from '@axe/application/character/piece-name.service';
 import { ChatSpeakerService } from '@axe/application/chat/chat-speaker.service';
 import { EffectLibraryService } from '@axe/application/effect/effect-library.service';
+import { hotbarDeedName } from '@axe/application/hotbar/hotbar-slot-name';
 import { HotbarStoreService } from '@axe/application/hotbar/hotbar-store.service';
 import { LanguageService } from '@axe/application/i18n/language.service';
 import { TRANSLATE_FN } from '@axe/application/i18n/translate.token';
@@ -387,7 +388,14 @@ export class HotbarSlotEditorComponent {
       .sort((left, right) => left.pageNo - right.pageNo || left.slotNo - right.slotNo)
       .map((slot) => ({
         step: { page: slot.pageNo, slotIndex: slot.slotNo, slotIdentifier: slot.identifier, delayMs: 0 },
-        label: hotbarSlotLabel(slot.argument, slot.label),
+        label: hotbarSlotLabel(
+          slot.argument,
+          slot.label,
+          hotbarDeedName(
+            { kind: slot.slotKind, argument: slot.argument, label: slot.label, payload: slot.options },
+            this.t
+          ) || slot.valueName
+        ),
         key: `${slot.pageNo + 1}-${(slot.slotNo + 1) % 10}`,
         chosen: taken.some((step) =>
           sameHotbarStep(step, { page: slot.pageNo, slotIndex: slot.slotNo, slotIdentifier: slot.identifier })

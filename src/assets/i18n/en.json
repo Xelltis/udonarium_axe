@@ -858,7 +858,46 @@
       },
       "lock": "Hold it where it stands",
       "pageTitle": "Page {{page}}",
-      "shortcutHint": "1–0 fires a slot · shift and a number picks a page · [ ] turns the page"
+      "shortcutHint": "1–0 fires a slot · shift and a number picks a page · [ ] turns the page",
+      "deed": {
+        "turn": {
+          "next": "Next turn",
+          "prev": "Previous turn",
+          "reset": "Reset turn order"
+        },
+        "focus": "Look at the piece",
+        "firstPerson": "See as the piece",
+        "diceDeploy": "Bring out own dice",
+        "diceRoll": "Reroll own dice",
+        "appearance": "Change the look",
+        "group": "Multi-action"
+      },
+      "note": {
+        "effect": "Effect",
+        "range": "Range",
+        "diceDeploy": "Own dice",
+        "diceRoll": "Own dice",
+        "panel": "Panel",
+        "menu": "Menu",
+        "focus": "View",
+        "firstPerson": "View",
+        "sound": "Sound",
+        "cutIn": "Cut-in",
+        "scene": "Scene",
+        "prefill": "Draft",
+        "turn": "Turn order",
+        "appearance": "Look",
+        "group": "{{count}} slots in order"
+      },
+      "emptyBar": {
+        "press": "Press a slot to fill it.",
+        "carry": "Lines of a chat palette can be dragged onto a slot"
+      },
+      "tip": {
+        "actor": "as {{actor}}",
+        "key": "Key {{key}}"
+      },
+      "pageHolding": "Page {{page}} (Shift+{{page}}), {{count}} slots"
     },
     "plTools": {
       "buffView": "Buff display (all)",

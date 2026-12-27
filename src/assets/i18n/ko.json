@@ -858,7 +858,46 @@
       },
       "lock": "위치 고정",
       "pageTitle": "{{page}} 페이지",
-      "shortcutHint": "1〜0 으로 칸 / Shift＋숫자 로 페이지 / [ ] 로 페이지 넘김"
+      "shortcutHint": "1〜0 으로 칸 / Shift＋숫자 로 페이지 / [ ] 로 페이지 넘김",
+      "deed": {
+        "turn": {
+          "next": "다음 차례로",
+          "prev": "이전 차례로",
+          "reset": "행동 순서 초기화"
+        },
+        "focus": "말로 시점 이동",
+        "firstPerson": "말의 시점으로 보기",
+        "diceDeploy": "소지 주사위 꺼내기",
+        "diceRoll": "소지 주사위 다시 굴리기",
+        "appearance": "겉모습 바꾸기",
+        "group": "멀티 액션"
+      },
+      "note": {
+        "effect": "이펙트",
+        "range": "범위",
+        "diceDeploy": "소지 주사위",
+        "diceRoll": "소지 주사위",
+        "panel": "패널",
+        "menu": "메뉴",
+        "focus": "시점",
+        "firstPerson": "시점",
+        "sound": "효과음",
+        "cutIn": "컷인",
+        "scene": "장면",
+        "prefill": "초안",
+        "turn": "행동 순서",
+        "appearance": "겉모습",
+        "group": "{{count}}칸을 차례로"
+      },
+      "emptyBar": {
+        "press": "칸을 누르면 등록할 수 있습니다.",
+        "carry": "채팅 팔레트의 줄은 끌어서 칸에 놓을 수 있습니다"
+      },
+      "tip": {
+        "actor": "{{actor}}(으)로",
+        "key": "키 {{key}}"
+      },
+      "pageHolding": "{{page}}페이지 (Shift+{{page}}) · {{count}}칸"
     },
     "plTools": {
       "buffView": "버프 표시(전체)",
