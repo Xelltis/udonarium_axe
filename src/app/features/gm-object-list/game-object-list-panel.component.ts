@@ -42,6 +42,7 @@ import { LightSettingsComponent } from '@axe/features/light-settings/light-setti
 import { ObjectPanelService } from '@axe/features/panels/object-panel.service';
 import { UiEmptyStateComponent } from '@axe/ui/components/empty-state/empty-state.component';
 import { KeepTouchDirective } from '@axe/ui/directives/keep-touch.directive';
+import { KeyPressDirective } from '@axe/ui/directives/key-press.directive';
 import { SafePipe } from '@axe/ui/pipes/safe.pipe';
 import { TranslocoModule } from '@jsverse/transloco';
 
@@ -50,7 +51,7 @@ import { TranslocoModule } from '@jsverse/transloco';
   selector: 'game-object-list-panel',
   templateUrl: './game-object-list-panel.component.html',
   host: { class: 'block h-full' },
-  imports: [FormsModule, TranslocoModule, SafePipe, KeepTouchDirective, UiEmptyStateComponent],
+  imports: [KeyPressDirective, FormsModule, TranslocoModule, SafePipe, KeepTouchDirective, UiEmptyStateComponent],
 })
 export class GameObjectListPanelComponent {
   private readonly panelService = inject(PanelService);

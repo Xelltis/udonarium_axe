@@ -881,7 +881,7 @@ export class GameDataElementComponent {
 
   /**
    * Copies the element's path, as formulas and references write it, to the clipboard. Does nothing
-   * where the element has no path or there is no clipboard.
+   * where the element has no path.
    */
   copyReferencePath(event?: MouseEvent): void {
     event?.stopPropagation();

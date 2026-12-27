@@ -25,7 +25,7 @@
   </div>
 
   @if (view() === 'export') {
-    <div class="flex min-h-0 flex-1 flex-col gap-2 overflow-y-auto p-3" data-testid="scenario-pack-export">
+    <div class="relative flex min-h-0 flex-1 flex-col gap-2 overflow-y-auto p-3" data-testid="scenario-pack-export">
       <p class="text-ui-dim m-0 text-[12px]">{{ 'feature.scenarioPack.exportHint' | transloco }}</p>
       @if (exportRows().length > 0) {
         <pack-list [rows]="exportRows()" (tick)="tickExport($event)" />
@@ -78,7 +78,7 @@
       </div>
     </div>
   } @else {
-    <div class="flex min-h-0 flex-1 flex-col gap-2 overflow-y-auto p-3" data-testid="scenario-pack-add-view">
+    <div class="relative flex min-h-0 flex-1 flex-col gap-2 overflow-y-auto p-3" data-testid="scenario-pack-add-view">
       @if (contents(); as held) {
         <p class="m-0 text-[13px] font-semibold break-all">
           {{ 'feature.scenarioPack.contents' | transloco: { name: held.fileName } }}

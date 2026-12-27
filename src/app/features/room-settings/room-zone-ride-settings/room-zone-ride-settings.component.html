@@ -24,10 +24,11 @@
   </p>
   @if (zoneEnabled.value) {
     <div
-      class="narrow:grid-cols-[minmax(0,1fr)_2.5rem] narrow:gap-y-1 narrow:[&>label]:col-span-full narrow:[&>label]:mt-1.5 grid grid-cols-[8rem_1fr_2.5rem] items-center gap-x-3 gap-y-2.5"
+      class="narrow:grid-cols-[minmax(0,1fr)_2.5rem] narrow:gap-y-1 narrow:[&>label]:col-span-full narrow:[&>label]:mt-1.5 grid grid-cols-[8rem_minmax(0,1fr)_2.5rem] items-center gap-x-3 gap-y-2.5"
     >
       <label class="text-ui-muted text-[11px]">{{ 'feature.zone.settings.sizes' | transloco }}</label>
       <input
+        [attr.aria-label]="'feature.zone.settings.sizes' | transloco"
         type="text"
         class="rounded-ui-sm border-ui-border-panel bg-ui-input text-ui-text focus:border-ui-accent col-span-2 box-border w-full border border-solid px-2 py-1.25 text-[13px] transition-colors outline-none disabled:cursor-not-allowed disabled:opacity-50"
         [placeholder]="zoneSizesPlaceholder"
@@ -36,6 +37,7 @@
       />
       <label class="text-ui-muted text-[11px]">{{ 'feature.zone.settings.countField' | transloco }}</label>
       <input
+        [attr.aria-label]="'feature.zone.settings.countField' | transloco"
         type="text"
         class="rounded-ui-sm border-ui-border-panel bg-ui-input text-ui-text focus:border-ui-accent col-span-2 box-border w-full border border-solid px-2 py-1.25 text-[13px] transition-colors outline-none disabled:cursor-not-allowed disabled:opacity-50"
         [placeholder]="'feature.zone.settings.countFieldPlaceholder' | transloco"
@@ -44,6 +46,7 @@
       />
       <label class="text-ui-muted text-[11px]">{{ 'feature.zone.settings.samePoint' | transloco }}</label>
       <input
+        [attr.aria-label]="'feature.zone.settings.samePoint' | transloco"
         type="number"
         min="0"
         step="0.1"
@@ -53,6 +56,7 @@
       />
       <label class="text-ui-muted text-[11px]">{{ 'feature.zone.settings.outnumber' | transloco }}</label>
       <input
+        [attr.aria-label]="'feature.zone.settings.outnumber' | transloco"
         type="number"
         min="1"
         step="0.5"
@@ -62,6 +66,7 @@
       />
       <label class="text-ui-muted text-[11px]">{{ 'feature.zone.settings.leaveKind' | transloco }}</label>
       <select
+        [attr.aria-label]="'feature.zone.settings.leaveKind' | transloco"
         class="rounded-ui-sm border-ui-border-panel bg-ui-input text-ui-text focus:border-ui-accent col-span-2 box-border w-full cursor-pointer border border-solid px-2 py-1.25 text-[13px] transition-colors outline-none disabled:cursor-not-allowed disabled:opacity-50"
         [(ngModel)]="zoneLeaveKind.value"
         name="zoneLeaveKind"
@@ -97,7 +102,7 @@
       {{ 'feature.zone.settings.joinOnEnterHint' | transloco }}
     </p>
     <div
-      class="narrow:grid-cols-[minmax(0,1fr)_2.5rem] narrow:gap-y-1 narrow:[&>label]:col-span-full narrow:[&>label]:mt-1.5 grid grid-cols-[8rem_1fr_2.5rem] items-center gap-x-3 gap-y-2.5"
+      class="narrow:grid-cols-[minmax(0,1fr)_2.5rem] narrow:gap-y-1 narrow:[&>label]:col-span-full narrow:[&>label]:mt-1.5 grid grid-cols-[8rem_minmax(0,1fr)_2.5rem] items-center gap-x-3 gap-y-2.5"
     >
       <label class="text-ui-muted text-[11px]" for="zone-arrange">{{
         'feature.zone.settings.arrange' | transloco
@@ -130,10 +135,11 @@
     </label>
     @if (interruptEnabled.value) {
       <div
-        class="narrow:grid-cols-[minmax(0,1fr)_2.5rem] narrow:gap-y-1 narrow:[&>label]:col-span-full narrow:[&>label]:mt-1.5 grid grid-cols-[8rem_1fr_2.5rem] items-center gap-x-3 gap-y-2.5"
+        class="narrow:grid-cols-[minmax(0,1fr)_2.5rem] narrow:gap-y-1 narrow:[&>label]:col-span-full narrow:[&>label]:mt-1.5 grid grid-cols-[8rem_minmax(0,1fr)_2.5rem] items-center gap-x-3 gap-y-2.5"
       >
         <label class="text-ui-muted text-[11px]">{{ 'feature.zone.settings.interruptKind' | transloco }}</label>
         <select
+          [attr.aria-label]="'feature.zone.settings.interruptKind' | transloco"
           class="rounded-ui-sm border-ui-border-panel bg-ui-input text-ui-text focus:border-ui-accent col-span-2 box-border w-full cursor-pointer border border-solid px-2 py-1.25 text-[13px] transition-colors outline-none disabled:cursor-not-allowed disabled:opacity-50"
           [(ngModel)]="interruptKind.value"
           name="interruptKind"
@@ -163,10 +169,11 @@
       {{ 'feature.zone.settings.stealthUnseenHint' | transloco }}
     </p>
     <div
-      class="narrow:grid-cols-[minmax(0,1fr)_2.5rem] narrow:gap-y-1 narrow:[&>label]:col-span-full narrow:[&>label]:mt-1.5 grid grid-cols-[8rem_1fr_2.5rem] items-center gap-x-3 gap-y-2.5"
+      class="narrow:grid-cols-[minmax(0,1fr)_2.5rem] narrow:gap-y-1 narrow:[&>label]:col-span-full narrow:[&>label]:mt-1.5 grid grid-cols-[8rem_minmax(0,1fr)_2.5rem] items-center gap-x-3 gap-y-2.5"
     >
       <label class="text-ui-muted text-[11px]">{{ 'feature.zone.settings.blockRadius' | transloco }}</label>
       <input
+        [attr.aria-label]="'feature.zone.settings.blockRadius' | transloco"
         type="number"
         min="0"
         step="0.1"
@@ -176,6 +183,7 @@
       />
       <label class="text-ui-muted text-[11px]">{{ 'feature.zone.settings.clearName' | transloco }}</label>
       <input
+        [attr.aria-label]="'feature.zone.settings.clearName' | transloco"
         type="text"
         class="rounded-ui-sm border-ui-border-panel bg-ui-input text-ui-text focus:border-ui-accent col-span-2 box-border w-full border border-solid px-2 py-1.25 text-[13px] transition-colors outline-none disabled:cursor-not-allowed disabled:opacity-50"
         [(ngModel)]="zoneClearName.value"
@@ -186,10 +194,11 @@
       {{ 'feature.zone.settings.fireHint' | transloco }}
     </p>
     <div
-      class="narrow:grid-cols-[minmax(0,1fr)_2.5rem] narrow:gap-y-1 narrow:[&>label]:col-span-full narrow:[&>label]:mt-1.5 grid grid-cols-[8rem_1fr_2.5rem] items-center gap-x-3 gap-y-2.5"
+      class="narrow:grid-cols-[minmax(0,1fr)_2.5rem] narrow:gap-y-1 narrow:[&>label]:col-span-full narrow:[&>label]:mt-1.5 grid grid-cols-[8rem_minmax(0,1fr)_2.5rem] items-center gap-x-3 gap-y-2.5"
     >
       <label class="text-ui-muted text-[11px]">{{ 'feature.zone.settings.placementDistances' | transloco }}</label>
       <input
+        [attr.aria-label]="'feature.zone.settings.placementDistances' | transloco"
         type="text"
         class="rounded-ui-sm border-ui-border-panel bg-ui-input text-ui-text focus:border-ui-accent col-span-2 box-border w-full border border-solid px-2 py-1.25 text-[13px] transition-colors outline-none disabled:cursor-not-allowed disabled:opacity-50"
         [(ngModel)]="placementDistances.value"
@@ -197,6 +206,7 @@
       />
       <label class="text-ui-muted text-[11px]">{{ 'feature.zone.settings.distanceModifiers' | transloco }}</label>
       <input
+        [attr.aria-label]="'feature.zone.settings.distanceModifiers' | transloco"
         type="text"
         class="rounded-ui-sm border-ui-border-panel bg-ui-input text-ui-text focus:border-ui-accent col-span-2 box-border w-full border border-solid px-2 py-1.25 text-[13px] transition-colors outline-none disabled:cursor-not-allowed disabled:opacity-50"
         [(ngModel)]="distanceModifiers.value"
@@ -226,7 +236,7 @@
     }}</span>
   </div>
   <div
-    class="narrow:grid-cols-1 narrow:gap-y-1 narrow:[&>label]:mt-1.5 grid grid-cols-[8rem_1fr] items-center gap-x-3 gap-y-2.5"
+    class="narrow:grid-cols-1 narrow:gap-y-1 narrow:[&>label]:mt-1.5 grid grid-cols-[9rem_1fr] items-center gap-x-3 gap-y-2.5"
   >
     <label class="text-ui-muted text-[11px]" for="ride-skill-field">{{
       'feature.ride.settings.skillField' | transloco

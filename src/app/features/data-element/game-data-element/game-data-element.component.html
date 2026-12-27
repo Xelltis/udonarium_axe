@@ -104,6 +104,7 @@
             >
               @if (isEdit()) {
                 <input
+                  [attr.aria-label]="gameDataElement().name"
                   class="resource-number text-ui-text w-full! min-w-0! [appearance:textfield] text-right font-semibold [&::-webkit-inner-spin-button]:m-0 [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:m-0 [&::-webkit-outer-spin-button]:appearance-none"
                   size="1"
                   type="number"
@@ -117,6 +118,7 @@
                 />
                 <span class="text-ui-dim">/</span>
                 <input
+                  [attr.aria-label]="gameDataElement().name + ' ' + ('feature.controller.remote.slotMax' | transloco)"
                   class="resource-number w-full! min-w-0! [appearance:textfield] text-right [&::-webkit-inner-spin-button]:m-0 [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:m-0 [&::-webkit-outer-spin-button]:appearance-none"
                   size="1"
                   type="number"
@@ -148,6 +150,7 @@
                     </button>
                   }
                   <input
+                    [attr.aria-label]="gameDataElement().name"
                     class="resource-number text-ui-text w-full! min-w-0! [appearance:textfield] text-right font-semibold [&::-webkit-inner-spin-button]:m-0 [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:m-0 [&::-webkit-outer-spin-button]:appearance-none"
                     size="1"
                     type="number"
@@ -161,6 +164,7 @@
                   />
                   <span class="text-ui-dim">/</span>
                   <input
+                    [attr.aria-label]="gameDataElement().name + ' ' + ('feature.controller.remote.slotMax' | transloco)"
                     class="resource-number w-full! min-w-0! [appearance:textfield] text-right [&::-webkit-inner-spin-button]:m-0 [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:m-0 [&::-webkit-outer-spin-button]:appearance-none"
                     size="1"
                     type="number"
@@ -241,12 +245,14 @@
               <span [hidden]="longTextFormatted() || !isUrlText(value)" class="text-[0.8em]">
                 &nbsp;&nbsp;{{ 'feature.dataElement.urlEditLabel' | transloco
                 }}<input
+                  [attr.aria-label]="gameDataElement().name"
                   type="checkbox"
                   [checked]="editCheckedIds.has(gameDataElement().myIdentifer + '_elm')"
                   (change)="changeChk(gameDataElement().myIdentifer + '_elm')"
                 />
               </span>
               <textarea
+                [attr.aria-label]="gameDataElement().name"
                 class="textarea-url w-full min-w-12.5"
                 [class]="
                   isLongTextEditing
@@ -286,6 +292,7 @@
           @case ('check') {
             @if (gameDataElement().isChecked) {
               <input
+                [attr.aria-label]="gameDataElement().name"
                 type="checkbox"
                 checked
                 [disabled]="isValueLocked()"
@@ -293,6 +300,7 @@
               />
             } @else {
               <input
+                [attr.aria-label]="gameDataElement().name"
                 type="checkbox"
                 [disabled]="isValueLocked()"
                 (click)="!isValueLocked() && (gameDataElement().value = 1)"
@@ -317,6 +325,7 @@
                 </button>
               }
               <input
+                [attr.aria-label]="gameDataElement().name"
                 class="w-full min-w-2.5"
                 size="1"
                 type="number"
@@ -348,13 +357,20 @@
           }
           @case ('select') {
             @if (getSelectOptions().length > 0) {
-              <select class="w-full min-w-2.5" name="data-value" [(ngModel)]="value" [disabled]="isValueLocked()">
+              <select
+                [attr.aria-label]="gameDataElement().name"
+                class="w-full min-w-2.5"
+                name="data-value"
+                [(ngModel)]="value"
+                [disabled]="isValueLocked()"
+              >
                 @for (option of getSelectOptions(); track option) {
                   <option [value]="option">{{ option }}</option>
                 }
               </select>
             } @else {
               <input
+                [attr.aria-label]="gameDataElement().name"
                 class="w-full min-w-2.5"
                 size="1"
                 name="data-value"
@@ -422,6 +438,7 @@
           @case ('calc') {
             @if (isEdit()) {
               <input
+                [attr.aria-label]="gameDataElement().name"
                 class="w-full min-w-2.5"
                 size="1"
                 name="data-formula"
@@ -465,6 +482,7 @@
                 {{ value }}
               </div>
               <input
+                [attr.aria-label]="gameDataElement().name"
                 class="w-full min-w-2.5"
                 size="1"
                 name="data-value"
@@ -482,6 +500,7 @@
           class="elm-row-actions pointer-events-auto static z-2 col-start-2 row-start-1 grid w-(--gde-actions-width) min-w-(--gde-actions-width) grid-cols-[var(--gde-select-width)_repeat(5,20px)] items-center justify-end gap-0.5 self-center rounded-(--gde-radius-line) border border-(--gde-row-border) bg-(--gde-action-bg) p-0.5 opacity-100"
         >
           <ng-select
+            [ariaLabel]="'feature.dataElement.tableBuilder.kind' | transloco"
             class="ud-select gde-select min-h-5.5! text-[0.68em]! [&_.ng-select-container]:h-5.5! [&_.ng-select-container]:min-h-5.5! [&_.ng-select-container]:items-center [&_.ng-select-container]:rounded-(--gde-radius-control)! [&_.ng-select-container_.ng-arrow-wrapper]:self-center [&_.ng-select-container_.ng-arrow-wrapper]:pb-0"
             [ngModel]="gameDataElement().fieldType"
             [ngModelOptions]="{ standalone: true }"
@@ -510,7 +529,7 @@
                 [class.hover:text-ui-text]="action.tone !== 'danger'"
                 [class.hover:bg-ui-danger-bg]="action.tone === 'danger'"
                 [class.hover:text-ui-danger]="action.tone === 'danger'"
-                [class.bg-ui-accent-bg]="action.pressed"
+                [class.bg-ui-accent-bg!]="action.pressed"
                 [class.text-ui-accent!]="action.pressed"
                 [attr.aria-pressed]="action.pressed ?? null"
                 type="button"
@@ -609,7 +628,7 @@
                     <div class="relative shrink-0">
                       <button
                         class="text-ui-muted hover:bg-ui-hover hover:text-ui-text disabled:text-ui-dim inline-flex h-5.5 w-5 shrink-0 cursor-pointer items-center justify-center rounded-(--gde-radius-control) border-none bg-transparent p-0 disabled:cursor-default disabled:bg-transparent disabled:opacity-[0.36] [&_.material-icons]:text-[14px]"
-                        [class.bg-ui-accent-bg]="action.pressed"
+                        [class.bg-ui-accent-bg!]="action.pressed"
                         [class.text-ui-accent!]="action.pressed"
                         [attr.aria-pressed]="action.pressed ?? null"
                         type="button"
@@ -633,7 +652,7 @@
                       [class.hover:text-ui-text]="action.tone !== 'danger'"
                       [class.hover:bg-ui-danger-bg]="action.tone === 'danger'"
                       [class.hover:text-ui-danger]="action.tone === 'danger'"
-                      [class.bg-ui-accent-bg]="action.pressed"
+                      [class.bg-ui-accent-bg!]="action.pressed"
                       [class.text-ui-accent!]="action.pressed"
                       [attr.aria-pressed]="action.pressed ?? null"
                       type="button"

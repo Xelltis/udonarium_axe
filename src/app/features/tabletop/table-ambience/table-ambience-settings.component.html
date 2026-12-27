@@ -5,10 +5,11 @@
     </div>
 
     <div
-      class="narrow:grid-cols-[minmax(0,1fr)_2.5rem] narrow:gap-y-1 narrow:[&>label]:col-span-full narrow:[&>label]:mt-1.5 grid grid-cols-[6rem_1fr_2.5rem] items-center gap-x-3 gap-y-2"
+      class="narrow:grid-cols-[minmax(0,1fr)_2.5rem] narrow:gap-y-1 narrow:[&>label]:col-span-full narrow:[&>label]:mt-1.5 grid grid-cols-[6rem_minmax(0,1fr)_2.5rem] items-center gap-x-3 gap-y-2"
     >
       <label class="text-ui-muted text-[11px]">{{ 'feature.ambience.nameLabel' | transloco }}</label>
       <input
+        [attr.aria-label]="'feature.ambience.nameLabel' | transloco"
         type="text"
         class="rounded-ui-sm border-ui-border-panel bg-ui-input text-ui-text col-span-2 box-border w-full border border-solid px-2 py-1 text-[13px]"
         [(ngModel)]="name"
@@ -17,6 +18,7 @@
 
       <label class="text-ui-muted text-[11px]">{{ 'feature.ambience.kindLabel' | transloco }}</label>
       <select
+        [attr.aria-label]="'feature.ambience.kindLabel' | transloco"
         class="rounded-ui-sm border-ui-border-panel bg-ui-input text-ui-text col-span-2 box-border w-full border border-solid px-2 py-1 text-[13px]"
         [(ngModel)]="kind"
         name="ambienceKind"
@@ -32,6 +34,7 @@
 
       <label class="text-ui-muted text-[11px]">{{ 'feature.ambience.densityLabel' | transloco }}</label>
       <input
+        [attr.aria-label]="'feature.ambience.densityLabel' | transloco"
         type="range"
         min="0"
         max="100"
@@ -44,6 +47,7 @@
       @if (kind === 'water') {
         <label class="text-ui-muted text-[11px]">{{ 'feature.ambience.waterPresetLabel' | transloco }}</label>
         <select
+          [attr.aria-label]="'feature.ambience.waterPresetLabel' | transloco"
           class="rounded-ui-sm border-ui-border-panel bg-ui-input text-ui-text col-span-2 box-border w-full border border-solid px-2 py-1 text-[13px]"
           [(ngModel)]="waterPreset"
           name="ambienceWaterPreset"
@@ -56,6 +60,7 @@
 
         <label class="text-ui-muted text-[11px]">{{ 'feature.ambience.surfaceLabel' | transloco }}</label>
         <input
+          [attr.aria-label]="'feature.ambience.surfaceLabel' | transloco"
           type="number"
           min="0"
           step="0.1"
@@ -67,6 +72,7 @@
 
         <label class="text-ui-muted text-[11px]">{{ 'feature.ambience.turbidityLabel' | transloco }}</label>
         <input
+          [attr.aria-label]="'feature.ambience.turbidityLabel' | transloco"
           type="range"
           min="0"
           max="100"
@@ -78,6 +84,7 @@
 
         <label class="text-ui-muted text-[11px]">{{ 'feature.ambience.dirtLabel' | transloco }}</label>
         <input
+          [attr.aria-label]="'feature.ambience.dirtLabel' | transloco"
           type="range"
           min="0"
           max="100"
@@ -89,6 +96,7 @@
 
         <label class="text-ui-muted text-[11px]">{{ 'feature.ambience.leavesLabel' | transloco }}</label>
         <input
+          [attr.aria-label]="'feature.ambience.leavesLabel' | transloco"
           type="range"
           min="0"
           max="100"
@@ -100,6 +108,7 @@
 
         <label class="text-ui-muted text-[11px]">{{ 'feature.ambience.flowSpeedLabel' | transloco }}</label>
         <input
+          [attr.aria-label]="'feature.ambience.flowSpeedLabel' | transloco"
           type="range"
           min="0"
           max="100"
@@ -111,6 +120,7 @@
 
         <label class="text-ui-muted text-[11px]">{{ 'feature.ambience.flowDirectionLabel' | transloco }}</label>
         <select
+          [attr.aria-label]="'feature.ambience.flowDirectionLabel' | transloco"
           class="rounded-ui-sm border-ui-border-panel bg-ui-input text-ui-text col-span-2 box-border w-full border border-solid px-2 py-1 text-[13px] disabled:opacity-40"
           [(ngModel)]="flowDirection"
           [disabled]="flowSpeedPercent === 0"
@@ -123,6 +133,7 @@
 
         <label class="text-ui-muted text-[11px]">{{ 'feature.ambience.iceLabel' | transloco }}</label>
         <input
+          [attr.aria-label]="'feature.ambience.iceLabel' | transloco"
           type="range"
           min="0"
           max="100"
@@ -136,6 +147,7 @@
 
       <label class="text-ui-muted text-[11px]">{{ 'feature.ambience.colorLabel' | transloco }}</label>
       <input
+        [attr.aria-label]="'feature.ambience.colorLabel' | transloco"
         type="color"
         class="rounded-ui-sm border-ui-border-panel h-6.5 w-12 cursor-pointer border border-solid bg-transparent px-0.5 py-px"
         [(ngModel)]="color"
@@ -143,7 +155,7 @@
       />
       <button
         type="button"
-        class="rounded-ui-sm border-ui-border-panel text-ui-muted hover:text-ui-text cursor-pointer border border-solid px-1 py-0.5 text-[10px] disabled:cursor-not-allowed disabled:opacity-40"
+        class="rounded-ui-sm border-ui-border-panel text-ui-muted hover:text-ui-text cursor-pointer border border-solid px-0 py-0.5 text-[10px] tracking-tight disabled:cursor-not-allowed disabled:opacity-40"
         [disabled]="isDefaultColor"
         (click)="resetColor()"
       >
@@ -152,6 +164,7 @@
 
       <label class="text-ui-muted text-[11px]">{{ 'feature.ambience.shownToLabel' | transloco }}</label>
       <select
+        [attr.aria-label]="'feature.ambience.shownToLabel' | transloco"
         class="rounded-ui-sm border-ui-border-panel bg-ui-input text-ui-text col-span-2 box-border w-full border border-solid px-2 py-1 text-[13px]"
         [(ngModel)]="shownTo"
         name="ambienceShownTo"
@@ -163,6 +176,7 @@
 
       <label class="text-ui-muted text-[11px]">{{ 'feature.ambience.brightnessLabel' | transloco }}</label>
       <select
+        [attr.aria-label]="'feature.ambience.brightnessLabel' | transloco"
         class="rounded-ui-sm border-ui-border-panel bg-ui-input text-ui-text col-span-2 box-border w-full border border-solid px-2 py-1 text-[13px]"
         [(ngModel)]="brightness"
         name="ambienceBrightness"
@@ -174,6 +188,7 @@
 
       <label class="text-ui-muted text-[11px]">{{ 'feature.ambience.widthLabel' | transloco }}</label>
       <input
+        [attr.aria-label]="'feature.ambience.widthLabel' | transloco"
         type="number"
         min="1"
         max="100"
@@ -184,6 +199,7 @@
 
       <label class="text-ui-muted text-[11px]">{{ 'feature.ambience.heightLabel' | transloco }}</label>
       <input
+        [attr.aria-label]="'feature.ambience.heightLabel' | transloco"
         type="number"
         min="1"
         max="100"

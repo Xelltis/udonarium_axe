@@ -46,7 +46,7 @@
     }
     <button
       class="text-ui-muted active:bg-ui-accent-bg rounded-ui flex flex-1 flex-col items-center gap-0.5 border-none bg-transparent px-1 py-1.5 text-[0.65rem] leading-none shadow-none transition-colors"
-      [class.text-ui-accent]="isMenuOpen()"
+      [class.text-ui-accent!]="isMenuOpen()"
       [attr.aria-expanded]="isMenuOpen()"
       (click)="toggleMenu()"
     >

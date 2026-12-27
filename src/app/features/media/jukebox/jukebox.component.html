@@ -14,7 +14,7 @@
         <div class="relative w-full overflow-hidden">
           <img class="block h-40 w-full object-cover" [src]="nowPlayingArtwork()" alt="" />
           <div class="absolute inset-x-0 bottom-0 bg-linear-to-t from-black/75 to-transparent px-3 py-2.5">
-            <div class="mb-0.5 text-[9px] font-bold tracking-widest text-white/70 uppercase">
+            <div class="mb-0.5 text-[10px] font-bold tracking-widest text-white/70 uppercase">
               {{ 'feature.media.jukebox.nowPlayingLabel' | transloco }}
             </div>
             @if (nowPlaying) {
@@ -48,7 +48,7 @@
           }
         </div>
         <div class="min-w-0 flex-1">
-          <div class="text-ui-accent mb-0.5 text-[9px] font-bold tracking-widest uppercase">
+          <div class="text-ui-accent mb-0.5 text-[10px] font-bold tracking-widest uppercase">
             {{ 'feature.media.jukebox.nowPlayingLabel' | transloco }}
           </div>
           @if (nowPlaying) {
@@ -90,7 +90,7 @@
         >
         <div class="flex min-w-0 flex-1 flex-col">
           <div class="flex min-w-0 items-baseline gap-1.5">
-            <span class="text-ui-accent shrink-0 text-[9px] font-bold tracking-widest uppercase">{{
+            <span class="text-ui-accent shrink-0 text-[10px] font-bold tracking-widest uppercase">{{
               'feature.media.jukebox.jingleHeading' | transloco
             }}</span>
             <span
@@ -131,7 +131,7 @@
       >
         <div class="flex items-center gap-1.5">
           <i class="material-icons text-ui-accent text-[14px]!">waves</i>
-          <span class="text-ui-accent text-[9px] font-bold tracking-widest uppercase">{{
+          <span class="text-ui-accent text-[10px] font-bold tracking-widest uppercase">{{
             'feature.media.jukebox.bgsHeading' | transloco
           }}</span>
           <span class="text-ui-dim text-[10px] [font-variant-numeric:tabular-nums]">{{
@@ -321,7 +321,7 @@
         <span class="text-ui-text shrink-0 text-[11px] font-semibold">{{
           'feature.media.jukebox.ownVolumeHeading' | transloco
         }}</span>
-        <span class="text-ui-dim min-w-0 flex-1 truncate text-[10px]">{{
+        <span class="text-ui-dim min-w-0 flex-1 text-[10px]/tight">{{
           'feature.media.jukebox.ownVolumeNote' | transloco
         }}</span>
         <button
@@ -348,10 +348,10 @@
       <div class="border-ui-border-panel mt-1.5 border-t border-solid pt-1.5"></div>
       <div class="flex items-baseline gap-1.5 pb-0.5" data-testid="jukebox-room-volumes">
         <i class="material-icons text-ui-accent w-4 shrink-0 self-center text-center text-[13px]!">group</i>
-        <span class="text-ui-text text-[11px] font-semibold">{{
+        <span class="text-ui-text shrink-0 text-[11px] font-semibold">{{
           'feature.media.jukebox.roomVolumeHeading' | transloco
         }}</span>
-        <span class="text-ui-dim min-w-0 truncate text-[10px]">{{
+        <span class="text-ui-dim min-w-0 flex-1 text-[10px]/tight">{{
           'feature.media.jukebox.roomVolumeNote' | transloco
         }}</span>
       </div>
@@ -380,7 +380,7 @@
     </div>
 
     <div data-panel-ground class="bg-ui-panel border-ui-border-panel shrink-0 border-b border-solid px-2.5 py-2">
-      <div class="narrow:flex-col flex gap-0.5 rounded-[7px] bg-black/22 p-0.75">
+      <div class="narrow:flex-col flex gap-0.5 rounded-[7px] bg-black/7 p-0.75">
         <button
           class="text-ui-muted inline-flex flex-1 cursor-pointer items-center justify-center gap-1.25 rounded-[5px] border-none bg-transparent px-2.5 py-1.75 text-[12px] font-medium transition-[background,color,box-shadow] select-none hover:bg-white/7 hover:text-(--ui-text) [&_.material-icons]:text-[15px]!"
           [class.bg-ui-elevated!]="viewMode() === 'library'"
@@ -720,7 +720,7 @@
                 <i class="material-icons" [title]="'feature.media.jukebox.activePlaylist' | transloco">volume_up</i>
               }
               <span class="truncate" [appTextTooltip]="entry.label">{{ entry.label }}</span>
-              <span class="opacity-60">{{ entry.count }}</span>
+              <span>{{ entry.count }}</span>
             </button>
           }
           <button
@@ -883,7 +883,7 @@
       >
         <i class="material-icons text-[36px]! opacity-50">playlist_add</i>
         <span class="text-[13px] font-medium">{{ 'feature.media.jukebox.dropMusic' | transloco }}</span>
-        <span class="text-[11px] opacity-70">{{
+        <span class="text-[11px]">{{
           (isCompact() ? 'feature.media.jukebox.clickToSelectTouch' : 'feature.media.jukebox.clickToSelect') | transloco
         }}</span>
         <input
@@ -895,17 +895,17 @@
           multiple
           accept="audio/*,.ogg,.oga,.opus"
         />
-        <span class="text-[11px] opacity-45">{{ 'feature.media.jukebox.maxFileSize' | transloco }}</span>
+        <span class="text-[11px]">{{ 'feature.media.jukebox.maxFileSize' | transloco }}</span>
       </label>
 
       <div class="flex flex-col gap-0.5 px-3 pt-2 pb-1">
-        <p class="text-ui-dim m-0 text-[11px] leading-[1.4] opacity-75">
+        <p class="text-ui-dim m-0 text-[11px] leading-[1.4]">
           {{ 'feature.media.jukebox.note1' | transloco }}
         </p>
-        <p class="text-ui-dim m-0 text-[11px] leading-[1.4] opacity-75">
+        <p class="text-ui-dim m-0 text-[11px] leading-[1.4]">
           {{ 'feature.media.jukebox.note2' | transloco }}
         </p>
-        <p class="text-ui-dim m-0 text-[11px] leading-[1.4] opacity-75">
+        <p class="text-ui-dim m-0 text-[11px] leading-[1.4]">
           {{ 'feature.media.jukebox.note3' | transloco }}
         </p>
       </div>

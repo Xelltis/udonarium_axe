@@ -9,20 +9,33 @@
           class="narrow:grid-cols-1 narrow:gap-y-1 narrow:[&>label]:mt-1.5 grid grid-cols-[7rem_1fr] items-center gap-x-3 gap-y-2"
         >
           <label class="text-ui-muted text-[11px]">{{ 'feature.vision.settings.visionType' | transloco }}</label>
-          <select [class]="fieldClass" [(ngModel)]="target.visionType" name="visionType">
+          <select
+            [attr.aria-label]="'feature.vision.settings.visionType' | transloco"
+            [class]="fieldClass"
+            [(ngModel)]="target.visionType"
+            name="visionType"
+          >
             @for (v of visionTypes; track v) {
               <option [value]="v">{{ visionLabel(v) }}</option>
             }
           </select>
 
           <label class="text-ui-muted text-[11px]">{{ 'feature.vision.settings.visionRange' | transloco }}</label>
-          <input type="number" min="0" [class]="fieldClass" [(ngModel)]="target.visionRange" name="visionRange" />
+          <input
+            [attr.aria-label]="'feature.vision.settings.visionRange' | transloco"
+            type="number"
+            min="0"
+            [class]="fieldClass"
+            [(ngModel)]="target.visionRange"
+            name="visionRange"
+          />
         </div>
         <div
           class="narrow:grid-cols-1 narrow:gap-y-1 narrow:[&>label]:mt-1.5 grid grid-cols-[7rem_1fr] items-center gap-x-3 gap-y-2"
         >
           <label class="text-ui-muted text-[11px]">{{ 'feature.vision.settings.shape' | transloco }}</label>
           <select
+            [attr.aria-label]="'feature.vision.settings.shape' | transloco"
             [class]="fieldClass"
             [ngModel]="visionShape"
             (ngModelChange)="onVisionShape($event)"
@@ -36,6 +49,7 @@
           @if (visionShape !== VisionShape.DOME && visionShape !== VisionShape.CUSTOM) {
             <label class="text-ui-muted text-[11px]">{{ 'feature.vision.settings.coneAngle' | transloco }}</label>
             <input
+              [attr.aria-label]="'feature.vision.settings.coneAngle' | transloco"
               type="number"
               min="0"
               max="360"
@@ -48,6 +62,7 @@
           @if (visionShape === VisionShape.CONE_MULTI) {
             <label class="text-ui-muted text-[11px]">{{ 'feature.vision.settings.coneCount' | transloco }}</label>
             <input
+              [attr.aria-label]="'feature.vision.settings.coneCount' | transloco"
               type="number"
               min="1"
               max="12"
@@ -60,6 +75,7 @@
           @if (visionShape === VisionShape.CONE_BACK) {
             <label class="text-ui-muted text-[11px]">{{ 'feature.vision.settings.backAngle' | transloco }}</label>
             <input
+              [attr.aria-label]="'feature.vision.settings.backAngle' | transloco"
               type="number"
               min="0"
               max="360"
@@ -69,6 +85,7 @@
             />
             <label class="text-ui-muted text-[11px]">{{ 'feature.vision.settings.backScale' | transloco }}</label>
             <input
+              [attr.aria-label]="'feature.vision.settings.backScale' | transloco"
               type="number"
               min="0"
               max="1"
@@ -82,6 +99,7 @@
           @if (visionShape === VisionShape.CONE_PERIPHERAL) {
             <label class="text-ui-muted text-[11px]">{{ 'feature.vision.settings.peripheralScale' | transloco }}</label>
             <input
+              [attr.aria-label]="'feature.vision.settings.peripheralScale' | transloco"
               type="number"
               min="0"
               max="1"
@@ -95,6 +113,7 @@
           @if (visionShape === VisionShape.CUSTOM) {
             <label class="text-ui-muted text-[11px]">{{ 'feature.vision.settings.visionLobes' | transloco }}</label>
             <input
+              [attr.aria-label]="'feature.vision.settings.visionLobes' | transloco"
               type="text"
               placeholder="0/120/1;180/90/0.5"
               [class]="fieldClass"
@@ -105,7 +124,13 @@
 
           @if (visionShape !== VisionShape.DOME) {
             <label class="text-ui-muted text-[11px]">{{ 'feature.vision.settings.visionDirection' | transloco }}</label>
-            <input type="number" [class]="fieldClass" [(ngModel)]="target.visionDirection" name="visionDirection" />
+            <input
+              [attr.aria-label]="'feature.vision.settings.visionDirection' | transloco"
+              type="number"
+              [class]="fieldClass"
+              [(ngModel)]="target.visionDirection"
+              name="visionDirection"
+            />
           }
         </div>
 
@@ -152,10 +177,11 @@
         </label>
 
         <div
-          class="narrow:grid-cols-[minmax(0,1fr)_2.5rem] narrow:gap-y-1 narrow:[&>label]:col-span-full narrow:[&>label]:mt-1.5 grid grid-cols-[7rem_1fr_2.5rem] items-center gap-x-3 gap-y-2"
+          class="narrow:grid-cols-[minmax(0,1fr)_2.5rem] narrow:gap-y-1 narrow:[&>label]:col-span-full narrow:[&>label]:mt-1.5 grid grid-cols-[7rem_minmax(0,1fr)_2.5rem] items-center gap-x-3 gap-y-2"
         >
           <label class="text-ui-muted text-[11px]">{{ 'feature.light.settings.preset' | transloco }}</label>
           <select
+            [attr.aria-label]="'feature.light.settings.preset' | transloco"
             class="rounded-ui-sm border-ui-border-panel bg-ui-input text-ui-text col-span-2 box-border w-full border border-solid px-2 py-1 text-[13px]"
             [ngModel]="target.lightPreset"
             (ngModelChange)="onPreset($event)"
@@ -168,6 +194,7 @@
 
           <label class="text-ui-muted text-[11px]">{{ 'feature.light.settings.brightRadius' | transloco }}</label>
           <input
+            [attr.aria-label]="'feature.light.settings.brightRadius' | transloco"
             type="range"
             min="0"
             max="30"
@@ -179,6 +206,7 @@
 
           <label class="text-ui-muted text-[11px]">{{ 'feature.light.settings.dimRadius' | transloco }}</label>
           <input
+            [attr.aria-label]="'feature.light.settings.dimRadius' | transloco"
             type="range"
             min="0"
             max="30"
@@ -190,6 +218,7 @@
 
           <label class="text-ui-muted text-[11px]">{{ 'feature.light.settings.color' | transloco }}</label>
           <input
+            [attr.aria-label]="'feature.light.settings.color' | transloco"
             type="color"
             class="rounded-ui-sm border-ui-border-panel col-span-2 h-6.5 w-12 cursor-pointer border border-solid bg-transparent px-0.5 py-px"
             [(ngModel)]="target.lightColor"
@@ -198,6 +227,7 @@
 
           <label class="text-ui-muted text-[11px]">{{ 'feature.light.settings.angle' | transloco }}</label>
           <input
+            [attr.aria-label]="'feature.light.settings.angle' | transloco"
             type="range"
             min="0"
             max="360"
@@ -209,6 +239,7 @@
 
           <label class="text-ui-muted text-[11px]">{{ 'feature.light.settings.direction' | transloco }}</label>
           <input
+            [attr.aria-label]="'feature.light.settings.direction' | transloco"
             type="range"
             min="0"
             max="360"
@@ -221,6 +252,7 @@
           @if (target.lightAngle < 360) {
             <label class="text-ui-muted text-[11px]">{{ 'feature.light.settings.pitch' | transloco }}</label>
             <input
+              [attr.aria-label]="'feature.light.settings.pitch' | transloco"
               type="range"
               min="-90"
               max="90"
@@ -233,6 +265,7 @@
 
           <label class="text-ui-muted text-[11px]">{{ 'feature.light.settings.animation' | transloco }}</label>
           <select
+            [attr.aria-label]="'feature.light.settings.animation' | transloco"
             class="rounded-ui-sm border-ui-border-panel bg-ui-input text-ui-text col-span-2 box-border w-full border border-solid px-2 py-1 text-[13px]"
             [(ngModel)]="target.lightAnimation"
             name="lightAnimation"
@@ -255,7 +288,12 @@
             class="narrow:grid-cols-1 narrow:gap-y-1 narrow:[&>label]:mt-1.5 grid grid-cols-[7rem_1fr] items-center gap-x-3 gap-y-2"
           >
             <label class="text-ui-muted text-[11px]">{{ 'feature.light.settings.category' | transloco }}</label>
-            <select [class]="fieldClass" [(ngModel)]="target.lightCategory" name="lightCategory">
+            <select
+              [attr.aria-label]="'feature.light.settings.category' | transloco"
+              [class]="fieldClass"
+              [(ngModel)]="target.lightCategory"
+              name="lightCategory"
+            >
               @for (c of categories; track c) {
                 <option [value]="c">{{ categoryLabel(c) }}</option>
               }

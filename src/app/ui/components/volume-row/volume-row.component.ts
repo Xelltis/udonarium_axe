@@ -32,7 +32,7 @@ export class UiVolumeRowComponent {
   /** The name of the slider's input, by which forms and tests find it. */
   readonly name = input.required<string>();
   /** The classes of the column holding the name, which sets how wide it is. */
-  readonly labelClass = input('w-12 text-right');
+  readonly labelClass = input('w-14 text-right');
 
   /** The volume the slider was moved to, sent as it moves. */
   readonly valueChange = output<number>();

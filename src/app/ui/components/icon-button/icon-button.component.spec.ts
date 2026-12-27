@@ -64,7 +64,7 @@ describe('UiIconButtonComponent', () => {
     expect(button().querySelector('[data-command-mark]')?.getAttribute('data-command-mark')).toBe('on');
     expect(button().classList).toContain('relative');
     expect(button().classList).toContain('isolate');
-    expect(button().classList.contains('bg-ui-accent-bg')).toBe(false);
+    expect(button().classList.contains('bg-ui-accent-bg!')).toBe(false);
   });
 
   it('says a tool in hand is in use within the name it writes, so that a bar short of room hides both', () => {
@@ -83,15 +83,15 @@ describe('UiIconButtonComponent', () => {
   });
 
   it('lights up while active, and can be dimmed or faded', () => {
-    expect(button().classList.contains('text-ui-accent')).toBe(false);
+    expect(button().classList.contains('text-ui-accent!')).toBe(false);
     fixture.componentRef.setInput('active', true);
     fixture.componentRef.setInput('dim', true);
     fixture.componentRef.setInput('faded', true);
     fixture.componentRef.setInput('testId', 'probe');
     fixture.detectChanges();
-    expect(button().classList.contains('text-ui-accent')).toBe(true);
-    expect(button().classList.contains('bg-ui-accent-bg')).toBe(true);
-    expect(button().classList.contains('text-ui-dim')).toBe(true);
+    expect(button().classList.contains('text-ui-accent!')).toBe(true);
+    expect(button().classList.contains('bg-ui-accent-bg!')).toBe(true);
+    expect(button().classList.contains('text-ui-dim!')).toBe(true);
     expect(button().classList.contains('opacity-45')).toBe(true);
     expect(button().getAttribute('data-testid')).toBe('probe');
   });

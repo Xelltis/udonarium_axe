@@ -43,6 +43,7 @@ const MADE_ONCE: Record<string, string> = {
     'asks about the piece it resets, going as the piece does',
   'features/chat/system-avatar-menu.service.ts': 'changes the picture of the voice of the system',
   'features/feature-guide/feature-guide-event-handler.service.ts': 'reads only whether a dialog is up',
+  'features/file/files-loading/files-loading-event-handler.service.ts': 'reads only whether a dialog is up',
   'features/keyboard/tabletop-shortcut-event-handler.service.ts': 'reads only whether a dialog is up',
   'features/lobby/leave-room.ts': 'asks before the room is left',
   'features/lobby/room-deletion.service.ts': 'asks before a room is deleted',

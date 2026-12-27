@@ -42,8 +42,8 @@
           <button
             type="button"
             class="rounded-ui-sm text-ui-text hover:bg-ui-menu-hover hover:text-ui-accent flex size-8 cursor-pointer items-center justify-center border-none bg-transparent transition-colors [&_i]:text-[18px]!"
-            [class.text-ui-accent]="activeCharacter.isActive(character.identifier)"
-            [class.bg-ui-accent-bg]="activeCharacter.isActive(character.identifier)"
+            [class.text-ui-accent!]="activeCharacter.isActive(character.identifier)"
+            [class.bg-ui-accent-bg!]="activeCharacter.isActive(character.identifier)"
             [title]="
               (activeCharacter.isActive(character.identifier)
                 ? 'feature.plTools.ownedCharacters.unsetActive'
@@ -109,6 +109,7 @@
                   <span class="flex min-w-0 items-center gap-1">
                     <span class="text-ui-muted shrink-0 text-[10px] whitespace-nowrap">{{ element.name }}</span>
                     <input
+                      [attr.aria-label]="element.name"
                       class="border-ui-border-panel text-ui-text hover:border-b-ui-accent focus:border-b-ui-accent box-border min-w-[2em] flex-1 [appearance:textfield] rounded-none border-0 border-b border-solid bg-transparent px-0.5 text-right font-[inherit] text-[12px] font-bold transition-[border-color] outline-none"
                       type="number"
                       [style.color]="element.nowValueColor || null"
@@ -120,6 +121,7 @@
                     <span class="text-ui-dim shrink-0 text-[10px]">/ {{ element.value }}</span>
                   </span>
                   <input
+                    [attr.aria-label]="element.name"
                     class="block h-3 w-full [accent-color:var(--ui-accent)]"
                     type="range"
                     min="0"

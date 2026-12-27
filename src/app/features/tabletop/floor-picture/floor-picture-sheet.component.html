@@ -159,8 +159,17 @@
         <label class="text-ui-muted min-w-22.5 text-[12px]" for="floor-picture-opacity">{{
           'feature.floorPicture.sheet.opacity' | transloco
         }}</label>
-        <input class="accent-ui-accent min-w-0 flex-1" type="range" min="0" max="100" step="1" [(ngModel)]="opacity" />
         <input
+          [attr.aria-label]="'feature.floorPicture.sheet.opacity' | transloco"
+          class="accent-ui-accent min-w-0 flex-1"
+          type="range"
+          min="0"
+          max="100"
+          step="1"
+          [(ngModel)]="opacity"
+        />
+        <input
+          [attr.aria-label]="'feature.floorPicture.sheet.opacity' | transloco"
           id="floor-picture-opacity"
           class="bg-ui-input border-ui-border-panel rounded-ui-sm text-ui-text box-border w-17.5 flex-none border px-2 py-1 text-[13px]"
           type="number"

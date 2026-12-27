@@ -13,7 +13,7 @@
     <p class="text-ui-muted m-0 text-[11px] leading-relaxed">
       {{ 'feature.roomSettings.notices.hint' | transloco }}
     </p>
-    <div class="grid grid-cols-[minmax(0,1fr)_minmax(8rem,12rem)] items-center gap-x-3 gap-y-2.5">
+    <div class="grid grid-cols-[minmax(0,1fr)_minmax(8rem,10rem)] items-center gap-x-3 gap-y-2.5">
       @for (kind of noticeKinds; track kind) {
         <div class="min-w-0">
           <label class="text-ui-text block text-[12px]" [attr.for]="'room-settings-notice-' + kind">{{

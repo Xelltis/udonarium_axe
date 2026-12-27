@@ -26,10 +26,12 @@
                 draggable="false"
               />
               <span
-                class="absolute inset-x-0 bottom-0 flex items-baseline gap-2 bg-linear-to-t from-black/90 to-transparent px-2.5 pt-7 pb-1.5 leading-tight"
+                class="absolute inset-x-0 bottom-0 flex flex-wrap items-baseline gap-x-2 bg-linear-to-t from-black/90 to-transparent px-2.5 pt-7 pb-1.5 leading-tight"
               >
-                <span class="text-[15px] font-bold">{{ 'feature.dungeonRun.zone.' + zone.id | transloco }}</span>
-                <span class="text-[11px] text-white/80">{{
+                <span class="text-[15px] font-bold whitespace-nowrap">{{
+                  'feature.dungeonRun.zone.' + zone.id | transloco
+                }}</span>
+                <span class="text-[11px] whitespace-nowrap text-white/80">{{
                   'feature.dungeonRun.setup.floors' | transloco: { first: zone.floors[0], last: zone.floors[1] }
                 }}</span>
               </span>
@@ -64,7 +66,7 @@
       <p class="text-ui-muted m-0 text-xs font-semibold" data-testid="run-hero-count">
         {{ 'feature.dungeonRun.setup.party' | transloco: { count: heroCount() } }}
       </p>
-      <ul class="m-0 grid list-none grid-cols-2 gap-1.5 p-0">
+      <ul class="narrow:grid-cols-1 m-0 grid list-none grid-cols-2 gap-1.5 p-0">
         @for (role of roles; track role.id) {
           @let count = draft().party[role.id];
           <li
@@ -159,6 +161,7 @@
               'feature.dungeonRun.setup.rooms' | transloco
             }}</span>
             <ui-range-number-field
+              [label]="'feature.dungeonRun.setup.rooms' | transloco"
               rangeName="run-rooms"
               numberName="run-rooms-number"
               [min]="rooms.least"
@@ -173,6 +176,7 @@
               'feature.dungeonRun.setup.traps' | transloco
             }}</span>
             <ui-range-number-field
+              [label]="'feature.dungeonRun.setup.traps' | transloco"
               rangeName="run-traps"
               numberName="run-traps-number"
               [min]="0"

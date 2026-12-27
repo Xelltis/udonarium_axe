@@ -20,6 +20,7 @@ import { DiceSymbol } from '@axe/domain/dice/dice-symbol';
 import { PresetSound, SoundEffect } from '@axe/domain/media/sound-effect';
 import { isWithheldHere } from '@axe/domain/tabletop/withheld';
 import { FileSelecterComponent } from '@axe/ui/components/file-selecter/file-selecter.component';
+import { KeyPressDirective } from '@axe/ui/directives/key-press.directive';
 import { SafePipe } from '@axe/ui/pipes/safe.pipe';
 import { TranslocoModule } from '@jsverse/transloco';
 
@@ -60,7 +61,7 @@ function itemsOf(element: DataElement, visit: (element: DataElement) => void): D
   templateUrl: './dice-symbol-sheet.component.html',
   host: { class: 'block box-border h-full overflow-y-auto p-3 text-ui-text bg-ui-panel', 'data-panel-ground': '' },
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [FormsModule, SafePipe, TranslocoModule],
+  imports: [KeyPressDirective, FormsModule, SafePipe, TranslocoModule],
 })
 export class DiceSymbolSheetComponent {
   private readonly modalService = inject(ModalService);

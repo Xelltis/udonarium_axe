@@ -11,8 +11,8 @@
       <button
         type="button"
         class="rounded-ui-sm text-ui-muted hover:text-ui-accent h-6 cursor-pointer border-none bg-transparent px-1.5 text-[11px] whitespace-nowrap transition-colors"
-        [class.bg-ui-accent-bg]="scenes.scene() === choice"
-        [class.text-ui-accent]="scenes.scene() === choice"
+        [class.bg-ui-accent-bg!]="scenes.scene() === choice"
+        [class.text-ui-accent!]="scenes.scene() === choice"
         [class.font-semibold]="scenes.scene() === choice"
         [attr.aria-pressed]="scenes.scene() === choice"
         [attr.data-testid]="'toolbar-scene-' + choice"

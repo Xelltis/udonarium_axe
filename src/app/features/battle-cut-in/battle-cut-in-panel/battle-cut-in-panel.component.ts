@@ -111,7 +111,7 @@ export class BattleCutInPanelComponent {
     { key: 'right', side: 'right', labelKey: 'feature.battleCutIn.right' },
   ];
   protected readonly partySideButtonClass =
-    'border-ui-border-panel bg-ui-input text-ui-muted aria-pressed:border-ui-accent aria-pressed:bg-ui-accent-bg aria-pressed:text-ui-accent hover:border-ui-accent m-0 -ml-px cursor-pointer border border-solid px-2 py-0.5 text-[11px] first:ml-0 first:rounded-l-[3px] last:rounded-r-[3px]';
+    'border-ui-border-panel bg-ui-input text-ui-muted aria-pressed:border-ui-accent aria-pressed:bg-ui-accent-bg aria-pressed:text-ui-accent hover:border-ui-accent m-0 -ml-px min-h-6 cursor-pointer border border-solid px-2 py-0.5 text-[11px] first:ml-0 first:rounded-l-[3px] last:rounded-r-[3px]';
   /** The colours the two sides are marked in, as the stage marks the fighters' plates. */
   protected readonly sideColors = { left: 'rgb(56 189 248 / 0.6)', right: 'rgb(251 113 133 / 0.6)' };
   /** The tool's own stages, the nights and then the days, each with a small copy of its picture to choose by. */

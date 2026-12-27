@@ -13,6 +13,7 @@
       [attr.data-folder-path]="node.path"
       [attr.aria-expanded]="!shelf().isCollapsed(node.path)"
       [style.margin-left.px]="node.depth * 12"
+      appKeyPress
       (click)="shelf().toggle(node.path)"
     >
       <i
@@ -23,6 +24,7 @@
       <i class="material-icons text-ui-muted shrink-0 text-[15px]!">folder</i>
       @if (shelf().editing() === node.path) {
         <input
+          [attr.aria-label]="'common.folder.rename' | transloco"
           appAutoFocus
           class="border-ui-accent text-ui-text box-border min-w-0 flex-1 rounded-none border-0 border-b border-solid bg-transparent px-0.5 font-[inherit] text-[12px] font-semibold outline-none"
           name="folder-name"

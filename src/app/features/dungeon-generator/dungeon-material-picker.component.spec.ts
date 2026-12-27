@@ -78,7 +78,7 @@ describe('DungeonMaterialPickerComponent', () => {
     await setup({ kind: 'library', identifier: 'picture-1' });
 
     const library = buttons()[2];
-    expect(library.classList.contains('border-ui-accent')).toBe(true);
+    expect(library.classList.contains('border-ui-accent!')).toBe(true);
     expect(library.querySelector('i')).toBeNull();
     expect(buttons()[0].classList.contains('border-ui-accent')).toBe(false);
   });

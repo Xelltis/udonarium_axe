@@ -127,7 +127,7 @@ test.describe('holding an effect ready', () => {
     await press(page, second);
     await expect(count).toHaveText('2/2');
     await expect(stance).toHaveAttribute('data-stance', 'aiming');
-    await expect(notice).toHaveText('');
+    await expect(notice).toHaveText(/^\s*\d+件\s*$/);
     expect(await boxesOf(panel, REGIONS)).toEqual(regions);
     expect(await boxesOf(panel, STANCE_PARTS)).toEqual(parts);
     expect(await band.boundingBox()).toEqual(bandBox);
@@ -166,7 +166,7 @@ test.describe('holding an effect ready', () => {
     await page.getByTestId('target-band-cancel').click();
     await expect(stance).toHaveAttribute('data-stance', 'idle');
     await expect(band).toHaveCount(0);
-    await expect(panel.getByTestId('effect-library-notice')).toHaveText('');
+    await expect(panel.getByTestId('effect-library-notice')).toHaveText(/^\s*\d+件\s*$/);
 
     // The piece pressed before is still selected, so it is the caster now and another is the target.
     await tile.click();

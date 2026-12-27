@@ -104,8 +104,8 @@
               <button
                 type="button"
                 class="rounded-ui-sm text-ui-text hover:bg-ui-menu-hover hover:text-ui-accent dense:h-7 flex h-8 cursor-pointer items-center gap-1 border-none bg-transparent px-1.5 transition-colors [&_i]:text-[20px]!"
-                [class.bg-amber-400/20]="currentPersona() || previewingGuest()"
-                [class.text-amber-500]="currentPersona() || previewingGuest()"
+                [class.bg-amber-400/20!]="currentPersona() || previewingGuest()"
+                [class.text-amber-500!]="currentPersona() || previewingGuest()"
                 [title]="'feature.gmTools.persona.title' | transloco"
                 [attr.data-guide-label]="'feature.gmTools.persona.title' | transloco"
                 (click)="togglePersona()"
@@ -131,6 +131,8 @@
                     class="rounded-ui-sm hover:bg-ui-menu-hover hover:text-ui-accent flex cursor-pointer items-center gap-2 px-2 py-1.5 text-[12px] [&_i]:text-[16px]"
                     [class.text-ui-accent]="!currentPersona()"
                     [class.bg-ui-accent-bg]="!currentPersona()"
+                    appKeyPress
+                    role="button"
                     (click)="selectPersona(null)"
                   >
                     <i class="material-icons">shield</i>
@@ -142,6 +144,8 @@
                     [class.text-amber-500]="previewingGuest()"
                     [class.bg-amber-400/20]="previewingGuest()"
                     [title]="'feature.gmTools.persona.guestHint' | transloco"
+                    appKeyPress
+                    role="button"
                     (click)="selectPersona(guestPersona)"
                   >
                     <i class="material-icons">groups</i>
@@ -152,6 +156,8 @@
                       class="rounded-ui-sm hover:bg-ui-menu-hover hover:text-ui-accent flex cursor-pointer items-center gap-2 px-2 py-1.5 text-[12px] [&_i]:text-[16px]"
                       [class.text-amber-500]="persona.userId === currentPersona()?.userId"
                       [class.bg-amber-400/20]="persona.userId === currentPersona()?.userId"
+                      appKeyPress
+                      role="button"
                       (click)="selectPersona(persona.userId)"
                     >
                       <i class="material-icons">visibility</i>
@@ -184,6 +190,8 @@
                     <li
                       class="rounded-ui-sm hover:bg-ui-menu-hover hover:text-ui-accent flex cursor-pointer items-center gap-2 px-2 py-1.5 text-[12px]"
                       data-testid="first-person-share-stop"
+                      appKeyPress
+                      role="button"
                       (click)="stopSharing()"
                     >
                       <i class="material-icons text-[16px]!">visibility_off</i>
@@ -196,6 +204,8 @@
                       data-testid="first-person-share-choice"
                       [class.text-amber-500]="choice.shared"
                       [class.bg-amber-400/20]="choice.shared"
+                      appKeyPress
+                      role="button"
                       (click)="shareFirstPerson(choice.identifier)"
                     >
                       <span class="truncate">{{ choice.name }}</span>

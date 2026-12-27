@@ -394,7 +394,7 @@
         (click)="confirmTargets()"
       >
         {{ 'feature.effect.fire' | transloco
-        }}<span class="pointer-coarse:hidden" [class.invisible]="!canFire()" aria-hidden="true">{{
+        }}<span class="narrow:hidden pointer-coarse:hidden" [class.invisible]="!canFire()" aria-hidden="true">{{
           'feature.effect.fireKey' | transloco
         }}</span>
       </button>
@@ -417,7 +417,7 @@
   <div class="flex min-h-0 flex-1 @max-xs:flex-col" data-testid="effect-library-list">
     <nav
       data-panel-ground
-      class="border-ui-border-panel bg-ui-panel w-23 shrink-0 scrollbar-thin overflow-x-hidden overflow-y-auto border-r border-solid py-0.5 @max-xs:max-h-24 @max-xs:w-full @max-xs:border-r-0 @max-xs:border-b @min-[420px]:w-28"
+      class="border-ui-border-panel bg-ui-panel finger:w-[calc(7rem*var(--axe-words,1))] w-[calc(5.75rem*var(--axe-words,1))] shrink-0 scrollbar-thin overflow-x-hidden overflow-y-auto border-r border-solid py-0.5 @max-xs:max-h-24 @max-xs:w-full @max-xs:border-r-0 @max-xs:border-b @min-[420px]:w-[calc(7rem*var(--axe-words,1))]"
       data-testid="effect-library-index"
       [attr.aria-label]="'feature.effect.familyIndex' | transloco"
       (keydown)="moveAlongIndex($event)"
@@ -596,7 +596,7 @@
     role="status"
     [title]="noticeLine()"
   >
-    {{ noticeLine() }}
+    {{ noticeLine() || ('feature.effect.matchCount' | transloco: { count: matchCount() }) }}
   </div>
 </div>
 

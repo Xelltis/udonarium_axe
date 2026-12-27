@@ -2,6 +2,7 @@ import { NgTemplateOutlet } from '@angular/common';
 import { ChangeDetectionStrategy, Component, input, output, TemplateRef } from '@angular/core';
 import type { FolderNode, FolderTree } from '@axe/domain/folder/folder-tree';
 import { AutoFocusDirective } from '@axe/ui/directives/auto-focus.directive';
+import { KeyPressDirective } from '@axe/ui/directives/key-press.directive';
 import type { FiledThing, FolderShelf } from '@axe/ui/folder-tree/folder-shelf';
 import { TranslocoModule } from '@jsverse/transloco';
 
@@ -21,7 +22,7 @@ export interface FolderTreeRowContext<T> {
   changeDetection: ChangeDetectionStrategy.OnPush,
   selector: 'folder-tree',
   templateUrl: './folder-tree.component.html',
-  imports: [NgTemplateOutlet, AutoFocusDirective, TranslocoModule],
+  imports: [KeyPressDirective, NgTemplateOutlet, AutoFocusDirective, TranslocoModule],
 })
 export class FolderTreeComponent<T extends FiledThing> {
   readonly tree = input.required<FolderTree<T>>();

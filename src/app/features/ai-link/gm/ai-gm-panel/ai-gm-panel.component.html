@@ -30,7 +30,7 @@
       <p
         class="text-ui-muted m-0 text-[11px] tabular-nums"
         data-testid="ai-gm-spent"
-        [class.text-ui-danger]="spending.near"
+        [class.text-ui-danger!]="spending.near"
       >
         {{ spending.key | transloco: spending }}
       </p>
@@ -221,7 +221,7 @@
       <span class="text-ui-muted text-[11px]">{{ 'feature.aiGm.settings.tabs' | transloco }}</span>
       <div class="flex flex-wrap gap-x-3">
         @for (tab of chatTabs(); track tab.identifier) {
-          <label class="flex cursor-pointer items-center gap-1.5 py-0.5 text-[12px]">
+          <label class="flex min-h-6 cursor-pointer items-center gap-1.5 py-0.5 text-[12px]">
             <input
               type="checkbox"
               class="size-3.5 cursor-pointer [accent-color:var(--ui-accent)]"
@@ -254,6 +254,7 @@
       <span class="text-[12px] font-semibold">{{ 'feature.aiGm.instructions.heading' | transloco }}</span>
     </div>
     <textarea
+      [attr.aria-label]="'feature.aiGm.instructions.heading' | transloco"
       rows="6"
       maxlength="50000"
       class="rounded-ui-sm border-ui-border-panel bg-ui-input text-ui-text focus:border-ui-accent box-border w-full resize-y border border-solid px-2 py-1 text-[12px] outline-none"
@@ -274,6 +275,7 @@
       <span class="text-[12px] font-semibold">{{ 'feature.aiGm.notes.heading' | transloco }}</span>
     </div>
     <textarea
+      [attr.aria-label]="'feature.aiGm.notes.heading' | transloco"
       rows="5"
       maxlength="8000"
       class="rounded-ui-sm border-ui-border-panel bg-ui-input text-ui-text focus:border-ui-accent box-border w-full resize-y border border-solid px-2 py-1 text-[12px] outline-none"

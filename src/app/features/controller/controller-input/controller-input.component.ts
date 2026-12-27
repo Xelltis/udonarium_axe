@@ -109,7 +109,7 @@ export class ControllerInputComponent {
     return {
       'background-color': this.characterChatColor(index),
       border: `solid ${selected ? '3px' : '1px'} #666666`,
-      'border-radius': selected ? '9px' : '0px',
+      'border-radius': selected ? '50%' : '4px',
     };
   }
 

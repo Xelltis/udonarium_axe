@@ -78,7 +78,7 @@
             <button
               type="button"
               class="text-ui-text hover:bg-ui-hover m-0 block w-full cursor-pointer border-0 bg-transparent px-2 py-1.5 text-left text-xs/snug hover:shadow-none"
-              [class.bg-ui-accent-bg]="hit.page === page()"
+              [class.bg-ui-accent-bg!]="hit.page === page()"
               data-testid="document-hit"
               (click)="goTo(hit.page)"
             >
