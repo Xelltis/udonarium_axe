@@ -1,5 +1,7 @@
+<!-- No higher than the table's part of the screen, its tiles scrolled past that, so that it reaches over no strip or
+     band under the table. -->
 <div
-  class="rounded-ui-lg border-ui-border-panel bg-ui-panel text-ui-text shadow-ui-md docked-band:w-auto docked-band:max-w-[min(70vw,46rem,var(--axe-table-width))] docked-band:flex-row docked-band:items-center fixed top-0 left-0 box-border flex w-36 cursor-grab flex-col gap-1 border border-solid p-1.5 [backdrop-filter:blur(24px)_saturate(1.5)] select-none [-webkit-backdrop-filter:blur(24px)_saturate(1.5)] active:cursor-grabbing"
+  class="rounded-ui-lg border-ui-border-panel bg-ui-panel text-ui-text shadow-ui-md docked-band:w-auto docked-band:max-w-[min(70vw,46rem,var(--axe-table-width))] docked-band:flex-row docked-band:items-center table-most-2 docked:max-h-none fixed top-0 left-0 box-border flex w-36 cursor-grab flex-col gap-1 border border-solid p-1.5 [backdrop-filter:blur(24px)_saturate(1.5)] select-none [-webkit-backdrop-filter:blur(24px)_saturate(1.5)] active:cursor-grabbing"
   appDraggable
   data-window-stack
   appTableTool
@@ -33,6 +35,6 @@
     />
   </div>
   @if (showsTiles()) {
-    <place-tiles class="docked-band:min-w-0 docked-band:overflow-x-auto min-h-0 overflow-y-auto" />
+    <place-tiles class="docked-band:min-w-0 docked-band:overflow-x-auto min-h-0 scrollbar-none overflow-y-auto" />
   }
 </div>
