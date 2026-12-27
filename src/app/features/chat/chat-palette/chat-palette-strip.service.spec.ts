@@ -39,6 +39,8 @@ describe('ChatPaletteStripService', () => {
       say: vi.fn(),
       take: vi.fn(),
       tab: () => '',
+      speaker: () => '',
+      speakAs: vi.fn(),
       mayTake: () => true,
       putLineAwayByKey: vi.fn(),
       hide: vi.fn(),
@@ -99,6 +101,7 @@ describe('ChatPaletteStripService', () => {
     strip.show(palettes);
 
     line()!.click();
+    drawn()!.querySelector<HTMLElement>('[data-testid="palette-speak-as"]')!.click();
     drawn()!.querySelector<HTMLElement>('[data-testid="palette-line-send"]')!.click();
     line()!.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
     drawn()!.querySelector<HTMLElement>('[data-testid="chat-palette-strip-close"]')!.click();
@@ -106,6 +109,7 @@ describe('ChatPaletteStripService', () => {
     const said = expect.objectContaining({ sayers: [made[0].identifier] });
     expect(palettes.press).toHaveBeenCalledExactlyOnceWith(said);
     expect(palettes.say).toHaveBeenCalledExactlyOnceWith(said);
+    expect(palettes.speakAs).toHaveBeenCalledExactlyOnceWith(made[0].identifier);
     expect(palettes.putLineAwayByKey).toHaveBeenCalledOnce();
     expect(palettes.hide).toHaveBeenCalledOnce();
   });

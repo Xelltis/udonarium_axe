@@ -18,9 +18,11 @@ describe('palettePlaceOf', () => {
     expect(palettePlaceOf(room({ width: 0 }))).toBe('beside');
   });
 
-  it('stacks them under the log where there is the width for one, as on a phone', () => {
+  it('stacks them under the log where there is the width for one, as on a phone but on its side', () => {
     expect(palettePlaceOf(room({ width: 502 }))).toBe('stacked');
-    expect(palettePlaceOf(room({ width: 900, compact: true }))).toBe('stacked');
+    expect(palettePlaceOf(room({ width: 390, compact: true }))).toBe('stacked');
+    expect(palettePlaceOf(room({ width: 0, compact: true }))).toBe('stacked');
+    expect(palettePlaceOf(room({ width: 844, compact: true }))).toBe('beside');
   });
 
   it('gives them nothing of a chat docked at the side, however wide its column, nor of a narrow band', () => {

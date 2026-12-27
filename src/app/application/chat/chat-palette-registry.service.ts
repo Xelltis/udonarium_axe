@@ -25,6 +25,10 @@ export interface PaletteLineTaker {
   take(line: PaletteLinePicked): void;
   /** The chat tab the lines are said in, by its identifier. */
   tab(): string;
+  /** The identifier of whoever speaks there: a piece, or this seat's own cursor. */
+  speaker(): string;
+  /** Has it speak as a piece, or as this seat itself. */
+  speakAs(identifier: string): void;
   /** Whether lines may be said there now: whether this seat may speak in that tab. */
   mayTake(): boolean;
   /** Puts a line in the box away unsent, as Escape asks for wherever the keys are. */

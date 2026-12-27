@@ -3,7 +3,7 @@
  * the table, for a chat docked at the side of the screen, which gives them nothing of its own; `beside` the
  * log of a floating window, down its other side with the box for writing under them; in a pane of their
  * `own` after the box, in a band wide enough; or `stacked` under the log in a window too
- * narrow for two, as a phone's is.
+ * narrow for two, as a phone's is upright.
  */
 export type PalettePlace = 'under' | 'beside' | 'own' | 'stacked';
 
@@ -24,6 +24,8 @@ const BAND_PARTED_LEAST_PX = 720;
 export const PALETTE_BESIDE_PX = 340;
 /** The least the log keeps beside them, in px: a face and some fifteen letters after it. */
 export const LOG_BESIDE_LEAST_PX = 300;
+/** The least the log stands at beside palettes that come out by themselves, in px; a floating window is drawn wider for it. */
+export const LOG_BESIDE_GOOD_PX = 500;
 /** The least the palettes beside the log are drawn at, in px: a box to write in is under them. */
 export const PALETTE_BESIDE_LEAST_PX = 280;
 /** How wide the edge drawn between the log and the palettes is, in px. */
@@ -35,11 +37,11 @@ export const PALETTE_STACKED_MOST = 0.58;
 
 /** Where a chat window of this size has its palettes; one not measured yet, wherever a wide one has them. */
 export function palettePlaceOf(room: ChatWindowRoom): PalettePlace {
-  if (room.compact) return 'stacked';
   if (room.docked === 'band' && room.width >= BAND_PARTED_LEAST_PX) return 'own';
   if (room.docked) return 'under';
   const least = LOG_BESIDE_LEAST_PX + PALETTE_EDGE_PX + PALETTE_BESIDE_LEAST_PX;
-  return room.width > 0 && room.width < least ? 'stacked' : 'beside';
+  if (room.width > 0) return room.width < least ? 'stacked' : 'beside';
+  return room.compact ? 'stacked' : 'beside';
 }
 
 /** How wide the palettes stand beside the log: as wide as asked, as far as the log keeps its least. */

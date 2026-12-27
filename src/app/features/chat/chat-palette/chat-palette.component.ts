@@ -114,6 +114,13 @@ export class ChatPaletteComponent {
     if (this.desk.open(identifier)) this.sendFrom.set(identifier);
   }
 
+  /** Has the box the lines go into speak as a piece or as this seat, whichever window's it is. */
+  protected speak(identifier: string): void {
+    const chat = this.chat();
+    if (chat) chat.speakAs(identifier);
+    else this.sendFrom.set(identifier);
+  }
+
   /** The dice bot this seat holds for its own lines, shared with the chat window. */
   get gameType(): string {
     return this.chatMessageService.gameType || PLAIN_GAME_TYPE;
@@ -177,6 +184,11 @@ export class ChatPaletteComponent {
 
   constructor() {
     this.registry.register(this.handle);
+    effect(() => {
+      const voice = this.desk.voice();
+      const chat = voice ? this.chat() : null;
+      if (voice) untracked(() => chat?.speakAs(voice));
+    });
     this.destroyRef.onDestroy(() => {
       this.registry.unregister(this.handle);
       this.linePicker.cancel();

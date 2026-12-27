@@ -165,6 +165,8 @@
         [desk]="palettes.desk"
         [tabIdentifier]="chatTabidentifier"
         [pressed]="palettes.pressed()"
+        [speaker]="palettes.speaker()"
+        (speakAs)="palettes.speakAs($event)"
         (picked)="palettes.press($event)"
         (said)="palettes.say($event)"
         (pickedByKey)="palettes.take($event)"
@@ -319,7 +321,7 @@
       class="docked-band:@min-[720px]/chat:flex docked-band:@min-[720px]/chat:min-h-0 docked-band:@min-[720px]/chat:min-w-0 docked-band:@min-[720px]/chat:flex-1 docked-band:@min-[720px]/chat:flex-col contents"
       [ngClass]="
         palettes.beside()
-          ? 'bg-ui-titlebar border-ui-border-panel col-3 row-span-2 row-start-2 block! min-w-0 self-end border-t border-solid **:data-[chat-input-box]:max-h-28'
+          ? 'bg-ui-titlebar border-ui-border-panel col-3 row-span-2 row-start-2 block! min-w-0 self-end border-t border-solid **:data-chat-input-box:max-h-28'
           : ''
       "
     >

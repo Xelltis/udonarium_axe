@@ -860,6 +860,8 @@
       [desk]="palette.desk"
       [tabIdentifier]="chatTabIdentifier"
       [pressed]="palette.pressed()"
+      [speaker]="isGameMaster() ? sendFrom : null"
+      (speakAs)="sendFrom = $event"
       (picked)="palette.press($event)"
       (said)="palette.say($event)"
       (pickedByKey)="palette.take($event)"

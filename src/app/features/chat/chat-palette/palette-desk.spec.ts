@@ -4,6 +4,7 @@ import { ObjectChangeService } from '@axe/application/sync/object-change.service
 import { ObjectStore } from '@axe/core/sync/object-store';
 import { GameCharacter } from '@axe/domain/character/game-character';
 import { PeerCursor } from '@axe/domain/peer/peer-cursor';
+import { PeerRole } from '@axe/domain/peer/peer-role';
 import { PaletteDesk } from '@axe/features/chat/chat-palette/palette-desk';
 import { keepPlayersToOwnPieces, sitAsPlayerInRoom } from '@axe/testing/play-limits-stub';
 import { TEST_PROVIDERS } from '@axe/testing/test-providers';
@@ -65,6 +66,21 @@ describe('PaletteDesk', () => {
 
     expect([goblin, golem, knight].map((one) => desk.open(one.identifier))).toEqual([false, false, true]);
     expect(desk.pieces()).toEqual([knight]);
+  });
+
+  it('gives a player the voice of a piece of theirs or nobody’s whose palette is turned to, and a game master none', () => {
+    sitAsPlayerInRoom('me');
+    knight.owner = 'me';
+    golem.owner = 'someone';
+    const voices = [knight, golem, goblin].map((one) => {
+      desk.open(one.identifier);
+      return desk.voice();
+    });
+    expect(voices).toEqual([knight.identifier, null, goblin.identifier]);
+
+    PeerCursor.myCursor.role = PeerRole.GameMaster;
+    TestBed.inject(ObjectChangeService).notifyChanged(PeerCursor.myCursor.identifier);
+    expect(desk.voice()).toBeNull();
   });
 
   it('hands what it holds to another desk, which goes on from there', () => {

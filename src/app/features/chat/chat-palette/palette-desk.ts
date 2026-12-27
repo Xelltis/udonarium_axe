@@ -3,13 +3,16 @@ import { PieceNameService } from '@axe/application/character/piece-name.service'
 import type { ChatPaletteState } from '@axe/application/chat/chat-palette-registry.service';
 import { ChatSpeakerService } from '@axe/application/chat/chat-speaker.service';
 import { DisclosureService } from '@axe/application/permission/disclosure.service';
+import { RolePermissionService } from '@axe/application/permission/role-permission.service';
 import { ObjectChangeService } from '@axe/application/sync/object-change.service';
 import { ConcealmentService } from '@axe/application/tabletop/concealment.service';
 import { ObjectStore } from '@axe/core/sync/object-store';
 import { GameCharacter } from '@axe/domain/character/game-character';
+import { isOwnedByUser } from '@axe/domain/character/owned-characters';
 import { crowdOf, type PaletteCrowd } from '@axe/domain/chat/palette-crowd';
 import { paletteRowsOf } from '@axe/domain/chat/palette-rows';
 import { holdsTargetNumber } from '@axe/domain/chat/target-number';
+import { PeerCursor } from '@axe/domain/peer/peer-cursor';
 
 /** What stands out on a desk as one: a piece, with the others of its kind where it is one of a crowd. */
 export interface PaletteOut {
@@ -41,6 +44,7 @@ export class PaletteDesk {
   private readonly speakers = inject(ChatSpeakerService);
   private readonly concealment = inject(ConcealmentService);
   private readonly names = inject(PieceNameService);
+  private readonly rolePermission = inject(RolePermissionService);
 
   private readonly held = signal<readonly string[]>([]);
   private readonly turnedTo = signal('');
@@ -98,6 +102,17 @@ export class PaletteDesk {
   readonly saysAsAll = computed(() => {
     const crowd = this.turned()?.crowd;
     return !!crowd && this.saidByAll().has(crowd.name);
+  });
+
+  /**
+   * The piece a player speaks as by having its palette turned to, by its identifier: one of theirs, or one
+   * nobody owns, as a palette of theirs is got out to play the piece. None for a game master, who turns
+   * from the palette of one piece to another's while telling the story, and goes on speaking as they were.
+   */
+  readonly voice = computed<string | null>(() => {
+    const piece = this.current();
+    if (!piece || this.rolePermission.isGameMaster()) return null;
+    return piece.owner === '' || isOwnedByUser(piece, PeerCursor.myCursor.userId) ? piece.identifier : null;
   });
 
   /** The pieces a line pressed is said as, by their identifiers: the one turned to, or all of its crowd. */

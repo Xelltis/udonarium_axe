@@ -266,9 +266,10 @@
   >
     @let speaker = speakerLook();
     <!-- One row whoever the line is said as, in a slim box, so that a line pressed in a palette moves nothing over it;
-         a row of portraits to choose from takes a second. -->
+         a row of portraits to choose from takes a second. In a column under 320px the dice bot stands in a second row
+         always, for the name of who speaks to be read, and from there to 360px a mark tells the line goes to everyone. -->
     <div
-      class="flex min-w-0 items-center gap-x-2 gap-y-1"
+      class="flex min-w-0 items-center gap-x-2 gap-y-1 @max-xs:flex-wrap"
       [class.flex-wrap]="!slim || hasPortraitSlider()"
       data-testid="chat-input-speaker-line"
     >
@@ -345,7 +346,14 @@
           @if (isDirect) {
             <i class="material-icons shrink-0 text-[14px]!" aria-hidden="true">lock</i>
           }
-          <span class="min-w-0 truncate">{{ targetLabel() }}</span>
+          @if (slim && !isDirect) {
+            <i class="material-icons hidden! shrink-0 text-[16px]! @xs:@max-[360px]:inline!" aria-hidden="true"
+              >groups</i
+            >
+          }
+          <span class="min-w-0 truncate" [ngClass]="slim && !isDirect ? '@xs:@max-[360px]:hidden' : ''">{{
+            targetLabel()
+          }}</span>
           <i class="material-icons -mx-0.5 shrink-0 text-[17px]!" aria-hidden="true">arrow_drop_down</i>
         </button>
       </div>
@@ -359,7 +367,11 @@
         />
       }
       @if (slim || showsMyDice() || showsTickerSwitch()) {
-        <div class="ml-auto flex min-w-0 items-center" [class.shrink-0]="slim" data-testid="chat-input-line-tools">
+        <div
+          class="ml-auto flex min-w-0 items-center"
+          [ngClass]="slim ? 'shrink-0 @max-xs:basis-full @max-xs:justify-end' : ''"
+          data-testid="chat-input-line-tools"
+        >
           <ng-container [ngTemplateOutlet]="diceAndTicker" />
           @if (slim) {
             <ng-container [ngTemplateOutlet]="diceBotSelect" />

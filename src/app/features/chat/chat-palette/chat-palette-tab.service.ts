@@ -16,14 +16,14 @@ export class ChatPaletteTabService {
 
   private readonly scrolled = new Map<string, number>();
 
-  /** How far down a character's palette was scrolled as it was last shown. */
+  /** How far through a character's palette was scrolled as it was last shown, as a share of it. */
   scrollOf(identifier: string): number {
     return this.scrolled.get(identifier) ?? 0;
   }
 
-  /** Notes how far down a character's palette is scrolled, for it to come back there. */
-  noteScroll(identifier: string, top: number): void {
-    this.scrolled.set(identifier, top);
+  /** Notes how far through a character's palette is scrolled, for it to come back there wherever it is drawn. */
+  noteScroll(identifier: string, share: number): void {
+    this.scrolled.set(identifier, share);
   }
 
   /** Opens a tab of a character's palette. */

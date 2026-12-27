@@ -42,9 +42,14 @@ import {
   ChatPaletteListComponent,
   type PaletteLinePress,
 } from '@axe/features/chat/chat-palette/chat-palette-list.component';
-import { PaletteSearchResult, searchPaletteRows } from '@axe/features/chat/chat-palette/chat-palette-search';
+import {
+  highlightSearchTerms,
+  PaletteSearchResult,
+  searchPaletteRows,
+} from '@axe/features/chat/chat-palette/chat-palette-search';
 import { ChatPaletteTabService } from '@axe/features/chat/chat-palette/chat-palette-tab.service';
 import { PaletteEditorMount } from '@axe/features/chat/chat-palette/palette-editor-mount';
+import { PALETTE_FLOW_CLASS, scrollAcrossByWheel } from '@axe/features/chat/chat-palette/palette-flow';
 import { PaletteLineMenuService } from '@axe/features/chat/chat-palette/palette-line-menu.service';
 import { PaletteListView } from '@axe/features/chat/chat-palette/palette-list-view';
 import { GameDataElementComponent } from '@axe/features/data-element/game-data-element/game-data-element.component';
@@ -121,7 +126,7 @@ export class ChatPaletteColumnComponent {
   readonly picked = output<PaletteLinePress>();
 
   /** A line to say at one press, from the mark at its end. */
-  readonly said = output<PaletteRow>();
+  readonly said = output<PaletteLinePress>();
 
   private readonly headTemplate = viewChild.required<TemplateRef<unknown>>('head');
   private readonly headDrawn = signal(false);
@@ -225,6 +230,15 @@ export class ChatPaletteColumnComponent {
   /** The lines holding what is searched for, in the order they are listed. */
   readonly searchResults = computed(() => searchPaletteRows(this.listView.rows(), this.searchQuery()));
 
+  /** Those lines as the list shows them, the name before the command, marked where the words stand in either. */
+  protected readonly foundLines = computed(() => {
+    const terms = splitSearchTerms(this.searchQuery());
+    return this.searchResults().map((result) => {
+      const { name, formula } = this.listView.faceOf(result.row);
+      return { result, name: highlightSearchTerms(name, terms), formula: highlightSearchTerms(formula, terms) };
+    });
+  });
+
   /**
    * The result Enter tells of, moved with the arrow keys; back on the first whenever the results
    * change.
@@ -291,13 +305,13 @@ export class ChatPaletteColumnComponent {
   }
 
   /** Keeps where the list is scrolled to, for the palette to come back there as another piece's gives way to it. */
-  protected keepScroll(top: number): void {
-    this.tabMemory.noteScroll(this.keeper().identifier, top);
+  protected keepScroll(share: number): void {
+    this.tabMemory.noteScroll(this.keeper().identifier, share);
   }
 
   /** Tells of a search result pressed, and picks out its line in the palette. */
   pickSearchResult(result: PaletteSearchResult, event: MouseEvent): void {
-    this.picked.emit({ row: result.row, byTouch: this.finger && event.detail > 0 });
+    this.picked.emit({ row: result.row, byTouch: this.byFinger(event) });
     this.goToLine(result.row.lineIndex);
   }
 
@@ -307,6 +321,18 @@ export class ChatPaletteColumnComponent {
   protected notePointer(event: PointerEvent): void {
     this.finger = event.pointerType === 'touch';
   }
+
+  /** Whether a press was a finger's; one made by key is of no presses. */
+  protected byFinger(event: MouseEvent): boolean {
+    return this.finger && event.detail > 0;
+  }
+
+  /** Turned up or down over what a strip shows, the wheel goes across it. */
+  protected turnWheel(event: WheelEvent): void {
+    if (this.flows()) scrollAcrossByWheel(event.currentTarget as HTMLElement, event);
+  }
+
+  protected readonly flowClass = PALETTE_FLOW_CLASS;
 
   /**
    * The keys of the search box: the arrows move through the results, Enter tells of the one picked out

@@ -277,6 +277,8 @@ describe('ChatPaletteComponent', () => {
           say: vi.fn(),
           take: vi.fn(),
           tab: () => 'its tab',
+          speaker: () => '',
+          speakAs: vi.fn(),
           mayTake: vi.fn(() => true),
           putLineAwayByKey: vi.fn(),
         },

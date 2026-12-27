@@ -10,6 +10,7 @@ import { ChatSpeakerService } from '@axe/application/chat/chat-speaker.service';
 import { DisclosureService } from '@axe/application/permission/disclosure.service';
 import { ObjectChangeService } from '@axe/application/sync/object-change.service';
 import { type PanelFrame, PanelService } from '@axe/application/ui/panel.service';
+import { PanelDockService } from '@axe/application/ui/panel-dock.service';
 import { STORAGE_KEYS } from '@axe/core/storage/storage-keys';
 import { childrenChanged$, objectChanged$ } from '@axe/core/sync/object-event-extension';
 import { ObjectStore } from '@axe/core/sync/object-store';
@@ -1409,7 +1410,30 @@ describe('ChatWindowComponent', () => {
       expect(goblin.chatPalette!.getPalette()).toEqual(['2d6+4 棍棒']);
     });
 
+    it('stand as the window opens where the reader left them in it only once there is one to show', () => {
+      sitAsPlayerInRoom('me');
+      TestBed.inject(ChatPreferencesService).keepPaletteShown(true);
+      fixture.destroy();
+      fixture = TestBed.createComponent(ChatWindowComponent);
+      component = fixture.componentInstance;
+      component.chatTabidentifier = tab.identifier;
+      fixture.detectChanges();
+      expect(pane()).toBeNull();
+      expect(toggle()!.getAttribute('aria-pressed')).toBe('false');
+
+      const own = pieceHeldBy('me');
+      own.chatPalette!.setPalette('2d6 自分の技');
+      pieces.push(own);
+      objectChange.notifyChanged(own.identifier);
+      TestBed.tick();
+      fixture.detectChanges();
+
+      expect(lines()).toEqual(['2d6 自分の技']);
+      expect(component.sendFrom).toBe(own.identifier);
+    });
+
     it('are drawn as the window opens where the reader left them in it, without a word against it', () => {
+      component.sendFrom = pieceWith('話者', '2d6 話者').identifier;
       const failed = vi.spyOn(console, 'error').mockImplementation(() => undefined);
       TestBed.inject(ChatPreferencesService).setPaletteShown(true);
       fixture.destroy();
@@ -1494,8 +1518,12 @@ describe('ChatWindowComponent', () => {
       expect(component.sendFrom).toBe(own.identifier);
 
       component.sendFrom = me;
-      toggle()!.click();
-      toggle()!.click();
+      fixture.detectChanges();
+      expect(component.sendFrom).toBe(me);
+      for (const _ of ['away', 'out again']) {
+        toggle()!.click();
+        fixture.detectChanges();
+      }
       expect(component.sendFrom).toBe(own.identifier);
     });
 
@@ -1686,6 +1714,42 @@ describe('ChatWindowComponent', () => {
 
         measure(990, 230);
         expect(folded()).not.toBeNull();
+      });
+
+      it('have a window opened with them, or taken off its edge, stand wider where the log would be left narrow', () => {
+        const asked: (number | null)[] = [];
+        TestBed.inject(PanelService).widenRequest$.subscribe((width) => asked.push(width));
+        dock('right');
+        measure(458, 790);
+        getOut(pieceWith('ゴブリン', '2d6+3 棍棒'));
+        TestBed.tick();
+        expect(asked).toEqual([]);
+
+        TestBed.inject(PanelService)['heldIn'].set(null);
+        fixture.detectChanges();
+        expect(asked).toEqual([458 + 18 + 340 + 8]);
+
+        dock('right');
+        measure(458, 790);
+        TestBed.inject(PanelService)['heldIn'].set(null);
+        measure(1000);
+        expect(asked).toEqual([824, null]);
+      });
+
+      it('go from the strip while the column of the chat is put away', () => {
+        const strip = TestBed.inject(ChatPaletteStripService);
+        const [show, leave] = [vi.spyOn(strip, 'show'), vi.spyOn(strip, 'leave')];
+        const stowed = signal(false);
+        vi.spyOn(TestBed.inject(PanelDockService), 'isStowed').mockImplementation(() => stowed());
+        dock('right');
+        measure(458, 790);
+        getOut(pieceWith('ゴブリン', '2d6+3 棍棒'));
+        expect(show).toHaveBeenCalledOnce();
+
+        leave.mockClear();
+        stowed.set(true);
+        fixture.detectChanges();
+        expect(leave).toHaveBeenCalledOnce();
       });
 
       it('have a floating window asked to stand wider for them, and no docked one', () => {

@@ -3,6 +3,7 @@ import { TRANSLATE_FN } from '@axe/application/i18n/translate.token';
 import { ContextMenuService } from '@axe/application/ui/context-menu.service';
 import type { PaletteLineFace } from '@axe/domain/chat/palette-line-face';
 import { PaletteRow } from '@axe/domain/chat/palette-rows';
+import { PALETTE_FLOW_CLASS, scrollAcrossByWheel } from '@axe/features/chat/chat-palette/palette-flow';
 import { PaletteLineMenuService } from '@axe/features/chat/chat-palette/palette-line-menu.service';
 import { PaletteListView } from '@axe/features/chat/chat-palette/palette-list-view';
 import { TranslocoModule } from '@jsverse/transloco';
@@ -47,10 +48,12 @@ export class ChatPaletteListComponent {
   readonly picked = output<PaletteLinePress>();
 
   /** A line to say at one press, from the mark at its end. */
-  readonly said = output<PaletteRow>();
+  readonly said = output<PaletteLinePress>();
 
-  /** How far down the list is scrolled, as it is scrolled. */
+  /** How far through the list is scrolled, as a share of it, as it is scrolled. */
   readonly scrolled = output<number>();
+
+  protected readonly flowClass = PALETTE_FLOW_CLASS;
 
   private readonly list = viewChild.required<ElementRef<HTMLDivElement>>('list');
 
@@ -68,9 +71,8 @@ export class ChatPaletteListComponent {
     ]);
   }
 
-  /** The name and command a line is shown by: the line whole as its name, where it has none apart from its command. */
   protected faceOf(row: PaletteRow): PaletteLineFace {
-    return this.view().faces().get(row.lineIndex) ?? { name: row.text.trim(), formula: '' };
+    return this.view().faceOf(row);
   }
 
   protected notePointer(event: PointerEvent): void {
@@ -82,8 +84,18 @@ export class ChatPaletteListComponent {
     this.picked.emit({ row, byTouch: event.detail > 0 && this.finger });
   }
 
+  /** Tells of a line to say at one press. */
+  protected say(row: PaletteRow, event: MouseEvent): void {
+    this.said.emit({ row, byTouch: event.detail > 0 && this.finger });
+  }
+
+  /** Turned up or down over a strip, the wheel goes through the columns, which run on to the right. */
+  protected turnWheel(event: WheelEvent): void {
+    if (this.flows()) scrollAcrossByWheel(this.list().nativeElement, event);
+  }
+
   protected tellScroll(): void {
-    this.scrolled.emit(this.list().nativeElement.scrollTop);
+    this.scrolled.emit(this.scrollShare());
   }
 
   /** The menu of a line to say; see {@link PaletteLineMenuService.open}. */
@@ -93,17 +105,24 @@ export class ChatPaletteListComponent {
 
   /** Scrolls a line drawn in the list into view, as little as it takes, or to the top of it. */
   scrollToLine(lineIndex: number, block: 'nearest' | 'start' = 'nearest'): void {
-    this.list().nativeElement.querySelector<HTMLElement>(`[data-line="${lineIndex}"]`)?.scrollIntoView({ block });
+    this.list().nativeElement.querySelector<HTMLElement>(`[data-line="${lineIndex}"]`)?.scrollIntoView({
+      block,
+      inline: block,
+    });
   }
 
   /** Scrolls the list back to where it was told to be by {@link scrolled}. */
-  scrollBackTo(top: number): void {
-    this.list().nativeElement.scrollTop = top;
+  scrollBackTo(share: number): void {
+    const list = this.list().nativeElement;
+    if (this.flows()) list.scrollLeft = share * list.scrollWidth;
+    else list.scrollTop = share * list.scrollHeight;
   }
 
-  /** How far down the list is scrolled, as a share of all of it. */
+  /** How far through the list is scrolled, as a share of all of it. */
   scrollShare(): number {
     const list = this.list().nativeElement;
-    return list.scrollTop / Math.max(1, list.scrollHeight);
+    return this.flows()
+      ? list.scrollLeft / Math.max(1, list.scrollWidth)
+      : list.scrollTop / Math.max(1, list.scrollHeight);
   }
 }

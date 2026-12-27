@@ -6,7 +6,6 @@ import { ObjectChangeService } from '@axe/application/sync/object-change.service
 import { ContextMenuService } from '@axe/application/ui/context-menu.service';
 import { STORAGE_KEYS } from '@axe/core/storage/storage-keys';
 import { GameCharacter } from '@axe/domain/character/game-character';
-import { PaletteRow } from '@axe/domain/chat/palette-rows';
 import { PeerCursor } from '@axe/domain/peer/peer-cursor';
 import {
   ChatPaletteListComponent,
@@ -21,7 +20,7 @@ describe('ChatPaletteListComponent', () => {
   const speaker = signal<GameCharacter | null>(null);
   const pieces: GameCharacter[] = [];
   let picked: PaletteLinePress[];
-  let said: PaletteRow[];
+  let said: PaletteLinePress[];
 
   const root = () => fixture.nativeElement as HTMLElement;
   const drawnLines = () =>
@@ -56,7 +55,7 @@ describe('ChatPaletteListComponent', () => {
     picked = [];
     fixture.componentInstance.picked.subscribe((press) => picked.push(press));
     said = [];
-    fixture.componentInstance.said.subscribe((row) => said.push(row));
+    fixture.componentInstance.said.subscribe((press) => said.push(press));
   });
 
   afterEach(() => {
@@ -170,7 +169,7 @@ describe('ChatPaletteListComponent', () => {
 
     mark(1).click();
 
-    expect(said.map((row) => row.text)).toEqual(['1d100<=50 回避']);
+    expect(said.map(({ row }) => row.text)).toEqual(['1d100<=50 回避']);
     expect(picked).toEqual([]);
   });
 
@@ -188,15 +187,24 @@ describe('ChatPaletteListComponent', () => {
     expect(picked.map(({ byTouch }) => byTouch)).toEqual([true, false, false]);
   });
 
-  it('runs its lines on in columns in a strip, and down one anywhere else', () => {
+  it('runs its lines on across a strip, gone through by a wheel turned up or down, and down anywhere else', () => {
     speakWith('2d6+3 攻撃');
-    const lines = () => root().querySelector<HTMLElement>('[data-testid="chat-palette-lines"]')!.className;
-    expect(lines()).toBe('contents');
+    const list = () => root().querySelector<HTMLElement>('[data-testid="chat-palette-list"]')!;
+    const turn = () => {
+      const wheel = new WheelEvent('wheel', { deltaY: 120, cancelable: true });
+      list().dispatchEvent(wheel);
+      return wheel.defaultPrevented;
+    };
+    vi.spyOn(list(), 'scrollWidth', 'get').mockReturnValue(2000);
+    vi.spyOn(list(), 'clientWidth', 'get').mockReturnValue(900);
+    expect(list().className).toContain('overflow-y-auto');
+    expect([turn(), list().scrollLeft]).toEqual([false, 0]);
 
     fixture.componentRef.setInput('flows', true);
     fixture.detectChanges();
 
-    expect(lines()).toContain('columns-');
+    expect(list().className).toContain('columns-');
+    expect([turn(), list().scrollLeft]).toEqual([true, 120]);
   });
 
   it('draws the palette anew as it is rewritten', () => {

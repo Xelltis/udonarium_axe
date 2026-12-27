@@ -20,6 +20,8 @@
   [desk]="palettes().desk"
   [tabIdentifier]="palettes().tab()"
   [pressed]="palettes().pressed()"
+  [speaker]="palettes().speaker()"
+  (speakAs)="palettes().speakAs($event)"
   (picked)="palettes().press($event)"
   (said)="palettes().say($event)"
   (pickedByKey)="palettes().take($event)"

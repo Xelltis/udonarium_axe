@@ -115,6 +115,27 @@ describe('ChatPalettePaneComponent', () => {
     expect(line.querySelector('button')!.title).toBe('2d6+{威力} 精密射撃 命中');
   });
 
+  it('has the box speak as the piece whose palette is turned to at one press, and as this seat again at the next', () => {
+    const goblin = piece('ゴブリン', '2d6 棍棒');
+    desk.open(goblin.identifier);
+    const told: string[] = [];
+    component.speakAs.subscribe((identifier) => told.push(identifier));
+    const button = () => root().querySelector<HTMLElement>('[data-testid="palette-speak-as"]');
+    fixture.detectChanges();
+    expect(button()).toBeNull();
+
+    fixture.componentRef.setInput('speaker', PeerCursor.myCursor.identifier);
+    fixture.detectChanges();
+    expect(button()!.getAttribute('aria-pressed')).toBe('false');
+    button()!.click();
+    fixture.componentRef.setInput('speaker', goblin.identifier);
+    fixture.detectChanges();
+    expect(button()!.getAttribute('aria-pressed')).toBe('true');
+    button()!.click();
+
+    expect(told).toEqual([goblin.identifier, PeerCursor.myCursor.identifier]);
+  });
+
   it('marks the piece whose turn it is, and the one of a crowd', () => {
     const goblin = piece('ゴブリンA', '2d6 攻撃');
     piece('ゴブリンB', '2d6 攻撃');

@@ -16,9 +16,11 @@ import {
   type PaletteLinePicked,
 } from '@axe/application/chat/chat-palette-registry.service';
 import { ChatPreferencesService } from '@axe/application/chat/chat-preferences.service';
-import { RolePermissionService } from '@axe/application/permission/role-permission.service';
+import { ChatSpeakerService } from '@axe/application/chat/chat-speaker.service';
+import { ObjectChangeService } from '@axe/application/sync/object-change.service';
 import { MobileLayoutService } from '@axe/application/ui/mobile-layout.service';
 import { PanelService } from '@axe/application/ui/panel.service';
+import { PanelDockService } from '@axe/application/ui/panel-dock.service';
 import { ViewportService } from '@axe/application/ui/viewport.service';
 import { ObjectStore } from '@axe/core/sync/object-store';
 import { clamp } from '@axe/core/util/clamp';
@@ -33,6 +35,7 @@ import { PaletteDesk } from '@axe/features/chat/chat-palette/palette-desk';
 import { PaletteLinePicker, paletteLineText } from '@axe/features/chat/chat-palette/palette-line-picker';
 import {
   BOX_BESIDE_LEAST_PX,
+  LOG_BESIDE_GOOD_PX,
   PALETTE_BESIDE_PX,
   PALETTE_EDGE_PX,
   PALETTE_STACKED_MOST,
@@ -69,8 +72,9 @@ export interface ChatWindowPalettesHost {
  * The palettes a chat window has out: which, whether they are in view and where, and how a line
  * pressed in one reaches the window's box.
  *
- * Whose palettes are out is apart from whom the window speaks as. A line is said as its own piece, so
- * a game master goes on writing as themselves while they press the lines of one piece after another.
+ * A line is said as its own piece whoever the window speaks as, so a game master goes on writing as
+ * themselves while they press the lines of one piece after another. A player speaks as the piece whose
+ * palette they turn to (see `PaletteDesk.voice`).
  *
  * Made where services can be injected, as a field of the window, which calls {@link follow} once it is
  * itself set up.
@@ -80,12 +84,14 @@ export class ChatWindowPalettes implements PalettesInStrip {
   private readonly panelService = inject(PanelService);
   private readonly objectPanels = inject(ObjectPanelService);
   private readonly windows = inject(ChatPaletteRegistryService);
-  private readonly rolePermission = inject(RolePermissionService);
+  private readonly dock = inject(PanelDockService);
+  private readonly speakers = inject(ChatSpeakerService);
   private readonly strip = inject(ChatPaletteStripService);
   private readonly activeCharacter = inject(ActiveCharacterService);
   private readonly mobileLayout = inject(MobileLayoutService);
   private readonly viewport = inject(ViewportService);
   private readonly objectStore = inject(ObjectStore);
+  private readonly objectChange = inject(ObjectChangeService);
   private readonly destroyRef = inject(DestroyRef);
   private readonly injector = inject(Injector);
 
@@ -115,8 +121,23 @@ export class ChatWindowPalettes implements PalettesInStrip {
     computation: () => !untracked(this.viewport.isCompact) && untracked(this.chatPrefs.paletteShown),
   });
 
+  /** How often the settings had been changed as the window opened, to tell a change made since. */
+  private readonly timesAsOpened = untracked(this.chatPrefs.paletteShownInAll);
+
+  /**
+   * Whether the palettes keep their place with none to show, telling how to get one out: once the reader
+   * has asked for them here or in the settings, and not as a window opens with them left out, which goes
+   * without until there is one, for its log to have the room.
+   */
+  private readonly keepsPlace = linkedSignal({
+    source: this.chatPrefs.paletteShownInAll,
+    computation: (times) => times !== this.timesAsOpened,
+  });
+
   /** Whether the palettes are in view, in a tab this seat may speak in, as there is a box to press lines into there. */
-  readonly shown = computed(() => this.host.canSpeak() && this.out());
+  readonly shown = computed(
+    () => this.host.canSpeak() && this.out() && (this.keepsPlace() || this.desk.pieces().length > 0)
+  );
 
   /** Whether the palettes stand in the window, rather than in the strip under the table. */
   readonly inWindow = computed(() => this.shown() && this.place() !== 'under');
@@ -189,12 +210,23 @@ export class ChatWindowPalettes implements PalettesInStrip {
     if (!line.byTouch) this.host.box()?.caretAfterCommand();
   }
 
-  /** Says a line of a palette at one press, from the mark at its end. */
+  /** Says a line of a palette at one press, from the mark at its end, with the keys left in the box. */
   say(line: PaletteLinePicked): void {
     this.pressed.set(line);
     this.lines.cancel();
     this.host.box()?.putLine(line.sayers, paletteLineText(line.row.text));
     this.host.box()?.sendChat(null);
+    if (!line.byTouch) this.host.box()?.focusInput();
+  }
+
+  /** The identifier of whoever the window speaks as. */
+  speaker(): string {
+    return this.host.speaker();
+  }
+
+  /** Has the window speak as a piece, or as this seat itself. */
+  speakAs(identifier: string): void {
+    this.host.speakAs(identifier);
   }
 
   /** Puts a line taken from a search with Enter in the box, with the caret after its command. */
@@ -219,40 +251,31 @@ export class ChatWindowPalettes implements PalettesInStrip {
     this.host.box()?.putLineAwayByKey(event);
   }
 
-  /**
-   * Brings the palettes into view, or takes them out of it, from their button. A player who speaks as
-   * themselves speaks as the piece whose palette comes out, as one who gets it out from the piece does.
-   */
+  /** Brings the palettes into view, or takes them out of it, from their button. */
   toggle(): void {
-    if (this.shown()) {
-      this.hide();
-      return;
-    }
-    this.show();
-    const piece = this.desk.current();
-    const speaksAsPiece = this.objectStore.get(this.host.speaker()) instanceof GameCharacter;
-    if (piece && !speaksAsPiece) this.speakAsOwn(piece.identifier);
+    if (this.shown()) this.hide();
+    else this.show();
   }
 
   /**
    * Brings the palettes into view: under the table where the chat is docked, and beside the log where it
-   * floats, the window growing by their width; on a phone, with the chat raised over the table, for the log
-   * to keep what it had. With none out yet, the piece this seat is most likely to speak for is got out.
+   * floats; on a phone, with the chat raised over the table, for the log to keep what it had. With none out
+   * yet, the piece this seat is most likely to speak for is got out.
    */
-  private show(): void {
+  private show(were = this.shown()): void {
     if (this.desk.pieces().length === 0) this.openLikeliest();
     this.chatPrefs.setPalettesApart(false);
     if (this.mobileLayout.isActive()) this.mobileLayout.raiseChat();
-    if (this.out()) return;
+    if (were) return;
+    this.asksWidth = true;
+    this.keepsPlace.set(true);
     this.leave(true);
-    this.askRoom(PALETTE_BESIDE_PX + PALETTE_EDGE_PX);
   }
 
-  /** Takes the palettes out of view, and gives back the width the window grew by for them. */
+  /** Takes the palettes out of view. */
   hide(): void {
     if (this.mobileLayout.isActive()) this.mobileLayout.lowerChat();
     this.leave(false);
-    this.panelService.widenRequest$.emit(null);
   }
 
   /** Has this window's palettes out or not, for the next window opened to be so as well. */
@@ -261,34 +284,44 @@ export class ChatWindowPalettes implements PalettesInStrip {
     if (!this.viewport.isCompact()) this.chatPrefs.keepPaletteShown(out);
   }
 
-  /** Asks the frame to stand wider by so many px than its content is, where it floats and was measured. */
-  private askRoom(more: number): void {
-    const { width } = this.size();
-    if (width > 0 && !this.host.docked()) {
-      this.panelService.widenRequest$.emit(width + FRAME_SIDES_PX + more);
-    }
-  }
+  /** Whether the palettes were asked for just now, for which the log is to stay as wide as it stands. */
+  private asksWidth = false;
 
   /**
-   * Has a player speak as the piece whose palette they get out, as a palette of theirs is got out to play
-   * the piece: one no other seat holds. A game master, who gets out the palettes of many while telling the
-   * story, goes on speaking as they were.
+   * Has a floating window stand wider for the palettes beside its log for as long as they do, by whatever
+   * way they came to: got out, left out as the window opens or is unfolded, or with it taken off an edge.
+   * Got out by the reader, the log stays as wide as it is; by themselves, the window grows where the log
+   * would be left narrow, and one wide enough stays as it was left.
    */
-  private speakAsOwn(identifier: string): void {
-    if (this.rolePermission.isGameMaster()) return;
-    const piece = this.objectStore.get(identifier);
-    if (!(piece instanceof GameCharacter)) return;
-    if (piece.owner !== '' && !isOwnedByUser(piece, PeerCursor.myCursor.userId)) return;
-    this.host.speakAs(identifier);
+  private widenForPalettes(): void {
+    let widened = false;
+    effect(
+      () => {
+        const afloat = this.shown() && !this.host.docked() && !this.viewport.isCompact();
+        const { width } = this.size();
+        if (!afloat) {
+          if (widened) this.panelService.widenRequest$.emit(null);
+          widened = false;
+          return;
+        }
+        if (widened || width === 0) return;
+        widened = true;
+        const more = PALETTE_BESIDE_PX + PALETTE_EDGE_PX;
+        const asked = this.asksWidth || width - more < LOG_BESIDE_GOOD_PX;
+        this.asksWidth = false;
+        if (asked) this.panelService.widenRequest$.emit(width + FRAME_SIDES_PX + more);
+      },
+      { injector: this.injector }
+    );
   }
 
   /**
-   * Gets out the palette this seat is most likely to say a line of: of whoever the window speaks as,
-   * else the piece the player's tools act for, else its own first piece, one on the table before others.
+   * Gets out the palette this seat is most likely to say a line of: of whoever the window speaks as, or
+   * another window does, else the piece the player's tools act for, else its own first piece, one on the table before others.
    */
   private openLikeliest(): void {
-    const acting = this.activeCharacter.identifier();
-    if (this.desk.open(this.host.speaker()) || (acting !== null && this.desk.open(acting))) return;
+    const likely = [this.host.speaker(), this.speakers.current()?.identifier, this.activeCharacter.identifier()];
+    if (likely.some((identifier) => identifier && this.desk.open(identifier))) return;
     const own = this.objectStore
       .getObjects<GameCharacter>(GameCharacter)
       .filter((piece) => isOwnedByUser(piece, PeerCursor.myCursor.userId));
@@ -314,9 +347,9 @@ export class ChatWindowPalettes implements PalettesInStrip {
   private readonly handle: ChatPaletteHandle = {
     kind: 'chat',
     openPalette: (identifier) => {
+      const were = this.shown();
       if (!this.desk.open(identifier)) return false;
-      this.speakAsOwn(identifier);
-      this.show();
+      this.show(were);
       return true;
     },
     showsPalette: (identifier) => this.shown() && this.desk.current()?.identifier === identifier,
@@ -324,8 +357,9 @@ export class ChatWindowPalettes implements PalettesInStrip {
     putPaletteAway: () => this.hide(),
     bringForward: () => this.panelService.bringForward(),
     takeOver: (state) => {
+      const were = this.shown();
       this.desk.takeOver(state);
-      this.show();
+      this.show(were);
     },
     lines: this,
   };
@@ -376,6 +410,13 @@ export class ChatWindowPalettes implements PalettesInStrip {
     if (this.place() === 'beside') this.chatPrefs.setPaletteWidth(this.asked());
   }
 
+  /** Whether the window's box is there to be seen: not while the window is folded, nor its column put away. */
+  private readonly inSight = computed(() => {
+    const { width, height } = this.size();
+    const side = this.panelService.dockedAt();
+    return width > 0 && height > 0 && !(side && this.dock.isStowed(side));
+  });
+
   /** Notes the window as the one used last, for the next palette got out from elsewhere to come here. */
   use(): void {
     this.windows.use(this.handle);
@@ -393,16 +434,25 @@ export class ChatWindowPalettes implements PalettesInStrip {
     });
     effect(
       () => {
-        const { width, height } = this.size();
-        const under = this.shown() && this.place() === 'under' && width > 0 && height > 0;
+        const under = this.shown() && this.place() === 'under' && this.inSight();
         untracked(() => (under ? this.strip.show(this) : this.strip.leave(this)));
       },
       { injector: this.injector }
     );
-    // Shown as the window opens, as this reader left them, they are of whoever is likeliest to be spoken for.
+    this.widenForPalettes();
+    // Left out as the window opens, they are of whoever is likeliest to be spoken for, once there is one.
     effect(
       () => {
-        if (this.shown() && untracked(this.desk.pieces).length === 0) untracked(() => this.openLikeliest());
+        if (this.shown()) this.keepsPlace.set(true);
+        else if (this.out() && !this.keepsPlace()) untracked(() => this.openLikeliest());
+        this.objectChange.collectionOf(GameCharacter.aliasName)();
+      },
+      { injector: this.injector }
+    );
+    effect(
+      () => {
+        const voice = this.out() ? this.desk.voice() : null;
+        if (voice && untracked(this.host.speaker) !== voice) untracked(() => this.host.speakAs(voice));
       },
       { injector: this.injector }
     );

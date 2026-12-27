@@ -6,6 +6,8 @@
   [desk]="desk"
   [tabIdentifier]="chat()?.tab() ?? chatTabidentifier()"
   [pressed]="pressed()"
+  [speaker]="chat()?.speaker() ?? sendFrom()"
+  (speakAs)="speak($event)"
   (picked)="pressLine($event)"
   (said)="sayLine($event)"
   (pickedByKey)="takeLine($event)"

@@ -79,20 +79,31 @@ export class PaletteListView {
    * data or palette changes.
    */
   readonly faces = computed((): ReadonlyMap<number, PaletteLineFace> => {
-    const piece = this.character();
     const faces = new Map<number, PaletteLineFace>();
-    if (!piece) return faces;
-    if (piece.rootDataElement) this.objectChange.versionOf(piece.rootDataElement.identifier)();
     for (const row of this.drawnRows()) {
-      if (row.kind !== 'command') continue;
-      const text = /[{｛]/.test(row.text)
-        ? evaluateCharacterReferences(row.text, piece, undefined, 'always').text
-        : row.text;
-      const face = paletteLineFace(text) ?? (text === row.text ? null : { name: text, formula: '' });
+      const face = row.kind === 'command' ? this.partedFace(row) : null;
       if (face) faces.set(row.lineIndex, face);
     }
     return faces;
   });
+
+  private partedFace(row: PaletteRow): PaletteLineFace | null {
+    const piece = this.character();
+    if (!piece) return null;
+    if (piece.rootDataElement) this.objectChange.versionOf(piece.rootDataElement.identifier)();
+    const text = /[{｛]/.test(row.text)
+      ? evaluateCharacterReferences(row.text, piece, undefined, 'always').text
+      : row.text;
+    return paletteLineFace(text) ?? (text === row.text ? null : { name: text, formula: '' });
+  }
+
+  /**
+   * The name and command a line is shown by, drawn in the list or found by a search under a fold or another
+   * tab: the line whole as its name, where it has none apart from its command.
+   */
+  faceOf(row: PaletteRow): PaletteLineFace {
+    return this.faces().get(row.lineIndex) ?? this.partedFace(row) ?? { name: row.text.trim(), formula: '' };
+  }
 
   /** Whether a heading of the palette is folded shut. */
   isFolded(row: PaletteRow): boolean {

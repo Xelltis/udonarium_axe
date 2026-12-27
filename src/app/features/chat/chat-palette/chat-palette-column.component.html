@@ -153,66 +153,87 @@
 
 @if (isSearching() && !isEdit() && viewMode() === 'palette') {
   <div
-    class="box-border h-0 min-h-25 w-full grow overflow-y-auto overscroll-contain font-sans"
+    class="box-border h-0 min-h-25 w-full grow overscroll-contain font-sans"
+    [class]="flows() ? flowClass : 'overflow-y-auto'"
+    (wheel)="turnWheel($event)"
     data-testid="palette-search-results"
     role="listbox"
     [attr.aria-label]="'feature.chat.palette.searchResults' | transloco"
     #searchResultsList
   >
-    <div [class]="flows() ? 'columns-[220px] gap-0 py-0.5' : 'contents'">
-      @for (result of searchResults(); track result.row.lineIndex; let i = $index) {
-        <div
-          class="text-ui-text hover:bg-ui-hover group box-border flex min-h-6.75 cursor-pointer break-inside-avoid items-stretch pointer-coarse:min-h-11"
-          role="option"
-          [class.bg-ui-accent-bg!]="activeSearchResult() === i"
-          [attr.aria-selected]="activeSearchResult() === i"
-          [attr.data-result-line]="result.row.lineIndex"
-          (pointerdown)="notePointer($event)"
-          (click)="pickSearchResult(result, $event)"
-          (contextmenu)="onPaletteRowMenu(result.row, $event)"
+    @for (found of foundLines(); track found.result.row.lineIndex; let i = $index) {
+      @let result = found.result;
+      <div
+        class="text-ui-text hover:bg-ui-hover group box-border flex min-h-6.75 cursor-pointer break-inside-avoid items-stretch pointer-coarse:min-h-11"
+        role="option"
+        [class.bg-ui-accent-bg!]="activeSearchResult() === i"
+        [attr.aria-selected]="activeSearchResult() === i"
+        [attr.data-result-line]="result.row.lineIndex"
+        (pointerdown)="notePointer($event)"
+        (click)="pickSearchResult(result, $event)"
+        (contextmenu)="onPaletteRowMenu(result.row, $event)"
+      >
+        <span
+          class="min-w-0 flex-1 self-center py-0.75 pl-2.25 text-[13px] leading-normal wrap-anywhere"
+          [title]="result.row.text"
         >
-          <span class="min-w-0 flex-1 self-center py-0.75 pl-2.25 text-[13px] leading-normal wrap-anywhere">
-            @for (segment of result.segments; track $index) {
-              @if (segment.hit) {
-                <mark class="bg-ui-accent-bg text-ui-accent rounded-sm whitespace-pre-wrap">{{ segment.text }}</mark>
-              } @else {
-                <span class="whitespace-pre-wrap">{{ segment.text }}</span>
-              }
-            }
-          </span>
-          @if (result.heading) {
-            <span
-              class="text-ui-dim max-w-[40%] shrink-0 self-center truncate pl-2 text-[11px]"
-              [appTextTooltip]="result.heading"
-              >{{ result.heading }}</span
-            >
+          <ng-container [ngTemplateOutlet]="marked" [ngTemplateOutletContext]="{ segments: found.name }" />
+          @if (found.formula.length > 0) {
+            <span class="text-ui-muted float-right pt-px pl-2 text-right text-[12px]">
+              <ng-container [ngTemplateOutlet]="marked" [ngTemplateOutletContext]="{ segments: found.formula }" />
+            </span>
           }
-          <button
-            type="button"
-            data-testid="palette-line-send"
-            tabindex="-1"
-            class="text-ui-muted group-hover:text-ui-accent hover:bg-ui-accent-solid m-0 flex w-7.5 shrink-0 cursor-pointer items-center justify-center rounded-none border-none bg-transparent p-0 opacity-60 group-hover:opacity-100 hover:text-white! hover:shadow-none pointer-coarse:w-13 pointer-coarse:opacity-100 [&_.material-icons]:text-[15px]!"
-            [title]="'feature.chat.palette.sayNow' | transloco"
-            [attr.aria-label]="'feature.chat.palette.sayNowOf' | transloco: { name: result.row.text }"
-            (click)="$event.stopPropagation(); said.emit(result.row)"
+        </span>
+        @if (result.heading) {
+          <span
+            class="text-ui-dim max-w-[40%] shrink-0 self-center truncate pl-2 text-[11px]"
+            [appTextTooltip]="result.heading"
+            >{{ result.heading }}</span
           >
-            <i class="material-icons" aria-hidden="true">send</i>
-          </button>
-        </div>
-      } @empty {
-        <ui-empty-state
-          class="select-none"
-          [dense]="true"
-          data-testid="palette-search-empty"
-          [message]="'feature.chat.palette.searchNoMatch' | transloco"
-        />
-      }
-    </div>
+        }
+        <button
+          type="button"
+          data-testid="palette-line-send"
+          tabindex="-1"
+          class="text-ui-muted group-hover:text-ui-accent hover:bg-ui-accent-solid m-0 flex w-7.5 shrink-0 cursor-pointer items-center justify-center rounded-none border-none bg-transparent p-0 opacity-60 group-hover:opacity-100 hover:text-white! hover:shadow-none pointer-coarse:w-13 pointer-coarse:opacity-100 [&_.material-icons]:text-[15px]!"
+          [title]="'feature.chat.palette.sayNow' | transloco"
+          [attr.aria-label]="'feature.chat.palette.sayNowOf' | transloco: { name: result.row.text }"
+          (click)="$event.stopPropagation(); said.emit({ row: result.row, byTouch: byFinger($event) })"
+        >
+          <i class="material-icons" aria-hidden="true">send</i>
+        </button>
+      </div>
+    } @empty {
+      <ui-empty-state
+        class="select-none"
+        [dense]="true"
+        data-testid="palette-search-empty"
+        [message]="'feature.chat.palette.searchNoMatch' | transloco"
+      />
+    }
   </div>
 }
 
+<ng-template #marked let-segments="segments">
+  @for (segment of segments; track $index) {
+    @if (segment.hit) {
+      <mark class="bg-ui-accent-bg text-ui-accent rounded-sm whitespace-pre-wrap">{{ segment.text }}</mark>
+    } @else {
+      <span class="whitespace-pre-wrap">{{ segment.text }}</span>
+    }
+  }
+</ng-template>
+
+@let empty = !listView.holdsLines();
+@if (empty && !isEdit() && viewMode() === 'palette') {
+  <ui-empty-state
+    class="flex-1 select-none"
+    data-testid="palette-empty"
+    [message]="(mayEdit() ? 'feature.chat.palette.emptyToWrite' : 'feature.chat.palette.empty') | transloco"
+  />
+}
 <chat-palette-list
-  [hidden]="isEdit() || isSearching() || viewMode() !== 'palette'"
+  [hidden]="empty || isEdit() || isSearching() || viewMode() !== 'palette'"
   [view]="listView"
   [selectedLine]="markedLine()"
   [flows]="flows()"
@@ -222,28 +243,30 @@
 />
 
 @if (viewMode() === 'character') {
-  <div class="box-border h-0 min-h-25 w-full grow overflow-y-auto font-sans" [class.columns-[260px]]="flows()">
-    @if (characterDetailChildren().length) {
-      @for (childElement of characterDetailChildren(); track childElement.identifier) {
-        <div
-          data-panel-card
-          class="bg-ui-elevated border-ui-border-panel text-ui-text rounded-ui-sm m-1 box-border break-inside-avoid border border-solid px-2.5 py-2"
-        >
-          <div class="box-border table w-full">
-            <div
-              class="[&>div]:border-ui-border-panel box-border table-row [&>div]:box-border [&>div]:table-cell [&>div]:border [&>div]:border-solid [&>div]:align-top"
-              game-data-element
-              [gameDataElement]="childElement"
-              [isEdit]="false"
-              [isTagLocked]="true"
-              [isValueLocked]="true"
-            ></div>
+  <div class="box-border h-0 min-h-25 w-full grow overflow-y-auto font-sans">
+    <div [class]="flows() ? 'columns-[260px]' : 'contents'">
+      @if (characterDetailChildren().length) {
+        @for (childElement of characterDetailChildren(); track childElement.identifier) {
+          <div
+            data-panel-card
+            class="bg-ui-elevated border-ui-border-panel text-ui-text rounded-ui-sm m-1 box-border break-inside-avoid border border-solid px-2.5 py-2"
+          >
+            <div class="box-border table w-full">
+              <div
+                class="[&>div]:border-ui-border-panel box-border table-row [&>div]:box-border [&>div]:table-cell [&>div]:border [&>div]:border-solid [&>div]:align-top"
+                game-data-element
+                [gameDataElement]="childElement"
+                [isEdit]="false"
+                [isTagLocked]="true"
+                [isValueLocked]="true"
+              ></div>
+            </div>
           </div>
-        </div>
+        }
+      } @else {
+        <ui-empty-state class="select-none" [message]="'feature.chat.palette.noDisplayInfo' | transloco" />
       }
-    } @else {
-      <ui-empty-state class="select-none" [message]="'feature.chat.palette.noDisplayInfo' | transloco" />
-    }
+    </div>
   </div>
 }
 

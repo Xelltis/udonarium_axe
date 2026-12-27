@@ -119,7 +119,25 @@
   }
 </div>
 
-<ng-template #tools><ng-content select="[paletteTool]" /></ng-template>
+<ng-template #tools>
+  @if (voice(); as voice) {
+    <button
+      type="button"
+      data-testid="palette-speak-as"
+      class="text-ui-muted hover:bg-ui-hover hover:text-ui-text aria-pressed:bg-ui-accent-bg aria-pressed:text-ui-accent rounded-ui-sm m-0 flex h-7 shrink-0 cursor-pointer items-center gap-0.75 border-none bg-transparent px-1.5 text-[12px] whitespace-nowrap hover:shadow-none pointer-coarse:h-9 pointer-coarse:min-w-11 [&_.material-icons]:text-[16px]!"
+      [attr.aria-pressed]="voice.speaking"
+      [title]="
+        (voice.speaking ? 'feature.chat.palette.speakAsSelf' : 'feature.chat.palette.speakAs')
+          | transloco: { name: voice.name }
+      "
+      [attr.aria-label]="'feature.chat.palette.speakAs' | transloco: { name: voice.name }"
+      (click)="toggleVoice(voice)"
+    >
+      <i class="material-icons" aria-hidden="true">record_voice_over</i>{{ 'feature.chat.palette.speak' | transloco }}
+    </button>
+  }
+  <ng-content select="[paletteTool]" />
+</ng-template>
 
 <chat-pick-list
   #pieceList
@@ -143,7 +161,7 @@
     [tabIdentifier]="tabIdentifier()"
     [selectedLine]="lineOf()"
     (picked)="picked.emit({ sayers: desk().sayers(), row: $event.row, byTouch: $event.byTouch })"
-    (said)="said.emit({ sayers: desk().sayers(), row: $event })"
+    (said)="said.emit({ sayers: desk().sayers(), row: $event.row, byTouch: $event.byTouch })"
     (pickedByKey)="pickedByKey.emit({ sayers: desk().sayers(), row: $event })"
   />
 } @empty {

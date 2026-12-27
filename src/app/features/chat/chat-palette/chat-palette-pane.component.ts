@@ -22,6 +22,7 @@ import { TurnOrderService } from '@axe/application/turn/turn-order.service';
 import { ObjectStore } from '@axe/core/sync/object-store';
 import { GameCharacter } from '@axe/domain/character/game-character';
 import { chatColorOf } from '@axe/domain/chat/chat-color';
+import { PeerCursor } from '@axe/domain/peer/peer-cursor';
 import type { ChatPickRow } from '@axe/features/chat/chat-input/chat-pick-list';
 import { ChatPickListComponent } from '@axe/features/chat/chat-input/chat-pick-list.component';
 import { ChatPaletteColumnComponent } from '@axe/features/chat/chat-palette/chat-palette-column.component';
@@ -73,6 +74,12 @@ export class ChatPalettePaneComponent {
 
   /** The line in the window's box, picked out in the palette it stands in. */
   readonly pressed = input<PaletteLinePicked | null>(null);
+
+  /** The identifier of whoever writes in the box the lines go into; null where there is no telling. */
+  readonly speaker = input<string | null>(null);
+
+  /** Whom the box is to speak as: the piece whose palette is turned to, or this seat itself again. */
+  readonly speakAs = output<string>();
 
   /** A line to say, pressed. */
   readonly picked = output<PaletteLinePicked>();
@@ -130,6 +137,19 @@ export class ChatPalettePaneComponent {
 
   protected readonly sayerClass =
     'border-ui-border-panel bg-ui-input text-ui-text hover:bg-ui-hover aria-pressed:border-ui-accent aria-pressed:bg-ui-accent-solid rounded-ui-sm relative m-0 flex h-6.5 min-w-8 cursor-pointer items-center justify-center border border-solid px-2 py-0 text-[12.5px] whitespace-nowrap hover:shadow-none aria-pressed:text-white pointer-coarse:h-9 pointer-coarse:min-w-11';
+
+  /** The piece whose palette is turned to, as one to write as, and whether the box speaks as it now. */
+  protected readonly voice = computed(() => {
+    const speaker = this.speaker();
+    const piece = this.desk().turned()?.piece;
+    if (speaker === null || !piece) return null;
+    return { identifier: piece.identifier, name: this.names.shown(piece), speaking: speaker === piece.identifier };
+  });
+
+  /** Has the box speak as the piece whose palette is turned to, or as this seat again where it does. */
+  protected toggleVoice({ identifier, speaking }: { identifier: string; speaking: boolean }): void {
+    this.speakAs.emit(speaking ? PeerCursor.myCursor.identifier : identifier);
+  }
 
   /** The first letter of a name, drawn where a piece has no picture. */
   protected initialOf(name: string): string {
