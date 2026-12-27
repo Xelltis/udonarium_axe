@@ -166,23 +166,39 @@ export function streakAlpha(seed: number, size = WATER_PATTERN_TILE_PX): Uint8Cl
  * The field over the whole tile, stretched so its lowest is 0 and its highest 1. Summed from
  * many waves the values gather about the middle, and a threshold set on the plain range would
  * fall on nearly nothing.
+ *
+ * Each wave is worked out once along a row and once down a column and the two put together at every
+ * pixel, as the sine of a sum allows, rather than by {@link smoothFieldAt} at each: it is drawn as
+ * the first table is, which waits on it.
  */
 function spreadOf(field: SmoothField, fineness = 1): Float32Array {
-  const size = field.size;
-  const values = new Float32Array(size * size);
-  let low = Infinity;
-  let high = -Infinity;
-  for (let y = 0; y < size; y++) {
+  const { size, waves } = field;
+  const sums = new Float64Array(size * size);
+  const step = (Math.PI * 2 * fineness) / size;
+  const sines = new Float64Array(size);
+  const cosines = new Float64Array(size);
+  for (const { fx, fy, phase, weight } of waves) {
     for (let x = 0; x < size; x++) {
-      const value = smoothFieldAt(field, (x + 0.5) * fineness, (y + 0.5) * fineness);
-      values[y * size + x] = value;
-      low = Math.min(low, value);
-      high = Math.max(high, value);
+      const along = fx * (x + 0.5) * step + phase;
+      sines[x] = Math.sin(along) * weight;
+      cosines[x] = Math.cos(along) * weight;
+    }
+    for (let y = 0; y < size; y++) {
+      const down = fy * (y + 0.5) * step;
+      const sine = Math.sin(down);
+      const cosine = Math.cos(down);
+      const row = y * size;
+      for (let x = 0; x < size; x++) sums[row + x] += sines[x] * cosine + cosines[x] * sine;
     }
   }
+  let low = Infinity;
+  let high = -Infinity;
+  for (const sum of sums) {
+    low = Math.min(low, sum);
+    high = Math.max(high, sum);
+  }
   const range = high - low;
-  for (let index = 0; index < values.length; index++) values[index] = range > 0 ? (values[index] - low) / range : 0.5;
-  return values;
+  return Float32Array.from(sums, (sum) => (range > 0 ? (sum - low) / range : 0.5));
 }
 
 function toAlpha(values: Float32Array, shape: (value: number, index: number) => number): Uint8ClampedArray {
@@ -216,15 +232,24 @@ export function iceCrackAlpha(seed: number, size = WATER_PATTERN_TILE_PX): Uint8
   const width = ICE_CRACK_PX * (size / 192);
   for (let y = 0; y < size; y++) {
     for (let x = 0; x < size; x++) {
-      let first = { distance: Infinity, strength: 0 };
-      let second = first;
+      let near = Infinity;
+      let next = Infinity;
+      let nearStrength = 0;
+      let nextStrength = 0;
       for (const plate of plates) {
-        const near = { distance: tiledDistance(x + 0.5, y + 0.5, plate, size), strength: plate.strength };
-        if (near.distance < first.distance) [first, second] = [near, first];
-        else if (near.distance < second.distance) second = near;
+        const distance = tiledDistance(x + 0.5, y + 0.5, plate, size);
+        if (distance < near) {
+          next = near;
+          nextStrength = nearStrength;
+          near = distance;
+          nearStrength = plate.strength;
+        } else if (distance < next) {
+          next = distance;
+          nextStrength = plate.strength;
+        }
       }
-      const off = (second.distance - first.distance) / width;
-      alpha[y * size + x] = Math.round(Math.min(first.strength, second.strength) * Math.exp(-off * off) * 255);
+      const off = (next - near) / width;
+      alpha[y * size + x] = Math.round(Math.min(nearStrength, nextStrength) * Math.exp(-off * off) * 255);
     }
   }
   return alpha;
@@ -234,5 +259,7 @@ export function iceCrackAlpha(seed: number, size = WATER_PATTERN_TILE_PX): Uint8
 function tiledDistance(x: number, y: number, to: { readonly x: number; readonly y: number }, size: number): number {
   const dx = Math.abs(x - to.x) % size;
   const dy = Math.abs(y - to.y) % size;
-  return Math.hypot(Math.min(dx, size - dx), Math.min(dy, size - dy));
+  const across = Math.min(dx, size - dx);
+  const down = Math.min(dy, size - dy);
+  return Math.sqrt(across * across + down * down);
 }
