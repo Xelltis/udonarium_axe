@@ -1,9 +1,15 @@
-<select [class]="fieldClass()" [attr.data-testid]="testId() + '-mode'" (change)="setMode($any($event.target).value)">
+<select
+  [attr.aria-label]="label()"
+  [class]="fieldClass()"
+  [attr.data-testid]="testId() + '-mode'"
+  (change)="setMode($any($event.target).value)"
+>
   <option value="auto" [selected]="height() === null">{{ 'ui.carryHeight.auto' | transloco }}</option>
   <option value="fixed" [selected]="height() !== null">{{ 'ui.carryHeight.fixed' | transloco }}</option>
 </select>
 @if (height() !== null) {
   <input
+    [attr.aria-label]="label()"
     type="number"
     step="0.5"
     [min]="-most"

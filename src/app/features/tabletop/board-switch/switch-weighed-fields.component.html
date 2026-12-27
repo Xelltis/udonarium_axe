@@ -15,6 +15,7 @@
     </datalist>
   }
   <select
+    [attr.aria-label]="'feature.boardSwitch.heard.match' | transloco"
     switchChoice
     class="w-12 shrink-0"
     data-testid="switch-weighed-compare"
@@ -24,6 +25,7 @@
     (picked)="setCompare($event)"
   ></select>
   <input
+    [attr.aria-label]="'feature.boardSwitch.flagValue' | transloco"
     type="number"
     class="border-ui-border-panel bg-ui-elevated text-ui-text w-16 shrink-0 rounded-[3px] border border-solid px-1 py-0.5 text-[12px]"
     data-testid="switch-weighed-value"

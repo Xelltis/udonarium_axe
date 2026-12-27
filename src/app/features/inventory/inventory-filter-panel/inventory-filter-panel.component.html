@@ -26,6 +26,7 @@
         'feature.inventory.panel.hiddenFilter' | transloco
       }}</label>
       <select
+        [attr.aria-label]="'feature.inventory.panel.hiddenFilter' | transloco"
         class="bg-ui-input border-ui-border-panel text-ui-text rounded-ui-sm min-w-0 flex-1 cursor-pointer border border-solid px-1 py-0.5 outline-none"
         name="inventory-hidden-filter"
         [ngModel]="hiddenFilter()"
@@ -128,6 +129,7 @@
           }}</label>
           <div class="flex gap-1">
             <input
+              [attr.aria-label]="'feature.inventory.panel.sortOrder1' | transloco"
               class="bg-ui-input border-ui-border-panel text-ui-text rounded-ui-sm focus:border-ui-accent box-border min-w-0 flex-1 border border-solid px-1.75 py-1 outline-none"
               name="sort-tag"
               list="inventory-sort-candidates"
@@ -135,6 +137,7 @@
               [placeholder]="'feature.inventory.panel.tagPlaceholder' | transloco"
             />
             <select
+              [attr.aria-label]="'feature.inventory.panel.sortOrder1' | transloco"
               class="bg-ui-input border-ui-border-panel text-ui-text rounded-ui-sm cursor-pointer border border-solid px-1.5 py-1 outline-none"
               name="sort-order"
               [(ngModel)]="sortOrder"
@@ -150,6 +153,7 @@
           }}</label>
           <div class="flex gap-1">
             <input
+              [attr.aria-label]="'feature.inventory.panel.sortOrder2' | transloco"
               class="bg-ui-input border-ui-border-panel text-ui-text rounded-ui-sm focus:border-ui-accent box-border min-w-0 flex-1 border border-solid px-1.75 py-1 outline-none"
               name="sort-tag-2nd"
               list="inventory-sort-candidates"
@@ -157,6 +161,7 @@
               [placeholder]="'feature.inventory.panel.tagPlaceholder' | transloco"
             />
             <select
+              [attr.aria-label]="'feature.inventory.panel.sortOrder2' | transloco"
               class="bg-ui-input border-ui-border-panel text-ui-text rounded-ui-sm cursor-pointer border border-solid px-1.5 py-1 outline-none"
               name="sort-order-2nd"
               [(ngModel)]="sortOrder2nd"
@@ -180,6 +185,7 @@
           }}</label>
           <div class="flex items-center gap-1">
             <input
+              [attr.aria-label]="'feature.inventory.panel.sortOrderN' | transloco: { n: $index + 3 }"
               class="bg-ui-input border-ui-border-panel text-ui-text rounded-ui-sm focus:border-ui-accent box-border min-w-0 flex-1 border border-solid px-1.75 py-1 outline-none"
               [name]="'sort-tag-' + ($index + 3)"
               list="inventory-sort-candidates"
@@ -188,6 +194,7 @@
               [placeholder]="'feature.inventory.panel.tagPlaceholder' | transloco"
             />
             <select
+              [attr.aria-label]="'feature.inventory.panel.sortOrderN' | transloco: { n: $index + 3 }"
               class="bg-ui-input border-ui-border-panel text-ui-text rounded-ui-sm cursor-pointer border border-solid px-1.5 py-1 outline-none"
               [name]="'sort-order-' + ($index + 3)"
               [ngModel]="key.order"

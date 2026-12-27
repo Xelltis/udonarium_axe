@@ -3,6 +3,7 @@
   <div class="flex min-w-0 flex-1 flex-col gap-1">
     @for (slot of slots(); track $index) {
       <select
+        [attr.aria-label]="'feature.boardSwitch.setting.bgs' | transloco"
         switchChoice
         data-testid="switch-action-bgs"
         [choices]="tracks()"

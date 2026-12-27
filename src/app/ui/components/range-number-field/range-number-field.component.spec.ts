@@ -11,11 +11,13 @@ import { UiRangeNumberFieldComponent } from '@axe/ui/components/range-number-fie
     [min]="1"
     [max]="100"
     [disabled]="disabled()"
+    [label]="label()"
   />`,
 })
 class HostComponent {
   readonly value = signal(10);
   readonly disabled = signal(false);
+  readonly label = signal<string | null>(null);
 }
 
 describe('UiRangeNumberFieldComponent', () => {
@@ -98,5 +100,15 @@ describe('UiRangeNumberFieldComponent', () => {
 
     const fields = [...(late.nativeElement as HTMLElement).querySelectorAll<HTMLInputElement>('input')];
     expect(fields.map((each) => each.hasAttribute('disabled'))).toEqual([true, true]);
+  });
+
+  it('reads both fields out under the label it is given, and under none where the group around them has one', async () => {
+    const named = () => ['width-range', 'width-num'].map((name) => field(name).getAttribute('aria-label'));
+    expect(named()).toEqual([null, null]);
+
+    host.label.set('幅');
+    await settle();
+
+    expect(named()).toEqual(['幅', '幅']);
   });
 });

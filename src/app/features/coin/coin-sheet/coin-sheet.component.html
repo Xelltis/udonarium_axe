@@ -10,6 +10,7 @@
       <div class="mb-2 flex items-center gap-2 last:mb-0">
         <label class="text-ui-muted min-w-22.5 text-[12px]">{{ 'feature.coin.sheet.name' | transloco }}</label>
         <input
+          [attr.aria-label]="'feature.coin.sheet.name' | transloco"
           class="bg-ui-input border-ui-border-panel rounded-ui-sm text-ui-text box-border min-w-0 flex-1 border px-2 py-1 text-[13px]"
           type="text"
           [(ngModel)]="name"
@@ -18,6 +19,7 @@
       <div class="mb-2 flex items-center gap-2 last:mb-0">
         <label class="text-ui-muted min-w-22.5 text-[12px]">{{ 'feature.coin.sheet.size' | transloco }}</label>
         <input
+          [attr.aria-label]="'feature.coin.sheet.size' | transloco"
           class="bg-ui-input border-ui-border-panel rounded-ui-sm text-ui-text box-border w-17.5 flex-none border px-2 py-1 text-[13px]"
           type="number"
           min="1"

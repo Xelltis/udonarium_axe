@@ -1,4 +1,5 @@
 <select
+  [attr.aria-label]="'feature.boardSwitch.kind.move' | transloco"
   switchChoice
   data-testid="switch-action-target"
   [choices]="targets()"
@@ -8,6 +9,7 @@
   (picked)="setTarget($event)"
 ></select>
 <select
+  [attr.aria-label]="'feature.boardSwitch.kind.move' | transloco"
   switchChoice
   data-testid="switch-action-move-place"
   [keys]="places"

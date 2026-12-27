@@ -11,7 +11,7 @@
       <div
         class="[&_input[type=checkbox]]:size-3.5 [&_input[type=checkbox]]:cursor-pointer [&_input[type=checkbox]]:[accent-color:var(--ui-accent)]"
       >
-        <input type="checkbox" [checked]="row.picked" [name]="checkboxName()" readonly />
+        <input [attr.aria-label]="row.name" type="checkbox" [checked]="row.picked" [name]="checkboxName()" readonly />
       </div>
       <div class="bg-ui-border-panel rounded-ui-sm size-12 shrink-0 overflow-hidden">
         @if (row.image; as image) {

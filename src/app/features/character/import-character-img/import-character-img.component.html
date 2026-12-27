@@ -3,7 +3,13 @@
     <div class="text-center">{{ 'feature.character.importImg.sourceLabel' | transloco }}</div>
   </div>
   <div class="table-cell">
-    <ng-select name="send-from" class="ud-select w-[12em]" [(ngModel)]="sendFrom" [clearable]="false">
+    <ng-select
+      [ariaLabel]="'feature.character.importImg.sourceLabel' | transloco"
+      name="send-from"
+      class="ud-select w-[12em]"
+      [(ngModel)]="sendFrom"
+      [clearable]="false"
+    >
       @for (gameCharacter of gameCharacters(); track gameCharacter.identifier) {
         <ng-option [value]="gameCharacter.identifier">{{ gameCharacter.name }} </ng-option>
       }

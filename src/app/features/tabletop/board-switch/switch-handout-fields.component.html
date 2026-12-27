@@ -6,6 +6,7 @@
   (input)="setTitle($any($event.target).value)"
 />
 <select
+  [attr.aria-label]="'feature.boardSwitch.kind.handout' | transloco"
   switchChoice
   data-testid="switch-action-image"
   [choices]="images()"

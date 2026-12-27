@@ -3,6 +3,7 @@
   <div [class]="styles.row">
     <span [class]="styles.label">{{ 'ui.pieceModel.' + use | transloco }}</span>
     <select
+      [attr.aria-label]="'ui.pieceModel.' + use | transloco"
       [class]="styles.input"
       [attr.data-testid]="'model-face-' + use"
       [ngModel]="now[use]"
@@ -52,6 +53,7 @@
 }
 @if (toHold().length > 0) {
   <select
+    [attr.aria-label]="'ui.pieceModel.addShape' | transloco"
     [class]="styles.input"
     data-testid="model-face-add-weight"
     #heldChoice
@@ -108,6 +110,7 @@
 }
 @if (toSway().length > 0) {
   <select
+    [attr.aria-label]="'ui.pieceModel.addSway' | transloco"
     [class]="styles.input"
     data-testid="model-face-add-sway"
     #swayChoice

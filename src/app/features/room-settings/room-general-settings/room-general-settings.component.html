@@ -12,6 +12,7 @@
     </div>
     <div class="flex flex-col gap-1.5" [class.opacity-50]="isSharedReadOnly()">
       <ng-select
+        [ariaLabel]="'feature.dice.tableSetting.gameSystemLabel' | transloco"
         class="ud-select w-full"
         (change)="loadDiceBot($event.id)"
         [(ngModel)]="defaultDiceBot.value"

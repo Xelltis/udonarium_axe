@@ -4,6 +4,7 @@
     'ui.pieceModel.model' | transloco
   }}</span>
   <select
+    [attr.aria-label]="'ui.pieceModel.model' | transloco"
     class="bg-ui-input border-ui-border-input text-ui-text rounded-ui-sm min-w-0 flex-1 border border-solid px-1.25 py-0.5 text-[0.82em]"
     data-testid="piece-model"
     [ngModel]="now.identifier"
@@ -33,6 +34,7 @@
       'ui.pieceModel.scale' | transloco
     }}</span>
     <input
+      [attr.aria-label]="'ui.pieceModel.scale' | transloco"
       class="bg-ui-input border-ui-border-input text-ui-text rounded-ui-sm w-[5em] border border-solid px-1.25 py-0.5 text-right text-[0.82em]"
       type="number"
       min="0.1"
@@ -46,6 +48,7 @@
       'ui.pieceModel.turn' | transloco
     }}</span>
     <input
+      [attr.aria-label]="'ui.pieceModel.turn' | transloco"
       class="bg-ui-input border-ui-border-input text-ui-text rounded-ui-sm w-[5em] border border-solid px-1.25 py-0.5 text-right text-[0.82em]"
       type="number"
       step="15"

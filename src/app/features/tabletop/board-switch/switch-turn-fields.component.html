@@ -1,4 +1,5 @@
 <select
+  [attr.aria-label]="'feature.boardSwitch.kind.turn' | transloco"
   switchChoice
   data-testid="switch-action-turn-move"
   [keys]="moves"
@@ -8,6 +9,7 @@
 ></select>
 @if (action().move === 'add') {
   <select
+    [attr.aria-label]="'feature.boardSwitch.kind.turn' | transloco"
     switchChoice
     data-testid="switch-action-turn-who"
     [keys]="whos"
@@ -17,6 +19,7 @@
   ></select>
   @if (action().who === 'target') {
     <select
+      [attr.aria-label]="'feature.boardSwitch.kind.turn' | transloco"
       switchChoice
       data-testid="switch-action-target"
       [choices]="pieces()"

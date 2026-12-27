@@ -23,6 +23,7 @@
 @if (canGive()) {
   @if (givable().length > 0) {
     <select
+      [attr.aria-label]="'ui.pieceModel.giveMotion' | transloco"
       [class]="styles.input"
       data-testid="model-give-motion"
       #giveChoice

@@ -213,6 +213,7 @@
                 >
                   <input
                     type="checkbox"
+                    [attr.aria-label]="getGapTableColumnTitle(column)"
                     [checked]="isGapTableColumnActive(column)"
                     [disabled]="isValueLocked()"
                     (change)="setGapTableColumnActive(column, $event)"
@@ -344,6 +345,7 @@
                       <input
                         class="m-0 size-3.5 flex-[0_0_auto] cursor-pointer [accent-color:var(--ui-accent)]"
                         type="checkbox"
+                        [attr.aria-label]="getTableCellLabel(cell) ? null : cell.name"
                         [checked]="isTableCheckCellChecked(cell)"
                         [disabled]="isValueLocked()"
                         (change)="!isJudgeMode() && toggleTableCheckCell(cell, $event)"
@@ -361,6 +363,7 @@
                   }
                   @case ('select') {
                     <select
+                      [attr.aria-label]="cell.name"
                       class="elm-view-table-select text-ui-text hover:bg-ui-input focus:bg-ui-input w-full min-w-[3.8rem] rounded-xs border-none bg-transparent outline-none [font:inherit]"
                       [disabled]="isValueLocked()"
                       (change)="setTableSelectCellValueFromEvent(cell, $event)"

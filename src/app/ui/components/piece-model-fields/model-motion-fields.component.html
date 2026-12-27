@@ -7,6 +7,7 @@
       <span [class]="styles.label" class="w-[7.5em]!">{{ 'ui.pieceModel.' + row.role | transloco }}</span>
       @if (motions().length > 0) {
         <select
+          [attr.aria-label]="'ui.pieceModel.' + row.role | transloco"
           [class]="styles.input"
           [attr.data-testid]="'piece-model-' + row.role"
           [ngModel]="row.asked"

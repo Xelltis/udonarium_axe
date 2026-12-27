@@ -8,6 +8,7 @@
         {{ 'feature.replay.staging.title' | transloco: { count: captured().length } }}
       </span>
       <select
+        [attr.aria-label]="'feature.replay.editor.actor' | transloco"
         class="border-ui-border-panel bg-ui-panel rounded-ui-sm ml-auto border border-solid px-1.5 py-0.5 text-[0.72rem]"
         name="stagingActor"
         [ngModel]="actorId()"
