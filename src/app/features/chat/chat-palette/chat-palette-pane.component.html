@@ -3,7 +3,9 @@
 <div
   class="flex min-w-0 shrink-0"
   [class]="
-    flows() ? 'border-ui-border-panel min-h-10 items-center gap-x-3 border-b border-solid px-2 py-1' : 'flex-col'
+    flows()
+      ? 'border-ui-border-panel min-h-10 flex-wrap items-center gap-x-3 gap-y-0.5 border-b border-solid px-2 py-1'
+      : 'flex-col'
   "
   data-testid="palette-pieces"
 >
@@ -108,7 +110,7 @@
     </div>
   }
   @if (flows()) {
-    <div class="flex min-w-24 flex-1 items-center justify-end gap-0.5" data-testid="palette-toolbar">
+    <div class="ml-auto flex max-w-full items-center gap-0.5" data-testid="palette-toolbar">
       @if (column()?.head(); as head) {
         <ng-container [ngTemplateOutlet]="head" />
       }
