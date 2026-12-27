@@ -1823,6 +1823,48 @@ describe('ChatWindowComponent', () => {
         expect(leave).toHaveBeenCalledOnce();
       });
 
+      it('stay in the strip behind another tab of the column, and bring the box forward for a line put in it alone', () => {
+        const strip = TestBed.inject(ChatPaletteStripService);
+        const [show, leave] = [vi.spyOn(strip, 'show'), vi.spyOn(strip, 'leave')];
+        const forward = vi.spyOn(TestBed.inject(PanelService), 'bringForward').mockImplementation(() => undefined);
+        dock('right');
+        measure(458, 790);
+        const goblin = pieceWith('ゴブリン', '2d6+3 棍棒');
+        getOut(goblin);
+        const palettes = show.mock.lastCall![0];
+        const line = {
+          sayers: [goblin.identifier],
+          row: { text: '2d6+3 棍棒', kind: 'command', lineIndex: 0 },
+        } as const;
+
+        leave.mockClear();
+        measure(0, 0);
+        expect(leave).not.toHaveBeenCalled();
+
+        const said = vi.spyOn(input(), 'sendChat').mockImplementation(() => undefined);
+        palettes.say(line);
+        expect(said).toHaveBeenCalledOnce();
+        expect(forward).not.toHaveBeenCalled();
+
+        palettes.press(line);
+        expect(forward).toHaveBeenCalledOnce();
+        const caret = vi.spyOn(input(), 'caretAfterCommand');
+        TestBed.tick();
+        expect(caret).toHaveBeenCalledOnce();
+      });
+
+      it('have the strip again as their window comes to the front of the column, over another chat of it', () => {
+        const show = vi.spyOn(TestBed.inject(ChatPaletteStripService), 'show');
+        dock('right');
+        measure(458, 790);
+        getOut(pieceWith('ゴブリン', '2d6+3 棍棒'));
+        measure(0, 0);
+        show.mockClear();
+
+        measure(458, 790);
+        expect(show).toHaveBeenCalledOnce();
+      });
+
       it('have a floating window asked to stand wider for them, and no docked one', () => {
         const asked: (number | null)[] = [];
         TestBed.inject(PanelService).widenRequest$.subscribe((width) => asked.push(width));

@@ -100,8 +100,11 @@ export class ChatWindowPalettes implements PalettesInStrip {
 
   constructor(private readonly host: ChatWindowPalettesHost) {}
 
-  /** How large the window's content is drawn, in px; 0 until it is measured. */
+  /** How large the window's content is drawn, in px, or was when it was last in front; 0 until it is measured. */
   readonly size = signal<ObservedSize>({ width: 0, height: 0 });
+
+  /** Whether the window's content is drawn: not while it is folded, nor behind another tab of its frame. */
+  private readonly inFront = signal(false);
 
   /** The pieces whose palettes this window has out. */
   readonly desk = new PaletteDesk();
@@ -222,7 +225,16 @@ export class ChatWindowPalettes implements PalettesInStrip {
   press(line: PaletteLinePicked): void {
     this.pressed.set(line);
     this.lines.press(line.row.text, line.sayers);
-    if (!line.byTouch) this.host.box()?.caretAfterCommand();
+    this.bringBoxForward(() => {
+      if (!line.byTouch) this.host.box()?.caretAfterCommand();
+    });
+  }
+
+  /** Has the box seen before `then`, with the window behind another tab as one of its lines is pressed in the strip. */
+  private bringBoxForward(then: () => void): void {
+    if (this.inFront()) return then();
+    this.panelService.bringForward();
+    afterNextRender(then, { injector: this.injector });
   }
 
   /** Says a line of a palette at one press, from the mark at its end, with the keys left in the box. */
@@ -242,14 +254,16 @@ export class ChatWindowPalettes implements PalettesInStrip {
   /** Has the window speak as a piece, or as this seat itself, with the keys in the box for it, but under a finger. */
   speakAs(identifier: string): void {
     this.host.speakAs(identifier);
-    if (!this.viewport.isTouch()) this.host.box()?.focusInput();
+    this.bringBoxForward(() => {
+      if (!this.viewport.isTouch()) this.host.box()?.focusInput();
+    });
   }
 
   /** Puts a line taken from a search with Enter in the box, with the caret after its command. */
   take(line: PaletteLinePicked): void {
     this.pressed.set(line);
     this.host.box()?.putLine(line.sayers, paletteLineText(line.row.text));
-    this.host.box()?.caretAfterCommand();
+    this.bringBoxForward(() => this.host.box()?.caretAfterCommand());
   }
 
   /** The chat tab the lines are said in, which is the one shown. */
@@ -431,11 +445,13 @@ export class ChatWindowPalettes implements PalettesInStrip {
     if (this.place() === 'beside') this.chatPrefs.setPaletteWidth(this.asked());
   }
 
-  /** Whether the window's box is there to be seen: not while the window is folded, nor its column put away. */
-  private readonly inSight = computed(() => {
-    const { width, height } = this.size();
+  /**
+   * Whether the window is there to say lines from: not while it is folded, nor its column put away. Behind
+   * another tab of its column it is, for a line to be said with the order of turns in front.
+   */
+  private readonly atHand = computed(() => {
     const side = this.panelService.dockedAt();
-    return width > 0 && height > 0 && !(side && this.dock.isStowed(side));
+    return !this.panelService.folded() && !(side && this.dock.isStowed(side));
   });
 
   /** Notes the window as the one used last, for the next palette got out from elsewhere to come here. */
@@ -445,7 +461,11 @@ export class ChatWindowPalettes implements PalettesInStrip {
 
   /** Follows the room the window has, and tells the bars and menus that get a palette out of the window while it stands. */
   follow(): void {
-    const stop = observeSize(this.host.element(), (size) => this.size.set(size));
+    const stop = observeSize(this.host.element(), (size) => {
+      const drawn = size.width > 0 && size.height > 0;
+      if (drawn) this.size.set(size);
+      this.inFront.set(drawn);
+    });
     const left = this.besideAnother ? null : this.windows.takeLeft();
     if (left) this.desk.takeOver(left);
     this.windows.register(this.handle);
@@ -458,8 +478,10 @@ export class ChatWindowPalettes implements PalettesInStrip {
     });
     effect(
       () => {
-        const under = this.shown() && this.place() === 'under' && this.inSight();
-        untracked(() => (under ? this.strip.show(this) : this.strip.leave(this)));
+        const under = this.shown() && this.place() === 'under' && this.atHand();
+        // Asked for as the window comes to the front, over another chat of its column that has the strip.
+        if (!under) untracked(() => this.strip.leave(this));
+        else if (this.inFront()) untracked(() => this.strip.show(this));
       },
       { injector: this.injector }
     );
