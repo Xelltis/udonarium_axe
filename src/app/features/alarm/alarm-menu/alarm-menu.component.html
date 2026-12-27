@@ -12,17 +12,32 @@
           name="alarmTitle"
         />
       </label>
-      <label class="flex items-center gap-1">
+      <div class="flex items-center gap-1">
         <span class="text-ui-muted text-[11px] whitespace-nowrap">{{ 'feature.alarm.time' | transloco }}</span>
-        <input
-          class="bg-ui-input border-ui-border-panel text-ui-text rounded-ui-sm w-20 border border-solid px-1.5 py-0.75 text-right text-[13px]"
-          type="number"
-          [(ngModel)]="alarmTime"
-          (change)="changeAlarmTime()"
-          name="alarmTime"
-        />
-        <span class="text-ui-muted text-[12px]">{{ 'feature.alarm.timeUnit' | transloco }}</span>
-      </label>
+        <label class="flex items-center gap-1">
+          <input
+            class="bg-ui-input border-ui-border-panel text-ui-text rounded-ui-sm w-15 border border-solid px-1.5 py-0.75 text-right text-[13px]"
+            type="number"
+            min="0"
+            max="60"
+            [(ngModel)]="minutes"
+            [ngModelOptions]="{ updateOn: 'blur' }"
+            name="alarmMinutes"
+          />
+          <span class="text-ui-muted text-[12px]">{{ 'feature.alarm.minuteUnit' | transloco }}</span>
+        </label>
+        <label class="flex items-center gap-1">
+          <input
+            class="bg-ui-input border-ui-border-panel text-ui-text rounded-ui-sm w-15 border border-solid px-1.5 py-0.75 text-right text-[13px]"
+            type="number"
+            min="0"
+            [(ngModel)]="seconds"
+            [ngModelOptions]="{ updateOn: 'blur' }"
+            name="alarmTime"
+          />
+          <span class="text-ui-muted text-[12px]">{{ 'feature.alarm.timeUnit' | transloco }}</span>
+        </label>
+      </div>
     </div>
     <div class="flex flex-wrap items-center gap-2.5">
       <label

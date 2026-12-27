@@ -12,6 +12,7 @@ test.describe('the alarm', () => {
     await expect(menu).toBeVisible({ timeout: 5000 });
 
     await menu.locator('input[name="alarmTitle"]').fill('戦闘ラウンド');
+    await menu.locator('input[name="alarmMinutes"]').fill('0');
     await menu.locator('input[name="alarmTime"]').fill('1');
     await menu.getByRole('button', { name: /セット/ }).click();
     await expect(menu).toHaveCount(0);
