@@ -3,19 +3,21 @@
 <div
   class="flex min-w-0 items-center gap-1.75"
   data-testid="docked-tool-head-title"
-  [ngClass]="shownContent ? 'max-w-[40%] shrink-0' : across() ? '' : 'flex-1'"
+  [ngClass]="shownContent ? 'max-w-[40%] shrink-0' : across() && !foot() ? '' : 'flex-1'"
   [attr.role]="shownBrief() ? 'button' : null"
   [attr.aria-label]="shownBrief() ? ('ui.panel.dockToolUnfold' | transloco: { name }) : null"
   [class.cursor-pointer]="folded()"
   [appTextTooltip]="shownBrief() ? name : fullName()"
   (click)="pressName()"
 >
-  <i class="material-icons shrink-0 text-[15px]! opacity-80" aria-hidden="true">{{ icon() }}</i>
+  @if (!across() || !foot()) {
+    <i class="material-icons shrink-0 text-[15px]! opacity-80" aria-hidden="true">{{ icon() }}</i>
+  }
   <div
     class="min-w-0"
     [class.hidden]="shownBrief()"
     [class.docked-column:sr-only]="!!shownContent"
-    [ngClass]="across() ? 'line-clamp-2 leading-[1.3] break-all whitespace-normal' : 'truncate'"
+    [ngClass]="across() && !foot() ? 'line-clamp-2 leading-[1.3] break-all whitespace-normal' : 'truncate'"
     data-testid="docked-tool-head-name"
   >
     {{ name }}
@@ -29,14 +31,14 @@
     <ng-container [ngTemplateOutlet]="shownContent" />
   </div>
 }
-<div class="flex shrink-0 items-center gap-0.5">
+<div class="flex shrink-0 items-center gap-0.5" [class.gap-0!]="across() && foot()">
   @if (!card()) {
     @for (control of controls(); track control.icon) {
       <button
         #controlButton
         type="button"
         class="relative"
-        [class]="buttonClass"
+        [class]="buttonClass()"
         [class.text-ui-accent!]="control.active"
         [class.opacity-100!]="control.active"
         [title]="control.label"
@@ -58,7 +60,7 @@
   @if (foldable()) {
     <button
       type="button"
-      [class]="buttonClass"
+      [class]="buttonClass()"
       data-testid="docked-tool-fold"
       [attr.aria-expanded]="!folded()"
       [attr.aria-label]="(folded() ? 'ui.panel.dockToolUnfold' : 'ui.panel.dockToolFold') | transloco: { name }"
@@ -70,7 +72,7 @@
   <button
     #menuButton
     type="button"
-    [class]="buttonClass"
+    [class]="buttonClass()"
     data-testid="docked-tool-menu"
     aria-haspopup="menu"
     [attr.aria-label]="'ui.panel.dockToolMenu' | transloco: { name }"
@@ -81,7 +83,7 @@
   @if (closes()) {
     <button
       type="button"
-      [class]="buttonClass"
+      [class]="buttonClass()"
       data-testid="panel-close"
       [attr.aria-label]="'ui.panel.dockToolClose' | transloco: { name }"
       (click)="closePressed.emit()"
@@ -90,3 +92,6 @@
     </button>
   }
 </div>
+@if (shownFoot(); as row) {
+  <div class="basis-full" data-testid="docked-tool-head-foot"><ng-container [ngTemplateOutlet]="row" /></div>
+}

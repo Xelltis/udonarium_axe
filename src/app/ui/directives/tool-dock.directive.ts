@@ -20,7 +20,7 @@ import {
 import { TRANSLATE_FN } from '@axe/application/i18n/translate.token';
 import { PointerDeviceService } from '@axe/application/input/pointer-device.service';
 import { type ContextMenuAction, ContextMenuService } from '@axe/application/ui/context-menu.service';
-import type { PanelBox, PanelSize } from '@axe/application/ui/panel.service';
+import type { PanelBox, PanelHeaderControl, PanelSize } from '@axe/application/ui/panel.service';
 import { PanelDockService } from '@axe/application/ui/panel-dock.service';
 import type { DockTool, DockToolFold } from '@axe/application/ui/panel-dock-driver';
 import { PanelDragService } from '@axe/application/ui/panel-drag.service';
@@ -62,6 +62,9 @@ export const DOCKED_TOOL_ATTRIBUTE = 'data-docked-tool';
  */
 export const DOCK_HEAD_ATTRIBUTE = 'data-dock-head';
 
+/** The style property telling how wide the head of a tool is in a band, where it is not as wide as heads are. */
+const BAND_HEAD_PROPERTY = '--axe-dock-head';
+
 /** The attribute a docked tool folded away to its head carries, as `DOCK_HEAD_ATTRIBUTE` names it. */
 export const DOCK_FOLDED_ATTRIBUTE = 'data-dock-folded';
 
@@ -79,6 +82,24 @@ export interface DockToolHead {
   readonly hide?: () => void;
   readonly unfoldsAnew?: true;
   readonly brief?: () => TemplateRef<unknown> | undefined;
+  /** What the head has room for besides in a band, for a tool that has no use for a row of its own there. */
+  readonly band?: DockToolBandHead;
+}
+
+/**
+ * What a tool puts in the head at its left in a band, this wide: buttons of its own beside the name,
+ * and a row under them, as the pages of the hotbar.
+ */
+export interface DockToolBandHead {
+  readonly width: number;
+  readonly controls: () => readonly PanelHeaderControl[];
+  readonly foot: () => TemplateRef<unknown> | undefined;
+}
+
+/** How wide a tool is drawn in a band: no narrower than `least`, and wider up to `most` where the band has width to spare. */
+export interface DockToolSpread {
+  readonly least: number;
+  readonly most: number;
 }
 
 /**
@@ -141,6 +162,9 @@ export class ToolDockDirective implements DockTool, OnInit {
    */
   readonly fold = input<DockToolFold | null>(null, { alias: 'toolDock.fold' });
 
+  /** How far the tool spreads over a band with width to spare; null for one as wide as it is laid out there. */
+  readonly spread = input<DockToolSpread | null>(null, { alias: 'toolDock.spread' });
+
   readonly docking = signal<PanelDocking | null>(null);
   readonly isFullScreen = signal(false);
   readonly isMinimized = signal(false);
@@ -157,13 +181,29 @@ export class ToolDockDirective implements DockTool, OnInit {
   private readonly laidOutWidth = signal(0);
   /** How wide the box the tool is docked at is, as last drawn; null while it floats. */
   private readonly drawnWidth = signal<number | null>(null);
+  /** Whether the tool spreads over the band it stands in (see `spread`): not once it is folded away to its head. */
+  private readonly spreading = computed(() => {
+    const side = this.side();
+    return side !== null && isDockBand(side) && !this.headFolded() ? this.spread() : null;
+  });
   /**
-   * Whether the tool is made as wide as its box: in a column. In a band it stands at the width it is
-   * laid out at, beside what else is docked there, and no wider than the band.
+   * Whether the tool is made as wide as its box: in a column, and in a band it spreads over. In a band
+   * otherwise it stands at the width it is laid out at, beside what else is docked there, and no wider
+   * than the band.
    */
   private readonly fillsWidth = computed(() => {
     const side = this.side();
-    return side !== null && !isDockBand(side);
+    return side !== null && (!isDockBand(side) || this.spreading() !== null);
+  });
+  /**
+   * What the tool's own width is written as for it to fill its box; null where it is as wide as it is of
+   * itself. The room of a head at its left in a band is added to it there (see the page's dock style sheet).
+   */
+  private readonly widthWritten = computed(() => {
+    const width = this.drawnWidth();
+    if (!this.fillsWidth() || width === null) return null;
+    const head = this.spreading() ? this.head() : null;
+    return head ? width - (head.band?.width ?? DOCK_TOOL_HEAD_BAND_PX) : width;
   });
   private readonly carrying = signal(false);
   /** Whether the tool is folded away to its head where it is docked. */
@@ -199,12 +239,21 @@ export class ToolDockDirective implements DockTool, OnInit {
       untracked(() => this.restack());
     });
     effect(() => {
+      const side = this.side();
+      const band = side && isDockBand(side) ? this.head()?.band : undefined;
+      const [controls, foot] = [band?.controls() ?? [], band?.foot() ?? null];
+      untracked(() => {
+        this.headRef?.setInput('controls', controls);
+        this.headRef?.setInput('foot', foot);
+      });
+    });
+    effect(() => {
       const docking = this.docking();
       if (!docking || (this.enabled() && this.dock.allowed())) return;
       untracked(() => (this.enabled() ? this.floatAt(docking.before) : this.undock()));
     });
     effect(() => {
-      const width = this.fillsWidth() ? this.drawnWidth() : null;
+      const width = this.widthWritten();
       untracked(() => this.writeWidth(width));
     });
     effect(() => {
@@ -388,23 +437,31 @@ export class ToolDockDirective implements DockTool, OnInit {
 
   /**
    * How wide the tool is of itself, as its own style lays it out, not as wide as a column has made it,
-   * so that a column of tools alone narrows again once its widest goes.
+   * so that a column of tools alone narrows again once its widest goes. One that spreads over a band is as
+   * wide as it may be made there at the least, whatever it is drawn at: measured, the width it is given
+   * would ask for itself.
    */
   toolWidth(): number {
-    return this.laidOutWidth();
+    return this.spreading()?.least ?? this.laidOutWidth();
+  }
+
+  spreadsTo(): number | null {
+    return this.spreading()?.most ?? null;
   }
 
   toggleMinimize(): void {}
 
   /**
    * Stands the tool at the box it is docked at, as high as it is laid out across it: as wide as the
-   * box in a column (see `fillsWidth`), and as wide as it is of itself in a band.
+   * box in a column or a band it spreads over (see `fillsWidth`), where it stands in the middle of a band
+   * higher than itself, and as wide as it is of itself in a band otherwise.
    */
-  applyPanelBox(_panel: HTMLElement, left: number, top: number, width: number): void {
+  applyPanelBox(_panel: HTMLElement, left: number, top: number, width: number, height = 0): void {
     this.drawnWidth.set(width);
-    this.writeWidth(this.fillsWidth() ? width : null);
+    this.writeWidth(this.widthWritten());
     this.element.style.left = `${left}px`;
-    this.element.style.top = `${top}px`;
+    const spare = this.spreading() ? Math.max(0, Math.floor((height - this.laidOut()) / 2)) : 0;
+    this.element.style.top = `${top + spare}px`;
     const side = this.side();
     if (!this.headRef || !side) return;
     const edge = dockEdgeBox(side, this.dock.columns(), this.dock.screen());
@@ -496,8 +553,13 @@ export class ToolDockDirective implements DockTool, OnInit {
     ref.setInput('icon', head.icon);
     ref.setInput('label', head.label);
     ref.setInput('across', across);
+    const band = across ? head.band : undefined;
+    ref.setInput('controls', untracked(() => band?.controls()) ?? []);
+    ref.setInput('foot', untracked(() => band?.foot()) ?? null);
+    if (band) this.element.style.setProperty(BAND_HEAD_PROPERTY, `${band.width}px`);
+    else this.element.style.removeProperty(BAND_HEAD_PROPERTY);
     this.element.setAttribute(DOCK_HEAD_ATTRIBUTE, across ? 'band' : 'column');
-    this.makeHeadRoom(across);
+    this.makeHeadRoom(across ? (band?.width ?? DOCK_TOOL_HEAD_BAND_PX) : null);
     this.writeFolded();
   }
 
@@ -522,13 +584,13 @@ export class ToolDockDirective implements DockTool, OnInit {
     ref.destroy();
   }
 
-  /** Makes the room the head stands in: the tool's own padding before what it shows, with the head's added. */
-  private makeHeadRoom(across: boolean): void {
-    const property = across ? 'padding-left' : 'padding-top';
+  /** Makes the room the head stands in: the tool's own padding before what it shows, with the head's added, this wide across a band. */
+  private makeHeadRoom(across: number | null): void {
+    const property = across !== null ? 'padding-left' : 'padding-top';
     const written = this.element.style.getPropertyValue(property);
     const own = parseFloat(getComputedStyle(this.element).getPropertyValue(property)) || 0;
     this.keptPadding = { property, written };
-    this.element.style.setProperty(property, `${own + (across ? DOCK_TOOL_HEAD_BAND_PX : DOCK_TOOL_HEAD_PX)}px`);
+    this.element.style.setProperty(property, `${own + (across ?? DOCK_TOOL_HEAD_PX)}px`);
   }
 
   private undoHeadRoom(): void {

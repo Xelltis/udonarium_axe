@@ -94,6 +94,11 @@ export interface DockTool extends DockHost {
   toolHeight(): number;
   toolWidth(): number;
   /**
+   * How wide the tool is drawn at the most in a band with width to spare, as one whose content is read
+   * better so; null for one drawn as wide as it is of itself. Read as a signal.
+   */
+  spreadsTo?(): number | null;
+  /**
    * Whether the tool's height and width read (see `toolHeight`) are those it is laid out at as it is
    * drawn now: docked where it is, as wide as it is made there, and folded or not as it is. Not so
    * between its being drawn anew and its being measured so. Read as a signal.

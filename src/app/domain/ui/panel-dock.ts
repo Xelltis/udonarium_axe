@@ -542,6 +542,28 @@ function sharedLengths(length: number, weights: readonly number[], least: number
 }
 
 /**
+ * What stands in a band this long, with the width nothing there takes given to the tools that are drawn
+ * wider for it: each up to the most it makes use of (`mosts`, by place; null for one drawn as wide as it
+ * is of itself), the first before the next. A column gives no such length, nor a band already full.
+ */
+export function spreadDockTools(
+  side: DockSide,
+  slots: readonly DockSlot[],
+  mosts: readonly (number | null)[],
+  length: number
+): DockSlot[] {
+  if (!isDockBand(side)) return [...slots];
+  let spare = Math.floor(length - slots.reduce<number>((sum, slot) => sum + heldLengthOf(side, slot), 0));
+  return slots.map((slot, place) => {
+    const most = mosts[place] ?? null;
+    if (!isDockTool(slot) || most === null || spare <= 0) return slot;
+    const more = Math.min(spare, Math.max(0, most - slot));
+    spare -= more;
+    return slot + more;
+  });
+}
+
+/**
  * The boxes the things standing at the edge at a side are drawn in, from the top of a column or the
  * left of a band, beside a table these columns and bands are drawn at (see `dockSlotLengths`): along
  * the island the edge is drawn as (see `dockEdgeBox`), each as wide as its column. A band is drawn in

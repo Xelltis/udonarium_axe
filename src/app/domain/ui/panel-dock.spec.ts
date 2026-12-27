@@ -61,6 +61,7 @@ import {
   pulledOffCorner,
   readDockShares,
   sharesAt,
+  spreadDockTools,
   tableInsetsOf,
   tableRangeCentre,
   tableRangeOf,
@@ -298,6 +299,23 @@ describe('panel dock', () => {
       expect(dockMarkAt(top.left - 1, top.top + 1, DOCK_SIDES, screen)).toBeNull();
       expect(dockMarkAt(top.left + 1, top.top + 1, ['left', 'right', 'bottom'], screen)).toBeNull();
       expect(dockMarkAt(640, 400, DOCK_SIDES, screen)).toBeNull();
+    });
+  });
+
+  describe('spreadDockTools()', () => {
+    it('gives what a band has to spare to the tools that spread, up to the most each makes use of', () => {
+      expect(spreadDockTools('bottom', [660, 300], [2212, null], 1424)).toEqual([1124, 300]);
+      expect(spreadDockTools('bottom', [660], [900], 1424)).toEqual([900]);
+      expect(spreadDockTools('top', [200, true, 100], [500, null, 400], 1000)).toEqual([
+        500,
+        true,
+        1000 - 500 - DOCK_FOLDED_BAND_PX,
+      ]);
+    });
+
+    it('leaves each as wide as it is of itself in a band already full, and in a column', () => {
+      expect(spreadDockTools('bottom', [660, 900], [2212, null], 1424)).toEqual([660, 900]);
+      expect(spreadDockTools('left', [120, false], [900, null], 800)).toEqual([120, false]);
     });
   });
 

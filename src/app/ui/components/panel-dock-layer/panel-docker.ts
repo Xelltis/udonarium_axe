@@ -55,6 +55,7 @@ import {
   pulledOff,
   pulledOffCorner,
   sharesAt,
+  spreadDockTools,
   withColumnWidth,
   withShares,
 } from '@axe/domain/ui/panel-dock';
@@ -270,7 +271,7 @@ export class PanelDocker implements PanelDockDriver {
     const at = (side: DockSide) =>
       dockSlotBoxes(
         side,
-        this.slotsAt(side),
+        this.spreadAt(side),
         this.columnsAt(side),
         screen,
         sharesAt(shares, side),
@@ -590,6 +591,12 @@ export class PanelDocker implements PanelDockDriver {
   /** What stands at each place along the edge at a side, from the top of a column or the left of a band. */
   private slotsAt(side: DockSide): DockSlot[] {
     return this.stacked()[side].map((held) => held.slot);
+  }
+
+  /** The same as it is drawn, the tools that spread given what a band has to spare (see `spreadDockTools`). */
+  private spreadAt(side: DockSide): DockSlot[] {
+    const mosts = this.stacked()[side].map(({ frame }) => (frame as Partial<DockTool>).spreadsTo?.() ?? null);
+    return spreadDockTools(side, this.slotsAt(side), mosts, this.lengthAt(side));
   }
 
   /** How far along the edge at a side a tool laid out at this size takes: its height down a column, its width across a band. */

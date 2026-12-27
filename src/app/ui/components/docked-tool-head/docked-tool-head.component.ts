@@ -20,6 +20,9 @@ const COLUMN_LINE_CLASS =
  * with a line before it beside another.
  */
 const BAND_CLASS = 'top-0 bottom-0 left-0 w-[124px] flex-col items-stretch justify-center gap-1.5 pr-1.5 pl-3.5';
+/** The same for a tool that puts a row of its own under its name: its name and its buttons in one row over that. */
+const BAND_FOOT_CLASS =
+  'top-0 bottom-0 left-0 w-(--axe-dock-head) flex-wrap content-center items-center gap-y-0.75 pr-1.5 pl-3 tracking-normal!';
 
 /**
  * A panel folded to its head in a band: a card in the band's row of tools, its mark, its name and
@@ -32,7 +35,10 @@ const BAND_LINE_CLASS =
 
 /** What each of its buttons is drawn as: faint until pointed at. */
 const BUTTON_CLASS =
-  'touch-target hover:bg-ui-hover m-0 inline-flex size-[22px] cursor-pointer items-center justify-center rounded-[7px] border-0 bg-transparent p-0 text-inherit opacity-55 transition-opacity hover:opacity-100';
+  'touch-target hover:bg-ui-hover m-0 inline-flex cursor-pointer items-center justify-center rounded-[7px] border-0 bg-transparent p-0 text-inherit opacity-55 transition-opacity hover:opacity-100';
+/** How large each is, and in a head whose name and buttons share a row over one of the tool's own. */
+const BUTTON_SIZE = 'size-[22px]';
+const BUTTON_SIZE_OVER_FOOT = 'h-[21px] w-[19px]';
 
 /**
  * The head a tool or a panel docked at an edge of the screen is drawn with (see `ToolDockDirective`
@@ -86,6 +92,10 @@ export class DockedToolHeadComponent {
   /** What a panel draws in its head between its name and its buttons, as the tabs of a chat; none by default. */
   readonly content = input<TemplateRef<unknown> | null>(null);
 
+  /** What a tool in a band puts in a row under its name and its buttons, as the pages of the hotbar; none by default. */
+  readonly foot = input<TemplateRef<unknown> | null>(null);
+  protected readonly shownFoot = computed(() => (this.across() && !this.folded() ? this.foot() : null));
+
   /** What a tool folded in a column says in place of its name, as the time of a clock; none by default. */
   readonly brief = input<TemplateRef<unknown> | null>(null);
   protected readonly shownBrief = computed(() => (this.folded() && !this.across() ? this.brief() : null));
@@ -100,13 +110,15 @@ export class DockedToolHeadComponent {
   /** The button closing it was pressed. */
   readonly closePressed = output<void>();
 
-  protected readonly buttonClass = BUTTON_CLASS;
+  protected readonly buttonClass = computed(
+    () => `${BUTTON_CLASS} ${this.across() && this.foot() ? BUTTON_SIZE_OVER_FOOT : BUTTON_SIZE}`
+  );
 
   protected readonly drawnAs = computed(() => {
     if (this.card()) return `${HEAD_CLASS} ${CARD_CLASS}`;
     const across = this.across();
     const line = this.first() ? '' : across ? BAND_LINE_CLASS : COLUMN_LINE_CLASS;
-    return `${HEAD_CLASS} ${across ? BAND_CLASS : COLUMN_CLASS} ${line}`;
+    return `${HEAD_CLASS} ${!across ? COLUMN_CLASS : this.foot() ? BAND_FOOT_CLASS : BAND_CLASS} ${line}`;
   });
 
   /** Unfolds what is folded to the head, as its name is pressed; nothing for what is open. */
