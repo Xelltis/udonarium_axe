@@ -139,6 +139,16 @@ export class PaletteDesk {
     })
   );
 
+  /** Whether a piece whose palette is out has several portraits to be shown by, which a line of it has the box offer. */
+  readonly usesPortraits = computed(() =>
+    this.out().some(({ piece }) => {
+      const portraits = piece.imageDataElement;
+      if (!portraits) return false;
+      this.objectChange.versionOf(portraits.identifier)();
+      return portraits.children.length > 1;
+    })
+  );
+
   /** Whether the palette of a piece is out. */
   has(identifier: string): boolean {
     return this.held().includes(identifier);

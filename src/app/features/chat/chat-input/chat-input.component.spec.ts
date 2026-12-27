@@ -1325,6 +1325,24 @@ describe('ChatInputComponent', () => {
       expect(find('[data-testid="chat-input-speaker-line"] ng-select[name="game-type"]')).not.toBeNull();
     });
 
+    it('lays the row of who speaks out the same for a piece with portraits as for one without, beside palettes of such', async () => {
+      const [plain, faced] = [speaker('兵士'), speaker('役者')];
+      faced.imageDataElement!.appendChild(DataElement.create('imageIdentifier', 'face-1', { type: 'image' }));
+      const laidOut = async (character: GameCharacter) => {
+        component.sendFrom = character.identifier;
+        fixture.detectChanges();
+        await fixture.whenStable();
+        fixture.detectChanges();
+        return ['speaker-line', 'line-tools'].map((part) => find(`[data-testid="chat-input-${part}"]`)!.className);
+      };
+      fixture.componentRef.setInput('keepsPortraitPlace', true);
+
+      const without = await laidOut(plain);
+      expect(find('[data-testid="chat-input-portraits"]')).toBeNull();
+      expect(await laidOut(faced)).toEqual(without);
+      expect(find('[data-testid="chat-input-line-tools"] [data-testid="chat-input-portraits"]')).not.toBeNull();
+    });
+
     it('writes two lines high in a column, its box running the width of the frame', () => {
       fixture.componentRef.setInput('narrow', true);
       fixture.detectChanges();

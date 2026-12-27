@@ -195,6 +195,9 @@ export class ChatWindowPalettes implements PalettesInStrip {
   /** Whether the box keeps the room of the bar telling a `{目標値}`; see `PaletteDesk.usesTargetNumber`. */
   readonly usesTargetNumber = computed(() => this.shown() && !this.boxFolded() && this.desk.usesTargetNumber());
 
+  /** Whether the box keeps the place of the portraits a line may bring; see `PaletteDesk.usesPortraits`. */
+  readonly usesPortraits = computed(() => this.shown() && !this.boxFolded() && this.desk.usesPortraits());
+
   /** The line last pressed, picked out in the palette it stands in. */
   readonly pressed = signal<PaletteLinePicked | null>(null);
 

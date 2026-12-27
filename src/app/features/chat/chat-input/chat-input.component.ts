@@ -705,6 +705,12 @@ export class ChatInputComponent {
    * in its list then moves nothing under the pointer, and a second click lands on the same line.
    */
   readonly keepsTargetNumberPlace = input(false);
+
+  /**
+   * Whether a slim box keeps the place of the portraits a piece may be shown by, as with the palettes of
+   * such a piece out, so that a line of it put in the box makes the box no higher.
+   */
+  readonly keepsPortraitPlace = input(false);
   /**
    * Whether the bar of tools over the box keeps to one row, scrolling sideways where its tools run past
    * the box's width, as on a small screen and in a low band, where rows of tools would leave little of

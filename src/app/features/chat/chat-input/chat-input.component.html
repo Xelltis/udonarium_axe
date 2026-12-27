@@ -266,11 +266,14 @@
   >
     @let speaker = speakerLook();
     <!-- One row whoever the line is said as, in a slim box, so that a line pressed in a palette moves nothing over it;
-         a row of portraits to choose from takes a second. In a column under 320px the dice bot stands in a second row
+         the portraits to choose from stand with the dice bot, in a second row where the box is narrow, which is kept
+         from the start beside palettes with lines that bring them (see `keepsPortraitPlace`). In a column under 320px the dice bot stands in a second row
          always, for the name of who speaks to be read, and from there to 360px a mark tells the line goes to everyone. -->
     <div
       class="flex min-w-0 items-center gap-x-2 gap-y-1 @max-xs:flex-wrap"
-      [class.flex-wrap]="!slim || hasPortraitSlider()"
+      [ngClass]="
+        slim && keepsPortraitPlace() ? '@max-[420px]:flex-wrap' : !slim || hasPortraitSlider() ? 'flex-wrap' : ''
+      "
       data-testid="chat-input-speaker-line"
     >
       <div class="flex min-w-0 flex-[1_1_auto] items-center gap-2">
@@ -357,21 +360,26 @@
           <i class="material-icons -mx-0.5 shrink-0 text-[17px]!" aria-hidden="true">arrow_drop_down</i>
         </button>
       </div>
-      @if (hasPortraitSlider()) {
-        <portrait-slider
-          class="min-w-28 grow basis-0"
-          data-testid="chat-input-portraits"
-          [choices]="portraitChoices()"
-          [selectedIndex]="portraitIndex"
-          (picked)="portraitIndex = $event"
-        />
+      @if (!slim && hasPortraitSlider()) {
+        <ng-container [ngTemplateOutlet]="portraitsBesideSpeaker" />
       }
       @if (slim || showsMyDice() || showsTickerSwitch()) {
         <div
           class="ml-auto flex min-w-0 items-center"
-          [ngClass]="slim ? 'shrink-0 @max-xs:basis-full @max-xs:justify-end' : ''"
+          [ngClass]="
+            !slim
+              ? ''
+              : keepsPortraitPlace()
+                ? 'shrink-0 grow justify-end gap-x-2 @max-[420px]:basis-full'
+                : hasPortraitSlider()
+                  ? 'shrink-0 grow justify-end gap-x-2'
+                  : 'shrink-0 @max-xs:basis-full @max-xs:justify-end'
+          "
           data-testid="chat-input-line-tools"
         >
+          @if (slim && hasPortraitSlider()) {
+            <ng-container [ngTemplateOutlet]="portraitsBesideSpeaker" />
+          }
           <ng-container [ngTemplateOutlet]="diceAndTicker" />
           @if (slim) {
             <ng-container [ngTemplateOutlet]="diceBotSelect" />
@@ -456,6 +464,17 @@
     <ng-container [ngTemplateOutlet]="findingsList" />
     <ng-container [ngTemplateOutlet]="keysList" />
   </div>
+</ng-template>
+
+<!-- The portraits the speaker may be shown by, in a docked input. -->
+<ng-template #portraitsBesideSpeaker>
+  <portrait-slider
+    class="w-28 shrink-0 grow"
+    data-testid="chat-input-portraits"
+    [choices]="portraitChoices()"
+    [selectedIndex]="portraitIndex"
+    (picked)="portraitIndex = $event"
+  />
 </ng-template>
 
 <!-- The bar that edits the line in a docked input: along the top of its frame, and in a column in the row along its foot. -->

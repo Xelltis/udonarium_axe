@@ -3,6 +3,7 @@ import { DisclosureService } from '@axe/application/permission/disclosure.servic
 import { ObjectChangeService } from '@axe/application/sync/object-change.service';
 import { ObjectStore } from '@axe/core/sync/object-store';
 import { GameCharacter } from '@axe/domain/character/game-character';
+import { DataElement } from '@axe/domain/data/data-element';
 import { PeerCursor } from '@axe/domain/peer/peer-cursor';
 import { PeerRole } from '@axe/domain/peer/peer-role';
 import { PaletteDesk } from '@axe/features/chat/chat-palette/palette-desk';
@@ -107,6 +108,20 @@ describe('PaletteDesk', () => {
     caster.chatPalette!.setPalette('2d6+3 攻撃\n◆◆抵抗\n2d6>={目標値} 生命抵抗');
     TestBed.inject(ObjectChangeService).notifyChanged(caster.chatPalette!.identifier);
     expect(desk.usesTargetNumber()).toBe(true);
+  });
+
+  it('tells of a piece among those out with portraits to choose from, as it is given another', () => {
+    const portraits = knight.imageDataElement!;
+    desk.open(goblin.identifier);
+    desk.open(knight.identifier);
+    expect(desk.usesPortraits()).toBe(false);
+
+    for (const face of ['笑顔', '怒り']) portraits.appendChild(DataElement.create(face, face, { type: 'image' }));
+    TestBed.inject(ObjectChangeService).notifyChanged(portraits.identifier);
+    expect(desk.usesPortraits()).toBe(true);
+
+    desk.putAway(knight.identifier);
+    expect(desk.usesPortraits()).toBe(false);
   });
 
   describe('with a crowd played from one palette', () => {
