@@ -5502,8 +5502,7 @@
         "titleWithCount": "{{title}}（{{count}}）",
         "palette": "模板",
         "paletteTooltip": "显示或隐藏发言模板",
-        "paletteEdge": "聊天记录与模板的分界",
-        "backToLog": "记录"
+        "paletteEdge": "聊天记录与模板的分界"
       },
       "search": {
         "button": "搜索",
@@ -5596,7 +5595,6 @@
         "lentLine": "{{name}}的发言",
         "lentLineHint": "这一行由{{name}}说出。发送或按×后，说话者和写到一半的内容会恢复原样",
         "lentLineAway": "放弃这一行，回到写到一半的内容",
-        "speakAs": "以{{name}}的身份说话",
         "writeAs": "以{{name}}的身份输入"
       },
       "decoration": {
@@ -5755,9 +5753,18 @@
         "pieces": "打开着发言模板的棋子",
         "onTurn": "当前行动",
         "addPiece": "添加或移除棋子",
-        "sideBySide": "并排显示发言模板",
+        "sayAsAllOf": "{{name}}（全体）",
+        "sayNow": "立即发送",
+        "sayNowOf": "立即发送“{{name}}”",
+        "rolledBy": "掷骰者",
+        "everyoneOfKind": "全体",
+        "sayAsAllTitle": "{{count}}个棋子各自掷骰",
+        "editingAll": "正在编辑{{count}}个棋子的模板",
+        "stripEdge": "模板的高度",
+        "putAway": "收起发言模板",
         "noPiecesOut": "用＋选择棋子后，它的发言模板会出现在这里",
         "saidIn": "发送到",
+        "saidInChat": "按下的内容会填入聊天窗口的输入框。",
         "backToChat": "放回聊天窗口",
         "letOut": "移到单独的窗口",
         "panelTitleMany": "{{name}}和另外{{count}}个棋子的发言模板"
@@ -6444,7 +6451,6 @@
       "flipOn": "翻转中",
       "flipOff": "普通",
       "palette": "发言模板",
-      "paletteEmpty": "模板是空的",
       "playbackSpeed": "播放速度",
       "sheet": "参照角色卡",
       "inputPlaceholderCompact": "输入消息",

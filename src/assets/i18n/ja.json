@@ -5502,8 +5502,7 @@
         "titleWithCount": "{{title}}（{{count}}）",
         "palette": "パレット",
         "paletteTooltip": "チャットパレットを出す・しまう",
-        "paletteEdge": "ログとパレットの境目",
-        "backToLog": "ログ"
+        "paletteEdge": "ログとパレットの境目"
       },
       "search": {
         "button": "検索",
@@ -5596,7 +5595,6 @@
         "lentLine": "{{name}}の行",
         "lentLineHint": "この行は{{name}}が言います。送るか×を押すと、話者と書きかけの文が元に戻ります",
         "lentLineAway": "やめて、書きかけの文に戻る",
-        "speakAs": "{{name}}として話す",
         "writeAs": "{{name}}として書く"
       },
       "decoration": {
@@ -5755,9 +5753,18 @@
         "pieces": "パレットを開いているコマ",
         "onTurn": "手番",
         "addPiece": "コマを足す・外す",
-        "sideBySide": "パレットを横に並べる",
+        "sayAsAllOf": "{{name}}（全員）",
+        "sayNow": "すぐ送る",
+        "sayNowOf": "「{{name}}」をすぐ送る",
+        "rolledBy": "振るのは",
+        "everyoneOfKind": "全員",
+        "sayAsAllTitle": "{{count}}体がそれぞれ振る",
+        "editingAll": "{{count}}体ぶんを編集中",
+        "stripEdge": "パレットの高さ",
+        "putAway": "パレットをしまう",
         "noPiecesOut": "＋からコマを選ぶと、そのチャットパレットがここに出ます",
         "saidIn": "送り先",
+        "saidInChat": "押した行はチャットの入力欄に入ります。",
         "backToChat": "チャットに戻す",
         "letOut": "別の窓に離す",
         "panelTitleMany": "{{name}} ほか{{count}}体のチャットパレット"
@@ -6444,7 +6451,6 @@
       "flipOn": "反転中",
       "flipOff": "通常",
       "palette": "チャットパレット",
-      "paletteEmpty": "パレットが空です",
       "playbackSpeed": "再生速度",
       "sheet": "キャラクターシート参照",
       "inputPlaceholderCompact": "メッセージを入力",

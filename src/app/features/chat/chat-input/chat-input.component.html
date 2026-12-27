@@ -31,9 +31,7 @@
       #selectsRow
     >
       <div class="flex min-w-0 shrink items-center gap-1" [class.chat-selects--phone]="onPhone()">
-        @if (speakerFaces().length > 0) {
-          <ng-container [ngTemplateOutlet]="facesToSpeakAs" />
-        } @else if (boxFullWidth()) {
+        @if (boxFullWidth()) {
           <div
             class="rounded-ui-sm border-ui-border-panel bg-ui-input dense:size-5.5 flex size-6 flex-none items-center justify-center overflow-hidden border border-solid"
             data-testid="chat-input-avatar"
@@ -208,7 +206,7 @@
      where it was to be pressed again. -->
 <ng-template #foldedInput>
   @let speaker = speakerLook();
-  <div class="box-border flex min-w-0 items-center gap-1.5 px-2 py-1.5" data-testid="chat-input-folded">
+  <div class="finger:py-0.75! box-border flex min-w-0 items-center gap-1.5 px-2 py-1.5" data-testid="chat-input-folded">
     <span
       class="bg-ui-input border-ui-border-panel rounded-ui-sm box-border flex size-8 shrink-0 items-center justify-center overflow-hidden border border-solid text-[13px] font-bold text-white"
       [style.background-color]="speaker.url ? null : speaker.face"
@@ -260,12 +258,27 @@
      edits the line along its top, the line, and how it goes out along its foot. The frame grows with what is written
      in a column and fills the pane beside the lines in a wide band. -->
 <ng-template #dockedInput>
-  <div data-testid="chat-input-dock" class="box-border flex size-full min-w-0 flex-col gap-1.5 px-2.5 py-2">
+  @let slim = docked() === 'column';
+  <div
+    data-testid="chat-input-dock"
+    class="box-border flex size-full min-w-0 flex-col px-2.5"
+    [ngClass]="slim ? 'gap-1 pt-1 pb-2' : 'gap-1.5 py-2'"
+  >
     @let speaker = speakerLook();
-    <div class="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1" data-testid="chat-input-speaker-line">
+    <!-- One row whoever the line is said as, in a slim box, so that a line pressed in a palette moves nothing over it;
+         a row of portraits to choose from takes a second. -->
+    <div
+      class="flex min-w-0 items-center gap-x-2 gap-y-1"
+      [class.flex-wrap]="!slim || hasPortraitSlider()"
+      data-testid="chat-input-speaker-line"
+    >
       <div class="flex min-w-0 flex-[1_1_auto] items-center gap-2">
         @if (holdsLentLine()) {
-          <span class="flex size-10 shrink-0 overflow-hidden rounded-lg" aria-hidden="true">
+          <span
+            class="flex shrink-0 overflow-hidden"
+            [ngClass]="slim ? 'size-7 rounded-md' : 'size-10 rounded-lg'"
+            aria-hidden="true"
+          >
             @if (speaker.url) {
               <img
                 class="block size-full object-cover object-[50%_0%]"
@@ -289,7 +302,8 @@
           >
             <span
               data-testid="chat-input-avatar"
-              class="flex size-10 shrink-0 items-center justify-center overflow-hidden rounded-lg text-[17px] font-bold text-white [text-shadow:0_0_2px_rgb(0_0_0/0.45)]"
+              class="flex shrink-0 items-center justify-center overflow-hidden font-bold text-white [text-shadow:0_0_2px_rgb(0_0_0/0.45)]"
+              [ngClass]="slim ? 'size-7 rounded-md text-[13px]' : 'size-10 rounded-lg text-[17px]'"
               [style.background-color]="speaker.url ? null : speaker.face"
               aria-hidden="true"
             >
@@ -305,7 +319,8 @@
             </span>
             <span
               data-testid="chat-input-speaker-name"
-              class="min-w-0 truncate text-[15px] leading-tight font-bold"
+              class="min-w-0 truncate leading-tight font-bold"
+              [ngClass]="slim ? 'text-[14px]' : 'text-[15px]'"
               [style.color]="speaker.ink"
               >{{ speaker.name }}</span
             >
@@ -314,15 +329,13 @@
             >
           </button>
         }
-        @if (speakerFaces().length > 0) {
-          <ng-container [ngTemplateOutlet]="facesToSpeakAs" />
-        }
         <button
           #targetButton
           type="button"
           data-testid="chat-input-target"
           aria-haspopup="listbox"
           [class]="targetChipClass"
+          [class.shrink-0]="slim && !isDirect"
           [attr.data-whisper]="isDirect ? '' : null"
           [attr.aria-expanded]="openPanel() === 'target'"
           [attr.aria-label]="('feature.chat.input.pickTarget' | transloco) + ': ' + targetLabel()"
@@ -345,9 +358,12 @@
           (picked)="portraitIndex = $event"
         />
       }
-      @if (showsMyDice() || showsTickerSwitch()) {
-        <div class="ml-auto flex items-center" data-testid="chat-input-line-tools">
+      @if (slim || showsMyDice() || showsTickerSwitch()) {
+        <div class="ml-auto flex min-w-0 items-center" [class.shrink-0]="slim" data-testid="chat-input-line-tools">
           <ng-container [ngTemplateOutlet]="diceAndTicker" />
+          @if (slim) {
+            <ng-container [ngTemplateOutlet]="diceBotSelect" />
+          }
         </div>
       }
     </div>
@@ -375,29 +391,18 @@
         [ngClass]="holdsLentLine() ? 'border-ui-accent! shadow-[0_0_0_2px_var(--ui-accent-glow)]' : ''"
         [attr.data-whisper]="isDirect ? '' : null"
       >
-        <div
-          #editsBar
-          role="toolbar"
-          uiRovingToolbar
-          data-testid="chat-input-edits"
-          class="border-ui-border-input narrow:**:data-[testid=chat-toolbar]:flex-wrap! flex min-w-0 shrink-0 scrollbar-none items-center overflow-x-auto border-b border-solid px-1 **:data-[testid=chat-toolbar]:flex-nowrap"
-          [attr.aria-label]="'feature.chat.input.bar' | transloco"
-        >
-          @if (canSpeak()) {
-            @defer (when toolbarWanted()) {
-              <chat-toolbar class="min-w-0" [field]="textField()" [groups]="syntaxGroups" (edited)="takeFieldText()" />
-            } @placeholder {
-              <div class="h-7 w-66" aria-hidden="true"></div>
-            } @error {
-              <ng-container appReloadNotice />
-            }
-          }
-        </div>
+        @if (!slim) {
+          <ng-container [ngTemplateOutlet]="dockedEdits" />
+        }
         <div class="flex min-h-0 min-w-0 grow items-stretch" [ngStyle]="lineLook()">
           <ng-container [ngTemplateOutlet]="textBox" />
         </div>
         <div class="flex min-w-0 shrink-0 items-center gap-0.5 py-0.5 pr-0.5 pl-1" data-testid="chat-input-foot">
-          <ng-container [ngTemplateOutlet]="diceBotSelect" />
+          @if (slim) {
+            <ng-container [ngTemplateOutlet]="dockedEdits" />
+          } @else {
+            <ng-container [ngTemplateOutlet]="diceBotSelect" />
+          }
           @if (!isGameTypeInList()) {
             <i
               class="material-icons text-ui-danger shrink-0 text-[18px]!"
@@ -441,37 +446,29 @@
   </div>
 </ng-template>
 
-<!-- The faces to speak as at a press: this seat's own and those of the pieces whose palettes are out beside the box, so
-     that whoever moves several goes from one to the next, and back to themselves, without the list of speakers. -->
-<ng-template #facesToSpeakAs>
+<!-- The bar that edits the line in a docked input: along the top of its frame, and in a column in the row along its foot. -->
+<ng-template #dockedEdits>
   <div
-    class="border-ui-border-panel bg-ui-input rounded-ui-sm dense:h-5.5 flex h-6.5 shrink-0 overflow-hidden border border-solid pointer-coarse:h-8"
-    role="group"
-    data-testid="chat-input-faces"
-    [attr.aria-label]="'feature.boardSwitch.speaker' | transloco"
+    #editsBar
+    role="toolbar"
+    uiRovingToolbar
+    data-testid="chat-input-edits"
+    class="border-ui-border-input flex min-w-0 scrollbar-none items-center overflow-x-auto **:data-[testid=chat-toolbar]:flex-nowrap"
+    [ngClass]="
+      docked() === 'column'
+        ? 'flex-1'
+        : 'narrow:**:data-[testid=chat-toolbar]:flex-wrap! shrink-0 border-b border-solid px-1'
+    "
+    [attr.aria-label]="'feature.chat.input.bar' | transloco"
   >
-    @for (row of speakerFaces(); track row.id) {
-      <button
-        type="button"
-        data-testid="chat-input-face"
-        class="hover:bg-ui-hover aria-pressed:bg-ui-accent-solid border-ui-border-panel m-0 flex w-7 cursor-pointer items-center justify-center rounded-none border-0 border-solid bg-transparent p-0 hover:shadow-none aria-pressed:text-white pointer-coarse:w-9"
-        [class.border-l]="!$first"
-        [attr.aria-pressed]="row.id === sendFrom"
-        [title]="'feature.chat.input.speakAs' | transloco: { name: row.name }"
-        [attr.aria-label]="'feature.chat.input.speakAs' | transloco: { name: row.name }"
-        (click)="pickSpeaker(row.id)"
-      >
-        @if (row.face?.url) {
-          <img class="h-5 w-5.5 object-contain" [src]="row.face!.url | safe: 'resourceUrl'" alt="" />
-        } @else {
-          <span
-            class="flex size-4.5 items-center justify-center rounded-sm text-[11px]/none font-bold text-white"
-            [style.background-color]="row.face?.ink"
-            aria-hidden="true"
-            >{{ initialOf(row.name) }}</span
-          >
-        }
-      </button>
+    @if (canSpeak()) {
+      @defer (when toolbarWanted()) {
+        <chat-toolbar class="min-w-0" [field]="textField()" [groups]="syntaxGroups" (edited)="takeFieldText()" />
+      } @placeholder {
+        <div class="h-7 w-66" aria-hidden="true"></div>
+      } @error {
+        <ng-container appReloadNotice />
+      }
     }
   </div>
 </ng-template>
@@ -484,7 +481,9 @@
     class="border-ui-accent bg-ui-accent-bg text-ui-accent rounded-ui-sm dense:h-5.5 box-border flex h-6.5 max-w-60 min-w-0 shrink items-center gap-0.5 border border-solid pl-2 text-[12px] font-semibold"
     [title]="'feature.chat.input.lentLineHint' | transloco: { name: lineOwnerName() }"
   >
-    <span class="min-w-0 truncate">{{ 'feature.chat.input.lentLine' | transloco: { name: lineOwnerName() } }}</span>
+    <span class="min-w-0 truncate">{{
+      docked() === 'column' ? lineOwnerName() : ('feature.chat.input.lentLine' | transloco: { name: lineOwnerName() })
+    }}</span>
     <button
       type="button"
       data-testid="chat-input-lent-line-away"

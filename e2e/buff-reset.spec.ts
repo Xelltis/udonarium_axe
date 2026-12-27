@@ -61,7 +61,8 @@ test.describe('putting a piece back as it was before a fight', () => {
     await expect(page.locator('confirm-dialog')).toHaveCount(0);
 
     await openPalette(page, piece(page));
-    await page.locator('chat-window').getByRole('button', { name: '新しいキャラクターとして話す' }).click();
+    // A player speaks as a piece from the time they get its palette out.
+    await expect(page.locator('chat-window').getByTestId('chat-input-speaker-name')).toHaveText('新しいキャラクター');
     // A buff, a debuff, a buff that moves a status as it goes on, and a value moved by hand.
     await sayAsPiece(page, ['&盾/防御+1/3', '&呪い/命中-1/3/デバフ', '&!消耗/MP/-/30/3', ':HP-50']);
     await expectResources(page, '150/200', '70/100');

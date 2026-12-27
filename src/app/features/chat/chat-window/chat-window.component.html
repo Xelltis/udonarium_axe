@@ -1,12 +1,18 @@
 <!-- Docked, the window is laid out for its edge as no floating window is (see `docked`): in a column, its tabs
-     underlined in a row of their own under the head, the log, and the writing under it; in a band, its tabs in the
-     head (see `headTabs`), and the writing beside the log once the band is 720px wide, the speaker's palette beside
-     that. -->
+     underlined in its head (see `headTabs`), or in a row under it where the column is narrow, the log, and the writing
+     under it; in a band, its tabs in the head, and the writing beside the log once the band is 720px wide, the palettes
+     beside that. Floating with its palettes out, it stands in two: the log over the tabs, as high as the window, and
+     down the other side the palettes over the writing. -->
 <div
   class="docked-band:border-t docked-band:border-ui-border-panel/35 docked-band:@min-[720px]/chat:flex-row flex h-full min-h-0 min-w-0 flex-col"
-  [ngClass]="floatsLow() ? 'flex-row gap-1.5' : ''"
+  [ngClass]="{
+    'flex-row gap-1.5': floatsLow(),
+    'grid! grid-cols-[minmax(0,1fr)_8px_var(--palette-width)] grid-rows-[minmax(0,1fr)_minmax(min-content,0fr)_auto]':
+      palettes.beside(),
+  }"
+  [style.--palette-width]="palettes.drawnSize().width"
 >
-  @if (docked() === 'column') {
+  @if (docked() === 'column' && !tabsInHead()) {
     <div
       class="border-ui-border-panel/35 flex h-7 shrink-0 items-stretch border-b px-1.5"
       data-testid="chat-dock-tabs"
@@ -19,14 +25,20 @@
        flow it grew the block it sat in, which took its height off the log, so every line the
        reader was looking at moved the moment anybody touched a key. The strip it hangs over is
        always there, whether or not anybody is typing, so nothing moves either way. -->
-  <!-- The log and the palettes: side by side, one under the other in a column at the side of the screen, or in turns
-       where there is room for one. In a band the palettes stand after the box, as the frame of the two gives way. -->
+  <!-- The log, and the palettes under it in a window too narrow for two. Beside it, or in a band after the writing,
+       they stand where the window has them, as the frame of the two gives way. -->
   <div
     class="flex min-h-0 min-w-0 flex-1"
-    [class.contents!]="palettes.place() === 'own'"
+    [class.contents!]="palettes.beside() || palettes.place() === 'own'"
     [class.flex-col]="palettes.place() === 'stacked'"
   >
-    <div class="flex min-h-0 min-w-0 flex-1 flex-col" [class.hidden]="palettes.hidesLog()">
+    <!-- On a phone, and over palettes in a narrow window, the lines are drawn flat with small faces, as docked, for
+         more of them to be read. -->
+    <div
+      class="flex min-h-0 min-w-0 flex-1 flex-col"
+      [ngClass]="palettes.beside() ? 'col-1 row-span-2 row-start-1' : ''"
+      [attr.data-panel-docked]="drawsFlat() ? '' : null"
+    >
       <chat-tab-readers-band [tab]="chatTab()" />
       <div class="relative min-h-0 min-w-0 flex-1">
         <div
@@ -120,15 +132,15 @@
         }
       </div>
     </div>
-    @if (palettes.shown()) {
-      @if (!palettes.editing() && (palettes.place() === 'beside' || palettes.place() === 'stacked')) {
+    @if (palettes.inWindow()) {
+      @if (palettes.place() !== 'own') {
         <div
           role="separator"
           tabindex="0"
           data-testid="chat-palette-edge"
           class="group/separator focus-visible:outline-ui-accent flex shrink-0 touch-none items-center justify-center focus-visible:outline-2"
-          [ngClass]="palettes.place() === 'stacked' ? 'h-2 cursor-row-resize' : 'w-2 cursor-col-resize'"
-          [attr.aria-orientation]="palettes.place() === 'stacked' ? 'horizontal' : 'vertical'"
+          [ngClass]="palettes.beside() ? 'col-2 row-span-3 row-start-1 cursor-col-resize' : 'h-2 cursor-row-resize'"
+          [attr.aria-orientation]="palettes.beside() ? 'vertical' : 'horizontal'"
           [attr.aria-label]="'feature.chat.window.paletteEdge' | transloco"
           (pointerdown)="palettes.dragEdge($event)"
           (keydown.arrowleft)="palettes.stepEdge($event, 1)"
@@ -139,55 +151,35 @@
           <span
             aria-hidden="true"
             class="bg-ui-border-panel group-hover/separator:bg-ui-accent group-active/separator:bg-ui-accent"
-            [ngClass]="palettes.place() === 'stacked' ? 'h-0.5 w-full' : 'h-full w-0.5'"
+            [ngClass]="palettes.beside() ? 'h-full w-px' : 'h-px w-full'"
           ></span>
         </div>
       }
       <chat-palette-pane
-        class="shrink-0"
+        class="min-h-0 shrink-0 overflow-hidden"
         [ngClass]="{
-          'min-h-0 flex-1 shrink!': palettes.inLogsPlace() || palettes.editing(),
-          'border-ui-border-panel/35 order-3 w-70 border-l border-solid': palettes.place() === 'own',
+          'col-3 row-start-1': palettes.beside(),
+          'border-ui-border-panel/35 order-3 w-75 border-l border-solid': palettes.place() === 'own',
         }"
-        [style.width]="palettes.drawnSize().width"
         [style.height]="palettes.drawnSize().height"
         [desk]="palettes.desk"
         [tabIdentifier]="chatTabidentifier"
         [pressed]="palettes.pressed()"
         (picked)="palettes.press($event)"
+        (said)="palettes.say($event)"
         (pickedByKey)="palettes.take($event)"
-        (spread)="palettes.makeRoomFor($event)"
       >
         @if (!isCompact() && palettes.desk.current()) {
           <button
             paletteTool
             type="button"
             data-testid="chat-palette-let-out"
-            class="text-ui-muted hover:bg-ui-hover hover:text-ui-text rounded-ui-sm m-0 flex size-6.5 shrink-0 cursor-pointer items-center justify-center border-none bg-transparent p-0 hover:shadow-none pointer-coarse:size-8 [&_.material-icons]:text-[16px]!"
+            class="text-ui-muted hover:bg-ui-hover hover:text-ui-text rounded-ui-sm m-0 flex size-7 shrink-0 cursor-pointer items-center justify-center border-none bg-transparent p-0 hover:shadow-none pointer-coarse:size-10 [&_.material-icons]:text-[16px]!"
             [title]="'feature.chat.palette.letOut' | transloco"
             [attr.aria-label]="'feature.chat.palette.letOut' | transloco"
-            (click)="palettes.letOut()"
+            (click)="palettes.letOut($event)"
           >
             <i class="material-icons">picture_in_picture_alt</i>
-          </button>
-        }
-        @if (palettes.inLogsPlace()) {
-          <button
-            paletteTool
-            type="button"
-            data-testid="chat-palette-back-to-log"
-            class="text-ui-text border-ui-border-panel hover:bg-ui-hover rounded-ui-sm m-0 flex h-6.5 shrink-0 cursor-pointer items-center gap-1 border border-solid bg-transparent px-2 text-[12px] whitespace-nowrap hover:shadow-none pointer-coarse:h-8 pointer-coarse:px-3 [&_.material-icons]:text-[14px]!"
-            (click)="palettes.toggle()"
-          >
-            <i class="material-icons" aria-hidden="true">chat_bubble_outline</i
-            >{{ 'feature.chat.window.backToLog' | transloco }}
-            @if (unseenInTab() > 0) {
-              <span
-                class="bg-ui-danger min-w-4 rounded-full px-1 text-center text-[10px]/4 text-white tabular-nums"
-                data-testid="chat-palette-unseen"
-                >{{ unseenInTab() }}</span
-              >
-            }
           </button>
         }
       </chat-palette-pane>
@@ -196,30 +188,20 @@
   <div
     [attr.data-panel-card]="docked() ? null : ''"
     class="border-ui-border-panel bg-ui-titlebar shadow-ui-sm rounded-ui docked:rounded-none docked:border-x-0 docked:border-b-0 docked:border-ui-border-panel/35 docked:bg-transparent docked:shadow-none docked-band:@min-[720px]/chat:order-2 docked-band:@min-[720px]/chat:flex docked-band:@min-[720px]/chat:w-[clamp(300px,38cqw,400px)] docked-band:@min-[720px]/chat:border-t-0 docked-band:@min-[720px]/chat:border-l @container relative z-10 box-border w-full min-w-0 shrink-0 border border-solid"
-    [ngClass]="floatsLow() ? 'flex w-[min(46rem,62%)] overflow-hidden' : ''"
+    [ngClass]="{ 'flex w-[min(46rem,62%)] overflow-hidden': floatsLow(), 'contents!': palettes.beside() }"
   >
-    @if (palettes.inLogsPlace() && latestLine(); as latest) {
-      <button
-        type="button"
-        data-testid="chat-latest-line"
-        class="text-ui-text border-ui-border-panel hover:bg-ui-hover m-0 flex h-6.75 w-full cursor-pointer items-center gap-1.5 rounded-none border-0 border-b border-solid bg-transparent px-2 text-left text-[12.5px] hover:shadow-none pointer-coarse:h-9"
-        [title]="'feature.chat.window.backToLog' | transloco"
-        (click)="palettes.toggle()"
-      >
-        <i class="material-icons text-ui-muted text-[14px]!" aria-hidden="true">chat_bubble_outline</i>
-        <span class="min-w-0 flex-1 truncate" aria-live="polite">{{ latest }}</span>
-        <i class="material-icons text-ui-muted text-[16px]!" aria-hidden="true">chevron_right</i>
-      </button>
-    }
     <form
       name="chat-window"
       class="m-0 min-w-0"
-      [class.hidden]="palettes.boxFolded()"
-      [ngClass]="floatsLow() ? 'border-ui-border-panel w-52 shrink-0 overflow-y-auto border-r border-solid' : ''"
+      [ngClass]="{
+        'border-ui-border-panel w-52 shrink-0 overflow-y-auto border-r border-solid': floatsLow(),
+        'bg-ui-titlebar border-ui-border-panel @container relative z-10 col-1 row-start-3 border-t border-solid':
+          palettes.beside(),
+      }"
     >
       <chat-portrait [chatTabidentifier]="chatTabidentifier"></chat-portrait>
       <div
-        class="border-ui-border-panel docked:hidden relative z-10 box-border flex min-w-0 flex-wrap items-center gap-1 overflow-visible border-b border-solid p-1.5 select-none @max-[340px]:px-1"
+        class="border-ui-border-panel docked:hidden finger:py-0.5! relative z-10 box-border flex min-w-0 flex-wrap items-center gap-1 overflow-visible border-b border-solid p-1.5 select-none @max-[340px]:px-1"
       >
         <chat-tab-strip [tabs]="visibleChatTabs()" [(selected)]="chatTabidentifier" />
 
@@ -335,6 +317,11 @@
     </form>
     <div
       class="docked-band:@min-[720px]/chat:flex docked-band:@min-[720px]/chat:min-h-0 docked-band:@min-[720px]/chat:min-w-0 docked-band:@min-[720px]/chat:flex-1 docked-band:@min-[720px]/chat:flex-col contents"
+      [ngClass]="
+        palettes.beside()
+          ? 'bg-ui-titlebar border-ui-border-panel col-3 row-span-2 row-start-2 block! min-w-0 self-end border-t border-solid **:data-[chat-input-box]:max-h-28'
+          : ''
+      "
     >
       @if (textSuggestions(); as suggestions) {
         @if (suggestions.length > 0) {
@@ -358,12 +345,10 @@
       <chat-input
         class="docked-band:@min-[720px]/chat:min-h-0 docked-band:@min-[720px]/chat:flex-1"
         [ngClass]="floatsLow() ? 'min-w-0 flex-1 overflow-y-auto' : ''"
-        [docked]="docked()"
+        [docked]="palettes.beside() ? 'column' : docked()"
         [narrow]="bodyFit().narrow"
         [low]="floatsLow()"
         [folded]="palettes.boxFolded()"
-        [faces]="palettes.faces()"
-        [facing]="palettes.desk.current()"
         [keepsTargetNumberPlace]="palettes.usesTargetNumber()"
         (unfold)="palettes.unfoldBox()"
         [chatTabidentifier]="chatTabidentifier"

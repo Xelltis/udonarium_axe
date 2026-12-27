@@ -1,10 +1,34 @@
 import { computed, Injectable, signal } from '@angular/core';
+import type { PaletteRow } from '@axe/domain/chat/palette-rows';
 
 /** The palettes a window had out, as another window goes on with them. */
 export interface ChatPaletteState {
   readonly pieces: readonly string[];
   readonly turnedTo: string;
-  readonly sideBySide: boolean;
+}
+
+/** A line of a palette picked out, and the pieces it is said as: the one whose palette it is, or a crowd of its kind. */
+export interface PaletteLinePicked {
+  readonly sayers: readonly string[];
+  readonly row: PaletteRow;
+  /** Whether a finger pressed it, which leaves the caret out of the box, as it would bring the keyboard up. */
+  readonly byTouch?: boolean;
+}
+
+/** What the lines of a palette drawn apart from the box they are said from are handed to. */
+export interface PaletteLineTaker {
+  /** Puts a line pressed in the box, and sends it from there on a second press. */
+  press(line: PaletteLinePicked): void;
+  /** Says a line at one press. */
+  say(line: PaletteLinePicked): void;
+  /** Puts a line taken by key in the box, with the caret in it. */
+  take(line: PaletteLinePicked): void;
+  /** The chat tab the lines are said in, by its identifier. */
+  tab(): string;
+  /** Whether lines may be said there now: whether this seat may speak in that tab. */
+  mayTake(): boolean;
+  /** Puts a line in the box away unsent, as Escape asks for wherever the keys are. */
+  putLineAwayByKey(event: Event): void;
 }
 
 /** A window that shows chat palettes, as the bars and menus that get one out know it. */
@@ -20,12 +44,16 @@ export interface ChatPaletteHandle {
    * turns to its palette, and novel mode speaks as it.
    */
   goesAlong(): boolean;
+  /** Goes along with a piece chosen elsewhere, where that is less than getting its palette out. */
+  goAlong?(identifier: string): void;
   /** Takes the palettes out of view. */
   putPaletteAway(): void;
   /** Brings the window in front of the others. */
   bringForward(): void;
   /** Goes on with the palettes another window had out; only a chat window takes any. */
   takeOver?(state: ChatPaletteState): void;
+  /** Takes the lines of palettes let out of it, for its own box to say; only a chat window does. */
+  readonly lines?: PaletteLineTaker;
 }
 
 /**

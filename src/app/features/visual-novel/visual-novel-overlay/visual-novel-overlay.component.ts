@@ -3,10 +3,12 @@ import {
   Component,
   computed,
   DestroyRef,
+  ElementRef,
   inject,
   linkedSignal,
   signal,
   Type,
+  viewChild,
 } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { PieceNameService } from '@axe/application/character/piece-name.service';
@@ -36,8 +38,8 @@ import { portraitNameOf } from '@axe/domain/character/character-portrait';
 import { GameCharacter } from '@axe/domain/character/game-character';
 import { chatColorOf } from '@axe/domain/chat/chat-color';
 import { composeChatOutgoing } from '@axe/domain/chat/chat-outgoing';
+import { ChatTab } from '@axe/domain/chat/chat-tab';
 import { canSpeakInTab } from '@axe/domain/chat/chat-tab-permission';
-import type { PaletteRow } from '@axe/domain/chat/palette-rows';
 import { DataElement } from '@axe/domain/data/data-element';
 import { DiceBot } from '@axe/domain/dice/dice-bot';
 import { PLAIN_GAME_TYPE } from '@axe/domain/dice/room-game-type';
@@ -63,9 +65,8 @@ import {
 } from '@axe/domain/visual-novel/vn-stage-cast';
 import { GameCharacterSheetComponent } from '@axe/features/character/game-character-sheet/game-character-sheet.component';
 import { allowsChat } from '@axe/features/chat/chat-input/chat-input-helpers';
-import { ChatPaletteListComponent } from '@axe/features/chat/chat-palette/chat-palette-list.component';
+import { ChatPalettePaneComponent } from '@axe/features/chat/chat-palette/chat-palette-pane.component';
 import { paletteLineText } from '@axe/features/chat/chat-palette/palette-line-picker';
-import { PaletteListView } from '@axe/features/chat/chat-palette/palette-list-view';
 import { ChatSendService } from '@axe/features/chat/chat-send.service';
 import { ChatStreamPanelService } from '@axe/features/chat/chat-stream/chat-stream-panel.service';
 import { SystemAvatarMenuService } from '@axe/features/chat/system-avatar-menu.service';
@@ -82,6 +83,7 @@ import {
   wheelScrollsMessageText,
 } from '@axe/features/visual-novel/visual-novel-overlay/vn-message-text.directive';
 import { VnStageViewService } from '@axe/features/visual-novel/visual-novel-overlay/vn-stage-view.service';
+import { VisualNovelPalette } from '@axe/features/visual-novel/visual-novel-palette';
 import {
   closeVisualNovelPanels,
   VISUAL_NOVEL_PANELS,
@@ -108,7 +110,6 @@ import { balloonInkClass, balloonWordsClass } from '@axe/ui/balloon/balloon-look
 import { BalloonOutlineComponent } from '@axe/ui/balloon/balloon-outline.component';
 import { DiceRollStageComponent } from '@axe/ui/components/dice-roll-stage/dice-roll-stage.component';
 import { EffectPictureComponent } from '@axe/ui/components/effect-picture/effect-picture.component';
-import { UiEmptyStateComponent } from '@axe/ui/components/empty-state/empty-state.component';
 import { ModelPreviewComponent } from '@axe/ui/components/piece-model-fields/model-preview.component';
 import { RubyTextComponent } from '@axe/ui/components/ruby-text/ruby-text.component';
 import { MotionCueDirective } from '@axe/ui/directives/motion-cue.directive';
@@ -123,7 +124,10 @@ import { NgOptionComponent, NgSelectComponent } from '@ng-select/ng-select';
 const WHEEL_THROTTLE_MS = 160;
 
 /** The balloon, of which one opens at a time. */
-type VisualNovelPopover = 'soundBoard' | 'slotGuide' | 'palette' | 'shortcutHelp';
+type VisualNovelPopover = 'soundBoard' | 'slotGuide' | 'shortcutHelp';
+
+/** How much of the right of the screen the palettes stand in, which the scene gives way to, in px. */
+const PALETTE_REACH_PX = 364;
 
 @Component({
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -145,12 +149,11 @@ type VisualNovelPopover = 'soundBoard' | 'slotGuide' | 'palette' | 'shortcutHelp
     NgSelectComponent,
     NgOptionComponent,
     NgSelectWindowDirective,
-    ChatPaletteListComponent,
+    ChatPalettePaneComponent,
     RubyTextComponent,
     VisualNovelSoundBoardComponent,
     ModelPreviewComponent,
     DiceRollStageComponent,
-    UiEmptyStateComponent,
     EffectPictureComponent,
     BalloonOutlineComponent,
     EmotionMarkComponent,
@@ -295,10 +298,14 @@ export class VisualNovelOverlayComponent {
    * the chat input uses, else the room's (see `ChatGameTypeService.of`).
    */
   get gameType(): string {
-    return this.gameTypes.of(this._sendFrom(), this.chatMessageService.gameType || PLAIN_GAME_TYPE);
+    return this.gameTypeOf(this._sendFrom());
   }
   set gameType(gameType: string) {
     if (!this.gameTypes.pick(this._sendFrom(), gameType)) this.chatMessageService.gameType = gameType;
+  }
+
+  private gameTypeOf(sendFrom: string): string {
+    return this.gameTypes.of(sendFrom, this.chatMessageService.gameType || PLAIN_GAME_TYPE);
   }
 
   private readonly diceBotCatalog = inject(DiceBotCatalogService);
@@ -436,8 +443,18 @@ export class VisualNovelOverlayComponent {
     return options;
   });
 
-  /** The chat palette of the piece spoken as, listed as the chat window lists it: its tabs, its headings and its folds. */
-  readonly speakerPalette = new PaletteListView(() => this.speakerCharacter());
+  private readonly messageInput = viewChild<ElementRef<HTMLInputElement>>('messageInput');
+
+  /** The palettes out, down the right of the screen. */
+  protected readonly palette = new VisualNovelPalette({
+    text: this.text,
+    input: () => this.messageInput()?.nativeElement,
+    speaker: () => this._sendFrom(),
+    send: () => this.send(),
+  });
+
+  /** How far in from the right the scene and the writing stand, in px: clear of the palettes, but on a phone, where they stand over the scene. */
+  protected readonly sceneRight = computed(() => (this.palette.shown() && !this.isCompact() ? PALETTE_REACH_PX : 0));
 
   readonly canSpeak = computed(() => {
     const tab = this.chatTab();
@@ -544,14 +561,17 @@ export class VisualNovelOverlayComponent {
     this.attachedSe.set(null);
   }
 
-  readonly speakerFlip = computed(() => {
+  readonly speakerFlip = computed(() => this.flipOf(this._sendFrom()));
+
+  /** Whether the portrait of a character is mirrored for the lines they say; null for anyone else. */
+  private flipOf(sendFrom: string): boolean | null {
     this.objectChange.collectionOf(GameCharacter.aliasName)();
-    const object = this.objectStore.get(this._sendFrom());
+    const object = this.objectStore.get(sendFrom);
     if (!(object instanceof GameCharacter)) return null;
     this.objectChange.versionOf(object.identifier)();
     const element = object.detailDataElement?.getFirstElementByName('FLIP');
     return element ? Number(element.value) === 1 : false;
-  });
+  }
 
   /**
    * Mirrors the speaker's portrait for the lines they send, or turns it back.
@@ -673,12 +693,13 @@ export class VisualNovelOverlayComponent {
 
   /** What `Escape` closes before it leaves novel mode. */
   private isAnythingOpen(): boolean {
-    if (this.openPopover() !== null) return true;
+    if (this.openPopover() !== null || this.palette.shown()) return true;
     return VISUAL_NOVEL_PANELS.some((name) => this.panelService.hasSingle(name));
   }
 
   private closeOverlays(): void {
     this.closePopovers();
+    this.palette.shown.set(false);
     closeVisualNovelPanels(this.panelService);
   }
 
@@ -832,18 +853,28 @@ export class VisualNovelOverlayComponent {
     this.togglePopover('slotGuide');
   }
 
+  /** Speaks as a piece chosen elsewhere from here on, where the reader may. Whether they do. */
+  private follow(identifier: string): boolean {
+    const object = this.objectStore.get(identifier);
+    const may = object instanceof GameCharacter && this.speakers.maySpeakAs(identifier);
+    if (may) this._sendFrom.set(identifier);
+    return may;
+  }
+
   private readonly paletteHandle: ChatPaletteHandle = {
     kind: 'novel',
     openPalette: (identifier) => {
-      const object = this.objectStore.get(identifier);
-      const may = object instanceof GameCharacter && this.speakers.maySpeakAs(identifier);
-      if (may) this._sendFrom.set(identifier);
-      return may;
+      if (!this.follow(identifier)) return false;
+      this.palette.desk.open(identifier);
+      this.palette.shown.set(true);
+      return true;
     },
-    // Its palette hangs from a button of its own, so it is never out in view for a press elsewhere to put away.
-    showsPalette: () => false,
+    showsPalette: (identifier) => this.palette.shown() && this.palette.desk.current()?.identifier === identifier,
     goesAlong: () => true,
-    putPaletteAway: () => this.closePopovers(),
+    goAlong: (identifier) => {
+      if (this.follow(identifier) && this.palette.shown()) this.palette.desk.open(identifier);
+    },
+    putPaletteAway: () => this.palette.shown.set(false),
     bringForward: () => undefined,
   };
 
@@ -872,17 +903,6 @@ export class VisualNovelOverlayComponent {
     };
     const component = this.panelService.open<GameCharacterSheetComponent>(GameCharacterSheetComponent, option);
     component.tabletopObject = object;
-  }
-
-  /** Opens or closes the balloon listing the speaker's chat palette. */
-  togglePalette(): void {
-    this.togglePopover('palette');
-  }
-
-  /** Puts a chat palette line into the input as it is written and closes the palette. */
-  pickPaletteLine(line: PaletteRow): void {
-    this.text.set(line.text);
-    this.closePopovers();
   }
 
   /**
@@ -992,9 +1012,14 @@ export class VisualNovelOverlayComponent {
 
   /**
    * Sends the typed line when Enter is pressed in the input, except while an input method is
-   * composing.
+   * composing. Escape puts a line of a palette in it away before it closes anything.
    */
   onInputKeydown(event: KeyboardEvent): void {
+    if (event.key === 'Escape' && this.palette.putLineAway()) {
+      event.preventDefault();
+      event.stopPropagation();
+      return;
+    }
     if (event.key !== 'Enter' || event.isComposing) return;
     event.preventDefault();
     this.send();
@@ -1003,8 +1028,9 @@ export class VisualNovelOverlayComponent {
   /**
    * Sends the typed line to the tab being read, as the speaker and with the chosen staging, as a line
    * from any chat input goes (see `ChatSendService.send`): its references filled in, and aimed where it
-   * says. The input is one row high, so a break is written `\n` in it, as in a palette, and made a real
-   * one here.
+   * says. A line of a palette is sent as its own piece, or as each of a crowd, and what was being written
+   * comes back after it. The input is one row high, so a break is written `\n` in it, as in a palette, and
+   * made a real one here.
    *
    * An attached sound is played once the line is sent. Auto play stops. Nothing is sent without a tab,
    * with an empty line, or when this user may not speak in the tab; a speaker that no longer exists, or
@@ -1016,11 +1042,26 @@ export class VisualNovelOverlayComponent {
     const tab = this.chatTab();
     const text = paletteLineText(this.text().trim());
     if (!tab || text.length < 1 || !this.canSpeak()) return;
-    let sendFrom = this._sendFrom();
-    if (!this.objectStore.get(sendFrom) || !this.speakers.maySpeakAs(sendFrom)) {
-      sendFrom = this.gameCharacters()[0]?.identifier ?? PeerCursor.myCursor?.identifier ?? '';
-      this._sendFrom.set(sendFrom);
+    const sayers = this.palette.sayers();
+    for (const sendFrom of sayers.length > 0 ? sayers : [this.speakerNow()]) {
+      this.sayAs(tab, text, sendFrom, sendFrom === sayers[0] || sayers.length === 0 ? this.attachedSe() : null);
     }
+    if (this.selectedKind() === 'scene') this.scene.playTransition();
+    this.attachedSe.set(null);
+    if (!this.palette.putLineAway()) this.text.set('');
+    this.playback.followLatest();
+  }
+
+  /** Whoever speaks, given way to the first character, or this user's cursor, where they no longer may. */
+  private speakerNow(): string {
+    const sendFrom = this._sendFrom();
+    if (this.objectStore.get(sendFrom) && this.speakers.maySpeakAs(sendFrom)) return sendFrom;
+    const next = this.gameCharacters()[0]?.identifier ?? PeerCursor.myCursor?.identifier ?? '';
+    this._sendFrom.set(next);
+    return next;
+  }
+
+  private sayAs(tab: ChatTab, text: string, sendFrom: string, attachedSe: AttachedSound | null): void {
     const draft = {
       text,
       sendFrom,
@@ -1031,19 +1072,14 @@ export class VisualNovelOverlayComponent {
       replyTo: '',
       quoteOf: '',
       toTicker: false,
-      vnEmote: encodeVnEmote({ ...this.emoteSelection.emote(), flipped: this.speakerFlip() === true }),
+      vnEmote: encodeVnEmote({ ...this.emoteSelection.emote(), flipped: this.flipOf(sendFrom) === true }),
     };
-    const attachedSe = this.attachedSe();
-    DiceBot.gameSystemForLineAsync(this.gameType, text)
+    DiceBot.gameSystemForLineAsync(this.gameTypeOf(sendFrom), text)
       .then((gameSystem) => {
         this.chatSend.send(tab, composeChatOutgoing({ ...draft, gameSystem }));
         if (attachedSe && this.mayEditTable()) this.jukebox?.play(attachedSe.identifier);
       })
       .catch((reason: unknown) => Logger.error('[VisualNovel] 発言を送れませんでした', reason));
-    if (this.selectedKind() === 'scene') this.scene.playTransition();
-    this.attachedSe.set(null);
-    this.text.set('');
-    this.playback.followLatest();
   }
 
   private portraitIndexOf(sendFrom: string): number {

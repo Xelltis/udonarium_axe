@@ -4,7 +4,7 @@ import { ObjectChangeService } from '@axe/application/sync/object-change.service
 import { ObjectStore } from '@axe/core/sync/object-store';
 import { GameCharacter } from '@axe/domain/character/game-character';
 import { PeerCursor } from '@axe/domain/peer/peer-cursor';
-import { PaletteDesk, palettesSideBySide } from '@axe/features/chat/chat-palette/palette-desk';
+import { PaletteDesk } from '@axe/features/chat/chat-palette/palette-desk';
 import { keepPlayersToOwnPieces, sitAsPlayerInRoom } from '@axe/testing/play-limits-stub';
 import { TEST_PROVIDERS } from '@axe/testing/test-providers';
 
@@ -70,14 +70,12 @@ describe('PaletteDesk', () => {
   it('hands what it holds to another desk, which goes on from there', () => {
     for (const one of [goblin, golem]) desk.open(one.identifier);
     desk.open(goblin.identifier);
-    desk.sideBySide.set(true);
     const other = TestBed.runInInjectionContext(() => new PaletteDesk());
 
     other.takeOver(desk.state());
 
     expect(other.pieces()).toEqual([goblin, golem]);
     expect(other.current()).toBe(goblin);
-    expect(other.sideBySide()).toBe(true);
   });
 
   it('uses the number to beat where a line of the palettes out holds one, a variable or a line under another tab among them', () => {
@@ -94,14 +92,65 @@ describe('PaletteDesk', () => {
     TestBed.inject(ObjectChangeService).notifyChanged(caster.chatPalette!.identifier);
     expect(desk.usesTargetNumber()).toBe(true);
   });
-});
 
-describe('palettesSideBySide', () => {
-  it('stands as many as there is room for, the one turned to always among them', () => {
-    expect(palettesSideBySide(['a', 'b', 'c'], 'a', 762)).toEqual(['a', 'b', 'c']);
-    expect(palettesSideBySide(['a', 'b', 'c'], 'a', 500)).toEqual(['a', 'b']);
-    expect(palettesSideBySide(['a', 'b', 'c'], 'c', 500)).toEqual(['a', 'c']);
-    expect(palettesSideBySide(['a', 'b', 'c'], 'c', 200)).toEqual(['c']);
-    expect(palettesSideBySide([], null, 500)).toEqual([]);
+  describe('with a crowd played from one palette', () => {
+    let crowd: GameCharacter[];
+
+    /** What is out as its row shows it: what each is called, and the marks of a crowd. */
+    const out = () =>
+      desk.out().map(({ piece: one, crowd: kind }) => {
+        return kind ? `${kind.name} ${kind.members.map(({ mark }) => mark).join('')}` : one.name;
+      });
+
+    beforeEach(() => {
+      crowd = ['オークB', 'オークA', 'オークC'].map(piece);
+      for (const one of crowd) one.chatPalette!.setPalette('2d6+5 棍棒');
+    });
+
+    it('stands them on the desk as one, whichever is got out, in the order of their marks', () => {
+      desk.open(knight.identifier);
+      desk.open(crowd[0].identifier);
+
+      expect(out()).toEqual(['騎士', 'オーク ABC']);
+      expect(desk.current()).toBe(crowd[0]);
+      expect(desk.sayers()).toEqual([crowd[0].identifier]);
+      expect(desk.has(crowd[2].identifier)).toBe(true);
+    });
+
+    it('has a line said by all of them until one is picked, kept while another palette is turned to', () => {
+      desk.open(knight.identifier);
+      desk.open(crowd[0].identifier);
+      desk.sayAsAll('オーク', true);
+      const all = [crowd[1], crowd[0], crowd[2]].map((one) => one.identifier);
+      expect(desk.sayers()).toEqual(all);
+
+      desk.turnTo(desk.out()[0]);
+      expect(desk.sayers()).toEqual([knight.identifier]);
+      desk.turnTo(desk.out()[1]);
+      expect(desk.sayers()).toEqual(all);
+
+      desk.open(crowd[2].identifier);
+      expect(desk.sayers()).toEqual([crowd[2].identifier]);
+    });
+
+    it('puts them away together, and leaves the rest of them out as one is gone', () => {
+      desk.open(crowd[1].identifier);
+      crowd[1].setLocation('graveyard');
+      TestBed.inject(ObjectChangeService).notifyChanged(crowd[1].identifier);
+
+      expect(out()).toEqual(['オーク BC']);
+      expect(desk.current()).toBe(crowd[0]);
+
+      desk.putAway(crowd[2].identifier);
+      expect(desk.pieces()).toEqual([]);
+    });
+
+    it('parts one from them as its palette is written anew', () => {
+      desk.open(crowd[1].identifier);
+      crowd[2].chatPalette!.setPalette('2d6+9 斧');
+      TestBed.inject(ObjectChangeService).notifyChanged(crowd[2].chatPalette!.identifier);
+
+      expect(out()).toEqual(['オーク AB', 'オークC']);
+    });
   });
 });

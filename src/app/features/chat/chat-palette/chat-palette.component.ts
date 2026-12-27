@@ -16,6 +16,8 @@ import {
   type ChatPaletteHandle,
   ChatPaletteRegistryService,
   type ChatPaletteState,
+  type PaletteLinePicked,
+  type PaletteLineTaker,
 } from '@axe/application/chat/chat-palette-registry.service';
 import { VisibleChatTabsService } from '@axe/application/chat/visible-chat-tabs.service';
 import { TRANSLATE_FN } from '@axe/application/i18n/translate.token';
@@ -33,11 +35,8 @@ import { PeerCursor } from '@axe/domain/peer/peer-cursor';
 import { ChatComposeService } from '@axe/features/chat/chat-compose.service';
 import { ChatInputComponent } from '@axe/features/chat/chat-input/chat-input.component';
 import { editsTextInPlace } from '@axe/features/chat/chat-input/chat-input-helpers';
-import {
-  ChatPalettePaneComponent,
-  type PaletteLinePicked,
-} from '@axe/features/chat/chat-palette/chat-palette-pane.component';
-import { PaletteDesk } from '@axe/features/chat/chat-palette/palette-desk';
+import { ChatPalettePaneComponent } from '@axe/features/chat/chat-palette/chat-palette-pane.component';
+import { PaletteDesk, type PaletteOut } from '@axe/features/chat/chat-palette/palette-desk';
 import { PaletteLinePicker, paletteLineText } from '@axe/features/chat/chat-palette/palette-line-picker';
 import { ChatSendService } from '@axe/features/chat/chat-send.service';
 import { ChatTabStripComponent } from '@axe/features/chat/chat-tab-strip/chat-tab-strip.component';
@@ -45,19 +44,19 @@ import { injectPanelBodyFit } from '@axe/ui/components/ui-panel/panel-body';
 import { TranslocoModule } from '@jsverse/transloco';
 
 /**
- * The palettes let out of the chat into a window of their own, with a box, a tab and a listener of its
- * own to say their lines in: for a palette kept away from the log, or said into another tab than the
- * one being read.
+ * The palettes let out of the chat into a window of their own, to stand wherever the reader has room for
+ * them. The lines pressed in it go into the box of the chat window in use, so that there is one box to
+ * write in, one speaker and one tab however many windows stand open.
  *
- * The pane of palettes, the box and the way a line is sent are the chat window's own parts, so a line
- * comes out the same from either.
+ * With no chat window open, or none this seat may speak in now, it has a box, a tab and a listener of its
+ * own, the chat window's own parts, for the lines to be said all the same.
  */
 @Component({
   changeDetection: ChangeDetectionStrategy.OnPush,
   selector: 'chat-palette',
   templateUrl: './chat-palette.component.html',
   host: {
-    class: 'flex h-full min-h-0 flex-col',
+    class: 'flex h-full min-h-0 flex-col outline-none',
     tabindex: '-1',
     '(keydown.control.arrowleft)': 'switchTabByKey($event, -1)',
     '(keydown.control.arrowright)': 'switchTabByKey($event, 1)',
@@ -82,8 +81,14 @@ export class ChatPaletteComponent {
   private readonly destroyRef = inject(DestroyRef);
   private readonly t = inject(TRANSLATE_FN);
 
-  private readonly pane = viewChild.required(ChatPalettePaneComponent);
-  readonly chatInputComponent = viewChild.required<ChatInputComponent>('chatInput');
+  /** The window's own box, drawn while no chat window takes its lines. */
+  readonly chatInputComponent = viewChild<ChatInputComponent>('chatInput');
+
+  /** What the lines are handed to: the chat window used last, while this seat may speak in its tab; null for none. */
+  protected readonly chat = computed<PaletteLineTaker | null>(() => {
+    const lines = this.registry.chat()?.lines;
+    return lines?.mayTake() ? lines : null;
+  });
 
   /** The pieces whose palettes are out in this window. */
   readonly desk = new PaletteDesk();
@@ -155,19 +160,16 @@ export class ChatPaletteComponent {
 
   /** Puts a line pressed into the box for its piece to say, and sends it from there on a second press. */
   private readonly linePicker = new PaletteLinePicker({
-    text: () => this.chatInputComponent().text,
-    put: (text, owner) => this.chatInputComponent().putLine(owner, text),
-    send: () => this.chatInputComponent().sendChat(null),
+    text: () => this.chatInputComponent()?.text ?? '',
+    put: (text, sayers) => this.chatInputComponent()?.putLine(sayers, text),
+    send: () => this.chatInputComponent()?.sendChat(null),
   });
 
   /** This window as the bars and menus that get a palette out know it. */
   protected readonly handle: ChatPaletteHandle = {
     kind: 'palette',
     openPalette: (identifier) => this.desk.open(identifier),
-    showsPalette: (identifier) =>
-      this.pane()
-        .shown()
-        .some((piece) => piece.identifier === identifier),
+    showsPalette: (identifier) => this.desk.current()?.identifier === identifier,
     goesAlong: () => true,
     putPaletteAway: () => this.panelService.close(),
     bringForward: () => this.panelService.bringForward(),
@@ -183,11 +185,11 @@ export class ChatPaletteComponent {
     // The title names the pieces as this seat is told them, so it follows them and the seat's role.
     effect(() => {
       const pieces = this.desk.pieces();
-      const current = this.desk.current();
-      if (current) this.objectChange.versionOf(current.identifier)();
+      const turned = this.desk.turned();
+      if (turned) this.objectChange.versionOf(turned.piece.identifier)();
       this.objectChange.trackMyCursor();
       untracked(() => {
-        this.panelService.title = this.titleOf(current, pieces.length);
+        this.panelService.title = this.titleOf(turned, pieces.length);
         // About one piece, the window goes as this seat may no longer know of it; with more out, that one goes alone.
         if (pieces.length > 0) this.panelService.about.set(pieces.length === 1 ? pieces[0] : null);
       });
@@ -201,11 +203,13 @@ export class ChatPaletteComponent {
     }, this.destroyRef);
   }
 
-  private titleOf(current: GameCharacter | null, count: number): string {
-    if (!current) return this.t('feature.chat.palette.panelTitle');
-    const name = this.names.shown(current);
-    return count > 1
-      ? this.t('feature.chat.palette.panelTitleMany', { name, count: count - 1 })
+  private titleOf(turned: PaletteOut | null, count: number): string {
+    if (!turned) return this.t('feature.chat.palette.panelTitle');
+    const { piece, crowd } = turned;
+    const name = crowd ? `${crowd.name} ×${crowd.members.length}` : this.names.shown(piece);
+    const others = count - (crowd?.members.length ?? 1);
+    return others > 0
+      ? this.t('feature.chat.palette.panelTitleMany', { name, count: others })
       : this.t('feature.chat.palette.panelTitleWith', { name });
   }
 
@@ -248,20 +252,44 @@ export class ChatPaletteComponent {
 
   /** Escape anywhere in the window puts a piece's line in its box away; see `ChatInputComponent.putLineAwayByKey`. */
   protected putLineAwayByKey(event: Event): void {
-    this.chatInputComponent().putLineAwayByKey(event);
+    (this.chat() ?? this.chatInputComponent())?.putLineAwayByKey(event);
   }
 
   /** Picks out a line pressed and puts it in the box, sending it on a second press. */
   protected pressLine(line: PaletteLinePicked): void {
     this.pressed.set(line);
-    this.linePicker.press(line.row.text, line.piece.identifier);
+    const chat = this.chat();
+    if (chat) {
+      chat.press(line);
+      return;
+    }
+    this.linePicker.press(line.row.text, line.sayers);
+    if (!line.byTouch) this.chatInputComponent()?.caretAfterCommand();
   }
 
-  /** Puts a line taken from a search with Enter in the box, with the caret after it. */
+  /** Says a line at one press, from the mark at its end. */
+  protected sayLine(line: PaletteLinePicked): void {
+    this.pressed.set(line);
+    const chat = this.chat();
+    if (chat) {
+      chat.say(line);
+      return;
+    }
+    this.linePicker.cancel();
+    this.chatInputComponent()?.putLine(line.sayers, paletteLineText(line.row.text));
+    this.chatInputComponent()?.sendChat(null);
+  }
+
+  /** Puts a line taken from a search with Enter in the box, with the caret after its command. */
   protected takeLine(line: PaletteLinePicked): void {
     this.pressed.set(line);
-    this.chatInputComponent().putLine(line.piece.identifier, paletteLineText(line.row.text));
-    this.chatInputComponent().focusInput();
+    const chat = this.chat();
+    if (chat) {
+      chat.take(line);
+      return;
+    }
+    this.chatInputComponent()?.putLine(line.sayers, paletteLineText(line.row.text));
+    this.chatInputComponent()?.caretAfterCommand();
   }
 
   /** Sends what the box submitted, as every chat box does (see `ChatSendService.send`). */

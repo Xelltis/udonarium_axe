@@ -7,6 +7,8 @@ import { clamp } from '@axe/core/util/clamp';
 
 export const MIN_TABLE_RATIO = 0.2;
 export const MAX_TABLE_RATIO = 0.85;
+/** The share of the screen the table keeps while the chat is raised for a palette in it: a strip to see it by. */
+export const RAISED_TABLE_RATIO = 0.13;
 export const DEFAULT_TABLE_RATIO = 0.45;
 
 export interface MobileLayoutState {
@@ -54,8 +56,8 @@ export class MobileLayoutService {
   /** The share of the screen the reader gave the table. */
   private readonly givenRatio = signal(this.restored.tableRatio);
   private readonly chatRaised = signal(false);
-  /** The share of the screen the table has: what the reader gave it, or its least while the chat is raised. */
-  readonly tableRatio = computed(() => (this.chatRaised() ? MIN_TABLE_RATIO : this.givenRatio()));
+  /** The share of the screen the table has: what the reader gave it, or a strip while the chat is raised. */
+  readonly tableRatio = computed(() => (this.chatRaised() ? RAISED_TABLE_RATIO : this.givenRatio()));
 
   readonly isActive = computed(() => this.viewport.isCompact() && !this.prefersDesktop());
 

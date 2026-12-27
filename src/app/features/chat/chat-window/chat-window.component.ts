@@ -29,7 +29,6 @@ import { VisibleChatTabsService } from '@axe/application/chat/visible-chat-tabs.
 import { LanguageService } from '@axe/application/i18n/language.service';
 import { TRANSLATE_FN } from '@axe/application/i18n/translate.token';
 import { PointerDeviceService } from '@axe/application/input/pointer-device.service';
-import { RolePermissionService } from '@axe/application/permission/role-permission.service';
 import { ObjectChangeService } from '@axe/application/sync/object-change.service';
 import { TabletopService } from '@axe/application/tabletop/tabletop.service';
 import { ContextMenuService } from '@axe/application/ui/context-menu.service';
@@ -57,7 +56,6 @@ import { ChatComposeService } from '@axe/features/chat/chat-compose.service';
 import { ChatInputComponent } from '@axe/features/chat/chat-input/chat-input.component';
 import { editsTextInPlace } from '@axe/features/chat/chat-input/chat-input-helpers';
 import { CHAT_INPUT_ATTR } from '@axe/features/chat/chat-input/chat-text-field';
-import { isChatTextHidden, readableChatText } from '@axe/features/chat/chat-message/chat-readable-text';
 import { ChatMessageSettingComponent } from '@axe/features/chat/chat-message-setting/chat-message-setting.component';
 import { ChatPalettePaneComponent } from '@axe/features/chat/chat-palette/chat-palette-pane.component';
 import { ChatPortraitComponent } from '@axe/features/chat/chat-portrait/chat-portrait.component';
@@ -84,6 +82,15 @@ import { TranslocoModule } from '@jsverse/transloco';
  * does not move when somebody starts.
  */
 const WRITING_STRIP_PX = 32;
+
+/** The least width of a docked column whose tabs stand in its head, beside the head's buttons, in px. */
+const HEAD_TABS_LEAST_PX = 440;
+
+/**
+ * How much of a column a docked chat wants, in px: a dozen lines of its log, two of them a roll and its
+ * answer, with its head and the box for writing. A clock or a player in the column stands in a row for it.
+ */
+const COLUMN_WANTED_PX = 790;
 
 const NEAR_BOTTOM_THRESHOLD_PX = 350;
 const AT_BOTTOM_THRESHOLD_PX = 8;
@@ -145,7 +152,6 @@ export class ChatWindowComponent {
   private readonly chatBookmarks = inject(ChatBookmarkService);
   private readonly votes = inject(VoteService);
   private readonly alarms = inject(AlarmService);
-  private readonly rolePermission = inject(RolePermissionService);
   private readonly t = inject(TRANSLATE_FN);
   private readonly language = inject(LanguageService);
   private readonly tabNames = inject(ChatTabNameService);
@@ -168,11 +174,20 @@ export class ChatWindowComponent {
 
   /**
    * Whether the window is laid out as a floating window made low is: the writing beside the log, the
-   * tabs and the buttons in a column of their own before it. Never while it is docked.
+   * tabs and the buttons in a column of their own before it. Never while it is docked, nor with its
+   * palettes beside the log, which part it in two already.
    */
-  protected readonly floatsLow = computed(() => this.bodyFit().low && !this.docked());
+  protected readonly floatsLow = computed(() => this.bodyFit().low && !this.docked() && !this.palettes.beside());
 
-  /** The tabs as the head of a chat docked in a band draws them (see `PanelService.headContent`). */
+  /**
+   * Whether the tabs stand in the head of the docked chat: in a band, and in a column with the width for
+   * them beside the head's buttons, for the log to have the height of their row.
+   */
+  protected readonly tabsInHead = computed(() => {
+    const docked = this.docked();
+    return docked === 'band' || (docked === 'column' && this.palettes.size().width >= HEAD_TABS_LEAST_PX);
+  });
+  /** The tabs as the head of a docked chat draws them (see `PanelService.headContent`). */
   private readonly headTabs = viewChild<TemplateRef<unknown>>('headTabs');
 
   /** Bumped as a line comes into any tab, so that the count of lines not seen yet is counted again. */
@@ -272,51 +287,19 @@ export class ChatWindowComponent {
   protected readonly names = inject(PieceNameService);
   protected readonly isCompact = inject(ViewportService).isCompact;
 
-  private readonly pane = viewChild(ChatPalettePaneComponent);
-
   /** The palettes the window has out, and where they stand. */
   protected readonly palettes = new ChatWindowPalettes({
     element: () => this.hostElement.nativeElement,
     docked: () => this.docked(),
-    low: () => this.floatsLow(),
     canSpeak: () => this.canSpeakCurrentTab(),
+    tab: () => this.chatTabidentifier,
     speaker: () => this._sendFrom(),
     box: () => this.chatInput(),
-    pane: () => this.pane(),
+    speakAs: (identifier) => (this.sendFrom = identifier),
   });
 
-  /** Whether the log is in view, so that what comes in it is read: not while the window is folded or palettes keep it out. */
-  private readonly logInView = computed(() => !this.panelService.folded() && !this.palettes.hidesLog());
-
-  /**
-   * The latest line of the tab this reader is shown in the log, told in one row while palettes stand in
-   * the log's place, with what the log keeps from them of it kept here as well: a whisper to others or a
-   * line taken back is passed over, and a secret roll tells no more than that it is one.
-   */
-  protected readonly latestLine = computed(() => {
-    if (!this.palettes.inLogsPlace()) return '';
-    this.linesArrived();
-    this.language.currentLang();
-    this.objectChange.trackMyCursor();
-    const tab = this.chatTab();
-    if (tab) this.objectChange.versionOf(tab.identifier)();
-    const lines = tab?.chatMessages ?? [];
-    let at = lines.length - 1;
-    while (at >= 0 && !lines[at].isShownInChat) at--;
-    if (at < 0) return '';
-    const line = lines[at];
-    this.objectChange.versionOf(line.identifier)();
-    if (isChatTextHidden(line, this.rolePermission.canSeeHidden())) return this.t('feature.chat.message.secretDice');
-    return readableChatText(line, false, this.t).replace(/\s+/g, ' ');
-  });
-
-  /** How many lines of the tab this reader has not seen, told on the way back to the log. */
-  protected readonly unseenInTab = computed(() => {
-    this.linesArrived();
-    const tab = this.chatTab();
-    if (tab) this.objectChange.versionOf(tab.identifier)();
-    return tab?.unreadLength ?? 0;
-  });
+  /** Whether the lines of the log are drawn flat with small faces, as they are docked, where few of them have room. */
+  protected readonly drawsFlat = computed(() => this.isCompact() || this.palettes.tight());
 
   private readonly suggestionList = viewChild<ElementRef<HTMLSelectElement>>('suggestionBox');
   private readonly scenarioTexts = inject(ScenarioTextService);
@@ -407,7 +390,6 @@ export class ChatWindowComponent {
 
   /** Opens the search, or puts the caret back in it with what is typed picked out. */
   openSearch(): void {
-    this.palettes.showLog();
     this.bookmarksOpen.set(false);
     const bar = this.searchBar();
     if (bar) {
@@ -446,7 +428,6 @@ export class ChatWindowComponent {
       this.closeBookmarks();
       return;
     }
-    this.palettes.showLog();
     this.searchOpen.set(false);
     this.bookmarksOpen.set(true);
     afterNextRender(() => this.bookmarkList()?.focus(), { injector: this.injector });
@@ -468,15 +449,12 @@ export class ChatWindowComponent {
     await this.openLine(message);
   }
 
-  /** Turns to the tab a line is in, with its log in view, brings the line into sight and flashes it. */
+  /** Turns to the tab a line is in, brings the line into sight and flashes it. */
   private async openLine(message: ChatMessage): Promise<void> {
     const tab = message.parent;
     if (!(tab instanceof ChatTab)) return;
-    const elsewhere = this.chatTabidentifier !== tab.identifier;
-    const hidden = this.palettes.hidesLog();
-    if (elsewhere) this.chatTabidentifier = tab.identifier;
-    this.palettes.showLog();
-    if (elsewhere || hidden) {
+    if (this.chatTabidentifier !== tab.identifier) {
+      this.chatTabidentifier = tab.identifier;
       await delay();
       await new Promise<void>((resolve) => afterNextRender(() => resolve(), { injector: this.injector }));
     }
@@ -616,7 +594,7 @@ export class ChatWindowComponent {
         }
         this.newMessageCount.update((c) => c + 1);
       }
-      if (this.isAutoScroll && untracked(this.logInView)) this.chatTab()?.markForRead();
+      if (this.isAutoScroll && !untracked(this.panelService.folded)) this.chatTab()?.markForRead();
     }, this.destroyRef);
     this.objectChange.writingMessage$.subscribe((event) => {
       if (event.isSendFromSelf || event.tabIdentifier !== this.chatTabidentifier) return;
@@ -679,8 +657,8 @@ export class ChatWindowComponent {
   /**
    * Follows the edge the window is docked at, as no floating window does: the chat's buttons in the
    * head of a docked chat (see `dockedControls`), its tabs there in a band, the count of lines not
-   * seen yet on it, and the lines that came while the log was out of view marked read once it is back
-   * at its foot. Docked, the chat runs to the edges of its frame, drawn flat on the island.
+   * seen yet on it, and the lines that came while it was folded marked read once it is unfolded at
+   * the foot of the log. Docked, the chat runs to the edges of its frame, drawn flat on the island.
    */
   private followDock(): void {
     this.panelService.flushWhenDocked.set(true);
@@ -690,22 +668,26 @@ export class ChatWindowComponent {
       untracked(() => this.panelService.headerControls.set(controls));
     });
     effect(() => {
-      const tabs = this.docked() === 'band' ? (this.headTabs() ?? null) : null;
+      const tabs = this.tabsInHead() ? (this.headTabs() ?? null) : null;
       untracked(() => this.panelService.headContent.set(tabs));
+    });
+    effect(() => {
+      const wanted = this.docked() === 'column' ? COLUMN_WANTED_PX : 0;
+      untracked(() => this.panelService.roomWanted.set(wanted));
     });
     effect(() => {
       const unseen = this.docked() ? this.unseenLines() : 0;
       untracked(() => this.panelService.unseen.set(unseen));
     });
-    let wasInView = untracked(this.logInView);
+    let wasFolded = untracked(this.panelService.folded);
     effect(() => {
-      const inView = this.logInView();
-      if (!wasInView && inView) {
+      const folded = this.panelService.folded();
+      if (wasFolded && !folded) {
         afterNextRender(() => (this.isNearBottom() ? this.scrollToBottom(true) : this.refreshNearBottom()), {
           injector: this.injector,
         });
       }
-      wasInView = inView;
+      wasFolded = folded;
     });
   }
 
@@ -880,7 +862,7 @@ export class ChatWindowComponent {
    */
   private readonly settleAtBottom = coalesce(() => {
     const movesScroll = this.movesScrollOnSettle;
-    if (untracked(this.logInView)) this.chatTab()?.markForRead();
+    if (!untracked(this.panelService.folded)) this.chatTab()?.markForRead();
     this.objectChange.notifyChanged(this.chatTabidentifier);
     if (this.linesFollowed === this.linesHeard) this.isAutoScroll = false;
     if (movesScroll && this.panelService.scrollablePanel) {

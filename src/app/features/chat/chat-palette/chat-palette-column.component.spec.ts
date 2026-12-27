@@ -45,7 +45,7 @@ describe('ChatPaletteColumnComponent', () => {
     fixture.componentRef.setInput('piece', piece);
     picked = [];
     taken = [];
-    component.picked.subscribe((row) => picked.push(row));
+    component.picked.subscribe(({ row }) => picked.push(row));
     component.pickedByKey.subscribe((row) => taken.push(row));
     fixture.detectChanges();
   }
@@ -136,7 +136,7 @@ describe('ChatPaletteColumnComponent', () => {
     const root = () => fixture.nativeElement as HTMLElement;
     const tabs = () => [...root().querySelectorAll<HTMLElement>('[data-testid="palette-tab"]')];
     const drawnLines = () =>
-      [...root().querySelectorAll<HTMLElement>('[data-line]')].map((line) => line.textContent?.trim() ?? '');
+      [...root().querySelectorAll<HTMLElement>('[data-testid="palette-line-put"]')].map((line) => line.title);
 
     it('shows the tabs, the lines before the first under their own, and only the open tab’s lines', () => {
       speakerWithTabs();
@@ -155,20 +155,18 @@ describe('ChatPaletteColumnComponent', () => {
       expect(component.paletteHeadings().map((row) => row.headingName)).toEqual(['攻撃']);
     });
 
-    it('jumps to the heading picked from the headings menu', () => {
+    it('jumps to a heading of the tab open from the row of them over its lines', () => {
       speakerWithTabs();
       fixture.detectChanges();
+      expect(root().querySelector('[data-testid="palette-heading-chip"]')).toBeNull();
       tabs()[1].click();
       fixture.detectChanges();
-      const open = vi.spyOn(TestBed.inject(ContextMenuService), 'open').mockImplementation(() => undefined);
 
-      root().querySelector<HTMLButtonElement>('[data-testid="palette-headings-menu"]')!.click();
+      const chips = [...root().querySelectorAll<HTMLElement>('[data-testid="palette-heading-chip"]')];
+      expect(chips.map((chip) => chip.textContent?.trim())).toEqual(['攻撃']);
+      chips[0].click();
 
-      const headings = open.mock.calls[0][1];
-      expect(headings.map((heading) => heading.name)).toEqual(['攻撃']);
-      expect(headings[0].line).toBe(component.paletteHeadings()[0].lineIndex);
-      headings[0].action!();
-      expect(component.markedLine()).toBe(headings[0].line);
+      expect(component.markedLine()).toBe(component.paletteHeadings()[0].lineIndex);
     });
 
     it('lets another tab be opened after a jump to a heading in one', () => {
@@ -220,7 +218,7 @@ describe('ChatPaletteColumnComponent', () => {
       fixture.detectChanges();
       component.searchQuery.set('50');
 
-      component.pickSearchResult(component.searchResults()[0]);
+      component.pickSearchResult(component.searchResults()[0], new MouseEvent('click'));
       fixture.detectChanges();
 
       expect(tabs()[2].getAttribute('aria-selected')).toBe('true');
@@ -239,57 +237,67 @@ describe('ChatPaletteColumnComponent', () => {
   });
 
   describe('reaching the headings', () => {
-    function speakerWithHeadings(): void {
+    function speakerWith(palette: string): void {
       const speaker = createChar('術者');
-      speaker.chatPalette!.setPalette('◆戦闘\n2d6+3 攻撃\n◆技能\n1d100<=50');
-      show(speaker);
-    }
-
-    function shown<T extends HTMLElement>(testId: string): T | null {
-      return (fixture.nativeElement as HTMLElement).querySelector<T>(`[data-testid="${testId}"]`);
-    }
-
-    it('opens the menu from a button while the panel stands on the table', () => {
-      speakerWithHeadings();
-      fixture.detectChanges();
-
-      expect(shown('palette-headings-menu')).not.toBeNull();
-      expect(shown('palette-headings-list')).toBeNull();
-    });
-
-    it('lists them instead once the panel is in a window of its own', () => {
-      TestBed.inject(PanelService).windowed.set(true);
-      speakerWithHeadings();
-      fixture.detectChanges();
-
-      const list = shown<HTMLSelectElement>('palette-headings-list');
-
-      expect(shown('palette-headings-menu')).toBeNull();
-      expect([...(list?.options ?? [])].map((option) => option.value)).toEqual(['', '0', '2']);
-    });
-
-    it('goes to the heading picked, and offers the same one again after', () => {
-      TestBed.inject(PanelService).windowed.set(true);
-      speakerWithHeadings();
-      fixture.detectChanges();
-      const list = shown<HTMLSelectElement>('palette-headings-list')!;
-
-      list.value = '2';
-      list.dispatchEvent(new Event('change'));
-
-      expect(component.markedLine()).toBe(2);
-      expect(list.selectedIndex).toBe(0);
-    });
-
-    it('has nothing to offer where the palette carries no heading', () => {
-      TestBed.inject(PanelService).windowed.set(true);
-      const speaker = createChar('術者');
-      speaker.chatPalette!.setPalette('2d6+3 攻撃');
+      speaker.chatPalette!.setPalette(palette);
       show(speaker);
       fixture.detectChanges();
+    }
 
-      expect(shown<HTMLSelectElement>('palette-headings-list')?.disabled).toBe(true);
+    const root = () => fixture.nativeElement as HTMLElement;
+    const chips = () =>
+      [...root().querySelectorAll<HTMLElement>('[data-testid="palette-heading-chip"]')].map((chip) =>
+        chip.textContent?.trim()
+      );
+    const menuButton = () => root().querySelector<HTMLElement>('[data-testid="palette-headings-menu"]');
+
+    it('shows them in a row over the lines, with those under another in a menu', () => {
+      speakerWith('◆戦闘\n2d6+3 攻撃\n◆技能\n1d100<=50');
+      expect(chips()).toEqual(['戦闘', '技能']);
+      expect(menuButton()).toBeNull();
+
+      speakerWith('◆戦闘\n■攻撃\n2d6+3 攻撃\n◆技能\n1d100<=50');
+      expect(chips()).toEqual(['戦闘', '技能']);
+      expect(menuButton()).not.toBeNull();
     });
+
+    it('shows every one of them in the row in a window of its own, where no menu opens', () => {
+      TestBed.inject(PanelService).windowed.set(true);
+      speakerWith('◆戦闘\n■攻撃\n2d6+3 攻撃\n◆技能\n1d100<=50');
+
+      expect(chips()).toEqual(['戦闘', '攻撃', '技能']);
+      expect(menuButton()).toBeNull();
+    });
+
+    it('has the search in their place on a palette with none, and as it is asked for on one with them', () => {
+      const search = () => root().querySelector('[data-testid="palette-search"]');
+      speakerWith('2d6+3 攻撃');
+      expect(search()).not.toBeNull();
+
+      speakerWith('◆戦闘\n2d6+3 攻撃');
+      expect(search()).toBeNull();
+      root().querySelector<HTMLElement>('[data-testid="palette-search-open"]')!.click();
+      fixture.detectChanges();
+
+      expect(search()).not.toBeNull();
+      expect(chips()).toEqual([]);
+    });
+  });
+
+  it('writes an edit to every one of a crowd played from the palette, but one written since', () => {
+    const crowd = ['ゴブリンA', 'ゴブリンB', 'ゴブリンC'].map(createChar);
+    for (const one of crowd) one.chatPalette!.setPalette('2d6 棍棒');
+    show(crowd[0]);
+    const members = crowd.map((piece, at) => ({ piece, mark: 'ABC'[at] }));
+    fixture.componentRef.setInput('crowd', { name: 'ゴブリン', members });
+    fixture.detectChanges();
+
+    component.toggleEditMode();
+    component.editPalette.set('2d6+1 棍棒');
+    crowd[2].chatPalette!.setPalette('2d6 斧');
+    component.toggleEditMode();
+
+    expect(crowd.map((one) => one.chatPalette!.value)).toEqual(['2d6+1 棍棒', '2d6+1 棍棒', '2d6 斧']);
   });
 
   describe('folding the headings', () => {
@@ -343,7 +351,7 @@ describe('ChatPaletteColumnComponent', () => {
       fixture.detectChanges();
       component.searchQuery.set('ダメージ');
 
-      component.pickSearchResult(component.searchResults()[0]);
+      component.pickSearchResult(component.searchResults()[0], new MouseEvent('click'));
       fixture.detectChanges();
 
       expect(drawnLines()).toContain('3');
@@ -398,12 +406,12 @@ describe('ChatPaletteColumnComponent', () => {
       speaker();
 
       expect(root().querySelector('[data-testid="palette-heading"][data-line="0"]')).toBeNull();
-      expect(root().querySelector('[data-line="0"]')?.textContent).toBe('■前置き');
+      expect(root().querySelector('[data-line="0"] button')?.textContent).toBe('■前置き');
 
       speaker('■攻撃\nk20 ダメージ');
 
       expect(root().querySelector('[data-testid="palette-heading"]')).toBeNull();
-      expect(root().querySelector('[data-line="0"]')?.textContent).toBe('■攻撃');
+      expect(root().querySelector('[data-line="0"] button')?.textContent).toBe('■攻撃');
     });
 
     it('folds a sub-heading’s lines alone, and the sub-headings with a heading', () => {
@@ -430,14 +438,14 @@ describe('ChatPaletteColumnComponent', () => {
       fixture.detectChanges();
       component.searchQuery.set('ダメージ');
 
-      component.pickSearchResult(component.searchResults()[0]);
+      component.pickSearchResult(component.searchResults()[0], new MouseEvent('click'));
       fixture.detectChanges();
 
       expect(drawnLines()).toContain(4);
       expect(component.searchResults()[0].heading).toBe('戦闘 / 攻撃');
     });
 
-    it('lists the sub-headings in the headings menu and list, set in after their mark', () => {
+    it('lists the sub-headings in the headings menu, set in after their mark', () => {
       speaker();
       const open = vi.spyOn(TestBed.inject(ContextMenuService), 'open').mockImplementation(() => undefined);
 
@@ -448,18 +456,6 @@ describe('ChatPaletteColumnComponent', () => {
         [3, '　■攻撃'],
         [5, '　■防御'],
         [7, '技能'],
-      ]);
-
-      TestBed.inject(PanelService).windowed.set(true);
-      fixture.detectChanges();
-      const list = root().querySelector<HTMLSelectElement>('[data-testid="palette-headings-list"]')!;
-
-      expect([...list.options].map((option) => option.textContent?.replace(/^[ \n]+|[ \n]+$/g, ''))).toEqual([
-        '見出し',
-        '戦闘',
-        '　■攻撃',
-        '　■防御',
-        '技能',
       ]);
     });
 
@@ -481,19 +477,17 @@ describe('ChatPaletteColumnComponent', () => {
     speaker.chatPalette!.setPalette('2d6+3 攻撃');
     show(speaker);
     fixture.detectChanges();
-    const buttonSaying = (words: string) =>
-      [...(fixture.nativeElement as HTMLElement).querySelectorAll('button')].find((button) =>
-        button.textContent?.includes(words)
-      ) ?? null;
-    expect(buttonSaying('パレットに戻る')).toBeNull();
+    const button = (testId: string) =>
+      (fixture.nativeElement as HTMLElement).querySelector<HTMLElement>(`[data-testid="${testId}"]`);
+    expect(button('palette-back-to-lines')).toBeNull();
 
-    buttonSaying('キャラ情報')!.click();
+    button('palette-character-data')!.click();
     fixture.detectChanges();
 
     expect(component.viewMode()).toBe('character');
-    expect(buttonSaying('キャラ情報')).toBeNull();
+    expect(button('palette-character-data')).toBeNull();
 
-    buttonSaying('パレットに戻る')!.click();
+    button('palette-back-to-lines')!.click();
     fixture.detectChanges();
 
     expect(component.viewMode()).toBe('palette');
@@ -516,6 +510,8 @@ describe('ChatPaletteColumnComponent', () => {
     }
 
     function searchFor(query: string): HTMLInputElement {
+      root().querySelector<HTMLElement>('[data-testid="palette-search-open"]')?.click();
+      fixture.detectChanges();
       const input = searchBox()!;
       input.value = query;
       input.dispatchEvent(new Event('input'));
@@ -538,13 +534,6 @@ describe('ChatPaletteColumnComponent', () => {
       return event;
     }
 
-    it('shows each line as written, with nothing before or after it', () => {
-      speaker('2d6+3 攻撃\n//修正=2');
-
-      expect(root().querySelector('[data-line="0"]')!.textContent).toBe('2d6+3 攻撃');
-      expect(root().querySelector('[data-line="1"]')!.textContent).toBe('//修正=2');
-    });
-
     it('shows no results until something is searched for', () => {
       speaker('2d6+3 攻撃');
 
@@ -552,15 +541,17 @@ describe('ChatPaletteColumnComponent', () => {
       expect(resultsArea()).toBeNull();
     });
 
-    it('lists the lines holding what is searched for right under the search box, those beginning with it first', () => {
+    it('lists the lines holding what is searched for in place of the palette, those beginning with it first', () => {
       speaker('◆戦闘\n1d100<=50 回避\n2d6+3 攻撃\n回避ロール 1d100\n◆技能\nCCB<=60 目星');
 
       searchFor('回避');
 
       expect(results().map((row) => row.dataset['resultLine'])).toEqual(['3', '1']);
-      const list = root().querySelector('[data-line="0"]')!.parentElement!;
-      expect(list.compareDocumentPosition(resultsArea()!) & Node.DOCUMENT_POSITION_PRECEDING).toBeTruthy();
-      expect(searchBox()!.compareDocumentPosition(resultsArea()!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+      expect(root().querySelector<HTMLElement>('chat-palette-list')!.hidden).toBe(true);
+
+      component.clearSearch();
+      fixture.detectChanges();
+      expect(root().querySelector<HTMLElement>('chat-palette-list')!.hidden).toBe(false);
     });
 
     it('tells of a result clicked and picks out its line in the palette, as a palette row does', () => {

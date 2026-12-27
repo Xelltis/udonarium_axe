@@ -30,7 +30,7 @@ describe('ChatPaletteComponent', () => {
 
   const root = () => fixture.nativeElement as HTMLElement;
   const line = (text: string) =>
-    [...root().querySelectorAll<HTMLElement>('[data-line]')].find((row) => row.textContent === text)!;
+    [...root().querySelectorAll<HTMLElement>('[data-testid="palette-line-put"]')].find((put) => put.title === text)!;
 
   beforeEach(async () => {
     PeerCursor.createMyCursor();
@@ -146,7 +146,8 @@ describe('ChatPaletteComponent', () => {
       component.open(golem);
       expect(component.sendFrom()).toBe(golem.identifier);
 
-      component.chatInputComponent().sendFrom = PeerCursor.myCursor.identifier;
+      fixture.detectChanges();
+      component.chatInputComponent()!.sendFrom = PeerCursor.myCursor.identifier;
       component.open(goblin);
 
       expect(component.sendFrom()).toBe(PeerCursor.myCursor.identifier);
@@ -158,7 +159,7 @@ describe('ChatPaletteComponent', () => {
       component.open(silent);
       fixture.detectChanges();
 
-      expect(component.chatInputComponent().gameCharacters()).toContain(silent);
+      expect(component.chatInputComponent()!.gameCharacters()).toContain(silent);
       expect(component.sendFrom()).toBe(silent.identifier);
     });
   });
@@ -176,10 +177,10 @@ describe('ChatPaletteComponent', () => {
     });
 
     it('goes into the box pressed, and is sent from there pressed again', () => {
-      const send = vi.spyOn(component.chatInputComponent(), 'sendChat').mockImplementation(() => undefined);
+      const send = vi.spyOn(component.chatInputComponent()!, 'sendChat').mockImplementation(() => undefined);
 
       line('2d6+3 棍棒').click();
-      expect(component.chatInputComponent().text).toBe('2d6+3 棍棒');
+      expect(component.chatInputComponent()!.text).toBe('2d6+3 棍棒');
       expect(send).not.toHaveBeenCalled();
       line('2d6+3 棍棒').click();
 
@@ -187,14 +188,16 @@ describe('ChatPaletteComponent', () => {
     });
 
     it('goes in from a search pressed or taken with Enter, which sends nothing', () => {
-      const send = vi.spyOn(component.chatInputComponent(), 'sendChat').mockImplementation(() => undefined);
+      const send = vi.spyOn(component.chatInputComponent()!, 'sendChat').mockImplementation(() => undefined);
+      root().querySelector<HTMLElement>('[data-testid="palette-search-open"]')!.click();
+      fixture.detectChanges();
       const search = root().querySelector<HTMLInputElement>('[data-testid="palette-search"]')!;
       search.value = '回避';
       search.dispatchEvent(new Event('input'));
       fixture.detectChanges();
 
       search.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true }));
-      expect(component.chatInputComponent().text).toBe('2d6+4 回避');
+      expect(component.chatInputComponent()!.text).toBe('2d6+4 回避');
       expect(send).not.toHaveBeenCalled();
 
       const result = root().querySelector<HTMLElement>('[data-result-line]')!;
@@ -204,14 +207,14 @@ describe('ChatPaletteComponent', () => {
     });
 
     it('is put away by Escape wherever the keys are in the window', () => {
-      component.chatInputComponent().text = '書きかけ';
+      component.chatInputComponent()!.text = '書きかけ';
       line('2d6+3 棍棒').click();
 
       line('2d6+3 棍棒').dispatchEvent(
         new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true })
       );
 
-      expect(component.chatInputComponent().text).toBe('書きかけ');
+      expect(component.chatInputComponent()!.text).toBe('書きかけ');
     });
 
     it('is sent as every chat box sends one, with all that was picked for it', () => {
@@ -269,8 +272,46 @@ describe('ChatPaletteComponent', () => {
         putPaletteAway: vi.fn(),
         bringForward: vi.fn(),
         takeOver: vi.fn(),
+        lines: {
+          press: vi.fn(),
+          say: vi.fn(),
+          take: vi.fn(),
+          tab: () => 'its tab',
+          mayTake: vi.fn(() => true),
+          putLineAwayByKey: vi.fn(),
+        },
       } satisfies ChatPaletteHandle;
     }
+
+    it('has no box of its own, and hands the lines pressed in it to that of the chat window', () => {
+      const goblin = pieceWith('ゴブリン', '2d6 棍棒');
+      component.open(goblin);
+      const { lines, ...chat } = chatWindow();
+      TestBed.inject(ChatPaletteRegistryService).register({ ...chat, lines });
+      fixture.detectChanges();
+      expect(root().querySelector('chat-input')).toBeNull();
+
+      line('2d6 棍棒').click();
+      root().querySelector<HTMLElement>('[data-testid="palette-line-send"]')!.click();
+      line('2d6 棍棒').dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+
+      const handed = expect.objectContaining({ sayers: [goblin.identifier] });
+      expect(lines.press).toHaveBeenCalledExactlyOnceWith(handed);
+      expect(lines.say).toHaveBeenCalledExactlyOnceWith(handed);
+      expect(lines.putLineAwayByKey).toHaveBeenCalledOnce();
+    });
+
+    it('has one while the chat window is open on a tab this seat may not speak in', () => {
+      component.open(pieceWith('ゴブリン', '2d6 棍棒'));
+      const chat = chatWindow();
+      chat.lines.mayTake.mockReturnValue(false);
+      TestBed.inject(ChatPaletteRegistryService).register(chat);
+      fixture.detectChanges();
+
+      expect(root().querySelector('chat-input')).not.toBeNull();
+      line('2d6 棍棒').click();
+      expect(chat.lines.press).not.toHaveBeenCalled();
+    });
 
     const back = () => root().querySelector<HTMLButtonElement>('[data-testid="palette-back-to-chat"]');
 
@@ -289,7 +330,6 @@ describe('ChatPaletteComponent', () => {
       expect(chat.takeOver).toHaveBeenCalledWith({
         pieces: [goblin.identifier],
         turnedTo: goblin.identifier,
-        sideBySide: false,
       });
       expect(close).toHaveBeenCalled();
     });

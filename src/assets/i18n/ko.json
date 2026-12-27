@@ -5502,8 +5502,7 @@
         "titleWithCount": "{{title}} ({{count}})",
         "palette": "팔레트",
         "paletteTooltip": "채팅 팔레트 표시·숨기기",
-        "paletteEdge": "로그와 팔레트의 경계",
-        "backToLog": "로그"
+        "paletteEdge": "로그와 팔레트의 경계"
       },
       "search": {
         "button": "검색",
@@ -5596,7 +5595,6 @@
         "lentLine": "{{name}}의 줄",
         "lentLineHint": "이 줄은 {{name}}이(가) 말합니다. 보내거나 ×를 누르면 화자와 쓰던 글이 원래대로 돌아옵니다",
         "lentLineAway": "그만두고 쓰던 글로 돌아가기",
-        "speakAs": "{{name}}(으)로 말하기",
         "writeAs": "{{name}}(으)로 쓰기"
       },
       "decoration": {
@@ -5755,9 +5753,18 @@
         "pieces": "팔레트를 연 말",
         "onTurn": "차례",
         "addPiece": "말 추가·제외",
-        "sideBySide": "팔레트를 나란히 놓기",
+        "sayAsAllOf": "{{name}}(전원)",
+        "sayNow": "바로 보내기",
+        "sayNowOf": "‘{{name}}’ 바로 보내기",
+        "rolledBy": "굴리는 말",
+        "everyoneOfKind": "전원",
+        "sayAsAllTitle": "{{count}}명이 각각 굴림",
+        "editingAll": "{{count}}명분 편집 중",
+        "stripEdge": "팔레트 높이",
+        "putAway": "팔레트 숨기기",
         "noPiecesOut": "＋에서 말을 고르면 그 채팅 팔레트가 여기에 나옵니다",
         "saidIn": "보낼 곳",
+        "saidInChat": "누른 줄은 채팅 입력란에 들어갑니다.",
         "backToChat": "채팅으로 되돌리기",
         "letOut": "별도 창으로 떼기",
         "panelTitleMany": "{{name}} 외 {{count}}개의 채팅 팔레트"
@@ -6444,7 +6451,6 @@
       "flipOn": "반전 중",
       "flipOff": "보통",
       "palette": "채팅 팔레트",
-      "paletteEmpty": "팔레트가 비어 있습니다",
       "playbackSpeed": "재생 속도",
       "sheet": "캐릭터 시트 열기",
       "inputPlaceholderCompact": "메시지를 입력하세요",

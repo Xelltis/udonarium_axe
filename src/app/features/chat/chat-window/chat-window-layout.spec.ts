@@ -1,42 +1,43 @@
 import {
   type ChatWindowRoom,
+  LOG_BESIDE_LEAST_PX,
   palettePlaceOf,
   paletteWidthBeside,
 } from '@axe/features/chat/chat-window/chat-window-layout';
 
 describe('palettePlaceOf', () => {
   const room = (overrides: Partial<ChatWindowRoom> = {}): ChatWindowRoom => ({
-    width: 642,
-    height: 414,
+    width: 990,
     docked: null,
-    low: false,
     compact: false,
     ...overrides,
   });
 
-  it('puts the palettes beside the log in a window as large as it opens, or not measured yet', () => {
+  it('puts the palettes beside the log of a floating window with the width for both, or not measured yet', () => {
     expect(palettePlaceOf(room())).toBe('beside');
-    expect(palettePlaceOf(room({ width: 0, height: 0 }))).toBe('beside');
+    expect(palettePlaceOf(room({ width: 0 }))).toBe('beside');
   });
 
-  it('has them take turns with the log where there is room for one', () => {
-    expect(palettePlaceOf(room({ width: 382 }))).toBe('swapped');
-    expect(palettePlaceOf(room({ width: 900, compact: true }))).toBe('swapped');
-    expect(palettePlaceOf(room({ width: 1000, height: 220, low: true }))).toBe('swapped');
-    expect(palettePlaceOf(room({ width: 500, docked: 'band' }))).toBe('swapped');
-    expect(palettePlaceOf(room({ width: 320, height: 300, docked: 'column' }))).toBe('swapped');
+  it('stacks them under the log where there is the width for one, as on a phone', () => {
+    expect(palettePlaceOf(room({ width: 502 }))).toBe('stacked');
+    expect(palettePlaceOf(room({ width: 900, compact: true }))).toBe('stacked');
   });
 
-  it('stacks them under the log in a column, and parts a band for them', () => {
-    expect(palettePlaceOf(room({ width: 320, height: 780, docked: 'column' }))).toBe('stacked');
-    expect(palettePlaceOf(room({ width: 1240, height: 300, docked: 'band' }))).toBe('own');
+  it('gives them nothing of a chat docked at the side, however wide its column, nor of a narrow band', () => {
+    expect(palettePlaceOf(room({ width: 320, docked: 'column' }))).toBe('under');
+    expect(palettePlaceOf(room({ width: 900, docked: 'column' }))).toBe('under');
+    expect(palettePlaceOf(room({ width: 500, docked: 'band' }))).toBe('under');
+  });
+
+  it('parts a band wide enough for them', () => {
+    expect(palettePlaceOf(room({ width: 1240, docked: 'band' }))).toBe('own');
   });
 });
 
 describe('paletteWidthBeside', () => {
   it('is as wide as asked while the log keeps its least', () => {
-    expect(paletteWidthBeside(264, 642)).toBe(264);
-    expect(paletteWidthBeside(600, 642)).toBe(342);
-    expect(paletteWidthBeside(80, 642)).toBe(200);
+    expect(paletteWidthBeside(340, 990)).toBe(340);
+    expect(990 - 8 - paletteWidthBeside(900, 990)).toBe(LOG_BESIDE_LEAST_PX);
+    expect(paletteWidthBeside(80, 990)).toBe(280);
   });
 });

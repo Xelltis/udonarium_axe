@@ -8,7 +8,6 @@ import { ChatPaletteRegistryService } from '@axe/application/chat/chat-palette-r
 import { ChatPreferencesService } from '@axe/application/chat/chat-preferences.service';
 import { ChatSpeakerService } from '@axe/application/chat/chat-speaker.service';
 import { DisclosureService } from '@axe/application/permission/disclosure.service';
-import { RolePermissionService } from '@axe/application/permission/role-permission.service';
 import { ObjectChangeService } from '@axe/application/sync/object-change.service';
 import { type PanelFrame, PanelService } from '@axe/application/ui/panel.service';
 import { STORAGE_KEYS } from '@axe/core/storage/storage-keys';
@@ -26,6 +25,7 @@ import { PeerRole } from '@axe/domain/peer/peer-role';
 import { ScenarioText } from '@axe/domain/scenario-text/scenario-text';
 import { type DockSide } from '@axe/domain/ui/panel-dock';
 import { ChatInputComponent } from '@axe/features/chat/chat-input/chat-input.component';
+import { ChatPaletteStripService } from '@axe/features/chat/chat-palette/chat-palette-strip.service';
 import { ChatStreamPanelService } from '@axe/features/chat/chat-stream/chat-stream-panel.service';
 import { ChatTabComponent } from '@axe/features/chat/chat-tab/chat-tab.component';
 import { ChatTickerSelectionService } from '@axe/features/chat/chat-ticker-selection.service';
@@ -1321,9 +1321,9 @@ describe('ChatWindowComponent', () => {
     const root = () => fixture.nativeElement as HTMLElement;
     const pane = () => root().querySelector<HTMLElement>('[data-testid="chat-palette-pane"]');
     const toggle = () => root().querySelector<HTMLButtonElement>('[data-testid="chat-palette-toggle"]');
-    const lines = () => [...(pane()?.querySelectorAll<HTMLElement>('[data-line]') ?? [])].map((row) => row.textContent);
-    const line = (text: string) =>
-      [...(pane()?.querySelectorAll<HTMLElement>('[data-line]') ?? [])].find((row) => row.textContent === text)!;
+    const puts = () => [...(pane()?.querySelectorAll<HTMLButtonElement>('[data-testid="palette-line-put"]') ?? [])];
+    const lines = () => puts().map((put) => put.title);
+    const line = (text: string) => puts().find((put) => put.title === text)!;
     const input = () =>
       fixture.debugElement.query(By.directive(ChatInputComponent)).componentInstance as ChatInputComponent;
     const windows = () => TestBed.inject(ChatPaletteRegistryService);
@@ -1394,38 +1394,19 @@ describe('ChatWindowComponent', () => {
       other.destroy();
     });
 
-    it('leave the log in view as they come out again after they were put away half written, the words kept', () => {
+    it('keep the words of a palette put away half written', () => {
       const goblin = pieceWith('ゴブリン', '2d6+3 棍棒');
       getOut(goblin);
-      const log = () => root().querySelector('[data-testid="chat-log-scroll"]')!.closest('.hidden');
       pane()!.querySelector<HTMLButtonElement>('[data-action="edit-palette"]')!.click();
       fixture.detectChanges();
-      expect(log()).not.toBeNull();
       const area = pane()!.querySelector('textarea')!;
       area.value = '2d6+4 棍棒';
       area.dispatchEvent(new Event('input'));
 
       toggle()!.click();
       fixture.detectChanges();
-      toggle()!.click();
-      fixture.detectChanges();
 
-      expect(pane()).not.toBeNull();
-      expect(log()).toBeNull();
       expect(goblin.chatPalette!.getPalette()).toEqual(['2d6+4 棍棒']);
-    });
-
-    it('go on being written beside the log once something is shown in it', () => {
-      getOut(pieceWith('ゴブリン', '2d6+3 棍棒'));
-      const log = () => root().querySelector('[data-testid="chat-log-scroll"]')!.closest('.hidden');
-      pane()!.querySelector<HTMLButtonElement>('[data-action="edit-palette"]')!.click();
-      fixture.detectChanges();
-
-      component.openSearch();
-      fixture.detectChanges();
-
-      expect(log()).toBeNull();
-      expect(pane()!.querySelector('textarea')).not.toBeNull();
     });
 
     it('are drawn as the window opens where the reader left them in it, without a word against it', () => {
@@ -1448,7 +1429,8 @@ describe('ChatWindowComponent', () => {
       expect(lines()).toEqual(['2d6 話者']);
     });
 
-    it('leave who the window speaks as alone as one is got out, and follow a piece chosen to speak', () => {
+    it('leave who a game master speaks as alone as one is got out, and follow a piece chosen to speak', () => {
+      PeerCursor.myCursor.role = PeerRole.GameMaster;
       const goblin = pieceWith('ゴブリン', '2d6+3 棍棒');
       const golem = pieceWith('ゴーレム', '2d6+6 岩の拳');
       const me = component.sendFrom;
@@ -1465,6 +1447,7 @@ describe('ChatWindowComponent', () => {
     });
 
     it('have a line said by its own piece pressed twice, the writer and what they were writing left as they were', async () => {
+      PeerCursor.myCursor.role = PeerRole.GameMaster;
       vi.spyOn(DiceBot, 'gameSystemForLineAsync').mockResolvedValue(null as never);
       const goblin = pieceWith('ゴブリン', '//修正=2\n2d6+{修正} 攻撃');
       const me = component.sendFrom;
@@ -1483,6 +1466,37 @@ describe('ChatWindowComponent', () => {
       expect(tab.chatMessages[0].sendFrom).toBe(goblin.identifier);
       expect([component.sendFrom, input().text]).toEqual([me, '巨体がゆっくりと立ち上がり']);
       expect(spoken).not.toHaveBeenCalled();
+    });
+
+    it('have a line said at one press on the mark at its end, what the writer was writing left as it was', async () => {
+      vi.spyOn(DiceBot, 'gameSystemForLineAsync').mockResolvedValue(null as never);
+      getOut(pieceWith('ゴブリン', '2d6+3 棍棒'));
+      input().text = '書きかけ';
+
+      pane()!.querySelector<HTMLButtonElement>('[data-testid="palette-line-send"]')!.click();
+      await vi.waitFor(() => expect(tab.chatMessages).toHaveLength(1));
+
+      expect(tab.chatMessages[0].text).toBe('2d6+3 棍棒');
+      expect(input().text).toBe('書きかけ');
+    });
+
+    it('have a player speak as a piece of theirs whose palette they get out, and not as one others hold', () => {
+      sitAsPlayerInRoom('me');
+      const me = component.sendFrom;
+      const theirs = pieceHeldBy('someone');
+      pieces.push(theirs);
+      getOut(theirs);
+      expect(component.sendFrom).toBe(me);
+
+      const own = pieceHeldBy('me');
+      pieces.push(own);
+      getOut(own);
+      expect(component.sendFrom).toBe(own.identifier);
+
+      component.sendFrom = me;
+      toggle()!.click();
+      toggle()!.click();
+      expect(component.sendFrom).toBe(own.identifier);
     });
 
     it('have the line put away by Escape wherever the keys are in the window', () => {
@@ -1550,19 +1564,6 @@ describe('ChatWindowComponent', () => {
       expect(toggle()).toBeNull();
     });
 
-    it('offer the faces of their pieces to speak as in the box, the reader’s own first', () => {
-      const goblin = pieceWith('ゴブリン');
-      getOut(goblin);
-      const faces = () => [...root().querySelectorAll<HTMLButtonElement>('[data-testid="chat-input-face"]')];
-      expect(faces().map((face) => face.getAttribute('aria-pressed'))).toEqual(['true', 'false']);
-
-      faces()[1].click();
-      fixture.detectChanges();
-
-      expect(component.sendFrom).toBe(goblin.identifier);
-      expect(faces().map((face) => face.getAttribute('aria-pressed'))).toEqual(['false', 'true']);
-    });
-
     it('are let out into a window of their own, which goes on with them, and taken back in from it', () => {
       const goblin = pieceWith('ゴブリン');
       getOut(goblin);
@@ -1611,91 +1612,65 @@ describe('ChatWindowComponent', () => {
 
       afterEach(() => vi.unstubAllGlobals());
 
-      const log = () => root().querySelector('[data-testid="chat-log-scroll"]')!.closest('.hidden');
+      const log = () => root().querySelector('[data-testid="chat-log-scroll"]')!;
       const folded = () => root().querySelector('[data-testid="chat-input-folded"]');
-
-      it('take its place, with the box folded to a row, and give it back from their head', () => {
-        measure(382);
-        getOut(pieceWith('ゴブリン', '2d6+3 棍棒'));
-        expect(pane()).not.toBeNull();
-        expect(log()).not.toBeNull();
-        expect(folded()).not.toBeNull();
-
-        root().querySelector<HTMLButtonElement>('[data-testid="chat-palette-back-to-log"]')!.click();
+      const dock = (side: DockSide) => {
+        const frame = { docking: () => ({ spot: { side } }), isFolded: () => false };
+        TestBed.inject(PanelService)['heldIn'].set(frame as unknown as PanelFrame);
         fixture.detectChanges();
-
-        expect(pane()).toBeNull();
-        expect(log()).toBeNull();
-        expect(folded()).toBeNull();
-      });
-
-      it('leave what comes in the log unread while it is out of view, the latest of it told in a row', () => {
-        measure(382);
-        getOut(pieceWith('ゴブリン', '2d6+3 棍棒'));
-
-        tab.addMessage({ from: 'someone', name: '誰か', text: '足音が近づく', timestamp: Date.now() } as never);
-        fixture.detectChanges();
-
-        expect(tab.unreadLength).toBe(1);
-        expect(root().querySelector('[data-testid="chat-latest-line"]')!.textContent).toContain('足音が近づく');
-        expect(root().querySelector('[data-testid="chat-palette-unseen"]')!.textContent).toBe('1');
-      });
+      };
 
       it.each([
-        ['the search', () => component.openSearch(), 'chat-search-bar'],
-        ['the bookmarks', () => component.toggleBookmarks(), 'chat-bookmark-list'],
-      ] as const)('give it back for %s, which opens in it', (_, open, opened) => {
-        measure(382);
+        ['wide', 990, 414],
+        ['narrow', 382, 620],
+        ['low', 990, 230],
+      ])('leave the log in view in a window that is %s', (_, width, height) => {
+        measure(width, height);
         getOut(pieceWith('ゴブリン', '2d6+3 棍棒'));
-        expect(log()).not.toBeNull();
 
-        open();
-        fixture.detectChanges();
-
-        expect(log()).toBeNull();
-        expect(root().querySelector(opened)).not.toBeNull();
+        expect(pane()).not.toBeNull();
+        expect(log().closest('.hidden')).toBeNull();
       });
 
-      it('give it back for a line turned to from elsewhere', () => {
-        measure(382);
-        getOut(pieceWith('ゴブリン', '2d6+3 棍棒'));
-        const line = tab.addMessage({ from: 'someone', name: '誰か', text: '足音', timestamp: Date.now() } as never)!;
+      it('stand in the strip under the table with the window docked at the side, nothing of its own given to them', () => {
+        const strip = TestBed.inject(ChatPaletteStripService);
+        const [show, leave] = [vi.spyOn(strip, 'show'), vi.spyOn(strip, 'leave')];
+        dock('right');
+        measure(458, 790);
+        const goblin = pieceWith('ゴブリン', '2d6+3 棍棒');
+        getOut(goblin);
+        TestBed.tick();
 
-        void component.jumpToBookmark(line);
-        fixture.detectChanges();
+        expect(pane()).toBeNull();
+        expect(folded()).toBeNull();
+        const [palettes] = show.mock.lastCall!;
+        expect(palettes.desk.current()).toBe(goblin);
 
-        expect(log()).toBeNull();
+        palettes.press({ sayers: [goblin.identifier], row: { text: '2d6+3 棍棒', kind: 'command', lineIndex: 0 } });
+        expect(input().text).toBe('2d6+3 棍棒');
+
+        palettes.hide();
+        TestBed.tick();
+        expect(leave).toHaveBeenLastCalledWith(palettes);
       });
 
-      it('tell of the latest line no more than the log would: no whisper to others, none taken back, no secret roll', () => {
-        measure(382);
-        getOut(pieceWith('ゴブリン', '2d6+3 棍棒'));
-        beMyself('me');
-        vi.spyOn(TestBed.inject(RolePermissionService), 'canSeeHidden').mockReturnValue(false);
-        const say = (text: string, more: object = {}) =>
-          tab.addMessage({ from: 'someone', name: '誰か', text, timestamp: Date.now(), ...more } as never)!;
-        const row = () => {
-          fixture.detectChanges();
-          return root().querySelector('[data-testid="chat-latest-line"]')!.textContent!;
-        };
-        say('足音が近づく');
+      it('have the tabs in the head of a column with the width for them, for the log to have their row', () => {
+        const row = () => root().querySelector('[data-testid="chat-dock-tabs"]');
+        dock('right');
 
-        say('鍵は渡すな', { to: 'another' });
-        expect(row()).toContain('足音が近づく');
-        expect(row()).not.toContain('鍵は渡すな');
+        measure(458, 790);
+        expect(row()).toBeNull();
+        expect(TestBed.inject(PanelService).headContent()).not.toBeNull();
 
-        say('言いすぎた').pseudoDelete(Date.now());
-        expect(row()).toContain('足音が近づく');
-
-        const roll = say('(2D6) → 7', { tag: 'system secret' });
-        expect(roll.isSecret).toBe(true);
-        expect(row()).toContain('シークレットダイス');
-        expect(row()).not.toContain('→ 7');
+        measure(320, 790);
+        expect(row()).not.toBeNull();
+        expect(TestBed.inject(PanelService).headContent()).toBeNull();
       });
 
-      it('unfold the box as the row is pressed, for the reader to write in', () => {
+      it('have the box folded to a row where they take its height, and open for the reader to write in', () => {
         measure(382);
         getOut(pieceWith('ゴブリン', '2d6+3 棍棒'));
+        expect(folded()).not.toBeNull();
 
         root().querySelector<HTMLButtonElement>('[data-testid="chat-input-unfold"]')!.click();
         fixture.detectChanges();
@@ -1704,21 +1679,27 @@ describe('ChatWindowComponent', () => {
         expect(pane()).not.toBeNull();
       });
 
-      it('go on in view as a window showing them is made small, and are out of it in one opened small', () => {
+      it('have the box open beside the log, but in a window made low', () => {
+        measure(990, 414);
+        getOut(pieceWith('ゴブリン', '2d6+3 棍棒'));
+        expect(folded()).toBeNull();
+
+        measure(990, 230);
+        expect(folded()).not.toBeNull();
+      });
+
+      it('have a floating window asked to stand wider for them, and no docked one', () => {
+        const asked: (number | null)[] = [];
+        TestBed.inject(PanelService).widenRequest$.subscribe((width) => asked.push(width));
         measure(642);
         getOut(pieceWith('ゴブリン', '2d6+3 棍棒'));
-        measure(382);
-        expect(log()).not.toBeNull();
+        expect(asked).toEqual([642 + 18 + 340 + 8]);
 
-        fixture.destroy();
-        fixture = TestBed.createComponent(ChatWindowComponent);
-        component = fixture.componentInstance;
-        component.chatTabidentifier = tab.identifier;
-        fixture.detectChanges();
-        measure(382);
+        toggle()!.click();
+        dock('right');
+        getOut(pieceWith('ゴーレム', '2d6 拳'));
 
-        expect(TestBed.inject(ChatPreferencesService).paletteShown()).toBe(true);
-        expect(pane()).toBeNull();
+        expect(asked).toEqual([1008, null]);
       });
     });
   });

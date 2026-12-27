@@ -10,9 +10,8 @@ import { ChatPaletteTabService } from '@axe/features/chat/chat-palette/chat-pale
 
 /**
  * What a list of a piece's chat palette shows: the palette's lines read for drawing, the tab of them
- * open and the headings folded shut, the same wherever the palette is listed - in its own panel, or
- * under the chat window's input - since the tab open and the folds are kept for the reader rather
- * than for the list.
+ * open and the headings folded shut, the same wherever the palette is listed, since the tab open and
+ * the folds are kept for the reader rather than for the list.
  *
  * Made where services can be injected, as a field of whatever lists the palette, and handed to the
  * list that draws it (`ChatPaletteListComponent`).
@@ -22,8 +21,15 @@ export class PaletteListView {
   private readonly folds = inject(PaletteFoldService);
   private readonly tabMemory = inject(ChatPaletteTabService);
 
-  /** @param character The piece whose palette is listed, or null to list nothing. */
-  constructor(readonly character: () => GameCharacter | null) {}
+  /**
+   * @param character The piece whose palette is listed, or null to list nothing.
+   * @param keeper The piece the tab open and the folds are kept for: one of a crowd for all of it, so that
+   * the list stays as it was while it is said as another of them.
+   */
+  constructor(
+    readonly character: () => GameCharacter | null,
+    private readonly keeper: () => GameCharacter | null = character
+  ) {}
 
   /** Every line of the palette, read for drawing; none without a piece or a palette. */
   readonly rows = computed((): PaletteRow[] => {
@@ -43,7 +49,7 @@ export class PaletteListView {
   readonly activeTab = computed(() => {
     const tabs = this.tabs();
     if (tabs.length < 1) return -1;
-    return Math.min(this.tabMemory.tabOf(this.character()?.identifier ?? ''), tabs.length - 1);
+    return Math.min(this.tabMemory.tabOf(this.keeper()?.identifier ?? ''), tabs.length - 1);
   });
 
   /** The rows of the tab open, or the whole palette where it has no tabs. */
@@ -59,7 +65,7 @@ export class PaletteListView {
   private readonly headingKeys = computed(() => paletteHeadingKeys(this.rows()));
 
   /** The keys of the headings this reader keeps folded in this piece's palette. */
-  private readonly foldedHeadings = computed(() => this.folds.foldedOf(this.character()?.name ?? ''));
+  private readonly foldedHeadings = computed(() => this.folds.foldedOf(this.keeper()?.name ?? ''));
 
   /** The rows drawn: those of the tab open, with the rows under a folded heading left out. */
   readonly drawnRows = computed((): PaletteRow[] =>
@@ -68,9 +74,9 @@ export class PaletteListView {
 
   /**
    * The name and the command of each line drawn that has both, by its line, its references filled in
-   * from the piece: what a list too narrow for the whole of a line shows (see `paletteLineFace`). A line
-   * with no name apart from its command stands whole as its name, where filling it in changes it. Worked
-   * out only while a list reads it, and again as the piece's data or palette changes.
+   * from the piece (see `paletteLineFace`). A line with no name apart from its command stands whole as its
+   * name, where filling it in changes it. Worked out only while a list reads it, and again as the piece's
+   * data or palette changes.
    */
   readonly faces = computed((): ReadonlyMap<number, PaletteLineFace> => {
     const piece = this.character();
@@ -97,17 +103,17 @@ export class PaletteListView {
   toggleFold(row: PaletteRow): void {
     const key = this.headingKeys().get(row.lineIndex);
     if (key === undefined) return;
-    this.folds.setFolded(this.character()?.name ?? '', key, !this.isFolded(row));
+    this.folds.setFolded(this.keeper()?.name ?? '', key, !this.isFolded(row));
   }
 
   /** Folds every heading of the palette shut, or opens them all. */
   foldAll(folded: boolean): void {
-    this.folds.setAllFolded(this.character()?.name ?? '', [...this.headingKeys().values()], folded);
+    this.folds.setAllFolded(this.keeper()?.name ?? '', [...this.headingKeys().values()], folded);
   }
 
   /** Opens a tab of the palette, and keeps it open for this piece while the page is. */
   chooseTab(index: number): void {
-    this.tabMemory.choose(this.character()?.identifier ?? '', index);
+    this.tabMemory.choose(this.keeper()?.identifier ?? '', index);
   }
 
   /**

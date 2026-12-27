@@ -3,10 +3,7 @@ import { TurnOrderService } from '@axe/application/turn/turn-order.service';
 import { ObjectStore } from '@axe/core/sync/object-store';
 import { GameCharacter } from '@axe/domain/character/game-character';
 import { PeerCursor } from '@axe/domain/peer/peer-cursor';
-import {
-  ChatPalettePaneComponent,
-  type PaletteLinePicked,
-} from '@axe/features/chat/chat-palette/chat-palette-pane.component';
+import { ChatPalettePaneComponent } from '@axe/features/chat/chat-palette/chat-palette-pane.component';
 import { PaletteDesk } from '@axe/features/chat/chat-palette/palette-desk';
 import { TEST_PROVIDERS } from '@axe/testing/test-providers';
 
@@ -14,13 +11,21 @@ describe('ChatPalettePaneComponent', () => {
   let fixture: ComponentFixture<ChatPalettePaneComponent>;
   let component: ChatPalettePaneComponent;
   let desk: PaletteDesk;
-  let measure: (width: number) => void;
   const made: GameCharacter[] = [];
 
   const root = () => fixture.nativeElement as HTMLElement;
   const all = <T extends HTMLElement>(selector: string) => [...root().querySelectorAll<T>(selector)];
   const pieces = () => all<HTMLButtonElement>('[data-testid="palette-piece"]');
   const names = () => all('[data-testid="palette-line-name"]').map((name) => name.textContent);
+  /** Buttons by what they say, the one held down with a star after it. */
+  const said = (buttons: readonly HTMLElement[]) =>
+    buttons.map((one) => {
+      const read = one.cloneNode(true) as HTMLElement;
+      for (const unread of read.querySelectorAll('[aria-hidden]')) unread.remove();
+      return read.textContent!.trim() + (one.getAttribute('aria-pressed') === 'true' ? '*' : '');
+    });
+  const tabs = () => said(pieces());
+  const crowd = () => said(all('[data-testid="palette-crowd"] button'));
 
   function piece(name: string, palette: string): GameCharacter {
     const character = GameCharacter.create(name, 1, '');
@@ -30,132 +35,119 @@ describe('ChatPalettePaneComponent', () => {
   }
 
   beforeEach(() => {
-    const told: ((entries: unknown[]) => void)[] = [];
-    vi.stubGlobal(
-      'ResizeObserver',
-      class {
-        constructor(tell: (entries: unknown[]) => void) {
-          told.push(tell);
-        }
-        observe(): void {}
-        disconnect(): void {}
-      }
-    );
     PeerCursor.createMyCursor();
     TestBed.configureTestingModule({ imports: [ChatPalettePaneComponent], providers: [...TEST_PROVIDERS] });
     desk = TestBed.runInInjectionContext(() => new PaletteDesk());
     fixture = TestBed.createComponent(ChatPalettePaneComponent);
     component = fixture.componentInstance;
     fixture.componentRef.setInput('desk', desk);
-    measure = (width) => {
-      told[0]([{ contentRect: { width, height: 400 } }]);
-      fixture.detectChanges();
-    };
   });
 
   afterEach(() => {
     fixture.destroy();
-    vi.unstubAllGlobals();
     vi.restoreAllMocks();
     for (const character of made.splice(0)) ObjectStore.instance.remove(character);
   });
 
-  it('shows the palette turned to, and turns to another from its face', () => {
+  it('names every palette out, shows the one turned to, and turns to another from its name', () => {
     const goblin = piece('ゴブリン', '2d6+3 棍棒');
     const golem = piece('ゴーレム', '2d6+6 岩の拳');
     for (const one of [goblin, golem]) desk.open(one.identifier);
-    measure(760);
-    expect(component.shown()).toEqual([golem]);
+    fixture.detectChanges();
+    expect(tabs()).toEqual(['ゴブリン', 'ゴーレム*']);
+    expect(names()).toEqual(['岩の拳']);
 
     pieces()[0].click();
     fixture.detectChanges();
 
-    expect(component.shown()).toEqual([goblin]);
-    expect(pieces().map((face) => face.getAttribute('aria-pressed'))).toEqual(['true', 'false']);
-    expect(root().querySelector('[data-line="0"]')!.textContent).toBe('2d6+3 棍棒');
+    expect(tabs()).toEqual(['ゴブリン*', 'ゴーレム']);
+    expect(names()).toEqual(['棍棒']);
   });
 
-  it('tells of a line pressed with the piece in whose palette it stands, whichever it is turned to', () => {
+  it('tells of a line pressed, or said at one press, with the piece in whose palette it stands', () => {
     const goblin = piece('ゴブリン', '2d6 攻撃');
-    const golem = piece('ゴーレム', '2d6 攻撃');
-    for (const one of [goblin, golem]) desk.open(one.identifier);
-    desk.sideBySide.set(true);
-    measure(760);
-    const picked: PaletteLinePicked[] = [];
-    component.picked.subscribe((line) => picked.push(line));
+    desk.open(goblin.identifier);
+    fixture.detectChanges();
+    const told: [string, readonly string[], string][] = [];
+    component.picked.subscribe(({ sayers, row }) => told.push(['put', sayers, row.text]));
+    component.said.subscribe(({ sayers, row }) => told.push(['say', sayers, row.text]));
 
-    for (const line of all('[data-line="0"]')) line.click();
+    all('[data-testid="palette-line-put"]')[0].click();
+    all('[data-testid="palette-line-send"]')[0].click();
 
-    expect(picked.map(({ piece: owner, row }) => [owner, row.text])).toEqual([
-      [goblin, '2d6 攻撃'],
-      [golem, '2d6 攻撃'],
+    expect(told).toEqual([
+      ['put', [goblin.identifier], '2d6 攻撃'],
+      ['say', [goblin.identifier], '2d6 攻撃'],
     ]);
   });
 
-  it('stands as many palettes side by side as the pane has room for, each under its name', () => {
-    for (const name of ['ゴブリン', 'ゴーレム', '騎士']) desk.open(piece(name, '2d6+3 攻撃').identifier);
-    desk.sideBySide.set(true);
-    measure(760);
-    expect(component.shown()).toHaveLength(3);
-    expect(all('[data-testid="palette-piece-name"]').map((name) => name.textContent!.trim())).toEqual([
-      'ゴブリン',
-      'ゴーレム',
-      '騎士',
-    ]);
-
-    measure(500);
-    expect(component.shown()).toHaveLength(2);
-    measure(260);
-    expect(component.shown()).toHaveLength(1);
-  });
-
-  it('shows the name of a line before its command where the list is narrow, filled in, and the line as written where not', () => {
-    const knight = piece('騎士', '//威力=7\n2d6+{威力} 精密射撃 命中\n「行くぞ」');
-    desk.open(knight.identifier);
-    measure(264);
-    expect(names()).toEqual(['精密射撃 命中']);
-    expect(root().querySelector('[data-line="1"]')!.textContent).toContain('2d6+7');
-    expect(root().querySelector('[data-line="1"]')!.getAttribute('title')).toBe('2d6+{威力} 精密射撃 命中');
-    expect(root().querySelector('[data-line="2"]')!.textContent).toBe('「行くぞ」');
-
-    measure(760);
-    expect(names()).toEqual([]);
-    expect(root().querySelector('[data-line="1"]')!.textContent).toBe('2d6+{威力} 精密射撃 命中');
-  });
-
-  it('gives a palette being written the pane to itself, and the others their places back after', () => {
-    const goblin = piece('ゴブリン', '2d6 攻撃');
-    const golem = piece('ゴーレム', '2d6 攻撃');
-    for (const one of [goblin, golem]) desk.open(one.identifier);
-    desk.sideBySide.set(true);
-    measure(760);
-
-    all<HTMLButtonElement>('[data-action="edit-palette"]')[0].click();
+  it('stands a crowd played from one palette as one, with a row for which of them says the lines', () => {
+    const [b, a] = ['ゴブリンB', 'ゴブリンA'].map((name) => piece(name, '2d6 攻撃'));
+    desk.open(b.identifier);
     fixture.detectChanges();
-    expect(component.shown()).toEqual([goblin]);
-    expect(desk.written()).toBe(goblin.identifier);
+    const told: (readonly string[])[] = [];
+    component.picked.subscribe(({ sayers }) => told.push(sayers));
+    const press = () => all('[data-testid="palette-line-put"]')[0].click();
+    expect(tabs()).toEqual(['ゴブリン×2*']);
+    expect(crowd()).toEqual(['A', 'B*', '全員']);
+    const list = root().querySelector('chat-palette-column');
 
-    all<HTMLButtonElement>('[data-action="edit-palette"]')[0].click();
+    press();
+    all('[data-testid="palette-crowd-member"]')[0].click();
     fixture.detectChanges();
-    expect(component.shown()).toEqual([goblin, golem]);
-    expect(desk.written()).toBeNull();
+    press();
+    all('[data-testid="palette-crowd-all"]')[0].click();
+    fixture.detectChanges();
+    press();
+
+    expect(told).toEqual([[b.identifier], [a.identifier], [a.identifier, b.identifier]]);
+    expect(crowd()).toEqual(['A', 'B', '全員*']);
+    expect(root().querySelector('chat-palette-column')).toBe(list);
   });
 
-  it('marks the piece whose turn it is', () => {
-    const goblin = piece('ゴブリン', '2d6 攻撃');
-    const golem = piece('ゴーレム', '2d6 攻撃');
-    for (const one of [goblin, golem]) desk.open(one.identifier);
+  it('shows the name of a line before its command, its references filled in, and tells the line as written', () => {
+    desk.open(piece('騎士', '//威力=7\n2d6+{威力} 精密射撃 命中\n「行くぞ」').identifier);
+    fixture.detectChanges();
+
+    expect(names()).toEqual(['精密射撃 命中', '「行くぞ」']);
+    const line = root().querySelector('[data-line="1"]')!;
+    expect(line.querySelector('[data-testid="palette-line-formula"]')!.textContent).toBe('2d6+7');
+    expect(line.querySelector('button')!.title).toBe('2d6+{威力} 精密射撃 命中');
+  });
+
+  it('marks the piece whose turn it is, and the one of a crowd', () => {
+    const goblin = piece('ゴブリンA', '2d6 攻撃');
+    piece('ゴブリンB', '2d6 攻撃');
+    for (const one of [piece('ゴーレム', '2d6 拳'), goblin]) desk.open(one.identifier);
     vi.spyOn(TestBed.inject(TurnOrderService), 'currentIdentifier', 'get').mockReturnValue(goblin.identifier);
-    measure(760);
+    fixture.detectChanges();
 
-    expect(pieces().map((face) => face.querySelector('[data-testid="palette-piece-on-turn"]') !== null)).toEqual([
-      true,
-      false,
-    ]);
+    const marked = (face: Element) => face.querySelector('[data-testid="palette-piece-on-turn"]') !== null;
+    expect(pieces().map(marked)).toEqual([false, true]);
+    expect(
+      all('[data-testid="palette-crowd-member"]').map((one) => one.querySelector('[role="img"]') !== null)
+    ).toEqual([true, false]);
+  });
+
+  it('has what finds a line in the one row of a strip, and in a row of its own over the lines elsewhere', async () => {
+    desk.open(piece('騎士', '◆攻撃\n2d6 斬る').identifier);
+    fixture.detectChanges();
+    const inFirstRow = () =>
+      root().querySelector('[data-testid="palette-pieces"] [data-testid="palette-search-open"]') !== null;
+    expect(inFirstRow()).toBe(false);
+    expect(all('[data-testid="palette-heading-chip"]').map((chip) => chip.textContent!.trim())).toEqual(['攻撃']);
+
+    fixture.componentRef.setInput('flows', true);
+    fixture.detectChanges();
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    expect(inFirstRow()).toBe(true);
+    expect(all('[data-testid="palette-heading-chip"]')).toEqual([]);
   });
 
   it('says how to get a palette out while none is', () => {
-    measure(264);
+    fixture.detectChanges();
 
     expect(root().querySelector('ui-empty-state')).not.toBeNull();
     expect(pieces()).toEqual([]);

@@ -26,7 +26,7 @@ export interface ObjectPanelPlace {
 
 const CHARACTER_SHEET_SIZE: ObjectPanelSize = { width: 800, height: 600 };
 const CHARACTER_SHEET_OFFSET = { x: 800, y: 300 };
-const CHAT_PALETTE_SIZE: ObjectPanelSize = { width: 760, height: 500 };
+const CHAT_PALETTE_SIZE: ObjectPanelSize = { width: 360, height: 560 };
 const REMOTE_CONTROLLER_SIZE: ObjectPanelSize = { width: 700, height: 600 };
 const REMOTE_CONTROLLER_OFFSET = { x: 250, y: 175 };
 /** The sheet of a picture laid on the floor, opened by the pointer. */

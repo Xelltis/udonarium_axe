@@ -1854,19 +1854,78 @@ describe('VisualNovelOverlayComponent', () => {
       await vi.waitFor(() => expect(sendSpy).toHaveBeenCalled(), { timeout: 5000 });
     }
 
-    it('lists it with its headings and puts a line pressed into the input', () => {
-      component.togglePalette();
-      fixture.detectChanges();
-      const list = (fixture.nativeElement as HTMLElement).querySelector<HTMLElement>('chat-palette-list')!;
-      expect(list.querySelector('[data-testid="palette-heading"]')!.textContent).toContain('攻撃');
-      const line = list.querySelector<HTMLElement>('[data-testid="palette-line-name"]')!;
-      expect(line.textContent).toBe('斬る');
+    const inNovel = <T extends HTMLElement>(testId: string) =>
+      (fixture.nativeElement as HTMLElement).querySelector<T>(`[data-testid="${testId}"]`);
 
-      line.click();
+    function getOut(): void {
+      inNovel('vn-palette-toggle')!.click();
+      fixture.detectChanges();
+    }
+
+    it('lists it with its headings, and puts a line pressed in the input for its piece to say, the list left out', () => {
+      component.text.set('書きかけ');
+      getOut();
+      expect(inNovel('palette-heading')!.textContent).toContain('攻撃');
+      expect(inNovel('palette-line-name')!.textContent).toBe('斬る');
+      expect(inNovel('vn-speaker')).not.toBeNull();
+
+      inNovel('palette-line-put')!.click();
       fixture.detectChanges();
 
       expect(component.text()).toBe('2d6+{斬撃力} 斬る');
-      expect((fixture.nativeElement as HTMLElement).querySelector('chat-palette-list')).toBeNull();
+      expect(inNovel('vn-lent-line')!.textContent).toContain('パレットテストの行');
+      expect(inNovel<HTMLInputElement>('vn-message')!.selectionStart).toBe('2d6+{斬撃力}'.length);
+      expect(inNovel('chat-palette-list')).not.toBeNull();
+    });
+
+    it('sends a line pressed twice, or its mark once, as its piece, and goes on with what was being written', async () => {
+      const writer = GameCharacter.create('語り手', 1, addImage());
+      getOut();
+      component.sendFrom = writer.identifier;
+      component.text.set('書きかけ');
+      const sender = () => sendSpy.mock.lastCall![3];
+
+      inNovel('palette-line-put')!.click();
+      inNovel('palette-line-put')!.click();
+      await vi.waitFor(() => expect(said()).toEqual(['2d6+12 斬る']), { timeout: 5000 });
+      expect(sender()).toBe(piece.identifier);
+      inNovel('palette-line-send')!.click();
+      await vi.waitFor(() => expect(said()).toHaveLength(2), { timeout: 5000 });
+
+      expect([component.sendFrom, component.text()]).toEqual([writer.identifier, '書きかけ']);
+      writer.destroy();
+    });
+
+    it('puts a line away with Escape in the input, before anything is closed', () => {
+      component.text.set('書きかけ');
+      getOut();
+      inNovel('palette-line-put')!.click();
+      fixture.detectChanges();
+
+      inNovel('vn-message')!.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+      fixture.detectChanges();
+
+      expect(component.text()).toBe('書きかけ');
+      expect(inNovel('vn-palette')).not.toBeNull();
+    });
+
+    it('comes out as it is asked for from elsewhere, and goes along with a piece chosen without coming out', () => {
+      const other = GameCharacter.create('別のコマ', 1, addImage());
+      const novel = TestBed.inject(ChatPaletteRegistryService).active()!;
+      novel.goAlong!(other.identifier);
+      fixture.detectChanges();
+      expect(component.sendFrom).toBe(other.identifier);
+      expect(inNovel('vn-palette')).toBeNull();
+
+      novel.openPalette(piece.identifier);
+      fixture.detectChanges();
+      expect(inNovel('vn-palette')).not.toBeNull();
+      expect(novel.showsPalette(piece.identifier)).toBe(true);
+
+      novel.putPaletteAway();
+      fixture.detectChanges();
+      expect(inNovel('vn-palette')).toBeNull();
+      other.destroy();
     });
 
     it('fills a line’s references in from the piece as it sends, and leaves one nothing answers as typed', async () => {

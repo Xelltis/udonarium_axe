@@ -92,8 +92,9 @@ test.describe('the number to beat', () => {
     const box = chatInput(window);
     const found = window.getByTestId('chat-input-target-number-select').locator('option').first();
 
-    // The faces are the reader's own and those of the pieces whose palettes are out.
-    await window.getByTestId('chat-input-face').nth(1).click();
+    await window.getByTestId('chat-input-speaker').click();
+    const speakers = window.getByTestId('chat-input-speakers').getByTestId('chat-pick-list-row');
+    await speakers.filter({ hasNotText: 'プレイヤー' }).first().click();
     await box.fill('2d6>={目標値} 探索');
     await expect(found).toHaveText(/13.*示した目標値/);
     await box.press('Enter');

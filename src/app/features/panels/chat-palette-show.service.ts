@@ -36,7 +36,9 @@ export class ChatPaletteShowService {
    * comes into view for it: whoever has them put away chose a character, not a palette.
    */
   goAlong(character: GameCharacter): void {
-    this.registry.goingAlong()?.openPalette(character.identifier);
+    const standing = this.registry.goingAlong();
+    if (standing?.goAlong) standing.goAlong(character.identifier);
+    else standing?.openPalette(character.identifier);
   }
 
   /** Shows the chat palette of a character as {@link show} does, or takes it out of view where it is in view. */

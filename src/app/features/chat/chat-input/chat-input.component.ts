@@ -61,6 +61,8 @@ import { composeChatOutgoing, composeStampOutgoing } from '@axe/domain/chat/chat
 import { ChatOutgoing } from '@axe/domain/chat/chat-outgoing';
 import { ChatTab } from '@axe/domain/chat/chat-tab';
 import { inlineStampsAlone, inlineStampToken, isInlineStampId } from '@axe/domain/chat/inline-stamp';
+import { crowdKindOf } from '@axe/domain/chat/palette-crowd';
+import { commandEndOf } from '@axe/domain/chat/palette-line-face';
 import { stampOf } from '@axe/domain/chat/stamp-catalog';
 import { holdsTargetNumber, mayPinTargetNumber } from '@axe/domain/chat/target-number';
 import { recipientsOf } from '@axe/domain/chat/whisper-recipients';
@@ -130,9 +132,6 @@ const POPOVER_WIDTHS: Record<InputPopover, number> = {
   staging: 300,
   target: 260,
 };
-
-/** How many pieces the faces to speak as offer beside this seat's own, in a row with room for them. */
-const FACES_MOST = 4;
 
 /**
  * The keys the box answers to, each with what it does, as the list opened from the bar of buttons
@@ -609,10 +608,6 @@ export class ChatInputComponent {
    * palette is.
    */
   readonly listsSilent = input(false);
-  /** The pieces whose palettes are out beside the box, whose faces it offers to speak as at a press. */
-  readonly faces = input<readonly GameCharacter[]>([]);
-  /** The piece among {@link faces} whose palette is turned to, the one offered where there is room for one. */
-  readonly facing = input<GameCharacter | null>(null);
   readonly disableQuote = input(false);
   /**
    * Packs the input down for a panel whose own list needs the room: less space round it, and a box
@@ -765,14 +760,21 @@ export class ChatInputComponent {
     this.sendFromChange.emit(sendFrom);
   }
 
-  /** The piece whose line is in the box, as its name is shown, or null while the box holds the writer's own. */
+  /**
+   * Who says the line in the box, as shown: a piece by its name, or a crowd by what its kind is called;
+   * null while the box holds the writer's own.
+   */
   protected readonly lineOwnerName = computed(() => {
     const owner = this.lentLine.owner();
     if (owner === null) return null;
     this.objectChange.versionOf(owner)();
     this.objectChange.trackMyCursor();
     const piece = this.objectStore.get(owner);
-    return piece instanceof GameCharacter ? this.names.shown(piece) : '';
+    if (!(piece instanceof GameCharacter)) return '';
+    const name = this.names.shown(piece);
+    return this.lentLine.owners().length > 1
+      ? this.t('feature.chat.palette.sayAsAllOf', { name: crowdKindOf(name) })
+      : name;
   });
 
   /** What the writer has written: what is in the box, or what was put by for a piece's line in it. */
@@ -782,16 +784,29 @@ export class ChatInputComponent {
   readonly holdsLentLine = computed(() => this.lentLine.owner() !== null);
 
   /**
-   * Puts a line of a piece's palette in the box, to be said as that piece whoever writes in the box.
-   * What was being written is put by, and comes back with the writer once the line is sent or put
+   * Puts a line of a palette in the box, to be said as its piece, or as each of the pieces told where
+   * they are more than one, whoever writes in the box. What was being written is put by, and comes back with the writer once the line is sent or put
    * away; what the writer is answering or quoting waits for it as well.
    */
-  putLine(owner: string, text: string): void {
+  putLine(owners: readonly string[], text: string): void {
+    if (owners.length < 1) return;
     // Held at the height it had, so that what a line is pressed in is not pushed from under the pointer.
-    if (!this.holdsLentLine()) this.heldHeight.set(this.richBox()?.nativeElement.offsetHeight || null);
+    if (this.heldHeight() === null) this.heldHeight.set(this.richBox()?.nativeElement.offsetHeight || null);
     this.putIn.set(true);
-    this.lentLine.lay(owner, this.text);
+    this.lentLine.lay(owners, this.text);
     this.text = text;
+  }
+
+  /**
+   * Puts the caret in the box after the command of the line in it, for a figure to be added to the roll:
+   * after the name at its end, `+2` would be words and not count.
+   */
+  caretAfterCommand(): void {
+    const field = this.textField();
+    if (!field) return;
+    const at = commandEndOf(this.text);
+    field.focus();
+    field.setText(this.text, { from: at, to: at });
   }
 
   /** Puts a piece's line in the box away unsent, and brings back what was being written. */
@@ -821,13 +836,15 @@ export class ChatInputComponent {
     this.kickCalcFitHeight();
   }
 
-  /** Puts a line away whose piece is gone, or may no longer be spoken as by this seat. */
+  /** Has a line said no longer by a piece that is gone, or that this seat may not speak as, and puts it away with the last. */
   private dropLineOfLostPiece(): void {
-    const owner = this.lentLine.owner();
-    if (owner === null) return;
-    if (!(this.objectStore.get(owner) instanceof GameCharacter) || !this.speakers.maySpeakAs(owner)) {
-      this.putLineAway();
-    }
+    const owners = this.lentLine.owners();
+    const left = owners.filter(
+      (owner) => this.objectStore.get(owner) instanceof GameCharacter && this.speakers.maySpeakAs(owner)
+    );
+    if (left.length === owners.length) return;
+    if (left.length > 0) this.lentLine.narrowTo(left);
+    else this.putLineAway();
   }
 
   readonly sendToInput = input('', { alias: 'sendTo' });
@@ -1246,46 +1263,6 @@ export class ChatInputComponent {
     });
   });
 
-  /**
-   * The faces to speak as at a press: this seat's own and those of the pieces whose palettes are out,
-   * the one speaking pressed. Where the row has no room for them all, it offers this seat and the piece
-   * whose palette is turned to, and docked, where the speaker's face stands large, only the other of
-   * the two. None while no palette is out.
-   */
-  protected readonly speakerFaces = computed<ChatPickRow[]>(() => {
-    const facing = this.facing();
-    const all = this.faces().filter((piece) => this.listsSilent() || !piece.nonTalkFlag);
-    if (all.length === 0) return [];
-    this.language.currentLang();
-    this.objectChange.fileVersion();
-    this.objectChange.trackMyCursor();
-    const one = this.boxFullWidth() || this.docked() !== null;
-    const first = all.slice(0, FACES_MOST);
-    const pieces = one
-      ? all.filter((piece) => piece === facing)
-      : facing && all.includes(facing) && !first.includes(facing)
-        ? [...first.slice(0, FACES_MOST - 1), facing]
-        : first;
-    const me = this.myPeer;
-    const rows: ChatPickRow[] = [
-      { id: me.identifier, name: me.name, face: { url: me.image?.url ?? '', ink: chatColorOf(me, 0) } },
-      ...pieces.map((piece) => {
-        this.objectChange.versionOf(piece.identifier)();
-        return {
-          id: piece.identifier,
-          name: this.names.shown(piece),
-          face: { url: piece.imageFile?.url ?? '', ink: chatColorOf(piece, 0) },
-        };
-      }),
-    ];
-    return this.docked() ? rows.filter((row) => row.id !== this._sendFrom()).slice(0, 1) : rows;
-  });
-
-  /** The first letter of a name, drawn on its colour where a face has no picture. */
-  protected initialOf(name: string): string {
-    return [...name.trim()][0] ?? '';
-  }
-
   /** Whom the line goes to, as its button says it and its list offers it. */
   protected readonly targets = new ChatTargetChoices({
     chosen: () => this._sendTo(),
@@ -1471,7 +1448,7 @@ export class ChatInputComponent {
       this.textField()?.setText('', undefined, false);
       this.previousWritingLength = 0;
       this.kickCalcFitHeight();
-      this.sendStamp(lone);
+      this.forEachSayer(() => this.sendStamp(lone));
       this.putLineAway();
       return;
     }
@@ -1490,6 +1467,19 @@ export class ChatInputComponent {
     return this.stampRules.allows('line', stampId) && stampOf(stampId) ? stampId : null;
   }
 
+  /** Does what sends a line once for whoever the box speaks as, or for each of the pieces its line is said as in turn. */
+  private forEachSayer(send: () => void): void {
+    const owners = this.lentLine.owners();
+    if (owners.length < 2) {
+      send();
+      return;
+    }
+    for (const owner of owners) {
+      this.lentLine.narrowTo([owner]);
+      send();
+    }
+  }
+
   /**
    * Sends what the box holds, with the number to beat the reader picked for it where they picked
    * one and the staging picked for it, and clears the box, the reply, the quote, the pick and the
@@ -1501,25 +1491,30 @@ export class ChatInputComponent {
 
     this.chatHistory.push(this.text);
 
-    const draft = {
+    const said = {
       text: this.text,
-      sendFrom: this.sendFrom,
       sendTo: this.sendTo,
-      portraitIndex: this.portraitIndex,
-      color: this.selectChatColor,
-      bubbles: this.colors.selectedBubbles,
       replyTo: lent ? '' : (this.replyTarget()?.identifier ?? ''),
       quoteOf: lent ? '' : (this.quoteTarget()?.identifier ?? ''),
       toTicker: this.showsTickerSwitch() && this.sendsToTicker(),
       targetNumber: this.lintSession.targetNumber()?.chosen?.total,
       vnEmote: this.staging.code(),
     };
+    this.forEachSayer(() => {
+      const draft = {
+        ...said,
+        sendFrom: this.sendFrom,
+        portraitIndex: this.portraitIndex,
+        color: this.selectChatColor,
+        bubbles: this.colors.selectedBubbles,
+      };
+      DiceBot.gameSystemForLineAsync(this.gameType, draft.text)
+        .then((gameSystem) => this.chat.emit(composeChatOutgoing({ ...draft, gameSystem })))
+        .catch((reason: unknown) => Logger.error('[ChatInput] 発言を送れませんでした', reason));
+    });
     this.whisperTargets.noteWhispered(this.sendTo);
     this.chosenTargetNumber.set('');
     this.staging.reset();
-    DiceBot.gameSystemForLineAsync(this.gameType, draft.text)
-      .then((gameSystem) => this.chat.emit(composeChatOutgoing({ ...draft, gameSystem })))
-      .catch((reason: unknown) => Logger.error('[ChatInput] 発言を送れませんでした', reason));
     this.text = '';
     this.textField()?.setText('', undefined, false);
     this.previousWritingLength = this.text.length;

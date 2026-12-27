@@ -5502,8 +5502,7 @@
         "titleWithCount": "{{title}} ({{count}})",
         "palette": "Palette",
         "paletteTooltip": "Show or hide chat palettes",
-        "paletteEdge": "Edge between the log and the palettes",
-        "backToLog": "Log"
+        "paletteEdge": "Edge between the log and the palettes"
       },
       "search": {
         "button": "Search",
@@ -5596,7 +5595,6 @@
         "lentLine": "{{name}}’s line",
         "lentLineHint": "{{name}} says this line. Once it is sent, or put away with ×, the speaker and what you were writing come back",
         "lentLineAway": "Put it away and go back to what you were writing",
-        "speakAs": "Speak as {{name}}",
         "writeAs": "Write as {{name}}"
       },
       "decoration": {
@@ -5755,9 +5753,18 @@
         "pieces": "Pieces with their palettes open",
         "onTurn": "On turn",
         "addPiece": "Add or remove pieces",
-        "sideBySide": "Show palettes side by side",
+        "sayAsAllOf": "{{name}} (all)",
+        "sayNow": "Send at once",
+        "sayNowOf": "Send “{{name}}” at once",
+        "rolledBy": "Rolled by",
+        "everyoneOfKind": "All",
+        "sayAsAllTitle": "Each of the {{count}} rolls",
+        "editingAll": "Editing for all {{count}}",
+        "stripEdge": "Height of the palettes",
+        "putAway": "Put the palettes away",
         "noPiecesOut": "Choose a piece with + to see its chat palette here",
         "saidIn": "Say in",
+        "saidInChat": "The lines you press go into the box of the chat window.",
         "backToChat": "Put back in the chat",
         "letOut": "Move to its own window",
         "panelTitleMany": "Chat palettes of {{name}} and {{count}} more"
@@ -6444,7 +6451,6 @@
       "flipOn": "Flipped",
       "flipOff": "Normal",
       "palette": "Chat palette",
-      "paletteEmpty": "Palette is empty",
       "playbackSpeed": "Playback speed",
       "sheet": "Open character sheet",
       "inputPlaceholderCompact": "Type a message",

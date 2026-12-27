@@ -5502,8 +5502,7 @@
         "titleWithCount": "{{title}}（{{count}}）",
         "palette": "範本",
         "paletteTooltip": "顯示或隱藏發言範本",
-        "paletteEdge": "聊天記錄與範本的分界",
-        "backToLog": "記錄"
+        "paletteEdge": "聊天記錄與範本的分界"
       },
       "search": {
         "button": "搜尋",
@@ -5596,7 +5595,6 @@
         "lentLine": "{{name}}的發言",
         "lentLineHint": "這一行由{{name}}說出。發送或按×後，說話者和寫到一半的內容會恢復原樣",
         "lentLineAway": "放棄這一行，回到寫到一半的內容",
-        "speakAs": "以{{name}}的身份說話",
         "writeAs": "以{{name}}的身份輸入"
       },
       "decoration": {
@@ -5755,9 +5753,18 @@
         "pieces": "打開著發言範本的棋子",
         "onTurn": "目前行動",
         "addPiece": "新增或移除棋子",
-        "sideBySide": "並排顯示發言範本",
+        "sayAsAllOf": "{{name}}（全體）",
+        "sayNow": "立即傳送",
+        "sayNowOf": "立即傳送「{{name}}」",
+        "rolledBy": "擲骰者",
+        "everyoneOfKind": "全體",
+        "sayAsAllTitle": "{{count}}個棋子各自擲骰",
+        "editingAll": "正在編輯{{count}}個棋子的範本",
+        "stripEdge": "範本的高度",
+        "putAway": "收起發言範本",
         "noPiecesOut": "用＋選擇棋子後，它的發言範本會出現在這裡",
         "saidIn": "發送到",
+        "saidInChat": "按下的內容會填入聊天視窗的輸入框。",
         "backToChat": "放回聊天視窗",
         "letOut": "移到單獨的視窗",
         "panelTitleMany": "{{name}}和另外{{count}}個棋子的發言範本"
@@ -6444,7 +6451,6 @@
       "flipOn": "翻轉中",
       "flipOff": "普通",
       "palette": "發言範本",
-      "paletteEmpty": "範本是空的",
       "playbackSpeed": "播放速度",
       "sheet": "參照角色卡",
       "inputPlaceholderCompact": "輸入訊息",

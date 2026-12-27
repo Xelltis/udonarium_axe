@@ -186,7 +186,10 @@
   </div>
 }
 
-<div class="pointer-events-none absolute inset-x-0 top-[10dvh] bottom-0 overflow-hidden">
+<div
+  class="pointer-events-none absolute inset-x-0 top-[10dvh] bottom-0 overflow-hidden"
+  [style.right.px]="sceneRight()"
+>
   @for (burst of focusBurst(); track burst.key) {
     <div class="vn-focus-lines absolute inset-0" data-testid="vn-focus-lines" [style.--vn-focus-x.%]="burst.left"></div>
   }
@@ -259,7 +262,10 @@
 </div>
 
 @if (isPopover('slotGuide')) {
-  <div class="pointer-events-auto absolute inset-x-0 top-[10dvh] bottom-[15dvh] z-40 overflow-hidden">
+  <div
+    class="pointer-events-auto absolute inset-x-0 top-[10dvh] bottom-[15dvh] z-40 overflow-hidden"
+    [style.right.px]="sceneRight()"
+  >
     @for (slotIndex of slotIndexes; track slotIndex) {
       <button
         type="button"
@@ -338,6 +344,7 @@
 @if (speechLayout() === 'adv') {
   <div
     class="pointer-events-auto absolute inset-x-[4%] bottom-[15dvh] z-30 cursor-pointer select-none"
+    [style.right]="sceneRight() ? sceneRight() + 16 + 'px' : null"
     [class.animate-vn-leave]="isLeavingLine()"
     (click)="onMessageClick()"
     (wheel)="onMessageWheel($event)"
@@ -372,6 +379,7 @@
 
 @if (speechLayout() === 'nvl') {
   <div
+    [style.right.px]="sceneRight()"
     class="pointer-events-auto absolute inset-x-0 top-[8dvh] bottom-[14dvh] z-30 cursor-pointer px-[8%] select-none"
     [class.animate-vn-leave]="isLeavingLine()"
     (click)="onMessageClick()"
@@ -401,6 +409,7 @@
 
 @if (narrationKind(); as kind) {
   <div
+    [style.right.px]="sceneRight()"
     class="pointer-events-auto absolute inset-x-0 top-[32dvh] z-30 cursor-pointer select-none"
     (click)="onMessageClick()"
     (wheel)="onMessageWheel($event)"
@@ -538,6 +547,7 @@
 }
 
 <div
+  [style.right.px]="sceneRight()"
   class="absolute inset-x-0 bottom-0 z-50 pr-[max(4%,env(safe-area-inset-right))] pb-[max(0.75rem,env(safe-area-inset-bottom))] pl-[max(4%,env(safe-area-inset-left))]"
   [style.bottom.px]="keyboardInset()"
 >
@@ -755,37 +765,18 @@
             </button>
           </span>
         }
-        <div class="relative">
-          <button
-            type="button"
-            class="text-ui-dim hover:text-ui-accent hover:bg-ui-accent-bg rounded-ui flex size-8 cursor-pointer items-center justify-center border-0 bg-transparent transition-[color,background] [&_i]:text-[18px]"
-            [class.text-ui-accent!]="isPopover('palette')"
-            [title]="'feature.visualNovel.palette' | transloco"
-            [attr.aria-label]="'feature.visualNovel.palette' | transloco"
-            (click)="togglePalette()"
-          >
-            <i class="material-icons">menu_book</i>
-          </button>
-          @if (isPopover('palette')) {
-            <div
-              class="border-ui-border-panel bg-ui-panel rounded-ui-lg shadow-ui-md absolute bottom-[calc(100%+8px)] left-0 z-20 flex max-h-80 w-80 flex-col border border-solid p-1.5 text-[13px] [backdrop-filter:blur(24px)_saturate(1.5)] contain-paint"
-            >
-              <div class="text-ui-muted shrink-0 px-1 pb-1 text-[11px] font-semibold">
-                {{ 'feature.visualNovel.palette' | transloco }}
-              </div>
-              @if (speakerPalette.holdsLines()) {
-                <chat-palette-list
-                  [view]="speakerPalette"
-                  [fills]="false"
-                  [namesFirst]="true"
-                  (picked)="pickPaletteLine($event)"
-                />
-              } @else {
-                <ui-empty-state [dense]="true" [message]="'feature.visualNovel.paletteEmpty' | transloco" />
-              }
-            </div>
-          }
-        </div>
+        <button
+          type="button"
+          data-testid="vn-palette-toggle"
+          class="text-ui-dim hover:text-ui-accent hover:bg-ui-accent-bg rounded-ui flex size-8 cursor-pointer items-center justify-center border-0 bg-transparent transition-[color,background] [&_i]:text-[18px]"
+          [class.text-ui-accent!]="palette.shown()"
+          [title]="'feature.visualNovel.palette' | transloco"
+          [attr.aria-label]="'feature.visualNovel.palette' | transloco"
+          [attr.aria-pressed]="palette.shown()"
+          (click)="palette.toggle()"
+        >
+          <i class="material-icons">menu_book</i>
+        </button>
         <button
           type="button"
           class="text-ui-dim hover:text-ui-accent hover:bg-ui-accent-bg rounded-ui flex size-8 cursor-pointer items-center justify-center border-0 bg-transparent transition-[color,background] disabled:cursor-default disabled:opacity-40 [&_i]:text-[18px]"
@@ -810,7 +801,26 @@
           <i class="material-icons">{{ isControlsOpen() ? 'expand_more' : 'tune' }}</i>
         </button>
       }
+      @if (palette.sayerName(); as name) {
+        <span
+          data-testid="vn-lent-line"
+          class="border-ui-accent bg-ui-accent-bg text-ui-accent rounded-ui flex h-8 max-w-44 min-w-0 items-center gap-0.5 border border-solid pl-2 text-[12px] font-semibold"
+          [title]="'feature.chat.input.lentLineHint' | transloco: { name }"
+        >
+          <span class="min-w-0 truncate">{{ 'feature.chat.input.lentLine' | transloco: { name } }}</span>
+          <button
+            type="button"
+            class="touch-target hover:bg-ui-hover rounded-ui-sm relative flex size-6 shrink-0 cursor-pointer items-center justify-center border-0 bg-transparent p-0 text-inherit [&_i]:text-[14px]"
+            [title]="'feature.chat.input.lentLineAway' | transloco"
+            [attr.aria-label]="'feature.chat.input.lentLineAway' | transloco"
+            (click)="palette.putLineAway()"
+          >
+            <i class="material-icons">close</i>
+          </button>
+        </span>
+      }
       <input
+        #messageInput
         type="text"
         data-testid="vn-message"
         class="border-ui-border-panel bg-ui-input text-ui-text placeholder:text-ui-dim focus:border-ui-accent rounded-ui min-w-36 flex-1 border border-solid px-2.5 py-1.5 text-[13px] outline-none disabled:opacity-40"
@@ -836,3 +846,35 @@
     </div>
   </div>
 </div>
+
+<!-- The palettes, down the right of the screen with the scene and the writing moved clear of them, or on a phone over
+     the scene, above the writing. -->
+@if (palette.shown()) {
+  <div
+    data-testid="vn-palette"
+    class="border-ui-border-panel bg-ui-panel rounded-ui-lg shadow-ui-md pointer-events-auto absolute z-45 flex flex-col overflow-hidden border border-solid [backdrop-filter:blur(24px)_saturate(1.5)]"
+    [class]="isCompact() ? 'inset-x-2 top-16 h-[42dvh]' : 'top-16 right-4 bottom-3 w-85'"
+  >
+    <chat-palette-pane
+      class="flex-1"
+      [desk]="palette.desk"
+      [tabIdentifier]="chatTabIdentifier"
+      [pressed]="palette.pressed()"
+      (picked)="palette.press($event)"
+      (said)="palette.say($event)"
+      (pickedByKey)="palette.take($event)"
+    >
+      <button
+        paletteTool
+        type="button"
+        data-testid="vn-palette-close"
+        class="text-ui-muted hover:bg-ui-hover hover:text-ui-text rounded-ui-sm m-0 flex size-7 shrink-0 cursor-pointer items-center justify-center border-none bg-transparent p-0 hover:shadow-none pointer-coarse:size-10 [&_.material-icons]:text-[17px]!"
+        [title]="'feature.chat.palette.putAway' | transloco"
+        [attr.aria-label]="'feature.chat.palette.putAway' | transloco"
+        (click)="palette.toggle()"
+      >
+        <i class="material-icons">close</i>
+      </button>
+    </chat-palette-pane>
+  </div>
+}

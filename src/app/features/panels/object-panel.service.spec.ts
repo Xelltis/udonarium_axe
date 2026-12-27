@@ -123,7 +123,7 @@ describe('ObjectPanelService', () => {
 
     const [paletteLoad, palette] = openLazy.mock.calls[0];
     const [remoteLoad, remote] = openLazy.mock.calls[1];
-    expect(palette).toEqual(expect.objectContaining({ width: 760, height: 500, left: 620, top: 450 }));
+    expect(palette).toEqual(expect.objectContaining({ width: 360, height: 560, left: 820, top: 420 }));
     expect(palette.single).toBeUndefined();
     expect(remote).toEqual(expect.objectContaining({ width: 700, height: 600, left: 750, top: 525 }));
     await expect(paletteLoad()).resolves.toBe(ChatPaletteComponent);

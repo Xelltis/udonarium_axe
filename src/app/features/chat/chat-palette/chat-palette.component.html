@@ -1,11 +1,13 @@
-<!-- The palettes over the box their lines are pressed into, which grows and shrinks at its foot with nothing over it
-     moving, as a line pressed again has to be found where it was. -->
+<!-- The palettes, whose lines go into the box of the chat window. With none to take them they stand over a box of this
+     window's own, which grows and shrinks at its foot with nothing over it moving, as a line pressed again has to be
+     found where it was. -->
 <chat-palette-pane
   class="min-h-0 flex-1"
   [desk]="desk"
-  [tabIdentifier]="chatTabidentifier()"
+  [tabIdentifier]="chat()?.tab() ?? chatTabidentifier()"
   [pressed]="pressed()"
   (picked)="pressLine($event)"
+  (said)="sayLine($event)"
   (pickedByKey)="takeLine($event)"
 >
   @if (mayGoBack()) {
@@ -24,37 +26,46 @@
   }
 </chat-palette-pane>
 
-<div class="shrink-0">
-  <div
-    class="border-ui-border-panel flex min-w-0 items-center gap-1 border-t border-solid px-1.5 py-0.5"
-    data-testid="palette-tabs-said-in"
+@if (chat()) {
+  <p
+    class="text-ui-muted border-ui-border-panel m-0 shrink-0 border-t border-solid px-2.5 py-1 text-[11px] leading-normal"
+    data-testid="palette-said-in-chat"
   >
-    <span class="text-ui-muted narrow:hidden shrink-0 text-[11px]">{{
-      'feature.chat.palette.saidIn' | transloco
-    }}</span>
-    <chat-tab-strip
-      tone="panel"
-      [tabs]="visibleChatTabs()"
-      [selected]="chatTabidentifier()"
-      (selectedChange)="pickTab($event)"
+    {{ 'feature.chat.palette.saidInChat' | transloco }}
+  </p>
+} @else {
+  <div class="shrink-0">
+    <div
+      class="border-ui-border-panel flex min-w-0 items-center gap-1 border-t border-solid px-1.5 py-0.5"
+      data-testid="palette-tabs-said-in"
+    >
+      <span class="text-ui-muted narrow:hidden shrink-0 text-[11px]">{{
+        'feature.chat.palette.saidIn' | transloco
+      }}</span>
+      <chat-tab-strip
+        tone="panel"
+        [tabs]="visibleChatTabs()"
+        [selected]="chatTabidentifier()"
+        (selectedChange)="pickTab($event)"
+      />
+    </div>
+    <chat-input
+      [listsSilent]="true"
+      [disableQuote]="true"
+      [dense]="true"
+      [narrow]="bodyFit().narrow"
+      [keepsTargetNumberPlace]="desk.usesTargetNumber()"
+      [canSpeak]="canSpeakCurrentTab()"
+      [placeholder]="
+        (isCompact() ? 'feature.chat.palette.inputHintTouch' : 'feature.chat.palette.inputHint') | transloco
+      "
+      [chatTabidentifier]="chatTabidentifier()"
+      [gameType]="gameType"
+      (gameTypeChange)="gameType = $event"
+      [sendFrom]="sendFrom()"
+      (sendFromChange)="speakAs($event)"
+      (chat)="sendChat($event)"
+      #chatInput
     />
   </div>
-  <chat-input
-    [listsSilent]="true"
-    [disableQuote]="true"
-    [dense]="true"
-    [narrow]="bodyFit().narrow"
-    [faces]="desk.pieces()"
-    [facing]="desk.current()"
-    [keepsTargetNumberPlace]="desk.usesTargetNumber()"
-    [canSpeak]="canSpeakCurrentTab()"
-    [placeholder]="(isCompact() ? 'feature.chat.palette.inputHintTouch' : 'feature.chat.palette.inputHint') | transloco"
-    [chatTabidentifier]="chatTabidentifier()"
-    [gameType]="gameType"
-    (gameTypeChange)="gameType = $event"
-    [sendFrom]="sendFrom()"
-    (sendFromChange)="speakAs($event)"
-    (chat)="sendChat($event)"
-    #chatInput
-  />
-</div>
+}

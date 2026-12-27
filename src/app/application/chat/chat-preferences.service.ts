@@ -77,6 +77,8 @@ interface StoredChatPreferences {
   palettesApart?: boolean;
   /** How wide the palettes beside the log are, in px. */
   paletteWidth?: number;
+  /** How high the strip of palettes under the table is, in px. */
+  paletteStripHeight?: number;
   /** Whether lines in another language are shown in the reader's own under them. Off unless asked for. */
   translate?: boolean;
   colors?: string[];
@@ -170,6 +172,9 @@ export class ChatPreferencesService {
   /** How wide the palettes beside the log are, in px; null until this reader has drawn their edge. */
   readonly paletteWidth = computed<number | null>(() => this.stored().paletteWidth ?? null);
 
+  /** How high the strip of palettes under the table is, in px; null until this reader has drawn its edge. */
+  readonly paletteStripHeight = computed<number | null>(() => this.stored().paletteStripHeight ?? null);
+
   /**
    * Whether a line in another language is shown in this reader's own under it, turned by the browser itself.
    *
@@ -258,6 +263,11 @@ export class ChatPreferencesService {
   /** Keeps how wide the palettes beside the log were drawn; see {@link paletteWidth}. */
   setPaletteWidth(px: number): void {
     this.patch({ paletteWidth: Math.round(px) });
+  }
+
+  /** Keeps how high the strip of palettes under the table was drawn; see {@link paletteStripHeight}. */
+  setPaletteStripHeight(px: number): void {
+    this.patch({ paletteStripHeight: Math.round(px) });
   }
 
   /** Has lines in another language shown in this reader's own under them, or not; see {@link translate}. */
@@ -383,8 +393,9 @@ function readStored(): StoredChatPreferences {
     if (typeof source['richInput'] === 'boolean') stored.richInput = source['richInput'];
     if (source['paletteUnderInput'] === true) stored.paletteUnderInput = true;
     if (source['palettesApart'] === true) stored.palettesApart = true;
-    if (typeof source['paletteWidth'] === 'number' && source['paletteWidth'] > 0) {
-      stored.paletteWidth = source['paletteWidth'];
+    for (const size of ['paletteWidth', 'paletteStripHeight'] as const) {
+      const px = source[size];
+      if (typeof px === 'number' && px > 0) stored[size] = px;
     }
     if (source['translate'] === true) stored.translate = true;
     const colors = readColors(source['colors']);
