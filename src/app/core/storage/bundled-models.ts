@@ -51,283 +51,287 @@ export function bundledPieceModelUrl(name: BundledPieceModel): string {
  * its bytes: the bytes bundled now first, then those bundled before, which a room saved then still
  * holds. Unlike the pieces' models they are traded and kept as any other, but they are the app's
  * own, so the room cannot remove them. The digits kept, 64 bits of the hash, tell them from any model
- * brought in as surely as the whole hash would, and keep the list small enough to load with the page.
+ * brought in as surely as the whole hash would, and keep the list small enough to load with the page,
+ * as does writing it as a line for each, its name and then its digits.
  */
-const BUNDLED_MAP_MODELS: Readonly<Record<string, readonly string[]>> = {
-  aged_altar: ['c516967f309bebaf'],
-  aged_tableWood: ['0a049cfc1448d549'],
-  aged_potionShelf: ['b914066bcd4e3192'],
-  aged_chairWood: ['739b82d79f3416da'],
-  aged_bunkBed: ['e054d54651444e31'],
-  aged_alchemyTable: ['27e6403b1c30d96f'],
-  aged_anvil: ['f7e1f42a0363e7b8'],
-  aged_barrel: ['63211932e4bbac47'],
-  aged_barrel_open: ['168d2c320d763c29'],
-  aged_bookPile: ['875fefe0382b9b0e'],
-  aged_bookshelf: ['d00f24de3dec8aee'],
-  aged_bookshelf_open: ['2f8bff289f81b4fe'],
-  aged_candelabra: ['697c507e7ea77948'],
-  aged_cauldron: ['446534c2f42be0df'],
-  aged_coffin_open: ['d674544c56959cb9'],
-  aged_crate: ['983f7bb4f3b557e7'],
-  aged_crate_open: ['b50e03e8423d5514'],
-  aged_forge: ['82212a0627dda438'],
-  aged_gargoyle: ['d56bf00163c233e5'],
-  aged_holyFountain_open: ['b69aea3ddb7741ce'],
-  aged_lectern: ['aa6f25b729be583d'],
-  aged_lever_open: ['11b1adce9cacb757'],
-  aged_mineCart_open: ['481877379af58c71'],
-  aged_pew: ['c657de7cc8b745dd'],
-  aged_powderKeg_open: ['fff3749ecc24fe21'],
-  aged_sarcophagus_open: ['f9e56a74f44bb3b0'],
-  aged_shrine_open: ['bcc54554a6054c5f'],
-  aged_storageJars: ['ea8c6600c99ea870'],
-  aged_storageJars_open: ['cfa6bc1ce44996c8'],
-  aged_treasureChest: ['5cb7b86ff4edbead'],
-  aged_treasureChest_open: ['fcc6b600dc6dc864'],
-  aged_wardrobe: ['a045f413a8df5453'],
-  aged_wardrobe_open: ['9522318d33692d5f'],
-  aged_weaponRack: ['2b311754ac40d692'],
-  aged_writingDesk: ['73bc4a09fe73d620'],
-  banner: ['df66e10493d43e05'],
-  bench: ['eb141564ea43cc1e'],
-  bridge_wood: ['938962d67f64737f'],
-  bush_leafy: ['57adea4a34f1eb95'],
-  bush_round: ['83e6524eba9466cd'],
-  bush_wide: ['e83e7df71e2d81f1'],
-  cactus_saguaro: ['0086dd56f513b389'],
-  cactus_tall: ['ccc52f260f0763d7'],
-  cart: ['99fee1e59cdcc241'],
-  church_steeple: ['a35f7d502e573264'],
-  crop_corn: ['ca521c63eee15732'],
-  crop_rice: ['8559bdd1f0a4b674', '59e81a5a0dbf5933'],
-  crop_vegetable: ['210e16416ce5c127'],
-  crop_wheat: ['5f8c42f157cafd09'],
-  door_iron_grate: ['a670a7f46be6ec01'],
-  door_saloon: ['03f9ac99dec33ea5'],
-  door_shutter: ['a9f7d680398e7d07'],
-  door_steel: ['f7498b44a6de9e68'],
-  door_stone: ['957d9db6838ef034'],
-  door_wood: ['7357a63d5bd04c4d'],
-  fountain: ['9c1e040c0955e73d'],
-  grove_quad: ['f6442846631eb670'],
-  grove_quadAutumn: ['6e10b1f5405126d2'],
-  grove_quadBurnt: ['c15e5c2e47293cb1'],
-  grove_quadDesert: ['6deb987fbea81808'],
-  grove_quadMarsh: ['073ffcb54f55a1b0'],
-  grove_quadSpring: ['8156c3aa20e162b8'],
-  grove_quadWinter: ['abe11fb2bea90ef8'],
-  grove_single: ['ec894f2d6bd73c54'],
-  grove_singleAutumn: ['565474e68b9dc1a2'],
-  grove_singleBurnt: ['70cb775caf2b8ee2'],
-  grove_singleDesert: ['ca8a65ba2e462dc3'],
-  grove_singleMarsh: ['ea6169690c43814f'],
-  grove_singleSpring: ['d944389c92e4a9be'],
-  grove_singleWinter: ['cd590905ca1c736d'],
-  hay: ['8442e6fc899f9a0b'],
-  hearth: ['d24581996261d5df'],
-  hide_wall: ['6627da2bbcbd1fce'],
-  house_large: ['2804552c02b65210'],
-  house_long: ['a97e473cad65b441'],
-  house_small: ['84e786bcceb881b0'],
-  inn_house: ['bfb7d3778418cec3'],
-  junk_drums: ['e9abc514db950fae'],
-  junk_heap: ['fe7916427ddd2dec'],
-  lamp_post: ['a3f70c30878f9940'],
-  log_wall: ['e5caf0febc34d1d3'],
-  market_stall_cloth: ['9c783d18c105301e'],
-  market_stall_fruit: ['0a5e6ad48183c4ea'],
-  market_stall_pottery: ['e79eaf2753e24ec1'],
-  mount_crag: ['7453b21bfa0f19b2'],
-  mount_cragDesert: ['e96963aac588cf34'],
-  mount_cragSnow: ['016031e0e6c70ed2'],
-  mount_cragVolcano: ['61ab74ecd39cc3ad'],
-  mount_great: ['211d13a84ce9e693'],
-  mount_greatDesert: ['8ea203f70919cfc2'],
-  mount_greatSnow: ['582f471dd7bab816'],
-  mount_greatVolcano: ['12047d3156908e96'],
-  mount_high: ['1eed540da5c17c56'],
-  mount_highDesert: ['1fdddba678a9ebb3'],
-  mount_highSnow: ['0b5bbd11cfe5ac5a'],
-  mount_highVolcano: ['0b2aed8161a7f51b'],
-  mount_low: ['b7eb589de8854774'],
-  mount_lowDesert: ['f0de339f952c721e'],
-  mount_lowSnow: ['9a50a738793ebac7'],
-  mount_lowVolcano: ['eb02f2de545e33d7'],
-  palisade_spikes: ['a8218a75dfebf5f7'],
-  pier_wood: ['4ddb111060a56011'],
-  plank_wall: ['2f25069cdea1eded'],
-  planter: ['8f08a087bd68c4fc'],
-  prop_alchemyTable: ['10fbb0197971199f'],
-  prop_altar: ['24099f91fb6ea1ca'],
-  prop_anvil: ['2e852a442b55e26b'],
-  prop_aquarium: ['8130c2f56f0c7d50'],
-  prop_arcadeCabinet: ['26a309dcfba62e4c'],
-  prop_backBar: ['af7962968da24c2e'],
-  prop_barCounter: ['26adb5b834e2e6f4'],
-  prop_barTable: ['374906e2d0a127f9'],
-  prop_barrel: ['79fae36752b1620e'],
-  prop_bed: ['c67e0d20a32e91ff'],
-  prop_bloodSigil: ['a9f9fc2364a763da'],
-  prop_boneHeap: ['3c970ca6d3f1594f'],
-  prop_bookPile: ['a53700a845c71238'],
-  prop_bookshelf: ['0b980ef41826ad9e'],
-  prop_boothSofa: ['bca0afe2772dff01'],
-  prop_breadOven: ['e44bedac191a2ce0'],
-  prop_bunkBed: ['a1a88f63e651c994'],
-  prop_candelabra: ['259db2527e2ac722'],
-  prop_canopyBed: ['5fee876a255c87f4'],
-  prop_cauldron: ['3a7150043048d613'],
-  prop_chairWood: ['8262dd7f3bd15af9'],
-  prop_chestWood: ['2716a61ab2a8fbba'],
-  prop_coffin: ['715048be01f7bb1c'],
-  prop_containerBlue: ['ec2ecaf27fde52c8'],
-  prop_containerGreen: ['786872c816131ff0'],
-  prop_containerRed: ['4fd6234a063498d8'],
-  prop_counter: ['58441d64235dfdd6'],
-  prop_crate: ['94843a4d0f99b5f2'],
-  prop_crystalPedestal: ['8be09add16ca89a6'],
-  prop_cupboard: ['6f21d4d19270fac3'],
-  prop_desk: ['3d5ab7d02146b931'],
-  prop_drainPipe: ['b5e1b20895f6c64d'],
-  prop_executiveDesk: ['4400bde11089c724'],
-  prop_fallenPillar: ['cc89b180393fbfaa'],
-  prop_fireplace: ['3d13f52fd5e7df2a'],
-  prop_flourSacks: ['a8afc83e3a0ff6b8'],
-  prop_forge: ['05bb57c5f319d6f5'],
-  prop_gamingTable: ['091d679435445b6d'],
-  prop_gargoyle: ['5c606e572ec06efb'],
-  prop_goodsShelf: ['bea164927f2c33af'],
-  prop_hangingChains: ['a09d4b1946619979'],
-  prop_holyFountain: ['7c579d9d91b8b7ac'],
-  prop_jukebox: ['859a002111d50d0a'],
-  prop_ladder: ['9cd4ca4e197152b3'],
-  prop_lectern: ['a8272a3441fd6b3f'],
-  prop_lever: ['fad8a29ec5ea98e8'],
-  prop_lowTable: ['b0ba8cc404d68db2'],
-  prop_magicCircle: ['d44337cf65ed9cec'],
-  prop_mineCart: ['ff54d18c50251283'],
-  prop_neonCocktail: ['7ffa490237d8d1ee'],
-  prop_neonDice: ['d2237f6b42d07d46'],
-  prop_neonHeart: ['51686e9ef92d2c7c'],
-  prop_oreVein: ['0c4471db4e27385e'],
-  prop_orrery: ['5d44b5f48daa1bcd'],
-  prop_pew: ['4352b4a78778c466'],
-  prop_pipe: ['f1d2ea6821cc3df3'],
-  prop_pipeElbow: ['4049605446395e5a'],
-  prop_pipeEnd: ['5b1b01cb26fc79ed'],
-  prop_pipeValve: ['118ddc7472a9754e'],
-  prop_plant: ['dd42a973a97d4b6a'],
-  prop_potionShelf: ['1fc410e83c0737cd'],
-  prop_powderKeg: ['8308350fba3297da'],
-  prop_rouletteTable: ['3f6f644bc1603bef'],
-  prop_rubble: ['8c90f620fb7f1f2d'],
-  prop_safe: ['f95bd17ea55cd4c9'],
-  prop_sarcophagus: ['082fd49a13cd7715'],
-  prop_shelfGoods: ['03533105a1ac3943'],
-  prop_shopCounter: ['cdbe800bf26d54d7'],
-  prop_shrine: ['9e6a038d8cc496aa'],
-  prop_skeleton: ['086654b988bd58de'],
-  prop_slotMachine: ['68f2d947bad936ca'],
-  prop_speaker: ['40b33a83f693d86f'],
-  prop_stalagmites: ['4f63c74f23803067'],
-  prop_still: ['8ab161a6654c72d4'],
-  prop_stoneHeap: ['6b6b8a7df0ed9e11'],
-  prop_stool: ['190e0f3ebf610b52'],
-  prop_storageJars: ['6d7c30f0e6b73441'],
-  prop_tableWood: ['9f24b294307386c9'],
-  prop_tavernCounter: ['f29d4ca50ad2b7d0'],
-  prop_telescope: ['52166920f636142a'],
-  prop_throneSigil: ['58f6779fbf34c54c'],
-  prop_tortureRack: ['cc5b80891ca1b06c'],
-  prop_treasureChest: ['9581af9778e3383a'],
-  prop_vendingMachine: ['494ab8cc03207664'],
-  prop_wardrobe: ['bb8ab05e9ef8b71e'],
-  prop_weaponRack: ['cf1c1b01ebba415a'],
-  prop_writingDesk: ['82f66be91c7693ae'],
-  rail_fence: ['734df47cb01c814c'],
-  rock_angular: ['1f994c6bd7eb9d52'],
-  rock_boulder: ['0ef7bb538fb64053'],
-  rock_outcrop: ['9d6a5242d6fbc109'],
-  rock_slab: ['b94d872185f78a58'],
-  roof_antenna: ['10d59257f716be54'],
-  roof_billboard: ['c33fdf4efb6c1c30'],
-  roof_billboardCoffee: ['144d533b6a204616'],
-  roof_chiller: ['0d2fed1cef0e143a'],
-  roof_cistern: ['e8400738f4c8e383'],
-  roof_garden: ['44f3597402cc53ec'],
-  roof_helipad: ['586895d17c91c7cb'],
-  roof_hologram: ['a67304a2cfee12d3'],
-  roof_plant: ['3ae15f5c46a2bdb0', 'c0daf83bbb426839'],
-  roof_solar: ['882e80a27a247735'],
-  roof_stair: ['b7324b7f271544ec'],
-  roof_tank: ['91f1ae4fd82e2cd1'],
-  shop_front: ['59f3c0878494ed76'],
-  sign_bakery: ['fc2abaa9d160dc84'],
-  sign_inn: ['6fc6cb23805b6a12'],
-  sign_shop: ['9988dafc35ca18e4'],
-  sign_smithy: ['8cadb9095345f42e'],
-  sign_tavern: ['7b6074078e139834'],
-  stone_room_wall: ['59545a82a355865c', 'db9235a1afc8eb5c'],
-  stone_stairsDown: ['5d9024820d99b167'],
-  stone_stairsUp: ['a12bb33691d3726b'],
-  stone_tower_round: ['1751b22affb4b6b8'],
-  stone_tower_square: ['7388c41bcbd11882'],
-  stone_wall_battlement: ['7e67d1be78c8ebfe'],
-  timber_frame_wall: ['6bf55d2ee59501d2'],
-  totem: ['414d72ef3c5b3438'],
-  town_brick: ['b3ba78a333a50b5a', '346d040d65ff92ff'],
-  town_brownstone: ['eeac16511e36291c', '60946554f3c8065b'],
-  town_concrete: ['cb0dfa8d3c88b52e', 'c94fa87b00a69a8e'],
-  town_mansion: ['d8d5b1edd5ca9071'],
-  town_office: ['ba71911f0bf750b1', 'dfb14b725d894745'],
-  town_roundGlass: ['f70e9d04710f71df'],
-  town_sfGlass: ['f4ac66a6b9d76985', '71207d73daaabc81'],
-  town_sfNeon: ['d7ab4fc799d461bc'],
-  town_sfPanel: ['bf965ee8b583c266', 'a4a98661f4f41d8d'],
-  town_shack: ['7f8aaf169bf68103', 'd6b7593e403311bb'],
-  town_stone: ['010ad28465e13a85'],
-  town_tile: ['7a5d233e59a21b79'],
-  tree_beech: ['d60c8177cfa04423', '5c2d9096576ef285'],
-  tree_beechAutumn: ['32854d8fb27ec4e5'],
-  tree_birch: ['d72bdc3adad4db6b', 'c6d2a279e3019c9d'],
-  tree_birchAutumn: ['380d13af3daef4ca'],
-  tree_birchBare: ['6f11385b8649eb46'],
-  tree_cherry: ['cb88745076ac2fc6'],
-  tree_dead: ['0c99282573227281', '16a615c0186f4dc0'],
-  tree_fir: ['ec12480fbde83569', '81183054e1369cfb'],
-  tree_giant: ['34834b6f1ee59a84'],
-  tree_ginkgo: ['a8d00c3980049536'],
-  tree_mangrove: ['adf802769ab288b1'],
-  tree_maple: ['25572a67fb5c6338'],
-  tree_oak: ['142698ad0def2e97', 'e6a8e88c6abfcbb7', 'e50260f6012f4f72', 'd7fd8773674928c5'],
-  tree_oakAutumn: ['30f9c2c88f62c051'],
-  tree_oakBare: ['88f319f7612a3e60'],
-  tree_pine: ['5d6ac821664f4ecd', '78cc9c5ca4f5ebfd'],
-  tree_poplar: ['6a2062ea1dc73873', 'a7c233506cbd6647'],
-  tree_snowFir: ['cf7426c5d7ca47a9'],
-  tree_snowSpruce: ['1cbe3a206fc4b0b4'],
-  tree_spruce: ['0ed811a8b30d0403', '7bb5107fff26bbfe'],
-  tree_willow: ['f82b83ff8c9e7f2f', '8315de8904f0f76b'],
-  wall_cathedral: ['edf53cc96617fb5b'],
-  wall_ossuary: ['b6959f2cc28e8649'],
-  wall_lavaMine: ['7b675a5399fb70ec'],
-  wall_abyssKeep: ['b61db310194c335c'],
-  wall_containerWarehouse: ['77b4fc6d1d348bbd'],
-  wall_abandonedBuilding: ['9f48128e17952ec9'],
-  wall_illegalBar: ['0dd204aa7fb1da60'],
-  wall_sewer: ['3014394dfbc7d784'],
-  wall_iceCave: ['baa05a2a31982fd4'],
-  wall_cavern: ['9ba3f009b5202f65'],
-  wall_ruins: ['0ebb49c2bc642d79'],
-  wall_sandTomb: ['a6e14a978265be8d'],
-  wall_crypt: ['070e102091d512ee'],
-  wall_stoneDungeon: ['9f12ef6d9ba28db0'],
-  watchtower_wood: ['a9c6e0e09e84467a', 'c14fadb4be9596d1'],
-  watermill: ['c2861bc1a6e12113'],
-  well: ['cc10f1eb64ae1dfa'],
-  windmill: ['2d90d2865085490e'],
-};
+const BUNDLED_MAP_MODELS: ReadonlyMap<string, readonly string[]> = new Map(
+  `aged_altar c516967f309bebaf
+aged_tableWood 0a049cfc1448d549
+aged_potionShelf b914066bcd4e3192
+aged_chairWood 739b82d79f3416da
+aged_bunkBed e054d54651444e31
+aged_alchemyTable 27e6403b1c30d96f
+aged_anvil f7e1f42a0363e7b8
+aged_barrel 63211932e4bbac47
+aged_barrel_open 168d2c320d763c29
+aged_bookPile 875fefe0382b9b0e
+aged_bookshelf d00f24de3dec8aee
+aged_bookshelf_open 2f8bff289f81b4fe
+aged_candelabra 697c507e7ea77948
+aged_cauldron 446534c2f42be0df
+aged_coffin_open d674544c56959cb9
+aged_crate 983f7bb4f3b557e7
+aged_crate_open b50e03e8423d5514
+aged_forge 82212a0627dda438
+aged_gargoyle d56bf00163c233e5
+aged_holyFountain_open b69aea3ddb7741ce
+aged_lectern aa6f25b729be583d
+aged_lever_open 11b1adce9cacb757
+aged_mineCart_open 481877379af58c71
+aged_pew c657de7cc8b745dd
+aged_powderKeg_open fff3749ecc24fe21
+aged_sarcophagus_open f9e56a74f44bb3b0
+aged_shrine_open bcc54554a6054c5f
+aged_storageJars ea8c6600c99ea870
+aged_storageJars_open cfa6bc1ce44996c8
+aged_treasureChest 5cb7b86ff4edbead
+aged_treasureChest_open fcc6b600dc6dc864
+aged_wardrobe a045f413a8df5453
+aged_wardrobe_open 9522318d33692d5f
+aged_weaponRack 2b311754ac40d692
+aged_writingDesk 73bc4a09fe73d620
+banner df66e10493d43e05
+bench eb141564ea43cc1e
+bridge_wood 938962d67f64737f
+bush_leafy 57adea4a34f1eb95
+bush_round 83e6524eba9466cd
+bush_wide e83e7df71e2d81f1
+cactus_saguaro 0086dd56f513b389
+cactus_tall ccc52f260f0763d7
+cart 99fee1e59cdcc241
+church_steeple a35f7d502e573264
+crop_corn ca521c63eee15732
+crop_rice 8559bdd1f0a4b674 59e81a5a0dbf5933
+crop_vegetable 210e16416ce5c127
+crop_wheat 5f8c42f157cafd09
+door_iron_grate a670a7f46be6ec01
+door_saloon 03f9ac99dec33ea5
+door_shutter a9f7d680398e7d07
+door_steel f7498b44a6de9e68
+door_stone 957d9db6838ef034
+door_wood 7357a63d5bd04c4d
+fountain 9c1e040c0955e73d
+grove_quad f6442846631eb670
+grove_quadAutumn 6e10b1f5405126d2
+grove_quadBurnt c15e5c2e47293cb1
+grove_quadDesert 6deb987fbea81808
+grove_quadMarsh 073ffcb54f55a1b0
+grove_quadSpring 8156c3aa20e162b8
+grove_quadWinter abe11fb2bea90ef8
+grove_single ec894f2d6bd73c54
+grove_singleAutumn 565474e68b9dc1a2
+grove_singleBurnt 70cb775caf2b8ee2
+grove_singleDesert ca8a65ba2e462dc3
+grove_singleMarsh ea6169690c43814f
+grove_singleSpring d944389c92e4a9be
+grove_singleWinter cd590905ca1c736d
+hay 8442e6fc899f9a0b
+hearth d24581996261d5df
+hide_wall 6627da2bbcbd1fce
+house_large 2804552c02b65210
+house_long a97e473cad65b441
+house_small 84e786bcceb881b0
+inn_house bfb7d3778418cec3
+junk_drums e9abc514db950fae
+junk_heap fe7916427ddd2dec
+lamp_post a3f70c30878f9940
+log_wall e5caf0febc34d1d3
+market_stall_cloth 9c783d18c105301e
+market_stall_fruit 0a5e6ad48183c4ea
+market_stall_pottery e79eaf2753e24ec1
+mount_crag 7453b21bfa0f19b2
+mount_cragDesert e96963aac588cf34
+mount_cragSnow 016031e0e6c70ed2
+mount_cragVolcano 61ab74ecd39cc3ad
+mount_great 211d13a84ce9e693
+mount_greatDesert 8ea203f70919cfc2
+mount_greatSnow 582f471dd7bab816
+mount_greatVolcano 12047d3156908e96
+mount_high 1eed540da5c17c56
+mount_highDesert 1fdddba678a9ebb3
+mount_highSnow 0b5bbd11cfe5ac5a
+mount_highVolcano 0b2aed8161a7f51b
+mount_low b7eb589de8854774
+mount_lowDesert f0de339f952c721e
+mount_lowSnow 9a50a738793ebac7
+mount_lowVolcano eb02f2de545e33d7
+palisade_spikes a8218a75dfebf5f7
+pier_wood 4ddb111060a56011
+plank_wall 2f25069cdea1eded
+planter 8f08a087bd68c4fc
+prop_alchemyTable 10fbb0197971199f
+prop_altar 24099f91fb6ea1ca
+prop_anvil 2e852a442b55e26b
+prop_aquarium 8130c2f56f0c7d50
+prop_arcadeCabinet 26a309dcfba62e4c
+prop_backBar af7962968da24c2e
+prop_barCounter 26adb5b834e2e6f4
+prop_barTable 374906e2d0a127f9
+prop_barrel 79fae36752b1620e
+prop_bed c67e0d20a32e91ff
+prop_bloodSigil a9f9fc2364a763da
+prop_boneHeap 3c970ca6d3f1594f
+prop_bookPile a53700a845c71238
+prop_bookshelf 0b980ef41826ad9e
+prop_boothSofa bca0afe2772dff01
+prop_breadOven e44bedac191a2ce0
+prop_bunkBed a1a88f63e651c994
+prop_candelabra 259db2527e2ac722
+prop_canopyBed 5fee876a255c87f4
+prop_cauldron 3a7150043048d613
+prop_chairWood 8262dd7f3bd15af9
+prop_chestWood 2716a61ab2a8fbba
+prop_coffin 715048be01f7bb1c
+prop_containerBlue ec2ecaf27fde52c8
+prop_containerGreen 786872c816131ff0
+prop_containerRed 4fd6234a063498d8
+prop_counter 58441d64235dfdd6
+prop_crate 94843a4d0f99b5f2
+prop_crystalPedestal 8be09add16ca89a6
+prop_cupboard 6f21d4d19270fac3
+prop_desk 3d5ab7d02146b931
+prop_drainPipe b5e1b20895f6c64d
+prop_executiveDesk 4400bde11089c724
+prop_fallenPillar cc89b180393fbfaa
+prop_fireplace 3d13f52fd5e7df2a
+prop_flourSacks a8afc83e3a0ff6b8
+prop_forge 05bb57c5f319d6f5
+prop_gamingTable 091d679435445b6d
+prop_gargoyle 5c606e572ec06efb
+prop_goodsShelf bea164927f2c33af
+prop_hangingChains a09d4b1946619979
+prop_holyFountain 7c579d9d91b8b7ac
+prop_jukebox 859a002111d50d0a
+prop_ladder 9cd4ca4e197152b3
+prop_lectern a8272a3441fd6b3f
+prop_lever fad8a29ec5ea98e8
+prop_lowTable b0ba8cc404d68db2
+prop_magicCircle d44337cf65ed9cec
+prop_mineCart ff54d18c50251283
+prop_neonCocktail 7ffa490237d8d1ee
+prop_neonDice d2237f6b42d07d46
+prop_neonHeart 51686e9ef92d2c7c
+prop_oreVein 0c4471db4e27385e
+prop_orrery 5d44b5f48daa1bcd
+prop_pew 4352b4a78778c466
+prop_pipe f1d2ea6821cc3df3
+prop_pipeElbow 4049605446395e5a
+prop_pipeEnd 5b1b01cb26fc79ed
+prop_pipeValve 118ddc7472a9754e
+prop_plant dd42a973a97d4b6a
+prop_potionShelf 1fc410e83c0737cd
+prop_powderKeg 8308350fba3297da
+prop_rouletteTable 3f6f644bc1603bef
+prop_rubble 8c90f620fb7f1f2d
+prop_safe f95bd17ea55cd4c9
+prop_sarcophagus 082fd49a13cd7715
+prop_shelfGoods 03533105a1ac3943
+prop_shopCounter cdbe800bf26d54d7
+prop_shrine 9e6a038d8cc496aa
+prop_skeleton 086654b988bd58de
+prop_slotMachine 68f2d947bad936ca
+prop_speaker 40b33a83f693d86f
+prop_stalagmites 4f63c74f23803067
+prop_still 8ab161a6654c72d4
+prop_stoneHeap 6b6b8a7df0ed9e11
+prop_stool 190e0f3ebf610b52
+prop_storageJars 6d7c30f0e6b73441
+prop_tableWood 9f24b294307386c9
+prop_tavernCounter f29d4ca50ad2b7d0
+prop_telescope 52166920f636142a
+prop_throneSigil 58f6779fbf34c54c
+prop_tortureRack cc5b80891ca1b06c
+prop_treasureChest 9581af9778e3383a
+prop_vendingMachine 494ab8cc03207664
+prop_wardrobe bb8ab05e9ef8b71e
+prop_weaponRack cf1c1b01ebba415a
+prop_writingDesk 82f66be91c7693ae
+rail_fence 734df47cb01c814c
+rock_angular 1f994c6bd7eb9d52
+rock_boulder 0ef7bb538fb64053
+rock_outcrop 9d6a5242d6fbc109
+rock_slab b94d872185f78a58
+roof_antenna 10d59257f716be54
+roof_billboard c33fdf4efb6c1c30
+roof_billboardCoffee 144d533b6a204616
+roof_chiller 0d2fed1cef0e143a
+roof_cistern e8400738f4c8e383
+roof_garden 44f3597402cc53ec
+roof_helipad 586895d17c91c7cb
+roof_hologram a67304a2cfee12d3
+roof_plant 3ae15f5c46a2bdb0 c0daf83bbb426839
+roof_solar 882e80a27a247735
+roof_stair b7324b7f271544ec
+roof_tank 91f1ae4fd82e2cd1
+shop_front 59f3c0878494ed76
+sign_bakery fc2abaa9d160dc84
+sign_inn 6fc6cb23805b6a12
+sign_shop 9988dafc35ca18e4
+sign_smithy 8cadb9095345f42e
+sign_tavern 7b6074078e139834
+stone_room_wall 59545a82a355865c db9235a1afc8eb5c
+stone_stairsDown 5d9024820d99b167
+stone_stairsUp a12bb33691d3726b
+stone_tower_round 1751b22affb4b6b8
+stone_tower_square 7388c41bcbd11882
+stone_wall_battlement 7e67d1be78c8ebfe
+timber_frame_wall 6bf55d2ee59501d2
+totem 414d72ef3c5b3438
+town_brick b3ba78a333a50b5a 346d040d65ff92ff
+town_brownstone eeac16511e36291c 60946554f3c8065b
+town_concrete cb0dfa8d3c88b52e c94fa87b00a69a8e
+town_mansion d8d5b1edd5ca9071
+town_office ba71911f0bf750b1 dfb14b725d894745
+town_roundGlass f70e9d04710f71df
+town_sfGlass f4ac66a6b9d76985 71207d73daaabc81
+town_sfNeon d7ab4fc799d461bc
+town_sfPanel bf965ee8b583c266 a4a98661f4f41d8d
+town_shack 7f8aaf169bf68103 d6b7593e403311bb
+town_stone 010ad28465e13a85
+town_tile 7a5d233e59a21b79
+tree_beech d60c8177cfa04423 5c2d9096576ef285
+tree_beechAutumn 32854d8fb27ec4e5
+tree_birch d72bdc3adad4db6b c6d2a279e3019c9d
+tree_birchAutumn 380d13af3daef4ca
+tree_birchBare 6f11385b8649eb46
+tree_cherry cb88745076ac2fc6
+tree_dead 0c99282573227281 16a615c0186f4dc0
+tree_fir ec12480fbde83569 81183054e1369cfb
+tree_giant 34834b6f1ee59a84
+tree_ginkgo a8d00c3980049536
+tree_mangrove adf802769ab288b1
+tree_maple 25572a67fb5c6338
+tree_oak 142698ad0def2e97 e6a8e88c6abfcbb7 e50260f6012f4f72 d7fd8773674928c5
+tree_oakAutumn 30f9c2c88f62c051
+tree_oakBare 88f319f7612a3e60
+tree_pine 5d6ac821664f4ecd 78cc9c5ca4f5ebfd
+tree_poplar 6a2062ea1dc73873 a7c233506cbd6647
+tree_snowFir cf7426c5d7ca47a9
+tree_snowSpruce 1cbe3a206fc4b0b4
+tree_spruce 0ed811a8b30d0403 7bb5107fff26bbfe
+tree_willow f82b83ff8c9e7f2f 8315de8904f0f76b
+wall_cathedral edf53cc96617fb5b
+wall_ossuary b6959f2cc28e8649
+wall_lavaMine 7b675a5399fb70ec
+wall_abyssKeep b61db310194c335c
+wall_containerWarehouse 77b4fc6d1d348bbd
+wall_abandonedBuilding 9f48128e17952ec9
+wall_illegalBar 0dd204aa7fb1da60
+wall_sewer 3014394dfbc7d784
+wall_iceCave baa05a2a31982fd4
+wall_cavern 9ba3f009b5202f65
+wall_ruins 0ebb49c2bc642d79
+wall_sandTomb a6e14a978265be8d
+wall_crypt 070e102091d512ee
+wall_stoneDungeon 9f12ef6d9ba28db0
+watchtower_wood a9c6e0e09e84467a c14fadb4be9596d1
+watermill c2861bc1a6e12113
+well cc10f1eb64ae1dfa
+windmill 2d90d2865085490e`
+    .split('\n')
+    .map((line) => line.split(' '))
+    .map(([name, ...identifiers]) => [name, identifiers])
+);
 
 /** How many of the first digits of a bundled map model's identifier it is told by. */
 const MAP_MODEL_KEY_LENGTH = 16;
@@ -338,9 +342,7 @@ function mapModelKeyOf(identifier: string): string | null {
 }
 
 const BUNDLED_MAP_NAMES: ReadonlyMap<string, string> = new Map(
-  Object.entries(BUNDLED_MAP_MODELS).flatMap(([name, identifiers]) =>
-    identifiers.map((identifier) => [identifier.slice(0, MAP_MODEL_KEY_LENGTH), name] as const)
-  )
+  [...BUNDLED_MAP_MODELS].flatMap(([name, identifiers]) => identifiers.map((identifier) => [identifier, name] as const))
 );
 
 /** Whether a model is one of those bundled with the app that blocks are drawn as, now or before, by its identifier. */
@@ -360,7 +362,7 @@ export function bundledMapModelName(identifier: string): string | null {
  * name, as their files are named.
  */
 export function bundledMapModels(): Readonly<Record<string, string>> {
-  return Object.fromEntries(Object.entries(BUNDLED_MAP_MODELS).map(([name, [now]]) => [name, now]));
+  return Object.fromEntries([...BUNDLED_MAP_MODELS].map(([name, [now]]) => [name, now]));
 }
 
 /**
