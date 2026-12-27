@@ -34,3 +34,16 @@ export function paletteLineFace(line: string): PaletteLineFace | null {
   }
   return name.length > 0 ? { name, formula } : null;
 }
+
+/**
+ * How far into a line its command goes, for a figure to be written on to it: up to the name after it, so
+ * that `+2` written there is rolled with. The end of a line that has no name after a command, as words to
+ * say have none.
+ */
+export function commandEndOf(line: string): number {
+  const from = line.length - line.trimStart().length;
+  const text = line.slice(from);
+  const repeat = REPEAT.exec(text)?.[0] ?? '';
+  const word = COMMAND_WORD.exec(text.slice(repeat.length))?.[0] ?? '';
+  return ROLLS.test(word) ? from + repeat.length + word.length : line.length;
+}

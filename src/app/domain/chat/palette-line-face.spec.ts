@@ -1,4 +1,4 @@
-import { paletteLineFace } from '@axe/domain/chat/palette-line-face';
+import { commandEndOf, paletteLineFace } from '@axe/domain/chat/palette-line-face';
 
 describe('paletteLineFace', () => {
   it('parts a line into the name after its command and the command', () => {
@@ -33,5 +33,22 @@ describe('paletteLineFace', () => {
     ]) {
       expect(paletteLineFace(line)).toBeNull();
     }
+  });
+});
+
+describe('commandEndOf', () => {
+  /** A line with a mark where a figure written on to its command goes. */
+  const marked = (line: string) => `${line.slice(0, commandEndOf(line))}|${line.slice(commandEndOf(line))}`;
+
+  it('is where a figure added counts to the roll, before the name after it', () => {
+    expect(marked('2d6+8 ロングソード 命中力判定')).toBe('2d6+8| ロングソード 命中力判定');
+    expect(marked('K20[10]+9 ダメージ')).toBe('K20[10]+9| ダメージ');
+    expect(marked('2d6+{能力/基本/敏捷度} 先制判定')).toBe('2d6+{能力/基本/敏捷度}| 先制判定');
+    expect(marked(' :HP-5 毒')).toBe(' :HP-5| 毒');
+  });
+
+  it('is the end of words to say, and of a command with no name after it', () => {
+    expect(marked('「下がっていろ」')).toBe('「下がっていろ」|');
+    expect(marked('2d6+8')).toBe('2d6+8|');
   });
 });
