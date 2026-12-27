@@ -457,10 +457,12 @@ body {
 /* A tool or a panel docked at an edge of the screen is laid out for the edge it stands at: down a column at the
    left or the right, along a band at the top or the foot. ToolDockDirective marks the side in data-docked-tool,
    and a panel's frame marks it in data-panel-docked, which what the panel holds is laid out under; docked: is
-   either. */
-@custom-variant docked-column (&:where([data-docked-tool='left'], [data-docked-tool='right'], [data-docked-tool='left'] *, [data-docked-tool='right'] *, [data-panel-docked='left'] *, [data-panel-docked='right'] *));
+   either, and all that is under a panel's mark left empty, as the log of a phone's chat, drawn as docked where
+   it is not. The sides are told by a letter: left and right end in a t, and top and bottom have an o. A
+   selector stands in the page's first styles once for each class under these, so its length counts there. */
+@custom-variant docked-column (&:where([data-docked-tool$='t'], [data-docked-tool$='t'] *, [data-panel-docked$='t'] *));
 
-@custom-variant docked-band (&:where([data-docked-tool='top'], [data-docked-tool='bottom'], [data-docked-tool='top'] *, [data-docked-tool='bottom'] *, [data-panel-docked='top'] *, [data-panel-docked='bottom'] *));
+@custom-variant docked-band (&:where([data-docked-tool*='o'], [data-docked-tool*='o'] *, [data-panel-docked*='o'] *));
 
 @custom-variant docked (&:where([data-docked-tool], [data-docked-tool] *, [data-panel-docked] *));
 
