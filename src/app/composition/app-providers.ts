@@ -18,10 +18,13 @@ import { CLASS_SINGLETON_PROVIDERS } from '@axe/composition/class-provider';
 import { OVERLAY_PROVIDERS } from '@axe/composition/overlay-providers';
 import { SELECTION_MENU_GROUPS_PROVIDER } from '@axe/composition/selection-menu-groups.provider';
 import { SHELF_HANDS_PROVIDER } from '@axe/composition/shelf-hands.provider';
+import { STARTED_IN_MAIN } from '@axe/composition/started-in-main';
+import { STARTED_WITH_SCREEN } from '@axe/composition/started-with-screen';
 import { provideTransloco } from '@jsverse/transloco';
 
 /**
- * Everything the app is started with, but what runs before its first screen.
+ * Everything the app is started with, but what runs before its first screen and what comes in the file
+ * beside this one (`beside-main.ts`).
  *
  * PanelService is named here because every panel provides one of its own as well; the app's own is
  * the one a service outside any panel is given.
@@ -36,6 +39,7 @@ export const APP_PROVIDERS: (Provider | EnvironmentProviders)[] = [
   BOARD_SWITCH_MENU_PROVIDER,
   SELECTION_MENU_GROUPS_PROVIDER,
   SHELF_HANDS_PROVIDER,
+  { provide: STARTED_WITH_SCREEN, useValue: STARTED_IN_MAIN, multi: true },
   PanelService,
 ];
 

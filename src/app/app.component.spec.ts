@@ -14,6 +14,9 @@ import { LOAD_FAILURE_NOTICE } from '@axe/application/ui/overlay-components';
 import { WelcomeService } from '@axe/application/ui/welcome.service';
 import { WidgetVisibilityService } from '@axe/application/ui/widget-visibility.service';
 import { VoiceSlotsService } from '@axe/application/voice/voice-slots.service';
+import { BESIDE_MAIN_PROVIDERS } from '@axe/composition/beside-main';
+import { STARTED_IN_MAIN } from '@axe/composition/started-in-main';
+import { STARTED_WITH_SCREEN } from '@axe/composition/started-with-screen';
 import { STORAGE_KEYS } from '@axe/core/storage/storage-keys';
 import { ObjectStore } from '@axe/core/sync/object-store';
 import { PeerCursor } from '@axe/domain/peer/peer-cursor';
@@ -21,6 +24,12 @@ import { RoomPanelService, startPanels, welcomePlace } from '@axe/features/panel
 import { refuseLocalStorage } from '@axe/testing/refused-storage';
 import { TEST_PROVIDERS } from '@axe/testing/test-providers';
 import { version } from '@pkg';
+
+/** What the screen is started with beside what every spec is given. */
+const STARTING_PROVIDERS = [
+  { provide: STARTED_WITH_SCREEN, useValue: STARTED_IN_MAIN, multi: true },
+  ...BESIDE_MAIN_PROVIDERS,
+];
 
 describe('AppComponent', () => {
   // Booting the screen brings the room's own objects into being — the chat tabs, the config,
@@ -52,7 +61,10 @@ describe('AppComponent', () => {
    * fetch every part the screen may ever put off to later before it handed the module over.
    */
   async function boot(prepare?: () => void) {
-    TestBed.configureTestingModule({ imports: [AppComponent], providers: [...TEST_PROVIDERS] });
+    TestBed.configureTestingModule({
+      imports: [AppComponent],
+      providers: [...TEST_PROVIDERS, ...STARTING_PROVIDERS],
+    });
     vi.spyOn(TestBed.inject(TabletopActionService), 'makeDefaultTabletopObjects').mockImplementation(() => undefined);
     prepare?.();
     const openInTurn = vi.spyOn(TestBed.inject(RoomPanelService), 'openInTurn').mockImplementation(() => undefined);
@@ -208,7 +220,7 @@ describe('AppComponent', () => {
     const notice = vi.fn();
     TestBed.configureTestingModule({
       imports: [AppComponent],
-      providers: [...TEST_PROVIDERS, { provide: LOAD_FAILURE_NOTICE, useValue: notice }],
+      providers: [...TEST_PROVIDERS, ...STARTING_PROVIDERS, { provide: LOAD_FAILURE_NOTICE, useValue: notice }],
     });
     vi.spyOn(TestBed.inject(TabletopActionService), 'makeDefaultTabletopObjects').mockImplementation(() => undefined);
     vi.spyOn(TestBed.inject(RoomPanelService), 'openInTurn').mockImplementation(() => undefined);

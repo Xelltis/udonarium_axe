@@ -383,10 +383,19 @@
           'zh-Hans': '正在加载应用…',
           'zh-Hant': '正在載入應用程式…',
         };
+        // Said in place of it where a part of the app cannot be fetched, before any dictionary has come.
+        var failed = {
+          ja: '読み込めませんでした。ページを開き直してください。',
+          en: 'It could not be loaded. Please open the page again.',
+          ko: '불러오지 못했습니다. 페이지를 다시 열어 주세요.',
+          'zh-Hans': '无法加载。请重新打开页面。',
+          'zh-Hant': '無法載入。請重新開啟頁面。',
+        };
         var lang = document.documentElement.lang;
         var screen = document.getElementById('app-loading');
         screen.setAttribute('aria-label', words[lang]);
         screen.querySelector('.app-loading-stage').textContent = words[lang];
+        screen.setAttribute('data-failed', failed[lang]);
       })();
     </script>
     <root></root>

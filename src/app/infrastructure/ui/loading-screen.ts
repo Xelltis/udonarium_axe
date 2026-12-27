@@ -29,6 +29,20 @@ export function showLoadingStage(share: number, words: string): void {
   screen.setAttribute('aria-label', words);
 }
 
+/**
+ * Says on the loading screen that the app could not be loaded and is to be opened again, in the words
+ * the page keeps with it for that, as no dictionary may have come. The screen stays.
+ */
+export function tellLoadingFailed(): void {
+  const screen = document.getElementById(SCREEN_ID);
+  const words = screen?.getAttribute('data-failed');
+  if (!screen || !words) return;
+  const stage = screen.querySelector('.app-loading-stage');
+  if (stage) stage.textContent = words;
+  screen.setAttribute('role', 'alert');
+  screen.setAttribute('aria-label', words);
+}
+
 /** Fills the loading screen's bar, fades the screen out and takes it away. */
 export function dismissLoadingScreen(): void {
   const screen = document.getElementById(SCREEN_ID);

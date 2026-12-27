@@ -4,6 +4,7 @@ import { StartRoomService } from '@axe/application/file/start-room.service';
 import { LanguageService } from '@axe/application/i18n/language.service';
 import { AppInitializationService } from '@axe/composition/app-initialization.service';
 import { APP_PROVIDERS } from '@axe/composition/app-providers';
+import { BESIDE_MAIN_PROVIDERS } from '@axe/composition/beside-main';
 import { ObjectStore } from '@axe/core/sync/object-store';
 import { PeerCursor } from '@axe/domain/peer/peer-cursor';
 
@@ -16,7 +17,7 @@ describe('the providers the app starts with', () => {
   });
 
   it('build what runs before the first screen, with no service waiting on itself', () => {
-    TestBed.configureTestingModule({ providers: APP_PROVIDERS });
+    TestBed.configureTestingModule({ providers: [...APP_PROVIDERS, ...BESIDE_MAIN_PROVIDERS] });
 
     expect(TestBed.inject(LanguageService)).toBeTruthy();
     expect(TestBed.inject(AppInitializationService)).toBeTruthy();
@@ -24,7 +25,10 @@ describe('the providers the app starts with', () => {
   });
 
   it('build the screen itself and everything it starts', () => {
-    TestBed.configureTestingModule({ imports: [AppComponent], providers: APP_PROVIDERS });
+    TestBed.configureTestingModule({
+      imports: [AppComponent],
+      providers: [...APP_PROVIDERS, ...BESIDE_MAIN_PROVIDERS],
+    });
 
     expect(TestBed.createComponent(AppComponent).componentInstance).toBeTruthy();
   });
