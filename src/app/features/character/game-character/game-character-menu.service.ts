@@ -713,7 +713,7 @@ export class GameCharacterMenuService {
 
   private showChatPalette(gameObject: GameCharacter) {
     if (!this.disclosureService.canView(gameObject)) return;
-    this.objectPanels.openChatPalette(gameObject);
+    this.objectPanels.showChatPalette(gameObject);
   }
 
   private showRemoteController(gameObject: GameCharacter) {

@@ -4,7 +4,9 @@
      the portrait as a window narrower than 420px has it, with 4px round and between the parts, shorter selects,
      buttons and box, and the bar of buttons that edit the line in the row of the selects. A palette keeps its wider
      portrait, which a name is picked by along its foot. -->
-@if (docked()) {
+@if (folded()) {
+  <ng-container [ngTemplateOutlet]="foldedInput" />
+} @else if (docked()) {
   <ng-container [ngTemplateOutlet]="dockedInput" />
 } @else {
   <div
@@ -29,7 +31,9 @@
       #selectsRow
     >
       <div class="flex min-w-0 shrink items-center gap-1" [class.chat-selects--phone]="onPhone()">
-        @if (boxFullWidth()) {
+        @if (speakerFaces().length > 0) {
+          <ng-container [ngTemplateOutlet]="facesToSpeakAs" />
+        } @else if (boxFullWidth()) {
           <div
             class="rounded-ui-sm border-ui-border-panel bg-ui-input dense:size-5.5 flex size-6 flex-none items-center justify-center overflow-hidden border border-solid"
             data-testid="chat-input-avatar"
@@ -59,11 +63,9 @@
             [(ngModel)]="sendFrom"
             [clearable]="false"
           >
-            @if (!onlyCharacters()) {
-              <ng-option [value]="myPeer.identifier"
-                >{{ myPeer.name }}{{ 'feature.chat.input.you' | transloco }}</ng-option
-              >
-            }
+            <ng-option [value]="myPeer.identifier"
+              >{{ myPeer.name }}{{ 'feature.chat.input.you' | transloco }}</ng-option
+            >
             @for (gameCharacter of gameCharacters(); track gameCharacter.identifier) {
               <ng-option [value]="gameCharacter.identifier">{{ names.shown(gameCharacter) }}</ng-option>
             }
@@ -201,6 +203,58 @@
   </div>
 }
 
+<!-- Folded, the input is one row: who the line is said as, the line, which opens the box to be written in at a press, and
+     the send button. A line pressed in a palette shows in it with the row as high as it was, so that the line is found
+     where it was to be pressed again. -->
+<ng-template #foldedInput>
+  @let speaker = speakerLook();
+  <div class="box-border flex min-w-0 items-center gap-1.5 px-2 py-1.5" data-testid="chat-input-folded">
+    <span
+      class="bg-ui-input border-ui-border-panel rounded-ui-sm box-border flex size-8 shrink-0 items-center justify-center overflow-hidden border border-solid text-[13px] font-bold text-white"
+      [style.background-color]="speaker.url ? null : speaker.face"
+      [title]="speaker.name"
+      aria-hidden="true"
+    >
+      @if (speaker.url) {
+        <img class="block size-full object-contain" [src]="speaker.url | safe: 'resourceUrl'" alt="" />
+      } @else {
+        {{ speaker.initial }}
+      }
+    </span>
+    <button
+      type="button"
+      data-testid="chat-input-unfold"
+      class="border-ui-border-input bg-ui-input text-ui-muted data-text:text-ui-text data-lent:border-ui-accent data-whisper:border-ui-accent rounded-ui-sm m-0 flex h-8 min-w-0 flex-1 cursor-text items-center gap-1 border border-solid px-2 text-left text-[13px] hover:shadow-none pointer-coarse:h-9"
+      [attr.data-text]="text.length > 0 ? '' : null"
+      [attr.data-lent]="holdsLentLine() ? '' : null"
+      [attr.data-whisper]="isDirect ? '' : null"
+      (click)="unfold.emit()"
+    >
+      @if (isDirect) {
+        <i class="material-icons text-ui-accent shrink-0 text-[14px]!" role="img" [attr.aria-label]="targetLabel()"
+          >lock</i
+        >
+      }
+      <span class="min-w-0 truncate">{{
+        text || ('feature.chat.input.writeAs' | transloco: { name: speaker.name })
+      }}</span>
+    </button>
+    @if (holdsLentLine()) {
+      <button
+        type="button"
+        data-testid="chat-input-lent-line-away"
+        class="touch-target text-ui-muted hover:bg-ui-hover hover:text-ui-text rounded-ui-sm m-0 flex size-7 shrink-0 cursor-pointer items-center justify-center border-none bg-transparent p-0 hover:shadow-none [&_.material-icons]:text-[17px]!"
+        [title]="'feature.chat.input.lentLineAway' | transloco"
+        [attr.aria-label]="'feature.chat.input.lentLineAway' | transloco"
+        (click)="putLineAway()"
+      >
+        <i class="material-icons">close</i>
+      </button>
+    }
+    <ng-container [ngTemplateOutlet]="sendButton" />
+  </div>
+</ng-template>
+
 <!-- Docked, the input is one face split three ways. Along its top, who speaks, a face and a name pressed for a list of
      the speakers, and whom the line goes to, a chip pressed for a list of the seats; then the frame, with the bar that
      edits the line along its top, the line, and how it goes out along its foot. The frame grows with what is written
@@ -259,6 +313,9 @@
               >arrow_drop_down</i
             >
           </button>
+        }
+        @if (speakerFaces().length > 0) {
+          <ng-container [ngTemplateOutlet]="facesToSpeakAs" />
         }
         <button
           #targetButton
@@ -381,6 +438,41 @@
     </form>
     <ng-container [ngTemplateOutlet]="findingsList" />
     <ng-container [ngTemplateOutlet]="keysList" />
+  </div>
+</ng-template>
+
+<!-- The faces to speak as at a press: this seat's own and those of the pieces whose palettes are out beside the box, so
+     that whoever moves several goes from one to the next, and back to themselves, without the list of speakers. -->
+<ng-template #facesToSpeakAs>
+  <div
+    class="border-ui-border-panel bg-ui-input rounded-ui-sm divide-ui-border-panel dense:h-5.5 flex h-6.5 shrink-0 divide-x divide-solid overflow-hidden border border-solid pointer-coarse:h-8"
+    role="group"
+    data-testid="chat-input-faces"
+    [attr.aria-label]="'feature.boardSwitch.speaker' | transloco"
+  >
+    @for (row of speakerFaces(); track row.id) {
+      <button
+        type="button"
+        data-testid="chat-input-face"
+        class="hover:bg-ui-hover aria-pressed:bg-ui-accent-solid m-0 flex w-7 cursor-pointer items-center justify-center rounded-none border-y-0 border-r-0 bg-transparent p-0 hover:shadow-none aria-pressed:text-white pointer-coarse:w-9"
+        [class.border-l-0]="$first"
+        [attr.aria-pressed]="row.id === sendFrom"
+        [title]="'feature.chat.input.speakAs' | transloco: { name: row.name }"
+        [attr.aria-label]="'feature.chat.input.speakAs' | transloco: { name: row.name }"
+        (click)="pickSpeaker(row.id)"
+      >
+        @if (row.face?.url) {
+          <img class="h-5 w-5.5 object-contain" [src]="row.face!.url | safe: 'resourceUrl'" alt="" />
+        } @else {
+          <span
+            class="flex size-4.5 items-center justify-center rounded-sm text-[11px]/none font-bold text-white"
+            [style.background-color]="row.face?.ink"
+            aria-hidden="true"
+            >{{ initialOf(row.name) }}</span
+          >
+        }
+      </button>
+    }
   </div>
 </ng-template>
 

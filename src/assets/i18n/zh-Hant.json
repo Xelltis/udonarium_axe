@@ -5500,11 +5500,10 @@
         "titleWithTab": "聊天視窗 - {{tab}}",
         "writingOthers": "另外{{count}}人 輸入中",
         "titleWithCount": "{{title}}（{{count}}）",
-        "paletteUnderInput": "輸入欄下方的發言範本",
-        "showPaletteUnderInput": "在輸入欄下方顯示範本",
-        "hidePaletteUnderInput": "隱藏輸入欄下方的範本",
-        "paletteUnderInputNoSpeaker": "以角色身份說話時，該角色的發言範本會出現在這裡",
-        "paletteUnderInputEmpty": "這個角色的發言範本裡沒有內容"
+        "palette": "範本",
+        "paletteTooltip": "顯示或隱藏發言範本",
+        "paletteEdge": "聊天記錄與範本的分界",
+        "backToLog": "記錄"
       },
       "search": {
         "button": "搜尋",
@@ -5596,7 +5595,9 @@
         "targetNumberChoice": "{{total}}（{{by}}）",
         "lentLine": "{{name}}的發言",
         "lentLineHint": "這一行由{{name}}說出。發送或按×後，說話者和寫到一半的內容會恢復原樣",
-        "lentLineAway": "放棄這一行，回到寫到一半的內容"
+        "lentLineAway": "放棄這一行，回到寫到一半的內容",
+        "speakAs": "以{{name}}的身份說話",
+        "writeAs": "以{{name}}的身份輸入"
       },
       "decoration": {
         "bold": "粗體",
@@ -5735,7 +5736,6 @@
         "readOnly": "只讀",
         "editPlaceholder": "發言範本",
         "noDisplayInfo": "沒有可以顯示的資訊",
-        "noCharacterSelected": "沒有選擇角色",
         "inputHint": "點擊1次輸入該行，2次發送",
         "indexTitle": "索引",
         "headingBullet": "◆",
@@ -5751,7 +5751,16 @@
         "searchNoMatch": "沒有符合的行",
         "searchClear": "清除搜尋",
         "untitledTab": "主清單",
-        "tabsLabel": "範本的分頁"
+        "tabsLabel": "範本的分頁",
+        "pieces": "打開著發言範本的棋子",
+        "onTurn": "目前行動",
+        "addPiece": "新增或移除棋子",
+        "sideBySide": "並排顯示發言範本",
+        "noPiecesOut": "用＋選擇棋子後，它的發言範本會出現在這裡",
+        "saidIn": "發送到",
+        "backToChat": "放回聊天視窗",
+        "letOut": "移到單獨的視窗",
+        "panelTitleMany": "{{name}}和另外{{count}}個棋子的發言範本"
       },
       "messageSetting": {
         "sectionChatTools": "聊天工具",
@@ -5809,8 +5818,8 @@
         "rubyHint": "對聊天、小說模式、共享便條、匯出記錄的注音有效。這項設定只在這台裝置上有效",
         "richInput": "使用帶格式的輸入欄",
         "richInputTooltip": "在聊天的輸入欄裡，粗體、顏色、注音會以發送後的樣子書寫，記法按種類分色，並標出無效的寫法。關閉後，會變成直接輸入記法的輸入欄。只是這個畫面的設定",
-        "paletteUnderInput": "在輸入欄下方顯示說話者的發言範本",
-        "paletteUnderInputTooltip": "在聊天視窗的輸入欄下方，顯示現在說話的角色的發言範本。更換說話者後，範本也會更換。按一下會把該行放進輸入欄，再按一下就發送。只是這個畫面的設定"
+        "paletteInChat": "在聊天視窗中顯示發言範本",
+        "paletteInChatTooltip": "在聊天視窗中顯示棋子的發言範本。按一下會把該行作為這個棋子的發言放進輸入欄，再按一下就發送。說話者不會改變。只是這個畫面的設定"
       },
       "systemAvatar": {
         "title": "系統醬",

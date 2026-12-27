@@ -1,0 +1,244 @@
+<div
+  class="bg-ui-panel border-ui-border-panel flex min-w-0 grow-0 items-center gap-1 border-y border-solid px-1 py-0.75"
+  data-testid="palette-toolbar"
+>
+  @if (viewMode() === 'palette') {
+    @if (named() && !searchOpened() && !isEdit()) {
+      <span class="text-ui-text flex min-w-0 flex-1 items-center gap-1 text-[12px]" data-testid="palette-piece-name">
+        @if (pieceImage()) {
+          <img class="h-5.5 w-5 shrink-0 object-contain" [src]="pieceImage() | safe: 'resourceUrl'" alt="" />
+        }
+        <span class="min-w-0 truncate" [appTextTooltip]="names.shown(piece())">{{ names.shown(piece()) }}</span>
+      </span>
+    }
+    @if (windowed()) {
+      <select
+        [class.max-w-16!]="named()"
+        class="rounded-ui-sm border-ui-border-panel bg-ui-input text-ui-text h-6.5 max-w-32 shrink-0 cursor-pointer border border-solid px-1 text-[0.78em] leading-normal disabled:cursor-default disabled:opacity-50"
+        data-testid="palette-headings-list"
+        [disabled]="paletteHeadings().length === 0"
+        [title]="'feature.chat.palette.indexTooltip' | transloco"
+        (change)="onSelectHeading($event)"
+      >
+        <option value="">{{ 'feature.chat.palette.indexLabel' | transloco }}</option>
+        @for (heading of paletteHeadings(); track heading.lineIndex) {
+          <option [value]="heading.lineIndex">
+            {{ headingIndexName(heading, 'feature.chat.palette.subheadingBullet' | transloco) }}
+          </option>
+        }
+      </select>
+    } @else {
+      <button
+        [class]="toolClass()"
+        type="button"
+        data-testid="palette-headings-menu"
+        (click)="openHeadings($event)"
+        [title]="'feature.chat.palette.indexTooltip' | transloco"
+        [attr.aria-label]="'feature.chat.palette.indexLabel' | transloco"
+      >
+        <i class="material-icons">bookmarks</i
+        ><span class="@max-[520px]/palette:hidden">{{ 'feature.chat.palette.indexLabel' | transloco }}</span>
+      </button>
+    }
+    @if (isEdit()) {
+      <span class="flex-1"></span>
+      <span
+        class="text-ui-accent border-ui-accent bg-ui-accent-bg inline-flex shrink-0 items-center gap-0.5 rounded-[10px] border border-solid px-1.75 py-px text-[0.72em] select-none [&_.material-icons]:text-base!"
+      >
+        <i class="material-icons">edit</i>{{ 'feature.chat.palette.editing' | transloco }}
+      </span>
+    } @else {
+      @if (named() && !searchOpened()) {
+        <button
+          [class]="toolClass()"
+          type="button"
+          data-testid="palette-search-open"
+          (click)="toggleSearch()"
+          [title]="'feature.chat.palette.searchPlaceholder' | transloco"
+          [attr.aria-label]="'feature.chat.palette.searchPlaceholder' | transloco"
+        >
+          <i class="material-icons">search</i>
+        </button>
+      } @else {
+        <div
+          class="bg-ui-input border-ui-border-panel rounded-ui-sm focus-within:border-ui-accent flex h-6.5 min-w-0 flex-1 items-center gap-1 border border-solid px-1.5 transition-[border-color]"
+        >
+          <i class="material-icons text-ui-muted shrink-0 text-[15px]!">search</i>
+          <input
+            class="text-ui-text box-border h-full min-w-0 flex-1 border-none bg-transparent p-0 text-[12px] outline-none focus:shadow-none"
+            type="text"
+            name="palette-search"
+            autocomplete="off"
+            data-testid="palette-search"
+            [ngModel]="searchQuery()"
+            (ngModelChange)="searchQuery.set($event)"
+            (keydown)="onSearchKeydown($event)"
+            #searchBox
+            [placeholder]="'feature.chat.palette.searchPlaceholder' | transloco"
+            [attr.aria-label]="'feature.chat.palette.searchPlaceholder' | transloco"
+          />
+          @if (isSearching() || searchOpened()) {
+            <span class="text-ui-dim shrink-0 text-[11px] whitespace-nowrap">{{
+              'feature.chat.palette.searchCount' | transloco: { count: searchResults().length }
+            }}</span>
+            <button
+              class="text-ui-muted hover:bg-ui-hover hover:text-ui-text inline-flex shrink-0 cursor-pointer items-center justify-center rounded-sm border-none bg-transparent p-0 [&_.material-icons]:text-[15px]!"
+              type="button"
+              data-action="clear-palette-search"
+              (click)="clearSearch()"
+              [title]="'feature.chat.palette.searchClear' | transloco"
+              [attr.aria-label]="'feature.chat.palette.searchClear' | transloco"
+            >
+              <i class="material-icons">close</i>
+            </button>
+          }
+        </div>
+      }
+    }
+    <button
+      [class]="toolClass()"
+      type="button"
+      (click)="toggleCharacterDataView()"
+      [title]="'feature.chat.palette.characterDataTooltip' | transloco"
+      [attr.aria-label]="'feature.chat.palette.characterDataLabel' | transloco"
+    >
+      <i class="material-icons">badge</i
+      ><span class="@max-[520px]/palette:hidden">{{ 'feature.chat.palette.characterDataLabel' | transloco }}</span>
+    </button>
+    @if (mayEdit()) {
+      <button
+        [class]="toolClass()"
+        type="button"
+        data-action="edit-palette"
+        [class.bg-ui-accent-bg!]="isEdit()"
+        [class.border-ui-accent!]="isEdit()"
+        [class.text-ui-accent!]="isEdit()"
+        [attr.aria-pressed]="isEdit()"
+        [attr.aria-label]="(isEdit() ? 'feature.chat.palette.confirm' : 'feature.chat.palette.edit') | transloco"
+        (click)="toggleEditMode()"
+      >
+        @if (!isEdit()) {
+          <i class="material-icons">edit</i
+          ><span class="@max-[520px]/palette:hidden">{{ 'feature.chat.palette.edit' | transloco }}</span>
+        } @else {
+          <i class="material-icons">check</i
+          ><span class="@max-[520px]/palette:hidden">{{ 'feature.chat.palette.confirm' | transloco }}</span>
+        }
+      </button>
+    }
+  } @else {
+    <button
+      [class]="toolClass()"
+      type="button"
+      (click)="toggleCharacterDataView()"
+      [title]="'feature.chat.palette.backToPaletteTooltip' | transloco"
+    >
+      <i class="material-icons">arrow_back</i>{{ 'feature.chat.palette.backToPaletteLabel' | transloco }}
+    </button>
+    <span class="flex-1"></span>
+    <span
+      class="text-ui-muted inline-flex items-center gap-0.5 rounded-[10px] px-1.75 py-px text-[0.72em] select-none [&_.material-icons]:text-base!"
+    >
+      <i class="material-icons">visibility</i>{{ 'feature.chat.palette.readOnly' | transloco }}
+    </span>
+  }
+</div>
+
+@if (isSearching() && !isEdit() && viewMode() === 'palette') {
+  <div
+    class="border-ui-border-panel box-border max-h-[45%] min-h-0 shrink-0 overflow-y-auto border-b border-solid font-sans"
+    data-testid="palette-search-results"
+    role="listbox"
+    [attr.aria-label]="'feature.chat.palette.searchResults' | transloco"
+    #searchResultsList
+  >
+    @for (result of searchResults(); track result.row.lineIndex; let i = $index) {
+      <div
+        class="text-ui-text hover:bg-ui-hover box-border flex cursor-pointer items-baseline gap-2 overflow-hidden px-2 py-0.5 text-[0.88em] leading-[1.65]"
+        role="option"
+        [class.bg-ui-accent-bg!]="activeSearchResult() === i"
+        [attr.aria-selected]="activeSearchResult() === i"
+        [attr.data-result-line]="result.row.lineIndex"
+        (click)="pickSearchResult(result)"
+        (contextmenu)="onPaletteRowMenu(result.row, $event)"
+      >
+        <span class="min-w-0 flex-1 truncate">
+          @for (segment of result.segments; track $index) {
+            @if (segment.hit) {
+              <mark class="bg-ui-accent-bg text-ui-accent rounded-sm whitespace-pre">{{ segment.text }}</mark>
+            } @else {
+              <span class="whitespace-pre">{{ segment.text }}</span>
+            }
+          }
+        </span>
+        @if (result.heading) {
+          <span class="text-ui-dim max-w-[40%] shrink-0 truncate text-[0.8em]" [appTextTooltip]="result.heading">{{
+            result.heading
+          }}</span>
+        }
+      </div>
+    } @empty {
+      <ui-empty-state
+        class="select-none"
+        [dense]="true"
+        data-testid="palette-search-empty"
+        [message]="'feature.chat.palette.searchNoMatch' | transloco"
+      />
+    }
+  </div>
+}
+
+<chat-palette-list
+  [hidden]="isEdit() || viewMode() !== 'palette'"
+  [view]="listView"
+  [selectedLine]="markedLine()"
+  [namesFirst]="namesFirst()"
+  (picked)="press($event)"
+  (scrolled)="keepScroll($event)"
+/>
+
+@if (viewMode() === 'character') {
+  <div class="box-border h-0 min-h-25 w-full grow overflow-y-auto font-sans">
+    @if (characterDetailChildren().length) {
+      @for (childElement of characterDetailChildren(); track childElement.identifier) {
+        <div
+          data-panel-card
+          class="bg-ui-elevated border-ui-border-panel text-ui-text rounded-ui-sm m-1 box-border border border-solid px-2.5 py-2"
+        >
+          <div class="box-border table w-full">
+            <div
+              class="[&>div]:border-ui-border-panel box-border table-row [&>div]:box-border [&>div]:table-cell [&>div]:border [&>div]:border-solid [&>div]:align-top"
+              game-data-element
+              [gameDataElement]="childElement"
+              [isEdit]="false"
+              [isTagLocked]="true"
+              [isValueLocked]="true"
+            ></div>
+          </div>
+        </div>
+      }
+    } @else {
+      <ui-empty-state class="select-none" [message]="'feature.chat.palette.noDisplayInfo' | transloco" />
+    }
+  </div>
+}
+
+<div [hidden]="!isEdit() || viewMode() !== 'palette'" class="h-0 min-h-25 grow">
+  @if (editsInEditor()) {
+    <div
+      #paletteEditorHost
+      data-chat-palette-editor
+      class="panel-no-drag border-ui-border-input bg-ui-input text-ui-text box-border size-full overflow-y-auto border border-solid"
+    ></div>
+  } @else {
+    <textarea
+      class="box-border size-full resize-none font-sans"
+      name="edit-palette"
+      uiComposingMark
+      #editText
+      [ngModel]="editPalette()"
+      (ngModelChange)="editPalette.set($event)"
+      [placeholder]="'feature.chat.palette.editPlaceholder' | transloco"
+    ></textarea>
+  }
+</div>

@@ -5500,11 +5500,10 @@
         "titleWithTab": "채팅 창 - {{tab}}",
         "writingOthers": "외 {{count}}명 입력 중",
         "titleWithCount": "{{title}} ({{count}})",
-        "paletteUnderInput": "입력란 아래의 채팅 팔레트",
-        "showPaletteUnderInput": "입력란 아래에 팔레트 표시",
-        "hidePaletteUnderInput": "입력란 아래의 팔레트 숨기기",
-        "paletteUnderInputNoSpeaker": "캐릭터로 말하면 그 채팅 팔레트가 여기에 나옵니다",
-        "paletteUnderInputEmpty": "이 캐릭터의 채팅 팔레트에는 줄이 없습니다"
+        "palette": "팔레트",
+        "paletteTooltip": "채팅 팔레트 표시·숨기기",
+        "paletteEdge": "로그와 팔레트의 경계",
+        "backToLog": "로그"
       },
       "search": {
         "button": "검색",
@@ -5596,7 +5595,9 @@
         "targetNumberChoice": "{{total}} ({{by}})",
         "lentLine": "{{name}}의 줄",
         "lentLineHint": "이 줄은 {{name}}이(가) 말합니다. 보내거나 ×를 누르면 화자와 쓰던 글이 원래대로 돌아옵니다",
-        "lentLineAway": "그만두고 쓰던 글로 돌아가기"
+        "lentLineAway": "그만두고 쓰던 글로 돌아가기",
+        "speakAs": "{{name}}(으)로 말하기",
+        "writeAs": "{{name}}(으)로 쓰기"
       },
       "decoration": {
         "bold": "굵게",
@@ -5735,7 +5736,6 @@
         "readOnly": "읽기 전용",
         "editPlaceholder": "채팅 팔레트",
         "noDisplayInfo": "표시할 정보가 없습니다",
-        "noCharacterSelected": "캐릭터가 선택되지 않았습니다",
         "inputHint": "줄을 클릭하면 입력, 두 번이면 전송",
         "indexTitle": "인덱스",
         "headingBullet": "◆",
@@ -5751,7 +5751,16 @@
         "searchNoMatch": "일치하는 줄이 없습니다",
         "searchClear": "검색 지우기",
         "untitledTab": "메인",
-        "tabsLabel": "팔레트 탭"
+        "tabsLabel": "팔레트 탭",
+        "pieces": "팔레트를 연 말",
+        "onTurn": "차례",
+        "addPiece": "말 추가·제외",
+        "sideBySide": "팔레트를 나란히 놓기",
+        "noPiecesOut": "＋에서 말을 고르면 그 채팅 팔레트가 여기에 나옵니다",
+        "saidIn": "보낼 곳",
+        "backToChat": "채팅으로 되돌리기",
+        "letOut": "별도 창으로 떼기",
+        "panelTitleMany": "{{name}} 외 {{count}}개의 채팅 팔레트"
       },
       "messageSetting": {
         "sectionChatTools": "채팅 도구",
@@ -5809,8 +5818,8 @@
         "rubyHint": "채팅, 노벨 모드, 공유 메모, 내보내는 로그의 루비에 적용됩니다. 이 설정은 이 기기에만 적용됩니다",
         "richInput": "서식 입력란 사용",
         "richInputTooltip": "채팅 입력란에서 굵은 글씨, 색, 루비를 보낸 뒤의 모습 그대로 쓰고, 표기를 종류별로 색으로 구분하며, 효과가 없는 표기에 표시를 합니다. 끄면 표기를 그대로 입력하는 입력란이 됩니다. 이 화면만의 설정입니다",
-        "paletteUnderInput": "화자의 채팅 팔레트를 입력란 아래에 표시",
-        "paletteUnderInputTooltip": "채팅 창의 입력란 아래에 지금 말하고 있는 캐릭터의 채팅 팔레트를 표시합니다. 화자를 바꾸면 팔레트도 바뀝니다. 줄을 누르면 입력란에 들어가고, 이어서 한 번 더 누르면 보냅니다. 이 화면만의 설정입니다"
+        "paletteInChat": "채팅에 채팅 팔레트 표시",
+        "paletteInChatTooltip": "채팅 창 안에 말의 채팅 팔레트를 표시합니다. 줄을 누르면 그 말의 발언으로 입력란에 들어가고, 이어서 한 번 더 누르면 보냅니다. 화자는 바뀌지 않습니다. 이 화면만의 설정입니다"
       },
       "systemAvatar": {
         "title": "시스템쨩",

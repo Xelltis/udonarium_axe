@@ -30,6 +30,7 @@
   class="box-border w-full overflow-y-auto font-sans"
   [class]="fills() ? 'h-0 min-h-25 grow' : 'min-h-0 overscroll-contain'"
   data-testid="chat-palette-list"
+  (scroll)="tellScroll()"
   #list
 >
   @for (row of palette.drawnRows(); track row.lineIndex) {
@@ -68,6 +69,20 @@
         class="box-border h-[0.55em] cursor-default overflow-hidden p-0 text-[0.88em] whitespace-pre select-none"
         [attr.data-line]="row.lineIndex"
       ></div>
+    } @else if (faceOf(row); as face) {
+      <div
+        class="text-ui-text hover:bg-ui-hover box-border flex cursor-pointer items-baseline gap-2 overflow-hidden px-2 py-0.5 text-[0.88em] leading-[1.65] whitespace-pre"
+        [class.bg-ui-accent-bg!]="selectedLine() === row.lineIndex"
+        [attr.data-line]="row.lineIndex"
+        [title]="row.text"
+        (click)="picked.emit(row)"
+        (contextmenu)="onRowMenu(row, $event)"
+      >
+        <span class="min-w-0 flex-1 truncate" data-testid="palette-line-name">{{ face.name }}</span>
+        @if (face.formula) {
+          <span class="text-ui-muted max-w-[45%] shrink-0 truncate text-[0.88em]">{{ face.formula }}</span>
+        }
+      </div>
     } @else {
       <div
         class="text-ui-text hover:bg-ui-hover box-border cursor-pointer overflow-hidden px-2 py-0.5 text-[0.88em] leading-[1.65] text-ellipsis whitespace-pre"

@@ -309,7 +309,7 @@ export class PlToolbarComponent {
 
   protected openActiveChatPalette(): void {
     const character = this.activeCharacter();
-    if (character) this.objectPanels.openChatPalette(character);
+    if (character) this.objectPanels.showChatPalette(character);
   }
 
   protected toggleRangeMenu(): void {

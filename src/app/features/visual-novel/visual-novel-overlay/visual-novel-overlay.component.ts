@@ -839,10 +839,17 @@ export class VisualNovelOverlayComponent {
   }
 
   private readonly paletteHandle: ChatPaletteHandle = {
-    setCharacterById: (identifier: string) => {
+    kind: 'novel',
+    openPalette: (identifier) => {
       const object = this.objectStore.get(identifier);
-      if (object instanceof GameCharacter && this.speakers.maySpeakAs(identifier)) this._sendFrom.set(identifier);
+      const may = object instanceof GameCharacter && this.speakers.maySpeakAs(identifier);
+      if (may) this._sendFrom.set(identifier);
+      return may;
     },
+    // Its palette hangs from a button of its own, so it is never out in view for a press elsewhere to put away.
+    showsPalette: () => false,
+    putPaletteAway: () => this.closePopovers(),
+    bringForward: () => undefined,
   };
 
   /** Whether the speaker's character sheet is open over novel mode. */

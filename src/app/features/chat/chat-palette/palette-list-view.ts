@@ -2,7 +2,9 @@ import { computed, inject } from '@angular/core';
 import { PaletteFoldService } from '@axe/application/chat/palette-fold.service';
 import { ObjectChangeService } from '@axe/application/sync/object-change.service';
 import { GameCharacter } from '@axe/domain/character/game-character';
+import { evaluateCharacterReferences } from '@axe/domain/chat/chat-palette';
 import { headingsOverLine, paletteHeadingKeys, rowsUnfolded } from '@axe/domain/chat/palette-fold';
+import { type PaletteLineFace, paletteLineFace } from '@axe/domain/chat/palette-line-face';
 import { PaletteRow, paletteRowsOf, paletteTabsOf } from '@axe/domain/chat/palette-rows';
 import { ChatPaletteTabService } from '@axe/features/chat/chat-palette/chat-palette-tab.service';
 
@@ -63,6 +65,28 @@ export class PaletteListView {
   readonly drawnRows = computed((): PaletteRow[] =>
     rowsUnfolded(this.shownRows(), this.headingKeys(), this.foldedHeadings())
   );
+
+  /**
+   * The name and the command of each line drawn that has both, by its line, its references filled in
+   * from the piece: what a list too narrow for the whole of a line shows (see `paletteLineFace`). A line
+   * with no name apart from its command stands whole as its name, where filling it in changes it. Worked
+   * out only while a list reads it, and again as the piece's data or palette changes.
+   */
+  readonly faces = computed((): ReadonlyMap<number, PaletteLineFace> => {
+    const piece = this.character();
+    const faces = new Map<number, PaletteLineFace>();
+    if (!piece) return faces;
+    if (piece.rootDataElement) this.objectChange.versionOf(piece.rootDataElement.identifier)();
+    for (const row of this.drawnRows()) {
+      if (row.kind !== 'command') continue;
+      const text = /[{｛]/.test(row.text)
+        ? evaluateCharacterReferences(row.text, piece, undefined, 'always').text
+        : row.text;
+      const face = paletteLineFace(text) ?? (text === row.text ? null : { name: text, formula: '' });
+      if (face) faces.set(row.lineIndex, face);
+    }
+    return faces;
+  });
 
   /** Whether a heading of the palette is folded shut. */
   isFolded(row: PaletteRow): boolean {

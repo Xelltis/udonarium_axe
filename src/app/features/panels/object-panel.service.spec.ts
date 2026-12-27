@@ -1,8 +1,14 @@
 import { signal, ViewContainerRef } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
+import {
+  type ChatPaletteHandle,
+  ChatPaletteRegistryService,
+} from '@axe/application/chat/chat-palette-registry.service';
+import { ChatPreferencesService } from '@axe/application/chat/chat-preferences.service';
 import { PointerDeviceService } from '@axe/application/input/pointer-device.service';
 import { PanelService } from '@axe/application/ui/panel.service';
 import { SelectionSignalService } from '@axe/application/ui/selection-signal.service';
+import { STORAGE_KEYS } from '@axe/core/storage/storage-keys';
 import { GameCharacter } from '@axe/domain/character/game-character';
 import { PeerCursor } from '@axe/domain/peer/peer-cursor';
 import { Terrain } from '@axe/domain/tabletop/terrain';
@@ -149,6 +155,58 @@ describe('ObjectPanelService', () => {
       theirs.destroy();
       PeerCursor.myCursor = null!;
     }
+  });
+
+  describe('showing the chat palette of a piece where the reader is', () => {
+    function standing(kind: ChatPaletteHandle['kind'], shows = false): ChatPaletteHandle {
+      const handle: ChatPaletteHandle = {
+        kind,
+        openPalette: vi.fn(() => true),
+        showsPalette: () => shows,
+        putPaletteAway: vi.fn(),
+        bringForward: vi.fn(),
+      };
+      TestBed.inject(ChatPaletteRegistryService).register(handle);
+      return handle;
+    }
+
+    afterEach(() => localStorage.removeItem(STORAGE_KEYS.chatPreferences));
+
+    it('gets it out in the window used last and brings that forward, or opens one where none stands', () => {
+      service.showChatPalette(character);
+      expect(openLazy).toHaveBeenCalledTimes(1);
+
+      const chat = standing('chat');
+      service.showChatPalette(character);
+
+      expect(chat.openPalette).toHaveBeenCalledWith(character.identifier);
+      expect(chat.bringForward).toHaveBeenCalled();
+      expect(openLazy).toHaveBeenCalledTimes(1);
+    });
+
+    it('keeps it apart from the chat for a reader who does, in the window that stands so or a new one', () => {
+      TestBed.inject(ChatPreferencesService).setPalettesApart(true);
+      const chat = standing('chat');
+      service.showChatPalette(character);
+      expect(openLazy).toHaveBeenCalledTimes(1);
+
+      const apart = standing('palette');
+      TestBed.inject(ChatPaletteRegistryService).use(chat);
+      service.showChatPalette(character);
+
+      expect(apart.openPalette).toHaveBeenCalledWith(character.identifier);
+      expect(chat.openPalette).not.toHaveBeenCalled();
+      expect(openLazy).toHaveBeenCalledTimes(1);
+    });
+
+    it('takes it out of view again where it is asked for in view, as a slot of the hotbar does', () => {
+      const chat = standing('chat', true);
+
+      service.toggleChatPalette(character);
+
+      expect(chat.putPaletteAway).toHaveBeenCalled();
+      expect(chat.openPalette).not.toHaveBeenCalled();
+    });
   });
 
   it('opens each panel about its piece, whichever panel it is, so that one gone or out of sight opens nothing', () => {

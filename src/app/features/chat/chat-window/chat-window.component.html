@@ -19,103 +19,204 @@
        flow it grew the block it sat in, which took its height off the log, so every line the
        reader was looking at moved the moment anybody touched a key. The strip it hangs over is
        always there, whether or not anybody is typing, so nothing moves either way. -->
-  <div class="flex min-h-0 min-w-0 flex-1 flex-col">
-    <chat-tab-readers-band [tab]="chatTab()" />
-    <div class="relative min-h-0 min-w-0 flex-1">
-      <div
-        class="absolute inset-0 overflow-y-auto overscroll-contain"
-        data-testid="chat-log-scroll"
-        [style.padding-bottom.px]="writingStripPx"
-        #logScroll
-      >
-        @if (chatTab()) {
-          <chat-tab [chatTab]="chatTab()" (addMessage)="onAddMessage()"></chat-tab>
-        }
-      </div>
-
-      @if (bookmarksOpen()) {
-        <chat-bookmark-list
-          class="absolute top-1 right-1 z-20 w-80 max-w-[calc(100%-0.5rem)]"
-          (jump)="jumpToBookmark($event)"
-          (closed)="closeBookmarks()"
-        />
-      }
-
-      @if (searchOpen()) {
-        <chat-search-bar
-          class="absolute top-1 right-1 z-20 w-80 max-w-[calc(100%-0.5rem)]"
-          [tab]="chatTab()"
-          [log]="logScroll"
-          [reveal]="revealLine"
-          (closed)="closeSearch()"
-        />
-      }
-
-      @if (newMessageCount() > 0 || !isNearBottom()) {
-        <button
-          type="button"
-          data-testid="chat-scroll-latest"
-          class="bg-ui-accent-solid shadow-ui-md absolute bottom-2.5 left-1/2 z-10 m-0 inline-flex max-w-[calc(100%-1rem)] -translate-x-1/2 cursor-pointer items-center gap-1.5 rounded-full border-none px-3 py-1.25 text-[12px] font-medium whitespace-nowrap text-white transition-[opacity,box-shadow] hover:border-transparent hover:text-white hover:opacity-90 hover:shadow-[0_0_0_2px_var(--ui-accent-glow)] [&_.material-icons]:text-[14px]!"
-          (click)="onClickScrollToBottom()"
-        >
-          @if (newMessageCount() > 0) {
-            <i class="material-icons">arrow_downward</i>
-            <span class="truncate">{{
-              'feature.chat.window.scrollNewCount' | transloco: { count: newMessageCount() }
-            }}</span>
-          } @else {
-            <i class="material-icons">arrow_downward</i>
-            <span class="truncate">{{ 'feature.chat.window.scrollLatest' | transloco }}</span>
-          }
-        </button>
-      }
-
-      @if (chatTabRef()?.writingSpeakers()?.length) {
-        @let writingSpeakersList = chatTabRef()!.writingSpeakers();
-        @let writingOverflow = writingSpeakersList.length - 2;
+  <!-- The log and the palettes: side by side, one under the other in a column at the side of the screen, or in turns
+       where there is room for one. In a band the palettes stand after the box, as the frame of the two gives way. -->
+  <div
+    class="flex min-h-0 min-w-0 flex-1"
+    [class.contents!]="palettes.place() === 'own'"
+    [class.flex-col]="palettes.place() === 'stacked'"
+  >
+    <div
+      class="flex min-h-0 min-w-0 flex-1 flex-col"
+      [class.hidden]="palettes.inLogsPlace() || (palettes.shown() && palettes.editing() && palettes.place() !== 'own')"
+    >
+      <chat-tab-readers-band [tab]="chatTab()" />
+      <div class="relative min-h-0 min-w-0 flex-1">
         <div
-          class="from-ui-panel pointer-events-none absolute inset-x-0 bottom-0 flex items-center justify-between gap-2 bg-linear-to-t from-60% to-transparent px-2"
-          [style.height.px]="writingStripPx"
-          data-testid="writing-strip"
-          aria-live="polite"
+          class="absolute inset-0 overflow-y-auto overscroll-contain"
+          data-testid="chat-log-scroll"
+          [style.padding-bottom.px]="writingStripPx"
+          #logScroll
         >
-          @if (writingSpeakersList[0]; as speaker) {
-            <ng-container
-              [ngTemplateOutlet]="writingBadge"
-              [ngTemplateOutletContext]="{ speaker: speaker, tail: false }"
-            ></ng-container>
-          }
-          @if (writingOverflow > 0) {
-            <div
-              class="border-ui-border-panel bg-ui-elevated text-ui-muted inline-flex shrink-0 items-center gap-1.5 rounded-full border border-solid px-2 py-0.5 text-[10px] leading-[1.2]"
-            >
-              {{ 'feature.chat.window.writingOthers' | transloco: { count: writingOverflow } }}
-              <span class="inline-flex items-center gap-0.5">
-                <span class="animate-writing-dot bg-ui-muted block size-1 rounded-full [animation-delay:0.06s]"></span>
-                <span class="animate-writing-dot bg-ui-muted block size-1 rounded-full [animation-delay:0.21s]"></span>
-                <span class="animate-writing-dot bg-ui-muted block size-1 rounded-full [animation-delay:0.36s]"></span>
-              </span>
-            </div>
-          }
-          @if (writingSpeakersList[1]; as speaker) {
-            <ng-container
-              [ngTemplateOutlet]="writingBadge"
-              [ngTemplateOutletContext]="{ speaker: speaker, tail: true }"
-            ></ng-container>
+          @if (chatTab()) {
+            <chat-tab [chatTab]="chatTab()" (addMessage)="onAddMessage()"></chat-tab>
           }
         </div>
-      }
+
+        @if (bookmarksOpen()) {
+          <chat-bookmark-list
+            class="absolute top-1 right-1 z-20 w-80 max-w-[calc(100%-0.5rem)]"
+            (jump)="jumpToBookmark($event)"
+            (closed)="closeBookmarks()"
+          />
+        }
+
+        @if (searchOpen()) {
+          <chat-search-bar
+            class="absolute top-1 right-1 z-20 w-80 max-w-[calc(100%-0.5rem)]"
+            [tab]="chatTab()"
+            [log]="logScroll"
+            [reveal]="revealLine"
+            (closed)="closeSearch()"
+          />
+        }
+
+        @if (newMessageCount() > 0 || !isNearBottom()) {
+          <button
+            type="button"
+            data-testid="chat-scroll-latest"
+            class="bg-ui-accent-solid shadow-ui-md absolute bottom-2.5 left-1/2 z-10 m-0 inline-flex max-w-[calc(100%-1rem)] -translate-x-1/2 cursor-pointer items-center gap-1.5 rounded-full border-none px-3 py-1.25 text-[12px] font-medium whitespace-nowrap text-white transition-[opacity,box-shadow] hover:border-transparent hover:text-white hover:opacity-90 hover:shadow-[0_0_0_2px_var(--ui-accent-glow)] [&_.material-icons]:text-[14px]!"
+            (click)="onClickScrollToBottom()"
+          >
+            @if (newMessageCount() > 0) {
+              <i class="material-icons">arrow_downward</i>
+              <span class="truncate">{{
+                'feature.chat.window.scrollNewCount' | transloco: { count: newMessageCount() }
+              }}</span>
+            } @else {
+              <i class="material-icons">arrow_downward</i>
+              <span class="truncate">{{ 'feature.chat.window.scrollLatest' | transloco }}</span>
+            }
+          </button>
+        }
+
+        @if (chatTabRef()?.writingSpeakers()?.length) {
+          @let writingSpeakersList = chatTabRef()!.writingSpeakers();
+          @let writingOverflow = writingSpeakersList.length - 2;
+          <div
+            class="from-ui-panel pointer-events-none absolute inset-x-0 bottom-0 flex items-center justify-between gap-2 bg-linear-to-t from-60% to-transparent px-2"
+            [style.height.px]="writingStripPx"
+            data-testid="writing-strip"
+            aria-live="polite"
+          >
+            @if (writingSpeakersList[0]; as speaker) {
+              <ng-container
+                [ngTemplateOutlet]="writingBadge"
+                [ngTemplateOutletContext]="{ speaker: speaker, tail: false }"
+              ></ng-container>
+            }
+            @if (writingOverflow > 0) {
+              <div
+                class="border-ui-border-panel bg-ui-elevated text-ui-muted inline-flex shrink-0 items-center gap-1.5 rounded-full border border-solid px-2 py-0.5 text-[10px] leading-[1.2]"
+              >
+                {{ 'feature.chat.window.writingOthers' | transloco: { count: writingOverflow } }}
+                <span class="inline-flex items-center gap-0.5">
+                  <span
+                    class="animate-writing-dot bg-ui-muted block size-1 rounded-full [animation-delay:0.06s]"
+                  ></span>
+                  <span
+                    class="animate-writing-dot bg-ui-muted block size-1 rounded-full [animation-delay:0.21s]"
+                  ></span>
+                  <span
+                    class="animate-writing-dot bg-ui-muted block size-1 rounded-full [animation-delay:0.36s]"
+                  ></span>
+                </span>
+              </div>
+            }
+            @if (writingSpeakersList[1]; as speaker) {
+              <ng-container
+                [ngTemplateOutlet]="writingBadge"
+                [ngTemplateOutletContext]="{ speaker: speaker, tail: true }"
+              ></ng-container>
+            }
+          </div>
+        }
+      </div>
     </div>
+    @if (palettes.shown()) {
+      @if (!palettes.editing() && (palettes.place() === 'beside' || palettes.place() === 'stacked')) {
+        <div
+          role="separator"
+          tabindex="0"
+          data-testid="chat-palette-edge"
+          class="after:bg-ui-border-panel hover:after:bg-ui-accent focus-visible:after:bg-ui-accent relative shrink-0 touch-none outline-none after:absolute after:content-['']"
+          [ngClass]="
+            palettes.place() === 'stacked'
+              ? 'h-2.25 cursor-row-resize after:inset-x-0 after:inset-y-1 hover:after:inset-y-0.75'
+              : 'w-2 cursor-col-resize after:inset-x-0.75 after:inset-y-0 hover:after:inset-x-0.5'
+          "
+          [attr.aria-orientation]="palettes.place() === 'stacked' ? 'horizontal' : 'vertical'"
+          [attr.aria-label]="'feature.chat.window.paletteEdge' | transloco"
+          (pointerdown)="palettes.dragEdge($event)"
+          (keydown.arrowleft)="palettes.stepEdge($event, 1)"
+          (keydown.arrowup)="palettes.stepEdge($event, 1)"
+          (keydown.arrowright)="palettes.stepEdge($event, -1)"
+          (keydown.arrowdown)="palettes.stepEdge($event, -1)"
+        ></div>
+      }
+      <chat-palette-pane
+        class="shrink-0"
+        [ngClass]="{
+          'min-h-0 flex-1 shrink!': palettes.inLogsPlace() || palettes.editing(),
+          'border-ui-border-panel/35 order-3 w-70 border-l border-solid': palettes.place() === 'own',
+        }"
+        [style.width]="palettes.drawnSize().width"
+        [style.height]="palettes.drawnSize().height"
+        [desk]="palettes.desk"
+        [tabIdentifier]="chatTabidentifier"
+        [pressed]="palettes.pressed()"
+        (picked)="palettes.press($event)"
+        (pickedByKey)="palettes.take($event)"
+        (editing)="palettes.editing.set($event)"
+        (spread)="palettes.makeRoomFor($event)"
+      >
+        @if (!isCompact() && palettes.desk.current()) {
+          <button
+            paletteTool
+            type="button"
+            data-testid="chat-palette-let-out"
+            class="text-ui-muted hover:bg-ui-hover hover:text-ui-text rounded-ui-sm m-0 flex size-6.5 shrink-0 cursor-pointer items-center justify-center border-none bg-transparent p-0 hover:shadow-none pointer-coarse:size-8 [&_.material-icons]:text-[16px]!"
+            [title]="'feature.chat.palette.letOut' | transloco"
+            [attr.aria-label]="'feature.chat.palette.letOut' | transloco"
+            (click)="palettes.letOut()"
+          >
+            <i class="material-icons">picture_in_picture_alt</i>
+          </button>
+        }
+        @if (palettes.inLogsPlace()) {
+          <button
+            paletteTool
+            type="button"
+            data-testid="chat-palette-back-to-log"
+            class="text-ui-text border-ui-border-panel hover:bg-ui-hover rounded-ui-sm m-0 flex h-6.5 shrink-0 cursor-pointer items-center gap-1 border border-solid bg-transparent px-2 text-[12px] whitespace-nowrap hover:shadow-none pointer-coarse:h-8 pointer-coarse:px-3 [&_.material-icons]:text-[14px]!"
+            (click)="palettes.toggle()"
+          >
+            <i class="material-icons" aria-hidden="true">chat_bubble_outline</i
+            >{{ 'feature.chat.window.backToLog' | transloco }}
+            @if (unseenInTab() > 0) {
+              <span
+                class="bg-ui-danger min-w-4 rounded-full px-1 text-center text-[10px]/4 text-white tabular-nums"
+                data-testid="chat-palette-unseen"
+                >{{ unseenInTab() }}</span
+              >
+            }
+          </button>
+        }
+      </chat-palette-pane>
+    }
   </div>
   <div
     [attr.data-panel-card]="docked() ? null : ''"
-    [attr.data-palette]="paletteUnderInput() && canSpeakCurrentTab() ? '' : null"
-    class="border-ui-border-panel bg-ui-titlebar shadow-ui-sm rounded-ui docked:rounded-none docked:border-x-0 docked:border-b-0 docked:border-ui-border-panel/35 docked:bg-transparent docked:shadow-none docked-band:@min-[720px]/chat:flex docked-band:@min-[720px]/chat:w-[clamp(300px,38cqw,400px)] docked-band:@min-[720px]/chat:data-palette:w-[calc(clamp(300px,38cqw,400px)+15rem)] docked-band:@min-[720px]/chat:border-t-0 docked-band:@min-[720px]/chat:border-l @container relative z-10 box-border w-full min-w-0 shrink-0 border border-solid"
+    class="border-ui-border-panel bg-ui-titlebar shadow-ui-sm rounded-ui docked:rounded-none docked:border-x-0 docked:border-b-0 docked:border-ui-border-panel/35 docked:bg-transparent docked:shadow-none docked-band:@min-[720px]/chat:order-2 docked-band:@min-[720px]/chat:flex docked-band:@min-[720px]/chat:w-[clamp(300px,38cqw,400px)] docked-band:@min-[720px]/chat:border-t-0 docked-band:@min-[720px]/chat:border-l @container relative z-10 box-border w-full min-w-0 shrink-0 border border-solid"
     [ngClass]="floatsLow() ? 'flex w-[min(46rem,62%)] overflow-hidden' : ''"
   >
+    @if (palettes.inLogsPlace() && latestLine(); as latest) {
+      <button
+        type="button"
+        data-testid="chat-latest-line"
+        class="text-ui-text border-ui-border-panel hover:bg-ui-hover m-0 flex h-6.75 w-full cursor-pointer items-center gap-1.5 rounded-none border-0 border-b border-solid bg-transparent px-2 text-left text-[12.5px] hover:shadow-none pointer-coarse:h-9"
+        [title]="'feature.chat.window.backToLog' | transloco"
+        (click)="palettes.toggle()"
+      >
+        <i class="material-icons text-ui-muted text-[14px]!" aria-hidden="true">chat_bubble_outline</i>
+        <span class="min-w-0 flex-1 truncate" aria-live="polite">{{ latest }}</span>
+        <i class="material-icons text-ui-muted text-[16px]!" aria-hidden="true">chevron_right</i>
+      </button>
+    }
     <form
       name="chat-window"
       class="m-0 min-w-0"
+      [class.hidden]="palettes.boxFolded()"
       [ngClass]="floatsLow() ? 'border-ui-border-panel w-52 shrink-0 overflow-y-auto border-r border-solid' : ''"
     >
       <chat-portrait [chatTabidentifier]="chatTabidentifier"></chat-portrait>
@@ -125,11 +226,11 @@
         <chat-tab-strip [tabs]="visibleChatTabs()" [(selected)]="chatTabidentifier" />
 
         <div
-          class="border-ui-border-panel ml-auto flex shrink-0 items-center gap-0.5 border-l border-solid pl-1.5 @max-[500px]:pl-1 @max-[340px]:ml-0"
+          class="border-ui-border-panel ml-auto flex shrink-0 items-center gap-0.5 border-l border-solid pl-1.5 @max-[500px]:pl-1 @max-[420px]:gap-0 @max-[340px]:ml-0"
         >
           <button
             type="button"
-            class="text-ui-titlebar-muted hover:border-ui-border-panel hover:bg-ui-hover hover:text-ui-titlebar-text finger:min-w-9! m-0 flex cursor-pointer items-center justify-center gap-0.5 rounded-full border border-solid border-transparent bg-transparent px-1.5 py-0.75 text-[11px] transition-colors hover:shadow-none @max-[500px]:h-6.5 @max-[500px]:w-7 @max-[500px]:p-0.5"
+            class="text-ui-titlebar-muted hover:border-ui-border-panel hover:bg-ui-hover hover:text-ui-titlebar-text finger:min-w-9! m-0 flex cursor-pointer items-center justify-center gap-0.5 rounded-full border border-solid border-transparent bg-transparent px-1.5 py-0.75 text-[11px] transition-colors hover:shadow-none @max-[500px]:h-6.5 @max-[500px]:w-7 @max-[500px]:p-0.5 @max-[420px]:w-5.5"
             [class.text-ui-accent!]="searchOpen()"
             [title]="'feature.chat.search.open' | transloco"
             [attr.aria-pressed]="searchOpen()"
@@ -141,7 +242,7 @@
           </button>
           <button
             type="button"
-            class="text-ui-titlebar-muted hover:border-ui-border-panel hover:bg-ui-hover hover:text-ui-titlebar-text m-0 flex cursor-pointer items-center justify-center gap-0.5 rounded-full border border-solid border-transparent bg-transparent px-1.5 py-0.75 text-[11px] transition-colors hover:shadow-none @max-[500px]:h-6.5 @max-[500px]:w-auto @max-[500px]:min-w-7 @max-[500px]:p-0.5"
+            class="text-ui-titlebar-muted hover:border-ui-border-panel hover:bg-ui-hover hover:text-ui-titlebar-text m-0 flex cursor-pointer items-center justify-center gap-0.5 rounded-full border border-solid border-transparent bg-transparent px-1.5 py-0.75 text-[11px] transition-colors hover:shadow-none @max-[500px]:h-6.5 @max-[500px]:w-auto @max-[500px]:min-w-7 @max-[500px]:p-0.5 @max-[420px]:min-w-5.5"
             [class.text-ui-accent!]="bookmarksOpen()"
             [title]="'feature.chat.bookmark.open' | transloco"
             [attr.aria-pressed]="bookmarksOpen()"
@@ -156,10 +257,25 @@
               }}</span>
             }
           </button>
+          @if (canSpeakCurrentTab()) {
+            <button
+              type="button"
+              class="text-ui-titlebar-muted hover:border-ui-border-panel hover:bg-ui-hover hover:text-ui-titlebar-text finger:min-w-9! m-0 flex cursor-pointer items-center justify-center gap-0.5 rounded-full border border-solid border-transparent bg-transparent px-1.5 py-0.75 text-[11px] transition-colors hover:shadow-none @max-[500px]:h-6.5 @max-[500px]:w-7 @max-[500px]:p-0.5 @max-[420px]:w-5.5"
+              [class.text-ui-accent!]="palettes.shown()"
+              [title]="'feature.chat.window.paletteTooltip' | transloco"
+              [attr.aria-label]="'feature.chat.window.paletteTooltip' | transloco"
+              [attr.aria-pressed]="palettes.shown()"
+              data-testid="chat-palette-toggle"
+              (click)="palettes.toggle()"
+            >
+              <i class="material-icons align-middle text-[12px]!">menu_book</i>
+              <span class="text-[11px] @max-[500px]:hidden">{{ 'feature.chat.window.palette' | transloco }}</span>
+            </button>
+          }
           @if (mayCallVoteOrAlarm()) {
             <button
               type="button"
-              class="text-ui-titlebar-muted hover:border-ui-border-panel hover:bg-ui-hover hover:text-ui-titlebar-text finger:min-w-9! m-0 flex cursor-pointer items-center justify-center gap-0.5 rounded-full border border-solid border-transparent bg-transparent px-1.5 py-0.75 text-[11px] transition-colors hover:shadow-none @max-[500px]:h-6.5 @max-[500px]:w-7 @max-[500px]:p-0.5"
+              class="text-ui-titlebar-muted hover:border-ui-border-panel hover:bg-ui-hover hover:text-ui-titlebar-text finger:min-w-9! m-0 flex cursor-pointer items-center justify-center gap-0.5 rounded-full border border-solid border-transparent bg-transparent px-1.5 py-0.75 text-[11px] transition-colors hover:shadow-none @max-[500px]:h-6.5 @max-[500px]:w-7 @max-[500px]:p-0.5 @max-[420px]:w-5.5"
               [title]="'feature.chat.window.voteButton' | transloco"
               (click)="showVoteMenu()"
             >
@@ -168,7 +284,7 @@
             </button>
             <button
               type="button"
-              class="text-ui-titlebar-muted hover:border-ui-border-panel hover:bg-ui-hover hover:text-ui-titlebar-text finger:min-w-9! m-0 flex cursor-pointer items-center justify-center gap-0.5 rounded-full border border-solid border-transparent bg-transparent px-1.5 py-0.75 text-[11px] transition-colors hover:shadow-none @max-[500px]:h-6.5 @max-[500px]:w-7 @max-[500px]:p-0.5"
+              class="text-ui-titlebar-muted hover:border-ui-border-panel hover:bg-ui-hover hover:text-ui-titlebar-text finger:min-w-9! m-0 flex cursor-pointer items-center justify-center gap-0.5 rounded-full border border-solid border-transparent bg-transparent px-1.5 py-0.75 text-[11px] transition-colors hover:shadow-none @max-[500px]:h-6.5 @max-[500px]:w-7 @max-[500px]:p-0.5 @max-[420px]:w-5.5"
               [title]="'feature.chat.window.alarmButton' | transloco"
               (click)="showAlarmMenu()"
             >
@@ -183,7 +299,7 @@
           class="border-ui-border-panel relative ml-0.5 shrink-0 border-l border-solid pl-1.5 @max-[500px]:pl-1 [&>summary]:list-none [&>summary::-webkit-details-marker]:hidden"
         >
           <summary
-            class="text-ui-titlebar-muted hover:border-ui-accent hover:bg-ui-hover hover:text-ui-accent finger:min-w-9! m-0 flex cursor-pointer items-center justify-center gap-0.5 rounded-full border border-solid border-transparent bg-transparent px-1.5 py-0.75 text-[11px] transition-colors hover:shadow-none @max-[500px]:h-6.5 @max-[500px]:w-7 @max-[500px]:p-0.5"
+            class="text-ui-titlebar-muted hover:border-ui-accent hover:bg-ui-hover hover:text-ui-accent finger:min-w-9! m-0 flex cursor-pointer items-center justify-center gap-0.5 rounded-full border border-solid border-transparent bg-transparent px-1.5 py-0.75 text-[11px] transition-colors hover:shadow-none @max-[500px]:h-6.5 @max-[500px]:w-7 @max-[500px]:p-0.5 @max-[420px]:w-5.5"
             [title]="'feature.chat.window.settingsTooltip' | transloco"
           >
             <i class="material-icons align-middle text-[12px]!">settings</i>
@@ -214,21 +330,6 @@
             >
               <i class="material-icons align-middle text-base!">tune</i
               >{{ 'feature.chat.window.chatSetting' | transloco }}
-            </button>
-            <button
-              type="button"
-              class="text-ui-text hover:bg-ui-menu-hover hover:text-ui-accent m-0 flex w-full cursor-pointer items-center gap-2 rounded-none border-none bg-transparent px-4 py-1.5 text-left text-[12px] shadow-none transition-colors hover:border-transparent hover:shadow-none [&_.material-icons]:text-[15px]! [&_.material-icons]:opacity-80"
-              data-testid="chat-palette-under-input-toggle"
-              [attr.aria-pressed]="paletteUnderInput()"
-              (click)="togglePaletteUnderInput(); chatSettings.open = false"
-            >
-              <i class="material-icons align-middle text-base!">menu_book</i
-              >{{
-                (paletteUnderInput()
-                  ? 'feature.chat.window.hidePaletteUnderInput'
-                  : 'feature.chat.window.showPaletteUnderInput'
-                ) | transloco
-              }}
             </button>
           </div>
         </details>
@@ -262,6 +363,11 @@
         [docked]="docked()"
         [narrow]="bodyFit().narrow"
         [low]="floatsLow()"
+        [folded]="palettes.boxFolded()"
+        [faces]="palettes.faces()"
+        [facing]="palettes.desk.current()"
+        [keepsTargetNumberPlace]="palettes.usesTargetNumber()"
+        (unfold)="palettes.unfoldBox()"
         [chatTabidentifier]="chatTabidentifier"
         [canSpeak]="canSpeakCurrentTab()"
         [(gameType)]="gameType"
@@ -274,55 +380,6 @@
         (chat)="sendChat($event)"
       ></chat-input>
     </div>
-    @if (paletteUnderInput() && canSpeakCurrentTab()) {
-      <section
-        [attr.data-panel-card]="docked() ? null : ''"
-        class="border-ui-border-panel bg-ui-panel rounded-b-ui docked:rounded-none docked:border-ui-border-panel/35 docked:bg-transparent docked-band:@min-[720px]/chat:w-60 docked-band:@min-[720px]/chat:max-h-none docked-band:@min-[720px]/chat:shrink-0 docked-band:@min-[720px]/chat:border-t-0 docked-band:@min-[720px]/chat:border-l flex max-h-[min(12rem,26dvh)] min-h-0 flex-col overflow-hidden border-t border-solid"
-        data-testid="chat-palette-under-input"
-        [attr.aria-label]="'feature.chat.window.paletteUnderInput' | transloco"
-      >
-        <div class="text-ui-muted flex shrink-0 items-center gap-1 py-0.5 pr-0.5 pl-2 text-[11px] select-none">
-          <i class="material-icons text-[14px]! opacity-70" aria-hidden="true">menu_book</i>
-          @if (paletteSpeaker(); as speaker) {
-            <span
-              class="min-w-0 flex-1 truncate"
-              [title]="
-                (isCompact() ? 'feature.chat.palette.inputHintTouch' : 'feature.chat.palette.inputHint') | transloco
-              "
-              >{{ 'feature.chat.palette.panelTitleWith' | transloco: { name: names.shown(speaker) } }}</span
-            >
-          } @else {
-            <span class="min-w-0 flex-1 truncate">{{
-              'feature.chat.window.paletteUnderInputNoSpeaker' | transloco
-            }}</span>
-          }
-          <button
-            type="button"
-            class="text-ui-muted hover:bg-ui-hover hover:text-ui-text m-0 flex size-5 shrink-0 cursor-pointer items-center justify-center rounded-full border-none bg-transparent p-0 [&_.material-icons]:text-[14px]!"
-            data-testid="chat-palette-under-input-close"
-            [title]="'feature.chat.window.hidePaletteUnderInput' | transloco"
-            [attr.aria-label]="'feature.chat.window.hidePaletteUnderInput' | transloco"
-            (click)="togglePaletteUnderInput()"
-          >
-            <i class="material-icons">close</i>
-          </button>
-        </div>
-        @if (paletteSpeaker()) {
-          @if (speakerPalette.holdsLines()) {
-            <chat-palette-list
-              [view]="speakerPalette"
-              [selectedLine]="pressedLine()"
-              [fills]="false"
-              (picked)="pressPaletteLine($event)"
-            />
-          } @else {
-            <p class="text-ui-dim m-0 px-2 pb-1 text-[11px]">
-              {{ 'feature.chat.window.paletteUnderInputEmpty' | transloco }}
-            </p>
-          }
-        }
-      </section>
-    }
   </div>
 </div>
 

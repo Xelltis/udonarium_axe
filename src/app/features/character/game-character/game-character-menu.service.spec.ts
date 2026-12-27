@@ -162,7 +162,7 @@ describe('GameCharacterMenuService', () => {
     it('opens the panels the entries of the menu open, and aims as the entry does', () => {
       const panels = TestBed.inject(ObjectPanelService);
       const sheet = vi.spyOn(panels, 'openSheet').mockImplementation(() => undefined as never);
-      const palette = vi.spyOn(panels, 'openChatPalette').mockImplementation(() => undefined as never);
+      const palette = vi.spyOn(panels, 'showChatPalette').mockImplementation(() => undefined as never);
       const remote = vi.spyOn(panels, 'openRemoteController').mockImplementation(() => undefined as never);
 
       opener.run(character, 'detail', at);

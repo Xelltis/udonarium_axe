@@ -1,0 +1,105 @@
+<!-- The pieces whose palettes are out, a face each, over the palette turned to or those side by side. The one whose
+     turn it is is marked, so that a game master moving many finds the one to speak for next. -->
+<div
+  class="border-ui-border-panel flex h-8 min-w-0 shrink-0 items-center gap-0.5 border-b border-solid pr-0.5 pl-1 pointer-coarse:h-10"
+  data-testid="palette-pieces"
+>
+  <div
+    class="flex min-w-0 scrollbar-none gap-0.5 overflow-x-auto"
+    role="group"
+    [attr.aria-label]="'feature.chat.palette.pieces' | transloco"
+  >
+    @for (face of faces(); track face.identifier) {
+      <button
+        type="button"
+        data-testid="palette-piece"
+        class="text-ui-muted hover:bg-ui-hover hover:text-ui-text aria-pressed:border-ui-accent aria-pressed:bg-ui-accent-bg aria-pressed:text-ui-text rounded-ui-sm relative m-0 flex h-6.5 shrink-0 cursor-pointer items-center gap-1 border border-solid border-transparent bg-transparent px-0.75 py-0 text-[12px] whitespace-nowrap hover:shadow-none pointer-coarse:h-8 pointer-coarse:px-1.5"
+        [attr.aria-pressed]="face.shown"
+        [attr.aria-label]="'feature.chat.palette.panelTitleWith' | transloco: { name: face.name }"
+        [title]="face.name"
+        (click)="turnTo(face.identifier)"
+      >
+        @if (face.url) {
+          <img class="h-5.5 w-5 shrink-0 object-contain" [src]="face.url | safe: 'resourceUrl'" alt="" />
+        } @else {
+          <span
+            class="flex size-5 shrink-0 items-center justify-center rounded-sm text-[11px] font-bold text-white"
+            [style.background-color]="face.ink"
+            aria-hidden="true"
+            >{{ initialOf(face.name) }}</span
+          >
+        }
+        @if (face.named) {
+          <span class="max-w-32 truncate font-semibold">{{ face.name }}</span>
+        }
+        @if (face.onTurn) {
+          <span
+            data-testid="palette-piece-on-turn"
+            class="bg-ui-warning border-ui-panel absolute top-0 right-0 size-2 rounded-full border border-solid"
+            role="img"
+            [title]="'feature.chat.palette.onTurn' | transloco"
+            [attr.aria-label]="'feature.chat.palette.onTurn' | transloco"
+          ></span>
+        }
+      </button>
+    }
+  </div>
+  <button
+    #addButton
+    type="button"
+    data-testid="palette-piece-add"
+    aria-haspopup="listbox"
+    [class]="toolClass"
+    [attr.aria-expanded]="choosingPieces()"
+    [title]="'feature.chat.palette.addPiece' | transloco"
+    [attr.aria-label]="'feature.chat.palette.addPiece' | transloco"
+    (click)="togglePieces()"
+  >
+    <i class="material-icons">add</i>
+  </button>
+  <span class="flex-1"></span>
+  @if (faces().length > 1) {
+    <button
+      type="button"
+      data-testid="palette-side-by-side"
+      [class]="toolClass"
+      [attr.aria-pressed]="desk().sideBySide()"
+      [title]="'feature.chat.palette.sideBySide' | transloco"
+      [attr.aria-label]="'feature.chat.palette.sideBySide' | transloco"
+      (click)="toggleSideBySide()"
+    >
+      <i class="material-icons">view_column</i>
+    </button>
+  }
+  <ng-content select="[paletteTool]" />
+</div>
+
+<chat-pick-list
+  #pieceList
+  testId="palette-piece-list"
+  [filterable]="true"
+  [rows]="pieceRows()"
+  [chosen]="desk().current()?.identifier ?? ''"
+  [open]="choosingPieces()"
+  [label]="'feature.chat.palette.addPiece' | transloco"
+  (picked)="pickPiece($event)"
+  (ticked)="tickPiece($event)"
+/>
+
+<div class="divide-ui-border-panel flex min-h-0 min-w-0 flex-1 divide-x divide-solid">
+  @for (piece of shown(); track piece.identifier) {
+    <chat-palette-column
+      class="flex-1"
+      [piece]="piece"
+      [named]="shown().length > 1"
+      [namesFirst]="namesFirst()"
+      [tabIdentifier]="tabIdentifier()"
+      [selectedLine]="lineOf(piece)"
+      (picked)="picked.emit({ piece: piece, row: $event })"
+      (pickedByKey)="pickedByKey.emit({ piece: piece, row: $event })"
+      (editing)="tellEditing(piece, $event)"
+    />
+  } @empty {
+    <ui-empty-state class="flex-1 select-none" [message]="'feature.chat.palette.noPiecesOut' | transloco" />
+  }
+</div>

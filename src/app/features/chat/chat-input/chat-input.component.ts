@@ -20,6 +20,7 @@ import {
 } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { PieceNameService } from '@axe/application/character/piece-name.service';
+import { ChatGameTypeService } from '@axe/application/chat/chat-game-type.service';
 import { ChatLintService } from '@axe/application/chat/chat-lint.service';
 import { ChatMessageService } from '@axe/application/chat/chat-message.service';
 import { ChatPreferencesService } from '@axe/application/chat/chat-preferences.service';
@@ -82,7 +83,6 @@ import { chatFieldWriter } from '@axe/features/chat/chat-input/chat-field-writer
 import { CHAT_INPUT_BAR_BUTTON_CLASS, ChatInputColors } from '@axe/features/chat/chat-input/chat-input-colors';
 import { ChatInputColorsComponent } from '@axe/features/chat/chat-input/chat-input-colors.component';
 import { ChatInputDiceBotHelper } from '@axe/features/chat/chat-input/chat-input-dicebot';
-import { ChatInputGameType } from '@axe/features/chat/chat-input/chat-input-game-type';
 import { allowsChat } from '@axe/features/chat/chat-input/chat-input-helpers';
 import { ChatInputHistory } from '@axe/features/chat/chat-input/chat-input-history';
 import { ChatInputLentLine } from '@axe/features/chat/chat-input/chat-input-lent-line';
@@ -130,6 +130,9 @@ const POPOVER_WIDTHS: Record<InputPopover, number> = {
   staging: 300,
   target: 260,
 };
+
+/** How many pieces the faces to speak as offer beside this seat's own, in a row with room for them. */
+const FACES_MOST = 4;
 
 /**
  * The keys the box answers to, each with what it does, as the list opened from the bar of buttons
@@ -433,6 +436,11 @@ export class ChatInputComponent {
       mode: 'chat',
       placeholder: () => this.placeholderText(),
       submit: () => this.sendChat(null),
+      cancel: () => {
+        if (!this.holdsLentLine()) return false;
+        this.putLineAway();
+        return true;
+      },
       historyStep: (direction) => this.moveHistory(null, direction),
       suggestionStep: (direction) => {
         this.autoCompleteSwitch.emit(direction);
@@ -595,7 +603,16 @@ export class ChatInputComponent {
     this.textField()?.focus();
   }
 
-  readonly onlyCharacters = input(false);
+  /**
+   * Whether the pieces set to say nothing are offered to speak as, as beside a palette, which such a
+   * piece is spoken from; a piece whose contents this seat may not view is left out then, as its
+   * palette is.
+   */
+  readonly listsSilent = input(false);
+  /** The pieces whose palettes are out beside the box, whose faces it offers to speak as at a press. */
+  readonly faces = input<readonly GameCharacter[]>([]);
+  /** The piece among {@link faces} whose palette is turned to, the one offered where there is room for one. */
+  readonly facing = input<GameCharacter | null>(null);
   readonly disableQuote = input(false);
   /**
    * Packs the input down for a panel whose own list needs the room: less space round it, and a box
@@ -621,6 +638,14 @@ export class ChatInputComponent {
    * window is (see `ChatWindowComponent.docked`); null while it floats.
    */
   readonly docked = input<'column' | 'band' | null>(null);
+  /**
+   * Whether the input is folded to one row, for the palettes that stand in the log's place to have its
+   * room: the line and the send button alone, the box opening as the line is pressed (see
+   * {@link unfold}).
+   */
+  readonly folded = input(false);
+  /** Told as the folded line is pressed, for whoever folded the input to open it. */
+  readonly unfold = output<void>();
   /**
    * Whether the input is laid out for a phone, where the room above the box is one row and no more:
    * a small picture of the speaker, the speaker, whom it is said to and the dice bot along it, the
@@ -701,29 +726,24 @@ export class ChatInputComponent {
   readonly gameTypeChange = output<string>();
 
   private readonly heldGameType = linkedSignal(() => this.gameTypeInput());
-  private readonly gameSystem = new ChatInputGameType({
-    sendFrom: () => this._sendFrom(),
-    held: () => this.heldGameType(),
-    picked: (gameType) => {
-      this.heldGameType.set(gameType);
-      this.gameTypeChange.emit(gameType);
-    },
-  });
+  private readonly gameTypes = inject(ChatGameTypeService);
 
-  /** The game system whose dice bot reads the lines sent from this input; see {@link ChatInputGameType.rolled}. */
-  readonly rolledGameType = this.gameSystem.rolled;
+  /** The game system whose dice bot reads the lines sent from this input; see `ChatGameTypeService.of`. */
+  readonly rolledGameType = computed(() => this.gameTypes.of(this._sendFrom(), this.heldGameType()));
 
   /**
    * The game system whose dice bot reads the lines sent from this input; see {@link rolledGameType}.
    * Picking one while a piece speaks sets it for the piece, and otherwise reports it through
-   * `gameTypeChange` (see {@link ChatInputGameType.pick}).
+   * `gameTypeChange` (see `ChatGameTypeService.pick`).
    */
   get gameType(): string {
     return this.rolledGameType();
   }
 
   set gameType(gameType: string) {
-    this.gameSystem.pick(gameType);
+    if (this.gameTypes.pick(this._sendFrom(), gameType)) return;
+    this.heldGameType.set(gameType);
+    this.gameTypeChange.emit(gameType);
   }
 
   readonly sendFromInput = input('', { alias: 'sendFrom' });
@@ -767,6 +787,9 @@ export class ChatInputComponent {
    * away; what the writer is answering or quoting waits for it as well.
    */
   putLine(owner: string, text: string): void {
+    // Held at the height it had, so that what a line is pressed in is not pushed from under the pointer.
+    if (!this.holdsLentLine()) this.heldHeight.set(this.richBox()?.nativeElement.offsetHeight || null);
+    this.putIn.set(true);
     this.lentLine.lay(owner, this.text);
     this.text = text;
   }
@@ -777,8 +800,11 @@ export class ChatInputComponent {
     if (draft !== null) this.comeBackTo(draft);
   }
 
-  /** Escape puts a piece's line away, where nothing nearer to the caret answered the key. */
-  protected putLineAwayByKey(event: Event): void {
+  /**
+   * Escape puts a piece's line away, where nothing nearer to the caret answered the key. The window the
+   * box stands in hands the key on as well, for a line pressed in a palette leaves the keys there.
+   */
+  putLineAwayByKey(event: Event): void {
     if (event.defaultPrevented || !this.holdsLentLine()) return;
     event.preventDefault();
     event.stopPropagation();
@@ -787,6 +813,8 @@ export class ChatInputComponent {
 
   /** Has the box hold what was being written before a piece's line was put in it. */
   private comeBackTo(draft: string): void {
+    this.heldHeight.set(null);
+    this.putIn.set(false);
     this.text = draft;
     this.textField()?.setText(draft, undefined, false);
     this.previousWritingLength = draft.length;
@@ -819,33 +847,29 @@ export class ChatInputComponent {
 
   readonly autoCompleteListLen = input(-1);
 
-  readonly textInput = input('', { alias: 'text' });
   readonly textChange = output<string>();
-  private readonly _text = linkedSignal(() => this.textInput());
+  private readonly _text = signal('');
   /** Whether anything is written, so a palette's box keeps room for the mark on findings beside it. */
   protected readonly hasText = computed(() => this._text().length > 0);
   /**
-   * Whether the box holds what was put into it from outside, as a palette's line picked, rather than
-   * what is typed in it since. A palette's box then keeps the height it had as the line came in, so
-   * that the list under it holds still; what is typed grows it as before.
+   * Whether the box holds a piece's line as it was put in, rather than what is typed in it since. It
+   * then keeps the height it had as the line came in, so that the palette the line was pressed in holds
+   * still; what is typed grows it as before.
    */
-  readonly putIn = signal(true);
-  /** The height a palette's box is held at while it holds a line put into it; null to fit its line. */
+  readonly putIn = signal(false);
+  /** The height the box is held at while it holds a line put into it; null to fit its line. */
   protected readonly heldHeight = signal<number | null>(null);
   private readonly richBox = viewChild<ElementRef<HTMLElement>>('richBox');
   /** The box the reader has sized by its corner, whose height is then theirs and left alone. */
   private sizedBox: HTMLElement | null = null;
   /** The box a height was last written on, and the height as the box then read it back. */
   private written: { box: HTMLElement; height: string } | null = null;
-  /** The line last told through `textChange`, which coming back in is not one put in from outside. */
-  private told: string | null = null;
   /** The line being written; setting it reports through `textChange`. */
   get text(): string {
     return this._text();
   }
   set text(text: string) {
     this._text.set(text);
-    this.told = text;
     if (text.length < 1) this.heldHeight.set(null);
     this.textChange.emit(text);
   }
@@ -945,7 +969,7 @@ export class ChatInputComponent {
     // reader gave the box by its corner as it is: a height on the box other than the one last written
     // there was given it by hand, as the browser writes one as the corner is dragged.
     effect(() => {
-      const held = this.dense() ? this.heldHeight() : null;
+      const held = this.heldHeight();
       const box = this.richBox()?.nativeElement;
       if (!box || box === this.sizedBox) return;
       if (this.written?.box === box && box.style.height !== this.written.height) {
@@ -954,15 +978,6 @@ export class ChatInputComponent {
       }
       box.style.height = held === null ? '' : `${held}px`;
       this.written = { box, height: box.style.height };
-    });
-    effect(() => {
-      const incoming = this.textInput();
-      untracked(() => {
-        if (incoming === this.told) return;
-        this.putIn.set(true);
-        const box = this.richBox()?.nativeElement;
-        this.heldHeight.set(this.dense() && incoming.length > 0 && box ? box.offsetHeight || null : null);
-      });
     });
     effect(() => {
       const text = this._text();
@@ -1218,20 +1233,58 @@ export class ChatInputComponent {
       name: this.names.shown(character),
       face: { url: character.imageFile?.url ?? '', ink: chatColorOf(character, 0) },
     }));
-    if (!this.onlyCharacters()) {
-      const me = this.myPeer;
-      rows.push({
-        id: me.identifier,
-        name: me.name,
-        note: this.t('feature.chat.input.you'),
-        face: { url: me.image?.url ?? '', ink: chatColorOf(me, 0) },
-      });
-    }
+    const me = this.myPeer;
+    rows.push({
+      id: me.identifier,
+      name: me.name,
+      note: this.t('feature.chat.input.you'),
+      face: { url: me.image?.url ?? '', ink: chatColorOf(me, 0) },
+    });
     return speakerRows(rows, this.recentSpeakers(), {
       recent: this.t('feature.chat.input.recentSpeakers'),
       others: this.t('feature.chat.input.otherSpeakers'),
     });
   });
+
+  /**
+   * The faces to speak as at a press: this seat's own and those of the pieces whose palettes are out,
+   * the one speaking pressed. Where the row has no room for them all, it offers this seat and the piece
+   * whose palette is turned to, and docked, where the speaker's face stands large, only the other of
+   * the two. None while no palette is out.
+   */
+  protected readonly speakerFaces = computed<ChatPickRow[]>(() => {
+    const facing = this.facing();
+    const all = this.faces().filter((piece) => this.listsSilent() || !piece.nonTalkFlag);
+    if (all.length === 0) return [];
+    this.language.currentLang();
+    this.objectChange.fileVersion();
+    this.objectChange.trackMyCursor();
+    const one = this.boxFullWidth() || this.docked() !== null;
+    const first = all.slice(0, FACES_MOST);
+    const pieces = one
+      ? all.filter((piece) => piece === facing)
+      : facing && all.includes(facing) && !first.includes(facing)
+        ? [...first.slice(0, FACES_MOST - 1), facing]
+        : first;
+    const me = this.myPeer;
+    const rows: ChatPickRow[] = [
+      { id: me.identifier, name: me.name, face: { url: me.image?.url ?? '', ink: chatColorOf(me, 0) } },
+      ...pieces.map((piece) => {
+        this.objectChange.versionOf(piece.identifier)();
+        return {
+          id: piece.identifier,
+          name: this.names.shown(piece),
+          face: { url: piece.imageFile?.url ?? '', ink: chatColorOf(piece, 0) },
+        };
+      }),
+    ];
+    return this.docked() ? rows.filter((row) => row.id !== this._sendFrom()).slice(0, 1) : rows;
+  });
+
+  /** The first letter of a name, drawn on its colour where a face has no picture. */
+  protected initialOf(name: string): string {
+    return [...name.trim()][0] ?? '';
+  }
 
   /** Whom the line goes to, as its button says it and its list offers it. */
   protected readonly targets = new ChatTargetChoices({
@@ -1263,9 +1316,9 @@ export class ChatInputComponent {
    * The characters this seat may speak as. A piece the room keeps this seat from speaking as is left
    * out, the one chosen as well, which gives way. A piece on the table it cannot see is left out, so
    * the list does not name what the dark or the fog is keeping back; the one already chosen stays.
-   * Where only characters are listed, as a chat palette lists the pieces whose palettes it opens, a
-   * piece whose contents this seat may not view is left out too, as its palette may not be opened. A
-   * piece whose name is kept from this seat is left out, as the list would name it.
+   * Where the silent ones are listed, as beside a palette, a piece whose contents this seat may not
+   * view is left out too, as its palette may not be opened. A piece whose name is kept from this seat is
+   * left out, as the list would name it.
    */
   readonly gameCharacters = computed(() => {
     this.objectChange.collectionOf(GameCharacter.aliasName)();
@@ -1294,7 +1347,7 @@ export class ChatInputComponent {
     this.objectChange.trackMyCursor();
     const character = this.objectStore.get<GameCharacter>(identifier);
     if (!(character instanceof GameCharacter)) return false;
-    const ignoreNonTalk = this.onlyCharacters();
+    const ignoreNonTalk = this.listsSilent();
     const chosen = this.writer();
     // The one chosen stays listed, so the select does not go blank where it is kept from view since.
     return (
@@ -1305,13 +1358,9 @@ export class ChatInputComponent {
     );
   }
 
-  /**
-   * Lets the one chosen to speak give way, as one that may no longer be spoken as does: to the first
-   * character listed where only characters are, else to this seat itself.
-   */
+  /** Lets the one chosen to speak give way to this seat itself, as one that may no longer be spoken as does. */
   private giveWay(): void {
-    const listed = this.gameCharacters();
-    this.sendFrom = this.onlyCharacters() && listed.length > 0 ? listed[0].identifier : this.myPeer.identifier;
+    this.sendFrom = this.myPeer.identifier;
   }
 
   /**
@@ -1319,7 +1368,7 @@ export class ChatInputComponent {
    * it is, and not one the game master has since put out of sight of this seat.
    */
   private maySpeakOn(character: GameCharacter): boolean {
-    if (!allowsChat(character, this.myPeer.peerId, this.onlyCharacters())) return false;
+    if (!allowsChat(character, this.myPeer.peerId, this.listsSilent())) return false;
     return !isPutOutOfSight(character) || this.vision.mayBeListed(character);
   }
 
@@ -1568,7 +1617,7 @@ export class ChatInputComponent {
    * keeps its height while it holds a line picked into it (see {@link putIn}).
    */
   calcFitHeight() {
-    if (this.dense() && this.putIn() && this.text.length > 0) return;
+    if (this.putIn() && this.text.length > 0) return;
     this.textField()?.refit();
   }
 

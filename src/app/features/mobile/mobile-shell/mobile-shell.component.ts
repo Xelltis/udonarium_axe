@@ -274,7 +274,7 @@ export class MobileShellComponent {
     const identifier = this.activeCharacter.identifier();
     const character = identifier ? this.objectStore.get(identifier) : null;
     if (character instanceof GameCharacter && isOwnedByUser(character, PeerCursor.myCursor?.userId ?? '')) {
-      this.objectPanels.openChatPalette(character);
+      this.objectPanels.showChatPalette(character);
       return;
     }
     this.openCharacterList();

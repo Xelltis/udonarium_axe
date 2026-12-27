@@ -1,5 +1,7 @@
 import { inject, Injectable, Injector, ViewContainerRef, WritableSignal } from '@angular/core';
 import { PieceNameService } from '@axe/application/character/piece-name.service';
+import { ChatPaletteRegistryService, type ChatPaletteState } from '@axe/application/chat/chat-palette-registry.service';
+import { ChatPreferencesService } from '@axe/application/chat/chat-preferences.service';
 import { ChatSpeakerService } from '@axe/application/chat/chat-speaker.service';
 import { TRANSLATE_FN } from '@axe/application/i18n/translate.token';
 import { PointerDeviceService } from '@axe/application/input/pointer-device.service';
@@ -31,6 +33,14 @@ const REMOTE_CONTROLLER_OFFSET = { x: 250, y: 175 };
 /** The sheet of a picture laid on the floor, opened by the pointer. */
 const FLOOR_PICTURE_SHEET: PointerPanelBox = { width: 360, height: 520, reachLeft: 180, reachUp: 120 };
 const SETTLING_SIZE: ObjectPanelSize = { width: 300, height: 420 };
+
+/** What is asked of a window of palettes as it opens, told apart from the component, which is fetched as one is opened. */
+interface ChatPaletteWindow {
+  open(piece: GameCharacter): void;
+  takeOver(state: ChatPaletteState): void;
+  /** Has what the window holds told as it goes, for the window that takes its place to go on with. */
+  keep(told: (state: ChatPaletteState) => void): void;
+}
 
 /** What one of these panels needs said about it to be able to leave for a window of its own. */
 interface DetachRequest {
@@ -112,16 +122,49 @@ export class ObjectPanelService {
   }
 
   /**
-   * Opens the chat palette of a character, centred on the pointer unless `place` says otherwise. The
-   * palette speaks as its character, so none is opened for one the room does not let this seat speak
-   * as (`ChatSpeakerService.maySpeakAs`).
-   *
-   * Like the sheet, it can be moved into a window of its own, and `host` draws it into one.
+   * Shows the chat palette of a character where the reader is: in the window showing palettes they used
+   * last, a chat window among them, brought in front, or in a window of palettes of its own, as
+   * {@link openChatPalette} opens it, where none stands or the reader keeps palettes apart from the chat
+   * (`ChatPreferencesService.palettesApart`). It leaves who the chat speaks as alone: a line of the
+   * palette is said as its own piece.
    */
-  openChatPalette(character: GameCharacter, place: ObjectPanelPlace = {}, host?: ViewContainerRef): void {
+  showChatPalette(character: GameCharacter, place: ObjectPanelPlace = {}): void {
+    const registry = this.injector.get(ChatPaletteRegistryService);
+    const active = registry.active();
+    const apart = this.injector.get(ChatPreferencesService).palettesApart();
+    const standing = active?.kind === 'chat' && apart ? registry.apart() : active;
+    if (standing) {
+      if (standing.openPalette(character.identifier)) standing.bringForward();
+      return;
+    }
+    this.openChatPalette(character, place);
+  }
+
+  /** Shows the chat palette of a character as {@link showChatPalette} does, or takes it out of view where it is in view. */
+  toggleChatPalette(character: GameCharacter): void {
+    const standing = this.injector.get(ChatPaletteRegistryService).showing(character.identifier);
+    if (standing) standing.putPaletteAway();
+    else this.showChatPalette(character);
+  }
+
+  /**
+   * Opens a window of palettes with that of a character out in it, centred on the pointer unless `place`
+   * says otherwise. The palette is spoken from as its character, so none is opened for one the room does
+   * not let this seat speak as (`ChatSpeakerService.maySpeakAs`).
+   *
+   * Like the sheet, it can be moved into a window of the browser's own, and `host` draws it into one.
+   * `state` is what it goes on with, as the palettes let out of a chat window.
+   */
+  openChatPalette(
+    character: GameCharacter,
+    place: ObjectPanelPlace = {},
+    host?: ViewContainerRef,
+    state?: ChatPaletteState
+  ): void {
     if (!this.speakers.maySpeakAs(character.identifier)) return;
     const load = () =>
       import('@axe/features/chat/chat-palette/chat-palette.component').then((m) => m.ChatPaletteComponent);
+    let left = state;
     const option = this.option(
       character,
       this.t('feature.character.panel.chatPaletteWithName', { name: this.names.shown(character) }),
@@ -129,13 +172,18 @@ export class ObjectPanelService {
       place,
       {
         key: `palette:${character.identifier}`,
-        open: (layer) => this.openChatPalette(character, place, layer),
-        restore: () => this.openChatPalette(character, place),
+        open: (layer) => this.openChatPalette(character, place, layer, left),
+        restore: () => this.openChatPalette(character, place, undefined, left),
         taken: host !== undefined,
       }
     );
-    if (host) this.panelService.openLazy(load, option, (component) => component.character.set(character), host);
-    else this.panelService.openLazy(load, option, (component) => component.character.set(character));
+    const setup = (component: ChatPaletteWindow) => {
+      if (state) component.takeOver(state);
+      else component.open(character);
+      component.keep((now) => (left = now));
+    };
+    if (host) this.panelService.openLazy(load, option, setup, host);
+    else this.panelService.openLazy(load, option, setup);
   }
 
   /**

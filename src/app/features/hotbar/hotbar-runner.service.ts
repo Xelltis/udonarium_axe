@@ -358,12 +358,16 @@ export class HotbarRunnerService {
   private runPanel(slot: HotbarSlot, character: GameCharacter): HotbarRunResult {
     const options = slot.options;
     const panel = options.kind === 'panel' ? options.panel : DEFAULT_CHARACTER_PANEL;
+    if (panel === 'chatPalette') {
+      this.objectPanels.toggleChatPalette(character);
+      return OK;
+    }
+
     const single = `hotbar-${panel}-${character.identifier}`;
     if (this.panelService.closeSingle(single)) return OK;
 
     if (panel === 'sheet') this.objectPanels.openCharacterSheet(character, { single });
-    else if (panel === 'remoteController') this.objectPanels.openRemoteController(character, { single });
-    else this.objectPanels.openChatPalette(character, { single });
+    else this.objectPanels.openRemoteController(character, { single });
     return OK;
   }
 

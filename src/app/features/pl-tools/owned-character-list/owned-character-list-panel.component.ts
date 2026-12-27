@@ -163,11 +163,11 @@ export class OwnedCharacterListPanelComponent {
   protected setActive(character: GameCharacter): void {
     this.activeCharacter.toggle(character.identifier);
     if (!this.activeCharacter.isActive(character.identifier)) return;
-    this.registry.active()?.setCharacterById(character.identifier);
+    this.registry.active()?.openPalette(character.identifier);
   }
 
   protected openChatPalette(character: GameCharacter): void {
-    this.objectPanels.openChatPalette(character);
+    this.objectPanels.showChatPalette(character);
   }
 
   protected openSheet(character: GameCharacter): void {

@@ -559,6 +559,116 @@ describe('ChatInputComponent', () => {
     });
   });
 
+  describe('the faces it offers to speak as', () => {
+    const pieces: GameCharacter[] = [];
+    const faces = () => [
+      ...(fixture.nativeElement as HTMLElement).querySelectorAll<HTMLButtonElement>('[data-testid="chat-input-face"]'),
+    ];
+    const offered = () => faces().map((face) => face.title);
+
+    beforeEach(() => {
+      pieces.push(...['ゴブリン', 'ゴーレム', '騎士', '弓使い', '魔法使い'].map((name) => speaker(name)));
+      PeerCursor.myCursor.name = 'GM';
+    });
+
+    afterEach(() => {
+      for (const piece of pieces.splice(0)) piece.destroy();
+    });
+
+    it('are none while no palette is out beside it', () => {
+      fixture.detectChanges();
+
+      expect(faces()).toEqual([]);
+    });
+
+    it('are the reader’s own and those of the pieces, the one turned to always among them, the speaker’s pressed', () => {
+      fixture.componentRef.setInput('faces', pieces);
+      fixture.componentRef.setInput('facing', pieces[4]);
+      component.sendFrom = pieces[0].identifier;
+      fixture.detectChanges();
+
+      expect(offered()).toEqual([
+        'GMとして話す',
+        'ゴブリンとして話す',
+        'ゴーレムとして話す',
+        '騎士として話す',
+        '魔法使いとして話す',
+      ]);
+      expect(faces().map((face) => face.getAttribute('aria-pressed'))).toEqual([
+        'false',
+        'true',
+        'false',
+        'false',
+        'false',
+      ]);
+    });
+
+    it('come down to the reader and the piece turned to where the box is narrow, and to the other of the two docked', () => {
+      fixture.componentRef.setInput('faces', pieces);
+      fixture.componentRef.setInput('facing', pieces[1]);
+      fixture.componentRef.setInput('narrow', true);
+      component.sendFrom = PeerCursor.myCursor.identifier;
+      fixture.detectChanges();
+      expect(offered()).toEqual(['GMとして話す', 'ゴーレムとして話す']);
+
+      fixture.componentRef.setInput('narrow', false);
+      fixture.componentRef.setInput('docked', 'column');
+      fixture.detectChanges();
+      expect(offered()).toEqual(['ゴーレムとして話す']);
+
+      component.sendFrom = pieces[1].identifier;
+      fixture.detectChanges();
+      expect(offered()).toEqual(['GMとして話す']);
+    });
+
+    it('leave out a piece set to say nothing, but beside a palette it is spoken from', () => {
+      pieces[0].nonTalkFlag = true;
+      fixture.componentRef.setInput('faces', [pieces[0]]);
+      fixture.componentRef.setInput('facing', pieces[0]);
+      fixture.detectChanges();
+      expect(faces()).toEqual([]);
+
+      fixture.componentRef.setInput('listsSilent', true);
+      fixture.detectChanges();
+      expect(offered()).toEqual(['GMとして話す', 'ゴブリンとして話す']);
+    });
+  });
+
+  describe('folded to a row', () => {
+    const find = (testId: string) =>
+      (fixture.nativeElement as HTMLElement).querySelector<HTMLElement>(`[data-testid="${testId}"]`);
+
+    it('shows the line and the send button alone, and asks to be unfolded as the line is pressed', () => {
+      const asked = vi.fn();
+      component.unfold.subscribe(asked);
+      fixture.componentRef.setInput('folded', true);
+      component.text = '書きかけ';
+      fixture.detectChanges();
+      expect(find('chat-input-unfold')!.textContent!.trim()).toBe('書きかけ');
+      expect(find('chat-input-send')).not.toBeNull();
+      expect(find('chat-input-frame')).toBeNull();
+
+      find('chat-input-unfold')!.click();
+
+      expect(asked).toHaveBeenCalledTimes(1);
+    });
+
+    it('shows a piece’s line put in it with a button that puts it away', () => {
+      const goblin = speaker('ゴブリン');
+      fixture.componentRef.setInput('folded', true);
+      component.text = '書きかけ';
+      component.putLine(goblin.identifier, '2d6+3 棍棒');
+      fixture.detectChanges();
+      expect(find('chat-input-unfold')!.textContent!.trim()).toBe('2d6+3 棍棒');
+
+      find('chat-input-lent-line-away')!.click();
+      fixture.detectChanges();
+
+      expect(find('chat-input-unfold')!.textContent!.trim()).toBe('書きかけ');
+      goblin.destroy();
+    });
+  });
+
   describe('the characters on offer', () => {
     it('leaves out of a chat palette’s list a piece whose contents this seat may not view, as the chat keeps it', () => {
       const open = speaker('勇者');
@@ -566,7 +676,7 @@ describe('ChatInputComponent', () => {
       vi.spyOn(TestBed.inject(DisclosureService), 'canView').mockImplementation((character) => character !== kept);
 
       expect(component.gameCharacters()).toContain(kept);
-      fixture.componentRef.setInput('onlyCharacters', true);
+      fixture.componentRef.setInput('listsSilent', true);
       expect(component.gameCharacters()).toContain(open);
       expect(component.gameCharacters()).not.toContain(kept);
       open.destroy();
@@ -575,7 +685,7 @@ describe('ChatInputComponent', () => {
 
     it('keeps in a chat palette’s list the piece it speaks as, once that is kept from view since', () => {
       const kept = speaker('秘密の魔物');
-      fixture.componentRef.setInput('onlyCharacters', true);
+      fixture.componentRef.setInput('listsSilent', true);
       component.sendFrom = kept.identifier;
       vi.spyOn(TestBed.inject(DisclosureService), 'canView').mockReturnValue(false);
       TestBed.inject(ObjectChangeService).notifyChanged(kept.identifier);
@@ -688,17 +798,6 @@ describe('ChatInputComponent', () => {
         own.owner = 'someone';
         await Promise.resolve();
         expect(component.sendFrom).toBe(PeerCursor.myCursor.identifier);
-      });
-
-      it('gives way in a palette’s list to the first piece it may speak as', async () => {
-        fixture.componentRef.setInput('onlyCharacters', true);
-        component.sendFrom = theirs.identifier;
-
-        keepPlayersToOwnPieces(true);
-        await Promise.resolve();
-
-        expect(component.sendFrom).not.toBe(theirs.identifier);
-        expect(component.sendFrom).toBe(component.gameCharacters()[0].identifier);
       });
     });
   });
@@ -942,9 +1041,8 @@ describe('ChatInputComponent', () => {
     });
 
     it('holds a line picked into it until the box is pressed or written in, not as it is merely focused', () => {
-      fixture.componentRef.setInput('dense', true);
       fixture.detectChanges();
-      fixture.componentRef.setInput('text', '2d6+2 回避');
+      component.putLine('goblin', '2d6+2 回避');
       fixture.detectChanges();
       const held = () => component.putIn();
 

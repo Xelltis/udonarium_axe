@@ -1862,7 +1862,7 @@ describe('VisualNovelOverlayComponent', () => {
     createComponent();
     const registry = TestBed.inject(ChatPaletteRegistryService);
     expect(registry.active()).not.toBeNull();
-    registry.active()!.setCharacterById(npc.identifier);
+    registry.active()!.openPalette(npc.identifier);
     expect(component.sendFrom).toBe(npc.identifier);
     npc.destroy();
   });
@@ -1908,9 +1908,9 @@ describe('VisualNovelOverlayComponent', () => {
       keepPlayersToOwnPieces(true);
       createComponent();
       const registry = TestBed.inject(ChatPaletteRegistryService);
-      registry.active()!.setCharacterById(own.identifier);
+      registry.active()!.openPalette(own.identifier);
 
-      registry.active()!.setCharacterById(theirs.identifier);
+      registry.active()!.openPalette(theirs.identifier);
 
       expect(component.sendFrom).toBe(own.identifier);
     });

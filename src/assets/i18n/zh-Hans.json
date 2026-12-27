@@ -5500,11 +5500,10 @@
         "titleWithTab": "聊天窗口 - {{tab}}",
         "writingOthers": "另外{{count}}人 输入中",
         "titleWithCount": "{{title}}（{{count}}）",
-        "paletteUnderInput": "输入栏下方的发言模板",
-        "showPaletteUnderInput": "在输入栏下方显示模板",
-        "hidePaletteUnderInput": "隐藏输入栏下方的模板",
-        "paletteUnderInputNoSpeaker": "以角色身份说话时，该角色的发言模板会出现在这里",
-        "paletteUnderInputEmpty": "这个角色的发言模板里没有内容"
+        "palette": "模板",
+        "paletteTooltip": "显示或隐藏发言模板",
+        "paletteEdge": "聊天记录与模板的分界",
+        "backToLog": "记录"
       },
       "search": {
         "button": "搜索",
@@ -5596,7 +5595,9 @@
         "targetNumberChoice": "{{total}}（{{by}}）",
         "lentLine": "{{name}}的发言",
         "lentLineHint": "这一行由{{name}}说出。发送或按×后，说话者和写到一半的内容会恢复原样",
-        "lentLineAway": "放弃这一行，回到写到一半的内容"
+        "lentLineAway": "放弃这一行，回到写到一半的内容",
+        "speakAs": "以{{name}}的身份说话",
+        "writeAs": "以{{name}}的身份输入"
       },
       "decoration": {
         "bold": "粗体",
@@ -5735,7 +5736,6 @@
         "readOnly": "只读",
         "editPlaceholder": "发言模板",
         "noDisplayInfo": "没有可以显示的信息",
-        "noCharacterSelected": "没有选择角色",
         "inputHint": "点击1次输入该行，2次发送",
         "indexTitle": "索引",
         "headingBullet": "◆",
@@ -5751,7 +5751,16 @@
         "searchNoMatch": "没有符合的行",
         "searchClear": "清除搜索",
         "untitledTab": "主列表",
-        "tabsLabel": "模板的标签"
+        "tabsLabel": "模板的标签",
+        "pieces": "打开着发言模板的棋子",
+        "onTurn": "当前行动",
+        "addPiece": "添加或移除棋子",
+        "sideBySide": "并排显示发言模板",
+        "noPiecesOut": "用＋选择棋子后，它的发言模板会出现在这里",
+        "saidIn": "发送到",
+        "backToChat": "放回聊天窗口",
+        "letOut": "移到单独的窗口",
+        "panelTitleMany": "{{name}}和另外{{count}}个棋子的发言模板"
       },
       "messageSetting": {
         "sectionChatTools": "聊天工具",
@@ -5809,8 +5818,8 @@
         "rubyHint": "对聊天、小说模式、共享便签、导出记录的注音有效。这项设置只在这台设备上有效",
         "richInput": "使用带格式的输入栏",
         "richInputTooltip": "在聊天的输入栏里，粗体、颜色、注音会以发送后的样子书写，记法按种类分色，并标出无效的写法。关闭后，会变成直接输入记法的输入栏。只是这个画面的设置",
-        "paletteUnderInput": "在输入栏下方显示说话者的发言模板",
-        "paletteUnderInputTooltip": "在聊天窗口的输入栏下方，显示现在说话的角色的发言模板。更换说话者后，模板也会更换。按一下会把该行放进输入栏，再按一下就发送。只是这个画面的设置"
+        "paletteInChat": "在聊天窗口中显示发言模板",
+        "paletteInChatTooltip": "在聊天窗口中显示棋子的发言模板。按一下会把该行作为这个棋子的发言放进输入栏，再按一下就发送。说话者不会改变。只是这个画面的设置"
       },
       "systemAvatar": {
         "title": "系统酱",

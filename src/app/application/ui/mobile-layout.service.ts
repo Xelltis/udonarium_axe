@@ -51,7 +51,11 @@ export class MobileLayoutService {
   private readonly restored = parseMobileLayoutState(readLocal(STORAGE_KEYS.mobileLayout));
 
   readonly prefersDesktop = signal(this.restored.prefersDesktop);
-  readonly tableRatio = signal(this.restored.tableRatio);
+  /** The share of the screen the reader gave the table. */
+  private readonly givenRatio = signal(this.restored.tableRatio);
+  private readonly chatRaised = signal(false);
+  /** The share of the screen the table has: what the reader gave it, or its least while the chat is raised. */
+  readonly tableRatio = computed(() => (this.chatRaised() ? MIN_TABLE_RATIO : this.givenRatio()));
 
   readonly isActive = computed(() => this.viewport.isCompact() && !this.prefersDesktop());
 
@@ -67,7 +71,7 @@ export class MobileLayoutService {
     effect(() => {
       const state: MobileLayoutState = {
         prefersDesktop: this.prefersDesktop(),
-        tableRatio: this.tableRatio(),
+        tableRatio: this.givenRatio(),
       };
       writeLocal(STORAGE_KEYS.mobileLayout, JSON.stringify(state));
     });
@@ -88,6 +92,17 @@ export class MobileLayoutService {
    * this browser.
    */
   setTableRatio(ratio: number): void {
-    this.tableRatio.set(clampTableRatio(ratio));
+    this.chatRaised.set(false);
+    this.givenRatio.set(clampTableRatio(ratio));
+  }
+
+  /** Raises the chat as far over the table as it goes, for a palette in it to show as much as it can. */
+  raiseChat(): void {
+    this.chatRaised.set(true);
+  }
+
+  /** Lets the chat raised back down to where the reader had it. */
+  lowerChat(): void {
+    this.chatRaised.set(false);
   }
 }

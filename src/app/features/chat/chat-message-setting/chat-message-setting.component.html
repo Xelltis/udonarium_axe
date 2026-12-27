@@ -376,17 +376,17 @@
     </label>
     <label
       class="flex cursor-pointer items-center justify-between gap-2 py-1"
-      [title]="'feature.chat.messageSetting.paletteUnderInputTooltip' | transloco"
+      [title]="'feature.chat.messageSetting.paletteInChatTooltip' | transloco"
     >
       <span class="text-ui-muted flex-1 text-[12px]">{{
-        'feature.chat.messageSetting.paletteUnderInput' | transloco
+        'feature.chat.messageSetting.paletteInChat' | transloco
       }}</span>
       <input
         type="checkbox"
-        name="chat-palette-under-input"
-        data-testid="chat-palette-under-input-setting"
-        [ngModel]="paletteUnderInput()"
-        (ngModelChange)="setPaletteUnderInput($event)"
+        name="chat-palette-in-chat"
+        data-testid="chat-palette-in-chat-setting"
+        [ngModel]="paletteShown()"
+        (ngModelChange)="setPaletteShown($event)"
       />
     </label>
   </section>

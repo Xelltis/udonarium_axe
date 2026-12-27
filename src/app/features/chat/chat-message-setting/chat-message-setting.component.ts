@@ -111,7 +111,7 @@ export class ChatMessageSettingComponent {
   readonly portraitHop = this.chatPrefs.portraitHop;
   readonly showMessageCount = this.chatPrefs.showMessageCount;
   readonly richInput = this.chatPrefs.richInput;
-  readonly paletteUnderInput = this.chatPrefs.paletteUnderInput;
+  readonly paletteShown = this.chatPrefs.paletteShown;
   readonly fontSize = this.chatPrefs.fontSize;
 
   /** How this reader has ruby drawn, and the choices for each part of it. */
@@ -161,9 +161,9 @@ export class ChatMessageSettingComponent {
     this.chatPrefs.setRichInput(v);
   }
 
-  /** Has the speaker's chat palette stand under the chat window's input, or not, for this reader. */
-  setPaletteUnderInput(v: boolean): void {
-    this.chatPrefs.setPaletteUnderInput(v);
+  /** Has chat palettes stand in the chat window, or not, for this reader. */
+  setPaletteShown(v: boolean): void {
+    this.chatPrefs.setPaletteShown(v);
   }
 
   /**

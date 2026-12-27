@@ -4,6 +4,7 @@ import { By } from '@angular/platform-browser';
 import { ActiveChatTabService } from '@axe/application/chat/active-chat-tab.service';
 import { ChatDraftService } from '@axe/application/chat/chat-draft.service';
 import { ChatMessageService } from '@axe/application/chat/chat-message.service';
+import { ChatPaletteRegistryService } from '@axe/application/chat/chat-palette-registry.service';
 import { ChatPreferencesService } from '@axe/application/chat/chat-preferences.service';
 import { ChatSpeakerService } from '@axe/application/chat/chat-speaker.service';
 import { DisclosureService } from '@axe/application/permission/disclosure.service';
@@ -28,6 +29,7 @@ import { ChatStreamPanelService } from '@axe/features/chat/chat-stream/chat-stre
 import { ChatTabComponent } from '@axe/features/chat/chat-tab/chat-tab.component';
 import { ChatTickerSelectionService } from '@axe/features/chat/chat-ticker-selection.service';
 import { ChatWindowComponent } from '@axe/features/chat/chat-window/chat-window.component';
+import { ObjectPanelService } from '@axe/features/panels/object-panel.service';
 import { expectPanelDragRecovery, PanelDragTestHostComponent } from '@axe/testing/panel-drag-recovery';
 import { beMyself } from '@axe/testing/peer-context-stub';
 import { keepPlayersToOwnPieces, pieceHeldBy, sitAsPlayerInRoom } from '@axe/testing/play-limits-stub';
@@ -1258,34 +1260,38 @@ describe('ChatWindowComponent', () => {
     });
   });
 
-  describe('the speaker’s palette under the input', () => {
+  describe('the palettes in it', () => {
     let tab: ChatTab;
     const pieces: GameCharacter[] = [];
 
     const root = () => fixture.nativeElement as HTMLElement;
-    const dock = () => root().querySelector<HTMLElement>('[data-testid="chat-palette-under-input"]');
-    const lines = () => [...(dock()?.querySelectorAll<HTMLElement>('[data-line]') ?? [])].map((row) => row.textContent);
+    const pane = () => root().querySelector<HTMLElement>('[data-testid="chat-palette-pane"]');
+    const toggle = () => root().querySelector<HTMLButtonElement>('[data-testid="chat-palette-toggle"]');
+    const lines = () => [...(pane()?.querySelectorAll<HTMLElement>('[data-line]') ?? [])].map((row) => row.textContent);
     const line = (text: string) =>
-      [...(dock()?.querySelectorAll<HTMLElement>('[data-line]') ?? [])].find((row) => row.textContent === text)!;
+      [...(pane()?.querySelectorAll<HTMLElement>('[data-line]') ?? [])].find((row) => row.textContent === text)!;
     const input = () =>
       fixture.debugElement.query(By.directive(ChatInputComponent)).componentInstance as ChatInputComponent;
+    const windows = () => TestBed.inject(ChatPaletteRegistryService);
 
-    function pieceWith(name: string, palette: string): GameCharacter {
+    function pieceWith(name: string, palette = ''): GameCharacter {
       const piece = GameCharacter.create(name, 1, '');
       piece.chatPalette!.setPalette(palette);
       pieces.push(piece);
       return piece;
     }
 
-    function speakAs(piece: GameCharacter | PeerCursor): void {
-      component.sendFrom = piece.identifier;
+    /** Gets the palette of a piece out in the window, as a menu or a bar does. */
+    function getOut(piece: GameCharacter): boolean {
+      const may = windows().chat()!.openPalette(piece.identifier);
       fixture.detectChanges();
+      return may;
     }
 
     beforeEach(() => {
       tab = ChatTabList.instance.addChatTab('パレット');
       component.chatTabidentifier = tab.identifier;
-      TestBed.inject(ChatPreferencesService).setPaletteUnderInput(true);
+      fixture.detectChanges();
     });
 
     afterEach(() => {
@@ -1296,127 +1302,261 @@ describe('ChatWindowComponent', () => {
       localStorage.removeItem(STORAGE_KEYS.chatPreferences);
     });
 
-    it('stands under the input once the reader asks for it from the window’s settings, and goes from its own button', () => {
-      TestBed.inject(ChatPreferencesService).setPaletteUnderInput(false);
-      speakAs(pieceWith('術者', '2d6+3 攻撃'));
-      expect(dock()).toBeNull();
+    it('stand beside the log once the reader asks for them, and go from the same button', () => {
+      expect(pane()).toBeNull();
 
-      root().querySelector<HTMLButtonElement>('[data-testid="chat-palette-under-input-toggle"]')!.click();
+      toggle()!.click();
+      fixture.detectChanges();
+      expect(pane()).not.toBeNull();
+      expect(toggle()!.getAttribute('aria-pressed')).toBe('true');
+      expect(TestBed.inject(ChatPreferencesService).paletteShown()).toBe(true);
+
+      toggle()!.click();
+      fixture.detectChanges();
+      expect(pane()).toBeNull();
+      expect(TestBed.inject(ChatPreferencesService).paletteShown()).toBe(false);
+    });
+
+    it('are drawn as the window opens where the reader left them in it, without a word against it', () => {
+      const failed = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+      TestBed.inject(ChatPreferencesService).setPaletteShown(true);
+      fixture.destroy();
+      fixture = TestBed.createComponent(ChatWindowComponent);
+      component = fixture.componentInstance;
       fixture.detectChanges();
 
-      expect(lines()).toEqual(['2d6+3 攻撃']);
-      expect(TestBed.inject(ChatPreferencesService).paletteUnderInput()).toBe(true);
+      expect(pane()).not.toBeNull();
+      expect(failed).not.toHaveBeenCalled();
+    });
 
-      root().querySelector<HTMLButtonElement>('[data-testid="chat-palette-under-input-close"]')!.click();
+    it('come out with the piece the window speaks as, else the one the player’s tools act for, else the reader’s own', () => {
+      const speaking = pieceWith('話者', '2d6 話者');
+      component.sendFrom = speaking.identifier;
+      toggle()!.click();
       fixture.detectChanges();
-
-      expect(dock()).toBeNull();
-      expect(TestBed.inject(ChatPreferencesService).paletteUnderInput()).toBe(false);
+      expect(lines()).toEqual(['2d6 話者']);
     });
 
-    it('lists the palette of the piece the window speaks as, and another’s once the speaker changes', () => {
-      speakAs(pieceWith('術者', '◆戦闘\n2d6+3 攻撃'));
-      expect(lines()).toEqual([expect.stringContaining('戦闘'), '2d6+3 攻撃']);
+    it('leave who the window speaks as alone as one is got out, and follow a piece chosen to speak', () => {
+      const goblin = pieceWith('ゴブリン', '2d6+3 棍棒');
+      const golem = pieceWith('ゴーレム', '2d6+6 岩の拳');
+      const me = component.sendFrom;
 
-      speakAs(pieceWith('戦士', '2d6+5 斬撃'));
+      expect(getOut(goblin)).toBe(true);
+      expect([component.sendFrom, lines()]).toEqual([me, ['2d6+3 棍棒']]);
 
-      expect(lines()).toEqual(['2d6+5 斬撃']);
+      component.sendFrom = golem.identifier;
+      fixture.detectChanges();
+      expect(lines()).toEqual(['2d6+6 岩の拳']);
+      component.sendFrom = me;
+      fixture.detectChanges();
+      expect(lines()).toEqual(['2d6+6 岩の拳']);
     });
 
-    it('says where the palette comes while the reader speaks as themselves', () => {
-      speakAs(PeerCursor.myCursor);
-
-      expect(dock()).not.toBeNull();
-      expect(lines()).toEqual([]);
-      expect(dock()!.textContent).toContain('キャラクターとして話すと');
-    });
-
-    it('puts a line pressed into the input, and sends it pressed again, as the piece and with its references filled in', async () => {
+    it('have a line said by its own piece pressed twice, the writer and what they were writing left as they were', async () => {
       vi.spyOn(DiceBot, 'gameSystemForLineAsync').mockResolvedValue(null as never);
-      const speaker = pieceWith('術者', '//修正=2\n2d6+{修正} 攻撃');
-      speakAs(speaker);
+      const goblin = pieceWith('ゴブリン', '//修正=2\n2d6+{修正} 攻撃');
+      const me = component.sendFrom;
+      const spoken = vi.spyOn(TestBed.inject(ChatSpeakerService), 'set');
+      getOut(goblin);
+      input().text = '巨体がゆっくりと立ち上がり';
 
       line('2d6+{修正} 攻撃').click();
       fixture.detectChanges();
-
       expect(input().text).toBe('2d6+{修正} 攻撃');
       expect(tab.chatMessages).toHaveLength(0);
-
       line('2d6+{修正} 攻撃').click();
       await vi.waitFor(() => expect(tab.chatMessages).toHaveLength(1));
 
       expect(tab.chatMessages[0].text).toBe('2d6+2 攻撃');
-      expect(tab.chatMessages[0].sendFrom).toBe(speaker.identifier);
-      expect(input().text).toBe('');
+      expect(tab.chatMessages[0].sendFrom).toBe(goblin.identifier);
+      expect([component.sendFrom, input().text]).toEqual([me, '巨体がゆっくりと立ち上がり']);
+      expect(spoken).not.toHaveBeenCalled();
     });
 
-    it('leaves what was being written as it was once a line pressed twice is sent, and kept as the window goes', async () => {
-      vi.spyOn(DiceBot, 'gameSystemForLineAsync').mockResolvedValue(null as never);
-      speakAs(pieceWith('術者', '2d6+3 攻撃\n2d6+1 回避'));
+    it('have the line put away by Escape wherever the keys are in the window', () => {
+      getOut(pieceWith('ゴブリン', '2d6+3 棍棒'));
+      input().text = '書きかけ';
+      line('2d6+3 棍棒').click();
+
+      line('2d6+3 棍棒').dispatchEvent(
+        new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true })
+      );
+
+      expect(input().text).toBe('書きかけ');
+    });
+
+    it('keep what was being written as the window goes with a line of a palette in its box', () => {
+      getOut(pieceWith('ゴブリン', '2d6+3 棍棒'));
       input().text = '扉の向こうで';
-
-      line('2d6+3 攻撃').click();
-      line('2d6+3 攻撃').click();
-      await vi.waitFor(() => expect(tab.chatMessages).toHaveLength(1));
-      expect(input().text).toBe('扉の向こうで');
-
-      line('2d6+1 回避').click();
+      line('2d6+3 棍棒').click();
       const keep = vi.spyOn(TestBed.inject(ChatDraftService), 'keep');
+
       fixture.destroy();
 
       expect(keep).toHaveBeenCalledWith(tab.identifier, '扉の向こうで');
     });
 
-    it('sends a line pressed twice through the check on whom the reader may say lines as', async () => {
+    it('send a line through the check on whom the reader may say lines as', async () => {
       vi.spyOn(DiceBot, 'gameSystemForLineAsync').mockResolvedValue(null as never);
       const asked = vi.spyOn(TestBed.inject(ChatMessageService), 'maySendAs');
-      const speaker = pieceWith('術者', '2d6+3 攻撃');
-      speakAs(speaker);
+      const goblin = pieceWith('ゴブリン', '2d6+3 棍棒');
+      getOut(goblin);
 
-      line('2d6+3 攻撃').click();
-      line('2d6+3 攻撃').click();
+      line('2d6+3 棍棒').click();
+      line('2d6+3 棍棒').click();
       await vi.waitFor(() => expect(tab.chatMessages).toHaveLength(1));
 
-      expect(asked).toHaveBeenCalledWith(speaker.identifier);
+      expect(asked).toHaveBeenCalledWith(goblin.identifier);
     });
 
-    it('lists no palette of a piece the room keeps the reader from speaking as', () => {
+    it('hold none of a piece the room keeps the reader from speaking as, or whose contents they may not see', () => {
       sitAsPlayerInRoom('me');
       const theirs = pieceHeldBy('someone');
       theirs.chatPalette!.setPalette('2d6+3 よその攻撃');
       pieces.push(theirs);
       keepPlayersToOwnPieces(true);
+      expect(getOut(theirs)).toBe(false);
+      keepPlayersToOwnPieces(false);
 
-      speakAs(theirs);
-
-      expect(component.paletteSpeaker()).toBeNull();
-      expect(lines()).not.toContain('2d6+3 よその攻撃');
-    });
-
-    it('lists no palette of a piece whose contents the reader may not see', () => {
       const kept = pieceWith('秘密の魔物', '2d6+3 秘密の攻撃');
       vi.spyOn(TestBed.inject(DisclosureService), 'canView').mockImplementation((piece) => piece !== kept);
+      expect(getOut(kept)).toBe(false);
 
-      speakAs(kept);
-
-      expect(lines()).toEqual([]);
+      expect(pane()).toBeNull();
     });
 
-    it('stands nowhere under a tab the reader may not speak in, where there is no input to press lines into', () => {
+    it('stand in no tab the reader may not speak in, where there is no box to press lines into', () => {
+      getOut(pieceWith('ゴブリン', '2d6+3 棍棒'));
+      expect(pane()).not.toBeNull();
+
       PeerCursor.myCursor.role = PeerRole.Player;
       tab.plCanSpeak = false;
       objectChange.notifyChanged(tab.identifier);
+      fixture.detectChanges();
 
-      speakAs(pieceWith('術者', '2d6+3 攻撃'));
-
-      expect(dock()).toBeNull();
+      expect(pane()).toBeNull();
+      expect(toggle()).toBeNull();
     });
 
-    it('tells the reader a piece’s palette has no lines', () => {
-      speakAs(pieceWith('術者', ''));
+    it('offer the faces of their pieces to speak as in the box, the reader’s own first', () => {
+      const goblin = pieceWith('ゴブリン');
+      getOut(goblin);
+      const faces = () => [...root().querySelectorAll<HTMLButtonElement>('[data-testid="chat-input-face"]')];
+      expect(faces().map((face) => face.getAttribute('aria-pressed'))).toEqual(['true', 'false']);
 
-      expect(lines()).toEqual([]);
-      expect(dock()!.textContent).toContain('行がありません');
+      faces()[1].click();
+      fixture.detectChanges();
+
+      expect(component.sendFrom).toBe(goblin.identifier);
+      expect(faces().map((face) => face.getAttribute('aria-pressed'))).toEqual(['false', 'true']);
+    });
+
+    it('are let out into a window of their own, which goes on with them, and taken back in from it', () => {
+      const goblin = pieceWith('ゴブリン');
+      getOut(goblin);
+      const open = vi.spyOn(TestBed.inject(ObjectPanelService), 'openChatPalette').mockImplementation(() => undefined);
+
+      root().querySelector<HTMLButtonElement>('[data-testid="chat-palette-let-out"]')!.click();
+      fixture.detectChanges();
+
+      expect(open.mock.calls[0][0]).toBe(goblin);
+      expect(open.mock.calls[0][3]).toMatchObject({ pieces: [goblin.identifier] });
+      expect(pane()).toBeNull();
+      expect(TestBed.inject(ChatPreferencesService).palettesApart()).toBe(true);
+
+      windows().chat()!.takeOver!(open.mock.calls[0][3]!);
+      fixture.detectChanges();
+      expect(pane()).not.toBeNull();
+      expect(TestBed.inject(ChatPreferencesService).palettesApart()).toBe(false);
+    });
+
+    describe('where there is room for them or the log', () => {
+      let measure: (width: number, height?: number) => void;
+
+      beforeEach(() => {
+        const told = new Map<Element, (entries: unknown[]) => void>();
+        vi.stubGlobal(
+          'ResizeObserver',
+          class {
+            constructor(private readonly tell: (entries: unknown[]) => void) {}
+            observe(element: Element): void {
+              told.set(element, this.tell);
+            }
+            unobserve(): void {}
+            disconnect(): void {}
+          }
+        );
+        fixture.destroy();
+        fixture = TestBed.createComponent(ChatWindowComponent);
+        component = fixture.componentInstance;
+        component.chatTabidentifier = tab.identifier;
+        fixture.detectChanges();
+        measure = (width, height = 400) => {
+          told.get(root())!([{ contentRect: { width, height } }]);
+          fixture.detectChanges();
+        };
+      });
+
+      afterEach(() => vi.unstubAllGlobals());
+
+      const log = () => root().querySelector('[data-testid="chat-log-scroll"]')!.closest('.hidden');
+      const folded = () => root().querySelector('[data-testid="chat-input-folded"]');
+
+      it('take its place, with the box folded to a row, and give it back from their head', () => {
+        measure(382);
+        getOut(pieceWith('ゴブリン', '2d6+3 棍棒'));
+        expect(pane()).not.toBeNull();
+        expect(log()).not.toBeNull();
+        expect(folded()).not.toBeNull();
+
+        root().querySelector<HTMLButtonElement>('[data-testid="chat-palette-back-to-log"]')!.click();
+        fixture.detectChanges();
+
+        expect(pane()).toBeNull();
+        expect(log()).toBeNull();
+        expect(folded()).toBeNull();
+      });
+
+      it('leave what comes in the log unread while it is out of view, the latest of it told in a row', () => {
+        measure(382);
+        getOut(pieceWith('ゴブリン', '2d6+3 棍棒'));
+
+        tab.addMessage({ from: 'someone', name: '誰か', text: '足音が近づく', timestamp: Date.now() } as never);
+        fixture.detectChanges();
+
+        expect(tab.unreadLength).toBe(1);
+        expect(root().querySelector('[data-testid="chat-latest-line"]')!.textContent).toContain('足音が近づく');
+        expect(root().querySelector('[data-testid="chat-palette-unseen"]')!.textContent).toBe('1');
+      });
+
+      it('unfold the box as the row is pressed, for the reader to write in', () => {
+        measure(382);
+        getOut(pieceWith('ゴブリン', '2d6+3 棍棒'));
+
+        root().querySelector<HTMLButtonElement>('[data-testid="chat-input-unfold"]')!.click();
+        fixture.detectChanges();
+
+        expect(folded()).toBeNull();
+        expect(pane()).not.toBeNull();
+      });
+
+      it('go on in view as a window showing them is made small, and are out of it in one opened small', () => {
+        measure(642);
+        getOut(pieceWith('ゴブリン', '2d6+3 棍棒'));
+        measure(382);
+        expect(log()).not.toBeNull();
+
+        fixture.destroy();
+        fixture = TestBed.createComponent(ChatWindowComponent);
+        component = fixture.componentInstance;
+        component.chatTabidentifier = tab.identifier;
+        fixture.detectChanges();
+        measure(382);
+
+        expect(TestBed.inject(ChatPreferencesService).paletteShown()).toBe(true);
+        expect(pane()).toBeNull();
+      });
     });
   });
 });

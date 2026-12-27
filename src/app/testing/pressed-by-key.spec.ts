@@ -32,7 +32,7 @@ const PRESSED_OTHERWISE: Readonly<Record<string, readonly string[]>> = {
     'editingIdentifier() === entry.message.identifier ? null : jumpTo(entry.message.identifier)',
   ],
   // A list the arrows go along, from the field or the list that has the keyboard.
-  'chat-palette': ['pickSearchResult(result)'],
+  'chat-palette-column': ['pickSearchResult(result)'],
   'chat-palette-list': ['picked.emit(row)'],
   'chat-pick-list': ['pick(item.row)', 'tick(item.row, $event)'],
   'feature-search': ['activate(item)'],

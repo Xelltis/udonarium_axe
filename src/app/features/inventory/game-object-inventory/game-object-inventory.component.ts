@@ -1040,7 +1040,7 @@ export class GameObjectInventoryComponent {
   }
 
   private showChatPalette(gameObject: GameCharacter) {
-    this.objectPanels.openChatPalette(gameObject);
+    this.objectPanels.showChatPalette(gameObject);
   }
 
   private showRemoteController(gameObject: GameCharacter) {

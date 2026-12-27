@@ -1,6 +1,7 @@
 import { ChangeDetectionStrategy, Component, ElementRef, inject, input, output, viewChild } from '@angular/core';
 import { TRANSLATE_FN } from '@axe/application/i18n/translate.token';
 import { ContextMenuService } from '@axe/application/ui/context-menu.service';
+import type { PaletteLineFace } from '@axe/domain/chat/palette-line-face';
 import { PaletteRow } from '@axe/domain/chat/palette-rows';
 import { PaletteLineMenuService } from '@axe/features/chat/chat-palette/palette-line-menu.service';
 import { PaletteListView } from '@axe/features/chat/chat-palette/palette-list-view';
@@ -38,8 +39,19 @@ export class ChatPaletteListComponent {
    */
   readonly fills = input(true);
 
+  /**
+   * Whether each line shows its name first, and its command with its references filled in after it, for
+   * a list too narrow for lines as they are written: a line opens with its command, so the name that
+   * tells it from the others is what would be cut off. The line as written is told as the pointer rests
+   * on it, and is what is pressed.
+   */
+  readonly namesFirst = input(false);
+
   /** A line to say, pressed. */
   readonly picked = output<PaletteRow>();
+
+  /** How far down the list is scrolled, as it is scrolled. */
+  readonly scrolled = output<number>();
 
   private readonly list = viewChild.required<ElementRef<HTMLDivElement>>('list');
 
@@ -54,6 +66,15 @@ export class ChatPaletteListComponent {
     ]);
   }
 
+  /** The name and command a line is shown by, or null where it is shown as it is written. */
+  protected faceOf(row: PaletteRow): PaletteLineFace | null {
+    return this.namesFirst() ? (this.view().faces().get(row.lineIndex) ?? null) : null;
+  }
+
+  protected tellScroll(): void {
+    this.scrolled.emit(this.list().nativeElement.scrollTop);
+  }
+
   /** The menu of a line to say; see {@link PaletteLineMenuService.open}. */
   onRowMenu(row: PaletteRow, event: MouseEvent): void {
     this.lineMenu.open(row, this.view().character(), event);
@@ -64,6 +85,11 @@ export class ChatPaletteListComponent {
     this.list().nativeElement.querySelector<HTMLElement>(`[data-line="${lineIndex}"]`)?.scrollIntoView({
       block: 'nearest',
     });
+  }
+
+  /** Scrolls the list back to where it was told to be by {@link scrolled}. */
+  scrollBackTo(top: number): void {
+    this.list().nativeElement.scrollTop = top;
   }
 
   /** How far down the list is scrolled, as a share of all of it. */
