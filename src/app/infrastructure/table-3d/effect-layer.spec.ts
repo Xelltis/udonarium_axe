@@ -527,9 +527,9 @@ describe('EffectLayer', () => {
     expect(batches.length).toBeGreaterThan(6);
     expect(layer.group.visible).toBe(false);
 
-    layer.set({ motes: [mote({})], floor: [], ribbons: [], things: [] });
+    layer.set({ motes: [mote({})], floor: [], ribbons: [], things: [], lights: [] });
     expect(layer.group.visible).toBe(true);
-    layer.set({ motes: [], floor: [], ribbons: [], things: [] });
+    layer.set({ motes: [], floor: [], ribbons: [], things: [], lights: [] });
     expect(layer.group.visible).toBe(false);
   });
 });
