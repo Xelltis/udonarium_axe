@@ -11,6 +11,7 @@
   [toolDock.enabled]="widgets.miniPlayer()"
   [toolDock.head]="dockHead"
   [draggable.handle]="'.player-top, docked-tool-head'"
+  [draggable.unhandle]="'docked-tool-head input, docked-tool-head button'"
   data-window-stack
 >
   <div
@@ -397,3 +398,57 @@
     }
   }
 </div>
+
+<!-- What plays as its head says it while it is folded in a column: the track, with the button that stops and starts it,
+     and the volume; the way to add tracks where there are none. -->
+<ng-template #brief>
+  <div
+    class="text-ui-text mr-1 flex h-6 min-w-0 flex-1 items-center gap-1 text-[12px] font-normal tracking-normal"
+    data-testid="mini-jukebox-brief"
+  >
+    @if (hasNoTracks()) {
+      <span class="text-ui-muted min-w-0 flex-1 truncate">{{ 'feature.media.miniJukebox.noTracks' | transloco }}</span>
+      @if (canOperate()) {
+        <button
+          type="button"
+          [class]="briefButtonClass"
+          [title]="'feature.media.miniJukebox.addTracks' | transloco"
+          [attr.aria-label]="'feature.media.miniJukebox.addTracks' | transloco"
+          (click)="openJukebox()"
+        >
+          <i class="material-icons">library_add</i>
+        </button>
+      }
+    } @else {
+      <button
+        type="button"
+        [class]="briefButtonClass"
+        [disabled]="!canOperate() || (!isPlaying() && !isPaused() && !bgmList().length)"
+        [title]="(isPlaying() ? 'feature.media.miniJukebox.pause' : 'feature.media.miniJukebox.play') | transloco"
+        [attr.aria-label]="
+          (isPlaying() ? 'feature.media.miniJukebox.pause' : 'feature.media.miniJukebox.play') | transloco
+        "
+        (click)="togglePlayPause()"
+      >
+        <i class="material-icons">{{ isPlaying() ? 'pause' : 'play_arrow' }}</i>
+      </button>
+      <span
+        class="min-w-0 flex-1 truncate"
+        [class.font-semibold]="trackName()"
+        [class.text-ui-muted]="!trackName()"
+        [appTextTooltip]="trackName()"
+        >{{ trackName() || lastTrackName() || ('feature.media.miniJukebox.stopped' | transloco) }}</span
+      >
+    }
+    <i class="material-icons text-ui-dim shrink-0 text-[14px]!" aria-hidden="true">volume_up</i>
+    <input
+      [attr.aria-label]="'feature.chat.messageSetting.soundVolume' | transloco"
+      class="block h-1 w-16 shrink-0 [accent-color:var(--ui-accent)]"
+      [(ngModel)]="volume"
+      type="range"
+      min="0"
+      max="1"
+      step="0.01"
+    />
+  </div>
+</ng-template>

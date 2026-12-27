@@ -3,6 +3,27 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { TEST_PROVIDERS } from '@axe/testing/test-providers';
 import { DockedToolHeadComponent } from '@axe/ui/components/docked-tool-head/docked-tool-head.component';
 
+/** The head of a tool that says what it shows in a row, as a clock says the time. */
+@Component({
+  selector: 'test-brief-holder',
+  template: `<ng-template #time><span data-testid="own-time">1日目 朝</span></ng-template>
+    <docked-tool-head
+      icon="schedule"
+      text="時計"
+      [brief]="time"
+      [folded]="folded()"
+      [across]="across()"
+      (fold)="presses = presses + 1"
+    />`,
+  changeDetection: ChangeDetectionStrategy.OnPush,
+  imports: [DockedToolHeadComponent],
+})
+class BriefHolderComponent {
+  readonly folded = signal(true);
+  readonly across = signal(false);
+  presses = 0;
+}
+
 /** A panel's head holding what the panel draws there, as the tabs of a chat, folded as told. */
 @Component({
   selector: 'test-head-holder',
@@ -55,6 +76,29 @@ describe('DockedToolHeadComponent', () => {
     expect(button('docked-tool-fold').getAttribute('aria-label')).toBe('時計を広げる');
     expect(button('docked-tool-fold').getAttribute('aria-expanded')).toBe('false');
     expect(button('docked-tool-fold').textContent).toContain('expand_more');
+  });
+
+  it('says what a tool folded in a column shows in place of its name, and unfolds it from its mark', () => {
+    const holder = TestBed.createComponent(BriefHolderComponent);
+    const root = holder.nativeElement as HTMLElement;
+    const time = () => root.querySelector('[data-testid="own-time"]');
+    const name = () => root.querySelector('[data-testid="docked-tool-head-name"]')!.classList.contains('hidden');
+    holder.detectChanges();
+    expect([time() !== null, name()]).toEqual([true, true]);
+
+    const mark = root.querySelector<HTMLElement>('[data-testid="docked-tool-head-title"]')!;
+    expect(mark.getAttribute('aria-label')).toBe('時計を広げる');
+    mark.click();
+    expect(holder.componentInstance.presses).toBe(1);
+
+    holder.componentInstance.across.set(true);
+    holder.detectChanges();
+    expect([time(), name()]).toEqual([null, false]);
+
+    holder.componentInstance.across.set(false);
+    holder.componentInstance.folded.set(false);
+    holder.detectChanges();
+    expect(time()).toBeNull();
   });
 
   it('asks for the fold as its button is pressed', () => {

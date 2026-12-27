@@ -86,7 +86,7 @@ import { tableForegroundOf } from '@axe/domain/tabletop/table-foreground';
 import { TableRuler } from '@axe/domain/tabletop/table-ruler';
 import { TableSelecter } from '@axe/domain/tabletop/table-selecter';
 import { tableSkyKindOf } from '@axe/domain/tabletop/table-sky';
-import { dockInsetsOf, hasDockColumns } from '@axe/domain/ui/panel-dock';
+import { hasDockColumns, tableInsetsOf } from '@axe/domain/ui/panel-dock';
 import { CardComponent } from '@axe/features/card/card/card.component';
 import { CardStackComponent } from '@axe/features/card/card-stack/card-stack.component';
 import { GameCharacterComponent } from '@axe/features/character/game-character/game-character.component';
@@ -1062,7 +1062,7 @@ export class GameTableComponent {
     if (!this._initialized) return;
     const rect = this.rootElementRef().nativeElement.getBoundingClientRect();
     const columns = untracked(() => this.dock.columns());
-    const insets = dockInsetsOf(columns);
+    const insets = tableInsetsOf(columns);
     this.tableCamera.setLayout({
       left: rect.left,
       top: rect.top,

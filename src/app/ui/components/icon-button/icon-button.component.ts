@@ -26,6 +26,8 @@ export class UiIconButtonComponent {
   readonly testId = input<string | null>(null);
   /** A few words written beside the mark, for a bar that names its buttons; the mark alone when null. */
   readonly text = input<string | null>(null);
+  /** Whether the name stands under the mark, in a cell of a grid the button fills, as in a toolbar down a column. */
+  readonly tile = input(false);
   /** What the button is marked with for the light that shows where something is kept; unmarked when null. */
   readonly spot = input<string | null>(null);
   /**

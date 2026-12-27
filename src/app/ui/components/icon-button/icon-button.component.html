@@ -1,10 +1,13 @@
 <button
   type="button"
   class="rounded-ui-sm text-ui-text hover:bg-ui-menu-hover hover:text-ui-accent dense:h-7 dense:[&_i]:text-[18px]! relative isolate flex h-8 cursor-pointer items-center justify-center border-none bg-transparent transition-colors [&_i]:text-[20px]!"
-  [class.w-8]="!text()"
-  [class.dense:w-7]="!text()"
-  [class.gap-1]="text()"
-  [class.px-1.5]="text()"
+  [class]="
+    !text()
+      ? 'dense:w-7 w-8'
+      : tile()
+        ? 'h-auto! min-h-12 w-full flex-col justify-start! gap-0.5 px-0 py-1'
+        : 'gap-1 px-1.5'
+  "
   [class.text-ui-accent!]="active()"
   [class.bg-ui-accent-bg!]="active()"
   [class.text-ui-dim!]="dim()"
@@ -20,7 +23,11 @@
 >
   <i class="material-icons" aria-hidden="true">{{ icon() }}</i>
   @if (text(); as text) {
-    <span class="text-[11px] whitespace-nowrap" data-button-name
+    <span
+      [class]="
+        tile() ? 'w-full text-center text-[11px]/3.5 wrap-break-word break-keep' : 'text-[11px] whitespace-nowrap'
+      "
+      data-button-name
       ><span data-testid="icon-button-text">{{ text }}</span>
       @if (held()) {
         <span class="text-ui-accent ml-1 text-[10px] font-bold" data-testid="icon-button-in-use">{{

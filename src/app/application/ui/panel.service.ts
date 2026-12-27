@@ -440,6 +440,12 @@ export class PanelService {
   readonly headContent = signal<TemplateRef<unknown> | null>(null);
 
   /**
+   * How much of a column the content wants while the frame is docked in one, in px, as a chat does for its
+   * log: the tools there that say what they show on their heads are folded to them for it. 0 by default.
+   */
+  readonly roomWanted = signal(0);
+
+  /**
    * Whether the content runs to the edges of the frame while it is docked, without the padding a
    * body is given otherwise: for a content that draws itself flat on the island there, as a chat
    * does. False by default, which keeps a docked panel laid out as it floats.

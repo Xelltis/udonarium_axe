@@ -14,6 +14,7 @@ import {
   input,
   type OnInit,
   signal,
+  type TemplateRef,
   untracked,
 } from '@angular/core';
 import { TRANSLATE_FN } from '@axe/application/i18n/translate.token';
@@ -68,13 +69,16 @@ export const DOCK_FOLDED_ATTRIBUTE = 'data-dock-folded';
  * What the head a docked tool is drawn with shows (see `DockedToolHeadComponent`): the tool's mark, as
  * a name of the icon font, the key of what it is called, and how it is hidden, as the menu of the
  * widgets hides it, for a tool that may be. A tool shown only for a while, as a vote while it runs,
- * comes unfolded each time it is shown (`unfoldsAnew`): its fold is not remembered.
+ * comes unfolded each time it is shown (`unfoldsAnew`): its fold is not remembered. What the tool shows
+ * is said in a row by `brief`, where it can be, as the time of a clock with the buttons that move it:
+ * the head draws it in place of the name while the tool is folded in a column.
  */
 export interface DockToolHead {
   readonly icon: string;
   readonly label: string;
   readonly hide?: () => void;
   readonly unfoldsAnew?: true;
+  readonly brief?: () => TemplateRef<unknown> | undefined;
 }
 
 /**
@@ -357,6 +361,10 @@ export class ToolDockDirective implements DockTool, OnInit {
     return own ? own.foldedForRoom() : this.headFolded() && this.headFoldedForRoom();
   }
 
+  saysInBrief(): boolean {
+    return this.head()?.brief !== undefined;
+  }
+
   lengthBeforeRoom(): number {
     return this.roomLength;
   }
@@ -535,6 +543,7 @@ export class ToolDockDirective implements DockTool, OnInit {
   private writeFolded(): void {
     const folded = untracked(this.headFolded);
     this.headRef?.setInput('folded', folded);
+    this.headRef?.setInput('brief', untracked(() => this.head()?.brief?.()) ?? null);
     const look = this.element.getAttribute(DOCK_HEAD_ATTRIBUTE);
     if (folded && look) this.element.setAttribute(DOCK_FOLDED_ATTRIBUTE, look);
     else this.element.removeAttribute(DOCK_FOLDED_ATTRIBUTE);

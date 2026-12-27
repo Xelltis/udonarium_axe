@@ -485,6 +485,11 @@ export class UIPanelComponent implements PanelFrame, PanelDropFrame, PanelTabsFr
     };
   }
 
+  /** How much of a column the panel in front wants, read as a signal (see `PanelService.roomWanted`). */
+  roomWanted(): number {
+    return this.activePanel().roomWanted();
+  }
+
   /** Whether the frame is folded to its bar, read as a signal. */
   isFolded(): boolean {
     return this.isMinimized();

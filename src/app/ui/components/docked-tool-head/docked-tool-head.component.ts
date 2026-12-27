@@ -86,6 +86,10 @@ export class DockedToolHeadComponent {
   /** What a panel draws in its head between its name and its buttons, as the tabs of a chat; none by default. */
   readonly content = input<TemplateRef<unknown> | null>(null);
 
+  /** What a tool folded in a column says in place of its name, as the time of a clock; none by default. */
+  readonly brief = input<TemplateRef<unknown> | null>(null);
+  protected readonly shownBrief = computed(() => (this.folded() && !this.across() ? this.brief() : null));
+
   /** The fold was pressed: the tool is to be folded away to the head, or unfolded. */
   readonly fold = output<void>();
   /**

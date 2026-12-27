@@ -246,6 +246,11 @@ export class GmToolbarComponent {
   private readonly toolDock = viewChild(ToolDockDirective);
   /** Whether the bar is docked at an edge of the screen, which wraps it in the width it is drawn at there. */
   protected readonly docked = computed(() => (this.toolDock()?.side() ?? null) !== null);
+  /** Whether the toolbar runs down a column at the left or the right, its buttons a grid with their names under them. */
+  protected readonly inColumn = computed(() => {
+    const side = this.toolDock()?.side() ?? null;
+    return side === 'left' || side === 'right';
+  });
   protected readonly mostWidth = TOOLBAR_MOST_WIDTH;
 
   /** Leaves the bar to the hand that has taken hold of it, a finger's or a mouse's. */
@@ -270,7 +275,7 @@ export class GmToolbarComponent {
 
   /** What is written beside an entry's mark while the bar names its tools: what it is, without its state. */
   protected nameOf(entry: MenuEntryView): string | null {
-    return this.named() ? menuLabelHead(this.entryLabel(entry)) : null;
+    return this.named() || this.inColumn() ? menuLabelHead(this.entryLabel(entry)) : null;
   }
 
   /** The bar as this seat has it arranged, with what it is not offered left out. */

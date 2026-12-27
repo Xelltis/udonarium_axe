@@ -1,7 +1,7 @@
 @if (shown()) {
   <div
     #bar
-    class="pl-toolbar rounded-ui-lg border-ui-border-panel bg-ui-panel text-ui-text shadow-ui-md dense:py-1 docked-band:max-w-none docked-band:flex-nowrap fixed top-0 left-0 flex w-max cursor-grab flex-wrap items-center gap-1 border border-solid px-2 py-1.5 [backdrop-filter:blur(24px)_saturate(1.5)] select-none [-webkit-backdrop-filter:blur(24px)_saturate(1.5)] active:cursor-grabbing"
+    class="pl-toolbar rounded-ui-lg border-ui-border-panel bg-ui-panel text-ui-text shadow-ui-md dense:py-1 docked-band:max-w-none docked-band:flex-nowrap docked-column:grid docked-column:grid-cols-[repeat(auto-fill,minmax(4.25rem,1fr))] docked-column:gap-0.5 fixed top-0 left-0 flex w-max cursor-grab flex-wrap items-center gap-1 border border-solid px-2 py-1.5 [backdrop-filter:blur(24px)_saturate(1.5)] select-none [-webkit-backdrop-filter:blur(24px)_saturate(1.5)] active:cursor-grabbing"
     [attr.data-spot]="barSpot"
     [class.max-w-screen]="isCompact()"
     [style.max-width]="named() && !docked() ? mostWidth : null"
@@ -17,7 +17,9 @@
     appTableTool
     [draggable.unhandle]="'button,.pl-range-dropdown,.pl-first-person-dropdown'"
   >
-    <span class="text-ui-muted flex cursor-grab items-center gap-1 px-1 text-[11px] font-semibold tracking-wide">
+    <span
+      class="text-ui-muted docked-column:col-[1/-2] flex cursor-grab items-center gap-1 px-1 text-[11px] font-semibold tracking-wide"
+    >
       <i class="material-icons text-[16px]!">person</i>
       {{ 'app.fab.plTools' | transloco }}
     </span>
@@ -30,14 +32,14 @@
     />
 
     @if (!folded()) {
-      <ui-toolbar-scenes (arrange)="arrange()" />
+      <ui-toolbar-scenes class="docked-column:col-span-full" (arrange)="arrange()" />
     }
 
     @if (!folded()) {
       @for (entry of entries(); track entry.id) {
         @switch (entry.custom) {
           @case ('rangeShortcut') {
-            <div class="relative flex" [attr.data-spot]="spotOf(entry)">
+            <div class="docked-column:justify-center relative flex" [attr.data-spot]="spotOf(entry)">
               <ui-icon-button
                 icon="radar"
                 [label]="
@@ -81,7 +83,7 @@
             </div>
           }
           @case ('firstPerson') {
-            <div class="relative flex" [attr.data-spot]="spotOf(entry)">
+            <div class="docked-column:justify-center relative flex" [attr.data-spot]="spotOf(entry)">
               <ui-icon-button
                 [icon]="entry.icon"
                 [label]="entryLabel(firstPersonEntry(entry))"
@@ -213,6 +215,7 @@
               [testId]="entry.testId"
               [spot]="spotOf(entry)"
               [text]="nameOf(entry)"
+              [tile]="inColumn()"
               (press)="press(entry, $event)"
               (contextmenu)="openEntryMenu($event, entry)"
             />
