@@ -50,6 +50,18 @@ describe('PanelContentFit of a panel in a window of its own', () => {
     expect(setSize).not.toHaveBeenCalled();
   });
 
+  it('gives no width back from one its reader has resized since, or that had no room to grow so far', () => {
+    fit.widenTo(1010);
+    view.innerWidth = 820;
+    fit.widenTo(null);
+    expect(view.innerWidth).toBe(820);
+
+    view.resizeBy = () => undefined;
+    fit.widenTo(1010);
+    fit.widenTo(null);
+    expect(view.innerWidth).toBe(820);
+  });
+
   it('leaves one already as wide as it is, and gives nothing back for it', () => {
     fit.widenTo(600);
     fit.widenTo(null);

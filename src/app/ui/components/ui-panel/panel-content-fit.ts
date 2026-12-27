@@ -133,22 +133,28 @@ export class PanelContentFit {
     else if (this.host.width() < width) this.resizeTo({ width, height: this.host.height() });
   }
 
-  /** How much the window of its own was widened by, in px, to give back. */
-  private windowWidenedBy = 0;
+  /** How wide the window of its own was before its content had it wider, and how wide it was made, in px. */
+  private windowWidened: { readonly from: number; readonly to: number } | null = null;
 
   /**
    * Widens the window the panel has to itself, moved to the left where it would run off the screen, or
-   * gives back what it was widened by; a browser that lets no page do so leaves it as it is.
+   * gives back the width it had: only to one still as wide as it was made, so that one its reader has
+   * resized since, or that had no room to grow so far, is not left narrower than it was.
    */
   private widenWindow(width: number | null): void {
     const view = this.host.element().ownerDocument.defaultView;
     if (!view) return;
-    const by = width === null ? -this.windowWidenedBy : Math.max(0, width - view.innerWidth);
-    this.windowWidenedBy = width === null ? 0 : this.windowWidenedBy + by;
-    if (by === 0) return;
-    const { availWidth } = view.screen;
-    const past = view.screenX + view.outerWidth + by - availWidth;
-    if (by > 0 && past > 0) view.moveBy(-Math.min(past, view.screenX), 0);
+    if (width === null) {
+      const widened = this.windowWidened;
+      this.windowWidened = null;
+      if (widened && Math.abs(view.innerWidth - widened.to) <= 1) view.resizeBy(widened.from - widened.to, 0);
+      return;
+    }
+    const by = width - view.innerWidth;
+    if (by <= 0) return;
+    this.windowWidened = { from: this.windowWidened?.from ?? view.innerWidth, to: width };
+    const past = view.screenX + view.outerWidth + by - view.screen.availWidth;
+    if (past > 0) view.moveBy(-Math.min(past, view.screenX), 0);
     view.resizeBy(by, 0);
   }
 
