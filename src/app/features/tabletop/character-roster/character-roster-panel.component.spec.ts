@@ -187,8 +187,9 @@ describe('CharacterRosterPanelComponent', () => {
     it('takes a piece off a player’s list as soon as it goes into stealth, and puts it back as it comes out', async () => {
       sitAs('pl1', PeerRole.Player);
       const scout = piece('斥候', { side: 'left' });
-      const { sides } = render();
+      const { element, sides } = render();
       expect(sides()).toEqual([['left', ['勇者', '斥候']]]);
+      expect(element.querySelectorAll('[data-testid="character-roster-side"]')).toHaveLength(1);
 
       scout.stealth = '1';
       await settle();
@@ -356,12 +357,13 @@ describe('CharacterRosterPanelComponent', () => {
     });
 
     it('lists a piece put on the table after it opened, and lets go of one taken away', async () => {
-      const { sides } = render();
+      const { element, sides } = render();
       expect(sides()).toEqual([]);
 
       const hero = piece('勇者');
       await settle();
       expect(sides()).toEqual([['none', ['勇者']]]);
+      expect(element.querySelector('[data-testid="character-roster-side"]')).toBeNull();
 
       hero.destroy();
       await settle();

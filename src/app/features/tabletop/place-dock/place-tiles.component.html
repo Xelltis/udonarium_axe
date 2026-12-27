@@ -20,8 +20,8 @@
         <button
           type="button"
           class="rounded-ui-sm text-ui-text hover:bg-ui-menu-hover hover:text-ui-accent flex cursor-grab touch-none items-center gap-1.5 border-none bg-transparent px-1.5 py-1 text-left text-[12px] active:cursor-grabbing [&_i]:text-[16px]!"
-          [class.bg-ui-accent-bg]="placing.armed()?.id === row.entry.id"
-          [class.text-ui-accent]="placing.armed()?.id === row.entry.id"
+          [class.bg-ui-accent-bg!]="placing.armed()?.id === row.entry.id"
+          [class.text-ui-accent!]="placing.armed()?.id === row.entry.id"
           [attr.aria-pressed]="placing.armed()?.id === row.entry.id"
           [attr.title]="hintOf(row.entry)"
           [attr.data-testid]="'place-tile-' + row.entry.id"
@@ -43,13 +43,13 @@
     @for (entry of entries(); track entry.id) {
       <button
         type="button"
-        class="rounded-ui-sm text-ui-text hover:bg-ui-menu-hover hover:text-ui-accent relative flex min-h-12 flex-col items-center justify-start gap-0.5 border-none bg-transparent px-0.5 py-1 text-center text-[10px]/3 [&_i]:text-[22px]!"
+        class="rounded-ui-sm text-ui-text hover:bg-ui-menu-hover hover:text-ui-accent relative flex min-h-12 flex-col items-center justify-start gap-0.5 border-none bg-transparent px-0 py-1 text-center text-[10px]/3 [&_i]:text-[22px]!"
         [class.cursor-grab]="!entry.children"
         [class.touch-none]="!entry.children"
         [class.active:cursor-grabbing]="!entry.children"
         [class.cursor-pointer]="entry.children"
-        [class.bg-ui-accent-bg]="placing.armed()?.id === entry.id"
-        [class.text-ui-accent]="placing.armed()?.id === entry.id"
+        [class.bg-ui-accent-bg!]="placing.armed()?.id === entry.id"
+        [class.text-ui-accent!]="placing.armed()?.id === entry.id"
         [attr.aria-pressed]="entry.children ? null : placing.armed()?.id === entry.id"
         [attr.title]="hintOf(entry) ?? entry.name"
         [attr.aria-label]="entry.name"
@@ -59,7 +59,7 @@
         (click)="entry.children ? openKindOf(entry) : take(entry, $event)"
       >
         <i class="material-icons" aria-hidden="true">{{ entry.icon }}</i>
-        <span class="w-full wrap-break-word">{{ labelOf(entry) }}</span>
+        <span class="w-full wrap-break-word break-keep">{{ tileLabelOf(entry) }}</span>
         @if (entry.children) {
           <i class="material-icons text-ui-dim absolute top-0.5 right-0 text-[14px]!" aria-hidden="true"
             >chevron_right</i

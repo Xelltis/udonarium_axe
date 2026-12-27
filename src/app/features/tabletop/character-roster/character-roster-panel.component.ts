@@ -12,7 +12,7 @@ import { SelectionSignalService } from '@axe/application/ui/selection-signal.ser
 import { ObjectStore } from '@axe/core/sync/object-store';
 import { PERF_CHARACTER_ROSTER, PERF_CHARACTER_ROSTER_CARD, perfCounters } from '@axe/core/util/perf-counters';
 import { sameList } from '@axe/core/util/same-list';
-import type { SideSection } from '@axe/domain/battle/side-sections';
+import { type SideSection, tellsSides } from '@axe/domain/battle/side-sections';
 import {
   buildCharacterRoster,
   type RosterCard,
@@ -110,6 +110,9 @@ export class CharacterRosterPanelComponent {
     this.cards = kept;
     return buildCharacterRoster(cards, reader);
   });
+
+  /** Whether the sides are told by a heading. */
+  protected readonly tellsSides = computed(() => tellsSides(this.sections()));
 
   /**
    * The identifier of the piece whose turn it is, or empty for none. Read from the room's turn state

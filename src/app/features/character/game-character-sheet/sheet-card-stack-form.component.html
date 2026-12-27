@@ -97,10 +97,10 @@
           {{ 'feature.inventory.sheet.display' | transloco }}
         </header>
         <label class="text-ui-muted flex items-center gap-2 text-[0.78em]">
-          <span class="text-ui-text w-24 shrink-0">{{ 'feature.inventory.sheet.popupWidth' | transloco }}</span>
+          <span class="text-ui-text w-32 shrink-0">{{ 'feature.inventory.sheet.popupWidth' | transloco }}</span>
           <input
             type="range"
-            class="flex-1 cursor-pointer"
+            class="min-w-0 flex-1 cursor-pointer"
             min="250"
             max="1000"
             name="cs-overview-width-range"
@@ -117,10 +117,10 @@
           />
         </label>
         <label class="text-ui-muted flex items-center gap-2 text-[0.78em]">
-          <span class="text-ui-text w-24 shrink-0">{{ 'feature.inventory.sheet.popupMaxHeight' | transloco }}</span>
+          <span class="text-ui-text w-32 shrink-0">{{ 'feature.inventory.sheet.popupMaxHeight' | transloco }}</span>
           <input
             type="range"
-            class="flex-1 cursor-pointer"
+            class="min-w-0 flex-1 cursor-pointer"
             min="250"
             max="1000"
             name="cs-overview-height-range"

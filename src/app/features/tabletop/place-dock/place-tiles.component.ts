@@ -18,6 +18,9 @@ import { CreateEntry } from '@axe/features/tabletop/create-menu/create-object-co
 import { CreateObjectMenuService } from '@axe/features/tabletop/create-menu/create-object-menu.service';
 import { TranslocoModule } from '@jsverse/transloco';
 
+/** The space of no width a translation puts where a name may go on to a second line. */
+const BREAKS_HERE = '\u200b';
+
 /** How far a press may move, in px, and still be a press rather than a drag. */
 export const PLACE_DRAG_SLOP_PX = 6;
 
@@ -104,6 +107,11 @@ export class PlaceTilesComponent {
    * What is listed under a kind is named by the menu as the thing already.
    */
   protected labelOf(entry: CreateEntry): string {
+    return this.tileLabelOf(entry).replaceAll(BREAKS_HERE, '');
+  }
+
+  /** What a tile says, with the places a long name may be broken at marked in it, as between its two words. */
+  protected tileLabelOf(entry: CreateEntry): string {
     const isTile = this.entries().some((tile) => tile.id === entry.id);
     return isTile ? this.t(`feature.placeDock.thing.${entry.id}`) : entry.name;
   }

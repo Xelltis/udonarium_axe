@@ -106,7 +106,7 @@
               (input)="setCardOwnFaceText(c, $event)"
               (blur)="flushCardOwnText()"
             ></textarea>
-            <span class="text-ui-dim text-[0.72em]">{{ 'feature.card.field.textHint' | transloco }}</span>
+            <span class="text-ui-dim text-[10px]/snug">{{ 'feature.card.field.textHint' | transloco }}</span>
           </label>
           <text-format-switch
             testId="card-face-format"
@@ -151,7 +151,7 @@
             (input)="setCardOwnBackText(c, $event)"
             (blur)="flushCardOwnText()"
           ></textarea>
-          <span class="text-ui-dim text-[0.72em]">{{ 'feature.card.field.backTextHint' | transloco }}</span>
+          <span class="text-ui-dim text-[10px]/snug">{{ 'feature.card.field.backTextHint' | transloco }}</span>
         </label>
         <text-format-switch
           testId="card-back-format"
@@ -173,10 +173,10 @@
       {{ 'feature.inventory.sheet.display' | transloco }}
     </header>
     <label class="text-ui-muted flex items-center gap-2 text-[0.78em]">
-      <span class="text-ui-text w-24 shrink-0">{{ 'feature.inventory.sheet.popupWidth' | transloco }}</span>
+      <span class="text-ui-text w-32 shrink-0">{{ 'feature.inventory.sheet.popupWidth' | transloco }}</span>
       <input
         type="range"
-        class="flex-1 cursor-pointer"
+        class="min-w-0 flex-1 cursor-pointer"
         min="250"
         max="1000"
         name="card-overview-width-range"
@@ -193,10 +193,10 @@
       />
     </label>
     <label class="text-ui-muted flex items-center gap-2 text-[0.78em]">
-      <span class="text-ui-text w-24 shrink-0">{{ 'feature.inventory.sheet.popupMaxHeight' | transloco }}</span>
+      <span class="text-ui-text w-32 shrink-0">{{ 'feature.inventory.sheet.popupMaxHeight' | transloco }}</span>
       <input
         type="range"
-        class="flex-1 cursor-pointer"
+        class="min-w-0 flex-1 cursor-pointer"
         min="250"
         max="1000"
         name="card-overview-height-range"
