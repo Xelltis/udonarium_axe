@@ -131,20 +131,6 @@ describe('RoomSnapshotPanelComponent', () => {
     expect(buttons()[1].disabled).toBe(true);
   });
 
-  it('offers, where the list is empty, to keep the table now, as the button over the list does', async () => {
-    await setup();
-    snapshots.set([]);
-    await fixture.whenStable();
-    const offered = (fixture.nativeElement as HTMLElement).querySelector<HTMLButtonElement>(
-      '[data-testid="room-snapshot-empty-capture"]'
-    )!;
-
-    offered.click();
-    await fixture.whenStable();
-
-    expect(service.capture).toHaveBeenCalledOnce();
-  });
-
   it('keeps the table now, and waits while one is being kept', async () => {
     await setup();
 

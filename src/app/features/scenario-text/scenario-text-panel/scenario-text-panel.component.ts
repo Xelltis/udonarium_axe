@@ -27,6 +27,7 @@ import { ChatLineEditorComponent } from '@axe/features/chat/chat-line-editor/cha
 import { buildScenarioTextContextMenu } from '@axe/features/scenario-text/scenario-text-context-menu';
 import { UiEmptyActionComponent } from '@axe/ui/components/empty-state/empty-action.component';
 import { UiEmptyStateComponent } from '@axe/ui/components/empty-state/empty-state.component';
+import { KeyPressDirective } from '@axe/ui/directives/key-press.directive';
 import { NgSelectWindowDirective } from '@axe/ui/directives/ng-select-window.directive';
 import { RowReorder } from '@axe/ui/dragging/row-reorder';
 import { FolderShelf } from '@axe/ui/folder-tree/folder-shelf';
@@ -60,6 +61,7 @@ interface ScenarioTextRow {
   selector: 'scenario-text-panel',
   templateUrl: './scenario-text-panel.component.html',
   imports: [
+    KeyPressDirective,
     FormsModule,
     NgTemplateOutlet,
     FolderTreeComponent,
