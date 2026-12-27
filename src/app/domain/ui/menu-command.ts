@@ -571,6 +571,17 @@ export function chatToolOf(command: MenuCommand): ChatToolName | null {
 
 const BY_KEY: ReadonlyMap<string, MenuCommand> = new Map(MENU_COMMANDS.map((command) => [command.key, command]));
 
+/** The commands this version has in the experimental build alone. */
+const EXPERIMENTAL_COMMANDS: ReadonlySet<string> = new Set(['voiceCall']);
+
+/**
+ * Whether a command is one this version has, but not in the build at hand: the arrangements that come with the
+ * app hold it in every build, and one without it neither draws it nor says it is missing.
+ */
+export function isLeftOutOfBuild(key: string, experimental: boolean = AXE_EXPERIMENTAL_VOICE): boolean {
+  return !experimental && EXPERIMENTAL_COMMANDS.has(key);
+}
+
 /** The command that goes by this name, or null where no such command exists in this version. */
 export function menuCommandOf(key: string): MenuCommand | null {
   return BY_KEY.get(key) ?? null;

@@ -1,6 +1,7 @@
 import { NgTemplateOutlet } from '@angular/common';
 import { ChangeDetectionStrategy, Component, input, output } from '@angular/core';
 import { FEATURE_SECTIONS, FeatureSection, featureSectionKey } from '@axe/domain/ui/feature-catalog';
+import { menuLabelWithoutAside } from '@axe/domain/ui/menu-command';
 import { spotKeyOf } from '@axe/domain/ui/place-spotlight';
 import { isMenuGroupView, MenuEntryView, MenuNodeView } from '@axe/features/menu/menu-command.service';
 import { CommandMarkComponent } from '@axe/ui/components/command-mark/command-mark.component';
@@ -59,6 +60,15 @@ export class MenuSheetComponent {
   protected readonly isGroup = isMenuGroupView;
   protected readonly sections = FEATURE_SECTIONS;
   protected readonly sectionKey = featureSectionKey;
+
+  /**
+   * What a row writes an entry as, on as many lines as it takes: the whole of its name, but for a switch, which
+   * leaves what pressing it would do to its tooltip and to the tag that says which way it stands.
+   */
+  protected writtenOf(entry: MenuEntryView): string {
+    const label = this.labelOf()(entry);
+    return entry.mark === 'switch' ? menuLabelWithoutAside(label) : label;
+  }
 
   /** What the light on a place finds an entry by, the same mark the narrow column gives it. */
   protected spotOf(entry: MenuEntryView): string {

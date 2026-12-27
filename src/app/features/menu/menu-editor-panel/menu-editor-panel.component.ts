@@ -33,7 +33,7 @@ import {
   toolbarLineupOf,
   toolbarOfSurface,
 } from '@axe/domain/ui/menu-command';
-import { isMenuGroup, MenuGroup, MenuLayout, MenuNode } from '@axe/domain/ui/menu-layout';
+import { isMenuGroup, MenuGroup, MenuLayout, MenuNode, menuOfBuild } from '@axe/domain/ui/menu-layout';
 import {
   addMenuGroup,
   addMenuItem,
@@ -159,7 +159,7 @@ export class MenuEditorPanelComponent {
   /** Whether this menu has anywhere to open a small menu, which only the drawer has. */
   protected readonly takesGroups = computed(() => menuSurfaceTakesGroups(this.shown()));
 
-  private readonly layout = computed<MenuLayout>(() => this.layouts.layoutOf(this.shown())());
+  private readonly layout = computed<MenuLayout>(() => menuOfBuild(this.layouts.layoutOf(this.shown())()));
 
   /** Whether this screen has arranged this menu itself, which is what there is to put back. */
   protected readonly arranged = computed(() => {
