@@ -824,6 +824,59 @@ describe('ChatWindowComponent', () => {
       expect(follows()).toBe(false);
     });
 
+    describe('as the log is given another size', () => {
+      let resize: (width: number, height: number) => void;
+
+      beforeEach(() => {
+        const told = new Map<Element, (entries: unknown[]) => void>();
+        vi.stubGlobal(
+          'ResizeObserver',
+          class {
+            constructor(private readonly tell: (entries: unknown[]) => void) {}
+            observe(element: Element): void {
+              told.set(element, this.tell);
+            }
+            unobserve(): void {}
+            disconnect(): void {}
+          }
+        );
+        fixture.destroy();
+        fixture = TestBed.createComponent(ChatWindowComponent);
+        component = fixture.componentInstance;
+        fixture.detectChanges();
+        const log = TestBed.inject(PanelService).scrollablePanel!;
+        resize = (width, height) => told.get(log)!([{ contentRect: { width, height } }]);
+        resize(600, 500);
+      });
+
+      afterEach(() => vi.unstubAllGlobals());
+
+      it('stays at the foot, drawn anew where its lines are broken anew by another width', () => {
+        const log = standAt(500);
+        log.dispatchEvent(new Event('scroll'));
+        const drawn = vi.spyOn(TestBed.inject(PanelService).scrollToBottom$, 'emit');
+
+        resize(600, 90);
+        expect(log.scrollTop).toBe(log.scrollHeight);
+        expect(drawn).not.toHaveBeenCalled();
+
+        resize(400, 90);
+        expect(drawn).toHaveBeenCalledTimes(1);
+      });
+
+      it('stays where the reader has scrolled up to', () => {
+        const log = standAt(120);
+        log.dispatchEvent(new Event('scroll'));
+        const drawn = vi.spyOn(TestBed.inject(PanelService).scrollToBottom$, 'emit');
+
+        resize(600, 90);
+        resize(400, 90);
+
+        expect(log.scrollTop).toBe(120);
+        expect(drawn).not.toHaveBeenCalled();
+      });
+    });
+
     describe('as lines come one after another', () => {
       let tab: ChatTab;
 

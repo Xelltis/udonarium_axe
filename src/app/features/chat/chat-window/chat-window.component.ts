@@ -545,18 +545,22 @@ export class ChatWindowComponent {
 
   private scrollListener: (() => void) | null = null;
 
-  /** Whether the log stood at its foot as it was last scrolled, before anything gave it another width. */
+  /** Whether the log stood at its foot as it was last scrolled, before anything gave it another size. */
   private standsAtFoot = true;
 
   /**
-   * Has the log stay at its foot where it stood there as it is given another width, by palettes put
-   * beside it or the window drawn wider: its lines are broken anew then, and what was its foot is not
-   * any longer.
+   * Has the log stay at its foot where it stood there as it is given another size: another width, by
+   * palettes put beside it or the window drawn wider, breaks its lines anew, and what was its foot is not
+   * any longer; and made lower, as a band drawn low is, it would have its latest lines slip out below.
    */
-  private keepFootAcrossWidths(): void {
+  private keepFootAcrossSizes(): void {
+    const log = this.logScroll().nativeElement;
     let wide = 0;
-    const stop = observeSize(this.logScroll().nativeElement, ({ width }) => {
-      if (width > 0 && wide > 0 && width !== wide && this.standsAtFoot) this.scrollToBottom(true);
+    const stop = observeSize(log, ({ width }) => {
+      if (width > 0 && wide > 0 && this.standsAtFoot) {
+        if (width !== wide) this.scrollToBottom(true);
+        else log.scrollTop = log.scrollHeight;
+      }
       if (width > 0) wide = width;
     });
     this.destroyRef.onDestroy(stop);
@@ -656,7 +660,7 @@ export class ChatWindowComponent {
     });
     afterNextRender(() => {
       this.takeDraftBack();
-      this.keepFootAcrossWidths();
+      this.keepFootAcrossSizes();
       queueMicrotask(() => this.scrollToBottom(true));
       if (this.panelService.scrollablePanel) {
         this.scrollListener = () => this.onScrollPositionChange();
