@@ -203,7 +203,7 @@ describe('ChatPaletteListComponent', () => {
     fixture.componentRef.setInput('flows', true);
     fixture.detectChanges();
 
-    expect(list().className).toContain('columns-');
+    expect(list().className).toContain('overflow-x-auto');
     expect([turn(), list().scrollLeft]).toEqual([true, 120]);
   });
 

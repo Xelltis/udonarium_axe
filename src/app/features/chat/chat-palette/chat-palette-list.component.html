@@ -30,6 +30,7 @@
   class="box-border h-0 min-h-25 w-full grow overscroll-contain font-sans"
   [class]="flows() ? flowClass : 'overflow-y-auto'"
   data-testid="chat-palette-list"
+  [style.column-width.px]="columnPx()"
   (scroll)="tellScroll()"
   (wheel)="turnWheel($event)"
   #list

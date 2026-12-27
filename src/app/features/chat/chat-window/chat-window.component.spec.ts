@@ -1384,6 +1384,13 @@ describe('ChatWindowComponent', () => {
       other.detectChanges();
       expect([pane() !== null, inOther() !== null]).toEqual([true, false]);
 
+      const third = TestBed.createComponent(ChatWindowComponent);
+      third.componentInstance.chatTabidentifier = tab.identifier;
+      third.componentInstance.sendFrom = pieceWith('話者').identifier;
+      third.detectChanges();
+      expect((third.nativeElement as HTMLElement).querySelector('[data-testid="chat-palette-pane"]')).toBeNull();
+      third.destroy();
+
       TestBed.inject(ChatPreferencesService).setPaletteShown(true);
       other.detectChanges();
       expect(inOther()).not.toBeNull();

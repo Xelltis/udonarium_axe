@@ -1,9 +1,21 @@
-import { ChangeDetectionStrategy, Component, ElementRef, inject, input, output, viewChild } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  computed,
+  effect,
+  ElementRef,
+  inject,
+  input,
+  output,
+  signal,
+  viewChild,
+} from '@angular/core';
 import { TRANSLATE_FN } from '@axe/application/i18n/translate.token';
 import { ContextMenuService } from '@axe/application/ui/context-menu.service';
+import { type ObservedSize, observeSize } from '@axe/core/util/observe-size';
 import type { PaletteLineFace } from '@axe/domain/chat/palette-line-face';
 import { PaletteRow } from '@axe/domain/chat/palette-rows';
-import { PALETTE_FLOW_CLASS, scrollAcrossByWheel } from '@axe/features/chat/chat-palette/palette-flow';
+import { PALETTE_FLOW_CLASS, paletteColumnPx, scrollAcrossByWheel } from '@axe/features/chat/chat-palette/palette-flow';
 import { PaletteLineMenuService } from '@axe/features/chat/chat-palette/palette-line-menu.service';
 import { PaletteListView } from '@axe/features/chat/chat-palette/palette-list-view';
 import { TranslocoModule } from '@jsverse/transloco';
@@ -56,6 +68,26 @@ export class ChatPaletteListComponent {
   protected readonly flowClass = PALETTE_FLOW_CLASS;
 
   private readonly list = viewChild.required<ElementRef<HTMLDivElement>>('list');
+
+  /** How large the list is drawn, in px; 0 until it is measured, as it is while its lines run on in columns. */
+  private readonly size = signal<ObservedSize>({ width: 0, height: 0 });
+
+  /** How wide its columns are drawn, in px, or null for lines down one. */
+  protected readonly columnPx = computed(() => {
+    if (!this.flows()) return null;
+    return paletteColumnPx(
+      this.view()
+        .drawnRows()
+        .filter((row) => row.kind !== 'empty').length,
+      this.size()
+    );
+  });
+
+  constructor() {
+    effect((onCleanup) => {
+      if (this.flows()) onCleanup(observeSize(this.list().nativeElement, (size) => this.size.set(size)));
+    });
+  }
 
   /** Whether the pointer last put down on a line was a finger. */
   private finger = false;

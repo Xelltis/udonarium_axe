@@ -114,17 +114,25 @@ export class ChatWindowPalettes implements PalettesInStrip {
     })
   );
 
+  /** How often the settings had been changed as the window opened, to tell a change made since. */
+  private readonly timesAsOpened = untracked(this.chatPrefs.paletteShownInAll);
+
+  /** Whether it opened beside another chat window with palettes in view. */
+  private readonly besideAnother = untracked(() => this.windows.shownInChat());
+
   /**
    * Whether this window has its palettes out: as the last window was left at first, then by its own button,
-   * and by the reader's settings, which reach every window. On a phone it opens on its log alone.
+   * and by the reader's settings, which reach every window. On a phone it opens on its log alone, and so
+   * does a second window beside one with the palettes, as one opened to read another tab.
    */
   private readonly out = linkedSignal({
     source: this.chatPrefs.paletteShownInAll,
-    computation: () => !untracked(this.viewport.isCompact) && untracked(this.chatPrefs.paletteShown),
+    computation: (times) =>
+      untracked(() => {
+        const alone = times !== this.timesAsOpened || !this.besideAnother;
+        return alone && !this.viewport.isCompact() && this.chatPrefs.paletteShown();
+      }),
   });
-
-  /** How often the settings had been changed as the window opened, to tell a change made since. */
-  private readonly timesAsOpened = untracked(this.chatPrefs.paletteShownInAll);
 
   /**
    * Whether the palettes keep their place with none to show, telling how to get one out: once the reader

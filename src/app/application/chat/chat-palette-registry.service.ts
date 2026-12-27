@@ -107,6 +107,11 @@ export class ChatPaletteRegistryService {
     );
   }
 
+  /** Whether a chat window stands with palettes in view. */
+  shownInChat(): boolean {
+    return this.handles().some((handle) => handle.kind === 'chat' && handle.goesAlong());
+  }
+
   /** Records a window that has opened, as the one used last. */
   register(handle: ChatPaletteHandle): void {
     this.handles.update((handles) => [...handles.filter((other) => other !== handle), handle]);

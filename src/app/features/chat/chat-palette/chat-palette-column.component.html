@@ -155,6 +155,7 @@
   <div
     class="box-border h-0 min-h-25 w-full grow overscroll-contain font-sans"
     [class]="flows() ? flowClass : 'overflow-y-auto'"
+    [style.column-width.px]="flows() ? 260 : null"
     (wheel)="turnWheel($event)"
     data-testid="palette-search-results"
     role="listbox"
