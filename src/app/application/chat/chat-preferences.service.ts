@@ -154,7 +154,8 @@ export class ChatPreferencesService {
   readonly richInput = computed(() => this.stored().richInput ?? RICH_INPUT_BY_DEFAULT);
 
   /**
-   * Whether a chat window has chat palettes in it, for their lines to be pressed into its box.
+   * Whether a chat window opens with chat palettes in it, for their lines to be pressed into its box: as
+   * the one they were last brought into view in, or put away in, was left. An open one goes by its own.
    *
    * Off by default, as the room they take is the log's. Kept in this browser only.
    */
@@ -235,8 +236,17 @@ export class ChatPreferencesService {
     this.patch({ richInput: v });
   }
 
-  /** Has chat palettes stand in the chat window, or not; see {@link paletteShown}. */
+  /** Grows each time the reader has palettes stand in every chat window, or in none; see {@link setPaletteShown}. */
+  readonly paletteShownInAll = signal(0);
+
+  /** Has chat palettes stand in the chat windows, or not, those open among them; see {@link paletteShown}. */
   setPaletteShown(v: boolean): void {
+    this.keepPaletteShown(v);
+    this.paletteShownInAll.update((times) => times + 1);
+  }
+
+  /** Keeps whether a chat window was left with palettes in it, for the next one opened; see {@link paletteShown}. */
+  keepPaletteShown(v: boolean): void {
     this.patch({ paletteUnderInput: v });
   }
 

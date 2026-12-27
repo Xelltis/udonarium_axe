@@ -102,6 +102,15 @@ export class ChatWindowPalettes {
   );
 
   /**
+   * Whether this window has its palettes out where it has the room: as the last window was left at first,
+   * then by its own button, and by the reader's settings, which reach every window.
+   */
+  private readonly out = linkedSignal({
+    source: this.chatPrefs.paletteShownInAll,
+    computation: () => untracked(this.chatPrefs.paletteShown),
+  });
+
+  /**
    * Whether the palettes stand in the log's place where there is room for one of the two. A window made
    * so small goes on with the palettes it showed; one opened so small opens on its log.
    */
@@ -111,7 +120,7 @@ export class ChatWindowPalettes {
     computation: ({ place }, previous) => {
       if (place !== 'swapped') return false;
       if (previous?.source.place === 'swapped') return previous.value;
-      return previous?.source.measured === true && untracked(this.chatPrefs.paletteShown);
+      return previous?.source.measured === true && untracked(this.out);
     },
   });
 
@@ -119,7 +128,7 @@ export class ChatWindowPalettes {
   readonly shown = computed(() => {
     // Read whatever the place is, for it to know what the window showed before it was made small.
     const swappedIn = this.swappedIn();
-    return this.host.canSpeak() && (this.place() === 'swapped' ? swappedIn : this.chatPrefs.paletteShown());
+    return this.host.canSpeak() && (this.place() === 'swapped' ? swappedIn : this.out());
   });
 
   /**
@@ -226,8 +235,8 @@ export class ChatWindowPalettes {
       if (this.mobileLayout.isActive()) this.mobileLayout.raiseChat();
       return;
     }
-    if (this.chatPrefs.paletteShown()) return;
-    this.chatPrefs.setPaletteShown(true);
+    if (this.out()) return;
+    this.leave(true);
     if (place === 'beside') this.askRoom(PALETTE_BESIDE_PX);
   }
 
@@ -237,8 +246,14 @@ export class ChatWindowPalettes {
       this.swappedIn.set(false);
       return;
     }
-    this.chatPrefs.setPaletteShown(false);
+    this.leave(false);
     this.panelService.widenRequest$.emit(null);
+  }
+
+  /** Has this window's palettes out or not, for the next window opened to be so as well. */
+  private leave(out: boolean): void {
+    this.out.set(out);
+    this.chatPrefs.keepPaletteShown(out);
   }
 
   /** Asks the frame to stand wider by so many px than its content is, where it floats and was measured. */

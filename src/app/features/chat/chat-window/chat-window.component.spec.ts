@@ -1318,6 +1318,29 @@ describe('ChatWindowComponent', () => {
       expect(TestBed.inject(ChatPreferencesService).paletteShown()).toBe(false);
     });
 
+    it('come out in the window asked alone where two stand, and in both from the settings', () => {
+      const other = TestBed.createComponent(ChatWindowComponent);
+      other.componentInstance.chatTabidentifier = tab.identifier;
+      other.detectChanges();
+      const inOther = () =>
+        (other.nativeElement as HTMLElement).querySelector<HTMLElement>('[data-testid="chat-palette-pane"]');
+
+      toggle()!.click();
+      fixture.detectChanges();
+      other.detectChanges();
+      expect([pane() !== null, inOther() !== null]).toEqual([true, false]);
+
+      TestBed.inject(ChatPreferencesService).setPaletteShown(true);
+      other.detectChanges();
+      expect(inOther()).not.toBeNull();
+
+      TestBed.inject(ChatPreferencesService).setPaletteShown(false);
+      fixture.detectChanges();
+      other.detectChanges();
+      expect([pane(), inOther()]).toEqual([null, null]);
+      other.destroy();
+    });
+
     it('are drawn as the window opens where the reader left them in it, without a word against it', () => {
       const failed = vi.spyOn(console, 'error').mockImplementation(() => undefined);
       TestBed.inject(ChatPreferencesService).setPaletteShown(true);
