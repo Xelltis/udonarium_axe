@@ -69,7 +69,10 @@ export class ChatPaletteListComponent {
 
   private readonly list = viewChild.required<ElementRef<HTMLDivElement>>('list');
 
-  /** How large the list is drawn, in px; 0 until it is measured, as it is while its lines run on in columns. */
+  /**
+   * How large the list is drawn, in px, the bar it is scrolled by counted in; 0 until it is measured, as it is while
+   * its lines run on in columns.
+   */
   private readonly size = signal<ObservedSize>({ width: 0, height: 0 });
 
   /** How wide its columns are drawn, in px, or null for lines down one. */
@@ -85,7 +88,9 @@ export class ChatPaletteListComponent {
 
   constructor() {
     effect((onCleanup) => {
-      if (this.flows()) onCleanup(observeSize(this.list().nativeElement, (size) => this.size.set(size)));
+      if (!this.flows()) return;
+      const list = this.list().nativeElement;
+      onCleanup(observeSize(list, () => this.size.set({ width: list.offsetWidth, height: list.offsetHeight })));
     });
   }
 

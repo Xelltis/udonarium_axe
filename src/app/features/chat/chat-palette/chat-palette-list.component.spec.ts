@@ -70,6 +70,35 @@ describe('ChatPaletteListComponent', () => {
     expect(drawnLines()).toEqual([]);
   });
 
+  it('keeps the width of its columns in a strip as the bar it is scrolled by comes and goes', () => {
+    let tell: (entries: unknown[]) => void = () => undefined;
+    vi.stubGlobal(
+      'ResizeObserver',
+      class {
+        constructor(told: (entries: unknown[]) => void) {
+          tell = told;
+        }
+        observe(): void {}
+        disconnect(): void {}
+      }
+    );
+    fixture.componentRef.setInput('flows', true);
+    speakWith(Array.from({ length: 29 }, (_, at) => `2d6+${at} 判定${at}`).join('\n'));
+    const list = root().querySelector<HTMLElement>('[data-testid="chat-palette-list"]')!;
+    Object.defineProperty(list, 'offsetWidth', { value: 954 });
+    Object.defineProperty(list, 'offsetHeight', { value: 246 });
+    const widthAt = (height: number) => {
+      tell([{ contentRect: { width: 954, height } }]);
+      fixture.detectChanges();
+      return list.style.columnWidth;
+    };
+
+    const without = widthAt(246);
+    expect(widthAt(236)).toBe(without);
+    expect(parseFloat(without) * 4).toBeLessThanOrEqual(954);
+    vi.unstubAllGlobals();
+  });
+
   it('draws every line of the palette, one to say by its name before its command', () => {
     speakWith('◆戦闘\n2d6+3 攻撃\n//修正=2\n\n1d100<=50 回避');
 
