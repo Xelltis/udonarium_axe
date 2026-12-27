@@ -1,7 +1,6 @@
 import { inject, Injectable, Injector, ViewContainerRef, WritableSignal } from '@angular/core';
 import { PieceNameService } from '@axe/application/character/piece-name.service';
-import { ChatPaletteRegistryService, type ChatPaletteState } from '@axe/application/chat/chat-palette-registry.service';
-import { ChatPreferencesService } from '@axe/application/chat/chat-preferences.service';
+import type { ChatPaletteState } from '@axe/application/chat/chat-palette-registry.service';
 import { ChatSpeakerService } from '@axe/application/chat/chat-speaker.service';
 import { TRANSLATE_FN } from '@axe/application/i18n/translate.token';
 import { PointerDeviceService } from '@axe/application/input/pointer-device.service';
@@ -119,32 +118,6 @@ export class ObjectPanelService {
       ? this.t('feature.character.panel.sheetWithName', { name: character.name })
       : this.t('feature.character.panel.sheet');
     this.openSheet(character, title, CHARACTER_SHEET_SIZE, { offset: CHARACTER_SHEET_OFFSET, ...place }, host);
-  }
-
-  /**
-   * Shows the chat palette of a character where the reader is: in the window showing palettes they used
-   * last, a chat window among them, brought in front, or in a window of palettes of its own, as
-   * {@link openChatPalette} opens it, where none stands or the reader keeps palettes apart from the chat
-   * (`ChatPreferencesService.palettesApart`). It leaves who the chat speaks as alone: a line of the
-   * palette is said as its own piece.
-   */
-  showChatPalette(character: GameCharacter, place: ObjectPanelPlace = {}): void {
-    const registry = this.injector.get(ChatPaletteRegistryService);
-    const active = registry.active();
-    const apart = this.injector.get(ChatPreferencesService).palettesApart();
-    const standing = active?.kind === 'chat' && apart ? registry.apart() : active;
-    if (standing) {
-      if (standing.openPalette(character.identifier)) standing.bringForward();
-      return;
-    }
-    this.openChatPalette(character, place);
-  }
-
-  /** Shows the chat palette of a character as {@link showChatPalette} does, or takes it out of view where it is in view. */
-  toggleChatPalette(character: GameCharacter): void {
-    const standing = this.injector.get(ChatPaletteRegistryService).showing(character.identifier);
-    if (standing) standing.putPaletteAway();
-    else this.showChatPalette(character);
   }
 
   /**

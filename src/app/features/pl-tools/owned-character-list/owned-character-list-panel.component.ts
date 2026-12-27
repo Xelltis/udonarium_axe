@@ -20,6 +20,7 @@ import { isOnTable, selectClaimableCharacters, selectOwnedCharacters } from '@ax
 import { DataElement } from '@axe/domain/data/data-element';
 import { Party } from '@axe/domain/party/party';
 import { PeerCursor } from '@axe/domain/peer/peer-cursor';
+import { ChatPaletteShowService } from '@axe/features/panels/chat-palette-show.service';
 import { ObjectPanelService } from '@axe/features/panels/object-panel.service';
 import { RoomPanelService } from '@axe/features/panels/room-panel.service';
 import { resourceElementsOf, resourceMax } from '@axe/features/pl-tools/owned-character-list/character-resources';
@@ -49,6 +50,7 @@ export class OwnedCharacterListPanelComponent {
   private readonly names = inject(PieceNameService);
   private readonly selectionSignalService = inject(SelectionSignalService);
   private readonly tableFocus = inject(TableFocusService);
+  private readonly paletteShow = inject(ChatPaletteShowService);
   private readonly objectPanels = inject(ObjectPanelService);
   private readonly registry = inject(ChatPaletteRegistryService);
   private readonly partyService = inject(PartyService);
@@ -167,7 +169,7 @@ export class OwnedCharacterListPanelComponent {
   }
 
   protected openChatPalette(character: GameCharacter): void {
-    this.objectPanels.showChatPalette(character);
+    this.paletteShow.show(character);
   }
 
   protected openSheet(character: GameCharacter): void {

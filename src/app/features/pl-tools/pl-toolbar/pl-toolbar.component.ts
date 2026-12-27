@@ -40,7 +40,7 @@ import { menuLabelHead, toolbarLineupOf } from '@axe/domain/ui/menu-command';
 import { spotKeyOf } from '@axe/domain/ui/place-spotlight';
 import { MenuCommandService, MenuEntryView } from '@axe/features/menu/menu-command.service';
 import { MenuEntryMenuService } from '@axe/features/menu/menu-entry-menu.service';
-import { ObjectPanelService } from '@axe/features/panels/object-panel.service';
+import { ChatPaletteShowService } from '@axe/features/panels/chat-palette-show.service';
 import { RoomPanelService } from '@axe/features/panels/room-panel.service';
 import { UiButtonGuideComponent } from '@axe/ui/components/button-guide/button-guide.component';
 import { UiIconButtonComponent } from '@axe/ui/components/icon-button/icon-button.component';
@@ -81,7 +81,7 @@ export class PlToolbarComponent {
   private readonly roomPanels = inject(RoomPanelService);
   private readonly objectChange = inject(ObjectChangeService);
   private readonly objectStore = inject(ObjectStore);
-  private readonly objectPanels = inject(ObjectPanelService);
+  private readonly paletteShow = inject(ChatPaletteShowService);
   private readonly turnOrder = inject(TurnOrderService);
   private readonly tabletopAction = inject(TabletopActionService);
   protected readonly active = inject(ActiveCharacterService);
@@ -309,7 +309,7 @@ export class PlToolbarComponent {
 
   protected openActiveChatPalette(): void {
     const character = this.activeCharacter();
-    if (character) this.objectPanels.showChatPalette(character);
+    if (character) this.paletteShow.show(character);
   }
 
   protected toggleRangeMenu(): void {

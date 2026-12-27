@@ -6,7 +6,7 @@ import { NpcBarService } from '@axe/application/ui/npc-bar.service';
 import { ObjectStore } from '@axe/core/sync/object-store';
 import { GameCharacter } from '@axe/domain/character/game-character';
 import { inNpcBarScope, NPC_BAR_SCOPES, NpcBarScope } from '@axe/domain/character/npc-bar-scope';
-import { ObjectPanelService } from '@axe/features/panels/object-panel.service';
+import { ChatPaletteShowService } from '@axe/features/panels/chat-palette-show.service';
 import { HangToRoomDirective } from '@axe/ui/directives/hang-to-room.directive';
 import { SafePipe } from '@axe/ui/pipes/safe.pipe';
 import { TranslocoModule } from '@jsverse/transloco';
@@ -23,7 +23,7 @@ export class NpcBarComponent {
   protected readonly drag = inject(NpcDragService);
   private readonly objectStore = inject(ObjectStore);
   private readonly objectChange = inject(ObjectChangeService);
-  private readonly objectPanels = inject(ObjectPanelService);
+  private readonly paletteShow = inject(ChatPaletteShowService);
 
   readonly npcs = computed<GameCharacter[]>(() => {
     this.objectChange.collectionOf(GameCharacter.aliasName)();
@@ -71,7 +71,7 @@ export class NpcBarComponent {
 
   /** Gets the NPC's palette out where the reader is, or in a window of its own beside the bar where none shows any. */
   protected select(npc: GameCharacter): void {
-    this.objectPanels.showChatPalette(npc, { at: { x: 120, y: 120 }, offset: { x: 0, y: 0 } });
+    this.paletteShow.show(npc, { at: { x: 120, y: 120 }, offset: { x: 0, y: 0 } });
   }
 
   protected imageUrl(npc: GameCharacter): string {

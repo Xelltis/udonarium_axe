@@ -129,12 +129,8 @@
           role="separator"
           tabindex="0"
           data-testid="chat-palette-edge"
-          class="after:bg-ui-border-panel hover:after:bg-ui-accent focus-visible:after:bg-ui-accent relative shrink-0 touch-none outline-none after:absolute after:content-['']"
-          [ngClass]="
-            palettes.place() === 'stacked'
-              ? 'h-2.25 cursor-row-resize after:inset-x-0 after:inset-y-1 hover:after:inset-y-0.75'
-              : 'w-2 cursor-col-resize after:inset-x-0.75 after:inset-y-0 hover:after:inset-x-0.5'
-          "
+          class="group/separator focus-visible:outline-ui-accent flex shrink-0 touch-none items-center justify-center focus-visible:outline-2"
+          [ngClass]="palettes.place() === 'stacked' ? 'h-2 cursor-row-resize' : 'w-2 cursor-col-resize'"
           [attr.aria-orientation]="palettes.place() === 'stacked' ? 'horizontal' : 'vertical'"
           [attr.aria-label]="'feature.chat.window.paletteEdge' | transloco"
           (pointerdown)="palettes.dragEdge($event)"
@@ -142,7 +138,13 @@
           (keydown.arrowup)="palettes.stepEdge($event, 1)"
           (keydown.arrowright)="palettes.stepEdge($event, -1)"
           (keydown.arrowdown)="palettes.stepEdge($event, -1)"
-        ></div>
+        >
+          <span
+            aria-hidden="true"
+            class="bg-ui-border-panel group-hover/separator:bg-ui-accent group-active/separator:bg-ui-accent"
+            [ngClass]="palettes.place() === 'stacked' ? 'h-0.5 w-full' : 'h-full w-0.5'"
+          ></span>
+        </div>
       }
       <chat-palette-pane
         class="shrink-0"

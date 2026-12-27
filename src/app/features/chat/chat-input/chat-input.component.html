@@ -183,8 +183,8 @@
       <form name="chat-input" class="m-0 flex min-w-0 flex-1 items-end gap-2">
         <div
           data-testid="chat-input-frame"
-          class="border-ui-border-input rounded-ui-sm bg-ui-input has-[[data-chat-input-box]:focus-within]:border-ui-accent data-lent:border-ui-accent relative box-border flex min-w-0 flex-1 flex-col self-stretch overflow-hidden border border-solid transition-[border-color,box-shadow] has-[[data-chat-input-box]:focus-within]:shadow-[0_0_0_2px_var(--ui-accent-glow)] data-lent:shadow-[0_0_0_2px_var(--ui-accent-glow)]"
-          [attr.data-lent]="holdsLentLine() ? '' : null"
+          class="border-ui-border-input rounded-ui-sm bg-ui-input has-[[data-chat-input-box]:focus-within]:border-ui-accent relative box-border flex min-w-0 flex-1 flex-col self-stretch overflow-hidden border border-solid transition-[border-color,box-shadow] has-[[data-chat-input-box]:focus-within]:shadow-[0_0_0_2px_var(--ui-accent-glow)]"
+          [ngClass]="holdsLentLine() ? 'border-ui-accent! shadow-[0_0_0_2px_var(--ui-accent-glow)]' : ''"
         >
           @if (!barInSpeakerRow()) {
             <ng-container [ngTemplateOutlet]="editsBarTemplate" />
@@ -224,9 +224,9 @@
     <button
       type="button"
       data-testid="chat-input-unfold"
-      class="border-ui-border-input bg-ui-input text-ui-muted data-text:text-ui-text data-lent:border-ui-accent data-whisper:border-ui-accent rounded-ui-sm m-0 flex h-8 min-w-0 flex-1 cursor-text items-center gap-1 border border-solid px-2 text-left text-[13px] hover:shadow-none pointer-coarse:h-9"
-      [attr.data-text]="text.length > 0 ? '' : null"
-      [attr.data-lent]="holdsLentLine() ? '' : null"
+      class="border-ui-border-input bg-ui-input text-ui-muted data-whisper:border-ui-accent rounded-ui-sm m-0 flex h-8 min-w-0 flex-1 cursor-text items-center gap-1 border border-solid px-2 text-left text-[13px] hover:shadow-none pointer-coarse:h-9"
+      [class.text-ui-text!]="text.length > 0"
+      [class.border-ui-accent!]="holdsLentLine()"
       [attr.data-whisper]="isDirect ? '' : null"
       (click)="unfold.emit()"
     >
@@ -371,9 +371,9 @@
     <form name="chat-input" class="m-0 flex min-h-0 min-w-0 flex-1 flex-col">
       <div
         data-testid="chat-input-frame"
-        class="border-ui-border-input rounded-ui-sm bg-ui-input has-[[data-chat-input-box]:focus-within]:border-ui-accent data-whisper:border-ui-accent data-whisper:bg-ui-accent-bg data-lent:border-ui-accent relative box-border flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden border border-solid transition-[border-color,box-shadow] has-[[data-chat-input-box]:focus-within]:shadow-[0_0_0_2px_var(--ui-accent-glow)] data-lent:shadow-[0_0_0_2px_var(--ui-accent-glow)]"
+        class="border-ui-border-input rounded-ui-sm bg-ui-input has-[[data-chat-input-box]:focus-within]:border-ui-accent data-whisper:border-ui-accent data-whisper:bg-ui-accent-bg relative box-border flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden border border-solid transition-[border-color,box-shadow] has-[[data-chat-input-box]:focus-within]:shadow-[0_0_0_2px_var(--ui-accent-glow)]"
+        [ngClass]="holdsLentLine() ? 'border-ui-accent! shadow-[0_0_0_2px_var(--ui-accent-glow)]' : ''"
         [attr.data-whisper]="isDirect ? '' : null"
-        [attr.data-lent]="holdsLentLine() ? '' : null"
       >
         <div
           #editsBar
@@ -445,7 +445,7 @@
      that whoever moves several goes from one to the next, and back to themselves, without the list of speakers. -->
 <ng-template #facesToSpeakAs>
   <div
-    class="border-ui-border-panel bg-ui-input rounded-ui-sm divide-ui-border-panel dense:h-5.5 flex h-6.5 shrink-0 divide-x divide-solid overflow-hidden border border-solid pointer-coarse:h-8"
+    class="border-ui-border-panel bg-ui-input rounded-ui-sm dense:h-5.5 flex h-6.5 shrink-0 overflow-hidden border border-solid pointer-coarse:h-8"
     role="group"
     data-testid="chat-input-faces"
     [attr.aria-label]="'feature.boardSwitch.speaker' | transloco"
@@ -454,8 +454,8 @@
       <button
         type="button"
         data-testid="chat-input-face"
-        class="hover:bg-ui-hover aria-pressed:bg-ui-accent-solid m-0 flex w-7 cursor-pointer items-center justify-center rounded-none border-y-0 border-r-0 bg-transparent p-0 hover:shadow-none aria-pressed:text-white pointer-coarse:w-9"
-        [class.border-l-0]="$first"
+        class="hover:bg-ui-hover aria-pressed:bg-ui-accent-solid border-ui-border-panel m-0 flex w-7 cursor-pointer items-center justify-center rounded-none border-0 border-solid bg-transparent p-0 hover:shadow-none aria-pressed:text-white pointer-coarse:w-9"
+        [class.border-l]="!$first"
         [attr.aria-pressed]="row.id === sendFrom"
         [title]="'feature.chat.input.speakAs' | transloco: { name: row.name }"
         [attr.aria-label]="'feature.chat.input.speakAs' | transloco: { name: row.name }"

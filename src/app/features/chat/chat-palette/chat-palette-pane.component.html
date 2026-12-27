@@ -86,10 +86,11 @@
   (ticked)="tickPiece($event)"
 />
 
-<div class="divide-ui-border-panel flex min-h-0 min-w-0 flex-1 divide-x divide-solid">
+<div class="flex min-h-0 min-w-0 flex-1">
   @for (piece of shown(); track piece.identifier) {
     <chat-palette-column
-      class="flex-1"
+      class="border-ui-border-panel flex-1 border-solid"
+      [class.border-l]="!$first"
       [piece]="piece"
       [named]="shown().length > 1"
       [namesFirst]="namesFirst()"

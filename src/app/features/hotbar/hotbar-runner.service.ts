@@ -50,6 +50,7 @@ import { menuCommandOf } from '@axe/domain/ui/menu-command';
 import { DEFAULT_CHARACTER_PANEL } from '@axe/domain/ui/room-panel';
 import { findSlotActor } from '@axe/features/hotbar/hotbar-actor';
 import { MenuCommandService } from '@axe/features/menu/menu-command.service';
+import { ChatPaletteShowService } from '@axe/features/panels/chat-palette-show.service';
 import { ObjectPanelService } from '@axe/features/panels/object-panel.service';
 
 /** Why a slot would not run. The bar says these to the reader, so each one has a word of its own. */
@@ -91,6 +92,7 @@ export class HotbarRunnerService {
   private readonly tabletopAction = inject(TabletopActionService);
   private readonly characterDice = inject(CharacterDiceService);
   private readonly diceRoll = inject(DiceRollService);
+  private readonly paletteShow = inject(ChatPaletteShowService);
   private readonly objectPanels = inject(ObjectPanelService);
   private readonly panelService = inject(PanelService);
   private readonly tableFocus = inject(TableFocusService);
@@ -359,7 +361,7 @@ export class HotbarRunnerService {
     const options = slot.options;
     const panel = options.kind === 'panel' ? options.panel : DEFAULT_CHARACTER_PANEL;
     if (panel === 'chatPalette') {
-      this.objectPanels.toggleChatPalette(character);
+      this.paletteShow.toggle(character);
       return OK;
     }
 
