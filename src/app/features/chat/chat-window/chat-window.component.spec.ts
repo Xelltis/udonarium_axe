@@ -866,7 +866,10 @@ describe('ChatWindowComponent', () => {
       });
 
       it('stays where the reader has scrolled up to', () => {
-        const log = standAt(120);
+        const log = standAt(500);
+        resize(600, 500);
+        log.dispatchEvent(new Event('wheel'));
+        log.scrollTop = 120;
         log.dispatchEvent(new Event('scroll'));
         const drawn = vi.spyOn(TestBed.inject(PanelService).scrollToBottom$, 'emit');
 

@@ -40,7 +40,6 @@ import { VoteService } from '@axe/application/vote/vote.service';
 import { ObjectStore } from '@axe/core/sync/object-store';
 import { coalesce } from '@axe/core/util/debounce';
 import { delay } from '@axe/core/util/delay';
-import { observeSize } from '@axe/core/util/observe-size';
 import { withoutChatDecoration } from '@axe/domain/chat/chat-decoration';
 import { ChatMessage } from '@axe/domain/chat/chat-message';
 import { ChatOutgoing } from '@axe/domain/chat/chat-outgoing';
@@ -66,6 +65,7 @@ import { ChatTabComponent } from '@axe/features/chat/chat-tab/chat-tab.component
 import { ChatTabReadersBandComponent } from '@axe/features/chat/chat-tab-readers-band/chat-tab-readers-band.component';
 import { ChatTabSettingComponent } from '@axe/features/chat/chat-tab-setting/chat-tab-setting.component';
 import { ChatTabStripComponent } from '@axe/features/chat/chat-tab-strip/chat-tab-strip.component';
+import { ChatLogFoot, LOG_FOOT_PX } from '@axe/features/chat/chat-window/chat-log-foot';
 import { buildChatSettingsMenu } from '@axe/features/chat/chat-window/chat-settings-menu';
 import { ChatWindowPalettes } from '@axe/features/chat/chat-window/chat-window-palettes';
 import { RoomPanelService } from '@axe/features/panels/room-panel.service';
@@ -93,7 +93,6 @@ const HEAD_TABS_LEAST_PX = 440;
 const COLUMN_WANTED_PX = 790;
 
 const NEAR_BOTTOM_THRESHOLD_PX = 350;
-const AT_BOTTOM_THRESHOLD_PX = 8;
 /** The icon of the title bar's button that opens the stream chat widget, as novel mode's does. */
 const STREAM_CONTROL_ICON = 'forum';
 
@@ -522,28 +521,8 @@ export class ChatWindowComponent {
   readonly writingStripPx = WRITING_STRIP_PX;
   readonly newMessageCount = signal(0);
 
-  private scrollListener: (() => void) | null = null;
-
-  /** Whether the log stood at its foot as it was last scrolled, before anything gave it another size. */
-  private standsAtFoot = true;
-
-  /**
-   * Has the log stay at its foot where it stood there as it is given another size: another width, by
-   * palettes put beside it or the window drawn wider, breaks its lines anew, and what was its foot is not
-   * any longer; and made lower, as a band drawn low is, it would have its latest lines slip out below.
-   */
-  private keepFootAcrossSizes(): void {
-    const log = this.logScroll().nativeElement;
-    let wide = 0;
-    const stop = observeSize(log, ({ width }) => {
-      if (width > 0 && wide > 0 && this.standsAtFoot) {
-        if (width !== wide) this.scrollToBottom(true);
-        else log.scrollTop = log.scrollHeight;
-      }
-      if (width > 0) wide = width;
-    });
-    this.destroyRef.onDestroy(stop);
-  }
+  /** Keeps the log at its foot as it is given another size; null until it is drawn. */
+  private foot: ChatLogFoot | null = null;
 
   constructor() {
     inject(FindKeysDirective).find.subscribe(() => this.openSearch());
@@ -600,7 +579,7 @@ export class ChatWindowComponent {
     this.objectChange.writingMessage$.subscribe((event) => {
       if (event.isSendFromSelf || event.tabIdentifier !== this.chatTabidentifier) return;
       const distance = this.distanceFromBottom();
-      if (distance == null || distance > AT_BOTTOM_THRESHOLD_PX) return;
+      if (distance == null || distance > LOG_FOOT_PX) return;
       if (!this.chatPrefs.autoFollowScroll()) return;
       void delay().then(() => {
         const panel = this.panelService.scrollablePanel;
@@ -639,19 +618,16 @@ export class ChatWindowComponent {
     });
     afterNextRender(() => {
       this.takeDraftBack();
-      this.keepFootAcrossSizes();
       queueMicrotask(() => this.scrollToBottom(true));
-      if (this.panelService.scrollablePanel) {
-        this.scrollListener = () => this.onScrollPositionChange();
-        this.panelService.scrollablePanel.addEventListener('scroll', this.scrollListener, { passive: true });
-      }
+      this.foot = new ChatLogFoot(this.logScroll().nativeElement, {
+        drawNewest: () => this.scrollToBottom(true),
+        moved: () => this.onScrollPositionChange(),
+      });
+      this.destroyRef.onDestroy(this.foot.watch());
     });
     this.panelService.activated$.subscribe(() => this.onPanelShown(), this.destroyRef);
     this.destroyRef.onDestroy(() => {
       this.drafts.keep(this.chatTabidentifier, this.typed());
-      if (this.scrollListener && this.panelService.scrollablePanel) {
-        this.panelService.scrollablePanel.removeEventListener('scroll', this.scrollListener);
-      }
     });
   }
 
@@ -794,9 +770,8 @@ export class ChatWindowComponent {
   private onScrollPositionChange() {
     const distance = this.distanceFromBottom();
     if (distance == null) return;
-    this.standsAtFoot = distance <= AT_BOTTOM_THRESHOLD_PX;
     this.isNearBottom.set(distance <= NEAR_BOTTOM_THRESHOLD_PX);
-    if (distance <= AT_BOTTOM_THRESHOLD_PX) {
+    if (distance <= LOG_FOOT_PX) {
       this.hasNewMessage.set(false);
       this.newMessageCount.set(0);
     }
@@ -845,6 +820,7 @@ export class ChatWindowComponent {
 
   /** Stops following the foot of the log, marking the tab read at once where a move there was still to come. */
   private letGoOfFoot(): void {
+    this.foot?.letGo();
     if (this.settleAtBottom.pending()) {
       this.movesScrollOnSettle = false;
       this.settleAtBottom.flush();
@@ -881,7 +857,7 @@ export class ChatWindowComponent {
     const distance = this.distanceFromBottom();
     if (distance == null) return;
     const owesFollow = this.isAutoScroll && this.linesFollowed < this.linesHeard;
-    this.isAutoScroll = distance <= AT_BOTTOM_THRESHOLD_PX || owesFollow;
+    this.isAutoScroll = distance <= LOG_FOOT_PX || owesFollow;
   }
 
   /**
