@@ -842,6 +842,7 @@ export class VisualNovelOverlayComponent {
     },
     // Its palette hangs from a button of its own, so it is never out in view for a press elsewhere to put away.
     showsPalette: () => false,
+    goesAlong: () => true,
     putPaletteAway: () => this.closePopovers(),
     bringForward: () => undefined,
   };

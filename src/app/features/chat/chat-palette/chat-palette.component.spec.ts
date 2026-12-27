@@ -265,6 +265,7 @@ describe('ChatPaletteComponent', () => {
         kind: 'chat' as const,
         openPalette: () => true,
         showsPalette: () => false,
+        goesAlong: () => false,
         putPaletteAway: vi.fn(),
         bringForward: vi.fn(),
         takeOver: vi.fn(),
@@ -296,15 +297,20 @@ describe('ChatPaletteComponent', () => {
     it('is known as a window showing a palette while it stands, and tells what it held as it goes', () => {
       const registry = TestBed.inject(ChatPaletteRegistryService);
       const goblin = pieceWith('ゴブリン');
+      const golem = pieceWith('ゴーレム');
       component.open(goblin);
+      component.open(golem);
       const told = vi.fn();
       component.keep(told);
-      expect(registry.showing(goblin.identifier)?.kind).toBe('palette');
+      fixture.detectChanges();
+      expect(registry.showing(golem.identifier)?.kind).toBe('palette');
+      // The other one is out, but behind it.
+      expect(registry.showing(goblin.identifier)).toBeNull();
 
       fixture.destroy();
 
       expect(registry.active()).toBeNull();
-      expect(told).toHaveBeenCalledWith(expect.objectContaining({ pieces: [goblin.identifier] }));
+      expect(told).toHaveBeenCalledWith(expect.objectContaining({ pieces: [goblin.identifier, golem.identifier] }));
     });
   });
 

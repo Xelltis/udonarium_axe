@@ -15,6 +15,11 @@ export interface ChatPaletteHandle {
   openPalette(identifier: string): boolean;
   /** Whether the palette of a piece is out in the window, and in view. */
   showsPalette(identifier: string): boolean;
+  /**
+   * Whether the window goes along with a piece chosen elsewhere to act with: one with palettes in view
+   * turns to its palette, and novel mode speaks as it.
+   */
+  goesAlong(): boolean;
   /** Takes the palettes out of view. */
   putPaletteAway(): void;
   /** Brings the window in front of the others. */
@@ -48,6 +53,14 @@ export class ChatPaletteRegistryService {
     () =>
       this.handles()
         .filter((handle) => handle.kind === 'palette')
+        .at(-1) ?? null
+  );
+
+  /** The window used last of those that go along with a piece chosen elsewhere, or null for none. */
+  readonly goingAlong = computed<ChatPaletteHandle | null>(
+    () =>
+      this.handles()
+        .filter((handle) => handle.goesAlong())
         .at(-1) ?? null
   );
 

@@ -82,6 +82,7 @@ export class ChatPaletteComponent {
   private readonly destroyRef = inject(DestroyRef);
   private readonly t = inject(TRANSLATE_FN);
 
+  private readonly pane = viewChild.required(ChatPalettePaneComponent);
   readonly chatInputComponent = viewChild.required<ChatInputComponent>('chatInput');
 
   /** The pieces whose palettes are out in this window. */
@@ -163,7 +164,11 @@ export class ChatPaletteComponent {
   protected readonly handle: ChatPaletteHandle = {
     kind: 'palette',
     openPalette: (identifier) => this.desk.open(identifier),
-    showsPalette: (identifier) => this.desk.pieces().some((piece) => piece.identifier === identifier),
+    showsPalette: (identifier) =>
+      this.pane()
+        .shown()
+        .some((piece) => piece.identifier === identifier),
+    goesAlong: () => true,
     putPaletteAway: () => this.panelService.close(),
     bringForward: () => this.panelService.bringForward(),
   };

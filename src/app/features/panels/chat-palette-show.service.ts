@@ -31,6 +31,14 @@ export class ChatPaletteShowService {
     if (standing.openPalette(character.identifier)) standing.bringForward();
   }
 
+  /**
+   * Turns the palettes in view to that of a character chosen to act with, in the window used last. None
+   * comes into view for it: whoever has them put away chose a character, not a palette.
+   */
+  goAlong(character: GameCharacter): void {
+    this.registry.goingAlong()?.openPalette(character.identifier);
+  }
+
   /** Shows the chat palette of a character as {@link show} does, or takes it out of view where it is in view. */
   toggle(character: GameCharacter): void {
     const standing = this.registry.showing(character.identifier);

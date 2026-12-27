@@ -57,6 +57,7 @@ describe('NpcBarComponent', () => {
       kind: 'chat',
       openPalette: vi.fn(() => true),
       showsPalette: () => false,
+      goesAlong: () => false,
       putPaletteAway: vi.fn(),
       bringForward: vi.fn(),
     };

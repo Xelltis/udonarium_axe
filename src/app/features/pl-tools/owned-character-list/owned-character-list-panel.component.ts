@@ -2,7 +2,6 @@ import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@a
 import { FormsModule } from '@angular/forms';
 import { ActiveCharacterService } from '@axe/application/character/active-character.service';
 import { PieceNameService } from '@axe/application/character/piece-name.service';
-import { ChatPaletteRegistryService } from '@axe/application/chat/chat-palette-registry.service';
 import { TRANSLATE_FN } from '@axe/application/i18n/translate.token';
 import { PartyService } from '@axe/application/party/party.service';
 import { DisclosureService } from '@axe/application/permission/disclosure.service';
@@ -52,7 +51,6 @@ export class OwnedCharacterListPanelComponent {
   private readonly tableFocus = inject(TableFocusService);
   private readonly paletteShow = inject(ChatPaletteShowService);
   private readonly objectPanels = inject(ObjectPanelService);
-  private readonly registry = inject(ChatPaletteRegistryService);
   private readonly partyService = inject(PartyService);
   private readonly vision = inject(VisionService);
   protected readonly activeCharacter = inject(ActiveCharacterService);
@@ -165,7 +163,7 @@ export class OwnedCharacterListPanelComponent {
   protected setActive(character: GameCharacter): void {
     this.activeCharacter.toggle(character.identifier);
     if (!this.activeCharacter.isActive(character.identifier)) return;
-    this.registry.active()?.openPalette(character.identifier);
+    this.paletteShow.goAlong(character);
   }
 
   protected openChatPalette(character: GameCharacter): void {

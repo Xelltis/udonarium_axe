@@ -35,6 +35,7 @@ describe('ChatPaletteShowService', () => {
       kind,
       openPalette: vi.fn(() => true),
       showsPalette: () => shows,
+      goesAlong: () => shows,
       putPaletteAway: vi.fn(),
       bringForward: vi.fn(),
     };
@@ -67,6 +68,20 @@ describe('ChatPaletteShowService', () => {
     expect(apart.openPalette).toHaveBeenCalledWith(character.identifier);
     expect(chat.openPalette).not.toHaveBeenCalled();
     expect(open).toHaveBeenCalledTimes(1);
+  });
+
+  it('turns the palettes in view to the piece chosen to act with, and gets none out where none are', () => {
+    const chat = standing('chat');
+    service.goAlong(character);
+    expect(chat.openPalette).not.toHaveBeenCalled();
+    expect(open).not.toHaveBeenCalled();
+
+    const apart = standing('palette', true);
+    TestBed.inject(ChatPaletteRegistryService).use(chat);
+    service.goAlong(character);
+
+    expect(apart.openPalette).toHaveBeenCalledWith(character.identifier);
+    expect(apart.bringForward).not.toHaveBeenCalled();
   });
 
   it('takes it out of view again where it is asked for in view, as a slot of the hotbar does', () => {

@@ -5,6 +5,7 @@ function handle(kind: ChatPaletteHandle['kind'] = 'palette', shows: readonly str
     kind,
     openPalette: vi.fn(() => true),
     showsPalette: (identifier) => shows.includes(identifier),
+    goesAlong: () => shows.length > 0,
     putPaletteAway: vi.fn(),
     bringForward: vi.fn(),
   };
@@ -73,5 +74,16 @@ describe('ChatPaletteRegistryService', () => {
     expect(service.showing('goblin')).toBe(chat);
     expect(service.showing('golem')).toBe(apart);
     expect(service.showing('dragon')).toBeNull();
+  });
+
+  it('finds the window that goes along with a piece chosen elsewhere, whichever was used last', () => {
+    const apart = handle('palette', ['goblin']);
+    service.register(handle('chat'));
+    expect(service.goingAlong()).toBeNull();
+
+    service.register(apart);
+    service.register(handle('chat'));
+
+    expect(service.goingAlong()).toBe(apart);
   });
 });

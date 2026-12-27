@@ -288,6 +288,7 @@ export class ChatWindowPalettes {
     },
     showsPalette: (identifier) =>
       this.shown() && (this.host.pane()?.shown() ?? []).some((piece) => piece.identifier === identifier),
+    goesAlong: () => this.shown(),
     putPaletteAway: () => this.hide(),
     bringForward: () => this.panelService.bringForward(),
     takeOver: (state) => {
