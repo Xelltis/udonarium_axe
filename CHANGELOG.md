@@ -1,3 +1,53 @@
+## [1.95.1](https://github.com/Xelltis/udonarium_axe/compare/v1.95.0...v1.95.1) (2026-12-27)
+
+### 🐛 Bug Fixes
+
+* **a11y:** give every field of the panels a name to be read out by ([5068de3](https://github.com/Xelltis/udonarium_axe/commit/5068de324d63f3326e9fc1831201beab297e5be6))
+* **a11y:** press from the keyboard whatever is pressed with the mouse ([983ce7f](https://github.com/Xelltis/udonarium_axe/commit/983ce7fc56c6bf67feec3023a03898a383c07b57))
+* **alarm:** take the time in minutes and seconds ([e0fdfba](https://github.com/Xelltis/udonarium_axe/commit/e0fdfbad9d630deceba3e4c4a98ee76cbea1c569))
+* **character-import:** bring a sheet in whole, under the words of its own page ([4390569](https://github.com/Xelltis/udonarium_axe/commit/4390569c52dff213a8dcfb99e1edf0357f3cf37e))
+* **character-import:** have every palette line of a CoC sheet roll ([e0a9fc3](https://github.com/Xelltis/udonarium_axe/commit/e0a9fc36e8e6bcaa9ce7d8c43fc0cec14458096d))
+* **character-import:** let the encroachment of Double Cross go up past its maximum ([8237c95](https://github.com/Xelltis/udonarium_axe/commit/8237c95247e73934549dbbca6dec42cdf24fc246))
+* **chat:** add a target's buffs beside a reference named after another ([424d285](https://github.com/Xelltis/udonarium_axe/commit/424d285d1bd344c0db7dae8ce661ce6bd0e11a52))
+* **chat:** draw an empty box as any other field ([ab14abf](https://github.com/Xelltis/udonarium_axe/commit/ab14abf3db562226f7ea0f888988829e3206e2f3))
+* **editors:** bring every tool of the editors into reach ([f4bbeeb](https://github.com/Xelltis/udonarium_axe/commit/f4bbeeb85611adb85844700d13b480a91abdda3e))
+* **i18n:** call one thing by one word on the screen and in the manual ([824d3e5](https://github.com/Xelltis/udonarium_axe/commit/824d3e55e6b76b99091002dfa017bc9f98194498))
+* **lobby:** put the way into a room first, and the chat before the guide ([5d5c69a](https://github.com/Xelltis/udonarium_axe/commit/5d5c69a028ce957a4cb2bf7d38e2219de9ed04ab))
+* **lobby:** tell somebody kept out of a room among peers that they are ([eacc340](https://github.com/Xelltis/udonarium_axe/commit/eacc340db70bd7aff359ed7a06cef69125a4b5d7))
+* **menu:** write every name of the menu to its end ([f490477](https://github.com/Xelltis/udonarium_axe/commit/f490477cba1fe301c178983bb8f950e3342ad1f3))
+* **mobile:** lay the panels out for the screen of a phone ([e5355c1](https://github.com/Xelltis/udonarium_axe/commit/e5355c107e2d5ede8767af0f3b8c02e86688c035))
+* **replay:** lay a replay out on a phone, and draw the preview of a log ([72479d1](https://github.com/Xelltis/udonarium_axe/commit/72479d1d8869cd84b06737044c4a6e86c0763ca1))
+* **shelf:** refuse the sheet of a piece not shown to a seat, and a sealed die ([de08054](https://github.com/Xelltis/udonarium_axe/commit/de08054028968bfd93ebea2839324c31bb7bc626))
+* **skin:** keep what a panel says readable on every skin and theme ([7d6ed94](https://github.com/Xelltis/udonarium_axe/commit/7d6ed941c9376071acbfcb30e3362830fe24bebb))
+* **table-3d:** draw what stands in the plane of a block over it ([64179c3](https://github.com/Xelltis/udonarium_axe/commit/64179c3feb8e195d5da155dda83203d1e1ef8e14))
+* **table-3d:** let what stands behind a half clear block show through it ([4ad8b70](https://github.com/Xelltis/udonarium_axe/commit/4ad8b70b5e80b694e9f74cd97cf1df20df036125))
+* **tabletop:** head the lists by side only once there are sides ([52b85be](https://github.com/Xelltis/udonarium_axe/commit/52b85bea75f54f683db153a67735186c5683ed1f))
+* **tabletop:** take back a walk that is still going on ([b9b4495](https://github.com/Xelltis/udonarium_axe/commit/b9b4495baffd3e41bb2b231d1b0e641c6977f013))
+* **ui:** ask before what cannot be undone, and say what could not be done ([afbb04f](https://github.com/Xelltis/udonarium_axe/commit/afbb04fb8757901bbe4a39ca26674d6d31deb5a1))
+* **ui:** draw a dialog as wide as what it holds ([8bd7a55](https://github.com/Xelltis/udonarium_axe/commit/8bd7a55be5fb654eff7cd0dd6bc0b74d46082af6))
+* **ui:** keep the names and the calls over the table whole ([c4c2f2a](https://github.com/Xelltis/udonarium_axe/commit/c4c2f2a08e14284e2c39f4733f96e7923b78f234))
+* **ui:** leave the words and buttons of the panels the room they need ([80c7e75](https://github.com/Xelltis/udonarium_axe/commit/80c7e7522961316e53b181b31e01bd17585a3119))
+* **ui:** offer the next step of an empty panel once ([9ca0034](https://github.com/Xelltis/udonarium_axe/commit/9ca00347774c3dd522922accf44923922c861607))
+* **ui:** tell a picture by its file name and a colour by its own ([e3ee0d0](https://github.com/Xelltis/udonarium_axe/commit/e3ee0d0c8309fbae34e89e9808a6b589c527572e))
+
+### ⚡ Performance
+
+* **app:** make up for the room the changes take in the first load ([718bc00](https://github.com/Xelltis/udonarium_axe/commit/718bc00b09d4233e84af207e89d539840985d79d))
+
+### 📝 Documentation
+
+* **release-notes:** date the notes of v1.95.1 ([8bffd2a](https://github.com/Xelltis/udonarium_axe/commit/8bffd2a53dc4a6727e165c62c014d8f4c4f3ece4))
+* **release-notes:** date v1.95.1 to the day it goes out ([070703d](https://github.com/Xelltis/udonarium_axe/commit/070703d7561d9e99992bc8da525c6f6b9bb4b418))
+* **release-notes:** tell of the encroachment and the shelf in v1.95.1 ([b5fc830](https://github.com/Xelltis/udonarium_axe/commit/b5fc83086f41829b978578172c848232bac6ce80))
+* **release-notes:** tell of the look and the words of the screen in v1.95.1 ([511b807](https://github.com/Xelltis/udonarium_axe/commit/511b807abf9807f985019622b8187439b07d9a61))
+* **website:** tell of the fixes in v1.95.1 ([0d11f0a](https://github.com/Xelltis/udonarium_axe/commit/0d11f0a4839e70e50300371762c2416288b30693))
+* **website:** tell what the sheets of other systems bring in now ([999321d](https://github.com/Xelltis/udonarium_axe/commit/999321d0cec98603368e1be52e3f7e6aa57fb98d))
+
+### ✅ Tests
+
+* **visual:** keep the shot of notes in half clear frames on WebGPU as well ([526d693](https://github.com/Xelltis/udonarium_axe/commit/526d693ee25172a530b231a2243efda77a7548fb))
+* **visual:** pick the field for pictures out in the table settings ([fb1c24c](https://github.com/Xelltis/udonarium_axe/commit/fb1c24c437a06ed7c36f6b6a46c04e2552c8749a))
+
 ## [1.95.0](https://github.com/Xelltis/udonarium_axe/compare/v1.94.0...v1.95.0) (2026-12-26)
 
 ### ✨ Features
