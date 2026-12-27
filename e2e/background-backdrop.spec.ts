@@ -10,7 +10,7 @@ const PICTURES = [
 
 async function becomeGameMaster(page: Page) {
   await takeSeat(page, 'GM');
-  await expect(page.locator('gm-toolbar [title^="暗闇"]')).toBeVisible({ timeout: 10000 });
+  await expect(page.locator('gm-toolbar [aria-label^="暗闇"]')).toBeVisible({ timeout: 10000 });
 }
 
 async function standBehind(settings: Locator, index: number, picture: string) {

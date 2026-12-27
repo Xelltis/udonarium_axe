@@ -52,7 +52,7 @@ async function makeOwnCharacter(page: Page): Promise<Locator> {
  * panel, so the presses are sent to its buttons directly.
  */
 async function lookAsGuest(page: Page): Promise<void> {
-  await page.locator('gm-toolbar button[title="ペルソナ（プレイヤー視点でレビュー）"]').dispatchEvent('click');
+  await page.locator('gm-toolbar button[aria-label="ペルソナ（プレイヤー視点でレビュー）"]').dispatchEvent('click');
   await page.locator('gm-toolbar [data-testid="persona-guest"]').dispatchEvent('click');
   await expect(page.locator('gm-toolbar').getByText('見学', { exact: true })).toBeVisible({ timeout: 5000 });
 }

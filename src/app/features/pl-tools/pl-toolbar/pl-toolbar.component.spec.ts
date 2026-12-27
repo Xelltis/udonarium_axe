@@ -30,6 +30,7 @@ import { ButtonGuideEventHandlerService } from '@axe/features/button-guide/butto
 import { RoomPanelService } from '@axe/features/panels/room-panel.service';
 import { OwnedCharacterListPanelComponent } from '@axe/features/pl-tools/owned-character-list/owned-character-list-panel.component';
 import { PlToolbarComponent } from '@axe/features/pl-tools/pl-toolbar/pl-toolbar.component';
+import { layTableWide } from '@axe/testing/table-width';
 import { TEST_PROVIDERS } from '@axe/testing/test-providers';
 import { UiToolbarScenesComponent } from '@axe/ui/components/toolbar-scenes/toolbar-scenes.component';
 import { TableToolDirective } from '@axe/ui/directives/table-tool.directive';
@@ -55,6 +56,7 @@ describe('PlToolbarComponent', () => {
     // The bar is a widget this seat can put away, and the choice is kept in the browser, so it is
     // said here rather than inherited from whatever ran before.
     TestBed.inject(WidgetVisibilityService).plToolbar.set(true);
+    layTableWide(1440);
     fixture = TestBed.createComponent(PlToolbarComponent);
     component = fixture.componentInstance;
     objectChange = TestBed.inject(ObjectChangeService);
@@ -108,14 +110,14 @@ describe('PlToolbarComponent', () => {
 
     expect(preference.mode()).toBe('detail');
     expect(button.querySelector('i')!.textContent).toBe('format_list_bulleted');
-    expect(button.title).toContain('詳細');
+    expect(button.getAttribute('aria-label')).toContain('詳細');
   });
 
   it('turns to the lineup of a scene of play, naming its tools where the buttons are named, and back to the whole bar', () => {
     const scenes = TestBed.inject(ToolbarSceneService);
     const names = () =>
       Array.from<HTMLElement>(fixture.nativeElement.querySelectorAll('[data-testid="icon-button-text"]')).map((text) =>
-        text.textContent?.trim()
+        text.textContent?.trim().replaceAll('\u200b', '')
       );
     setRole(PeerRole.Player);
     scenes.choose('prepare');
@@ -129,7 +131,7 @@ describe('PlToolbarComponent', () => {
 
     fixture.nativeElement.querySelector('[data-testid="toolbar-scene-prepare"]').click();
     fixture.detectChanges();
-    expect(names()).toEqual(['所有キャラクター一覧', 'コマを作る', 'キャラ取り込み', 'マイダイス', '画像']);
+    expect(names()).toEqual(['所有キャラ', 'コマを作る', 'キャラ取り込み', 'マイダイス', '画像']);
 
     scenes.setNames(false);
     scenes.choose('all');
@@ -336,7 +338,7 @@ describe('PlToolbarComponent', () => {
 
     it('gives whose turn it is a room of one width for the whole round, wider where the round is taken side by side', async () => {
       const room = async () => (await draw()).querySelector<HTMLElement>('[data-testid="pl-turn"]')!;
-      expect((await room()).classList).toContain('w-36');
+      expect((await room()).classList).toContain('w-52');
       expect((await room()).classList).toContain('shrink-0');
 
       const turnOrder = TestBed.inject(TurnOrderService);
@@ -344,12 +346,12 @@ describe('PlToolbarComponent', () => {
       vi.spyOn(turnOrder, 'currentSide', 'get').mockReturnValue('a-side');
       objectChange.notifyChanged(TurnState.instance.identifier);
 
-      expect((await room()).classList).toContain('w-52');
+      expect((await room()).classList).toContain('w-64');
       const side = (await room()).querySelector<HTMLElement>('[data-testid="pl-turn-side"]')!;
       expect(side.title).toBe(side.textContent!.trim());
-      expect([...side.classList]).toEqual(expect.arrayContaining(['max-w-20', 'min-w-0', 'shrink', 'truncate']));
+      expect([...side.classList]).toEqual(expect.arrayContaining(['min-w-0', 'truncate']));
       const name = (await room()).querySelector<HTMLElement>('[data-testid="pl-turn-focus"]')!;
-      expect([...name.classList]).toEqual(expect.arrayContaining(['min-w-0', 'flex-1', 'truncate']));
+      expect([...name.classList]).toEqual(expect.arrayContaining(['min-w-0', 'truncate']));
       vi.restoreAllMocks();
     });
 
@@ -364,14 +366,15 @@ describe('PlToolbarComponent', () => {
     it('offers the next press only while the piece up is the player’s own, and hands the turn on with it', async () => {
       const next = vi.spyOn(TestBed.inject(TurnOrderService), 'endTurn').mockImplementation(() => undefined);
       piece.owner = 'someone-else';
-      const others = (await draw()).querySelector<HTMLButtonElement>('[data-testid="pl-turn-next"]')!;
-      expect(others.classList.contains('invisible')).toBe(true);
-      expect(others.disabled).toBe(true);
+      const others = await draw();
+      expect(others.querySelector('[data-testid="pl-turn-next"]')).toBeNull();
+      expect(others.querySelector('[data-testid="pl-turn"]')!.textContent).not.toContain('あなたの手番');
 
       piece.owner = 'me';
       const root = await draw();
       const own = root.querySelector<HTMLButtonElement>('[data-testid="pl-turn-next"]')!;
-      expect(own.classList.contains('invisible')).toBe(false);
+      expect(root.querySelector('[data-testid="pl-turn"]')!.contains(own)).toBe(true);
+      expect(root.querySelector('[data-testid="pl-turn"]')!.textContent).toContain('あなたの手番');
       expect(own.getAttribute('aria-label')).toBe('自分のキャラクターの手番を終えて、次へ渡す');
       own.click();
 
@@ -660,7 +663,7 @@ describe('PlToolbarComponent', () => {
       await fixture.whenStable();
 
       expect(button().getAttribute('aria-disabled')).toBe('true');
-      expect(button().title).toContain('見られるコマがいません');
+      expect(button().getAttribute('aria-label')).toContain('見られるコマがいません');
 
       button().click();
       fixture.detectChanges();
@@ -675,7 +678,7 @@ describe('PlToolbarComponent', () => {
       fixture.detectChanges();
       await fixture.whenStable();
 
-      expect(button().title).toBe('ダンジョンドリィマスターモード（使用中）');
+      expect(button().getAttribute('aria-label')).toBe('ダンジョンドリィマスターモード（使用中）');
       expect(button().querySelector('[data-command-mark="held"]')).not.toBeNull();
 
       button().click();
@@ -701,7 +704,7 @@ describe('PlToolbarComponent', () => {
 
       const first = TestBed.inject(FirstPersonService);
       expect(first.forced()).toBe(true);
-      expect(button().title).not.toBe('卓に戻る');
+      expect(button().getAttribute('aria-label')).not.toBe('卓に戻る');
 
       button().click();
       fixture.detectChanges();
@@ -713,7 +716,7 @@ describe('PlToolbarComponent', () => {
       await sharedByGameMaster();
 
       expect(button().getAttribute('aria-disabled')).toBe('true');
-      expect(button().title).toBe('GM が共有中');
+      expect(button().getAttribute('aria-label')).toBe('GM が共有中');
     });
   });
 });

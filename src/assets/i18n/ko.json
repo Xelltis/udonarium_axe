@@ -907,7 +907,8 @@
         "next": "다음",
         "nextHint": "다음: 내 캐릭터의 차례를 끝내고 다음으로 넘기기",
         "end": "종료",
-        "endHint": "종료: 내 캐릭터의 차례를 끝내기 (다음에 움직일 말은 진영 안에서 고릅니다)"
+        "endHint": "종료: 내 캐릭터의 차례를 끝내기 (다음에 움직일 말은 진영 안에서 고릅니다)",
+        "own": "내 차례"
       },
       "active": {
         "title": "조작 대상 캐릭터",
@@ -2470,7 +2471,8 @@
       "unactedMessage": "다음 말들은 이번 라운드에 아직 차례를 갖지 않았습니다. 이대로 라운드를 넘기면 행동하지 못한 채 다음 라운드로 들어갑니다.",
       "unactedMore": "외 {{n}}개",
       "unactedProceed": "이대로 진행",
-      "commandRefused": "\"{{command}}\"은(는) 효과가 없었습니다 ({{reason}})"
+      "commandRefused": "\"{{command}}\"은(는) 효과가 없었습니다 ({{reason}})",
+      "turnWord": "차례"
     },
     "inventory": {
       "contextMenu": {
@@ -16970,7 +16972,33 @@
       "sheetPin": "열어 두기",
       "sheetUnpin": "누르면 닫히게 하기",
       "buttonGuide": "모든 버튼 이름 표시 (? 키)",
-      "soundSettings": "소리 설정"
+      "soundSettings": "소리 설정",
+      "toolsMore": "들어가지 않은 도구",
+      "overPieces": "말 표시",
+      "toolShort": {
+        "battleCutIn": "전투 컷인",
+        "buffIconSize": "버프 크기",
+        "buffManager": "버프 관리",
+        "dungeonGenerator": "맵 생성",
+        "firstPerson": "1인칭",
+        "firstPersonShare": "모두의 시점",
+        "groundBrush": "지면 브러시",
+        "importCharacter": "캐릭터 가져오기",
+        "jukebox": "주크박스",
+        "mapEditor": "맵 에디터",
+        "nameLabels": "이름",
+        "objectList": "오브젝트",
+        "ownedCharacters": "내 캐릭터",
+        "persona": "PL 시야",
+        "rangeShortcut": "범위",
+        "releaseOwnership": "소유 해제",
+        "resourceBars": "리소스",
+        "scenarioText": "시나리오",
+        "speechBubbles": "말풍선",
+        "targetList": "타깃",
+        "visualNovel": "노벨 모드"
+      },
+      "sceneSwitch": "장면 전환"
     },
     "restoreWhileReplayBoard": "기록의 판면을 비추는 동안에는 이전 테이블을 복원할 수 없습니다. \"탁상으로 되돌리기\"로 돌아온 뒤 복원해 주세요",
     "saveWhileReplayBoard": "기록의 판면을 비추는 동안에는 방을 저장할 수 없습니다. \"탁상으로 되돌리기\"로 돌아온 뒤 저장해 주세요(수록 중에는 끼워 넣거나 파기한 뒤에)",

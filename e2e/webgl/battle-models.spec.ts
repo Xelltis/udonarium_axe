@@ -13,7 +13,7 @@ import { drawSampleModels, holdClock, openPanel, stepClockUntil, takeClock, take
 test.describe('the battle cut-in with pieces drawn as models', () => {
   async function becomeGameMaster(page: Page) {
     await takeSeat(page, 'GM');
-    await expect(page.locator('gm-toolbar [title^="暗闇"]')).toBeVisible({ timeout: 10000 });
+    await expect(page.locator('gm-toolbar [aria-label^="暗闇"]')).toBeVisible({ timeout: 10000 });
   }
 
   test('stands both sides as their models, the picture of each left undrawn once its model stands', async ({

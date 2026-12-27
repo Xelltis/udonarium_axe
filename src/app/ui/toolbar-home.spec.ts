@@ -1,6 +1,15 @@
 import { DOCK_ISLAND_GAP_PX, NO_DOCK_COLUMNS, type TableRange, tableRangeOf } from '@axe/domain/ui/panel-dock';
 import { BUTTON_NAME_MARK } from '@axe/ui/components/icon-button/icon-button.component';
-import { toolbarFirstTop, ToolbarHome, toolbarLeft, toolbarRoom, toolbarTop } from '@axe/ui/toolbar-home';
+import { NAME_LEFT_OUT } from '@axe/ui/toolbar-fit';
+import {
+  toolbarFirstTop,
+  ToolbarHome,
+  toolbarLeft,
+  toolbarRoom,
+  toolbarRoomAtTop,
+  type ToolbarStand,
+  toolbarTop,
+} from '@axe/ui/toolbar-home';
 
 /** A window 1440 wide with nothing docked beside the table. */
 const WHOLE = { left: 0, right: 1440, top: 0, bottom: 0 };
@@ -65,7 +74,12 @@ describe('toolbarFirstTop', () => {
 describe('toolbarRoom', () => {
   it('is the window less a gap at each side, and no more than a bar may be on a wide one', () => {
     expect(toolbarRoom(1000)).toBe(984);
-    expect(toolbarRoom(1440)).toBe(1100);
+    expect(toolbarRoom(1920)).toBe(1280);
+  });
+
+  it('is what the corners leave between them for a bar no hand has moved', () => {
+    expect(toolbarRoomAtTop(1000)).toBe(824);
+    expect(toolbarRoomAtTop(1920)).toBe(1280);
   });
 });
 
@@ -102,6 +116,15 @@ describe('ToolbarHome', () => {
     return { home, element };
   }
 
+  /** A bar `width` wide, settled where nobody has moved it, whose widest lineup is as wide as `widest` says. */
+  function growing(width: number, widest: () => number): { home: ToolbarHome; element: HTMLElement } {
+    const toGrow = (element: HTMLElement): number => widest() - element.offsetWidth;
+    const home = new ToolbarHome(wholeWindow, () => 'afloat', null, toGrow);
+    const element = bar(width);
+    home.settle(element);
+    return { home, element };
+  }
+
   beforeEach(() => vi.spyOn(window, 'innerWidth', 'get').mockReturnValue(1440));
   afterEach(() => {
     for (const stop of stops.splice(0)) stop();
@@ -122,8 +145,74 @@ describe('ToolbarHome', () => {
     expect(element.style.left).toBe('220px');
   });
 
+  it('stands a toolbar nobody has moved along the very top, clear of both corners, however wide it is', () => {
+    const home = new ToolbarHome(wholeWindow);
+    const element = bar(700);
+    home.settle(element);
+    expect(element.style.top).toBe('8px');
+
+    widen(element, 1264);
+    home.settle(element);
+    expect([element.style.left, element.style.top]).toEqual(['88px', '8px']);
+  });
+
+  it('puts one in the middle by the width it may grow to, and leaves it there on every lineup', () => {
+    const { home, element } = growing(700, () => 1000);
+    expect(element.style.left).toBe('220px');
+
+    for (const width of [1000, 500, 900]) {
+      widen(element, width);
+      home.settle(element);
+      expect(element.style.left).toBe('220px');
+    }
+  });
+
+  it('moves one left once where what comes to stand on every lineup leaves the widest no room, and leaves it there', () => {
+    let widest = 1000;
+    const { home, element } = growing(700, () => widest);
+
+    widest = 1200;
+    widen(element, 900);
+    home.settle(element);
+    expect(element.style.left).toBe('152px');
+
+    for (const width of [1200, 900, 700]) {
+      widen(element, width);
+      home.settle(element);
+      expect(element.style.left).toBe('152px');
+    }
+  });
+
+  it('counts one that has something left out as wanting all the room there is', () => {
+    const home = new ToolbarHome(
+      wholeWindow,
+      () => 'afloat',
+      null,
+      () => 0
+    );
+    const element = bar(900);
+    const name = document.createElement('span');
+    name.setAttribute(BUTTON_NAME_MARK, '');
+    element.appendChild(name);
+    element.getBoundingClientRect = () => ({ width: name.hasAttribute(NAME_LEFT_OUT) ? 900 : 1300 }) as DOMRect;
+
+    home.settle(element);
+
+    expect(element.style.left).toBe('88px');
+  });
+
+  it('stands one too wide for even its last tools between the corners under them, over the whole width', () => {
+    vi.spyOn(window, 'innerWidth', 'get').mockReturnValue(600);
+    const home = new ToolbarHome(wholeWindow);
+    const element = bar(560);
+
+    home.settle(element);
+
+    expect([element.style.left, element.style.top]).toEqual(['20px', '68px']);
+  });
+
   it('puts a toolbar first where a hand last put it in this browser, and moved in from there as it must be', () => {
-    const home = new ToolbarHome(wholeWindow, () => false, { left: 206, top: 300 });
+    const home = new ToolbarHome(wholeWindow, () => 'afloat', { left: 206, top: 300 });
     const element = bar(1000);
 
     home.settle(element);
@@ -273,7 +362,7 @@ describe('ToolbarHome', () => {
 
       home.settle(element);
 
-      expect(name.hidden).toBe(true);
+      expect(name.hasAttribute(NAME_LEFT_OUT)).toBe(true);
     });
   });
 
@@ -355,56 +444,58 @@ describe('ToolbarHome', () => {
       element.appendChild(name);
       return name;
     });
-    const hiddenWidth = () =>
-      names.filter((name) => name.hidden).reduce((sum, name) => sum + name.getBoundingClientRect().width, 0);
-    element.getBoundingClientRect = () => ({ width: 1300 }) as DOMRect;
-    Object.defineProperty(element, 'offsetWidth', { configurable: true, get: () => 1300 - hiddenWidth() });
+    const drawn = () =>
+      names
+        .filter((name) => name.hasAttribute(NAME_LEFT_OUT))
+        .reduce((width, name) => width - name.getBoundingClientRect().width, 1450);
+    element.getBoundingClientRect = () => ({ width: drawn() }) as DOMRect;
+    Object.defineProperty(element, 'offsetWidth', { configurable: true, get: () => drawn() - 40 });
 
     home.settle(element);
 
-    expect(names.map((name) => name.hidden)).toEqual([true, true]);
+    expect(names.map((name) => name.hasAttribute(NAME_LEFT_OUT))).toEqual([true, true]);
     expect(element.style.left).toBe('206px');
   });
 
   describe('a toolbar docked at an edge of the screen', () => {
     it('leaves a docked toolbar where docking draws it, and keeps where it was put for it to come back to', () => {
-      let docked = false;
-      const home = new ToolbarHome(wholeWindow, () => docked);
+      let stand: ToolbarStand = 'afloat';
+      const home = new ToolbarHome(wholeWindow, () => stand);
       const element = bar(1000);
       home.settle(element);
       drag(home, element, 206);
 
-      docked = true;
+      stand = 'band';
       element.style.left = '0px';
       home.settle(element);
       expect(element.style.left).toBe('0px');
 
-      docked = false;
+      stand = 'afloat';
       home.settle(element);
       expect(element.style.left).toBe('206px');
     });
 
     it('takes no place from a toolbar let go of to be docked, nor from a docked one pressed', () => {
-      let docked = false;
-      const home = new ToolbarHome(wholeWindow, () => docked);
+      let stand: ToolbarStand = 'afloat';
+      const home = new ToolbarHome(wholeWindow, () => stand);
       const element = bar(1000);
       home.settle(element);
       drag(home, element, 206);
 
       home.hold(element, new Event('mousedown'));
       element.style.left = '2px';
-      docked = true;
+      stand = 'band';
       home.release(element);
       drag(home, element, 0);
-      docked = false;
+      stand = 'afloat';
       home.settle(element);
 
       expect(element.style.left).toBe('206px');
     });
 
     it('fits the names of a docked toolbar to the width it is drawn at there', () => {
-      const home = new ToolbarHome(wholeWindow, () => true);
-      const element = bar(400);
+      const home = new ToolbarHome(wholeWindow, () => 'band');
+      const element = bar(300);
       element.style.width = '300px';
       const name = document.createElement('span');
       name.setAttribute(BUTTON_NAME_MARK, '');
@@ -414,8 +505,22 @@ describe('ToolbarHome', () => {
 
       home.settle(element);
 
-      expect(name.hidden).toBe(true);
+      expect(name.hasAttribute(NAME_LEFT_OUT)).toBe(true);
       expect(element.style.width).toBe('300px');
+    });
+
+    it('draws one in a column whole, however narrow the column', () => {
+      const home = new ToolbarHome(wholeWindow, () => 'column');
+      const element = bar(300);
+      const name = document.createElement('span');
+      name.setAttribute(BUTTON_NAME_MARK, '');
+      name.setAttribute(NAME_LEFT_OUT, '');
+      element.appendChild(name);
+      element.getBoundingClientRect = () => ({ width: 400 }) as DOMRect;
+
+      home.settle(element);
+
+      expect(name.hasAttribute(NAME_LEFT_OUT)).toBe(false);
     });
   });
 

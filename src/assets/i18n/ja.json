@@ -907,7 +907,8 @@
         "next": "次へ",
         "nextHint": "自分のキャラクターの手番を終えて、次へ渡す",
         "end": "終了",
-        "endHint": "自分のキャラクターの手番を終える（次に動くコマは陣営の中で選ぶ）"
+        "endHint": "自分のキャラクターの手番を終える（次に動くコマは陣営の中で選ぶ）",
+        "own": "あなたの手番"
       },
       "active": {
         "title": "操作対象キャラクター",
@@ -2470,7 +2471,8 @@
       "unactedMessage": "次のコマは、このラウンドでまだ手番を取っていません。このままラウンドを進めると、行動しないまま次のラウンドに入ります。",
       "unactedMore": "ほか {{n}} 体",
       "unactedProceed": "このまま進める",
-      "commandRefused": "「{{command}}」は効きませんでした（{{reason}}）"
+      "commandRefused": "「{{command}}」は効きませんでした（{{reason}}）",
+      "turnWord": "手番"
     },
     "inventory": {
       "contextMenu": {
@@ -16543,7 +16545,33 @@
       "sheetPin": "開いたままにする",
       "sheetUnpin": "押したら閉じるようにする",
       "buttonGuide": "ボタンの名前をすべて表示（? キー）",
-      "soundSettings": "音の設定"
+      "soundSettings": "音の設定",
+      "toolsMore": "入りきらない道具",
+      "overPieces": "コマの表示",
+      "toolShort": {
+        "battleCutIn": "戦闘​カットイン",
+        "buffIconSize": "バフの​大きさ",
+        "buffManager": "バフ管理",
+        "dungeonGenerator": "マップ​生成",
+        "firstPerson": "一人称",
+        "firstPersonShare": "全員の​視点",
+        "groundBrush": "地面の​ブラシ",
+        "importCharacter": "キャラ​取り込み",
+        "jukebox": "ジューク​ボックス",
+        "mapEditor": "マップ​エディター",
+        "nameLabels": "名前",
+        "objectList": "オブジェクト​一覧",
+        "ownedCharacters": "所有​キャラ",
+        "persona": "PLの​見え方",
+        "rangeShortcut": "範囲",
+        "releaseOwnership": "所有の​解放",
+        "resourceBars": "リソース",
+        "scenarioText": "シナリオ",
+        "speechBubbles": "吹き出し",
+        "targetList": "ターゲット",
+        "visualNovel": "ノベル​モード"
+      },
+      "sceneSwitch": "場面の切り替え"
     },
     "restoreWhileReplayBoard": "記録の盤面を映しているあいだは、前回の卓を復元できません。「卓に戻す」で戻してから復元してください",
     "saveWhileReplayBoard": "記録の盤面を映しているあいだは、部屋を保存できません。「卓に戻す」で戻してから保存してください（収録中は、差し込むか破棄してから）",

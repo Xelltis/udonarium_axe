@@ -76,7 +76,7 @@ describe('the lineups of a toolbar for the scenes of play', () => {
       expect(commandsOn(toolbar).filter((key) => !inScenes.has(key))).toEqual([]);
     });
 
-    it('leave taking back and doing again to the menu, for the bar to fit beside it on a screen 1280 wide', () => {
+    it('leave taking back and doing again to the menu and the keys, for more of the other tools to stay on the one row', () => {
       for (const surface of [toolbar, ...TOOLBAR_SCENES.map((scene) => sceneSurfaceOf(toolbar, scene))]) {
         expect(commandsOn(surface), surface).not.toContain('undo');
         expect(commandsOn(surface), surface).not.toContain('redo');

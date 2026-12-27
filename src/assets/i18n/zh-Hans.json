@@ -907,7 +907,8 @@
         "next": "下一个",
         "nextHint": "结束自己角色的回合，交给下一个",
         "end": "结束",
-        "endHint": "结束自己角色的回合（由阵营内选择下一个行动的棋子）"
+        "endHint": "结束自己角色的回合（由阵营内选择下一个行动的棋子）",
+        "own": "你的回合"
       },
       "active": {
         "title": "操作对象角色",
@@ -2470,7 +2471,8 @@
       "unactedMessage": "下列棋子在这一轮还没有取得回合。就这样推进的话，它们会不行动就进入下一轮。",
       "unactedMore": "另外{{n}}个",
       "unactedProceed": "就这样推进",
-      "commandRefused": "“{{command}}”没有生效（{{reason}}）"
+      "commandRefused": "“{{command}}”没有生效（{{reason}}）",
+      "turnWord": "回合"
     },
     "inventory": {
       "contextMenu": {
@@ -16543,7 +16545,33 @@
       "sheetPin": "保持打开",
       "sheetUnpin": "按下后关闭",
       "buttonGuide": "显示所有按钮的名称（?键）",
-      "soundSettings": "声音设置"
+      "soundSettings": "声音设置",
+      "toolsMore": "放不下的工具",
+      "overPieces": "棋子显示",
+      "toolShort": {
+        "battleCutIn": "战斗切入",
+        "buffIconSize": "增益大小",
+        "buffManager": "增益管理",
+        "dungeonGenerator": "地图生成",
+        "firstPerson": "第一人称",
+        "firstPersonShare": "全员视角",
+        "groundBrush": "地面笔刷",
+        "importCharacter": "导入角色",
+        "jukebox": "点唱机",
+        "mapEditor": "地图编辑",
+        "nameLabels": "名称",
+        "objectList": "物件列表",
+        "ownedCharacters": "我的角色",
+        "persona": "PL视角",
+        "rangeShortcut": "范围",
+        "releaseOwnership": "解除所有",
+        "resourceBars": "资源",
+        "scenarioText": "剧本",
+        "speechBubbles": "对话泡",
+        "targetList": "目标",
+        "visualNovel": "小说模式"
+      },
+      "sceneSwitch": "切换场面"
     },
     "restoreWhileReplayBoard": "显示记录中的盘面期间，不能恢复上次的桌面。请先用“回到桌面”恢复",
     "saveWhileReplayBoard": "显示记录中的盘面期间，不能保存房间。请先用“回到桌面”再保存（录制中请先插入或舍弃）",

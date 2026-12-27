@@ -1,33 +1,36 @@
 <button
   type="button"
-  class="rounded-ui-sm text-ui-text hover:bg-ui-menu-hover hover:text-ui-accent dense:h-7 dense:[&_i]:text-[18px]! relative isolate flex h-8 cursor-pointer items-center justify-center border-none bg-transparent transition-colors [&_i]:text-[20px]!"
-  [class]="
-    !text()
-      ? 'dense:w-7 w-8'
-      : tile()
-        ? 'h-auto! min-h-12 w-full flex-col justify-start! gap-0.5 px-0 py-1'
-        : 'gap-1 px-1.5'
-  "
+  class="rounded-ui-sm text-ui-text hover:bg-ui-menu-hover hover:text-ui-accent dense:[&_i]:text-[18px]! relative isolate flex cursor-pointer items-center justify-center border-none bg-transparent transition-colors [&_i]:text-[20px]!"
+  [class]="shape()"
   [class.text-ui-accent!]="active()"
   [class.bg-ui-accent-bg!]="active()"
   [class.text-ui-dim!]="dim()"
   [class.opacity-45]="faded() || disabled()"
   [class.cursor-not-allowed]="disabled()"
   [attr.aria-disabled]="disabled() ? 'true' : null"
+  [attr.aria-pressed]="row() && mark() === 'switch' ? markOn() : null"
   [attr.data-testid]="testId()"
   [attr.data-spot]="spot()"
   [attr.aria-label]="label()"
   [attr.data-guide-label]="label()"
-  [title]="label()"
+  [attr.title]="row() ? null : label()"
+  [appTextTooltip]="row() ? label() : null"
   (click)="onPress($event)"
 >
-  <i class="material-icons" aria-hidden="true">{{ icon() }}</i>
-  @if (text(); as text) {
+  @if (row() && mark() === 'switch') {
     <span
-      [class]="
-        tile() ? 'w-full text-center text-[11px]/3.5 wrap-break-word break-keep' : 'text-[11px] whitespace-nowrap'
-      "
-      data-button-name
+      class="flex size-7 items-center justify-center rounded-full transition-colors"
+      [class.h-5!]="text()"
+      [class.bg-ui-accent-bg]="markOn()"
+      [class.text-ui-accent]="markOn()"
+      [attr.data-switched]="markOn() ? 'on' : 'off'"
+      ><i class="material-icons" aria-hidden="true">{{ icon() }}</i></span
+    >
+  } @else {
+    <i class="material-icons" aria-hidden="true">{{ icon() }}</i>
+  }
+  @if (text(); as text) {
+    <span [class]="nameShape()" data-button-name
       ><span data-testid="icon-button-text">{{ text }}</span>
       @if (held()) {
         <span class="text-ui-accent ml-1 text-[10px] font-bold" data-testid="icon-button-in-use">{{
@@ -37,6 +40,6 @@
     </span>
   }
   @if (mark(); as mark) {
-    <ui-command-mark [mark]="mark" [on]="markOn()" [notice]="notice()" />
+    <ui-command-mark [mark]="row() && mark === 'switch' ? 'none' : mark" [on]="markOn()" [notice]="notice()" />
   }
 </button>

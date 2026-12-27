@@ -4,7 +4,7 @@ import { chatInput, chatInputText, openPanel, takeSeat, waitAppReady } from './h
 
 async function becomeGameMaster(page: Page) {
   await takeSeat(page, 'GM');
-  await expect(page.locator('gm-toolbar [title^="暗闇"]')).toBeVisible({ timeout: 10000 });
+  await expect(page.locator('gm-toolbar [aria-label^="暗闇"]')).toBeVisible({ timeout: 10000 });
 }
 
 /** Opens the scenario texts as the game master and writes one, a title and decorated words. */

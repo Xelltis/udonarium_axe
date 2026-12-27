@@ -19,7 +19,7 @@ test.describe('widgets', () => {
 
   test.beforeEach(async ({ page }) => {
     await waitAppReady(page);
-    await expect(page.locator('pl-toolbar [title="所有キャラクター一覧"]')).toBeVisible({ timeout: 10000 });
+    await expect(page.locator('pl-toolbar [aria-label="所有キャラクター一覧"]')).toBeVisible({ timeout: 10000 });
   });
 
   test('shows and hides the player tools from the widgets small menu, and keeps them hidden after a reload', async ({

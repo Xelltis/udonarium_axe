@@ -65,7 +65,7 @@ test.describe('the darkness over a table drawn on a canvas', () => {
     expect(points.length).toBeGreaterThan(3);
     const lit = await brightnessAt(page, points);
 
-    await page.locator('gm-toolbar [title^="暗闇"]').click();
+    await page.locator('gm-toolbar [aria-label^="暗闇"]').click();
     await expect.poll(() => page.evaluate(() => window.__axeTable.sceneStats()?.lightMapRevision)).toBeGreaterThan(0);
     await expect(page.locator('table-vision-overlay canvas')).toHaveClass(/invisible/);
     await idleOnCanvas(page);
@@ -76,7 +76,7 @@ test.describe('the darkness over a table drawn on a canvas', () => {
     // Where a piece's own light falls the board stays lit, so most of it darkens rather than all.
     expect(bright.filter((point) => point.dark < point.lit * 0.8).length).toBeGreaterThan(bright.length / 2);
 
-    await page.locator('gm-toolbar [title^="暗闇"]').click();
+    await page.locator('gm-toolbar [aria-label^="暗闇"]').click();
     await idleOnCanvas(page);
     await expect
       .poll(async () => {

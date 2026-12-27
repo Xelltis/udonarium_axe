@@ -95,4 +95,53 @@ describe('UiIconButtonComponent', () => {
     expect(button().classList.contains('opacity-45')).toBe(true);
     expect(button().getAttribute('data-testid')).toBe('probe');
   });
+
+  describe('as a cell of a toolbar', () => {
+    beforeEach(() => {
+      fixture.componentRef.setInput('row', true);
+      fixture.detectChanges();
+    });
+
+    it('says what it does beside the pointer at once, and to the reader, rather than by the browser’s slow way', () => {
+      expect(button().hasAttribute('title')).toBe(false);
+      expect(button().getAttribute('aria-label')).toBe('Clock');
+
+      button().dispatchEvent(new MouseEvent('mouseenter', { clientX: 10, clientY: 10 }));
+      expect(document.querySelector('.app-text-tooltip')?.textContent).toBe('Clock');
+      button().dispatchEvent(new MouseEvent('mouseleave'));
+      expect(document.querySelector('.app-text-tooltip')).toBeNull();
+    });
+
+    it('is lit while what it switches is on, with no words over its mark, and says so to the reader', () => {
+      const lit = () => button().querySelector('[data-switched]')?.getAttribute('data-switched');
+      fixture.componentRef.setInput('mark', 'switch');
+      fixture.detectChanges();
+      expect([lit(), button().getAttribute('aria-pressed')]).toEqual(['off', 'false']);
+
+      fixture.componentRef.setInput('markOn', true);
+      fixture.detectChanges();
+      expect([lit(), button().getAttribute('aria-pressed')]).toEqual(['on', 'true']);
+      expect(button().querySelector('[data-command-mark]')).toBeNull();
+    });
+
+    it('keeps the marks of a panel that stands open and of a tool in hand', () => {
+      const mark = () => button().querySelector('[data-command-mark]')?.getAttribute('data-command-mark');
+      fixture.componentRef.setInput('markOn', true);
+      fixture.componentRef.setInput('mark', 'panel');
+      fixture.detectChanges();
+      expect(mark()).toBe('open');
+
+      fixture.componentRef.setInput('mark', 'tool');
+      fixture.detectChanges();
+      expect(mark()).toBe('held');
+    });
+
+    it('writes its name under its mark', () => {
+      fixture.componentRef.setInput('text', 'Clock');
+      fixture.detectChanges();
+
+      expect(button().classList).toContain('flex-col');
+      expect(button().querySelector(`[${BUTTON_NAME_MARK}]`)?.textContent).toBe('Clock');
+    });
+  });
 });

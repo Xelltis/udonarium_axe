@@ -907,7 +907,8 @@
         "next": "Next",
         "nextHint": "Next: end your character’s turn and hand it on",
         "end": "Done",
-        "endHint": "Done: end your character’s turn (your side chooses who moves next)"
+        "endHint": "Done: end your character’s turn (your side chooses who moves next)",
+        "own": "Your turn"
       },
       "active": {
         "title": "Character being moved",
@@ -2470,7 +2471,8 @@
       "unactedMessage": "These have not taken a turn this round. Moving the round on now takes them into the next one without having acted.",
       "unactedMore": "and {{n}} more",
       "unactedProceed": "Move on anyway",
-      "commandRefused": "\"{{command}}\" did nothing ({{reason}})"
+      "commandRefused": "\"{{command}}\" did nothing ({{reason}})",
+      "turnWord": "Turn"
     },
     "inventory": {
       "contextMenu": {
@@ -16543,7 +16545,33 @@
       "sheetPin": "Keep it open",
       "sheetUnpin": "Close it after a press",
       "buttonGuide": "Show every button's name (? key)",
-      "soundSettings": "Sound settings"
+      "soundSettings": "Sound settings",
+      "toolsMore": "Tools that did not fit",
+      "overPieces": "Over the pieces",
+      "toolShort": {
+        "battleCutIn": "Battle cut-in",
+        "buffIconSize": "Buff size",
+        "buffManager": "Buffs",
+        "dungeonGenerator": "Map maker",
+        "firstPerson": "First person",
+        "firstPersonShare": "Shared view",
+        "groundBrush": "Ground",
+        "importCharacter": "Import",
+        "jukebox": "Jukebox",
+        "mapEditor": "Map editor",
+        "nameLabels": "Names",
+        "objectList": "Objects",
+        "ownedCharacters": "My pieces",
+        "persona": "See as",
+        "rangeShortcut": "Range",
+        "releaseOwnership": "Release",
+        "resourceBars": "Resources",
+        "scenarioText": "Scenario",
+        "speechBubbles": "Speech",
+        "targetList": "Targets",
+        "visualNovel": "Novel mode"
+      },
+      "sceneSwitch": "Scene of play"
     },
     "restoreWhileReplayBoard": "The last table cannot be restored while a recording's board is shown. Choose \"Give it back\" first.",
     "saveWhileReplayBoard": "The room cannot be saved while a recording's board is shown. Choose \"Give it back\" first (while staging, insert or discard what was staged first).",
