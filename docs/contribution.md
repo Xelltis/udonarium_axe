@@ -99,7 +99,7 @@ specを絞るのは、変更がどのspecに届くかを説明できるときだ
 | ジョブ           | 内容                                    |
 | ---------------- | --------------------------------------- |
 | `Format`         | `npm run format:check`                  |
-| `Lint`           | `npm run lint`                          |
+| `Lint`           | `npm run lint`（警告が1件でも落ちる）   |
 | `Typecheck`      | `npm run typecheck`（アプリとspec）     |
 | `Test (ng test)` | `npm test`（Angular builderの設定）     |
 | `Test (vitest)`  | `npx vitest run`（`vitest.config.mts`） |
@@ -108,6 +108,8 @@ specを絞るのは、変更がどのspecに届くかを説明できるときだ
 
 ユニットテストの2経路は別ジョブに分けてある。片方だけ落ちることがあるので、
 チェック名で落ちた経路が分かるようにしている。
+どちらの経路も、`src/app/domain/`とそれ以外の2つに分けて同時に走らせる。時間はほぼ半分ずつで、
+片方はフォルダを名指しし、もう片方は同じフォルダを除くので、どこにspecを置いてもどちらかで走る。
 
 どちらの経路も、テストのビルドでは型を見ない。型は`npm run typecheck`が見る。
 型検査を一緒にすると、ビルドの時間の半分以上を使ううえ、全部のspecではNodeの既定のヒープ（4GB前後）に収まらない。
