@@ -191,7 +191,8 @@ export class ChatPalettePaneComponent {
   private speakAlong(speaker: string | null, turned: string | null): void {
     const { spokenAs } = this.desk();
     const before = untracked(spokenAs);
-    if (before === '' || speaker === null || turned === null || speaker === turned) return;
+    if (before === '' || speaker === null || turned === null) return;
+    if (speaker === before && turned === before) return;
     const goesAlong = speaker === before && this.rolePermission.isGameMaster();
     spokenAs.set(goesAlong ? turned : '');
     if (goesAlong) this.speaksAlong.emit(turned);

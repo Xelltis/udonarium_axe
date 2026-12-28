@@ -905,7 +905,8 @@ export class ChatInputComponent {
     this._text.set(text);
     if (text.length < 1) {
       this.heldHeight.set(null);
-      this.broughtBack.set(false);
+      // A line lent to the box leaves the one put by for it as it was.
+      if (!this.holdsLentLine()) this.broughtBack.set(false);
     }
     this.textChange.emit(text);
   }

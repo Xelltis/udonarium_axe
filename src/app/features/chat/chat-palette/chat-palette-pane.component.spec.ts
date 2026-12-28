@@ -238,6 +238,20 @@ describe('ChatPalettePaneComponent', () => {
       expect(along).toEqual([]);
     });
 
+    it('is no more followed once another piece was chosen from the speakers, whose palette is turned to with it', () => {
+      const [goblin, elder] = ['ゴブリン', '村長'].map((name) => piece(name, `2d6 ${name}`));
+      open(elder, goblin);
+      press(button());
+      for (const chosen of [elder, goblin]) {
+        desk.turnToSpeaker(chosen.identifier);
+        chooseSpeaker(chosen.identifier);
+        expect(isIn()).toBe(false);
+      }
+
+      press(pieces()[0]);
+      expect(along).toEqual([]);
+    });
+
     it('tells a player nothing, whose palettes say of themselves who speaks', () => {
       PeerCursor.myCursor.role = PeerRole.Player;
       const [goblin, golem] = ['ゴブリン', 'ゴーレム'].map((name) => piece(name, `2d6 ${name}`));

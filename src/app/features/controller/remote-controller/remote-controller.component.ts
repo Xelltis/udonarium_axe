@@ -358,7 +358,8 @@ export class RemoteControllerComponent {
     const palette = char?.remoteController ?? null;
     if (!palette) return [];
     this.objectChange.versionOf(palette.identifier)();
-    return paletteRowsOf(palette.getPalette());
+    // Its tabs are listed one under the other, so that there are no rows of them to part.
+    return paletteRowsOf(palette.getPalette()).filter((row) => row.kind !== 'tabRow');
   });
 
   errorMessageBuff = '';
