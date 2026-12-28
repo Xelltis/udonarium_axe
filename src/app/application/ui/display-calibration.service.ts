@@ -1,4 +1,5 @@
 import { computed, DestroyRef, inject, Injectable, signal } from '@angular/core';
+import { TabletopService } from '@axe/application/tabletop/tabletop.service';
 import { ViewLockService } from '@axe/application/ui/view-lock.service';
 import {
   dotsPerInch,
@@ -7,6 +8,10 @@ import {
   pxPerMmFromCardRun,
   realSizeZoom,
 } from '@axe/domain/tabletop/physical-scale';
+import { SeatView } from '@axe/domain/tabletop/seat-view';
+
+/** The way of looking a square is drawn at its real width in: a screen laid on a table under miniatures. */
+const REAL_SIZE_VIEW: SeatView = 'tabletop';
 
 /**
  * What this particular screen measures, and whether it is being used as a tabletop right now.
@@ -24,6 +29,7 @@ import {
 export class DisplayCalibrationService {
   private readonly destroyRef = inject(DestroyRef);
   private readonly viewLock = inject(ViewLockService);
+  private readonly tabletop = inject(TabletopService);
 
   private readonly _pxPerMm = signal<number | null>(null);
   private readonly _realSize = signal<boolean>(false);
@@ -32,6 +38,14 @@ export class DisplayCalibrationService {
   readonly pxPerMm = this._pxPerMm.asReadonly();
   readonly realSizeEnabled = this._realSize.asReadonly();
   readonly isCalibrated = computed<boolean>(() => this.pxPerMm() !== null);
+
+  /**
+   * Whether a square could measure its real width as this seat is looking at the table now: on a screen laid
+   * on a table, and without the perspective that stretches its far edge and leaves no single scale to set.
+   */
+  readonly canShow = computed<boolean>(
+    () => this.tabletop.seenView().view === REAL_SIZE_VIEW && this.tabletop.orthographicProjection()
+  );
 
   /** Shown back after a measurement, since panels are described by dpi rather than by px/mm. */
   readonly dpi = computed<number | null>(() => {
@@ -119,7 +133,7 @@ export class DisplayCalibrationService {
    */
   setRealSizeEnabled(realSize: boolean): void {
     this._realSize.set(realSize);
-    if (realSize) this.viewLock.set(true);
+    if (realSize) this.viewLock.setFor(REAL_SIZE_VIEW, true);
   }
 
   /** Back to a screen that has never been measured, and a board that is nobody's tabletop. */
@@ -127,7 +141,7 @@ export class DisplayCalibrationService {
     this._pxPerMm.set(null);
     this._realSize.set(false);
     this.measuredAtScale.set(null);
-    this.viewLock.set(false);
+    this.viewLock.free();
   }
 
   /** A measurement is only ever taken on the screen in front of us, so it is stamped now. */

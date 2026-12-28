@@ -851,8 +851,7 @@ describe('GameTableComponent', () => {
     });
 
     it('withholds the way back to real size until the screen has been measured', () => {
-      component.currentTable.mode2d = true;
-      component.currentTable.orthographicProjection = true;
+      lookBy('tabletop');
 
       expect(flatNames()).not.toContain('実寸に合わせ直す');
 
@@ -863,8 +862,7 @@ describe('GameTableComponent', () => {
     });
 
     it('reaches the camera once for a run of resizes, not once per event', async () => {
-      component.currentTable.mode2d = true;
-      component.currentTable.orthographicProjection = true;
+      lookBy('tabletop');
       component.gestureService.orthographicProjection = true;
       component.currentTable.gridSize = 50;
       const calibration = TestBed.inject(DisplayCalibrationService);
@@ -896,10 +894,9 @@ describe('GameTableComponent', () => {
     });
 
     it('moves the board the moment the screen is measured, with nothing else to prompt it', async () => {
-      component.currentTable.mode2d = true;
+      lookBy('tabletop');
       component.currentTable.gridSize = 50;
       await started();
-      component.currentTable.orthographicProjection = true;
       const calibration = TestBed.inject(DisplayCalibrationService);
       // Let the table settle first, so nothing but the calibration is left to move the board.
       await fixture.whenStable();
@@ -914,10 +911,9 @@ describe('GameTableComponent', () => {
     });
 
     it('follows a nudge of the scale, which is how the last of it is settled by eye', async () => {
-      component.currentTable.mode2d = true;
+      lookBy('tabletop');
       component.currentTable.gridSize = 50;
       await started();
-      component.currentTable.orthographicProjection = true;
       const calibration = TestBed.inject(DisplayCalibrationService);
       calibration.calibrateFromCardRun(274, 1);
       calibration.setRealSizeEnabled(true);
@@ -932,10 +928,9 @@ describe('GameTableComponent', () => {
     });
 
     it('follows the width a square is meant to measure being changed', async () => {
-      component.currentTable.mode2d = true;
+      lookBy('tabletop');
       component.currentTable.gridSize = 50;
       await started();
-      component.currentTable.orthographicProjection = true;
       const calibration = TestBed.inject(DisplayCalibrationService);
       calibration.calibrateFromCardRun(274, 1);
       calibration.setRealSizeEnabled(true);
@@ -964,9 +959,34 @@ describe('GameTableComponent', () => {
       expect(component.gestureService.viewLocked).toBe(true);
     });
 
+    it('leaves a map free, and at whatever size it was brought to, once a tabletop display locked to real size is left', async () => {
+      lookBy('tabletop');
+      await started();
+      const calibration = TestBed.inject(DisplayCalibrationService);
+      calibration.calibrateFromCardRun(274, 1);
+      calibration.setRealSizeEnabled(true);
+      await fixture.whenStable();
+      expect(component.gestureService.viewLocked).toBe(true);
+      const realSize = component.gestureService.viewPositionZ;
+
+      lookBy('flat');
+      setSeatDisplay({ orthographicProjection: true });
+      await fixture.whenStable();
+      expect(component.gestureService.viewLocked).toBe(false);
+      component.gestureService.setTransform(0, 0, -900, 0, 0, 0);
+      component.currentTable.name = '机';
+      await fixture.whenStable();
+      expect(component.gestureService.viewPositionZ).not.toBeCloseTo(realSize, 1);
+      expect(flatNames()).not.toContain('実寸に合わせ直す');
+
+      lookBy('tabletop');
+      await fixture.whenStable();
+      expect(component.gestureService.viewLocked).toBe(true);
+      expect(component.gestureService.viewPositionZ).toBeCloseTo(realSize, 1);
+    });
+
     it('takes the lock with it when the view is put back on real size', async () => {
-      component.currentTable.mode2d = true;
-      component.currentTable.orthographicProjection = true;
+      lookBy('tabletop');
       component.gestureService.orthographicProjection = true;
       component.currentTable.gridSize = 50;
       TestBed.inject(DisplayCalibrationService).calibrateFromCardRun(274, 1);
@@ -983,8 +1003,8 @@ describe('GameTableComponent', () => {
     });
 
     it('offers no way back to real size under perspective, where there is no one scale', () => {
-      component.currentTable.mode2d = true;
-      component.currentTable.orthographicProjection = false;
+      lookBy('tabletop');
+      setSeatDisplay({ orthographicProjection: false });
       TestBed.inject(DisplayCalibrationService).calibrateFromCardRun(274, 1);
 
       expect(flatNames()).not.toContain('実寸に合わせ直す');
@@ -995,7 +1015,8 @@ describe('GameTableComponent', () => {
     });
 
     it('holds the camera still under perspective, however the snap is reached', async () => {
-      component.currentTable.mode2d = true;
+      lookBy('tabletop');
+      setSeatDisplay({ orthographicProjection: false });
       component.currentTable.gridSize = 50;
       await started();
       const calibration = TestBed.inject(DisplayCalibrationService);

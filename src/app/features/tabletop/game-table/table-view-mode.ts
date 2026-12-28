@@ -56,6 +56,7 @@ export class TableViewMode {
   followDeviceSettings(): void {
     effect(() => {
       this.from.calibration.realSizeEnabled();
+      this.from.calibration.canShow();
       this.from.viewLock.locked();
       this.from.calibration.pxPerMm();
       this.from.tabletop.cellMm();
@@ -140,18 +141,8 @@ export class TableViewMode {
     this.snapToRealSize();
   }
 
-  /**
-   * Whether a square could measure its real width right now.
-   *
-   * Perspective stretches the far edge of the screen, so a board drawn under it has no single
-   * scale to set. The test lives here rather than at each caller, so no way in can skip it.
-   */
+  /** Whether the table is there to be drawn at the real size of its squares, as this seat is looking at it now. */
   private canShowRealSize(): boolean {
-    return (
-      this.from.initialized() &&
-      this.from.tabletop.mode2d() &&
-      this.from.gesture.orthographicProjection &&
-      this.from.calibration.realSizeEnabled()
-    );
+    return this.from.initialized() && this.from.calibration.canShow() && this.from.calibration.realSizeEnabled();
   }
 }

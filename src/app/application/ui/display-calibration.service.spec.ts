@@ -1,10 +1,14 @@
 import { TestBed } from '@angular/core/testing';
 import { DisplayCalibrationService } from '@axe/application/ui/display-calibration.service';
 import { ViewLockService } from '@axe/application/ui/view-lock.service';
+import { lookBy, setSeatDisplay } from '@axe/testing/seat-view';
+import { TEST_PROVIDERS } from '@axe/testing/test-providers';
 
 describe('DisplayCalibrationService', () => {
   function service(): DisplayCalibrationService {
     TestBed.resetTestingModule();
+    TestBed.configureTestingModule({ providers: [...TEST_PROVIDERS] });
+    lookBy('tabletop');
     return TestBed.inject(DisplayCalibrationService);
   }
 
@@ -112,6 +116,28 @@ describe('DisplayCalibrationService', () => {
     });
   });
 
+  describe('real size and the way the table is looked at', () => {
+    it('shows only on a tabletop display drawn without perspective, whichever way it was asked for in', () => {
+      const calibration = service();
+      const lock = TestBed.inject(ViewLockService);
+      lookBy('perspective');
+      calibration.calibrateFromCardRun(274, 1);
+      calibration.setRealSizeEnabled(true);
+      expect(calibration.canShow()).toBe(false);
+      expect(lock.locked()).toBe(false);
+
+      lookBy('flat');
+      setSeatDisplay({ orthographicProjection: true });
+      expect(calibration.canShow()).toBe(false);
+
+      lookBy('tabletop');
+      expect(calibration.canShow()).toBe(true);
+      expect(lock.locked()).toBe(true);
+      setSeatDisplay({ orthographicProjection: false });
+      expect(calibration.canShow()).toBe(false);
+    });
+  });
+
   describe('real size and the lock', () => {
     it('holds the view still as soon as real size is asked for', () => {
       const calibration = service();
@@ -149,6 +175,16 @@ describe('DisplayCalibrationService', () => {
 
       expect(calibration.isCalibrated()).toBe(false);
       expect(calibration.realSizeEnabled()).toBe(false);
+      expect(lock.locked()).toBe(false);
+    });
+
+    it('frees the board whichever way of looking it was locked for', () => {
+      const calibration = service();
+      const lock = TestBed.inject(ViewLockService);
+      lookBy('flat');
+      lock.set(true);
+
+      calibration.reset();
       expect(lock.locked()).toBe(false);
     });
 
