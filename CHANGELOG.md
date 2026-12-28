@@ -1,3 +1,48 @@
+## [1.97.0](https://github.com/Xelltis/udonarium_axe/compare/v1.96.1...v1.97.0) (2026-12-28)
+
+### ✨ Features
+
+* **character:** fill the slider of a resource up to what is left of it ([1d44ffd](https://github.com/Xelltis/udonarium_axe/commit/1d44ffdfeb00a192192f5c46c97b2f8bdef40c9a)), references [#299](https://github.com/Xelltis/udonarium_axe/issues/299)
+* **chat:** have a game master speak on as the piece whose palette they turn to ([b2736a0](https://github.com/Xelltis/udonarium_axe/commit/b2736a056294c31fa358f511e90924c1d5c6eeef))
+* **chat:** have the tabs of a palette stand in rows ([df5c6b8](https://github.com/Xelltis/udonarium_axe/commit/df5c6b81fcf723c50a45a53bf2583246eebb4bc3))
+* **chat:** list the lines of a palette close together, on one row each, or without the send mark ([912644a](https://github.com/Xelltis/udonarium_axe/commit/912644a41c34c1b11795bcc2faa77a28f6286c2b))
+* **chat:** size the portraits of a chat one character at a time ([d67c483](https://github.com/Xelltis/udonarium_axe/commit/d67c4839fd7ee38221a4cfc93be85bf043c9d88e))
+* **map-generator:** choose whether pieces get up on what stands on open country and a battlefield ([37f0bbd](https://github.com/Xelltis/udonarium_axe/commit/37f0bbdd8e9fcc408e611641b603c0a492116c27))
+* **tabletop:** choose how the table is seen from three pictures in one window ([6275bb1](https://github.com/Xelltis/udonarium_axe/commit/6275bb131bb4d24a8c7430b41db07d62d3d72168))
+* **widgets:** switch how the table is seen in one press, over the table ([650c993](https://github.com/Xelltis/udonarium_axe/commit/650c993bf06b669be0754817ec5237a512ed7f59))
+
+### 🐛 Bug Fixes
+
+* **chat:** empty what nothing answers out of a line of a palette again ([602fcd5](https://github.com/Xelltis/udonarium_axe/commit/602fcd58f738c4d2d9881cde4ea600acf875d8aa))
+* **chat:** fit a palette listed close together to a phone, large words and the keyboard ([2a2027d](https://github.com/Xelltis/udonarium_axe/commit/2a2027d77dbb55f17cdba907b6e0c15a99680af1))
+* **chat:** follow the palette turned to only once a game master has it speak ([08f9613](https://github.com/Xelltis/udonarium_axe/commit/08f961327db86a702193e779e95c2288b7be3689))
+* **chat:** keep a crowd said as all of it as a game master speaks on as the next piece ([9c1b636](https://github.com/Xelltis/udonarium_axe/commit/9c1b636f5f4067323b86b241487c4411f2aab531))
+* **chat:** keep the sizes of portraits set in novel mode before, and list each while it is slid ([29f7a91](https://github.com/Xelltis/udonarium_axe/commit/29f7a91eebff26a087158910f73279389a602311))
+* **chat:** scroll the names and tabs of a palette without moving the page ([d9a97db](https://github.com/Xelltis/udonarium_axe/commit/d9a97dba9ac5bf86faa7f8ca3c551b296ce26372))
+* **chat:** see to what is left of the palettes as the speaker, the tabs and the lines sent change ([87bd6ec](https://github.com/Xelltis/udonarium_axe/commit/87bd6ec352a93ff67b657c55cc2ec1c60152788a))
+* **menu:** keep a seat's own look from above as it goes by the table again ([5102e27](https://github.com/Xelltis/udonarium_axe/commit/5102e2761b9bdbe2fdfcc683279a3b5fc98a080a))
+* **panels:** open a panel to the right of the menu where the menu stands wide ([60e5549](https://github.com/Xelltis/udonarium_axe/commit/60e5549c715c832015e86b350d1e9e6720f5710c))
+* **tabletop:** keep to how a seat goes by the table, and switch in one press on a phone ([f673349](https://github.com/Xelltis/udonarium_axe/commit/f6733491ceadc14437a667f30b78711bcd1cb22d))
+* **tabletop:** lock the view, and show squares at their real size, for one way of looking alone ([ed4e11f](https://github.com/Xelltis/udonarium_axe/commit/ed4e11fce73b4c1f82b20e7bd19bc47f47e06bc0))
+* **tabletop:** stand the table up as it leaned before it was laid flat ([2d28875](https://github.com/Xelltis/udonarium_axe/commit/2d28875e7a198be84eee684672d4871a27d10d7c))
+* **tabletop:** stand the table up as it leaned where it was laid flat from corner on ([5045d60](https://github.com/Xelltis/udonarium_axe/commit/5045d60faea7b7dc9ad179aa1950008da2a4d0cc))
+* **widgets:** put a widget back in its place as its own width changes ([6d092d0](https://github.com/Xelltis/udonarium_axe/commit/6d092d0cada8711ea93bd410307a64ef763a99d3))
+
+### ⚡ Performance
+
+* **chat:** work the portraits out again only as their sizes change ([acde57b](https://github.com/Xelltis/udonarium_axe/commit/acde57b402b26a29981681ed9c72b37f6f37a42a))
+
+### 📝 Documentation
+
+* describe the window and the switch of how the table is seen ([8d9bcd6](https://github.com/Xelltis/udonarium_axe/commit/8d9bcd659a2c87d1a1e94c1f85a9f041679ec7f8))
+* **release-notes:** write the notes of v1.97.0 ([ba24a71](https://github.com/Xelltis/udonarium_axe/commit/ba24a7175eb6db9569a8656229acab2176a14e62))
+* say how the suggestion, the lock and the switch on a phone go by the view ([80e67ed](https://github.com/Xelltis/udonarium_axe/commit/80e67edfff371af3ceec310e177fe8cdb0561f54))
+* **website:** date the release notes of v1.97.0 the 29th ([a4e0942](https://github.com/Xelltis/udonarium_axe/commit/a4e0942430b3a67623b2b1cdd7d0539509adddfa))
+
+### ✅ Tests
+
+* **visual:** take the pictures anew with the entry for how the table is seen in the menu ([2209fb0](https://github.com/Xelltis/udonarium_axe/commit/2209fb0c69967326c52f8f610d9a74c8ec4962ab))
+
 ## [1.96.1](https://github.com/Xelltis/udonarium_axe/compare/v1.96.0...v1.96.1) (2026-12-28)
 
 ### 🐛 Bug Fixes
