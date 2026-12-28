@@ -373,7 +373,7 @@ describe('GmToolbarComponent', () => {
     cellOf('fab-entry-inventory').style.display = 'none';
     cellOf('toolbar-over-pieces').style.display = 'none';
     const open = vi.spyOn(TestBed.inject(ContextMenuService), 'open').mockImplementation(() => undefined);
-    const run = vi.spyOn(TestBed.inject(MenuCommandService), 'run').mockImplementation(() => undefined);
+    const run = vi.spyOn(TestBed.inject(MenuCommandService), 'run').mockReturnValue('done');
 
     root.querySelector<HTMLElement>('[data-testid="gm-toolbar-more"]')!.click();
 

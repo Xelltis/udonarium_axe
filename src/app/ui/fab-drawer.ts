@@ -40,19 +40,27 @@ export interface FabRoomRange {
   readonly bottom: number;
 }
 
+/** How far the drawer and the sheet hang from the button, in px, as `fabSheetPlaceClasses` hangs them. */
+const HANG_GAP_PX = 10;
+
+/**
+ * How much of the table's part of the screen is left on the side of the button the drawer and the
+ * sheet hang on, in px: from under it down to the bottom, or from over it up to the top.
+ */
+function roomToHang(button: FabButtonBox, range: FabRoomRange, side: FabDrawerSide): number {
+  return side.up ? button.top - HANG_GAP_PX - range.top : range.bottom - (button.top + button.height + HANG_GAP_PX);
+}
+
 /** How far the sheet keeps from the edge of the table's part of the screen it grows toward, in px. */
 const SHEET_EDGE_GAP_PX = 12;
 
 /**
- * How tall the sheet that names everything may be, in px: the room the table's part of the screen
- * has left on the side of the button the sheet hangs on. It hangs from the top of the button
- * downward, or from the bottom of it upward, so a button put in the middle of the window leaves it
- * about half the window and it scrolls within that; a band docked at the edge it grows toward is
- * left uncovered.
+ * How tall the sheet that names everything may be, in px. A button put in the middle of the window
+ * leaves it about half the window and it scrolls within that; a band docked at the edge it grows
+ * toward is left uncovered.
  */
 export function fabSheetRoom(button: FabButtonBox, range: FabRoomRange, side: FabDrawerSide): number {
-  const room = side.up ? button.top + button.height - range.top : range.bottom - button.top;
-  return Math.max(0, room - SHEET_EDGE_GAP_PX);
+  return Math.max(0, roomToHang(button, range, side) - SHEET_EDGE_GAP_PX);
 }
 
 /** How the drawer's items stand in one column, as measured where it is drawn, in px. */
@@ -63,9 +71,6 @@ export interface FabDrawerColumn {
   /** What the drawer adds to the height of its items: its border and the space inside it. */
   readonly frame: number;
 }
-
-/** How far the drawer hangs from the button, in px, as `fabDrawerPlaceClasses` hangs it. */
-const DRAWER_GAP_PX = 10;
 
 /** How far the drawer keeps from the edge of the table's part of the screen it grows toward, in px. */
 const DRAWER_EDGE_GAP_PX = 8;
@@ -83,10 +88,17 @@ export function fabDrawerCramped(
   side: FabDrawerSide,
   column: FabDrawerColumn
 ): boolean {
-  const room = side.up
-    ? button.top - DRAWER_GAP_PX - range.top
-    : range.bottom - (button.top + button.height + DRAWER_GAP_PX);
-  return column.items * column.pitch + column.frame > room - DRAWER_EDGE_GAP_PX;
+  return column.items * column.pitch + column.frame > roomToHang(button, range, side) - DRAWER_EDGE_GAP_PX;
+}
+
+/**
+ * Where the sheet that names everything is hung, written as the classes that hang it: right under
+ * the button or right over it, as the drawer is, so what stands along the top of the table beside
+ * the button, the toolbar first of all, is left in sight.
+ */
+export function fabSheetPlaceClasses(side: FabDrawerSide): string {
+  const across = side.left ? 'right-0' : 'left-0';
+  return `${side.up ? 'bottom-[calc(100%+10px)]' : 'top-[calc(100%+10px)]'} ${across}`;
 }
 
 /**
@@ -96,14 +108,10 @@ export function fabDrawerCramped(
  * in, so the first thing on the list is at the top of the drawer whichever way it opened.
  */
 export function fabDrawerPlaceClasses(side: FabDrawerSide): string {
-  if (side.up) {
-    return side.left
-      ? 'bottom-[calc(100%+10px)] right-0 origin-bottom-right translate-y-4'
-      : 'bottom-[calc(100%+10px)] left-0 origin-bottom-left translate-y-4';
-  }
-  return side.left
-    ? 'top-[calc(100%+10px)] right-0 origin-top-right -translate-y-4'
-    : 'top-[calc(100%+10px)] left-0 origin-top-left -translate-y-4';
+  const grows = side.up
+    ? `${side.left ? 'origin-bottom-right' : 'origin-bottom-left'} translate-y-4`
+    : `${side.left ? 'origin-top-right' : 'origin-top-left'} -translate-y-4`;
+  return `${fabSheetPlaceClasses(side)} ${grows}`;
 }
 
 /**

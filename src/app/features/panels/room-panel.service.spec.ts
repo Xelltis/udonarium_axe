@@ -690,15 +690,15 @@ describe('the panels the room opens with', () => {
       ['peerMenu', { ...peers, left: START_PANEL_BESIDE_MENU, returnsToDock: true }],
       ['chatWindow', { ...chat, left: START_PANEL_BESIDE_MENU }],
     ]);
-    expect(startChatPlace({ width: 900, height: 700 }, true).left).toBe(900 - START_CHAT_LEAST_WIDTH - 16);
+    expect(startChatPlace({ width: 860, height: 700 }, true).left).toBe(860 - START_CHAT_LEAST_WIDTH - 16);
     expect(startChatPlace({ width: 700, height: 700 }, true).left).toBe(700 - START_CHAT_LEAST_WIDTH - 16);
   });
 
   it('narrow the chat window to keep clear of the widgets down the right, no narrower than its least', () => {
-    expect(startChatPlace({ width: 1280, height: 720 }, true)).toEqual({
+    expect(startChatPlace({ width: 1180, height: 720 }, true)).toEqual({
       left: START_PANEL_BESIDE_MENU,
       top: 720 - START_CHAT_SIZE.height - 20,
-      width: 1280 - START_PANEL_BESIDE_MENU - 256,
+      width: 1180 - START_PANEL_BESIDE_MENU - 256,
       height: START_CHAT_SIZE.height,
     });
     expect(startChatPlace({ width: 1000, height: 720 }, true).width).toBe(START_CHAT_LEAST_WIDTH);
@@ -719,13 +719,13 @@ describe('the panels the room opens with', () => {
 describe('where the guide to the features opens after the welcome', () => {
   it('is to the right of the chat window, as wide as it is made where the screen has room for it', () => {
     expect(featureGuideStartPlace({ width: 1920, height: 1080 }, true)).toEqual({
-      left: 384 + 660 + 8,
+      left: START_PANEL_BESIDE_MENU + 660 + 8,
       top: FIRST_PANEL_TOP,
       width: FEATURE_GUIDE_SIZE.width,
       height: FEATURE_GUIDE_SIZE.height,
     });
-    expect(featureGuideStartPlace({ width: 1720, height: 1080 }, true).width).toBe(
-      1720 - START_RIGHT_TOOLS_PX - (384 + 660 + 8)
+    expect(featureGuideStartPlace({ width: 1660, height: 1080 }, true).width).toBe(
+      1660 - START_RIGHT_TOOLS_PX - (START_PANEL_BESIDE_MENU + 660 + 8)
     );
   });
 

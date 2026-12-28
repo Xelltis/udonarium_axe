@@ -36,9 +36,9 @@ export const START_PANEL_LEFT = 80;
 
 /**
  * How far in from the left the chat window the room opens with stands while the menu stands out as
- * the sheet that names its entries, at the top left beside its button: clear of the sheet's right edge.
+ * the sheet that names its entries, down the left under its button: clear of the sheet's right edge.
  */
-export const START_PANEL_BESIDE_MENU = 384;
+export const START_PANEL_BESIDE_MENU = 320;
 
 /** The least left free to the right of the chat window the room opens with. */
 const START_PANEL_RIGHT_GAP = 16;

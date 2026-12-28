@@ -21,19 +21,19 @@ function buttonAt(left: number, top: number) {
 const WHOLE = { top: 0, bottom: 800 };
 
 describe('fabSheetRoom()', () => {
-  it('is the window below the top of a button the sheet hangs down from, less a gap at the edge', () => {
-    expect(fabSheetRoom(buttonAt(12, 12), WHOLE, { up: false, left: false })).toBe(776);
-    expect(fabSheetRoom(buttonAt(12, 300), WHOLE, { up: false, left: false })).toBe(488);
+  it('is the window below a button the sheet hangs down from, less the gap under it and one at the edge', () => {
+    expect(fabSheetRoom(buttonAt(12, 12), WHOLE, { up: false, left: false })).toBe(718);
+    expect(fabSheetRoom(buttonAt(12, 300), WHOLE, { up: false, left: false })).toBe(430);
   });
 
-  it('is the window above the bottom of a button the sheet hangs up from, less the same gap', () => {
-    expect(fabSheetRoom(buttonAt(12, 740), WHOLE, { up: true, left: false })).toBe(776);
-    expect(fabSheetRoom(buttonAt(12, 500), WHOLE, { up: true, left: false })).toBe(536);
+  it('is the window above a button the sheet hangs up from, less the same gaps', () => {
+    expect(fabSheetRoom(buttonAt(12, 740), WHOLE, { up: true, left: false })).toBe(718);
+    expect(fabSheetRoom(buttonAt(12, 500), WHOLE, { up: true, left: false })).toBe(478);
   });
 
   it('stops short of a band docked at the edge it grows toward', () => {
-    expect(fabSheetRoom(buttonAt(12, 12), { top: 0, bottom: 600 }, { up: false, left: false })).toBe(576);
-    expect(fabSheetRoom(buttonAt(12, 740), { top: 150, bottom: 800 }, { up: true, left: false })).toBe(626);
+    expect(fabSheetRoom(buttonAt(12, 12), { top: 0, bottom: 600 }, { up: false, left: false })).toBe(518);
+    expect(fabSheetRoom(buttonAt(12, 740), { top: 150, bottom: 800 }, { up: true, left: false })).toBe(568);
   });
 
   it('is never less than nothing, on a window shorter than the gap', () => {

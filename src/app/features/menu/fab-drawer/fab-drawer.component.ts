@@ -68,6 +68,7 @@ import {
   fabDrawerSide,
   fabLabelSideClasses,
   fabPopoverSideClasses,
+  fabSheetPlaceClasses,
   fabSheetRoom,
   FabSubmenuAnchor,
   fabSubmenuAnchor,
@@ -184,8 +185,8 @@ export class FabDrawerComponent {
     () => !this.menuState.narrow() && !this.guide.shown() && this.dockedSide() === null
   );
 
-  /** Whether the sheet hangs up from the button, which it does from a button in the lower half of the window. */
-  protected readonly sheetHangsUp = computed(() => this.fabSide().up);
+  /** Where the sheet hangs: under the button, and over one in the lower half of the window. */
+  protected readonly sheetPlace = computed(() => fabSheetPlaceClasses(this.fabSide()));
 
   /** Whether the menu is out as the sheet that names everything on it. */
   protected readonly sheetOut = computed(

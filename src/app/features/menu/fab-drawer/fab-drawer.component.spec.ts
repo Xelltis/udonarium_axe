@@ -686,6 +686,10 @@ describe('FabDrawerComponent', () => {
     let commands: MenuCommandService;
 
     const sheet = () => root.querySelector<HTMLElement>('[data-testid="menu-sheet"]');
+    /** What the sheet leaves free of the room on its side: the gap at the button and the one at the edge. */
+    const SHEET_GAPS = 10 + 12;
+    /** The same with a button 48px high, from its top down. */
+    const UNDER_BUTTON = 48 + SHEET_GAPS;
     const within = (testId: string) => sheet()?.querySelector<HTMLButtonElement>(`[data-testid="${testId}"]`) ?? null;
     const toggle = () => root.querySelector<HTMLButtonElement>('[data-testid="fab-toggle"]')!;
 
@@ -714,10 +718,13 @@ describe('FabDrawerComponent', () => {
 
     afterEach(() => vi.restoreAllMocks());
 
-    it('stands out as the sheet pinned beside the button in a browser that has kept nothing, and is put away from the button', async () => {
+    it('stands out as the sheet pinned under the button in a browser that has kept nothing, and is put away from the button', async () => {
       await drawn(null);
       expect(toggle().getAttribute('aria-expanded')).toBe('true');
       expect(sheet()).not.toBeNull();
+      expect([...sheet()!.closest('menu-sheet')!.classList]).toEqual(
+        expect.arrayContaining(['top-[calc(100%+10px)]', 'left-0'])
+      );
       expect(root.querySelector('nav')!.classList).toContain('invisible');
 
       toggle().click();
@@ -883,7 +890,7 @@ describe('FabDrawerComponent', () => {
       menu.triggerEventHandler('draggable.cancelled');
       await settle();
 
-      expect(sheet()!.style.maxHeight).toBe(`${window.innerHeight - 240 - 12}px`);
+      expect(sheet()!.style.maxHeight).toBe(`${window.innerHeight - 240 - UNDER_BUTTON}px`);
     });
 
     it('reads where the button stands after a change of the window has pushed it back in', async () => {
@@ -898,7 +905,7 @@ describe('FabDrawerComponent', () => {
       menu.getBoundingClientRect = () => ({ top: 200, left: 16, width: 56, height: 48 }) as DOMRect;
       await settle();
 
-      expect(sheet()!.style.maxHeight).toBe(`${window.innerHeight - 200 - 12}px`);
+      expect(sheet()!.style.maxHeight).toBe(`${window.innerHeight - 200 - UNDER_BUTTON}px`);
     });
 
     it('is no taller than the window has room for on the side of the button it hangs on', async () => {
@@ -911,11 +918,11 @@ describe('FabDrawerComponent', () => {
 
       standsAt(300);
       await settle();
-      expect(sheet()!.style.maxHeight).toBe(`${window.innerHeight - 300 - 12}px`);
+      expect(sheet()!.style.maxHeight).toBe(`${window.innerHeight - 300 - UNDER_BUTTON}px`);
 
       standsAt(window.innerHeight - 60);
       await settle();
-      expect(sheet()!.style.maxHeight).toBe(`${window.innerHeight - 60 + 48 - 12}px`);
+      expect(sheet()!.style.maxHeight).toBe(`${window.innerHeight - 60 - SHEET_GAPS}px`);
     });
 
     it('stops short of a band docked below the button it hangs down from', async () => {
@@ -928,7 +935,7 @@ describe('FabDrawerComponent', () => {
 
       const bottom = TestBed.inject(PanelDockService).tableRange().bottom;
       expect(bottom).toBeLessThan(window.innerHeight);
-      expect(sheet()!.style.maxHeight).toBe(`${bottom - 100 - 12}px`);
+      expect(sheet()!.style.maxHeight).toBe(`${bottom - 100 - UNDER_BUTTON}px`);
       dockStandIns({});
     });
 
