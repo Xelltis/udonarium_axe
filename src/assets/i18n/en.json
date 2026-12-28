@@ -9998,7 +9998,7 @@
           "name": "Chat palette",
           "summary": "Keeps the lines and rolls a character uses most, each sent with one press.",
           "way": "Right-click the piece and choose “Show chat palette”.",
-          "keywords": "macros presets skills quick lines"
+          "keywords": "macros presets skills quick lines compact wrap tabs rows"
         },
         "vote": {
           "name": "Votes and roll calls",

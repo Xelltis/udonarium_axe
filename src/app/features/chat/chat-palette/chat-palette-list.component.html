@@ -25,7 +25,7 @@
             role="tab"
             class="rounded-t-ui-sm m-0 cursor-pointer border border-b-0 border-solid text-[12px] whitespace-nowrap pointer-coarse:min-h-9 pointer-coarse:px-3"
             [class]="
-              (tabsTight() ? 'min-h-5 px-1.75 py-0 leading-4.5 ' : 'min-h-6.5 px-2.5 py-0.5 ') +
+              (tabsTight() ? 'min-h-5 px-1.75 py-0 leading-normal ' : 'min-h-6.5 px-2.5 py-0.5 ') +
               (palette.activeTab() === one.at
                 ? 'border-ui-border-panel bg-ui-elevated text-ui-text font-bold'
                 : 'text-ui-muted hover:text-ui-text border-transparent bg-transparent')
@@ -57,7 +57,7 @@
       @let folded = palette.isFolded(row);
       <div
         class="touch-target text-ui-accent hover:bg-ui-hover relative box-border flex cursor-pointer break-inside-avoid break-after-avoid items-center px-2 font-bold whitespace-pre select-none pointer-coarse:min-h-8"
-        [class]="look.dense() ? 'text-[12px]/[19px]' : 'pt-0.75 pb-0.5 text-[12px]/[1.6]'"
+        [class]="look.dense() ? 'text-[12px]/[1.58]' : 'pt-0.75 pb-0.5 text-[12px]/[1.6]'"
         [class.pl-5!]="!!row.parent"
         [class.bg-ui-accent-bg!]="selectedLine() === row.lineIndex"
         role="button"
@@ -82,7 +82,7 @@
     } @else if (row.kind === 'variable') {
       <div
         class="text-ui-dim box-border cursor-default break-inside-avoid overflow-hidden px-2 text-ellipsis whitespace-pre italic select-none"
-        [class]="look.dense() ? 'text-[11.5px]/[19px]' : 'py-0.5 text-[11.5px]/[1.6]'"
+        [class]="look.dense() ? 'text-[11.5px]/[1.65]' : 'py-0.5 text-[11.5px]/[1.6]'"
         [attr.data-line]="row.lineIndex"
         [textContent]="row.text"
       ></div>

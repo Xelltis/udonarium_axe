@@ -1,4 +1,5 @@
-import { computed, Injectable, signal } from '@angular/core';
+import { computed, inject, Injectable, signal } from '@angular/core';
+import { ViewportService } from '@axe/application/ui/viewport.service';
 import { readLocal, writeLocal } from '@axe/core/storage/local-preference';
 import { STORAGE_KEYS } from '@axe/core/storage/storage-keys';
 import { type PaletteLayout, type PaletteLook, parsePaletteLook } from '@axe/domain/chat/palette-look';
@@ -11,6 +12,7 @@ import { type PaletteLayout, type PaletteLook, parsePaletteLook } from '@axe/dom
  */
 @Injectable({ providedIn: 'root' })
 export class PaletteLookService {
+  private readonly viewport = inject(ViewportService);
   private readonly held = signal<PaletteLook>(parsePaletteLook(readLocal(STORAGE_KEYS.paletteLook)));
 
   /** Whether lines are listed as they are written, close together, rather than by their names. */
@@ -22,8 +24,11 @@ export class PaletteLookService {
   /** Whether a line has the mark at its end that sends it at one press. */
   readonly sendMark = computed(() => this.held().sendMark);
 
-  /** Whether tabs too many for a row go on to the next. */
-  readonly wrapsTabs = computed(() => this.held().wrapsTabs);
+  /**
+   * Whether tabs too many for a row go on to the next. Until the reader says, they do but on a phone, where a
+   * finger goes across them easily and rows of them would leave no room for the lines.
+   */
+  readonly wrapsTabs = computed(() => this.held().wrapsTabs ?? !this.viewport.isCompact());
 
   /** Lists lines the one way or the other, each as this reader last left it. */
   setLayout(layout: PaletteLayout): void {

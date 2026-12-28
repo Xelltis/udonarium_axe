@@ -10,13 +10,13 @@ export interface PaletteLineClasses {
 const NAMED = 'text-[13px]/normal pointer-coarse:min-h-11 pointer-coarse:text-[14px]';
 /** As close together as the text of the palette stands while it is written; a finger still gets 32px. */
 const DENSE =
-  'min-h-4.75 py-0 text-[13px]/[19px] pointer-coarse:min-h-8 pointer-coarse:py-1.5 pointer-coarse:text-[14px]';
+  'touch-close min-h-4.75 py-0 text-[13px]/[1.46] pointer-coarse:min-h-8 pointer-coarse:py-1.5 pointer-coarse:text-[14px]';
 const CUT_SHORT = 'overflow-hidden text-ellipsis whitespace-pre';
 
 /**
  * How a line is drawn by how the reader has lines listed (see `PaletteLookService`), in a strip or down a
  * list, the same in the list and among what a search found. On one row, the name has the room its command
- * leaves, and a command no more than somewhat under half of it.
+ * leaves, and two fifths of the row whatever its command takes.
  */
 export function paletteLineClasses(
   look: { readonly dense: boolean; readonly wraps: boolean },
@@ -24,7 +24,7 @@ export function paletteLineClasses(
 ): PaletteLineClasses {
   if (look.dense) {
     const line = look.wraps ? 'block wrap-anywhere whitespace-pre-wrap' : `block ${CUT_SHORT}`;
-    return { line: `${DENSE} ${line}`, name: '', formula: '', mark: 'h-4.75 pointer-coarse:h-8' };
+    return { line: `${DENSE} ${line}`, name: '', formula: '', mark: 'touch-close leading-none' };
   }
   const line = `${inStrip ? 'min-h-6 py-0.5' : 'min-h-6.75 py-0.75'} ${NAMED}`;
   if (look.wraps) {
@@ -37,8 +37,8 @@ export function paletteLineClasses(
   }
   return {
     line: `${line} flex items-baseline gap-2`,
-    name: `min-w-0 flex-1 ${CUT_SHORT}`,
-    formula: `max-w-[45%] shrink-0 ${CUT_SHORT}`,
+    name: `min-w-2/5 shrink-999 grow basis-auto ${CUT_SHORT}`,
+    formula: `min-w-0 shrink ${CUT_SHORT}`,
     mark: '',
   };
 }

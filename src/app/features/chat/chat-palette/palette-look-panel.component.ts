@@ -3,6 +3,7 @@ import {
   ChangeDetectionStrategy,
   Component,
   DestroyRef,
+  effect,
   ElementRef,
   inject,
   Injector,
@@ -49,6 +50,12 @@ export class PaletteLookPanelComponent {
   readonly isOpen = this.popover.isOpen;
 
   constructor() {
+    let stoodOpen = false;
+    effect(() => {
+      const isOpen = this.isOpen();
+      if (stoodOpen && !isOpen) this.giveFocusBack();
+      stoodOpen = isOpen;
+    });
     inject(DestroyRef).onDestroy(() => {
       this.popover.close();
       this.popover.destroy();
@@ -58,7 +65,21 @@ export class PaletteLookPanelComponent {
   /** Opens it over the button pressed, or closes it. */
   toggle(anchor: HTMLElement): void {
     this.anchor = anchor;
-    // Put in its place again once what is in it is drawn, as it is as high as that is.
-    if (this.popover.toggle()) afterNextRender(() => this.popover.place(), { injector: this.injector });
+    if (!this.popover.toggle()) return;
+    afterNextRender(
+      () => {
+        // Put in its place again once what is in it is drawn, as it is as high as that is.
+        this.popover.place();
+        this.panel().nativeElement.querySelector<HTMLElement>('[aria-pressed="true"]')?.focus({ preventScroll: true });
+      },
+      { injector: this.injector }
+    );
+  }
+
+  /** Gives the keys back to the button that opened it, where closing it left them nowhere. */
+  private giveFocusBack(): void {
+    const panel = this.panel().nativeElement;
+    const { activeElement, body } = panel.ownerDocument;
+    if (activeElement === body || panel.contains(activeElement)) this.anchor?.focus({ preventScroll: true });
   }
 }

@@ -10,7 +10,9 @@
  * a button at least 44px wide, and a checkbox or a radio button is pressed by its label, 44px tall.
  * That holds in a part marked data-own-mobile-layout too, which otherwise sizes its own controls
  * for a phone, by its own width. A control marked touch-target keeps the size it is drawn at and is
- * pressed through a larger place round it instead (at the end of this file). The phone layout used
+ * pressed through a larger place round it instead (at the end of this file). The rows of a list a
+ * reader has asked to have close together, marked touch-close, keep the 32px they are drawn at: a
+ * larger place round each would lie over the next. The phone layout used
  * with a mouse, as a narrow window on a PC is, keeps the smaller sizes below, which a part sizing
  * its own controls is left out of. The table's pieces are pressed and dragged by the table, at the
  * size the table is drawn at.
@@ -39,7 +41,7 @@ body.mobile-layout:not(.touch-input)
 
 body.mobile-layout:not(.touch-input)
   :is(ui-panel, mobile-shell, modal, context-menu, hand-rail, hotbar)
-  button:not(.material-icons):not([data-own-mobile-layout] *) {
+  button:not(.material-icons, .touch-close):not([data-own-mobile-layout] *) {
   min-height: 36px;
 }
 
@@ -65,7 +67,7 @@ body.mobile-layout.touch-input
     label:has(> input[type='checkbox'], > input[type='radio'], > input[type='file']),
     .ng-select .ng-select-container,
     .ng-dropdown-panel .ng-option
-  ):not(game-table *, .material-icons, .touch-target) {
+  ):not(game-table *, .material-icons, .touch-target, .touch-close) {
   min-height: var(--touch-target);
 }
 

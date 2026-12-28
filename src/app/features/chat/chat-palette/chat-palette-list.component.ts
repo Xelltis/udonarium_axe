@@ -15,6 +15,7 @@ import {
 import { PaletteLookService } from '@axe/application/chat/palette-look.service';
 import { TRANSLATE_FN } from '@axe/application/i18n/translate.token';
 import { ContextMenuService } from '@axe/application/ui/context-menu.service';
+import { WordSizeService } from '@axe/application/ui/word-size.service';
 import { type ObservedSize, observeSize } from '@axe/core/util/observe-size';
 import type { PaletteLineFace } from '@axe/domain/chat/palette-line-face';
 import type { PaletteRow, PaletteTab } from '@axe/domain/chat/palette-rows';
@@ -66,6 +67,7 @@ export class ChatPaletteListComponent {
   private readonly lineMenu = inject(PaletteLineMenuService);
   private readonly t = inject(TRANSLATE_FN);
   protected readonly look = inject(PaletteLookService);
+  private readonly wordSize = inject(WordSizeService);
 
   /** The palette listed, with the tab open and the folds it is read with. */
   readonly view = input.required<PaletteListView>();
@@ -104,7 +106,7 @@ export class ChatPaletteListComponent {
     return paletteColumnPx(
       look.dense ? rows.length : rows.filter((row) => row.kind !== 'empty').length,
       this.size(),
-      paletteLineRoom(look)
+      paletteLineRoom(look, this.wordSize.scale())
     );
   });
 

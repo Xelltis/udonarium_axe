@@ -21,11 +21,25 @@ export interface PaletteLineRoom {
 }
 
 const NAMED_ROOM: PaletteLineRoom = { line: 24, rows: 1.3, most: 300 };
+/** How high a line stands listed close together, in px, with words of the usual size. */
+const DENSE_LINE_PX = 19;
+/** How high the words of a line stand named first, in px, with those of the usual size, and the room over and under them. */
+const NAMED_WORDS_PX = 19.5;
+const NAMED_ROOM_ROUND_PX = 4;
 
-/** The room lines need by how the reader has them listed; on one row each, a wide column shows more of them. */
-export function paletteLineRoom(look: { readonly dense: boolean; readonly wraps: boolean }): PaletteLineRoom {
-  const { line, rows, most } = NAMED_ROOM;
-  return { line: look.dense ? 19 : line, rows: look.wraps ? rows : 1, most: look.wraps ? most : 640 };
+/**
+ * The room lines need by how the reader has them listed, with words so many times the usual size; on one row
+ * each, a wide column shows more of them.
+ */
+export function paletteLineRoom(
+  look: { readonly dense: boolean; readonly wraps: boolean },
+  words = 1
+): PaletteLineRoom {
+  const { rows, most } = NAMED_ROOM;
+  const line = look.dense
+    ? DENSE_LINE_PX * Math.max(1, words)
+    : Math.max(NAMED_ROOM.line, NAMED_WORDS_PX * words + NAMED_ROOM_ROUND_PX);
+  return { line, rows: look.wraps ? rows : 1, most: look.wraps ? most : 640 };
 }
 
 /**

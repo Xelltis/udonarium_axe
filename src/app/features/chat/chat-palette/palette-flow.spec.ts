@@ -35,4 +35,10 @@ describe('paletteColumnPx()', () => {
     expect(paletteColumnPx(400, strip, oneRow)).toBe(220);
     expect(paletteLineRoom({ dense: true, wraps: true }).most).toBe(300);
   });
+
+  it('has more columns for larger words, which stand on fewer lines to a column', () => {
+    const lines = (dense: boolean, words: number) => paletteLineRoom({ dense, wraps: false }, words).line;
+    expect([lines(false, 0.9), lines(false, 1), lines(false, 1.3)]).toEqual([24, 24, 29.35]);
+    expect([lines(true, 0.9), lines(true, 1), lines(true, 1.3)]).toEqual([19, 19, 24.7]);
+  });
 });

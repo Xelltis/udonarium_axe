@@ -85,6 +85,20 @@ describe('ChatPaletteColumnComponent', () => {
       expect(at('palette-line-send')).toBeNull();
     });
 
+    it('takes the keys as it opens, and gives them back to its button as Escape closes it', async () => {
+      document.body.appendChild(root());
+      at('palette-look')!.click();
+      fixture.detectChanges();
+      await fixture.whenStable();
+      expect(document.activeElement).toBe(at('palette-layout-named'));
+
+      document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+      fixture.detectChanges();
+      await fixture.whenStable();
+      expect(at('palette-look')!.getAttribute('aria-expanded')).toBe('false');
+      expect(document.activeElement).toBe(at('palette-look'));
+    });
+
     it('is not offered while the palette is written', () => {
       component.toggleEditMode();
       fixture.detectChanges();

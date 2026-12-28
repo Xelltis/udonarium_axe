@@ -8,8 +8,11 @@ export interface PaletteLook {
   readonly wraps: Readonly<Record<PaletteLayout, boolean>>;
   /** Whether a line has the mark at its end that sends it at one press. */
   readonly sendMark: boolean;
-  /** Whether tabs too many for a row go on to the next, rather than the row being scrolled across. */
-  readonly wrapsTabs: boolean;
+  /**
+   * Whether tabs too many for a row go on to the next, rather than the row being scrolled across; null for a
+   * reader who has not said, for whom it goes by the screen.
+   */
+  readonly wrapsTabs: boolean | null;
 }
 
 /** How a palette is drawn for a reader who has set nothing of it. */
@@ -17,7 +20,7 @@ export const DEFAULT_PALETTE_LOOK: PaletteLook = {
   layout: 'named',
   wraps: { named: true, dense: false },
   sendMark: true,
-  wrapsTabs: true,
+  wrapsTabs: null,
 };
 
 /** What was kept of how a palette is drawn, anything missing or unread being as for a reader who set nothing. */
@@ -30,7 +33,7 @@ export function parsePaletteLook(raw: string | null): PaletteLook {
       layout: kept?.layout === 'dense' ? 'dense' : usual.layout,
       wraps: { named: answer(wraps.named, usual.wraps.named), dense: answer(wraps.dense, usual.wraps.dense) },
       sendMark: answer(kept?.sendMark, usual.sendMark),
-      wrapsTabs: answer(kept?.wrapsTabs, usual.wrapsTabs),
+      wrapsTabs: typeof kept?.wrapsTabs === 'boolean' ? kept.wrapsTabs : usual.wrapsTabs,
     };
   } catch {
     return usual;
