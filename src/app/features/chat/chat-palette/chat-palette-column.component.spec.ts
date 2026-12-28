@@ -51,6 +51,48 @@ describe('ChatPaletteColumnComponent', () => {
     fixture.detectChanges();
   }
 
+  describe('how the palette is drawn', () => {
+    const root = () => fixture.nativeElement as HTMLElement;
+    const at = <T extends HTMLElement>(id: string) => root().querySelector<T>(`[data-testid="${id}"]`);
+
+    beforeEach(() => {
+      const char = createChar('術者');
+      char.chatPalette!.setPalette('2d6+7 斬る\n「行くぞ」');
+      show(char);
+      const panel = at('palette-look-panel')!;
+      panel.showPopover = () => undefined;
+      panel.hidePopover = () => undefined;
+    });
+
+    it('is set from the button in its head, in a box that shows how it is set now, and holds for what a search finds', async () => {
+      expect(at('palette-wraps')).toBeNull();
+      at('palette-look')!.click();
+      fixture.detectChanges();
+      await fixture.whenStable();
+      expect(at('palette-look')!.getAttribute('aria-expanded')).toBe('true');
+      expect(at('palette-layout-named')!.getAttribute('aria-pressed')).toBe('true');
+
+      at('palette-layout-dense')!.click();
+      at<HTMLInputElement>('palette-send-mark')!.click();
+      fixture.detectChanges();
+      expect(at('palette-layout-dense')!.getAttribute('aria-pressed')).toBe('true');
+      expect(at('palette-line-name')!.textContent).toBe('2d6+7 斬る');
+      expect(at('palette-line-send')).toBeNull();
+
+      component.searchQuery.set('斬る');
+      fixture.detectChanges();
+      expect(at('palette-search-results')!.textContent).toContain('2d6+7 斬る');
+      expect(at('palette-line-send')).toBeNull();
+    });
+
+    it('is not offered while the palette is written', () => {
+      component.toggleEditMode();
+      fixture.detectChanges();
+
+      expect(at('palette-look')).toBeNull();
+    });
+  });
+
   describe('rewriting the palette', () => {
     let char: GameCharacter;
 

@@ -5847,7 +5847,19 @@
         "panelTitleMany": "{{name}} ほか{{count}}体のチャットパレット",
         "close": "閉じる",
         "closeOthers": "ほかを閉じる",
-        "closeAll": "すべて閉じる"
+        "closeAll": "すべて閉じる",
+        "look": {
+          "title": "パレットの表示",
+          "open": "パレットの表示を変える",
+          "layout": "並べ方",
+          "layout_named": "標準",
+          "layoutHint_named": "名前を左、式を右に出します",
+          "layout_dense": "コンパクト",
+          "layoutHint_dense": "行を書いたまま、間を詰めて出します",
+          "wraps": "長い行を折り返す",
+          "sendMark": "行の右に送るボタンを出す",
+          "sendMarkHint": "消しても、同じ行を続けて2回押すと送れます"
+        }
       },
       "messageSetting": {
         "sectionChatTools": "チャットツール",

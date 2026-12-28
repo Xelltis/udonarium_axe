@@ -1,5 +1,6 @@
 import { signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { PaletteLookService } from '@axe/application/chat/palette-look.service';
 import { HotbarFillService } from '@axe/application/hotbar/hotbar-fill.service';
 import { RolePermissionService } from '@axe/application/permission/role-permission.service';
 import { ObjectChangeService } from '@axe/application/sync/object-change.service';
@@ -107,6 +108,50 @@ describe('ChatPaletteListComponent', () => {
     expect(read(1)).toBe('攻撃 | 2d6+3');
     expect(put(1).title).toBe('2d6+3 攻撃');
     expect(line(2).textContent).toBe('//修正=2');
+  });
+
+  describe('drawn as the reader has it', () => {
+    const look = () => TestBed.inject(PaletteLookService);
+    const written = '2d6+{探索合計}=>　\\n【探索判定】　道具を使う';
+
+    beforeEach(() => speakWith(`//探索合計=9\n◆探索\n\n${written}`));
+
+    it('lists lines as they are written where they are to stand close together, and says them the same', () => {
+      expect(read(3)).toBe('【探索判定】　道具を使う | 2d6+9=>');
+      put(3).click();
+      look().setLayout('dense');
+      fixture.detectChanges();
+
+      expect([...put(3).querySelectorAll('span')].map((part) => part.textContent)).toEqual([written]);
+      expect(put(3).title).toBe(written);
+      put(3).click();
+      mark(3).click();
+      expect(picked.map(({ row }) => row.text)).toEqual([written, written]);
+      expect(said.map(({ row }) => row.text)).toEqual([written]);
+    });
+
+    it('keeps a long line to one row or lets it go on to the next, as asked for in each way', () => {
+      const cut = () => put(3).matches('.text-ellipsis, :has(.text-ellipsis)');
+      const shown: boolean[] = [];
+      for (const layout of ['named', 'dense'] as const) {
+        look().setLayout(layout);
+        for (const wraps of [true, false]) {
+          look().setWraps(wraps);
+          fixture.detectChanges();
+          shown.push(cut());
+        }
+      }
+      expect(shown).toEqual([false, true, false, true]);
+    });
+
+    it('leaves out the mark that sends a line at one press', () => {
+      expect(mark(3)).not.toBeNull();
+      look().setSendMark(false);
+      fixture.detectChanges();
+
+      expect(mark(3)).toBeNull();
+      expect(put(3)).not.toBeNull();
+    });
   });
 
   it('hands on a line to say as it is pressed, and nothing for a heading or a variable', () => {

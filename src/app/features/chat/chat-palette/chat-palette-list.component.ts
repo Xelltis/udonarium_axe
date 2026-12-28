@@ -11,13 +11,20 @@ import {
   signal,
   viewChild,
 } from '@angular/core';
+import { PaletteLookService } from '@axe/application/chat/palette-look.service';
 import { TRANSLATE_FN } from '@axe/application/i18n/translate.token';
 import { ContextMenuService } from '@axe/application/ui/context-menu.service';
 import { type ObservedSize, observeSize } from '@axe/core/util/observe-size';
 import type { PaletteLineFace } from '@axe/domain/chat/palette-line-face';
 import { PaletteRow } from '@axe/domain/chat/palette-rows';
-import { PALETTE_FLOW_CLASS, paletteColumnPx, scrollAcrossByWheel } from '@axe/features/chat/chat-palette/palette-flow';
+import {
+  PALETTE_FLOW_CLASS,
+  paletteColumnPx,
+  paletteLineRoom,
+  scrollAcrossByWheel,
+} from '@axe/features/chat/chat-palette/palette-flow';
 import { PaletteLineCarryDirective } from '@axe/features/chat/chat-palette/palette-line-carry.directive';
+import { paletteLineClasses } from '@axe/features/chat/chat-palette/palette-line-look';
 import { PaletteLineMenuService } from '@axe/features/chat/chat-palette/palette-line-menu.service';
 import { PaletteListView } from '@axe/features/chat/chat-palette/palette-list-view';
 import { TranslocoModule } from '@jsverse/transloco';
@@ -37,8 +44,9 @@ const RUNS_ON_LEAST_PX = 12;
  * which may be picked out.
  *
  * A line shows its name first and whole, going on to a second row where it is long, and its command with
- * its references filled in at the right of it, as the name is what tells it from the others. Its mark at
- * the end says it at one press. What either does is the lister's to say.
+ * its references filled in at the right of it, as the name is what tells it from the others. A reader may
+ * have it on one row, or listed as it is written, instead (see `PaletteLookService`). Its mark at the end
+ * says it at one press. What either does is the lister's to say.
  */
 @Component({
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -51,6 +59,7 @@ export class ChatPaletteListComponent {
   private readonly contextMenuService = inject(ContextMenuService);
   private readonly lineMenu = inject(PaletteLineMenuService);
   private readonly t = inject(TRANSLATE_FN);
+  protected readonly look = inject(PaletteLookService);
 
   /** The palette listed, with the tab open and the folds it is read with. */
   readonly view = input.required<PaletteListView>();
@@ -80,13 +89,19 @@ export class ChatPaletteListComponent {
   /** How wide its columns are drawn, in px, or null for lines down one. */
   protected readonly columnPx = computed(() => {
     if (!this.flows()) return null;
+    const look = { dense: this.look.dense(), wraps: this.look.wraps() };
+    const rows = this.view().drawnRows();
     return paletteColumnPx(
-      this.view()
-        .drawnRows()
-        .filter((row) => row.kind !== 'empty').length,
-      this.size()
+      look.dense ? rows.length : rows.filter((row) => row.kind !== 'empty').length,
+      this.size(),
+      paletteLineRoom(look)
     );
   });
+
+  /** The classes the lines to say are drawn with. */
+  protected readonly classes = computed(() =>
+    paletteLineClasses({ dense: this.look.dense(), wraps: this.look.wraps() }, this.flows())
+  );
 
   private readonly hasMore = signal(false);
   /**
@@ -104,6 +119,7 @@ export class ChatPaletteListComponent {
       read: () => {
         const { width } = this.size();
         this.view().faces();
+        this.classes();
         // The columns are as wide as they stay only once the strip has been measured.
         if (this.columnPx() !== null && width === 0) return;
         this.measureRunsOn();

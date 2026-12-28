@@ -67,6 +67,7 @@ export const STORAGE_KEYS = {
   panelPlaces: 'ui-panel-places',
   panelTransparency: 'ui-panel-transparency',
   paletteFolds: 'ui-palette-folds',
+  paletteLook: 'ui-palette-look',
   personalVolumes: 'audio-personal-volumes',
   pieceOverlay: 'ui-piece-overlay',
   portraitListSize: 'ui-portrait-list-size',

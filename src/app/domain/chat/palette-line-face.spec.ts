@@ -17,6 +17,12 @@ describe('paletteLineFace', () => {
     expect(paletteLineFace('1d100<={SAN} SANチェック')).toEqual({ name: 'SANチェック', formula: '1d100<={SAN}' });
   });
 
+  it('leaves the breaks written in a line out of its name', () => {
+    expect(paletteLineFace('2d6+9=>　\\n【探索判定】')).toEqual({ name: '【探索判定】', formula: '2d6+9=>' });
+    expect(paletteLineFace('2d6+9 剣で斬る\\n　渾身の一撃')).toEqual({ name: '剣で斬る 渾身の一撃', formula: '2d6+9' });
+    expect(paletteLineFace('2d6+9 \\n')).toBeNull();
+  });
+
   it('counts how often a line is rolled, and what aims it, to its command', () => {
     expect(paletteLineFace('x3 2d6+5 斬撃')).toEqual({ name: '斬撃', formula: 'x3 2d6+5' });
     expect(paletteLineFace('2d6+5 ta:範囲 全体攻撃')).toEqual({ name: '全体攻撃', formula: '2d6+5 ta:範囲' });

@@ -5847,7 +5847,19 @@
         "panelTitleMany": "{{name}}和另外{{count}}個棋子的發言範本",
         "close": "關閉",
         "closeOthers": "關閉其他",
-        "closeAll": "全部關閉"
+        "closeAll": "全部關閉",
+        "look": {
+          "title": "範本的顯示",
+          "open": "變更範本的顯示",
+          "layout": "排列方式",
+          "layout_named": "標準",
+          "layoutHint_named": "名稱在左，算式在右",
+          "layout_dense": "緊湊",
+          "layoutHint_dense": "依原樣顯示每一行，並縮小間距",
+          "wraps": "長行自動換行",
+          "sendMark": "在每行右側顯示傳送按鈕",
+          "sendMarkHint": "隱藏後，連續按兩次同一行仍可傳送"
+        }
       },
       "messageSetting": {
         "sectionChatTools": "聊天工具",

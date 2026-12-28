@@ -5847,7 +5847,19 @@
         "panelTitleMany": "{{name}}和另外{{count}}个棋子的发言模板",
         "close": "关闭",
         "closeOthers": "关闭其他",
-        "closeAll": "全部关闭"
+        "closeAll": "全部关闭",
+        "look": {
+          "title": "模板的显示",
+          "open": "更改模板的显示",
+          "layout": "排列方式",
+          "layout_named": "标准",
+          "layoutHint_named": "名称在左，算式在右",
+          "layout_dense": "紧凑",
+          "layoutHint_dense": "按原样显示每一行，并缩小间距",
+          "wraps": "长行自动换行",
+          "sendMark": "在每行右侧显示发送按钮",
+          "sendMarkHint": "隐藏后，连续按两次同一行仍可发送"
+        }
       },
       "messageSetting": {
         "sectionChatTools": "聊天工具",

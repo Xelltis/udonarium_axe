@@ -23,6 +23,7 @@ import { ChatGameTypeService } from '@axe/application/chat/chat-game-type.servic
 import { ChatLintService } from '@axe/application/chat/chat-lint.service';
 import { ChatMessageService } from '@axe/application/chat/chat-message.service';
 import { ChatPaletteWriteService } from '@axe/application/chat/chat-palette-write.service';
+import { PaletteLookService } from '@axe/application/chat/palette-look.service';
 import { LanguageService } from '@axe/application/i18n/language.service';
 import { TRANSLATE_FN } from '@axe/application/i18n/translate.token';
 import { ObjectChangeService } from '@axe/application/sync/object-change.service';
@@ -51,8 +52,10 @@ import { ChatPaletteTabService } from '@axe/features/chat/chat-palette/chat-pale
 import { PaletteEditorMount } from '@axe/features/chat/chat-palette/palette-editor-mount';
 import { PALETTE_FLOW_CLASS, scrollAcrossByWheel } from '@axe/features/chat/chat-palette/palette-flow';
 import { PaletteLineCarryDirective } from '@axe/features/chat/chat-palette/palette-line-carry.directive';
+import { paletteLineClasses } from '@axe/features/chat/chat-palette/palette-line-look';
 import { PaletteLineMenuService } from '@axe/features/chat/chat-palette/palette-line-menu.service';
 import { PaletteListView } from '@axe/features/chat/chat-palette/palette-list-view';
+import { PaletteLookPanelComponent } from '@axe/features/chat/chat-palette/palette-look-panel.component';
 import { GameDataElementComponent } from '@axe/features/data-element/game-data-element/game-data-element.component';
 import { UiEmptyStateComponent } from '@axe/ui/components/empty-state/empty-state.component';
 import { ComposingMarkDirective } from '@axe/ui/directives/composing-mark.directive';
@@ -81,6 +84,7 @@ const PALETTE_TEXT_ATTR = 'data-chat-palette-text';
   imports: [
     ComposingMarkDirective,
     PaletteLineCarryDirective,
+    PaletteLookPanelComponent,
     TextTooltipDirective,
     FormsModule,
     ChatPaletteListComponent,
@@ -105,6 +109,7 @@ export class ChatPaletteColumnComponent {
   private readonly tabMemory = inject(ChatPaletteTabService);
   private readonly concealment = inject(ConcealmentService);
   private readonly t = inject(TRANSLATE_FN);
+  protected readonly look = inject(PaletteLookService);
 
   /** The piece whose palette this is. */
   readonly piece = input.required<GameCharacter>();
@@ -340,6 +345,11 @@ export class ChatPaletteColumnComponent {
   }
 
   protected readonly flowClass = PALETTE_FLOW_CLASS;
+
+  /** The classes the lines found are drawn with, as those of the list are. */
+  protected readonly classes = computed(() =>
+    paletteLineClasses({ dense: this.look.dense(), wraps: this.look.wraps() }, this.flows())
+  );
 
   /**
    * The keys of the search box: the arrows move through the results, Enter tells of the one picked out

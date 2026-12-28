@@ -64,6 +64,7 @@ describe('the keys the app keeps settings under in the browser', () => {
       panelPlaces: 'ui-panel-places',
       panelTransparency: 'ui-panel-transparency',
       paletteFolds: 'ui-palette-folds',
+      paletteLook: 'ui-palette-look',
       personalVolumes: 'audio-personal-volumes',
       pieceOverlay: 'ui-piece-overlay',
       portraitListSize: 'ui-portrait-list-size',
