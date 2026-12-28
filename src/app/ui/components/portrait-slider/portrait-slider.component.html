@@ -1,6 +1,6 @@
 @if (foldered()) {
   <portrait-folder-button
-    class="border-ui-border-panel bg-ui-elevated text-ui-text hover:border-ui-accent rounded-ui-sm block h-5 max-w-18 shrink-0 border border-solid pl-1 text-[10px]/none"
+    class="border-ui-border-panel bg-ui-elevated text-ui-text hover:border-ui-accent rounded-ui-sm block h-5 max-w-18 min-w-9 shrink-0 border border-solid pl-1 text-[10px]/none @max-[168px]/portraits:max-w-14"
     [shelf]="shelf()"
     [changeable]="mayKeep()"
     (picked)="folderPicked.emit($event)"
@@ -10,7 +10,7 @@
 <input
   type="range"
   class="portrait-slider m-0 h-4 w-24 min-w-10 cursor-pointer appearance-none bg-transparent p-0 [-webkit-appearance:none]"
-  [class.min-w-6!]="foldered() && shelf().folders.length > 0"
+  [class.min-w-6!]="besideFolder()"
   min="0"
   [max]="last()"
   step="1"
@@ -24,16 +24,25 @@
 <button
   #opener
   type="button"
-  class="text-ui-muted hover:text-ui-accent m-0 flex min-w-0 cursor-pointer items-center gap-1.5 border-none bg-transparent p-0 leading-none transition-colors"
+  class="border-ui-border-panel bg-ui-elevated text-ui-muted hover:border-ui-accent hover:text-ui-accent rounded-ui-sm touch-target relative m-0 flex h-5 min-w-fit cursor-pointer items-center gap-1 border border-solid px-1 leading-none transition-colors"
+  [ngClass]="besideFolder() ? '@min-[232px]/portraits:min-w-18' : '@min-[168px]/portraits:min-w-18'"
   data-testid="portrait-slider-list"
+  [class.border-ui-accent!]="isOpen()"
   [class.text-ui-accent!]="isOpen()"
   [title]="'ui.portraitPicker.open' | transloco: { name: label }"
   aria-haspopup="listbox"
   [attr.aria-expanded]="isOpen()"
   (click)="toggleList()"
 >
-  <span class="shrink-0 text-[10px] tabular-nums">{{ selectedIndex() + 1 }}/{{ shelf().choices.length }}</span>
-  <span class="text-ui-text min-w-0 truncate text-[11px]/none">{{ label }}</span>
+  <i class="material-icons shrink-0 text-[14px]!" aria-hidden="true">photo_library</i>
+  <span class="shrink-0 text-[10px] tabular-nums" [class]="besideFolder() ? '@max-[168px]/portraits:hidden' : ''"
+    >{{ selectedIndex() + 1 }}/{{ shelf().choices.length }}</span
+  >
+  <span
+    class="text-ui-text min-w-0 truncate text-[11px]/none"
+    [class]="besideFolder() ? '@max-[232px]/portraits:hidden' : '@max-[168px]/portraits:hidden'"
+    >{{ label }}</span
+  >
 </button>
 <portrait-list
   [shelf]="shelf()"

@@ -10,8 +10,9 @@
 </button>
 <button
   type="button"
-  class="m-0 min-w-0 flex-1 cursor-pointer truncate border-none bg-transparent p-0 text-center text-[10px]/none text-white/90 transition-colors hover:text-white"
-  [class.text-ui-accent!]="isOpen()"
+  class="rounded-ui-sm m-0 h-3.5 min-w-0 flex-1 cursor-pointer truncate border-none bg-white/20 px-0.5 py-0 text-center text-[10px]/none text-white/90 transition-colors hover:bg-white/35 hover:text-white"
+  data-testid="portrait-picker-list"
+  [class.bg-white/35!]="isOpen()"
   [title]="'ui.portraitPicker.open' | transloco: { name: label() }"
   aria-haspopup="listbox"
   [attr.aria-expanded]="isOpen()"

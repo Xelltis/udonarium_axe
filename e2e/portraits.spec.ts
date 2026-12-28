@@ -124,7 +124,7 @@ test.describe('keeping the portraits of a piece', () => {
 
     await novel.getByTestId('vn-portrait-list').click();
     await novel.getByTestId('portrait-list').getByRole('option').nth(3).click();
-    await expect(novel.getByTestId('vn-portrait-list')).toHaveText('4/5');
+    await expect(novel.getByTestId('vn-portrait-list')).toContainText('4/5');
 
     const input = vnMessageInput(page);
     await input.fill('この姿でいこう');
