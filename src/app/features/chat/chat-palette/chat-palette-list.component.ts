@@ -1,4 +1,5 @@
 import {
+  afterRenderEffect,
   ChangeDetectionStrategy,
   Component,
   computed,
@@ -26,6 +27,9 @@ export interface PaletteLinePress {
   readonly row: PaletteRow;
   readonly byTouch: boolean;
 }
+
+/** The least there has to be past the end of the list, in px, to be worth going to: half a line. */
+const RUNS_ON_LEAST_PX = 12;
 
 /**
  * The lines of a piece's chat palette, as the palette lists them: its tabs, the headings and
@@ -70,10 +74,7 @@ export class ChatPaletteListComponent {
 
   private readonly list = viewChild.required<ElementRef<HTMLDivElement>>('list');
 
-  /**
-   * How large the list is drawn, in px, the bar it is scrolled by counted in; 0 until it is measured, as it is while
-   * its lines run on in columns.
-   */
+  /** How large the list is drawn, in px, the bar it is scrolled by counted in; 0 until it is measured. */
   private readonly size = signal<ObservedSize>({ width: 0, height: 0 });
 
   /** How wide its columns are drawn, in px, or null for lines down one. */
@@ -87,12 +88,34 @@ export class ChatPaletteListComponent {
     );
   });
 
+  private readonly hasMore = signal(false);
+  /**
+   * Whether there is more of the list than is in sight, so that there is somewhere in it to go to. While the list
+   * is out of sight altogether, as behind what a search found, it stays as it was.
+   */
+  readonly runsOn = this.hasMore.asReadonly();
+
   constructor() {
     effect((onCleanup) => {
-      if (!this.flows()) return;
       const list = this.list().nativeElement;
       onCleanup(observeSize(list, () => this.size.set({ width: list.offsetWidth, height: list.offsetHeight })));
     });
+    afterRenderEffect({
+      read: () => {
+        const { width } = this.size();
+        this.view().faces();
+        // The columns are as wide as they stay only once the strip has been measured.
+        if (this.columnPx() !== null && width === 0) return;
+        this.measureRunsOn();
+      },
+    });
+  }
+
+  private measureRunsOn(): void {
+    const list = this.list().nativeElement;
+    if (list.clientHeight === 0) return;
+    const more = this.flows() ? list.scrollWidth - list.clientWidth : list.scrollHeight - list.clientHeight;
+    this.hasMore.set(more >= RUNS_ON_LEAST_PX);
   }
 
   /** Whether the pointer last put down on a line was a finger. */

@@ -12,6 +12,7 @@ import {
   type PaletteLinePress,
 } from '@axe/features/chat/chat-palette/chat-palette-list.component';
 import { PaletteListView } from '@axe/features/chat/chat-palette/palette-list-view';
+import { measureScrolled } from '@axe/testing/list-room';
 import { TEST_PROVIDERS } from '@axe/testing/test-providers';
 
 describe('ChatPaletteListComponent', () => {
@@ -126,6 +127,73 @@ describe('ChatPaletteListComponent', () => {
 
     expect(line(1).classList).toContain('bg-ui-accent-bg!');
     expect(line(0).classList).not.toContain('bg-ui-accent-bg!');
+  });
+
+  it('picks out the heading it is told to, for the one jumped to to be seen where the list goes no further', () => {
+    speakWith('◆戦闘\n2d6+3 攻撃\n◆技能\n1d100<=50');
+    fixture.componentRef.setInput('selectedLine', 2);
+    fixture.detectChanges();
+
+    expect(line(2).classList).toContain('bg-ui-accent-bg!');
+    expect(line(0).classList).not.toContain('bg-ui-accent-bg!');
+  });
+
+  describe('telling whether there is more of it than is in sight', () => {
+    const LINES = '◆戦闘\n2d6+3 攻撃\n◆技能\n1d100<=50';
+    const runsOn = () => fixture.componentInstance.runsOn();
+
+    it('has more once its lines are past the room it has, by more than a hair', () => {
+      measureScrolled(303);
+      speakWith(LINES);
+      expect(runsOn()).toBe(false);
+
+      measureScrolled(340);
+      line(0).click();
+      fixture.detectChanges();
+      expect(runsOn()).toBe(true);
+
+      measureScrolled(300);
+      line(0).click();
+      fixture.detectChanges();
+      expect(runsOn()).toBe(false);
+    });
+
+    it('stays as it was while the list is out of sight', () => {
+      measureScrolled(340);
+      speakWith(LINES);
+      vi.spyOn(Element.prototype, 'scrollHeight', 'get').mockReturnValue(0);
+      vi.spyOn(HTMLElement.prototype, 'clientHeight', 'get').mockReturnValue(0);
+      line(0).click();
+      fixture.detectChanges();
+
+      expect(runsOn()).toBe(true);
+    });
+
+    it('goes by how far it runs across in a strip, once the strip has been measured', () => {
+      let tell: () => void = () => undefined;
+      vi.stubGlobal(
+        'ResizeObserver',
+        class {
+          constructor(told: (entries: unknown[]) => void) {
+            tell = () => told([{ contentRect: { width: 300, height: 200 } }]);
+          }
+          observe(): void {}
+          disconnect(): void {}
+        }
+      );
+      measureScrolled(300);
+      vi.spyOn(Element.prototype, 'scrollWidth', 'get').mockReturnValue(900);
+      const width = vi.spyOn(HTMLElement.prototype, 'offsetWidth', 'get').mockReturnValue(300);
+      fixture.componentRef.setInput('flows', true);
+      speakWith(LINES);
+      expect(runsOn()).toBe(false);
+
+      tell();
+      fixture.detectChanges();
+      expect(runsOn()).toBe(true);
+      width.mockRestore();
+      vi.unstubAllGlobals();
+    });
   });
 
   it('folds the lines under a heading pressed, and keeps the fold for the piece of that name', () => {

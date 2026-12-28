@@ -203,8 +203,6 @@ describe('ChatPaletteComponent', () => {
 
     it('goes in from a search pressed or taken with Enter, which sends nothing', () => {
       const send = vi.spyOn(component.chatInputComponent()!, 'sendChat').mockImplementation(() => undefined);
-      root().querySelector<HTMLElement>('[data-testid="palette-search-open"]')!.click();
-      fixture.detectChanges();
       const search = root().querySelector<HTMLInputElement>('[data-testid="palette-search"]')!;
       search.value = '回避';
       search.dispatchEvent(new Event('input'));

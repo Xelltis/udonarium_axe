@@ -12,6 +12,7 @@ import { PeerCursor } from '@axe/domain/peer/peer-cursor';
 import { PeerRole } from '@axe/domain/peer/peer-role';
 import { CHAT_EDITOR_LOADER, type ChatEditorModule } from '@axe/features/chat/chat-editor/chat-editor-loader';
 import { ChatPaletteColumnComponent } from '@axe/features/chat/chat-palette/chat-palette-column.component';
+import { measureScrolled } from '@axe/testing/list-room';
 import { TEST_PROVIDERS } from '@axe/testing/test-providers';
 import { TranslocoService } from '@jsverse/transloco';
 
@@ -156,6 +157,7 @@ describe('ChatPaletteColumnComponent', () => {
     });
 
     it('jumps to a heading of the tab open from the row of them over its lines', () => {
+      measureScrolled(900);
       speakerWithTabs();
       fixture.detectChanges();
       expect(root().querySelector('[data-testid="palette-heading-chip"]')).toBeNull();
@@ -250,6 +252,31 @@ describe('ChatPaletteColumnComponent', () => {
         chip.textContent?.trim()
       );
     const menuButton = () => root().querySelector<HTMLElement>('[data-testid="palette-headings-menu"]');
+
+    beforeEach(() => measureScrolled(900));
+
+    it('shows none of them while the whole palette is in sight, the search in their place', () => {
+      measureScrolled(300);
+      speakerWith('◆戦闘\n■攻撃\n2d6+3 攻撃\n◆技能\n1d100<=50');
+
+      expect(chips()).toEqual([]);
+      expect(menuButton()).toBeNull();
+      expect(root().querySelector('[data-testid="palette-search"]')).not.toBeNull();
+    });
+
+    it('brings the one pressed to the top of the list, with the lines under it', () => {
+      speakerWith('◆戦闘\n2d6+3 攻撃\n◆技能\n■知覚\n1d100<=50');
+      const heading = (line: number) =>
+        root().querySelector<HTMLElement>(`[data-testid="palette-heading"][data-line="${line}"]`)!;
+      const gone = [2, 3].map((line) => vi.spyOn(heading(line), 'scrollIntoView').mockImplementation(() => undefined));
+      root().querySelectorAll<HTMLElement>('[data-testid="palette-heading-chip"]')[1].click();
+      expect(gone[0]).toHaveBeenCalledWith({ block: 'start', inline: 'start' });
+
+      const open = vi.spyOn(TestBed.inject(ContextMenuService), 'open').mockImplementation(() => undefined);
+      menuButton()!.click();
+      open.mock.calls[0][1][2].action!();
+      expect(gone[1]).toHaveBeenCalledWith({ block: 'start', inline: 'start' });
+    });
 
     it('shows them in a row over the lines, with those under another in a menu', () => {
       speakerWith('◆戦闘\n2d6+3 攻撃\n◆技能\n1d100<=50');
@@ -446,6 +473,7 @@ describe('ChatPaletteColumnComponent', () => {
     });
 
     it('lists the sub-headings in the headings menu, set in after their mark', () => {
+      measureScrolled(900);
       speaker();
       const open = vi.spyOn(TestBed.inject(ContextMenuService), 'open').mockImplementation(() => undefined);
 

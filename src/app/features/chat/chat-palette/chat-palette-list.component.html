@@ -41,6 +41,7 @@
       <div
         class="touch-target text-ui-accent hover:bg-ui-hover relative box-border flex cursor-pointer break-inside-avoid break-after-avoid items-center px-2 pt-0.75 pb-0.5 text-[12px] leading-[1.6] font-bold whitespace-pre select-none pointer-coarse:min-h-8"
         [class.pl-5!]="!!row.parent"
+        [class.bg-ui-accent-bg!]="selectedLine() === row.lineIndex"
         role="button"
         tabindex="0"
         data-testid="palette-heading"

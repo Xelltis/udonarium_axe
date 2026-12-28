@@ -6,6 +6,7 @@ import { GameCharacter } from '@axe/domain/character/game-character';
 import { PeerCursor } from '@axe/domain/peer/peer-cursor';
 import { ChatPalettePaneComponent } from '@axe/features/chat/chat-palette/chat-palette-pane.component';
 import { PaletteDesk } from '@axe/features/chat/chat-palette/palette-desk';
+import { measureScrolled } from '@axe/testing/list-room';
 import { TEST_PROVIDERS } from '@axe/testing/test-providers';
 
 describe('ChatPalettePaneComponent', () => {
@@ -152,6 +153,7 @@ describe('ChatPalettePaneComponent', () => {
   });
 
   it('has what finds a line in the one row of a strip, and in a row of its own over the lines elsewhere', async () => {
+    measureScrolled(900);
     desk.open(piece('騎士', '◆攻撃\n2d6 斬る').identifier);
     fixture.detectChanges();
     const inFirstRow = () =>

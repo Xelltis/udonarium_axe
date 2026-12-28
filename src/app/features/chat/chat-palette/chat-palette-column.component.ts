@@ -201,18 +201,23 @@ export class ChatPaletteColumnComponent {
   /** The headings of the tab open, sub-headings among them. */
   readonly paletteHeadings = this.listView.headings;
 
-  /** The headings drawn in a row beside or over the list to jump to, less those that stand under another where a menu has them. */
+  /**
+   * The headings there are to jump to: none while the whole of the list is in sight, where a jump would lead nowhere.
+   */
+  private readonly headingsToReach = computed(() => (this.paletteList()?.runsOn() ? this.paletteHeadings() : []));
+
+  /** Those drawn in a row beside or over the list, less those that stand under another where a menu has them. */
   protected readonly headingChips = computed(() =>
-    this.paletteHeadings().filter((row) => !row.parent || this.windowed())
+    this.headingsToReach().filter((row) => !row.parent || this.windowed())
   );
 
   /**
    * Whether the headings open from a button: for the sub-headings the row leaves out, and in a strip, whose
-   * row shows only as many as the pieces before it leave room for. The menu behind it is drawn in the window the app started in, so a palette in a window of
-   * its own has none.
+   * row shows only as many as the pieces before it leave room for. The menu behind it is drawn in the window the app
+   * started in, so a palette in a window of its own has none.
    */
   protected readonly headingsOpen = computed(
-    () => !this.windowed() && this.paletteHeadings().length > (this.flows() ? 0 : this.headingChips().length)
+    () => !this.windowed() && this.headingsToReach().length > (this.flows() ? 0 : this.headingChips().length)
   );
 
   /** What is typed into the search box. */
@@ -472,7 +477,7 @@ export class ChatPaletteColumnComponent {
         name: this.headingIndexName(row, bullet),
         line: row.lineIndex,
         action: () => {
-          if (!this.destroyRef.destroyed) this.goToLine(row.lineIndex);
+          if (!this.destroyRef.destroyed) this.goToLine(row.lineIndex, 'start');
         },
       })),
       this.t('feature.chat.palette.indexTitle')

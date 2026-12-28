@@ -234,7 +234,8 @@ test.describe('the palette of a piece in the chat window', () => {
   test('finds a line from a word of it, and takes the one picked by key into the box', async ({ page }) => {
     await writePalette(page, pane, '◆戦闘\n2d6+1 斬りつける\n◆探索\n2d6+3 聞き耳を立てる');
 
-    await pane.getByTestId('palette-search-open').click();
+    // The whole of it is in sight, with nowhere to jump to: the search stands where the names of the headings would.
+    await expect(pane.getByTestId('palette-heading-chip')).toHaveCount(0);
     const search = pane.getByTestId('palette-search');
     await search.fill('聞き耳');
     await expect(pane.getByTestId('palette-search-results')).toContainText('聞き耳を立てる2d6+3');
