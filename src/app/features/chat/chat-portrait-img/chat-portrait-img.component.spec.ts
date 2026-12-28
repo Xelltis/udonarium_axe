@@ -226,6 +226,14 @@ describe('ChatPortraitImageComponent', () => {
         expect(pictures().map(({ foot }) => foot)).toEqual([-28, -28]);
       });
 
+      it('works out the portraits no more as the character moves about and is hurt', () => {
+        const before = component.portraitSlots();
+        objectChange.notifyChanged(mira.identifier);
+        fixture.detectChanges();
+
+        expect(component.portraitSlots()).toBe(before);
+      });
+
       it('counts in how large the character is kept at itself, for everyone in the room', () => {
         setPortraitScale(mira.imageDataElement!, 0.5);
         objectChange.notifyChanged(mira.identifier);

@@ -27,6 +27,7 @@ import { ThemeService } from '@axe/application/ui/theme.service';
 import { VisualNovelModeService } from '@axe/application/ui/visual-novel-mode.service';
 import { ImageStorage } from '@axe/core/storage/image-storage';
 import { ObjectStore } from '@axe/core/sync/object-store';
+import { sameList } from '@axe/core/util/same-list';
 import { GameCharacter } from '@axe/domain/character/game-character';
 import { showsPictureLook } from '@axe/domain/character/picture-look-of';
 import { portraitScaleOf } from '@axe/domain/character/portrait-folders';
@@ -191,17 +192,44 @@ export class ChatPortraitImageComponent {
     return this.staged() ? stagedPortraitHeight(set, this.dock.tableRange().height) : set;
   }
 
+  /** The picture standing in each slot, by its URL; empty where none does. */
+  private readonly slotPictures = computed(
+    () => {
+      this.version();
+      this.fileVer();
+      const pictures = this.chatTab?.imageIdentifier ?? [];
+      return Array.from({ length: PORTRAIT_COUNT }, (_, pos) => this.imageStorage.get(pictures[pos] || '')?.url ?? '');
+    },
+    { equal: sameList }
+  );
+
+  /** The line that stood the picture in each slot there; null where it has gone, or no picture stands. */
+  private readonly slotLines = computed(() => {
+    this.version();
+    const standing = this.slotPictures().flatMap((url, pos) => (url ? [pos] : []));
+    return this.chatTab ? portraitSlotLines(this.chatTab, standing) : [];
+  });
+
   /**
-   * How large the character standing in a slot stands beside the others: as this reader has those of its
+   * How large the character standing in each slot stands beside the others: as this reader has those of its
    * name, and as it is kept at itself for everyone in the room, as in novel mode. One whose line has gone
-   * from the tab stands by its name alone.
+   * from the tab stands by its name alone. Told only as one of them changes, as the pieces it reads are
+   * moved and hurt all the time.
    */
-  private scaleOf(name: string, sendFrom: string): number {
-    const piece = this.objectStore.get(sendFrom);
-    if (!(piece instanceof GameCharacter)) return this.scales.scaleOf(name) / 100;
-    this.objectChange.versionOf(piece.identifier)();
-    return (this.scales.scaleOf(name) / 100) * portraitScaleOf(piece.imageDataElement);
-  }
+  private readonly slotScales = computed(
+    () => {
+      this.version();
+      const lines = this.slotLines();
+      return (this.chatTab?.imageCharacterName ?? []).map((name, pos) => {
+        const own = this.scales.scaleOf(name) / 100;
+        const piece = this.objectStore.get(lines[pos]?.sendFrom ?? '');
+        if (!(piece instanceof GameCharacter)) return own;
+        this.objectChange.versionOf(piece.identifier)();
+        return own * portraitScaleOf(piece.imageDataElement);
+      });
+    },
+    { equal: sameList }
+  );
 
   readonly isPortraitDispMode = computed<boolean>(() => {
     this.chatTabListVersion();
@@ -224,15 +252,10 @@ export class ChatPortraitImageComponent {
   readonly portraitSlots = computed<PortraitSlot[]>(() => {
     this.version();
     this.chatTabListVersion();
-    this.fileVer();
     const chatTab = this.chatTab;
-    const names = chatTab?.imageCharacterName ?? [];
-    const urls = Array.from({ length: PORTRAIT_COUNT }, (_, pos) => {
-      const picture = chatTab?.imageIdentifier?.[pos] ?? '';
-      return (picture ? this.imageStorage.get(picture)?.url : '') ?? '';
-    });
-    const standing = urls.flatMap((url, pos) => (url ? [pos] : []));
-    const lines = chatTab ? portraitSlotLines(chatTab, standing) : [];
+    const urls = this.slotPictures();
+    const lines = this.slotLines();
+    const scales = this.slotScales();
     const slots: PortraitSlot[] = [];
 
     for (let pos = 0; pos < PORTRAIT_COUNT; pos++) {
@@ -243,7 +266,7 @@ export class ChatPortraitImageComponent {
 
       let height = 0;
       if (chatTab?.portraitDisplayFlag && chatTab.isPortraitPosVisible(pos)) {
-        height = this.standingHeight(this.scaleOf(names[pos] ?? '', lines[pos]?.sendFrom ?? ''));
+        height = this.standingHeight(scales[pos] ?? 1);
       }
 
       const effects = imageFileUrl ? `${lines[pos]?.pictureEffects ?? ''}` : '';
