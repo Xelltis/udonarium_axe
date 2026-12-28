@@ -39,7 +39,7 @@
     @if (row.kind === 'heading') {
       @let folded = palette.isFolded(row);
       <div
-        class="touch-target text-ui-accent hover:bg-ui-hover relative box-border flex cursor-pointer break-inside-avoid break-after-avoid items-center px-2 pt-0.75 pb-0.5 text-[12px] leading-[1.6] font-bold whitespace-pre select-none pointer-coarse:min-h-8"
+        class="touch-target text-ui-accent hover:bg-ui-hover relative box-border flex cursor-pointer break-inside-avoid break-after-avoid items-center px-2 pt-0.75 pb-0.5 text-[12px]/[1.6] font-bold whitespace-pre select-none pointer-coarse:min-h-8"
         [class.pl-5!]="!!row.parent"
         [class.bg-ui-accent-bg!]="selectedLine() === row.lineIndex"
         role="button"
@@ -63,7 +63,7 @@
       </div>
     } @else if (row.kind === 'variable') {
       <div
-        class="text-ui-dim box-border cursor-default break-inside-avoid overflow-hidden px-2 py-0.5 text-[11.5px] leading-[1.6] text-ellipsis whitespace-pre italic select-none"
+        class="text-ui-dim box-border cursor-default break-inside-avoid overflow-hidden px-2 py-0.5 text-[11.5px]/[1.6] text-ellipsis whitespace-pre italic select-none"
         [attr.data-line]="row.lineIndex"
         [textContent]="row.text"
       ></div>
@@ -85,7 +85,7 @@
           type="button"
           data-testid="palette-line-put"
           [class]="flows() ? 'min-h-6 py-0.5' : 'min-h-6.75 py-0.75'"
-          class="text-ui-text m-0 block min-w-0 flex-1 cursor-pointer rounded-none border-none bg-transparent pr-0 pl-2.25 text-left text-[13px] leading-normal font-normal wrap-anywhere whitespace-pre-wrap hover:shadow-none pointer-coarse:min-h-11 pointer-coarse:text-[14px]"
+          class="text-ui-text m-0 block min-w-0 flex-1 cursor-pointer rounded-none border-none bg-transparent pr-0 pl-2.25 text-left text-[13px]/normal font-normal wrap-anywhere whitespace-pre-wrap hover:shadow-none pointer-coarse:min-h-11 pointer-coarse:text-[14px]"
           [title]="row.text"
           [paletteLineCarry]="row"
           [paletteLineCarry.piece]="palette.character()"

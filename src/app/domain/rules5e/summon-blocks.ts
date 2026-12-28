@@ -327,12 +327,23 @@ function objectOf521({ level, bonus, plus, form }: CalledBlock): Creature | unde
   });
 }
 
+/** The bestiary made of the monsters of each book, by the edition it is for: a board asks for it each time it is read. */
+const MADE = new WeakMap<readonly Creature[], Map<RulesEdition, Bestiary>>();
+
 /**
  * The creatures a fight by an edition may call up or turn somebody into: those of its books, the stat blocks of its
  * spells, and the things somebody may be turned into (see `turnedThingOf`). A stat block is one and the same creature
  * each time it is asked for of the same level and numbers, so that what is worked out of a creature once holds for it.
  */
 export function bestiaryOf(all: readonly Creature[], edition: RulesEdition): Bestiary {
+  const known = MADE.get(all) ?? new Map<RulesEdition, Bestiary>();
+  MADE.set(all, known);
+  const bestiary = known.get(edition) ?? madeOf(all, edition);
+  known.set(edition, bestiary);
+  return bestiary;
+}
+
+function madeOf(all: readonly Creature[], edition: RulesEdition): Bestiary {
   const written = new Map(all.map((one) => [one.id, one]));
   const byId = new Map(all.map((one) => [one.id, inVariant(one)]));
   const settledAs = (id: string, settled: string): Creature | undefined => {

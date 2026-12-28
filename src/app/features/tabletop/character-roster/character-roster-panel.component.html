@@ -62,7 +62,7 @@
               <span class="grid grid-cols-[max-content_minmax(1.25rem,1fr)_auto] gap-x-1 gap-y-0.5">
                 @for (row of card.gauges; track row.gauge.identifier) {
                   <span
-                    class="col-span-full grid min-w-0 grid-cols-subgrid items-center text-[10px] leading-none"
+                    class="col-span-full grid min-w-0 grid-cols-subgrid items-center text-[10px]/none"
                     data-testid="character-roster-gauge"
                     [attr.title]="row.gauge.name"
                   >

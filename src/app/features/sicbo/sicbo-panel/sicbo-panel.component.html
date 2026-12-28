@@ -72,7 +72,7 @@
                   <minigame-die class="size-7" [face]="face" />
                 }
               </div>
-              <p class="m-0 flex items-baseline gap-2 text-[22px] leading-tight font-bold">
+              <p class="m-0 flex items-baseline gap-2 text-[22px]/tight font-bold">
                 <span class="tabular-nums">{{ called.total }}</span>
                 <span>{{ callName(called.size) }}</span>
                 @if (called.parity; as parity) {
@@ -338,7 +338,7 @@
                   }
                 </span>
                 <span class="text-[11px]/none font-bold tabular-nums">{{ past[0] + past[1] + past[2] }}</span>
-                <span class="text-ui-muted text-[10px] leading-none font-bold">{{
+                <span class="text-ui-muted text-[10px]/none font-bold">{{
                   'feature.sicbo.callShort.' + historyCallOf(past) | transloco
                 }}</span>
               </li>
@@ -415,7 +415,7 @@
                   @case ('evenMoney') {
                     <span class="flex flex-wrap items-baseline justify-center gap-x-1">
                       <span
-                        class="text-[20px] leading-none font-extrabold"
+                        class="text-[20px]/none font-extrabold"
                         [class.text-ui-accent]="spot === 'small' || spot === 'big'"
                         >{{ 'feature.sicbo.spot.' + spot | transloco }}</span
                       >
@@ -425,7 +425,7 @@
                     </span>
                   }
                   @case ('totals') {
-                    <span class="text-[15px] leading-none font-bold tabular-nums">{{ totalOf(spot) }}</span>
+                    <span class="text-[15px]/none font-bold tabular-nums">{{ totalOf(spot) }}</span>
                   }
                   @default {
                     @if (spot === 'anyTriple') {
@@ -440,7 +440,7 @@
                   }
                 }
                 @if (section.key !== 'singles') {
-                  <span class="text-ui-muted text-[10px] leading-none">{{ rateOf(spot) }}</span>
+                  <span class="text-ui-muted text-[10px]/none">{{ rateOf(spot) }}</span>
                 }
                 @if (mark.others > 0) {
                   <span

@@ -10,7 +10,7 @@
               @if (!isTagLocked()) {
                 <details class="relative shrink-0">
                   <summary
-                    class="border-ui-border-panel hover:border-ui-accent flex size-6 cursor-pointer list-none items-center justify-center rounded-full border border-solid text-[13px] leading-none [&::-webkit-details-marker]:hidden"
+                    class="border-ui-border-panel hover:border-ui-accent flex size-6 cursor-pointer list-none items-center justify-center rounded-full border border-solid text-[13px]/none [&::-webkit-details-marker]:hidden"
                     [style.background]="color()"
                     [title]="'feature.character.buff.icon' | transloco"
                   >
@@ -26,7 +26,7 @@
                     <div class="grid grid-cols-6 gap-0.5">
                       @for (choice of iconChoices; track choice) {
                         <button
-                          class="hover:bg-ui-hover flex size-6 cursor-pointer items-center justify-center rounded-xs border-none bg-transparent p-0 text-[13px] leading-none"
+                          class="hover:bg-ui-hover flex size-6 cursor-pointer items-center justify-center rounded-xs border-none bg-transparent p-0 text-[13px]/none"
                           [class.bg-ui-accent-bg!]="icon() === choice"
                           type="button"
                           (click)="selectIcon(choice)"
@@ -71,7 +71,7 @@
                 @if (iconUrl()) {
                   <img class="size-4 shrink-0 object-contain" [src]="iconUrl() | safe: 'resourceUrl'" alt="" />
                 } @else {
-                  <span class="shrink-0 text-[13px] leading-none">{{ icon() }}</span>
+                  <span class="shrink-0 text-[13px]/none">{{ icon() }}</span>
                 }
               }
               <div class="relative min-w-0 flex-1">

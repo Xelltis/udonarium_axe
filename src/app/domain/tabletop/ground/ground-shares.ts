@@ -10,14 +10,26 @@ export const BARE_GROUND: GroundShares = [0, 0, 0, 0];
 
 /** The one laid over with so much of the other, from none of it to 1, all of it. */
 export function mixShares(under: GroundShares, over: GroundShares, share: number): GroundShares {
-  const at = (layer: number) => under[layer] * (1 - share) + over[layer] * share;
-  return [at(0), at(1), at(2), at(3)];
+  const left = 1 - share;
+  return [
+    under[0] * left + over[0] * share,
+    under[1] * left + over[1] * share,
+    under[2] * left + over[2] * share,
+    under[3] * left + over[3] * share,
+  ];
 }
 
 /** Several laid together in even parts. */
 export function meanShares(all: readonly GroundShares[]): GroundShares {
-  const sum = (layer: number) => all.reduce((total, shares) => total + shares[layer], 0) / Math.max(1, all.length);
-  return [sum(0), sum(1), sum(2), sum(3)];
+  let [grass, dirt, rock, sand] = BARE_GROUND;
+  for (const shares of all) {
+    grass += shares[0];
+    dirt += shares[1];
+    rock += shares[2];
+    sand += shares[3];
+  }
+  const many = Math.max(1, all.length);
+  return [grass / many, dirt / many, rock / many, sand / many];
 }
 
 /** How much of the ground is still seen in winter, for the snow laid over its picture to show through it. */

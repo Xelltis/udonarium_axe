@@ -50,23 +50,25 @@ export function kindPaint<K extends string | number>(
     from: levelOfShare(mottle.share),
   }));
   return (x, y) => {
-    const near = cellsOver(gridType, x, y)
-      .map((cell) => clamp(cell.y, 0, height - 1) * width + clamp(cell.x, 0, width - 1))
-      .filter((index) => !isUnderWall(index));
-    if (near.length === 0) return null;
-    const thick = patches.map(({ noise, across, from }) =>
-      clamp((fbm(noise, x / across, y / across, 2) - from) / PATCH_EDGE, 0, 1)
-    );
-    const wornBy = (index: number): GroundShares => {
+    const worn: GroundShares[] = [];
+    const thickHere: number[] = [];
+    for (const cell of cellsOver(gridType, x, y)) {
+      const index = clamp(cell.y, 0, height - 1) * width + clamp(cell.x, 0, width - 1);
+      if (isUnderWall(index)) continue;
       const kind = kindOf(index);
-      const own = kind === null ? undefined : grounds[kind];
-      if (kind === null || !own) return BARE_GROUND;
-      const worn = patches.reduce(
-        (under, { on, wears }, at) => (on.includes(kind) ? mixShares(under, wears, thick[at]) : under),
-        own
-      );
-      return finish(worn, kind, index, x, y);
-    };
-    return meanShares(near.map(wornBy));
+      let own = kind === null ? undefined : grounds[kind];
+      if (kind === null || !own) {
+        worn.push(BARE_GROUND);
+        continue;
+      }
+      for (let at = 0; at < patches.length; at++) {
+        const { on, wears, noise, across, from } = patches[at];
+        if (!on.includes(kind)) continue;
+        thickHere[at] ??= clamp((fbm(noise, x / across, y / across, 2) - from) / PATCH_EDGE, 0, 1);
+        own = mixShares(own, wears, thickHere[at]);
+      }
+      worn.push(finish(own, kind, index, x, y));
+    }
+    return worn.length === 0 ? null : meanShares(worn);
   };
 }

@@ -70,6 +70,7 @@ describe('PieceTurnHandles', () => {
       byHandle: signal(false),
     };
     const host: PieceTurnHandlesHost = {
+      element: () => document.createElement('div'),
       character: () => character,
       size: () => 1,
       gridSize: () => 50,

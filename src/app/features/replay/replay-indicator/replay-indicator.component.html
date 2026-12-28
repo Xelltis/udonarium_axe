@@ -12,9 +12,7 @@
           [class.animate-pulse]="!isHeld()"
           [class.opacity-40]="isHeld()"
         ></span>
-        <span class="font-mono text-[12px] leading-none tabular-nums" [class.text-ui-dim]="isHeld()">{{
-          elapsed()
-        }}</span>
+        <span class="font-mono text-[12px]/none tabular-nums" [class.text-ui-dim]="isHeld()">{{ elapsed() }}</span>
       } @else {
         <span class="bg-ui-dim size-2 shrink-0 rounded-full"></span>
         <span class="text-[11px]/none">{{ 'feature.replay.indicator.idle' | transloco }}</span>
@@ -49,19 +47,19 @@
             </button>
           </div>
         } @else {
-          <span class="text-ui-muted text-[0.72rem] leading-normal">
+          <span class="text-ui-muted text-[0.72rem]/normal">
             {{ (isHeld() ? 'feature.replay.indicator.heldHint' : 'feature.replay.indicator.idleHint') | transloco }}
           </span>
         }
 
         @if (isFailing()) {
-          <span class="rounded-ui-sm bg-ui-danger-soft text-ui-danger px-1.5 py-1 text-[0.7rem] leading-normal">
+          <span class="rounded-ui-sm bg-ui-danger-soft text-ui-danger px-1.5 py-1 text-[0.7rem]/normal">
             {{ 'feature.replay.indicator.failing' | transloco }}
           </span>
         }
 
         @if (isRecording() && isHeld()) {
-          <span class="text-ui-muted text-[0.72rem] leading-normal">
+          <span class="text-ui-muted text-[0.72rem]/normal">
             {{ 'feature.replay.indicator.heldHint' | transloco }}
           </span>
         }

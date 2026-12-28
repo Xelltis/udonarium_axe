@@ -9,7 +9,7 @@ export type HintBandPlace = 'top' | 'bottom';
  * over a band of the fight standing there.
  */
 const BOTTOM_BAND =
-  'bg-ui-panel shadow-ui-md text-ui-muted pointer-events-none fixed table-centre-x table-over-band-28 z-160 flex max-w-[min(92vw,var(--axe-table-width))] -translate-x-1/2 items-center gap-2 rounded-full px-4 py-1.5 text-[0.86em] leading-snug opacity-95';
+  'bg-ui-panel shadow-ui-md text-ui-muted pointer-events-none fixed table-centre-x table-over-band-28 z-160 flex max-w-[min(92vw,var(--axe-table-width))] -translate-x-1/2 items-center gap-2 rounded-full px-4 py-1.5 text-[0.86em]/snug opacity-95';
 
 /** The band at the head of the screen, where picking a target is explained. */
 const TOP_BAND =

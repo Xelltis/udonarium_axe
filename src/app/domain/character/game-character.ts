@@ -1,3 +1,4 @@
+import { portraitChosen$ } from '@axe/core/event/domain-events';
 import { ImageFile } from '@axe/core/storage/image-file';
 import { ImageStorage } from '@axe/core/storage/image-storage';
 import { Attributes } from '@axe/core/sync/attributes';
@@ -488,7 +489,8 @@ export class GameCharacter extends OwnedTabletopObject {
    *
    * What is chosen is the picture and not its number, so it stays chosen as the pictures are put in
    * another order, by this seat or by any other. An index past either end of the picture list is
-   * pulled back to the nearest picture.
+   * pulled back to the nearest picture. Choosing one is told of on `portraitChosen$`, as no synced
+   * field changes with it, for every screen that shows it to follow wherever it was chosen.
    */
   get selectedPortraitIndex(): number {
     const pictures = this.imageDataElement?.children ?? [];
@@ -504,6 +506,7 @@ export class GameCharacter extends OwnedTabletopObject {
     const place = clamp(num, 0, Math.max(0, pictures.length - 1));
     const picture = pictures[place]?.identifier ?? '';
     this.chosenPortraits.set(portraitFolderInUse(this.imageDataElement), { picture, place });
+    portraitChosen$.emit({ identifier: this.identifier });
   }
 
   /**
@@ -774,16 +777,18 @@ export class GameCharacter extends OwnedTabletopObject {
 
   /**
    * Makes and initializes a new character filled with the default sample sheet. It is not placed on
-   * any table.
+   * any table. Each element of the sheet is told of once, as it stands when the whole is done.
    */
   static create(name: string, size: number, imageIdentifier: string): GameCharacter {
-    const gameCharacter: GameCharacter = new GameCharacter();
-    gameCharacter.createDataElements();
-    gameCharacter.initialize();
+    return GameObject.batch(() => {
+      const gameCharacter: GameCharacter = new GameCharacter();
+      gameCharacter.createDataElements();
+      gameCharacter.initialize();
 
-    CharacterTemplateFactory.createDefault(gameCharacter, name, size, imageIdentifier);
+      CharacterTemplateFactory.createDefault(gameCharacter, name, size, imageIdentifier);
 
-    return gameCharacter;
+      return gameCharacter;
+    });
   }
 
   /**

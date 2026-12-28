@@ -2,7 +2,7 @@
 <div class="flex w-full flex-col gap-3 p-2">
   <section class="flex flex-wrap items-center justify-end gap-2">
     <button
-      class="bg-ui-elevated border-ui-border-panel text-ui-muted hover:bg-ui-hover hover:text-ui-text rounded-ui-sm inline-flex cursor-pointer items-center gap-0.75 border border-solid px-2 py-0.75 text-[0.78em] leading-[1.4] whitespace-nowrap transition-[background,color] [&_.material-icons]:text-[13px]!"
+      class="bg-ui-elevated border-ui-border-panel text-ui-muted hover:bg-ui-hover hover:text-ui-text rounded-ui-sm inline-flex cursor-pointer items-center gap-0.75 border border-solid px-2 py-0.75 text-[0.78em]/[1.4] whitespace-nowrap transition-[background,color] [&_.material-icons]:text-[13px]!"
       [class.bg-ui-accent-bg!]="isEdit()"
       [class.border-ui-accent!]="isEdit()"
       [class.text-ui-accent!]="isEdit()"
@@ -242,7 +242,7 @@
       }
       @if (isEdit()) {
         <button
-          class="bg-ui-elevated border-ui-border-panel text-ui-muted hover:bg-ui-hover hover:text-ui-text rounded-ui-sm inline-flex w-full cursor-pointer items-center justify-center gap-0.75 border border-dashed px-2 py-1.5 text-[0.78em] leading-[1.4] whitespace-nowrap transition-[background,color] [&_.material-icons]:text-[13px]!"
+          class="bg-ui-elevated border-ui-border-panel text-ui-muted hover:bg-ui-hover hover:text-ui-text rounded-ui-sm inline-flex w-full cursor-pointer items-center justify-center gap-0.75 border border-dashed px-2 py-1.5 text-[0.78em]/[1.4] whitespace-nowrap transition-[background,color] [&_.material-icons]:text-[13px]!"
           type="button"
           (click)="addPressed.emit()"
         >

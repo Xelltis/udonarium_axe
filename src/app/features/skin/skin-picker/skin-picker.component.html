@@ -4,7 +4,7 @@
       <span class="text-ui-text text-[12px] font-semibold tracking-wide">{{ 'feature.skin.title' | transloco }}</span>
     </div>
 
-    <p class="text-ui-dim m-0 text-[11px] leading-relaxed">{{ 'feature.skin.hint' | transloco }}</p>
+    <p class="text-ui-dim m-0 text-[11px]/relaxed">{{ 'feature.skin.hint' | transloco }}</p>
 
     <div class="narrow:flex-col flex gap-1.5" role="group">
       @for (ladder of ladders(); track ladder.mode) {
@@ -98,7 +98,7 @@
       </button>
       <div class="min-w-0 flex-1">
         <span class="text-ui-text text-[12px] font-semibold">{{ 'feature.skin.group_custom' | transloco }}</span>
-        <p class="text-ui-dim m-0 text-[11px] leading-relaxed">{{ 'feature.skin.customHint' | transloco }}</p>
+        <p class="text-ui-dim m-0 text-[11px]/relaxed">{{ 'feature.skin.customHint' | transloco }}</p>
       </div>
     </div>
 
@@ -156,7 +156,7 @@
             }}</span>
             <button
               type="button"
-              class="rounded-ui-sm text-ui-dim hover:text-ui-accent cursor-pointer border-none bg-transparent px-1 text-[13px] leading-none"
+              class="rounded-ui-sm text-ui-dim hover:text-ui-accent cursor-pointer border-none bg-transparent px-1 text-[13px]/none"
               [disabled]="index === 0"
               [attr.aria-label]="'feature.skin.moveUp' | transloco"
               [attr.data-testid]="'skin-layer-up-' + index"
@@ -166,7 +166,7 @@
             </button>
             <button
               type="button"
-              class="rounded-ui-sm text-ui-dim hover:text-ui-accent cursor-pointer border-none bg-transparent px-1 text-[13px] leading-none"
+              class="rounded-ui-sm text-ui-dim hover:text-ui-accent cursor-pointer border-none bg-transparent px-1 text-[13px]/none"
               [disabled]="index === count - 1"
               [attr.aria-label]="'feature.skin.moveDown' | transloco"
               [attr.data-testid]="'skin-layer-down-' + index"
@@ -176,7 +176,7 @@
             </button>
             <button
               type="button"
-              class="rounded-ui-sm text-ui-dim hover:text-ui-danger cursor-pointer border-none bg-transparent px-1 text-[13px] leading-none"
+              class="rounded-ui-sm text-ui-dim hover:text-ui-danger cursor-pointer border-none bg-transparent px-1 text-[13px]/none"
               [attr.aria-label]="'feature.skin.dropPicture' | transloco"
               [attr.data-testid]="'skin-layer-drop-' + index"
               (click)="dropLayer(layer.id)"
@@ -244,10 +244,10 @@
         </label>
       }
 
-      <p class="text-ui-dim m-0 text-[11px] leading-relaxed">
+      <p class="text-ui-dim m-0 text-[11px]/relaxed">
         {{ 'feature.skin.pictureHint' | transloco }}
       </p>
-      <p class="text-ui-dim m-0 text-[11px] leading-relaxed">
+      <p class="text-ui-dim m-0 text-[11px]/relaxed">
         {{ 'feature.skin.sizeHint' | transloco: { wide: wide, tall: tall, tile: tile } }}
       </p>
     </div>
@@ -289,7 +289,7 @@
             }}</span>
             <button
               type="button"
-              class="rounded-ui-sm text-ui-dim hover:text-ui-danger cursor-pointer border-none bg-transparent px-1 text-[13px] leading-none"
+              class="rounded-ui-sm text-ui-dim hover:text-ui-danger cursor-pointer border-none bg-transparent px-1 text-[13px]/none"
               [attr.aria-label]="'feature.skin.dropPicture' | transloco"
               data-testid="skin-mat-drop"
               (click)="dropMatPicture()"
@@ -361,7 +361,7 @@
         </label>
       }
 
-      <p class="text-ui-dim m-0 text-[11px] leading-relaxed">{{ 'feature.skin.matHint' | transloco }}</p>
+      <p class="text-ui-dim m-0 text-[11px]/relaxed">{{ 'feature.skin.matHint' | transloco }}</p>
     </div>
 
     <div class="border-ui-border-separator flex flex-col gap-2 border-t border-solid pt-2">

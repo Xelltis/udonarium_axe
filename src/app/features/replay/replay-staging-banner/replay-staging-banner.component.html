@@ -20,13 +20,13 @@
       </select>
     </div>
 
-    <p class="text-ui-muted m-0 text-[0.7rem] leading-normal">{{ 'feature.replay.staging.hint' | transloco }}</p>
+    <p class="text-ui-muted m-0 text-[0.7rem]/normal">{{ 'feature.replay.staging.hint' | transloco }}</p>
 
     @if (lines().length > 0) {
       <ul class="border-ui-border-panel m-0 flex list-none flex-col gap-0.5 border-t border-solid p-0 pt-1.5">
         @for (row of lines(); track row.seq) {
           <li class="text-ui-muted flex items-start gap-1 text-[0.7rem]">
-            <i class="material-icons shrink-0 text-[12px] leading-[1.4]">{{ row.line.icon }}</i>
+            <i class="material-icons shrink-0 text-[12px]/[1.4]">{{ row.line.icon }}</i>
             <span class="min-w-0 flex-1 truncate">{{ row.line.key | transloco: lineParams(row.line) }}</span>
           </li>
         }

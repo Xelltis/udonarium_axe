@@ -618,7 +618,7 @@
                 @for (said of floatingWords(); track said.key) {
                   <span
                     data-testid="piece-word"
-                    class="animate-float-change text-[1.35em] leading-none font-bold whitespace-nowrap [text-shadow:0_0.06em_0_#000,0_-0.06em_0_#000,0.06em_0_0_#000,-0.06em_0_0_#000,0_0.12em_0.18em_rgba(0,0,0,0.65)]"
+                    class="animate-float-change text-[1.35em]/none font-bold whitespace-nowrap [text-shadow:0_0.06em_0_#000,0_-0.06em_0_#000,0.06em_0_0_#000,-0.06em_0_0_#000,0_0.12em_0.18em_rgba(0,0,0,0.65)]"
                     [ngClass]="
                       {
                         plain: 'text-[#f1f4fa]',
@@ -638,7 +638,7 @@
                 @for (change of floatingChanges(); track change.key) {
                   <span
                     data-testid="resource-change"
-                    class="animate-float-change text-[1.6em] leading-none font-bold tabular-nums [text-shadow:0_0.06em_0_#000,0_-0.06em_0_#000,0.06em_0_0_#000,-0.06em_0_0_#000,0_0.12em_0.18em_rgba(0,0,0,0.65)]"
+                    class="animate-float-change text-[1.6em]/none font-bold tabular-nums [text-shadow:0_0.06em_0_#000,0_-0.06em_0_#000,0.06em_0_0_#000,-0.06em_0_0_#000,0_0.12em_0.18em_rgba(0,0,0,0.65)]"
                     [ngClass]="change.kind === 'damage' ? 'text-[#ff5a5a]' : 'text-[#5ce07a]'"
                     [attr.data-kind]="change.kind"
                     >{{ change.label }}</span
@@ -798,7 +798,7 @@
     }
     @case ('count') {
       <span
-        class="animate-buff-swap bg-ui-panel text-ui-text rounded-full px-[0.6em] py-[0.15em] text-[1.1em] leading-normal whitespace-nowrap"
+        class="animate-buff-swap bg-ui-panel text-ui-text rounded-full px-[0.6em] py-[0.15em] text-[1.1em]/normal whitespace-nowrap"
         >{{ 'feature.character.buff.count' | transloco: { count: count } }}</span
       >
     }
@@ -898,10 +898,9 @@
     [attr.title]="gauge.name"
   >
     @if (!labelledInBrief()) {
-      <span
-        class="w-[0.85em] shrink-0 text-center text-[0.9em] leading-none text-white/80 [text-shadow:0_0.1em_0.2em_#000]"
-        >{{ gauge.initial }}</span
-      >
+      <span class="w-[0.85em] shrink-0 text-center text-[0.9em]/none text-white/80 [text-shadow:0_0.1em_0.2em_#000]">{{
+        gauge.initial
+      }}</span>
     }
     <span
       class="relative block h-[0.6em] min-w-0 flex-1 overflow-hidden rounded-full bg-black/55 ring-[0.1em] ring-black/40"
@@ -913,9 +912,7 @@
       ></span>
     </span>
     @if (!labelledInBrief()) {
-      <span class="shrink-0 text-[0.9em] leading-none text-white/85 [text-shadow:0_0.1em_0.2em_#000]">{{
-        row.numbers
-      }}</span>
+      <span class="shrink-0 text-[0.9em]/none text-white/85 [text-shadow:0_0.1em_0.2em_#000]">{{ row.numbers }}</span>
     }
   </div>
 </ng-template>

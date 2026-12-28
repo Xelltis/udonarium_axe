@@ -7,7 +7,7 @@
       'feature.roomSettings.sectionMoveRange' | transloco
     }}</span>
   </div>
-  <p class="text-ui-muted m-0 text-[11px] leading-relaxed">
+  <p class="text-ui-muted m-0 text-[11px]/relaxed">
     {{
       (answersFor('moveRange') ? 'feature.roomSettings.ruledByRoom' : 'feature.roomSettings.ruledByTable') | transloco
     }}
@@ -168,7 +168,7 @@
       {{ 'feature.roomSettings.handTracesWay' | transloco }}
     </label>
 
-    <p class="text-ui-muted m-0 text-[11px] leading-relaxed">
+    <p class="text-ui-muted m-0 text-[11px]/relaxed">
       {{ 'feature.roomSettings.piecePassageHint' | transloco }}
     </p>
 
@@ -184,7 +184,7 @@
       {{ 'feature.roomSettings.moveStrict' | transloco }}
     </label>
 
-    <p class="text-ui-muted m-0 text-[11px] leading-relaxed">
+    <p class="text-ui-muted m-0 text-[11px]/relaxed">
       {{ 'feature.roomSettings.moveStrictHint' | transloco }}
     </p>
 
@@ -200,7 +200,7 @@
       {{ 'feature.roomSettings.pathMove' | transloco }}
     </label>
 
-    <p class="text-ui-muted m-0 text-[11px] leading-relaxed">
+    <p class="text-ui-muted m-0 text-[11px]/relaxed">
       {{ 'feature.roomSettings.pathMoveHint' | transloco }}
     </p>
 
@@ -238,7 +238,7 @@
         [(ngModel)]="cellDistance.value"
         name="cellDistance"
       />
-      <p class="text-ui-muted col-span-3 m-0 text-[11px] leading-relaxed">
+      <p class="text-ui-muted col-span-3 m-0 text-[11px]/relaxed">
         {{ 'feature.roomSettings.cellDistanceUnitHint' | transloco }}
       </p>
 
@@ -253,10 +253,10 @@
         data-testid="room-settings-move-kinds"
       />
     </div>
-    <p class="text-ui-muted m-0 text-[11px] leading-relaxed">
+    <p class="text-ui-muted m-0 text-[11px]/relaxed">
       {{ 'feature.roomSettings.moveRangeHint' | transloco }}
     </p>
-    <p class="text-ui-muted m-0 text-[11px] leading-relaxed">
+    <p class="text-ui-muted m-0 text-[11px]/relaxed">
       {{ 'feature.roomSettings.moveKindsHint' | transloco }}
     </p>
   </div>

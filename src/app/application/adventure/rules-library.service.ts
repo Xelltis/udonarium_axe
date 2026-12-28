@@ -2,8 +2,9 @@ import { inject, Injectable } from '@angular/core';
 import { RULES_BOOKS } from '@axe/application/adventure/rules-books';
 import { RulesWords } from '@axe/application/adventure/rules-words';
 import { TRANSLATE_FN } from '@axe/application/i18n/translate.token';
+import { adventurersFrom } from '@axe/domain/adventure/adventurers-kept';
 import type { BookKey, HeroKey } from '@axe/domain/adventure/rules-key';
-import { adventurerOf, choicesMadeBy } from '@axe/domain/rules5e/adventurers';
+import { choicesMadeBy } from '@axe/domain/rules5e/adventurers';
 import type { ChoiceMade } from '@axe/domain/rules5e/class-choices';
 import { withFeatureSpells } from '@axe/domain/rules5e/feature-spells';
 import type { ClothesOver } from '@axe/domain/rules5e/gear-armour';
@@ -63,18 +64,12 @@ export class RulesLibraryService {
     const creatures = new Map(monsters.map((one) => [one.id, one]));
     const cast = new Map(spells.map((one) => [one.id, one]));
     const settled = new Map<string, Creature>();
+    const adventurer = adventurersFrom(spells);
     return {
       edition,
       monsters,
       creatureOf: (key, clothes) => {
-        if (!('monster' in key))
-          return adventurerOf(key.role, key.level, key.edition, {
-            spells,
-            seed: key.seed,
-            picks: key.picks,
-            pack: key.pack,
-            clothes,
-          });
+        if (!('monster' in key)) return adventurer(key, clothes);
         const written = `${key.monster}/${key.variant ?? ''}`;
         const creature = creatures.get(key.monster);
         if (creature && !settled.has(written)) settled.set(written, inVariant(creature, key.variant, spells));

@@ -15,9 +15,7 @@
       {{ 'voice.replayVideo.include' | transloco }}
     </label>
     @if (!recorded()) {
-      <span class="text-ui-dim pl-5 text-[0.68rem] leading-normal">{{
-        'voice.replayVideo.recordedOnly' | transloco
-      }}</span>
+      <span class="text-ui-dim pl-5 text-[0.68rem]/normal">{{ 'voice.replayVideo.recordedOnly' | transloco }}</span>
     } @else if (include()) {
       <div class="flex flex-col gap-0.5 pl-5">
         @for (speaker of speakers(); track speaker.userId) {

@@ -84,11 +84,11 @@
       <operator-contact [contact]="contact" />
     }
   }
-  <p class="text-ui-muted mt-3 text-[0.75rem] leading-[1.6]">
+  <p class="text-ui-muted mt-3 text-[0.75rem]/[1.6]">
     {{ (onRoomServer ? 'feature.lobby.roomSetting.noticeServer' : 'feature.lobby.roomSetting.notice') | transloco }}
   </p>
 } @else {
-  <p class="text-ui-muted text-[0.8rem] leading-[1.7]" data-testid="room-setting-already-in-room">
+  <p class="text-ui-muted text-[0.8rem]/[1.7]" data-testid="room-setting-already-in-room">
     @if (onRoomServer) {
       {{ 'feature.lobby.roomSetting.alreadyInRoomServer' | transloco }}<br />{{
         'feature.lobby.lobby.alreadyInRoomServerHint' | transloco

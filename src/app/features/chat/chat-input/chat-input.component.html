@@ -124,7 +124,7 @@
         }
         @if (narrow() && hasPortraitSlider()) {
           <portrait-slider
-            class="min-w-20 grow basis-0"
+            class="min-w-26 grow basis-0"
             data-testid="chat-input-portraits"
             [shelf]="portraitShelf()"
             [selectedIndex]="portraitIndex"
@@ -919,7 +919,7 @@
         [attr.data-chat-input-mode]="inputMode()"
         [ngStyle]="lineLook()"
         [attr.rows]="docked() ? 2 : dense() || narrow() || low() ? 1 : onPhone() ? 2 : null"
-        class="chat-input bg-ui-input text-ui-text dense:h-8 dense:min-h-8 m-0 box-border block max-h-60 min-h-10 w-full min-w-0 grow resize-y border-none px-2 py-1.5 font-[inherit] text-[13px] leading-[1.4] placeholder:text-current/65 focus:outline-none"
+        class="chat-input bg-ui-input text-ui-text dense:h-8 dense:min-h-8 m-0 box-border block max-h-60 min-h-10 w-full min-w-0 grow resize-y border-none px-2 py-1.5 font-[inherit] text-[13px]/[1.4] placeholder:text-current/65 focus:outline-none"
         [placeholder]="placeholderText()"
         [(ngModel)]="text"
         [ngModelOptions]="{ standalone: true }"

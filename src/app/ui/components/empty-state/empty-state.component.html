@@ -3,7 +3,7 @@
 }
 <p class="m-0 text-[12px]" data-testid="empty-state-message">{{ message() }}</p>
 @if (hint()) {
-  <p class="text-ui-muted m-0 text-[11px] leading-relaxed" data-testid="empty-state-hint">{{ hint() }}</p>
+  <p class="text-ui-muted m-0 text-[11px]/relaxed" data-testid="empty-state-hint">{{ hint() }}</p>
 }
 <ng-content select="[uiEmptyHint]" />
 <div class="flex flex-wrap items-center justify-center gap-1.5 empty:hidden"><ng-content /></div>

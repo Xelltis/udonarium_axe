@@ -9,7 +9,9 @@ name: CI
 #
 # The unit tests run their two ways as separate jobs: ng test with the settings the Angular
 # builder makes, npx vitest run with vitest.config.mts. One does fail without the other, so the
-# check's name tells which. Neither looks at types: npm run typecheck does, in a job of its own.
+# check's name tells which. Each way runs in two parts at once, the domain and everything else, which
+# take about as long as each other: one part names the folder the other leaves out, so that a spec put
+# anywhere is run by one of them. Neither looks at types: npm run typecheck does, in a job of its own.
 # The MCP bridge in tools/axe-mcp is a Node program of its own, checked, tested and built in a job
 # of its own.
 #
@@ -105,10 +107,18 @@ jobs:
         run: npm run typecheck
 
   test-builder:
-    name: Test (ng test)
+    name: Test (ng test, ${{ matrix.part.name }})
     runs-on: ubuntu-latest
     permissions:
       contents: read
+    strategy:
+      fail-fast: false
+      matrix:
+        part:
+          - name: domain
+            specs: --include=app/domain
+          - name: the rest
+            specs: --exclude=app/domain/**
     steps:
       - name: Checkout
         timeout-minutes: 3
@@ -126,13 +136,23 @@ jobs:
         run: npm ci
 
       - name: Test
-        run: npm test
+        run: npm test -- "$SPECS"
+        env:
+          SPECS: ${{ matrix.part.specs }}
 
   test-vitest:
-    name: Test (vitest)
+    name: Test (vitest, ${{ matrix.part.name }})
     runs-on: ubuntu-latest
     permissions:
       contents: read
+    strategy:
+      fail-fast: false
+      matrix:
+        part:
+          - name: domain
+            specs: src/app/domain/
+          - name: the rest
+            specs: --exclude=src/app/domain/**
     steps:
       - name: Checkout
         timeout-minutes: 3
@@ -150,7 +170,9 @@ jobs:
         run: npm ci
 
       - name: Test
-        run: npx vitest run
+        run: npx vitest run "$SPECS"
+        env:
+          SPECS: ${{ matrix.part.specs }}
 
   test-mcp:
     name: Test (MCP bridge)

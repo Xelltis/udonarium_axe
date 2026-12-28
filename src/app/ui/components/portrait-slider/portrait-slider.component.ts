@@ -1,3 +1,4 @@
+import { NgClass } from '@angular/common';
 import { ChangeDetectionStrategy, Component, computed, input, output, viewChild } from '@angular/core';
 import { choicesIn, EMPTY_PORTRAIT_SHELF, type PortraitShelf } from '@axe/domain/character/portrait-shelf';
 import { PortraitFolderButtonComponent } from '@axe/ui/components/portrait-folder-button/portrait-folder-button.component';
@@ -5,20 +6,20 @@ import { PortraitListComponent } from '@axe/ui/components/portrait-list/portrait
 import { TranslocoModule } from '@jsverse/transloco';
 
 /**
- * A small slider running through the portraits of the folder in use, followed by the place of the one
- * it rests on among all of the character's and its name. Pressed for room, the name is cut short and
- * the slider narrows, so it can share a row with other controls.
+ * A small slider running through the portraits of the folder in use, followed by a button that lists
+ * them all, with the place of the one it rests on among all of the character's and its name. Pressed
+ * for room, the slider narrows and the button lets go of the name, and beside a folder of the place as
+ * well, so it can share a row with other controls.
  *
  * Each portrait is chosen as the knob passes it, so dragging runs through the faces one after
- * another. The wheel over the slider steps it too, as do the arrow keys; a press on the number or the
- * name lists all of them to choose from.
+ * another. The wheel over the slider steps it too, as do the arrow keys.
  */
 @Component({
   changeDetection: ChangeDetectionStrategy.OnPush,
   selector: 'portrait-slider',
   templateUrl: './portrait-slider.component.html',
-  host: { class: 'flex min-w-0 items-center gap-1.5' },
-  imports: [PortraitFolderButtonComponent, PortraitListComponent, TranslocoModule],
+  host: { class: '@container/portraits flex min-w-0 items-center gap-1.5' },
+  imports: [NgClass, PortraitFolderButtonComponent, PortraitListComponent, TranslocoModule],
 })
 export class PortraitSliderComponent {
   private readonly list = viewChild.required(PortraitListComponent);
@@ -33,6 +34,9 @@ export class PortraitSliderComponent {
   /** A folder turned to, by its name; empty for all of the portraits. */
   readonly folderPicked = output<string>();
   readonly arrange = output<void>();
+
+  /** Whether a folder is told before the slider, which leaves the button after it less room. */
+  protected readonly besideFolder = computed(() => this.foldered() && this.shelf().folders.length > 0);
 
   /** The portraits the knob runs through: those of the folder in use. */
   private readonly places = computed(() => choicesIn(this.shelf(), this.shelf().folder).map(({ index }) => index));

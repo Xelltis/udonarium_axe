@@ -50,12 +50,17 @@ export function battlefieldRelief(plan: BattlefieldPlan, showsZones = false): Gr
   if (levels.every((level) => level === 0) && !kinds.some((kind) => isPainted.get(kind))) return null;
   const isOff = (x: number, y: number) => x < 0 || y < 0 || x >= width || y >= height;
   const raster = groundRasterOver({ width, height }, gridType, (x, y) => {
-    const near = cellsOver(gridType, x, y).map((cell) =>
-      isOff(cell.x, cell.y) ? land : levels[cell.y * width + cell.x]
-    );
-    const low = Math.min(...near);
-    if (low > land) return near.reduce((sum, level) => sum + level, 0) / near.length;
-    return Math.max(...near.map((level) => Math.min(level, land)));
+    let low = Infinity;
+    let highestToLand = -Infinity;
+    let sum = 0;
+    const near = cellsOver(gridType, x, y);
+    for (const cell of near) {
+      const level = isOff(cell.x, cell.y) ? land : levels[cell.y * width + cell.x];
+      low = Math.min(low, level);
+      highestToLand = Math.max(highestToLand, Math.min(level, land));
+      sum += level;
+    }
+    return low > land ? sum / near.length : highestToLand;
   });
   const slopes = makeValueNoise(seed + 4099);
   const banks = banksOf(kinds, width, height, wear.bank.reach);

@@ -813,7 +813,7 @@
                 }
               </div>
               <div
-                class="text-ui-accent bg-ui-accent-bg border-ui-accent rounded-ui-sm w-fit border border-solid px-1.25 text-[10px] leading-normal"
+                class="text-ui-accent bg-ui-accent-bg border-ui-accent rounded-ui-sm w-fit border border-solid px-1.25 text-[10px]/normal"
               >
                 BGM
               </div>
@@ -860,7 +860,7 @@
         }
         @if (!playlistAudios().length) {
           <ui-empty-state icon="playlist_play" [message]="'feature.media.jukebox.playlistEmpty' | transloco">
-            <span uiEmptyHint class="text-ui-muted text-center text-[11px] leading-relaxed">
+            <span uiEmptyHint class="text-ui-muted text-center text-[11px]/relaxed">
               {{ 'feature.media.jukebox.playlistEmptyHintPrefix' | transloco }}
               <i class="material-icons align-middle text-[14px]!" aria-hidden="true">playlist_add</i>
               {{ 'feature.media.jukebox.playlistEmptyHintSuffix' | transloco }}
@@ -899,13 +899,13 @@
       </label>
 
       <div class="flex flex-col gap-0.5 px-3 pt-2 pb-1">
-        <p class="text-ui-dim m-0 text-[11px] leading-[1.4]">
+        <p class="text-ui-dim m-0 text-[11px]/[1.4]">
           {{ 'feature.media.jukebox.note1' | transloco }}
         </p>
-        <p class="text-ui-dim m-0 text-[11px] leading-[1.4]">
+        <p class="text-ui-dim m-0 text-[11px]/[1.4]">
           {{ 'feature.media.jukebox.note2' | transloco }}
         </p>
-        <p class="text-ui-dim m-0 text-[11px] leading-[1.4]">
+        <p class="text-ui-dim m-0 text-[11px]/[1.4]">
           {{ 'feature.media.jukebox.note3' | transloco }}
         </p>
       </div>

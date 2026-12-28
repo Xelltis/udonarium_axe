@@ -253,7 +253,7 @@
       <span class="truncate">{{ plate.name }}</span>
     </div>
     @for (gauge of plate.gauges; track $index) {
-      <div class="mt-1 flex items-center gap-1.5 text-[12px] leading-none">
+      <div class="mt-1 flex items-center gap-1.5 text-[12px]/none">
         <span class="max-w-16 truncate text-white/80">{{ gauge.name }}</span>
         <span class="relative h-2.5 min-w-14 flex-1 overflow-hidden rounded-full bg-white/15">
           <span

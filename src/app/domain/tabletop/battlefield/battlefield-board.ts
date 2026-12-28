@@ -22,6 +22,9 @@ export class BattlefieldBoard {
   readonly kept: Uint8Array;
   /** The cells before the gates of what is built, which only a road may be laid over. */
   readonly approaches: Uint8Array;
+  /** The cells to the sides of each and all about it, kept once they have been asked for. */
+  private readonly sides: (readonly number[])[] = [];
+  private readonly about: (readonly number[])[] = [];
 
   constructor(
     readonly width: number,
@@ -115,15 +118,19 @@ export class BattlefieldBoard {
    * of the cells: hexes lie next to the ones numbered so too, among others. What is joined by these
    * alone is joined for every piece, on every board.
    */
-  sidesOf(index: number): number[] {
-    return this.stepped(index, ORTHOGONAL_STEPS);
+  sidesOf(index: number): readonly number[] {
+    return (this.sides[index] ??= this.stepped(index, ORTHOGONAL_STEPS));
   }
 
   /** Every cell a piece may step to from one: eight round a square, six round a hex. */
-  aroundOf(index: number): number[] {
-    if (!this.isHex) return this.stepped(index, SQUARE_STEPS_WITH_CORNERS);
+  aroundOf(index: number): readonly number[] {
+    return (this.about[index] ??= this.stepped(index, this.stepsAbout(index)));
+  }
+
+  private stepsAbout(index: number): readonly (readonly [number, number])[] {
+    if (!this.isHex) return SQUARE_STEPS_WITH_CORNERS;
     const { x, y } = this.point(index);
-    return this.stepped(index, hexStepsAt(isFlatTopGrid(this.gridType), x, y));
+    return hexStepsAt(isFlatTopGrid(this.gridType), x, y);
   }
 
   private stepped(index: number, steps: readonly (readonly [number, number])[]): number[] {

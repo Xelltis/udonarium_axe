@@ -32,7 +32,7 @@
         @if (isTagLocked() || !isEdit()) {
           @let labelKey = basicLabelKey();
           <div
-            class="min-w-0 truncate text-[0.88em] leading-[1.4] text-[color-mix(in_srgb,var(--ui-text)_68%,var(--ui-text-muted))]"
+            class="min-w-0 truncate text-[0.88em]/[1.4] text-[color-mix(in_srgb,var(--ui-text)_68%,var(--ui-text-muted))]"
             [attr.data-reference-name]="labelKey ? name : null"
             [appTextTooltip]="labelKey ? ('feature.dataElement.referenceName' | transloco: { name: name }) : name"
           >
@@ -67,7 +67,7 @@
       @if (showsDefaultMark()) {
         <button
           type="button"
-          class="text-ui-accent hover:bg-ui-hover ml-0.5 inline-flex size-4 shrink-0 cursor-pointer items-center justify-center rounded-(--gde-radius-control) border-none bg-transparent p-0 text-[1.1em] leading-none group-data-narrow/sheet:size-6"
+          class="text-ui-accent hover:bg-ui-hover ml-0.5 inline-flex size-4 shrink-0 cursor-pointer items-center justify-center rounded-(--gde-radius-control) border-none bg-transparent p-0 text-[1.1em]/none group-data-narrow/sheet:size-6"
           data-testid="default-mark"
           [attr.aria-label]="defaultMarkTip()"
           [appTextTooltip]="defaultMarkTip()"
@@ -213,7 +213,7 @@
           @case ('longText') {
             @if (isReadOnly() && longTextFormatted()) {
               <div
-                class="note-formatted text-ui-text w-full min-w-12.5 text-[0.8em] leading-normal wrap-anywhere [word-break:break-word]"
+                class="note-formatted text-ui-text w-full min-w-12.5 text-[0.8em]/normal wrap-anywhere [word-break:break-word]"
                 data-testid="long-text-formatted"
                 [innerHTML]="longTextFormattedHtml() | safe"
               ></div>
@@ -234,7 +234,7 @@
               }
               @if (showsLongTextFormatted()) {
                 <div
-                  class="note-formatted text-ui-text w-full min-w-12.5 cursor-text text-[0.8em] leading-normal wrap-anywhere [word-break:break-word]"
+                  class="note-formatted text-ui-text w-full min-w-12.5 cursor-text text-[0.8em]/normal wrap-anywhere [word-break:break-word]"
                   data-testid="long-text-formatted"
                   [attr.tabindex]="isValueLocked() ? null : 0"
                   [innerHTML]="longTextFormattedHtml() | safe"
@@ -686,7 +686,7 @@
                 <i class="material-icons text-ui-accent shrink-0 text-[15px]!">{{ icon }}</i>
               }
               <span
-                class="text-ui-text min-w-0 truncate text-[0.9em] leading-[1.4] font-bold tracking-normal"
+                class="text-ui-text min-w-0 truncate text-[0.9em]/[1.4] font-bold tracking-normal"
                 [appTextTooltip]="name"
                 >{{ name }}</span
               >

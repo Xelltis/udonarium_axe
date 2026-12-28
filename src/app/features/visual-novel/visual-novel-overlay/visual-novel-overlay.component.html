@@ -633,15 +633,17 @@
             }
             <button
               type="button"
-              class="hover:text-ui-accent m-0 max-w-24 min-w-7 cursor-pointer truncate border-none bg-transparent p-0 text-center text-[11px] text-inherit transition-colors"
+              class="border-ui-border-panel bg-ui-elevated hover:border-ui-accent hover:text-ui-accent rounded-ui-sm touch-target relative m-0 flex h-6 max-w-28 min-w-7 cursor-pointer items-center gap-1 border border-solid px-1.5 py-0 text-[11px] text-inherit transition-colors"
               data-testid="vn-portrait-list"
+              [class.border-ui-accent!]="list.isOpen()"
               [class.text-ui-accent!]="list.isOpen()"
               [title]="'ui.portraitPicker.open' | transloco: { name: portrait.label }"
               aria-haspopup="listbox"
               [attr.aria-expanded]="list.isOpen()"
               (click)="list.toggle()"
             >
-              {{ portrait.label }}
+              <i class="material-icons shrink-0 text-[14px]!" aria-hidden="true">photo_library</i>
+              <span class="min-w-0 truncate">{{ portrait.label }}</span>
             </button>
             @if (portraitShelf().choices.length > 1) {
               <button

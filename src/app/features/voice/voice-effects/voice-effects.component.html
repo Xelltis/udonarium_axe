@@ -71,7 +71,7 @@
       <i class="material-icons text-[16px]!" aria-hidden="true">hearing</i>
       {{ (call.hearingSelf() ? 'voice.effects.hear.on' : 'voice.effects.hear.off') | transloco }}
     </button>
-    <p class="text-ui-dim m-0 text-[11px] leading-relaxed">{{ 'voice.effects.hearHint' | transloco }}</p>
+    <p class="text-ui-dim m-0 text-[11px]/relaxed">{{ 'voice.effects.hearHint' | transloco }}</p>
 
     <div class="border-ui-border-panel flex flex-col gap-1.5 border-t border-solid pt-2.5">
       <span class="text-ui-dim text-[11px]">{{ 'voice.effects.bind.label' | transloco }}</span>
@@ -135,7 +135,7 @@
           }
         </select>
       </label>
-      <p class="text-ui-dim m-0 text-[11px] leading-relaxed">{{ 'voice.effects.bind.hint' | transloco }}</p>
+      <p class="text-ui-dim m-0 text-[11px]/relaxed">{{ 'voice.effects.bind.hint' | transloco }}</p>
     </div>
   } @else {
     <div class="flex flex-col gap-2.5" data-testid="voice-adjust">
@@ -169,7 +169,7 @@
         />
         <span class="text-ui-dim w-14 shrink-0 text-right text-[11px]">{{ signedLabel(voice().body) }}</span>
       </label>
-      <p class="text-ui-dim m-0 text-[11px] leading-relaxed">{{ 'voice.effects.bodyHint' | transloco }}</p>
+      <p class="text-ui-dim m-0 text-[11px]/relaxed">{{ 'voice.effects.bodyHint' | transloco }}</p>
       <label class="flex items-center gap-2">
         <span class="w-16 shrink-0">{{ 'voice.effects.robot' | transloco }}</span>
         <input

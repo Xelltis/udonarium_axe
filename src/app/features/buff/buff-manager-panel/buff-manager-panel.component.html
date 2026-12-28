@@ -168,17 +168,17 @@
                 >
                   @if (bar.timing !== 'roundEnd') {
                     <span
-                      class="shrink-0 text-[10px] leading-none opacity-90"
+                      class="shrink-0 text-[10px]/none opacity-90"
                       [title]="'feature.character.buff.timing_' + bar.timing | transloco"
                       >&#9200;</span
                     >
                   }
                   <span class="min-w-0 flex-1"></span>
-                  <span class="shrink-0 text-[10px] leading-none font-bold whitespace-nowrap">{{ bar.rounds }}R</span>
+                  <span class="shrink-0 text-[10px]/none font-bold whitespace-nowrap">{{ bar.rounds }}R</span>
                 </button>
                 @if (isRunningOff(bar)) {
                   <span
-                    class="text-ui-dim absolute right-0 pr-0.5 text-[10px] leading-none"
+                    class="text-ui-dim absolute right-0 pr-0.5 text-[10px]/none"
                     [title]="'feature.buffManager.overflow' | transloco: { n: span() }"
                     >&#8250;&#8250;</span
                   >

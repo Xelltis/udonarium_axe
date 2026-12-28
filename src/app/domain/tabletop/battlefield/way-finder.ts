@@ -38,6 +38,8 @@ export function findWay(
   const costs = new Float64Array(board.cells * STATES).fill(Infinity);
   const before = new Int32Array(board.cells * STATES).fill(-1);
   const waiting = new WaitingStates();
+  const costOn = askedOnce(board.cells, costOf);
+  const spanCostOn = spanCostOf && askedOnce(board.cells, spanCostOf);
   for (const index of from) {
     const state = index * STATES + NO_HEADING;
     costs[state] = 0;
@@ -50,26 +52,36 @@ export function findWay(
     if (isGoal(index)) return wayBack(board, before, state);
     const heading = state % STATES;
     const { x, y } = board.point(index);
-    ORTHOGONAL_STEPS.forEach(([dx, dy], next) => {
+    for (let next = 0; next < HEADINGS; next++) {
+      const [dx, dy] = ORTHOGONAL_STEPS[next];
       let nx = x + dx;
       let ny = y + dy;
       let total = cost + (heading === NO_HEADING || heading === next ? 0 : turnCost);
-      while (spanCostOf && board.holds(nx, ny) && spanCostOf(board.index(nx, ny)) < Infinity) {
-        total += spanCostOf(board.index(nx, ny));
+      while (spanCostOn && board.holds(nx, ny) && spanCostOn(board.index(nx, ny)) < Infinity) {
+        total += spanCostOn(board.index(nx, ny));
         nx += dx;
         ny += dy;
       }
-      if (!board.holds(nx, ny)) return;
+      if (!board.holds(nx, ny)) continue;
       const landing = board.index(nx, ny);
-      total += costOf(landing);
+      total += costOn(landing);
       const reached = landing * STATES + next;
-      if (total >= costs[reached]) return;
+      if (total >= costs[reached]) continue;
       costs[reached] = total;
       before[reached] = state;
       waiting.push(reached, total);
-    });
+    }
   }
   return null;
+}
+
+/** What each cell costs, asked of the rules the first time a search comes to it alone: it comes to each many times. */
+function askedOnce(cells: number, costOf: (index: number) => number): (index: number) => number {
+  const known = new Float64Array(cells).fill(NaN);
+  return (index) => {
+    if (Number.isNaN(known[index])) known[index] = costOf(index);
+    return known[index];
+  };
 }
 
 function wayBack(board: BattlefieldBoard, before: Int32Array, end: number): Way {
