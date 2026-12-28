@@ -86,6 +86,9 @@ export class ChatPalettePaneComponent {
   /** The identifier of whoever writes in the box the lines go into; null where there is no telling. */
   readonly speaker = input<string | null>(null);
 
+  /** Whether the box speaks as whichever piece is turned to of itself, a game master's among them. */
+  readonly speaksAsTurned = input(false);
+
   /** Whom the box is to speak as: the piece whose palette is turned to, or this seat itself again. */
   readonly speakAs = output<string>();
 
@@ -164,29 +167,39 @@ export class ChatPalettePaneComponent {
   protected readonly sayerClass =
     'border-ui-border-panel bg-ui-input text-ui-text hover:bg-ui-hover aria-pressed:border-ui-accent aria-pressed:bg-ui-accent-solid rounded-ui-sm relative m-0 flex h-6.5 min-w-8 cursor-pointer items-center justify-center border border-solid px-2 py-0 text-[12.5px] whitespace-nowrap hover:shadow-none aria-pressed:text-white pointer-coarse:h-9 pointer-coarse:min-w-11';
 
-  /** The piece whose palette is turned to, as one to write as, and whether the box speaks as it now. */
+  /**
+   * The piece whose palette is turned to, as one to write as, and whether the box speaks as it now for being
+   * turned to. One a game master chose from the speakers is spoken as whatever is turned to, which the button
+   * does not stand for.
+   */
   protected readonly voice = computed(() => {
     const speaker = this.speaker();
     const piece = this.desk().turned()?.piece;
     if (speaker === null || !piece) return null;
-    return { identifier: piece.identifier, name: this.names.shown(piece), speaking: speaker === piece.identifier };
+    const { identifier } = piece;
+    const isAlong =
+      this.speaksAsTurned() || !this.rolePermission.isGameMaster() || this.desk().spokenAs() === identifier;
+    return { identifier, name: this.names.shown(piece), speaking: isAlong && speaker === identifier };
   });
 
   /**
-   * Has a game master who speaks as the piece whose palette was turned to speak as the one turned to now. A
-   * player speaks as whichever palette they turn to of itself (see `PaletteDesk.voice`), and a game master
-   * who speaks as themselves goes on doing so, to roll for one piece after another over what they are telling.
+   * Has a game master who had the box speak as the piece whose palette was turned to speak as the one turned
+   * to now (see `PaletteDesk.spokenAs`). A player speaks as whichever palette they turn to of itself (see
+   * `PaletteDesk.voice`), and a game master who speaks as anyone else goes on doing so, to roll for one piece
+   * after another over what they are telling.
    */
   private speakAlong(speaker: string | null, turned: string | null): void {
     const { spokenAs } = this.desk();
-    if (speaker === null || turned === null || !this.rolePermission.isGameMaster()) return;
-    const goesAlong = speaker !== turned && speaker === untracked(spokenAs);
+    const before = untracked(spokenAs);
+    if (before === '' || speaker === null || turned === null || speaker === turned) return;
+    const goesAlong = speaker === before && this.rolePermission.isGameMaster();
+    spokenAs.set(goesAlong ? turned : '');
     if (goesAlong) this.speaksAlong.emit(turned);
-    spokenAs.set(goesAlong || speaker === turned ? turned : '');
   }
 
   /** Has the box speak as the piece whose palette is turned to, or as this seat again where it does. */
   protected toggleVoice({ identifier, speaking }: { identifier: string; speaking: boolean }): void {
+    this.desk().spokenAs.set(speaking ? '' : identifier);
     this.speakAs.emit(speaking ? PeerCursor.myCursor.identifier : identifier);
   }
 

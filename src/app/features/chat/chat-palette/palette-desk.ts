@@ -50,9 +50,10 @@ export class PaletteDesk {
   private readonly turnedTo = signal('');
 
   /**
-   * The piece the window speaks as by its palette being turned to, by its identifier, for a game master to
-   * go on speaking as the piece turned to next; empty while they speak as anyone else. Kept while the
-   * palettes are out of view, when one may be got out from elsewhere.
+   * The piece a game master has the window speak as for as long as its palette is the one turned to, by its
+   * identifier, to go on as the piece turned to next; empty while they speak as themselves or as whoever they
+   * chose from the speakers, whom no palette turned to changes. Kept while the palettes are out of view, when
+   * one may be got out from elsewhere.
    */
   readonly spokenAs = signal('');
 
@@ -235,7 +236,12 @@ export class PaletteDesk {
 
   /** What the desk holds, for a palette let out into a window of its own, or taken back in, to go on with. */
   state(): ChatPaletteState {
-    return { pieces: this.held(), turnedTo: this.turnedTo(), saidByAll: [...this.saidByAll()] };
+    return {
+      pieces: this.held(),
+      turnedTo: this.turnedTo(),
+      saidByAll: [...this.saidByAll()],
+      spokenAs: this.spokenAs(),
+    };
   }
 
   /** Goes on with what another desk held. */
@@ -243,6 +249,7 @@ export class PaletteDesk {
     this.held.set([...state.pieces]);
     this.turnedTo.set(state.turnedTo);
     this.saidByAll.set(new Set(state.saidByAll));
+    this.spokenAs.set(state.spokenAs ?? '');
   }
 
   /** The crowd a piece is one of, among those on the table and those whose palettes are out already. */

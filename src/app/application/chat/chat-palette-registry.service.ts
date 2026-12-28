@@ -7,6 +7,8 @@ export interface ChatPaletteState {
   readonly turnedTo: string;
   /** The crowds a line is said as every one of, by what they are called. */
   readonly saidByAll: readonly string[];
+  /** The piece a game master speaks as by its palette being turned to; none while they speak as anyone else. */
+  readonly spokenAs?: string;
 }
 
 /** A line of a palette picked out, and the pieces it is said as: the one whose palette it is, or a crowd of its kind. */

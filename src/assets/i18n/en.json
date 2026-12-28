@@ -5839,6 +5839,7 @@
         "putPieceAway": "Close the palette of {{name}}",
         "speak": "Speak",
         "speakAs": "Write as {{name}}",
+        "speakAsHint": "Write as {{name}}, and as whichever piece you switch the palette to",
         "speakAsSelf": "Write as yourself again",
         "empty": "This piece's palette has no lines yet",
         "emptyToWrite": "No lines yet. Write some from the pencil button",

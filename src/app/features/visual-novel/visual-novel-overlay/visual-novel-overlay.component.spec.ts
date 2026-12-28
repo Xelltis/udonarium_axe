@@ -1972,6 +1972,17 @@ describe('VisualNovelOverlayComponent', () => {
       writer.destroy();
     });
 
+    it('empties a reference nothing answers out of a line of it, and leaves one typed', async () => {
+      piece.chatPalette!.setPalette('2d6+3 {叫び}斬る');
+      getOut();
+      inNovel('palette-line-send')!.click();
+      await vi.waitFor(() => expect(said()).toEqual(['2d6+3 斬る']), { timeout: 5000 });
+
+      sendSpy.mockClear();
+      await say('{叫び}と言う');
+      expect(said()).toEqual(['{叫び}と言う']);
+    });
+
     it('puts a line away with Escape in the input, before anything is closed', () => {
       component.text.set('書きかけ');
       getOut();

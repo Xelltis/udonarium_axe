@@ -5839,6 +5839,7 @@
         "putPieceAway": "关闭{{name}}的发言模板",
         "speak": "发言",
         "speakAs": "以{{name}}的身份书写",
+        "speakAsHint": "以{{name}}的身份书写。切换模板后，会以切换到的棋子书写",
         "speakAsSelf": "恢复以自己的身份书写",
         "empty": "这个棋子的模板还没有内容",
         "emptyToWrite": "还没有内容，可以点铅笔按钮来写",

@@ -5839,6 +5839,7 @@
         "putPieceAway": "{{name}}의 팔레트 닫기",
         "speak": "말하기",
         "speakAs": "{{name}}(으)로 쓰기",
+        "speakAsHint": "{{name}}(으)로 쓰기. 팔레트를 바꾸면 바꾼 말로 씁니다",
         "speakAsSelf": "자신으로 돌아가 쓰기",
         "empty": "이 말의 팔레트에는 아직 줄이 없습니다",
         "emptyToWrite": "아직 줄이 없습니다. 연필 버튼으로 쓸 수 있습니다",

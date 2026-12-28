@@ -5839,6 +5839,7 @@
         "putPieceAway": "關閉{{name}}的發言範本",
         "speak": "發言",
         "speakAs": "以{{name}}的身分書寫",
+        "speakAsHint": "以{{name}}的身分書寫。切換範本後，會以切換到的棋子書寫",
         "speakAsSelf": "恢復以自己的身分書寫",
         "empty": "這個棋子的範本還沒有內容",
         "emptyToWrite": "還沒有內容，可以點鉛筆按鈕來寫",

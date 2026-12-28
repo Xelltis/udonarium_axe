@@ -5839,6 +5839,7 @@
         "putPieceAway": "{{name}}のパレットを閉じる",
         "speak": "話す",
         "speakAs": "{{name}}として書く",
+        "speakAsHint": "{{name}}として書く。パレットを切り替えると、切り替えた先のコマで書きます",
         "speakAsSelf": "自分に戻って書く",
         "empty": "このコマのパレットには、まだ行がありません",
         "emptyToWrite": "まだ行がありません。鉛筆のボタンから書けます",
