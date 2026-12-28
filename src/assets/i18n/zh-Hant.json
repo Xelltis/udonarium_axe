@@ -4788,7 +4788,11 @@
         "short_flat": "2D",
         "short_tabletop": "桌上",
         "hideWidget": "收起觀看方式切換",
-        "widgetHead": "觀看"
+        "widgetHead": "觀看",
+        "followShort": "推薦（{{view}}）",
+        "followHint": "按GM為每個桌面設定的推薦",
+        "followAll": "2D的桌面也按推薦",
+        "lookHead": "從正上方看的顯示方式"
       },
       "displaySetting": {
         "pieceImageInCell": "把棋子圖片收在格子內",
@@ -4996,7 +5000,7 @@
       "pieceGaugeNamesHint": "用逗號分隔排列資源的名稱後，任何棋子都會在頭上以狀態條顯示該名稱的項目。在角色卡的詳細設定裡取消「在棋子上顯示狀態條」的項目不會顯示。留空時，只依照各項目的設定決定。",
       "tickerHint": "按下聊天輸入欄的「字幕」按鈕後發送的發言，會沿畫面四邊流動。",
       "sectionMeasure": "測量畫面",
-      "measureHint": "以ID-1規格的卡片為尺，測量這個畫面的實際尺寸。測得的數值只保留在這個畫面的這次使用中。",
+      "measureHint": "以ID-1規格的卡片為尺，測量這個畫面的實際尺寸。測得的數值只保留在這個畫面的這次使用中。以實際尺寸顯示僅限於以桌上螢幕觀看期間。",
       "realSizeCellMm": "1格的實際尺寸",
       "realSizeSummary": "1格 = {{mm}}mm（{{inches}}英寸）= {{distance}}{{unit}}",
       "realSizeSummaryPlain": "1格 = {{mm}}mm（{{inches}}英寸）",
@@ -9570,7 +9574,7 @@
         "seatView": {
           "name": "畫面的觀看方式",
           "summary": "只為這個畫面選擇以3D、2D還是桌上螢幕觀看桌面。不選擇時按GM的推薦顯示。",
-          "way": "按下3張圖中的1張。按「恢復為推薦」後，會重新按GM的推薦顯示。",
+          "way": "按下3張圖中的1張。按「恢復為推薦」後，會重新按GM的推薦顯示。桌面上的小工具列也可以一鍵切換。",
           "keywords": "2D 3D 等距 視角 俯視 切換 推薦"
         },
         "panels": {

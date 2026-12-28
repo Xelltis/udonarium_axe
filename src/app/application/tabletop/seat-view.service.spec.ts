@@ -94,7 +94,7 @@ describe('SeatViewService', () => {
     expect(service.whereFlat()).toBe('tabletop');
   });
 
-  it('sets the look of the map while it looks along the table, without moving to it', () => {
+  it('sets the look of the way it next looks down by while it looks along the table, without moving to it', () => {
     service.chooseLook('northUp', true);
 
     expect(service.seen()).toMatchObject({ view: 'perspective', follows: true });

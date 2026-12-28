@@ -2,13 +2,16 @@ import {
   choosingSeatView,
   choosingWhereFlat,
   followingRecommendation,
+  followingView,
   forgettingFine,
   gatheredSeatView,
   hasFine,
   ISOMETRIC_RECOMMENDATION,
   keepingSeenView,
+  lookFromAboveOf,
   readSeatViewChoice,
   ScatteredSeatView,
+  SEAT_VIEWS,
   SeatViewChoice,
   seatViewDisplay,
   seenViewOf,
@@ -72,6 +75,29 @@ describe('how a seat looks at the table', () => {
     expect(seenViewOf(set, ALONG)).toEqual({ ...AS_ALONG, follows: true });
   });
 
+  it('sets the look of the way it next looks down by while it looks along the table', () => {
+    const along = seenViewOf(UNCHOSEN_SEAT_VIEW, ALONG);
+    const following = settingSeenLook(UNCHOSEN_SEAT_VIEW, along, BARE);
+    expect(seenViewOf(following, ALONG)).toMatchObject({ view: 'perspective', follows: true });
+    expect(seenViewOf(following, DOWN)).toMatchObject({ view: 'flat', look: BARE });
+
+    const laid = settingSeenLook(choosingWhereFlat(UNCHOSEN_SEAT_VIEW, 'tabletop', true), along, BARE);
+    expect(seenViewOf(laid, DOWN)).toMatchObject({ view: 'tabletop', look: BARE });
+    expect(lookFromAboveOf(laid, along)).toEqual(BARE);
+
+    const pinned = settingSeenLook({ ...UNCHOSEN_SEAT_VIEW, chosen: 'perspective' }, along, BARE);
+    expect(seenViewOf(pinned, DOWN)).toMatchObject({ view: 'perspective', follows: false });
+    expect(pinned.fine.flat.look).toEqual(BARE);
+  });
+
+  it('gives a map of its own way to what is recommended once what was set of it is put back', () => {
+    const own = settingSeenLook(UNCHOSEN_SEAT_VIEW, seenViewOf(UNCHOSEN_SEAT_VIEW, DOWN), BARE);
+    expect(seenViewOf(forgettingFine(own, 'flat'), DOWN)).toEqual({ ...AS_DOWN, follows: true });
+
+    const laid = choosingWhereFlat(UNCHOSEN_SEAT_VIEW, 'tabletop', true);
+    expect(seenViewOf(forgettingFine(laid, 'tabletop'), DOWN)).toMatchObject({ view: 'tabletop' });
+  });
+
   it('sets how the table is drawn without coming off what is recommended', () => {
     const set = settingFine(UNCHOSEN_SEAT_VIEW, 'flat', {}, { orthographicProjection: true });
 
@@ -91,6 +117,18 @@ describe('how a seat looks at the table', () => {
       look: { ...NORTH, bare: true },
       lookFollows: false,
     });
+  });
+
+  it('goes by the view recommended again as it did before it chose one, and by the whole of it once it asks to', () => {
+    const own = settingSeenLook(UNCHOSEN_SEAT_VIEW, seenViewOf(UNCHOSEN_SEAT_VIEW, DOWN), BARE);
+    for (const view of SEAT_VIEWS) {
+      const chosen = choosingSeatView(own, view, seenViewOf(own, ALONG));
+      expect(seenViewOf(chosen, DOWN)).toMatchObject({ view, follows: false });
+      const back = followingView(chosen);
+      expect(seenViewOf(back, DOWN), view).toMatchObject({ view: 'flat', look: BARE });
+      expect(seenViewOf(back, ALONG), view).toMatchObject({ view: 'perspective', follows: true });
+      expect(seenViewOf(followingRecommendation(back), DOWN)).toEqual({ ...AS_DOWN, follows: true });
+    }
   });
 
   it('looks down only on the tables that recommend it, and on every one again', () => {

@@ -67,7 +67,8 @@ export interface SeatViewChoice {
   /**
    * The way a seat that goes by the view each table recommends looks at those that recommend looking
    * straight down, in place of just what they recommend: its own map, or a screen laid on a table. Null
-   * where it goes by the whole of the recommendation, and where it chose one way for every table.
+   * where it goes by the whole of the recommendation. It is kept while the seat has a way chosen for every
+   * table, for it to go by the recommendation as it did once it comes back to it.
    */
   readonly whereFlat: ViewFromAbove | null;
   readonly fine: Readonly<Record<SeatView, SeatViewFine>>;
@@ -178,7 +179,7 @@ function withFine(choice: SeatViewChoice, view: SeatView, fine: Partial<SeatView
  */
 export function keepingSeenView(choice: SeatViewChoice, seen: SeenView): SeatViewChoice {
   const shown = seen.view === 'perspective' ? { isometric: seen.isometric } : { look: seen.look, followsLook: false };
-  return { ...withFine(choice, seen.view, shown), chosen: seen.view, whereFlat: null };
+  return { ...withFine(choice, seen.view, shown), chosen: seen.view };
 }
 
 /**
@@ -187,23 +188,44 @@ export function keepingSeenView(choice: SeatViewChoice, seen: SeenView): SeatVie
  */
 export function choosingSeatView(choice: SeatViewChoice, view: SeatView, seen: SeenView): SeatViewChoice {
   if (seen.follows && seen.view === view) return keepingSeenView(choice, seen);
-  return { ...choice, chosen: view, whereFlat: null };
+  return { ...choice, chosen: view };
 }
 
-/** A seat's choice once it goes back to what each table recommends, what it set for each way kept. */
+/**
+ * A seat's choice once it goes by the view each table recommends again, as it did before it chose one: with
+ * a map or a display of its own on the tables that recommend looking straight down, where it had one.
+ */
+export function followingView(choice: SeatViewChoice): SeatViewChoice {
+  return { ...choice, chosen: null };
+}
+
+/** A seat's choice once it goes by the whole of what each table recommends, what it set for each way kept. */
 export function followingRecommendation(choice: SeatViewChoice): SeatViewChoice {
   return { ...choice, chosen: null, whereFlat: null };
 }
 
 /**
- * A seat's choice once it sets how the table it looks down on is shown. The look is then its own, whatever
- * the table says of it; the view goes on being the table's for a seat that goes by it, on the tables that
- * recommend looking along them as before.
+ * The way a seat looks straight down on a table by, now or, while it looks along one, the next time it does:
+ * what is set of the look from straight above while looking along a table is set for this one.
+ */
+export function viewFromAboveOf(choice: SeatViewChoice, seen: SeenView): ViewFromAbove {
+  return looksDown(seen.view) ? seen.view : ((choice.chosen === null ? choice.whereFlat : null) ?? 'flat');
+}
+
+/** The look a seat is shown a table by from straight above, now or the next time it looks so by its own look. */
+export function lookFromAboveOf(choice: SeatViewChoice, seen: SeenView): TopDownLook {
+  return looksDown(seen.view) ? seen.look : choice.fine[viewFromAboveOf(choice, seen)].look;
+}
+
+/**
+ * A seat's choice once it sets how a table is shown from straight above. The look is then its own on every
+ * table it looks down on, whatever the table says of it; a seat that goes by the view each table recommends
+ * goes on doing so.
  */
 export function settingSeenLook(choice: SeatViewChoice, seen: SeenView, look: TopDownLook): SeatViewChoice {
-  if (!looksDown(seen.view)) return withFine(choice, 'flat', { look });
-  const own = withFine(choice, seen.view, { look, followsLook: false });
-  return seen.follows ? { ...own, whereFlat: seen.view } : own;
+  const view = viewFromAboveOf(choice, seen);
+  const own = withFine(choice, view, { look, followsLook: false });
+  return choice.chosen === null ? { ...own, whereFlat: view } : own;
 }
 
 /**
@@ -224,9 +246,13 @@ export function settingFine(
   return withFine(choice, view, { ...fine, display: { ...choice.fine[view].display, ...display } });
 }
 
-/** A seat's choice once what it set for a way of looking is back to what that way comes with. */
+/**
+ * A seat's choice once what it set for a way of looking is back to what that way comes with. A map of its own
+ * on the tables that recommend one is nothing but what was set of it, and gives way to what they recommend.
+ */
 export function forgettingFine(choice: SeatViewChoice, view: SeatView): SeatViewChoice {
-  return withFine(choice, view, PLAIN_FINE);
+  const plain = withFine(choice, view, PLAIN_FINE);
+  return view === 'flat' && choice.whereFlat === 'flat' ? { ...plain, whereFlat: null } : plain;
 }
 
 /** Whether a seat has set anything of a way of looking. */

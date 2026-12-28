@@ -1,3 +1,4 @@
+import { NgTemplateOutlet } from '@angular/common';
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { LanguageService } from '@axe/application/i18n/language.service';
@@ -12,6 +13,7 @@ import { looksDown, SEAT_VIEWS, SeatView } from '@axe/domain/tabletop/seat-view'
 import { TOP_DOWN_LOOK_KEYS, TopDownLookKey } from '@axe/domain/tabletop/top-down-look';
 import { SeatViewAroundComponent } from '@axe/features/tabletop/seat-view/seat-view-around.component';
 import { seatViewNameKey, summarizeTopDownLook } from '@axe/features/tabletop/seat-view/seat-view-names';
+import { SeatViewRealSizeComponent } from '@axe/features/tabletop/seat-view/seat-view-real-size.component';
 import { ViewRecommendationFieldComponent } from '@axe/features/tabletop/seat-view/view-recommendation-field.component';
 import { TranslocoModule } from '@jsverse/transloco';
 
@@ -28,7 +30,14 @@ import { TranslocoModule } from '@jsverse/transloco';
   selector: 'seat-view-panel',
   templateUrl: './seat-view-panel.component.html',
   host: { class: 'block' },
-  imports: [FormsModule, SeatViewAroundComponent, TranslocoModule, ViewRecommendationFieldComponent],
+  imports: [
+    FormsModule,
+    NgTemplateOutlet,
+    SeatViewAroundComponent,
+    SeatViewRealSizeComponent,
+    TranslocoModule,
+    ViewRecommendationFieldComponent,
+  ],
 })
 export class SeatViewPanelComponent {
   private readonly panelService = inject(PanelService);
@@ -48,6 +57,7 @@ export class SeatViewPanelComponent {
   protected readonly hasFine = this.seatView.hasFine;
   protected readonly nameKey = computed(() => seatViewNameKey(this.seen()));
   protected readonly followsLook = this.seatView.followsLook;
+  protected readonly followsView = this.seatView.followsView;
 
   /** The name of the way this seat looks down on the tables that recommend that, the rest being gone by, or null. */
   protected readonly whereFlatNameKey = computed(() => {
@@ -87,9 +97,13 @@ export class SeatViewPanelComponent {
     this.seatView.choose(view);
   }
 
-  /** Goes back to looking at each table as it recommends. */
+  /**
+   * Goes back to looking at each table by the view it recommends, and once this seat does, by its look from
+   * above as well.
+   */
   follow(): void {
-    this.seatView.follow();
+    if (this.followsView()) this.seatView.follow();
+    else this.seatView.followView();
   }
 
   /** Puts what this seat set for the way in view back to what that way comes with. */

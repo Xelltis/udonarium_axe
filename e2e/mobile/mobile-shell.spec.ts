@@ -71,5 +71,11 @@ test.describe('the phone shell', () => {
     await panel.getByTestId('seat-view-flat').click();
     await expect.poll(lean).toBe(0);
     await expect(panel.getByTestId('seat-view-state')).toBeInViewport({ ratio: 1 });
+
+    await page.getByTestId('panel-close').last().click();
+    await openMobileMenu(page);
+    await page.getByTestId('seat-view-switch-follow').click();
+    await expect.poll(lean).toBeGreaterThan(20);
+    await expect(page.locator('mobile-shell nav button').last()).toHaveAttribute('aria-expanded', 'false');
   });
 });

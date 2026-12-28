@@ -4788,7 +4788,11 @@
         "short_flat": "2D",
         "short_tabletop": "탁상",
         "hideWidget": "보기 방식 전환 숨기기",
-        "widgetHead": "보기"
+        "widgetHead": "보기",
+        "followShort": "추천({{view}})",
+        "followHint": "GM이 테이블마다 정한 추천에 맞추기",
+        "followAll": "2D 테이블도 추천에 맞추기",
+        "lookHead": "바로 위에서 본 표시"
       },
       "displaySetting": {
         "pieceImageInCell": "말 이미지를 칸 안에 맞춤",
@@ -4996,7 +5000,7 @@
       "pieceGaugeNamesHint": "리소스 이름을 쉼표로 구분해 나열하면 그 이름의 항목이 모든 말의 머리 위에 막대로 표시됩니다. 시트의 상세 설정에서 「말에 막대 표시」를 끈 항목은 표시되지 않습니다. 비워 두면 항목마다의 설정만으로 정해집니다.",
       "tickerHint": "채팅 입력란의 \"티커\" 버튼을 켜고 보낸 발언을 화면 네 변으로 흘려보냅니다.",
       "sectionMeasure": "화면 실측",
-      "measureHint": "ID-1 규격 카드를 자로 삼아 이 화면의 실제 크기를 측정합니다. 측정값은 이 화면의 이번 세션에만 남습니다.",
+      "measureHint": "ID-1 규격 카드를 자로 삼아 이 화면의 실제 크기를 측정합니다. 측정값은 이 화면의 이번 세션에만 남습니다. 실측으로 표시되는 것은 탁상 디스플레이로 보는 동안입니다.",
       "realSizeCellMm": "한 칸의 실제 크기",
       "realSizeSummary": "한 칸 = {{mm}}mm ({{inches}}인치) = {{distance}}{{unit}}",
       "realSizeSummaryPlain": "한 칸 = {{mm}}mm ({{inches}}인치)",
@@ -9997,7 +10001,7 @@
         "seatView": {
           "name": "화면 보기 방식",
           "summary": "테이블을 3D, 2D, 탁상 디스플레이 중 무엇으로 볼지 이 화면에서만 고릅니다. 고르지 않으면 GM의 추천대로 보입니다.",
-          "way": "세 그림 중 하나를 누릅니다. ‘추천으로 되돌리기’를 누르면 다시 GM의 추천을 따릅니다.",
+          "way": "세 그림 중 하나를 누릅니다. ‘추천으로 되돌리기’를 누르면 다시 GM의 추천을 따릅니다. 테이블 위의 작은 바에서도 한 번에 전환됩니다.",
           "keywords": "2D 3D 아이소메트릭 시점 보기 내려다보기 전환 추천"
         },
         "panels": {

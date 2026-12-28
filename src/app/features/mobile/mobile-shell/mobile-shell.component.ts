@@ -43,6 +43,7 @@ import {
 import { ChatPaletteShowService } from '@axe/features/panels/chat-palette-show.service';
 import { RoomPanelService } from '@axe/features/panels/room-panel.service';
 import { CommandMarkComponent } from '@axe/ui/components/command-mark/command-mark.component';
+import { SeatViewSwitchComponent } from '@axe/ui/components/seat-view-switch/seat-view-switch.component';
 import { TranslocoModule } from '@jsverse/transloco';
 
 /** The style property that says how far up the chat of a phone takes what stands at the foot of the table. */
@@ -52,7 +53,7 @@ export const CHAT_LIFT_PROPERTY = '--axe-chat-lift';
   changeDetection: ChangeDetectionStrategy.OnPush,
   selector: 'mobile-shell',
   templateUrl: './mobile-shell.component.html',
-  imports: [MobileChatPaneComponent, TranslocoModule, CommandMarkComponent],
+  imports: [SeatViewSwitchComponent, MobileChatPaneComponent, TranslocoModule, CommandMarkComponent],
 })
 export class MobileShellComponent {
   private readonly panelService = inject(PanelService);

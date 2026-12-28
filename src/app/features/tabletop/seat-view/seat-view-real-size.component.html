@@ -1,0 +1,89 @@
+<div class="flex flex-col gap-2.5" data-testid="seat-view-real-size">
+  <span class="text-ui-muted text-[11px] font-semibold">{{ 'feature.tabletop.seatView.realSize' | transloco }}</span>
+  <label class="text-ui-text narrow:flex-wrap flex items-center gap-1.5 text-[13px] select-none">
+    <span class="narrow:basis-full flex-1">{{ 'feature.roomSettings.realSizeCellMm' | transloco }}</span>
+    <input
+      type="number"
+      class="rounded-ui-sm border-ui-border-panel bg-ui-input text-ui-text box-border w-18 border border-solid px-1 py-0.5 text-[13px]"
+      min="5"
+      max="200"
+      step="0.1"
+      [(ngModel)]="cellMm"
+      name="cellMm"
+      data-testid="cell-mm"
+    />
+    <span class="text-ui-muted text-[12px]">mm</span>
+  </label>
+  <span class="text-ui-accent text-[12px]">
+    @if (cellSummary().unit === 'cell') {
+      {{
+        'feature.roomSettings.realSizeSummaryPlain' | transloco: { mm: cellSummary().mm, inches: cellSummary().inches }
+      }}
+    } @else {
+      {{
+        'feature.roomSettings.realSizeSummary'
+          | transloco
+            : {
+                mm: cellSummary().mm,
+                inches: cellSummary().inches,
+                distance: cellSummary().distance,
+                unit: 'feature.roomSettings.cellUnit.' + cellSummary().unit | transloco,
+              }
+      }}
+    }
+  </span>
+
+  <label class="text-ui-text flex cursor-pointer items-center gap-1.5 text-[13px] select-none">
+    <input
+      type="checkbox"
+      class="size-3.5 cursor-pointer [accent-color:var(--ui-accent)]"
+      [(ngModel)]="realSizeEnabled"
+      name="realSizeEnabled"
+      data-testid="real-size-enabled"
+    />
+    {{ 'feature.roomSettings.realSize' | transloco }}
+  </label>
+  <p class="text-ui-dim m-0 text-[11px]">{{ 'feature.roomSettings.measureHint' | transloco }}</p>
+  <div class="flex flex-wrap items-center gap-1.5">
+    <button
+      class="rounded-ui-sm border-ui-border-panel hover:bg-ui-hover text-ui-text border border-solid px-2 py-0.5 text-[12px]"
+      type="button"
+      data-testid="calibrate"
+      (click)="openCalibration()"
+    >
+      {{ 'feature.roomSettings.realSizeCalibrate' | transloco }}
+    </button>
+    @if (isCalibrated()) {
+      <span class="text-ui-muted flex-1 text-[12px]">
+        {{ 'feature.roomSettings.realSizeDpi' | transloco: { dpi: calibrationDpi() } }}
+      </span>
+      <button
+        class="rounded-ui-sm border-ui-border-panel hover:bg-ui-hover text-ui-text border border-solid px-1.5 py-0.5 text-[12px]"
+        type="button"
+        (click)="nudgeScale(-1)"
+      >
+        {{ 'feature.roomSettings.realSizeSmaller' | transloco }}
+      </button>
+      <button
+        class="rounded-ui-sm border-ui-border-panel hover:bg-ui-hover text-ui-text border border-solid px-1.5 py-0.5 text-[12px]"
+        type="button"
+        (click)="nudgeScale(1)"
+      >
+        {{ 'feature.roomSettings.realSizeLarger' | transloco }}
+      </button>
+      <button
+        class="rounded-ui-sm border-ui-border-panel hover:bg-ui-hover text-ui-text border border-solid px-1.5 py-0.5 text-[12px]"
+        type="button"
+        data-testid="reset-calibration"
+        (click)="resetCalibration()"
+      >
+        {{ 'feature.roomSettings.realSizeReset' | transloco }}
+      </button>
+    } @else {
+      <span class="text-ui-muted text-[11px]">{{ 'feature.roomSettings.realSizeUncalibrated' | transloco }}</span>
+    }
+  </div>
+  @if (needsRecalibration()) {
+    <p class="text-ui-warning m-0 text-[11px]">{{ 'feature.roomSettings.realSizeStale' | transloco }}</p>
+  }
+</div>

@@ -99,11 +99,11 @@ test.describe('how a seat looks at the table', () => {
     await waitAppReady(page);
     const start = await seen(page);
     const widget = page.getByTestId('seat-view-widget');
-    await widget.getByTestId('seat-view-widget-flat').click();
+    await widget.getByTestId('seat-view-switch-flat').click();
     await expect.poll(() => seen(page)).toMatchObject({ lean: 0, perspective: true });
-    await widget.getByTestId('seat-view-widget-tabletop').click();
+    await widget.getByTestId('seat-view-switch-tabletop').click();
     await expect.poll(() => seen(page)).toMatchObject({ lean: 0, perspective: false });
-    await widget.getByTestId('seat-view-widget-follow').click();
+    await widget.getByTestId('seat-view-switch-follow').click();
     await expect.poll(() => seen(page)).toEqual(start);
 
     await widget.getByTestId('seat-view-widget-open').click();

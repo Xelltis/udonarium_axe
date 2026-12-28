@@ -17,7 +17,11 @@ describe('SeatViewWidgetComponent', () => {
   let table: GameTable;
 
   const control = (id: string) =>
-    (fixture.nativeElement as HTMLElement).querySelector<HTMLButtonElement>(`[data-testid="seat-view-widget${id}"]`);
+    (fixture.nativeElement as HTMLElement).querySelector<HTMLButtonElement>(
+      ['-open', '-close', ''].includes(id)
+        ? `[data-testid="seat-view-widget${id}"]`
+        : `[data-testid="seat-view-switch${id}"]`
+    );
   const press = (id: string) => {
     control(id)!.click();
     fixture.detectChanges();
@@ -58,19 +62,26 @@ describe('SeatViewWidgetComponent', () => {
     expect(lit()).toEqual(['-follow', '-perspective']);
   });
 
-  it('dots the way recommended, and turns to it with the table while the recommendation is gone by', async () => {
-    const dotted = () =>
-      ['-perspective', '-flat', '-tabletop'].filter((id) =>
-        control(id)!.querySelector('[data-testid="seat-view-widget-recommended"]')
-      );
-    expect(dotted()).toEqual(['-perspective']);
+  it('says what is recommended, and turns to it with the table while it is gone by', async () => {
+    expect(control('-follow')!.textContent).toContain('おすすめ（3D）');
 
     table.mode2d = true;
     await waitFor(() => seatView.seen().view === 'flat', { description: 'the recommendation to reach the seat' });
     fixture.detectChanges();
 
-    expect(dotted()).toEqual(['-flat']);
+    expect(control('-follow')!.textContent).toContain('おすすめ（2D）');
     expect(lit()).toEqual(['-follow', '-flat']);
+  });
+
+  it('brings a look of its own from above back with the recommendation, there and back or pressed twice', () => {
+    seatView.chooseLook('northUp', true);
+    press('-tabletop');
+    press('-follow');
+    press('-follow');
+
+    expect(seatView.whereFlat()).toBe('flat');
+    expect(seatView.look().northUp).toBe(true);
+    expect(lit()).toEqual(['-follow', '-perspective']);
   });
 
   it('goes on saying the view of every table is gone by where only the look from above is its own', () => {

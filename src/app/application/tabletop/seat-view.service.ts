@@ -8,9 +8,11 @@ import {
   choosingSeatView,
   choosingWhereFlat,
   followingRecommendation,
+  followingView,
   forgettingFine,
   hasFine,
   keepingSeenView,
+  lookFromAboveOf,
   looksDown,
   RecommendedView,
   sameRecommendation,
@@ -56,19 +58,20 @@ export class SeatViewService {
   /** Whether this seat has set anything of the way it is looking by. */
   readonly hasFine = computed(() => hasFine(this.preference.choice(), this.seen().view));
 
-  /** How the table is shown from straight above, or would be on a map while this seat looks along it. */
-  readonly look = computed(() =>
-    looksDown(this.seen().view) ? this.seen().look : this.preference.choice().fine.flat.look
-  );
+  /** How the table is shown from straight above, or would be by this seat's own look while it looks along it. */
+  readonly look = computed(() => lookFromAboveOf(this.preference.choice(), this.seen()));
 
-  /** The way this seat looks at the tables that recommend looking straight down while it goes by the rest, or null. */
-  readonly whereFlat = computed(() => this.preference.choice().whereFlat);
-
-  /** Whether this seat, looking down on the table by its own choice, goes by what the table says of its look. */
-  readonly followsLook = computed(() => this.preference.choice().fine[this.seen().view].followsLook);
+  /** What this seat has said of how it looks at the table, for telling a change it made from one made for it. */
+  readonly choice = this.preference.choice;
 
   /** Whether this seat goes by the view each table recommends, with a look of its own from above or without. */
   readonly followsView = computed(() => this.preference.choice().chosen === null);
+
+  /** The way this seat looks at the tables that recommend looking straight down while it goes by the rest, or null. */
+  readonly whereFlat = computed(() => (this.followsView() ? this.preference.choice().whereFlat : null));
+
+  /** Whether this seat, looking down on the table by its own choice, goes by what the table says of its look. */
+  readonly followsLook = computed(() => this.preference.choice().fine[this.seen().view].followsLook);
 
   /** Whether this seat looks along the table corner on now, or would once it chose to look along it. */
   readonly isometricAlong = computed(() => {
@@ -86,7 +89,15 @@ export class SeatViewService {
     this.preference.update((choice) => keepingSeenView(choice, seen));
   }
 
-  /** Goes back to looking at each table as it recommends. */
+  /**
+   * Goes back to looking at each table by the view it recommends, with the map or the display of its own it
+   * had for the tables that recommend looking straight down. It changes nothing for a seat that does.
+   */
+  followView(): void {
+    if (!this.followsView()) this.preference.update(followingView);
+  }
+
+  /** Goes by the whole of what each table recommends, its look from above among it. */
   follow(): void {
     this.preference.update(followingRecommendation);
   }
@@ -100,8 +111,8 @@ export class SeatViewService {
 
   /**
    * Takes one choice of how the table is shown from straight above, or lets go of it, the look being this
-   * seat's own from then on. It is set for the way this seat is looking down on the table by, or while it
-   * looks along the table, for the map, which it is not moved to.
+   * seat's own from then on: for the way this seat is looking down on the table by, or while it looks along
+   * the table, for the way it next looks down on one, which it is not moved to.
    */
   chooseLook(key: TopDownLookKey, taken: boolean): void {
     const look = withTopDownChoice(this.look(), key, taken);
@@ -144,10 +155,10 @@ export class SeatViewService {
 
   /**
    * Has a table recommend a way of looking at it to the seats that have chosen none. Whoever may change
-   * the table may, a guest not.
+   * the board may.
    */
   recommend(view: RecommendedView, table: GameTable | null): boolean {
-    if (!table || !this.roles.canEditTabletop()) return false;
+    if (!table || !this.roles.canEditBoard()) return false;
     table.mode2d = view === 'flat';
     triggerUpdateGameObject(table.toContext());
     this.wrote(table);

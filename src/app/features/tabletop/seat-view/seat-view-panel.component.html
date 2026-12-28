@@ -3,95 +3,94 @@
   class="bg-ui-panel text-ui-text flex h-full flex-col gap-3 overflow-y-auto p-3"
   data-testid="seat-view-panel"
 >
-  <div data-own-mobile-layout>
-    <div
-      class="narrow:grid-cols-1 finger:grid-cols-1 grid grid-cols-3 gap-2 pt-2"
-      role="radiogroup"
-      [attr.aria-label]="'feature.tabletop.seatView.title' | transloco"
-    >
-      @for (view of views; track view) {
-        <button
-          type="button"
-          role="radio"
-          class="rounded-ui narrow:grid-cols-[6rem_1fr] narrow:text-left finger:grid-cols-[6rem_1fr] finger:text-left relative m-0 grid cursor-pointer content-start gap-x-3 gap-y-0.5 border-2 border-solid p-1.5 pb-2 text-center"
-          [class]="
-            seen().view === view
-              ? 'border-ui-accent bg-ui-accent-bg'
-              : 'border-ui-border-panel bg-ui-surface hover:bg-ui-hover'
-          "
-          [attr.aria-checked]="seen().view === view"
-          [attr.data-testid]="'seat-view-' + view"
-          (click)="choose(view)"
-        >
-          @if (recommendation().view === view) {
-            <span
-              class="bg-ui-accent-solid narrow:left-auto narrow:right-2 narrow:translate-x-0 finger:left-auto finger:right-2 finger:translate-x-0 absolute -top-2.5 left-1/2 -translate-x-1/2 rounded-full px-2 text-[11px]/[18px] font-semibold whitespace-nowrap text-white"
-              data-testid="seat-view-recommended"
-              >{{ 'feature.tabletop.seatView.recommended' | transloco }}</span
-            >
-          }
-          <svg
-            class="rounded-ui-sm narrow:row-span-2 finger:row-span-2 block h-auto w-full"
-            viewBox="0 0 120 72"
-            aria-hidden="true"
+  <div
+    class="narrow:grid-cols-1 finger:grid-cols-1 grid grid-cols-[repeat(3,minmax(0,13rem))] gap-2 pt-2"
+    role="radiogroup"
+    [attr.aria-label]="'feature.tabletop.seatView.title' | transloco"
+  >
+    @for (view of views; track view) {
+      <button
+        type="button"
+        role="radio"
+        class="rounded-ui narrow:grid-cols-[6rem_minmax(0,1fr)] narrow:text-left finger:grid-cols-[6rem_minmax(0,1fr)] finger:text-left relative m-0 grid cursor-pointer grid-cols-[minmax(0,1fr)] content-start gap-x-3 gap-y-0.5 border-2 border-solid p-1.5 pb-2 text-center"
+        [class]="
+          seen().view === view
+            ? 'border-ui-accent bg-ui-accent-bg'
+            : 'border-ui-border-panel bg-ui-surface hover:bg-ui-hover'
+        "
+        [attr.aria-checked]="seen().view === view"
+        [attr.data-testid]="'seat-view-' + view"
+        (click)="choose(view)"
+      >
+        @if (recommendation().view === view) {
+          <span
+            class="bg-ui-accent-solid narrow:left-auto narrow:right-2 narrow:translate-x-0 finger:left-auto finger:right-2 finger:translate-x-0 absolute -top-2.5 left-1/2 -translate-x-1/2 rounded-full px-2 text-[11px]/[18px] font-semibold whitespace-nowrap text-white"
+            data-testid="seat-view-recommended"
+            >{{ 'feature.tabletop.seatView.recommended' | transloco }}</span
           >
-            @switch (view) {
-              @case ('perspective') {
-                <path fill="#3b2d52" d="M0 0h120v72H0z" />
-                <path fill="#4b7d3d" d="M34 22h52l26 42H8z" />
-                <path
-                  fill="none"
-                  stroke="#000"
-                  stroke-opacity=".3"
-                  d="M27 33h66M18 47h84M47 22l-9 42M60 22v42M73 22l9 42"
-                />
-                <path fill="#d2453a" d="M39 44q0-16 7-16t7 16z" />
-                <path fill="#3f7be0" d="M68 57q0-19 8-19t8 19z" />
-                <circle fill="#f6d3b3" cx="46" cy="23" r="5.5" />
-                <circle fill="#f6d3b3" cx="76" cy="33" r="6.5" />
-              }
-              @case ('flat') {
-                <path fill="#3b2d52" d="M0 0h120v72H0z" />
-                <path fill="#4b7d3d" d="M20 6h80v60H20z" />
-                <path
-                  fill="none"
-                  stroke="#000"
-                  stroke-opacity=".3"
-                  d="M20 21h80M20 36h80M20 51h80M40 6v60M60 6v60M80 6v60"
-                />
-                <circle fill="#d2453a" stroke="#fff" stroke-width="2" cx="50" cy="28.5" r="6" />
-                <circle fill="#3f7be0" stroke="#fff" stroke-width="2" cx="70" cy="43.5" r="6" />
-              }
-              @case ('tabletop') {
-                <path fill="#7a4a28" d="M0 0h120v72H0z" />
-                <rect fill="#15101f" x="27" y="16" width="66" height="40" rx="4" />
-                <path fill="#4b7d3d" d="M31 20h58v32H31z" />
-                <path
-                  fill="none"
-                  stroke="#000"
-                  stroke-opacity=".3"
-                  d="M31 30.7h58M31 41.4h58M45.5 20v32M60 20v32M74.5 20v32"
-                />
-                <circle fill="#d2453a" stroke="#fff" stroke-width="2" cx="52.7" cy="30.7" r="5" />
-                <circle fill="#3f7be0" stroke="#fff" stroke-width="2" cx="67.2" cy="41.4" r="5" />
-                <g fill="#f6d3b3" stroke="#3a2210" stroke-width="2">
-                  <circle cx="60" cy="7" r="5.5" />
-                  <circle cx="60" cy="65" r="5.5" />
-                  <circle cx="13" cy="36" r="5.5" />
-                  <circle cx="107" cy="36" r="5.5" />
-                </g>
-              }
+        }
+        <svg
+          class="rounded-ui-sm narrow:row-span-2 finger:row-span-2 block h-auto w-full"
+          viewBox="0 0 120 72"
+          aria-hidden="true"
+        >
+          @switch (view) {
+            @case ('perspective') {
+              <path fill="#3b2d52" d="M0 0h120v72H0z" />
+              <path fill="#4b7d3d" d="M34 22h52l26 42H8z" />
+              <path
+                fill="none"
+                stroke="#000"
+                stroke-opacity=".3"
+                d="M27 33h66M18 47h84M47 22l-9 42M60 22v42M73 22l9 42"
+              />
+              <path fill="#d2453a" d="M39 44q0-16 7-16t7 16z" />
+              <path fill="#3f7be0" d="M68 57q0-19 8-19t8 19z" />
+              <circle fill="#f6d3b3" cx="46" cy="23" r="5.5" />
+              <circle fill="#f6d3b3" cx="76" cy="33" r="6.5" />
             }
-          </svg>
-          <span class="text-ui-text narrow:self-end finger:self-end text-[13px]/tight font-semibold">{{
-            'feature.tabletop.seatView.view_' + view | transloco
-          }}</span>
-          <span class="text-ui-muted text-[11px]/tight">{{
-            'feature.tabletop.seatView.viewHint_' + view | transloco
-          }}</span>
-        </button>
-      }
-    </div>
+            @case ('flat') {
+              <path fill="#3b2d52" d="M0 0h120v72H0z" />
+              <path fill="#4b7d3d" d="M20 6h80v60H20z" />
+              <path
+                fill="none"
+                stroke="#000"
+                stroke-opacity=".3"
+                d="M20 21h80M20 36h80M20 51h80M40 6v60M60 6v60M80 6v60"
+              />
+              <circle fill="#d2453a" stroke="#fff" stroke-width="2" cx="50" cy="28.5" r="6" />
+              <circle fill="#3f7be0" stroke="#fff" stroke-width="2" cx="70" cy="43.5" r="6" />
+            }
+            @case ('tabletop') {
+              <path fill="#7a4a28" d="M0 0h120v72H0z" />
+              <rect fill="#15101f" x="27" y="16" width="66" height="40" rx="4" />
+              <path fill="#4b7d3d" d="M31 20h58v32H31z" />
+              <path
+                fill="none"
+                stroke="#000"
+                stroke-opacity=".3"
+                d="M31 30.7h58M31 41.4h58M45.5 20v32M60 20v32M74.5 20v32"
+              />
+              <circle fill="#d2453a" stroke="#fff" stroke-width="2" cx="52.7" cy="30.7" r="5" />
+              <circle fill="#3f7be0" stroke="#fff" stroke-width="2" cx="67.2" cy="41.4" r="5" />
+              <g fill="#f6d3b3" stroke="#3a2210" stroke-width="2">
+                <circle cx="60" cy="7" r="5.5" />
+                <circle cx="60" cy="65" r="5.5" />
+                <circle cx="13" cy="36" r="5.5" />
+                <circle cx="107" cy="36" r="5.5" />
+              </g>
+            }
+          }
+        </svg>
+        <span
+          class="text-ui-text narrow:self-end finger:self-end text-[13px]/tight font-semibold wrap-anywhere break-keep"
+          >{{ 'feature.tabletop.seatView.view_' + view | transloco }}</span
+        >
+        <span class="text-ui-muted text-[11px]/tight">{{
+          'feature.tabletop.seatView.viewHint_' + view | transloco
+        }}</span>
+      </button>
+    }
   </div>
 
   <div class="flex flex-wrap items-center justify-between gap-x-3 gap-y-1.5" data-testid="seat-view-state">
@@ -99,7 +98,9 @@
       @if (seen().follows) {
         {{ 'feature.tabletop.seatView.follows' | transloco: { view: (nameKey() | transloco) } }}
         @if (whereFlatNameKey(); as own) {
-          {{ 'feature.tabletop.seatView.ownWhereFlat' | transloco: { view: (own | transloco) } }}
+          <span class="block">{{
+            'feature.tabletop.seatView.ownWhereFlat' | transloco: { view: (own | transloco) }
+          }}</span>
         }
       } @else if (whereFlatNameKey()) {
         {{ 'feature.tabletop.seatView.chosenWhereFlat' | transloco: { view: (nameKey() | transloco) } }}
@@ -114,7 +115,11 @@
         data-testid="seat-view-follow"
         (click)="follow()"
       >
-        {{ 'feature.tabletop.seatView.follow' | transloco: { view: (recommendedNameKey() | transloco) } }}
+        @if (followsView()) {
+          {{ 'feature.tabletop.seatView.followAll' | transloco }}
+        } @else {
+          {{ 'feature.tabletop.seatView.follow' | transloco: { view: (recommendedNameKey() | transloco) } }}
+        }
       </button>
     }
   </div>
@@ -138,6 +143,14 @@
       }}
     </summary>
     <div class="flex flex-col gap-2.5 px-3 pb-3">
+      @if (seen().view === 'tabletop') {
+        <seat-view-around />
+        <ng-container [ngTemplateOutlet]="rotation" />
+        <span
+          class="text-ui-muted border-ui-border-panel mt-1 border-t border-solid pt-2.5 text-[11px] font-semibold"
+          >{{ 'feature.tabletop.seatView.lookHead' | transloco }}</span
+        >
+      }
       @if (looksDown()) {
         @for (key of lookKeys; track key) {
           <label class="text-ui-text flex cursor-pointer items-center gap-1.5 text-[13px] select-none">
@@ -173,17 +186,6 @@
               }
             </p>
           </div>
-          <label class="text-ui-text flex cursor-pointer items-center gap-1.5 text-[13px] select-none">
-            <input
-              #onlyThere
-              type="checkbox"
-              class="size-3.5 cursor-pointer [accent-color:var(--ui-accent)]"
-              [checked]="whereFlatNameKey() !== null"
-              data-testid="only-where-flat"
-              (change)="setOnlyWhereFlat(onlyThere.checked)"
-            />
-            {{ 'feature.tabletop.seatView.onlyWhereFlat' | transloco }}
-          </label>
         }
         <label class="text-ui-text flex cursor-pointer items-center gap-1.5 text-[13px] select-none">
           <input
@@ -205,6 +207,19 @@
           />
           {{ 'feature.roomSettings.viewLock' | transloco }}
         </label>
+        @if (!seen().follows) {
+          <label class="text-ui-text flex cursor-pointer items-center gap-1.5 text-[13px] select-none">
+            <input
+              #onlyThere
+              type="checkbox"
+              class="size-3.5 cursor-pointer [accent-color:var(--ui-accent)]"
+              [checked]="whereFlatNameKey() !== null"
+              data-testid="only-where-flat"
+              (change)="setOnlyWhereFlat(onlyThere.checked)"
+            />
+            {{ 'feature.tabletop.seatView.onlyWhereFlat' | transloco }}
+          </label>
+        }
       } @else {
         <label class="text-ui-text flex cursor-pointer items-center gap-1.5 text-[13px] select-none">
           <input
@@ -217,21 +232,10 @@
           {{ 'feature.tabletop.seatView.isometric' | transloco }}
         </label>
       }
-      <div class="flex flex-col gap-0.5">
-        <label class="text-ui-text flex cursor-pointer items-center gap-1.5 text-[13px] select-none">
-          <input
-            type="checkbox"
-            class="size-3.5 cursor-pointer [accent-color:var(--ui-accent)]"
-            [(ngModel)]="panelRotationEnabled"
-            name="panelRotationEnabled"
-            data-testid="panel-rotation-enabled"
-          />
-          {{ 'feature.roomSettings.panelRotation' | transloco }}
-        </label>
-        <p class="text-ui-dim m-0 pl-5 text-[11px]">{{ 'feature.roomSettings.panelRotationHint' | transloco }}</p>
-      </div>
       @if (seen().view === 'tabletop') {
-        <seat-view-around class="border-ui-border-panel border-t border-solid pt-2.5" />
+        <seat-view-real-size class="border-ui-border-panel mt-1 border-t border-solid pt-2.5" />
+      } @else {
+        <ng-container [ngTemplateOutlet]="rotation" />
       }
       @if (hasFine()) {
         <button
@@ -261,3 +265,19 @@
     </div>
   }
 </div>
+
+<ng-template #rotation>
+  <div class="flex flex-col gap-0.5">
+    <label class="text-ui-text flex cursor-pointer items-center gap-1.5 text-[13px] select-none">
+      <input
+        type="checkbox"
+        class="size-3.5 cursor-pointer [accent-color:var(--ui-accent)]"
+        [(ngModel)]="panelRotationEnabled"
+        name="panelRotationEnabled"
+        data-testid="panel-rotation-enabled"
+      />
+      {{ 'feature.roomSettings.panelRotation' | transloco }}
+    </label>
+    <p class="text-ui-dim m-0 pl-5 text-[11px]">{{ 'feature.roomSettings.panelRotationHint' | transloco }}</p>
+  </div>
+</ng-template>

@@ -138,6 +138,59 @@ describe('SeatViewEventHandlerService', () => {
     expect(seatView.seen()).toMatchObject({ view: 'tabletop', look: NORTH, lookFollows: false });
   });
 
+  it('tells a seat with a look or a display of its own from above as well, by what the table suggests', async () => {
+    for (const view of ['flat', 'tabletop'] as const) {
+      seatView.choose(view);
+      seatView.setOnlyWhereFlat(true);
+      here.mode2d = false;
+      there.mode2d = true;
+      if (view === 'flat') await start();
+      else await lookAt(here);
+      snackbar.dismiss();
+
+      await lookAt(there);
+      expect(seatView.seen().view).toBe(view);
+      expect(notice(), view).toContain('「2D」');
+      expect(snackbar.current()?.action?.label).toBe('3Dに戻す');
+      snackbar.dismiss();
+      await lookAt(here);
+      expect(notice(), view).toContain('「3D」');
+      seatView.choose(view);
+      snackbar.dismiss();
+      await settle();
+    }
+  });
+
+  it('tells a seat left to its own look by a table that says none nothing', async () => {
+    seatView.choose('flat');
+    seatView.setFollowsLook(true);
+    adviseTopDownLook(here, NORTH);
+    await start();
+    await recommend(here, false, null);
+
+    expect(seatView.seen()).toMatchObject({ look: { northUp: false }, lookFollows: false });
+    expect(notice()).toBeNull();
+  });
+
+  it('does nothing from a notice the seat has since answered by choosing for itself', async () => {
+    await start();
+    await recommend(here, true);
+    const action = snackbar.current()!.action!;
+    seatView.choose('tabletop');
+
+    action.run();
+    expect(seatView.seen().view).toBe('tabletop');
+  });
+
+  it('gives back the view before from a notice even where something finer was set since', async () => {
+    await start();
+    await recommend(here, true);
+    seatView.setDisplay({ panelRotationEnabled: true });
+
+    snackbar.runAction();
+    expect(seatView.seen()).toMatchObject({ view: 'perspective', follows: false });
+  });
+
   it('tells a seat that chose its own way nothing, and none of a change it made by its own choice', async () => {
     await start();
     seatView.choose('perspective');

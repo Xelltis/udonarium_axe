@@ -9,7 +9,7 @@ import { SnackbarService } from '@axe/application/ui/snackbar.service';
 import { StartupLoadingService } from '@axe/application/ui/startup-loading.service';
 import { ObjectSynchronizer } from '@axe/core/sync/object-synchronizer';
 import { debounce } from '@axe/core/util/debounce';
-import { SeenView, showsAlike } from '@axe/domain/tabletop/seat-view';
+import { SeatViewChoice, SeenView, showsAlike } from '@axe/domain/tabletop/seat-view';
 import { seatViewNameKey, summarizeTopDownLook } from '@axe/features/tabletop/seat-view/seat-view-names';
 
 /** How long a notice that the table is seen another way stays, long enough to read and answer. */
@@ -21,26 +21,40 @@ export const SEAT_VIEW_NOTICE_MS = 10_000;
  */
 export const SEAT_VIEW_SETTLE_MS = 1_000;
 
-/** Whether what is recommended, which the seat went by and still does, has the table seen another way. */
-function changedByRecommendation(before: SeenView, now: SeenView): boolean {
-  const went = before.follows && now.follows;
-  const lookWent = before.lookFollows && now.lookFollows && before.view === now.view;
-  return (went || lookWent) && !showsAlike(before, now);
+/** How a table was seen, and what the seat had said of how it looks at one then. */
+interface Known {
+  readonly seen: SeenView;
+  readonly choice: SeatViewChoice;
 }
 
-/** A notice on screen now: which one it is, until when it stays, and the way the table was seen before it. */
+/**
+ * Whether the table is seen another way with nothing said by the seat, which leaves what is recommended to
+ * have changed it: the view, or a look that is the table's. A table that no longer says how it is shown
+ * leaves a seat that went by that to its own look, which is no news to it.
+ */
+function changedByRecommendation(before: Known, now: Known): boolean {
+  if (before.choice !== now.choice || showsAlike(before.seen, now.seen)) return false;
+  return isTurned(before.seen, now.seen) || now.seen.follows || now.seen.lookFollows;
+}
+
+/** Whether a table is seen by another view, and not by another look alone. */
+function isTurned(before: SeenView, now: SeenView): boolean {
+  return before.view !== now.view || before.isometric !== now.isometric;
+}
+
+/** A notice on screen now: which one it is, until when it stays, and how the table was seen before it. */
 interface Shown {
   readonly snackbarId: number;
   readonly until: number;
-  readonly before: SeenView;
+  readonly before: Known;
 }
 
 /**
  * Tells this seat, at the bottom of the screen, why the table is seen another way when what is recommended
  * changed it, and offers the way it was seen before.
  *
- * It tells only a seat that goes by what is recommended, the view or the look from straight above alone, of
- * a change it made neither by its own choice nor by writing the recommendation itself. Nothing is told while there is nothing to see it by: an overlay for
+ * It tells only of a change this seat made neither by anything it set nor by writing the recommendation
+ * itself, whichever part of the recommendation it goes by. Nothing is told while there is nothing to see it by: an overlay for
  * streaming, a recording played back, the start still loading or the room still arriving, or a view through
  * or after a piece; what is due is told once that is over. No notice takes the place of another at the
  * bottom of the screen: it is told once that one goes, and told again where a newer one took its place
@@ -58,8 +72,8 @@ export class SeatViewEventHandlerService {
   private readonly language = inject(LanguageService);
   private readonly t = inject(TRANSLATE_FN);
 
-  /** The way this seat was last known to see the table by, or null before the start has settled. */
-  private known: SeenView | null = null;
+  /** How this seat was last known to see the table, or null before the start has settled. */
+  private known: Known | null = null;
   /** Whether a change may have come that has not been looked at yet. */
   private due = false;
   private shown: Shown | null = null;
@@ -68,6 +82,7 @@ export class SeatViewEventHandlerService {
   constructor() {
     effect(() => {
       this.seatView.seen();
+      this.seatView.choice();
       untracked(() => {
         this.due = true;
         this.tellSoon();
@@ -114,7 +129,7 @@ export class SeatViewEventHandlerService {
       return;
     }
     const before = this.known;
-    const now = this.seatView.seen();
+    const now: Known = { seen: this.seatView.seen(), choice: this.seatView.choice() };
     if (before !== null && changedByRecommendation(before, now) && !this.seatView.recommendedHere()) {
       const current = this.snackbar.current();
       if (current !== null && current.id !== this.shown?.snackbarId) return;
@@ -124,24 +139,25 @@ export class SeatViewEventHandlerService {
     this.due = false;
   }
 
-  private show(before: SeenView, now: SeenView): void {
-    const [was, is] = [this.t(seatViewNameKey(before)), this.t(seatViewNameKey(now))];
-    const turned = was !== is;
+  private show(before: Known, now: Known): void {
+    const turned = isTurned(before.seen, now.seen);
     const message = turned
-      ? this.t('feature.tabletop.seatView.turnedNotice', { view: is })
+      ? this.t('feature.tabletop.seatView.turnedNotice', {
+          view: this.t(seatViewNameKey(this.seatView.recommendation())),
+        })
       : this.t('feature.tabletop.seatView.lookNotice', {
-          look: summarizeTopDownLook(now.look, this.t, this.language.currentLang()),
+          look: summarizeTopDownLook(now.seen.look, this.t, this.language.currentLang()),
         });
     const label = turned
-      ? this.t('feature.tabletop.seatView.turnBack', { view: was })
+      ? this.t('feature.tabletop.seatView.turnBack', { view: this.t(seatViewNameKey(before.seen)) })
       : this.t('feature.tabletop.seatView.lookBack');
     const action = {
       label,
       run: () => {
-        const seen = this.seatView.seen();
-        if (!seen.follows && !seen.lookFollows) return;
-        if (turned) this.seatView.keep(before);
-        else this.seatView.keepLook(before);
+        const held = this.seatView.choice();
+        if (held.chosen !== now.choice.chosen || held.whereFlat !== now.choice.whereFlat) return;
+        if (turned) this.seatView.keep(before.seen);
+        else this.seatView.keepLook(before.seen);
       },
     };
     this.snackbar.show(message, { action, ms: SEAT_VIEW_NOTICE_MS });

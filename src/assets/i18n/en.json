@@ -4788,7 +4788,11 @@
         "short_flat": "2D",
         "short_tabletop": "Tabletop",
         "hideWidget": "Hide this switch",
-        "widgetHead": "View"
+        "widgetHead": "View",
+        "followShort": "Suggested ({{view}})",
+        "followHint": "Go by what the game master suggests for each table",
+        "followAll": "Go by the suggestion on 2D tables too",
+        "lookHead": "From above"
       },
       "displaySetting": {
         "pieceImageInCell": "Hold a piece picture to its cell",
@@ -4996,7 +5000,7 @@
       "pieceGaugeNamesHint": "Name resources separated by commas, and every piece shows those it has as bars over its head. A resource whose \"Show a bar on the piece\" is unticked in its sheet stays off. Left empty, each resource keeps to its own setting.",
       "tickerHint": "Runs a line sent with the ticker button in the chat input around the four edges of the screen.",
       "sectionMeasure": "Measuring this screen",
-      "measureHint": "Measures this screen against an ID-1 card. What is measured stays on this screen for this session alone.",
+      "measureHint": "Measures this screen against an ID-1 card. What is measured stays on this screen for this session alone. Squares are drawn at that size while the table is seen as a tabletop display.",
       "realSizeCellMm": "Real width of a square",
       "realSizeSummary": "One square = {{mm}}mm ({{inches}} in) = {{distance}} {{unit}}",
       "realSizeSummaryPlain": "One square = {{mm}}mm ({{inches}} in)",
@@ -9570,7 +9574,7 @@
         "seatView": {
           "name": "How you see the table",
           "summary": "Choose whether this screen shows the table in 3D, in 2D or as a tabletop display. Choose nothing and you see it as the GM suggests.",
-          "way": "Press one of the three pictures. \"Back to the suggestion\" has your screen go by what the GM suggests again.",
+          "way": "Press one of the three pictures. \"Back to the suggestion\" has your screen go by what the GM suggests again. The small bar over the table switches in one press as well.",
           "keywords": "2D 3D isometric view top-down flat switch recommended suggested"
         },
         "panels": {
