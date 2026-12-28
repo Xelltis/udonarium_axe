@@ -2677,8 +2677,8 @@
         "portraitsMoved": "已調整立繪順序",
         "portraitsMovedLines": "已調整立繪順序，並將發言範本中的{{lines}}處編號對應到相同的圖片",
         "arrangePortraitsHint": "以較大的縮圖調整順序、分類到資料夾、批次刪除",
-        "novelSize": "小說模式中的大小",
-        "novelSizeHint": "此角色在所有人畫面的小說模式中的大小（按兩下還原為100%）"
+        "novelSize": "立繪大小",
+        "novelSizeHint": "此角色在所有人畫面的聊天和小說模式中的大小（按兩下還原為100%）"
       },
       "settingsTab": {
         "inventorySetting": "物品欄設定",
@@ -5921,7 +5921,9 @@
         "richInput": "使用帶格式的輸入欄",
         "richInputTooltip": "在聊天的輸入欄裡，粗體、顏色、注音會以發送後的樣子書寫，記法按種類分色，並標出無效的寫法。關閉後，會變成直接輸入記法的輸入欄。只是這個畫面的設定",
         "paletteInChat": "在聊天視窗中顯示發言範本",
-        "paletteInChatTooltip": "在聊天視窗中顯示棋子的發言範本。按一下會把該行作為這個棋子的發言放進輸入欄，按行右端的按鈕則直接傳送。只是這個畫面的設定"
+        "paletteInChatTooltip": "在聊天視窗中顯示棋子的發言範本。按一下會把該行作為這個棋子的發言放進輸入欄，按行右端的按鈕則直接傳送。只是這個畫面的設定",
+        "characterSize": "每個角色的大小",
+        "characterSizeHint": "在上方大小的基礎上縮放。與小說模式共用倍率，只影響本裝置的畫面"
       },
       "systemAvatar": {
         "title": "系統醬",
@@ -6611,10 +6613,6 @@
         "leave": "自己閱讀",
         "detached": "正在自己閱讀",
         "rejoin": "恢復跟隨"
-      },
-      "portraitSize": {
-        "all": "全部",
-        "reset": "還原為100%"
       }
     },
     "mapEditor": {
@@ -18058,6 +18056,10 @@
         "count": "{{shown}}箇中已選擇{{ticked}}個",
         "elsewhere": "其他標籤有{{count}}個"
       }
+    },
+    "portraitSize": {
+      "all": "全部",
+      "reset": "還原為100%"
     }
   }
 }

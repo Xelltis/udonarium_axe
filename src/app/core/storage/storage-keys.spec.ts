@@ -68,6 +68,7 @@ describe('the keys the app keeps settings under in the browser', () => {
       personalVolumes: 'audio-personal-volumes',
       pieceOverlay: 'ui-piece-overlay',
       portraitListSize: 'ui-portrait-list-size',
+      portraitScales: 'ui-portrait-scales',
       recentEffects: 'axe.effect.recent',
       recentStamps: 'ui-stamp-recent',
       recentWhisperGroups: 'chat-whisper-groups',

@@ -5,6 +5,7 @@ import { ChatLineEditService } from '@axe/application/chat/chat-line-edit.servic
 import { ChatMessageService } from '@axe/application/chat/chat-message.service';
 import { ChatPaletteRegistryService } from '@axe/application/chat/chat-palette-registry.service';
 import { ChatPreferencesService } from '@axe/application/chat/chat-preferences.service';
+import { PortraitScaleService } from '@axe/application/chat/portrait-scale.service';
 import { NO_SYSTEM_AVATAR, SystemAvatarService } from '@axe/application/chat/system-avatar.service';
 import { LanguageService } from '@axe/application/i18n/language.service';
 import { TRANSLATE_FN } from '@axe/application/i18n/translate.token';
@@ -1175,7 +1176,7 @@ describe('VisualNovelOverlayComponent', () => {
 
       const settings = TestBed.inject(VisualNovelSettingsService);
       settings.setPortraitScale(50);
-      settings.setPortraitScaleOf('ボブ', 150);
+      TestBed.inject(PortraitScaleService).setScaleOf('ボブ', 150);
       setPortraitScale(alice.imageDataElement!, 0.5);
       TestBed.inject(ObjectChangeService).notifyChanged(alice.identifier);
       fixture.detectChanges();
@@ -1188,7 +1189,7 @@ describe('VisualNovelOverlayComponent', () => {
       createComponent();
       const settings = TestBed.inject(VisualNovelSettingsService);
       settings.setPortraitScale(150);
-      settings.setPortraitScaleOf('アリス', 150);
+      TestBed.inject(PortraitScaleService).setScaleOf('アリス', 150);
       fixture.detectChanges();
 
       expect(heights()).toEqual(['85dvh']);

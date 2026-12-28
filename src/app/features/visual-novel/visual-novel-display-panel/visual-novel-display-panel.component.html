@@ -2,46 +2,13 @@
   <div class="text-ui-muted mb-1.5 text-[11px] font-semibold">
     {{ 'feature.visualNovel.settings.portraitSize' | transloco }}
   </div>
-  <div class="mb-2 flex flex-col gap-1.5" data-testid="vn-portrait-sizes">
-    @for (row of sizes(); track row.name) {
-      @let label = row.name || ('feature.visualNovel.portraitSize.all' | transloco);
-      <label class="flex min-w-0 items-center gap-2 text-[11px]">
-        <span class="flex w-23 shrink-0 items-center gap-1.5">
-          @if (row.name) {
-            <span class="rounded-ui-sm bg-ui-elevated size-6 shrink-0 overflow-hidden">
-              @if (row.url) {
-                <img class="size-full object-cover object-top" [src]="row.url | safe: 'resourceUrl'" alt="" />
-              }
-            </span>
-          }
-          <span class="min-w-0 truncate" [title]="label">{{ label }}</span>
-        </span>
-        <input
-          type="range"
-          class="portrait-slider m-0 h-4 min-w-0 flex-1 cursor-pointer appearance-none bg-transparent p-0 [-webkit-appearance:none]"
-          [min]="row.least"
-          [max]="row.most"
-          [step]="row.step"
-          [value]="row.scale"
-          [style.--seek-progress]="alongOf(row)"
-          [attr.aria-label]="('feature.visualNovel.settings.portraitSize' | transloco) + ': ' + label"
-          [attr.aria-valuetext]="row.scale + '%'"
-          (input)="slid(row.name, $event)"
-        />
-        <span class="w-9 shrink-0 text-right tabular-nums">{{ row.scale }}%</span>
-        <button
-          type="button"
-          class="text-ui-dim hover:text-ui-accent m-0 flex size-5 shrink-0 cursor-pointer items-center justify-center border-none bg-transparent p-0 transition-colors [&_i]:text-[15px]!"
-          [class.invisible]="row.scale === usual"
-          [title]="'feature.visualNovel.portraitSize.reset' | transloco"
-          [attr.aria-label]="'feature.visualNovel.portraitSize.reset' | transloco"
-          (click)="setSize(row.name, usual)"
-        >
-          <i class="material-icons" aria-hidden="true">restart_alt</i>
-        </button>
-      </label>
-    }
-  </div>
+  <portrait-size-list
+    class="mb-2"
+    data-testid="vn-portrait-sizes"
+    [rows]="sizes()"
+    [of]="'feature.visualNovel.settings.portraitSize' | transloco"
+    (sized)="setSize($event.name, $event.scale)"
+  />
   <div class="border-ui-border-separator mb-2 border-t border-solid"></div>
   <div class="text-ui-muted mb-1 text-[11px] font-semibold">
     {{ 'feature.visualNovel.settings.layout' | transloco }}

@@ -2677,8 +2677,8 @@
         "portraitsMoved": "Portraits rearranged",
         "portraitsMovedLines": "Portraits rearranged; {{lines}} numbers in the palette now point at the same pictures",
         "arrangePortraitsHint": "Reorder portraits, sort them into folders and delete several at once",
-        "novelSize": "Size in novel mode",
-        "novelSizeHint": "How large this character stands in novel mode on everyone’s screen (double-click for 100%)"
+        "novelSize": "Portrait size",
+        "novelSizeHint": "How large this character stands over the chat and in novel mode on everyone’s screen (double-click for 100%)"
       },
       "settingsTab": {
         "inventorySetting": "Inventory settings",
@@ -5921,7 +5921,9 @@
         "richInput": "Use the formatted chat input",
         "richInputTooltip": "Write bold, colours and ruby in the chat input as they will look, with each syntax coloured and what will not work marked. Off, the input takes the syntax as typed. This screen only",
         "paletteInChat": "Show chat palettes in the chat",
-        "paletteInChatTooltip": "Shows the chat palettes of pieces in the chat window. Press a line to put it in the input as that piece’s, or the button at its end to send it at once. This screen only"
+        "paletteInChatTooltip": "Shows the chat palettes of pieces in the chat window. Press a line to put it in the input as that piece’s, or the button at its end to send it at once. This screen only",
+        "characterSize": "Size of each character",
+        "characterSizeHint": "Applied on top of the size above. The same sizes are used in novel mode, on this device only"
       },
       "systemAvatar": {
         "title": "System-chan",
@@ -6611,10 +6613,6 @@
         "leave": "Read on my own",
         "detached": "Reading on your own",
         "rejoin": "Rejoin"
-      },
-      "portraitSize": {
-        "all": "All",
-        "reset": "Back to 100%"
       }
     },
     "mapEditor": {
@@ -18058,6 +18056,10 @@
         "count": "{{ticked}} of {{shown}} selected",
         "elsewhere": "{{count}} more under other tags"
       }
+    },
+    "portraitSize": {
+      "all": "All",
+      "reset": "Back to 100%"
     }
   },
   "error": {}

@@ -2677,8 +2677,8 @@
         "portraitsMoved": "스탠딩 순서를 바꿨습니다",
         "portraitsMovedLines": "스탠딩 순서를 바꿨습니다. 팔레트의 번호 {{lines}}곳도 같은 그림에 맞췄습니다",
         "arrangePortraitsHint": "스탠딩을 크게 늘어놓고 순서 변경·폴더 분류·일괄 삭제를 합니다",
-        "novelSize": "노벨 모드에서의 크기",
-        "novelSizeHint": "방의 모든 화면에서 이 캐릭터가 노벨 모드에 서는 크기 (더블클릭하면 100%)"
+        "novelSize": "스탠딩 크기",
+        "novelSizeHint": "방의 모든 화면에서 이 캐릭터가 채팅과 노벨 모드에 서는 크기 (더블클릭하면 100%)"
       },
       "settingsTab": {
         "inventorySetting": "인벤토리 설정",
@@ -5921,7 +5921,9 @@
         "richInput": "서식 입력란 사용",
         "richInputTooltip": "채팅 입력란에서 굵은 글씨, 색, 루비를 보낸 뒤의 모습 그대로 쓰고, 표기를 종류별로 색으로 구분하며, 효과가 없는 표기에 표시를 합니다. 끄면 표기를 그대로 입력하는 입력란이 됩니다. 이 화면만의 설정입니다",
         "paletteInChat": "채팅에 채팅 팔레트 표시",
-        "paletteInChatTooltip": "채팅 창에 말의 채팅 팔레트를 표시합니다. 줄을 누르면 그 말의 발언으로 입력란에 들어가고, 줄 오른쪽 끝의 버튼을 누르면 한 번에 보냅니다. 이 화면만의 설정입니다"
+        "paletteInChatTooltip": "채팅 창에 말의 채팅 팔레트를 표시합니다. 줄을 누르면 그 말의 발언으로 입력란에 들어가고, 줄 오른쪽 끝의 버튼을 누르면 한 번에 보냅니다. 이 화면만의 설정입니다",
+        "characterSize": "캐릭터별 크기",
+        "characterSizeHint": "위 크기에 곱해집니다. 노벨 모드와 같은 배율이며 이 기기의 화면에만 적용됩니다"
       },
       "systemAvatar": {
         "title": "시스템쨩",
@@ -6611,10 +6613,6 @@
         "leave": "혼자 읽기",
         "detached": "혼자 읽고 있습니다",
         "rejoin": "따라가기로 돌아가기"
-      },
-      "portraitSize": {
-        "all": "전체",
-        "reset": "100%로 되돌리기"
       }
     },
     "mapEditor": {
@@ -18060,6 +18058,10 @@
         "count": "{{shown}}개 중 {{ticked}}개 선택 중",
         "elsewhere": "다른 태그에 {{count}}개"
       }
+    },
+    "portraitSize": {
+      "all": "전체",
+      "reset": "100%로 되돌리기"
     }
   }
 }

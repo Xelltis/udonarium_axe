@@ -2677,8 +2677,8 @@
         "portraitsMoved": "已调整立绘顺序",
         "portraitsMovedLines": "已调整立绘顺序，并将发言模板中的{{lines}}处编号对应到相同的图片",
         "arrangePortraitsHint": "以较大的缩略图调整顺序、分类到文件夹、批量删除",
-        "novelSize": "小说模式中的大小",
-        "novelSizeHint": "此角色在所有人画面的小说模式中的大小（双击恢复为100%）"
+        "novelSize": "立绘大小",
+        "novelSizeHint": "此角色在所有人画面的聊天和小说模式中的大小（双击恢复为100%）"
       },
       "settingsTab": {
         "inventorySetting": "物品栏设置",
@@ -5921,7 +5921,9 @@
         "richInput": "使用带格式的输入栏",
         "richInputTooltip": "在聊天的输入栏里，粗体、颜色、注音会以发送后的样子书写，记法按种类分色，并标出无效的写法。关闭后，会变成直接输入记法的输入栏。只是这个画面的设置",
         "paletteInChat": "在聊天窗口中显示发言模板",
-        "paletteInChatTooltip": "在聊天窗口中显示棋子的发言模板。按一下会把该行作为这个棋子的发言放进输入栏，按行右端的按钮则直接发送。只是这个画面的设置"
+        "paletteInChatTooltip": "在聊天窗口中显示棋子的发言模板。按一下会把该行作为这个棋子的发言放进输入栏，按行右端的按钮则直接发送。只是这个画面的设置",
+        "characterSize": "每个角色的大小",
+        "characterSizeHint": "在上方大小的基础上缩放。与小说模式共用倍率，只影响本设备的画面"
       },
       "systemAvatar": {
         "title": "系统酱",
@@ -6611,10 +6613,6 @@
         "leave": "自己阅读",
         "detached": "正在自己阅读",
         "rejoin": "恢复跟随"
-      },
-      "portraitSize": {
-        "all": "全部",
-        "reset": "恢复为100%"
       }
     },
     "mapEditor": {
@@ -18058,6 +18056,10 @@
         "count": "{{shown}}个中已选择{{ticked}}个",
         "elsewhere": "其他标签有{{count}}个"
       }
+    },
+    "portraitSize": {
+      "all": "全部",
+      "reset": "恢复为100%"
     }
   }
 }

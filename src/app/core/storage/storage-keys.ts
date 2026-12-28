@@ -71,6 +71,7 @@ export const STORAGE_KEYS = {
   personalVolumes: 'audio-personal-volumes',
   pieceOverlay: 'ui-piece-overlay',
   portraitListSize: 'ui-portrait-list-size',
+  portraitScales: 'ui-portrait-scales',
   recentEffects: 'axe.effect.recent',
   recentStamps: 'ui-stamp-recent',
   recentWhisperGroups: 'chat-whisper-groups',

@@ -2,9 +2,13 @@ import { TestBed } from '@angular/core/testing';
 import { ObjectStore } from '@axe/core/sync/object-store';
 import type { ChatMessage, ChatMessageContext } from '@axe/domain/chat/chat-message';
 import { ChatTab } from '@axe/domain/chat/chat-tab';
-import { portraitSlotLooks } from '@axe/domain/chat/portrait-slot-looks';
+import { portraitSlotLines } from '@axe/domain/chat/portrait-slot-lines';
 
-describe('portraitSlotLooks()', () => {
+describe('portraitSlotLines()', () => {
+  /** The effects each slot shows, as its line kept them. */
+  const portraitSlotLooks = (of: ChatTab, slots: number[]) =>
+    portraitSlotLines(of, slots).map((line) => `${line?.pictureEffects ?? ''}`);
+
   const BURNING = 'color:tint/orange glow:orange motion:tremble';
   let tab: ChatTab;
   let at = 1000;

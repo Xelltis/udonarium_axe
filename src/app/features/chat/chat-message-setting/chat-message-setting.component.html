@@ -109,6 +109,22 @@
         (change)="onChkHeight($event)"
       />
     </label>
+    @if (portraitSizes().length > 0) {
+      <div
+        class="flex flex-col gap-1.5 py-1 pl-2"
+        role="group"
+        data-testid="chat-portrait-sizes"
+        [attr.aria-label]="'feature.chat.messageSetting.characterSize' | transloco"
+      >
+        <span class="text-ui-muted text-[12px]">{{ 'feature.chat.messageSetting.characterSize' | transloco }}</span>
+        <portrait-size-list
+          [rows]="portraitSizes()"
+          [of]="'feature.chat.messageSetting.characterSize' | transloco"
+          (sized)="scales.setScaleOf($event.name, $event.scale)"
+        />
+        <span class="text-ui-dim text-[11px]">{{ 'feature.chat.messageSetting.characterSizeHint' | transloco }}</span>
+      </div>
+    }
     <label class="flex cursor-pointer items-center justify-between gap-2 py-1">
       <span class="text-ui-muted flex-1 text-[12px]">{{
         'feature.chat.messageSetting.portraitInWindow' | transloco
