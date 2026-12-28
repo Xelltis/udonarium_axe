@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, linkedSignal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import {
   CHAT_FONT_SIZE_MAX,
@@ -220,6 +220,15 @@ export class ChatMessageSettingComponent {
   private readonly imageStorage = inject(ImageStorage);
 
   /**
+   * The characters given a size, each listed for as long as the settings are open: one put back to the usual
+   * size on the way to another would go from under the pointer that slides it.
+   */
+  private readonly sizedNames = linkedSignal<readonly string[], readonly string[]>({
+    source: () => this.scales.names(),
+    computation: (names, before) => [...new Set([...(before?.value ?? []), ...names])],
+  });
+
+  /**
    * The size of each character beside the others: those standing in a tab this reader may read, by the picture
    * they stand as, and those given a size before, who may stand nowhere now.
    */
@@ -237,7 +246,7 @@ export class ChatMessageSettingComponent {
         if (name && url && !urls.has(name)) urls.set(name, url);
       });
     }
-    for (const name of this.scales.names()) if (!urls.has(name)) urls.set(name, '');
+    for (const name of this.sizedNames()) if (!urls.has(name)) urls.set(name, '');
     return [...urls].map(([name, url]) => ({ name, url, scale: this.scales.scaleOf(name), ...CHARACTER_SCALE }));
   });
 

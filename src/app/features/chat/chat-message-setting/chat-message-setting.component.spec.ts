@@ -371,6 +371,10 @@ describe('ChatMessageSettingComponent', () => {
       slider.dispatchEvent(new Event('input'));
       rows()[1].querySelector('button')!.click();
       fixture.detectChanges();
+      expect(said()).toEqual(['レオン120%', 'ミラ100%']);
+
+      fixture = TestBed.createComponent(ChatMessageSettingComponent);
+      fixture.detectChanges();
       expect(said()).toEqual(['レオン120%']);
       ImageStorage.instance.delete(picture.identifier);
     });

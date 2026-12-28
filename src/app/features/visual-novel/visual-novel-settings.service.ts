@@ -195,14 +195,16 @@ export class VisualNovelSettingsService {
     this.save();
   }
 
-  private load(): void {
-    let snapshot: VnSettingsSnapshot | null = null;
+  private stored(): VnSettingsSnapshot | null {
     try {
-      const raw = readLocal(STORAGE_KEYS.visualNovelSettings);
-      if (raw) snapshot = JSON.parse(raw) as VnSettingsSnapshot;
+      return JSON.parse(readLocal(STORAGE_KEYS.visualNovelSettings) || 'null') as VnSettingsSnapshot | null;
     } catch {
-      snapshot = null;
+      return null;
     }
+  }
+
+  private load(): void {
+    const snapshot = this.stored();
     if (!snapshot) return;
     this._typewriterSpeed.set(pick(snapshot.typewriterSpeed, VN_TYPEWRITER_SPEEDS, 'normal'));
     this._portraitAnimation.set(pick(snapshot.portraitAnimation, VN_PORTRAIT_ANIMATIONS, 'slide'));
@@ -217,10 +219,15 @@ export class VisualNovelSettingsService {
     this._portraitScale.set(pickScale(snapshot.portraitScale, VN_PORTRAIT_SCALE));
   }
 
+  /**
+   * Saves the settings, leaving whatever else is kept with them: the sizes of the characters a version before
+   * held here are read from there until `PortraitScaleService` keeps its own.
+   */
   private save(): void {
     writeLocal(
       STORAGE_KEYS.visualNovelSettings,
       JSON.stringify({
+        ...this.stored(),
         typewriterSpeed: this._typewriterSpeed(),
         portraitAnimation: this._portraitAnimation(),
         textSize: this._textSize(),
