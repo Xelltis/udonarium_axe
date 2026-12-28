@@ -39,7 +39,8 @@
       "copy": "복사",
       "yes": "예",
       "no": "아니요",
-      "back": "뒤로"
+      "back": "뒤로",
+      "undo": "되돌리기"
     },
     "dialog": {
       "confirmTitle": "확인",
@@ -796,7 +797,7 @@
         "appearancePortrait": "서 있는 그림",
         "appearanceSize": "크기",
         "appearanceKeep": "그대로",
-        "appearanceHint": "비워 둔 항목은 그대로입니다. 말 그림과 서 있는 그림은 캐릭터가 가진 이미지의 번호이며 1부터 셉니다. 크기는 칸 수입니다. 서 있는 그림은 이 화면에만 적용됩니다.",
+        "appearanceHint": "빈칸은 그대로 둡니다. 번호는 1부터 세며, 오른쪽 버튼을 누르면 견본에서 고를 수 있습니다. 크기는 칸 수입니다. 스탠딩 번호는 내 화면에만, 나머지는 방 전체에 적용됩니다.",
         "pictureEffect": "이미지 효과",
         "pictureEffectOwn": "조합: {{look}}",
         "pictureEffectFromPiece": "말의 지금 효과 가져오기",
@@ -858,7 +859,46 @@
       },
       "lock": "위치 고정",
       "pageTitle": "{{page}} 페이지",
-      "shortcutHint": "1〜0 으로 칸 / Shift＋숫자 로 페이지 / [ ] 로 페이지 넘김"
+      "shortcutHint": "1〜0 으로 칸 / Shift＋숫자 로 페이지 / [ ] 로 페이지 넘김",
+      "deed": {
+        "turn": {
+          "next": "다음 차례로",
+          "prev": "이전 차례로",
+          "reset": "행동 순서 초기화"
+        },
+        "focus": "말로 시점 이동",
+        "firstPerson": "말의 시점으로 보기",
+        "diceDeploy": "소지 주사위 꺼내기",
+        "diceRoll": "소지 주사위 다시 굴리기",
+        "appearance": "겉모습 바꾸기",
+        "group": "멀티 액션"
+      },
+      "note": {
+        "effect": "이펙트",
+        "range": "범위",
+        "diceDeploy": "소지 주사위",
+        "diceRoll": "소지 주사위",
+        "panel": "패널",
+        "menu": "메뉴",
+        "focus": "시점",
+        "firstPerson": "시점",
+        "sound": "효과음",
+        "cutIn": "컷인",
+        "scene": "장면",
+        "prefill": "초안",
+        "turn": "행동 순서",
+        "appearance": "겉모습",
+        "group": "{{count}}칸을 차례로"
+      },
+      "emptyBar": {
+        "press": "칸을 누르면 등록할 수 있습니다.",
+        "carry": "채팅 팔레트의 줄은 끌어서 칸에 놓을 수 있습니다"
+      },
+      "tip": {
+        "actor": "{{actor}}(으)로",
+        "key": "키 {{key}}"
+      },
+      "pageHolding": "{{page}}페이지 (Shift+{{page}}) · {{count}}칸"
     },
     "plTools": {
       "buffView": "버프 표시(전체)",
@@ -868,7 +908,8 @@
         "next": "다음",
         "nextHint": "다음: 내 캐릭터의 차례를 끝내고 다음으로 넘기기",
         "end": "종료",
-        "endHint": "종료: 내 캐릭터의 차례를 끝내기 (다음에 움직일 말은 진영 안에서 고릅니다)"
+        "endHint": "종료: 내 캐릭터의 차례를 끝내기 (다음에 움직일 말은 진영 안에서 고릅니다)",
+        "own": "내 차례"
       },
       "active": {
         "title": "조작 대상 캐릭터",
@@ -2431,7 +2472,8 @@
       "unactedMessage": "다음 말들은 이번 라운드에 아직 차례를 갖지 않았습니다. 이대로 라운드를 넘기면 행동하지 못한 채 다음 라운드로 들어갑니다.",
       "unactedMore": "외 {{n}}개",
       "unactedProceed": "이대로 진행",
-      "commandRefused": "\"{{command}}\"은(는) 효과가 없었습니다 ({{reason}})"
+      "commandRefused": "\"{{command}}\"은(는) 효과가 없었습니다 ({{reason}})",
+      "turnWord": "차례"
     },
     "inventory": {
       "contextMenu": {
@@ -2630,7 +2672,12 @@
         "portraitsManageTitle": "입화 - {{name}}",
         "sectionJump": "섹션으로 이동",
         "foldSection": "접기",
-        "unfoldSection": "펼치기"
+        "unfoldSection": "펼치기",
+        "portraitsMoved": "스탠딩 순서를 바꿨습니다",
+        "portraitsMovedLines": "스탠딩 순서를 바꿨습니다. 팔레트의 번호 {{lines}}곳도 같은 그림에 맞췄습니다",
+        "arrangePortraitsHint": "스탠딩을 크게 늘어놓고 순서 변경·폴더 분류·일괄 삭제를 합니다",
+        "novelSize": "노벨 모드에서의 크기",
+        "novelSizeHint": "방의 모든 화면에서 이 캐릭터가 노벨 모드에 서는 크기 (더블클릭하면 100%)"
       },
       "settingsTab": {
         "inventorySetting": "인벤토리 설정",
@@ -3075,7 +3122,8 @@
         "chatPaletteWithName": "{{name}}의 채팅 팔레트",
         "remoteControllerWithName": "{{name}}의 리모컨",
         "buffEditWithName": "{{name}}의 버프 편집",
-        "generator": "말 만들기"
+        "generator": "말 만들기",
+        "portraitsWithName": "스탠딩 정리 - {{name}}"
       },
       "generator": {
         "pickImage": "이미지 고르기",
@@ -3283,6 +3331,33 @@
           "fromAilments": "상태 이상의 외형도 겹쳐 표시 중",
           "fromState": "{{name}}의 외형으로 표시 중"
         }
+      },
+      "portraits": {
+        "title": "스탠딩 정리",
+        "inUse": "사용 중",
+        "use": "이 폴더 사용",
+        "piece": "사용할 때의 말 그림",
+        "pieceKept": "지금 그림 그대로",
+        "pieceChosen": "정한 그림으로 바뀜",
+        "pieceSet": "선택한 그림으로",
+        "pieceSetHint": "이 폴더로 바꾸면 선택한 그림을 테이블의 말에 표시합니다",
+        "pieceClear": "바꾸지 않기",
+        "chosen": "{{count}}장 선택 중",
+        "hint": "눌러서 선택, 드래그로 순서 변경 (Ctrl·Shift로 여러 장 선택)",
+        "hintReadOnly": "보기 전용입니다. 이 말을 다룰 수 있는 사람이 순서를 바꿀 수 있습니다",
+        "add": "이미지 추가",
+        "shown": "말",
+        "shownHint": "테이블의 말에 표시 중인 그림",
+        "show": "말에 표시",
+        "rename": "이름 바꾸기",
+        "replace": "이미지 교체",
+        "toFront": "맨 앞으로",
+        "toBack": "맨 뒤로",
+        "moveTo": "폴더로",
+        "confirmDelete": "스탠딩 {{count}}장을 삭제할까요?",
+        "emptyFolder": "이 폴더는 비어 있습니다. 스탠딩을 드래그해 넣으세요",
+        "earlier": "한 칸 앞으로",
+        "later": "한 칸 뒤로"
       }
     },
     "light": {
@@ -5500,11 +5575,9 @@
         "titleWithTab": "채팅 창 - {{tab}}",
         "writingOthers": "외 {{count}}명 입력 중",
         "titleWithCount": "{{title}} ({{count}})",
-        "paletteUnderInput": "입력란 아래의 채팅 팔레트",
-        "showPaletteUnderInput": "입력란 아래에 팔레트 표시",
-        "hidePaletteUnderInput": "입력란 아래의 팔레트 숨기기",
-        "paletteUnderInputNoSpeaker": "캐릭터로 말하면 그 채팅 팔레트가 여기에 나옵니다",
-        "paletteUnderInputEmpty": "이 캐릭터의 채팅 팔레트에는 줄이 없습니다"
+        "palette": "팔레트",
+        "paletteTooltip": "채팅 팔레트 표시·숨기기",
+        "paletteEdge": "로그와 팔레트의 경계"
       },
       "search": {
         "button": "검색",
@@ -5593,7 +5666,11 @@
         "targetNumberPresented": "자동: {{total}} ({{by}}이(가) 제시한 목표값)",
         "targetNumberNotFound": "자동: 찾을 수 없음 ({目標値} 그대로 보냅니다)",
         "targetNumberIdle": "{目標値}가 있는 줄에서 씁니다",
-        "targetNumberChoice": "{{total}} ({{by}})"
+        "targetNumberChoice": "{{total}} ({{by}})",
+        "lentLine": "{{name}}의 줄",
+        "lentLineHint": "이 줄은 {{name}}이(가) 말합니다. 보내거나 ×를 누르면 화자와 쓰던 글이 원래대로 돌아옵니다",
+        "lentLineAway": "그만두고 쓰던 글로 돌아가기",
+        "writeAs": "{{name}}(으)로 쓰기"
       },
       "decoration": {
         "bold": "굵게",
@@ -5732,7 +5809,6 @@
         "readOnly": "읽기 전용",
         "editPlaceholder": "채팅 팔레트",
         "noDisplayInfo": "표시할 정보가 없습니다",
-        "noCharacterSelected": "캐릭터가 선택되지 않았습니다",
         "inputHint": "줄을 클릭하면 입력, 두 번이면 전송",
         "indexTitle": "인덱스",
         "headingBullet": "◆",
@@ -5748,7 +5824,34 @@
         "searchNoMatch": "일치하는 줄이 없습니다",
         "searchClear": "검색 지우기",
         "untitledTab": "메인",
-        "tabsLabel": "팔레트 탭"
+        "tabsLabel": "팔레트 탭",
+        "pieces": "팔레트를 연 말",
+        "onTurn": "차례",
+        "addPiece": "말 추가·제외",
+        "sayAsAllOf": "{{name}}(전원)",
+        "putPieceAway": "{{name}}의 팔레트 닫기",
+        "speak": "말하기",
+        "speakAs": "{{name}}(으)로 쓰기",
+        "speakAsSelf": "자신으로 돌아가 쓰기",
+        "empty": "이 말의 팔레트에는 아직 줄이 없습니다",
+        "emptyToWrite": "아직 줄이 없습니다. 연필 버튼으로 쓸 수 있습니다",
+        "sayNow": "바로 보내기",
+        "sayNowOf": "‘{{name}}’ 바로 보내기",
+        "rolledBy": "굴리는 말",
+        "everyoneOfKind": "전원",
+        "sayAsAllTitle": "{{count}}명이 각각 굴림",
+        "editingAll": "{{count}}명분 편집 중",
+        "stripEdge": "팔레트 높이",
+        "putAway": "팔레트 숨기기",
+        "noPiecesOut": "＋에서 말을 고르면 그 채팅 팔레트가 여기에 나옵니다",
+        "saidIn": "보낼 곳",
+        "saidInChat": "누른 줄은 채팅 입력란에 들어갑니다.",
+        "backToChat": "채팅으로 되돌리기",
+        "letOut": "별도 창으로 떼기",
+        "panelTitleMany": "{{name}} 외 {{count}}개의 채팅 팔레트",
+        "close": "닫기",
+        "closeOthers": "다른 팔레트 닫기",
+        "closeAll": "모두 닫기"
       },
       "messageSetting": {
         "sectionChatTools": "채팅 도구",
@@ -5806,8 +5909,8 @@
         "rubyHint": "채팅, 노벨 모드, 공유 메모, 내보내는 로그의 루비에 적용됩니다. 이 설정은 이 기기에만 적용됩니다",
         "richInput": "서식 입력란 사용",
         "richInputTooltip": "채팅 입력란에서 굵은 글씨, 색, 루비를 보낸 뒤의 모습 그대로 쓰고, 표기를 종류별로 색으로 구분하며, 효과가 없는 표기에 표시를 합니다. 끄면 표기를 그대로 입력하는 입력란이 됩니다. 이 화면만의 설정입니다",
-        "paletteUnderInput": "화자의 채팅 팔레트를 입력란 아래에 표시",
-        "paletteUnderInputTooltip": "채팅 창의 입력란 아래에 지금 말하고 있는 캐릭터의 채팅 팔레트를 표시합니다. 화자를 바꾸면 팔레트도 바뀝니다. 줄을 누르면 입력란에 들어가고, 이어서 한 번 더 누르면 보냅니다. 이 화면만의 설정입니다"
+        "paletteInChat": "채팅에 채팅 팔레트 표시",
+        "paletteInChatTooltip": "채팅 창에 말의 채팅 팔레트를 표시합니다. 줄을 누르면 그 말의 발언으로 입력란에 들어가고, 줄 오른쪽 끝의 버튼을 누르면 한 번에 보냅니다. 이 화면만의 설정입니다"
       },
       "systemAvatar": {
         "title": "시스템쨩",
@@ -6325,7 +6428,8 @@
         "background": "배경(GM)",
         "layout": "표시 레이아웃",
         "asides": "플레이어의 잡담",
-        "balloonPlace": "말풍선 위치"
+        "balloonPlace": "말풍선 위치",
+        "portraitSize": "스탠딩 크기"
       },
       "direction": {
         "title": "진행",
@@ -6432,7 +6536,6 @@
       "flipOn": "반전 중",
       "flipOff": "보통",
       "palette": "채팅 팔레트",
-      "paletteEmpty": "팔레트가 비어 있습니다",
       "playbackSpeed": "재생 속도",
       "sheet": "캐릭터 시트 열기",
       "inputPlaceholderCompact": "메시지를 입력하세요",
@@ -6497,6 +6600,10 @@
         "leave": "혼자 읽기",
         "detached": "혼자 읽고 있습니다",
         "rejoin": "따라가기로 돌아가기"
+      },
+      "portraitSize": {
+        "all": "전체",
+        "reset": "100%로 되돌리기"
       }
     },
     "mapEditor": {
@@ -10030,6 +10137,12 @@
           "summary": "말의 능력치·리소스·메모 등의 항목을 적고 항목의 종류와 순서를 바꿉니다.",
           "way": "말을 우클릭하고 「자세히 보기」을(를) 고릅니다. 마우스로 말을 더블클릭해도 열 수 있습니다.",
           "keywords": "시트 상세 데이터 요소 능력치 HP MP 스테이터스 항목 체크표 템플릿"
+        },
+        "portraits": {
+          "name": "스탠딩 순서와 폴더",
+          "summary": "스탠딩을 드래그해 순서를 바꾸고, 변신이나 의상별 폴더로 나눕니다. 폴더를 바꾸면 말할 때의 스탠딩이 한꺼번에 바뀝니다.",
+          "way": "캐릭터 시트의 스탠딩을 드래그하거나 아래의 “정리”를 누릅니다. 폴더는 채팅 입력란의 얼굴 위에 있는 이름을 눌러 바꿉니다.",
+          "keywords": "스탠딩 표정 차분 순서 정렬 정리 폴더 변신 의상 형태"
         },
         "characterImport": {
           "name": "캐릭터 가져오기",
@@ -16907,7 +17020,33 @@
       "sheetPin": "열어 두기",
       "sheetUnpin": "누르면 닫히게 하기",
       "buttonGuide": "모든 버튼 이름 표시 (? 키)",
-      "soundSettings": "소리 설정"
+      "soundSettings": "소리 설정",
+      "toolsMore": "들어가지 않은 도구",
+      "overPieces": "말 표시",
+      "toolShort": {
+        "battleCutIn": "전투 컷인",
+        "buffIconSize": "버프 크기",
+        "buffManager": "버프 관리",
+        "dungeonGenerator": "맵 생성",
+        "firstPerson": "1인칭",
+        "firstPersonShare": "모두의 시점",
+        "groundBrush": "지면 브러시",
+        "importCharacter": "캐릭터 가져오기",
+        "jukebox": "주크박스",
+        "mapEditor": "맵 에디터",
+        "nameLabels": "이름",
+        "objectList": "오브젝트",
+        "ownedCharacters": "내 캐릭터",
+        "persona": "PL 시야",
+        "rangeShortcut": "범위",
+        "releaseOwnership": "소유 해제",
+        "resourceBars": "리소스",
+        "scenarioText": "시나리오",
+        "speechBubbles": "말풍선",
+        "targetList": "타깃",
+        "visualNovel": "노벨 모드"
+      },
+      "sceneSwitch": "장면 전환"
     },
     "restoreWhileReplayBoard": "기록의 판면을 비추는 동안에는 이전 테이블을 복원할 수 없습니다. \"탁상으로 되돌리기\"로 돌아온 뒤 복원해 주세요",
     "saveWhileReplayBoard": "기록의 판면을 비추는 동안에는 방을 저장할 수 없습니다. \"탁상으로 되돌리기\"로 돌아온 뒤 저장해 주세요(수록 중에는 끼워 넣거나 파기한 뒤에)",
@@ -17113,7 +17252,12 @@
       "open": "{{name}} (클릭하여 입화 선택)",
       "previous": "이전 입화",
       "next": "다음 입화",
-      "unnamed": "입화 {{index}}"
+      "unnamed": "입화 {{index}}",
+      "all": "전체",
+      "arrange": "정리",
+      "emptyFolder": "이 폴더에 스탠딩이 없습니다",
+      "drawOut": "드래그하여 크기 조절 (더블클릭하면 원래대로)",
+      "folder": "스탠딩 폴더"
     },
     "stamp": {
       "families": {

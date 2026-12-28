@@ -17,6 +17,12 @@ export interface DockableFrame {
    */
   panelNames?(): readonly string[];
   /**
+   * How much of a column a frame of panels wants for what it shows, in px, read as a signal: the tools
+   * there that say what they show on their heads are folded for it (see `DockTool.saysInBrief`). None
+   * for a frame that is content with what every tool gives way to it for.
+   */
+  roomWanted?(): number;
+  /**
    * How high a tool is laid out, in px, read as a signal: across its column or band while it is
    * docked, which it is drawn as high as. A frame of panels has none, and fills its place instead.
    */
@@ -88,6 +94,11 @@ export interface DockTool extends DockHost {
   toolHeight(): number;
   toolWidth(): number;
   /**
+   * How wide the tool is drawn at the most in a band with width to spare, as one whose content is read
+   * better so; null for one drawn as wide as it is of itself. Read as a signal.
+   */
+  spreadsTo?(): number | null;
+  /**
    * Whether the tool's height and width read (see `toolHeight`) are those it is laid out at as it is
    * drawn now: docked where it is, as wide as it is made there, and folded or not as it is. Not so
    * between its being drawn anew and its being measured so. Read as a signal.
@@ -119,6 +130,11 @@ export interface DockTool extends DockHost {
   foldForRoom(): void;
   /** Whether the tool stands folded away for room (see `foldForRoom`), and not by a hand; read as a signal. */
   isFoldedForRoom(): boolean;
+  /**
+   * Whether the tool, folded away to its head in a column, still says there what it shows, as a clock says
+   * the time: it is folded sooner than one whose head only names it. Read as a signal.
+   */
+  saysInBrief(): boolean;
   /** How far along its edge the tool was laid out before it was last folded away for room. */
   lengthBeforeRoom(): number;
 }

@@ -21,7 +21,9 @@ import { ImageStorage } from '@axe/core/storage/image-storage';
 import { ModelStorage } from '@axe/core/storage/model-storage';
 import { ObjectStore } from '@axe/core/sync/object-store';
 import { GRAVEYARD_LOCATION } from '@axe/domain/character/character-control';
+import { usePortraitFolder } from '@axe/domain/character/character-portrait';
 import { GameCharacter } from '@axe/domain/character/game-character';
+import { addPortraitFolder, putPortraitsIn, setPortraitScale } from '@axe/domain/character/portrait-folders';
 import { ChatMessage } from '@axe/domain/chat/chat-message';
 import { ChatTab } from '@axe/domain/chat/chat-tab';
 import { ChatTabList } from '@axe/domain/chat/chat-tab-list';
@@ -49,6 +51,7 @@ import { VisualNovelPlaybackService } from '@axe/features/visual-novel/visual-no
 import { VisualNovelSceneService } from '@axe/features/visual-novel/visual-novel-scene.service';
 import { VisualNovelSettingsService } from '@axe/features/visual-novel/visual-novel-settings.service';
 import { VisualNovelSoundBoardComponent } from '@axe/features/visual-novel/visual-novel-sound-board/visual-novel-sound-board.component';
+import { VnStageCastService } from '@axe/features/visual-novel/vn-stage-cast.service';
 import { installPanelLayer } from '@axe/testing/panel-layer';
 import { keepPlayersToOwnPieces, pieceHeldBy, sitAsPlayerInRoom } from '@axe/testing/play-limits-stub';
 import { TEST_PROVIDERS } from '@axe/testing/test-providers';
@@ -282,15 +285,17 @@ describe('VisualNovelOverlayComponent', () => {
       'やあ',
       null,
       PeerCursor.myCursor.identifier,
-      undefined,
+      '',
       0,
       expect.any(String),
       [{ text: 'やあ', object: null }],
+      [],
+      '',
+      '',
+      { light: '', dark: '' },
       undefined,
       undefined,
-      undefined,
-      undefined,
-      ''
+      undefined
     );
     expect(component.text()).toBe('');
   });
@@ -1152,6 +1157,52 @@ describe('VisualNovelOverlayComponent', () => {
     expect(component.currentFullText()).not.toBe(said);
   });
 
+  describe('how large the portraits stand', () => {
+    const heights = () => {
+      const stood = [
+        ...(fixture.nativeElement as HTMLElement).querySelectorAll<HTMLElement>('[data-testid="vn-stage-portrait"]'),
+      ];
+      return stood.map((portrait) => portrait.style.getPropertyValue('--vn-portrait-height'));
+    };
+
+    it('is as this reader has them all and each of them, and as the character is kept at itself', () => {
+      addMessage('こんにちは', 'アリス', addImage());
+      addMessage('やあ', 'ボブ', addImage());
+      const alice = charactersByName.get('アリス')!;
+      alice.createDataElements();
+      createComponent();
+      expect(heights()).toEqual(['56dvh', '56dvh']);
+
+      const settings = TestBed.inject(VisualNovelSettingsService);
+      settings.setPortraitScale(50);
+      settings.setPortraitScaleOf('ボブ', 150);
+      setPortraitScale(alice.imageDataElement!, 0.5);
+      TestBed.inject(ObjectChangeService).notifyChanged(alice.identifier);
+      fixture.detectChanges();
+
+      expect(heights().sort()).toEqual(['14dvh', '42dvh']);
+    });
+
+    it('keeps the head of the largest on the stage, and tells the settings who stands there', () => {
+      addMessage('こんにちは', 'アリス', addImage());
+      createComponent();
+      const settings = TestBed.inject(VisualNovelSettingsService);
+      settings.setPortraitScale(150);
+      settings.setPortraitScaleOf('アリス', 150);
+      fixture.detectChanges();
+
+      expect(heights()).toEqual(['85dvh']);
+      expect(
+        TestBed.inject(VnStageCastService)
+          .cast()
+          .map(({ name }) => name)
+      ).toEqual(['アリス']);
+
+      fixture.destroy();
+      expect(TestBed.inject(VnStageCastService).cast()).toEqual([]);
+    });
+  });
+
   describe('choosing which picture speaks', () => {
     /** The character comes with one picture already; the named ones are added after it. */
     function speakerWithPortraits(...names: string[]): GameCharacter {
@@ -1172,47 +1223,73 @@ describe('VisualNovelOverlayComponent', () => {
       fixture.detectChanges();
     }
 
+    const arrow = (title: string) =>
+      fixture.nativeElement.querySelector(`[data-testid="vn-portraits"] [title="${title}"]`) as HTMLButtonElement;
+
     it('answers the arrow with the next picture', () => {
       const speaker = speakerWithPortraits('笑顔', '怒り');
       speakAs(speaker);
 
-      component.stepSpeakerPortrait(1);
+      arrow('次の立ち絵').click();
+      fixture.detectChanges();
 
       expect(speaker.selectedPortraitIndex).toBe(1);
-      expect(component.speakerPortrait()?.index).toBe(1);
+      expect(component.speakerPortrait()).toMatchObject({ index: 1, label: '笑顔' });
     });
 
     it('stops at either end of the row', () => {
-      const speaker = speakerWithPortraits('笑顔');
-      speakAs(speaker);
-      const last = speaker.imageDataElement!.children.length - 1;
+      speakAs(speakerWithPortraits('笑顔'));
+      expect([arrow('前の立ち絵').disabled, arrow('次の立ち絵').disabled]).toEqual([true, false]);
 
-      component.stepSpeakerPortrait(-1);
-      expect(component.speakerPortrait()?.index).toBe(0);
+      arrow('次の立ち絵').click();
+      fixture.detectChanges();
 
-      for (let step = 0; step <= last + 1; step += 1) component.stepSpeakerPortrait(1);
-      expect(component.speakerPortrait()?.index).toBe(last);
+      expect([arrow('前の立ち絵').disabled, arrow('次の立ち絵').disabled]).toEqual([false, true]);
     });
 
-    it('shows the name of a lone picture too, there being no place to read', () => {
+    it('shows the name of a lone picture too, there being nothing to step to', () => {
       const speaker = speakerWithPortraits();
       const only = speaker.imageDataElement!.children[0] as DataElement;
       only.currentValue = 'いつもの';
       speakAs(speaker);
 
-      expect(component.speakerPortrait()?.count).toBe(1);
-      expect(component.speakerPortraitLabel()).toBe('いつもの');
+      expect(component.speakerPortrait()?.label).toBe('いつもの');
+      expect(arrow('次の立ち絵')).toBeNull();
     });
 
-    it('calls a picture by its name where it has one', () => {
-      const speaker = speakerWithPortraits('笑顔');
+    it('calls a picture nobody has named by its place', () => {
+      speakAs(speakerWithPortraits('笑顔'));
+
+      expect(component.speakerPortrait()?.label).toBe('1/2');
+    });
+
+    it('lists every picture on a press of its name, and speaks with the one picked', () => {
+      const speaker = speakerWithPortraits('笑顔', '怒り');
+      speakAs(speaker);
+      const popover = fixture.nativeElement.querySelector('[data-testid="portrait-list"]') as HTMLElement;
+      popover.showPopover = () => undefined;
+      popover.hidePopover = () => undefined;
+
+      (fixture.nativeElement.querySelector('[data-testid="vn-portrait-list"]') as HTMLElement).click();
+      fixture.detectChanges();
+      popover.querySelectorAll<HTMLElement>('[role="option"]')[2].click();
+
+      expect(speaker.selectedPortraitIndex).toBe(2);
+    });
+
+    it('goes through the folder in use alone, turned to from the button beside it', () => {
+      const speaker = speakerWithPortraits('笑顔', '怒り', '涙');
+      const [, , anger, tears] = speaker.imageDataElement!.children as DataElement[];
+      addPortraitFolder(speaker.imageDataElement!, '戦闘');
+      putPortraitsIn([anger, tears], '戦闘');
       speakAs(speaker);
 
-      // The picture the character came with was never named, so it answers to its place.
-      expect(component.speakerPortraitLabel()).toBe(`1/${speaker.imageDataElement!.children.length}`);
+      usePortraitFolder(speaker, '戦闘');
+      TestBed.inject(ObjectChangeService).notifyChanged(speaker.identifier);
+      fixture.detectChanges();
 
-      component.stepSpeakerPortrait(1);
-      expect(component.speakerPortraitLabel()).toBe('笑顔');
+      expect(fixture.nativeElement.querySelector('[data-testid="portrait-folder"]').textContent).toContain('戦闘');
+      expect(component.speakerPortrait()).toMatchObject({ index: 2, label: '怒り', before: null, after: 3 });
     });
   });
 
@@ -1826,35 +1903,140 @@ describe('VisualNovelOverlayComponent', () => {
     character.destroy();
   });
 
-  it('reads the palette of the chosen character and puts a clicked row into the box', () => {
-    const character = GameCharacter.create('パレットテスト', 1, addImage());
-    createComponent();
-    component.sendFrom = character.identifier;
-    fixture.detectChanges();
-    const lines = component.speakerPalette();
-    expect(lines.length).toBeGreaterThan(0);
-    component.pickPaletteLine(lines[0]);
-    expect(component.text()).toBe(lines[0]);
-    character.destroy();
-  });
+  describe('with a piece’s palette', () => {
+    let piece: GameCharacter;
+    let sendSpy: ReturnType<typeof spyOnSending>;
 
-  it('evaluates the references on a palette row as it sends', async () => {
-    const character = GameCharacter.create('評価テスト', 1, addImage());
-    createComponent();
-    component.sendFrom = character.identifier;
-    const palette = character.chatPalette;
-    expect(palette).not.toBeNull();
-    const evaluateSpy = vi.spyOn(palette!, 'evaluate').mockReturnValue('評価済みテキスト');
-    const chatMessageService = TestBed.inject(ChatMessageService);
-    const sendSpy = vi.spyOn(chatMessageService, 'sendMessage').mockReturnValue(null as unknown as ChatMessage);
-    vi.spyOn(DiceBot, 'gameSystemForLineAsync').mockResolvedValue(null as unknown as GameSystemClass);
+    const spyOnSending = () =>
+      vi.spyOn(TestBed.inject(ChatMessageService), 'sendMessage').mockReturnValue(null as unknown as ChatMessage);
+    const said = () => sendSpy.mock.calls.map((call) => call[1]);
 
-    component.text.set('{HP}ダメージ！');
-    component.send();
-    await vi.waitFor(() => expect(sendSpy).toHaveBeenCalled(), { timeout: 5000 });
-    expect(evaluateSpy).toHaveBeenCalled();
-    expect(sendSpy.mock.calls[0][1]).toBe('評価済みテキスト');
-    character.destroy();
+    beforeEach(() => {
+      piece = GameCharacter.create('パレットテスト', 1, addImage());
+      piece.detailDataElement!.appendChild(DataElement.create('斬撃力', 12, {}, `muscle_${piece.identifier}`));
+      piece.chatPalette!.setPalette('◆攻撃\n2d6+{斬撃力} 斬る\n構えて\\n振り下ろす\n//残り=3');
+      createComponent();
+      component.sendFrom = piece.identifier;
+      sendSpy = spyOnSending();
+      vi.spyOn(DiceBot, 'gameSystemForLineAsync').mockResolvedValue(null as unknown as GameSystemClass);
+    });
+
+    afterEach(() => piece.destroy());
+
+    async function say(line: string): Promise<void> {
+      component.text.set(line);
+      component.send();
+      await vi.waitFor(() => expect(sendSpy).toHaveBeenCalled(), { timeout: 5000 });
+    }
+
+    const inNovel = <T extends HTMLElement>(testId: string) =>
+      (fixture.nativeElement as HTMLElement).querySelector<T>(`[data-testid="${testId}"]`);
+
+    function getOut(): void {
+      inNovel('vn-palette-toggle')!.click();
+      fixture.detectChanges();
+    }
+
+    it('lists it with its headings, and puts a line pressed in the input for its piece to say, the list left out', () => {
+      component.text.set('書きかけ');
+      getOut();
+      expect(inNovel('palette-heading')!.textContent).toContain('攻撃');
+      expect(inNovel('palette-line-name')!.textContent).toBe('斬る');
+      expect(inNovel('vn-speaker')).not.toBeNull();
+
+      inNovel('palette-line-put')!.click();
+      fixture.detectChanges();
+
+      expect(component.text()).toBe('2d6+{斬撃力} 斬る');
+      expect(inNovel('vn-lent-line')!.textContent).toContain('パレットテストの行');
+      expect(inNovel<HTMLInputElement>('vn-message')!.selectionStart).toBe('2d6+{斬撃力}'.length);
+      expect(inNovel('chat-palette-list')).not.toBeNull();
+    });
+
+    it('sends a line pressed twice, or its mark once, as its piece, and goes on with what was being written', async () => {
+      const writer = GameCharacter.create('語り手', 1, addImage());
+      getOut();
+      component.sendFrom = writer.identifier;
+      component.text.set('書きかけ');
+      const sender = () => sendSpy.mock.lastCall![3];
+
+      inNovel('palette-line-put')!.click();
+      inNovel('palette-line-put')!.click();
+      await vi.waitFor(() => expect(said()).toEqual(['2d6+12 斬る']), { timeout: 5000 });
+      expect(sender()).toBe(piece.identifier);
+      inNovel('palette-line-send')!.click();
+      await vi.waitFor(() => expect(said()).toHaveLength(2), { timeout: 5000 });
+
+      expect([component.sendFrom, component.text()]).toEqual([writer.identifier, '書きかけ']);
+      writer.destroy();
+    });
+
+    it('puts a line away with Escape in the input, before anything is closed', () => {
+      component.text.set('書きかけ');
+      getOut();
+      inNovel('palette-line-put')!.click();
+      fixture.detectChanges();
+
+      inNovel('vn-message')!.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+      fixture.detectChanges();
+
+      expect(component.text()).toBe('書きかけ');
+      expect(inNovel('vn-palette')).not.toBeNull();
+    });
+
+    it('comes out as it is asked for from elsewhere, and goes along with a piece chosen without coming out', () => {
+      const other = GameCharacter.create('別のコマ', 1, addImage());
+      const novel = TestBed.inject(ChatPaletteRegistryService).active()!;
+      novel.goAlong!(other.identifier);
+      fixture.detectChanges();
+      expect(component.sendFrom).toBe(other.identifier);
+      expect(inNovel('vn-palette')).toBeNull();
+
+      novel.openPalette(piece.identifier);
+      fixture.detectChanges();
+      expect(inNovel('vn-palette')).not.toBeNull();
+      expect(novel.showsPalette(piece.identifier)).toBe(true);
+
+      novel.putPaletteAway();
+      fixture.detectChanges();
+      expect(inNovel('vn-palette')).toBeNull();
+      other.destroy();
+    });
+
+    it('fills a line’s references in from the piece as it sends, and leaves one nothing answers as typed', async () => {
+      await say('2d6+{斬撃力} {歓喜}');
+
+      expect(said()).toEqual(['2d6+12 {歓喜}']);
+    });
+
+    it('breaks a line where one is written in it', async () => {
+      await say('構えて\\n振り下ろす');
+
+      expect(said()).toEqual(['構えて\n振り下ろす']);
+    });
+
+    it('aims a line at the pieces it says', async () => {
+      const goblin = GameCharacter.create('ゴブリン', 1, addImage());
+      goblin.detailDataElement!.appendChild(DataElement.create('回避', 7, {}, `dodge_${goblin.identifier}`));
+      goblin.targeted = true;
+
+      await say('2d6>=t{回避} 斬る');
+
+      expect(said()[0]).toContain('2d6>=7 斬る');
+      expect(said()[0]).toContain('ゴブリン');
+      goblin.destroy();
+    });
+
+    it('rolls with the dice bot of the palette, and keeps one picked for the piece with it', () => {
+      piece.chatPalette!.dicebot = 'Cthulhu7th';
+      expect(component.gameType).toBe('Cthulhu7th');
+
+      component.gameType = 'SwordWorld2.5';
+      expect(piece.chatPalette!.dicebot).toBe('SwordWorld2.5');
+
+      component.sendFrom = PeerCursor.myCursor.identifier;
+      expect(component.gameType).not.toBe('SwordWorld2.5');
+    });
   });
 
   it('follows the character chosen in the non-player tool', () => {
@@ -1862,7 +2044,7 @@ describe('VisualNovelOverlayComponent', () => {
     createComponent();
     const registry = TestBed.inject(ChatPaletteRegistryService);
     expect(registry.active()).not.toBeNull();
-    registry.active()!.setCharacterById(npc.identifier);
+    registry.active()!.openPalette(npc.identifier);
     expect(component.sendFrom).toBe(npc.identifier);
     npc.destroy();
   });
@@ -1908,9 +2090,9 @@ describe('VisualNovelOverlayComponent', () => {
       keepPlayersToOwnPieces(true);
       createComponent();
       const registry = TestBed.inject(ChatPaletteRegistryService);
-      registry.active()!.setCharacterById(own.identifier);
+      registry.active()!.openPalette(own.identifier);
 
-      registry.active()!.setCharacterById(theirs.identifier);
+      registry.active()!.openPalette(theirs.identifier);
 
       expect(component.sendFrom).toBe(own.identifier);
     });

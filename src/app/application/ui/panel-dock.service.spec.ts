@@ -1,4 +1,4 @@
-import { signal } from '@angular/core';
+import { computed, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { DockingChoiceService } from '@axe/application/ui/docking-choice.service';
 import { OverlayModeService } from '@axe/application/ui/overlay-mode.service';
@@ -14,6 +14,7 @@ import {
   DOCK_SCREEN_LEAST_PX,
   DOCK_STOWED_PX,
   DOCK_TABLE_LEAST_PX,
+  DOCK_TOOL_COLUMN_MOST_PX,
   type DockSide,
   type PanelDocking,
 } from '@axe/domain/ui/panel-dock';
@@ -217,6 +218,21 @@ describe('PanelDockService', () => {
     });
   });
 
+  it('keeps a strip under the table while something is docked, and gives it back as it is asked for no longer', () => {
+    const dock = setup();
+    const chat = frameOf(dock);
+    dock.setStrip(276);
+    expect(dock.columns().under).toBeUndefined();
+
+    chat.dockAt('right', 472);
+    expect(dock.columns().under).toBe(276);
+    expect(dock.tableRange().bottom).toBe(800 - 276 - GAPS);
+
+    dock.setStrip(0);
+    expect(dock.columns().under).toBeUndefined();
+    expect(dock.tableRange().bottom).toBe(800);
+  });
+
   describe('an edge where only tools stand', () => {
     it('draws a column as wide as its widest tool and a band as high as its highest', () => {
       const dock = setup();
@@ -226,6 +242,16 @@ describe('PanelDockService', () => {
       toolAt(dock, 'bottom', { width: 400, height: 72 }, 1);
 
       expect(dock.asked()).toEqual({ left: 0, right: 300, top: 0, bottom: 72 });
+    });
+
+    it('draws a column no wider than a tool reflowed to it needs, however wide the tool is of itself, till its edge is dragged', () => {
+      const dock = setup();
+      toolAt(dock, 'left', { width: 1040, height: 46 });
+      expect(dock.columns().left).toBe(DOCK_TOOL_COLUMN_MOST_PX);
+
+      dock.setToolEdge('left', 420);
+
+      expect(dock.columns().left).toBe(420);
     });
 
     it('draws a column as wide as its edge is dragged to, narrower than its widest tool too, and a band as high as its highest tool whatever is asked of it', () => {
@@ -281,6 +307,17 @@ describe('PanelDockService', () => {
     expect(columns.left + columns.right).toBe(1000 - DOCK_TABLE_LEAST_PX - 2 * GAPS);
     expect(dock.screen()).toEqual({ width: 1000, height: 800 });
     expect(written().left).toBe(`${columns.left + GAPS}px`);
+  });
+
+  it('has what is worked out from the range follow the window as it is resized, with nothing docked', () => {
+    const dock = setup();
+    const width = computed(() => dock.tableRange().width);
+    expect(width()).toBe(1280);
+
+    vi.spyOn(window, 'innerWidth', 'get').mockReturnValue(820);
+    window.dispatchEvent(new Event('resize'));
+
+    expect(width()).toBe(820);
   });
 
   it('draws no column on a compact screen, and draws the column again on a wider one', () => {

@@ -1,4 +1,4 @@
-import { dismissLoadingScreen, showLoadingStage } from '@axe/infrastructure/ui/loading-screen';
+import { dismissLoadingScreen, showLoadingStage, tellLoadingFailed } from '@axe/infrastructure/ui/loading-screen';
 
 describe('the loading screen the page opens with', () => {
   let screen: HTMLElement;
@@ -23,6 +23,18 @@ describe('the loading screen the page opens with', () => {
     expect(screen.querySelector('.app-loading-percent')!.textContent).toBe('35%');
     expect(screen.querySelector('.app-loading-stage')!.textContent).toBe('卓の描画を準備しています…');
     expect(screen.getAttribute('aria-valuenow')).toBe('35');
+  });
+
+  it('says in the words kept with it that the app could not be loaded, and stays', () => {
+    screen.setAttribute('data-failed', '読み込めませんでした。');
+
+    tellLoadingFailed();
+
+    expect(screen.querySelector('.app-loading-stage')!.textContent).toBe('読み込めませんでした。');
+    expect(screen.getAttribute('role')).toBe('alert');
+    expect(screen.isConnected).toBe(true);
+    screen.remove();
+    expect(() => tellLoadingFailed()).not.toThrow();
   });
 
   it('fills the bar, fades and is taken away once dismissed, even where the fade is never seen to end', () => {

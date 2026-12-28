@@ -52,6 +52,14 @@ describe('placing a popover against what it hangs off', () => {
     expect(fitPopover(anchor(100), fit, { width: 240, height: 800 }, 200).width).toBe(224);
   });
 
+  it('stands no higher than it is to by what is in it, near what it hangs off all the same', () => {
+    const fit = { width: 200, minHeight: 100, mostHeight: 300 };
+    const placed = fitPopover(new DOMRect(400, 700, 50, 20), fit, { width: 1000, height: 800 }, 900);
+
+    expect(placed.maxHeight).toBe(300);
+    expect(placed.top + 300).toBe(694);
+  });
+
   it('is never given less height than it says it needs', () => {
     expect(fitPopover(anchor(380, 20), fit, { width: 1000, height: 420 }, 200).maxHeight).toBe(366);
     expect(fitPopover(anchor(200, 20), fit, { width: 1000, height: 240 }, 200).maxHeight).toBe(186);

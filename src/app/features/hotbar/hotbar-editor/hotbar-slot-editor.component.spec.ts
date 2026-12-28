@@ -10,6 +10,8 @@ import { PanelService } from '@axe/application/ui/panel.service';
 import { AudioStorage } from '@axe/core/storage/audio-storage';
 import { ObjectStore } from '@axe/core/sync/object-store';
 import { GameCharacter } from '@axe/domain/character/game-character';
+import { addPortraitFolder, removePortraitFolder } from '@axe/domain/character/portrait-folders';
+import { DataElement } from '@axe/domain/data/data-element';
 import { EffectPreset } from '@axe/domain/effect/effect-preset';
 import { Hotbar } from '@axe/domain/hotbar/hotbar';
 import { emptyHotbarSlotDraft } from '@axe/domain/hotbar/hotbar-draft';
@@ -693,6 +695,81 @@ describe('HotbarSlotEditorComponent', () => {
 
       expect(component.draft().payload).toMatchObject({ pictureEffect: 'lay', pictureEffectCode: 'motion:hop' });
       expect(effectChoice().value).toBe('own');
+    });
+  });
+
+  describe('the pictures and the folder of portraits a slot changing a piece’s look puts on', () => {
+    const by = <T extends HTMLElement>(testId: string) => root().querySelector<T>(`[data-testid="${testId}"]`)!;
+    const choices = () => [...by<HTMLSelectElement>('hotbar-editor-appearance-folder').options];
+
+    function chooseFolder(at: number): void {
+      const select = by<HTMLSelectElement>('hotbar-editor-appearance-folder');
+      select.selectedIndex = at;
+      select.dispatchEvent(new Event('change'));
+      fixture.detectChanges();
+    }
+
+    beforeEach(() => {
+      const images = character.imageDataElement!;
+      for (const value of ['picture-a', 'picture-b']) {
+        images.appendChild(DataElement.create('imageIdentifier', value, { type: 'image' }, ''));
+      }
+      addPortraitFolder(images, '変身後');
+      TestBed.inject(ChatSpeakerService).set(character.identifier);
+      TestBed.inject(ObjectChangeService).notifyChanged(character.identifier);
+      component.setFrom({ page: 1, slotIndex: 3 }, emptyHotbarSlotDraft('appearance'));
+      fixture.detectChanges();
+    });
+
+    it('keeps a picture given by its number as the image it is, for it to be found again once moved', () => {
+      const input = by<HTMLInputElement>('hotbar-editor-appearance-portrait');
+      input.value = '3';
+      input.dispatchEvent(new Event('input'));
+
+      expect(component.draft().payload).toMatchObject({ portrait: 2, portraitPicture: 'picture-b', imagePicture: '' });
+
+      input.value = '';
+      input.dispatchEvent(new Event('input'));
+      expect(component.draft().payload).toMatchObject({ portrait: -1, portraitPicture: '' });
+    });
+
+    it('offers the pictures of the piece it acts as to pick from', () => {
+      const button = by('hotbar-editor-appearance-image-list');
+      const popover = button.nextElementSibling!.querySelector<HTMLElement>('[popover]')!;
+      popover.showPopover = () => undefined;
+      popover.hidePopover = () => undefined;
+
+      button.click();
+      fixture.detectChanges();
+      popover.querySelectorAll<HTMLElement>('[role="option"]')[1].click();
+      fixture.detectChanges();
+
+      expect(component.draft().payload).toMatchObject({ image: 1, imagePicture: 'picture-a' });
+      expect(by<HTMLInputElement>('hotbar-editor-appearance-image').value).toBe('2');
+    });
+
+    it('leaves the folder in use at first, and takes all of the portraits or one of the folders', () => {
+      expect(choices().map((option) => option.textContent!.trim())).toEqual(['変えない', 'すべて', '変身後']);
+      expect(component.draft().payload).toMatchObject({ folder: null });
+
+      chooseFolder(2);
+      expect(component.draft().payload).toMatchObject({ folder: '変身後' });
+
+      chooseFolder(1);
+      expect(component.draft().payload).toMatchObject({ folder: '' });
+
+      chooseFolder(0);
+      expect(component.draft().payload).toMatchObject({ folder: null });
+    });
+
+    it('goes on offering a folder it was given that the piece has no longer', () => {
+      chooseFolder(2);
+      removePortraitFolder(character.imageDataElement!, '変身後');
+      TestBed.inject(ObjectChangeService).notifyChanged(character.identifier);
+      fixture.detectChanges();
+
+      expect(choices().map((option) => option.textContent!.trim())).toEqual(['変えない', 'すべて', '変身後']);
+      expect(by<HTMLSelectElement>('hotbar-editor-appearance-folder').selectedIndex).toBe(2);
     });
   });
 });

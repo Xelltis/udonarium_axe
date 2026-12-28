@@ -1,0 +1,163 @@
+<!-- The slots share the width of the band evenly, the same key at the same place on every page. What a slot of a width
+     shows, and how large, is the component's to say (see `SlotFit`), as its look here is but few classes of its own: the
+     page's style sheet is loaded by every seat, and this bar by those who bring it out. -->
+<div class="relative box-border min-w-0 flex-1 py-1 pr-1.5 pl-2.5" data-testid="hotbar-band">
+  <div #row class="grid gap-1" [style.grid-template-columns]="tracks()">
+    @for (cell of cells(); track cell.slotIndex) {
+      @let slotIndex = cell.slotIndex;
+      @let idle = !!cell.slot && cell.needsCharacter && !cell.actor;
+      @let wide = named() ? fit() : pictureFit;
+      <button
+        type="button"
+        data-testid="hotbar-slot"
+        class="group hover:border-ui-accent relative isolate m-0 box-border flex h-11 min-w-0 cursor-pointer items-stretch overflow-hidden rounded-md border border-solid p-0 text-left hover:shadow-none"
+        [ngClass]="
+          landing() === slotIndex
+            ? 'border-ui-accent bg-ui-accent-bg text-ui-text'
+            : !cell.slot
+              ? 'text-ui-dim bg-ui-hover/45 hover:bg-ui-accent-bg hover:text-ui-accent border-transparent'
+              : 'bg-ui-elevated text-ui-text hover:bg-ui-hover hover:text-ui-text border-ui-border-panel'
+        "
+        [class.opacity-35]="lifted() === slotIndex"
+        [style.border-color]="edgeOf(slotIndex)"
+        [style.box-shadow]="glowOf(slotIndex)"
+        [attr.data-slot]="slotIndex"
+        [attr.data-filled]="cell.slot ? 'true' : 'false'"
+        [attr.data-fired]="fired() === slotIndex ? '' : null"
+        [attr.aria-label]="
+          cell.key +
+          ': ' +
+          (!cell.slot
+            ? ('feature.hotbar.emptySlot' | transloco)
+            : cell.actorName
+              ? ('feature.hotbar.slotTitleAs' | transloco: { label: cell.label, actor: cell.actorName })
+              : cell.label)
+        "
+        (click)="pressed.emit({ cell, event: $event })"
+        (pointerdown)="grab(cell, $event)"
+        (pointermove)="moved.emit($event)"
+        (pointerup)="released.emit($event)"
+        (pointercancel)="lost.emit()"
+        (pointerenter)="rest(cell, $event)"
+        (pointerleave)="leave()"
+        (contextmenu)="leave(); menuAsked.emit({ cell, event: $event })"
+      >
+        @if (cell.slot) {
+          <span
+            class="relative shrink-0 overflow-hidden"
+            [class.grayscale]="idle"
+            [style.width]="named() ? wide.strip + 'px' : '100%'"
+            [style.background]="groundOf(cell.color)"
+            aria-hidden="true"
+          >
+            @if (cell.picture && wide.pictured) {
+              <img
+                class="absolute top-0 left-1/2 max-w-none -translate-x-1/2"
+                [src]="cell.picture | safe: 'resourceUrl'"
+                [style.height.px]="46"
+                alt=""
+                draggable="false"
+                (load)="fitPicture($event)"
+              />
+            } @else if (wide.pictured) {
+              <i
+                class="material-icons absolute inset-x-0 top-1 text-center leading-none text-white"
+                [style.font-size.px]="wide.icon"
+                >{{ cell.icon }}</i
+              >
+            }
+          </span>
+        } @else {
+          <span class="absolute inset-0 hidden items-center justify-center group-hover:flex" aria-hidden="true"
+            ><i class="material-icons text-[18px]!">add</i></span
+          >
+        }
+        <span
+          class="absolute bottom-0.5 left-0.5 box-border flex h-3.5 min-w-3.5 items-center justify-center rounded-sm text-[11px]/none font-extrabold tabular-nums"
+          [ngClass]="cell.slot ? (wide.pictured ? 'bg-black/75 text-white' : 'text-white') : ''"
+          aria-hidden="true"
+          >{{ cell.key }}</span
+        >
+        @if (cell.slot && named()) {
+          <!-- A note that finds no room under a name of two lines goes on to a column out of sight. -->
+          <span
+            class="my-auto flex min-w-0 flex-1 flex-col flex-wrap content-start justify-center overflow-hidden"
+            [style.max-height.px]="wide.line * wide.lines + 1"
+            [style.margin-inline]="wide.edges"
+            aria-hidden="true"
+          >
+            <span
+              class="w-full font-semibold wrap-anywhere"
+              [ngClass]="wide.lines === 3 ? 'line-clamp-3' : 'line-clamp-2'"
+              [class.text-ui-dim]="idle"
+              [style.font-size.px]="wide.size"
+              [style.line-height.px]="wide.line"
+              [style.word-break]="wide.breaks"
+              data-testid="hotbar-slot-name"
+              >{{ nameOf(cell) }}</span
+            >
+            @if (cell.note && wide.noted && cell.mark !== 'switch') {
+              <span
+                class="text-ui-muted w-full truncate text-[10.5px] tabular-nums"
+                [style.line-height.px]="13"
+                data-testid="hotbar-slot-note"
+                >{{ cell.note }}</span
+              >
+            }
+          </span>
+        }
+        <span
+          class="pointer-events-none absolute isolate"
+          [ngClass]="cell.mark === 'tool' ? 'inset-0 rounded-md' : 'inset-1'"
+        >
+          <ui-command-mark [mark]="cell.mark" [on]="cell.markOn" />
+        </span>
+      </button>
+    }
+  </div>
+  @if (empty() && landing() === null) {
+    <div
+      class="bg-ui-elevated text-ui-muted border-ui-border-panel pointer-events-none absolute inset-y-0.5 left-1/2 flex max-w-full -translate-x-1/2 items-center gap-2 rounded-lg border border-solid px-4 text-[12px] whitespace-nowrap"
+      data-testid="hotbar-empty"
+    >
+      <i class="material-icons text-[17px]!" aria-hidden="true">touch_app</i>
+      <span class="min-w-0 truncate"
+        ><b class="text-ui-text font-semibold">{{ 'feature.hotbar.emptyBar.press' | transloco }}</b
+        >{{ 'feature.hotbar.emptyBar.carry' | transloco }}</span
+      >
+    </div>
+  }
+</div>
+
+<div
+  #bubble
+  popover="manual"
+  class="bg-ui-elevated text-ui-text shadow-ui-lg pointer-events-none fixed inset-auto m-0 box-border max-w-md overflow-visible rounded-lg border border-solid px-3 py-2 text-xs/normal"
+  [ngClass]="said()?.refused ? 'border-ui-danger' : 'border-ui-border-panel'"
+  [class.hidden]="!said()"
+  [attr.role]="said()?.refused ? 'alert' : null"
+  data-testid="hotbar-bubble"
+>
+  <span
+    #tail
+    class="bg-ui-elevated absolute size-2 rotate-45 border-solid"
+    [style.border-color]="said()?.refused ? 'var(--ui-danger)' : 'var(--ui-panel-border)'"
+    aria-hidden="true"
+  ></span>
+  @if (said(); as words) {
+    @if (words.cell; as cell) {
+      <div class="font-bold wrap-anywhere" data-testid="hotbar-bubble-name">{{ cell.label }}</div>
+      <div class="text-ui-muted flex flex-wrap gap-x-3">
+        @if (cell.note) {
+          <span>{{ cell.note }}</span>
+        }
+        @if (cell.actorName && cell.actorName !== cell.note) {
+          <span>{{ 'feature.hotbar.tip.actor' | transloco: { actor: cell.actorName } }}</span>
+        }
+        <span>{{ 'feature.hotbar.tip.key' | transloco: { key: cell.key } }}</span>
+      </div>
+    } @else {
+      <span class="text-ui-danger font-semibold" data-testid="hotbar-reason">{{ words.refused }}</span>
+    }
+  }
+</div>

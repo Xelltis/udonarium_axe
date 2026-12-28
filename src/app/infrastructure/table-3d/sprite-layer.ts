@@ -23,10 +23,11 @@ import {
   type WrittenPictureEffect,
 } from '@axe/infrastructure/table-3d/picture-effect-nodes';
 import type { DarknessTaking } from '@axe/infrastructure/table-3d/veil';
+import { wearNumber, wornNumber, wornPicture } from '@axe/infrastructure/table-3d/worn-by-material';
 import { sceneDirection } from '@axe/infrastructure/three-kit/board-space';
 import { colourNode } from '@axe/infrastructure/three-kit/colour-node';
 import { forgetDrawn } from '@axe/infrastructure/three-kit/dispose';
-import { float, max, sRGBTransferEOTF, sRGBTransferOETF, texture, vec4 } from 'three/tsl';
+import { float, max, sRGBTransferEOTF, sRGBTransferOETF, vec4 } from 'three/tsl';
 import {
   type BufferGeometry,
   CanvasTexture,
@@ -37,6 +38,7 @@ import {
   Matrix4,
   Mesh,
   MeshBasicNodeMaterial,
+  type Node,
   PlaneGeometry,
   SRGBColorSpace,
   Texture,
@@ -557,8 +559,10 @@ export class SpriteLayer {
     if (sprite.look.kind === 'colour') material.color = new Color(sprite.look.colour);
     else {
       material.map = this.texture(sprite.look, sprite.widthPx, sprite.heightPx);
-      if (sprite.look.kind === 'picture') material.colorNode = shown(material.map, sprite.brightness);
-      else if (sprite.brightness !== 1) material.colorNode = dimmed(material.map, sprite.brightness);
+      const whole = sprite.brightness === 1;
+      if (sprite.look.kind === 'picture') material.colorNode = whole ? SHOWN : SHOWN_DIMMED;
+      else if (!whole) material.colorNode = DIMMED;
+      wearNumber(material, 'brightness', sprite.brightness);
     }
     this.dress(material, 'unlit');
     showOnceCome(material);
@@ -590,7 +594,7 @@ export class SpriteLayer {
       ...pullOf(sprite),
     });
     material.map = picture;
-    material.colorNode = nodes.colour(picture, PICTURE_SHARPNESS, sprite.brightness);
+    material.colorNode = nodes.colour(picture, -PICTURE_FINER, sprite.brightness);
     material.opacityNode = nodes.opacity;
     material.positionNode = nodes.placed(false);
     this.dress(material, 'unlit');
@@ -654,25 +658,25 @@ export class SpriteLayer {
  * averaging, which comes out softer than the page draws a picture shrunk, and a piece's picture,
  * stood up to face the camera, is read at that size all over.
  */
-const PICTURE_SHARPNESS = -1;
+const PICTURE_FINER = 1;
+
+/** The picture a sprite's material wears, and how bright it is drawn, one node of each for every sprite; see {@link wornPicture}. */
+const WORN = wornPicture(PICTURE_FINER);
+const BRIGHTNESS = wornNumber('brightness');
 
 /**
  * A picture whose colours carry its clearness, as a sprite's picture is held, shown as the page
- * shows it: its colours taken back apart from its clearness, and dimmed as the page dims one.
+ * shows it: its colours taken back apart from its clearness.
  */
-function shown(picture: Texture, brightness: number) {
-  const sampled = texture(picture).bias(float(PICTURE_SHARPNESS));
-  const colour = colourNode(sampled.rgb.div(max(sampled.a, float(0.0001))));
-  if (brightness === 1) return vec4(colour, sampled.a);
-  const scaled = colourNode(sRGBTransferOETF(colour)).mul(float(brightness));
-  return vec4(colourNode(sRGBTransferEOTF(scaled)), sampled.a);
-}
+const SHOWN = vec4(colourNode(WORN.rgb.div(max(WORN.a, float(0.0001)))), WORN.a);
+/** The same, dimmed as the page dims one. */
+const SHOWN_DIMMED = vec4(dimmed(SHOWN.rgb), WORN.a);
+/** A picture whose colours are its own, dimmed as the page dims one. */
+const DIMMED = vec4(dimmed(WORN.rgb), WORN.a);
 
-/** A picture dimmed as the page dims one, by scaling its colours as they are written, in sRGB. */
-function dimmed(picture: Texture, brightness: number) {
-  const sampled = texture(picture).bias(float(PICTURE_SHARPNESS));
-  const scaled = colourNode(sRGBTransferOETF(sampled.rgb)).mul(float(brightness));
-  return vec4(colourNode(sRGBTransferEOTF(scaled)), sampled.a);
+/** Colours dimmed as the page dims a picture's, by scaling them as they are written, in sRGB. */
+function dimmed(colours: Node<'vec3'>): Node<'vec3'> {
+  return colourNode(sRGBTransferEOTF(colourNode(sRGBTransferOETF(colours)).mul(BRIGHTNESS)));
 }
 
 /** Draws a material wearing a picture only once the picture has come; one wearing a frame of its own is always drawn. */

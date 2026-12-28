@@ -1,0 +1,209 @@
+<!-- The pieces whose palettes are out, by name, over the palette turned to. In a strip the one row holds who says the
+     lines and what finds one besides, for the lines to have all of its height. -->
+<div
+  class="flex min-w-0 shrink-0"
+  [class]="
+    flows()
+      ? 'border-ui-border-panel min-h-10 flex-wrap items-center gap-x-3 gap-y-0.5 border-b border-solid px-2 py-1'
+      : 'flex-col'
+  "
+  data-testid="palette-pieces"
+>
+  <div
+    class="flex min-w-0 items-start gap-0.75"
+    [class]="
+      flows()
+        ? desk().turned()?.crowd
+          ? '@min-[640px]:max-w-[calc(100%-28rem)]'
+          : '@min-[640px]:max-w-[calc(100%-17rem)]'
+        : 'px-1.5 py-1'
+    "
+  >
+    <!-- Two rows of them at the most, or one gone along with a finger, the one turned to brought into view. -->
+    <div
+      #pieceTabs
+      class="flex max-h-15 min-w-0 scrollbar-thin flex-wrap gap-0.75 overflow-auto pointer-coarse:flex-nowrap pointer-coarse:overflow-y-hidden"
+      [class.flex-1]="!flows()"
+      role="group"
+      [attr.aria-label]="'feature.chat.palette.pieces' | transloco"
+    >
+      @for (tab of tabs(); track tab.key) {
+        <span
+          class="rounded-ui-sm flex max-w-60 min-w-0 shrink-0 items-stretch border border-solid"
+          [class]="
+            tab.shown
+              ? 'border-ui-accent bg-ui-accent-bg text-ui-text font-semibold'
+              : 'border-ui-border-panel text-ui-muted hover:bg-ui-hover hover:text-ui-text'
+          "
+          [attr.data-shown]="tab.shown ? '' : null"
+          (contextmenu)="openMenuOf($event, tab)"
+          (auxclick)="putAwayByWheel($event, tab.out)"
+          (mousedown)="$event.button === 1 && $event.preventDefault()"
+        >
+          <button
+            type="button"
+            data-testid="palette-piece"
+            class="m-0 flex min-h-6.5 min-w-0 cursor-pointer items-center gap-1 rounded-none border-none bg-transparent py-0 pr-0.5 pl-0.75 text-[12.5px] whitespace-nowrap text-inherit hover:shadow-none pointer-coarse:min-h-10 pointer-coarse:text-[14px]"
+            [class.font-semibold]="tab.shown"
+            [attr.aria-pressed]="tab.shown"
+            [title]="'feature.chat.palette.panelTitleWith' | transloco: { name: tab.name }"
+            (click)="desk().turnTo(tab.out)"
+          >
+            @if (tab.url) {
+              <img class="h-5.5 w-5.25 shrink-0 object-contain" [src]="tab.url | safe: 'resourceUrl'" alt="" />
+            } @else {
+              <span
+                class="flex size-5 shrink-0 items-center justify-center rounded-sm text-[11px] font-bold text-white"
+                [style.background-color]="tab.ink"
+                aria-hidden="true"
+                >{{ initialOf(tab.name) }}</span
+              >
+            }
+            <span class="min-w-0 truncate">{{ tab.name }}</span>
+            @if (tab.out.crowd; as crowd) {
+              <span class="shrink-0" data-testid="palette-piece-count">×{{ crowd.members.length }}</span>
+            }
+            @if (tab.onTurn) {
+              <span
+                data-testid="palette-piece-on-turn"
+                class="bg-ui-warning text-ui-panel shrink-0 rounded-[3px] px-1 text-[10.5px]/tight font-bold"
+                >{{ 'feature.chat.palette.onTurn' | transloco }}</span
+              >
+            }
+          </button>
+          <button
+            type="button"
+            data-testid="palette-piece-away"
+            class="touch-target text-ui-dim hover:bg-ui-hover hover:text-ui-text relative m-0 flex w-5 shrink-0 cursor-pointer items-center justify-center rounded-none border-none bg-transparent p-0 hover:shadow-none pointer-coarse:w-8 [&_.material-icons]:text-[14px]!"
+            [title]="'feature.chat.palette.putPieceAway' | transloco: { name: tab.name }"
+            [attr.aria-label]="'feature.chat.palette.putPieceAway' | transloco: { name: tab.name }"
+            (click)="putAway(tab.out)"
+          >
+            <i class="material-icons" aria-hidden="true">close</i>
+          </button>
+        </span>
+      }
+    </div>
+    <button
+      #addButton
+      type="button"
+      data-testid="palette-piece-add"
+      aria-haspopup="listbox"
+      class="text-ui-muted hover:bg-ui-hover hover:text-ui-text aria-expanded:bg-ui-hover rounded-ui-sm m-0 flex h-7 min-w-7 shrink-0 cursor-pointer items-center justify-center gap-0.5 border-none bg-transparent px-1 text-[12px] whitespace-nowrap hover:shadow-none pointer-coarse:h-9 pointer-coarse:min-w-10 [&_.material-icons]:text-[17px]!"
+      [attr.aria-expanded]="choosingPieces()"
+      [title]="'feature.chat.palette.addPiece' | transloco"
+      [attr.aria-label]="'feature.chat.palette.addPiece' | transloco"
+      (click)="togglePieces()"
+    >
+      <i class="material-icons" aria-hidden="true">add</i>
+      @if (tabs().length === 0) {
+        <span class="pr-1">{{ 'feature.chat.palette.addPiece' | transloco }}</span>
+      }
+    </button>
+    @if (!flows()) {
+      <ng-container [ngTemplateOutlet]="tools" />
+    }
+  </div>
+  @if (desk().turned()?.crowd; as crowd) {
+    <div
+      class="text-ui-muted flex shrink-0 flex-wrap items-center gap-1 text-[12px]"
+      [class]="flows() ? '' : 'px-1.5 pb-1.25'"
+      role="group"
+      data-testid="palette-crowd"
+      [attr.aria-label]="'feature.chat.palette.rolledBy' | transloco"
+    >
+      <span class="whitespace-nowrap" aria-hidden="true">{{ 'feature.chat.palette.rolledBy' | transloco }}</span>
+      @for (member of crowd.members; track member.piece.identifier) {
+        <button
+          type="button"
+          data-testid="palette-crowd-member"
+          [class]="sayerClass"
+          [attr.aria-pressed]="!desk().saysAsAll() && desk().turned()?.piece === member.piece"
+          [title]="names.shown(member.piece)"
+          (click)="desk().open(member.piece.identifier)"
+        >
+          {{ member.mark }}
+          @if (onTurn() === member.piece.identifier) {
+            <span
+              class="bg-ui-warning border-ui-panel absolute -top-1 -right-1 size-2.5 rounded-full border border-solid"
+              role="img"
+              [title]="'feature.chat.palette.onTurn' | transloco"
+              [attr.aria-label]="'feature.chat.palette.onTurn' | transloco"
+            ></span>
+          }
+        </button>
+      }
+      <button
+        type="button"
+        data-testid="palette-crowd-all"
+        [class]="sayerClass"
+        [attr.aria-pressed]="desk().saysAsAll()"
+        [title]="'feature.chat.palette.sayAsAllTitle' | transloco: { count: crowd.members.length }"
+        (click)="desk().sayAsAll(crowd.name, true)"
+      >
+        {{ 'feature.chat.palette.everyoneOfKind' | transloco }}
+      </button>
+    </div>
+  }
+  @if (flows()) {
+    <!-- As wide as its buttons at least; what the row has left goes to the names of the sections. -->
+    <div class="flex max-w-full grow items-center justify-end gap-0.5" data-testid="palette-toolbar">
+      @if (column()?.head(); as head) {
+        <ng-container [ngTemplateOutlet]="head" />
+      }
+      <ng-container [ngTemplateOutlet]="tools" />
+    </div>
+  }
+</div>
+
+<ng-template #tools>
+  @if (voice(); as voice) {
+    <button
+      type="button"
+      data-testid="palette-speak-as"
+      class="text-ui-muted hover:bg-ui-hover hover:text-ui-text aria-pressed:bg-ui-accent-bg aria-pressed:text-ui-accent rounded-ui-sm m-0 flex h-7 shrink-0 cursor-pointer items-center gap-0.75 border-none bg-transparent px-1.5 text-[12px] whitespace-nowrap hover:shadow-none pointer-coarse:h-9 pointer-coarse:min-w-11 [&_.material-icons]:text-[16px]!"
+      [attr.aria-pressed]="voice.speaking"
+      [title]="
+        (voice.speaking ? 'feature.chat.palette.speakAsSelf' : 'feature.chat.palette.speakAs')
+          | transloco: { name: voice.name }
+      "
+      [attr.aria-label]="'feature.chat.palette.speakAs' | transloco: { name: voice.name }"
+      (click)="toggleVoice(voice)"
+    >
+      <i class="material-icons" aria-hidden="true">record_voice_over</i>
+      @if (flows() || tabs().length < 3) {
+        {{ 'feature.chat.palette.speak' | transloco }}
+      }
+    </button>
+  }
+  <ng-content select="[paletteTool]" />
+</ng-template>
+
+<chat-pick-list
+  #pieceList
+  testId="palette-piece-list"
+  [filterable]="true"
+  [rows]="pieceRows()"
+  [chosen]="desk().current()?.identifier ?? ''"
+  [open]="choosingPieces()"
+  [label]="'feature.chat.palette.addPiece' | transloco"
+  (picked)="pickPiece($event)"
+  (ticked)="tickPiece($event)"
+/>
+
+<!-- One column for the palette turned to: a crowd keeps the same one whichever of it says the lines. -->
+@for (out of shown(); track out.crowd?.name ?? out.piece.identifier) {
+  <chat-palette-column
+    class="flex-1"
+    [piece]="out.piece"
+    [crowd]="out.crowd"
+    [flows]="flows()"
+    [tabIdentifier]="tabIdentifier()"
+    [selectedLine]="lineOf()"
+    (picked)="picked.emit({ sayers: desk().sayers(), row: $event.row, byTouch: $event.byTouch })"
+    (said)="said.emit({ sayers: desk().sayers(), row: $event.row, byTouch: $event.byTouch })"
+    (pickedByKey)="pickedByKey.emit({ sayers: desk().sayers(), row: $event })"
+  />
+} @empty {
+  <ui-empty-state class="flex-1 select-none" [message]="'feature.chat.palette.noPiecesOut' | transloco" />
+}

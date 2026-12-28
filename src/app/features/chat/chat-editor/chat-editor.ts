@@ -60,7 +60,7 @@ export interface ChatEditorHost {
   /** Enter: sends the line. Without it Enter breaks the line, as in a palette being written. */
   submit?(): void;
   /** Escape: puts the line down without keeping it, as editing a line already sent does. */
-  cancel?(): void;
+  cancel?(): boolean | void;
   /**
    * The attribute the editable element is found by: the chat input's own where this is not told, so
    * that an editor for a line already sent is not taken for the input.
@@ -667,7 +667,7 @@ export class ChatEditorField implements ChatTextField {
         }
         if (host.cancel) {
           const cancel = host.cancel.bind(host);
-          shortcuts['Escape'] = () => (cancel(), true);
+          shortcuts['Escape'] = () => cancel() !== false;
         }
         if (host.historyStep) {
           const step = host.historyStep.bind(host);

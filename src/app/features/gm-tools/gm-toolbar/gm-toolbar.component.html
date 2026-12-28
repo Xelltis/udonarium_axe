@@ -1,249 +1,300 @@
 @if (shown()) {
   <div
     #bar
-    class="npc-bar-dropzone rounded-ui-lg border-ui-border-panel bg-ui-panel text-ui-text shadow-ui-md dense:py-1 docked-band:max-w-none docked-band:flex-nowrap fixed top-0 left-0 flex w-max cursor-grab flex-wrap items-center gap-1 border border-solid px-2 py-1.5 [backdrop-filter:blur(24px)_saturate(1.5)] select-none [-webkit-backdrop-filter:blur(24px)_saturate(1.5)] active:cursor-grabbing"
-    [attr.data-spot]="barSpot"
+    class="npc-bar-dropzone rounded-ui-lg border-ui-border-panel bg-ui-panel text-ui-text shadow-ui-md docked-column:grid docked-column:content-start docked-column:min-w-62 docked-column:gap-0.5 fixed top-0 left-0 flex w-max cursor-grab items-center gap-0.5 border border-solid p-1 [backdrop-filter:blur(24px)_saturate(1.5)] select-none [-webkit-backdrop-filter:blur(24px)_saturate(1.5)] active:cursor-grabbing"
+    [attr.data-spot]="row.spotOf()"
     [class.max-w-screen]="isCompact()"
-    [style.max-width]="named() && !docked() ? mostWidth : null"
-    (draggable.start)="holdBar($event)"
-    (draggable.end)="releaseBar()"
-    (draggable.cancelled)="releaseBar()"
-    [class.ring-2]="drag.character() || currentPersona()"
+    [class.flex-wrap]="isCompact()"
+    [style.grid-template-columns]="row.columns()"
+    (draggable.start)="row.hold($event)"
+    (draggable.end)="row.release()"
+    (draggable.cancelled)="row.release()"
+    [class.ring-2]="drag.character() || personaName()"
     [class.ring-ui-accent]="drag.character()"
-    [class.ring-amber-400]="!drag.character() && currentPersona()"
+    [class.ring-amber-400]="!drag.character() && personaName()"
     appDraggable
     data-window-stack
     appTableBound
     appToolDock="gmToolbar"
     toolDock.title="app.fab.gmTools"
     [toolDock.fold]="dockFold"
+    [toolDock.spread]="row.spread"
     appTableTool
     [draggable.unhandle]="'button,.npc-bar-dropdown,.persona-dropdown,.first-person-share-dropdown'"
   >
-    <span class="text-ui-muted flex cursor-grab items-center gap-1 px-1 text-[11px] font-semibold tracking-wide">
-      <i class="material-icons text-[16px]!">shield</i>
-      {{ 'app.fab.gmTools' | transloco }}
+    <span
+      class="text-ui-muted docked-column:col-[1/-2] docked-column:-order-2 flex h-8 shrink-0 cursor-grab items-center gap-1 pl-1 text-[11px] font-semibold tracking-wide whitespace-nowrap"
+      data-testid="gm-toolbar-grip"
+      [title]="'app.fab.gmTools' | transloco"
+    >
+      <i class="material-icons text-[18px]!" aria-hidden="true">shield</i>
+      @if (folded() || row.inColumn()) {
+        {{ 'app.fab.gmTools' | transloco }}
+      }
     </span>
 
-    <ui-icon-button
-      [icon]="folded() ? 'expand_more' : 'expand_less'"
-      [label]="(folded() ? 'app.fab.unfoldToolbar' : 'app.fab.foldToolbar') | transloco"
-      testId="gm-toolbar-fold"
-      (press)="toggleFold()"
-    />
+    <button
+      type="button"
+      class="rounded-ui-sm text-ui-dim hover:text-ui-text docked-column:-order-2 docked-column:justify-self-end flex h-8 w-5 shrink-0 cursor-pointer items-center justify-center border-none bg-transparent transition-colors [&_i]:text-[18px]!"
+      [attr.aria-label]="(folded() ? 'app.fab.unfoldToolbar' : 'app.fab.foldToolbar') | transloco"
+      [attr.data-guide-label]="(folded() ? 'app.fab.unfoldToolbar' : 'app.fab.foldToolbar') | transloco"
+      [title]="(folded() ? 'app.fab.unfoldToolbar' : 'app.fab.foldToolbar') | transloco"
+      data-testid="gm-toolbar-fold"
+      (click)="toggleFold()"
+    >
+      <i class="material-icons" aria-hidden="true">{{ folded() ? 'expand_more' : 'expand_less' }}</i>
+    </button>
 
     @if (!folded()) {
-      <ui-toolbar-scenes (arrange)="arrange()" />
-    }
+      <ui-toolbar-scenes [narrow]="row.narrow()" (arrange)="row.arrange()" />
 
-    @if (!folded()) {
-      @for (entry of entries(); track entry.id) {
-        @switch (entry.custom) {
-          @case ('turnIndicator') {
-            @if (turnIndicator(); as turn) {
-              <span
-                class="border-ui-border-panel text-ui-muted dense:h-7 docked-column:w-full! docked-column:shrink flex h-8 shrink-0 items-center gap-1 border-l border-solid pl-2 text-[12px]"
-                data-testid="gm-turn"
-                [class.w-48]="!turn.bySide"
-                [class.w-64]="turn.bySide"
-                [attr.data-spot]="spotOf(entry)"
-                [title]="'feature.turnOrder.title' | transloco"
-              >
-                <button
-                  type="button"
-                  class="rounded-ui-sm text-ui-dim hover:bg-ui-hover hover:text-ui-text flex size-6 shrink-0 cursor-pointer items-center justify-center border-none bg-transparent transition-colors [&_i]:text-[16px]!"
-                  [title]="'feature.turnOrder.prev' | transloco"
-                  [attr.data-guide-label]="
-                    ('feature.turnOrder.title' | transloco) + ': ' + ('feature.turnOrder.prev' | transloco)
-                  "
-                  (click)="turnPrev()"
-                >
-                  <i class="material-icons">chevron_left</i>
-                </button>
+      <span class="bg-ui-border-panel docked-column:hidden mx-1 h-6 w-px shrink-0" aria-hidden="true"></span>
 
-                <span class="text-ui-accent shrink-0 font-semibold">{{
-                  'feature.turnOrder.roundShort' | transloco: { n: turn.round }
-                }}</span>
-                @if (turn.sideName) {
+      @for (cell of row.cells(); track cell.id) {
+        <span class="contents" [attr.data-bar-cell]="cell.mayPutAway ? cell.id : null">
+          @if (cell.entry; as entry) {
+            @switch (entry.custom) {
+              @case ('turnIndicator') {
+                @if (turnIndicator(); as turn) {
                   <span
-                    class="rounded-ui-sm bg-ui-accent-bg text-ui-accent max-w-24 min-w-0 shrink truncate px-1.5 py-0.5 text-[11px] font-semibold"
-                    data-testid="gm-turn-side"
-                    [title]="turn.sideName"
-                    >{{ turn.sideName }}</span
+                    class="bg-ui-hover text-ui-muted rounded-ui docked-column:-order-1 docked-column:col-span-full docked-column:my-1 docked-column:ml-0! docked-column:w-full! docked-column:min-h-10 order-2 ml-auto flex min-h-8 shrink-0 items-center gap-1 self-stretch p-0.5"
+                    data-testid="gm-turn"
+                    data-bar-part="turnIndicator"
+                    [class.w-48]="!turn.bySide"
+                    [class.w-64]="turn.bySide"
+                    [attr.data-spot]="row.spotOf(entry)"
+                    [title]="'feature.turnOrder.title' | transloco"
                   >
-                }
-                @if (turn.statusKey) {
-                  <span class="min-w-0 flex-1 truncate" [title]="turn.statusKey | transloco">{{
-                    turn.statusKey | transloco
-                  }}</span>
-                } @else {
-                  <span
-                    class="text-ui-text min-w-0 flex-1 truncate font-semibold"
-                    data-testid="gm-turn-name"
-                    [title]="turn.name"
-                    >{{ turn.name }}</span
-                  >
-                }
-
-                <button
-                  type="button"
-                  class="rounded-ui-sm text-ui-dim hover:bg-ui-hover hover:text-ui-text flex size-6 shrink-0 cursor-pointer items-center justify-center border-none bg-transparent transition-colors [&_i]:text-[16px]!"
-                  [title]="'feature.turnOrder.next' | transloco"
-                  [attr.data-guide-label]="
-                    ('feature.turnOrder.title' | transloco) + ': ' + ('feature.turnOrder.next' | transloco)
-                  "
-                  (click)="turnNext()"
-                >
-                  <i class="material-icons">chevron_right</i>
-                </button>
-              </span>
-            }
-          }
-          @case ('persona') {
-            <div class="relative flex" [attr.data-spot]="spotOf(entry)">
-              <button
-                type="button"
-                class="rounded-ui-sm text-ui-text hover:bg-ui-menu-hover hover:text-ui-accent dense:h-7 flex h-8 cursor-pointer items-center gap-1 border-none bg-transparent px-1.5 transition-colors [&_i]:text-[20px]!"
-                [class.bg-amber-400/20!]="currentPersona() || previewingGuest()"
-                [class.text-amber-500!]="currentPersona() || previewingGuest()"
-                [title]="'feature.gmTools.persona.title' | transloco"
-                [attr.data-guide-label]="'feature.gmTools.persona.title' | transloco"
-                (click)="togglePersona()"
-              >
-                <i class="material-icons">{{
-                  currentPersona() || previewingGuest() ? 'visibility' : 'visibility_off'
-                }}</i>
-                @if (currentPersona(); as persona) {
-                  <span class="max-w-24 truncate text-[12px] font-semibold">{{ persona.name }}</span>
-                } @else if (previewingGuest()) {
-                  <span class="max-w-24 truncate text-[12px] font-semibold">{{
-                    'feature.role.guest' | transloco
-                  }}</span>
-                }
-              </button>
-
-              @if (personaOpen()) {
-                <ul
-                  appHangToRoom
-                  class="persona-dropdown border-ui-border-panel bg-ui-panel text-ui-text shadow-ui-md rounded-ui absolute top-[calc(100%+6px)] left-0 z-10 m-0 flex max-h-64 w-52 list-none flex-col gap-0.5 overflow-y-auto border border-solid p-1 [backdrop-filter:blur(24px)_saturate(1.5)] [-webkit-backdrop-filter:blur(24px)_saturate(1.5)]"
-                >
-                  <li
-                    class="rounded-ui-sm hover:bg-ui-menu-hover hover:text-ui-accent flex cursor-pointer items-center gap-2 px-2 py-1.5 text-[12px] [&_i]:text-[16px]"
-                    [class.text-ui-accent]="!currentPersona()"
-                    [class.bg-ui-accent-bg]="!currentPersona()"
-                    appKeyPress
-                    role="button"
-                    (click)="selectPersona(null)"
-                  >
-                    <i class="material-icons">shield</i>
-                    <span>{{ 'feature.gmTools.persona.self' | transloco }}</span>
-                  </li>
-                  <li
-                    class="rounded-ui-sm hover:bg-ui-menu-hover hover:text-ui-accent flex cursor-pointer items-center gap-2 px-2 py-1.5 text-[12px] [&_i]:text-[16px]"
-                    data-testid="persona-guest"
-                    [class.text-amber-500]="previewingGuest()"
-                    [class.bg-amber-400/20]="previewingGuest()"
-                    [title]="'feature.gmTools.persona.guestHint' | transloco"
-                    appKeyPress
-                    role="button"
-                    (click)="selectPersona(guestPersona)"
-                  >
-                    <i class="material-icons">groups</i>
-                    <span class="truncate">{{ 'feature.role.guest' | transloco }}</span>
-                  </li>
-                  @for (persona of personas(); track persona.identifier) {
-                    <li
-                      class="rounded-ui-sm hover:bg-ui-menu-hover hover:text-ui-accent flex cursor-pointer items-center gap-2 px-2 py-1.5 text-[12px] [&_i]:text-[16px]"
-                      [class.text-amber-500]="persona.userId === currentPersona()?.userId"
-                      [class.bg-amber-400/20]="persona.userId === currentPersona()?.userId"
-                      appKeyPress
-                      role="button"
-                      (click)="selectPersona(persona.userId)"
+                    <button
+                      type="button"
+                      class="rounded-ui-sm text-ui-dim hover:bg-ui-hover hover:text-ui-text flex w-6 shrink-0 cursor-pointer items-center justify-center self-stretch border-none bg-transparent transition-colors [&_i]:text-[20px]!"
+                      [title]="'feature.turnOrder.prev' | transloco"
+                      [attr.aria-label]="'feature.turnOrder.prev' | transloco"
+                      [attr.data-guide-label]="
+                        ('feature.turnOrder.title' | transloco) + ': ' + ('feature.turnOrder.prev' | transloco)
+                      "
+                      (click)="turnPrev()"
                     >
-                      <i class="material-icons">visibility</i>
-                      <span class="truncate">{{ persona.name }}</span>
-                    </li>
-                  } @empty {
-                    <li class="text-ui-dim p-2 text-[11px]">{{ 'feature.gmTools.persona.empty' | transloco }}</li>
-                  }
-                </ul>
-              }
-            </div>
-          }
-          @case ('firstPersonShare') {
-            <div class="relative flex" [attr.data-spot]="spotOf(entry)">
-              <ui-icon-button
-                [icon]="entry.icon"
-                [label]="shareLabelKey() | transloco"
-                [active]="shareOpen() || (sharedView() !== null && !sharedView()!.missing)"
-                [dim]="sharedView()?.missing === true"
-                [testId]="entry.testId"
-                (press)="toggleShareMenu()"
-              />
-
-              @if (shareOpen()) {
-                <ul
-                  appHangToRoom
-                  class="first-person-share-dropdown border-ui-border-panel bg-ui-panel text-ui-text shadow-ui-md rounded-ui absolute top-[calc(100%+6px)] left-0 z-10 m-0 flex max-h-64 w-56 list-none flex-col gap-0.5 overflow-y-auto border border-solid p-1 [backdrop-filter:blur(24px)_saturate(1.5)] [-webkit-backdrop-filter:blur(24px)_saturate(1.5)]"
-                >
-                  @if (sharedView()) {
-                    <li
-                      class="rounded-ui-sm hover:bg-ui-menu-hover hover:text-ui-accent flex cursor-pointer items-center gap-2 px-2 py-1.5 text-[12px]"
-                      data-testid="first-person-share-stop"
-                      appKeyPress
-                      role="button"
-                      (click)="stopSharing()"
-                    >
-                      <i class="material-icons text-[16px]!">visibility_off</i>
-                      <span class="truncate">{{ 'feature.firstPerson.stopSharing' | transloco }}</span>
-                    </li>
-                  }
-                  @for (choice of shareChoices(); track choice.identifier) {
-                    <li
-                      class="rounded-ui-sm hover:bg-ui-menu-hover hover:text-ui-accent flex cursor-pointer items-center gap-2 px-2 py-1.5 text-[12px]"
-                      data-testid="first-person-share-choice"
-                      [class.text-amber-500]="choice.shared"
-                      [class.bg-amber-400/20]="choice.shared"
-                      appKeyPress
-                      role="button"
-                      (click)="shareFirstPerson(choice.identifier)"
-                    >
-                      <span class="truncate">{{ choice.name }}</span>
-                      @if (choice.playerOwned) {
+                      <i class="material-icons" aria-hidden="true">chevron_left</i>
+                    </button>
+                    <span class="flex min-w-0 flex-1 flex-col gap-px">
+                      <span class="flex min-w-0 gap-1 text-[10px]/3">
+                        <span class="text-ui-accent shrink-0 font-semibold">{{
+                          'feature.turnOrder.roundShort' | transloco: { n: turn.round }
+                        }}</span>
+                        @if (turn.sideName) {
+                          <span class="min-w-0 truncate" data-testid="gm-turn-side" [title]="turn.sideName">{{
+                            turn.sideName
+                          }}</span>
+                        } @else {
+                          <span class="min-w-0 truncate">{{ 'feature.turnOrder.turnWord' | transloco }}</span>
+                        }
+                      </span>
+                      @if (turn.statusKey) {
+                        <span class="min-w-0 truncate text-[12px]/4" [title]="turn.statusKey | transloco">{{
+                          turn.statusKey | transloco
+                        }}</span>
+                      } @else {
                         <span
-                          class="rounded-ui-sm bg-ui-accent-bg text-ui-accent ml-auto shrink-0 px-1.5 py-0.5 text-[10px]"
-                          >{{ 'feature.firstPerson.playerOwned' | transloco }}</span
+                          class="text-ui-text min-w-0 truncate text-[12px]/4 font-semibold"
+                          data-testid="gm-turn-name"
+                          [title]="turn.name"
+                          >{{ turn.name }}</span
                         >
                       }
-                    </li>
-                  } @empty {
-                    <li class="text-ui-dim p-2 text-[11px]">{{ 'feature.firstPerson.shareEmpty' | transloco }}</li>
-                  }
-                </ul>
+                    </span>
+                    <button
+                      type="button"
+                      class="bg-ui-accent-solid rounded-ui-sm flex w-8 shrink-0 cursor-pointer items-center justify-center self-stretch border-none text-white transition-opacity hover:opacity-85 [&_i]:text-[20px]!"
+                      [title]="'feature.turnOrder.next' | transloco"
+                      [attr.aria-label]="'feature.turnOrder.next' | transloco"
+                      [attr.data-guide-label]="
+                        ('feature.turnOrder.title' | transloco) + ': ' + ('feature.turnOrder.next' | transloco)
+                      "
+                      (click)="turnNext()"
+                    >
+                      <i class="material-icons" aria-hidden="true">chevron_right</i>
+                    </button>
+                  </span>
+                }
               }
-            </div>
+              @case ('persona') {
+                <div
+                  class="relative flex"
+                  [class.docked-column:col-span-3]="personaName()"
+                  [attr.data-spot]="row.spotOf(entry)"
+                >
+                  @if (personaName(); as persona) {
+                    <button
+                      type="button"
+                      class="rounded-ui-sm dense:h-8 flex h-9 min-w-0 cursor-pointer items-center gap-1 border-none bg-amber-400/20 px-1.5 text-amber-500 transition-colors [&_i]:text-[20px]!"
+                      data-testid="gm-persona"
+                      [attr.aria-label]="'feature.gmTools.persona.title' | transloco"
+                      [attr.data-guide-label]="'feature.gmTools.persona.title' | transloco"
+                      [appTextTooltip]="'feature.gmTools.persona.title' | transloco"
+                      (click)="togglePersona()"
+                    >
+                      <i class="material-icons" aria-hidden="true">visibility</i>
+                      <span class="max-w-24 truncate text-[12px] font-semibold">{{ persona }}</span>
+                    </button>
+                  } @else {
+                    <ui-icon-button
+                      icon="visibility_off"
+                      [label]="'feature.gmTools.persona.title' | transloco"
+                      testId="gm-persona"
+                      [text]="row.nameOf(entry)"
+                      [tile]="row.inColumn() && row.named()"
+                      row
+                      (press)="togglePersona()"
+                    />
+                  }
+
+                  @if (personaOpen()) {
+                    <ul
+                      appHangToRoom
+                      class="persona-dropdown border-ui-border-panel bg-ui-panel text-ui-text shadow-ui-md rounded-ui absolute top-[calc(100%+6px)] left-0 z-10 m-0 flex max-h-64 w-52 list-none flex-col gap-0.5 overflow-y-auto border border-solid p-1 [backdrop-filter:blur(24px)_saturate(1.5)] [-webkit-backdrop-filter:blur(24px)_saturate(1.5)]"
+                    >
+                      <li
+                        class="rounded-ui-sm hover:bg-ui-menu-hover hover:text-ui-accent flex cursor-pointer items-center gap-2 px-2 py-1.5 text-[12px] [&_i]:text-[16px]"
+                        [class.text-ui-accent]="!currentPersona()"
+                        [class.bg-ui-accent-bg]="!currentPersona()"
+                        appKeyPress
+                        role="button"
+                        (click)="selectPersona(null)"
+                      >
+                        <i class="material-icons">shield</i>
+                        <span>{{ 'feature.gmTools.persona.self' | transloco }}</span>
+                      </li>
+                      <li
+                        class="rounded-ui-sm hover:bg-ui-menu-hover hover:text-ui-accent flex cursor-pointer items-center gap-2 px-2 py-1.5 text-[12px] [&_i]:text-[16px]"
+                        data-testid="persona-guest"
+                        [class.text-amber-500]="previewingGuest()"
+                        [class.bg-amber-400/20]="previewingGuest()"
+                        [title]="'feature.gmTools.persona.guestHint' | transloco"
+                        appKeyPress
+                        role="button"
+                        (click)="selectPersona(guestPersona)"
+                      >
+                        <i class="material-icons">groups</i>
+                        <span class="truncate">{{ 'feature.role.guest' | transloco }}</span>
+                      </li>
+                      @for (persona of personas(); track persona.identifier) {
+                        <li
+                          class="rounded-ui-sm hover:bg-ui-menu-hover hover:text-ui-accent flex cursor-pointer items-center gap-2 px-2 py-1.5 text-[12px] [&_i]:text-[16px]"
+                          [class.text-amber-500]="persona.userId === currentPersona()?.userId"
+                          [class.bg-amber-400/20]="persona.userId === currentPersona()?.userId"
+                          appKeyPress
+                          role="button"
+                          (click)="selectPersona(persona.userId)"
+                        >
+                          <i class="material-icons">visibility</i>
+                          <span class="truncate">{{ persona.name }}</span>
+                        </li>
+                      } @empty {
+                        <li class="text-ui-dim p-2 text-[11px]">{{ 'feature.gmTools.persona.empty' | transloco }}</li>
+                      }
+                    </ul>
+                  }
+                </div>
+              }
+              @case ('firstPersonShare') {
+                <div class="relative flex" [attr.data-spot]="row.spotOf(entry)">
+                  <ui-icon-button
+                    [icon]="entry.icon"
+                    [label]="shareLabelKey() | transloco"
+                    [active]="shareOpen() || (sharedView() !== null && !sharedView()!.missing)"
+                    [dim]="sharedView()?.missing === true"
+                    [testId]="entry.testId"
+                    [text]="row.nameOf(entry)"
+                    [tile]="row.inColumn() && row.named()"
+                    row
+                    (press)="toggleShareMenu()"
+                  />
+
+                  @if (shareOpen()) {
+                    <ul
+                      appHangToRoom
+                      class="first-person-share-dropdown border-ui-border-panel bg-ui-panel text-ui-text shadow-ui-md rounded-ui absolute top-[calc(100%+6px)] left-0 z-10 m-0 flex max-h-64 w-56 list-none flex-col gap-0.5 overflow-y-auto border border-solid p-1 [backdrop-filter:blur(24px)_saturate(1.5)] [-webkit-backdrop-filter:blur(24px)_saturate(1.5)]"
+                    >
+                      @if (sharedView()) {
+                        <li
+                          class="rounded-ui-sm hover:bg-ui-menu-hover hover:text-ui-accent flex cursor-pointer items-center gap-2 px-2 py-1.5 text-[12px]"
+                          data-testid="first-person-share-stop"
+                          appKeyPress
+                          role="button"
+                          (click)="stopSharing()"
+                        >
+                          <i class="material-icons text-[16px]!">visibility_off</i>
+                          <span class="truncate">{{ 'feature.firstPerson.stopSharing' | transloco }}</span>
+                        </li>
+                      }
+                      @for (choice of shareChoices(); track choice.identifier) {
+                        <li
+                          class="rounded-ui-sm hover:bg-ui-menu-hover hover:text-ui-accent flex cursor-pointer items-center gap-2 px-2 py-1.5 text-[12px]"
+                          data-testid="first-person-share-choice"
+                          [class.text-amber-500]="choice.shared"
+                          [class.bg-amber-400/20]="choice.shared"
+                          appKeyPress
+                          role="button"
+                          (click)="shareFirstPerson(choice.identifier)"
+                        >
+                          <span class="truncate">{{ choice.name }}</span>
+                          @if (choice.playerOwned) {
+                            <span
+                              class="rounded-ui-sm bg-ui-accent-bg text-ui-accent ml-auto shrink-0 px-1.5 py-0.5 text-[10px]"
+                              >{{ 'feature.firstPerson.playerOwned' | transloco }}</span
+                            >
+                          }
+                        </li>
+                      } @empty {
+                        <li class="text-ui-dim p-2 text-[11px]">{{ 'feature.firstPerson.shareEmpty' | transloco }}</li>
+                      }
+                    </ul>
+                  }
+                </div>
+              }
+              @case ('npcBarShelf') {
+                <npc-bar></npc-bar>
+              }
+              @default {
+                <ui-icon-button
+                  [icon]="entry.icon"
+                  [label]="row.labelOf(entry)"
+                  [mark]="entry.mark"
+                  [markOn]="entry.markOn"
+                  [notice]="entry.notice"
+                  [dim]="entry.dim"
+                  [disabled]="entry.disabled"
+                  [testId]="entry.testId"
+                  [spot]="row.spotOf(entry)"
+                  [text]="row.nameOf(entry)"
+                  [tile]="row.inColumn() && row.named()"
+                  row
+                  (press)="row.press(entry, $event)"
+                  (contextmenu)="row.openMenuOf($event, entry)"
+                />
+              }
+            }
+          } @else {
+            <toolbar-switches class="contents" [row]="row" [entries]="cell.switches" />
           }
-          @case ('npcBarShelf') {
-            <npc-bar></npc-bar>
-          }
-          @default {
-            <ui-icon-button
-              [icon]="entry.icon"
-              [label]="entryLabel(entry)"
-              [mark]="entry.mark"
-              [markOn]="entry.markOn"
-              [notice]="entry.notice"
-              [dim]="entry.dim"
-              [disabled]="entry.disabled"
-              [testId]="entry.testId"
-              [spot]="spotOf(entry)"
-              [text]="nameOf(entry)"
-              (press)="press(entry, $event)"
-              (contextmenu)="openEntryMenu($event, entry)"
-            />
-          }
-        }
+        </span>
       }
+
+      <button
+        #more
+        type="button"
+        class="rounded-ui-sm text-ui-text hover:bg-ui-menu-hover hover:text-ui-accent dense:h-8 order-1 flex size-9 shrink-0 cursor-pointer items-center justify-center border-none bg-transparent transition-colors [&_i]:text-[20px]!"
+        data-bar-more
+        data-testid="gm-toolbar-more"
+        aria-haspopup="menu"
+        [attr.aria-label]="'app.fab.toolsMore' | transloco"
+        [attr.data-guide-label]="'app.fab.toolsMore' | transloco"
+        [appTextTooltip]="'app.fab.toolsMore' | transloco"
+        (click)="row.openPutAway(more)"
+      >
+        <i class="material-icons" aria-hidden="true">keyboard_double_arrow_right</i>
+      </button>
     }
 
     @if (guide.shown()) {

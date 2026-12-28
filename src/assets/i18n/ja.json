@@ -39,7 +39,8 @@
       "copy": "コピー",
       "yes": "はい",
       "no": "いいえ",
-      "back": "戻る"
+      "back": "戻る",
+      "undo": "元に戻す"
     },
     "dialog": {
       "confirmTitle": "確認",
@@ -796,7 +797,7 @@
         "appearancePortrait": "立ち絵",
         "appearanceSize": "大きさ",
         "appearanceKeep": "変えない",
-        "appearanceHint": "空欄の項目はそのままです。コマ画像と立ち絵はキャラクターが持つ画像の番号で、1 から数えます。大きさはマス数です。立ち絵は自分の画面だけに効きます。",
+        "appearanceHint": "空欄の項目はそのままです。番号は1から数え、右のボタンを押すと見本から選べます。大きさはマス数です。立ち絵の番号は自分の画面だけに、ほかは部屋の全員に効きます。",
         "pictureEffect": "画像効果",
         "pictureEffectOwn": "組み合わせ：{{look}}",
         "pictureEffectFromPiece": "コマの今の効果を写す",
@@ -858,7 +859,46 @@
       },
       "lock": "位置を固定",
       "pageTitle": "{{page}} ページ目",
-      "shortcutHint": "1〜0 でスロット / Shift＋数字 でページ / [ ] でページ送り"
+      "shortcutHint": "1〜0 でスロット / Shift＋数字 でページ / [ ] でページ送り",
+      "deed": {
+        "turn": {
+          "next": "次の手番へ",
+          "prev": "前の手番へ",
+          "reset": "行動順をリセット"
+        },
+        "focus": "コマへ視点を移す",
+        "firstPerson": "コマの視点に入る",
+        "diceDeploy": "所持ダイスを出す",
+        "diceRoll": "所持ダイスを振り直す",
+        "appearance": "見た目を変える",
+        "group": "マルチアクション"
+      },
+      "note": {
+        "effect": "エフェクト",
+        "range": "範囲",
+        "diceDeploy": "所持ダイス",
+        "diceRoll": "所持ダイス",
+        "panel": "パネル",
+        "menu": "メニュー",
+        "focus": "視点",
+        "firstPerson": "視点",
+        "sound": "効果音",
+        "cutIn": "カットイン",
+        "scene": "シーン",
+        "prefill": "下書き",
+        "turn": "行動順",
+        "appearance": "見た目",
+        "group": "{{count}}枠を順に"
+      },
+      "emptyBar": {
+        "press": "枠を押すと登録できます。",
+        "carry": "チャットパレットの行は、つかんで枠へ運べます"
+      },
+      "tip": {
+        "actor": "{{actor}}として",
+        "key": "キー {{key}}"
+      },
+      "pageHolding": "{{page}} ページ目（Shift＋{{page}}）・{{count}}枠"
     },
     "plTools": {
       "buffView": "バフ表示（全体）",
@@ -868,7 +908,8 @@
         "next": "次へ",
         "nextHint": "自分のキャラクターの手番を終えて、次へ渡す",
         "end": "終了",
-        "endHint": "自分のキャラクターの手番を終える（次に動くコマは陣営の中で選ぶ）"
+        "endHint": "自分のキャラクターの手番を終える（次に動くコマは陣営の中で選ぶ）",
+        "own": "あなたの手番"
       },
       "active": {
         "title": "操作対象キャラクター",
@@ -2431,7 +2472,8 @@
       "unactedMessage": "次のコマは、このラウンドでまだ手番を取っていません。このままラウンドを進めると、行動しないまま次のラウンドに入ります。",
       "unactedMore": "ほか {{n}} 体",
       "unactedProceed": "このまま進める",
-      "commandRefused": "「{{command}}」は効きませんでした（{{reason}}）"
+      "commandRefused": "「{{command}}」は効きませんでした（{{reason}}）",
+      "turnWord": "手番"
     },
     "inventory": {
       "contextMenu": {
@@ -2630,7 +2672,12 @@
         "portraitsManageTitle": "立ち絵 - {{name}}",
         "sectionJump": "セクションへ移動",
         "foldSection": "畳む",
-        "unfoldSection": "開く"
+        "unfoldSection": "開く",
+        "portraitsMoved": "立ち絵を並び替えました",
+        "portraitsMovedLines": "立ち絵を並び替えました。パレットの番号も{{lines}}か所、同じ絵に合わせました",
+        "arrangePortraitsHint": "立ち絵を大きく並べて、並び替え・フォルダ分け・まとめて削除をします",
+        "novelSize": "ノベルモードでの大きさ",
+        "novelSizeHint": "部屋の全員の画面で、このキャラクターがノベルモードに立つ大きさ（ダブルクリックで100%に戻す）"
       },
       "settingsTab": {
         "inventorySetting": "インベントリ設定",
@@ -3075,7 +3122,8 @@
         "chatPaletteWithName": "{{name}} のチャットパレット",
         "remoteControllerWithName": "{{name}} のリモコン",
         "buffEditWithName": "{{name}}のバフ編集",
-        "generator": "コマを作る"
+        "generator": "コマを作る",
+        "portraitsWithName": "立ち絵の整理 - {{name}}"
       },
       "generator": {
         "pickImage": "画像を選ぶ",
@@ -3283,6 +3331,33 @@
           "fromAilments": "状態異常の見た目も重ねています",
           "fromState": "{{name}}の見た目で表示中"
         }
+      },
+      "portraits": {
+        "title": "立ち絵の整理",
+        "inUse": "使用中",
+        "use": "このフォルダを使う",
+        "piece": "使うときのコマの絵",
+        "pieceKept": "今の絵のまま",
+        "pieceChosen": "決めた絵に替わる",
+        "pieceSet": "選んだ絵にする",
+        "pieceSetHint": "このフォルダに替えたとき、選んだ絵をテーブルのコマに出します",
+        "pieceClear": "替えない",
+        "chosen": "{{count}}枚を選択中",
+        "hint": "押して選ぶ・ドラッグで並び替え（CtrlやShiftで何枚も選べます）",
+        "hintReadOnly": "見るだけです。並び替えは、このコマを扱える人ができます",
+        "add": "画像を追加",
+        "shown": "コマ",
+        "shownHint": "テーブルのコマに出ている絵",
+        "show": "コマに出す",
+        "rename": "名前を変える",
+        "replace": "画像を差し替える",
+        "toFront": "先頭へ",
+        "toBack": "末尾へ",
+        "moveTo": "フォルダへ",
+        "confirmDelete": "立ち絵{{count}}枚を削除しますか？",
+        "emptyFolder": "このフォルダは空です。立ち絵をドラッグして入れてください",
+        "earlier": "1つ前へ",
+        "later": "1つ後ろへ"
       }
     },
     "light": {
@@ -5500,11 +5575,9 @@
         "titleWithTab": "チャットウィンドウ - {{tab}}",
         "writingOthers": "他 {{count}} 人 入力中",
         "titleWithCount": "{{title}}（{{count}}）",
-        "paletteUnderInput": "入力欄の下のチャットパレット",
-        "showPaletteUnderInput": "パレットを入力欄の下に出す",
-        "hidePaletteUnderInput": "入力欄の下のパレットを隠す",
-        "paletteUnderInputNoSpeaker": "キャラクターとして話すと、そのチャットパレットがここに出ます",
-        "paletteUnderInputEmpty": "このキャラクターのチャットパレットには行がありません"
+        "palette": "パレット",
+        "paletteTooltip": "チャットパレットを出す・しまう",
+        "paletteEdge": "ログとパレットの境目"
       },
       "search": {
         "button": "検索",
@@ -5593,7 +5666,11 @@
         "targetNumberPresented": "自動: {{total}}（{{by}}が示した目標値）",
         "targetNumberNotFound": "自動: 見つかりません（{目標値}のまま送ります）",
         "targetNumberIdle": "{目標値}のある行で使います",
-        "targetNumberChoice": "{{total}}（{{by}}）"
+        "targetNumberChoice": "{{total}}（{{by}}）",
+        "lentLine": "{{name}}の行",
+        "lentLineHint": "この行は{{name}}が言います。送るか×を押すと、話者と書きかけの文が元に戻ります",
+        "lentLineAway": "やめて、書きかけの文に戻る",
+        "writeAs": "{{name}}として書く"
       },
       "decoration": {
         "bold": "太字",
@@ -5732,7 +5809,6 @@
         "readOnly": "読み取り専用",
         "editPlaceholder": "チャットパレット",
         "noDisplayInfo": "表示できる情報がありません",
-        "noCharacterSelected": "キャラクターが選択されていません",
         "inputHint": "行をクリックで入力、2回で送信",
         "indexTitle": "インデックス",
         "headingBullet": "◆",
@@ -5748,7 +5824,34 @@
         "searchNoMatch": "一致する行がありません",
         "searchClear": "検索をクリア",
         "untitledTab": "メイン",
-        "tabsLabel": "パレットのタブ"
+        "tabsLabel": "パレットのタブ",
+        "pieces": "パレットを開いているコマ",
+        "onTurn": "手番",
+        "addPiece": "コマを足す・外す",
+        "sayAsAllOf": "{{name}}（全員）",
+        "putPieceAway": "{{name}}のパレットを閉じる",
+        "speak": "話す",
+        "speakAs": "{{name}}として書く",
+        "speakAsSelf": "自分に戻って書く",
+        "empty": "このコマのパレットには、まだ行がありません",
+        "emptyToWrite": "まだ行がありません。鉛筆のボタンから書けます",
+        "sayNow": "すぐ送る",
+        "sayNowOf": "「{{name}}」をすぐ送る",
+        "rolledBy": "振るのは",
+        "everyoneOfKind": "全員",
+        "sayAsAllTitle": "{{count}}体がそれぞれ振る",
+        "editingAll": "{{count}}体ぶんを編集中",
+        "stripEdge": "パレットの高さ",
+        "putAway": "パレットをしまう",
+        "noPiecesOut": "＋からコマを選ぶと、そのチャットパレットがここに出ます",
+        "saidIn": "送り先",
+        "saidInChat": "押した行はチャットの入力欄に入ります。",
+        "backToChat": "チャットに戻す",
+        "letOut": "別の窓に離す",
+        "panelTitleMany": "{{name}} ほか{{count}}体のチャットパレット",
+        "close": "閉じる",
+        "closeOthers": "ほかを閉じる",
+        "closeAll": "すべて閉じる"
       },
       "messageSetting": {
         "sectionChatTools": "チャットツール",
@@ -5806,8 +5909,8 @@
         "rubyHint": "チャット、ノベルモード、共有メモ、書き出すログのルビに効きます。この設定はこの端末だけのものです",
         "richInput": "書式つきの入力欄を使う",
         "richInputTooltip": "チャットの入力欄で、太字や色、ルビを送ったあとの見た目のまま書き、記法を種類ごとに色分けして、効かない書き方に印を付けます。オフにすると、記法をそのまま打つ入力欄になります。この画面だけの設定です",
-        "paletteUnderInput": "話者のチャットパレットを入力欄の下に出す",
-        "paletteUnderInputTooltip": "チャット窓の入力欄の下に、いま話しているキャラクターのチャットパレットを出します。話者を替えるとパレットも替わります。行を押すと入力欄に入り、続けてもう一度押すと送ります。この画面だけの設定です"
+        "paletteInChat": "チャットにチャットパレットを出す",
+        "paletteInChatTooltip": "チャットウィンドウに、コマのチャットパレットを出します。行を押すとそのコマの発言として入力欄に入り、行の右端のボタンを押すと1回で送ります。この画面だけの設定です"
       },
       "systemAvatar": {
         "title": "システムちゃん",
@@ -6325,7 +6428,8 @@
         "background": "背景（GM）",
         "layout": "表示レイアウト",
         "asides": "プレイヤーの雑談",
-        "balloonPlace": "吹き出しの位置"
+        "balloonPlace": "吹き出しの位置",
+        "portraitSize": "立ち絵の大きさ"
       },
       "direction": {
         "title": "進行",
@@ -6432,7 +6536,6 @@
       "flipOn": "反転中",
       "flipOff": "通常",
       "palette": "チャットパレット",
-      "paletteEmpty": "パレットが空です",
       "playbackSpeed": "再生速度",
       "sheet": "キャラクターシート参照",
       "inputPlaceholderCompact": "メッセージを入力",
@@ -6497,6 +6600,10 @@
         "leave": "自分で読む",
         "detached": "自分で読んでいます",
         "rejoin": "追従に戻る"
+      },
+      "portraitSize": {
+        "all": "全体",
+        "reset": "100%に戻す"
       }
     },
     "mapEditor": {
@@ -9603,6 +9710,12 @@
           "summary": "コマの能力値・リソース・メモなどの項目を書き、項目の種類や並びを組み替えます。",
           "way": "コマを右クリックして「詳細を表示」を選びます。マウスでコマをダブルクリックしても開けます。",
           "keywords": "しーと 詳細 しょうさい データ要素 能力値 のうりょくち HP MP ステータス 項目 チェック表 テンプレート"
+        },
+        "portraits": {
+          "name": "立ち絵の並び替えとフォルダ",
+          "summary": "立ち絵をドラッグで並び替え、変身や衣装ごとのフォルダに分けます。フォルダを替えると、話すときの立ち絵がまとめて替わります。",
+          "way": "キャラクターシートの立ち絵をドラッグするか、立ち絵の下の「整理」を押します。フォルダは、チャットの入力欄の顔の上の名前を押して替えます。",
+          "keywords": "たちえ 差分 さぶん 表情 ひょうじょう 順番 じゅんばん 並べ替え ならびかえ 整理 せいり フォルダ 変身 へんしん 衣装 いしょう 形態"
         },
         "characterImport": {
           "name": "キャラクターの取り込み",
@@ -16480,7 +16593,33 @@
       "sheetPin": "開いたままにする",
       "sheetUnpin": "押したら閉じるようにする",
       "buttonGuide": "ボタンの名前をすべて表示（? キー）",
-      "soundSettings": "音の設定"
+      "soundSettings": "音の設定",
+      "toolsMore": "入りきらない道具",
+      "overPieces": "コマの表示",
+      "toolShort": {
+        "battleCutIn": "戦闘​カットイン",
+        "buffIconSize": "バフの​大きさ",
+        "buffManager": "バフ管理",
+        "dungeonGenerator": "マップ​生成",
+        "firstPerson": "一人称",
+        "firstPersonShare": "全員の​視点",
+        "groundBrush": "地面の​ブラシ",
+        "importCharacter": "キャラ​取り込み",
+        "jukebox": "ジューク​ボックス",
+        "mapEditor": "マップ​エディター",
+        "nameLabels": "名前",
+        "objectList": "オブジェクト​一覧",
+        "ownedCharacters": "所有​キャラ",
+        "persona": "PLの​見え方",
+        "rangeShortcut": "範囲",
+        "releaseOwnership": "所有の​解放",
+        "resourceBars": "リソース",
+        "scenarioText": "シナリオ",
+        "speechBubbles": "吹き出し",
+        "targetList": "ターゲット",
+        "visualNovel": "ノベル​モード"
+      },
+      "sceneSwitch": "場面の切り替え"
     },
     "restoreWhileReplayBoard": "記録の盤面を映しているあいだは、前回の卓を復元できません。「卓に戻す」で戻してから復元してください",
     "saveWhileReplayBoard": "記録の盤面を映しているあいだは、部屋を保存できません。「卓に戻す」で戻してから保存してください（収録中は、差し込むか破棄してから）",
@@ -17111,7 +17250,12 @@
       "open": "{{name}}（クリックで立ち絵一覧）",
       "previous": "前の立ち絵",
       "next": "次の立ち絵",
-      "unnamed": "立ち絵 {{index}}"
+      "unnamed": "立ち絵 {{index}}",
+      "all": "すべて",
+      "arrange": "整理",
+      "emptyFolder": "このフォルダに立ち絵はありません",
+      "drawOut": "ドラッグで大きさを変える（ダブルクリックで元に戻す）",
+      "folder": "立ち絵のフォルダ"
     },
     "stamp": {
       "families": {

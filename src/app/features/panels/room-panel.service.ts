@@ -36,9 +36,9 @@ export const START_PANEL_LEFT = 80;
 
 /**
  * How far in from the left the chat window the room opens with stands while the menu stands out as
- * the sheet that names its entries, at the top left beside its button: clear of the sheet's right edge.
+ * the sheet that names its entries, down the left under its button: clear of the sheet's right edge.
  */
-export const START_PANEL_BESIDE_MENU = 384;
+export const START_PANEL_BESIDE_MENU = 320;
 
 /** The least left free to the right of the chat window the room opens with. */
 const START_PANEL_RIGHT_GAP = 16;
@@ -626,6 +626,9 @@ export class RoomPanelService {
           }
           const went = windows.popOut({
             key: `room:${name}`,
+            // As large as it stood, as a group of panels goes out: its content was laid out for that room.
+            width: frame?.pose().box.width,
+            height: frame?.pose().box.height,
             // Opened again the way it was opened here, so a panel asked for at a size, with a
             // title of its own or something to set up keeps all of it on the way out and back.
             open: (host) => this.open(name, { ...afloat(extra), left: 0, top: 0 }, setup, host),

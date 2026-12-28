@@ -1,6 +1,23 @@
-@if (scenes.tabs()) {
+@if (narrow() && scenes.tabs()) {
+  <button
+    #chip
+    type="button"
+    class="bg-ui-hover text-ui-accent hover:bg-ui-menu-hover rounded-ui-sm flex h-8 shrink-0 cursor-pointer items-center border-none pr-0.5 pl-2 text-[12px] font-semibold whitespace-nowrap transition-colors [&_i]:text-[18px]!"
+    aria-haspopup="menu"
+    data-testid="toolbar-scene-now"
+    [title]="'app.fab.sceneHint' | transloco"
+    [attr.aria-label]="('app.fab.sceneSwitch' | transloco) + ': ' + (labelKeys[scenes.scene()] | transloco)"
+    [attr.data-guide-label]="'app.fab.sceneSwitch' | transloco"
+    (click)="openScenesBelow(chip)"
+    (contextmenu)="onContextMenu($event)"
+    (wheel)="turn($event)"
+  >
+    {{ labelKeys[scenes.scene()] | transloco }}
+    <i class="material-icons text-ui-dim" aria-hidden="true">arrow_drop_down</i>
+  </button>
+} @else if (scenes.tabs()) {
   <div
-    class="border-ui-border-panel rounded-ui-sm docked-column:max-w-full docked-column:shrink docked-column:flex-wrap flex shrink-0 items-center border border-solid p-px"
+    class="bg-ui-hover rounded-ui-sm docked-column:-order-2 docked-column:max-w-full docked-column:shrink docked-column:flex-wrap docked-column:col-span-full docked-column:justify-between flex h-8 shrink-0 items-center p-0.5"
     role="group"
     data-testid="toolbar-scenes"
     [attr.aria-label]="'app.fab.sceneHint' | transloco"
@@ -10,7 +27,7 @@
     @for (choice of choices; track choice) {
       <button
         type="button"
-        class="rounded-ui-sm text-ui-muted hover:text-ui-accent h-6 cursor-pointer border-none bg-transparent px-1.5 text-[11px] whitespace-nowrap transition-colors"
+        class="rounded-ui-sm text-ui-muted hover:text-ui-accent h-7 cursor-pointer border-none bg-transparent px-1.5 text-[11px] whitespace-nowrap transition-colors"
         [class.bg-ui-accent-bg!]="scenes.scene() === choice"
         [class.text-ui-accent!]="scenes.scene() === choice"
         [class.font-semibold]="scenes.scene() === choice"

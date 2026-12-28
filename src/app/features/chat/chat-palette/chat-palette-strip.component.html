@@ -1,0 +1,54 @@
+<div
+  role="separator"
+  tabindex="0"
+  data-testid="chat-palette-strip-edge"
+  class="group/separator focus-visible:outline-ui-accent absolute inset-x-6 -top-2 flex h-2.5 cursor-row-resize touch-none items-center justify-center focus-visible:outline-2"
+  aria-orientation="horizontal"
+  [attr.aria-label]="'feature.chat.palette.stripEdge' | transloco"
+  (pointerdown)="dragEdge($event)"
+  (keydown.arrowup)="stepEdge($event, 1)"
+  (keydown.arrowdown)="stepEdge($event, -1)"
+>
+  <span
+    aria-hidden="true"
+    class="group-hover/separator:bg-ui-accent group-active/separator:bg-ui-accent bg-ui-muted/40 h-1 w-10 rounded-full transition-colors"
+  ></span>
+</div>
+<chat-palette-pane
+  class="flex-1 overflow-hidden rounded-[inherit]"
+  [flows]="true"
+  [desk]="palettes().desk"
+  [tabIdentifier]="palettes().tab()"
+  [pressed]="palettes().pressed()"
+  [speaker]="palettes().speaker()"
+  (speakAs)="palettes().speakAs($event)"
+  (picked)="palettes().press($event)"
+  (said)="palettes().say($event)"
+  (pickedByKey)="palettes().take($event)"
+  (lastPutAway)="palettes().hide()"
+>
+  <ng-container paletteTool>
+    @if (palettes().desk.current()) {
+      <button
+        type="button"
+        data-testid="chat-palette-let-out"
+        [class]="toolClass"
+        [title]="'feature.chat.palette.letOut' | transloco"
+        [attr.aria-label]="'feature.chat.palette.letOut' | transloco"
+        (click)="palettes().letOut($event)"
+      >
+        <i class="material-icons">picture_in_picture_alt</i>
+      </button>
+    }
+    <button
+      type="button"
+      data-testid="chat-palette-strip-close"
+      [class]="toolClass"
+      [title]="'feature.chat.palette.putAway' | transloco"
+      [attr.aria-label]="'feature.chat.palette.putAway' | transloco"
+      (click)="palettes().hide()"
+    >
+      <i class="material-icons">close</i>
+    </button>
+  </ng-container>
+</chat-palette-pane>

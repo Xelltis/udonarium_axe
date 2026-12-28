@@ -49,6 +49,27 @@ describe('chat-portrait-command', () => {
   });
 
   describe('findImageIdentifierByName', () => {
+    it('tells a name among the folder in use first, one begun there before one written out elsewhere', () => {
+      const shapes = [
+        { label: '笑顔', identifier: 'plain-smile' },
+        { label: '怒り', identifier: 'plain-anger' },
+        { label: '笑顔', identifier: 'changed-smile', isInUse: true },
+        { label: '怒り狂う', identifier: 'changed-rage', isInUse: true },
+      ];
+
+      expect(findImageIdentifierByName(shapes, '笑顔')).toEqual({ identifier: 'changed-smile', index: 2 });
+      expect(findImageIdentifierByName(shapes, '怒り')).toEqual({ identifier: 'changed-rage', index: 3 });
+    });
+
+    it('tells a name the folder in use has nothing of among all of them', () => {
+      const shapes = [
+        { label: '涙', identifier: 'plain-tears' },
+        { label: '笑顔', identifier: 'changed-smile', isInUse: true },
+      ];
+
+      expect(findImageIdentifierByName(shapes, '涙')).toEqual({ identifier: 'plain-tears', index: 0 });
+    });
+
     const entries = [
       { label: '通常', identifier: 'id-normal' },
       { label: '笑顔', identifier: 'id-smile' },

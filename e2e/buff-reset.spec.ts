@@ -1,6 +1,14 @@
 import { expect, Locator, Page, test } from '@playwright/test';
 
-import { chatInput, createCharacter, expectChatText, revealMenuEntry, sendMenuEvent, waitAppReady } from './helpers';
+import {
+  chatInput,
+  createCharacter,
+  expectChatText,
+  openPalette,
+  revealMenuEntry,
+  sendMenuEvent,
+  waitAppReady,
+} from './helpers';
 
 function piece(page: Page): Locator {
   return page.locator('game-character').filter({ hasText: '新しいキャラクター' }).first();
@@ -17,9 +25,9 @@ async function fromPieceMenu(page: Page, name: string): Promise<void> {
   await (await revealMenuEntry(page, menu, name, true)).click();
 }
 
-/** Says lines as the piece, from its chat palette, each sent before the next is written. */
+/** Says lines from the chat window as the piece it was set to speak as, each sent before the next is written. */
 async function sayAsPiece(page: Page, lines: readonly string[]): Promise<void> {
-  const input = chatInput(page.locator('chat-palette')).first();
+  const input = chatInput(page.locator('chat-window')).first();
   for (const line of lines) {
     await input.fill(line);
     await input.press('Enter');
@@ -52,8 +60,9 @@ test.describe('putting a piece back as it was before a fight', () => {
     await page.locator('confirm-dialog').getByRole('button', { name: 'OK' }).click();
     await expect(page.locator('confirm-dialog')).toHaveCount(0);
 
-    await fromPieceMenu(page, 'チャットパレットを表示');
-    await expect(page.locator('chat-palette')).toBeVisible({ timeout: 10000 });
+    await openPalette(page, piece(page));
+    // A player speaks as a piece from the time they get its palette out.
+    await expect(page.locator('chat-window').getByTestId('chat-input-speaker-name')).toHaveText('新しいキャラクター');
     // A buff, a debuff, a buff that moves a status as it goes on, and a value moved by hand.
     await sayAsPiece(page, ['&盾/防御+1/3', '&呪い/命中-1/3/デバフ', '&!消耗/MP/-/30/3', ':HP-50']);
     await expectResources(page, '150/200', '70/100');
@@ -76,7 +85,7 @@ test.describe('putting a piece back as it was before a fight', () => {
     await expect(badges(page)).toHaveCount(0);
     await expect(sheet.getByTestId('default-mark')).toHaveCount(0);
 
-    // The chat window may lie under the palette and the sheet, so the press is sent to the button directly.
+    // The chat window may lie under the sheet, so the press is sent to the button directly.
     await report.getByTestId('reset-undo').dispatchEvent('click');
 
     await expectResources(page, '150/200', '70/100');

@@ -6,10 +6,13 @@ import { ObjectChangeService } from '@axe/application/sync/object-change.service
 import { ContextMenuService } from '@axe/application/ui/context-menu.service';
 import { STORAGE_KEYS } from '@axe/core/storage/storage-keys';
 import { GameCharacter } from '@axe/domain/character/game-character';
-import { PaletteRow } from '@axe/domain/chat/palette-rows';
 import { PeerCursor } from '@axe/domain/peer/peer-cursor';
-import { ChatPaletteListComponent } from '@axe/features/chat/chat-palette/chat-palette-list.component';
+import {
+  ChatPaletteListComponent,
+  type PaletteLinePress,
+} from '@axe/features/chat/chat-palette/chat-palette-list.component';
 import { PaletteListView } from '@axe/features/chat/chat-palette/palette-list-view';
+import { measureScrolled } from '@axe/testing/list-room';
 import { TEST_PROVIDERS } from '@axe/testing/test-providers';
 
 describe('ChatPaletteListComponent', () => {
@@ -17,12 +20,18 @@ describe('ChatPaletteListComponent', () => {
   let view: PaletteListView;
   const speaker = signal<GameCharacter | null>(null);
   const pieces: GameCharacter[] = [];
-  let picked: PaletteRow[];
+  let picked: PaletteLinePress[];
+  let said: PaletteLinePress[];
 
   const root = () => fixture.nativeElement as HTMLElement;
   const drawnLines = () =>
     [...root().querySelectorAll<HTMLElement>('[data-line]')].map((line) => Number(line.getAttribute('data-line')));
   const line = (index: number) => root().querySelector<HTMLElement>(`[data-line="${index}"]`)!;
+  const put = (index: number) => line(index).querySelector<HTMLElement>('[data-testid="palette-line-put"]')!;
+  const mark = (index: number) => line(index).querySelector<HTMLElement>('[data-testid="palette-line-send"]')!;
+  /** A line as it is read off the list: its name, and its command after it. */
+  const read = (index: number) =>
+    [...put(index).querySelectorAll('span')].map((part) => part.textContent?.trim()).join(' | ');
   const tabs = () => [...root().querySelectorAll<HTMLElement>('[data-testid="palette-tab"]')];
 
   function speakWith(palette: string, name = '術者'): GameCharacter {
@@ -45,7 +54,9 @@ describe('ChatPaletteListComponent', () => {
     fixture = TestBed.createComponent(ChatPaletteListComponent);
     fixture.componentRef.setInput('view', view);
     picked = [];
-    fixture.componentInstance.picked.subscribe((row) => picked.push(row));
+    fixture.componentInstance.picked.subscribe((press) => picked.push(press));
+    said = [];
+    fixture.componentInstance.said.subscribe((press) => said.push(press));
   });
 
   afterEach(() => {
@@ -60,11 +71,41 @@ describe('ChatPaletteListComponent', () => {
     expect(drawnLines()).toEqual([]);
   });
 
-  it('draws every line of the palette, each as it is written', () => {
+  it('keeps the width of its columns in a strip as the bar it is scrolled by comes and goes', () => {
+    let tell: (entries: unknown[]) => void = () => undefined;
+    vi.stubGlobal(
+      'ResizeObserver',
+      class {
+        constructor(told: (entries: unknown[]) => void) {
+          tell = told;
+        }
+        observe(): void {}
+        disconnect(): void {}
+      }
+    );
+    fixture.componentRef.setInput('flows', true);
+    speakWith(Array.from({ length: 29 }, (_, at) => `2d6+${at} 判定${at}`).join('\n'));
+    const list = root().querySelector<HTMLElement>('[data-testid="chat-palette-list"]')!;
+    Object.defineProperty(list, 'offsetWidth', { value: 954 });
+    Object.defineProperty(list, 'offsetHeight', { value: 246 });
+    const widthAt = (height: number) => {
+      tell([{ contentRect: { width: 954, height } }]);
+      fixture.detectChanges();
+      return list.style.columnWidth;
+    };
+
+    const without = widthAt(246);
+    expect(widthAt(236)).toBe(without);
+    expect(parseFloat(without) * 4).toBeLessThanOrEqual(954);
+    vi.unstubAllGlobals();
+  });
+
+  it('draws every line of the palette, one to say by its name before its command', () => {
     speakWith('◆戦闘\n2d6+3 攻撃\n//修正=2\n\n1d100<=50 回避');
 
     expect(drawnLines()).toEqual([0, 1, 2, 3, 4]);
-    expect(line(1).textContent).toBe('2d6+3 攻撃');
+    expect(read(1)).toBe('攻撃 | 2d6+3');
+    expect(put(1).title).toBe('2d6+3 攻撃');
     expect(line(2).textContent).toBe('//修正=2');
   });
 
@@ -73,9 +114,10 @@ describe('ChatPaletteListComponent', () => {
 
     line(0).click();
     line(2).click();
-    line(1).click();
+    put(1).click();
 
-    expect(picked.map((row) => row.text)).toEqual(['2d6+3 攻撃']);
+    expect(picked.map(({ row }) => row.text)).toEqual(['2d6+3 攻撃']);
+    expect(said).toEqual([]);
   });
 
   it('picks out the line it is told to', () => {
@@ -85,6 +127,73 @@ describe('ChatPaletteListComponent', () => {
 
     expect(line(1).classList).toContain('bg-ui-accent-bg!');
     expect(line(0).classList).not.toContain('bg-ui-accent-bg!');
+  });
+
+  it('picks out the heading it is told to, for the one jumped to to be seen where the list goes no further', () => {
+    speakWith('◆戦闘\n2d6+3 攻撃\n◆技能\n1d100<=50');
+    fixture.componentRef.setInput('selectedLine', 2);
+    fixture.detectChanges();
+
+    expect(line(2).classList).toContain('bg-ui-accent-bg!');
+    expect(line(0).classList).not.toContain('bg-ui-accent-bg!');
+  });
+
+  describe('telling whether there is more of it than is in sight', () => {
+    const LINES = '◆戦闘\n2d6+3 攻撃\n◆技能\n1d100<=50';
+    const runsOn = () => fixture.componentInstance.runsOn();
+
+    it('has more once its lines are past the room it has, by more than a hair', () => {
+      measureScrolled(303);
+      speakWith(LINES);
+      expect(runsOn()).toBe(false);
+
+      measureScrolled(340);
+      line(0).click();
+      fixture.detectChanges();
+      expect(runsOn()).toBe(true);
+
+      measureScrolled(300);
+      line(0).click();
+      fixture.detectChanges();
+      expect(runsOn()).toBe(false);
+    });
+
+    it('stays as it was while the list is out of sight', () => {
+      measureScrolled(340);
+      speakWith(LINES);
+      vi.spyOn(Element.prototype, 'scrollHeight', 'get').mockReturnValue(0);
+      vi.spyOn(HTMLElement.prototype, 'clientHeight', 'get').mockReturnValue(0);
+      line(0).click();
+      fixture.detectChanges();
+
+      expect(runsOn()).toBe(true);
+    });
+
+    it('goes by how far it runs across in a strip, once the strip has been measured', () => {
+      let tell: () => void = () => undefined;
+      vi.stubGlobal(
+        'ResizeObserver',
+        class {
+          constructor(told: (entries: unknown[]) => void) {
+            tell = () => told([{ contentRect: { width: 300, height: 200 } }]);
+          }
+          observe(): void {}
+          disconnect(): void {}
+        }
+      );
+      measureScrolled(300);
+      vi.spyOn(Element.prototype, 'scrollWidth', 'get').mockReturnValue(900);
+      const width = vi.spyOn(HTMLElement.prototype, 'offsetWidth', 'get').mockReturnValue(300);
+      fixture.componentRef.setInput('flows', true);
+      speakWith(LINES);
+      expect(runsOn()).toBe(false);
+
+      tell();
+      fixture.detectChanges();
+      expect(runsOn()).toBe(true);
+      width.mockRestore();
+      vi.unstubAllGlobals();
+    });
   });
 
   it('folds the lines under a heading pressed, and keeps the fold for the piece of that name', () => {
@@ -152,17 +261,47 @@ describe('ChatPaletteListComponent', () => {
     expect(menu.defaultPrevented).toBe(false);
   });
 
-  it('takes the room left in its column, or only as much as its lines need', () => {
+  it('says a line at one press on the mark at its end, and puts it in no box', () => {
+    speakWith('2d6+3 攻撃\n1d100<=50 回避');
+
+    mark(1).click();
+
+    expect(said.map(({ row }) => row.text)).toEqual(['1d100<=50 回避']);
+    expect(picked).toEqual([]);
+  });
+
+  it('tells a line pressed by a finger from one pressed by a mouse or a key', () => {
+    speakWith('2d6+3 攻撃');
+    const press = (pointerType: string, detail: number) => {
+      put(0).dispatchEvent(new PointerEvent('pointerdown', { pointerType, bubbles: true }));
+      put(0).dispatchEvent(new MouseEvent('click', { detail, bubbles: true }));
+    };
+
+    press('touch', 1);
+    press('mouse', 1);
+    press('touch', 0);
+
+    expect(picked.map(({ byTouch }) => byTouch)).toEqual([true, false, false]);
+  });
+
+  it('runs its lines on across a strip, gone through by a wheel turned up or down, and down anywhere else', () => {
     speakWith('2d6+3 攻撃');
     const list = () => root().querySelector<HTMLElement>('[data-testid="chat-palette-list"]')!;
+    const turn = () => {
+      const wheel = new WheelEvent('wheel', { deltaY: 120, cancelable: true });
+      list().dispatchEvent(wheel);
+      return wheel.defaultPrevented;
+    };
+    vi.spyOn(list(), 'scrollWidth', 'get').mockReturnValue(2000);
+    vi.spyOn(list(), 'clientWidth', 'get').mockReturnValue(900);
+    expect(list().className).toContain('overflow-y-auto');
+    expect([turn(), list().scrollLeft]).toEqual([false, 0]);
 
-    expect(list().classList).toContain('grow');
-
-    fixture.componentRef.setInput('fills', false);
+    fixture.componentRef.setInput('flows', true);
     fixture.detectChanges();
 
-    expect(list().classList).not.toContain('grow');
-    expect(list().classList).toContain('min-h-0');
+    expect(list().className).toContain('overflow-x-auto');
+    expect([turn(), list().scrollLeft]).toEqual([true, 120]);
   });
 
   it('draws the palette anew as it is rewritten', () => {

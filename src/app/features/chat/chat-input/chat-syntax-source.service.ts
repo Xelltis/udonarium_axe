@@ -7,7 +7,7 @@ import { TRANSLATE_FN } from '@axe/application/i18n/translate.token';
 import { TurnOrderService } from '@axe/application/turn/turn-order.service';
 import { ImageStorage } from '@axe/core/storage/image-storage';
 import { ObjectStore } from '@axe/core/sync/object-store';
-import { portraitNameOf } from '@axe/domain/character/character-portrait';
+import { portraitEntriesOf } from '@axe/domain/character/character-portrait';
 import { GameCharacter } from '@axe/domain/character/game-character';
 import { pictureEffectNamesInRoom } from '@axe/domain/character/picture-look-of';
 import { resourceCatalogOf } from '@axe/domain/character/resource-catalog';
@@ -17,7 +17,6 @@ import {
   portraitCommandSite,
   portraitNamedAtLineEnd,
 } from '@axe/domain/chat/chat-portrait-command';
-import { DataElement } from '@axe/domain/data/data-element';
 import { DiceBot } from '@axe/domain/dice/dice-bot';
 import { diceCommandExamples } from '@axe/domain/dice/dice-roll-line';
 import { LOOK_TOKEN_OPENINGS } from '@axe/domain/effect/effect-chat-token';
@@ -134,14 +133,8 @@ export class ChatSyntaxSourceService {
   portraitImage(sendFrom: string, raw: string): string | null {
     const speaker = this.speakerOf(sendFrom);
     const command = portraitCommandSite(raw)?.command;
-    const children = (speaker?.imageDataElement?.children ?? []).filter(
-      (child): child is DataElement => child instanceof DataElement
-    );
     if (!command || command.type === 'hide') return null;
-    const entries = children.map((child) => ({
-      label: portraitNameOf(child),
-      identifier: this.imageStorage.get(child.value as string)?.identifier ?? '',
-    }));
+    const entries = portraitEntriesOf(speaker, (identifier) => this.imageStorage.get(identifier)?.identifier);
     const identifier =
       command.type === 'index'
         ? (entries[command.position - 1]?.identifier ?? '')
@@ -154,13 +147,14 @@ export class ChatSyntaxSourceService {
     return found instanceof GameCharacter ? found : null;
   }
 
-  /** The speaker's portraits that are here and can be picked by name at the end of a line. */
+  /**
+   * The speaker's portraits that are here and can be picked by name at the end of a line, those of the
+   * folder in use first, and a name several of them go by once.
+   */
   private portraitsOf(speaker: GameCharacter | null): string[] {
-    const children = speaker?.imageDataElement?.children ?? [];
-    return children
-      .filter((child): child is DataElement => child instanceof DataElement)
-      .filter((child) => this.imageStorage.get(child.value as string) != null)
-      .map((child) => portraitNameOf(child))
-      .filter((name) => portraitNamedAtLineEnd(name));
+    const entries = portraitEntriesOf(speaker, (identifier) => this.imageStorage.get(identifier)?.identifier);
+    const here = entries.filter(({ identifier, label }) => identifier !== '' && portraitNamedAtLineEnd(label));
+    const inOrder = [...here.filter(({ isInUse }) => isInUse), ...here.filter(({ isInUse }) => !isInUse)];
+    return [...new Set(inOrder.map(({ label }) => label))];
   }
 }

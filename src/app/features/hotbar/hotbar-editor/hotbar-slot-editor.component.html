@@ -530,32 +530,48 @@
     <div class="flex flex-col gap-2">
       <div class="flex flex-wrap items-center gap-2">
         <span class="text-ui-muted w-20 shrink-0">{{ 'feature.hotbar.editor.appearanceParts' | transloco }}</span>
-        <label class="flex items-center gap-1">
-          <span class="text-ui-muted text-[11px]">{{ 'feature.hotbar.editor.appearanceImage' | transloco }}</span>
-          <input
-            type="number"
-            min="1"
-            max="99"
-            data-testid="hotbar-editor-appearance-image"
-            class="border-ui-border-panel bg-ui-elevated text-ui-text w-16 rounded-[3px] border border-solid px-1.5 py-1"
-            [value]="appearanceImage()"
-            [attr.placeholder]="'feature.hotbar.editor.appearanceKeep' | transloco"
-            (input)="patchAppearanceIndex('image', numberOf($event))"
-          />
-        </label>
-        <label class="flex items-center gap-1">
-          <span class="text-ui-muted text-[11px]">{{ 'feature.hotbar.editor.appearancePortrait' | transloco }}</span>
-          <input
-            type="number"
-            min="1"
-            max="99"
-            data-testid="hotbar-editor-appearance-portrait"
-            class="border-ui-border-panel bg-ui-elevated text-ui-text w-16 rounded-[3px] border border-solid px-1.5 py-1"
-            [value]="appearancePortrait()"
-            [attr.placeholder]="'feature.hotbar.editor.appearanceKeep' | transloco"
-            (input)="patchAppearanceIndex('portrait', numberOf($event))"
-          />
-        </label>
+        @for (part of appearancePictures(); track part.field) {
+          @let said =
+            'feature.hotbar.editor.' + (part.field === 'image' ? 'appearanceImage' : 'appearancePortrait') | transloco;
+          <label class="flex items-center gap-1">
+            <span class="text-ui-muted text-[11px]">{{ said }}</span>
+            <input
+              type="number"
+              min="1"
+              max="999"
+              [attr.data-testid]="'hotbar-editor-appearance-' + part.field"
+              class="border-ui-border-panel bg-ui-elevated text-ui-text w-16 rounded-[3px] border border-solid px-1.5 py-1"
+              [value]="part.number"
+              [attr.placeholder]="'feature.hotbar.editor.appearanceKeep' | transloco"
+              (input)="patchAppearanceIndex(part.field, numberOf($event))"
+            />
+          </label>
+          @if (actorPortraits().choices.length > 0) {
+            <button
+              #opener
+              type="button"
+              class="border-ui-border-panel bg-ui-elevated text-ui-dim hover:border-ui-accent m-0 -ml-1 flex size-8 cursor-pointer items-center justify-center overflow-hidden rounded-[3px] border border-solid p-0 transition-colors [&_i]:text-[16px]!"
+              [attr.data-testid]="'hotbar-editor-appearance-' + part.field + '-list'"
+              [title]="'ui.portraitPicker.open' | transloco: { name: said }"
+              [attr.aria-label]="'ui.portraitPicker.open' | transloco: { name: said }"
+              aria-haspopup="listbox"
+              (click)="list.toggle()"
+            >
+              @if (part.url) {
+                <img class="size-full object-cover object-top" [src]="part.url | safe: 'resourceUrl'" alt="" />
+              } @else {
+                <i class="material-icons" aria-hidden="true">photo_library</i>
+              }
+            </button>
+            <portrait-list
+              #list
+              [shelf]="actorPortraits()"
+              [selectedIndex]="part.place"
+              [anchor]="opener"
+              (picked)="patchAppearanceIndex(part.field, $event + 1)"
+            />
+          }
+        }
         <label class="flex items-center gap-1">
           <span class="text-ui-muted text-[11px]">{{ 'feature.hotbar.editor.appearanceSize' | transloco }}</span>
           <input
@@ -570,6 +586,22 @@
           />
         </label>
       </div>
+      <label class="flex min-w-0 items-center gap-2">
+        <span class="text-ui-muted w-20 shrink-0">{{ 'ui.portraitPicker.folder' | transloco }}</span>
+        <select
+          data-testid="hotbar-editor-appearance-folder"
+          class="border-ui-border-panel bg-ui-elevated text-ui-text min-w-0 flex-1 rounded-[3px] border border-solid px-1.5 py-1"
+          (change)="setAppearanceFolder($event)"
+        >
+          <option [selected]="appearanceFolder() === null">
+            {{ 'feature.hotbar.editor.appearanceKeep' | transloco }}
+          </option>
+          <option [selected]="appearanceFolder() === ''">{{ 'ui.portraitPicker.all' | transloco }}</option>
+          @for (folder of appearanceFolders(); track folder) {
+            <option [selected]="appearanceFolder() === folder">{{ folder }}</option>
+          }
+        </select>
+      </label>
       <div class="flex items-center gap-2">
         <label class="flex min-w-0 flex-1 items-center gap-2">
           <span class="text-ui-muted w-20 shrink-0">{{ 'feature.hotbar.editor.pictureEffect' | transloco }}</span>

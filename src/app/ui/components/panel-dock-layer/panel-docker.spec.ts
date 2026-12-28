@@ -55,6 +55,8 @@ class FakeHost implements DockHost {
   /** How large it is laid out once drawn, where that is not the box written onto it, as a frame shrunk to its content is. */
   laidOutAt: PanelSize | null = null;
   floated: PanelBox[] = [];
+  /** The room it asks of the tools that say what they show on their heads, in px. */
+  roomAsked = 0;
   raised = 0;
   regrabbed: { left: number; top: number } | null = null;
   docks = true;
@@ -72,6 +74,9 @@ class FakeHost implements DockHost {
   }
   isFolded(): boolean {
     return this.isMinimized();
+  }
+  roomWanted(): number {
+    return this.roomAsked;
   }
   toggleMinimize(): void {
     if (!this.isMinimized() && this.docking() && !this.docker().mayFold(this)) return;
@@ -151,9 +156,15 @@ class FoldingTool extends FakeTool {
 
   constructor(
     docker: () => PanelDocker,
-    private readonly height: number
+    private readonly height: number,
+    private readonly brief = false
   ) {
     super(docker, { width: 200, height });
+  }
+
+  /** Whether its head says what it shows, as a clock's says the time (see `DockTool.saysInBrief`). */
+  saysInBrief(): boolean {
+    return this.brief;
   }
 
   override toolHeight(): number {
@@ -624,6 +635,54 @@ describe('PanelDocker', () => {
 
       expect(folds(tools)).toEqual([false, false, false]);
       expect(tools.map((tool) => tool.folded())).toEqual([false, false, false]);
+    });
+
+    describe('with tools that say what they show on their heads', () => {
+      /** A tool of its kind docked under what stands down the left. */
+      function briefAtLeft(height: number): FoldingTool {
+        const tool = new FoldingTool(() => docker, height, true);
+        dock.register(tool);
+        expect(docker.dock(tool, 'left', { left: 400, top: 100, width: 200, height })).toBe(true);
+        return tool;
+      }
+
+      function panelWanting(room: number): FakeHost {
+        const panel = host();
+        panel.roomAsked = room;
+        expect(docker.dock(panel, 'left', { left: 400, top: 100, width: 360, height: 420 })).toBe(true);
+        TestBed.tick();
+        return panel;
+      }
+
+      it('folds them for what a panel wants past the half it has, and none of the others', () => {
+        const brief = briefAtLeft(120);
+        const [plain] = toolsAtLeft(120);
+
+        panelWanting(700);
+
+        expect(folds([brief, plain])).toEqual([true, false]);
+      });
+
+      it('leaves them as they are while the panel has all it wants beside them', () => {
+        const brief = briefAtLeft(120);
+
+        panelWanting(500);
+
+        expect(brief.foldedForRoom()).toBe(false);
+      });
+
+      it('folds one docked beside the panel after it, but no other tool docked so, and leaves one a hand unfolds', () => {
+        panelWanting(700);
+        const [plain] = toolsAtLeft(120);
+        const brief = briefAtLeft(120);
+        TestBed.tick();
+        expect(folds([plain, brief])).toEqual([false, true]);
+
+        brief.foldToHead(false);
+        TestBed.tick();
+
+        expect(brief.folded()).toBe(false);
+      });
     });
 
     it('lets a panel in beside tools that leave it too little till they are folded away', () => {

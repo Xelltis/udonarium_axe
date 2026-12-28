@@ -80,24 +80,42 @@ describe('ChatPreferencesService', () => {
     expect(make().showMessageCount()).toBe(true);
   });
 
-  describe('whether the speaker’s palette stands under the input', () => {
-    it('leaves it out until the reader asks for it', () => {
-      expect(make().paletteUnderInput()).toBe(false);
+  describe('where palettes stand', () => {
+    it('leaves them out of the chat until the reader asks for them', () => {
+      expect(make().paletteShown()).toBe(false);
     });
 
     it('keeps the choice either way for the next visit', () => {
-      make().setPaletteUnderInput(true);
+      make().setPaletteShown(true);
       TestBed.tick();
-      expect(make().paletteUnderInput()).toBe(true);
+      expect(make().paletteShown()).toBe(true);
 
-      make().setPaletteUnderInput(false);
+      make().setPaletteShown(false);
       TestBed.tick();
-      expect(make().paletteUnderInput()).toBe(false);
+      expect(make().paletteShown()).toBe(false);
     });
 
-    it('leaves it out for anything kept that is not a plain yes', () => {
+    it('leaves them out for anything kept that is not a plain yes', () => {
       localStorage.setItem(STORAGE_KEYS.chatPreferences, '{"paletteUnderInput": "yes"}');
-      expect(make().paletteUnderInput()).toBe(false);
+      expect(make().paletteShown()).toBe(false);
+    });
+
+    it('goes on with the choice a version before kept, of a palette under the input', () => {
+      localStorage.setItem(STORAGE_KEYS.chatPreferences, '{"paletteUnderInput": true}');
+
+      const read = make();
+
+      expect([read.paletteShown(), read.palettesApart(), read.paletteWidth()]).toEqual([true, false, null]);
+    });
+
+    it('keeps whether they stand apart from the chat, and how wide they were drawn beside the log', () => {
+      const kept = make();
+      kept.setPalettesApart(true);
+      kept.setPaletteWidth(301.6);
+      TestBed.tick();
+
+      expect(make().palettesApart()).toBe(true);
+      expect(make().paletteWidth()).toBe(302);
     });
   });
 

@@ -14,6 +14,7 @@ import { portraitNameOf } from '@axe/domain/character/character-portrait';
 import { GameCharacter } from '@axe/domain/character/game-character';
 import { readPictureEffects, writePictureEffects } from '@axe/domain/character/picture-effect';
 import { pictureLookOf } from '@axe/domain/character/picture-look-of';
+import { portraitFolderInUse, portraitFoldersOf, portraitPlacesIn } from '@axe/domain/character/portrait-folders';
 import { ChatMessage } from '@axe/domain/chat/chat-message';
 import { ChatTab } from '@axe/domain/chat/chat-tab';
 import { SYSTEM_CHAT_TAB_IDENTIFIER } from '@axe/domain/chat/constants';
@@ -67,6 +68,10 @@ export interface AgentPiece {
 export interface AgentPictures {
   readonly names: readonly string[];
   readonly shown: number;
+  /** The folders its portraits are kept in, each with the numbers of those in it; left out where it has none. */
+  readonly folders?: Readonly<Record<string, readonly number[]>>;
+  /** The folder in use, empty for all of the portraits; left out where it has no folders. */
+  readonly folder?: string;
 }
 
 /** The effects on a piece's picture: those laid by hand, and all it shows where the states it wears add theirs. */
@@ -276,7 +281,13 @@ export class AgentViews {
   pictures(piece: GameCharacter): AgentPictures | null {
     if (!this.sheetOpen(piece)) return null;
     const names = (piece.imageDataElement?.children ?? []).map((picture) => portraitNameOf(picture));
-    return { names, shown: names.length > 0 ? Math.min(piece.shownPicture, names.length - 1) + 1 : 0 };
+    const shown = names.length > 0 ? Math.min(piece.shownPicture, names.length - 1) + 1 : 0;
+    const images = piece.imageDataElement;
+    const folders = portraitFoldersOf(images).map(
+      ({ name }) => [name, portraitPlacesIn(images, name).map((place) => place + 1)] as const
+    );
+    if (folders.length < 1) return { names, shown };
+    return { names, shown, folders: Object.fromEntries(folders), folder: portraitFolderInUse(images) };
   }
 
   /**

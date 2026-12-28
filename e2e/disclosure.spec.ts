@@ -14,7 +14,8 @@ test.describe('how far information is disclosed', () => {
   async function setRole(page: Page, role: 'GM' | 'PL' | '見学') {
     await takeSeat(page, role);
     // The toolbar is swapped once the role has gone round.
-    const toolbar = role === 'GM' ? 'gm-toolbar [title^="暗闇"]' : 'pl-toolbar [title="所有キャラクター一覧"]';
+    const toolbar =
+      role === 'GM' ? 'gm-toolbar [aria-label^="暗闇"]' : 'pl-toolbar [aria-label="所有キャラクター一覧"]';
     if (role !== '見学') await expect(page.locator(toolbar)).toBeVisible({ timeout: 10000 });
   }
 

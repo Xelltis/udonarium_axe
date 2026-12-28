@@ -4,6 +4,7 @@ import { EffectPlaybackService } from '@axe/application/effect/effect-playback.s
 import { RolePermissionService } from '@axe/application/permission/role-permission.service';
 import { ImageService } from '@axe/application/storage/image.service';
 import { ObjectChangeService } from '@axe/application/sync/object-change.service';
+import { BundledModelsService } from '@axe/application/tabletop/bundled-models.service';
 import { ConcealmentService } from '@axe/application/tabletop/concealment.service';
 import { HeldPlacesService } from '@axe/application/tabletop/held-places.service';
 import { JoinedWallsService } from '@axe/application/tabletop/joined-walls.service';
@@ -77,6 +78,8 @@ import { TEST_PROVIDERS } from '@axe/testing/test-providers';
 class FakeEngine implements Table3dEngine {
   floorCanvases: readonly Table3dFloorCanvas[] = [];
   readonly backend: 'webgpu' | 'webgl2';
+  /** How many times it was asked to ready what nobody has asked for yet. */
+  restReadied = 0;
   worlds: TableWorld[] = [];
   cameras: Table3dCamera[] = [];
   sizes: [number, number][] = [];
@@ -185,6 +188,10 @@ class FakeEngine implements Table3dEngine {
   }
 
   warmDice(): void {}
+
+  readyTheRest(): void {
+    this.restReadied++;
+  }
 
   flicker(timeMs: number): void {
     this.flickeredAt.push(timeMs);
@@ -1706,6 +1713,87 @@ describe('Table3dService', () => {
     answer(new Response('', { status: 404 }));
     await vi.waitFor(() => expect(idle).toBe(true));
     expect(scene.busyWith()).toEqual([]);
+    table.destroy();
+  });
+
+  /** Sets a table in view with a piece on it that is drawn as a model bundled with the app. */
+  function tableOfModel(): GameTable {
+    const table = new GameTable();
+    table.initialize();
+    TableSelecter.instance.viewTableIdentifier = table.identifier;
+    const piece = GameCharacter.create('ゴブリン', 1, '');
+    piece.location.name = 'table';
+    piece.modelIdentifier = BUNDLED_PIECE_MODELS.goblin;
+    table.appendChild(piece);
+    return table;
+  }
+
+  it('sends for the engine and the models of the pieces before it is given a canvas', async () => {
+    const fetched = vi.spyOn(globalThis, 'fetch').mockImplementation(() => new Promise<Response>(() => undefined));
+    const table = tableOfModel();
+
+    service();
+    expect(loaded.count).toBe(1);
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    TestBed.tick();
+
+    expect(fetched.mock.calls.map(([url]) => url)).toEqual(['assets/models/pieces/goblin.glb']);
+    table.destroy();
+  });
+
+  it('sends for no model in a browser that cannot draw the table, nor for a seat that draws none', async () => {
+    const fetched = vi.spyOn(globalThis, 'fetch').mockImplementation(() => new Promise<Response>(() => undefined));
+    const table = tableOfModel();
+    graphics = { webgpu: false, webgl2: false };
+
+    service();
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    TestBed.tick();
+    expect(fetched).not.toHaveBeenCalled();
+
+    TestBed.resetTestingModule();
+    graphics = { webgpu: true, webgl2: true };
+    localStorage.setItem(STORAGE_KEYS.tableRenderer, 'none');
+    service();
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    TestBed.tick();
+    expect(loaded.count).toBe(0);
+    expect(fetched).not.toHaveBeenCalled();
+    table.destroy();
+  });
+
+  it('has the engine ready the rest once asked, whichever of the two comes first', async () => {
+    const scene = service();
+    scene.attach(document.createElement('canvas'));
+    await scene.whenIdle();
+    expect(engines[0].restReadied).toBe(0);
+
+    scene.readyTheRest();
+    expect(engines[0].restReadied).toBe(1);
+
+    scene.attach(document.createElement('canvas'));
+    await scene.whenIdle();
+    expect(engines[1].restReadied).toBe(1);
+  });
+
+  it('is fit to be shown without the models far from coming, and waits a little for those about to', async () => {
+    let answer: (response: Response) => void = () => undefined;
+    vi.spyOn(globalThis, 'fetch').mockImplementation(() => new Promise<Response>((resolve) => (answer = resolve)));
+    const table = tableOfModel();
+    const scene = service();
+    const remaining = vi.spyOn(TestBed.inject(BundledModelsService), 'remainingMs').mockReturnValue(60_000);
+    scene.attach(document.createElement('canvas'));
+    await scene.whenFitToShow();
+    expect(scene.busyWith()).toEqual([`bundled models to come: ${BUNDLED_PIECE_MODELS.goblin}`]);
+
+    remaining.mockReturnValue(100);
+    let fit = false;
+    void scene.whenFitToShow().then(() => (fit = true));
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    expect(fit).toBe(false);
+
+    answer(new Response('', { status: 404 }));
+    await vi.waitFor(() => expect(fit).toBe(true));
     table.destroy();
   });
 

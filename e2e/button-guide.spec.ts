@@ -6,7 +6,7 @@ import { closeFabMenu, openPanelFrom, openSeatDisplay, waitAppReady, whenAnimati
 test.describe('showing the names of the buttons all at once', () => {
   async function ready(page: Page) {
     await waitAppReady(page);
-    await expect(page.locator('pl-toolbar [title="所有キャラクター一覧"]')).toBeVisible({ timeout: 10000 });
+    await expect(page.locator('pl-toolbar [aria-label="所有キャラクター一覧"]')).toBeVisible({ timeout: 10000 });
     // The chat box can hold the focus after start-up, and a key typed there is text, not a shortcut.
     await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
   }

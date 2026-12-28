@@ -1,4 +1,4 @@
-import { SceneVeil } from '@axe/infrastructure/table-3d/veil';
+import { type DarknessTaking, SceneVeil } from '@axe/infrastructure/table-3d/veil';
 import { normalWorld } from 'three/tsl';
 import { MeshBasicNodeMaterial, MeshStandardNodeMaterial, type Node } from 'three/webgpu';
 
@@ -71,5 +71,30 @@ describe('SceneVeil', () => {
 
     expect([takesOf('lit', false), takesOf('lamps', false)]).toEqual([true, true]);
     expect([takesOf('lit', true), takesOf('lamps', true)]).toEqual([false, false]);
+  });
+
+  it('lays the very same nodes over materials taken in alike, so one shader draws them all', () => {
+    const veil = new SceneVeil(1);
+    const laid = (taking: DarknessTaking, moonlit: boolean, mirrors: boolean, emissive: number) => {
+      const material = new MeshStandardNodeMaterial({ emissive });
+      veil.cover(material, taking, moonlit, mirrors);
+      return { output: material.outputNode, lift: material.emissiveNode };
+    };
+    const takings: DarknessTaking[] = ['lit', 'lamps', 'unlit', 'undimmed', 'glow'];
+    for (const taking of takings) {
+      for (const moonlit of [true, false]) {
+        const [one, other] = [laid(taking, moonlit, true, 0), laid(taking, moonlit, true, 0)];
+        expect(one.output, `${taking} ${moonlit}`).not.toBeNull();
+        expect(one.output).toBe(other.output);
+        expect(one.lift).toBe(other.lift);
+      }
+    }
+
+    const plain = laid('lit', false, false, 0);
+    expect(laid('lit', false, false, 0xff0000).lift).not.toBe(plain.lift);
+    expect(laid('lit', false, true, 0).lift).not.toBe(plain.lift);
+    expect(laid('lit', true, false, 0).lift).not.toBe(plain.lift);
+    expect(laid('lamps', false, false, 0).lift).not.toBe(plain.lift);
+    expect(new Set(takings.map((taking) => laid(taking, true, false, 0).output)).size).toBe(4);
   });
 });

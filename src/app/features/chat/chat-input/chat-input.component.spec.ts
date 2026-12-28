@@ -2,6 +2,7 @@ import { Component, input } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
 import { ChatLintService } from '@axe/application/chat/chat-lint.service';
+import { ChatPaletteWriteService } from '@axe/application/chat/chat-palette-write.service';
 import { encodeI18nMessage } from '@axe/application/i18n/i18n-message';
 import { TRANSLATE_FN } from '@axe/application/i18n/translate.token';
 import { DisclosureService } from '@axe/application/permission/disclosure.service';
@@ -19,6 +20,7 @@ import { STORAGE_KEYS } from '@axe/core/storage/storage-keys';
 import { ObjectStore } from '@axe/core/sync/object-store';
 import { GameCharacter } from '@axe/domain/character/game-character';
 import { ChatMessage } from '@axe/domain/chat/chat-message';
+import type { ChatOutgoing } from '@axe/domain/chat/chat-outgoing';
 import { ChatTab } from '@axe/domain/chat/chat-tab';
 import { OPEN_STAMP_RULES, withStampsAllowed, withStampUseOn } from '@axe/domain/chat/stamp-rules';
 import { DataElement } from '@axe/domain/data/data-element';
@@ -402,6 +404,251 @@ describe('ChatInputComponent', () => {
     });
   });
 
+  describe('the dice bot its lines are rolled with', () => {
+    let piece: GameCharacter;
+
+    beforeEach(() => {
+      piece = speaker('術者');
+      fixture.componentRef.setInput('gameType', 'SwordWorld2.5');
+      component.sendFrom = piece.identifier;
+    });
+
+    afterEach(() => piece.destroy());
+
+    it('is the one the palette of the piece speaking is set to, and the window’s where it is set to none', () => {
+      expect(component.rolledGameType()).toBe('SwordWorld2.5');
+
+      piece.chatPalette!.dicebot = 'Cthulhu7th';
+      TestBed.inject(ObjectChangeService).notifyChanged(piece.chatPalette!.identifier);
+
+      expect(component.rolledGameType()).toBe('Cthulhu7th');
+      component.sendFrom = PeerCursor.myCursor.identifier;
+      expect(component.rolledGameType()).toBe('SwordWorld2.5');
+    });
+
+    it('goes to the palette of the piece speaking as it is picked, the window left with its own', () => {
+      const told = vi.fn();
+      component.gameTypeChange.subscribe(told);
+
+      component.gameType = 'Cthulhu7th';
+
+      expect(piece.chatPalette!.dicebot).toBe('Cthulhu7th');
+      expect(told).not.toHaveBeenCalled();
+      component.sendFrom = PeerCursor.myCursor.identifier;
+      component.gameType = 'Emoklore';
+      expect(told).toHaveBeenCalledExactlyOnceWith('Emoklore');
+      expect(piece.chatPalette!.dicebot).toBe('Cthulhu7th');
+    });
+
+    it('is the plain one while it is picked for the piece speaking, until its palette is set to another', () => {
+      component.gameType = 'DiceBot';
+
+      expect(component.rolledGameType()).toBe('DiceBot');
+      piece.chatPalette!.dicebot = 'Cthulhu7th';
+      TestBed.inject(ObjectChangeService).notifyChanged(piece.chatPalette!.identifier);
+      expect(component.rolledGameType()).toBe('Cthulhu7th');
+    });
+
+    it('rolls the lines of this input alone where this seat may not rewrite the palette', () => {
+      vi.spyOn(TestBed.inject(ChatPaletteWriteService), 'mayWrite').mockReturnValue(false);
+
+      component.gameType = 'Cthulhu7th';
+
+      expect(component.rolledGameType()).toBe('Cthulhu7th');
+      expect(piece.chatPalette!.dicebot).not.toBe('Cthulhu7th');
+    });
+  });
+
+  describe('a line of a piece’s palette put in it', () => {
+    let writer: GameCharacter;
+    let goblin: GameCharacter;
+    let golem: GameCharacter;
+
+    const chip = () =>
+      (fixture.nativeElement as HTMLElement).querySelector<HTMLElement>('[data-testid="chat-input-lent-line"]');
+
+    beforeEach(() => {
+      writer = speaker('語り手');
+      goblin = speaker('ゴブリン');
+      golem = speaker('ゴーレム');
+      component.sendFrom = writer.identifier;
+      component.text = '巨体がゆっくりと立ち上がり';
+    });
+
+    afterEach(() => {
+      for (const piece of [writer, goblin, golem]) piece.destroy();
+    });
+
+    it('is said as the piece, and brings the writer and what they were writing back once it is sent', async () => {
+      const chosen = vi.fn();
+      component.sendFromChange.subscribe(chosen);
+      const outgoing = sent();
+      component.putLine([goblin.identifier], '2d6+3 棍棒');
+      fixture.detectChanges();
+      expect(component.sendFrom).toBe(goblin.identifier);
+      expect(chip()?.textContent).toContain('ゴブリンの行');
+
+      component.sendChat(null);
+
+      expect(await outgoing).toMatchObject({ text: '2d6+3 棍棒', sendFrom: goblin.identifier });
+      fixture.detectChanges();
+      expect([component.sendFrom, component.text]).toEqual([writer.identifier, '巨体がゆっくりと立ち上がり']);
+      expect(chip()).toBeNull();
+      expect(chosen).not.toHaveBeenCalled();
+    });
+
+    it('puts by what was written once, however many lines take the place of each other', () => {
+      component.putLine([goblin.identifier], '2d6+3 棍棒');
+      component.putLine([golem.identifier], '2d6+6 岩の拳');
+      expect([component.sendFrom, component.writerText()]).toEqual([golem.identifier, '巨体がゆっくりと立ち上がり']);
+
+      component.putLineAway();
+
+      expect([component.sendFrom, component.text]).toEqual([writer.identifier, '巨体がゆっくりと立ち上がり']);
+      expect(component.holdsLentLine()).toBe(false);
+    });
+
+    it('is put away by Escape, but not where something nearer the caret answered the key', () => {
+      const press = (answered: boolean) => {
+        const event = new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true });
+        if (answered) event.preventDefault();
+        (fixture.nativeElement as HTMLElement).dispatchEvent(event);
+      };
+      component.putLine([goblin.identifier], '2d6+3 棍棒');
+
+      press(true);
+      expect(component.holdsLentLine()).toBe(true);
+      press(false);
+
+      expect([component.sendFrom, component.text]).toEqual([writer.identifier, '巨体がゆっくりと立ち上がり']);
+    });
+
+    it('is put away as the reader chooses who writes', () => {
+      component.putLine([goblin.identifier], '2d6+3 棍棒');
+
+      component.sendFrom = golem.identifier;
+
+      expect([component.sendFrom, component.text]).toEqual([golem.identifier, '巨体がゆっくりと立ち上がり']);
+    });
+
+    it('is put away once its piece is gone', () => {
+      component.putLine([goblin.identifier], '2d6+3 棍棒');
+
+      goblin.destroy();
+      localDispatch(
+        'DELETE_GAME_OBJECT',
+        { aliasName: GameCharacter.aliasName, identifier: goblin.identifier },
+        'peer-b'
+      );
+
+      expect([component.sendFrom, component.text]).toEqual([writer.identifier, '巨体がゆっくりと立ち上がり']);
+    });
+
+    it('goes out once as each of a crowd it was put in for, in their own colours, and gives way to the writer after', async () => {
+      const crowd = [speaker('オークA'), speaker('オークB')];
+      crowd[1].chatPalette!.dicebot = 'SwordWorld2.5';
+      const systems = vi.spyOn(DiceBot, 'gameSystemForLineAsync');
+      const told: ChatOutgoing[] = [];
+      component.chat.subscribe((value) => told.push(value));
+      component.putLine(
+        crowd.map((one) => one.identifier),
+        '2d6+5 棍棒'
+      );
+      fixture.detectChanges();
+      expect(chip()!.textContent).toContain('オーク（全員）');
+
+      component.sendChat(null);
+      await vi.waitFor(() => expect(told).toHaveLength(2), { timeout: 5000 });
+
+      expect(told.map(({ sendFrom, text }) => [sendFrom, text])).toEqual(
+        crowd.map((one) => [one.identifier, '2d6+5 棍棒'])
+      );
+      expect(systems.mock.calls.map(([system]) => system)[1]).toBe('SwordWorld2.5');
+      expect([component.sendFrom, component.text]).toEqual([writer.identifier, '巨体がゆっくりと立ち上がり']);
+      for (const one of crowd) one.destroy();
+    });
+
+    it('is said by those left of a crowd as one of them is gone, and put away with the last', () => {
+      const crowd = [speaker('オークA'), speaker('オークB')];
+      component.putLine(
+        crowd.map((one) => one.identifier),
+        '2d6+5 棍棒'
+      );
+      const leave = ({ aliasName, identifier }: GameCharacter) => {
+        ObjectStore.instance.get(identifier)!.destroy();
+        localDispatch('DELETE_GAME_OBJECT', { aliasName, identifier }, 'peer-b');
+      };
+
+      leave(crowd[0]);
+      expect(component.sendFrom).toBe(crowd[1].identifier);
+      leave(crowd[1]);
+
+      expect([component.sendFrom, component.text]).toEqual([writer.identifier, '巨体がゆっくりと立ち上がり']);
+    });
+
+    it('has the caret put after its command, for a figure to be added to the roll', () => {
+      fixture.detectChanges();
+      component.putLine([goblin.identifier], '2d6+3 棍棒');
+      fixture.detectChanges();
+
+      component.caretAfterCommand();
+
+      const box = (fixture.nativeElement as HTMLElement).querySelector('textarea')!;
+      expect([box.selectionStart, box.selectionEnd]).toEqual([5, 5]);
+      expect(document.activeElement).toBe(box);
+    });
+
+    it('goes out answering and quoting nothing, what the writer was answering kept for their own line', async () => {
+      const message = new ChatMessage();
+      message.initialize();
+      component.replyTarget.set(message);
+      component.quoteTarget.set(message);
+      const outgoing = sent();
+      component.putLine([goblin.identifier], '2d6+3 棍棒');
+
+      component.sendChat(null);
+
+      expect(await outgoing).toMatchObject({ replyTo: '', quoteOf: '' });
+      expect([component.replyTarget(), component.quoteTarget()]).toEqual([message, message]);
+      message.destroy();
+    });
+  });
+
+  describe('folded to a row', () => {
+    const find = (testId: string) =>
+      (fixture.nativeElement as HTMLElement).querySelector<HTMLElement>(`[data-testid="${testId}"]`);
+
+    it('shows the line and the send button alone, and asks to be unfolded as the line is pressed', () => {
+      const asked = vi.fn();
+      component.unfold.subscribe(asked);
+      fixture.componentRef.setInput('folded', true);
+      component.text = '書きかけ';
+      fixture.detectChanges();
+      expect(find('chat-input-unfold')!.textContent!.trim()).toBe('書きかけ');
+      expect(find('chat-input-send')).not.toBeNull();
+      expect(find('chat-input-frame')).toBeNull();
+
+      find('chat-input-unfold')!.click();
+
+      expect(asked).toHaveBeenCalledTimes(1);
+    });
+
+    it('shows a piece’s line put in it with a button that puts it away', () => {
+      const goblin = speaker('ゴブリン');
+      fixture.componentRef.setInput('folded', true);
+      component.text = '書きかけ';
+      component.putLine([goblin.identifier], '2d6+3 棍棒');
+      fixture.detectChanges();
+      expect(find('chat-input-unfold')!.textContent!.trim()).toBe('2d6+3 棍棒');
+
+      find('chat-input-lent-line-away')!.click();
+      fixture.detectChanges();
+
+      expect(find('chat-input-unfold')!.textContent!.trim()).toBe('書きかけ');
+      goblin.destroy();
+    });
+  });
+
   describe('the characters on offer', () => {
     it('leaves out of a chat palette’s list a piece whose contents this seat may not view, as the chat keeps it', () => {
       const open = speaker('勇者');
@@ -409,7 +656,7 @@ describe('ChatInputComponent', () => {
       vi.spyOn(TestBed.inject(DisclosureService), 'canView').mockImplementation((character) => character !== kept);
 
       expect(component.gameCharacters()).toContain(kept);
-      fixture.componentRef.setInput('onlyCharacters', true);
+      fixture.componentRef.setInput('listsSilent', true);
       expect(component.gameCharacters()).toContain(open);
       expect(component.gameCharacters()).not.toContain(kept);
       open.destroy();
@@ -418,7 +665,7 @@ describe('ChatInputComponent', () => {
 
     it('keeps in a chat palette’s list the piece it speaks as, once that is kept from view since', () => {
       const kept = speaker('秘密の魔物');
-      fixture.componentRef.setInput('onlyCharacters', true);
+      fixture.componentRef.setInput('listsSilent', true);
       component.sendFrom = kept.identifier;
       vi.spyOn(TestBed.inject(DisclosureService), 'canView').mockReturnValue(false);
       TestBed.inject(ObjectChangeService).notifyChanged(kept.identifier);
@@ -509,6 +756,17 @@ describe('ChatInputComponent', () => {
         expect(told).toEqual([PeerCursor.myCursor.identifier]);
       });
 
+      it('puts the line of a piece away once the room keeps this seat from speaking as it', async () => {
+        component.sendFrom = own.identifier;
+        component.text = '書きかけ';
+        component.putLine([theirs.identifier], '2d6+3 攻撃');
+
+        keepPlayersToOwnPieces(true);
+        await Promise.resolve();
+
+        expect([component.sendFrom, component.text]).toEqual([own.identifier, '書きかけ']);
+      });
+
       it('speaks as its own seat again once the piece it speaks as passes to another, and keeps its own', async () => {
         keepPlayersToOwnPieces(true);
         component.sendFrom = own.identifier;
@@ -520,17 +778,6 @@ describe('ChatInputComponent', () => {
         own.owner = 'someone';
         await Promise.resolve();
         expect(component.sendFrom).toBe(PeerCursor.myCursor.identifier);
-      });
-
-      it('gives way in a palette’s list to the first piece it may speak as', async () => {
-        fixture.componentRef.setInput('onlyCharacters', true);
-        component.sendFrom = theirs.identifier;
-
-        keepPlayersToOwnPieces(true);
-        await Promise.resolve();
-
-        expect(component.sendFrom).not.toBe(theirs.identifier);
-        expect(component.sendFrom).toBe(component.gameCharacters()[0].identifier);
       });
     });
   });
@@ -774,9 +1021,8 @@ describe('ChatInputComponent', () => {
     });
 
     it('holds a line picked into it until the box is pressed or written in, not as it is merely focused', () => {
-      fixture.componentRef.setInput('dense', true);
       fixture.detectChanges();
-      fixture.componentRef.setInput('text', '2d6+2 回避');
+      component.putLine(['goblin'], '2d6+2 回避');
       fixture.detectChanges();
       const held = () => component.putIn();
 
@@ -1037,7 +1283,8 @@ describe('ChatInputComponent', () => {
 
     afterEach(() => component.kickCalcFitHeight.cancel());
 
-    it('lays the input out as one face: who speaks and to whom along its top, then the bar, the box and how the line goes out in the frame', async () => {
+    it('lays the input out in a band as one face: who speaks and to whom along its top, then the bar, the box and how the line goes out in the frame', async () => {
+      fixture.componentRef.setInput('docked', 'band');
       fixture.detectChanges();
       await vi.waitFor(() => {
         fixture.detectChanges();
@@ -1060,6 +1307,40 @@ describe('ChatInputComponent', () => {
       expect(foot.querySelector('[data-testid="chat-input-keys"]')).not.toBeNull();
       expect(foot.querySelector('[data-testid="chat-input-color"]')).not.toBeNull();
       expect(foot.querySelector('[data-testid="chat-input-send"]')).not.toBeNull();
+    });
+
+    it('has a row less in a column: the dice bot stands with who speaks, and the bar with how the line goes out', async () => {
+      fixture.detectChanges();
+      await vi.waitFor(() => {
+        fixture.detectChanges();
+        expect(find('[data-testid="chat-toolbar"]')).not.toBeNull();
+      });
+
+      const [line, foot, ...rest] = Array.from(find('[data-testid="chat-input-frame"]')!.children);
+      expect(rest).toEqual([]);
+      expect(line.firstElementChild?.matches('[data-chat-input-box]')).toBe(true);
+      expect(foot.querySelector('[data-testid="chat-toolbar"]')).not.toBeNull();
+      expect(foot.querySelector('[data-testid="chat-input-keys"]')).not.toBeNull();
+      expect(foot.querySelector('[data-testid="chat-input-send"]')).not.toBeNull();
+      expect(find('[data-testid="chat-input-speaker-line"] ng-select[name="game-type"]')).not.toBeNull();
+    });
+
+    it('lays the row of who speaks out the same for a piece with portraits as for one without, beside palettes of such', async () => {
+      const [plain, faced] = [speaker('兵士'), speaker('役者')];
+      faced.imageDataElement!.appendChild(DataElement.create('imageIdentifier', 'face-1', { type: 'image' }));
+      const laidOut = async (character: GameCharacter) => {
+        component.sendFrom = character.identifier;
+        fixture.detectChanges();
+        await fixture.whenStable();
+        fixture.detectChanges();
+        return ['speaker-line', 'line-tools'].map((part) => find(`[data-testid="chat-input-${part}"]`)!.className);
+      };
+      fixture.componentRef.setInput('keepsPortraitPlace', true);
+
+      const without = await laidOut(plain);
+      expect(find('[data-testid="chat-input-portraits"]')).toBeNull();
+      expect(await laidOut(faced)).toEqual(without);
+      expect(find('[data-testid="chat-input-line-tools"] [data-testid="chat-input-portraits"]')).not.toBeNull();
     });
 
     it('writes two lines high in a column, its box running the width of the frame', () => {

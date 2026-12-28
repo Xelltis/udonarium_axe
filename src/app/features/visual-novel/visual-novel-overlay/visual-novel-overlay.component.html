@@ -186,7 +186,10 @@
   </div>
 }
 
-<div class="pointer-events-none absolute inset-x-0 top-[10dvh] bottom-0 overflow-hidden">
+<div
+  class="pointer-events-none absolute inset-x-0 top-[10dvh] bottom-0 overflow-hidden"
+  [style.right.px]="sceneRight()"
+>
   @for (burst of focusBurst(); track burst.key) {
     <div class="vn-focus-lines absolute inset-0" data-testid="vn-focus-lines" [style.--vn-focus-x.%]="burst.left"></div>
   }
@@ -200,6 +203,8 @@
       [appMotionCueKey]="portraitMotionCue()"
       [class.animate-vn-leave]="chara.isLeaving && isLeavingLine()"
       [style.left.%]="chara.left"
+      [style.--vn-portrait-height.dvh]="portraitHeights().get(chara.id)"
+      data-testid="vn-stage-portrait"
     >
       <div [class]="portraitAnimationClass()">
         @if (stageModels().get(chara.id); as piece) {
@@ -211,8 +216,7 @@
               [moving]="!settings.reduceMotion()"
             >
               <model-preview
-                class="block"
-                [class]="portraitSize().model"
+                class="block h-(--vn-portrait-height) w-[calc(var(--vn-portrait-height)*0.645)]"
                 data-testid="vn-stage-model"
                 [bare]="true"
                 [turnable]="false"
@@ -223,8 +227,8 @@
             </ui-effect-picture>
           } @else {
             <model-preview
-              class="block drop-shadow-[0_8px_24px_rgba(0,0,0,0.6)]"
-              [class]="classes(portraitSize().model, chara.isActive ? speakClass() : '')"
+              class="block h-(--vn-portrait-height) w-[calc(var(--vn-portrait-height)*0.645)] drop-shadow-[0_8px_24px_rgba(0,0,0,0.6)]"
+              [class]="chara.isActive ? speakClass() : ''"
               data-testid="vn-stage-model"
               [bare]="true"
               [turnable]="false"
@@ -241,14 +245,12 @@
             [alt]="chara.name"
             [effects]="effects"
             [moving]="!settings.reduceMotion()"
-            [pictureClass]="classes('w-auto max-w-none', portraitSize().picture)"
+            pictureClass="h-(--vn-portrait-height) w-auto max-w-none"
           />
         } @else {
           <img
-            class="w-auto max-w-none drop-shadow-[0_8px_24px_rgba(0,0,0,0.6)]"
-            [class]="
-              classes(portraitSize().picture, chara.isActive ? speakClass() : '', chara.isFlipped ? '-scale-x-100' : '')
-            "
+            class="h-(--vn-portrait-height) w-auto max-w-none drop-shadow-[0_8px_24px_rgba(0,0,0,0.6)]"
+            [class]="classes(chara.isActive ? speakClass() : '', chara.isFlipped ? '-scale-x-100' : '')"
             [src]="chara.url | safe: 'resourceUrl'"
             [alt]="chara.name"
           />
@@ -259,7 +261,10 @@
 </div>
 
 @if (isPopover('slotGuide')) {
-  <div class="pointer-events-auto absolute inset-x-0 top-[10dvh] bottom-[15dvh] z-40 overflow-hidden">
+  <div
+    class="pointer-events-auto absolute inset-x-0 top-[10dvh] bottom-[15dvh] z-40 overflow-hidden"
+    [style.right.px]="sceneRight()"
+  >
     @for (slotIndex of slotIndexes; track slotIndex) {
       <button
         type="button"
@@ -338,6 +343,7 @@
 @if (speechLayout() === 'adv') {
   <div
     class="pointer-events-auto absolute inset-x-[4%] bottom-[15dvh] z-30 cursor-pointer select-none"
+    [style.right]="sceneRight() ? sceneRight() + 16 + 'px' : null"
     [class.animate-vn-leave]="isLeavingLine()"
     (click)="onMessageClick()"
     (wheel)="onMessageWheel($event)"
@@ -372,6 +378,7 @@
 
 @if (speechLayout() === 'nvl') {
   <div
+    [style.right.px]="sceneRight()"
     class="pointer-events-auto absolute inset-x-0 top-[8dvh] bottom-[14dvh] z-30 cursor-pointer px-[8%] select-none"
     [class.animate-vn-leave]="isLeavingLine()"
     (click)="onMessageClick()"
@@ -379,7 +386,7 @@
   >
     @for (message of currentMessageList(); track message.identifier) {
       <div
-        class="rounded-ui-lg flex h-full flex-col border border-solid border-white/15 bg-black/65 px-8 py-6 wrap-break-word text-white/95 backdrop-blur-sm contain-paint"
+        class="rounded-ui-lg flex h-full flex-col border border-solid border-white/15 bg-black/65 px-8 py-6 wrap-break-word text-white/95 [backdrop-filter:blur(8px)] contain-paint [-webkit-backdrop-filter:blur(8px)]"
         [class]="narrationTextSizeClass()"
       >
         @if (speakerName().length > 0) {
@@ -401,13 +408,16 @@
 
 @if (narrationKind(); as kind) {
   <div
+    [style.right.px]="sceneRight()"
     class="pointer-events-auto absolute inset-x-0 top-[32dvh] z-30 cursor-pointer select-none"
     (click)="onMessageClick()"
     (wheel)="onMessageWheel($event)"
   >
     @for (message of currentMessageList(); track message.identifier) {
       @if (kind === 'scene') {
-        <div class="vn-enter-scene flex w-full flex-col items-center gap-3 bg-black/80 px-8 py-14 backdrop-blur-sm">
+        <div
+          class="vn-enter-scene flex w-full flex-col items-center gap-3 bg-black/80 px-8 py-14 [backdrop-filter:blur(8px)] [-webkit-backdrop-filter:blur(8px)]"
+        >
           <div class="text-ui-dim text-xs tracking-[0.5em]">✦ ✦ ✦</div>
           <div class="text-center text-xl font-semibold tracking-[0.25em] wrap-break-word text-white/90">
             <ruby-text [parts]="currentFullParts()" />
@@ -417,7 +427,9 @@
           }
         </div>
       } @else if (kind === 'location') {
-        <div class="vn-enter-location flex w-full flex-col items-center gap-4 bg-black/55 px-8 py-10 backdrop-blur-xs">
+        <div
+          class="vn-enter-location flex w-full flex-col items-center gap-4 bg-black/55 px-8 py-10 [backdrop-filter:blur(4px)] [-webkit-backdrop-filter:blur(4px)]"
+        >
           <div class="h-px w-[min(40rem,70vw)] bg-white/50"></div>
           <div
             class="px-4 text-center text-[clamp(1.8rem,4.5vw,3.2rem)] font-semibold tracking-[0.3em] wrap-break-word text-white drop-shadow-[0_2px_12px_rgba(0,0,0,0.8)]"
@@ -431,7 +443,7 @@
         </div>
       } @else {
         <div
-          class="vn-enter-narration w-full bg-black/45 px-[12%] py-6 text-center tracking-wider wrap-break-word text-white/95 backdrop-blur-xs"
+          class="vn-enter-narration w-full bg-black/45 px-[12%] py-6 text-center tracking-wider wrap-break-word text-white/95 [backdrop-filter:blur(4px)] [-webkit-backdrop-filter:blur(4px)]"
           [class]="narrationTextSizeClass()"
         >
           <span class="max-h-[36dvh]" [appVnMessageText]="isTyping()">
@@ -538,6 +550,7 @@
 }
 
 <div
+  [style.right.px]="sceneRight()"
   class="absolute inset-x-0 bottom-0 z-50 pr-[max(4%,env(safe-area-inset-right))] pb-[max(0.75rem,env(safe-area-inset-bottom))] pl-[max(4%,env(safe-area-inset-left))]"
   [style.bottom.px]="keyboardInset()"
 >
@@ -592,41 +605,72 @@
         </ng-select>
         @if (speakerPortrait(); as portrait) {
           <div
+            #portraits
             class="border-ui-border-panel bg-ui-input text-ui-text rounded-ui flex h-8 items-center gap-0.5 border border-solid px-1"
-            [title]="'feature.visualNovel.portraitPattern' | transloco"
+            data-testid="vn-portraits"
           >
-            <span class="rounded-ui-sm bg-ui-elevated size-6 shrink-0 overflow-hidden">
+            <button
+              type="button"
+              class="rounded-ui-sm bg-ui-elevated hover:outline-ui-accent m-0 size-6 shrink-0 cursor-pointer overflow-hidden border-none p-0 hover:outline-1"
+              [title]="'ui.portraitPicker.open' | transloco: { name: portrait.label }"
+              aria-haspopup="listbox"
+              (click)="list.toggle()"
+            >
               @if (portrait.url.length > 0) {
                 <img class="size-full object-cover object-top" [src]="portrait.url | safe: 'resourceUrl'" alt="" />
               }
-            </span>
-            @if (portrait.count <= 1 && portrait.name.length > 0) {
-              <span class="max-w-24 truncate text-[11px]" [title]="portrait.name">{{ portrait.name }}</span>
-            }
-            @if (portrait.count > 1) {
+            </button>
+            @if (portraitShelf().choices.length > 1) {
               <button
                 type="button"
                 class="text-ui-dim hover:text-ui-accent flex cursor-pointer items-center border-0 bg-transparent p-0 transition-colors disabled:cursor-default disabled:opacity-40"
-                [disabled]="portrait.index <= 0"
+                [disabled]="portrait.before === null"
                 [title]="'feature.visualNovel.portraitPrevious' | transloco"
-                (click)="stepSpeakerPortrait(-1)"
+                (click)="takePortrait(portrait.before)"
               >
                 <i class="material-icons text-base!">chevron_left</i>
               </button>
-              <span class="max-w-24 min-w-7 truncate text-center text-[11px]" [title]="speakerPortraitLabel()">{{
-                speakerPortraitLabel()
-              }}</span>
+            }
+            <button
+              type="button"
+              class="hover:text-ui-accent m-0 max-w-24 min-w-7 cursor-pointer truncate border-none bg-transparent p-0 text-center text-[11px] text-inherit transition-colors"
+              data-testid="vn-portrait-list"
+              [class.text-ui-accent!]="list.isOpen()"
+              [title]="'ui.portraitPicker.open' | transloco: { name: portrait.label }"
+              aria-haspopup="listbox"
+              [attr.aria-expanded]="list.isOpen()"
+              (click)="list.toggle()"
+            >
+              {{ portrait.label }}
+            </button>
+            @if (portraitShelf().choices.length > 1) {
               <button
                 type="button"
                 class="text-ui-dim hover:text-ui-accent flex cursor-pointer items-center border-0 bg-transparent p-0 transition-colors disabled:cursor-default disabled:opacity-40"
-                [disabled]="portrait.index >= portrait.count - 1"
+                [disabled]="portrait.after === null"
                 [title]="'feature.visualNovel.portraitNext' | transloco"
-                (click)="stepSpeakerPortrait(1)"
+                (click)="takePortrait(portrait.after)"
               >
                 <i class="material-icons text-base!">chevron_right</i>
               </button>
             }
+            <portrait-list
+              #list
+              [shelf]="portraitShelf()"
+              [selectedIndex]="portrait.index"
+              [anchor]="portraits"
+              [mayKeep]="mayKeepPortraits()"
+              (picked)="takePortrait($event)"
+              (folderPicked)="turnToFolder($event)"
+              (arrange)="arrangePortraits()"
+            />
           </div>
+          <portrait-folder-button
+            class="border-ui-border-panel bg-ui-input text-ui-text hover:border-ui-accent rounded-ui h-8 max-w-28 border border-solid pr-0.5 pl-1.5 text-[11px] transition-colors"
+            [shelf]="portraitShelf()"
+            [changeable]="mayKeepPortraits()"
+            (picked)="turnToFolder($event)"
+          />
         }
         @if (speakerSlot() >= 0 && mayEditTable()) {
           <button
@@ -755,39 +799,18 @@
             </button>
           </span>
         }
-        <div class="relative">
-          <button
-            type="button"
-            class="text-ui-dim hover:text-ui-accent hover:bg-ui-accent-bg rounded-ui flex size-8 cursor-pointer items-center justify-center border-0 bg-transparent transition-[color,background] [&_i]:text-[18px]"
-            [class.text-ui-accent!]="isPopover('palette')"
-            [title]="'feature.visualNovel.palette' | transloco"
-            [attr.aria-label]="'feature.visualNovel.palette' | transloco"
-            (click)="togglePalette()"
-          >
-            <i class="material-icons">menu_book</i>
-          </button>
-          @if (isPopover('palette')) {
-            <div
-              class="border-ui-border-panel bg-ui-panel rounded-ui-lg shadow-ui-md absolute bottom-[calc(100%+8px)] left-0 z-20 max-h-80 w-80 overflow-y-auto border border-solid p-1.5 [backdrop-filter:blur(24px)_saturate(1.5)] contain-paint"
-            >
-              <div class="text-ui-muted px-1 pb-1 text-[11px] font-semibold">
-                {{ 'feature.visualNovel.palette' | transloco }}
-              </div>
-              @for (line of speakerPalette(); track $index) {
-                <button
-                  type="button"
-                  class="vn-palette-line text-ui-text hover:bg-ui-hover rounded-ui block w-full cursor-pointer truncate border-0 bg-transparent px-2 py-1 text-left text-[12px] transition-colors"
-                  [title]="line"
-                  (click)="pickPaletteLine(line)"
-                >
-                  {{ line }}
-                </button>
-              } @empty {
-                <ui-empty-state [dense]="true" [message]="'feature.visualNovel.paletteEmpty' | transloco" />
-              }
-            </div>
-          }
-        </div>
+        <button
+          type="button"
+          data-testid="vn-palette-toggle"
+          class="text-ui-dim hover:text-ui-accent hover:bg-ui-accent-bg rounded-ui flex size-8 cursor-pointer items-center justify-center border-0 bg-transparent transition-[color,background] [&_i]:text-[18px]"
+          [class.text-ui-accent!]="palette.shown()"
+          [title]="'feature.visualNovel.palette' | transloco"
+          [attr.aria-label]="'feature.visualNovel.palette' | transloco"
+          [attr.aria-pressed]="palette.shown()"
+          (click)="palette.toggle()"
+        >
+          <i class="material-icons">menu_book</i>
+        </button>
         <button
           type="button"
           class="text-ui-dim hover:text-ui-accent hover:bg-ui-accent-bg rounded-ui flex size-8 cursor-pointer items-center justify-center border-0 bg-transparent transition-[color,background] disabled:cursor-default disabled:opacity-40 [&_i]:text-[18px]"
@@ -812,7 +835,26 @@
           <i class="material-icons">{{ isControlsOpen() ? 'expand_more' : 'tune' }}</i>
         </button>
       }
+      @if (palette.sayerName(); as name) {
+        <span
+          data-testid="vn-lent-line"
+          class="border-ui-accent bg-ui-accent-bg text-ui-accent rounded-ui flex h-8 max-w-44 min-w-0 items-center gap-0.5 border border-solid pl-2 text-[12px] font-semibold"
+          [title]="'feature.chat.input.lentLineHint' | transloco: { name }"
+        >
+          <span class="min-w-0 truncate">{{ 'feature.chat.input.lentLine' | transloco: { name } }}</span>
+          <button
+            type="button"
+            class="touch-target hover:bg-ui-hover rounded-ui-sm relative flex size-6 shrink-0 cursor-pointer items-center justify-center border-0 bg-transparent p-0 text-inherit [&_i]:text-[14px]"
+            [title]="'feature.chat.input.lentLineAway' | transloco"
+            [attr.aria-label]="'feature.chat.input.lentLineAway' | transloco"
+            (click)="palette.putLineAway()"
+          >
+            <i class="material-icons">close</i>
+          </button>
+        </span>
+      }
       <input
+        #messageInput
         type="text"
         data-testid="vn-message"
         class="border-ui-border-panel bg-ui-input text-ui-text placeholder:text-ui-dim focus:border-ui-accent rounded-ui min-w-36 flex-1 border border-solid px-2.5 py-1.5 text-[13px] outline-none disabled:opacity-40"
@@ -838,3 +880,38 @@
     </div>
   </div>
 </div>
+
+<!-- The palettes, down the right of the screen with the scene and the writing moved clear of them, or on a phone over
+     the scene, above the writing. -->
+@if (palette.shown()) {
+  <div
+    data-testid="vn-palette"
+    class="border-ui-border-panel bg-ui-panel rounded-ui-lg shadow-ui-md pointer-events-auto absolute z-45 flex flex-col overflow-hidden border border-solid [backdrop-filter:blur(24px)_saturate(1.5)]"
+    [class]="isCompact() ? 'inset-x-2 top-16 h-[42dvh]' : 'top-16 right-4 bottom-3 w-85'"
+  >
+    <chat-palette-pane
+      class="flex-1"
+      [desk]="palette.desk"
+      [tabIdentifier]="chatTabIdentifier"
+      [pressed]="palette.pressed()"
+      [speaker]="isGameMaster() ? sendFrom : null"
+      (speakAs)="sendFrom = $event"
+      (picked)="palette.press($event)"
+      (said)="palette.say($event)"
+      (pickedByKey)="palette.take($event)"
+      (lastPutAway)="palette.toggle()"
+    >
+      <button
+        paletteTool
+        type="button"
+        data-testid="vn-palette-close"
+        class="text-ui-muted hover:bg-ui-hover hover:text-ui-text rounded-ui-sm m-0 flex size-7 shrink-0 cursor-pointer items-center justify-center border-none bg-transparent p-0 hover:shadow-none pointer-coarse:size-10 [&_.material-icons]:text-[17px]!"
+        [title]="'feature.chat.palette.putAway' | transloco"
+        [attr.aria-label]="'feature.chat.palette.putAway' | transloco"
+        (click)="palette.toggle()"
+      >
+        <i class="material-icons">close</i>
+      </button>
+    </chat-palette-pane>
+  </div>
+}

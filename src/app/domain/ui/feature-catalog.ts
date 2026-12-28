@@ -172,6 +172,7 @@ export const FEATURE_CATALOG: readonly FeatureEntry[] = [
     way: true,
   }),
   entry('character', 'sheet', 'assignment', { manual: 'data-element', way: true }),
+  entry('character', 'portraits', 'photo_library', { manual: 'character#portrait-order', way: true }),
   entry('character', 'inventory', 'folder_shared', { commands: ['inventory'], manual: 'inventory' }),
   entry('character', 'characterRoster', 'recent_actors', {
     commands: ['characterRoster'],

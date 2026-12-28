@@ -82,7 +82,7 @@ test.describe('the tools floating over the table', () => {
     const bar = page.locator('gm-toolbar .npc-bar-dropzone');
     const from = (await bar.boundingBox())!;
 
-    const grip = (await bar.getByText('GMツール').boundingBox())!;
+    const grip = (await bar.getByTestId('gm-toolbar-grip').boundingBox())!;
     await page.mouse.move(grip.x + grip.width / 2, grip.y + grip.height / 2);
     await page.mouse.down();
     await page.mouse.move(grip.x + 60, grip.y + 200, { steps: 12 });
@@ -116,7 +116,7 @@ test.describe('the tools floating over the table', () => {
 });
 
 test.describe('docking a tool at an edge of the screen', () => {
-  test('docks the GM toolbar in a band at the top at its own width, the table under it, and puts it back from its right click', async ({
+  test('docks the GM toolbar in a band at the top from end to end, the table under it, and puts it back from its right click', async ({
     page,
   }) => {
     await settleIn(page, true);
@@ -124,17 +124,16 @@ test.describe('docking a tool at an edge of the screen', () => {
     const table = page.locator('#app-table-layer');
     const floating = (await bar.boundingBox())!;
 
-    await carryTo(page, bar.getByText('GMツール'), { x: 640, y: 2 });
+    await carryTo(page, bar.getByTestId('gm-toolbar-grip'), { x: 640, y: 2 });
 
     await expect.poll(async () => (await bar.boundingBox())?.y).toBe(ISLAND_GAP);
     const docked = (await bar.boundingBox())!;
     const island = await islandAt(page, 'top');
-    expect(docked.x).toBeGreaterThanOrEqual(island.x);
-    expect(docked.x + docked.width).toBeLessThanOrEqual(island.x + island.width);
-    expect(docked.width).toBeCloseTo(Math.min(floating.width, page.viewportSize()!.width), 0);
+    expect(docked.x).toBeCloseTo(island.x, 0);
+    expect(docked.width).toBeCloseTo(island.width, 0);
     await expect.poll(async () => (await table.boundingBox())?.y).toBeCloseTo(island.height + 2 * ISLAND_GAP, 0);
 
-    await bar.getByText('GMツール').click({ button: 'right' });
+    await bar.getByTestId('gm-toolbar-grip').click({ button: 'right' });
     await page.locator('context-menu').getByText('ドッキング解除').click();
 
     await expect.poll(async () => (await bar.boundingBox())?.y).toBeCloseTo(floating.y, 0);
@@ -150,11 +149,11 @@ test.describe('docking a tool at an edge of the screen', () => {
     const bar = page.locator('gm-toolbar .npc-bar-dropzone');
     const height = page.viewportSize()!.height;
 
-    await bar.getByText('GMツール').click({ button: 'right' });
+    await bar.getByTestId('gm-toolbar-grip').click({ button: 'right' });
     await page.locator('context-menu').getByText('下にドッキング', { exact: true }).click();
     await expect.poll(async () => bottomOf(await bar.boundingBox())).toBeCloseTo(height - ISLAND_GAP, 0);
 
-    await page.locator('gm-toolbar button[title="ペルソナ（プレイヤー視点でレビュー）"]').click();
+    await page.locator('gm-toolbar button[aria-label="ペルソナ（プレイヤー視点でレビュー）"]').click();
     const personas = page.locator('gm-toolbar .persona-dropdown');
     await expect.poll(async () => bottomOf(await personas.boundingBox())).toBeLessThanOrEqual(height);
     await pressWhereDrawn(page, page.locator('gm-toolbar [data-testid="persona-guest"]'));

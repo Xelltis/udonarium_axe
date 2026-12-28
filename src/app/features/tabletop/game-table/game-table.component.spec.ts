@@ -258,6 +258,7 @@ describe('GameTableComponent', () => {
 
     component.currentTable.skyKind = 'dark';
     await fixture.whenStable();
+    fixture.detectChanges();
 
     expect(component.backgroundImage().url).toBe('');
     expect(behind().classList).toContain('bg-black');

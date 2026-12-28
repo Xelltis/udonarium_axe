@@ -26,6 +26,7 @@ import {
   dockCutOf,
   dockEdgeBox,
   dockFits,
+  dockInsetsOf,
   dockLandingAt,
   dockLeasts,
   dockMarkAt,
@@ -60,8 +61,12 @@ import {
   pulledOffCorner,
   readDockShares,
   sharesAt,
+  spreadDockTools,
+  tableInsetsOf,
   tableRangeCentre,
   tableRangeOf,
+  tableStripBox,
+  tableStripHeightOf,
   UNDOCK_PULL_PX,
   withColumnWidth,
   withShares,
@@ -297,6 +302,23 @@ describe('panel dock', () => {
     });
   });
 
+  describe('spreadDockTools()', () => {
+    it('gives what a band has to spare to the tools that spread, up to the most each makes use of', () => {
+      expect(spreadDockTools('bottom', [660, 300], [2212, null], 1424)).toEqual([1124, 300]);
+      expect(spreadDockTools('bottom', [660], [900], 1424)).toEqual([900]);
+      expect(spreadDockTools('top', [200, true, 100], [500, null, 400], 1000)).toEqual([
+        500,
+        true,
+        1000 - 500 - DOCK_FOLDED_BAND_PX,
+      ]);
+    });
+
+    it('leaves each as wide as it is of itself in a band already full, and in a column', () => {
+      expect(spreadDockTools('bottom', [660, 900], [2212, null], 1424)).toEqual([660, 900]);
+      expect(spreadDockTools('left', [120, false], [900, null], 800)).toEqual([120, false]);
+    });
+  });
+
   describe('dockSlotLengths()', () => {
     it('shares a column between its unfolded panels by their shares, evenly where none are kept', () => {
       expect(dockSlotLengths('left', [false], 800)).toEqual([800]);
@@ -514,6 +536,55 @@ describe('panel dock', () => {
 
     it('folds nothing in a band, whose panels stand in a row of their own', () => {
       expect(dockToolsToFold('bottom', [500, 500, false], [true, true, false], 800)).toEqual([]);
+    });
+  });
+
+  describe('with what the panels want of the tools that say what they show on their heads', () => {
+    const folded = DOCK_TOOL_HEAD_PX;
+    const wants = { wanted: 790, brief: [true, true, false, false] };
+
+    it('folds those tools for it, and the rest for no more than the half every tool gives way for', () => {
+      expect(dockToolsToFold('right', [120, 120, 80, false], [true, true, true, false], 900, wants)).toEqual([1, 0]);
+      expect(dockToolsToFold('right', [120, 120, 80, false], [true, true, true, false], 1200, wants)).toEqual([]);
+    });
+
+    it('unfolds them again only where the panels keep what they want', () => {
+      const were = [120, 120, null, null];
+      expect(dockToolsToUnfold('right', [folded, folded, 80, false], were, 900, wants)).toEqual([]);
+      expect(dockToolsToUnfold('right', [folded, folded, 80, false], were, 1020, wants)).toEqual([0]);
+    });
+  });
+
+  describe('the strip under the table', () => {
+    const screen = { width: 1440, height: 900 };
+    const columns = { left: 0, right: 472, top: 0, bottom: 0 };
+
+    it('takes its height from the table alone, a gap off the foot of the screen and one under the table', () => {
+      const with276 = { ...columns, under: 276 };
+
+      expect(tableRangeOf(screen, with276)).toMatchObject({ top: 0, bottom: 900 - 8 - 276 - 8 });
+      expect(tableInsetsOf(with276)).toMatchObject({ left: 0, right: tableInsetsOf(columns).right });
+      expect(tableStripBox(screen, with276)).toEqual({ left: 8, top: 616, width: 944, height: 276 });
+      expect(tableRangeOf(screen, columns).bottom).toBe(900);
+    });
+
+    it('stands over a band at the foot of the screen, between the columns', () => {
+      const between = { left: 300, right: 472, top: 0, bottom: 200, under: 200 };
+      const { bottom } = dockInsetsOf(between);
+
+      expect(tableStripBox(screen, between)).toEqual({
+        left: dockInsetsOf(between).left,
+        top: 900 - bottom - 200,
+        width: 1440 - dockInsetsOf(between).left - dockInsetsOf(between).right,
+        height: 200,
+      });
+    });
+
+    it('is as high as asked, as far as the table keeps its least over it', () => {
+      expect(tableStripHeightOf(276, 900, columns)).toBe(276);
+      expect(tableStripHeightOf(0, 900, columns)).toBe(0);
+      const most = tableStripHeightOf(5000, 900, columns);
+      expect(tableRangeOf(screen, { ...columns, under: most }).height).toBe(DOCK_TABLE_LEAST_HEIGHT_PX);
     });
   });
 

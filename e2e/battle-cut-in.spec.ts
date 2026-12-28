@@ -23,7 +23,7 @@ import {
 test.describe('the battle cut-in', () => {
   async function becomeGameMaster(page: Page) {
     await takeSeat(page, 'GM');
-    await expect(page.locator('gm-toolbar [title^="暗闇"]')).toBeVisible({ timeout: 10000 });
+    await expect(page.locator('gm-toolbar [aria-label^="暗闇"]')).toBeVisible({ timeout: 10000 });
   }
 
   /** Puts キャラクターA on the left and モンスターA on the right of the lineup, as the master. */

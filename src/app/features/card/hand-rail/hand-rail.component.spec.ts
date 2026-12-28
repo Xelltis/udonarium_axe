@@ -23,6 +23,7 @@ import { GameCharacter } from '@axe/domain/character/game-character';
 import { Config } from '@axe/domain/peer/config';
 import { PeerCursor } from '@axe/domain/peer/peer-cursor';
 import { PeerRole } from '@axe/domain/peer/peer-role';
+import { DOCK_TOOL_COLUMN_MOST_PX } from '@axe/domain/ui/panel-dock';
 import { HandDragService } from '@axe/features/card/hand-rail/hand-drag.service';
 import { fitHandFanOptions, handFanWidthPx } from '@axe/features/card/hand-rail/hand-fan';
 import { HandRailComponent } from '@axe/features/card/hand-rail/hand-rail.component';
@@ -126,10 +127,10 @@ describe('HandRailComponent', () => {
       expect(fanWidth()).toBeLessThan(handFanWidthPx(fitHandFanOptions(1280 - 200)));
     });
 
-    it('fans the hand out across the table in a column of tools alone, which is as wide as the rail', () => {
+    it('fans the hand out as wide as a column of tools alone may be, which takes its width from the rail', () => {
       dockRailAt('left');
 
-      expect(fanWidth()).toBe(handFanWidthPx(fitHandFanOptions(1280)));
+      expect(fanWidth()).toBe(handFanWidthPx(fitHandFanOptions(DOCK_TOOL_COLUMN_MOST_PX)));
     });
 
     it('fans the hand out across the table in a band beside a panel', () => {

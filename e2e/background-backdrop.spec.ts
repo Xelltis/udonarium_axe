@@ -10,7 +10,7 @@ const PICTURES = [
 
 async function becomeGameMaster(page: Page) {
   await takeSeat(page, 'GM');
-  await expect(page.locator('gm-toolbar [title^="暗闇"]')).toBeVisible({ timeout: 10000 });
+  await expect(page.locator('gm-toolbar [aria-label^="暗闇"]')).toBeVisible({ timeout: 10000 });
 }
 
 async function standBehind(settings: Locator, index: number, picture: string) {
@@ -18,12 +18,13 @@ async function standBehind(settings: Locator, index: number, picture: string) {
   await settings.getByTestId('background-layer-image').nth(index).click();
   const picker = settings.page().locator('file-selector');
   await expect(picker).toBeVisible();
-  if ((await picker.locator(`img[alt="${picture}"]`).count()) === 0) {
+  const choice = picker.getByRole('button', { name: picture });
+  if ((await choice.count()) === 0) {
     await picker
       .locator('input[type="file"]')
       .setInputFiles(PICTURES.map((made) => ({ name: made.name, mimeType: 'image/png', buffer: made.buffer })));
   }
-  await picker.locator(`img[alt="${picture}"]`).click();
+  await choice.click();
   await expect(picker).toHaveCount(0);
 }
 

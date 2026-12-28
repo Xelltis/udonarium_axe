@@ -306,3 +306,36 @@
     }
   </div>
 }
+
+<!-- The time as its head says it while it is folded in a column: the day and the hour, with the steps back and on. -->
+<ng-template #brief>
+  <div
+    class="text-ui-text mr-1 flex h-6 min-w-0 flex-1 items-center gap-1.5 rounded-full px-2.5 text-[13px] tracking-normal"
+    data-testid="game-clock-brief"
+  >
+    <span class="text-ui-muted shrink-0 text-[11px] font-normal">{{ clock.dayText() }}</span>
+    <span class="min-w-0 truncate font-bold [font-variant-numeric:tabular-nums]">{{ clock.timeText() }}</span>
+    @if (clock.canEdit()) {
+      <span class="ml-auto flex shrink-0 items-center">
+        <button
+          type="button"
+          [class]="briefButtonClass"
+          [title]="'feature.gameClock.stepBack' | transloco"
+          [attr.aria-label]="'feature.gameClock.stepBack' | transloco"
+          (click)="clock.step(-1)"
+        >
+          <i class="material-icons">chevron_left</i>
+        </button>
+        <button
+          type="button"
+          [class]="briefButtonClass"
+          [title]="'feature.gameClock.stepOn' | transloco"
+          [attr.aria-label]="'feature.gameClock.stepOn' | transloco"
+          (click)="clock.step(1)"
+        >
+          <i class="material-icons">chevron_right</i>
+        </button>
+      </span>
+    }
+  </div>
+</ng-template>

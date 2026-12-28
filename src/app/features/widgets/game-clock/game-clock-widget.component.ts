@@ -6,7 +6,9 @@ import {
   effect,
   inject,
   signal,
+  type TemplateRef,
   untracked,
+  viewChild,
 } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { GameClockService } from '@axe/application/game-clock/game-clock.service';
@@ -67,11 +69,13 @@ export class GameClockWidgetComponent {
    * and would lie under it.
    */
   protected readonly fallback = topRightFallback(GAME_CLOCK_TOP_PX);
-  /** The head it is drawn with docked, which hides it as its own close button does. */
+  private readonly brief = viewChild<TemplateRef<unknown>>('brief');
+  /** The head it is drawn with docked, which hides it as its own close button does, and says the time in a row. */
   protected readonly dockHead: DockToolHead = {
     icon: 'wb_twilight',
     label: 'app.fab.gameClock',
     hide: () => this.close(),
+    brief: () => this.brief(),
   };
 
   protected readonly steps = GAME_CLOCK_STEPS;
@@ -127,6 +131,8 @@ export class GameClockWidgetComponent {
 
   protected readonly buttonClass =
     'rounded-ui-sm text-ui-muted hover:bg-ui-hover hover:text-ui-text m-0 inline-flex size-7 shrink-0 cursor-pointer items-center justify-center border-none bg-transparent p-0 transition-colors hover:shadow-none [&_.material-icons]:text-[18px]!';
+  protected readonly briefButtonClass =
+    'touch-target hover:bg-ui-hover text-ui-muted hover:text-ui-text m-0 inline-flex size-6 cursor-pointer items-center justify-center rounded-full border-none bg-transparent p-0 hover:shadow-none [&_.material-icons]:text-[18px]!';
   protected readonly fieldClass =
     'border-ui-border-panel bg-ui-input text-ui-text rounded-ui-sm box-border min-w-0 border border-solid px-1.5 py-0.5 text-[12px]';
   protected readonly modeButtonClass =

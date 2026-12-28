@@ -481,12 +481,16 @@ export const AGENT_TOOLS: readonly AgentToolDefinition[] = [
     description:
       'Have a piece show another of its pictures on the table, as the pictures on its sheet do, saying nothing in ' +
       'chat. Give either `number`, counted from 1 as `@2` at the end of a chat line counts them, or the `name` given ' +
-      'to the picture. get_piece lists the pictures. Refused for a piece whose sheet this seat may not open.',
+      'to the picture. Or give `folder` alone: the piece takes that folder of its portraits into use, as when it ' +
+      'changes its shape, so it speaks with those, a name after `@` is looked for among them first, and it shows the ' +
+      'picture the folder has for it, if any. get_piece lists the pictures and the folders. Refused for a piece whose ' +
+      'sheet this seat may not open.',
     input: input(
       {
         piece: PIECE,
         number: { type: 'integer', description: 'Which picture, counted from 1.', minimum: 1 },
         name: { type: 'string', description: 'The name given to the picture.', minLength: 1 },
+        folder: { type: 'string', description: 'A folder of its portraits, by name; empty for all of them.' },
       },
       ['piece']
     ),

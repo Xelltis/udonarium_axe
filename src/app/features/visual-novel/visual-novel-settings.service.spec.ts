@@ -92,4 +92,35 @@ describe('VisualNovelSettingsService', () => {
     const service = new VisualNovelSettingsService();
     expect(service.typewriterSpeed()).toBe('normal');
   });
+
+  it('keeps how large portraits stand, all of them and one character over the others, within what may be set', () => {
+    const service = new VisualNovelSettingsService();
+    expect([service.portraitScale(), service.portraitScaleOf('レオン')]).toEqual([100, 100]);
+
+    service.setPortraitScale(60);
+    service.setPortraitScaleOf('ゴブリンA', 80);
+    service.setPortraitScaleOf('ドラゴン', 900);
+
+    const again = new VisualNovelSettingsService();
+    expect(again.portraitScale()).toBe(60);
+    expect(['ゴブリンA', 'ドラゴン', 'レオン'].map((name) => again.portraitScaleOf(name))).toEqual([80, 150, 100]);
+    again.setPortraitScale(1);
+    expect(again.portraitScale()).toBe(25);
+  });
+
+  it('forgets a character put back to the usual size, and reads one called as something every object has', () => {
+    const service = new VisualNovelSettingsService();
+    service.setPortraitScaleOf('レオン', 70);
+    service.setPortraitScaleOf('レオン', 100);
+
+    expect(JSON.parse(localStorage.getItem('vn-settings')!).portraitScales).toEqual({});
+    expect(service.portraitScaleOf('constructor')).toBe(100);
+  });
+
+  it('stands portraits at the usual size where what it kept is no size', () => {
+    localStorage.setItem('vn-settings', JSON.stringify({ portraitScale: 'おおきく', portraitScales: ['a', null] }));
+    const service = new VisualNovelSettingsService();
+
+    expect([service.portraitScale(), service.portraitScaleOf('0')]).toEqual([100, 100]);
+  });
 });

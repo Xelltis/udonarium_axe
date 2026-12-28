@@ -12,6 +12,7 @@ import {
 } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { PieceNameService } from '@axe/application/character/piece-name.service';
+import { PortraitShelfService } from '@axe/application/character/portrait-shelf.service';
 import { ChatSpeakerService } from '@axe/application/chat/chat-speaker.service';
 import { WhisperTargetsService } from '@axe/application/chat/whisper-targets.service';
 import { TRANSLATE_FN } from '@axe/application/i18n/translate.token';
@@ -24,13 +25,13 @@ import { ImageFile } from '@axe/core/storage/image-file';
 import { ImageStorage } from '@axe/core/storage/image-storage';
 import { ObjectStore } from '@axe/core/sync/object-store';
 import { clamp } from '@axe/core/util/clamp';
-import { portraitNameOf } from '@axe/domain/character/character-portrait';
 import { GameCharacter } from '@axe/domain/character/game-character';
 import { chatColorOf, DEFAULT_CHAT_COLOR } from '@axe/domain/chat/chat-color';
 import { recipientsOf } from '@axe/domain/chat/whisper-recipients';
 import { DataElement } from '@axe/domain/data/data-element';
 import { PeerCursor } from '@axe/domain/peer/peer-cursor';
-import { PortraitChoice, PortraitPickerComponent } from '@axe/ui/components/portrait-picker/portrait-picker.component';
+import { ObjectPanelService } from '@axe/features/panels/object-panel.service';
+import { PortraitPickerComponent } from '@axe/ui/components/portrait-picker/portrait-picker.component';
 import { NgSelectWindowDirective } from '@axe/ui/directives/ng-select-window.directive';
 import { SafePipe } from '@axe/ui/pipes/safe.pipe';
 import { TranslocoModule } from '@jsverse/transloco';
@@ -63,6 +64,8 @@ export class ControllerInputComponent {
   private readonly pointerDeviceService = inject(PointerDeviceService);
   private readonly objectStore = inject(ObjectStore);
   private readonly imageStorage = inject(ImageStorage);
+  private readonly objectPanels = inject(ObjectPanelService);
+  private readonly portraitShelves = inject(PortraitShelfService);
   private readonly t = inject(TRANSLATE_FN);
 
   readonly sendFrom = model(PeerCursor.myCursor ? PeerCursor.myCursor.identifier : '');
@@ -129,18 +132,20 @@ export class ControllerInputComponent {
     return null;
   });
 
-  readonly portraitChoices = computed<PortraitChoice[]>(() => {
-    this.objectChange.fileVersion();
-    this.objectChange.versionOf(this.sendFrom())();
-    const object = this.objectStore.get(this.sendFrom());
-    if (!(object instanceof GameCharacter)) return [];
-    const children = (object.imageDataElement?.children ?? []) as DataElement[];
-    return children.map((element, index) => ({
-      index,
-      name: portraitNameOf(element),
-      url: this.imageStorage.get(element.value as string)?.url ?? '',
-    }));
-  });
+  /** The portraits of whoever is speaking, the folder of them in use among what it tells. */
+  protected readonly portraitShelf = computed(() => this.portraitShelves.of(this.sendFrom()));
+  protected readonly mayKeepPortraits = computed(() => this.portraitShelves.mayKeep(this.sendFrom()));
+
+  /** Turns whoever is speaking to a folder of their portraits, for the room; empty for all of them. */
+  protected turnToFolder(folder: string): void {
+    this.portraitShelves.use(this.sendFrom(), folder);
+  }
+
+  /** Opens the window the speaker's portraits are put in order in. */
+  protected arrangePortraits(): void {
+    const speaker = this.objectStore.get(this.sendFrom());
+    if (speaker instanceof GameCharacter) this.objectPanels.openPortraitArranger(speaker);
+  }
 
   readonly imageFile = computed((): ImageFile => {
     this.objectChange.fileVersion();

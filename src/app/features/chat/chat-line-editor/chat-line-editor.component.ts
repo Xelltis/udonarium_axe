@@ -141,7 +141,6 @@ export class ChatLineEditorComponent {
       return { ...read, spans: read.spans.filter((span) => KINDS_EDITED.has(span.kind)) };
     });
     const context: ChatLintContext = {
-      path: 'chatWindow',
       speaker: null,
       targets: [],
       isGameMaster: false,

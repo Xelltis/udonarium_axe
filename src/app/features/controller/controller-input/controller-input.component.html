@@ -11,12 +11,15 @@
     } @else {
       <i class="material-icons text-ui-dim text-[24px]!">person</i>
     }
-    @if (1 <= portraitChoices().length) {
+    @if (1 <= portraitShelf().choices.length) {
       <portrait-picker
         class="absolute inset-x-0 bottom-0"
-        [choices]="portraitChoices()"
+        [shelf]="portraitShelf()"
         [selectedIndex]="portraitIndex()"
+        [mayKeep]="mayKeepPortraits()"
         (picked)="setPortraitIndex($event)"
+        (folderPicked)="turnToFolder($event)"
+        (arrange)="arrangePortraits()"
       ></portrait-picker>
     }
   </div>

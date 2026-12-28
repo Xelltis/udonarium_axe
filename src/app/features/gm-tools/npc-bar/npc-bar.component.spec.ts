@@ -1,5 +1,8 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { ChatPaletteRegistryService } from '@axe/application/chat/chat-palette-registry.service';
+import {
+  type ChatPaletteHandle,
+  ChatPaletteRegistryService,
+} from '@axe/application/chat/chat-palette-registry.service';
 import { NpcBarService } from '@axe/application/ui/npc-bar.service';
 import { PanelService } from '@axe/application/ui/panel.service';
 import { GameCharacter } from '@axe/domain/character/game-character';
@@ -48,15 +51,23 @@ describe('NpcBarComponent', () => {
     expect(names).toEqual(['モンスターA', 'モンスターB']);
   });
 
-  it('switches an open palette to that character', () => {
+  it('gets the palette of the character out in the window showing palettes used last', () => {
     const registry = TestBed.inject(ChatPaletteRegistryService);
-    const handle = { setCharacterById: vi.fn() };
+    const handle: ChatPaletteHandle = {
+      kind: 'chat',
+      openPalette: vi.fn(() => true),
+      showsPalette: () => false,
+      goesAlong: () => false,
+      putPaletteAway: vi.fn(),
+      bringForward: vi.fn(),
+    };
     registry.register(handle);
     const npc = makeCharacter('A', { isNpc: true });
 
     (component as unknown as NpcBarInternals).select(npc);
 
-    expect(handle.setCharacterById).toHaveBeenCalledWith(npc.identifier);
+    expect(handle.openPalette).toHaveBeenCalledWith(npc.identifier);
+    expect(handle.bringForward).toHaveBeenCalled();
     expect(panelStub.openLazy).not.toHaveBeenCalled();
   });
 

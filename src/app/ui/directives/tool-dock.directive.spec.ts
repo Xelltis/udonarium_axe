@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, signal, type TemplateRef, viewChild } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
 import { TRANSLATE_FN } from '@axe/application/i18n/translate.token';
@@ -22,6 +22,7 @@ import {
   DOCK_HEAD_ATTRIBUTE,
   DOCKED_TOOL_ATTRIBUTE,
   type DockToolHead,
+  type DockToolSpread,
   ToolDockDirective,
 } from '@axe/ui/directives/tool-dock.directive';
 import { WidgetPlaceDirective } from '@axe/ui/directives/widget-place.directive';
@@ -51,7 +52,9 @@ const GAP = DOCK_ISLAND_GAP_PX;
         [toolDock.ownMenu]="ownMenu()"
         [toolDock.head]="head()"
         [toolDock.fold]="fold()"
+        [toolDock.spread]="spread()"
       >
+        <ng-template #foot><span data-testid="own-foot">1 2 3</span></ng-template>
         <button type="button">control</button>
         <input type="text" />
       </div>
@@ -65,6 +68,8 @@ class HostComponent {
   readonly ownMenu = signal(false);
   readonly head = signal<DockToolHead | null>(null);
   readonly fold = signal<DockToolFold | null>(null);
+  readonly spread = signal<DockToolSpread | null>(null);
+  readonly foot = viewChild<TemplateRef<unknown>>('foot');
   readonly fallback = () => FLOATING;
 }
 
@@ -223,6 +228,42 @@ describe('ToolDockDirective', () => {
     expect(tool().style.top).toBe(`${SCREEN.height - GAP - TOOL.height}px`);
     expect(tool().style.left).toBe(`${GAP}px`);
     expect(tool().style.width).toBe('');
+  });
+
+  it('spreads a tool that asks for it over the width its band has to spare, up to the most it makes use of', async () => {
+    fixture.componentInstance.spread.set({ least: 500, most: 900 });
+    await dockedAt({ x: 640, y: SCREEN.height - 4 });
+    const { toolDock } = directives();
+
+    expect([toolDock.toolWidth(), toolDock.spreadsTo()]).toEqual([500, 900]);
+    expect(tool().style.width).toBe('900px');
+
+    fixture.componentInstance.spread.set({ least: 500, most: 5000 });
+    fixture.detectChanges();
+    TestBed.tick();
+    expect(tool().style.width).toBe(`${SCREEN.width - 2 * GAP}px`);
+    // However wide it is drawn, it asks the band for no more than its least: it would never give any back.
+    expect(toolDock.toolWidth()).toBe(500);
+  });
+
+  it('spreads no tool down a column, nor one folded away to its head', async () => {
+    fixture.componentInstance.spread.set({ least: 500, most: 900 });
+    fixture.componentInstance.head.set({ icon: 'schedule', label: 'app.fab.clock' });
+    fixture.detectChanges();
+    await dockedAt({ x: 640, y: SCREEN.height - 4 });
+    const { toolDock } = directives();
+    expect(tool().style.width).toBe(`${900 - 124}px`);
+
+    toolDock.foldToHead(true);
+    fixture.detectChanges();
+    TestBed.tick();
+    expect(toolDock.spreadsTo()).toBeNull();
+    expect(tool().style.width).toBe('');
+
+    toolDock.undock();
+    fixture.detectChanges();
+    await dockedAt({ x: 4, y: 400 });
+    expect(toolDock.spreadsTo()).toBeNull();
   });
 
   it('stands the tool at its own width in the row of tools along the foot of a band holding a panel, the band as high as the panel and the row', async () => {
@@ -574,6 +615,34 @@ describe('ToolDockDirective', () => {
       expect(tool().getAttribute(DOCK_HEAD_ATTRIBUTE)).toBe('band');
       expect(tool().style.paddingLeft).toBe('124px');
       expect(tool().style.paddingTop).toBe('');
+    });
+
+    it('puts the buttons and the row a tool has for its head in a band there, as wide as they ask, and not in a column', async () => {
+      let pressed = 0;
+      const locked = signal(false);
+      const controls = () => [
+        { icon: locked() ? 'lock' : 'lock_open', label: '固定', active: locked(), press: () => pressed++ },
+      ];
+      const band = { width: 160, controls, foot: () => fixture.componentInstance.foot() };
+      fixture.componentInstance.head.set({ icon: 'apps', label: 'app.fab.clock', band });
+      await dockedAt({ x: 640, y: SCREEN.height - 4 });
+      fixture.detectChanges();
+      const own = () => head()!.querySelector('[data-testid="own-foot"]');
+      const button = () => head()!.querySelector<HTMLButtonElement>('[aria-label="固定"]')!;
+
+      expect(tool().style.paddingLeft).toBe('160px');
+      expect(own()).not.toBeNull();
+      button().click();
+      expect(pressed).toBe(1);
+      locked.set(true);
+      TestBed.tick();
+      expect(button().textContent?.trim()).toBe('lock');
+
+      directives().toolDock.undock();
+      fixture.detectChanges();
+      await dockedAt({ x: 4, y: 400 });
+      expect(own()).toBeNull();
+      expect(button()).toBeNull();
     });
 
     it('folds the tool away to its head and back, as is remembered, and unfolds it once it floats', async () => {

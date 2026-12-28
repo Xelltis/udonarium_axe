@@ -71,8 +71,14 @@ interface StoredChatPreferences {
   showMessageCount?: boolean;
   /** Whether lines are typed into the editor that draws them as they will look, or into a plain box. */
   richInput?: boolean;
-  /** Whether the speaker's chat palette stands under a chat window's input. Off unless asked for. */
+  /** Whether chat palettes stand in the chat window; named after the place under its input they first stood in. Off unless asked for. */
   paletteUnderInput?: boolean;
+  /** Whether chat palettes stand in a window of their own rather than in the chat window. */
+  palettesApart?: boolean;
+  /** How wide the palettes beside the log are, in px. */
+  paletteWidth?: number;
+  /** How high the strip of palettes under the table is, in px. */
+  paletteStripHeight?: number;
   /** Whether lines in another language are shown in the reader's own under them. Off unless asked for. */
   translate?: boolean;
   colors?: string[];
@@ -150,12 +156,24 @@ export class ChatPreferencesService {
   readonly richInput = computed(() => this.stored().richInput ?? RICH_INPUT_BY_DEFAULT);
 
   /**
-   * Whether a chat window lists the chat palette of the piece it speaks as under its input, for its
-   * lines to be pressed into the input without the palette's own panel open.
+   * Whether a chat window opens with chat palettes in it, for their lines to be pressed into its box: as
+   * the one they were last brought into view in, or put away in, was left. An open one goes by its own.
    *
-   * Off by default, as the room it takes is the log's. Kept in this browser only.
+   * Off by default, as the room they take is the log's. Kept in this browser only.
    */
-  readonly paletteUnderInput = computed(() => this.stored().paletteUnderInput === true);
+  readonly paletteShown = computed(() => this.stored().paletteUnderInput === true);
+
+  /**
+   * Whether this reader keeps chat palettes in a window of their own: set as they let them out of the
+   * chat window, for the next one got out to stand there as well, and no longer once they put them back.
+   */
+  readonly palettesApart = computed(() => this.stored().palettesApart === true);
+
+  /** How wide the palettes beside the log are, in px; null until this reader has drawn their edge. */
+  readonly paletteWidth = computed<number | null>(() => this.stored().paletteWidth ?? null);
+
+  /** How high the strip of palettes under the table is, in px; null until this reader has drawn its edge. */
+  readonly paletteStripHeight = computed<number | null>(() => this.stored().paletteStripHeight ?? null);
 
   /**
    * Whether a line in another language is shown in this reader's own under it, turned by the browser itself.
@@ -223,9 +241,33 @@ export class ChatPreferencesService {
     this.patch({ richInput: v });
   }
 
-  /** Has the speaker's chat palette stand under a chat window's input, or not; see {@link paletteUnderInput}. */
-  setPaletteUnderInput(v: boolean): void {
+  /** Grows each time the reader has palettes stand in every chat window, or in none; see {@link setPaletteShown}. */
+  readonly paletteShownInAll = signal(0);
+
+  /** Has chat palettes stand in the chat windows, or not, those open among them; see {@link paletteShown}. */
+  setPaletteShown(v: boolean): void {
+    this.keepPaletteShown(v);
+    this.paletteShownInAll.update((times) => times + 1);
+  }
+
+  /** Keeps whether a chat window was left with palettes in it, for the next one opened; see {@link paletteShown}. */
+  keepPaletteShown(v: boolean): void {
     this.patch({ paletteUnderInput: v });
+  }
+
+  /** Has chat palettes stand in a window of their own, or in the chat window; see {@link palettesApart}. */
+  setPalettesApart(v: boolean): void {
+    this.patch({ palettesApart: v });
+  }
+
+  /** Keeps how wide the palettes beside the log were drawn; see {@link paletteWidth}. */
+  setPaletteWidth(px: number): void {
+    this.patch({ paletteWidth: Math.round(px) });
+  }
+
+  /** Keeps how high the strip of palettes under the table was drawn; see {@link paletteStripHeight}. */
+  setPaletteStripHeight(px: number): void {
+    this.patch({ paletteStripHeight: Math.round(px) });
   }
 
   /** Has lines in another language shown in this reader's own under them, or not; see {@link translate}. */
@@ -350,6 +392,11 @@ function readStored(): StoredChatPreferences {
     if (source['showMessageCount'] === true) stored.showMessageCount = true;
     if (typeof source['richInput'] === 'boolean') stored.richInput = source['richInput'];
     if (source['paletteUnderInput'] === true) stored.paletteUnderInput = true;
+    if (source['palettesApart'] === true) stored.palettesApart = true;
+    for (const size of ['paletteWidth', 'paletteStripHeight'] as const) {
+      const px = source[size];
+      if (typeof px === 'number' && px > 0) stored[size] = px;
+    }
     if (source['translate'] === true) stored.translate = true;
     const colors = readColors(source['colors']);
     if (colors) stored.colors = colors;

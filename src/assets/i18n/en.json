@@ -39,7 +39,8 @@
       "copy": "Copy",
       "yes": "Yes",
       "no": "No",
-      "back": "Back"
+      "back": "Back",
+      "undo": "Undo"
     },
     "dialog": {
       "confirmTitle": "Confirm",
@@ -796,7 +797,7 @@
         "appearancePortrait": "Portrait",
         "appearanceSize": "Size",
         "appearanceKeep": "Leave",
-        "appearanceHint": "A box left empty is left alone. The picture and the portrait are numbered from one, in the order the character carries them. The size is in cells. The portrait reaches this screen alone.",
+        "appearanceHint": "Blank parts are left as they are. Numbers count from 1; press the button beside one to choose from the pictures. Size is in cells. The portrait number affects your screen only, the rest everyone.",
         "pictureEffect": "Picture effects",
         "pictureEffectOwn": "Combination: {{look}}",
         "pictureEffectFromPiece": "Take the piece's effects",
@@ -858,7 +859,46 @@
       },
       "lock": "Hold it where it stands",
       "pageTitle": "Page {{page}}",
-      "shortcutHint": "1–0 fires a slot · shift and a number picks a page · [ ] turns the page"
+      "shortcutHint": "1–0 fires a slot · shift and a number picks a page · [ ] turns the page",
+      "deed": {
+        "turn": {
+          "next": "Next turn",
+          "prev": "Previous turn",
+          "reset": "Reset turn order"
+        },
+        "focus": "Look at the piece",
+        "firstPerson": "See as the piece",
+        "diceDeploy": "Bring out own dice",
+        "diceRoll": "Reroll own dice",
+        "appearance": "Change the look",
+        "group": "Multi-action"
+      },
+      "note": {
+        "effect": "Effect",
+        "range": "Range",
+        "diceDeploy": "Own dice",
+        "diceRoll": "Own dice",
+        "panel": "Panel",
+        "menu": "Menu",
+        "focus": "View",
+        "firstPerson": "View",
+        "sound": "Sound",
+        "cutIn": "Cut-in",
+        "scene": "Scene",
+        "prefill": "Draft",
+        "turn": "Turn order",
+        "appearance": "Look",
+        "group": "{{count}} slots in order"
+      },
+      "emptyBar": {
+        "press": "Press a slot to fill it.",
+        "carry": "Lines of a chat palette can be dragged onto a slot"
+      },
+      "tip": {
+        "actor": "as {{actor}}",
+        "key": "Key {{key}}"
+      },
+      "pageHolding": "Page {{page}} (Shift+{{page}}), {{count}} slots"
     },
     "plTools": {
       "buffView": "Buff display (all)",
@@ -868,7 +908,8 @@
         "next": "Next",
         "nextHint": "Next: end your character’s turn and hand it on",
         "end": "Done",
-        "endHint": "Done: end your character’s turn (your side chooses who moves next)"
+        "endHint": "Done: end your character’s turn (your side chooses who moves next)",
+        "own": "Your turn"
       },
       "active": {
         "title": "Character being moved",
@@ -2431,7 +2472,8 @@
       "unactedMessage": "These have not taken a turn this round. Moving the round on now takes them into the next one without having acted.",
       "unactedMore": "and {{n}} more",
       "unactedProceed": "Move on anyway",
-      "commandRefused": "\"{{command}}\" did nothing ({{reason}})"
+      "commandRefused": "\"{{command}}\" did nothing ({{reason}})",
+      "turnWord": "Turn"
     },
     "inventory": {
       "contextMenu": {
@@ -2630,7 +2672,12 @@
         "portraitsManageTitle": "Portraits - {{name}}",
         "sectionJump": "Jump to section",
         "foldSection": "Collapse",
-        "unfoldSection": "Expand"
+        "unfoldSection": "Expand",
+        "portraitsMoved": "Portraits rearranged",
+        "portraitsMovedLines": "Portraits rearranged; {{lines}} numbers in the palette now point at the same pictures",
+        "arrangePortraitsHint": "Reorder portraits, sort them into folders and delete several at once",
+        "novelSize": "Size in novel mode",
+        "novelSizeHint": "How large this character stands in novel mode on everyone’s screen (double-click for 100%)"
       },
       "settingsTab": {
         "inventorySetting": "Inventory settings",
@@ -3075,7 +3122,8 @@
         "chatPaletteWithName": "{{name}} chat palette",
         "remoteControllerWithName": "{{name}} remote controller",
         "buffEditWithName": "{{name}} buffs",
-        "generator": "Create a piece"
+        "generator": "Create a piece",
+        "portraitsWithName": "Arrange portraits - {{name}}"
       },
       "generator": {
         "pickImage": "Pick image",
@@ -3283,6 +3331,33 @@
           "fromAilments": "Also showing the looks of",
           "fromState": "Shown by {{name}}"
         }
+      },
+      "portraits": {
+        "title": "Arrange portraits",
+        "inUse": "In use",
+        "use": "Use this folder",
+        "piece": "Piece picture when used",
+        "pieceKept": "Leave as it is",
+        "pieceChosen": "Changes to the one set",
+        "pieceSet": "Use selected",
+        "pieceSetHint": "Shows the selected picture on the table piece when this folder is taken into use",
+        "pieceClear": "Leave it",
+        "chosen": "{{count}} selected",
+        "hint": "Click to select, drag to reorder (Ctrl or Shift selects several)",
+        "hintReadOnly": "View only. Those who may handle this piece can rearrange it",
+        "add": "Add image",
+        "shown": "Piece",
+        "shownHint": "The picture the piece shows on the table",
+        "show": "Show on piece",
+        "rename": "Rename",
+        "replace": "Replace image",
+        "toFront": "To front",
+        "toBack": "To end",
+        "moveTo": "Move to folder",
+        "confirmDelete": "Delete {{count}} portraits?",
+        "emptyFolder": "This folder is empty. Drag portraits into it",
+        "earlier": "Move earlier",
+        "later": "Move later"
       }
     },
     "light": {
@@ -5500,11 +5575,9 @@
         "titleWithTab": "Chat - {{tab}}",
         "writingOthers": "{{count}} more typing",
         "titleWithCount": "{{title}} ({{count}})",
-        "paletteUnderInput": "Chat palette under the input",
-        "showPaletteUnderInput": "Show the palette under the input",
-        "hidePaletteUnderInput": "Hide the palette under the input",
-        "paletteUnderInputNoSpeaker": "Speak as a character to see its chat palette here",
-        "paletteUnderInputEmpty": "This character's chat palette has no lines"
+        "palette": "Palette",
+        "paletteTooltip": "Show or hide chat palettes",
+        "paletteEdge": "Edge between the log and the palettes"
       },
       "search": {
         "button": "Search",
@@ -5593,7 +5666,11 @@
         "targetNumberPresented": "Auto: {{total}} (set out by {{by}})",
         "targetNumberNotFound": "Auto: none found ({目標値} is sent as typed)",
         "targetNumberIdle": "Used by a line with {目標値}",
-        "targetNumberChoice": "{{total}} ({{by}})"
+        "targetNumberChoice": "{{total}} ({{by}})",
+        "lentLine": "{{name}}’s line",
+        "lentLineHint": "{{name}} says this line. Once it is sent, or put away with ×, the speaker and what you were writing come back",
+        "lentLineAway": "Put it away and go back to what you were writing",
+        "writeAs": "Write as {{name}}"
       },
       "decoration": {
         "bold": "Bold",
@@ -5732,7 +5809,6 @@
         "readOnly": "Read-only",
         "editPlaceholder": "Chat palette",
         "noDisplayInfo": "Nothing to display",
-        "noCharacterSelected": "No character selected",
         "inputHint": "Click a line to fill in, twice to send",
         "indexTitle": "Index",
         "headingBullet": "◆",
@@ -5748,7 +5824,34 @@
         "searchNoMatch": "No matching lines",
         "searchClear": "Clear search",
         "untitledTab": "Main",
-        "tabsLabel": "Palette tabs"
+        "tabsLabel": "Palette tabs",
+        "pieces": "Pieces with their palettes open",
+        "onTurn": "On turn",
+        "addPiece": "Add or remove pieces",
+        "sayAsAllOf": "{{name}} (all)",
+        "putPieceAway": "Close the palette of {{name}}",
+        "speak": "Speak",
+        "speakAs": "Write as {{name}}",
+        "speakAsSelf": "Write as yourself again",
+        "empty": "This piece's palette has no lines yet",
+        "emptyToWrite": "No lines yet. Write some from the pencil button",
+        "sayNow": "Send at once",
+        "sayNowOf": "Send “{{name}}” at once",
+        "rolledBy": "Rolled by",
+        "everyoneOfKind": "All",
+        "sayAsAllTitle": "Each of the {{count}} rolls",
+        "editingAll": "Editing for all {{count}}",
+        "stripEdge": "Height of the palettes",
+        "putAway": "Put the palettes away",
+        "noPiecesOut": "Choose a piece with + to see its chat palette here",
+        "saidIn": "Say in",
+        "saidInChat": "The lines you press go into the box of the chat window.",
+        "backToChat": "Put back in the chat",
+        "letOut": "Move to its own window",
+        "panelTitleMany": "Chat palettes of {{name}} and {{count}} more",
+        "close": "Close",
+        "closeOthers": "Close others",
+        "closeAll": "Close all"
       },
       "messageSetting": {
         "sectionChatTools": "Chat tools",
@@ -5806,8 +5909,8 @@
         "rubyHint": "Applies to ruby in the chat, novel mode, shared notes and saved logs. This setting is for this device only",
         "richInput": "Use the formatted chat input",
         "richInputTooltip": "Write bold, colours and ruby in the chat input as they will look, with each syntax coloured and what will not work marked. Off, the input takes the syntax as typed. This screen only",
-        "paletteUnderInput": "Show the speaker's chat palette under the input",
-        "paletteUnderInputTooltip": "Lists the chat palette of the character you are speaking as under the chat window's input. Change the speaker and the palette changes too. Press a line to put it in the input, and press it again to send it. This screen only"
+        "paletteInChat": "Show chat palettes in the chat",
+        "paletteInChatTooltip": "Shows the chat palettes of pieces in the chat window. Press a line to put it in the input as that piece’s, or the button at its end to send it at once. This screen only"
       },
       "systemAvatar": {
         "title": "System-chan",
@@ -6325,7 +6428,8 @@
         "background": "Background (GM)",
         "layout": "Layout",
         "asides": "Table talk",
-        "balloonPlace": "Balloon position"
+        "balloonPlace": "Balloon position",
+        "portraitSize": "Portrait size"
       },
       "direction": {
         "title": "Direction",
@@ -6432,7 +6536,6 @@
       "flipOn": "Flipped",
       "flipOff": "Normal",
       "palette": "Chat palette",
-      "paletteEmpty": "Palette is empty",
       "playbackSpeed": "Playback speed",
       "sheet": "Open character sheet",
       "inputPlaceholderCompact": "Type a message",
@@ -6497,6 +6600,10 @@
         "leave": "Read on my own",
         "detached": "Reading on your own",
         "rejoin": "Rejoin"
+      },
+      "portraitSize": {
+        "all": "All",
+        "reset": "Back to 100%"
       }
     },
     "mapEditor": {
@@ -9603,6 +9710,12 @@
           "summary": "Holds a piece’s abilities, resources and notes, with lines whose kind and order you arrange yourself.",
           "way": "Right-click the piece and choose “Show details”, or double-click the piece with the mouse.",
           "keywords": "details stats abilities HP MP status data elements check table template"
+        },
+        "portraits": {
+          "name": "Ordering portraits and folders",
+          "summary": "Drag portraits into order and sort them into folders for each form or outfit. Switching folders changes the portraits a character speaks with all at once.",
+          "way": "Drag the portraits on the character sheet, or press “Arrange” below them. To switch folders, press the name above the face in the chat box.",
+          "keywords": "portrait expression face order sort arrange folder transform outfit costume form"
         },
         "characterImport": {
           "name": "Importing characters",
@@ -16480,7 +16593,33 @@
       "sheetPin": "Keep it open",
       "sheetUnpin": "Close it after a press",
       "buttonGuide": "Show every button's name (? key)",
-      "soundSettings": "Sound settings"
+      "soundSettings": "Sound settings",
+      "toolsMore": "Tools that did not fit",
+      "overPieces": "Over the pieces",
+      "toolShort": {
+        "battleCutIn": "Battle cut-in",
+        "buffIconSize": "Buff size",
+        "buffManager": "Buffs",
+        "dungeonGenerator": "Map maker",
+        "firstPerson": "First person",
+        "firstPersonShare": "Shared view",
+        "groundBrush": "Ground",
+        "importCharacter": "Import",
+        "jukebox": "Jukebox",
+        "mapEditor": "Map editor",
+        "nameLabels": "Names",
+        "objectList": "Objects",
+        "ownedCharacters": "My pieces",
+        "persona": "See as",
+        "rangeShortcut": "Range",
+        "releaseOwnership": "Release",
+        "resourceBars": "Resources",
+        "scenarioText": "Scenario",
+        "speechBubbles": "Speech",
+        "targetList": "Targets",
+        "visualNovel": "Novel mode"
+      },
+      "sceneSwitch": "Scene of play"
     },
     "restoreWhileReplayBoard": "The last table cannot be restored while a recording's board is shown. Choose \"Give it back\" first.",
     "saveWhileReplayBoard": "The room cannot be saved while a recording's board is shown. Choose \"Give it back\" first (while staging, insert or discard what was staged first).",
@@ -17111,7 +17250,12 @@
       "open": "{{name}} (click to choose a portrait)",
       "previous": "Previous portrait",
       "next": "Next portrait",
-      "unnamed": "Portrait {{index}}"
+      "unnamed": "Portrait {{index}}",
+      "all": "All",
+      "arrange": "Arrange",
+      "emptyFolder": "No portraits in this folder",
+      "drawOut": "Drag to resize (double-click to reset)",
+      "folder": "Portrait folder"
     },
     "stamp": {
       "families": {

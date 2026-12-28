@@ -134,10 +134,8 @@
   @defer (when sheetOut()) {
     @if (sheetOut()) {
       <menu-sheet
-        class="absolute top-0 z-20"
-        [ngClass]="fabSubmenuSide()"
-        [class.top-auto]="sheetHangsUp()"
-        [class.bottom-0]="sheetHangsUp()"
+        class="absolute z-20"
+        [ngClass]="sheetPlace()"
         [nodes]="fabNodes()"
         [recent]="recentEntries()"
         [openGroup]="fabSubmenu()"

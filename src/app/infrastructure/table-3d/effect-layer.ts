@@ -40,6 +40,7 @@ import {
   Mesh,
   MeshBasicNodeMaterial,
   NormalBlending,
+  type Object3D,
   OneFactor,
   PlaneGeometry,
   RedFormat,
@@ -94,7 +95,8 @@ interface Batch {
  * light, added over what is behind it, and a batch of colour, laid over it. They are drawn among the
  * pieces and the walls, which hide them, and they hide nothing, writing no depth. Every batch is in the
  * scene from the start, drawing nothing while no effect plays, so the graphics card is readied for
- * them with the rest of the scene and never stops the table to be readied for one.
+ * them with the rest of the scene and never stops the table to be readied for one; or is out of it
+ * while none plays, for whoever readies the card for them apart (see {@link leaveOutAtRest}).
  */
 export class EffectLayer {
   readonly group = new Group();
@@ -114,6 +116,7 @@ export class EffectLayer {
   private readonly colour = new Color();
   private changed = false;
   private drawing = false;
+  private outAtRest = false;
 
   /**
    * @param overPage Whether it is drawn on a canvas the page shows through, where light is to add to
@@ -134,11 +137,27 @@ export class EffectLayer {
     );
   }
 
+  /**
+   * Keeps the batches out of the scene while no effect plays, so a scene is not kept from being drawn
+   * while the card is readied for them, and answers them, for the card to be readied for each by whoever
+   * draws the scene before an effect first plays.
+   */
+  leaveOutAtRest(): Object3D[] {
+    this.outAtRest = true;
+    this.group.visible = this.drawing;
+    const batches: Object3D[] = [];
+    this.group.traverse((part) => {
+      if ((part as Mesh).isMesh) batches.push(part);
+    });
+    return batches;
+  }
+
   /** Lays what the effects draw at a moment. */
   set(frame: EffectFrame): void {
     const empty = frame.motes.length + frame.floor.length + frame.ribbons.length + frame.things.length === 0;
     if (empty && !this.drawing) return;
     this.drawing = !empty;
+    if (this.outAtRest) this.group.visible = this.drawing;
     for (const blend of ['light', 'color'] as const) {
       this.fillMotes(this.motes[blend], frame.motes, blend);
       this.fillMarks(this.marks[blend], frame.floor, blend);

@@ -28,6 +28,20 @@ describe('building a macro message', () => {
     expect(message.attachmentImageIdentifiers).toEqual([]);
   });
 
+  it('empties a reference nothing answers out of a macro, and keeps it as typed in a line of a chat box', () => {
+    const character = speaker('術者');
+
+    expect(buildMacroMessage(character, '{気力} 判定', [], '対象なし').text).toBe(' 判定');
+    expect(buildMacroMessage(character, '{気力} 判定', [], '対象なし', 'kept').text).toBe('{気力} 判定');
+  });
+
+  it('leaves a line said by no piece as typed, and fills one aimed at a piece in from that piece', () => {
+    const target = speaker('的', '//防御=4');
+
+    expect(buildMacroMessage(null, '2d6+1{加護}', [], '対象なし', 'kept').text).toBe('2d6+1{加護}');
+    expect(buildMacroMessage(null, '2d6-t{防御}', [target], '対象なし', 'kept').text).toBe('2d6-4 [的]');
+  });
+
   it('works a line aimed at the marked pieces out once for each of them', () => {
     const character = speaker('術者', '');
     const first = speaker('相手A');

@@ -86,6 +86,27 @@ describe('TablePost', () => {
     expect(order).toEqual(['readied apart in the scene', 'canvas']);
   });
 
+  it('draws onto the canvas again as soon as a readying has begun, for the frames drawn before it is over', async () => {
+    const setRenderTarget = vi.fn();
+    let finish: () => void = () => undefined;
+    const renderer = {
+      compileAsync: () => new Promise<void>((resolve) => (finish = resolve)),
+      getRenderTarget: () => null,
+      getMRT: () => null,
+      setRenderTarget,
+      setMRT: vi.fn(),
+      _nodes: null,
+    } as unknown as WebGPURenderer;
+
+    const readied = new TablePost(renderer, glow).compileApart(scene, camera, TABLE_3D_QUALITY.light, new Scene());
+    expect(setRenderTarget).toHaveBeenLastCalledWith(null);
+    setRenderTarget.mockClear();
+
+    finish();
+    await readied;
+    expect(setRenderTarget).not.toHaveBeenCalled();
+  });
+
   it('has the renderer take every drawing of the scene for a frame of its own, before it is drawn', () => {
     const update = vi.fn();
     const { renderer, render } = notingRenderer({ update });

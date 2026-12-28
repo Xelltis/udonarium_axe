@@ -413,4 +413,23 @@ describe('SpriteLayer', () => {
       expect(light.halo).toBeDefined();
     });
   });
+
+  it('draws every picture by the same nodes, whichever it shows and however dim, so one shader draws them all', () => {
+    const layer = new SpriteLayer(() => new Texture());
+    layer.set([
+      standing('knight.png'),
+      standing('goblin.png'),
+      { ...standing('wizard.png'), brightness: 0.5 },
+      { ...standing('orc.png'), brightness: 0.8 },
+    ]);
+
+    const [knight, goblin, wizard, orc] = materialsOf(layer);
+    expect(knight.colorNode).not.toBeNull();
+    expect(goblin.colorNode).toBe(knight.colorNode);
+    expect(goblin.map).not.toBe(knight.map);
+    expect(orc.colorNode).toBe(wizard.colorNode);
+    expect(wizard.colorNode).not.toBe(knight.colorNode);
+    expect([knight, wizard, orc].map((material) => material.userData['brightness'])).toEqual([1, 0.5, 0.8]);
+    layer.dispose();
+  });
 });

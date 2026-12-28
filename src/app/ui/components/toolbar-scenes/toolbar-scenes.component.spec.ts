@@ -100,4 +100,57 @@ describe('UiToolbarScenesComponent', () => {
     expect(opened!.at).toMatchObject({ x: 12, y: 34 });
     expect(opened!.actions[0].name).toBe('☑ 場面のタブを使う');
   });
+
+  describe('on a row too narrow for the tabs', () => {
+    const now = () => element().querySelector<HTMLButtonElement>('[data-testid="toolbar-scene-now"]');
+
+    beforeEach(() => {
+      fixture.componentRef.setInput('narrow', true);
+      scenes.choose('play');
+      fixture.detectChanges();
+    });
+
+    it('is one button that says the scene, and opens every scene with the settings after them', () => {
+      expect(element().querySelector('[data-testid="toolbar-scenes"]')).toBeNull();
+      expect(now()!.textContent).toContain('進行');
+      expect(now()!.getAttribute('aria-label')).toBe('場面の切り替え: 進行');
+
+      now()!.click();
+      const names = opened!.actions.map((action) => action.name);
+      expect(names.slice(0, 5)).toEqual(['○ すべて', '○ 準備', '◉ 進行', '○ 戦闘', '○ 演出']);
+      expect(names.some((name) => name.includes('ボタンに名前を添える'))).toBe(true);
+
+      opened!.actions[4].action!();
+      fixture.detectChanges();
+      expect(scenes.scene()).toBe('stage');
+      expect(now()!.textContent).toContain('演出');
+    });
+
+    it('goes to the next scene and the one before with the wheel over it, and stops at the ends', () => {
+      const turn = (deltaY: number) => {
+        const event = new WheelEvent('wheel', { deltaY, cancelable: true });
+        now()!.dispatchEvent(event);
+        fixture.detectChanges();
+        return event.defaultPrevented;
+      };
+
+      expect(turn(100)).toBe(true);
+      expect(scenes.scene()).toBe('battle');
+      turn(-100);
+      turn(-100);
+      expect(scenes.scene()).toBe('prepare');
+      for (let times = 0; times < 4; times++) turn(-100);
+      expect(scenes.scene()).toBe('all');
+      for (let times = 0; times < 9; times++) turn(100);
+      expect(scenes.scene()).toBe('stage');
+    });
+
+    it('is only the ⋯ once the tabs are put away, as on a wide row', () => {
+      scenes.setTabs(false);
+      fixture.detectChanges();
+
+      expect(now()).toBeNull();
+      expect(more()).not.toBeNull();
+    });
+  });
 });

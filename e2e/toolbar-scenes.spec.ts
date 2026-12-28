@@ -13,11 +13,11 @@ test.describe('the scenes of the toolbar', () => {
 
     await bar.getByTestId('toolbar-scene-stage').click();
     await expect(bar.getByTestId('toolbar-scene-stage')).toHaveAttribute('aria-pressed', 'true');
-    await expect(bar.locator('[title="ジュークボックス"]')).toBeVisible();
+    await expect(bar.locator('[aria-label="ジュークボックス"]')).toBeVisible();
     await expect(bar.getByTestId('icon-button-text')).toHaveCount(0);
-    await expect(bar.locator('[title^="暗闇"]')).toHaveCount(0);
+    await expect(bar.locator('[aria-label^="暗闇"]')).toHaveCount(0);
 
-    await bar.locator('[title="ジュークボックス"]').click();
+    await bar.locator('[aria-label="ジュークボックス"]').click();
     await expect(page.locator('jukebox')).toBeVisible({ timeout: 10000 });
 
     await waitAppReady(page);
@@ -25,7 +25,7 @@ test.describe('the scenes of the toolbar', () => {
     await expect(bar.getByTestId('toolbar-scene-stage')).toHaveAttribute('aria-pressed', 'true');
 
     await bar.getByTestId('toolbar-scene-all').click();
-    await expect(bar.locator('[title^="暗闇"]')).toBeVisible();
+    await expect(bar.locator('[aria-label^="暗闇"]')).toBeVisible();
     await expect(bar.getByTestId('icon-button-text')).toHaveCount(0);
   });
 
@@ -43,11 +43,11 @@ test.describe('the scenes of the toolbar', () => {
     await bar.getByTestId('toolbar-scene-stage').click();
 
     await choose('ボタンに名前を添える');
-    await expect(bar.getByTestId('icon-button-text').filter({ hasText: 'ジュークボックス' })).toBeVisible();
+    await expect(bar.getByTestId('icon-button-text').filter({ hasText: /ジューク.?ボックス/ })).toBeVisible();
 
     await choose('場面のタブを使う');
     await expect(bar.getByTestId('toolbar-scenes')).toHaveCount(0);
-    await expect(bar.locator('[title^="暗闇"]')).toBeVisible();
+    await expect(bar.locator('[aria-label^="暗闇"]')).toBeVisible();
     await waitAppReady(page);
     await becomeGm(page);
     await expect(bar.getByTestId('toolbar-scenes')).toHaveCount(0);
@@ -59,10 +59,10 @@ test.describe('the scenes of the toolbar', () => {
     await expect(editor.getByTestId('menu-editor-scene-stage')).toHaveAttribute('aria-pressed', 'true');
     await editor.getByTestId('menu-editor-checklist-toggle').click();
     await editor.getByTestId('menu-editor-check-jukebox').uncheck();
-    await expect(bar.locator('[title="ジュークボックス"]')).toHaveCount(0);
+    await expect(bar.locator('[aria-label="ジュークボックス"]')).toHaveCount(0);
     await editor.getByTestId('menu-editor-check-jukebox').check();
-    await expect(bar.locator('[title="ジュークボックス"]')).toBeVisible();
-    await expect(bar.locator('ui-icon-button button').last()).toHaveAttribute('title', 'ジュークボックス');
+    await expect(bar.locator('[aria-label="ジュークボックス"]')).toBeVisible();
+    await expect(bar.locator('ui-icon-button button').last()).toHaveAttribute('aria-label', 'ジュークボックス');
   });
 
   test('turns to the fight as a round begins and back as the turn order is reset, for a seat that has it follow', async ({
@@ -83,46 +83,80 @@ test.describe('the scenes of the toolbar', () => {
     const round = page.locator('inventory-round-view');
     await round.getByRole('button', { name: '次へ', exact: true }).dispatchEvent('click');
     await expect(bar.getByTestId('toolbar-scene-battle')).toHaveAttribute('aria-pressed', 'true', { timeout: 10000 });
-    await expect(bar.getByTestId('icon-button-text').filter({ hasText: 'ターゲット一覧' })).toBeVisible();
+    await expect(bar.getByTestId('icon-button-text').filter({ hasText: 'ターゲット' })).toBeVisible();
 
     await round.locator('button[title="ラウンドをリセット"]').dispatchEvent('click');
     await expect(bar.getByTestId('toolbar-scene-play')).toHaveAttribute('aria-pressed', 'true', { timeout: 10000 });
   });
 
-  test('keeps a scene with more tools than fit to one row: the names that fit are written, the rest stay as icons that are pressed the same', async ({
+  test('keeps to one row in a narrow window: the names that fit are written, and the tools that do not are listed under the »', async ({
     page,
   }) => {
     await page.addInitScript(() => {
-      localStorage.setItem('ui-toolbar-scene', JSON.stringify({ scene: 'all', follows: true, names: true }));
+      localStorage.setItem('ui-toolbar-scene', JSON.stringify({ scene: 'battle', follows: false, names: true }));
     });
     await waitAppReady(page);
-    const bar = page.locator('pl-toolbar');
+    await becomeGm(page);
+    const bar = page.locator('gm-toolbar');
     const box = bar.locator('> div');
+    const more = bar.getByTestId('gm-toolbar-more');
+    const names = bar.locator('[data-button-name]:not([data-left-out])');
+    await expect(names.filter({ hasText: 'ターゲット' })).toBeVisible();
+    await expect(more).toBeHidden();
     const oneRow = (await box.boundingBox())!.height;
+    const written = await names.count();
 
-    await bar.getByTestId('toolbar-scene-battle').click();
-    const names = bar.getByTestId('icon-button-text');
-    await expect(names.filter({ hasText: 'ターゲット一覧' })).toBeVisible();
-    const last = bar.locator('[title^="バフアイコンの大きさ"]');
-    await expect(last).toBeVisible();
-    await expect(last.getByTestId('icon-button-text')).toBeHidden();
+    await page.setViewportSize({ width: 820, height: 800 });
+    await expect.poll(() => names.count()).toBeLessThan(written);
     expect((await box.boundingBox())!.height).toBe(oneRow);
-    const written = await names.filter({ visible: true }).count();
 
-    const before = await last.getAttribute('title');
-    await last.click();
-    await expect(last).not.toHaveAttribute('title', before!);
-    await expect(last.getByTestId('icon-button-text')).toBeHidden();
-
-    await page.setViewportSize({ width: 960, height: 800 });
-    await expect.poll(() => names.filter({ visible: true }).count()).toBeLessThan(written);
-    expect((await box.boundingBox())!.height).toBe(oneRow);
-    const inWindow = (await box.boundingBox())!;
-    expect(inWindow.x).toBeGreaterThanOrEqual(0);
-    expect(inWindow.x + inWindow.width).toBeLessThanOrEqual(960);
+    await bar.getByTestId('toolbar-scene-now').click();
+    await page.locator('context-menu').getByText('すべて').click();
+    await expect(more).toBeVisible();
+    const narrow = (await box.boundingBox())!;
+    expect(narrow.height).toBe(oneRow);
+    expect(narrow.x).toBeGreaterThanOrEqual(0);
+    expect(narrow.x + narrow.width).toBeLessThanOrEqual(820);
+    const buffs = bar.getByTestId('toolbar-buffs');
+    await expect(buffs).toBeHidden();
+    await expect(buffs).toHaveAttribute('aria-pressed', 'true');
+    await more.click();
+    await page.locator('context-menu').getByText('バフ', { exact: true }).click();
+    await expect(buffs).toHaveAttribute('aria-pressed', 'false');
 
     await page.setViewportSize({ width: 1280, height: 800 });
-    await expect.poll(() => names.filter({ visible: true }).count()).toBe(written);
+    await bar.getByTestId('toolbar-scene-battle').click();
+    await expect.poll(() => names.count()).toBe(written);
+    await expect(more).toBeHidden();
+  });
+
+  test('stays along the top on every scene, where it stood, with the order of turns in sight under it', async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 1100, height: 800 });
+    await waitAppReady(page);
+    await becomeGm(page);
+    const bar = page.locator('gm-toolbar > div');
+    await openPanel(page, 'インベントリ');
+    const panel = page.locator('ui-panel').filter({ has: page.locator('game-object-inventory') });
+    await panel.locator('button[title="リッチ表示"]').dispatchEvent('click');
+    await panel.locator('button[title="簡略表示（表）"]').dispatchEvent('click');
+    await page
+      .locator('inventory-round-view')
+      .getByRole('button', { name: '次へ', exact: true })
+      .dispatchEvent('click');
+    await expect(bar.getByTestId('gm-turn')).toBeVisible({ timeout: 10000 });
+    const faces = page.locator('turn-bar > *').first();
+    await expect(faces).toBeVisible();
+
+    const stood = (await bar.boundingBox())!;
+    for (const scene of ['prepare', 'play', 'battle', 'stage', 'all']) {
+      await bar.getByTestId(`toolbar-scene-${scene}`).click();
+      await expect(bar.getByTestId(`toolbar-scene-${scene}`)).toHaveAttribute('aria-pressed', 'true');
+      const now = (await bar.boundingBox())!;
+      expect([now.x, now.y, now.height], scene).toEqual([stood.x, stood.y, stood.height]);
+      expect(now.y + now.height, scene).toBeLessThanOrEqual((await faces.boundingBox())!.y + 1);
+    }
   });
 
   for (const mode of ['initiative', 'faction'] as const) {
@@ -140,7 +174,7 @@ test.describe('the scenes of the toolbar', () => {
         await page.getByTestId('room-settings-tab-battle').click();
         await page.locator('select[name="turnOrderMode"]').selectOption('faction');
         await bar.getByTestId('toolbar-scene-all').click();
-        await openPanelFrom(page, bar.locator('[title^="同行"]'));
+        await openPanelFrom(page, bar.locator('[aria-label^="同行"]'));
         const sides = page.locator('input[name="party-name"]');
         await expect(sides.first()).toBeVisible();
         for (const side of await sides.all())

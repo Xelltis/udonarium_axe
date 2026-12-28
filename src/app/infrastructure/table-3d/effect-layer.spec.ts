@@ -1,7 +1,7 @@
 import { type EffectMote, type EffectRibbon, sealSeedOf } from '@axe/domain/effect/scene/effect-scene';
 import { EffectLayer } from '@axe/infrastructure/table-3d/effect-layer';
 import { LIES_MARK } from '@axe/infrastructure/table-3d/effect-materials';
-import { type InstancedBufferGeometry, type Mesh } from 'three/webgpu';
+import { type InstancedBufferGeometry, type Mesh, type Object3D } from 'three/webgpu';
 
 function mote(fields: Partial<EffectMote>): EffectMote {
   return { x: 10, y: 20, z: 30, size: 40, color: '#ff8800', alpha: 0.5, blend: 'color', shape: 'puff', ...fields };
@@ -514,5 +514,22 @@ describe('EffectLayer', () => {
 
     expect(bandsOf(layer, 'hub', 2).map((hub) => hub[3])).toEqual([0, 0, 0, 0]);
     layer.dispose();
+  });
+
+  it('keeps its batches out of the scene while no effect plays where it is asked to, and answers every one of them', () => {
+    const layer = new EffectLayer();
+    expect(layer.group.visible).toBe(true);
+
+    const batches = layer.leaveOutAtRest();
+    const drawn: Object3D[] = [];
+    layer.group.traverse((part) => void ((part as Mesh).isMesh && drawn.push(part)));
+    expect(batches).toEqual(drawn);
+    expect(batches.length).toBeGreaterThan(6);
+    expect(layer.group.visible).toBe(false);
+
+    layer.set({ motes: [mote({})], floor: [], ribbons: [], things: [], lights: [] });
+    expect(layer.group.visible).toBe(true);
+    layer.set({ motes: [], floor: [], ribbons: [], things: [], lights: [] });
+    expect(layer.group.visible).toBe(false);
   });
 });

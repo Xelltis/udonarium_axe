@@ -137,14 +137,19 @@ export function aimedAt(
  * speaker's (see {@link aimLine}), is filled in from the speaker and then worked out once for each
  * of them, and from the second onwards the commands that would act on the speaker are taken out,
  * or the speaker would take the same damage once per target.
+ *
+ * A line set off as a macro is written to be filled in, so a reference nothing answers is emptied out
+ * of it. One written or put in a chat box, a palette's line among them, has it `kept` as typed, for
+ * the reader to see what went unanswered. Said by no piece, a line aimed at nobody is left as typed.
  */
 export function buildMacroMessage(
-  character: GameCharacter,
+  character: GameCharacter | null,
   line: string,
   targets: readonly GameCharacter[],
-  noTargetText: string
+  noTargetText: string,
+  unanswered: 'emptied' | 'kept' = 'emptied'
 ): MacroMessage {
-  const palette = character.chatPalette;
+  const keepsUnanswered = unanswered === 'kept' || !character?.chatPalette;
   const attachmentImageIdentifiers: string[] = [];
   const targetContexts: ChatMessageTargetContext[] = [];
 
@@ -154,9 +159,9 @@ export function buildMacroMessage(
     }
   };
   const evaluate = (text: string, target?: GameCharacter): PaletteEvaluationResult =>
-    palette
-      ? palette.evaluateWithAttachments(text, character.rootDataElement ?? undefined, target)
-      : evaluateCharacterReferences(text, character, target);
+    character || target
+      ? evaluateCharacterReferences(text, character, target, keepsUnanswered)
+      : { text, attachmentImageIdentifiers: [] };
 
   const aimed = aimLine(line, character, aimedAtNamesOf(targets));
   if (!aimed.targeted) {

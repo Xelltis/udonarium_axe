@@ -42,6 +42,7 @@ import { FramesInHand } from '@axe/infrastructure/table-3d/frames-in-hand';
 import { furthestFirst } from '@axe/infrastructure/table-3d/furthest-first';
 import { ModelLayer } from '@axe/infrastructure/table-3d/model-layer';
 import { MovingPictures, type PictureWearer } from '@axe/infrastructure/table-3d/moving-pictures';
+import { QuietWork } from '@axe/infrastructure/table-3d/quiet-work';
 import { readiesAhead } from '@axe/infrastructure/table-3d/ready-ahead';
 import { SkyLayer } from '@axe/infrastructure/table-3d/sky-layer';
 import { SolidLayer } from '@axe/infrastructure/table-3d/solid-layer';
@@ -267,6 +268,12 @@ class ThreeTableEngine implements Table3dEngine {
     this.noise
   );
   private readonly effects = new EffectLayer();
+  private readonly effectBatches = this.effects.leaveOutAtRest();
+  /** The finishing the card was last readied to draw effects through, or was asked to be. */
+  private effectsReadiedFor = '';
+  /** What is readied ahead of its being wanted, once the table has first been drawn and {@link readyTheRest} is asked. */
+  private readonly behind = new QuietWork();
+  private restWanted = false;
   private readonly models = new ModelLayer(
     (material, moonlit, byLamps) => this.veil.cover(material, byLamps ? 'lamps' : 'lit', moonlit, true),
     () => {
@@ -673,10 +680,17 @@ class ThreeTableEngine implements Table3dEngine {
 
   warmDice(materials: readonly DiceMaterial[]): void {
     for (const material of materials) {
-      void this.dice.warm(material, (staging) =>
-        this.post.compileApart(this.scene, this.camera, this.finishing(), staging)
+      this.behind.add(() =>
+        this.dice.warm(material, (staging) =>
+          this.post.compileApart(this.scene, this.camera, this.finishing(), staging)
+        )
       );
     }
+  }
+
+  readyTheRest(): void {
+    this.restWanted = true;
+    if (this.draws > 0) this.behind.begin();
   }
 
   onSpouts(heard: (spouts: readonly WaterSpout[]) => void): void {
@@ -743,7 +757,29 @@ class ThreeTableEngine implements Table3dEngine {
     this.drawCalls = this.renderer.info.render.drawCalls;
     this.draws++;
     this.seeMovingPictures();
+    this.readyEffectsBehind();
     return true;
+  }
+
+  /**
+   * Has the card readied, once the table has been drawn, for what effects are drawn with, so that the
+   * first one to play is not held up by it, nor the first table by effects nobody has played: a batch
+   * at a time, at quiet moments, and again where the finishing the scene is drawn through is another.
+   */
+  private readyEffectsBehind(): void {
+    if (this.restWanted) this.behind.begin();
+    const finishing = this.finishing();
+    const through = `${finishing.bloom}|${finishing.ambientOcclusion}`;
+    if (!readiesAhead() || through === this.effectsReadiedFor) return;
+    this.effectsReadiedFor = through;
+    for (const batch of this.effectBatches) {
+      this.behind.add(async () => {
+        if (this.lost || through !== this.effectsReadiedFor) return;
+        const { kinds } = this.kinds.unreadied(batch);
+        await this.post.compileApart(this.scene, this.camera, this.finishing(), batch);
+        this.kinds.markReadied(kinds);
+      });
+    }
   }
 
   /**
@@ -847,6 +883,7 @@ class ThreeTableEngine implements Table3dEngine {
   }
 
   dispose(): void {
+    this.behind.dispose();
     this.lights.dispose();
     this.post.dispose();
     this.sprites.dispose();

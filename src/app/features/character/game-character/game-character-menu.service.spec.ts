@@ -32,6 +32,7 @@ import {
 } from '@axe/features/character/game-character/game-character-menu-opener.service';
 import type { PieceResetChoice } from '@axe/features/character/game-character/piece-reset-context-menu';
 import { PictureEffectPanelOpenerService } from '@axe/features/character/picture-effect-panel/picture-effect-panel-opener.service';
+import { ChatPaletteShowService } from '@axe/features/panels/chat-palette-show.service';
 import { ObjectPanelService } from '@axe/features/panels/object-panel.service';
 import { castPlaceRoom } from '@axe/testing/cast-place-room';
 import { TEST_PROVIDERS } from '@axe/testing/test-providers';
@@ -162,7 +163,7 @@ describe('GameCharacterMenuService', () => {
     it('opens the panels the entries of the menu open, and aims as the entry does', () => {
       const panels = TestBed.inject(ObjectPanelService);
       const sheet = vi.spyOn(panels, 'openSheet').mockImplementation(() => undefined as never);
-      const palette = vi.spyOn(panels, 'openChatPalette').mockImplementation(() => undefined as never);
+      const palette = vi.spyOn(TestBed.inject(ChatPaletteShowService), 'show').mockImplementation(() => undefined);
       const remote = vi.spyOn(panels, 'openRemoteController').mockImplementation(() => undefined as never);
 
       opener.run(character, 'detail', at);

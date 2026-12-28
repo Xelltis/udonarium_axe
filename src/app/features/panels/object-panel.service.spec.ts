@@ -3,16 +3,19 @@ import { TestBed } from '@angular/core/testing';
 import { PointerDeviceService } from '@axe/application/input/pointer-device.service';
 import { PanelService } from '@axe/application/ui/panel.service';
 import { SelectionSignalService } from '@axe/application/ui/selection-signal.service';
+import { VisualNovelModeService } from '@axe/application/ui/visual-novel-mode.service';
 import { GameCharacter } from '@axe/domain/character/game-character';
 import { PeerCursor } from '@axe/domain/peer/peer-cursor';
 import { Terrain } from '@axe/domain/tabletop/terrain';
 import { GameCharacterSheetComponent } from '@axe/features/character/game-character-sheet/game-character-sheet.component';
+import { PortraitArrangerComponent } from '@axe/features/character/portrait-arranger/portrait-arranger.component';
 import { ChatPaletteComponent } from '@axe/features/chat/chat-palette/chat-palette.component';
 import { RemoteControllerComponent } from '@axe/features/controller/remote-controller/remote-controller.component';
 import { FoeSettlingComponent } from '@axe/features/dungeon-run/foe-settling/foe-settling.component';
 import { ObjectPanelService } from '@axe/features/panels/object-panel.service';
 import { keepPlayersToOwnPieces, pieceHeldBy, sitAsPlayerInRoom } from '@axe/testing/play-limits-stub';
 import { TEST_PROVIDERS } from '@axe/testing/test-providers';
+import { Z_VISUAL_NOVEL_PANEL_ABOVE } from '@axe/ui/z-layers';
 
 describe('ObjectPanelService', () => {
   let service: ObjectPanelService;
@@ -123,11 +126,25 @@ describe('ObjectPanelService', () => {
 
     const [paletteLoad, palette] = openLazy.mock.calls[0];
     const [remoteLoad, remote] = openLazy.mock.calls[1];
-    expect(palette).toEqual(expect.objectContaining({ width: 760, height: 500, left: 620, top: 450 }));
+    expect(palette).toEqual(expect.objectContaining({ width: 360, height: 560, left: 820, top: 420 }));
     expect(palette.single).toBeUndefined();
     expect(remote).toEqual(expect.objectContaining({ width: 700, height: 600, left: 750, top: 525 }));
     await expect(paletteLoad()).resolves.toBe(ChatPaletteComponent);
     await expect(remoteLoad()).resolves.toBe(RemoteControllerComponent);
+  });
+
+  it('opens the window its portraits are put in order in once for each character, over novel mode while it is on', async () => {
+    service.openPortraitArranger(character);
+    TestBed.inject(VisualNovelModeService).toggle();
+    service.openPortraitArranger(character);
+    TestBed.inject(VisualNovelModeService).toggle();
+
+    const [[load, option], [, over]] = openLazy.mock.calls;
+    expect(option.title).toContain('Alice');
+    expect(option).toEqual(expect.objectContaining({ single: `portraits:${character.identifier}`, about: character }));
+    expect(option.layer).toBeUndefined();
+    expect(over.layer).toBe(Z_VISUAL_NOVEL_PANEL_ABOVE);
+    await expect(load()).resolves.toBe(PortraitArrangerComponent);
   });
 
   it('opens no chat palette or remote controller, which speak as their piece, for one the reader may not speak as', () => {

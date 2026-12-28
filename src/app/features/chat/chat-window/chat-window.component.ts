@@ -29,7 +29,6 @@ import { VisibleChatTabsService } from '@axe/application/chat/visible-chat-tabs.
 import { LanguageService } from '@axe/application/i18n/language.service';
 import { TRANSLATE_FN } from '@axe/application/i18n/translate.token';
 import { PointerDeviceService } from '@axe/application/input/pointer-device.service';
-import { DisclosureService } from '@axe/application/permission/disclosure.service';
 import { ObjectChangeService } from '@axe/application/sync/object-change.service';
 import { TabletopService } from '@axe/application/tabletop/tabletop.service';
 import { ContextMenuService } from '@axe/application/ui/context-menu.service';
@@ -41,14 +40,12 @@ import { VoteService } from '@axe/application/vote/vote.service';
 import { ObjectStore } from '@axe/core/sync/object-store';
 import { coalesce } from '@axe/core/util/debounce';
 import { delay } from '@axe/core/util/delay';
-import { GameCharacter } from '@axe/domain/character/game-character';
 import { withoutChatDecoration } from '@axe/domain/chat/chat-decoration';
 import { ChatMessage } from '@axe/domain/chat/chat-message';
 import { ChatOutgoing } from '@axe/domain/chat/chat-outgoing';
 import { ChatTab } from '@axe/domain/chat/chat-tab';
 import { type HeldTab, keptTabOf, NOTHING_HELD, tabBeside } from '@axe/domain/chat/chat-tab-cycle';
 import { canSpeakInTab } from '@axe/domain/chat/chat-tab-permission';
-import { PaletteRow } from '@axe/domain/chat/palette-rows';
 import { PeerCursor } from '@axe/domain/peer/peer-cursor';
 import { ScenarioText, scenarioTextsMatching } from '@axe/domain/scenario-text/scenario-text';
 import { isDockBand } from '@axe/domain/ui/panel-dock';
@@ -59,9 +56,7 @@ import { ChatInputComponent } from '@axe/features/chat/chat-input/chat-input.com
 import { editsTextInPlace } from '@axe/features/chat/chat-input/chat-input-helpers';
 import { CHAT_INPUT_ATTR } from '@axe/features/chat/chat-input/chat-text-field';
 import { ChatMessageSettingComponent } from '@axe/features/chat/chat-message-setting/chat-message-setting.component';
-import { ChatPaletteListComponent } from '@axe/features/chat/chat-palette/chat-palette-list.component';
-import { PaletteLinePicker } from '@axe/features/chat/chat-palette/palette-line-picker';
-import { PaletteListView } from '@axe/features/chat/chat-palette/palette-list-view';
+import { ChatPalettePaneComponent } from '@axe/features/chat/chat-palette/chat-palette-pane.component';
 import { ChatPortraitComponent } from '@axe/features/chat/chat-portrait/chat-portrait.component';
 import { ChatSearchBarComponent } from '@axe/features/chat/chat-search/chat-search-bar.component';
 import { ChatSendService } from '@axe/features/chat/chat-send.service';
@@ -70,7 +65,9 @@ import { ChatTabComponent } from '@axe/features/chat/chat-tab/chat-tab.component
 import { ChatTabReadersBandComponent } from '@axe/features/chat/chat-tab-readers-band/chat-tab-readers-band.component';
 import { ChatTabSettingComponent } from '@axe/features/chat/chat-tab-setting/chat-tab-setting.component';
 import { ChatTabStripComponent } from '@axe/features/chat/chat-tab-strip/chat-tab-strip.component';
+import { ChatLogFoot, LOG_FOOT_PX } from '@axe/features/chat/chat-window/chat-log-foot';
 import { buildChatSettingsMenu } from '@axe/features/chat/chat-window/chat-settings-menu';
+import { ChatWindowPalettes } from '@axe/features/chat/chat-window/chat-window-palettes';
 import { RoomPanelService } from '@axe/features/panels/room-panel.service';
 import { injectPanelBodyFit } from '@axe/ui/components/ui-panel/panel-body';
 import { FindKeysDirective } from '@axe/ui/directives/find-keys.directive';
@@ -86,8 +83,16 @@ import { TranslocoModule } from '@jsverse/transloco';
  */
 const WRITING_STRIP_PX = 32;
 
+/** The least width of a docked column whose tabs stand in its head, beside the head's buttons, in px. */
+const HEAD_TABS_LEAST_PX = 440;
+
+/**
+ * How much of a column a docked chat wants, in px: a dozen lines of its log, two of them a roll and its
+ * answer, with its head and the box for writing. A clock or a player in the column stands in a row for it.
+ */
+const COLUMN_WANTED_PX = 790;
+
 const NEAR_BOTTOM_THRESHOLD_PX = 350;
-const AT_BOTTOM_THRESHOLD_PX = 8;
 /** The icon of the title bar's button that opens the stream chat widget, as novel mode's does. */
 const STREAM_CONTROL_ICON = 'forum';
 
@@ -109,13 +114,16 @@ const STREAM_CONTROL_ICON = 'forum';
     ChatTabReadersBandComponent,
     ChatSearchBarComponent,
     ChatBookmarkListComponent,
-    ChatPaletteListComponent,
+    ChatPalettePaneComponent,
   ],
   host: {
     class: 'block h-full min-h-0 min-w-0 @container/chat',
     tabindex: '-1',
     '(keydown.control.arrowleft)': 'switchTabByKey($event, -1)',
     '(keydown.control.arrowright)': 'switchTabByKey($event, 1)',
+    '(keydown.escape)': 'putLineAwayByKey($event)',
+    '(pointerdown)': 'palettes.use()',
+    '(focusin)': 'palettes.use()',
   },
   // Ctrl+F opens the window's search in place of the browser's find, which cannot see the lines of
   // a long log that are not drawn.
@@ -165,11 +173,20 @@ export class ChatWindowComponent {
 
   /**
    * Whether the window is laid out as a floating window made low is: the writing beside the log, the
-   * tabs and the buttons in a column of their own before it. Never while it is docked.
+   * tabs and the buttons in a column of their own before it. Never while it is docked, nor with its
+   * palettes beside the log, which part it in two already.
    */
-  protected readonly floatsLow = computed(() => this.bodyFit().low && !this.docked());
+  protected readonly floatsLow = computed(() => this.bodyFit().low && !this.docked() && !this.palettes.beside());
 
-  /** The tabs as the head of a chat docked in a band draws them (see `PanelService.headContent`). */
+  /**
+   * Whether the tabs stand in the head of the docked chat: in a band, and in a column with the width for
+   * them beside the head's buttons, for the log to have the height of their row.
+   */
+  protected readonly tabsInHead = computed(() => {
+    const docked = this.docked();
+    return docked === 'band' || (docked === 'column' && this.palettes.size().width >= HEAD_TABS_LEAST_PX);
+  });
+  /** The tabs as the head of a docked chat draws them (see `PanelService.headContent`). */
   private readonly headTabs = viewChild<TemplateRef<unknown>>('headTabs');
 
   /** Bumped as a line comes into any tab, so that the count of lines not seen yet is counted again. */
@@ -190,10 +207,14 @@ export class ChatWindowComponent {
   get sendFrom(): string {
     return this._sendFrom();
   }
-  /** Choosing who to speak as tells the rest of the room; a window opening does not. */
+  /**
+   * Choosing who to speak as tells the rest of the room; a window opening does not. A piece chosen has
+   * its palette turned to as well, and one's own seat leaves the palettes as they are.
+   */
   set sendFrom(sendFrom: string) {
     this._sendFrom.set(sendFrom);
     this.chatSpeaker.set(sendFrom);
+    this.palettes.desk.open(sendFrom);
   }
 
   /**
@@ -262,67 +283,35 @@ export class ChatWindowComponent {
 
   private readonly logScroll = viewChild.required<ElementRef<HTMLDivElement>>('logScroll');
   private readonly chatInput = viewChild(ChatInputComponent);
-  private readonly disclosure = inject(DisclosureService);
   protected readonly names = inject(PieceNameService);
   protected readonly isCompact = inject(ViewportService).isCompact;
 
-  /**
-   * Whether this reader has the speaker's chat palette stand under the input; see
-   * `ChatPreferencesService.paletteUnderInput`.
-   */
-  readonly paletteUnderInput = this.chatPrefs.paletteUnderInput;
-
-  /**
-   * The piece whose palette stands under the input: whoever the window speaks as, where that is a
-   * piece whose palette its own panel would open for this reader - one whose contents they may see,
-   * and that the room lets them speak as. Null while they speak as themselves.
-   */
-  readonly paletteSpeaker = computed(() => {
-    const identifier = this._sendFrom();
-    this.objectChange.versionOf(identifier)();
-    this.objectChange.trackMyCursor();
-    const piece = this.objectStore.get(identifier);
-    if (!(piece instanceof GameCharacter)) return null;
-    return this.disclosure.canView(piece) && this.chatSpeaker.maySpeakAs(identifier) ? piece : null;
+  /** The palettes the window has out, and where they stand. */
+  protected readonly palettes = new ChatWindowPalettes({
+    element: () => this.hostElement.nativeElement,
+    docked: () => this.docked(),
+    canSpeak: () => this.canSpeakCurrentTab(),
+    tab: () => this.chatTabidentifier,
+    speaker: () => this._sendFrom(),
+    box: () => this.chatInput(),
+    switchTabByKey: (event, direction) => this.switchTabByKey(event, direction),
+    speakAs: (identifier) => (this.sendFrom = identifier),
   });
 
-  /** The speaker's palette as it is listed under the input, with the tab open and the folds of its panel. */
-  protected readonly speakerPalette = new PaletteListView(() => this.paletteSpeaker());
-
-  /** The line of the speaker's palette last pressed, picked out in the list until the speaker changes. */
-  protected readonly pressedLine = linkedSignal({ source: this.paletteSpeaker, computation: () => -1 });
-
-  /**
-   * Puts a line of the speaker's palette pressed into this window's input, and sends it from there on
-   * a second press, as the palette's panel does with its own input: the line goes out as any line
-   * written in the window does, as the speaker, with the window's dice bot, through all that a line
-   * of the window goes through.
-   */
-  private readonly paletteLines = new PaletteLinePicker({
-    text: () => this.chatInput()?.text ?? '',
-    put: (text) => {
-      const input = this.chatInput();
-      if (input) input.text = text;
-    },
-    send: () => this.chatInput()?.sendChat(null),
-  });
-
-  /** Picks out a line of the speaker's palette pressed under the input; see {@link paletteLines}. */
-  protected pressPaletteLine(row: PaletteRow): void {
-    this.pressedLine.set(row.lineIndex);
-    this.paletteLines.press(row.text);
-  }
-
-  /** Puts the speaker's palette under the input, or takes it away, for this reader in this browser. */
-  togglePaletteUnderInput(): void {
-    this.chatPrefs.setPaletteUnderInput(!this.paletteUnderInput());
-  }
+  /** Whether the lines of the log are drawn flat with small faces, as they are docked, where few of them have room. */
+  protected readonly drawsFlat = computed(() => this.isCompact() || this.palettes.tight());
 
   private readonly suggestionList = viewChild<ElementRef<HTMLSelectElement>>('suggestionBox');
   private readonly scenarioTexts = inject(ScenarioTextService);
 
   /** What is being typed into the chat, followed for the scenario texts it brings up. */
   protected readonly typed = signal('');
+
+  /** Follows what the reader is writing, a piece's line put in the box over it left out (see `ChatInputComponent.writerText`). */
+  protected followTyped(text: string): void {
+    this.typed.set(this.chatInput()?.writerText() ?? text);
+  }
+
   /** The words of scenario texts with their decoration taken off, kept so that each key does not strip them all again. */
   private readonly plainWords = new Map<string, string>();
 
@@ -332,7 +321,7 @@ export class ChatWindowComponent {
    * is speaking. Nobody else is offered any.
    */
   protected readonly textSuggestions = computed(() => {
-    if (!this.scenarioTexts.canUse()) return [];
+    if (!this.scenarioTexts.canUse() || this.chatInput()?.holdsLentLine()) return [];
     this.objectChange.collectionOf(ScenarioText.aliasName)();
     const texts = ScenarioText.all();
     for (const text of texts) this.objectChange.versionOf(text.identifier)();
@@ -485,6 +474,11 @@ export class ChatWindowComponent {
     if (!this.canSpeakCurrentTab()) this.hostElement.nativeElement.focus();
   }
 
+  /** Escape anywhere in the window puts a piece's line in its box away; see `ChatInputComponent.putLineAwayByKey`. */
+  protected putLineAwayByKey(event: Event): void {
+    this.chatInput()?.putLineAwayByKey(event);
+  }
+
   /**
    * Moves to the next or previous tab the reader may view, wrapping around at either end; does
    * nothing when the current tab is not among them.
@@ -527,13 +521,15 @@ export class ChatWindowComponent {
   readonly writingStripPx = WRITING_STRIP_PX;
   readonly newMessageCount = signal(0);
 
-  private scrollListener: (() => void) | null = null;
+  /** Keeps the log at its foot as it is given another size; null until it is drawn. */
+  private foot: ChatLogFoot | null = null;
 
   constructor() {
     inject(FindKeysDirective).find.subscribe(() => this.openSearch());
     // Opening a window is nobody's choice of speaker: a second one would otherwise put back
     // the reader's own name over the character the first one is speaking as.
     this._sendFrom.set(PeerCursor.myCursor.identifier);
+    this.palettes.follow();
     // The stream chat widget shows the chat another way, as opening it in a window of its own does,
     // so its button stands after that one in the title bar. The panel's own buttons are given to it
     // once it is built, so it goes on after that.
@@ -583,7 +579,7 @@ export class ChatWindowComponent {
     this.objectChange.writingMessage$.subscribe((event) => {
       if (event.isSendFromSelf || event.tabIdentifier !== this.chatTabidentifier) return;
       const distance = this.distanceFromBottom();
-      if (distance == null || distance > AT_BOTTOM_THRESHOLD_PX) return;
+      if (distance == null || distance > LOG_FOOT_PX) return;
       if (!this.chatPrefs.autoFollowScroll()) return;
       void delay().then(() => {
         const panel = this.panelService.scrollablePanel;
@@ -623,18 +619,15 @@ export class ChatWindowComponent {
     afterNextRender(() => {
       this.takeDraftBack();
       queueMicrotask(() => this.scrollToBottom(true));
-      if (this.panelService.scrollablePanel) {
-        this.scrollListener = () => this.onScrollPositionChange();
-        this.panelService.scrollablePanel.addEventListener('scroll', this.scrollListener, { passive: true });
-      }
+      this.foot = new ChatLogFoot(this.logScroll().nativeElement, {
+        drawNewest: () => this.scrollToBottom(true),
+        moved: () => this.onScrollPositionChange(),
+      });
+      this.destroyRef.onDestroy(this.foot.watch());
     });
     this.panelService.activated$.subscribe(() => this.onPanelShown(), this.destroyRef);
     this.destroyRef.onDestroy(() => {
       this.drafts.keep(this.chatTabidentifier, this.typed());
-      this.paletteLines.cancel();
-      if (this.scrollListener && this.panelService.scrollablePanel) {
-        this.panelService.scrollablePanel.removeEventListener('scroll', this.scrollListener);
-      }
     });
   }
 
@@ -652,8 +645,12 @@ export class ChatWindowComponent {
       untracked(() => this.panelService.headerControls.set(controls));
     });
     effect(() => {
-      const tabs = this.docked() === 'band' ? (this.headTabs() ?? null) : null;
+      const tabs = this.tabsInHead() ? (this.headTabs() ?? null) : null;
       untracked(() => this.panelService.headContent.set(tabs));
+    });
+    effect(() => {
+      const wanted = this.docked() === 'column' ? COLUMN_WANTED_PX : 0;
+      untracked(() => this.panelService.roomWanted.set(wanted));
     });
     effect(() => {
       const unseen = this.docked() ? this.unseenLines() : 0;
@@ -707,6 +704,12 @@ export class ChatWindowComponent {
         ]
       : []),
     {
+      icon: 'menu_book',
+      label: this.t('feature.chat.window.palette'),
+      active: this.palettes.shown(),
+      press: () => this.palettes.toggle(),
+    },
+    {
       icon: 'settings',
       label: this.t('feature.chat.window.settingsTooltip'),
       active: false,
@@ -719,12 +722,10 @@ export class ChatWindowComponent {
     const box = button?.getBoundingClientRect();
     const at = box ? { x: box.left, y: box.bottom } : this.pointerDeviceService.pointers[0];
     const menu = buildChatSettingsMenu(
-      this.paletteUnderInput(),
       {
         onTabSetting: () => this.showTabSetting(),
         onDiceTableSetting: () => this.showDiceTableSetting(),
         onChatSetting: () => this.showChatSetting(),
-        onTogglePaletteUnderInput: () => this.togglePaletteUnderInput(),
       },
       this.t
     );
@@ -770,7 +771,7 @@ export class ChatWindowComponent {
     const distance = this.distanceFromBottom();
     if (distance == null) return;
     this.isNearBottom.set(distance <= NEAR_BOTTOM_THRESHOLD_PX);
-    if (distance <= AT_BOTTOM_THRESHOLD_PX) {
+    if (distance <= LOG_FOOT_PX) {
       this.hasNewMessage.set(false);
       this.newMessageCount.set(0);
     }
@@ -819,6 +820,7 @@ export class ChatWindowComponent {
 
   /** Stops following the foot of the log, marking the tab read at once where a move there was still to come. */
   private letGoOfFoot(): void {
+    this.foot?.letGo();
     if (this.settleAtBottom.pending()) {
       this.movesScrollOnSettle = false;
       this.settleAtBottom.flush();
@@ -855,7 +857,7 @@ export class ChatWindowComponent {
     const distance = this.distanceFromBottom();
     if (distance == null) return;
     const owesFollow = this.isAutoScroll && this.linesFollowed < this.linesHeard;
-    this.isAutoScroll = distance <= AT_BOTTOM_THRESHOLD_PX || owesFollow;
+    this.isAutoScroll = distance <= LOG_FOOT_PX || owesFollow;
   }
 
   /**
@@ -943,5 +945,6 @@ export class ChatWindowComponent {
   /** Sends a line from the chat input to the current tab; see {@link ChatSendService.send}. */
   sendChat(value: ChatOutgoing) {
     this.chatSend.send(this.chatTab(), value);
+    this.palettes.foldBox();
   }
 }

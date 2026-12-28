@@ -17,7 +17,7 @@ import { ObjectStore } from '@axe/core/sync/object-store';
 import { BoundedMap } from '@axe/core/util/bounded-map';
 import { sameList } from '@axe/core/util/same-list';
 import { sameSet } from '@axe/core/util/same-set';
-import { portraitNameOf } from '@axe/domain/character/character-portrait';
+import { portraitEntriesOf } from '@axe/domain/character/character-portrait';
 import { GameCharacter } from '@axe/domain/character/game-character';
 import { saidNameOf } from '@axe/domain/character/hidden-name';
 import { resourceCatalogOf } from '@axe/domain/character/resource-catalog';
@@ -48,7 +48,6 @@ import {
 } from '@axe/domain/chat-syntax/chat-syntax';
 import { nearestName } from '@axe/domain/chat-syntax/near-name';
 import { writtenVariables } from '@axe/domain/chat-syntax/palette-variable-lint';
-import { DataElement } from '@axe/domain/data/data-element';
 import { findReferencedElement } from '@axe/domain/data/element-reference';
 import { DiceBot } from '@axe/domain/dice/dice-bot';
 import { checkRollLine, isSecretRollLine, rollableText, type RollCheck } from '@axe/domain/dice/dice-roll-line';
@@ -59,9 +58,6 @@ import { Party } from '@axe/domain/party/party';
 import { PeerCursor } from '@axe/domain/peer/peer-cursor';
 import type { TurnChatCommand, TurnChatRefusal } from '@axe/domain/tabletop/turn-chat-command';
 
-/** How a text is sent: typed into chat, or from a palette. */
-export type ChatLintPath = ChatLintContext['path'];
-
 /** What a text being written is checked as. */
 export interface ChatLintSource {
   readonly text: Signal<string>;
@@ -69,8 +65,6 @@ export interface ChatLintSource {
   readonly sendFrom: Signal<string>;
   /** The game system rolls in it are made with. */
   readonly gameType: Signal<string>;
-  /** Whether it is typed into chat or sent from a palette, which fill references in differently. */
-  readonly path: ChatLintPath | (() => ChatLintPath);
   /** Whether it is one message, or a palette of lines. */
   readonly mode?: ChatSyntaxMode;
   /** The tab it is said in, whose rolls fill in a `{目標値}` in it; none where that is not told. */
@@ -314,7 +308,6 @@ export class ChatLintService {
     for (const cutIn of cutIns) this.objectChange.versionOf(cutIn.identifier)();
     const tableCommands = this.diceTableCommands();
     const gameType = source.gameType();
-    const path = typeof source.path === 'function' ? source.path() : source.path;
 
     const aims = new Map<string, Signal<{ aimed: GatheredAim; pick: AimPick | null }>>();
     const aimFor = (line: string) => {
@@ -343,13 +336,13 @@ export class ChatLintService {
     };
     const fill = (text: string, target?: GameCharacter): string => {
       // A line said as no piece has no sheet to fill in from, but the number to beat is the tab's.
-      if (path === 'chatWindow' && !speaker && !target) {
+      if (!speaker && !target) {
         return fillTargetCount(
           fillTargetNumber(text, () => toBeat()),
           countFor(text)
         );
       }
-      return this.filled(text, speaker, target, variables, path === 'chatWindow', toBeat, countFor(text));
+      return this.filled(text, speaker, target, variables, true, toBeat, countFor(text));
     };
     const sent = (message: TextRange): string => {
       const line = scan().text.slice(message.from, message.to);
@@ -367,7 +360,6 @@ export class ChatLintService {
     const countAt = (site: ReferenceSite) => countFor(lineAt(site));
 
     return {
-      path,
       sentLater: source.mode === 'palette',
       speaker,
       targets,
@@ -384,7 +376,7 @@ export class ChatLintService {
         const typed = scan().text.slice(site.from, site.to);
         const target = firstTargetOf(lineAt(site));
         if (site.targeted && !target) return null;
-        if (!site.targeted && !speaker && path === 'chatWindow') {
+        if (!site.targeted && !speaker) {
           if (!isTargetNumberReference(site.name) && !isTargetCountReference(site.name)) return null;
           const filled = fillTargetCount(
             fillTargetNumber(typed, () => toBeat()),
@@ -528,15 +520,7 @@ export class ChatLintService {
   }
 
   private portraitsOf(speaker: GameCharacter | null): ImageNameEntry[] {
-    const data = speaker?.imageDataElement;
-    if (!data) return [];
-    const entries: ImageNameEntry[] = [];
-    for (const child of data.children) {
-      if (!(child instanceof DataElement)) continue;
-      const image = this.imageStorage.get(child.value as string);
-      entries.push({ label: portraitNameOf(child), identifier: image ? image.identifier : '' });
-    }
-    return entries;
+    return portraitEntriesOf(speaker, (identifier) => this.imageStorage.get(identifier)?.identifier);
   }
 
   /**

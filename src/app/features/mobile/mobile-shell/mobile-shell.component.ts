@@ -43,7 +43,7 @@ import {
   mobileMenuSections,
   MobileMenuTile,
 } from '@axe/features/mobile/mobile-shell/mobile-menu-items';
-import { ObjectPanelService } from '@axe/features/panels/object-panel.service';
+import { ChatPaletteShowService } from '@axe/features/panels/chat-palette-show.service';
 import { RoomPanelService } from '@axe/features/panels/room-panel.service';
 import { CommandMarkComponent } from '@axe/ui/components/command-mark/command-mark.component';
 import { TranslocoModule } from '@jsverse/transloco';
@@ -63,7 +63,7 @@ export class MobileShellComponent {
   private readonly placing = inject(PlacingService);
   private readonly tabletopService = inject(TabletopService);
   private readonly activeCharacter = inject(ActiveCharacterService);
-  private readonly objectPanels = inject(ObjectPanelService);
+  private readonly paletteShow = inject(ChatPaletteShowService);
   private readonly objectStore = inject(ObjectStore);
   private readonly roomFiles = inject(RoomFilesService);
   private readonly rolePermission = inject(RolePermissionService);
@@ -274,7 +274,7 @@ export class MobileShellComponent {
     const identifier = this.activeCharacter.identifier();
     const character = identifier ? this.objectStore.get(identifier) : null;
     if (character instanceof GameCharacter && isOwnedByUser(character, PeerCursor.myCursor?.userId ?? '')) {
-      this.objectPanels.openChatPalette(character);
+      this.paletteShow.show(character);
       return;
     }
     this.openCharacterList();

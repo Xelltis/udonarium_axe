@@ -11,6 +11,7 @@ import { HAND_REVEALS } from '@axe/domain/card/hand-reveal';
 import { buffKindMarkOf, buffKindOf } from '@axe/domain/character/buff-kind';
 import { BuffManager } from '@axe/domain/character/buff-manager';
 import { buffEffectTimingOf, buffTimingOf, writeBuffEffectTiming } from '@axe/domain/character/buff-timing';
+import { usePortraitFolder } from '@axe/domain/character/character-portrait';
 import {
   captureDefaults,
   clearDefaults,
@@ -22,6 +23,16 @@ import {
 import { GameCharacter } from '@axe/domain/character/game-character';
 import { pictureEffectPresetOf, readPictureEffects } from '@axe/domain/character/picture-effect';
 import { pictureLookOf } from '@axe/domain/character/picture-look-of';
+import {
+  addPortraitFolder,
+  portraitFolderInUse,
+  portraitFolderOf,
+  portraitFoldersOf,
+  portraitScaleOf,
+  putPortraitsIn,
+  setFolderPiece,
+  setPortraitScale,
+} from '@axe/domain/character/portrait-folders';
 import { hidesNumberOnChange, playsEffectOnChange } from '@axe/domain/character/resource-feedback';
 import { StatusAccessor } from '@axe/domain/character/status-accessor';
 import { decodeStatusAilment, newStatusAilment, withRounds } from '@axe/domain/character/status-ailment';
@@ -108,6 +119,32 @@ describe('save and load round trip', () => {
       const answered = store.get(reactions[0].messageIdentifier);
       expect(answered).toBeInstanceOf(ChatMessage);
       expect((answered as ChatMessage).text).toBe('扉の向こうで音がした');
+    });
+  });
+
+  describe('the folders of a character’s portraits', () => {
+    it('come back with the pictures in them, the one in use, and how large the character stands', () => {
+      const character = GameCharacter.create('変身する人', 1, 'plain');
+      try {
+        const images = character.imageDataElement!;
+        const changed = images.appendChild(DataElement.create('imageIdentifier', 'changed', { type: 'image' }, ''))!;
+        const name = '変身 "後" <&>';
+        addPortraitFolder(images, name);
+        putPortraitsIn([changed], name);
+        setFolderPiece(images, name, 'changed');
+        usePortraitFolder(character, name);
+        setPortraitScale(images, 0.8);
+
+        // The list of pictures alone, as the parser here refuses the names of some of a sheet's attributes.
+        const again = serializer.parseXml(serializer.toXml(images)) as DataElement;
+
+        expect(portraitFoldersOf(again)).toEqual([{ name, piece: 'changed' }]);
+        expect(again.children.map((picture) => portraitFolderOf(picture as DataElement))).toEqual(['', name]);
+        expect([portraitFolderInUse(again), portraitScaleOf(again)]).toEqual([name, 0.8]);
+        again.destroy();
+      } finally {
+        character.destroy();
+      }
     });
   });
 

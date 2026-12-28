@@ -22,7 +22,6 @@ describe('lintChatSyntax', () => {
 
   function contextOf(overrides: Partial<ChatLintContext> = {}): ChatLintContext {
     return {
-      path: 'chatWindow',
       speaker,
       targets: [],
       isGameMaster: false,
@@ -125,11 +124,11 @@ describe('lintChatSyntax', () => {
     });
 
     it('finds nothing in a palette line aimed at targets with none picked out yet, as they are picked as it is sent', () => {
-      const palette = { path: 'palette' as const, sentLater: true, hasEffect: () => true, hasEffectTarget: false };
+      const palette = { sentLater: true, hasEffect: () => true, hasEffectTarget: false };
       expect(codes('t:HP-1', palette)).toEqual([]);
       expect(codes('2d6+t{HP}', palette)).toEqual([]);
       expect(codes('《斬撃》', palette)).toEqual([]);
-      expect(codes('《斬撃》', { ...palette, path: 'chatWindow', sentLater: false })).toEqual(['effect.noTarget']);
+      expect(codes('《斬撃》', { ...palette, sentLater: false })).toEqual(['effect.noTarget']);
       expect(codes('t:HP-1', { ...palette, sentLater: false })).toEqual(['target.none']);
     });
 
@@ -169,7 +168,7 @@ describe('lintChatSyntax', () => {
 
     it('finds marks that cannot be read as one way to aim the line, in a palette line as well', () => {
       const ready = { targets: [target] };
-      const palette = { ...ready, path: 'palette' as const, sentLater: true };
+      const palette = { ...ready, sentLater: true };
 
       expect(codes('t:HP-1 ta:HP-1', ready)).toEqual(['target.mixed', 'target.mixed']);
       expect(codes('2d6 t:rand2 t:rand3', palette)).toEqual(['target.picks', 'target.picks']);
@@ -193,17 +192,15 @@ describe('lintChatSyntax', () => {
   });
 
   describe('references', () => {
-    it('finds one nothing answers, kept as typed in chat and emptied from a palette', () => {
+    it('finds one nothing answers, kept as typed but where it is added to a roll', () => {
       expect(lint('{気力}')[0]).toMatchObject({ code: 'ref.unknownKept', params: { name: '気力' } });
-      expect(codes('{気力}', { path: 'palette' })).toEqual(['ref.unknownEmptied']);
       expect(codes('2d6+1{加護}')).toEqual(['ref.unknownEmptied']);
       expect(codes('やった{歓喜}')).toEqual(['ref.unknownKept']);
       expect(codes('{HP}', { referenceValue: () => '10' })).toEqual([]);
     });
 
-    it('tells of a number to beat with no roll yet to fill it in, which is kept as typed from a palette too', () => {
+    it('tells of a number to beat with no roll yet to fill it in, which is kept as typed', () => {
       expect(codes('2d6>={目標値}')).toEqual(['ref.targetNumberNone']);
-      expect(codes('2d6>={目標値}', { path: 'palette' })).toEqual(['ref.targetNumberNone']);
       expect(codes('2d6>={目標値}', { referenceValue: () => '14' })).toEqual([]);
       expect(codes('2d6>={目標値}', { speaker: null })).toEqual(['ref.targetNumberNone']);
     });
@@ -216,10 +213,10 @@ describe('lintChatSyntax', () => {
       const unknown = ['ref.unknownKept', 'ref.unknownEmptied', 'ref.noSpeaker'];
       const told = [
         codes('2d6+{対象数} t:', { targets: [target] }),
-        codes('2d6+{対象数} t:範囲', { targets: [target], path: 'palette' }),
+        codes('2d6+{対象数} t:範囲', { targets: [target] }),
         codes('2d+10{対象数} t:', { targets: [target] }),
         codes(':MP-{対象数}*2'),
-        codes(':MP-{対象数}*2', { path: 'palette' }),
+        codes(':MP-{対象数}*2'),
         codes('{対象数}', { speaker: null }),
       ].flat();
 
@@ -231,14 +228,14 @@ describe('lintChatSyntax', () => {
       expect(codes('2d6>=t{防護} {対象数}体', { targets: [target], referenceValue: () => '3' })).toEqual([]);
       expect(codes(':MP-{対象数} t:HP-1', { targets: [target], referenceValue: () => '1' })).toEqual([]);
       expect(codes('2d6+{対象数} t:')).toEqual(['target.none']);
-      expect(codes('2d6+{対象数} t:', { path: 'palette', sentLater: true })).toEqual([]);
+      expect(codes('2d6+{対象数} t:', { sentLater: true })).toEqual([]);
     });
 
     it('tells that the count of pieces comes to nought in a line aimed at nobody, as for a number to beat with nothing to fill it', () => {
       expect(lint(':MP-{対象数}*2')).toEqual([
         expect.objectContaining({ severity: 'info', code: 'ref.targetCountNone', from: 4, to: 9 }),
       ]);
-      expect(codes(':MP-{対象数}*2', { path: 'palette', referenceValue: () => '0' })).toEqual(['ref.targetCountNone']);
+      expect(codes(':MP-{対象数}*2', { referenceValue: () => '0' })).toEqual(['ref.targetCountNone']);
       expect(codes('{対象数}体', { speaker: null })).toEqual(['ref.targetCountNone']);
     });
 
@@ -253,7 +250,7 @@ describe('lintChatSyntax', () => {
       const answered = { speakerFilled, referenceValue: () => '2d6+t{防御}' };
 
       expect(codes('{攻撃}', answered)).toEqual(['target.none']);
-      expect(codes('{攻撃}', { ...answered, path: 'palette', sentLater: true })).toEqual([]);
+      expect(codes('{攻撃}', { ...answered, sentLater: true })).toEqual([]);
       expect(codes('{攻撃}', { ...answered, targets: [target] })).toEqual([]);
       const portraits = () => [{ label: '笑顔', identifier: 'id-smile' }];
       expect(codes('{攻撃} @笑顔', { ...answered, portraits, targets: [target] })).toEqual(['portrait.lostByTarget']);
@@ -780,7 +777,7 @@ describe('lintChatSyntax', () => {
 
   it('checks each line of a palette as a message of its own', () => {
     const text = '//x=1\n:気力-1\n:HP-1';
-    const found = lintChatSyntax(scanChatSyntax(text, 'palette'), contextOf({ path: 'palette' }));
+    const found = lintChatSyntax(scanChatSyntax(text, 'palette'), contextOf({}));
     expect(found.map((each) => [each.code, text.slice(each.from, each.to)])).toEqual([
       ['res.unknownStatus', ':気力-1'],
     ]);
@@ -876,10 +873,11 @@ describe('lintChatSyntax', () => {
 
   describe('the variables a palette sets', () => {
     const lintPalette = (text: string, overrides: Partial<ChatLintContext> = {}) =>
-      lintChatSyntax(
-        scanChatSyntax(text, 'palette'),
-        contextOf({ path: 'palette', sentLater: true, ...overrides })
-      ).map((found) => [found.code, found.severity, text.slice(found.from, found.to)]);
+      lintChatSyntax(scanChatSyntax(text, 'palette'), contextOf({ sentLater: true, ...overrides })).map((found) => [
+        found.code,
+        found.severity,
+        text.slice(found.from, found.to),
+      ]);
 
     it('finds a name set again and a line that is no variable', () => {
       expect(lintPalette('//X=1\n//X=2\n//攻撃=')).toEqual([

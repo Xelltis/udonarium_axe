@@ -106,6 +106,12 @@ export class SceneVeil {
   private readonly lifted = this.liftedOut();
   private readonly glowing = this.glowLight();
   private readonly mirrored = colourNode(this.mirror.node.mul(this.lifted));
+  /**
+   * What is laid over every material taken in one way, by the way; see {@link cover}. Materials alike
+   * but for their pictures and colours are drawn by one shader only where they wear the very same
+   * nodes, and working a shader out takes the page longer than all else in putting a model on the table.
+   */
+  private readonly laid = new Map<string, Node>();
 
   /**
    * As many lamps as the scene has slots for lights of its own, and then as many as effects may throw
@@ -205,30 +211,58 @@ export class SceneVeil {
    * own, and with nothing to mirror would stand dark.
    */
   cover(material: Material, taking: DarknessTaking, moonlit: boolean, mirrors = false): void {
-    const node = material as NodeMaterial;
-    const night = (colour: Node<'vec3'>) => (moonlit ? this.byMoonlight(colour) : colour);
-    if (taking === 'lit' || taking === 'lamps') {
+    const byLight = taking === 'lit' || taking === 'lamps';
+    if (byLight) {
       litByLamps(material);
       if (
         material instanceof MeshLambertNodeMaterial ||
         material instanceof MeshStandardNodeMaterial ||
         material instanceof MeshToonNodeMaterial
       ) {
-        const lifted =
-          taking === 'lit' ? diffuseColor.rgb.mul(this.lifted.sub(this.ambientNode())) : colourNode(vec3(0));
-        const seen = moonlit ? lifted : lifted.add(diffuseColor.rgb.mul(this.turnedLit));
-        const own = material.emissive.getHex() === 0 ? seen : seen.add(materialEmissive);
-        material.emissiveNode = mirrors && material instanceof MeshStandardNodeMaterial ? own.add(this.mirrored) : own;
+        const glows = material.emissive.getHex() !== 0;
+        const mirroring = mirrors && material instanceof MeshStandardNodeMaterial;
+        material.emissiveNode = this.shared(`lift:${taking}|${moonlit}|${glows}|${mirroring}`, () =>
+          this.liftOf(taking, moonlit, glows, mirroring)
+        );
       }
-      node.outputNode = this.fogged(vec4(night(output.rgb).add(this.glowing.mul(LYING_SHARE)), output.a));
-    } else if (taking === 'glow') {
-      node.outputNode = this.fogged(vec4(output.rgb, output.a));
-    } else if (taking === 'undimmed') {
-      node.outputNode = this.fogged(vec4(night(output.rgb), output.a));
-    } else {
-      node.outputNode = this.fogged(
-        vec4(night(output.rgb.mul(vec3(this.lifted).add(this.lamplit))).add(this.glowing), output.a)
-      );
+    }
+    (material as NodeMaterial).outputNode = this.shared(`output:${byLight ? 'lit' : taking}|${moonlit}`, () =>
+      this.outputOf(taking, moonlit)
+    );
+  }
+
+  /** The nodes laid in one way, worked out the first time something is taken in it. */
+  private shared<T extends Node>(way: string, lay: () => T): T {
+    const known = this.laid.get(way) as T | undefined;
+    if (known) return known;
+    const laid = lay();
+    this.laid.set(way, laid);
+    return laid;
+  }
+
+  /** The light a lit material is lifted out of the dark by, besides what the scene's lights give it, with the glow it was made with where it `glows`. */
+  private liftOf(taking: 'lit' | 'lamps', moonlit: boolean, glows: boolean, mirroring: boolean): Node<'vec3'> {
+    const lifted = taking === 'lit' ? diffuseColor.rgb.mul(this.lifted.sub(this.ambientNode())) : colourNode(vec3(0));
+    const seen = moonlit ? lifted : lifted.add(diffuseColor.rgb.mul(this.turnedLit));
+    const own = glows ? seen.add(materialEmissive) : seen;
+    return mirroring ? own.add(this.mirrored) : own;
+  }
+
+  /** What a material puts out once the darkness and the veil are laid over what it was drawn as. */
+  private outputOf(taking: DarknessTaking, moonlit: boolean): Node<'vec4'> {
+    const night = (colour: Node<'vec3'>) => (moonlit ? this.byMoonlight(colour) : colour);
+    switch (taking) {
+      case 'lit':
+      case 'lamps':
+        return this.fogged(vec4(night(output.rgb).add(this.glowing.mul(LYING_SHARE)), output.a));
+      case 'glow':
+        return this.fogged(vec4(output.rgb, output.a));
+      case 'undimmed':
+        return this.fogged(vec4(night(output.rgb), output.a));
+      case 'unlit':
+        return this.fogged(
+          vec4(night(output.rgb.mul(vec3(this.lifted).add(this.lamplit))).add(this.glowing), output.a)
+        );
     }
   }
 

@@ -74,12 +74,18 @@ export type HotbarPayload =
   /**
    * A piece changing what it looks like. A part left at its "leave it" value is not touched: the
    * effects on its picture are left alone unless `pictureEffect` lays those `pictureEffectCode`
-   * names in place of the ones laid before, or takes every one off.
+   * names in place of the ones laid before, or takes every one off. The picture and the portrait are
+   * kept by the image they were chosen as beside their numbers, for them to be found again once the
+   * character's pictures stand in another order; `folder` is the folder of portraits taken into use,
+   * empty for all of them, and null to keep the one in use.
    */
   | {
       kind: 'appearance';
       image: number;
+      imagePicture: string;
       portrait: number;
+      portraitPicture: string;
+      folder: string | null;
       size: number;
       pictureEffect: PictureEffectAction;
       pictureEffectCode: string;
@@ -167,7 +173,10 @@ export function defaultHotbarPayload(kind: HotbarSlotKind): HotbarPayload {
       return {
         kind: 'appearance',
         image: KEEP_INDEX,
+        imagePicture: '',
         portrait: KEEP_INDEX,
+        portraitPicture: '',
+        folder: null,
         size: KEEP_SIZE,
         pictureEffect: 'keep',
         pictureEffectCode: '',
@@ -247,7 +256,10 @@ export function parseHotbarPayload(kind: HotbarSlotKind, raw: unknown): HotbarPa
       return {
         kind: 'appearance',
         image: readChoice(held.image, fallback.image),
+        imagePicture: readString(held.imagePicture, fallback.imagePicture),
         portrait: readChoice(held.portrait, fallback.portrait),
+        portraitPicture: readString(held.portraitPicture, fallback.portraitPicture),
+        folder: typeof held.folder === 'string' ? held.folder : null,
         size: readIndex(held.size, fallback.size),
         pictureEffect: readOneOf(held.pictureEffect, PICTURE_EFFECT_ACTIONS, fallback.pictureEffect),
         pictureEffectCode: readString(held.pictureEffectCode, fallback.pictureEffectCode),

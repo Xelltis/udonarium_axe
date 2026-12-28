@@ -9,7 +9,7 @@ test.describe('the turn on the player tools', () => {
     await waitAppReady(page);
     await takeSeat(page, 'PL');
     const bar = page.locator('pl-toolbar');
-    const owned = bar.locator('[title="所有キャラクター一覧"]');
+    const owned = bar.locator('[aria-label="所有キャラクター一覧"]');
     await expect(owned).toBeVisible({ timeout: 10000 });
     await owned.click();
     const claimable = page.getByTestId('claimable-character').first();

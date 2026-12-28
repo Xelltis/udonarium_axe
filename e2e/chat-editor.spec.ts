@@ -8,7 +8,7 @@ import {
   emptyEditor,
   expectChatText,
   openChatSettingsMenuItem,
-  rightClickPiece,
+  openPalette,
   waitAppReady,
 } from './helpers';
 
@@ -429,9 +429,7 @@ test.describe('the palette written in the editor', () => {
   }) => {
     await withEditor(page);
     await createCharacter(page);
-    await rightClickPiece(page.locator('game-character').last());
-    await page.locator('context-menu').getByText('チャットパレットを表示').click();
-    const palette = page.locator('chat-palette');
+    const palette = await openPalette(page, page.locator('game-character').last());
     await palette.getByRole('button', { name: '編集', exact: true }).click();
     const editor = palette.locator('[data-chat-palette-editor] .ProseMirror');
     await expect(editor).toBeVisible({ timeout: 10000 });
@@ -446,7 +444,9 @@ test.describe('the palette written in the editor', () => {
     await palette.getByRole('button', { name: '編集', exact: true }).click();
     await expect(editor).toBeVisible();
     const checkedTab = () =>
-      palette.locator('input[name^="chat-tab"]:checked').evaluate((input) => input.parentElement!.textContent!.trim());
+      page
+        .locator('chat-window input[name^="chat-tab"]:checked')
+        .evaluate((input) => input.parentElement!.textContent!.trim());
     const tab = await checkedTab();
 
     // The editor takes up the caret the browser moved only once it hears of the move, which a busy
@@ -491,9 +491,7 @@ test.describe('the palette opened for editing', () => {
   test('opens the editor at about where the list was scrolled to', async ({ page }) => {
     await withEditor(page);
     await createCharacter(page);
-    await rightClickPiece(page.locator('game-character').last());
-    await page.locator('context-menu').getByText('チャットパレットを表示').click();
-    const palette = page.locator('chat-palette');
+    const palette = await openPalette(page, page.locator('game-character').last());
     await palette.getByRole('button', { name: '編集', exact: true }).click();
     const editor = palette.locator('[data-chat-palette-editor] .ProseMirror');
     await expect(editor).toBeVisible({ timeout: 10000 });

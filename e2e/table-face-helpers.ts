@@ -27,12 +27,7 @@ export async function showWall(page: Page, wallName: string, key: string) {
   // gone into the room: two to four seconds beside a table drawn in software through WebGPU, longer
   // while other specs run beside it.
   await expect(picker).toHaveCount(0, { timeout: 15000 });
-  await settings
-    .locator('div')
-    .filter({ has: page.getByRole('img', { name: `${wallName}画像`, exact: true }) })
-    .last()
-    .getByRole('checkbox', { name: '表示', exact: true })
-    .check();
+  await settings.getByRole('checkbox', { name: `${wallName} 表示`, exact: true }).check();
   await closePanels(page);
 }
 

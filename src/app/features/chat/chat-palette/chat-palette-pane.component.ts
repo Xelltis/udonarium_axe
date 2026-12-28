@@ -1,0 +1,282 @@
+import { NgTemplateOutlet } from '@angular/common';
+import {
+  afterNextRender,
+  afterRenderEffect,
+  ChangeDetectionStrategy,
+  Component,
+  computed,
+  DestroyRef,
+  ElementRef,
+  inject,
+  Injector,
+  input,
+  output,
+  signal,
+  viewChild,
+} from '@angular/core';
+import { PieceNameService } from '@axe/application/character/piece-name.service';
+import type { PaletteLinePicked } from '@axe/application/chat/chat-palette-registry.service';
+import { TRANSLATE_FN } from '@axe/application/i18n/translate.token';
+import { ObjectChangeService } from '@axe/application/sync/object-change.service';
+import { VisionService } from '@axe/application/tabletop/vision.service';
+import { TurnOrderService } from '@axe/application/turn/turn-order.service';
+import { ContextMenuService } from '@axe/application/ui/context-menu.service';
+import { ObjectStore } from '@axe/core/sync/object-store';
+import { GameCharacter } from '@axe/domain/character/game-character';
+import { chatColorOf } from '@axe/domain/chat/chat-color';
+import { PeerCursor } from '@axe/domain/peer/peer-cursor';
+import type { ChatPickRow } from '@axe/features/chat/chat-input/chat-pick-list';
+import { ChatPickListComponent } from '@axe/features/chat/chat-input/chat-pick-list.component';
+import { ChatPaletteColumnComponent } from '@axe/features/chat/chat-palette/chat-palette-column.component';
+import { PaletteDesk, type PaletteOut } from '@axe/features/chat/chat-palette/palette-desk';
+import { AnchoredPopover } from '@axe/ui/anchored-popover';
+import { UiEmptyStateComponent } from '@axe/ui/components/empty-state/empty-state.component';
+import { SafePipe } from '@axe/ui/pipes/safe.pipe';
+import { TranslocoModule } from '@jsverse/transloco';
+
+/** The size the list of pieces to add is given, as the lists of a chat box are. */
+const PIECE_LIST_FIT = { width: 260, minHeight: 180 } as const;
+
+/**
+ * The palettes a window has out: a row of the pieces they belong to, by name, to turn from one to
+ * another and to get another out, and under it the palette turned to. A crowd played from one palette
+ * stands in the row as one, with a row to choose which of them says the lines, or all.
+ *
+ * What the lines pressed in it are put in is the window's to say, one box for all of them: each is
+ * told with the pieces that say it.
+ */
+@Component({
+  changeDetection: ChangeDetectionStrategy.OnPush,
+  selector: 'chat-palette-pane',
+  templateUrl: './chat-palette-pane.component.html',
+  host: { class: '@container flex min-h-0 min-w-0 flex-col', 'data-testid': 'chat-palette-pane' },
+  imports: [
+    ChatPaletteColumnComponent,
+    ChatPickListComponent,
+    NgTemplateOutlet,
+    SafePipe,
+    TranslocoModule,
+    UiEmptyStateComponent,
+  ],
+})
+export class ChatPalettePaneComponent {
+  private readonly objectStore = inject(ObjectStore);
+  private readonly objectChange = inject(ObjectChangeService);
+  private readonly turnOrder = inject(TurnOrderService);
+  private readonly vision = inject(VisionService);
+  private readonly injector = inject(Injector);
+  private readonly contextMenu = inject(ContextMenuService);
+  protected readonly names = inject(PieceNameService);
+  private readonly t = inject(TRANSLATE_FN);
+
+  /** The palettes out, which the window keeps. */
+  readonly desk = input.required<PaletteDesk>();
+
+  /** The chat tab the lines are said in, whose rolls fill in a `{目標値}` being written. */
+  readonly tabIdentifier = input('');
+
+  /** The line in the window's box, picked out in the palette it stands in. */
+  readonly pressed = input<PaletteLinePicked | null>(null);
+
+  /** The identifier of whoever writes in the box the lines go into; null where there is no telling. */
+  readonly speaker = input<string | null>(null);
+
+  /** Whom the box is to speak as: the piece whose palette is turned to, or this seat itself again. */
+  readonly speakAs = output<string>();
+
+  /** A line to say, pressed. */
+  readonly picked = output<PaletteLinePicked>();
+
+  /** A line taken from a search with Enter, to be put in the box with the caret after it. */
+  readonly pickedByKey = output<PaletteLinePicked>();
+
+  /** A line to say at one press, from the mark at its end. */
+  readonly said = output<PaletteLinePicked>();
+
+  /** The last palette out put away from the row of names, for the window to put the empty pane away with it. */
+  readonly lastPutAway = output();
+
+  /** Whether the pane is a strip wider than it is high, the lines running on in columns under one row for the rest. */
+  readonly flows = input(false);
+
+  protected readonly column = viewChild(ChatPaletteColumnComponent);
+  private readonly addButton = viewChild<ElementRef<HTMLElement>>('addButton');
+  private readonly pieceList = viewChild('pieceList', { read: ChatPickListComponent });
+
+  private readonly pieceTabs = viewChild<ElementRef<HTMLElement>>('pieceTabs');
+
+  constructor() {
+    inject(DestroyRef).onDestroy(() => this.closePieces());
+    afterRenderEffect(() => {
+      this.desk().turned();
+      this.pieceTabs()
+        ?.nativeElement.querySelector('[data-shown]')
+        ?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+    });
+  }
+
+  /** The palette drawn: the one turned to, or none. */
+  protected readonly shown = computed<PaletteOut[]>(() => {
+    const turned = this.desk().turned();
+    return turned ? [turned] : [];
+  });
+
+  /** The piece whose turn it is, by its identifier; empty for none. */
+  protected readonly onTurn = computed(() => {
+    this.objectChange.versionOf('TurnState')();
+    return this.turnOrder.currentIdentifier ?? '';
+  });
+
+  /** The palettes out as the row over the lines names them. */
+  protected readonly tabs = computed(() => {
+    this.objectChange.fileVersion();
+    const turned = this.desk().turned();
+    const onTurn = this.onTurn();
+    return this.desk()
+      .out()
+      .map((out) => {
+        const { piece, crowd } = out;
+        this.objectChange.versionOf(piece.identifier)();
+        return {
+          out,
+          key: crowd?.name ?? piece.identifier,
+          name: crowd?.name ?? this.names.shown(piece),
+          url: piece.imageFile?.url ?? '',
+          ink: chatColorOf(piece, 0),
+          shown: out === turned,
+          onTurn: (crowd?.members ?? [{ piece }]).some((member) => member.piece.identifier === onTurn),
+        };
+      });
+  });
+
+  protected readonly sayerClass =
+    'border-ui-border-panel bg-ui-input text-ui-text hover:bg-ui-hover aria-pressed:border-ui-accent aria-pressed:bg-ui-accent-solid rounded-ui-sm relative m-0 flex h-6.5 min-w-8 cursor-pointer items-center justify-center border border-solid px-2 py-0 text-[12.5px] whitespace-nowrap hover:shadow-none aria-pressed:text-white pointer-coarse:h-9 pointer-coarse:min-w-11';
+
+  /** The piece whose palette is turned to, as one to write as, and whether the box speaks as it now. */
+  protected readonly voice = computed(() => {
+    const speaker = this.speaker();
+    const piece = this.desk().turned()?.piece;
+    if (speaker === null || !piece) return null;
+    return { identifier: piece.identifier, name: this.names.shown(piece), speaking: speaker === piece.identifier };
+  });
+
+  /** Has the box speak as the piece whose palette is turned to, or as this seat again where it does. */
+  protected toggleVoice({ identifier, speaking }: { identifier: string; speaking: boolean }): void {
+    this.speakAs.emit(speaking ? PeerCursor.myCursor.identifier : identifier);
+  }
+
+  /** Puts a palette away from its name, whichever is turned to, and has the window know once none is left. */
+  protected putAway(out: PaletteOut): void {
+    this.afterPuttingAway(() => this.desk().putAway(out.piece.identifier));
+  }
+
+  /** Puts a palette away with the middle button, as a tab of a browser is closed. */
+  protected putAwayByWheel(event: MouseEvent, out: PaletteOut): void {
+    if (event.button !== 1) return;
+    event.preventDefault();
+    this.putAway(out);
+  }
+
+  /** Lists what of the palettes to put away, on a right-click on a name. */
+  protected openMenuOf(event: MouseEvent, { out, name }: { out: PaletteOut; name: string }): void {
+    event.preventDefault();
+    const isOnly = this.desk().out().length < 2;
+    const said = (key: string) => this.t(`feature.chat.palette.${key}`);
+    this.contextMenu.open(
+      { x: event.clientX, y: event.clientY },
+      [
+        { name: said('close'), action: () => this.putAway(out) },
+        { name: said('closeOthers'), enabled: !isOnly, action: () => this.desk().putOthersAway(out) },
+        { name: said('closeAll'), action: () => this.afterPuttingAway(() => this.desk().putAllAway()) },
+      ],
+      name
+    );
+  }
+
+  private afterPuttingAway(put: () => void): void {
+    put();
+    if (this.desk().out().length === 0) this.lastPutAway.emit();
+  }
+
+  /** The first letter of a name, drawn where a piece has no picture. */
+  protected initialOf(name: string): string {
+    return [...name.trim()][0] ?? '';
+  }
+
+  /** The line picked out in the palette drawn, or -1 for none: the one last pressed, while its palette is the one turned to. */
+  protected lineOf(): number {
+    const pressed = this.pressed();
+    const turned = this.desk().turned();
+    if (!pressed || !turned) return -1;
+    const kind = turned.crowd?.members.map(({ piece }) => piece.identifier) ?? [turned.piece.identifier];
+    return pressed.sayers.some((sayer) => kind.includes(sayer)) ? pressed.row.lineIndex : -1;
+  }
+
+  private readonly piecesPopover = signal<AnchoredPopover | null>(null);
+  protected readonly choosingPieces = computed(() => this.piecesPopover()?.isOpen() ?? false);
+
+  /**
+   * The pieces whose palettes this seat may get out, those on the table before the rest, ticked where
+   * they are out. Read only while the list of them stands open, as it goes by every piece there is.
+   */
+  protected readonly pieceRows = computed<ChatPickRow[]>(() => {
+    if (!this.choosingPieces()) return [];
+    this.objectChange.collectionOf(GameCharacter.aliasName)();
+    this.objectChange.trackMyCursor();
+    const desk = this.desk();
+    const rows = this.objectStore
+      .getObjects<GameCharacter>(GameCharacter)
+      .filter(
+        (piece) =>
+          piece.location.name !== 'graveyard' &&
+          (desk.has(piece.identifier) || (desk.mayOpen(piece) && this.vision.mayBeNamed(piece)))
+      )
+      .map((piece) => ({ piece, onTable: piece.location.name === 'table' }))
+      .sort((a, b) => Number(b.onTable) - Number(a.onTable));
+    return rows.map(({ piece, onTable }) => ({
+      id: piece.identifier,
+      name: this.names.shown(piece),
+      face: { url: piece.imageFile?.url ?? '', ink: chatColorOf(piece, 0) },
+      group: this.t(onTable ? 'feature.gmTools.npcBar.scope_table' : 'feature.gmTools.npcBar.scope_away'),
+      ticked: desk.has(piece.identifier),
+    }));
+  });
+
+  /** Opens the list of the pieces whose palettes may be got out, or closes it. */
+  protected togglePieces(): void {
+    if (this.choosingPieces()) {
+      this.closePieces();
+      return;
+    }
+    const anchor = this.addButton()?.nativeElement;
+    if (!anchor) return;
+    const popover = new AnchoredPopover(
+      () => anchor,
+      () => this.pieceList()?.panel().nativeElement ?? null,
+      PIECE_LIST_FIT
+    );
+    if (!popover.show()) return;
+    this.piecesPopover.set(popover);
+    afterNextRender(() => popover.place(), { injector: this.injector });
+  }
+
+  private closePieces(): void {
+    const popover = this.piecesPopover();
+    popover?.close();
+    popover?.destroy();
+    this.piecesPopover.set(null);
+  }
+
+  /** Gets the palette of the piece picked out, and turns to it. */
+  protected pickPiece(identifier: string): void {
+    this.closePieces();
+    this.desk().open(identifier);
+  }
+
+  /** Gets the palette of a piece out beside the others, or puts it away, the list staying open for more. */
+  protected tickPiece(identifier: string): void {
+    const desk = this.desk();
+    if (desk.has(identifier)) desk.putAway(identifier);
+    else desk.open(identifier);
+  }
+}

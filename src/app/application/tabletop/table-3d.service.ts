@@ -124,11 +124,19 @@ const RESTARTS = 3;
 /** How often a flickering light the scene lights itself is brightened and dimmed, as the page redraws its own. */
 const FLICKER_INTERVAL_MS = 50;
 
+/** How long models about to come are waited for once the rest of the first table is drawn; see {@link Table3dService.whenFitToShow}. */
+const MODELS_GRACE_MS = 1000;
+
 /** Asks which interfaces this browser can draw the table through. */
 export const TABLE_GRAPHICS = new InjectionToken<() => Promise<TableGraphics>>('table graphics', {
   providedIn: 'root',
   factory: () => () => tableGraphicsOf(),
 });
+
+/** Whether a browser can draw the table at all. */
+function canDraw(graphics: TableGraphics): boolean {
+  return graphics.webgpu || graphics.webgl2;
+}
 
 /**
  * How far an open door's middle has gone from where it stands shut, on the board: moved as the door's
@@ -159,6 +167,7 @@ export class Table3dService {
   private readonly camera = inject(TableCameraService);
   private readonly eyes = inject(TableEyeService);
   private readonly injector = inject(Injector);
+  private readonly destroyRef = inject(DestroyRef);
   private readonly images = inject(ImageService);
   private readonly objectChange = inject(ObjectChangeService);
   private readonly vision = inject(VisionService);
@@ -709,16 +718,25 @@ export class Table3dService {
   /** The page's grid, laid over the board on the canvas, or null while the page draws none. */
   private readonly grid = signal<Table3dGrid | null>(null);
   private starting: Promise<unknown> | null = null;
-  private readonly idleWaiters: (() => void)[] = [];
+  /** Whether the engine is to ready what nobody has asked for yet; see {@link readyTheRest}. */
+  private restWanted = false;
+  /** Those waiting for the canvas to settle, each with whether it waits for the models still to come too. */
+  private readonly idleWaiters: { readonly settle: () => void; readonly forModels: boolean }[] = [];
+  /** What the browser can draw through, asked before the first canvas is given; a canvas made after asks again. */
+  private graphicsAhead: Promise<TableGraphics> | null = null;
+  /** The reading of the bundled models the table's pieces are drawn as, once the table is to be drawn at all. */
+  private modelReading: EffectRef | null = null;
+  /** The while the models about to come are waited for before the table is first shown, which is spent once. */
+  private modelsGrace: Promise<void> | null = null;
   /** Whether what moves by itself is drawn only as the frame waited for is drawn at once. */
   private motionHeld = false;
   private sceneHeldAt: number | null = null;
 
   constructor() {
-    if (untracked(this.renderer) !== 'none') this.loadSoon();
+    if (untracked(this.renderer) !== 'none') this.loadAhead();
     this.modelFits.onRead(() => setTimeout(() => this.settleIfIdle(), 0));
     this.bundledModels.onRead(() => setTimeout(() => this.settleIfIdle(), 0));
-    inject(DestroyRef).onDestroy(() => {
+    this.destroyRef.onDestroy(() => {
       for (const letGo of [...this.attached]) letGo();
     });
   }
@@ -768,6 +786,7 @@ export class Table3dService {
       this.engine = made;
       made.setDice(this.diceThrows);
       made.warmDice([...this.diceWarmed]);
+      if (this.restWanted) made.readyTheRest();
       made.onNeedsFrame(() => this.drawSoon(made));
       effects.push(...this.follow(made));
       made.onLost(() => this.restart());
@@ -834,6 +853,12 @@ export class Table3dService {
     this.engine?.warmDice(fresh);
   }
 
+  /** Has the graphics card readied for what nobody has asked for yet, now or once the engine has started; see {@link Table3dEngine.readyTheRest}. */
+  readyTheRest(): void {
+    this.restWanted = true;
+    this.engine?.readyTheRest();
+  }
+
   /**
    * Lends the canvas to a view that stands an eye among the pieces and shows the table's scene in
    * place of the table, until the function answered is called and the canvas goes back to the table.
@@ -863,13 +888,28 @@ export class Table3dService {
   }
 
   /**
-   * Loads the engine while the page has nothing else to do, so a table drawn on a canvas does not
-   * wait for it on opening.
+   * Sends for what the first canvas will want before there is one: the engine's code, what the browser
+   * can draw through and, where it can draw at all, the bundled models the pieces are drawn as. Each
+   * takes a while to come and none waits on another, nor on the page being laid out meanwhile.
    */
-  private loadSoon(): void {
-    const whenIdle =
-      typeof requestIdleCallback === 'function' ? requestIdleCallback : (run: () => void) => setTimeout(run, 0);
-    whenIdle(() => void this.loadEngines().catch(() => undefined));
+  private loadAhead(): void {
+    void this.loadEngines().catch(() => undefined);
+    const graphics = this.askGraphics();
+    this.graphicsAhead = graphics;
+    void graphics.then((given) => {
+      if (canDraw(given)) this.readBundledModels();
+    });
+  }
+
+  /** Reads the bundled models the pieces on the table in view are drawn as from now on, as each comes to be wanted. */
+  private readBundledModels(): void {
+    if (this.modelReading || this.destroyRef.destroyed) return;
+    this.modelReading = effect(
+      () => {
+        for (const identifier of this.pieces.missingModels()) this.bundledModels.read(identifier);
+      },
+      { injector: this.injector }
+    );
   }
 
   /** Has a fresh canvas made, a few times at most, for one whose drawing the graphics card let go. */
@@ -956,8 +996,29 @@ export class Table3dService {
 
   /** Settles once the canvas has drawn everything it was told, or at once while it has nothing to draw. */
   whenIdle(): Promise<void> {
-    return new Promise((resolve) => {
-      this.idleWaiters.push(resolve);
+    return this.whenSettled(true);
+  }
+
+  /**
+   * Settles once the table is fit to be shown first: everything the canvas was told drawn, and every
+   * model that has come. The models still on their way are waited for only where they are likely to
+   * come within {@link MODELS_GRACE_MS}, and no longer than that; past it their pieces are shown as
+   * their pictures and turn into the models as those come. They are many times larger than all the
+   * rest, and on a slow line the table would be kept from its reader for many times as long.
+   */
+  async whenFitToShow(): Promise<void> {
+    await this.whenSettled(false);
+    if (this.modelsToCome().length > 0 && this.bundledModels.remainingMs() <= MODELS_GRACE_MS) {
+      this.modelsGrace ??= new Promise<void>((resolve) => setTimeout(resolve, MODELS_GRACE_MS));
+      await Promise.race([this.whenIdle(), this.modelsGrace]);
+    }
+    await this.whenSettled(false);
+  }
+
+  /** Settles once the canvas has drawn everything it was told, the models still to come included or left out. */
+  private whenSettled(forModels: boolean): Promise<void> {
+    return new Promise((settle) => {
+      this.idleWaiters.push({ settle, forModels });
       this.settleIfIdle();
     });
   }
@@ -969,12 +1030,15 @@ export class Table3dService {
 
   private async start(canvas: HTMLCanvasElement): Promise<Table3dEngine | null> {
     if (untracked(this.renderer) === 'none') return null;
-    const graphics = await this.askGraphics();
+    const asked = this.graphicsAhead ?? this.askGraphics();
+    this.graphicsAhead = null;
+    const graphics = await asked;
     this.quality.knowGraphicsCard(graphics.hardware === true);
-    if (!graphics.webgpu && !graphics.webgl2) {
+    if (!canDraw(graphics)) {
       this.unavailable.set(true);
       return null;
     }
+    this.readBundledModels();
     this.unavailable.set(false);
     const forceWebGL = untracked(this.renderer) === 'three-webgl2' || !graphics.webgpu;
     const engine =
@@ -1039,12 +1103,6 @@ export class Table3dService {
             this.drawSoon(engine);
           }, FLICKER_INTERVAL_MS);
           onCleanup(() => clearInterval(timer));
-        },
-        { injector }
-      ),
-      effect(
-        () => {
-          for (const identifier of this.pieces.missingModels()) this.bundledModels.read(identifier);
         },
         { injector }
       ),
@@ -1161,8 +1219,12 @@ export class Table3dService {
   }
 
   private settleIfIdle(): void {
-    if (this.idleWaiters.length === 0 || !this.isSettled()) return;
-    for (const resolve of this.idleWaiters.splice(0)) resolve();
+    if (this.idleWaiters.length === 0 || this.drawingWith().length > 0) return;
+    const coming = this.modelsToCome().length > 0;
+    const kept = coming ? this.idleWaiters.filter(({ forModels }) => forModels) : [];
+    const settled = this.idleWaiters.filter((waiter) => !kept.includes(waiter));
+    this.idleWaiters.splice(0, this.idleWaiters.length, ...kept);
+    for (const { settle } of settled) settle();
   }
 
   /**
@@ -1189,14 +1251,24 @@ export class Table3dService {
    * the scene as it now stands, so a model read to be a joined wall has not been laid joined yet.
    */
   private settlingWith(): string[] {
+    const coming = this.modelsToCome();
+    return [...this.drawingWith(), ...(coming.length > 0 ? [`bundled models to come: ${coming.join(', ')}`] : [])];
+  }
+
+  /** The models bundled with the app that pieces are drawn as and that are still to come, none before the engine is there to draw them. */
+  private modelsToCome(): string[] {
+    if (this.engine === null) return [];
+    return untracked(() => this.pieces.missingModels()).filter((model) => this.bundledModels.isComing(model));
+  }
+
+  /** The part of {@link settlingWith} the canvas has at hand: all of it but the bundled models still to come. */
+  private drawingWith(): string[] {
     const busy: string[] = [];
     if (this.frame !== null && !this.frameForMotion) busy.push('a frame to draw');
     if (this.starting !== null) busy.push('starting');
     if (this.engine?.isLoading()) busy.push('the engine loading, or holding something back');
     if (this.modelFits.isReading) busy.push("models' files being read");
     if (this.engine === null) return busy;
-    const coming = untracked(() => this.pieces.missingModels()).filter((model) => this.bundledModels.isComing(model));
-    if (coming.length > 0) busy.push(`bundled models to come: ${coming.join(', ')}`);
     if (untracked(() => this.world()) !== this.laidWorld) busy.push('the scene not laid yet');
     return busy;
   }

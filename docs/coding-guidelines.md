@@ -42,7 +42,8 @@
 ### feature副作用
 
 - 各featureの`*-event-handler.service.ts`を`providedIn: 'root'`で書き、
-  `AppComponent`から`inject()`で自動起動する
+  `composition/started-with-screen.ts`の`START_ORDER`と、`started-in-main.ts`か`beside-main.ts`に足す。
+  `AppComponent`がその順に`inject()`して起動する（[architecture.md](architecture.md)の「composition root」）
 - 個別feature専用サービスを`app.component`に直書きしない（composition rootは束ねる役のみ）
 
 ### context-menu

@@ -2,7 +2,7 @@
   <ng-content />
   <button
     type="button"
-    class="rounded-ui-sm inline-flex cursor-pointer items-center gap-1 border border-solid border-white/25 bg-black/55 px-2 py-0.5 text-[11px] text-white backdrop-blur-sm transition-colors hover:bg-black/75 [&_.material-icons]:text-[14px]!"
+    class="rounded-ui-sm inline-flex cursor-pointer items-center gap-1 border border-solid border-white/25 bg-black/55 px-2 py-0.5 text-[11px] text-white [backdrop-filter:blur(8px)] transition-colors [-webkit-backdrop-filter:blur(8px)] hover:bg-black/75 [&_.material-icons]:text-[14px]!"
     [attr.data-testid]="testIdPrefix() + '-look-button'"
     [attr.aria-expanded]="picking()"
     [attr.aria-label]="('feature.minigame.look' | transloco) + ': ' + lookName(looks.look())"

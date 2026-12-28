@@ -25,7 +25,7 @@ import {
 import { Network } from '@axe/core/network/network';
 import { ImageStorage } from '@axe/core/storage/image-storage';
 import { ObjectStore } from '@axe/core/sync/object-store';
-import { portraitNameOf } from '@axe/domain/character/character-portrait';
+import { portraitEntriesOf } from '@axe/domain/character/character-portrait';
 import { GameCharacter } from '@axe/domain/character/game-character';
 import { saidNameOf } from '@axe/domain/character/hidden-name';
 import { takeBubbleNotation } from '@axe/domain/chat/chat-bubble-notation';
@@ -38,7 +38,6 @@ import { ChatOutgoing, OutgoingStamp } from '@axe/domain/chat/chat-outgoing';
 import {
   findImageIdentifierByName,
   type ImageIdentifierResult,
-  type ImageNameEntry,
   parsePortraitCommand,
   stripPortraitCommand,
 } from '@axe/domain/chat/chat-portrait-command';
@@ -54,7 +53,6 @@ import { DEFAULT_NOTICE_PLACE, NOTICE_OFF, noticeRouteOf, SystemNoticeKind } fro
 import { fillTargetCount, targetCountOf } from '@axe/domain/chat/target-count';
 import { fillTargetNumber, holdsTargetNumber, targetNumberOnce } from '@axe/domain/chat/target-number';
 import { recipientsOf, whisperName, writeRecipients } from '@axe/domain/chat/whisper-recipients';
-import { DataElement } from '@axe/domain/data/data-element';
 import { encodeDiceLook } from '@axe/domain/dice/dice-3d/dice-look';
 import { DiceBot } from '@axe/domain/dice/dice-bot';
 import { Config } from '@axe/domain/peer/config';
@@ -946,18 +944,7 @@ export class ChatMessageService {
   private findImageIdentifierName(sendFrom: string, name: string): ImageIdentifierResult {
     const object = this.objectStore.get(sendFrom);
     if (object instanceof GameCharacter) {
-      const data: DataElement | null = object.imageDataElement;
-      if (!data) return findImageIdentifierByName([], name);
-      const entries: ImageNameEntry[] = [];
-      for (const child of data.children) {
-        if (child instanceof DataElement) {
-          const img = this.imageStorage.get(child.value as string);
-          entries.push({
-            label: portraitNameOf(child),
-            identifier: img ? img.identifier : '',
-          });
-        }
-      }
+      const entries = portraitEntriesOf(object, (identifier) => this.imageStorage.get(identifier)?.identifier);
       return findImageIdentifierByName(entries, name);
     }
     return { identifier: '', index: 0 };

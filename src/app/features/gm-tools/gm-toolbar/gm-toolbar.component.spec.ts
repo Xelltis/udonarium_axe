@@ -24,10 +24,13 @@ import { PeerCursor } from '@axe/domain/peer/peer-cursor';
 import { PeerRole } from '@axe/domain/peer/peer-role';
 import { GameTable } from '@axe/domain/tabletop/game-table';
 import { TurnState } from '@axe/domain/tabletop/turn-state';
+import { menuCommandOf } from '@axe/domain/ui/menu-command';
 import { parseMenuLayout } from '@axe/domain/ui/menu-layout';
 import { GameObjectListPanelComponent } from '@axe/features/gm-object-list/game-object-list-panel.component';
 import { GmToolbarComponent } from '@axe/features/gm-tools/gm-toolbar/gm-toolbar.component';
+import { MenuCommandService } from '@axe/features/menu/menu-command.service';
 import { RoomPanelService } from '@axe/features/panels/room-panel.service';
+import { layTableWide } from '@axe/testing/table-width';
 import { TEST_PROVIDERS } from '@axe/testing/test-providers';
 import { UiToolbarScenesComponent } from '@axe/ui/components/toolbar-scenes/toolbar-scenes.component';
 import { TableToolDirective } from '@axe/ui/directives/table-tool.directive';
@@ -51,6 +54,7 @@ describe('GmToolbarComponent', () => {
     // The bar is a widget this seat can put away, and the choice is kept in the browser, so it is
     // said here rather than inherited from whatever ran before.
     TestBed.inject(WidgetVisibilityService).gmToolbar.set(true);
+    layTableWide(1440);
     fixture = TestBed.createComponent(GmToolbarComponent);
     component = fixture.componentInstance;
   });
@@ -104,7 +108,7 @@ describe('GmToolbarComponent', () => {
       const name = root.querySelector<HTMLElement>('[data-testid="gm-turn-name"]')!;
       expect(name.textContent).toBe('アルト');
       expect(name.title).toBe('アルト');
-      expect([...name.classList]).toEqual(expect.arrayContaining(['min-w-0', 'flex-1', 'truncate']));
+      expect([...name.classList]).toEqual(expect.arrayContaining(['min-w-0', 'truncate']));
       const room = () => root.querySelector<HTMLElement>('[data-testid="gm-turn"]')!;
       expect([...room().classList]).toEqual(expect.arrayContaining(['w-48', 'shrink-0']));
 
@@ -118,7 +122,7 @@ describe('GmToolbarComponent', () => {
       expect(room().classList).toContain('w-64');
       const side = root.querySelector<HTMLElement>('[data-testid="gm-turn-side"]')!;
       expect(side.title).toBe(side.textContent!.trim());
-      expect([...side.classList]).toEqual(expect.arrayContaining(['max-w-24', 'min-w-0', 'shrink', 'truncate']));
+      expect([...side.classList]).toEqual(expect.arrayContaining(['min-w-0', 'truncate']));
     } finally {
       vi.restoreAllMocks();
       turn.round = 0;
@@ -141,10 +145,11 @@ describe('GmToolbarComponent', () => {
           ?.getAttribute('data-command-mark');
 
       expect(mark('fab-entry-inventory')).toBe('open');
-      expect(mark('toolbar-names')).toMatch(/^(on|off)$/);
       expect(mark('toolbar-ruler')).toBe('held');
       expect(
-        (fixture.nativeElement as HTMLElement).querySelector<HTMLElement>('[data-testid="toolbar-ruler"]')!.title
+        (fixture.nativeElement as HTMLElement)
+          .querySelector('[data-testid="toolbar-ruler"]')!
+          .getAttribute('aria-label')
       ).toBe('物差し（使用中）');
     } finally {
       TestBed.inject(RulerService).inHand.set(false);
@@ -206,12 +211,12 @@ describe('GmToolbarComponent', () => {
     let scenes: ToolbarSceneService;
 
     const marks = () =>
-      Array.from<HTMLElement>(fixture.nativeElement.querySelectorAll('ui-icon-button button'))
-        .filter((button) => !button.dataset['testid']?.endsWith('-fold'))
-        .map((button) => button.querySelector('i')?.textContent?.trim());
+      Array.from<HTMLElement>(fixture.nativeElement.querySelectorAll('ui-icon-button button')).map((button) =>
+        button.querySelector('i')?.textContent?.trim()
+      );
     const names = () =>
       Array.from<HTMLElement>(fixture.nativeElement.querySelectorAll('[data-testid="icon-button-text"]')).map((text) =>
-        text.textContent?.trim()
+        text.textContent?.trim().replaceAll('\u200b', '')
       );
 
     beforeEach(() => {
@@ -257,6 +262,7 @@ describe('GmToolbarComponent', () => {
         'エフェクト',
         '戦闘カットイン',
         'ノベルモード',
+        '全員の視点',
       ]);
 
       scenes.choose('play');
@@ -331,6 +337,63 @@ describe('GmToolbarComponent', () => {
     });
   });
 
+  describe('the switches of what is drawn over the pieces', () => {
+    const group = () => fixture.nativeElement.querySelector('[data-testid="toolbar-over-pieces"]') as HTMLElement;
+    const lit = () => [...group().querySelectorAll<HTMLElement>('button')].map((held) => held.dataset['switched']);
+
+    beforeEach(() => {
+      PeerCursor.myCursor = Object.assign(new PeerCursor('me'), { role: PeerRole.GameMaster });
+      const overlay = TestBed.inject(PieceOverlayPreferenceService);
+      if (!overlay.buffs()) TestBed.inject(MenuCommandService).run(menuCommandOf('buffs')!);
+      fixture.detectChanges();
+    });
+
+    it('stand together in one cell, each switched by one press and lit while it is on', () => {
+      expect(group().getAttribute('aria-label')).toBe('コマの表示');
+      expect(lit()).toHaveLength(4);
+      const buffs = group().querySelector<HTMLElement>('[data-testid="toolbar-buffs"]')!;
+      expect([buffs.dataset['switched'], buffs.getAttribute('aria-pressed')]).toEqual(['on', 'true']);
+
+      buffs.click();
+      fixture.detectChanges();
+      expect([buffs.dataset['switched'], buffs.getAttribute('aria-pressed')]).toEqual(['off', 'false']);
+      expect(TestBed.inject(PieceOverlayPreferenceService).buffs()).toBe(false);
+
+      buffs.click();
+      expect(TestBed.inject(PieceOverlayPreferenceService).buffs()).toBe(true);
+    });
+  });
+
+  it('lists the tools a full row has put away, by name, and does what each is for from there', () => {
+    PeerCursor.myCursor = Object.assign(new PeerCursor('me'), { role: PeerRole.GameMaster });
+    fixture.detectChanges();
+    const root = fixture.nativeElement as HTMLElement;
+    const cellOf = (testId: string) =>
+      root.querySelector(`[data-testid="${testId}"]`)!.closest<HTMLElement>('[data-bar-cell]')!;
+    cellOf('fab-entry-inventory').style.display = 'none';
+    cellOf('toolbar-over-pieces').style.display = 'none';
+    const open = vi.spyOn(TestBed.inject(ContextMenuService), 'open').mockImplementation(() => undefined);
+    const run = vi.spyOn(TestBed.inject(MenuCommandService), 'run').mockReturnValue('done');
+
+    root.querySelector<HTMLElement>('[data-testid="gm-toolbar-more"]')!.click();
+
+    const [, actions, title] = open.mock.calls[0];
+    expect(title).toBe('入りきらない道具');
+    expect(actions.map((action) => action.name)).toEqual([
+      'インベントリ',
+      expect.stringMatching(/^[☑☐] 名前$/),
+      expect.stringMatching(/^[☑☐] リソースバー$/),
+      expect.stringMatching(/^[☑☐] バフ$/),
+      expect.stringMatching(/^[☑☐] 吹き出し$/),
+    ]);
+    actions[0].action!();
+    expect(run.mock.calls.map(([command]) => command.key)).toEqual(['inventory']);
+    expect(
+      root.querySelector('[data-testid="gm-turn"], [data-testid="gm-persona"]')!.closest('[data-bar-cell]')
+    ).toBeNull();
+    vi.restoreAllMocks();
+  });
+
   it('switches the resource bars and the buffs over the pieces off and on again', async () => {
     PeerCursor.myCursor = Object.assign(new PeerCursor('me'), { role: PeerRole.GameMaster });
     fixture.detectChanges();
@@ -373,7 +436,7 @@ describe('GmToolbarComponent', () => {
       icon.textContent?.trim()
     );
 
-    expect(icons.slice(1, 4)).toEqual(['category', 'groups', 'group_work']);
+    expect(icons.slice(0, 3)).toEqual(['category', 'groups', 'group_work']);
   });
 
   it('offers no brush of its own, the painting having moved to the map editor', () => {
@@ -693,7 +756,7 @@ describe('GmToolbarComponent', () => {
       tool('gm-toolbar-fold')!.click();
       fixture.detectChanges();
 
-      expect(tools()).toBe(1);
+      expect(tools()).toBe(0);
       expect(fixture.nativeElement.textContent).toContain('GMツール');
       expect(fixture.nativeElement.querySelector('npc-bar')).toBeNull();
       expect(TestBed.inject(ToolbarFoldService).isFolded('gm')).toBe(true);
@@ -801,7 +864,7 @@ describe('GmToolbarComponent', () => {
       table.sharedViewPiece = 'gone';
       fixture.detectChanges();
 
-      expect(sharingButton().title).toContain('押すと解除');
+      expect(sharingButton().getAttribute('aria-label')).toContain('押すと解除');
 
       sharingButton().click();
       fixture.detectChanges();

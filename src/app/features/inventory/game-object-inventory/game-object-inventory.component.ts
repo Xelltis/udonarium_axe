@@ -78,6 +78,7 @@ import { InventoryRoundService } from '@axe/features/inventory/inventory-round.s
 import { InventoryRoundStripComponent } from '@axe/features/inventory/inventory-round-strip/inventory-round-strip.component';
 import { InventoryRoundViewComponent } from '@axe/features/inventory/inventory-round-view/inventory-round-view.component';
 import { InventoryViewPreferenceService } from '@axe/features/inventory/inventory-view-preference.service';
+import { ChatPaletteShowService } from '@axe/features/panels/chat-palette-show.service';
 import { ObjectPanelService } from '@axe/features/panels/object-panel.service';
 import { RoomPanelService } from '@axe/features/panels/room-panel.service';
 import { UiEmptyActionComponent } from '@axe/ui/components/empty-state/empty-action.component';
@@ -218,6 +219,7 @@ export class GameObjectInventoryComponent {
 
   private readonly panelService = inject(PanelService);
   protected readonly names = inject(PieceNameService);
+  private readonly paletteShow = inject(ChatPaletteShowService);
   private readonly objectPanels = inject(ObjectPanelService);
   private readonly inventoryService = inject(GameObjectInventoryService);
   private readonly contextMenuService = inject(ContextMenuService);
@@ -1040,7 +1042,7 @@ export class GameObjectInventoryComponent {
   }
 
   private showChatPalette(gameObject: GameCharacter) {
-    this.objectPanels.openChatPalette(gameObject);
+    this.paletteShow.show(gameObject);
   }
 
   private showRemoteController(gameObject: GameCharacter) {

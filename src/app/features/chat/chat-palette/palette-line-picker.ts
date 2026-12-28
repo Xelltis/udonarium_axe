@@ -12,8 +12,8 @@ export function paletteLineText(line: string): string {
 export interface PaletteLineTarget {
   /** What the input holds. */
   text(): string;
-  /** Puts a line in the input in place of what it held. */
-  put(text: string): void;
+  /** Puts a line in the input in place of what it held, for the pieces told to say. */
+  put(text: string, sayers: readonly string[]): void;
   /** Sends what the input holds, as its send button does. */
   send(): void;
 }
@@ -22,24 +22,30 @@ export interface PaletteLineTarget {
  * Presses a palette's lines into an input: a line pressed is put in, and pressed again within
  * {@link PALETTE_SECOND_PRESS_MS} while the input still holds it, it is sent from there.
  *
- * The palette's own panel and the palette under the chat window's input both press their lines
- * through one of these, so a line goes out from either the same way: as whatever the input it was
- * pressed into sends.
+ * Whatever shows a palette presses its lines through one of these, so a line goes out from any of them
+ * the same way: as whatever the input it was pressed into sends.
  */
 export class PaletteLinePicker {
   private readonly secondPress = debounce(() => {}, PALETTE_SECOND_PRESS_MS);
+  /** The pieces the line pressed last is said as. */
+  private sayers = '';
 
   constructor(private readonly target: PaletteLineTarget) {}
 
-  /** Puts a line in the input, or sends it where it is the line pressed just before and still there. */
-  press(line: string): void {
+  /**
+   * Puts a line of a palette in the input for the pieces told to say, or sends it where it is the line
+   * pressed just before and still there: the same words said by another piece are another line.
+   */
+  press(line: string, sayers: readonly string[]): void {
     const text = paletteLineText(line);
-    if (this.secondPress.pending() && this.target.text() === text) {
+    const said = sayers.join();
+    if (this.secondPress.pending() && this.sayers === said && this.target.text() === text) {
       this.secondPress.cancel();
       this.target.send();
       return;
     }
-    this.target.put(text);
+    this.sayers = said;
+    this.target.put(text, sayers);
     this.secondPress();
   }
 

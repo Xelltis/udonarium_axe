@@ -1,25 +1,51 @@
-import { ChangeDetectionStrategy, Component, ElementRef, inject, input, output, viewChild } from '@angular/core';
+import {
+  afterRenderEffect,
+  ChangeDetectionStrategy,
+  Component,
+  computed,
+  effect,
+  ElementRef,
+  inject,
+  input,
+  output,
+  signal,
+  viewChild,
+} from '@angular/core';
 import { TRANSLATE_FN } from '@axe/application/i18n/translate.token';
 import { ContextMenuService } from '@axe/application/ui/context-menu.service';
+import { type ObservedSize, observeSize } from '@axe/core/util/observe-size';
+import type { PaletteLineFace } from '@axe/domain/chat/palette-line-face';
 import { PaletteRow } from '@axe/domain/chat/palette-rows';
+import { PALETTE_FLOW_CLASS, paletteColumnPx, scrollAcrossByWheel } from '@axe/features/chat/chat-palette/palette-flow';
+import { PaletteLineCarryDirective } from '@axe/features/chat/chat-palette/palette-line-carry.directive';
 import { PaletteLineMenuService } from '@axe/features/chat/chat-palette/palette-line-menu.service';
 import { PaletteListView } from '@axe/features/chat/chat-palette/palette-list-view';
 import { TranslocoModule } from '@jsverse/transloco';
+
+/** A line pressed in the list, and whether a finger pressed it. */
+export interface PaletteLinePress {
+  readonly row: PaletteRow;
+  readonly byTouch: boolean;
+}
+
+/** The least there has to be past the end of the list, in px, to be worth going to: half a line. */
+const RUNS_ON_LEAST_PX = 12;
 
 /**
  * The lines of a piece's chat palette, as the palette lists them: its tabs, the headings and
  * sub-headings that fold the lines under them shut, the variables, and the lines to say, one of
  * which may be picked out.
  *
- * The palette's own panel lists them with it, and the chat window under its input, each with a
- * {@link PaletteListView} of its own; what a pressed line does is the lister's to say.
+ * A line shows its name first and whole, going on to a second row where it is long, and its command with
+ * its references filled in at the right of it, as the name is what tells it from the others. Its mark at
+ * the end says it at one press. What either does is the lister's to say.
  */
 @Component({
   changeDetection: ChangeDetectionStrategy.OnPush,
   selector: 'chat-palette-list',
   templateUrl: './chat-palette-list.component.html',
   host: { class: 'contents' },
-  imports: [TranslocoModule],
+  imports: [PaletteLineCarryDirective, TranslocoModule],
 })
 export class ChatPaletteListComponent {
   private readonly contextMenuService = inject(ContextMenuService);
@@ -32,16 +58,68 @@ export class ChatPaletteListComponent {
   /** The line picked out in the list, or -1 for none. */
   readonly selectedLine = input(-1);
 
-  /**
-   * Whether the list takes the room left in the column it stands in, as the palette's panel has it,
-   * rather than being as tall as its lines up to the room it is given.
-   */
-  readonly fills = input(true);
+  /** Whether the lines run on in as many columns as there is width for, as in a strip wider than it is high. */
+  readonly flows = input(false);
 
   /** A line to say, pressed. */
-  readonly picked = output<PaletteRow>();
+  readonly picked = output<PaletteLinePress>();
+
+  /** A line to say at one press, from the mark at its end. */
+  readonly said = output<PaletteLinePress>();
+
+  /** How far through the list is scrolled, as a share of it, as it is scrolled. */
+  readonly scrolled = output<number>();
+
+  protected readonly flowClass = PALETTE_FLOW_CLASS;
 
   private readonly list = viewChild.required<ElementRef<HTMLDivElement>>('list');
+
+  /** How large the list is drawn, in px, the bar it is scrolled by counted in; 0 until it is measured. */
+  private readonly size = signal<ObservedSize>({ width: 0, height: 0 });
+
+  /** How wide its columns are drawn, in px, or null for lines down one. */
+  protected readonly columnPx = computed(() => {
+    if (!this.flows()) return null;
+    return paletteColumnPx(
+      this.view()
+        .drawnRows()
+        .filter((row) => row.kind !== 'empty').length,
+      this.size()
+    );
+  });
+
+  private readonly hasMore = signal(false);
+  /**
+   * Whether there is more of the list than is in sight, so that there is somewhere in it to go to. While the list
+   * is out of sight altogether, as behind what a search found, it stays as it was.
+   */
+  readonly runsOn = this.hasMore.asReadonly();
+
+  constructor() {
+    effect((onCleanup) => {
+      const list = this.list().nativeElement;
+      onCleanup(observeSize(list, () => this.size.set({ width: list.offsetWidth, height: list.offsetHeight })));
+    });
+    afterRenderEffect({
+      read: () => {
+        const { width } = this.size();
+        this.view().faces();
+        // The columns are as wide as they stay only once the strip has been measured.
+        if (this.columnPx() !== null && width === 0) return;
+        this.measureRunsOn();
+      },
+    });
+  }
+
+  private measureRunsOn(): void {
+    const list = this.list().nativeElement;
+    if (list.clientHeight === 0) return;
+    const more = this.flows() ? list.scrollWidth - list.clientWidth : list.scrollHeight - list.clientHeight;
+    this.hasMore.set(more >= RUNS_ON_LEAST_PX);
+  }
+
+  /** Whether the pointer last put down on a line was a finger. */
+  private finger = false;
 
   /** The menu of a heading: folding every heading of the palette, and opening them all. */
   onHeadingMenu(event: MouseEvent): void {
@@ -54,21 +132,58 @@ export class ChatPaletteListComponent {
     ]);
   }
 
+  protected faceOf(row: PaletteRow): PaletteLineFace {
+    return this.view().faceOf(row);
+  }
+
+  protected notePointer(event: PointerEvent): void {
+    this.finger = event.pointerType === 'touch';
+  }
+
+  /** Tells of a line pressed; one pressed by key, which makes a click of no presses, is under no finger. */
+  protected press(row: PaletteRow, event: MouseEvent): void {
+    this.picked.emit({ row, byTouch: event.detail > 0 && this.finger });
+  }
+
+  /** Tells of a line to say at one press. */
+  protected say(row: PaletteRow, event: MouseEvent): void {
+    this.said.emit({ row, byTouch: event.detail > 0 && this.finger });
+  }
+
+  /** Turned up or down over a strip, the wheel goes through the columns, which run on to the right. */
+  protected turnWheel(event: WheelEvent): void {
+    if (this.flows()) scrollAcrossByWheel(this.list().nativeElement, event);
+  }
+
+  protected tellScroll(): void {
+    this.scrolled.emit(this.scrollShare());
+  }
+
   /** The menu of a line to say; see {@link PaletteLineMenuService.open}. */
   onRowMenu(row: PaletteRow, event: MouseEvent): void {
     this.lineMenu.open(row, this.view().character(), event);
   }
 
-  /** Scrolls a line drawn in the list into view, as little as it takes. */
-  scrollToLine(lineIndex: number): void {
+  /** Scrolls a line drawn in the list into view, as little as it takes, or to the top of it. */
+  scrollToLine(lineIndex: number, block: 'nearest' | 'start' = 'nearest'): void {
     this.list().nativeElement.querySelector<HTMLElement>(`[data-line="${lineIndex}"]`)?.scrollIntoView({
-      block: 'nearest',
+      block,
+      inline: block,
     });
   }
 
-  /** How far down the list is scrolled, as a share of all of it. */
+  /** Scrolls the list back to where it was told to be by {@link scrolled}. */
+  scrollBackTo(share: number): void {
+    const list = this.list().nativeElement;
+    if (this.flows()) list.scrollLeft = share * list.scrollWidth;
+    else list.scrollTop = share * list.scrollHeight;
+  }
+
+  /** How far through the list is scrolled, as a share of all of it. */
   scrollShare(): number {
     const list = this.list().nativeElement;
-    return list.scrollTop / Math.max(1, list.scrollHeight);
+    return this.flows()
+      ? list.scrollLeft / Math.max(1, list.scrollWidth)
+      : list.scrollTop / Math.max(1, list.scrollHeight);
   }
 }

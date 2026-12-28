@@ -23,7 +23,9 @@ import { UiSignalService } from '@axe/application/ui/ui-signal.service';
 import { Logger } from '@axe/core/logging/logger';
 import { AudioStorage } from '@axe/core/storage/audio-storage';
 import { ObjectStore } from '@axe/core/sync/object-store';
+import { portraitPlaceKept, usePortraitFolder } from '@axe/domain/character/character-portrait';
 import { GameCharacter } from '@axe/domain/character/game-character';
+import { hasPortraitFolder } from '@axe/domain/character/portrait-folders';
 import { canSpeakInTab } from '@axe/domain/chat/chat-tab-permission';
 import { decodeRangeShapeField } from '@axe/domain/data/range-shape-field';
 import { EffectField } from '@axe/domain/effect/effect-field';
@@ -50,6 +52,7 @@ import { menuCommandOf } from '@axe/domain/ui/menu-command';
 import { DEFAULT_CHARACTER_PANEL } from '@axe/domain/ui/room-panel';
 import { findSlotActor } from '@axe/features/hotbar/hotbar-actor';
 import { MenuCommandService } from '@axe/features/menu/menu-command.service';
+import { ChatPaletteShowService } from '@axe/features/panels/chat-palette-show.service';
 import { ObjectPanelService } from '@axe/features/panels/object-panel.service';
 
 /** Why a slot would not run. The bar says these to the reader, so each one has a word of its own. */
@@ -91,6 +94,7 @@ export class HotbarRunnerService {
   private readonly tabletopAction = inject(TabletopActionService);
   private readonly characterDice = inject(CharacterDiceService);
   private readonly diceRoll = inject(DiceRollService);
+  private readonly paletteShow = inject(ChatPaletteShowService);
   private readonly objectPanels = inject(ObjectPanelService);
   private readonly panelService = inject(PanelService);
   private readonly tableFocus = inject(TableFocusService);
@@ -358,12 +362,16 @@ export class HotbarRunnerService {
   private runPanel(slot: HotbarSlot, character: GameCharacter): HotbarRunResult {
     const options = slot.options;
     const panel = options.kind === 'panel' ? options.panel : DEFAULT_CHARACTER_PANEL;
+    if (panel === 'chatPalette') {
+      this.paletteShow.toggle(character);
+      return OK;
+    }
+
     const single = `hotbar-${panel}-${character.identifier}`;
     if (this.panelService.closeSingle(single)) return OK;
 
     if (panel === 'sheet') this.objectPanels.openCharacterSheet(character, { single });
-    else if (panel === 'remoteController') this.objectPanels.openRemoteController(character, { single });
-    else this.objectPanels.openChatPalette(character, { single });
+    else this.objectPanels.openRemoteController(character, { single });
     return OK;
   }
 
@@ -543,19 +551,26 @@ export class HotbarRunnerService {
     const wantsPortrait = options.portrait > KEEP_INDEX && pictures > 0;
     const wantsSize = options.size > KEEP_SIZE;
     const effects = pictureEffectChangeOf(options);
-    if (!wantsPicture && !wantsPortrait && !wantsSize && !effects) return failed('empty');
+    const { folder } = options;
+    if (!wantsPicture && !wantsPortrait && !wantsSize && !effects && folder === null) return failed('empty');
 
-    // The picture is the only part that can be missing, and the rest of the slot has nothing to
-    // do with it. Asking first means a piece that cannot change its face still changes its size.
-    const missedPicture = wantsPicture && !character.showPicture(options.image);
+    // The folder goes first: it brings a picture of its own, and which portrait is chosen is kept for each.
+    const missedFolder = folder !== null && !hasPortraitFolder(character, folder);
+    if (folder !== null && !missedFolder) usePortraitFolder(character, folder);
+    // The rest of the slot has nothing to do with a picture that is missing. Asking first means a
+    // piece that cannot change its face still changes its size.
+    const image = portraitPlaceKept(character, options.image, options.imagePicture);
+    const missedPicture = wantsPicture && !character.showPicture(image);
     // The portrait a reader speaks with is theirs alone, so this one reaches no further.
-    if (wantsPortrait) character.selectedPortraitIndex = options.portrait;
+    if (wantsPortrait) {
+      character.selectedPortraitIndex = portraitPlaceKept(character, options.portrait, options.portraitPicture);
+    }
     if (wantsSize) character.size = options.size;
     const refusedEffects = effects !== null && !this.pictureEffects.mayChange(character);
     if (effects && !refusedEffects) this.pictureEffects.apply(character, effects);
 
     character.update();
-    if (missedPicture) return failed('notFound');
+    if (missedPicture || missedFolder) return failed('notFound');
     return refusedEffects ? failed('notAllowed') : OK;
   }
 

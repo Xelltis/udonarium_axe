@@ -39,7 +39,8 @@
       "copy": "复制",
       "yes": "是",
       "no": "否",
-      "back": "返回"
+      "back": "返回",
+      "undo": "撤销"
     },
     "dialog": {
       "confirmTitle": "确认",
@@ -796,7 +797,7 @@
         "appearancePortrait": "立绘",
         "appearanceSize": "大小",
         "appearanceKeep": "不改变",
-        "appearanceHint": "留空的项目保持不变。棋子图片和立绘填写角色所持图片的编号，从1开始计数。大小以格为单位。立绘只在自己的画面上生效。",
+        "appearanceHint": "留空的项目保持不变。编号从1开始，按右侧的按钮可从缩略图中选择。大小为格数。立绘编号仅影响自己的画面，其余对房间内所有人生效。",
         "pictureEffect": "图片效果",
         "pictureEffectOwn": "组合：{{look}}",
         "pictureEffectFromPiece": "复制棋子现在的效果",
@@ -858,7 +859,46 @@
       },
       "lock": "固定位置",
       "pageTitle": "第{{page}}页",
-      "shortcutHint": "1～0 选择栏位 / Shift＋数字 选择页 / [ ] 翻页"
+      "shortcutHint": "1～0 选择栏位 / Shift＋数字 选择页 / [ ] 翻页",
+      "deed": {
+        "turn": {
+          "next": "下一个回合",
+          "prev": "上一个回合",
+          "reset": "重置行动顺序"
+        },
+        "focus": "把视角移到棋子",
+        "firstPerson": "进入棋子的视角",
+        "diceDeploy": "取出持有的骰子",
+        "diceRoll": "重掷持有的骰子",
+        "appearance": "改变外观",
+        "group": "多重动作"
+      },
+      "note": {
+        "effect": "特效",
+        "range": "范围",
+        "diceDeploy": "持有的骰子",
+        "diceRoll": "持有的骰子",
+        "panel": "面板",
+        "menu": "菜单",
+        "focus": "视角",
+        "firstPerson": "视角",
+        "sound": "音效",
+        "cutIn": "切入演出",
+        "scene": "场景",
+        "prefill": "草稿",
+        "turn": "行动顺序",
+        "appearance": "外观",
+        "group": "依次执行{{count}}个栏位"
+      },
+      "emptyBar": {
+        "press": "按下栏位即可登记。",
+        "carry": "发言模板的行可以拖到栏位上"
+      },
+      "tip": {
+        "actor": "以{{actor}}的身份",
+        "key": "按键 {{key}}"
+      },
+      "pageHolding": "第 {{page}} 页（Shift+{{page}}）・{{count}}个栏位"
     },
     "plTools": {
       "buffView": "显示增益（全体）",
@@ -868,7 +908,8 @@
         "next": "下一个",
         "nextHint": "结束自己角色的回合，交给下一个",
         "end": "结束",
-        "endHint": "结束自己角色的回合（由阵营内选择下一个行动的棋子）"
+        "endHint": "结束自己角色的回合（由阵营内选择下一个行动的棋子）",
+        "own": "你的回合"
       },
       "active": {
         "title": "操作对象角色",
@@ -2431,7 +2472,8 @@
       "unactedMessage": "下列棋子在这一轮还没有取得回合。就这样推进的话，它们会不行动就进入下一轮。",
       "unactedMore": "另外{{n}}个",
       "unactedProceed": "就这样推进",
-      "commandRefused": "“{{command}}”没有生效（{{reason}}）"
+      "commandRefused": "“{{command}}”没有生效（{{reason}}）",
+      "turnWord": "回合"
     },
     "inventory": {
       "contextMenu": {
@@ -2630,7 +2672,12 @@
         "portraitsManageTitle": "立绘 - {{name}}",
         "sectionJump": "移到章节",
         "foldSection": "收起",
-        "unfoldSection": "展开"
+        "unfoldSection": "展开",
+        "portraitsMoved": "已调整立绘顺序",
+        "portraitsMovedLines": "已调整立绘顺序，并将发言模板中的{{lines}}处编号对应到相同的图片",
+        "arrangePortraitsHint": "以较大的缩略图调整顺序、分类到文件夹、批量删除",
+        "novelSize": "小说模式中的大小",
+        "novelSizeHint": "此角色在所有人画面的小说模式中的大小（双击恢复为100%）"
       },
       "settingsTab": {
         "inventorySetting": "物品栏设置",
@@ -3075,7 +3122,8 @@
         "chatPaletteWithName": "{{name}}的发言模板",
         "remoteControllerWithName": "{{name}}的遥控器",
         "buffEditWithName": "编辑{{name}}的增益",
-        "generator": "制作棋子"
+        "generator": "制作棋子",
+        "portraitsWithName": "整理立绘 - {{name}}"
       },
       "generator": {
         "pickImage": "选择图片",
@@ -3283,6 +3331,33 @@
           "fromAilments": "也叠加了异常状态的外观",
           "fromState": "正以{{name}}的外观显示"
         }
+      },
+      "portraits": {
+        "title": "整理立绘",
+        "inUse": "使用中",
+        "use": "使用此文件夹",
+        "piece": "使用时的棋子图片",
+        "pieceKept": "保持当前图片",
+        "pieceChosen": "换成指定的图片",
+        "pieceSet": "设为所选图片",
+        "pieceSetHint": "切换到此文件夹时，桌面棋子显示所选图片",
+        "pieceClear": "不更换",
+        "chosen": "已选{{count}}张",
+        "hint": "点击选择，拖动排序（按住Ctrl或Shift可多选）",
+        "hintReadOnly": "仅可查看。能操作此棋子的人可以调整顺序",
+        "add": "添加图片",
+        "shown": "棋子",
+        "shownHint": "桌面棋子正在显示的图片",
+        "show": "显示在棋子上",
+        "rename": "重命名",
+        "replace": "更换图片",
+        "toFront": "移到最前",
+        "toBack": "移到最后",
+        "moveTo": "移到文件夹",
+        "confirmDelete": "要删除{{count}}张立绘吗？",
+        "emptyFolder": "此文件夹为空，请将立绘拖入",
+        "earlier": "前移一位",
+        "later": "后移一位"
       }
     },
     "light": {
@@ -5500,11 +5575,9 @@
         "titleWithTab": "聊天窗口 - {{tab}}",
         "writingOthers": "另外{{count}}人 输入中",
         "titleWithCount": "{{title}}（{{count}}）",
-        "paletteUnderInput": "输入栏下方的发言模板",
-        "showPaletteUnderInput": "在输入栏下方显示模板",
-        "hidePaletteUnderInput": "隐藏输入栏下方的模板",
-        "paletteUnderInputNoSpeaker": "以角色身份说话时，该角色的发言模板会出现在这里",
-        "paletteUnderInputEmpty": "这个角色的发言模板里没有内容"
+        "palette": "模板",
+        "paletteTooltip": "显示或隐藏发言模板",
+        "paletteEdge": "聊天记录与模板的分界"
       },
       "search": {
         "button": "搜索",
@@ -5593,7 +5666,11 @@
         "targetNumberPresented": "自动: {{total}}（{{by}}给出的目标值）",
         "targetNumberNotFound": "自动: 找不到（保持{目標値}原样发送）",
         "targetNumberIdle": "在含有{目標値}的行中使用",
-        "targetNumberChoice": "{{total}}（{{by}}）"
+        "targetNumberChoice": "{{total}}（{{by}}）",
+        "lentLine": "{{name}}的发言",
+        "lentLineHint": "这一行由{{name}}说出。发送或按×后，说话者和写到一半的内容会恢复原样",
+        "lentLineAway": "放弃这一行，回到写到一半的内容",
+        "writeAs": "以{{name}}的身份输入"
       },
       "decoration": {
         "bold": "粗体",
@@ -5732,7 +5809,6 @@
         "readOnly": "只读",
         "editPlaceholder": "发言模板",
         "noDisplayInfo": "没有可以显示的信息",
-        "noCharacterSelected": "没有选择角色",
         "inputHint": "点击1次输入该行，2次发送",
         "indexTitle": "索引",
         "headingBullet": "◆",
@@ -5748,7 +5824,34 @@
         "searchNoMatch": "没有符合的行",
         "searchClear": "清除搜索",
         "untitledTab": "主列表",
-        "tabsLabel": "模板的标签"
+        "tabsLabel": "模板的标签",
+        "pieces": "打开着发言模板的棋子",
+        "onTurn": "当前行动",
+        "addPiece": "添加或移除棋子",
+        "sayAsAllOf": "{{name}}（全体）",
+        "putPieceAway": "关闭{{name}}的发言模板",
+        "speak": "发言",
+        "speakAs": "以{{name}}的身份书写",
+        "speakAsSelf": "恢复以自己的身份书写",
+        "empty": "这个棋子的模板还没有内容",
+        "emptyToWrite": "还没有内容，可以点铅笔按钮来写",
+        "sayNow": "立即发送",
+        "sayNowOf": "立即发送“{{name}}”",
+        "rolledBy": "掷骰者",
+        "everyoneOfKind": "全体",
+        "sayAsAllTitle": "{{count}}个棋子各自掷骰",
+        "editingAll": "正在编辑{{count}}个棋子的模板",
+        "stripEdge": "模板的高度",
+        "putAway": "收起发言模板",
+        "noPiecesOut": "用＋选择棋子后，它的发言模板会出现在这里",
+        "saidIn": "发送到",
+        "saidInChat": "按下的内容会填入聊天窗口的输入框。",
+        "backToChat": "放回聊天窗口",
+        "letOut": "移到单独的窗口",
+        "panelTitleMany": "{{name}}和另外{{count}}个棋子的发言模板",
+        "close": "关闭",
+        "closeOthers": "关闭其他",
+        "closeAll": "全部关闭"
       },
       "messageSetting": {
         "sectionChatTools": "聊天工具",
@@ -5806,8 +5909,8 @@
         "rubyHint": "对聊天、小说模式、共享便签、导出记录的注音有效。这项设置只在这台设备上有效",
         "richInput": "使用带格式的输入栏",
         "richInputTooltip": "在聊天的输入栏里，粗体、颜色、注音会以发送后的样子书写，记法按种类分色，并标出无效的写法。关闭后，会变成直接输入记法的输入栏。只是这个画面的设置",
-        "paletteUnderInput": "在输入栏下方显示说话者的发言模板",
-        "paletteUnderInputTooltip": "在聊天窗口的输入栏下方，显示现在说话的角色的发言模板。更换说话者后，模板也会更换。按一下会把该行放进输入栏，再按一下就发送。只是这个画面的设置"
+        "paletteInChat": "在聊天窗口中显示发言模板",
+        "paletteInChatTooltip": "在聊天窗口中显示棋子的发言模板。按一下会把该行作为这个棋子的发言放进输入栏，按行右端的按钮则直接发送。只是这个画面的设置"
       },
       "systemAvatar": {
         "title": "系统酱",
@@ -6325,7 +6428,8 @@
         "background": "背景（GM）",
         "layout": "显示布局",
         "asides": "玩家的闲聊",
-        "balloonPlace": "气泡位置"
+        "balloonPlace": "气泡位置",
+        "portraitSize": "立绘大小"
       },
       "direction": {
         "title": "推进",
@@ -6432,7 +6536,6 @@
       "flipOn": "翻转中",
       "flipOff": "普通",
       "palette": "发言模板",
-      "paletteEmpty": "模板是空的",
       "playbackSpeed": "播放速度",
       "sheet": "参照角色卡",
       "inputPlaceholderCompact": "输入消息",
@@ -6497,6 +6600,10 @@
         "leave": "自己阅读",
         "detached": "正在自己阅读",
         "rejoin": "恢复跟随"
+      },
+      "portraitSize": {
+        "all": "全部",
+        "reset": "恢复为100%"
       }
     },
     "mapEditor": {
@@ -9603,6 +9710,12 @@
           "summary": "书写棋子的属性值、资源、便签等项目，并编排项目的种类和排列。",
           "way": "右键点击棋子，选择“显示详情”。用鼠标双击棋子也能打开。",
           "keywords": "角色卡 详情 数据项目 属性值 HP MP 状态 项目 检查表 模板"
+        },
+        "portraits": {
+          "name": "立绘排序与文件夹",
+          "summary": "拖动立绘调整顺序，并按变身或服装分到文件夹。切换文件夹后，发言时使用的立绘会一并更换。",
+          "way": "在角色卡上拖动立绘，或点击其下方的“整理”。点击聊天输入栏头像上方的名称即可切换文件夹。",
+          "keywords": "立绘 差分 表情 顺序 排序 整理 文件夹 变身 服装 形态"
         },
         "characterImport": {
           "name": "导入角色",
@@ -16480,7 +16593,33 @@
       "sheetPin": "保持打开",
       "sheetUnpin": "按下后关闭",
       "buttonGuide": "显示所有按钮的名称（?键）",
-      "soundSettings": "声音设置"
+      "soundSettings": "声音设置",
+      "toolsMore": "放不下的工具",
+      "overPieces": "棋子显示",
+      "toolShort": {
+        "battleCutIn": "战斗切入",
+        "buffIconSize": "增益大小",
+        "buffManager": "增益管理",
+        "dungeonGenerator": "地图生成",
+        "firstPerson": "第一人称",
+        "firstPersonShare": "全员视角",
+        "groundBrush": "地面笔刷",
+        "importCharacter": "导入角色",
+        "jukebox": "点唱机",
+        "mapEditor": "地图编辑",
+        "nameLabels": "名称",
+        "objectList": "物件列表",
+        "ownedCharacters": "我的角色",
+        "persona": "PL视角",
+        "rangeShortcut": "范围",
+        "releaseOwnership": "解除所有",
+        "resourceBars": "资源",
+        "scenarioText": "剧本",
+        "speechBubbles": "对话泡",
+        "targetList": "目标",
+        "visualNovel": "小说模式"
+      },
+      "sceneSwitch": "切换场面"
     },
     "restoreWhileReplayBoard": "显示记录中的盘面期间，不能恢复上次的桌面。请先用“回到桌面”恢复",
     "saveWhileReplayBoard": "显示记录中的盘面期间，不能保存房间。请先用“回到桌面”再保存（录制中请先插入或舍弃）",
@@ -17111,7 +17250,12 @@
       "open": "{{name}}（点击显示立绘列表）",
       "previous": "上一张立绘",
       "next": "下一张立绘",
-      "unnamed": "立绘 {{index}}"
+      "unnamed": "立绘 {{index}}",
+      "all": "全部",
+      "arrange": "整理",
+      "emptyFolder": "此文件夹中没有立绘",
+      "drawOut": "拖动可调整大小（双击恢复）",
+      "folder": "立绘文件夹"
     },
     "stamp": {
       "families": {

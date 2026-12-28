@@ -1,7 +1,7 @@
 import { GameCharacter } from '@axe/domain/character/game-character';
 import { hotbarSlotColor, hotbarSlotIcon, hotbarSlotLabel } from '@axe/domain/hotbar/hotbar-appearance';
 import { HotbarSlot } from '@axe/domain/hotbar/hotbar-slot';
-import { hotbarSlotNeedsCharacter } from '@axe/domain/hotbar/hotbar-slot-kind';
+import { type HotbarSlotKind, hotbarSlotNeedsCharacter } from '@axe/domain/hotbar/hotbar-slot-kind';
 import type { MenuMark } from '@axe/domain/ui/menu-command';
 import { findSlotActorAmong } from '@axe/features/hotbar/hotbar-actor';
 
@@ -9,7 +9,11 @@ export interface HotbarCellView {
   slotIndex: number;
   slot: HotbarSlot | null;
   label: string;
+  /** What is said of the slot beside its name: what it rolls, whose piece it works, or what sort of thing it is. */
+  note: string;
   icon: string;
+  /** The picture of the piece the slot names, shown in place of the icon; empty for one that wears its icon. */
+  picture: string;
   color: string;
   needsCharacter: boolean;
   key: string;
@@ -36,11 +40,25 @@ export interface HotbarCellContext {
   /** The icon of what a slot points at, for a slot that wears it rather than its kind's. */
   referencedIcon?(slot: HotbarSlot): string;
   keyOf(slotIndex: number): string;
+  /** What a slot does, in a word or two, for one that points at nothing with a name (see `hotbarDeedName`). */
+  deedOf?(slot: HotbarSlot): { readonly name: string; readonly note: string };
+  /** Where the picture of a piece is found; empty for a piece with none. */
+  pictureOf?(piece: GameCharacter): string;
   /** The name a piece a slot acts as is shown by to this reader; its own where this is not told. */
   nameOf?(piece: GameCharacter): string;
   /** How a slot that presses a menu entry marks it, as the menus do; unmarked where this is not told. */
   markOf?(slot: HotbarSlot): Pick<HotbarCellView, 'mark' | 'markOn'>;
 }
+
+/** The kinds of slot told by whose piece they work rather than by what sort of thing they are. */
+const TOLD_BY_PIECE: ReadonlySet<HotbarSlotKind> = new Set<HotbarSlotKind>([
+  'diceDeploy',
+  'diceRoll',
+  'panel',
+  'focus',
+  'firstPerson',
+  'appearance',
+]);
 
 /** Whether a slot names a piece of its own rather than acting as whoever is speaking. */
 export function bindsCharacter(slot: HotbarSlot): boolean {
@@ -62,7 +80,9 @@ export function emptyCellView(slotIndex: number, key: string): HotbarCellView {
     slotIndex,
     slot: null,
     label: '',
+    note: '',
     icon: '',
+    picture: '',
     color: '',
     needsCharacter: false,
     key,
@@ -87,10 +107,17 @@ export function hotbarCellView(slot: HotbarSlot | null, slotIndex: number, conte
 
   const kind = slot.slotKind;
   const named = namedCharacter(slot, context.controllable);
+  const deed = context.deedOf?.(slot) ?? { name: '', note: '' };
+  const actorName = named ? (context.nameOf?.(named) ?? named.name) : slot.characterName;
+  const label = hotbarSlotLabel(slot.argument, slot.label, context.referencedName(slot) || deed.name);
+  const note = TOLD_BY_PIECE.has(kind) && actorName ? actorName : deed.note;
   return {
     slotIndex,
     slot,
-    label: hotbarSlotLabel(slot.argument, slot.label, context.referencedName(slot)),
+    // One pointing at something no longer there has at least its sort to be told by.
+    label: label || note,
+    note: label ? note : '',
+    picture: named && slot.icon.trim() === '' ? (context.pictureOf?.(named) ?? '') : '',
     icon: hotbarSlotIcon(kind, slot.argument, slot.icon, context.referencedIcon?.(slot) ?? ''),
     color: hotbarSlotColor(kind, slot.color),
     needsCharacter: hotbarSlotNeedsCharacter(kind),
@@ -98,7 +125,7 @@ export function hotbarCellView(slot: HotbarSlot | null, slotIndex: number, conte
     // A slot that names a piece acts as that piece or as nobody. Falling back to whoever the
     // chat is set to speak as would send someone else's attack under the reader's own name.
     actor: bindsCharacter(slot) ? named : context.speaker,
-    actorName: named ? (context.nameOf?.(named) ?? named.name) : slot.characterName,
+    actorName,
     ...(context.markOf?.(slot) ?? { mark: 'none', markOn: false }),
   };
 }

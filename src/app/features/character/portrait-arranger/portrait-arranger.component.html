@@ -1,0 +1,258 @@
+<div class="flex min-h-0 flex-1 @max-lg:flex-col">
+  <div
+    class="border-ui-border-separator flex w-43 shrink-0 flex-col border-r border-solid @max-lg:w-full @max-lg:border-r-0 @max-lg:border-b"
+  >
+    <div
+      class="flex min-h-0 flex-1 flex-col gap-0.5 overflow-y-auto p-1.5 @max-lg:flex-row @max-lg:flex-wrap"
+      [appTileSort]="mayKeep() && naming() === null ? 'column' : 'off'"
+      (tileDropped)="dropFolder($event)"
+    >
+      <button
+        type="button"
+        class="data-sort-over:outline-ui-accent text-ui-muted hover:bg-ui-menu-hover hover:text-ui-text rounded-ui-sm m-0 flex h-8.5 shrink-0 cursor-pointer items-center gap-1.75 border-none bg-transparent px-2 py-0 text-left text-[12px] transition-colors data-sort-over:outline-2 [&_i]:text-[16px]!"
+        [class.bg-ui-accent-bg!]="folder() === ''"
+        [class.text-ui-accent!]="folder() === ''"
+        data-sort-into=""
+        data-testid="portrait-folder-every"
+        (click)="look('')"
+      >
+        <i class="material-icons" aria-hidden="true">photo_library</i>
+        <span class="min-w-0 flex-1 truncate">{{ 'ui.portraitPicker.all' | transloco }}</span>
+        @if (everyInUse() && folders().length > 0) {
+          <span class="shrink-0 rounded-[3px] border border-solid border-current px-1 text-[9px]/[1.5]">{{
+            'feature.character.portraits.inUse' | transloco
+          }}</span>
+        }
+        <span class="shrink-0 text-[11px] tabular-nums opacity-70">{{ total() }}</span>
+      </button>
+      @for (row of folders(); track row.name) {
+        <div
+          class="data-sort-over:outline-ui-accent text-ui-muted hover:bg-ui-menu-hover hover:text-ui-text rounded-ui-sm before:border-ui-accent relative flex h-8.5 shrink-0 cursor-pointer items-center gap-1.75 px-2 text-[12px] transition-colors before:pointer-events-none before:absolute before:inset-x-0 before:hidden before:border-0 before:border-t-3 before:border-solid before:content-[''] data-sort-edge:before:block data-sort-held:opacity-35 data-sort-over:outline-2 data-[sort-edge=after]:before:-bottom-0.5 data-[sort-edge=before]:before:-top-0.5 [&_i]:text-[16px]!"
+          [class.bg-ui-accent-bg!]="folder() === row.name"
+          [class.text-ui-accent!]="folder() === row.name"
+          appKeyPress
+          role="button"
+          [attr.aria-pressed]="folder() === row.name"
+          [attr.data-sort-tile]="row.name"
+          [attr.data-sort-into]="row.name"
+          data-testid="portrait-folder-row"
+          (click)="look(row.name)"
+          (dblclick)="nameFolder(row.name)"
+          (contextmenu)="openMenuOfFolder($event, row)"
+        >
+          <i class="material-icons" aria-hidden="true">folder</i>
+          @if (naming()?.kind === 'folder' && naming()?.of === row.name) {
+            <input
+              #name
+              type="text"
+              class="border-ui-accent bg-ui-input text-ui-text min-w-0 flex-1 rounded-sm border border-solid px-1 py-0.5 text-[12px] outline-none"
+              size="1"
+              data-testid="portrait-folder-name"
+              appAutoFocus
+              [attr.maxlength]="nameLength"
+              [value]="row.name"
+              [attr.aria-label]="'common.folder.rename' | transloco"
+              (click)="$event.stopPropagation()"
+              (change)="takeName($event)"
+              (blur)="takeName($event)"
+              (keydown.enter)="name.blur()"
+              (keydown.escape)="leaveName($event)"
+            />
+          } @else {
+            <span class="min-w-0 flex-1 truncate" [title]="row.name">{{ row.name }}</span>
+            @if (row.isInUse) {
+              <span class="shrink-0 rounded-[3px] border border-solid border-current px-1 text-[9px]/[1.5]">{{
+                'feature.character.portraits.inUse' | transloco
+              }}</span>
+            }
+            <span class="shrink-0 text-[11px] tabular-nums opacity-70">{{ row.count }}</span>
+          }
+        </div>
+      }
+      @if (mayKeep()) {
+        <button
+          type="button"
+          class="text-ui-accent hover:bg-ui-menu-hover rounded-ui-sm m-0 flex h-8.5 shrink-0 cursor-pointer items-center gap-1.75 border-none bg-transparent px-2 py-0 text-left text-[12px] transition-colors [&_i]:text-[16px]!"
+          data-testid="portrait-folder-add"
+          (click)="addFolder()"
+        >
+          <i class="material-icons" aria-hidden="true">create_new_folder</i>
+          <span class="truncate">{{ 'common.folder.newFolder' | transloco }}</span>
+        </button>
+      }
+    </div>
+
+    @if (folder() !== '' && mayKeep()) {
+      <div
+        class="border-ui-border-separator flex shrink-0 flex-col gap-1.5 border-t border-solid p-2 @max-lg:flex-row @max-lg:flex-wrap @max-lg:items-center"
+        data-testid="portrait-folder-settings"
+      >
+        <button
+          type="button"
+          class="bg-ui-accent-solid rounded-ui-sm disabled:bg-ui-hover disabled:text-ui-dim m-0 flex h-7 cursor-pointer items-center justify-center gap-1 border-none px-2 text-[12px] font-semibold text-white disabled:cursor-default [&_i]:text-[15px]!"
+          data-testid="portrait-folder-use"
+          [disabled]="isLookedInUse()"
+          (click)="use()"
+        >
+          {{ (isLookedInUse() ? 'feature.character.portraits.inUse' : 'feature.character.portraits.use') | transloco }}
+        </button>
+        <span class="text-ui-muted text-[11px]">{{ 'feature.character.portraits.piece' | transloco }}</span>
+        <div class="flex min-w-0 items-center gap-1.5">
+          <span
+            class="border-ui-border-panel bg-ui-elevated rounded-ui-sm text-ui-dim flex size-10 shrink-0 items-center justify-center overflow-hidden border border-solid [&_i]:text-[18px]!"
+          >
+            @if (folderPiece(); as piece) {
+              <img class="size-full object-cover object-top" [src]="piece.url | safe: 'resourceUrl'" alt="" />
+            } @else {
+              <i class="material-icons" aria-hidden="true">person_pin</i>
+            }
+          </span>
+          <span class="min-w-0 flex-1 text-[11px]/tight">{{
+            folderPiece()
+              ? folderPiece()!.name || ('feature.character.portraits.pieceChosen' | transloco)
+              : ('feature.character.portraits.pieceKept' | transloco)
+          }}</span>
+        </div>
+        <div class="flex gap-1">
+          <button
+            type="button"
+            class="bg-ui-elevated border-ui-border-panel text-ui-text hover:bg-ui-hover rounded-ui-sm disabled:text-ui-dim m-0 h-6.5 min-w-0 flex-1 cursor-pointer truncate border border-solid px-1.5 py-0 text-[11px] disabled:cursor-default"
+            data-testid="portrait-folder-piece"
+            [disabled]="held().length !== 1"
+            [title]="'feature.character.portraits.pieceSetHint' | transloco"
+            (click)="setPiece()"
+          >
+            {{ 'feature.character.portraits.pieceSet' | transloco }}
+          </button>
+          @if (folderPiece()) {
+            <button
+              type="button"
+              class="bg-ui-elevated border-ui-border-panel text-ui-muted hover:bg-ui-hover hover:text-ui-text rounded-ui-sm m-0 h-6.5 shrink-0 cursor-pointer border border-solid px-1.5 py-0 text-[11px]"
+              (click)="clearPiece()"
+            >
+              {{ 'feature.character.portraits.pieceClear' | transloco }}
+            </button>
+          }
+        </div>
+      </div>
+    }
+  </div>
+
+  <div class="flex min-h-0 min-w-0 flex-1 flex-col">
+    <div
+      class="border-ui-border-separator flex h-9.5 shrink-0 items-center gap-1 overflow-hidden border-b border-solid px-1.5"
+      role="toolbar"
+      [attr.aria-label]="'feature.character.portraits.title' | transloco"
+    >
+      @if (held().length > 0) {
+        <span class="px-1 font-semibold whitespace-nowrap" data-testid="portraits-chosen">{{
+          'feature.character.portraits.chosen' | transloco: { count: held().length }
+        }}</span>
+        @for (tool of tools(); track tool.key) {
+          <button
+            #button
+            type="button"
+            class="bg-ui-hover text-ui-text hover:bg-ui-menu-hover hover:text-ui-accent rounded-ui-sm disabled:text-ui-dim m-0 flex h-6.75 shrink-0 cursor-pointer items-center gap-1 border-none px-2 py-0 text-[11px] transition-colors disabled:cursor-default [&_i]:text-[16px]!"
+            [class.text-ui-danger!]="tool.key === 'delete'"
+            [attr.data-testid]="'portraits-' + tool.key"
+            [disabled]="tool.isOff"
+            [title]="tool.name"
+            (click)="tool.run(button)"
+          >
+            <i class="material-icons" aria-hidden="true">{{ tool.icon }}</i>
+            <span [class]="tool.isBrief ? '@max-4xl:sr-only' : '@max-2xl:sr-only'">{{ tool.name }}</span>
+          </button>
+        }
+      } @else {
+        <span class="text-ui-muted min-w-0 truncate px-1 text-[11px]">{{
+          (mayKeep() ? 'feature.character.portraits.hint' : 'feature.character.portraits.hintReadOnly') | transloco
+        }}</span>
+      }
+      @if (mayKeep()) {
+        <button
+          type="button"
+          class="text-ui-muted hover:bg-ui-menu-hover hover:text-ui-text rounded-ui-sm m-0 ml-auto flex h-6.75 shrink-0 cursor-pointer items-center gap-1 border-none bg-transparent px-2 py-0 text-[11px] transition-colors [&_i]:text-[16px]!"
+          data-testid="portraits-add"
+          [title]="'feature.character.portraits.add' | transloco"
+          (click)="add()"
+        >
+          <i class="material-icons" aria-hidden="true">add_photo_alternate</i>
+          <span class="@max-lg:sr-only">{{ 'feature.character.portraits.add' | transloco }}</span>
+        </button>
+      }
+    </div>
+
+    <div
+      class="grid min-h-0 flex-1 grid-cols-[repeat(auto-fill,minmax(88px,1fr))] content-start gap-1.5 overflow-y-auto overscroll-contain p-2 select-none [-webkit-touch-callout:none]"
+      role="listbox"
+      aria-multiselectable="true"
+      data-testid="portraits"
+      [attr.aria-label]="'feature.character.portraits.title' | transloco"
+      [appTileSort]="mayKeep() && naming() === null ? 'grid' : 'off'"
+      [tileSortHeld]="heldWith"
+      [tileSortHands]="true"
+      (tileDropped)="drop($event)"
+      (tileHanded)="hand($event)"
+      (click)="pressBeside($event)"
+    >
+      @for (tile of tiles(); track tile.identifier) {
+        <div
+          class="border-ui-border-panel hover:border-ui-accent hover:bg-ui-menu-hover focus-visible:border-ui-accent rounded-ui-sm before:border-ui-accent relative flex min-w-0 cursor-pointer flex-col items-center gap-1 border border-solid p-1 transition-colors outline-none before:pointer-events-none before:absolute before:inset-y-0 before:hidden before:border-0 before:border-l-3 before:border-solid before:content-[''] data-sort-edge:before:block data-sort-held:opacity-35 data-[sort-edge=after]:before:-right-1.25 data-[sort-edge=before]:before:-left-1.25"
+          [class.border-ui-accent!]="isChosen(tile.identifier)"
+          [class.bg-ui-selected!]="isChosen(tile.identifier)"
+          appKeyPress
+          role="option"
+          [attr.aria-selected]="isChosen(tile.identifier)"
+          [attr.data-sort-tile]="tile.identifier"
+          [title]="tile.name || ('ui.portraitPicker.unnamed' | transloco: { index: tile.index + 1 })"
+          (click)="press($event, tile)"
+          (contextmenu)="openMenuOf($event, tile)"
+        >
+          <span class="rounded-ui-sm bg-ui-elevated flex h-28 w-full items-center justify-center overflow-hidden">
+            @if (tile.url.length > 0) {
+              <img class="size-full object-contain object-top" [src]="tile.url | safe: 'resourceUrl'" alt="" />
+            } @else {
+              <i class="material-icons text-ui-dim text-[22px]!">person</i>
+            }
+          </span>
+          @if (naming()?.kind === 'portrait' && naming()?.of === tile.identifier) {
+            <input
+              #name
+              type="text"
+              class="border-ui-accent bg-ui-input text-ui-text w-full min-w-0 rounded-sm border border-solid px-0.5 py-0 text-center text-[10px]/tight outline-none"
+              size="1"
+              data-testid="portrait-name"
+              appAutoFocus
+              [value]="tile.name"
+              [attr.aria-label]="'feature.character.portraits.rename' | transloco"
+              (click)="$event.stopPropagation()"
+              (change)="takeName($event)"
+              (blur)="takeName($event)"
+              (keydown.enter)="name.blur()"
+              (keydown.escape)="leaveName($event)"
+            />
+          } @else {
+            <span
+              class="w-full truncate text-center text-[10px]/tight"
+              [class.text-ui-dim]="tile.name.length < 1"
+              (dblclick)="namePortrait(tile.identifier)"
+              >{{ tile.name || ('ui.portraitPicker.unnamed' | transloco: { index: tile.index + 1 }) }}</span
+            >
+          }
+          @if (tile.isShown) {
+            <span
+              class="bg-ui-accent-solid absolute top-1 left-1 rounded-tl-sm rounded-br-sm px-1.25 text-[9px]/[1.6] text-white"
+              data-testid="portrait-shown"
+              [title]="'feature.character.portraits.shownHint' | transloco"
+              >{{ 'feature.character.portraits.shown' | transloco }}</span
+            >
+          }
+        </div>
+      } @empty {
+        <p class="text-ui-muted col-span-full m-0 px-4 py-10 text-center text-[12px]">
+          {{ 'feature.character.portraits.emptyFolder' | transloco }}
+        </p>
+      }
+    </div>
+  </div>
+</div>

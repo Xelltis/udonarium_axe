@@ -1,6 +1,6 @@
 <button
   type="button"
-  class="inline-flex size-5.5 cursor-pointer items-center justify-center rounded-full border border-solid border-white/35 bg-black/55 p-0 text-white backdrop-blur-sm transition-colors hover:bg-black/75"
+  class="inline-flex size-5.5 cursor-pointer items-center justify-center rounded-full border border-solid border-white/35 bg-black/55 p-0 text-white [backdrop-filter:blur(8px)] transition-colors [-webkit-backdrop-filter:blur(8px)] hover:bg-black/75"
   [attr.data-testid]="testIdPrefix() + '-enlarge'"
   [attr.aria-pressed]="enlarged()"
   [attr.aria-label]="(enlarged() ? 'feature.minigame.shrink' : 'feature.minigame.enlarge') | transloco"

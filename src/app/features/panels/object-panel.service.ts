@@ -1,16 +1,19 @@
 import { inject, Injectable, Injector, ViewContainerRef, WritableSignal } from '@angular/core';
 import { PieceNameService } from '@axe/application/character/piece-name.service';
+import type { ChatPaletteState } from '@axe/application/chat/chat-palette-registry.service';
 import { ChatSpeakerService } from '@axe/application/chat/chat-speaker.service';
 import { TRANSLATE_FN } from '@axe/application/i18n/translate.token';
 import { PointerDeviceService } from '@axe/application/input/pointer-device.service';
 import { PanelOption, PanelService } from '@axe/application/ui/panel.service';
 import { SelectionSignalService } from '@axe/application/ui/selection-signal.service';
 import { panelOptionAt, PointerPanelBox, sheetPanelBox, sheetPanelTitle } from '@axe/application/ui/sheet-panel';
+import { VisualNovelModeService } from '@axe/application/ui/visual-novel-mode.service';
 import { GameObject } from '@axe/core/sync/game-object';
 import { GameCharacter } from '@axe/domain/character/game-character';
 import { CharacterSheetTarget } from '@axe/domain/tabletop/character-sheet-target';
 import { FloorPicture } from '@axe/domain/tabletop/floor-picture';
 import { PanelWindowService } from '@axe/features/panels/panel-window.service';
+import { Z_VISUAL_NOVEL_PANEL_ABOVE } from '@axe/ui/z-layers';
 
 export interface ObjectPanelSize {
   width: number;
@@ -25,12 +28,21 @@ export interface ObjectPanelPlace {
 
 const CHARACTER_SHEET_SIZE: ObjectPanelSize = { width: 800, height: 600 };
 const CHARACTER_SHEET_OFFSET = { x: 800, y: 300 };
-const CHAT_PALETTE_SIZE: ObjectPanelSize = { width: 760, height: 500 };
+const CHAT_PALETTE_SIZE: ObjectPanelSize = { width: 360, height: 560 };
 const REMOTE_CONTROLLER_SIZE: ObjectPanelSize = { width: 700, height: 600 };
 const REMOTE_CONTROLLER_OFFSET = { x: 250, y: 175 };
 /** The sheet of a picture laid on the floor, opened by the pointer. */
 const FLOOR_PICTURE_SHEET: PointerPanelBox = { width: 360, height: 520, reachLeft: 180, reachUp: 120 };
+const PORTRAIT_ARRANGER_SIZE: ObjectPanelSize = { width: 780, height: 620 };
 const SETTLING_SIZE: ObjectPanelSize = { width: 300, height: 420 };
+
+/** What is asked of a window of palettes as it opens, told apart from the component, which is fetched as one is opened. */
+interface ChatPaletteWindow {
+  open(piece: GameCharacter): void;
+  takeOver(state: ChatPaletteState): void;
+  /** Has what the window holds told as it goes, for the window that takes its place to go on with. */
+  keep(told: (state: ChatPaletteState) => void): void;
+}
 
 /** What one of these panels needs said about it to be able to leave for a window of its own. */
 interface DetachRequest {
@@ -48,6 +60,7 @@ export class ObjectPanelService {
   private readonly speakers = inject(ChatSpeakerService);
   private readonly selectionSignalService = inject(SelectionSignalService);
   private readonly pointerDeviceService = inject(PointerDeviceService);
+  private readonly visualNovel = inject(VisualNovelModeService);
   private readonly t = inject(TRANSLATE_FN);
   private readonly injector = inject(Injector);
 
@@ -112,16 +125,23 @@ export class ObjectPanelService {
   }
 
   /**
-   * Opens the chat palette of a character, centred on the pointer unless `place` says otherwise. The
-   * palette speaks as its character, so none is opened for one the room does not let this seat speak
-   * as (`ChatSpeakerService.maySpeakAs`).
+   * Opens a window of palettes with that of a character out in it, centred on the pointer unless `place`
+   * says otherwise. The palette is spoken from as its character, so none is opened for one the room does
+   * not let this seat speak as (`ChatSpeakerService.maySpeakAs`).
    *
-   * Like the sheet, it can be moved into a window of its own, and `host` draws it into one.
+   * Like the sheet, it can be moved into a window of the browser's own, and `host` draws it into one.
+   * `state` is what it goes on with, as the palettes let out of a chat window.
    */
-  openChatPalette(character: GameCharacter, place: ObjectPanelPlace = {}, host?: ViewContainerRef): void {
+  openChatPalette(
+    character: GameCharacter,
+    place: ObjectPanelPlace = {},
+    host?: ViewContainerRef,
+    state?: ChatPaletteState
+  ): void {
     if (!this.speakers.maySpeakAs(character.identifier)) return;
     const load = () =>
       import('@axe/features/chat/chat-palette/chat-palette.component').then((m) => m.ChatPaletteComponent);
+    let left = state;
     const option = this.option(
       character,
       this.t('feature.character.panel.chatPaletteWithName', { name: this.names.shown(character) }),
@@ -129,13 +149,18 @@ export class ObjectPanelService {
       place,
       {
         key: `palette:${character.identifier}`,
-        open: (layer) => this.openChatPalette(character, place, layer),
-        restore: () => this.openChatPalette(character, place),
+        open: (layer) => this.openChatPalette(character, place, layer, left),
+        restore: () => this.openChatPalette(character, place, undefined, left),
         taken: host !== undefined,
       }
     );
-    if (host) this.panelService.openLazy(load, option, (component) => component.character.set(character), host);
-    else this.panelService.openLazy(load, option, (component) => component.character.set(character));
+    const setup = (component: ChatPaletteWindow) => {
+      if (state) component.takeOver(state);
+      else component.open(character);
+      component.keep((now) => (left = now));
+    };
+    if (host) this.panelService.openLazy(load, option, setup, host);
+    else this.panelService.openLazy(load, option, setup);
   }
 
   /**
@@ -163,6 +188,33 @@ export class ObjectPanelService {
         taken: host !== undefined,
       }
     );
+    if (host) this.panelService.openLazy(load, option, (component) => component.character.set(character), host);
+    else this.panelService.openLazy(load, option, (component) => component.character.set(character));
+  }
+
+  /**
+   * Opens the window a character's portraits are put in order and in folders in, one for each character:
+   * from its sheet, and from wherever one of them is chosen to speak with, novel mode among them, which
+   * it stands over.
+   */
+  openPortraitArranger(character: GameCharacter, place: ObjectPanelPlace = {}, host?: ViewContainerRef): void {
+    const load = () =>
+      import('@axe/features/character/portrait-arranger/portrait-arranger.component').then(
+        (m) => m.PortraitArrangerComponent
+      );
+    const option = this.option(
+      character,
+      this.t('feature.character.panel.portraitsWithName', { name: this.names.shown(character) }),
+      PORTRAIT_ARRANGER_SIZE,
+      { single: `portraits:${character.identifier}`, ...place },
+      {
+        key: `portraits:${character.identifier}`,
+        open: (layer) => this.openPortraitArranger(character, place, layer),
+        restore: () => this.openPortraitArranger(character, place),
+        taken: host !== undefined,
+      }
+    );
+    if (this.visualNovel.active()) option.layer = Z_VISUAL_NOVEL_PANEL_ABOVE;
     if (host) this.panelService.openLazy(load, option, (component) => component.character.set(character), host);
     else this.panelService.openLazy(load, option, (component) => component.character.set(character));
   }

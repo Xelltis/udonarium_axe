@@ -3,6 +3,7 @@ import { By } from '@angular/platform-browser';
 import { ActiveCharacterService } from '@axe/application/character/active-character.service';
 import { ChatSpeakerService } from '@axe/application/chat/chat-speaker.service';
 import { SaveDataService } from '@axe/application/file/save-data.service';
+import { HotbarCarryService } from '@axe/application/hotbar/hotbar-carry.service';
 import { HotbarStoreService } from '@axe/application/hotbar/hotbar-store.service';
 import { RulerService } from '@axe/application/tabletop/ruler.service';
 import { ContextMenuService } from '@axe/application/ui/context-menu.service';
@@ -14,7 +15,7 @@ import { GameCharacter } from '@axe/domain/character/game-character';
 import { Hotbar } from '@axe/domain/hotbar/hotbar';
 import { emptyHotbarSlotDraft } from '@axe/domain/hotbar/hotbar-draft';
 import { HotbarSet } from '@axe/domain/hotbar/hotbar-set';
-import { HOTBAR_SLOTS_PER_PAGE } from '@axe/domain/hotbar/hotbar-size';
+import { HOTBAR_PAGES, HOTBAR_SLOTS_PER_PAGE } from '@axe/domain/hotbar/hotbar-size';
 import { PeerCursor } from '@axe/domain/peer/peer-cursor';
 import { PeerRole } from '@axe/domain/peer/peer-role';
 import { HotbarService } from '@axe/features/hotbar/hotbar.service';
@@ -23,7 +24,9 @@ import { HotbarRunnerService } from '@axe/features/hotbar/hotbar-runner.service'
 import { keepPlayersToOwnPieces, pieceHeldBy, sitAsPlayerInRoom } from '@axe/testing/play-limits-stub';
 import { TEST_PROVIDERS } from '@axe/testing/test-providers';
 import { TableToolDirective } from '@axe/ui/directives/table-tool.directive';
+import { ToolDockDirective } from '@axe/ui/directives/tool-dock.directive';
 import { Z_CONTEXT_MENU_PINNED } from '@axe/ui/z-layers';
+import type { MockInstance } from 'vitest';
 
 describe('HotbarBarComponent', () => {
   let fixture: ComponentFixture<HotbarBarComponent>;
@@ -664,6 +667,155 @@ describe('HotbarBarComponent', () => {
 
     expect(root().querySelector('[data-testid="hotbar-reason"]')?.textContent?.trim()).toBe('チャットタブがありません');
     expect(root().querySelector('[data-testid="hotbar-hint"]')).toBeNull();
+  });
+
+  it('says nothing of why a slot would not run once another page is turned to', () => {
+    fillSlot(ownedCharacter('術者'), 1, 'dice-roll');
+    fixture.detectChanges();
+    vi.spyOn(TestBed.inject(HotbarRunnerService), 'run').mockReturnValue({ ok: false, reason: 'noTab' });
+    slots()[1].click();
+    fixture.detectChanges();
+
+    preference.gotoPage(2);
+    fixture.detectChanges();
+
+    expect(root().querySelector('[data-testid="hotbar-reason"]')).toBeNull();
+  });
+
+  it('lights a slot that has run, whether pressed or run by its key', () => {
+    fillSlot(ownedCharacter('術者'), 0, 'dice-roll');
+    fixture.detectChanges();
+    vi.spyOn(TestBed.inject(HotbarRunnerService), 'run').mockReturnValue({ ok: true });
+
+    document.dispatchEvent(new KeyboardEvent('keydown', { code: 'Digit1' }));
+    fixture.detectChanges();
+
+    expect(slots()[0].classList).toContain('ring-2');
+    expect(slots()[1].classList).not.toContain('ring-2');
+  });
+
+  it('turns the pages with the wheel over it, but where the edge it is docked at is scrolled by it', () => {
+    const wheel = (cancelled = false) => {
+      const event = new WheelEvent('wheel', { deltaY: 120, bubbles: true, cancelable: true });
+      if (cancelled) event.preventDefault();
+      bar()!.dispatchEvent(event);
+      return event;
+    };
+
+    expect(wheel().defaultPrevented).toBe(true);
+    expect(preference.page()).toBe(1);
+    wheel(true);
+    expect(preference.page()).toBe(1);
+  });
+
+  describe('something carried to it', () => {
+    const slotOf = (page: number, slotIndex: number) => ownHotbar().slotAt(page, slotIndex)?.argument;
+    const ghost = () => root().querySelector('[data-testid="hotbar-ghost"]');
+    const pageButton = (page: number) =>
+      root().querySelector<HTMLElement>(`[data-testid="hotbar-page"][data-page="${page}"]`)!;
+    const line = () => {
+      const draft = emptyHotbarSlotDraft('chat');
+      draft.value = '2d6+7 命中';
+      return { draft, name: '命中', picture: '' };
+    };
+    let under: MockInstance<Document['elementFromPoint']>;
+
+    beforeEach(() => {
+      vi.useFakeTimers();
+      under = vi.spyOn(document, 'elementFromPoint').mockReturnValue(null);
+    });
+
+    afterEach(() => vi.useRealTimers());
+
+    it('is drawn under the pointer, marks the slot it would land in, and is put there', () => {
+      const carry = TestBed.inject(HotbarCarryService);
+      carry.begin(line(), 5, 5);
+      fixture.detectChanges();
+      expect(ghost()?.textContent).toContain('命中');
+      expect(slots()[3].classList).not.toContain('ring-2');
+
+      under.mockReturnValue(slots()[3]);
+      carry.move(50, 5);
+      fixture.detectChanges();
+      expect(slots()[3].classList).toContain('ring-2');
+
+      expect(carry.drop(50, 5)).toBe(true);
+      fixture.detectChanges();
+      expect(slotOf(0, 3)).toBe('2d6+7 命中');
+      expect(ghost()).toBeNull();
+    });
+
+    it('takes the place of what stood there, which may be brought back', () => {
+      fillSlot(ownedCharacter('術者'), 3, 'dice-roll');
+      fixture.detectChanges();
+      under.mockReturnValue(slots()[3]);
+      const carry = TestBed.inject(HotbarCarryService);
+
+      carry.begin(line(), 0, 0);
+      carry.drop(0, 0);
+
+      expect(slotOf(0, 3)).toBe('2d6+7 命中');
+      expect(TestBed.inject(HotbarService).lastRemoved()?.draft.value).toBe('dice-roll');
+    });
+
+    it('lands nowhere let go of off the slots', () => {
+      const carry = TestBed.inject(HotbarCarryService);
+      carry.begin(line(), 0, 0);
+      expect(carry.drop(0, 0)).toBe(false);
+      expect(ownHotbar().slots).toEqual([]);
+    });
+
+    it('turns to a page whose number it rests on, for a slot to be moved from one page to another', () => {
+      fillSlot(ownedCharacter('術者'), 0, 'dice-roll');
+      fixture.detectChanges();
+      const slot = slots()[0];
+      slot.dispatchEvent(new PointerEvent('pointerdown', { button: 0, clientX: 0, clientY: 0 }));
+      under.mockReturnValue(pageButton(2));
+      slot.dispatchEvent(new PointerEvent('pointermove', { clientX: 60, clientY: 0 }));
+      vi.advanceTimersByTime(300);
+      expect(preference.page()).toBe(0);
+      vi.advanceTimersByTime(300);
+      fixture.detectChanges();
+      expect(preference.page()).toBe(2);
+
+      under.mockReturnValue(slots()[0]);
+      slots()[0].dispatchEvent(new PointerEvent('pointermove', { clientX: 80, clientY: 0 }));
+      slots()[0].dispatchEvent(new PointerEvent('pointerup', { clientX: 80, clientY: 0 }));
+
+      expect(slotOf(0, 0)).toBeUndefined();
+      expect(slotOf(2, 0)).toBe('dice-roll');
+    });
+
+    it('leaves the page as it is where the pointer only passes over a number', () => {
+      const carry = TestBed.inject(HotbarCarryService);
+      under.mockReturnValue(pageButton(2));
+      carry.begin(line(), 0, 0);
+      vi.advanceTimersByTime(200);
+      under.mockReturnValue(null);
+      carry.move(9, 9);
+      vi.advanceTimersByTime(1000);
+
+      expect(preference.page()).toBe(0);
+    });
+  });
+
+  it('draws its slots as cards in a band, with its buttons and its pages in its head', () => {
+    fillSlot(ownedCharacter('術者'), 0, 'dice-roll');
+    fixture.detectChanges();
+    const dock = fixture.debugElement.query(By.directive(ToolDockDirective)).injector.get(ToolDockDirective);
+    expect(root().querySelector('hotbar-band')).toBeNull();
+
+    dock.docking.set({ spot: { side: 'bottom', order: 0 }, before: { left: 0, top: 0, width: 600, height: 80 } });
+    fixture.detectChanges();
+    TestBed.tick();
+
+    expect(root().querySelector('hotbar-band')).not.toBeNull();
+    expect(slots()).toHaveLength(HOTBAR_SLOTS_PER_PAGE);
+    expect(root().querySelector('[data-testid="hotbar-hint"]')).toBeNull();
+    const head = root().querySelector('docked-tool-head')!;
+    expect(head.querySelectorAll('[data-testid="hotbar-page"]')).toHaveLength(HOTBAR_PAGES);
+    head.querySelector<HTMLButtonElement>('[aria-label="位置を固定"]')!.click();
+    expect(preference.locked()).toBe(true);
   });
 
   it('turns to another page and shows the slots that live there', () => {

@@ -13,11 +13,11 @@ import { ViewportService } from '@axe/application/ui/viewport.service';
 import {
   columnWidthAt,
   DOCK_SIDES,
+  DOCK_TOOL_COLUMN_MOST_PX,
   DOCK_TOOL_ROW_LEAST_PX,
   type DockBandRows,
   type DockBandSide,
   type DockColumns,
-  dockInsetsOf,
   dockLeasts,
   type DockSide,
   type DockSpot,
@@ -29,8 +29,10 @@ import {
   NO_STOWED_SIDES,
   sameDockColumns,
   type StowedSides,
+  tableInsetsOf,
   type TableRange,
   tableRangeOf,
+  tableStripHeightOf,
   withColumnWidth,
 } from '@axe/domain/ui/panel-dock';
 
@@ -92,6 +94,8 @@ export class PanelDockService {
   });
   private readonly fetched = signal<PanelDockDriver | null>(null);
   private readonly stowing = signal<StowedSides>(NO_STOWED_SIDES);
+  /** How high the strip under the table is asked to be; 0 for none (see `setStrip`). */
+  private readonly strip = signal(0);
   private fetching: Promise<PanelDockDriver | null> | null = null;
 
   /** The size of the window, followed as it is resized. */
@@ -142,7 +146,7 @@ export class PanelDockService {
    * How wide the columns are asked to be: as kept for each side a panel is docked at, and none
    * elsewhere, before they are fitted to the screen, a band holding panels with its row of tools
    * besides (see `bandRows`). Where only tools stand, a column is as wide as the widest of them is
-   * laid out until its edge is dragged, and then as wide as it was dragged to; a band is as high as
+   * laid out, up to `DOCK_TOOL_COLUMN_MOST_PX`, until its edge is dragged, and then as wide as it was dragged to; a band is as high as
    * the highest of them always, each standing at the height it is laid out at, so that it has no edge
    * to drag (see `resizable`).
    */
@@ -161,8 +165,8 @@ export class PanelDockService {
           return isDockBand(side) ? one.frame.toolHeight() : one.frame.toolWidth();
         };
         const own = Math.round(Math.max(...held.map(across)));
-        const dragged = this.toolEdges()[side];
-        return isDockBand(side) || !(dragged > 0) ? own : dragged;
+        if (isDockBand(side)) return own;
+        return this.toolEdges()[side] || Math.min(own, DOCK_TOOL_COLUMN_MOST_PX);
       };
       return { left: at('left'), right: at('right'), top: at('top'), bottom: at('bottom') };
     },
@@ -324,6 +328,15 @@ export class PanelDockService {
   }
 
   /**
+   * Keeps a strip under the table this high for a part of a docked panel to stand in, between the
+   * columns, the table drawn over it as far as it keeps its least height; 0 gives it back to the table.
+   * How high it is drawn is read off `columns`.
+   */
+  setStrip(height: number): void {
+    this.strip.set(height);
+  }
+
+  /**
    * Fetches the docking code where it has not been yet, and answers with it: null where it cannot be
    * had, as where the app hands in no way to fetch it, and a later call tries again.
    */
@@ -358,9 +371,10 @@ export class PanelDockService {
   /**
    * The part of the screen the table is drawn in, worked out against the window as it is at this
    * moment, so a caller answering the window being resized never reads it as it was. Called from a
-   * reactive context, it is followed again as columns come and go.
+   * reactive context, it is followed again as columns come and go and as the window is resized.
    */
   tableRange(): TableRange {
+    this.size();
     const screen = this.windowSize();
     return tableRangeOf(screen, this.columnsOn(screen));
   }
@@ -375,9 +389,17 @@ export class PanelDockService {
   }
 
   private columnsOn(screen: { width: number; height: number }, stowed = this.stowed()): DockColumns {
-    return this.allowed()
-      ? fitDockColumns(this.asked(), screen.width, screen.height, this.foldedBands(), this.leasts(), stowed)
-      : NO_DOCK_COLUMNS;
+    if (!this.allowed()) return NO_DOCK_COLUMNS;
+    const columns = fitDockColumns(
+      this.asked(),
+      screen.width,
+      screen.height,
+      this.foldedBands(),
+      this.leasts(),
+      stowed
+    );
+    const under = hasDockColumns(columns) ? tableStripHeightOf(this.strip(), screen.height, columns) : 0;
+    return under > 0 ? { ...columns, under } : columns;
   }
 
   private windowSize(): { width: number; height: number } {
@@ -385,10 +407,10 @@ export class PanelDockService {
     return { width: view?.innerWidth ?? 0, height: view?.innerHeight ?? 0 };
   }
 
-  /** Writes how far in from each edge of the screen the table starts, its island and the gaps round it (see `dockInsetsOf`). */
+  /** Writes how far in from each edge of the screen the table starts, its island and the gaps round it (see `tableInsetsOf`). */
   private writeColumns(columns: DockColumns = this.columns()): void {
     const style = this.document.documentElement.style;
-    const insets = dockInsetsOf(columns);
+    const insets = tableInsetsOf(columns);
     for (const side of DOCK_SIDES) writeWidth(style, PROPERTY_OF[side], insets[side]);
   }
 }

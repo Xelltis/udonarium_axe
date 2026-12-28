@@ -91,6 +91,7 @@ import {
 import { GameCharacterBuffViewComponent } from '@axe/features/character/game-character-buff-view/game-character-buff-view.component';
 import { openPartLook, openPartSetup, type PartPanelOpener } from '@axe/features/character/part-setup/open-part-panels';
 import { PictureEffectPanelOpenerService } from '@axe/features/character/picture-effect-panel/picture-effect-panel-opener.service';
+import { ChatPaletteShowService } from '@axe/features/panels/chat-palette-show.service';
 import { ObjectPanelService } from '@axe/features/panels/object-panel.service';
 import { RoomPanelService } from '@axe/features/panels/room-panel.service';
 
@@ -113,6 +114,7 @@ export class GameCharacterMenuService {
   private readonly pieceContextMenu = inject(PieceContextMenuService);
   private readonly characterDice = inject(CharacterDiceService);
   private readonly panelService = inject(PanelService);
+  private readonly paletteShow = inject(ChatPaletteShowService);
   private readonly objectPanels = inject(ObjectPanelService);
   private readonly pointerDeviceService = inject(PointerDeviceService);
   private readonly objectStore = inject(ObjectStore);
@@ -713,7 +715,7 @@ export class GameCharacterMenuService {
 
   private showChatPalette(gameObject: GameCharacter) {
     if (!this.disclosureService.canView(gameObject)) return;
-    this.objectPanels.openChatPalette(gameObject);
+    this.paletteShow.show(gameObject);
   }
 
   private showRemoteController(gameObject: GameCharacter) {

@@ -39,7 +39,8 @@
       "copy": "複製",
       "yes": "是",
       "no": "否",
-      "back": "返回"
+      "back": "返回",
+      "undo": "復原"
     },
     "dialog": {
       "confirmTitle": "確認",
@@ -796,7 +797,7 @@
         "appearancePortrait": "立繪",
         "appearanceSize": "大小",
         "appearanceKeep": "不改變",
-        "appearanceHint": "留空的項目保持不變。棋子圖片和立繪填寫角色所持圖片的編號，從1開始計數。大小以格為單位。立繪只在自己的畫面上生效。",
+        "appearanceHint": "留空的項目保持不變。編號從1開始，按右側的按鈕可從縮圖中選擇。大小為格數。立繪編號僅影響自己的畫面，其餘對房間內所有人生效。",
         "pictureEffect": "圖片效果",
         "pictureEffectOwn": "組合：{{look}}",
         "pictureEffectFromPiece": "複製棋子現在的效果",
@@ -858,7 +859,46 @@
       },
       "lock": "固定位置",
       "pageTitle": "第{{page}}頁",
-      "shortcutHint": "1～0 選擇欄位 / Shift＋數字 選擇頁 / [ ] 翻頁"
+      "shortcutHint": "1～0 選擇欄位 / Shift＋數字 選擇頁 / [ ] 翻頁",
+      "deed": {
+        "turn": {
+          "next": "下一個回合",
+          "prev": "上一個回合",
+          "reset": "重設行動順序"
+        },
+        "focus": "把視角移到棋子",
+        "firstPerson": "進入棋子的視角",
+        "diceDeploy": "取出持有的骰子",
+        "diceRoll": "重擲持有的骰子",
+        "appearance": "改變外觀",
+        "group": "多重動作"
+      },
+      "note": {
+        "effect": "特效",
+        "range": "範圍",
+        "diceDeploy": "持有的骰子",
+        "diceRoll": "持有的骰子",
+        "panel": "面板",
+        "menu": "選單",
+        "focus": "視角",
+        "firstPerson": "視角",
+        "sound": "音效",
+        "cutIn": "切入演出",
+        "scene": "場景",
+        "prefill": "草稿",
+        "turn": "行動順序",
+        "appearance": "外觀",
+        "group": "依序執行{{count}}個欄位"
+      },
+      "emptyBar": {
+        "press": "按下欄位即可登記。",
+        "carry": "發言範本的行可以拖到欄位上"
+      },
+      "tip": {
+        "actor": "以{{actor}}的身分",
+        "key": "按鍵 {{key}}"
+      },
+      "pageHolding": "第 {{page}} 頁（Shift+{{page}}）・{{count}}個欄位"
     },
     "plTools": {
       "buffView": "顯示增益（全體）",
@@ -868,7 +908,8 @@
         "next": "下一個",
         "nextHint": "結束自己角色的回合，交給下一個",
         "end": "結束",
-        "endHint": "結束自己角色的回合（由陣營內選擇下一個行動的棋子）"
+        "endHint": "結束自己角色的回合（由陣營內選擇下一個行動的棋子）",
+        "own": "你的回合"
       },
       "active": {
         "title": "操作對象角色",
@@ -2431,7 +2472,8 @@
       "unactedMessage": "下列棋子在這一輪還沒有取得回合。就這樣推進的話，它們會不行動就進入下一輪。",
       "unactedMore": "另外{{n}}個",
       "unactedProceed": "就這樣推進",
-      "commandRefused": "「{{command}}」沒有生效（{{reason}}）"
+      "commandRefused": "「{{command}}」沒有生效（{{reason}}）",
+      "turnWord": "回合"
     },
     "inventory": {
       "contextMenu": {
@@ -2630,7 +2672,12 @@
         "portraitsManageTitle": "立繪 - {{name}}",
         "sectionJump": "移到章節",
         "foldSection": "收起",
-        "unfoldSection": "展開"
+        "unfoldSection": "展開",
+        "portraitsMoved": "已調整立繪順序",
+        "portraitsMovedLines": "已調整立繪順序，並將發言範本中的{{lines}}處編號對應到相同的圖片",
+        "arrangePortraitsHint": "以較大的縮圖調整順序、分類到資料夾、批次刪除",
+        "novelSize": "小說模式中的大小",
+        "novelSizeHint": "此角色在所有人畫面的小說模式中的大小（按兩下還原為100%）"
       },
       "settingsTab": {
         "inventorySetting": "物品欄設定",
@@ -3075,7 +3122,8 @@
         "chatPaletteWithName": "{{name}}的發言範本",
         "remoteControllerWithName": "{{name}}的遙控器",
         "buffEditWithName": "編輯{{name}}的增益",
-        "generator": "製作棋子"
+        "generator": "製作棋子",
+        "portraitsWithName": "整理立繪 - {{name}}"
       },
       "generator": {
         "pickImage": "選擇圖片",
@@ -3283,6 +3331,33 @@
           "fromAilments": "也疊加了異常狀態的外觀",
           "fromState": "正以{{name}}的外觀顯示"
         }
+      },
+      "portraits": {
+        "title": "整理立繪",
+        "inUse": "使用中",
+        "use": "使用此資料夾",
+        "piece": "使用時的棋子圖片",
+        "pieceKept": "保持目前圖片",
+        "pieceChosen": "換成指定的圖片",
+        "pieceSet": "設為所選圖片",
+        "pieceSetHint": "切換到此資料夾時，桌面棋子顯示所選圖片",
+        "pieceClear": "不更換",
+        "chosen": "已選{{count}}張",
+        "hint": "點擊選擇，拖曳排序（按住Ctrl或Shift可多選）",
+        "hintReadOnly": "僅可檢視。能操作此棋子的人可以調整順序",
+        "add": "新增圖片",
+        "shown": "棋子",
+        "shownHint": "桌面棋子正在顯示的圖片",
+        "show": "顯示在棋子上",
+        "rename": "重新命名",
+        "replace": "更換圖片",
+        "toFront": "移到最前",
+        "toBack": "移到最後",
+        "moveTo": "移到資料夾",
+        "confirmDelete": "要刪除{{count}}張立繪嗎？",
+        "emptyFolder": "此資料夾是空的，請將立繪拖入",
+        "earlier": "前移一位",
+        "later": "後移一位"
       }
     },
     "light": {
@@ -5500,11 +5575,9 @@
         "titleWithTab": "聊天視窗 - {{tab}}",
         "writingOthers": "另外{{count}}人 輸入中",
         "titleWithCount": "{{title}}（{{count}}）",
-        "paletteUnderInput": "輸入欄下方的發言範本",
-        "showPaletteUnderInput": "在輸入欄下方顯示範本",
-        "hidePaletteUnderInput": "隱藏輸入欄下方的範本",
-        "paletteUnderInputNoSpeaker": "以角色身份說話時，該角色的發言範本會出現在這裡",
-        "paletteUnderInputEmpty": "這個角色的發言範本裡沒有內容"
+        "palette": "範本",
+        "paletteTooltip": "顯示或隱藏發言範本",
+        "paletteEdge": "聊天記錄與範本的分界"
       },
       "search": {
         "button": "搜尋",
@@ -5593,7 +5666,11 @@
         "targetNumberPresented": "自動: {{total}}（{{by}}給出的目標值）",
         "targetNumberNotFound": "自動: 找不到（保持{目標値}原樣發送）",
         "targetNumberIdle": "在含有{目標値}的行中使用",
-        "targetNumberChoice": "{{total}}（{{by}}）"
+        "targetNumberChoice": "{{total}}（{{by}}）",
+        "lentLine": "{{name}}的發言",
+        "lentLineHint": "這一行由{{name}}說出。發送或按×後，說話者和寫到一半的內容會恢復原樣",
+        "lentLineAway": "放棄這一行，回到寫到一半的內容",
+        "writeAs": "以{{name}}的身份輸入"
       },
       "decoration": {
         "bold": "粗體",
@@ -5732,7 +5809,6 @@
         "readOnly": "只讀",
         "editPlaceholder": "發言範本",
         "noDisplayInfo": "沒有可以顯示的資訊",
-        "noCharacterSelected": "沒有選擇角色",
         "inputHint": "點擊1次輸入該行，2次發送",
         "indexTitle": "索引",
         "headingBullet": "◆",
@@ -5748,7 +5824,34 @@
         "searchNoMatch": "沒有符合的行",
         "searchClear": "清除搜尋",
         "untitledTab": "主清單",
-        "tabsLabel": "範本的分頁"
+        "tabsLabel": "範本的分頁",
+        "pieces": "打開著發言範本的棋子",
+        "onTurn": "目前行動",
+        "addPiece": "新增或移除棋子",
+        "sayAsAllOf": "{{name}}（全體）",
+        "putPieceAway": "關閉{{name}}的發言範本",
+        "speak": "發言",
+        "speakAs": "以{{name}}的身分書寫",
+        "speakAsSelf": "恢復以自己的身分書寫",
+        "empty": "這個棋子的範本還沒有內容",
+        "emptyToWrite": "還沒有內容，可以點鉛筆按鈕來寫",
+        "sayNow": "立即傳送",
+        "sayNowOf": "立即傳送「{{name}}」",
+        "rolledBy": "擲骰者",
+        "everyoneOfKind": "全體",
+        "sayAsAllTitle": "{{count}}個棋子各自擲骰",
+        "editingAll": "正在編輯{{count}}個棋子的範本",
+        "stripEdge": "範本的高度",
+        "putAway": "收起發言範本",
+        "noPiecesOut": "用＋選擇棋子後，它的發言範本會出現在這裡",
+        "saidIn": "發送到",
+        "saidInChat": "按下的內容會填入聊天視窗的輸入框。",
+        "backToChat": "放回聊天視窗",
+        "letOut": "移到單獨的視窗",
+        "panelTitleMany": "{{name}}和另外{{count}}個棋子的發言範本",
+        "close": "關閉",
+        "closeOthers": "關閉其他",
+        "closeAll": "全部關閉"
       },
       "messageSetting": {
         "sectionChatTools": "聊天工具",
@@ -5806,8 +5909,8 @@
         "rubyHint": "對聊天、小說模式、共享便條、匯出記錄的注音有效。這項設定只在這台裝置上有效",
         "richInput": "使用帶格式的輸入欄",
         "richInputTooltip": "在聊天的輸入欄裡，粗體、顏色、注音會以發送後的樣子書寫，記法按種類分色，並標出無效的寫法。關閉後，會變成直接輸入記法的輸入欄。只是這個畫面的設定",
-        "paletteUnderInput": "在輸入欄下方顯示說話者的發言範本",
-        "paletteUnderInputTooltip": "在聊天視窗的輸入欄下方，顯示現在說話的角色的發言範本。更換說話者後，範本也會更換。按一下會把該行放進輸入欄，再按一下就發送。只是這個畫面的設定"
+        "paletteInChat": "在聊天視窗中顯示發言範本",
+        "paletteInChatTooltip": "在聊天視窗中顯示棋子的發言範本。按一下會把該行作為這個棋子的發言放進輸入欄，按行右端的按鈕則直接傳送。只是這個畫面的設定"
       },
       "systemAvatar": {
         "title": "系統醬",
@@ -6325,7 +6428,8 @@
         "background": "背景（GM）",
         "layout": "顯示配置",
         "asides": "玩家的閒聊",
-        "balloonPlace": "氣泡位置"
+        "balloonPlace": "氣泡位置",
+        "portraitSize": "立繪大小"
       },
       "direction": {
         "title": "推進",
@@ -6432,7 +6536,6 @@
       "flipOn": "翻轉中",
       "flipOff": "普通",
       "palette": "發言範本",
-      "paletteEmpty": "範本是空的",
       "playbackSpeed": "播放速度",
       "sheet": "參照角色卡",
       "inputPlaceholderCompact": "輸入訊息",
@@ -6497,6 +6600,10 @@
         "leave": "自己閱讀",
         "detached": "正在自己閱讀",
         "rejoin": "恢復跟隨"
+      },
+      "portraitSize": {
+        "all": "全部",
+        "reset": "還原為100%"
       }
     },
     "mapEditor": {
@@ -9603,6 +9710,12 @@
           "summary": "書寫棋子的屬性值、資源、便條等項目，並編排項目的種類和排列。",
           "way": "右鍵點擊棋子，選擇「顯示詳情」。用滑鼠雙擊棋子也能打開。",
           "keywords": "角色卡 詳情 資料項目 屬性值 HP MP 狀態 項目 檢查表 範本"
+        },
+        "portraits": {
+          "name": "立繪排序與資料夾",
+          "summary": "拖曳立繪調整順序，並依變身或服裝分到資料夾。切換資料夾後，發言時使用的立繪會一併更換。",
+          "way": "在角色卡上拖曳立繪，或點擊其下方的「整理」。點擊聊天輸入欄頭像上方的名稱即可切換資料夾。",
+          "keywords": "立繪 差分 表情 順序 排序 整理 資料夾 變身 服裝 形態"
         },
         "characterImport": {
           "name": "匯入角色",
@@ -16480,7 +16593,33 @@
       "sheetPin": "保持打開",
       "sheetUnpin": "按下後關閉",
       "buttonGuide": "顯示所有按鈕的名稱（?鍵）",
-      "soundSettings": "聲音設定"
+      "soundSettings": "聲音設定",
+      "toolsMore": "放不下的工具",
+      "overPieces": "棋子顯示",
+      "toolShort": {
+        "battleCutIn": "戰鬥切入",
+        "buffIconSize": "增益大小",
+        "buffManager": "增益管理",
+        "dungeonGenerator": "地圖生成",
+        "firstPerson": "第一人稱",
+        "firstPersonShare": "全員視角",
+        "groundBrush": "地面筆刷",
+        "importCharacter": "匯入角色",
+        "jukebox": "點唱機",
+        "mapEditor": "地圖編輯",
+        "nameLabels": "名稱",
+        "objectList": "物件清單",
+        "ownedCharacters": "我的角色",
+        "persona": "PL視角",
+        "rangeShortcut": "範圍",
+        "releaseOwnership": "解除所有",
+        "resourceBars": "資源",
+        "scenarioText": "劇本",
+        "speechBubbles": "對話泡",
+        "targetList": "目標",
+        "visualNovel": "小說模式"
+      },
+      "sceneSwitch": "切換場面"
     },
     "restoreWhileReplayBoard": "顯示記錄中的盤面期間，不能恢復上次的桌面。請先用「回到桌面」恢復",
     "saveWhileReplayBoard": "顯示記錄中的盤面期間，不能儲存房間。請先用「回到桌面」再儲存（錄製中請先插入或捨棄）",
@@ -17111,7 +17250,12 @@
       "open": "{{name}}（點擊顯示立繪清單）",
       "previous": "上一張立繪",
       "next": "下一張立繪",
-      "unnamed": "立繪 {{index}}"
+      "unnamed": "立繪 {{index}}",
+      "all": "全部",
+      "arrange": "整理",
+      "emptyFolder": "此資料夾中沒有立繪",
+      "drawOut": "拖曳可調整大小（按兩下還原）",
+      "folder": "立繪資料夾"
     },
     "stamp": {
       "families": {

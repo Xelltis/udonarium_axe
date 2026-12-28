@@ -1,0 +1,47 @@
+<span
+  class="docked-column:mx-0 mx-0.5 flex shrink-0 flex-col items-center"
+  [class.col-span-full]="row().named()"
+  [class.docked-column:col-span-4]="!row().named()"
+  [class.docked-column:justify-self-start]="!row().named()"
+  role="group"
+  data-testid="toolbar-over-pieces"
+  [attr.aria-label]="'app.fab.overPieces' | transloco"
+>
+  <span
+    class="bg-ui-hover flex items-center gap-px rounded-full p-px"
+    [class.w-full]="row().inColumn() && row().named()"
+    [class.rounded-ui!]="row().inColumn() && row().named()"
+  >
+    @for (entry of entries(); track entry.id) {
+      <button
+        type="button"
+        class="text-ui-dim hover:text-ui-text dense:h-6 flex h-7 w-7.5 cursor-pointer flex-col items-center justify-center rounded-full border-none bg-transparent transition-colors [&_i]:text-[18px]!"
+        [class.bg-ui-accent-bg!]="entry.markOn"
+        [class.text-ui-accent!]="entry.markOn"
+        [class.h-6!]="row().named() && !row().inColumn()"
+        [class.h-10!]="row().named() && row().inColumn()"
+        [class.flex-1]="row().named() && row().inColumn()"
+        [class.rounded-ui-sm!]="row().named() && row().inColumn()"
+        [attr.aria-pressed]="entry.markOn"
+        [attr.aria-label]="row().labelOf(entry)"
+        [attr.data-guide-label]="row().labelOf(entry)"
+        [attr.data-testid]="entry.testId"
+        [attr.data-spot]="row().spotOf(entry)"
+        [attr.data-switched]="entry.markOn ? 'on' : 'off'"
+        [appTextTooltip]="row().labelOf(entry)"
+        (click)="row().press(entry, $event)"
+        (contextmenu)="row().openMenuOf($event, entry)"
+      >
+        <i class="material-icons" aria-hidden="true">{{ entry.icon }}</i>
+        @if (row().named() && row().inColumn()) {
+          <span class="max-w-full truncate text-[10px]/3">{{ row().nameOf(entry) }}</span>
+        }
+      </button>
+    }
+  </span>
+  @if (row().named() && !row().inColumn()) {
+    <span class="text-[10px]/3 whitespace-nowrap data-left-out:invisible data-left-out:w-0" data-button-name>{{
+      'app.fab.overPieces' | transloco
+    }}</span>
+  }
+</span>

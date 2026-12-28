@@ -1,119 +1,90 @@
-import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { PortraitChoice, PortraitPickerComponent } from '@axe/ui/components/portrait-picker/portrait-picker.component';
+import { type ComponentFixture, TestBed } from '@angular/core/testing';
+import type { PortraitShelf } from '@axe/domain/character/portrait-shelf';
+import { TEST_PROVIDERS } from '@axe/testing/test-providers';
+import { PortraitPickerComponent } from '@axe/ui/components/portrait-picker/portrait-picker.component';
 
-const CHOICES: PortraitChoice[] = [
-  { index: 0, name: '', url: 'blob:plain' },
-  { index: 1, name: '笑顔', url: 'blob:smile' },
-  { index: 2, name: '', url: '' },
-];
+/** Four portraits, the second one called 笑顔 and the last two in 戦闘. */
+function shelf(folder = ''): PortraitShelf {
+  const choices = ['', '笑顔', '', '怒り'].map((name, index) => ({
+    index,
+    name,
+    url: `blob:${index}`,
+    folder: index > 1 ? '戦闘' : '',
+  }));
+  return { choices, folders: ['戦闘'], folder };
+}
 
 describe('PortraitPickerComponent', () => {
   let component: PortraitPickerComponent;
   let fixture: ComponentFixture<PortraitPickerComponent>;
+  let picked: number[];
+
+  function show(selected: number, folder = ''): void {
+    fixture.componentRef.setInput('shelf', shelf(folder));
+    fixture.componentRef.setInput('selectedIndex', selected);
+    fixture.detectChanges();
+  }
+
+  const arrows = () => {
+    const [before, , after] = fixture.nativeElement.querySelectorAll('button') as NodeListOf<HTMLButtonElement>;
+    return { before, after };
+  };
 
   beforeEach(async () => {
-    TestBed.configureTestingModule({ imports: [PortraitPickerComponent] }).compileComponents();
+    await TestBed.configureTestingModule({
+      imports: [PortraitPickerComponent],
+      providers: [...TEST_PROVIDERS],
+    }).compileComponents();
     fixture = TestBed.createComponent(PortraitPickerComponent);
     component = fixture.componentInstance;
-    fixture.componentRef.setInput('choices', CHOICES);
+    picked = [];
+    component.picked.subscribe((index) => picked.push(index));
+    show(0);
+  });
+
+  it('answers to the name the picture was given, and to its place in the row where it has none', () => {
+    show(1);
+    expect(component.label()).toBe('笑顔');
+
+    show(2);
+    expect(component.label()).toBe('3/4');
+  });
+
+  it('steps along the row, and stops at either end of it', () => {
+    arrows().after.click();
+    expect(picked).toEqual([1]);
+    expect(arrows().before.disabled).toBe(true);
+
+    show(3);
+    expect(arrows().after.disabled).toBe(true);
+    arrows().before.click();
+    expect(picked).toEqual([1, 2]);
+  });
+
+  it('steps through the folder in use alone', () => {
+    show(2, '戦闘');
+
+    expect(arrows().before.disabled).toBe(true);
+    arrows().after.click();
+    expect(picked).toEqual([3]);
+  });
+
+  it('lists the portraits on a press of the name, over the face the strip is laid on', () => {
+    const face = document.createElement('div');
+    face.getBoundingClientRect = () => new DOMRect(500, 600, 80, 80);
+    face.append(fixture.nativeElement);
+    const popover: HTMLElement = fixture.nativeElement.querySelector('[popover]');
+    popover.showPopover = () => undefined;
+    popover.hidePopover = () => undefined;
+    vi.spyOn(window, 'innerHeight', 'get').mockReturnValue(700);
+
+    component.toggle();
     fixture.detectChanges();
-  });
 
-  describe('the label on the strip', () => {
-    it('answers to the name the picture was given', () => {
-      fixture.componentRef.setInput('selectedIndex', 1);
-
-      expect(component.label()).toBe('笑顔');
-    });
-
-    it('falls back to its place in the row', () => {
-      fixture.componentRef.setInput('selectedIndex', 2);
-
-      expect(component.label()).toBe('3/3');
-    });
-  });
-
-  describe('the list it opens', () => {
-    it('holds a row for every picture', () => {
-      const rows = fixture.nativeElement.querySelectorAll('[role="option"]');
-
-      expect(rows.length).toBe(3);
-    });
-
-    it('marks the chosen one', () => {
-      fixture.componentRef.setInput('selectedIndex', 1);
-      fixture.detectChanges();
-
-      const rows: HTMLElement[] = Array.from(fixture.nativeElement.querySelectorAll('[role="option"]'));
-
-      expect(rows.map((row) => row.getAttribute('aria-selected'))).toEqual(['false', 'true', 'false']);
-    });
-
-    it('gives a nameless picture a number to go by', () => {
-      const rows: HTMLElement[] = Array.from(fixture.nativeElement.querySelectorAll('[role="option"]'));
-
-      expect(rows[0].textContent).toContain('立ち絵 1');
-    });
-  });
-
-  describe('the list while it is shut', () => {
-    it('leaves the hiding of it to the browser', () => {
-      const popover: HTMLElement = fixture.nativeElement.querySelector('[popover]');
-
-      expect((popover.getAttribute('class') ?? '').split(/\s+/)).not.toContain('flex');
-      expect(popover.style.display).toBe('');
-    });
-
-    it('stands it up as a column only once it is open', () => {
-      const popover: HTMLElement = fixture.nativeElement.querySelector('[popover]');
-      popover.showPopover = () => undefined;
-      popover.hidePopover = () => undefined;
-
-      component.toggle();
-      expect(popover.style.display).toBe('flex');
-
-      component.close();
-      expect(popover.style.display).toBe('');
-    });
-  });
-
-  describe('choosing', () => {
-    it('tells the parent which picture was chosen', () => {
-      const picked: number[] = [];
-      component.picked.subscribe((index) => picked.push(index));
-
-      component.pick(2);
-
-      expect(picked).toEqual([2]);
-    });
-
-    it('says nothing when the chosen one is already showing', () => {
-      const picked: number[] = [];
-      component.picked.subscribe((index) => picked.push(index));
-
-      component.pick(0);
-
-      expect(picked).toEqual([]);
-    });
-
-    it('steps along the row', () => {
-      const picked: number[] = [];
-      component.picked.subscribe((index) => picked.push(index));
-
-      component.step(1);
-
-      expect(picked).toEqual([1]);
-    });
-
-    it('stops at either end of the row', () => {
-      const picked: number[] = [];
-      component.picked.subscribe((index) => picked.push(index));
-
-      component.step(-1);
-      fixture.componentRef.setInput('selectedIndex', 2);
-      component.step(1);
-
-      expect(picked).toEqual([]);
-    });
+    expect(popover.querySelectorAll('[role="option"]')).toHaveLength(4);
+    expect(Number.parseFloat(popover.style.top)).toBeLessThanOrEqual(594);
+    popover.querySelectorAll<HTMLElement>('[role="option"]')[3].click();
+    expect(picked).toEqual([3]);
+    vi.restoreAllMocks();
   });
 });

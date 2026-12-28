@@ -113,9 +113,9 @@
 
 [data-dock-folded='band'] {
   box-sizing: border-box !important;
-  width: 124px !important;
+  width: var(--axe-dock-head, 124px) !important;
   min-width: 0 !important;
-  padding-inline: 124px 0 !important;
+  padding-inline: var(--axe-dock-head, 124px) 0 !important;
   border-inline-width: 0 !important;
   overflow: hidden !important;
 }

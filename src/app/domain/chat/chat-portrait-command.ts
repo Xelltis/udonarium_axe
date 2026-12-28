@@ -8,6 +8,8 @@ export type PortraitCommand =
 export interface ImageNameEntry {
   label: string;
   identifier: string;
+  /** Whether it is in the folder of portraits in use, whose names are told before the others'. */
+  isInUse?: boolean;
 }
 
 export interface ImageIdentifierResult {
@@ -75,7 +77,9 @@ export function stripPortraitCommand(text: string): string {
 }
 
 /**
- * Finds the portrait a name picks: an exact label first, else the first label that starts with it.
+ * Finds the portrait a name picks: an exact label first, else the first label that starts with it;
+ * one in the folder of portraits in use before any other, so a character whose every folder has a
+ * portrait of the name speaks with the one of the shape it is in.
  *
  * Labels and the name are compared after search normalisation, so width and case do not matter. No
  * match, or an empty name, answers an empty identifier at index 0.
@@ -85,17 +89,19 @@ export function findImageIdentifierByName(entries: ImageNameEntry[], name: strin
   if (wanted.length < 1) return { identifier: '', index: 0 };
 
   const labels = entries.map((entry) => normalizeSearchText(entry.label));
+  const isInUse = (i: number) => entries[i].isInUse === true;
+  const isWanted = (i: number) => labels[i] === wanted;
+  const isBegun = (i: number) => labels[i].startsWith(wanted);
+  const tellings = [
+    (i: number) => isInUse(i) && isWanted(i),
+    (i: number) => isInUse(i) && isBegun(i),
+    isWanted,
+    isBegun,
+  ];
 
-  for (let i = 0; i < entries.length; i++) {
-    if (labels[i].length > 0 && labels[i] === wanted) {
-      return { identifier: entries[i].identifier, index: i };
-    }
-  }
-
-  for (let i = 0; i < entries.length; i++) {
-    if (labels[i].length > 0 && labels[i].startsWith(wanted)) {
-      return { identifier: entries[i].identifier, index: i };
-    }
+  for (const tells of tellings) {
+    const index = entries.findIndex((_entry, i) => tells(i));
+    if (index >= 0) return { identifier: entries[index].identifier, index };
   }
 
   return { identifier: '', index: 0 };

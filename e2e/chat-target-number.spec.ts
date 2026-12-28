@@ -4,9 +4,9 @@ import {
   chatInput,
   createCharacter,
   expectChatText,
+  openPalette,
   revealMenuEntry,
   say,
-  sendMenuEvent,
   takeSeat,
   waitAppReady,
 } from './helpers';
@@ -76,8 +76,8 @@ test.describe('the number to beat', () => {
   });
 
   /**
-   * A game master writes the number to beat out in so many words, and a piece speaking from its
-   * palette fills its `{目標値}` in with it. A player's line writing one out is not taken of itself,
+   * A game master writes the number to beat out in so many words, and a piece spoken as
+   * fills its `{目標値}` in with it. A player's line writing one out is not taken of itself,
    * but may be set as the tab's number to beat from its menu.
    */
   test("fills {目標値} in with the number a game master wrote out, and with a player's once it is set as the tab's", async ({
@@ -87,13 +87,14 @@ test.describe('the number to beat', () => {
     await seat('GM');
     await say(page, ['探索判定：目標値13']);
     await createCharacter(page);
-    // The piece stands under the chat window the room opens with, where no click reaches it.
-    await sendMenuEvent(page.locator('game-character').first());
-    await page.locator('context-menu').getByText('チャットパレットを表示').click();
-    const palette = page.locator('chat-palette');
-    const box = chatInput(palette);
-    const found = palette.getByTestId('chat-input-target-number-select').locator('option').first();
+    await openPalette(page);
+    const window = page.locator('chat-window').first();
+    const box = chatInput(window);
+    const found = window.getByTestId('chat-input-target-number-select').locator('option').first();
 
+    await window.getByTestId('chat-input-speaker').click();
+    const speakers = window.getByTestId('chat-input-speakers').getByTestId('chat-pick-list-row');
+    await speakers.filter({ hasNotText: 'プレイヤー' }).first().click();
     await box.fill('2d6>={目標値} 探索');
     await expect(found).toHaveText(/13.*示した目標値/);
     await box.press('Enter');

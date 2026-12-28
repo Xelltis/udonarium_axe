@@ -211,7 +211,7 @@ describe('OwnedCharacterListPanelComponent', () => {
     actions.openSheet(character);
 
     expect(panelStub.openLazy).toHaveBeenCalledTimes(2);
-    expect(panelStub.openLazy.mock.calls[0][1]).toEqual(expect.objectContaining({ width: 760, height: 500 }));
+    expect(panelStub.openLazy.mock.calls[0][1]).toEqual(expect.objectContaining({ width: 360, height: 560 }));
     expect(panelStub.openLazy.mock.calls[1][1]).toEqual(expect.objectContaining({ width: 800, height: 600 }));
   });
 

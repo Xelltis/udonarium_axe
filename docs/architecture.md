@@ -121,11 +121,11 @@ featureに紐付かない汎用UI部品。
 `AppComponent`と、すべてのSyncObjectシングルトンをDI登録する合成コード。
 すべての層に依存可能。
 
-- **配下**（`composition/`）: `app-config.service.ts`（設定読み込み）, `app-initialization.service.ts`（SyncObjectインスタンス化）, `app-providers.ts`（`APP_PROVIDERS` / `APP_INITIALIZERS`）, `overlay-providers.ts`（オーバーレイの部品のトークン）, `class-provider.ts`（`CLASS_SINGLETON_PROVIDERS`）, `before-reload.provider.ts` / `before-board-mode.provider.ts`
+- **配下**（`composition/`）: `app-config.service.ts`（設定読み込み）, `app-initialization.service.ts`（SyncObjectインスタンス化）, `app-providers.ts`（`APP_PROVIDERS` / `APP_INITIALIZERS`）, `overlay-providers.ts`（オーバーレイの部品のトークン）, `started-with-screen.ts`（画面とともに起動するサービスの順番）, `started-in-main.ts` / `beside-main.ts`（その中身）, `class-provider.ts`（`CLASS_SINGLETON_PROVIDERS`）, `before-reload.provider.ts` / `before-board-mode.provider.ts`
 - **依存可能**: すべて
-- 各featureのevent-handler serviceを`inject()`するのみで起動する
-- applicationの常駐するサービス（`DiceThrowService`・`CutInService`・`GravityService`・`TurnOrderService`・`SkinService`など）も、
-  `AppComponent`が`inject()`するだけで起動する。どれも`providedIn: 'root'`で自分のコンストラクタから購読を始めるので、注入した参照をフィールドに持たなくてよい
+- 各featureのevent-handler serviceと、applicationの常駐するサービス（`DiceThrowService`・`CutInService`・`GravityService`・`SkinService`など）は、`AppComponent`が`START_ORDER`の順に`inject()`するだけで起動する。どれも`providedIn: 'root'`で自分のコンストラクタから購読を始めるので、注入した参照をフィールドに持たなくてよい
+- 足すときは、`START_ORDER`に名前を書き、`started-in-main.ts`か`beside-main.ts`のどちらか1つにクラスを書く。書き忘れと重複は`started-with-screen.spec.ts`が落とす
+- **起動のファイルは2つ** — `main.ts`は動き出すとすぐ`beside-main`を`import()`で取り始め、そろってから起動する。`beside-main`には、パネル・ダイアログ・シートの枠と、受け手のうちほかの遅延の画面と共有するコードが少ない物を置く。共有するコードはビルドが別のファイルに切り出すので、共有の多い物を移すと、待つファイルの数が増える。`npm run build`は、`beside-main`とその先のファイルを`index.html`に`modulepreload`で書き足す（`scripts/stamp-app-version.mjs`）。どちらかが取れなければ、読み込み画面にその旨を出す（`tellLoadingFailed`）
 - 個別feature専用サービスを`app.component`に直書きしないこと。composition rootはあくまで「束ねる」役
 - 該当ファイル: [src/app/app.component.ts](../src/app/app.component.ts)、[src/main.ts](../src/main.ts)、[src/app/composition/](../src/app/composition/)
 
@@ -239,6 +239,8 @@ export function buildXxxContextMenu(
 - **秘匿**: 場面を組む関数は、`VisionService`が通した物だけを受け取る。見えない物は、メッシュにも影にも当たり判定にも出ない
 - **HUD**: コマのタグ名と`data-testid`は、CSSで描いていたころと同じにしてある。各部品は自分の箱をcanvasが描く位置に置き（`HudFrameService`）、押す・右クリック・ツールチップを本物のイベントで受ける
 - **新しい種類の物**: engineは、場面に初めて入った種類の物の描き方を先に組み（`compileAsync`）、組み上がってから描く。そのフレームの中で組むと、ページが1秒近く止まるためである
+- **素材に付けるノードは使い回す**: three.jsは、素材に付いたノードが同じ物かどうかでシェーダーを見分ける。素材ごとにノードを作ると、見た目が同じでも素材の数だけシェーダーを組み、コマや絵の多い部屋ほど開くのが遅くなる。暗闇と霧は`SceneVeil.cover`が受け方ごとに1組だけ作って着せ、絵の違いは`wornPicture`、数値の違いは`wornNumber`（`infrastructure/table-3d/worn-by-material`）で、描いている素材から読む
+- **まだ使わない物の下ごしらえ**: エフェクトとダイスの描き方は、卓を一度描いて読み込み画面が消えたあと、ページの手が空いたときに1つずつ組む（`QuietWork`、`Table3dEngine.readyTheRest`）。最初の卓はこれを待たない
 
 ## 横断の部品
 
