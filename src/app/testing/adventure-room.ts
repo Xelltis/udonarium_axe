@@ -13,6 +13,7 @@ import { SCENE_IMAGE_EXPORTER } from '@axe/application/file/scene-image-exporter
 import { TRANSLATE_FN } from '@axe/application/i18n/translate.token';
 import { BundledModelIntakeService } from '@axe/application/tabletop/bundled-model-intake.service';
 import { ObjectStore } from '@axe/core/sync/object-store';
+import { adventurersFrom } from '@axe/domain/adventure/adventurers-kept';
 import { DungeonRun } from '@axe/domain/adventure/dungeon-run';
 import { rulesFieldOf } from '@axe/domain/adventure/rules-fields';
 import { type RulesKey, writeRulesKey } from '@axe/domain/adventure/rules-key';
@@ -30,7 +31,7 @@ import { DataElement } from '@axe/domain/data/data-element';
 import { DataSummarySetting, SortOrder } from '@axe/domain/data/data-summary-setting';
 import { PeerCursor } from '@axe/domain/peer/peer-cursor';
 import { markProtocols } from '@axe/domain/peer/protocol-marks';
-import { adventurerOf, type AdventurerRole, choicesMadeBy } from '@axe/domain/rules5e/adventurers';
+import { type AdventurerRole, choicesMadeBy } from '@axe/domain/rules5e/adventurers';
 import type { EffectOn } from '@axe/domain/rules5e/battle';
 import { INSPIRATION } from '@axe/domain/rules5e/inspiration';
 import { inVariant } from '@axe/domain/rules5e/monster-variants';
@@ -59,6 +60,15 @@ export const A_WISH: RunWish = {
   own: [],
 };
 
+const adventurers = new Map<RulesEdition, ReturnType<typeof adventurersFrom>>();
+
+/** The adventurers of an edition, kept from one test to the next as the app keeps them from one look to the next. */
+function adventurerBy(edition: RulesEdition): ReturnType<typeof adventurersFrom> {
+  const known = adventurers.get(edition) ?? adventurersFrom(rulesShelf(edition).spells);
+  adventurers.set(edition, known);
+  return known;
+}
+
 /** The rules of an edition as the app has them once it has read them. */
 export function shelfOf(edition: RulesEdition): RulesShelf {
   const { monsters, monster, spells, spellOf } = rulesShelf(edition);
@@ -66,15 +76,7 @@ export function shelfOf(edition: RulesEdition): RulesShelf {
     edition,
     monsters,
     creatureOf: (key, clothes) =>
-      'monster' in key
-        ? inVariant(monster(key.monster), key.variant, spells)
-        : adventurerOf(key.role, key.level, key.edition, {
-            spells,
-            seed: key.seed,
-            picks: key.picks,
-            pack: key.pack,
-            clothes,
-          }),
+      'monster' in key ? inVariant(monster(key.monster), key.variant, spells) : adventurerBy(edition)(key, clothes),
     choicesOf: ({ role, level, edition: of, seed, picks, pack }) =>
       choicesMadeBy(role, level, of, { spells, seed, picks, pack }),
     spells,

@@ -466,8 +466,21 @@ export function blowOfThing(id: string, as: string): string {
   return `${id}, ${as}`;
 }
 
+/** What the names of blows read so far are struck with, and how many of them are kept before they are read anew. */
+const HELD = new Map<string, string>();
+const MOST_HELD = 4096;
+
 /** The name of the weapon a blow is struck with, whichever hand that is in and whatever its magic does with it. */
 export function heldAs(name: string): string {
+  const known = HELD.get(name);
+  if (known !== undefined) return known;
+  const held = readHeld(name);
+  if (HELD.size >= MOST_HELD) HELD.clear();
+  HELD.set(name, held);
+  return held;
+}
+
+function readHeld(name: string): string {
   const before = [OFF_HAND, BY_POWER].find((one) => name.startsWith(one)) ?? '';
   const held = name.slice(before.length);
   const [, thing = ''] = AS_THING.exec(held) ?? [];

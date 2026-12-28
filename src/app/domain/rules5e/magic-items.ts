@@ -196,11 +196,25 @@ export interface MagicItem {
 
 const ID = /^~?([a-z]+(?:-[a-z]+)*)(?:-([1-3]))?(?:\/([^:]+))?(?::([a-z]+(?:-[a-z]+)*))?$/;
 
+/** What the names read so far came to, asked for again at every look at what somebody carries. */
+const READ = new Map<string, MagicItem | null>();
+/** How many of them are kept, past which they are read anew: names come with the sheets of others as well. */
+const MOST_READ = 4096;
+
 /**
  * Reads the name of something magic, or null for one nothing here goes by, and for one of those who have it nobody knows
  * what it is (see `asUnknown`), of whom {@link itemBehind} tells.
  */
 export function magicItemOf(id: string): MagicItem | null {
+  const known = READ.get(id);
+  if (known !== undefined) return known;
+  const item = readItem(id);
+  if (READ.size >= MOST_READ) READ.clear();
+  READ.set(id, item);
+  return item;
+}
+
+function readItem(id: string): MagicItem | null {
   const [, base = '', plus = '0', said = '', part = ''] = ID.exec(id) ?? [];
   const sort = Object.hasOwn(POTIONS, base) ? 'potion' : Object.hasOwn(GEAR, base) ? 'gear' : 'scroll';
   if (sort === 'scroll' && base !== SCROLL_ID) return null;
@@ -332,13 +346,30 @@ function suitFor(book: GearBook, creature: Creature, edition: RulesEdition): str
   return acIn(suit, modifierOf(creature.scores[1])) >= bare.ac ? suit : undefined;
 }
 
+/** What {@link gearOf} came to for each party, by what was asked: a party that opens one thing opens the next. */
+const GEAR_FOR = new WeakMap<readonly Creature[], Map<string, readonly string[]>>();
+
 /**
  * Everything to wear of an edition that is so hard to come by and any good to somebody of a party, attuned to it too. A
  * suit of armour is there as each kind that one of them would have it be, but for one that is told from others of its
  * name by something else, which is there once for each of those, the kinds taken in turn, unless `every` one is asked
  * for.
  */
-export function gearOf(rarity: Rarity, edition: RulesEdition, party: readonly Creature[], every = false): string[] {
+export function gearOf(
+  rarity: Rarity,
+  edition: RulesEdition,
+  party: readonly Creature[],
+  every = false
+): readonly string[] {
+  const known = GEAR_FOR.get(party) ?? new Map<string, readonly string[]>();
+  GEAR_FOR.set(party, known);
+  const which = `${rarity} ${edition} ${every}`;
+  const gear = known.get(which) ?? gearFor(rarity, edition, party, every);
+  known.set(which, gear);
+  return gear;
+}
+
+function gearFor(rarity: Rarity, edition: RulesEdition, party: readonly Creature[], every: boolean): string[] {
   return Object.entries(GEAR).flatMap(([base, book]) =>
     raritiesOf(book, edition).flatMap((one, at, all) => {
       if (one !== rarity) return [];

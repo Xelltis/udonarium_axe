@@ -460,7 +460,7 @@ describe('other weapons', () => {
   });
 
   it('has none of the weapons only the newer rules have in the older', () => {
-    const found = (edition: RulesEdition): string[] => gearOf('uncommon', edition, [holder('Mace')]);
+    const found = (edition: RulesEdition): readonly string[] => gearOf('uncommon', edition, [holder('Mace')]);
     expect(found('5.2.1')).toContain('weapon-of-warning/Mace');
     expect(found('5.1')).not.toContain('weapon-of-warning/Mace');
   });
