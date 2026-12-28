@@ -5,6 +5,14 @@ import { hexCellCenter, hexLayoutOf, isFlatTopGrid, isHexGrid } from '@axe/domai
 /** How near two cells' middles may lie to a point and still both be what it lies under, in cells. */
 const TIE = 1e-9;
 
+/** A cell and those about it, among which every cell a point lies under is. */
+const AROUND = 9;
+/**
+ * How far off a point each of those is. The ground of a board asks at every sample of it, tens of thousands of times,
+ * so what is worked out on the way is written here rather than in a list made anew for each.
+ */
+const farOff = new Float64Array(AROUND);
+
 /** A point of the layout, in cells across and down from the top left cell's index. */
 export interface LayoutPoint {
   readonly x: number;
@@ -55,20 +63,22 @@ export function cellOfLayoutPoint(point: LayoutPoint): { x: number; y: number } 
 export function cellsOver(gridType: GridType, x: number, y: number): { x: number; y: number }[] {
   const near = cellOfLayoutPoint(layoutPointOf(gridType, x, y));
   const hexes = isHexGrid(gridType) ? hexLayoutOf(1, isFlatTopGrid(gridType)) : null;
-  const farFrom = (column: number, row: number): number => {
+  let nearest = Infinity;
+  for (let at = 0; at < AROUND; at++) {
+    const column = near.x + (at % 3) - 1;
+    const row = near.y + Math.floor(at / 3) - 1;
     const middle = hexes
       ? hexCellCenter(column, row, hexes.colSpacing, hexes.rowSpacing, hexes.isFlatTop)
       : { x: column + 0.5, y: row + 0.5 };
-    return Math.sqrt((middle.x - x) ** 2 + (middle.y - y) ** 2);
-  };
-  const around: { x: number; y: number; far: number }[] = [];
-  for (let row = near.y - 1; row <= near.y + 1; row++) {
-    for (let column = near.x - 1; column <= near.x + 1; column++) {
-      around.push({ x: column, y: row, far: farFrom(column, row) });
-    }
+    const far = Math.sqrt((middle.x - x) ** 2 + (middle.y - y) ** 2);
+    farOff[at] = far;
+    if (far < nearest) nearest = far;
   }
-  const nearest = Math.min(...around.map(({ far }) => far));
-  return around.filter(({ far }) => far <= nearest + TIE);
+  const over: { x: number; y: number }[] = [];
+  for (let at = 0; at < AROUND; at++) {
+    if (farOff[at] <= nearest + TIE) over.push({ x: near.x + (at % 3) - 1, y: near.y + Math.floor(at / 3) - 1 });
+  }
+  return over;
 }
 
 /**
@@ -84,5 +94,7 @@ export function levelUnder(
   y: number,
   levelAt: (x: number, y: number) => number
 ): number {
-  return Math.max(...cellsOver(gridType, x, y).map((cell) => levelAt(cell.x, cell.y)));
+  let highest = -Infinity;
+  for (const cell of cellsOver(gridType, x, y)) highest = Math.max(highest, levelAt(cell.x, cell.y));
+  return highest;
 }

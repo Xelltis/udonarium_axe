@@ -68,10 +68,9 @@ export function paintedRaster(
       const shares = paintAt(column / GROUND_SAMPLES_PER_CELL, row / GROUND_SAMPLES_PER_CELL);
       if (!shares) continue;
       const at = (row * columns + column) * GROUND_PAINT_LAYERS.length;
-      paint.set(
-        shares.map((share) => clamp(Math.round(share), 0, GROUND_PAINT_FULL)),
-        at
-      );
+      for (let layer = 0; layer < shares.length; layer++) {
+        paint[at + layer] = clamp(Math.round(shares[layer]), 0, GROUND_PAINT_FULL);
+      }
     }
   }
   return { ...raster, paint };
