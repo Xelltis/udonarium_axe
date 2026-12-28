@@ -4,6 +4,7 @@ import {
   paletteHeadingLabel,
   paletteRowsOf,
   paletteTabsOf,
+  withTabRow,
 } from '@axe/domain/chat/palette-rows';
 
 describe('reading a palette line for what it is', () => {
@@ -86,9 +87,59 @@ describe('parting a palette into tabs', () => {
     ]);
   });
 
+  it('keeps a tab with nothing in it yet, the first of them too', () => {
+    expect(paletteTabsOf(paletteRowsOf(['◆◆戦闘', '◆◆探索', 'CC<=50'])).map((tab) => tab.name)).toEqual([
+      '戦闘',
+      '探索',
+    ]);
+  });
+
   it('makes no tab of nothing written before the first, nor any tab at all of a palette with none', () => {
     expect(paletteTabsOf(paletteRowsOf(['', '◆◆戦闘', '2d6'])).map((tab) => tab.name)).toEqual(['戦闘']);
     expect(paletteTabsOf(paletteRowsOf(['◆攻撃', '2d6']))).toEqual([]);
+  });
+
+  describe('standing in rows', () => {
+    const tabsOf = (written: string[]) => paletteTabsOf(paletteRowsOf(written));
+    const rowsOf = (written: string[]) =>
+      tabsOf(written).reduce<string[][]>((rows, tab) => {
+        if (tab.startsRow || rows.length === 0) rows.push([]);
+        rows.at(-1)!.push(tab.name);
+        return rows;
+      }, []);
+
+    it('has the tabs after a line of two diamonds and an arrow stand in a new row, whatever is noted on it', () => {
+      const written = ['1d100', '◆◆戦闘', '2d6', '◆◆↓　ここから2段目', '', '◆◆回復', '◆◆↓', '◆◆↓', '◆◆探索', '◆◆知識'];
+
+      expect(rowsOf(written)).toEqual([['', '戦闘'], ['回復'], ['探索', '知識']]);
+      expect(tabsOf(written).flatMap((tab) => tab.rows.map((row) => row.text))).toEqual(['1d100', '2d6', '']);
+      expect(paletteCommandGroups(written).flatMap((group) => group.lines)).toEqual(['1d100', '2d6']);
+    });
+
+    it('makes no row of nothing: before the first tab, after the last, nor in a palette with no tabs', () => {
+      expect(rowsOf(['◆◆↓', '◆◆戦闘', '◆◆回復', '◆◆↓'])).toEqual([['戦闘', '回復']]);
+      expect(tabsOf(['2d6', '◆◆↓', '1d100'])).toEqual([]);
+    });
+
+    it('still names a tab by an arrow run on into words, and reads three diamonds as a heading', () => {
+      expect(rowsOf(['◆◆戦闘', '◆◆↓下段', '◆◆ ↓'])).toEqual([['戦闘', '↓下段', '↓']]);
+      expect(paletteRowsOf(['◆◆◆↓'])[0].kind).toBe('heading');
+    });
+
+    it('is written before a tab for a row to start from it, and taken out again, leaving the rest as written', () => {
+      const written = ['1d100', '', '◆◆戦闘', '2d6', '◆◆回復', ':HP+5', ''];
+      const tab = (lines: string[], name: string) => tabsOf(lines).find((one) => one.name === name)!;
+
+      const parted = withTabRow(written, tab(written, '回復'), true);
+      expect(parted).toEqual(['1d100', '', '◆◆戦闘', '2d6', '◆◆↓', '◆◆回復', ':HP+5', '']);
+      expect(withTabRow(parted, tab(parted, '回復'), true)).toEqual(parted);
+      expect(withTabRow(parted, tab(parted, '回復'), false)).toEqual(written);
+
+      const first = withTabRow(parted, tab(parted, '戦闘'), true);
+      expect(rowsOf(first)).toEqual([[''], ['戦闘'], ['回復']]);
+      expect(rowsOf(withTabRow(first, tab(first, '回復'), false))).toEqual([[''], ['戦闘', '回復']]);
+      expect(withTabRow(written, tab(written, ''), true)).toEqual(written);
+    });
   });
 
   it('gathers what is worth sending under its tab as well as its heading', () => {

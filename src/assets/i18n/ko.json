@@ -5858,8 +5858,11 @@
           "layoutHint_dense": "줄을 적은 그대로 촘촘하게 표시합니다",
           "wraps": "긴 줄 바꿈",
           "sendMark": "줄 오른쪽에 보내기 버튼 표시",
-          "sendMarkHint": "숨겨도 같은 줄을 연달아 두 번 누르면 보낼 수 있습니다"
-        }
+          "sendMarkHint": "숨겨도 같은 줄을 연달아 두 번 누르면 보낼 수 있습니다",
+          "wrapsTabs": "탭 줄 바꿈"
+        },
+        "startTabRow": "이 탭부터 다음 줄로",
+        "endTabRow": "윗줄로 되돌리기"
       },
       "messageSetting": {
         "sectionChatTools": "채팅 도구",

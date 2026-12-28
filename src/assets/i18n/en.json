@@ -5858,8 +5858,11 @@
           "layoutHint_dense": "Shows each line as written, close together",
           "wraps": "Wrap long lines",
           "sendMark": "Show a send button at the end of each line",
-          "sendMarkHint": "Without it, pressing the same line twice still sends it"
-        }
+          "sendMarkHint": "Without it, pressing the same line twice still sends it",
+          "wrapsTabs": "Wrap tabs"
+        },
+        "startTabRow": "Start a new row from this tab",
+        "endTabRow": "Move back to the row above"
       },
       "messageSetting": {
         "sectionChatTools": "Chat tools",

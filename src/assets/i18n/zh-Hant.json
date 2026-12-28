@@ -5858,8 +5858,11 @@
           "layoutHint_dense": "依原樣顯示每一行，並縮小間距",
           "wraps": "長行自動換行",
           "sendMark": "在每行右側顯示傳送按鈕",
-          "sendMarkHint": "隱藏後，連續按兩次同一行仍可傳送"
-        }
+          "sendMarkHint": "隱藏後，連續按兩次同一行仍可傳送",
+          "wrapsTabs": "分頁自動換行"
+        },
+        "startTabRow": "從此分頁起另起一行",
+        "endTabRow": "移回上一行"
       },
       "messageSetting": {
         "sectionChatTools": "聊天工具",

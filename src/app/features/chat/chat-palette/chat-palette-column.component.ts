@@ -33,8 +33,9 @@ import { PanelService } from '@axe/application/ui/panel.service';
 import { clamp } from '@axe/core/util/clamp';
 import { splitSearchTerms } from '@axe/core/util/text-search';
 import { GameCharacter } from '@axe/domain/character/game-character';
+import type { ChatPalette } from '@axe/domain/chat/chat-palette';
 import type { PaletteCrowd } from '@axe/domain/chat/palette-crowd';
-import { PaletteRow } from '@axe/domain/chat/palette-rows';
+import { PaletteRow, type PaletteTab, withTabRow } from '@axe/domain/chat/palette-rows';
 import { DataElement } from '@axe/domain/data/data-element';
 import { PLAIN_GAME_TYPE } from '@axe/domain/dice/room-game-type';
 import { CHAT_HIGHLIGHT_LIMIT } from '@axe/features/chat/chat-editor/chat-editor-loader';
@@ -442,10 +443,42 @@ export class ChatPaletteColumnComponent {
       afterNextRender(() => this.editor.scrollToList(), { injector: this.injector });
     } else {
       this.editor.closed();
-      const shared = (this.crowd()?.members ?? []).flatMap(({ piece }) => piece.chatPalette ?? []);
-      const same = shared.filter((one) => one !== palette && `${one.value}` === this.editedFrom);
-      for (const one of [palette, ...same]) this.paletteWrite.writeLines(one, this.editPalette());
+      this.rewrite(palette, this.editedFrom, this.editPalette());
     }
+  }
+
+  /** Writes the palette anew, and those of its crowd that read as it did before it was written. */
+  private rewrite(palette: ChatPalette, before: string, text: string): void {
+    const shared = (this.crowd()?.members ?? []).flatMap(({ piece }) => piece.chatPalette ?? []);
+    const same = shared.filter((one) => one !== palette && `${one.value}` === before);
+    for (const one of [palette, ...same]) this.paletteWrite.writeLines(one, text);
+  }
+
+  /**
+   * The menu of a tab, which has it stand first in a row of its own or back in the row of the one before
+   * it, for whoever may rewrite the palette. The first of them all stands first already.
+   */
+  protected openTabMenu(tab: PaletteTab, event: MouseEvent): void {
+    const palette = this.piece().chatPalette;
+    if (!palette || !this.mayEdit() || this.listView.tabs()[0]?.lineIndex === tab.lineIndex) return;
+    event.preventDefault();
+    event.stopPropagation();
+    this.contextMenuService.open(
+      { x: event.clientX, y: event.clientY },
+      [
+        {
+          name: this.t(`feature.chat.palette.${tab.startsRow ? 'endTabRow' : 'startTabRow'}`),
+          action: () => {
+            // Read again, as the palette may have been rewritten with the menu open.
+            const now = this.listView.tabs().find((one) => one.lineIndex === tab.lineIndex && one.name === tab.name);
+            if (!now || this.destroyRef.destroyed) return;
+            const lines = withTabRow(palette.getPalette(), now, !tab.startsRow);
+            this.rewrite(palette, `${palette.value}`, lines.join('\n'));
+          },
+        },
+      ],
+      tab.name
+    );
   }
 
   /** What was written in the palette as it was opened to be edited. */

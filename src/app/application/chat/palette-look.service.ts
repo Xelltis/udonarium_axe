@@ -22,6 +22,9 @@ export class PaletteLookService {
   /** Whether a line has the mark at its end that sends it at one press. */
   readonly sendMark = computed(() => this.held().sendMark);
 
+  /** Whether tabs too many for a row go on to the next. */
+  readonly wrapsTabs = computed(() => this.held().wrapsTabs);
+
   /** Lists lines the one way or the other, each as this reader last left it. */
   setLayout(layout: PaletteLayout): void {
     this.keep({ layout });
@@ -35,6 +38,11 @@ export class PaletteLookService {
   /** Has lines carry the mark that sends them at one press, or not. */
   setSendMark(sendMark: boolean): void {
     this.keep({ sendMark });
+  }
+
+  /** Has tabs too many for a row go on to the next, or be scrolled across. */
+  setWrapsTabs(wrapsTabs: boolean): void {
+    this.keep({ wrapsTabs });
   }
 
   private keep(part: Partial<PaletteLook>): void {

@@ -1,4 +1,4 @@
-export type PaletteLineKind = 'command' | 'heading' | 'variable' | 'empty' | 'tab';
+export type PaletteLineKind = 'command' | 'heading' | 'variable' | 'empty' | 'tab' | 'tabRow';
 
 export interface PaletteRow {
   text: string;
@@ -22,10 +22,18 @@ const MARK_HEADING = /^◆(.*)$/;
  */
 const TAB_MARK = /^◆◆(?!◆)(.*)$/;
 
+/**
+ * A line that has the tabs after it stand in a row of their own: two diamonds and an arrow down, with
+ * whatever is noted after a space. Run on into words it is the name of a tab, as it was before there were
+ * rows. A version before them reads it as a tab with nothing in it.
+ */
+const TAB_ROW_MARK = '◆◆↓';
+const TAB_ROW = /^◆◆↓(?:\s|$)/;
+
 /** A line that may stand as a sub-heading: a square and its name. */
 const SUBHEADING_MARK = /^■(.*)$/;
 
-/** Whether a palette line opens a tab rather than saying anything. */
+/** Whether a palette line opens a tab, or a row of them, rather than saying anything. */
 export function isPaletteTabLine(line: string): boolean {
   return TAB_MARK.test(line);
 }
@@ -43,6 +51,8 @@ export function paletteRowsOf(lines: readonly string[]): PaletteRow[] {
   let heading: PaletteRow | undefined;
   return lines.map((text, lineIndex): PaletteRow => {
     if (/^\s*$/.test(text)) return { text, kind: 'empty', lineIndex };
+
+    if (TAB_ROW.test(text)) return { text, kind: 'tabRow', lineIndex };
 
     const tab = text.match(TAB_MARK);
     if (tab) {
@@ -120,28 +130,56 @@ export function paletteCommandGroups(lines: readonly string[]): PaletteCommandGr
 export interface PaletteTab {
   name: string;
   rows: PaletteRow[];
+  /** The line that opens it, or -1 for the lines before the first. */
+  lineIndex: number;
+  /** Whether it stands first in a row of tabs after another, by a `◆◆↓` line between them. */
+  startsRow: boolean;
 }
 
 /**
  * The tabs a palette is parted into by its `◆◆name` lines, the lines before the first making a tab
  * of their own where they hold anything. None for a palette with no such line, which shows as it
- * always did.
+ * always did. A `◆◆↓` line is in none of them, and has the next stand in a new row.
  */
 export function paletteTabsOf(rows: readonly PaletteRow[]): PaletteTab[] {
   if (!rows.some((row) => row.kind === 'tab')) return [];
   const tabs: PaletteTab[] = [];
-  let current: PaletteTab = { name: '', rows: [] };
+  let current: PaletteTab = { name: '', rows: [], lineIndex: -1, startsRow: false };
+  let startsRow = false;
   const close = () => {
-    if (tabs.length > 0 || current.rows.some((row) => row.kind !== 'empty')) tabs.push(current);
+    if (current.lineIndex >= 0 || current.rows.some((row) => row.kind !== 'empty')) tabs.push(current);
   };
   for (const row of rows) {
+    if (row.kind === 'tabRow') {
+      startsRow = true;
+      continue;
+    }
     if (row.kind !== 'tab') {
       current.rows.push(row);
       continue;
     }
     close();
-    current = { name: row.tabName ?? '', rows: [] };
+    current = {
+      name: row.tabName ?? '',
+      rows: [],
+      lineIndex: row.lineIndex,
+      startsRow: startsRow && tabs.length > 0,
+    };
+    startsRow = false;
   }
   close();
   return tabs;
+}
+
+/** The lines of a palette with a tab of it standing first in a row of its own, or in the row of the one before it. */
+export function withTabRow(lines: readonly string[], tab: PaletteTab, startsRow: boolean): string[] {
+  if (tab.lineIndex < 0 || tab.startsRow === startsRow) return [...lines];
+  if (startsRow) return [...lines.slice(0, tab.lineIndex), TAB_ROW_MARK, ...lines.slice(tab.lineIndex)];
+  const rows = paletteRowsOf(lines);
+  const before =
+    rows
+      .slice(0, tab.lineIndex)
+      .filter((row) => row.kind === 'tab')
+      .at(-1)?.lineIndex ?? -1;
+  return lines.filter((_, at) => at <= before || at > tab.lineIndex || rows[at].kind !== 'tabRow');
 }

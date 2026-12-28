@@ -6,7 +6,7 @@ import { GameCharacter } from '@axe/domain/character/game-character';
 import { evaluateCharacterReferences } from '@axe/domain/chat/chat-palette';
 import { headingsOverLine, paletteHeadingKeys, rowsUnfolded } from '@axe/domain/chat/palette-fold';
 import { type PaletteLineFace, paletteLineFace } from '@axe/domain/chat/palette-line-face';
-import { PaletteRow, paletteRowsOf, paletteTabsOf } from '@axe/domain/chat/palette-rows';
+import { PaletteRow, paletteRowsOf, type PaletteTab, paletteTabsOf } from '@axe/domain/chat/palette-rows';
 import { ChatPaletteTabService } from '@axe/features/chat/chat-palette/chat-palette-tab.service';
 
 /**
@@ -47,6 +47,16 @@ export class PaletteListView {
   /** The tabs the palette is parted into by its `◆◆name` lines; none for a palette with no such line. */
   readonly tabs = computed(() => paletteTabsOf(this.rows()));
 
+  /** The tabs as they stand, a row at a time, each with its place among them all. */
+  readonly tabRows = computed(() => {
+    const rows: { readonly tab: PaletteTab; readonly at: number }[][] = [];
+    this.tabs().forEach((tab, at) => {
+      if (at === 0 || tab.startsRow) rows.push([]);
+      rows.at(-1)!.push({ tab, at });
+    });
+    return rows;
+  });
+
   /** The tab open, kept for each piece while the page is; -1 for a palette with no tabs. */
   readonly activeTab = computed(() => {
     const tabs = this.tabs();
@@ -57,7 +67,7 @@ export class PaletteListView {
   /** The rows of the tab open, or the whole palette where it has no tabs. */
   readonly shownRows = computed((): PaletteRow[] => {
     const at = this.activeTab();
-    return at < 0 ? this.rows() : this.tabs()[at].rows;
+    return at < 0 ? this.rows().filter((row) => row.kind !== 'tabRow') : this.tabs()[at].rows;
   });
 
   /** The headings of the tab open, sub-headings among them, in the order they are written. */

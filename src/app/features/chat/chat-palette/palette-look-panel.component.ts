@@ -6,6 +6,7 @@ import {
   ElementRef,
   inject,
   Injector,
+  input,
   viewChild,
 } from '@angular/core';
 import { FormsModule } from '@angular/forms';
@@ -30,6 +31,9 @@ const LOOK_FIT: PopoverFit = { width: 236, minHeight: 60, align: 'end', prefer: 
 })
 export class PaletteLookPanelComponent {
   protected readonly look = inject(PaletteLookService);
+  /** Whether the palette it is opened from has tabs, for how they stand to be set. */
+  readonly hasTabs = input(false);
+
   protected readonly layouts: readonly PaletteLayout[] = ['named', 'dense'];
 
   private readonly injector = inject(Injector);

@@ -9,6 +9,7 @@ import {
   input,
   output,
   signal,
+  untracked,
   viewChild,
 } from '@angular/core';
 import { PaletteLookService } from '@axe/application/chat/palette-look.service';
@@ -16,7 +17,7 @@ import { TRANSLATE_FN } from '@axe/application/i18n/translate.token';
 import { ContextMenuService } from '@axe/application/ui/context-menu.service';
 import { type ObservedSize, observeSize } from '@axe/core/util/observe-size';
 import type { PaletteLineFace } from '@axe/domain/chat/palette-line-face';
-import { PaletteRow } from '@axe/domain/chat/palette-rows';
+import type { PaletteRow, PaletteTab } from '@axe/domain/chat/palette-rows';
 import {
   PALETTE_FLOW_CLASS,
   paletteColumnPx,
@@ -34,6 +35,11 @@ export interface PaletteLinePress {
   readonly row: PaletteRow;
   readonly byTouch: boolean;
 }
+
+/** How far apart tabs stand in a row, in px. */
+const TAB_GAP_PX = 2;
+/** How much narrower a tab is drawn where tabs stand in more rows than one, in px. */
+const TAB_ROOM_SPARED_PX = 6;
 
 /** The least there has to be past the end of the list, in px, to be worth going to: half a line. */
 const RUNS_ON_LEAST_PX = 12;
@@ -76,12 +82,16 @@ export class ChatPaletteListComponent {
   /** A line to say at one press, from the mark at its end. */
   readonly said = output<PaletteLinePress>();
 
+  /** A tab right-clicked, for whoever may rewrite the palette to have it stand in a row of its own. */
+  readonly tabMenu = output<{ readonly tab: PaletteTab; readonly event: MouseEvent }>();
+
   /** How far through the list is scrolled, as a share of it, as it is scrolled. */
   readonly scrolled = output<number>();
 
   protected readonly flowClass = PALETTE_FLOW_CLASS;
 
   private readonly list = viewChild.required<ElementRef<HTMLDivElement>>('list');
+  private readonly tabList = viewChild<ElementRef<HTMLElement>>('tabList');
 
   /** How large the list is drawn, in px, the bar it is scrolled by counted in; 0 until it is measured. */
   private readonly size = signal<ObservedSize>({ width: 0, height: 0 });
@@ -103,6 +113,12 @@ export class ChatPaletteListComponent {
     paletteLineClasses({ dense: this.look.dense(), wraps: this.look.wraps() }, this.flows())
   );
 
+  private readonly tabsRunOver = signal(false);
+  /** Whether tabs are drawn with less room round their names, as they stand in more rows than one. */
+  protected readonly tabsTight = computed(
+    () => this.look.dense() || this.tabsRunOver() || this.view().tabRows().length > 1
+  );
+
   private readonly hasMore = signal(false);
   /**
    * Whether there is more of the list than is in sight, so that there is somewhere in it to go to. While the list
@@ -115,6 +131,21 @@ export class ChatPaletteListComponent {
       const list = this.list().nativeElement;
       onCleanup(observeSize(list, () => this.size.set({ width: list.offsetWidth, height: list.offsetHeight })));
     });
+    afterRenderEffect(() => {
+      this.view().activeTab();
+      this.look.wrapsTabs();
+      this.tabsTight();
+      this.tabList()
+        ?.nativeElement.querySelector('[aria-selected="true"]')
+        ?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+    });
+    afterRenderEffect({
+      read: () => {
+        this.view().tabRows();
+        this.size();
+        this.tabsRunOver.set(this.look.wrapsTabs() && this.measureTabsRunOver());
+      },
+    });
     afterRenderEffect({
       read: () => {
         const { width } = this.size();
@@ -125,6 +156,15 @@ export class ChatPaletteListComponent {
         this.measureRunsOn();
       },
     });
+  }
+
+  /** Whether the tabs of a row, drawn with all the room round their names, would not fit in one. */
+  private measureTabsRunOver(): boolean {
+    const row = this.tabList()?.nativeElement.firstElementChild;
+    if (!row || row.clientWidth === 0) return untracked(this.tabsRunOver);
+    const spared = untracked(this.tabsTight) ? TAB_ROOM_SPARED_PX : 0;
+    const tabs = [...row.children].map((tab) => (tab as HTMLElement).offsetWidth + spared + TAB_GAP_PX);
+    return tabs.reduce((sum, width) => sum + width, -TAB_GAP_PX) > row.clientWidth;
   }
 
   private measureRunsOn(): void {

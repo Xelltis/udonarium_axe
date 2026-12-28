@@ -265,6 +265,7 @@
   (picked)="press($event)"
   (said)="said.emit($event)"
   (scrolled)="keepScroll($event)"
+  (tabMenu)="openTabMenu($event.tab, $event.event)"
 />
 
 @if (viewMode() === 'character') {
@@ -315,4 +316,4 @@
   }
 </div>
 
-<palette-look-panel #lookPanel />
+<palette-look-panel #lookPanel [hasTabs]="listView.tabs().length > 0" />

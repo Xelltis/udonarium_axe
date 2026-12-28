@@ -5858,8 +5858,11 @@
           "layoutHint_dense": "行を書いたまま、間を詰めて出します",
           "wraps": "長い行を折り返す",
           "sendMark": "行の右に送るボタンを出す",
-          "sendMarkHint": "消しても、同じ行を続けて2回押すと送れます"
-        }
+          "sendMarkHint": "消しても、同じ行を続けて2回押すと送れます",
+          "wrapsTabs": "タブを折り返す"
+        },
+        "startTabRow": "このタブから次の段にする",
+        "endTabRow": "前の段に戻す"
       },
       "messageSetting": {
         "sectionChatTools": "チャットツール",

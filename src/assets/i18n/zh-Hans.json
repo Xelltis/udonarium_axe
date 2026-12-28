@@ -5858,8 +5858,11 @@
           "layoutHint_dense": "按原样显示每一行，并缩小间距",
           "wraps": "长行自动换行",
           "sendMark": "在每行右侧显示发送按钮",
-          "sendMarkHint": "隐藏后，连续按两次同一行仍可发送"
-        }
+          "sendMarkHint": "隐藏后，连续按两次同一行仍可发送",
+          "wrapsTabs": "标签自动换行"
+        },
+        "startTabRow": "从此标签起另起一行",
+        "endTabRow": "移回上一行"
       },
       "messageSetting": {
         "sectionChatTools": "聊天工具",

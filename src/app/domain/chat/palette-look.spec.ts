@@ -2,7 +2,7 @@ import { DEFAULT_PALETTE_LOOK, parsePaletteLook } from '@axe/domain/chat/palette
 
 describe('parsePaletteLook()', () => {
   it('reads back what was kept', () => {
-    const look = { layout: 'dense', wraps: { named: false, dense: true }, sendMark: false } as const;
+    const look = { layout: 'dense', wraps: { named: false, dense: true }, sendMark: false, wrapsTabs: false } as const;
 
     expect(parsePaletteLook(JSON.stringify(look))).toEqual(look);
   });
