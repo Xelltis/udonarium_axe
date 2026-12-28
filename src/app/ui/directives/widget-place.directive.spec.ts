@@ -88,6 +88,57 @@ describe('WidgetPlaceDirective', () => {
     expect(layout.spotOf('probe')).toEqual({ left: 77, top: 66 });
   });
 
+  describe('as its own width changes', () => {
+    /** Tells whoever watches the size of an element that it is so wide now. */
+    let widen: (width: number) => void;
+
+    beforeEach(() => {
+      const watching: ResizeObserverCallback[] = [];
+      vi.stubGlobal(
+        'ResizeObserver',
+        class {
+          constructor(told: ResizeObserverCallback) {
+            watching.push(told);
+          }
+          observe(): void {}
+          disconnect(): void {}
+        }
+      );
+      widen = (width) => {
+        for (const told of watching) {
+          told([{ contentRect: { width, height: 40 } } as ResizeObserverEntry], {} as ResizeObserver);
+        }
+      };
+    });
+
+    afterEach(() => vi.unstubAllGlobals());
+
+    it('is put where it belongs again, by its fallback or where it was left, writing nothing down', async () => {
+      await render();
+      widen(505);
+      box()!.style.left = '1px';
+      widen(330);
+      expect(box()!.style.left).toBe('300px');
+
+      layout.remember('probe', { left: 120, top: 90 });
+      widen(360);
+      expect(box()!.style.left).toBe('120px');
+      expect(layout.spotOf('probe')).toEqual({ left: 120, top: 90 });
+    });
+
+    it('is left alone as it is first measured, as it grows taller alone, and in a hand that has hold of it', async () => {
+      await render();
+      box()!.style.left = '77px';
+      widen(330);
+      widen(330);
+      expect(box()!.style.left).toBe('77px');
+
+      draggable().onstart.emit(new MouseEvent('mousedown'));
+      widen(400);
+      expect(box()!.style.left).toBe('77px');
+    });
+  });
+
   describe('as the window changes shape', () => {
     const wideAsFound = window.innerWidth;
 

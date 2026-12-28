@@ -1,7 +1,8 @@
-import { afterNextRender, Directive, effect, ElementRef, inject, Injector, input } from '@angular/core';
+import { afterNextRender, DestroyRef, Directive, effect, ElementRef, inject, Injector, input } from '@angular/core';
 import { PanelDockService } from '@axe/application/ui/panel-dock.service';
 import { WidgetLayoutService, WidgetSpot } from '@axe/application/ui/widget-layout.service';
 import { keepOffDockedColumns, placeWidget, rememberWidget, writtenSpot } from '@axe/application/ui/widget-place';
+import { observeSize } from '@axe/core/util/observe-size';
 import type { TableRange } from '@axe/domain/ui/panel-dock';
 import { DraggableDirective } from '@axe/ui/directives/draggable.directive';
 import { ToolDockDirective } from '@axe/ui/directives/tool-dock.directive';
@@ -78,6 +79,10 @@ function middleAcross(element: HTMLElement, range: TableRange): number {
  * written down only once a hand moves it, so it goes back there when they are gone or the window is
  * wide again. A widget left nowhere follows its fallback as the window changes.
  *
+ * Where it stands is worked out from its own width as well, which is not settled as it is first drawn: its
+ * marks are as wide as their names until their font has come, and the size of the words, the language and
+ * what it shows change it later. It is put where it belongs again each time.
+ *
  * A widget docked at an edge of the screen (see `ToolDockDirective`), or being carried to be, is
  * drawn where docking says, and left alone here; where it was left before is kept, for it to come
  * back to.
@@ -102,6 +107,8 @@ export class WidgetPlaceDirective {
   readonly enabled = input(true, { alias: 'widgetPlaceEnabled' });
 
   private heldAt: WidgetSpot | null = null;
+  /** Whether a hand has hold of the widget, which then stands where the hand says. */
+  private held = false;
 
   constructor() {
     effect((onCleanup) => {
@@ -111,6 +118,16 @@ export class WidgetPlaceDirective {
       const pending = afterNextRender(() => this.place(name), { injector: this.injector });
       onCleanup(() => pending.destroy());
     });
+    let width: number | null = null;
+    const unwatch = observeSize(this.element, (size) => {
+      const changed = width !== null && width !== size.width;
+      width = size.width;
+      if (changed && !this.held) this.settle();
+    });
+    inject(DestroyRef).onDestroy(unwatch);
+    this.draggable?.onstart.subscribe(() => (this.held = true));
+    this.draggable?.onend.subscribe(() => (this.held = false));
+    this.draggable?.oncancel.subscribe(() => (this.held = false));
     this.draggable?.onstart.subscribe(() => (this.heldAt = writtenSpot(this.element)));
     this.draggable?.onmove.subscribe(() => {
       if (!this.toolDock?.docking()) keepOffDockedColumns(this.element, this.dock);
