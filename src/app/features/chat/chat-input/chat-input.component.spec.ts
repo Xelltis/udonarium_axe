@@ -16,6 +16,8 @@ import { ViewModePreferenceService } from '@axe/application/ui/view-mode-prefere
 import { VoiceSlotsService } from '@axe/application/voice/voice-slots.service';
 import { localDispatch } from '@axe/core/network/network-messaging';
 import { getPeerContext } from '@axe/core/network/peer-context-source';
+import { ImageFile } from '@axe/core/storage/image-file';
+import { ImageStorage } from '@axe/core/storage/image-storage';
 import { STORAGE_KEYS } from '@axe/core/storage/storage-keys';
 import { ObjectStore } from '@axe/core/sync/object-store';
 import { GameCharacter } from '@axe/domain/character/game-character';
@@ -247,6 +249,28 @@ describe('ChatInputComponent', () => {
 
       expect(component.portraitIndex).toBe(2);
       expect(character.selectedPortraitIndex).toBe(2);
+    });
+
+    it('has the face by the name in a docked box follow it, moved here or chosen anywhere else', async () => {
+      const character = withPortraits(3);
+      character.imageDataElement!.children.forEach((picture, at) => {
+        (picture as DataElement).value = `./face-${at}.png`;
+        ImageStorage.instance.add(ImageFile.create(`./face-${at}.png`));
+      });
+      fixture.componentRef.setInput('docked', 'column');
+      await speakAs(character);
+      const face = () => {
+        fixture.detectChanges();
+        return fixture.nativeElement.querySelector('[data-testid="chat-input-avatar"] img')?.getAttribute('src');
+      };
+      expect(face()).toBe('./face-0.png');
+
+      slider()!.value = '2';
+      slider()!.dispatchEvent(new Event('input'));
+      expect(face()).toBe('./face-2.png');
+
+      character.selectedPortraitIndex = 1;
+      expect(face()).toBe('./face-1.png');
     });
 
     it('is left out for a speaker with only one portrait to show', async () => {

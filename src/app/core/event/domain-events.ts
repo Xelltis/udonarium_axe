@@ -544,6 +544,8 @@ export const focusViews$ = new EventChannel<FocusViewsEvent>();
 export const aimTaken$ = new EventChannel<AimTakenEvent>();
 /** A word is shown over a piece for a moment, on every screen. */
 export const pieceWord$ = new EventChannel<PieceWordEvent>();
+/** A piece was given another of its portraits to speak with at this device, of which the room is told nothing. */
+export const portraitChosen$ = new EventChannel<{ readonly identifier: string }>();
 /** The dice somebody rolled are shown for a moment, on every screen. */
 export const rollsShown$ = new EventChannel<RollsShownEvent>();
 export const diceRolled$ = new EventChannel<DiceRolledEvent>();

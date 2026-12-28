@@ -497,16 +497,8 @@ export class VisualNovelOverlayComponent {
   protected slotBandWidth = slotBandWidth;
   protected slotLabelLeftInBand = slotLabelLeftInBand;
 
-  /**
-   * Which picture speaks next.
-   *
-   * The chosen one is the speaker's own, and is not part of what the room shares, so nothing
-   * announces that it changed. This counts the changes made here so the bar redraws for them.
-   */
-  private readonly _portraitTick = signal(0);
-
+  /** Which picture speaks next: the one chosen here or on any other screen, which the shelf is read again for. */
   readonly speakerPortrait = computed(() => {
-    this._portraitTick();
     const shelf = this.portraitShelf();
     const object = this.objectStore.get(this._sendFrom());
     if (!(object instanceof GameCharacter) || shelf.choices.length < 1) return null;
@@ -532,7 +524,6 @@ export class VisualNovelOverlayComponent {
     const object = this.objectStore.get(this._sendFrom());
     if (index === null || !(object instanceof GameCharacter)) return;
     object.selectedPortraitIndex = index;
-    this._portraitTick.update((tick) => tick + 1);
   }
 
   /** Turns the speaker to a folder of their portraits, for the room; empty for all of them. */

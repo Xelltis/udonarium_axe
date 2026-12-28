@@ -1,15 +1,5 @@
 import { NgClass, NgStyle } from '@angular/common';
-import {
-  ChangeDetectionStrategy,
-  Component,
-  computed,
-  DestroyRef,
-  inject,
-  input,
-  linkedSignal,
-  model,
-  output,
-} from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, DestroyRef, inject, input, model, output } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { PieceNameService } from '@axe/application/character/piece-name.service';
 import { PortraitShelfService } from '@axe/application/character/portrait-shelf.service';
@@ -71,7 +61,7 @@ export class ControllerInputComponent {
   readonly sendFrom = model(PeerCursor.myCursor ? PeerCursor.myCursor.identifier : '');
   readonly sendTo = model('');
 
-  readonly portraitIndex = linkedSignal(() => {
+  readonly portraitIndex = computed(() => {
     this.objectChange.versionOf(this.sendFrom())();
     const object = this.objectStore.get(this.sendFrom());
     return object instanceof GameCharacter ? object.selectedPortraitIndex : 0;
@@ -84,7 +74,6 @@ export class ControllerInputComponent {
   setPortraitIndex(num: number) {
     const object = this.objectStore.get(this.sendFrom());
     if (object instanceof GameCharacter) object.selectedPortraitIndex = num;
-    this.portraitIndex.set(num);
   }
 
   /** Whether a whisper target is chosen, which tints the input to show the message is private. */

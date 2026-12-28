@@ -23,6 +23,7 @@ import {
   imageDropped$,
   loadConfig$,
   messageAdded$,
+  portraitChosen$,
   selectFile$,
   soundOnlyCutIn$,
   startCutIn$,
@@ -432,6 +433,7 @@ export class ObjectChangeService {
     }, this.destroyRef);
 
     childrenChanged$.subscribe((e) => this.treeChanged(e.identifier), this.destroyRef);
+    portraitChosen$.subscribe((e) => this.notifyChanged(e.identifier), this.destroyRef);
     membershipChanged$.subscribe(
       (e) => this._membershipVersions.get(e.identifier)?.update((v) => v + 1),
       this.destroyRef
