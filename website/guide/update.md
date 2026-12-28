@@ -4,6 +4,23 @@
 置き換えるのは、リリースのzipを展開したファイルです。
 `assets/config.json`は新しいzipのもので上書きされるので、書き直すのを忘れないでください。
 
+## 安定版 {#stable}
+
+Axeは新しい版がひと月に何度も出ます。
+すべてを追わなくて済むように、月に1つ「安定版」を選びます。
+
+<StableVersion />
+
+- 出てから7日以上たち、重い不具合が残っていない版から選びます
+- 次の安定版までのあいだは、重い不具合の直しだけを足した版を出します（v1.97.0なら、v1.97.1）。機能は増えません。重い不具合とは、テーブルが開かない、保存が壊れる、部屋に入れない、隠した物が見える、の4つです
+- GitHubでは「Latest」の印が付きます。[いちばん新しい安定版](https://github.com/Xelltis/udonarium_axe/releases/latest)は、いつも同じURLで開けます
+- 新しい機能を早く使いたいときは、[リリースノート](/release-notes/)のいちばん上の版を置いてください
+
+::: warning サーバー版は組み合わせを守ってください
+部屋のサーバーは、同じ通信の版で話すAxeしか受け付けません。
+Axeと部屋のサーバーは、上に書いた組み合わせで一緒に置き換えます。
+:::
+
 ## 0. 先に確かめること
 
 [リリースノート](/release-notes/)で、新しい版の「以前の版との互換」を読みます。
@@ -17,7 +34,8 @@
 
 ## 1. 新しいzipを取ってくる
 
-[GitHubのReleases](https://github.com/Xelltis/udonarium_axe/releases)から、新しい版の`axe_x.y.z.zip`をダウンロードして展開します。
+[GitHubのReleases](https://github.com/Xelltis/udonarium_axe/releases)から、置き換える版の`axe_x.y.z.zip`をダウンロードして展開します。
+[安定版](#stable)は「Latest」の印の付いた版です。
 手順は[Axeを置く](/guide/quickstart#_1-zipを取ってくる)と同じです。
 
 ## 2. config.jsonを書き直す

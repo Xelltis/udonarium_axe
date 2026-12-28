@@ -9,6 +9,7 @@ import NetworkDiagram from './components/NetworkDiagram.vue';
 import ScreenTour from './components/ScreenTour.vue';
 import SetupSteps from './components/SetupSteps.vue';
 import Shot from './components/Shot.vue';
+import StableVersion from './components/StableVersion.vue';
 
 import './style.css';
 
@@ -23,5 +24,6 @@ export default {
     app.component('HeroShot', HeroShot);
     app.component('NextCards', NextCards);
     app.component('MovedPage', MovedPage);
+    app.component('StableVersion', StableVersion);
   },
 } satisfies Theme;

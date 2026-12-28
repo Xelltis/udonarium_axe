@@ -35,8 +35,8 @@ Cloudflare Pagesは最初から`https://`で配ります。
 
 ## 1. zipを取ってくる
 
-1. [GitHubのReleases](https://github.com/Xelltis/udonarium_axe/releases)を開きます。
-2. いちばん上にある最新の版の**Assets**を開き、`axe_x.y.z.zip`（`x.y.z`は版の番号）を押してダウンロードします。
+1. [GitHubのReleasesの「Latest」の版](https://github.com/Xelltis/udonarium_axe/releases/latest)を開きます。[安定版](/guide/update#stable)があるときは、その版が開きます。
+2. **Assets**を開き、`axe_x.y.z.zip`（`x.y.z`は版の番号）を押してダウンロードします。
 3. ダウンロードしたzipを展開します。Windowsでは、zipを右クリックして**すべて展開**を選びます。
 
 展開したフォルダの中に、`index.html`と`assets`のフォルダがあれば正しく展開できています。

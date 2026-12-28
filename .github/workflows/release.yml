@@ -1,9 +1,14 @@
 name: Release
 
+# A push to main releases the next version and puts it up on every deployment. A push to a branch
+# named after a release, such as 1.97.x, releases a fix of that release alone, for those who put up the
+# stable one, and deploys nothing: see "安定版" in docs/contribution.md.
+
 on:
   push:
     branches:
       - main
+      - '[0-9]+.[0-9]+.x'
 
 permissions:
   contents: write
@@ -67,10 +72,25 @@ jobs:
             echo "::notice::No release published; skipping deploy"
           fi
 
+      # semantic-release marks whatever main releases as GitHub's latest, which is what the guide has
+      # hosts download, so the mark goes back to the stable release named in website/stable.json. It
+      # runs on every push to main, as choosing another stable release publishes none.
+      - name: Keep the stable release as GitHub's latest
+        if: github.ref == 'refs/heads/main'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          STABLE=$(jq -r '.version // empty' website/stable.json)
+          if [ -z "$STABLE" ]; then
+            echo "::notice::No stable release is chosen yet"
+            exit 0
+          fi
+          gh release edit "v$STABLE" --latest
+
   deploy-production:
     name: Production
     needs: release
-    if: needs.release.outputs.released == 'true'
+    if: needs.release.outputs.released == 'true' && github.ref == 'refs/heads/main'
     uses: ./.github/workflows/deploy.yml
     with:
       environment: production
@@ -80,7 +100,7 @@ jobs:
   deploy-public:
     name: Public
     needs: [release, deploy-production]
-    if: needs.release.outputs.released == 'true'
+    if: needs.release.outputs.released == 'true' && github.ref == 'refs/heads/main'
     uses: ./.github/workflows/deploy.yml
     with:
       environment: public
@@ -90,7 +110,7 @@ jobs:
   deploy-production-vercel:
     name: Production (Vercel)
     needs: [release, deploy-production]
-    if: needs.release.outputs.released == 'true'
+    if: needs.release.outputs.released == 'true' && github.ref == 'refs/heads/main'
     uses: ./.github/workflows/deploy.yml
     with:
       environment: production-vercel
