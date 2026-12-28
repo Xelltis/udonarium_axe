@@ -167,6 +167,23 @@ describe('ChatPaletteComponent', () => {
       expect(component.sendFrom()).toBe(PeerCursor.myCursor.identifier);
     });
 
+    it('is told by the button that has it speak, for a game master too, who is themselves again at one press', () => {
+      PeerCursor.myCursor.role = PeerRole.GameMaster;
+      const [goblin, golem] = ['ゴブリン', 'ゴーレム'].map((name) => pieceWith(name));
+      component.open(goblin);
+      component.open(golem);
+      fixture.detectChanges();
+      const button = (fixture.nativeElement as HTMLElement).querySelector<HTMLElement>(
+        '[data-testid="palette-speak-as"]'
+      )!;
+      expect(button.getAttribute('aria-pressed')).toBe('true');
+
+      button.click();
+      fixture.detectChanges();
+      expect(component.sendFrom()).toBe(PeerCursor.myCursor.identifier);
+      expect(button.getAttribute('aria-pressed')).toBe('false');
+    });
+
     it('offers a piece set to say nothing in the chat, which is spoken from here', () => {
       const silent = pieceWith('無口');
       silent.nonTalkFlag = true;
@@ -291,6 +308,7 @@ describe('ChatPaletteComponent', () => {
           tab: () => 'its tab',
           speaker: () => '',
           speakAs: vi.fn(),
+          speakAlong: vi.fn(),
           mayTake: vi.fn(() => true),
           putLineAwayByKey: vi.fn(),
           switchTabByKey: vi.fn(),
@@ -350,6 +368,7 @@ describe('ChatPaletteComponent', () => {
         pieces: [goblin.identifier],
         turnedTo: goblin.identifier,
         saidByAll: [],
+        spokenAs: '',
       });
       expect(close).toHaveBeenCalled();
     });

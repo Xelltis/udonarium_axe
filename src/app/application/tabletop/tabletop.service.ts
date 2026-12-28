@@ -7,9 +7,8 @@ import { ConcealmentService } from '@axe/application/tabletop/concealment.servic
 import { FloorPictureService } from '@axe/application/tabletop/floor-picture.service';
 import { TableHistoryService } from '@axe/application/tabletop/history/table-history.service';
 import { TablePickService } from '@axe/application/tabletop/table-pick.service';
+import { SeatViewPreferenceService } from '@axe/application/ui/seat-view-preference.service';
 import { SnackbarService } from '@axe/application/ui/snackbar.service';
-import { TabletopDisplayPreferenceService } from '@axe/application/ui/tabletop-display-preference.service';
-import { ViewModePreferenceService } from '@axe/application/ui/view-mode-preference.service';
 import type { XmlLoadedEvent } from '@axe/core/event/domain-events';
 import type { GameObject } from '@axe/core/sync/game-object';
 import { ObjectSerializer } from '@axe/core/sync/object-serializer';
@@ -36,15 +35,24 @@ import { claimBroughtInPiece } from '@axe/domain/tabletop/ownership';
 import { RangeArea } from '@axe/domain/tabletop/range';
 import { clampCellPx, rescaleTableContents } from '@axe/domain/tabletop/rescale-table-contents';
 import { writtenSeat } from '@axe/domain/tabletop/ride/ride-rules';
+import {
+  looksDown,
+  sameRecommendation,
+  sameSeenView,
+  seatViewDisplay,
+  SeenView,
+  seenViewOf,
+  ViewRecommendation,
+  viewRecommendationOf,
+} from '@axe/domain/tabletop/seat-view';
 import { TableAmbience } from '@axe/domain/tabletop/table-ambience';
 import { lightSourcesOn } from '@axe/domain/tabletop/table-lights';
 import { TableSelecter } from '@axe/domain/tabletop/table-selecter';
-import { resolveTabletopDisplay, TabletopDisplaySettings } from '@axe/domain/tabletop/tabletop-display';
+import { TabletopDisplaySettings } from '@axe/domain/tabletop/tabletop-display';
 import { benchIdOf, locationOnBench, surfaceKeyOf, TabletopObject } from '@axe/domain/tabletop/tabletop-object';
 import { Terrain } from '@axe/domain/tabletop/terrain';
 import { TextNote } from '@axe/domain/tabletop/text-note';
 import { WhiteBoard } from '@axe/domain/tabletop/white-board';
-import { laysFlat, looksIsometric } from '@axe/domain/ui/view-mode';
 /** What a table carries with it, so that looking at another table brings its own along. */
 const TABLE_CHILD_ALIASES = [
   GameTableMask.aliasName,
@@ -91,9 +99,8 @@ export class TabletopService {
   get tableSelecter(): TableSelecter {
     return TableSelecter.instance;
   }
-  private readonly viewMode = inject(ViewModePreferenceService);
   private readonly objectChange = inject(ObjectChangeService);
-  private readonly seatDisplay = inject(TabletopDisplayPreferenceService);
+  private readonly seatView = inject(SeatViewPreferenceService);
   private readonly destroyRef = inject(DestroyRef);
 
   private _emptyTable: GameTable = new GameTable('');
@@ -143,21 +150,44 @@ export class TabletopService {
    */
   readonly tableInView: Signal<string> = computed(() => this.currentTableFields().identifier);
 
-  /** The view the table is best read in, which a reader following the table is given. */
-  readonly recommendsFlat: Signal<boolean> = computed(() => this.currentTableFields().mode2d);
-  /** What this seat asked for, which is 'auto' until a reader takes the choice from the table. */
-  readonly seatViewMode = this.viewMode.mode;
-  readonly mode2d: Signal<boolean> = computed(() => laysFlat(this.seatViewMode(), this.recommendsFlat()));
+  /** What a seat that has chosen no way of looking is shown the table in view by. */
+  readonly viewRecommendation: Signal<ViewRecommendation> = computed(
+    () => this.recommendationFor(this.currentTableFields()),
+    { equal: sameRecommendation }
+  );
+  /** How this seat looks at the table in view now, by its own choice or as recommended. */
+  readonly seenView: Signal<SeenView> = computed(() => seenViewOf(this.seatView.choice(), this.viewRecommendation()), {
+    equal: sameSeenView,
+  });
+  /** Whether this seat looks straight down on the table, as on a map or on a screen laid on a table. */
+  readonly mode2d: Signal<boolean> = computed(() => looksDown(this.seenView().view));
   /** Whether this seat looks down on the table corner on, at a tilt that is held and without perspective. */
-  readonly isometric: Signal<boolean> = computed(() => looksIsometric(this.seatViewMode()));
+  readonly isometric: Signal<boolean> = computed(() => this.seenView().isometric);
+  /**
+   * Whether this seat would look straight down on the table as it stands at this moment, for what is made
+   * on a table that has only just come into view and has not been told of yet.
+   */
+  looksDownNow(): boolean {
+    return looksDown(seenViewOf(this.seatView.choice(), this.recommendationFor(this.currentTable)).view);
+  }
+
+  /**
+   * What is recommended for a table: what something going on recommends in its place, with what the table
+   * still says to those who look down on it whichever way, or the table's own.
+   */
+  private recommendationFor(table: GameTable): ViewRecommendation {
+    const own = viewRecommendationOf(table);
+    const suggested = this.seatView.suggested();
+    return suggested ? { ...suggested, advised: own.advised } : own;
+  }
   /**
    * How the flat table is drawn and reached, feature by feature.
    *
-   * The screen in front of this reader decides, falling back to the table for whatever it has
-   * never been told.
+   * The screen in front of this reader decides by the way it looks at the table, falling back to the
+   * table for whatever it has never been told.
    */
   readonly display: Signal<TabletopDisplaySettings> = computed(() =>
-    resolveTabletopDisplay(this.currentTableFields(), this.seatDisplay.own())
+    seatViewDisplay(this.seatView.choice(), this.seenView().view, this.currentTableFields())
   );
   /** Perspective is dropped for a table looked at isometrically, and for one looked straight down on where the seat asks. */
   readonly orthographicProjection: Signal<boolean> = computed(

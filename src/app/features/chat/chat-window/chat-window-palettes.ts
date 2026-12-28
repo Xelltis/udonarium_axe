@@ -251,6 +251,11 @@ export class ChatWindowPalettes implements PalettesInStrip {
     return this.host.speaker();
   }
 
+  /** Has the window go on speaking as the piece whose palette was turned to, leaving the keys where they are. */
+  speakAlong(identifier: string): void {
+    this.host.speakAs(identifier);
+  }
+
   /** Has the window speak as a piece, or as this seat itself, with the keys in the box for it, but under a finger. */
   speakAs(identifier: string): void {
     this.host.speakAs(identifier);

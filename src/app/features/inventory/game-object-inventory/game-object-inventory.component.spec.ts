@@ -1871,7 +1871,7 @@ describe('GameObjectInventoryComponent', () => {
           'input[type="range"][name="data-current-value"]'
         ) as HTMLInputElement;
         expect(gauge).toBeTruthy();
-        expect(gauge.style.getPropertyValue('--max')).toBe('0');
+        expect(gauge.style.getPropertyValue('--max')).toBe('100');
         expect(gauge.style.color).toBe('');
       });
 

@@ -1,4 +1,4 @@
-import { paletteColumnPx } from '@axe/features/chat/chat-palette/palette-flow';
+import { paletteColumnPx, paletteLineRoom } from '@axe/features/chat/chat-palette/palette-flow';
 
 describe('paletteColumnPx()', () => {
   const strip = { width: 954, height: 245 };
@@ -26,5 +26,19 @@ describe('paletteColumnPx()', () => {
     expect(across(6)).toBe(3);
     expect(paletteColumnPx(6, strip)).toBe(300);
     expect(paletteColumnPx(6, { width: 0, height: 0 })).toBe(220);
+  });
+
+  it('has wider ones for lines kept to one row, which show more of them, and still has all of them fit', () => {
+    const oneRow = paletteLineRoom({ dense: true, wraps: false });
+    expect(paletteColumnPx(10, strip, oneRow)).toBe(640);
+    expect(paletteColumnPx(20, strip, oneRow)).toBe(476);
+    expect(paletteColumnPx(400, strip, oneRow)).toBe(220);
+    expect(paletteLineRoom({ dense: true, wraps: true }).most).toBe(300);
+  });
+
+  it('has more columns for larger words, which stand on fewer lines to a column', () => {
+    const lines = (dense: boolean, words: number) => paletteLineRoom({ dense, wraps: false }, words).line;
+    expect([lines(false, 0.9), lines(false, 1), lines(false, 1.3)]).toEqual([24, 24, 29.35]);
+    expect([lines(true, 0.9), lines(true, 1), lines(true, 1.3)]).toEqual([19, 19, 24.7]);
   });
 });

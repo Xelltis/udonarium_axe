@@ -1,11 +1,12 @@
 import { computed, inject } from '@angular/core';
 import { PaletteFoldService } from '@axe/application/chat/palette-fold.service';
+import { PaletteLookService } from '@axe/application/chat/palette-look.service';
 import { ObjectChangeService } from '@axe/application/sync/object-change.service';
 import { GameCharacter } from '@axe/domain/character/game-character';
 import { evaluateCharacterReferences } from '@axe/domain/chat/chat-palette';
 import { headingsOverLine, paletteHeadingKeys, rowsUnfolded } from '@axe/domain/chat/palette-fold';
 import { type PaletteLineFace, paletteLineFace } from '@axe/domain/chat/palette-line-face';
-import { PaletteRow, paletteRowsOf, paletteTabsOf } from '@axe/domain/chat/palette-rows';
+import { PaletteRow, paletteRowsOf, type PaletteTab, paletteTabsOf } from '@axe/domain/chat/palette-rows';
 import { ChatPaletteTabService } from '@axe/features/chat/chat-palette/chat-palette-tab.service';
 
 /**
@@ -20,6 +21,7 @@ export class PaletteListView {
   private readonly objectChange = inject(ObjectChangeService);
   private readonly folds = inject(PaletteFoldService);
   private readonly tabMemory = inject(ChatPaletteTabService);
+  private readonly look = inject(PaletteLookService);
 
   /**
    * @param character The piece whose palette is listed, or null to list nothing.
@@ -45,6 +47,16 @@ export class PaletteListView {
   /** The tabs the palette is parted into by its `◆◆name` lines; none for a palette with no such line. */
   readonly tabs = computed(() => paletteTabsOf(this.rows()));
 
+  /** The tabs as they stand, a row at a time, each with its place among them all. */
+  readonly tabRows = computed(() => {
+    const rows: { readonly tab: PaletteTab; readonly at: number }[][] = [];
+    this.tabs().forEach((tab, at) => {
+      if (at === 0 || tab.startsRow) rows.push([]);
+      rows.at(-1)!.push({ tab, at });
+    });
+    return rows;
+  });
+
   /** The tab open, kept for each piece while the page is; -1 for a palette with no tabs. */
   readonly activeTab = computed(() => {
     const tabs = this.tabs();
@@ -55,7 +67,7 @@ export class PaletteListView {
   /** The rows of the tab open, or the whole palette where it has no tabs. */
   readonly shownRows = computed((): PaletteRow[] => {
     const at = this.activeTab();
-    return at < 0 ? this.rows() : this.tabs()[at].rows;
+    return at < 0 ? this.rows().filter((row) => row.kind !== 'tabRow') : this.tabs()[at].rows;
   });
 
   /** The headings of the tab open, sub-headings among them, in the order they are written. */
@@ -76,10 +88,11 @@ export class PaletteListView {
    * The name and the command of each line drawn that has both, by its line, its references filled in
    * from the piece (see `paletteLineFace`). A line with no name apart from its command stands whole as its
    * name, where filling it in changes it. Worked out only while a list reads it, and again as the piece's
-   * data or palette changes.
+   * data or palette changes. None for a reader who has lines listed as they are written.
    */
   readonly faces = computed((): ReadonlyMap<number, PaletteLineFace> => {
     const faces = new Map<number, PaletteLineFace>();
+    if (this.look.dense()) return faces;
     for (const row of this.drawnRows()) {
       const face = row.kind === 'command' ? this.partedFace(row) : null;
       if (face) faces.set(row.lineIndex, face);
@@ -99,9 +112,10 @@ export class PaletteListView {
 
   /**
    * The name and command a line is shown by, drawn in the list or found by a search under a fold or another
-   * tab: the line whole as its name, where it has none apart from its command.
+   * tab: the line whole as its name, where it has none apart from its command, or is listed as written.
    */
   faceOf(row: PaletteRow): PaletteLineFace {
+    if (this.look.dense()) return { name: row.text, formula: '' };
     return this.faces().get(row.lineIndex) ?? this.partedFace(row) ?? { name: row.text.trim(), formula: '' };
   }
 

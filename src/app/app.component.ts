@@ -116,6 +116,7 @@ import { DigitalClockComponent } from '@axe/features/widgets/digital-clock/digit
 import { GameClockWidgetComponent } from '@axe/features/widgets/game-clock/game-clock-widget.component';
 import { ProgressClockWidgetComponent } from '@axe/features/widgets/progress-clock/progress-clock-widget.component';
 import { RenderStatsComponent } from '@axe/features/widgets/render-stats/render-stats.component';
+import { SeatViewWidgetComponent } from '@axe/features/widgets/seat-view/seat-view-widget.component';
 import { TurnBarComponent } from '@axe/features/widgets/turn-bar/turn-bar.component';
 import { PanelDockLayerComponent } from '@axe/ui/components/panel-dock-layer/panel-dock-layer.component';
 import { PieceDragGhostComponent } from '@axe/ui/components/piece-drag-ghost/piece-drag-ghost.component';
@@ -145,6 +146,7 @@ import { version as APP_VERSION } from '@pkg';
     GameClockWidgetComponent,
     ProgressClockWidgetComponent,
     CompassComponent,
+    SeatViewWidgetComponent,
     TurnBarComponent,
     VoteWidgetComponent,
     HotbarBarComponent,

@@ -74,6 +74,8 @@ export interface ChatLintSource {
    * or one no longer there to pick, leaves the one found.
    */
   readonly chosenTargetNumber?: Signal<string>;
+  /** Whether it is a line of a palette about to be sent (see `ChatOutgoing.ofPalette`); one typed where not told. */
+  readonly ofPalette?: Signal<boolean>;
 }
 
 /**
@@ -308,6 +310,7 @@ export class ChatLintService {
     for (const cutIn of cutIns) this.objectChange.versionOf(cutIn.identifier)();
     const tableCommands = this.diceTableCommands();
     const gameType = source.gameType();
+    const emptiesUnanswered = source.mode === 'palette' || source.ofPalette?.() === true;
 
     const aims = new Map<string, Signal<{ aimed: GatheredAim; pick: AimPick | null }>>();
     const aimFor = (line: string) => {
@@ -342,7 +345,7 @@ export class ChatLintService {
           countFor(text)
         );
       }
-      return this.filled(text, speaker, target, variables, true, toBeat, countFor(text));
+      return this.filled(text, speaker, target, variables, !emptiesUnanswered, toBeat, countFor(text));
     };
     const sent = (message: TextRange): string => {
       const line = scan().text.slice(message.from, message.to);
@@ -361,6 +364,7 @@ export class ChatLintService {
 
     return {
       sentLater: source.mode === 'palette',
+      emptiesUnanswered,
       speaker,
       targets,
       aimOf: (text: string) => aimFor(text).aimed,

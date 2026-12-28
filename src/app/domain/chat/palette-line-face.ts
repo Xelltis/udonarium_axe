@@ -9,6 +9,8 @@ const REPEAT = /^(?:x|rep|repeat)\d+\s+/i;
 const COMMAND_WORD = /^(?:[!-z|~]|[{｛][^{}｛｝\n]*[}｝])+(?=\s)/;
 /** What tells a command from words that start with a number: dice, a comparison, a sum, or a list to draw from. */
 const ROLLS = /\d+[dbru]\d*|[<>=[]|[-+*/][\d{｛]/i;
+/** A break written into a line, with the space round it. */
+const WRITTEN_BREAK = /\s*\\n\s*/g;
 /** A mark that aims the line, written after its command. */
 const AIM = /^[tTｔＴ][a-z]*[:：]\S*(?=\s)/i;
 
@@ -16,6 +18,8 @@ const AIM = /^[tTｔＴ][a-z]*[:：]\S*(?=\s)/i;
  * Parts a line into its name and its command, as a list too narrow for the whole of it shows the name
  * first: a line of a palette opens with its command, and the name that tells it from the others would
  * be what is cut off.
+ *
+ * A break written in the name, `\n`, is no part of it: it reads as the space between the words it parts.
  *
  * Null for a line that is not a command, a space and a name, as words to say or a change to a value
  * alone are, which a list shows as it is.
@@ -32,6 +36,7 @@ export function paletteLineFace(line: string): PaletteLineFace | null {
     formula = `${formula} ${aim}`;
     name = name.slice(aim.length).trim();
   }
+  name = name.replace(WRITTEN_BREAK, ' ').trim();
   return name.length > 0 ? { name, formula } : null;
 }
 

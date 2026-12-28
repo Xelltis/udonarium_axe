@@ -13,15 +13,17 @@ function group(id: string, icon: string, labelKey: string, commands: readonly st
  * The drawer as it has always been.
  *
  * Who is here and what is being said come first, with the voice call where the build carries one
- * (a menu passes over a command its build does not hold), then the room, the table's own tools gathered
+ * (a menu passes over a command its build does not hold), then the room and how this seat looks at the
+ * table, the table's own tools gathered
  * under one entry, what the game is played with, and what is put in front of the table. Saving and
  * loading, the widgets and this screen's display follow, each a small menu of its own, then the AI,
  * and last of all the guide to everything the app can do and the way to have every button say what
  * it is. What came later to a small menu stands after what it has always held, so a hand that knows
  * the drawer finds everything where it was.
  *
- * Every command the drawer can hold is in it once, but for the choices of how a table seen from
- * straight above is shown, which the tabletop display sets and which no menu comes with.
+ * Every command the drawer can hold is in it once, but for the ways of looking at the table one by one and
+ * the choices of how it is shown from straight above, which the window of this seat's view sets and
+ * which no menu comes with.
  */
 const FAB: MenuLayout = {
   nodes: [
@@ -29,12 +31,12 @@ const FAB: MenuLayout = {
     item('chat'),
     item('voiceCall'),
     item('roomSettings'),
+    item('tabletopDisplay'),
     group('table', 'table_restaurant', 'app.fab.table', [
       'tableSetting',
       'scene',
       'mapEditor',
       'dungeonGenerator',
-      'tabletopDisplay',
       'visualNovel',
       'firstPersonView',
       'ruler',
@@ -99,9 +101,9 @@ const FAB: MenuLayout = {
       'widgetMiniPlayer',
       'widgetHotbar',
       'widgetPlaceDock',
+      'widgetSeatView',
     ]),
     group('display', 'display_settings', 'app.fab.display', [
-      'viewMode',
       'theme',
       'skin',
       'soundSettings',

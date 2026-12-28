@@ -8,7 +8,6 @@ import { TablePiecesService } from '@axe/application/tabletop/table-pieces.servi
 import { TabletopService } from '@axe/application/tabletop/tabletop.service';
 import { ButtonGuideService } from '@axe/application/ui/button-guide.service';
 import { PieceOverlayPreferenceService } from '@axe/application/ui/piece-overlay-preference.service';
-import { ViewModePreferenceService } from '@axe/application/ui/view-mode-preference.service';
 import { STORAGE_KEYS } from '@axe/core/storage/storage-keys';
 import { objectChanged$ } from '@axe/core/sync/object-event-extension';
 import { PeerCursor } from '@axe/domain/peer/peer-cursor';
@@ -23,6 +22,7 @@ import { SwitchNoticeService } from '@axe/features/tabletop/board-switch/switch-
 import { SwitchPressService } from '@axe/features/tabletop/board-switch/switch-press.service';
 import { TerrainComponent } from '@axe/features/tabletop/terrain/terrain.component';
 import { TerrainMenuService } from '@axe/features/tabletop/terrain/terrain-menu.service';
+import { lookBy } from '@axe/testing/seat-view';
 import { TEST_PROVIDERS } from '@axe/testing/test-providers';
 import { RotableDirective } from '@axe/ui/directives/rotable.directive';
 
@@ -291,7 +291,7 @@ describe('TerrainComponent', () => {
       terrain.isLocked = locked;
       const table = TestBed.inject(TabletopService).currentTable;
       table.mode2d = sharedMode2d;
-      TestBed.inject(ViewModePreferenceService).choose(seatFlat ? 'flat' : 'auto');
+      lookBy(seatFlat ? 'flat' : 'auto');
       fixture.componentRef.setInput('terrain', terrain);
       fixture.detectChanges();
 

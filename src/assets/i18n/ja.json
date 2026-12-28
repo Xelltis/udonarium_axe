@@ -1177,7 +1177,8 @@
         "multiDirectionHint": "卓を真上から見ているあいだだけ、四方に向けて出します。",
         "unknownSpeaker": "？？？",
         "trySpeaker": "誰として再生",
-        "trySpeakerNobody": "指定しない"
+        "trySpeakerNobody": "指定しない",
+        "multiDirectionWhere": "四方の席へ向けて出すかどうかは、「画面の見かた」で卓上ディスプレイを選ぶと決められます。"
       },
       "cutInEditor": {
         "tabBasic": "基本設定",
@@ -2676,8 +2677,8 @@
         "portraitsMoved": "立ち絵を並び替えました",
         "portraitsMovedLines": "立ち絵を並び替えました。パレットの番号も{{lines}}か所、同じ絵に合わせました",
         "arrangePortraitsHint": "立ち絵を大きく並べて、並び替え・フォルダ分け・まとめて削除をします",
-        "novelSize": "ノベルモードでの大きさ",
-        "novelSizeHint": "部屋の全員の画面で、このキャラクターがノベルモードに立つ大きさ（ダブルクリックで100%に戻す）"
+        "novelSize": "立ち絵の大きさ",
+        "novelSizeHint": "部屋の全員の画面で、このキャラクターがチャットとノベルモードに立つ大きさ（ダブルクリックで100%に戻す）"
       },
       "settingsTab": {
         "inventorySetting": "インベントリ設定",
@@ -3980,10 +3981,6 @@
         "zocAlways": "ZOC の常時表示",
         "zocAlwaysHint": "選んだコマに対する ZOC を出したままにする",
         "zocHint": "NPC かどうかが違うコマを敵とみなし、その周りのマスが移動を妨げる。自分に見えていないコマは ZOC を張らない。",
-        "recommendedView": "推奨ビュー",
-        "recommendedView_perspective": "3D（斜めから見る）",
-        "recommendedView_flat": "2D（真上から見る）",
-        "recommendedViewHint": "この卓をどちらで見るのが良いかを示します。メニューの視点が「自動」の人はこれに従い、自分で視点を選んだ人はその選択のままです。",
         "sectionBackgroundLayers": "レイヤー",
         "backgroundLayerHint": "テーブル画像の下、または上を流れます。奥から順に重なり、下のレイヤーが透けて見えます。画像は上下左右に敷き詰められ、盤面からはみ出した分は切り取られます。重ね位置を「奥」にすると、卓の後ろの画面いっぱいに横長の絵を横につなげて並べ、カメラを回したり動かしたりすると少しだけついてきます。反応が小さいほど遠く、大きいほど近くに見えるので、何枚か重ねると奥行きが出ます。",
         "backgroundLayerAdd": "＋ レイヤーを追加",
@@ -4434,7 +4431,8 @@
           "lightMotion": "灯りの動き",
           "lightMotionOwn": "雰囲気どおり",
           "fog": "戦場の霧をかけた状態にする",
-          "traps": "罠"
+          "traps": "罠",
+          "climb": "地形の上に登れるか"
         },
         "actions": {
           "generate": "生成する",
@@ -4654,6 +4652,16 @@
           "alarm": "警報線",
           "rune": "爆発の紋章",
           "roll": "回避"
+        },
+        "climb": {
+          "own": "物ごと",
+          "all": "どれも登れる",
+          "none": "どれも登れない"
+        },
+        "climbHint": {
+          "own": "家や城壁の上には乗れず、街のビル・木・岩の上には乗れます",
+          "all": "家の屋根や山の上にも、コマが乗れます",
+          "none": "コマはどの物の上にも乗りません。橋は渡れ、木の枝の下は通れます"
         }
       },
       "groundBrush": {
@@ -4739,56 +4747,67 @@
         "fire": "発動",
         "cancel": "中止"
       },
-      "displaySetting": {
-        "title": "卓上ディスプレイ",
-        "intro": "大きなディスプレイを複数人で囲んで見ることを想定したオフラインセッション向けの設定です。下の推奨設定をオンにすると、実寸を除くひととおりが入ります。",
-        "sectionView": "視点",
-        "seatView": "自分の視点",
-        "viewMode_auto": "自動（卓に従う）",
-        "viewMode_perspective": "3D（斜めから）",
-        "viewMode_isometric": "アイソメ（斜め上から・遠近なし）",
-        "viewMode_flat": "2D（真上から）",
-        "nowFlat": "いまは 2D（真上から）で見ています",
-        "nowPerspective": "いまは 3D（斜めから）で見ています",
-        "nowIsometric": "いまは アイソメ（斜め上から・遠近なし）で見ています",
-        "tableRecommend": "このテーブルの推奨",
-        "tableRecommendsFlat": "2D（真上から見る）を勧める",
-        "sectionPieces": "コマの見せ方",
-        "pieceImageInCell": "コマ画像をマス内に収める",
-        "pieceImageInCellHint": "真上から見ているあいだ、背の高い絵がマスからはみ出さなくなります。後ろのコマが隠れずに済みます。3D で見ているあいだは効きません。",
-        "sectionAround": "多方向表示",
-        "sectionReach": "メニューと操作",
-        "sectionRealSize": "実寸表示",
-        "scopeOwn": "この画面だけ",
-        "scopeRoom": "部屋・GM",
-        "scopeTable": "テーブル・GM",
-        "whenFlat": "2D のとき",
-        "sectionTopDown": "真上から見るときの見せ方",
-        "topDown_northUp": "北を上に固定する",
-        "topDown_bare": "コマの台座と影を隠す",
-        "topDown_labelsBelow": "名前とバーをコマの下に出す",
-        "topDownHint": "真上から見ているあいだだけ効き、この画面だけに残ります。一人称や三人称で見ているあいだは効きません。台座を隠しても、ターゲットや向きの印は残ります。"
+      "seatView": {
+        "title": "画面の見かた",
+        "open": "画面の見かたを開く",
+        "view_perspective": "3D",
+        "view_flat": "2D",
+        "view_tabletop": "卓上​ディスプレイ",
+        "viewHint_perspective": "斜めから立体で",
+        "viewHint_flat": "真上から地図のように",
+        "viewHint_tabletop": "画面を机に寝かせて囲む",
+        "name_perspective": "3D",
+        "name_isometric": "3D（アイソメ）",
+        "name_flat": "2D",
+        "name_tabletop": "卓上ディスプレイ",
+        "recommended": "おすすめ",
+        "follows": "おすすめ（{{view}}）で見ています。おすすめが変わると一緒に変わります。",
+        "chosen": "自分で選んだ見かた（{{view}}）です。どのテーブルでもこのままです。",
+        "follow": "おすすめ（{{view}}）に戻す",
+        "throughPiece": "いまはコマの視点か、コマを追う視点で見ています。ここで選んだ見かたは、テーブルに戻ると効きます。",
+        "fine": "{{view}}の細かい設定",
+        "isometric": "遠近をなくす（アイソメ）",
+        "orthographic": "遠近をなくす",
+        "forgetFine": "細かい設定をはじめに戻す",
+        "ownOnly": "変わるのはこの画面だけです。ほかの人の画面は変わりません。",
+        "recommendation": "このテーブルのおすすめ",
+        "recommend_perspective": "3D（斜めから）",
+        "recommend_flat": "2D（真上から）",
+        "recommendHint": "おすすめに合わせている人の画面だけが変わります。自分で選んだ人の画面は変わりません。",
+        "turnedNotice": "おすすめの見かたが「{{view}}」になったので、画面を切り替えました。",
+        "turnBack": "{{view}}に戻す",
+        "lookNotice": "おすすめの見せ方が「{{look}}」に変わりました。",
+        "lookBack": "前の見せ方に戻す",
+        "lookPlain": "ふつうの表示",
+        "around": "四方の席へ向ける",
+        "look_northUp": "北を上に固定する",
+        "look_bare": "コマの台座と影を隠す",
+        "look_labelsBelow": "名前とバーをコマの下に出す",
+        "reach": "メニューと操作",
+        "realSize": "実寸表示",
+        "lookShort_northUp": "北を上に固定",
+        "lookShort_bare": "台座と影を隠す",
+        "lookShort_labelsBelow": "名前とバーを下に",
+        "ownWhereFlat": "2Dをすすめるテーブルでは、自分で選んだ見かた（{{view}}）になります。",
+        "chosenWhereFlat": "自分で選んだ見かた（{{view}}）です。3Dをすすめるテーブルでは3Dになります。",
+        "followsLook": "上の3つはテーブルのおすすめに合わせる",
+        "advisedLook": "このテーブルのおすすめは「{{look}}」です。",
+        "advisedNone": "このテーブルに、見せ方のおすすめはありません。",
+        "onlyWhereFlat": "3Dをすすめるテーブルでは3Dで見る",
+        "recommendLook": "真上から見るときの見せ方もすすめる",
+        "short_perspective": "3D",
+        "short_flat": "2D",
+        "short_tabletop": "卓上",
+        "hideWidget": "見かたの切り替えをしまう",
+        "widgetHead": "見かた",
+        "followShort": "おすすめ（{{view}}）",
+        "followHint": "GMがテーブルごとに決めたおすすめに合わせる",
+        "followAll": "2Dのテーブルもおすすめに合わせる",
+        "lookHead": "真上からの見せ方"
       },
-      "topDownLook": {
-        "advise": "このテーブルで勧める見せ方",
-        "adviseHint": "真上から見ている人にだけ効きます。推奨ビューが3Dのテーブルでも書けます。従うかどうかは、各自が卓上ディスプレイの「テーブルの勧め」で選びます。",
-        "adviceHere": "このテーブルの勧め：{{look}}",
-        "adviceNone": "このテーブルに勧めはありません",
-        "following": "勧めに従って見ています",
-        "notFollowing": "自分の見せ方で見ています",
-        "follow": "このテーブルで従う",
-        "stopFollowing": "従うのをやめる",
-        "treatment": "テーブルの勧め",
-        "treatment_ask": "そのつど聞く",
-        "treatment_always": "いつも従う",
-        "treatment_never": "従わない",
-        "treatmentHint": "「そのつど聞く」では、勧めのあるテーブルを真上から見たときに、従うかを画面の下で尋ねます。従うのはそのテーブルにいるあいだだけで、ページを読み直すと元に戻ります。",
-        "plain": "3つとも使わない",
-        "short_northUp": "北を上に固定",
-        "short_bare": "台座と影を隠す",
-        "short_labelsBelow": "名前とバーを下に",
-        "askNotice": "このテーブルでは、真上から見るときの見せ方として「{{look}}」が勧められています。",
-        "changedNotice": "このテーブルの勧めが「{{look}}」に変わりました。勧めに従って見せています。"
+      "displaySetting": {
+        "pieceImageInCell": "コマ画像をマス内に収める",
+        "pieceImageInCellHint": "真上から見ているあいだ、背の高い絵がマスからはみ出さなくなります。後ろのコマが隠れずに済みます。3D で見ているあいだは効きません。"
       },
       "trigger": {
         "unnamed": "仕掛け",
@@ -4940,16 +4959,13 @@
       "tab_utility": "ユーティリティ",
       "uiTab_shared": "共通",
       "uiTab_skin": "スキン",
-      "uiTab_tabletop": "卓上",
+      "uiTab_tabletop": "見かた",
       "characterImportHint": "外部のキャラクターシート保管庫からコマを取り込みます。取り込んだコマは卓に置かれ、他の参加者にも渡ります。",
       "moveStrict": "厳密な移動",
       "moveStrictHint": "コマを持ち上げると、ポインタの位置までの最短経路が線で出ます。コマはその線をたどって着地するので、手が揺れても遠回りとは数えません。壁や立入禁止のマスは越えられず、移動力の届かない先へは線が伸びません。動かしている様子は部屋の全員に見えます。移動力の項目がないコマは、これまでどおりどこへでも置けます。GM だけは Shift を押しながらつかむと、経路を引かずにそのまま動かせます。経路を引いているあいだにスペースを押すと跳び越えに切り替わり、登れない地形以外は高さを問わず行き先に選べます。コマは手前から跳んで着地します。",
-      "flatTableHint": "卓を真上から見ているあいだだけ効きます。",
-      "orthographicProjection": "遠近をなくす（画面を寝かせて囲むとき）",
       "hoverDetailPlacement": "コマの詳細表示",
       "hoverDetailPlacement_piece": "コマの近くに表示（従来）",
       "hoverDetailPlacement_screen-edges": "画面の端に4方向表示（編集不可）",
-      "sectionFlatMenu": "メニューの出し方",
       "tabletopMenuStyle": "コンテキストメニュー",
       "tabletopMenuStyle_standard": "通常",
       "tabletopMenuStyle_four-way": "四方向",
@@ -4970,8 +4986,6 @@
       "multiAnglePieceRevolutionSeconds": "コマ本体の一周時間",
       "multiAnglePauseSeconds": "90°後の静止時間",
       "seconds": "秒",
-      "sectionRealSize": "1マスの実寸と実寸表示",
-      "realSizeHint": "寝かせた画面の上にミニチュアを並べるための設定です。マスを実物と同じ大きさで描きます。先にユーティリティで画面を測る必要があります。",
       "viewLock": "ビューを固定する（パン・ズーム・回転を止める）",
       "realSize": "1マスを実寸で表示",
       "realSizeCalibrate": "実寸再調整",
@@ -4983,12 +4997,6 @@
       "realSizeReset": "この端末の設定をリセット",
       "tab_ui": "UI",
       "sharedHint": "部屋の全員に効きます。変えられるのは GM だけです。",
-      "aroundTableHint": "この画面にだけ効きます。大きなディスプレイを複数人で囲んで見ることを想定したオフラインセッション向けの設定です。卓上ディスプレイの卓上モードを入れると、実寸を除くひととおりが入ります。",
-      "tabletopRecommended": "卓上ディスプレイ用の推奨設定をオン",
-      "tabletopRecommendedHint": "下の項目をまとめて推奨値にし、この画面を 2D 表示にします。切ると項目は既定に戻ります（視点はそのままです）。実寸と、部屋が答える「コマ画像をマス内に収める」は含みません。",
-      "sectionPieceLabels": "コマの見せ方",
-      "sectionTicker": "外周ティッカー",
-      "sectionScreenAndWindows": "画面とウィンドウ",
       "sectionView3d": "3D表示",
       "imageBillboard": "コマ画像を常にカメラに向ける",
       "sectionAilmentLooks": "状態異常の見た目",
@@ -5003,12 +5011,10 @@
       "pieceGaugeNamesHint": "リソースの名前をカンマで区切って並べると、その名前の項目がどのコマでも頭上にバーで出ます。シートの詳細設定で「コマにバーを表示」を外した項目は出ません。空のときは、項目ごとの設定だけで決まります。",
       "tickerHint": "チャット入力欄の「ティッカー」ボタンを入れて送った発言を、画面の四辺へ流します。",
       "sectionMeasure": "画面の実測",
-      "measureHint": "ID-1 規格のカードを物差しに、この画面の実寸を測ります。測った値はこの画面のこのセッションにだけ残ります。",
-      "realSizeWhere": "実寸で表示するには、先にユーティリティで画面を測ってください。",
+      "measureHint": "ID-1 規格のカードを物差しに、この画面の実寸を測ります。測った値はこの画面のこのセッションにだけ残ります。実寸で出るのは、卓上ディスプレイで見ているあいだです。",
       "realSizeCellMm": "1マスの実寸",
       "realSizeSummary": "1マス = {{mm}}mm（{{inches}}インチ）= {{distance}}{{unit}}",
       "realSizeSummaryPlain": "1マス = {{mm}}mm（{{inches}}インチ）",
-      "forgetOwnDisplay": "この画面の設定を消す",
       "panelRotation": "ウィンドウを90°回転できるようにする",
       "panelRotationHint": "共通ウィンドウのタイトルバーに回転ボタンが出ます。卓を囲む席それぞれの向きへ回して置けます。",
       "tickerEnabled": "外周ティッカーを表示",
@@ -5107,7 +5113,8 @@
       "moveKindsPlaceholder": "例: 全力:3:,通常:1:,制限:1:3",
       "moveKindsHint": "「名前:倍率:上限(m)」をカンマで区切って並べます。移動力に倍率をかけ、上限を書いた種類はその距離までにします。上限が要らなければ空欄にします。先頭の種類が既定で、経路を決めて動かすときに帯で選び替えられます。空欄なら移動力どおりの1種類だけです。",
       "pathMove": "グリッドなしの卓では、経路を折れ線で引く",
-      "pathMoveHint": "グリッドのない卓では、移動の計画をマスではなく折れ線で引き、長さをメートルで数えます。地形と交戦エリアで止まるのはマス目の卓と同じです。マス目の卓の動きは変わりません。"
+      "pathMoveHint": "グリッドのない卓では、移動の計画をマスではなく折れ線で引き、長さをメートルで数えます。地形と交戦エリアで止まるのはマス目の卓と同じです。マス目の卓の動きは変わりません。",
+      "seatViewWhere": "この画面でのテーブルの見かた（3D・2D・卓上ディスプレイ、四方の席へ向ける設定、実寸表示）は、「画面の見かた」にまとまっています。"
     },
     "skin": {
       "title": "スキン",
@@ -5832,6 +5839,7 @@
         "putPieceAway": "{{name}}のパレットを閉じる",
         "speak": "話す",
         "speakAs": "{{name}}として書く",
+        "speakAsHint": "{{name}}として書く。パレットを切り替えると、切り替えた先のコマで書きます",
         "speakAsSelf": "自分に戻って書く",
         "empty": "このコマのパレットには、まだ行がありません",
         "emptyToWrite": "まだ行がありません。鉛筆のボタンから書けます",
@@ -5851,7 +5859,22 @@
         "panelTitleMany": "{{name}} ほか{{count}}体のチャットパレット",
         "close": "閉じる",
         "closeOthers": "ほかを閉じる",
-        "closeAll": "すべて閉じる"
+        "closeAll": "すべて閉じる",
+        "look": {
+          "title": "パレットの表示",
+          "open": "パレットの表示を変える",
+          "layout": "並べ方",
+          "layout_named": "標準",
+          "layoutHint_named": "名前を左、式を右に出します",
+          "layout_dense": "コンパクト",
+          "layoutHint_dense": "行を書いたまま、間を詰めて出します",
+          "wraps": "長い行を折り返す",
+          "sendMark": "行の右に送るボタンを出す",
+          "sendMarkHint": "消しても、同じ行を続けて2回押すと送れます",
+          "wrapsTabs": "タブを折り返す"
+        },
+        "startTabRow": "このタブから次の段にする",
+        "endTabRow": "前の段に戻す"
       },
       "messageSetting": {
         "sectionChatTools": "チャットツール",
@@ -5910,7 +5933,9 @@
         "richInput": "書式つきの入力欄を使う",
         "richInputTooltip": "チャットの入力欄で、太字や色、ルビを送ったあとの見た目のまま書き、記法を種類ごとに色分けして、効かない書き方に印を付けます。オフにすると、記法をそのまま打つ入力欄になります。この画面だけの設定です",
         "paletteInChat": "チャットにチャットパレットを出す",
-        "paletteInChatTooltip": "チャットウィンドウに、コマのチャットパレットを出します。行を押すとそのコマの発言として入力欄に入り、行の右端のボタンを押すと1回で送ります。この画面だけの設定です"
+        "paletteInChatTooltip": "チャットウィンドウに、コマのチャットパレットを出します。行を押すとそのコマの発言として入力欄に入り、行の右端のボタンを押すと1回で送ります。この画面だけの設定です",
+        "characterSize": "キャラクターごとの大きさ",
+        "characterSizeHint": "上の大きさに掛け合わせます。ノベルモードと同じ倍率で、この端末の画面だけが変わります"
       },
       "systemAvatar": {
         "title": "システムちゃん",
@@ -6600,10 +6625,6 @@
         "leave": "自分で読む",
         "detached": "自分で読んでいます",
         "rejoin": "追従に戻る"
-      },
-      "portraitSize": {
-        "all": "全体",
-        "reset": "100%に戻す"
       }
     },
     "mapEditor": {
@@ -9571,9 +9592,15 @@
         },
         "viewpoint": {
           "name": "視点とテーブル操作",
-          "summary": "卓を見回す・近づく・真上から見る（2D表示）を切り替えます。",
+          "summary": "卓を見回す・近づくための操作です。",
           "way": "何もない所を左ボタンでドラッグすると平行に動き、右ボタンでドラッグすると回り、ホイールで近づきます。",
           "keywords": "カメラ かめら ズーム ずーむ 2D 3D 視点 してん 見下ろし みおろし 拡大"
+        },
+        "seatView": {
+          "name": "画面の見かた",
+          "summary": "テーブルを3D・2D・卓上ディスプレイのどれで見るかを、この画面だけ選びます。選ばなければGMのおすすめで見えます。",
+          "way": "3枚の絵から1枚を押します。「おすすめに戻す」を押すと、GMのおすすめに合わせる状態に戻ります。テーブルの上のバーでも、1回押すだけで切り替わります。",
+          "keywords": "2D 3D アイソメ あいそめ 視点 してん 見方 みかた 表示 ひょうじ 真上 まうえ 見下ろし みおろし 切り替え きりかえ おすすめ 推奨 すいしょう"
         },
         "panels": {
           "name": "パネルの扱い",
@@ -9657,12 +9684,13 @@
         "tabletopDisplay": {
           "name": "卓上ディスプレイ",
           "summary": "画面を机に寝かせて囲む遊び方のために、名前やパネルの向きを席に合わせます。",
-          "keywords": "たくじょう タブレット たぶれっと 回転 かいてん 90度 対面 たいめん オフラインセッション"
+          "keywords": "たくじょう タブレット たぶれっと 回転 かいてん 90度 対面 たいめん オフラインセッション",
+          "way": "「画面の見かた」で「卓上ディスプレイ」を押します。回る速さや実寸は、下の細かい設定で変えます。"
         },
         "topDownLook": {
           "name": "真上から見るときの見せ方",
           "summary": "2D で見ているあいだ、北を上に固定する・コマの台座と影を隠す・名前とバーをコマの下に出す、をこの画面だけ選べます。",
-          "way": "「卓上ディスプレイ」の「真上から見るときの見せ方」で、3つを別々に入り切りします。",
+          "way": "「画面の見かた」で2Dか卓上ディスプレイを選び、細かい設定で3つを別々に入り切りします。",
           "keywords": "2D 真上 北 きた 固定 回転しない 台座 だいざ 影 かげ 名前 バー 下 した 見下ろし"
         },
         "mobile": {
@@ -9971,7 +9999,7 @@
           "name": "チャットパレット",
           "summary": "キャラクターごとに、よく使う発言や判定を並べておき、押すだけで送ります。",
           "way": "コマを右クリックして「チャットパレットを表示」を選びます。",
-          "keywords": "ぱれっと 定型文 ていけいぶん マクロ まくろ 技能 ぎのう"
+          "keywords": "ぱれっと 定型文 ていけいぶん マクロ まくろ 技能 ぎのう コンパクト こんぱくと 折り返し おりかえし タブ たぶ 段 だん"
         },
         "vote": {
           "name": "投票・点呼",
@@ -16555,12 +16583,6 @@
       "switchMarksHidden": "スイッチの印: 非表示（クリックで表示）",
       "faintConcealedShown": "伏せた物を薄く見せる: 表示中（クリックで隠す）",
       "faintConcealedHidden": "伏せた物を薄く見せる: 非表示（クリックで表示）",
-      "viewFlat": "2D 表示（クリックで自動）",
-      "viewPerspective": "3D 表示（クリックでアイソメ）",
-      "viewIsometric": "アイソメ表示（クリックで 2D）",
-      "viewAutoFlat": "視点: 自動（2D）",
-      "viewAutoPerspective": "視点: 自動（3D）",
-      "tabletopDisplay": "卓上ディスプレイ",
       "skin": "スキン",
       "display": "表示",
       "widgets": "ウィジェット",
@@ -16619,7 +16641,14 @@
         "targetList": "ターゲット",
         "visualNovel": "ノベル​モード"
       },
-      "sceneSwitch": "場面の切り替え"
+      "sceneSwitch": "場面の切り替え",
+      "seatView": "画面の見かた",
+      "seatViewPerspective": "3Dで見る",
+      "seatViewFlat": "2Dで見る",
+      "seatViewTabletop": "卓上ディスプレイにする",
+      "seatViewIsometric": "アイソメで見る",
+      "seatViewFollow": "おすすめの見かたで見る",
+      "seatViewWidget": "見かたの切り替え"
     },
     "restoreWhileReplayBoard": "記録の盤面を映しているあいだは、前回の卓を復元できません。「卓に戻す」で戻してから復元してください",
     "saveWhileReplayBoard": "記録の盤面を映しているあいだは、部屋を保存できません。「卓に戻す」で戻してから保存してください（収録中は、差し込むか破棄してから）",
@@ -18039,6 +18068,10 @@
         "count": "{{shown}}個中{{ticked}}個を選択中",
         "elsewhere": "ほかのタグに{{count}}個"
       }
+    },
+    "portraitSize": {
+      "all": "全体",
+      "reset": "100%に戻す"
     }
   },
   "error": {}

@@ -23,6 +23,7 @@ import { ChatGameTypeService } from '@axe/application/chat/chat-game-type.servic
 import { ChatLintService } from '@axe/application/chat/chat-lint.service';
 import { ChatMessageService } from '@axe/application/chat/chat-message.service';
 import { ChatPaletteWriteService } from '@axe/application/chat/chat-palette-write.service';
+import { PaletteLookService } from '@axe/application/chat/palette-look.service';
 import { LanguageService } from '@axe/application/i18n/language.service';
 import { TRANSLATE_FN } from '@axe/application/i18n/translate.token';
 import { ObjectChangeService } from '@axe/application/sync/object-change.service';
@@ -32,8 +33,9 @@ import { PanelService } from '@axe/application/ui/panel.service';
 import { clamp } from '@axe/core/util/clamp';
 import { splitSearchTerms } from '@axe/core/util/text-search';
 import { GameCharacter } from '@axe/domain/character/game-character';
+import type { ChatPalette } from '@axe/domain/chat/chat-palette';
 import type { PaletteCrowd } from '@axe/domain/chat/palette-crowd';
-import { PaletteRow } from '@axe/domain/chat/palette-rows';
+import { PaletteRow, type PaletteTab, withTabRow } from '@axe/domain/chat/palette-rows';
 import { DataElement } from '@axe/domain/data/data-element';
 import { PLAIN_GAME_TYPE } from '@axe/domain/dice/room-game-type';
 import { CHAT_HIGHLIGHT_LIMIT } from '@axe/features/chat/chat-editor/chat-editor-loader';
@@ -51,8 +53,10 @@ import { ChatPaletteTabService } from '@axe/features/chat/chat-palette/chat-pale
 import { PaletteEditorMount } from '@axe/features/chat/chat-palette/palette-editor-mount';
 import { PALETTE_FLOW_CLASS, scrollAcrossByWheel } from '@axe/features/chat/chat-palette/palette-flow';
 import { PaletteLineCarryDirective } from '@axe/features/chat/chat-palette/palette-line-carry.directive';
+import { paletteLineClasses } from '@axe/features/chat/chat-palette/palette-line-look';
 import { PaletteLineMenuService } from '@axe/features/chat/chat-palette/palette-line-menu.service';
 import { PaletteListView } from '@axe/features/chat/chat-palette/palette-list-view';
+import { PaletteLookPanelComponent } from '@axe/features/chat/chat-palette/palette-look-panel.component';
 import { GameDataElementComponent } from '@axe/features/data-element/game-data-element/game-data-element.component';
 import { UiEmptyStateComponent } from '@axe/ui/components/empty-state/empty-state.component';
 import { ComposingMarkDirective } from '@axe/ui/directives/composing-mark.directive';
@@ -81,6 +85,7 @@ const PALETTE_TEXT_ATTR = 'data-chat-palette-text';
   imports: [
     ComposingMarkDirective,
     PaletteLineCarryDirective,
+    PaletteLookPanelComponent,
     TextTooltipDirective,
     FormsModule,
     ChatPaletteListComponent,
@@ -105,6 +110,7 @@ export class ChatPaletteColumnComponent {
   private readonly tabMemory = inject(ChatPaletteTabService);
   private readonly concealment = inject(ConcealmentService);
   private readonly t = inject(TRANSLATE_FN);
+  protected readonly look = inject(PaletteLookService);
 
   /** The piece whose palette this is. */
   readonly piece = input.required<GameCharacter>();
@@ -341,6 +347,11 @@ export class ChatPaletteColumnComponent {
 
   protected readonly flowClass = PALETTE_FLOW_CLASS;
 
+  /** The classes the lines found are drawn with, as those of the list are. */
+  protected readonly classes = computed(() =>
+    paletteLineClasses({ dense: this.look.dense(), wraps: this.look.wraps() }, this.flows())
+  );
+
   /**
    * The keys of the search box: the arrows move through the results, Enter tells of the one picked out
    * and Escape clears the search. Nothing is done while an IME is composing.
@@ -432,10 +443,42 @@ export class ChatPaletteColumnComponent {
       afterNextRender(() => this.editor.scrollToList(), { injector: this.injector });
     } else {
       this.editor.closed();
-      const shared = (this.crowd()?.members ?? []).flatMap(({ piece }) => piece.chatPalette ?? []);
-      const same = shared.filter((one) => one !== palette && `${one.value}` === this.editedFrom);
-      for (const one of [palette, ...same]) this.paletteWrite.writeLines(one, this.editPalette());
+      this.rewrite(palette, this.editedFrom, this.editPalette());
     }
+  }
+
+  /** Writes the palette anew, and those of its crowd that read as it did before it was written. */
+  private rewrite(palette: ChatPalette, before: string, text: string): void {
+    const shared = (this.crowd()?.members ?? []).flatMap(({ piece }) => piece.chatPalette ?? []);
+    const same = shared.filter((one) => one !== palette && `${one.value}` === before);
+    for (const one of [palette, ...same]) this.paletteWrite.writeLines(one, text);
+  }
+
+  /**
+   * The menu of a tab, which has it stand first in a row of its own or back in the row of the one before
+   * it, for whoever may rewrite the palette. The first of them all stands first already.
+   */
+  protected openTabMenu(tab: PaletteTab, event: MouseEvent): void {
+    const palette = this.piece().chatPalette;
+    if (!palette || !this.mayEdit() || this.listView.tabs()[0]?.lineIndex === tab.lineIndex) return;
+    event.preventDefault();
+    event.stopPropagation();
+    this.contextMenuService.open(
+      { x: event.clientX, y: event.clientY },
+      [
+        {
+          name: this.t(`feature.chat.palette.${tab.startsRow ? 'endTabRow' : 'startTabRow'}`),
+          action: () => {
+            // Read again, as the palette may have been rewritten with the menu open.
+            const now = this.listView.tabs().find((one) => one.lineIndex === tab.lineIndex && one.name === tab.name);
+            if (!now || this.destroyRef.destroyed) return;
+            const lines = withTabRow(palette.getPalette(), now, !tab.startsRow);
+            this.rewrite(palette, `${palette.value}`, lines.join('\n'));
+          },
+        },
+      ],
+      tab.name
+    );
   }
 
   /** What was written in the palette as it was opened to be edited. */

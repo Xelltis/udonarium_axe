@@ -191,10 +191,11 @@ GMが伏せた敷き絵と、GMでない席にとって全体が霧の下にあ�
 
 `change_object`でキャラクターの`roll`を書くと、立ち絵の右のつまみと同じくコマを前後に傾けます。0でコマがまっすぐに立ち、90か-90で寝ます。
 
-テーブル（`game-table`）の[勧める見せ方](/manual/tabletop#top-down-advice)は、GMの席だけが`change_object`で書けます。
-`top_down_advice`に`north_up`（北を上に固定する）・`bare`（コマの台座と影を隠す）・`labels_below`（名前とバーをコマの下に出す）から勧める物を並べると、テーブルがその見せ方を勧めます。空の並びは「3つとも使わない」の勧めです。
-`advises_top_down_look`を`false`にすると勧めを消し、`true`にすると勧めを入れます。勧めがあるかは`advises_top_down_look`で読みます。
-従うかどうかは各席が選ぶので、AIが書いても、ほかの人の見え方を決めることにはなりません。
+テーブル（`game-table`）の、2Dで見るときに[すすめる見せ方](/manual/tabletop#top-down-advice)は、GMの席だけが`change_object`で書けます。
+`top_down_advice`に`north_up`（北を上に固定する）・`bare`（コマの台座と影を隠す）・`labels_below`（名前とバーをコマの下に出す）からすすめる物を並べます。空の並びは、3つとも使わない見せ方です。
+2Dをおすすめのとおりに見ている人と、見せ方をテーブルのおすすめに合わせている人に効きます。
+`advises_top_down_look`を`false`にすると、すすめる見せ方を消します。すすめる見せ方があるかは`advises_top_down_look`で読みます。
+自分の見せ方で見ている人の画面は変わりません。
 
 `change_object`でカットインのレイヤー（`cut-in-layer`）を書き換えると、[文字を1字ずつ出す](/manual/cut-in#文字を1字ずつ出す)の設定も画面と同じに書けます。`letter_motion`には自由な入場（`custom`）とデコーダー（`decode`）があり、細かい設定は`letter_order`・`letter_exit`・`letter_from_x`などの14の項目で書きます。細かい設定の数に範囲の外の値を渡すと、範囲の端の値として書きます。
 

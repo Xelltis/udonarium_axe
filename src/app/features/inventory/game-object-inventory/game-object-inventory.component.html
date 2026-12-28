@@ -718,9 +718,7 @@
             name="data-current-value"
             [ngModel]="dataElm.currentValue"
             (ngModelChange)="writeField(dataElm, 'currentValue', $event)"
-            [style.--min]="0"
-            [style.--max]="asNumber(dataElm.value)"
-            [style.--val]="asNumber(dataElm.currentValue)"
+            [appSliderFill]="dataElm.currentValue"
           />
         }
         @case ('check') {

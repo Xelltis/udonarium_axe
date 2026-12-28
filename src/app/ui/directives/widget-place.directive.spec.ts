@@ -10,6 +10,7 @@ const GAPS = 2 * DOCK_ISLAND_GAP_PX;
 import { DraggableDirective } from '@axe/ui/directives/draggable.directive';
 import {
   bottomMiddleFallback,
+  bottomRightFallback,
   topLeftFallback,
   topMiddleFallback,
   topRightFallback,
@@ -85,6 +86,57 @@ describe('WidgetPlaceDirective', () => {
     box()!.style.top = '66px';
     draggable().onend.emit(new MouseEvent('mouseup'));
     expect(layout.spotOf('probe')).toEqual({ left: 77, top: 66 });
+  });
+
+  describe('as its own width changes', () => {
+    /** Tells whoever watches the size of an element that it is so wide now. */
+    let widen: (width: number) => void;
+
+    beforeEach(() => {
+      const watching: ResizeObserverCallback[] = [];
+      vi.stubGlobal(
+        'ResizeObserver',
+        class {
+          constructor(told: ResizeObserverCallback) {
+            watching.push(told);
+          }
+          observe(): void {}
+          disconnect(): void {}
+        }
+      );
+      widen = (width) => {
+        for (const told of watching) {
+          told([{ contentRect: { width, height: 40 } } as ResizeObserverEntry], {} as ResizeObserver);
+        }
+      };
+    });
+
+    afterEach(() => vi.unstubAllGlobals());
+
+    it('is put where it belongs again, by its fallback or where it was left, writing nothing down', async () => {
+      await render();
+      widen(505);
+      box()!.style.left = '1px';
+      widen(330);
+      expect(box()!.style.left).toBe('300px');
+
+      layout.remember('probe', { left: 120, top: 90 });
+      widen(360);
+      expect(box()!.style.left).toBe('120px');
+      expect(layout.spotOf('probe')).toEqual({ left: 120, top: 90 });
+    });
+
+    it('is left alone as it is first measured, as it grows taller alone, and in a hand that has hold of it', async () => {
+      await render();
+      box()!.style.left = '77px';
+      widen(330);
+      widen(330);
+      expect(box()!.style.left).toBe('77px');
+
+      draggable().onstart.emit(new MouseEvent('mousedown'));
+      widen(400);
+      expect(box()!.style.left).toBe('77px');
+    });
   });
 
   describe('as the window changes shape', () => {
@@ -302,6 +354,14 @@ describe('the places widgets start at', () => {
 
   it('stands it at the right of the table, a gap in from the panels docked there', () => {
     expect(topRightFallback(96)(widget(200), docked)).toEqual({ left: 1280 - 200 - GAPS - 8 - 200, top: 96 });
+  });
+
+  it('stands it at the bottom right under what stands down the right, and elsewhere on a table too low for that', () => {
+    const place = bottomRightFallback({ gap: 12, below: 700, otherwise: { right: 250, top: 140 } });
+
+    expect(place(widget(300), whole(1280))).toEqual({ left: 1280 - 300 - 8, top: 800 - 40 - 12 });
+    const low = tableRangeOf({ width: 1280, height: 740 }, NO_DOCK_COLUMNS);
+    expect(place(widget(300), low)).toEqual({ left: 1280 - 300 - 250, top: 140 });
   });
 
   it('stands it in from the top left of the table', () => {

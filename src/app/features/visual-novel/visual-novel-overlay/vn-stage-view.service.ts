@@ -1,6 +1,7 @@
 import { computed, DestroyRef, effect, inject, Injectable } from '@angular/core';
 import { BalloonShapeService } from '@axe/application/chat/balloon-shape.service';
 import { ChatPreferencesService } from '@axe/application/chat/chat-preferences.service';
+import { PortraitScaleService } from '@axe/application/chat/portrait-scale.service';
 import { readableMessageName, readableMessageText } from '@axe/application/chat/readable-message';
 import { SystemAvatarKind, SystemAvatarService } from '@axe/application/chat/system-avatar.service';
 import { LanguageService } from '@axe/application/i18n/language.service';
@@ -60,6 +61,7 @@ export class VnStageViewService {
   private readonly t = inject(TRANSLATE_FN);
   private readonly language = inject(LanguageService);
   private readonly settings = inject(VisualNovelSettingsService);
+  private readonly scales = inject(PortraitScaleService);
   private readonly chatPrefs = inject(ChatPreferencesService);
   private readonly playback = inject(VisualNovelPlaybackService);
   private readonly balloonShapes = inject(BalloonShapeService);
@@ -368,7 +370,7 @@ export class VnStageViewService {
       this.stageCharacters().map(({ id, name }) => {
         const piece = this.speakingPieceOf(id);
         const own = piece ? portraitScaleOf(piece.imageDataElement) : 1;
-        const height = usual * all * (this.settings.portraitScaleOf(name) / 100) * own;
+        const height = usual * all * (this.scales.scaleOf(name) / 100) * own;
         return [id, Math.round(Math.min(height, PORTRAIT_HEIGHT.most) * 100) / 100];
       })
     );

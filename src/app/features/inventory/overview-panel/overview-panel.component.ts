@@ -68,6 +68,7 @@ import { detailPlacement } from '@axe/features/inventory/overview-panel/overview
 import { WhiteBoardFaceComponent } from '@axe/features/tabletop/white-board/white-board-face.component';
 import { CardFacePreviewComponent } from '@axe/ui/components/card-face-preview/card-face-preview.component';
 import { DraggableDirective } from '@axe/ui/directives/draggable.directive';
+import { SliderFillDirective } from '@axe/ui/directives/slider-fill.directive';
 import { LinkifyPipe } from '@axe/ui/pipes/linkify.pipe';
 import { SafePipe } from '@axe/ui/pipes/safe.pipe';
 import { edgeDetailAnchor, EdgeDetailSeat } from '@axe/ui/tabletop/edge-detail-layout';
@@ -83,6 +84,7 @@ const TOUCH_SLACK_PX = 2;
   templateUrl: './overview-panel.component.html',
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
+    SliderFillDirective,
     DraggableDirective,
     NgTemplateOutlet,
     NgClass,

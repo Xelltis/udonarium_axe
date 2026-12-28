@@ -1,4 +1,5 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { PortraitScaleService } from '@axe/application/chat/portrait-scale.service';
 import { PeerCursor } from '@axe/domain/peer/peer-cursor';
 import { PeerRole } from '@axe/domain/peer/peer-role';
 import { VisualNovelDisplayPanelComponent } from '@axe/features/visual-novel/visual-novel-display-panel/visual-novel-display-panel.component';
@@ -99,7 +100,7 @@ describe('VisualNovelDisplayPanelComponent', () => {
       slider(2).dispatchEvent(new Event('input'));
       fixture.detectChanges();
       expect(said()).toEqual(['全体60%', 'レオン100%', 'ゴブリン80%']);
-      expect([settings.portraitScale(), settings.portraitScaleOf('ゴブリン')]).toEqual([60, 80]);
+      expect([settings.portraitScale(), TestBed.inject(PortraitScaleService).scaleOf('ゴブリン')]).toEqual([60, 80]);
 
       rows()[0].querySelector('button')!.click();
       fixture.detectChanges();

@@ -10,7 +10,6 @@ import { FirstPersonService } from '@axe/application/tabletop/first-person.servi
 import { HeldPieceService } from '@axe/application/tabletop/held-piece.service';
 import { Table3dService } from '@axe/application/tabletop/table-3d.service';
 import { TableCameraService } from '@axe/application/tabletop/table-camera.service';
-import { TabletopDisplayService } from '@axe/application/tabletop/tabletop-display.service';
 import { BackdropFrameService } from '@axe/application/ui/backdrop-frame.service';
 import { ContextMenuAction, ContextMenuService, ContextMenuType } from '@axe/application/ui/context-menu.service';
 import { DisplayCalibrationService } from '@axe/application/ui/display-calibration.service';
@@ -18,9 +17,7 @@ import { MobileLayoutService } from '@axe/application/ui/mobile-layout.service';
 import { RotationGuideService } from '@axe/application/ui/rotation-guide.service';
 import { SelectionSignalService } from '@axe/application/ui/selection-signal.service';
 import { TabletopOverlapService } from '@axe/application/ui/tabletop-overlap.service';
-import { TopDownLookPreferenceService } from '@axe/application/ui/top-down-look-preference.service';
 import { ViewLockService } from '@axe/application/ui/view-lock.service';
-import { ViewModePreferenceService } from '@axe/application/ui/view-mode-preference.service';
 import { ViewportService } from '@axe/application/ui/viewport.service';
 import { ImageStorage } from '@axe/core/storage/image-storage';
 import { ObjectStore } from '@axe/core/sync/object-store';
@@ -41,6 +38,7 @@ import { GameTableComponent } from '@axe/features/tabletop/game-table/game-table
 import { GridFaceCache } from '@axe/features/tabletop/game-table/grid-face-cache';
 import { TerrainMenuService } from '@axe/features/tabletop/terrain/terrain-menu.service';
 import { dockStandIns } from '@axe/testing/docked-stand-ins';
+import { lookBy, setSeatDisplay, setSeatLook } from '@axe/testing/seat-view';
 import { TEST_PROVIDERS } from '@axe/testing/test-providers';
 
 /**
@@ -508,12 +506,11 @@ describe('GameTableComponent', () => {
     });
 
     it('holds a flat table north up while the seat asks for it, and lets it turn from there once let go', async () => {
-      const look = TestBed.inject(TopDownLookPreferenceService);
-      component.currentTable.mode2d = true;
+      lookBy('flat');
       await fixture.whenStable();
       component.gestureService.setTransform(0, 0, 0, 0, 0, 40);
 
-      look.setOwn({ northUp: true, bare: false, labelsBelow: false });
+      setSeatLook({ northUp: true, bare: false, labelsBelow: false });
       await fixture.whenStable();
       expect(component.gestureService.viewRotateZ).toBe(0);
       component.gestureService.setTransform(0, 0, 0, 0, 0, 25);
@@ -521,14 +518,14 @@ describe('GameTableComponent', () => {
       await fixture.whenStable();
       expect(component.gestureService.viewRotateZ).toBe(0);
 
-      look.setOwn(PLAIN_TOP_DOWN_LOOK);
+      setSeatLook(PLAIN_TOP_DOWN_LOOK);
       await fixture.whenStable();
       component.gestureService.setTransform(0, 0, 0, 0, 0, 25);
       expect(component.gestureService.viewRotateZ).toBe(25);
     });
 
     it('leaves a table looked at along its length free to turn, north held or not', async () => {
-      TestBed.inject(TopDownLookPreferenceService).setOwn({ northUp: true, bare: false, labelsBelow: false });
+      setSeatLook({ northUp: true, bare: false, labelsBelow: false });
       component.currentTable.mode2d = false;
       await fixture.whenStable();
 
@@ -542,17 +539,71 @@ describe('GameTableComponent', () => {
       component.currentTable.mode2d = false;
       component.gestureService.viewRotateX = 35;
 
-      TestBed.inject(ViewModePreferenceService).choose('flat');
+      lookBy('flat');
       await fixture.whenStable();
 
       expect(component.gestureService.tiltLocked).toBe(true);
       expect(component.gestureService.viewRotateX).toBe(0);
     });
 
+    it('stands the table up again as it leaned and faced before it was laid flat', async () => {
+      const facing = () => component.gestureService.facing();
+      component.gestureService.setTransform(0, 0, 0, -15, 0, 20);
+      const before = facing();
+
+      lookBy('flat');
+      await fixture.whenStable();
+      expect(facing()).toEqual({ rotateX: 0, rotateZ: 0 });
+      component.gestureService.setTransform(0, 0, 0, 0, 0, 90);
+      lookBy('tabletop');
+      await fixture.whenStable();
+      expect(facing().rotateX).toBe(0);
+
+      lookBy('perspective');
+      await fixture.whenStable();
+      expect(facing()).toEqual(before);
+      expect(component.gestureService.tiltLocked).toBe(false);
+      expect(component.gestureService.orthographicProjection).toBe(false);
+    });
+
+    it('stands the table up as it leaned corner on, where it was laid flat from there', async () => {
+      lookBy('isometric');
+      await fixture.whenStable();
+      component.gestureService.setTransform(0, 0, 0, -10, 0, 7);
+      const before = component.gestureService.facing();
+      expect(before.rotateX).toBe(45);
+
+      lookBy('flat');
+      await fixture.whenStable();
+      expect(component.gestureService.facing()).toEqual({ rotateX: 0, rotateZ: 0 });
+
+      lookBy('perspective');
+      await fixture.whenStable();
+      expect(component.gestureService.tableView()).toMatchObject({ ...before, orthographic: false });
+    });
+
+    it('leans along the table and lies flat over it, whichever ways it was looked at before', async () => {
+      const ways = ['perspective', 'isometric', 'flat', 'tabletop'] as const;
+      const wrong: string[] = [];
+      component.gestureService.setTransform(0, 0, 0, -15, 0, 20);
+      for (const first of ways) {
+        for (const second of ways) {
+          for (const third of ways) {
+            for (const way of [first, second, third]) {
+              lookBy(way);
+              await fixture.whenStable();
+              const lies = component.gestureService.viewRotateX === 0;
+              if (lies !== (way === 'flat' || way === 'tabletop')) wrong.push(`${first} ${second} ${third}: ${way}`);
+            }
+          }
+        }
+      }
+      expect(wrong).toEqual([]);
+    });
+
     it('looks from above a corner where this reader asks for it, and is turned and tilted by hand from there', async () => {
-      const choice = TestBed.inject(ViewModePreferenceService);
       component.currentTable.mode2d = true;
-      choice.choose('isometric');
+      lookBy('isometric');
       await fixture.whenStable();
       await nextFrame();
       expect(TestBed.inject(TableCameraService).view).toMatchObject({ rotateX: 55, rotateZ: 45, orthographic: true });
@@ -561,25 +612,25 @@ describe('GameTableComponent', () => {
       await fixture.whenStable();
       expect(component.gestureService.tableView()).toMatchObject({ rotateX: 45, rotateZ: 52, orthographic: true });
 
-      choice.choose('flat');
+      lookBy('flat');
       await fixture.whenStable();
       expect(component.gestureService.tableView()).toMatchObject({ rotateX: 0, rotateZ: 0, orthographic: false });
 
-      choice.choose('isometric');
+      lookBy('isometric');
       await fixture.whenStable();
-      choice.choose('perspective');
+      lookBy('perspective');
       await fixture.whenStable();
       component.gestureService.setTransform(0, 0, 0, 10, 0, 0);
       expect(component.gestureService.tableView()).toMatchObject({ rotateX: 65, rotateZ: 45, orthographic: false });
     });
 
     it('stands corner on however north is held while the table lies flat', async () => {
-      TestBed.inject(TopDownLookPreferenceService).setOwn({ northUp: true, bare: false, labelsBelow: false });
-      component.currentTable.mode2d = true;
+      setSeatLook({ northUp: true, bare: false, labelsBelow: false });
+      lookBy('flat');
       await fixture.whenStable();
       expect(component.gestureService.turnLocked).toBe(true);
 
-      TestBed.inject(ViewModePreferenceService).choose('isometric');
+      lookBy('isometric');
       await fixture.whenStable();
       component.gestureService.setTransform(5, 0, 0, 0, 0, 3);
 
@@ -835,8 +886,7 @@ describe('GameTableComponent', () => {
     });
 
     it('withholds the way back to real size until the screen has been measured', () => {
-      component.currentTable.mode2d = true;
-      component.currentTable.orthographicProjection = true;
+      lookBy('tabletop');
 
       expect(flatNames()).not.toContain('実寸に合わせ直す');
 
@@ -847,8 +897,7 @@ describe('GameTableComponent', () => {
     });
 
     it('reaches the camera once for a run of resizes, not once per event', async () => {
-      component.currentTable.mode2d = true;
-      component.currentTable.orthographicProjection = true;
+      lookBy('tabletop');
       component.gestureService.orthographicProjection = true;
       component.currentTable.gridSize = 50;
       const calibration = TestBed.inject(DisplayCalibrationService);
@@ -880,10 +929,9 @@ describe('GameTableComponent', () => {
     });
 
     it('moves the board the moment the screen is measured, with nothing else to prompt it', async () => {
-      component.currentTable.mode2d = true;
+      lookBy('tabletop');
       component.currentTable.gridSize = 50;
       await started();
-      component.currentTable.orthographicProjection = true;
       const calibration = TestBed.inject(DisplayCalibrationService);
       // Let the table settle first, so nothing but the calibration is left to move the board.
       await fixture.whenStable();
@@ -898,10 +946,9 @@ describe('GameTableComponent', () => {
     });
 
     it('follows a nudge of the scale, which is how the last of it is settled by eye', async () => {
-      component.currentTable.mode2d = true;
+      lookBy('tabletop');
       component.currentTable.gridSize = 50;
       await started();
-      component.currentTable.orthographicProjection = true;
       const calibration = TestBed.inject(DisplayCalibrationService);
       calibration.calibrateFromCardRun(274, 1);
       calibration.setRealSizeEnabled(true);
@@ -916,10 +963,9 @@ describe('GameTableComponent', () => {
     });
 
     it('follows the width a square is meant to measure being changed', async () => {
-      component.currentTable.mode2d = true;
+      lookBy('tabletop');
       component.currentTable.gridSize = 50;
       await started();
-      component.currentTable.orthographicProjection = true;
       const calibration = TestBed.inject(DisplayCalibrationService);
       calibration.calibrateFromCardRun(274, 1);
       calibration.setRealSizeEnabled(true);
@@ -929,7 +975,7 @@ describe('GameTableComponent', () => {
 
       // A wider square means a nearer camera; the setting is this screen's, so no table event
       // announces it.
-      TestBed.inject(TabletopDisplayService).set({ cellMm: 40 });
+      setSeatDisplay({ cellMm: 40 });
       await fixture.whenStable();
 
       expect(component.gestureService.viewPositionZ).toBeGreaterThan(before);
@@ -948,9 +994,34 @@ describe('GameTableComponent', () => {
       expect(component.gestureService.viewLocked).toBe(true);
     });
 
+    it('leaves a map free, and at whatever size it was brought to, once a tabletop display locked to real size is left', async () => {
+      lookBy('tabletop');
+      await started();
+      const calibration = TestBed.inject(DisplayCalibrationService);
+      calibration.calibrateFromCardRun(274, 1);
+      calibration.setRealSizeEnabled(true);
+      await fixture.whenStable();
+      expect(component.gestureService.viewLocked).toBe(true);
+      const realSize = component.gestureService.viewPositionZ;
+
+      lookBy('flat');
+      setSeatDisplay({ orthographicProjection: true });
+      await fixture.whenStable();
+      expect(component.gestureService.viewLocked).toBe(false);
+      component.gestureService.setTransform(0, 0, -900, 0, 0, 0);
+      component.currentTable.name = '机';
+      await fixture.whenStable();
+      expect(component.gestureService.viewPositionZ).not.toBeCloseTo(realSize, 1);
+      expect(flatNames()).not.toContain('実寸に合わせ直す');
+
+      lookBy('tabletop');
+      await fixture.whenStable();
+      expect(component.gestureService.viewLocked).toBe(true);
+      expect(component.gestureService.viewPositionZ).toBeCloseTo(realSize, 1);
+    });
+
     it('takes the lock with it when the view is put back on real size', async () => {
-      component.currentTable.mode2d = true;
-      component.currentTable.orthographicProjection = true;
+      lookBy('tabletop');
       component.gestureService.orthographicProjection = true;
       component.currentTable.gridSize = 50;
       TestBed.inject(DisplayCalibrationService).calibrateFromCardRun(274, 1);
@@ -967,19 +1038,20 @@ describe('GameTableComponent', () => {
     });
 
     it('offers no way back to real size under perspective, where there is no one scale', () => {
-      component.currentTable.mode2d = true;
-      component.currentTable.orthographicProjection = false;
+      lookBy('tabletop');
+      setSeatDisplay({ orthographicProjection: false });
       TestBed.inject(DisplayCalibrationService).calibrateFromCardRun(274, 1);
 
       expect(flatNames()).not.toContain('実寸に合わせ直す');
 
-      TestBed.inject(TabletopDisplayService).set({ orthographicProjection: true });
+      setSeatDisplay({ orthographicProjection: true });
 
       expect(flatNames()).toContain('実寸に合わせ直す');
     });
 
     it('holds the camera still under perspective, however the snap is reached', async () => {
-      component.currentTable.mode2d = true;
+      lookBy('tabletop');
+      setSeatDisplay({ orthographicProjection: false });
       component.currentTable.gridSize = 50;
       await started();
       const calibration = TestBed.inject(DisplayCalibrationService);
@@ -1077,7 +1149,7 @@ describe('GameTableComponent', () => {
     it('opens the four-way menu for a reader whose own seat lies flat over a table that does not', () => {
       component.currentTable.mode2d = false;
       component.currentTable.tabletopMenuStyle = 'radial';
-      TestBed.inject(ViewModePreferenceService).choose('flat');
+      lookBy('flat');
       const menus = TestBed.inject(ContextMenuService);
       const openRotating = vi.spyOn(menus, 'openRadial').mockImplementation(() => undefined);
       const openLegacy = vi.spyOn(menus, 'open').mockImplementation(() => undefined);

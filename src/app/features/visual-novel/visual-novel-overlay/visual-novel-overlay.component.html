@@ -81,10 +81,8 @@
       min="0.5"
       max="2"
       step="0.25"
-      [style.--min]="0.5"
-      [style.--max]="2"
-      [style.--val]="settings.autoPlaySpeed()"
       [ngModel]="settings.autoPlaySpeed()"
+      [appSliderFill]="settings.autoPlaySpeed()"
       (ngModelChange)="settings.setAutoPlaySpeed(+$event)"
     />
     <span class="min-w-7 text-[10px]">×{{ settings.autoPlaySpeed() }}</span>
@@ -898,6 +896,7 @@
       [pressed]="palette.pressed()"
       [speaker]="isGameMaster() ? sendFrom : null"
       (speakAs)="sendFrom = $event"
+      (speaksAlong)="sendFrom = $event"
       (picked)="palette.press($event)"
       (said)="palette.say($event)"
       (pickedByKey)="palette.take($event)"

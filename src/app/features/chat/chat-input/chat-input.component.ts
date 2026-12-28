@@ -38,7 +38,6 @@ import { TRANSLATE_FN } from '@axe/application/i18n/translate.token';
 import { DisclosureService } from '@axe/application/permission/disclosure.service';
 import { ObjectChangeService } from '@axe/application/sync/object-change.service';
 import { TabletopService } from '@axe/application/tabletop/tabletop.service';
-import { TabletopDisplayService } from '@axe/application/tabletop/tabletop-display.service';
 import { VisionService } from '@axe/application/tabletop/vision.service';
 import { BatchService } from '@axe/application/ui/batch.service';
 import { DenseLayoutService } from '@axe/application/ui/dense-layout.service';
@@ -304,7 +303,6 @@ export class ChatInputComponent {
 
   private readonly destroyRef = inject(DestroyRef);
   private readonly chatMessageService = inject(ChatMessageService);
-  private readonly tabletopDisplay = inject(TabletopDisplayService);
   private readonly tabletopService = inject(TabletopService);
   private readonly whisperTargets = inject(WhisperTargetsService);
 
@@ -321,7 +319,7 @@ export class ChatInputComponent {
     return (
       canRoleEdit(PeerCursor.myRole) &&
       this.tabletopService.mode2d() &&
-      this.tabletopDisplay.settings().multiAngleTickerEnabled
+      this.tabletopService.display().multiAngleTickerEnabled
     );
   });
   readonly sendsToTicker = signal(false);
@@ -488,6 +486,7 @@ export class ChatInputComponent {
     gameType: computed(() => this.rolledGameType()),
     tabIdentifier: computed(() => this.chatTabidentifier()),
     chosenTargetNumber: computed(() => this.chosenTargetNumber()),
+    ofPalette: computed(() => this.holdsPaletteLine()),
   });
 
   /**
@@ -794,6 +793,12 @@ export class ChatInputComponent {
   /** Whether the box holds a piece's line, put in it with {@link putLine}. */
   readonly holdsLentLine = computed(() => this.lentLine.owner() !== null);
 
+  /** Whether a line of a palette sent before was brought back into the box, until the box is emptied. */
+  private readonly broughtBack = signal(false);
+
+  /** Whether the box holds a line of a palette, whatever was added to it, rather than one typed. */
+  private readonly holdsPaletteLine = computed(() => this.holdsLentLine() || this.broughtBack());
+
   /**
    * Puts a line of a palette in the box, to be said as its piece, or as each of the pieces told where
    * they are more than one, whoever writes in the box. What was being written is put by, and comes back with the writer once the line is sent or put
@@ -898,7 +903,11 @@ export class ChatInputComponent {
   }
   set text(text: string) {
     this._text.set(text);
-    if (text.length < 1) this.heldHeight.set(null);
+    if (text.length < 1) {
+      this.heldHeight.set(null);
+      // A line lent to the box leaves the one put by for it as it was.
+      if (!this.holdsLentLine()) this.broughtBack.set(false);
+    }
     this.textChange.emit(text);
   }
 
@@ -1414,7 +1423,9 @@ export class ChatInputComponent {
   moveHistory(event: Event | null, direction: number) {
     if (event) event.preventDefault();
     this.putLineAway();
-    this.text = this.chatHistory.navigate(direction);
+    const { text, ofPalette } = this.chatHistory.navigate(direction);
+    this.text = text;
+    this.broughtBack.set(ofPalette);
     this.previousWritingLength = this.text.length;
     this.kickCalcFitHeight();
   }
@@ -1501,8 +1512,9 @@ export class ChatInputComponent {
   private sendDraft(): void {
     if (!this.sendFrom.length) this.sendFrom = this.myPeer.identifier;
     const lent = this.holdsLentLine();
+    const ofPalette = this.holdsPaletteLine();
 
-    this.chatHistory.push(this.text);
+    this.chatHistory.push(this.text, ofPalette);
 
     const said = {
       text: this.text,
@@ -1512,6 +1524,7 @@ export class ChatInputComponent {
       toTicker: this.showsTickerSwitch() && this.sendsToTicker(),
       targetNumber: this.lintSession.targetNumber()?.chosen?.total,
       vnEmote: this.staging.code(),
+      ofPalette,
     };
     this.forEachSayer(() => {
       const draft = {

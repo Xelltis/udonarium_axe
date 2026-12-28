@@ -685,13 +685,14 @@
         </div>
         @if (hasResourceSlider(dataElm) && resourceSliderSpan(dataElm); as span) {
           <input
-            class="col-span-2 mb-1 h-4 w-full min-w-0 cursor-pointer appearance-auto border-none bg-transparent p-0 [accent-color:var(--ui-accent)] shadow-none disabled:cursor-default disabled:opacity-40"
+            class="col-span-2 mb-1 h-4 w-full min-w-0 cursor-pointer border-none bg-transparent p-0 shadow-none disabled:cursor-default disabled:opacity-40"
             type="range"
             name="data-current-slider"
             step="1"
             [min]="span.min"
             [max]="span.max"
             [value]="dataElm.currentValue"
+            [appSliderFill]="shownCurrentValue(dataElm)"
             [disabled]="!canEdit"
             [attr.aria-label]="dataElm.name"
             (input)="previewSliderValue(dataElm, $event)"

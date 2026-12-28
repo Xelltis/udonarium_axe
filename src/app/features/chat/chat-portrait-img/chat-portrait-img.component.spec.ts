@@ -2,6 +2,7 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
 import { ChatClockService } from '@axe/application/chat/chat-clock.service';
 import { ChatPreferencesService } from '@axe/application/chat/chat-preferences.service';
+import { PortraitScaleService } from '@axe/application/chat/portrait-scale.service';
 import { PortraitStageService } from '@axe/application/chat/portrait-stage.service';
 import { SPEECH_BUBBLE_WAIT_MS } from '@axe/application/chat/speech-bubble.service';
 import { ObjectChangeService } from '@axe/application/sync/object-change.service';
@@ -10,6 +11,8 @@ import { PanelService } from '@axe/application/ui/panel.service';
 import { PanelDockService } from '@axe/application/ui/panel-dock.service';
 import { ThemeService } from '@axe/application/ui/theme.service';
 import { ImageStorage } from '@axe/core/storage/image-storage';
+import { GameCharacter } from '@axe/domain/character/game-character';
+import { setPortraitScale } from '@axe/domain/character/portrait-folders';
 import { ChatTab } from '@axe/domain/chat/chat-tab';
 import { ChatTabList } from '@axe/domain/chat/chat-tab-list';
 import { PORTRAIT_CUE_MS } from '@axe/domain/chat/portrait-cue';
@@ -162,14 +165,83 @@ describe('ChatPortraitImageComponent', () => {
       ChatTabList.instance.isPortraitInWindow = false;
       await Promise.resolve();
       expect(component.bandHeight()).toBe(0);
-      expect(component.portraitYPos()).toBe(-228);
+      expect(component.slotTop(200)).toBe(-228);
     });
 
     it('reserves the portrait height once they move into the window', async () => {
       ChatTabList.instance.isPortraitInWindow = true;
       await Promise.resolve();
       expect(component.bandHeight()).toBe(200);
-      expect(component.portraitYPos()).toBe(0);
+      expect(component.slotTop(200)).toBe(0);
+    });
+
+    describe('one character standing larger or smaller than the others', () => {
+      const pictures = () =>
+        [...(fixture.nativeElement as HTMLElement).querySelectorAll<HTMLElement>('[data-portrait-pos]')].map(
+          (place) => {
+            const down = Number(/translateY\((-?[\d.]+)px\)/.exec(place.style.transform)![1]);
+            return {
+              height: place.querySelector('img')!.style.height,
+              foot: down + parseInt(place.querySelector('img')!.style.height),
+            };
+          }
+        );
+      let mira: GameCharacter;
+
+      beforeEach(async () => {
+        ChatTabList.instance.isPortraitInWindow = true;
+        mira = GameCharacter.create('ミラ', 1, '');
+        mira.createDataElements();
+        chatTab.addMessage({
+          from: 'user-1',
+          text: '…',
+          timestamp: 5,
+          name: 'ミラ',
+          imageIdentifier,
+          imagePos: 6,
+          sendFrom: mira.identifier,
+        });
+        await Promise.resolve();
+        fixture.detectChanges();
+      });
+
+      afterEach(() => mira.destroy());
+
+      it('leaves the others as they stand, all their feet on one line, and the band as high as the tallest', async () => {
+        expect(pictures().map(({ height }) => height)).toEqual(['200px', '200px']);
+
+        TestBed.inject(PortraitScaleService).setScaleOf('ミラ', 120);
+        fixture.detectChanges();
+        expect(pictures()).toEqual([
+          { height: '200px', foot: 240 },
+          { height: '240px', foot: 240 },
+        ]);
+        expect(component.bandHeight()).toBe(240);
+
+        ChatTabList.instance.isPortraitInWindow = false;
+        ChatTabList.instance.isKeepPortraitOutWindow = true;
+        fixture.componentRef.setInput('isTilteTop', true);
+        await Promise.resolve();
+        fixture.detectChanges();
+        expect(pictures().map(({ foot }) => foot)).toEqual([-28, -28]);
+      });
+
+      it('works out the portraits no more as the character moves about and is hurt', () => {
+        const before = component.portraitSlots();
+        objectChange.notifyChanged(mira.identifier);
+        fixture.detectChanges();
+
+        expect(component.portraitSlots()).toBe(before);
+      });
+
+      it('counts in how large the character is kept at itself, for everyone in the room', () => {
+        setPortraitScale(mira.imageDataElement!, 0.5);
+        objectChange.notifyChanged(mira.identifier);
+        TestBed.inject(PortraitScaleService).setScaleOf('ミラ', 80);
+        fixture.detectChanges();
+
+        expect(pictures().map(({ height }) => height)).toEqual(['200px', '80px']);
+      });
     });
 
     it('reserves nothing when every slot is hidden', async () => {
@@ -384,7 +456,7 @@ describe('ChatPortraitImageComponent', () => {
         stage.stand(chatTab, { tab: chatTab.identifier, hovered: true });
         fixture.detectChanges();
         expect(component.bandHeight()).toBe(200);
-        expect(component.portraitYPos()).toBe(0);
+        expect(component.slotTop(200)).toBe(0);
         expect(drawnPortraits()).toBe(1);
       });
 

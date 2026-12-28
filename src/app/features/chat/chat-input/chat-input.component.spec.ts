@@ -7,12 +7,10 @@ import { encodeI18nMessage } from '@axe/application/i18n/i18n-message';
 import { TRANSLATE_FN } from '@axe/application/i18n/translate.token';
 import { DisclosureService } from '@axe/application/permission/disclosure.service';
 import { ObjectChangeService } from '@axe/application/sync/object-change.service';
-import { TabletopDisplayService } from '@axe/application/tabletop/tabletop-display.service';
 import { VisionService } from '@axe/application/tabletop/vision.service';
 import { DenseLayoutService } from '@axe/application/ui/dense-layout.service';
 import { PanelService } from '@axe/application/ui/panel.service';
 import { UiSignalService } from '@axe/application/ui/ui-signal.service';
-import { ViewModePreferenceService } from '@axe/application/ui/view-mode-preference.service';
 import { VoiceSlotsService } from '@axe/application/voice/voice-slots.service';
 import { localDispatch } from '@axe/core/network/network-messaging';
 import { getPeerContext } from '@axe/core/network/peer-context-source';
@@ -40,6 +38,7 @@ import { ChatInputComponent } from '@axe/features/chat/chat-input/chat-input.com
 import { StampPickerService } from '@axe/features/chat/stamp/stamp-picker.service';
 import { RoomPanelService } from '@axe/features/panels/room-panel.service';
 import { keepPlayersToOwnPieces, pieceHeldBy, sitAsPlayerInRoom } from '@axe/testing/play-limits-stub';
+import { lookBy, setSeatDisplay } from '@axe/testing/seat-view';
 import { TEST_PROVIDERS } from '@axe/testing/test-providers';
 import { AnchoredPopover } from '@axe/ui/anchored-popover';
 
@@ -519,6 +518,47 @@ describe('ChatInputComponent', () => {
       expect([component.sendFrom, component.text]).toEqual([writer.identifier, '巨体がゆっくりと立ち上がり']);
       expect(chip()).toBeNull();
       expect(chosen).not.toHaveBeenCalled();
+    });
+
+    it('goes out as a line of a palette, with what was added to it, and so does it brought back from the lines sent', async () => {
+      const send = async () => {
+        const outgoing = sent();
+        component.sendChat(null);
+        return (await outgoing).ofPalette === true;
+      };
+      expect(await send()).toBe(false);
+
+      component.putLine([goblin.identifier], '2d6+3 棍棒');
+      component.text = '2d6+3+2 棍棒';
+      expect(await send()).toBe(true);
+
+      component.moveHistory(null, -1);
+      expect(component.text).toBe('2d6+3+2 棍棒');
+      component.text = '2d6+3+1 棍棒';
+      expect(await send()).toBe(true);
+
+      component.moveHistory(null, -1);
+      component.text = '';
+      component.text = 'さて';
+      expect(await send()).toBe(false);
+    });
+
+    it('leaves one brought back a line of a palette, where it was put by for another and comes back', async () => {
+      component.putLine([goblin.identifier], '2d6+3 棍棒');
+      let outgoing = sent();
+      component.sendChat(null);
+      await outgoing;
+      component.moveHistory(null, -1);
+
+      component.putLine([golem.identifier], '2d6+6 岩の拳');
+      outgoing = sent();
+      component.sendChat(null);
+      await outgoing;
+      expect(component.text).toBe('2d6+3 棍棒');
+
+      outgoing = sent();
+      component.sendChat(null);
+      expect(await outgoing).toMatchObject({ text: '2d6+3 棍棒', ofPalette: true });
     });
 
     it('puts by what was written once, however many lines take the place of each other', () => {
@@ -1906,12 +1946,12 @@ describe('ChatInputComponent', () => {
       fixture.detectChanges();
       expect(tickerSwitch()).toBeNull();
 
-      TestBed.inject(TabletopDisplayService).set({ multiAngleTickerEnabled: true });
+      setSeatDisplay({ multiAngleTickerEnabled: true });
       fixture.detectChanges();
       // The room runs one, but this seat is in perspective and has no band of its own.
       expect(tickerSwitch()).toBeNull();
 
-      TestBed.inject(ViewModePreferenceService).choose('flat');
+      lookBy('flat');
       fixture.detectChanges();
       expect(tickerSwitch()).toBeTruthy();
 
@@ -1925,8 +1965,8 @@ describe('ChatInputComponent', () => {
     });
 
     it('offers a guest no ticker, the band being on everybody else’s screen', () => {
-      TestBed.inject(TabletopDisplayService).set({ multiAngleTickerEnabled: true });
-      TestBed.inject(ViewModePreferenceService).choose('flat');
+      setSeatDisplay({ multiAngleTickerEnabled: true });
+      lookBy('flat');
       PeerCursor.myCursor.role = PeerRole.Guest;
       TestBed.inject(ObjectChangeService).notifyChanged(PeerCursor.myCursor.identifier);
       fixture.detectChanges();

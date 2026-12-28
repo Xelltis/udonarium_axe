@@ -1,0 +1,40 @@
+<button
+  type="button"
+  class="rounded-ui-sm m-0 inline-flex cursor-pointer items-center justify-center gap-1 border-none px-2 text-[12px] whitespace-nowrap shadow-none transition-colors"
+  [class]="
+    (spread() ? 'min-h-11 grow ' : 'h-8 ') +
+    (follows()
+      ? 'bg-ui-accent-bg text-ui-accent font-semibold'
+      : 'text-ui-muted hover:bg-ui-hover hover:text-ui-text bg-transparent')
+  "
+  [attr.aria-pressed]="follows()"
+  [appTextTooltip]="'feature.tabletop.seatView.followHint' | transloco"
+  data-testid="seat-view-switch-follow"
+  (click)="follow()"
+>
+  <i class="material-icons text-[17px]!" aria-hidden="true">hdr_auto</i>
+  {{
+    'feature.tabletop.seatView.followShort'
+      | transloco: { view: ('feature.tabletop.seatView.short_' + recommendation().view | transloco) }
+  }}
+</button>
+<span class="bg-ui-border-panel docked-column:hidden mx-0.5 h-5 w-px self-center" aria-hidden="true"></span>
+@for (view of views; track view) {
+  <button
+    type="button"
+    class="rounded-ui-sm m-0 inline-flex cursor-pointer items-center justify-center gap-1 border-none px-2 text-[12px] whitespace-nowrap shadow-none transition-colors"
+    [class]="
+      (spread() ? 'min-h-11 grow ' : 'h-8 ') +
+      (seen().view === view
+        ? 'bg-ui-accent-solid font-semibold text-white'
+        : 'text-ui-muted hover:bg-ui-hover hover:text-ui-text bg-transparent')
+    "
+    [attr.aria-pressed]="seen().view === view"
+    [appTextTooltip]="'feature.tabletop.seatView.viewHint_' + view | transloco"
+    [attr.data-testid]="'seat-view-switch-' + view"
+    (click)="choose(view)"
+  >
+    <i class="material-icons text-[17px]!" aria-hidden="true">{{ icons()[view] }}</i>
+    {{ 'feature.tabletop.seatView.short_' + view | transloco }}
+  </button>
+}

@@ -14,7 +14,6 @@ import { RolePermissionService } from '@axe/application/permission/role-permissi
 import { ObjectChangeService } from '@axe/application/sync/object-change.service';
 import { TabletopService } from '@axe/application/tabletop/tabletop.service';
 import { TabletopActionService } from '@axe/application/tabletop/tabletop-action.service';
-import { TabletopDisplayService } from '@axe/application/tabletop/tabletop-display.service';
 import { ClipboardService } from '@axe/application/ui/clipboard.service';
 import { ConfirmService } from '@axe/application/ui/confirm.service';
 import { ModalService } from '@axe/application/ui/modal.service';
@@ -82,7 +81,6 @@ export class ChatLineActs {
   private readonly rolePermission = inject(RolePermissionService);
   private readonly tabletopService = inject(TabletopService);
   private readonly tabletopActions = inject(TabletopActionService);
-  private readonly tabletopDisplay = inject(TabletopDisplayService);
   private readonly reactions = inject(ChatReactionService);
   private readonly stampPicker = inject(StampPickerService);
   private readonly stampRules = inject(StampRulesService);
@@ -242,7 +240,7 @@ export class ChatLineActs {
 
     // Only where the band is actually drawn, which is a table looked straight down on.
     if (!this.tabletopService.mode2d()) return false;
-    if (!this.tabletopDisplay.settings().multiAngleTickerEnabled) return false;
+    if (!this.tabletopService.display().multiAngleTickerEnabled) return false;
     const message = this.host.message();
     this.objectChange.versionOf(message.identifier)();
     return formatChatTickerMessage(message, readsLinesIn(this.t)) != null;

@@ -2,7 +2,6 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
 import { TRANSLATE_FN } from '@axe/application/i18n/translate.token';
 import { ConfirmService } from '@axe/application/ui/confirm.service';
-import { TabletopDisplayPreferenceService } from '@axe/application/ui/tabletop-display-preference.service';
 import { ImageStorage } from '@axe/core/storage/image-storage';
 import { ObjectStore } from '@axe/core/sync/object-store';
 import { createDefaultCutIns, DEFAULT_CUT_IN_SEEDS } from '@axe/domain/media/builtin-cut-ins';
@@ -12,6 +11,7 @@ import { PeerRole } from '@axe/domain/peer/peer-role';
 import { GameTable } from '@axe/domain/tabletop/game-table';
 import { TableSelecter } from '@axe/domain/tabletop/table-selecter';
 import { CutInListComponent } from '@axe/features/media/cut-in-list/cut-in-list.component';
+import { RoomPanelService } from '@axe/features/panels/room-panel.service';
 import { TEST_PROVIDERS } from '@axe/testing/test-providers';
 import { UiListDetailComponent } from '@axe/ui/components/list-detail/list-detail.component';
 
@@ -304,25 +304,12 @@ describe('CutInListComponent', () => {
     });
   });
 
-  describe('how many ways a cut-in faces', () => {
-    it('writes the choice to this screen, which is the one the cut-in is watched on', () => {
-      component.multiDirectionMode = 'four-directions';
+  it('sends a reader to the window of their view for how many ways a cut-in faces', () => {
+    const show = vi.spyOn(TestBed.inject(RoomPanelService), 'show').mockImplementation(() => {});
+    fixture.detectChanges();
 
-      expect(component.multiDirectionMode).toBe('four-directions');
-      expect(TestBed.inject(TabletopDisplayPreferenceService).own().cutInMultiDirectionMode).toBe('four-directions');
-      expect(table.cutInMultiDirectionMode).toBe('none');
-    });
+    fixture.nativeElement.querySelector('[data-testid="cut-in-open-seat-view"]').click();
 
-    it('shows what the table asks for until this screen is told otherwise', () => {
-      table.cutInMultiDirectionMode = 'vertical';
-
-      expect(component.multiDirectionMode).toBe('vertical');
-    });
-
-    it('reads a mode it does not know as facing one way', () => {
-      component.multiDirectionMode = 'sideways' as never;
-
-      expect(component.multiDirectionMode).toBe('none');
-    });
+    expect(show).toHaveBeenCalledWith('tabletopDisplay');
   });
 });

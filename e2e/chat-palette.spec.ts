@@ -329,4 +329,45 @@ test.describe('the palette of a piece in the chat window', () => {
     await expect(said(page, `(2D6>=${total})`)).toHaveCount(1, { timeout: 15000 });
     expect(Math.abs((await line.boundingBox())!.y - before)).toBeLessThan(1);
   });
+
+  /**
+   * A game master with a palette of long commands under many tabs lists it close together: every tab is in
+   * sight, more of the lines are, and a line cut short still goes out whole at two presses.
+   */
+  test('show more of a palette of long commands listed close together, every tab of it in sight', async ({ page }) => {
+    await becomeGm(page);
+    const pane = await openPalette(page, pieceNamed(page, 'キャラクターB'));
+    const checks = ['器用', '敏捷', '筋力', '知力', '生命', '精神'];
+    const tabs = ['基本', '今だけ使う', '探索', '知識', '戦闘', '補助', '練技', '能動', '受動', '属性', '回復'];
+    const lines = checks.map(
+      (name) => `2d6+{敏捷度}+{器用度}=>　\\n【${name}判定】　この行動に使う長い説明をここに書いておく`
+    );
+    await writePalette(
+      page,
+      pane,
+      [...tabs.flatMap((tab, at) => [`◆◆${tab}`, ...(at === 0 ? lines : ['1d100'])])].join('\n')
+    );
+    const inSight = (testId: string) =>
+      pane.evaluate((el, id) => {
+        const list = el.querySelector(
+          id === 'palette-tab' ? '[data-testid=palette-tabs]' : '[data-testid=chat-palette-list]'
+        )!;
+        const room = list.getBoundingClientRect();
+        return [...el.querySelectorAll(`[data-testid=${id}]`)].filter((one) => {
+          const box = one.getBoundingClientRect();
+          return box.right <= room.right + 1 && box.bottom <= room.bottom + 1;
+        }).length;
+      }, testId);
+    expect(await inSight('palette-tab')).toBe(tabs.length);
+    const before = await inSight('palette-line');
+
+    await pane.getByTestId('palette-look').click();
+    await pane.getByTestId('palette-layout-dense').click();
+    await page.keyboard.press('Escape');
+    await expect.poll(() => inSight('palette-line')).toBeGreaterThan(before + 2);
+    expect(await inSight('palette-tab')).toBe(tabs.length);
+
+    await pressTwice(pane.getByTestId('palette-line-name').filter({ hasText: '知力判定' }));
+    await expect(said(page, '【知力判定】').first()).toContainText('長い説明をここに書いておく', { timeout: 15000 });
+  });
 });

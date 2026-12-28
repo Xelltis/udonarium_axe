@@ -18,10 +18,10 @@ import { decodeI18nMessage } from '@axe/application/i18n/i18n-message';
 import { TRANSLATE_FN } from '@axe/application/i18n/translate.token';
 import { HeldPlacesService } from '@axe/application/tabletop/held-places.service';
 import { MoveWardenService } from '@axe/application/tabletop/move-warden.service';
+import { TabletopService } from '@axe/application/tabletop/tabletop.service';
 import { VisionService } from '@axe/application/tabletop/vision.service';
 import { TurnOrderService } from '@axe/application/turn/turn-order.service';
 import { SelectionSignalService } from '@axe/application/ui/selection-signal.service';
-import { ViewModePreferenceService } from '@axe/application/ui/view-mode-preference.service';
 import { callHandOrder, callPartyOrder, NO_FIGHT_NTH } from '@axe/core/event/domain-events';
 import type { RollsShownEvent } from '@axe/core/event/rolls-shown';
 import { Network } from '@axe/core/network/network';
@@ -316,12 +316,12 @@ describe('AdventureDeskService', () => {
   });
 
   it('shows the floor corner on with the party in the middle, once a floor, and the room as it was after it', async () => {
-    const look = TestBed.inject(ViewModePreferenceService);
+    const tabletop = TestBed.inject(TabletopService);
     const focus = TestBed.inject(SelectionSignalService).focusCoordinate;
     const run = await went();
     const at = heroesIn(run).map(({ location }) => location);
     const middle = (axis: 'x' | 'y') => at.reduce((sum, one) => sum + one[axis] + 25, 0) / at.length;
-    expect(look.mode()).toBe('isometric');
+    expect(tabletop.isometric()).toBe(true);
     expect(focus()).toMatchObject({ x: middle('x'), y: middle('y') });
     expect(focus()!.acrossPx).toBeGreaterThan(0);
 
@@ -337,22 +337,22 @@ describe('AdventureDeskService', () => {
 
     begins.end(run);
     await settled();
-    expect(look.mode()).toBe('auto');
+    expect(tabletop.isometric()).toBe(false);
   });
 
   it('leaves the view alone while another board is being looked at', async () => {
-    const look = TestBed.inject(ViewModePreferenceService);
+    const tabletop = TestBed.inject(TabletopService);
     const home = TableSelecter.instance.viewTableIdentifier;
     const run = await begins.begin(A_WISH);
     TableSelecter.instance.viewTableIdentifier = home;
     vi.useFakeTimers();
     TestBed.inject(AdventureDeskService);
     await settled();
-    expect(look.mode()).toBe('auto');
+    expect(tabletop.isometric()).toBe(false);
 
     TableSelecter.instance.viewTableIdentifier = run.tableIdentifier;
     await settled();
-    expect(look.mode()).toBe('isometric');
+    expect(tabletop.isometric()).toBe(true);
   });
 
   it('has a trap go off under who comes to stand on it, and marks it on the floor', async () => {

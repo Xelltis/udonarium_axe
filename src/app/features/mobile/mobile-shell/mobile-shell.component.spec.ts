@@ -127,6 +127,17 @@ describe('MobileShellComponent', () => {
     vi.restoreAllMocks();
   });
 
+  it('offers every seat the window of its view by name, a seat that took it off its menu as well', () => {
+    const shell = TestBed.createComponent(MobileShellComponent).componentInstance as unknown as Shell;
+    for (const role of [PeerRole.GameMaster, PeerRole.Player, PeerRole.Guest]) {
+      seatAs(role);
+      expect(tileIds(shell)).toContain('tabletopDisplay');
+    }
+    TestBed.inject(MenuLayoutService).save('fab', { nodes: [] });
+    expect(tileIds(shell)).toContain('tabletopDisplay');
+    TestBed.inject(MenuLayoutService).reset('fab');
+  });
+
   it('marks a tile by what pressing it leaves standing, at its mark, as the desktop menus do', () => {
     vi.spyOn(TestBed.inject(RoomPanelService), 'isStanding').mockImplementation((name) => name === 'featureGuide');
     const fixture = TestBed.createComponent(MobileShellComponent);

@@ -51,6 +51,124 @@ describe('ChatPaletteColumnComponent', () => {
     fixture.detectChanges();
   }
 
+  describe('how the palette is drawn', () => {
+    const root = () => fixture.nativeElement as HTMLElement;
+    const at = <T extends HTMLElement>(id: string) => root().querySelector<T>(`[data-testid="${id}"]`);
+
+    beforeEach(() => {
+      const char = createChar('術者');
+      char.chatPalette!.setPalette('2d6+7 斬る\n「行くぞ」');
+      show(char);
+      const panel = at('palette-look-panel')!;
+      panel.showPopover = () => undefined;
+      panel.hidePopover = () => undefined;
+    });
+
+    it('is set from the button in its head, in a box that shows how it is set now, and holds for what a search finds', async () => {
+      expect(at('palette-wraps')).toBeNull();
+      at('palette-look')!.click();
+      fixture.detectChanges();
+      await fixture.whenStable();
+      expect(at('palette-look')!.getAttribute('aria-expanded')).toBe('true');
+      expect(at('palette-layout-named')!.getAttribute('aria-pressed')).toBe('true');
+
+      at('palette-layout-dense')!.click();
+      at<HTMLInputElement>('palette-send-mark')!.click();
+      fixture.detectChanges();
+      expect(at('palette-layout-dense')!.getAttribute('aria-pressed')).toBe('true');
+      expect(at('palette-line-name')!.textContent).toBe('2d6+7 斬る');
+      expect(at('palette-line-send')).toBeNull();
+
+      component.searchQuery.set('斬る');
+      fixture.detectChanges();
+      expect(at('palette-search-results')!.textContent).toContain('2d6+7 斬る');
+      expect(at('palette-line-send')).toBeNull();
+    });
+
+    it('takes the keys as it opens, and gives them back to its button as Escape closes it', async () => {
+      document.body.appendChild(root());
+      at('palette-look')!.click();
+      fixture.detectChanges();
+      await fixture.whenStable();
+      expect(document.activeElement).toBe(at('palette-layout-named'));
+
+      document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+      fixture.detectChanges();
+      await fixture.whenStable();
+      expect(at('palette-look')!.getAttribute('aria-expanded')).toBe('false');
+      expect(document.activeElement).toBe(at('palette-look'));
+    });
+
+    it('is not offered while the palette is written', () => {
+      component.toggleEditMode();
+      fixture.detectChanges();
+
+      expect(at('palette-look')).toBeNull();
+    });
+  });
+
+  describe('the rows its tabs stand in', () => {
+    let char: GameCharacter;
+    let open: ReturnType<typeof vi.spyOn>;
+    const tab = (at: number) =>
+      (fixture.nativeElement as HTMLElement).querySelectorAll<HTMLElement>('[data-testid="palette-tab"]')[at];
+
+    /** Right-clicks a tab, and presses the one entry of its menu where it has one. */
+    function press(at: number): boolean {
+      open.mockClear();
+      tab(at).dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true }));
+      const entries = open.mock.calls.at(0)?.[1] as { action: () => void }[] | undefined;
+      entries?.[0].action();
+      TestBed.inject(ObjectChangeService).notifyChanged(char.chatPalette!.identifier);
+      fixture.detectChanges();
+      return entries !== undefined;
+    }
+
+    beforeEach(() => {
+      open = vi.spyOn(TestBed.inject(ContextMenuService), 'open').mockImplementation(() => undefined);
+      char = createChar('術者');
+      char.chatPalette!.setPalette('◆◆基本\n1d100\n◆◆戦闘\n2d6');
+      show(char);
+    });
+
+    it('are parted and joined again from the menu of a tab, which is written in the palette', () => {
+      expect(press(1)).toBe(true);
+      expect(`${char.chatPalette!.value}`).toBe('◆◆基本\n1d100\n◆◆↓\n◆◆戦闘\n2d6');
+      press(1);
+      expect(`${char.chatPalette!.value}`).toBe('◆◆基本\n1d100\n◆◆戦闘\n2d6');
+    });
+
+    it('are written in the palettes of the whole crowd that read the same', () => {
+      const other = createChar('術者B');
+      other.chatPalette!.setPalette(`${char.chatPalette!.value}`);
+      fixture.componentRef.setInput('crowd', {
+        name: '術者',
+        members: [char, other].map((piece) => ({ piece, mark: '' })),
+      });
+      press(1);
+
+      expect(`${other.chatPalette!.value}`).toBe(`${char.chatPalette!.value}`);
+      expect(`${other.chatPalette!.value}`).toContain('◆◆↓');
+    });
+
+    it('are offered nothing for the first tab, nor to a seat that may not rewrite the palette', () => {
+      expect(press(0)).toBe(false);
+      vi.spyOn(TestBed.inject(ChatPaletteWriteService), 'mayWrite').mockReturnValue(false);
+      show(char);
+      expect(press(1)).toBe(false);
+    });
+
+    it('are left alone where the palette was rewritten with the menu open', () => {
+      tab(1).dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true }));
+      const [entry] = open.mock.calls[0][1] as { action: () => void }[];
+      char.chatPalette!.setPalette('◆◆基本\n1d100');
+      TestBed.inject(ObjectChangeService).notifyChanged(char.chatPalette!.identifier);
+      entry.action();
+
+      expect(`${char.chatPalette!.value}`).toBe('◆◆基本\n1d100');
+    });
+  });
+
   describe('rewriting the palette', () => {
     let char: GameCharacter;
 

@@ -1,6 +1,7 @@
 import { DungeonPropId } from '@axe/domain/media/texture-catalog';
 import type { Side } from '@axe/domain/tabletop/cell-steps';
 import { HazardKind } from '@axe/domain/tabletop/hazard-presets';
+import type { TerrainPassage } from '@axe/domain/tabletop/move/terrain-passage';
 import { TrapKind } from '@axe/domain/tabletop/trap-presets';
 import type { TriggerMoment } from '@axe/domain/tabletop/trigger-event';
 import type { WallLook } from '@axe/domain/tabletop/wall-look';
@@ -45,6 +46,8 @@ export interface MapBlock {
   blocksSight: boolean;
   /** Whether a piece walks around it rather than up onto it. Left out, it may be climbed. */
   blocksClimb?: boolean;
+  /** How it takes a piece walking at it (see `TerrainPassage`). Left out, as its walls and faces say. */
+  passage?: TerrainPassage;
   locked: boolean;
   rooms: number[];
   /** For a door, the axis it bars. A slab thin along x stands across an east-west passage. */

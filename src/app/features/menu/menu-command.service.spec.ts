@@ -7,13 +7,13 @@ import { LanguageService } from '@axe/application/i18n/language.service';
 import { FirstPersonService } from '@axe/application/tabletop/first-person.service';
 import { TableHistoryService } from '@axe/application/tabletop/history/table-history.service';
 import { RulerService } from '@axe/application/tabletop/ruler.service';
+import { SeatViewService } from '@axe/application/tabletop/seat-view.service';
 import { ButtonGuideService } from '@axe/application/ui/button-guide.service';
 import { ContextMenuService } from '@axe/application/ui/context-menu.service';
 import { DenseLayoutService } from '@axe/application/ui/dense-layout.service';
 import { MenuRecentService } from '@axe/application/ui/menu-recent.service';
 import { MobileLayoutService } from '@axe/application/ui/mobile-layout.service';
 import { PieceOverlayPreferenceService } from '@axe/application/ui/piece-overlay-preference.service';
-import { TopDownLookPreferenceService } from '@axe/application/ui/top-down-look-preference.service';
 import { TurnFocusPreferenceService } from '@axe/application/ui/turn-focus-preference.service';
 import { WidgetVisibilityService } from '@axe/application/ui/widget-visibility.service';
 import { STORAGE_KEYS } from '@axe/core/storage/storage-keys';
@@ -570,17 +570,17 @@ describe('MenuCommandService', () => {
 
     it('switches each choice of how a table seen from straight above is shown, for anybody, apart from the others', () => {
       seatAs(PeerRole.Guest);
-      const preference = TestBed.inject(TopDownLookPreferenceService);
+      const seatView = TestBed.inject(SeatViewService);
       const keys = ['topDownNorthUp', 'topDownBare', 'topDownLabelsBelow'] as const;
 
       expect(keys.map((key) => commands.litOf(commandOf(key)))).toEqual([false, false, false]);
       expect(commands.run(commandOf('topDownBare'))).toBe('done');
-      expect(preference.own()).toEqual({ northUp: false, bare: true, labelsBelow: false });
+      expect(seatView.look()).toEqual({ northUp: false, bare: true, labelsBelow: false });
       expect(keys.map((key) => commands.litOf(commandOf(key)))).toEqual([false, true, false]);
 
       commands.run(commandOf('topDownNorthUp'));
       commands.run(commandOf('topDownBare'));
-      expect(preference.own()).toEqual({ northUp: true, bare: false, labelsBelow: false });
+      expect(seatView.look()).toEqual({ northUp: true, bare: false, labelsBelow: false });
     });
 
     it('switches the dense layout for anybody from the display menu, writing it down, and offers it on no small screen', () => {
@@ -605,10 +605,37 @@ describe('MenuCommandService', () => {
       expect(commands.isAvailable(dense)).toBe(false);
     });
 
+    it('looks at the table each way in one press, for anybody, and wears the way it stands at', () => {
+      seatAs(PeerRole.Guest);
+      const seen = TestBed.inject(SeatViewService).seen;
+      const opens = commandOf('tabletopDisplay');
+
+      for (const [key, view, icon] of [
+        ['seatViewFlat', 'flat', 'grid_view'],
+        ['seatViewTabletop', 'tabletop', 'tablet'],
+        ['seatViewPerspective', 'perspective', 'view_in_ar'],
+      ] as const) {
+        expect(commands.run(commandOf(key))).toBe('done');
+        expect(seen()).toMatchObject({ view, follows: false });
+        expect(commands.iconOf(opens)).toBe(icon);
+      }
+      commands.run(commandOf('seatViewIsometric'));
+      expect(seen()).toMatchObject({ view: 'perspective', isometric: true, follows: false });
+      expect(commands.iconOf(opens)).toBe('layers');
+      commands.run(commandOf('seatViewFollow'));
+      expect(seen()).toMatchObject({ isometric: false, follows: true });
+
+      commands.run(commandOf('topDownNorthUp'));
+      commands.run(commandOf('seatViewTabletop'));
+      commands.run(commandOf('seatViewFollow'));
+      expect(TestBed.inject(SeatViewService).whereFlat()).toBe('flat');
+      expect(TestBed.inject(SeatViewService).look().northUp).toBe(true);
+    });
+
     it('leaves the choices of how a table seen from straight above is shown off every menu from the start', () => {
       for (const surface of ['fab', 'gmToolbar', 'plToolbar'] as const) {
         const held = menuItemsOf(defaultMenuLayout(surface)).map((item) => item.command);
-        expect(held.filter((key) => key.startsWith('topDown'))).toEqual([]);
+        expect(held.filter((key) => key.startsWith('topDown') || key.startsWith('seatView'))).toEqual([]);
       }
     });
 

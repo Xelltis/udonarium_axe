@@ -9,7 +9,6 @@ import {
   type RoomSettingValue,
   type RoomSettingWriter,
 } from '@axe/application/tabletop/room-settings';
-import { TabletopDisplayService } from '@axe/application/tabletop/tabletop-display.service';
 import { ModalService } from '@axe/application/ui/modal.service';
 import { ObjectStore } from '@axe/core/sync/object-store';
 import { Card } from '@axe/domain/card/card';
@@ -17,7 +16,6 @@ import { Config } from '@axe/domain/peer/config';
 import { GameTable } from '@axe/domain/tabletop/game-table';
 import { RoomRules } from '@axe/domain/tabletop/room-rules';
 import { TableSelecter } from '@axe/domain/tabletop/table-selecter';
-import { TabletopDisplaySettings } from '@axe/domain/tabletop/tabletop-display';
 import { ZoneRules } from '@axe/domain/tabletop/zone/zone-rules';
 import { DisplayCalibrationComponent } from '@axe/ui/components/display-calibration/display-calibration.component';
 
@@ -34,7 +32,8 @@ export interface SettingField<T> {
  * may not make it: the rules of play take being able to edit the table, and what every screen
  * shows takes being the master. A setting the room's config keeps is read as its entry in
  * `ROOM_SETTINGS` says, and written through {@link RoomSettingWriteService}, which is where who may
- * write it is answered. What this screen alone shows needs nobody's leave.
+ * write it is answered. What this screen alone shows is set
+ * in the window of this seat's view, and needs nobody's leave.
  */
 @Injectable({ providedIn: 'root' })
 export class RoomSettingsAccessService {
@@ -45,7 +44,6 @@ export class RoomSettingsAccessService {
   }
   private readonly roomRules = inject(RoomRulesService);
   private readonly writes = inject(RoomSettingWriteService);
-  private readonly display = inject(TabletopDisplayService);
   private readonly modalService = inject(ModalService);
 
   /** Whether this reader may not change the rules of play, which takes being able to edit the table. */
@@ -107,13 +105,6 @@ export class RoomSettingsAccessService {
     return this.roomRules.zoneRules();
   }
 
-  /** How the table seen from above is drawn on this screen: its own choices, then the table's. */
-  displaySettings(): TabletopDisplaySettings {
-    this.config();
-    this.viewTable();
-    return this.display.settingsNow();
-  }
-
   /** A setting read and written by the functions given. */
   field<T>(read: () => T, write: (value: T) => void): SettingField<T> {
     return {
@@ -135,17 +126,6 @@ export class RoomSettingsAccessService {
     return this.field(
       () => entry.read(this.sources),
       (value) => this.writes.write(key, value)
-    );
-  }
-
-  /** A setting this screen alone keeps, passed through `written` on the way in. */
-  displayField<K extends keyof TabletopDisplaySettings>(
-    key: K,
-    written: (value: TabletopDisplaySettings[K]) => TabletopDisplaySettings[K] = (value) => value
-  ): SettingField<TabletopDisplaySettings[K]> {
-    return this.field(
-      () => this.displaySettings()[key],
-      (value) => this.display.set({ [key]: written(value) } as Partial<TabletopDisplaySettings>)
     );
   }
 

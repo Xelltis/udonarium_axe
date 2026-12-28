@@ -1056,6 +1056,13 @@ export const AGENT_TOOLS: readonly AgentToolDefinition[] = [
           description:
             'For a battlefield: whether woods, hills and water cost more of a move to cross. Leave out for yes.',
         },
+        climb: {
+          type: 'string',
+          enum: ['own', 'all', 'none'],
+          description:
+            'For a field or a battlefield: whether pieces get up on top of its houses, walls, trees and rocks. ' +
+            'own goes by each thing, all lets them onto everything, none onto nothing. Leave out for own.',
+        },
         grid: { type: 'string', enum: ['square', 'hex_vertical', 'hex_horizontal'] },
         seed: { type: 'integer', minimum: 0 },
         name: { type: 'string', description: "The name of the table. Leave out for the atmosphere's.", maxLength: 200 },

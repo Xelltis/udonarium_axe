@@ -10,10 +10,10 @@ import { ConcealmentService } from '@axe/application/tabletop/concealment.servic
 import { EngagementZoneService } from '@axe/application/tabletop/engagement-zone.service';
 import { guardPressedGround } from '@axe/application/tabletop/functional-paint.service';
 import { GameTableService } from '@axe/application/tabletop/game-table.service';
+import { SeatViewService } from '@axe/application/tabletop/seat-view.service';
 import { SwitchFlagService } from '@axe/application/tabletop/switch-flag.service';
 import { TableTriggerService } from '@axe/application/tabletop/table-trigger.service';
 import { TabletopService } from '@axe/application/tabletop/tabletop.service';
-import { TopDownLookService } from '@axe/application/tabletop/top-down-look.service';
 import { VisionService } from '@axe/application/tabletop/vision.service';
 import { WhiteBoardService } from '@axe/application/tabletop/white-board.service';
 import { AgentToolError } from '@axe/core/agent/agent-error';
@@ -474,7 +474,7 @@ export class AgentMapKinds {
   private readonly flags = inject(SwitchFlagService);
   private readonly concealment = inject(ConcealmentService);
   private readonly zones = inject(EngagementZoneService);
-  private readonly topDownLook = inject(TopDownLookService);
+  private readonly seatView = inject(SeatViewService);
   private readonly t = inject(TRANSLATE_FN);
 
   readonly kinds: readonly AnyAgentKind[] = [
@@ -784,11 +784,11 @@ export class AgentMapKinds {
         ),
         flagField<GameTable>(
           'advises_top_down_look',
-          'Whether the table advises those who look down on it flat how to see it, as top_down_advice says. Each reader chooses whether to follow the advice, which does nothing for a reader looking in perspective. Setting it on advises the look already in top_down_advice, none of the three if there was none; setting it off takes the advice back. The game master alone may, as on the screen.',
+          'Whether the table advises those who look down on it flat how to see it, as top_down_advice says. It is seen by the readers who look down on the table because recommends_flat is on, and by those who chose to look down on it and go by its look; a reader with a look of their own keeps it. Setting it on advises the look already in top_down_advice, none of the three if there was none; setting it off takes the advice back. The game master alone may, as on the screen.',
           'gm',
           (table) => topDownAdviceOf(table) !== null,
           (table, value) => {
-            this.topDownLook.advise(value ? (topDownAdviceOf(table) ?? PLAIN_TOP_DOWN_LOOK) : null, table);
+            this.seatView.recommendLook(value ? (topDownAdviceOf(table) ?? PLAIN_TOP_DOWN_LOOK) : null, table);
           }
         ),
         {
@@ -814,7 +814,7 @@ export class AgentMapKinds {
               bare: said.has(TOP_DOWN_ADVICE_WORD.bare),
               labelsBelow: said.has(TOP_DOWN_ADVICE_WORD.labelsBelow),
             };
-            this.topDownLook.advise(look, table);
+            this.seatView.recommendLook(look, table);
           },
         },
         flagField<GameTable>(

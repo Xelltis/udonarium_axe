@@ -67,7 +67,7 @@ import {
   MapImageGridAdjusterComponent,
   MapImageGridAdjusterResult,
 } from '@axe/features/tabletop/map-image-grid-adjuster/map-image-grid-adjuster.component';
-import { TopDownAdviceFieldComponent } from '@axe/features/tabletop/top-down-look/top-down-advice-field.component';
+import { ViewRecommendationFieldComponent } from '@axe/features/tabletop/seat-view/view-recommendation-field.component';
 import { UiEmptyActionComponent } from '@axe/ui/components/empty-state/empty-action.component';
 import { UiEmptyStateComponent } from '@axe/ui/components/empty-state/empty-state.component';
 import { FileSelecterComponent } from '@axe/ui/components/file-selecter/file-selecter.component';
@@ -147,7 +147,7 @@ const WALLS: readonly WallField[] = [
     NgOptionComponent,
     NgSelectWindowDirective,
     TableBackgroundLayersComponent,
-    TopDownAdviceFieldComponent,
+    ViewRecommendationFieldComponent,
     UiImagePickerTileComponent,
     UiRangeNumberFieldComponent,
     UiEmptyStateComponent,
@@ -328,21 +328,6 @@ export class GameTableSettingComponent {
   set tableGridSnap(tableGridSnap: boolean) {
     if (!this.isEditable || !this.selectedTable) return;
     this.selectedTable.gridSnap = tableGridSnap;
-  }
-
-  /**
-   * The view this table is best read in, which a reader following the table is given.
-   *
-   * It recommends rather than decides: a reader who has picked a view of their own keeps it. Writes
-   * are ignored while the table cannot be edited.
-   */
-  get tableRecommendedView(): 'perspective' | 'flat' {
-    return this.selectedTable?.mode2d ? 'flat' : 'perspective';
-  }
-  set tableRecommendedView(value: 'perspective' | 'flat') {
-    if (!this.isEditable || !this.selectedTable) return;
-    this.selectedTable.mode2d = value === 'flat';
-    triggerUpdateGameObject(this.selectedTable.toContext());
   }
 
   /** Whether the picked table is dark, so only what is lit shows. */

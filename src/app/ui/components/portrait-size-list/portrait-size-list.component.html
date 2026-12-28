@@ -1,0 +1,38 @@
+@for (row of rows(); track row.name) {
+  @let label = row.name || ('ui.portraitSize.all' | transloco);
+  <label class="flex min-w-0 items-center gap-2 text-[11px]">
+    <span class="flex w-2/5 min-w-23 shrink-0 items-center gap-1.5">
+      @if (row.name) {
+        <span class="rounded-ui-sm bg-ui-elevated size-6 shrink-0 overflow-hidden">
+          @if (row.url) {
+            <img class="size-full object-cover object-top" [src]="row.url | safe: 'resourceUrl'" alt="" />
+          }
+        </span>
+      }
+      <span class="min-w-0 truncate" [title]="label">{{ label }}</span>
+    </span>
+    <input
+      type="range"
+      class="portrait-slider m-0 h-4 min-w-0 flex-1 cursor-pointer appearance-none bg-transparent p-0 [-webkit-appearance:none]"
+      [min]="row.least"
+      [max]="row.most"
+      [step]="row.step"
+      [value]="row.scale"
+      [style.--seek-progress]="alongOf(row)"
+      [attr.aria-label]="of() + ': ' + label"
+      [attr.aria-valuetext]="row.scale + '%'"
+      (input)="slid(row.name, $event)"
+    />
+    <span class="w-9 shrink-0 text-right tabular-nums">{{ row.scale }}%</span>
+    <button
+      type="button"
+      class="text-ui-dim hover:text-ui-accent m-0 flex size-5 shrink-0 cursor-pointer items-center justify-center border-none bg-transparent p-0 transition-colors [&_i]:text-[15px]!"
+      [class.invisible]="row.scale === usual"
+      [title]="'ui.portraitSize.reset' | transloco"
+      [attr.aria-label]="'ui.portraitSize.reset' | transloco"
+      (click)="sized.emit({ name: row.name, scale: usual })"
+    >
+      <i class="material-icons" aria-hidden="true">restart_alt</i>
+    </button>
+  </label>
+}

@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, linkedSignal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import {
   CHAT_FONT_SIZE_MAX,
@@ -7,10 +7,12 @@ import {
   ChatSettingScope,
 } from '@axe/application/chat/chat-preferences.service';
 import { ChatTabNameService } from '@axe/application/chat/chat-tab-name.service';
+import { CHARACTER_SCALE, PortraitScaleService } from '@axe/application/chat/portrait-scale.service';
 import { SystemAvatarKind, SystemAvatarService } from '@axe/application/chat/system-avatar.service';
 import { RolePermissionService } from '@axe/application/permission/role-permission.service';
 import { ObjectChangeService } from '@axe/application/sync/object-change.service';
 import { UiSignalService } from '@axe/application/ui/ui-signal.service';
+import { ImageStorage } from '@axe/core/storage/image-storage';
 import { ObjectStore } from '@axe/core/sync/object-store';
 import { ChatTab } from '@axe/domain/chat/chat-tab';
 import { ChatTabList } from '@axe/domain/chat/chat-tab-list';
@@ -22,6 +24,10 @@ import { ChatTranslationSettingComponent } from '@axe/features/chat/chat-transla
 import { SystemAvatarMenuService } from '@axe/features/chat/system-avatar-menu.service';
 import { RoomPanelService } from '@axe/features/panels/room-panel.service';
 import { UiChatSoundSettingsComponent } from '@axe/ui/components/chat-sound-settings/chat-sound-settings.component';
+import {
+  PortraitSizeListComponent,
+  type PortraitSizeRow,
+} from '@axe/ui/components/portrait-size-list/portrait-size-list.component';
 import { ReloadNoticeDirective } from '@axe/ui/directives/reload-notice.directive';
 import { TextTooltipDirective } from '@axe/ui/directives/text-tooltip.directive';
 import { SafePipe } from '@axe/ui/pipes/safe.pipe';
@@ -32,6 +38,7 @@ import { TranslocoModule } from '@jsverse/transloco';
   templateUrl: './chat-message-setting.component.html',
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
+    PortraitSizeListComponent,
     ChatTranslationSettingComponent,
     ReloadNoticeDirective,
     TextTooltipDirective,
@@ -208,6 +215,40 @@ export class ChatMessageSettingComponent {
   onChkHeight(event: Event): void {
     this.chkHeight((event.target as HTMLInputElement).valueAsNumber);
   }
+
+  protected readonly scales = inject(PortraitScaleService);
+  private readonly imageStorage = inject(ImageStorage);
+
+  /**
+   * The characters given a size, each listed for as long as the settings are open: one put back to the usual
+   * size on the way to another would go from under the pointer that slides it.
+   */
+  private readonly sizedNames = linkedSignal<readonly string[], readonly string[]>({
+    source: () => this.scales.names(),
+    computation: (names, before) => [...new Set([...(before?.value ?? []), ...names])],
+  });
+
+  /**
+   * The size of each character beside the others: those standing in a tab this reader may read, by the picture
+   * they stand as, and those given a size before, who may stand nowhere now.
+   */
+  protected readonly portraitSizes = computed<PortraitSizeRow[]>(() => {
+    this.objectChange.fileVersion();
+    this.objectChange.collectionOf('chat-tab')();
+    this.objectChange.trackMyCursor();
+    const urls = new Map<string, string>();
+    for (const tab of this.chatTabList.chatTabs) {
+      if (!canViewTab(tab, PeerCursor.mySeat)) continue;
+      this.objectChange.versionOf(tab.identifier)();
+      tab.imageIdentifier.forEach((picture, pos) => {
+        const name = tab.imageCharacterName[pos];
+        const url = picture ? this.imageStorage.get(picture)?.url : '';
+        if (name && url && !urls.has(name)) urls.set(name, url);
+      });
+    }
+    for (const name of this.sizedNames()) if (!urls.has(name)) urls.set(name, '');
+    return [...urls].map(([name, url]) => ({ name, url, scale: this.scales.scaleOf(name), ...CHARACTER_SCALE }));
+  });
 
   readonly scopes: readonly ChatSettingScope[] = ['all', 'perTab'];
 

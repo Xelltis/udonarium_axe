@@ -4,6 +4,7 @@ import { ContextMenuService } from '@axe/application/ui/context-menu.service';
 import { ObjectStore } from '@axe/core/sync/object-store';
 import { GameCharacter } from '@axe/domain/character/game-character';
 import { PeerCursor } from '@axe/domain/peer/peer-cursor';
+import { PeerRole } from '@axe/domain/peer/peer-role';
 import { ChatPalettePaneComponent } from '@axe/features/chat/chat-palette/chat-palette-pane.component';
 import { PaletteDesk } from '@axe/features/chat/chat-palette/palette-desk';
 import { measureScrolled } from '@axe/testing/list-room';
@@ -136,6 +137,131 @@ describe('ChatPalettePaneComponent', () => {
     button()!.click();
 
     expect(told).toEqual([goblin.identifier, PeerCursor.myCursor.identifier]);
+  });
+
+  describe('spoken as by a game master', () => {
+    let along: string[];
+
+    /** Has the box speak as whoever is chosen from its speakers. */
+    function chooseSpeaker(identifier: string): void {
+      fixture.componentRef.setInput('speaker', identifier);
+      fixture.detectChanges();
+    }
+
+    function open(...pieces: GameCharacter[]): void {
+      for (const one of pieces) desk.open(one.identifier);
+      fixture.detectChanges();
+    }
+
+    const button = () => root().querySelector<HTMLElement>('[data-testid="palette-speak-as"]')!;
+    const isIn = () => button().getAttribute('aria-pressed') === 'true';
+    function press(pressed: HTMLElement): void {
+      pressed.click();
+      fixture.detectChanges();
+    }
+
+    beforeEach(() => {
+      PeerCursor.myCursor.role = PeerRole.GameMaster;
+      along = [];
+      component.speaksAlong.subscribe((identifier) => along.push(identifier));
+      for (const told of [component.speakAs, component.speaksAlong]) {
+        told.subscribe((identifier) => fixture.componentRef.setInput('speaker', identifier));
+      }
+      chooseSpeaker(PeerCursor.myCursor.identifier);
+    });
+
+    it('has the piece turned to spoken as from then on, whichever way it is turned to', () => {
+      const [goblin, golem, sprite] = ['ゴブリン', 'ゴーレム', '精霊'].map((name) => piece(name, `2d6 ${name}`));
+      open(golem, goblin);
+      press(button());
+      expect([along, isIn()]).toEqual([[], true]);
+
+      press(pieces()[0]);
+      open(sprite);
+      desk.putAway(sprite.identifier);
+      fixture.detectChanges();
+      expect(along).toEqual([golem.identifier, sprite.identifier, goblin.identifier]);
+      expect(isIn()).toBe(true);
+
+      press(button());
+      press(pieces()[0]);
+      expect([along.length, isIn()]).toEqual([3, false]);
+    });
+
+    it('goes from one of a crowd to another', () => {
+      const [a, b] = ['ゴブリンA', 'ゴブリンB'].map((name) => piece(name, '2d6 攻撃'));
+      open(a);
+      press(button());
+      press(all('[data-testid="palette-crowd-member"]')[1]);
+
+      expect(along).toEqual([b.identifier]);
+    });
+
+    it('goes on with a palette got out while they were all out of view, or once they are let out of the window', () => {
+      const [goblin, golem] = ['ゴブリン', 'ゴーレム'].map((name) => piece(name, `2d6 ${name}`));
+      open(goblin);
+      press(button());
+      fixture.destroy();
+      const elsewhere = TestBed.runInInjectionContext(() => new PaletteDesk());
+      elsewhere.takeOver(desk.state());
+
+      for (const kept of [desk, elsewhere]) {
+        kept.open(golem.identifier);
+        const again = TestBed.createComponent(ChatPalettePaneComponent);
+        const told: string[] = [];
+        again.componentInstance.speaksAlong.subscribe((identifier) => told.push(identifier));
+        again.componentRef.setInput('desk', kept);
+        again.componentRef.setInput('speaker', goblin.identifier);
+        again.detectChanges();
+
+        expect(told).toEqual([golem.identifier]);
+        again.destroy();
+      }
+    });
+
+    it('leaves them speaking as themselves, or as a piece they chose from the speakers, whatever is turned to', () => {
+      const [goblin, elder] = ['ゴブリン', '村長'].map((name) => piece(name, `2d6 ${name}`));
+      open(goblin, elder);
+      press(pieces()[0]);
+      expect(along).toEqual([]);
+
+      press(pieces()[1]);
+      chooseSpeaker(elder.identifier);
+      expect(isIn()).toBe(false);
+      press(pieces()[0]);
+      expect(along).toEqual([]);
+
+      press(button());
+      chooseSpeaker(elder.identifier);
+      press(pieces()[1]);
+      press(pieces()[0]);
+      expect(along).toEqual([]);
+    });
+
+    it('is no more followed once another piece was chosen from the speakers, whose palette is turned to with it', () => {
+      const [goblin, elder] = ['ゴブリン', '村長'].map((name) => piece(name, `2d6 ${name}`));
+      open(elder, goblin);
+      press(button());
+      for (const chosen of [elder, goblin]) {
+        desk.turnToSpeaker(chosen.identifier);
+        chooseSpeaker(chosen.identifier);
+        expect(isIn()).toBe(false);
+      }
+
+      press(pieces()[0]);
+      expect(along).toEqual([]);
+    });
+
+    it('tells a player nothing, whose palettes say of themselves who speaks', () => {
+      PeerCursor.myCursor.role = PeerRole.Player;
+      const [goblin, golem] = ['ゴブリン', 'ゴーレム'].map((name) => piece(name, `2d6 ${name}`));
+      open(goblin);
+      chooseSpeaker(goblin.identifier);
+      expect(isIn()).toBe(true);
+      open(golem);
+
+      expect(along).toEqual([]);
+    });
   });
 
   it('marks the piece whose turn it is, and the one of a crowd', () => {

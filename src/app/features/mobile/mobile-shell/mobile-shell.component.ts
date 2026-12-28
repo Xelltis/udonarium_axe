@@ -16,7 +16,6 @@ import { LanguageService } from '@axe/application/i18n/language.service';
 import { TRANSLATE_FN } from '@axe/application/i18n/translate.token';
 import { RolePermissionService } from '@axe/application/permission/role-permission.service';
 import { PlacingService } from '@axe/application/tabletop/placing.service';
-import { TabletopService } from '@axe/application/tabletop/tabletop.service';
 import { KeyboardInsetService } from '@axe/application/ui/keyboard-inset.service';
 import { MenuLayoutService } from '@axe/application/ui/menu-layout.service';
 import { MobileLayoutService } from '@axe/application/ui/mobile-layout.service';
@@ -25,7 +24,6 @@ import { PanelService } from '@axe/application/ui/panel.service';
 import { RenderLiteService } from '@axe/application/ui/render-lite.service';
 import { SelectionSignalService } from '@axe/application/ui/selection-signal.service';
 import { ThemeService } from '@axe/application/ui/theme.service';
-import { ViewModePreferenceService } from '@axe/application/ui/view-mode-preference.service';
 import { capturePointer } from '@axe/core/input/pointer-capture';
 import { ObjectStore } from '@axe/core/sync/object-store';
 import { GameCharacter } from '@axe/domain/character/game-character';
@@ -33,7 +31,6 @@ import { isOwnedByUser } from '@axe/domain/character/owned-characters';
 import { PeerCursor } from '@axe/domain/peer/peer-cursor';
 import { PeerRole } from '@axe/domain/peer/peer-role';
 import { menuLabelWithoutAside } from '@axe/domain/ui/menu-command';
-import { nextViewMode, viewModeIcon, viewModeLabelKey } from '@axe/domain/ui/view-mode';
 import { MenuCommandService } from '@axe/features/menu/menu-command.service';
 import { MobileChatPaneComponent } from '@axe/features/mobile/mobile-chat-pane/mobile-chat-pane.component';
 import {
@@ -46,6 +43,7 @@ import {
 import { ChatPaletteShowService } from '@axe/features/panels/chat-palette-show.service';
 import { RoomPanelService } from '@axe/features/panels/room-panel.service';
 import { CommandMarkComponent } from '@axe/ui/components/command-mark/command-mark.component';
+import { SeatViewSwitchComponent } from '@axe/ui/components/seat-view-switch/seat-view-switch.component';
 import { TranslocoModule } from '@jsverse/transloco';
 
 /** The style property that says how far up the chat of a phone takes what stands at the foot of the table. */
@@ -55,13 +53,12 @@ export const CHAT_LIFT_PROPERTY = '--axe-chat-lift';
   changeDetection: ChangeDetectionStrategy.OnPush,
   selector: 'mobile-shell',
   templateUrl: './mobile-shell.component.html',
-  imports: [MobileChatPaneComponent, TranslocoModule, CommandMarkComponent],
+  imports: [SeatViewSwitchComponent, MobileChatPaneComponent, TranslocoModule, CommandMarkComponent],
 })
 export class MobileShellComponent {
   private readonly panelService = inject(PanelService);
   private readonly roomPanels = inject(RoomPanelService);
   private readonly placing = inject(PlacingService);
-  private readonly tabletopService = inject(TabletopService);
   private readonly activeCharacter = inject(ActiveCharacterService);
   private readonly paletteShow = inject(ChatPaletteShowService);
   private readonly objectStore = inject(ObjectStore);
@@ -71,7 +68,6 @@ export class MobileShellComponent {
   protected readonly theme = inject(ThemeService);
   protected readonly motion = inject(MotionService);
   protected readonly renderLite = inject(RenderLiteService);
-  protected readonly viewMode = inject(ViewModePreferenceService);
   protected readonly language = inject(LanguageService);
   protected readonly layout = inject(MobileLayoutService);
   protected readonly keyboardInset = inject(KeyboardInsetService).inset;
@@ -119,20 +115,6 @@ export class MobileShellComponent {
     if (theme === 'light') return this.t('common.theme.light');
     return this.t('common.theme.auto');
   });
-
-  protected readonly viewModeLabel = computed(() => {
-    this.language.currentLang();
-    return this.t(viewModeLabelKey(this.viewMode.mode(), this.tabletopService.mode2d()));
-  });
-  protected readonly viewModeIcon = computed(() => viewModeIcon(this.viewMode.mode(), this.tabletopService.mode2d()));
-
-  /**
-   * Switches the table to the next view mode, from the view mode button in the mobile menu; the
-   * choice is kept as this user's preference.
-   */
-  cycleViewMode(): void {
-    this.viewMode.choose(nextViewMode(this.viewMode.mode()));
-  }
 
   protected readonly motionLabel = computed(() => {
     this.language.currentLang();

@@ -55,4 +55,27 @@ test.describe('the phone shell', () => {
     );
     expect(overflow).toBe(0);
   });
+
+  test('looks at the table another way from the window its menu names, all three ways in reach of a finger', async ({
+    page,
+  }) => {
+    const lean = () => page.evaluate(() => Math.round(window.__axeTable.camera()?.rotateX ?? Number.NaN));
+    expect(await lean()).toBeGreaterThan(20);
+    await openMobileMenu(page);
+    await page.locator('mobile-shell li button').filter({ hasText: '画面の見かた' }).first().click();
+
+    const panel = page.getByTestId('seat-view-panel');
+    for (const view of ['perspective', 'tabletop', 'flat']) {
+      await expect(panel.getByTestId(`seat-view-${view}`)).toBeInViewport({ ratio: 1 });
+    }
+    await panel.getByTestId('seat-view-flat').click();
+    await expect.poll(lean).toBe(0);
+    await expect(panel.getByTestId('seat-view-state')).toBeInViewport({ ratio: 1 });
+
+    await page.getByTestId('panel-close').last().click();
+    await openMobileMenu(page);
+    await page.getByTestId('seat-view-switch-follow').click();
+    await expect.poll(lean).toBeGreaterThan(20);
+    await expect(page.locator('mobile-shell nav button').last()).toHaveAttribute('aria-expanded', 'false');
+  });
 });

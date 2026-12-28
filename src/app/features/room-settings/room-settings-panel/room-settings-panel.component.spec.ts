@@ -157,25 +157,11 @@ describe('RoomSettingsPanelComponent', () => {
     expect(root.querySelector('[data-testid="room-settings-own"]')).toBeNull();
   });
 
-  it('keeps what a screen laid on a table wants under its own part', async () => {
+  it('sends a reader from the part for their own screen to the window of their view', async () => {
     const root = await openUi('tabletop');
-    const own = root.querySelector('[data-testid="room-settings-own"]');
 
-    expect(own).toBeTruthy();
-    for (const control of [
-      'tabletop-recommended',
-      'tabletop-menu-style',
-      'orthographic-projection',
-      'multi-angle-enabled',
-      'ticker-enabled',
-      'cell-mm',
-      'real-size-enabled',
-      'panel-rotation-enabled',
-      'forget-own-display',
-    ]) {
-      expect(own!.querySelector(`[data-testid="${control}"]`)).toBeTruthy();
-    }
-    expect(root.querySelector('[data-testid="reset-calibration"]')).toBeNull();
+    expect(root.querySelector('[data-testid="room-settings-open-seat-view"]')).toBeTruthy();
+    expect(root.querySelector('[data-testid="multi-angle-enabled"]')).toBeNull();
     expect(root.querySelector('[data-testid="room-settings-shared"]')).toBeNull();
   });
 

@@ -98,6 +98,7 @@ import { FIELD_SEASONS, type FieldSeason } from '@axe/domain/tabletop/field/fiel
 import { GridType } from '@axe/domain/tabletop/game-table';
 import { GameTable } from '@axe/domain/tabletop/game-table';
 import { MAP_HEAVY_TERRAINS, MAP_MAX_TERRAINS, syncObjectCount } from '@axe/domain/tabletop/map-blocks';
+import { MAP_CLIMBS, type MapClimb } from '@axe/domain/tabletop/map-climb';
 import {
   GENERATED_LIGHT_MOTIONS,
   type GeneratedLightMotion,
@@ -194,6 +195,8 @@ export class DungeonGeneratorComponent {
   /** Whether a battlefield shows where the two sides come up, and has its slow ground cost more. */
   protected readonly sideZones = signal(DEFAULT_MAP_SETTINGS.sideZones);
   protected readonly slowGround = signal(DEFAULT_MAP_SETTINGS.slowGround);
+  protected readonly climbs = MAP_CLIMBS;
+  protected readonly climb = signal<MapClimb>(DEFAULT_MAP_SETTINGS.climb);
   protected readonly roomCount = signal(8);
   protected readonly trapCount = signal(0);
   protected readonly seed = signal(Math.floor(Math.random() * MAP_SEED_LIMIT));
@@ -414,6 +417,7 @@ export class DungeonGeneratorComponent {
     townStyle: this.townStyle(),
     sideZones: this.sideZones(),
     slowGround: this.slowGround(),
+    climb: this.climb(),
     models: this.models(),
     roomCount: this.roomCount(),
     trapCount: this.trapCount(),

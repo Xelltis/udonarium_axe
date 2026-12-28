@@ -32,6 +32,11 @@ export interface ChatOutgoing {
    * moves and the mark over it; absent for a line staged with nothing.
    */
   vnEmote?: string;
+  /**
+   * Whether the line is one of a palette's, written to be filled in, whatever was added to it since: a
+   * reference nothing answers is emptied out of it, where one typed is sent as it was.
+   */
+  ofPalette?: boolean;
 }
 
 export interface ChatOutgoingDraft {
@@ -48,6 +53,7 @@ export interface ChatOutgoingDraft {
   stamp?: OutgoingStamp;
   targetNumber?: number;
   vnEmote?: string;
+  ofPalette?: boolean;
 }
 
 /**
@@ -73,6 +79,7 @@ export function composeChatOutgoing(draft: ChatOutgoingDraft): ChatOutgoing {
     ...(draft.stamp ? { stamp: draft.stamp } : {}),
     ...(draft.targetNumber != null ? { targetNumber: draft.targetNumber } : {}),
     ...(draft.vnEmote ? { vnEmote: draft.vnEmote } : {}),
+    ...(draft.ofPalette ? { ofPalette: true } : {}),
   };
 }
 

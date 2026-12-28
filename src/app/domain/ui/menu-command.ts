@@ -147,6 +147,7 @@ export const MENU_TOGGLES = [
   'widgetPlaceDock',
   'widgetTurnBar',
   'widgetProgressClocks',
+  'widgetSeatView',
 ] as const;
 
 export type MenuToggleName = (typeof MENU_TOGGLES)[number];
@@ -156,7 +157,6 @@ export type MenuToggleName = (typeof MENU_TOGGLES)[number];
  * with more choices than anybody would press through, offers them in a menu.
  */
 export const MENU_CYCLES = [
-  'viewMode',
   'theme',
   'wordSize',
   'motion',
@@ -183,6 +183,11 @@ export const MENU_ACTS = [
   'releaseOwnership',
   'buttonGuide',
   'firstPersonView',
+  'seatViewPerspective',
+  'seatViewIsometric',
+  'seatViewFlat',
+  'seatViewTabletop',
+  'seatViewFollow',
   'undo',
   'redo',
 ] as const;
@@ -371,7 +376,7 @@ export const MENU_COMMANDS: readonly MenuCommand[] = [
   panel('dungeonGenerator', 'map', 'dungeonGenerator', 'feature.tabletop.dungeonGenerator.title', {
     audience: 'gameMaster',
   }),
-  panel('tabletopDisplay', 'tablet', 'tabletopDisplay', 'app.fab.tabletopDisplay'),
+  panel('tabletopDisplay', 'view_in_ar', 'tabletopDisplay', 'app.fab.seatView', { testId: 'seat-view' }),
   panel('inventory', 'folder_shared', 'inventory', 'app.fab.inventory'),
   panel('buffManager', 'timeline', 'buffManager', 'feature.buffManager.title', { audience: 'playing' }),
   panel('statusAilment', 'list_alt', 'statusAilment', 'feature.statusAilment.title'),
@@ -458,9 +463,9 @@ export const MENU_COMMANDS: readonly MenuCommand[] = [
     stays: true,
   }),
   toggle('npcBar', 'groups', 'app.fab.npcBar', { audience: 'gameMaster' }),
-  toggle('topDownNorthUp', 'north', 'feature.tabletop.displaySetting.topDown_northUp', { dims: true }),
-  toggle('topDownBare', 'layers_clear', 'feature.tabletop.displaySetting.topDown_bare', { dims: true }),
-  toggle('topDownLabelsBelow', 'vertical_align_bottom', 'feature.tabletop.displaySetting.topDown_labelsBelow', {
+  toggle('topDownNorthUp', 'north', 'feature.tabletop.seatView.look_northUp', { dims: true }),
+  toggle('topDownBare', 'layers_clear', 'feature.tabletop.seatView.look_bare', { dims: true }),
+  toggle('topDownLabelsBelow', 'vertical_align_bottom', 'feature.tabletop.seatView.look_labelsBelow', {
     dims: true,
   }),
   toggle('denseLayout', 'density_medium', 'app.fab.denseOff', { testId: 'seat-dense-layout', stays: true }),
@@ -485,10 +490,10 @@ export const MENU_COMMANDS: readonly MenuCommand[] = [
     audience: 'maker',
     testId: 'seat-widget-placeDock',
   }),
+  widget('widgetSeatView', 'view_in_ar', 'app.fab.seatViewWidget', { testId: 'seat-widget-seatView' }),
   widget('widgetProgressClocks', 'data_usage', 'app.fab.progressClocks', { testId: 'seat-widget-progressClocks' }),
   widget('widgetTurnBar', 'hourglass_top', 'app.fab.turnBar', { testId: 'seat-widget-turnBar' }),
 
-  cycle('viewMode', 'view_in_ar', 'app.fab.viewPerspective', { testId: 'seat-view' }),
   cycle('theme', 'brightness_auto', 'common.theme.auto', { testId: 'seat-theme' }),
   cycle('wordSize', 'format_size', 'common.wordSize.standard', { testId: 'seat-word-size' }),
   cycle('motion', 'motion_photos_auto', 'common.motion.auto', { testId: 'seat-motion' }),
@@ -516,6 +521,11 @@ export const MENU_COMMANDS: readonly MenuCommand[] = [
     testId: 'save-load-start-room-forget',
   }),
   act('useMobileLayout', 'smartphone', 'feature.mobile.useMobile', { testId: 'seat-use-mobile' }),
+  act('seatViewPerspective', 'view_in_ar', 'app.fab.seatViewPerspective', { stays: true }),
+  act('seatViewIsometric', 'layers', 'app.fab.seatViewIsometric', { stays: true }),
+  act('seatViewFlat', 'grid_view', 'app.fab.seatViewFlat', { stays: true }),
+  act('seatViewTabletop', 'tablet', 'app.fab.seatViewTabletop', { stays: true }),
+  act('seatViewFollow', 'hdr_auto', 'app.fab.seatViewFollow', { stays: true }),
   act('turnNext', 'chevron_right', 'feature.turnOrder.next', { audience: 'gameMaster' }),
   act('turnPrev', 'chevron_left', 'feature.turnOrder.prev', { audience: 'gameMaster' }),
   act('releaseOwnership', 'key_off', 'app.fab.releaseOwnership', { audience: 'gameMaster' }),
@@ -582,9 +592,15 @@ export function isLeftOutOfBuild(key: string, experimental: boolean = AXE_EXPERI
   return !experimental && EXPERIMENTAL_COMMANDS.has(key);
 }
 
-/** The command that goes by this name, or null where no such command exists in this version. */
+/**
+ * The commands that go by another name now, by the name an arrangement or a hotbar kept from before may
+ * hold them under.
+ */
+const RENAMED: ReadonlyMap<string, string> = new Map([['viewMode', 'tabletopDisplay']]);
+
+/** The command that goes by this name, or went by it once, or null where no such command exists in this version. */
 export function menuCommandOf(key: string): MenuCommand | null {
-  return BY_KEY.get(key) ?? null;
+  return BY_KEY.get(RENAMED.get(key) ?? key) ?? null;
 }
 
 const BY_PANEL: ReadonlyMap<string, MenuCommand> = new Map(
@@ -674,6 +690,7 @@ export const SMALL_SCREEN_ABSENT: ReadonlySet<string> = new Set([
   'widgetConnectionQuality',
   'widgetMiniPlayer',
   'widgetPlaceDock',
+  'widgetSeatView',
   'npcBar',
   'toolbarFollowsTurn',
   'panelLayouts',

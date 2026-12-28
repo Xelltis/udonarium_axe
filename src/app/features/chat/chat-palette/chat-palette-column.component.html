@@ -131,6 +131,21 @@
       >
         <i class="material-icons">badge</i>
       </button>
+      @if (viewMode() === 'palette') {
+        <button
+          #lookButton
+          [class]="toolClass"
+          type="button"
+          data-testid="palette-look"
+          aria-haspopup="dialog"
+          [attr.aria-expanded]="lookPanel.isOpen()"
+          [title]="'feature.chat.palette.look.open' | transloco"
+          [attr.aria-label]="'feature.chat.palette.look.open' | transloco"
+          (click)="lookPanel.toggle(lookButton)"
+        >
+          <i class="material-icons">tune</i>
+        </button>
+      }
     }
     @if (mayEdit()) {
       <button
@@ -170,7 +185,7 @@
     @for (found of foundLines(); track found.result.row.lineIndex; let i = $index) {
       @let result = found.result;
       <div
-        class="text-ui-text hover:bg-ui-hover group box-border flex min-h-6.75 cursor-pointer break-inside-avoid items-stretch select-none pointer-coarse:min-h-11"
+        class="text-ui-text hover:bg-ui-hover group box-border flex cursor-pointer break-inside-avoid items-stretch select-none"
         role="option"
         [paletteLineCarry]="result.row"
         [paletteLineCarry.piece]="piece()"
@@ -181,13 +196,12 @@
         (click)="pickSearchResult(result, $event)"
         (contextmenu)="onPaletteRowMenu(result.row, $event)"
       >
-        <span
-          class="min-w-0 flex-1 self-center py-0.75 pl-2.25 text-[13px]/normal wrap-anywhere"
-          [title]="result.row.text"
-        >
-          <ng-container [ngTemplateOutlet]="marked" [ngTemplateOutletContext]="{ segments: found.name }" />
+        <span class="min-w-0 flex-1 self-center pl-2.25" [class]="classes().line" [title]="result.row.text">
+          <span [class]="classes().name"
+            ><ng-container [ngTemplateOutlet]="marked" [ngTemplateOutletContext]="{ segments: found.name }"
+          /></span>
           @if (found.formula.length > 0) {
-            <span class="text-ui-muted float-right pt-px pl-2 text-right text-[12px]">
+            <span class="text-ui-muted text-[12px]" [class]="classes().formula">
               <ng-container [ngTemplateOutlet]="marked" [ngTemplateOutletContext]="{ segments: found.formula }" />
             </span>
           }
@@ -199,17 +213,20 @@
             >{{ result.heading }}</span
           >
         }
-        <button
-          type="button"
-          data-testid="palette-line-send"
-          tabindex="-1"
-          class="text-ui-muted group-hover:text-ui-accent hover:bg-ui-accent-solid m-0 flex w-7.5 shrink-0 cursor-pointer items-center justify-center rounded-none border-none bg-transparent p-0 opacity-60 group-hover:opacity-100 hover:text-white! hover:shadow-none pointer-coarse:w-13 pointer-coarse:opacity-100 [&_.material-icons]:text-[15px]!"
-          [title]="'feature.chat.palette.sayNow' | transloco"
-          [attr.aria-label]="'feature.chat.palette.sayNowOf' | transloco: { name: result.row.text }"
-          (click)="$event.stopPropagation(); said.emit({ row: result.row, byTouch: byFinger($event) })"
-        >
-          <i class="material-icons" aria-hidden="true">send</i>
-        </button>
+        @if (look.sendMark()) {
+          <button
+            type="button"
+            data-testid="palette-line-send"
+            [class]="classes().mark"
+            tabindex="-1"
+            class="text-ui-muted group-hover:text-ui-accent hover:bg-ui-accent-solid m-0 flex w-7.5 shrink-0 cursor-pointer items-center justify-center rounded-none border-none bg-transparent p-0 opacity-60 group-hover:opacity-100 hover:text-white! hover:shadow-none pointer-coarse:w-13 pointer-coarse:opacity-100 [&_.material-icons]:text-[15px]!"
+            [title]="'feature.chat.palette.sayNow' | transloco"
+            [attr.aria-label]="'feature.chat.palette.sayNowOf' | transloco: { name: result.row.text }"
+            (click)="$event.stopPropagation(); said.emit({ row: result.row, byTouch: byFinger($event) })"
+          >
+            <i class="material-icons" aria-hidden="true">send</i>
+          </button>
+        }
       </div>
     } @empty {
       <ui-empty-state
@@ -248,6 +265,7 @@
   (picked)="press($event)"
   (said)="said.emit($event)"
   (scrolled)="keepScroll($event)"
+  (tabMenu)="openTabMenu($event.tab, $event.event)"
 />
 
 @if (viewMode() === 'character') {
@@ -297,3 +315,5 @@
     ></textarea>
   }
 </div>
+
+<palette-look-panel #lookPanel [hasTabs]="listView.tabs().length > 0" />

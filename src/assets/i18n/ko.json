@@ -1177,7 +1177,8 @@
         "multiDirectionHint": "테이블을 위에서 볼 때만 여러 방향으로 표시합니다.",
         "unknownSpeaker": "???",
         "trySpeaker": "누구로 재생",
-        "trySpeakerNobody": "지정 안 함"
+        "trySpeakerNobody": "지정 안 함",
+        "multiDirectionWhere": "사방의 자리를 향해 낼지는 ‘화면 보기 방식’에서 탁상 디스플레이를 고르면 정할 수 있습니다."
       },
       "cutInEditor": {
         "tabBasic": "기본 설정",
@@ -2676,8 +2677,8 @@
         "portraitsMoved": "스탠딩 순서를 바꿨습니다",
         "portraitsMovedLines": "스탠딩 순서를 바꿨습니다. 팔레트의 번호 {{lines}}곳도 같은 그림에 맞췄습니다",
         "arrangePortraitsHint": "스탠딩을 크게 늘어놓고 순서 변경·폴더 분류·일괄 삭제를 합니다",
-        "novelSize": "노벨 모드에서의 크기",
-        "novelSizeHint": "방의 모든 화면에서 이 캐릭터가 노벨 모드에 서는 크기 (더블클릭하면 100%)"
+        "novelSize": "스탠딩 크기",
+        "novelSizeHint": "방의 모든 화면에서 이 캐릭터가 채팅과 노벨 모드에 서는 크기 (더블클릭하면 100%)"
       },
       "settingsTab": {
         "inventorySetting": "인벤토리 설정",
@@ -3980,10 +3981,6 @@
         "zocAlways": "ZOC 상시 표시",
         "zocAlwaysHint": "선택한 말에 대한 ZOC를 계속 표시",
         "zocHint": "NPC 여부가 다른 말을 적으로 보고, 그 주위 칸이 이동을 방해합니다. 자신에게 보이지 않는 말은 ZOC를 만들지 않습니다.",
-        "recommendedView": "권장 뷰",
-        "recommendedView_perspective": "3D (비스듬히 보기)",
-        "recommendedView_flat": "2D (위에서 보기)",
-        "recommendedViewHint": "이 테이블을 어느 쪽으로 보는 것이 좋은지를 나타냅니다. 메뉴의 시점이 \"자동\"인 사람은 이를 따르고, 직접 시점을 고른 사람은 그대로 유지됩니다.",
         "sectionBackgroundLayers": "레이어",
         "backgroundLayerHint": "테이블 이미지의 아래, 또는 위를 흐릅니다. 뒤에서부터 겹쳐지며 아래 레이어가 비쳐 보입니다. 이미지는 상하좌우로 이어 붙이며, 판면 밖으로 나간 부분은 잘립니다. 배치를 뒤쪽으로 하면 탁자 뒤 화면 전체에 가로로 긴 그림을 이어 붙이고, 카메라를 돌리거나 움직이면 조금 따라옵니다. 반응이 작을수록 멀리, 클수록 가까이 보이므로 여러 장 겹치면 깊이가 생깁니다.",
         "backgroundLayerAdd": "+ 레이어 추가",
@@ -4434,7 +4431,8 @@
           "lightMotion": "조명 움직임",
           "lightMotionOwn": "분위기대로",
           "fog": "전장의 안개를 씌운 상태로 시작",
-          "traps": "함정"
+          "traps": "함정",
+          "climb": "지형 위에 오르기"
         },
         "actions": {
           "generate": "생성",
@@ -4654,6 +4652,16 @@
           "alarm": "경보선",
           "rune": "폭발의 문장",
           "roll": "회피"
+        },
+        "climb": {
+          "own": "물체마다",
+          "all": "모두 오를 수 있음",
+          "none": "모두 오를 수 없음"
+        },
+        "climbHint": {
+          "own": "집이나 성벽 위에는 오를 수 없고, 도시 건물·나무·바위 위에는 오를 수 있습니다",
+          "all": "집 지붕이나 산 위에도 말이 올라갈 수 있습니다",
+          "none": "말이 어떤 물체 위에도 올라가지 않습니다. 다리는 건널 수 있고 나뭇가지 아래는 지나갈 수 있습니다"
         }
       },
       "groundBrush": {
@@ -4739,56 +4747,67 @@
         "fire": "발동",
         "cancel": "중지"
       },
-      "displaySetting": {
-        "title": "탁상 디스플레이",
-        "intro": "큰 디스플레이를 여러 명이 둘러싸고 보는 오프라인 세션용 설정입니다. 아래의 권장 설정을 켜면 실측을 제외한 대부분이 들어갑니다.",
-        "sectionView": "시점",
-        "seatView": "내 시점",
-        "viewMode_auto": "자동 (탁자를 따름)",
-        "viewMode_perspective": "3D (비스듬히)",
-        "viewMode_isometric": "아이소메트릭 (비스듬히 위에서, 원근 없음)",
-        "viewMode_flat": "2D (바로 위에서)",
-        "nowFlat": "지금은 2D (바로 위에서) 보고 있습니다",
-        "nowPerspective": "지금은 3D (비스듬히) 보고 있습니다",
-        "nowIsometric": "지금은 아이소메트릭 (비스듬히 위에서, 원근 없음)으로 보고 있습니다",
-        "tableRecommend": "이 탁자의 권장",
-        "tableRecommendsFlat": "2D (바로 위에서 보기)를 권장",
-        "sectionPieces": "말 표시",
-        "pieceImageInCell": "말 이미지를 칸 안에 맞춤",
-        "pieceImageInCellHint": "위에서 내려다보는 동안 키 큰 그림이 칸을 벗어나지 않습니다. 뒤쪽 말이 가려지지 않습니다. 3D로 보는 동안에는 적용되지 않습니다.",
-        "sectionAround": "다방향 표시",
-        "sectionReach": "메뉴와 조작",
-        "sectionRealSize": "실측 표시",
-        "scopeOwn": "이 화면만",
-        "scopeRoom": "방·GM",
-        "scopeTable": "탁자·GM",
-        "whenFlat": "2D일 때",
-        "sectionTopDown": "위에서 내려다볼 때의 표시",
-        "topDown_northUp": "북쪽을 위로 고정",
-        "topDown_bare": "말의 받침대와 그림자 숨기기",
-        "topDown_labelsBelow": "이름과 바를 말 아래에 표시",
-        "topDownHint": "위에서 내려다보는 동안에만 적용되며 이 화면에만 저장됩니다. 1인칭이나 3인칭으로 보는 동안에는 적용되지 않습니다. 받침대를 숨겨도 타깃과 방향 표시는 남습니다."
+      "seatView": {
+        "title": "화면 보기 방식",
+        "open": "화면 보기 방식 열기",
+        "view_perspective": "3D",
+        "view_flat": "2D",
+        "view_tabletop": "탁상 디스플레이",
+        "viewHint_perspective": "비스듬히 입체로",
+        "viewHint_flat": "바로 위에서 지도처럼",
+        "viewHint_tabletop": "화면을 눕혀 둘러앉기",
+        "name_perspective": "3D",
+        "name_isometric": "3D(아이소메트릭)",
+        "name_flat": "2D",
+        "name_tabletop": "탁상 디스플레이",
+        "recommended": "추천",
+        "follows": "추천({{view}})대로 보고 있습니다. 추천이 바뀌면 함께 바뀝니다.",
+        "chosen": "직접 고른 보기 방식({{view}})입니다. 어느 테이블에서도 그대로입니다.",
+        "follow": "추천({{view}})으로 되돌리기",
+        "throughPiece": "지금은 말의 시점이나 말을 따라가는 시점으로 보고 있습니다. 여기서 고른 방식은 테이블로 돌아오면 적용됩니다.",
+        "fine": "{{view}}의 세부 설정",
+        "isometric": "원근 없애기(아이소메트릭)",
+        "orthographic": "원근 없애기",
+        "forgetFine": "세부 설정을 처음으로 되돌리기",
+        "ownOnly": "바뀌는 것은 이 화면뿐입니다. 다른 사람의 화면은 바뀌지 않습니다.",
+        "recommendation": "이 테이블의 추천",
+        "recommend_perspective": "3D(비스듬히)",
+        "recommend_flat": "2D(바로 위에서)",
+        "recommendHint": "추천에 맞춘 사람의 화면만 바뀝니다. 직접 고른 사람의 화면은 바뀌지 않습니다.",
+        "turnedNotice": "추천 보기 방식이 ‘{{view}}’(으)로 바뀌어 화면을 전환했습니다.",
+        "turnBack": "{{view}}(으)로 되돌리기",
+        "lookNotice": "추천 표시 방식이 ‘{{look}}’(으)로 바뀌었습니다.",
+        "lookBack": "이전 표시 방식으로 되돌리기",
+        "lookPlain": "기본 표시",
+        "around": "사방의 자리를 향하게",
+        "look_northUp": "북쪽을 위로 고정",
+        "look_bare": "말의 받침대와 그림자 숨기기",
+        "look_labelsBelow": "이름과 바를 말 아래에 표시",
+        "reach": "메뉴와 조작",
+        "realSize": "실측 표시",
+        "lookShort_northUp": "북쪽을 위로 고정",
+        "lookShort_bare": "받침대와 그림자 숨기기",
+        "lookShort_labelsBelow": "이름과 바를 아래에",
+        "ownWhereFlat": "2D를 추천하는 테이블에서는 직접 고른 방식({{view}})이 됩니다.",
+        "chosenWhereFlat": "직접 고른 보기 방식({{view}})입니다. 3D를 추천하는 테이블에서는 3D가 됩니다.",
+        "followsLook": "위 세 가지는 테이블의 추천에 맞추기",
+        "advisedLook": "이 테이블의 추천은 ‘{{look}}’입니다.",
+        "advisedNone": "이 테이블에는 추천 표시 방식이 없습니다.",
+        "onlyWhereFlat": "3D를 추천하는 테이블은 3D로 보기",
+        "recommendLook": "바로 위에서 볼 때의 표시 방식도 추천하기",
+        "short_perspective": "3D",
+        "short_flat": "2D",
+        "short_tabletop": "탁상",
+        "hideWidget": "보기 방식 전환 숨기기",
+        "widgetHead": "보기",
+        "followShort": "추천({{view}})",
+        "followHint": "GM이 테이블마다 정한 추천에 맞추기",
+        "followAll": "2D 테이블도 추천에 맞추기",
+        "lookHead": "바로 위에서 본 표시"
       },
-      "topDownLook": {
-        "advise": "이 테이블에서 권하는 표시",
-        "adviseHint": "위에서 내려다보는 사람에게만 적용됩니다. 권장 뷰가 3D인 테이블에서도 쓸 수 있습니다. 따를지는 각자가 탁상 디스플레이의 \"테이블의 권장\"에서 고릅니다.",
-        "adviceHere": "이 테이블의 권장: {{look}}",
-        "adviceNone": "이 테이블에는 권장이 없습니다",
-        "following": "권장에 따라 보고 있습니다",
-        "notFollowing": "자신의 표시로 보고 있습니다",
-        "follow": "이 테이블에서 따르기",
-        "stopFollowing": "따르지 않기",
-        "treatment": "테이블의 권장",
-        "treatment_ask": "그때마다 묻기",
-        "treatment_always": "항상 따르기",
-        "treatment_never": "따르지 않기",
-        "treatmentHint": "\"그때마다 묻기\"에서는 권장이 있는 테이블을 위에서 내려다볼 때 따를지를 화면 아래에서 묻습니다. 따르는 것은 그 테이블에 있는 동안뿐이며, 페이지를 다시 읽으면 원래대로 돌아갑니다.",
-        "plain": "셋 다 쓰지 않음",
-        "short_northUp": "북쪽을 위로 고정",
-        "short_bare": "받침대와 그림자 숨기기",
-        "short_labelsBelow": "이름과 바를 아래에",
-        "askNotice": "이 테이블에서는 위에서 내려다볼 때의 표시로 \"{{look}}\"을(를) 권하고 있습니다.",
-        "changedNotice": "이 테이블의 권장이 \"{{look}}\"(으)로 바뀌었습니다. 권장에 따라 표시하고 있습니다."
+      "displaySetting": {
+        "pieceImageInCell": "말 이미지를 칸 안에 맞춤",
+        "pieceImageInCellHint": "위에서 내려다보는 동안 키 큰 그림이 칸을 벗어나지 않습니다. 뒤쪽 말이 가려지지 않습니다. 3D로 보는 동안에는 적용되지 않습니다."
       },
       "trigger": {
         "unnamed": "장치",
@@ -4940,16 +4959,13 @@
       "tab_utility": "유틸리티",
       "uiTab_shared": "공통",
       "uiTab_skin": "스킨",
-      "uiTab_tabletop": "탁상",
+      "uiTab_tabletop": "보기 방식",
       "characterImportHint": "외부 캐릭터 시트 보관소에서 말을 가져옵니다. 가져온 말은 탁자에 놓이고 다른 참가자에게도 전달됩니다.",
       "moveStrict": "엄밀한 이동",
       "moveStrictHint": "말을 집어 올리면 포인터 위치까지의 최단 경로가 선으로 표시됩니다. 말은 그 선을 따라 내려놓이므로 손이 흔들려도 돌아간 것으로 계산하지 않습니다. 벽과 출입 금지 칸은 넘을 수 없고, 이동력이 닿지 않는 곳까지는 선이 뻗지 않습니다. 움직이는 모습은 방의 모든 사람에게 보입니다. 이동력 항목이 없는 말은 지금까지처럼 어디에나 놓을 수 있습니다. GM만은 Shift를 누른 채로 집으면 경로를 그리지 않고 그대로 옮길 수 있습니다. 경로를 그리는 동안 스페이스를 누르면 뛰어넘기로 바뀌어, 오를 수 없는 지형 외에는 높이에 상관없이 목적지로 고를 수 있습니다. 말은 앞 칸에서 뛰어올라 착지합니다.",
-      "flatTableHint": "테이블을 바로 위에서 볼 때만 적용됩니다.",
-      "orthographicProjection": "원근 없애기 (화면을 눕혀 둘러앉을 때)",
       "hoverDetailPlacement": "말 상세 표시",
       "hoverDetailPlacement_piece": "말 근처에 표시(기존)",
       "hoverDetailPlacement_screen-edges": "화면 가장자리에 4방향 표시(편집 불가)",
-      "sectionFlatMenu": "메뉴가 열리는 방식",
       "tabletopMenuStyle": "컨텍스트 메뉴",
       "tabletopMenuStyle_standard": "일반",
       "tabletopMenuStyle_four-way": "4방향",
@@ -4970,8 +4986,6 @@
       "multiAnglePieceRevolutionSeconds": "말 본체의 한 바퀴 회전 시간",
       "multiAnglePauseSeconds": "90° 회전 후 정지 시간",
       "seconds": "초",
-      "sectionRealSize": "실제 크기 표시",
-      "realSizeHint": "화면 실측과 한 칸의 실제 크기, 화면 고정은 이 브라우저에만 적용되며 다른 참가자에게 전달되지 않습니다.",
       "viewLock": "화면 고정 (이동·확대·회전 정지)",
       "realSize": "한 칸을 실제 크기로 표시",
       "realSizeCalibrate": "실측 재조정",
@@ -4983,12 +4997,6 @@
       "realSizeReset": "이 기기의 설정을 초기화",
       "tab_ui": "UI",
       "sharedHint": "방의 모든 사람에게 적용되며 GM만 변경할 수 있습니다.",
-      "aroundTableHint": "이 화면에만 적용됩니다. 큰 디스플레이를 여러 명이 둘러싸고 보는 오프라인 세션용 설정입니다. 탁상 디스플레이의 탁상 모드를 켜면 실측을 제외한 대부분이 들어갑니다.",
-      "tabletopRecommended": "탁상 디스플레이용 권장 설정 켜기",
-      "tabletopRecommendedHint": "아래 항목을 한꺼번에 권장값으로 맞추고 이 화면을 2D 표시로 바꿉니다. 끄면 항목은 기본값으로 돌아가고 시점은 그대로입니다. 실측과 방이 답하는 \"말 이미지를 칸 안에 넣기\"는 포함되지 않습니다.",
-      "sectionPieceLabels": "말을 보여주는 방식",
-      "sectionTicker": "외곽 티커",
-      "sectionScreenAndWindows": "화면과 창",
       "sectionView3d": "3D 표시",
       "imageBillboard": "말 이미지를 항상 카메라 쪽으로",
       "sectionAilmentLooks": "상태 이상의 외형",
@@ -5003,12 +5011,10 @@
       "pieceGaugeNamesHint": "리소스 이름을 쉼표로 구분해 나열하면 그 이름의 항목이 모든 말의 머리 위에 막대로 표시됩니다. 시트의 상세 설정에서 「말에 막대 표시」를 끈 항목은 표시되지 않습니다. 비워 두면 항목마다의 설정만으로 정해집니다.",
       "tickerHint": "채팅 입력란의 \"티커\" 버튼을 켜고 보낸 발언을 화면 네 변으로 흘려보냅니다.",
       "sectionMeasure": "화면 실측",
-      "measureHint": "ID-1 규격 카드를 자로 삼아 이 화면의 실제 크기를 측정합니다. 측정값은 이 화면의 이번 세션에만 남습니다.",
-      "realSizeWhere": "실제 크기로 표시하려면 먼저 유틸리티에서 화면을 측정해 주세요.",
+      "measureHint": "ID-1 규격 카드를 자로 삼아 이 화면의 실제 크기를 측정합니다. 측정값은 이 화면의 이번 세션에만 남습니다. 실측으로 표시되는 것은 탁상 디스플레이로 보는 동안입니다.",
       "realSizeCellMm": "한 칸의 실제 크기",
       "realSizeSummary": "한 칸 = {{mm}}mm ({{inches}}인치) = {{distance}}{{unit}}",
       "realSizeSummaryPlain": "한 칸 = {{mm}}mm ({{inches}}인치)",
-      "forgetOwnDisplay": "이 화면의 설정 지우기",
       "panelRotation": "창을 90°씩 회전할 수 있게 하기",
       "panelRotationHint": "공통 창의 제목 표시줄에 회전 버튼이 나타납니다. 테이블을 둘러싼 각자의 방향으로 돌려 놓을 수 있습니다.",
       "tickerEnabled": "가장자리 티커 표시",
@@ -5107,7 +5113,8 @@
       "moveKindsPlaceholder": "예: 전력:3:,보통:1:,제한:1:3",
       "moveKindsHint": "「이름:배율:상한(m)」을 쉼표로 구분해 나열합니다. 이동력에 배율을 곱하고, 상한을 적은 종류는 그 거리까지로 합니다. 상한이 필요 없으면 비워 둡니다. 맨 앞 종류가 기본이며, 경로를 정해 움직일 때 띠에서 바꿀 수 있습니다. 비워 두면 이동력대로의 한 종류만 씁니다.",
       "pathMove": "그리드 없는 탁자에서는 경로를 꺾은선으로 긋기",
-      "pathMoveHint": "그리드가 없는 탁자에서는 이동 계획을 칸이 아니라 꺾은선으로 긋고, 길이를 미터로 셉니다. 지형과 교전 구역에서 멈추는 것은 칸 탁자와 같습니다. 칸 탁자의 이동은 바뀌지 않습니다."
+      "pathMoveHint": "그리드가 없는 탁자에서는 이동 계획을 칸이 아니라 꺾은선으로 긋고, 길이를 미터로 셉니다. 지형과 교전 구역에서 멈추는 것은 칸 탁자와 같습니다. 칸 탁자의 이동은 바뀌지 않습니다.",
+      "seatViewWhere": "이 화면에서 테이블을 보는 방식(3D, 2D, 탁상 디스플레이, 사방의 자리를 향한 설정, 실측 표시)은 ‘화면 보기 방식’에 모여 있습니다."
     },
     "skin": {
       "title": "화면 색(스킨)",
@@ -5832,6 +5839,7 @@
         "putPieceAway": "{{name}}의 팔레트 닫기",
         "speak": "말하기",
         "speakAs": "{{name}}(으)로 쓰기",
+        "speakAsHint": "{{name}}(으)로 쓰기. 팔레트를 바꾸면 바꾼 말로 씁니다",
         "speakAsSelf": "자신으로 돌아가 쓰기",
         "empty": "이 말의 팔레트에는 아직 줄이 없습니다",
         "emptyToWrite": "아직 줄이 없습니다. 연필 버튼으로 쓸 수 있습니다",
@@ -5851,7 +5859,22 @@
         "panelTitleMany": "{{name}} 외 {{count}}개의 채팅 팔레트",
         "close": "닫기",
         "closeOthers": "다른 팔레트 닫기",
-        "closeAll": "모두 닫기"
+        "closeAll": "모두 닫기",
+        "look": {
+          "title": "팔레트 표시",
+          "open": "팔레트 표시 바꾸기",
+          "layout": "배치",
+          "layout_named": "표준",
+          "layoutHint_named": "이름을 왼쪽에, 식을 오른쪽에 표시합니다",
+          "layout_dense": "컴팩트",
+          "layoutHint_dense": "줄을 적은 그대로 촘촘하게 표시합니다",
+          "wraps": "긴 줄 바꿈",
+          "sendMark": "줄 오른쪽에 보내기 버튼 표시",
+          "sendMarkHint": "숨겨도 같은 줄을 연달아 두 번 누르면 보낼 수 있습니다",
+          "wrapsTabs": "탭 줄 바꿈"
+        },
+        "startTabRow": "이 탭부터 다음 줄로",
+        "endTabRow": "윗줄로 되돌리기"
       },
       "messageSetting": {
         "sectionChatTools": "채팅 도구",
@@ -5910,7 +5933,9 @@
         "richInput": "서식 입력란 사용",
         "richInputTooltip": "채팅 입력란에서 굵은 글씨, 색, 루비를 보낸 뒤의 모습 그대로 쓰고, 표기를 종류별로 색으로 구분하며, 효과가 없는 표기에 표시를 합니다. 끄면 표기를 그대로 입력하는 입력란이 됩니다. 이 화면만의 설정입니다",
         "paletteInChat": "채팅에 채팅 팔레트 표시",
-        "paletteInChatTooltip": "채팅 창에 말의 채팅 팔레트를 표시합니다. 줄을 누르면 그 말의 발언으로 입력란에 들어가고, 줄 오른쪽 끝의 버튼을 누르면 한 번에 보냅니다. 이 화면만의 설정입니다"
+        "paletteInChatTooltip": "채팅 창에 말의 채팅 팔레트를 표시합니다. 줄을 누르면 그 말의 발언으로 입력란에 들어가고, 줄 오른쪽 끝의 버튼을 누르면 한 번에 보냅니다. 이 화면만의 설정입니다",
+        "characterSize": "캐릭터별 크기",
+        "characterSizeHint": "위 크기에 곱해집니다. 노벨 모드와 같은 배율이며 이 기기의 화면에만 적용됩니다"
       },
       "systemAvatar": {
         "title": "시스템쨩",
@@ -6600,10 +6625,6 @@
         "leave": "혼자 읽기",
         "detached": "혼자 읽고 있습니다",
         "rejoin": "따라가기로 돌아가기"
-      },
-      "portraitSize": {
-        "all": "전체",
-        "reset": "100%로 되돌리기"
       }
     },
     "mapEditor": {
@@ -9998,9 +10019,15 @@
         },
         "viewpoint": {
           "name": "시점과 테이블 조작",
-          "summary": "테이블을 둘러보고, 다가가고, 바로 위에서 보는(2D 표시) 것을 전환합니다.",
+          "summary": "테이블을 둘러보고 다가가는 조작입니다.",
           "way": "빈 곳을 왼쪽 버튼으로 드래그하면 평행 이동, 오른쪽 버튼으로 드래그하면 회전, 휠로 확대합니다.",
           "keywords": "카메라 줌 2D 3D 시점 내려다보기 확대"
+        },
+        "seatView": {
+          "name": "화면 보기 방식",
+          "summary": "테이블을 3D, 2D, 탁상 디스플레이 중 무엇으로 볼지 이 화면에서만 고릅니다. 고르지 않으면 GM의 추천대로 보입니다.",
+          "way": "세 그림 중 하나를 누릅니다. ‘추천으로 되돌리기’를 누르면 다시 GM의 추천을 따릅니다. 테이블 위의 작은 바에서도 한 번에 전환됩니다.",
+          "keywords": "2D 3D 아이소메트릭 시점 보기 내려다보기 전환 추천"
         },
         "panels": {
           "name": "패널 다루기",
@@ -10084,12 +10111,13 @@
         "tabletopDisplay": {
           "name": "탁상 디스플레이",
           "summary": "화면을 책상에 눕혀 둘러앉아 노는 방식을 위해 이름과 패널의 방향을 자리에 맞춥니다.",
-          "keywords": "태블릿 회전 90도 대면 오프라인 세션"
+          "keywords": "태블릿 회전 90도 대면 오프라인 세션",
+          "way": "‘화면 보기 방식’에서 ‘탁상 디스플레이’를 누릅니다. 속도와 실측은 아래 세부 설정에서 바꿉니다."
         },
         "topDownLook": {
           "name": "위에서 내려다볼 때의 표시",
           "summary": "2D로 보는 동안 북쪽을 위로 고정, 말의 받침대와 그림자 숨기기, 이름과 바를 말 아래에 표시를 이 화면에서만 고를 수 있습니다.",
-          "way": "'탁상 디스플레이'의 '위에서 내려다볼 때의 표시'에서 세 가지를 따로 켜고 끕니다.",
+          "way": "‘화면 보기 방식’에서 2D나 탁상 디스플레이를 고르고, 세부 설정에서 세 가지를 따로 켜고 끕니다.",
           "keywords": "2D 위 내려다보기 북쪽 고정 회전 받침대 그림자 이름 바 아래"
         },
         "mobile": {
@@ -10398,7 +10426,7 @@
           "name": "채팅 팔레트",
           "summary": "캐릭터마다 자주 쓰는 발언과 판정을 늘어놓고 누르기만 하면 보냅니다.",
           "way": "말을 우클릭하고 「채팅 팔레트 표시」을(를) 고릅니다.",
-          "keywords": "팔레트 정형문 매크로 기능"
+          "keywords": "팔레트 정형문 매크로 기능 컴팩트 줄바꿈 탭"
         },
         "vote": {
           "name": "투표·점호",
@@ -16982,12 +17010,6 @@
       "switchMarksHidden": "스위치 마크: 숨김 (클릭하면 표시)",
       "faintConcealedShown": "숨긴 것을 흐리게 보기: 표시 중 (클릭하면 숨김)",
       "faintConcealedHidden": "숨긴 것을 흐리게 보기: 숨김 (클릭하면 표시)",
-      "viewFlat": "2D 표시(클릭하면 자동)",
-      "viewPerspective": "3D 표시(클릭하면 아이소메트릭)",
-      "viewIsometric": "아이소메트릭 표시(클릭하면 2D)",
-      "viewAutoFlat": "시점: 자동 (2D)",
-      "viewAutoPerspective": "시점: 자동 (3D)",
-      "tabletopDisplay": "탁상 디스플레이",
       "skin": "스킨",
       "display": "표시",
       "widgets": "위젯",
@@ -17046,7 +17068,14 @@
         "targetList": "타깃",
         "visualNovel": "노벨 모드"
       },
-      "sceneSwitch": "장면 전환"
+      "sceneSwitch": "장면 전환",
+      "seatView": "화면 보기 방식",
+      "seatViewPerspective": "3D로 보기",
+      "seatViewFlat": "2D로 보기",
+      "seatViewTabletop": "탁상 디스플레이로 하기",
+      "seatViewIsometric": "아이소메트릭으로 보기",
+      "seatViewFollow": "추천대로 보기",
+      "seatViewWidget": "보기 방식 전환"
     },
     "restoreWhileReplayBoard": "기록의 판면을 비추는 동안에는 이전 테이블을 복원할 수 없습니다. \"탁상으로 되돌리기\"로 돌아온 뒤 복원해 주세요",
     "saveWhileReplayBoard": "기록의 판면을 비추는 동안에는 방을 저장할 수 없습니다. \"탁상으로 되돌리기\"로 돌아온 뒤 저장해 주세요(수록 중에는 끼워 넣거나 파기한 뒤에)",
@@ -18041,6 +18070,10 @@
         "count": "{{shown}}개 중 {{ticked}}개 선택 중",
         "elsewhere": "다른 태그에 {{count}}개"
       }
+    },
+    "portraitSize": {
+      "all": "전체",
+      "reset": "100%로 되돌리기"
     }
   }
 }

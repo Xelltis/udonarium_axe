@@ -16,6 +16,7 @@ export interface WidgetVisibility {
   readonly placeDock: boolean;
   readonly turnBar: boolean;
   readonly progressClocks: boolean;
+  readonly seatView: boolean;
 }
 
 const DEFAULT_VISIBILITY: WidgetVisibility = {
@@ -32,6 +33,7 @@ const DEFAULT_VISIBILITY: WidgetVisibility = {
   placeDock: true,
   turnBar: true,
   progressClocks: true,
+  seatView: true,
 };
 
 /**
@@ -68,6 +70,7 @@ export function parseWidgetVisibility(raw: string | null): WidgetVisibility {
       turnBar: typeof parsed.turnBar === 'boolean' ? parsed.turnBar : DEFAULT_VISIBILITY.turnBar,
       progressClocks:
         typeof parsed.progressClocks === 'boolean' ? parsed.progressClocks : DEFAULT_VISIBILITY.progressClocks,
+      seatView: typeof parsed.seatView === 'boolean' ? parsed.seatView : DEFAULT_VISIBILITY.seatView,
     };
   } catch {
     return DEFAULT_VISIBILITY;
@@ -92,6 +95,8 @@ export class WidgetVisibilityService {
   readonly turnBar = signal(this.restored.turnBar);
   /** Whether the clocks of progress are shown while there are any for this seat to see. */
   readonly progressClocks = signal(this.restored.progressClocks);
+  /** Whether the switch of how this seat looks at the table is shown. */
+  readonly seatView = signal(this.restored.seatView);
 
   constructor() {
     effect(() => {
@@ -109,6 +114,7 @@ export class WidgetVisibilityService {
         placeDock: this.placeDock(),
         turnBar: this.turnBar(),
         progressClocks: this.progressClocks(),
+        seatView: this.seatView(),
       };
       writeLocal(STORAGE_KEYS.widgets, JSON.stringify({ ...state, review: DEFAULTS_REVIEW }));
     });
@@ -172,5 +178,10 @@ export class WidgetVisibilityService {
   /** Shows or hides the line of whose turns come, which is drawn while the turn order runs. Remembered in this browser. */
   toggleTurnBar(): void {
     this.turnBar.update((visible) => !visible);
+  }
+
+  /** Shows or hides the switch of how this seat looks at the table. Remembered in this browser. */
+  toggleSeatView(): void {
+    this.seatView.update((visible) => !visible);
   }
 }

@@ -138,9 +138,9 @@ export function aimedAt(
  * of them, and from the second onwards the commands that would act on the speaker are taken out,
  * or the speaker would take the same damage once per target.
  *
- * A line set off as a macro is written to be filled in, so a reference nothing answers is emptied out
- * of it. One written or put in a chat box, a palette's line among them, has it `kept` as typed, for
- * the reader to see what went unanswered. Said by no piece, a line aimed at nobody is left as typed.
+ * A line set off as a macro, and one of a palette, is written to be filled in, so a reference nothing
+ * answers is emptied out of it. One typed into a chat box has it `kept`, for the reader to see what went
+ * unanswered. Said by no piece, a line aimed at nobody is left as typed.
  */
 export function buildMacroMessage(
   character: GameCharacter | null,

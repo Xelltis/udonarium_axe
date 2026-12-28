@@ -1087,6 +1087,18 @@ describe('OverviewPanelComponent', () => {
         expect(slider()!.value).toBe('12');
       });
 
+      it('is filled up to what is left, and to where it is dragged before that is written', () => {
+        fixture.detectChanges();
+        const filled = () => ['--min', '--max', '--val'].map((name) => slider()!.style.getPropertyValue(name));
+        expect(filled()).toEqual(['0', '20', '12']);
+
+        drag(5, false);
+        expect(filled()).toEqual(['0', '20', '5']);
+
+        drag(7, true);
+        expect(filled()).toEqual(['0', '20', '7']);
+      });
+
       it('shows where the slider is being dragged in the box and writes nothing yet', async () => {
         fixture.detectChanges();
 

@@ -6,22 +6,26 @@ import {
   Component,
   computed,
   DestroyRef,
+  effect,
   ElementRef,
   inject,
   Injector,
   input,
   output,
   signal,
+  untracked,
   viewChild,
 } from '@angular/core';
 import { PieceNameService } from '@axe/application/character/piece-name.service';
 import type { PaletteLinePicked } from '@axe/application/chat/chat-palette-registry.service';
 import { TRANSLATE_FN } from '@axe/application/i18n/translate.token';
+import { RolePermissionService } from '@axe/application/permission/role-permission.service';
 import { ObjectChangeService } from '@axe/application/sync/object-change.service';
 import { VisionService } from '@axe/application/tabletop/vision.service';
 import { TurnOrderService } from '@axe/application/turn/turn-order.service';
 import { ContextMenuService } from '@axe/application/ui/context-menu.service';
 import { ObjectStore } from '@axe/core/sync/object-store';
+import { scrollWithin } from '@axe/core/util/scroll-within';
 import { GameCharacter } from '@axe/domain/character/game-character';
 import { chatColorOf } from '@axe/domain/chat/chat-color';
 import { PeerCursor } from '@axe/domain/peer/peer-cursor';
@@ -66,6 +70,7 @@ export class ChatPalettePaneComponent {
   private readonly vision = inject(VisionService);
   private readonly injector = inject(Injector);
   private readonly contextMenu = inject(ContextMenuService);
+  private readonly rolePermission = inject(RolePermissionService);
   protected readonly names = inject(PieceNameService);
   private readonly t = inject(TRANSLATE_FN);
 
@@ -81,8 +86,17 @@ export class ChatPalettePaneComponent {
   /** The identifier of whoever writes in the box the lines go into; null where there is no telling. */
   readonly speaker = input<string | null>(null);
 
+  /** Whether the box speaks as whichever piece is turned to of itself, a game master's among them. */
+  readonly speaksAsTurned = input(false);
+
   /** Whom the box is to speak as: the piece whose palette is turned to, or this seat itself again. */
   readonly speakAs = output<string>();
+
+  /**
+   * Whom the box is to go on speaking as, by the reader turning from the palette of the piece it speaks as
+   * to another: told apart from {@link speakAs}, as nobody asked for the box to write in it.
+   */
+  readonly speaksAlong = output<string>();
 
   /** A line to say, pressed. */
   readonly picked = output<PaletteLinePicked>();
@@ -107,11 +121,12 @@ export class ChatPalettePaneComponent {
 
   constructor() {
     inject(DestroyRef).onDestroy(() => this.closePieces());
+    effect(() => this.speakAlong(this.speaker(), this.desk().turned()?.piece.identifier ?? null));
     afterRenderEffect(() => {
       this.desk().turned();
-      this.pieceTabs()
-        ?.nativeElement.querySelector('[data-shown]')
-        ?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+      const names = this.pieceTabs()?.nativeElement;
+      const shown = names?.querySelector('[data-shown]');
+      if (names && shown) scrollWithin(names, shown);
     });
   }
 
@@ -152,16 +167,40 @@ export class ChatPalettePaneComponent {
   protected readonly sayerClass =
     'border-ui-border-panel bg-ui-input text-ui-text hover:bg-ui-hover aria-pressed:border-ui-accent aria-pressed:bg-ui-accent-solid rounded-ui-sm relative m-0 flex h-6.5 min-w-8 cursor-pointer items-center justify-center border border-solid px-2 py-0 text-[12.5px] whitespace-nowrap hover:shadow-none aria-pressed:text-white pointer-coarse:h-9 pointer-coarse:min-w-11';
 
-  /** The piece whose palette is turned to, as one to write as, and whether the box speaks as it now. */
+  /**
+   * The piece whose palette is turned to, as one to write as, and whether the box speaks as it now for being
+   * turned to. One a game master chose from the speakers is spoken as whatever is turned to, which the button
+   * does not stand for.
+   */
   protected readonly voice = computed(() => {
     const speaker = this.speaker();
     const piece = this.desk().turned()?.piece;
     if (speaker === null || !piece) return null;
-    return { identifier: piece.identifier, name: this.names.shown(piece), speaking: speaker === piece.identifier };
+    const { identifier } = piece;
+    const isAlong =
+      this.speaksAsTurned() || !this.rolePermission.isGameMaster() || this.desk().spokenAs() === identifier;
+    return { identifier, name: this.names.shown(piece), speaking: isAlong && speaker === identifier };
   });
+
+  /**
+   * Has a game master who had the box speak as the piece whose palette was turned to speak as the one turned
+   * to now (see `PaletteDesk.spokenAs`). A player speaks as whichever palette they turn to of itself (see
+   * `PaletteDesk.voice`), and a game master who speaks as anyone else goes on doing so, to roll for one piece
+   * after another over what they are telling.
+   */
+  private speakAlong(speaker: string | null, turned: string | null): void {
+    const { spokenAs } = this.desk();
+    const before = untracked(spokenAs);
+    if (before === '' || speaker === null || turned === null) return;
+    if (speaker === before && turned === before) return;
+    const goesAlong = speaker === before && this.rolePermission.isGameMaster();
+    spokenAs.set(goesAlong ? turned : '');
+    if (goesAlong) this.speaksAlong.emit(turned);
+  }
 
   /** Has the box speak as the piece whose palette is turned to, or as this seat again where it does. */
   protected toggleVoice({ identifier, speaking }: { identifier: string; speaking: boolean }): void {
+    this.desk().spokenAs.set(speaking ? '' : identifier);
     this.speakAs.emit(speaking ? PeerCursor.myCursor.identifier : identifier);
   }
 

@@ -14,9 +14,9 @@ import { FirstPersonService } from '@axe/application/tabletop/first-person.servi
 import { GroundBrushService } from '@axe/application/tabletop/ground-brush.service';
 import { TableHistoryService } from '@axe/application/tabletop/history/table-history.service';
 import { RulerService } from '@axe/application/tabletop/ruler.service';
+import { SeatViewService } from '@axe/application/tabletop/seat-view.service';
 import { Table3dQualityService } from '@axe/application/tabletop/table-3d-quality.service';
 import { TabletopService } from '@axe/application/tabletop/tabletop.service';
-import { TopDownLookService } from '@axe/application/tabletop/top-down-look.service';
 import { TurnOrderService } from '@axe/application/turn/turn-order.service';
 import { BuffViewPreferenceService } from '@axe/application/ui/buff-view-preference.service';
 import { ButtonGuideService } from '@axe/application/ui/button-guide.service';
@@ -33,7 +33,6 @@ import { RenderLiteService, RenderLiteSetting } from '@axe/application/ui/render
 import { Theme, ThemeService } from '@axe/application/ui/theme.service';
 import { ToolbarSceneService } from '@axe/application/ui/toolbar-scene.service';
 import { TurnFocusPreferenceService, TurnFocusSetting } from '@axe/application/ui/turn-focus-preference.service';
-import { ViewModePreferenceService } from '@axe/application/ui/view-mode-preference.service';
 import { ViewportService } from '@axe/application/ui/viewport.service';
 import { VisualNovelModeService } from '@axe/application/ui/visual-novel-mode.service';
 import { WidgetVisibilityService } from '@axe/application/ui/widget-visibility.service';
@@ -59,7 +58,7 @@ import {
 } from '@axe/domain/ui/menu-command';
 import { isMenuGroup, MenuLayout, MenuNode } from '@axe/domain/ui/menu-layout';
 import { roomPanelNamed } from '@axe/domain/ui/room-panel';
-import { nextViewMode, viewModeIcon, viewModeLabelKey } from '@axe/domain/ui/view-mode';
+import { seatViewIcon } from '@axe/domain/ui/seat-view-icon';
 import { type PanelPressWay, RoomPanelService } from '@axe/features/panels/room-panel.service';
 import type { Table3dQualitySetting } from '@axe/infrastructure/table-3d/table-3d-quality';
 
@@ -187,7 +186,6 @@ export class MenuCommandService {
   private readonly contextMenu = inject(ContextMenuService);
   private readonly pointer = inject(PointerDeviceService);
 
-  private readonly viewMode = inject(ViewModePreferenceService);
   private readonly theme = inject(ThemeService);
   private readonly motion = inject(MotionService);
   private readonly turnFocus = inject(TurnFocusPreferenceService);
@@ -200,7 +198,7 @@ export class MenuCommandService {
   private readonly viewport = inject(ViewportService);
   private readonly groundBrush = inject(GroundBrushService);
   private readonly ruler = inject(RulerService);
-  private readonly topDownLook = inject(TopDownLookService);
+  private readonly seatView = inject(SeatViewService);
   private readonly dense = inject(DenseLayoutService);
   private readonly docking = inject(DockingChoiceService);
 
@@ -333,10 +331,9 @@ export class MenuCommandService {
   /** The mark the command wears now, which for a setting is the choice it stands at. */
   iconOf(command: MenuCommand): string {
     const action = command.action;
+    if (action.kind === 'panel' && action.panel === 'tabletopDisplay') return seatViewIcon(this.seatView.seen());
     if (action.kind === 'cycle') {
       switch (action.cycle) {
-        case 'viewMode':
-          return viewModeIcon(this.viewMode.mode(), this.tabletop.mode2d());
         case 'theme':
           return THEME_ICONS[this.theme.theme()];
         case 'wordSize':
@@ -390,8 +387,6 @@ export class MenuCommandService {
     const action = command.action;
     if (action.kind === 'cycle') {
       switch (action.cycle) {
-        case 'viewMode':
-          return viewModeLabelKey(this.viewMode.mode(), this.tabletop.mode2d());
         case 'theme':
           return `common.theme.${this.theme.theme()}`;
         case 'wordSize':
@@ -546,11 +541,11 @@ export class MenuCommandService {
       case 'npcBar':
         return this.npcBar.isOpen();
       case 'topDownNorthUp':
-        return this.topDownLook.chosen().northUp;
+        return this.seatView.look().northUp;
       case 'topDownBare':
-        return this.topDownLook.chosen().bare;
+        return this.seatView.look().bare;
       case 'topDownLabelsBelow':
-        return this.topDownLook.chosen().labelsBelow;
+        return this.seatView.look().labelsBelow;
       case 'denseLayout':
         return this.dense.chosen();
       case 'docking':
@@ -573,6 +568,8 @@ export class MenuCommandService {
         return this.widgets.miniPlayer();
       case 'widgetHotbar':
         return this.widgets.hotbar();
+      case 'widgetSeatView':
+        return this.widgets.seatView();
       case 'widgetPlaceDock':
         return this.widgets.placeDock();
       case 'widgetTurnBar':
@@ -755,13 +752,13 @@ export class MenuCommandService {
         this.npcBar.toggle();
         return;
       case 'topDownNorthUp':
-        this.topDownLook.choose('northUp', !this.topDownLook.chosen().northUp);
+        this.seatView.chooseLook('northUp', !this.seatView.look().northUp);
         return;
       case 'topDownBare':
-        this.topDownLook.choose('bare', !this.topDownLook.chosen().bare);
+        this.seatView.chooseLook('bare', !this.seatView.look().bare);
         return;
       case 'topDownLabelsBelow':
-        this.topDownLook.choose('labelsBelow', !this.topDownLook.chosen().labelsBelow);
+        this.seatView.chooseLook('labelsBelow', !this.seatView.look().labelsBelow);
         return;
       case 'denseLayout':
         this.dense.toggle();
@@ -802,6 +799,9 @@ export class MenuCommandService {
       case 'widgetHotbar':
         this.widgets.toggleHotbar();
         return;
+      case 'widgetSeatView':
+        this.widgets.toggleSeatView();
+        return;
       case 'widgetPlaceDock':
         this.widgets.togglePlaceDock();
         return;
@@ -810,9 +810,6 @@ export class MenuCommandService {
 
   private cycle(name: MenuCycleName): void {
     switch (name) {
-      case 'viewMode':
-        this.viewMode.choose(nextViewMode(this.viewMode.mode()));
-        return;
       case 'theme':
         this.theme.cycle();
         return;
@@ -863,6 +860,21 @@ export class MenuCommandService {
         return 'done';
       case 'useMobileLayout':
         this.mobile.useMobileLayout();
+        return 'done';
+      case 'seatViewPerspective':
+        this.seatView.setIsometric(false);
+        return 'done';
+      case 'seatViewIsometric':
+        this.seatView.setIsometric(true);
+        return 'done';
+      case 'seatViewFlat':
+        this.seatView.choose('flat');
+        return 'done';
+      case 'seatViewTabletop':
+        this.seatView.choose('tabletop');
+        return 'done';
+      case 'seatViewFollow':
+        this.seatView.followView();
         return 'done';
       case 'turnNext':
         this.turnOrder.next();

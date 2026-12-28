@@ -1,0 +1,68 @@
+<div
+  #panel
+  popover="manual"
+  data-testid="palette-look-panel"
+  role="dialog"
+  class="rounded-ui-lg border-ui-border-menu bg-ui-menu text-ui-text shadow-ui-lg fixed inset-auto m-0 flex-col gap-2 border border-solid px-3 py-2.5 text-[12.5px]"
+  [attr.aria-label]="'feature.chat.palette.look.title' | transloco"
+>
+  @if (isOpen()) {
+    <div
+      class="border-ui-border-panel rounded-ui-sm grid grid-cols-2 overflow-hidden border border-solid"
+      data-own-mobile-layout
+      role="group"
+      [attr.aria-label]="'feature.chat.palette.look.layout' | transloco"
+    >
+      @for (layout of layouts; track layout) {
+        <button
+          type="button"
+          class="aria-pressed:bg-ui-accent-solid text-ui-text hover:bg-ui-hover m-0 min-h-7.5 cursor-pointer rounded-none border-none bg-transparent px-2 hover:shadow-none aria-pressed:font-semibold aria-pressed:text-white pointer-coarse:min-h-11"
+          [attr.data-testid]="'palette-layout-' + layout"
+          [attr.aria-pressed]="look.dense() === (layout === 'dense')"
+          [title]="'feature.chat.palette.look.layoutHint_' + layout | transloco"
+          (click)="look.setLayout(layout)"
+        >
+          {{ 'feature.chat.palette.look.layout_' + layout | transloco }}
+        </button>
+      }
+    </div>
+    <label class="flex cursor-pointer items-center gap-2 select-none pointer-coarse:min-h-11">
+      <input
+        type="checkbox"
+        class="m-0 size-4 shrink-0 cursor-pointer [accent-color:var(--ui-accent)]"
+        name="palette-wraps"
+        data-testid="palette-wraps"
+        [ngModel]="look.wraps()"
+        (ngModelChange)="look.setWraps($event)"
+      />
+      {{ 'feature.chat.palette.look.wraps' | transloco }}
+    </label>
+    <label
+      class="flex cursor-pointer items-center gap-2 select-none pointer-coarse:min-h-11"
+      [title]="'feature.chat.palette.look.sendMarkHint' | transloco"
+    >
+      <input
+        type="checkbox"
+        class="m-0 size-4 shrink-0 cursor-pointer [accent-color:var(--ui-accent)]"
+        name="palette-send-mark"
+        data-testid="palette-send-mark"
+        [ngModel]="look.sendMark()"
+        (ngModelChange)="look.setSendMark($event)"
+      />
+      {{ 'feature.chat.palette.look.sendMark' | transloco }}
+    </label>
+    @if (hasTabs()) {
+      <label class="flex cursor-pointer items-center gap-2 select-none pointer-coarse:min-h-11">
+        <input
+          type="checkbox"
+          class="m-0 size-4 shrink-0 cursor-pointer [accent-color:var(--ui-accent)]"
+          name="palette-wraps-tabs"
+          data-testid="palette-wraps-tabs"
+          [ngModel]="look.wrapsTabs()"
+          (ngModelChange)="look.setWrapsTabs($event)"
+        />
+        {{ 'feature.chat.palette.look.wrapsTabs' | transloco }}
+      </label>
+    }
+  }
+</div>

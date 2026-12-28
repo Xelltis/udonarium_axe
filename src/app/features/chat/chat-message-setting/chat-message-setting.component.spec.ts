@@ -1,8 +1,11 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { ChatPreferencesService } from '@axe/application/chat/chat-preferences.service';
+import { PortraitScaleService } from '@axe/application/chat/portrait-scale.service';
+import { ObjectChangeService } from '@axe/application/sync/object-change.service';
 import { AudioFile } from '@axe/core/storage/audio-file';
 import { VolumeType } from '@axe/core/storage/audio-output';
 import { AudioStorage } from '@axe/core/storage/audio-storage';
+import { ImageStorage } from '@axe/core/storage/image-storage';
 import { SoundEffects } from '@axe/core/storage/sound-effects';
 import { ChatTab } from '@axe/domain/chat/chat-tab';
 import { ChatTabList } from '@axe/domain/chat/chat-tab-list';
@@ -336,5 +339,44 @@ describe('ChatMessageSettingComponent', () => {
     chooseScope('portraitScope', 'perTab');
 
     expect(TestBed.inject(ChatPreferencesService).portrait().scope).toBe('perTab');
+  });
+
+  describe('how large each character stands', () => {
+    const rows = () => [...root().querySelectorAll<HTMLElement>('[data-testid="chat-portrait-sizes"] label')];
+    const said = () => rows().map((row) => row.textContent!.replace('restart_alt', '').replace(/\s+/g, ''));
+
+    it('is set for those standing in a tab, and for those given a size before, and for nobody where there are none', () => {
+      const tab = makeTab('メイン');
+      ChatTabList.instance.appendChild(tab);
+      fixture = TestBed.createComponent(ChatMessageSettingComponent);
+      fixture.detectChanges();
+      expect(rows()).toEqual([]);
+
+      const picture = ImageStorage.instance.add('data:image/png;base64,iVBORw0KGgo=');
+      tab.addMessage({
+        from: 'user-1',
+        text: '…',
+        timestamp: 1,
+        name: 'レオン',
+        imageIdentifier: picture.identifier,
+        imagePos: 2,
+      });
+      TestBed.inject(ObjectChangeService).notifyChanged(tab.identifier);
+      TestBed.inject(PortraitScaleService).setScaleOf('ミラ', 80);
+      fixture.detectChanges();
+      expect(said()).toEqual(['レオン100%', 'ミラ80%']);
+
+      const slider = rows()[0].querySelector('input')!;
+      slider.value = '120';
+      slider.dispatchEvent(new Event('input'));
+      rows()[1].querySelector('button')!.click();
+      fixture.detectChanges();
+      expect(said()).toEqual(['レオン120%', 'ミラ100%']);
+
+      fixture = TestBed.createComponent(ChatMessageSettingComponent);
+      fixture.detectChanges();
+      expect(said()).toEqual(['レオン120%']);
+      ImageStorage.instance.delete(picture.identifier);
+    });
   });
 });

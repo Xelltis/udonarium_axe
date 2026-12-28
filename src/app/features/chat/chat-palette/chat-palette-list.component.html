@@ -1,27 +1,44 @@
 @let palette = view();
 @if (palette.tabs().length > 0) {
+  <!-- As many rows of them as there are, up to a share of the palette, which the rest are scrolled to within. -->
   <div
-    class="bg-ui-panel border-ui-border-panel flex shrink-0 gap-0.5 overflow-x-auto border-b border-solid px-1 pt-1"
+    #tabList
+    class="bg-ui-panel border-ui-border-panel max-h-[45%] shrink-0 overflow-y-auto border-b border-solid px-1"
+    [class]="tabsTight() ? 'pt-px' : 'pt-1'"
     role="tablist"
     data-testid="palette-tabs"
     [attr.aria-label]="'feature.chat.palette.tabsLabel' | transloco"
   >
-    @for (tab of palette.tabs(); track $index) {
-      <button
-        type="button"
-        role="tab"
-        class="rounded-t-ui-sm m-0 min-h-6.5 cursor-pointer border border-b-0 border-solid px-2.5 py-0.5 text-[12px] whitespace-nowrap pointer-coarse:min-h-9 pointer-coarse:px-3"
-        [class]="
-          palette.activeTab() === $index
-            ? 'border-ui-border-panel bg-ui-elevated text-ui-text font-bold'
-            : 'text-ui-muted hover:text-ui-text border-transparent bg-transparent'
-        "
-        [attr.aria-selected]="palette.activeTab() === $index"
-        data-testid="palette-tab"
-        (click)="palette.chooseTab($index)"
+    @for (row of palette.tabRows(); track $index) {
+      <div
+        class="flex gap-0.5"
+        [class]="look.wrapsTabs() ? 'flex-wrap' : 'overflow-x-auto'"
+        [class.border-t]="!$first"
+        [class.border-solid]="!$first"
+        [class.border-ui-border-panel]="!$first"
+        role="presentation"
+        data-testid="palette-tab-row"
       >
-        {{ tab.name || ('feature.chat.palette.untitledTab' | transloco) }}
-      </button>
+        @for (one of row; track one.at) {
+          <button
+            type="button"
+            role="tab"
+            class="rounded-t-ui-sm m-0 cursor-pointer border border-b-0 border-solid text-[12px] whitespace-nowrap pointer-coarse:min-h-9 pointer-coarse:px-3"
+            [class]="
+              (tabsTight() ? 'min-h-5 px-1.75 py-0 leading-normal ' : 'min-h-6.5 px-2.5 py-0.5 ') +
+              (palette.activeTab() === one.at
+                ? 'border-ui-border-panel bg-ui-elevated text-ui-text font-bold'
+                : 'text-ui-muted hover:text-ui-text border-transparent bg-transparent')
+            "
+            [attr.aria-selected]="palette.activeTab() === one.at"
+            data-testid="palette-tab"
+            (click)="palette.chooseTab(one.at)"
+            (contextmenu)="tabMenu.emit({ tab: one.tab, event: $event })"
+          >
+            {{ one.tab.name || ('feature.chat.palette.untitledTab' | transloco) }}
+          </button>
+        }
+      </div>
     }
   </div>
 }
@@ -39,7 +56,8 @@
     @if (row.kind === 'heading') {
       @let folded = palette.isFolded(row);
       <div
-        class="touch-target text-ui-accent hover:bg-ui-hover relative box-border flex cursor-pointer break-inside-avoid break-after-avoid items-center px-2 pt-0.75 pb-0.5 text-[12px]/[1.6] font-bold whitespace-pre select-none pointer-coarse:min-h-8"
+        class="touch-target text-ui-accent hover:bg-ui-hover relative box-border flex cursor-pointer break-inside-avoid break-after-avoid items-center px-2 font-bold whitespace-pre select-none pointer-coarse:min-h-8"
+        [class]="look.dense() ? 'text-[12px]/[1.58]' : 'pt-0.75 pb-0.5 text-[12px]/[1.6]'"
         [class.pl-5!]="!!row.parent"
         [class.bg-ui-accent-bg!]="selectedLine() === row.lineIndex"
         role="button"
@@ -63,13 +81,15 @@
       </div>
     } @else if (row.kind === 'variable') {
       <div
-        class="text-ui-dim box-border cursor-default break-inside-avoid overflow-hidden px-2 py-0.5 text-[11.5px]/[1.6] text-ellipsis whitespace-pre italic select-none"
+        class="text-ui-dim box-border cursor-default break-inside-avoid overflow-hidden px-2 text-ellipsis whitespace-pre italic select-none"
+        [class]="look.dense() ? 'text-[11.5px]/[1.65]' : 'py-0.5 text-[11.5px]/[1.6]'"
         [attr.data-line]="row.lineIndex"
         [textContent]="row.text"
       ></div>
     } @else if (row.kind === 'empty') {
       <div
-        class="box-border h-[0.4em] cursor-default overflow-hidden p-0 text-[13px] select-none"
+        class="box-border cursor-default overflow-hidden p-0 text-[13px] select-none"
+        [class]="look.dense() ? 'h-4.75' : 'h-[0.4em]'"
         [attr.data-line]="row.lineIndex"
       ></div>
     } @else {
@@ -84,35 +104,36 @@
         <button
           type="button"
           data-testid="palette-line-put"
-          [class]="flows() ? 'min-h-6 py-0.5' : 'min-h-6.75 py-0.75'"
-          class="text-ui-text m-0 block min-w-0 flex-1 cursor-pointer rounded-none border-none bg-transparent pr-0 pl-2.25 text-left text-[13px]/normal font-normal wrap-anywhere whitespace-pre-wrap hover:shadow-none pointer-coarse:min-h-11 pointer-coarse:text-[14px]"
+          [class]="classes().line"
+          class="text-ui-text m-0 min-w-0 flex-1 cursor-pointer rounded-none border-none bg-transparent pr-0 pl-2.25 text-left font-normal hover:shadow-none"
           [title]="row.text"
           [paletteLineCarry]="row"
           [paletteLineCarry.piece]="palette.character()"
           (pointerdown)="notePointer($event)"
           (click)="press(row, $event)"
         >
-          <span data-testid="palette-line-name">{{ face.name }}</span>
+          <span data-testid="palette-line-name" [class]="classes().name">{{ face.name }}</span>
           @if (face.formula) {
-            <span
-              class="text-ui-muted float-right pt-px pl-2 text-right text-[12px]"
-              data-testid="palette-line-formula"
-              >{{ face.formula }}</span
-            >
+            <span class="text-ui-muted text-[12px]" [class]="classes().formula" data-testid="palette-line-formula">{{
+              face.formula
+            }}</span>
           }
         </button>
-        <button
-          type="button"
-          data-testid="palette-line-send"
-          tabindex="-1"
-          class="text-ui-muted group-hover:text-ui-accent hover:bg-ui-accent-solid m-0 flex w-7.5 shrink-0 cursor-pointer items-center justify-center rounded-none border-none bg-transparent p-0 opacity-60 group-hover:opacity-100 hover:text-white! hover:shadow-none pointer-coarse:w-13 pointer-coarse:opacity-100 [&_.material-icons]:text-[15px]!"
-          [title]="'feature.chat.palette.sayNow' | transloco"
-          [attr.aria-label]="'feature.chat.palette.sayNowOf' | transloco: { name: face.name }"
-          (pointerdown)="notePointer($event)"
-          (click)="say(row, $event)"
-        >
-          <i class="material-icons" aria-hidden="true">send</i>
-        </button>
+        @if (look.sendMark()) {
+          <button
+            type="button"
+            data-testid="palette-line-send"
+            [class]="classes().mark"
+            tabindex="-1"
+            class="text-ui-muted group-hover:text-ui-accent hover:bg-ui-accent-solid m-0 flex w-7.5 shrink-0 cursor-pointer items-center justify-center rounded-none border-none bg-transparent p-0 opacity-60 group-hover:opacity-100 hover:text-white! hover:shadow-none pointer-coarse:w-13 pointer-coarse:opacity-100 [&_.material-icons]:text-[15px]!"
+            [title]="'feature.chat.palette.sayNow' | transloco"
+            [attr.aria-label]="'feature.chat.palette.sayNowOf' | transloco: { name: face.name }"
+            (pointerdown)="notePointer($event)"
+            (click)="say(row, $event)"
+          >
+            <i class="material-icons" aria-hidden="true">send</i>
+          </button>
+        }
       </div>
     }
   }

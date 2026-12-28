@@ -1,9 +1,5 @@
 import {
   adviseTopDownLook,
-  asksAboutTopDownAdvice,
-  asTopDownAdviceTreatment,
-  chosenTopDownLook,
-  followsTopDownAdvice,
   PLAIN_TOP_DOWN_LOOK,
   sameTopDownLook,
   TOP_DOWN_ADVICE_ATTRIBUTE,
@@ -79,65 +75,6 @@ describe('the look of a table seen from straight above', () => {
       adviseTopDownLook(advising, null);
       expect(advising.held).toEqual({});
       expect(topDownAdviceOf(advising)).toBeNull();
-    });
-  });
-
-  it('reads a stored way of taking advice, and nothing else', () => {
-    expect(asTopDownAdviceTreatment('always')).toBe('always');
-    expect(asTopDownAdviceTreatment('sometimes')).toBeNull();
-    expect(asTopDownAdviceTreatment(null)).toBeNull();
-  });
-
-  describe('whether a seat follows the advice', () => {
-    const answered = (follows: boolean, advice: TopDownLook) => ({ follows, advice: wordsOfTopDownLook(advice) });
-
-    it('never follows where there is none, or where the seat never follows', () => {
-      expect(followsTopDownAdvice('always', null, undefined)).toBe(false);
-      expect(followsTopDownAdvice('never', NORTH, answered(true, NORTH))).toBe(false);
-    });
-
-    it('follows unasked only where the seat always follows, and asks the rest', () => {
-      expect(followsTopDownAdvice('always', NORTH, undefined)).toBe(true);
-      expect(followsTopDownAdvice('ask', NORTH, undefined)).toBe(false);
-    });
-
-    it('goes on following a table it said it would follow, whatever the table advises next', () => {
-      expect(followsTopDownAdvice('ask', ALL, answered(true, NORTH))).toBe(true);
-    });
-
-    it('holds a refusal to the advice refused, and takes other advice afresh', () => {
-      expect(followsTopDownAdvice('always', NORTH, answered(false, NORTH))).toBe(false);
-      expect(followsTopDownAdvice('always', ALL, answered(false, NORTH))).toBe(true);
-      expect(followsTopDownAdvice('ask', ALL, answered(false, NORTH))).toBe(false);
-    });
-  });
-
-  it('shows a seat by the advice while it follows it, and by its own look otherwise, which it keeps', () => {
-    expect(chosenTopDownLook(NORTH, ALL, true)).toEqual(ALL);
-    expect(chosenTopDownLook(NORTH, ALL, false)).toEqual(NORTH);
-    expect(chosenTopDownLook(NORTH, null, true)).toEqual(NORTH);
-  });
-
-  describe('whether a seat is asked about the advice', () => {
-    it('asks one that asks each time, given advice that would change what it sees', () => {
-      expect(asksAboutTopDownAdvice('ask', PLAIN_TOP_DOWN_LOOK, NORTH, undefined)).toBe(true);
-    });
-
-    it('does not ask about advice that changes nothing, nor where there is none', () => {
-      expect(asksAboutTopDownAdvice('ask', NORTH, { ...NORTH }, undefined)).toBe(false);
-      expect(asksAboutTopDownAdvice('ask', NORTH, null, undefined)).toBe(false);
-    });
-
-    it('does not ask a seat that always follows or never does', () => {
-      expect(asksAboutTopDownAdvice('always', PLAIN_TOP_DOWN_LOOK, NORTH, undefined)).toBe(false);
-      expect(asksAboutTopDownAdvice('never', PLAIN_TOP_DOWN_LOOK, NORTH, undefined)).toBe(false);
-    });
-
-    it('does not ask twice about advice answered, and asks afresh once the table advises otherwise', () => {
-      const refused = { follows: false, advice: wordsOfTopDownLook(NORTH) };
-      expect(asksAboutTopDownAdvice('ask', PLAIN_TOP_DOWN_LOOK, NORTH, refused)).toBe(false);
-      expect(asksAboutTopDownAdvice('ask', PLAIN_TOP_DOWN_LOOK, ALL, refused)).toBe(true);
-      expect(asksAboutTopDownAdvice('ask', PLAIN_TOP_DOWN_LOOK, ALL, { follows: true, advice: 'north' })).toBe(false);
     });
   });
 });

@@ -1600,6 +1600,15 @@ describe('GameDataElementComponent', () => {
       expect(slider()!.min).toBe('-5');
     });
 
+    it('is filled up to what is left, and to where it is dragged before that is written', () => {
+      show(resourceField({ [DataElementAttribute.RESOURCE_SLIDER]: 'true', [DataElementAttribute.MIN_BASE]: '-5' }));
+      const filled = () => ['--min', '--max', '--val'].map((name) => slider()!.style.getPropertyValue(name));
+      expect(filled()).toEqual(['-5', '20', '12']);
+
+      drag(5, false);
+      expect(filled()).toEqual(['-5', '20', '5']);
+    });
+
     it('shows where it is being dragged in the box beside it and writes nothing yet', () => {
       vi.useFakeTimers();
       try {

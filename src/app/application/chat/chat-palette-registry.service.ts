@@ -7,6 +7,8 @@ export interface ChatPaletteState {
   readonly turnedTo: string;
   /** The crowds a line is said as every one of, by what they are called. */
   readonly saidByAll: readonly string[];
+  /** The piece a game master speaks as by its palette being turned to; none while they speak as anyone else. */
+  readonly spokenAs?: string;
 }
 
 /** A line of a palette picked out, and the pieces it is said as: the one whose palette it is, or a crowd of its kind. */
@@ -31,6 +33,8 @@ export interface PaletteLineTaker {
   speaker(): string;
   /** Has it speak as a piece, or as this seat itself. */
   speakAs(identifier: string): void;
+  /** Has it speak as a piece turned to, without asking for its box to be written in. */
+  speakAlong(identifier: string): void;
   /** Whether lines may be said there now: whether this seat may speak in that tab. */
   mayTake(): boolean;
   /** Puts a line in the box away unsent, as Escape asks for wherever the keys are. */

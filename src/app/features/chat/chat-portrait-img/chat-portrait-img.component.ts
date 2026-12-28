@@ -17,6 +17,7 @@ import {
 import { ChatMessageService } from '@axe/application/chat/chat-message.service';
 import { ChatPreferencesService } from '@axe/application/chat/chat-preferences.service';
 import { PortraitCueService } from '@axe/application/chat/portrait-cue.service';
+import { PortraitScaleService } from '@axe/application/chat/portrait-scale.service';
 import { PortraitStageService, type StageBalloon } from '@axe/application/chat/portrait-stage.service';
 import { PointerDeviceService } from '@axe/application/input/pointer-device.service';
 import { ObjectChangeService } from '@axe/application/sync/object-change.service';
@@ -26,12 +27,15 @@ import { ThemeService } from '@axe/application/ui/theme.service';
 import { VisualNovelModeService } from '@axe/application/ui/visual-novel-mode.service';
 import { ImageStorage } from '@axe/core/storage/image-storage';
 import { ObjectStore } from '@axe/core/sync/object-store';
+import { sameList } from '@axe/core/util/same-list';
+import { GameCharacter } from '@axe/domain/character/game-character';
 import { showsPictureLook } from '@axe/domain/character/picture-look-of';
+import { portraitScaleOf } from '@axe/domain/character/portrait-folders';
 import { bubbleGroundOf, inkOnGround } from '@axe/domain/chat/chat-color';
 import { ChatTab } from '@axe/domain/chat/chat-tab';
 import { ChatTabList } from '@axe/domain/chat/chat-tab-list';
 import { PORTRAIT_CUE_MS } from '@axe/domain/chat/portrait-cue';
-import { portraitSlotLooks } from '@axe/domain/chat/portrait-slot-looks';
+import { portraitSlotLines } from '@axe/domain/chat/portrait-slot-lines';
 import { showsStagedPortraits, stagedPortraitHeight } from '@axe/domain/chat/portrait-stage';
 import { STAGED_LINE_MS } from '@axe/domain/chat/staged-line';
 import { portraitMotionOf } from '@axe/domain/visual-novel/portrait-motion';
@@ -51,6 +55,8 @@ const PORTRAIT_COUNT = 12;
 const PORTRAIT_OPACITY_BACKGROUND = 0.66;
 const PORTRAIT_ZINDEX_FRONT = 11;
 const PORTRAIT_ZINDEX_OFFSET = 10;
+/** How far over the top of the window's content its head reaches, in px, for portraits to stand on. */
+const OVER_WINDOW_HEAD_PX = 28;
 
 export interface PortraitSlot {
   readonly pos: number;
@@ -106,6 +112,7 @@ export class ChatPortraitImageComponent {
   private readonly portraitCues = inject(PortraitCueService);
   private readonly chatPreferences = inject(ChatPreferencesService);
   private readonly theme = inject(ThemeService);
+  private readonly scales = inject(PortraitScaleService);
 
   readonly chatTabidentifier = input('');
   readonly isTilteTop = input(false);
@@ -176,19 +183,53 @@ export class ChatPortraitImageComponent {
     return this.chatTabList?.isPortraitInWindow === true;
   });
 
-  readonly portraitYPos = computed<number>(() => {
-    this.chatTabListVersion();
-    const h = this.chatTabList?.portraitHeight ?? 0;
-    if (!this.isPortraitInWindow() && !this.staged()) return -h - 28;
-    return 0;
+  /**
+   * How tall a portrait stands: as set for them all, as large as its character stands beside the others, and
+   * no taller than the table's part of the screen on the stage.
+   */
+  private standingHeight(scale: number): number {
+    const set = Math.round((this.chatTabList?.portraitHeight ?? 0) * scale);
+    return this.staged() ? stagedPortraitHeight(set, this.dock.tableRange().height) : set;
+  }
+
+  /** The picture standing in each slot, by its URL; empty where none does. */
+  private readonly slotPictures = computed(
+    () => {
+      this.version();
+      this.fileVer();
+      const pictures = this.chatTab?.imageIdentifier ?? [];
+      return Array.from({ length: PORTRAIT_COUNT }, (_, pos) => this.imageStorage.get(pictures[pos] || '')?.url ?? '');
+    },
+    { equal: sameList }
+  );
+
+  /** The line that stood the picture in each slot there; null where it has gone, or no picture stands. */
+  private readonly slotLines = computed(() => {
+    this.version();
+    const standing = this.slotPictures().flatMap((url, pos) => (url ? [pos] : []));
+    return this.chatTab ? portraitSlotLines(this.chatTab, standing) : [];
   });
 
-  /** How tall the portraits stand: as set, and no taller than the table's part of the screen on the stage. */
-  private readonly standingHeight = computed<number>(() => {
-    this.chatTabListVersion();
-    const set = this.chatTabList?.portraitHeight ?? 0;
-    return this.staged() ? stagedPortraitHeight(set, this.dock.tableRange().height) : set;
-  });
+  /**
+   * How large the character standing in each slot stands beside the others: as this reader has those of its
+   * name, and as it is kept at itself for everyone in the room, as in novel mode. One whose line has gone
+   * from the tab stands by its name alone. Told only as one of them changes, as the pieces it reads are
+   * moved and hurt all the time.
+   */
+  private readonly slotScales = computed(
+    () => {
+      this.version();
+      const lines = this.slotLines();
+      return (this.chatTab?.imageCharacterName ?? []).map((name, pos) => {
+        const own = this.scales.scaleOf(name) / 100;
+        const piece = this.objectStore.get(lines[pos]?.sendFrom ?? '');
+        if (!(piece instanceof GameCharacter)) return own;
+        this.objectChange.versionOf(piece.identifier)();
+        return own * portraitScaleOf(piece.imageDataElement);
+      });
+    },
+    { equal: sameList }
+  );
 
   readonly isPortraitDispMode = computed<boolean>(() => {
     this.chatTabListVersion();
@@ -211,33 +252,33 @@ export class ChatPortraitImageComponent {
   readonly portraitSlots = computed<PortraitSlot[]>(() => {
     this.version();
     this.chatTabListVersion();
-    this.fileVer();
     const chatTab = this.chatTab;
-    const slots: Omit<PortraitSlot, 'effects'>[] = [];
+    const urls = this.slotPictures();
+    const lines = this.slotLines();
+    const scales = this.slotScales();
+    const slots: PortraitSlot[] = [];
 
     for (let pos = 0; pos < PORTRAIT_COUNT; pos++) {
-      const imageIdentifier = chatTab?.imageIdentifier?.[pos] ?? '';
-      const imageFile = imageIdentifier ? this.imageStorage.get(imageIdentifier) : null;
-      const imageFileUrl = imageFile ? imageFile.url : '';
-
+      const imageFileUrl = urls[pos];
       const rawZIndex = chatTab?.portraitZIndex(pos) ?? 0;
       const zIndex = rawZIndex + PORTRAIT_ZINDEX_OFFSET;
       const opacity = rawZIndex === PORTRAIT_ZINDEX_FRONT ? 1 : PORTRAIT_OPACITY_BACKGROUND;
 
       let height = 0;
       if (chatTab?.portraitDisplayFlag && chatTab.isPortraitPosVisible(pos)) {
-        height = this.standingHeight();
+        height = this.standingHeight(scales[pos] ?? 1);
       }
 
-      slots.push({ pos, imageFileUrl, zIndex, opacity, height });
+      const effects = imageFileUrl ? `${lines[pos]?.pictureEffects ?? ''}` : '';
+      slots.push({ pos, imageFileUrl, zIndex, opacity, height, effects: showsPictureLook(effects) ? effects : '' });
     }
-    const standing = slots.filter((slot) => slot.imageFileUrl).map((slot) => slot.pos);
-    const looks = chatTab ? portraitSlotLooks(chatTab, standing) : [];
-    return slots.map((slot) => {
-      const effects = looks[slot.pos] ?? '';
-      return { ...slot, effects: showsPictureLook(effects) ? effects : '' };
-    });
+    return slots;
   });
+
+  /** How far down from the top of the band a picture this tall stands: with its foot on the band's, or on the window's head. */
+  slotTop(height: number): number {
+    return this.isPortraitInWindow() || this.staged() ? this.bandHeight() - height : -height - OVER_WINDOW_HEAD_PX;
+  }
 
   /** Where a slot's picture stands along the band and up from its foot, as the transform that puts it there. */
   protected slotPlace(slot: PortraitSlot): string {
@@ -247,7 +288,7 @@ export class ChatPortraitImageComponent {
       'px - 100% ) / 11 * ' +
       slot.pos +
       ' ) ) translateY(' +
-      this.portraitYPos() +
+      this.slotTop(slot.height) +
       'px)'
     );
   }
@@ -344,10 +385,11 @@ export class ChatPortraitImageComponent {
     return vnBubbleMotionClass(balloon.animation, false);
   }
 
+  /** How high the band the portraits stand in is: as high as the tallest of them. */
   readonly bandHeight = computed<number>(() => {
     if ((!this.isPortraitInWindow() && !this.staged()) || this.vnMode.active()) return 0;
     if (!this.chatTab?.portraitDisplayFlag) return 0;
-    return this.shownSlots().some((slot) => slot.imageFileUrl && 0 < slot.height) ? this.standingHeight() : 0;
+    return Math.max(0, ...this.shownSlots().map((slot) => (slot.imageFileUrl ? slot.height : 0)));
   });
 
   /**

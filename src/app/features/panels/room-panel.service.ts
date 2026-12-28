@@ -367,13 +367,18 @@ export class RoomPanelService {
     }
     const window = this.document.defaultView;
     const view = { width: window?.innerWidth ?? 0, height: window?.innerHeight ?? 0 };
-    const sheetOut = this.menuState.open() && !this.menuState.narrow();
+    const sheetOut = this.isMenuSheetOut;
     const guide = featureGuideStartPlace(view, sheetOut);
     const coversChat = guide.left <= startChatPlace(view, sheetOut).left;
     this.openInTurn([
       ['peerMenu', { ...peerMenuStartPlace(view, sheetOut), returnsToDock: true }],
       ...(firstSteps || !coversChat ? ([['featureGuide', guide]] as const) : []),
     ]);
+  }
+
+  /** Whether the menu stands out as the sheet that names its entries, over the left of the table. */
+  private get isMenuSheetOut(): boolean {
+    return this.menuState.open() && !this.menuState.narrow();
   }
 
   /**
@@ -567,7 +572,7 @@ export class RoomPanelService {
     const unplaced = extra.left === undefined && extra.top === undefined && host === undefined;
     const asksNothing = unplaced && setup === undefined && Object.keys(extra).length === 0;
     const kept = asksNothing && this.copiesOf(name).length === 0 ? this.places.recall(name) : null;
-    const { left, top } = this.openingCorner();
+    const { left, top } = this.openingCorner(panel.option.width ?? 0);
     const option: PanelOption = {
       title: this.t(panelLabelKey(name)),
       windowed: host !== undefined,
@@ -584,15 +589,17 @@ export class RoomPanelService {
   }
 
   /**
-   * Where a panel given no place opens: a step down and across from the last, counted from the top
-   * left of the table's part of the screen. Its bar is kept within the table's part of the screen.
+   * Where a panel this wide given no place opens: a step down and across from the last, counted from the
+   * top left of the table's part of the screen, and to the right of the menu's sheet where that stands
+   * out, as far as the screen leaves room, since the sheet would lie over it. Its bar is kept within the
+   * table's part of the screen.
    */
-  private openingCorner(): { readonly left: number; readonly top: number } {
+  private openingCorner(width: number): { readonly left: number; readonly top: number } {
     const range = this.dock.tableRange();
-    const left = Math.max(
-      range.left,
-      Math.min(range.left + 100 + ((this.opened % 20) + 1) * 5, range.right - FIRST_PANEL_TOP)
-    );
+    const across = ((this.opened % 20) + 1) * 5;
+    const corner = Math.max(range.left, Math.min(range.left + 100 + across, range.right - FIRST_PANEL_TOP));
+    const beside = Math.min(START_PANEL_BESIDE_MENU + across, range.right - width - START_PANEL_RIGHT_GAP);
+    const left = this.isMenuSheetOut ? Math.max(corner, beside) : corner;
     const step = (this.opened % 10) * 20;
     const top = Math.max(range.top, Math.min(range.top + FIRST_PANEL_TOP + step, range.bottom - FIRST_PANEL_TOP));
     return { top, left };
@@ -933,10 +940,8 @@ export class RoomPanelService {
       case 'tabletopDisplay':
         return {
           load: () =>
-            import('@axe/features/tabletop/tabletop-display-setting/tabletop-display-setting.component').then(
-              (m) => m.TabletopDisplaySettingComponent
-            ),
-          option: { width: 480, height: 640, minWidth: 380, minHeight: 420 },
+            import('@axe/features/tabletop/seat-view/seat-view-panel.component').then((m) => m.SeatViewPanelComponent),
+          option: { width: 480, height: 460, minWidth: 340, minHeight: 320 },
         };
       case 'skin':
         return {

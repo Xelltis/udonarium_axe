@@ -6,19 +6,14 @@ import { TRANSLATE_FN } from '@axe/application/i18n/translate.token';
 import { CutInService } from '@axe/application/media/cut-in.service';
 import { RolePermissionService } from '@axe/application/permission/role-permission.service';
 import { ObjectChangeService } from '@axe/application/sync/object-change.service';
-import { TabletopDisplayService } from '@axe/application/tabletop/tabletop-display.service';
 import { ConfirmService } from '@axe/application/ui/confirm.service';
 import { ModalService } from '@axe/application/ui/modal.service';
 import { PanelService } from '@axe/application/ui/panel.service';
 import { ObjectStore } from '@axe/core/sync/object-store';
 import { CutIn } from '@axe/domain/media/cut-in';
-import {
-  asCutInMultiDirectionMode,
-  CUT_IN_MULTI_DIRECTION_MODES,
-  CutInMultiDirectionMode,
-} from '@axe/domain/tabletop/cut-in-multi-direction';
 import { CutInSceneEditorComponent } from '@axe/features/media/cut-in-editor/cut-in-scene-editor.component';
 import { CutInEditorComponent } from '@axe/features/media/cut-in-list/cut-in-editor.component';
+import { RoomPanelService } from '@axe/features/panels/room-panel.service';
 import { UiEmptyActionComponent } from '@axe/ui/components/empty-state/empty-action.component';
 import { UiEmptyStateComponent } from '@axe/ui/components/empty-state/empty-state.component';
 import { UiListDetailComponent } from '@axe/ui/components/list-detail/list-detail.component';
@@ -55,24 +50,11 @@ export class CutInListComponent {
   /** The cut-in picked in the list for editing, or null when none is. */
   readonly selectedCutIn = signal<CutIn | null>(null);
 
-  /**
-   * How many ways a cut-in faces on a table seen from above.
-   *
-   * It belongs to the screen this reader is watching, so a cut-in reaches the people sitting
-   * around a flat screen from four sides, and everyone else the usual way.
-   */
-  private readonly display = inject(TabletopDisplayService);
-  protected readonly multiDirectionModes = CUT_IN_MULTI_DIRECTION_MODES;
+  private readonly roomPanels = inject(RoomPanelService);
 
-  /**
-   * How cut-ins face the sides of a table seen from above, kept in this screen's display settings
-   * rather than in the room.
-   */
-  get multiDirectionMode(): CutInMultiDirectionMode {
-    return this.display.settingsNow().cutInMultiDirectionMode;
-  }
-  set multiDirectionMode(value: CutInMultiDirectionMode) {
-    this.display.set({ cutInMultiDirectionMode: asCutInMultiDirectionMode(value) });
+  /** Opens the window this seat chooses how it looks at the table in, where the ways a cut-in faces are set. */
+  openSeatView(): void {
+    this.roomPanels.show('tabletopDisplay');
   }
 
   /** The settings every cut-in has, and the layers it may be built from. */

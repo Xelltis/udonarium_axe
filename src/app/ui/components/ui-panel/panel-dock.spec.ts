@@ -3,7 +3,6 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
 import { TRANSLATE_FN } from '@axe/application/i18n/translate.token';
 import { PointerDeviceService } from '@axe/application/input/pointer-device.service';
-import { TabletopDisplayService } from '@axe/application/tabletop/tabletop-display.service';
 import {
   type ContextMenuAction,
   type ContextMenuOpenOptions,
@@ -23,6 +22,7 @@ import {
   pulledOffCorner,
 } from '@axe/domain/ui/panel-dock';
 import { DOCKING_PROVIDERS, dockingAtHand, dockStandIns } from '@axe/testing/docked-stand-ins';
+import { setSeatDisplay } from '@axe/testing/seat-view';
 import { TEST_PROVIDERS } from '@axe/testing/test-providers';
 import { PanelDocker, STOWED_ATTRIBUTE } from '@axe/ui/components/panel-dock-layer/panel-docker';
 import { UIPanelComponent } from '@axe/ui/components/ui-panel/ui-panel.component';
@@ -509,7 +509,7 @@ describe('a panel docked at a side of the screen', () => {
 
   describe('while docked', () => {
     it('is drawn with a head as a docked tool is, and alone in its column offers no fold, no fade and no turn, no edge to be resized by, and is drawn whole', () => {
-      TestBed.inject(TabletopDisplayService).set({ panelRotationEnabled: true });
+      setSeatDisplay({ panelRotationEnabled: true });
       const { frame, panel } = dockedLeft();
       frame.instance.setTransparency(80);
       settle();

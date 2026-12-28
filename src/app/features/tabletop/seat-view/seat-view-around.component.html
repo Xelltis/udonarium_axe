@@ -1,0 +1,218 @@
+<div class="flex flex-col gap-2.5" data-testid="seat-view-around">
+  <span class="text-ui-muted text-[11px] font-semibold">{{ 'feature.tabletop.seatView.around' | transloco }}</span>
+
+  <label class="text-ui-text flex cursor-pointer items-center gap-1.5 text-[13px] select-none">
+    <input
+      type="checkbox"
+      class="size-3.5 cursor-pointer [accent-color:var(--ui-accent)]"
+      [(ngModel)]="multiAngleEnabled"
+      name="multiAngleEnabled"
+      data-testid="multi-angle-enabled"
+    />
+    {{ 'feature.roomSettings.multiAngle' | transloco }}
+  </label>
+
+  <div
+    data-panel-card
+    class="border-ui-border-panel bg-ui-input/35 narrow:grid-cols-1 narrow:gap-y-1 narrow:[&>label]:mt-1.5 grid grid-cols-[9.5rem_1fr] items-center gap-2 rounded-md border border-solid p-2"
+    [class.border-dashed!]="!multiAngleEnabled"
+  >
+    <label class="text-ui-text col-span-full flex cursor-pointer items-center gap-1.5 text-[12px] select-none">
+      <input
+        type="checkbox"
+        class="size-3.5 cursor-pointer [accent-color:var(--ui-accent)]"
+        [(ngModel)]="multiAngleResourceBuffEnabled"
+        name="multiAngleResourceBuffEnabled"
+        [disabled]="!multiAngleEnabled"
+      />
+      {{ 'feature.roomSettings.multiAngleResourceBuff' | transloco }}
+    </label>
+
+    <label class="text-ui-muted text-[11px]" for="displayMultiAngleMotionMode">{{
+      'feature.roomSettings.multiAngleMotionMode' | transloco
+    }}</label>
+    <select
+      id="displayMultiAngleMotionMode"
+      class="rounded-ui-sm border-ui-border-panel bg-ui-input text-ui-text min-w-0 border border-solid px-2 py-1 text-[12px]"
+      [(ngModel)]="multiAngleMotionMode"
+      name="multiAngleMotionMode"
+      [disabled]="!multiAngleEnabled"
+    >
+      <option value="continuous">{{ 'feature.roomSettings.multiAngleContinuous' | transloco }}</option>
+      <option value="quarter-turn">{{ 'feature.roomSettings.multiAngleQuarterTurn' | transloco }}</option>
+      <option value="piece-quarter-turn">
+        {{ 'feature.roomSettings.multiAnglePieceQuarterTurn' | transloco }}
+      </option>
+    </select>
+
+    <label class="text-ui-muted text-[11px]" for="displayMultiAngleRevolutionSeconds">{{
+      'feature.roomSettings.multiAngleRevolutionSeconds' | transloco
+    }}</label>
+    <div class="flex items-center gap-1.5">
+      <input
+        id="displayMultiAngleRevolutionSeconds"
+        type="number"
+        class="rounded-ui-sm border-ui-border-panel bg-ui-input text-ui-text w-20 border border-solid px-1.5 py-1 text-right text-[12px]"
+        [(ngModel)]="multiAngleRevolutionSeconds"
+        name="multiAngleRevolutionSeconds"
+        min="1"
+        max="120"
+        step="1"
+        [disabled]="!multiAngleEnabled"
+      />
+      <span class="text-ui-dim text-[11px]">{{ 'feature.roomSettings.seconds' | transloco }}</span>
+    </div>
+
+    <label class="text-ui-muted text-[11px]" for="displayMultiAnglePieceRevolutionSeconds">{{
+      'feature.roomSettings.multiAnglePieceRevolutionSeconds' | transloco
+    }}</label>
+    <div class="flex items-center gap-1.5">
+      <input
+        id="displayMultiAnglePieceRevolutionSeconds"
+        type="number"
+        class="rounded-ui-sm border-ui-border-panel bg-ui-input text-ui-text w-20 border border-solid px-1.5 py-1 text-right text-[12px]"
+        [(ngModel)]="multiAnglePieceRevolutionSeconds"
+        name="multiAnglePieceRevolutionSeconds"
+        min="5"
+        max="300"
+        step="5"
+        [disabled]="!multiAngleEnabled"
+      />
+      <span class="text-ui-dim text-[11px]">{{ 'feature.roomSettings.seconds' | transloco }}</span>
+    </div>
+
+    @if (multiAngleMotionMode !== 'continuous') {
+      <label class="text-ui-muted text-[11px]" for="displayMultiAnglePauseSeconds">{{
+        'feature.roomSettings.multiAnglePauseSeconds' | transloco
+      }}</label>
+      <div class="flex items-center gap-1.5">
+        <input
+          id="displayMultiAnglePauseSeconds"
+          type="number"
+          class="rounded-ui-sm border-ui-border-panel bg-ui-input text-ui-text w-20 border border-solid px-1.5 py-1 text-right text-[12px]"
+          [(ngModel)]="multiAnglePauseSeconds"
+          name="multiAnglePauseSeconds"
+          min="0"
+          max="30"
+          step="0.5"
+          [disabled]="!multiAngleEnabled"
+        />
+        <span class="text-ui-dim text-[11px]">{{ 'feature.roomSettings.seconds' | transloco }}</span>
+      </div>
+    }
+  </div>
+
+  <div class="flex flex-wrap items-center gap-x-2 gap-y-1">
+    <label class="text-ui-text flex cursor-pointer items-center gap-1.5 text-[13px] select-none">
+      <input
+        type="checkbox"
+        class="size-3.5 cursor-pointer [accent-color:var(--ui-accent)]"
+        [(ngModel)]="tickerEnabled"
+        name="tickerEnabled"
+        data-testid="ticker-enabled"
+      />
+      {{ 'feature.roomSettings.tickerEnabled' | transloco }}
+    </label>
+    <label class="text-ui-muted narrow:flex-wrap flex min-w-0 items-center gap-1 text-[11px]">
+      <span>{{ 'feature.roomSettings.tickerSpeed' | transloco }}</span>
+      <input
+        type="range"
+        class="h-1 w-24 p-0 [accent-color:var(--ui-accent)]"
+        min="20"
+        max="240"
+        step="5"
+        [(ngModel)]="tickerPixelsPerSecond"
+        name="tickerPixelsPerSecond"
+        [disabled]="!tickerEnabled"
+      />
+      <span class="min-w-12 text-right"
+        >{{ tickerPixelsPerSecond }} {{ 'feature.roomSettings.tickerSpeedUnit' | transloco }}</span
+      >
+    </label>
+  </div>
+  <p class="text-ui-dim m-0 text-[11px]">{{ 'feature.roomSettings.tickerHint' | transloco }}</p>
+
+  <label class="text-ui-text narrow:flex-wrap flex items-center gap-1.5 text-[13px] select-none">
+    <span class="narrow:basis-full flex-1">{{ 'feature.media.cutIn.multiDirection' | transloco }}</span>
+    <select
+      class="rounded-ui-sm border-ui-border-panel bg-ui-input text-ui-text border border-solid px-1 py-0.5 text-[13px]"
+      [(ngModel)]="cutInMultiDirectionMode"
+      name="cutInMultiDirectionMode"
+      data-testid="cut-in-multi-direction"
+    >
+      @for (mode of cutInMultiDirectionModes; track mode) {
+        <option [value]="mode">{{ 'feature.media.cutIn.multiDirection_' + mode | transloco }}</option>
+      }
+    </select>
+  </label>
+  <p class="text-ui-dim m-0 text-[11px]">{{ 'feature.media.cutIn.multiDirectionHint' | transloco }}</p>
+
+  <label class="text-ui-text narrow:flex-wrap flex items-center gap-1.5 text-[13px] select-none">
+    <span class="narrow:basis-full flex-1">{{ 'feature.roomSettings.multiAngleFontScale' | transloco }}</span>
+    <select
+      class="rounded-ui-sm border-ui-border-panel bg-ui-input text-ui-text border border-solid px-1 py-0.5 text-[13px]"
+      [(ngModel)]="multiAngleFontScale"
+      name="multiAngleFontScale"
+      data-testid="multi-angle-font-scale"
+    >
+      @for (scale of multiAngleFontScales; track scale) {
+        <option [value]="scale">{{ 'feature.roomSettings.multiAngleFontScale_' + scale | transloco }}</option>
+      }
+    </select>
+  </label>
+
+  <div class="border-ui-border-panel mt-1 border-t border-solid pt-2.5">
+    <span class="text-ui-muted text-[11px] font-semibold">{{ 'feature.tabletop.seatView.reach' | transloco }}</span>
+  </div>
+
+  <div class="flex flex-wrap items-center gap-x-2 gap-y-1">
+    <label class="text-ui-text narrow:flex-wrap flex min-w-0 items-center gap-1.5 text-[13px] select-none">
+      <span>{{ 'feature.roomSettings.tabletopMenuStyle' | transloco }}</span>
+      <select
+        class="rounded-ui-sm border-ui-border-panel bg-ui-input text-ui-text border border-solid px-1 py-0.5 text-[12px]"
+        [(ngModel)]="tabletopMenuStyle"
+        name="tabletopMenuStyle"
+        data-testid="tabletop-menu-style"
+      >
+        @for (style of menuStyles; track style) {
+          <option [value]="style">{{ 'feature.roomSettings.tabletopMenuStyle_' + style | transloco }}</option>
+        }
+      </select>
+    </label>
+    @if (tabletopMenuStyle === 'radial') {
+      <label class="text-ui-muted narrow:flex-wrap flex min-w-0 items-center gap-1 text-[11px]">
+        <span>{{ 'feature.roomSettings.radialMenuSpeed' | transloco }}</span>
+        <input
+          type="range"
+          class="h-1 w-24 p-0 [accent-color:var(--ui-accent)]"
+          min="1"
+          max="24"
+          step="1"
+          [(ngModel)]="radialMenuRotationSpeed"
+          name="radialMenuRotationSpeed"
+        />
+        <span class="min-w-9 text-right">{{ radialMenuRotationSpeed }}°/s</span>
+      </label>
+    }
+  </div>
+  <p class="text-ui-dim m-0 text-[11px]">
+    {{ 'feature.roomSettings.radialMenuHelp' | transloco }}
+  </p>
+
+  <label class="text-ui-text narrow:flex-wrap finger:flex-wrap flex items-center gap-1.5 text-[13px] select-none">
+    <span class="narrow:basis-full finger:basis-full flex-1">{{
+      'feature.roomSettings.hoverDetailPlacement' | transloco
+    }}</span>
+    <select
+      class="rounded-ui-sm border-ui-border-panel bg-ui-input text-ui-text min-w-0 border border-solid px-1 py-0.5 text-[13px]"
+      [(ngModel)]="hoverDetailPlacement"
+      name="hoverDetailPlacement"
+    >
+      @for (placement of hoverDetailPlacements; track placement) {
+        <option [value]="placement">
+          {{ 'feature.roomSettings.hoverDetailPlacement_' + placement | transloco }}
+        </option>
+      }
+    </select>
+  </label>
+</div>

@@ -32,7 +32,7 @@ export const START_ORDER = [
   'castPlace',
   'dungeonRun',
   'switchTimer',
-  'topDownLook',
+  'seatView',
   'effectChat',
   'pictureEffectChat',
   'statusAilmentEffect',

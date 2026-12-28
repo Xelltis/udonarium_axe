@@ -124,7 +124,7 @@ export const FEATURE_CATALOG: readonly FeatureEntry[] = [
     manual: 'objects#undo',
     shortcut: ['tabletop', 'undo'],
   }),
-  entry('basics', 'viewpoint', '3d_rotation', { commands: ['viewMode'], manual: 'tabletop', way: true }),
+  entry('basics', 'viewpoint', '3d_rotation', { manual: 'tabletop', way: true }),
   entry('basics', 'panels', 'tab', { manual: 'tabletop#panel-tabs', way: true }),
   entry('basics', 'panelDock', 'view_sidebar', { manual: 'screen#panel-dock', way: true }),
   entry('basics', 'plToolbar', 'person', {
@@ -149,10 +149,20 @@ export const FEATURE_CATALOG: readonly FeatureEntry[] = [
     manual: 'hotbar',
     way: true,
   }),
-  entry('basics', 'tabletopDisplay', 'tablet', {
-    commands: ['tabletopDisplay'],
-    manual: 'tabletop-display',
+  entry('basics', 'seatView', 'view_in_ar', {
+    commands: [
+      'tabletopDisplay',
+      'seatViewPerspective',
+      'seatViewIsometric',
+      'seatViewFlat',
+      'seatViewTabletop',
+      'seatViewFollow',
+      'widgetSeatView',
+    ],
+    manual: 'tabletop#seat-view',
+    way: true,
   }),
+  entry('basics', 'tabletopDisplay', 'tablet', { manual: 'tabletop-display', way: true }),
 
   entry('room', 'rooms', 'people', { commands: ['peerMenu'], manual: 'rooms' }),
   entry('room', 'roles', 'manage_accounts', { manual: 'roles', way: true }),

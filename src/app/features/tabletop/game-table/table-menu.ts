@@ -80,7 +80,7 @@ export class TableMenu {
         mobile: from.mobileLayout.isActive(),
         mode2d: from.tabletop.mode2d(),
         viewLocked: from.viewLock.locked(),
-        canSnapToRealSize: from.calibration.isCalibrated() && from.tabletop.orthographicProjection(),
+        canSnapToRealSize: from.calibration.isCalibrated() && from.calibration.canShow(),
       },
       {
         openCharacterGenerator: () => from.roomPanels.open('characterGenerator', CHARACTER_GENERATOR_PANEL),

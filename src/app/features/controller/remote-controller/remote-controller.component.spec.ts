@@ -76,6 +76,14 @@ describe('RemoteControllerComponent', () => {
     expectClosesForAGuest(() => TestBed.createComponent(RemoteControllerComponent));
   });
 
+  it('lists the tabs of a buff palette one under the other, a line that parts them in rows left out', () => {
+    const char = createChar('勇者');
+    char.remoteController!.setPalette('◆◆強化\n攻撃+2 3\n◆◆↓\n◆◆弱体\n毒 2');
+    component.character.set(char);
+
+    expect(component.paletteRows().map((row) => row.text)).toEqual(['◆◆強化', '攻撃+2 3', '◆◆弱体', '毒 2']);
+  });
+
   it('lists a piece this seat may not view by its name alone, and takes it only where it is ticked', () => {
     const open = createChar('勇者');
     const kept = createChar('秘密の魔物');

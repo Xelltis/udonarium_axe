@@ -49,6 +49,14 @@ export class PaletteDesk {
   private readonly held = signal<readonly string[]>([]);
   private readonly turnedTo = signal('');
 
+  /**
+   * The piece a game master has the window speak as for as long as its palette is the one turned to, by its
+   * identifier, to go on as the piece turned to next; empty while they speak as themselves or as whoever they
+   * chose from the speakers, whom no palette turned to changes. Kept while the palettes are out of view, when
+   * one may be got out from elsewhere.
+   */
+  readonly spokenAs = signal('');
+
   /** The crowds a line is said as every one of, rather than as the one turned to, by what they are called. */
   private readonly saidByAll = signal<ReadonlySet<string>>(new Set());
 
@@ -173,6 +181,14 @@ export class PaletteDesk {
     return true;
   }
 
+  /**
+   * Turns to the palette of whoever a box speaks as, getting it out where it is not. Turned to already, it is
+   * left as it stands, a crowd said as all of it among them. False where this seat may not have it out.
+   */
+  turnToSpeaker(identifier: string): boolean {
+    return this.current()?.identifier === identifier || this.open(identifier);
+  }
+
   /** Turns to a palette out, whoever of its crowd says its lines left as it was. */
   turnTo({ piece }: PaletteOut): void {
     this.turnedTo.set(piece.identifier);
@@ -220,7 +236,12 @@ export class PaletteDesk {
 
   /** What the desk holds, for a palette let out into a window of its own, or taken back in, to go on with. */
   state(): ChatPaletteState {
-    return { pieces: this.held(), turnedTo: this.turnedTo(), saidByAll: [...this.saidByAll()] };
+    return {
+      pieces: this.held(),
+      turnedTo: this.turnedTo(),
+      saidByAll: [...this.saidByAll()],
+      spokenAs: this.spokenAs(),
+    };
   }
 
   /** Goes on with what another desk held. */
@@ -228,6 +249,7 @@ export class PaletteDesk {
     this.held.set([...state.pieces]);
     this.turnedTo.set(state.turnedTo);
     this.saidByAll.set(new Set(state.saidByAll));
+    this.spokenAs.set(state.spokenAs ?? '');
   }
 
   /** The crowd a piece is one of, among those on the table and those whose palettes are out already. */

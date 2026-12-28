@@ -1177,7 +1177,8 @@
         "multiDirectionHint": "Faces the cut-in several ways, but only while the table is seen from above.",
         "unknownSpeaker": "???",
         "trySpeaker": "Play as",
-        "trySpeakerNobody": "Nobody"
+        "trySpeakerNobody": "Nobody",
+        "multiDirectionWhere": "Whether cut-ins face the seats on every side is set under \"How you see the table\", for a tabletop display."
       },
       "cutInEditor": {
         "tabBasic": "Settings",
@@ -2676,8 +2677,8 @@
         "portraitsMoved": "Portraits rearranged",
         "portraitsMovedLines": "Portraits rearranged; {{lines}} numbers in the palette now point at the same pictures",
         "arrangePortraitsHint": "Reorder portraits, sort them into folders and delete several at once",
-        "novelSize": "Size in novel mode",
-        "novelSizeHint": "How large this character stands in novel mode on everyone’s screen (double-click for 100%)"
+        "novelSize": "Portrait size",
+        "novelSizeHint": "How large this character stands over the chat and in novel mode on everyone’s screen (double-click for 100%)"
       },
       "settingsTab": {
         "inventorySetting": "Inventory settings",
@@ -3980,10 +3981,6 @@
         "zocAlways": "Held ground",
         "zocAlwaysHint": "Keep showing the ground held against the piece that is picked",
         "zocHint": "A piece is an enemy where the NPC mark differs from the one being moved, and the cells around it get in the way. A piece you cannot see holds no ground.",
-        "recommendedView": "Recommended view",
-        "recommendedView_perspective": "3D (seen along the table)",
-        "recommendedView_flat": "2D (seen from above)",
-        "recommendedViewHint": "How this table is best read. Readers whose view is set to auto are given it; readers who picked a view of their own keep it.",
         "sectionBackgroundLayers": "Layers",
         "backgroundLayerHint": "These drift under a table drawn on a transparent picture, or over it. They stack from the back, and each shows whatever is beneath it. A picture is laid edge to edge, and whatever reaches past the board is cut off. Set the placement to Backdrop to lay a long picture across the whole screen behind the table; it follows the camera a little as the view turns or moves. The less it follows, the further away it looks, so a few stacked together give depth.",
         "backgroundLayerAdd": "+ Add a layer",
@@ -4434,7 +4431,8 @@
           "lightMotion": "Light motion",
           "lightMotionOwn": "As the place has it",
           "fog": "Start with the fog of war drawn",
-          "traps": "Traps"
+          "traps": "Traps",
+          "climb": "Climbing onto terrain"
         },
         "actions": {
           "generate": "Generate",
@@ -4654,6 +4652,16 @@
           "alarm": "Trip wire",
           "rune": "Rune of blasting",
           "roll": "Dodge"
+        },
+        "climb": {
+          "own": "As it is made",
+          "all": "All of it",
+          "none": "None of it"
+        },
+        "climbHint": {
+          "own": "Pieces stay off houses and town walls, and can stand on city buildings, trees and rocks",
+          "all": "Pieces can stand on roofs and mountains too",
+          "none": "Pieces stand on nothing. They still cross bridges and walk under branches"
         }
       },
       "groundBrush": {
@@ -4739,56 +4747,67 @@
         "fire": "Play",
         "cancel": "Cancel"
       },
-      "displaySetting": {
-        "title": "Tabletop display",
-        "intro": "Settings for a large display several people sit around, playing in the same room. The recommended settings below put in all but the real size at once.",
-        "sectionView": "View",
-        "seatView": "This screen",
-        "viewMode_auto": "As the table asks",
-        "viewMode_perspective": "3D (from an angle)",
-        "viewMode_isometric": "Isometric (from above a corner)",
-        "viewMode_flat": "2D (from above)",
-        "nowFlat": "Looking straight down on the table",
-        "nowPerspective": "Looking along the table",
-        "nowIsometric": "Looking down from above a corner, without perspective",
-        "tableRecommend": "What this table recommends",
-        "tableRecommendsFlat": "Recommend 2D, seen from above",
-        "sectionPieces": "Pieces",
-        "pieceImageInCell": "Hold a piece picture to its cell",
-        "pieceImageInCellHint": "While the table is seen from above, a tall picture is kept inside its cell, so the pieces behind it are not hidden. It does nothing while the table is seen along.",
-        "sectionAround": "All-round display",
-        "sectionReach": "Menus and controls",
-        "sectionRealSize": "Real size",
-        "scopeOwn": "this screen",
-        "scopeRoom": "room, master",
-        "scopeTable": "table, master",
-        "whenFlat": "in 2D",
-        "sectionTopDown": "Looking straight down",
-        "topDown_northUp": "Keep north at the top",
-        "topDown_bare": "Hide piece pedestals and shadows",
-        "topDown_labelsBelow": "Show names and bars under pieces",
-        "topDownHint": "Applies only while you look straight down, and is kept on this screen alone. It does nothing in first or third person. Hiding pedestals keeps the target and facing marks."
+      "seatView": {
+        "title": "How you see the table",
+        "open": "Open how you see the table",
+        "view_perspective": "3D",
+        "view_flat": "2D",
+        "view_tabletop": "Tabletop display",
+        "viewHint_perspective": "In depth, from an angle",
+        "viewHint_flat": "From above, like a map",
+        "viewHint_tabletop": "A screen laid flat, all sat round it",
+        "name_perspective": "3D",
+        "name_isometric": "3D (isometric)",
+        "name_flat": "2D",
+        "name_tabletop": "Tabletop display",
+        "recommended": "Suggested",
+        "follows": "You see the table as suggested ({{view}}), and will go on doing so as the suggestion changes.",
+        "chosen": "You chose this yourself ({{view}}). It stays so on every table.",
+        "follow": "Back to the suggestion ({{view}})",
+        "throughPiece": "You are seeing through a piece or following one. What you choose here shows once you are back at the table.",
+        "fine": "Finer settings for {{view}}",
+        "isometric": "Drop the perspective (isometric)",
+        "orthographic": "Drop the perspective",
+        "forgetFine": "Put the finer settings back",
+        "ownOnly": "Only this screen changes. Nobody else sees any of it.",
+        "recommendation": "What this table suggests",
+        "recommend_perspective": "3D (from an angle)",
+        "recommend_flat": "2D (from above)",
+        "recommendHint": "Changes only the screens that go by the suggestion. Those with a choice of their own keep it.",
+        "turnedNotice": "The suggested view is now \"{{view}}\", so your screen has changed to it.",
+        "turnBack": "Back to {{view}}",
+        "lookNotice": "The suggested look is now \"{{look}}\".",
+        "lookBack": "Back to the look before",
+        "lookPlain": "the plain look",
+        "around": "For the seats on every side",
+        "look_northUp": "Keep north at the top",
+        "look_bare": "Hide piece pedestals and shadows",
+        "look_labelsBelow": "Show names and bars under pieces",
+        "reach": "Menus and controls",
+        "realSize": "Real size",
+        "lookShort_northUp": "north at the top",
+        "lookShort_bare": "no pedestals or shadows",
+        "lookShort_labelsBelow": "names and bars below",
+        "ownWhereFlat": "On tables that suggest 2D, you get the view you chose ({{view}}).",
+        "chosenWhereFlat": "You chose this yourself ({{view}}). Tables that suggest 3D are shown in 3D.",
+        "followsLook": "Take these three from what the table suggests",
+        "advisedLook": "This table suggests \"{{look}}\".",
+        "advisedNone": "This table suggests no look.",
+        "onlyWhereFlat": "See tables that suggest 3D in 3D",
+        "recommendLook": "Suggest a look from above as well",
+        "short_perspective": "3D",
+        "short_flat": "2D",
+        "short_tabletop": "Tabletop",
+        "hideWidget": "Hide this switch",
+        "widgetHead": "View",
+        "followShort": "Suggested ({{view}})",
+        "followHint": "Go by what the game master suggests for each table",
+        "followAll": "Go by the suggestion on 2D tables too",
+        "lookHead": "From above"
       },
-      "topDownLook": {
-        "advise": "Advise a look for this table",
-        "adviseHint": "Applies only to those looking straight down, and may be set even where the recommended view is 3D. Each reader chooses whether to follow it under \"Table advice\" in \"Tabletop display\".",
-        "adviceHere": "This table advises: {{look}}",
-        "adviceNone": "This table advises no look",
-        "following": "Following the advice",
-        "notFollowing": "Using your own look",
-        "follow": "Follow on this table",
-        "stopFollowing": "Stop following",
-        "treatment": "Table advice",
-        "treatment_ask": "Ask each time",
-        "treatment_always": "Always follow",
-        "treatment_never": "Never follow",
-        "treatmentHint": "With \"Ask each time\", looking straight down on a table that advises a look asks at the bottom of the screen whether to follow it. Following lasts while you are on that table, and ends when the page is reloaded.",
-        "plain": "none of the three",
-        "short_northUp": "north at the top",
-        "short_bare": "no pedestals or shadows",
-        "short_labelsBelow": "names and bars below",
-        "askNotice": "Looking straight down, this table advises: {{look}}.",
-        "changedNotice": "This table now advises: {{look}}. You are following it."
+      "displaySetting": {
+        "pieceImageInCell": "Hold a piece picture to its cell",
+        "pieceImageInCellHint": "While the table is seen from above, a tall picture is kept inside its cell, so the pieces behind it are not hidden. It does nothing while the table is seen along."
       },
       "trigger": {
         "unnamed": "Trap",
@@ -4940,16 +4959,13 @@
       "tab_utility": "Utilities",
       "uiTab_shared": "Room",
       "uiTab_skin": "Skin",
-      "uiTab_tabletop": "Tabletop",
+      "uiTab_tabletop": "Your view",
       "characterImportHint": "Brings a piece in from an outside character sheet service. What comes in is placed on the table and reaches the other players.",
       "moveStrict": "Strict movement",
       "moveStrictHint": "Lifting a piece draws the cheapest way to the cell under the pointer. The piece walks that line down, so a wavering hand is not counted as going the long way about. Walls and no-entry cells are not crossed, and the line does not reach past what the piece can walk. The whole room sees the move being worked out. A piece with no move to speak of is still set down wherever the hand leaves it. The game master alone, holding shift while taking a piece up, carries it along with the hand instead, with no way drawn. Space, while a way is being drawn, turns the move over to jumping: anything but a face too sheer to climb is somewhere to land, however high it stands, and the piece leaps from the cell in front of it.",
-      "flatTableHint": "These have something to say only while the table is seen from straight above.",
-      "orthographicProjection": "Drop the perspective (for a screen laid flat)",
       "hoverDetailPlacement": "Hover detail of a piece",
       "hoverDetailPlacement_piece": "Beside the piece (classic)",
       "hoverDetailPlacement_screen-edges": "On all four screen edges (view only)",
-      "sectionFlatMenu": "How menus open",
       "tabletopMenuStyle": "Context menu",
       "tabletopMenuStyle_standard": "Standard",
       "tabletopMenuStyle_four-way": "Four-way",
@@ -4970,8 +4986,6 @@
       "multiAnglePieceRevolutionSeconds": "Piece rotation (one lap)",
       "multiAnglePauseSeconds": "Pause after each 90°",
       "seconds": "sec",
-      "sectionRealSize": "Real size",
-      "realSizeHint": "The measurement of the screen, the width of a square and the view lock belong to this browser alone, and reach nobody else.",
       "viewLock": "Lock the view (no panning, zooming or turning)",
       "realSize": "Draw one square at its real width",
       "realSizeCalibrate": "Recalibrate",
@@ -4983,12 +4997,6 @@
       "realSizeReset": "Reset this device's settings",
       "tab_ui": "UI",
       "sharedHint": "These reach everyone in the room, and only the game master may change them.",
-      "aroundTableHint": "Applies to this screen alone. For a large display several people sit around, playing in the same room. Tabletop mode, on the tabletop display panel, puts in all but the real size at once.",
-      "tabletopRecommended": "Turn on the settings a tabletop display wants",
-      "tabletopRecommendedHint": "Sets everything below to what a table with seats around it asks for, and lays this screen flat. Turning it off puts the settings back to their defaults and leaves the view where it is. The real size and the room’s own \"keep a piece inside its cell\" are not included.",
-      "sectionPieceLabels": "What a piece shows",
-      "sectionTicker": "Edge ticker",
-      "sectionScreenAndWindows": "The screen and its windows",
       "sectionView3d": "Seen along the table",
       "imageBillboard": "Keep piece images facing the reader",
       "sectionAilmentLooks": "Looks of status ailments",
@@ -5003,12 +5011,10 @@
       "pieceGaugeNamesHint": "Name resources separated by commas, and every piece shows those it has as bars over its head. A resource whose \"Show a bar on the piece\" is unticked in its sheet stays off. Left empty, each resource keeps to its own setting.",
       "tickerHint": "Runs a line sent with the ticker button in the chat input around the four edges of the screen.",
       "sectionMeasure": "Measuring this screen",
-      "measureHint": "Measures this screen against an ID-1 card. What is measured stays on this screen for this session alone.",
-      "realSizeWhere": "Measure the screen under Utility first, then a square can be drawn at its real size.",
+      "measureHint": "Measures this screen against an ID-1 card. What is measured stays on this screen for this session alone. Squares are drawn at that size while the table is seen as a tabletop display.",
       "realSizeCellMm": "Real width of a square",
       "realSizeSummary": "One square = {{mm}}mm ({{inches}} in) = {{distance}} {{unit}}",
       "realSizeSummaryPlain": "One square = {{mm}}mm ({{inches}} in)",
-      "forgetOwnDisplay": "Forget this screen's settings",
       "panelRotation": "Let windows be turned a quarter at a time",
       "panelRotationHint": "Puts a turn button on the title bar of every common window, so one can be set facing whichever side of the table is reading it.",
       "tickerEnabled": "Show edge ticker",
@@ -5107,7 +5113,8 @@
       "moveKindsPlaceholder": "e.g. Full:3:,Normal:1:,Limited:1:3",
       "moveKindsHint": "Rows of \"name:factor:cap (m)\" separated by commas. Movement is multiplied by the factor, and a kind with a cap goes no further than that. Leave the cap empty for none. The first kind is the default, and another can be chosen from the band while a move is worked out. Leave empty for a single kind that goes as far as the movement says.",
       "pathMove": "Draw the way as straight legs on a table with no grid",
-      "pathMoveHint": "On a table with no grid, a move is worked out as a way of straight legs measured in metres instead of in cells. Terrain and engagement zones stop it as they do on a grid. Tables with a grid move as before."
+      "pathMoveHint": "On a table with no grid, a move is worked out as a way of straight legs measured in metres instead of in cells. Terrain and engagement zones stop it as they do on a grid. Tables with a grid move as before.",
+      "seatViewWhere": "How this screen shows the table (3D, 2D or a tabletop display, what faces the seats on every side, and the real size) is all under \"How you see the table\"."
     },
     "skin": {
       "title": "Skin",
@@ -5832,6 +5839,7 @@
         "putPieceAway": "Close the palette of {{name}}",
         "speak": "Speak",
         "speakAs": "Write as {{name}}",
+        "speakAsHint": "Write as {{name}}, and as whichever piece you switch the palette to",
         "speakAsSelf": "Write as yourself again",
         "empty": "This piece's palette has no lines yet",
         "emptyToWrite": "No lines yet. Write some from the pencil button",
@@ -5851,7 +5859,22 @@
         "panelTitleMany": "Chat palettes of {{name}} and {{count}} more",
         "close": "Close",
         "closeOthers": "Close others",
-        "closeAll": "Close all"
+        "closeAll": "Close all",
+        "look": {
+          "title": "Palette view",
+          "open": "Change how the palette looks",
+          "layout": "Layout",
+          "layout_named": "Standard",
+          "layoutHint_named": "Shows the name on the left and the formula on the right",
+          "layout_dense": "Compact",
+          "layoutHint_dense": "Shows each line as written, close together",
+          "wraps": "Wrap long lines",
+          "sendMark": "Show a send button at the end of each line",
+          "sendMarkHint": "Without it, pressing the same line twice still sends it",
+          "wrapsTabs": "Wrap tabs"
+        },
+        "startTabRow": "Start a new row from this tab",
+        "endTabRow": "Move back to the row above"
       },
       "messageSetting": {
         "sectionChatTools": "Chat tools",
@@ -5910,7 +5933,9 @@
         "richInput": "Use the formatted chat input",
         "richInputTooltip": "Write bold, colours and ruby in the chat input as they will look, with each syntax coloured and what will not work marked. Off, the input takes the syntax as typed. This screen only",
         "paletteInChat": "Show chat palettes in the chat",
-        "paletteInChatTooltip": "Shows the chat palettes of pieces in the chat window. Press a line to put it in the input as that piece’s, or the button at its end to send it at once. This screen only"
+        "paletteInChatTooltip": "Shows the chat palettes of pieces in the chat window. Press a line to put it in the input as that piece’s, or the button at its end to send it at once. This screen only",
+        "characterSize": "Size of each character",
+        "characterSizeHint": "Applied on top of the size above. The same sizes are used in novel mode, on this device only"
       },
       "systemAvatar": {
         "title": "System-chan",
@@ -6600,10 +6625,6 @@
         "leave": "Read on my own",
         "detached": "Reading on your own",
         "rejoin": "Rejoin"
-      },
-      "portraitSize": {
-        "all": "All",
-        "reset": "Back to 100%"
       }
     },
     "mapEditor": {
@@ -9571,9 +9592,15 @@
         },
         "viewpoint": {
           "name": "View and table",
-          "summary": "Looking round the table, moving in on it, and looking straight down on it (the 2D view).",
+          "summary": "Looking round the table and moving in on it.",
           "way": "Drag an empty spot with the left button to slide the view, with the right button to turn it, and roll the wheel to move in.",
           "keywords": "camera zoom 2D 3D view top-down pan rotate"
+        },
+        "seatView": {
+          "name": "How you see the table",
+          "summary": "Choose whether this screen shows the table in 3D, in 2D or as a tabletop display. Choose nothing and you see it as the GM suggests.",
+          "way": "Press one of the three pictures. \"Back to the suggestion\" has your screen go by what the GM suggests again. The small bar over the table switches in one press as well.",
+          "keywords": "2D 3D isometric view top-down flat switch recommended suggested"
         },
         "panels": {
           "name": "Handling panels",
@@ -9657,12 +9684,13 @@
         "tabletopDisplay": {
           "name": "Tabletop display",
           "summary": "For a screen laid flat with everyone sat round it: turns names and panels to face each seat.",
-          "keywords": "tablet flat screen rotate 90 in person offline session"
+          "keywords": "tablet flat screen rotate 90 in person offline session",
+          "way": "Press \"Tabletop display\" under \"How you see the table\". Speeds and the real size are in the finer settings below."
         },
         "topDownLook": {
           "name": "Looking straight down",
           "summary": "While the table is in 2D, keep north at the top, hide piece pedestals and shadows, and show names and bars under pieces, on this screen alone.",
-          "way": "Switch each of the three on or off under \"Looking straight down\" in \"Tabletop display\".",
+          "way": "Choose 2D or the tabletop display under \"How you see the table\", and switch each of the three in the finer settings.",
           "keywords": "2D top down north lock rotation pedestal base shadow names bars below under"
         },
         "mobile": {
@@ -9971,7 +9999,7 @@
           "name": "Chat palette",
           "summary": "Keeps the lines and rolls a character uses most, each sent with one press.",
           "way": "Right-click the piece and choose “Show chat palette”.",
-          "keywords": "macros presets skills quick lines"
+          "keywords": "macros presets skills quick lines compact wrap tabs rows"
         },
         "vote": {
           "name": "Votes and roll calls",
@@ -16555,12 +16583,6 @@
       "switchMarksHidden": "Switch marks: hidden (click to show)",
       "faintConcealedShown": "Faint hidden things: shown (click to hide)",
       "faintConcealedHidden": "Faint hidden things: hidden (click to show)",
-      "viewFlat": "Flat view (click for auto)",
-      "viewPerspective": "Table in depth (click for isometric)",
-      "viewIsometric": "Isometric view (click to flatten)",
-      "viewAutoFlat": "View: auto (2D)",
-      "viewAutoPerspective": "View: auto (3D)",
-      "tabletopDisplay": "Tabletop display",
       "skin": "Skin",
       "display": "Display",
       "widgets": "Widgets",
@@ -16619,7 +16641,14 @@
         "targetList": "Targets",
         "visualNovel": "Novel mode"
       },
-      "sceneSwitch": "Scene of play"
+      "sceneSwitch": "Scene of play",
+      "seatView": "How you see the table",
+      "seatViewPerspective": "See it in 3D",
+      "seatViewFlat": "See it in 2D",
+      "seatViewTabletop": "Make this a tabletop display",
+      "seatViewIsometric": "See it isometrically",
+      "seatViewFollow": "See it as suggested",
+      "seatViewWidget": "View switch"
     },
     "restoreWhileReplayBoard": "The last table cannot be restored while a recording's board is shown. Choose \"Give it back\" first.",
     "saveWhileReplayBoard": "The room cannot be saved while a recording's board is shown. Choose \"Give it back\" first (while staging, insert or discard what was staged first).",
@@ -18039,6 +18068,10 @@
         "count": "{{ticked}} of {{shown}} selected",
         "elsewhere": "{{count}} more under other tags"
       }
+    },
+    "portraitSize": {
+      "all": "All",
+      "reset": "Back to 100%"
     }
   },
   "error": {}

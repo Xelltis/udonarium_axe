@@ -1,5 +1,6 @@
 import { signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { PaletteLookService } from '@axe/application/chat/palette-look.service';
 import { HotbarFillService } from '@axe/application/hotbar/hotbar-fill.service';
 import { RolePermissionService } from '@axe/application/permission/role-permission.service';
 import { ObjectChangeService } from '@axe/application/sync/object-change.service';
@@ -107,6 +108,50 @@ describe('ChatPaletteListComponent', () => {
     expect(read(1)).toBe('攻撃 | 2d6+3');
     expect(put(1).title).toBe('2d6+3 攻撃');
     expect(line(2).textContent).toBe('//修正=2');
+  });
+
+  describe('drawn as the reader has it', () => {
+    const look = () => TestBed.inject(PaletteLookService);
+    const written = '2d6+{探索合計}=>　\\n【探索判定】　道具を使う';
+
+    beforeEach(() => speakWith(`//探索合計=9\n◆探索\n\n${written}`));
+
+    it('lists lines as they are written where they are to stand close together, and says them the same', () => {
+      expect(read(3)).toBe('【探索判定】　道具を使う | 2d6+9=>');
+      put(3).click();
+      look().setLayout('dense');
+      fixture.detectChanges();
+
+      expect([...put(3).querySelectorAll('span')].map((part) => part.textContent)).toEqual([written]);
+      expect(put(3).title).toBe(written);
+      put(3).click();
+      mark(3).click();
+      expect(picked.map(({ row }) => row.text)).toEqual([written, written]);
+      expect(said.map(({ row }) => row.text)).toEqual([written]);
+    });
+
+    it('keeps a long line to one row or lets it go on to the next, as asked for in each way', () => {
+      const cut = () => put(3).matches('.text-ellipsis, :has(.text-ellipsis)');
+      const shown: boolean[] = [];
+      for (const layout of ['named', 'dense'] as const) {
+        look().setLayout(layout);
+        for (const wraps of [true, false]) {
+          look().setWraps(wraps);
+          fixture.detectChanges();
+          shown.push(cut());
+        }
+      }
+      expect(shown).toEqual([false, true, false, true]);
+    });
+
+    it('leaves out the mark that sends a line at one press', () => {
+      expect(mark(3)).not.toBeNull();
+      look().setSendMark(false);
+      fixture.detectChanges();
+
+      expect(mark(3)).toBeNull();
+      expect(put(3)).not.toBeNull();
+    });
   });
 
   it('hands on a line to say as it is pressed, and nothing for a heading or a variable', () => {
@@ -234,6 +279,57 @@ describe('ChatPaletteListComponent', () => {
     fixture.detectChanges();
 
     expect(drawnLines()).toEqual([4]);
+  });
+
+  it('shows its tabs a row at a time as they are parted into rows, each row wrapped or scrolled across', () => {
+    speakWith('◆◆基本\\n1d100\\n◆◆探索\\n◆◆↓　2段目\\n◆◆戦闘\\n2d6'.replaceAll('\\n', '\n'));
+    const rows = () => [...root().querySelectorAll<HTMLElement>('[data-testid="palette-tab-row"]')];
+    expect(rows().map((row) => [...row.children].map((tab) => tab.textContent!.trim()))).toEqual([
+      ['基本', '探索'],
+      ['戦闘'],
+    ]);
+    expect(rows().every((row) => row.classList.contains('flex-wrap'))).toBe(true);
+    TestBed.inject(PaletteLookService).setWrapsTabs(false);
+    fixture.detectChanges();
+    expect(rows().some((row) => row.classList.contains('flex-wrap'))).toBe(false);
+
+    tabs()[2].click();
+    fixture.detectChanges();
+    expect(tabs().map((tab) => tab.getAttribute('aria-selected'))).toEqual(['false', 'false', 'true']);
+    expect(drawnLines()).toEqual([5]);
+  });
+
+  it('draws tabs with less room round their names once a row of them would run over, and not back and forth', async () => {
+    const wide = (px: number) => {
+      vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockReturnValue(px);
+      vi.spyOn(HTMLElement.prototype, 'offsetWidth', 'get').mockImplementation(function (this: HTMLElement) {
+        return this.role === 'tab' ? (this.classList.contains('px-2.5') ? 60 : 54) : px;
+      });
+    };
+    const tight = async () => {
+      fixture.detectChanges();
+      await fixture.whenStable();
+      return tabs().map((tab) => tab.classList.contains('min-h-5'));
+    };
+    // Three tabs of 60px and the gaps between them: 184px.
+    wide(184);
+    speakWith('◆◆甲\n1\n◆◆乙\n2\n◆◆丙\n3');
+    expect(await tight()).toEqual([false, false, false]);
+
+    wide(183);
+    speakWith('◆◆甲\n1\n◆◆乙\n2\n◆◆丙\n4');
+    expect(await tight()).toEqual([true, true, true]);
+    expect(await tight()).toEqual([true, true, true]);
+
+    TestBed.inject(PaletteLookService).setWrapsTabs(false);
+    expect(await tight()).toEqual([false, false, false]);
+  });
+
+  it('lists nothing for a line that parts tabs into rows in a palette with none', () => {
+    speakWith('2d6\n◆◆↓\n1d100');
+
+    expect(tabs()).toEqual([]);
+    expect(drawnLines()).toEqual([0, 2]);
   });
 
   it('offers a line to say for the hotbar from its menu, under the piece it is said as', () => {

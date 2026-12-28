@@ -87,6 +87,7 @@ import { injectPanelBodyFit } from '@axe/ui/components/ui-panel/panel-body';
 import { AutoFocusDirective } from '@axe/ui/directives/auto-focus.directive';
 import { FindKeysDirective } from '@axe/ui/directives/find-keys.directive';
 import { KeyPressDirective } from '@axe/ui/directives/key-press.directive';
+import { SliderFillDirective } from '@axe/ui/directives/slider-fill.directive';
 import { TextTooltipDirective } from '@axe/ui/directives/text-tooltip.directive';
 import { NearRowDirective } from '@axe/ui/near-rows/near-row.directive';
 import { NearRowDrawnDirective } from '@axe/ui/near-rows/near-row-drawn.directive';
@@ -133,6 +134,7 @@ const MULTI_MOVE_TABS: readonly { tab: string; labelKey: string }[] = [
   host: { class: 'block' },
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
+    SliderFillDirective,
     KeyPressDirective,
     TextTooltipDirective,
     NgClass,
@@ -155,15 +157,6 @@ const MULTI_MOVE_TABS: readonly { tab: string; labelKey: string }[] = [
   providers: [InventoryFilterService, InventoryViewPreferenceService],
 })
 export class GameObjectInventoryComponent {
-  /**
-   * A resource field's value read as a number for the gauge's custom properties, 0 for anything that
-   * is not a number. A value is anything a peer sends, so it never reaches a style string as it is.
-   */
-  asNumber(value: number | string): number {
-    const parsed = typeof value === 'number' ? value : Number(value);
-    return Number.isFinite(parsed) ? parsed : 0;
-  }
-
   /**
    * The maximum a resource gauge counts up to, written beside its value; null where none is set, as
    * an empty field is not a maximum of nought, or where it is not a number.

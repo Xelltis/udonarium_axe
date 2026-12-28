@@ -40,6 +40,7 @@ import {
 } from '@axe/domain/tabletop/map-blocks';
 import { blockCorner, blockOrigin, MapGrid, tableSizeFor } from '@axe/domain/tabletop/map-grid';
 import { cornerShiftOf } from '@axe/domain/tabletop/move/piece-on-grid';
+import { encodeTerrainPassage } from '@axe/domain/tabletop/move/terrain-passage';
 import { isBundledModelName } from '@axe/domain/tabletop/placeable-models';
 import { TableAmbience } from '@axe/domain/tabletop/table-ambience';
 import { TableMoveCost } from '@axe/domain/tabletop/table-move-cost';
@@ -345,6 +346,7 @@ export class DungeonBuildService {
     terrain.blocksSight = block.blocksSight;
     terrain.blocksLight = block.blocksSight;
     terrain.blocksClimb = block.blocksClimb === true;
+    if (block.passage) terrain.passage = encodeTerrainPassage(block.passage);
 
     // A door slab is thinner than its cell, so it is set in the middle of the way it bars.
     const inset = ((1 - DOOR_THICKNESS) / 2) * GRID_SIZE;

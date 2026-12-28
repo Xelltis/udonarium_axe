@@ -1,9 +1,12 @@
 import { TestBed } from '@angular/core/testing';
 import { ViewLockService } from '@axe/application/ui/view-lock.service';
+import { lookBy } from '@axe/testing/seat-view';
+import { TEST_PROVIDERS } from '@axe/testing/test-providers';
 
 describe('ViewLockService', () => {
   function service(): ViewLockService {
     TestBed.resetTestingModule();
+    TestBed.configureTestingModule({ providers: [...TEST_PROVIDERS] });
     return TestBed.inject(ViewLockService);
   }
 
@@ -32,5 +35,18 @@ describe('ViewLockService', () => {
     service().set(true);
 
     expect(localStorage.getItem('ui-view-lock')).toBeNull();
+  });
+
+  it('is held for each way of looking apart, and found as it was left', () => {
+    const lock = service();
+    lookBy('tabletop');
+    lock.set(true);
+
+    for (const view of ['flat', 'perspective'] as const) {
+      lookBy(view);
+      expect(lock.locked(), view).toBe(false);
+    }
+    lookBy('tabletop');
+    expect(lock.locked()).toBe(true);
   });
 });

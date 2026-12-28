@@ -2,7 +2,6 @@ import { TestBed } from '@angular/core/testing';
 import { ObjectChangeService } from '@axe/application/sync/object-change.service';
 import { TabletopActionService } from '@axe/application/tabletop/tabletop-action.service';
 import { getDiceMenuItems, TRUMP_BACK_IMAGE_PATH } from '@axe/application/tabletop/tabletop-action-helpers';
-import { ViewModePreferenceService } from '@axe/application/ui/view-mode-preference.service';
 import { ImageStorage } from '@axe/core/storage/image-storage';
 import { forgetSealedFace } from '@axe/core/storage/sealed-faces';
 import { ObjectStore } from '@axe/core/sync/object-store';
@@ -20,6 +19,7 @@ import { GameTable } from '@axe/domain/tabletop/game-table';
 import { pieceCellOf } from '@axe/domain/tabletop/move/piece-on-grid';
 import { TableSelecter } from '@axe/domain/tabletop/table-selecter';
 import { MAX_BOARD_PITCH } from '@axe/domain/tabletop/white-board';
+import { lookBy } from '@axe/testing/seat-view';
 import { TEST_PROVIDERS } from '@axe/testing/test-providers';
 
 describe('TabletopActionService', () => {
@@ -65,7 +65,7 @@ describe('TabletopActionService', () => {
 
     it('lays a note flat where the writer alone is looking straight down', () => {
       table.mode2d = false;
-      TestBed.inject(ViewModePreferenceService).choose('flat');
+      lookBy('flat');
       const note = service.createTextNote({ x: 0, y: 0, z: 0 });
 
       expect(note.isUpright).toBe(false);

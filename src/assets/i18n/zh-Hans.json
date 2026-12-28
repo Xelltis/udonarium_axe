@@ -1177,7 +1177,8 @@
         "multiDirectionHint": "只在从正上方看桌面时，朝四个方向显示。",
         "unknownSpeaker": "？？？",
         "trySpeaker": "以谁的身份播放",
-        "trySpeakerNobody": "不指定"
+        "trySpeakerNobody": "不指定",
+        "multiDirectionWhere": "是否面向四周的席位显示，可在“画面的观看方式”中选择桌上显示屏后设置。"
       },
       "cutInEditor": {
         "tabBasic": "基本设置",
@@ -2676,8 +2677,8 @@
         "portraitsMoved": "已调整立绘顺序",
         "portraitsMovedLines": "已调整立绘顺序，并将发言模板中的{{lines}}处编号对应到相同的图片",
         "arrangePortraitsHint": "以较大的缩略图调整顺序、分类到文件夹、批量删除",
-        "novelSize": "小说模式中的大小",
-        "novelSizeHint": "此角色在所有人画面的小说模式中的大小（双击恢复为100%）"
+        "novelSize": "立绘大小",
+        "novelSizeHint": "此角色在所有人画面的聊天和小说模式中的大小（双击恢复为100%）"
       },
       "settingsTab": {
         "inventorySetting": "物品栏设置",
@@ -3980,10 +3981,6 @@
         "zocAlways": "始终显示ZOC",
         "zocAlwaysHint": "一直显示对所选棋子的ZOC",
         "zocHint": "把是否为NPC与自己不同的棋子视为敌人，其周围的格子会妨碍移动。自己看不见的棋子不会展开ZOC。",
-        "recommendedView": "推荐视图",
-        "recommendedView_perspective": "3D（从斜上方看）",
-        "recommendedView_flat": "2D（从正上方看）",
-        "recommendedViewHint": "表示这张桌面用哪种方式看比较好。菜单的视角为“自动”的人会照此显示，自己选过视角的人则保持自己的选择。",
         "sectionBackgroundLayers": "图层",
         "backgroundLayerHint": "在桌面图片的下方或上方流动。从最里面依次重叠，可以透过看到下面的图层。图片会向上下左右平铺，超出盘面的部分会裁掉。把重叠位置设为“远景”时，会在桌面后方占满整个画面，把横长的图片横向相连排列，旋转或移动镜头时会稍微跟着动。反应越小看起来越远，越大看起来越近，所以叠几张就会有景深。",
         "backgroundLayerAdd": "＋ 添加图层",
@@ -4434,7 +4431,8 @@
           "lightMotion": "灯火的动态",
           "lightMotionOwn": "按照氛围",
           "fog": "设为笼罩战争迷雾的状态",
-          "traps": "陷阱"
+          "traps": "陷阱",
+          "climb": "能否登上地形"
         },
         "actions": {
           "generate": "生成",
@@ -4654,6 +4652,16 @@
           "alarm": "警报线",
           "rune": "爆炸纹章",
           "roll": "回避"
+        },
+        "climb": {
+          "own": "按物体",
+          "all": "都能登上",
+          "none": "都不能登上"
+        },
+        "climbHint": {
+          "own": "不能登上房屋和城墙，可以登上城市楼房、树木和岩石",
+          "all": "棋子也能登上屋顶和山顶",
+          "none": "棋子不会登上任何物体。仍可过桥，也能从树枝下通过"
         }
       },
       "groundBrush": {
@@ -4739,56 +4747,67 @@
         "fire": "发动",
         "cancel": "取消"
       },
-      "displaySetting": {
-        "title": "桌上显示屏",
-        "intro": "这是面向线下跑团的设置，设想多人围着一台大显示屏观看。开启下面的推荐设置后，除实际尺寸以外的项目都会设好。",
-        "sectionView": "视角",
-        "seatView": "自己的视角",
-        "viewMode_auto": "自动（依照桌面）",
-        "viewMode_perspective": "3D（从斜上方）",
-        "viewMode_isometric": "等距（从斜上方、无透视）",
-        "viewMode_flat": "2D（从正上方）",
-        "nowFlat": "现在以2D（从正上方）观看",
-        "nowPerspective": "现在以3D（从斜上方）观看",
-        "nowIsometric": "现在以等距（从斜上方、无透视）观看",
-        "tableRecommend": "这张桌面的推荐",
-        "tableRecommendsFlat": "推荐2D（从正上方看）",
-        "sectionPieces": "棋子的显示方式",
-        "pieceImageInCell": "把棋子图片收在格子内",
-        "pieceImageInCellHint": "从正上方看时，较高的图片不会超出格子，也就不会遮住后面的棋子。以3D观看时无效。",
-        "sectionAround": "多方向显示",
-        "sectionReach": "菜单与操作",
-        "sectionRealSize": "实际尺寸显示",
-        "scopeOwn": "只限这个画面",
-        "scopeRoom": "房间、GM",
-        "scopeTable": "桌面、GM",
-        "whenFlat": "2D时",
-        "sectionTopDown": "从正上方看时的显示方式",
-        "topDown_northUp": "固定北方朝上",
-        "topDown_bare": "隐藏棋子的底座和影子",
-        "topDown_labelsBelow": "把名称和状态条显示在棋子下方",
-        "topDownHint": "只在从正上方看时有效，只保留在这个画面。以第一人称或第三人称观看时无效。即使隐藏底座，目标和方向的标记仍会保留。"
+      "seatView": {
+        "title": "画面的观看方式",
+        "open": "打开画面的观看方式",
+        "view_perspective": "3D",
+        "view_flat": "2D",
+        "view_tabletop": "桌上显示屏",
+        "viewHint_perspective": "从斜上方立体地看",
+        "viewHint_flat": "从正上方像地图一样看",
+        "viewHint_tabletop": "把画面放平围坐",
+        "name_perspective": "3D",
+        "name_isometric": "3D（等距）",
+        "name_flat": "2D",
+        "name_tabletop": "桌上显示屏",
+        "recommended": "推荐",
+        "follows": "正在按推荐（{{view}}）观看。推荐改变时会一起改变。",
+        "chosen": "这是自己选择的观看方式（{{view}}）。在任何桌面上都保持不变。",
+        "follow": "恢复为推荐（{{view}}）",
+        "throughPiece": "现在是棋子的视角或跟随棋子的视角。在这里选择的观看方式会在回到桌面后生效。",
+        "fine": "{{view}}的详细设置",
+        "isometric": "取消透视（等距）",
+        "orthographic": "取消透视",
+        "forgetFine": "把详细设置恢复为初始值",
+        "ownOnly": "只有这个画面会改变。其他人的画面不会改变。",
+        "recommendation": "这个桌面的推荐",
+        "recommend_perspective": "3D（从斜上方）",
+        "recommend_flat": "2D（从正上方）",
+        "recommendHint": "只有按推荐观看的人的画面会改变。自己选择的人的画面不会改变。",
+        "turnedNotice": "推荐的观看方式变为“{{view}}”，因此切换了画面。",
+        "turnBack": "恢复为{{view}}",
+        "lookNotice": "推荐的显示方式变为“{{look}}”。",
+        "lookBack": "恢复为之前的显示方式",
+        "lookPlain": "普通显示",
+        "around": "面向四周的席位",
+        "look_northUp": "固定北方朝上",
+        "look_bare": "隐藏棋子的底座和影子",
+        "look_labelsBelow": "把名称和状态条显示在棋子下方",
+        "reach": "菜单与操作",
+        "realSize": "实际尺寸显示",
+        "lookShort_northUp": "固定北方朝上",
+        "lookShort_bare": "隐藏底座和影子",
+        "lookShort_labelsBelow": "名称和状态条在下方",
+        "ownWhereFlat": "在推荐2D的桌面上，会使用自己选择的观看方式（{{view}}）。",
+        "chosenWhereFlat": "这是自己选择的观看方式（{{view}}）。在推荐3D的桌面上会变为3D。",
+        "followsLook": "上面3项按桌面的推荐",
+        "advisedLook": "这个桌面的推荐是“{{look}}”。",
+        "advisedNone": "这个桌面没有推荐的显示方式。",
+        "onlyWhereFlat": "推荐3D的桌面以3D观看",
+        "recommendLook": "同时推荐从正上方看时的显示方式",
+        "short_perspective": "3D",
+        "short_flat": "2D",
+        "short_tabletop": "桌上",
+        "hideWidget": "收起观看方式切换",
+        "widgetHead": "观看",
+        "followShort": "推荐（{{view}}）",
+        "followHint": "按GM为每个桌面设定的推荐",
+        "followAll": "2D的桌面也按推荐",
+        "lookHead": "从正上方看的显示方式"
       },
-      "topDownLook": {
-        "advise": "这张桌面推荐的显示方式",
-        "adviseHint": "只对从正上方看的人有效。推荐视图为3D的桌面也可以填写。是否照做，由各人在桌上显示屏的“桌面的推荐”中选择。",
-        "adviceHere": "这张桌面的推荐：{{look}}",
-        "adviceNone": "这张桌面没有推荐",
-        "following": "正照推荐观看",
-        "notFollowing": "正以自己的显示方式观看",
-        "follow": "在这张桌面照做",
-        "stopFollowing": "不再照做",
-        "treatment": "桌面的推荐",
-        "treatment_ask": "每次询问",
-        "treatment_always": "总是照做",
-        "treatment_never": "不照做",
-        "treatmentHint": "“每次询问”会在从正上方看有推荐的桌面时，在画面下方询问是否照做。只在位于该桌面期间照做，重新加载页面后会恢复。",
-        "plain": "3个都不使用",
-        "short_northUp": "固定北方朝上",
-        "short_bare": "隐藏底座和影子",
-        "short_labelsBelow": "名称和状态条在下方",
-        "askNotice": "这张桌面推荐以“{{look}}”作为从正上方看时的显示方式。",
-        "changedNotice": "这张桌面的推荐已变为“{{look}}”。正照推荐显示。"
+      "displaySetting": {
+        "pieceImageInCell": "把棋子图片收在格子内",
+        "pieceImageInCellHint": "从正上方看时，较高的图片不会超出格子，也就不会遮住后面的棋子。以3D观看时无效。"
       },
       "trigger": {
         "unnamed": "机关",
@@ -4940,16 +4959,13 @@
       "tab_utility": "实用工具",
       "uiTab_shared": "公共",
       "uiTab_skin": "皮肤",
-      "uiTab_tabletop": "桌面上",
+      "uiTab_tabletop": "观看方式",
       "characterImportHint": "从外部的角色卡保管库导入棋子。导入的棋子会放在桌面上，也会传给其他参加者。",
       "moveStrict": "严格移动",
       "moveStrictHint": "拿起棋子时，会以线条显示到指针位置的最短路径。棋子会沿着那条线到达，所以手抖也不会算作绕路。不能越过墙和禁止进入的格子，线条也不会伸到移动力达不到的地方。移动的样子房间里所有人都看得到。没有移动力项目的棋子，和以前一样可以放在任何地方。只有GM可以按住Shift抓取，不画路径直接移动。画路径时按空格键，会切换为跳跃，除了不能攀登的地形，无论高度都可以选为目的地。棋子会从前方跳过去着地。",
-      "flatTableHint": "只在从正上方看桌面时有效。",
-      "orthographicProjection": "取消透视（把画面放平围坐时）",
       "hoverDetailPlacement": "棋子的详细显示",
       "hoverDetailPlacement_piece": "显示在棋子附近（传统）",
       "hoverDetailPlacement_screen-edges": "在画面边缘朝4个方向显示（不能编辑）",
-      "sectionFlatMenu": "菜单的显示方式",
       "tabletopMenuStyle": "右键菜单",
       "tabletopMenuStyle_standard": "标准",
       "tabletopMenuStyle_four-way": "四方向",
@@ -4970,8 +4986,6 @@
       "multiAnglePieceRevolutionSeconds": "棋子本体旋转一圈的时间",
       "multiAnglePauseSeconds": "90°后的静止时间",
       "seconds": "秒",
-      "sectionRealSize": "1格的实际尺寸与实际尺寸显示",
-      "realSizeHint": "这是用来在放平的画面上摆放模型的设置。会以与实物相同的大小绘制格子。需要先在实用工具里测量画面。",
       "viewLock": "固定视图（停止平移、缩放、旋转）",
       "realSize": "以实际尺寸显示1格",
       "realSizeCalibrate": "重新调整实际尺寸",
@@ -4983,12 +4997,6 @@
       "realSizeReset": "重置这台设备的设置",
       "tab_ui": "UI",
       "sharedHint": "对房间里所有人有效。只有GM可以更改。",
-      "aroundTableHint": "只对这个画面有效。这是面向线下跑团的设置，设想多人围着一台大显示屏观看。开启桌上显示屏的桌上模式后，除实际尺寸以外的项目都会设好。",
-      "tabletopRecommended": "开启桌上显示屏的推荐设置",
-      "tabletopRecommendedHint": "把下面的项目一起设为推荐值，并让这个画面以2D显示。关闭后项目会恢复默认（视角保持不变）。不包括实际尺寸，以及由房间决定的“把棋子图片收在格子内”。",
-      "sectionPieceLabels": "棋子的显示方式",
-      "sectionTicker": "外围滚动字幕",
-      "sectionScreenAndWindows": "画面与窗口",
       "sectionView3d": "3D显示",
       "imageBillboard": "让棋子图片始终面向镜头",
       "sectionAilmentLooks": "异常状态的外观",
@@ -5003,12 +5011,10 @@
       "pieceGaugeNamesHint": "用逗号分隔排列资源的名称后，任何棋子都会在头上以状态条显示该名称的项目。在角色卡的详细设置里取消“在棋子上显示状态条”的项目不会显示。留空时，只依照各项目的设置决定。",
       "tickerHint": "按下聊天输入栏的“字幕”按钮后发送的发言，会沿画面四边流动。",
       "sectionMeasure": "测量画面",
-      "measureHint": "以ID-1规格的卡片为尺子，测量这个画面的实际尺寸。测得的数值只保留在这个画面的这次使用中。",
-      "realSizeWhere": "要以实际尺寸显示，请先在实用工具里测量画面。",
+      "measureHint": "以ID-1规格的卡片为尺子，测量这个画面的实际尺寸。测得的数值只保留在这个画面的这次使用中。以实际尺寸显示仅限于以桌上显示屏观看期间。",
       "realSizeCellMm": "1格的实际尺寸",
       "realSizeSummary": "1格 = {{mm}}mm（{{inches}}英寸）= {{distance}}{{unit}}",
       "realSizeSummaryPlain": "1格 = {{mm}}mm（{{inches}}英寸）",
-      "forgetOwnDisplay": "清除这个画面的设置",
       "panelRotation": "允许把窗口旋转90°",
       "panelRotationHint": "共同窗口的标题栏上会出现旋转按钮。可以转向围坐在桌边的各个席位来摆放。",
       "tickerEnabled": "显示外围滚动字幕",
@@ -5107,7 +5113,8 @@
       "moveKindsPlaceholder": "例: 全力:3:,普通:1:,限制:1:3",
       "moveKindsHint": "用逗号分隔排列“名称:倍率:上限(m)”。移动力会乘以倍率，写了上限的种类最多只到那个距离。不需要上限时请留空。排头的种类为默认，指定路径移动时可以在操作条上改选。留空则只有依照移动力的1种。",
       "pathMove": "在没有网格的桌面上，用折线画路径",
-      "pathMoveHint": "在没有网格的桌面上，移动计划不用格子而用折线来画，长度以米计算。会被地形和交战区域拦住，与有格子的桌面相同。有格子的桌面的行为不变。"
+      "pathMoveHint": "在没有网格的桌面上，移动计划不用格子而用折线来画，长度以米计算。会被地形和交战区域拦住，与有格子的桌面相同。有格子的桌面的行为不变。",
+      "seatViewWhere": "这个画面观看桌面的方式（3D、2D、桌上显示屏、面向四周席位的设置、实际尺寸显示）都集中在“画面的观看方式”里。"
     },
     "skin": {
       "title": "皮肤",
@@ -5832,6 +5839,7 @@
         "putPieceAway": "关闭{{name}}的发言模板",
         "speak": "发言",
         "speakAs": "以{{name}}的身份书写",
+        "speakAsHint": "以{{name}}的身份书写。切换模板后，会以切换到的棋子书写",
         "speakAsSelf": "恢复以自己的身份书写",
         "empty": "这个棋子的模板还没有内容",
         "emptyToWrite": "还没有内容，可以点铅笔按钮来写",
@@ -5851,7 +5859,22 @@
         "panelTitleMany": "{{name}}和另外{{count}}个棋子的发言模板",
         "close": "关闭",
         "closeOthers": "关闭其他",
-        "closeAll": "全部关闭"
+        "closeAll": "全部关闭",
+        "look": {
+          "title": "模板的显示",
+          "open": "更改模板的显示",
+          "layout": "排列方式",
+          "layout_named": "标准",
+          "layoutHint_named": "名称在左，算式在右",
+          "layout_dense": "紧凑",
+          "layoutHint_dense": "按原样显示每一行，并缩小间距",
+          "wraps": "长行自动换行",
+          "sendMark": "在每行右侧显示发送按钮",
+          "sendMarkHint": "隐藏后，连续按两次同一行仍可发送",
+          "wrapsTabs": "标签自动换行"
+        },
+        "startTabRow": "从此标签起另起一行",
+        "endTabRow": "移回上一行"
       },
       "messageSetting": {
         "sectionChatTools": "聊天工具",
@@ -5910,7 +5933,9 @@
         "richInput": "使用带格式的输入栏",
         "richInputTooltip": "在聊天的输入栏里，粗体、颜色、注音会以发送后的样子书写，记法按种类分色，并标出无效的写法。关闭后，会变成直接输入记法的输入栏。只是这个画面的设置",
         "paletteInChat": "在聊天窗口中显示发言模板",
-        "paletteInChatTooltip": "在聊天窗口中显示棋子的发言模板。按一下会把该行作为这个棋子的发言放进输入栏，按行右端的按钮则直接发送。只是这个画面的设置"
+        "paletteInChatTooltip": "在聊天窗口中显示棋子的发言模板。按一下会把该行作为这个棋子的发言放进输入栏，按行右端的按钮则直接发送。只是这个画面的设置",
+        "characterSize": "每个角色的大小",
+        "characterSizeHint": "在上方大小的基础上缩放。与小说模式共用倍率，只影响本设备的画面"
       },
       "systemAvatar": {
         "title": "系统酱",
@@ -6600,10 +6625,6 @@
         "leave": "自己阅读",
         "detached": "正在自己阅读",
         "rejoin": "恢复跟随"
-      },
-      "portraitSize": {
-        "all": "全部",
-        "reset": "恢复为100%"
       }
     },
     "mapEditor": {
@@ -9571,9 +9592,15 @@
         },
         "viewpoint": {
           "name": "视角与桌面操作",
-          "summary": "环视桌面、拉近、切换为从正上方看（2D显示）。",
+          "summary": "环视桌面和拉近的操作。",
           "way": "在空处按住左键拖动会平行移动，按住右键拖动会旋转，用滚轮拉近。",
           "keywords": "镜头 缩放 2D 3D 视角 俯视 放大"
+        },
+        "seatView": {
+          "name": "画面的观看方式",
+          "summary": "只为这个画面选择以3D、2D还是桌上显示屏观看桌面。不选择时按GM的推荐显示。",
+          "way": "按下3张图中的1张。按“恢复为推荐”后，会重新按GM的推荐显示。桌面上的小工具栏也可以一键切换。",
+          "keywords": "2D 3D 等距 视角 俯视 切换 推荐"
         },
         "panels": {
           "name": "面板的使用",
@@ -9657,12 +9684,13 @@
         "tabletopDisplay": {
           "name": "桌上显示屏",
           "summary": "为了把画面平放在桌上围坐游玩，让名称和面板的方向配合席位。",
-          "keywords": "桌上 平板 旋转 90度 面对面 线下跑团"
+          "keywords": "桌上 平板 旋转 90度 面对面 线下跑团",
+          "way": "在“画面的观看方式”中按“桌上显示屏”。转动速度和实际尺寸在下面的详细设置中更改。"
         },
         "topDownLook": {
           "name": "从正上方看时的显示方式",
           "summary": "以2D观看时，可以只在这个画面上选择固定北方朝上、隐藏棋子的底座和影子、把名称和状态条显示在棋子下方。",
-          "way": "在“桌上显示屏”的“从正上方看时的显示方式”中，分别开关这3项。",
+          "way": "在“画面的观看方式”中选择2D或桌上显示屏，然后在详细设置中分别开关这3项。",
           "keywords": "2D 正上方 北 固定 不旋转 底座 影子 名称 状态条 下方 俯视"
         },
         "mobile": {
@@ -9971,7 +9999,7 @@
           "name": "发言模板",
           "summary": "给每个角色排列好常用的发言和判定，按一下就能发送。",
           "way": "右键点击棋子，选择“显示发言模板”。",
-          "keywords": "模板 固定语句 宏 技能"
+          "keywords": "模板 固定语句 宏 技能 紧凑 换行 标签"
         },
         "vote": {
           "name": "投票、点名",
@@ -16555,12 +16583,6 @@
       "switchMarksHidden": "开关标记: 隐藏（点击显示）",
       "faintConcealedShown": "淡化显示盖住的物件: 显示中（点击隐藏）",
       "faintConcealedHidden": "淡化显示盖住的物件: 隐藏（点击显示）",
-      "viewFlat": "2D显示（点击切换为自动）",
-      "viewPerspective": "3D显示（点击切换为等距）",
-      "viewIsometric": "等距显示（点击切换为2D）",
-      "viewAutoFlat": "视角: 自动（2D）",
-      "viewAutoPerspective": "视角: 自动（3D）",
-      "tabletopDisplay": "桌上显示屏",
       "skin": "皮肤",
       "display": "显示",
       "widgets": "小组件",
@@ -16619,7 +16641,14 @@
         "targetList": "目标",
         "visualNovel": "小说模式"
       },
-      "sceneSwitch": "切换场面"
+      "sceneSwitch": "切换场面",
+      "seatView": "画面的观看方式",
+      "seatViewPerspective": "以3D观看",
+      "seatViewFlat": "以2D观看",
+      "seatViewTabletop": "设为桌上显示屏",
+      "seatViewIsometric": "以等距观看",
+      "seatViewFollow": "按推荐观看",
+      "seatViewWidget": "观看方式切换"
     },
     "restoreWhileReplayBoard": "显示记录中的盘面期间，不能恢复上次的桌面。请先用“回到桌面”恢复",
     "saveWhileReplayBoard": "显示记录中的盘面期间，不能保存房间。请先用“回到桌面”再保存（录制中请先插入或舍弃）",
@@ -18039,6 +18068,10 @@
         "count": "{{shown}}个中已选择{{ticked}}个",
         "elsewhere": "其他标签有{{count}}个"
       }
+    },
+    "portraitSize": {
+      "all": "全部",
+      "reset": "恢复为100%"
     }
   }
 }

@@ -8,6 +8,7 @@ import { GameCharacter } from '@axe/domain/character/game-character';
 import { Party } from '@axe/domain/party/party';
 import { PeerCursor } from '@axe/domain/peer/peer-cursor';
 import { RoomPanelService } from '@axe/features/panels/room-panel.service';
+import { resourceElementsOf } from '@axe/features/pl-tools/owned-character-list/character-resources';
 import { OwnedCharacterListPanelComponent } from '@axe/features/pl-tools/owned-character-list/owned-character-list-panel.component';
 import { expectClosesForAGuest } from '@axe/testing/closes-for-a-guest';
 import { keepPlayersToOwnPieces, sitAsPlayerInRoom } from '@axe/testing/play-limits-stub';
@@ -57,6 +58,19 @@ describe('OwnedCharacterListPanelComponent', () => {
     makeCharacter('墓場のPC', 'me', 'graveyard');
 
     expect(component.characters()).toEqual([mine]);
+  });
+
+  it('fills the slider of each resource up to what is left of it', () => {
+    const mine = makeCharacter('自分のPC', 'me', 'table');
+    const [hp] = resourceElementsOf(mine);
+    hp.value = 20;
+    hp.currentValue = 12;
+    fixture.detectChanges();
+
+    const slider = (fixture.nativeElement as HTMLElement).querySelector<HTMLInputElement>(
+      '[name="pl-resource-range"]'
+    )!;
+    expect(['--min', '--max', '--val'].map((name) => slider.style.getPropertyValue(name))).toEqual(['0', '20', '12']);
   });
 
   it('offers to claim only a piece everyone may use where the room keeps a player to their own pieces', () => {

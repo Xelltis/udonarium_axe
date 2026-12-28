@@ -904,7 +904,7 @@ export async function panelAtRest(within: Locator) {
  * has the window opened before it is pressed.
  */
 const SUBMENU_LABELS: Readonly<Partial<Record<FabGroup, readonly string[]>>> = {
-  table: ['テーブル設定', 'シーン', 'マップエディター', 'マップ生成', '卓上ディスプレイ', 'ノベルモード'],
+  table: ['テーブル設定', 'シーン', 'マップエディター', 'マップ生成', 'ノベルモード'],
   gameResources: [
     'インベントリ',
     '卓上のキャラクター',
