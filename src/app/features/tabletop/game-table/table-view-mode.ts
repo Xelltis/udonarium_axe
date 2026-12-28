@@ -5,7 +5,7 @@ import { DisplayCalibrationService } from '@axe/application/ui/display-calibrati
 import { ViewLockService } from '@axe/application/ui/view-lock.service';
 import { GameTable } from '@axe/domain/tabletop/game-table';
 import { zoomToViewPositionZ } from '@axe/domain/tabletop/physical-scale';
-import { GameTableGestureService } from '@axe/features/tabletop/game-table/game-table-gesture.service';
+import { GameTableGestureService, TableFacing } from '@axe/features/tabletop/game-table/game-table-gesture.service';
 
 /** What the table's view is laid out from: the seat's and the table's settings, and the table itself. */
 export interface TableViewModeSources {
@@ -28,6 +28,8 @@ export class TableViewMode {
   /** A resize fires many times over one drag; only the last of them has to reach the camera. */
   private resizeFrame: number | null = null;
   private lastMode2dTableId: string | null = null;
+  /** How the view leaned and faced before it was laid flat, which it is stood up to again. */
+  private beforeFlat: TableFacing | null = null;
 
   constructor(private readonly from: TableViewModeSources) {}
 
@@ -106,7 +108,9 @@ export class TableViewMode {
 
   /**
    * Lays the view out as the table and the seat have it: flat, isometric or tilted, square-on or in
-   * perspective, turned freely or held north up. A table first laid flat is turned back to north.
+   * perspective, turned freely or held north up. A table first laid flat is turned back to north, and one
+   * no longer laid flat leans and faces as it did before it was, rather than going on being seen from
+   * straight above.
    */
   sync(): void {
     const enabled = this.from.tabletop.mode2d();
@@ -118,6 +122,8 @@ export class TableViewMode {
       return;
     }
     this.from.gesture.leaveIsometric(enabled);
+    const wasFlat = this.lastMode2dTableId !== null;
+    if (enabled && !wasFlat) this.beforeFlat = this.from.gesture.facing();
     const enteredMode2d = enabled && this.lastMode2dTableId !== this.from.table().identifier;
     this.lastMode2dTableId = enabled ? this.from.table().identifier : null;
     const orthographicProjection = enabled && this.from.tabletop.orthographicProjection();
@@ -125,6 +131,7 @@ export class TableViewMode {
     this.from.gesture.tiltLocked = enabled;
     this.from.gesture.turnLocked = this.from.topDownLook.northUp();
     this.from.gesture.orthographicProjection = orthographicProjection;
+    if (wasFlat && !enabled && this.beforeFlat) this.from.gesture.standUp(this.beforeFlat);
     if (enabled || projectionChanged) {
       const rotateZ = enteredMode2d ? -this.from.gesture.viewRotateZ : 0;
       this.from.gesture.setTransform(0, 0, 0, 0, 0, rotateZ);

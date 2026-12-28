@@ -546,6 +546,26 @@ describe('GameTableComponent', () => {
       expect(component.gestureService.viewRotateX).toBe(0);
     });
 
+    it('stands the table up again as it leaned and faced before it was laid flat', async () => {
+      const facing = () => component.gestureService.facing();
+      component.gestureService.setTransform(0, 0, 0, -15, 0, 20);
+      const before = facing();
+
+      lookBy('flat');
+      await fixture.whenStable();
+      expect(facing()).toEqual({ rotateX: 0, rotateZ: 0 });
+      component.gestureService.setTransform(0, 0, 0, 0, 0, 90);
+      lookBy('tabletop');
+      await fixture.whenStable();
+      expect(facing().rotateX).toBe(0);
+
+      lookBy('perspective');
+      await fixture.whenStable();
+      expect(facing()).toEqual(before);
+      expect(component.gestureService.tiltLocked).toBe(false);
+      expect(component.gestureService.orthographicProjection).toBe(false);
+    });
+
     it('looks from above a corner where this reader asks for it, and is turned and tilted by hand from there', async () => {
       component.currentTable.mode2d = true;
       lookBy('isometric');
