@@ -128,6 +128,7 @@
                     [max]="resourceMax(element)"
                     name="pl-resource-range"
                     [ngModel]="element.currentValue"
+                    [appSliderFill]="element.currentValue"
                     (ngModelChange)="writeField(element, 'currentValue', $event)"
                     (ngModelChange)="onResourceChanged(character)"
                   />

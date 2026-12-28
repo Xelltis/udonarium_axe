@@ -25,6 +25,7 @@ import { RoomPanelService } from '@axe/features/panels/room-panel.service';
 import { resourceElementsOf, resourceMax } from '@axe/features/pl-tools/owned-character-list/character-resources';
 import { UiEmptyActionComponent } from '@axe/ui/components/empty-state/empty-action.component';
 import { UiEmptyStateComponent } from '@axe/ui/components/empty-state/empty-state.component';
+import { SliderFillDirective } from '@axe/ui/directives/slider-fill.directive';
 import { TextTooltipDirective } from '@axe/ui/directives/text-tooltip.directive';
 import { SafePipe } from '@axe/ui/pipes/safe.pipe';
 import { TranslocoModule } from '@jsverse/transloco';
@@ -35,6 +36,7 @@ import { TranslocoModule } from '@jsverse/transloco';
   templateUrl: './owned-character-list-panel.component.html',
   host: { class: 'block h-full' },
   imports: [
+    SliderFillDirective,
     TextTooltipDirective,
     FormsModule,
     SafePipe,

@@ -68,6 +68,7 @@ import {
 } from '@axe/ui/components/ui-panel/panel-tabs-holder';
 import { DraggableDirective } from '@axe/ui/directives/draggable.directive';
 import { ResizableDirective } from '@axe/ui/directives/resizable.directive';
+import { SliderFillDirective } from '@axe/ui/directives/slider-fill.directive';
 import { TextTooltipDirective } from '@axe/ui/directives/text-tooltip.directive';
 import { buildDockContextMenu } from '@axe/ui/dock-context-menu';
 
@@ -97,6 +98,7 @@ export type { PanelTabHandle } from '@axe/ui/components/ui-panel/panel-tabs-hold
   host: { class: 'block' },
   providers: [PanelService],
   imports: [
+    SliderFillDirective,
     DraggableDirective,
     ResizableDirective,
     NgClass,

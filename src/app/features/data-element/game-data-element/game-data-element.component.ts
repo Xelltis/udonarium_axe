@@ -77,6 +77,7 @@ import { TableBuilderLauncher } from '@axe/features/data-element/table-builder/t
 import { FileSelecterComponent } from '@axe/ui/components/file-selecter/file-selecter.component';
 import { TextFormatSwitchComponent } from '@axe/ui/components/text-format-switch/text-format-switch.component';
 import { NgSelectWindowDirective } from '@axe/ui/directives/ng-select-window.directive';
+import { SliderFillDirective } from '@axe/ui/directives/slider-fill.directive';
 import { TextTooltipDirective } from '@axe/ui/directives/text-tooltip.directive';
 import { LinkifyPipe } from '@axe/ui/pipes/linkify.pipe';
 import { SafePipe } from '@axe/ui/pipes/safe.pipe';
@@ -92,6 +93,7 @@ export { STEP_COMMIT_MS } from '@axe/features/data-element/game-data-element/dat
   templateUrl: './game-data-element.component.html',
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
+    SliderFillDirective,
     TextTooltipDirective,
     FormsModule,
     LinkifyPipe,

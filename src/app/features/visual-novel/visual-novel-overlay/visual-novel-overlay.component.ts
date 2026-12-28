@@ -117,6 +117,7 @@ import { PortraitListComponent } from '@axe/ui/components/portrait-list/portrait
 import { RubyTextComponent } from '@axe/ui/components/ruby-text/ruby-text.component';
 import { MotionCueDirective } from '@axe/ui/directives/motion-cue.directive';
 import { NgSelectWindowDirective } from '@axe/ui/directives/ng-select-window.directive';
+import { SliderFillDirective } from '@axe/ui/directives/slider-fill.directive';
 import { spotBeside } from '@axe/ui/panel-spot';
 import { SafePipe } from '@axe/ui/pipes/safe.pipe';
 import { EmotionMarkComponent } from '@axe/ui/visual-novel/emotion-mark/emotion-mark.component';
@@ -146,6 +147,7 @@ const PALETTE_REACH_PX = 364;
   // One of these to an overlay, as what the stage shows is worked out for the overlay drawing it.
   providers: [VnStageViewService],
   imports: [
+    SliderFillDirective,
     FormsModule,
     SafePipe,
     TranslocoModule,
