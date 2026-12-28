@@ -419,6 +419,7 @@ export const MENU_COMMANDS: readonly MenuCommand[] = [
   panel('featureGuide', 'manage_search', 'featureGuide', 'feature.featureGuide.title', {
     testId: 'fab-feature-guide',
   }),
+  panel('bugReport', 'bug_report', 'bugReport', 'feature.bugReport.title'),
 
   toggle('visualNovel', 'auto_stories', 'app.fab.visualNovel'),
   toggle('handRail', 'style', 'app.fab.hand', { audience: 'playing', testId: 'fab-entry-hand' }),

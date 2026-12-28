@@ -17,8 +17,8 @@ function group(id: string, icon: string, labelKey: string, commands: readonly st
  * table, the table's own tools gathered
  * under one entry, what the game is played with, and what is put in front of the table. Saving and
  * loading, the widgets and this screen's display follow, each a small menu of its own, then the AI,
- * and last of all the guide to everything the app can do and the way to have every button say what
- * it is. What came later to a small menu stands after what it has always held, so a hand that knows
+ * and last of all the guide to everything the app can do, the way to have every button say what
+ * it is and the way to report what went wrong. What came later to a small menu stands after what it has always held, so a hand that knows
  * the drawer finds everything where it was.
  *
  * Every command the drawer can hold is in it once, but for the ways of looking at the table one by one and
@@ -134,6 +134,7 @@ const FAB: MenuLayout = {
     item('aiGm'),
     item('featureGuide'),
     item('buttonGuide'),
+    item('bugReport'),
   ],
 };
 

@@ -7,6 +7,7 @@ import {
 import { bootstrapApplication } from '@angular/platform-browser';
 import { AppComponent } from '@axe/app.component';
 import { APP_INITIALIZERS, APP_PROVIDERS } from '@axe/composition/app-providers';
+import { watchUncaughtFaults } from '@axe/core/logging/fault-log';
 import { Logger } from '@axe/core/logging/logger';
 import { setNetworkTick } from '@axe/core/network/network-messaging';
 import { wipeBrowserDataIfRequested } from '@axe/core/storage/browser-data-wipe';
@@ -16,6 +17,8 @@ import { environment } from '@env/environment';
 if (environment.production) {
   enableProdMode();
 }
+
+watchUncaughtFaults();
 
 /**
  * Has the screen checked again after what arrives from the network, which changes objects outside

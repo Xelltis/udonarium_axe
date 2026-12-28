@@ -117,6 +117,7 @@ export const FEATURE_CATALOG: readonly FeatureEntry[] = [
     shortcut: ['global', 'guide'],
   }),
   entry('basics', 'shortcuts', 'keyboard', { manual: 'shortcuts', way: true }),
+  entry('basics', 'bugReport', 'bug_report', { commands: ['bugReport'], manual: 'bug-report' }),
   entry('basics', 'objects', 'open_with', { manual: 'objects', way: true }),
   entry('basics', 'undo', 'undo', {
     audience: 'playing',

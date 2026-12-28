@@ -705,6 +705,12 @@ export class RoomPanelService {
             ),
           option: { width: 340, height: 420, minWidth: 280, minHeight: 220, single: 'panel-layouts' },
         };
+      case 'bugReport':
+        return {
+          load: () =>
+            import('@axe/features/bug-report/bug-report-panel.component').then((m) => m.BugReportPanelComponent),
+          option: { width: 520, height: 640, minWidth: 320, minHeight: 360, single: 'bug-report' },
+        };
       case 'featureGuide':
         return {
           load: () =>

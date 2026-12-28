@@ -854,6 +854,11 @@ describe('SaveDataService', () => {
         t('common.dialog.saveFailedReload'),
         t('common.dialog.saveFailed'),
       ]);
+      expect(shown.mock.calls.map(([, options]) => options?.action?.label)).toEqual([
+        undefined,
+        undefined,
+        t('feature.bugReport.title'),
+      ]);
     });
 
     it('reports the same percentage only once', async () => {

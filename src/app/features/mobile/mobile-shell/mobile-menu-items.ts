@@ -39,6 +39,7 @@ export const MOBILE_FOOTER_COMMANDS: readonly string[] = ['theme', 'motion', 're
  */
 export const MOBILE_KEPT_COMMANDS: readonly string[] = [
   'featureGuide',
+  'bugReport',
   'peerMenu',
   'tableSetting',
   'roomSettings',

@@ -149,7 +149,7 @@ describe('how a menu is arranged', () => {
       }
     });
 
-    it('draws the drawer as it has always been drawn, the AI after it and the two guides last', () => {
+    it('draws the drawer as it has always been drawn, the AI after it, then the two guides and the way to report a problem', () => {
       expect(DEFAULT_MENU_LAYOUTS.fab.nodes.map((node) => node.id)).toEqual([
         'peerMenu',
         'chat',
@@ -166,6 +166,7 @@ describe('how a menu is arranged', () => {
         'aiGm',
         'featureGuide',
         'buttonGuide',
+        'bugReport',
       ]);
     });
 

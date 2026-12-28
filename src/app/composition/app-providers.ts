@@ -1,5 +1,6 @@
 import {
   EnvironmentProviders,
+  ErrorHandler,
   inject,
   provideAppInitializer,
   Provider,
@@ -9,6 +10,7 @@ import { StartRoomService } from '@axe/application/file/start-room.service';
 import { LanguageService } from '@axe/application/i18n/language.service';
 import { transLocoConfig } from '@axe/application/i18n/transloco.config';
 import { TranslocoHttpLoader } from '@axe/application/i18n/transloco-http-loader';
+import { FaultKeepingErrorHandler } from '@axe/application/logging/fault-keeping-error-handler';
 import { PanelService } from '@axe/application/ui/panel.service';
 import { AppInitializationService } from '@axe/composition/app-initialization.service';
 import { BEFORE_BOARD_MODE_PROVIDER } from '@axe/composition/before-board-mode.provider';
@@ -31,6 +33,7 @@ import { provideTransloco } from '@jsverse/transloco';
  */
 export const APP_PROVIDERS: (Provider | EnvironmentProviders)[] = [
   provideZonelessChangeDetection(),
+  { provide: ErrorHandler, useClass: FaultKeepingErrorHandler },
   provideTransloco({ config: transLocoConfig, loader: TranslocoHttpLoader }),
   ...CLASS_SINGLETON_PROVIDERS,
   ...OVERLAY_PROVIDERS,

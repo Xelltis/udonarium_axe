@@ -1,3 +1,5 @@
+import { noteFault } from '@axe/core/logging/fault-log';
+
 export enum LogLevel {
   DEBUG = 0,
   INFO = 1,
@@ -44,15 +46,17 @@ export class Logger {
     }
   }
 
-  /** Writes a warning to the console while the level is WARN or lower. */
+  /** Writes a warning to the console while the level is WARN or lower, and keeps it for a report whatever the level. */
   static warn(message: string, ...args: unknown[]): void {
+    noteFault('warn', message, args);
     if (Logger.level <= LogLevel.WARN) {
       console.warn(`[${LOG_LEVEL_LABELS[LogLevel.WARN]}] ${message}`, ...args);
     }
   }
 
-  /** Writes an error to the console unless the level is NONE. */
+  /** Writes an error to the console unless the level is NONE, and keeps it for a report whatever the level. */
   static error(message: string, ...args: unknown[]): void {
+    noteFault('error', message, args);
     if (Logger.level <= LogLevel.ERROR) {
       console.error(`[${LOG_LEVEL_LABELS[LogLevel.ERROR]}] ${message}`, ...args);
     }

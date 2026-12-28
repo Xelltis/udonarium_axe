@@ -29,6 +29,7 @@ const WINDOW_SIZE_READERS: Readonly<Record<string, string>> = {
   'features/alarm/alarm-event-handler.service.ts': 'opens the alarm panel somewhere on the screen',
   'features/battle-cut-in/battle-cut-in-overlay/battle-cut-in-overlay.component.ts':
     'covers the whole screen, docked panels included',
+  'features/bug-report/bug-report-facts.service.ts': 'tells how large the window is in a report',
   'features/card/hand-rail/hand-rail.component.ts':
     'follows the window being resized; fits its fan to the range by the docked columns',
   'features/character/game-character-sheet/cut-in-portrait-fit-dialog.component.ts': 'sizes a dialog to the screen',

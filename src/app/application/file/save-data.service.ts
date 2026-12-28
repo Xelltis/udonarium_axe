@@ -7,6 +7,7 @@ import { StampPackService } from '@axe/application/chat/stamp-pack.service';
 import { stampLabel } from '@axe/application/chat/stamp-words';
 import { decodeI18nMessage } from '@axe/application/i18n/i18n-message';
 import { TRANSLATE_FN } from '@axe/application/i18n/translate.token';
+import { FAULT_REPORT_OPENER } from '@axe/application/ui/overlay-components';
 import { SnackbarService } from '@axe/application/ui/snackbar.service';
 import { Logger } from '@axe/core/logging/logger';
 import { Network } from '@axe/core/network/network';
@@ -106,6 +107,7 @@ export class SaveDataService {
   }
   private readonly translate = inject(TRANSLATE_FN);
   private readonly snackbar = inject(SnackbarService);
+  private readonly reportFault = inject(FAULT_REPORT_OPENER);
   private readonly chatReactions = inject(ChatReactionService);
   private readonly stampPacks = inject(StampPackService);
   private readonly chatPreferences = inject(ChatPreferencesService);
@@ -432,9 +434,13 @@ export class SaveDataService {
       });
     } catch (reason) {
       Logger.error('[SaveDataService] 保存に失敗しました', zipName, reason);
-      const notice =
-        reason instanceof ZipCodeUnavailableError ? 'common.dialog.saveFailedReload' : 'common.dialog.saveFailed';
-      this.snackbar.show(this.translate(notice));
+      if (reason instanceof ZipCodeUnavailableError) {
+        this.snackbar.show(this.translate('common.dialog.saveFailedReload'));
+        return;
+      }
+      this.snackbar.show(this.translate('common.dialog.saveFailed'), {
+        action: { label: this.translate('feature.bugReport.title'), run: this.reportFault },
+      });
     }
   }
 

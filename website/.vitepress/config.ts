@@ -339,6 +339,7 @@ export default defineConfig({
           items: [
             { text: 'テーマ（配色と動き）', link: '/manual/theme' },
             { text: 'スマートフォンで使う', link: '/manual/mobile' },
+            { text: '不具合を報告', link: '/manual/bug-report' },
           ],
         },
       ],

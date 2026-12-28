@@ -10170,6 +10170,11 @@
           "name": "Dungeon adventure",
           "summary": "Goes down into a dungeon at a press, against foes that move by themselves. No game master is needed.",
           "keywords": "dungeon crawl adventure explore monsters auto battle solo no GM"
+        },
+        "bugReport": {
+          "name": "Report a problem",
+          "summary": "When something goes wrong, writes a report with the version, your setup and recent errors in it. No name of the room or anyone in it goes along.",
+          "keywords": "bug error report issue broken contact github feedback"
         }
       }
     },
@@ -16502,6 +16507,39 @@
         "unact": "Unmark as acted"
       },
       "sideMoves": "Change where {{name}} comes in the round"
+    },
+    "bugReport": {
+      "title": "Report a problem",
+      "what": "What went wrong",
+      "whatHint": "e.g. After placing terrain, I could no longer pick up a piece",
+      "how": "How to bring it about",
+      "howHint": "e.g. Stack three pieces of terrain and put a piece on top",
+      "sent": "Told along with it",
+      "again": "Look again now",
+      "leftOut": "The names of the room and the people in it, chat, pictures, invite links and passwords are left out. Any name or address in an error is turned into “●●”. Untick any line you would rather not tell.",
+      "facts": "Environment",
+      "faults": "Recent warnings and errors",
+      "noFaults": "No warnings or errors since this page was opened.",
+      "fact": {
+        "version": "Axe version",
+        "connection": "Connection",
+        "browser": "Browser",
+        "screen": "Screen and drawing",
+        "language": "Language"
+      },
+      "transport": {
+        "skyway": "SkyWay",
+        "server": "Room server"
+      },
+      "alone": "Not in a room",
+      "seats": "{{count}} people",
+      "github": "Report on GitHub",
+      "elsewhere": "Open the report page (copies the text too)",
+      "copy": "Copy the text",
+      "copied": "Copied",
+      "faultsShort": "It was too long, so the {{count}} oldest errors were left out. Use “Copy the text” to tell everything.",
+      "cut": "It was too long, so the end of what you wrote was left out. Use “Copy the text” to tell everything.",
+      "neverSends": "Axe sends nothing itself. Look over the page that opens, then send it yourself."
     }
   },
   "app": {
