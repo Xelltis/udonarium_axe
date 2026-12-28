@@ -775,6 +775,15 @@ describe('DungeonBuildService', () => {
     });
   });
 
+  it('lets a piece walk under a block that says so', async () => {
+    const { plan } = await build();
+    const [first, ...others] = plan.blocks.blocks;
+    const blocks = { ...plan.blocks, blocks: [{ ...first, passage: 'open' as const }, ...others] };
+    const { terrains } = (await service.build(plan.layout, plan.atmosphere, blocks, options())).table;
+
+    expect(terrains.map((terrain) => terrain.passage).filter(Boolean)).toEqual(['open']);
+  });
+
   it('stops a climb only where the block says to', async () => {
     const { plan, result } = await build();
 

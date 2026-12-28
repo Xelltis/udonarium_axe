@@ -35,6 +35,7 @@ import {
 } from '@axe/domain/tabletop/field/field-atmosphere';
 import { FIELD_SEASONS, type FieldSeason } from '@axe/domain/tabletop/field/field-models';
 import { GridType } from '@axe/domain/tabletop/grid-type';
+import { MAP_CLIMBS } from '@axe/domain/tabletop/map-climb';
 import { findOne, textArg } from '@axe/features/agent-tools/agent-lookup';
 
 /** The shapes of cell the AI names, by the grid types the table knows them by. */
@@ -150,6 +151,7 @@ export class AgentMapTools {
       fieldDensity: clampFieldDensity(number('density', defaults.fieldDensity)),
       fieldRelief: clampFieldRelief(number('relief', defaults.fieldRelief)),
       fieldSeason: (season as FieldSeason) || defaults.fieldSeason,
+      climb: MAP_CLIMBS.find((each) => each === args['climb']) ?? defaults.climb,
       ...(kind === 'battlefield' ? this.battlefieldOf(args, atmosphere as BattlefieldCompositionId | '') : {}),
       gridType: AGENT_MAP_GRIDS[textArg(args, 'grid')] ?? defaults.gridType,
       seed: number('seed', Math.floor(Math.random() * MAP_SEED_LIMIT)),

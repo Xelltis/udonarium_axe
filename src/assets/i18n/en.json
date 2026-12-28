@@ -4431,7 +4431,8 @@
           "lightMotion": "Light motion",
           "lightMotionOwn": "As the place has it",
           "fog": "Start with the fog of war drawn",
-          "traps": "Traps"
+          "traps": "Traps",
+          "climb": "Climbing onto terrain"
         },
         "actions": {
           "generate": "Generate",
@@ -4651,6 +4652,16 @@
           "alarm": "Trip wire",
           "rune": "Rune of blasting",
           "roll": "Dodge"
+        },
+        "climb": {
+          "own": "As it is made",
+          "all": "All of it",
+          "none": "None of it"
+        },
+        "climbHint": {
+          "own": "Pieces stay off houses and town walls, and can stand on city buildings, trees and rocks",
+          "all": "Pieces can stand on roofs and mountains too",
+          "none": "Pieces stand on nothing. They still cross bridges and walk under branches"
         }
       },
       "groundBrush": {

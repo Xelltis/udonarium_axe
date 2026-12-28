@@ -223,6 +223,28 @@ describe('MapGenerationService', () => {
     });
   });
 
+  it.each([
+    ['open country', { kind: 'field', fieldAtmosphere: 'woodland' }],
+    ['a city', { kind: 'field', fieldAtmosphere: 'city' }],
+    ['a castle town', { kind: 'field', fieldAtmosphere: 'castleTown' }],
+    ['a battlefield', { kind: 'battlefield' }],
+  ] as const)('has pieces get up on all or none of what stands on %s, and lays it out the same', (_, kind) => {
+    for (const models of [true, false]) {
+      const settings = { ...DEFAULT_MAP_SETTINGS, ...kind, models, seed: 7 };
+      const own = mapPlanOf(settings).blocks;
+      const [all, none] = (['all', 'none'] as const).map((climb) => mapPlanOf({ ...settings, climb }).blocks);
+      const laid = (map: typeof own) =>
+        map.blocks.map((block) => ({ ...block, blocksClimb: undefined, passage: undefined }));
+      expect(own.blocks.length).toBeGreaterThan(0);
+      expect(laid(all)).toEqual(laid(own));
+      expect(laid(none)).toEqual(laid(own));
+
+      expect(all.blocks.some((block) => block.blocksClimb)).toBe(false);
+      const stoodOn = none.blocks.filter((block) => !block.blocksClimb && block.passage !== 'open');
+      expect(stoodOn.every((block) => block.floorOnly)).toBe(true);
+    }
+  });
+
   it('builds the walls of a cathedral out of its kit until a wall is chosen for them', () => {
     const asIs = mapPlanOf({ ...DEFAULT_MAP_SETTINGS, atmosphere: 'cathedral', seed: 1 });
     const chosen = mapPlanOf({

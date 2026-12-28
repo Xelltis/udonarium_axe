@@ -26,6 +26,7 @@ import type { FieldSeason } from '@axe/domain/tabletop/field/field-models';
 import { GridType } from '@axe/domain/tabletop/game-table';
 import type { GroundRaster } from '@axe/domain/tabletop/ground/ground-raster';
 import type { MapBlocks, MapMood, MapSize } from '@axe/domain/tabletop/map-blocks';
+import { type MapClimb, withClimb } from '@axe/domain/tabletop/map-climb';
 
 /**
  * Whether a map is a dungeon of rooms and passages, open country a piece to a person, or a battlefield,
@@ -62,6 +63,8 @@ export interface MapSettings {
   readonly sideZones: boolean;
   /** Whether what is slow to cross on a battlefield costs a piece more. */
   readonly slowGround: boolean;
+  /** Whether pieces get up on top of what stands on open country or a battlefield. A dungeon has `sheerWalls`. */
+  readonly climb: MapClimb;
   /** Whether trees, rocks and furniture are stood as the bundled 3D models rather than built of blocks. */
   readonly models: boolean;
   readonly roomCount: number;
@@ -97,6 +100,7 @@ export const DEFAULT_MAP_SETTINGS: Omit<MapSettings, 'seed'> = {
   townStyle: 'tiled',
   sideZones: true,
   slowGround: true,
+  climb: 'own',
   models: true,
   roomCount: 8,
   trapCount: 0,
@@ -251,11 +255,11 @@ export function fieldShapeOf(settings: FieldShapeSettings): FieldPlan {
  */
 export function fieldPlanOf(
   shape: FieldPlan,
-  settings: Pick<MapSettings, 'kind' | 'atmosphere' | 'fieldAtmosphere' | 'floor' | 'wall' | 'gridType'>
+  settings: Pick<MapSettings, 'kind' | 'atmosphere' | 'fieldAtmosphere' | 'floor' | 'wall' | 'gridType' | 'climb'>
 ): FieldPlan {
   const { layout, atmosphere } = shape;
   const { floor, wall } = settings;
-  const blocks = withFieldMaterials(shape.blocks, floor, wall);
+  const blocks = withClimb(withFieldMaterials(shape.blocks, floor, wall), settings.climb);
   if (!floor) return { ...shape, blocks };
   const chosen = Array.from(atmosphere.bands.keys()).filter((band) => isOwnGround(atmosphere, band));
   return { ...shape, blocks, layout: withoutPaintOn(layout, chosen, settings.gridType) };
@@ -291,14 +295,14 @@ export interface BattlefieldMap {
 /** A battlefield as laid out, with what stands on it stood as the settings say. */
 export function battlefieldMapOf(
   plan: BattlefieldPlan,
-  settings: Pick<MapSettings, 'models' | 'sideZones' | 'slowGround'>
+  settings: Pick<MapSettings, 'models' | 'sideZones' | 'slowGround' | 'climb'>
 ): BattlefieldMap {
   const { size, mood, blocks, ground } = buildBattlefield(plan, {
     models: settings.models,
     zones: settings.sideZones,
     costs: settings.slowGround,
   });
-  return { plan, layout: { ...size, relief: ground }, atmosphere: mood, blocks };
+  return { plan, layout: { ...size, relief: ground }, atmosphere: mood, blocks: withClimb(blocks, settings.climb) };
 }
 
 /** A map laid out, whichever kind it is. */
