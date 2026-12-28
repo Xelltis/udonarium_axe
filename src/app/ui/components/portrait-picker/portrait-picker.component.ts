@@ -2,26 +2,25 @@ import {
   ChangeDetectionStrategy,
   Component,
   computed,
-  DestroyRef,
   ElementRef,
   inject,
   input,
   output,
   viewChild,
 } from '@angular/core';
-import { AnchoredPopover } from '@axe/ui/anchored-popover';
-import { SafePipe } from '@axe/ui/pipes/safe.pipe';
+import {
+  EMPTY_PORTRAIT_SHELF,
+  portraitLabelOf,
+  type PortraitShelf,
+  steppedPortrait,
+} from '@axe/domain/character/portrait-shelf';
+import { PortraitListComponent } from '@axe/ui/components/portrait-list/portrait-list.component';
 import { TranslocoModule } from '@jsverse/transloco';
 
-export interface PortraitChoice {
-  readonly index: number;
-  readonly name: string;
-  readonly url: string;
-}
-
-const LIST_WIDTH = 296;
-const LIST_MIN_HEIGHT = 176;
-
+/**
+ * A strip along the foot of a speaker's face: the portrait in use by its name, an arrow to either side
+ * that steps along those of the folder in use, and all of them to choose from on a press between.
+ */
 @Component({
   changeDetection: ChangeDetectionStrategy.OnPush,
   selector: 'portrait-picker',
@@ -30,60 +29,38 @@ const LIST_MIN_HEIGHT = 176;
     class:
       'rounded-b-ui-sm flex h-4.5 items-center justify-between overflow-hidden bg-[rgba(0,0,0,0.55)] px-0.5 select-none',
   },
-  imports: [SafePipe, TranslocoModule],
+  imports: [PortraitListComponent, TranslocoModule],
 })
 export class PortraitPickerComponent {
-  private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
-  private readonly destroyRef = inject(DestroyRef);
+  private readonly host = inject<ElementRef<HTMLElement>>(ElementRef).nativeElement;
+  /** What the list hangs off: the face the strip is laid along the foot of, for it not to be covered. */
+  protected get face(): HTMLElement {
+    return this.host.parentElement ?? this.host;
+  }
+  private readonly list = viewChild.required(PortraitListComponent);
 
-  private readonly popoverRef = viewChild.required<ElementRef<HTMLElement>>('popover');
-
-  readonly choices = input<PortraitChoice[]>([]);
+  readonly shelf = input<PortraitShelf>(EMPTY_PORTRAIT_SHELF);
   readonly selectedIndex = input(0);
+  /** Whether this seat may put the portraits in order, which it is offered to from the list. */
+  readonly mayKeep = input(false);
   readonly picked = output<number>();
+  /** A folder turned to on the list, by its name; empty for all of the portraits. */
+  readonly folderPicked = output<string>();
+  readonly arrange = output<void>();
 
-  private readonly list = new AnchoredPopover(
-    () => this.host.nativeElement,
-    () => this.popoverRef().nativeElement,
-    { width: LIST_WIDTH, minHeight: LIST_MIN_HEIGHT }
-  );
+  readonly label = computed(() => portraitLabelOf(this.shelf(), this.selectedIndex()));
+  protected readonly before = computed(() => steppedPortrait(this.shelf(), this.selectedIndex(), -1));
+  protected readonly after = computed(() => steppedPortrait(this.shelf(), this.selectedIndex(), 1));
+  protected readonly isOpen = computed(() => this.list().isOpen());
 
-  readonly isOpen = this.list.isOpen;
-
-  readonly label = computed(() => {
-    const choices = this.choices();
-    const index = this.selectedIndex();
-    const name = choices[index]?.name ?? '';
-    return name.length > 0 ? name : `${index + 1}/${choices.length}`;
-  });
-
-  constructor() {
-    this.destroyRef.onDestroy(() => this.list.destroy());
-  }
-
-  /** Picks the previous or next portrait from the arrow buttons; nothing past either end. */
+  /** Picks the previous or next portrait of the folder in use from the arrow buttons; nothing past either end. */
   step(direction: number): void {
-    const next = this.selectedIndex() + direction;
-    if (next < 0 || next >= this.choices().length) return;
-    this.picked.emit(next);
+    const next = direction > 0 ? this.after() : this.before();
+    if (next !== null) this.picked.emit(next);
   }
 
-  /** Called when a portrait in the list is clicked: closes the list and emits it if it is a different one. */
-  pick(index: number): void {
-    this.close();
-    if (index !== this.selectedIndex()) this.picked.emit(index);
-  }
-
-  /** Opens the list of portraits, or closes it if it is open, and shows which one is in use. */
+  /** Opens the list of portraits, or closes it if it is open. */
   toggle(): void {
-    if (!this.list.toggle()) return;
-    this.popoverRef()
-      .nativeElement.querySelector<HTMLElement>('[data-current]')
-      ?.scrollIntoView?.({ block: 'nearest' });
-  }
-
-  /** Hides the list; nothing when it is already closed. */
-  close(): void {
-    this.list.close();
+    this.list().toggle();
   }
 }

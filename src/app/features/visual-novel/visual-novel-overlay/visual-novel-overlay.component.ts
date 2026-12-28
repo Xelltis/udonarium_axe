@@ -12,6 +12,7 @@ import {
 } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { PieceNameService } from '@axe/application/character/piece-name.service';
+import { PortraitShelfService } from '@axe/application/character/portrait-shelf.service';
 import { ChatGameTypeService } from '@axe/application/chat/chat-game-type.service';
 import { ChatMessageService } from '@axe/application/chat/chat-message.service';
 import { ChatPaletteHandle, ChatPaletteRegistryService } from '@axe/application/chat/chat-palette-registry.service';
@@ -22,7 +23,6 @@ import { DiceBotCatalogService } from '@axe/application/dice/dice-bot-catalog.se
 import { LanguageService } from '@axe/application/i18n/language.service';
 import { TRANSLATE_FN } from '@axe/application/i18n/translate.token';
 import { RolePermissionService } from '@axe/application/permission/role-permission.service';
-import { ImageService } from '@axe/application/storage/image.service';
 import { ObjectChangeService } from '@axe/application/sync/object-change.service';
 import { VisionService } from '@axe/application/tabletop/vision.service';
 import { KeyboardInsetService } from '@axe/application/ui/keyboard-inset.service';
@@ -34,8 +34,8 @@ import { Logger } from '@axe/core/logging/logger';
 import { ObjectStore } from '@axe/core/sync/object-store';
 import { clamp } from '@axe/core/util/clamp';
 import { isHtmlElement } from '@axe/core/util/dom-node';
-import { portraitNameOf } from '@axe/domain/character/character-portrait';
 import { GameCharacter } from '@axe/domain/character/game-character';
+import { portraitLabelOf, steppedPortrait } from '@axe/domain/character/portrait-shelf';
 import { chatColorOf } from '@axe/domain/chat/chat-color';
 import { composeChatOutgoing } from '@axe/domain/chat/chat-outgoing';
 import { ChatTab } from '@axe/domain/chat/chat-tab';
@@ -70,6 +70,7 @@ import { paletteLineText } from '@axe/features/chat/chat-palette/palette-line-pi
 import { ChatSendService } from '@axe/features/chat/chat-send.service';
 import { ChatStreamPanelService } from '@axe/features/chat/chat-stream/chat-stream-panel.service';
 import { SystemAvatarMenuService } from '@axe/features/chat/system-avatar-menu.service';
+import { ObjectPanelService } from '@axe/features/panels/object-panel.service';
 import { VisualNovelBacklogComponent } from '@axe/features/visual-novel/visual-novel-backlog/visual-novel-backlog.component';
 import { VisualNovelDirectionPanelComponent } from '@axe/features/visual-novel/visual-novel-direction-panel/visual-novel-direction-panel.component';
 import { VisualNovelDirectorService } from '@axe/features/visual-novel/visual-novel-director.service';
@@ -111,6 +112,8 @@ import { BalloonOutlineComponent } from '@axe/ui/balloon/balloon-outline.compone
 import { DiceRollStageComponent } from '@axe/ui/components/dice-roll-stage/dice-roll-stage.component';
 import { EffectPictureComponent } from '@axe/ui/components/effect-picture/effect-picture.component';
 import { ModelPreviewComponent } from '@axe/ui/components/piece-model-fields/model-preview.component';
+import { PortraitFolderButtonComponent } from '@axe/ui/components/portrait-folder-button/portrait-folder-button.component';
+import { PortraitListComponent } from '@axe/ui/components/portrait-list/portrait-list.component';
 import { RubyTextComponent } from '@axe/ui/components/ruby-text/ruby-text.component';
 import { MotionCueDirective } from '@axe/ui/directives/motion-cue.directive';
 import { NgSelectWindowDirective } from '@axe/ui/directives/ng-select-window.directive';
@@ -153,6 +156,8 @@ const PALETTE_REACH_PX = 364;
     RubyTextComponent,
     VisualNovelSoundBoardComponent,
     ModelPreviewComponent,
+    PortraitFolderButtonComponent,
+    PortraitListComponent,
     DiceRollStageComponent,
     EffectPictureComponent,
     BalloonOutlineComponent,
@@ -174,6 +179,8 @@ export class VisualNovelOverlayComponent {
 
   private readonly destroyRef = inject(DestroyRef);
   private readonly objectStore = inject(ObjectStore);
+  private readonly objectPanels = inject(ObjectPanelService);
+  private readonly portraitShelves = inject(PortraitShelfService);
   private readonly vision = inject(VisionService);
   private readonly names = inject(PieceNameService);
   private readonly objectChange = inject(ObjectChangeService);
@@ -181,7 +188,6 @@ export class VisualNovelOverlayComponent {
   private readonly speakers = inject(ChatSpeakerService);
   private readonly chatSend = inject(ChatSendService);
   private readonly gameTypes = inject(ChatGameTypeService);
-  private readonly imageService = inject(ImageService);
   private readonly systemAvatarMenu = inject(SystemAvatarMenuService);
   private readonly paletteRegistry = inject(ChatPaletteRegistryService);
   private readonly panelService = inject(PanelService);
@@ -358,7 +364,7 @@ export class VisualNovelOverlayComponent {
   readonly speechVisible = this.stage.speechVisible;
   readonly speechLayout = this.stage.speechLayout;
   readonly bubbleAnchor = this.stage.bubbleAnchor;
-  protected readonly portraitSize = this.stage.portraitSize;
+  protected readonly portraitHeights = this.stage.portraitHeights;
   readonly bubbleTextSizeClass = this.stage.bubbleTextSizeClass;
   readonly narrationTextSizeClass = this.stage.narrationTextSizeClass;
   readonly speakClass = this.stage.speakClass;
@@ -500,40 +506,44 @@ export class VisualNovelOverlayComponent {
   private readonly _portraitTick = signal(0);
 
   readonly speakerPortrait = computed(() => {
-    this.objectChange.fileVersion();
-    this.objectChange.collectionOf(GameCharacter.aliasName)();
     this._portraitTick();
+    const shelf = this.portraitShelf();
     const object = this.objectStore.get(this._sendFrom());
-    if (!(object instanceof GameCharacter)) return null;
-    this.objectChange.versionOf(object.identifier)();
-    const children = object.imageDataElement?.children ?? [];
-    if (children.length < 1) return null;
-    const index = clamp(object.selectedPortraitIndex, 0, children.length - 1);
-    const element = children[index] as DataElement | undefined;
-    const url = this.imageService.getEmptyOr((element?.value as string) ?? '').url;
-    return { index, count: children.length, url, name: portraitNameOf(element) };
+    if (!(object instanceof GameCharacter) || shelf.choices.length < 1) return null;
+    const index = object.selectedPortraitIndex;
+    return {
+      index,
+      url: shelf.choices[index]?.url ?? '',
+      label: portraitLabelOf(shelf, index),
+      before: steppedPortrait(shelf, index, -1),
+      after: steppedPortrait(shelf, index, 1),
+    };
   });
 
-  /** A picture answers to its name where it was given one, and to its place in the row otherwise. */
-  readonly speakerPortraitLabel = computed(() => {
-    const portrait = this.speakerPortrait();
-    if (!portrait) return '';
-    return portrait.name.length > 0 ? portrait.name : `${portrait.index + 1}/${portrait.count}`;
-  });
+  /** The portraits of whoever is speaking, the folder of them in use among what it tells. */
+  protected readonly portraitShelf = computed(() => this.portraitShelves.of(this._sendFrom()));
+  protected readonly mayKeepPortraits = computed(() => this.portraitShelves.mayKeep(this._sendFrom()));
 
   /**
-   * Switches the speaker to the next or previous of their portraits, from the arrows beside it.
-   *
-   * Stops at either end. The choice is this user's own and is not shared with the room.
+   * Has the speaker speak with another of their portraits, by where it stands among them; nothing for
+   * none. The choice is this user's own and is not shared with the room.
    */
-  stepSpeakerPortrait(direction: number): void {
+  takePortrait(index: number | null): void {
     const object = this.objectStore.get(this._sendFrom());
-    if (!(object instanceof GameCharacter)) return;
-    const count = object.imageDataElement?.children.length ?? 0;
-    const next = object.selectedPortraitIndex + direction;
-    if (next < 0 || next >= count) return;
-    object.selectedPortraitIndex = next;
+    if (index === null || !(object instanceof GameCharacter)) return;
+    object.selectedPortraitIndex = index;
     this._portraitTick.update((tick) => tick + 1);
+  }
+
+  /** Turns the speaker to a folder of their portraits, for the room; empty for all of them. */
+  protected turnToFolder(folder: string): void {
+    this.portraitShelves.use(this._sendFrom(), folder);
+  }
+
+  /** Opens the window the speaker's portraits are put in order in. */
+  protected arrangePortraits(): void {
+    const speaker = this.objectStore.get(this._sendFrom());
+    if (speaker instanceof GameCharacter) this.objectPanels.openPortraitArranger(speaker);
   }
 
   private get jukebox(): Jukebox | null {

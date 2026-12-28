@@ -126,9 +126,13 @@
           <portrait-slider
             class="min-w-20 grow basis-0"
             data-testid="chat-input-portraits"
-            [choices]="portraitChoices()"
+            [shelf]="portraitShelf()"
             [selectedIndex]="portraitIndex"
+            [mayKeep]="mayKeepPortraits()"
+            [foldered]="true"
             (picked)="portraitIndex = $event"
+            (folderPicked)="turnToFolder($event)"
+            (arrange)="arrangePortraits()"
           />
         }
         @if (narrow()) {
@@ -164,12 +168,21 @@
             >person</i
           >
         }
-        @if (1 <= portraitChoices().length) {
+        <portrait-folder-button
+          class="absolute inset-x-0 top-0 h-4.5 bg-[rgba(0,0,0,0.55)] px-0.5 text-[10px]/none text-white/90 transition-colors hover:text-white"
+          [shelf]="portraitShelf()"
+          [changeable]="mayKeepPortraits()"
+          (picked)="turnToFolder($event)"
+        />
+        @if (1 <= portraitShelf().choices.length) {
           <portrait-picker
             class="absolute inset-x-0 bottom-0"
-            [choices]="portraitChoices()"
+            [shelf]="portraitShelf()"
             [selectedIndex]="portraitIndex"
+            [mayKeep]="mayKeepPortraits()"
             (picked)="portraitIndex = $event"
+            (folderPicked)="turnToFolder($event)"
+            (arrange)="arrangePortraits()"
           ></portrait-picker>
         }
       </div>
@@ -470,10 +483,15 @@
 <ng-template #portraitsBesideSpeaker>
   <portrait-slider
     class="w-28 shrink-0 grow"
+    [class.w-32!]="portraitShelf().folders.length > 0"
     data-testid="chat-input-portraits"
-    [choices]="portraitChoices()"
+    [shelf]="portraitShelf()"
     [selectedIndex]="portraitIndex"
+    [mayKeep]="mayKeepPortraits()"
+    [foldered]="true"
     (picked)="portraitIndex = $event"
+    (folderPicked)="turnToFolder($event)"
+    (arrange)="arrangePortraits()"
   />
 </ng-template>
 
@@ -649,9 +667,13 @@
         class="min-w-26 grow basis-0"
         [class.min-w-44!]="onPhone()"
         data-testid="chat-input-portraits"
-        [choices]="portraitChoices()"
+        [shelf]="portraitShelf()"
         [selectedIndex]="portraitIndex"
+        [mayKeep]="mayKeepPortraits()"
+        [foldered]="onPhone()"
         (picked)="portraitIndex = $event"
+        (folderPicked)="turnToFolder($event)"
+        (arrange)="arrangePortraits()"
       />
     }
     <div

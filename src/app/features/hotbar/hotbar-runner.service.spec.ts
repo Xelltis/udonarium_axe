@@ -19,11 +19,13 @@ import { AudioStorage } from '@axe/core/storage/audio-storage';
 import { STORAGE_KEYS } from '@axe/core/storage/storage-keys';
 import { ObjectStore } from '@axe/core/sync/object-store';
 import { GameCharacter } from '@axe/domain/character/game-character';
+import { addPortraitFolder, putPortraitsIn, setFolderPiece } from '@axe/domain/character/portrait-folders';
 import { DataElement } from '@axe/domain/data/data-element';
 import { DiceSymbol, DiceType } from '@axe/domain/dice/dice-symbol';
 import { EffectField } from '@axe/domain/effect/effect-field';
 import { Hotbar } from '@axe/domain/hotbar/hotbar';
 import { emptyHotbarSlotDraft, HotbarSlotDraft } from '@axe/domain/hotbar/hotbar-draft';
+import { parseHotbarPayload } from '@axe/domain/hotbar/hotbar-payload';
 import { HotbarPayload, PictureEffectAction, RangeSlotOptions } from '@axe/domain/hotbar/hotbar-payload';
 import { HotbarSlot } from '@axe/domain/hotbar/hotbar-slot';
 import { HotbarSlotKind } from '@axe/domain/hotbar/hotbar-slot-kind';
@@ -869,6 +871,8 @@ describe('HotbarRunnerService', () => {
   });
 
   describe('changing how a piece looks', () => {
+    const LEAVES_THE_LOOK = parseHotbarPayload('appearance', '') as HotbarPayload & { kind: 'appearance' };
+
     function lookOf(
       image: number,
       portrait: number,
@@ -876,7 +880,7 @@ describe('HotbarRunnerService', () => {
       pictureEffect: PictureEffectAction = 'keep',
       pictureEffectCode = ''
     ): HotbarPayload {
-      return { kind: 'appearance', image, portrait, size, pictureEffect, pictureEffectCode };
+      return { ...LEAVES_THE_LOOK, image, portrait, size, pictureEffect, pictureEffectCode };
     }
 
     function picturesOf(count: number): void {
@@ -921,6 +925,43 @@ describe('HotbarRunnerService', () => {
         ok: true,
       });
       expect(pictureIndex()).toBe(1);
+    });
+
+    it('puts on the pictures it was given wherever they have been moved to', () => {
+      picturesOf(4);
+      const images = character.imageDataElement!;
+      const given = { image: 1, imagePicture: 'picture-1', portrait: 3, portraitPicture: 'picture-3' };
+      const slot = slotOf('appearance', '', { ...LEAVES_THE_LOOK, ...given });
+      images.insertBefore(images.children[3], images.children[0]);
+
+      expect(run(slot, character)).toEqual({ ok: true });
+      expect(pictureIndex()).toBe(2);
+      expect(character.selectedPortraitIndex).toBe(0);
+    });
+
+    it('changes the shape in one press: the folder of portraits, the picture that folder has for the piece, and the size', () => {
+      picturesOf(4);
+      const images = character.imageDataElement!;
+      addPortraitFolder(images, '変身後');
+      putPortraitsIn(images.children.slice(2) as DataElement[], '変身後');
+      setFolderPiece(images, '変身後', 'picture-3');
+
+      expect(run(slotOf('appearance', '', { ...LEAVES_THE_LOOK, folder: '変身後', size: 2 }), character)).toEqual({
+        ok: true,
+      });
+      expect([pictureIndex(), character.selectedPortraitIndex, character.size]).toEqual([3, 2, 2]);
+
+      expect(run(slotOf('appearance', '', { ...LEAVES_THE_LOOK, folder: '', image: 0 }), character)).toEqual({
+        ok: true,
+      });
+      expect([pictureIndex(), character.selectedPortraitIndex]).toEqual([0, 0]);
+    });
+
+    it('says a folder the character has none of is not there, the rest of the look put on', () => {
+      const slot = slotOf('appearance', '', { ...LEAVES_THE_LOOK, folder: '別衣装', size: 3 });
+
+      expect(run(slot, character)).toEqual({ ok: false, reason: 'notFound' });
+      expect(character.size).toBe(3);
     });
 
     it('says so rather than pressing for nothing', () => {

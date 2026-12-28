@@ -14,6 +14,8 @@ const PRESSED_OTHERWISE: Readonly<Record<string, readonly string[]>> = {
   'overview-panel': ['chanageImageView(false)', 'toggleGapTableColumn(dataElm, column, $event)'],
   'replay-workspace': ['isChooserOpen.set(false)'],
   'white-board-editor': ["drawer.set('none')"],
+  // The room between the tiles, which lets go of those chosen as Escape does.
+  'portrait-arranger': ['pressBeside($event)'],
   // The table and what is played over it, worked with the keys of the table and of the scene.
   'battle-cut-in-overlay': ['pressStage()'],
   'first-person-view': ['pressView($event)', 'clickPiece(piece.id)', 'clickPart(part.id, $event)'],

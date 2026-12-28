@@ -1,27 +1,30 @@
 import { type ComponentFixture, TestBed } from '@angular/core/testing';
+import type { PortraitShelf } from '@axe/domain/character/portrait-shelf';
 import { TEST_PROVIDERS } from '@axe/testing/test-providers';
-import type { PortraitChoice } from '@axe/ui/components/portrait-picker/portrait-picker.component';
 import { PortraitSliderComponent } from '@axe/ui/components/portrait-slider/portrait-slider.component';
 
-function choices(count: number): PortraitChoice[] {
-  return Array.from({ length: count }, (_, index) => ({
+/** So many portraits, the last three of them in 戦闘. */
+function shelfOf(count: number, folder = ''): PortraitShelf {
+  const choices = Array.from({ length: count }, (_, index) => ({
     index,
     name: index === 1 ? '' : `表情${index}`,
     url: `blob:face-${index}`,
+    folder: index >= count - 3 ? '戦闘' : '',
   }));
+  return { choices, folders: folder ? ['戦闘'] : [], folder };
 }
 
 describe('PortraitSliderComponent', () => {
   let fixture: ComponentFixture<PortraitSliderComponent>;
   let picked: number[];
 
-  async function setup(count: number, selected = 0): Promise<void> {
+  async function setup(count: number, selected = 0, folder = ''): Promise<void> {
     await TestBed.configureTestingModule({
       imports: [PortraitSliderComponent],
       providers: [...TEST_PROVIDERS],
     }).compileComponents();
     fixture = TestBed.createComponent(PortraitSliderComponent);
-    fixture.componentRef.setInput('choices', choices(count));
+    fixture.componentRef.setInput('shelf', shelfOf(count, folder));
     fixture.componentRef.setInput('selectedIndex', selected);
     picked = [];
     fixture.componentInstance.picked.subscribe((index) => picked.push(index));
@@ -31,7 +34,9 @@ describe('PortraitSliderComponent', () => {
 
   const slider = () => fixture.nativeElement.querySelector('input[type="range"]') as HTMLInputElement;
   const shown = () =>
-    [...(fixture.nativeElement as HTMLElement).querySelectorAll('span')].map((span) => span.textContent!.trim());
+    [...(fixture.nativeElement as HTMLElement).querySelectorAll('[data-testid="portrait-slider-list"] span')].map(
+      (span) => span.textContent!.trim()
+    );
 
   function slideTo(value: number): void {
     slider().value = String(value);
@@ -91,6 +96,26 @@ describe('PortraitSliderComponent', () => {
     slider().dispatchEvent(new WheelEvent('wheel', { deltaY: 100, cancelable: true }));
 
     expect(picked).toEqual([]);
+  });
+
+  it('runs through the folder in use alone, telling a portrait by its place among all of them', async () => {
+    await setup(9, 7, '戦闘');
+
+    expect([slider().max, slider().value]).toEqual(['2', '1']);
+    expect(shown()).toEqual(['8/9', '表情7']);
+
+    slideTo(2);
+    expect(picked).toEqual([8]);
+  });
+
+  it('tells the folder in use before the slider where nothing beside it does', async () => {
+    await setup(9, 7, '戦闘');
+    expect(fixture.nativeElement.querySelector('portrait-folder-button')).toBeNull();
+
+    fixture.componentRef.setInput('foldered', true);
+    fixture.detectChanges();
+
+    expect(fixture.nativeElement.querySelector('portrait-folder-button').textContent).toContain('戦闘');
   });
 
   it('follows a choice made elsewhere', async () => {

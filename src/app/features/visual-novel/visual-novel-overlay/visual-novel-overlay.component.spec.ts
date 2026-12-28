@@ -21,7 +21,9 @@ import { ImageStorage } from '@axe/core/storage/image-storage';
 import { ModelStorage } from '@axe/core/storage/model-storage';
 import { ObjectStore } from '@axe/core/sync/object-store';
 import { GRAVEYARD_LOCATION } from '@axe/domain/character/character-control';
+import { usePortraitFolder } from '@axe/domain/character/character-portrait';
 import { GameCharacter } from '@axe/domain/character/game-character';
+import { addPortraitFolder, putPortraitsIn, setPortraitScale } from '@axe/domain/character/portrait-folders';
 import { ChatMessage } from '@axe/domain/chat/chat-message';
 import { ChatTab } from '@axe/domain/chat/chat-tab';
 import { ChatTabList } from '@axe/domain/chat/chat-tab-list';
@@ -49,6 +51,7 @@ import { VisualNovelPlaybackService } from '@axe/features/visual-novel/visual-no
 import { VisualNovelSceneService } from '@axe/features/visual-novel/visual-novel-scene.service';
 import { VisualNovelSettingsService } from '@axe/features/visual-novel/visual-novel-settings.service';
 import { VisualNovelSoundBoardComponent } from '@axe/features/visual-novel/visual-novel-sound-board/visual-novel-sound-board.component';
+import { VnStageCastService } from '@axe/features/visual-novel/vn-stage-cast.service';
 import { installPanelLayer } from '@axe/testing/panel-layer';
 import { keepPlayersToOwnPieces, pieceHeldBy, sitAsPlayerInRoom } from '@axe/testing/play-limits-stub';
 import { TEST_PROVIDERS } from '@axe/testing/test-providers';
@@ -1154,6 +1157,52 @@ describe('VisualNovelOverlayComponent', () => {
     expect(component.currentFullText()).not.toBe(said);
   });
 
+  describe('how large the portraits stand', () => {
+    const heights = () => {
+      const stood = [
+        ...(fixture.nativeElement as HTMLElement).querySelectorAll<HTMLElement>('[data-testid="vn-stage-portrait"]'),
+      ];
+      return stood.map((portrait) => portrait.style.getPropertyValue('--vn-portrait-height'));
+    };
+
+    it('is as this reader has them all and each of them, and as the character is kept at itself', () => {
+      addMessage('こんにちは', 'アリス', addImage());
+      addMessage('やあ', 'ボブ', addImage());
+      const alice = charactersByName.get('アリス')!;
+      alice.createDataElements();
+      createComponent();
+      expect(heights()).toEqual(['56dvh', '56dvh']);
+
+      const settings = TestBed.inject(VisualNovelSettingsService);
+      settings.setPortraitScale(50);
+      settings.setPortraitScaleOf('ボブ', 150);
+      setPortraitScale(alice.imageDataElement!, 0.5);
+      TestBed.inject(ObjectChangeService).notifyChanged(alice.identifier);
+      fixture.detectChanges();
+
+      expect(heights().sort()).toEqual(['14dvh', '42dvh']);
+    });
+
+    it('keeps the head of the largest on the stage, and tells the settings who stands there', () => {
+      addMessage('こんにちは', 'アリス', addImage());
+      createComponent();
+      const settings = TestBed.inject(VisualNovelSettingsService);
+      settings.setPortraitScale(150);
+      settings.setPortraitScaleOf('アリス', 150);
+      fixture.detectChanges();
+
+      expect(heights()).toEqual(['85dvh']);
+      expect(
+        TestBed.inject(VnStageCastService)
+          .cast()
+          .map(({ name }) => name)
+      ).toEqual(['アリス']);
+
+      fixture.destroy();
+      expect(TestBed.inject(VnStageCastService).cast()).toEqual([]);
+    });
+  });
+
   describe('choosing which picture speaks', () => {
     /** The character comes with one picture already; the named ones are added after it. */
     function speakerWithPortraits(...names: string[]): GameCharacter {
@@ -1174,47 +1223,73 @@ describe('VisualNovelOverlayComponent', () => {
       fixture.detectChanges();
     }
 
+    const arrow = (title: string) =>
+      fixture.nativeElement.querySelector(`[data-testid="vn-portraits"] [title="${title}"]`) as HTMLButtonElement;
+
     it('answers the arrow with the next picture', () => {
       const speaker = speakerWithPortraits('笑顔', '怒り');
       speakAs(speaker);
 
-      component.stepSpeakerPortrait(1);
+      arrow('次の立ち絵').click();
+      fixture.detectChanges();
 
       expect(speaker.selectedPortraitIndex).toBe(1);
-      expect(component.speakerPortrait()?.index).toBe(1);
+      expect(component.speakerPortrait()).toMatchObject({ index: 1, label: '笑顔' });
     });
 
     it('stops at either end of the row', () => {
-      const speaker = speakerWithPortraits('笑顔');
-      speakAs(speaker);
-      const last = speaker.imageDataElement!.children.length - 1;
+      speakAs(speakerWithPortraits('笑顔'));
+      expect([arrow('前の立ち絵').disabled, arrow('次の立ち絵').disabled]).toEqual([true, false]);
 
-      component.stepSpeakerPortrait(-1);
-      expect(component.speakerPortrait()?.index).toBe(0);
+      arrow('次の立ち絵').click();
+      fixture.detectChanges();
 
-      for (let step = 0; step <= last + 1; step += 1) component.stepSpeakerPortrait(1);
-      expect(component.speakerPortrait()?.index).toBe(last);
+      expect([arrow('前の立ち絵').disabled, arrow('次の立ち絵').disabled]).toEqual([false, true]);
     });
 
-    it('shows the name of a lone picture too, there being no place to read', () => {
+    it('shows the name of a lone picture too, there being nothing to step to', () => {
       const speaker = speakerWithPortraits();
       const only = speaker.imageDataElement!.children[0] as DataElement;
       only.currentValue = 'いつもの';
       speakAs(speaker);
 
-      expect(component.speakerPortrait()?.count).toBe(1);
-      expect(component.speakerPortraitLabel()).toBe('いつもの');
+      expect(component.speakerPortrait()?.label).toBe('いつもの');
+      expect(arrow('次の立ち絵')).toBeNull();
     });
 
-    it('calls a picture by its name where it has one', () => {
-      const speaker = speakerWithPortraits('笑顔');
+    it('calls a picture nobody has named by its place', () => {
+      speakAs(speakerWithPortraits('笑顔'));
+
+      expect(component.speakerPortrait()?.label).toBe('1/2');
+    });
+
+    it('lists every picture on a press of its name, and speaks with the one picked', () => {
+      const speaker = speakerWithPortraits('笑顔', '怒り');
+      speakAs(speaker);
+      const popover = fixture.nativeElement.querySelector('[data-testid="portrait-list"]') as HTMLElement;
+      popover.showPopover = () => undefined;
+      popover.hidePopover = () => undefined;
+
+      (fixture.nativeElement.querySelector('[data-testid="vn-portrait-list"]') as HTMLElement).click();
+      fixture.detectChanges();
+      popover.querySelectorAll<HTMLElement>('[role="option"]')[2].click();
+
+      expect(speaker.selectedPortraitIndex).toBe(2);
+    });
+
+    it('goes through the folder in use alone, turned to from the button beside it', () => {
+      const speaker = speakerWithPortraits('笑顔', '怒り', '涙');
+      const [, , anger, tears] = speaker.imageDataElement!.children as DataElement[];
+      addPortraitFolder(speaker.imageDataElement!, '戦闘');
+      putPortraitsIn([anger, tears], '戦闘');
       speakAs(speaker);
 
-      // The picture the character came with was never named, so it answers to its place.
-      expect(component.speakerPortraitLabel()).toBe(`1/${speaker.imageDataElement!.children.length}`);
+      usePortraitFolder(speaker, '戦闘');
+      TestBed.inject(ObjectChangeService).notifyChanged(speaker.identifier);
+      fixture.detectChanges();
 
-      component.stepSpeakerPortrait(1);
-      expect(component.speakerPortraitLabel()).toBe('笑顔');
+      expect(fixture.nativeElement.querySelector('[data-testid="portrait-folder"]').textContent).toContain('戦闘');
+      expect(component.speakerPortrait()).toMatchObject({ index: 2, label: '怒り', before: null, after: 3 });
     });
   });
 

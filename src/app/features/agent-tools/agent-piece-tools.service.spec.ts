@@ -17,6 +17,7 @@ import { delay } from '@axe/core/util/delay';
 import { setPortraitNameOf } from '@axe/domain/character/character-portrait';
 import { GameCharacter } from '@axe/domain/character/game-character';
 import { PICTURE_EFFECT_PRESETS } from '@axe/domain/character/picture-effect';
+import { addPortraitFolder, putPortraitsIn, setFolderPiece } from '@axe/domain/character/portrait-folders';
 import { newStatusAilment } from '@axe/domain/character/status-ailment';
 import { StatusAilmentCatalog } from '@axe/domain/character/status-ailment-catalog';
 import { DataElement } from '@axe/domain/data/data-element';
@@ -242,6 +243,29 @@ describe('AgentPieceTools', () => {
       );
       await expect(call('set_piece_picture', { piece: 'ゴブリン' })).rejects.toThrow('Give either number or name.');
       expect(goblin.shownPicture).toBe(0);
+    });
+
+    it('turns a piece to a folder of its portraits, telling the folders and what each holds', async () => {
+      const goblin = pieceAt('ゴブリン', 1, 1);
+      withPictures(goblin);
+      const images = goblin.imageDataElement!;
+      addPortraitFolder(images, '変身後');
+      putPortraitsIn(images.children.slice(1) as DataElement[], '変身後');
+      setFolderPiece(images, '変身後', 'picture-angry');
+
+      expect(await call('set_piece_picture', { piece: 'ゴブリン', folder: '変身後' })).toEqual({
+        piece: 'ゴブリン',
+        pictures: { names: ['通常', '笑顔', ''], shown: 3, folders: { 変身後: [2, 3] }, folder: '変身後' },
+      });
+      expect(await call('set_piece_picture', { piece: 'ゴブリン', folder: '' })).toMatchObject({
+        pictures: { folder: '' },
+      });
+      await expect(call('set_piece_picture', { piece: 'ゴブリン', folder: '別衣装' })).rejects.toThrow(
+        'ゴブリン has no folder of portraits 別衣装.'
+      );
+      await expect(call('set_piece_picture', { piece: 'ゴブリン', folder: '', number: 1 })).rejects.toThrow(
+        'Give folder alone.'
+      );
     });
 
     it('leaves alone the picture of a piece whose sheet the seat may not open', async () => {

@@ -12,6 +12,10 @@ export interface PopoverFit {
   width: number;
   /** The least height worth opening at, so that a short window still shows something. */
   minHeight: number;
+  /** The height it is to stand at, cut to the room there is; as high as what is in it needs where it is left out. */
+  height?: number;
+  /** The highest it stands by what is in it, however much room there is. */
+  mostHeight?: number;
   /** Whether it lines up with the left or the right edge of the anchor, or sits centred on it. */
   align?: 'start' | 'end' | 'center';
   /**
@@ -49,18 +53,20 @@ export function fitPopover(anchor: DOMRect, fit: PopoverFit, view: PopoverViewpo
   const roomAbove = anchor.top - VIEWPORT_MARGIN - ANCHOR_GAP;
   const roomBelow = view.height - anchor.bottom - VIEWPORT_MARGIN - ANCHOR_GAP;
   const opensUpward = fit.prefer === 'up' ? roomAbove >= height || roomBelow < roomAbove : roomBelow < roomAbove;
+  const maxHeight = Math.min(Math.max(fit.minHeight, opensUpward ? roomAbove : roomBelow), fit.mostHeight ?? Infinity);
+  const standing = Math.min(height, maxHeight);
   const left =
     fit.align === 'start'
       ? anchor.left
       : fit.align === 'end'
         ? anchor.left + anchor.width - width
         : anchor.left + anchor.width / 2 - width / 2;
-  const top = opensUpward ? anchor.top - ANCHOR_GAP - height : anchor.bottom + ANCHOR_GAP;
+  const top = opensUpward ? anchor.top - ANCHOR_GAP - standing : anchor.bottom + ANCHOR_GAP;
   return {
     width,
-    maxHeight: Math.max(fit.minHeight, opensUpward ? roomAbove : roomBelow),
+    maxHeight,
     left: clamp(left, VIEWPORT_MARGIN, view.width - width - VIEWPORT_MARGIN),
-    top: clamp(top, VIEWPORT_MARGIN, view.height - height - VIEWPORT_MARGIN),
+    top: clamp(top, VIEWPORT_MARGIN, view.height - standing - VIEWPORT_MARGIN),
     opensUpward,
   };
 }
@@ -69,12 +75,14 @@ export function fitPopover(anchor: DOMRect, fit: PopoverFit, view: PopoverViewpo
  * Puts a popover where it fits, against the thing it hangs off.
  *
  * The popover is measured where it stands before it is moved, since how tall it grows depends on
- * the width it is given.
+ * the width it is given. Answers where it was put.
  */
-export function placePopover(popover: HTMLElement, anchor: DOMRect, fit: PopoverFit): void {
+export function placePopover(popover: HTMLElement, anchor: DOMRect, fit: PopoverFit): PopoverPlacement {
   const window = popover.ownerDocument.defaultView ?? globalThis.window;
   const view = { width: window.innerWidth, height: window.innerHeight };
   popover.style.width = `${Math.min(fit.width, view.width - VIEWPORT_MARGIN * 2)}px`;
+  popover.style.height = fit.height === undefined ? '' : `${fit.height}px`;
+  popover.style.maxHeight = '';
   popover.style.left = '0px';
   popover.style.top = '0px';
 
@@ -84,6 +92,7 @@ export function placePopover(popover: HTMLElement, anchor: DOMRect, fit: Popover
   popover.style.maxHeight = `${placed.maxHeight}px`;
   popover.style.left = `${placed.left - origin.left}px`;
   popover.style.top = `${placed.top - origin.top}px`;
+  return placed;
 }
 
 function clamp(value: number, lowest: number, highest: number): number {
@@ -101,9 +110,13 @@ function clamp(value: number, lowest: number, highest: number): number {
  */
 export class AnchoredPopover {
   private readonly opened = signal(false);
+  private readonly upward = signal(false);
 
   /** Whether it stands open, for the button that opens it to show as lit. */
   readonly isOpen = this.opened.asReadonly();
+
+  /** Whether it stands over what it hangs off rather than under it, as it was last put. */
+  readonly opensUpward = this.upward.asReadonly();
 
   /** The page it listens on while open: the one its anchor stands in, which may be another window's. */
   private watched: Document | null = null;
@@ -111,7 +124,7 @@ export class AnchoredPopover {
   constructor(
     private readonly anchor: () => HTMLElement,
     private readonly popover: () => HTMLElement | null,
-    private readonly fit: PopoverFit
+    private readonly fit: PopoverFit | (() => PopoverFit)
   ) {}
 
   /** Opens it, or closes it where it already stands open. Whether it now stands open. */
@@ -153,7 +166,9 @@ export class AnchoredPopover {
   /** Works out where it goes again, for one whose contents grew while it stood open. */
   place(): void {
     const popover = this.popover();
-    if (popover) placePopover(popover, this.anchor().getBoundingClientRect(), this.fit);
+    if (!popover) return;
+    const fit = typeof this.fit === 'function' ? this.fit() : this.fit;
+    this.upward.set(placePopover(popover, this.anchor().getBoundingClientRect(), fit).opensUpward);
   }
 
   /** Stops listening, for whatever owns it to call as it goes away. */

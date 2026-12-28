@@ -1,18 +1,46 @@
+@if (foldered()) {
+  <portrait-folder-button
+    class="border-ui-border-panel bg-ui-elevated text-ui-text hover:border-ui-accent rounded-ui-sm block h-5 max-w-18 shrink-0 border border-solid pl-1 text-[10px]/none"
+    [shelf]="shelf()"
+    [changeable]="mayKeep()"
+    (picked)="folderPicked.emit($event)"
+  />
+}
 @let label = name() ?? ('ui.portraitPicker.unnamed' | transloco: { index: selectedIndex() + 1 });
 <input
   type="range"
   class="portrait-slider m-0 h-4 w-24 min-w-10 cursor-pointer appearance-none bg-transparent p-0 [-webkit-appearance:none]"
+  [class.min-w-6!]="foldered() && shelf().folders.length > 0"
   min="0"
   [max]="last()"
   step="1"
-  [value]="selectedIndex()"
+  [value]="knob()"
   [style.--seek-progress]="progress()"
   [attr.aria-label]="'ui.portraitPicker.title' | transloco"
   [attr.aria-valuetext]="label"
   (input)="slid($event)"
   (wheel)="wheel($event)"
 />
-<span class="text-ui-muted shrink-0 text-[10px] leading-none tabular-nums"
-  >{{ selectedIndex() + 1 }}/{{ choices().length }}</span
+<button
+  #opener
+  type="button"
+  class="text-ui-muted hover:text-ui-accent m-0 flex min-w-0 cursor-pointer items-center gap-1.5 border-none bg-transparent p-0 leading-none transition-colors"
+  data-testid="portrait-slider-list"
+  [class.text-ui-accent!]="isOpen()"
+  [title]="'ui.portraitPicker.open' | transloco: { name: label }"
+  aria-haspopup="listbox"
+  [attr.aria-expanded]="isOpen()"
+  (click)="toggleList()"
 >
-<span class="text-ui-text min-w-0 truncate text-[11px]/none" [title]="label">{{ label }}</span>
+  <span class="shrink-0 text-[10px] tabular-nums">{{ selectedIndex() + 1 }}/{{ shelf().choices.length }}</span>
+  <span class="text-ui-text min-w-0 truncate text-[11px]/none">{{ label }}</span>
+</button>
+<portrait-list
+  [shelf]="shelf()"
+  [selectedIndex]="selectedIndex()"
+  [anchor]="opener"
+  [mayKeep]="mayKeep()"
+  (picked)="picked.emit($event)"
+  (folderPicked)="folderPicked.emit($event)"
+  (arrange)="arrange.emit()"
+/>

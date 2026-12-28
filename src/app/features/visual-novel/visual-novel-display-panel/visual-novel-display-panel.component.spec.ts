@@ -3,6 +3,7 @@ import { PeerCursor } from '@axe/domain/peer/peer-cursor';
 import { PeerRole } from '@axe/domain/peer/peer-role';
 import { VisualNovelDisplayPanelComponent } from '@axe/features/visual-novel/visual-novel-display-panel/visual-novel-display-panel.component';
 import { VisualNovelSettingsService } from '@axe/features/visual-novel/visual-novel-settings.service';
+import { VnStageCastService } from '@axe/features/visual-novel/vn-stage-cast.service';
 import { TEST_PROVIDERS } from '@axe/testing/test-providers';
 
 describe('VisualNovelDisplayPanelComponent', () => {
@@ -63,6 +64,48 @@ describe('VisualNovelDisplayPanelComponent', () => {
       fixture.detectChanges();
 
       expect(places().some((button) => button.disabled)).toBe(false);
+    });
+  });
+
+  describe('how large portraits stand', () => {
+    const rows = () => [
+      ...(fixture.nativeElement as HTMLElement).querySelectorAll<HTMLElement>(
+        '[data-testid="vn-portrait-sizes"] label'
+      ),
+    ];
+    const said = () => rows().map((row) => row.textContent!.replace('restart_alt', '').replace(/\s+/g, ''));
+    const slider = (row: number) => rows()[row].querySelector('input')!;
+
+    beforeEach(() => {
+      TestBed.inject(VnStageCastService).tell([
+        { name: 'レオン', url: 'blob:leon' },
+        { name: 'ゴブリン', url: '' },
+        { name: 'ゴブリン', url: 'blob:goblin' },
+      ]);
+      fixture.detectChanges();
+    });
+
+    it('offers the size of them all, and of each name standing on the stage once', () => {
+      expect(said()).toEqual(['全体100%', 'レオン100%', 'ゴブリン100%']);
+      expect(rows()[2].querySelector('img')).not.toBeNull();
+      expect([slider(0).min, slider(0).max, slider(1).min, slider(1).max]).toEqual(['25', '150', '50', '150']);
+    });
+
+    it('sets a size as its slider moves, and puts it back to the usual one', () => {
+      const settings = TestBed.inject(VisualNovelSettingsService);
+      slider(0).value = '60';
+      slider(0).dispatchEvent(new Event('input'));
+      slider(2).value = '80';
+      slider(2).dispatchEvent(new Event('input'));
+      fixture.detectChanges();
+      expect(said()).toEqual(['全体60%', 'レオン100%', 'ゴブリン80%']);
+      expect([settings.portraitScale(), settings.portraitScaleOf('ゴブリン')]).toEqual([60, 80]);
+
+      rows()[0].querySelector('button')!.click();
+      fixture.detectChanges();
+
+      expect(settings.portraitScale()).toBe(100);
+      expect(rows()[0].querySelector('button')!.classList).toContain('invisible');
     });
   });
 

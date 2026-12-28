@@ -39,7 +39,8 @@
       "copy": "複製",
       "yes": "是",
       "no": "否",
-      "back": "返回"
+      "back": "返回",
+      "undo": "復原"
     },
     "dialog": {
       "confirmTitle": "確認",
@@ -796,7 +797,7 @@
         "appearancePortrait": "立繪",
         "appearanceSize": "大小",
         "appearanceKeep": "不改變",
-        "appearanceHint": "留空的項目保持不變。棋子圖片和立繪填寫角色所持圖片的編號，從1開始計數。大小以格為單位。立繪只在自己的畫面上生效。",
+        "appearanceHint": "留空的項目保持不變。編號從1開始，按右側的按鈕可從縮圖中選擇。大小為格數。立繪編號僅影響自己的畫面，其餘對房間內所有人生效。",
         "pictureEffect": "圖片效果",
         "pictureEffectOwn": "組合：{{look}}",
         "pictureEffectFromPiece": "複製棋子現在的效果",
@@ -2671,7 +2672,12 @@
         "portraitsManageTitle": "立繪 - {{name}}",
         "sectionJump": "移到章節",
         "foldSection": "收起",
-        "unfoldSection": "展開"
+        "unfoldSection": "展開",
+        "portraitsMoved": "已調整立繪順序",
+        "portraitsMovedLines": "已調整立繪順序，並將發言範本中的{{lines}}處編號對應到相同的圖片",
+        "arrangePortraitsHint": "以較大的縮圖調整順序、分類到資料夾、批次刪除",
+        "novelSize": "小說模式中的大小",
+        "novelSizeHint": "此角色在所有人畫面的小說模式中的大小（按兩下還原為100%）"
       },
       "settingsTab": {
         "inventorySetting": "物品欄設定",
@@ -3116,7 +3122,8 @@
         "chatPaletteWithName": "{{name}}的發言範本",
         "remoteControllerWithName": "{{name}}的遙控器",
         "buffEditWithName": "編輯{{name}}的增益",
-        "generator": "製作棋子"
+        "generator": "製作棋子",
+        "portraitsWithName": "整理立繪 - {{name}}"
       },
       "generator": {
         "pickImage": "選擇圖片",
@@ -3324,6 +3331,33 @@
           "fromAilments": "也疊加了異常狀態的外觀",
           "fromState": "正以{{name}}的外觀顯示"
         }
+      },
+      "portraits": {
+        "title": "整理立繪",
+        "inUse": "使用中",
+        "use": "使用此資料夾",
+        "piece": "使用時的棋子圖片",
+        "pieceKept": "保持目前圖片",
+        "pieceChosen": "換成指定的圖片",
+        "pieceSet": "設為所選圖片",
+        "pieceSetHint": "切換到此資料夾時，桌面棋子顯示所選圖片",
+        "pieceClear": "不更換",
+        "chosen": "已選{{count}}張",
+        "hint": "點擊選擇，拖曳排序（按住Ctrl或Shift可多選）",
+        "hintReadOnly": "僅可檢視。能操作此棋子的人可以調整順序",
+        "add": "新增圖片",
+        "shown": "棋子",
+        "shownHint": "桌面棋子正在顯示的圖片",
+        "show": "顯示在棋子上",
+        "rename": "重新命名",
+        "replace": "更換圖片",
+        "toFront": "移到最前",
+        "toBack": "移到最後",
+        "moveTo": "移到資料夾",
+        "confirmDelete": "要刪除{{count}}張立繪嗎？",
+        "emptyFolder": "此資料夾是空的，請將立繪拖入",
+        "earlier": "前移一位",
+        "later": "後移一位"
       }
     },
     "light": {
@@ -6391,7 +6425,8 @@
         "background": "背景（GM）",
         "layout": "顯示配置",
         "asides": "玩家的閒聊",
-        "balloonPlace": "氣泡位置"
+        "balloonPlace": "氣泡位置",
+        "portraitSize": "立繪大小"
       },
       "direction": {
         "title": "推進",
@@ -6562,6 +6597,10 @@
         "leave": "自己閱讀",
         "detached": "正在自己閱讀",
         "rejoin": "恢復跟隨"
+      },
+      "portraitSize": {
+        "all": "全部",
+        "reset": "還原為100%"
       }
     },
     "mapEditor": {
@@ -9668,6 +9707,12 @@
           "summary": "書寫棋子的屬性值、資源、便條等項目，並編排項目的種類和排列。",
           "way": "右鍵點擊棋子，選擇「顯示詳情」。用滑鼠雙擊棋子也能打開。",
           "keywords": "角色卡 詳情 資料項目 屬性值 HP MP 狀態 項目 檢查表 範本"
+        },
+        "portraits": {
+          "name": "立繪排序與資料夾",
+          "summary": "拖曳立繪調整順序，並依變身或服裝分到資料夾。切換資料夾後，發言時使用的立繪會一併更換。",
+          "way": "在角色卡上拖曳立繪，或點擊其下方的「整理」。點擊聊天輸入欄頭像上方的名稱即可切換資料夾。",
+          "keywords": "立繪 差分 表情 順序 排序 整理 資料夾 變身 服裝 形態"
         },
         "characterImport": {
           "name": "匯入角色",
@@ -17202,7 +17247,12 @@
       "open": "{{name}}（點擊顯示立繪清單）",
       "previous": "上一張立繪",
       "next": "下一張立繪",
-      "unnamed": "立繪 {{index}}"
+      "unnamed": "立繪 {{index}}",
+      "all": "全部",
+      "arrange": "整理",
+      "emptyFolder": "此資料夾中沒有立繪",
+      "drawOut": "拖曳可調整大小（按兩下還原）",
+      "folder": "立繪資料夾"
     },
     "stamp": {
       "families": {

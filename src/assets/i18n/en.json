@@ -39,7 +39,8 @@
       "copy": "Copy",
       "yes": "Yes",
       "no": "No",
-      "back": "Back"
+      "back": "Back",
+      "undo": "Undo"
     },
     "dialog": {
       "confirmTitle": "Confirm",
@@ -796,7 +797,7 @@
         "appearancePortrait": "Portrait",
         "appearanceSize": "Size",
         "appearanceKeep": "Leave",
-        "appearanceHint": "A box left empty is left alone. The picture and the portrait are numbered from one, in the order the character carries them. The size is in cells. The portrait reaches this screen alone.",
+        "appearanceHint": "Blank parts are left as they are. Numbers count from 1; press the button beside one to choose from the pictures. Size is in cells. The portrait number affects your screen only, the rest everyone.",
         "pictureEffect": "Picture effects",
         "pictureEffectOwn": "Combination: {{look}}",
         "pictureEffectFromPiece": "Take the piece's effects",
@@ -2671,7 +2672,12 @@
         "portraitsManageTitle": "Portraits - {{name}}",
         "sectionJump": "Jump to section",
         "foldSection": "Collapse",
-        "unfoldSection": "Expand"
+        "unfoldSection": "Expand",
+        "portraitsMoved": "Portraits rearranged",
+        "portraitsMovedLines": "Portraits rearranged; {{lines}} numbers in the palette now point at the same pictures",
+        "arrangePortraitsHint": "Reorder portraits, sort them into folders and delete several at once",
+        "novelSize": "Size in novel mode",
+        "novelSizeHint": "How large this character stands in novel mode on everyone’s screen (double-click for 100%)"
       },
       "settingsTab": {
         "inventorySetting": "Inventory settings",
@@ -3116,7 +3122,8 @@
         "chatPaletteWithName": "{{name}} chat palette",
         "remoteControllerWithName": "{{name}} remote controller",
         "buffEditWithName": "{{name}} buffs",
-        "generator": "Create a piece"
+        "generator": "Create a piece",
+        "portraitsWithName": "Arrange portraits - {{name}}"
       },
       "generator": {
         "pickImage": "Pick image",
@@ -3324,6 +3331,33 @@
           "fromAilments": "Also showing the looks of",
           "fromState": "Shown by {{name}}"
         }
+      },
+      "portraits": {
+        "title": "Arrange portraits",
+        "inUse": "In use",
+        "use": "Use this folder",
+        "piece": "Piece picture when used",
+        "pieceKept": "Leave as it is",
+        "pieceChosen": "Changes to the one set",
+        "pieceSet": "Use selected",
+        "pieceSetHint": "Shows the selected picture on the table piece when this folder is taken into use",
+        "pieceClear": "Leave it",
+        "chosen": "{{count}} selected",
+        "hint": "Click to select, drag to reorder (Ctrl or Shift selects several)",
+        "hintReadOnly": "View only. Those who may handle this piece can rearrange it",
+        "add": "Add image",
+        "shown": "Piece",
+        "shownHint": "The picture the piece shows on the table",
+        "show": "Show on piece",
+        "rename": "Rename",
+        "replace": "Replace image",
+        "toFront": "To front",
+        "toBack": "To end",
+        "moveTo": "Move to folder",
+        "confirmDelete": "Delete {{count}} portraits?",
+        "emptyFolder": "This folder is empty. Drag portraits into it",
+        "earlier": "Move earlier",
+        "later": "Move later"
       }
     },
     "light": {
@@ -6391,7 +6425,8 @@
         "background": "Background (GM)",
         "layout": "Layout",
         "asides": "Table talk",
-        "balloonPlace": "Balloon position"
+        "balloonPlace": "Balloon position",
+        "portraitSize": "Portrait size"
       },
       "direction": {
         "title": "Direction",
@@ -6562,6 +6597,10 @@
         "leave": "Read on my own",
         "detached": "Reading on your own",
         "rejoin": "Rejoin"
+      },
+      "portraitSize": {
+        "all": "All",
+        "reset": "Back to 100%"
       }
     },
     "mapEditor": {
@@ -9668,6 +9707,12 @@
           "summary": "Holds a piece’s abilities, resources and notes, with lines whose kind and order you arrange yourself.",
           "way": "Right-click the piece and choose “Show details”, or double-click the piece with the mouse.",
           "keywords": "details stats abilities HP MP status data elements check table template"
+        },
+        "portraits": {
+          "name": "Ordering portraits and folders",
+          "summary": "Drag portraits into order and sort them into folders for each form or outfit. Switching folders changes the portraits a character speaks with all at once.",
+          "way": "Drag the portraits on the character sheet, or press “Arrange” below them. To switch folders, press the name above the face in the chat box.",
+          "keywords": "portrait expression face order sort arrange folder transform outfit costume form"
         },
         "characterImport": {
           "name": "Importing characters",
@@ -17202,7 +17247,12 @@
       "open": "{{name}} (click to choose a portrait)",
       "previous": "Previous portrait",
       "next": "Next portrait",
-      "unnamed": "Portrait {{index}}"
+      "unnamed": "Portrait {{index}}",
+      "all": "All",
+      "arrange": "Arrange",
+      "emptyFolder": "No portraits in this folder",
+      "drawOut": "Drag to resize (double-click to reset)",
+      "folder": "Portrait folder"
     },
     "stamp": {
       "families": {

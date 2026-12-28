@@ -181,6 +181,7 @@ describe('hotbar slot payloads', () => {
 
   describe('a look', () => {
     const LEAVES_EFFECTS = { pictureEffect: 'keep', pictureEffectCode: '' } as const;
+    const BY_NUMBER_ALONE = { imagePicture: '', portraitPicture: '', folder: null } as const;
 
     it('starts with every part left alone, the effects on the picture too', () => {
       expect(defaultHotbarPayload('appearance')).toEqual({
@@ -188,6 +189,7 @@ describe('hotbar slot payloads', () => {
         image: KEEP_INDEX,
         portrait: KEEP_INDEX,
         size: KEEP_SIZE,
+        ...BY_NUMBER_ALONE,
         ...LEAVES_EFFECTS,
       });
     });
@@ -198,6 +200,7 @@ describe('hotbar slot payloads', () => {
         image: 2,
         portrait: 0,
         size: 3,
+        ...BY_NUMBER_ALONE,
         ...LEAVES_EFFECTS,
       });
       expect(parseHotbarPayload('appearance', JSON.stringify({ image: -5, portrait: 'x', size: -2 }))).toEqual({
@@ -205,8 +208,18 @@ describe('hotbar slot payloads', () => {
         image: KEEP_INDEX,
         portrait: KEEP_INDEX,
         size: KEEP_SIZE,
+        ...BY_NUMBER_ALONE,
         ...LEAVES_EFFECTS,
       });
+    });
+
+    it('reads back the images its pictures were chosen as, and the folder of portraits it takes into use', () => {
+      const look = { image: 2, imagePicture: 'picture-2', portrait: 4, portraitPicture: 'picture-4', folder: '' };
+      const payload = parseHotbarPayload('appearance', JSON.stringify(look));
+
+      expect(payload).toMatchObject(look);
+      expect(parseHotbarPayload('appearance', encodeHotbarPayload(payload))).toEqual(payload);
+      expect(parseHotbarPayload('appearance', JSON.stringify({ folder: 3 }))).toMatchObject({ folder: null });
     });
 
     it('reads back the effects it lays or takes off, and leaves them alone where it was told nothing it reads', () => {

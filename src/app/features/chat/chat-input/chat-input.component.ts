@@ -20,6 +20,7 @@ import {
 } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { PieceNameService } from '@axe/application/character/piece-name.service';
+import { PortraitShelfService } from '@axe/application/character/portrait-shelf.service';
 import { ChatGameTypeService } from '@axe/application/chat/chat-game-type.service';
 import { ChatLintService } from '@axe/application/chat/chat-lint.service';
 import { ChatMessageService } from '@axe/application/chat/chat-message.service';
@@ -52,7 +53,6 @@ import { ObjectStore } from '@axe/core/sync/object-store';
 import { coalesce } from '@axe/core/util/debounce';
 import { isElementNode, isHtmlElement } from '@axe/core/util/dom-node';
 import { observeSize } from '@axe/core/util/observe-size';
-import { portraitNameOf } from '@axe/domain/character/character-portrait';
 import { GameCharacter } from '@axe/domain/character/game-character';
 import { chatColorOf } from '@axe/domain/chat/chat-color';
 import { withoutChatDecoration } from '@axe/domain/chat/chat-decoration';
@@ -104,9 +104,11 @@ import { type ChatTextField, TextareaChatField } from '@axe/features/chat/chat-i
 import { targetNumberBarOf } from '@axe/features/chat/chat-input/target-number-bar';
 import { ChatToolbarComponent } from '@axe/features/chat/chat-toolbar/chat-toolbar.component';
 import { StampPickerService } from '@axe/features/chat/stamp/stamp-picker.service';
+import { ObjectPanelService } from '@axe/features/panels/object-panel.service';
 import { RoomPanelService } from '@axe/features/panels/room-panel.service';
 import { AnchoredPopover } from '@axe/ui/anchored-popover';
-import { PortraitChoice, PortraitPickerComponent } from '@axe/ui/components/portrait-picker/portrait-picker.component';
+import { PortraitFolderButtonComponent } from '@axe/ui/components/portrait-folder-button/portrait-folder-button.component';
+import { PortraitPickerComponent } from '@axe/ui/components/portrait-picker/portrait-picker.component';
 import { PortraitSliderComponent } from '@axe/ui/components/portrait-slider/portrait-slider.component';
 import { ComposingMarkDirective } from '@axe/ui/directives/composing-mark.directive';
 import { NgSelectWindowDirective } from '@axe/ui/directives/ng-select-window.directive';
@@ -164,6 +166,7 @@ const KEY_ROWS: readonly { readonly chord: readonly string[]; readonly label: st
     FormsModule,
     NgOptionComponent,
     NgSelectWindowDirective,
+    PortraitFolderButtonComponent,
     PortraitPickerComponent,
     PortraitSliderComponent,
     SafePipe,
@@ -393,6 +396,8 @@ export class ChatInputComponent {
   /** Where the voice call, in a build that carries it, shows the voice this box goes out with. */
   protected readonly voiceSlots = inject(VoiceSlotsService);
   private readonly imageStorage = inject(ImageStorage);
+  private readonly objectPanels = inject(ObjectPanelService);
+  private readonly portraitShelves = inject(PortraitShelfService);
   private readonly uiSignalService = inject(UiSignalService);
   /**
    * The panel this input belongs to, where it stands in one that asks it things.
@@ -1091,24 +1096,26 @@ export class ChatInputComponent {
     }
   }
 
-  readonly portraitChoices = computed<PortraitChoice[]>(() => {
-    this.objectChange.fileVersion();
-    this.objectChange.versionOf(this._sendFrom())();
-    const object = this.objectStore.get(this._sendFrom());
-    if (!(object instanceof GameCharacter)) return [];
-    const children = (object.imageDataElement?.children ?? []) as DataElement[];
-    return children.map((element, index) => ({
-      index,
-      name: portraitNameOf(element),
-      url: this.imageStorage.get(element.value as string)?.url ?? '',
-    }));
-  });
+  /** The portraits of whoever is speaking, the folder of them in use among what it tells. */
+  protected readonly portraitShelf = computed(() => this.portraitShelves.of(this._sendFrom()));
+  protected readonly mayKeepPortraits = computed(() => this.portraitShelves.mayKeep(this._sendFrom()));
+
+  /** Turns whoever is speaking to a folder of their portraits, for the room; empty for all of them. */
+  protected turnToFolder(folder: string): void {
+    this.portraitShelves.use(this._sendFrom(), folder);
+  }
+
+  /** Opens the window the speaker's portraits are put in order in. */
+  protected arrangePortraits(): void {
+    const speaker = this.objectStore.get(this._sendFrom());
+    if (speaker instanceof GameCharacter) this.objectPanels.openPortraitArranger(speaker);
+  }
 
   /**
    * Whether the speaker has portraits enough to choose between, so a slider running through them
    * is laid out beside the colours.
    */
-  readonly hasPortraitSlider = computed(() => this.portraitChoices().length > 1);
+  readonly hasPortraitSlider = computed(() => this.portraitShelf().choices.length > 1);
 
   /** Whether the line is a whisper to the seats chosen rather than a message to everyone. */
   get isDirect(): boolean {

@@ -1,0 +1,100 @@
+<div
+  popover="manual"
+  class="rounded-ui-lg border-ui-border-menu bg-ui-menu text-ui-text shadow-ui-lg fixed inset-auto m-0 flex-col overflow-hidden border border-solid p-0 [backdrop-filter:blur(16px)]"
+  data-testid="portrait-list"
+  #popover
+>
+  @if (drawn()) {
+    <div class="border-ui-border-separator flex shrink-0 items-start gap-1 border-b border-solid px-1.5 py-1.25 pr-6">
+      @if (tabs().length > 0) {
+        <div class="flex min-w-0 flex-1 flex-wrap gap-0.5" role="tablist">
+          @for (tab of tabs(); track tab.name) {
+            <button
+              type="button"
+              class="rounded-ui-sm text-ui-muted hover:bg-ui-menu-hover hover:text-ui-text m-0 flex h-6.5 max-w-40 cursor-pointer items-center gap-1.5 border-none bg-transparent px-2.5 py-0 text-[12px] transition-colors"
+              role="tab"
+              data-testid="portrait-list-folder"
+              [class.bg-ui-accent-bg!]="tab.name === folder()"
+              [class.text-ui-accent!]="tab.name === folder()"
+              [class.font-semibold]="tab.name === folder()"
+              [attr.aria-selected]="tab.name === folder()"
+              (click)="turnTo(tab.name)"
+            >
+              <span class="truncate">{{ tab.name || ('ui.portraitPicker.all' | transloco) }}</span>
+              <span class="shrink-0 text-[10px] tabular-nums opacity-70">{{ tab.count }}</span>
+            </button>
+          }
+        </div>
+      } @else {
+        <span class="text-ui-muted flex h-6.5 min-w-0 flex-1 items-center gap-1.5 px-1 text-[12px]">
+          <span class="truncate">{{ 'ui.portraitPicker.title' | transloco }}</span>
+          <span class="shrink-0 text-[10px] tabular-nums">{{ selectedIndex() + 1 }}/{{ shelf().choices.length }}</span>
+        </span>
+      }
+      @if (mayKeep()) {
+        <button
+          type="button"
+          class="rounded-ui-sm text-ui-muted hover:bg-ui-menu-hover hover:text-ui-text m-0 flex h-6.5 shrink-0 cursor-pointer items-center gap-1 border-none bg-transparent px-2 py-0 text-[11px] transition-colors [&_i]:text-[16px]!"
+          data-testid="portrait-list-arrange"
+          (click)="openArranger()"
+        >
+          <i class="material-icons" aria-hidden="true">dashboard_customize</i
+          >{{ 'ui.portraitPicker.arrange' | transloco }}
+        </button>
+      }
+    </div>
+    <div
+      class="grid min-h-0 flex-1 grid-cols-[repeat(auto-fill,minmax(88px,1fr))] content-start gap-1 overflow-y-auto overscroll-contain p-1.5"
+      role="listbox"
+      [attr.aria-label]="'ui.portraitPicker.title' | transloco"
+      (keydown)="moveFocus($event)"
+    >
+      @for (choice of choices(); track choice.index) {
+        @let name =
+          choice.name.length > 0 ? choice.name : ('ui.portraitPicker.unnamed' | transloco: { index: choice.index + 1 });
+        <button
+          type="button"
+          class="rounded-ui-sm border-ui-border-panel hover:border-ui-accent hover:bg-ui-menu-hover focus-visible:border-ui-accent relative m-0 flex min-w-0 cursor-pointer flex-col items-center gap-1 border border-solid bg-transparent p-1 transition-colors"
+          [class.border-ui-accent!]="choice.index === selectedIndex()"
+          [class.bg-ui-selected!]="choice.index === selectedIndex()"
+          role="option"
+          [attr.aria-selected]="choice.index === selectedIndex()"
+          [attr.data-current]="choice.index === selectedIndex() ? '' : null"
+          [title]="name"
+          (click)="pick(choice.index)"
+        >
+          <span class="rounded-ui-sm bg-ui-elevated flex h-28 w-full items-center justify-center overflow-hidden">
+            @if (choice.url.length > 0) {
+              <img class="size-full object-contain object-top" [src]="choice.url | safe: 'resourceUrl'" alt="" />
+            } @else {
+              <i class="material-icons text-ui-dim text-[22px]!">person</i>
+            }
+          </span>
+          <span class="text-ui-text w-full truncate text-center text-[10px]/tight">{{ name }}</span>
+          @if (choice.index === selectedIndex()) {
+            <i
+              class="material-icons text-ui-accent absolute top-1 right-1 text-[16px]! [text-shadow:0_0_4px_rgba(0,0,0,0.9)]"
+              >check_circle</i
+            >
+          }
+        </button>
+      } @empty {
+        <p class="text-ui-muted col-span-full m-0 px-2 py-6 text-center text-[12px]">
+          {{ 'ui.portraitPicker.emptyFolder' | transloco }}
+        </p>
+      }
+    </div>
+    <span
+      class="text-ui-dim hover:text-ui-accent absolute right-0 flex size-5 touch-none items-center justify-center"
+      data-testid="portrait-list-grip"
+      [class]="hangsUp() ? 'top-0 cursor-nesw-resize' : 'bottom-0 cursor-nwse-resize'"
+      [title]="'ui.portraitPicker.drawOut' | transloco"
+      (pointerdown)="drawOut($event)"
+      (dblclick)="resetSize()"
+    >
+      <svg class="size-3.5" [class.rotate-90]="!hangsUp()" viewBox="0 0 14 14" aria-hidden="true">
+        <path d="M3 2h9v9M7 2h5v5" fill="none" stroke="currentColor" stroke-width="1.5" />
+      </svg>
+    </span>
+  }
+</div>

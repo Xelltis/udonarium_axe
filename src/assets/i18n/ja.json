@@ -39,7 +39,8 @@
       "copy": "コピー",
       "yes": "はい",
       "no": "いいえ",
-      "back": "戻る"
+      "back": "戻る",
+      "undo": "元に戻す"
     },
     "dialog": {
       "confirmTitle": "確認",
@@ -796,7 +797,7 @@
         "appearancePortrait": "立ち絵",
         "appearanceSize": "大きさ",
         "appearanceKeep": "変えない",
-        "appearanceHint": "空欄の項目はそのままです。コマ画像と立ち絵はキャラクターが持つ画像の番号で、1 から数えます。大きさはマス数です。立ち絵は自分の画面だけに効きます。",
+        "appearanceHint": "空欄の項目はそのままです。番号は1から数え、右のボタンを押すと見本から選べます。大きさはマス数です。立ち絵の番号は自分の画面だけに、ほかは部屋の全員に効きます。",
         "pictureEffect": "画像効果",
         "pictureEffectOwn": "組み合わせ：{{look}}",
         "pictureEffectFromPiece": "コマの今の効果を写す",
@@ -2671,7 +2672,12 @@
         "portraitsManageTitle": "立ち絵 - {{name}}",
         "sectionJump": "セクションへ移動",
         "foldSection": "畳む",
-        "unfoldSection": "開く"
+        "unfoldSection": "開く",
+        "portraitsMoved": "立ち絵を並び替えました",
+        "portraitsMovedLines": "立ち絵を並び替えました。パレットの番号も{{lines}}か所、同じ絵に合わせました",
+        "arrangePortraitsHint": "立ち絵を大きく並べて、並び替え・フォルダ分け・まとめて削除をします",
+        "novelSize": "ノベルモードでの大きさ",
+        "novelSizeHint": "部屋の全員の画面で、このキャラクターがノベルモードに立つ大きさ（ダブルクリックで100%に戻す）"
       },
       "settingsTab": {
         "inventorySetting": "インベントリ設定",
@@ -3116,7 +3122,8 @@
         "chatPaletteWithName": "{{name}} のチャットパレット",
         "remoteControllerWithName": "{{name}} のリモコン",
         "buffEditWithName": "{{name}}のバフ編集",
-        "generator": "コマを作る"
+        "generator": "コマを作る",
+        "portraitsWithName": "立ち絵の整理 - {{name}}"
       },
       "generator": {
         "pickImage": "画像を選ぶ",
@@ -3324,6 +3331,33 @@
           "fromAilments": "状態異常の見た目も重ねています",
           "fromState": "{{name}}の見た目で表示中"
         }
+      },
+      "portraits": {
+        "title": "立ち絵の整理",
+        "inUse": "使用中",
+        "use": "このフォルダを使う",
+        "piece": "使うときのコマの絵",
+        "pieceKept": "今の絵のまま",
+        "pieceChosen": "決めた絵に替わる",
+        "pieceSet": "選んだ絵にする",
+        "pieceSetHint": "このフォルダに替えたとき、選んだ絵をテーブルのコマに出します",
+        "pieceClear": "替えない",
+        "chosen": "{{count}}枚を選択中",
+        "hint": "押して選ぶ・ドラッグで並び替え（CtrlやShiftで何枚も選べます）",
+        "hintReadOnly": "見るだけです。並び替えは、このコマを扱える人ができます",
+        "add": "画像を追加",
+        "shown": "コマ",
+        "shownHint": "テーブルのコマに出ている絵",
+        "show": "コマに出す",
+        "rename": "名前を変える",
+        "replace": "画像を差し替える",
+        "toFront": "先頭へ",
+        "toBack": "末尾へ",
+        "moveTo": "フォルダへ",
+        "confirmDelete": "立ち絵{{count}}枚を削除しますか？",
+        "emptyFolder": "このフォルダは空です。立ち絵をドラッグして入れてください",
+        "earlier": "1つ前へ",
+        "later": "1つ後ろへ"
       }
     },
     "light": {
@@ -6391,7 +6425,8 @@
         "background": "背景（GM）",
         "layout": "表示レイアウト",
         "asides": "プレイヤーの雑談",
-        "balloonPlace": "吹き出しの位置"
+        "balloonPlace": "吹き出しの位置",
+        "portraitSize": "立ち絵の大きさ"
       },
       "direction": {
         "title": "進行",
@@ -6562,6 +6597,10 @@
         "leave": "自分で読む",
         "detached": "自分で読んでいます",
         "rejoin": "追従に戻る"
+      },
+      "portraitSize": {
+        "all": "全体",
+        "reset": "100%に戻す"
       }
     },
     "mapEditor": {
@@ -9668,6 +9707,12 @@
           "summary": "コマの能力値・リソース・メモなどの項目を書き、項目の種類や並びを組み替えます。",
           "way": "コマを右クリックして「詳細を表示」を選びます。マウスでコマをダブルクリックしても開けます。",
           "keywords": "しーと 詳細 しょうさい データ要素 能力値 のうりょくち HP MP ステータス 項目 チェック表 テンプレート"
+        },
+        "portraits": {
+          "name": "立ち絵の並び替えとフォルダ",
+          "summary": "立ち絵をドラッグで並び替え、変身や衣装ごとのフォルダに分けます。フォルダを替えると、話すときの立ち絵がまとめて替わります。",
+          "way": "キャラクターシートの立ち絵をドラッグするか、立ち絵の下の「整理」を押します。フォルダは、チャットの入力欄の顔の上の名前を押して替えます。",
+          "keywords": "たちえ 差分 さぶん 表情 ひょうじょう 順番 じゅんばん 並べ替え ならびかえ 整理 せいり フォルダ 変身 へんしん 衣装 いしょう 形態"
         },
         "characterImport": {
           "name": "キャラクターの取り込み",
@@ -17202,7 +17247,12 @@
       "open": "{{name}}（クリックで立ち絵一覧）",
       "previous": "前の立ち絵",
       "next": "次の立ち絵",
-      "unnamed": "立ち絵 {{index}}"
+      "unnamed": "立ち絵 {{index}}",
+      "all": "すべて",
+      "arrange": "整理",
+      "emptyFolder": "このフォルダに立ち絵はありません",
+      "drawOut": "ドラッグで大きさを変える（ダブルクリックで元に戻す）",
+      "folder": "立ち絵のフォルダ"
     },
     "stamp": {
       "families": {

@@ -39,7 +39,8 @@
       "copy": "복사",
       "yes": "예",
       "no": "아니요",
-      "back": "뒤로"
+      "back": "뒤로",
+      "undo": "되돌리기"
     },
     "dialog": {
       "confirmTitle": "확인",
@@ -796,7 +797,7 @@
         "appearancePortrait": "서 있는 그림",
         "appearanceSize": "크기",
         "appearanceKeep": "그대로",
-        "appearanceHint": "비워 둔 항목은 그대로입니다. 말 그림과 서 있는 그림은 캐릭터가 가진 이미지의 번호이며 1부터 셉니다. 크기는 칸 수입니다. 서 있는 그림은 이 화면에만 적용됩니다.",
+        "appearanceHint": "빈칸은 그대로 둡니다. 번호는 1부터 세며, 오른쪽 버튼을 누르면 견본에서 고를 수 있습니다. 크기는 칸 수입니다. 스탠딩 번호는 내 화면에만, 나머지는 방 전체에 적용됩니다.",
         "pictureEffect": "이미지 효과",
         "pictureEffectOwn": "조합: {{look}}",
         "pictureEffectFromPiece": "말의 지금 효과 가져오기",
@@ -2671,7 +2672,12 @@
         "portraitsManageTitle": "입화 - {{name}}",
         "sectionJump": "섹션으로 이동",
         "foldSection": "접기",
-        "unfoldSection": "펼치기"
+        "unfoldSection": "펼치기",
+        "portraitsMoved": "스탠딩 순서를 바꿨습니다",
+        "portraitsMovedLines": "스탠딩 순서를 바꿨습니다. 팔레트의 번호 {{lines}}곳도 같은 그림에 맞췄습니다",
+        "arrangePortraitsHint": "스탠딩을 크게 늘어놓고 순서 변경·폴더 분류·일괄 삭제를 합니다",
+        "novelSize": "노벨 모드에서의 크기",
+        "novelSizeHint": "방의 모든 화면에서 이 캐릭터가 노벨 모드에 서는 크기 (더블클릭하면 100%)"
       },
       "settingsTab": {
         "inventorySetting": "인벤토리 설정",
@@ -3116,7 +3122,8 @@
         "chatPaletteWithName": "{{name}}의 채팅 팔레트",
         "remoteControllerWithName": "{{name}}의 리모컨",
         "buffEditWithName": "{{name}}의 버프 편집",
-        "generator": "말 만들기"
+        "generator": "말 만들기",
+        "portraitsWithName": "스탠딩 정리 - {{name}}"
       },
       "generator": {
         "pickImage": "이미지 고르기",
@@ -3324,6 +3331,33 @@
           "fromAilments": "상태 이상의 외형도 겹쳐 표시 중",
           "fromState": "{{name}}의 외형으로 표시 중"
         }
+      },
+      "portraits": {
+        "title": "스탠딩 정리",
+        "inUse": "사용 중",
+        "use": "이 폴더 사용",
+        "piece": "사용할 때의 말 그림",
+        "pieceKept": "지금 그림 그대로",
+        "pieceChosen": "정한 그림으로 바뀜",
+        "pieceSet": "선택한 그림으로",
+        "pieceSetHint": "이 폴더로 바꾸면 선택한 그림을 테이블의 말에 표시합니다",
+        "pieceClear": "바꾸지 않기",
+        "chosen": "{{count}}장 선택 중",
+        "hint": "눌러서 선택, 드래그로 순서 변경 (Ctrl·Shift로 여러 장 선택)",
+        "hintReadOnly": "보기 전용입니다. 이 말을 다룰 수 있는 사람이 순서를 바꿀 수 있습니다",
+        "add": "이미지 추가",
+        "shown": "말",
+        "shownHint": "테이블의 말에 표시 중인 그림",
+        "show": "말에 표시",
+        "rename": "이름 바꾸기",
+        "replace": "이미지 교체",
+        "toFront": "맨 앞으로",
+        "toBack": "맨 뒤로",
+        "moveTo": "폴더로",
+        "confirmDelete": "스탠딩 {{count}}장을 삭제할까요?",
+        "emptyFolder": "이 폴더는 비어 있습니다. 스탠딩을 드래그해 넣으세요",
+        "earlier": "한 칸 앞으로",
+        "later": "한 칸 뒤로"
       }
     },
     "light": {
@@ -6391,7 +6425,8 @@
         "background": "배경(GM)",
         "layout": "표시 레이아웃",
         "asides": "플레이어의 잡담",
-        "balloonPlace": "말풍선 위치"
+        "balloonPlace": "말풍선 위치",
+        "portraitSize": "스탠딩 크기"
       },
       "direction": {
         "title": "진행",
@@ -6562,6 +6597,10 @@
         "leave": "혼자 읽기",
         "detached": "혼자 읽고 있습니다",
         "rejoin": "따라가기로 돌아가기"
+      },
+      "portraitSize": {
+        "all": "전체",
+        "reset": "100%로 되돌리기"
       }
     },
     "mapEditor": {
@@ -10095,6 +10134,12 @@
           "summary": "말의 능력치·리소스·메모 등의 항목을 적고 항목의 종류와 순서를 바꿉니다.",
           "way": "말을 우클릭하고 「자세히 보기」을(를) 고릅니다. 마우스로 말을 더블클릭해도 열 수 있습니다.",
           "keywords": "시트 상세 데이터 요소 능력치 HP MP 스테이터스 항목 체크표 템플릿"
+        },
+        "portraits": {
+          "name": "스탠딩 순서와 폴더",
+          "summary": "스탠딩을 드래그해 순서를 바꾸고, 변신이나 의상별 폴더로 나눕니다. 폴더를 바꾸면 말할 때의 스탠딩이 한꺼번에 바뀝니다.",
+          "way": "캐릭터 시트의 스탠딩을 드래그하거나 아래의 “정리”를 누릅니다. 폴더는 채팅 입력란의 얼굴 위에 있는 이름을 눌러 바꿉니다.",
+          "keywords": "스탠딩 표정 차분 순서 정렬 정리 폴더 변신 의상 형태"
         },
         "characterImport": {
           "name": "캐릭터 가져오기",
@@ -17204,7 +17249,12 @@
       "open": "{{name}} (클릭하여 입화 선택)",
       "previous": "이전 입화",
       "next": "다음 입화",
-      "unnamed": "입화 {{index}}"
+      "unnamed": "입화 {{index}}",
+      "all": "전체",
+      "arrange": "정리",
+      "emptyFolder": "이 폴더에 스탠딩이 없습니다",
+      "drawOut": "드래그하여 크기 조절 (더블클릭하면 원래대로)",
+      "folder": "스탠딩 폴더"
     },
     "stamp": {
       "families": {

@@ -2,6 +2,7 @@ import { ChangeDetectionStrategy, Component, computed, DestroyRef, inject, signa
 import { FormsModule } from '@angular/forms';
 import { pictureEffectsSaid } from '@axe/application/character/picture-effect-label';
 import { PieceNameService } from '@axe/application/character/piece-name.service';
+import { PortraitShelfService } from '@axe/application/character/portrait-shelf.service';
 import { ChatSpeakerService } from '@axe/application/chat/chat-speaker.service';
 import { EffectLibraryService } from '@axe/application/effect/effect-library.service';
 import { hotbarDeedName } from '@axe/application/hotbar/hotbar-slot-name';
@@ -18,6 +19,7 @@ import { AudioStorage } from '@axe/core/storage/audio-storage';
 import { ObjectStore } from '@axe/core/sync/object-store';
 import { clampOr } from '@axe/core/util/clamp';
 import { BUFF_COLORS } from '@axe/domain/character/buff-appearance';
+import { portraitElementAt } from '@axe/domain/character/character-portrait';
 import { GameCharacter } from '@axe/domain/character/game-character';
 import {
   PICTURE_EFFECT_PRESETS,
@@ -74,6 +76,7 @@ import { CHARACTER_PANELS, DEFAULT_CHARACTER_PANEL, panelLabelKey } from '@axe/d
 import { EffectPreviewComponent } from '@axe/features/effect/effect-preview/effect-preview.component';
 import { findSlotActor } from '@axe/features/hotbar/hotbar-actor';
 import { HotbarRunnerService } from '@axe/features/hotbar/hotbar-runner.service';
+import { PortraitListComponent } from '@axe/ui/components/portrait-list/portrait-list.component';
 import { NgSelectWindowDirective } from '@axe/ui/directives/ng-select-window.directive';
 import { TextTooltipDirective } from '@axe/ui/directives/text-tooltip.directive';
 import { SafePipe } from '@axe/ui/pipes/safe.pipe';
@@ -118,6 +121,7 @@ const SOLID_CHOICES: readonly { kind: SolidKind; labelKey: string }[] = [
   imports: [
     TextTooltipDirective,
     FormsModule,
+    PortraitListComponent,
     SafePipe,
     TranslocoModule,
     EffectPreviewComponent,
@@ -145,6 +149,7 @@ export class HotbarSlotEditorComponent {
   private readonly tabletopAction = inject(TabletopActionService);
   private readonly hotbarStore = inject(HotbarStoreService);
   private readonly chatSpeaker = inject(ChatSpeakerService);
+  private readonly portraitShelves = inject(PortraitShelfService);
   private readonly permissions = inject(RolePermissionService);
   private readonly t = inject(TRANSLATE_FN);
 
@@ -651,28 +656,50 @@ export class HotbarSlotEditorComponent {
     this.draft.update((draft) => ({ ...draft, color }));
   }
 
-  /**
-   * The parts of a look, counted from one as the sheet counts them.
-   *
-   * An empty box is a part the slot leaves alone, which is what the "leave it" value stands for.
-   */
-  protected readonly appearanceImage = computed<number | null>(() => {
-    const options = this.options();
-    return options.kind === 'appearance' && options.image > KEEP_INDEX ? options.image + 1 : null;
-  });
-
-  protected readonly appearancePortrait = computed<number | null>(() => {
-    const options = this.options();
-    return options.kind === 'appearance' && options.portrait > KEEP_INDEX ? options.portrait + 1 : null;
-  });
-
   protected readonly appearanceSize = computed<number | null>(() => {
     const options = this.options();
     return options.kind === 'appearance' && options.size > KEEP_SIZE ? options.size : null;
   });
 
+  /** Sets which picture a part is, counted from one, with the image it is now on the piece the slot acts as. */
   protected patchAppearanceIndex(field: 'image' | 'portrait', value: number): void {
-    this.patchOptions({ [field]: Number.isFinite(value) && value >= 1 ? Math.floor(value) - 1 : KEEP_INDEX });
+    const place = Number.isFinite(value) && value >= 1 ? Math.floor(value) - 1 : KEEP_INDEX;
+    const actor = this.actingCharacter();
+    const picture = actor ? `${portraitElementAt(actor, place)?.value ?? ''}` : '';
+    this.patchOptions({ [field]: place, [`${field}Picture`]: picture });
+  }
+
+  /** The portraits of the piece the slot acts as while it is written, to choose the parts of a look from. */
+  protected readonly actorPortraits = computed(() => this.portraitShelves.of(this.actingCharacter()?.identifier ?? ''));
+
+  /** The parts of a look that are one of the piece's pictures, each with the one it is where it is any. */
+  protected readonly appearancePictures = computed(() => {
+    const options = this.options();
+    if (options.kind !== 'appearance') return [];
+    const { choices } = this.actorPortraits();
+    return (['image', 'portrait'] as const).map((field) => {
+      const place = options[field];
+      return { field, place, number: place > KEEP_INDEX ? place + 1 : null, url: choices[place]?.url ?? '' };
+    });
+  });
+
+  /** The folder of portraits the slot takes into use: null to keep the one in use, empty for all of them. */
+  protected readonly appearanceFolder = computed<string | null>(() => {
+    const options = this.options();
+    return options.kind === 'appearance' ? options.folder : null;
+  });
+
+  /** The folders offered: those of the piece the slot acts as, and the one the slot holds where it is none of them. */
+  protected readonly appearanceFolders = computed(() => {
+    const { folders } = this.actorPortraits();
+    const held = this.appearanceFolder();
+    return held && !folders.includes(held) ? [...folders, held] : folders;
+  });
+
+  /** Sets the folder by the place it is offered at: before them all to keep the one in use, then all of the portraits. */
+  protected setAppearanceFolder(event: Event): void {
+    const at = (event.target as HTMLSelectElement).selectedIndex;
+    this.patchOptions({ folder: at < 1 ? null : (['', ...this.appearanceFolders()][at - 1] ?? null) });
   }
 
   protected patchAppearanceSize(value: number): void {

@@ -9,6 +9,7 @@ import { ImageFile } from '@axe/core/storage/image-file';
 import { ImageStorage } from '@axe/core/storage/image-storage';
 import { ObjectStore } from '@axe/core/sync/object-store';
 import { GameCharacter } from '@axe/domain/character/game-character';
+import { copyPortraitFolders } from '@axe/domain/character/portrait-folders';
 import { DataElement } from '@axe/domain/data/data-element';
 import { NgSelectWindowDirective } from '@axe/ui/directives/ng-select-window.directive';
 import { SafePipe } from '@axe/ui/pipes/safe.pipe';
@@ -68,7 +69,8 @@ export class ImportCharacterImgComponent {
    * Copies the chosen character's pictures onto the character whose sheet opened this panel.
    *
    * The target's picture list is grown or shrunk to match (always keeping at least one), each entry
-   * is overwritten in order, and the ICON selector is held within the new number of pictures.
+   * is overwritten in order, the folders they are kept in come with them, none of them in use, and the
+   * ICON selector is held within the new number of pictures.
    */
   importImages() {
     if (!this.tabletopObject) return;
@@ -99,6 +101,7 @@ export class ImportCharacterImgComponent {
           dist.name = src.name;
           dist.value = src.value;
         }
+        copyPortraitFolders(srcImageDataElement, distImageDataElement);
 
         const root = distImageDataElement.parent as DataElement;
         const icon = root.getElementsByName('ICON');

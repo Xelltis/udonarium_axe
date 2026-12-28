@@ -1,4 +1,4 @@
-import { computed, inject, Injectable } from '@angular/core';
+import { computed, DestroyRef, effect, inject, Injectable } from '@angular/core';
 import { BalloonShapeService } from '@axe/application/chat/balloon-shape.service';
 import { ChatPreferencesService } from '@axe/application/chat/chat-preferences.service';
 import { readableMessageName, readableMessageText } from '@axe/application/chat/readable-message';
@@ -13,6 +13,7 @@ import { ModelStorage } from '@axe/core/storage/model-storage';
 import { ObjectStore } from '@axe/core/sync/object-store';
 import { GameCharacter } from '@axe/domain/character/game-character';
 import { showsPictureLook } from '@axe/domain/character/picture-look-of';
+import { portraitScaleOf } from '@axe/domain/character/portrait-folders';
 import { balloonShapeFor } from '@axe/domain/chat/balloon-shape';
 import { bubbleGroundOf, inkOnGround } from '@axe/domain/chat/chat-color';
 import { ChatMessage } from '@axe/domain/chat/chat-message';
@@ -31,18 +32,15 @@ import {
 import { VnBalloonAnchor, vnBalloonAnchor } from '@axe/features/visual-novel/visual-novel-overlay/vn-balloon-anchor';
 import { VisualNovelPlaybackService } from '@axe/features/visual-novel/visual-novel-playback.service';
 import { VisualNovelSettingsService, VnLayout } from '@axe/features/visual-novel/visual-novel-settings.service';
+import { VnStageCastService } from '@axe/features/visual-novel/vn-stage-cast.service';
 import { vnBubbleEnterClass, vnBubbleMotionClass } from '@axe/ui/visual-novel/vn-bubble-look';
 import { vnEmotionMarkLook, vnPortraitMotionClass } from '@axe/ui/visual-novel/vn-emote-look';
 
 /**
- * How tall a portrait stands on the stage, in dvh, with the classes that draw it so - a picture,
- * and a 3D model in its box - on a compact screen and on any other. A balloon put on the speaker
- * is put by the same height.
+ * How tall a portrait of the usual size stands on the stage, in dvh, on a compact screen and on any
+ * other, and the most it is made to stand, for its head to stay on the stage however large it is set.
  */
-const PORTRAIT_SIZES = {
-  compact: { heightDvh: 46, picture: 'h-[46dvh]', model: 'h-[46dvh] w-[30dvh]' },
-  regular: { heightDvh: 56, picture: 'h-[56dvh]', model: 'h-[56dvh] w-[36dvh]' },
-} as const;
+const PORTRAIT_HEIGHT = { compact: 46, regular: 56, most: 85 } as const;
 
 /**
  * What novel mode's stage shows for the line being read: who stands on it and where, who is
@@ -67,6 +65,7 @@ export class VnStageViewService {
   private readonly balloonShapes = inject(BalloonShapeService);
   private readonly isCompact = inject(ViewportService).isCompact;
   private readonly theme = inject(ThemeService);
+  private readonly castTold = inject(VnStageCastService);
 
   private readonly chatTab = this.playback.chatTab;
   private readonly messages = this.playback.messages;
@@ -75,6 +74,11 @@ export class VnStageViewService {
   private readonly isTyping = this.playback.isTyping;
   private readonly currentIsDiceCommand = this.playback.currentIsDiceCommand;
   private readonly currentEmote = this.playback.currentEmote;
+
+  constructor() {
+    effect(() => this.castTold.tell(this.stageCharacters().map(({ name, url }) => ({ name, url }))));
+    inject(DestroyRef).onDestroy(() => this.castTold.tell([]));
+  }
 
   readonly speakerName = computed(() => {
     this.language.currentLang();
@@ -352,8 +356,23 @@ export class VnStageViewService {
     return layout;
   });
 
-  /** How tall the portraits stand on the stage, and the classes they are drawn with; see `PORTRAIT_SIZES`. */
-  readonly portraitSize = computed(() => PORTRAIT_SIZES[this.isCompact() ? 'compact' : 'regular']);
+  /**
+   * How tall each portrait stands on the stage, in dvh, by the piece's identifier: the usual height, as
+   * large as this reader has all of them and this one stand, and as the character is kept at itself
+   * for everyone in the room (see `portraitScaleOf`).
+   */
+  readonly portraitHeights = computed<ReadonlyMap<string, number>>(() => {
+    const usual = PORTRAIT_HEIGHT[this.isCompact() ? 'compact' : 'regular'];
+    const all = this.settings.portraitScale() / 100;
+    return new Map(
+      this.stageCharacters().map(({ id, name }) => {
+        const piece = this.speakingPieceOf(id);
+        const own = piece ? portraitScaleOf(piece.imageDataElement) : 1;
+        const height = usual * all * (this.settings.portraitScaleOf(name) / 100) * own;
+        return [id, Math.round(Math.min(height, PORTRAIT_HEIGHT.most) * 100) / 100];
+      })
+    );
+  });
 
   /**
    * Where the balloon of the line being read is drawn, over the speaker's portrait where the reader
@@ -363,7 +382,8 @@ export class VnStageViewService {
     if (this.speechLayout() !== 'bubble') return null;
     const active = this.activeStageCharacter();
     if (!active) return null;
-    return vnBalloonAnchor(this.settings.balloonPlace(), active.left, this.portraitSize().heightDvh);
+    const height = this.portraitHeights().get(active.id) ?? PORTRAIT_HEIGHT.regular;
+    return vnBalloonAnchor(this.settings.balloonPlace(), active.left, height);
   });
 
   readonly bubbleTextSizeClass = computed(() => {

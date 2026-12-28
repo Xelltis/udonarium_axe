@@ -23,7 +23,9 @@ import { UiSignalService } from '@axe/application/ui/ui-signal.service';
 import { Logger } from '@axe/core/logging/logger';
 import { AudioStorage } from '@axe/core/storage/audio-storage';
 import { ObjectStore } from '@axe/core/sync/object-store';
+import { portraitPlaceKept, usePortraitFolder } from '@axe/domain/character/character-portrait';
 import { GameCharacter } from '@axe/domain/character/game-character';
+import { hasPortraitFolder } from '@axe/domain/character/portrait-folders';
 import { canSpeakInTab } from '@axe/domain/chat/chat-tab-permission';
 import { decodeRangeShapeField } from '@axe/domain/data/range-shape-field';
 import { EffectField } from '@axe/domain/effect/effect-field';
@@ -549,19 +551,26 @@ export class HotbarRunnerService {
     const wantsPortrait = options.portrait > KEEP_INDEX && pictures > 0;
     const wantsSize = options.size > KEEP_SIZE;
     const effects = pictureEffectChangeOf(options);
-    if (!wantsPicture && !wantsPortrait && !wantsSize && !effects) return failed('empty');
+    const { folder } = options;
+    if (!wantsPicture && !wantsPortrait && !wantsSize && !effects && folder === null) return failed('empty');
 
-    // The picture is the only part that can be missing, and the rest of the slot has nothing to
-    // do with it. Asking first means a piece that cannot change its face still changes its size.
-    const missedPicture = wantsPicture && !character.showPicture(options.image);
+    // The folder goes first: it brings a picture of its own, and which portrait is chosen is kept for each.
+    const missedFolder = folder !== null && !hasPortraitFolder(character, folder);
+    if (folder !== null && !missedFolder) usePortraitFolder(character, folder);
+    // The rest of the slot has nothing to do with a picture that is missing. Asking first means a
+    // piece that cannot change its face still changes its size.
+    const image = portraitPlaceKept(character, options.image, options.imagePicture);
+    const missedPicture = wantsPicture && !character.showPicture(image);
     // The portrait a reader speaks with is theirs alone, so this one reaches no further.
-    if (wantsPortrait) character.selectedPortraitIndex = options.portrait;
+    if (wantsPortrait) {
+      character.selectedPortraitIndex = portraitPlaceKept(character, options.portrait, options.portraitPicture);
+    }
     if (wantsSize) character.size = options.size;
     const refusedEffects = effects !== null && !this.pictureEffects.mayChange(character);
     if (effects && !refusedEffects) this.pictureEffects.apply(character, effects);
 
     character.update();
-    if (missedPicture) return failed('notFound');
+    if (missedPicture || missedFolder) return failed('notFound');
     return refusedEffects ? failed('notAllowed') : OK;
   }
 

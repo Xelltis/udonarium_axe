@@ -7,11 +7,13 @@ import { PointerDeviceService } from '@axe/application/input/pointer-device.serv
 import { PanelOption, PanelService } from '@axe/application/ui/panel.service';
 import { SelectionSignalService } from '@axe/application/ui/selection-signal.service';
 import { panelOptionAt, PointerPanelBox, sheetPanelBox, sheetPanelTitle } from '@axe/application/ui/sheet-panel';
+import { VisualNovelModeService } from '@axe/application/ui/visual-novel-mode.service';
 import { GameObject } from '@axe/core/sync/game-object';
 import { GameCharacter } from '@axe/domain/character/game-character';
 import { CharacterSheetTarget } from '@axe/domain/tabletop/character-sheet-target';
 import { FloorPicture } from '@axe/domain/tabletop/floor-picture';
 import { PanelWindowService } from '@axe/features/panels/panel-window.service';
+import { Z_VISUAL_NOVEL_PANEL_ABOVE } from '@axe/ui/z-layers';
 
 export interface ObjectPanelSize {
   width: number;
@@ -31,6 +33,7 @@ const REMOTE_CONTROLLER_SIZE: ObjectPanelSize = { width: 700, height: 600 };
 const REMOTE_CONTROLLER_OFFSET = { x: 250, y: 175 };
 /** The sheet of a picture laid on the floor, opened by the pointer. */
 const FLOOR_PICTURE_SHEET: PointerPanelBox = { width: 360, height: 520, reachLeft: 180, reachUp: 120 };
+const PORTRAIT_ARRANGER_SIZE: ObjectPanelSize = { width: 780, height: 620 };
 const SETTLING_SIZE: ObjectPanelSize = { width: 300, height: 420 };
 
 /** What is asked of a window of palettes as it opens, told apart from the component, which is fetched as one is opened. */
@@ -57,6 +60,7 @@ export class ObjectPanelService {
   private readonly speakers = inject(ChatSpeakerService);
   private readonly selectionSignalService = inject(SelectionSignalService);
   private readonly pointerDeviceService = inject(PointerDeviceService);
+  private readonly visualNovel = inject(VisualNovelModeService);
   private readonly t = inject(TRANSLATE_FN);
   private readonly injector = inject(Injector);
 
@@ -184,6 +188,33 @@ export class ObjectPanelService {
         taken: host !== undefined,
       }
     );
+    if (host) this.panelService.openLazy(load, option, (component) => component.character.set(character), host);
+    else this.panelService.openLazy(load, option, (component) => component.character.set(character));
+  }
+
+  /**
+   * Opens the window a character's portraits are put in order and in folders in, one for each character:
+   * from its sheet, and from wherever one of them is chosen to speak with, novel mode among them, which
+   * it stands over.
+   */
+  openPortraitArranger(character: GameCharacter, place: ObjectPanelPlace = {}, host?: ViewContainerRef): void {
+    const load = () =>
+      import('@axe/features/character/portrait-arranger/portrait-arranger.component').then(
+        (m) => m.PortraitArrangerComponent
+      );
+    const option = this.option(
+      character,
+      this.t('feature.character.panel.portraitsWithName', { name: this.names.shown(character) }),
+      PORTRAIT_ARRANGER_SIZE,
+      { single: `portraits:${character.identifier}`, ...place },
+      {
+        key: `portraits:${character.identifier}`,
+        open: (layer) => this.openPortraitArranger(character, place, layer),
+        restore: () => this.openPortraitArranger(character, place),
+        taken: host !== undefined,
+      }
+    );
+    if (this.visualNovel.active()) option.layer = Z_VISUAL_NOVEL_PANEL_ABOVE;
     if (host) this.panelService.openLazy(load, option, (component) => component.character.set(character), host);
     else this.panelService.openLazy(load, option, (component) => component.character.set(character));
   }

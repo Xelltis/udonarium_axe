@@ -203,6 +203,8 @@
       [appMotionCueKey]="portraitMotionCue()"
       [class.animate-vn-leave]="chara.isLeaving && isLeavingLine()"
       [style.left.%]="chara.left"
+      [style.--vn-portrait-height.dvh]="portraitHeights().get(chara.id)"
+      data-testid="vn-stage-portrait"
     >
       <div [class]="portraitAnimationClass()">
         @if (stageModels().get(chara.id); as piece) {
@@ -214,8 +216,7 @@
               [moving]="!settings.reduceMotion()"
             >
               <model-preview
-                class="block"
-                [class]="portraitSize().model"
+                class="block h-(--vn-portrait-height) w-[calc(var(--vn-portrait-height)*0.645)]"
                 data-testid="vn-stage-model"
                 [bare]="true"
                 [turnable]="false"
@@ -226,8 +227,8 @@
             </ui-effect-picture>
           } @else {
             <model-preview
-              class="block drop-shadow-[0_8px_24px_rgba(0,0,0,0.6)]"
-              [class]="classes(portraitSize().model, chara.isActive ? speakClass() : '')"
+              class="block h-(--vn-portrait-height) w-[calc(var(--vn-portrait-height)*0.645)] drop-shadow-[0_8px_24px_rgba(0,0,0,0.6)]"
+              [class]="chara.isActive ? speakClass() : ''"
               data-testid="vn-stage-model"
               [bare]="true"
               [turnable]="false"
@@ -244,14 +245,12 @@
             [alt]="chara.name"
             [effects]="effects"
             [moving]="!settings.reduceMotion()"
-            [pictureClass]="classes('w-auto max-w-none', portraitSize().picture)"
+            pictureClass="h-(--vn-portrait-height) w-auto max-w-none"
           />
         } @else {
           <img
-            class="w-auto max-w-none drop-shadow-[0_8px_24px_rgba(0,0,0,0.6)]"
-            [class]="
-              classes(portraitSize().picture, chara.isActive ? speakClass() : '', chara.isFlipped ? '-scale-x-100' : '')
-            "
+            class="h-(--vn-portrait-height) w-auto max-w-none drop-shadow-[0_8px_24px_rgba(0,0,0,0.6)]"
+            [class]="classes(chara.isActive ? speakClass() : '', chara.isFlipped ? '-scale-x-100' : '')"
             [src]="chara.url | safe: 'resourceUrl'"
             [alt]="chara.name"
           />
@@ -606,41 +605,72 @@
         </ng-select>
         @if (speakerPortrait(); as portrait) {
           <div
+            #portraits
             class="border-ui-border-panel bg-ui-input text-ui-text rounded-ui flex h-8 items-center gap-0.5 border border-solid px-1"
-            [title]="'feature.visualNovel.portraitPattern' | transloco"
+            data-testid="vn-portraits"
           >
-            <span class="rounded-ui-sm bg-ui-elevated size-6 shrink-0 overflow-hidden">
+            <button
+              type="button"
+              class="rounded-ui-sm bg-ui-elevated hover:outline-ui-accent m-0 size-6 shrink-0 cursor-pointer overflow-hidden border-none p-0 hover:outline-1"
+              [title]="'ui.portraitPicker.open' | transloco: { name: portrait.label }"
+              aria-haspopup="listbox"
+              (click)="list.toggle()"
+            >
               @if (portrait.url.length > 0) {
                 <img class="size-full object-cover object-top" [src]="portrait.url | safe: 'resourceUrl'" alt="" />
               }
-            </span>
-            @if (portrait.count <= 1 && portrait.name.length > 0) {
-              <span class="max-w-24 truncate text-[11px]" [title]="portrait.name">{{ portrait.name }}</span>
-            }
-            @if (portrait.count > 1) {
+            </button>
+            @if (portraitShelf().choices.length > 1) {
               <button
                 type="button"
                 class="text-ui-dim hover:text-ui-accent flex cursor-pointer items-center border-0 bg-transparent p-0 transition-colors disabled:cursor-default disabled:opacity-40"
-                [disabled]="portrait.index <= 0"
+                [disabled]="portrait.before === null"
                 [title]="'feature.visualNovel.portraitPrevious' | transloco"
-                (click)="stepSpeakerPortrait(-1)"
+                (click)="takePortrait(portrait.before)"
               >
                 <i class="material-icons text-base!">chevron_left</i>
               </button>
-              <span class="max-w-24 min-w-7 truncate text-center text-[11px]" [title]="speakerPortraitLabel()">{{
-                speakerPortraitLabel()
-              }}</span>
+            }
+            <button
+              type="button"
+              class="hover:text-ui-accent m-0 max-w-24 min-w-7 cursor-pointer truncate border-none bg-transparent p-0 text-center text-[11px] text-inherit transition-colors"
+              data-testid="vn-portrait-list"
+              [class.text-ui-accent!]="list.isOpen()"
+              [title]="'ui.portraitPicker.open' | transloco: { name: portrait.label }"
+              aria-haspopup="listbox"
+              [attr.aria-expanded]="list.isOpen()"
+              (click)="list.toggle()"
+            >
+              {{ portrait.label }}
+            </button>
+            @if (portraitShelf().choices.length > 1) {
               <button
                 type="button"
                 class="text-ui-dim hover:text-ui-accent flex cursor-pointer items-center border-0 bg-transparent p-0 transition-colors disabled:cursor-default disabled:opacity-40"
-                [disabled]="portrait.index >= portrait.count - 1"
+                [disabled]="portrait.after === null"
                 [title]="'feature.visualNovel.portraitNext' | transloco"
-                (click)="stepSpeakerPortrait(1)"
+                (click)="takePortrait(portrait.after)"
               >
                 <i class="material-icons text-base!">chevron_right</i>
               </button>
             }
+            <portrait-list
+              #list
+              [shelf]="portraitShelf()"
+              [selectedIndex]="portrait.index"
+              [anchor]="portraits"
+              [mayKeep]="mayKeepPortraits()"
+              (picked)="takePortrait($event)"
+              (folderPicked)="turnToFolder($event)"
+              (arrange)="arrangePortraits()"
+            />
           </div>
+          <portrait-folder-button
+            class="border-ui-border-panel bg-ui-input text-ui-text hover:border-ui-accent rounded-ui h-8 max-w-28 border border-solid pr-0.5 pl-1.5 text-[11px] transition-colors"
+            [shelf]="portraitShelf()"
+            [changeable]="mayKeepPortraits()"
+            (picked)="turnToFolder($event)"
+          />
         }
         @if (speakerSlot() >= 0 && mayEditTable()) {
           <button

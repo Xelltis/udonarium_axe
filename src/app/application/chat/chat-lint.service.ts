@@ -17,7 +17,7 @@ import { ObjectStore } from '@axe/core/sync/object-store';
 import { BoundedMap } from '@axe/core/util/bounded-map';
 import { sameList } from '@axe/core/util/same-list';
 import { sameSet } from '@axe/core/util/same-set';
-import { portraitNameOf } from '@axe/domain/character/character-portrait';
+import { portraitEntriesOf } from '@axe/domain/character/character-portrait';
 import { GameCharacter } from '@axe/domain/character/game-character';
 import { saidNameOf } from '@axe/domain/character/hidden-name';
 import { resourceCatalogOf } from '@axe/domain/character/resource-catalog';
@@ -48,7 +48,6 @@ import {
 } from '@axe/domain/chat-syntax/chat-syntax';
 import { nearestName } from '@axe/domain/chat-syntax/near-name';
 import { writtenVariables } from '@axe/domain/chat-syntax/palette-variable-lint';
-import { DataElement } from '@axe/domain/data/data-element';
 import { findReferencedElement } from '@axe/domain/data/element-reference';
 import { DiceBot } from '@axe/domain/dice/dice-bot';
 import { checkRollLine, isSecretRollLine, rollableText, type RollCheck } from '@axe/domain/dice/dice-roll-line';
@@ -521,15 +520,7 @@ export class ChatLintService {
   }
 
   private portraitsOf(speaker: GameCharacter | null): ImageNameEntry[] {
-    const data = speaker?.imageDataElement;
-    if (!data) return [];
-    const entries: ImageNameEntry[] = [];
-    for (const child of data.children) {
-      if (!(child instanceof DataElement)) continue;
-      const image = this.imageStorage.get(child.value as string);
-      entries.push({ label: portraitNameOf(child), identifier: image ? image.identifier : '' });
-    }
-    return entries;
+    return portraitEntriesOf(speaker, (identifier) => this.imageStorage.get(identifier)?.identifier);
   }
 
   /**

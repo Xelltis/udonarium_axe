@@ -119,7 +119,8 @@ Change the speaker's sheet values by name.
   to the picture; \`@hide\` speaks it with none. The word is taken out of the line said. It leaves the picture the
   piece shows on the table as it is.
 - set_piece_picture switches the picture a piece shows on the table, saying nothing in chat. \`:ICON=1\` in a line
-  switches it too, counted from 0, and is written to chat as any resource change is.
+  switches it too, counted from 0, and is written to chat as any resource change is. With \`folder\` it turns the
+  piece to a folder of its portraits, as for a change of shape; \`@笑顔\` then means the 笑顔 of that folder.
 - \`:POS=3\` moves where the speaker's portrait stands as it speaks, a place from 0 to 11; it picks no picture.
 - \`《look:poison》\` (or \`《見た目:毒》\`) lays effects on the speaker's picture, and with \`t:\` on the targets'
   instead, in place of those laid before: a state by name (the preset of set_piece_effects, or its name on the
