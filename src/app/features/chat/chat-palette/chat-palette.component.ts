@@ -111,7 +111,7 @@ export class ChatPaletteComponent {
   /** Writes as someone the reader chose; a piece has its palette turned to as well. */
   protected speakAs(identifier: string): void {
     this.sendFrom.set(identifier);
-    if (this.desk.open(identifier)) this.sendFrom.set(identifier);
+    if (this.desk.turnToSpeaker(identifier)) this.sendFrom.set(identifier);
   }
 
   /** Has the box the lines go into speak as a piece or as this seat, whichever window's it is. */

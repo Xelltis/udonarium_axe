@@ -214,7 +214,7 @@ export class ChatWindowComponent {
   set sendFrom(sendFrom: string) {
     this._sendFrom.set(sendFrom);
     this.chatSpeaker.set(sendFrom);
-    this.palettes.desk.open(sendFrom);
+    this.palettes.desk.turnToSpeaker(sendFrom);
   }
 
   /**

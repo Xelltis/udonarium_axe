@@ -164,6 +164,18 @@ describe('PaletteDesk', () => {
       expect(desk.sayers()).toEqual([crowd[2].identifier]);
     });
 
+    it('stays said by all of them as the box comes to speak as the one turned to', () => {
+      desk.open(crowd[0].identifier);
+      desk.sayAsAll('オーク', true);
+
+      expect(desk.turnToSpeaker(crowd[0].identifier)).toBe(true);
+      expect(desk.saysAsAll()).toBe(true);
+      expect(desk.turnToSpeaker(crowd[1].identifier)).toBe(true);
+      expect([desk.saysAsAll(), desk.current()]).toEqual([false, crowd[1]]);
+      expect(desk.turnToSpeaker(PeerCursor.myCursor.identifier)).toBe(false);
+      expect(desk.current()).toBe(crowd[1]);
+    });
+
     it('puts them away together, and leaves the rest of them out as one is gone', () => {
       desk.open(crowd[1].identifier);
       crowd[1].setLocation('graveyard');

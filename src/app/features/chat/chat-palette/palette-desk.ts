@@ -180,6 +180,14 @@ export class PaletteDesk {
     return true;
   }
 
+  /**
+   * Turns to the palette of whoever a box speaks as, getting it out where it is not. Turned to already, it is
+   * left as it stands, a crowd said as all of it among them. False where this seat may not have it out.
+   */
+  turnToSpeaker(identifier: string): boolean {
+    return this.current()?.identifier === identifier || this.open(identifier);
+  }
+
   /** Turns to a palette out, whoever of its crowd says its lines left as it was. */
   turnTo({ piece }: PaletteOut): void {
     this.turnedTo.set(piece.identifier);

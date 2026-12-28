@@ -1361,6 +1361,30 @@ describe('ChatWindowComponent', () => {
       localStorage.removeItem(STORAGE_KEYS.chatPreferences);
     });
 
+    it('have a game master who speaks as one of them speak on as the next, a crowd said as all of it left so', () => {
+      PeerCursor.myCursor.role = PeerRole.GameMaster;
+      const goblins = ['ゴブリンA', 'ゴブリンB'].map((name) => pieceWith(name, '2d6 棍棒'));
+      const golem = pieceWith('ゴーレム', '2d6 拳');
+      const names = () => [...pane()!.querySelectorAll<HTMLElement>('[data-testid="palette-piece"]')];
+      const all = () => pane()!.querySelector<HTMLElement>('[data-testid="palette-crowd-all"]')!;
+      const press = (button: HTMLElement) => {
+        button.click();
+        fixture.detectChanges();
+      };
+      getOut(golem);
+      getOut(goblins[0]);
+      press(all());
+      press(pane()!.querySelector<HTMLElement>('[data-testid="palette-speak-as"]')!);
+      expect(component.sendFrom).toBe(goblins[0].identifier);
+      expect(all().getAttribute('aria-pressed')).toBe('true');
+
+      press(names()[0]);
+      expect(component.sendFrom).toBe(golem.identifier);
+      press(names()[1]);
+      expect(component.sendFrom).toBe(goblins[0].identifier);
+      expect(all().getAttribute('aria-pressed')).toBe('true');
+    });
+
     it('stand beside the log once the reader asks for them, and go from the same button', () => {
       expect(pane()).toBeNull();
 
