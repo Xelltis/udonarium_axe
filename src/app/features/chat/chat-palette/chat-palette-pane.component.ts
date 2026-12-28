@@ -25,6 +25,7 @@ import { VisionService } from '@axe/application/tabletop/vision.service';
 import { TurnOrderService } from '@axe/application/turn/turn-order.service';
 import { ContextMenuService } from '@axe/application/ui/context-menu.service';
 import { ObjectStore } from '@axe/core/sync/object-store';
+import { scrollWithin } from '@axe/core/util/scroll-within';
 import { GameCharacter } from '@axe/domain/character/game-character';
 import { chatColorOf } from '@axe/domain/chat/chat-color';
 import { PeerCursor } from '@axe/domain/peer/peer-cursor';
@@ -120,9 +121,9 @@ export class ChatPalettePaneComponent {
     effect(() => this.speakAlong(this.speaker(), this.desk().turned()?.piece.identifier ?? null));
     afterRenderEffect(() => {
       this.desk().turned();
-      this.pieceTabs()
-        ?.nativeElement.querySelector('[data-shown]')
-        ?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+      const names = this.pieceTabs()?.nativeElement;
+      const shown = names?.querySelector('[data-shown]');
+      if (names && shown) scrollWithin(names, shown);
     });
   }
 

@@ -17,6 +17,7 @@ import { TRANSLATE_FN } from '@axe/application/i18n/translate.token';
 import { ContextMenuService } from '@axe/application/ui/context-menu.service';
 import { WordSizeService } from '@axe/application/ui/word-size.service';
 import { type ObservedSize, observeSize } from '@axe/core/util/observe-size';
+import { scrollWithin } from '@axe/core/util/scroll-within';
 import type { PaletteLineFace } from '@axe/domain/chat/palette-line-face';
 import type { PaletteRow, PaletteTab } from '@axe/domain/chat/palette-rows';
 import {
@@ -137,9 +138,11 @@ export class ChatPaletteListComponent {
       this.view().activeTab();
       this.look.wrapsTabs();
       this.tabsTight();
-      this.tabList()
-        ?.nativeElement.querySelector('[aria-selected="true"]')
-        ?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+      const tabs = this.tabList()?.nativeElement;
+      const open = tabs?.querySelector('[aria-selected="true"]');
+      if (!tabs || !open) return;
+      if (open.parentElement) scrollWithin(open.parentElement, open);
+      scrollWithin(tabs, open);
     });
     afterRenderEffect({
       read: () => {
