@@ -1,3 +1,33 @@
+## [1.96.1](https://github.com/Xelltis/udonarium_axe/compare/v1.96.0...v1.96.1) (2026-12-28)
+
+### 🐛 Bug Fixes
+
+* **portrait:** draw what opens the list of portraits as a button ([5cf03d9](https://github.com/Xelltis/udonarium_axe/commit/5cf03d9b1ec95e115cbbb405dc806ceba46ecfcb))
+* **portrait:** have every screen follow the portrait a piece speaks with, wherever it is chosen ([2410a13](https://github.com/Xelltis/udonarium_axe/commit/2410a137046355c253f66cb7cf35d5db98c3321e))
+* **tabletop:** take the handles in once the pointer is elsewhere, though the piece was never told ([0eea83e](https://github.com/Xelltis/udonarium_axe/commit/0eea83e380acefdf93f7b9e32e6e340d82781ff7))
+
+### ⚡ Performance
+
+* **character:** tell of each element of a new piece once ([947e031](https://github.com/Xelltis/udonarium_axe/commit/947e03156269fe9f8585f4ebaf9c1f0212ae03ab))
+* **dungeon-run:** put each adventurer together once, not at every look at the board ([3876cdb](https://github.com/Xelltis/udonarium_axe/commit/3876cdb1b81ce59f4e30fba7294d77119b1d6c1f))
+* **map:** draw the ground of a generated map without a list made for every sample ([b471fe3](https://github.com/Xelltis/udonarium_axe/commit/b471fe39c9e15f9ff67950c9c7df4cba36dba2e3))
+
+### 📝 Documentation
+
+* **release-notes:** write the notes of v1.96.1 ([40974a1](https://github.com/Xelltis/udonarium_axe/commit/40974a1155f35d2ec3f540f654e274a408545502))
+
+### ✅ Tests
+
+* **i18n:** lay the words of a language out without copying them for every key ([cb77a89](https://github.com/Xelltis/udonarium_axe/commit/cb77a8944dcdece4ba4d8c943b155b41ae60ca12))
+
+### 🤖 CI
+
+* run the unit tests in two parts at once, the domain and the rest ([89ea8b8](https://github.com/Xelltis/udonarium_axe/commit/89ea8b89d4763dbea59b9e13fb77c4e29f95450e))
+
+### 💄 Style
+
+* **ui:** write a text size and the height of its lines as one class ([df8592a](https://github.com/Xelltis/udonarium_axe/commit/df8592a6b1b124a093a1108f77f79ea46f96c561))
+
 ## [1.96.0](https://github.com/Xelltis/udonarium_axe/compare/v1.95.1...v1.96.0) (2026-12-28)
 
 ### ✨ Features
