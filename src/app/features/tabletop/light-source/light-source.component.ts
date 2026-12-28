@@ -76,9 +76,10 @@ export class LightSourceComponent {
   private readonly switchMenus = inject(BOARD_SWITCH_MENU);
   private readonly viewport = inject(ViewportService);
   private readonly selection = inject(SelectionSignalService);
+  private readonly elementRef = inject<ElementRef<HTMLElement>>(ElementRef);
 
   /** Whether the pointer is over the light or has only just left it. */
-  protected readonly hover = new HoverGrace();
+  protected readonly hover = new HoverGrace(() => this.elementRef.nativeElement);
 
   /**
    * Whether the cone's handle is out, and so takes a press, a handle not out letting a press through

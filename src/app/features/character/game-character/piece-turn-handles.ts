@@ -1,4 +1,4 @@
-import { computed, DestroyRef, inject, signal } from '@angular/core';
+import { computed, DestroyRef, inject, type Signal } from '@angular/core';
 import { ObjectChangeService } from '@axe/application/sync/object-change.service';
 import { HeldPieceService } from '@axe/application/tabletop/held-piece.service';
 import { PointedPieceService } from '@axe/application/tabletop/pointed-piece.service';
@@ -25,6 +25,8 @@ const TURN_RING_SAMPLES = 48;
 
 /** What the handles that turn and tip a piece read of the piece as it is drawn. */
 export interface PieceTurnHandlesHost {
+  /** The piece as it stands in the page, to tell the pointer over it from the pointer over anything else. */
+  element(): Element;
   /** The piece the handles are of, read as a signal; nothing before one is bound. */
   character(): GameCharacter | null | undefined;
   /** How many cells across the piece is. */
@@ -71,9 +73,11 @@ export class PieceTurnHandles {
   private readonly pointing = inject(PointedPieceService);
 
   /** Whether the pointer is over the piece or has only just left it. */
-  private readonly hoverGrace = new HoverGrace();
+  private readonly hoverGrace: HoverGrace;
 
   constructor(private readonly host: PieceTurnHandlesHost) {
+    this.hoverGrace = new HoverGrace(() => host.element());
+    this.hovered = this.hoverGrace.now;
     inject(DestroyRef).onDestroy(() => this.hoverGrace.dispose());
   }
 
@@ -229,7 +233,7 @@ export class PieceTurnHandles {
    * Whether the pointer is over the piece now; where the main pointer cannot hover, a finger's or a
    * pen's passing over a piece says so too.
    */
-  readonly hovered = signal(false);
+  readonly hovered: Signal<boolean>;
 
   /**
    * Whether the pointer brings the handles out, where the main pointer can hover: while it is over the
@@ -246,7 +250,6 @@ export class PieceTurnHandles {
 
   /** Says the pointer has come over the piece, or left it. */
   pointerOver(over: boolean): void {
-    this.hovered.set(over);
     if (over) this.hoverGrace.enter();
     else this.hoverGrace.leave();
   }

@@ -222,6 +222,7 @@ export class GameCharacterComponent {
   private readonly rollRotable = viewChild('rollRotable', { read: RotableDirective });
 
   private readonly turnHandles = new PieceTurnHandles({
+    element: () => this.elementRef.nativeElement,
     character: () => this.gameCharacter(),
     size: () => this.size(),
     gridSize: () => this.gridSize,

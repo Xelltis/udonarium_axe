@@ -88,7 +88,9 @@ export class TurnFrameComponent {
    * Whether the pointer is over the thing or has only just left it, which brings the frame out where
    * the main pointer can hover.
    */
-  private readonly hover = new HoverGrace();
+  private readonly hover = new HoverGrace(() => this.framed);
+  /** The thing the frame is round, as it stands in the page, once it is drawn. */
+  private framed: Element | null = null;
 
   /** Whether the thing is being turned now. */
   protected readonly turning = computed(() => this.rotable?.turning() ?? false);
@@ -186,6 +188,7 @@ export class TurnFrameComponent {
     afterNextRender(() => {
       const root = host.closest('[data-hud-box]') ?? host.parentElement;
       if (!root) return;
+      this.framed = root;
       const over = () => this.hover.enter();
       const leave = () => this.hover.leave();
       root.addEventListener('pointerover', over);
