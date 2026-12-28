@@ -88,6 +88,32 @@ test.describe('how a seat looks at the table', () => {
     await expect.poll(async () => (await seen(page)).lean).toBeGreaterThan(20);
   });
 
+  test('the switch over the table looks each way in one press, from the first time the app is opened, and stays away once put away', async ({
+    page,
+  }) => {
+    await page.addInitScript(() => {
+      if (sessionStorage.getItem('widgets-as-they-come')) return;
+      sessionStorage.setItem('widgets-as-they-come', 'yes');
+      localStorage.removeItem('ui-widgets');
+    });
+    await waitAppReady(page);
+    const start = await seen(page);
+    const widget = page.getByTestId('seat-view-widget');
+    await widget.getByTestId('seat-view-widget-flat').click();
+    await expect.poll(() => seen(page)).toMatchObject({ lean: 0, perspective: true });
+    await widget.getByTestId('seat-view-widget-tabletop').click();
+    await expect.poll(() => seen(page)).toMatchObject({ lean: 0, perspective: false });
+    await widget.getByTestId('seat-view-widget-follow').click();
+    await expect.poll(() => seen(page)).toEqual(start);
+
+    await widget.getByTestId('seat-view-widget-open').click();
+    await expect(page.getByTestId('seat-view-panel')).toBeVisible();
+    await widget.getByTestId('seat-view-widget-close').click();
+    await expect(widget).toHaveCount(0);
+    await waitAppReady(page);
+    await expect(widget).toHaveCount(0);
+  });
+
   test('a seat that chose nothing is told why its screen changed with the table, and takes the view it had back', async ({
     page,
   }) => {

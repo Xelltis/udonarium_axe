@@ -41,6 +41,29 @@ export function bottomMiddleFallback(gap: number): WidgetFallback {
   });
 }
 
+/** What a widget that starts at the bottom right of the table has beside it, and where it goes where they leave no room. */
+export interface BottomRightRoom {
+  /** How far up from the bottom its foot stands. */
+  readonly gap: number;
+  /** How far down from the top of the table what stands down its right reaches. */
+  readonly below: number;
+  /** Where it stands instead on a table too low for it under that: so far in from the right, and down from the top. */
+  readonly otherwise: { readonly right: number; readonly top: number };
+}
+
+/** The same for one that starts at the bottom right of the table, under what stands down the right where there is room. */
+export function bottomRightFallback({ gap, below, otherwise }: BottomRightRoom): WidgetFallback {
+  return (element, range) => {
+    const foot = range.bottom - element.offsetHeight - gap;
+    const fits = foot >= range.top + below;
+    const right = fits ? WIDGET_EDGE_GAP_PX : otherwise.right;
+    return {
+      left: Math.max(range.left + WIDGET_EDGE_GAP_PX, range.right - element.offsetWidth - right),
+      top: fits ? foot : range.top + otherwise.top,
+    };
+  };
+}
+
 function middleAcross(element: HTMLElement, range: TableRange): number {
   return Math.max(range.left + WIDGET_EDGE_GAP_PX, range.left + (range.width - element.offsetWidth) / 2);
 }

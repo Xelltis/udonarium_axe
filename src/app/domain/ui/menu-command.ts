@@ -147,6 +147,7 @@ export const MENU_TOGGLES = [
   'widgetPlaceDock',
   'widgetTurnBar',
   'widgetProgressClocks',
+  'widgetSeatView',
 ] as const;
 
 export type MenuToggleName = (typeof MENU_TOGGLES)[number];
@@ -489,6 +490,7 @@ export const MENU_COMMANDS: readonly MenuCommand[] = [
     audience: 'maker',
     testId: 'seat-widget-placeDock',
   }),
+  widget('widgetSeatView', 'view_in_ar', 'app.fab.seatViewWidget', { testId: 'seat-widget-seatView' }),
   widget('widgetProgressClocks', 'data_usage', 'app.fab.progressClocks', { testId: 'seat-widget-progressClocks' }),
   widget('widgetTurnBar', 'hourglass_top', 'app.fab.turnBar', { testId: 'seat-widget-turnBar' }),
 
@@ -688,6 +690,7 @@ export const SMALL_SCREEN_ABSENT: ReadonlySet<string> = new Set([
   'widgetConnectionQuality',
   'widgetMiniPlayer',
   'widgetPlaceDock',
+  'widgetSeatView',
   'npcBar',
   'toolbarFollowsTurn',
   'panelLayouts',

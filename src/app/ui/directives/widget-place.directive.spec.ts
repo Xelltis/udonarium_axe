@@ -10,6 +10,7 @@ const GAPS = 2 * DOCK_ISLAND_GAP_PX;
 import { DraggableDirective } from '@axe/ui/directives/draggable.directive';
 import {
   bottomMiddleFallback,
+  bottomRightFallback,
   topLeftFallback,
   topMiddleFallback,
   topRightFallback,
@@ -302,6 +303,14 @@ describe('the places widgets start at', () => {
 
   it('stands it at the right of the table, a gap in from the panels docked there', () => {
     expect(topRightFallback(96)(widget(200), docked)).toEqual({ left: 1280 - 200 - GAPS - 8 - 200, top: 96 });
+  });
+
+  it('stands it at the bottom right under what stands down the right, and elsewhere on a table too low for that', () => {
+    const place = bottomRightFallback({ gap: 12, below: 700, otherwise: { right: 250, top: 140 } });
+
+    expect(place(widget(300), whole(1280))).toEqual({ left: 1280 - 300 - 8, top: 800 - 40 - 12 });
+    const low = tableRangeOf({ width: 1280, height: 740 }, NO_DOCK_COLUMNS);
+    expect(place(widget(300), low)).toEqual({ left: 1280 - 300 - 250, top: 140 });
   });
 
   it('stands it in from the top left of the table', () => {

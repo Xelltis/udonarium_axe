@@ -233,6 +233,7 @@ const CHOICES: Record<string, readonly string[]> = {
   'feature.media.cutInEditor.letterExits.': LETTER_EXITS,
   'feature.tabletop.seatView.view_': SEAT_VIEWS,
   'feature.tabletop.seatView.viewHint_': SEAT_VIEWS,
+  'feature.tabletop.seatView.short_': SEAT_VIEWS,
   'feature.tabletop.seatView.name_': [...SEAT_VIEWS, 'isometric'],
   'feature.tabletop.seatView.recommend_': RECOMMENDED_VIEWS,
   'feature.tabletop.seatView.look_': TOP_DOWN_LOOK_KEYS,

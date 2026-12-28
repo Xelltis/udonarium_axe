@@ -157,6 +157,7 @@ export const FEATURE_CATALOG: readonly FeatureEntry[] = [
       'seatViewFlat',
       'seatViewTabletop',
       'seatViewFollow',
+      'widgetSeatView',
     ],
     manual: 'tabletop#seat-view',
     way: true,

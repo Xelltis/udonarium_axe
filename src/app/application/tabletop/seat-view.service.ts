@@ -67,6 +67,15 @@ export class SeatViewService {
   /** Whether this seat, looking down on the table by its own choice, goes by what the table says of its look. */
   readonly followsLook = computed(() => this.preference.choice().fine[this.seen().view].followsLook);
 
+  /** Whether this seat goes by the view each table recommends, with a look of its own from above or without. */
+  readonly followsView = computed(() => this.preference.choice().chosen === null);
+
+  /** Whether this seat looks along the table corner on now, or would once it chose to look along it. */
+  readonly isometricAlong = computed(() => {
+    const seen = this.seen();
+    return seen.view === 'perspective' ? seen.isometric : this.preference.choice().fine.perspective.isometric;
+  });
+
   /** Looks at every table one way from now on. */
   choose(view: SeatView): void {
     this.preference.update((choice) => choosingSeatView(choice, view, this.seen()));

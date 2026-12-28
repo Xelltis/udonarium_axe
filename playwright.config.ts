@@ -34,7 +34,7 @@ const playsAlone = { name: 'ui-local-mode', value: '1' };
  */
 const hidesStrayTools = {
   name: 'ui-widgets',
-  value: '{"gameClock":false,"placeDock":false,"miniPlayer":false,"review":1}',
+  value: '{"gameClock":false,"placeDock":false,"miniPlayer":false,"seatView":false,"review":1}',
 };
 
 /**

@@ -4783,7 +4783,12 @@
         "advisedLook": "このテーブルのおすすめは「{{look}}」です。",
         "advisedNone": "このテーブルに、見せ方のおすすめはありません。",
         "onlyWhereFlat": "3Dをすすめるテーブルでは3Dで見る",
-        "recommendLook": "真上から見るときの見せ方もすすめる"
+        "recommendLook": "真上から見るときの見せ方もすすめる",
+        "short_perspective": "3D",
+        "short_flat": "2D",
+        "short_tabletop": "卓上",
+        "hideWidget": "見かたの切り替えをしまう",
+        "widgetHead": "見かた"
       },
       "displaySetting": {
         "pieceImageInCell": "コマ画像をマス内に収める",
@@ -16613,7 +16618,8 @@
       "seatViewFlat": "2Dで見る",
       "seatViewTabletop": "卓上ディスプレイにする",
       "seatViewIsometric": "アイソメで見る",
-      "seatViewFollow": "おすすめの見かたで見る"
+      "seatViewFollow": "おすすめの見かたで見る",
+      "seatViewWidget": "見かたの切り替え"
     },
     "restoreWhileReplayBoard": "記録の盤面を映しているあいだは、前回の卓を復元できません。「卓に戻す」で戻してから復元してください",
     "saveWhileReplayBoard": "記録の盤面を映しているあいだは、部屋を保存できません。「卓に戻す」で戻してから保存してください（収録中は、差し込むか破棄してから）",

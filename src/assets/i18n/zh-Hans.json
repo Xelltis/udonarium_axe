@@ -4783,7 +4783,12 @@
         "advisedLook": "这个桌面的推荐是“{{look}}”。",
         "advisedNone": "这个桌面没有推荐的显示方式。",
         "onlyWhereFlat": "推荐3D的桌面以3D观看",
-        "recommendLook": "同时推荐从正上方看时的显示方式"
+        "recommendLook": "同时推荐从正上方看时的显示方式",
+        "short_perspective": "3D",
+        "short_flat": "2D",
+        "short_tabletop": "桌上",
+        "hideWidget": "收起观看方式切换",
+        "widgetHead": "观看"
       },
       "displaySetting": {
         "pieceImageInCell": "把棋子图片收在格子内",
@@ -16613,7 +16618,8 @@
       "seatViewFlat": "以2D观看",
       "seatViewTabletop": "设为桌上显示屏",
       "seatViewIsometric": "以等距观看",
-      "seatViewFollow": "按推荐观看"
+      "seatViewFollow": "按推荐观看",
+      "seatViewWidget": "观看方式切换"
     },
     "restoreWhileReplayBoard": "显示记录中的盘面期间，不能恢复上次的桌面。请先用“回到桌面”恢复",
     "saveWhileReplayBoard": "显示记录中的盘面期间，不能保存房间。请先用“回到桌面”再保存（录制中请先插入或舍弃）",

@@ -4783,7 +4783,12 @@
         "advisedLook": "이 테이블의 추천은 ‘{{look}}’입니다.",
         "advisedNone": "이 테이블에는 추천 표시 방식이 없습니다.",
         "onlyWhereFlat": "3D를 추천하는 테이블은 3D로 보기",
-        "recommendLook": "바로 위에서 볼 때의 표시 방식도 추천하기"
+        "recommendLook": "바로 위에서 볼 때의 표시 방식도 추천하기",
+        "short_perspective": "3D",
+        "short_flat": "2D",
+        "short_tabletop": "탁상",
+        "hideWidget": "보기 방식 전환 숨기기",
+        "widgetHead": "보기"
       },
       "displaySetting": {
         "pieceImageInCell": "말 이미지를 칸 안에 맞춤",
@@ -17040,7 +17045,8 @@
       "seatViewFlat": "2D로 보기",
       "seatViewTabletop": "탁상 디스플레이로 하기",
       "seatViewIsometric": "아이소메트릭으로 보기",
-      "seatViewFollow": "추천대로 보기"
+      "seatViewFollow": "추천대로 보기",
+      "seatViewWidget": "보기 방식 전환"
     },
     "restoreWhileReplayBoard": "기록의 판면을 비추는 동안에는 이전 테이블을 복원할 수 없습니다. \"탁상으로 되돌리기\"로 돌아온 뒤 복원해 주세요",
     "saveWhileReplayBoard": "기록의 판면을 비추는 동안에는 방을 저장할 수 없습니다. \"탁상으로 되돌리기\"로 돌아온 뒤 저장해 주세요(수록 중에는 끼워 넣거나 파기한 뒤에)",

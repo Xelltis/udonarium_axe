@@ -101,6 +101,7 @@ const FAB: MenuLayout = {
       'widgetMiniPlayer',
       'widgetHotbar',
       'widgetPlaceDock',
+      'widgetSeatView',
     ]),
     group('display', 'display_settings', 'app.fab.display', [
       'theme',

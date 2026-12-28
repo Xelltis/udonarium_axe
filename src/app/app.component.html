@@ -154,6 +154,11 @@
     } @error {
       <ng-container appReloadNotice />
     }
+    @defer (when widgets.seatView()) {
+      <seat-view-widget></seat-view-widget>
+    } @error {
+      <ng-container appReloadNotice />
+    }
     @defer (when widgets.connectionQuality()) {
       <connection-quality></connection-quality>
     } @error {

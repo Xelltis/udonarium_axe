@@ -568,6 +568,8 @@ export class MenuCommandService {
         return this.widgets.miniPlayer();
       case 'widgetHotbar':
         return this.widgets.hotbar();
+      case 'widgetSeatView':
+        return this.widgets.seatView();
       case 'widgetPlaceDock':
         return this.widgets.placeDock();
       case 'widgetTurnBar':
@@ -796,6 +798,9 @@ export class MenuCommandService {
         return;
       case 'widgetHotbar':
         this.widgets.toggleHotbar();
+        return;
+      case 'widgetSeatView':
+        this.widgets.toggleSeatView();
         return;
       case 'widgetPlaceDock':
         this.widgets.togglePlaceDock();
