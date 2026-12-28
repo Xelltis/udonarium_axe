@@ -153,7 +153,7 @@ describe('AgentChatTools check_chat', () => {
       tabIdentifier: computed(() => main.identifier),
     });
     expect(asPalette.findings.map((found) => found.code)).toEqual(typed.diagnostics().map((found) => found.code));
-    expect(asPalette.findings.map((found) => found.code)).toContain('ref.unknownKept');
+    expect(asPalette.findings.map((found) => found.code)).toContain('ref.unknownEmptied');
     expect(asLine.findings.map((found) => found.code)).toContain('res.unknownStatus');
     expect(asLine.ok).toBe(false);
   });

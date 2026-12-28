@@ -520,6 +520,29 @@ describe('ChatInputComponent', () => {
       expect(chosen).not.toHaveBeenCalled();
     });
 
+    it('goes out as a line of a palette, with what was added to it, and so does it brought back from the lines sent', async () => {
+      const send = async () => {
+        const outgoing = sent();
+        component.sendChat(null);
+        return (await outgoing).ofPalette === true;
+      };
+      expect(await send()).toBe(false);
+
+      component.putLine([goblin.identifier], '2d6+3 棍棒');
+      component.text = '2d6+3+2 棍棒';
+      expect(await send()).toBe(true);
+
+      component.moveHistory(null, -1);
+      expect(component.text).toBe('2d6+3+2 棍棒');
+      component.text = '2d6+3+1 棍棒';
+      expect(await send()).toBe(true);
+
+      component.moveHistory(null, -1);
+      component.text = '';
+      component.text = 'さて';
+      expect(await send()).toBe(false);
+    });
+
     it('puts by what was written once, however many lines take the place of each other', () => {
       component.putLine([goblin.identifier], '2d6+3 棍棒');
       component.putLine([golem.identifier], '2d6+6 岩の拳');

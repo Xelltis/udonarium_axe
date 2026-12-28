@@ -274,6 +274,11 @@ export interface ChatLintContext {
    */
   readonly sentLater?: boolean;
   /**
+   * Whether every reference nothing answers is emptied out as the text is sent, as out of a line of a
+   * palette; only those standing where `emptiesUnanswered` says where this is not told, as out of one typed.
+   */
+  readonly emptiesUnanswered?: boolean;
+  /**
    * The pieces on the table, which a reset of the whole table reaches; what such a reset would find
    * there is not checked where this is not told.
    */
@@ -447,7 +452,7 @@ function lintMessage(
         else if (countsTargets(span.site)) {
           if (!targeting) add(span, 'info', 'ref.targetCountNone');
         } else if (context.referenceValue(span.site) == null) {
-          const emptied = emptiesUnanswered(text, span.site.from - message.from);
+          const emptied = context.emptiesUnanswered || emptiesUnanswered(text, span.site.from - message.from);
           const near = span.site.targeted ? null : (context.nearName?.(span.site.name) ?? null);
           add(span, 'warning', emptied ? 'ref.unknownEmptied' : 'ref.unknownKept', {
             params: { name: span.site.name },

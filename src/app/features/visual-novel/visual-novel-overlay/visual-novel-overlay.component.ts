@@ -1076,6 +1076,7 @@ export class VisualNovelOverlayComponent {
       quoteOf: '',
       toTicker: false,
       vnEmote: encodeVnEmote({ ...this.emoteSelection.emote(), flipped: this.flipOf(sendFrom) === true }),
+      ofPalette: this.palette.sayers().includes(sendFrom),
     };
     DiceBot.gameSystemForLineAsync(this.gameTypeOf(sendFrom), text)
       .then((gameSystem) => {

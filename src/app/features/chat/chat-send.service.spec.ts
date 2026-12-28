@@ -345,4 +345,37 @@ describe('ChatSendService', () => {
       expect(said()).toEqual([':MP-0*2', '0体']);
     });
   });
+
+  describe('a reference neither the sheet nor the palette of the speaker answers', () => {
+    const lines: readonly (readonly [written: string, ofPalette: string, typed: string])[] = [
+      ['{追加効果}命中', '命中', '{追加効果}命中'],
+      ['2d6+8　{追加効果}命中', '2d6+8　命中', '2d6+8　{追加効果}命中'],
+      ['2d6+{攻撃修正} 攻撃', '2d6+ 攻撃', '2d6+{攻撃修正} 攻撃'],
+      ['2d6+8{加護} 命中', '2d6+8 命中', '2d6+8 命中'],
+      [':HP-{毒}', ':HP-', ':HP-{毒}'],
+      ['{力} 押す', '3 押す', '3 押す'],
+    ];
+
+    it.each(lines)(
+      'is emptied out of the line of a palette and left in the one typed: %s',
+      (text, ofPalette, typed) => {
+        const speaker = piece('騎士', '//力=3');
+
+        service.send(tab, line({ text, sendFrom: speaker.identifier, ofPalette: true }));
+        expect(sent().text).toBe(ofPalette);
+        service.send(tab, line({ text, sendFrom: speaker.identifier }));
+        expect(sent().text).toBe(typed);
+      }
+    );
+
+    it('is emptied out of the line of a palette aimed at a target, one of the target among them', () => {
+      const speaker = piece('騎士', '2d6');
+      marked('的');
+
+      service.send(tab, line({ text: '2d6-t{回避} {叫び}命中', sendFrom: speaker.identifier, ofPalette: true }));
+      expect(sent().text).toBe('2d6- 命中 [的]');
+      service.send(tab, line({ text: '2d6-t{回避} {叫び}命中', sendFrom: speaker.identifier }));
+      expect(sent().text).toBe('2d6-t{回避} {叫び}命中 [的]');
+    });
+  });
 });

@@ -740,8 +740,17 @@ describe('ChatLintService', () => {
   it('reads the variables written into a palette being edited', () => {
     const { session } = watch('//強さ=3\n{強さ} 殴る\n{弱さ}', { mode: 'palette' });
     expect(session.diagnostics().map((found) => [found.code, found.params?.['name']])).toEqual([
-      ['ref.unknownKept', '弱さ'],
+      ['ref.unknownEmptied', '弱さ'],
     ]);
+  });
+
+  it('tells that a reference nothing answers is emptied out of a line of a palette, and left in one typed', () => {
+    const ofPalette = signal(true);
+    const { session } = watch('2d6+{弱さ} 殴る', { ofPalette });
+    expect(codesOf(session)).toContain('ref.unknownEmptied');
+
+    ofPalette.set(false);
+    expect(codesOf(session)).toContain('ref.unknownKept');
   });
 
   describe('a palette line called by a variable', () => {

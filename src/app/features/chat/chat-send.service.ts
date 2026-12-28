@@ -34,7 +34,8 @@ export class ChatSendService {
   /**
    * Sends a line from a chat input to a tab.
    *
-   * Character references in the text are filled in from the speaker. A line that targets characters,
+   * Character references in the text are filled in from the speaker, one nothing answers being emptied out
+   * of a line of a palette and left in one typed. A line that targets characters,
    * as typed or once the speaker's references in it are filled in (see `buildMacroMessage`), is sent once for
    * each piece it goes to (see `LineAimService.aim`), filled in against that piece and tagged with
    * its name, with the parts that change the speaker's own resources or buffs taken out after the
@@ -80,7 +81,13 @@ export class ChatSendService {
   private sayLine(tab: ChatTab, value: ChatOutgoing): void {
     const speaker = this.speakingCharacterOf(value.sendFrom);
     const aim = this.lineAim.aim(value.text, speaker);
-    const built = buildMacroMessage(speaker, value.text, aim.targets, aim.refusal, 'kept');
+    const built = buildMacroMessage(
+      speaker,
+      value.text,
+      aim.targets,
+      aim.refusal,
+      value.ofPalette ? 'emptied' : 'kept'
+    );
     const sent = this.chatMessageService.sendMessage(
       tab,
       aim.drawn ? `${aim.drawn}\n${built.text}` : built.text,
