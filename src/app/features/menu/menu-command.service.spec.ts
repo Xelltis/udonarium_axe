@@ -624,6 +624,12 @@ describe('MenuCommandService', () => {
       expect(commands.iconOf(opens)).toBe('layers');
       commands.run(commandOf('seatViewFollow'));
       expect(seen()).toMatchObject({ isometric: false, follows: true });
+
+      commands.run(commandOf('topDownNorthUp'));
+      commands.run(commandOf('seatViewTabletop'));
+      commands.run(commandOf('seatViewFollow'));
+      expect(TestBed.inject(SeatViewService).whereFlat()).toBe('flat');
+      expect(TestBed.inject(SeatViewService).look().northUp).toBe(true);
     });
 
     it('leaves the choices of how a table seen from straight above is shown off every menu from the start', () => {

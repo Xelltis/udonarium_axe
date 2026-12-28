@@ -874,7 +874,7 @@ export class MenuCommandService {
         this.seatView.choose('tabletop');
         return 'done';
       case 'seatViewFollow':
-        this.seatView.follow();
+        this.seatView.followView();
         return 'done';
       case 'turnNext':
         this.turnOrder.next();
