@@ -5829,7 +5829,7 @@
         "onTurn": "On turn",
         "addPiece": "Add or remove pieces",
         "sayAsAllOf": "{{name}} (all)",
-        "putPieceAway": "Put {{name}} away",
+        "putPieceAway": "Close the palette of {{name}}",
         "speak": "Speak",
         "speakAs": "Write as {{name}}",
         "speakAsSelf": "Write as yourself again",
@@ -5848,7 +5848,10 @@
         "saidInChat": "The lines you press go into the box of the chat window.",
         "backToChat": "Put back in the chat",
         "letOut": "Move to its own window",
-        "panelTitleMany": "Chat palettes of {{name}} and {{count}} more"
+        "panelTitleMany": "Chat palettes of {{name}} and {{count}} more",
+        "close": "Close",
+        "closeOthers": "Close others",
+        "closeAll": "Close all"
       },
       "messageSetting": {
         "sectionChatTools": "Chat tools",

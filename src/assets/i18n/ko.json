@@ -5829,7 +5829,7 @@
         "onTurn": "차례",
         "addPiece": "말 추가·제외",
         "sayAsAllOf": "{{name}}(전원)",
-        "putPieceAway": "{{name}} 치우기",
+        "putPieceAway": "{{name}}의 팔레트 닫기",
         "speak": "말하기",
         "speakAs": "{{name}}(으)로 쓰기",
         "speakAsSelf": "자신으로 돌아가 쓰기",
@@ -5848,7 +5848,10 @@
         "saidInChat": "누른 줄은 채팅 입력란에 들어갑니다.",
         "backToChat": "채팅으로 되돌리기",
         "letOut": "별도 창으로 떼기",
-        "panelTitleMany": "{{name}} 외 {{count}}개의 채팅 팔레트"
+        "panelTitleMany": "{{name}} 외 {{count}}개의 채팅 팔레트",
+        "close": "닫기",
+        "closeOthers": "다른 팔레트 닫기",
+        "closeAll": "모두 닫기"
       },
       "messageSetting": {
         "sectionChatTools": "채팅 도구",

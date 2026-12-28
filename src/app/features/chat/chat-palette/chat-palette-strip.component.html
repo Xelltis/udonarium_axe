@@ -25,6 +25,7 @@
   (picked)="palettes().press($event)"
   (said)="palettes().say($event)"
   (pickedByKey)="palettes().take($event)"
+  (lastPutAway)="palettes().hide()"
 >
   <ng-container paletteTool>
     @if (palettes().desk.current()) {

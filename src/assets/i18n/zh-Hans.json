@@ -5829,7 +5829,7 @@
         "onTurn": "当前行动",
         "addPiece": "添加或移除棋子",
         "sayAsAllOf": "{{name}}（全体）",
-        "putPieceAway": "收起{{name}}",
+        "putPieceAway": "关闭{{name}}的发言模板",
         "speak": "发言",
         "speakAs": "以{{name}}的身份书写",
         "speakAsSelf": "恢复以自己的身份书写",
@@ -5848,7 +5848,10 @@
         "saidInChat": "按下的内容会填入聊天窗口的输入框。",
         "backToChat": "放回聊天窗口",
         "letOut": "移到单独的窗口",
-        "panelTitleMany": "{{name}}和另外{{count}}个棋子的发言模板"
+        "panelTitleMany": "{{name}}和另外{{count}}个棋子的发言模板",
+        "close": "关闭",
+        "closeOthers": "关闭其他",
+        "closeAll": "全部关闭"
       },
       "messageSetting": {
         "sectionChatTools": "聊天工具",

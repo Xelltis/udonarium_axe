@@ -94,6 +94,20 @@ describe('ChatPaletteComponent', () => {
       expect(panel.about()).toBeNull();
     });
 
+    it('closes with the last of them put away by its name', () => {
+      const close = vi.spyOn(panel, 'close').mockImplementation(() => undefined);
+      for (const name of ['ゴブリン', '騎士']) component.open(pieceWith(name));
+      fixture.detectChanges();
+      const away = () => root().querySelector<HTMLElement>('[data-testid="palette-piece-away"]')!;
+
+      away().click();
+      fixture.detectChanges();
+      expect(close).not.toHaveBeenCalled();
+
+      away().click();
+      expect(close).toHaveBeenCalledOnce();
+    });
+
     it('gets out no palette this seat may not see into, or not speak from', () => {
       sitAsPlayerInRoom('me');
       const own = pieceWith('自分の駒');

@@ -5829,7 +5829,7 @@
         "onTurn": "手番",
         "addPiece": "コマを足す・外す",
         "sayAsAllOf": "{{name}}（全員）",
-        "putPieceAway": "{{name}}をしまう",
+        "putPieceAway": "{{name}}のパレットを閉じる",
         "speak": "話す",
         "speakAs": "{{name}}として書く",
         "speakAsSelf": "自分に戻って書く",
@@ -5848,7 +5848,10 @@
         "saidInChat": "押した行はチャットの入力欄に入ります。",
         "backToChat": "チャットに戻す",
         "letOut": "別の窓に離す",
-        "panelTitleMany": "{{name}} ほか{{count}}体のチャットパレット"
+        "panelTitleMany": "{{name}} ほか{{count}}体のチャットパレット",
+        "close": "閉じる",
+        "closeOthers": "ほかを閉じる",
+        "closeAll": "すべて閉じる"
       },
       "messageSetting": {
         "sectionChatTools": "チャットツール",

@@ -170,6 +170,7 @@
         (picked)="palettes.press($event)"
         (said)="palettes.say($event)"
         (pickedByKey)="palettes.take($event)"
+        (lastPutAway)="palettes.hide()"
       >
         @if (!isCompact() && palettes.desk.current()) {
           <button

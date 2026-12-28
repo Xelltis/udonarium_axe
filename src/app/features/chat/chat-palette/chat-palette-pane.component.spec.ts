@@ -1,5 +1,6 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { TurnOrderService } from '@axe/application/turn/turn-order.service';
+import { ContextMenuService } from '@axe/application/ui/context-menu.service';
 import { ObjectStore } from '@axe/core/sync/object-store';
 import { GameCharacter } from '@axe/domain/character/game-character';
 import { PeerCursor } from '@axe/domain/peer/peer-cursor';
@@ -171,18 +172,71 @@ describe('ChatPalettePaneComponent', () => {
     expect(root().querySelector('[data-testid="palette-headings-menu"]')).not.toBeNull();
   });
 
-  it('puts the palette turned to away from its own button, and turns to the next', () => {
-    for (const name of ['ゴブリン', 'ゴーレム', '騎士']) desk.open(piece(name, '2d6 攻撃').identifier);
-    fixture.detectChanges();
-    pieces()[1].click();
-    fixture.detectChanges();
+  describe('putting palettes away from the row of their names', () => {
     const away = () => all('[data-testid="palette-piece-away"]');
-    expect(away()).toHaveLength(1);
+    const faces = () => pieces().map((button) => button.parentElement!);
+    let emptied: number;
 
-    away()[0].click();
-    fixture.detectChanges();
+    beforeEach(() => {
+      for (const name of ['ゴブリン', 'ゴーレム', '騎士']) desk.open(piece(name, '2d6 攻撃').identifier);
+      emptied = 0;
+      component.lastPutAway.subscribe(() => emptied++);
+      fixture.detectChanges();
+    });
 
-    expect(tabs()).toEqual(['ゴブリン', '騎士*']);
+    it('puts any of them away from its own button, the one read staying where it was', () => {
+      expect(away()).toHaveLength(3);
+
+      away()[0].click();
+      fixture.detectChanges();
+
+      expect(tabs()).toEqual(['ゴーレム', '騎士*']);
+    });
+
+    it('turns to the next as the one read is put away', () => {
+      pieces()[1].click();
+      away()[1].click();
+      fixture.detectChanges();
+
+      expect(tabs()).toEqual(['ゴブリン', '騎士*']);
+    });
+
+    it('puts one away with the middle button, and with no other', () => {
+      faces()[1].dispatchEvent(new MouseEvent('auxclick', { button: 2, bubbles: true, cancelable: true }));
+      faces()[0].dispatchEvent(new MouseEvent('auxclick', { button: 1, bubbles: true, cancelable: true }));
+      fixture.detectChanges();
+
+      expect(tabs()).toEqual(['ゴーレム', '騎士*']);
+    });
+
+    it('puts one, the others or all of them away from the menu of a name', () => {
+      const open = vi.spyOn(TestBed.inject(ContextMenuService), 'open').mockImplementation(() => undefined);
+      const choose = (at: number, name: string) => {
+        faces()[at].dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true }));
+        const [, actions] = open.mock.calls.at(-1)!;
+        actions.find((action) => action.name === name)!.action!();
+        fixture.detectChanges();
+      };
+
+      choose(2, '閉じる');
+      expect(tabs()).toEqual(['ゴブリン', 'ゴーレム*']);
+      choose(0, 'ほかを閉じる');
+      expect(tabs()).toEqual(['ゴブリン*']);
+      expect(emptied).toBe(0);
+      choose(0, 'すべて閉じる');
+      expect([tabs(), emptied]).toEqual([[], 1]);
+      open.mockRestore();
+    });
+
+    it('has the window know once the last of them is put away', () => {
+      for (const left of [3, 2, 1]) {
+        expect([away().length, emptied]).toEqual([left, 0]);
+        away()[0].click();
+        fixture.detectChanges();
+      }
+
+      expect(emptied).toBe(1);
+    });
   });
 
   it('says how to get a palette out while none is', () => {

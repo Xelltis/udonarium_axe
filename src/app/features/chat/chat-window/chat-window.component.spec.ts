@@ -1717,6 +1717,21 @@ describe('ChatWindowComponent', () => {
         expect(log().closest('.hidden')).toBeNull();
       });
 
+      it('are put away whole with the last of them, for the log to have their room back', () => {
+        measure(990, 414);
+        getOut(pieceWith('ゴブリン', '2d6+3 棍棒'));
+        getOut(pieceWith('ゴーレム', '2d6 拳'));
+        const away = () => root().querySelector<HTMLElement>('[data-testid="palette-piece-away"]')!;
+
+        away().click();
+        fixture.detectChanges();
+        expect(pane()).not.toBeNull();
+
+        away().click();
+        fixture.detectChanges();
+        expect(pane()).toBeNull();
+      });
+
       it('stand in the strip under the table with the window docked at the side, nothing of its own given to them', () => {
         const strip = TestBed.inject(ChatPaletteStripService);
         const [show, leave] = [vi.spyOn(strip, 'show'), vi.spyOn(strip, 'leave')];

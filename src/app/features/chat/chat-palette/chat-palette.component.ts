@@ -215,6 +215,11 @@ export class ChatPaletteComponent {
     }, this.destroyRef);
   }
 
+  /** Closes the window with the last palette put away from it, as an empty one is of no use. */
+  protected close(): void {
+    this.panelService.close();
+  }
+
   private titleOf(turned: PaletteOut | null, count: number): string {
     if (!turned) return this.t('feature.chat.palette.panelTitle');
     const { piece, crowd } = turned;

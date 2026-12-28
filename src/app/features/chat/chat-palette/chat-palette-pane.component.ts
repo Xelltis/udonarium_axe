@@ -20,6 +20,7 @@ import { TRANSLATE_FN } from '@axe/application/i18n/translate.token';
 import { ObjectChangeService } from '@axe/application/sync/object-change.service';
 import { VisionService } from '@axe/application/tabletop/vision.service';
 import { TurnOrderService } from '@axe/application/turn/turn-order.service';
+import { ContextMenuService } from '@axe/application/ui/context-menu.service';
 import { ObjectStore } from '@axe/core/sync/object-store';
 import { GameCharacter } from '@axe/domain/character/game-character';
 import { chatColorOf } from '@axe/domain/chat/chat-color';
@@ -64,6 +65,7 @@ export class ChatPalettePaneComponent {
   private readonly turnOrder = inject(TurnOrderService);
   private readonly vision = inject(VisionService);
   private readonly injector = inject(Injector);
+  private readonly contextMenu = inject(ContextMenuService);
   protected readonly names = inject(PieceNameService);
   private readonly t = inject(TRANSLATE_FN);
 
@@ -90,6 +92,9 @@ export class ChatPalettePaneComponent {
 
   /** A line to say at one press, from the mark at its end. */
   readonly said = output<PaletteLinePicked>();
+
+  /** The last palette out put away from the row of names, for the window to put the empty pane away with it. */
+  readonly lastPutAway = output();
 
   /** Whether the pane is a strip wider than it is high, the lines running on in columns under one row for the rest. */
   readonly flows = input(false);
@@ -158,6 +163,39 @@ export class ChatPalettePaneComponent {
   /** Has the box speak as the piece whose palette is turned to, or as this seat again where it does. */
   protected toggleVoice({ identifier, speaking }: { identifier: string; speaking: boolean }): void {
     this.speakAs.emit(speaking ? PeerCursor.myCursor.identifier : identifier);
+  }
+
+  /** Puts a palette away from its name, whichever is turned to, and has the window know once none is left. */
+  protected putAway(out: PaletteOut): void {
+    this.afterPuttingAway(() => this.desk().putAway(out.piece.identifier));
+  }
+
+  /** Puts a palette away with the middle button, as a tab of a browser is closed. */
+  protected putAwayByWheel(event: MouseEvent, out: PaletteOut): void {
+    if (event.button !== 1) return;
+    event.preventDefault();
+    this.putAway(out);
+  }
+
+  /** Lists what of the palettes to put away, on a right-click on a name. */
+  protected openMenuOf(event: MouseEvent, { out, name }: { out: PaletteOut; name: string }): void {
+    event.preventDefault();
+    const isOnly = this.desk().out().length < 2;
+    const said = (key: string) => this.t(`feature.chat.palette.${key}`);
+    this.contextMenu.open(
+      { x: event.clientX, y: event.clientY },
+      [
+        { name: said('close'), action: () => this.putAway(out) },
+        { name: said('closeOthers'), enabled: !isOnly, action: () => this.desk().putOthersAway(out) },
+        { name: said('closeAll'), action: () => this.afterPuttingAway(() => this.desk().putAllAway()) },
+      ],
+      name
+    );
+  }
+
+  private afterPuttingAway(put: () => void): void {
+    put();
+    if (this.desk().out().length === 0) this.lastPutAway.emit();
   }
 
   /** The first letter of a name, drawn where a piece has no picture. */

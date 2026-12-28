@@ -205,6 +205,19 @@ export class PaletteDesk {
     this.held.update((held) => held.filter((one) => !gone.has(one)));
   }
 
+  /** Puts away every palette but one, with those of its crowd, and turns to it. */
+  putOthersAway({ piece, crowd }: PaletteOut): void {
+    const kind = new Set([piece.identifier, ...(crowd?.members ?? []).map((member) => member.piece.identifier)]);
+    this.turnedTo.set(piece.identifier);
+    this.held.update((held) => held.filter((one) => kind.has(one)));
+  }
+
+  /** Puts every palette away. */
+  putAllAway(): void {
+    this.held.set([]);
+    this.turnedTo.set('');
+  }
+
   /** What the desk holds, for a palette let out into a window of its own, or taken back in, to go on with. */
   state(): ChatPaletteState {
     return { pieces: this.held(), turnedTo: this.turnedTo(), saidByAll: [...this.saidByAll()] };
