@@ -774,16 +774,18 @@ export class GameCharacter extends OwnedTabletopObject {
 
   /**
    * Makes and initializes a new character filled with the default sample sheet. It is not placed on
-   * any table.
+   * any table. Each element of the sheet is told of once, as it stands when the whole is done.
    */
   static create(name: string, size: number, imageIdentifier: string): GameCharacter {
-    const gameCharacter: GameCharacter = new GameCharacter();
-    gameCharacter.createDataElements();
-    gameCharacter.initialize();
+    return GameObject.batch(() => {
+      const gameCharacter: GameCharacter = new GameCharacter();
+      gameCharacter.createDataElements();
+      gameCharacter.initialize();
 
-    CharacterTemplateFactory.createDefault(gameCharacter, name, size, imageIdentifier);
+      CharacterTemplateFactory.createDefault(gameCharacter, name, size, imageIdentifier);
 
-    return gameCharacter;
+      return gameCharacter;
+    });
   }
 
   /**
