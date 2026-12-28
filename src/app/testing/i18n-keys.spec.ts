@@ -13,11 +13,15 @@ import { appWordsOf } from '@axe/testing/app-words';
 
 type Tree = Record<string, unknown>;
 
-function flatten(value: unknown, prefix = ''): Record<string, string> {
-  if (typeof value !== 'object' || value === null) return { [prefix]: String(value) };
-  return Object.entries(value as Tree).reduce<Record<string, string>>((all, [key, child]) => {
-    return { ...all, ...flatten(child, prefix.length > 0 ? `${prefix}.${key}` : key) };
-  }, {});
+function flatten(value: unknown, prefix = '', all: Record<string, string> = {}): Record<string, string> {
+  if (typeof value !== 'object' || value === null) {
+    all[prefix] = String(value);
+    return all;
+  }
+  for (const [key, child] of Object.entries(value as Tree)) {
+    flatten(child, prefix.length > 0 ? `${prefix}.${key}` : key, all);
+  }
+  return all;
 }
 
 function templatesIn(directory: string): string[] {
