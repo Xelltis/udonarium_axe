@@ -2,6 +2,7 @@ import { signal, ViewContainerRef } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { AiLinkViewService } from '@axe/application/agent/ai-link-view.service';
 import { MinigameViewService } from '@axe/application/minigame/minigame-view.service';
+import { MenuStateService } from '@axe/application/ui/menu-state.service';
 import { PanelOption, PanelService } from '@axe/application/ui/panel.service';
 import { ScreenPlacesService } from '@axe/application/ui/screen-places.service';
 import { ViewportService } from '@axe/application/ui/viewport.service';
@@ -40,6 +41,10 @@ describe('RoomPanelService', () => {
   let service: RoomPanelService;
   let openLazy: ReturnType<typeof vi.fn>;
   let standing: PanelService[];
+
+  /** A menu left as the narrow column of marks, beside which a panel opens from the corner. */
+  beforeEach(() => localStorage.setItem(STORAGE_KEYS.menuState, '{"open":true,"narrow":true,"pinned":false}'));
+  afterEach(() => localStorage.removeItem(STORAGE_KEYS.menuState));
 
   beforeEach(() => {
     openLazy = vi.fn();
@@ -323,6 +328,23 @@ describe('RoomPanelService', () => {
       105,
       300 + 2 * DOCK_ISLAND_GAP_PX + 110,
       40,
+    ]);
+    vi.restoreAllMocks();
+  });
+
+  it("opens a panel without a place of its own to the right of the menu's sheet where it is out, as far as the screen leaves room", () => {
+    const wide = vi.spyOn(window, 'innerWidth', 'get').mockReturnValue(1440);
+    TestBed.inject(MenuStateService).setNarrow(false);
+    service.open('tabletopDisplay');
+    wide.mockReturnValue(1000);
+    service.open('skin');
+    wide.mockReturnValue(700);
+    service.open('skin');
+
+    expect(openLazy.mock.calls.map(([, given]) => (given as PanelOption).left)).toEqual([
+      START_PANEL_BESIDE_MENU + 5,
+      1000 - 720 - 16,
+      115,
     ]);
     vi.restoreAllMocks();
   });
