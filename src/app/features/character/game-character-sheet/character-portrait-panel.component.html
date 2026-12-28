@@ -123,7 +123,7 @@
 }
 <div class="flex flex-wrap gap-1">
   <button
-    class="bg-ui-elevated border-ui-border-panel text-ui-muted hover:bg-ui-hover hover:text-ui-text rounded-ui-sm inline-flex cursor-pointer items-center gap-0.75 border border-solid px-2 py-0.75 text-[0.78em] leading-[1.4] whitespace-nowrap transition-[background,color] [&_.material-icons]:text-[13px]!"
+    class="bg-ui-elevated border-ui-border-panel text-ui-muted hover:bg-ui-hover hover:text-ui-text rounded-ui-sm inline-flex cursor-pointer items-center gap-0.75 border border-solid px-2 py-0.75 text-[0.78em]/[1.4] whitespace-nowrap transition-[background,color] [&_.material-icons]:text-[13px]!"
     type="button"
     data-testid="sheet-portraits-arrange"
     [title]="'feature.inventory.sheet.arrangePortraitsHint' | transloco"
@@ -133,7 +133,7 @@
   </button>
   @if (portraitImages().length > 1) {
     <button
-      class="bg-ui-danger-bg border-ui-danger text-ui-danger rounded-ui-sm inline-flex cursor-pointer items-center gap-0.75 border border-solid px-2 py-0.75 text-[0.78em] leading-[1.4] whitespace-nowrap transition-[background,color] [&_.material-icons]:text-[13px]!"
+      class="bg-ui-danger-bg border-ui-danger text-ui-danger rounded-ui-sm inline-flex cursor-pointer items-center gap-0.75 border border-solid px-2 py-0.75 text-[0.78em]/[1.4] whitespace-nowrap transition-[background,color] [&_.material-icons]:text-[13px]!"
       type="button"
       [title]="'feature.inventory.sheet.removePortraitTitle' | transloco"
       (click)="removePortrait(komaImageIndex())"
@@ -142,7 +142,7 @@
     </button>
   }
   <button
-    class="bg-ui-elevated border-ui-border-panel text-ui-muted hover:bg-ui-hover hover:text-ui-text rounded-ui-sm inline-flex cursor-pointer items-center gap-0.75 border border-solid px-2 py-0.75 text-[0.78em] leading-[1.4] whitespace-nowrap transition-[background,color] [&_.material-icons]:text-[13px]!"
+    class="bg-ui-elevated border-ui-border-panel text-ui-muted hover:bg-ui-hover hover:text-ui-text rounded-ui-sm inline-flex cursor-pointer items-center gap-0.75 border border-solid px-2 py-0.75 text-[0.78em]/[1.4] whitespace-nowrap transition-[background,color] [&_.material-icons]:text-[13px]!"
     type="button"
     (click)="showImportImages()"
   >
@@ -150,7 +150,7 @@
   </button>
   @if (portraitImages().length) {
     <button
-      class="bg-ui-elevated border-ui-border-panel text-ui-muted hover:bg-ui-hover hover:text-ui-text rounded-ui-sm inline-flex cursor-pointer items-center gap-0.75 border border-solid px-2 py-0.75 text-[0.78em] leading-[1.4] whitespace-nowrap transition-[background,color] [&_.material-icons]:text-[13px]!"
+      class="bg-ui-elevated border-ui-border-panel text-ui-muted hover:bg-ui-hover hover:text-ui-text rounded-ui-sm inline-flex cursor-pointer items-center gap-0.75 border border-solid px-2 py-0.75 text-[0.78em]/[1.4] whitespace-nowrap transition-[background,color] [&_.material-icons]:text-[13px]!"
       type="button"
       data-testid="portrait-cut-in-fit"
       [title]="'feature.inventory.sheet.cutInFitOpenHint' | transloco"
@@ -171,7 +171,7 @@
     <div class="border-ui-border-panel rounded-ui-sm inline-flex items-stretch overflow-hidden border border-solid">
       <button
         type="button"
-        class="bg-ui-elevated text-ui-muted hover:not-disabled:bg-ui-hover hover:not-disabled:text-ui-text flex size-5.5 cursor-pointer items-center justify-center border-none p-0 text-[1em] leading-none transition-[background,color] disabled:cursor-not-allowed disabled:opacity-30"
+        class="bg-ui-elevated text-ui-muted hover:not-disabled:bg-ui-hover hover:not-disabled:text-ui-text flex size-5.5 cursor-pointer items-center justify-center border-none p-0 text-[1em]/none transition-[background,color] disabled:cursor-not-allowed disabled:opacity-30"
         (click)="setPortraitPos(portraitPosIndex() - 1)"
         [disabled]="portraitPosIndex() <= 0"
       >
@@ -183,7 +183,7 @@
       >
       <button
         type="button"
-        class="bg-ui-elevated text-ui-muted hover:not-disabled:bg-ui-hover hover:not-disabled:text-ui-text flex size-5.5 cursor-pointer items-center justify-center border-none p-0 text-[1em] leading-none transition-[background,color] disabled:cursor-not-allowed disabled:opacity-30"
+        class="bg-ui-elevated text-ui-muted hover:not-disabled:bg-ui-hover hover:not-disabled:text-ui-text flex size-5.5 cursor-pointer items-center justify-center border-none p-0 text-[1em]/none transition-[background,color] disabled:cursor-not-allowed disabled:opacity-30"
         (click)="setPortraitPos(portraitPosIndex() + 1)"
         [disabled]="portraitPosIndex() >= maxPosition"
       >

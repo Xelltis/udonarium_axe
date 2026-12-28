@@ -25,7 +25,7 @@
         </button>
       </div>
       @if (stateKey() === 'unreachable' || stateKey() === 'lost') {
-        <p class="text-ui-dim m-0 text-[11px] leading-relaxed">{{ 'feature.aiLink.waiting' | transloco }}</p>
+        <p class="text-ui-dim m-0 text-[11px]/relaxed">{{ 'feature.aiLink.waiting' | transloco }}</p>
       }
       @if (activityLine(); as line) {
         <p
@@ -66,7 +66,7 @@
             </label>
           }
         </div>
-        <span class="text-ui-dim text-[11px] leading-relaxed" data-testid="ai-link-scope-hint">{{
+        <span class="text-ui-dim text-[11px]/relaxed" data-testid="ai-link-scope-hint">{{
           (mayWrite() ? 'feature.aiLink.scope.' + link.seat().scope + 'Hint' : 'feature.aiLink.scope.watchOnly')
             | transloco
         }}</span>
@@ -222,7 +222,7 @@
           <li>{{ 'feature.aiLink.setup.connect' | transloco }}</li>
         </ol>
         @if (untrustedOrigin()) {
-          <p class="text-ui-dim m-0 mt-2 text-[11px] leading-relaxed" data-testid="ai-link-origin-note">
+          <p class="text-ui-dim m-0 mt-2 text-[11px]/relaxed" data-testid="ai-link-origin-note">
             {{ 'feature.aiLink.setup.origin' | transloco: { origin } }}
           </p>
         }

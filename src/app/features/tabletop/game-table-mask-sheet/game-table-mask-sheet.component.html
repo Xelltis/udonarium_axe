@@ -209,7 +209,7 @@
         }}</span>
         @if (scratchedColor) {
           <button
-            class="text-ui-muted border-ui-border-panel rounded-ui-sm hover:bg-ui-hover hover:text-ui-text ml-auto inline-flex min-w-0 shrink-0 cursor-pointer items-center justify-center gap-0.5 border border-solid bg-transparent px-1.25 py-0.75 text-[11px] leading-[1.2] whitespace-nowrap transition-[background] [&_.material-icons]:shrink-0 [&_.material-icons]:text-[13px]!"
+            class="text-ui-muted border-ui-border-panel rounded-ui-sm hover:bg-ui-hover hover:text-ui-text ml-auto inline-flex min-w-0 shrink-0 cursor-pointer items-center justify-center gap-0.5 border border-solid bg-transparent px-1.25 py-0.75 text-[11px]/[1.2] whitespace-nowrap transition-[background] [&_.material-icons]:shrink-0 [&_.material-icons]:text-[13px]!"
             type="button"
             data-action="clear-scratched-color"
             (click)="clearScratchedColor()"
@@ -224,7 +224,7 @@
 
     <section class="flex justify-end gap-2">
       <button
-        class="text-ui-muted border-ui-border-panel rounded-ui-sm hover:bg-ui-hover hover:text-ui-text mr-auto inline-flex min-w-0 shrink-0 cursor-pointer items-center justify-center gap-0.5 border border-solid bg-transparent px-1.5 py-0.75 text-[11px] leading-[1.2] whitespace-nowrap transition-[background] [&_.material-icons]:shrink-0 [&_.material-icons]:text-[13px]!"
+        class="text-ui-muted border-ui-border-panel rounded-ui-sm hover:bg-ui-hover hover:text-ui-text mr-auto inline-flex min-w-0 shrink-0 cursor-pointer items-center justify-center gap-0.5 border border-solid bg-transparent px-1.5 py-0.75 text-[11px]/[1.2] whitespace-nowrap transition-[background] [&_.material-icons]:shrink-0 [&_.material-icons]:text-[13px]!"
         type="button"
         data-action="open-data-sheet"
         (click)="openDataSheet()"
@@ -235,7 +235,7 @@
       </button>
       @if (mayCopy()) {
         <button
-          class="text-ui-muted border-ui-border-panel rounded-ui-sm hover:bg-ui-hover hover:text-ui-text inline-flex min-w-0 shrink-0 cursor-pointer items-center justify-center gap-0.5 border border-solid bg-transparent px-1.5 py-0.75 text-[11px] leading-[1.2] whitespace-nowrap transition-[background] [&_.material-icons]:shrink-0 [&_.material-icons]:text-[13px]!"
+          class="text-ui-muted border-ui-border-panel rounded-ui-sm hover:bg-ui-hover hover:text-ui-text inline-flex min-w-0 shrink-0 cursor-pointer items-center justify-center gap-0.5 border border-solid bg-transparent px-1.5 py-0.75 text-[11px]/[1.2] whitespace-nowrap transition-[background] [&_.material-icons]:shrink-0 [&_.material-icons]:text-[13px]!"
           type="button"
           (click)="clone()"
         >
@@ -244,7 +244,7 @@
         </button>
       }
       <button
-        class="bg-ui-accent-solid border-ui-accent rounded-ui-sm inline-flex min-w-0 shrink-0 cursor-pointer items-center justify-center gap-0.5 border border-solid px-1.5 py-0.75 text-[11px] leading-[1.2] whitespace-nowrap text-white transition-[background] hover:brightness-110 disabled:cursor-not-allowed disabled:opacity-60 [&_.material-icons]:shrink-0 [&_.material-icons]:text-[13px]!"
+        class="bg-ui-accent-solid border-ui-accent rounded-ui-sm inline-flex min-w-0 shrink-0 cursor-pointer items-center justify-center gap-0.5 border border-solid px-1.5 py-0.75 text-[11px]/[1.2] whitespace-nowrap text-white transition-[background] hover:brightness-110 disabled:cursor-not-allowed disabled:opacity-60 [&_.material-icons]:shrink-0 [&_.material-icons]:text-[13px]!"
         type="button"
         [disabled]="isSaving()"
         (click)="saveToXML()"

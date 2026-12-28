@@ -118,7 +118,7 @@
       </div>
     </div>
     <p
-      class="text-ui-muted m-0 flex flex-wrap items-center gap-x-3 gap-y-1 text-[0.78em] leading-none"
+      class="text-ui-muted m-0 flex flex-wrap items-center gap-x-3 gap-y-1 text-[0.78em]/none"
       data-testid="ground-brush-hint"
     >
       @for (item of guide(); track item.does) {
@@ -126,7 +126,7 @@
           @for (way of item.ways; track $index; let last = $last) {
             @for (key of way; track key; let lastKey = $last) {
               <kbd
-                class="border-ui-border-panel bg-ui-elevated text-ui-text rounded-sm border border-solid px-1 py-0.5 font-sans text-[0.95em] leading-none"
+                class="border-ui-border-panel bg-ui-elevated text-ui-text rounded-sm border border-solid px-1 py-0.5 font-sans text-[0.95em]/none"
                 >{{ 'feature.tabletop.groundBrush.guideKey.' + key | transloco }}</kbd
               >
               @if (!lastKey) {

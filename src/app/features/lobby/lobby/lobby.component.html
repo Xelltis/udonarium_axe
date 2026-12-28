@@ -23,7 +23,7 @@
   </div>
   @if (waitingForPreviousConnection()) {
     <p
-      class="text-ui-accent m-0 mb-2 flex items-center gap-1.5 text-[0.8rem] leading-[1.6]"
+      class="text-ui-accent m-0 mb-2 flex items-center gap-1.5 text-[0.8rem]/[1.6]"
       role="status"
       data-testid="lobby-waiting-previous"
     >
@@ -32,7 +32,7 @@
     </p>
   }
   @if (deletionNotice()) {
-    <p class="text-ui-muted m-0 mb-2 text-[0.8rem] leading-[1.6]" role="status" data-testid="lobby-deletion-notice">
+    <p class="text-ui-muted m-0 mb-2 text-[0.8rem]/[1.6]" role="status" data-testid="lobby-deletion-notice">
       {{ deletionNotice() }}
     </p>
   }
@@ -107,13 +107,13 @@
       </tbody>
     </table>
   } @else {
-    <p class="text-ui-muted text-[0.8rem] leading-[1.6]">{{ help() }}</p>
+    <p class="text-ui-muted text-[0.8rem]/[1.6]">{{ help() }}</p>
     @if (helpContact(); as contact) {
       <operator-contact [contact]="contact" />
     }
   }
 } @else {
-  <p class="text-ui-muted text-[0.8rem] leading-[1.7]" data-testid="lobby-already-in-room">
+  <p class="text-ui-muted text-[0.8rem]/[1.7]" data-testid="lobby-already-in-room">
     @if (isServerTransport) {
       {{ 'feature.lobby.lobby.alreadyInRoomServer' | transloco }}<br />{{
         'feature.lobby.lobby.alreadyInRoomServerHint' | transloco

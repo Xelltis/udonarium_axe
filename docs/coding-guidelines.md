@@ -166,6 +166,8 @@ e2eとvisualは1回に何分もかかるので、流す時を決めておく。
   - 詳細: [architecture.md#@axe/core/\*](architecture.md#axecore)以降の各層 / [../eslint.config.ts](../eslint.config.ts)
 - **Tailwind class整列**: `eslint-plugin-better-tailwindcss`でcanonical変換と、重複・非推奨のclassや余分な空白の除去をする。
   並び替えはPrettierの`prettier-plugin-tailwindcss`が受け持つ。両方で整えると互いに書き換え合うため、
-  better-tailwindcssの`enforce-consistent-class-order`（並び替え）と`enforce-consistent-line-wrapping`（改行整形）は切ってある
+  better-tailwindcssの`enforce-consistent-class-order`（並び替え）と`enforce-consistent-line-wrapping`（改行整形）は切ってある。
+  文字の大きさと行の高さは`text-[10px]/none`のように1つのclassで書く。`text-[10px] leading-none`と分けて書いても、
+  同じ形がほかのファイルにあるときだけ警告になるため、`pre-commit`では見つからず、全体の`npm run lint`で落ちる
 
 設定: [../eslint.config.ts](../eslint.config.ts)

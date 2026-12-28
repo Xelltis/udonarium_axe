@@ -204,7 +204,7 @@
           class="w-1.5 flex-1 -translate-x-1 border-t border-r border-solid border-current"
           [class.opacity-30]="!koma.linked"
         ></span>
-        <span class="material-icons text-[16px] leading-none">{{ koma.linked ? 'link' : 'link_off' }}</span>
+        <span class="material-icons text-[16px]/none">{{ koma.linked ? 'link' : 'link_off' }}</span>
         <span
           class="w-1.5 flex-1 -translate-x-1 border-r border-b border-solid border-current"
           [class.opacity-30]="!koma.linked"
@@ -344,7 +344,7 @@
       />
       <span class="text-ui-muted shrink-0 text-[0.78em] whitespace-nowrap">°</span>
       <button
-        class="text-ui-text border-ui-border-panel hover:border-ui-accent hover:text-ui-accent cursor-pointer rounded-xs border border-solid bg-transparent px-2 py-px text-[0.78em] leading-[1.6]"
+        class="text-ui-text border-ui-border-panel hover:border-ui-accent hover:text-ui-accent cursor-pointer rounded-xs border border-solid bg-transparent px-2 py-px text-[0.78em]/[1.6]"
         type="button"
         (click)="resetRotate()"
       >
@@ -364,7 +364,7 @@
       />
       <span class="text-ui-muted shrink-0 text-[0.78em] whitespace-nowrap">°</span>
       <button
-        class="text-ui-text border-ui-border-panel hover:border-ui-accent hover:text-ui-accent cursor-pointer rounded-xs border border-solid bg-transparent px-2 py-px text-[0.78em] leading-[1.6]"
+        class="text-ui-text border-ui-border-panel hover:border-ui-accent hover:text-ui-accent cursor-pointer rounded-xs border border-solid bg-transparent px-2 py-px text-[0.78em]/[1.6]"
         type="button"
         (click)="resetRoll()"
       >
@@ -432,7 +432,7 @@
     }
     @if (shownEffects.mayChange) {
       <button
-        class="text-ui-text border-ui-border-panel hover:border-ui-accent hover:text-ui-accent inline-flex cursor-pointer items-center gap-1 self-start rounded-xs border border-solid bg-transparent px-2 py-px text-[0.78em] leading-[1.6] [&_.material-icons]:text-[14px]!"
+        class="text-ui-text border-ui-border-panel hover:border-ui-accent hover:text-ui-accent inline-flex cursor-pointer items-center gap-1 self-start rounded-xs border border-solid bg-transparent px-2 py-px text-[0.78em]/[1.6] [&_.material-icons]:text-[14px]!"
         type="button"
         (click)="openPictureEffects()"
         data-testid="settings-picture-effect-open"
@@ -457,7 +457,7 @@
           'feature.inventory.settingsTab.legacyCheckTables' | transloco: { count: legacyCheckTableCount() }
         }}</span>
         <button
-          class="border-ui-accent text-ui-accent hover:bg-ui-accent-bg inline-flex cursor-pointer items-center gap-1 rounded-xs border border-solid bg-transparent px-2.5 py-0.75 text-[0.78em] leading-[1.6] whitespace-nowrap [&_.material-icons]:text-[14px]!"
+          class="border-ui-accent text-ui-accent hover:bg-ui-accent-bg inline-flex cursor-pointer items-center gap-1 rounded-xs border border-solid bg-transparent px-2.5 py-0.75 text-[0.78em]/[1.6] whitespace-nowrap [&_.material-icons]:text-[14px]!"
           type="button"
           (click)="convertLegacyCheckTables()"
         >
@@ -547,7 +547,7 @@
           ></div>
         </div>
         <button
-          class="border-ui-accent text-ui-accent hover:bg-ui-accent-bg inline-flex cursor-pointer items-center gap-1 self-end rounded-xs border border-solid bg-transparent px-2.5 py-0.75 text-[0.78em] leading-[1.6] whitespace-nowrap [&_.material-icons]:text-[14px]!"
+          class="border-ui-accent text-ui-accent hover:bg-ui-accent-bg inline-flex cursor-pointer items-center gap-1 self-end rounded-xs border border-solid bg-transparent px-2.5 py-0.75 text-[0.78em]/[1.6] whitespace-nowrap [&_.material-icons]:text-[14px]!"
           type="button"
           (click)="addTemplateToSheet(template)"
         >

@@ -241,7 +241,7 @@
       @if (piece && hasMemo(piece)) {
         <button
           type="button"
-          class="border-ui-border-panel text-ui-muted hover:text-ui-text shrink-0 cursor-pointer rounded-full border border-solid bg-transparent px-1.5 text-[0.85em] leading-normal"
+          class="border-ui-border-panel text-ui-muted hover:text-ui-text shrink-0 cursor-pointer rounded-full border border-solid bg-transparent px-1.5 text-[0.85em]/normal"
           data-tooltip-control
           data-testid="overview-memo-toggle"
           [attr.aria-pressed]="showingMemo(piece)"
@@ -562,12 +562,12 @@
           </div>
           @if (dataElm.isFormatted) {
             <div
-              class="note-formatted text-ui-text ml-2 text-[1em] leading-[1.8] wrap-anywhere [word-break:break-word]"
+              class="note-formatted text-ui-text ml-2 text-[1em]/[1.8] wrap-anywhere [word-break:break-word]"
               data-testid="overview-long-text-formatted"
               [innerHTML]="formattedHtml(dataElm.value) | safe"
             ></div>
           } @else {
-            <div class="relative ml-2 text-[1em] leading-[1.8]">
+            <div class="relative ml-2 text-[1em]/[1.8]">
               <div class="absolute inset-0">
                 <textarea
                   [attr.aria-label]="dataElm.name"
@@ -598,7 +598,7 @@
       @case ('markdown') {
         <div class="col-span-2 box-border max-w-full leading-6">
           <div>{{ dataElm.name }}</div>
-          <div class="relative ml-2 text-[1em] leading-[1.8]">
+          <div class="relative ml-2 text-[1em]/[1.8]">
             <div class="absolute inset-0">
               <span
                 class="textarea-markdown"

@@ -88,12 +88,12 @@
         {{ 'feature.replay.digest.fortune.title' | transloco }}
       </h3>
       @if (!digest().hasDiceDetail) {
-        <p class="text-ui-dim m-0 text-[0.72rem] leading-[1.6]">
+        <p class="text-ui-dim m-0 text-[0.72rem]/[1.6]">
           {{ 'feature.replay.digest.fortune.missing' | transloco }}
         </p>
       } @else {
         @if (digest().fortunes[0].system) {
-          <p class="text-ui-dim m-0 text-[0.7rem] leading-[1.6]">
+          <p class="text-ui-dim m-0 text-[0.7rem]/[1.6]">
             {{ 'feature.replay.digest.fortune.note' | transloco: { system: digest().fortunes[0].system } }}
           </p>
         }
@@ -141,7 +141,7 @@
         {{ 'feature.replay.digest.ledger.title' | transloco }}
       </h3>
       @if (!digest().hasLedger) {
-        <p class="text-ui-dim m-0 text-[0.72rem] leading-[1.6]">
+        <p class="text-ui-dim m-0 text-[0.72rem]/[1.6]">
           {{ 'feature.replay.digest.ledger.missing' | transloco }}
         </p>
       } @else {
@@ -176,7 +176,7 @@
             </tbody>
           </table>
         </div>
-        <p class="text-ui-dim m-0 text-[0.7rem] leading-[1.6]">{{ 'feature.replay.digest.ledger.note' | transloco }}</p>
+        <p class="text-ui-dim m-0 text-[0.7rem]/[1.6]">{{ 'feature.replay.digest.ledger.note' | transloco }}</p>
       }
     </section>
   </div>

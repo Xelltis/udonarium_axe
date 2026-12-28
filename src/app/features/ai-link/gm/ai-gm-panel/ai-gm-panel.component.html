@@ -22,7 +22,7 @@
       </span>
     </div>
     @if (gm.status()?.problem; as problem) {
-      <p class="text-ui-danger m-0 text-[11px] leading-relaxed wrap-break-word" data-testid="ai-gm-problem">
+      <p class="text-ui-danger m-0 text-[11px]/relaxed wrap-break-word" data-testid="ai-gm-problem">
         {{ problem }}
       </p>
     }
@@ -36,7 +36,7 @@
       </p>
     }
     @if (gm.bridgeHandsTurns()) {
-      <p class="text-ui-dim m-0 text-[11px] leading-relaxed" data-testid="ai-gm-mcp-hint">
+      <p class="text-ui-dim m-0 text-[11px]/relaxed" data-testid="ai-gm-mcp-hint">
         {{ 'feature.aiGm.mcpHint' | transloco }}
       </p>
     }
@@ -140,7 +140,7 @@
           <span class="text-[12px]">{{ gm.preferences().settings.model }}</span>
         }
         @if (gm.modelNotRun()) {
-          <p class="text-ui-danger m-0 text-[11px] leading-relaxed" data-testid="ai-gm-model-not-run">
+          <p class="text-ui-danger m-0 text-[11px]/relaxed" data-testid="ai-gm-model-not-run">
             {{ 'feature.aiGm.settings.modelNotRun' | transloco }}
           </p>
         }
@@ -263,7 +263,7 @@
       [value]="gm.preferences().instructions"
       (change)="setInstructions($any($event.target).value)"
     ></textarea>
-    <p class="text-ui-dim m-0 text-[11px] leading-relaxed">{{ 'feature.aiGm.instructions.hint' | transloco }}</p>
+    <p class="text-ui-dim m-0 text-[11px]/relaxed">{{ 'feature.aiGm.instructions.hint' | transloco }}</p>
   </section>
 
   <section
@@ -285,7 +285,7 @@
       (change)="setNotes($any($event.target).value)"
       (blur)="endNotes()"
     ></textarea>
-    <p class="text-ui-dim m-0 text-[11px] leading-relaxed">{{ 'feature.aiGm.notes.hint' | transloco }}</p>
+    <p class="text-ui-dim m-0 text-[11px]/relaxed">{{ 'feature.aiGm.notes.hint' | transloco }}</p>
   </section>
 
   <section

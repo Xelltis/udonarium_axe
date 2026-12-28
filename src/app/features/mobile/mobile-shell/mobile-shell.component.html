@@ -37,7 +37,7 @@
   >
     @if (offersCharacters()) {
       <button
-        class="text-ui-muted active:bg-ui-accent-bg active:text-ui-accent rounded-ui flex flex-1 flex-col items-center gap-0.5 border-none bg-transparent px-1 py-1.5 text-[0.65rem] leading-none shadow-none transition-colors"
+        class="text-ui-muted active:bg-ui-accent-bg active:text-ui-accent rounded-ui flex flex-1 flex-col items-center gap-0.5 border-none bg-transparent px-1 py-1.5 text-[0.65rem]/none shadow-none transition-colors"
         (click)="openCharacterList()"
       >
         <i class="material-icons text-[22px]!">groups</i>
@@ -45,7 +45,7 @@
       </button>
     }
     <button
-      class="text-ui-muted active:bg-ui-accent-bg rounded-ui flex flex-1 flex-col items-center gap-0.5 border-none bg-transparent px-1 py-1.5 text-[0.65rem] leading-none shadow-none transition-colors"
+      class="text-ui-muted active:bg-ui-accent-bg rounded-ui flex flex-1 flex-col items-center gap-0.5 border-none bg-transparent px-1 py-1.5 text-[0.65rem]/none shadow-none transition-colors"
       [class.text-ui-accent!]="isMenuOpen()"
       [attr.aria-expanded]="isMenuOpen()"
       (click)="toggleMenu()"
@@ -95,7 +95,7 @@
             @for (tile of section.tiles; track tile.id) {
               <li class="min-w-0">
                 <button
-                  class="text-ui-text active:bg-ui-accent-bg active:text-ui-accent rounded-ui flex min-h-15 w-full flex-col items-center justify-center gap-1 border-none bg-transparent px-1 py-1.5 text-[0.68rem] leading-tight shadow-none transition-colors disabled:opacity-45"
+                  class="text-ui-text active:bg-ui-accent-bg active:text-ui-accent rounded-ui flex min-h-15 w-full flex-col items-center justify-center gap-1 border-none bg-transparent px-1 py-1.5 text-[0.68rem]/tight shadow-none transition-colors disabled:opacity-45"
                   [disabled]="tile.kind === 'command' && tile.entry.disabled"
                   [attr.aria-pressed]="tile.kind === 'command' ? tile.entry.lit : null"
                   [attr.data-testid]="'mobile-menu-' + tile.id"

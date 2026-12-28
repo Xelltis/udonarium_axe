@@ -17,11 +17,11 @@
       (change)="ask($any($event.target).checked)"
     />
   </label>
-  <p class="text-ui-dim m-0 pt-1 text-[11px] leading-relaxed">
+  <p class="text-ui-dim m-0 pt-1 text-[11px]/relaxed">
     {{ (mayTranslate ? 'feature.chat.translation.hint' : 'feature.chat.translation.notHere') | transloco }}
   </p>
   @if (untranslatable(); as languages) {
-    <p class="text-ui-dim m-0 pt-1 text-[11px] leading-relaxed">
+    <p class="text-ui-dim m-0 pt-1 text-[11px]/relaxed">
       {{ 'feature.chat.translation.cannot' | transloco: { languages } }}
     </p>
   }

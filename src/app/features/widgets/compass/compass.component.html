@@ -156,19 +156,19 @@
               <path d="M50 80 L58 46 L50 50 Z" class="text-ui-dim" fill="currentColor" opacity="0.55" />
               <circle cx="50" cy="50" r="3.5" class="text-ui-text" fill="currentColor" />
 
-              <text x="50" y="14" text-anchor="middle" class="fill-current text-[13px] font-bold">N</text>
+              <text x="50" y="14" text-anchor="middle" class="fill-current text-[13px]/none font-bold">N</text>
             }
           }
         </svg>
       </div>
 
       @if (anomalous()) {
-        <span class="text-ui-danger font-mono text-[10px] leading-none tracking-wider" data-testid="compass-anomaly">
+        <span class="text-ui-danger font-mono text-[10px] tracking-wider" data-testid="compass-anomaly">
           {{ 'feature.compass.anomaly' | transloco }}
         </span>
       } @else {
         <span
-          class="text-ui-muted font-mono text-[10px] leading-none tracking-wider [font-variant-numeric:tabular-nums]"
+          class="text-ui-muted font-mono text-[10px]/none tracking-wider [font-variant-numeric:tabular-nums]"
           data-testid="compass-bearing"
         >
           {{ bearing() }}° {{ pointKey() | transloco }}

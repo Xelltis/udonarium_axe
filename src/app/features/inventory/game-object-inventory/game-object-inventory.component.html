@@ -905,7 +905,7 @@
             @for (badge of buffs.shown; track badge.identifier) {
               <span
                 data-testid="inventory-buff-badge"
-                class="ring-ui-border-panel inline-flex size-4 shrink-0 items-center justify-center overflow-hidden rounded-full text-[10px] leading-none font-normal text-white ring-1"
+                class="ring-ui-border-panel inline-flex size-4 shrink-0 items-center justify-center overflow-hidden rounded-full text-[10px]/none font-normal text-white ring-1"
                 [style.background]="badge.color"
                 [title]="
                   badge.name +

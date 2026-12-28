@@ -9,7 +9,7 @@
     }}</span>
     <p class="text-ui-dim m-0 text-[11px]">{{ 'feature.roomSettings.sharedHint' | transloco }}</p>
   </div>
-  <p class="text-ui-muted m-0 text-[11px] leading-relaxed">
+  <p class="text-ui-muted m-0 text-[11px]/relaxed">
     {{ 'feature.roomSettings.playLimitsHint' | transloco }}
   </p>
   @for (limit of limits; track limit.key) {
@@ -25,7 +25,7 @@
         />
         {{ 'feature.roomSettings.' + limit.key | transloco }}
       </label>
-      <p class="text-ui-muted m-0 text-[11px] leading-relaxed">
+      <p class="text-ui-muted m-0 text-[11px]/relaxed">
         {{ 'feature.roomSettings.' + limit.key + 'Hint' | transloco }}
       </p>
     </div>

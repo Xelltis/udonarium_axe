@@ -11,7 +11,7 @@
     </span>
     <button
       type="button"
-      class="bg-ui-elevated border-ui-border-panel text-ui-muted hover:bg-ui-hover hover:text-ui-text rounded-ui-sm inline-flex cursor-pointer items-center gap-0.75 border border-solid px-2 py-0.75 text-[0.78em] leading-[1.4] whitespace-nowrap transition-[background,color] [&_.material-icons]:text-[13px]!"
+      class="bg-ui-elevated border-ui-border-panel text-ui-muted hover:bg-ui-hover hover:text-ui-text rounded-ui-sm inline-flex cursor-pointer items-center gap-0.75 border border-solid px-2 py-0.75 text-[0.78em]/[1.4] whitespace-nowrap transition-[background,color] [&_.material-icons]:text-[13px]!"
       [disabled]="cards().length < 2"
       (click)="shuffle()"
     >
@@ -117,16 +117,16 @@
 
           <div class="flex min-w-0 flex-1 flex-col gap-1">
             @if (label) {
-              <span class="text-ui-text text-[1.05em] leading-tight font-semibold tracking-wide">
+              <span class="text-ui-text text-[1.05em]/tight font-semibold tracking-wide">
                 <span
                   [class.text-red-500]="label.suitColor === 'red'"
                   [class.text-ui-suit-black]="label.suitColor === 'black'"
                   >{{ label.suit }}</span><span class="ml-0.5">{{ label.rank }}</span>
               </span>
             } @else if (fallbackHint) {
-              <span class="text-ui-muted font-mono text-[0.85em] leading-tight">{{ fallbackHint }}</span>
+              <span class="text-ui-muted font-mono text-[0.85em]/tight">{{ fallbackHint }}</span>
             } @else if (withheld) {
-              <span class="text-ui-muted text-[0.85em] leading-tight">{{
+              <span class="text-ui-muted text-[0.85em]/tight">{{
                 'feature.cardStack.list.faceWithheld' | transloco
               }}</span>
             }
@@ -144,7 +144,7 @@
           <div class="flex shrink-0 items-center gap-1">
             <button
               type="button"
-              class="bg-ui-accent-bg border-ui-accent text-ui-accent hover:bg-ui-accent-glow rounded-ui-sm inline-flex cursor-pointer items-center gap-0.75 border border-solid px-2 py-0.75 text-[0.78em] leading-[1.4] font-medium whitespace-nowrap transition-[background,color] [&_.material-icons]:text-[13px]!"
+              class="bg-ui-accent-bg border-ui-accent text-ui-accent hover:bg-ui-accent-glow rounded-ui-sm inline-flex cursor-pointer items-center gap-0.75 border border-solid px-2 py-0.75 text-[0.78em]/[1.4] font-medium whitespace-nowrap transition-[background,color] [&_.material-icons]:text-[13px]!"
               (click)="drawCard(card)"
             >
               <i class="material-icons">arrow_outward</i>

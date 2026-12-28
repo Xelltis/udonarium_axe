@@ -10,7 +10,7 @@
           </span>
         }
       </span>
-      <span class="text-[0.95rem] leading-[1.7]">{{ row.key | transloco: lineParams(row) }}</span>
+      <span class="text-[0.95rem]/[1.7]">{{ row.key | transloco: lineParams(row) }}</span>
     } @else {
       <ui-empty-state class="flex-1" [dense]="true" [message]="'feature.replay.player.empty' | transloco" />
     }
