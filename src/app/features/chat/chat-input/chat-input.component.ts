@@ -38,7 +38,6 @@ import { TRANSLATE_FN } from '@axe/application/i18n/translate.token';
 import { DisclosureService } from '@axe/application/permission/disclosure.service';
 import { ObjectChangeService } from '@axe/application/sync/object-change.service';
 import { TabletopService } from '@axe/application/tabletop/tabletop.service';
-import { TabletopDisplayService } from '@axe/application/tabletop/tabletop-display.service';
 import { VisionService } from '@axe/application/tabletop/vision.service';
 import { BatchService } from '@axe/application/ui/batch.service';
 import { DenseLayoutService } from '@axe/application/ui/dense-layout.service';
@@ -304,7 +303,6 @@ export class ChatInputComponent {
 
   private readonly destroyRef = inject(DestroyRef);
   private readonly chatMessageService = inject(ChatMessageService);
-  private readonly tabletopDisplay = inject(TabletopDisplayService);
   private readonly tabletopService = inject(TabletopService);
   private readonly whisperTargets = inject(WhisperTargetsService);
 
@@ -321,7 +319,7 @@ export class ChatInputComponent {
     return (
       canRoleEdit(PeerCursor.myRole) &&
       this.tabletopService.mode2d() &&
-      this.tabletopDisplay.settings().multiAngleTickerEnabled
+      this.tabletopService.display().multiAngleTickerEnabled
     );
   });
   readonly sendsToTicker = signal(false);

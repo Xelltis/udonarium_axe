@@ -40,8 +40,8 @@ import { SwitchTimerEventHandlerService } from '@axe/features/tabletop/board-swi
 import { CastPlaceEventHandlerService } from '@axe/features/tabletop/cast-place/cast-place-event-handler.service';
 import { ModelMotionEventHandlerService } from '@axe/features/tabletop/model-motion/model-motion-event-handler.service';
 import { PlaceSheetEventHandlerService } from '@axe/features/tabletop/place-dock/place-sheet-event-handler.service';
+import { SeatViewEventHandlerService } from '@axe/features/tabletop/seat-view/seat-view-event-handler.service';
 import { TargetReleaseEventHandlerService } from '@axe/features/tabletop/target-release/target-release-event-handler.service';
-import { TopDownLookEventHandlerService } from '@axe/features/tabletop/top-down-look/top-down-look-event-handler.service';
 import { TurnFocusEventHandlerService } from '@axe/features/tabletop/turn-focus/turn-focus-event-handler.service';
 import { ViewGatherEventHandlerService } from '@axe/features/tabletop/view-gather/view-gather-event-handler.service';
 import { VisualNovelEventHandlerService } from '@axe/features/visual-novel/visual-novel-event-handler.service';
@@ -68,7 +68,7 @@ export const STARTED_IN_MAIN = {
   targetRelease: TargetReleaseEventHandlerService,
   castPlace: CastPlaceEventHandlerService,
   switchTimer: SwitchTimerEventHandlerService,
-  topDownLook: TopDownLookEventHandlerService,
+  seatView: SeatViewEventHandlerService,
   pictureEffectChat: PictureEffectChatEventHandlerService,
   statusAilmentEffect: StatusAilmentEffectEventHandlerService,
   resetUndo: ResetUndoEventHandlerService,

@@ -3,7 +3,6 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { TabletopService } from '@axe/application/tabletop/tabletop.service';
 import { DisplayCalibrationService } from '@axe/application/ui/display-calibration.service';
 import { ModalService } from '@axe/application/ui/modal.service';
-import { TabletopDisplayPreferenceService } from '@axe/application/ui/tabletop-display-preference.service';
 import { GameTable } from '@axe/domain/tabletop/game-table';
 import { DEFAULT_CELL_MM } from '@axe/domain/tabletop/physical-scale';
 import { TEST_PROVIDERS } from '@axe/testing/test-providers';
@@ -221,7 +220,7 @@ describe('DisplayCalibrationComponent', () => {
 
     expect(calibration.pxPerMm()).toBeCloseTo(3.201, 3);
     expect(calibration.realSizeEnabled()).toBe(true);
-    expect(TestBed.inject(TabletopDisplayPreferenceService).own().cellMm).toBe(30);
+    expect(TestBed.inject(TabletopService).cellMm()).toBe(30);
     // Nothing of it reaches the room: another screen measures itself and says its own width.
     expect(table.cellMm).toBe(DEFAULT_CELL_MM);
   });
@@ -232,7 +231,7 @@ describe('DisplayCalibrationComponent', () => {
 
     component.confirm();
 
-    expect(TestBed.inject(TabletopDisplayPreferenceService).own().cellMm).toBe(50.8);
+    expect(TestBed.inject(TabletopService).cellMm()).toBe(50.8);
     expect(TestBed.inject(TabletopService).cellMm()).toBe(50.8);
   });
 

@@ -77,6 +77,7 @@ export const STORAGE_KEYS = {
   replayPreference: 'axe-replay-preference',
   replayVoiceMix: 'axe.replay-voice-mix',
   roomSnapshotStopped: 'room-snapshot-stopped',
+  seatView: 'ui-seat-view',
   serverLogin: 'udonarium-axe.server-login',
   sheetFolded: 'ui-sheet-folded',
   skinDark: 'ui-skin-dark',
@@ -92,6 +93,7 @@ export const STORAGE_KEYS = {
   turnFocusTold: 'ui-turn-focus-told',
   tableQuality: 'axe.table.quality',
   tableRenderer: 'axe.table.renderer',
+  /** Read alone, by a browser that has kept no `seatView` yet, as are `topDownAdvice`, `topDownLook` and `viewMode`. */
   tabletopDisplay: 'ui-tabletop-display',
   theme: 'ui-theme',
   topDownAdvice: 'axe.topDown.advice',

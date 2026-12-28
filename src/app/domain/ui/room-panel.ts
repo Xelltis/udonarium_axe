@@ -155,7 +155,7 @@ const LABEL_KEYS: Record<CharacterPanelName | StandingRoomPanelName, string> = {
   shelf: 'feature.shelf.title',
   documents: 'feature.documents.title',
   replay: 'common.panel.replay',
-  tabletopDisplay: 'feature.tabletop.displaySetting.title',
+  tabletopDisplay: 'feature.tabletop.seatView.title',
   skin: 'feature.skin.title',
   soundSettings: 'common.panel.soundSettings',
   voiceCall: 'voice.title',

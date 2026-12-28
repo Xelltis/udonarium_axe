@@ -3,9 +3,8 @@ import { inject, TestBed } from '@angular/core/testing';
 import { ObjectChangeService } from '@axe/application/sync/object-change.service';
 import { ConcealmentService } from '@axe/application/tabletop/concealment.service';
 import { TabletopService } from '@axe/application/tabletop/tabletop.service';
+import { SeatViewPreferenceService } from '@axe/application/ui/seat-view-preference.service';
 import { SnackbarService } from '@axe/application/ui/snackbar.service';
-import { TabletopDisplayPreferenceService } from '@axe/application/ui/tabletop-display-preference.service';
-import { ViewModePreferenceService } from '@axe/application/ui/view-mode-preference.service';
 import { emitXmlLoaded } from '@axe/core/event/domain-events';
 import { childrenChanged$, membershipChanged$, objectChanged$ } from '@axe/core/sync/object-event-extension';
 import { ObjectStore } from '@axe/core/sync/object-store';
@@ -30,11 +29,13 @@ import { FloorPicture, MAX_FLOOR_PICTURES } from '@axe/domain/tabletop/floor-pic
 import { GameTable } from '@axe/domain/tabletop/game-table';
 import { LightSource } from '@axe/domain/tabletop/light-source';
 import { RangeArea } from '@axe/domain/tabletop/range';
+import { forgettingFine } from '@axe/domain/tabletop/seat-view';
 import { TableSelecter } from '@axe/domain/tabletop/table-selecter';
 import { locationOnBench } from '@axe/domain/tabletop/table-surface';
 import { Terrain } from '@axe/domain/tabletop/terrain';
 import { TextNote } from '@axe/domain/tabletop/text-note';
 import { WhiteBoard } from '@axe/domain/tabletop/white-board';
+import { lookBy, setSeatDisplay } from '@axe/testing/seat-view';
 import { TEST_PROVIDERS } from '@axe/testing/test-providers';
 import { waitFor } from '@axe/testing/wait-for';
 
@@ -579,7 +580,7 @@ describe('TabletopService', () => {
       const service = TestBed.inject(TabletopService);
       expect(service.mode2d()).toBe(false);
 
-      TestBed.inject(ViewModePreferenceService).choose('flat');
+      lookBy('flat');
 
       expect(service.mode2d()).toBe(true);
     });
@@ -593,16 +594,18 @@ describe('TabletopService', () => {
       ['flat', true, true],
       ['isometric', false, false],
       ['isometric', true, false],
+      ['tabletop', false, true],
+      ['tabletop', true, true],
     ] as const)(
       'gives a seat asking for %s over a table recommending flat %s an effective 2D of %s',
       async (seat, recommendsFlat, effective) => {
         const service = TestBed.inject(TabletopService);
         table.mode2d = recommendsFlat;
-        TestBed.inject(ViewModePreferenceService).choose(seat);
+        lookBy(seat);
         await new Promise((resolve) => setTimeout(resolve, 20));
 
-        expect(service.recommendsFlat()).toBe(recommendsFlat);
-        expect(service.seatViewMode()).toBe(seat);
+        expect(service.viewRecommendation().view).toBe(recommendsFlat ? 'flat' : 'perspective');
+        expect(service.seenView().follows).toBe(seat === 'auto');
         expect(service.mode2d()).toBe(effective);
       }
     );
@@ -622,7 +625,7 @@ describe('TabletopService', () => {
 
     it('drops the perspective for a seat looking isometrically, whatever the table asks', async () => {
       const service = TestBed.inject(TabletopService);
-      TestBed.inject(ViewModePreferenceService).choose('isometric');
+      lookBy('isometric');
 
       expect(service.isometric()).toBe(true);
       expect(service.orthographicProjection()).toBe(true);
@@ -636,12 +639,12 @@ describe('TabletopService', () => {
 
       expect(service.display().multiAngleEnabled).toBe(true);
 
-      TestBed.inject(TabletopDisplayPreferenceService).set({ multiAngleEnabled: false });
+      setSeatDisplay({ multiAngleEnabled: false });
 
       expect(service.display().multiAngleEnabled).toBe(false);
       expect(service.display().multiAngleTickerEnabled).toBe(true);
 
-      TestBed.inject(TabletopDisplayPreferenceService).forget();
+      TestBed.inject(SeatViewPreferenceService).update((choice) => forgettingFine(choice, 'perspective'));
 
       expect(service.display().multiAngleEnabled).toBe(true);
     });

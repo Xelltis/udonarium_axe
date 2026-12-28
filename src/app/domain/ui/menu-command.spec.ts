@@ -185,9 +185,14 @@ describe('the table of what a menu can do', () => {
     it('leaves a small menu open behind a switch of this seat, and closes it behind anything else', () => {
       const stays = (key: string) => MENU_COMMANDS.find((command) => command.key === key)?.stays === true;
 
-      expect(['theme', 'language', 'motion', 'renderLite', 'viewMode'].every(stays)).toBe(true);
+      expect(['theme', 'language', 'motion', 'renderLite', 'seatViewFlat'].every(stays)).toBe(true);
       expect(['widgetClock', 'widgetMiniPlayer', 'widgetPlToolbar'].every(stays)).toBe(true);
       expect(['skin', 'inventory', 'zipLoad', 'handRail', 'visualNovel', 'useMobileLayout'].some(stays)).toBe(false);
+    });
+
+    it('finds the window of the view by the name its switch once went by, as menus and hotbars may still hold it', () => {
+      expect(menuCommandOf('viewMode')).toBe(menuCommandOf('tabletopDisplay'));
+      expect(menuCommandOf('viewMode')?.action).toEqual({ kind: 'panel', panel: 'tabletopDisplay' });
     });
 
     it('keeps the names the tests reached the drawer by before it was arranged', () => {

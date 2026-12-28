@@ -22,7 +22,7 @@ import { TableFocusService } from '@axe/application/tabletop/table-focus.service
 import { TabletopService } from '@axe/application/tabletop/tabletop.service';
 import { VisionService } from '@axe/application/tabletop/vision.service';
 import { TurnOrderService } from '@axe/application/turn/turn-order.service';
-import { ViewModePreferenceService } from '@axe/application/ui/view-mode-preference.service';
+import { SeatViewPreferenceService } from '@axe/application/ui/seat-view-preference.service';
 import { handOrder$, partyOrder$ } from '@axe/core/event/domain-events';
 import { getMyPeerId } from '@axe/core/network/peer-context-source';
 import { ObjectStore } from '@axe/core/sync/object-store';
@@ -34,6 +34,7 @@ import { Party } from '@axe/domain/party/party';
 import { PeerCursor } from '@axe/domain/peer/peer-cursor';
 import { PeerRole } from '@axe/domain/peer/peer-role';
 import { piecesByKey } from '@axe/domain/scene/scene-cast';
+import { ISOMETRIC_RECOMMENDATION } from '@axe/domain/tabletop/seat-view';
 import { Terrain } from '@axe/domain/tabletop/terrain';
 import { TurnState } from '@axe/domain/tabletop/turn-state';
 
@@ -75,7 +76,7 @@ export class AdventureDeskService {
   private readonly warden = inject(AdventureWardenService);
   private readonly vision = inject(VisionService);
   private readonly tabletop = inject(TabletopService);
-  private readonly viewMode = inject(ViewModePreferenceService);
+  private readonly seatView = inject(SeatViewPreferenceService);
   private readonly focus = inject(TableFocusService);
 
   private readonly run = inject(AdventureRunService).run;
@@ -133,7 +134,7 @@ export class AdventureDeskService {
       for (const timer of [this.lookTimer, this.openingTimer]) if (timer !== null) clearTimeout(timer);
       this.follow(null);
       this.vision.exploresWith.set(null);
-      this.viewMode.suggest(null);
+      this.seatView.suggest(null);
     });
   }
 
@@ -149,7 +150,7 @@ export class AdventureDeskService {
    * way of looking, and the party in the middle of it as the seat first comes to it.
    */
   private show(run: DungeonRun | null): void {
-    this.viewMode.suggest(run ? 'isometric' : null);
+    this.seatView.suggest(run ? ISOMETRIC_RECOMMENDATION : null);
     const floor = run ? `${run.identifier} ${run.floor}` : this.shownFloor;
     if (!run || floor === this.shownFloor) return;
     const named = piecesByKey(this.store.getObjects<GameCharacter>(GameCharacter));

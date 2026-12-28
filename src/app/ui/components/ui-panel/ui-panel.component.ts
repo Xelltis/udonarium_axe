@@ -19,7 +19,7 @@ import {
 } from '@angular/core';
 import { TRANSLATE_FN } from '@axe/application/i18n/translate.token';
 import { PointerDeviceService } from '@axe/application/input/pointer-device.service';
-import { TabletopDisplayService } from '@axe/application/tabletop/tabletop-display.service';
+import { TabletopService } from '@axe/application/tabletop/tabletop.service';
 import { type ContextMenuAction, ContextMenuService } from '@axe/application/ui/context-menu.service';
 import { KeyboardInsetService } from '@axe/application/ui/keyboard-inset.service';
 import { CARD_STACK_LIST_COMPONENT, CHAT_PORTRAIT_LOADER } from '@axe/application/ui/overlay-components';
@@ -113,7 +113,7 @@ export class UIPanelComponent implements PanelFrame, PanelDropFrame, PanelTabsFr
   private readonly destroyRef = inject(DestroyRef);
   private readonly injector = inject(Injector);
   private readonly viewport = inject(ViewportService);
-  private readonly tabletopDisplay = inject(TabletopDisplayService);
+  private readonly tabletop = inject(TabletopService);
   private readonly panelTransparency = inject(PanelTransparencyService);
   private readonly panelDrag = inject(PanelDragService);
   private readonly dock = inject(PanelDockService);
@@ -1008,7 +1008,7 @@ export class UIPanelComponent implements PanelFrame, PanelDropFrame, PanelTabsFr
     computation: (alone, previous) => !alone && (previous?.value ?? false),
   });
   /** The turn button is part of the flat-screen work, so it waits to be asked for. */
-  readonly showsRotation = computed(() => this.tabletopDisplay.settings().panelRotationEnabled);
+  readonly showsRotation = computed(() => this.tabletop.display().panelRotationEnabled);
 
   readonly rotationDegrees = signal<PanelRotationDegrees>(0);
 

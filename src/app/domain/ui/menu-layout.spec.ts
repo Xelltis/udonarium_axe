@@ -155,6 +155,7 @@ describe('how a menu is arranged', () => {
         'chat',
         'voiceCall',
         'roomSettings',
+        'tabletopDisplay',
         'table',
         'gameResources',
         'media',
@@ -175,7 +176,7 @@ describe('how a menu is arranged', () => {
       const fitting = MENU_COMMANDS.filter((command) => menuCommandFits(command, 'fab'))
         .filter((command) => command.key === 'minigames' || !aGame(command))
         .map((command) => command.key)
-        .filter((key) => !key.startsWith('topDown'));
+        .filter((key) => !key.startsWith('topDown') && !key.startsWith('seatView'));
 
       expect([...placed].sort()).toEqual([...fitting].sort());
     });
@@ -184,12 +185,11 @@ describe('how a menu is arranged', () => {
       const commandsOf = (id: string) =>
         (DEFAULT_MENU_LAYOUTS.fab.nodes.find((node) => node.id === id) as MenuGroup).items.map((item) => item.command);
 
-      expect(commandsOf('table').slice(0, 8)).toEqual([
+      expect(commandsOf('table').slice(0, 7)).toEqual([
         'tableSetting',
         'scene',
         'mapEditor',
         'dungeonGenerator',
-        'tabletopDisplay',
         'visualNovel',
         'firstPersonView',
         'ruler',
@@ -210,7 +210,7 @@ describe('how a menu is arranged', () => {
         'startRoomKeep',
         'startRoomForget',
       ]);
-      expect(commandsOf('display').slice(0, 3)).toEqual(['viewMode', 'theme', 'skin']);
+      expect(commandsOf('display').slice(0, 2)).toEqual(['theme', 'skin']);
     });
 
     it('sets what came later in the small menu it belongs to, the switch of docking beside the dense layout', () => {

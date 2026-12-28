@@ -143,13 +143,4 @@ describe('RoomSettingsAccessService', () => {
 
     expect(parts).toEqual([]);
   });
-
-  it('writes what this screen alone shows whoever is reading', () => {
-    PeerCursor.myCursor.role = PeerRole.Guest;
-    const ticker = access.displayField('multiAngleTickerPixelsPerSecond', Number);
-
-    ticker.value = '90' as never;
-
-    expect(ticker.value).toBe(90);
-  });
 });

@@ -10,8 +10,8 @@ import {
   viewChild,
 } from '@angular/core';
 import { TRANSLATE_FN } from '@axe/application/i18n/translate.token';
+import { SeatViewService } from '@axe/application/tabletop/seat-view.service';
 import { TabletopService } from '@axe/application/tabletop/tabletop.service';
-import { TabletopDisplayService } from '@axe/application/tabletop/tabletop-display.service';
 import { DisplayCalibrationService } from '@axe/application/ui/display-calibration.service';
 import { ModalService } from '@axe/application/ui/modal.service';
 import { capturePointer, releasePointer } from '@axe/core/input/pointer-capture';
@@ -51,7 +51,7 @@ export class DisplayCalibrationComponent {
   private readonly modalService = inject(ModalService);
   private readonly calibration = inject(DisplayCalibrationService);
   private readonly tabletop = inject(TabletopService);
-  private readonly tabletopDisplay = inject(TabletopDisplayService);
+  private readonly seatView = inject(SeatViewService);
   private readonly t = inject(TRANSLATE_FN);
   private readonly destroyRef = inject(DestroyRef);
 
@@ -173,7 +173,7 @@ export class DisplayCalibrationComponent {
   /** The reader says the card matches; this is the whole result of the exercise. */
   confirm(): void {
     this.calibration.calibrateFromCardRun(this.framePx(), this.cards());
-    this.tabletopDisplay.set({ cellMm: clampCellMm(this.cellMm()) });
+    this.seatView.setCellMm(clampCellMm(this.cellMm()));
     this.calibration.setRealSizeEnabled(true);
     this.modalService.resolve(true);
   }

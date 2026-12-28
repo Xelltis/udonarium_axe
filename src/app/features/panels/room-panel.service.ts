@@ -940,10 +940,8 @@ export class RoomPanelService {
       case 'tabletopDisplay':
         return {
           load: () =>
-            import('@axe/features/tabletop/tabletop-display-setting/tabletop-display-setting.component').then(
-              (m) => m.TabletopDisplaySettingComponent
-            ),
-          option: { width: 480, height: 640, minWidth: 380, minHeight: 420 },
+            import('@axe/features/tabletop/seat-view/seat-view-panel.component').then((m) => m.SeatViewPanelComponent),
+          option: { width: 480, height: 460, minWidth: 340, minHeight: 320 },
         };
       case 'skin':
         return {
