@@ -566,6 +566,41 @@ describe('GameTableComponent', () => {
       expect(component.gestureService.orthographicProjection).toBe(false);
     });
 
+    it('stands the table up as it leaned corner on, where it was laid flat from there', async () => {
+      lookBy('isometric');
+      await fixture.whenStable();
+      component.gestureService.setTransform(0, 0, 0, -10, 0, 7);
+      const before = component.gestureService.facing();
+      expect(before.rotateX).toBe(45);
+
+      lookBy('flat');
+      await fixture.whenStable();
+      expect(component.gestureService.facing()).toEqual({ rotateX: 0, rotateZ: 0 });
+
+      lookBy('perspective');
+      await fixture.whenStable();
+      expect(component.gestureService.tableView()).toMatchObject({ ...before, orthographic: false });
+    });
+
+    it('leans along the table and lies flat over it, whichever ways it was looked at before', async () => {
+      const ways = ['perspective', 'isometric', 'flat', 'tabletop'] as const;
+      const wrong: string[] = [];
+      component.gestureService.setTransform(0, 0, 0, -15, 0, 20);
+      for (const first of ways) {
+        for (const second of ways) {
+          for (const third of ways) {
+            for (const way of [first, second, third]) {
+              lookBy(way);
+              await fixture.whenStable();
+              const lies = component.gestureService.viewRotateX === 0;
+              if (lies !== (way === 'flat' || way === 'tabletop')) wrong.push(`${first} ${second} ${third}: ${way}`);
+            }
+          }
+        }
+      }
+      expect(wrong).toEqual([]);
+    });
+
     it('looks from above a corner where this reader asks for it, and is turned and tilted by hand from there', async () => {
       component.currentTable.mode2d = true;
       lookBy('isometric');

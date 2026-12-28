@@ -122,9 +122,9 @@ export class TableViewMode {
       this.syncLock();
       return;
     }
-    this.from.gesture.leaveIsometric(enabled);
     const wasFlat = this.lastMode2dTableId !== null;
     if (enabled && !wasFlat) this.beforeFlat = this.from.gesture.facing();
+    this.from.gesture.leaveIsometric(enabled);
     const enteredMode2d = enabled && this.lastMode2dTableId !== this.from.table().identifier;
     this.lastMode2dTableId = enabled ? this.from.table().identifier : null;
     const orthographicProjection = enabled && this.from.tabletop.orthographicProjection();
