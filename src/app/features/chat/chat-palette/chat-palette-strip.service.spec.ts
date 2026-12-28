@@ -41,6 +41,7 @@ describe('ChatPaletteStripService', () => {
       tab: () => '',
       speaker: () => '',
       speakAs: vi.fn(),
+      speakAlong: vi.fn(),
       mayTake: () => true,
       putLineAwayByKey: vi.fn(),
       switchTabByKey: vi.fn(),

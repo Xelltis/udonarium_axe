@@ -6,17 +6,20 @@ import {
   Component,
   computed,
   DestroyRef,
+  effect,
   ElementRef,
   inject,
   Injector,
   input,
   output,
   signal,
+  untracked,
   viewChild,
 } from '@angular/core';
 import { PieceNameService } from '@axe/application/character/piece-name.service';
 import type { PaletteLinePicked } from '@axe/application/chat/chat-palette-registry.service';
 import { TRANSLATE_FN } from '@axe/application/i18n/translate.token';
+import { RolePermissionService } from '@axe/application/permission/role-permission.service';
 import { ObjectChangeService } from '@axe/application/sync/object-change.service';
 import { VisionService } from '@axe/application/tabletop/vision.service';
 import { TurnOrderService } from '@axe/application/turn/turn-order.service';
@@ -66,6 +69,7 @@ export class ChatPalettePaneComponent {
   private readonly vision = inject(VisionService);
   private readonly injector = inject(Injector);
   private readonly contextMenu = inject(ContextMenuService);
+  private readonly rolePermission = inject(RolePermissionService);
   protected readonly names = inject(PieceNameService);
   private readonly t = inject(TRANSLATE_FN);
 
@@ -83,6 +87,12 @@ export class ChatPalettePaneComponent {
 
   /** Whom the box is to speak as: the piece whose palette is turned to, or this seat itself again. */
   readonly speakAs = output<string>();
+
+  /**
+   * Whom the box is to go on speaking as, by the reader turning from the palette of the piece it speaks as
+   * to another: told apart from {@link speakAs}, as nobody asked for the box to write in it.
+   */
+  readonly speaksAlong = output<string>();
 
   /** A line to say, pressed. */
   readonly picked = output<PaletteLinePicked>();
@@ -107,6 +117,7 @@ export class ChatPalettePaneComponent {
 
   constructor() {
     inject(DestroyRef).onDestroy(() => this.closePieces());
+    effect(() => this.speakAlong(this.speaker(), this.desk().turned()?.piece.identifier ?? null));
     afterRenderEffect(() => {
       this.desk().turned();
       this.pieceTabs()
@@ -159,6 +170,19 @@ export class ChatPalettePaneComponent {
     if (speaker === null || !piece) return null;
     return { identifier: piece.identifier, name: this.names.shown(piece), speaking: speaker === piece.identifier };
   });
+
+  /**
+   * Has a game master who speaks as the piece whose palette was turned to speak as the one turned to now. A
+   * player speaks as whichever palette they turn to of itself (see `PaletteDesk.voice`), and a game master
+   * who speaks as themselves goes on doing so, to roll for one piece after another over what they are telling.
+   */
+  private speakAlong(speaker: string | null, turned: string | null): void {
+    const { spokenAs } = this.desk();
+    if (speaker === null || turned === null || !this.rolePermission.isGameMaster()) return;
+    const goesAlong = speaker !== turned && speaker === untracked(spokenAs);
+    if (goesAlong) this.speaksAlong.emit(turned);
+    spokenAs.set(goesAlong || speaker === turned ? turned : '');
+  }
 
   /** Has the box speak as the piece whose palette is turned to, or as this seat again where it does. */
   protected toggleVoice({ identifier, speaking }: { identifier: string; speaking: boolean }): void {

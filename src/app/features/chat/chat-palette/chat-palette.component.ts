@@ -121,6 +121,13 @@ export class ChatPaletteComponent {
     else this.sendFrom.set(identifier);
   }
 
+  /** Has the box the lines go into go on speaking as the piece turned to; see `ChatPalettePaneComponent.speaksAlong`. */
+  protected speakAlong(identifier: string): void {
+    const chat = this.chat();
+    if (chat) chat.speakAlong(identifier);
+    else this.sendFrom.set(identifier);
+  }
+
   /** The dice bot this seat holds for its own lines, shared with the chat window. */
   get gameType(): string {
     return this.chatMessageService.gameType || PLAIN_GAME_TYPE;

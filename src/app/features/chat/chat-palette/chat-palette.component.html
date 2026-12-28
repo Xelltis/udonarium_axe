@@ -8,6 +8,7 @@
   [pressed]="pressed()"
   [speaker]="chat()?.speaker() ?? sendFrom()"
   (speakAs)="speak($event)"
+  (speaksAlong)="speakAlong($event)"
   (picked)="pressLine($event)"
   (said)="sayLine($event)"
   (pickedByKey)="takeLine($event)"

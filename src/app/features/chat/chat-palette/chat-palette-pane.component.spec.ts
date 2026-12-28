@@ -4,6 +4,7 @@ import { ContextMenuService } from '@axe/application/ui/context-menu.service';
 import { ObjectStore } from '@axe/core/sync/object-store';
 import { GameCharacter } from '@axe/domain/character/game-character';
 import { PeerCursor } from '@axe/domain/peer/peer-cursor';
+import { PeerRole } from '@axe/domain/peer/peer-role';
 import { ChatPalettePaneComponent } from '@axe/features/chat/chat-palette/chat-palette-pane.component';
 import { PaletteDesk } from '@axe/features/chat/chat-palette/palette-desk';
 import { measureScrolled } from '@axe/testing/list-room';
@@ -136,6 +137,102 @@ describe('ChatPalettePaneComponent', () => {
     button()!.click();
 
     expect(told).toEqual([goblin.identifier, PeerCursor.myCursor.identifier]);
+  });
+
+  describe('spoken as by a game master', () => {
+    const me = () => PeerCursor.myCursor.identifier;
+    let along: string[];
+
+    /** Has the box speak as whoever it is told to go on speaking as, as the window does. */
+    function speakAs(identifier: string): void {
+      fixture.componentRef.setInput('speaker', identifier);
+      fixture.detectChanges();
+    }
+
+    function open(...pieces: GameCharacter[]): void {
+      for (const one of pieces) desk.open(one.identifier);
+      fixture.detectChanges();
+    }
+
+    beforeEach(() => {
+      PeerCursor.myCursor.role = PeerRole.GameMaster;
+      along = [];
+      component.speaksAlong.subscribe((identifier) => {
+        along.push(identifier);
+        fixture.componentRef.setInput('speaker', identifier);
+      });
+      speakAs(me());
+    });
+
+    it('has the piece turned to spoken as from then on, whichever way it is turned to', () => {
+      const [goblin, golem, sprite] = ['ゴブリン', 'ゴーレム', '精霊'].map((name) => piece(name, `2d6 ${name}`));
+      open(golem, goblin);
+      speakAs(goblin.identifier);
+      expect(along).toEqual([]);
+
+      pieces()[0].click();
+      fixture.detectChanges();
+      open(sprite);
+      desk.putAway(sprite.identifier);
+      fixture.detectChanges();
+
+      expect(along).toEqual([golem.identifier, sprite.identifier, goblin.identifier]);
+    });
+
+    it('goes from one of a crowd to another', () => {
+      const [a, b] = ['ゴブリンA', 'ゴブリンB'].map((name) => piece(name, '2d6 攻撃'));
+      open(a);
+      speakAs(a.identifier);
+
+      all('[data-testid="palette-crowd-member"]')[1].click();
+      fixture.detectChanges();
+
+      expect(along).toEqual([b.identifier]);
+    });
+
+    it('goes on with a palette got out while they were all out of view', () => {
+      const [goblin, golem] = ['ゴブリン', 'ゴーレム'].map((name) => piece(name, `2d6 ${name}`));
+      open(goblin);
+      speakAs(goblin.identifier);
+      fixture.destroy();
+      desk.open(golem.identifier);
+
+      const again = TestBed.createComponent(ChatPalettePaneComponent);
+      const told: string[] = [];
+      again.componentInstance.speaksAlong.subscribe((identifier) => told.push(identifier));
+      again.componentRef.setInput('desk', desk);
+      again.componentRef.setInput('speaker', goblin.identifier);
+      again.detectChanges();
+
+      expect(told).toEqual([golem.identifier]);
+      again.destroy();
+    });
+
+    it('leaves the game master speaking as themselves, or as another piece they chose', () => {
+      const [goblin, golem, sprite] = ['ゴブリン', 'ゴーレム', '精霊'].map((name) => piece(name, `2d6 ${name}`));
+      open(goblin, golem);
+      pieces()[0].click();
+      fixture.detectChanges();
+      expect(along).toEqual([]);
+
+      speakAs(goblin.identifier);
+      speakAs(sprite.identifier);
+      pieces()[1].click();
+      fixture.detectChanges();
+      speakAs(goblin.identifier);
+
+      expect(along).toEqual([]);
+    });
+
+    it('tells a player nothing, whose palettes say of themselves who speaks', () => {
+      PeerCursor.myCursor.role = PeerRole.Player;
+      const [goblin, golem] = ['ゴブリン', 'ゴーレム'].map((name) => piece(name, `2d6 ${name}`));
+      open(goblin);
+      speakAs(goblin.identifier);
+      open(golem);
+
+      expect(along).toEqual([]);
+    });
   });
 
   it('marks the piece whose turn it is, and the one of a crowd', () => {

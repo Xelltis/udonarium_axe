@@ -49,6 +49,13 @@ export class PaletteDesk {
   private readonly held = signal<readonly string[]>([]);
   private readonly turnedTo = signal('');
 
+  /**
+   * The piece the window speaks as by its palette being turned to, by its identifier, for a game master to
+   * go on speaking as the piece turned to next; empty while they speak as anyone else. Kept while the
+   * palettes are out of view, when one may be got out from elsewhere.
+   */
+  readonly spokenAs = signal('');
+
   /** The crowds a line is said as every one of, rather than as the one turned to, by what they are called. */
   private readonly saidByAll = signal<ReadonlySet<string>>(new Set());
 

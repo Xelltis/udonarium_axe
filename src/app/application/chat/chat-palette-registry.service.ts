@@ -31,6 +31,8 @@ export interface PaletteLineTaker {
   speaker(): string;
   /** Has it speak as a piece, or as this seat itself. */
   speakAs(identifier: string): void;
+  /** Has it speak as a piece turned to, without asking for its box to be written in. */
+  speakAlong(identifier: string): void;
   /** Whether lines may be said there now: whether this seat may speak in that tab. */
   mayTake(): boolean;
   /** Puts a line in the box away unsent, as Escape asks for wherever the keys are. */
