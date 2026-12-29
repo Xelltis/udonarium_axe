@@ -1,3 +1,55 @@
+## [1.98.0](https://github.com/Xelltis/udonarium_axe/compare/v1.97.0...v1.98.0) (2026-12-29)
+
+### ✨ Features
+
+* **bug-report:** write up a problem with the version, the setup and the recent errors in it ([548c015](https://github.com/Xelltis/udonarium_axe/commit/548c0158654b016c9feb832fa81f7eb8b7ba4260))
+* **campaign:** keep a campaign in a book, and begin each session where the last one ended ([e44448d](https://github.com/Xelltis/udonarium_axe/commit/e44448dadc2905194d73dbd2cd895d78f4f82af5))
+* **handheld:** hold a hand, a sheet and a palette on a phone beside the large screen ([58e5fd9](https://github.com/Xelltis/udonarium_axe/commit/58e5fd977069ebfe9f94073a497010eb74ed709b))
+* **handout:** hand each player the secret of their role, and nobody else ([630d49c](https://github.com/Xelltis/udonarium_axe/commit/630d49cfdf47343c5795880de649249021f4d0b1))
+* **offline:** open again without a connection, and be put among the apps of the device ([1309035](https://github.com/Xelltis/udonarium_axe/commit/1309035d9616f4909ea3e67794b4a17b9fc23b79))
+* **play-by-post:** play a table over days, with deadlines, a card of what was missed, and notices ([bd37b16](https://github.com/Xelltis/udonarium_axe/commit/bd37b16479490bd1715286eeb6c0eae5973a3483))
+* **play-by-post:** stop the notices of a browser as its account is logged out or deleted ([792991c](https://github.com/Xelltis/udonarium_axe/commit/792991c345b563180c8d0f9e98d2d7dc1002e69c))
+* **replay:** show a replay by a link, on a page that does nothing else ([1af31db](https://github.com/Xelltis/udonarium_axe/commit/1af31dbf1332c27fa9331e8d3396dcd85298f6c8))
+* **safety:** let anyone who plays stop the table without a name ([3c64ee0](https://github.com/Xelltis/udonarium_axe/commit/3c64ee0cd34d32fbbf0b26cf9cf2af3db9022c4c))
+* **safety:** say what a room server keeps back of who gave a signal ([a26b1de](https://github.com/Xelltis/udonarium_axe/commit/a26b1de004fea1df6b893f39d77611e884abb20d))
+* **scenario-share:** find a scenario on a list and open it from there ([4e9e749](https://github.com/Xelltis/udonarium_axe/commit/4e9e7493f0bcf1d7ec57644a51d435e8a440bbbf))
+* **scenario-share:** hand round two scenarios to begin with ([b7b53f5](https://github.com/Xelltis/udonarium_axe/commit/b7b53f58f8f2101740f7479ee03abc2eacef0a30))
+* **scenario-share:** read a scenario of another site, and what is said of it on its cover ([0c3be15](https://github.com/Xelltis/udonarium_axe/commit/0c3be151d1d5ab6f7cf1a3d0adac5a6924ea6afe))
+* **scenario-share:** start a scenario from a link, and hand one round ([ea4fd99](https://github.com/Xelltis/udonarium_axe/commit/ea4fd995d256ab34f55a7ad5c9acbdcdbf06676d))
+* **schedule:** settle the next session in the room, by dates everyone answers ([9e82b03](https://github.com/Xelltis/udonarium_axe/commit/9e82b031fd74f68c7f3ae715e5d4d36cf5fa58ea))
+* **server:** speak version 12 to the room server ([c781b48](https://github.com/Xelltis/udonarium_axe/commit/c781b484de044c3b23301def616d69a737fffffb))
+* **stage-plan:** run a session through its steps by the clock ([821aa52](https://github.com/Xelltis/udonarium_axe/commit/821aa529c1bcbbcfe7845bb0d051195354302123))
+* **vote:** ask those who are not here at a table kept for days ([aaf3dc5](https://github.com/Xelltis/udonarium_axe/commit/aaf3dc5bb3092d36a021ebfc4bbfacb5e6415415))
+* **vote:** list those who are not here in the menu, and see their vote to its end ([8bc13be](https://github.com/Xelltis/udonarium_axe/commit/8bc13be78d8e9196035d022848f20789a218c7d5))
+* **yoki:** lay a room out for a session settled in Yoki ([29de6a2](https://github.com/Xelltis/udonarium_axe/commit/29de6a2247f83fc3c8eeff70e0b419359854e276))
+
+### 🐛 Bug Fixes
+
+* **ai-link:** roll the first dice an AI asks for ([b5a5187](https://github.com/Xelltis/udonarium_axe/commit/b5a5187cd1b45fd148a5dc65ba90072dff1b32f4))
+* **handheld:** keep a phone in the seat its code lets it into on a room server ([4713d89](https://github.com/Xelltis/udonarium_axe/commit/4713d89ca393203e77ce4c1cce7d886981c7a492))
+* **tabletop:** give a move up by its key though a setting just ticked has the focus ([c9f070d](https://github.com/Xelltis/udonarium_axe/commit/c9f070d5ab7fb440c3848008d489c43cb21eb3f4))
+* **ui:** show menus opened at the foot of a panel whole ([2f2cde8](https://github.com/Xelltis/udonarium_axe/commit/2f2cde8d729c5badd4e382c7909145fcafd8ad9a))
+
+### 📝 Documentation
+
+* **website:** say in the notes of v1.98.0 where each feature is and what those before it see ([6c8ccd1](https://github.com/Xelltis/udonarium_axe/commit/6c8ccd14f9232d28452fd47a05fd04597f639744))
+* **website:** write the release notes of v1.98.0 ([95cc974](https://github.com/Xelltis/udonarium_axe/commit/95cc9741c48cc80ad32a31ecd3eaca3968abd45f))
+
+### ✅ Tests
+
+* **scenario-share:** open a scenario with markup hidden behind every word of it ([b20386e](https://github.com/Xelltis/udonarium_axe/commit/b20386eca82cb78df0d7d868c1423309ab3b5874))
+* **scenario-share:** say why the door of a scenario stands by the window ([9e7fb0e](https://github.com/Xelltis/udonarium_axe/commit/9e7fb0e16223519df31584971e1a15d0564d5295))
+* **server:** play with phones, kept rooms, handouts and the signal on a room server ([a042598](https://github.com/Xelltis/udonarium_axe/commit/a0425986be96094ef4a6d2463fd5a87c1372013d))
+* **ui:** give the size of the window back as it was after each spec that sets it ([6af18e7](https://github.com/Xelltis/udonarium_axe/commit/6af18e7642aa274aabf5bf7b7f85f486b36bc883))
+
+### 🤖 CI
+
+* **release:** keep a stable release for those who host the app beside the newest one ([c42b43b](https://github.com/Xelltis/udonarium_axe/commit/c42b43bb24f9b744010e053f4da0ab535169518d))
+
+### 🧹 Chore
+
+* **deps:** take the fonts of the chat up to 6, with every file they come in ([83c65a1](https://github.com/Xelltis/udonarium_axe/commit/83c65a193932d5aa438734f33d8c05a3338e6ef6))
+
 ## [1.97.0](https://github.com/Xelltis/udonarium_axe/compare/v1.96.1...v1.97.0) (2026-12-28)
 
 ### ✨ Features
