@@ -1,0 +1,10 @@
+{
+  "id": "axe.auto-initiative",
+  "name": "行動値の自動振り",
+  "version": "1.0.0",
+  "author": "Udonarium Axe",
+  "description": "選んだコマの行動値をまとめて振り、キャラクターシートに書き込みます。",
+  "entry": "index.html",
+  "tools": ["list_pieces", "roll_dice", "set_sheet_value"],
+  "hosts": []
+}

@@ -28,6 +28,20 @@ export function spotBeside(anchor: SpotRect, size: SpotSize, viewport: SpotSize)
   };
 }
 
+/**
+ * Where a panel opened from another belongs that is to be read together with it: at its right, or at its left where there
+ * is no room there, level with its top and never off the edge of the screen.
+ */
+export function spotAlongside(anchor: SpotRect, size: SpotSize, viewport: SpotSize): { left: number; top: number } {
+  const atRight = anchor.right + MARGIN;
+  const atLeft = anchor.left - size.width - MARGIN;
+  const fits = atRight + size.width + MARGIN <= viewport.width;
+  return {
+    left: clamp(fits || atLeft < MARGIN ? atRight : atLeft, viewport.width, size.width),
+    top: clamp(anchor.top, viewport.height, size.height),
+  };
+}
+
 function clamp(value: number, room: number, length: number): number {
   return Math.round(Math.max(MARGIN, Math.min(value, Math.max(MARGIN, room - length - MARGIN))));
 }

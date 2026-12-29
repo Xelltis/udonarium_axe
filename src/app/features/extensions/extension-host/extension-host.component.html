@@ -1,0 +1,15 @@
+@if (!isLet()) {
+  <p class="text-ui-muted m-auto p-6 text-center text-[13px]/relaxed" data-testid="extension-not-let">
+    {{ 'feature.extensions.notLet' | transloco }}
+  </p>
+} @else if (stopped(); as why) {
+  <div class="m-auto flex flex-col items-center gap-3 p-6 text-center" data-testid="extension-stopped">
+    <p class="text-ui-warning m-0 text-[13px]/relaxed" role="alert">
+      {{ 'feature.extensions.stopped.' + why | transloco }}
+    </p>
+    <button type="button" class="m-0 cursor-pointer px-4 py-1.5 text-[13px]" (click)="start()">
+      {{ 'feature.extensions.startAgain' | transloco }}
+    </button>
+  </div>
+}
+<div #stage class="min-h-0 flex-1" data-testid="extension-stage" [class.hidden]="!isLet() || stopped()"></div>

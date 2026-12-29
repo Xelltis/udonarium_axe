@@ -62,6 +62,7 @@ Udonarium Axeが**追加**または**大きく拡張・再設計**した機能�
 | [スイッチ](features/board-switch.md)       | 卓の物と地形の面のスイッチ、動作、伏せた物と写し、GMの印                     |
 | [マップ生成](features/map-generator.md)    | ダンジョン、フィールド、市街、村と砦、戦場                                   |
 | [AI連携（MCP）](features/ai-link.md)       | AIに部屋を読ませ操作させるブリッジと道具                                     |
+| [拡張機能](features/extensions.md)         | ほかの人が書いたページを切り離して動かす仕組みと許可                         |
 | [AI GM](features/ai-gm.md)                 | ブリッジがClaude APIを呼び、GMの席を任せる仕組み                             |
 
 ## 保存と記録

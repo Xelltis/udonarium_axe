@@ -18,6 +18,7 @@ describe('the keys the app keeps settings under in the browser', () => {
       campaignOpen: 'axe.campaign.open',
       pushManner: 'axe.push.manner',
       pushRooms: 'axe.push.rooms',
+      extensionsStopped: 'axe.extensions.stopped',
       handheldChanges: 'axe.handheld.changes',
       handheldCodes: 'axe.handheld.codes',
       handheldPass: 'axe.handheld.pass',

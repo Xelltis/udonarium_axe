@@ -10301,6 +10301,12 @@
           "summary": "Give each turn a deadline, and see on one card what was said and whose turn passed while you were away. With a server that supports it, notifications reach you even while the page is closed.",
           "way": "“Deadline of a turn” on the Battle tab of the room settings",
           "keywords": "play by post asynchronous deadline notification push away days long"
+        },
+        "extensions": {
+          "name": "Extensions",
+          "summary": "Add small tools made by others as panels. You choose what each may do as you add it.",
+          "way": "“Extensions” under “Game resources” in the menu",
+          "keywords": "plugin add-on addon tool script custom JavaScript"
         }
       }
     },
@@ -17259,6 +17265,56 @@
       "is": "This room is kept for {{days}} days after the last one leaves.",
       "notices": "Notification settings",
       "full": "There is no room for another kept room. An ordinary room can still be made."
+    },
+    "extensions": {
+      "title": "Extensions",
+      "none": "No extensions yet.",
+      "address": "Address of an extension",
+      "bring": "Fetch",
+      "fromFile": "From a file",
+      "careful": "Add only what somebody you trust has made. What you allow it to do reaches the room as if you did it.",
+      "start": "Open",
+      "leave": "Change permissions",
+      "renew": "Fetch again",
+      "remove": "Remove",
+      "removeAsk": "Remove “{{name}}”?",
+      "add": "Add",
+      "save": "Save",
+      "leaveHint": "It can only do what is ticked. Whatever changes the room is not ticked to begin with.",
+      "tools": "What it can do",
+      "reads": "Reads only",
+      "writes": "Changes the room",
+      "hosts": "Sites it connects to",
+      "hostsHint": "It can exchange data only with the sites that are ticked.",
+      "unknown": "It asks for operations this Axe does not have: {{tools}}",
+      "stopAll": "Stop all extensions on this screen",
+      "roomRules": "Extensions allowed in this room (set by the GM)",
+      "listNone": "Add one yourself first to choose it here.",
+      "barred": "The GM has turned off extensions in this room.",
+      "notLet": "It cannot be used now. The GM has turned it off, or “Stop all” is on.",
+      "startAgain": "Start over",
+      "mode": {
+        "any": "Any",
+        "listed": "Only the chosen ones",
+        "none": "None"
+      },
+      "stopped": {
+        "unreadable": "The page of the extension could not be read.",
+        "wild": "It was stopped, as it tried to change the room more than 120 times in a minute."
+      },
+      "problem": {
+        "blocked": "It could not be read from its site, which may not let other pages read it.",
+        "gone": "There is nothing at that address.",
+        "refused": "The site did not hand over the file.",
+        "tooLarge": "It is too large. The limit is 20 MB.",
+        "missing": "This is no zip of an extension (it has no extension.json).",
+        "noId": "The id in extension.json is not in a usable form.",
+        "noEntry": "The page it opens with (entry) is not in the zip.",
+        "unusable": "The address cannot be read. Enter one that begins with https://.",
+        "release": "Files of a GitHub release cannot be read from other pages. Enter an address elsewhere.",
+        "unread": "It could not be read as a zip.",
+        "noRoom": "There is no room left in this browser."
+      }
     }
   },
   "app": {

@@ -1,0 +1,10 @@
+{
+  "id": "axe.hit-table",
+  "name": "命中表",
+  "version": "1.0.0",
+  "author": "Udonarium Axe",
+  "description": "目標値ごとの成功率を一覧で見て、そのまま判定を振ります。",
+  "entry": "index.html",
+  "tools": ["list_pieces", "roll_dice"],
+  "hosts": []
+}

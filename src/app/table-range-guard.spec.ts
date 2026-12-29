@@ -41,6 +41,8 @@ const WINDOW_SIZE_READERS: Readonly<Record<string, string>> = {
     'stands a tip over the pointer up from the foot of the window it is fixed to, kept within the range',
   'features/dungeon-run/way-tip/way-tip.component.ts':
     'stands a tip left of or over the pointer by the edge of the window it is fixed to, kept within the range',
+  'features/extensions/extensions-panel/extensions-panel.component.ts':
+    'opens an extension beside the panel, which may stand anywhere in the window',
   'features/first-person/first-person-view/first-person-view.component.ts':
     'stands in for its own box before that is measured',
   'features/hotbar/hotbar-bar/hotbar-bar.component.ts':
