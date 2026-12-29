@@ -18,7 +18,10 @@ import {
   uniqueName,
 } from './room-server';
 
-/** Has the browser give the page an address to be told at, as one with a push service does. */
+/**
+ * Has the browser give the page an address to be told at, as one with a push service does, by a worker that is there only
+ * a while after the page opened, as on the first visit.
+ */
 async function giveAddress(context: BrowserContext): Promise<void> {
   await context.addInitScript(() => {
     const base64url = (length: number) =>
@@ -38,8 +41,11 @@ async function giveAddress(context: BrowserContext): Promise<void> {
       subscribe: () => Promise.resolve(subscription),
       getSubscription: () => Promise.resolve(null),
     };
-    ServiceWorkerContainer.prototype.getRegistration = () =>
-      Promise.resolve({ pushManager } as unknown as ServiceWorkerRegistration);
+    const worker = { pushManager } as unknown as ServiceWorkerRegistration;
+    const later = performance.timeOrigin + 12_000;
+    const ready = new Promise((resolve) => setTimeout(() => resolve(worker), 12_000));
+    ServiceWorkerContainer.prototype.getRegistration = () => Promise.resolve(Date.now() < later ? undefined : worker);
+    Object.defineProperty(ServiceWorkerContainer.prototype, 'ready', { get: () => ready });
   });
 }
 

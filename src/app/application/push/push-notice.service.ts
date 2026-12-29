@@ -4,6 +4,7 @@ import { TRANSLATE_FN } from '@axe/application/i18n/translate.token';
 import { LoggerService } from '@axe/application/logging/logger.service';
 import { ObjectChangeService } from '@axe/application/sync/object-change.service';
 import { AwayNoticePreferenceService } from '@axe/application/ui/away-notice-preference.service';
+import { OfflineAppService } from '@axe/application/ui/offline-app.service';
 import { Network } from '@axe/core/network/network';
 import { readLocal, writeLocal } from '@axe/core/storage/local-preference';
 import { STORAGE_KEYS } from '@axe/core/storage/storage-keys';
@@ -35,18 +36,21 @@ export class PushNoticeService {
   private readonly language = inject(LanguageService);
   private readonly logger = inject(LoggerService);
   private readonly objectChange = inject(ObjectChangeService);
+  private readonly offlineApp = inject(OfflineAppService);
   private readonly t = inject(TRANSLATE_FN);
 
   private readonly rooms = signal<readonly string[]>(readRooms());
   private readonly held = signal<PushManner>(parsePushManner(readLocal(STORAGE_KEYS.pushManner)));
   private readonly permission = signal(this.window?.Notification?.permission ?? 'default');
   readonly manner = this.held.asReadonly();
+  /** How many times the server was to be told, by which one overtaken by another is known. */
+  private asked = 0;
 
   private readonly offer = computed(() => {
     this.objectChange.networkVersion();
     const key = Network.pushKey;
     const room = Network.roomKey;
-    return key && room ? { key, room } : null;
+    return key && room && !this.offlineApp.isBarred() ? { key, room } : null;
   });
   readonly state = computed<PushState>(() => {
     const offer = this.offer();
@@ -128,10 +132,15 @@ export class PushNoticeService {
     return this.workers?.getRegistration(this.document.baseURI) ?? Promise.resolve(undefined);
   }
 
+  /**
+   * Gives the server the address of this browser and what to tell. The worker that hears of it is put in place a while
+   * after the page opens, and is waited for; of what was asked meanwhile, only the last is told.
+   */
   private async tell(): Promise<void> {
+    const asked = ++this.asked;
+    const worker = (await this.worker()) ?? (await this.workers?.ready);
     const offer = this.offer();
-    const worker = await this.worker();
-    if (!offer || !worker) return;
+    if (!offer || !worker || asked !== this.asked || this.state() !== 'on') return;
     if (await this.wasStopped(offer.room)) return this.keepRooms(this.rooms().filter((room) => room !== offer.room));
     await this.leaveWords(offer.room);
     const { endpoint, keys } = (await this.subscribed(worker, offer.key)).toJSON();
