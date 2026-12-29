@@ -8068,7 +8068,9 @@
       "voteStartSecret": "투표 시작!({{title}}, 마감할 때까지 내용 비공개)",
       "secretAnswered": "응답했습니다({{voted}}/{{total}})",
       "answered": "응답 완료",
-      "secretNotice": "마감할 때까지 누가 무엇을 골랐는지는 숨겨집니다"
+      "secretNotice": "마감할 때까지 누가 무엇을 골랐는지는 숨겨집니다",
+      "away": "지금 없는 사람",
+      "awayHint": "돌아왔을 때 답할 수 있습니다. 모두 답할 때까지 투표는 열려 있습니다."
     },
     "dataElement": {
       "placeholderName": "이름",

@@ -31,10 +31,12 @@ export class AwaySeatsService {
       if (Network.keptDays === null) return new Map();
       this.objectChange.collectionOf(PeerCursor.aliasName)();
       this.objectChange.collectionOf(GameCharacter.aliasName)();
+      // The cursor of somebody who left stands for a while yet, in case they come back at once.
+      const here = new Set(PeerCursor.linkedCursors().map(({ userId }) => userId));
       const names = new Map<string, string>();
       for (const piece of this.objectStore.getObjects(GameCharacter)) {
         this.objectChange.fieldsVersionOf(piece.identifier)();
-        if (!piece.owner || piece.isNpc || PeerCursor.findByUserId(piece.owner)) continue;
+        if (!piece.owner || piece.isNpc || here.has(piece.owner)) continue;
         names.set(piece.owner, [names.get(piece.owner), piece.name].filter(Boolean).join('・'));
       }
       return names;

@@ -17623,7 +17623,9 @@
     "voteStartSecret": "投票開始！({{title}}・締め切るまで中身は非公開)",
     "secretAnswered": "回答しました({{voted}}/{{total}})",
     "answered": "回答済み",
-    "secretNotice": "締め切るまで、誰が何に入れたかは伏せられます"
+    "secretNotice": "締め切るまで、誰が何に入れたかは伏せられます",
+    "away": "いまいない人",
+    "awayHint": "戻ってきたときに答えられます。答えがそろうまで、投票は開いたままです。"
   },
   "feature.dataElement": {
     "placeholderName": "名前",

@@ -64,4 +64,5 @@
 - **留守のあいだに** — `AwayDigestEventHandlerService`が、部屋ごとに「最後に見た時刻・ラウンド・手番」をlocalStorageに持つ（1分ごとと、ページが隠れたとき）。入り直したら、誰かとつながって発言が3秒途切れるまで待ち、30分以上あいていれば`digestSince`で数える。結果は`AwayDigestStateService`に置き、`<away-digest-card />`が出す。部屋の保存には何も入らない
 - **残す期間** — サーバーが`GET /v1/auth/config`の`keptRooms`で言ったときだけ、部屋を作る画面に選択肢を出す。入った部屋が置き卓なら`welcome`の`kept`に日数が入る（`Network.keptDays`）
 - **ページを閉じているあいだの通知** — `welcome`の`push.key`があるときだけ使える。`PushNoticeService`が、ブラウザの宛先（`PushSubscription`）と知らせてほしいことを`push`で送る。サーバーが送るのは種類・部屋・名前だけで、文は`src/sw.js`が作る。言葉と部屋への入り方は、ページがCache Storageの`axe-push`に置いておく。通知から止めたときは、`sw.js`がその印を残し、次に開いたページが宛先を送り直さない。ページを開いている人への通知は、今までどおり`features/away-notice`がする
+- **いない人にも聞く投票** — ふつうの部屋では、いない人は棄権と数える。置き卓で始めた投票（`Vote.isPatient`）は未回答として待つ。答えは今までどおり各自のカーソルに置くが、席が消えると一緒に消えるので、投票の側（`keptAnswers`）にも残す。2人が同時に答えて片方が消えたときは、答えた席が気付いて書き直す（`keepMyAnswer`）。いない人は、コマの持ち主から探し、利用者IDから部屋でのpeerIdを計算して相手に入れる（`AwaySeatsService`・`PeerContext.seatOf`）。サーバーはこのpeerIdを見て、ページを閉じている人に通知する
 - **部屋の中のページを前に出す** — 通知を押すと、`sw.js`が開いているページに`axe:isIn`で部屋を聞き、いればそれを前に出す。いなければ、置いてある招待リンクで開く

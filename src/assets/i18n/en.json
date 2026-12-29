@@ -17623,7 +17623,9 @@
     "voteStartSecret": "Vote started! ({{title}}, answers hidden until it closes)",
     "secretAnswered": "Answered ({{voted}}/{{total}})",
     "answered": "Answered",
-    "secretNotice": "Who chose what stays hidden until the vote closes"
+    "secretNotice": "Who chose what stays hidden until the vote closes",
+    "away": "Not here now",
+    "awayHint": "They can answer when they come back. The vote stays open until everyone has answered."
   },
   "feature.dataElement": {
     "placeholderName": "Name",

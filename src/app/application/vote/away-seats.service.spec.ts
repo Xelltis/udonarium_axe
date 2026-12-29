@@ -48,4 +48,22 @@ describe('AwaySeatsService', () => {
     TestBed.tick();
     await vi.waitFor(() => expect(away.seats()).toHaveLength(1));
   });
+
+  it('counts somebody as gone as soon as their line is, though their cursor stands for a while yet', async () => {
+    const { peerId } = await PeerContext.createRoom('mina', 'Ab3', '長い旅', '');
+    const cursor = new PeerCursor();
+    Object.assign(cursor, { userId: 'mina', peerId });
+    cursor.initialize();
+    const linked = vi.spyOn(Network, 'peerIds', 'get').mockReturnValue([peerId]);
+    const away = TestBed.inject(AwaySeatsService);
+    TestBed.tick();
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    expect(away.seats()).toEqual([]);
+
+    linked.mockReturnValue([]);
+    TestBed.inject(ObjectChangeService).networkVersion.update((version) => version + 1);
+    TestBed.tick();
+    await vi.waitFor(() => expect(away.seats()).toEqual([{ peerId, name: '三島・三島の犬' }]));
+    cursor.destroy();
+  });
 });
