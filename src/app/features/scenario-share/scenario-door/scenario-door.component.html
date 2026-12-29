@@ -44,6 +44,11 @@
         <p class="bg-ui-surface rounded-ui-sm m-0 px-3 py-2 text-[13px]">
           {{ (door.mayStart() ? 'feature.scenarioShare.forMaster' : 'feature.scenarioShare.masterOnly') | transloco }}
         </p>
+        @if (state.at === 'cover' && state.changed) {
+          <p class="text-ui-notable m-0 text-[13px]" role="alert" data-testid="scenario-door-changed">
+            {{ 'feature.scenarioShare.changed' | transloco }}
+          </p>
+        }
         <div class="flex flex-wrap items-start gap-4">
           @if (coverUrl(); as url) {
             <img

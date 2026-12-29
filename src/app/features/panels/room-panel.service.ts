@@ -900,6 +900,14 @@ export class RoomPanelService {
             ),
           option: { width: 480, height: 640, minWidth: 320, minHeight: 360, single: 'scenario-pack' },
         };
+      case 'scenarioList':
+        return {
+          load: () =>
+            import('@axe/features/scenario-share/scenario-list-panel/scenario-list-panel.component').then(
+              (m) => m.ScenarioListPanelComponent
+            ),
+          option: { width: 640, height: 640, minWidth: 320, minHeight: 360, single: 'scenario-list' },
+        };
       case 'shelf':
         return {
           load: () => import('@axe/features/shelf/shelf-panel.component').then((m) => m.ShelfPanelComponent),

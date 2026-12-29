@@ -23,11 +23,12 @@ Axeを置いた場所（`index.html`のあるフォルダ）の中の、`assets/
 
 ## 項目
 
-| 項目          | 書かないとき | 内容                                                                                         |
-| ------------- | ------------ | -------------------------------------------------------------------------------------------- |
-| `transport`   | `"skyway"`   | 方式。`"server"`でサーバー版、`"skyway"`でSkyWay版。知らない値はSkyWay版として読みます       |
-| `backend.url` | 空           | サーバーのURL。SkyWay版ではトークン発行サーバー、サーバー版では部屋のサーバーのURLを書きます |
-| `report.url`  | AxeのGitHub  | [不具合を報告](/manual/bug-report)の送り先のURL。空にすると「文面をコピー」だけになります    |
+| 項目            | 書かないとき      | 内容                                                                                         |
+| --------------- | ----------------- | -------------------------------------------------------------------------------------------- |
+| `transport`     | `"skyway"`        | 方式。`"server"`でサーバー版、`"skyway"`でSkyWay版。知らない値はSkyWay版として読みます       |
+| `backend.url`   | 空                | サーバーのURL。SkyWay版ではトークン発行サーバー、サーバー版では部屋のサーバーのURLを書きます |
+| `report.url`    | AxeのGitHub       | [不具合を報告](/manual/bug-report)の送り先のURL。空にすると「文面をコピー」だけになります    |
+| `scenarios.url` | Axeのサイトの一覧 | [シナリオを探す](/manual/scenario-link#list)に出す一覧のURL。空にすると一覧を出しません      |
 
 ### `transport`
 
@@ -65,6 +66,14 @@ Axeを置いた場所（`index.html`のあるフォルダ）の中の、`assets/
   }
 }
 ```
+
+### `scenarios.url`
+
+[シナリオを探す](/manual/scenario-link#list)に出す一覧のURLです。
+
+- 書かなければ、Axeのサイトの一覧が出ます
+- 自分の一覧を出すときは、Axeのサイトの[`index.json`](https://xelltis.github.io/udonarium_axe/scenarios/index.json)と同じ形のファイルを`https://`で配り、そのURLを書きます。Axeを開くページのOriginから読めるように、`Access-Control-Allow-Origin`も付けます
+- `""`にすると、一覧は空になります。リンクからは始められます
 
 ## SkyWay版の例
 

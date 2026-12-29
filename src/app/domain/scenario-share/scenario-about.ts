@@ -64,7 +64,11 @@ export function readScenarioAbout(json: string): ScenarioAbout | null {
     return null;
   }
   if (typeof held !== 'object' || held === null || (held as { format?: unknown }).format !== FORMAT) return null;
-  const said = held as Readonly<Record<string, unknown>>;
+  return aboutFrom(held as Readonly<Record<string, unknown>>);
+}
+
+/** What is said of a scenario in fields somebody else wrote, each held to its kind and its length. */
+export function aboutFrom(said: Readonly<Record<string, unknown>>): ScenarioAbout {
   return {
     title: lineOf(said['title'], MAX_TITLE_LENGTH),
     author: lineOf(said['author']),

@@ -9,6 +9,8 @@ export interface ScenarioLink {
   readonly url: string;
   /** How large whoever wrote the link found it, in bytes; null where the link does not say. */
   readonly size: number | null;
+  /** The hash the file had when it was put on a list, for one picked there; missing for a link. */
+  readonly sha256?: string;
 }
 
 /** The link that starts a scenario: the page itself, with where the zip lies and how large it is after its `#`. */

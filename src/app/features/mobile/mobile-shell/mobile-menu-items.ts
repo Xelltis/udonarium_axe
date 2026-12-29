@@ -65,6 +65,7 @@ export const MOBILE_KEPT_COMMANDS: readonly string[] = [
   'importCharacter',
   'roomSnapshot',
   'scenarioPack',
+  'scenarioList',
   'shelf',
   'replay',
   'visualNovel',

@@ -11,6 +11,7 @@ import { formatSnapshotByteSize } from '@axe/core/util/snapshot-format';
 import { siteOf } from '@axe/domain/scenario-share/scenario-link';
 import { RoomPanelService } from '@axe/features/panels/room-panel.service';
 import { RoomRestoreOfferService } from '@axe/features/room-archive/room-restore-banner/room-restore-offer.service';
+import { playersWords, timeWords } from '@axe/features/scenario-share/scenario-facts';
 import { DraggableDirective } from '@axe/ui/directives/draggable.directive';
 import { topMiddleFallback, WidgetPlaceDirective } from '@axe/ui/directives/widget-place.directive';
 import { TranslocoModule } from '@jsverse/transloco';
@@ -19,7 +20,6 @@ import { TranslocoModule } from '@jsverse/transloco';
 const FIRST_STEPS = ['read', 'room', 'scenes'] as const;
 type ScenarioStep = (typeof FIRST_STEPS)[number];
 
-const MINUTES_OF_HOUR = 60;
 /** How far down the first steps stand until they are moved, in px: clear of the toolbar. */
 const BELOW_TOOLBAR = 64;
 
@@ -84,10 +84,9 @@ export class ScenarioDoorComponent {
   protected readonly facts = computed(() => {
     const about = this.scenario()?.about;
     if (!about) return [];
-    const { players, minutes } = about;
     const facts = [
-      { id: 'players', words: players ? this.counted('people', players.min, players.max) : '' },
-      { id: 'time', words: minutes ? this.timeWords(minutes.min, minutes.max) : '' },
+      { id: 'players', words: playersWords(about, this.t) },
+      { id: 'time', words: timeWords(about, this.t) },
       { id: 'system', words: about.system },
       { id: 'author', words: about.author },
       { id: 'warnings', words: about.warnings },
@@ -146,16 +145,5 @@ export class ScenarioDoorComponent {
 
   private take(step: ScenarioStep): void {
     this.taken.update((taken) => new Set([...taken, step]));
-  }
-
-  private timeWords(min: number, max: number): string {
-    if (min < MINUTES_OF_HOUR) return this.counted('minutes', min, max);
-    const hours = (minutes: number): number => Math.round((minutes / MINUTES_OF_HOUR) * 2) / 2;
-    return this.counted('hours', hours(min), hours(max));
-  }
-
-  private counted(unit: 'people' | 'hours' | 'minutes', min: number, max: number): string {
-    const count = min === max ? `${min}` : this.t('feature.scenarioShare.span', { min, max });
-    return this.t(`feature.scenarioShare.${unit}`, { count });
   }
 }

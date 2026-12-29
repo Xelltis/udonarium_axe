@@ -4,6 +4,7 @@ import { ScenarioAskService } from '@axe/application/scenario-share/scenario-ask
 import { ScenarioDoorService } from '@axe/application/scenario-share/scenario-door.service';
 import { scenarioPackDropped$ } from '@axe/core/event/domain-events';
 import { FileArchiver, type LoadResult } from '@axe/core/storage/file-archiver';
+import { calcSHA256Async } from '@axe/core/storage/file-reader-util';
 import { createZipBlobOnMainThread } from '@axe/core/storage/zip-archive';
 import { PeerCursor } from '@axe/domain/peer/peer-cursor';
 import { PeerRole } from '@axe/domain/peer/peer-role';
@@ -105,6 +106,19 @@ describe('ScenarioDoorService', () => {
     asking.ask(LINK);
     await door.look();
     expect(door.state()).toEqual({ at: 'failed', problem: 'gone' });
+  });
+
+  it('says so where a scenario picked from a list is no longer the file that was put on it', async () => {
+    const zip = await scenarioZip();
+    fetched.mockImplementation(async () => new Response(zip));
+    asking.ask({ ...LINK, sha256: await calcSHA256Async(zip) });
+    await door.look();
+    expect(door.state()).toMatchObject({ at: 'cover', changed: false });
+
+    door.leave();
+    asking.ask({ ...LINK, sha256: 'ab'.repeat(32) });
+    await door.look();
+    expect(door.state()).toMatchObject({ at: 'cover', changed: true });
   });
 
   it('calls off the fetching as it is turned down, and says nothing more of it', async () => {

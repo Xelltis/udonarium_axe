@@ -47,6 +47,7 @@
 - **取ってくる** — `core/util/fetch-file`。Cookieとリファラーを付けず、100MB（`MAX_SCENARIO_BYTES`）を超えた時点でやめる。失敗は、断られた・消えた・返さない・大きすぎる、に分ける
 - **始める** — `ScenarioAskService`が起動時に`#`を読み、`app.component`が扉（`features/scenario-share/scenario-door`）を遅延で読み込む。`ScenarioDoorService`は、読み手が押すまで通信しない。始めるときは、今の卓を`createWholeRoomArchiveAsync`でメモリに控え、役割をGMにし（`takeOwnRole`）、`FileArchiver.load`に「同意済み」で渡して、最初のシーンを出す。**前の卓に戻す**は控えを同じ道で読み込む。控えは保存しないので、ページを読み込み直すと戻せない。部屋の中ではGMだけが始められ、ふつうの読み込みと同じく、入れ替えるかを尋ねる
 - **書き出しとリンク作り** — 「シナリオの部品」のパネルの**配る**（`features/scenario-pack/hand-round-view`）と`ScenarioExportService`。リンクを作るときは、配る先の人と同じ取り方で一度読み、読めたときだけリンクを出す。題名などの下書きは`axe.scenario.about`でこのブラウザに残す
+- **一覧** — `ScenarioListService`が、パネル**シナリオを探す**を開いたときに`config.json`の`scenarios.url`（書かなければサイトの`scenarios/index.json`）を読む。形は`domain/scenario-share/scenario-list`。書き方のおかしい項目はその1件だけを飛ばす。表紙は一覧と同じOriginのものだけを出し、眺めただけでほかのサイトへ通信が行かないようにする。一覧の「開く」は置き場所と大きさを見せたうえでの同意なので、扉の1枚目を飛ばして取りに行く。取ってきたファイルのハッシュが項目の`sha256`と違えば、表紙にそう出す。項目は`scripts/scenario-list.mjs`が作り、一覧を変えるPRでは`.github/workflows/scenarios.yml`が全件を読んで確かめる
 
 ## 地図ファイルの取り込み
 

@@ -1,0 +1,114 @@
+<div class="border-ui-border-panel text-ui-text flex shrink-0 flex-col gap-2 border-b border-solid p-3">
+  <p class="text-ui-muted m-0 text-xs/snug">{{ 'feature.scenarioShare.list.about' | transloco }}</p>
+  <div class="flex flex-wrap gap-2">
+    <input
+      type="search"
+      name="scenario-list-words"
+      class="min-w-0 flex-[1_1_10rem]"
+      data-testid="scenario-list-words"
+      [class]="field"
+      [attr.aria-label]="'feature.scenarioShare.list.words' | transloco"
+      [placeholder]="'feature.scenarioShare.list.words' | transloco"
+      [ngModel]="wish().words"
+      (ngModelChange)="want({ words: $event })"
+    />
+    <label class="flex items-center gap-1.5 text-[13px]">
+      {{ 'feature.scenarioShare.list.players' | transloco }}
+      <select
+        name="scenario-list-players"
+        data-testid="scenario-list-players"
+        [class]="field"
+        [ngModel]="wish().players"
+        (ngModelChange)="want({ players: $event })"
+      >
+        <option [ngValue]="null">{{ 'feature.scenarioShare.list.any' | transloco }}</option>
+        @for (count of playerCounts; track count) {
+          <option [ngValue]="count">{{ 'feature.scenarioShare.people' | transloco: { count } }}</option>
+        }
+      </select>
+    </label>
+    <label class="flex items-center gap-1.5 text-[13px]">
+      {{ 'feature.scenarioShare.list.minutes' | transloco }}
+      <select
+        name="scenario-list-minutes"
+        data-testid="scenario-list-minutes"
+        [class]="field"
+        [ngModel]="wish().minutes"
+        (ngModelChange)="want({ minutes: $event })"
+      >
+        <option [ngValue]="null">{{ 'feature.scenarioShare.list.any' | transloco }}</option>
+        @for (count of times; track count) {
+          <option [ngValue]="count">{{ 'feature.scenarioShare.list.upTo' | transloco: { count } }}</option>
+        }
+      </select>
+    </label>
+  </div>
+</div>
+
+<div class="text-ui-text flex min-h-0 flex-1 flex-col gap-2 overflow-y-auto p-3">
+  @switch (list.state().at) {
+    @case ('read') {
+      @for (row of scenarios(); track row.listed.link.url) {
+        <article
+          class="border-ui-border-panel bg-ui-surface rounded-ui flex shrink-0 flex-wrap gap-3 border border-solid p-2.5"
+          data-testid="scenario-list-entry"
+        >
+          @if (row.listed.cover) {
+            <img
+              class="rounded-ui-sm h-28 w-40 flex-none object-cover"
+              alt=""
+              loading="lazy"
+              referrerpolicy="no-referrer"
+              [src]="row.listed.cover"
+            />
+          }
+          <div class="flex min-w-0 flex-1 basis-56 flex-col gap-1">
+            <h3 class="m-0 text-[15px]/snug font-bold wrap-anywhere">{{ row.listed.about.title }}</h3>
+            <p class="text-ui-muted m-0 text-[13px]">{{ row.facts }}</p>
+            <p class="m-0 text-[13px]/relaxed wrap-anywhere whitespace-pre-line">{{ row.listed.about.summary }}</p>
+            @if (row.listed.about.warnings) {
+              <p class="text-ui-notable m-0 text-[13px] wrap-anywhere">
+                {{ 'feature.scenarioShare.fact.warnings' | transloco }}: {{ row.listed.about.warnings }}
+              </p>
+            }
+            <div class="mt-auto flex flex-wrap items-center gap-2 pt-1">
+              <span class="text-ui-dim min-w-0 flex-1 text-xs wrap-anywhere">
+                {{ row.listed.about.author }} {{ row.where }}
+              </span>
+              <button
+                type="button"
+                class="rounded-ui-sm bg-ui-accent-solid m-0 cursor-pointer border border-solid border-transparent px-4 py-1.5 text-[13px] font-semibold text-white hover:opacity-85 hover:shadow-none"
+                data-testid="scenario-list-open"
+                (click)="open(row.listed)"
+              >
+                {{ 'feature.scenarioShare.list.open' | transloco }}
+              </button>
+            </div>
+          </div>
+        </article>
+      } @empty {
+        <ui-empty-state
+          class="flex-1"
+          icon="travel_explore"
+          [message]="(isEmpty() ? 'feature.scenarioShare.list.none' : 'feature.scenarioShare.list.noFit') | transloco"
+          [hint]="isEmpty() ? '' : ('feature.scenarioShare.list.noFitHint' | transloco)"
+        />
+      }
+    }
+    @case ('failed') {
+      <ui-empty-state class="flex-1" icon="cloud_off" [message]="'feature.scenarioShare.list.failed' | transloco">
+        <button
+          type="button"
+          class="border-ui-border-input bg-ui-input text-ui-text hover:bg-ui-hover rounded-ui-sm m-0 cursor-pointer border border-solid px-3 py-1.5 text-[13px] hover:shadow-none"
+          data-testid="scenario-list-again"
+          (click)="list.look()"
+        >
+          {{ 'feature.scenarioShare.list.again' | transloco }}
+        </button>
+      </ui-empty-state>
+    }
+    @default {
+      <p class="text-ui-muted m-0 text-[13px]" role="status">{{ 'feature.scenarioShare.list.fetching' | transloco }}</p>
+    }
+  }
+</div>

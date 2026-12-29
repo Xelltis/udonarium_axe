@@ -10215,6 +10215,11 @@
           "summary": "Writes this room out as a scenario and makes a link that starts it. Nothing said and nobody’s ownership goes in.",
           "way": "“Hand round” in the panel of scenario parts",
           "keywords": "share distribute publish start template scenario zip url"
+        },
+        "scenarioList": {
+          "name": "Find a scenario",
+          "summary": "Finds scenarios others hand round by players, time and words, and starts one straight away.",
+          "keywords": "find list browse official scenario play first session"
         }
       }
     },
@@ -16630,7 +16635,25 @@
         "read": "Read",
         "room": "Make a room",
         "scenes": "Set a scene"
-      }
+      },
+      "list": {
+        "title": "Find a scenario",
+        "words": "Search",
+        "players": "Players",
+        "minutes": "Time to play",
+        "any": "Any",
+        "upTo": "up to {{count}} min",
+        "fetching": "Loading the list…",
+        "failed": "The list could not be loaded",
+        "again": "Load again",
+        "none": "There are no scenarios yet",
+        "noFit": "No scenario fits",
+        "noFitHint": "Try taking off the number of players or the time.",
+        "open": "Open",
+        "where": "{{site}} · {{size}}",
+        "about": "Scenarios for a game master to start. “Open” loads one from where it lies."
+      },
+      "changed": "The file is not the one that was put on the list. Its author may have mended it, but do not start it if you were not expecting that."
     }
   },
   "app": {

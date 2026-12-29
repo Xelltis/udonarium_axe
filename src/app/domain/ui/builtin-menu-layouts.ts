@@ -84,6 +84,7 @@ const FAB: MenuLayout = {
       'startRoomForget',
       'roomSnapshot',
       'scenarioPack',
+      'scenarioList',
       'shelf',
       'documents',
       'replay',

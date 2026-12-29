@@ -196,6 +196,7 @@ export default defineConfig({
     nav: [
       { text: 'はじめに', link: '/start/', activeMatch: '^/start/' },
       { text: '操作マニュアル', link: '/manual/', activeMatch: '^/manual/' },
+      { text: 'シナリオ', link: '/scenarios/', activeMatch: '^/scenarios/' },
       { text: '困ったとき', link: '/help/', activeMatch: '^/help/' },
       { text: '設置ガイド', link: '/guide/', activeMatch: '^/guide/' },
       { text: 'リリースノート', link: '/release-notes/', activeMatch: '^/release-notes/' },

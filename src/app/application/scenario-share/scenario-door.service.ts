@@ -9,6 +9,7 @@ import { emitScenarioPackDropped } from '@axe/core/event/domain-events';
 import { Logger } from '@axe/core/logging/logger';
 import { Network } from '@axe/core/network/network';
 import { FileArchiver } from '@axe/core/storage/file-archiver';
+import { calcSHA256Async } from '@axe/core/storage/file-reader-util';
 import { readZipEntries } from '@axe/core/storage/zip-archive';
 import { ObjectStore } from '@axe/core/sync/object-store';
 import { fetchFile, FetchFileError, type FetchFileProblem } from '@axe/core/util/fetch-file';
@@ -28,7 +29,7 @@ export type ScenarioProblem = FetchFileProblem | 'release' | 'unusable' | 'noSce
 export type DoorState =
   | { readonly at: 'asked'; readonly link: ScenarioLink }
   | { readonly at: 'fetching'; readonly link: ScenarioLink; readonly received: number }
-  | { readonly at: 'cover'; readonly scenario: ScenarioFile }
+  | { readonly at: 'cover'; readonly scenario: ScenarioFile; readonly changed?: boolean }
   | { readonly at: 'starting'; readonly scenario: ScenarioFile }
   | { readonly at: 'failed'; readonly problem: ScenarioProblem };
 
@@ -87,8 +88,9 @@ export class ScenarioDoorService {
         onProgress: (received) => this.moved.set({ at: 'fetching', link, received }),
       });
       const scenario = await readScenarioFile(blob, scenarioFileNameOf(link.url));
+      const changed = link.sha256 !== undefined && (await calcSHA256Async(blob)) !== link.sha256;
       if (calling.signal.aborted) return;
-      if (scenario) this.moved.set({ at: 'cover', scenario });
+      if (scenario) this.moved.set({ at: 'cover', scenario, changed });
       else this.fail('noScenario');
     } catch (reason) {
       if (calling.signal.aborted) return;
