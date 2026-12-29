@@ -5083,7 +5083,9 @@
         "kind_adventure": "Dungeon exploration",
         "kindHint_adventure": "Entering a floor, fights beginning and ending, and the lines of hits and damage",
         "kind_undo": "Undone actions",
-        "kindHint_undo": "Putting values on a sheet back, and redoing them"
+        "kindHint_undo": "Putting values on a sheet back, and redoing them",
+        "kind_schedule": "Schedule",
+        "kindHint_schedule": "Dates offered for the next session, and the one settled on"
       },
       "stampUse_line": "Stamps as lines",
       "stampUse_reaction": "Reactions",
@@ -10220,6 +10222,12 @@
           "name": "Find a scenario",
           "summary": "Finds scenarios others hand round by players, time and words, and starts one straight away.",
           "keywords": "find list browse official scenario play first session"
+        },
+        "schedule": {
+          "name": "Next session",
+          "summary": "Offers dates, has everyone answer ○, △ or ×, and settles when to play next. Goes to a calendar or Discord too.",
+          "way": "“Next session” under roll call and vote, above the chat",
+          "keywords": "schedule date calendar plan when next session poll"
         }
       }
     },
@@ -16654,6 +16662,52 @@
         "about": "Scenarios for a game master to start. “Open” loads one from where it lies."
       },
       "changed": "The file is not the one that was put on the list. Its author may have mended it, but do not start it if you were not expecting that."
+    },
+    "schedule": {
+      "panel": "Next session",
+      "usualTitle": "Next session",
+      "title": "Title",
+      "time": "Starts at",
+      "timeOf": "Start time of {{date}}",
+      "monthBefore": "Previous month",
+      "monthAfter": "Next month",
+      "picked": "Dates ({{count}}/{{most}})",
+      "pickHint": "Press a day on the calendar to offer it.",
+      "takeOff": "Take off {{date}}",
+      "weekly": "Offer the last one for {{weeks}} weeks running",
+      "zone": "Times are in your own zone ({{zone}}).",
+      "noneYet": "Nobody has asked about dates yet.",
+      "ask": "Ask everyone",
+      "again": "Ask anew",
+      "againAsk": "The dates now offered and everyone’s answers will be gone. Ask anew?",
+      "date": "Date",
+      "you": "You",
+      "count": "Tally",
+      "suitsAll": "Everyone can come",
+      "yourMark": "Your answer for {{date}}: {{mark}}",
+      "mark": {
+        "yes": "Can come",
+        "maybe": "Might come",
+        "no": "Cannot come",
+        "none": "Not answered"
+      },
+      "settle": "Settle",
+      "bestFirst": "Best dates first",
+      "restYes": "Mark the rest ○",
+      "reopen": "Open it again",
+      "fromBefore": "You answered before as “{{name}}”.",
+      "goOn": "Go on from it",
+      "calendarFile": "Add to my calendar",
+      "google": "Open in Google Calendar",
+      "discord": "Copy for Discord",
+      "copied": "Copied. Everyone will see it in their own time zone",
+      "keptHint": "The date is saved with the room, and shown in the connection panel next time.",
+      "today": "Today",
+      "inNights": "in {{count}} days",
+      "over": "This day has gone by",
+      "asked": "Dates are offered for “{{title}}”. Answer under “Next session” in the menu",
+      "settledSaid": "“{{title}}” is on {{date}}",
+      "next": "Next: {{date}} ({{until}})"
     }
   },
   "app": {

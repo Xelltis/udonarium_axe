@@ -15,6 +15,14 @@
         <input type="radio" name="vm_type" [checked]="!isRollCall" (change)="onChangeType('vote')" />
         <span>{{ 'feature.vote.vote' | transloco }}</span>
       </label>
+      <button
+        type="button"
+        class="bg-ui-input border-ui-border-panel text-ui-text hover:bg-ui-hover rounded-ui-sm m-0 inline-flex cursor-pointer items-center gap-1 border border-solid px-2.5 py-0.75 text-[13px] hover:shadow-none"
+        data-testid="vote-menu-schedule"
+        (click)="openSchedule()"
+      >
+        <i class="material-icons text-[15px]!" aria-hidden="true">event</i>{{ 'feature.schedule.panel' | transloco }}
+      </button>
       <label
         class="text-ui-muted ml-auto inline-flex cursor-pointer items-center gap-1 text-[12px] select-none [&_input[type=checkbox]]:cursor-pointer [&_input[type=checkbox]]:[accent-color:var(--ui-accent)]"
       >

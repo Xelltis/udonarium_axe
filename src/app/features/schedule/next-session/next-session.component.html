@@ -1,0 +1,11 @@
+@if (words(); as next) {
+  <button
+    type="button"
+    class="border-ui-border-panel bg-ui-surface text-ui-text hover:bg-ui-hover rounded-ui-sm m-0 flex w-full cursor-pointer items-center gap-2 border border-solid px-3 py-2 text-left text-[13px] hover:shadow-none"
+    data-testid="next-session"
+    (click)="open()"
+  >
+    <i class="material-icons text-ui-accent text-[18px]!" aria-hidden="true">event_available</i>
+    <span class="min-w-0 flex-1">{{ next }}</span>
+  </button>
+}

@@ -900,6 +900,14 @@ export class RoomPanelService {
             ),
           option: { width: 480, height: 640, minWidth: 320, minHeight: 360, single: 'scenario-pack' },
         };
+      case 'schedule':
+        return {
+          load: () =>
+            import('@axe/features/schedule/schedule-panel/schedule-panel.component').then(
+              (m) => m.SchedulePanelComponent
+            ),
+          option: { width: 600, height: 560, minWidth: 320, minHeight: 320, single: 'schedule' },
+        };
       case 'scenarioList':
         return {
           load: () =>

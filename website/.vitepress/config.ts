@@ -294,6 +294,7 @@ export default defineConfig({
             { text: 'ダイスボット', link: '/manual/dicebot' },
             { text: 'チャットパレット', link: '/manual/chat-palette' },
             { text: '投票・点呼', link: '/manual/vote' },
+            { text: '次回の日程', link: '/manual/schedule' },
             { text: 'アラーム', link: '/manual/alarm' },
             { text: '通話（実験的）', link: '/manual/voice-call' },
           ],

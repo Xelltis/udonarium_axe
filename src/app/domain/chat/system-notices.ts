@@ -19,6 +19,7 @@ export const SYSTEM_NOTICE_KINDS = [
   'undo',
   'room',
   'adventure',
+  'schedule',
 ] as const;
 export type SystemNoticeKind = (typeof SYSTEM_NOTICE_KINDS)[number];
 
@@ -35,6 +36,7 @@ export const DEFAULT_NOTICE_PLACE: Readonly<Record<SystemNoticeKind, 'main' | 's
   undo: 'system',
   room: 'system',
   adventure: 'main',
+  schedule: 'main',
 };
 
 /** The route of a kind the room sends nowhere. */

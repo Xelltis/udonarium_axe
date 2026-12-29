@@ -16,8 +16,11 @@ const OF_SESSION = [
   'count',
 ] as const;
 
-/** What of a room is the play of it rather than the scenario: what was put on lines of chat, and a party on its way. */
-const PLAYED = ['chat-reaction', 'dungeon-run'] as const;
+/**
+ * What of a room is the play of it rather than the scenario: what was put on lines of chat, a party on its way, and
+ * when those who play it meet next.
+ */
+const PLAYED = ['chat-reaction', 'dungeon-run', 'schedule-poll'] as const;
 
 /** The places a thing may be in that belong to nobody; any other is somebody's hand or their own shelf. */
 const NOBODYS_PLACES: ReadonlySet<string> = new Set(['table', 'common', 'graveyard']);

@@ -413,6 +413,7 @@ export const MENU_COMMANDS: readonly MenuCommand[] = [
   panel('shelf', 'shelves', 'shelf', 'feature.shelf.title', { audience: 'playing' }),
   panel('documents', 'menu_book', 'documents', 'feature.documents.title'),
   panel('scenarioPack', 'library_add', 'scenarioPack', 'app.fab.scenarioPack', { audience: 'playing' }),
+  panel('schedule', 'event', 'schedule', 'feature.schedule.panel'),
   panel('scenarioList', 'travel_explore', 'scenarioList', 'feature.scenarioShare.list.title'),
   panel('replay', 'movie_filter', 'replay', 'app.fab.replay'),
   panel('menuEditor', 'tune', 'menuEditor', 'feature.menuEditor.title'),

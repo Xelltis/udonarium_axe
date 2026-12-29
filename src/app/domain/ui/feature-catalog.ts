@@ -356,6 +356,7 @@ export const FEATURE_CATALOG: readonly FeatureEntry[] = [
     way: true,
   }),
   entry('chat', 'chatPalette', 'view_list', { audience: 'playing', manual: 'chat-palette', way: true }),
+  entry('chat', 'schedule', 'event', { commands: ['schedule'], manual: 'schedule', way: true }),
   entry('chat', 'vote', 'how_to_vote', { audience: 'playing', manual: 'vote', way: true }),
   entry('chat', 'alarm', 'alarm', { audience: 'playing', manual: 'alarm', way: true }),
   ...(AXE_EXPERIMENTAL_VOICE

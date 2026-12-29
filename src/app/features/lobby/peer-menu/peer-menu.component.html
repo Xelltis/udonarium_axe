@@ -126,6 +126,7 @@
     {{ 'feature.lobby.peerMenu.modeHint_' + connectionMode() | transloco }}
   </p>
 </div>
+<next-session class="block px-3 empty:hidden" />
 
 @if (!isOffline()) {
   @if (connection().isRoom) {

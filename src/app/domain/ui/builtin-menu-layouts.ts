@@ -66,6 +66,7 @@ const FAB: MenuLayout = {
       'myDice',
       'minigames',
       'dungeonRun',
+      'schedule',
     ]),
     group('media', 'movie', 'app.fab.media', [
       'images',

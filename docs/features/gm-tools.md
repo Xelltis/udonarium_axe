@@ -60,6 +60,16 @@
 - **NPCバー** — GMツールの下に開く、NPCを並べた帯（`NpcBarComponent`、`features/gm-tools/npc-bar`）。GMツールの「NPCバー」で開閉する。開いているかどうかは`NpcBarService.isOpen`（`application/ui/npc-bar.service`）がその画面のメモリにだけ持ち、部屋にも保存にも残らない。並べるのは`GameCharacter.isNpc`が立っていて墓場にいないキャラクターで、名前で絞り込める。検索欄の下の「すべて」「テーブル」「テーブル以外」で、いる場所（`location.name`が`table`かどうか）でも絞り込める（`domain/character/npc-bar-scope`）。選んだ絞り込みは`NpcBarService.scope`が持ち、ブラウザに残す（`axe.gm.npc-bar-scope`）。バーへ落として登録したコマが絞り込みから外れるときは「すべて」に切り替える（`NpcBarService.reveal`。登録できなかったように見えるため）。検索語がそのコマの名前に合わないときは、検索語も外す（検索語は`NpcBarService.search`が持つ）。どの絞り込みでも並べない墓場のコマでは、どちらも変えない。並べるかどうかは`inNpcBarScope`の1か所で決める。押すと、そのNPCのチャットパレットを最後に使った窓に出し、パレットを出せる窓がなければ新しい窓に出す（[パレットを開く道](chat.md)）。ノベルモードでは、発言者をそのNPCに替える。右クリックか×で登録を外す
 - **NPCの登録** — NPCの印は`GameCharacter.isNpc`（SyncVar、既定`false`）で、部屋の全員に同期する。インベントリかオブジェクト一覧からキャラクターをドラッグし、GMツールかNPCバーの上で離すと登録する（`NpcDragService`、`application/tabletop/npc-drag.service`）。インベントリから運べるのはGMだけ。ほかに、オブジェクト一覧の行の星のボタンと、コマの右クリックの「☐ NPC にする」「☑ NPC にする」（GMだけ）でも切り替える。同じ欄を、ZOCの敵味方（既定はNPCかどうかで分ける、[移動範囲](movement.md#移動範囲)）、手番の効果音（[行動順](turn-order.md#行動順)）、トリガーの対象、視界も読む。視界では、オーナーのいないコマをプレイヤー全員の目として扱うが、NPCは外す
 
+## 次回の日程
+
+- **同期する形** — `domain/schedule/schedule-poll`の`SchedulePoll`（題・候補・聞いた人・決まった候補・聞いた時刻）の下に、`ScheduleAnswer`を1人1つぶら下げる。同時に答えても、書く物が別なので消し合わない。部屋には1つだけで、2つが同時に作られたら`askedAt`の新しいほうを使う。前の版は、どちらの種類も読み飛ばす
+- **時刻** — エポックのミリ秒で持ち、見る人の地域の時刻で出す（`features/schedule/date-words`）。「あと何日」は時間でなく暦の日で数える（`nightsUntil`）。チャットに出す「決まりました」の文だけは、決めた人の地域の時刻
+- **誰が何をできるか** — 聞く・答えるはGMとPL（`ScheduleService.mayTakePart`）、決める・決め直すは聞いた人とGM（`maySettle`）。決まったあとは答えを変えられない
+- **前の答えを引き継ぐ** — SkyWay版ではタブを閉じると利用者IDが変わる。同じ名前で、今はいない人の答えがあれば、本人のものとして引き継げる（`fromBefore`・`goOnFrom`）。名前は誰でも名乗れるので、自動では引き継がない
+- **保存** — 部屋の保存に答えごと入る。シナリオとして書き出すときは入れない（`without-people`）
+- **持ち出し** — `domain/schedule/schedule-handout`が、カレンダーのファイル（UTC、75バイトで折り返す）、Googleカレンダーの入力画面のURL、Discordの時刻の記法を作る。どれもAxeからは送らない
+- **出る所** — 部屋のパネル`schedule`。メニューの「ゲームリソース」と「点呼・投票」から開く。決まった日は接続パネルに出る（`features/schedule/next-session`）
+
 ## 投票と点呼
 
 - **ウィジェットで答える** — Lily由来の投票と点呼は、対象の人と主催者の画面に出るウィジェットで答える（`VoteWidgetComponent`、`features/vote/vote-widget`）。ウィジェットは同期する`Vote`（`@SyncObject('Vote')`、`domain/vote/vote`）と、各席の`PeerCursor.voteAnswer` / `voteId`から組み立てるので、投票中にページを読み込み直してもウィジェットが戻る。折りたたんでも参加は続き、答えないことは「棄権する」（点呼では「欠席する」）のボタンで示す。`Vote.voteAnswerByPeerId`は席の答えを選択肢の番号で返し、未回答は`-1`、棄権・切断・退室は`-2`で返す。投票と点呼はGMでなくても始められる

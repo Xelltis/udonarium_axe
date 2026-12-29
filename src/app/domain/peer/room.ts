@@ -29,6 +29,7 @@ import { markLoadedWithheld } from '@axe/domain/peer/withheld-table';
 import { ProgressClock } from '@axe/domain/progress-clock/progress-clock';
 import { ScenarioText } from '@axe/domain/scenario-text/scenario-text';
 import { BoardScene } from '@axe/domain/scene/board-scene';
+import { SchedulePoll } from '@axe/domain/schedule/schedule-poll';
 import { knownHere } from '@axe/domain/tabletop/board-switch/my-sight-seat';
 import { SwitchFlag } from '@axe/domain/tabletop/board-switch/switch-flag';
 import { FloorPicture } from '@axe/domain/tabletop/floor-picture';
@@ -69,7 +70,8 @@ export class Room extends GameObject implements InnerXml {
    * Writes everything on the table into the save file: tables, parties, characters, ranges, rulers, lights, notes,
    * card stacks, loose cards, dice, coins, cut-ins, dice tables, effect presets and effect fields, the room's
    * own sets of stamps with their pictures, the scenes and the scenario texts, the flags the switches
-   * keep, the adventure the room is on, and the stamps put on lines of chat.
+   * keep, the adventure the room is on, the dates asked about for the next session with what was said of
+   * them, and the stamps put on lines of chat.
    *
    * Cards inside a stack are written with their stack. Stamps are written only for lines still in the
    * chat, since those on a line that went with its tab answer nothing. What the master has put out of
@@ -108,6 +110,7 @@ export class Room extends GameObject implements InnerXml {
         .getObjects(ProgressClock)
         .filter((clock) => !clock.masterOnly || PeerCursor.isMyselfGameMaster),
       ...ObjectStore.instance.getObjects(DungeonRun),
+      ...ObjectStore.instance.getObjects(SchedulePoll),
       ...ObjectStore.instance
         .getObjects(ChatReaction)
         .filter((reaction) => ObjectStore.instance.get(reaction.messageIdentifier) instanceof ChatMessage),
@@ -169,6 +172,7 @@ export class Room extends GameObject implements InnerXml {
       ...ObjectStore.instance.getObjects(SwitchFlag),
       ...ObjectStore.instance.getObjects(ProgressClock),
       ...ObjectStore.instance.getObjects(DungeonRun),
+      ...ObjectStore.instance.getObjects(SchedulePoll),
       ...(bringsReactions ? ObjectStore.instance.getObjects(ChatReaction) : []),
     ];
 

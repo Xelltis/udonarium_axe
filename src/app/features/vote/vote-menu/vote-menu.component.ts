@@ -10,6 +10,7 @@ import { VoteService } from '@axe/application/vote/vote.service';
 import { Network } from '@axe/core/network/network';
 import { PeerCursor } from '@axe/domain/peer/peer-cursor';
 import { connectedPeerIdsOf } from '@axe/domain/peer/peer-face';
+import { RoomPanelService } from '@axe/features/panels/room-panel.service';
 import { UiEmptyStateComponent } from '@axe/ui/components/empty-state/empty-state.component';
 import { UiPeerPickListComponent } from '@axe/ui/components/peer-pick-list/peer-pick-list.component';
 import { TranslocoModule } from '@jsverse/transloco';
@@ -23,6 +24,7 @@ import { TranslocoModule } from '@jsverse/transloco';
 export class VoteMenuComponent {
   private readonly panelService = inject(PanelService);
   private readonly votes = inject(VoteService);
+  private readonly roomPanels = inject(RoomPanelService);
   private readonly objectChange = inject(ObjectChangeService);
   private readonly t = inject(TRANSLATE_FN);
   private readonly snackbar = inject(SnackbarService);
@@ -104,6 +106,12 @@ export class VoteMenuComponent {
       this.snackbar.show(
         this.t(`feature.vote.refused.${refusal === 'guest' || refusal === 'missing' ? refusal : 'noSeat'}`)
       );
+  }
+
+  /** Goes over to settling the next session, which has a panel of its own. */
+  protected openSchedule(): void {
+    this.panelService.close();
+    this.roomPanels.show('schedule');
   }
 
   /** Switches the menu between a roll call and a vote, from the type radio buttons. */

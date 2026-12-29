@@ -5083,7 +5083,9 @@
         "kind_adventure": "地下城探索",
         "kindHint_adventure": "进入楼层时、战斗开始和结束、命中与伤害的记录",
         "kind_undo": "撤销操作",
-        "kindHint_undo": "撤销或重做角色卡数值的更改时"
+        "kindHint_undo": "撤销或重做角色卡数值的更改时",
+        "kind_schedule": "日程",
+        "kindHint_schedule": "下次的候选日期和决定的日期"
       },
       "stampUse_line": "贴图发言",
       "stampUse_reaction": "回应",
@@ -10220,6 +10222,12 @@
           "name": "查找剧本",
           "summary": "按人数、时间和文字查找别人分发的剧本，并直接开始。",
           "keywords": "查找 列表 分发 官方 剧本 游玩 初次"
+        },
+        "schedule": {
+          "name": "下次日程",
+          "summary": "提出候选日期，让大家用○△×回答，决定下次游玩的日子。也可以导出到日历或Discord。",
+          "way": "聊天上方的点名・投票中的“下次日程”",
+          "keywords": "日程 预定 协调 日历 下次 什么时候"
         }
       }
     },
@@ -16654,6 +16662,52 @@
         "about": "供GM开始的剧本列表。按下“打开”后，会从该剧本的存放处读取。"
       },
       "changed": "文件内容与登记到列表时不同。可能是作者修改过，如果没有头绪，请不要开始。"
+    },
+    "schedule": {
+      "panel": "下次日程",
+      "usualTitle": "下次跑团",
+      "title": "标题",
+      "time": "开始时间",
+      "timeOf": "{{date}}的开始时间",
+      "monthBefore": "上个月",
+      "monthAfter": "下个月",
+      "picked": "候选（{{count}}/{{most}}）",
+      "pickHint": "按日历上的日期即可加入候选。",
+      "takeOff": "从候选中去掉{{date}}",
+      "weekly": "把最后一个候选的星期几连续加入{{weeks}}周",
+      "zone": "时间按你所在的地区（{{zone}}）显示。",
+      "noneYet": "还没有人询问日程。",
+      "ask": "提出候选并询问",
+      "again": "重新询问",
+      "againAsk": "当前候选和大家的回答会消失。要重新询问吗？",
+      "date": "候选",
+      "you": "你",
+      "count": "统计",
+      "suitsAll": "所有人都能来",
+      "yourMark": "你对{{date}}的回答：{{mark}}",
+      "mark": {
+        "yes": "能来",
+        "maybe": "大概能来",
+        "no": "不能来",
+        "none": "未回答"
+      },
+      "settle": "确定",
+      "bestFirst": "按○的数量排序",
+      "restYes": "其余全部选○",
+      "reopen": "重新决定",
+      "fromBefore": "你之前以“{{name}}”回答过。",
+      "goOn": "接着修改",
+      "calendarFile": "加入日历",
+      "google": "在Google日历中打开",
+      "discord": "复制Discord用的文字",
+      "copied": "已复制。会按查看者所在地区的时间显示",
+      "keptHint": "决定的日期会与房间一起保存。下次打开时也会显示在连接面板。",
+      "today": "就是今天",
+      "inNights": "还有{{count}}天",
+      "over": "这一天已经过去",
+      "asked": "“{{title}}”的候选日期已提出。请从菜单的“下次日程”回答",
+      "settledSaid": "“{{title}}”定在 {{date}}",
+      "next": "下次 {{date}}・{{until}}"
     }
   },
   "app": {

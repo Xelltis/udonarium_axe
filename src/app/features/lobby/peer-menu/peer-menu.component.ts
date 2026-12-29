@@ -66,6 +66,7 @@ import { ServerWatchService } from '@axe/features/lobby/server-watch.service';
 import { ReportDialogComponent } from '@axe/features/moderation/report-dialog/report-dialog.component';
 import { RoomPanelService } from '@axe/features/panels/room-panel.service';
 import { RoomArchiveEventHandlerService } from '@axe/features/room-archive/room-archive-event-handler.service';
+import { NextSessionComponent } from '@axe/features/schedule/next-session/next-session.component';
 import { FileSelecterComponent } from '@axe/ui/components/file-selecter/file-selecter.component';
 import { SafePipe } from '@axe/ui/pipes/safe.pipe';
 import { TranslocoModule } from '@jsverse/transloco';
@@ -212,6 +213,7 @@ export type ConnectionMode = (typeof CONNECTION_MODES)[number];
   selector: 'peer-menu',
   templateUrl: './peer-menu.component.html',
   imports: [
+    NextSessionComponent,
     FormsModule,
     DatePipe,
     NgComponentOutlet,
