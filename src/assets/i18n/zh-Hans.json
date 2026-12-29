@@ -10239,6 +10239,12 @@
           "way": "剧本部件面板中的“分发”",
           "keywords": "分发 共享 公开 开始 模板 剧本 zip url"
         },
+        "yoki": {
+          "name": "用Yoki的团准备",
+          "summary": "用在日程工具Yoki中定好的团，一次准备好房间名、日程、HO和棋子。",
+          "way": "在Yoki的团准备页面，按下用Axe准备房间的按钮。",
+          "keywords": "Yoki 日程 团 准备 角色卡 HO"
+        },
         "scenarioList": {
           "name": "查找剧本",
           "summary": "按人数、时间和文字查找别人分发的剧本，并直接开始。",
@@ -16917,6 +16923,7 @@
       "seat": "“{{name}}”分给谁",
       "nobody": "未分配",
       "planned": "未分配（预定：{{name}}）",
+      "plannedSeat": "{{name}}（与预定的人同名）",
       "gone": "{{name}}（已离开）",
       "goneHint": "{{name}}不在房间里。如果对方重新进入了，请再次分配并分发。",
       "deal": "分发",
@@ -17057,6 +17064,55 @@
         "release": "浏览器无法读取放在GitHub发行版中的文件。请让制作者改放到GitHub Pages等处。",
         "broken": "文件不完整或已损坏。"
       }
+    },
+    "yoki": {
+      "title": "用Yoki的团准备房间",
+      "done": "房间准备好了",
+      "failed": "没能接收Yoki的团",
+      "waiting": "正在等待Yoki的回应…",
+      "from": "来自 {{site}} 的“{{title}}”。",
+      "room": "房间名",
+      "date": "日程",
+      "noDate": "日期和时间还没定",
+      "handouts": "HO",
+      "handoutCount": "{{count}}张（其中有秘密的 {{secrets}}张）",
+      "none": "没有",
+      "pieces": "棋子",
+      "pieceCount": "角色卡 {{count}}张",
+      "noSheet": "还没有提交",
+      "byHand": "{{site}}（无法用网址读取）",
+      "anew": "准备一个新房间",
+      "onto": "打开以前房间的存档，补上缺少的东西",
+      "unreadRoom": "这个文件无法作为房间存档读取。",
+      "asks": "按下“准备”后，会连接 {{sites}} 读取角色卡。在那之前不会连接任何地方。",
+      "asksNobody": "在按下“准备”之前不会生成任何东西。",
+      "and": "和",
+      "prepare": "准备",
+      "preparing": "正在准备…",
+      "laid": "写入了 {{roles}}张 HO。",
+      "next": "HO由GM在所有人进入后分发。Yoki中的分配作为“预定”写在上面。分发时，棋子会归那个人所有。",
+      "again": "重新读取",
+      "openRoom": "创建房间",
+      "seeHandouts": "查看HO",
+      "came": {
+        "made": "生成了 {{member}} 的棋子",
+        "kept": "{{member}} 的棋子之前就有",
+        "unsupported": "{{member}} 的角色卡无法用网址读取。请在角色卡网站导出棋子，再拖到桌面上",
+        "fetch-failed": "没能连接到 {{member}} 的角色卡",
+        "unrecognized": "{{member}} 的角色卡不是可读取的格式",
+        "failed": "没能生成 {{member}} 的棋子"
+      },
+      "problem": {
+        "closed": "Yoki的页面已关闭。请从Yoki重新打开。",
+        "silent": "Yoki没有回应。请从Yoki重新打开。",
+        "unusable": "链接不正确。请从Yoki重新打开。",
+        "newer": "这个团来自更新版本的Yoki。如果刷新本页也打不开，请等待Axe更新。",
+        "unread": "没能读取团的内容。请从Yoki重新打开。"
+      },
+      "datedThere": "“{{title}}”的日程在Yoki中决定。",
+      "settleThere": "在Yoki中决定",
+      "logThere": "放置后的网址也可以贴到Yoki中这个团的记录里。",
+      "openThere": "打开Yoki的团"
     }
   },
   "app": {

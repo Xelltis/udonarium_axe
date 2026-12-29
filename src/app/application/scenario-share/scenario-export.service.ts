@@ -17,7 +17,7 @@ import {
   MAX_SCENARIO_BYTES,
   scenarioUrlOf,
 } from '@axe/domain/scenario-share/scenario-link';
-import { chatWithoutPeople, roomWithoutPeople } from '@axe/domain/scenario-share/without-people';
+import { chatWithoutPeople, roomWithoutPeople, settingsWithoutPeople } from '@axe/domain/scenario-share/without-people';
 
 /** What trying out a place a scenario was put in came to: the link to hand round, or why it cannot be read there. */
 export type ScenarioPlaced = { readonly link: string } | { readonly problem: ScenarioProblem };
@@ -39,7 +39,10 @@ export class ScenarioExportService {
 
   /** The zip of the scenario. It may turn out larger than is taken ({@link MAX_SCENARIO_BYTES}). */
   async pack(about: ScenarioAbout, sounds: readonly AudioFile[]): Promise<Blob> {
-    const files = await this.saves.scenarioFilesAsync({ room: roomWithoutPeople, chat: chatWithoutPeople }, sounds);
+    const files = await this.saves.scenarioFilesAsync(
+      { room: roomWithoutPeople, chat: chatWithoutPeople, settings: settingsWithoutPeople },
+      sounds
+    );
     if (about.cover && !files.some((file) => file.name.startsWith(`${about.cover}.`))) {
       const wanted = { images: new Set([about.cover]), audios: new Set<string>() };
       files.push(...this.saves.buildAssetFiles(wanted).filter((file) => file.name.startsWith(`${about.cover}.`)));

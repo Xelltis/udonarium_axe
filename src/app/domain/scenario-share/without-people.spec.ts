@@ -1,6 +1,15 @@
-import { chatWithoutPeople, roomWithoutPeople } from '@axe/domain/scenario-share/without-people';
+import { chatWithoutPeople, roomWithoutPeople, settingsWithoutPeople } from '@axe/domain/scenario-share/without-people';
 
 const AKIRA = '3f2504e0-4f89-41d3-9a0c-0305e82c3301';
+
+describe('settingsWithoutPeople', () => {
+  it('leaves out the session the room was laid out for, and keeps how it is played', () => {
+    const xml = settingsWithoutPeople(
+      '<config _yokiLink="{&quot;url&quot;:&quot;https://yoki.example/g/1&quot;}" _safetySignal="on"></config>'
+    );
+    expect(xml).toBe('<config _safetySignal="on"></config>');
+  });
+});
 
 describe('roomWithoutPeople', () => {
   it('leaves out who a thing belongs to and whom it is shown to, however deep it lies', () => {

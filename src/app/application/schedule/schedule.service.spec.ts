@@ -48,6 +48,16 @@ describe('ScheduleService', () => {
     expect(said).toHaveBeenCalledWith('schedule', expect.stringContaining('feature.schedule.asked'));
   });
 
+  it('puts a session settled elsewhere in the place of what was asked, and tells the room once', () => {
+    service.ask('第4回', [FRIDAY]);
+    said.mockClear();
+    service.decide('S012 霧の館', SATURDAY, '1月9日');
+
+    expect(ObjectStore.instance.getObjects(SchedulePoll)).toHaveLength(1);
+    expect(service.poll()).toMatchObject({ title: 'S012 霧の館', settledDate: { at: SATURDAY } });
+    expect(said).toHaveBeenCalledExactlyOnceWith('schedule', expect.stringContaining('feature.schedule.settledSaid'));
+  });
+
   it('keeps what each seat says apart, so that nobody writes over another', () => {
     service.ask('第4回', [FRIDAY, SATURDAY]);
     const [friday, saturday] = service.poll()!.offered;

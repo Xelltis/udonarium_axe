@@ -325,6 +325,13 @@
 } @error {
   <ng-container appReloadNotice />
 }
+@defer (when yokiAsk.standing()) {
+  @if (yokiAsk.standing()) {
+    <yoki-door />
+  }
+} @error {
+  <ng-container appReloadNotice />
+}
 <switch-notice />
 @defer (when movePlanner.isPlanning()) {
   <move-plan-band />

@@ -1410,6 +1410,18 @@ describe('Config', () => {
       expect(limitsNow()).toEqual([true, false, true, false]);
     });
 
+    it('remember the session of Yoki they were laid out for through a save, and write nothing where there is none', () => {
+      expect(ObjectSerializer.instance.toXml(new Config())).not.toContain('_yokiLink');
+      const link = { id: 'S012', name: '霧の館', url: 'https://yoki.example/g/1', room: '霧の館', made: [] };
+      Config.instance.yokiLink = link;
+      const xml = ObjectSerializer.instance.toXml(Config.instance);
+      Config.instance.yokiLink = null;
+      expect(Config.instance.yokiLink).toBeNull();
+
+      ObjectSerializer.instance.parseXml(xml);
+      expect(Config.instance.yokiLink).toEqual(link);
+    });
+
     it('come back as saved through a save and a load', () => {
       Config.instance.boardByMaster = true;
       Config.instance.plMakesNothing = true;

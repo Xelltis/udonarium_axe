@@ -58,6 +58,14 @@ export class HandoutEditorComponent {
     };
   });
   protected readonly kept = computed(() => this.handouts.keptOf(this.role()) ?? NOTHING_KEPT);
+  /** Who may be given it, whoever goes by the name it was planned for first; that name is no proof of who they are. */
+  protected readonly seats = computed(() => {
+    const planned = this.kept().planned.trim();
+    const seats = this.handouts
+      .seats()
+      .map((seat) => ({ ...seat, isPlanned: planned !== '' && seat.name === planned }));
+    return seats.sort((a, b) => Number(b.isPlanned) - Number(a.isPlanned));
+  });
   /** Whether whoever has the role is not in the room now. */
   protected readonly isGone = computed(
     () => this.held().seat !== '' && !this.handouts.seats().some(({ userId }) => userId === this.held().seat)

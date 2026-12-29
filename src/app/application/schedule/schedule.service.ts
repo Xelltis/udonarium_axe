@@ -73,15 +73,18 @@ export class ScheduleService {
   /** Asks about dates, in the place of what was asked before. Answers the poll, or null where there is nothing to ask. */
   ask(title: string, moments: readonly number[]): SchedulePoll | null {
     if (!this.mayTakePart() || moments.length < 1) return null;
-    for (const before of this.objectStore.getObjects(SchedulePoll)) before.destroy();
-    const poll = new SchedulePoll();
-    poll.title = title.trim().slice(0, MAX_SCHEDULE_TITLE);
-    poll.dates = writeDates(moments.map((at) => ({ id: generateUuid().slice(0, 8), at })));
-    poll.starter = PeerCursor.myUserId;
-    poll.askedAt = Date.now();
+    const poll = this.replacedBy(title, moments);
     poll.initialize();
     this.chat.sendSystemNotice('schedule', encodeI18nMessage('feature.schedule.asked', { title: poll.title }));
     return poll;
+  }
+
+  /** Puts a session settled elsewhere in the place of what was asked before, and tells the room when it is. */
+  decide(title: string, at: number, dateWords: string): void {
+    const poll = this.replacedBy(title, [at]);
+    poll.settled = poll.offered[0].id;
+    poll.initialize();
+    this.tellSettled(poll, dateWords);
   }
 
   /** Moves what this seat says of a date on to the next mark. Nothing more is said once a date is settled on. */
@@ -114,10 +117,7 @@ export class ScheduleService {
     if (!poll || !this.maySettle() || !poll.offered.some((date) => date.id === dateId)) return;
     poll.settled = dateId;
     this.objectChange.notifyChanged(poll.identifier);
-    this.chat.sendSystemNotice(
-      'schedule',
-      encodeI18nMessage('feature.schedule.settledSaid', { title: poll.title, date: dateWords })
-    );
+    this.tellSettled(poll, dateWords);
   }
 
   /** Opens a settled poll again, with everything said of it as it was. */
@@ -131,6 +131,24 @@ export class ScheduleService {
   /** Puts the poll away, with all that was said of it. */
   putAway(): void {
     if (this.maySettle()) this.poll()?.destroy();
+  }
+
+  /** A poll of these dates, not yet in the room, with what was asked before put away. */
+  private replacedBy(title: string, moments: readonly number[]): SchedulePoll {
+    for (const before of this.objectStore.getObjects(SchedulePoll)) before.destroy();
+    const poll = new SchedulePoll();
+    poll.title = title.trim().slice(0, MAX_SCHEDULE_TITLE);
+    poll.dates = writeDates(moments.map((at) => ({ id: generateUuid().slice(0, 8), at })));
+    poll.starter = PeerCursor.myUserId;
+    poll.askedAt = Date.now();
+    return poll;
+  }
+
+  private tellSettled(poll: SchedulePoll, dateWords: string): void {
+    this.chat.sendSystemNotice(
+      'schedule',
+      encodeI18nMessage('feature.schedule.settledSaid', { title: poll.title, date: dateWords })
+    );
   }
 
   private newAnswer(poll: SchedulePoll): ScheduleAnswer {

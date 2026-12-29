@@ -8,6 +8,7 @@ import { Network } from '@axe/core/network/network';
 import { PeerContext } from '@axe/core/network/peer-context';
 import { ServerRoomApiError } from '@axe/core/network/server/server-room-api';
 import { saveIdentity } from '@axe/core/storage/identity-storage';
+import { Config } from '@axe/domain/peer/config';
 import { PeerCursor } from '@axe/domain/peer/peer-cursor';
 import { PeerRole } from '@axe/domain/peer/peer-role';
 import { carriesWithheldInto } from '@axe/domain/peer/withheld-table';
@@ -40,7 +41,10 @@ export class RoomSettingComponent {
   private readonly reach = inject(NetworkReachService);
   private readonly withheldEntry = inject(WithheldEntryService);
 
-  readonly roomName = signal<string>(this.t('feature.lobby.roomSetting.defaultRoomName'));
+  /** What the table was laid out for names the room, until its maker says otherwise. */
+  readonly roomName = signal<string>(
+    Config.instance.yokiLink?.room || this.t('feature.lobby.roomSetting.defaultRoomName')
+  );
   readonly password = signal<string>('');
   readonly roomNameTooLong = computed(() => this.roomName().length > 255);
   /** Why the room server would not create the room, shown in the dialog; empty until it refuses. */

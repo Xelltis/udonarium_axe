@@ -10239,6 +10239,12 @@
           "way": "“Hand round” in the panel of scenario parts",
           "keywords": "share distribute publish start template scenario zip url"
         },
+        "yoki": {
+          "name": "Set up from Yoki",
+          "summary": "Takes a session settled in the scheduler Yoki and sets up the room name, date, handouts and pieces in one go.",
+          "way": "Press the button to set up a room in Axe on the session’s page in Yoki.",
+          "keywords": "yoki schedule session prepare sheet handout"
+        },
         "scenarioList": {
           "name": "Find a scenario",
           "summary": "Finds scenarios others hand round by players, time and words, and starts one straight away.",
@@ -16917,6 +16923,7 @@
       "seat": "Who gets “{{name}}”",
       "nobody": "Nobody yet",
       "planned": "Nobody yet (meant for {{name}})",
+      "plannedSeat": "{{name}} (same name as planned)",
       "gone": "{{name}} (away)",
       "goneHint": "{{name}} is not in the room. If they came back anew, give the role to them again and hand it over.",
       "deal": "Hand over",
@@ -17057,6 +17064,55 @@
         "release": "A browser cannot read a file in a GitHub release. Ask its maker to put it on GitHub Pages or the like.",
         "broken": "The file was cut short or is damaged."
       }
+    },
+    "yoki": {
+      "title": "Set up a room for a Yoki session",
+      "done": "The room is ready",
+      "failed": "Could not take in the Yoki session",
+      "waiting": "Waiting for Yoki to answer…",
+      "from": "“{{title}}” from {{site}}.",
+      "room": "Room name",
+      "date": "Date",
+      "noDate": "No date and time settled yet",
+      "handouts": "Handouts",
+      "handoutCount": "{{count}} ({{secrets}} with a secret)",
+      "none": "None",
+      "pieces": "Pieces",
+      "pieceCount": "{{count}} character sheets",
+      "noSheet": "No sheet yet",
+      "byHand": "{{site}} (cannot be read by its address)",
+      "anew": "Set up a new room",
+      "onto": "Open a saved room and add what it lacks",
+      "unreadRoom": "This file could not be read as a saved room.",
+      "asks": "Pressing “Set up” connects to {{sites}} to read the sheets. Nothing is connected to before that.",
+      "asksNobody": "Nothing is made until you press “Set up”.",
+      "and": " and ",
+      "prepare": "Set up",
+      "preparing": "Setting up…",
+      "laid": "Handouts written: {{roles}}.",
+      "next": "The GM hands the handouts over once everybody is in. Who has which in Yoki is written as a plan. A piece becomes its player’s when their handout is dealt.",
+      "again": "Read again",
+      "openRoom": "Create the room",
+      "seeHandouts": "See the handouts",
+      "came": {
+        "made": "Made a piece for {{member}}",
+        "kept": "{{member}}’s piece was here already",
+        "unsupported": "{{member}}’s sheet cannot be read by its address. Export the piece on the sheet’s site and drop it on the table",
+        "fetch-failed": "Could not connect to {{member}}’s sheet",
+        "unrecognized": "{{member}}’s sheet is not in a form that can be read",
+        "failed": "Could not make {{member}}’s piece"
+      },
+      "problem": {
+        "closed": "The Yoki page is closed. Open this again from Yoki.",
+        "silent": "Yoki did not answer. Open this again from Yoki.",
+        "unusable": "The link is not right. Open this again from Yoki.",
+        "newer": "This session comes from a newer Yoki. If reloading this page does not help, wait for Axe to be updated.",
+        "unread": "The session could not be read. Open this again from Yoki."
+      },
+      "datedThere": "The date of “{{title}}” is settled in Yoki.",
+      "settleThere": "Settle it in Yoki",
+      "logThere": "The address can also be put in the record of the session in Yoki.",
+      "openThere": "Open the session in Yoki"
     }
   },
   "app": {

@@ -79,6 +79,14 @@
         <p class="m-0" data-testid="replay-watch-written">
           {{ 'feature.replay.watch.written' | transloco: { size: written() } }}
         </p>
+        @if (there(); as url) {
+          <p class="m-0" data-testid="replay-watch-yoki">
+            {{ 'feature.yoki.logThere' | transloco }}
+            <a class="text-ui-accent" target="_blank" rel="noopener noreferrer" [href]="url">{{
+              'feature.yoki.openThere' | transloco
+            }}</a>
+          </p>
+        }
       }
       <label class="border-ui-border-panel flex flex-col gap-1 border-t border-solid pt-2.5">
         {{ 'feature.replay.watch.address' | transloco }}

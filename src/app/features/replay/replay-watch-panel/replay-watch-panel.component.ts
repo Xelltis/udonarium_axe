@@ -5,6 +5,7 @@ import { ReplayPlaybackService } from '@axe/application/replay/replay-playback.s
 import { ReplayWatchWriterService } from '@axe/application/replay/replay-watch-writer.service';
 import { ClipboardService } from '@axe/application/ui/clipboard.service';
 import { SnackbarService } from '@axe/application/ui/snackbar.service';
+import { YokiLinkService } from '@axe/application/yoki/yoki-link.service';
 import { Logger } from '@axe/core/logging/logger';
 import { downloadBlob } from '@axe/core/util/download-blob';
 import { PeerRole } from '@axe/domain/peer/peer-role';
@@ -33,6 +34,7 @@ export class ReplayWatchPanelComponent {
   private readonly writer = inject(ReplayWatchWriterService);
   private readonly clipboard = inject(ClipboardService);
   private readonly snackbar = inject(SnackbarService);
+  private readonly yoki = inject(YokiLinkService);
   private readonly t = inject(TRANSLATE_FN);
 
   protected readonly isOpen = signal(false);
@@ -43,6 +45,8 @@ export class ReplayWatchPanelComponent {
   protected readonly progress = signal<number | null>(null);
   /** How large the file written last is, in megabytes; empty before one is. */
   protected readonly written = signal('');
+  /** The page of Yoki the room was laid out from, whose record of the session takes such an address too. */
+  protected readonly there = computed(() => this.yoki.link()?.url ?? '');
   protected readonly address = signal('');
   protected readonly link = computed(() => buildWatchLink(location.href, this.address()));
 

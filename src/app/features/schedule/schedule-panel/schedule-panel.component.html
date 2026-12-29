@@ -1,4 +1,19 @@
 <div class="text-ui-text flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto p-3 text-[13px]">
+  @if (there(); as elsewhere) {
+    <div class="bg-ui-surface rounded-ui-sm flex flex-wrap items-center gap-2 px-3 py-2" data-testid="schedule-yoki">
+      <span class="min-w-0 flex-1 basis-48 wrap-anywhere">{{
+        'feature.yoki.datedThere' | transloco: { title: elsewhere.title }
+      }}</span>
+      <a
+        class="inline-flex items-center no-underline"
+        target="_blank"
+        rel="noopener noreferrer"
+        [class]="solid"
+        [href]="elsewhere.url"
+        >{{ 'feature.yoki.settleThere' | transloco }}</a
+      >
+    </div>
+  }
   @if (isAsking()) {
     @if (schedule.mayTakePart()) {
       <label class="flex flex-col gap-1">

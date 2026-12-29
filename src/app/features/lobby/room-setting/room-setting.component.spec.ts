@@ -6,6 +6,7 @@ import { Network } from '@axe/core/network/network';
 import { PeerContext } from '@axe/core/network/peer-context';
 import { ServerRoomApiError } from '@axe/core/network/server/server-room-api';
 import { clearIdentity, loadIdentity } from '@axe/core/storage/identity-storage';
+import { Config } from '@axe/domain/peer/config';
 import { PeerCursor } from '@axe/domain/peer/peer-cursor';
 import { PeerRole } from '@axe/domain/peer/peer-role';
 import { markLoadedWithheld } from '@axe/domain/peer/withheld-table';
@@ -32,6 +33,21 @@ describe('RoomSettingComponent', () => {
 
   it('should be created', () => {
     expect(component).toBeTruthy();
+  });
+
+  it('names the room after the session the table was laid out for, where it was for one', () => {
+    const usual = component.roomName();
+    expect(usual).not.toBe('');
+    Config.instance.yokiLink = {
+      id: 'S012',
+      name: '霧の館',
+      url: 'https://yoki.example/g/1',
+      room: '霧の館',
+      made: [],
+    };
+    expect(TestBed.createComponent(RoomSettingComponent).componentInstance.roomName()).toBe('霧の館');
+    Config.instance.yokiLink = null;
+    expect(TestBed.createComponent(RoomSettingComponent).componentInstance.roomName()).toBe(usual);
   });
 
   it('leaves the password kept for reconnecting alone until a room is made', () => {

@@ -5,6 +5,7 @@ import { ScheduleService } from '@axe/application/schedule/schedule.service';
 import { ClipboardService } from '@axe/application/ui/clipboard.service';
 import { ConfirmService } from '@axe/application/ui/confirm.service';
 import { SnackbarService } from '@axe/application/ui/snackbar.service';
+import { YokiLinkService } from '@axe/application/yoki/yoki-link.service';
 import { downloadBlob } from '@axe/core/util/download-blob';
 import { PeerCursor } from '@axe/domain/peer/peer-cursor';
 import { bestFirst, type DateMark, nightsUntil, standingsOf } from '@axe/domain/schedule/schedule-dates';
@@ -15,6 +16,7 @@ import {
   type SessionTime,
 } from '@axe/domain/schedule/schedule-handout';
 import { MAX_SCHEDULE_TITLE } from '@axe/domain/schedule/schedule-poll';
+import { titleOfYoki } from '@axe/domain/yoki/yoki-link';
 import { DatePickerComponent } from '@axe/features/schedule/date-picker/date-picker.component';
 import { dateWords, zoneWords } from '@axe/features/schedule/date-words';
 import { TranslocoModule, TranslocoService } from '@jsverse/transloco';
@@ -38,6 +40,7 @@ const SIGNS: Readonly<Record<DateMark | 'none', string>> = { yes: '○', maybe: 
 })
 export class SchedulePanelComponent {
   protected readonly schedule = inject(ScheduleService);
+  private readonly yoki = inject(YokiLinkService);
   private readonly clipboard = inject(ClipboardService);
   private readonly confirm = inject(ConfirmService);
   private readonly snackbar = inject(SnackbarService);
@@ -58,6 +61,11 @@ export class SchedulePanelComponent {
   protected readonly byBest = signal(false);
 
   protected readonly poll = this.schedule.poll;
+  /** Where the session is dated instead, for whoever plays: the page of Yoki the room was laid out from. */
+  protected readonly there = computed(() => {
+    const link = this.yoki.link();
+    return link?.url && this.schedule.mayTakePart() ? { url: link.url, title: titleOfYoki(link) } : null;
+  });
   protected readonly isAsking = computed(() => this.poll() === null || this.afresh());
   protected readonly settled = computed(() => {
     const date = this.poll()?.settledDate;

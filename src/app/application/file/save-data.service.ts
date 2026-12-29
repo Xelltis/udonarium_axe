@@ -89,9 +89,10 @@ const PIECE_PARTS_TAG = 'piece-parts';
 export interface RoomRewrite {
   room(xml: string): string;
   chat(xml: string): string;
+  settings(xml: string): string;
 }
 
-const AS_IT_IS: RoomRewrite = { room: (xml) => xml, chat: (xml) => xml };
+const AS_IT_IS: RoomRewrite = { room: (xml) => xml, chat: (xml) => xml, settings: (xml) => xml };
 
 @Injectable({
   providedIn: 'root',
@@ -163,7 +164,7 @@ export class SaveDataService {
   }
 
   /**
-   * The files of a scenario to be handed round: the room as it is saved, its data and its chat rewritten as told before
+   * The files of a scenario to be handed round: the room as it is saved, its data, chat and settings rewritten as told before
    * the pictures they name are looked for, so that a picture only a line taken out named is left out too. Who added
    * what and which tags are kept to whom stay behind, and so do the lists of the music unless some goes along. Queued
    * with the saves.
@@ -270,7 +271,7 @@ export class SaveDataService {
   ): { roomXml: string; chatXml: string; files: File[] } {
     const roomXml = rewrite.room(this.convertToXml(this.roomToSave(), pretty));
     const chatXml = rewrite.chat(this.convertToXml(this.chatTabList, pretty));
-    const configXml = this.convertToXml(this.appConfig, pretty);
+    const configXml = rewrite.settings(this.convertToXml(this.appConfig, pretty));
     const summarySetting = this.convertToXml(this.dataSummarySetting, pretty);
     const ailmentCatalog = this.convertToXml(this.statusAilmentCatalog, pretty);
     const files: File[] = [
@@ -288,7 +289,7 @@ export class SaveDataService {
    * white boards this seat may know of have drawn on them, the pictures' tags and links, the models'
    * tags, the list of sounds and the jukebox's playlists. With
    * `everything`, every picture, sound and model this browser holds the bytes of goes in as well,
-   * named by the room or not. With `rewrite`, the room's data and its chat go in as that writes them.
+   * named by the room or not. With `rewrite`, the room's data, chat and settings go in as that writes them.
    */
   private buildRoomFiles(pretty = true, everything = false, rewrite?: RoomRewrite): File[] {
     const { roomXml, chatXml, files } = this.buildRoomXmlParts(pretty, rewrite);

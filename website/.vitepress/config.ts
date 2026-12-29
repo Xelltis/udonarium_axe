@@ -333,6 +333,7 @@ export default defineConfig({
           items: [
             { text: '保存と読み込み', link: '/manual/save-load' },
             { text: 'シナリオのリンク', link: '/manual/scenario-link' },
+            { text: 'Yokiの卓から用意する', link: '/manual/yoki' },
             { text: 'キャンペーン帳', link: '/manual/campaign' },
             { text: '自分の棚', link: '/manual/shelf' },
             { text: 'PDFの資料', link: '/manual/documents' },

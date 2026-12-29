@@ -10666,6 +10666,12 @@
           "way": "시나리오 부품 패널의 “배포”",
           "keywords": "배포 공유 공개 시작 템플릿 시나리오 zip url"
         },
+        "yoki": {
+          "name": "Yoki 세션으로 준비하기",
+          "summary": "일정 조율 서비스 Yoki에서 정한 세션으로 방 이름, 일정, 핸드아웃, 말을 한꺼번에 준비합니다.",
+          "way": "Yoki의 세션 준비 화면에서 Axe로 방을 준비하는 버튼을 누릅니다.",
+          "keywords": "Yoki 요키 일정 세션 준비 시트 핸드아웃"
+        },
         "scenarioList": {
           "name": "시나리오 찾기",
           "summary": "배포된 시나리오를 인원, 시간, 단어로 찾아 바로 시작할 수 있습니다.",
@@ -17344,6 +17350,7 @@
       "seat": "“{{name}}”을(를) 받을 사람",
       "nobody": "배정 없음",
       "planned": "배정 없음(예정: {{name}})",
+      "plannedSeat": "{{name}}(예정된 사람과 같은 이름)",
       "gone": "{{name}}(퇴실 중)",
       "goneHint": "{{name}}은(는) 방에 없습니다. 다시 들어왔다면 한 번 더 배정하고 나눠 주세요.",
       "deal": "나눠 주기",
@@ -17484,6 +17491,55 @@
         "release": "GitHub 릴리스에 올린 파일은 브라우저에서 읽을 수 없습니다. 만든 사람에게 GitHub Pages 등에 다시 올려 달라고 해 주세요.",
         "broken": "파일이 중간에 끊겼거나 손상되었습니다."
       }
+    },
+    "yoki": {
+      "title": "Yoki 세션으로 방 준비하기",
+      "done": "방 준비가 끝났습니다",
+      "failed": "Yoki 세션을 받지 못했습니다",
+      "waiting": "Yoki의 응답을 기다리고 있습니다…",
+      "from": "{{site}}의 \"{{title}}\"입니다.",
+      "room": "방 이름",
+      "date": "일정",
+      "noDate": "날짜와 시간이 아직 정해지지 않았습니다",
+      "handouts": "핸드아웃",
+      "handoutCount": "{{count}}장(비밀 있음 {{secrets}}장)",
+      "none": "없음",
+      "pieces": "말",
+      "pieceCount": "캐릭터 시트 {{count}}장",
+      "noSheet": "아직 제출되지 않았습니다",
+      "byHand": "{{site}}(URL로는 읽을 수 없습니다)",
+      "anew": "새 방에 준비하기",
+      "onto": "이전 방의 저장 파일을 열고 부족한 것 추가하기",
+      "unreadRoom": "이 파일은 방 저장 파일로 읽을 수 없었습니다.",
+      "asks": "\"준비하기\"를 누르면 시트를 읽기 위해 {{sites}}에 연결합니다. 그전에는 어디에도 연결하지 않습니다.",
+      "asksNobody": "\"준비하기\"를 누를 때까지 아무것도 만들지 않습니다.",
+      "and": ", ",
+      "prepare": "준비하기",
+      "preparing": "준비하고 있습니다…",
+      "laid": "핸드아웃 {{roles}}장을 작성했습니다.",
+      "next": "핸드아웃은 모두 들어온 뒤 GM이 나눠 줍니다. Yoki에서의 배정은 \"예정\"으로 적혀 있습니다. 말은 나눠 줄 때 그 사람의 것이 됩니다.",
+      "again": "다시 읽기",
+      "openRoom": "방 만들기",
+      "seeHandouts": "핸드아웃 보기",
+      "came": {
+        "made": "{{member}} 님의 말을 만들었습니다",
+        "kept": "{{member}} 님의 말은 전부터 있습니다",
+        "unsupported": "{{member}} 님의 시트는 URL로 읽을 수 없습니다. 시트 사이트에서 말을 내보내 테이블에 놓아 주세요",
+        "fetch-failed": "{{member}} 님의 시트에 연결하지 못했습니다",
+        "unrecognized": "{{member}} 님의 시트는 읽을 수 있는 형식이 아니었습니다",
+        "failed": "{{member}} 님의 말을 만들지 못했습니다"
+      },
+      "problem": {
+        "closed": "Yoki 페이지가 닫혀 있습니다. Yoki에서 다시 열어 주세요.",
+        "silent": "Yoki에서 응답이 없었습니다. Yoki에서 다시 열어 주세요.",
+        "unusable": "링크가 올바르지 않습니다. Yoki에서 다시 열어 주세요.",
+        "newer": "새 버전의 Yoki에서 온 세션입니다. 이 페이지를 새로고침해도 열리지 않으면 Axe의 업데이트를 기다려 주세요.",
+        "unread": "세션 내용을 읽지 못했습니다. Yoki에서 다시 열어 주세요."
+      },
+      "datedThere": "\"{{title}}\"의 일정은 Yoki에서 정합니다.",
+      "settleThere": "Yoki에서 정하기",
+      "logThere": "올린 URL은 Yoki 세션의 기록에도 붙일 수 있습니다.",
+      "openThere": "Yoki 세션 열기"
     }
   },
   "app": {

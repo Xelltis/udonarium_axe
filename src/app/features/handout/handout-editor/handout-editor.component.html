@@ -30,8 +30,10 @@
             : ('feature.handout.nobody' | transloco)
         }}
       </option>
-      @for (seat of handouts.seats(); track seat.userId) {
-        <option [ngValue]="seat.userId">{{ seat.name }}</option>
+      @for (seat of seats(); track seat.userId) {
+        <option [ngValue]="seat.userId">
+          {{ seat.isPlanned ? ('feature.handout.plannedSeat' | transloco: { name: seat.name }) : seat.name }}
+        </option>
       }
       @if (isGone()) {
         <option [ngValue]="held().seat">{{ 'feature.handout.gone' | transloco: { name: held().seatName } }}</option>

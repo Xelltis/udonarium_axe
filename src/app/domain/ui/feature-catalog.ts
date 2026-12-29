@@ -427,6 +427,7 @@ export const FEATURE_CATALOG: readonly FeatureEntry[] = [
     manual: 'scenario-link#list',
   }),
   entry('records', 'scenarioLink', 'share', { audience: 'gameMaster', manual: 'scenario-link', way: true }),
+  entry('records', 'yoki', 'event_available', { audience: 'gameMaster', manual: 'yoki', way: true }),
   entry('records', 'documents', 'menu_book', { commands: ['documents'], manual: 'documents' }),
   entry('records', 'scenarioPack', 'library_add', {
     commands: ['scenarioPack'],

@@ -118,6 +118,7 @@ const FEATURE_DEPENDENCIES: Record<string, readonly string[]> = {
     'replay',
   ],
   'visual-novel': ['character', 'chat'],
+  yoki: ['lobby', 'room-archive', 'schedule', 'tabletop'],
   vote: [],
   watch: [],
   widgets: [],

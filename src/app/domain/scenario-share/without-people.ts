@@ -70,6 +70,14 @@ export function roomWithoutPeople(xml: string): string {
   });
 }
 
+/** What the settings of a room say of the session it was laid out for. */
+const OF_A_SESSION_ELSEWHERE = '_yokiLink';
+
+/** The settings of a saved room with nothing of whoever it was set up for. */
+export function settingsWithoutPeople(xml: string): string {
+  return withAttributes(xml, (name, value) => (name === OF_A_SESSION_ELSEWHERE ? null : value));
+}
+
 /** The tabs of a saved chat as they were set up, with nothing said in them. */
 export function chatWithoutPeople(xml: string): string {
   return withAttributes(withoutElements(xml, [LINE_TAG]), (name, value) => (isOneOf(name, OF_SESSION) ? null : value));

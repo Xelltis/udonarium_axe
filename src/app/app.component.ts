@@ -57,6 +57,7 @@ import { ViewportService } from '@axe/application/ui/viewport.service';
 import { VisualNovelModeService } from '@axe/application/ui/visual-novel-mode.service';
 import { WelcomeService } from '@axe/application/ui/welcome.service';
 import { WidgetVisibilityService } from '@axe/application/ui/widget-visibility.service';
+import { YokiAskService } from '@axe/application/yoki/yoki-ask.service';
 import { inStartOrder, STARTED_WITH_SCREEN } from '@axe/composition/started-with-screen';
 import { FileArchiver } from '@axe/core/storage/file-archiver';
 import { ObjectStore } from '@axe/core/sync/object-store';
@@ -125,6 +126,7 @@ import { ProgressClockWidgetComponent } from '@axe/features/widgets/progress-clo
 import { RenderStatsComponent } from '@axe/features/widgets/render-stats/render-stats.component';
 import { SeatViewWidgetComponent } from '@axe/features/widgets/seat-view/seat-view-widget.component';
 import { TurnBarComponent } from '@axe/features/widgets/turn-bar/turn-bar.component';
+import { YokiDoorComponent } from '@axe/features/yoki/yoki-door/yoki-door.component';
 import { PanelDockLayerComponent } from '@axe/ui/components/panel-dock-layer/panel-dock-layer.component';
 import { PieceDragGhostComponent } from '@axe/ui/components/piece-drag-ghost/piece-drag-ghost.component';
 import { UiPlaceSpotlightComponent } from '@axe/ui/components/place-spotlight/place-spotlight.component';
@@ -169,6 +171,7 @@ import { version as APP_VERSION } from '@pkg';
     ReplayBoardBannerComponent,
     InviteJoinComponent,
     ScenarioDoorComponent,
+    YokiDoorComponent,
     StreamingOverlayComponent,
     SwitchNoticeComponent,
     GroundBrushBandComponent,
@@ -251,6 +254,8 @@ export class AppComponent {
   protected readonly invited = parseInviteLink(location.hash) !== null;
   /** Whether the page was asked to start on a scenario, whose door is fetched only then. */
   protected readonly scenarioAsk = inject(ScenarioAskService);
+  /** Whether the page was opened by Yoki, whose door is fetched only then. */
+  protected readonly yokiAsk = inject(YokiAskService);
   protected readonly widgets = inject(WidgetVisibilityService);
   protected readonly progressClocks = inject(ProgressClockService);
   /** The signal any player may give, which has to be heard from the start and whose button and word are fetched once used. */
