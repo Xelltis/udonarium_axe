@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs';
 
 import { expect, type Page, test } from '@playwright/test';
+import { strFromU8, strToU8, unzipSync, zipSync } from 'fflate';
 
 import { closePanels, openPanel, waitAppReady } from './helpers';
 
@@ -95,5 +96,39 @@ test.describe('scenarios handed round', () => {
     await page.getByTestId('scenario-door-start').click();
     await expect(page.getByTestId('scenario-steps')).toBeVisible({ timeout: 30000 });
     expect(new URL(page.url()).hash).toBe('');
+  });
+
+  test('shows markup hidden in the words of a scenario as words, and runs none of it', async ({ page }) => {
+    const ran: string[] = [];
+    await page.exposeFunction('ranFromTheScenario', (where: string) => ran.push(where));
+    const markup = (where: string) => `<img src=x onerror="ranFromTheScenario('${where}')">`;
+    const escaped = markup('room').replaceAll('<', '&lt;').replaceAll('>', '&gt;').replaceAll('"', '&quot;');
+    const files = unzipSync(readFileSync(`${HERE}mill.zip`));
+    const change = (name: string, act: (words: string) => string) =>
+      (files[name] = strToU8(act(strFromU8(files[name]))));
+    // Behind every word somebody wrote: in the names and notes of the room, and on the cover it is shown with.
+    change('data.xml', (xml) =>
+      xml
+        .replace(/="([^"]*[ぁ-んァ-ヶ一-龠][^"]*)"/g, `="$1${escaped}"`)
+        .replace(/>([^<]*[ぁ-んァ-ヶ一-龠][^<]*)</g, `>$1${escaped}<`)
+    );
+    change('scenario.json', (json) =>
+      JSON.stringify(
+        JSON.parse(json, (_key, value: unknown) =>
+          typeof value === 'string' && /[ぁ-んァ-ヶ一-龠]/.test(value) ? value + markup('cover') : value
+        )
+      )
+    );
+    await page.route(PLACE, (route) => route.fulfill({ headers: ANY_SITE, body: Buffer.from(zipSync(files)) }));
+    await page.goto(`/#play?u=${encodeURIComponent(PLACE)}`);
+    const door = page.getByTestId('scenario-door');
+    await door.getByRole('button', { name: '中身を見る' }).click();
+    await expect(door.getByTestId('scenario-door-name')).toContainText('<img src=x', { timeout: 15_000 });
+    await door.getByTestId('scenario-door-start').click();
+    await page.getByTestId('scenario-steps').getByTestId('scenario-step-read').click({ timeout: 30_000 });
+    await expect(page.locator('scenario-text-panel').getByText('<img src=x').first()).toBeVisible({ timeout: 10_000 });
+    await openPanel(page, 'インベントリ');
+    await expect(page.locator('game-object-inventory').getByText('<img src=x').first()).toBeVisible();
+    expect(ran).toEqual([]);
   });
 });
