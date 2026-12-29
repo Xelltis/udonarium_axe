@@ -1,4 +1,19 @@
-<button type="button" class="flex items-center gap-1.5 text-xs" data-testid="handheld-codes" (click)="open()">
-  <i class="material-icons text-[16px]!" aria-hidden="true">smartphone</i>
-  {{ (isInHand() ? 'feature.handheld.ownIn' : 'feature.handheld.connect') | transloco }}
-</button>
+@let words = (isInHand() ? 'feature.handheld.ownIn' : 'feature.handheld.connect') | transloco;
+@if (iconOnly()) {
+  <button
+    type="button"
+    class="rounded-ui-sm border-ui-border-panel bg-ui-input text-ui-text hover:bg-ui-hover m-0 flex w-9 cursor-pointer items-center justify-center border border-solid p-0 hover:shadow-none pointer-coarse:min-h-11"
+    [class.text-ui-accent!]="isInHand()"
+    data-testid="handheld-codes"
+    [title]="words"
+    [attr.aria-label]="words"
+    (click)="open()"
+  >
+    <i class="material-icons text-[17px]!" aria-hidden="true">smartphone</i>
+  </button>
+} @else {
+  <button type="button" class="flex items-center gap-1.5 text-xs" data-testid="handheld-codes" (click)="open()">
+    <i class="material-icons text-[16px]!" aria-hidden="true">smartphone</i>
+    {{ words }}
+  </button>
+}

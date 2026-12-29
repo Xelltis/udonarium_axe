@@ -7,6 +7,7 @@ import {
   createRoom,
   expect,
   expectInRoom,
+  inviteLinkShown,
   joinRoom,
   leaveAll,
   loginFor,
@@ -18,6 +19,7 @@ import {
   Seat,
   serverRole,
   test,
+  unfoldInPeerMenu,
   uniqueName,
 } from './room-server';
 
@@ -66,7 +68,7 @@ async function talkThrough(first: Seat, second: Seat): Promise<void> {
 
 /** The role picker the GM's peer menu shows for the peer of this name. */
 const rolePickerFor = (page: Page, name: string) =>
-  page.locator('peer-menu div.border-t', { hasText: name }).locator('select');
+  page.getByTestId('peer-menu-row').filter({ hasText: name }).locator('select');
 
 test.describe('rooms and roles on the room server', () => {
   test('a logged-in user becomes GM of the room they make, and the server decides the PL and guest roles too', async ({
@@ -126,6 +128,7 @@ test.describe('rooms and roles on the room server', () => {
     await joinRoom(pl.page, room);
     expect(await serverRole(pl.page)).toBe('PL');
 
+    await unfoldInPeerMenu(pl.page, 'edit-self');
     await pl.page.getByTestId('peer-menu-watch').click();
     await expect(roleShown(pl.page)).toHaveText('見学', { timeout: 10_000 });
     await expect(rolePickerFor(gm.page, 'PLさん')).toHaveValue(/guest/, { timeout: 10_000 });
@@ -135,6 +138,7 @@ test.describe('rooms and roles on the room server', () => {
     await joinRoom(pl.page, room);
     await expect(roleShown(pl.page)).toHaveText('見学', { timeout: 20_000 });
 
+    await unfoldInPeerMenu(pl.page, 'edit-self');
     await pl.page.getByTestId('peer-menu-kept-role').click();
     await expect(roleShown(pl.page)).toHaveText('PL', { timeout: 10_000 });
     await expect(rolePickerFor(gm.page, 'PLさん')).toHaveValue(/pl/, { timeout: 10_000 });
@@ -146,8 +150,7 @@ test.describe('rooms and roles on the room server', () => {
     const room = uniqueName('招待の卓');
     await createRoom(gm.page, room);
 
-    const link = gm.page.locator('peer-menu input[readonly]').first();
-    await expect(gm.page.getByTestId('peer-menu-invite-expires')).toBeVisible({ timeout: 10_000 });
+    const link = await inviteLinkShown(gm.page);
     const playerLink = await link.inputValue();
     await gm.page.getByTestId('peer-menu-invite-role-gm').click();
     // Until the server signs the GM's invitation, the link carries none at all, which lets anybody in
@@ -173,11 +176,8 @@ test.describe('rooms and roles on the room server', () => {
     const gm = await openSeat(browser, roomServer, 'GMさん');
     const room = uniqueName('聞く卓');
     await createRoom(gm.page, room);
-    await expect(gm.page.getByTestId('peer-menu-invite-expires')).toBeVisible({ timeout: 10_000 });
-    const invitation = (await gm.page.locator('peer-menu input[readonly]').first().inputValue()).replace(
-      /^https?:\/\/[^/]+\//,
-      `${roomServer.appUrl}/`
-    );
+    const link = await inviteLinkShown(gm.page);
+    const invitation = (await link.inputValue()).replace(/^https?:\/\/[^/]+\//, `${roomServer.appUrl}/`);
 
     const guest = await openSeat(browser, roomServer, '見学さん', null, invitation);
     await expect(guest.page.getByTestId('invite-join')).toContainText('PL・GMとして入るには', { timeout: 30_000 });
@@ -315,8 +315,7 @@ test.describe('joining a room whose table was read from a save', () => {
     const room = uniqueName('招待で読んだ卓');
     await readRoomIn(gm, 12, 9);
     await createRoom(gm.page, room);
-    await expect(gm.page.getByTestId('peer-menu-invite-expires')).toBeVisible({ timeout: 10_000 });
-    const link = await gm.page.locator('peer-menu input[readonly]').first().inputValue();
+    const link = await (await inviteLinkShown(gm.page)).inputValue();
     const invitation = link.replace(/^https?:\/\/[^/]+\//, `${roomServer.appUrl}/`);
 
     const pl = await openSeat(browser, roomServer, 'PLさん', loginFor(roomServer, 'PLさん'), invitation);
@@ -366,8 +365,10 @@ test.describe('deleting a room', () => {
     const room = uniqueName('中から削除');
     await createRoom(gm.page, room);
     await joinRoom(pl.page, room);
+    await unfoldInPeerMenu(pl.page, 'settings');
     await expect(pl.page.getByTestId('peer-menu-delete-room')).toHaveCount(0);
 
+    await unfoldInPeerMenu(gm.page, 'settings');
     await gm.page.getByTestId('peer-menu-delete-room').click();
     await gm.page.getByRole('button', { name: '削除する' }).click();
 

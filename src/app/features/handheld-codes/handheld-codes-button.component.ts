@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, input } from '@angular/core';
 import { TRANSLATE_FN } from '@axe/application/i18n/translate.token';
 import { ObjectChangeService } from '@axe/application/sync/object-change.service';
 import { ModalService } from '@axe/application/ui/modal.service';
@@ -16,6 +16,9 @@ export class HandheldCodesButtonComponent {
   private readonly modal = inject(ModalService);
   private readonly objectChange = inject(ObjectChangeService);
   private readonly t = inject(TRANSLATE_FN);
+
+  /** Whether the button is its mark alone, among others of one height. */
+  readonly iconOnly = input(false);
 
   protected readonly isInHand = computed(() => {
     this.objectChange.trackMyCursor();

@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, input } from '@angular/core';
 import { TRANSLATE_FN } from '@axe/application/i18n/translate.token';
 import { ScheduleService } from '@axe/application/schedule/schedule.service';
 import { nightsUntil } from '@axe/domain/schedule/schedule-dates';
@@ -17,6 +17,9 @@ export class NextSessionComponent {
   private readonly panels = inject(RoomPanelService);
   private readonly t = inject(TRANSLATE_FN);
   private readonly lang = inject(TranslocoService).getActiveLang();
+
+  /** Whether it is a word among others in a line, rather than a button as wide as what it stands in. */
+  readonly plain = input(false);
 
   protected readonly words = computed(() => {
     const date = this.schedule.poll()?.settledDate;

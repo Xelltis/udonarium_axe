@@ -66,6 +66,7 @@ describe('the keys the app keeps settings under in the browser', () => {
       motion: 'ui-motion',
       myDice: 'my-dice',
       npcBarScope: 'axe.gm.npc-bar-scope',
+      inviteChoices: 'ui-invite-choices',
       overviewMemo: 'ui-overview-memo',
       ownerKey: 'udonarium-axe.owner-key',
       panelLayouts: 'ui-panel-layouts',

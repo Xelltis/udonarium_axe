@@ -1,5 +1,5 @@
 import { openPanel, openSeatWidgets } from '../helpers';
-import { createRoom, expect, joinRoom, leaveAll, openSeat, test, uniqueName } from './room-server';
+import { createRoom, expect, joinRoom, leaveAll, openSeat, test, unfoldInPeerMenu, uniqueName } from './room-server';
 
 // How the links of a room on the room server are doing, as the connection panel and the link
 // quality widget show them: the server is asked when it last heard from each of the others while
@@ -19,6 +19,9 @@ test.describe('the links of a room on the room server', () => {
     await joinRoom(pl.page, room);
 
     if (!(await gm.page.locator('peer-menu').isVisible())) await openPanel(gm.page, '接続');
+    // When each was last heard from is told with the details on.
+    await unfoldInPeerMenu(gm.page, 'settings');
+    await gm.page.locator('peer-menu input[name="disp-detail-flag"]').check();
     await expect(gm.page.locator('peer-menu').getByTestId('peer-menu-last-answer')).toHaveText(CLOCK, {
       timeout: 20_000,
     });

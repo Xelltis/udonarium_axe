@@ -48,6 +48,7 @@ const MADE_ONCE: Record<string, string> = {
   'features/keyboard/tabletop-shortcut-event-handler.service.ts': 'reads only whether a dialog is up',
   'features/lobby/leave-room.ts': 'asks before the room is left',
   'features/lobby/room-deletion.service.ts': 'asks before a room is deleted',
+  'features/lobby/room-making.service.ts': 'asks what room to make, about none there is yet',
   'features/lobby/withheld-entry.ts': 'asks before a room is entered',
   'features/map-editor/editor/texture-intake.service.ts': 'cuts a picture to a texture, made into a new one',
   'features/menu/menu-command.service.ts': 'asks before what the menu does to the whole room',

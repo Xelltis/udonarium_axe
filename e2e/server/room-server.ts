@@ -329,11 +329,35 @@ export async function openLobby(page: Page): Promise<void> {
   const lobby = page.locator('lobby');
   if (!(await lobby.isVisible())) {
     await connectionPanel(page);
-    const opener = page.getByRole('button', { name: /ロビー/ }).first();
-    await expect(opener).toBeVisible({ timeout: 30_000 });
+    await expect(page.getByTestId('peer-menu-settings')).toBeVisible({ timeout: 30_000 });
+    const opener = page.getByTestId('peer-menu-show-lobby');
+    // In a room the way to the lobby is among what is seldom set, folded away.
+    if (!(await opener.isVisible())) await unfoldInPeerMenu(page, 'settings');
     await opener.click();
   }
   await expect(lobby).toBeVisible({ timeout: 10_000 });
+}
+
+/** Unfolds a part of the peer menu, by the button that folds it away, where it is folded. */
+export async function unfoldInPeerMenu(
+  page: Page,
+  part: 'settings' | 'trouble' | 'invite-settings' | 'edit-self'
+): Promise<void> {
+  const button = page.getByTestId(`peer-menu-${part}`);
+  if ((await button.getAttribute('aria-expanded')) === 'true') return;
+  // Dispatched, as a panel opened later may lie over the peer menu.
+  await button.dispatchEvent('click');
+  await expect(button).toHaveAttribute('aria-expanded', 'true');
+}
+
+/**
+ * The link the room invites by, as its settings show it, once the server has signed an invitation for it
+ * where the seat is one of the game master's.
+ */
+export async function inviteLinkShown(page: Page): Promise<Locator> {
+  await unfoldInPeerMenu(page, 'invite-settings');
+  await expect(page.getByTestId('peer-menu-invite-expires')).toBeVisible({ timeout: 10_000 });
+  return page.locator('peer-menu input[readonly]').first();
 }
 
 /**
@@ -372,22 +396,13 @@ export async function joinRoom(page: Page, name: string): Promise<void> {
  */
 export async function expectInRoom(page: Page, name: string): Promise<void> {
   await connectionPanel(page);
-  await expect(page.locator('peer-menu')).toContainText(name, { timeout: 40_000 });
+  await expect(page.getByTestId('peer-menu-room')).toContainText(name, { timeout: 40_000 });
   await expect(roleShown(page)).toBeVisible({ timeout: 20_000 });
 }
 
-/**
- * Where the peer menu shows the seat's role: the badge of a seat with no choice of its own, or, for a
- * seat logged in, whichever of its role and watching is pressed.
- */
+/** Where the peer menu shows the seat's role in the room: on the seat's own row, over those of the others. */
 export function roleShown(page: Page): Locator {
-  return page.locator(
-    [
-      '[data-testid="peer-menu-server-role"]',
-      '[data-testid="peer-menu-kept-role"][aria-pressed="true"]',
-      '[data-testid="peer-menu-watch"][aria-pressed="true"]',
-    ].join(', ')
-  );
+  return page.getByTestId('peer-menu-own-role');
 }
 
 /** The role the server gave the page's seat, as the peer menu shows it. */

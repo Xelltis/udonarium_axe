@@ -1,53 +1,351 @@
+<!-- What is out of the ordinary, over everything else for as long as it is so, and taking no room otherwise. -->
+@if (!isOnline() && connectionMode() === 'online') {
+  <p [class]="noteClass" role="status" data-testid="peer-menu-no-internet">
+    <i class="material-icons text-ui-warning shrink-0 text-[18px]!" aria-hidden="true">cloud_off</i>
+    <span class="min-w-0 flex-1">{{ 'feature.lobby.peerMenu.offline' | transloco }}</span>
+  </p>
+}
+@if (isOffline() && !welcoming()) {
+  <div [class]="noteClass" data-testid="offline-note">
+    <i class="material-icons text-ui-muted shrink-0 text-[18px]!" aria-hidden="true">wifi_off</i>
+    <span class="min-w-40 flex-1">{{ 'feature.lobby.peerMenu.offlineNow' | transloco }}</span>
+    <button
+      type="button"
+      [class]="mainButtonClass"
+      data-testid="connection-mode-online"
+      [title]="'feature.lobby.peerMenu.modeHint_online' | transloco"
+      (click)="chooseConnectionMode('online')"
+    >
+      {{ 'feature.lobby.peerMenu.goOnline' | transloco }}
+    </button>
+  </div>
+}
+@if (offersLogin()) {
+  <server-account
+    class="border-ui-border-panel block border-b border-solid px-3 py-2"
+    data-testid="peer-menu-login"
+    [framed]="false"
+  />
+}
+@if (isServerTransport() && idleSeat.leftAlone()) {
+  <div [class]="noteClass">
+    <i class="material-icons text-ui-warning shrink-0 text-[18px]!" aria-hidden="true">schedule</i>
+    <span class="min-w-40 flex-1">{{ 'feature.lobby.idle.left' | transloco }}</span>
+    <button type="button" [class]="mainButtonClass" data-testid="peer-menu-come-back" (click)="comeBackFromIdle()">
+      {{ 'feature.lobby.idle.comeBack' | transloco }}
+    </button>
+  </div>
+}
+@if (connection().isRoom && serverFeatures.behind()) {
+  <p [class]="noteClass" data-testid="peer-menu-server-behind">
+    <i class="material-icons text-ui-muted shrink-0 text-[18px]!" aria-hidden="true">info</i>
+    <span class="min-w-0 flex-1">{{ 'feature.lobby.peerMenu.serverBehind' | transloco }}</span>
+  </p>
+}
+
 @if (welcoming()) {
-  <div class="px-3 pt-4" data-testid="welcome-head">
+  <div class="px-3 pt-4 pb-1" data-testid="welcome-head">
     <h2 class="text-ui-text m-0 text-lg font-bold">{{ 'feature.lobby.welcome.heading' | transloco }}</h2>
     <p class="m-0 mt-1.5 text-xs/relaxed text-(--ui-text-muted)">{{ 'feature.lobby.welcome.lead' | transloco }}</p>
   </div>
+  <ng-container [ngTemplateOutlet]="profile" />
+  <div class="flex flex-wrap gap-2 px-3 py-2" data-testid="welcome-actions">
+    <button
+      type="button"
+      class="rounded-ui-sm border-ui-accent bg-ui-accent-solid hover:border-ui-accent-hover hover:bg-ui-accent-solid-hover finger:min-h-11 m-0 flex min-h-9 flex-[1_1_12rem] cursor-pointer items-center justify-center gap-1.5 border border-solid px-3 text-[13px] font-bold text-white"
+      data-testid="welcome-first-steps"
+      (click)="followFirstSteps()"
+    >
+      <i class="material-icons text-[18px]!">flag</i>{{ 'feature.lobby.welcome.firstSteps' | transloco }}
+    </button>
+    <button
+      type="button"
+      class="finger:min-h-11 m-0 min-h-9 flex-[1_1_12rem] text-[13px]"
+      data-testid="welcome-start"
+      (click)="startNow()"
+    >
+      {{ 'feature.lobby.welcome.start' | transloco }}
+    </button>
+  </div>
+  <button
+    type="button"
+    [class]="foldClass"
+    data-testid="welcome-details"
+    [attr.aria-expanded]="detailsOpen()"
+    (click)="detailsOpen.set(!detailsOpen())"
+  >
+    <i class="material-icons text-[16px]!" aria-hidden="true">{{ detailsOpen() ? 'expand_more' : 'chevron_right' }}</i>
+    {{ 'feature.lobby.welcome.details' | transloco }}
+  </button>
+  <div class="contents" [class.hidden!]="!detailsOpen()">
+    @if (!isOffline()) {
+      <ng-container [ngTemplateOutlet]="doors" />
+    }
+    <ng-container [ngTemplateOutlet]="settings" />
+  </div>
+} @else if (isOffline()) {
+  <ng-container [ngTemplateOutlet]="profile" />
+  <next-session class="block px-3 pb-2 empty:hidden" />
+} @else if (!connection().isRoom) {
+  <ng-container [ngTemplateOutlet]="doors" />
+  <ng-container [ngTemplateOutlet]="profile" />
+  <next-session class="block px-3 pb-2 empty:hidden" />
+  <div data-panel-section class="contents gap-0!">
+    <ng-container [ngTemplateOutlet]="settingsFold" />
+  </div>
+} @else {
+  <!-- The room: its name and the way out of it, how others are asked in, and when it meets. -->
+  <div class="border-ui-border-panel bg-ui-input/60 flex flex-col gap-2 border-b border-solid px-3 py-2.5">
+    <div class="flex min-w-0 items-center gap-2">
+      <i class="material-icons text-ui-muted shrink-0 text-[18px]!" aria-hidden="true">{{
+        connection().hasPassword ? 'lock' : 'meeting_room'
+      }}</i>
+      <span
+        class="text-ui-text min-w-0 flex-1 truncate text-[16px] font-bold"
+        data-testid="peer-menu-room"
+        [title]="connection().roomName + '/' + connection().roomId"
+        >{{ connection().isOpen ? connection().roomName : '' }}</span
+      >
+      <button type="button" [class]="buttonClass" data-testid="peer-menu-leave" (click)="leaveRoom()">
+        <i class="material-icons text-[16px]!" aria-hidden="true">logout</i
+        >{{ 'feature.lobby.lobby.leaveRoom' | transloco }}
+      </button>
+    </div>
+    <div class="flex items-stretch gap-1.5">
+      <button
+        type="button"
+        class="min-w-0 flex-1"
+        [class]="mainButtonClass"
+        data-testid="peer-menu-invite-copy"
+        (click)="copyInviteLink()"
+      >
+        <i class="material-icons text-[17px]!" aria-hidden="true">{{ isInviteCopied() ? 'check' : 'link' }}</i>
+        <span class="min-w-0 py-0.5 leading-tight" role="status">{{ inviteWords() }}</span>
+      </button>
+      <button
+        type="button"
+        class="aria-expanded:bg-ui-accent-bg aria-expanded:text-ui-accent w-9 shrink-0 px-0!"
+        [class]="buttonClass"
+        data-testid="peer-menu-invite-settings"
+        [attr.aria-expanded]="inviteOpen()"
+        [title]="'feature.lobby.peerMenu.inviteSettings' | transloco"
+        [attr.aria-label]="'feature.lobby.peerMenu.inviteSettings' | transloco"
+        (click)="inviteOpen.set(!inviteOpen())"
+      >
+        <i class="material-icons text-[17px]!" aria-hidden="true">settings</i>
+      </button>
+      <handheld-codes-button class="flex shrink-0" [iconOnly]="true" />
+    </div>
+    @if (isServerTransport() && amGameMaster() && serverInviteFailed()) {
+      <p class="text-ui-danger m-0 text-[0.7rem]" data-testid="peer-menu-invite-failed">
+        {{ 'feature.lobby.peerMenu.inviteFailed' | transloco }}
+      </p>
+    }
+    @if (inviteOpen()) {
+      <ng-container [ngTemplateOutlet]="invitation" />
+    }
+    <div class="text-ui-muted hidden flex-wrap items-center gap-x-3 gap-y-1 text-[11.5px] has-[button,span]:flex">
+      <next-session class="contents" [plain]="true" />
+      @if (keptDays(); as days) {
+        <span data-testid="peer-menu-kept" [title]="'feature.keptRoom.is' | transloco: { days }">{{
+          'feature.lobby.peerMenu.keptShort' | transloco: { days }
+        }}</span>
+        @if (offersPush()) {
+          <button
+            type="button"
+            class="text-ui-text hover:bg-ui-hover m-0 inline-flex cursor-pointer items-center gap-0.5 rounded-sm border-none bg-transparent px-1 py-0 text-[11.5px] hover:shadow-none pointer-coarse:min-h-9"
+            data-testid="peer-menu-push"
+            (click)="roomPanels.show('soundSettings')"
+          >
+            <i class="material-icons text-[15px]!" aria-hidden="true">notifications</i
+            >{{ 'feature.keptRoom.notices' | transloco }}
+          </button>
+        }
+      }
+    </div>
+  </div>
+
+  <!-- Who is here, the reader first, a row to each. -->
+  <div data-panel-section class="contents gap-0!">
+    <div
+      class="text-ui-muted flex min-w-0 flex-wrap items-baseline justify-between gap-x-3 px-3 pt-2 pb-1 text-[11.5px]"
+    >
+      <span class="shrink-0" data-testid="peer-menu-count">{{
+        'feature.lobby.peerMenu.participants' | transloco: { count: peerRows().length + 1 }
+      }}</span>
+      @if (syncLook(); as look) {
+        <div
+          class="min-w-0"
+          [class]="[look.colorClass, look.state === 'settled' ? '' : 'basis-full pt-1'].join(' ')"
+          role="status"
+          data-testid="peer-menu-sync"
+          [attr.data-state]="look.state"
+        >
+          <p class="m-0 flex items-start gap-1">
+            <span class="material-icons shrink-0 text-[1.2em]!" aria-hidden="true">{{ look.icon }}</span>
+            <span class="min-w-0 wrap-break-word">{{
+              look.messageKey | transloco: { count: syncProgress().count }
+            }}</span>
+          </p>
+          @if (look.showsBar) {
+            <div
+              class="mt-1 h-1 w-full overflow-hidden rounded-full bg-(--ui-elevated)"
+              role="progressbar"
+              [attr.aria-label]="look.messageKey | transloco: { count: syncProgress().count }"
+            >
+              <div class="size-full animate-pulse rounded-full bg-(--ui-accent) motion-reduce:animate-none"></div>
+            </div>
+          }
+        </div>
+      }
+    </div>
+    <div [class]="rowClass" data-testid="peer-menu-own-row">
+      <ng-container [ngTemplateOutlet]="face" [ngTemplateOutletContext]="{ of: ownFace() }" />
+      <span class="min-w-0 flex-1 truncate" [title]="'ID ' + shortId(connection().peerId)"
+        >{{ myPeer.name || shortId(connection().peerId)
+        }}<span class="text-ui-dim">{{ 'feature.lobby.peerMenu.you' | transloco }}</span></span
+      >
+      <span
+        class="w-14 shrink-0 rounded-sm py-0.5 text-center text-[0.7rem] font-bold"
+        [class]="roleBadgeClass(myPeer.role)"
+        data-testid="peer-menu-own-role"
+        >{{ roleShortLabelKey(myPeer.role) | transloco }}</span
+      >
+      <button
+        type="button"
+        [class]="markButtonClass"
+        data-testid="peer-menu-edit-self"
+        [attr.aria-expanded]="editingSelf()"
+        [title]="'feature.lobby.peerMenu.editSelf' | transloco"
+        [attr.aria-label]="'feature.lobby.peerMenu.editSelf' | transloco"
+        (click)="editingSelf.set(!editingSelf())"
+      >
+        <i class="material-icons text-[16px]!" aria-hidden="true">edit</i>
+      </button>
+    </div>
+    @if (editingSelf()) {
+      <ng-container [ngTemplateOutlet]="profile" />
+    }
+    <ng-container [ngTemplateOutlet]="others" />
+  </div>
+
+  <div data-panel-section class="contents gap-0!">
+    <button
+      type="button"
+      class="border-ui-border-panel mt-1 border-t! border-solid!"
+      [class]="foldClass"
+      data-testid="peer-menu-trouble"
+      [attr.aria-expanded]="troubleOpen()"
+      (click)="troubleOpen.set(!troubleOpen())"
+    >
+      <i class="material-icons text-[16px]!" aria-hidden="true">{{
+        troubleOpen() ? 'expand_more' : 'chevron_right'
+      }}</i>
+      {{ 'feature.lobby.peerMenu.trouble' | transloco }}
+    </button>
+    @if (troubleOpen()) {
+      <div class="flex flex-col items-start gap-1.5 px-3 pb-3 text-[11.5px]">
+        @if (canRequestFullSync) {
+          <button type="button" [class]="buttonClass" data-testid="peer-menu-full-sync" (click)="requestFullSync()">
+            <i class="material-icons text-[16px]!" aria-hidden="true">sync</i
+            >{{ 'feature.lobby.peerMenu.fullSync' | transloco }}
+          </button>
+          <p class="text-ui-dim m-0">{{ 'feature.lobby.peerMenu.fullSyncHint' | transloco }}</p>
+        }
+        @if (shouldShowReconnectButton) {
+          <button type="button" [class]="buttonClass" data-testid="peer-menu-reconnect" (click)="showReConnect()">
+            <i class="material-icons text-[16px]!" aria-hidden="true">restart_alt</i
+            >{{ 'feature.lobby.peerMenu.reconnect' | transloco }}
+          </button>
+        }
+        @if (canReport()) {
+          <button type="button" [class]="buttonClass" data-testid="peer-menu-report-room" (click)="reportRoom()">
+            <i class="material-icons text-[16px]!" aria-hidden="true">flag</i
+            >{{ 'feature.moderation.report.roomButton' | transloco }}
+          </button>
+        }
+        @if (!canRequestFullSync && !shouldShowReconnectButton && !canReport()) {
+          <p class="text-ui-dim m-0">{{ 'feature.lobby.peerMenu.troubleAlone' | transloco }}</p>
+        }
+      </div>
+    }
+    <ng-container [ngTemplateOutlet]="settingsFold" />
+  </div>
 }
-<div class="narrow:flex-col flex gap-3 p-3">
-  <div class="shrink-0">
+
+<!-- The two ways into a room, which stand before anything else to set while the reader is in none. -->
+<ng-template #doors>
+  <div
+    class="border-ui-border-panel bg-ui-input/60 flex flex-col gap-1.5 border-b border-solid px-3 py-2.5"
+    data-testid="peer-menu-doors"
+  >
+    <div class="flex flex-wrap gap-2">
+      @if (making.canCreate()) {
+        <button
+          type="button"
+          class="flex-[1_1_9rem]"
+          [class]="mainButtonClass"
+          data-testid="peer-menu-create-room"
+          (click)="createRoom()"
+        >
+          <i class="material-icons text-[18px]!" aria-hidden="true">add_home</i
+          >{{
+            (making.mustLogIn() ? 'feature.lobby.lobby.createRoomAfterLogin' : 'feature.lobby.peerMenu.createRoom')
+              | transloco
+          }}
+        </button>
+      }
+      <button
+        type="button"
+        class="flex-[1_1_9rem]"
+        [class]="mainButtonClass"
+        data-testid="peer-menu-show-lobby"
+        (click)="showLobby()"
+      >
+        <i class="material-icons text-[18px]!" aria-hidden="true">search</i
+        >{{ 'feature.lobby.peerMenu.findRoom' | transloco }}
+      </button>
+    </div>
+    <span class="text-ui-muted text-[11.5px]">{{ 'feature.lobby.peerMenu.comeByLink' | transloco }}</span>
+  </div>
+</ng-template>
+
+<!-- Who the reader is here: their icon, their name and their role. -->
+<ng-template #profile>
+  <div class="flex gap-3 px-3 py-2.5" [class.bg-ui-input/60]="connection().isRoom" data-testid="peer-menu-profile">
     @if (myPeer.image?.url) {
       <img
-        class="block size-24 cursor-pointer rounded-(--ui-radius) object-cover object-top"
+        class="block size-14 shrink-0 cursor-pointer rounded-(--ui-radius) object-cover object-top"
         [src]="myPeer.image!.url | safe: 'resourceUrl'"
         (click)="changeIcon()"
         [title]="'feature.lobby.peerMenu.changeIcon' | transloco"
       />
     } @else {
       <button
-        class="flex size-24 items-center justify-center rounded-(--ui-radius) border border-dashed border-(--ui-panel-border) bg-(--ui-elevated) text-xs text-(--ui-text-muted) hover:border-(--ui-accent) hover:text-(--ui-accent)"
+        type="button"
+        class="m-0 flex size-14 shrink-0 items-center justify-center rounded-(--ui-radius) border border-dashed border-(--ui-panel-border) bg-(--ui-elevated) p-0 text-xs text-(--ui-text-muted) hover:border-(--ui-accent) hover:text-(--ui-accent)"
         [attr.aria-label]="'feature.lobby.peerMenu.changeIcon' | transloco"
         (click)="changeIcon()"
       >
         <i class="material-icons">add_photo_alternate</i>
       </button>
     }
-  </div>
-  <div class="narrow:w-full flex min-w-0 flex-col justify-center gap-1.5">
-    <label class="text-xs text-(--ui-text-muted)">{{ 'feature.lobby.peerMenu.nickname' | transloco }}</label>
-    <input
-      [attr.aria-label]="'feature.lobby.peerMenu.nickname' | transloco"
-      class="w-full"
-      name="peer-name"
-      [(ngModel)]="myPeer.name"
-      [placeholder]="'feature.lobby.peerMenu.nickname' | transloco"
-    />
-    <div class="space-y-0.5 text-xs text-(--ui-text-muted)">
-      <div class="flex items-baseline gap-1">
-        <span class="shrink-0">{{ 'feature.lobby.peerMenu.id' | transloco }}</span>
-        @if (connection().isOpen) {
-          <span class="font-bold text-(--ui-accent)" [title]="connection().userId">{{
-            shortId(connection().peerId)
-          }}</span>
-        } @else {
-          <span class="font-bold text-(--ui-text-dim)">???</span>
-        }
-      </div>
+    <div class="flex min-w-0 flex-1 flex-col gap-1.5 text-xs text-(--ui-text-muted)">
+      <label class="flex flex-col gap-0.5">
+        <span>{{ 'feature.lobby.peerMenu.nickname' | transloco }}</span>
+        <input
+          class="w-full"
+          name="peer-name"
+          [(ngModel)]="myPeer.name"
+          [placeholder]="'feature.lobby.peerMenu.nickname' | transloco"
+        />
+      </label>
       <div class="flex flex-wrap items-center gap-1.5">
         <span>{{ 'feature.lobby.peerMenu.roleLabel' | transloco }}</span>
         @if (isServerTransport()) {
           @for (choice of ownRoleChoices(); track choice.role) {
             <button
+              type="button"
               class="rounded-sm px-1.5 py-0.5 text-[0.7rem]"
               [class]="
                 myPeer.role === choice.role
@@ -73,6 +371,7 @@
         } @else {
           @for (role of assignableRoles; track role) {
             <button
+              type="button"
               class="rounded-sm px-1.5 py-0.5 text-[0.7rem] disabled:cursor-not-allowed disabled:opacity-40"
               [class]="
                 myPeer.role === role ? roleBadgeClass(role) : 'border border-(--ui-panel-border) text-(--ui-text-muted)'
@@ -85,286 +384,264 @@
             </button>
           }
         }
+        <span class="ml-auto shrink-0 text-(--ui-text-dim)" data-testid="peer-menu-own-id" [title]="connection().userId"
+          >{{ 'feature.lobby.peerMenu.id' | transloco
+          }}{{ connection().isOpen ? shortId(connection().peerId) : '???' }}</span
+        >
       </div>
     </div>
   </div>
-</div>
+</ng-template>
 
-@if (offersLogin()) {
-  <server-account class="px-3 pb-2.5" data-testid="peer-menu-login" [framed]="false" />
-}
-
-<hr class="mx-3 border-(--ui-panel-border)" />
-
-@if (!isOnline() && connectionMode() === 'online') {
-  <p
-    class="bg-ui-surface text-ui-text rounded-ui-sm mx-3 my-2 flex items-start gap-2 px-3 py-2 text-xs/relaxed"
-    role="status"
-    data-testid="peer-menu-no-internet"
-  >
-    <i class="material-icons text-ui-warning shrink-0 text-[18px]!" aria-hidden="true">cloud_off</i>
-    {{ 'feature.lobby.peerMenu.offline' | transloco }}
-  </p>
-}
-
-<div class="space-y-1.5 px-3 py-2">
-  <div
-    class="narrow:flex-col flex rounded-(--ui-radius) border border-(--ui-panel-border) bg-(--ui-elevated) p-0.5"
-    role="radiogroup"
-    [attr.aria-label]="'feature.lobby.peerMenu.connectionMode' | transloco"
-    data-testid="connection-mode"
-  >
-    @for (mode of connectionModes; track mode) {
-      <button
-        type="button"
-        role="radio"
-        class="flex flex-1 cursor-pointer items-center justify-center gap-1.5 rounded-sm border-0 px-2 py-1.5 text-xs font-semibold transition-[background,color]"
-        [class.bg-ui-accent-solid]="connectionMode() === mode"
-        [class.text-white]="connectionMode() === mode"
-        [class.bg-transparent]="connectionMode() !== mode"
-        [class.text-ui-muted]="connectionMode() !== mode"
-        [class.hover:bg-ui-hover]="connectionMode() !== mode"
-        [attr.aria-checked]="connectionMode() === mode"
-        [attr.data-testid]="'connection-mode-' + mode"
-        (click)="chooseConnectionMode(mode)"
-      >
-        <i class="material-icons text-[15px]!">{{ mode === 'online' ? 'wifi' : 'wifi_off' }}</i>
-        {{ 'feature.lobby.peerMenu.mode_' + mode | transloco }}
-      </button>
-    }
-  </div>
-  <p class="m-0 text-[11px] text-(--ui-text-muted)" data-testid="connection-mode-hint">
-    {{ 'feature.lobby.peerMenu.modeHint_' + connectionMode() | transloco }}
-  </p>
-</div>
-@if (!isOffline()) {
-  <handheld-codes-button class="block px-3 pb-2" />
-}
-@if (keptDays(); as days) {
-  <div class="flex flex-wrap items-center gap-2 px-3 pb-2 text-[11px]" data-testid="peer-menu-kept">
-    <span class="min-w-40 flex-1 text-(--ui-text-muted)">{{ 'feature.keptRoom.is' | transloco: { days } }}</span>
-    @if (offersPush()) {
-      <button type="button" class="text-xs" data-testid="peer-menu-push" (click)="roomPanels.show('soundSettings')">
-        {{ 'feature.keptRoom.notices' | transloco }}
-      </button>
-    }
-  </div>
-}
-<next-session class="block px-3 empty:hidden" />
-
-@if (!isOffline()) {
-  @if (connection().isRoom) {
-    <hr class="mx-3 border-(--ui-panel-border)" />
-    <div class="space-y-1 px-3 py-2 text-sm text-(--ui-text-muted)">
-      <div>
-        {{ 'feature.lobby.peerMenu.roomName' | transloco }}
-        @if (connection().isOpen) {
-          <span class="font-bold text-(--ui-text)">{{ connection().roomName }}/{{ connection().roomId }}</span>
+<!-- What the link invites with. Whoever is asked in needs none of it, so it stands folded away behind the button that copies it. -->
+<ng-template #invitation>
+  <div class="text-ui-muted flex flex-col gap-1.5 text-xs" data-testid="peer-menu-invitation">
+    @if (!isServerTransport() || amGameMaster()) {
+      <div class="flex flex-wrap items-center gap-1.5">
+        <span>{{ 'feature.lobby.peerMenu.inviteRole' | transloco }}</span>
+        @for (role of inviteRoles(); track role) {
+          <button
+            type="button"
+            class="rounded-sm px-1.5 py-0.5 text-[0.7rem]"
+            [class]="
+              inviteRole() === role ? roleBadgeClass(role) : 'border border-(--ui-panel-border) text-(--ui-text-muted)'
+            "
+            [attr.aria-pressed]="inviteRole() === role"
+            [attr.data-testid]="'peer-menu-invite-role-' + role"
+            (click)="inviteRole.set(role)"
+          >
+            {{ roleShortLabelKey(role) | transloco }}
+          </button>
         }
       </div>
+    }
+    <div class="flex flex-wrap items-center gap-x-3 gap-y-1">
+      <span
+        >{{ 'feature.lobby.peerMenu.roomId' | transloco }}
+        <span class="text-ui-text font-bold">{{ connection().roomId }}</span></span
+      >
       @if (connection().hasPassword) {
-        <div class="flex items-center gap-2">
-          <span>{{ 'feature.lobby.peerMenu.password' | transloco }}</span>
+        <span class="inline-flex items-center gap-1"
+          >{{ 'feature.lobby.peerMenu.password' | transloco }}
           @if (connection().isOpen) {
-            <span class="font-bold text-(--ui-text)">{{
-              isPasswordVisible() ? connection().password : '●●●●●●●●'
-            }}</span>
+            <span class="text-ui-text font-bold">{{ isPasswordVisible() ? connection().password : '●●●●●●●●' }}</span>
           }
           <button
-            class="p-0.5 text-(--ui-text-muted)"
+            type="button"
+            class="text-ui-muted m-0 border-none bg-transparent p-0.5 hover:shadow-none"
             [title]="
               (isPasswordVisible() ? 'feature.lobby.peerMenu.hidePassword' : 'feature.lobby.peerMenu.showPassword')
                 | transloco
             "
             (click)="togglePasswordVisibility()"
           >
-            <span class="material-icons align-text-bottom text-[1em]!">{{
+            <span class="material-icons align-text-bottom text-[1.2em]!">{{
               isPasswordVisible() ? 'visibility' : 'visibility_off'
             }}</span>
           </button>
-        </div>
-      }
-      <div class="space-y-1.5 pt-1">
-        <div class="flex flex-wrap items-center gap-1.5">
-          <span>{{ 'feature.lobby.peerMenu.inviteLabel' | transloco }}</span>
-          @if (!isServerTransport() || amGameMaster()) {
-            @for (role of inviteRoles(); track role) {
-              <button
-                class="rounded-sm px-1.5 py-0.5 text-[0.7rem]"
-                [class]="
-                  inviteRole() === role
-                    ? roleBadgeClass(role)
-                    : 'border border-(--ui-panel-border) text-(--ui-text-muted)'
-                "
-                [attr.data-testid]="'peer-menu-invite-role-' + role"
-                (click)="inviteRole.set(role)"
-              >
-                {{ roleShortLabelKey(role) | transloco }}
-              </button>
-            }
-          }
-          @if (connection().hasPassword) {
-            <label class="flex cursor-pointer items-center gap-1.5 text-xs">
-              <input
-                name="invite-include-password"
-                type="checkbox"
-                [ngModel]="includePasswordInInvite()"
-                (ngModelChange)="includePasswordInInvite.set($event)"
-              />
-              <span>{{ 'feature.lobby.peerMenu.inviteIncludePassword' | transloco }}</span>
-            </label>
-          }
-          <label
-            class="flex cursor-pointer items-center gap-1.5 text-xs"
-            [title]="'feature.lobby.peerMenu.inviteOverlayHint' | transloco"
-          >
-            <input
-              name="invite-overlay"
-              type="checkbox"
-              [ngModel]="inviteOverlay()"
-              (ngModelChange)="inviteOverlay.set($event)"
-            />
-            <span>{{ 'feature.lobby.peerMenu.inviteOverlay' | transloco }}</span>
-          </label>
-        </div>
-        <div class="flex items-center gap-1.5">
-          <input
-            [attr.aria-label]="'feature.lobby.peerMenu.inviteLabel' | transloco"
-            class="min-w-0 flex-1 text-[0.7rem]"
-            readonly
-            [value]="inviteLink()"
-            (focus)="selectInviteLink($event)"
-          />
-          <button class="shrink-0 text-xs" (click)="copyInviteLink()">
-            {{
-              (isInviteCopied() ? 'feature.lobby.peerMenu.inviteCopied' : 'feature.lobby.peerMenu.inviteCopy')
-                | transloco
-            }}
-          </button>
-        </div>
-        @if (isServerTransport()) {
-          @if (!amGameMaster()) {
-            <p class="m-0 text-[0.7rem] text-(--ui-text-dim)">
-              {{ 'feature.lobby.peerMenu.inviteWithoutRole' | transloco }}
-            </p>
-          } @else if (serverInviteFailed()) {
-            <p class="text-ui-danger m-0 text-[0.7rem]" data-testid="peer-menu-invite-failed">
-              {{ 'feature.lobby.peerMenu.inviteFailed' | transloco }}
-            </p>
-          } @else if (serverInviteExpiresAt(); as expiresAt) {
-            <p class="m-0 text-[0.7rem] text-(--ui-text-dim)" data-testid="peer-menu-invite-expires">
-              {{ 'feature.lobby.peerMenu.inviteExpires' | transloco: { date: (expiresAt | date: 'yyyy/MM/dd') } }}
-            </p>
-          }
-        }
-      </div>
-      @if (isServerTransport() && idleSeat.leftAlone()) {
-        <div class="space-y-1 pt-1">
-          <p class="m-0 text-[0.7rem] text-(--ui-text-dim)">{{ 'feature.lobby.idle.left' | transloco }}</p>
-          <button
-            class="flex items-center gap-1 text-xs"
-            data-testid="peer-menu-come-back"
-            (click)="comeBackFromIdle()"
-          >
-            <span class="material-icons text-[1.1em]!">login</span>{{ 'feature.lobby.idle.comeBack' | transloco }}
-          </button>
-        </div>
-      }
-      @if (serverFeatures.behind()) {
-        <p class="m-0 pt-1 text-[0.7rem] text-(--ui-text-dim)" data-testid="peer-menu-server-behind">
-          {{ 'feature.lobby.peerMenu.serverBehind' | transloco }}
-        </p>
-      }
-      @if (isServerTransport() && amGameMaster()) {
-        <div class="space-y-1 pt-1">
-          <button
-            class="danger flex items-center gap-1 text-xs"
-            data-testid="peer-menu-delete-room"
-            [disabled]="isDeletingRoom()"
-            (click)="deleteRoom()"
-          >
-            <span class="material-icons text-[1.1em]!">delete_outline</span
-            >{{ 'feature.lobby.peerMenu.deleteRoom' | transloco }}
-          </button>
-          <p class="m-0 text-[0.7rem] text-(--ui-text-dim)">
-            {{ 'feature.lobby.peerMenu.deleteRoomHint' | transloco }}
-          </p>
-          @if (roomDeletionFailure()) {
-            <p class="text-ui-danger m-0 text-[0.7rem]" role="alert" data-testid="peer-menu-delete-room-failed">
-              {{ roomDeletionFailure() }}
-            </p>
-          }
-        </div>
-      }
-      @if (canReport()) {
-        <div class="space-y-1 pt-1">
-          <button class="flex items-center gap-1 text-xs" data-testid="peer-menu-report-room" (click)="reportRoom()">
-            <span class="material-icons text-[1.1em]!">flag</span
-            >{{ 'feature.moderation.report.roomButton' | transloco }}
-          </button>
-        </div>
-      }
-      @if (syncLook(); as look) {
-        <div
-          class="space-y-1 px-1 text-xs"
-          [class]="look.colorClass"
-          role="status"
-          data-testid="peer-menu-sync"
-          [attr.data-state]="look.state"
-        >
-          <p class="m-0 flex items-start gap-1">
-            <span class="material-icons shrink-0 text-[1.2em]!" aria-hidden="true">{{ look.icon }}</span>
-            <span class="min-w-0 wrap-break-word">{{
-              look.messageKey | transloco: { count: syncProgress().count }
-            }}</span>
-          </p>
-          @if (look.showsBar) {
-            <div
-              class="h-1 w-full overflow-hidden rounded-full bg-(--ui-elevated)"
-              role="progressbar"
-              [attr.aria-label]="look.messageKey | transloco: { count: syncProgress().count }"
-            >
-              <div class="size-full animate-pulse rounded-full bg-(--ui-accent) motion-reduce:animate-none"></div>
-            </div>
-          }
-        </div>
-      }
-      @if (canRequestFullSync) {
-        <button (click)="requestFullSync()">{{ 'feature.lobby.peerMenu.fullSync' | transloco }}</button>
-        <p class="px-1 text-xs text-(--ui-text-muted)">{{ 'feature.lobby.peerMenu.fullSyncHint' | transloco }}</p>
-      }
-      @if (shouldShowReconnectButton) {
-        <button (click)="showReConnect()" class="danger">{{ 'feature.lobby.peerMenu.reconnect' | transloco }}</button>
+        </span>
       }
     </div>
-  }
-
-  <hr class="mx-3 border-(--ui-panel-border)" />
-
-  @if (welcoming()) {
-    <button
-      type="button"
-      class="m-0 flex w-full cursor-pointer items-center gap-1 border-0 bg-transparent px-3 py-2 text-left text-xs text-(--ui-text-muted)"
-      data-testid="welcome-details"
-      [attr.aria-expanded]="detailsOpen()"
-      (click)="detailsOpen.set(!detailsOpen())"
-    >
-      <i class="material-icons text-[16px]!">{{ detailsOpen() ? 'expand_more' : 'chevron_right' }}</i>
-      {{ 'feature.lobby.welcome.details' | transloco }}
-    </button>
-  }
-
-  <div class="contents" [class.hidden!]="welcoming() && !detailsOpen()">
-    @if (!connection().isRoom) {
-      <ng-container [ngTemplateOutlet]="lobbyButton" />
-    }
-
-    <div class="space-y-2 px-3 py-2 text-xs text-(--ui-text-muted)" data-testid="online-settings">
-      <label class="flex items-center gap-2">
-        <input class="w-16" name="peer-timeout" [(ngModel)]="myPeer.timeout" type="number" min="1" max="600" />
-        <span>{{ 'feature.lobby.peerMenu.timeoutLabel' | transloco }}</span>
+    @if (connection().hasPassword) {
+      <label class="flex cursor-pointer items-center gap-1.5">
+        <input
+          name="invite-include-password"
+          type="checkbox"
+          [ngModel]="includePasswordInInvite()"
+          (ngModelChange)="includePasswordInInvite.set($event)"
+        />
+        <span>{{ 'feature.lobby.peerMenu.inviteIncludePassword' | transloco }}</span>
       </label>
-      <label class="flex cursor-pointer items-center gap-2">
+    }
+    <label
+      class="flex cursor-pointer items-center gap-1.5"
+      [title]="'feature.lobby.peerMenu.inviteOverlayHint' | transloco"
+    >
+      <input
+        name="invite-overlay"
+        type="checkbox"
+        [ngModel]="inviteOverlay()"
+        (ngModelChange)="inviteOverlay.set($event)"
+      />
+      <span>{{ 'feature.lobby.peerMenu.inviteOverlay' | transloco }}</span>
+    </label>
+    <input
+      [attr.aria-label]="'feature.lobby.peerMenu.inviteLabel' | transloco"
+      class="w-full min-w-0 text-[0.7rem]"
+      readonly
+      [value]="inviteLink()"
+      (focus)="selectInviteLink($event)"
+    />
+    @if (isServerTransport()) {
+      @if (!amGameMaster()) {
+        <p class="text-ui-dim m-0 text-[0.7rem]">{{ 'feature.lobby.peerMenu.inviteWithoutRole' | transloco }}</p>
+      } @else if (serverInviteExpiresAt(); as expiresAt) {
+        <p class="text-ui-dim m-0 text-[0.7rem]" data-testid="peer-menu-invite-expires">
+          {{ 'feature.lobby.peerMenu.inviteExpires' | transloco: { date: (expiresAt | date: 'yyyy/MM/dd') } }}
+        </p>
+      }
+    }
+  </div>
+</ng-template>
+
+<!-- The others, a row to each. How a link stands is told in words where it is not as it should be, and of every one with
+     the details on, which add when each was last heard from, the id and the round trip in a line under the name. -->
+<ng-template #others>
+  <div #peerList data-testid="peer-menu-peers" [attr.data-narrow]="isNarrow() ? '' : null">
+    @for (row of peerRows(); track row.peerId) {
+      @let heard = heardFrom(row.peerId);
+      <div
+        [class]="rowClass"
+        class="flex-wrap"
+        data-testid="peer-menu-row"
+        [attr.data-peer-id]="row.peerId"
+        [attr.data-link]="row.link?.state"
+      >
+        <ng-container [ngTemplateOutlet]="face" [ngTemplateOutletContext]="{ of: row }" />
+        <span
+          class="min-w-0 flex-1 truncate"
+          data-testid="peer-menu-row-name"
+          [title]="
+            'ID ' + shortId(row.peerId) + (heard.receivedAt > 0 ? ' ・ ' + (heard.receivedAt | date: 'HH:mm:ss') : '')
+          "
+          >{{ row.name || shortId(row.peerId) }}</span
+        >
+        @if (row.hasPhone) {
+          <i
+            class="material-icons text-ui-accent shrink-0 text-[16px]!"
+            role="img"
+            data-testid="peer-menu-phone"
+            [title]="'feature.handheld.mark' | transloco"
+            [attr.aria-label]="'feature.handheld.mark' | transloco"
+            >smartphone</i
+          >
+        }
+        @if (voiceSlots.seatMark(); as voiceMark) {
+          <ng-container *ngComponentOutlet="voiceMark; inputs: { peerId: row.peerId, ordered: !!row.link }" />
+        }
+        @if (row.link; as link) {
+          @if (link.isTrouble || dispDetailFlag()) {
+            <span
+              class="flex min-w-0 items-center gap-0.5 text-[11.5px]"
+              [class]="[link.colorClass, isNarrow() ? 'order-1 basis-full pl-8' : 'shrink-0'].join(' ')"
+            >
+              <span
+                class="material-icons shrink-0 text-[1.2em]!"
+                data-testid="peer-menu-link"
+                [attr.role]="link.showsWord ? null : 'img'"
+                [attr.aria-label]="link.showsWord ? null : (link.labelKey | transloco)"
+                [attr.aria-hidden]="link.showsWord ? 'true' : null"
+                >{{ link.icon }}</span
+              >
+              @if (link.showsWord) {
+                <span class="min-w-0 wrap-break-word" data-testid="peer-menu-link-word">{{
+                  link.labelKey | transloco
+                }}</span>
+              }
+            </span>
+          }
+        }
+        @if (amGameMaster()) {
+          <!-- Drawn again when the room server keeps a role as it was, so the picker shows the role as it stands;
+               tracked by a key, as drawing anew is meant. -->
+          @for (drawn of [roleSelectsDrawn()]; track 'drawn ' + drawn) {
+            <select
+              [attr.aria-label]="'feature.lobby.peerMenu.roleLabel' | transloco"
+              class="m-0 h-6 w-14 shrink-0 px-0.5 py-0 text-[0.7rem]"
+              [ngModel]="row.role"
+              (ngModelChange)="reassignRole(row.peerId, $event)"
+              [name]="'peer-role-' + row.peerId"
+              [attr.data-testid]="'peer-menu-role-' + row.peerId"
+            >
+              @for (role of assignableRoles; track role) {
+                <option [ngValue]="role">{{ roleShortLabelKey(role) | transloco }}</option>
+              }
+            </select>
+          }
+        } @else {
+          <span
+            class="w-14 shrink-0 rounded-sm py-0.5 text-center text-[0.7rem] font-bold"
+            [class]="roleBadgeClass(row.role)"
+            data-testid="peer-menu-row-role"
+            >{{ roleShortLabelKey(row.role) | transloco }}</span
+          >
+        }
+        @if (mayExpel(row.peerId)) {
+          <button
+            type="button"
+            [class]="markButtonClass"
+            [attr.data-testid]="'peer-menu-more-' + row.peerId"
+            [attr.aria-label]="'feature.lobby.expel.more' | transloco: { name: row.name || shortId(row.peerId) }"
+            (click)="openMemberMenu($event, row.peerId, row.name || shortId(row.peerId))"
+          >
+            <i class="material-icons text-[18px]!" aria-hidden="true">more_horiz</i>
+          </button>
+        } @else {
+          <span class="w-7 shrink-0" aria-hidden="true"></span>
+        }
+        @if (row.link?.showsHint) {
+          <p
+            class="text-ui-dim order-2 m-0 basis-full pl-8 text-[0.7rem] wrap-break-word"
+            data-testid="peer-menu-link-hint"
+          >
+            {{ 'feature.lobby.peerMenu.linkRelayedOnlyHint' | transloco }}
+          </p>
+        }
+        @if (dispDetailFlag()) {
+          <div class="text-ui-dim order-3 flex basis-full flex-wrap gap-x-2 pl-8 text-[0.7rem]" [title]="row.userId">
+            <span data-testid="peer-menu-row-id">{{ shortId(row.peerId) }}</span>
+            <span data-testid="peer-menu-last-answer">{{
+              heard.receivedAt <= 0 ? '[-:--:--]' : (heard.receivedAt | date: 'HH:mm:ss')
+            }}</span>
+            @if (!isServerTransport() && heard.receivedAt > 0) {
+              <span
+                >{{ 'feature.lobby.peerMenu.latency' | transloco }}{{ heard.latency
+                }}{{ 'feature.lobby.peerMenu.latencyUnit' | transloco }}</span
+              >
+            }
+          </div>
+        }
+      </div>
+    }
+  </div>
+</ng-template>
+
+<ng-template #face let-of="of">
+  <span
+    class="flex size-6 shrink-0 items-center justify-center overflow-hidden rounded-[5px] text-[12px] font-bold text-white"
+    [style.background-color]="of.url ? null : of.ink"
+    aria-hidden="true"
+  >
+    @if (of.url) {
+      <img class="block size-full object-cover object-top" [src]="of.url | safe: 'resourceUrl'" alt="" />
+    } @else {
+      {{ of.initial }}
+    }
+  </span>
+</ng-template>
+
+<!-- What is seldom set, folded away. -->
+<ng-template #settingsFold>
+  <button
+    type="button"
+    class="border-ui-border-panel border-t! border-solid!"
+    [class]="foldClass"
+    data-testid="peer-menu-settings"
+    [attr.aria-expanded]="settingsOpen()"
+    (click)="settingsOpen.set(!settingsOpen())"
+  >
+    <i class="material-icons text-[16px]!" aria-hidden="true">{{ settingsOpen() ? 'expand_more' : 'chevron_right' }}</i>
+    {{ 'feature.lobby.peerMenu.settings' | transloco }}
+  </button>
+  @if (settingsOpen()) {
+    <ng-container [ngTemplateOutlet]="settings" />
+  }
+</ng-template>
+
+<ng-template #settings>
+  <div class="text-ui-muted flex flex-col items-start gap-2 px-3 pt-1 pb-3 text-xs" data-testid="online-settings">
+    @if (!isOffline()) {
+      <label class="flex w-full cursor-pointer items-center gap-2">
         <input
           name="disp-detail-flag"
           type="checkbox"
@@ -374,176 +651,56 @@
         />
         <span>{{ 'feature.lobby.peerMenu.showDetail' | transloco }}</span>
         @if (dispDetailFlag()) {
-          <span class="ml-auto shrink-0 text-(--ui-text-dim)" data-testid="peer-menu-clock"
+          <span class="text-ui-dim ml-auto shrink-0" data-testid="peer-menu-clock"
             >{{ 'feature.lobby.peerMenu.myTime' | transloco }}{{ myTime() | date: 'HH:mm:ss' }}</span
           >
         }
       </label>
-    </div>
-
-    <div #peerList data-testid="peer-menu-peers" [attr.data-narrow]="isNarrow() ? '' : null">
-      @for (row of peerRows(); track row.peerId) {
-        <div
-          class="border-t border-(--ui-panel-border) px-3 py-1 text-xs text-(--ui-text-muted)"
-          data-testid="peer-menu-row"
-          [attr.data-peer-id]="row.peerId"
-          [attr.data-link]="row.link?.state"
-        >
-          <div [class]="row.link ? 'flex flex-wrap items-center gap-x-2 gap-y-0.5' : 'flex items-center gap-2'">
-            @if (row.link; as link) {
-              <span
-                class="material-icons order-1 shrink-0 text-[1.2em]!"
-                [class]="link.colorClass"
-                data-testid="peer-menu-link"
-                [attr.role]="link.showsWord ? null : 'img'"
-                [attr.aria-label]="link.showsWord ? null : (link.labelKey | transloco)"
-                [attr.aria-hidden]="link.showsWord ? 'true' : null"
-                >{{ link.icon }}</span
-              >
-              @if (link.showsWord) {
-                <span
-                  [class]="link.colorClass"
-                  [class.order-2]="!isNarrow()"
-                  [class.shrink-0]="!isNarrow()"
-                  [class.order-6]="isNarrow()"
-                  [class.min-w-0]="isNarrow()"
-                  [class.flex-1]="isNarrow()"
-                  [class.wrap-break-word]="isNarrow()"
-                  data-testid="peer-menu-link-word"
-                  >{{ link.labelKey | transloco }}</span
-                >
-              }
-              @if (isNarrow()) {
-                <span class="order-5 h-0 basis-full" data-testid="peer-menu-row-break" aria-hidden="true"></span>
-              }
-            }
-            <span class="min-w-0 flex-1 truncate" [class.order-3]="!!row.link" [title]="row.userId">{{
-              row.name || shortId(row.peerId)
-            }}</span>
-            @if (row.hasPhone) {
-              <i
-                class="material-icons text-ui-accent shrink-0 text-[16px]!"
-                role="img"
-                data-testid="peer-menu-phone"
-                [class.order-3]="!!row.link"
-                [title]="'feature.handheld.mark' | transloco"
-                [attr.aria-label]="'feature.handheld.mark' | transloco"
-                >smartphone</i
-              >
-            }
-            @if (voiceSlots.seatMark(); as voiceMark) {
-              <ng-container *ngComponentOutlet="voiceMark; inputs: { peerId: row.peerId, ordered: !!row.link }" />
-            }
-            @if (amGameMaster()) {
-              <!-- Drawn again when the room server keeps a role as it was, so the picker shows the role as it stands;
-                 tracked by a key, as drawing anew is meant. -->
-              @for (drawn of [roleSelectsDrawn()]; track 'drawn ' + drawn) {
-                <select
-                  [attr.aria-label]="'feature.lobby.peerMenu.roleLabel' | transloco"
-                  class="shrink-0 text-[0.7rem]"
-                  [class.order-4]="!!row.link && !isNarrow()"
-                  [class.order-7]="!!row.link && isNarrow()"
-                  [ngModel]="row.role"
-                  (ngModelChange)="reassignRole(row.peerId, $event)"
-                  [name]="'peer-role-' + row.peerId"
-                  [attr.data-testid]="'peer-menu-role-' + row.peerId"
-                >
-                  @for (role of assignableRoles; track role) {
-                    <option [ngValue]="role">{{ roleShortLabelKey(role) | transloco }}</option>
-                  }
-                </select>
-              }
-            } @else {
-              <span
-                class="shrink-0 rounded-sm px-1.5 py-0.5 text-[0.65rem] font-bold"
-                [class]="roleBadgeClass(row.role)"
-                [class.order-4]="!!row.link && !isNarrow()"
-                [class.order-7]="!!row.link && isNarrow()"
-                data-testid="peer-menu-row-role"
-                >{{ roleShortLabelKey(row.role) | transloco }}</span
-              >
-            }
-            @if (mayExpel(row.peerId)) {
-              <button
-                type="button"
-                class="order-8 m-0 flex size-6 shrink-0 cursor-pointer items-center justify-center rounded-sm border-0 bg-transparent p-0 text-(--ui-text-muted) hover:text-(--ui-text) hover:shadow-none"
-                [attr.data-testid]="'peer-menu-more-' + row.peerId"
-                [attr.aria-label]="'feature.lobby.expel.more' | transloco: { name: row.name || shortId(row.peerId) }"
-                (click)="openMemberMenu($event, row.peerId, row.name || shortId(row.peerId))"
-              >
-                <i class="material-icons text-[18px]!" aria-hidden="true">more_horiz</i>
-              </button>
-            }
-            <span
-              class="shrink-0 text-(--ui-text-dim)"
-              [class.order-5]="!!row.link && !isNarrow()"
-              [class.order-4]="!!row.link && isNarrow()"
-              data-testid="peer-menu-last-answer"
-              >{{
-                heardFrom(row.peerId).receivedAt <= 0
-                  ? '[-:--:--]'
-                  : (heardFrom(row.peerId).receivedAt | date: 'HH:mm:ss')
-              }}</span
-            >
-          </div>
-          @if (row.link?.showsHint) {
-            <p class="m-0 py-0.5 text-[0.7rem] wrap-break-word text-(--ui-text-dim)" data-testid="peer-menu-link-hint">
-              {{ 'feature.lobby.peerMenu.linkRelayedOnlyHint' | transloco }}
-            </p>
-          }
-          <div class="text-[0.65rem] text-(--ui-text-dim)" [title]="row.userId">
-            {{ shortId(row.peerId) }}
-          </div>
-          @if (dispDetailFlag() && !isServerTransport() && heardFrom(row.peerId).receivedAt > 0) {
-            <span class="text-(--ui-text-dim)"
-              >{{ 'feature.lobby.peerMenu.latency' | transloco }}{{ heardFrom(row.peerId).latency
-              }}{{ 'feature.lobby.peerMenu.latencyUnit' | transloco }}</span
-            >
-          }
-        </div>
+      @if (connection().isRoom) {
+        <button type="button" [class]="buttonClass" data-testid="peer-menu-show-lobby" (click)="showLobby()">
+          <i class="material-icons text-[16px]!" aria-hidden="true">meeting_room</i
+          >{{ 'feature.lobby.peerMenu.showLobby' | transloco }}
+        </button>
       }
-    </div>
-
-    @if (connection().isRoom) {
-      <ng-container [ngTemplateOutlet]="lobbyButton" />
+      <label class="flex items-center gap-2">
+        <input class="w-16" name="peer-timeout" [(ngModel)]="myPeer.timeout" type="number" min="1" max="600" />
+        <span>{{ 'feature.lobby.peerMenu.timeoutLabel' | transloco }}</span>
+      </label>
+      <button
+        type="button"
+        [class]="buttonClass"
+        data-testid="connection-mode-offline"
+        (click)="chooseConnectionMode('offline')"
+      >
+        <i class="material-icons text-[16px]!" aria-hidden="true">wifi_off</i
+        >{{ 'feature.lobby.peerMenu.goOffline' | transloco }}
+      </button>
+      <p class="text-ui-dim m-0 text-[11.5px]" data-testid="connection-mode-hint">
+        {{ 'feature.lobby.peerMenu.goOfflineHint' | transloco }}
+      </p>
+      @if (connection().isRoom && isServerTransport() && amGameMaster()) {
+        <button
+          type="button"
+          class="danger m-0 flex items-center gap-1 text-xs"
+          data-testid="peer-menu-delete-room"
+          [disabled]="isDeletingRoom()"
+          (click)="deleteRoom()"
+        >
+          <i class="material-icons text-[16px]!" aria-hidden="true">delete_outline</i
+          >{{ 'feature.lobby.peerMenu.deleteRoom' | transloco }}
+        </button>
+        <p class="text-ui-dim m-0 text-[11.5px]">{{ 'feature.lobby.peerMenu.deleteRoomHint' | transloco }}</p>
+        @if (roomDeletionFailure()) {
+          <p class="text-ui-danger m-0 text-[11.5px]" role="alert" data-testid="peer-menu-delete-room-failed">
+            {{ roomDeletionFailure() }}
+          </p>
+        }
+      }
+    } @else {
+      <button type="button" [class]="buttonClass" (click)="chooseConnectionMode('online')">
+        <i class="material-icons text-[16px]!" aria-hidden="true">wifi</i
+        >{{ 'feature.lobby.peerMenu.goOnline' | transloco }}
+      </button>
     }
   </div>
-} @else {
-  <div
-    class="mx-3 my-2 rounded-(--ui-radius) border border-(--ui-panel-border) bg-(--ui-elevated) px-3 py-2 text-xs text-(--ui-text-muted)"
-    data-testid="offline-note"
-  >
-    <p class="m-0">{{ 'feature.lobby.peerMenu.offlineNote' | transloco }}</p>
-  </div>
-}
-<!-- The way into a room, which stands before anything else to set while the reader is in none. -->
-<ng-template #lobbyButton>
-  <div class="px-3 py-2">
-    <button class="w-full" data-testid="peer-menu-show-lobby" (click)="showLobby()">
-      {{ 'feature.lobby.peerMenu.showLobby' | transloco }}
-    </button>
-  </div>
 </ng-template>
-<div class="px-3 pb-2">
-  <span class="text-xs text-(--ui-text-dim)">{{ help() }}</span>
-</div>
-@if (welcoming()) {
-  <div class="flex flex-wrap gap-2 p-3" data-testid="welcome-actions">
-    <button
-      type="button"
-      class="rounded-ui-sm border-ui-accent bg-ui-accent-solid hover:border-ui-accent-hover hover:bg-ui-accent-solid-hover finger:min-h-11 m-0 flex min-h-9 flex-[1_1_12rem] cursor-pointer items-center justify-center gap-1.5 border border-solid px-3 text-[13px] font-bold text-white"
-      data-testid="welcome-first-steps"
-      (click)="followFirstSteps()"
-    >
-      <i class="material-icons text-[18px]!">flag</i>{{ 'feature.lobby.welcome.firstSteps' | transloco }}
-    </button>
-    <button
-      type="button"
-      class="finger:min-h-11 m-0 min-h-9 flex-[1_1_12rem] text-[13px]"
-      data-testid="welcome-start"
-      (click)="startNow()"
-    >
-      {{ 'feature.lobby.welcome.start' | transloco }}
-    </button>
-  </div>
-}
