@@ -68,7 +68,10 @@ describe('AgentChatTools', () => {
     main.initialize();
     ChatTabList.instance.addChatTab(main);
     new DiceBot('DiceBot').initialize();
-    vi.spyOn(DiceBot, 'gameSystemForLineAsync').mockResolvedValue(DICE);
+    vi.spyOn(DiceBot, 'loadGameSystemAsync').mockResolvedValue(DICE);
+    // What stands in for a system until its code is fetched rolls nothing, so a tool may not go by it.
+    const standIn = { ...DICE, COMMAND_PATTERN: null, eval: () => null } as unknown as GameSystemClass;
+    vi.spyOn(DiceBot, 'gameSystemForLineAsync').mockResolvedValue(standIn);
     tools = TestBed.inject(AgentChatTools);
   });
 
