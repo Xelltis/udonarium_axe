@@ -1,0 +1,50 @@
+@let palette = view();
+@if (palette.tabs().length > 0) {
+  <!-- As many rows of them as there are, up to a share of the palette, which the rest are scrolled to within. -->
+  <div
+    #tabList
+    class="max-h-[45%] shrink-0 overflow-y-auto px-1.5"
+    [class]="tight() ? 'pt-px' : 'pt-0.75'"
+    role="tablist"
+    data-testid="palette-tabs"
+    [attr.aria-label]="'feature.chat.palette.tabsLabel' | transloco"
+  >
+    @for (row of palette.tabRows(); track $index) {
+      <div
+        class="border-ui-border-panel/60 flex gap-0.5"
+        [class]="look.wrapsTabs() ? 'flex-wrap' : 'overflow-x-auto'"
+        [class.border-t]="!$first"
+        [class.border-solid]="!$first"
+        role="presentation"
+        data-testid="palette-tab-row"
+      >
+        @for (one of row; track one.at) {
+          <button
+            type="button"
+            role="tab"
+            class="hover:bg-ui-hover m-0 cursor-pointer rounded-t-sm rounded-b-none border-0 border-b-2 border-solid bg-transparent text-[12.5px] whitespace-nowrap hover:shadow-none pointer-coarse:min-h-9 pointer-coarse:px-3"
+            [class]="
+              [
+                tabWidth(),
+                look.tabWidth() === 'auto' ? '' : 'not-hover:bg-ui-input! mb-0.5',
+                tight()
+                  ? 'min-h-[calc(--spacing(5)*var(--palette-row,1))] px-1.75 py-0 leading-normal'
+                  : 'min-h-[calc(--spacing(6.5)*var(--palette-row,1))] px-2.5 py-0.5',
+                palette.activeTab() === one.at
+                  ? 'border-ui-accent text-ui-text font-bold'
+                  : 'text-ui-muted hover:text-ui-text border-transparent',
+              ].join(' ')
+            "
+            [attr.aria-selected]="palette.activeTab() === one.at"
+            data-testid="palette-tab"
+            [appTextTooltip]="one.tab.name"
+            (click)="choose(one.at)"
+            (contextmenu)="tabMenu.emit({ tab: one.tab, event: $event })"
+          >
+            {{ one.tab.name || ('feature.chat.palette.untitledTab' | transloco) }}
+          </button>
+        }
+      </div>
+    }
+  </div>
+}

@@ -18,6 +18,7 @@ import {
 } from '@angular/core';
 import { PieceNameService } from '@axe/application/character/piece-name.service';
 import type { PaletteLinePicked } from '@axe/application/chat/chat-palette-registry.service';
+import { PaletteLookService } from '@axe/application/chat/palette-look.service';
 import { TRANSLATE_FN } from '@axe/application/i18n/translate.token';
 import { RolePermissionService } from '@axe/application/permission/role-permission.service';
 import { ObjectChangeService } from '@axe/application/sync/object-change.service';
@@ -33,6 +34,9 @@ import type { ChatPickRow } from '@axe/features/chat/chat-input/chat-pick-list';
 import { ChatPickListComponent } from '@axe/features/chat/chat-input/chat-pick-list.component';
 import { ChatPaletteColumnComponent } from '@axe/features/chat/chat-palette/chat-palette-column.component';
 import { PaletteDesk, type PaletteOut } from '@axe/features/chat/chat-palette/palette-desk';
+import type { PaletteMenuEntry } from '@axe/features/chat/chat-palette/palette-menu-entry';
+import { palettePieceWidthClass } from '@axe/features/chat/chat-palette/palette-tab-width';
+import { PaletteWordsDirective } from '@axe/features/chat/chat-palette/palette-words.directive';
 import { AnchoredPopover } from '@axe/ui/anchored-popover';
 import { UiEmptyStateComponent } from '@axe/ui/components/empty-state/empty-state.component';
 import { SafePipe } from '@axe/ui/pipes/safe.pipe';
@@ -58,6 +62,7 @@ const PIECE_LIST_FIT = { width: 260, minHeight: 180 } as const;
     ChatPaletteColumnComponent,
     ChatPickListComponent,
     NgTemplateOutlet,
+    PaletteWordsDirective,
     SafePipe,
     TranslocoModule,
     UiEmptyStateComponent,
@@ -72,6 +77,7 @@ export class ChatPalettePaneComponent {
   private readonly contextMenu = inject(ContextMenuService);
   private readonly rolePermission = inject(RolePermissionService);
   protected readonly names = inject(PieceNameService);
+  private readonly look = inject(PaletteLookService);
   private readonly t = inject(TRANSLATE_FN);
 
   /** The palettes out, which the window keeps. */
@@ -112,6 +118,16 @@ export class ChatPalettePaneComponent {
 
   /** Whether the pane is a strip wider than it is high, the lines running on in columns under one row for the rest. */
   readonly flows = input(false);
+
+  /**
+   * What the menu of the window offers besides how its palettes look, in a window of palettes alone; null for
+   * palettes that stand beside or over other things. Such a window is named after the piece turned to, so a
+   * piece alone in it has no row of names, and it has the button to speak as the piece where its lines go.
+   */
+  readonly menu = input<readonly PaletteMenuEntry[] | null>(null);
+
+  /** Whether the pieces whose palettes are out are named in a row over the lines. */
+  protected readonly namesPieces = computed(() => !this.menu() || this.desk().out().length !== 1);
 
   protected readonly column = viewChild(ChatPaletteColumnComponent);
   private readonly addButton = viewChild<ElementRef<HTMLElement>>('addButton');
@@ -164,6 +180,11 @@ export class ChatPalettePaneComponent {
       });
   });
 
+  /** Whether the names of the pieces are drawn as wide as one another. */
+  protected readonly namesAlike = computed(() => this.look.pieceWidth() !== 'auto');
+  /** How wide each name is drawn. */
+  protected readonly nameWidth = computed(() => palettePieceWidthClass(this.look.pieceWidth()));
+
   protected readonly sayerClass =
     'border-ui-border-panel bg-ui-input text-ui-text hover:bg-ui-hover aria-pressed:border-ui-accent aria-pressed:bg-ui-accent-solid rounded-ui-sm relative m-0 flex h-6.5 min-w-8 cursor-pointer items-center justify-center border border-solid px-2 py-0 text-[12.5px] whitespace-nowrap hover:shadow-none aria-pressed:text-white pointer-coarse:h-9 pointer-coarse:min-w-11';
 
@@ -172,7 +193,7 @@ export class ChatPalettePaneComponent {
    * turned to. One a game master chose from the speakers is spoken as whatever is turned to, which the button
    * does not stand for.
    */
-  protected readonly voice = computed(() => {
+  readonly voice = computed(() => {
     const speaker = this.speaker();
     const piece = this.desk().turned()?.piece;
     if (speaker === null || !piece) return null;
@@ -199,7 +220,7 @@ export class ChatPalettePaneComponent {
   }
 
   /** Has the box speak as the piece whose palette is turned to, or as this seat again where it does. */
-  protected toggleVoice({ identifier, speaking }: { identifier: string; speaking: boolean }): void {
+  toggleVoice({ identifier, speaking }: { identifier: string; speaking: boolean }): void {
     this.desk().spokenAs.set(speaking ? '' : identifier);
     this.speakAs.emit(speaking ? PeerCursor.myCursor.identifier : identifier);
   }

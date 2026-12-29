@@ -5682,7 +5682,10 @@
         "lentLine": "{{name}}的發言",
         "lentLineHint": "這一行由{{name}}說出。發送或按×後，說話者和寫到一半的內容會恢復原樣",
         "lentLineAway": "放棄這一行，回到寫到一半的內容",
-        "writeAs": "以{{name}}的身份輸入"
+        "writeAs": "以{{name}}的身份輸入",
+        "pickTab": "傳送到的聊天分頁",
+        "pickPortrait": "選擇立繪",
+        "diceBotHelp": "骰子機器人的用法"
       },
       "decoration": {
         "bold": "粗體",
@@ -5876,10 +5879,22 @@
           "wraps": "長行自動換行",
           "sendMark": "在每行右側顯示傳送按鈕",
           "sendMarkHint": "隱藏後，連續按兩次同一行仍可傳送",
-          "wrapsTabs": "分頁自動換行"
+          "wrapsTabs": "分頁自動換行",
+          "followsScreen": "文字隨畫面大小",
+          "fontSize": "文字大小",
+          "pieceWidth": "棋子名稱的寬度",
+          "tabWidth": "分頁和標題的寬度",
+          "width_auto": "自動",
+          "width_small": "小",
+          "width_medium": "中",
+          "width_large": "大",
+          "widthHint": "小、中、大為固定寬度，名稱長短不一也會上下對齊。"
         },
         "startTabRow": "從此分頁起另起一行",
-        "endTabRow": "移回上一行"
+        "endTabRow": "移回上一行",
+        "more": "這個視窗的設定",
+        "showBox": "加上輸入欄",
+        "putBoxAway": "收起輸入欄"
       },
       "messageSetting": {
         "sectionChatTools": "聊天工具",
@@ -5940,7 +5955,8 @@
         "paletteInChat": "在聊天視窗中顯示發言範本",
         "paletteInChatTooltip": "在聊天視窗中顯示棋子的發言範本。按一下會把該行作為這個棋子的發言放進輸入欄，按行右端的按鈕則直接傳送。只是這個畫面的設定",
         "characterSize": "每個角色的大小",
-        "characterSizeHint": "在上方大小的基礎上縮放。與小說模式共用倍率，只影響本裝置的畫面"
+        "characterSizeHint": "在上方大小的基礎上縮放。與小說模式共用倍率，只影響本裝置的畫面",
+        "paletteFontSize": "發言範本的文字"
       },
       "systemAvatar": {
         "title": "系統醬",
@@ -6420,7 +6436,8 @@
         "clearBubble": "取消氣泡顏色",
         "bubbleOf": "把氣泡設為{{color}}",
         "clearBubbleInk": "把裡面的文字恢復為發言顏色",
-        "bubbleInkOf": "把氣泡內的文字設為{{color}}"
+        "bubbleInkOf": "把氣泡內的文字設為{{color}}",
+        "insert": "插入骰子、參照、增益等"
       },
       "translation": {
         "section": "翻譯",

@@ -1,0 +1,33 @@
+<label class="flex cursor-pointer items-center gap-2 select-none pointer-coarse:min-h-11">
+  <input
+    type="checkbox"
+    class="m-0 size-4 shrink-0 cursor-pointer [accent-color:var(--ui-accent)]"
+    name="palette-follows-screen"
+    data-testid="palette-follows-screen"
+    [ngModel]="look.fontSize() === null"
+    [ngModelOptions]="{ standalone: true }"
+    (ngModelChange)="follow($event)"
+  />
+  {{ 'feature.chat.palette.look.followsScreen' | transloco }}
+</label>
+@if (look.fontSize() !== null) {
+  <label class="flex items-center gap-2 pointer-coarse:min-h-11">
+    <span class="shrink-0">{{ 'feature.chat.palette.look.fontSize' | transloco }}</span>
+    <input
+      type="range"
+      class="min-w-0 flex-1 cursor-pointer"
+      name="palette-font-size"
+      data-testid="palette-font-size-slider"
+      step="1"
+      [min]="least"
+      [max]="most"
+      [ngModel]="look.fontSize()"
+      [ngModelOptions]="{ standalone: true }"
+      [appSliderFill]="look.fontSize()"
+      (ngModelChange)="look.setFontSize($event)"
+    />
+    <output class="w-9 shrink-0 text-right tabular-nums" data-testid="palette-font-size-now"
+      >{{ look.fontSize() }}px</output
+    >
+  </label>
+}

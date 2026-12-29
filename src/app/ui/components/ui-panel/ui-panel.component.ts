@@ -1325,11 +1325,11 @@ export class UIPanelComponent implements PanelFrame, PanelDropFrame, PanelTabsFr
   }
 
   /**
-   * The padding around each tab's body: none for a cut-in, nor for a docked content that runs to the
-   * edges there (see `PanelService.flushWhenDocked`), eight pixels otherwise.
+   * The padding around each tab's body: none for a cut-in, nor for a content that runs to the edges
+   * (see `PanelService.flush` and `flushWhenDocked`), eight pixels otherwise.
    */
   get padding_(): string {
-    if (this.panelService.isCutIn) return '0px';
+    if (this.panelService.isCutIn || this.activePanel().flush()) return '0px';
     if (this.dockHead() && this.activePanel().flushWhenDocked()) return '0px';
     return '8px';
   }

@@ -520,6 +520,22 @@ describe('ChatInputComponent', () => {
       expect(chosen).not.toHaveBeenCalled();
     });
 
+    it('is told by the field of who speaks in a window of palettes that speaks as the piece itself', () => {
+      fixture.componentRef.setInput('docked', 'palettes');
+      component.sendFrom = goblin.identifier;
+      const speaks = () =>
+        (fixture.nativeElement as HTMLElement).querySelector('[data-testid="chat-input-speaker-name"]')?.textContent;
+
+      component.putLine([goblin.identifier], '2d6+3 棍棒');
+      fixture.detectChanges();
+      expect([chip(), speaks()]).toEqual([null, 'ゴブリン']);
+
+      component.putLine([golem.identifier], '2d6+6 岩の拳');
+      fixture.detectChanges();
+      expect(chip()?.textContent).toContain('ゴーレム');
+      expect(speaks()).toBeUndefined();
+    });
+
     it('goes out as a line of a palette, with what was added to it, and so does it brought back from the lines sent', async () => {
       const send = async () => {
         const outgoing = sent();

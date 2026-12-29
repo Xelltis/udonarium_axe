@@ -50,6 +50,7 @@ import {
   searchPaletteRows,
 } from '@axe/features/chat/chat-palette/chat-palette-search';
 import { ChatPaletteTabService } from '@axe/features/chat/chat-palette/chat-palette-tab.service';
+import { ChatPaletteTabsComponent } from '@axe/features/chat/chat-palette/chat-palette-tabs.component';
 import { PaletteEditorMount } from '@axe/features/chat/chat-palette/palette-editor-mount';
 import { PALETTE_FLOW_CLASS, scrollAcrossByWheel } from '@axe/features/chat/chat-palette/palette-flow';
 import { PaletteLineCarryDirective } from '@axe/features/chat/chat-palette/palette-line-carry.directive';
@@ -57,6 +58,9 @@ import { paletteLineClasses } from '@axe/features/chat/chat-palette/palette-line
 import { PaletteLineMenuService } from '@axe/features/chat/chat-palette/palette-line-menu.service';
 import { PaletteListView } from '@axe/features/chat/chat-palette/palette-list-view';
 import { PaletteLookPanelComponent } from '@axe/features/chat/chat-palette/palette-look-panel.component';
+import type { PaletteMenuEntry } from '@axe/features/chat/chat-palette/palette-menu-entry';
+import { paletteTabWidthClass } from '@axe/features/chat/chat-palette/palette-tab-width';
+import { PaletteWordsDirective } from '@axe/features/chat/chat-palette/palette-words.directive';
 import { GameDataElementComponent } from '@axe/features/data-element/game-data-element/game-data-element.component';
 import { UiEmptyStateComponent } from '@axe/ui/components/empty-state/empty-state.component';
 import { ComposingMarkDirective } from '@axe/ui/directives/composing-mark.directive';
@@ -86,9 +90,11 @@ const PALETTE_TEXT_ATTR = 'data-chat-palette-text';
     ComposingMarkDirective,
     PaletteLineCarryDirective,
     PaletteLookPanelComponent,
+    PaletteWordsDirective,
     TextTooltipDirective,
     FormsModule,
     ChatPaletteListComponent,
+    ChatPaletteTabsComponent,
     GameDataElementComponent,
     NgTemplateOutlet,
     UiEmptyStateComponent,
@@ -127,6 +133,15 @@ export class ChatPaletteColumnComponent {
    */
   readonly flows = input(false);
 
+  /**
+   * What the menu at the end of the head offers besides how the palette looks, in a window of palettes alone;
+   * null for a palette beside or over other things, whose look has a button of its own.
+   */
+  readonly menu = input<readonly PaletteMenuEntry[] | null>(null);
+
+  /** What whoever shows the palette has stand among the tools of its head. */
+  readonly tail = input<TemplateRef<unknown> | null>(null);
+
   /** The line picked out in the list, or -1 for none. */
   readonly selectedLine = input(-1);
 
@@ -144,6 +159,7 @@ export class ChatPaletteColumnComponent {
    */
   readonly head = computed(() => (this.headDrawn() ? this.headTemplate() : null));
 
+  private readonly lookPanel = viewChild.required(PaletteLookPanelComponent);
   private readonly paletteList = viewChild(ChatPaletteListComponent);
   private readonly editTextRef = viewChild<ElementRef<HTMLTextAreaElement>>('editText');
   private readonly paletteEditorHost = viewChild<ElementRef<HTMLElement>>('paletteEditorHost');
@@ -304,6 +320,9 @@ export class ChatPaletteColumnComponent {
     afterEveryRender(() => this.editor.field?.followRoot());
   }
 
+  /** How wide each heading of the row over the list is drawn, as the tabs are. */
+  protected readonly headingWidth = computed(() => paletteTabWidthClass(this.look.tabWidth()));
+
   /** The class of the tools in the head. */
   protected readonly toolClass =
     'text-ui-muted hover:bg-ui-hover hover:text-ui-text aria-pressed:bg-ui-accent-bg aria-pressed:text-ui-accent rounded-ui-sm touch-target relative m-0 flex size-6.5 shrink-0 cursor-pointer items-center justify-center border-none bg-transparent p-0 hover:shadow-none pointer-coarse:h-9 pointer-coarse:w-11 [&_.material-icons]:text-[17px]!';
@@ -393,6 +412,12 @@ export class ChatPaletteColumnComponent {
     const line = this.markedLine();
     if (!wasSearching || line < 0) return;
     afterNextRender(() => this.paletteList()?.scrollToLine(line), { injector: this.injector });
+  }
+
+  /** Leaves a search for the tab pressed over what it found, which shows from where it was last read. */
+  protected leaveSearch(): void {
+    this.searchQuery.set('');
+    this.searchOpened.set(false);
   }
 
   /** Opens the search box in place of the headings, or puts it away. */
@@ -508,6 +533,20 @@ export class ChatPaletteColumnComponent {
   protected press(line: PaletteLinePress): void {
     this.wentTo.set(-1);
     this.picked.emit(line);
+  }
+
+  /** Lists what the window of the palette offers under its button, with how the palette looks at the end of it. */
+  protected openMore(button: HTMLElement, entries: readonly PaletteMenuEntry[]): void {
+    const look = () => this.lookPanel().toggle(button);
+    if (this.windowed()) {
+      look();
+      return;
+    }
+    const box = button.getBoundingClientRect();
+    this.contextMenuService.open({ x: box.left, y: box.bottom }, [
+      ...entries.map(({ name, act }) => ({ name, action: act })),
+      { name: this.t('feature.chat.palette.look.open'), action: look },
+    ]);
   }
 
   /** Opens the headings menu from the foot of its button, where picking a heading jumps the list to it. */

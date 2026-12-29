@@ -29,16 +29,18 @@ const NAMED_ROOM_ROUND_PX = 4;
 
 /**
  * The room lines need by how the reader has them listed, with words so many times the usual size; on one row
- * each, a wide column shows more of them.
+ * each, a wide column shows more of them. `rowShare` is how high the rows stand of what they usually do, for
+ * words of the reader's own smaller than usual, which bring them closer together.
  */
 export function paletteLineRoom(
   look: { readonly dense: boolean; readonly wraps: boolean },
-  words = 1
+  words = 1,
+  rowShare = 1
 ): PaletteLineRoom {
   const { rows, most } = NAMED_ROOM;
   const line = look.dense
-    ? DENSE_LINE_PX * Math.max(1, words)
-    : Math.max(NAMED_ROOM.line, NAMED_WORDS_PX * words + NAMED_ROOM_ROUND_PX);
+    ? DENSE_LINE_PX * Math.max(rowShare, words)
+    : Math.max(NAMED_ROOM.line * rowShare, NAMED_WORDS_PX * words + NAMED_ROOM_ROUND_PX);
   return { line, rows: look.wraps ? rows : 1, most: look.wraps ? most : 640 };
 }
 

@@ -26,6 +26,33 @@
         </button>
       }
     </div>
+    <palette-font-size />
+    @for (width of widths; track width.key) {
+      <div class="flex flex-col gap-1">
+        <span [id]="'palette-' + width.key">{{ 'feature.chat.palette.look.' + width.key | transloco }}</span>
+        <div
+          class="border-ui-border-panel rounded-ui-sm grid grid-cols-4 overflow-hidden border border-solid"
+          data-own-mobile-layout
+          role="group"
+          [attr.aria-labelledby]="'palette-' + width.key"
+        >
+          @for (choice of widthChoices; track choice) {
+            <button
+              type="button"
+              class="aria-pressed:bg-ui-accent-solid text-ui-text hover:bg-ui-hover m-0 min-h-7.5 cursor-pointer rounded-none border-none bg-transparent px-1 hover:shadow-none aria-pressed:font-semibold aria-pressed:text-white pointer-coarse:min-h-11"
+              [attr.data-testid]="'palette-' + width.key + '-' + choice"
+              [attr.aria-pressed]="width.now() === choice"
+              (click)="width.set(choice)"
+            >
+              {{ 'feature.chat.palette.look.width_' + choice | transloco }}
+            </button>
+          }
+        </div>
+      </div>
+    }
+    <p class="text-ui-muted m-0 w-0 min-w-full text-[11px]/relaxed" data-testid="palette-width-hint">
+      {{ 'feature.chat.palette.look.widthHint' | transloco }}
+    </p>
     <label class="flex cursor-pointer items-center gap-2 select-none pointer-coarse:min-h-11">
       <input
         type="checkbox"

@@ -5682,7 +5682,10 @@
         "lentLine": "{{name}}的发言",
         "lentLineHint": "这一行由{{name}}说出。发送或按×后，说话者和写到一半的内容会恢复原样",
         "lentLineAway": "放弃这一行，回到写到一半的内容",
-        "writeAs": "以{{name}}的身份输入"
+        "writeAs": "以{{name}}的身份输入",
+        "pickTab": "发送到的聊天标签",
+        "pickPortrait": "选择立绘",
+        "diceBotHelp": "骰子机器人的用法"
       },
       "decoration": {
         "bold": "粗体",
@@ -5876,10 +5879,22 @@
           "wraps": "长行自动换行",
           "sendMark": "在每行右侧显示发送按钮",
           "sendMarkHint": "隐藏后，连续按两次同一行仍可发送",
-          "wrapsTabs": "标签自动换行"
+          "wrapsTabs": "标签自动换行",
+          "followsScreen": "文字随画面大小",
+          "fontSize": "文字大小",
+          "pieceWidth": "棋子名称的宽度",
+          "tabWidth": "标签和标题的宽度",
+          "width_auto": "自动",
+          "width_small": "小",
+          "width_medium": "中",
+          "width_large": "大",
+          "widthHint": "小、中、大为固定宽度，名称长短不一也会上下对齐。"
         },
         "startTabRow": "从此标签起另起一行",
-        "endTabRow": "移回上一行"
+        "endTabRow": "移回上一行",
+        "more": "这个窗口的设置",
+        "showBox": "添加输入栏",
+        "putBoxAway": "收起输入栏"
       },
       "messageSetting": {
         "sectionChatTools": "聊天工具",
@@ -5940,7 +5955,8 @@
         "paletteInChat": "在聊天窗口中显示发言模板",
         "paletteInChatTooltip": "在聊天窗口中显示棋子的发言模板。按一下会把该行作为这个棋子的发言放进输入栏，按行右端的按钮则直接发送。只是这个画面的设置",
         "characterSize": "每个角色的大小",
-        "characterSizeHint": "在上方大小的基础上缩放。与小说模式共用倍率，只影响本设备的画面"
+        "characterSizeHint": "在上方大小的基础上缩放。与小说模式共用倍率，只影响本设备的画面",
+        "paletteFontSize": "发言模板的文字"
       },
       "systemAvatar": {
         "title": "系统酱",
@@ -6420,7 +6436,8 @@
         "clearBubble": "取消气泡颜色",
         "bubbleOf": "把气泡设为{{color}}",
         "clearBubbleInk": "把里面的文字恢复为发言颜色",
-        "bubbleInkOf": "把气泡内的文字设为{{color}}"
+        "bubbleInkOf": "把气泡内的文字设为{{color}}",
+        "insert": "插入骰子、引用、增益等"
       },
       "translation": {
         "section": "翻译",

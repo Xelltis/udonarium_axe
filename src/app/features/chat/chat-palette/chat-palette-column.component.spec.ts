@@ -1,6 +1,7 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { ChatPaletteWriteService } from '@axe/application/chat/chat-palette-write.service';
 import { ChatPreferencesService } from '@axe/application/chat/chat-preferences.service';
+import { PaletteLookService } from '@axe/application/chat/palette-look.service';
 import { ObjectChangeService } from '@axe/application/sync/object-change.service';
 import { ContextMenuService } from '@axe/application/ui/context-menu.service';
 import { PanelService } from '@axe/application/ui/panel.service';
@@ -97,6 +98,41 @@ describe('ChatPaletteColumnComponent', () => {
       await fixture.whenStable();
       expect(at('palette-look')!.getAttribute('aria-expanded')).toBe('false');
       expect(document.activeElement).toBe(at('palette-look'));
+    });
+
+    it('sets the size of its words apart from those of the screen, starting from the one they are drawn at', async () => {
+      at('palette-look')!.click();
+      fixture.detectChanges();
+      await fixture.whenStable();
+      const list = () => root().querySelector<HTMLElement>('chat-palette-list')!.style.getPropertyValue('--axe-words');
+      expect([at('palette-font-size-slider'), list()]).toEqual([null, '']);
+
+      at<HTMLInputElement>('palette-follows-screen')!.click();
+      fixture.detectChanges();
+      expect([at('palette-font-size-now')!.textContent, list()]).toEqual(['13px', '1']);
+      TestBed.inject(PaletteLookService).setFontSize(26);
+      fixture.detectChanges();
+      expect(at('palette-font-size-now')!.textContent).toBe('24px');
+      expect(Number(list())).toBeCloseTo(24 / 13);
+
+      at<HTMLInputElement>('palette-follows-screen')!.click();
+      fixture.detectChanges();
+      expect([at('palette-font-size-slider'), list()]).toEqual([null, '']);
+    });
+
+    it('sets how wide the names and the tabs are drawn, each apart', async () => {
+      at('palette-look')!.click();
+      fixture.detectChanges();
+      await fixture.whenStable();
+      const held = (key: string) =>
+        ['auto', 'small', 'medium', 'large'].filter(
+          (width) => at(`palette-${key}-${width}`)!.getAttribute('aria-pressed') === 'true'
+        );
+      expect([held('pieceWidth'), held('tabWidth')]).toEqual([['auto'], ['auto']]);
+
+      at('palette-tabWidth-medium')!.click();
+      fixture.detectChanges();
+      expect([held('pieceWidth'), held('tabWidth')]).toEqual([['auto'], ['medium']]);
     });
 
     it('is not offered while the palette is written', () => {

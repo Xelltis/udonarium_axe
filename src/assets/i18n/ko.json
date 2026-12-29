@@ -5682,7 +5682,10 @@
         "lentLine": "{{name}}의 줄",
         "lentLineHint": "이 줄은 {{name}}이(가) 말합니다. 보내거나 ×를 누르면 화자와 쓰던 글이 원래대로 돌아옵니다",
         "lentLineAway": "그만두고 쓰던 글로 돌아가기",
-        "writeAs": "{{name}}(으)로 쓰기"
+        "writeAs": "{{name}}(으)로 쓰기",
+        "pickTab": "보낼 채팅 탭",
+        "pickPortrait": "스탠딩 그림 고르기",
+        "diceBotHelp": "다이스봇 사용법"
       },
       "decoration": {
         "bold": "굵게",
@@ -5876,10 +5879,22 @@
           "wraps": "긴 줄 바꿈",
           "sendMark": "줄 오른쪽에 보내기 버튼 표시",
           "sendMarkHint": "숨겨도 같은 줄을 연달아 두 번 누르면 보낼 수 있습니다",
-          "wrapsTabs": "탭 줄 바꿈"
+          "wrapsTabs": "탭 줄 바꿈",
+          "followsScreen": "글자를 화면에 맞추기",
+          "fontSize": "글자 크기",
+          "pieceWidth": "말 이름의 너비",
+          "tabWidth": "탭과 제목의 너비",
+          "width_auto": "자동",
+          "width_small": "소",
+          "width_medium": "중",
+          "width_large": "대",
+          "widthHint": "소·중·대는 고정 너비입니다. 이름의 길이가 달라도 세로로 맞춰집니다."
         },
         "startTabRow": "이 탭부터 다음 줄로",
-        "endTabRow": "윗줄로 되돌리기"
+        "endTabRow": "윗줄로 되돌리기",
+        "more": "이 창의 설정",
+        "showBox": "입력란 붙이기",
+        "putBoxAway": "입력란 치우기"
       },
       "messageSetting": {
         "sectionChatTools": "채팅 도구",
@@ -5940,7 +5955,8 @@
         "paletteInChat": "채팅에 채팅 팔레트 표시",
         "paletteInChatTooltip": "채팅 창에 말의 채팅 팔레트를 표시합니다. 줄을 누르면 그 말의 발언으로 입력란에 들어가고, 줄 오른쪽 끝의 버튼을 누르면 한 번에 보냅니다. 이 화면만의 설정입니다",
         "characterSize": "캐릭터별 크기",
-        "characterSizeHint": "위 크기에 곱해집니다. 노벨 모드와 같은 배율이며 이 기기의 화면에만 적용됩니다"
+        "characterSizeHint": "위 크기에 곱해집니다. 노벨 모드와 같은 배율이며 이 기기의 화면에만 적용됩니다",
+        "paletteFontSize": "채팅 팔레트의 글자"
       },
       "systemAvatar": {
         "title": "시스템쨩",
@@ -6420,7 +6436,8 @@
         "clearBubble": "말풍선 색 빼기",
         "bubbleOf": "말풍선을 {{color}}(으)로",
         "clearBubbleInk": "글자를 발언 색으로 되돌리기",
-        "bubbleInkOf": "말풍선 안의 글자를 {{color}}(으)로"
+        "bubbleInkOf": "말풍선 안의 글자를 {{color}}(으)로",
+        "insert": "주사위·참조·버프 등 넣기"
       },
       "translation": {
         "section": "번역",

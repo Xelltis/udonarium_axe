@@ -1,9 +1,10 @@
-<!-- The palettes, whose lines go into the box of the chat window. With none to take them they stand over a box of this
-     window's own, which grows and shrinks at its foot with nothing over it moving, as a line pressed again has to be
-     found where it was. -->
+<!-- The palettes, whose lines go into the box of the chat window or into the one at the foot of this. What stands at the
+     foot grows and shrinks with nothing over it moving, as a line pressed again has to be found where it was. -->
 <chat-palette-pane
+  #pane
   class="min-h-0 flex-1"
   [desk]="desk"
+  [menu]="menu()"
   [tabIdentifier]="chat()?.tab() ?? chatTabidentifier()"
   [pressed]="pressed()"
   [speaker]="chat()?.speaker() ?? sendFrom()"
@@ -14,57 +15,50 @@
   (said)="sayLine($event)"
   (pickedByKey)="takeLine($event)"
   (lastPutAway)="close()"
->
-  @if (mayGoBack()) {
-    <button
-      paletteTool
-      type="button"
-      data-testid="palette-back-to-chat"
-      class="text-ui-muted hover:bg-ui-hover hover:text-ui-text rounded-ui-sm m-0 flex h-6.5 shrink-0 cursor-pointer items-center gap-1 border-none bg-transparent px-1.5 text-[12px] whitespace-nowrap hover:shadow-none [&_.material-icons]:text-[16px]!"
-      [title]="'feature.chat.palette.backToChat' | transloco"
-      [attr.aria-label]="'feature.chat.palette.backToChat' | transloco"
-      (click)="goBackToChat()"
-    >
-      <i class="material-icons">login</i
-      ><span class="narrow:hidden">{{ 'feature.chat.palette.backToChat' | transloco }}</span>
-    </button>
-  }
-</chat-palette-pane>
+/>
 
-@if (chat()) {
-  <p
-    class="text-ui-muted border-ui-border-panel m-0 shrink-0 border-t border-solid px-2.5 py-1 text-[11px]/normal"
-    data-testid="palette-said-in-chat"
-  >
-    {{ 'feature.chat.palette.saidInChat' | transloco }}
-  </p>
-} @else {
-  <div class="shrink-0">
-    <div
-      class="border-ui-border-panel flex min-w-0 items-center gap-1 border-t border-solid px-1.5 py-0.5"
-      data-testid="palette-tabs-said-in"
-    >
-      <span class="text-ui-muted narrow:hidden shrink-0 text-[11px]">{{
-        'feature.chat.palette.saidIn' | transloco
-      }}</span>
-      <chat-tab-strip
-        tone="panel"
-        [tabs]="visibleChatTabs()"
-        [selected]="chatTabidentifier()"
-        (selectedChange)="pickTab($event)"
-      />
+<div #foot class="border-ui-border-panel shrink-0 border-t border-solid">
+  @if (chat()) {
+    <div class="flex items-center gap-1.5 p-1.5 pl-2.5" data-testid="palette-said-in-chat">
+      <span
+        class="text-ui-muted min-w-0 flex-1 truncate text-[11px]/normal"
+        [appTextTooltip]="'feature.chat.palette.saidInChat' | transloco"
+        >{{ 'feature.chat.palette.saidInChat' | transloco }}</span
+      >
+      @if (pane.voice(); as voice) {
+        <button
+          type="button"
+          data-testid="palette-speak-as"
+          [class]="footButtonClass"
+          [attr.aria-pressed]="voice.speaking"
+          [title]="
+            (voice.speaking ? 'feature.chat.palette.speakAsSelf' : 'feature.chat.palette.speakAsHint')
+              | transloco: { name: voice.name }
+          "
+          [attr.aria-label]="'feature.chat.palette.speakAs' | transloco: { name: voice.name }"
+          (click)="pane.toggleVoice(voice)"
+        >
+          <i class="material-icons" aria-hidden="true">record_voice_over</i
+          >{{ 'feature.chat.palette.speak' | transloco }}
+        </button>
+      }
+      <button type="button" data-testid="palette-show-box" [class]="footButtonClass" (click)="setOwnBox(true)">
+        <i class="material-icons" aria-hidden="true">keyboard</i>{{ 'feature.chat.palette.showBox' | transloco }}
+      </button>
     </div>
+  } @else {
     <chat-input
+      docked="palettes"
       [listsSilent]="true"
       [disableQuote]="true"
-      [dense]="true"
-      [narrow]="bodyFit().narrow"
       [keepsTargetNumberPlace]="desk.usesTargetNumber()"
       [canSpeak]="canSpeakCurrentTab()"
       [placeholder]="
         (isCompact() ? 'feature.chat.palette.inputHintTouch' : 'feature.chat.palette.inputHint') | transloco
       "
       [chatTabidentifier]="chatTabidentifier()"
+      [tabs]="visibleChatTabs()"
+      (tabPicked)="pickTab($event)"
       [gameType]="gameType"
       (gameTypeChange)="gameType = $event"
       [sendFrom]="sendFrom()"
@@ -72,5 +66,5 @@
       (chat)="sendChat($event)"
       #chatInput
     />
-  </div>
-}
+  }
+</div>

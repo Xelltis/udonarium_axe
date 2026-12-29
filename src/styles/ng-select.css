@@ -82,6 +82,42 @@
   color: var(--ui-text-muted);
 }
 
+/* Over the box of a window of palettes the dice bot is a field as wide and as high as its place in the row, and where the
+   row has no width for its name it is told by the mark drawn over the field instead. The room is measured in the words
+   of the row, as its columns are. */
+.ng-select.ud-select.chat-select.chat-select--field {
+  flex: 1 1 auto;
+  min-width: 0;
+  max-width: none;
+}
+
+.ng-select.ud-select.chat-select.chat-select--field .ng-select-container {
+  height: 28px;
+  min-height: 28px;
+}
+
+.ng-select.ud-select.chat-select.chat-select--field .ng-arrow-wrapper {
+  padding: 0;
+  width: 17px;
+}
+
+.ng-select.ud-select.chat-select.chat-select--field .ng-arrow-wrapper .ng-arrow {
+  border-width: 4px 4px 0;
+}
+
+@media (pointer: coarse) {
+  .ng-select.ud-select.chat-select.chat-select--field .ng-select-container {
+    height: 36px;
+    min-height: 36px;
+  }
+}
+
+@container (width < 31em) {
+  .ng-select.ud-select.chat-select.chat-select--field .ng-select-container > * {
+    opacity: 0;
+  }
+}
+
 /* On a phone the three share the one row above the box, and each gives way to a least width that still fits
    the row on a screen 320px wide. */
 .chat-selects--phone > .ng-select.ud-select.chat-select {

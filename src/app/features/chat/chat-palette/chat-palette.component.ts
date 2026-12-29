@@ -1,9 +1,11 @@
 import {
+  afterRenderEffect,
   ChangeDetectionStrategy,
   Component,
   computed,
   DestroyRef,
   effect,
+  ElementRef,
   inject,
   linkedSignal,
   signal,
@@ -19,7 +21,9 @@ import {
   type PaletteLinePicked,
   type PaletteLineTaker,
 } from '@axe/application/chat/chat-palette-registry.service';
+import { PaletteLookService } from '@axe/application/chat/palette-look.service';
 import { VisibleChatTabsService } from '@axe/application/chat/visible-chat-tabs.service';
+import { LanguageService } from '@axe/application/i18n/language.service';
 import { TRANSLATE_FN } from '@axe/application/i18n/translate.token';
 import { ObjectChangeService } from '@axe/application/sync/object-change.service';
 import { PanelService } from '@axe/application/ui/panel.service';
@@ -38,18 +42,22 @@ import { editsTextInPlace } from '@axe/features/chat/chat-input/chat-input-helpe
 import { ChatPalettePaneComponent } from '@axe/features/chat/chat-palette/chat-palette-pane.component';
 import { PaletteDesk, type PaletteOut } from '@axe/features/chat/chat-palette/palette-desk';
 import { PaletteLinePicker, paletteLineText } from '@axe/features/chat/chat-palette/palette-line-picker';
+import type { PaletteMenuEntry } from '@axe/features/chat/chat-palette/palette-menu-entry';
 import { ChatSendService } from '@axe/features/chat/chat-send.service';
-import { ChatTabStripComponent } from '@axe/features/chat/chat-tab-strip/chat-tab-strip.component';
-import { injectPanelBodyFit } from '@axe/ui/components/ui-panel/panel-body';
+import { TextTooltipDirective } from '@axe/ui/directives/text-tooltip.directive';
 import { TranslocoModule } from '@jsverse/transloco';
+
+/** How high the foot of a window without a box is, in px, for one that opens with a box and has not stood without. */
+const BARE_FOOT_PX = 41;
 
 /**
  * The palettes let out of the chat into a window of their own, to stand wherever the reader has room for
- * them. The lines pressed in it go into the box of the chat window in use, so that there is one box to
- * write in, one speaker and one tab however many windows stand open.
+ * them. The lines pressed in it go into the box of the chat window in use, or into a box of its own where
+ * the reader has it have one, with a speaker, a tab, a listener and a draft of its own, for a piece to be played from
+ * the one window.
  *
- * With no chat window open, or none this seat may speak in now, it has a box, a tab and a listener of its
- * own, the chat window's own parts, for the lines to be said all the same.
+ * With no chat window open, or none this seat may speak in now, it has the box whatever the reader chose, for the
+ * lines to be said all the same.
  */
 @Component({
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -64,13 +72,12 @@ import { TranslocoModule } from '@jsverse/transloco';
     '(pointerdown)': 'registry.use(handle)',
     '(focusin)': 'registry.use(handle)',
   },
-  imports: [ChatInputComponent, ChatPalettePaneComponent, ChatTabStripComponent, TranslocoModule],
+  imports: [ChatInputComponent, ChatPalettePaneComponent, TextTooltipDirective, TranslocoModule],
   // One of these to a window, so its input answers what was asked of it and nobody else's.
   providers: [ChatComposeService],
 })
 export class ChatPaletteComponent {
   protected readonly isCompact = inject(ViewportService).isCompact;
-  protected readonly bodyFit = injectPanelBodyFit();
   protected readonly registry = inject(ChatPaletteRegistryService);
   private readonly names = inject(PieceNameService);
   private readonly chatMessageService = inject(ChatMessageService);
@@ -79,16 +86,74 @@ export class ChatPaletteComponent {
   private readonly objectChange = inject(ObjectChangeService);
   private readonly chatSend = inject(ChatSendService);
   private readonly destroyRef = inject(DestroyRef);
+  private readonly language = inject(LanguageService);
+  private readonly look = inject(PaletteLookService);
   private readonly t = inject(TRANSLATE_FN);
+
+  protected readonly footButtonClass =
+    'border-ui-border-panel bg-ui-input text-ui-text hover:bg-ui-hover aria-pressed:border-ui-accent aria-pressed:text-ui-accent rounded-ui-sm m-0 flex h-7 shrink-0 cursor-pointer items-center gap-1 border border-solid px-2 py-0 text-[12px] whitespace-nowrap hover:shadow-none pointer-coarse:h-10 [&_.material-icons]:text-[16px]!';
 
   /** The window's own box, drawn while no chat window takes its lines. */
   readonly chatInputComponent = viewChild<ChatInputComponent>('chatInput');
 
-  /** What the lines are handed to: the chat window used last, while this seat may speak in its tab; null for none. */
-  protected readonly chat = computed<PaletteLineTaker | null>(() => {
+  /** The chat window used last, as one that takes lines, while this seat may speak in its tab; null for none. */
+  private readonly taker = computed<PaletteLineTaker | null>(() => {
     const lines = this.registry.chat()?.lines;
     return lines?.mayTake() ? lines : null;
   });
+
+  /** Whether the reader has this window have a box of its own, though a chat window could take its lines. */
+  private readonly ownBox = signal(this.look.ownBox());
+
+  /** What the lines are handed to: a chat window, or null while the box of this window takes them. */
+  protected readonly chat = computed<PaletteLineTaker | null>(() => (this.ownBox() ? null : this.taker()));
+
+  /** Gives this window a box of its own or puts it away, and has the next one let out open the same. */
+  protected setOwnBox(ownBox: boolean): void {
+    if (ownBox) this.speakWhereChatDoes();
+    this.ownBox.set(ownBox);
+    this.look.setOwnBox(ownBox);
+  }
+
+  /** Has the box of this window say its lines in the tab the chat window shows, to go on from there. */
+  private speakWhereChatDoes(): void {
+    const tab = this.taker()?.tab();
+    if (tab && this.visibleChatTabs().some((one) => one.identifier === tab)) this.pickTab(tab);
+  }
+
+  /** What the menu of the window offers: its box, where a chat window could take its lines, and the way back into the chat. */
+  protected readonly menu = computed<PaletteMenuEntry[]>(() => {
+    this.language.currentLang();
+    const said = (key: string) => this.t(`feature.chat.palette.${key}`);
+    const boxed = this.ownBox();
+    return [
+      ...(this.taker()
+        ? [{ name: said(boxed ? 'putBoxAway' : 'showBox'), icon: 'keyboard', act: () => this.setOwnBox(!boxed) }]
+        : []),
+      ...(this.mayGoBack() ? [{ name: said('backToChat'), icon: 'login', act: () => this.goBackToChat() }] : []),
+    ];
+  });
+
+  private readonly foot = viewChild.required<ElementRef<HTMLElement>>('foot');
+  /** Whether the foot held a box as it was last drawn, and how high it stood without one; null before it is drawn. */
+  private boxed: boolean | null = null;
+  private bareFootPx = BARE_FOOT_PX;
+
+  /**
+   * Has the window grow by what a box takes of it as one comes to stand at its foot, for as many lines to be in sight
+   * as before, and gives the size back as it goes. A window its reader sized in between stays as they left it, and so
+   * does one docked or in a window of its own.
+   */
+  private makeRoomForBox(boxed: boolean): void {
+    const height = this.foot().nativeElement.offsetHeight;
+    const wasBoxed = this.boxed;
+    this.boxed = boxed;
+    if (!boxed) this.bareFootPx = height;
+    if (boxed === (wasBoxed ?? false) || this.isCompact()) return;
+    this.panelService.resizeRequest$.emit(
+      boxed ? { width: this.panelService.width, height: this.panelService.height + height - this.bareFootPx } : null
+    );
+  }
 
   /** The pieces whose palettes are out in this window. */
   readonly desk = new PaletteDesk();
@@ -191,6 +256,9 @@ export class ChatPaletteComponent {
 
   constructor() {
     this.registry.register(this.handle);
+    this.panelService.flush.set(true);
+    if (this.ownBox()) this.speakWhereChatDoes();
+    afterRenderEffect({ read: () => this.makeRoomForBox(this.chat() === null) });
     effect(() => {
       const voice = this.desk.voice();
       const chat = voice ? this.chat() : null;
@@ -199,7 +267,7 @@ export class ChatPaletteComponent {
     this.destroyRef.onDestroy(() => {
       this.registry.unregister(this.handle);
       this.linePicker.cancel();
-      this.told?.(this.desk.state());
+      this.told?.({ ...this.desk.state(), ownBox: this.ownBox() });
     });
     // The title names the pieces as this seat is told them, so it follows them and the seat's role.
     effect(() => {
@@ -244,6 +312,7 @@ export class ChatPaletteComponent {
 
   /** Goes on with the palettes a chat window had out, let out into this one. */
   takeOver(state: ChatPaletteState): void {
+    if (state.ownBox !== undefined) this.ownBox.set(state.ownBox);
     this.desk.takeOver(state);
   }
 

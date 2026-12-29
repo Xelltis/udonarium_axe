@@ -1,8 +1,16 @@
-<!-- What finds a line and rewrites the palette. In a strip it stands in the row of the pieces, drawn there by the
-     pane; anywhere else in a row of its own over the lines. -->
+@let empty = !listView.holdsLines();
+<!-- The tabs stay where they are while a search is typed under them, as anything gone from over it would move it. -->
+<chat-palette-tabs
+  [hidden]="empty || isEdit() || viewMode() !== 'palette'"
+  [view]="listView"
+  (chosen)="leaveSearch()"
+  (tabMenu)="openTabMenu($event.tab, $event.event)"
+/>
+<!-- What finds a line of the tab open and rewrites the palette. In a strip it stands in the row of the pieces, drawn
+     there by the pane; anywhere else in a row of its own over the lines. -->
 @if (!flows()) {
   <div
-    class="bg-ui-hover/50 border-ui-border-panel flex min-h-7.5 min-w-0 shrink-0 items-center gap-0.5 border-y border-solid px-1 pointer-coarse:min-h-9"
+    class="border-ui-border-panel flex min-h-8 min-w-0 shrink-0 items-center gap-0.5 border-b border-solid px-1.5 pointer-coarse:min-h-9"
     data-testid="palette-toolbar"
   >
     <ng-container [ngTemplateOutlet]="head" />
@@ -74,11 +82,12 @@
       </div>
     } @else if (headingChips().length > 0) {
       <div
+        paletteWords
         class="flex min-w-0"
         [class]="
           flows()
             ? '@container/sections h-6.5 w-0 grow flex-wrap content-start overflow-hidden pointer-coarse:h-9'
-            : 'flex-1 scrollbar-none overflow-x-auto'
+            : 'flex-1 scrollbar-none gap-0.75 overflow-x-auto'
         "
         role="group"
         data-testid="palette-headings"
@@ -88,7 +97,9 @@
           <button
             type="button"
             data-testid="palette-heading-chip"
-            class="touch-target text-ui-accent hover:bg-ui-hover rounded-ui-sm relative m-0 shrink-0 cursor-pointer border-none bg-transparent px-1.75 py-0.75 text-[12.5px] whitespace-nowrap hover:shadow-none @max-[112px]/sections:hidden pointer-coarse:min-h-9 pointer-coarse:px-3 pointer-coarse:text-[14px]"
+            [class]="headingWidth()"
+            [appTextTooltip]="heading.headingName"
+            class="touch-target bg-ui-input text-ui-muted hover:bg-ui-hover hover:text-ui-text rounded-ui-sm relative m-0 shrink-0 cursor-pointer border-none px-1.75 py-0.5 text-[12px] whitespace-nowrap hover:shadow-none @max-[112px]/sections:hidden pointer-coarse:min-h-9 pointer-coarse:px-3 pointer-coarse:text-[14px]"
             (click)="goToLine(heading.lineIndex, 'start')"
           >
             {{ heading.headingName }}
@@ -131,7 +142,7 @@
       >
         <i class="material-icons">badge</i>
       </button>
-      @if (viewMode() === 'palette') {
+      @if (viewMode() === 'palette' && !menu()) {
         <button
           #lookButton
           [class]="toolClass"
@@ -169,10 +180,42 @@
       </button>
     }
   }
+  @if (!isEdit()) {
+    <ng-container [ngTemplateOutlet]="tail()" />
+    @if (menu(); as entries) {
+      @if (windowed()) {
+        <!-- A menu is drawn in the window the app started in, so in a window of its own what it offers stands by itself. -->
+        @for (entry of entries; track entry.icon) {
+          <button
+            type="button"
+            [class]="toolClass"
+            [title]="entry.name"
+            [attr.aria-label]="entry.name"
+            (click)="entry.act()"
+          >
+            <i class="material-icons">{{ entry.icon }}</i>
+          </button>
+        }
+      }
+      <button
+        #moreButton
+        [class]="toolClass"
+        type="button"
+        data-testid="palette-more"
+        aria-haspopup="menu"
+        [title]="(windowed() ? 'feature.chat.palette.look.open' : 'feature.chat.palette.more') | transloco"
+        [attr.aria-label]="(windowed() ? 'feature.chat.palette.look.open' : 'feature.chat.palette.more') | transloco"
+        (click)="openMore(moreButton, entries)"
+      >
+        <i class="material-icons">{{ windowed() ? 'tune' : 'more_vert' }}</i>
+      </button>
+    }
+  }
 </ng-template>
 
 @if (isSearching() && !isEdit() && viewMode() === 'palette') {
   <div
+    paletteWords
     class="box-border h-0 min-h-25 w-full grow overscroll-contain font-sans"
     [class]="flows() ? flowClass : 'overflow-y-auto'"
     [style.column-width.px]="flows() ? 260 : null"
@@ -249,7 +292,6 @@
   }
 </ng-template>
 
-@let empty = !listView.holdsLines();
 @if (empty && !isEdit() && viewMode() === 'palette') {
   <ui-empty-state
     class="flex-1 select-none"
@@ -265,7 +307,6 @@
   (picked)="press($event)"
   (said)="said.emit($event)"
   (scrolled)="keepScroll($event)"
-  (tabMenu)="openTabMenu($event.tab, $event.event)"
 />
 
 @if (viewMode() === 'character') {
@@ -296,7 +337,7 @@
   </div>
 }
 
-<div [hidden]="!isEdit() || viewMode() !== 'palette'" class="h-0 min-h-25 grow">
+<div paletteWords [hidden]="!isEdit() || viewMode() !== 'palette'" class="h-0 min-h-25 grow">
   @if (editsInEditor()) {
     <div
       #paletteEditorHost

@@ -20,6 +20,7 @@ import { canViewTab } from '@axe/domain/chat/chat-tab-permission';
 import { RUBY_ALIGNS, RUBY_SHOWS, RUBY_SIZES, RUBY_SPACINGS, RubyDisplay } from '@axe/domain/chat/ruby-display';
 import { PeerCursor } from '@axe/domain/peer/peer-cursor';
 import type { MenuSurface } from '@axe/domain/ui/menu-command';
+import { PaletteFontSizeComponent } from '@axe/features/chat/chat-palette/palette-font-size.component';
 import { ChatTranslationSettingComponent } from '@axe/features/chat/chat-translation/chat-translation-setting.component';
 import { SystemAvatarMenuService } from '@axe/features/chat/system-avatar-menu.service';
 import { RoomPanelService } from '@axe/features/panels/room-panel.service';
@@ -38,6 +39,7 @@ import { TranslocoModule } from '@jsverse/transloco';
   templateUrl: './chat-message-setting.component.html',
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
+    PaletteFontSizeComponent,
     PortraitSizeListComponent,
     ChatTranslationSettingComponent,
     ReloadNoticeDirective,

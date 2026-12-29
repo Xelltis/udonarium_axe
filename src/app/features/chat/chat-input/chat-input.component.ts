@@ -101,12 +101,14 @@ import { ChatSyntaxSourceService } from '@axe/features/chat/chat-input/chat-synt
 import { ChatTargetChoices } from '@axe/features/chat/chat-input/chat-target-choices';
 import { type ChatTextField, TextareaChatField } from '@axe/features/chat/chat-input/chat-text-field';
 import { targetNumberBarOf } from '@axe/features/chat/chat-input/target-number-bar';
+import { ChatTabFieldComponent } from '@axe/features/chat/chat-tab-strip/chat-tab-field.component';
 import { ChatToolbarComponent } from '@axe/features/chat/chat-toolbar/chat-toolbar.component';
 import { StampPickerService } from '@axe/features/chat/stamp/stamp-picker.service';
 import { ObjectPanelService } from '@axe/features/panels/object-panel.service';
 import { RoomPanelService } from '@axe/features/panels/room-panel.service';
 import { AnchoredPopover } from '@axe/ui/anchored-popover';
 import { PortraitFolderButtonComponent } from '@axe/ui/components/portrait-folder-button/portrait-folder-button.component';
+import { PortraitListComponent } from '@axe/ui/components/portrait-list/portrait-list.component';
 import { PortraitPickerComponent } from '@axe/ui/components/portrait-picker/portrait-picker.component';
 import { PortraitSliderComponent } from '@axe/ui/components/portrait-slider/portrait-slider.component';
 import { ComposingMarkDirective } from '@axe/ui/directives/composing-mark.directive';
@@ -166,6 +168,7 @@ const KEY_ROWS: readonly { readonly chord: readonly string[]; readonly label: st
     NgOptionComponent,
     NgSelectWindowDirective,
     PortraitFolderButtonComponent,
+    PortraitListComponent,
     PortraitPickerComponent,
     PortraitSliderComponent,
     SafePipe,
@@ -174,6 +177,7 @@ const KEY_ROWS: readonly { readonly chord: readonly string[]; readonly label: st
     RovingToolbarDirective,
     ChatInputColorsComponent,
     ChatInputStagingComponent,
+    ChatTabFieldComponent,
     ChatPickListComponent,
   ],
 })
@@ -207,6 +211,9 @@ export class ChatInputComponent {
   /** The chip saying whom a docked input's line goes to, which turns the colour of a whisper while it is one. */
   protected readonly targetChipClass =
     'text-ui-muted hover:bg-ui-hover hover:text-ui-text aria-expanded:bg-ui-hover data-[whisper]:bg-ui-accent-bg data-[whisper]:text-ui-accent rounded-ui-sm m-0 flex h-7 max-w-[55%] min-w-0 shrink cursor-pointer items-center gap-1 border-none bg-transparent pr-0.5 pl-1.5 text-[12.5px] transition-colors hover:shadow-none data-[whisper]:font-bold';
+  /** A field over the box in a window of palettes: every one of them of one shape and height. */
+  protected readonly fieldClass =
+    'border-ui-border-panel bg-ui-input text-ui-text hover:bg-ui-hover aria-expanded:border-ui-accent data-[whisper]:border-ui-accent data-[whisper]:text-ui-accent rounded-ui-sm m-0 box-border flex h-7 w-full min-w-0 cursor-pointer items-center gap-1 border border-solid py-0 pr-0 pl-1.5 text-left text-[12.5px] font-normal hover:shadow-none data-[whisper]:font-semibold pointer-coarse:h-9';
   protected readonly findingRowClass =
     'text-ui-text hover:bg-ui-hover data-[severity=error]:[&_i]:text-ui-danger data-[severity=warning]:[&_i]:text-ui-warning data-[severity=info]:[&_i]:text-ui-accent rounded-ui-sm m-0 flex w-full cursor-pointer items-start gap-2 border-none bg-transparent px-2 py-1 text-left text-[12px] leading-snug [&_i]:mt-px [&_i]:text-[15px]!';
 
@@ -633,10 +640,15 @@ export class ChatInputComponent {
    */
   readonly low = input(false);
   /**
-   * The kind of edge the chat is docked at, which it writes in a box laid out for as no floating
-   * window is (see `ChatWindowComponent.docked`); null while it floats.
+   * What the input is laid out as one face for, its box the full width with its buttons along the foot: the kind of
+   * edge the chat is docked at (see `ChatWindowComponent.docked`), or a window of palettes, over whose lines who
+   * speaks, where, to whom and by which dice bot stand as fields in one row. Null for a chat window that floats.
    */
-  readonly docked = input<'column' | 'band' | null>(null);
+  readonly docked = input<'column' | 'band' | 'palettes' | null>(null);
+  /** The chat tabs the line may be said in, chosen from in a window of palettes, which shows no log of its own. */
+  readonly tabs = input<readonly ChatTab[]>([]);
+  /** The chat tab chosen for the line to be said in, by its identifier. */
+  readonly tabPicked = output<string>();
   /**
    * Whether the input is folded to one row, for the palettes that stand in the log's place to have its
    * room: the line and the send button alone, the box opening as the line is pressed (see
@@ -792,6 +804,15 @@ export class ChatInputComponent {
 
   /** Whether the box holds a piece's line, put in it with {@link putLine}. */
   readonly holdsLentLine = computed(() => this.lentLine.owner() !== null);
+
+  /**
+   * Whether whose line it is has to be told in place of who writes, in a window of palettes: not where they are
+   * the same, as in one that speaks as whichever piece it is turned to.
+   */
+  protected readonly tellsLineOwner = computed(() => {
+    const owners = this.lentLine.owners();
+    return owners.length > 0 && (owners.length > 1 || owners[0] !== this.writer());
+  });
 
   /** Whether a line of a palette sent before was brought back into the box, until the box is emptied. */
   private readonly broughtBack = signal(false);
@@ -1294,7 +1315,8 @@ export class ChatInputComponent {
   /** What the button that chooses whom the line goes to says: everyone, or a whisper and to whom. */
   protected readonly targetLabel = computed(() => {
     this.language.currentLang();
-    return this.targets.whisperLabel() || this.t(`feature.chat.input.${this.docked() ? 'toEveryone' : 'everyone'}`);
+    const everyone = this.docked() && this.docked() !== 'palettes' ? 'toEveryone' : 'everyone';
+    return this.targets.whisperLabel() || this.t(`feature.chat.input.${everyone}`);
   });
 
   /** Speaks as the one picked from the list, and goes back to the box. */

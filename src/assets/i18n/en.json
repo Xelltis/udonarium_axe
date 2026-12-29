@@ -5682,7 +5682,10 @@
         "lentLine": "{{name}}’s line",
         "lentLineHint": "{{name}} says this line. Once it is sent, or put away with ×, the speaker and what you were writing come back",
         "lentLineAway": "Put it away and go back to what you were writing",
-        "writeAs": "Write as {{name}}"
+        "writeAs": "Write as {{name}}",
+        "pickTab": "Chat tab to send to",
+        "pickPortrait": "Choose a portrait",
+        "diceBotHelp": "How to use the dice bot"
       },
       "decoration": {
         "bold": "Bold",
@@ -5876,10 +5879,22 @@
           "wraps": "Wrap long lines",
           "sendMark": "Show a send button at the end of each line",
           "sendMarkHint": "Without it, pressing the same line twice still sends it",
-          "wrapsTabs": "Wrap tabs"
+          "wrapsTabs": "Wrap tabs",
+          "followsScreen": "Match the text size of the screen",
+          "fontSize": "Text size",
+          "pieceWidth": "Width of piece names",
+          "tabWidth": "Width of tabs and headings",
+          "width_auto": "Auto",
+          "width_small": "S",
+          "width_medium": "M",
+          "width_large": "L",
+          "widthHint": "S, M and L are fixed widths: names of any length line up."
         },
         "startTabRow": "Start a new row from this tab",
-        "endTabRow": "Move back to the row above"
+        "endTabRow": "Move back to the row above",
+        "more": "Options of this window",
+        "showBox": "Add an input box",
+        "putBoxAway": "Hide the input box"
       },
       "messageSetting": {
         "sectionChatTools": "Chat tools",
@@ -5940,7 +5955,8 @@
         "paletteInChat": "Show chat palettes in the chat",
         "paletteInChatTooltip": "Shows the chat palettes of pieces in the chat window. Press a line to put it in the input as that piece’s, or the button at its end to send it at once. This screen only",
         "characterSize": "Size of each character",
-        "characterSizeHint": "Applied on top of the size above. The same sizes are used in novel mode, on this device only"
+        "characterSizeHint": "Applied on top of the size above. The same sizes are used in novel mode, on this device only",
+        "paletteFontSize": "Text of the chat palette"
       },
       "systemAvatar": {
         "title": "System-chan",
@@ -6420,7 +6436,8 @@
         "clearBubble": "Take the bubble colour off",
         "bubbleOf": "Make the bubble {{color}}",
         "clearBubbleInk": "Write it in the line’s own colour",
-        "bubbleInkOf": "Write it in {{color}}"
+        "bubbleInkOf": "Write it in {{color}}",
+        "insert": "Insert dice, references, buffs and more"
       },
       "translation": {
         "section": "Translation",

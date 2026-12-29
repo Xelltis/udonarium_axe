@@ -1,5 +1,6 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { ChatPreferencesService } from '@axe/application/chat/chat-preferences.service';
+import { PaletteLookService } from '@axe/application/chat/palette-look.service';
 import { PortraitScaleService } from '@axe/application/chat/portrait-scale.service';
 import { ObjectChangeService } from '@axe/application/sync/object-change.service';
 import { AudioFile } from '@axe/core/storage/audio-file';
@@ -378,5 +379,16 @@ describe('ChatMessageSettingComponent', () => {
       expect(said()).toEqual(['レオン120%']);
       ImageStorage.instance.delete(picture.identifier);
     });
+  });
+
+  it('sets the words of the palette under those of the log, the same as over a palette', () => {
+    const look = TestBed.inject(PaletteLookService);
+    const follows = root().querySelector<HTMLInputElement>('[data-testid="palette-follows-screen"]')!;
+
+    follows.click();
+    fixture.detectChanges();
+
+    expect(look.fontSize()).toBe(13);
+    expect(root().querySelector('[data-testid="palette-font-size-now"]')!.textContent).toBe('13px');
   });
 });

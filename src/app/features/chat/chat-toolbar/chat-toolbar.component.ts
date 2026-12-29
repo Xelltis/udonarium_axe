@@ -37,7 +37,7 @@ import { AnchoredPopover } from '@axe/ui/anchored-popover';
 import { TranslocoModule } from '@jsverse/transloco';
 
 /** The popovers the toolbar opens, one at a time. */
-type ToolbarPopover = 'style' | 'ruby' | ChatSyntaxGroupKey;
+type ToolbarPopover = 'style' | 'ruby' | 'insert' | ChatSyntaxGroupKey;
 
 /** The kinds of syntax there is to put in, a button to each, with the icon it shows. */
 const SYNTAX_BUTTONS: readonly { readonly key: ChatSyntaxGroupKey; readonly icon: string }[] = [
@@ -85,6 +85,11 @@ export class ChatToolbarComponent {
    * as editing it carries out no command.
    */
   readonly syntax = input(true);
+  /**
+   * Whether the buttons for each kind of syntax are gathered under one, which lists them, where the bar has no
+   * width for them all, as in a window of palettes: one with the width has them side by side all the same.
+   */
+  readonly gathersSyntax = input(false);
   /**
    * Tells that the buttons have written into the box, for what holds it to take the box's text as
    * the line being written, as it does what is typed.
@@ -153,6 +158,7 @@ export class ChatToolbarComponent {
 
   private readonly styleButton = viewChild<ElementRef<HTMLElement>>('styleButton');
   private readonly rubyButton = viewChild<ElementRef<HTMLElement>>('rubyButton');
+  private readonly insertButton = viewChild<ElementRef<HTMLElement>>('insertButton');
   private readonly panel = viewChild<ElementRef<HTMLElement>>('panel');
   private readonly rubyInput = viewChild<ElementRef<HTMLInputElement>>('rubyInput');
 
@@ -253,7 +259,7 @@ export class ChatToolbarComponent {
       this.inBubble.set(bubbleWrittenIn(this.field()?.text() ?? '') !== null);
     }
     if (which === 'ruby') this.startRuby();
-    const group = which === 'style' || which === 'ruby' ? null : which;
+    const group = which === 'style' || which === 'ruby' || which === 'insert' ? null : which;
     if (group) {
       this.openGroup.set(
         this.groups()().find((each) => each.key === group) ?? { key: group, label: this.groupLabel(group), rows: [] }
@@ -293,9 +299,22 @@ export class ChatToolbarComponent {
         return this.styleButton();
       case 'ruby':
         return this.rubyButton();
+      case 'insert':
+        return this.insertButton();
       default:
         return undefined;
     }
+  }
+
+  /** Whether what there is to put in stands open: the list of its kinds, or one of them picked from it. */
+  protected readonly inserting = computed(() => {
+    const open = this.openOne();
+    return open !== null && open !== 'style' && open !== 'ruby';
+  });
+
+  /** Opens a kind of syntax picked from the list of them, in the place of the list. */
+  protected openKind(key: ChatSyntaxGroupKey): void {
+    this.toggle(key, this.insertButton()?.nativeElement ?? null);
   }
 
   protected groupLabel(key: ChatSyntaxGroupKey): string {

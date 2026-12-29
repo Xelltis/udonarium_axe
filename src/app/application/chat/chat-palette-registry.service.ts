@@ -9,6 +9,8 @@ export interface ChatPaletteState {
   readonly saidByAll: readonly string[];
   /** The piece a game master speaks as by its palette being turned to; none while they speak as anyone else. */
   readonly spokenAs?: string;
+  /** Whether the window had a box of its own beside that of the chat; not told by one that is a chat itself. */
+  readonly ownBox?: boolean;
 }
 
 /** A line of a palette picked out, and the pieces it is said as: the one whose palette it is, or a crowd of its kind. */

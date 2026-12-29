@@ -1,4 +1,5 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { PaletteLookService } from '@axe/application/chat/palette-look.service';
 import { TurnOrderService } from '@axe/application/turn/turn-order.service';
 import { ContextMenuService } from '@axe/application/ui/context-menu.service';
 import { ObjectStore } from '@axe/core/sync/object-store';
@@ -372,5 +373,29 @@ describe('ChatPalettePaneComponent', () => {
 
     expect(root().querySelector('ui-empty-state')).not.toBeNull();
     expect(pieces()).toEqual([]);
+  });
+
+  it('draws the names as wide as one another where the reader has them so, whose turn it is told beside', () => {
+    const [goblin, knight] = [piece('ゴブリン', '2d6'), piece('とても長い名前の騎士', '1d6')];
+    for (const one of [goblin, knight]) desk.open(one.identifier);
+    vi.spyOn(TestBed.inject(TurnOrderService), 'currentIdentifier', 'get').mockReturnValue(goblin.identifier);
+    fixture.detectChanges();
+    const widths = () =>
+      pieces().map((one) => [...one.parentElement!.classList].filter((name) => name.startsWith('w-[')));
+    const word = () => root().querySelector('[data-testid="palette-piece-on-turn"]')!;
+    expect(widths()).toEqual([[], []]);
+    expect(word().classList.contains('sr-only')).toBe(false);
+
+    TestBed.inject(PaletteLookService).setPieceWidth('medium');
+    fixture.detectChanges();
+
+    const [[one], [other]] = widths();
+    expect(one).toBeTruthy();
+    expect(other).toBe(one);
+    expect(word().classList.contains('sr-only')).toBe(true);
+    expect(pieces().map((name) => name.parentElement!.className.includes('border-b-ui-warning'))).toEqual([
+      true,
+      false,
+    ]);
   });
 });

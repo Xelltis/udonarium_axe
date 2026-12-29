@@ -22,15 +22,10 @@ import { isHtmlElement } from '@axe/core/util/dom-node';
 import { ChatTab } from '@axe/domain/chat/chat-tab';
 import { hasChosenReaders } from '@axe/domain/chat/chat-tab-permission';
 import { ChatStreamPanelService } from '@axe/features/chat/chat-stream/chat-stream-panel.service';
+import { WheelSteps } from '@axe/features/chat/chat-tab-strip/wheel-steps';
 import { buildChatTabContextMenu } from '@axe/features/chat/chat-window/chat-tab-context-menu';
 import { BadgeComponent } from '@axe/ui/components/badge/badge.component';
 import { TranslocoModule } from '@jsverse/transloco';
-
-/** A line of wheel travel in pixels, for the browsers that report the wheel in lines. */
-const WHEEL_LINE_PX = 16;
-
-/** How far a wheel has to travel before it counts as asking for the next tab. */
-const WHEEL_TAB_STEP_PX = 40;
 
 /** How much of the strip is kept clear either side of the tab being read. */
 const TAB_CLEARANCE_PX = 24;
@@ -129,7 +124,7 @@ export class ChatTabStripComponent {
   private readonly container = viewChild<ElementRef<HTMLElement>>('tabPillsContainer');
   protected readonly canScrollLeft = signal(false);
   protected readonly canScrollRight = signal(false);
-  private wheelTravel = 0;
+  private readonly wheel = new WheelSteps();
 
   constructor() {
     effect(() => {
@@ -174,18 +169,13 @@ export class ChatTabStripComponent {
    * once, and turning back starts the count again. A sideways push is left to scroll the strip.
    */
   switchTabByWheel(event: WheelEvent): void {
-    const delta = wheelTravelOf(event);
-    if (delta === 0) return;
+    const step = this.wheel.step(event);
+    if (step === null) return;
     event.preventDefault();
-
-    if (this.wheelTravel !== 0 && Math.sign(delta) !== Math.sign(this.wheelTravel)) this.wheelTravel = 0;
-    this.wheelTravel += delta;
-    if (Math.abs(this.wheelTravel) < WHEEL_TAB_STEP_PX) return;
-
-    this.wheelTravel = 0;
+    if (step === 0) return;
     // At either end the tab does not change, so nothing else brings it back into view, and the
     // strip can be left part way through a scroll with the current tab off the end of it.
-    if (!this.switchTabWithinEnds(delta > 0 ? 1 : -1)) this.scrollActiveTabIntoView();
+    if (!this.switchTabWithinEnds(step)) this.scrollActiveTabIntoView();
   }
 
   /**
@@ -239,18 +229,4 @@ export class ChatTabStripComponent {
     // own, the strip adds it to where it has reached and overshoots.
     el.scrollTo({ left: el.scrollLeft + shift, behavior: 'smooth' });
   }
-}
-
-/**
- * How far the wheel turned, in pixels. Zero for a sideways push.
- *
- * A trackpad swiped sideways over the strip means to slide the strip, and it is the one thing
- * there that scrolls that way, so the wheel is only taken when it turns.
- */
-function wheelTravelOf(event: WheelEvent): number {
-  if (Math.abs(event.deltaX) > Math.abs(event.deltaY)) return 0;
-  const raw = event.deltaY;
-  if (event.deltaMode === WheelEvent.DOM_DELTA_LINE) return raw * WHEEL_LINE_PX;
-  if (event.deltaMode === WheelEvent.DOM_DELTA_PAGE) return raw * WHEEL_TAB_STEP_PX;
-  return raw;
 }

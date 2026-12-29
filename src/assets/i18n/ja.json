@@ -5682,7 +5682,10 @@
         "lentLine": "{{name}}の行",
         "lentLineHint": "この行は{{name}}が言います。送るか×を押すと、話者と書きかけの文が元に戻ります",
         "lentLineAway": "やめて、書きかけの文に戻る",
-        "writeAs": "{{name}}として書く"
+        "writeAs": "{{name}}として書く",
+        "pickTab": "送り先のチャットのタブ",
+        "pickPortrait": "立ち絵を選ぶ",
+        "diceBotHelp": "ダイスボットの使い方"
       },
       "decoration": {
         "bold": "太字",
@@ -5876,10 +5879,22 @@
           "wraps": "長い行を折り返す",
           "sendMark": "行の右に送るボタンを出す",
           "sendMarkHint": "消しても、同じ行を続けて2回押すと送れます",
-          "wrapsTabs": "タブを折り返す"
+          "wrapsTabs": "タブを折り返す",
+          "followsScreen": "文字を画面に合わせる",
+          "fontSize": "文字の大きさ",
+          "pieceWidth": "コマの名前の幅",
+          "tabWidth": "タブと見出しの幅",
+          "width_auto": "自動",
+          "width_small": "小",
+          "width_medium": "中",
+          "width_large": "大",
+          "widthHint": "小・中・大は固定の幅です。名前の長さが違っても、縦にそろいます。"
         },
         "startTabRow": "このタブから次の段にする",
-        "endTabRow": "前の段に戻す"
+        "endTabRow": "前の段に戻す",
+        "more": "この窓の設定",
+        "showBox": "入力欄を付ける",
+        "putBoxAway": "入力欄をしまう"
       },
       "messageSetting": {
         "sectionChatTools": "チャットツール",
@@ -5940,7 +5955,8 @@
         "paletteInChat": "チャットにチャットパレットを出す",
         "paletteInChatTooltip": "チャットウィンドウに、コマのチャットパレットを出します。行を押すとそのコマの発言として入力欄に入り、行の右端のボタンを押すと1回で送ります。この画面だけの設定です",
         "characterSize": "キャラクターごとの大きさ",
-        "characterSizeHint": "上の大きさに掛け合わせます。ノベルモードと同じ倍率で、この端末の画面だけが変わります"
+        "characterSizeHint": "上の大きさに掛け合わせます。ノベルモードと同じ倍率で、この端末の画面だけが変わります",
+        "paletteFontSize": "チャットパレットの文字"
       },
       "systemAvatar": {
         "title": "システムちゃん",
@@ -6420,7 +6436,8 @@
         "clearBubble": "吹き出しの色を外す",
         "bubbleOf": "吹き出しを{{color}}にする",
         "clearBubbleInk": "中の文字を発言の色に戻す",
-        "bubbleInkOf": "吹き出しの中の文字を{{color}}にする"
+        "bubbleInkOf": "吹き出しの中の文字を{{color}}にする",
+        "insert": "ダイス・参照・バフなどを入れる"
       },
       "translation": {
         "section": "翻訳",
