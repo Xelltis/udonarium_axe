@@ -29,7 +29,7 @@ import { portraitEntriesOf } from '@axe/domain/character/character-portrait';
 import { GameCharacter } from '@axe/domain/character/game-character';
 import { saidNameOf } from '@axe/domain/character/hidden-name';
 import { takeBubbleNotation } from '@axe/domain/chat/chat-bubble-notation';
-import { chatBubbleOf, chatColorOf } from '@axe/domain/chat/chat-color';
+import { chatInkBubbleOf, chatInkOf } from '@axe/domain/chat/chat-color';
 import { keptFromDecoration } from '@axe/domain/chat/chat-decoration';
 import { liftImageReferences } from '@axe/domain/chat/chat-image-references';
 import { ChatMessage, ChatMessageContext, ChatMessageTargetContext } from '@axe/domain/chat/chat-message';
@@ -365,6 +365,7 @@ export class ChatMessageService {
   sendOffer(chatTab: ChatTab, words: string, offer: string): ChatMessage | null {
     const cursor = PeerCursor.myCursor;
     if (!cursor || !canSpeakInTab(chatTab, PeerCursor.mySeat)) return null;
+    const bubbles = chatInkBubbleOf(cursor);
     return chatTab.addMessage({
       from: Network.instance.peerContext.userId,
       name: this.makeMessageName(cursor.identifier),
@@ -372,7 +373,9 @@ export class ChatMessageService {
       timestamp: this.calcTimeStamp(chatTab),
       tag: OUT_OF_STORY_TAG,
       text: words,
-      messColor: resolveMessageColor(cursor.chatColorCode[0], '#000000'),
+      messColor: resolveMessageColor(chatInkOf(cursor), '#000000'),
+      ...(bubbles.light && { messBubbleLight: bubbles.light }),
+      ...(bubbles.dark && { messBubbleDark: bubbles.dark }),
       sendFrom: cursor.identifier,
       senderRole: PeerCursor.myRole,
       ...this.speakerMarks(),
@@ -622,8 +625,8 @@ export class ChatMessageService {
       chatMessage.imagePos = PeerCursor.isMyselfKeptOffTable ? undefined : this.findImagePos(speaker);
       chatMessage.sendFrom = speaker;
       if (!options.color) {
-        chatMessage.messColor = resolveMessageColor(chatColorOf(as.character, 0), '#000000');
-        const bubbles = chatBubbleOf(as.character, 0);
+        chatMessage.messColor = resolveMessageColor(chatInkOf(as.character), '#000000');
+        const bubbles = chatInkBubbleOf(as.character);
         if (bubbles.light) chatMessage.messBubbleLight = bubbles.light;
         if (bubbles.dark) chatMessage.messBubbleDark = bubbles.dark;
       }

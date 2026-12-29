@@ -11,6 +11,16 @@ export interface ChatPaletteState {
   readonly spokenAs?: string;
   /** Whether the window had a box of its own beside that of the chat; not told by one that is a chat itself. */
   readonly ownBox?: boolean;
+  /** What is being written in that box, with the tab it is for and whom to, for the same window moved elsewhere alone. */
+  readonly writing?: PaletteBoxWriting;
+}
+
+/** What is being written in the box of a window of palettes, the chat tab it is to be said in, and whom to. */
+export interface PaletteBoxWriting {
+  readonly text: string;
+  readonly tab: string;
+  /** Those whispered to, as `writeRecipients` writes them; empty for everyone. */
+  readonly sendTo: string;
 }
 
 /** A line of a palette picked out, and the pieces it is said as: the one whose palette it is, or a crowd of its kind. */

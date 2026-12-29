@@ -12,7 +12,7 @@ import { diceRolled$ } from '@axe/core/event/domain-events';
 import { ObjectStore } from '@axe/core/sync/object-store';
 import type { GameCharacter } from '@axe/domain/character/game-character';
 import { liftBubbleNotation } from '@axe/domain/chat/chat-bubble-notation';
-import { chatBubbleOf } from '@axe/domain/chat/chat-color';
+import { chatInkBubbleOf, chatInkOf } from '@axe/domain/chat/chat-color';
 import { ChatMessage } from '@axe/domain/chat/chat-message';
 import { composeChatOutgoing } from '@axe/domain/chat/chat-outgoing';
 import { speaksInPieceColors } from '@axe/domain/chat/chat-speaker-colors';
@@ -109,8 +109,8 @@ export class AgentChatTools {
    * Says a line as the seat or one of its pieces, and waits a while for the dice bot's answer where it
    * rolls. A line the AI says as its own speech (`speaks`), rather than one a tool says for it, is where
    * it is shown typing next (`AgentActivity.voice`). The line sits in the bubble written in it,
-   * `[吹き出し:桃]`, which is lifted out before the rest is read, or else in the bubble of the speaker's
-   * first colour, as the chat box says a line with the first swatch.
+   * `[吹き出し:桃]`, which is lifted out before the rest is read, or else in the colour the speaker speaks in and
+   * its bubble, as the chat box says a line.
    */
   async say(
     written: string,
@@ -140,8 +140,8 @@ export class AgentChatTools {
       sendFrom,
       sendTo,
       portraitIndex: 0,
-      color: ink ?? '',
-      bubbles: bubble ? { light: bubble, dark: bubble } : chatBubbleOf(this.colorsOf(sendFrom), 0),
+      color: ink ?? chatInkOf(this.colorsOf(sendFrom)),
+      bubbles: bubble ? { light: bubble, dark: bubble } : chatInkBubbleOf(this.colorsOf(sendFrom)),
       replyTo: '',
       quoteOf: '',
       toTicker: false,

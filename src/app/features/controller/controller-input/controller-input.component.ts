@@ -3,6 +3,7 @@ import { ChangeDetectionStrategy, Component, computed, DestroyRef, inject, input
 import { FormsModule } from '@angular/forms';
 import { PieceNameService } from '@axe/application/character/piece-name.service';
 import { PortraitShelfService } from '@axe/application/character/portrait-shelf.service';
+import { ChatColorSlotService } from '@axe/application/chat/chat-color-slot.service';
 import { ChatSpeakerService } from '@axe/application/chat/chat-speaker.service';
 import { WhisperTargetsService } from '@axe/application/chat/whisper-targets.service';
 import { TRANSLATE_FN } from '@axe/application/i18n/translate.token';
@@ -14,7 +15,6 @@ import { Network } from '@axe/core/network/network';
 import { ImageFile } from '@axe/core/storage/image-file';
 import { ImageStorage } from '@axe/core/storage/image-storage';
 import { ObjectStore } from '@axe/core/sync/object-store';
-import { clamp } from '@axe/core/util/clamp';
 import { GameCharacter } from '@axe/domain/character/game-character';
 import { chatColorOf, DEFAULT_CHAT_COLOR } from '@axe/domain/chat/chat-color';
 import { recipientsOf } from '@axe/domain/chat/whisper-recipients';
@@ -58,6 +58,8 @@ export class ControllerInputComponent {
   private readonly portraitShelves = inject(PortraitShelfService);
   private readonly t = inject(TRANSLATE_FN);
 
+  private readonly colorSlots = inject(ChatColorSlotService);
+
   readonly sendFrom = model(PeerCursor.myCursor ? PeerCursor.myCursor.identifier : '');
   readonly sendTo = model('');
 
@@ -81,15 +83,9 @@ export class ControllerInputComponent {
     return this.sendTo() != null && this.sendTo().length > 0;
   }
 
-  private _colorSelectNo: number = 0;
-
-  /** Which of the speaker's three chat colours is picked, held between 0 and 2. */
+  /** Which of the speaker's three chat colours it speaks in, from 0, wherever its lines are written. */
   get colorSelectNo(): number {
-    return this._colorSelectNo;
-  }
-
-  set colorSelectNo(num: number) {
-    this._colorSelectNo = clamp(num, 0, 2);
+    return this.colorSlots.of(this.objectStore.get(this.sendFrom()));
   }
 
   /**
@@ -182,7 +178,7 @@ export class ControllerInputComponent {
 
   /** Picks one of the speaker's three chat colours from its swatch. */
   setColorNum(num: number) {
-    this.colorSelectNo = num;
+    this.colorSlots.choose(this.objectStore.get(this.sendFrom()), num);
   }
 
   /**

@@ -35,7 +35,13 @@ export interface HotbarStep extends HotbarCell {
 }
 
 export type HotbarPayload =
-  | { kind: 'chat'; tab: string; gameType: string; colorIndex: number }
+  | {
+      kind: 'chat';
+      tab: string;
+      gameType: string;
+      /** Which of its colours the piece says the line in; 0, as every slot made here has it, for the one it speaks in. */
+      colorIndex: number;
+    }
   | { kind: 'effect'; mode: EffectCastMode; onSelf: boolean }
   | {
       kind: 'range';

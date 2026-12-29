@@ -7,6 +7,7 @@ import type { SaidTrail } from '@axe/core/event/domain-events';
 import { ObjectStore } from '@axe/core/sync/object-store';
 import { GameCharacter } from '@axe/domain/character/game-character';
 import { buildMacroMessage } from '@axe/domain/chat/character-macro';
+import { chatColorSlotOf, chatInkBubbleOf, chatInkOf } from '@axe/domain/chat/chat-color';
 import { ChatMessage } from '@axe/domain/chat/chat-message';
 import { OutgoingStamp } from '@axe/domain/chat/chat-outgoing';
 import { evaluateCharacterReferences } from '@axe/domain/chat/chat-palette';
@@ -108,7 +109,7 @@ export class CharacterMacroService {
       options.sendFrom ?? character.identifier,
       options.sendTo ?? '',
       options.portraitIndex ?? character.selectedPortraitIndex,
-      options.color ?? this.resolveColor(character, options.colorIndex ?? 0),
+      options.color ?? this.resolveColor(character, this.slotOf(character, options)),
       message.targetContexts,
       message.attachmentImageIdentifiers,
       options.replyTo,
@@ -170,7 +171,20 @@ export class CharacterMacroService {
     const gameSystem = await this.gameSystemFor(null, options.gameType);
     return this.markedAs(options, () =>
       this.turnCommands.say(line, cursor.identifier, tab, (text) =>
-        this.chatMessageService.sendMessage(tab, text, gameSystem, cursor.identifier, '', 0, cursor.chatColorCode[0])
+        this.chatMessageService.sendMessage(
+          tab,
+          text,
+          gameSystem,
+          cursor.identifier,
+          '',
+          0,
+          chatInkOf(cursor),
+          undefined,
+          undefined,
+          undefined,
+          undefined,
+          chatInkBubbleOf(cursor)
+        )
       )
     );
   }
@@ -222,7 +236,7 @@ export class CharacterMacroService {
       options.sendFrom ?? character?.identifier ?? '',
       options.sendTo ?? '',
       options.portraitIndex ?? character?.selectedPortraitIndex,
-      options.color ?? (character ? this.resolveColor(character, options.colorIndex ?? 0) : undefined),
+      options.color ?? (character ? this.resolveColor(character, this.slotOf(character, options)) : undefined),
       undefined,
       undefined,
       options.replyTo,
@@ -244,6 +258,11 @@ export class CharacterMacroService {
     return tab ?? this.currentTab();
   }
 
+  /** Which of its colours a piece says a line in: the one asked for, else the one it speaks in. */
+  private slotOf(character: GameCharacter, options: MacroSendOptions): number {
+    return options.colorIndex ?? chatColorSlotOf(character);
+  }
+
   private resolveColor(character: GameCharacter, colorIndex: number): string {
     return character.chatColorCode[colorIndex] ?? character.chatColorCode[0] ?? '#000000';
   }
@@ -253,7 +272,7 @@ export class CharacterMacroService {
     options: MacroSendOptions
   ): { light: string; dark: string } | undefined {
     if (options.bubbles === null) return undefined;
-    return options.bubbles ?? this.resolveBubbles(character, options.colorIndex ?? 0);
+    return options.bubbles ?? this.resolveBubbles(character, this.slotOf(character, options));
   }
 
   private resolveBubbles(character: GameCharacter, colorIndex: number): { light: string; dark: string } {

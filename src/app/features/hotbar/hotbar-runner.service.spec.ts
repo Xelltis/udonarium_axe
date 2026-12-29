@@ -121,6 +121,18 @@ describe('HotbarRunnerService', () => {
       expect(send.mock.calls[0][1]).toBe('2d6+3 攻撃');
     });
 
+    it('asks for no colour of a line but one written on the slot, the piece saying it in the one it speaks in', () => {
+      const macro = TestBed.inject(CharacterMacroService);
+      const send = vi.spyOn(macro, 'sendAsCharacter').mockResolvedValue(null);
+      vi.spyOn(macro, 'currentTab').mockReturnValue({ plCanSpeak: true } as never);
+
+      for (const colorIndex of [0, 2]) {
+        run(slotOf('chat', '2d6', { kind: 'chat', tab: '', gameType: '', colorIndex }), character);
+      }
+
+      expect(send.mock.calls.map(([, , options]) => options?.colorIndex)).toEqual([undefined, 2]);
+    });
+
     it('says so rather than speaking into nowhere', () => {
       vi.spyOn(TestBed.inject(CharacterMacroService), 'currentTab').mockReturnValue(null);
 

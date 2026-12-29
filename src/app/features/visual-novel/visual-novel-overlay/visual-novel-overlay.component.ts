@@ -36,7 +36,7 @@ import { clamp } from '@axe/core/util/clamp';
 import { isHtmlElement } from '@axe/core/util/dom-node';
 import { GameCharacter } from '@axe/domain/character/game-character';
 import { portraitLabelOf, steppedPortrait } from '@axe/domain/character/portrait-shelf';
-import { chatColorOf } from '@axe/domain/chat/chat-color';
+import { chatInkOf } from '@axe/domain/chat/chat-color';
 import { composeChatOutgoing } from '@axe/domain/chat/chat-outgoing';
 import { ChatTab } from '@axe/domain/chat/chat-tab';
 import { canSpeakInTab } from '@axe/domain/chat/chat-tab-permission';
@@ -1097,6 +1097,6 @@ export class VisualNovelOverlayComponent {
   private colorOf(sendFrom: string): string {
     const object = this.objectStore.get(sendFrom);
     const fromCharacter = object instanceof GameCharacter && canRoleEdit(PeerCursor.myRole);
-    return chatColorOf(fromCharacter ? object : PeerCursor.myCursor, 0);
+    return chatInkOf(fromCharacter ? object : PeerCursor.myCursor);
   }
 }

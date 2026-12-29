@@ -1153,7 +1153,10 @@ export class ChatInputComponent {
   }
 
   /** The colours the lines go out in, for whoever is speaking. */
-  protected readonly colors: ChatInputColors = new ChatInputColors({ sendFrom: () => this._sendFrom() });
+  protected readonly colors: ChatInputColors = new ChatInputColors({
+    sendFrom: () => this._sendFrom(),
+    sayers: () => (this.lentLine.owners().length > 0 ? this.lentLine.owners() : [this._sendFrom()]),
+  });
 
   /** How the next line is staged, as picked from the staging button's popover; gone once it is sent. */
   protected readonly staging = new ChatInputStaging();
@@ -1166,7 +1169,7 @@ export class ChatInputComponent {
   });
 
   /** Which of the three colour slots the next line is sent in. */
-  readonly colorSelectNo = this.colors.selected.asReadonly();
+  readonly colorSelectNo = this.colors.selected;
 
   /** Whether the speaker is a character rather than this seat's own cursor. */
   get isGameCharacter(): boolean {
@@ -1208,7 +1211,7 @@ export class ChatInputComponent {
     return this.colors.playerColorOf(num);
   }
 
-  /** Chooses which of the three colour slots the next line uses; values outside 0 to 2 are clamped. */
+  /** Has whoever is speaking speak in one of their three colours from now on; see {@link ChatInputColors.select}. */
   setColorNum(num: number): void {
     this.colors.select(num);
   }

@@ -1,4 +1,5 @@
-import { computed, inject, signal } from '@angular/core';
+import { computed, inject } from '@angular/core';
+import { ChatColorSlotService } from '@axe/application/chat/chat-color-slot.service';
 import { TRANSLATE_FN } from '@axe/application/i18n/translate.token';
 import { PointerDeviceService } from '@axe/application/input/pointer-device.service';
 import { ObjectChangeService } from '@axe/application/sync/object-change.service';
@@ -6,7 +7,6 @@ import { PanelOption, PanelService } from '@axe/application/ui/panel.service';
 import { SkinService } from '@axe/application/ui/skin.service';
 import { ThemeService } from '@axe/application/ui/theme.service';
 import { ObjectStore } from '@axe/core/sync/object-store';
-import { clamp } from '@axe/core/util/clamp';
 import { GameCharacter } from '@axe/domain/character/game-character';
 import { ChatBubbleColors, chatBubbleOf, chatColorOf, DEFAULT_CHAT_COLOR } from '@axe/domain/chat/chat-color';
 import { speaksInPieceColors } from '@axe/domain/chat/chat-speaker-colors';
@@ -27,16 +27,19 @@ export const CHAT_INPUT_BAR_BUTTON_CLASS =
 export interface ChatInputColorsHost {
   /** The identifier of who is speaking, a character or this seat's own cursor. */
   sendFrom(): string;
+  /** The identifiers of all who say the line in the box, where a crowd does; the one speaking alone otherwise. */
+  sayers(): readonly string[];
 }
 
 /**
- * The colours the lines of one chat input go out in: the slot chosen, the colour and bubble of each
- * slot for whoever is speaking, and how each looks on this reader's theme.
+ * The colours the lines of one chat input go out in: the slot whoever is speaking speaks in, the colour and
+ * bubble of each slot for them, and how each looks on this reader's theme.
  *
  * Made where services can be injected, as a field of the input it belongs to.
  */
 export class ChatInputColors {
   private readonly objectStore = inject(ObjectStore);
+  private readonly slots = inject(ChatColorSlotService);
   private readonly objectChange = inject(ObjectChangeService);
   private readonly theme = inject(ThemeService);
   private readonly skins = inject(SkinService);
@@ -47,11 +50,11 @@ export class ChatInputColors {
   constructor(private readonly host: ChatInputColorsHost) {}
 
   /** Which of the three slots the next line is sent in. */
-  readonly selected = signal(0);
+  readonly selected = (): number => this.slots.of(this.objectStore.get(this.host.sendFrom()));
 
-  /** Chooses the slot the next line uses; values outside 0 to 2 are clamped. */
+  /** Has whoever says the line speak in a slot from now on, and nobody else. */
   select(slot: number): void {
-    this.selected.set(clamp(slot, 0, 2));
+    for (const sayer of this.host.sayers()) this.slots.choose(this.objectStore.get(sayer), slot);
   }
 
   private get myPeer(): PeerCursor {
@@ -77,6 +80,9 @@ export class ChatInputColors {
     this.objectChange.versionOf(object.identifier)();
     return chatColorOf(object, slot);
   }
+
+  /** The colour this seat speaks in as itself. */
+  readonly ownInk = (): string => this.playerColorOf(this.slots.of(this.myPeer));
 
   /** This seat's own chat colour in the given slot. */
   playerColorOf(slot: number): string {

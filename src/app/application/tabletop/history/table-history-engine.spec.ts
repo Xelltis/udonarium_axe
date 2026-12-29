@@ -60,6 +60,16 @@ describe('TableHistoryService', () => {
     return snackbar.current()?.message;
   }
 
+  it('takes back what was done to a piece and not which of its colours it was chosen to speak in since', () => {
+    const one = piece('Alice');
+    history.record(() => move(one, 50));
+    history.record(() => (one.chatColorSlot = 2));
+
+    history.undo();
+
+    expect([one.location.x, one.chatColorSlot]).toEqual([0, 2]);
+  });
+
   it('takes back the last action, and makes it again', () => {
     const one = piece('Alice');
     history.record(() => move(one, 50));

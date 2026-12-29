@@ -357,6 +357,8 @@ export class PeerCursor extends GameObject {
   }
 
   chatColorCode: string[] = [...DEFAULT_CHAT_COLOR_CODES];
+  /** Which of the three this seat speaks in as itself, from 0: as its browser keeps it, like the colours themselves. */
+  chatColorSlot = 0;
   /** The bubble each colour is shown on, per theme. An empty entry is worked out instead. */
   chatBubbleLight: string[] = [...DEFAULT_CHAT_BUBBLE_CODES];
   chatBubbleDark: string[] = [...DEFAULT_CHAT_BUBBLE_CODES];
