@@ -32,6 +32,13 @@ export class Vote extends GameObject {
   @SyncVar() isFinish = false;
   @SyncVar() voteId = 0;
   @SyncVar() chatTabIdentifier = '';
+  /**
+   * Whether somebody asked who is not here is waited for, as at a table played over days, rather than
+   * counted as abstaining. What each answers is then kept with the vote, as the seat that answered goes.
+   */
+  @SyncVar() isPatient = false;
+  /** The answers kept with the vote, by the peer id of who gave each, as JSON; empty while there are none. */
+  @SyncVar() keptAnswers = '';
 
   /**
    * The answer a peer has given in the current vote: the index of their choice, `VOTE_UNANSWERED`
@@ -40,6 +47,7 @@ export class Vote extends GameObject {
    */
   voteAnswerByPeerId(peerId: string): number {
     const peer = PeerCursor.findByPeerId(peerId);
+    if (this.isPatient && peer?.voteId !== this.voteId) return this.kept[peerId] ?? VOTE_UNANSWERED;
     if (peer) {
       if (peer.voteId === this.voteId) {
         return peer.voteAnswer;
@@ -51,6 +59,26 @@ export class Vote extends GameObject {
     } else {
       return VOTE_ABSTAINED;
     }
+  }
+
+  private get kept(): Readonly<Record<string, number | undefined>> {
+    try {
+      const held: unknown = JSON.parse(this.keptAnswers || '{}');
+      return typeof held === 'object' && held !== null ? (held as Record<string, number>) : {};
+    } catch {
+      return {};
+    }
+  }
+
+  /**
+   * Keeps this client's answer with a vote that waits, for when its seat is gone. Written again where it
+   * is found missing, as another answering at the same moment may have written over it.
+   */
+  keepMyAnswer(): void {
+    const me = PeerCursor.myCursor;
+    if (!me || !this.isPatient || this.isFinish || me.voteId !== this.voteId) return;
+    if (!this.targetPeerId.includes(me.peerId) || this.kept[me.peerId] === me.voteAnswer) return;
+    this.keptAnswers = JSON.stringify({ ...this.kept, [me.peerId]: me.voteAnswer });
   }
 
   /**
@@ -67,7 +95,7 @@ export class Vote extends GameObject {
 
   /**
    * Sets up a new vote: its chair, title, the peers asked, the choices, whether it is a roll call
-   * and whether its answers stay hidden until it is over.
+   * whether its answers stay hidden until it is over, and whether it waits for those who are not here.
    *
    * It bumps the vote id, which leaves every earlier answer behind, and stamps the start time so
    * that peers open the vote when the change reaches them.
@@ -79,7 +107,8 @@ export class Vote extends GameObject {
     choices: string[],
     isRollCall: boolean,
     chatTabIdentifier = '',
-    isSecret = false
+    isSecret = false,
+    isPatient = false
   ) {
     this.isRollCall = isRollCall;
     this.isSecret = isSecret && !isRollCall;
@@ -89,6 +118,8 @@ export class Vote extends GameObject {
     this.isFinish = false;
     this.chatTabIdentifier = chatTabIdentifier;
     this.voteId++;
+    this.isPatient = isPatient;
+    this.keptAnswers = '';
 
     this.targetPeerId = targetPeerId;
     this.initTimeStamp = Date.now();
@@ -99,6 +130,9 @@ export class Vote extends GameObject {
    * who was not asked is never done.
    */
   isVoteEnd(peerId: string): boolean {
+    if (this.isPatient) {
+      return this.targetPeerId.includes(peerId) && this.voteAnswerByPeerId(peerId) !== VOTE_UNANSWERED;
+    }
     for (const targetPeer of this.targetPeerId) {
       if (targetPeer === peerId) {
         const peer = PeerCursor.findByPeerId(peerId);
@@ -123,6 +157,7 @@ export class Vote extends GameObject {
       PeerCursor.myCursor.voteAnswer = VOTE_ABSTAINED;
     }
     PeerCursor.myCursor.voteId = this.voteId;
+    this.keepMyAnswer();
 
     this.chkFinishVote();
   }
