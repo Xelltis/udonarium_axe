@@ -19,6 +19,7 @@ import { FightCallService } from '@axe/application/adventure/fight-call.service'
 import { HandRailService } from '@axe/application/card/hand-rail.service';
 import { PortraitStageService } from '@axe/application/chat/portrait-stage.service';
 import { EffectTargetingService } from '@axe/application/effect/effect-targeting.service';
+import { HandheldSeatService } from '@axe/application/handheld/handheld-seat.service';
 import { LanguageService } from '@axe/application/i18n/language.service';
 import { MinigameTableShowService } from '@axe/application/minigame/minigame-table-show.service';
 import { RolePermissionService } from '@axe/application/permission/role-permission.service';
@@ -86,6 +87,7 @@ import { FirstPersonViewComponent } from '@axe/features/first-person/first-perso
 import { ThirdPersonHudComponent } from '@axe/features/first-person/third-person-hud/third-person-hud.component';
 import { GmToolbarComponent } from '@axe/features/gm-tools/gm-toolbar/gm-toolbar.component';
 import { GpuNoticeComponent } from '@axe/features/gpu-notice/gpu-notice.component';
+import { HandheldShellComponent } from '@axe/features/handheld/handheld-shell/handheld-shell.component';
 import { HotbarBarComponent } from '@axe/features/hotbar/hotbar-bar/hotbar-bar.component';
 import { ShortcutSheetComponent } from '@axe/features/keyboard/shortcut-sheet.component';
 import { InviteJoinComponent } from '@axe/features/lobby/invite-join/invite-join.component';
@@ -172,6 +174,7 @@ import { version as APP_VERSION } from '@pkg';
     InviteJoinComponent,
     ScenarioDoorComponent,
     YokiDoorComponent,
+    HandheldShellComponent,
     StreamingOverlayComponent,
     SwitchNoticeComponent,
     GroundBrushBandComponent,
@@ -256,6 +259,8 @@ export class AppComponent {
   protected readonly scenarioAsk = inject(ScenarioAskService);
   /** Whether the page was opened by Yoki, whose door is fetched only then. */
   protected readonly yokiAsk = inject(YokiAskService);
+  /** Whether this page is held in hand beside a table shown elsewhere, and shows a screen of its own in the place of all this. */
+  protected readonly handheld = inject(HandheldSeatService);
   protected readonly widgets = inject(WidgetVisibilityService);
   protected readonly progressClocks = inject(ProgressClockService);
   /** The signal any player may give, which has to be heard from the start and whose button and word are fetched once used. */
@@ -365,6 +370,8 @@ export class AppComponent {
     afterNextRender(() => {
       startupLoading.begin();
       this.overlays.main = this.modalLayerViewContainerRef();
+      // A phone held in hand has one screen of its own, and nothing opens over it.
+      if (this.handheld.isActive()) return;
       const welcoming = !this.overlayMode.active() && this.featureGuide.takeFirstShowing();
       const compact = this.viewport.isCompact();
       if (welcoming) this.welcome.begin();

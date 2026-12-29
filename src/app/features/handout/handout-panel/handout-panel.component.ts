@@ -1,4 +1,5 @@
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
+import { HandheldDeskService } from '@axe/application/handheld/handheld-desk.service';
 import { HandoutService } from '@axe/application/handout/handout.service';
 import { LanguageService } from '@axe/application/i18n/language.service';
 import { TRANSLATE_FN } from '@axe/application/i18n/translate.token';
@@ -9,6 +10,7 @@ import { HandoutEditorComponent } from '@axe/features/handout/handout-editor/han
 import { HandoutSheetComponent } from '@axe/features/handout/handout-sheet/handout-sheet.component';
 import { HANDOUT_PLAIN, HANDOUT_SOLID } from '@axe/features/handout/handout-styles';
 import { SealedHandoutsService } from '@axe/features/handout/sealed-handouts.service';
+import { InHandCoverComponent } from '@axe/ui/components/in-hand-cover/in-hand-cover.component';
 import { TranslocoModule } from '@jsverse/transloco';
 
 /**
@@ -19,11 +21,12 @@ import { TranslocoModule } from '@jsverse/transloco';
   changeDetection: ChangeDetectionStrategy.OnPush,
   selector: 'handout-panel',
   templateUrl: './handout-panel.component.html',
-  imports: [HandoutEditorComponent, HandoutSheetComponent, TranslocoModule],
+  imports: [InHandCoverComponent, HandoutEditorComponent, HandoutSheetComponent, TranslocoModule],
   host: { class: 'flex h-full flex-col overflow-hidden' },
 })
 export class HandoutPanelComponent {
   protected readonly handouts = inject(HandoutService);
+  protected readonly desk = inject(HandheldDeskService);
   protected readonly sealed = inject(SealedHandoutsService);
   private readonly language = inject(LanguageService);
   private readonly snackbar = inject(SnackbarService);

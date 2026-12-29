@@ -2,6 +2,7 @@ import { computed, inject, Injectable } from '@angular/core';
 import { CardFlipCutInService } from '@axe/application/card/card-flip-cut-in.service';
 import { comesOutOfAnotherHand, keepsFaceUpOutOfAnotherHand } from '@axe/application/card/face-up-draw';
 import { ChatMessageService } from '@axe/application/chat/chat-message.service';
+import { HandheldDeskService } from '@axe/application/handheld/handheld-desk.service';
 import { encodeI18nMessage } from '@axe/application/i18n/i18n-message';
 import { TRANSLATE_FN } from '@axe/application/i18n/translate.token';
 import { DisclosureService } from '@axe/application/permission/disclosure.service';
@@ -79,6 +80,7 @@ export interface DealReceiver {
 @Injectable({ providedIn: 'root' })
 export class CardGameService {
   private readonly objectStore = inject(ObjectStore);
+  private readonly desk = inject(HandheldDeskService);
   private readonly chatMessageService = inject(ChatMessageService);
   private readonly t = inject(TRANSLATE_FN);
   private readonly objectChange = inject(ObjectChangeService);
@@ -193,11 +195,13 @@ export class CardGameService {
    * where the reader may read it as `Card.isFrontOpenTo` answers and the front came, which a room server
    * keeps from a seat it is not for (`Card.isFaceWithheld`), and its back otherwise, with the picture of
    * that side, or null where the card has none. The words laid over it are those `Card.wordsShownOn`
-   * picks for that side. Without a preview it answers as {@link showsFront} does.
+   * picks for that side. Without a preview it answers as {@link showsFront} does. A card held face down in a hand shows
+   * its back to everybody while hands are read on phones (`HandheldDeskService.keepsQuiet`).
    */
   shownFaceOf(card: Card): CardFaceShown {
     const reader = this.cardReader();
-    return !card.isFaceWithheld && card.isFrontOpenTo(reader.seesHidden, reader.userId)
+    const isQuiet = card.isInAnyHand && !card.isFront && this.desk.keepsQuiet();
+    return !isQuiet && !card.isFaceWithheld && card.isFrontOpenTo(reader.seesHidden, reader.userId)
       ? { side: 'front', image: card.frontImage }
       : { side: 'back', image: card.backImage };
   }

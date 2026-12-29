@@ -99,17 +99,20 @@
             <i class="material-icons text-[16px]!" aria-hidden="true">lock</i>
             {{ 'feature.handout.back' | transloco }}
           </span>
-          <textarea
-            name="handout-back"
-            rows="5"
-            class="resize-y leading-relaxed"
-            data-testid="handout-back-words"
-            [class]="field"
-            [maxlength]="longest.words"
-            [ngModel]="kept().back"
-            [ngModelOptions]="{ updateOn: 'blur' }"
-            (ngModelChange)="handouts.keep(role(), { back: $event })"
-          ></textarea>
+          <in-hand-cover />
+          @if (!desk.keepsQuiet()) {
+            <textarea
+              name="handout-back"
+              rows="5"
+              class="resize-y leading-relaxed"
+              data-testid="handout-back-words"
+              [class]="field"
+              [maxlength]="longest.words"
+              [ngModel]="kept().back"
+              [ngModelOptions]="{ updateOn: 'blur' }"
+              (ngModelChange)="handouts.keep(role(), { back: $event })"
+            ></textarea>
+          }
         </label>
         <div class="flex flex-wrap items-center gap-2">
           <button type="button" [class]="plain" (click)="choosePicture('back')">

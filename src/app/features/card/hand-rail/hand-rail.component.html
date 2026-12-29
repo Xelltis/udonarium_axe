@@ -115,7 +115,10 @@
     </div>
 
     <div class="rounded-b-ui-lg box-content px-3 py-2">
-      @if (cards().length) {
+      <in-hand-cover />
+      @if (desk.keepsQuiet()) {
+        <!-- The cards are on the phone in the reader's hand, and off this screen, which others may be looking at. -->
+      } @else if (cards().length) {
         <div
           #fan
           class="relative"

@@ -20,6 +20,7 @@ import {
 } from '@axe/domain/tabletop/multi-angle-font-scale';
 import { asMultiAngleMotionMode, TabletopDisplaySettings } from '@axe/domain/tabletop/tabletop-display';
 import { TABLETOP_MENU_STYLES, TabletopMenuStyle } from '@axe/domain/tabletop/tabletop-menu-style';
+import { HandheldCodesButtonComponent } from '@axe/features/handheld-codes/handheld-codes-button.component';
 import { TranslocoModule } from '@jsverse/transloco';
 
 /**
@@ -33,7 +34,7 @@ import { TranslocoModule } from '@jsverse/transloco';
   selector: 'seat-view-around',
   templateUrl: './seat-view-around.component.html',
   host: { class: 'block' },
-  imports: [FormsModule, TranslocoModule],
+  imports: [FormsModule, HandheldCodesButtonComponent, TranslocoModule],
 })
 export class SeatViewAroundComponent {
   private readonly tabletop = inject(TabletopService);

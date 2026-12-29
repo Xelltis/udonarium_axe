@@ -1,0 +1,142 @@
+<div class="text-ui-text flex flex-col gap-3 p-4 text-sm/relaxed">
+  @if (!isInRoom()) {
+    <p class="m-0" data-testid="handheld-no-room">{{ 'feature.handheld.needsRoom' | transloco }}</p>
+  } @else if (!isAble()) {
+    <p class="m-0">{{ 'feature.handheld.notHere' | transloco }}</p>
+  } @else {
+    @if (mayDeal()) {
+      <div class="bg-ui-input rounded-ui-sm grid grid-cols-2 gap-0.5 p-0.5" role="group">
+        @for (one of [false, true]; track one) {
+          <button
+            type="button"
+            class="text-ui-muted aria-pressed:bg-ui-panel aria-pressed:text-ui-accent rounded-ui-sm m-0 min-h-9 cursor-pointer border-0 bg-transparent text-[13px] font-semibold hover:shadow-none"
+            [attr.data-testid]="one ? 'handheld-deal-tab' : 'handheld-own-tab'"
+            [attr.aria-pressed]="isDealing() === one"
+            (click)="turn(one)"
+          >
+            {{ (one ? 'feature.handheld.dealTab' : 'feature.handheld.ownTab') | transloco }}
+          </button>
+        }
+      </div>
+    }
+    @if (link(); as address) {
+      @if (isRead()) {
+        <p class="m-0 flex items-center gap-2 text-[16px] font-semibold" role="status" data-testid="handheld-read">
+          <i class="material-icons text-ui-accent text-[28px]!" aria-hidden="true">check_circle</i>
+          {{ (dealtName() ? 'feature.handheld.dealtIn' : 'feature.handheld.ownIn') | transloco: { name: dealtName() } }}
+        </p>
+      } @else {
+        <p class="m-0">
+          {{
+            (dealtName() ? 'feature.handheld.readDealt' : 'feature.handheld.readOwn')
+              | transloco: { name: dealtName(), minutes: desk.codeMinutes }
+          }}
+        </p>
+        <qr-picture
+          class="mx-auto aspect-square w-[min(280px,100%)]"
+          [words]="address"
+          [label]="'feature.handheld.code' | transloco"
+        />
+        <button
+          type="button"
+          class="border-ui-border-input bg-ui-input text-ui-text hover:bg-ui-hover rounded-ui-sm m-0 min-h-9 cursor-pointer self-center border border-solid px-4 text-[13px] hover:shadow-none"
+          data-testid="handheld-copy"
+          [attr.data-link]="address"
+          (click)="copy()"
+        >
+          {{ 'feature.handheld.copy' | transloco }}
+        </button>
+      }
+    } @else if (!isDealing()) {
+      <p class="m-0">{{ 'feature.handheld.what' | transloco }}</p>
+      @if (desk.isInHand()) {
+        <p class="m-0 flex items-center gap-2 font-semibold" data-testid="handheld-held">
+          <i class="material-icons text-ui-accent text-[22px]!" aria-hidden="true">smartphone</i>
+          {{ 'feature.handheld.ownIn' | transloco }}
+        </p>
+        <button
+          type="button"
+          class="border-ui-border-input bg-ui-input text-ui-text hover:bg-ui-hover rounded-ui-sm m-0 min-h-10 cursor-pointer border border-solid px-4 hover:shadow-none"
+          data-testid="handheld-put-down"
+          (click)="desk.putDown()"
+        >
+          {{ 'feature.handheld.putDown' | transloco }}
+        </button>
+      } @else {
+        <button
+          type="button"
+          class="rounded-ui-sm bg-ui-accent-solid m-0 min-h-10 cursor-pointer border border-solid border-transparent px-4 font-semibold text-white hover:opacity-85 hover:shadow-none"
+          data-testid="handheld-show"
+          (click)="show()"
+        >
+          {{ 'feature.handheld.show' | transloco }}
+        </button>
+      }
+    }
+    @if (isDealing()) {
+      <form class="border-ui-border-panel flex flex-col gap-2 border-t border-solid pt-3" (ngSubmit)="deal()">
+        <p class="text-ui-muted m-0 text-[13px]">{{ 'feature.handheld.dealWhat' | transloco }}</p>
+        <label class="flex flex-col gap-1">
+          {{ 'feature.handheld.dealName' | transloco }}
+          <input
+            type="text"
+            name="handheld-name"
+            class="border-ui-border-input bg-ui-input text-ui-text rounded-ui-sm m-0 border border-solid p-2 text-[14px]"
+            maxlength="40"
+            data-testid="handheld-deal-name"
+            [ngModel]="name()"
+            (ngModelChange)="name.set($event)"
+          />
+        </label>
+        @if (pieces().length > 0) {
+          <fieldset class="m-0 flex max-h-40 flex-col gap-1 overflow-y-auto border-0 p-0">
+            <legend class="mb-1 p-0">{{ 'feature.handheld.dealPieces' | transloco }}</legend>
+            @for (piece of pieces(); track piece.id) {
+              <label class="flex cursor-pointer items-center gap-2" data-testid="handheld-deal-piece">
+                <input
+                  type="checkbox"
+                  class="m-0 size-4 shrink-0 cursor-pointer [accent-color:var(--ui-accent)]"
+                  [name]="'handheld-piece-' + piece.id"
+                  [ngModel]="picked().has(piece.id)"
+                  (ngModelChange)="pick(piece.id, $event)"
+                />
+                <span class="min-w-0 wrap-anywhere">{{ piece.name }}</span>
+              </label>
+            }
+          </fieldset>
+        }
+        <button
+          type="submit"
+          class="rounded-ui-sm bg-ui-accent-solid m-0 min-h-10 cursor-pointer border border-solid border-transparent px-4 font-semibold text-white hover:opacity-85 hover:shadow-none disabled:cursor-not-allowed disabled:opacity-50"
+          data-testid="handheld-deal"
+          [disabled]="!name().trim()"
+        >
+          {{ 'feature.handheld.show' | transloco }}
+        </button>
+      </form>
+      @if (desk.dealt().length > 0) {
+        <ul class="m-0 flex list-none flex-col gap-1 p-0">
+          @for (seat of desk.dealt(); track seat.code) {
+            <li class="flex items-center gap-2" data-testid="handheld-dealt">
+              <i
+                class="material-icons text-[18px]!"
+                aria-hidden="true"
+                [class]="seat.isHere ? 'text-ui-accent' : 'text-ui-muted'"
+                >{{ seat.isHere ? 'smartphone' : 'phonelink_off' }}</i
+              >
+              <span class="min-w-0 flex-1 wrap-anywhere">{{ seat.name }}</span>
+              <span class="text-ui-muted text-[13px]">{{
+                (seat.isHere
+                  ? 'feature.handheld.here'
+                  : seat.isTaken
+                    ? 'feature.handheld.gone'
+                    : 'feature.handheld.unread'
+                ) | transloco
+              }}</span>
+            </li>
+          }
+        </ul>
+      }
+    }
+  }
+</div>

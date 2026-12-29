@@ -1,0 +1,21 @@
+<div class="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto p-3 text-[15px]">
+  @for (role of handouts.mine(); track role.identifier) {
+    <article class="bg-ui-surface rounded-ui flex flex-col gap-2 p-3" data-testid="handheld-handout">
+      <h2 class="m-0 text-[17px]/snug font-bold wrap-anywhere">{{ role.name }}</h2>
+      <handout-sheet class="flex flex-col gap-2" [role]="role" />
+    </article>
+  }
+  @for (note of notes(); track note.id) {
+    <details class="bg-ui-surface rounded-ui p-3" data-testid="handheld-note">
+      <summary class="min-h-8 cursor-pointer text-[16px] font-semibold wrap-anywhere">
+        {{ note.title || ('feature.handheld.untitled' | transloco) }}
+      </summary>
+      <p class="m-0 pt-2 leading-relaxed wrap-anywhere whitespace-pre-wrap" [textContent]="note.words"></p>
+    </details>
+  }
+  @if (handouts.mine().length < 1 && notes().length < 1) {
+    <p class="text-ui-muted m-auto max-w-sm p-6 text-center leading-relaxed" data-testid="handheld-no-notes">
+      {{ 'feature.handheld.noNotes' | transloco }}
+    </p>
+  }
+</div>

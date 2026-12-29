@@ -38,6 +38,7 @@ import { HandDragService } from '@axe/features/card/hand-rail/hand-drag.service'
 import { HandSortPreferenceService } from '@axe/features/card/hand-rail/hand-sort-preference.service';
 import { CardFacePreviewComponent } from '@axe/ui/components/card-face-preview/card-face-preview.component';
 import { UiEmptyStateComponent } from '@axe/ui/components/empty-state/empty-state.component';
+import { InHandCoverComponent } from '@axe/ui/components/in-hand-cover/in-hand-cover.component';
 import { TextTooltipDirective } from '@axe/ui/directives/text-tooltip.directive';
 import { SafePipe } from '@axe/ui/pipes/safe.pipe';
 import { TranslocoModule } from '@jsverse/transloco';
@@ -86,6 +87,7 @@ const TILE_HEIGHT_PX = 62;
   templateUrl: './hand-overview-panel.component.html',
   host: { class: 'text-ui-text block h-full overflow-y-auto p-3', 'data-hand-overview': '' },
   imports: [
+    InHandCoverComponent,
     CardFacePreviewComponent,
     NgTemplateOutlet,
     UiEmptyStateComponent,

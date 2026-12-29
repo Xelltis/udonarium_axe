@@ -14,6 +14,7 @@ import {
 import { CardGameService } from '@axe/application/card/card-game.service';
 import { CardHandsService, type HandHolder } from '@axe/application/card/card-hands.service';
 import { HandRailService } from '@axe/application/card/hand-rail.service';
+import { HandheldDeskService } from '@axe/application/handheld/handheld-desk.service';
 import { TRANSLATE_FN } from '@axe/application/i18n/translate.token';
 import type { PointerCoordinate } from '@axe/application/input/pointer-device.service';
 import { RolePermissionService } from '@axe/application/permission/role-permission.service';
@@ -69,6 +70,7 @@ import { HandSortPreferenceService } from '@axe/features/card/hand-rail/hand-sor
 import { RoomPanelService } from '@axe/features/panels/room-panel.service';
 import { CardFacePreviewComponent } from '@axe/ui/components/card-face-preview/card-face-preview.component';
 import { UiEmptyStateComponent } from '@axe/ui/components/empty-state/empty-state.component';
+import { InHandCoverComponent } from '@axe/ui/components/in-hand-cover/in-hand-cover.component';
 import { DraggableDirective } from '@axe/ui/directives/draggable.directive';
 import { TableBoundDirective } from '@axe/ui/directives/table-bound.directive';
 import { type DockToolHead, ToolDockDirective } from '@axe/ui/directives/tool-dock.directive';
@@ -79,6 +81,7 @@ import { TranslocoModule } from '@jsverse/transloco';
   selector: 'hand-rail',
   templateUrl: './hand-rail.component.html',
   imports: [
+    InHandCoverComponent,
     DraggableDirective,
     TableBoundDirective,
     ToolDockDirective,
@@ -111,6 +114,7 @@ export class HandRailComponent {
   private readonly roomPanels = inject(RoomPanelService);
   private readonly cardGame = inject(CardGameService);
   private readonly cardHands = inject(CardHandsService);
+  protected readonly desk = inject(HandheldDeskService);
   private readonly contextMenuService = inject(ContextMenuService);
   private readonly confirm = inject(ConfirmService);
   private readonly handSort = inject(HandSortPreferenceService);

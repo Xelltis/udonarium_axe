@@ -42,7 +42,8 @@ export class SealedHandoutsService {
     );
   }
 
-  private noteOpened(identifier: string): void {
+  /** Remembers a role as opened, once its reader has it before them. */
+  noteOpened(identifier: string): void {
     const role = this.objectStore.get(identifier);
     if (!(role instanceof HandoutRole)) return;
     const { [identifier]: _, ...others } = this.opened();

@@ -48,7 +48,10 @@
         data-testid="handout-mine"
       >
         <h4 class="m-0 text-[17px] font-bold wrap-anywhere">{{ role.name }}</h4>
-        @if (sealed.isOpened(role)) {
+        <in-hand-cover />
+        @if (desk.keepsQuiet()) {
+          <!-- It is read on the phone in the reader's hand. -->
+        } @else if (sealed.isOpened(role)) {
           <handout-sheet [role]="role" />
         } @else {
           <button

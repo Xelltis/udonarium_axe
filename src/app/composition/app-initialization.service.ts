@@ -1,4 +1,5 @@
 import { DestroyRef, inject, Injectable, Injector } from '@angular/core';
+import { HandheldSeatService } from '@axe/application/handheld/handheld-seat.service';
 import { TRANSLATE_FN } from '@axe/application/i18n/translate.token';
 import { PointerDeviceService } from '@axe/application/input/pointer-device.service';
 import { JukeboxEngineService } from '@axe/application/media/jukebox-engine.service';
@@ -90,6 +91,7 @@ export class AppInitializationService {
     return StatusAilmentCatalog.instance;
   }
   private readonly keyboardInset = inject(KeyboardInsetService);
+  private readonly handheld = inject(HandheldSeatService);
   private readonly personalVolumes = inject(PersonalVolumeService);
   /** Made before the room's jukebox, so the jukebox is heard on this peer from the moment it is. */
   private readonly jukeboxEngine = inject(JukeboxEngineService);
@@ -350,7 +352,7 @@ export class AppInitializationService {
     fileContext.url = './assets/images/avatar_default.png';
     const noneIconImage = this.imageStorage.add(fileContext);
 
-    PeerCursor.createMyCursor();
+    PeerCursor.createMyCursor(this.handheld.actsFor === '');
     PeerCursor.myCursor.name = DEFAULT_CURSOR_NAME;
     PeerCursor.myCursor.imageIdentifier = noneIconImage.identifier;
 

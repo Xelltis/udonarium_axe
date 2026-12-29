@@ -1,5 +1,6 @@
 import { ChangeDetectionStrategy, Component, computed, inject, input, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
+import { HandheldDeskService } from '@axe/application/handheld/handheld-desk.service';
 import { HandoutService } from '@axe/application/handout/handout.service';
 import { TRANSLATE_FN } from '@axe/application/i18n/translate.token';
 import { ObjectChangeService } from '@axe/application/sync/object-change.service';
@@ -14,6 +15,7 @@ import { type HandoutThing, NOTHING_KEPT } from '@axe/domain/handout/handout-kep
 import { HANDOUT_LENGTHS, HandoutRole } from '@axe/domain/handout/handout-role';
 import { HANDOUT_FIELD, HANDOUT_PLAIN, HANDOUT_SOLID } from '@axe/features/handout/handout-styles';
 import { FileSelecterComponent } from '@axe/ui/components/file-selecter/file-selecter.component';
+import { InHandCoverComponent } from '@axe/ui/components/in-hand-cover/in-hand-cover.component';
 import { TranslocoModule } from '@jsverse/transloco';
 
 /** A role as its game master writes it: its two sides, what goes with it, whose it is, and handing it over. */
@@ -21,7 +23,7 @@ import { TranslocoModule } from '@jsverse/transloco';
   changeDetection: ChangeDetectionStrategy.OnPush,
   selector: 'handout-editor',
   templateUrl: './handout-editor.component.html',
-  imports: [FormsModule, TranslocoModule],
+  imports: [InHandCoverComponent, FormsModule, TranslocoModule],
 })
 export class HandoutEditorComponent {
   readonly role = input.required<HandoutRole>();
@@ -29,6 +31,7 @@ export class HandoutEditorComponent {
   readonly startsOpen = input(false);
 
   protected readonly handouts = inject(HandoutService);
+  protected readonly desk = inject(HandheldDeskService);
   private readonly objectStore = inject(ObjectStore);
   private readonly objectChange = inject(ObjectChangeService);
   private readonly selection = inject(SelectionSignalService);

@@ -555,6 +555,23 @@ export const handoutKept$ = new EventChannel<SentEvent<HandoutSentEvent>>();
 export const handoutAsked$ = new EventChannel<SentEvent<object>>();
 /** Somebody who plays takes a role left open for them, told to one game master, by the peer that takes it. */
 export const handoutChosen$ = new EventChannel<SentEvent<{ readonly role: string }>>();
+/** A phone that says it read the code of this seat, and by which word it is known from then on. */
+export interface HandheldHelloEvent {
+  readonly code: string;
+  readonly pass: string;
+  /** The user id the phone is here under. */
+  readonly userId: string;
+  readonly from: string;
+}
+/** What the seat that handed a code out says to the phone that read it. */
+export interface HandheldAnswerEvent {
+  readonly isLetIn: boolean;
+  /** Why it is not, in a word the phone has a sentence for; empty where it is. */
+  readonly reason: string;
+  readonly from: string;
+}
+export const handheldHello$ = new EventChannel<HandheldHelloEvent>();
+export const handheldAnswer$ = new EventChannel<HandheldAnswerEvent>();
 /** How much is left of the step a session is at, in milliseconds, by the peer whose seat runs it. */
 export const stageLeft$ = new EventChannel<SentEvent<{ readonly step: string; readonly left: number }>>();
 /** Somebody who plays would draw apart with others, by user id, or with nobody any more, by the peer that asks. */
@@ -875,6 +892,16 @@ export function callHandoutChosen(role: string, sendTo: string) {
   networkSend('HANDOUT_CHOSEN', { role }, sendTo);
 }
 
+/** Tells the seat a phone read the code of that it has, and is known by a word of its own from then on. */
+export function callHandheldHello(said: Omit<HandheldHelloEvent, 'from'>, sendTo: string) {
+  networkSend('HANDHELD_HELLO', said, sendTo);
+}
+
+/** Tells a phone whether it is let in, or no longer. */
+export function callHandheldAnswer(said: Omit<HandheldAnswerEvent, 'from'>, sendTo: string) {
+  networkSend('HANDHELD_ANSWER', said, sendTo);
+}
+
 /** Tells every seat how much is left of the step a session is at, for clocks that do not agree. Nothing of it is kept. */
 export function callStageLeft(step: string, left: number) {
   networkSend('STAGE_LEFT', { step, left });
@@ -1087,6 +1114,18 @@ networkMessage$.subscribe((msg) => {
     case 'HANDOUT_CHOSEN': {
       const role = (msg.data as { role?: unknown } | null)?.role;
       if (typeof role === 'string' && role.length > 0) handoutChosen$.emit({ role, from: msg.sendFrom });
+      break;
+    }
+    case 'HANDHELD_HELLO': {
+      const { code, pass, userId } = (msg.data ?? {}) as Record<string, unknown>;
+      if (typeof code !== 'string' || typeof pass !== 'string' || typeof userId !== 'string') break;
+      handheldHello$.emit({ code, pass, userId, from: msg.sendFrom });
+      break;
+    }
+    case 'HANDHELD_ANSWER': {
+      const { isLetIn, reason } = (msg.data ?? {}) as Record<string, unknown>;
+      if (typeof isLetIn !== 'boolean') break;
+      handheldAnswer$.emit({ isLetIn, reason: typeof reason === 'string' ? reason : '', from: msg.sendFrom });
       break;
     }
     case 'STAGE_LEFT': {

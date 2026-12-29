@@ -46,3 +46,14 @@
 - **movable / rotable** — どちらのディレクティブも`onObjectChangedForIdentifier`で自分の物の変更だけを聞く
 - **座標の変換** — `CoordinateService`（`application/input/coordinate.service`）は、卓のカメラから出す式でページの点と卓の面の点を行き来する（[設計](../architecture.md)の「卓の描き方」）
 - **i18n** — `@jsverse/transloco`（`application/i18n/transloco.config`）
+
+## スマホを手元の画面にする
+
+- **席は2通り** — `domain/handheld/handheld-link`の`way`。`screen`は、すでに部屋にいる人の2つ目の画面。`seat`は、スマホだけの人の席
+- **`screen`のスマホは人数に入らない** — 部屋にはもう1つの接続として入るが、カーソルを同期しない（`PeerCursor.createMyCursor(false)`）。手元の`myCursor.userId`は、つないだ人のIDにする（`HandheldSeatService.actsFor`）。だから、持ち主・手札・配られた役は、今の決まりのまま「自分の物」になり、参加者の一覧や投票の人数には出ない。SkyWayのpeerIdは利用者IDから作られ、同じIDでは2つ入れないので、接続そのものは別のIDで入る
+- **合言葉** — `HandheldDeskService`がQRコードごとに1つ作り、localStorageに覚える。最初に来たスマホが、自分で作った合言葉（`pass`）を書き込んで自分の物にし、それからは`pass`の合うスマホだけを入れる（`judgeHandheld`）。返事がスマホに届かなかったときも、同じ`pass`でもう一度聞けば入れる。読まれていないコードは15分、読まれたコードは24時間
+- **つなぎ直し** — スマホは画面が消えると接続が切れる。`HandheldJoinService`が、画面が点いたとき・部屋が開いたとき・圏外から戻ったときに、入り直して名乗り直す。相手の接続が消えたと分かるまでには時間がかかるので、端末の`offline`の知らせでも切れたと見なす。切れているあいだの増減は`HeldChangesService`が控えに積み、つながって2秒後に、その時の値へ足す。控えは足す前に空にするので、2回足すことはない
+- **ハンドアウト** — 裏の本文は、パソコンの席がスマホへ中継する。受ける側は、GMからか、自分と同じ利用者IDの席からの裏だけを使う（`mayHandBack`）
+- **大きな画面** — 手元のスマホがつながっているあいだは`HandheldDeskService.keepsQuiet`が真になり、手札の表とハンドアウトの裏を出さない。出さない所には`<in-hand-cover />`を置く。隠す物を増やすときは、この2つを使う
+- **画面** — `app.component`が`HandheldSeatService.isActive`を見て、卓の代わりに`features/handheld`の画面だけを立てる。卓は描かず、部屋の音は止める（`PersonalVolumeService.hush`）。部屋の控えも、スマホには作らない
+- **QRコード** — `core/util/qr-code`。バイト・誤り訂正M・サイズ1〜20

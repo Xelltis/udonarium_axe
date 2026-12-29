@@ -137,6 +137,9 @@
     {{ 'feature.lobby.peerMenu.modeHint_' + connectionMode() | transloco }}
   </p>
 </div>
+@if (!isOffline()) {
+  <handheld-codes-button class="block px-3 pb-2" />
+}
 <next-session class="block px-3 empty:hidden" />
 
 @if (!isOffline()) {
@@ -407,6 +410,17 @@
             <span class="min-w-0 flex-1 truncate" [class.order-3]="!!row.link" [title]="row.userId">{{
               row.name || shortId(row.peerId)
             }}</span>
+            @if (row.hasPhone) {
+              <i
+                class="material-icons text-ui-accent shrink-0 text-[16px]!"
+                role="img"
+                data-testid="peer-menu-phone"
+                [class.order-3]="!!row.link"
+                [title]="'feature.handheld.mark' | transloco"
+                [attr.aria-label]="'feature.handheld.mark' | transloco"
+                >smartphone</i
+              >
+            }
             @if (voiceSlots.seatMark(); as voiceMark) {
               <ng-container *ngComponentOutlet="voiceMark; inputs: { peerId: row.peerId, ordered: !!row.link }" />
             }

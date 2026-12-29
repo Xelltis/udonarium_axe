@@ -348,6 +348,7 @@ export default defineConfig({
             { text: 'テーマ（配色と動き）', link: '/manual/theme' },
             { text: 'スマートフォンで使う', link: '/manual/mobile' },
             { text: 'アプリとして入れる', link: '/manual/install' },
+            { text: 'スマホを手元の画面にする', link: '/manual/phone-screen' },
             { text: '不具合を報告', link: '/manual/bug-report' },
           ],
         },

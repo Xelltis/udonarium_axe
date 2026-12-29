@@ -66,7 +66,8 @@ export class VoteService {
    */
   mayBeAsked(peerId: string): boolean {
     const seat = PeerCursor.findByPeerId(peerId);
-    return !seat || canRoleEdit(seat.role);
+    // A phone beside somebody's screen is nobody of its own, and they answer once.
+    return seat ? canRoleEdit(seat.role) : PeerCursor.holderOf(peerId) === null;
   }
 
   /**

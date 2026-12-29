@@ -258,7 +258,7 @@ export class HandoutService {
     const sender = PeerCursor.findByPeerId(from);
     if (!kept || !sender) return;
     const role = this.objectStore.get(identifier);
-    if (sender.isGameMaster) {
+    if (mayHandBack(sender)) {
       if (role instanceof HandoutRole && isMine(role)) this.hold(role, kept, false);
       else this.early.set(identifier, { kept, from });
     } else if (role instanceof HandoutRole && this.isMaster() && !role.kept && role.seat === sender.userId) {
@@ -299,7 +299,7 @@ export class HandoutService {
         continue;
       }
       const early = this.early.get(role.identifier);
-      if (early && !isMaster && PeerCursor.findByPeerId(early.from)?.isGameMaster) {
+      if (early && !isMaster && mayHandBack(PeerCursor.findByPeerId(early.from))) {
         this.early.delete(role.identifier);
         this.hold(role, early.kept, false);
       }
@@ -355,6 +355,11 @@ export class HandoutService {
 
 function isMine(role: HandoutRole): boolean {
   return role.isDealt && role.seat === PeerCursor.myUserId;
+}
+
+/** Whether a back is taken from a seat: a game master's, or the reader's own other screen, which holds it already. */
+function mayHandBack(sender: PeerCursor | null): boolean {
+  return sender !== null && (sender.isGameMaster || sender.userId === PeerCursor.myUserId);
 }
 
 /** The game masters here but this seat. */

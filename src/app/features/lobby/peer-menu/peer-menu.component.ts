@@ -56,6 +56,7 @@ import {
   roleShortLabelKey,
 } from '@axe/domain/peer/peer-role';
 import { TableSelecter } from '@axe/domain/tabletop/table-selecter';
+import { HandheldCodesButtonComponent } from '@axe/features/handheld-codes/handheld-codes-button.component';
 import { IdleSeatService } from '@axe/features/lobby/idle-seat.service';
 import { LobbyComponent } from '@axe/features/lobby/lobby/lobby.component';
 import type { ExpelAnswer } from '@axe/features/lobby/peer-menu/expel-dialog.component';
@@ -141,6 +142,8 @@ interface PeerRow {
   readonly userId: string;
   readonly name: string;
   readonly role: PeerRole;
+  /** Whether they hold a phone beside their screen. */
+  readonly hasPhone: boolean;
 }
 
 /** This seat's connection as the menu shows it, as last read. */
@@ -214,9 +217,10 @@ export type ConnectionMode = (typeof CONNECTION_MODES)[number];
   selector: 'peer-menu',
   templateUrl: './peer-menu.component.html',
   imports: [
-    NextSessionComponent,
-    FormsModule,
     DatePipe,
+    FormsModule,
+    HandheldCodesButtonComponent,
+    NextSessionComponent,
     NgComponentOutlet,
     NgTemplateOutlet,
     SafePipe,
@@ -658,13 +662,16 @@ export class PeerMenuComponent {
     const rows = this.isServerTransport()
       ? Network.instance.peerContexts.map((context) => ({ peerId: context.peerId, link: null }))
       : this.peerLink.links().map((link) => ({ peerId: link.peerId, link: PEER_LINK_LOOKS[link.state] }));
-    return rows.map((row) => {
+    // A phone somebody holds beside their screen is told of on their row, and is nobody of its own.
+    const people = rows.filter((row) => PeerCursor.findByPeerId(row.peerId) || !PeerCursor.holderOf(row.peerId));
+    return people.map((row) => {
       const cursor = PeerCursor.findByPeerId(row.peerId);
       return {
         ...row,
         userId: cursor?.userId ?? '',
         name: cursor?.name ?? '',
         role: cursor?.role ?? DEFAULT_PEER_ROLE,
+        hasPhone: !!cursor?.handheld,
       };
     });
   });

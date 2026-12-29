@@ -1,0 +1,28 @@
+@if (desk.keepsQuiet()) {
+  <div
+    class="text-ui-muted flex flex-wrap items-center justify-center gap-x-3 gap-y-1 p-2 text-[13px]"
+    data-testid="in-hand-cover"
+  >
+    <span class="flex items-center gap-1.5">
+      <i class="material-icons text-[20px]!" aria-hidden="true">smartphone</i>
+      {{ 'feature.handheld.inHand' | transloco }}
+    </span>
+    <button
+      type="button"
+      class="text-ui-accent m-0 cursor-pointer border-0 bg-transparent p-1 text-[13px] hover:underline hover:shadow-none"
+      data-testid="in-hand-show"
+      (click)="desk.showHere(true)"
+    >
+      {{ 'feature.handheld.showHere' | transloco }}
+    </button>
+  </div>
+} @else if (desk.isShownDespite()) {
+  <button
+    type="button"
+    class="text-ui-accent m-0 cursor-pointer border-0 bg-transparent p-1 text-[13px] hover:underline hover:shadow-none"
+    data-testid="in-hand-hide"
+    (click)="desk.showHere(false)"
+  >
+    {{ 'feature.handheld.hideHere' | transloco }}
+  </button>
+}

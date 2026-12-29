@@ -1,4 +1,6 @@
 import { effect, inject, Injectable, Injector, untracked } from '@angular/core';
+import { HandheldDeskService } from '@axe/application/handheld/handheld-desk.service';
+import { HandheldSeatService } from '@axe/application/handheld/handheld-seat.service';
 import { HandoutService } from '@axe/application/handout/handout.service';
 import { SealedHandoutsService } from '@axe/features/handout/sealed-handouts.service';
 
@@ -15,7 +17,12 @@ export class HandoutEventHandlerService {
   constructor() {
     const handouts = inject(HandoutService);
     const sealed = inject(SealedHandoutsService);
+    const desk = inject(HandheldDeskService);
+    // A phone held in hand has a page of its own for what was handed over, marked while there is something new on it.
+    if (inject(HandheldSeatService).isActive()) return;
     effect(() => {
+      // One that comes while a phone is in hand is read there, and waits in the panel here.
+      if (desk.keepsQuiet()) return;
       const arrived = sealed.waiting().find((role) => !this.shown.has(`${role.identifier} ${role.dealtAt}`));
       if (!arrived || (arrived.hasBack && !handouts.keptOf(arrived))) return;
       untracked(() => void this.show(arrived.identifier, arrived.dealtAt));

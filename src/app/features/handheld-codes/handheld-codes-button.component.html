@@ -1,0 +1,4 @@
+<button type="button" class="flex items-center gap-1.5 text-xs" data-testid="handheld-codes" (click)="open()">
+  <i class="material-icons text-[16px]!" aria-hidden="true">smartphone</i>
+  {{ (isInHand() ? 'feature.handheld.ownIn' : 'feature.handheld.connect') | transloco }}
+</button>

@@ -4,6 +4,12 @@
   } @error {
     <ng-container appReloadNotice />
   }
+} @else if (handheld.isActive()) {
+  @defer (on immediate) {
+    <handheld-shell class="own-word-size" />
+  } @error {
+    <ng-container appReloadNotice />
+  }
 } @else {
   <!--
     While the first-person view is up, the table is out of sight and out of reach but still laid out:
