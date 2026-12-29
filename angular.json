@@ -31,7 +31,7 @@
                 "ignore": ["config.json.example"]
               },
               {
-                "glob": "{shippori-mincho,zen-maru-gothic,yomogi,mochiy-pop-one,dotgothic16}/{400.css,LICENSE,files/*-400-normal.woff2}",
+                "glob": "{shippori-mincho,zen-maru-gothic,yomogi,mochiy-pop-one,dotgothic16}/{400.css,LICENSE,files/*-400-normal*.woff2}",
                 "input": "node_modules/@fontsource",
                 "output": "assets/fonts/chat"
               },
@@ -88,7 +88,7 @@
                   "ignore": ["config.json", "config.json.example"]
                 },
                 {
-                  "glob": "{shippori-mincho,zen-maru-gothic,yomogi,mochiy-pop-one,dotgothic16}/{400.css,LICENSE,files/*-400-normal.woff2}",
+                  "glob": "{shippori-mincho,zen-maru-gothic,yomogi,mochiy-pop-one,dotgothic16}/{400.css,LICENSE,files/*-400-normal*.woff2}",
                   "input": "node_modules/@fontsource",
                   "output": "assets/fonts/chat"
                 },
