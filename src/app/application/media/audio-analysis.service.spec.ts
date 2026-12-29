@@ -200,7 +200,9 @@ describe('AudioAnalysisService', () => {
     const service = start();
     await vi.waitFor(() => expect(AudioTag.get('track-j')?.analysis).toBeTruthy());
     await vi.waitFor(() => expect(service.reading()).toBe(''));
-    await new Promise((resolve) => setTimeout(resolve, 20));
+    // What the library is told of a sound read comes up to a tenth of a second behind it, and has it looked through.
+    await new Promise((resolve) => setTimeout(resolve, 150));
+    TestBed.tick();
     const look = vi.spyOn(AudioProfile, 'sharedAnalysisOf');
     const changes = TestBed.inject(ObjectChangeService);
 
