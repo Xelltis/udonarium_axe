@@ -412,7 +412,6 @@ export const FEATURE_CATALOG: readonly FeatureEntry[] = [
     commands: ['dungeonGenerator'],
     manual: 'map-generator',
   }),
-  entry('gmTools', 'extensions', 'extension', { commands: ['extensions'], manual: 'extensions', way: true }),
   entry('gmTools', 'aiLink', 'smart_toy', { commands: ['aiLink'], manual: 'ai-link' }),
   entry('gmTools', 'aiGm', 'support_agent', { audience: 'gameMaster', commands: ['aiGm'], manual: 'ai-gm' }),
   entry('gmTools', 'aiLinkReference', 'terminal', { manual: 'ai-link-reference', way: true }),

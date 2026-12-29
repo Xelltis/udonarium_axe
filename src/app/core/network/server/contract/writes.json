@@ -3693,11 +3693,10 @@
       "expect": "refused"
     },
     {
-      "name": "a player's change of the safety signal, of the Yoki session and of the extensions is put back, and the rest is taken",
+      "name": "a player's change of the safety signal and of the Yoki session is put back, and the rest is taken",
       "config": {
         "_safetySignal": "on",
         "_yokiLink": "{\"session\":\"s1\"}",
-        "_extensions": "[\"a\"]",
         "gridSize": "50"
       },
       "before": [],
@@ -3711,7 +3710,6 @@
           "attributes": {
             "_safetySignal": "",
             "_yokiLink": "",
-            "_extensions": "[]",
             "gridSize": "60"
           }
         }
@@ -3726,14 +3724,13 @@
           "attributes": {
             "gridSize": "60",
             "_safetySignal": "on",
-            "_yokiLink": "{\"session\":\"s1\"}",
-            "_extensions": "[\"a\"]"
+            "_yokiLink": "{\"session\":\"s1\"}"
           }
         }
       }
     },
     {
-      "name": "a player making Config leaves the safety signal, the Yoki session and the extensions out",
+      "name": "a player making Config leaves the safety signal and the Yoki session out",
       "config": null,
       "before": [],
       "by": "player",
@@ -3746,7 +3743,6 @@
           "attributes": {
             "_safetySignal": "on",
             "_yokiLink": "{\"session\":\"s1\"}",
-            "_extensions": "[\"a\"]",
             "gridSize": "50"
           }
         }

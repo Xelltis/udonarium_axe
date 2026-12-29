@@ -914,14 +914,6 @@ export class RoomPanelService {
             ),
           option: { width: 560, height: 620, minWidth: 320, minHeight: 320, single: 'stage-plan' },
         };
-      case 'extensions':
-        return {
-          load: () =>
-            import('@axe/features/extensions/extensions-panel/extensions-panel.component').then(
-              (m) => m.ExtensionsPanelComponent
-            ),
-          option: { width: 440, height: 600, minWidth: 300, minHeight: 300, single: 'extensions' },
-        };
       case 'schedule':
         return {
           load: () =>

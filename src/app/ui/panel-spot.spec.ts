@@ -1,4 +1,4 @@
-import { spotAlongside, spotBeside } from '@axe/ui/panel-spot';
+import { spotBeside } from '@axe/ui/panel-spot';
 
 describe('placing a panel beside the control it was opened from', () => {
   const size = { width: 380, height: 520 };
@@ -28,17 +28,5 @@ describe('placing a panel beside the control it was opened from', () => {
     const spot = spotBeside({ left: 10, top: 10, right: 54, bottom: 54 }, size, { width: 300, height: 300 });
 
     expect(spot).toEqual({ left: 8, top: 8 });
-  });
-});
-
-describe('where a panel read together with another opens', () => {
-  const size = { width: 400, height: 300 };
-  const screen = { width: 1280, height: 720 };
-  const panel = (left: number, top = 100) => ({ left, top, right: left + 440, bottom: top + 600 });
-
-  it('is at its right, at its left where only that has room, and on the screen where neither has', () => {
-    expect(spotAlongside(panel(100), size, screen)).toEqual({ left: 548, top: 100 });
-    expect(spotAlongside(panel(800, 600), size, screen)).toEqual({ left: 392, top: 412 });
-    expect(spotAlongside(panel(300), size, { width: 800, height: 720 })).toEqual({ left: 392, top: 100 });
   });
 });

@@ -70,7 +70,6 @@ const FAB: MenuLayout = {
       'stagePlan',
       'schedule',
       'safety',
-      'extensions',
     ]),
     group('media', 'movie', 'app.fab.media', [
       'images',

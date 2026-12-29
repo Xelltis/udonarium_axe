@@ -108,7 +108,6 @@ const ABOUT_NOTHING_TO_LOSE: Readonly<Record<string, string>> = {
   'features/chat/chat-window/chat-window.component.ts#showTabSetting': 'a chat tab',
   'features/chat/chat-window/chat-window.component.ts#showVoteMenu': 'a chat tab a vote is put in',
   'features/effect/effect-library-panel/effect-library-panel.component.ts#openEditor': 'an effect preset',
-  'features/extensions/extensions-panel/extensions-panel.component.ts#start': 'an extension on the reader’s own shelf',
   'features/gm-object-list/game-object-list-panel.component.ts#openBulkVision':
     'the vision of many pieces at once, on a panel for the master alone',
   'features/hotbar/hotbar-bar/hotbar-bar.component.ts#edit': 'a slot of the seat’s own hotbar',

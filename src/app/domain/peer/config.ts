@@ -19,7 +19,6 @@ import { NO_PIECE_GAUGE_NAMES, PieceGaugeNames, readPieceGaugeNames } from '@axe
 import { readStampRules, StampRules, writeStampRules } from '@axe/domain/chat/stamp-rules';
 import { readSystemNotices, SystemNoticeRoutes, writeSystemNotices } from '@axe/domain/chat/system-notices';
 import { asDiceStage, DiceStage } from '@axe/domain/dice/dice-3d/dice-stage';
-import { type ExtensionRules, readExtensionRules, writeExtensionRules } from '@axe/domain/extension/extension-rules';
 import { readFolderPaths, writeFolderPaths } from '@axe/domain/folder/folder-path';
 import {
   type GameClock,
@@ -150,8 +149,6 @@ export class Config extends withRuleAnswers() implements InnerXml {
   @SyncVar('_safetySignal') private _safetySignal: string = '';
   /** Without a starting value, so a room laid out for no session of Yoki writes nothing of one. */
   @SyncVar('_yokiLink') private _yokiLink!: string;
-  /** Without a starting value either, so a room that lets any extension run writes nothing of it. */
-  @SyncVar('_extensions') private _extensions!: string;
 
   // How the room plays engagement zones, which is the room's own decision rather than a table's.
   @SyncVar('_zoneEnabled') protected _zoneEnabled: string = '';
@@ -202,14 +199,6 @@ export class Config extends withRuleAnswers() implements InnerXml {
   }
   set safetySignal(on: boolean) {
     this._safetySignal = on ? 'on' : '';
-  }
-
-  /** Which extensions may be used in the room, by whoever sits in it. */
-  get extensionRules(): ExtensionRules {
-    return readExtensionRules(this._extensions);
-  }
-  set extensionRules(rules: ExtensionRules) {
-    this._extensions = writeExtensionRules(rules);
   }
 
   /** The session of Yoki the room was laid out for, which it is dated in and told of there; null for none. */

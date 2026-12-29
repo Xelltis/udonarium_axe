@@ -68,7 +68,6 @@ const FEATURE_DEPENDENCIES: Record<string, readonly string[]> = {
   documents: [],
   'dungeon-generator': [],
   effect: [],
-  extensions: ['agent-tools'],
   'feature-guide': ['menu', 'tabletop'],
   file: ['moderation'],
   'first-person': ['effect', 'tabletop'],
