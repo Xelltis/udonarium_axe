@@ -1,6 +1,6 @@
 import { expect, type Page, test } from '@playwright/test';
 
-import { closePanels, openPanel, whenAppReady } from './helpers';
+import { closePanels, drag, openPanel, whenAppReady } from './helpers';
 import { piece } from './see-through-helpers';
 
 // The worker that holds the files is kept out of every other spec, and a browser set to play alone asks the site nothing.
@@ -36,11 +36,10 @@ test.describe('the app without a connection', () => {
     const figure = piece(page, 'キャラクターA');
     const before = (await figure.boundingBox())!;
     const middle = { x: before.x + before.width / 2, y: before.y + before.height / 2 };
-    await page.mouse.move(middle.x, middle.y);
-    await page.mouse.down();
-    await page.mouse.move(middle.x + 60, middle.y + 90, { steps: 8 });
-    await page.mouse.up();
-    await expect.poll(async () => Math.round((await figure.boundingBox())!.x - before.x)).not.toBe(0);
+    // Let go of once it is seen to follow, which a table drawn in software takes a while to show.
+    const hasMoved = async () => Math.round((await figure.boundingBox())!.x - before.x) !== 0;
+    await drag(page, middle, { x: middle.x + 60, y: middle.y + 90 }, () => expect.poll(hasMoved).toBe(true));
+    await expect.poll(hasMoved).toBe(true);
   });
 
   test('is let go of where whoever runs the site has it off', async ({ page, context }) => {
