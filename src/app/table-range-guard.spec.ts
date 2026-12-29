@@ -83,6 +83,8 @@ const WINDOW_BOX_TEMPLATES: Readonly<Record<string, string>> = {
     'says the whole screen is a replay, inside a frame round the whole of it',
   'features/replay/replay-staging-banner/replay-staging-banner.component.html':
     'stands with the banner of a replay played on the board',
+  'features/scenario-share/scenario-door/scenario-door.component.html':
+    'asks about the scenario the page was opened for, in the middle of the screen before there is a room to look at',
   'ui/components/shortcut-sheet/shortcut-sheet.component.html': 'lays the sheet of keys over the whole screen',
   'ui/components/snackbar/snackbar.component.html':
     'speaks across the whole screen, over the band docked at the foot of it where there is one',
