@@ -59,6 +59,12 @@ export class SafetyService {
     return this.permission.isGameMaster() || (this.permission.canEditTabletop() && !hasGameMaster());
   });
 
+  /** Whether not even the traffic tells the others who gave a signal, as a room server hands it on as its own. */
+  readonly isUntraced = computed(() => {
+    this.objectChange.networkVersion();
+    return Network.transport === 'server';
+  });
+
   /** The names of the others whose version shows no signal, for the game master to know the word may not reach them. */
   readonly unawareSeats = computed(() =>
     this.protocolMarks.seatsWithout('safetyProtocol').map((cursor) => cursor.name || cursor.userId.slice(0, 6))

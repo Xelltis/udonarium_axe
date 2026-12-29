@@ -16831,7 +16831,8 @@
       "asked": "Please read the lines drawn beforehand",
       "askedRead": "Read",
       "askedAll": "Everyone was asked to read the lines",
-      "unaware": "{{names}} will see neither the button nor a signal, as they are on an older version of Axe."
+      "unaware": "{{names}} will see neither the button nor a signal, as they are on an older version of Axe.",
+      "limitsHintServer": "The name of whoever pressed it is on no screen, in no chat and in no recording, and is not sent to the others at all. At a table of two it is plain who did."
     },
     "campaign": {
       "title": "Campaign book",

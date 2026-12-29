@@ -1,6 +1,7 @@
 import { TestBed } from '@angular/core/testing';
 import { PersonalVolumeService } from '@axe/application/media/personal-volume.service';
 import { SafetyService, SIGNAL_REST_MS } from '@axe/application/safety/safety.service';
+import { ObjectChangeService } from '@axe/application/sync/object-change.service';
 import { Network } from '@axe/core/network/network';
 import { localDispatch } from '@axe/core/network/network-messaging';
 import { ObjectStore } from '@axe/core/sync/object-store';
@@ -158,5 +159,13 @@ describe('SafetyService', () => {
     be(PeerRole.GameMaster);
     service.takeOff(other);
     expect(ObjectStore.instance.getObjects(SafetyLine).map((line) => line.words)).toEqual(['虫']);
+  });
+
+  it('says the traffic tells nobody who gave a signal only on a room server', () => {
+    const transport = vi.spyOn(Network, 'transport', 'get').mockReturnValue('skyway');
+    expect(service.isUntraced()).toBe(false);
+    transport.mockReturnValue('server');
+    TestBed.inject(ObjectChangeService).networkVersion.update((version: number) => version + 1);
+    expect(service.isUntraced()).toBe(true);
   });
 });

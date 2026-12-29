@@ -27,6 +27,10 @@ export class SafetyPanelComponent {
 
   protected readonly unaware = computed(() => joinList(this.safety.unawareSeats(), this.language.currentLang()));
 
+  protected readonly limitsKey = computed(() =>
+    this.safety.isUntraced() ? 'feature.safety.limitsHintServer' : 'feature.safety.limitsHint'
+  );
+
   protected readonly groups = computed(() =>
     LINE_TREATMENTS.map((treatment) => ({
       treatment,
