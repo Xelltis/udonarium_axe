@@ -454,20 +454,12 @@ describe('PanelService', () => {
   });
 
   describe('clampPanelOptionToViewport', () => {
-    let originalInnerWidth: number;
-    let originalInnerHeight: number;
-
     beforeEach(() => {
-      originalInnerWidth = window.innerWidth;
-      originalInnerHeight = window.innerHeight;
-      Object.defineProperty(window, 'innerWidth', { value: 1280, configurable: true });
-      Object.defineProperty(window, 'innerHeight', { value: 720, configurable: true });
+      vi.stubGlobal('innerWidth', 1280);
+      vi.stubGlobal('innerHeight', 720);
     });
 
-    afterEach(() => {
-      Object.defineProperty(window, 'innerWidth', { value: originalInnerWidth, configurable: true });
-      Object.defineProperty(window, 'innerHeight', { value: originalInnerHeight, configurable: true });
-    });
+    afterEach(() => vi.unstubAllGlobals());
 
     it('leaves a position inside the viewport alone', () => {
       const fallback = newPanelService();

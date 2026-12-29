@@ -34,8 +34,8 @@ describe('StaysInViewDirective', () => {
   beforeEach(() => {
     lifted.clear();
     buttonTop = 100;
-    window.innerWidth = 1280;
-    window.innerHeight = 700;
+    vi.stubGlobal('innerWidth', 1280);
+    vi.stubGlobal('innerHeight', 700);
     Object.assign(HTMLElement.prototype, {
       showPopover(this: HTMLElement) {
         lifted.add(this);
@@ -59,6 +59,7 @@ describe('StaysInViewDirective', () => {
     fixture.destroy();
     Reflect.deleteProperty(HTMLElement.prototype, 'showPopover');
     Reflect.deleteProperty(HTMLElement.prototype, 'hidePopover');
+    vi.unstubAllGlobals();
     vi.restoreAllMocks();
   });
 
