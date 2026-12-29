@@ -1,0 +1,12 @@
+@if (drawn(); as code) {
+  <svg
+    class="block size-full bg-white"
+    role="img"
+    shape-rendering="crispEdges"
+    data-testid="qr-picture"
+    [attr.viewBox]="code.box"
+    [attr.aria-label]="label()"
+  >
+    <path fill="#000" [attr.d]="code.path" />
+  </svg>
+}

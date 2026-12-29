@@ -1,0 +1,193 @@
+<p class="text-ui-dim m-0 text-xs">{{ 'feature.scenarioPack.round.hint' | transloco }}</p>
+
+<div class="flex flex-wrap gap-3">
+  <button
+    type="button"
+    class="border-ui-border-input bg-ui-input text-ui-muted hover:bg-ui-hover rounded-ui-sm m-0 flex h-32 w-44 shrink-0 cursor-pointer items-center justify-center overflow-hidden border border-solid p-0 text-[13px] hover:shadow-none"
+    data-testid="hand-round-cover"
+    (click)="chooseCover()"
+  >
+    @if (coverUrl(); as url) {
+      <img
+        class="size-full object-cover"
+        [src]="url | safe: 'resourceUrl'"
+        [alt]="'feature.scenarioPack.round.cover' | transloco"
+      />
+    } @else {
+      {{ 'feature.scenarioPack.round.chooseCover' | transloco }}
+    }
+  </button>
+  <div class="flex min-w-0 flex-1 basis-56 flex-col gap-2">
+    <label class="flex flex-col gap-1 text-[13px]">
+      {{ 'feature.scenarioPack.round.title' | transloco }}
+      <input
+        type="text"
+        name="scenario-title"
+        data-testid="hand-round-title"
+        [class]="field"
+        [maxlength]="longest.title"
+        [ngModel]="about().title"
+        (ngModelChange)="say({ title: $event })"
+      />
+    </label>
+    <div class="grid grid-cols-2 gap-2">
+      @for (span of spans; track span) {
+        <fieldset class="m-0 flex min-w-0 flex-col gap-1 border-0 p-0 text-[13px]">
+          <legend class="p-0">{{ 'feature.scenarioPack.round.' + span | transloco }}</legend>
+          <span class="flex items-center gap-1">
+            @for (end of ends; track end) {
+              <input
+                type="number"
+                min="1"
+                [class]="field"
+                [name]="'scenario-' + span + '-' + end"
+                [attr.aria-label]="
+                  ('feature.scenarioPack.round.' + span | transloco) +
+                  ' ' +
+                  ('feature.scenarioPack.round.' + end | transloco)
+                "
+                [ngModel]="about()[span]?.[end] ?? null"
+                (ngModelChange)="sayEnd(span, end, $event)"
+              />
+            }
+          </span>
+        </fieldset>
+      }
+    </div>
+  </div>
+</div>
+
+<label class="flex flex-col gap-1 text-[13px]">
+  {{ 'feature.scenarioPack.round.summary' | transloco }}
+  <textarea
+    rows="3"
+    name="scenario-summary"
+    class="resize-y"
+    [class]="field"
+    [maxlength]="longest.summary"
+    [ngModel]="about().summary"
+    (ngModelChange)="say({ summary: $event })"
+  ></textarea>
+</label>
+
+<div class="grid grid-cols-[repeat(auto-fit,minmax(11rem,1fr))] gap-2">
+  @for (line of lines; track line) {
+    <label class="flex flex-col gap-1 text-[13px]">
+      {{ 'feature.scenarioPack.round.' + line | transloco }}
+      <input
+        type="text"
+        [class]="field"
+        [name]="'scenario-' + line"
+        [maxlength]="longest.line"
+        [ngModel]="about()[line]"
+        (ngModelChange)="sayLine(line, $event)"
+      />
+    </label>
+  }
+  <label class="flex flex-col gap-1 text-[13px]">
+    {{ 'feature.scenarioPack.round.firstScene' | transloco }}
+    <select
+      name="scenario-first-scene"
+      [class]="field"
+      [ngModel]="about().firstScene"
+      (ngModelChange)="say({ firstScene: $event })"
+    >
+      <option [ngValue]="''">{{ 'feature.scenarioPack.round.noScene' | transloco }}</option>
+      @for (scene of scenes; track scene.identifier) {
+        <option [ngValue]="scene.identifier">
+          {{ scene.name || ('feature.scenarioPack.unnamed' | transloco) }}
+        </option>
+      }
+    </select>
+  </label>
+</div>
+
+<label class="flex flex-col gap-1 text-[13px]">
+  {{ 'feature.scenarioPack.round.terms' | transloco }}
+  <textarea
+    rows="2"
+    name="scenario-terms"
+    class="resize-y"
+    [class]="field"
+    [maxlength]="longest.summary"
+    [ngModel]="about().terms"
+    (ngModelChange)="say({ terms: $event })"
+  ></textarea>
+</label>
+
+@if (sounds.length > 0) {
+  <label class="flex cursor-pointer flex-wrap items-center gap-x-2 text-[13px]">
+    <input
+      type="checkbox"
+      name="scenario-sounds"
+      class="m-0 size-4 cursor-pointer [accent-color:var(--ui-accent)]"
+      [ngModel]="withSounds()"
+      (ngModelChange)="withSounds.set($event)"
+    />
+    {{ 'feature.scenarioPack.sounds' | transloco }}
+  </label>
+}
+@if (wanting().length > 0) {
+  <ul class="text-ui-notable m-0 flex list-none flex-col gap-0.5 p-0 text-[13px]" data-testid="hand-round-wanting">
+    @for (part of wanting(); track part) {
+      <li>{{ 'feature.scenarioPack.round.wanting.' + part | transloco }}</li>
+    }
+  </ul>
+}
+<button
+  type="button"
+  class="rounded-ui-sm bg-ui-accent-solid m-0 inline-flex cursor-pointer items-center gap-1 self-start border border-solid border-transparent px-3 py-1.5 text-[13px] font-semibold text-white hover:opacity-85 hover:shadow-none disabled:cursor-not-allowed disabled:opacity-40"
+  data-testid="hand-round-save"
+  [disabled]="packing() || !about().title.trim()"
+  (click)="save()"
+>
+  <i class="material-icons text-[16px]!" aria-hidden="true">file_download</i>
+  {{ (packing() ? 'feature.scenarioPack.round.packing' : 'feature.scenarioPack.round.save') | transloco }}
+</button>
+
+<section class="border-ui-border-panel flex flex-col gap-2 border-t border-solid pt-3">
+  <h3 class="m-0 text-[13px] font-semibold">{{ 'feature.scenarioPack.round.linkTitle' | transloco }}</h3>
+  <p class="text-ui-dim m-0 text-xs">{{ 'feature.scenarioPack.round.linkHint' | transloco }}</p>
+  <form class="flex flex-wrap gap-2" (submit)="$event.preventDefault(); tryPlace()">
+    <input
+      type="url"
+      name="scenario-place"
+      class="min-w-0 flex-[1_1_14rem]"
+      data-testid="hand-round-place"
+      [class]="field"
+      [attr.aria-label]="'feature.scenarioPack.round.place' | transloco"
+      [placeholder]="'feature.scenarioPack.round.place' | transloco"
+      [ngModel]="place()"
+      (ngModelChange)="place.set($event)"
+    />
+    <button
+      type="submit"
+      class="border-ui-border-input bg-ui-input text-ui-text hover:bg-ui-hover rounded-ui-sm m-0 cursor-pointer border border-solid px-3 py-1.5 text-[13px] hover:shadow-none disabled:cursor-not-allowed disabled:opacity-40"
+      data-testid="hand-round-try"
+      [disabled]="trying() || !place().trim()"
+    >
+      {{ (trying() ? 'feature.scenarioPack.round.trying' : 'feature.scenarioPack.round.makeLink') | transloco }}
+    </button>
+  </form>
+  @if (problem(); as why) {
+    <p class="text-ui-notable m-0 text-[13px]" role="alert" data-testid="hand-round-problem">
+      {{ 'feature.scenarioShare.problem.' + why | transloco }}
+    </p>
+  }
+  @if (link(); as made) {
+    <div class="flex items-center gap-2" role="status">
+      <code
+        class="bg-ui-surface rounded-ui-sm min-w-0 flex-1 px-2 py-1.5 text-xs wrap-anywhere"
+        data-testid="hand-round-link"
+        >{{ made }}</code
+      >
+      <button
+        type="button"
+        class="border-ui-border-input bg-ui-input text-ui-text hover:bg-ui-hover rounded-ui-sm m-0 cursor-pointer border border-solid px-3 py-1.5 text-[13px] hover:shadow-none"
+        (click)="copyLink()"
+      >
+        {{ 'feature.scenarioPack.round.copy' | transloco }}
+      </button>
+    </div>
+  }
+</section>

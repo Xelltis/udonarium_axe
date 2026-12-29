@@ -145,6 +145,22 @@ Web Workerは起動する側のファイルと一緒に読み込まれるもの�
 - 更新は`chore(release): bump version to X.Y.Z`で1コミットに切り出す
 - 機能変更・バージョンバンプ・ドキュメント整備を同じコミットに混ぜない
 
+### 安定版
+
+設置する人に勧める版を月に1つ選ぶ。番号の置き場所は[website/stable.json](../website/stable.json)だけで、サイトの`<StableVersion />`と[release.yml](../.github/workflows/release.yml)がここを読む。
+
+選ぶとき
+
+1. 出て7日以上たった版のうち、重い不具合（卓が開かない・保存が壊れる・部屋に入れない・隠した物が見える）の報告が残っていない、いちばん新しい版を候補にする。候補の版よりあとに入った`fix`も見て、直す前の不具合を抱えたままになる版を避ける
+2. `website/stable.json`に、`version`（`1.97.0`のように`v`なし）・`server`（組にする部屋のサーバーの版。同じ`PROTOCOL_VERSION`で話すもの）・`chosen`（`2027年1月5日`のような日付）を書いてmainに入れる。`release.yml`がGitHubの「Latest」をその版に付け直す
+3. 前の安定版からの変更点を、リリースノートの1ページにまとめる
+
+直しを足すとき
+
+1. 安定版のタグから`1.97.x`の形の名前で枝を切り、mainで直したコミットを`git cherry-pick -x`で移す。入れるのは重い不具合の`fix`だけ。`feat`を入れると番号がmainとぶつかり、semantic-releaseが止まる
+2. 枝へのPRをマージすると`v1.97.1`が出る。配信先への反映は走らない
+3. mainの`website/stable.json`を新しい番号にする。リリースノートのページもmainに足す
+
 ## ドキュメントの日本語
 
 まとまった日本語（[README.md](../README.md)・`docs/`・`website/`の本文）は、`yomiyasu`スキルを通して書く。

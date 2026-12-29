@@ -1,5 +1,6 @@
 import { ChangeDetectionStrategy, Component, computed, inject, input, linkedSignal, signal } from '@angular/core';
 import { ServerAuthService } from '@axe/application/lobby/server-auth.service';
+import { PushNoticeService } from '@axe/application/push/push-notice.service';
 import { OperatorContactComponent } from '@axe/features/lobby/operator-contact/operator-contact.component';
 import { TranslocoModule } from '@jsverse/transloco';
 
@@ -27,6 +28,7 @@ const LOGIN_ERROR_KEYS: Readonly<Record<string, string>> = {
 })
 export class ServerAccountComponent {
   private readonly auth = inject(ServerAuthService);
+  private readonly push = inject(PushNoticeService);
 
   /** Whether it is ruled off from what comes below, as at the top of the lobby. */
   readonly framed = input(true);
@@ -62,9 +64,10 @@ export class ServerAccountComponent {
     void this.auth.startLogin();
   }
 
-  protected logout(): void {
+  protected async logout(): Promise<void> {
     this.isConfirmingDelete.set(false);
-    void this.auth.logout();
+    await this.push.turnOffAll();
+    await this.auth.logout();
   }
 
   protected async deleteAccount(): Promise<void> {
@@ -72,6 +75,7 @@ export class ServerAccountComponent {
     this.deleteFailed.set(false);
     try {
       await this.auth.deleteAccount();
+      await this.push.turnOffAll();
       this.isConfirmingDelete.set(false);
     } catch {
       this.deleteFailed.set(true);

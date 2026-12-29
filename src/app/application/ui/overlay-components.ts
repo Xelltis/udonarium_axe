@@ -74,3 +74,12 @@ export const LOAD_FAILURE_NOTICE = new InjectionToken<() => void>('LOAD_FAILURE_
   providedIn: 'root',
   factory: () => () => {},
 });
+
+/**
+ * Opens the panel a problem is reported from, for a notice of something gone wrong that the reader can do nothing
+ * else about. The app hands it in; until then it opens nothing.
+ */
+export const FAULT_REPORT_OPENER = new InjectionToken<() => void>('FAULT_REPORT_OPENER', {
+  providedIn: 'root',
+  factory: () => () => {},
+});

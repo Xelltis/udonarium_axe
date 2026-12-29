@@ -1,0 +1,60 @@
+<div
+  class="fixed top-0 left-0 flex cursor-grab items-center active:cursor-grabbing"
+  data-testid="safety"
+  [style.zIndex]="zIndex"
+  appDraggable
+  [draggable.unhandle]="'[data-safety-choice]'"
+  [appWidgetPlace]="widgetName"
+  [widgetFallback]="fallback"
+>
+  <button
+    #button
+    type="button"
+    class="m-0 flex size-13 cursor-pointer items-center justify-center rounded-full border-3 border-solid border-white bg-[#c8451b] p-0 text-[13px]/tight font-bold text-white shadow-[0_2px_10px_rgba(0,0,0,0.45)] hover:brightness-110"
+    data-testid="safety-button"
+    [attr.aria-expanded]="isOpen()"
+    [attr.aria-label]="'feature.safety.button' | transloco"
+    (click)="toggle()"
+  >
+    {{ 'feature.safety.mark' | transloco }}
+  </button>
+  <div
+    #choice
+    popover="manual"
+    class="border-ui-border-panel bg-ui-elevated text-ui-text rounded-ui shadow-ui-md fixed inset-auto m-0 cursor-default flex-col gap-1.5 overflow-y-auto border border-solid p-2"
+    role="menu"
+    data-safety-choice
+  >
+    @if (safety.isStopped() && safety.mayResume()) {
+      <button
+        type="button"
+        role="menuitem"
+        class="rounded-ui-sm bg-ui-accent-solid m-0 min-h-11 cursor-pointer border border-solid border-transparent px-3 text-left text-[14px] font-semibold text-white hover:opacity-85 hover:shadow-none"
+        data-testid="safety-resume-later"
+        (click)="resume()"
+      >
+        {{ 'feature.safety.resume' | transloco }}
+      </button>
+    }
+    @for (given of signals; track given) {
+      <button
+        type="button"
+        role="menuitem"
+        class="border-ui-border-input bg-ui-input text-ui-text hover:bg-ui-hover rounded-ui-sm m-0 min-h-11 cursor-pointer border border-solid px-3 text-left text-[14px] hover:shadow-none"
+        [attr.data-testid]="'safety-give-' + given"
+        (click)="give(given)"
+      >
+        {{ 'feature.safety.give.' + given | transloco }}
+      </button>
+    }
+    <p class="text-ui-muted m-0 text-xs/snug">{{ 'feature.safety.noName' | transloco }}</p>
+    <button
+      type="button"
+      role="menuitem"
+      class="text-ui-accent m-0 cursor-pointer border-0 bg-transparent px-0 py-1 text-left text-[13px] hover:underline hover:shadow-none"
+      (click)="showLines()"
+    >
+      {{ 'feature.safety.seeLines' | transloco }}
+    </button>
+  </div>
+</div>

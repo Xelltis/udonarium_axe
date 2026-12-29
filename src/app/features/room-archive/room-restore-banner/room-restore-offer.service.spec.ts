@@ -1,6 +1,7 @@
 import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { RoomSnapshotService } from '@axe/application/file/room-snapshot.service';
+import { YokiAskService } from '@axe/application/yoki/yoki-ask.service';
 import { Network } from '@axe/core/network/network';
 import { IPeerContext } from '@axe/core/network/peer-context';
 import { RoomSnapshotMeta } from '@axe/core/storage/room-snapshot-store';
@@ -58,6 +59,14 @@ describe('RoomRestoreOfferService', () => {
 
     expect(refresh).toHaveBeenCalledOnce();
     expect(service.latest()).toEqual(before);
+    expect(service.visible()).toBe(true);
+  });
+
+  it('makes no offer on a page Yoki opened to have a room laid out', () => {
+    history.replaceState(null, '', '/#from-yoki?v=1&o=https%3A%2F%2Fyoki.example&n=word');
+    const service = offer();
+    expect(service.visible()).toBe(false);
+    TestBed.inject(YokiAskService).standing.set(false);
     expect(service.visible()).toBe(true);
   });
 

@@ -15,6 +15,7 @@
         @if (isChooserOpen()) {
           <div class="fixed inset-0 z-10" (click)="isChooserOpen.set(false)"></div>
           <div
+            appStaysInView="start"
             class="border-ui-border-panel panel-solid rounded-ui shadow-ui-md absolute top-[calc(100%+4px)] left-0 z-11 h-96 w-80 border border-solid p-2"
           >
             <replay-recording-list />
@@ -59,6 +60,7 @@
       </button>
       <replay-script-panel />
       <replay-video-panel />
+      <replay-watch-panel />
       @if (!isEditing()) {
         <button
           class="rounded-ui-sm cursor-pointer px-[0.8em] py-[0.3em] text-[0.74rem]"

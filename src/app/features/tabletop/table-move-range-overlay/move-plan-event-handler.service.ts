@@ -1,7 +1,7 @@
 import { DestroyRef, effect, inject, Injectable } from '@angular/core';
 import { MovePlannerService } from '@axe/application/tabletop/move-planner.service';
 import { TablePickService } from '@axe/application/tabletop/table-pick.service';
-import { isTypingTarget } from '@axe/core/input/typing-target';
+import { isTypingTarget, takesTypedText } from '@axe/core/input/typing-target';
 import { isElementNode } from '@axe/core/util/dom-node';
 
 /** The layer of the page the table is drawn in. */
@@ -106,7 +106,8 @@ export class MovePlanEventHandlerService {
   };
 
   private readonly onKeyDown = (event: KeyboardEvent): void => {
-    if (isTypingTarget(event.target)) return;
+    // A setting just ticked keeps the focus and has no use of its own for these two keys, unlike for space.
+    if (takesTypedText(event.target)) return;
     if (event.key === 'Escape') {
       event.preventDefault();
       this.movePlan.cancel();
@@ -119,7 +120,7 @@ export class MovePlanEventHandlerService {
     }
     // Space is the table's own key while a move is open: nothing on the page has the focus,
     // so it would otherwise scroll the room out from under the reader.
-    if (event.key === ' ' || event.code === 'Space') {
+    if ((event.key === ' ' || event.code === 'Space') && !isTypingTarget(event.target)) {
       event.preventDefault();
       this.movePlan.toggleJump();
     }

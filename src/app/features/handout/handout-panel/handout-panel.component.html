@@ -1,0 +1,95 @@
+<div class="text-ui-text flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto p-3 text-[13px]">
+  @if (handouts.isMaster()) {
+    <div class="flex flex-wrap gap-2">
+      <button type="button" data-testid="handout-add" [class]="plain" (click)="add()">
+        {{ 'feature.handout.add' | transloco }}
+      </button>
+      @if (handouts.roles().length > 0) {
+        <button type="button" data-testid="handout-draw" [class]="plain" [disabled]="free() < 1" (click)="draw()">
+          {{ 'feature.handout.draw' | transloco }}
+        </button>
+        <button
+          type="button"
+          data-testid="handout-leave-open"
+          [class]="plain"
+          [disabled]="free() < 1 && !isLeftOpen()"
+          [attr.aria-pressed]="isLeftOpen()"
+          (click)="handouts.leaveOpen(!isLeftOpen())"
+        >
+          {{ (isLeftOpen() ? 'feature.handout.stopChoosing' : 'feature.handout.letChoose') | transloco }}
+        </button>
+        <button
+          type="button"
+          data-testid="handout-deal-all"
+          [class]="solid"
+          [disabled]="ready() < 1"
+          (click)="handouts.dealAll()"
+        >
+          {{ 'feature.handout.dealAll' | transloco: { count: ready() } }}
+        </button>
+      }
+    </div>
+    @if (unaware()) {
+      <p class="text-ui-warning m-0" data-testid="handout-unaware">
+        {{ 'feature.handout.unaware' | transloco: { names: unaware() } }}
+      </p>
+    }
+    @for (role of handouts.roles(); track role.identifier) {
+      <handout-editor [role]="role" [startsOpen]="role.identifier === fresh()" />
+    } @empty {
+      <p class="text-ui-muted m-0 leading-relaxed">{{ 'feature.handout.none' | transloco }}</p>
+    }
+    <p class="text-ui-muted m-0 text-xs/relaxed">{{ 'feature.handout.whoReads' | transloco }}</p>
+  } @else {
+    <h3 class="m-0 text-[14px] font-semibold">{{ 'feature.handout.mine' | transloco }}</h3>
+    @for (role of handouts.mine(); track role.identifier) {
+      <article
+        class="border-ui-border-panel bg-ui-surface rounded-ui flex flex-col gap-3 border border-solid p-3"
+        data-testid="handout-mine"
+      >
+        <h4 class="m-0 text-[17px] font-bold wrap-anywhere">{{ role.name }}</h4>
+        <in-hand-cover />
+        @if (desk.keepsQuiet()) {
+          <!-- It is read on the phone in the reader's hand. -->
+        } @else if (sealed.isOpened(role)) {
+          <handout-sheet [role]="role" />
+        } @else {
+          <button
+            type="button"
+            class="self-start"
+            data-testid="handout-open-waiting"
+            [class]="solid"
+            (click)="sealed.show(role.identifier)"
+          >
+            {{ 'feature.handout.open' | transloco }}
+          </button>
+        }
+      </article>
+    } @empty {
+      <p class="text-ui-muted m-0 leading-relaxed">{{ 'feature.handout.mineNone' | transloco }}</p>
+    }
+    @if (others().length > 0) {
+      <h3 class="border-ui-border-panel m-0 border-t border-solid pt-3 text-[14px] font-semibold">
+        {{ 'feature.handout.others' | transloco }}
+      </h3>
+      @for (role of others(); track role.identifier) {
+        <article
+          class="border-ui-border-panel rounded-ui flex flex-col gap-2 border border-solid p-3"
+          data-testid="handout-other"
+        >
+          <div class="flex flex-wrap items-center gap-2">
+            <strong class="min-w-0 flex-1 text-[14px] wrap-anywhere">{{ role.name }}</strong>
+            @if (role.seatName) {
+              <span class="text-ui-muted text-xs">{{ role.seatName }}</span>
+            } @else if (handouts.mayChoose(role)) {
+              <button type="button" data-testid="handout-choose" [class]="solid" (click)="choose(role)">
+                {{ 'feature.handout.choose' | transloco }}
+              </button>
+            }
+          </div>
+          <handout-sheet [role]="role" />
+        </article>
+      }
+    }
+  }
+</div>

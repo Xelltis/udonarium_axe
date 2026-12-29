@@ -35,6 +35,13 @@
         'feature.turnBar.round' | transloco
       }}</span>
       <span class="text-xl/tight font-bold tabular-nums">{{ round() }}</span>
+      <turn-due
+        [class]="
+          isInColumn()
+            ? 'ml-auto'
+            : 'bg-ui-panel text-ui-text shadow-ui-sm absolute top-full left-0 z-1 rounded-full px-1.5 py-0.5 text-shadow-none'
+        "
+      />
       @if (!mobile.isActive()) {
         <button
           type="button"

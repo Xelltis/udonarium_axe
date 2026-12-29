@@ -705,6 +705,12 @@ export class RoomPanelService {
             ),
           option: { width: 340, height: 420, minWidth: 280, minHeight: 220, single: 'panel-layouts' },
         };
+      case 'bugReport':
+        return {
+          load: () =>
+            import('@axe/features/bug-report/bug-report-panel.component').then((m) => m.BugReportPanelComponent),
+          option: { width: 520, height: 640, minWidth: 320, minHeight: 360, single: 'bug-report' },
+        };
       case 'featureGuide':
         return {
           load: () =>
@@ -893,6 +899,50 @@ export class RoomPanelService {
               (m) => m.ScenarioPackPanelComponent
             ),
           option: { width: 480, height: 640, minWidth: 320, minHeight: 360, single: 'scenario-pack' },
+        };
+      case 'handout':
+        return {
+          load: () =>
+            import('@axe/features/handout/handout-panel/handout-panel.component').then((m) => m.HandoutPanelComponent),
+          option: { width: 520, height: 620, minWidth: 320, minHeight: 320, single: 'handout' },
+        };
+      case 'stagePlan':
+        return {
+          load: () =>
+            import('@axe/features/stage-plan/stage-plan-panel/stage-plan-panel.component').then(
+              (m) => m.StagePlanPanelComponent
+            ),
+          option: { width: 560, height: 620, minWidth: 320, minHeight: 320, single: 'stage-plan' },
+        };
+      case 'schedule':
+        return {
+          load: () =>
+            import('@axe/features/schedule/schedule-panel/schedule-panel.component').then(
+              (m) => m.SchedulePanelComponent
+            ),
+          option: { width: 600, height: 560, minWidth: 320, minHeight: 320, single: 'schedule' },
+        };
+      case 'campaign':
+        return {
+          load: () =>
+            import('@axe/features/campaign/campaign-panel/campaign-panel.component').then(
+              (m) => m.CampaignPanelComponent
+            ),
+          option: { width: 520, height: 640, minWidth: 320, minHeight: 320, single: 'campaign' },
+        };
+      case 'safety':
+        return {
+          load: () =>
+            import('@axe/features/safety/safety-panel/safety-panel.component').then((m) => m.SafetyPanelComponent),
+          option: { width: 440, height: 560, minWidth: 300, minHeight: 320, single: 'safety' },
+        };
+      case 'scenarioList':
+        return {
+          load: () =>
+            import('@axe/features/scenario-share/scenario-list-panel/scenario-list-panel.component').then(
+              (m) => m.ScenarioListPanelComponent
+            ),
+          option: { width: 640, height: 640, minWidth: 320, minHeight: 360, single: 'scenario-list' },
         };
       case 'shelf':
         return {

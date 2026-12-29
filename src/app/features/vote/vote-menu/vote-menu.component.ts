@@ -6,10 +6,12 @@ import { trackEvery } from '@axe/application/sync/track-every';
 import { closeWhenOffTheTable } from '@axe/application/ui/close-when-off-the-table';
 import { PanelService } from '@axe/application/ui/panel.service';
 import { SnackbarService } from '@axe/application/ui/snackbar.service';
+import { AwaySeatsService } from '@axe/application/vote/away-seats.service';
 import { VoteService } from '@axe/application/vote/vote.service';
 import { Network } from '@axe/core/network/network';
 import { PeerCursor } from '@axe/domain/peer/peer-cursor';
 import { connectedPeerIdsOf } from '@axe/domain/peer/peer-face';
+import { RoomPanelService } from '@axe/features/panels/room-panel.service';
 import { UiEmptyStateComponent } from '@axe/ui/components/empty-state/empty-state.component';
 import { UiPeerPickListComponent } from '@axe/ui/components/peer-pick-list/peer-pick-list.component';
 import { TranslocoModule } from '@jsverse/transloco';
@@ -23,12 +25,16 @@ import { TranslocoModule } from '@jsverse/transloco';
 export class VoteMenuComponent {
   private readonly panelService = inject(PanelService);
   private readonly votes = inject(VoteService);
+  protected readonly away = inject(AwaySeatsService);
+  private readonly roomPanels = inject(RoomPanelService);
   private readonly objectChange = inject(ObjectChangeService);
   private readonly t = inject(TRANSLATE_FN);
   private readonly snackbar = inject(SnackbarService);
 
   /** The peer ids ticked in the list, in the order they were ticked. */
   protected readonly checkedPeers = signal<readonly string[]>([]);
+  /** Those who are not here and are asked all the same, by peer id. */
+  protected readonly checkedAway = signal<ReadonlySet<string>>(new Set());
   chatTabidentifier = '';
   networkService = Network.instance;
   voteContentsText = '';
@@ -76,7 +82,8 @@ export class VoteMenuComponent {
    * when they chose to include themselves.
    */
   selectedList(): string[] {
-    const sendList = this.checkedPeers().filter((peerId) => this.votes.mayBeAsked(peerId));
+    const away = this.away.seats().flatMap(({ peerId }) => (this.checkedAway().has(peerId) ? [peerId] : []));
+    const sendList = [...this.checkedPeers(), ...away].filter((peerId) => this.votes.mayBeAsked(peerId));
     if (this.includSelf) {
       sendList.push(this.myPeer.peerId);
     }
@@ -104,6 +111,18 @@ export class VoteMenuComponent {
       this.snackbar.show(
         this.t(`feature.vote.refused.${refusal === 'guest' || refusal === 'missing' ? refusal : 'noSeat'}`)
       );
+  }
+
+  /** Goes over to settling the next session, which has a panel of its own. */
+  protected openSchedule(): void {
+    this.panelService.close();
+    this.roomPanels.show('schedule');
+  }
+
+  protected checkAway(peerId: string, isChecked: boolean): void {
+    this.checkedAway.update(
+      (checked) => new Set(isChecked ? [...checked, peerId] : [...checked].filter((one) => one !== peerId))
+    );
   }
 
   /** Switches the menu between a roll call and a vote, from the type radio buttons. */

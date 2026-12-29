@@ -1,0 +1,206 @@
+<section
+  class="border-ui-border-panel bg-ui-elevated rounded-ui-lg shadow-ui-md text-ui-text fixed top-1/2 left-1/2 z-210 flex max-h-[calc(100dvh-24px)] w-[min(560px,calc(100vw-24px))] -translate-1/2 flex-col overflow-hidden border border-solid text-[14px]"
+  role="dialog"
+  aria-labelledby="yoki-door-title"
+  data-testid="yoki-door"
+>
+  <h2
+    id="yoki-door-title"
+    class="border-ui-border-panel bg-ui-surface m-0 shrink-0 border-b border-solid px-4 py-2 text-[14px] font-semibold"
+  >
+    {{ (done() ? 'feature.yoki.done' : problem() ? 'feature.yoki.failed' : 'feature.yoki.title') | transloco }}
+  </h2>
+  <div class="flex min-h-0 flex-col gap-3 overflow-y-auto p-4">
+    @if (problem(); as why) {
+      <p class="m-0" role="alert" data-testid="yoki-problem">{{ 'feature.yoki.problem.' + why | transloco }}</p>
+    } @else if (done(); as laid) {
+      @if (laid.roles > 0) {
+        <p class="m-0" role="status">{{ 'feature.yoki.laid' | transloco: { roles: laid.roles } }}</p>
+      }
+      @if (laid.sheets.length > 0) {
+        <ul class="border-ui-border-panel m-0 flex list-none flex-col border-t border-solid p-0">
+          @for (one of laid.sheets; track one.sheet) {
+            <li
+              class="border-ui-border-panel flex flex-wrap items-center gap-x-3 gap-y-1 border-b border-solid py-2"
+              data-testid="yoki-sheet"
+            >
+              <i
+                class="material-icons shrink-0 text-[20px]!"
+                aria-hidden="true"
+                [class]="one.came === 'made' || one.came === 'kept' ? 'text-ui-accent' : 'text-ui-warning'"
+                >{{ one.came === 'made' || one.came === 'kept' ? 'check_circle' : 'error_outline' }}</i
+              >
+              <span class="flex min-w-0 flex-1 basis-52 flex-col">
+                <strong class="wrap-anywhere">{{ one.name || one.sheet.member }}</strong>
+                <span class="text-ui-muted text-[13px]/snug wrap-anywhere">
+                  {{ 'feature.yoki.came.' + one.came | transloco: { member: one.sheet.member } }}
+                </span>
+              </span>
+              @if (one.came === 'fetch-failed' || one.came === 'failed') {
+                <button
+                  type="button"
+                  data-testid="yoki-again"
+                  [class]="plain"
+                  [disabled]="again().includes(one.sheet)"
+                  (click)="readAgain(one)"
+                >
+                  {{ 'feature.yoki.again' | transloco }}
+                </button>
+              }
+            </li>
+          }
+        </ul>
+      }
+      <p class="text-ui-muted m-0 text-[13px]/relaxed">{{ 'feature.yoki.next' | transloco }}</p>
+    } @else if (session(); as held) {
+      <p class="m-0 wrap-anywhere" data-testid="yoki-from">
+        {{ 'feature.yoki.from' | transloco: { site: site(), title: title() } }}
+      </p>
+      <ul class="m-0 flex list-none flex-col gap-2 p-0">
+        <li>
+          <label class="flex cursor-pointer items-start gap-2">
+            <input
+              type="checkbox"
+              name="yoki-room"
+              class="m-0 mt-0.5 size-4 shrink-0 cursor-pointer [accent-color:var(--ui-accent)]"
+              [ngModel]="room()"
+              (ngModelChange)="room.set($event)"
+            />
+            <span class="w-24 shrink-0">{{ 'feature.yoki.room' | transloco }}</span>
+            <span class="text-ui-muted min-w-0 flex-1 wrap-anywhere">{{ held.name }}</span>
+          </label>
+        </li>
+        <li>
+          <label class="flex cursor-pointer items-start gap-2">
+            <input
+              type="checkbox"
+              name="yoki-date"
+              class="m-0 mt-0.5 size-4 shrink-0 cursor-pointer [accent-color:var(--ui-accent)]"
+              [disabled]="held.at === null"
+              [ngModel]="date() && held.at !== null"
+              (ngModelChange)="date.set($event)"
+            />
+            <span class="w-24 shrink-0">{{ 'feature.yoki.date' | transloco }}</span>
+            <span class="text-ui-muted min-w-0 flex-1 wrap-anywhere">
+              {{ whenWords() || ('feature.yoki.noDate' | transloco) }}
+            </span>
+          </label>
+        </li>
+        <li>
+          <label class="flex cursor-pointer items-start gap-2">
+            <input
+              type="checkbox"
+              name="yoki-handouts"
+              class="m-0 mt-0.5 size-4 shrink-0 cursor-pointer [accent-color:var(--ui-accent)]"
+              [disabled]="held.slots.length < 1"
+              [ngModel]="handouts() && held.slots.length > 0"
+              (ngModelChange)="handouts.set($event)"
+            />
+            <span class="w-24 shrink-0">{{ 'feature.yoki.handouts' | transloco }}</span>
+            <span class="text-ui-muted min-w-0 flex-1 wrap-anywhere">
+              {{
+                (held.slots.length > 0 ? 'feature.yoki.handoutCount' : 'feature.yoki.none')
+                  | transloco: { count: held.slots.length, secrets: secrets() }
+              }}
+            </span>
+          </label>
+        </li>
+        <li class="flex flex-col gap-1">
+          <label class="flex cursor-pointer items-start gap-2">
+            <input
+              type="checkbox"
+              name="yoki-pieces"
+              class="m-0 mt-0.5 size-4 shrink-0 cursor-pointer [accent-color:var(--ui-accent)]"
+              [disabled]="held.sheets.length < 1"
+              [ngModel]="pieces() && held.sheets.length > 0"
+              (ngModelChange)="pieces.set($event)"
+            />
+            <span class="w-24 shrink-0">{{ 'feature.yoki.pieces' | transloco }}</span>
+            <span class="text-ui-muted min-w-0 flex-1 wrap-anywhere">
+              {{ 'feature.yoki.pieceCount' | transloco: { count: held.sheets.length } }}
+            </span>
+          </label>
+          @if (people().length > 0) {
+            <ul class="m-0 flex list-none flex-col gap-1 p-0 pl-6 text-[13px]" data-testid="yoki-people">
+              @for (one of people(); track $index) {
+                <li class="flex flex-wrap gap-x-3">
+                  <span class="min-w-0 wrap-anywhere">{{ one.name }}</span>
+                  @if (one.site) {
+                    <strong class="min-w-0 font-medium wrap-anywhere">{{ one.pc }}</strong>
+                    <span class="text-ui-muted min-w-0 wrap-anywhere">
+                      {{ one.isReadable ? one.site : ('feature.yoki.byHand' | transloco: { site: one.site }) }}
+                    </span>
+                  } @else {
+                    <span class="text-ui-muted">{{ 'feature.yoki.noSheet' | transloco }}</span>
+                  }
+                </li>
+              }
+            </ul>
+          }
+        </li>
+      </ul>
+      <fieldset class="border-ui-border-panel m-0 flex flex-col gap-2 border-0 border-t border-solid p-0 pt-3">
+        <label class="flex cursor-pointer items-center gap-2">
+          <input
+            type="radio"
+            name="yoki-onto"
+            class="m-0 size-4 cursor-pointer [accent-color:var(--ui-accent)]"
+            [value]="false"
+            [ngModel]="isOnto()"
+            (ngModelChange)="isOnto.set($event)"
+          />
+          {{ 'feature.yoki.anew' | transloco }}
+        </label>
+        <label class="flex cursor-pointer items-center gap-2">
+          <input
+            type="radio"
+            name="yoki-onto"
+            class="m-0 size-4 cursor-pointer [accent-color:var(--ui-accent)]"
+            data-testid="yoki-onto"
+            [value]="true"
+            [ngModel]="isOnto()"
+            (ngModelChange)="isOnto.set($event)"
+          />
+          {{ 'feature.yoki.onto' | transloco }}
+        </label>
+        @if (isOnto()) {
+          <input
+            #file
+            type="file"
+            name="yoki-file"
+            accept=".zip"
+            class="m-0 ml-6 min-w-0 text-[13px]"
+            data-testid="yoki-file"
+            [attr.aria-label]="'feature.yoki.onto' | transloco"
+            (change)="pick(file.files)"
+          />
+        }
+        @if (isUnread()) {
+          <p class="text-ui-warning m-0 ml-6 text-[13px]" role="alert">{{ 'feature.yoki.unreadRoom' | transloco }}</p>
+        }
+      </fieldset>
+      <p class="text-ui-muted m-0 text-[13px]/relaxed" data-testid="yoki-sites">
+        {{ (sites() ? 'feature.yoki.asks' : 'feature.yoki.asksNobody') | transloco: { sites: sites() } }}
+      </p>
+    } @else {
+      <p class="m-0" role="status" data-testid="yoki-waiting">{{ 'feature.yoki.waiting' | transloco }}</p>
+    }
+  </div>
+  <div class="border-ui-border-panel flex shrink-0 flex-wrap gap-2 border-t border-solid px-4 py-3">
+    @if (done()) {
+      <button type="button" [class]="solid" data-testid="yoki-lobby" (click)="openLobby()">
+        {{ 'feature.yoki.openRoom' | transloco }}
+      </button>
+      <button type="button" [class]="plain" data-testid="yoki-handouts" (click)="openHandouts()">
+        {{ 'feature.yoki.seeHandouts' | transloco }}
+      </button>
+    } @else if (session()) {
+      <button type="button" [class]="solid" data-testid="yoki-prepare" [disabled]="!mayPrepare()" (click)="start()">
+        {{ (isPreparing() ? 'feature.yoki.preparing' : 'feature.yoki.prepare') | transloco }}
+      </button>
+    }
+    <button type="button" [class]="plain" data-testid="yoki-leave" [disabled]="isPreparing()" (click)="door.leave()">
+      {{ (done() || problem() ? 'common.button.close' : 'common.button.cancel') | transloco }}
+    </button>
+  </div>
+</section>

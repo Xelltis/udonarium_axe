@@ -1,8 +1,10 @@
 import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
+import { ObjectChangeService } from '@axe/application/sync/object-change.service';
 import { AwayService } from '@axe/application/ui/away.service';
 import { AwayNoticePreferenceService } from '@axe/application/ui/away-notice-preference.service';
 import { type BrowserNotice, BrowserNoticeService } from '@axe/application/ui/browser-notice.service';
+import { SnackbarService } from '@axe/application/ui/snackbar.service';
 import { UiSignalService } from '@axe/application/ui/ui-signal.service';
 import { UnseenTitleService } from '@axe/application/ui/unseen-title.service';
 import { emitAlarmPop, emitAlarmTimeUp } from '@axe/core/event/domain-events';
@@ -69,6 +71,35 @@ describe('AwayNoticeEventHandlerService', () => {
     TestBed.inject(AwayNoticePreferenceService).setKind('lines', true);
     said({ text: '三つ目' });
     expect(shown.map(({ title, body }) => [title, body])).toEqual([['ノア（メイン）', '三つ目']]);
+  });
+
+  it('tells the game master, and nobody else, that a turn is past its deadline', async () => {
+    const snack = vi.spyOn(TestBed.inject(SnackbarService), 'show').mockImplementation(() => {});
+    const beLate = (at: number) => {
+      const { identifier } = mine;
+      const turnStart = turnStartMark(identifier, at);
+      Object.assign(TurnState.instance, {
+        phase: 'acting',
+        round: 1,
+        turnHours: 1,
+        currentIdentifier: identifier,
+        turnStart,
+      });
+      TestBed.inject(ObjectChangeService).notifyChanged('TurnState');
+      TestBed.tick();
+    };
+    beLate(Date.now() - 2 * 60 * 60 * 1000);
+    expect([shown, snack.mock.calls]).toEqual([[], []]);
+
+    PeerCursor.myCursor.role = PeerRole.GameMaster;
+    beLate(Date.now());
+    beLate(Date.now() - 2 * 60 * 60 * 1000);
+    expect(shown.map(({ about }) => about)).toEqual([`late ${TurnState.instance.turnStart}`]);
+    away.set(false);
+    beLate(Date.now());
+    beLate(Date.now() - 3 * 60 * 60 * 1000);
+    expect([shown.length, snack.mock.calls.length]).toEqual([1, 1]);
+    Object.assign(TurnState.instance, { phase: 'idle', round: 0, turnHours: 0, currentIdentifier: '' });
   });
 
   it('tells of a whisper to the reader without its words, and says nothing at all of one to others', () => {

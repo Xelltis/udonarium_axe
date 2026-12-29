@@ -2,7 +2,13 @@
  * Kinds of synced thing a recording keeps out altogether: pastimes between the people at the table,
  * which are no part of the session it records.
  */
-const UNRECORDED_ALIASES: ReadonlySet<string> = new Set(['chohan-table', 'sicbo-table']);
+const UNRECORDED_ALIASES: ReadonlySet<string> = new Set([
+  'chohan-table',
+  'sicbo-table',
+  'safety-line',
+  'handout-role',
+  'stage-plan',
+]);
 
 /**
  * Fields a recording keeps out of the kinds it does record: the bets, for the same reason, and where

@@ -226,6 +226,16 @@ export class ReplayVideoProduction {
     return this.images.has(this.imagesAt(atMs));
   }
 
+  /** The board drawn once so many events had been played, for whoever the video is made for; null for none. */
+  boardAfter(applied: number): ReplayBoardScene | null {
+    return this.sceneAt(applied);
+  }
+
+  /** The pictures one moment of the video draws, by its place among the others, the board's among them. */
+  picturesIn(index: number): readonly string[] {
+    return this.imagesOf(index);
+  }
+
   /** Waits for the pictures of the moment, and starts on those of the moment after it. */
   async prepare(atMs: number): Promise<void> {
     const index = this.renderer.segmentIndexAt(atMs);

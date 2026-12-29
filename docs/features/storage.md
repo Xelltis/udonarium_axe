@@ -39,6 +39,16 @@
 - **記録を消さない** — `AssetRemoval`・`AssetOwner`・`ImageTagLock`はどれもdestroyしない。一度破棄した識別子は作り直せないので、削除を戻すときは`removed`を、鍵を外すときは`locked`を空にする。画像や音声のタグに印を付けずに別の種類にしたのは、旧版がタグを丸ごと書き換えて送り、知らない種類は読み飛ばすから
 - **保存** — 追加した人と自分専用のタグは部屋の保存に入り、読み込むと戻る。コマなど1つの物の保存には入れない（`AssetOwnerList`・`ImageTagLockList`。仕組みは[保存と素材](../architecture/save-and-assets.md)）
 
+## シナリオのリンク
+
+- **ファイルの形** — 部屋の保存と同じzipに`scenario.json`（`domain/scenario-share/scenario-about`の`ScenarioAbout`。題名・作者・紹介文・人数・時間・システム・注意・利用の条件・表紙の画像・最初のシーン）を足したもの。前の版は`scenario.json`を読み飛ばし、部屋として開く。ほかの人が書いたファイルなので、`readScenarioAbout`が欄ごとに種類と長さを確かめ、合わない欄は空にする
+- **人の情報を抜く** — `domain/scenario-share/without-people`の`roomWithoutPeople`と`chatWithoutPeople`が、書き出したXMLの文字から、持ち主・公開範囲で選んだ相手・手札の場所・発言・発言に付いたスタンプ・探索の途中経過・タブに残る立ち絵と閲覧者を取り除く。XMLとして読み直さないのは、読めなかったときに元のまま通ってしまう道を作らないため。画像は、取り除いたあとの文から集めるので、発言だけが使っていた画像も入らない（`SaveDataService.scenarioFilesAsync`）。`assetowner.xml`と`imagelock.xml`は入れない。同期の欄に人のIDや名前を足したら、`without-people`にも足す
+- **リンク** — `#play?u=（zipのURL）&s=（バイト数）`（`domain/scenario-share/scenario-link`）。httpsだけを通し、手元の確認用に`localhost`のhttpも通す。GitHubのファイルのページのURLは`raw.githubusercontent.com`に直す。GitHubのReleasesはほかのサイトのページから読めないので、取りに行かずに断る
+- **取ってくる** — `core/util/fetch-file`。Cookieとリファラーを付けず、100MB（`MAX_SCENARIO_BYTES`）を超えた時点でやめる。失敗は、断られた・消えた・返さない・大きすぎる、に分ける
+- **始める** — `ScenarioAskService`が起動時に`#`を読み、`app.component`が扉（`features/scenario-share/scenario-door`）を遅延で読み込む。`ScenarioDoorService`は、読み手が押すまで通信しない。始めるときは、今の卓を`createWholeRoomArchiveAsync`でメモリに控え、役割をGMにし（`takeOwnRole`）、`FileArchiver.load`に「同意済み」で渡して、最初のシーンを出す。**前の卓に戻す**は控えを同じ道で読み込む。控えは保存しないので、ページを読み込み直すと戻せない。部屋の中ではGMだけが始められ、ふつうの読み込みと同じく、入れ替えるかを尋ねる
+- **書き出しとリンク作り** — 「シナリオの部品」のパネルの**配る**（`features/scenario-pack/hand-round-view`）と`ScenarioExportService`。リンクを作るときは、配る先の人と同じ取り方で一度読み、読めたときだけリンクを出す。題名などの下書きは`axe.scenario.about`でこのブラウザに残す
+- **一覧** — `ScenarioListService`が、パネル**シナリオを探す**を開いたときに`config.json`の`scenarios.url`（書かなければサイトの`scenarios/index.json`）を読む。形は`domain/scenario-share/scenario-list`。書き方のおかしい項目はその1件だけを飛ばす。表紙は一覧と同じOriginのものだけを出し、眺めただけでほかのサイトへ通信が行かないようにする。一覧の「開く」は置き場所と大きさを見せたうえでの同意なので、扉の1枚目を飛ばして取りに行く。取ってきたファイルのハッシュが項目の`sha256`と違えば、表紙にそう出す。項目は`scripts/scenario-list.mjs`が作り、一覧を変えるPRでは`.github/workflows/scenarios.yml`が全件を読んで確かめる
+
 ## 地図ファイルの取り込み
 
 - **受け口** — 拡張子`.dd2vtt`・`.uvtt`・`.df2vtt`（`core/storage/map-file`の`isMapFileName`）のファイルは、`FileArchiver`がほかの読み方を試さずに`mapFileDropped$`で渡す。テーブル設定の「地図を読み込む」も同じ`load`を通る。受け手は`MapImportEventHandlerService`（`features/map-import`）で、盤面を変えられる席だけが使え、読む所とダイアログは初めて使うときに取りに行く
@@ -67,3 +77,14 @@
 - **座標** — 原点は盤面中央。パネルはマス単位、コマだけは1マス = 25のピクセル単位（`domain/tabletop/import/ccfolia-room-layout`）。盤外配置は意図的な用法なのでクランプしない
 - **重なりパネル** — gravityが常時走るため、`z` 1段ぶんの厚み（`PANEL_THICKNESS`）を与えて物理的に積む。0厚だと支持面に落ちてzファイティングする
 - **取りこぼしの明示** — BGM（仕様上zipに非同梱）・`decks` / `effects` / 非表示パネルは写さず、件数をチャットのシステムメッセージで報告
+
+## アプリのファイルを手元に置く
+
+- **働き手** — `src/sw.js`（service worker）。一度つながって開いたAxeを、つながっていないときも開けるようにする。どの版を配っているかを知らない作りなので、版を上げても中身が変わらず、service workerの入れ替え待ちが起きない
+- **版を混ぜない** — 置き場（Cache Storage）は、`index.html`の最初のスクリプトの名前ごとに1つ（`axe-app:main-….js`）。どのページがどの版で開いたかを覚え、その版の置き場からだけ返す。1つ前の版までを残し、それより前は、新しい版の卓が出てから消す
+- **先に確かめる物** — `index.html`・`assets/config.json`・`assets/i18n/`は、必ず置き場所に聞いてから使う。手元の物を先に出すと、版が上がった日に前の版で開き、同じ部屋に版の違う人が混ざるため。3秒返らないか、つながらないときだけ手元の物を使う
+- **触らない物** — パスで決める（`isKept`）。アプリのファイルでない物（同じ置き場所にあるサーバーのAPI、ログインから戻るページ、Range付きの要求、別のサイト）は、そのままブラウザに任せる
+- **はじめの1回** — service workerが入る前に読んだファイルは素通りしている。設定を読んで5秒たったら`OfflineAppService`が登録し、読み終えたファイルの一覧を渡して、まとめて置く
+- **外す** — `config.json`の`app.offline`が`false`のときと、「このブラウザのデータをすべて消す」のとき、`forgetKeptApp`が登録と置き場を消す。開いているページは閉じるまで働き手を通るので、もう置かないように先に知らせる
+- **開発とe2e** — `ng serve`では登録しない。e2eは、specが差し替える応答より先に答えてしまわないように`serviceWorkers: 'block'`で外し、`e2e/offline.spec.ts`だけが入れる
+- **アプリとして入れる** — ブラウザの`beforeinstallprompt`は、アプリの起動より先に来ることがあるので、`index.html`が受けて`window.axeInstallPrompt`に置き、`InstallAppService`が引き取る

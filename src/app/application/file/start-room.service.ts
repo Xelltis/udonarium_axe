@@ -35,6 +35,7 @@ import {
 } from '@axe/core/sync/store-snapshot';
 import { ChatTab } from '@axe/domain/chat/chat-tab';
 import { DEFAULT_CHAT_TABS } from '@axe/domain/chat/constants';
+import { asksForHandheld } from '@axe/domain/handheld/handheld-link';
 import { Jukebox } from '@axe/domain/media/jukebox';
 import { parseInviteLink } from '@axe/domain/peer/invite-link';
 import { PeerCursor } from '@axe/domain/peer/peer-cursor';
@@ -252,7 +253,7 @@ export class StartRoomService {
    * to answer starts on the sample too, and is told whether it keeps a room once the answer comes.
    */
   async prepare(hash: string = this.document.defaultView?.location.hash ?? ''): Promise<void> {
-    this.invited = parseInviteLink(hash) !== null;
+    this.invited = parseInviteLink(hash) !== null || asksForHandheld(hash);
     try {
       if (!this.store.isAvailable()) return;
       const asked = this.store.has(StartRoomStore.KEY).catch(() => null);

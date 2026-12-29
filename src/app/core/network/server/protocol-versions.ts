@@ -49,6 +49,8 @@ export const SERVER_FEATURE_VERSIONS = {
   expelMember: 11,
   /** Clocks of progress kept to the game master: an older server hands them to everybody. */
   masterClocks: 11,
+  /** Phones let in by a code a seat shows: an older server knows no such code. */
+  handheld: 12,
 } as const satisfies Record<string, number>;
 
 /** A feature that needs a room server of some protocol version on. */

@@ -89,7 +89,7 @@ export class AgentChatTools {
       this.say(textArg(args, 'text'), textArg(args, 'as'), textArg(args, 'tab'), textArg(args, 'to'), signal, true),
     roll_dice: async (args, { signal }) => {
       const command = textArg(args, 'command').trim();
-      const system = await DiceBot.gameSystemForLineAsync(this.read.diceSystem(), command);
+      const system = await DiceBot.loadGameSystemAsync(this.read.diceSystem());
       const dicebot = this.objectStore.get<DiceBot>('DiceBot');
       const alreadySecret = dicebot instanceof DiceBot && dicebot.checkSecretDiceCommand(system, command);
       const line = args['secret'] === true && !alreadySecret ? `S${command}` : command;
@@ -132,7 +132,7 @@ export class AgentChatTools {
     const tab = this.spokenIn(tabName);
     const sendFrom = this.speakerOf(as);
     const sendTo = to ? this.recipientOf(to) : '';
-    const gameSystem = await DiceBot.gameSystemForLineAsync(this.read.diceSystem(), text);
+    const gameSystem = await DiceBot.loadGameSystemAsync(this.read.diceSystem());
     const rolls = this.rollsIn(text, gameSystem);
     const outgoing = composeChatOutgoing({
       text,
@@ -277,7 +277,8 @@ export class AgentChatTools {
   /**
    * Whether a line holds a roll the dice system reads: one its pattern takes, and that it evaluates to
    * a result, as the dice bot does before it answers. The pattern of the plain dice bot takes almost
-   * any text, so the pattern alone would wait on lines that roll nothing.
+   * any text, so the pattern alone would wait on lines that roll nothing. The system is to be the one
+   * loaded: what stands in for one not fetched yet evaluates nothing, and would have no line roll.
    */
   private rollsIn(text: string, system: GameSystemClass): boolean {
     const rollText = readRollLine(rollableText(text)).rollText;

@@ -1,0 +1,41 @@
+name: Scenarios
+
+# Reads every scenario on the list as the app would, where a pull request changes the list: it can be
+# fetched by a page of another site, holds a scenario, and is the file its entry says. Kept apart from
+# CI, as a site gone for a while is no fault of a change that touches no scenario.
+
+on:
+  pull_request:
+    paths:
+      - 'website/public/scenarios/**'
+      - 'scripts/scenario-list.mjs'
+      - '.github/workflows/scenarios.yml'
+  workflow_dispatch:
+
+permissions: {}
+
+jobs:
+  check:
+    name: Check the list
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    steps:
+      - name: Checkout
+        timeout-minutes: 3
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Setup Node.js
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '26'
+          cache: 'npm'
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Read every scenario on the list
+        run: node scripts/scenario-list.mjs check

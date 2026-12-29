@@ -1,4 +1,4 @@
-import { ReplayImageCache } from '@axe/infrastructure/replay/video/replay-image-cache';
+import { pictureBlobOf, ReplayImageCache } from '@axe/infrastructure/replay/video/replay-image-cache';
 import { BorrowedGlobals } from '@axe/testing/borrowed-globals';
 
 interface FakeBitmap {
@@ -143,5 +143,37 @@ describe('ReplayImageCache', () => {
 
     expect(kept.closed).toBe(true);
     expect(cache.imageOf('a')).toBeNull();
+  });
+});
+
+describe('the bytes of a picture', () => {
+  const borrowed = new BorrowedGlobals();
+  const asked = vi.fn(async (url: string) =>
+    url.includes('gone') ? new Response('', { status: 404 }) : new Response(url)
+  );
+
+  beforeEach(() => {
+    asked.mockClear();
+    borrowed.lend('fetch', asked);
+  });
+  afterEach(() => borrowed.giveBack());
+
+  const textOf = async (identifier: string, stored: { blob: Blob | null; url: string } | null) =>
+    (await pictureBlobOf(identifier, stored))?.text();
+
+  it('are those held, or else those at its address, as for a picture that ships with the app', async () => {
+    expect(await textOf('a', { blob: new Blob(['held']), url: 'blob:x' })).toBe('held');
+    expect(asked).not.toHaveBeenCalled();
+    expect(await textOf('goblin', { blob: null, url: './assets/images/goblin.png' })).toBe(
+      './assets/images/goblin.png'
+    );
+    expect(await textOf('./assets/images/crate.webp', null)).toBe('./assets/images/crate.webp');
+  });
+
+  it('are none where it is not to be found, and nothing else is asked for by its name', async () => {
+    expect(await textOf('goblin', { blob: null, url: './assets/images/gone.png' })).toBeUndefined();
+    asked.mockClear();
+    expect(await textOf('https://a.example/x.png', null)).toBeUndefined();
+    expect(asked).not.toHaveBeenCalled();
   });
 });

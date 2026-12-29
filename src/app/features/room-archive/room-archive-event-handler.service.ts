@@ -1,5 +1,6 @@
 import { DestroyRef, inject, Injectable } from '@angular/core';
 import { RoomSnapshotService } from '@axe/application/file/room-snapshot.service';
+import { HandheldSeatService } from '@axe/application/handheld/handheld-seat.service';
 import { PointerDeviceService } from '@axe/application/input/pointer-device.service';
 import { RolePermissionService } from '@axe/application/permission/role-permission.service';
 import { ObjectChangeService } from '@axe/application/sync/object-change.service';
@@ -31,8 +32,11 @@ export class RoomArchiveEventHandlerService {
    * Watches the room for changes. A change to something not in the room, as what a save is written
    * with, is none: counted, each snapshot would ask for the next. Any kind of object in the room counts,
    * so every change is heard and asked whether its object is in the room.
+   *
+   * A phone in hand watches nothing: the large screen beside it keeps the copies, and a phone has little room for them.
    */
   constructor() {
+    if (inject(HandheldSeatService).isActive()) return;
     this.objectChange.objectChanged$.subscribe((event) => {
       if (this.objectStore.get(event.identifier)) this.markDirty();
     }, this.destroyRef);

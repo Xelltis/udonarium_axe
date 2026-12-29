@@ -1,5 +1,9 @@
 /* Button defaults go in @layer base, so Tailwind utilities (@layer utilities) take precedence and can override them */
 @layer base {
+  /* What is lifted over the page reads in the colour of where it hangs, rather than in the browser's own */
+  [popover] {
+    color: inherit;
+  }
   button {
     background: var(--ui-elevated);
     color: var(--ui-text);

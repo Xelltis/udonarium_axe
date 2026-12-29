@@ -122,9 +122,7 @@ export class ReplayImageCache implements ReplayFrameAssets {
   }
 
   private async decode(identifier: string): Promise<DrawableImage | null> {
-    const stored = await this.storage.get(identifier);
-    const url = stored?.url || (BUNDLED_ASSET.test(identifier) ? identifier : '');
-    const blob = stored?.blob ?? (url.length > 0 ? await fetchBlob(url) : null);
+    const blob = await pictureBlobOf(identifier, await this.storage.get(identifier));
     if (!blob || typeof createImageBitmap !== 'function') return null;
 
     const full = await createImageBitmap(blob);
@@ -155,7 +153,20 @@ export class ReplayImageCache implements ReplayFrameAssets {
   }
 }
 
-async function fetchBlob(url: string): Promise<Blob | null> {
+/**
+ * The bytes of a picture: those this browser holds, or else those at its address, as a picture that ships with the app is
+ * known by that alone. Null where there are none to be had.
+ */
+export async function pictureBlobOf(
+  identifier: string,
+  stored: { readonly blob: Blob | null; readonly url: string } | null
+): Promise<Blob | null> {
+  const url = stored?.url || (BUNDLED_ASSET.test(identifier) ? identifier : '');
+  return stored?.blob ?? (url.length > 0 ? await fetchBlob(url) : null);
+}
+
+/** The bytes found at an address, or null where nothing can be fetched from it. */
+export async function fetchBlob(url: string): Promise<Blob | null> {
   try {
     const response = await fetch(url);
     return response.ok ? await response.blob() : null;

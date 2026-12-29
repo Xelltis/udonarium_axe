@@ -19,6 +19,7 @@ import { ExpelService } from '@axe/application/lobby/expel.service';
 import { dropInvitationFromAddress } from '@axe/application/lobby/invitation-address';
 import { leavingLoss, leavingLossText } from '@axe/application/lobby/leaving-loss';
 import { LinkWatchService } from '@axe/application/lobby/link-watch.service';
+import { takeOwnRole } from '@axe/application/lobby/own-role';
 import { PeerLinkService, PeerLinkView, SyncProgressState } from '@axe/application/lobby/peer-link.service';
 import { ServerAuthService } from '@axe/application/lobby/server-auth.service';
 import { ServerFeaturesService } from '@axe/application/lobby/server-features.service';
@@ -31,18 +32,17 @@ import { ContextMenuService } from '@axe/application/ui/context-menu.service';
 import { FirstStepsService } from '@axe/application/ui/first-steps.service';
 import { LocalModePreferenceService } from '@axe/application/ui/local-mode-preference.service';
 import { ModalService } from '@axe/application/ui/modal.service';
+import { OnlineService } from '@axe/application/ui/online.service';
 import { PanelService } from '@axe/application/ui/panel.service';
 import { SnackbarService } from '@axe/application/ui/snackbar.service';
 import { transientSignal } from '@axe/application/ui/transient-signal';
 import { WelcomeService } from '@axe/application/ui/welcome.service';
 import { VoiceSlotsService } from '@axe/application/voice/voice-slots.service';
 import { Network } from '@axe/core/network/network';
-import { isNetworkIsolated } from '@axe/core/network/network-isolation';
 import { networkMessage$, networkSend } from '@axe/core/network/network-messaging';
 import { AuthorityEvent } from '@axe/core/network/server/server-protocol';
 import { transportOf } from '@axe/core/network/transport';
 import { forgetIconChosenByHand, noteIconChosenByHand } from '@axe/core/storage/icon-chosen-by-hand';
-import { loadIdentity, saveIdentity } from '@axe/core/storage/identity-storage';
 import { ImageStorage } from '@axe/core/storage/image-storage';
 import { ObjectStore } from '@axe/core/sync/object-store';
 import { ObjectSynchronizer } from '@axe/core/sync/object-synchronizer';
@@ -56,6 +56,7 @@ import {
   roleShortLabelKey,
 } from '@axe/domain/peer/peer-role';
 import { TableSelecter } from '@axe/domain/tabletop/table-selecter';
+import { HandheldCodesButtonComponent } from '@axe/features/handheld-codes/handheld-codes-button.component';
 import { IdleSeatService } from '@axe/features/lobby/idle-seat.service';
 import { LobbyComponent } from '@axe/features/lobby/lobby/lobby.component';
 import type { ExpelAnswer } from '@axe/features/lobby/peer-menu/expel-dialog.component';
@@ -67,6 +68,7 @@ import { ServerWatchService } from '@axe/features/lobby/server-watch.service';
 import { ReportDialogComponent } from '@axe/features/moderation/report-dialog/report-dialog.component';
 import { RoomPanelService } from '@axe/features/panels/room-panel.service';
 import { RoomArchiveEventHandlerService } from '@axe/features/room-archive/room-archive-event-handler.service';
+import { NextSessionComponent } from '@axe/features/schedule/next-session/next-session.component';
 import { FileSelecterComponent } from '@axe/ui/components/file-selecter/file-selecter.component';
 import { SafePipe } from '@axe/ui/pipes/safe.pipe';
 import { TranslocoModule } from '@jsverse/transloco';
@@ -140,6 +142,8 @@ interface PeerRow {
   readonly userId: string;
   readonly name: string;
   readonly role: PeerRole;
+  /** Whether they hold a phone beside their screen. */
+  readonly hasPhone: boolean;
 }
 
 /** This seat's connection as the menu shows it, as last read. */
@@ -213,8 +217,10 @@ export type ConnectionMode = (typeof CONNECTION_MODES)[number];
   selector: 'peer-menu',
   templateUrl: './peer-menu.component.html',
   imports: [
-    FormsModule,
     DatePipe,
+    FormsModule,
+    HandheldCodesButtonComponent,
+    NextSessionComponent,
     NgComponentOutlet,
     NgTemplateOutlet,
     SafePipe,
@@ -226,6 +232,8 @@ export type ConnectionMode = (typeof CONNECTION_MODES)[number];
 })
 export class PeerMenuComponent {
   private readonly t = inject(TRANSLATE_FN);
+  /** Whether the device has a connection at all. */
+  protected readonly isOnline = inject(OnlineService).isOnline;
   /** The voice call's mark beside each name, in a build carrying the call. */
   protected readonly voiceSlots = inject(VoiceSlotsService);
   private readonly tabletopActionService = inject(TabletopActionService);
@@ -334,7 +342,18 @@ export class PeerMenuComponent {
   private readonly panelService = inject(PanelService);
   private readonly welcome = inject(WelcomeService);
   private readonly firstSteps = inject(FirstStepsService);
-  private readonly roomPanels = inject(RoomPanelService);
+  protected readonly roomPanels = inject(RoomPanelService);
+
+  /** How many days this room stays for after the last one leaves, where it is kept for play over days. */
+  protected readonly keptDays = computed(() => {
+    this.objectChange.networkVersion();
+    return Network.keptDays;
+  });
+  /** Whether the room server tells the reader's browser of the room while the page is closed. */
+  protected readonly offersPush = computed(() => {
+    this.objectChange.networkVersion();
+    return Network.pushKey !== null;
+  });
   /**
    * Whether the panel is shown as the welcome, to a browser opening the app for the first time (see
    * `WelcomeService`): headed by a greeting, with the settings of the connection and the lobby folded
@@ -523,39 +542,9 @@ export class PeerMenuComponent {
     return this.objectStore.getObjects<PeerCursor>(PeerCursor).some((cursor) => cursor.isGameMaster);
   }
 
-  /**
-   * Takes a role for the reader, which the room sees.
-   *
-   * The role is written down in this browser along with the room, so reconnecting keeps it. Outside
-   * a room only the role is written, beside the tab's user id and the room it was last in, which
-   * waiting or playing offline knows nothing of; but a game master's role taken there forgets that
-   * room where the seat was not one, as it would come back as one beside the room's own. Nothing is
-   * written while a replay's board is on the table, cut off from the room, where the role is taken on
-   * the recording's cursor and goes with it. Does nothing for a role the reader may not take.
-   */
+  /** Takes a role the reader may take, which a reload comes back in (see `takeOwnRole`); does nothing for any other. */
   setMyRole(role: PeerRole) {
-    if (!this.isRoleSelfAssignable(role)) return;
-    this.myPeer.role = role;
-    this.myPeer.update();
-    const peer = Network.instance.peerContext;
-    if (isNetworkIsolated()) return;
-    if (!peer.isRoom) {
-      const saved = loadIdentity();
-      if (!saved) return;
-      const promoted = role === PeerRole.GameMaster && saved.roomRole !== PeerRole.GameMaster;
-      saveIdentity(
-        promoted ? { ...saved, role, roomRole: '', roomId: '', roomName: '', roomKey: '' } : { ...saved, role }
-      );
-      return;
-    }
-    saveIdentity({
-      userId: peer.userId,
-      roomId: peer.roomId,
-      roomName: peer.roomName,
-      role,
-      reConnectPass: this.myPeer.reConnectPass,
-      roomKey: Network.instance.roomKey ?? '',
-    });
+    if (this.isRoleSelfAssignable(role)) takeOwnRole(role);
   }
 
   /**
@@ -684,13 +673,16 @@ export class PeerMenuComponent {
     const rows = this.isServerTransport()
       ? Network.instance.peerContexts.map((context) => ({ peerId: context.peerId, link: null }))
       : this.peerLink.links().map((link) => ({ peerId: link.peerId, link: PEER_LINK_LOOKS[link.state] }));
-    return rows.map((row) => {
+    // A phone somebody holds beside their screen is told of on their row, and is nobody of its own.
+    const people = rows.filter((row) => PeerCursor.findByPeerId(row.peerId) || !PeerCursor.holderOf(row.peerId));
+    return people.map((row) => {
       const cursor = PeerCursor.findByPeerId(row.peerId);
       return {
         ...row,
         userId: cursor?.userId ?? '',
         name: cursor?.name ?? '',
         role: cursor?.role ?? DEFAULT_PEER_ROLE,
+        hasPhone: !!cursor?.handheld,
       };
     });
   });

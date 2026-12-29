@@ -118,6 +118,15 @@ export interface ScenarioPackDroppedEvent {
   fileName: string;
 }
 
+/** The most seats that may draw apart together. */
+const MOST_TALKING = 30;
+
+/** What is kept of a role of a handout, on its way to a seat that may know it: still to be read as such where it comes in. */
+export interface HandoutSentEvent {
+  readonly role: string;
+  readonly kept: unknown;
+}
+
 /** A zip of a whole shelf of a browser's own, to be put on this one's. */
 export interface ShelfDroppedEvent {
   entries: readonly ZipEntry[];
@@ -538,6 +547,47 @@ export const revealSealedDice$ = new EventChannel<SentEvent<{ asking: string }>>
  * the game master may ask, which each screen checks on arrival.
  */
 export const gatherViews$ = new EventChannel<SentEvent<GatherViewsEvent>>();
+/** The back of a role, sent to its player alone, or back to a game master who has lost it, by the peer that sent it. */
+export const handoutBack$ = new EventChannel<SentEvent<HandoutSentEvent>>();
+/** All that is kept of a role from everybody, sent from one game master to another, by the peer that sent it. */
+export const handoutKept$ = new EventChannel<SentEvent<HandoutSentEvent>>();
+/** A seat asks for what it may know of the roles and does not hold, as after its page was loaded again. */
+export const handoutAsked$ = new EventChannel<SentEvent<object>>();
+/** Somebody who plays takes a role left open for them, told to one game master, by the peer that takes it. */
+export const handoutChosen$ = new EventChannel<SentEvent<{ readonly role: string }>>();
+/** A phone that says it read the code of this seat, and by which word it is known from then on. */
+export interface HandheldHelloEvent {
+  readonly code: string;
+  readonly pass: string;
+  /** The user id the phone is here under. */
+  readonly userId: string;
+  readonly from: string;
+}
+/** What the seat that handed a code out says to the phone that read it. */
+export interface HandheldAnswerEvent {
+  readonly isLetIn: boolean;
+  /** Why it is not, in a word the phone has a sentence for; empty where it is. */
+  readonly reason: string;
+  readonly from: string;
+}
+export const handheldHello$ = new EventChannel<HandheldHelloEvent>();
+export const handheldAnswer$ = new EventChannel<HandheldAnswerEvent>();
+/** How much is left of the step a session is at, in milliseconds, by the peer whose seat runs it. */
+export const stageLeft$ = new EventChannel<SentEvent<{ readonly step: string; readonly left: number }>>();
+/** Somebody who plays would draw apart with others, by user id, or with nobody any more, by the peer that asks. */
+export const stageTalk$ = new EventChannel<SentEvent<{ readonly users: readonly string[] }>>();
+/** What somebody at the table may ask for without a word of why: to stop, to be told less, or to rest. */
+export const SAFETY_SIGNALS = ['stop', 'soften', 'rest'] as const;
+export type SafetySignal = (typeof SAFETY_SIGNALS)[number];
+/**
+ * Somebody gave a signal, which every screen shows. Nothing here says who: the peer it came from stops at the
+ * dispatcher, so that no screen, line or recording made from this can tell.
+ */
+export const safetySignaled$ = new EventChannel<{ readonly signal: SafetySignal }>();
+/** The table is to go on after a signal, by the peer that says so: each screen checks on arrival whether it may. */
+export const safetyResumed$ = new EventChannel<SentEvent<object>>();
+/** Everybody is asked to read what the table agreed to leave out, by the peer that asks: only the game master may. */
+export const safetyLinesAsked$ = new EventChannel<SentEvent<object>>();
 /** Every screen is asked by a switch the master set up, whoever pressed it, to bring its view somewhere. */
 export const focusViews$ = new EventChannel<FocusViewsEvent>();
 /** Somebody takes aim at others, which every screen shows for a moment. */
@@ -587,6 +637,8 @@ export const ccfoliaRoomDropped$ = new EventChannel<CcfoliaRoomDroppedEvent>();
 export const stampPackDropped$ = new EventChannel<StampPackDroppedEvent>();
 export const scenarioPackDropped$ = new EventChannel<ScenarioPackDroppedEvent>();
 export const shelfDropped$ = new EventChannel<ShelfDroppedEvent>();
+/** A zip of a campaign's book, to be put among this browser's own. */
+export const campaignDropped$ = new EventChannel<ShelfDroppedEvent>();
 export const mapFileDropped$ = new EventChannel<MapFileDroppedEvent>();
 export const pdfDropped$ = new EventChannel<PdfDroppedEvent>();
 export const filesTooLarge$ = new EventChannel<FilesTooLargeEvent>();
@@ -721,6 +773,10 @@ export function emitScenarioPackDropped(event: ScenarioPackDroppedEvent) {
 export function emitShelfDropped(event: ShelfDroppedEvent) {
   shelfDropped$.emit(event);
 }
+/** Announces that a zip of a campaign's book was dropped or loaded, to be put among this browser's own. */
+export function emitCampaignDropped(event: ShelfDroppedEvent) {
+  campaignDropped$.emit(event);
+}
 /** Announces that a map drawn for a virtual table was dropped or loaded, for a table to be made of it. */
 export function emitMapFileDropped(event: MapFileDroppedEvent) {
   mapFileDropped$.emit(event);
@@ -819,6 +875,56 @@ export function callRevealSealedDice() {
  */
 export function callGatherViews(identifier: string) {
   networkSend('GATHER_VIEWS', { identifier });
+}
+
+/** Sends what is kept of a role to one seat and no other: its back to its player, or all of it to a game master. */
+export function callHandoutSent(event: HandoutSentEvent, isWhole: boolean, sendTo: string) {
+  networkSend(isWhole ? 'HANDOUT_KEPT' : 'HANDOUT_BACK', event, sendTo);
+}
+
+/** Asks one seat for what this one may know of the roles and does not hold. */
+export function callHandoutAsked(sendTo: string) {
+  networkSend('HANDOUT_ASKED', {}, sendTo);
+}
+
+/** Tells one game master's seat that the reader takes a role. */
+export function callHandoutChosen(role: string, sendTo: string) {
+  networkSend('HANDOUT_CHOSEN', { role }, sendTo);
+}
+
+/** Tells the seat a phone read the code of that it has, and is known by a word of its own from then on. */
+export function callHandheldHello(said: Omit<HandheldHelloEvent, 'from'>, sendTo: string) {
+  networkSend('HANDHELD_HELLO', said, sendTo);
+}
+
+/** Tells a phone whether it is let in, or no longer. */
+export function callHandheldAnswer(said: Omit<HandheldAnswerEvent, 'from'>, sendTo: string) {
+  networkSend('HANDHELD_ANSWER', said, sendTo);
+}
+
+/** Tells every seat how much is left of the step a session is at, for clocks that do not agree. Nothing of it is kept. */
+export function callStageLeft(step: string, left: number) {
+  networkSend('STAGE_LEFT', { step, left });
+}
+
+/** Asks the seat that runs a session to have this one draw apart with others, or to end it for nobody. */
+export function callStageTalk(users: readonly string[], sendTo: string) {
+  networkSend('STAGE_TALK', { users }, sendTo);
+}
+
+/** Gives a signal to the whole table, this screen included. What is sent holds nothing of who gives it. */
+export function callSafetySignal(signal: SafetySignal) {
+  networkSend('SAFETY_SIGNAL', { signal });
+}
+
+/** Has the whole table go on after a signal, this screen included. */
+export function callSafetyResumed() {
+  networkSend('SAFETY_RESUME', {});
+}
+
+/** Asks everybody in the room, this seat included, to read what the table agreed to leave out. */
+export function callSafetyLinesAsked() {
+  networkSend('SAFETY_LINES_ASKED', {});
 }
 
 /**
@@ -992,6 +1098,60 @@ networkMessage$.subscribe((msg) => {
       const identifier = (msg.data as { identifier?: unknown } | null)?.identifier;
       if (typeof identifier !== 'string' || identifier.length < 1) break;
       gatherViews$.emit({ identifier, from: msg.sendFrom });
+      break;
+    }
+    case 'HANDOUT_BACK':
+    case 'HANDOUT_KEPT': {
+      const { role, kept } = (msg.data ?? {}) as { role?: unknown; kept?: unknown };
+      if (typeof role !== 'string' || role.length < 1) break;
+      (msg.eventName === 'HANDOUT_KEPT' ? handoutKept$ : handoutBack$).emit({ role, kept, from: msg.sendFrom });
+      break;
+    }
+    case 'HANDOUT_ASKED': {
+      handoutAsked$.emit({ from: msg.sendFrom });
+      break;
+    }
+    case 'HANDOUT_CHOSEN': {
+      const role = (msg.data as { role?: unknown } | null)?.role;
+      if (typeof role === 'string' && role.length > 0) handoutChosen$.emit({ role, from: msg.sendFrom });
+      break;
+    }
+    case 'HANDHELD_HELLO': {
+      const { code, pass, userId } = (msg.data ?? {}) as Record<string, unknown>;
+      if (typeof code !== 'string' || typeof pass !== 'string' || typeof userId !== 'string') break;
+      handheldHello$.emit({ code, pass, userId, from: msg.sendFrom });
+      break;
+    }
+    case 'HANDHELD_ANSWER': {
+      const { isLetIn, reason } = (msg.data ?? {}) as Record<string, unknown>;
+      if (typeof isLetIn !== 'boolean') break;
+      handheldAnswer$.emit({ isLetIn, reason: typeof reason === 'string' ? reason : '', from: msg.sendFrom });
+      break;
+    }
+    case 'STAGE_LEFT': {
+      const { step, left } = (msg.data ?? {}) as { step?: unknown; left?: unknown };
+      if (typeof step !== 'string' || typeof left !== 'number' || !Number.isFinite(left)) break;
+      stageLeft$.emit({ step, left, from: msg.sendFrom });
+      break;
+    }
+    case 'STAGE_TALK': {
+      const users = (msg.data as { users?: unknown } | null)?.users;
+      if (!Array.isArray(users) || users.length > MOST_TALKING) break;
+      stageTalk$.emit({ users: users.filter((user) => typeof user === 'string'), from: msg.sendFrom });
+      break;
+    }
+    case 'SAFETY_SIGNAL': {
+      const given = (msg.data as { signal?: unknown } | null)?.signal;
+      const signal = SAFETY_SIGNALS.find((one) => one === given);
+      if (signal) safetySignaled$.emit({ signal });
+      break;
+    }
+    case 'SAFETY_RESUME': {
+      safetyResumed$.emit({ from: msg.sendFrom });
+      break;
+    }
+    case 'SAFETY_LINES_ASKED': {
+      safetyLinesAsked$.emit({ from: msg.sendFrom });
       break;
     }
     case 'FOCUS_VIEWS': {

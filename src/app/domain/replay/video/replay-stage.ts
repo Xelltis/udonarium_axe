@@ -8,6 +8,8 @@ export const REPLAY_STAGE_FADE_MS = 350;
 const PORTRAIT_MAX_GROWTH = 2.4;
 /** How much of the frame's width a portrait may take. */
 const PORTRAIT_WIDTH_SHARE = 0.36;
+/** The same in a frame taller than it is wide, where those standing beside one another overlap rather than shrink. */
+const UPRIGHT_PORTRAIT_WIDTH_SHARE = 0.64;
 /** How much larger the one speaking stands than the others. */
 const ACTIVE_GROWTH = 0.05;
 /** How far a figure's feet stand below the bottom of the frame, as a share of its height. */
@@ -97,7 +99,8 @@ export function stageFigureRect(
   rise: number
 ): ReplayStageFigureRect {
   const most = Math.min(frame.portraitHeight, picture.height * PORTRAIT_MAX_GROWTH);
-  const size = containRect(picture, frame.width * PORTRAIT_WIDTH_SHARE, most, true);
+  const share = frame.height > frame.width ? UPRIGHT_PORTRAIT_WIDTH_SHARE : PORTRAIT_WIDTH_SHARE;
+  const size = containRect(picture, frame.width * share, most, true);
   const grow = 1 - ACTIVE_GROWTH + ACTIVE_GROWTH * active;
   const width = size.width * grow;
   const height = size.height * grow;

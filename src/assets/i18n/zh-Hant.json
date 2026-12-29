@@ -5083,7 +5083,11 @@
         "kind_adventure": "地下城探索",
         "kindHint_adventure": "進入樓層時、戰鬥開始和結束、命中與傷害的記錄",
         "kind_undo": "復原操作",
-        "kindHint_undo": "復原或重做角色卡數值的更改時"
+        "kindHint_undo": "復原或重做角色卡數值的更改時",
+        "kind_schedule": "日程",
+        "kindHint_schedule": "下次的候選日期和決定的日期",
+        "kind_stage": "進程通知",
+        "kindHint_stage": "密談開始"
       },
       "stampUse_line": "貼圖發言",
       "stampUse_reaction": "回應",
@@ -5320,7 +5324,8 @@
         "inviteExpires": "這個邀請在{{date}}之前有效。它決定的是已登入的人第一次進入時的身份",
         "deleteRoom": "刪除房間",
         "deleteRoomHint": "房間裡的所有人都會離開房間，房間會從伺服器上消失。只有房間的GM可以刪除",
-        "serverBehind": "房間伺服器是舊版本，部分功能不能使用。伺服器更新後就能使用"
+        "serverBehind": "房間伺服器是舊版本，部分功能不能使用。伺服器更新後就能使用",
+        "offline": "沒有連線到網際網路。可以準備桌面並儲存到檔案。連線後才能進入房間。"
       },
       "expel": {
         "act": "請出房間",
@@ -7690,6 +7695,25 @@
           "save": "匯出彙總",
           "hint": "把這個畫面的彙總以Markdown儲存"
         }
+      },
+      "watch": {
+        "title": "展示",
+        "hint": "做成一個連結就能讓任何人觀看的頁面",
+        "what": "產生只包含旁觀者可見內容的檔案。悄悄話、僅GM可見的內容和隱藏的內容都不會放入。放到某處並分享連結後，不使用Axe的人也能直接觀看。",
+        "renaming": "替換參加者的名字",
+        "toldAs": "代替「{{name}}」的名字",
+        "guest": "旁觀",
+        "withSound": "同時放入聲音",
+        "soundHint": "BGM和音效檔案會原樣放入，請只使用可以散布的音源。",
+        "write": "產生檔案",
+        "writing": "正在產生… {{percent}}%",
+        "written": "已產生（{{size}}MB）。請放到GitHub Pages等處。",
+        "failed": "無法產生展示用檔案",
+        "address": "存放位置的URL",
+        "badAddress": "請輸入以https://開頭的URL",
+        "copy": "複製觀看連結",
+        "copied": "已複製連結",
+        "notCopied": "無法複製"
       }
     },
     "ambience": {
@@ -8681,6 +8705,9 @@
       "alarm": {
         "title": "鬧鐘：{{title}}",
         "body": "時間到了"
+      },
+      "late": {
+        "title": "回合超過期限"
       }
     },
     "scenarioPack": {
@@ -8727,6 +8754,40 @@
         "replace": "替換房間",
         "pick": "選擇後新增",
         "leave": "取消"
+      },
+      "tabRound": "分發",
+      "round": {
+        "hint": "把目前房間匯出為別人可以開始的劇本。不包含聊天、參加者、棋子和卡牌的擁有者、手牌。",
+        "title": "標題（必填）",
+        "cover": "封面",
+        "chooseCover": "選擇封面",
+        "players": "人數（不含GM）",
+        "minutes": "時間（分鐘）",
+        "min": "下限",
+        "max": "上限",
+        "summary": "簡介",
+        "author": "作者",
+        "system": "遊戲規則",
+        "warnings": "需要注意的內容",
+        "firstScene": "第一個場景",
+        "noScene": "無",
+        "terms": "使用條件（能否直播等）",
+        "save": "作為劇本匯出",
+        "packing": "正在匯出…",
+        "tooLarge": "大小為{{size}}。最多可以分發100MB。請減少圖片或音樂",
+        "linkTitle": "製作連結",
+        "linkHint": "把匯出的zip放到GitHub Pages等處，貼上它的網址，就能得到開啟即可開始的連結。放在GitHub Releases的檔案無法讀取。",
+        "place": "放置zip的網址",
+        "makeLink": "製作連結",
+        "trying": "正在確認…",
+        "copy": "複製",
+        "copied": "已複製連結",
+        "wanting": {
+          "title": "寫上標題後即可匯出。",
+          "cover": "沒有封面。",
+          "firstScene": "沒有第一個場景。開始時會顯示目前的桌面。",
+          "sounds": "會包含音樂檔案。請確認是否有分發許可。"
+        }
       }
     },
     "shelf": {
@@ -9693,6 +9754,12 @@
           "way": "在「畫面的觀看方式」中選擇2D或桌上螢幕，然後在詳細設定中分別開關這3項。",
           "keywords": "2D 正上方 北 固定 不旋轉 底座 影子 名稱 狀態條 下方 俯視"
         },
+        "installApp": {
+          "name": "安裝為應用程式·離線打開",
+          "summary": "可以像應用程式一樣從主畫面或桌面打開。打開過一次後，沒有連線時也能準備桌面。",
+          "way": "連線打開過一次後，離線時也能用同一個網址打開。",
+          "keywords": "安裝 主畫面 離線 PWA 應用程式"
+        },
         "mobile": {
           "name": "在智慧型手機上使用",
           "summary": "在狹窄的畫面上，會切換為上面是桌面、下面是聊天的畫面。",
@@ -9726,6 +9793,12 @@
           "summary": "連線斷開，或與其他人的畫面不一致時，恢復的步驟。",
           "way": "按連線面板的「重新同步房間資料」或「重新連線」。網路狀況可以在小工具的「通訊品質」中查看。",
           "keywords": "斷開 重新連線 同步 不一致 網路 故障 緩慢"
+        },
+        "handheld": {
+          "name": "把手機當作手邊畫面",
+          "summary": "在讀取了QR碼的手機上，只顯示手牌、HP增減、指令板和HO。大家圍著一個畫面玩時也能用。",
+          "way": "「連接」面板裡的「連接手機」",
+          "keywords": "手機 QR碼 手牌 控制器 面對面 第二螢幕"
         },
         "character": {
           "name": "角色棋子",
@@ -10134,8 +10207,8 @@
         },
         "replay": {
           "name": "跑團記錄（重播）",
-          "summary": "記錄桌面上發生的事，可以重讀、播放、編輯並匯出為影片。",
-          "keywords": "重播 記錄 錄製 影片 MP4"
+          "summary": "記錄桌面上發生的事，可以重讀、播放、編輯、匯出為影片，或用連結給別人看。",
+          "keywords": "重播 記錄 錄製 影片 MP4 公開 分享 連結"
         },
         "mapImport": {
           "name": "匯入地圖檔案",
@@ -10170,6 +10243,64 @@
           "name": "地下城探索",
           "summary": "用1個按鈕進入地下城，與自動行動的敵人戰鬥。沒有GM也能玩。",
           "keywords": "地下城 探索 迷宮 冒險 自動戰鬥 敵人 怪物 單人 無GM"
+        },
+        "bugReport": {
+          "name": "回報問題",
+          "summary": "運作不正常時，產生包含版本、環境和最近錯誤的回報文字。不包含房間和參加者的名字。",
+          "keywords": "錯誤 故障 回報 意見 聯絡 bug issue github"
+        },
+        "scenarioLink": {
+          "name": "劇本連結",
+          "summary": "把目前房間匯出為劇本，做成開啟即可開始的連結來分發。不包含發言和擁有者。",
+          "way": "劇本部件面板中的「分發」",
+          "keywords": "分發 共享 公開 開始 範本 劇本 zip url"
+        },
+        "yoki": {
+          "name": "用Yoki的團準備",
+          "summary": "用在日程工具Yoki中定好的團，一次準備好房間名、日程、HO和棋子。",
+          "way": "在Yoki的團準備頁面，按下用Axe準備房間的按鈕。",
+          "keywords": "Yoki 日程 團 準備 角色卡 HO"
+        },
+        "scenarioList": {
+          "name": "尋找劇本",
+          "summary": "按人數、時間和文字尋找別人分發的劇本，並直接開始。",
+          "keywords": "尋找 清單 分發 官方 劇本 遊玩 初次"
+        },
+        "schedule": {
+          "name": "下次日程",
+          "summary": "提出候選日期，讓大家用○△×回答，決定下次遊玩的日子。也可以匯出到行事曆或Discord。",
+          "way": "聊天上方的點名・投票中的「下次日程」",
+          "keywords": "日程 預定 協調 行事曆 下次 什麼時候"
+        },
+        "safety": {
+          "name": "安全信號",
+          "summary": "難以繼續時，可以不署名地向所有人傳達「想停一下」。開始前也可以約定不出現的題材。",
+          "way": "選單「遊戲資源」中的「安全信號」",
+          "keywords": "安全 停止 中斷 休息 約定 雷區 X卡"
+        },
+        "campaign": {
+          "name": "戰役手冊",
+          "summary": "把連續劇情的記錄匯成一冊。結束一回時，會保留房間並產生梗概草稿；下一回可以從上次的結尾開始。",
+          "way": "選單「存檔與讀檔」中的「戰役手冊」",
+          "keywords": "戰役 連續 梗概 上回 記錄 日誌 成長 伏筆 系列"
+        },
+        "handout": {
+          "name": "角色手冊",
+          "summary": "為每個角色寫下所有人可見的正面和僅本人可見的背面並分發，還可以一併交給棋子和卡牌。也可用於劇本殺。",
+          "way": "選單「遊戲資源」中的「角色手冊」",
+          "keywords": "手冊 秘密 角色 分配 信封 劇本殺"
+        },
+        "stagePlan": {
+          "name": "進程表",
+          "summary": "把團分成階段，按時間推進。階段切換時，場景、朗讀、投票、開關會自動開始，還可以密談。",
+          "way": "選單「遊戲資源」中的「進程表」",
+          "keywords": "進程 時間表 計時 階段 密談 劇本殺"
+        },
+        "playByPost": {
+          "name": "花上好幾天遊玩",
+          "summary": "為每個回合設定期限，隔一段時間回來時，用一張卡片查看不在期間的發言和回合。在支援的伺服器上，即使關閉頁面也能收到通知。",
+          "way": "「房間設定」中「戰鬥」的「每個回合的期限」",
+          "keywords": "置桌 非同步 期限 截止 通知 推播 離開 長期"
         }
       }
     },
@@ -16502,6 +16633,633 @@
         "unact": "取消行動完畢"
       },
       "sideMoves": "更改{{name}}的順序"
+    },
+    "bugReport": {
+      "title": "回報問題",
+      "what": "發生了什麼",
+      "whatHint": "例：放置地形後，無法再拿起棋子",
+      "how": "怎樣會發生",
+      "howHint": "例：疊放三個地形，再把棋子放在最上面",
+      "sent": "一併告知的內容",
+      "again": "依目前狀態重新讀取",
+      "leftOut": "不會包含房間和參加者的名字、聊天、圖片、邀請連結和密碼。錯誤訊息中的名字和網址會替換為「●●」。不想告知的行請取消勾選。",
+      "facts": "環境",
+      "faults": "最近的警告和錯誤",
+      "noFaults": "開啟本頁後沒有出現警告或錯誤。",
+      "fact": {
+        "version": "Axe版本",
+        "connection": "連線方式",
+        "browser": "瀏覽器",
+        "screen": "畫面與繪製",
+        "language": "語言"
+      },
+      "transport": {
+        "skyway": "SkyWay",
+        "server": "房間伺服器"
+      },
+      "alone": "未進入房間",
+      "seats": "{{count}}人",
+      "github": "在GitHub上回報",
+      "elsewhere": "開啟回報頁面（同時複製文字）",
+      "copy": "複製文字",
+      "copied": "已複製",
+      "faultsShort": "內容過長，已去掉最早的{{count}}筆錯誤。要全部告知，請使用「複製文字」。",
+      "cut": "內容過長，已省略你所寫內容的後半部分。要全部告知，請使用「複製文字」。",
+      "neverSends": "Axe不會自行傳送任何內容。請在開啟的頁面中確認內容後自行傳送。"
+    },
+    "scenarioShare": {
+      "title": "劇本",
+      "askTitle": "要開啟劇本嗎",
+      "failedTitle": "無法開啟劇本",
+      "ask": "這是放在 {{site}} 的劇本。",
+      "askSized": "這是放在 {{site}} 的劇本，大小為{{size}}。",
+      "nothingYet": "按下「查看內容」之前，不會從該網站讀取任何內容。",
+      "fetching": "正在讀取（{{received}}）",
+      "unchanged": "桌面與開啟前相同。",
+      "forMaster": "供GM使用。以玩家身分參加的人，請向GM索取邀請連結。",
+      "masterOnly": "在這個房間裡只有GM可以開始。",
+      "look": "查看內容",
+      "start": "以GM身分開始",
+      "starting": "正在準備…",
+      "add": "加入目前房間",
+      "putBack": "恢復之前的桌面",
+      "putBackAsk": "收起劇本，恢復到開啟前的桌面。開始之後的變更會消失。",
+      "steps": "開始的步驟",
+      "step": {
+        "read": "閱讀劇本",
+        "room": "建立房間並分發邀請連結",
+        "scenes": "選擇場景推進"
+      },
+      "fact": {
+        "players": "人數",
+        "time": "時間",
+        "system": "規則",
+        "author": "作者",
+        "warnings": "注意",
+        "terms": "使用條件"
+      },
+      "span": "{{min}}～{{max}}",
+      "people": "{{count}}人",
+      "hours": "{{count}}小時",
+      "minutes": "{{count}}分鐘",
+      "problem": {
+        "blocked": "該網站不允許其他頁面讀取檔案，或者無法連線。請讓放置劇本的人改放到GitHub Pages之類的地方。",
+        "gone": "劇本檔案已經不在這裡了。請向分發連結的人確認。",
+        "refused": "放置劇本的網站沒有回傳檔案。請稍後再開啟。",
+        "tooLarge": "劇本太大。最多可以讀取100MB。",
+        "release": "瀏覽器無法讀取放在GitHub Releases的檔案。請讓分發連結的人放到GitHub Pages或儲存庫中。",
+        "unusable": "連結的格式不正確。請確認連結沒有被截斷。",
+        "noScenario": "檔案中沒有劇本。需要儲存房間得到的zip，或作為劇本匯出的zip。",
+        "unread": "無法讀取劇本。檔案可能已損壞。"
+      },
+      "stepShort": {
+        "read": "閱讀",
+        "room": "建立房間",
+        "scenes": "推進場景"
+      },
+      "list": {
+        "title": "尋找劇本",
+        "words": "按文字尋找",
+        "players": "人數",
+        "minutes": "可用時間",
+        "any": "不限",
+        "upTo": "{{count}}分鐘以內",
+        "fetching": "正在讀取清單…",
+        "failed": "無法讀取清單",
+        "again": "重新讀取",
+        "none": "還沒有劇本",
+        "noFit": "沒有符合的劇本",
+        "noFitHint": "請試著去掉人數或時間的條件。",
+        "open": "開啟",
+        "where": "{{site}} · {{size}}",
+        "about": "供GM開始的劇本清單。按下「開啟」後，會從該劇本的存放處讀取。"
+      },
+      "changed": "檔案內容與登記到清單時不同。可能是作者修改過，如果沒有頭緒，請不要開始。"
+    },
+    "schedule": {
+      "panel": "下次日程",
+      "usualTitle": "下次跑團",
+      "title": "標題",
+      "time": "開始時間",
+      "timeOf": "{{date}}的開始時間",
+      "monthBefore": "上個月",
+      "monthAfter": "下個月",
+      "picked": "候選（{{count}}/{{most}}）",
+      "pickHint": "按日曆上的日期即可加入候選。",
+      "takeOff": "從候選中去掉{{date}}",
+      "weekly": "把最後一個候選的星期幾連續加入{{weeks}}週",
+      "zone": "時間按你所在的地區（{{zone}}）顯示。",
+      "noneYet": "還沒有人詢問日程。",
+      "ask": "提出候選並詢問",
+      "again": "重新詢問",
+      "againAsk": "目前候選和大家的回答會消失。要重新詢問嗎？",
+      "date": "候選",
+      "you": "你",
+      "count": "統計",
+      "suitsAll": "所有人都能來",
+      "yourMark": "你對{{date}}的回答：{{mark}}",
+      "mark": {
+        "yes": "能來",
+        "maybe": "大概能來",
+        "no": "不能來",
+        "none": "未回答"
+      },
+      "settle": "確定",
+      "bestFirst": "按○的數量排序",
+      "restYes": "其餘全部選○",
+      "reopen": "重新決定",
+      "fromBefore": "你之前以「{{name}}」回答過。",
+      "goOn": "接著修改",
+      "calendarFile": "加入行事曆",
+      "google": "在Google日曆中開啟",
+      "discord": "複製Discord用的文字",
+      "copied": "已複製。會按查看者所在地區的時間顯示",
+      "keptHint": "決定的日期會與房間一起儲存。下次開啟時也會顯示在連線面板。",
+      "today": "就是今天",
+      "inNights": "還有{{count}}天",
+      "over": "這一天已經過去",
+      "asked": "「{{title}}」的候選日期已提出。請從選單的「下次日程」回答",
+      "settledSaid": "「{{title}}」定在 {{date}}",
+      "next": "下次 {{date}}・{{until}}"
+    },
+    "safety": {
+      "title": "安全信號",
+      "mark": "信號",
+      "button": "發出安全信號",
+      "give": {
+        "stop": "想先停一下",
+        "soften": "希望描寫輕一些",
+        "rest": "想休息"
+      },
+      "said": {
+        "stop": "先停一下吧",
+        "soften": "描寫輕一些吧",
+        "rest": "休息一下吧"
+      },
+      "saidHint": {
+        "stop": "有人發出了信號。請不要追問原因，離開目前的場面。",
+        "soften": "有人發出了信號。請把目前的場面輕輕帶過，或推進到下一幕。",
+        "rest": "有人發出了信號。請在合適的地方休息。"
+      },
+      "noName": "任何人的畫面都不會顯示是誰按的。",
+      "seeLines": "查看事先的約定",
+      "resume": "繼續",
+      "wait": "30秒後才能再次發出",
+      "use": "在這個房間使用安全信號",
+      "useHint": "開啟後，GM和PL的畫面邊緣會出現「信號」按鈕。由GM決定。",
+      "lines": "開始前的約定",
+      "linesHint": "可以不署名寫下不想遇到的題材。GM和PL都可以寫，所有人都能看。",
+      "treatmentLabel": "處理方式",
+      "treatment": {
+        "avoid": "不出現",
+        "veil": "模糊帶過"
+      },
+      "wordsLabel": "題材",
+      "wordsHint": "例：大群蟲子",
+      "add": "新增",
+      "none": "還沒有",
+      "takeOff": "刪除「{{words}}」",
+      "limits": "無法完全隱藏的事",
+      "limitsHint": "按下的人的名字不會留在畫面、聊天或記錄中。但能夠檢查通訊內容的人可以知道。只有兩個人的桌上，會知道是誰按的。",
+      "askToRead": "請所有人閱讀",
+      "asked": "請閱讀開始前的約定",
+      "askedRead": "查看",
+      "askedAll": "已通知所有人閱讀約定",
+      "unaware": "{{names}}的畫面既不會顯示按鈕，也不會顯示信號，因為他們使用的是舊版本的Axe。",
+      "limitsHintServer": "按下的人的名字不會留在畫面、聊天或記錄中，也不會傳送到其他參加者的裝置。只有兩個人的桌上，會知道是誰按的。"
+    },
+    "campaign": {
+      "title": "戰役手冊",
+      "unusable": "此瀏覽器設定為不保留網站資料，無法使用手冊。",
+      "toList": "返回手冊列表",
+      "name": "戰役名稱",
+      "nameHint": "例：霧之港",
+      "create": "新建手冊",
+      "none": "把連續劇情的記錄匯成一冊。取個名字新建後，可以保留每一回的劇情梗概和結束時的房間。",
+      "played": "{{count}}回",
+      "remove": "刪除「{{name}}」",
+      "removeConfirm": "將刪除「{{name}}」及其所有回和房間，無法復原。",
+      "keptHere": "手冊只保存在此瀏覽器中，不會傳送到房間或其他人。",
+      "now": "本回（第{{number}}回）",
+      "jot": "本回的個人備忘",
+      "jotHint": "個人備忘（不會交給其他人）",
+      "closeSession": "結束本回",
+      "part": {
+        "sessions": "以往各回",
+        "notes": "人物與伏筆"
+      },
+      "noSessions": "還沒有結束過的回。",
+      "handRound": "製作分發用zip",
+      "writeOut": "匯出整本手冊",
+      "handRoundHint": "分發用zip只包含劇情梗概、參加者、人物與伏筆。個人備忘、標為「僅自己」的內容、房間和角色卡數值不會放入。",
+      "readIn": "從zip讀取",
+      "read": "已將「{{name}}」加入手冊",
+      "notRead": "這不是戰役手冊的zip，或者無法保存",
+      "closed": "已結束本回",
+      "sessionTitle": "標題",
+      "sessionTitleHint": "例：燈塔之下",
+      "day": "遊玩日期",
+      "members": "參加者",
+      "memberJoin": "、",
+      "recapLabel": "劇情梗概",
+      "recapHint": "寫下本回發生的事",
+      "reading": "正在讀取記錄…",
+      "drafted": "已根據記錄產生草稿，不包含只有GM或部分人看到的內容。請修改。",
+      "notRecorded": "本回沒有記錄（重播），因此沒有草稿。",
+      "withRoom": "同時保留現在的房間（下一回可以「從此繼續」開啟）",
+      "keep": "寫入手冊",
+      "keeping": "正在寫入…",
+      "problem": {
+        "noSpace": "此瀏覽器的剩餘空間不足，無法結束本回。請刪除之前某回的房間，或取消「同時保留現在的房間」。",
+        "unusable": "無法寫入此瀏覽器，因此未能結束本回。",
+        "replay": "重播顯示在桌面上時，無法結束本回。"
+      },
+      "recap": {
+        "elapsed": "遊玩時間：{{hours}}小時{{minutes}}分",
+        "elapsedMinutes": "遊玩時間：{{minutes}}分",
+        "fought": "戰鬥持續到第{{rounds}}輪。",
+        "opened": "■ 開始",
+        "closed": "■ 最後",
+        "line": "{{name}}「{{text}}」"
+      },
+      "number": "第{{number}}回",
+      "noRecap": "還沒有劇情梗概。",
+      "memo": "個人備忘",
+      "growth": "與上一回相比變化的數值",
+      "more": "另有{{count}}項",
+      "goOn": "從此繼續",
+      "wentOn": "第{{number}}回從上一回的結尾開始",
+      "tell": "把梗概發到聊天",
+      "lastTime": "上回梗概",
+      "notTold": "無法在目前開啟的分頁發言",
+      "writeAgain": "修改",
+      "written": "完成",
+      "letGo": "只刪除房間",
+      "letGoConfirm": "將刪除第{{number}}回的房間以騰出空間。梗概會保留，但無法再從這一回繼續。",
+      "removeSession": "刪除這一回",
+      "removeSessionConfirm": "將刪除第{{number}}回及其房間，無法復原。",
+      "noteKind": {
+        "person": "人物",
+        "thread": "伏筆"
+      },
+      "noteHint": {
+        "person": "例：燈塔看守約翰",
+        "thread": "例：日誌被撕掉的一頁"
+      },
+      "addNote": "新增",
+      "noteState": "「{{name}}」的狀態",
+      "state": {
+        "person": {
+          "open": "登場中",
+          "settled": "已完成使命",
+          "gone": "已退場"
+        },
+        "thread": {
+          "open": "尚未回收",
+          "settled": "已回收",
+          "gone": "不再使用"
+        }
+      },
+      "takeOut": "刪除「{{name}}」",
+      "word": "「{{name}}」的備註",
+      "wordHint": "備註",
+      "secret": "僅自己（不放入分發用）",
+      "menu": "加入戰役手冊",
+      "noted": "已將「{{name}}」加入「{{book}}」",
+      "notNoted": "無法加入手冊",
+      "goOnConfirm": "將開啟第{{number}}回結束時的房間，現在的桌面會被它取代。",
+      "tookOut": "已刪除「{{name}}」"
+    },
+    "handout": {
+      "title": "角色手冊",
+      "add": "新增角色",
+      "newName": "角色{{number}}",
+      "draw": "抽籤決定",
+      "drew": "已抽籤為{{count}}人分配角色",
+      "drewNone": "沒有可分配的人或角色",
+      "letChoose": "讓本人選擇",
+      "stopChoosing": "結束選擇",
+      "dealAll": "全部分發（{{count}}）",
+      "unaware": "{{names}}使用的是舊版本的Axe，分發後也無法收到。",
+      "none": "新增角色，寫下正面和背面。分配給某人並按「分發」，背面只會送到那個人的畫面。",
+      "whoReads": "正面所有人都能看。背面只有GM和收到的本人能看。",
+      "seat": "「{{name}}」分給誰",
+      "nobody": "未分配",
+      "planned": "未分配（預定：{{name}}）",
+      "plannedSeat": "{{name}}（與預定的人同名）",
+      "gone": "{{name}}（已離開）",
+      "goneHint": "{{name}}不在房間裡。如果對方重新進入了，請再次分配並分發。",
+      "deal": "分發",
+      "dealAgain": "重新分發",
+      "name": "角色名稱",
+      "front": "正面（所有人可見）",
+      "back": "背面（僅本人和GM可見）",
+      "picture": "選擇圖片",
+      "pictureHint": "圖片會出現在房間的圖片列表中，其他人也可能找到。",
+      "things": "一併交給的棋子和卡牌",
+      "addChosen": "新增選取的物品（{{count}}）",
+      "thingsHint": "先在桌面上選取棋子或卡牌再按。分發後，棋子歸那個人所有，卡牌進入其手牌。",
+      "takeOut": "移除「{{name}}」",
+      "tell": "向所有人公開背面",
+      "untell": "取消公開背面",
+      "tellConfirm": "將讓所有人都能看到「{{name}}」的背面。",
+      "remove": "刪除這個角色",
+      "removeConfirm": "將刪除「{{name}}」，也會從收到的人的畫面上消失。",
+      "mine": "我的角色手冊",
+      "mineNone": "還沒有收到。收到時畫面上會出現信封。",
+      "others": "其他角色",
+      "choose": "選這個角色",
+      "chose": "已選擇「{{name}}」。GM的畫面確定後就會分配給你。",
+      "backMine": "只屬於你的背面",
+      "backTold": "已公開的背面",
+      "awaited": "背面的內容還沒有送到。GM在房間裡時就會送到。",
+      "arrived": "收到角色手冊",
+      "arrivedHint": "「{{name}}」的角色手冊已送到。",
+      "open": "拆開封印",
+      "openHint": "按下即可開啟。不會顯示在其他人的畫面上。",
+      "readAgain": "之後可以在選單的「角色手冊」中再次閱讀。"
+    },
+    "stagePlan": {
+      "title": "進程表",
+      "none": "用於分階段、按時間推進的團。排好階段並開始後，所有人的畫面會顯示階段名稱和剩餘時間。",
+      "noneYet": "還沒有進程表。",
+      "fromModel": "從範本建立",
+      "model": {
+        "murderMystery": "劇本殺",
+        "secretHandouts": "秘密手冊",
+        "rivals": "對抗型"
+      },
+      "step": {
+        "read": "閱讀",
+        "introduce": "自我介紹",
+        "search1": "調查1",
+        "talk1": "密談1",
+        "search2": "調查2",
+        "talk2": "密談2",
+        "discuss": "討論",
+        "vote": "投票",
+        "solution": "解決篇",
+        "explore": "探索",
+        "climax": "高潮",
+        "epilogue": "後日談",
+        "camp": "作戰會議",
+        "move": "行動",
+        "clash": "對決"
+      },
+      "whoDidIt": "兇手是誰？",
+      "add": "新增階段",
+      "newName": "階段{{number}}",
+      "clear": "全部刪除",
+      "clearConfirm": "將刪除進程表的所有階段。",
+      "start": "從頭開始",
+      "stop": "結束進程",
+      "whole": "共{{minutes}}分鐘",
+      "name": "階段名稱",
+      "minutes": "分",
+      "minutesOf": "「{{name}}」的分鐘數（0為不限時）",
+      "begin": "從這裡",
+      "again": "再來一次",
+      "more": "「{{name}}」的詳細設定",
+      "asItBegins": "開始時",
+      "whileItLasts": "進行期間",
+      "does": {
+        "scene": "套用場景",
+        "text": "傳送劇本文字",
+        "press": "觸發開關",
+        "vote": "開始投票"
+      },
+      "nothing": "不做任何事",
+      "gone": "找不到（{{name}}）",
+      "pressHint": "音效、發牌、開門等可以設定在開關裡，然後從這裡觸發。",
+      "voteTitle": "投票標題",
+      "voteChoices": "選項（每行一個，留空則為「是・否」）",
+      "voteSecret": "結束前隱藏答案",
+      "talks": "PL可以密談",
+      "rings": "時間到時發出聲音",
+      "earlier": "前移",
+      "later": "後移",
+      "remove": "刪除這個階段",
+      "tellsTalks": "用系統發言告知誰在和誰密談",
+      "whoSees": "PL也能看到階段的名稱和分鐘數。開始時做的事只顯示在GM的畫面上。",
+      "mayTalk": "可以密談",
+      "paused": "已暫停",
+      "pause": "停止計時",
+      "goOnRunning": "繼續計時",
+      "longer": "+1分",
+      "next": "下一個：{{name}}",
+      "finish": "結束進程",
+      "talk": "密談",
+      "talkBegin": "和他們談",
+      "talkEnd": "結束密談",
+      "busy": "密談中",
+      "nobody": "沒有可以交談的人",
+      "talkTab": "密談：{{names}}",
+      "talkBegan": "{{names}}開始了密談",
+      "missing": "因為找不到而跳過：{{names}}",
+      "join": "、",
+      "noVoters": "沒有可以回答的PL，因此未開始投票"
+    },
+    "watch": {
+      "ask": "要觀看重播嗎",
+      "askHint": "將從{{site}}讀取。按下之前不會連線到任何地方。",
+      "show": "觀看",
+      "fetching": "正在讀取… {{size}}MB",
+      "failed": "無法開啟重播",
+      "play": "播放",
+      "pause": "暫停",
+      "time": "播放位置",
+      "speed": "速度",
+      "marks": "標記",
+      "sound": "播放聲音",
+      "full": "全螢幕",
+      "style": {
+        "novel": "小說",
+        "tabletop": "桌面"
+      },
+      "problem": {
+        "blocked": "{{site}}不允許其他網站讀取，或無法連線。",
+        "gone": "{{site}}上已經沒有這個檔案。",
+        "refused": "{{site}}沒有提供這個檔案。",
+        "tooLarge": "檔案太大。",
+        "none": "這個檔案不是展示用的重播。",
+        "newer": "這是用新版本Axe製作的重播，請重新載入此頁面。",
+        "unusable": "連結不正確。",
+        "release": "瀏覽器無法讀取放在GitHub發行版中的檔案。請讓製作者改放到GitHub Pages等處。",
+        "broken": "檔案不完整或已損壞。"
+      }
+    },
+    "yoki": {
+      "title": "用Yoki的團準備房間",
+      "done": "房間準備好了",
+      "failed": "沒能接收Yoki的團",
+      "waiting": "正在等待Yoki的回應…",
+      "from": "來自 {{site}} 的「{{title}}」。",
+      "room": "房間名",
+      "date": "日程",
+      "noDate": "日期和時間還沒定",
+      "handouts": "HO",
+      "handoutCount": "{{count}}張（其中有秘密的 {{secrets}}張）",
+      "none": "沒有",
+      "pieces": "棋子",
+      "pieceCount": "角色卡 {{count}}張",
+      "noSheet": "還沒有提交",
+      "byHand": "{{site}}（無法用網址讀取）",
+      "anew": "準備一個新房間",
+      "onto": "打開以前房間的存檔，補上缺少的東西",
+      "unreadRoom": "這個檔案無法作為房間存檔讀取。",
+      "asks": "按下「準備」後，會連線到 {{sites}} 讀取角色卡。在那之前不會連線到任何地方。",
+      "asksNobody": "在按下「準備」之前不會產生任何東西。",
+      "and": "和",
+      "prepare": "準備",
+      "preparing": "正在準備…",
+      "laid": "寫入了 {{roles}}張 HO。",
+      "next": "HO由GM在所有人進入後分發。Yoki中的分配作為「預定」寫在上面。分發時，棋子會歸那個人所有。",
+      "again": "重新讀取",
+      "openRoom": "建立房間",
+      "seeHandouts": "查看HO",
+      "came": {
+        "made": "產生了 {{member}} 的棋子",
+        "kept": "{{member}} 的棋子之前就有",
+        "unsupported": "{{member}} 的角色卡無法用網址讀取。請在角色卡網站匯出棋子，再拖到桌面上",
+        "fetch-failed": "沒能連線到 {{member}} 的角色卡",
+        "unrecognized": "{{member}} 的角色卡不是可讀取的格式",
+        "failed": "沒能產生 {{member}} 的棋子"
+      },
+      "problem": {
+        "closed": "Yoki的頁面已關閉。請從Yoki重新打開。",
+        "silent": "Yoki沒有回應。請從Yoki重新打開。",
+        "unusable": "連結不正確。請從Yoki重新打開。",
+        "newer": "這個團來自更新版本的Yoki。如果重新整理本頁也打不開，請等待Axe更新。",
+        "unread": "沒能讀取團的內容。請從Yoki重新打開。"
+      },
+      "datedThere": "「{{title}}」的日程在Yoki中決定。",
+      "settleThere": "在Yoki中決定",
+      "logThere": "放置後的網址也可以貼到Yoki中這個團的記錄裡。",
+      "openThere": "打開Yoki的團"
+    },
+    "installApp": {
+      "title": "安裝為應用程式",
+      "why": "可以從主畫面直接打開。網址列會消失，桌面看起來更寬。",
+      "step": {
+        "share": "按Safari的「分享」",
+        "add": "選擇「加入主畫面」",
+        "open": "按主畫面上的Axe打開"
+      },
+      "kept": "主畫面上的Axe有自己的設定和自動儲存，與Safari分開。"
+    },
+    "handheld": {
+      "connect": "連接手機",
+      "joining": "正在進入「{{room}}」…",
+      "asking": "已進入「{{room}}」。正在等待要連接的畫面…",
+      "again": "重新連接",
+      "inTouch": "已連接",
+      "outOfTouch": "正在重新連接",
+      "pages": "手邊的畫面",
+      "page": {
+        "pieces": "棋子",
+        "hand": "手牌",
+        "palette": "指令板",
+        "notes": "HO"
+      },
+      "away": {
+        "used": "這個QR碼已經被別的手機讀取了。請在大畫面上重新顯示QR碼。",
+        "unknown": "這個QR碼已經不能用了。請在大畫面上重新顯示QR碼。",
+        "letGo": "大畫面那邊取消了連接。",
+        "noRoom": "沒找到房間。請確認房間是否開著。",
+        "unreadable": "沒能正確讀取QR碼。請再讀取一次。"
+      },
+      "step": "每次變化的數值",
+      "by": "每次{{count}}",
+      "less": "減少{{name}}",
+      "more": "增加{{name}}",
+      "noNumbers": "沒有可以增減的數值。",
+      "states": "狀態",
+      "rounds": "剩餘{{count}}R",
+      "noPiece": "還沒有你的棋子。棋子的主人變成你之後，會顯示在這裡。",
+      "noCards": "沒有手牌。",
+      "playUp": "正面打出",
+      "playDown": "蓋著打出",
+      "backToHand": "回到手牌",
+      "noLines": "還沒有發言。",
+      "noPalette": "{{name}}的指令板是空的。",
+      "noNotes": "沒有收到HO，也沒有可以閱讀的共用筆記。",
+      "untitled": "無標題筆記",
+      "ownTab": "自己的手機",
+      "dealTab": "給PL分配座位",
+      "what": "把手機變成只有手牌、HP增減、指令板和HO的手邊畫面。參加者人數不會增加。連接期間，手牌和HO的內容不會顯示在這個畫面上。",
+      "show": "顯示QR碼",
+      "readOwn": "請用手機相機讀取。{{minutes}}分鐘內只能連接一台。",
+      "readDealt": "請讓{{name}}用手機相機讀取。{{minutes}}分鐘內只能進入一台。",
+      "code": "連接手機的QR碼",
+      "copy": "複製連結",
+      "copied": "已複製連結",
+      "notCopied": "沒能複製",
+      "ownIn": "手機已連接",
+      "dealtIn": "{{name}}已進入",
+      "putDown": "斷開手機",
+      "dealWhat": "給沒有電腦的人分配只用手機的座位。適合大家圍著一個畫面玩的時候。",
+      "dealName": "名字",
+      "dealPieces": "交給對方的棋子",
+      "here": "在場",
+      "gone": "離開了",
+      "unread": "還沒讀取",
+      "needsRoom": "進入房間後才能使用。一個人玩時也請先建立房間。",
+      "notHere": "這個房間的伺服器還不支援手機畫面。",
+      "inHand": "正在手邊的手機上查看",
+      "showHere": "在這個畫面上看",
+      "hideHere": "在這個畫面上隱藏",
+      "mark": "手機",
+      "new": "有新內容",
+      "aroundHint": "每人拿一支手機，就能只在自己手中查看手牌和HO。"
+    },
+    "awayDigest": {
+      "title": "你不在的時候",
+      "since": "{{when}}之後發生的事。",
+      "lines": "發言",
+      "rolls": "骰子",
+      "whispers": "給你的密語",
+      "count": "{{count}}則",
+      "turn": "回合",
+      "read": "從上次看到的地方讀起"
+    },
+    "turnDue": {
+      "left": "還剩{{time}}",
+      "over": "超過{{time}}",
+      "minutes": "{{count}}分鐘",
+      "hours": "{{count}}小時",
+      "days": "{{count}}天",
+      "late": "{{name}}的回合已超過期限。",
+      "setting": "每個回合的期限",
+      "none": "無",
+      "hint": "超過期限也不會自動進入下一個。剩餘時間會變色，並通知GM。"
+    },
+    "push": {
+      "on": "關閉頁面時也接收此房間的通知",
+      "hint": "只通知自己的回合、密語、點名和投票。種類與上面所選的相同。",
+      "unsupported": "此瀏覽器無法在關閉頁面時接收通知。在iPhone和iPad上，請使用加入主畫面的Axe。",
+      "denied": "瀏覽器設定拒絕了通知。請在網站設定中允許。",
+      "quiet": "停止通知的時間",
+      "from": "開始停止的時刻",
+      "to": "結束停止的時刻",
+      "hour": "{{count}}點",
+      "words": "通知中也顯示發言內容",
+      "wordsHint": "鎖定的螢幕上也會顯示。",
+      "told": {
+        "turn": "輪到你了（{by}）",
+        "whisper": "{by}傳來了密語",
+        "called": "{by}叫了你的名字",
+        "asked": "投票或點名開始了（{by}）",
+        "late": "{by}的回合已超過期限",
+        "more": "另有{count}則",
+        "stop": "停止此房間的通知"
+      }
+    },
+    "keptRoom": {
+      "make": "作為長期房間（保留{{days}}天）",
+      "hint": "用於花上好幾天、各自在方便的時間遊玩。最後一人離開後保留{{days}}天，每當有人進入便重新計算。",
+      "is": "這是長期房間，最後一人離開後保留{{days}}天。",
+      "notices": "通知設定",
+      "full": "長期房間的數量已達上限。仍可建立普通房間。"
     }
   },
   "app": {
@@ -16648,7 +17406,8 @@
       "seatViewTabletop": "設為桌上螢幕",
       "seatViewIsometric": "以等距觀看",
       "seatViewFollow": "按推薦觀看",
-      "seatViewWidget": "觀看方式切換"
+      "seatViewWidget": "觀看方式切換",
+      "installApp": "安裝為應用程式"
     },
     "restoreWhileReplayBoard": "顯示記錄中的盤面期間，不能恢復上次的桌面。請先用「回到桌面」恢復",
     "saveWhileReplayBoard": "顯示記錄中的盤面期間，不能儲存房間。請先用「回到桌面」再儲存（錄製中請先插入或捨棄）",
@@ -16809,7 +17568,9 @@
     "voteStartSecret": "開始投票！({{title}}、截止之前不公開內容)",
     "secretAnswered": "已回答({{voted}}/{{total}})",
     "answered": "已回答",
-    "secretNotice": "截止之前，誰投了什麼會保持隱藏"
+    "secretNotice": "截止之前，誰投了什麼會保持隱藏",
+    "away": "現在不在的人",
+    "awayHint": "回來時可以回答。在所有人回答之前，投票會一直開放。"
   },
   "feature.dataElement": {
     "placeholderName": "名稱",

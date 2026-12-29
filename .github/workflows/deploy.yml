@@ -119,6 +119,9 @@ jobs:
           aws s3 cp dist/assets/login-callback.html "s3://$BUCKET/assets/login-callback.html" \
             --cache-control "public, max-age=0, must-revalidate" \
             --content-type "text/html; charset=utf-8"
+          aws s3 cp dist/sw.js "s3://$BUCKET/sw.js" \
+            --cache-control "public, max-age=0, must-revalidate" \
+            --content-type "text/javascript; charset=utf-8"
           # The translation files have no hash either and are replaced under the same names, so revalidate
           aws s3 cp dist/assets/i18n/ "s3://$BUCKET/assets/i18n/" \
             --recursive \

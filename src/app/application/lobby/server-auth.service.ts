@@ -1,12 +1,7 @@
 import { computed, DestroyRef, inject, Injectable, signal } from '@angular/core';
 import { ServerCredentials, ServerCredentialSource } from '@axe/core/network/connection';
 import { Network } from '@axe/core/network/network';
-import {
-  fetchLoginProviders,
-  LOGIN_CHANNEL,
-  ServerLogin,
-  ServerLoginError,
-} from '@axe/core/network/server/server-login';
+import { fetchLoginOffer, LOGIN_CHANNEL, ServerLogin, ServerLoginError } from '@axe/core/network/server/server-login';
 import { Account } from '@axe/core/network/server/server-protocol';
 import { STORAGE_KEYS } from '@axe/core/storage/storage-keys';
 import { generateUuid } from '@axe/core/util/uuid';
@@ -43,6 +38,7 @@ export class ServerAuthService implements ServerCredentialSource {
   private readonly _error = signal<string | null>(null);
   private readonly _errorContact = signal<string | null>(null);
   private readonly _providers = signal<string[] | null>(null);
+  private readonly _keptDays = signal<number | null>(null);
   /** Every account logged in while the page has been open, which a guest may never go by. */
   private readonly accountUserIds = new Set<string>();
 
@@ -63,6 +59,9 @@ export class ServerAuthService implements ServerCredentialSource {
     const providers = this._providers();
     return providers === null ? null : providers.length > 0;
   });
+
+  /** How many days the backend keeps a room for that is made for play over days; null where it keeps none so. */
+  readonly keptDays = this._keptDays.asReadonly();
 
   constructor() {
     this.destroyRef.onDestroy(() => this.channel?.close());
@@ -121,7 +120,9 @@ export class ServerAuthService implements ServerCredentialSource {
     const login = this.login;
     if (!login) return;
     try {
-      this._providers.set(await fetchLoginProviders(login.baseUrl));
+      const { providers, keptDays } = await fetchLoginOffer(login.baseUrl);
+      this._providers.set(providers);
+      this._keptDays.set(keptDays);
     } catch {
       // unknown until the backend answers
     }

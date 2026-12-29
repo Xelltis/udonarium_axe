@@ -46,13 +46,18 @@ import {
   CreateRoomResponse,
   DataMessage,
   EventContext,
+  type HandheldPass,
+  type HandheldWay,
   helloMessage,
   InviteMessage,
   inviteRequest,
   isRetryableError,
   Member,
   PONG,
+  PushRequest,
   readAssetUploadPolicy,
+  readKeptRooms,
+  readPushOffer,
   readServerMessage,
   SeenMessage,
   seenRequest,
@@ -222,6 +227,12 @@ export class ServerConnection implements Connection {
    */
   private accountSeat = false;
   private invite = '';
+  private handheld: HandheldPass | null = null;
+  private actsFor = '';
+  /** How many days the room stays for after the last one leaves, where it is kept for play over days. */
+  keptDays: number | null = null;
+  /** The key a browser is subscribed with to be told of the room while its page is closed. */
+  pushKey: string | null = null;
   /** How the room server takes pictures and sounds, from the welcome; none for a single PUT. */
   private assetUpload: AssetUploadPolicy | null = null;
   /**
@@ -373,6 +384,12 @@ export class ServerConnection implements Connection {
     this.credentialSource = source;
   }
 
+  /** The code a phone comes in by, and as whose second screen where it is one, for the room opened next. */
+  useHandheld(handheld: HandheldPass | null, actsFor: string): void {
+    this.handheld = handheld;
+    this.actsFor = handheld ? actsFor : '';
+  }
+
   /** An invitation for the room opened next, carried by its hello until the server lets it in. */
   useInvite(invite: string): void {
     this.invite = invite;
@@ -392,13 +409,18 @@ export class ServerConnection implements Connection {
   private async openAs(userId: string, roomId: string, roomName: string, password: string, roomKey?: string) {
     let credentials: ServerCredentials | null | undefined;
     try {
-      credentials = await this.credentialSource?.credentials();
+      // A phone is let in by its code, whoever its browser is logged in as.
+      credentials = this.handheld ? null : await this.credentialSource?.credentials();
     } catch (reason) {
       if (!this.stopped) this.fail(isBanned(reason) ? BANNED : SERVER_UNREACHABLE, 'the login could not be refreshed');
       return;
     }
+    const seatedAs = this.actsFor || (credentials?.userId ?? this.guestUserId(userId));
+    const code = this.handheld?.code;
     const peer = await this.makePeer(() =>
-      PeerContext.createRoom(credentials?.userId ?? this.guestUserId(userId), roomId, roomName, '')
+      code
+        ? PeerContext.createPhone(seatedAs, roomId, roomName, code)
+        : PeerContext.createRoom(seatedAs, roomId, roomName, '')
     );
     if (!peer || this.stopped) return;
     peer.password = password;
@@ -433,6 +455,8 @@ export class ServerConnection implements Connection {
     this.heardAnsweredAt = null;
     this.transcribing = null;
     this.voiceCarried = false;
+    this.keptDays = null;
+    this.pushKey = null;
     this.authority = null;
     this.welcomedVersion = null;
     this.rejectInviteWaiters('the connection closed');
@@ -556,11 +580,13 @@ export class ServerConnection implements Connection {
     return room && roomInfoOf(room);
   }
 
-  /** Creates a room on the server as whoever is logged in, sending the password only when there is one. */
-  createRoom(name: string, password: string): Promise<CreateRoomResponse> {
-    return this.asLoggedIn((accessToken) =>
-      createRoom(this.baseUrl, password.length > 0 ? { name, password } : { name }, accessToken)
-    );
+  /**
+   * Creates a room on the server as whoever is logged in, sending the password only when there is one,
+   * and to be kept for play over days where that is asked.
+   */
+  createRoom(name: string, password: string, isKept = false): Promise<CreateRoomResponse> {
+    const request = { name, ...(password.length > 0 ? { password } : {}), ...(isKept ? { kept: true as const } : {}) };
+    return this.asLoggedIn((accessToken) => createRoom(this.baseUrl, request, accessToken));
   }
 
   /** Deletes a room on the server as whoever is logged in, which only a GM of the room may. */
@@ -683,6 +709,7 @@ export class ServerConnection implements Connection {
         accessToken,
         invite: this.invite,
         idleMs: Date.now() - this.helloInputAt,
+        handheld: this.handheld ?? undefined,
         protocolVersion: this.helloVersion,
       })
     );
@@ -774,6 +801,8 @@ export class ServerConnection implements Connection {
     const roleBefore = this.everWelcomed ? this.role : message.role;
     this.role = message.role;
     this.keptServerRole = message.keptRole ?? null;
+    this.keptDays = readKeptRooms(message.kept)?.days ?? null;
+    this.pushKey = readPushOffer(message.push)?.key ?? null;
     this.clockOffset = message.serverTime - Date.now();
     this.assetUpload = readAssetUploadPolicy(message.assetUpload);
     // Taken before anybody hears the seat is in, so that what they do then may reach the room's
@@ -873,6 +902,16 @@ export class ServerConnection implements Connection {
   /** The room's transcription as the server last told of it; null where it transcribes none, or outside a room. */
   get transcription(): TranscriptionState | null {
     return this.transcribing;
+  }
+
+  /** Lets one phone in by a code this seat shows, or lets go of whoever came by it. */
+  askHandheld(code: string, way: HandheldWay, on: boolean): void {
+    if (this.welcomed) this.post({ type: 'handheld', code, way, on });
+  }
+
+  /** Has this browser told of the room while its page is closed, or no more. */
+  askPush(request: Omit<PushRequest, 'type'>): void {
+    if (this.welcomed) this.post({ type: 'push', ...request });
   }
 
   /** Asks the server to turn the room's transcription on or off, once the seat is in the room. */

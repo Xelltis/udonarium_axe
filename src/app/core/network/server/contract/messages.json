@@ -1,15 +1,15 @@
 {
-  "description": "封筒の例。client はサーバーが受け付けるもの、invalid はサーバーが bad-message で断るもの、server はサーバーが送る形（serverTime などの値は例。welcomeWithVoice は通話と文字起こしのある部屋のサーバー、welcomeWithVoiceOnly は通話だけのもの。voice・voiceWithoutTranscription・voiceStopped は、管理者が通話と文字起こしを許したとき、文字起こしだけを止めたとき、通話を止めたとき）",
+  "description": "封筒の例。client はサーバーが受け付けるもの、invalid はサーバーが bad-message で断るもの、server はサーバーが送る形（serverTime などの値は例。welcomeWithVoice は通話と文字起こしのある部屋のサーバー、welcomeWithVoiceOnly は通話だけのもの。voice・voiceWithoutTranscription・voiceStopped は、管理者が通話と文字起こしを許したとき、文字起こしだけを止めたとき、通話を止めたとき。helloHandheldScreen と helloHandheldSeat は、コードを読んだスマホが2つ目の画面として入るときと、自分の席として入るとき。handheldLetGo はコードの取り消し、pushNoMore は通知の宛先の取り消し。welcomeKept は置き卓、welcomeKeptWithPush はページを閉じている人へ通知もする部屋のサーバーのもの）",
   "client": {
     "hello": {
       "type": "hello",
-      "protocolVersion": 11,
+      "protocolVersion": 12,
       "peerId": "v35gKhXyZq9W8e7r6-",
       "userId": "8c5b7f0e-2c1d-4e3f-9a8b-7c6d5e4f3a2b"
     },
     "helloWithPassword": {
       "type": "hello",
-      "protocolVersion": 11,
+      "protocolVersion": 12,
       "peerId": "v35gKhXy7q9W8e7r6-Pa55w0r",
       "userId": "8c5b7f0e-2c1d-4e3f-9a8b-7c6d5e4f3a2b",
       "password": "secret"
@@ -76,7 +76,7 @@
     },
     "helloLoggedIn": {
       "type": "hello",
-      "protocolVersion": 11,
+      "protocolVersion": 12,
       "peerId": "QkSSnrXyZq9W8e7r6-",
       "userId": "acct_8c5b7f0e-2c1d-4e3f-9a8b-7c6d5e4f3a2b",
       "accessToken": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.…",
@@ -112,7 +112,7 @@
     },
     "helloLeftAlone": {
       "type": "hello",
-      "protocolVersion": 11,
+      "protocolVersion": 12,
       "peerId": "v35gKhXyZq9W8e7r6-",
       "userId": "8c5b7f0e-2c1d-4e3f-9a8b-7c6d5e4f3a2b",
       "idleMs": 1200000
@@ -126,6 +126,64 @@
     "transcriptionOff": {
       "type": "transcription",
       "on": false
+    },
+    "helloHandheldScreen": {
+      "type": "hello",
+      "protocolVersion": 12,
+      "peerId": "QkSSnrXyZq9W8e7r6-Ab3dE5f",
+      "userId": "acct_8c5b7f0e-2c1d-4e3f-9a8b-7c6d5e4f3a2b",
+      "handheld": {
+        "code": "7f3a9c1e5b2d4860",
+        "pass": "1d6c0b7e-93a2-4f58-b1c4-0a9e8d7c6b5a"
+      }
+    },
+    "helloHandheldSeat": {
+      "type": "hello",
+      "protocolVersion": 12,
+      "peerId": "v35gKhXyZq9W8e7r6-Cd7fG8h",
+      "userId": "8c5b7f0e-2c1d-4e3f-9a8b-7c6d5e4f3a2b",
+      "handheld": {
+        "code": "0b8d2f6a4c1e7395",
+        "pass": "1d6c0b7e-93a2-4f58-b1c4-0a9e8d7c6b5a"
+      }
+    },
+    "handheldScreen": {
+      "type": "handheld",
+      "code": "7f3a9c1e5b2d4860",
+      "way": "screen",
+      "on": true
+    },
+    "handheldSeat": {
+      "type": "handheld",
+      "code": "0b8d2f6a4c1e7395",
+      "way": "seat",
+      "on": true
+    },
+    "handheldLetGo": {
+      "type": "handheld",
+      "code": "7f3a9c1e5b2d4860",
+      "way": "screen",
+      "on": false
+    },
+    "push": {
+      "type": "push",
+      "endpoint": "https://fcm.googleapis.com/fcm/send/f0…",
+      "keys": {
+        "p256dh": "BNcRdreALRFXTkOOUHK1EtK2wtaz5Ry4YfYCA_0QTpQtUbVlUls0VJXg7A8u-Ts1XbjhazAkj7I99e8QcYP7DkM",
+        "auth": "tBHItJI5svbpez7KI4CCXg"
+      },
+      "wishes": {
+        "kinds": ["turn", "whisper", "called", "asked"],
+        "quietFrom": 23,
+        "quietTo": 7,
+        "zone": "Asia/Tokyo",
+        "words": false
+      }
+    },
+    "pushNoMore": {
+      "type": "push",
+      "endpoint": "https://fcm.googleapis.com/fcm/send/f0…",
+      "keys": null
     }
   },
   "invalid": [
@@ -160,7 +218,7 @@
     },
     {
       "type": "hello",
-      "protocolVersion": 11,
+      "protocolVersion": 12,
       "peerId": "a",
       "userId": "u",
       "accessToken": 1
@@ -170,7 +228,7 @@
     },
     {
       "type": "hello",
-      "protocolVersion": 11,
+      "protocolVersion": 12,
       "peerId": "a",
       "userId": "u",
       "idleMs": -1
@@ -191,12 +249,91 @@
       "type": "transcription",
       "on": true,
       "tab": ""
+    },
+    {
+      "type": "hello",
+      "protocolVersion": 12,
+      "peerId": "a",
+      "userId": "u",
+      "handheld": {
+        "code": "7f3a9c1e5b2d4860"
+      }
+    },
+    {
+      "type": "hello",
+      "protocolVersion": 12,
+      "peerId": "a",
+      "userId": "u",
+      "handheld": {
+        "code": "7f3a9c1e5b2d4860",
+        "pass": ""
+      }
+    },
+    {
+      "type": "handheld",
+      "code": "short",
+      "way": "screen",
+      "on": true
+    },
+    {
+      "type": "handheld",
+      "code": "7f3a9c1e5b2d4860",
+      "way": "table",
+      "on": true
+    },
+    {
+      "type": "handheld",
+      "code": "7f3a9c1e5b2d4860",
+      "way": "screen"
+    },
+    {
+      "type": "push",
+      "endpoint": "http://push.example/1",
+      "keys": null
+    },
+    {
+      "type": "push",
+      "endpoint": "https://fcm.googleapis.com/fcm/send/f0…",
+      "keys": {
+        "p256dh": "BNcRdreALRFXTkOOUHK1EtK2wtaz5Ry4YfYCA_0QTpQtUbVlUls0VJXg7A8u-Ts1XbjhazAkj7I99e8QcYP7DkM",
+        "auth": "tBHItJI5svbpez7KI4CCXg"
+      }
+    },
+    {
+      "type": "push",
+      "endpoint": "https://fcm.googleapis.com/fcm/send/f0…",
+      "keys": {
+        "p256dh": "BNcRdreALRFXTkOOUHK1EtK2wtaz5Ry4YfYCA_0QTpQtUbVlUls0VJXg7A8u-Ts1XbjhazAkj7I99e8QcYP7DkM",
+        "auth": "tBHItJI5svbpez7KI4CCXg"
+      },
+      "wishes": {
+        "kinds": ["turn", "whisper", "called", "asked"],
+        "quietFrom": 24,
+        "quietTo": 7,
+        "zone": "Asia/Tokyo",
+        "words": false
+      }
+    },
+    {
+      "type": "push",
+      "endpoint": "https://fcm.googleapis.com/fcm/send/f0…",
+      "keys": {
+        "p256dh": "BNcRdreALRFXTkOOUHK1EtK2wtaz5Ry4YfYCA_0QTpQtUbVlUls0VJXg7A8u-Ts1XbjhazAkj7I99e8QcYP7DkM",
+        "auth": "tBHItJI5svbpez7KI4CCXg"
+      },
+      "wishes": {
+        "kinds": ["lines"],
+        "quietFrom": 23,
+        "quietTo": 7,
+        "zone": "Asia/Tokyo",
+        "words": false
+      }
     }
   ],
   "server": {
     "welcome": {
       "type": "welcome",
-      "protocolVersion": 11,
+      "protocolVersion": 12,
       "peerId": "v35gKhXyZq9W8e7r6-",
       "authorityPeerId": "@authority",
       "role": "pl",
@@ -214,7 +351,7 @@
     },
     "welcomeWithUpload": {
       "type": "welcome",
-      "protocolVersion": 11,
+      "protocolVersion": 12,
       "peerId": "v35gKhXyZq9W8e7r6-",
       "authorityPeerId": "@authority",
       "role": "pl",
@@ -236,7 +373,7 @@
     },
     "welcomeWithVoice": {
       "type": "welcome",
-      "protocolVersion": 11,
+      "protocolVersion": 12,
       "peerId": "v35gKhXyZq9W8e7r6-",
       "authorityPeerId": "@authority",
       "role": "pl",
@@ -263,7 +400,7 @@
     },
     "welcomeWithVoiceOnly": {
       "type": "welcome",
-      "protocolVersion": 11,
+      "protocolVersion": 12,
       "peerId": "v35gKhXyZq9W8e7r6-",
       "authorityPeerId": "@authority",
       "role": "pl",
@@ -323,7 +460,7 @@
     "error": {
       "type": "error",
       "code": "protocol-mismatch",
-      "protocolVersion": 11
+      "protocolVersion": 12
     },
     "invite": {
       "type": "invite",
@@ -452,6 +589,84 @@
     },
     "voiceStopped": {
       "type": "voice"
+    },
+    "welcomeKept": {
+      "type": "welcome",
+      "protocolVersion": 12,
+      "peerId": "v35gKhXyZq9W8e7r6-",
+      "authorityPeerId": "@authority",
+      "role": "pl",
+      "keptRole": "pl",
+      "members": [
+        {
+          "peerId": "wB0fSVXyZq9W8e7r6-",
+          "userId": "acct_0f9e8d7c-6b5a-4938-2716-0504f3e2d1c0",
+          "role": "gm"
+        }
+      ],
+      "serverTime": 1792000000000,
+      "assetToken": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.…",
+      "assetTokenExpiresAt": 1792000900000,
+      "kept": {
+        "days": 30
+      }
+    },
+    "welcomeKeptWithPush": {
+      "type": "welcome",
+      "protocolVersion": 12,
+      "peerId": "v35gKhXyZq9W8e7r6-",
+      "authorityPeerId": "@authority",
+      "role": "pl",
+      "keptRole": "pl",
+      "members": [
+        {
+          "peerId": "wB0fSVXyZq9W8e7r6-",
+          "userId": "acct_0f9e8d7c-6b5a-4938-2716-0504f3e2d1c0",
+          "role": "gm"
+        }
+      ],
+      "serverTime": 1792000000000,
+      "assetToken": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.…",
+      "assetTokenExpiresAt": 1792000900000,
+      "kept": {
+        "days": 30
+      },
+      "push": {
+        "key": "BEl62iUYgUivxIkv69yViEuiBIa-Ib9-SkvMeAtA3LFgDzkrxZJjSgSnfckjBJuBkr3qBUYIHBQFLXYp5Nksh8U"
+      }
+    },
+    "welcomeWithHandheld": {
+      "type": "welcome",
+      "protocolVersion": 12,
+      "peerId": "v35gKhXyZq9W8e7r6-",
+      "authorityPeerId": "@authority",
+      "role": "pl",
+      "keptRole": "pl",
+      "members": [
+        {
+          "peerId": "wB0fSVXyZq9W8e7r6-",
+          "userId": "acct_0f9e8d7c-6b5a-4938-2716-0504f3e2d1c0",
+          "role": "gm"
+        },
+        {
+          "peerId": "QkSSnrXyZq9W8e7r6-Ab3dE5f",
+          "userId": "acct_8c5b7f0e-2c1d-4e3f-9a8b-7c6d5e4f3a2b",
+          "role": "pl",
+          "handheld": "screen"
+        }
+      ],
+      "serverTime": 1792000000000,
+      "assetToken": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.…",
+      "assetTokenExpiresAt": 1792000900000
+    },
+    "joinHandheld": {
+      "type": "join",
+      "member": {
+        "peerId": "v35gKhXyZq9W8e7r6-Cd7fG8h",
+        "userId": "8c5b7f0e-2c1d-4e3f-9a8b-7c6d5e4f3a2b",
+        "role": "pl",
+        "handheld": "seat"
+      }
     }
   }
 }

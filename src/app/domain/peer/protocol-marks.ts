@@ -10,7 +10,9 @@ export type ProtocolMark =
   | 'playLimitsProtocol'
   | 'doorLockProtocol'
   | 'adventureProtocol'
-  | 'partTurnProtocol';
+  | 'partTurnProtocol'
+  | 'safetyProtocol'
+  | 'handoutProtocol';
 
 /**
  * What this version says for every protocol it runs, in the order the marks are said. The zones are at
@@ -28,6 +30,8 @@ export const PROTOCOL_VERSIONS: Readonly<Record<ProtocolMark, string>> = {
   doorLockProtocol: '1',
   adventureProtocol: '2',
   partTurnProtocol: '1',
+  safetyProtocol: '1',
+  handoutProtocol: '1',
 };
 
 /** Every protocol this version runs, in the order the marks are said. */

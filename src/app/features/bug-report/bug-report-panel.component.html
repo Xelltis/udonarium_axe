@@ -1,0 +1,128 @@
+<div data-panel-ground class="text-ui-text bg-ui-elevated flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto p-3">
+  <label class="flex shrink-0 flex-col gap-1 text-[13px] font-semibold">
+    {{ 'feature.bugReport.what' | transloco }}
+    <textarea
+      name="bug-report-what"
+      rows="3"
+      class="border-ui-border-input bg-ui-input text-ui-text rounded-ui-sm m-0 w-full resize-y border border-solid px-2 py-1.5 text-[14px] font-normal"
+      data-testid="bug-report-what"
+      [placeholder]="'feature.bugReport.whatHint' | transloco"
+      [ngModel]="what()"
+      (ngModelChange)="what.set($event)"
+    ></textarea>
+  </label>
+  <label class="flex shrink-0 flex-col gap-1 text-[13px] font-semibold">
+    {{ 'feature.bugReport.how' | transloco }}
+    <textarea
+      name="bug-report-how"
+      rows="3"
+      class="border-ui-border-input bg-ui-input text-ui-text rounded-ui-sm m-0 w-full resize-y border border-solid px-2 py-1.5 text-[14px] font-normal"
+      data-testid="bug-report-how"
+      [placeholder]="'feature.bugReport.howHint' | transloco"
+      [ngModel]="how()"
+      (ngModelChange)="how.set($event)"
+    ></textarea>
+  </label>
+
+  <section class="flex shrink-0 flex-col">
+    <div class="flex items-center gap-2">
+      <h3 class="m-0 flex-1 text-[13px] font-semibold">{{ 'feature.bugReport.sent' | transloco }}</h3>
+      <button
+        type="button"
+        class="text-ui-accent m-0 cursor-pointer border-0 bg-transparent px-2 py-1 text-[12px] hover:underline hover:shadow-none"
+        data-testid="bug-report-again"
+        (click)="gather()"
+      >
+        {{ 'feature.bugReport.again' | transloco }}
+      </button>
+    </div>
+    <p class="text-ui-muted m-0 pb-1 text-xs/snug">{{ 'feature.bugReport.leftOut' | transloco }}</p>
+    @for (line of facts(); track line.said.label; let at = $index) {
+      <label
+        class="border-ui-border-panel flex cursor-pointer items-center gap-2 border-t border-solid py-1.5 text-[13px]"
+        data-testid="bug-report-fact"
+      >
+        <input
+          type="checkbox"
+          class="m-0 size-4 shrink-0 cursor-pointer [accent-color:var(--ui-accent)]"
+          [checked]="line.kept"
+          (change)="keepFact(at, $any($event.target).checked)"
+        />
+        <span class="w-28 shrink-0">{{ line.said.label }}</span>
+        <span class="text-ui-muted min-w-0 flex-1 wrap-anywhere">{{ line.said.value }}</span>
+      </label>
+    }
+  </section>
+
+  <section class="flex shrink-0 flex-col">
+    <h3 class="m-0 pb-1 text-[13px] font-semibold">{{ 'feature.bugReport.faults' | transloco }}</h3>
+    @for (line of faults(); track $index; let at = $index) {
+      <label
+        class="border-ui-border-panel flex cursor-pointer items-start gap-2 border-t border-solid py-1.5 text-[12px]"
+        data-testid="bug-report-fault"
+      >
+        <input
+          type="checkbox"
+          class="m-0 mt-0.5 size-4 shrink-0 cursor-pointer [accent-color:var(--ui-accent)]"
+          [checked]="line.kept"
+          (change)="keepFault(at, $any($event.target).checked)"
+        />
+        <span class="text-ui-muted min-w-0 flex-1 wrap-anywhere whitespace-pre-wrap">{{ line.said }}</span>
+      </label>
+    } @empty {
+      <p class="text-ui-muted m-0 text-[12px]">{{ 'feature.bugReport.noFaults' | transloco }}</p>
+    }
+  </section>
+</div>
+
+<div class="border-ui-border-panel text-ui-text bg-ui-elevated flex shrink-0 flex-col gap-2 border-t border-solid p-3">
+  @if (address(); as to) {
+    @if (to.faultsLeftOut > 0) {
+      <p class="text-ui-muted m-0 text-xs/snug" data-testid="bug-report-shortened">
+        {{ 'feature.bugReport.faultsShort' | transloco: { count: to.faultsLeftOut } }}
+      </p>
+    }
+    @if (to.cut) {
+      <p class="text-ui-muted m-0 text-xs/snug" data-testid="bug-report-cut">
+        {{ 'feature.bugReport.cut' | transloco }}
+      </p>
+    }
+  }
+  <div class="flex flex-wrap items-center gap-2">
+    @if (address(); as to) {
+      @if (saysSomething()) {
+        <a
+          class="rounded-ui-sm bg-ui-accent-solid inline-flex items-center gap-1 px-3 py-1.75 text-[13px] font-semibold text-white no-underline hover:opacity-85"
+          target="_blank"
+          rel="noopener noreferrer"
+          data-testid="bug-report-open"
+          [href]="to.url"
+          (click)="leaveFor()"
+        >
+          <i class="material-icons text-[16px]!" aria-hidden="true">open_in_new</i>
+          {{ (fillsIn() ? 'feature.bugReport.github' : 'feature.bugReport.elsewhere') | transloco }}
+        </a>
+      } @else {
+        <span
+          class="rounded-ui-sm bg-ui-accent-solid inline-flex cursor-not-allowed items-center gap-1 px-3 py-1.75 text-[13px] font-semibold text-white opacity-40"
+          aria-disabled="true"
+          data-testid="bug-report-not-yet"
+        >
+          <i class="material-icons text-[16px]!" aria-hidden="true">open_in_new</i>
+          {{ (fillsIn() ? 'feature.bugReport.github' : 'feature.bugReport.elsewhere') | transloco }}
+        </span>
+      }
+    }
+    <button
+      type="button"
+      class="border-ui-border-input bg-ui-input text-ui-text hover:bg-ui-hover rounded-ui-sm m-0 inline-flex cursor-pointer items-center gap-1 border border-solid px-3 py-1.5 text-[13px] hover:shadow-none disabled:cursor-not-allowed disabled:opacity-40"
+      data-testid="bug-report-copy"
+      [disabled]="!saysSomething()"
+      (click)="copy()"
+    >
+      <i class="material-icons text-[16px]!" aria-hidden="true">{{ copied() ? 'check' : 'content_copy' }}</i>
+      {{ (copied() ? 'feature.bugReport.copied' : 'feature.bugReport.copy') | transloco }}
+    </button>
+  </div>
+  <p class="text-ui-muted m-0 text-xs/snug">{{ 'feature.bugReport.neverSends' | transloco }}</p>
+</div>

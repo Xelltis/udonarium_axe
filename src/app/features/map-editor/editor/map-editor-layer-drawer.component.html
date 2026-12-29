@@ -16,6 +16,7 @@
       </button>
       @if (addLayerMenuOpen()) {
         <div
+          appStaysInView
           class="bg-ui-elevated border-ui-border-panel rounded-ui absolute right-0 z-10 flex flex-col border border-solid"
         >
           @for (kind of layerKinds; track kind) {

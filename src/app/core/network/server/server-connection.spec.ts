@@ -1962,6 +1962,49 @@ describe('ServerConnection', () => {
     await vi.waitFor(() => expect(connection.keptRole).toBe('gm'));
   });
 
+  it('knows how long the room is kept and the key to be told of it by, and forgets both as it leaves', async () => {
+    const socket = await openRoom();
+    socket.accept();
+    const welcome = {
+      type: 'welcome',
+      protocolVersion: PROTOCOL_VERSION,
+      peerId: connection.peerId,
+      authorityPeerId: AUTHORITY_PEER_ID,
+      role: 'pl',
+      members: [],
+      serverTime: Date.now(),
+      assetToken: 'asset-1',
+      assetTokenExpiresAt: Date.now() + 15 * 60_000,
+    };
+    connection.askPush({ endpoint: 'https://push.example/1', keys: null });
+    socket.deliver({ ...welcome, kept: { days: 30 }, push: { key: 'BPub' } });
+    await vi.waitFor(() => expect([connection.keptDays, connection.pushKey]).toEqual([30, 'BPub']));
+
+    connection.askPush({ endpoint: 'https://push.example/2', keys: null });
+    connection.askHandheld('code-1', 'seat', true);
+    const frames = (await writtenFrames(socket)).slice(1);
+    expect(frames).toEqual([
+      { type: 'push', endpoint: 'https://push.example/2', keys: null },
+      { type: 'handheld', code: 'code-1', way: 'seat', on: true },
+    ]);
+    connection.close();
+    expect([connection.keptDays, connection.pushKey]).toEqual([null, null]);
+  });
+
+  it('comes in by the code of a phone as whoever showed it, with no login of its own', async () => {
+    const credentials = vi.fn(async () => ({ userId: 'acct_other', accessToken: 'token' }));
+    connection.useCredentials({ credentials, isAccountUserId: () => false } as never);
+    connection.useHandheld({ code: 'code-1', pass: 'mine' }, 'acct_host');
+    const socket = await openRoom();
+    socket.accept();
+    await vi.waitFor(async () => expect(await writtenFrames(socket)).toHaveLength(1));
+    const [hello] = await socket.frames();
+    expect(hello).toMatchObject({ userId: 'acct_host', handheld: { code: 'code-1', pass: 'mine' } });
+    expect(hello).not.toHaveProperty('accessToken');
+    expect(credentials).not.toHaveBeenCalled();
+    expect(connection.peerId).toMatch(/-[0-9A-Za-z]{7}$/);
+  });
+
   it('tells of the kept role changed though the role stays, as a GM makes a seat that watches a guest', async () => {
     const socket = await openRoom();
     socket.accept();

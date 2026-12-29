@@ -3,11 +3,13 @@ import {
   CHAT_PORTRAIT_LOADER,
   CONFIRM_DIALOG_LOADER,
   CONTEXT_MENU_LOADER,
+  FAULT_REPORT_OPENER,
   FOUR_WAY_RADIAL_MENU_LOADER,
   LOAD_FAILURE_NOTICE,
 } from '@axe/application/ui/overlay-components';
 import { PANEL_DOCK_DRIVER_LOADER } from '@axe/application/ui/panel-dock-driver';
 import { ReloadNoticeService } from '@axe/application/ui/reload-notice.service';
+import { RoomPanelService } from '@axe/features/panels/room-panel.service';
 import { TOOLTIP_PANEL_LOADER } from '@axe/ui/directives/tooltip.directive';
 
 /**
@@ -34,6 +36,13 @@ export const OVERLAY_PROVIDERS: Provider[] = [
       ),
   },
 
+  {
+    provide: FAULT_REPORT_OPENER,
+    useFactory: () => {
+      const injector = inject(Injector);
+      return () => injector.get(RoomPanelService).show('bugReport');
+    },
+  },
   {
     provide: PANEL_DOCK_DRIVER_LOADER,
     useFactory: () => {

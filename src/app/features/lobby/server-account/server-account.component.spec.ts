@@ -1,6 +1,7 @@
 import { computed, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { ServerAuthService } from '@axe/application/lobby/server-auth.service';
+import { PushNoticeService } from '@axe/application/push/push-notice.service';
 import { Account } from '@axe/core/network/server/server-protocol';
 import { ServerAccountComponent } from '@axe/features/lobby/server-account/server-account.component';
 import { TEST_PROVIDERS } from '@axe/testing/test-providers';
@@ -49,13 +50,15 @@ describe('ServerAccountComponent', () => {
     expect(find(element, 'server-account-name')).toBeNull();
   });
 
-  it('shows who is logged in, and logs out', () => {
+  it('shows who is logged in, and logs out once no room tells this browser of anything any more', async () => {
+    const turnOffAll = vi.spyOn(TestBed.inject(PushNoticeService), 'turnOffAll');
     account.set({ userId: 'acct_1', name: 'Kai', avatarUrl: null });
     const element = render().nativeElement as HTMLElement;
 
     expect(find(element, 'server-account-name')!.textContent).toContain('Kai');
     find(element, 'server-account-logout')!.click();
-    expect(auth.logout).toHaveBeenCalled();
+    await vi.waitFor(() => expect(auth.logout).toHaveBeenCalledOnce());
+    expect(turnOffAll).toHaveBeenCalledOnce();
   });
 
   it('asks again before deleting the account', () => {

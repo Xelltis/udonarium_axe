@@ -1,0 +1,89 @@
+@if (why(); as why) {
+  <section class="m-auto flex max-w-sm flex-col items-center gap-4 p-6 text-center">
+    <i class="material-icons text-ui-warning text-[48px]!" aria-hidden="true">phonelink_off</i>
+    <p class="m-0 text-base/relaxed" role="alert" data-testid="handheld-away">
+      {{ 'feature.handheld.away.' + why | transloco }}
+    </p>
+    @if (why === 'noRoom') {
+      <button
+        type="button"
+        class="rounded-ui bg-ui-accent-solid m-0 min-h-12 cursor-pointer border-0 px-6 text-[16px] font-semibold text-white hover:shadow-none"
+        (click)="reload()"
+      >
+        {{ 'feature.handheld.again' | transloco }}
+      </button>
+    }
+  </section>
+} @else if (!join.isIn()) {
+  <section class="m-auto flex max-w-sm flex-col items-center gap-3 p-6 text-center" role="status">
+    <i class="material-icons text-ui-accent animate-pulse text-[48px]!" aria-hidden="true">smartphone</i>
+    <p class="m-0 text-base/relaxed" data-testid="handheld-joining">
+      {{
+        (join.state().at === 'asking' ? 'feature.handheld.asking' : 'feature.handheld.joining')
+          | transloco: { room: seat.link?.roomName }
+      }}
+    </p>
+  </section>
+} @else {
+  <header
+    class="border-ui-border-panel bg-ui-surface flex shrink-0 items-center gap-2.5 border-b border-solid px-3 pt-[max(8px,env(safe-area-inset-top))] pb-2"
+  >
+    @if (me().url; as url) {
+      <img class="size-9 shrink-0 rounded-full object-cover object-top" alt="" [src]="url | safe: 'resourceUrl'" />
+    }
+    <strong class="min-w-0 flex-1 truncate text-[16px]" data-testid="handheld-name">{{ me().name }}</strong>
+    <span
+      class="flex shrink-0 items-center gap-1 text-[13px]"
+      role="status"
+      data-testid="handheld-touch"
+      [attr.data-in-touch]="join.isInTouch() ? '' : null"
+      [class]="join.isInTouch() ? 'text-ui-muted' : 'text-ui-warning'"
+    >
+      <i class="material-icons text-[18px]!" aria-hidden="true">{{ join.isInTouch() ? 'link' : 'link_off' }}</i>
+      {{ (join.isInTouch() ? 'feature.handheld.inTouch' : 'feature.handheld.outOfTouch') | transloco }}
+    </span>
+  </header>
+  <main class="flex min-h-0 flex-1 flex-col">
+    @switch (page()) {
+      @case ('pieces') {
+        <handheld-pieces class="contents" />
+      }
+      @case ('hand') {
+        <handheld-hand class="contents" />
+      }
+      @case ('palette') {
+        <handheld-palette class="contents" />
+      }
+      @case ('notes') {
+        <handheld-notes class="contents" />
+      }
+    }
+  </main>
+  <nav
+    class="border-ui-border-panel bg-ui-surface grid shrink-0 grid-cols-4 border-t border-solid pb-[env(safe-area-inset-bottom)]"
+    [attr.aria-label]="'feature.handheld.pages' | transloco"
+  >
+    @for (one of pages; track one.id) {
+      <button
+        type="button"
+        class="text-ui-muted aria-[current=page]:text-ui-accent aria-[current=page]:bg-ui-accent-bg m-0 flex h-16 cursor-pointer flex-col items-center justify-center gap-0.5 rounded-none border-0 bg-transparent p-0 text-[12px] hover:shadow-none"
+        [attr.data-testid]="'handheld-page-' + one.id"
+        [attr.aria-current]="page() === one.id ? 'page' : null"
+        (click)="page.set(one.id)"
+      >
+        <span class="relative">
+          <i class="material-icons text-[24px]!" aria-hidden="true">{{ one.icon }}</i>
+          @if (one.id === 'notes' && hasNew()) {
+            <span
+              class="bg-ui-danger absolute -top-0.5 -right-1 size-2.5 rounded-full"
+              role="img"
+              data-testid="handheld-new"
+              [attr.aria-label]="'feature.handheld.new' | transloco"
+            ></span>
+          }
+        </span>
+        {{ 'feature.handheld.page.' + one.id | transloco }}
+      </button>
+    }
+  </nav>
+}

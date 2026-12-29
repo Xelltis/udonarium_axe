@@ -10,9 +10,11 @@
   />
 </label>
 @if (notices.state() === 'unsupported') {
-  <p class="text-ui-dim m-0 py-1 text-[11px]" data-testid="away-notice-unsupported">
-    {{ 'feature.soundSettings.notice.unsupported' | transloco }}
-  </p>
+  @if (push.state() === 'absent') {
+    <p class="text-ui-dim m-0 py-1 text-[11px]" data-testid="away-notice-unsupported">
+      {{ 'feature.soundSettings.notice.unsupported' | transloco }}
+    </p>
+  }
 } @else {
   <label class="flex cursor-pointer items-center justify-between gap-2 py-1">
     <span class="text-ui-muted flex-1 text-[12px]">{{ 'feature.soundSettings.notice.browser' | transloco }}</span>
@@ -29,27 +31,90 @@
     <p class="text-ui-danger m-0 py-1 text-[11px]" data-testid="away-notice-denied">
       {{ 'feature.soundSettings.notice.denied' | transloco }}
     </p>
-  } @else if (preference.setting().browser) {
-    <div
-      class="border-ui-border-panel ml-1 flex flex-col border-l border-solid pl-3"
-      role="group"
-      data-testid="away-notice-kinds"
-      [attr.aria-label]="'feature.soundSettings.notice.kindsLabel' | transloco"
-    >
-      @for (kind of kinds; track kind) {
-        <label class="flex cursor-pointer items-center justify-between gap-2 py-1">
-          <span class="text-ui-muted flex-1 text-[12px]">{{
-            'feature.soundSettings.notice.kind.' + kind | transloco
-          }}</span>
-          <input
-            type="checkbox"
-            class="m-0 size-3.5 cursor-pointer [accent-color:var(--ui-accent)]"
-            [name]="'away-notice-' + kind"
-            [checked]="preference.setting().kinds[kind]"
-            (change)="preference.setKind(kind, $any($event.target).checked)"
-          />
-        </label>
-      }
-    </div>
   }
+}
+@if (push.state() !== 'absent') {
+  <label class="flex cursor-pointer items-center justify-between gap-2 py-1">
+    <span class="text-ui-muted flex-1 text-[12px]">{{ 'feature.push.on' | transloco }}</span>
+    <input
+      type="checkbox"
+      name="push-on"
+      class="m-0 size-3.5 cursor-pointer [accent-color:var(--ui-accent)] disabled:cursor-not-allowed"
+      [checked]="push.state() === 'on'"
+      [disabled]="push.state() === 'unsupported' || push.state() === 'denied'"
+      (change)="turnPush($any($event.target).checked)"
+    />
+  </label>
+  @if (push.state() === 'unsupported' || push.state() === 'denied') {
+    <p class="text-ui-dim m-0 py-1 text-[11px]/relaxed" data-testid="push-not-able">
+      {{ 'feature.push.' + push.state() | transloco }}
+    </p>
+  }
+}
+@if (isNoticing()) {
+  <div
+    class="border-ui-border-panel ml-1 flex flex-col border-l border-solid pl-3"
+    role="group"
+    data-testid="away-notice-kinds"
+    [attr.aria-label]="'feature.soundSettings.notice.kindsLabel' | transloco"
+  >
+    @for (kind of kinds; track kind) {
+      <label class="flex cursor-pointer items-center justify-between gap-2 py-1">
+        <span class="text-ui-muted flex-1 text-[12px]">{{
+          'feature.soundSettings.notice.kind.' + kind | transloco
+        }}</span>
+        <input
+          type="checkbox"
+          class="m-0 size-3.5 cursor-pointer [accent-color:var(--ui-accent)]"
+          [name]="'away-notice-' + kind"
+          [checked]="preference.setting().kinds[kind]"
+          (change)="preference.setKind(kind, $any($event.target).checked)"
+        />
+      </label>
+    }
+  </div>
+}
+@if (push.state() === 'on') {
+  <div class="mt-1 flex flex-col gap-1.5" data-testid="push-manner">
+    <p class="text-ui-dim m-0 text-[11px]/relaxed">{{ 'feature.push.hint' | transloco }}</p>
+    <div class="flex flex-wrap items-center gap-1.5">
+      <span class="text-ui-muted min-w-32 flex-1 text-[12px]">{{ 'feature.push.quiet' | transloco }}</span>
+      <select
+        name="push-quiet-from"
+        class="rounded-ui-sm border-ui-border-panel bg-ui-input text-ui-text border border-solid px-1 py-0.5 text-[12px]"
+        [attr.aria-label]="'feature.push.from' | transloco"
+        [ngModel]="push.manner().quietFrom"
+        (ngModelChange)="push.setManner({ quietFrom: $event })"
+      >
+        @for (hour of hours; track hour) {
+          <option [ngValue]="hour">{{ 'feature.push.hour' | transloco: { count: hour } }}</option>
+        }
+      </select>
+      <span class="text-ui-muted text-[12px]" aria-hidden="true">〜</span>
+      <select
+        name="push-quiet-to"
+        class="rounded-ui-sm border-ui-border-panel bg-ui-input text-ui-text border border-solid px-1 py-0.5 text-[12px]"
+        [attr.aria-label]="'feature.push.to' | transloco"
+        [ngModel]="push.manner().quietTo"
+        (ngModelChange)="push.setManner({ quietTo: $event })"
+      >
+        @for (hour of hours; track hour) {
+          <option [ngValue]="hour">{{ 'feature.push.hour' | transloco: { count: hour } }}</option>
+        }
+      </select>
+    </div>
+    <label class="flex cursor-pointer items-center justify-between gap-2">
+      <span class="text-ui-muted flex-1 text-[12px]"
+        >{{ 'feature.push.words' | transloco }}
+        <span class="text-ui-dim block text-[11px]">{{ 'feature.push.wordsHint' | transloco }}</span></span
+      >
+      <input
+        type="checkbox"
+        name="push-words"
+        class="m-0 size-3.5 cursor-pointer [accent-color:var(--ui-accent)]"
+        [checked]="push.manner().showsWords"
+        (change)="push.setManner({ showsWords: $any($event.target).checked })"
+      />
+    </label>
+  </div>
 }

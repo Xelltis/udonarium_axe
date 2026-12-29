@@ -1,7 +1,9 @@
+import { signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { ChatMessageService } from '@axe/application/chat/chat-message.service';
 import { TRANSLATE_FN } from '@axe/application/i18n/translate.token';
 import { SnackbarService } from '@axe/application/ui/snackbar.service';
+import { type AwaySeat, AwaySeatsService } from '@axe/application/vote/away-seats.service';
 import { VoteService } from '@axe/application/vote/vote.service';
 import { Network } from '@axe/core/network/network';
 import { PeerCursor } from '@axe/domain/peer/peer-cursor';
@@ -256,5 +258,24 @@ describe('VoteMenuComponent', () => {
       await fixture.whenStable();
       expect(component.selectedList()).toEqual(['row-peer']);
     });
+  });
+
+  it('asks those who are not here only at a table that waits for them, and only where they are ticked', async () => {
+    const seats = signal<readonly AwaySeat[]>([]);
+    vi.spyOn(TestBed.inject(AwaySeatsService), 'seats').mockImplementation(() => seats());
+    PeerCursor.createMyCursor().role = PeerRole.GameMaster;
+    fixture.detectChanges();
+    const root = fixture.nativeElement as HTMLElement;
+    expect(root.querySelector('[data-testid="vote-menu-away"]')).toBeNull();
+
+    seats.set([{ peerId: 'mina-peer', name: '三島' }]);
+    await fixture.whenStable();
+    fixture.detectChanges();
+    expect(root.querySelector('[data-testid="vote-menu-away"]')!.textContent).toContain('三島');
+    expect(component.selectedList()).toEqual([]);
+    const box = root.querySelector<HTMLInputElement>('input[name="vote-away-mina-peer"]')!;
+    box.checked = true;
+    box.dispatchEvent(new Event('change'));
+    expect(component.selectedList()).toEqual(['mina-peer']);
   });
 });

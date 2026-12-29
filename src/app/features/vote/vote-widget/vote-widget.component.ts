@@ -1,6 +1,7 @@
 import { ChangeDetectionStrategy, Component, computed, DestroyRef, inject, signal, viewChild } from '@angular/core';
 import { ObjectChangeService } from '@axe/application/sync/object-change.service';
 import { WIDGET_VOTE } from '@axe/application/ui/widget-place';
+import { AwaySeatsService } from '@axe/application/vote/away-seats.service';
 import { VoteService } from '@axe/application/vote/vote.service';
 import { ObjectStore } from '@axe/core/sync/object-store';
 import { PeerCursor } from '@axe/domain/peer/peer-cursor';
@@ -37,6 +38,7 @@ export class VoteWidgetComponent {
    * comes unfolded with each vote.
    */
   protected readonly dockHead: DockToolHead = { icon: 'how_to_vote', label: 'feature.vote.vote', unfoldsAnew: true };
+  private readonly awaySeats = inject(AwaySeatsService);
   private readonly destroyRef = inject(DestroyRef);
   private readonly toolDock = viewChild(ToolDockDirective);
 
@@ -121,6 +123,7 @@ export class VoteWidgetComponent {
 
   /** How the seat a row is for is shown. */
   protected faceOf(peerId: string): PeerFace {
-    return peerFaceOf(peerId);
+    const face = peerFaceOf(peerId);
+    return face.name ? face : { ...face, name: this.awaySeats.nameOf(peerId) };
   }
 }

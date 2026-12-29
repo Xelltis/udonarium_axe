@@ -3,6 +3,7 @@ import { ChatMessageService } from '@axe/application/chat/chat-message.service';
 import { encodeI18nList, encodeI18nMessage } from '@axe/application/i18n/i18n-message';
 import { TRANSLATE_FN } from '@axe/application/i18n/translate.token';
 import { RolePermissionService } from '@axe/application/permission/role-permission.service';
+import { Network } from '@axe/core/network/network';
 import { ObjectStore } from '@axe/core/sync/object-store';
 import { PeerCursor } from '@axe/domain/peer/peer-cursor';
 import { canRoleEdit } from '@axe/domain/peer/peer-role';
@@ -66,7 +67,8 @@ export class VoteService {
    */
   mayBeAsked(peerId: string): boolean {
     const seat = PeerCursor.findByPeerId(peerId);
-    return !seat || canRoleEdit(seat.role);
+    // A phone beside somebody's screen is nobody of its own, and they answer once.
+    return seat ? canRoleEdit(seat.role) : PeerCursor.holderOf(peerId) === null;
   }
 
   /**
@@ -91,7 +93,16 @@ export class VoteService {
     const startMessage = call.rollCall
       ? encodeI18nMessage('feature.vote.rollCallStart')
       : encodeI18nMessage(call.secret ? 'feature.vote.voteStartSecret' : 'feature.vote.voteStart', { title });
-    vote.makeVote(PeerCursor.myCursor.peerId, title, asked, choices, call.rollCall, call.tabIdentifier, call.secret);
+    vote.makeVote(
+      PeerCursor.myCursor.peerId,
+      title,
+      asked,
+      choices,
+      call.rollCall,
+      call.tabIdentifier,
+      call.secret,
+      Network.keptDays !== null
+    );
     vote.startVote();
     this.chat.sendSystemMessageAsLastSpeaker(startMessage, call.tabIdentifier);
     return null;

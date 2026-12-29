@@ -11,7 +11,10 @@ import { PeerLink } from '@axe/core/network/peer-link';
 import { IRoomInfo } from '@axe/core/network/room-info';
 import {
   CreateRoomResponse,
+  HandheldPass,
+  HandheldWay,
   InviteMessage,
+  PushRequest,
   ServerRole,
   TranscriptionState,
 } from '@axe/core/network/server/server-protocol';
@@ -153,6 +156,26 @@ export class Network {
   /** The invitation kept for the room it was given for, until a logged-in seat is let in with it. */
   static get pendingServerInvite(): { invite: string; roomKey: string } | null {
     return Network.instance.pendingServerInvite;
+  }
+  /** How many days the room stays for after the last one leaves, on a room server that keeps it so; null elsewhere. */
+  static get keptDays(): number | null {
+    return Network.instance.keptDays;
+  }
+  /** The key a browser is subscribed with to be told of the room while its page is closed; null where nobody is told. */
+  static get pushKey(): string | null {
+    return Network.instance.pushKey;
+  }
+  /** Has this browser told of the room while its page is closed, or no more; nothing with SkyWay. */
+  static askPush(request: Omit<PushRequest, 'type'>): void {
+    Network.instance.askPush(request);
+  }
+  /** Has the room server let one phone in by a code, or let go of whoever came by it; nothing with SkyWay. */
+  static askHandheld(code: string, way: HandheldWay, on: boolean): void {
+    Network.instance.askHandheld(code, way, on);
+  }
+  /** Keeps the code a phone comes in by for every room server it says hello to, and as whose second screen it is. */
+  static setHandheld(handheld: HandheldPass, actsFor: string): void {
+    Network.instance.setHandheld(handheld, actsFor);
   }
   /** Asks the room server for an invitation in a role; rejects with SkyWay or outside a room. */
   static requestInvite(role: ServerRole): Promise<InviteMessage> {
@@ -315,6 +338,7 @@ export class Network {
 
   private config: Record<string, unknown> = {};
   private credentialSource: ServerCredentialSource | null = null;
+  private handheld: { handheld: HandheldPass; actsFor: string } | null = null;
   private pendingInvite: { invite: string; roomKey: string } | null = null;
   private _requestedRoomId = '';
 
@@ -400,6 +424,27 @@ export class Network {
   setServerCredentials(source: ServerCredentialSource | null) {
     this.credentialSource = source;
     this.connection?.useCredentials?.(source);
+  }
+
+  setHandheld(handheld: HandheldPass, actsFor: string): void {
+    this.handheld = { handheld, actsFor };
+    this.connection?.useHandheld?.(handheld, actsFor);
+  }
+
+  askHandheld(code: string, way: HandheldWay, on: boolean): void {
+    this.connection?.askHandheld?.(code, way, on);
+  }
+
+  get keptDays(): number | null {
+    return this.connection?.keptDays ?? null;
+  }
+
+  get pushKey(): string | null {
+    return this.connection?.pushKey ?? null;
+  }
+
+  askPush(request: Omit<PushRequest, 'type'>): void {
+    this.connection?.askPush?.(request);
   }
 
   setServerInvite(invite: string, roomKey: string) {
@@ -640,9 +685,9 @@ export class Network {
    * Creates a room on the room server, which answers with the key to open it by. It rejects
    * without a connection, and with SkyWay, where a room needs no creating.
    */
-  createRoom(name: string, password: string): Promise<CreateRoomResponse> {
+  createRoom(name: string, password: string, isKept = false): Promise<CreateRoomResponse> {
     if (!this.connection?.createRoom) return Promise.reject(new Error('rooms are not created on this transport'));
-    return this.connection.createRoom(name, password);
+    return this.connection.createRoom(name, password, isKept);
   }
 
   /**
@@ -666,6 +711,7 @@ export class Network {
     const connection = new this.connectionClass();
     connection.configure(this.config);
     connection.useCredentials?.(this.credentialSource);
+    if (this.handheld) connection.useHandheld?.(this.handheld.handheld, this.handheld.actsFor);
 
     connection.callback.onOpen = (peer) => {
       // A logged-in seat got into the invited room, and the invitation has done its work. A seat

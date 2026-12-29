@@ -1,12 +1,12 @@
 import { ChildProcess, spawn } from 'node:child_process';
-import { createHash, createHmac, randomBytes, randomUUID } from 'node:crypto';
+import { createECDH, createHash, createHmac, randomBytes, randomUUID } from 'node:crypto';
 import { existsSync, mkdtempSync, openSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 
 import { Browser, BrowserContext, expect, Locator, Page, test as base } from '@playwright/test';
 
-import { chatInput, connectionPanel } from '../helpers';
+import { chatInput, closePanels, connectionPanel, openSaveLoad } from '../helpers';
 
 /**
  * The room server project runs the backend's Cloudflare Worker under `wrangler dev`, next to a
@@ -130,6 +130,8 @@ async function startRoomServer(index: number): Promise<{ server: RoomServer; sto
   const appUrl = `http://localhost:${appPort}`;
   const apiUrl = `http://127.0.0.1:${apiPort}`;
   const secret = randomBytes(32).toString('base64url');
+  const pushKeys = createECDH('prime256v1');
+  pushKeys.generateKeys();
   const dir = mkdtempSync(join(tmpdir(), 'axe-room-server-'));
 
   // A copy of the Worker's config in the temporary folder, which also keeps wrangler from reading
@@ -173,6 +175,15 @@ async function startRoomServer(index: number): Promise<{ server: RoomServer; sto
       'ADMIN_CONTACT_URL:mailto:admin@example.com',
       '--var',
       'ROOM_STORAGE_LIMIT_MB:1',
+      // Rooms kept for play over days, and the keys their notices are signed with, for kept-rooms.spec.ts.
+      '--var',
+      'KEPT_ROOM_DAYS:14',
+      '--var',
+      `VAPID_PUBLIC_KEY:${pushKeys.getPublicKey('base64url')}`,
+      '--var',
+      `VAPID_PRIVATE_KEY:${pushKeys.getPrivateKey('base64url')}`,
+      '--var',
+      'VAPID_SUBJECT:mailto:admin@example.com',
     ],
     {
       cwd: BACKEND_DIR,
@@ -390,6 +401,22 @@ export async function say(page: Page, text: string): Promise<void> {
   await input.click();
   await input.fill(text);
   await input.press('Enter');
+}
+
+/** Brings a character in, whose piece belongs to whoever brings it in, and puts the panels away. */
+export async function bringInCharacter(page: Page, name: string): Promise<void> {
+  await openSaveLoad(page);
+  await page.getByTestId('save-load-import-character').click();
+  const panel = page.locator('import-character');
+  const status = [{ label: 'HP', value: 11, max: 11 }];
+  const character = { kind: 'character', data: { name, status, commands: '1d100 目星' } };
+  await panel.locator('textarea').first().fill(JSON.stringify(character));
+  await panel
+    .getByRole('button', { name: /取り込/ })
+    .first()
+    .click();
+  await expect(panel.getByRole('status')).toBeVisible({ timeout: 10_000 });
+  await closePanels(page);
 }
 
 /** The text of the chat window's tab with this label, once it is shown. */

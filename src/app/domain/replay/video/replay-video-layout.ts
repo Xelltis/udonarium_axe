@@ -11,7 +11,7 @@ export interface ReplayVideoRect {
 export interface ReplayVideoLayout {
   width: number;
   height: number;
-  /** How much larger than 1920 by 1080 the frame is laid out. */
+  /** How much larger than 1920 by 1080 the frame is laid out, or than 1080 by 1920 for one held upright. */
   scale: number;
   style: ReplayVideoStyle;
   /** The part of the frame the board is framed in. */
@@ -45,9 +45,16 @@ const REFERENCE_HEIGHT = 1080;
  * speaker's name on a plate over its top edge and portraits standing behind it. The tabletop style
  * keeps the board clear and sets two lines to a page low down, like the subtitles of a film,
  * with the speaker's face beside them.
+ *
+ * A frame taller than it is wide, as a phone held upright shows, is laid out as if it were 1080 by 1920:
+ * the words stand as large as on a wide one and go over more lines, and the portraits are kept to its width.
  */
 export function replayVideoLayout(width: number, height: number, style: ReplayVideoStyle): ReplayVideoLayout {
-  const scale = Math.min(width / REFERENCE_WIDTH, height / REFERENCE_HEIGHT);
+  const isUpright = height > width;
+  const scale = isUpright
+    ? Math.min(width / REFERENCE_HEIGHT, height / REFERENCE_WIDTH)
+    : Math.min(width / REFERENCE_WIDTH, height / REFERENCE_HEIGHT);
+  const extraLines = isUpright ? 2 : 0;
   const at = (value: number): number => Math.round(value * scale);
   const common = {
     width,
@@ -66,7 +73,7 @@ export function replayVideoLayout(width: number, height: number, style: ReplayVi
     const faceSize = at(132);
     const boxWidth = Math.min(width - at(160), at(1500));
     const padding = at(28);
-    const boxHeight = lineHeight * 2 + padding * 2;
+    const boxHeight = lineHeight * (2 + extraLines) + padding * 2;
     const boxX = Math.round((width - boxWidth) / 2);
     const boxY = height - boxHeight - at(56);
     const textX = boxX + padding + faceSize + at(28);
@@ -80,7 +87,7 @@ export function replayVideoLayout(width: number, height: number, style: ReplayVi
         fontSize,
         lineHeight,
         maxWidth: boxX + boxWidth - padding - textX,
-        maxLines: 2,
+        maxLines: 2 + extraLines,
       },
       face: { x: boxX + padding, y: boxY + Math.round((boxHeight - faceSize) / 2), width: faceSize, height: faceSize },
       portraitHeight: 0,
@@ -92,7 +99,7 @@ export function replayVideoLayout(width: number, height: number, style: ReplayVi
   const lineHeight = at(70);
   const padding = at(44);
   const margin = at(56);
-  const boxHeight = lineHeight * 3 + padding * 2;
+  const boxHeight = lineHeight * (3 + extraLines) + padding * 2;
   const boxY = height - boxHeight - margin;
   const boxWidth = width - margin * 2;
   return {
@@ -105,10 +112,10 @@ export function replayVideoLayout(width: number, height: number, style: ReplayVi
       fontSize,
       lineHeight,
       maxWidth: boxWidth - padding * 2,
-      maxLines: 3,
+      maxLines: 3 + extraLines,
     },
     face: null,
-    portraitHeight: Math.round(height * 0.86),
+    portraitHeight: Math.round(isUpright ? Math.min(height * 0.62, width * 1.25) : height * 0.86),
     dice: {
       x: Math.round((width - at(1000)) / 2),
       y: boxY + boxHeight - at(290),

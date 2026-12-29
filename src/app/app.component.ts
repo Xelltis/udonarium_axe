@@ -16,14 +16,19 @@ import {
 import { Title } from '@angular/platform-browser';
 import { AdventureRunService } from '@axe/application/adventure/adventure-run.service';
 import { FightCallService } from '@axe/application/adventure/fight-call.service';
+import { AwayDigestStateService } from '@axe/application/away/away-digest-state.service';
 import { HandRailService } from '@axe/application/card/hand-rail.service';
 import { PortraitStageService } from '@axe/application/chat/portrait-stage.service';
 import { EffectTargetingService } from '@axe/application/effect/effect-targeting.service';
+import { HandheldSeatService } from '@axe/application/handheld/handheld-seat.service';
 import { LanguageService } from '@axe/application/i18n/language.service';
 import { MinigameTableShowService } from '@axe/application/minigame/minigame-table-show.service';
 import { RolePermissionService } from '@axe/application/permission/role-permission.service';
 import { ProgressClockService } from '@axe/application/progress-clock/progress-clock.service';
 import { ReplayStateService } from '@axe/application/replay/replay-state.service';
+import { SafetyService } from '@axe/application/safety/safety.service';
+import { ScenarioAskService } from '@axe/application/scenario-share/scenario-ask.service';
+import { StagePlanService } from '@axe/application/stage-plan/stage-plan.service';
 import { ObjectChangeService } from '@axe/application/sync/object-change.service';
 import { FirstPersonService } from '@axe/application/tabletop/first-person.service';
 import { GroundBrushService } from '@axe/application/tabletop/ground-brush.service';
@@ -54,6 +59,7 @@ import { ViewportService } from '@axe/application/ui/viewport.service';
 import { VisualNovelModeService } from '@axe/application/ui/visual-novel-mode.service';
 import { WelcomeService } from '@axe/application/ui/welcome.service';
 import { WidgetVisibilityService } from '@axe/application/ui/widget-visibility.service';
+import { YokiAskService } from '@axe/application/yoki/yoki-ask.service';
 import { inStartOrder, STARTED_WITH_SCREEN } from '@axe/composition/started-with-screen';
 import { FileArchiver } from '@axe/core/storage/file-archiver';
 import { ObjectStore } from '@axe/core/sync/object-store';
@@ -62,6 +68,7 @@ import { parseInviteLink } from '@axe/domain/peer/invite-link';
 import { PeerCursor } from '@axe/domain/peer/peer-cursor';
 import { PeerRole } from '@axe/domain/peer/peer-role';
 import type { Vote } from '@axe/domain/vote/vote';
+import { AwayDigestCardComponent } from '@axe/features/away-digest/away-digest-card.component';
 import { BattleCutInOverlayComponent } from '@axe/features/battle-cut-in/battle-cut-in-overlay/battle-cut-in-overlay.component';
 import { BattleCutInStateService } from '@axe/features/battle-cut-in/battle-cut-in-state.service';
 import { HandDragService } from '@axe/features/card/hand-rail/hand-drag.service';
@@ -82,6 +89,7 @@ import { FirstPersonViewComponent } from '@axe/features/first-person/first-perso
 import { ThirdPersonHudComponent } from '@axe/features/first-person/third-person-hud/third-person-hud.component';
 import { GmToolbarComponent } from '@axe/features/gm-tools/gm-toolbar/gm-toolbar.component';
 import { GpuNoticeComponent } from '@axe/features/gpu-notice/gpu-notice.component';
+import { HandheldShellComponent } from '@axe/features/handheld/handheld-shell/handheld-shell.component';
 import { HotbarBarComponent } from '@axe/features/hotbar/hotbar-bar/hotbar-bar.component';
 import { ShortcutSheetComponent } from '@axe/features/keyboard/shortcut-sheet.component';
 import { InviteJoinComponent } from '@axe/features/lobby/invite-join/invite-join.component';
@@ -97,7 +105,11 @@ import { ReplayIndicatorComponent } from '@axe/features/replay/replay-indicator/
 import { ReplayStagingBannerComponent } from '@axe/features/replay/replay-staging-banner/replay-staging-banner.component';
 import { RoomRestoreBannerComponent } from '@axe/features/room-archive/room-restore-banner/room-restore-banner.component';
 import { RoomRestoreOfferService } from '@axe/features/room-archive/room-restore-banner/room-restore-offer.service';
+import { SafetyButtonComponent } from '@axe/features/safety/safety-button/safety-button.component';
+import { SafetyCardComponent } from '@axe/features/safety/safety-card/safety-card.component';
+import { ScenarioDoorComponent } from '@axe/features/scenario-share/scenario-door/scenario-door.component';
 import { SicboTableShowComponent } from '@axe/features/sicbo/sicbo-table-show/sicbo-table-show.component';
+import { StageBandComponent } from '@axe/features/stage-plan/stage-band/stage-band.component';
 import { StreamingOverlayComponent } from '@axe/features/streaming-overlay/streaming-overlay.component';
 import { SwitchNoticeComponent } from '@axe/features/tabletop/board-switch/switch-notice.component';
 import { GameTableComponent } from '@axe/features/tabletop/game-table/game-table.component';
@@ -118,6 +130,7 @@ import { ProgressClockWidgetComponent } from '@axe/features/widgets/progress-clo
 import { RenderStatsComponent } from '@axe/features/widgets/render-stats/render-stats.component';
 import { SeatViewWidgetComponent } from '@axe/features/widgets/seat-view/seat-view-widget.component';
 import { TurnBarComponent } from '@axe/features/widgets/turn-bar/turn-bar.component';
+import { YokiDoorComponent } from '@axe/features/yoki/yoki-door/yoki-door.component';
 import { PanelDockLayerComponent } from '@axe/ui/components/panel-dock-layer/panel-dock-layer.component';
 import { PieceDragGhostComponent } from '@axe/ui/components/piece-drag-ghost/piece-drag-ghost.component';
 import { UiPlaceSpotlightComponent } from '@axe/ui/components/place-spotlight/place-spotlight.component';
@@ -145,6 +158,9 @@ import { version as APP_VERSION } from '@pkg';
     DigitalClockComponent,
     GameClockWidgetComponent,
     ProgressClockWidgetComponent,
+    SafetyButtonComponent,
+    SafetyCardComponent,
+    StageBandComponent,
     CompassComponent,
     SeatViewWidgetComponent,
     TurnBarComponent,
@@ -154,10 +170,14 @@ import { version as APP_VERSION } from '@pkg';
     ShortcutSheetComponent,
     RoomRestoreBannerComponent,
     GpuNoticeComponent,
+    AwayDigestCardComponent,
     ReplayStagingBannerComponent,
     ReplayIndicatorComponent,
     ReplayBoardBannerComponent,
     InviteJoinComponent,
+    ScenarioDoorComponent,
+    YokiDoorComponent,
+    HandheldShellComponent,
     StreamingOverlayComponent,
     SwitchNoticeComponent,
     GroundBrushBandComponent,
@@ -236,10 +256,21 @@ export class AppComponent {
   protected readonly replay = inject(ReplayStateService);
   /** The offer to restore the table kept in this browser, whose banner is fetched only where there is one. */
   protected readonly restoreOffer = inject(RoomRestoreOfferService);
+  protected readonly awayDigest = inject(AwayDigestStateService);
   /** Whether the page was opened from an invitation, which the join is fetched for only then. */
   protected readonly invited = parseInviteLink(location.hash) !== null;
+  /** Whether the page was asked to start on a scenario, whose door is fetched only then. */
+  protected readonly scenarioAsk = inject(ScenarioAskService);
+  /** Whether the page was opened by Yoki, whose door is fetched only then. */
+  protected readonly yokiAsk = inject(YokiAskService);
+  /** Whether this page is held in hand beside a table shown elsewhere, and shows a screen of its own in the place of all this. */
+  protected readonly handheld = inject(HandheldSeatService);
   protected readonly widgets = inject(WidgetVisibilityService);
   protected readonly progressClocks = inject(ProgressClockService);
+  /** The signal any player may give, which has to be heard from the start and whose button and word are fetched once used. */
+  protected readonly safety = inject(SafetyService);
+  /** The plan a session is run by, whose band is fetched the first time a step of one begins. */
+  protected readonly stages = inject(StagePlanService);
   private readonly rolePermission = inject(RolePermissionService);
   /**
    * Whether this seat draws the game master's bar, which only the game master does while it is not
@@ -343,6 +374,8 @@ export class AppComponent {
     afterNextRender(() => {
       startupLoading.begin();
       this.overlays.main = this.modalLayerViewContainerRef();
+      // A phone held in hand has one screen of its own, and nothing opens over it.
+      if (this.handheld.isActive()) return;
       const welcoming = !this.overlayMode.active() && this.featureGuide.takeFirstShowing();
       const compact = this.viewport.isCompact();
       if (welcoming) this.welcome.begin();

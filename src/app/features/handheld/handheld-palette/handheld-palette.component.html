@@ -1,0 +1,28 @@
+@if (pieces.current(); as piece) {
+  <ol
+    class="border-ui-border-panel bg-ui-surface m-0 flex max-h-[32%] shrink-0 list-none flex-col gap-1 overflow-y-auto border-b border-solid px-3 py-2 text-sm/snug"
+    aria-live="polite"
+    data-testid="handheld-lines"
+  >
+    @for (one of lines(); track one.id) {
+      <li class="wrap-anywhere whitespace-pre-wrap">
+        <strong class="text-ui-muted text-[12px]">{{ one.name }}</strong><br />{{ one.words }}
+      </li>
+    } @empty {
+      <li class="text-ui-muted">{{ 'feature.handheld.noLines' | transloco }}</li>
+    }
+  </ol>
+  @if (view.holdsLines()) {
+    <div class="flex min-h-0 flex-1 flex-col text-[15px]" data-testid="handheld-palette">
+      <chat-palette-list [view]="view" (picked)="say($event.row)" (said)="say($event.row)" />
+    </div>
+  } @else {
+    <p class="text-ui-muted m-auto max-w-sm p-6 text-center text-[15px]/relaxed">
+      {{ 'feature.handheld.noPalette' | transloco: { name: piece.name } }}
+    </p>
+  }
+} @else {
+  <p class="text-ui-muted m-auto max-w-sm p-6 text-center text-[15px]/relaxed">
+    {{ 'feature.handheld.noPiece' | transloco }}
+  </p>
+}

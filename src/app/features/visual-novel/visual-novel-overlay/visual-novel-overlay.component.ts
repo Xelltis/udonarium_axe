@@ -118,6 +118,7 @@ import { RubyTextComponent } from '@axe/ui/components/ruby-text/ruby-text.compon
 import { MotionCueDirective } from '@axe/ui/directives/motion-cue.directive';
 import { NgSelectWindowDirective } from '@axe/ui/directives/ng-select-window.directive';
 import { SliderFillDirective } from '@axe/ui/directives/slider-fill.directive';
+import { StaysInViewDirective } from '@axe/ui/directives/stays-in-view.directive';
 import { spotBeside } from '@axe/ui/panel-spot';
 import { SafePipe } from '@axe/ui/pipes/safe.pipe';
 import { EmotionMarkComponent } from '@axe/ui/visual-novel/emotion-mark/emotion-mark.component';
@@ -167,6 +168,7 @@ const PALETTE_REACH_PX = 364;
     VnBalloonDirective,
     VnMessageTextDirective,
     MotionCueDirective,
+    StaysInViewDirective,
   ],
 })
 export class VisualNovelOverlayComponent {

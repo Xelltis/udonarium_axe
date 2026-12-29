@@ -15,7 +15,7 @@
  * hello at another version is refused with protocol-mismatch. Each time it is raised, whether the
  * version before it goes on SPOKEN_PROTOCOL_VERSIONS is decided by hand.
  */
-export const PROTOCOL_VERSION = 11;
+export const PROTOCOL_VERSION = 12;
 
 /**
  * The versions this client says hello at, newest first: PROTOCOL_VERSION, then the older ones it may
@@ -32,8 +32,10 @@ export const PROTOCOL_VERSION = 11;
  * Version 10 changed only what the server shows, but a server of 9 hands a light, a white board, an
  * ambience, a range, a ruler, an effect left standing or a loose card the master put out of sight to
  * every seat whole, so 9 is not on either. Version 11 added events (a GM having somebody leave the
- * room), and a server of 10 hands a clock kept to the game master to every seat, so 10 is not on, and
- * this client goes out together with the room server of 11.
+ * room), and a server of 10 hands a clock kept to the game master to every seat, so 10 is not on.
+ * Version 12 added envelopes (phones let in by a code, and browsers told of a room while its page is
+ * closed) and events between seats that a server of 11 hands to everybody, the back of a handout among
+ * them, so 11 is not on either, and this client goes out together with the room server of 12.
  */
 export const SPOKEN_PROTOCOL_VERSIONS: readonly number[] = [PROTOCOL_VERSION];
 
@@ -126,6 +128,8 @@ export interface Member {
   peerId: string;
   userId: string;
   role: ServerRole;
+  /** What it is held in hand as, where it is a phone let in by a code (see HandheldRequest). */
+  handheld?: HandheldWay;
 }
 
 // ---- client to server ----
@@ -147,6 +151,73 @@ export interface HelloMessage {
    * used again each time it connects. The server lets in no hello of IDLE_SECONDS or more.
    */
   idleMs?: number;
+  /** For a phone, the code it was let in by and the word it made up to be known by from then on. */
+  handheld?: HandheldPass;
+}
+
+/**
+ * What a phone is let in as: a second screen of whoever shows the code (`screen`), of their user id and
+ * role, or a seat of its own for somebody who has nothing else (`seat`), as a player.
+ */
+export type HandheldWay = 'screen' | 'seat';
+
+export interface HandheldPass {
+  code: string;
+  pass: string;
+}
+
+/**
+ * Lets one phone in by a code this seat shows, or no longer: the phones that came by it are closed as
+ * handheld-gone then. The first phone to come by a code has it for itself, by its pass. Only a GM's seat
+ * may let one in as a seat of its own.
+ */
+export interface HandheldRequest {
+  type: 'handheld';
+  code: string;
+  way: HandheldWay;
+  on: boolean;
+}
+
+/** The longest word a phone makes up to be known by. */
+export const MAX_HANDHELD_PASS_LENGTH = 128;
+/** How many codes for phones one person may have out at once, those read included. */
+export const MAX_HANDHELD_CODES = 20;
+/** How long a code nobody has read lets a phone in, in seconds. */
+export const HANDHELD_CODE_SECONDS = 15 * 60;
+/** How long a code that was read goes on letting its phone in, in seconds from the first time. */
+export const HANDHELD_PASS_SECONDS = 24 * 60 * 60;
+/** How long somebody waits between one safety signal and the next, in seconds; one sent sooner reaches nobody. */
+export const SAFETY_SIGNAL_SECONDS = 30;
+/** The longest address of a browser's push service. */
+export const MAX_PUSH_ENDPOINT_LENGTH = 2048;
+/** How many browsers one person may be told of a room at. */
+export const MAX_PUSH_ADDRESSES = 5;
+/** How many notices one room sends one person in an hour; the rest are told of in one. */
+export const MAX_PUSHES_PER_HOUR = 10;
+/** The longest words of a line a notice carries. */
+export const MAX_PUSH_WORDS_LENGTH = 80;
+
+/** What somebody may be told of while their page is closed. */
+export type PushKind = 'turn' | 'whisper' | 'called' | 'asked';
+
+/** How somebody would be told of things while their page is closed. */
+export interface PushWishes {
+  kinds: PushKind[];
+  /** The hours of their day nothing is told in, from one to the other; the same twice for none. */
+  quietFrom: number;
+  quietTo: number;
+  /** The time zone their hours are of, as Asia/Tokyo. */
+  zone: string;
+  /** Whether what was said is told as well. */
+  words: boolean;
+}
+
+/** Has this browser told of the room at an address of its own while the page is closed, or no more, for no keys. */
+export interface PushRequest {
+  type: 'push';
+  endpoint: string;
+  keys: { p256dh: string; auth: string } | null;
+  wishes?: PushWishes;
 }
 
 /** A batch of events, for one peer when `to` is given and for everybody else otherwise. */
@@ -220,7 +291,9 @@ export type ClientMessage =
   | AssetTokenRequest
   | ActiveMessage
   | SeenRequest
-  | TranscriptionRequest;
+  | TranscriptionRequest
+  | HandheldRequest
+  | PushRequest;
 
 // ---- server to client ----
 
@@ -258,6 +331,20 @@ export interface WelcomeMessage {
    * call, or its admin stopped the room's call.
    */
   voice?: VoiceWelcome;
+  /** For a room kept for play over days: how many it stays for after the last one leaves. */
+  kept?: KeptRooms;
+  /** The key a browser is subscribed with to be told of the room; missing where the server tells nobody. */
+  push?: PushOffer;
+}
+
+/** How many days a room kept for play over days stays for. */
+export interface KeptRooms {
+  days: number;
+}
+
+export interface PushOffer {
+  /** The server's public key, in base64url. */
+  key: string;
 }
 
 /** How a room server whose requests carry only so much takes the room's pictures and sounds. */
@@ -521,6 +608,9 @@ export const ERROR_CODES = [
   'expelled',
   'room-deleted',
   'idle',
+  'handheld-unknown',
+  'handheld-used',
+  'handheld-gone',
 ] as const;
 
 export type ErrorCode = (typeof ERROR_CODES)[number];
@@ -705,6 +795,8 @@ export const SERVER_ROLL_FIELD = 'serverRoll';
 export interface CreateRoomRequest {
   name: string;
   password?: string;
+  /** Whether it is to be kept for play over days. */
+  kept?: true;
 }
 
 /** The answer to creating a room. The key finds the room again; the id is only shown. */
@@ -722,6 +814,8 @@ export interface RoomSummary {
   members: number;
   /** Whether whoever listed the rooms, with their access token, is a GM of this one and may delete it. */
   deletable?: boolean;
+  /** Whether it is kept for play over days. */
+  kept?: boolean;
 }
 
 export interface RoomListResponse {
@@ -797,6 +891,8 @@ export interface UploadTicketResponse {
 /** GET /v1/auth/config: the login providers; none means the Worker has neither login nor rooms. */
 export interface AuthConfigResponse {
   providers: string[];
+  /** Where rooms may be kept for play over days: how long they stay. */
+  keptRooms?: KeptRooms;
 }
 
 /** POST /v1/auth/token: a login code with its PKCE verifier, or a refresh token to trade in. */
@@ -828,6 +924,7 @@ export interface HelloOptions {
   accessToken?: string;
   invite?: string;
   idleMs?: number;
+  handheld?: HandheldPass;
   /** The version it is said at, one of SPOKEN_PROTOCOL_VERSIONS; PROTOCOL_VERSION when not given. */
   protocolVersion?: number;
 }
@@ -843,6 +940,7 @@ export function helloMessage(peerId: string, userId: string, options: HelloOptio
   if (options.accessToken) hello.accessToken = options.accessToken;
   if (options.invite) hello.invite = options.invite;
   if (options.idleMs !== undefined) hello.idleMs = Math.max(0, Math.round(options.idleMs));
+  if (options.handheld) hello.handheld = options.handheld;
   return hello;
 }
 
@@ -896,6 +994,18 @@ const isEvent = (value: unknown): value is EventContext => isRecord(value) && ty
 
 const isMemberSeen = (value: unknown): value is MemberSeen =>
   isRecord(value) && typeof value['peerId'] === 'string' && typeof value['heardAt'] === 'number';
+
+/** How long a kept room stays, or null for a room that is none, or a shape it has not. */
+export function readKeptRooms(value: unknown): KeptRooms | null {
+  const days = isRecord(value) ? value['days'] : null;
+  return typeof days === 'number' && Number.isFinite(days) && days > 0 ? { days } : null;
+}
+
+/** The key a browser is subscribed with, or null where nobody is told. */
+export function readPushOffer(value: unknown): PushOffer | null {
+  const key = isRecord(value) ? value['key'] : null;
+  return typeof key === 'string' && key.length > 0 ? { key } : null;
+}
 
 const isVoiceToken = (value: unknown): value is VoiceToken =>
   isRecord(value) && typeof value['token'] === 'string' && typeof value['expiresAt'] === 'number';

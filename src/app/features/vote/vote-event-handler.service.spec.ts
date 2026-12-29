@@ -3,8 +3,10 @@ import { ChatMessageService } from '@axe/application/chat/chat-message.service';
 import { decodeI18nMessage } from '@axe/application/i18n/i18n-message';
 import { TRANSLATE_FN } from '@axe/application/i18n/translate.token';
 import { emitFinishVote } from '@axe/core/event/domain-events';
+import { objectChanged$ } from '@axe/core/sync/object-event-extension';
 import { ObjectStore } from '@axe/core/sync/object-store';
 import { PeerCursor } from '@axe/domain/peer/peer-cursor';
+import { Vote } from '@axe/domain/vote/vote';
 import { VoteEventHandlerService } from '@axe/features/vote/vote-event-handler.service';
 import { TEST_PROVIDERS } from '@axe/testing/test-providers';
 
@@ -76,5 +78,20 @@ describe('VoteEventHandlerService', () => {
     });
 
     expect(said()).toEqual(['点呼終了(2/2)', 'tab-main']);
+  });
+
+  it('sees a vote that waits to its end once its chair is back, and leaves any other to its seats', () => {
+    const vote = new Vote('Vote');
+    vote.initialize();
+    const me = PeerCursor.myCursor.peerId;
+    const change = (keptAnswers: string) => {
+      vote.keptAnswers = keptAnswers;
+      objectChanged$.emit({ aliasName: 'Vote', identifier: 'Vote', isSendFromSelf: false });
+    };
+    vote.makeVote(me, 'どこへ行く', ['mina'], ['森', '町'], false, '', false, true);
+    change('');
+    expect(vote.isFinish).toBe(false);
+    change('{"mina":1}');
+    expect(vote.isFinish).toBe(true);
   });
 });

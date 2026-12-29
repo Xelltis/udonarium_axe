@@ -22,6 +22,7 @@ import {
   ReplayVideoSettingsService,
   type ReplayVideoSizeKey,
 } from '@axe/features/replay/replay-video-settings.service';
+import { StaysInViewDirective } from '@axe/ui/directives/stays-in-view.directive';
 import { TranslocoModule } from '@jsverse/transloco';
 
 export const REPLAY_VIDEO_FPS_CHOICES = [30, 60] as const;
@@ -47,7 +48,7 @@ export function formatReplayVideoBytes(bytes: number): string {
   changeDetection: ChangeDetectionStrategy.OnPush,
   selector: 'replay-video-panel',
   templateUrl: './replay-video-panel.component.html',
-  imports: [NgComponentOutlet, TranslocoModule],
+  imports: [NgComponentOutlet, TranslocoModule, StaysInViewDirective],
 })
 export class ReplayVideoPanelComponent {
   private readonly video = inject(ReplayVideoService);

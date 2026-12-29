@@ -27,6 +27,7 @@ describe('KeyboardInsetService', () => {
   afterEach(() => {
     TestBed.resetTestingModule();
     Reflect.deleteProperty(window, 'visualViewport');
+    vi.unstubAllGlobals();
   });
 
   it('follows the visual viewport as it changes', () => {
@@ -38,7 +39,7 @@ describe('KeyboardInsetService', () => {
       removeEventListener: () => undefined,
     };
     Object.defineProperty(window, 'visualViewport', { configurable: true, value: viewport });
-    Object.defineProperty(window, 'innerHeight', { configurable: true, value: 800 });
+    vi.stubGlobal('innerHeight', 800);
 
     TestBed.configureTestingModule({ providers: [KeyboardInsetService] });
     const service = TestBed.inject(KeyboardInsetService);

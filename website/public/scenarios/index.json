@@ -1,0 +1,47 @@
+{
+  "format": "axe-scenario-list",
+  "version": 1,
+  "scenarios": [
+    {
+      "title": "水車小屋の灯り",
+      "author": "Udonarium Axe",
+      "summary": "3年前に止まった水車小屋に、毎晩だれかが灯りをともしている。\n村長に頼まれた一行は、昼に話を聞き、夜に小屋を見張る。\nPC4人つき。戦いは1回だけなので、はじめてのGMにも向いています。",
+      "players": {
+        "min": 2,
+        "max": 4
+      },
+      "minutes": {
+        "min": 60,
+        "max": 90
+      },
+      "system": "2D6＋能力値（この部屋だけの簡単な決まり）",
+      "language": "ja",
+      "warnings": "亡くなった人の話、大きな蛙",
+      "terms": "配信・改変・再配布は自由です。文と絵はMITライセンス、模型はMITライセンスとCC0です（Copyright 2026 SavageChieftain / Xelltis）。配り直すときは、この表示を残してください。",
+      "url": "mill.zip",
+      "size": 2448187,
+      "sha256": "03c421aa88f58df1a16e376591a201d5476923e882a7e1576cb8f527ea87f444",
+      "cover": "mill.webp"
+    },
+    {
+      "title": "塔の主は留守",
+      "author": "Udonarium Axe",
+      "summary": "魔術師に留守番を頼まれて塔に来たら、本人はもう出かけたあとだった。\n残っていたのは、しゃべる猫と「3つの明かりをともすこと」という書き置きだけ。\n押すと動く仕掛けを探して、塔のいちばん奥を目指す。1人でも遊べます。",
+      "players": {
+        "min": 1,
+        "max": 4
+      },
+      "minutes": {
+        "min": 60,
+        "max": 90
+      },
+      "system": "2D6＋能力値（この部屋だけの簡単な決まり）",
+      "language": "ja",
+      "terms": "配信・改変・再配布は自由です。文と絵はMITライセンス、模型はMITライセンスとCC0です（Copyright 2026 SavageChieftain / Xelltis）。配り直すときは、この表示を残してください。",
+      "url": "tower.zip",
+      "size": 2422571,
+      "sha256": "0be93d88c6afc3e4b058f78194b99ca7e989582279e55d5e8321ff0094e24243",
+      "cover": "tower.webp"
+    }
+  ]
+}

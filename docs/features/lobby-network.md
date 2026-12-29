@@ -46,3 +46,23 @@
 - **movable / rotable** — どちらのディレクティブも`onObjectChangedForIdentifier`で自分の物の変更だけを聞く
 - **座標の変換** — `CoordinateService`（`application/input/coordinate.service`）は、卓のカメラから出す式でページの点と卓の面の点を行き来する（[設計](../architecture.md)の「卓の描き方」）
 - **i18n** — `@jsverse/transloco`（`application/i18n/transloco.config`）
+
+## スマホを手元の画面にする
+
+- **席は2通り** — `domain/handheld/handheld-link`の`way`。`screen`は、すでに部屋にいる人の2つ目の画面。`seat`は、スマホだけの人の席
+- **`screen`のスマホは人数に入らない** — 部屋にはもう1つの接続として入るが、カーソルを同期しない（`PeerCursor.createMyCursor(false)`）。手元の`myCursor.userId`は、つないだ人のIDにする（`HandheldSeatService.actsFor`）。だから、持ち主・手札・配られた役は、今の決まりのまま「自分の物」になり、参加者の一覧や投票の人数には出ない。SkyWayのpeerIdは利用者IDから作られ、同じIDでは2つ入れないので、接続そのものは別のIDで入る
+- **合言葉** — `HandheldDeskService`がQRコードごとに1つ作り、localStorageに覚える。最初に来たスマホが、自分で作った合言葉（`pass`）を書き込んで自分の物にし、それからは`pass`の合うスマホだけを入れる（`judgeHandheld`）。返事がスマホに届かなかったときも、同じ`pass`でもう一度聞けば入れる。読まれていないコードは15分、読まれたコードは24時間
+- **つなぎ直し** — スマホは画面が消えると接続が切れる。`HandheldJoinService`が、画面が点いたとき・部屋が開いたとき・圏外から戻ったときに、入り直して名乗り直す。相手の接続が消えたと分かるまでには時間がかかるので、端末の`offline`の知らせでも切れたと見なす。切れているあいだの増減は`HeldChangesService`が控えに積み、つながって2秒後に、その時の値へ足す。控えは足す前に空にするので、2回足すことはない
+- **ハンドアウト** — 裏の本文は、パソコンの席がスマホへ中継する。受ける側は、GMからか、自分と同じ利用者IDの席からの裏だけを使う（`mayHandBack`）
+- **大きな画面** — 手元のスマホがつながっているあいだは`HandheldDeskService.keepsQuiet`が真になり、手札の表とハンドアウトの裏を出さない。出さない所には`<in-hand-cover />`を置く。隠す物を増やすときは、この2つを使う
+- **画面** — `app.component`が`HandheldSeatService.isActive`を見て、卓の代わりに`features/handheld`の画面だけを立てる。卓は描かず、部屋の音は止める（`PersonalVolumeService.hush`）。部屋の控えも、スマホには作らない
+- **QRコード** — `core/util/qr-code`。バイト・誤り訂正M・サイズ1〜20
+
+## 置き卓（何日もかけて遊ぶ部屋）
+
+- **手番の締め切り** — 部屋が持つのは`TurnState.turnHours`（時間）だけ。いつまでかは、手番の始まりの記録（`turnStart`）から`turnDueAt`で計算する。手番が移るたびに時刻を書き直す必要がなく、途中で長さを変えても合う。表示は`TurnDueService`と`<turn-due />`。過ぎても手番は動かさず、GMの席だけに知らせる（`AwayNoticeEventHandlerService.turnLate`）
+- **留守のあいだに** — `AwayDigestEventHandlerService`が、部屋ごとに「最後に見た時刻・ラウンド・手番」をlocalStorageに持つ（1分ごとと、ページが隠れたとき）。入り直したら、誰かとつながって発言が3秒途切れるまで待ち、30分以上あいていれば`digestSince`で数える。結果は`AwayDigestStateService`に置き、`<away-digest-card />`が出す。部屋の保存には何も入らない
+- **残す期間** — サーバーが`GET /v1/auth/config`の`keptRooms`で言ったときだけ、部屋を作る画面に選択肢を出す。入った部屋が置き卓なら`welcome`の`kept`に日数が入る（`Network.keptDays`）
+- **ページを閉じているあいだの通知** — `welcome`の`push.key`があるときだけ使える。`PushNoticeService`が、ブラウザの宛先（`PushSubscription`）と知らせてほしいことを`push`で送る。サーバーが送るのは種類・部屋・名前だけで、文は`src/sw.js`が作る。言葉と部屋への入り方は、ページがCache Storageの`axe-push`に置いておく。通知から止めたときは、`sw.js`がその印を残し、次に開いたページが宛先を送り直さない。ページを開いている人への通知は、今までどおり`features/away-notice`がする
+- **いない人にも聞く投票** — ふつうの部屋では、いない人は棄権と数える。置き卓で始めた投票（`Vote.isPatient`）は未回答として待つ。答えは今までどおり各自のカーソルに置くが、席が消えると一緒に消えるので、投票の側（`keptAnswers`）にも残す。2人が同時に答えて片方が消えたときは、答えた席が気付いて書き直す（`keepMyAnswer`）。いない人は、コマの持ち主から探し、利用者IDから部屋でのpeerIdを計算して相手に入れる（`AwaySeatsService`・`PeerContext.seatOf`）。サーバーはこのpeerIdを見て、ページを閉じている人に通知する
+- **部屋の中のページを前に出す** — 通知を押すと、`sw.js`が開いているページに`axe:isIn`で部屋を聞き、いればそれを前に出す。いなければ、置いてある招待リンクで開く

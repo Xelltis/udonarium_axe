@@ -77,6 +77,7 @@ import { EffectPresetEditorComponent } from '@axe/features/effect/effect-preset-
 import { EffectPreviewComponent } from '@axe/features/effect/effect-preview/effect-preview.component';
 import { UiEmptyActionComponent } from '@axe/ui/components/empty-state/empty-action.component';
 import { UiEmptyStateComponent } from '@axe/ui/components/empty-state/empty-state.component';
+import { StaysInViewDirective } from '@axe/ui/directives/stays-in-view.directive';
 import { SafePipe } from '@axe/ui/pipes/safe.pipe';
 import { TranslocoModule } from '@jsverse/transloco';
 
@@ -159,6 +160,7 @@ const EDITOR_GAP = 8;
     TranslocoModule,
     UiEmptyActionComponent,
     UiEmptyStateComponent,
+    StaysInViewDirective,
   ],
   host: { '(document:pointerdown)': 'closeMenuFrom($event)' },
 })

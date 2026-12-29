@@ -117,6 +117,7 @@ export const FEATURE_CATALOG: readonly FeatureEntry[] = [
     shortcut: ['global', 'guide'],
   }),
   entry('basics', 'shortcuts', 'keyboard', { manual: 'shortcuts', way: true }),
+  entry('basics', 'bugReport', 'bug_report', { commands: ['bugReport'], manual: 'bug-report' }),
   entry('basics', 'objects', 'open_with', { manual: 'objects', way: true }),
   entry('basics', 'undo', 'undo', {
     audience: 'playing',
@@ -174,6 +175,9 @@ export const FEATURE_CATALOG: readonly FeatureEntry[] = [
   }),
   entry('room', 'roomSettings', 'room_preferences', { commands: ['roomSettings'], manual: 'room-settings' }),
   entry('room', 'connection', 'wifi_off', { manual: 'connection', way: true }),
+  entry('room', 'handheld', 'smartphone', { manual: 'phone-screen', way: true }),
+  entry('room', 'playByPost', 'mark_email_unread', { manual: 'play-by-post', way: true }),
+  entry('room', 'safety', 'health_and_safety', { commands: ['safety'], manual: 'safety', way: true }),
 
   entry('character', 'character', 'person_add_alt', {
     audience: 'playing',
@@ -355,6 +359,7 @@ export const FEATURE_CATALOG: readonly FeatureEntry[] = [
     way: true,
   }),
   entry('chat', 'chatPalette', 'view_list', { audience: 'playing', manual: 'chat-palette', way: true }),
+  entry('chat', 'schedule', 'event', { commands: ['schedule'], manual: 'schedule', way: true }),
   entry('chat', 'vote', 'how_to_vote', { audience: 'playing', manual: 'vote', way: true }),
   entry('chat', 'alarm', 'alarm', { audience: 'playing', manual: 'alarm', way: true }),
   ...(AXE_EXPERIMENTAL_VOICE
@@ -395,6 +400,8 @@ export const FEATURE_CATALOG: readonly FeatureEntry[] = [
     commands: ['scenarioText'],
     manual: 'scenario-text',
   }),
+  entry('gmTools', 'handout', 'mail_lock', { commands: ['handout'], manual: 'handout', way: true }),
+  entry('gmTools', 'stagePlan', 'view_timeline', { commands: ['stagePlan'], manual: 'stage-plan', way: true }),
   entry('gmTools', 'mapEditor', 'architecture', {
     audience: 'gameMaster',
     commands: ['mapEditor'],
@@ -415,7 +422,14 @@ export const FEATURE_CATALOG: readonly FeatureEntry[] = [
     manual: 'save-load#start-room',
   }),
   entry('records', 'roomSnapshot', 'history', { commands: ['roomSnapshot'], manual: 'save-load#自動保存' }),
+  entry('records', 'campaign', 'auto_stories', { commands: ['campaign'], manual: 'campaign', way: true }),
   entry('records', 'shelf', 'shelves', { commands: ['shelf'], manual: 'shelf', audience: 'playing' }),
+  entry('records', 'scenarioList', 'travel_explore', {
+    commands: ['scenarioList'],
+    manual: 'scenario-link#list',
+  }),
+  entry('records', 'scenarioLink', 'share', { audience: 'gameMaster', manual: 'scenario-link', way: true }),
+  entry('records', 'yoki', 'event_available', { audience: 'gameMaster', manual: 'yoki', way: true }),
   entry('records', 'documents', 'menu_book', { commands: ['documents'], manual: 'documents' }),
   entry('records', 'scenarioPack', 'library_add', {
     commands: ['scenarioPack'],
@@ -453,6 +467,11 @@ export const FEATURE_CATALOG: readonly FeatureEntry[] = [
   entry('screenSettings', 'panelLayouts', 'view_quilt', {
     commands: ['panelLayouts'],
     manual: 'screen#ウィンドウの配置を保存する',
+  }),
+  entry('screenSettings', 'installApp', 'add_to_home_screen', {
+    commands: ['installApp'],
+    manual: 'install',
+    way: true,
   }),
   entry('screenSettings', 'mobile', 'smartphone', { commands: ['useMobileLayout'], manual: 'mobile', way: true }),
 ];

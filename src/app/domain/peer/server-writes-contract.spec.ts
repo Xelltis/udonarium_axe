@@ -28,6 +28,8 @@ const ROLES: Record<string, PeerRole> = { gm: PeerRole.GameMaster, pl: PeerRole.
 const NOT_MADE_BY_AXE: Record<string, string> = {
   'a setting written off as empty where none is stored is no change':
     'the limits are written from the room settings, which offer them to the game master alone',
+  'a setting without a value where none is stored is no change':
+    'what a player changes of the settings goes out with the rest of them as they stand, which changes none',
   'a player may delete Config holding none': 'no screen deletes the room settings',
   "the GM writes anyone's record": 'a seat writes only its own record of the stamps on a line',
   "a player held to their own pieces may not mark one as the GM's":
@@ -145,6 +147,25 @@ function axeWouldWrite(entry: Case): boolean {
       withinReactionLimits(stampsOf(after))
     );
   }
+  // The roles of a scenario and the steps of a session are laid out by the game master alone.
+  if (alias === 'handout-role' || alias === 'stage-plan') return canRoleEditShared(reader.role);
+  if (alias === 'safety-line') {
+    if (!after) return canRoleEditShared(reader.role);
+    return stored === undefined && canRoleEdit(reader.role);
+  }
+  if (alias === 'schedule-poll') {
+    const [had, has] = [attributesOf(stored), attributesOf(after)];
+    const isSettling = stored !== undefined && after !== undefined && had['settled'] !== has['settled'];
+    const maySettle = canRoleEditShared(reader.role) || had['starter'] === reader.userId;
+    return canRoleEdit(reader.role) && (!isSettling || maySettle);
+  }
+  if (alias === 'schedule-answer') {
+    const others = Object.values(writes.viewers).flatMap(({ userId }) => (userId === reader.userId ? [] : [userId]));
+    const answering = [stored, after].flatMap((thing) => (thing ? [`${attributesOf(thing)['userId']}`] : []));
+    const isAnothers = answering.some((userId) => others.includes(userId));
+    return canRoleEditShared(reader.role) || (canRoleEdit(reader.role) && !isAnothers);
+  }
+  if (alias === 'TurnState') return canRoleEdit(reader.role);
   throw new Error(`no rule of Axe is asked for a write of ${alias}`);
 }
 

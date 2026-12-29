@@ -3,9 +3,11 @@ import { FormsModule } from '@angular/forms';
 import { LanguageService } from '@axe/application/i18n/language.service';
 import { TRANSLATE_FN } from '@axe/application/i18n/translate.token';
 import { SideOrderService } from '@axe/application/turn/side-order.service';
+import { TurnDueService } from '@axe/application/turn/turn-due.service';
 import { TurnOrderService } from '@axe/application/turn/turn-order.service';
 import { ObjectStore } from '@axe/core/sync/object-store';
 import { Party } from '@axe/domain/party/party';
+import { TURN_HOURS } from '@axe/domain/tabletop/turn-due';
 import { FACTION_PHASE_MODES, TURN_ORDER_MODES } from '@axe/domain/tabletop/turn-order-mode';
 import { describeSide } from '@axe/domain/tabletop/turn-side';
 import { RoomSettingsAccessService } from '@axe/features/room-settings/room-settings-access.service';
@@ -30,6 +32,7 @@ export class RoomRoundSettingsComponent {
   private readonly objectStore = inject(ObjectStore);
   private readonly turnOrder = inject(TurnOrderService);
   private readonly sideOrder = inject(SideOrderService);
+  private readonly turnDue = inject(TurnDueService);
   private readonly t = inject(TRANSLATE_FN);
   private readonly language = inject(LanguageService);
 
@@ -79,6 +82,15 @@ export class RoomRoundSettingsComponent {
     () => this.turnOrder.progress().buffDecay,
     (decays) => {
       if (!this.isReadOnly()) this.turnOrder.setBuffDecay(decays);
+    }
+  );
+
+  protected readonly turnHourChoices = TURN_HOURS;
+  /** How many hours a turn is given; set through the round itself. */
+  readonly turnHours = this.access.field(
+    () => this.turnDue.hours(),
+    (hours) => {
+      if (!this.isReadOnly()) this.turnDue.give(Number(hours));
     }
   );
 

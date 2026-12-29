@@ -96,6 +96,17 @@
 
 <hr class="mx-3 border-(--ui-panel-border)" />
 
+@if (!isOnline() && connectionMode() === 'online') {
+  <p
+    class="bg-ui-surface text-ui-text rounded-ui-sm mx-3 my-2 flex items-start gap-2 px-3 py-2 text-xs/relaxed"
+    role="status"
+    data-testid="peer-menu-no-internet"
+  >
+    <i class="material-icons text-ui-warning shrink-0 text-[18px]!" aria-hidden="true">cloud_off</i>
+    {{ 'feature.lobby.peerMenu.offline' | transloco }}
+  </p>
+}
+
 <div class="space-y-1.5 px-3 py-2">
   <div
     class="narrow:flex-col flex rounded-(--ui-radius) border border-(--ui-panel-border) bg-(--ui-elevated) p-0.5"
@@ -126,6 +137,20 @@
     {{ 'feature.lobby.peerMenu.modeHint_' + connectionMode() | transloco }}
   </p>
 </div>
+@if (!isOffline()) {
+  <handheld-codes-button class="block px-3 pb-2" />
+}
+@if (keptDays(); as days) {
+  <div class="flex flex-wrap items-center gap-2 px-3 pb-2 text-[11px]" data-testid="peer-menu-kept">
+    <span class="min-w-40 flex-1 text-(--ui-text-muted)">{{ 'feature.keptRoom.is' | transloco: { days } }}</span>
+    @if (offersPush()) {
+      <button type="button" class="text-xs" data-testid="peer-menu-push" (click)="roomPanels.show('soundSettings')">
+        {{ 'feature.keptRoom.notices' | transloco }}
+      </button>
+    }
+  </div>
+}
+<next-session class="block px-3 empty:hidden" />
 
 @if (!isOffline()) {
   @if (connection().isRoom) {
@@ -395,6 +420,17 @@
             <span class="min-w-0 flex-1 truncate" [class.order-3]="!!row.link" [title]="row.userId">{{
               row.name || shortId(row.peerId)
             }}</span>
+            @if (row.hasPhone) {
+              <i
+                class="material-icons text-ui-accent shrink-0 text-[16px]!"
+                role="img"
+                data-testid="peer-menu-phone"
+                [class.order-3]="!!row.link"
+                [title]="'feature.handheld.mark' | transloco"
+                [attr.aria-label]="'feature.handheld.mark' | transloco"
+                >smartphone</i
+              >
+            }
             @if (voiceSlots.seatMark(); as voiceMark) {
               <ng-container *ngComponentOutlet="voiceMark; inputs: { peerId: row.peerId, ordered: !!row.link }" />
             }

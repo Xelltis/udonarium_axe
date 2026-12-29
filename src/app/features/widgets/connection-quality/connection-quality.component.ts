@@ -1,5 +1,6 @@
 import { DatePipe } from '@angular/common';
 import { ChangeDetectionStrategy, Component, computed, effect, inject } from '@angular/core';
+import { TRANSLATE_FN } from '@axe/application/i18n/translate.token';
 import { LinkDropHistoryService } from '@axe/application/lobby/link-drop-history.service';
 import { LinkWatchService } from '@axe/application/lobby/link-watch.service';
 import { ObjectChangeService } from '@axe/application/sync/object-change.service';
@@ -55,6 +56,7 @@ export interface PeerLinkView {
 })
 export class ConnectionQualityComponent {
   protected readonly widgets = inject(WidgetVisibilityService);
+  private readonly t = inject(TRANSLATE_FN);
   private readonly objectChange = inject(ObjectChangeService);
   private readonly linkWatch = inject(LinkWatchService);
   private readonly linkDrops = inject(LinkDropHistoryService);
@@ -101,7 +103,7 @@ export class ConnectionQualityComponent {
           const heardAt = Network.instance.heardAt(peer.peerId);
           return {
             peerId: peer.peerId,
-            name: PeerCursor.findByPeerId(peer.peerId)?.name || peer.peerId.slice(0, 6),
+            name: this.nameOf(peer.peerId),
             quality: silenceQualityOf(heardAt === null || weighedAt === null ? null : Math.max(0, weighedAt - heardAt)),
             ping: 0,
             isRelayed: false,
@@ -112,7 +114,7 @@ export class ConnectionQualityComponent {
     }
     return Network.instance.peerContexts.map((peer) => ({
       peerId: peer.peerId,
-      name: PeerCursor.findByPeerId(peer.peerId)?.name || peer.peerId.slice(0, 6),
+      name: this.nameOf(peer.peerId),
       quality: linkQualityOf(peer.session, peer.isOpen),
       ping: Math.round(peer.session.ping),
       isRelayed: isRelayedLink(peer.session),
@@ -137,5 +139,12 @@ export class ConnectionQualityComponent {
 
   protected close(): void {
     this.widgets.connectionQuality.set(false);
+  }
+
+  /** What a peer is called: whoever sits there, or whoever holds it where it is a phone. */
+  private nameOf(peerId: string): string {
+    const holder = PeerCursor.findByPeerId(peerId) ? null : PeerCursor.holderOf(peerId);
+    if (holder) return `${holder.name}（${this.t('feature.handheld.mark')}）`;
+    return PeerCursor.findByPeerId(peerId)?.name || peerId.slice(0, 6);
   }
 }

@@ -154,6 +154,25 @@ export class PeerContext implements IPeerContext {
     return peer;
   }
 
+  /**
+   * The context of a phone let into a room of a room server by a code, for the user it is here as: the peer id any seat
+   * of theirs has, told apart by a digest of the code where another room's carries one of its password, which a room
+   * server is told of in the hello and never by an id.
+   */
+  static async createPhone(userId: string, roomId: string, roomName: string, code: string): Promise<PeerContext> {
+    const seat = await PeerContext.createRoom(userId, roomId, roomName, '');
+    const phone = new PeerContext(`${seat.peerId}${await calcDigest(code, 7)}`);
+    phone.userId = userId;
+    phone.roomName = roomName;
+    return phone;
+  }
+
+  /** The peer id somebody has in the room this context is of, on a room server, whether or not they are in it. */
+  async seatOf(userId: string): Promise<string> {
+    const [digestUserId, room] = [await calcDigest(userId, 6), this.peerId.slice(this.digestUserId.length)];
+    return `${digestUserId}${room.replace(/-.*$/, '-')}`;
+  }
+
   /** A random base62 string in the format, each * replaced by one character; used for room ids. */
   static generateId(format: string = '********'): string {
     const h = '0123456789abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ';

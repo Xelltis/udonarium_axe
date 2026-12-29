@@ -20,6 +20,7 @@ import { DiceTable } from '@axe/domain/dice/dice-table';
 import { createDefaultEffectPresets, DEFAULT_EFFECT_PRESET_SEEDS } from '@axe/domain/effect/builtin-effect-presets';
 import { EffectField } from '@axe/domain/effect/effect-field';
 import { EffectPreset } from '@axe/domain/effect/effect-preset';
+import { HandoutRole } from '@axe/domain/handout/handout-role';
 import { createDefaultCutIns, defaultCutInIdentifiers } from '@axe/domain/media/builtin-cut-ins';
 import { CutIn } from '@axe/domain/media/cut-in';
 import { Party } from '@axe/domain/party/party';
@@ -27,8 +28,11 @@ import { PeerCursor } from '@axe/domain/peer/peer-cursor';
 import { ReloadCheck } from '@axe/domain/peer/reload-check';
 import { markLoadedWithheld } from '@axe/domain/peer/withheld-table';
 import { ProgressClock } from '@axe/domain/progress-clock/progress-clock';
+import { SafetyLine } from '@axe/domain/safety/safety-line';
 import { ScenarioText } from '@axe/domain/scenario-text/scenario-text';
 import { BoardScene } from '@axe/domain/scene/board-scene';
+import { SchedulePoll } from '@axe/domain/schedule/schedule-poll';
+import { StagePlan } from '@axe/domain/stage-plan/stage-plan';
 import { knownHere } from '@axe/domain/tabletop/board-switch/my-sight-seat';
 import { SwitchFlag } from '@axe/domain/tabletop/board-switch/switch-flag';
 import { FloorPicture } from '@axe/domain/tabletop/floor-picture';
@@ -68,8 +72,9 @@ export class Room extends GameObject implements InnerXml {
   /**
    * Writes everything on the table into the save file: tables, parties, characters, ranges, rulers, lights, notes,
    * card stacks, loose cards, dice, coins, cut-ins, dice tables, effect presets and effect fields, the room's
-   * own sets of stamps with their pictures, the scenes and the scenario texts, the flags the switches
-   * keep, the adventure the room is on, and the stamps put on lines of chat.
+   * own sets of stamps with their pictures, the scenes, the scenario texts, the roles handed out and the plan of the session, the flags the switches
+   * keep, the adventure the room is on, the dates asked about for the next session with what was said of
+   * them, what the table agreed to leave out, and the stamps put on lines of chat.
    *
    * Cards inside a stack are written with their stack. Stamps are written only for lines still in the
    * chat, since those on a line that went with its tab answer nothing. What the master has put out of
@@ -103,11 +108,15 @@ export class Room extends GameObject implements InnerXml {
       ...ObjectStore.instance.getObjects(StampPack),
       ...BoardScene.all(),
       ...ScenarioText.all(),
+      ...HandoutRole.all(),
+      ...ObjectStore.instance.getObjects(StagePlan),
       ...ObjectStore.instance.getObjects(SwitchFlag),
       ...ObjectStore.instance
         .getObjects(ProgressClock)
         .filter((clock) => !clock.masterOnly || PeerCursor.isMyselfGameMaster),
       ...ObjectStore.instance.getObjects(DungeonRun),
+      ...ObjectStore.instance.getObjects(SchedulePoll),
+      ...ObjectStore.instance.getObjects(SafetyLine),
       ...ObjectStore.instance
         .getObjects(ChatReaction)
         .filter((reaction) => ObjectStore.instance.get(reaction.messageIdentifier) instanceof ChatMessage),
@@ -166,9 +175,13 @@ export class Room extends GameObject implements InnerXml {
       ...ObjectStore.instance.getObjects(StampPack),
       ...ObjectStore.instance.getObjects(BoardScene),
       ...ObjectStore.instance.getObjects(ScenarioText),
+      ...ObjectStore.instance.getObjects(HandoutRole),
+      ...ObjectStore.instance.getObjects(StagePlan),
       ...ObjectStore.instance.getObjects(SwitchFlag),
       ...ObjectStore.instance.getObjects(ProgressClock),
       ...ObjectStore.instance.getObjects(DungeonRun),
+      ...ObjectStore.instance.getObjects(SchedulePoll),
+      ...ObjectStore.instance.getObjects(SafetyLine),
       ...(bringsReactions ? ObjectStore.instance.getObjects(ChatReaction) : []),
     ];
 

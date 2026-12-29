@@ -177,6 +177,26 @@ describe('MovePlanEventHandlerService', () => {
     expect(movePlan.cancel).toHaveBeenCalled();
   });
 
+  it('is called off and walked from a setting just ticked, which keeps space to itself, but not from words typed', () => {
+    openAMove();
+    movePlan.toggleJump.mockClear();
+    const ticked = Object.assign(document.createElement('input'), { type: 'checkbox' });
+    const typed = document.createElement('input');
+    document.body.append(ticked, typed);
+    const press = (field: HTMLElement, key: string) =>
+      field.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true }));
+    for (const key of ['Escape', 'Enter', ' ']) press(typed, key);
+    expect([movePlan.cancel, movePlan.run, movePlan.toggleJump].map(({ mock }) => mock.calls.length)).toEqual([
+      0, 0, 0,
+    ]);
+    for (const key of ['Enter', ' ', 'Escape']) press(ticked, key);
+    expect([movePlan.cancel, movePlan.run, movePlan.toggleJump].map(({ mock }) => mock.calls.length)).toEqual([
+      1, 1, 0,
+    ]);
+    ticked.remove();
+    typed.remove();
+  });
+
   it('walks the way on enter', () => {
     openAMove();
 

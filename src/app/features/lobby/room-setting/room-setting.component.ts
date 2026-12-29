@@ -1,6 +1,7 @@
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { TRANSLATE_FN } from '@axe/application/i18n/translate.token';
+import { ServerAuthService } from '@axe/application/lobby/server-auth.service';
 import { ObjectChangeService } from '@axe/application/sync/object-change.service';
 import { ModalService } from '@axe/application/ui/modal.service';
 import { PanelService } from '@axe/application/ui/panel.service';
@@ -8,6 +9,7 @@ import { Network } from '@axe/core/network/network';
 import { PeerContext } from '@axe/core/network/peer-context';
 import { ServerRoomApiError } from '@axe/core/network/server/server-room-api';
 import { saveIdentity } from '@axe/core/storage/identity-storage';
+import { Config } from '@axe/domain/peer/config';
 import { PeerCursor } from '@axe/domain/peer/peer-cursor';
 import { PeerRole } from '@axe/domain/peer/peer-role';
 import { carriesWithheldInto } from '@axe/domain/peer/withheld-table';
@@ -22,6 +24,7 @@ const CREATE_ERROR_KEYS: Readonly<Record<string, string>> = {
   'login-required': 'feature.lobby.roomSetting.loginRequired',
   paused: 'feature.lobby.roomSetting.paused',
   banned: 'feature.lobby.roomSetting.banned',
+  'kept-rooms-full': 'feature.keptRoom.full',
 };
 
 @Component({
@@ -39,9 +42,16 @@ export class RoomSettingComponent {
   private readonly modalService = inject(ModalService);
   private readonly reach = inject(NetworkReachService);
   private readonly withheldEntry = inject(WithheldEntryService);
+  private readonly auth = inject(ServerAuthService);
 
-  readonly roomName = signal<string>(this.t('feature.lobby.roomSetting.defaultRoomName'));
+  /** What the table was laid out for names the room, until its maker says otherwise. */
+  readonly roomName = signal<string>(
+    Config.instance.yokiLink?.room || this.t('feature.lobby.roomSetting.defaultRoomName')
+  );
   readonly password = signal<string>('');
+  /** How many days a room made for play over days is kept for; null where the server keeps none so. */
+  protected readonly keptDays = this.auth.keptDays;
+  protected readonly isKept = signal(false);
   readonly roomNameTooLong = computed(() => this.roomName().length > 255);
   /** Why the room server would not create the room, shown in the dialog; empty until it refuses. */
   readonly createError = signal('');
@@ -139,7 +149,11 @@ export class RoomSettingComponent {
     this.createError.set('');
     this.createContact.set(null);
     try {
-      const { roomKey, roomId } = await Network.instance.createRoom(this.roomName(), this.password());
+      const { roomKey, roomId } = await Network.instance.createRoom(
+        this.roomName(),
+        this.password(),
+        this.isKept() && this.keptDays() !== null
+      );
       // Come into a room meanwhile, the seat stays there, the new room keeping for another time.
       if (Network.instance.peerContext.isRoom) return;
       const userId = Network.instance.peerContext ? Network.instance.peerContext.userId : PeerContext.generateUserId();

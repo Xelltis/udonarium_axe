@@ -1,0 +1,34 @@
+@if (front(); as side) {
+  @if (side.url) {
+    <img [src]="side.url" alt="" decoding="sync" class="rounded-ui-sm block max-h-60 w-full object-contain" />
+  }
+  @if (side.words) {
+    <p
+      class="m-0 leading-relaxed wrap-anywhere whitespace-pre-wrap"
+      data-testid="handout-front"
+      [textContent]="side.words"
+    ></p>
+  }
+}
+@if (back(); as side) {
+  @if (side.words || side.url) {
+    <section
+      class="border-ui-accent bg-ui-accent-bg rounded-ui-sm flex flex-col gap-2 border border-solid p-3"
+      data-testid="handout-back"
+    >
+      <h4 class="m-0 flex items-center gap-1 text-[13px] font-semibold">
+        <i class="material-icons text-[16px]!" aria-hidden="true">{{ side.isSecret ? 'lock' : 'lock_open' }}</i>
+        {{ (side.isSecret ? 'feature.handout.backMine' : 'feature.handout.backTold') | transloco }}
+      </h4>
+      @if (side.url) {
+        <img [src]="side.url" alt="" decoding="sync" class="rounded-ui-sm block max-h-72 w-full object-contain" />
+      }
+      @if (side.words) {
+        <p class="m-0 leading-relaxed wrap-anywhere whitespace-pre-wrap" [textContent]="side.words"></p>
+      }
+    </section>
+  }
+}
+@if (isAwaited()) {
+  <p class="text-ui-warning m-0" data-testid="handout-awaited">{{ 'feature.handout.awaited' | transloco }}</p>
+}

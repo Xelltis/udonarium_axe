@@ -83,6 +83,12 @@ describe('stageFiguresAt()', () => {
 });
 
 describe('stageFigureRect()', () => {
+  it('stands a figure tall enough to be seen over the words of a frame held upright', () => {
+    const upright = { width: 1080, height: 1920, portraitHeight: 1190 };
+    const { height } = stageFigureRect({ width: 215, height: 320 }, upright, 50, 1, 0);
+    expect(height).toBeGreaterThan(upright.height * 0.35);
+  });
+
   it('stands a portrait as tall as the stage allows, feet just under the bottom edge', () => {
     const rect = stageFigureRect({ width: 300, height: 600 }, frame, 25, 0, 0);
 

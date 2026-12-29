@@ -58,6 +58,7 @@ import {
 } from '@axe/domain/tabletop/turn-order-mode';
 import { ZoneRuleAnswers } from '@axe/domain/tabletop/zone/zone-rules';
 import { type VoiceRoomSpace, voiceRoomSpaceOf } from '@axe/domain/voice/voice-room-space';
+import { readYokiLink, writeYokiLink, type YokiLink } from '@axe/domain/yoki/yoki-link';
 
 /**
  * The room's shared settings and the rules of play it answers for itself, synced to every peer and
@@ -145,6 +146,9 @@ export class Config extends withRuleAnswers() implements InnerXml {
   @SyncVar('_chohanLook') private _chohanLook: string = '';
   @SyncVar('_chohanItemStakes') private _chohanItemStakes: string = '';
   @SyncVar('_voiceSpace') private _voiceSpace: string = '';
+  @SyncVar('_safetySignal') private _safetySignal: string = '';
+  /** Without a starting value, so a room laid out for no session of Yoki writes nothing of one. */
+  @SyncVar('_yokiLink') private _yokiLink!: string;
 
   // How the room plays engagement zones, which is the room's own decision rather than a table's.
   @SyncVar('_zoneEnabled') protected _zoneEnabled: string = '';
@@ -184,6 +188,25 @@ export class Config extends withRuleAnswers() implements InnerXml {
   }
   set diceStage(stage: DiceStage) {
     this._diceStage = stage === 'off' ? '' : stage;
+  }
+
+  /**
+   * Whether the room uses the safety signal, which puts a button on the screen of everybody who plays. It does not
+   * unless the game master chose so, and a version that knows nothing of it shows no button.
+   */
+  get safetySignal(): boolean {
+    return this._safetySignal === 'on';
+  }
+  set safetySignal(on: boolean) {
+    this._safetySignal = on ? 'on' : '';
+  }
+
+  /** The session of Yoki the room was laid out for, which it is dated in and told of there; null for none. */
+  get yokiLink(): YokiLink | null {
+    return readYokiLink(this._yokiLink);
+  }
+  set yokiLink(link: YokiLink | null) {
+    this._yokiLink = link ? writeYokiLink(link) : '';
   }
 
   /**

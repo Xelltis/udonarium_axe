@@ -1,0 +1,181 @@
+<article
+  class="border-ui-border-panel bg-ui-surface rounded-ui flex flex-col border border-solid"
+  data-testid="handout-role"
+>
+  <div class="flex flex-wrap items-center gap-2 p-2.5">
+    <button
+      type="button"
+      class="text-ui-text m-0 flex min-h-9 min-w-0 flex-[1_1_9rem] cursor-pointer items-center gap-1.5 border-0 bg-transparent p-0 text-left hover:shadow-none"
+      data-testid="handout-role-head"
+      [attr.aria-expanded]="isOpen()"
+      (click)="toggle()"
+    >
+      <i class="material-icons text-ui-muted text-[18px]!" aria-hidden="true">{{
+        isOpen() ? 'expand_less' : 'expand_more'
+      }}</i>
+      <strong class="min-w-0 text-[14px] wrap-anywhere">{{ held().name }}</strong>
+    </button>
+    <select
+      class="flex-[1_1_8rem]"
+      data-testid="handout-seat"
+      [class]="field"
+      [attr.aria-label]="'feature.handout.seat' | transloco: { name: held().name }"
+      [ngModel]="held().seat"
+      (ngModelChange)="handouts.assign(role(), $event)"
+    >
+      <option [ngValue]="''">
+        {{
+          kept().planned
+            ? ('feature.handout.planned' | transloco: { name: kept().planned })
+            : ('feature.handout.nobody' | transloco)
+        }}
+      </option>
+      @for (seat of seats(); track seat.userId) {
+        <option [ngValue]="seat.userId">
+          {{ seat.isPlanned ? ('feature.handout.plannedSeat' | transloco: { name: seat.name }) : seat.name }}
+        </option>
+      }
+      @if (isGone()) {
+        <option [ngValue]="held().seat">{{ 'feature.handout.gone' | transloco: { name: held().seatName } }}</option>
+      }
+    </select>
+    <button
+      type="button"
+      data-testid="handout-deal"
+      [class]="held().isDealt ? plain : solid"
+      [disabled]="!handouts.mayDeal(role())"
+      (click)="handouts.deal(role())"
+    >
+      {{ (held().isDealt ? 'feature.handout.dealAgain' : 'feature.handout.deal') | transloco }}
+    </button>
+  </div>
+  @if (isGone() && held().isDealt) {
+    <p class="text-ui-warning m-0 px-2.5 pb-2 text-xs/relaxed">
+      {{ 'feature.handout.goneHint' | transloco: { name: held().seatName } }}
+    </p>
+  }
+  @if (isOpen()) {
+    <div class="border-ui-border-panel flex flex-col gap-3 border-t border-solid p-2.5">
+      <label class="flex flex-col gap-1">
+        {{ 'feature.handout.name' | transloco }}
+        <input
+          type="text"
+          name="handout-name"
+          data-testid="handout-name"
+          autocomplete="off"
+          [class]="field"
+          [maxlength]="longest.name"
+          [ngModel]="held().name"
+          (ngModelChange)="handouts.write(role(), { name: $event })"
+        />
+      </label>
+      <div class="flex flex-col gap-1">
+        <label class="flex flex-col gap-1">
+          {{ 'feature.handout.front' | transloco }}
+          <textarea
+            name="handout-front"
+            rows="3"
+            class="resize-y leading-relaxed"
+            data-testid="handout-front-words"
+            [class]="field"
+            [maxlength]="longest.words"
+            [ngModel]="held().front"
+            [ngModelOptions]="{ updateOn: 'blur' }"
+            (ngModelChange)="handouts.write(role(), { front: $event })"
+          ></textarea>
+        </label>
+        <div class="flex items-center gap-2">
+          <button type="button" [class]="plain" (click)="choosePicture('front')">
+            {{ 'feature.handout.picture' | transloco }}
+          </button>
+          @if (urlOf(held().image); as url) {
+            <img [src]="url" alt="" class="rounded-ui-sm h-10 max-w-24 object-contain" />
+          }
+        </div>
+      </div>
+      <div class="border-ui-accent bg-ui-accent-bg rounded-ui-sm flex flex-col gap-1 border border-solid p-2.5">
+        <label class="flex flex-col gap-1">
+          <span class="flex items-center gap-1 font-semibold">
+            <i class="material-icons text-[16px]!" aria-hidden="true">lock</i>
+            {{ 'feature.handout.back' | transloco }}
+          </span>
+          <in-hand-cover />
+          @if (!desk.keepsQuiet()) {
+            <textarea
+              name="handout-back"
+              rows="5"
+              class="resize-y leading-relaxed"
+              data-testid="handout-back-words"
+              [class]="field"
+              [maxlength]="longest.words"
+              [ngModel]="kept().back"
+              [ngModelOptions]="{ updateOn: 'blur' }"
+              (ngModelChange)="handouts.keep(role(), { back: $event })"
+            ></textarea>
+          }
+        </label>
+        <div class="flex flex-wrap items-center gap-2">
+          <button type="button" [class]="plain" (click)="choosePicture('back')">
+            {{ 'feature.handout.picture' | transloco }}
+          </button>
+          @if (urlOf(kept().image); as url) {
+            <img [src]="url" alt="" class="rounded-ui-sm h-10 max-w-24 object-contain" />
+            <span class="text-ui-warning min-w-0 flex-[1_1_10rem] text-xs/relaxed">{{
+              'feature.handout.pictureHint' | transloco
+            }}</span>
+          }
+        </div>
+      </div>
+      <div class="flex flex-col gap-1.5">
+        <span>{{ 'feature.handout.things' | transloco }}</span>
+        @if (kept().things.length > 0) {
+          <ul class="m-0 flex list-none flex-wrap gap-1.5 p-0">
+            @for (thing of kept().things; track thing.identifier) {
+              <li
+                class="border-ui-border-panel rounded-ui-sm flex items-center gap-1 border border-solid py-0.5 pl-2 text-xs"
+              >
+                <span class="wrap-anywhere">{{ thing.name }}</span>
+                <button
+                  type="button"
+                  class="text-ui-muted hover:text-ui-text m-0 flex size-7 cursor-pointer items-center justify-center border-0 bg-transparent p-0 hover:shadow-none"
+                  [attr.aria-label]="'feature.handout.takeOut' | transloco: { name: thing.name }"
+                  (click)="takeOut(thing)"
+                >
+                  <i class="material-icons text-[14px]!" aria-hidden="true">close</i>
+                </button>
+              </li>
+            }
+          </ul>
+        }
+        <div class="flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            data-testid="handout-add-chosen"
+            [class]="plain"
+            [disabled]="chosen().length < 1"
+            (click)="addChosen()"
+          >
+            {{ 'feature.handout.addChosen' | transloco: { count: chosen().length } }}
+          </button>
+          <span class="text-ui-muted min-w-0 flex-[1_1_10rem] text-xs/relaxed">{{
+            'feature.handout.thingsHint' | transloco
+          }}</span>
+        </div>
+      </div>
+      <div class="flex flex-wrap gap-2">
+        <button
+          type="button"
+          data-testid="handout-tell"
+          [class]="plain"
+          [disabled]="!held().isTold && !kept().back.trim() && !kept().image"
+          (click)="tell(!held().isTold)"
+        >
+          {{ (held().isTold ? 'feature.handout.untell' : 'feature.handout.tell') | transloco }}
+        </button>
+        <button type="button" data-testid="handout-remove" [class]="plain" (click)="remove()">
+          {{ 'feature.handout.remove' | transloco }}
+        </button>
+      </div>
+    </div>
+  }
+</article>

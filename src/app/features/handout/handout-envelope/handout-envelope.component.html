@@ -1,0 +1,54 @@
+@if (role(); as role) {
+  @if (state() === 'open') {
+    <div class="box-border flex w-110 max-w-full flex-col gap-4 p-4 text-[14px]" data-testid="handout-opened">
+      <h3 class="m-0 text-[20px] font-bold wrap-anywhere">{{ role.name }}</h3>
+      <handout-sheet [role]="role" />
+      <p class="text-ui-muted m-0 text-xs/relaxed">{{ 'feature.handout.readAgain' | transloco }}</p>
+      <button
+        type="button"
+        class="rounded-ui-sm bg-ui-accent-solid m-0 min-h-10 cursor-pointer self-end border border-solid border-transparent px-6 text-[14px] font-semibold text-white hover:opacity-85 hover:shadow-none"
+        data-testid="handout-close"
+        (click)="close()"
+      >
+        {{ 'common.button.close' | transloco }}
+      </button>
+    </div>
+  } @else {
+    <div class="box-border flex w-90 max-w-full flex-col items-center gap-5 overflow-hidden p-6">
+      <p class="m-0 text-center text-[15px]/relaxed">
+        {{ 'feature.handout.arrivedHint' | transloco: { name: role.name } }}
+      </p>
+      <button
+        #seal
+        type="button"
+        class="group relative m-0 aspect-3/2 w-full max-w-75 cursor-pointer border-0 bg-transparent p-0 perspective-[900px] hover:shadow-none"
+        data-testid="handout-seal"
+        [attr.aria-label]="'feature.handout.open' | transloco"
+        (click)="open()"
+      >
+        <span
+          class="absolute inset-0 rounded-lg bg-[linear-gradient(160deg,#e9d3a8,#c9a46a)] shadow-[0_14px_36px_rgba(0,0,0,0.45)]"
+        ></span>
+        <span
+          class="absolute inset-x-4 top-3 bottom-6 rounded-sm bg-[#fffaf0] shadow-[0_2px_8px_rgba(0,0,0,0.25)] duration-700 ease-out motion-reduce:transition-none"
+          [class.-translate-y-16]="state() === 'opening'"
+          [class.scale-105]="state() === 'opening'"
+        ></span>
+        <span
+          class="absolute inset-0 rounded-lg bg-[linear-gradient(200deg,#f3e2bf,#d8b880)] [clip-path:polygon(0_0,50%_58%,100%_0,100%_100%,0_100%)]"
+        ></span>
+        <span
+          class="absolute inset-x-0 top-0 h-[64%] origin-top rounded-t-lg bg-[linear-gradient(180deg,#f8ecd0,#d9b77c)] duration-500 ease-in [clip-path:polygon(0_0,100%_0,50%_100%)] backface-hidden motion-reduce:transition-none"
+          [class.transform-[rotateX(170deg)]]="state() === 'opening'"
+        ></span>
+        <span
+          class="absolute top-[56%] left-1/2 flex size-18 -translate-1/2 items-center justify-center rounded-full bg-[radial-gradient(circle_at_35%_30%,#d94a3a,#8d1a12)] text-[26px] font-black text-[#ffe9d6] shadow-[0_4px_10px_rgba(0,0,0,0.45),inset_0_0_0_4px_rgba(255,220,200,0.25)] duration-300 group-hover:scale-110 motion-reduce:transition-none"
+          [class.scale-150!]="state() === 'opening'"
+          [class.opacity-0]="state() === 'opening'"
+          >{{ role.name.trim().charAt(0) }}</span
+        >
+      </button>
+      <span class="text-ui-muted text-[13px]">{{ 'feature.handout.openHint' | transloco }}</span>
+    </div>
+  }
+}

@@ -15,6 +15,8 @@ describe('isIgnoredReplayEvent()', () => {
   it('throws away the noise of the cursors and the heartbeats', () => {
     expect(isIgnoredReplayEvent('CURSOR_MOVE')).toBe(true);
     expect(isIgnoredReplayEvent('HEART_BEAT')).toBe(true);
+    expect(isIgnoredReplayEvent('SAFETY_SIGNAL')).toBe(true);
+    expect(isIgnoredReplayEvent('SAFETY_RESUME')).toBe(true);
     expect(isIgnoredReplayEvent('WRITING_A_MESSAGE')).toBe(true);
   });
 

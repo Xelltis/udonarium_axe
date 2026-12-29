@@ -1,0 +1,118 @@
+<div class="relative">
+  <button
+    type="button"
+    class="rounded-ui-sm flex cursor-pointer items-center gap-1 px-[0.8em] py-[0.3em] text-[0.74rem]"
+    data-testid="replay-watch"
+    [title]="'feature.replay.watch.hint' | transloco"
+    [attr.aria-expanded]="isOpen()"
+    (click)="toggle()"
+  >
+    <i class="material-icons text-[15px]" aria-hidden="true">share</i>
+    {{ 'feature.replay.watch.title' | transloco }}
+  </button>
+  @if (isOpen()) {
+    <div
+      appStaysInView
+      class="border-ui-border-panel bg-ui-panel rounded-ui shadow-ui-md absolute top-[calc(100%+6px)] right-0 z-20 flex max-h-[min(70vh,32rem)] w-80 flex-col gap-2.5 overflow-y-auto border border-solid p-3 text-[0.78rem] [backdrop-filter:blur(24px)_saturate(1.5)]"
+    >
+      <p class="text-ui-muted m-0 text-[0.72rem]/relaxed">{{ 'feature.replay.watch.what' | transloco }}</p>
+      @if (renames().length > 0) {
+        <label class="flex cursor-pointer items-center gap-2">
+          <input
+            type="checkbox"
+            name="replay-watch-renaming"
+            class="m-0 size-4 cursor-pointer [accent-color:var(--ui-accent)]"
+            data-testid="replay-watch-renaming"
+            [ngModel]="isRenaming()"
+            (ngModelChange)="isRenaming.set($event)"
+          />
+          {{ 'feature.replay.watch.renaming' | transloco }}
+        </label>
+        @if (isRenaming()) {
+          <ul class="m-0 flex list-none flex-col gap-1 p-0">
+            @for (one of renames(); track one.from) {
+              <li class="flex items-center gap-2">
+                <span class="min-w-0 flex-1 truncate">{{ one.from }}</span>
+                <i class="material-icons text-ui-muted text-[14px]!" aria-hidden="true">arrow_forward</i>
+                <input
+                  type="text"
+                  class="border-ui-border-input bg-ui-input text-ui-text rounded-ui-sm m-0 w-28 min-w-0 border border-solid px-1.5 py-1 text-[0.78rem]"
+                  maxlength="40"
+                  [name]="'replay-watch-name-' + $index"
+                  [attr.aria-label]="'feature.replay.watch.toldAs' | transloco: { name: one.from }"
+                  [ngModel]="one.to"
+                  (ngModelChange)="rename(one.from, $event)"
+                />
+              </li>
+            }
+          </ul>
+        }
+      }
+      <label class="flex cursor-pointer items-center gap-2">
+        <input
+          type="checkbox"
+          name="replay-watch-sound"
+          class="m-0 size-4 cursor-pointer [accent-color:var(--ui-accent)]"
+          data-testid="replay-watch-sound"
+          [ngModel]="withSound()"
+          (ngModelChange)="withSound.set($event)"
+        />
+        {{ 'feature.replay.watch.withSound' | transloco }}
+      </label>
+      @if (withSound()) {
+        <p class="text-ui-warning m-0 text-[0.72rem]/relaxed">{{ 'feature.replay.watch.soundHint' | transloco }}</p>
+      }
+      <button
+        type="button"
+        class="rounded-ui-sm bg-ui-accent-solid m-0 min-h-9 cursor-pointer border border-solid border-transparent px-4 font-semibold text-white hover:opacity-85 hover:shadow-none disabled:cursor-not-allowed disabled:opacity-40"
+        data-testid="replay-watch-write"
+        [disabled]="progress() !== null"
+        (click)="write()"
+      >
+        {{
+          progress() === null
+            ? ('feature.replay.watch.write' | transloco)
+            : ('feature.replay.watch.writing' | transloco: { percent: (progress()! * 100).toFixed(0) })
+        }}
+      </button>
+      @if (written()) {
+        <p class="m-0" data-testid="replay-watch-written">
+          {{ 'feature.replay.watch.written' | transloco: { size: written() } }}
+        </p>
+        @if (there(); as url) {
+          <p class="m-0" data-testid="replay-watch-yoki">
+            {{ 'feature.yoki.logThere' | transloco }}
+            <a class="text-ui-accent" target="_blank" rel="noopener noreferrer" [href]="url">{{
+              'feature.yoki.openThere' | transloco
+            }}</a>
+          </p>
+        }
+      }
+      <label class="border-ui-border-panel flex flex-col gap-1 border-t border-solid pt-2.5">
+        {{ 'feature.replay.watch.address' | transloco }}
+        <input
+          type="url"
+          name="replay-watch-address"
+          class="border-ui-border-input bg-ui-input text-ui-text rounded-ui-sm m-0 min-w-0 border border-solid p-1.5 text-[0.78rem]"
+          placeholder="https://"
+          data-testid="replay-watch-address"
+          [ngModel]="address()"
+          (ngModelChange)="address.set($event)"
+        />
+      </label>
+      @if (link(); as link) {
+        <button
+          type="button"
+          class="border-ui-border-input bg-ui-input text-ui-text hover:bg-ui-hover rounded-ui-sm m-0 min-h-9 cursor-pointer border border-solid px-3 hover:shadow-none"
+          data-testid="replay-watch-copy"
+          [attr.data-link]="link"
+          (click)="copy(link)"
+        >
+          {{ 'feature.replay.watch.copy' | transloco }}
+        </button>
+      } @else if (address()) {
+        <p class="text-ui-warning m-0 text-[0.72rem]/relaxed">{{ 'feature.replay.watch.badAddress' | transloco }}</p>
+      }
+    </div>
+  }
+</div>

@@ -2,6 +2,7 @@ import { ChangeDetectionStrategy, Component, inject, input, signal } from '@angu
 import { TRANSLATE_FN } from '@axe/application/i18n/translate.token';
 import { MinigameLookService } from '@axe/application/minigame/minigame-look.service';
 import { MINIGAME_LOOKS, type MinigameLook } from '@axe/domain/minigame/minigame-look';
+import { StaysInViewDirective } from '@axe/ui/directives/stays-in-view.directive';
 import { TranslocoModule } from '@jsverse/transloco';
 
 /**
@@ -12,7 +13,7 @@ import { TranslocoModule } from '@jsverse/transloco';
 @Component({
   selector: 'minigame-look-picker',
   templateUrl: './minigame-look-picker.component.html',
-  imports: [TranslocoModule],
+  imports: [StaysInViewDirective, TranslocoModule],
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: { class: 'contents' },
 })

@@ -4,9 +4,12 @@
   [class.bg-transparent!]="ghost()"
 >
   @if (turns.progress().round > 0) {
-    <span class="text-ui-muted shrink-0 text-[11px] font-semibold">{{
-      'feature.turnOrder.round' | transloco: { n: turns.progress().round }
-    }}</span>
+    <span class="flex shrink-0 flex-col">
+      <span class="text-ui-muted text-[11px] font-semibold">{{
+        'feature.turnOrder.round' | transloco: { n: turns.progress().round }
+      }}</span>
+      <turn-due />
+    </span>
   }
   @if (canEdit()) {
     <button

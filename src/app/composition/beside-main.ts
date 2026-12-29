@@ -1,4 +1,5 @@
 import { Provider } from '@angular/core';
+import { PushNoticeService } from '@axe/application/push/push-notice.service';
 import { LegacyScratchMaskMigrationService } from '@axe/application/tabletop/legacy-scratch-mask-migration.service';
 import {
   BOTTOM_SHEET_FRAME_COMPONENT,
@@ -9,8 +10,10 @@ import {
 import { SkinService } from '@axe/application/ui/skin.service';
 import { STARTED_WITH_SCREEN, type StartedWithScreen } from '@axe/composition/started-with-screen';
 import { AlarmEventHandlerService } from '@axe/features/alarm/alarm-event-handler.service';
+import { AwayDigestEventHandlerService } from '@axe/features/away-digest/away-digest-event-handler.service';
 import { DefeatMoveEventHandlerService } from '@axe/features/battle-cut-in/defeat-move-event-handler.service';
 import { ButtonGuideEventHandlerService } from '@axe/features/button-guide/button-guide-event-handler.service';
+import { CampaignEventHandlerService } from '@axe/features/campaign/campaign-event-handler.service';
 import { CardEventHandlerService } from '@axe/features/card/card-event-handler.service';
 import { CardStackListImageComponent } from '@axe/features/card/card-stack-list-img/card-stack-list-img.component';
 import { CcfoliaRoomImportEventHandlerService } from '@axe/features/ccfolia-room-import/ccfolia-room-import-event-handler.service';
@@ -18,10 +21,13 @@ import { DungeonRunEventHandlerService } from '@axe/features/dungeon-run/dungeon
 import { EffectChatEventHandlerService } from '@axe/features/effect/effect-chat-event-handler.service';
 import { AssetRemovalEventHandlerService } from '@axe/features/file/asset-removal-event-handler.service';
 import { FilesTooLargeEventHandlerService } from '@axe/features/file/files-too-large/files-too-large-event-handler.service';
+import { HandheldEventHandlerService } from '@axe/features/handheld/handheld-event-handler.service';
+import { HandoutEventHandlerService } from '@axe/features/handout/handout-event-handler.service';
 import { PeerHeartbeatEventHandlerService } from '@axe/features/lobby/peer-heartbeat-event-handler.service';
 import { CutInEventHandlerService } from '@axe/features/media/cut-in-event-handler.service';
 import { MixEventHandlerService } from '@axe/features/media/mix-event-handler.service';
 import { PanelDockMemoryEventHandlerService } from '@axe/features/panels/panel-dock-memory-event-handler.service';
+import { SafetyLinesEventHandlerService } from '@axe/features/safety/safety-lines-event-handler.service';
 import { SwitchApproachEventHandlerService } from '@axe/features/tabletop/board-switch/switch-approach-event-handler.service';
 import { SwitchHeardEventHandlerService } from '@axe/features/tabletop/board-switch/switch-heard-event-handler.service';
 import { FogMemoryEventHandlerService } from '@axe/features/tabletop/fog-of-war/fog-memory-event-handler.service';
@@ -38,6 +44,8 @@ import { UIPanelComponent } from '@axe/ui/components/ui-panel/ui-panel.component
  */
 export const STARTED_BESIDE_MAIN = {
   alarm: AlarmEventHandlerService,
+  awayDigest: AwayDigestEventHandlerService,
+  pushNotice: PushNoticeService,
   buttonGuide: ButtonGuideEventHandlerService,
   panelDockMemory: PanelDockMemoryEventHandlerService,
   switchApproach: SwitchApproachEventHandlerService,
@@ -46,6 +54,7 @@ export const STARTED_BESIDE_MAIN = {
   effectChat: EffectChatEventHandlerService,
   defeatMove: DefeatMoveEventHandlerService,
   card: CardEventHandlerService,
+  campaign: CampaignEventHandlerService,
   cutIn: CutInEventHandlerService,
   mix: MixEventHandlerService,
   peerHeartbeat: PeerHeartbeatEventHandlerService,
@@ -55,6 +64,9 @@ export const STARTED_BESIDE_MAIN = {
   movePlan: MovePlanEventHandlerService,
   ccfoliaRoomImport: CcfoliaRoomImportEventHandlerService,
   fogMemory: FogMemoryEventHandlerService,
+  handout: HandoutEventHandlerService,
+  safetyLines: SafetyLinesEventHandlerService,
+  handheld: HandheldEventHandlerService,
   legacyScratchMaskMigrationService: LegacyScratchMaskMigrationService,
   skinService: SkinService,
 } satisfies StartedWithScreen;

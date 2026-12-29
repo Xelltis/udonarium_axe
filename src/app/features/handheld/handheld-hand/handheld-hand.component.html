@@ -1,0 +1,73 @@
+@if (chosen(); as held) {
+  <div class="flex min-h-0 flex-1 flex-col gap-3 p-3" data-testid="handheld-card-large">
+    <div class="flex min-h-0 flex-1 flex-col items-center justify-center gap-2 overflow-y-auto">
+      <card-face-preview
+        class="border-ui-border-panel bg-ui-elevated shadow-ui-md block shrink-0 overflow-hidden rounded-lg border border-solid"
+        side="front"
+        [card]="held.card"
+        [imageUrl]="held.url"
+        [frameWidth]="large.width"
+        [frameHeight]="large.height"
+        [style.width.px]="large.width"
+        [style.height.px]="large.height"
+      />
+      <strong class="text-[16px] wrap-anywhere">{{ held.name }}</strong>
+    </div>
+    <div class="flex shrink-0 gap-2">
+      <button
+        type="button"
+        class="rounded-ui bg-ui-accent-solid m-0 min-h-14 flex-1 cursor-pointer border-0 px-3 text-[16px] font-semibold text-white hover:shadow-none"
+        data-testid="handheld-play-up"
+        (click)="play(held.card, true)"
+      >
+        {{ 'feature.handheld.playUp' | transloco }}
+      </button>
+      <button
+        type="button"
+        class="border-ui-border-input bg-ui-input text-ui-text rounded-ui m-0 min-h-14 flex-1 cursor-pointer border border-solid px-3 text-[16px] hover:shadow-none"
+        data-testid="handheld-play-down"
+        (click)="play(held.card, false)"
+      >
+        {{ 'feature.handheld.playDown' | transloco }}
+      </button>
+    </div>
+    <button
+      type="button"
+      class="text-ui-muted m-0 min-h-11 shrink-0 cursor-pointer border-0 bg-transparent text-[15px] hover:shadow-none"
+      (click)="putBack()"
+    >
+      {{ 'feature.handheld.backToHand' | transloco }}
+    </button>
+  </div>
+} @else {
+  <ul
+    class="m-0 grid min-h-0 flex-1 list-none auto-rows-min grid-cols-[repeat(auto-fill,100px)] justify-center gap-2.5 overflow-y-auto p-3"
+  >
+    @for (one of cards(); track one.card.identifier) {
+      <li>
+        <button
+          type="button"
+          class="border-ui-border-panel bg-ui-elevated m-0 block cursor-pointer overflow-hidden rounded-md border border-solid p-0 hover:shadow-none"
+          data-testid="handheld-card"
+          [attr.aria-label]="one.name"
+          (click)="look(one)"
+        >
+          <card-face-preview
+            class="block"
+            side="front"
+            [card]="one.card"
+            [imageUrl]="one.url"
+            [frameWidth]="small.width"
+            [frameHeight]="small.height"
+            [style.width.px]="small.width"
+            [style.height.px]="small.height"
+          />
+        </button>
+      </li>
+    } @empty {
+      <li class="text-ui-muted col-span-full p-6 text-center text-[15px]/relaxed" data-testid="handheld-no-cards">
+        {{ 'feature.handheld.noCards' | transloco }}
+      </li>
+    }
+  </ul>
+}

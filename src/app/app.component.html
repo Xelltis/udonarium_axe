@@ -4,6 +4,12 @@
   } @error {
     <ng-container appReloadNotice />
   }
+} @else if (handheld.isActive()) {
+  @defer (on immediate) {
+    <handheld-shell class="own-word-size" />
+  } @error {
+    <ng-container appReloadNotice />
+  }
 } @else {
   <!--
     While the first-person view is up, the table is out of sight and out of reach but still laid out:
@@ -241,6 +247,11 @@
     <ng-container appReloadNotice />
   }
   <gpu-notice />
+  @defer (when awayDigest.digest()) {
+    <away-digest-card />
+  } @error {
+    <ng-container appReloadNotice />
+  }
   @defer (when replay.isStaging()) {
     <replay-staging-banner />
   } @error {
@@ -273,6 +284,25 @@
   } @error {
     <ng-container appReloadNotice />
   }
+  @defer (when stages.isRunning()) {
+    @if (stages.isRunning()) {
+      <stage-band />
+    }
+  } @error {
+    <ng-container appReloadNotice />
+  }
+  @defer (when safety.mayGive()) {
+    @if (safety.mayGive()) {
+      <safety-button />
+    }
+  } @error {
+    <ng-container appReloadNotice />
+  }
+  @defer (when safety.card(); prefetch when safety.isOn()) {
+    <safety-card />
+  } @error {
+    <ng-container appReloadNotice />
+  }
   <network-indicator
     class="pointer-events-none absolute top-0.75 right-0.75 z-9999 hidden size-7.5"
   ></network-indicator>
@@ -296,6 +326,20 @@
 }
 @defer (when invited) {
   <invite-join />
+} @error {
+  <ng-container appReloadNotice />
+}
+@defer (when scenarioAsk.standing()) {
+  @if (scenarioAsk.standing()) {
+    <scenario-door />
+  }
+} @error {
+  <ng-container appReloadNotice />
+}
+@defer (when yokiAsk.standing()) {
+  @if (yokiAsk.standing()) {
+    <yoki-door />
+  }
 } @error {
   <ng-container appReloadNotice />
 }

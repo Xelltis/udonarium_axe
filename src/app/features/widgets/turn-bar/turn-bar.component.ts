@@ -79,6 +79,7 @@ import {
   type FaceMenuDoes,
   type FaceTurn,
 } from '@axe/features/widgets/turn-bar/turn-bar-context-menu';
+import { TurnDueComponent } from '@axe/ui/components/turn-due/turn-due.component';
 import { DraggableDirective } from '@axe/ui/directives/draggable.directive';
 import { FacePictureDirective } from '@axe/ui/directives/face-picture.directive';
 import { FadedEndsDirective } from '@axe/ui/directives/faded-ends.directive';
@@ -170,6 +171,7 @@ interface PeekPlace {
     FacePictureDirective,
     FadedEndsDirective,
     SafePipe,
+    TurnDueComponent,
     TranslocoModule,
   ],
 })

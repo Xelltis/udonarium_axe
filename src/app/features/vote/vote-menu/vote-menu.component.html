@@ -15,6 +15,14 @@
         <input type="radio" name="vm_type" [checked]="!isRollCall" (change)="onChangeType('vote')" />
         <span>{{ 'feature.vote.vote' | transloco }}</span>
       </label>
+      <button
+        type="button"
+        class="bg-ui-input border-ui-border-panel text-ui-text hover:bg-ui-hover rounded-ui-sm m-0 inline-flex cursor-pointer items-center gap-1 border border-solid px-2.5 py-0.75 text-[13px] hover:shadow-none"
+        data-testid="vote-menu-schedule"
+        (click)="openSchedule()"
+      >
+        <i class="material-icons text-[15px]!" aria-hidden="true">event</i>{{ 'feature.schedule.panel' | transloco }}
+      </button>
       <label
         class="text-ui-muted ml-auto inline-flex cursor-pointer items-center gap-1 text-[12px] select-none [&_input[type=checkbox]]:cursor-pointer [&_input[type=checkbox]]:[accent-color:var(--ui-accent)]"
       >
@@ -66,7 +74,7 @@
     </div>
   </div>
 
-  @if (!peerIds().length) {
+  @if (!peerIds().length && !away.seats().length) {
     <ui-empty-state [dense]="true" [message]="'feature.vote.emptyPeers' | transloco" />
   }
   <ui-peer-pick-list
@@ -76,4 +84,22 @@
     [disconnectedLabel]="'feature.vote.disconnected' | transloco"
     checkboxName="vote_chk"
   />
+  @if (away.seats().length > 0) {
+    <fieldset class="m-0 flex flex-col border-0 px-2.5 py-2" data-testid="vote-menu-away">
+      <legend class="text-ui-muted px-0 text-[12px] font-semibold">{{ 'feature.vote.away' | transloco }}</legend>
+      <p class="text-ui-dim m-0 mb-1 text-[11px]/relaxed">{{ 'feature.vote.awayHint' | transloco }}</p>
+      @for (seat of away.seats(); track seat.peerId) {
+        <label class="hover:bg-ui-hover rounded-ui-sm flex cursor-pointer items-center gap-2 px-1.5 py-1 text-[13px]">
+          <input
+            type="checkbox"
+            class="m-0 size-3.5 cursor-pointer [accent-color:var(--ui-accent)]"
+            [name]="'vote-away-' + seat.peerId"
+            [checked]="checkedAway().has(seat.peerId)"
+            (change)="checkAway(seat.peerId, $any($event.target).checked)"
+          />
+          <span class="min-w-0 wrap-anywhere">{{ seat.name }}</span>
+        </label>
+      }
+    </fieldset>
+  }
 </div>

@@ -1,0 +1,199 @@
+<div class="text-ui-text flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto p-3 text-[13px]">
+  @if (there(); as elsewhere) {
+    <div class="bg-ui-surface rounded-ui-sm flex flex-wrap items-center gap-2 px-3 py-2" data-testid="schedule-yoki">
+      <span class="min-w-0 flex-1 basis-48 wrap-anywhere">{{
+        'feature.yoki.datedThere' | transloco: { title: elsewhere.title }
+      }}</span>
+      <a
+        class="inline-flex items-center no-underline"
+        target="_blank"
+        rel="noopener noreferrer"
+        [class]="solid"
+        [href]="elsewhere.url"
+        >{{ 'feature.yoki.settleThere' | transloco }}</a
+      >
+    </div>
+  }
+  @if (isAsking()) {
+    @if (schedule.mayTakePart()) {
+      <label class="flex flex-col gap-1">
+        {{ 'feature.schedule.title' | transloco }}
+        <input
+          type="text"
+          name="schedule-title"
+          class="border-ui-border-input bg-ui-input text-ui-text rounded-ui-sm m-0 border border-solid px-2 py-1.5 text-[13px]"
+          data-testid="schedule-title"
+          [maxlength]="longestTitle"
+          [ngModel]="title()"
+          (ngModelChange)="title.set($event)"
+        />
+      </label>
+      <date-picker [(moments)]="moments" />
+      <p class="text-ui-muted m-0 text-xs">{{ 'feature.schedule.zone' | transloco: { zone } }}</p>
+    } @else {
+      <p class="text-ui-muted m-0">{{ 'feature.schedule.noneYet' | transloco }}</p>
+    }
+  } @else if (poll(); as held) {
+    <h3 class="m-0 text-[15px] font-bold wrap-anywhere">{{ held.title }}</h3>
+    @if (settled(); as date) {
+      <section
+        class="border-ui-border-panel bg-ui-surface rounded-ui flex flex-col gap-3 border border-solid p-4"
+        data-testid="schedule-settled"
+      >
+        <p class="m-0 text-lg/snug font-bold">{{ date.words }}</p>
+        <p class="text-ui-muted m-0">{{ date.until }}</p>
+        <div class="flex flex-wrap gap-2">
+          <button type="button" [class]="solid" data-testid="schedule-ics" (click)="saveCalendarFile()">
+            {{ 'feature.schedule.calendarFile' | transloco }}
+          </button>
+          <a
+            class="inline-flex items-center no-underline"
+            target="_blank"
+            rel="noopener noreferrer"
+            data-testid="schedule-google"
+            [class]="plain"
+            [href]="googleUrl()"
+          >
+            {{ 'feature.schedule.google' | transloco }}
+          </a>
+          <button type="button" [class]="plain" data-testid="schedule-discord" (click)="copyForDiscord()">
+            {{ 'feature.schedule.discord' | transloco }}
+          </button>
+        </div>
+        <p class="text-ui-muted m-0 text-xs">{{ 'feature.schedule.keptHint' | transloco }}</p>
+      </section>
+    } @else {
+      @if (schedule.fromBefore(); as before) {
+        <div class="bg-ui-surface rounded-ui-sm flex flex-wrap items-center gap-2 px-3 py-2">
+          <span class="min-w-0 flex-1">{{ 'feature.schedule.fromBefore' | transloco: { name: before.name } }}</span>
+          <button type="button" [class]="plain" data-testid="schedule-go-on" (click)="schedule.goOnFrom(before)">
+            {{ 'feature.schedule.goOn' | transloco }}
+          </button>
+        </div>
+      }
+      <div class="overflow-x-auto">
+        <table class="w-full border-collapse">
+          <thead>
+            <tr class="text-ui-muted text-xs">
+              <th class="p-1.5 text-left font-normal">{{ 'feature.schedule.date' | transloco }}</th>
+              @if (schedule.mayTakePart()) {
+                <th class="p-1.5 font-normal whitespace-nowrap">{{ 'feature.schedule.you' | transloco }}</th>
+              }
+              @for (other of others(); track other.id) {
+                <th class="hidden max-w-20 truncate p-1.5 font-normal @md:table-cell" [title]="other.name">
+                  {{ other.name }}
+                </th>
+              }
+              <th class="p-1.5 font-normal whitespace-nowrap">{{ 'feature.schedule.count' | transloco }}</th>
+              @if (schedule.maySettle()) {
+                <th></th>
+              }
+            </tr>
+          </thead>
+          <tbody>
+            @for (row of rows(); track row.id) {
+              <tr
+                class="border-ui-border-panel data-suits:bg-ui-accent-bg border-t border-solid"
+                data-testid="schedule-row"
+                [attr.data-suits]="row.suitsAll ? '' : null"
+              >
+                <th scope="row" class="p-1.5 text-left font-normal">
+                  {{ row.words }}
+                  @if (row.suitsAll) {
+                    <small class="text-ui-accent block">{{ 'feature.schedule.suitsAll' | transloco }}</small>
+                  }
+                </th>
+                @if (schedule.mayTakePart()) {
+                  <td class="p-1 text-center">
+                    <button
+                      type="button"
+                      class="border-ui-accent bg-ui-input text-ui-text hover:bg-ui-hover rounded-ui-sm m-0 h-10 w-12 cursor-pointer border-2 border-solid p-0 text-[18px] font-bold hover:shadow-none"
+                      data-testid="schedule-mine"
+                      [attr.data-mark]="row.mine"
+                      [attr.aria-label]="
+                        'feature.schedule.yourMark'
+                          | transloco: { date: row.words, mark: ('feature.schedule.mark.' + row.mine | transloco) }
+                      "
+                      (click)="schedule.press(row.id)"
+                    >
+                      {{ signOf(row.mine) }}
+                    </button>
+                  </td>
+                }
+                @for (other of row.others; track other.id) {
+                  <td class="hidden p-1.5 text-center text-[16px] @md:table-cell">
+                    <span role="img" [attr.aria-label]="'feature.schedule.mark.' + other.mark | transloco">{{
+                      signOf(other.mark)
+                    }}</span>
+                  </td>
+                }
+                <td class="text-ui-muted p-1.5 text-center whitespace-nowrap tabular-nums">
+                  ○{{ row.yes }} △{{ row.maybe }} ×{{ row.no }}
+                </td>
+                @if (schedule.maySettle()) {
+                  <td class="p-1 text-right">
+                    <button
+                      type="button"
+                      data-testid="schedule-settle"
+                      [class]="row.suitsAll ? solid : plain"
+                      (click)="settle(row.id, row.words)"
+                    >
+                      {{ 'feature.schedule.settle' | transloco }}
+                    </button>
+                  </td>
+                }
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+      <div class="flex flex-wrap items-center gap-x-4 gap-y-2">
+        <label class="flex cursor-pointer items-center gap-1.5">
+          <input
+            type="checkbox"
+            name="schedule-best"
+            class="m-0 size-4 cursor-pointer [accent-color:var(--ui-accent)]"
+            [ngModel]="byBest()"
+            (ngModelChange)="byBest.set($event)"
+          />
+          {{ 'feature.schedule.bestFirst' | transloco }}
+        </label>
+        @if (schedule.mayTakePart()) {
+          <button type="button" [class]="plain" data-testid="schedule-rest" (click)="schedule.markRest('yes')">
+            {{ 'feature.schedule.restYes' | transloco }}
+          </button>
+        }
+      </div>
+      <p class="text-ui-muted m-0 text-xs">{{ 'feature.schedule.zone' | transloco: { zone } }}</p>
+    }
+  }
+</div>
+<div class="border-ui-border-panel flex shrink-0 flex-wrap items-center gap-2 border-t border-solid p-3">
+  @if (isAsking()) {
+    @if (schedule.mayTakePart()) {
+      <button
+        type="button"
+        data-testid="schedule-ask"
+        [class]="solid"
+        [disabled]="moments().length < 1 || !title().trim()"
+        (click)="ask()"
+      >
+        {{ 'feature.schedule.ask' | transloco }}
+      </button>
+    }
+    @if (poll()) {
+      <button type="button" [class]="plain" (click)="keepAsItIs()">{{ 'common.button.cancel' | transloco }}</button>
+    }
+  } @else {
+    @if (settled() && schedule.maySettle()) {
+      <button type="button" [class]="plain" data-testid="schedule-reopen" (click)="schedule.reopen()">
+        {{ 'feature.schedule.reopen' | transloco }}
+      </button>
+    }
+    @if (schedule.mayTakePart()) {
+      <button type="button" [class]="plain" data-testid="schedule-again" (click)="startAfresh()">
+        {{ 'feature.schedule.again' | transloco }}
+      </button>
+    }
+  }
+</div>

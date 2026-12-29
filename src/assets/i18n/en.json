@@ -5083,7 +5083,11 @@
         "kind_adventure": "Dungeon exploration",
         "kindHint_adventure": "Entering a floor, fights beginning and ending, and the lines of hits and damage",
         "kind_undo": "Undone actions",
-        "kindHint_undo": "Putting values on a sheet back, and redoing them"
+        "kindHint_undo": "Putting values on a sheet back, and redoing them",
+        "kind_schedule": "Schedule",
+        "kindHint_schedule": "Dates offered for the next session, and the one settled on",
+        "kind_stage": "Session plan",
+        "kindHint_stage": "That a private talk began"
       },
       "stampUse_line": "Stamps as lines",
       "stampUse_reaction": "Reactions",
@@ -5320,7 +5324,8 @@
         "inviteExpires": "This invitation works until {{date}}. It sets the role of someone logged in on their first visit.",
         "deleteRoom": "Delete room",
         "deleteRoomHint": "Everyone in the room leaves, and the room is removed from the server. Only a GM of the room can delete it.",
-        "serverBehind": "The room server runs an older version, so some features are unavailable until it is updated."
+        "serverBehind": "The room server runs an older version, so some features are unavailable until it is updated.",
+        "offline": "There is no internet connection. You can prepare the table and save it to a file. Rooms can be joined once you are connected."
       },
       "expel": {
         "act": "Have them leave",
@@ -7690,6 +7695,25 @@
           "save": "Save summary",
           "hint": "Save this summary as Markdown"
         }
+      },
+      "watch": {
+        "title": "Show",
+        "hint": "Makes a page anybody can watch by one link",
+        "what": "Writes a file that holds only what a guest could see. Whispers, what only the GM saw and what was kept hidden are not in it. Put it somewhere and hand its link round, and anybody can watch it without using Axe.",
+        "renaming": "Tell the participants by other names",
+        "toldAs": "Name to tell “{{name}}” by",
+        "guest": "Guest",
+        "withSound": "Put the sound in too",
+        "soundHint": "The files of the music and the effects go in as they are. Use only those you may hand round.",
+        "write": "Make the file",
+        "writing": "Making it… {{percent}}%",
+        "written": "Made ({{size}} MB). Put it on GitHub Pages or the like.",
+        "failed": "The file to show could not be made",
+        "address": "URL of where you put it",
+        "badAddress": "Enter a URL that begins with https://",
+        "copy": "Copy the link to watch it",
+        "copied": "The link was copied",
+        "notCopied": "It could not be copied"
       }
     },
     "ambience": {
@@ -8681,6 +8705,9 @@
       "alarm": {
         "title": "Alarm: {{title}}",
         "body": "Time is up"
+      },
+      "late": {
+        "title": "A turn is late"
       }
     },
     "scenarioPack": {
@@ -8727,6 +8754,40 @@
         "replace": "Replace the room",
         "pick": "Pick what to add",
         "leave": "Cancel"
+      },
+      "tabRound": "Hand round",
+      "round": {
+        "hint": "Writes this room out as a scenario others can start. Chat, the people here, who owns what and hands are left out.",
+        "title": "Title (required)",
+        "cover": "Cover",
+        "chooseCover": "Choose a cover",
+        "players": "Players (without the GM)",
+        "minutes": "Time (minutes)",
+        "min": "from",
+        "max": "to",
+        "summary": "Introduction",
+        "author": "Author",
+        "system": "Game system",
+        "warnings": "What some may not want to meet",
+        "firstScene": "First scene",
+        "noScene": "None",
+        "terms": "Terms of use (such as streaming)",
+        "save": "Write out as a scenario",
+        "packing": "Writing out…",
+        "tooLarge": "It came to {{size}}. Up to 100 MB can be handed round. Leave out some pictures or music",
+        "linkTitle": "Make a link",
+        "linkHint": "Put the zip somewhere like GitHub Pages and paste its address here for a link that starts it. Files on GitHub Releases cannot be read.",
+        "place": "Address of the zip",
+        "makeLink": "Make the link",
+        "trying": "Checking…",
+        "copy": "Copy",
+        "copied": "Copied the link",
+        "wanting": {
+          "title": "Write a title to write it out.",
+          "cover": "It has no cover.",
+          "firstScene": "It has no first scene, so it starts on the table shown now.",
+          "sounds": "Music files go in. Make sure you may hand them round."
+        }
       }
     },
     "shelf": {
@@ -9693,6 +9754,12 @@
           "way": "Choose 2D or the tabletop display under \"How you see the table\", and switch each of the three in the finer settings.",
           "keywords": "2D top down north lock rotation pedestal base shadow names bars below under"
         },
+        "installApp": {
+          "name": "Install as an app, open offline",
+          "summary": "Opens from your home screen or desktop like an app. Once opened, it also lets you prepare a table without a connection.",
+          "way": "After opening it once with a connection, the same address opens offline too.",
+          "keywords": "install home screen offline pwa app"
+        },
         "mobile": {
           "name": "On a phone",
           "summary": "A narrow screen switches to the table above and the chat below.",
@@ -9726,6 +9793,12 @@
           "summary": "What to do when a link drops, or your screen and somebody else’s no longer agree.",
           "way": "Press “Re-sync room data” or “Reconnect” in the connection panel. The “Connection quality” widget shows how each link stands.",
           "keywords": "disconnect reconnect sync desync lag trouble network"
+        },
+        "handheld": {
+          "name": "Phone as your own screen",
+          "summary": "Puts your hand, HP, palette and handouts on a phone that scans a QR code. It also suits a group sitting around one screen.",
+          "way": "“Connect a phone” in the Connection panel",
+          "keywords": "phone mobile qr code hand controller second screen in person"
         },
         "character": {
           "name": "Character pieces",
@@ -10134,8 +10207,8 @@
         },
         "replay": {
           "name": "Session log (replay)",
-          "summary": "Records what happens at the table, to read back, play again, edit and write out as a video.",
-          "keywords": "replay log record video MP4 playback"
+          "summary": "Records what happens at the table, to read back, play again, edit, write out as a video or show by a link.",
+          "keywords": "replay log record video MP4 playback share publish link"
         },
         "mapImport": {
           "name": "Bringing in map files",
@@ -10170,6 +10243,64 @@
           "name": "Dungeon adventure",
           "summary": "Goes down into a dungeon at a press, against foes that move by themselves. No game master is needed.",
           "keywords": "dungeon crawl adventure explore monsters auto battle solo no GM"
+        },
+        "bugReport": {
+          "name": "Report a problem",
+          "summary": "When something goes wrong, writes a report with the version, your setup and recent errors in it. No name of the room or anyone in it goes along.",
+          "keywords": "bug error report issue broken contact github feedback"
+        },
+        "scenarioLink": {
+          "name": "Scenario links",
+          "summary": "Writes this room out as a scenario and makes a link that starts it. Nothing said and nobody’s ownership goes in.",
+          "way": "“Hand round” in the panel of scenario parts",
+          "keywords": "share distribute publish start template scenario zip url"
+        },
+        "yoki": {
+          "name": "Set up from Yoki",
+          "summary": "Takes a session settled in the scheduler Yoki and sets up the room name, date, handouts and pieces in one go.",
+          "way": "Press the button to set up a room in Axe on the session’s page in Yoki.",
+          "keywords": "yoki schedule session prepare sheet handout"
+        },
+        "scenarioList": {
+          "name": "Find a scenario",
+          "summary": "Finds scenarios others hand round by players, time and words, and starts one straight away.",
+          "keywords": "find list browse official scenario play first session"
+        },
+        "schedule": {
+          "name": "Next session",
+          "summary": "Offers dates, has everyone answer ○, △ or ×, and settles when to play next. Goes to a calendar or Discord too.",
+          "way": "“Next session” under roll call and vote, above the chat",
+          "keywords": "schedule date calendar plan when next session poll"
+        },
+        "safety": {
+          "name": "Safety signal",
+          "summary": "Tells everyone you want to stop, without your name. Things to leave out can be agreed on beforehand.",
+          "way": "“Safety signal” under Game resources in the menu",
+          "keywords": "safety stop pause break lines veils x-card consent limits"
+        },
+        "campaign": {
+          "name": "Campaign book",
+          "summary": "Keeps the record of a campaign in one book. Closing a session keeps its room and drafts a recap, and the next one goes on from where it ended.",
+          "way": "“Campaign book” under Save & load in the menu",
+          "keywords": "campaign recap session log journal growth threads series"
+        },
+        "handout": {
+          "name": "Handouts",
+          "summary": "Write a front everybody reads and a back only its player reads for each role, and hand them over, with pieces and cards. Works for murder mysteries too.",
+          "way": "“Handouts” under Game resources in the menu",
+          "keywords": "handout secret role envelope murder mystery"
+        },
+        "stagePlan": {
+          "name": "Session plan",
+          "summary": "Runs a session in steps by the clock. As a step begins, a scene, a text, a vote or a switch goes off by itself, and players may talk in private.",
+          "way": "“Session plan” under Game resources in the menu",
+          "keywords": "plan timetable timer phase step private talk murder mystery"
+        },
+        "playByPost": {
+          "name": "Play over days",
+          "summary": "Give each turn a deadline, and see on one card what was said and whose turn passed while you were away. With a server that supports it, notifications reach you even while the page is closed.",
+          "way": "“Deadline of a turn” on the Battle tab of the room settings",
+          "keywords": "play by post asynchronous deadline notification push away days long"
         }
       }
     },
@@ -16502,6 +16633,633 @@
         "unact": "Unmark as acted"
       },
       "sideMoves": "Change where {{name}} comes in the round"
+    },
+    "bugReport": {
+      "title": "Report a problem",
+      "what": "What went wrong",
+      "whatHint": "e.g. After placing terrain, I could no longer pick up a piece",
+      "how": "How to bring it about",
+      "howHint": "e.g. Stack three pieces of terrain and put a piece on top",
+      "sent": "Told along with it",
+      "again": "Look again now",
+      "leftOut": "The names of the room and the people in it, chat, pictures, invite links and passwords are left out. Any name or address in an error is turned into “●●”. Untick any line you would rather not tell.",
+      "facts": "Environment",
+      "faults": "Recent warnings and errors",
+      "noFaults": "No warnings or errors since this page was opened.",
+      "fact": {
+        "version": "Axe version",
+        "connection": "Connection",
+        "browser": "Browser",
+        "screen": "Screen and drawing",
+        "language": "Language"
+      },
+      "transport": {
+        "skyway": "SkyWay",
+        "server": "Room server"
+      },
+      "alone": "Not in a room",
+      "seats": "{{count}} people",
+      "github": "Report on GitHub",
+      "elsewhere": "Open the report page (copies the text too)",
+      "copy": "Copy the text",
+      "copied": "Copied",
+      "faultsShort": "It was too long, so the {{count}} oldest errors were left out. Use “Copy the text” to tell everything.",
+      "cut": "It was too long, so the end of what you wrote was left out. Use “Copy the text” to tell everything.",
+      "neverSends": "Axe sends nothing itself. Look over the page that opens, then send it yourself."
+    },
+    "scenarioShare": {
+      "title": "Scenario",
+      "askTitle": "Open this scenario?",
+      "failedTitle": "The scenario could not be opened",
+      "ask": "This scenario is on {{site}}.",
+      "askSized": "This scenario is on {{site}}. It is {{size}}.",
+      "nothingYet": "Nothing is loaded from that site until you press “Look inside”.",
+      "fetching": "Loading ({{received}})",
+      "unchanged": "Your table is as it was.",
+      "forMaster": "This is for the game master. If you are going to play, ask your game master for an invite link.",
+      "masterOnly": "Only the game master can start it in this room.",
+      "look": "Look inside",
+      "start": "Start as game master",
+      "starting": "Setting up…",
+      "add": "Add to this room",
+      "putBack": "Put my table back",
+      "putBackAsk": "This puts the scenario away and brings back the table from before. Anything changed since it started is lost.",
+      "steps": "First steps",
+      "step": {
+        "read": "Read the scenario",
+        "room": "Make a room and share the invite link",
+        "scenes": "Pick scenes to move on"
+      },
+      "fact": {
+        "players": "Players",
+        "time": "Time",
+        "system": "System",
+        "author": "Author",
+        "warnings": "Contains",
+        "terms": "Terms of use"
+      },
+      "span": "{{min}}–{{max}}",
+      "people": "{{count}}",
+      "hours": "{{count}} h",
+      "minutes": "{{count}} min",
+      "problem": {
+        "blocked": "That site does not let other pages load the file, or cannot be reached. Ask whoever put it there to use somewhere like GitHub Pages.",
+        "gone": "The scenario is no longer there. Ask whoever gave you the link.",
+        "refused": "The site did not hand over the file. Try again in a while.",
+        "tooLarge": "The scenario is too large. Up to 100 MB can be loaded.",
+        "release": "A browser cannot load a file from GitHub Releases. Ask whoever gave you the link to put it on GitHub Pages or in the repository itself.",
+        "unusable": "The link is not in the right form. Check that it was not cut short.",
+        "noScenario": "There is no scenario in the file. It has to be the zip of a saved room, or one written out as a scenario.",
+        "unread": "The scenario could not be loaded. The file may be broken."
+      },
+      "stepShort": {
+        "read": "Read",
+        "room": "Make a room",
+        "scenes": "Set a scene"
+      },
+      "list": {
+        "title": "Find a scenario",
+        "words": "Search",
+        "players": "Players",
+        "minutes": "Time to play",
+        "any": "Any",
+        "upTo": "up to {{count}} min",
+        "fetching": "Loading the list…",
+        "failed": "The list could not be loaded",
+        "again": "Load again",
+        "none": "There are no scenarios yet",
+        "noFit": "No scenario fits",
+        "noFitHint": "Try taking off the number of players or the time.",
+        "open": "Open",
+        "where": "{{site}} · {{size}}",
+        "about": "Scenarios for a game master to start. “Open” loads one from where it lies."
+      },
+      "changed": "The file is not the one that was put on the list. Its author may have mended it, but do not start it if you were not expecting that."
+    },
+    "schedule": {
+      "panel": "Next session",
+      "usualTitle": "Next session",
+      "title": "Title",
+      "time": "Starts at",
+      "timeOf": "Start time of {{date}}",
+      "monthBefore": "Previous month",
+      "monthAfter": "Next month",
+      "picked": "Dates ({{count}}/{{most}})",
+      "pickHint": "Press a day on the calendar to offer it.",
+      "takeOff": "Take off {{date}}",
+      "weekly": "Offer the last one for {{weeks}} weeks running",
+      "zone": "Times are in your own zone ({{zone}}).",
+      "noneYet": "Nobody has asked about dates yet.",
+      "ask": "Ask everyone",
+      "again": "Ask anew",
+      "againAsk": "The dates now offered and everyone’s answers will be gone. Ask anew?",
+      "date": "Date",
+      "you": "You",
+      "count": "Tally",
+      "suitsAll": "Everyone can come",
+      "yourMark": "Your answer for {{date}}: {{mark}}",
+      "mark": {
+        "yes": "Can come",
+        "maybe": "Might come",
+        "no": "Cannot come",
+        "none": "Not answered"
+      },
+      "settle": "Settle",
+      "bestFirst": "Best dates first",
+      "restYes": "Mark the rest ○",
+      "reopen": "Open it again",
+      "fromBefore": "You answered before as “{{name}}”.",
+      "goOn": "Go on from it",
+      "calendarFile": "Add to my calendar",
+      "google": "Open in Google Calendar",
+      "discord": "Copy for Discord",
+      "copied": "Copied. Everyone will see it in their own time zone",
+      "keptHint": "The date is saved with the room, and shown in the connection panel next time.",
+      "today": "Today",
+      "inNights": "in {{count}} days",
+      "over": "This day has gone by",
+      "asked": "Dates are offered for “{{title}}”. Answer under “Next session” in the menu",
+      "settledSaid": "“{{title}}” is on {{date}}",
+      "next": "Next: {{date}} ({{until}})"
+    },
+    "safety": {
+      "title": "Safety signal",
+      "mark": "Signal",
+      "button": "Give a safety signal",
+      "give": {
+        "stop": "I want to stop for now",
+        "soften": "Please go more lightly",
+        "rest": "I want a break"
+      },
+      "said": {
+        "stop": "Let’s stop for now",
+        "soften": "Let’s go a little more lightly",
+        "rest": "Let’s take a break"
+      },
+      "saidHint": {
+        "stop": "Somebody gave a signal. Move away from this scene without asking why.",
+        "soften": "Somebody gave a signal. Pass over this scene lightly, or move on.",
+        "rest": "Somebody gave a signal. Take a break at a good moment."
+      },
+      "noName": "Nobody’s screen shows who pressed it.",
+      "seeLines": "See the lines we drew",
+      "resume": "Go on",
+      "wait": "You can give another signal after 30 seconds",
+      "use": "Use the safety signal in this room",
+      "useHint": "Puts a “Signal” button at the edge of the screen of the GM and the players. The GM decides.",
+      "lines": "Lines drawn beforehand",
+      "linesHint": "Write what you would rather not meet, without your name. The GM and any player may write, and everyone can read.",
+      "treatmentLabel": "How to treat it",
+      "treatment": {
+        "avoid": "Leave out",
+        "veil": "Only hint at"
+      },
+      "wordsLabel": "What",
+      "wordsHint": "e.g. swarms of insects",
+      "add": "Add",
+      "none": "Nothing yet",
+      "takeOff": "Remove “{{words}}”",
+      "limits": "What cannot be hidden",
+      "limitsHint": "The name of whoever pressed it is on no screen, in no chat and in no recording. Somebody able to look into the network traffic could still find out, and at a table of two it is plain who did.",
+      "askToRead": "Ask everyone to read them",
+      "asked": "Please read the lines drawn beforehand",
+      "askedRead": "Read",
+      "askedAll": "Everyone was asked to read the lines",
+      "unaware": "{{names}} will see neither the button nor a signal, as they are on an older version of Axe.",
+      "limitsHintServer": "The name of whoever pressed it is on no screen, in no chat and in no recording, and is not sent to the others at all. At a table of two it is plain who did."
+    },
+    "campaign": {
+      "title": "Campaign book",
+      "unusable": "This browser is set to keep no data of this site, so a campaign book cannot be used.",
+      "toList": "Back to the books",
+      "name": "Name of the campaign",
+      "nameHint": "e.g. The Foggy Harbour",
+      "create": "Make a book",
+      "none": "Keeps the record of a campaign in one book. Give it a name, and it holds a recap of each session with the room it was closed on.",
+      "played": "{{count}} sessions",
+      "remove": "Delete “{{name}}”",
+      "removeConfirm": "Delete “{{name}}” with every session and room in it. This cannot be undone.",
+      "keptHere": "Books are kept in this browser alone. They are sent neither to the room nor to anybody.",
+      "now": "This session (no. {{number}})",
+      "jot": "Your own memo on this session",
+      "jotHint": "Your own memo (nobody else gets it)",
+      "closeSession": "Close the session",
+      "part": {
+        "sessions": "Sessions so far",
+        "notes": "People and threads"
+      },
+      "noSessions": "No session has been closed yet.",
+      "handRound": "Make a zip to hand round",
+      "writeOut": "Write out the whole book",
+      "handRoundHint": "A zip to hand round holds the recaps, who was there, and the people and threads. Your memos, whatever is marked as yours, the rooms and the numbers of the sheets stay out of it.",
+      "readIn": "Read in from a zip",
+      "read": "“{{name}}” was added to your books",
+      "notRead": "This is no zip of a campaign book, or it could not be kept",
+      "closed": "The session was closed",
+      "sessionTitle": "Title",
+      "sessionTitleHint": "e.g. Under the lighthouse",
+      "day": "Played on",
+      "members": "Who was there",
+      "memberJoin": ", ",
+      "recapLabel": "Recap",
+      "recapHint": "What happened in this session",
+      "reading": "Reading the recording…",
+      "drafted": "Drafted from the recording, without anything only the GM or some of you saw. Write on from here.",
+      "notRecorded": "This session has no recording (replay), so there is no draft.",
+      "withRoom": "Keep the room as it is now (to go on from next time)",
+      "keep": "Put it in the book",
+      "keeping": "Putting it in…",
+      "problem": {
+        "noSpace": "This browser has too little room left to close the session. Delete the room of an earlier one, or leave the room out.",
+        "unusable": "This browser could not be written to, so the session was not closed.",
+        "replay": "A session cannot be closed while a replay is on the table."
+      },
+      "recap": {
+        "elapsed": "Played for {{hours}} h {{minutes}} min",
+        "elapsedMinutes": "Played for {{minutes}} min",
+        "fought": "The fight went on to round {{rounds}}.",
+        "opened": "■ The beginning",
+        "closed": "■ At the end",
+        "line": "{{name}}: “{{text}}”"
+      },
+      "number": "No. {{number}}",
+      "noRecap": "No recap yet.",
+      "memo": "Your memo",
+      "growth": "Numbers changed since the session before",
+      "more": "and {{count}} more",
+      "goOn": "Go on from here",
+      "wentOn": "Session {{number}} begins where the last one ended",
+      "tell": "Say the recap in the chat",
+      "lastTime": "Last time",
+      "notTold": "You cannot speak in the tab you are reading",
+      "writeAgain": "Rewrite",
+      "written": "Done",
+      "letGo": "Delete only the room",
+      "letGoConfirm": "Delete the room of session {{number}} to make space. The recap stays, but you can no longer go on from this session.",
+      "removeSession": "Delete this session",
+      "removeSessionConfirm": "Delete session {{number}} with its room. This cannot be undone.",
+      "noteKind": {
+        "person": "People",
+        "thread": "Threads"
+      },
+      "noteHint": {
+        "person": "e.g. Johan, keeper of the lighthouse",
+        "thread": "e.g. The torn page of the journal"
+      },
+      "addNote": "Add",
+      "noteState": "How “{{name}}” stands",
+      "state": {
+        "person": {
+          "open": "In the story",
+          "settled": "Part played",
+          "gone": "Gone"
+        },
+        "thread": {
+          "open": "Still open",
+          "settled": "Settled",
+          "gone": "Dropped"
+        }
+      },
+      "takeOut": "Delete “{{name}}”",
+      "word": "A word on “{{name}}”",
+      "wordHint": "A word",
+      "secret": "Mine alone (not handed round)",
+      "menu": "Add to the campaign book",
+      "noted": "“{{name}}” was added to “{{book}}”",
+      "notNoted": "It could not be added to the book",
+      "goOnConfirm": "This opens the room as session {{number}} was closed on. It takes the place of the table you have now.",
+      "tookOut": "“{{name}}” was deleted"
+    },
+    "handout": {
+      "title": "Handouts",
+      "add": "Add a role",
+      "newName": "Role {{number}}",
+      "draw": "Draw lots",
+      "drew": "{{count}} players were given a role by lot",
+      "drewNone": "There is nobody or no role left to give",
+      "letChoose": "Let them choose",
+      "stopChoosing": "Stop choosing",
+      "dealAll": "Hand all over ({{count}})",
+      "unaware": "{{names}} will receive nothing, as they are on an older version of Axe.",
+      "none": "Add a role and write its front and back. Give it to somebody and hand it over, and the back reaches their screen alone.",
+      "whoReads": "Everybody can read the front. The back is read by the GM and whoever it was handed to.",
+      "seat": "Who gets “{{name}}”",
+      "nobody": "Nobody yet",
+      "planned": "Nobody yet (meant for {{name}})",
+      "plannedSeat": "{{name}} (same name as planned)",
+      "gone": "{{name}} (away)",
+      "goneHint": "{{name}} is not in the room. If they came back anew, give the role to them again and hand it over.",
+      "deal": "Hand over",
+      "dealAgain": "Hand over again",
+      "name": "Name of the role",
+      "front": "Front (for everybody)",
+      "back": "Back (for its player and the GM)",
+      "picture": "Choose a picture",
+      "pictureHint": "The picture stands in the room’s list of pictures, where others may find it.",
+      "things": "Pieces and cards that go with it",
+      "addChosen": "Add what is selected ({{count}})",
+      "thingsHint": "Select pieces or cards on the table first. Handed over, a piece becomes theirs and a card goes to their hand.",
+      "takeOut": "Take “{{name}}” out",
+      "tell": "Show the back to everybody",
+      "untell": "Hide the back again",
+      "tellConfirm": "Everybody will be able to read the back of “{{name}}”.",
+      "remove": "Delete this role",
+      "removeConfirm": "Delete “{{name}}”. It goes from the screen of whoever has it as well.",
+      "mine": "Your handout",
+      "mineNone": "Nothing has come yet. An envelope shows on your screen when it does.",
+      "others": "The other roles",
+      "choose": "Take this role",
+      "chose": "You chose “{{name}}”. It is yours once the GM’s screen settles it.",
+      "backMine": "The back, for you alone",
+      "backTold": "The back, shown to everybody",
+      "awaited": "The back has not come yet. It comes while the GM is in the room.",
+      "arrived": "A handout has come",
+      "arrivedHint": "The handout for “{{name}}” has come.",
+      "open": "Break the seal",
+      "openHint": "Press to open. Nobody else’s screen shows it.",
+      "readAgain": "You can read it again under “Handouts” in the menu."
+    },
+    "stagePlan": {
+      "title": "Session plan",
+      "none": "For sessions run in steps by the clock. Line the steps up and begin, and everybody’s screen shows the step at hand and how much time is left.",
+      "noneYet": "There is no plan yet.",
+      "fromModel": "Start from a model",
+      "model": {
+        "murderMystery": "Murder mystery",
+        "secretHandouts": "Secret handouts",
+        "rivals": "Rival sides"
+      },
+      "step": {
+        "read": "Reading",
+        "introduce": "Introductions",
+        "search1": "Search 1",
+        "talk1": "Private talks 1",
+        "search2": "Search 2",
+        "talk2": "Private talks 2",
+        "discuss": "Discussion",
+        "vote": "Vote",
+        "solution": "Solution",
+        "explore": "Exploration",
+        "climax": "Climax",
+        "epilogue": "Epilogue",
+        "camp": "Making plans",
+        "move": "Moves",
+        "clash": "Showdown"
+      },
+      "whoDidIt": "Who did it?",
+      "add": "Add a step",
+      "newName": "Step {{number}}",
+      "clear": "Delete all",
+      "clearConfirm": "Delete every step of the plan.",
+      "start": "Begin at the first",
+      "stop": "End the plan",
+      "whole": "{{minutes}} minutes in all",
+      "name": "Name of the step",
+      "minutes": " min",
+      "minutesOf": "Minutes of “{{name}}” (0 for no limit)",
+      "begin": "From here",
+      "again": "Begin again",
+      "more": "More on “{{name}}”",
+      "asItBegins": "As it begins",
+      "whileItLasts": "While it lasts",
+      "does": {
+        "scene": "Put on a scene",
+        "text": "Say a scenario text",
+        "press": "Work a switch",
+        "vote": "Begin a vote"
+      },
+      "nothing": "Nothing",
+      "gone": "Not found ({{name}})",
+      "pressHint": "Sounds, dealing cards, opening doors and the like are set on a switch, which is worked from here.",
+      "voteTitle": "What is voted on",
+      "voteChoices": "Choices, one a line (yes and no if left empty)",
+      "voteSecret": "Hide the answers until it is over",
+      "talks": "Players may talk in private",
+      "rings": "Sound when the time is up",
+      "earlier": "Earlier",
+      "later": "Later",
+      "remove": "Delete this step",
+      "tellsTalks": "Say in a system line who talks in private with whom",
+      "whoSees": "Players see the names and minutes of the steps. What happens as one begins shows on the GM’s screen alone.",
+      "mayTalk": "Private talks",
+      "paused": "Stopped",
+      "pause": "Stop the clock",
+      "goOnRunning": "Let the clock run",
+      "longer": "+1 min",
+      "next": "Next: {{name}}",
+      "finish": "End the plan",
+      "talk": "Talk in private",
+      "talkBegin": "Talk with them",
+      "talkEnd": "End the private talk",
+      "busy": "Talking",
+      "nobody": "There is nobody to talk with",
+      "talkTab": "Private: {{names}}",
+      "talkBegan": "{{names}} began to talk in private",
+      "missing": "Passed over, as not found: {{names}}",
+      "join": ", ",
+      "noVoters": "The vote was not begun, as there is no player to answer it"
+    },
+    "watch": {
+      "ask": "Watch this replay?",
+      "askHint": "It is read from {{site}}. Nothing is connected to until you press.",
+      "show": "Watch",
+      "fetching": "Reading… {{size}} MB",
+      "failed": "The replay could not be opened",
+      "play": "Play",
+      "pause": "Pause",
+      "time": "Position",
+      "speed": "Speed",
+      "marks": "Marks",
+      "sound": "Sound",
+      "full": "Full screen",
+      "style": {
+        "novel": "Novel",
+        "tabletop": "Table"
+      },
+      "problem": {
+        "blocked": "{{site}} does not let other sites read it, or cannot be reached.",
+        "gone": "{{site}} no longer has this file.",
+        "refused": "{{site}} did not hand the file over.",
+        "tooLarge": "The file is too large.",
+        "none": "This file is no replay made to be shown.",
+        "newer": "This replay was made by a newer version of Axe. Load this page again.",
+        "unusable": "The link is not right.",
+        "release": "A browser cannot read a file in a GitHub release. Ask its maker to put it on GitHub Pages or the like.",
+        "broken": "The file was cut short or is damaged."
+      }
+    },
+    "yoki": {
+      "title": "Set up a room for a Yoki session",
+      "done": "The room is ready",
+      "failed": "Could not take in the Yoki session",
+      "waiting": "Waiting for Yoki to answer…",
+      "from": "“{{title}}” from {{site}}.",
+      "room": "Room name",
+      "date": "Date",
+      "noDate": "No date and time settled yet",
+      "handouts": "Handouts",
+      "handoutCount": "{{count}} ({{secrets}} with a secret)",
+      "none": "None",
+      "pieces": "Pieces",
+      "pieceCount": "{{count}} character sheets",
+      "noSheet": "No sheet yet",
+      "byHand": "{{site}} (cannot be read by its address)",
+      "anew": "Set up a new room",
+      "onto": "Open a saved room and add what it lacks",
+      "unreadRoom": "This file could not be read as a saved room.",
+      "asks": "Pressing “Set up” connects to {{sites}} to read the sheets. Nothing is connected to before that.",
+      "asksNobody": "Nothing is made until you press “Set up”.",
+      "and": " and ",
+      "prepare": "Set up",
+      "preparing": "Setting up…",
+      "laid": "Handouts written: {{roles}}.",
+      "next": "The GM hands the handouts over once everybody is in. Who has which in Yoki is written as a plan. A piece becomes its player’s when their handout is dealt.",
+      "again": "Read again",
+      "openRoom": "Create the room",
+      "seeHandouts": "See the handouts",
+      "came": {
+        "made": "Made a piece for {{member}}",
+        "kept": "{{member}}’s piece was here already",
+        "unsupported": "{{member}}’s sheet cannot be read by its address. Export the piece on the sheet’s site and drop it on the table",
+        "fetch-failed": "Could not connect to {{member}}’s sheet",
+        "unrecognized": "{{member}}’s sheet is not in a form that can be read",
+        "failed": "Could not make {{member}}’s piece"
+      },
+      "problem": {
+        "closed": "The Yoki page is closed. Open this again from Yoki.",
+        "silent": "Yoki did not answer. Open this again from Yoki.",
+        "unusable": "The link is not right. Open this again from Yoki.",
+        "newer": "This session comes from a newer Yoki. If reloading this page does not help, wait for Axe to be updated.",
+        "unread": "The session could not be read. Open this again from Yoki."
+      },
+      "datedThere": "The date of “{{title}}” is settled in Yoki.",
+      "settleThere": "Settle it in Yoki",
+      "logThere": "The address can also be put in the record of the session in Yoki.",
+      "openThere": "Open the session in Yoki"
+    },
+    "installApp": {
+      "title": "Install as an app",
+      "why": "Opens straight from your home screen, without the address bar taking room from the table.",
+      "step": {
+        "share": "Press Share in Safari",
+        "add": "Choose “Add to Home Screen”",
+        "open": "Open Axe from your home screen"
+      },
+      "kept": "The Axe on your home screen keeps settings and autosaves of its own, apart from Safari."
+    },
+    "handheld": {
+      "connect": "Connect a phone",
+      "joining": "Entering “{{room}}”…",
+      "asking": "In “{{room}}”. Waiting for the screen you scanned…",
+      "again": "Try again",
+      "inTouch": "Connected",
+      "outOfTouch": "Reconnecting",
+      "pages": "Phone screens",
+      "page": {
+        "pieces": "Piece",
+        "hand": "Hand",
+        "palette": "Palette",
+        "notes": "Handouts"
+      },
+      "away": {
+        "used": "Another phone has already read this code. Ask for a new one on the large screen.",
+        "unknown": "This code can no longer be used. Ask for a new one on the large screen.",
+        "letGo": "The large screen has let go of this phone.",
+        "noRoom": "The room could not be found. Check that it is open.",
+        "unreadable": "The code could not be read properly. Scan it again."
+      },
+      "step": "Change by",
+      "by": "By {{count}}",
+      "less": "Lower {{name}}",
+      "more": "Raise {{name}}",
+      "noNumbers": "There are no numbers to change.",
+      "states": "States",
+      "rounds": "{{count}}R left",
+      "noPiece": "You have no piece yet. It shows here once you are its owner.",
+      "noCards": "Your hand is empty.",
+      "playUp": "Play face up",
+      "playDown": "Play face down",
+      "backToHand": "Back to the hand",
+      "noLines": "Nothing has been said yet.",
+      "noPalette": "The chat palette of {{name}} is empty.",
+      "noNotes": "You have no handouts and no notes to read.",
+      "untitled": "Untitled note",
+      "ownTab": "My phone",
+      "dealTab": "Seats for players",
+      "what": "Makes your phone a screen of your own for your hand, HP, palette and handouts. It does not count as another participant. While it is connected, your hand and handouts are not shown on this screen.",
+      "show": "Show the QR code",
+      "readOwn": "Scan it with your phone’s camera. One phone can connect within {{minutes}} minutes.",
+      "readDealt": "Have {{name}} scan it with their phone’s camera. One phone can enter within {{minutes}} minutes.",
+      "code": "QR code to connect a phone",
+      "copy": "Copy the link",
+      "copied": "Copied the link",
+      "notCopied": "Could not copy",
+      "ownIn": "Your phone is connected",
+      "dealtIn": "{{name}} is in",
+      "putDown": "Disconnect the phone",
+      "dealWhat": "Gives a seat to somebody who only has a phone, for when everyone sits around one screen.",
+      "dealName": "Name",
+      "dealPieces": "Pieces to give",
+      "here": "In",
+      "gone": "Away",
+      "unread": "Not scanned yet",
+      "needsRoom": "This works inside a room. Create one first, even to play alone.",
+      "notHere": "The server of this room does not support phone screens yet.",
+      "inHand": "Shown on the phone in your hand",
+      "showHere": "Show on this screen",
+      "hideHere": "Hide on this screen",
+      "mark": "Phone",
+      "new": "Something new",
+      "aroundHint": "With a phone in hand, each player sees their hand and handout on it alone."
+    },
+    "awayDigest": {
+      "title": "While you were away",
+      "since": "What went on since {{when}}.",
+      "lines": "Messages",
+      "rolls": "Rolls",
+      "whispers": "Whispers to you",
+      "count": "{{count}}",
+      "turn": "Turn",
+      "read": "Read on from where you were"
+    },
+    "turnDue": {
+      "left": "{{time}} left",
+      "over": "{{time}} late",
+      "minutes": "{{count}} min",
+      "hours": "{{count}} h",
+      "days": "{{count}} d",
+      "late": "The turn of {{name}} is past its deadline.",
+      "setting": "Deadline of a turn",
+      "none": "None",
+      "hint": "The turn never moves on by itself. The time left changes colour, and the GM is notified."
+    },
+    "push": {
+      "on": "Get notifications from this room while the page is closed",
+      "hint": "Only for your turn, whispers, calls by name and votes. The kinds are those chosen above.",
+      "unsupported": "This browser cannot notify you while the page is closed. On an iPhone or iPad, use Axe from the Home Screen.",
+      "denied": "The browser is set to refuse notifications. Allow them in the settings of the site.",
+      "quiet": "Quiet hours",
+      "from": "Quiet from",
+      "to": "Quiet until",
+      "hour": "{{count}}:00",
+      "words": "Show what was said as well",
+      "wordsHint": "It also shows on a locked screen.",
+      "told": {
+        "turn": "It is your turn ({by})",
+        "whisper": "{by} whispered to you",
+        "called": "{by} called you by name",
+        "asked": "A vote or roll call has begun ({by})",
+        "late": "The turn of {by} is past its deadline",
+        "more": "And {count} more",
+        "stop": "Stop notifications of this room"
+      }
+    },
+    "keptRoom": {
+      "make": "Keep the room for play over days ({{days}} days)",
+      "hint": "For a game played over days, each player at a time that suits them. The room stays for {{days}} days after the last one leaves, counted anew whenever somebody comes in.",
+      "is": "This room is kept for {{days}} days after the last one leaves.",
+      "notices": "Notification settings",
+      "full": "There is no room for another kept room. An ordinary room can still be made."
     }
   },
   "app": {
@@ -16648,7 +17406,8 @@
       "seatViewTabletop": "Make this a tabletop display",
       "seatViewIsometric": "See it isometrically",
       "seatViewFollow": "See it as suggested",
-      "seatViewWidget": "View switch"
+      "seatViewWidget": "View switch",
+      "installApp": "Install as an app"
     },
     "restoreWhileReplayBoard": "The last table cannot be restored while a recording's board is shown. Choose \"Give it back\" first.",
     "saveWhileReplayBoard": "The room cannot be saved while a recording's board is shown. Choose \"Give it back\" first (while staging, insert or discard what was staged first).",
@@ -16809,7 +17568,9 @@
     "voteStartSecret": "Vote started! ({{title}}, answers hidden until it closes)",
     "secretAnswered": "Answered ({{voted}}/{{total}})",
     "answered": "Answered",
-    "secretNotice": "Who chose what stays hidden until the vote closes"
+    "secretNotice": "Who chose what stays hidden until the vote closes",
+    "away": "Not here now",
+    "awayHint": "They can answer when they come back. The vote stays open until everyone has answered."
   },
   "feature.dataElement": {
     "placeholderName": "Name",

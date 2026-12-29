@@ -142,3 +142,4 @@ Vivaldiで起きたことは、Chromeでも起きるかを確かめてから知�
 ### ここにない困りごと {#ask}
 
 [操作マニュアル](/manual/)を検索するか、[GitHubのIssue](https://github.com/Xelltis/udonarium_axe/issues)で聞いてください。
+Axeがおかしな動きをしたときは、メニューの[不具合を報告](/manual/bug-report)から、版や環境の入った文面を作れます。

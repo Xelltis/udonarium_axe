@@ -103,6 +103,20 @@ export const AGENT_KIND_COVERAGE: Readonly<Record<string, AgentKindCoverage>> = 
     by: 'none',
     why: 'An older kind of mask, turned into a table-mask as soon as a seat that may edit the table reads it.',
   },
+  'safety-line': { by: 'tools', tools: ['get_room'] },
+  'handout-role': {
+    by: 'none',
+    why: 'What each role is told is for its player, handed over by the person who runs the game and by nobody for them.',
+  },
+  'stage-plan': {
+    by: 'none',
+    why: 'The steps a session is run through by the clock, which the person who runs it begins and ends.',
+  },
+  'schedule-poll': {
+    by: 'none',
+    why: 'When the people of the room meet next, which is for them to ask and settle, not for the AI at the table.',
+  },
+  'schedule-answer': { by: 'none', why: "What one person says of the dates they can come on, each person's own." },
   hotbar: { by: 'none', why: "One person's bar, kept for their browser alone and not in the room's save." },
   'hotbar-slot': { by: 'none', why: "A slot of one person's bar, kept for their browser alone." },
   markdown: { by: 'none', why: 'A helper with nothing of its own to read or write.' },

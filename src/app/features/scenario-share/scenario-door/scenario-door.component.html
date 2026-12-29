@@ -1,0 +1,171 @@
+@if (door.state(); as state) {
+  <section
+    class="border-ui-border-panel bg-ui-elevated rounded-ui-lg shadow-ui-md text-ui-text fixed top-1/2 left-1/2 z-210 flex max-h-[calc(100dvh-24px)] w-[min(620px,calc(100vw-24px))] -translate-1/2 flex-col overflow-hidden border border-solid text-[14px]"
+    role="dialog"
+    aria-labelledby="scenario-door-title"
+    data-testid="scenario-door"
+  >
+    <h2
+      id="scenario-door-title"
+      class="border-ui-border-panel bg-ui-surface m-0 shrink-0 border-b border-solid px-4 py-2 text-[14px] font-semibold"
+    >
+      {{
+        (state.at === 'asked' || state.at === 'fetching'
+          ? 'feature.scenarioShare.askTitle'
+          : state.at === 'failed'
+            ? 'feature.scenarioShare.failedTitle'
+            : 'feature.scenarioShare.title'
+        ) | transloco
+      }}
+    </h2>
+    <div class="flex min-h-0 flex-col gap-3 overflow-y-auto p-4">
+      @if (state.at === 'asked' || state.at === 'fetching') {
+        <p class="m-0 wrap-anywhere" data-testid="scenario-door-site">
+          {{
+            (size() ? 'feature.scenarioShare.askSized' : 'feature.scenarioShare.ask')
+              | transloco: { site: site(), size: size() }
+          }}
+        </p>
+        @if (state.at === 'asked') {
+          <p class="text-ui-muted m-0 text-[13px]">{{ 'feature.scenarioShare.nothingYet' | transloco }}</p>
+        } @else {
+          <p class="text-ui-muted m-0 text-[13px] tabular-nums" role="status">
+            {{ 'feature.scenarioShare.fetching' | transloco: { received: received() } }}
+          </p>
+        }
+      }
+      @if (problem(); as why) {
+        <p class="m-0" role="alert" data-testid="scenario-door-problem">
+          {{ 'feature.scenarioShare.problem.' + why | transloco }}
+        </p>
+        <p class="text-ui-muted m-0 text-[13px]">{{ 'feature.scenarioShare.unchanged' | transloco }}</p>
+      }
+      @if (scenario(); as held) {
+        <p class="bg-ui-surface rounded-ui-sm m-0 px-3 py-2 text-[13px]">
+          {{ (door.mayStart() ? 'feature.scenarioShare.forMaster' : 'feature.scenarioShare.masterOnly') | transloco }}
+        </p>
+        @if (state.at === 'cover' && state.changed) {
+          <p class="text-ui-notable m-0 text-[13px]" role="alert" data-testid="scenario-door-changed">
+            {{ 'feature.scenarioShare.changed' | transloco }}
+          </p>
+        }
+        <div class="flex flex-wrap items-start gap-4">
+          @if (coverUrl(); as url) {
+            <img
+              class="rounded-ui-sm max-h-64 min-w-40 flex-1 basis-52 object-cover"
+              alt=""
+              data-testid="scenario-door-cover"
+              [src]="url"
+            />
+          }
+          <div class="flex min-w-0 flex-1 basis-60 flex-col gap-2">
+            <h3 class="m-0 text-[17px]/snug font-bold wrap-anywhere" data-testid="scenario-door-name">
+              {{ held.about.title }}
+            </h3>
+            <dl class="m-0 grid grid-cols-[auto_minmax(0,1fr)] gap-x-3 gap-y-0.5 text-[13px]">
+              @for (fact of facts(); track fact.id) {
+                <dt class="text-ui-muted">{{ 'feature.scenarioShare.fact.' + fact.id | transloco }}</dt>
+                <dd class="m-0 wrap-anywhere whitespace-pre-line">{{ fact.words }}</dd>
+              }
+            </dl>
+            @if (held.about.summary) {
+              <p class="m-0 text-[13px]/relaxed wrap-anywhere whitespace-pre-line">{{ held.about.summary }}</p>
+            }
+          </div>
+        </div>
+      }
+    </div>
+    <div class="border-ui-border-panel flex shrink-0 flex-wrap gap-2 border-t border-solid px-4 py-3">
+      @if (state.at === 'asked') {
+        <button type="button" [class]="solid" data-testid="scenario-door-look" (click)="door.look()">
+          {{ 'feature.scenarioShare.look' | transloco }}
+        </button>
+      }
+      @if (scenario()) {
+        @if (door.mayStart()) {
+          <button
+            type="button"
+            [class]="solid"
+            data-testid="scenario-door-start"
+            [disabled]="isStarting()"
+            (click)="door.start()"
+          >
+            {{ (isStarting() ? 'feature.scenarioShare.starting' : 'feature.scenarioShare.start') | transloco }}
+          </button>
+          <button
+            type="button"
+            [class]="plain"
+            data-testid="scenario-door-add"
+            [disabled]="isStarting()"
+            (click)="door.addToRoom()"
+          >
+            {{ 'feature.scenarioShare.add' | transloco }}
+          </button>
+        }
+      }
+      <button
+        type="button"
+        [class]="plain"
+        data-testid="scenario-door-leave"
+        [disabled]="isStarting()"
+        (click)="door.leave()"
+      >
+        {{ (state.at === 'failed' ? 'common.button.close' : 'common.button.cancel') | transloco }}
+      </button>
+    </div>
+  </section>
+} @else if (door.started(); as started) {
+  <section
+    class="border-ui-border-panel bg-ui-elevated rounded-ui-lg shadow-ui-md text-ui-text fixed top-0 left-0 z-200 flex w-[min(560px,calc(100vw-16px))] cursor-grab flex-col gap-1.5 border border-solid p-2 text-[13px] active:cursor-grabbing"
+    data-testid="scenario-steps"
+    appDraggable
+    [draggable.disable]="isCompact()"
+    [draggable.unhandle]="'button'"
+    [appWidgetPlace]="widgetName"
+    [widgetFallback]="fallback"
+    [widgetPlaceEnabled]="!isCompact()"
+    [ngClass]="isCompact() ? 'inset-x-2! top-[max(0.5rem,env(safe-area-inset-top))]! w-auto! cursor-default' : ''"
+    [attr.aria-label]="'feature.scenarioShare.steps' | transloco"
+  >
+    <div class="flex items-center gap-1">
+      <strong class="min-w-0 flex-1 truncate pl-1">{{ started.about.title }}</strong>
+      @if (started.before) {
+        <button
+          type="button"
+          class="text-ui-accent m-0 cursor-pointer border-0 bg-transparent px-2 py-1 whitespace-nowrap hover:underline hover:shadow-none"
+          data-testid="scenario-steps-put-back"
+          (click)="putBack()"
+        >
+          {{ 'feature.scenarioShare.putBack' | transloco }}
+        </button>
+      }
+      <button
+        type="button"
+        class="text-ui-muted m-0 inline-flex cursor-pointer items-center justify-center border-0 bg-transparent p-1 hover:shadow-none"
+        data-testid="scenario-steps-close"
+        [attr.aria-label]="'common.button.close' | transloco"
+        (click)="door.leave()"
+      >
+        <i class="material-icons text-[18px]!" aria-hidden="true">close</i>
+      </button>
+    </div>
+    <ol class="m-0 grid list-none grid-cols-3 gap-1.5 p-0">
+      @for (step of steps; track step; let at = $index) {
+        <li class="flex min-w-0">
+          <button
+            type="button"
+            class="border-ui-border-input bg-ui-input text-ui-text hover:bg-ui-hover rounded-ui-sm m-0 flex w-full min-w-0 cursor-pointer items-center gap-1.5 border border-solid px-2 py-1.5 text-left text-[13px]/tight hover:shadow-none"
+            [attr.data-testid]="'scenario-step-' + step"
+            [title]="'feature.scenarioShare.step.' + step | transloco"
+            (click)="go(step)"
+          >
+            <i class="material-icons text-ui-accent shrink-0 text-[18px]!" aria-hidden="true">{{
+              isTaken(step) ? 'check_circle' : 'radio_button_unchecked'
+            }}</i>
+            <span class="min-w-0">{{ at + 1 }}. {{ 'feature.scenarioShare.stepShort.' + step | transloco }}</span>
+          </button>
+        </li>
+      }
+    </ol>
+  </section>
+}

@@ -1,0 +1,112 @@
+@if (pieces.current(); as piece) {
+  @if (pieces.mine().length > 1) {
+    <div class="flex shrink-0 gap-2 overflow-x-auto px-3 pt-2" role="group">
+      @for (one of pieces.mine(); track one.identifier) {
+        <button
+          type="button"
+          class="border-ui-border-input bg-ui-input text-ui-text aria-pressed:border-ui-accent aria-pressed:bg-ui-accent-bg rounded-ui m-0 flex min-h-11 shrink-0 cursor-pointer items-center gap-2 border border-solid px-2.5 text-[14px] hover:shadow-none"
+          data-testid="handheld-piece-choice"
+          [attr.aria-pressed]="one === piece"
+          (click)="pieces.turnTo(one)"
+        >
+          @if (urlOf(one); as url) {
+            <img class="size-7 rounded-full object-cover object-top" alt="" [src]="url | safe: 'resourceUrl'" />
+          }
+          {{ one.name }}
+        </button>
+      }
+    </div>
+  }
+  <div class="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto p-3">
+    <div class="flex items-center gap-3">
+      @if (urlOf(piece); as url) {
+        <img
+          class="rounded-ui bg-ui-surface h-20 w-16 shrink-0 object-contain"
+          alt=""
+          [src]="url | safe: 'resourceUrl'"
+        />
+      }
+      <h2 class="m-0 min-w-0 flex-1 text-xl/snug font-bold wrap-anywhere" data-testid="handheld-piece">
+        {{ piece.name }}
+      </h2>
+    </div>
+    @if (states().length > 0) {
+      <section class="flex flex-col gap-1.5">
+        <h3 class="m-0 text-[14px] font-semibold">{{ 'feature.handheld.states' | transloco }}</h3>
+        <ul class="m-0 flex list-none flex-col gap-1.5 p-0">
+          @for (one of states(); track one.id) {
+            <li class="bg-ui-surface rounded-ui-sm flex items-baseline gap-2 px-3 py-2 text-[14px]">
+              <strong class="wrap-anywhere">{{ one.name }}</strong>
+              <span class="text-ui-muted min-w-0 flex-1 wrap-anywhere">{{ one.what }}</span>
+              @if (one.rounds > 0) {
+                <span class="text-ui-muted shrink-0 tabular-nums">{{
+                  'feature.handheld.rounds' | transloco: { count: one.rounds }
+                }}</span>
+              }
+            </li>
+          }
+        </ul>
+      </section>
+    }
+    <!-- What is pressed most stands at the foot of the page, in reach of a thumb. -->
+    <ul class="m-0 mt-auto flex list-none flex-col gap-2 p-0">
+      @for (one of numbers(); track one.element.identifier) {
+        <li
+          class="bg-ui-surface rounded-ui flex items-stretch gap-2 p-1.5"
+          data-testid="handheld-number"
+          [attr.data-name]="one.name"
+        >
+          <button
+            type="button"
+            class="border-ui-border-input bg-ui-input text-ui-text rounded-ui active:bg-ui-accent-bg m-0 min-h-14 w-16 shrink-0 cursor-pointer touch-manipulation border border-solid p-0 text-[28px]/none font-bold hover:shadow-none"
+            data-testid="handheld-less"
+            [attr.aria-label]="'feature.handheld.less' | transloco: { name: one.name }"
+            (click)="change(one.element, -1)"
+          >
+            −
+          </button>
+          <div class="flex min-w-0 flex-1 flex-col items-center justify-center gap-1">
+            <span class="text-ui-muted max-w-full truncate text-[13px]">{{ one.name }}</span>
+            <span class="text-[22px]/none font-bold tabular-nums" [class.text-ui-warning]="one.isWaiting">
+              <span data-testid="handheld-now">{{ one.now }}</span>
+              <small class="text-ui-muted text-[14px] font-normal">/ {{ one.most }}</small>
+            </span>
+            <span class="bg-ui-input h-1.5 w-full overflow-hidden rounded-full">
+              <span class="bg-ui-accent block h-full" [style.width.%]="one.share * 100"></span>
+            </span>
+          </div>
+          <button
+            type="button"
+            class="border-ui-border-input bg-ui-input text-ui-text rounded-ui active:bg-ui-accent-bg m-0 min-h-14 w-16 shrink-0 cursor-pointer touch-manipulation border border-solid p-0 text-[28px]/none font-bold hover:shadow-none"
+            data-testid="handheld-more"
+            [attr.aria-label]="'feature.handheld.more' | transloco: { name: one.name }"
+            (click)="change(one.element, 1)"
+          >
+            ＋
+          </button>
+        </li>
+      } @empty {
+        <li class="text-ui-muted text-[14px]">{{ 'feature.handheld.noNumbers' | transloco }}</li>
+      }
+    </ul>
+    @if (numbers().length > 0) {
+      <div class="flex items-center gap-2" role="group" [attr.aria-label]="'feature.handheld.step' | transloco">
+        @for (one of steps; track one) {
+          <button
+            type="button"
+            class="border-ui-border-input bg-ui-input text-ui-text aria-pressed:border-ui-accent aria-pressed:bg-ui-accent-bg rounded-ui m-0 min-h-11 flex-1 cursor-pointer border border-solid text-[15px] tabular-nums hover:shadow-none"
+            [attr.data-testid]="'handheld-step-' + one"
+            [attr.aria-pressed]="step() === one"
+            (click)="step.set(one)"
+          >
+            {{ 'feature.handheld.by' | transloco: { count: one } }}
+          </button>
+        }
+      </div>
+    }
+  </div>
+} @else {
+  <p class="text-ui-muted m-auto max-w-sm p-6 text-center text-[15px]/relaxed" data-testid="handheld-no-piece">
+    {{ 'feature.handheld.noPiece' | transloco }}
+  </p>
+}

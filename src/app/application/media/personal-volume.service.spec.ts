@@ -26,6 +26,10 @@ function channels(): (type: VolumeType) => number | undefined {
   return (type) => set.mock.calls.filter(([called]) => called === type).at(-1)?.[1];
 }
 
+function channelOf(kind: string): VolumeType {
+  return PERSONAL_VOLUME_CHANNELS[kind as keyof typeof PERSONAL_VOLUME_CHANNELS];
+}
+
 describe('PersonalVolumeService', () => {
   afterEach(() => {
     vi.restoreAllMocks();
@@ -181,6 +185,25 @@ describe('parsePersonalSound()', () => {
       se: 0.5,
       background: 0.5,
     });
+  });
+
+  it('silences what the room plays while its table is stopped, and brings it back as it was', () => {
+    const heard = channels();
+    const volumes = reopened();
+    volumes.set('se', 0.8);
+    volumes.setMuted('cutIn', true);
+    const before = PERSONAL_VOLUME_KINDS.map((kind) => heard(PERSONAL_VOLUME_CHANNELS[kind]));
+
+    volumes.hush(true);
+    volumes.set('bgm', 0.9);
+    expect(['bgm', 'se', 'background', 'cutIn', 'effect'].map((kind) => heard(channelOf(kind)))).toEqual(
+      Array(5).fill(0)
+    );
+    expect(heard(VolumeType.NOTIFICATION)).toBeGreaterThan(0);
+
+    volumes.set('bgm', 0.5);
+    volumes.hush(false);
+    expect(PERSONAL_VOLUME_KINDS.map((kind) => heard(PERSONAL_VOLUME_CHANNELS[kind]))).toEqual(before);
   });
 
   it('keeps a volume turned right down', () => {

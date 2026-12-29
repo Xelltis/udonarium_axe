@@ -1,0 +1,90 @@
+<div class="flex w-72 max-w-full flex-col gap-2">
+  <label class="flex items-center gap-2 text-[13px]">
+    {{ 'feature.schedule.time' | transloco }}
+    <input
+      type="time"
+      name="schedule-time"
+      class="border-ui-border-input bg-ui-input text-ui-text rounded-ui-sm m-0 border border-solid px-2 py-1 text-[13px]"
+      data-testid="schedule-time"
+      [ngModel]="time()"
+      (ngModelChange)="time.set($event || time())"
+    />
+  </label>
+  <div class="flex items-center justify-between">
+    <button
+      type="button"
+      class="text-ui-text hover:bg-ui-hover rounded-ui-sm m-0 flex size-9 cursor-pointer items-center justify-center border-0 bg-transparent hover:shadow-none"
+      [attr.aria-label]="'feature.schedule.monthBefore' | transloco"
+      (click)="turn(-1)"
+    >
+      <i class="material-icons text-[20px]!" aria-hidden="true">chevron_left</i>
+    </button>
+    <strong class="text-[13px]" aria-live="polite">{{ monthWords() }}</strong>
+    <button
+      type="button"
+      class="text-ui-text hover:bg-ui-hover rounded-ui-sm m-0 flex size-9 cursor-pointer items-center justify-center border-0 bg-transparent hover:shadow-none"
+      data-testid="schedule-month-after"
+      [attr.aria-label]="'feature.schedule.monthAfter' | transloco"
+      (click)="turn(1)"
+    >
+      <i class="material-icons text-[20px]!" aria-hidden="true">chevron_right</i>
+    </button>
+  </div>
+  <div class="grid grid-cols-7 gap-0.5 text-center text-xs">
+    @for (weekday of weekdays; track weekday) {
+      <span class="text-ui-muted py-1">{{ weekday }}</span>
+    }
+    @for (blank of blanks(); track blank) {
+      <span></span>
+    }
+    @for (day of days(); track day.key) {
+      <button
+        type="button"
+        class="text-ui-text hover:bg-ui-hover rounded-ui-sm aria-pressed:bg-ui-accent-solid m-0 h-9 cursor-pointer border-0 bg-transparent p-0 text-[13px] hover:shadow-none disabled:cursor-default disabled:opacity-35 aria-pressed:font-bold aria-pressed:text-white"
+        data-testid="schedule-day"
+        [attr.aria-pressed]="pickedDays().has(day.key)"
+        [disabled]="day.past || (isFull() && !pickedDays().has(day.key))"
+        (click)="press(day)"
+      >
+        {{ day.day }}
+      </button>
+    }
+  </div>
+</div>
+<div class="flex min-w-0 flex-1 basis-56 flex-col gap-1.5">
+  <h3 class="m-0 text-[13px] font-semibold">
+    {{ 'feature.schedule.picked' | transloco: { count: rows().length, most } }}
+  </h3>
+  @for (row of rows(); track row.at) {
+    <div class="flex items-center gap-2 text-[13px]" data-testid="schedule-picked">
+      <span class="min-w-0 flex-1">{{ row.words }}</span>
+      <input
+        type="time"
+        class="border-ui-border-input bg-ui-input text-ui-text rounded-ui-sm m-0 border border-solid px-1.5 py-0.5 text-[13px]"
+        [attr.aria-label]="'feature.schedule.timeOf' | transloco: { date: row.words }"
+        [value]="row.time"
+        (change)="retime(row.at, $any($event.target).value)"
+      />
+      <button
+        type="button"
+        class="text-ui-muted hover:text-ui-text m-0 flex size-8 cursor-pointer items-center justify-center border-0 bg-transparent p-0 hover:shadow-none"
+        [attr.aria-label]="'feature.schedule.takeOff' | transloco: { date: row.words }"
+        (click)="remove(row.at)"
+      >
+        <i class="material-icons text-[16px]!" aria-hidden="true">close</i>
+      </button>
+    </div>
+  } @empty {
+    <p class="text-ui-muted m-0 text-[13px]">{{ 'feature.schedule.pickHint' | transloco }}</p>
+  }
+  @if (rows().length > 0 && !isFull()) {
+    <button
+      type="button"
+      class="text-ui-accent m-0 cursor-pointer self-start border-0 bg-transparent px-0 py-1 text-[13px] hover:underline hover:shadow-none"
+      data-testid="schedule-weekly"
+      (click)="addWeeks()"
+    >
+      {{ 'feature.schedule.weekly' | transloco: { weeks } }}
+    </button>
+  }
+</div>

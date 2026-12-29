@@ -2,6 +2,11 @@
 
 バージョンごとのユーザー向け変更点です。
 
+<StableVersion />
+
+自分でAxeを置く人には、[安定版](/guide/update#stable)を勧めます。
+
+- [v1.98.0](/release-notes/v1.98.0) — 2026-12-29
 - [v1.97.0](/release-notes/v1.97.0) — 2026-12-29
 - [v1.96.1](/release-notes/v1.96.1) — 2026-12-28
 - [v1.96.0](/release-notes/v1.96.0) — 2026-12-28

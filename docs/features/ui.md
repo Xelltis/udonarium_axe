@@ -129,6 +129,15 @@
 - **はじめての1枚（ようこそ）** — localStorageに`ui-feature-guide-seen`がないブラウザで開くと（`FeatureGuideService.takeFirstShowing`）、`app.component`は接続パネルを「ようこそ」の姿で開く（`WelcomeService.begin`）。開くパネルと置き場所は`startPanels`（`features/panels/room-panel.service`）が決める。PCではチャットウィンドウと、その上に立つようこそを開き、ようこそは画面の真ん中に置く（`welcomePlace`。460×500で、画面が小さければ縁から16px内に縮める）。スマホ（`isCompact`）ではようこそだけを開き、画面の下から中身の高さで上げる（`risesOnPhone`）。ようこそは別のパネルにせず、接続パネル（`peer-menu`）の姿を変えて出す。上に挨拶と1行の説明を足し、通信の設定とロビーは「詳細（通信の設定・ロビー）」の下に畳み、下に「はじめの手順で進める」と「すぐ始める」を置く。題名も「ようこそ」にする。どちらのボタンも、ようこそを閉じたあとに`RoomPanelService.afterWelcome`を呼ぶ。PCでは接続パネルをいつもの姿で起動時の所（`peerMenuStartPlace`）に開き直し、続けて機能ガイドを開く。機能ガイドは接続パネルと同じ高さでチャットの右に開き、右の道具の列の手前までを使って560×640を上限にする。そこが300より狭ければ、チャットの左上に重ねて開き、上の接続パネルを見えるまま残す（`featureGuideStartPlace`。右の道具の列の左端は`screenEdgeBoxes`から読む）。重ねて開くのは「はじめの手順で進める」のときだけで、「すぐ始める」ではチャットを覆わないように開かない。「はじめの手順で進める」は、その前にはじめの手順を開き直す（`FirstStepsService.show`）。スマホでは「はじめの手順で進める」だけが機能ガイドを開き、「すぐ始める」は閉じるだけである。閉じるボタンで閉じたときも、ようこそは終わり、何も開かない。2回目からはようこそを出さず、PCでは接続パネルとチャットウィンドウを開く。印は自動で開くと決めたときと、機能ガイドを手で開いたときに書く。サイトのデータを残さないブラウザは次の起動で初回と見分けられないので、ようこそを出さない。配信オーバーレイでも出さない。e2eは保存済みの状態にこの印を入れてようこそを止める（`playwright.config.ts`の`hasSeenFeatureGuide`）。ようこその流れは、`feature-guide`と`mobile/welcome`のspecが印を消して確かめる
 - **スマホ版のZIP読込** — メニュー命令の`zipLoad`は、画面が`MenuCommandService.registerFilePicker`で渡したファイル選択を開く。スマホ版のシェルも常設の`<input type="file">`を渡すので、機能ガイドやホットバーから押したZIP読込がスマホ版でも開く。登録は解除の関数を返し、解除は自分が渡した物が今も登録されているときだけ外す。デスクトップ版とスマホ版が入れ替わるとき、去る側の解除が来る側の登録より後になっても、来る側の登録が残る
 
+## 不具合の報告
+
+- **控える所** — `core/logging/fault-log`が、このページで起きた警告とエラーを新しい順に50件、メモリだけに持つ。保存・同期・送信はしない。入口は3つで、`Logger.warn`と`Logger.error`（コンソールに出す段階の設定に関わらず控える）、`watchUncaughtFaults`（`main.ts`が最初に始める。`error`と`unhandledrejection`）、`FaultKeepingErrorHandler`（テンプレートと`effect`の例外）。一緒に渡された物は、エラーなら名前・文・スタックの先頭3行、文字と数ならそのまま、ほかは種類の名前だけを書く。コマや発言が丸ごと入らないようにするため
+- **伏せ字** — `domain/fault-report/private-words`の`withoutPrivateWords`が、渡された名前とURL・メールアドレス・UUID・長い16進数・IPv4を「●●」に変える。URLのうちスクリプトを指すものは、ファイル名と行だけを残す。名前は`BugReportFactsService`が部屋の名前と`ObjectStore`の全部の`name`から集める。1文字の名前は、ほかの語まで伏せるので対象にしない
+- **文面** — `domain/fault-report/fault-report`。`reportText`が貼り付け用の文を、`reportAddress`がIssueのフォーム（`.github/ISSUE_TEMPLATE/bug_report.yml`）の欄を埋めたURLを作る。フォームの欄の`id`を変えると`fault-report.spec`が落ちる。URLが7,500バイトを超えるときは、古いエラーから外し、それでも長ければ書いた文の後ろを省いて、画面にそう出す
+- **パネル** — 部屋のパネル`bugReport`（`features/bug-report`）。一緒に伝える行を全部見せ、1行ずつ外せる。Axeからは送らず、リンクを開くか文面をコピーするだけ
+- **送り先** — `config.json`の`report.url`（`reportUrlOf`）。書かなければAxeのリポジトリ、`""`ならコピーだけ、GitHubのIssueの画面以外なら文面をコピーして開く
+- **ほかからの入口** — `FAULT_REPORT_OPENER`（`application/ui/overlay-components`）がパネルを開く。利用者にほかの直し方が無い失敗の知らせに付ける。今は、zipを保存できなかったときの知らせ
+
 ## スキン
 
 - **この画面だけの配色** — パネルとメニューの色を、ライトとダークのそれぞれで選ぶ（`SkinService`、`application/ui/skin.service`）。部屋には配らないので、ほかの参加者の画面は変わらない。テーマが自動のときは、OSの設定で決まった側のスキンを使う。開く場所はFABの「表示」の「スキン」と、部屋設定の「UI」タブの「スキン」（`features/skin/`）

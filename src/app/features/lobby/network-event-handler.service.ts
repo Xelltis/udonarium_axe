@@ -1,6 +1,7 @@
 import { DestroyRef, effect, inject, Injectable, untracked } from '@angular/core';
 import { ChatClockService } from '@axe/application/chat/chat-clock.service';
 import { ChatMessageService } from '@axe/application/chat/chat-message.service';
+import { HandheldSeatService } from '@axe/application/handheld/handheld-seat.service';
 import { encodeI18nMessage } from '@axe/application/i18n/i18n-message';
 import { TRANSLATE_FN } from '@axe/application/i18n/translate.token';
 import { dropInvitationFromAddress } from '@axe/application/lobby/invitation-address';
@@ -67,6 +68,7 @@ export class NetworkEventHandlerService {
   private readonly auth = inject(ServerAuthService);
   private readonly snackbar = inject(SnackbarService);
   private readonly overlayMode = inject(OverlayModeService);
+  private readonly handheld = inject(HandheldSeatService);
   private readonly t = inject(TRANSLATE_FN);
   private readonly idleSeat = inject(IdleSeatService);
   private readonly serverWatch = inject(ServerWatchService);
@@ -164,7 +166,7 @@ export class NetworkEventHandlerService {
         return;
       }
       PeerCursor.myCursor.peerId = peer.peerId;
-      PeerCursor.myCursor.userId = peer.userId;
+      PeerCursor.myCursor.userId = this.handheld.actsFor || peer.userId;
       this.takeServerRole();
       this.roomAssets.bringIntoRoom();
       this.roomAssets.fetchRoomAssets();
@@ -538,10 +540,11 @@ export class NetworkEventHandlerService {
 
   /**
    * Whether the seat a room server just let in is not the one the login asks for now: a login or a
-   * logout came while the join was under way, before there was a room to go into again.
+   * logout came while the join was under way, before there was a room to go into again. A phone let in by
+   * a code has its seat by the code, an account's own among them, and no login to miss.
    */
   private seatMissesLogin(peer: IPeerContext): boolean {
-    if (this.localMode || Network.transport !== 'server' || !peer.isRoom) return false;
+    if (this.localMode || Network.transport !== 'server' || !peer.isRoom || this.handheld.isActive()) return false;
     const account = this.auth.account();
     if (account) return peer.userId !== account.userId;
     return peer.userId.startsWith(ACCOUNT_USER_ID_PREFIX) || peer.userId === this.lastAccountUserId;

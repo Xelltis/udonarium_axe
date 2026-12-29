@@ -1,0 +1,52 @@
+@if (digest(); as digest) {
+  <section
+    class="border-ui-border-panel bg-ui-panel rounded-ui-lg shadow-ui-md text-ui-text table-centre-x table-centre-y fixed z-305 box-border flex w-[min(24rem,calc(var(--axe-table-width)-2rem))] -translate-1/2 flex-col gap-3 border border-solid p-4 [backdrop-filter:blur(24px)_saturate(1.5)] [-webkit-backdrop-filter:blur(24px)_saturate(1.5)]"
+    role="dialog"
+    aria-labelledby="away-digest-title"
+    data-testid="away-digest"
+  >
+    <div class="flex items-center gap-2">
+      <i class="material-icons text-ui-accent text-[22px]!" aria-hidden="true">update</i>
+      <h2 class="m-0 text-base font-bold" id="away-digest-title">{{ 'feature.awayDigest.title' | transloco }}</h2>
+    </div>
+    <p class="text-ui-muted m-0 text-[13px]">{{ 'feature.awayDigest.since' | transloco: { when: since() } }}</p>
+    <ul class="m-0 flex list-none flex-col gap-1.5 p-0 text-[14px]">
+      @for (one of counts(); track one.what) {
+        <li class="flex items-baseline justify-between gap-3" [attr.data-testid]="'away-digest-' + one.what">
+          <span>{{ 'feature.awayDigest.' + one.what | transloco }}</span>
+          <strong class="tabular-nums">{{ 'feature.awayDigest.count' | transloco: { count: one.count } }}</strong>
+        </li>
+      }
+      @if (digest.turn; as turn) {
+        <li class="flex items-baseline justify-between gap-3" data-testid="away-digest-turn">
+          <span class="shrink-0">{{ 'feature.awayDigest.turn' | transloco }}</span>
+          <span class="flex min-w-0 flex-wrap items-baseline justify-end gap-x-1.5 text-right">
+            <span class="text-ui-muted wrap-anywhere">R{{ turn.from.round }} {{ turn.from.turn }}</span>
+            <span aria-hidden="true">→</span>
+            <strong class="wrap-anywhere">R{{ turn.to.round }} {{ turn.to.turn }}</strong>
+          </span>
+        </li>
+      }
+    </ul>
+    <div class="flex flex-wrap justify-end gap-2">
+      <button
+        type="button"
+        class="rounded-ui-sm m-0 min-h-9 cursor-pointer px-4 text-[13px]"
+        data-testid="away-digest-close"
+        (click)="close()"
+      >
+        {{ 'common.button.close' | transloco }}
+      </button>
+      @if (digest.firstLine) {
+        <button
+          type="button"
+          class="rounded-ui-sm border-ui-accent bg-ui-accent-solid hover:border-ui-accent-hover hover:bg-ui-accent-solid-hover m-0 min-h-9 cursor-pointer border border-solid px-4 text-[13px] text-white"
+          data-testid="away-digest-read"
+          (click)="readOn()"
+        >
+          {{ 'feature.awayDigest.read' | transloco }}
+        </button>
+      }
+    </div>
+  </section>
+}

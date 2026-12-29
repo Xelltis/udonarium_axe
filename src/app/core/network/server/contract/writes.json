@@ -2673,6 +2673,1147 @@
         }
       },
       "expect": "accept"
+    },
+    {
+      "name": "a player may not make a role of a scenario",
+      "config": null,
+      "before": [],
+      "by": "player",
+      "after": {
+        "aliasName": "handout-role",
+        "identifier": "role1",
+        "majorVersion": 1,
+        "minorVersion": 0.5,
+        "syncData": {
+          "name": "記者",
+          "front": "あなたは事件を追う記者だ",
+          "imageIdentifier": "",
+          "order": 1,
+          "seat": "u-owner",
+          "seatName": "Kai",
+          "dealtAt": 1792000000000,
+          "hasBack": true,
+          "isTold": false,
+          "told": "",
+          "toldImageIdentifier": "",
+          "isOpen": false
+        }
+      },
+      "expect": "refused"
+    },
+    {
+      "name": "whoever has a role may not change it",
+      "config": null,
+      "before": [
+        {
+          "aliasName": "handout-role",
+          "identifier": "role1",
+          "majorVersion": 1,
+          "minorVersion": 0.5,
+          "syncData": {
+            "name": "記者",
+            "front": "あなたは事件を追う記者だ",
+            "imageIdentifier": "",
+            "order": 1,
+            "seat": "u-owner",
+            "seatName": "Kai",
+            "dealtAt": 1792000000000,
+            "hasBack": true,
+            "isTold": false,
+            "told": "",
+            "toldImageIdentifier": "",
+            "isOpen": false
+          }
+        }
+      ],
+      "by": "owner",
+      "after": {
+        "aliasName": "handout-role",
+        "identifier": "role1",
+        "majorVersion": 2,
+        "minorVersion": 0.5,
+        "syncData": {
+          "name": "記者",
+          "front": "あなたは事件を追う記者だ",
+          "imageIdentifier": "",
+          "order": 1,
+          "seat": "u-owner",
+          "seatName": "Kai",
+          "dealtAt": 1792000000000,
+          "hasBack": true,
+          "isTold": true,
+          "told": "…",
+          "toldImageIdentifier": "",
+          "isOpen": false
+        }
+      },
+      "expect": "refused"
+    },
+    {
+      "name": "whoever has a role may not delete it",
+      "config": null,
+      "before": [
+        {
+          "aliasName": "handout-role",
+          "identifier": "role1",
+          "majorVersion": 1,
+          "minorVersion": 0.5,
+          "syncData": {
+            "name": "記者",
+            "front": "あなたは事件を追う記者だ",
+            "imageIdentifier": "",
+            "order": 1,
+            "seat": "u-owner",
+            "seatName": "Kai",
+            "dealtAt": 1792000000000,
+            "hasBack": true,
+            "isTold": false,
+            "told": "",
+            "toldImageIdentifier": "",
+            "isOpen": false
+          }
+        }
+      ],
+      "by": "owner",
+      "delete": "role1",
+      "expect": "refused"
+    },
+    {
+      "name": "the GM hands a role over",
+      "config": null,
+      "before": [
+        {
+          "aliasName": "handout-role",
+          "identifier": "role1",
+          "majorVersion": 1,
+          "minorVersion": 0.5,
+          "syncData": {
+            "name": "記者",
+            "front": "あなたは事件を追う記者だ",
+            "imageIdentifier": "",
+            "order": 1,
+            "seat": "u-owner",
+            "seatName": "Kai",
+            "dealtAt": 1792000000000,
+            "hasBack": true,
+            "isTold": false,
+            "told": "",
+            "toldImageIdentifier": "",
+            "isOpen": false
+          }
+        }
+      ],
+      "by": "gm",
+      "after": {
+        "aliasName": "handout-role",
+        "identifier": "role1",
+        "majorVersion": 2,
+        "minorVersion": 0.5,
+        "syncData": {
+          "name": "記者",
+          "front": "あなたは事件を追う記者だ",
+          "imageIdentifier": "",
+          "order": 1,
+          "seat": "u-pl",
+          "seatName": "Rin",
+          "dealtAt": 1792000000000,
+          "hasBack": true,
+          "isTold": false,
+          "told": "",
+          "toldImageIdentifier": "",
+          "isOpen": false
+        }
+      },
+      "expect": "accept"
+    },
+    {
+      "name": "a player may not make the steps of a session",
+      "config": null,
+      "before": [],
+      "by": "player",
+      "after": {
+        "aliasName": "stage-plan",
+        "identifier": "plan1",
+        "majorVersion": 1,
+        "minorVersion": 0.5,
+        "syncData": {
+          "steps": "[]",
+          "now": "",
+          "endsAt": 0,
+          "pausedLeft": -1,
+          "runner": "",
+          "tellsTalks": true,
+          "talkTabs": ""
+        }
+      },
+      "expect": "refused"
+    },
+    {
+      "name": "a player may not move the steps of a session on",
+      "config": null,
+      "before": [
+        {
+          "aliasName": "stage-plan",
+          "identifier": "plan1",
+          "majorVersion": 1,
+          "minorVersion": 0.5,
+          "syncData": {
+            "steps": "[]",
+            "now": "",
+            "endsAt": 0,
+            "pausedLeft": -1,
+            "runner": "",
+            "tellsTalks": true,
+            "talkTabs": ""
+          }
+        }
+      ],
+      "by": "player",
+      "after": {
+        "aliasName": "stage-plan",
+        "identifier": "plan1",
+        "majorVersion": 2,
+        "minorVersion": 0.5,
+        "syncData": {
+          "steps": "[]",
+          "now": "s2",
+          "endsAt": 0,
+          "pausedLeft": -1,
+          "runner": "",
+          "tellsTalks": true,
+          "talkTabs": ""
+        }
+      },
+      "expect": "refused"
+    },
+    {
+      "name": "the GM moves the steps of a session on",
+      "config": null,
+      "before": [
+        {
+          "aliasName": "stage-plan",
+          "identifier": "plan1",
+          "majorVersion": 1,
+          "minorVersion": 0.5,
+          "syncData": {
+            "steps": "[]",
+            "now": "",
+            "endsAt": 0,
+            "pausedLeft": -1,
+            "runner": "",
+            "tellsTalks": true,
+            "talkTabs": ""
+          }
+        }
+      ],
+      "by": "gm",
+      "after": {
+        "aliasName": "stage-plan",
+        "identifier": "plan1",
+        "majorVersion": 2,
+        "minorVersion": 0.5,
+        "syncData": {
+          "steps": "[]",
+          "now": "s2",
+          "endsAt": 0,
+          "pausedLeft": -1,
+          "runner": "",
+          "tellsTalks": true,
+          "talkTabs": ""
+        }
+      },
+      "expect": "accept"
+    },
+    {
+      "name": "a player makes a line the table leaves out",
+      "config": null,
+      "before": [],
+      "by": "player",
+      "after": {
+        "aliasName": "safety-line",
+        "identifier": "line1",
+        "majorVersion": 1,
+        "minorVersion": 0.5,
+        "syncData": {
+          "words": "虫の大写し",
+          "treatment": "avoid"
+        }
+      },
+      "expect": "accept"
+    },
+    {
+      "name": "a guest may not make a line the table leaves out",
+      "config": null,
+      "before": [],
+      "by": "guest",
+      "after": {
+        "aliasName": "safety-line",
+        "identifier": "line1",
+        "majorVersion": 1,
+        "minorVersion": 0.5,
+        "syncData": {
+          "words": "虫の大写し",
+          "treatment": "avoid"
+        }
+      },
+      "expect": "refused"
+    },
+    {
+      "name": "a player may not change a line the table leaves out",
+      "config": null,
+      "before": [
+        {
+          "aliasName": "safety-line",
+          "identifier": "line1",
+          "majorVersion": 1,
+          "minorVersion": 0.5,
+          "syncData": {
+            "words": "虫の大写し",
+            "treatment": "avoid"
+          }
+        }
+      ],
+      "by": "player",
+      "after": {
+        "aliasName": "safety-line",
+        "identifier": "line1",
+        "majorVersion": 2,
+        "minorVersion": 0.5,
+        "syncData": {
+          "words": "…",
+          "treatment": "avoid"
+        }
+      },
+      "expect": "refused"
+    },
+    {
+      "name": "the GM may not change a line the table leaves out either",
+      "config": null,
+      "before": [
+        {
+          "aliasName": "safety-line",
+          "identifier": "line1",
+          "majorVersion": 1,
+          "minorVersion": 0.5,
+          "syncData": {
+            "words": "虫の大写し",
+            "treatment": "avoid"
+          }
+        }
+      ],
+      "by": "gm",
+      "after": {
+        "aliasName": "safety-line",
+        "identifier": "line1",
+        "majorVersion": 2,
+        "minorVersion": 0.5,
+        "syncData": {
+          "words": "虫の大写し",
+          "treatment": "veil"
+        }
+      },
+      "expect": "refused"
+    },
+    {
+      "name": "a player may not delete a line the table leaves out",
+      "config": null,
+      "before": [
+        {
+          "aliasName": "safety-line",
+          "identifier": "line1",
+          "majorVersion": 1,
+          "minorVersion": 0.5,
+          "syncData": {
+            "words": "虫の大写し",
+            "treatment": "avoid"
+          }
+        }
+      ],
+      "by": "player",
+      "delete": "line1",
+      "expect": "refused"
+    },
+    {
+      "name": "the GM deletes a line the table leaves out",
+      "config": null,
+      "before": [
+        {
+          "aliasName": "safety-line",
+          "identifier": "line1",
+          "majorVersion": 1,
+          "minorVersion": 0.5,
+          "syncData": {
+            "words": "虫の大写し",
+            "treatment": "avoid"
+          }
+        }
+      ],
+      "by": "gm",
+      "delete": "line1",
+      "expect": "accept"
+    },
+    {
+      "name": "a player asks for the dates of the next session",
+      "config": null,
+      "before": [],
+      "by": "player",
+      "after": {
+        "aliasName": "schedule-poll",
+        "identifier": "poll1",
+        "majorVersion": 1,
+        "minorVersion": 0.5,
+        "syncData": {
+          "attributes": {
+            "title": "次回",
+            "dates": "[]",
+            "starter": "u-owner",
+            "settled": "",
+            "askedAt": 1792000000000
+          }
+        }
+      },
+      "expect": "accept"
+    },
+    {
+      "name": "a guest may not ask for the dates of the next session",
+      "config": null,
+      "before": [],
+      "by": "guest",
+      "after": {
+        "aliasName": "schedule-poll",
+        "identifier": "poll1",
+        "majorVersion": 1,
+        "minorVersion": 0.5,
+        "syncData": {
+          "attributes": {
+            "title": "次回",
+            "dates": "[]",
+            "starter": "u-owner",
+            "settled": "",
+            "askedAt": 1792000000000
+          }
+        }
+      },
+      "expect": "refused"
+    },
+    {
+      "name": "whoever asked for the dates settles on one",
+      "config": null,
+      "before": [
+        {
+          "aliasName": "schedule-poll",
+          "identifier": "poll1",
+          "majorVersion": 1,
+          "minorVersion": 0.5,
+          "syncData": {
+            "attributes": {
+              "title": "次回",
+              "dates": "[]",
+              "starter": "u-owner",
+              "settled": "",
+              "askedAt": 1792000000000
+            }
+          }
+        }
+      ],
+      "by": "owner",
+      "after": {
+        "aliasName": "schedule-poll",
+        "identifier": "poll1",
+        "majorVersion": 2,
+        "minorVersion": 0.5,
+        "syncData": {
+          "attributes": {
+            "title": "次回",
+            "dates": "[]",
+            "starter": "u-owner",
+            "settled": "d1",
+            "askedAt": 1792000000000
+          }
+        }
+      },
+      "expect": "accept"
+    },
+    {
+      "name": "the GM settles on a date",
+      "config": null,
+      "before": [
+        {
+          "aliasName": "schedule-poll",
+          "identifier": "poll1",
+          "majorVersion": 1,
+          "minorVersion": 0.5,
+          "syncData": {
+            "attributes": {
+              "title": "次回",
+              "dates": "[]",
+              "starter": "u-owner",
+              "settled": "",
+              "askedAt": 1792000000000
+            }
+          }
+        }
+      ],
+      "by": "gm",
+      "after": {
+        "aliasName": "schedule-poll",
+        "identifier": "poll1",
+        "majorVersion": 2,
+        "minorVersion": 0.5,
+        "syncData": {
+          "attributes": {
+            "title": "次回",
+            "dates": "[]",
+            "starter": "u-owner",
+            "settled": "d1",
+            "askedAt": 1792000000000
+          }
+        }
+      },
+      "expect": "accept"
+    },
+    {
+      "name": "a player who did not ask may not settle on a date: it is put back, and the rest is taken",
+      "config": null,
+      "before": [
+        {
+          "aliasName": "schedule-poll",
+          "identifier": "poll1",
+          "majorVersion": 1,
+          "minorVersion": 0.5,
+          "syncData": {
+            "attributes": {
+              "title": "次回",
+              "dates": "[]",
+              "starter": "u-owner",
+              "settled": "",
+              "askedAt": 1792000000000
+            }
+          }
+        }
+      ],
+      "by": "player",
+      "after": {
+        "aliasName": "schedule-poll",
+        "identifier": "poll1",
+        "majorVersion": 2,
+        "minorVersion": 0.5,
+        "syncData": {
+          "attributes": {
+            "title": "次々回",
+            "dates": "[]",
+            "starter": "u-owner",
+            "settled": "d1",
+            "askedAt": 1792000000000
+          }
+        }
+      },
+      "expect": "corrected",
+      "correctedTo": {
+        "aliasName": "schedule-poll",
+        "identifier": "poll1",
+        "majorVersion": 2,
+        "minorVersion": 0.5,
+        "syncData": {
+          "attributes": {
+            "title": "次々回",
+            "dates": "[]",
+            "starter": "u-owner",
+            "settled": "",
+            "askedAt": 1792000000000
+          }
+        }
+      }
+    },
+    {
+      "name": "a player may not make themselves the one who asked, to settle on a date",
+      "config": null,
+      "before": [
+        {
+          "aliasName": "schedule-poll",
+          "identifier": "poll1",
+          "majorVersion": 1,
+          "minorVersion": 0.5,
+          "syncData": {
+            "attributes": {
+              "title": "次回",
+              "dates": "[]",
+              "starter": "u-owner",
+              "settled": "",
+              "askedAt": 1792000000000
+            }
+          }
+        }
+      ],
+      "by": "player",
+      "after": {
+        "aliasName": "schedule-poll",
+        "identifier": "poll1",
+        "majorVersion": 2,
+        "minorVersion": 0.5,
+        "syncData": {
+          "attributes": {
+            "title": "次回",
+            "dates": "[]",
+            "starter": "u-pl",
+            "settled": "d1",
+            "askedAt": 1792000000000
+          }
+        }
+      },
+      "expect": "corrected",
+      "correctedTo": {
+        "aliasName": "schedule-poll",
+        "identifier": "poll1",
+        "majorVersion": 2,
+        "minorVersion": 0.5,
+        "syncData": {
+          "attributes": {
+            "title": "次回",
+            "dates": "[]",
+            "starter": "u-owner",
+            "settled": "",
+            "askedAt": 1792000000000
+          }
+        }
+      }
+    },
+    {
+      "name": "a player deletes what was asked before, to ask anew",
+      "config": null,
+      "before": [
+        {
+          "aliasName": "schedule-poll",
+          "identifier": "poll1",
+          "majorVersion": 1,
+          "minorVersion": 0.5,
+          "syncData": {
+            "attributes": {
+              "title": "次回",
+              "dates": "[]",
+              "starter": "u-owner",
+              "settled": "",
+              "askedAt": 1792000000000
+            }
+          }
+        }
+      ],
+      "by": "player",
+      "delete": "poll1",
+      "expect": "accept"
+    },
+    {
+      "name": "a player says what they think of the dates",
+      "config": null,
+      "before": [
+        {
+          "aliasName": "schedule-poll",
+          "identifier": "poll1",
+          "majorVersion": 1,
+          "minorVersion": 0.5,
+          "syncData": {
+            "attributes": {
+              "title": "次回",
+              "dates": "[]",
+              "starter": "u-owner",
+              "settled": "",
+              "askedAt": 1792000000000
+            }
+          }
+        }
+      ],
+      "by": "player",
+      "after": {
+        "aliasName": "schedule-answer",
+        "identifier": "answer1",
+        "majorVersion": 1,
+        "minorVersion": 0.5,
+        "syncData": {
+          "parentIdentifier": "poll1",
+          "attributes": {
+            "userId": "u-pl",
+            "name": "Kai",
+            "marks": "{}"
+          }
+        }
+      },
+      "expect": "accept"
+    },
+    {
+      "name": "a player may not answer for someone in the room",
+      "config": null,
+      "before": [
+        {
+          "aliasName": "schedule-poll",
+          "identifier": "poll1",
+          "majorVersion": 1,
+          "minorVersion": 0.5,
+          "syncData": {
+            "attributes": {
+              "title": "次回",
+              "dates": "[]",
+              "starter": "u-owner",
+              "settled": "",
+              "askedAt": 1792000000000
+            }
+          }
+        }
+      ],
+      "by": "player",
+      "after": {
+        "aliasName": "schedule-answer",
+        "identifier": "answer1",
+        "majorVersion": 1,
+        "minorVersion": 0.5,
+        "syncData": {
+          "parentIdentifier": "poll1",
+          "attributes": {
+            "userId": "u-owner",
+            "name": "Kai",
+            "marks": "{}"
+          }
+        }
+      },
+      "expect": "refused"
+    },
+    {
+      "name": "a player may not change the answer of someone in the room",
+      "config": null,
+      "before": [
+        {
+          "aliasName": "schedule-poll",
+          "identifier": "poll1",
+          "majorVersion": 1,
+          "minorVersion": 0.5,
+          "syncData": {
+            "attributes": {
+              "title": "次回",
+              "dates": "[]",
+              "starter": "u-owner",
+              "settled": "",
+              "askedAt": 1792000000000
+            }
+          }
+        },
+        {
+          "aliasName": "schedule-answer",
+          "identifier": "answer1",
+          "majorVersion": 1,
+          "minorVersion": 0.5,
+          "syncData": {
+            "parentIdentifier": "poll1",
+            "attributes": {
+              "userId": "u-owner",
+              "name": "Kai",
+              "marks": "{}"
+            }
+          }
+        }
+      ],
+      "by": "player",
+      "after": {
+        "aliasName": "schedule-answer",
+        "identifier": "answer1",
+        "majorVersion": 2,
+        "minorVersion": 0.5,
+        "syncData": {
+          "parentIdentifier": "poll1",
+          "attributes": {
+            "userId": "u-owner",
+            "name": "Kai",
+            "marks": "{\"d1\":\"no\"}"
+          }
+        }
+      },
+      "expect": "refused"
+    },
+    {
+      "name": "a player may not take over the answer of someone in the room",
+      "config": null,
+      "before": [
+        {
+          "aliasName": "schedule-poll",
+          "identifier": "poll1",
+          "majorVersion": 1,
+          "minorVersion": 0.5,
+          "syncData": {
+            "attributes": {
+              "title": "次回",
+              "dates": "[]",
+              "starter": "u-owner",
+              "settled": "",
+              "askedAt": 1792000000000
+            }
+          }
+        },
+        {
+          "aliasName": "schedule-answer",
+          "identifier": "answer1",
+          "majorVersion": 1,
+          "minorVersion": 0.5,
+          "syncData": {
+            "parentIdentifier": "poll1",
+            "attributes": {
+              "userId": "u-owner",
+              "name": "Kai",
+              "marks": "{}"
+            }
+          }
+        }
+      ],
+      "by": "player",
+      "after": {
+        "aliasName": "schedule-answer",
+        "identifier": "answer1",
+        "majorVersion": 2,
+        "minorVersion": 0.5,
+        "syncData": {
+          "parentIdentifier": "poll1",
+          "attributes": {
+            "userId": "u-pl",
+            "name": "Kai",
+            "marks": "{}"
+          }
+        }
+      },
+      "expect": "refused"
+    },
+    {
+      "name": "a player may not delete the answer of someone in the room",
+      "config": null,
+      "before": [
+        {
+          "aliasName": "schedule-poll",
+          "identifier": "poll1",
+          "majorVersion": 1,
+          "minorVersion": 0.5,
+          "syncData": {
+            "attributes": {
+              "title": "次回",
+              "dates": "[]",
+              "starter": "u-owner",
+              "settled": "",
+              "askedAt": 1792000000000
+            }
+          }
+        },
+        {
+          "aliasName": "schedule-answer",
+          "identifier": "answer1",
+          "majorVersion": 1,
+          "minorVersion": 0.5,
+          "syncData": {
+            "parentIdentifier": "poll1",
+            "attributes": {
+              "userId": "u-owner",
+              "name": "Kai",
+              "marks": "{}"
+            }
+          }
+        }
+      ],
+      "by": "player",
+      "delete": "answer1",
+      "expect": "refused"
+    },
+    {
+      "name": "a player answers for someone who is not in the room",
+      "config": null,
+      "before": [
+        {
+          "aliasName": "schedule-poll",
+          "identifier": "poll1",
+          "majorVersion": 1,
+          "minorVersion": 0.5,
+          "syncData": {
+            "attributes": {
+              "title": "次回",
+              "dates": "[]",
+              "starter": "u-owner",
+              "settled": "",
+              "askedAt": 1792000000000
+            }
+          }
+        }
+      ],
+      "by": "player",
+      "after": {
+        "aliasName": "schedule-answer",
+        "identifier": "answer1",
+        "majorVersion": 1,
+        "minorVersion": 0.5,
+        "syncData": {
+          "parentIdentifier": "poll1",
+          "attributes": {
+            "userId": "u-gone",
+            "name": "Kai",
+            "marks": "{}"
+          }
+        }
+      },
+      "expect": "accept"
+    },
+    {
+      "name": "a player takes over the answer of someone who is not in the room",
+      "config": null,
+      "before": [
+        {
+          "aliasName": "schedule-poll",
+          "identifier": "poll1",
+          "majorVersion": 1,
+          "minorVersion": 0.5,
+          "syncData": {
+            "attributes": {
+              "title": "次回",
+              "dates": "[]",
+              "starter": "u-owner",
+              "settled": "",
+              "askedAt": 1792000000000
+            }
+          }
+        },
+        {
+          "aliasName": "schedule-answer",
+          "identifier": "answer1",
+          "majorVersion": 1,
+          "minorVersion": 0.5,
+          "syncData": {
+            "parentIdentifier": "poll1",
+            "attributes": {
+              "userId": "u-gone",
+              "name": "Kai",
+              "marks": "{}"
+            }
+          }
+        }
+      ],
+      "by": "player",
+      "after": {
+        "aliasName": "schedule-answer",
+        "identifier": "answer1",
+        "majorVersion": 2,
+        "minorVersion": 0.5,
+        "syncData": {
+          "parentIdentifier": "poll1",
+          "attributes": {
+            "userId": "u-pl",
+            "name": "Kai",
+            "marks": "{}"
+          }
+        }
+      },
+      "expect": "accept"
+    },
+    {
+      "name": "the GM changes anyone's answer",
+      "config": null,
+      "before": [
+        {
+          "aliasName": "schedule-poll",
+          "identifier": "poll1",
+          "majorVersion": 1,
+          "minorVersion": 0.5,
+          "syncData": {
+            "attributes": {
+              "title": "次回",
+              "dates": "[]",
+              "starter": "u-owner",
+              "settled": "",
+              "askedAt": 1792000000000
+            }
+          }
+        },
+        {
+          "aliasName": "schedule-answer",
+          "identifier": "answer1",
+          "majorVersion": 1,
+          "minorVersion": 0.5,
+          "syncData": {
+            "parentIdentifier": "poll1",
+            "attributes": {
+              "userId": "u-owner",
+              "name": "Kai",
+              "marks": "{}"
+            }
+          }
+        }
+      ],
+      "by": "gm",
+      "after": {
+        "aliasName": "schedule-answer",
+        "identifier": "answer1",
+        "majorVersion": 2,
+        "minorVersion": 0.5,
+        "syncData": {
+          "parentIdentifier": "poll1",
+          "attributes": {
+            "userId": "u-owner",
+            "name": "Kai",
+            "marks": "{\"d1\":\"yes\"}"
+          }
+        }
+      },
+      "expect": "accept"
+    },
+    {
+      "name": "a guest may not answer",
+      "config": null,
+      "before": [
+        {
+          "aliasName": "schedule-poll",
+          "identifier": "poll1",
+          "majorVersion": 1,
+          "minorVersion": 0.5,
+          "syncData": {
+            "attributes": {
+              "title": "次回",
+              "dates": "[]",
+              "starter": "u-owner",
+              "settled": "",
+              "askedAt": 1792000000000
+            }
+          }
+        }
+      ],
+      "by": "guest",
+      "after": {
+        "aliasName": "schedule-answer",
+        "identifier": "answer1",
+        "majorVersion": 1,
+        "minorVersion": 0.5,
+        "syncData": {
+          "parentIdentifier": "poll1",
+          "attributes": {
+            "userId": "u-guest",
+            "name": "Kai",
+            "marks": "{}"
+          }
+        }
+      },
+      "expect": "refused"
+    },
+    {
+      "name": "a player's change of the safety signal and of the Yoki session is put back, and the rest is taken",
+      "config": {
+        "_safetySignal": "on",
+        "_yokiLink": "{\"session\":\"s1\"}",
+        "gridSize": "50"
+      },
+      "before": [],
+      "by": "player",
+      "after": {
+        "aliasName": "config",
+        "identifier": "Config",
+        "majorVersion": 2,
+        "minorVersion": 0.5,
+        "syncData": {
+          "attributes": {
+            "_safetySignal": "",
+            "_yokiLink": "",
+            "gridSize": "60"
+          }
+        }
+      },
+      "expect": "corrected",
+      "correctedTo": {
+        "aliasName": "config",
+        "identifier": "Config",
+        "majorVersion": 2,
+        "minorVersion": 0.5,
+        "syncData": {
+          "attributes": {
+            "gridSize": "60",
+            "_safetySignal": "on",
+            "_yokiLink": "{\"session\":\"s1\"}"
+          }
+        }
+      }
+    },
+    {
+      "name": "a player making Config leaves the safety signal and the Yoki session out",
+      "config": null,
+      "before": [],
+      "by": "player",
+      "after": {
+        "aliasName": "config",
+        "identifier": "Config",
+        "majorVersion": 1,
+        "minorVersion": 0.5,
+        "syncData": {
+          "attributes": {
+            "_safetySignal": "on",
+            "_yokiLink": "{\"session\":\"s1\"}",
+            "gridSize": "50"
+          }
+        }
+      },
+      "expect": "corrected",
+      "correctedTo": {
+        "aliasName": "config",
+        "identifier": "Config",
+        "majorVersion": 1,
+        "minorVersion": 0.5,
+        "syncData": {
+          "attributes": {
+            "gridSize": "50"
+          }
+        }
+      }
+    },
+    {
+      "name": "a setting without a value where none is stored is no change",
+      "config": {
+        "gridSize": "50"
+      },
+      "before": [],
+      "by": "player",
+      "after": {
+        "aliasName": "config",
+        "identifier": "Config",
+        "majorVersion": 2,
+        "minorVersion": 0.5,
+        "syncData": {
+          "attributes": {
+            "_yokiLink": null,
+            "gridSize": "60"
+          }
+        }
+      },
+      "expect": "accept"
+    },
+    {
+      "name": "a player gives each turn its hours",
+      "config": null,
+      "before": [
+        {
+          "aliasName": "TurnState",
+          "identifier": "TurnState",
+          "majorVersion": 1,
+          "minorVersion": 0.5,
+          "syncData": {
+            "currentIdentifier": "piece1",
+            "round": 1,
+            "phase": "acting",
+            "turnStart": "piece1@1792000000000",
+            "turnHours": 0
+          }
+        }
+      ],
+      "by": "player",
+      "after": {
+        "aliasName": "TurnState",
+        "identifier": "TurnState",
+        "majorVersion": 2,
+        "minorVersion": 0.5,
+        "syncData": {
+          "currentIdentifier": "piece1",
+          "round": 1,
+          "phase": "acting",
+          "turnStart": "piece1@1792000000000",
+          "turnHours": 24
+        }
+      },
+      "expect": "accept"
     }
   ]
 }

@@ -22,9 +22,23 @@
     >
       {{ 'feature.scenarioPack.tabAdd' | transloco }}
     </button>
+    @if (mayExport) {
+      <button
+        type="button"
+        role="tab"
+        data-testid="scenario-pack-tab-round"
+        class="text-ui-muted hover:text-ui-text aria-selected:border-b-ui-accent aria-selected:text-ui-text m-0 cursor-pointer border-0 border-b-2 border-solid border-b-transparent bg-transparent px-3 py-2 text-[13px] hover:shadow-none aria-selected:font-semibold"
+        [attr.aria-selected]="view() === 'round'"
+        (click)="show('round')"
+      >
+        {{ 'feature.scenarioPack.tabRound' | transloco }}
+      </button>
+    }
   </div>
 
-  @if (view() === 'export') {
+  @if (view() === 'round') {
+    <hand-round-view />
+  } @else if (view() === 'export') {
     <div class="relative flex min-h-0 flex-1 flex-col gap-2 overflow-y-auto p-3" data-testid="scenario-pack-export">
       <p class="text-ui-dim m-0 text-[12px]">{{ 'feature.scenarioPack.exportHint' | transloco }}</p>
       @if (exportRows().length > 0) {

@@ -1,4 +1,5 @@
 import { inject, Injectable } from '@angular/core';
+import { CampaignMenuService } from '@axe/application/campaign/campaign-menu.service';
 import { CardHandsService } from '@axe/application/card/card-hands.service';
 import { PieceNameService } from '@axe/application/character/piece-name.service';
 import { ResourceSliderService } from '@axe/application/character/resource-slider.service';
@@ -85,6 +86,7 @@ export class PieceSelectionGroupsService implements SelectionMenuGroups {
   private readonly names = inject(PieceNameService);
   private readonly selection = inject(SelectionSignalService);
   private readonly shelfMenu = inject(ShelfMenuService);
+  private readonly campaignMenu = inject(CampaignMenuService);
 
   groupsFor(objects: readonly TabletopObject[], clicked: TabletopObject): ContextMenuAction[] {
     const handled = objects.filter(
@@ -101,6 +103,7 @@ export class PieceSelectionGroupsService implements SelectionMenuGroups {
         )
       ),
       ...this.shelfMenu.entriesFor(objects.filter((object) => this.rolePermission.canHandle(object))),
+      ...this.campaignMenu.entriesFor(objects),
     ];
   }
 
