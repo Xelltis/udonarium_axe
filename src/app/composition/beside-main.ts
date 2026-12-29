@@ -19,6 +19,7 @@ import { DungeonRunEventHandlerService } from '@axe/features/dungeon-run/dungeon
 import { EffectChatEventHandlerService } from '@axe/features/effect/effect-chat-event-handler.service';
 import { AssetRemovalEventHandlerService } from '@axe/features/file/asset-removal-event-handler.service';
 import { FilesTooLargeEventHandlerService } from '@axe/features/file/files-too-large/files-too-large-event-handler.service';
+import { HandoutEventHandlerService } from '@axe/features/handout/handout-event-handler.service';
 import { PeerHeartbeatEventHandlerService } from '@axe/features/lobby/peer-heartbeat-event-handler.service';
 import { CutInEventHandlerService } from '@axe/features/media/cut-in-event-handler.service';
 import { MixEventHandlerService } from '@axe/features/media/mix-event-handler.service';
@@ -58,6 +59,7 @@ export const STARTED_BESIDE_MAIN = {
   movePlan: MovePlanEventHandlerService,
   ccfoliaRoomImport: CcfoliaRoomImportEventHandlerService,
   fogMemory: FogMemoryEventHandlerService,
+  handout: HandoutEventHandlerService,
   safetyLines: SafetyLinesEventHandlerService,
   legacyScratchMaskMigrationService: LegacyScratchMaskMigrationService,
   skinService: SkinService,

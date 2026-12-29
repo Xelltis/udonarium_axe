@@ -118,6 +118,12 @@ export interface ScenarioPackDroppedEvent {
   fileName: string;
 }
 
+/** What is kept of a role of a handout, on its way to a seat that may know it: still to be read as such where it comes in. */
+export interface HandoutSentEvent {
+  readonly role: string;
+  readonly kept: unknown;
+}
+
 /** A zip of a whole shelf of a browser's own, to be put on this one's. */
 export interface ShelfDroppedEvent {
   entries: readonly ZipEntry[];
@@ -538,6 +544,14 @@ export const revealSealedDice$ = new EventChannel<SentEvent<{ asking: string }>>
  * the game master may ask, which each screen checks on arrival.
  */
 export const gatherViews$ = new EventChannel<SentEvent<GatherViewsEvent>>();
+/** The back of a role, sent to its player alone, or back to a game master who has lost it, by the peer that sent it. */
+export const handoutBack$ = new EventChannel<SentEvent<HandoutSentEvent>>();
+/** All that is kept of a role from everybody, sent from one game master to another, by the peer that sent it. */
+export const handoutKept$ = new EventChannel<SentEvent<HandoutSentEvent>>();
+/** A seat asks for what it may know of the roles and does not hold, as after its page was loaded again. */
+export const handoutAsked$ = new EventChannel<SentEvent<object>>();
+/** Somebody who plays takes a role left open for them, told to one game master, by the peer that takes it. */
+export const handoutChosen$ = new EventChannel<SentEvent<{ readonly role: string }>>();
 /** What somebody at the table may ask for without a word of why: to stop, to be told less, or to rest. */
 export const SAFETY_SIGNALS = ['stop', 'soften', 'rest'] as const;
 export type SafetySignal = (typeof SAFETY_SIGNALS)[number];
@@ -839,6 +853,21 @@ export function callGatherViews(identifier: string) {
   networkSend('GATHER_VIEWS', { identifier });
 }
 
+/** Sends what is kept of a role to one seat and no other: its back to its player, or all of it to a game master. */
+export function callHandoutSent(event: HandoutSentEvent, isWhole: boolean, sendTo: string) {
+  networkSend(isWhole ? 'HANDOUT_KEPT' : 'HANDOUT_BACK', event, sendTo);
+}
+
+/** Asks one seat for what this one may know of the roles and does not hold. */
+export function callHandoutAsked(sendTo: string) {
+  networkSend('HANDOUT_ASKED', {}, sendTo);
+}
+
+/** Tells one game master's seat that the reader takes a role. */
+export function callHandoutChosen(role: string, sendTo: string) {
+  networkSend('HANDOUT_CHOSEN', { role }, sendTo);
+}
+
 /** Gives a signal to the whole table, this screen included. What is sent holds nothing of who gives it. */
 export function callSafetySignal(signal: SafetySignal) {
   networkSend('SAFETY_SIGNAL', { signal });
@@ -1025,6 +1054,22 @@ networkMessage$.subscribe((msg) => {
       const identifier = (msg.data as { identifier?: unknown } | null)?.identifier;
       if (typeof identifier !== 'string' || identifier.length < 1) break;
       gatherViews$.emit({ identifier, from: msg.sendFrom });
+      break;
+    }
+    case 'HANDOUT_BACK':
+    case 'HANDOUT_KEPT': {
+      const { role, kept } = (msg.data ?? {}) as { role?: unknown; kept?: unknown };
+      if (typeof role !== 'string' || role.length < 1) break;
+      (msg.eventName === 'HANDOUT_KEPT' ? handoutKept$ : handoutBack$).emit({ role, kept, from: msg.sendFrom });
+      break;
+    }
+    case 'HANDOUT_ASKED': {
+      handoutAsked$.emit({ from: msg.sendFrom });
+      break;
+    }
+    case 'HANDOUT_CHOSEN': {
+      const role = (msg.data as { role?: unknown } | null)?.role;
+      if (typeof role === 'string' && role.length > 0) handoutChosen$.emit({ role, from: msg.sendFrom });
       break;
     }
     case 'SAFETY_SIGNAL': {

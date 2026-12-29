@@ -133,6 +133,11 @@ export class PeerCursor extends GameObject {
    * screen no signal ever shows and which offers no button to give one.
    */
   @SyncVar() safetyProtocol = '';
+  /**
+   * `1` once this peer's version is handed the roles of a scenario. Empty on a cursor from a version before that, which
+   * has nowhere to show what it is handed.
+   */
+  @SyncVar() handoutProtocol = '';
 
   /**
    * The mark of the piece of an adventure this peer is carrying by hand, which is nowhere until it is put

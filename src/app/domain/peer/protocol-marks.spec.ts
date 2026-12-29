@@ -20,6 +20,7 @@ describe('markProtocols', () => {
     expect(cursor.adventureProtocol).toBe('2');
     expect(cursor.partTurnProtocol).toBe('1');
     expect(cursor.safetyProtocol).toBe('1');
+    expect(cursor.handoutProtocol).toBe('1');
   });
 
   it('writes nothing to a mark already said', () => {

@@ -398,6 +398,7 @@ export const FEATURE_CATALOG: readonly FeatureEntry[] = [
     commands: ['scenarioText'],
     manual: 'scenario-text',
   }),
+  entry('gmTools', 'handout', 'mail_lock', { commands: ['handout'], manual: 'handout', way: true }),
   entry('gmTools', 'mapEditor', 'architecture', {
     audience: 'gameMaster',
     commands: ['mapEditor'],

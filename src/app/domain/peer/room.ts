@@ -20,6 +20,7 @@ import { DiceTable } from '@axe/domain/dice/dice-table';
 import { createDefaultEffectPresets, DEFAULT_EFFECT_PRESET_SEEDS } from '@axe/domain/effect/builtin-effect-presets';
 import { EffectField } from '@axe/domain/effect/effect-field';
 import { EffectPreset } from '@axe/domain/effect/effect-preset';
+import { HandoutRole } from '@axe/domain/handout/handout-role';
 import { createDefaultCutIns, defaultCutInIdentifiers } from '@axe/domain/media/builtin-cut-ins';
 import { CutIn } from '@axe/domain/media/cut-in';
 import { Party } from '@axe/domain/party/party';
@@ -70,7 +71,7 @@ export class Room extends GameObject implements InnerXml {
   /**
    * Writes everything on the table into the save file: tables, parties, characters, ranges, rulers, lights, notes,
    * card stacks, loose cards, dice, coins, cut-ins, dice tables, effect presets and effect fields, the room's
-   * own sets of stamps with their pictures, the scenes and the scenario texts, the flags the switches
+   * own sets of stamps with their pictures, the scenes, the scenario texts and the roles handed out, the flags the switches
    * keep, the adventure the room is on, the dates asked about for the next session with what was said of
    * them, what the table agreed to leave out, and the stamps put on lines of chat.
    *
@@ -106,6 +107,7 @@ export class Room extends GameObject implements InnerXml {
       ...ObjectStore.instance.getObjects(StampPack),
       ...BoardScene.all(),
       ...ScenarioText.all(),
+      ...HandoutRole.all(),
       ...ObjectStore.instance.getObjects(SwitchFlag),
       ...ObjectStore.instance
         .getObjects(ProgressClock)
@@ -171,6 +173,7 @@ export class Room extends GameObject implements InnerXml {
       ...ObjectStore.instance.getObjects(StampPack),
       ...ObjectStore.instance.getObjects(BoardScene),
       ...ObjectStore.instance.getObjects(ScenarioText),
+      ...ObjectStore.instance.getObjects(HandoutRole),
       ...ObjectStore.instance.getObjects(SwitchFlag),
       ...ObjectStore.instance.getObjects(ProgressClock),
       ...ObjectStore.instance.getObjects(DungeonRun),

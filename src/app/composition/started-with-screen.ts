@@ -69,6 +69,7 @@ export const START_ORDER = [
   'fogMemory',
   'sceneAsk',
   'safetyLines',
+  'handout',
   'cutInService',
   'audioAnalysisService',
   'speechBubbleService',

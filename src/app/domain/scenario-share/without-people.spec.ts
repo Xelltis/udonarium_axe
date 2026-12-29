@@ -36,6 +36,14 @@ describe('roomWithoutPeople', () => {
     expect(xml).toBe('<room><board-scene name="夜"></board-scene></room>');
   });
 
+  it('keeps the back of a role for whoever runs it next, and nothing of who had it', () => {
+    const xml = roomWithoutPeople(
+      `<room><handout-role name="探偵" seat="${AKIRA}" seatName="アキラ" dealtAt="17" isTold="true" told="兄だった" isOpen="false" hasBack="true" keptWords="兄だった"></handout-role></room>`
+    );
+
+    expect(xml).toBe('<room><handout-role name="探偵" hasBack="true" keptWords="兄だった"></handout-role></room>');
+  });
+
   it('keeps words that only look like an owner', () => {
     expect(roomWithoutPeople('<room><data name="owner">宿の主人</data></room>')).toContain('name="owner">宿の主人');
   });

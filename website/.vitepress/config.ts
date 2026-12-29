@@ -319,6 +319,7 @@ export default defineConfig({
             { text: 'オブジェクト一覧（GM）', link: '/manual/gm-object-list' },
             { text: 'シーン', link: '/manual/scene' },
             { text: 'シナリオテキスト', link: '/manual/scenario-text' },
+            { text: 'ハンドアウト', link: '/manual/handout' },
             { text: 'マップエディター', link: '/manual/map-editor' },
             { text: 'マップ生成', link: '/manual/map-generator' },
             { text: 'AI連携（MCP）', link: '/manual/ai-link' },

@@ -28,6 +28,9 @@ export const CAMPAIGN_DATABASE = 'axe-campaigns';
 /** The name of the database the rooms those books were closed on are kept in, apart from what is written in them. */
 export const CAMPAIGN_ROOM_DATABASE = 'axe-campaign-rooms';
 
+/** The name of the database what this browser was handed of roles, or keeps of them as their game master, is kept in. */
+export const HANDOUT_DATABASE = 'axe-handouts';
+
 /** Every database the app keeps in this browser. */
 export const APP_DATABASES = [
   ROOM_SNAPSHOT_DATABASE,
@@ -40,4 +43,5 @@ export const APP_DATABASES = [
   DOCUMENT_DATABASE,
   CAMPAIGN_DATABASE,
   CAMPAIGN_ROOM_DATABASE,
+  HANDOUT_DATABASE,
 ];

@@ -26,20 +26,36 @@ const PLAYED = ['chat-reaction', 'dungeon-run', 'schedule-poll', 'safety-line'] 
 const NOBODYS_PLACES: ReadonlySet<string> = new Set(['table', 'common', 'graveyard']);
 const LINE_TAG = 'chat';
 
+/** What a role handed out says of a play of it: who had it, when, and its back once that was told. */
+const OF_A_PLAY = /<handout-role\s[^<>]*>/g;
+const PLAYED_FIELDS: ReadonlySet<string> = new Set([
+  'seat',
+  'seatName',
+  'dealtAt',
+  'isTold',
+  'told',
+  'toldImageIdentifier',
+  'isOpen',
+]);
+
 /** A tag that opens an element. A saved value has its own angle brackets and quotes written as references. */
 const OPENING_TAG = /<[\w-]+\s[^<>]*>/g;
 const ATTRIBUTE = /\s([\w.-]+)="([^"]*)"/g;
 
 /**
  * A saved room with nothing left in it of the people who played or wrote it: what they own, whom it was shown to and
- * what they hold in hand. It is taken out of the data, not hidden in it, as the file goes to anyone. A card somebody
+ * what they hold in hand. A role handed out keeps its back, which whoever runs it next hands out again, and nothing of
+ * who had it. It is taken out of the data, not hidden in it, as the file goes to anyone. A card somebody
  * held lies on the table, and a piece they kept to themselves is in the room's own store.
  *
  * The data is read as the words it is written in, as `ObjectSerializer` writes them, so nothing of it can fail to be
  * read and slip through as it was.
  */
 export function roomWithoutPeople(xml: string): string {
-  return withAttributes(withoutElements(xml, PLAYED), (name, value) => {
+  const unplayed = withoutElements(xml, PLAYED).replace(OF_A_PLAY, (role) =>
+    withAttributes(role, (name, value) => (PLAYED_FIELDS.has(name) ? null : value))
+  );
+  return withAttributes(unplayed, (name, value) => {
     if (isOneOf(name, OF_PEOPLE)) return null;
     if (name !== 'location.name' || NOBODYS_PLACES.has(value)) return value;
     return value.startsWith('hand:') ? 'table' : 'common';

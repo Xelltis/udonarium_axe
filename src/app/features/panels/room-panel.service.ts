@@ -900,6 +900,12 @@ export class RoomPanelService {
             ),
           option: { width: 480, height: 640, minWidth: 320, minHeight: 360, single: 'scenario-pack' },
         };
+      case 'handout':
+        return {
+          load: () =>
+            import('@axe/features/handout/handout-panel/handout-panel.component').then((m) => m.HandoutPanelComponent),
+          option: { width: 520, height: 620, minWidth: 320, minHeight: 320, single: 'handout' },
+        };
       case 'schedule':
         return {
           load: () =>
