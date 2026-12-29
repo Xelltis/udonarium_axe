@@ -108,6 +108,15 @@ export class ChatPaletteRegistryService {
         .at(-1) ?? null
   );
 
+  /** Another window of palettes let out of the chat besides one, the one used last, or null for none. */
+  beside(handle: ChatPaletteHandle): ChatPaletteHandle | null {
+    return (
+      this.handles()
+        .filter((one) => one.kind === 'palette' && one !== handle)
+        .at(-1) ?? null
+    );
+  }
+
   /** The window used last of those that go along with a piece chosen elsewhere, or null for none. */
   readonly goingAlong = computed<ChatPaletteHandle | null>(
     () =>

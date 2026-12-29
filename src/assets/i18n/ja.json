@@ -5894,7 +5894,18 @@
         "endTabRow": "前の段に戻す",
         "more": "この窓の設定",
         "showBox": "入力欄を付ける",
-        "putBoxAway": "入力欄をしまう"
+        "putBoxAway": "入力欄をしまう",
+        "moveFirst": "先頭へ移す",
+        "moveLast": "最後へ移す",
+        "part": "別の窓に出す",
+        "joinWindow": "ほかのパレットの窓とまとめる",
+        "editScope": "編集する範囲",
+        "editTab": "「{{name}}」だけ",
+        "editAll": "全体",
+        "findInText": "編集中の文を検索",
+        "findInTextHint": "Enterで次へ、Shift+Enterで前へ、Escで編集へ戻る",
+        "mendLine": "この行を直す",
+        "mendHint": "Enterで決定、Escで取り消し"
       },
       "messageSetting": {
         "sectionChatTools": "チャットツール",

@@ -8,6 +8,7 @@ import { PeerCursor } from '@axe/domain/peer/peer-cursor';
 import { PeerRole } from '@axe/domain/peer/peer-role';
 import { ChatPalettePaneComponent } from '@axe/features/chat/chat-palette/chat-palette-pane.component';
 import { PaletteDesk } from '@axe/features/chat/chat-palette/palette-desk';
+import { ObjectPanelService } from '@axe/features/panels/object-panel.service';
 import { measureScrolled } from '@axe/testing/list-room';
 import { TEST_PROVIDERS } from '@axe/testing/test-providers';
 
@@ -397,5 +398,49 @@ describe('ChatPalettePaneComponent', () => {
       true,
       false,
     ]);
+  });
+
+  describe('the menu of a name', () => {
+    let entries: Map<string, () => void>;
+    let parted: ReturnType<typeof vi.spyOn>;
+
+    beforeEach(() => {
+      for (const name of ['ゴブリン', 'ゴーレム', '騎士']) desk.open(piece(name, '2d6').identifier);
+      parted = vi.spyOn(TestBed.inject(ObjectPanelService), 'openChatPalette').mockImplementation(() => undefined);
+      vi.spyOn(TestBed.inject(ContextMenuService), 'open').mockImplementation((_, actions) => {
+        entries = new Map(actions.map((one) => [one.name, one.action!]));
+      });
+      fixture.detectChanges();
+    });
+
+    const menuOf = (at: number) => {
+      pieces()[at].dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true }));
+      return [...entries.keys()];
+    };
+
+    it('moves it to either end, offering no end it stands at', () => {
+      expect(menuOf(0)).toEqual(['最後へ移す', '別の窓に出す', '閉じる', 'ほかを閉じる', 'すべて閉じる']);
+      expect(menuOf(1).slice(0, 2)).toEqual(['先頭へ移す', '最後へ移す']);
+
+      entries.get('最後へ移す')!();
+      fixture.detectChanges();
+      expect(tabs()).toEqual(['ゴブリン', '騎士*', 'ゴーレム']);
+      menuOf(2);
+      entries.get('先頭へ移す')!();
+      fixture.detectChanges();
+      expect(tabs()).toEqual(['ゴーレム', 'ゴブリン', '騎士*']);
+    });
+
+    it('gives its palette a window of its own while others stay here', () => {
+      menuOf(1);
+      entries.get('別の窓に出す')!();
+      fixture.detectChanges();
+      expect(parted.mock.calls[0][0]).toBe(made.find(({ name }) => name === 'ゴーレム'));
+      expect(tabs()).toEqual(['ゴブリン', '騎士*']);
+
+      desk.putAway(desk.pieces()[0].identifier);
+      fixture.detectChanges();
+      expect(menuOf(0)).not.toContain('別の窓に出す');
+    });
   });
 });

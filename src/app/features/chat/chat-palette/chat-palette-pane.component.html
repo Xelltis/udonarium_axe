@@ -30,9 +30,9 @@
         role="group"
         [attr.aria-label]="'feature.chat.palette.pieces' | transloco"
       >
-        @for (tab of tabs(); track tab.key) {
+        @for (tab of tabs(); track tab.key; let at = $index; let isLast = $last) {
           <span
-            class="rounded-ui-sm group/piece relative box-border flex min-w-0 shrink-0 items-stretch overflow-hidden border border-solid"
+            class="rounded-ui-sm group/piece relative box-border flex min-w-0 shrink-0 items-stretch overflow-hidden border border-solid data-[lands=after]:shadow-[3px_0_0_0_var(--ui-accent)] data-[lands=before]:shadow-[-3px_0_0_0_var(--ui-accent)]"
             [class]="
               [
                 nameWidth(),
@@ -42,7 +42,11 @@
                 namesAlike() && tab.onTurn ? 'border-b-ui-warning! border-b-[3px]!' : '',
               ].join(' ')
             "
+            data-palette-name
+            [class.opacity-40]="carry.carried()?.out?.piece === tab.out.piece"
+            [attr.data-lands]="landsAt() === at ? 'before' : isLast && landsAt() === at + 1 ? 'after' : null"
             [attr.data-shown]="tab.shown ? '' : null"
+            (dragstart)="$event.preventDefault()"
             (contextmenu)="openMenuOf($event, tab)"
             (auxclick)="putAwayByWheel($event, tab.out)"
             (mousedown)="$event.button === 1 && $event.preventDefault()"
@@ -54,6 +58,7 @@
               [class.font-semibold]="tab.shown"
               [attr.aria-pressed]="tab.shown"
               [title]="'feature.chat.palette.panelTitleWith' | transloco: { name: tab.name }"
+              (pointerdown)="carry.press($event, tab.out)"
               (click)="desk().turnTo(tab.out)"
             >
               @if (tab.url) {
@@ -236,3 +241,20 @@
 } @empty {
   <ui-empty-state class="flex-1 select-none" [message]="'feature.chat.palette.noPiecesOut' | transloco" />
 }
+
+<!-- The name carried, by the pointer, and that it would have a window of its own, let go of there. -->
+<div
+  #ghost
+  popover="manual"
+  data-testid="palette-name-carried"
+  class="border-ui-accent bg-ui-menu text-ui-text shadow-ui-lg rounded-ui-sm pointer-events-none fixed inset-auto m-0 items-center gap-1 border border-solid px-2 py-1 text-[12.5px] whitespace-nowrap open:flex"
+  [style.left.px]="(carry.carried()?.x ?? 0) + 10"
+  [style.top.px]="(carry.carried()?.y ?? 0) + 10"
+>
+  @if (carry.carried(); as carried) {
+    @if (carried.parts) {
+      <i class="material-icons text-ui-accent text-[15px]!" aria-hidden="true">open_in_new</i>
+    }
+    {{ carried.out.crowd?.name ?? names.shown(carried.out.piece) }}
+  }
+</div>

@@ -5894,7 +5894,18 @@
         "endTabRow": "移回上一行",
         "more": "这个窗口的设置",
         "showBox": "添加输入栏",
-        "putBoxAway": "收起输入栏"
+        "putBoxAway": "收起输入栏",
+        "moveFirst": "移到最前",
+        "moveLast": "移到最后",
+        "part": "在单独的窗口打开",
+        "joinWindow": "与其他模板窗口合并",
+        "editScope": "编辑的范围",
+        "editTab": "仅“{{name}}”",
+        "editAll": "全部",
+        "findInText": "在编辑的文字中查找",
+        "findInTextHint": "Enter 下一个，Shift+Enter 上一个，Esc 返回编辑",
+        "mendLine": "修改这一行",
+        "mendHint": "Enter 确定，Esc 取消"
       },
       "messageSetting": {
         "sectionChatTools": "聊天工具",

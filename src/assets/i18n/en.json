@@ -5894,7 +5894,18 @@
         "endTabRow": "Move back to the row above",
         "more": "Options of this window",
         "showBox": "Add an input box",
-        "putBoxAway": "Hide the input box"
+        "putBoxAway": "Hide the input box",
+        "moveFirst": "Move to the front",
+        "moveLast": "Move to the end",
+        "part": "Open in a window of its own",
+        "joinWindow": "Join the other palette window",
+        "editScope": "What to edit",
+        "editTab": "Only “{{name}}”",
+        "editAll": "Whole palette",
+        "findInText": "Find in the text",
+        "findInTextHint": "Enter for the next, Shift+Enter for the one before, Esc back to the text",
+        "mendLine": "Fix this line",
+        "mendHint": "Enter to keep, Esc to cancel"
       },
       "messageSetting": {
         "sectionChatTools": "Chat tools",

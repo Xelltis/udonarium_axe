@@ -5894,7 +5894,18 @@
         "endTabRow": "移回上一行",
         "more": "這個視窗的設定",
         "showBox": "加上輸入欄",
-        "putBoxAway": "收起輸入欄"
+        "putBoxAway": "收起輸入欄",
+        "moveFirst": "移到最前",
+        "moveLast": "移到最後",
+        "part": "在單獨的視窗開啟",
+        "joinWindow": "與其他範本視窗合併",
+        "editScope": "編輯的範圍",
+        "editTab": "僅「{{name}}」",
+        "editAll": "全部",
+        "findInText": "在編輯的文字中尋找",
+        "findInTextHint": "Enter 下一個，Shift+Enter 上一個，Esc 返回編輯",
+        "mendLine": "修改這一行",
+        "mendHint": "Enter 確定，Esc 取消"
       },
       "messageSetting": {
         "sectionChatTools": "聊天工具",

@@ -5894,7 +5894,18 @@
         "endTabRow": "윗줄로 되돌리기",
         "more": "이 창의 설정",
         "showBox": "입력란 붙이기",
-        "putBoxAway": "입력란 치우기"
+        "putBoxAway": "입력란 치우기",
+        "moveFirst": "맨 앞으로",
+        "moveLast": "맨 뒤로",
+        "part": "별도 창으로 꺼내기",
+        "joinWindow": "다른 팔레트 창과 합치기",
+        "editScope": "편집할 범위",
+        "editTab": "「{{name}}」만",
+        "editAll": "전체",
+        "findInText": "편집 중인 글에서 찾기",
+        "findInTextHint": "Enter로 다음, Shift+Enter로 이전, Esc로 편집으로 돌아가기",
+        "mendLine": "이 줄 고치기",
+        "mendHint": "Enter로 확정, Esc로 취소"
       },
       "messageSetting": {
         "sectionChatTools": "채팅 도구",

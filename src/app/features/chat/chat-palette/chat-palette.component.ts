@@ -130,6 +130,9 @@ export class ChatPaletteComponent {
       ...(this.taker()
         ? [{ name: said(boxed ? 'putBoxAway' : 'showBox'), icon: 'keyboard', act: () => this.setOwnBox(!boxed) }]
         : []),
+      ...(this.registry.beside(this.handle)
+        ? [{ name: said('joinWindow'), icon: 'merge_type', act: () => this.joinBeside() }]
+        : []),
       ...(this.mayGoBack() ? [{ name: said('backToChat'), icon: 'login', act: () => this.goBackToChat() }] : []),
     ];
   });
@@ -325,6 +328,16 @@ export class ChatPaletteComponent {
 
   /** Whether a chat window stands open, for the palettes to go back into. */
   protected readonly mayGoBack = computed(() => this.registry.chat() !== null);
+
+  /** Has the palettes go over to the other window of palettes used last, and goes. */
+  private joinBeside(): void {
+    const other = this.registry.beside(this.handle);
+    if (!other) return;
+    const { pieces, turnedTo } = this.desk.state();
+    for (const piece of [...pieces, turnedTo]) if (piece) other.openPalette(piece);
+    other.bringForward();
+    this.panelService.close();
+  }
 
   /** Hands the palettes back to the chat window in use, and goes. */
   protected goBackToChat(): void {

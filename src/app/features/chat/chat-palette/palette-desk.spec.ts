@@ -46,6 +46,44 @@ describe('PaletteDesk', () => {
     expect(desk.pieces()).toEqual([goblin, golem, knight]);
   });
 
+  it('has a palette stand where it is moved to, there and on every desk, and the next time', () => {
+    for (const one of [goblin, golem, knight]) desk.open(one.identifier);
+    desk.moveTo(desk.out()[2], 0);
+    expect(desk.pieces()).toEqual([knight, goblin, golem]);
+    expect(desk.current()).toBe(knight);
+
+    const other = TestBed.runInInjectionContext(() => new PaletteDesk());
+    for (const one of [golem, goblin, piece('新顔'), knight]) other.open(one.identifier);
+    expect(other.pieces().map(({ name }) => name)).toEqual(['騎士', 'ゴブリン', 'ゴーレム', '新顔']);
+
+    TestBed.resetTestingModule();
+    TestBed.configureTestingModule({ providers: [...TEST_PROVIDERS] });
+    const later = TestBed.runInInjectionContext(() => new PaletteDesk());
+    for (const one of [goblin, knight]) later.open(one.identifier);
+    expect(later.pieces()).toEqual([knight, goblin]);
+  });
+
+  it('moves a crowd as one, and one more of its kind stands with it', () => {
+    const [a, b] = ['オークA', 'オークB'].map(piece);
+    for (const one of [a, b]) one.chatPalette!.setPalette('2d6 斧');
+    for (const one of [goblin, a, golem]) desk.open(one.identifier);
+
+    desk.moveTo(desk.out()[1], 2);
+
+    expect(desk.pieces()).toEqual([goblin, golem, a, b]);
+  });
+
+  it('takes in what stood on another desk, at a place among its own, and turns to it', () => {
+    for (const one of [goblin, golem]) desk.open(one.identifier);
+    const other = TestBed.runInInjectionContext(() => new PaletteDesk());
+    other.open(knight.identifier);
+
+    expect(desk.takeIn(other.out()[0], 1)).toBe(true);
+
+    expect(desk.pieces()).toEqual([goblin, knight, golem]);
+    expect(desk.current()).toBe(knight);
+  });
+
   it('turns to the one after a palette put away, or else before it', () => {
     for (const one of [goblin, golem, knight]) desk.open(one.identifier);
     desk.open(golem.identifier);

@@ -418,6 +418,23 @@ describe('ChatPaletteComponent', () => {
       expect(asked).toEqual([{ width: 400, height: 590 }, null]);
     });
 
+    it('goes over to another window of palettes, offered to while one stands', () => {
+      const [goblin, golem] = ['ゴブリン', 'ゴーレム'].map((name) => pieceWith(name));
+      for (const one of [goblin, golem]) component.open(one);
+      fixture.detectChanges();
+      expect(menu()).not.toContain('ほかのパレットの窓とまとめる');
+      const openPalette = vi.fn(() => true);
+      const other = { ...chatWindow(), kind: 'palette' as const, openPalette };
+      TestBed.inject(ChatPaletteRegistryService).register(other);
+      fixture.detectChanges();
+      const close = vi.spyOn(panel, 'close').mockImplementation(() => undefined);
+
+      menu('ほかのパレットの窓とまとめる');
+
+      expect(openPalette.mock.calls.flat()).toEqual([goblin.identifier, golem.identifier, golem.identifier]);
+      expect(close).toHaveBeenCalledOnce();
+    });
+
     it('has the button to speak as the piece turned to by the words that its lines go into the chat', () => {
       PeerCursor.myCursor.role = PeerRole.GameMaster;
       const goblin = pieceWith('ゴブリン');
