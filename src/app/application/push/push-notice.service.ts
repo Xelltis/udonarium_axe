@@ -88,13 +88,24 @@ export class PushNoticeService {
   /** Has this room tell the reader no more, and the browser let go of its address once no room is left. */
   async turnOff(): Promise<void> {
     const offer = this.offer();
-    if (!offer) return;
-    this.keepRooms(this.rooms().filter((room) => room !== offer.room));
+    if (offer) await this.keepOnly(this.rooms().filter((room) => room !== offer.room));
+  }
+
+  /**
+   * Has no room tell this browser any more, as whoever was told logs out of it. The rooms not open now are not asked:
+   * the browser lets go of its address, and a server that finds an address gone drops it.
+   */
+  async turnOffAll(): Promise<void> {
+    if (this.rooms().length > 0) await this.keepOnly([]);
+  }
+
+  private async keepOnly(rooms: readonly string[]): Promise<void> {
+    this.keepRooms(rooms);
     try {
       const subscription = await (await this.worker())?.pushManager.getSubscription();
       if (!subscription) return;
-      Network.askPush({ endpoint: subscription.endpoint, keys: null });
-      if (this.rooms().length < 1) await subscription.unsubscribe();
+      if (this.offer()) Network.askPush({ endpoint: subscription.endpoint, keys: null });
+      if (rooms.length < 1) await subscription.unsubscribe();
     } catch (reason) {
       this.report(reason);
     }

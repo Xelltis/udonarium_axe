@@ -144,4 +144,18 @@ describe('PushNoticeService', () => {
     ask({ type: 'something else' });
     expect(answered).toEqual([true, false]);
   });
+
+  it('is told no more of any room once all are turned off, in a room or out of one', async () => {
+    localStorage.setItem(STORAGE_KEYS.pushRooms, '["another-room"]');
+    const push = TestBed.inject(PushNoticeService);
+    await push.turnOn();
+    await settled(1);
+    const { unsubscribe } = subscription!;
+    key = null;
+    TestBed.inject(ObjectChangeService).networkVersion.update((version: number) => version + 1);
+    await push.turnOffAll();
+    expect(unsubscribe).toHaveBeenCalledOnce();
+    expect(JSON.parse(localStorage.getItem(STORAGE_KEYS.pushRooms)!)).toEqual([]);
+    expect(subscription).toBeNull();
+  });
 });
