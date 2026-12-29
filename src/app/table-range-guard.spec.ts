@@ -73,7 +73,6 @@ const WINDOW_SIZE_READERS: Readonly<Record<string, string>> = {
     'draws the pop-up of portraits out to the edge of the screen',
   'ui/components/shortcut-sheet/shortcut-sheet.component.ts': 'opens a sheet over the screen',
   'ui/components/ui-panel/panel-content-fit.ts': 'widens the window of its own a panel was taken out into',
-  'ui/directives/stays-in-view.directive.ts': 'keeps what opens beside a button on the screen',
   'ui/directives/text-tooltip.directive.ts': 'keeps a tooltip on the screen',
   'ui/near-rows/near-rows.ts': 'draws first the rows of a long list the window leaves in sight',
 };

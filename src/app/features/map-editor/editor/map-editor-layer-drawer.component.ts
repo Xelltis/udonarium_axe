@@ -20,6 +20,7 @@ import { MapFunctionRole } from '@axe/domain/tabletop/function-paint';
 import { MapEditorState } from '@axe/features/map-editor/editor/map-editor-state';
 import { UiEmptyStateComponent } from '@axe/ui/components/empty-state/empty-state.component';
 import { KeyPressDirective } from '@axe/ui/directives/key-press.directive';
+import { StaysInViewDirective } from '@axe/ui/directives/stays-in-view.directive';
 import { TextTooltipDirective } from '@axe/ui/directives/text-tooltip.directive';
 import { reorderRows, RowReorder } from '@axe/ui/dragging/row-reorder';
 import { TranslocoModule } from '@jsverse/transloco';
@@ -39,7 +40,15 @@ const LAYER_ICONS: Record<LayerKind, string> = {
   selector: 'map-editor-layer-drawer',
   templateUrl: './map-editor-layer-drawer.component.html',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [KeyPressDirective, TextTooltipDirective, FormsModule, NgClass, TranslocoModule, UiEmptyStateComponent],
+  imports: [
+    KeyPressDirective,
+    TextTooltipDirective,
+    FormsModule,
+    NgClass,
+    TranslocoModule,
+    UiEmptyStateComponent,
+    StaysInViewDirective,
+  ],
   host: { class: 'contents' },
 })
 export class MapEditorLayerDrawerComponent {

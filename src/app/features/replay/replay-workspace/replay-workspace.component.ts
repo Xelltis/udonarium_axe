@@ -28,6 +28,7 @@ import { ReplayEntryListComponent } from '@axe/features/replay/replay-workspace/
 import { ReplayRecordingListComponent } from '@axe/features/replay/replay-workspace/replay-recording-list.component';
 import { ReplayStageComponent } from '@axe/features/replay/replay-workspace/replay-stage.component';
 import { askPanelNarrowBelow } from '@axe/ui/components/ui-panel/panel-body';
+import { StaysInViewDirective } from '@axe/ui/directives/stays-in-view.directive';
 import { TextTooltipDirective } from '@axe/ui/directives/text-tooltip.directive';
 import { TranslocoModule } from '@jsverse/transloco';
 
@@ -50,6 +51,7 @@ const SIDE_BY_SIDE_PX = 660;
     ReplayVideoPanelComponent,
     ReplayVideoPreviewComponent,
     ReplayWatchPanelComponent,
+    StaysInViewDirective,
   ],
 })
 export class ReplayWorkspaceComponent {

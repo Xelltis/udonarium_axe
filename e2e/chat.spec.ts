@@ -53,6 +53,34 @@ test.describe('the character a chat line is sent as', () => {
     await waitAppReady(page);
   });
 
+  test('shows the menu of its settings whole with the palettes beside the log, where the gear stands at the foot', async ({
+    page,
+  }) => {
+    await page.getByTestId('chat-palette-toggle').click();
+    const gear = page.locator('chat-window summary[title="チャット設定"]');
+    const panel = page.getByTestId('ui-panel').filter({ has: page.locator('chat-window') });
+    await expect
+      .poll(async () => {
+        const [button, box] = [await gear.boundingBox(), await panel.boundingBox()];
+        return box!.y + box!.height - button!.y;
+      })
+      .toBeLessThan(80);
+    // Each is pressed for real, which only what is seen whole takes.
+    for (const [name, opened] of [
+      ['タブ設定', 'chat-tab-setting'],
+      ['チャット設定', 'chat-message-setting'],
+    ] as const) {
+      await gear.click();
+      await page.getByTestId('chat-settings-menu').getByRole('button', { name }).click();
+      await expect(page.locator(opened)).toBeVisible();
+      await page
+        .getByTestId('ui-panel')
+        .filter({ has: page.locator(opened) })
+        .getByTestId('panel-close')
+        .click();
+    }
+  });
+
   test('puts the selects in the row over the box, the buttons that edit the line along the top of its frame and the send button at the foot beside the box', async ({
     page,
   }) => {

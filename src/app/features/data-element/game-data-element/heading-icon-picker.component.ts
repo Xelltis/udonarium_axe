@@ -1,5 +1,6 @@
 import { ChangeDetectionStrategy, Component, input, model, output } from '@angular/core';
 import { HEADING_ICON_GROUPS } from '@axe/features/data-element/game-data-element/data-element-icons';
+import { StaysInViewDirective } from '@axe/ui/directives/stays-in-view.directive';
 import { TranslocoModule } from '@jsverse/transloco';
 
 /**
@@ -11,7 +12,7 @@ import { TranslocoModule } from '@jsverse/transloco';
   selector: 'heading-icon-picker',
   templateUrl: './heading-icon-picker.component.html',
   host: { class: 'elm-icon-picker relative shrink-0' },
-  imports: [TranslocoModule],
+  imports: [TranslocoModule, StaysInViewDirective],
 })
 export class HeadingIconPickerComponent {
   /** The icon the heading shows, empty for none. */

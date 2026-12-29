@@ -35,6 +35,7 @@ import { owningCharacterOf } from '@axe/domain/character/owning-character';
 import { DataElement, DataElementAttribute } from '@axe/domain/data/data-element';
 import { BuffBadgeComponent } from '@axe/features/character/buff-badge/buff-badge.component';
 import { loadFileSelecter } from '@axe/ui/components/file-selecter/file-selecter-loader';
+import { StaysInViewDirective } from '@axe/ui/directives/stays-in-view.directive';
 import { SafePipe } from '@axe/ui/pipes/safe.pipe';
 import { TranslocoModule } from '@jsverse/transloco';
 
@@ -42,7 +43,7 @@ import { TranslocoModule } from '@jsverse/transloco';
   selector: 'game-data-element-buff, [game-data-element-buff]',
   templateUrl: './game-data-element-buff.component.html',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [BuffBadgeComponent, FormsModule, SafePipe, TranslocoModule],
+  imports: [BuffBadgeComponent, FormsModule, SafePipe, TranslocoModule, StaysInViewDirective],
   host: { '[attr.inert]': "isReadOnly() ? '' : null" },
 })
 export class GameDataElementBuffComponent {

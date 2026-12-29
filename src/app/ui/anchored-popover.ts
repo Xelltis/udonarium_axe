@@ -19,10 +19,10 @@ export interface PopoverFit {
   /** Whether it lines up with the left or the right edge of the anchor, or sits centred on it. */
   align?: 'start' | 'end' | 'center';
   /**
-   * Whether it opens upward wherever it fits there, as what hangs off something at the foot of the
-   * screen does; otherwise it opens to whichever side has the more room.
+   * The side it opens to wherever it fits there: upward, as what hangs off something at the foot of the
+   * screen does, or downward, as a menu does; otherwise it opens to whichever side has the more room.
    */
-  prefer?: 'up';
+  prefer?: 'up' | 'down';
 }
 
 /** The window a popover has to fit inside, which the tests hand over rather than read. */
@@ -52,7 +52,10 @@ export function fitPopover(anchor: DOMRect, fit: PopoverFit, view: PopoverViewpo
   const width = Math.min(fit.width, view.width - VIEWPORT_MARGIN * 2);
   const roomAbove = anchor.top - VIEWPORT_MARGIN - ANCHOR_GAP;
   const roomBelow = view.height - anchor.bottom - VIEWPORT_MARGIN - ANCHOR_GAP;
-  const opensUpward = fit.prefer === 'up' ? roomAbove >= height || roomBelow < roomAbove : roomBelow < roomAbove;
+  const hasMoreAbove = roomBelow < roomAbove;
+  const wanted = Math.min(height, fit.mostHeight ?? Infinity);
+  const opensUpward =
+    fit.prefer === 'up' ? roomAbove >= height || hasMoreAbove : hasMoreAbove && !(fit.prefer && roomBelow >= wanted);
   const maxHeight = Math.min(Math.max(fit.minHeight, opensUpward ? roomAbove : roomBelow), fit.mostHeight ?? Infinity);
   const standing = Math.min(height, maxHeight);
   const left =

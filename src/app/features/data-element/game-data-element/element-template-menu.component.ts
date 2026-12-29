@@ -1,5 +1,6 @@
 import { ChangeDetectionStrategy, Component, input, model, output } from '@angular/core';
 import { DataElement } from '@axe/domain/data/data-element';
+import { StaysInViewDirective } from '@axe/ui/directives/stays-in-view.directive';
 import { TextTooltipDirective } from '@axe/ui/directives/text-tooltip.directive';
 import { TranslocoModule } from '@jsverse/transloco';
 
@@ -12,7 +13,7 @@ import { TranslocoModule } from '@jsverse/transloco';
   selector: 'element-template-menu',
   templateUrl: './element-template-menu.component.html',
   host: { class: 'contents' },
-  imports: [TextTooltipDirective, TranslocoModule],
+  imports: [TextTooltipDirective, TranslocoModule, StaysInViewDirective],
 })
 export class ElementTemplateMenuComponent {
   /** The templates on offer. */

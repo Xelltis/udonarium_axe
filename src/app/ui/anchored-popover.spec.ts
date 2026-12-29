@@ -31,6 +31,15 @@ describe('placing a popover against what it hangs off', () => {
     expect(fitPopover(atTop, { width: 200, minHeight: 40, prefer: 'up' }, view, 120).opensUpward).toBe(false);
   });
 
+  it('opens downward wherever it fits there when asked to, and upward only where it does not', () => {
+    const down = { width: 200, minHeight: 40, prefer: 'down' } as const;
+    expect(fitPopover(anchor(500), down, view, 200).opensUpward).toBe(false);
+    expect(fitPopover(anchor(500), { width: 200, minHeight: 40 }, view, 200).opensUpward).toBe(true);
+    expect(fitPopover(anchor(700), down, view, 200).opensUpward).toBe(true);
+    expect(fitPopover(anchor(100), down, view, 900).opensUpward).toBe(false);
+    expect(fitPopover(anchor(500), { ...down, mostHeight: 220 }, view, 900).opensUpward).toBe(false);
+  });
+
   it('sits centred on what it hangs off', () => {
     expect(fitPopover(anchor(100), fit, view, 200).left).toBe(400 + 20 - 150);
   });

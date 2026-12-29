@@ -71,6 +71,7 @@ import { ChatWindowPalettes } from '@axe/features/chat/chat-window/chat-window-p
 import { RoomPanelService } from '@axe/features/panels/room-panel.service';
 import { injectPanelBodyFit } from '@axe/ui/components/ui-panel/panel-body';
 import { FindKeysDirective } from '@axe/ui/directives/find-keys.directive';
+import { StaysInViewDirective } from '@axe/ui/directives/stays-in-view.directive';
 import { TextTooltipDirective } from '@axe/ui/directives/text-tooltip.directive';
 import { SafePipe } from '@axe/ui/pipes/safe.pipe';
 import { TranslocoModule } from '@jsverse/transloco';
@@ -115,6 +116,7 @@ const STREAM_CONTROL_ICON = 'forum';
     ChatSearchBarComponent,
     ChatBookmarkListComponent,
     ChatPalettePaneComponent,
+    StaysInViewDirective,
   ],
   host: {
     class: 'block h-full min-h-0 min-w-0 @container/chat',

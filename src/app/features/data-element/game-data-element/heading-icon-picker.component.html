@@ -13,6 +13,7 @@
 @if (open()) {
   <div class="fixed inset-0 z-100" (click)="open.set(false)"></div>
   <div
+    appStaysInView="start"
     class="bg-ui-elevated border-ui-border-panel absolute top-[calc(100%+4px)] left-0 z-101 max-h-80 w-54 overflow-y-auto rounded-sm border p-2 shadow-[0_4px_16px_rgba(0,0,0,0.4)]"
   >
     <div
