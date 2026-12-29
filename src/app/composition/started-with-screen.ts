@@ -23,6 +23,8 @@ export const START_ORDER = [
   'chatSound',
   'chatTabReaders',
   'awayNotice',
+  'awayDigest',
+  'pushNotice',
   'turnSound',
   'turnFocus',
   'viewGather',

@@ -1,4 +1,6 @@
+import { signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { ServerAuthService } from '@axe/application/lobby/server-auth.service';
 import { ObjectChangeService } from '@axe/application/sync/object-change.service';
 import { ConfirmService } from '@axe/application/ui/confirm.service';
 import { ModalService } from '@axe/application/ui/modal.service';
@@ -48,6 +50,32 @@ describe('RoomSettingComponent', () => {
     expect(TestBed.createComponent(RoomSettingComponent).componentInstance.roomName()).toBe('霧の館');
     Config.instance.yokiLink = null;
     expect(TestBed.createComponent(RoomSettingComponent).componentInstance.roomName()).toBe(usual);
+  });
+
+  it('has a room kept for play over days only where the server keeps any, and it is asked for', async () => {
+    vi.spyOn(Network.instance, 'transport', 'get').mockReturnValue('server');
+    vi.spyOn(Network.instance, 'open').mockImplementation(() => {});
+    const create = vi.spyOn(Network.instance, 'createRoom').mockResolvedValue({ roomKey: 'key', roomId: 'abc' });
+    const days = signal<number | null>(null);
+    vi.spyOn(TestBed.inject(ServerAuthService), 'keptDays').mockImplementation(() => days());
+    const opened = async () => {
+      fixture = TestBed.createComponent(RoomSettingComponent);
+      fixture.detectChanges();
+      await fixture.whenStable();
+      return (fixture.nativeElement as HTMLElement).querySelector<HTMLInputElement>('input[name="room-kept"]');
+    };
+    expect(await opened()).toBeNull();
+    days.set(30);
+    const box = (await opened())!;
+    fixture.componentInstance.createRoom();
+    await vi.waitFor(() => expect(create).toHaveBeenCalledTimes(1));
+    box.checked = true;
+    box.dispatchEvent(new Event('change'));
+    fixture.componentInstance.createRoom();
+    await vi.waitFor(() => expect(create).toHaveBeenCalledTimes(2));
+    expect(create.mock.calls.map((call) => call[2])).toEqual([false, true]);
+    clearIdentity();
+    vi.restoreAllMocks();
   });
 
   it('leaves the password kept for reconnecting alone until a room is made', () => {
@@ -245,7 +273,7 @@ describe('RoomSettingComponent', () => {
       component.createRoom();
 
       await vi.waitFor(() => expect(open).toHaveBeenCalled());
-      expect(create).toHaveBeenCalledWith('月夜の卓', 'pw');
+      expect(create).toHaveBeenCalledWith('月夜の卓', 'pw', false);
       expect(open).toHaveBeenCalledWith('user', 'Ab3', '月夜の卓', 'pw', KEY);
       expect(PeerCursor.myCursor.role).toBe(PeerRole.Player);
       expect(loadIdentity()?.roomKey).toBe(KEY);

@@ -247,6 +247,11 @@
     <ng-container appReloadNotice />
   }
   <gpu-notice />
+  @defer (when awayDigest.digest()) {
+    <away-digest-card />
+  } @error {
+    <ng-container appReloadNotice />
+  }
   @defer (when replay.isStaging()) {
     <replay-staging-banner />
   } @error {

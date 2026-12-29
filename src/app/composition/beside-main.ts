@@ -1,4 +1,5 @@
 import { Provider } from '@angular/core';
+import { PushNoticeService } from '@axe/application/push/push-notice.service';
 import { LegacyScratchMaskMigrationService } from '@axe/application/tabletop/legacy-scratch-mask-migration.service';
 import {
   BOTTOM_SHEET_FRAME_COMPONENT,
@@ -9,6 +10,7 @@ import {
 import { SkinService } from '@axe/application/ui/skin.service';
 import { STARTED_WITH_SCREEN, type StartedWithScreen } from '@axe/composition/started-with-screen';
 import { AlarmEventHandlerService } from '@axe/features/alarm/alarm-event-handler.service';
+import { AwayDigestEventHandlerService } from '@axe/features/away-digest/away-digest-event-handler.service';
 import { DefeatMoveEventHandlerService } from '@axe/features/battle-cut-in/defeat-move-event-handler.service';
 import { ButtonGuideEventHandlerService } from '@axe/features/button-guide/button-guide-event-handler.service';
 import { CampaignEventHandlerService } from '@axe/features/campaign/campaign-event-handler.service';
@@ -42,6 +44,8 @@ import { UIPanelComponent } from '@axe/ui/components/ui-panel/ui-panel.component
  */
 export const STARTED_BESIDE_MAIN = {
   alarm: AlarmEventHandlerService,
+  awayDigest: AwayDigestEventHandlerService,
+  pushNotice: PushNoticeService,
   buttonGuide: ButtonGuideEventHandlerService,
   panelDockMemory: PanelDockMemoryEventHandlerService,
   switchApproach: SwitchApproachEventHandlerService,

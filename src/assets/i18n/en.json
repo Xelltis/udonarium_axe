@@ -8705,6 +8705,9 @@
       "alarm": {
         "title": "Alarm: {{title}}",
         "body": "Time is up"
+      },
+      "late": {
+        "title": "A turn is late"
       }
     },
     "scenarioPack": {
@@ -10292,6 +10295,12 @@
           "summary": "Runs a session in steps by the clock. As a step begins, a scene, a text, a vote or a switch goes off by itself, and players may talk in private.",
           "way": "“Session plan” under Game resources in the menu",
           "keywords": "plan timetable timer phase step private talk murder mystery"
+        },
+        "playByPost": {
+          "name": "Play over days",
+          "summary": "Give each turn a deadline, and see on one card what was said and whose turn passed while you were away. With a server that supports it, notifications reach you even while the page is closed.",
+          "way": "“Deadline of a turn” on the Battle tab of the room settings",
+          "keywords": "play by post asynchronous deadline notification push away days long"
         }
       }
     },
@@ -17201,6 +17210,55 @@
       "mark": "Phone",
       "new": "Something new",
       "aroundHint": "With a phone in hand, each player sees their hand and handout on it alone."
+    },
+    "awayDigest": {
+      "title": "While you were away",
+      "since": "What went on since {{when}}.",
+      "lines": "Messages",
+      "rolls": "Rolls",
+      "whispers": "Whispers to you",
+      "count": "{{count}}",
+      "turn": "Turn",
+      "read": "Read on from where you were"
+    },
+    "turnDue": {
+      "left": "{{time}} left",
+      "over": "{{time}} late",
+      "minutes": "{{count}} min",
+      "hours": "{{count}} h",
+      "days": "{{count}} d",
+      "late": "The turn of {{name}} is past its deadline.",
+      "setting": "Deadline of a turn",
+      "none": "None",
+      "hint": "The turn never moves on by itself. The time left changes colour, and the GM is notified."
+    },
+    "push": {
+      "on": "Get notifications from this room while the page is closed",
+      "hint": "Only for your turn, whispers, calls by name and votes. The kinds are those chosen above.",
+      "unsupported": "This browser cannot notify you while the page is closed. On an iPhone or iPad, use Axe from the Home Screen.",
+      "denied": "The browser is set to refuse notifications. Allow them in the settings of the site.",
+      "quiet": "Quiet hours",
+      "from": "Quiet from",
+      "to": "Quiet until",
+      "hour": "{{count}}:00",
+      "words": "Show what was said as well",
+      "wordsHint": "It also shows on a locked screen.",
+      "told": {
+        "turn": "It is your turn ({by})",
+        "whisper": "{by} whispered to you",
+        "called": "{by} called you by name",
+        "asked": "A vote or roll call has begun ({by})",
+        "late": "The turn of {by} is past its deadline",
+        "more": "And {count} more",
+        "stop": "Stop notifications of this room"
+      }
+    },
+    "keptRoom": {
+      "make": "Keep the room for play over days ({{days}} days)",
+      "hint": "For a game played over days, each player at a time that suits them. The room stays for {{days}} days after the last one leaves, counted anew whenever somebody comes in.",
+      "is": "This room is kept for {{days}} days after the last one leaves.",
+      "notices": "Notification settings",
+      "full": "There is no room for another kept room. An ordinary room can still be made."
     }
   },
   "app": {

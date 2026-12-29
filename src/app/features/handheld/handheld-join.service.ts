@@ -21,6 +21,13 @@ export type HandheldState =
 export const HANDHELD_AWAY = ['used', 'unknown', 'letGo', 'noRoom', 'unreadable'] as const;
 export type HandheldAway = (typeof HANDHELD_AWAY)[number];
 
+/** What a room server says of a code it lets nobody in by, in the words there are for it here. */
+const TURNED_AWAY_BY_SERVER: Readonly<Record<string, HandheldAway | undefined>> = {
+  'handheld-used': 'used',
+  'handheld-unknown': 'unknown',
+  'handheld-gone': 'letGo',
+};
+
 /** How often the seat is asked until it answers, as it may have been away itself. */
 const ASK_MS = 2500;
 /** How long the numbers of the table are given to come in again before what waited is added to them. */
@@ -66,6 +73,7 @@ export class HandheldJoinService {
     const destroyRef = inject(DestroyRef);
     // The large screen sounds for the whole table, and a phone beside it would only sound the same again.
     inject(PersonalVolumeService).hush(true);
+    if (link.roomKey) Network.setHandheld({ code: link.code, pass: this.seat.pass }, this.seat.actsFor);
     PeerCursor.myCursor.name = link.name || PeerCursor.myCursor.name;
     const asking = setInterval(() => this.ask(link), ASK_MS);
     const lit = () => this.window.document.visibilityState === 'visible' && this.comeBack(true);
@@ -91,6 +99,10 @@ export class HandheldJoinService {
     this.objectChange.peerConnect$.subscribe(() => this.ask(link), destroyRef);
     this.objectChange.peerDisconnect$.subscribe(() => this.checkTouch(link), destroyRef);
     this.objectChange.onObjectChangedForSingleAlias(PeerCursor.aliasName, () => this.follow(link), destroyRef);
+    this.objectChange.networkError$.subscribe(({ errorType }) => {
+      const why = TURNED_AWAY_BY_SERVER[errorType];
+      if (why) this.moved.set({ at: 'away', why });
+    }, destroyRef);
     handheldAnswer$.subscribe(({ isLetIn, reason, from }) => this.hear(link, isLetIn, reason, from), destroyRef);
     if (Network.isOpen) this.opened(link);
   }
@@ -119,6 +131,7 @@ export class HandheldJoinService {
     if (this.isJoining || this.state().at === 'away' || Network.requestedRoomId === link.roomId) return;
     this.isJoining = true;
     try {
+      if (link.roomKey) return await this.joinServer(link);
       const room = await this.rooms.findRoom(link.roomId);
       const peers = (room?.peers ?? []).filter((peer) => peer.roomId === link.roomId);
       if (peers.length < 1) {
@@ -135,6 +148,13 @@ export class HandheldJoinService {
       this.isJoining = false;
       this.startRoom.inviteEnded();
     }
+  }
+
+  /** Comes into a room of a room server, which lets the phone in by its code or says why it does not. */
+  private async joinServer(link: HandheldLink): Promise<void> {
+    const room = await this.rooms.findServerRoom(link.roomKey, link.roomId, link.roomName);
+    if (!room) return this.moved.set({ at: 'away', why: 'noRoom' });
+    if (!(await this.rooms.joinServerRoom(room, link.password))) this.comeBack(false);
   }
 
   /** Tries the room again after a while, or at once where the phone was just taken up again. */

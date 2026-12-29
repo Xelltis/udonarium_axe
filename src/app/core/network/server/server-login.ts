@@ -1,5 +1,5 @@
 import { readOperatorContact } from '@axe/core/network/server/operator-contact';
-import { Account, TokenRequest, TokenResponse } from '@axe/core/network/server/server-protocol';
+import { Account, readKeptRooms, TokenRequest, TokenResponse } from '@axe/core/network/server/server-protocol';
 import { apiUrl, refusal, ServerRoomApiError } from '@axe/core/network/server/server-room-api';
 import { STORAGE_KEYS } from '@axe/core/storage/storage-keys';
 import { sha256Base64Url } from '@axe/core/util/crypto-util';
@@ -103,14 +103,23 @@ function randomVerifier(): string {
     .replace(/=+$/, '');
 }
 
-/** The providers a backend offers to log in with; none means it has neither login nor rooms. */
-export async function fetchLoginProviders(baseUrl: string): Promise<string[]> {
+/** What a backend offers: the providers to log in with, none for one with neither login nor rooms, and how long it keeps rooms. */
+export interface LoginOffer {
+  readonly providers: string[];
+  /** How many days a room kept for play over days stays for; null where none are kept so. */
+  readonly keptDays: number | null;
+}
+
+export async function fetchLoginOffer(baseUrl: string): Promise<LoginOffer> {
   const response = await fetch(apiUrl(baseUrl, '/v1/auth/config'));
   if (!response.ok) return refusal(response);
-  const body = (await response.json().catch(() => null)) as { providers?: unknown } | null;
+  const body = (await response.json().catch(() => null)) as { providers?: unknown; keptRooms?: unknown } | null;
   const providers = body?.providers;
   if (!Array.isArray(providers)) throw new ServerRoomApiError(response.status, 'bad-response');
-  return providers.filter((provider): provider is string => typeof provider === 'string');
+  return {
+    providers: providers.filter((provider): provider is string => typeof provider === 'string'),
+    keptDays: readKeptRooms(body?.keptRooms)?.days ?? null,
+  };
 }
 
 /**

@@ -140,6 +140,16 @@
 @if (!isOffline()) {
   <handheld-codes-button class="block px-3 pb-2" />
 }
+@if (keptDays(); as days) {
+  <div class="flex flex-wrap items-center gap-2 px-3 pb-2 text-[11px]" data-testid="peer-menu-kept">
+    <span class="min-w-40 flex-1 text-(--ui-text-muted)">{{ 'feature.keptRoom.is' | transloco: { days } }}</span>
+    @if (offersPush()) {
+      <button type="button" class="text-xs" data-testid="peer-menu-push" (click)="roomPanels.show('soundSettings')">
+        {{ 'feature.keptRoom.notices' | transloco }}
+      </button>
+    }
+  </div>
+}
 <next-session class="block px-3 empty:hidden" />
 
 @if (!isOffline()) {

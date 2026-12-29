@@ -7,7 +7,7 @@
  * panels, cut-in windows, the toolbars, the widgets and the mini player numbered from 1 as they are
  * pressed or opened (from 201 up while a panel fills the screen), the band showing where a panel would dock 99,
  * hand rail 140, cheat sheet 145, a docked toolbar or widget come forward 150, mobile shell 160, the bands that
- * speak for a move 170, menu FAB 200, the search for a feature 300, the light on a place 310, bottom sheets 1000, their notices 1010, context menu 9900,
+ * speak for a move 170, menu FAB 200, the search for a feature 300, the card of what went on meanwhile 305, the light on a place 310, bottom sheets 1000, their notices 1010, context menu 9900,
  * drag ghosts 10000, modal 1899999, the button of the safety signal and the word of one given 1900030, dropdowns and text tooltips 2000000.
  *
  * Panels, and the tools stacked with them, are numbered as they are brought forward rather than

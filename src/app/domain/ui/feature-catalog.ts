@@ -176,6 +176,7 @@ export const FEATURE_CATALOG: readonly FeatureEntry[] = [
   entry('room', 'roomSettings', 'room_preferences', { commands: ['roomSettings'], manual: 'room-settings' }),
   entry('room', 'connection', 'wifi_off', { manual: 'connection', way: true }),
   entry('room', 'handheld', 'smartphone', { manual: 'phone-screen', way: true }),
+  entry('room', 'playByPost', 'mark_email_unread', { manual: 'play-by-post', way: true }),
   entry('room', 'safety', 'health_and_safety', { commands: ['safety'], manual: 'safety', way: true }),
 
   entry('character', 'character', 'person_add_alt', {

@@ -57,3 +57,11 @@
 - **大きな画面** — 手元のスマホがつながっているあいだは`HandheldDeskService.keepsQuiet`が真になり、手札の表とハンドアウトの裏を出さない。出さない所には`<in-hand-cover />`を置く。隠す物を増やすときは、この2つを使う
 - **画面** — `app.component`が`HandheldSeatService.isActive`を見て、卓の代わりに`features/handheld`の画面だけを立てる。卓は描かず、部屋の音は止める（`PersonalVolumeService.hush`）。部屋の控えも、スマホには作らない
 - **QRコード** — `core/util/qr-code`。バイト・誤り訂正M・サイズ1〜20
+
+## 置き卓（何日もかけて遊ぶ部屋）
+
+- **手番の締め切り** — 部屋が持つのは`TurnState.turnHours`（時間）だけ。いつまでかは、手番の始まりの記録（`turnStart`）から`turnDueAt`で計算する。手番が移るたびに時刻を書き直す必要がなく、途中で長さを変えても合う。表示は`TurnDueService`と`<turn-due />`。過ぎても手番は動かさず、GMの席だけに知らせる（`AwayNoticeEventHandlerService.turnLate`）
+- **留守のあいだに** — `AwayDigestEventHandlerService`が、部屋ごとに「最後に見た時刻・ラウンド・手番」をlocalStorageに持つ（1分ごとと、ページが隠れたとき）。入り直したら、誰かとつながって発言が3秒途切れるまで待ち、30分以上あいていれば`digestSince`で数える。結果は`AwayDigestStateService`に置き、`<away-digest-card />`が出す。部屋の保存には何も入らない
+- **残す期間** — サーバーが`GET /v1/auth/config`の`keptRooms`で言ったときだけ、部屋を作る画面に選択肢を出す。入った部屋が置き卓なら`welcome`の`kept`に日数が入る（`Network.keptDays`）
+- **ページを閉じているあいだの通知** — `welcome`の`push.key`があるときだけ使える。`PushNoticeService`が、ブラウザの宛先（`PushSubscription`）と知らせてほしいことを`push`で送る。サーバーが送るのは種類・部屋・名前だけで、文は`src/sw.js`が作る。言葉と部屋への入り方は、ページがCache Storageの`axe-push`に置いておく。通知から止めたときは、`sw.js`がその印を残し、次に開いたページが宛先を送り直さない。ページを開いている人への通知は、今までどおり`features/away-notice`がする
+- **部屋の中のページを前に出す** — 通知を押すと、`sw.js`が開いているページに`axe:isIn`で部屋を聞き、いればそれを前に出す。いなければ、置いてある招待リンクで開く

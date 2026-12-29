@@ -185,3 +185,80 @@ function within(answer, held) {
 function withoutQuery(address) {
   return address.replace(/[?#].*$/, '');
 }
+
+// ---- what a room server tells while the page is closed ----
+
+/** Where the page leaves the words of the notices, in the language of whoever reads them, and the way into each room. */
+const PUSH_CACHE = 'axe-push';
+const NOTICE_ICON = new URL('assets/icons/icon-180.png', PAGE).href;
+/** How long an open page is given to say whether it is in the room a notice is of, in milliseconds. */
+const ASK_MS = 500;
+
+self.addEventListener('push', (event) => event.waitUntil(tell(readPush(event.data))));
+self.addEventListener('notificationclick', (event) => {
+  event.notification.close();
+  const { room, stop } = event.notification.data ?? {};
+  event.waitUntil(event.action === 'stop' && stop ? stopTelling(room, stop) : enter(room));
+});
+
+function readPush(data) {
+  try {
+    return data?.json() ?? {};
+  } catch {
+    return {};
+  }
+}
+
+/**
+ * Shows what the server told: the name of the room, and that it is the reader's turn, that somebody whispers to them and
+ * the like. A browser wants a notice for every push, so one that cannot be read is shown by the name of the app alone.
+ */
+async function tell({ kind, room, roomName, by, words, more, stop }) {
+  const told = (await leftWord('words.json')) ?? {};
+  const line = `${told[kind] ?? ''}`.replaceAll('{by}', `${by ?? ''}`);
+  const rest = more > 0 ? `${told.more ?? ''}`.replaceAll('{count}', `${more}`) : '';
+  await self.registration.showNotification(`${roomName || 'Udonarium Axe'}`, {
+    body: [line, words, rest].filter(Boolean).join('\n'),
+    icon: NOTICE_ICON,
+    tag: `${room} ${kind}`,
+    renotify: true,
+    data: { room, stop },
+    actions: stop && told.stop ? [{ action: 'stop', title: told.stop }] : [],
+  });
+}
+
+/**
+ * Has the server tell this browser of the room no more, by the address it gave for it with the notice, and leaves word
+ * for the page not to ask for it again.
+ */
+async function stopTelling(room, address) {
+  await fetch(address, { method: 'POST' });
+  const cache = await caches.open(PUSH_CACHE);
+  await cache.put(wordAt(`${encodeURIComponent(room)}.json`), new Response('{"isStopped":true}'));
+}
+
+/** Brings forward the page that is in the room, or opens one on the way into it. */
+async function enter(room) {
+  const pages = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
+  for (const page of pages) if (await isIn(page, room)) return page.focus();
+  const { link } = (await leftWord(`${encodeURIComponent(room)}.json`)) ?? {};
+  return self.clients.openWindow(typeof link === 'string' && link.startsWith(PAGE) ? link : PAGE);
+}
+
+function isIn(page, room) {
+  return new Promise((resolve) => {
+    const { port1, port2 } = new MessageChannel();
+    port1.onmessage = ({ data }) => resolve(data === true);
+    setTimeout(() => resolve(false), ASK_MS);
+    page.postMessage({ type: 'axe:isIn', room }, [port2]);
+  });
+}
+
+function wordAt(name) {
+  return new URL(`push/${name}`, PAGE).href;
+}
+
+async function leftWord(name) {
+  const written = await caches.match(wordAt(name), { cacheName: PUSH_CACHE });
+  return written ? written.json() : null;
+}

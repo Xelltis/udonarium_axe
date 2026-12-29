@@ -2,6 +2,7 @@ import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@a
 import { FormsModule } from '@angular/forms';
 import { HandheldDeskService } from '@axe/application/handheld/handheld-desk.service';
 import { TRANSLATE_FN } from '@axe/application/i18n/translate.token';
+import { ServerFeaturesService } from '@axe/application/lobby/server-features.service';
 import { RolePermissionService } from '@axe/application/permission/role-permission.service';
 import { ObjectChangeService } from '@axe/application/sync/object-change.service';
 import { ClipboardService } from '@axe/application/ui/clipboard.service';
@@ -29,6 +30,7 @@ export class HandheldCodesComponent {
   private readonly permission = inject(RolePermissionService);
   private readonly clipboard = inject(ClipboardService);
   private readonly snackbar = inject(SnackbarService);
+  private readonly features = inject(ServerFeaturesService);
   private readonly t = inject(TRANSLATE_FN);
   protected readonly desk = inject(HandheldDeskService);
 
@@ -37,10 +39,7 @@ export class HandheldCodesComponent {
     return Network.peerContext?.isRoom === true;
   });
   /** Whether the room is one this kind of phone can come into yet. */
-  protected readonly isAble = computed(() => {
-    this.objectChange.networkVersion();
-    return Network.transport !== 'server';
-  });
+  protected readonly isAble = computed(() => this.features.supports('handheld'));
   protected readonly mayDeal = computed(() => {
     this.objectChange.trackMyCursor();
     return this.permission.isGameMaster();

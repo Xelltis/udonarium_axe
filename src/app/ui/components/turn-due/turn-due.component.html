@@ -1,0 +1,12 @@
+@if (due.left(); as left) {
+  <span
+    class="block text-[11px]/tight font-bold whitespace-nowrap tabular-nums"
+    data-testid="turn-due"
+    [class.text-ui-danger]="left.isOver"
+  >
+    {{
+      (left.isOver ? 'feature.turnDue.over' : 'feature.turnDue.left')
+        | transloco: { time: 'feature.turnDue.' + left.unit | transloco: { count: left.count } }
+    }}
+  </span>
+}

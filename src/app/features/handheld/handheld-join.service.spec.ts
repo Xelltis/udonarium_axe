@@ -122,4 +122,26 @@ describe('HandheldJoinService', () => {
     window.dispatchEvent(new Event('online'));
     expect([asked.length, findRoom.mock.calls.length]).toEqual([1, 0]);
   });
+
+  it('comes into a room of a room server by its code, and says what the server says of a code it does not take', async () => {
+    vi.spyOn(Network, 'peerContext', 'get').mockReturnValue({ isRoom: false, userId: 'phone' } as IPeerContext);
+    location.hash = '#hand?r=abc&n=room&k=key-1&f=user&c=code';
+    const setHandheld = vi.spyOn(Network, 'setHandheld').mockImplementation(() => {});
+    const room = { roomKey: 'key-1' };
+    const rooms = { findRoom, findServerRoom: vi.fn(async () => room), joinServerRoom: vi.fn(async () => true) };
+    TestBed.resetTestingModule();
+    TestBed.configureTestingModule({
+      providers: [...TEST_PROVIDERS, { provide: RoomJoinService, useValue: rooms }],
+    });
+    const join = TestBed.inject(HandheldJoinService);
+    await vi.waitFor(() => expect(rooms.joinServerRoom).toHaveBeenCalledWith(room, ''));
+    expect(rooms.findServerRoom).toHaveBeenCalledWith('key-1', 'abc', 'room');
+    expect(setHandheld).toHaveBeenCalledWith({ code: 'code', pass: expect.any(String) }, 'user');
+    const fail = (errorType: string) =>
+      TestBed.inject(ObjectChangeService)['_networkError$'].emit({ peerId: '', errorType } as never);
+    fail('room-full');
+    expect(join.state().at).toBe('joining');
+    fail('handheld-used');
+    expect(join.state()).toEqual({ at: 'away', why: 'used' });
+  });
 });

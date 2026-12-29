@@ -44,6 +44,8 @@ export class TurnState extends GameObject {
    * just begun from one it is only being told of on joining.
    */
   @SyncVar() turnStart: string = '';
+  /** How many hours each turn is given, for a table played over days (see `turn-due`); 0 for as long as it takes. */
+  @SyncVar() turnHours: number = 0;
   /** The pieces waiting to step in this round and the turns stepped into, as {@link writeTurnHolding} writes them. */
   @SyncVar() holding: string = '';
   /**

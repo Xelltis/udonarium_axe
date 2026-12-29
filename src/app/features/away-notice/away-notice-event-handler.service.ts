@@ -1,13 +1,15 @@
-import { DestroyRef, inject, Injectable } from '@angular/core';
+import { DestroyRef, effect, inject, Injectable, untracked } from '@angular/core';
 import { ChatTabNameService } from '@axe/application/chat/chat-tab-name.service';
 import { readableMessageName, readableMessageText } from '@axe/application/chat/readable-message';
 import { TRANSLATE_FN } from '@axe/application/i18n/translate.token';
 import { ObjectChangeService } from '@axe/application/sync/object-change.service';
 import { type TurnBegun, TurnBegunService } from '@axe/application/turn/turn-begun.service';
+import { TurnDueService } from '@axe/application/turn/turn-due.service';
 import { AwayService } from '@axe/application/ui/away.service';
 import { AwayNoticePreferenceService } from '@axe/application/ui/away-notice-preference.service';
 import { BrowserNoticeService } from '@axe/application/ui/browser-notice.service';
 import { OverlayModeService } from '@axe/application/ui/overlay-mode.service';
+import { SnackbarService } from '@axe/application/ui/snackbar.service';
 import { UiSignalService } from '@axe/application/ui/ui-signal.service';
 import { UnseenTitleService } from '@axe/application/ui/unseen-title.service';
 import { isNetworkIsolated } from '@axe/core/network/network-isolation';
@@ -51,6 +53,8 @@ export class AwayNoticeEventHandlerService {
   private readonly tabNames = inject(ChatTabNameService);
   private readonly uiSignal = inject(UiSignalService);
   private readonly roomPanels = inject(RoomPanelService);
+  private readonly turnDue = inject(TurnDueService);
+  private readonly snackbar = inject(SnackbarService);
   private readonly t = inject(TRANSLATE_FN);
 
   constructor() {
@@ -58,6 +62,9 @@ export class AwayNoticeEventHandlerService {
     this.objectChange.messageAdded$.subscribe((event) => this.lineCame(event.messageIdentifier), destroyRef);
     inject(TurnBegunService).begun$.subscribe((turn) => this.turnBegan(turn), destroyRef);
     this.objectChange.startVote$.subscribe(() => this.voteBegan(), destroyRef);
+    effect(() => {
+      if (this.turnDue.isLate()) untracked(() => this.turnLate());
+    });
     this.objectChange.alarmTimeUp$.subscribe((alarm) => this.alarmWentOff(alarm.title), destroyRef);
     this.objectChange.alarmPop$.subscribe((alarm) => this.alarmWentOff(alarm.title), destroyRef);
   }
@@ -88,6 +95,17 @@ export class AwayNoticeEventHandlerService {
     const round = `${TurnState.instance.round}`;
     const body = this.t('feature.awayNotice.turn.body', { name, round });
     this.tell('turn', 'turn', {}, body, `turn ${turn.mark}`);
+  }
+
+  /** Tells the game master that a turn is past its end, which goes on until they do something about it. */
+  private turnLate(): void {
+    if (!PeerCursor.isMyselfGameMaster || isNetworkIsolated()) return;
+    const { currentIdentifier, turnStart } = TurnState.instance;
+    const piece = this.objectStore.get(currentIdentifier);
+    if (!(piece instanceof GameCharacter)) return;
+    const body = this.t('feature.turnDue.late', { name: piece.name });
+    if (this.away.away()) this.tell('asked', 'late', {}, body, `late ${turnStart}`);
+    else this.snackbar.show(body);
   }
 
   private voteBegan(): void {

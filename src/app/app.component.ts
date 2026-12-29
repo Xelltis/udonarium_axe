@@ -16,6 +16,7 @@ import {
 import { Title } from '@angular/platform-browser';
 import { AdventureRunService } from '@axe/application/adventure/adventure-run.service';
 import { FightCallService } from '@axe/application/adventure/fight-call.service';
+import { AwayDigestStateService } from '@axe/application/away/away-digest-state.service';
 import { HandRailService } from '@axe/application/card/hand-rail.service';
 import { PortraitStageService } from '@axe/application/chat/portrait-stage.service';
 import { EffectTargetingService } from '@axe/application/effect/effect-targeting.service';
@@ -67,6 +68,7 @@ import { parseInviteLink } from '@axe/domain/peer/invite-link';
 import { PeerCursor } from '@axe/domain/peer/peer-cursor';
 import { PeerRole } from '@axe/domain/peer/peer-role';
 import type { Vote } from '@axe/domain/vote/vote';
+import { AwayDigestCardComponent } from '@axe/features/away-digest/away-digest-card.component';
 import { BattleCutInOverlayComponent } from '@axe/features/battle-cut-in/battle-cut-in-overlay/battle-cut-in-overlay.component';
 import { BattleCutInStateService } from '@axe/features/battle-cut-in/battle-cut-in-state.service';
 import { HandDragService } from '@axe/features/card/hand-rail/hand-drag.service';
@@ -168,6 +170,7 @@ import { version as APP_VERSION } from '@pkg';
     ShortcutSheetComponent,
     RoomRestoreBannerComponent,
     GpuNoticeComponent,
+    AwayDigestCardComponent,
     ReplayStagingBannerComponent,
     ReplayIndicatorComponent,
     ReplayBoardBannerComponent,
@@ -253,6 +256,7 @@ export class AppComponent {
   protected readonly replay = inject(ReplayStateService);
   /** The offer to restore the table kept in this browser, whose banner is fetched only where there is one. */
   protected readonly restoreOffer = inject(RoomRestoreOfferService);
+  protected readonly awayDigest = inject(AwayDigestStateService);
   /** Whether the page was opened from an invitation, which the join is fetched for only then. */
   protected readonly invited = parseInviteLink(location.hash) !== null;
   /** Whether the page was asked to start on a scenario, whose door is fetched only then. */

@@ -8,20 +8,7 @@ const QUIET = 4;
 @Component({
   changeDetection: ChangeDetectionStrategy.OnPush,
   selector: 'qr-picture',
-  template: `
-    @if (drawn(); as code) {
-      <svg
-        class="block size-full bg-white"
-        role="img"
-        shape-rendering="crispEdges"
-        data-testid="qr-picture"
-        [attr.viewBox]="code.box"
-        [attr.aria-label]="label()"
-      >
-        <path fill="#000" [attr.d]="code.path" />
-      </svg>
-    }
-  `,
+  templateUrl: './qr-picture.component.html',
   host: { class: 'block' },
 })
 export class QrPictureComponent {

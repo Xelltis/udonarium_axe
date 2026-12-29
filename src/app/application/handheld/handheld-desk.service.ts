@@ -108,6 +108,7 @@ export class HandheldDeskService {
   /** Lets go of the reader's own phones: each is told, and its code is good no more. */
   putDown(): void {
     for (const phone of this.screens()) callHandheldAnswer({ isLetIn: false, reason: 'letGo' }, phone);
+    for (const { code, way } of this.records()) if (way === 'screen') Network.askHandheld(code, way, false);
     this.keep(this.records().filter(({ way }) => way !== 'screen'));
     this.here.update(
       (here) => new Map([...here].filter(([, code]) => this.records().some((one) => one.code === code)))
@@ -125,6 +126,8 @@ export class HandheldDeskService {
     const code = generateUuid().replaceAll('-', '').slice(0, 16);
     // A link for the same that nobody has read is of no more use, as its code is no longer on the screen.
     const others = this.records().filter((one) => one.pass || one.way !== seat.way || one.name !== seat.name);
+    for (const one of this.records()) if (!others.includes(one)) Network.askHandheld(one.code, one.way, false);
+    Network.askHandheld(code, seat.way, true);
     this.keep([...others, { ...seat, code, madeAt: Date.now(), pass: '', userId: '' }]);
     return buildHandheldLink(location.href, {
       roomId: room.roomId,

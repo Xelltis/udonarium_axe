@@ -1,6 +1,6 @@
 import http from '@axe/core/network/server/contract/http.json';
 import {
-  fetchLoginProviders,
+  fetchLoginOffer,
   LOGIN_ATTEMPT_STORAGE_KEY,
   LOGIN_VERIFIER_STORAGE_KEY,
   LoginEnvironment,
@@ -345,15 +345,27 @@ describe('ServerLogin', () => {
 
   it('reads the providers the way the server’s contract shows them', async () => {
     answer = () => json(200, http.authConfig);
-    expect(await fetchLoginProviders(BASE_URL)).toEqual(http.authConfig.providers);
+    expect((await fetchLoginOffer(BASE_URL)).providers).toEqual(http.authConfig.providers);
   });
 
   it('asks the backend which providers it logs in with', async () => {
     answer = () => json(200, { providers: ['discord'] });
-    expect(await fetchLoginProviders(BASE_URL)).toEqual(['discord']);
+    expect((await fetchLoginOffer(BASE_URL)).providers).toEqual(['discord']);
 
     answer = () => json(200, { providers: [] });
-    expect(await fetchLoginProviders(BASE_URL)).toEqual([]);
+    expect((await fetchLoginOffer(BASE_URL)).providers).toEqual([]);
     expect(requests[0].url).toBe('https://rooms.example/v1/auth/config');
+  });
+
+  it('hears how long the backend keeps a room for play over days, and that it keeps none so', async () => {
+    const keptFor = async (keptRooms: unknown) => {
+      answer = () => json(200, { providers: [], keptRooms });
+      return (await fetchLoginOffer(BASE_URL)).keptDays;
+    };
+    expect([await keptFor({ days: 30 }), await keptFor(undefined), await keptFor({ days: '30' })]).toEqual([
+      30,
+      null,
+      null,
+    ]);
   });
 });

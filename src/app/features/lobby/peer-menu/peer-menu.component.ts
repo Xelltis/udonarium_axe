@@ -342,7 +342,18 @@ export class PeerMenuComponent {
   private readonly panelService = inject(PanelService);
   private readonly welcome = inject(WelcomeService);
   private readonly firstSteps = inject(FirstStepsService);
-  private readonly roomPanels = inject(RoomPanelService);
+  protected readonly roomPanels = inject(RoomPanelService);
+
+  /** How many days this room stays for after the last one leaves, where it is kept for play over days. */
+  protected readonly keptDays = computed(() => {
+    this.objectChange.networkVersion();
+    return Network.keptDays;
+  });
+  /** Whether the room server tells the reader's browser of the room while the page is closed. */
+  protected readonly offersPush = computed(() => {
+    this.objectChange.networkVersion();
+    return Network.pushKey !== null;
+  });
   /**
    * Whether the panel is shown as the welcome, to a browser opening the app for the first time (see
    * `WelcomeService`): headed by a greeting, with the settings of the connection and the lobby folded
