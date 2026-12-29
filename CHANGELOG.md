@@ -1,3 +1,17 @@
+## [1.98.1](https://github.com/Xelltis/udonarium_axe/compare/v1.98.0...v1.98.1) (2026-12-29)
+
+### 🐛 Bug Fixes
+
+* **play-by-post:** wait for the worker before asking to be told with the page closed ([de18049](https://github.com/Xelltis/udonarium_axe/commit/de18049ed31d6cd43c2a6bbead1b7450a37ee833))
+
+### 📝 Documentation
+
+* **website:** write the release notes of v1.98.1 ([930e8ff](https://github.com/Xelltis/udonarium_axe/commit/930e8ffdb0bc4ebee8f393ded337d6d2c0327ca8))
+
+### ✅ Tests
+
+* **server:** turn the notices on before the worker that hears of them is there ([dca99a0](https://github.com/Xelltis/udonarium_axe/commit/dca99a0ebc7a5b8f312f1a2772aa339b31a59a92))
+
 ## [1.98.0](https://github.com/Xelltis/udonarium_axe/compare/v1.97.0...v1.98.0) (2026-12-29)
 
 ### ✨ Features
