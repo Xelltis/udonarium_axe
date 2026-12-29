@@ -415,6 +415,7 @@ export const MENU_COMMANDS: readonly MenuCommand[] = [
   panel('documents', 'menu_book', 'documents', 'feature.documents.title'),
   panel('scenarioPack', 'library_add', 'scenarioPack', 'app.fab.scenarioPack', { audience: 'playing' }),
   panel('handout', 'mail_lock', 'handout', 'feature.handout.title'),
+  panel('stagePlan', 'view_timeline', 'stagePlan', 'feature.stagePlan.title'),
   panel('schedule', 'event', 'schedule', 'feature.schedule.panel'),
   panel('safety', 'health_and_safety', 'safety', 'feature.safety.title'),
   panel('scenarioList', 'travel_explore', 'scenarioList', 'feature.scenarioShare.list.title'),

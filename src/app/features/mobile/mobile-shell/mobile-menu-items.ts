@@ -67,6 +67,7 @@ export const MOBILE_KEPT_COMMANDS: readonly string[] = [
   'scenarioPack',
   'scenarioList',
   'handout',
+  'stagePlan',
   'schedule',
   'safety',
   'shelf',

@@ -273,6 +273,13 @@
   } @error {
     <ng-container appReloadNotice />
   }
+  @defer (when stages.isRunning()) {
+    @if (stages.isRunning()) {
+      <stage-band />
+    }
+  } @error {
+    <ng-container appReloadNotice />
+  }
   @defer (when safety.mayGive()) {
     @if (safety.mayGive()) {
       <safety-button />

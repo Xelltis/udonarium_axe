@@ -399,6 +399,7 @@ export const FEATURE_CATALOG: readonly FeatureEntry[] = [
     manual: 'scenario-text',
   }),
   entry('gmTools', 'handout', 'mail_lock', { commands: ['handout'], manual: 'handout', way: true }),
+  entry('gmTools', 'stagePlan', 'view_timeline', { commands: ['stagePlan'], manual: 'stage-plan', way: true }),
   entry('gmTools', 'mapEditor', 'architecture', {
     audience: 'gameMaster',
     commands: ['mapEditor'],

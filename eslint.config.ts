@@ -103,6 +103,7 @@ const FEATURE_DEPENDENCIES: Record<string, readonly string[]> = {
   skin: [],
   'sound-settings': [],
   'status-ailment': [],
+  'stage-plan': ['tabletop'],
   'streaming-overlay': [],
   tabletop: [
     'card',

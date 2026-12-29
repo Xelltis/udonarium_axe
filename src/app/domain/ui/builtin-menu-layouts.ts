@@ -67,6 +67,7 @@ const FAB: MenuLayout = {
       'minigames',
       'dungeonRun',
       'handout',
+      'stagePlan',
       'schedule',
       'safety',
     ]),

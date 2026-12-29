@@ -21,6 +21,7 @@ export const WIDGET_TURN_BAR = 'turnBar';
 export const WIDGET_PROGRESS_CLOCKS = 'progressClocks';
 export const WIDGET_SEAT_VIEW = 'seatView';
 export const WIDGET_SAFETY = 'safety';
+export const WIDGET_STAGE = 'stage';
 
 /**
  * Puts a widget element where it was last left, or at its fallback place, kept inside the table's

@@ -118,6 +118,9 @@ export interface ScenarioPackDroppedEvent {
   fileName: string;
 }
 
+/** The most seats that may draw apart together. */
+const MOST_TALKING = 30;
+
 /** What is kept of a role of a handout, on its way to a seat that may know it: still to be read as such where it comes in. */
 export interface HandoutSentEvent {
   readonly role: string;
@@ -552,6 +555,10 @@ export const handoutKept$ = new EventChannel<SentEvent<HandoutSentEvent>>();
 export const handoutAsked$ = new EventChannel<SentEvent<object>>();
 /** Somebody who plays takes a role left open for them, told to one game master, by the peer that takes it. */
 export const handoutChosen$ = new EventChannel<SentEvent<{ readonly role: string }>>();
+/** How much is left of the step a session is at, in milliseconds, by the peer whose seat runs it. */
+export const stageLeft$ = new EventChannel<SentEvent<{ readonly step: string; readonly left: number }>>();
+/** Somebody who plays would draw apart with others, by user id, or with nobody any more, by the peer that asks. */
+export const stageTalk$ = new EventChannel<SentEvent<{ readonly users: readonly string[] }>>();
 /** What somebody at the table may ask for without a word of why: to stop, to be told less, or to rest. */
 export const SAFETY_SIGNALS = ['stop', 'soften', 'rest'] as const;
 export type SafetySignal = (typeof SAFETY_SIGNALS)[number];
@@ -868,6 +875,16 @@ export function callHandoutChosen(role: string, sendTo: string) {
   networkSend('HANDOUT_CHOSEN', { role }, sendTo);
 }
 
+/** Tells every seat how much is left of the step a session is at, for clocks that do not agree. Nothing of it is kept. */
+export function callStageLeft(step: string, left: number) {
+  networkSend('STAGE_LEFT', { step, left });
+}
+
+/** Asks the seat that runs a session to have this one draw apart with others, or to end it for nobody. */
+export function callStageTalk(users: readonly string[], sendTo: string) {
+  networkSend('STAGE_TALK', { users }, sendTo);
+}
+
 /** Gives a signal to the whole table, this screen included. What is sent holds nothing of who gives it. */
 export function callSafetySignal(signal: SafetySignal) {
   networkSend('SAFETY_SIGNAL', { signal });
@@ -1070,6 +1087,18 @@ networkMessage$.subscribe((msg) => {
     case 'HANDOUT_CHOSEN': {
       const role = (msg.data as { role?: unknown } | null)?.role;
       if (typeof role === 'string' && role.length > 0) handoutChosen$.emit({ role, from: msg.sendFrom });
+      break;
+    }
+    case 'STAGE_LEFT': {
+      const { step, left } = (msg.data ?? {}) as { step?: unknown; left?: unknown };
+      if (typeof step !== 'string' || typeof left !== 'number' || !Number.isFinite(left)) break;
+      stageLeft$.emit({ step, left, from: msg.sendFrom });
+      break;
+    }
+    case 'STAGE_TALK': {
+      const users = (msg.data as { users?: unknown } | null)?.users;
+      if (!Array.isArray(users) || users.length > MOST_TALKING) break;
+      stageTalk$.emit({ users: users.filter((user) => typeof user === 'string'), from: msg.sendFrom });
       break;
     }
     case 'SAFETY_SIGNAL': {

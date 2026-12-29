@@ -108,6 +108,10 @@ export const AGENT_KIND_COVERAGE: Readonly<Record<string, AgentKindCoverage>> = 
     by: 'none',
     why: 'What each role is told is for its player, handed over by the person who runs the game and by nobody for them.',
   },
+  'stage-plan': {
+    by: 'none',
+    why: 'The steps a session is run through by the clock, which the person who runs it begins and ends.',
+  },
   'schedule-poll': {
     by: 'none',
     why: 'When the people of the room meet next, which is for them to ask and settle, not for the AI at the table.',

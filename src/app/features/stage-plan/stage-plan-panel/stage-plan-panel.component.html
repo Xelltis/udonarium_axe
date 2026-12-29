@@ -1,0 +1,90 @@
+<div class="text-ui-text flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto p-3 text-[13px]">
+  @if (stages.isMaster()) {
+    @if (stages.steps().length < 1) {
+      <p class="text-ui-muted m-0 leading-relaxed">{{ 'feature.stagePlan.none' | transloco }}</p>
+      <div class="flex flex-col gap-1.5">
+        <span>{{ 'feature.stagePlan.fromModel' | transloco }}</span>
+        <div class="flex flex-wrap gap-2">
+          @for (model of models; track model) {
+            <button type="button" [attr.data-testid]="'stage-model-' + model" [class]="plain" (click)="layOut(model)">
+              {{ 'feature.stagePlan.model.' + model | transloco }}
+            </button>
+          }
+        </div>
+      </div>
+    } @else {
+      <div class="flex flex-wrap items-center gap-2">
+        @if (stages.isRunning()) {
+          <button type="button" data-testid="stage-stop" [class]="plain" (click)="stages.end()">
+            {{ 'feature.stagePlan.stop' | transloco }}
+          </button>
+        } @else {
+          <button type="button" data-testid="stage-start" [class]="solid" (click)="begin()">
+            {{ 'feature.stagePlan.start' | transloco }}
+          </button>
+        }
+        <span class="text-ui-muted">{{ 'feature.stagePlan.whole' | transloco: { minutes: wholeMinutes() } }}</span>
+      </div>
+      @for (step of stages.steps(); track step.id) {
+        <stage-step-editor
+          [step]="step"
+          [number]="$index + 1"
+          [startsOpen]="step.id === fresh()"
+          [isFirst]="$first"
+          [isLast]="$last"
+        />
+      }
+    }
+    <div class="flex flex-wrap gap-2">
+      <button
+        type="button"
+        data-testid="stage-add"
+        [class]="plain"
+        [disabled]="stages.steps().length >= most"
+        (click)="add()"
+      >
+        {{ 'feature.stagePlan.add' | transloco }}
+      </button>
+      @if (stages.steps().length > 0) {
+        <button type="button" data-testid="stage-clear" [class]="plain" (click)="clear()">
+          {{ 'feature.stagePlan.clear' | transloco }}
+        </button>
+      }
+    </div>
+    <label class="flex cursor-pointer items-start gap-2">
+      <input
+        type="checkbox"
+        name="stage-tells-talks"
+        class="m-0 mt-0.5 size-4 shrink-0 cursor-pointer [accent-color:var(--ui-accent)]"
+        [ngModel]="stages.plan()?.tellsTalks ?? true"
+        (ngModelChange)="stages.setTellsTalks($event)"
+      />
+      {{ 'feature.stagePlan.tellsTalks' | transloco }}
+    </label>
+    <p class="text-ui-muted m-0 text-xs/relaxed">{{ 'feature.stagePlan.whoSees' | transloco }}</p>
+  } @else {
+    <ol class="m-0 flex list-none flex-col gap-1.5 p-0">
+      @for (step of stages.steps(); track step.id) {
+        <li
+          class="border-ui-border-panel rounded-ui flex items-center gap-2 border border-solid px-3 py-2"
+          data-testid="stage-listed"
+          [class.border-ui-accent!]="stages.current()?.id === step.id"
+          [class.font-bold]="stages.current()?.id === step.id"
+          [attr.aria-current]="stages.current()?.id === step.id ? 'step' : null"
+        >
+          <span class="min-w-0 flex-1 wrap-anywhere">{{ step.name }}</span>
+          @if (step.talks) {
+            <span class="text-ui-muted text-xs">{{ 'feature.stagePlan.mayTalk' | transloco }}</span>
+          }
+          @if (step.minutes > 0) {
+            <span class="text-ui-muted shrink-0 tabular-nums">
+              {{ step.minutes }}{{ 'feature.stagePlan.minutes' | transloco }}
+            </span>
+          }
+        </li>
+      } @empty {
+        <li class="text-ui-muted">{{ 'feature.stagePlan.noneYet' | transloco }}</li>
+      }
+    </ol>
+  }
+</div>

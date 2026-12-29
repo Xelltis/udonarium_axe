@@ -26,8 +26,11 @@ const PLAYED = ['chat-reaction', 'dungeon-run', 'schedule-poll', 'safety-line'] 
 const NOBODYS_PLACES: ReadonlySet<string> = new Set(['table', 'common', 'graveyard']);
 const LINE_TAG = 'chat';
 
-/** What a role handed out says of a play of it: who had it, when, and its back once that was told. */
-const OF_A_PLAY = /<handout-role\s[^<>]*>/g;
+/**
+ * What a role handed out says of a play of it: who had it, when, and its back once that was told; and what the plan of a
+ * session says of one: the step it is at, by whose clock, and who draws apart.
+ */
+const OF_A_PLAY = /<(?:handout-role|stage-plan)\s[^<>]*>/g;
 const PLAYED_FIELDS: ReadonlySet<string> = new Set([
   'seat',
   'seatName',
@@ -36,6 +39,11 @@ const PLAYED_FIELDS: ReadonlySet<string> = new Set([
   'told',
   'toldImageIdentifier',
   'isOpen',
+  'now',
+  'endsAt',
+  'pausedLeft',
+  'runner',
+  'talkTabs',
 ]);
 
 /** A tag that opens an element. A saved value has its own angle brackets and quotes written as references. */

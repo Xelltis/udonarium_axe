@@ -916,6 +916,7 @@ const SUBMENU_LABELS: Readonly<Partial<Record<FabGroup, readonly string[]>>> = {
     'ミニゲーム',
     'ダンジョン探索',
     'ハンドアウト',
+    '進行表',
     '次回の日程',
     '安全の合図',
   ],

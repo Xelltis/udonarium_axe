@@ -906,6 +906,14 @@ export class RoomPanelService {
             import('@axe/features/handout/handout-panel/handout-panel.component').then((m) => m.HandoutPanelComponent),
           option: { width: 520, height: 620, minWidth: 320, minHeight: 320, single: 'handout' },
         };
+      case 'stagePlan':
+        return {
+          load: () =>
+            import('@axe/features/stage-plan/stage-plan-panel/stage-plan-panel.component').then(
+              (m) => m.StagePlanPanelComponent
+            ),
+          option: { width: 560, height: 620, minWidth: 320, minHeight: 320, single: 'stage-plan' },
+        };
       case 'schedule':
         return {
           load: () =>

@@ -26,6 +26,7 @@ import { ProgressClockService } from '@axe/application/progress-clock/progress-c
 import { ReplayStateService } from '@axe/application/replay/replay-state.service';
 import { SafetyService } from '@axe/application/safety/safety.service';
 import { ScenarioAskService } from '@axe/application/scenario-share/scenario-ask.service';
+import { StagePlanService } from '@axe/application/stage-plan/stage-plan.service';
 import { ObjectChangeService } from '@axe/application/sync/object-change.service';
 import { FirstPersonService } from '@axe/application/tabletop/first-person.service';
 import { GroundBrushService } from '@axe/application/tabletop/ground-brush.service';
@@ -103,6 +104,7 @@ import { SafetyButtonComponent } from '@axe/features/safety/safety-button/safety
 import { SafetyCardComponent } from '@axe/features/safety/safety-card/safety-card.component';
 import { ScenarioDoorComponent } from '@axe/features/scenario-share/scenario-door/scenario-door.component';
 import { SicboTableShowComponent } from '@axe/features/sicbo/sicbo-table-show/sicbo-table-show.component';
+import { StageBandComponent } from '@axe/features/stage-plan/stage-band/stage-band.component';
 import { StreamingOverlayComponent } from '@axe/features/streaming-overlay/streaming-overlay.component';
 import { SwitchNoticeComponent } from '@axe/features/tabletop/board-switch/switch-notice.component';
 import { GameTableComponent } from '@axe/features/tabletop/game-table/game-table.component';
@@ -152,6 +154,7 @@ import { version as APP_VERSION } from '@pkg';
     ProgressClockWidgetComponent,
     SafetyButtonComponent,
     SafetyCardComponent,
+    StageBandComponent,
     CompassComponent,
     SeatViewWidgetComponent,
     TurnBarComponent,
@@ -252,6 +255,8 @@ export class AppComponent {
   protected readonly progressClocks = inject(ProgressClockService);
   /** The signal any player may give, which has to be heard from the start and whose button and word are fetched once used. */
   protected readonly safety = inject(SafetyService);
+  /** The plan a session is run by, whose band is fetched the first time a step of one begins. */
+  protected readonly stages = inject(StagePlanService);
   private readonly rolePermission = inject(RolePermissionService);
   /**
    * Whether this seat draws the game master's bar, which only the game master does while it is not

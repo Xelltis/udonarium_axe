@@ -1,0 +1,99 @@
+@if (stages.current(); as step) {
+  <div
+    class="border-ui-border-panel bg-ui-panel text-ui-text rounded-ui-lg shadow-ui-md fixed top-0 left-0 flex max-w-[min(560px,calc(var(--axe-table-width)-16px))] cursor-grab flex-wrap items-center justify-center gap-x-3 gap-y-1.5 border border-solid px-3 py-2 select-none active:cursor-grabbing"
+    data-testid="stage-band"
+    role="group"
+    [attr.aria-label]="'feature.stagePlan.title' | transloco"
+    [style.zIndex]="zIndex"
+    appDraggable
+    [appWidgetPlace]="widgetName"
+    [widgetFallback]="fallback"
+    [draggable.unhandle]="'button, input, label, [data-stage-list]'"
+  >
+    <strong class="min-w-0 text-[15px] wrap-anywhere" data-testid="stage-name">{{ step.name }}</strong>
+    @if (time(); as left) {
+      <span
+        class="text-[22px]/none font-bold tabular-nums"
+        data-testid="stage-time"
+        role="timer"
+        [class.text-ui-danger]="left.isUp"
+        [class.text-ui-warning]="left.isNearly && !left.isUp"
+        [class.opacity-50]="isPaused()"
+        >{{ left.told }}</span
+      >
+    }
+    @if (isPaused()) {
+      <span class="text-ui-muted text-xs">{{ 'feature.stagePlan.paused' | transloco }}</span>
+    }
+    @if (stages.isMaster()) {
+      <span class="flex flex-wrap items-center gap-1.5">
+        @if (time()) {
+          <button
+            type="button"
+            class="px-2!"
+            data-testid="stage-pause"
+            [class]="plain"
+            [attr.aria-label]="(isPaused() ? 'feature.stagePlan.goOnRunning' : 'feature.stagePlan.pause') | transloco"
+            (click)="stages.setPaused(!isPaused())"
+          >
+            <i class="material-icons text-[18px]!" aria-hidden="true">{{ isPaused() ? 'play_arrow' : 'pause' }}</i>
+          </button>
+          <button type="button" data-testid="stage-longer" [class]="plain" (click)="stages.lengthen(1)">
+            {{ 'feature.stagePlan.longer' | transloco }}
+          </button>
+        }
+        <button type="button" data-testid="stage-next" [class]="solid" (click)="goOn()">
+          {{
+            stages.next()
+              ? ('feature.stagePlan.next' | transloco: { name: stages.next()!.name })
+              : ('feature.stagePlan.finish' | transloco)
+          }}
+        </button>
+      </span>
+    }
+    @if (stages.mayTalk()) {
+      @if (stages.myTalk()) {
+        <button type="button" data-testid="stage-talk-end" [class]="plain" (click)="stages.talkWith([])">
+          {{ 'feature.stagePlan.talkEnd' | transloco }}
+        </button>
+      } @else {
+        <button #opener type="button" data-testid="stage-talk" [class]="solid" (click)="choose()">
+          {{ 'feature.stagePlan.talk' | transloco }}
+        </button>
+        <div
+          #choices
+          popover="manual"
+          data-stage-list
+          class="border-ui-border-panel bg-ui-elevated text-ui-text rounded-ui shadow-ui-md fixed inset-auto m-0 cursor-default flex-col gap-1.5 overflow-y-auto border border-solid p-2 text-[13px]"
+        >
+          @for (one of stages.talkers(); track one.userId) {
+            <label class="flex min-h-9 cursor-pointer items-center gap-2 px-1" [class.opacity-50]="one.isBusy">
+              <input
+                type="checkbox"
+                class="m-0 size-4 [accent-color:var(--ui-accent)]"
+                [checked]="picked().has(one.userId)"
+                [disabled]="one.isBusy"
+                (change)="toggle(one.userId)"
+              />
+              <span class="min-w-0 flex-1 wrap-anywhere">{{ one.name }}</span>
+              @if (one.isBusy) {
+                <span class="text-ui-muted text-xs">{{ 'feature.stagePlan.busy' | transloco }}</span>
+              }
+            </label>
+          } @empty {
+            <p class="text-ui-muted m-0 px-1">{{ 'feature.stagePlan.nobody' | transloco }}</p>
+          }
+          <button
+            type="button"
+            data-testid="stage-talk-begin"
+            [class]="solid"
+            [disabled]="picked().size < 1"
+            (click)="talk()"
+          >
+            {{ 'feature.stagePlan.talkBegin' | transloco }}
+          </button>
+        </div>
+      }
+    }
+  </div>
+}

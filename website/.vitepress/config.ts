@@ -320,6 +320,7 @@ export default defineConfig({
             { text: 'シーン', link: '/manual/scene' },
             { text: 'シナリオテキスト', link: '/manual/scenario-text' },
             { text: 'ハンドアウト', link: '/manual/handout' },
+            { text: '進行表', link: '/manual/stage-plan' },
             { text: 'マップエディター', link: '/manual/map-editor' },
             { text: 'マップ生成', link: '/manual/map-generator' },
             { text: 'AI連携（MCP）', link: '/manual/ai-link' },

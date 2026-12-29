@@ -1,0 +1,186 @@
+<article
+  class="border-ui-border-panel bg-ui-surface rounded-ui flex flex-col border border-solid"
+  data-testid="stage-step"
+  [class.border-ui-accent!]="isNow()"
+>
+  <div class="flex flex-wrap items-center gap-2 p-2">
+    <button
+      type="button"
+      class="text-ui-muted hover:text-ui-text m-0 flex size-9 shrink-0 cursor-pointer items-center justify-center border-0 bg-transparent p-0 hover:shadow-none"
+      data-testid="stage-step-more"
+      [attr.aria-expanded]="isOpen()"
+      [attr.aria-label]="'feature.stagePlan.more' | transloco: { name: step().name }"
+      (click)="toggle()"
+    >
+      <i class="material-icons text-[18px]!" aria-hidden="true">{{ isOpen() ? 'expand_less' : 'expand_more' }}</i>
+    </button>
+    <span class="text-ui-muted shrink-0 text-xs tabular-nums">{{ number() }}</span>
+    <input
+      type="text"
+      class="flex-[1_1_8rem]"
+      data-testid="stage-step-name"
+      autocomplete="off"
+      [name]="'stage-name-' + step().id"
+      [class]="field"
+      [maxlength]="longestName"
+      [attr.aria-label]="'feature.stagePlan.name' | transloco"
+      [ngModel]="step().name"
+      [ngModelOptions]="{ updateOn: 'blur' }"
+      (ngModelChange)="change({ name: $event })"
+    />
+    <label class="flex shrink-0 items-center gap-1">
+      <input
+        type="number"
+        min="0"
+        class="w-16 text-right"
+        data-testid="stage-step-minutes"
+        [name]="'stage-minutes-' + step().id"
+        [max]="mostMinutes"
+        [class]="field"
+        [attr.aria-label]="'feature.stagePlan.minutesOf' | transloco: { name: step().name }"
+        [ngModel]="step().minutes"
+        [ngModelOptions]="{ updateOn: 'blur' }"
+        (ngModelChange)="change({ minutes: +$event })"
+      />
+      {{ 'feature.stagePlan.minutes' | transloco }}
+    </label>
+    <button type="button" data-testid="stage-step-begin" [class]="plain" (click)="begin()">
+      {{ (isNow() ? 'feature.stagePlan.again' : 'feature.stagePlan.begin') | transloco }}
+    </button>
+  </div>
+  @if (isOpen()) {
+    <div class="border-ui-border-panel flex flex-col gap-2.5 border-t border-solid p-2.5">
+      <h4 class="m-0 text-[13px] font-semibold">{{ 'feature.stagePlan.asItBegins' | transloco }}</h4>
+      @for (kind of listed; track kind) {
+        <label class="flex flex-wrap items-center gap-2">
+          <span class="flex-[1_1_9rem]">{{ 'feature.stagePlan.does.' + kind | transloco }}</span>
+          <select
+            class="flex-[1_1_12rem]"
+            [attr.data-testid]="'stage-step-' + kind"
+            [name]="'stage-' + kind + '-' + step().id"
+            [class]="field"
+            [ngModel]="picked()[kind]"
+            (ngModelChange)="pick(kind, $event)"
+          >
+            <option [ngValue]="''">
+              {{
+                gone()[kind]
+                  ? ('feature.stagePlan.gone' | transloco: { name: gone()[kind] })
+                  : ('feature.stagePlan.nothing' | transloco)
+              }}
+            </option>
+            @for (one of choices()[kind]; track one.value) {
+              <option [ngValue]="one.value">{{ one.name }}</option>
+            }
+          </select>
+        </label>
+      }
+      <label class="flex flex-wrap items-center gap-2">
+        <span class="flex-[1_1_9rem]">{{ 'feature.stagePlan.does.press' | transloco }}</span>
+        <select
+          class="flex-[1_1_12rem]"
+          data-testid="stage-step-press"
+          [name]="'stage-press-' + step().id"
+          [class]="field"
+          [ngModel]="picked().press"
+          (ngModelChange)="pickSwitch($event)"
+        >
+          <option [ngValue]="''">
+            {{
+              gone().press
+                ? ('feature.stagePlan.gone' | transloco: { name: gone().press })
+                : ('feature.stagePlan.nothing' | transloco)
+            }}
+          </option>
+          @for (one of choices().press; track one.value) {
+            <option [ngValue]="one.value">{{ one.name }}</option>
+          }
+        </select>
+      </label>
+      <p class="text-ui-muted m-0 text-xs/relaxed">{{ 'feature.stagePlan.pressHint' | transloco }}</p>
+      <label class="flex cursor-pointer items-center gap-2">
+        <input
+          type="checkbox"
+          class="m-0 size-4 cursor-pointer [accent-color:var(--ui-accent)]"
+          data-testid="stage-step-vote"
+          [name]="'stage-vote-' + step().id"
+          [ngModel]="step().vote !== null"
+          (ngModelChange)="setVote($event)"
+        />
+        {{ 'feature.stagePlan.does.vote' | transloco }}
+      </label>
+      @if (step().vote; as vote) {
+        <div class="flex flex-col gap-2 pl-6">
+          <input
+            type="text"
+            [name]="'stage-vote-title-' + step().id"
+            [class]="field"
+            maxlength="100"
+            [attr.aria-label]="'feature.stagePlan.voteTitle' | transloco"
+            [placeholder]="'feature.stagePlan.voteTitle' | transloco"
+            [ngModel]="vote.title"
+            [ngModelOptions]="{ updateOn: 'blur' }"
+            (ngModelChange)="changeVote({ title: $event })"
+          />
+          <textarea
+            rows="3"
+            class="resize-y"
+            [name]="'stage-vote-choices-' + step().id"
+            [class]="field"
+            [attr.aria-label]="'feature.stagePlan.voteChoices' | transloco"
+            [placeholder]="'feature.stagePlan.voteChoices' | transloco"
+            [ngModel]="vote.choices.join('\n')"
+            [ngModelOptions]="{ updateOn: 'blur' }"
+            (ngModelChange)="changeVote({ choices: choicesOf($event) })"
+          ></textarea>
+          <label class="flex cursor-pointer items-center gap-2">
+            <input
+              type="checkbox"
+              class="m-0 size-4 cursor-pointer [accent-color:var(--ui-accent)]"
+              [name]="'stage-vote-secret-' + step().id"
+              [ngModel]="vote.isSecret"
+              (ngModelChange)="changeVote({ isSecret: $event })"
+            />
+            {{ 'feature.stagePlan.voteSecret' | transloco }}
+          </label>
+        </div>
+      }
+      <h4 class="border-ui-border-panel m-0 border-t border-solid pt-2.5 text-[13px] font-semibold">
+        {{ 'feature.stagePlan.whileItLasts' | transloco }}
+      </h4>
+      <label class="flex cursor-pointer items-center gap-2">
+        <input
+          type="checkbox"
+          class="m-0 size-4 cursor-pointer [accent-color:var(--ui-accent)]"
+          data-testid="stage-step-talks"
+          [name]="'stage-talks-' + step().id"
+          [ngModel]="step().talks"
+          (ngModelChange)="change({ talks: $event })"
+        />
+        {{ 'feature.stagePlan.talks' | transloco }}
+      </label>
+      <label class="flex cursor-pointer items-center gap-2">
+        <input
+          type="checkbox"
+          class="m-0 size-4 cursor-pointer [accent-color:var(--ui-accent)]"
+          data-testid="stage-step-rings"
+          [name]="'stage-rings-' + step().id"
+          [ngModel]="step().rings"
+          (ngModelChange)="change({ rings: $event })"
+        />
+        {{ 'feature.stagePlan.rings' | transloco }}
+      </label>
+      <div class="flex flex-wrap gap-2">
+        <button type="button" [class]="plain" [disabled]="isFirst()" (click)="stages.move(step().id, -1)">
+          {{ 'feature.stagePlan.earlier' | transloco }}
+        </button>
+        <button type="button" [class]="plain" [disabled]="isLast()" (click)="stages.move(step().id, 1)">
+          {{ 'feature.stagePlan.later' | transloco }}
+        </button>
+        <button type="button" data-testid="stage-step-remove" [class]="plain" (click)="stages.remove(step().id)">
+          {{ 'feature.stagePlan.remove' | transloco }}
+        </button>
+      </div>
+    </div>
+  }
+</article>
