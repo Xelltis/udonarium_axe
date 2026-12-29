@@ -1,6 +1,6 @@
 import { Page } from '@playwright/test';
 
-import { closeFabMenu, closePanels, openChatSettingsMenuItem, openPanel, openSeatWidgets } from '../helpers';
+import { chatInput, closeFabMenu, closePanels, openChatSettingsMenuItem, openPanel, openSeatWidgets } from '../helpers';
 import {
   chatTabText,
   createRoom,
@@ -127,5 +127,78 @@ test.describe('what a game master keeps from seats of a room', () => {
 
     await clocks.getByTestId('progress-clock-master-only').first().uncheck();
     await expect(seen.filter({ hasText: '黒幕の計画' })).toBeVisible({ timeout: 15_000 });
+  });
+
+  test('the back of a handout goes to whoever has the role, and to no other seat', async ({ browser, roomServer }) => {
+    const gm = await openSeat(browser, roomServer, 'GMさん');
+    const pl = await openSeat(browser, roomServer, 'ミナさん');
+    const other = await openSeat(browser, roomServer, 'ノアさん');
+    seats = [gm, pl, other];
+    const secret = '被害者は、あなたの兄だった。';
+    /** Whether the words came to the page from the server since it was last loaded. */
+    const holds = (page: Page) => {
+      const came = { secret: false };
+      page.on('websocket', (socket) =>
+        socket.on('framereceived', ({ payload }) => {
+          if (Buffer.from(payload).includes(secret)) came.secret = true;
+        })
+      );
+      return came;
+    };
+    const [heard, overheard] = [holds(pl.page), holds(other.page)];
+    const room = uniqueName('封の卓');
+    await createRoom(gm.page, room);
+    await joinRoom(pl.page, room);
+    await joinRoom(other.page, room);
+
+    await closePanels(gm.page);
+    await openPanel(gm.page, 'ハンドアウト');
+    await gm.page.getByTestId('handout-add').click();
+    await gm.page.getByTestId('handout-name').fill('探偵');
+    await gm.page.getByTestId('handout-front-words').fill('依頼を受けて島に来た。');
+    await gm.page.getByTestId('handout-back-words').fill(secret);
+    await gm.page.getByTestId('handout-back-words').blur();
+    await gm.page.getByTestId('handout-seat').selectOption({ label: 'ミナさん' });
+    await gm.page.getByTestId('handout-deal').click();
+
+    await pl.page.getByTestId('handout-seal').click({ timeout: 15_000 });
+    await expect(pl.page.getByTestId('handout-opened')).toContainText(secret);
+    await closePanels(other.page);
+    await openPanel(other.page, 'ハンドアウト');
+    await expect(other.page.getByTestId('handout-other')).toContainText('依頼を受けて島に来た。');
+    await expect(other.page.getByTestId('handout-seal')).toHaveCount(0);
+
+    // Loaded again, the page has nothing of it left, and is given it by the game master, not by the server.
+    await pl.page.reload();
+    await expect(chatInput(pl.page)).toBeVisible({ timeout: 30_000 });
+    await joinRoom(pl.page, room);
+    await closePanels(pl.page);
+    await openPanel(pl.page, 'ハンドアウト');
+    await expect(pl.page.getByTestId('handout-mine')).toContainText(secret, { timeout: 30_000 });
+    expect({ heard: heard.secret, overheard: overheard.secret }).toEqual({ heard: true, overheard: false });
+  });
+
+  test('a signal to stop reaches everybody at the table, and nobody is told who gave it', async ({
+    browser,
+    roomServer,
+  }) => {
+    const gm = await openSeat(browser, roomServer, 'GMさん');
+    const pl = await openSeat(browser, roomServer, 'ミナさん');
+    seats = [gm, pl];
+    const room = uniqueName('合図の卓');
+    await createRoom(gm.page, room);
+    await joinRoom(pl.page, room);
+
+    await closePanels(gm.page);
+    await openPanel(gm.page, '安全の合図');
+    await gm.page.getByTestId('safety-on').check();
+    await pl.page.getByTestId('safety-button').click({ timeout: 15_000 });
+    await pl.page.getByTestId('safety-give-stop').click();
+    const card = gm.page.locator('safety-card');
+    await expect(card.getByTestId('safety-card')).toBeVisible({ timeout: 10_000 });
+    await expect(card).not.toContainText('ミナさん');
+    await expect(pl.page.getByTestId('safety-card')).toBeVisible();
+    await gm.page.getByTestId('safety-resume').click();
+    await expect(pl.page.getByTestId('safety-card')).toHaveCount(0, { timeout: 10_000 });
   });
 });
