@@ -1,4 +1,4 @@
-import { DOCUMENT, inject, Injectable, isDevMode } from '@angular/core';
+import { DOCUMENT, inject, Injectable, isDevMode, signal } from '@angular/core';
 import { LoggerService } from '@axe/application/logging/logger.service';
 import { forgetKeptApp } from '@axe/core/storage/kept-app';
 
@@ -18,6 +18,9 @@ export class OfflineAppService {
   private readonly window = this.document.defaultView;
   private readonly logger = inject(LoggerService);
   private readonly workers = this.window?.navigator.serviceWorker;
+  private readonly barred = signal(false);
+  /** Whether the site has the app held nowhere, and so has no worker of its own that could hear of a notice. */
+  readonly isBarred = this.barred.asReadonly();
 
   constructor() {
     if (this.workers) this.window?.performance.setResourceTimingBufferSize?.(REMEMBERED_FILES);
@@ -29,6 +32,7 @@ export class OfflineAppService {
    */
   async follow(isOffered: boolean | null): Promise<void> {
     const { workers } = this;
+    this.barred.set(isOffered === false);
     if (!workers || (isDevMode() && isOffered !== false)) return;
     try {
       if (isOffered === false) return await forgetKeptApp();

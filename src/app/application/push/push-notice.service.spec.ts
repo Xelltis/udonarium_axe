@@ -2,6 +2,7 @@ import { TestBed } from '@angular/core/testing';
 import { PushNoticeService } from '@axe/application/push/push-notice.service';
 import { ObjectChangeService } from '@axe/application/sync/object-change.service';
 import { AwayNoticePreferenceService } from '@axe/application/ui/away-notice-preference.service';
+import { OfflineAppService } from '@axe/application/ui/offline-app.service';
 import { Network } from '@axe/core/network/network';
 import type { IPeerContext } from '@axe/core/network/peer-context';
 import type { PushRequest } from '@axe/core/network/server/server-protocol';
@@ -157,5 +158,34 @@ describe('PushNoticeService', () => {
     expect(unsubscribe).toHaveBeenCalledOnce();
     expect(JSON.parse(localStorage.getItem(STORAGE_KEYS.pushRooms)!)).toEqual([]);
     expect(subscription).toBeNull();
+  });
+
+  it('waits for the worker a page just opened has none of yet, and then tells once what holds by then', async () => {
+    const { getRegistration } = navigator.serviceWorker;
+    const registration = await getRegistration.call(navigator.serviceWorker);
+    let arrive!: (worker: unknown) => void;
+    Object.assign(navigator.serviceWorker, {
+      getRegistration: async () => undefined,
+      ready: new Promise((resolve) => (arrive = resolve)),
+    });
+    const push = TestBed.inject(PushNoticeService);
+    await push.turnOn();
+    TestBed.tick();
+    push.setManner({ quietFrom: 1 });
+    TestBed.tick();
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    expect(asked).toEqual([]);
+
+    arrive(registration);
+    await settled(1);
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    expect(asked.map(({ wishes }) => wishes?.quietFrom)).toEqual([1]);
+  });
+
+  it('is not offered on a site that has its files held nowhere, where no worker hears of anything', async () => {
+    const push = TestBed.inject(PushNoticeService);
+    expect(push.state()).toBe('off');
+    await TestBed.inject(OfflineAppService).follow(false);
+    expect(push.state()).toBe('absent');
   });
 });
