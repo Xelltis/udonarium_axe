@@ -30,7 +30,7 @@ import { ViewportService } from '@axe/application/ui/viewport.service';
 import { ObjectStore } from '@axe/core/sync/object-store';
 import { scrollWithin } from '@axe/core/util/scroll-within';
 import { GameCharacter } from '@axe/domain/character/game-character';
-import { chatColorOf } from '@axe/domain/chat/chat-color';
+import { chatInkOf } from '@axe/domain/chat/chat-color';
 import { PeerCursor } from '@axe/domain/peer/peer-cursor';
 import type { ChatPickRow } from '@axe/features/chat/chat-input/chat-pick-list';
 import { ChatPickListComponent } from '@axe/features/chat/chat-input/chat-pick-list.component';
@@ -257,7 +257,7 @@ export class ChatPalettePaneComponent {
           key: crowd?.name ?? piece.identifier,
           name: crowd?.name ?? this.names.shown(piece),
           url: piece.imageFile?.url ?? '',
-          ink: chatColorOf(piece, 0),
+          ink: chatInkOf(piece),
           shown: out === turned,
           onTurn: (crowd?.members ?? [{ piece }]).some((member) => member.piece.identifier === onTurn),
         };
@@ -390,7 +390,7 @@ export class ChatPalettePaneComponent {
     return rows.map(({ piece, onTable }) => ({
       id: piece.identifier,
       name: this.names.shown(piece),
-      face: { url: piece.imageFile?.url ?? '', ink: chatColorOf(piece, 0) },
+      face: { url: piece.imageFile?.url ?? '', ink: chatInkOf(piece) },
       group: this.t(onTable ? 'feature.gmTools.npcBar.scope_table' : 'feature.gmTools.npcBar.scope_away'),
       ticked: desk.has(piece.identifier),
     }));

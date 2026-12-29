@@ -18,7 +18,12 @@ function windowAt(left: number, names = 3): { pane: HTMLElement; row: PaletteNam
   return {
     pane,
     marks,
-    row: { pane, desk: () => ({}) as PaletteDesk, names: () => drawn, mark: (at) => marks.push(at) },
+    row: {
+      pane,
+      desk: () => ({ out: () => drawn }) as unknown as PaletteDesk,
+      names: () => drawn,
+      mark: (at) => marks.push(at),
+    },
   };
 }
 
@@ -124,6 +129,15 @@ describe('PaletteNameCarry', () => {
       ['other', 1],
       ['part', 330, 50],
     ]);
+  });
+
+  it('goes over to another window let go of anywhere on it, last where that is away from its names', () => {
+    down(20, 15);
+    send('pointermove', 500, 150);
+    expect([other.marks.at(-1), carry.carried()?.parts]).toEqual([3, false]);
+    send('pointerup', 500, 150);
+
+    expect(told).toEqual([['other', 3]]);
   });
 
   it('is given up by Escape', () => {

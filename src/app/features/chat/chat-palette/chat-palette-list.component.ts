@@ -36,6 +36,9 @@ export interface PaletteLinePress {
   readonly byTouch: boolean;
 }
 
+/** How much of a line may be scrolled out of sight for it to count as in it still, in px. */
+const CLIPPED_PX = 6;
+
 /** The least there has to be past the end of the list, in px, to be worth going to: half a line. */
 const RUNS_ON_LEAST_PX = 12;
 
@@ -78,6 +81,12 @@ export class ChatPaletteListComponent {
   /** A line to say at one press, from the mark at its end. */
   readonly said = output<PaletteLinePress>();
 
+  /** Whether a line may be mended where it stands, from its menu. */
+  readonly mayMend = input(false);
+
+  /** A line written anew where it stood, as it read before. */
+  readonly mended = output<{ readonly row: PaletteRow; readonly text: string }>();
+
   /** How far through the list is scrolled, as a share of it, as it is scrolled. */
   readonly scrolled = output<number>();
 
@@ -117,6 +126,7 @@ export class ChatPaletteListComponent {
       const list = this.list().nativeElement;
       onCleanup(observeSize(list, () => this.size.set({ width: list.offsetWidth, height: list.offsetHeight })));
     });
+    effect(() => this.mendBox()?.nativeElement.focus());
     afterRenderEffect({
       read: () => {
         const { width } = this.size();
@@ -179,7 +189,74 @@ export class ChatPaletteListComponent {
 
   /** The menu of a line to say; see {@link PaletteLineMenuService.open}. */
   onRowMenu(row: PaletteRow, event: MouseEvent): void {
-    this.lineMenu.open(row, this.view().character(), event);
+    const mend = this.mayMend() ? () => this.mend(row.lineIndex) : undefined;
+    this.lineMenu.open(row, this.view().character(), event, mend);
+  }
+
+  /** The line taken up to be mended, by its number, what it read then and among how many; null for none. */
+  private readonly takenUp = signal<{ readonly line: number; readonly was: string; readonly among: number } | null>(
+    null
+  );
+  /** What is written for it, kept as the lines round it come and go. */
+  protected readonly mendText = signal('');
+  /**
+   * Where it stands by now, found by what it read where lines came or went round it meanwhile, or in its place where
+   * it alone was written over; -1 for nowhere.
+   */
+  protected readonly mending = computed(() => {
+    const held = this.takenUp();
+    if (!held) return -1;
+    const rows = this.view().rows();
+    const reads = (row: PaletteRow) => row.text === held.was;
+    const inPlace = rows.find((row) => row.lineIndex === held.line);
+    const moved = inPlace && reads(inPlace) ? inPlace : rows.find(reads);
+    return (moved ?? (rows.length === held.among ? inPlace : undefined))?.lineIndex ?? -1;
+  });
+  /** The box it is written in, given the keys each time it is drawn, as it is anew where its line moves. */
+  private readonly mendBox = viewChild<ElementRef<HTMLInputElement>>('mendBox');
+
+  /** Has a line drawn in the list be written in where it stands. */
+  mend(lineIndex: number): void {
+    const rows = this.view().rows();
+    const was = rows.find((row) => row.lineIndex === lineIndex)?.text;
+    if (was === undefined) return;
+    this.mendText.set(was);
+    this.takenUp.set({ line: lineIndex, was, among: rows.length });
+  }
+
+  protected writeMend(event: Event): void {
+    this.mendText.set((event.target as HTMLInputElement).value);
+  }
+
+  /** Enter writes the line anew and Escape leaves it as it was; neither is heard by the window round it. */
+  protected onMendKey(event: KeyboardEvent, row: PaletteRow): void {
+    if (event.isComposing || (event.key !== 'Enter' && event.key !== 'Escape')) return;
+    event.preventDefault();
+    event.stopPropagation();
+    const text = (event.target as HTMLInputElement).value;
+    this.takenUp.set(null);
+    if (event.key === 'Enter' && text !== row.text) this.mended.emit({ row, text });
+  }
+
+  /**
+   * The line to go on reading from elsewhere: one asked after where it is in sight, else the first that is, else
+   * the first of the tab open.
+   */
+  lineInView(preferred: number): number {
+    const list = this.list().nativeElement;
+    const box = list.getBoundingClientRect();
+    const isInSight = (line: HTMLElement) => {
+      const drawn = line.getBoundingClientRect();
+      return this.flows()
+        ? drawn.right > box.left + CLIPPED_PX && drawn.left < box.right
+        : drawn.bottom > box.top + CLIPPED_PX && drawn.top < box.bottom;
+    };
+    const seen = [...list.querySelectorAll<HTMLElement>('[data-line]')]
+      .filter(isInSight)
+      .map((line) => Number(line.dataset['line']));
+    if (seen.includes(preferred)) return preferred;
+    const view = this.view();
+    return seen[0] ?? Math.max(0, view.tabs()[view.activeTab()]?.lineIndex ?? 0);
   }
 
   /** Scrolls a line drawn in the list into view, as little as it takes, or to the top of it. */

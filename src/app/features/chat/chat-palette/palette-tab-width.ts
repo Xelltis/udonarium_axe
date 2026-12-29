@@ -3,7 +3,7 @@ import type { PaletteTabWidth } from '@axe/domain/chat/palette-look';
 /**
  * How wide a tab or a heading of a palette is drawn beside the others: as wide as its name, or all alike with
  * room for some four, six or nine letters. The width goes by the size of the words, so that as much of a name
- * is read whichever size they are.
+ * is read whichever size they are, and they are of one size whatever is drawn so and whatever it is pressed with.
  */
 const TAB_WIDTHS: Readonly<Record<PaletteTabWidth, string>> = {
   auto: '',
@@ -14,7 +14,7 @@ const TAB_WIDTHS: Readonly<Record<PaletteTabWidth, string>> = {
 
 /** The classes of a tab or a heading by how wide this reader has them. */
 export function paletteTabWidthClass(width: PaletteTabWidth): string {
-  return width === 'auto' ? '' : `${TAB_WIDTHS[width]} shrink-0 truncate px-1.5! text-center`;
+  return width === 'auto' ? '' : `${TAB_WIDTHS[width]} shrink-0 truncate px-1.5! text-center text-[12.5px]!`;
 }
 
 /**

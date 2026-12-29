@@ -35,22 +35,23 @@ export class PaletteLineMenuService {
   }
 
   /**
-   * Opens the menu of a line of the piece's palette where it was asked for (see `draftOf`). The browser's
-   * own menu is left alone where nothing of ours is offered in its place.
+   * Opens the menu of a line of the piece's palette where it was asked for (see `draftOf`), with a way to mend the
+   * line where it stands for a list that can. The browser's own menu is left alone where nothing of ours is
+   * offered in its place.
    */
-  open(row: PaletteRow, character: GameCharacter | null, event: MouseEvent): void {
+  open(row: PaletteRow, character: GameCharacter | null, event: MouseEvent, mend?: () => void): void {
     const draft = this.draftOf(row, character);
-    if (!draft) return;
+    if (!draft && !mend) return;
     event.preventDefault();
     event.stopPropagation();
 
     this.contextMenuService.open(
       { x: event.clientX, y: event.clientY },
       [
-        {
-          name: this.t('feature.hotbar.menu.fillFromHere'),
-          action: () => this.hotbarFill.fill(draft),
-        },
+        ...(mend ? [{ name: this.t('feature.chat.palette.mendLine'), action: mend }] : []),
+        ...(draft
+          ? [{ name: this.t('feature.hotbar.menu.fillFromHere'), action: () => this.hotbarFill.fill(draft) }]
+          : []),
       ],
       row.text.trim()
     );

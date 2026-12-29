@@ -115,7 +115,7 @@ export class PaletteNameCarry {
       this.host.menu(pressed.out, x, y);
       return;
     }
-    const place = this.rows.under(x, y, this.view());
+    const place = this.rows.under(x, y, this.host.row());
     if (place) this.host.land(pressed.out, place);
     else if (this.host.mayPart()) this.host.part(pressed.out, x, y);
   }
@@ -155,7 +155,7 @@ export class PaletteNameCarry {
   private carryTo(x: number, y: number): void {
     const { pressed } = this;
     if (!pressed) return;
-    const place = this.rows.under(x, y, this.view());
+    const place = this.rows.under(x, y, this.host.row());
     this.rows.mark(place);
     this.carried.set({ out: pressed.out, x, y, parts: !place && this.host.mayPart() });
   }

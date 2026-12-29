@@ -1,8 +1,10 @@
-<!-- The palettes, whose lines go into the box of the chat window or into the one at the foot of this. What stands at the
-     foot grows and shrinks with nothing over it moving, as a line pressed again has to be found where it was. -->
+<!-- The palettes, whose lines go into the box of the chat window or into the one at the foot of this, or at the right in
+     a band. What stands at the foot grows and shrinks with nothing over it moving, as a line pressed again has to be
+     found where it was. -->
 <chat-palette-pane
   #pane
-  class="min-h-0 flex-1"
+  class="min-h-0 min-w-0 flex-1"
+  [flows]="inBand()"
   [desk]="desk"
   [menu]="menu()"
   [tabIdentifier]="chat()?.tab() ?? chatTabidentifier()"
@@ -14,11 +16,31 @@
   (picked)="pressLine($event)"
   (said)="sayLine($event)"
   (pickedByKey)="takeLine($event)"
-  (lastPutAway)="close()"
-/>
+  (lastPutAway)="goUnlessWriting()"
+>
+  <ng-container paletteTool>
+    @if (inBand() && chat()) {
+      <button
+        type="button"
+        data-testid="palette-show-box"
+        [class]="footButtonClass"
+        [title]="'feature.chat.palette.showBox' | transloco"
+        (click)="setOwnBox(true)"
+      >
+        <i class="material-icons" aria-hidden="true">keyboard</i>{{ 'feature.chat.palette.showBox' | transloco }}
+      </button>
+    }
+  </ng-container>
+</chat-palette-pane>
 
-<div #foot class="border-ui-border-panel shrink-0 border-t border-solid">
-  @if (chat()) {
+<div
+  #foot
+  class="border-ui-border-panel shrink-0 border-solid"
+  [class]="!inBand() ? 'border-t' : chat() ? 'hidden' : 'w-105 max-w-[45%] overflow-y-auto border-l'"
+>
+  @if (inBand() && chat()) {
+    <!-- The tools over the lines have the button for a box there. -->
+  } @else if (chat()) {
     <div class="flex items-center gap-1.5 p-1.5 pl-2.5" data-testid="palette-said-in-chat">
       <span
         class="text-ui-muted min-w-0 flex-1 truncate text-[11px]/normal"
@@ -49,6 +71,7 @@
   } @else {
     <chat-input
       docked="palettes"
+      [class.h-full]="inBand()"
       [listsSilent]="true"
       [disableQuote]="true"
       [keepsTargetNumberPlace]="desk.usesTargetNumber()"
@@ -63,6 +86,8 @@
       (gameTypeChange)="gameType = $event"
       [sendFrom]="sendFrom()"
       (sendFromChange)="speakAs($event)"
+      [sendTo]="sendTo()"
+      (sendToChange)="sendTo.set($event)"
       (chat)="sendChat($event)"
       #chatInput
     />

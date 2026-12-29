@@ -53,7 +53,7 @@ import { coalesce } from '@axe/core/util/debounce';
 import { isElementNode, isHtmlElement } from '@axe/core/util/dom-node';
 import { observeSize } from '@axe/core/util/observe-size';
 import { GameCharacter } from '@axe/domain/character/game-character';
-import { chatColorOf } from '@axe/domain/chat/chat-color';
+import { chatInkOf } from '@axe/domain/chat/chat-color';
 import { withoutChatDecoration } from '@axe/domain/chat/chat-decoration';
 import { ChatMessage } from '@axe/domain/chat/chat-message';
 import { composeChatOutgoing, composeStampOutgoing } from '@axe/domain/chat/chat-outgoing';
@@ -863,8 +863,11 @@ export class ChatInputComponent {
     this.putLineAway();
   }
 
-  /** Has the box hold what was being written before a piece's line was put in it. */
-  private comeBackTo(draft: string): void {
+  /**
+   * Has the box hold what was being written before: before a piece's line was put in it, or before a window that
+   * puts its box away and gets it out again put it away.
+   */
+  comeBackTo(draft: string): void {
     this.heldHeight.set(null);
     this.putIn.set(false);
     this.text = draft;
@@ -1294,14 +1297,14 @@ export class ChatInputComponent {
     const rows: ChatPickRow[] = this.gameCharacters().map((character) => ({
       id: character.identifier,
       name: this.names.shown(character),
-      face: { url: character.imageFile?.url ?? '', ink: chatColorOf(character, 0) },
+      face: { url: character.imageFile?.url ?? '', ink: chatInkOf(character) },
     }));
     const me = this.myPeer;
     rows.push({
       id: me.identifier,
       name: me.name,
       note: this.t('feature.chat.input.you'),
-      face: { url: me.image?.url ?? '', ink: chatColorOf(me, 0) },
+      face: { url: me.image?.url ?? '', ink: this.colors.ownInk() },
     });
     return speakerRows(rows, this.recentSpeakers(), {
       recent: this.t('feature.chat.input.recentSpeakers'),
@@ -1692,6 +1695,11 @@ export class ChatInputComponent {
   /** Starts fetching the dice bot for the game system just picked in the selector. */
   loadDiceBot(gameType: string) {
     this.dicebotHelper.load(gameType);
+  }
+
+  /** The dice bot chosen, by the name it is listed under. */
+  protected diceBotName(): string {
+    return this.diceBotInfos.find(({ id }) => id === this.gameType)?.name ?? this.gameType;
   }
 
   /**

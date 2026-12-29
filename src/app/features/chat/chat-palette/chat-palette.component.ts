@@ -18,6 +18,7 @@ import {
   type ChatPaletteHandle,
   ChatPaletteRegistryService,
   type ChatPaletteState,
+  type PaletteBoxWriting,
   type PaletteLinePicked,
   type PaletteLineTaker,
 } from '@axe/application/chat/chat-palette-registry.service';
@@ -36,6 +37,7 @@ import { type HeldTab, keptTabOf, NOTHING_HELD, tabBeside } from '@axe/domain/ch
 import { canSpeakInTab } from '@axe/domain/chat/chat-tab-permission';
 import { PLAIN_GAME_TYPE } from '@axe/domain/dice/room-game-type';
 import { PeerCursor } from '@axe/domain/peer/peer-cursor';
+import { isDockBand } from '@axe/domain/ui/panel-dock';
 import { ChatComposeService } from '@axe/features/chat/chat-compose.service';
 import { ChatInputComponent } from '@axe/features/chat/chat-input/chat-input.component';
 import { editsTextInPlace } from '@axe/features/chat/chat-input/chat-input-helpers';
@@ -57,14 +59,16 @@ const BARE_FOOT_PX = 41;
  * the one window.
  *
  * With no chat window open, or none this seat may speak in now, it has the box whatever the reader chose, for the
- * lines to be said all the same.
+ * lines to be said all the same. Made low, it has the lines give way to the box (`--palette-least`), rather than run on
+ * out of reach behind it.
  */
 @Component({
   changeDetection: ChangeDetectionStrategy.OnPush,
   selector: 'chat-palette',
   templateUrl: './chat-palette.component.html',
   host: {
-    class: 'flex h-full min-h-0 flex-col outline-none',
+    class: 'flex h-full min-h-0 outline-none [--palette-least:--spacing(8)]',
+    '[class.flex-col]': '!inBand()',
     tabindex: '-1',
     '(keydown.control.arrowleft)': 'switchTabByKey($event, -1)',
     '(keydown.control.arrowright)': 'switchTabByKey($event, 1)',
@@ -78,6 +82,14 @@ const BARE_FOOT_PX = 41;
 })
 export class ChatPaletteComponent {
   protected readonly isCompact = inject(ViewportService).isCompact;
+  /**
+   * Whether the window is docked along the top or the foot of the table, much wider than it is high: its lines then run
+   * on in columns, as those of the strip under the table do, with the box beside them rather than under.
+   */
+  protected readonly inBand = computed(() => {
+    const side = this.panelService.dockedAt();
+    return !!side && isDockBand(side) && !this.isCompact();
+  });
   protected readonly registry = inject(ChatPaletteRegistryService);
   private readonly names = inject(PieceNameService);
   private readonly chatMessageService = inject(ChatMessageService);
@@ -107,6 +119,34 @@ export class ChatPaletteComponent {
 
   /** What the lines are handed to: a chat window, or null while the box of this window takes them. */
   protected readonly chat = computed<PaletteLineTaker | null>(() => (this.ownBox() ? null : this.taker()));
+
+  /** Whom the box of this window whispers to, kept while no box is drawn; empty for everyone. */
+  protected readonly sendTo = signal('');
+
+  /** What is being written in the box of this window, kept while none is drawn, for the next one to go on with. */
+  private written = '';
+  private box: ChatInputComponent | undefined;
+
+  /** Keeps up with what is written in the box, and has one just drawn go on with what was in the one before. */
+  private followWriting(box: ChatInputComponent | undefined): void {
+    if (box && box !== this.box) untracked(() => this.written && box.comeBackTo(this.written));
+    this.box = box;
+    if (box) this.written = box.writerText();
+  }
+
+  /**
+   * Goes, with its palettes gone elsewhere, put away or deleted; but stays without them, its box in sight, where
+   * something is written in it: the tab it is for, and whom to, are this window's alone, so no other box is handed it.
+   */
+  protected goUnlessWriting(): void {
+    if (this.written.trim() === '') {
+      this.panelService.close();
+      return;
+    }
+    this.desk.putAllAway();
+    this.panelService.about.set(null);
+    this.ownBox.set(true);
+  }
 
   /** Gives this window a box of its own or puts it away, and has the next one let out open the same. */
   protected setOwnBox(ownBox: boolean): void {
@@ -145,9 +185,10 @@ export class ChatPaletteComponent {
   /**
    * Has the window grow by what a box takes of it as one comes to stand at its foot, for as many lines to be in sight
    * as before, and gives the size back as it goes. A window its reader sized in between stays as they left it, and so
-   * does one docked or in a window of its own.
+   * does one docked or in a window of its own; one in a band, whose box takes nothing of the lines, once it is let out.
    */
   private makeRoomForBox(boxed: boolean): void {
+    if (this.inBand()) return;
     const height = this.foot().nativeElement.offsetHeight;
     const wasBoxed = this.boxed;
     this.boxed = boxed;
@@ -261,6 +302,7 @@ export class ChatPaletteComponent {
     this.registry.register(this.handle);
     this.panelService.flush.set(true);
     if (this.ownBox()) this.speakWhereChatDoes();
+    effect(() => this.followWriting(this.chatInputComponent()));
     afterRenderEffect({ read: () => this.makeRoomForBox(this.chat() === null) });
     effect(() => {
       const voice = this.desk.voice();
@@ -270,7 +312,8 @@ export class ChatPaletteComponent {
     this.destroyRef.onDestroy(() => {
       this.registry.unregister(this.handle);
       this.linePicker.cancel();
-      this.told?.({ ...this.desk.state(), ownBox: this.ownBox() });
+      const writing = { text: this.written, tab: this.chatTabidentifier(), sendTo: this.sendTo() };
+      this.told?.({ ...this.desk.state(), ownBox: this.ownBox(), writing });
     });
     // The title names the pieces as this seat is told them, so it follows them and the seat's role.
     effect(() => {
@@ -289,13 +332,8 @@ export class ChatPaletteComponent {
       if (!pieces.includes(event.identifier)) return;
       const left = pieces.some((piece) => piece !== event.identifier && this.objectStore.get(piece));
       if (left) this.desk.putAway(event.identifier);
-      else this.panelService.close();
+      else this.goUnlessWriting();
     }, this.destroyRef);
-  }
-
-  /** Closes the window with the last palette put away from it, as an empty one is of no use. */
-  protected close(): void {
-    this.panelService.close();
   }
 
   private titleOf(turned: PaletteOut | null, count: number): string {
@@ -313,9 +351,18 @@ export class ChatPaletteComponent {
     this.desk.open(piece.identifier);
   }
 
-  /** Goes on with the palettes a chat window had out, let out into this one. */
+  /** Goes on with what was being written, in the tab it was for and to whom it was. */
+  private goOnWriting({ text, tab, sendTo }: PaletteBoxWriting): void {
+    this.written = text;
+    this.sendTo.set(sendTo);
+    if (this.visibleChatTabs().some((one) => one.identifier === tab)) this.pickTab(tab);
+    if (text) this.box?.comeBackTo(text);
+  }
+
+  /** Goes on with the palettes a chat window had out, let out into this one, or with what this window itself held. */
   takeOver(state: ChatPaletteState): void {
     if (state.ownBox !== undefined) this.ownBox.set(state.ownBox);
+    if (state.writing) this.goOnWriting(state.writing);
     this.desk.takeOver(state);
   }
 
@@ -336,7 +383,7 @@ export class ChatPaletteComponent {
     const { pieces, turnedTo } = this.desk.state();
     for (const piece of [...pieces, turnedTo]) if (piece) other.openPalette(piece);
     other.bringForward();
-    this.panelService.close();
+    this.goUnlessWriting();
   }
 
   /** Hands the palettes back to the chat window in use, and goes. */
@@ -345,7 +392,7 @@ export class ChatPaletteComponent {
     if (!chat?.takeOver) return;
     chat.takeOver(this.desk.state());
     chat.bringForward();
-    this.panelService.close();
+    this.goUnlessWriting();
   }
 
   /** On the window rather than on the input, so it keeps working wherever focus sits inside it. */

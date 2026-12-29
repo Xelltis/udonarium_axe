@@ -1,9 +1,11 @@
+import { signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { ChatMessageService } from '@axe/application/chat/chat-message.service';
 import {
   type ChatPaletteHandle,
   ChatPaletteRegistryService,
 } from '@axe/application/chat/chat-palette-registry.service';
+import { PaletteLookService } from '@axe/application/chat/palette-look.service';
 import { DisclosureService } from '@axe/application/permission/disclosure.service';
 import { RolePermissionService } from '@axe/application/permission/role-permission.service';
 import { ObjectChangeService } from '@axe/application/sync/object-change.service';
@@ -17,6 +19,7 @@ import { ChatTab } from '@axe/domain/chat/chat-tab';
 import { ChatTabList } from '@axe/domain/chat/chat-tab-list';
 import { PeerCursor } from '@axe/domain/peer/peer-cursor';
 import { PeerRole } from '@axe/domain/peer/peer-role';
+import type { DockSide } from '@axe/domain/ui/panel-dock';
 import { ChatPaletteComponent } from '@axe/features/chat/chat-palette/chat-palette.component';
 import { ChatSendService } from '@axe/features/chat/chat-send.service';
 import { expectPanelDragRecovery, PanelDragTestHostComponent } from '@axe/testing/panel-drag-recovery';
@@ -433,6 +436,120 @@ describe('ChatPaletteComponent', () => {
 
       expect(openPalette.mock.calls.flat()).toEqual([goblin.identifier, golem.identifier, golem.identifier]);
       expect(close).toHaveBeenCalledOnce();
+    });
+
+    it('has its lines run on beside the box in a band, where there is no height for the one over the other', () => {
+      component.open(pieceWith('ゴブリン', '2d6 棍棒'));
+      TestBed.inject(ChatPaletteRegistryService).register(chatWindow());
+      const asked = vi.fn();
+      panel.resizeRequest$.subscribe(asked);
+      const side = signal<DockSide>('bottom');
+      Object.defineProperty(panel, 'dockedAt', { value: side });
+      fixture.detectChanges();
+      const flows = () => root().querySelector('chat-palette-list > div')!.className.includes('column-fill');
+      const at = (id: string) => root().querySelectorAll<HTMLElement>(`[data-testid="${id}"]`);
+      expect([flows(), at('palette-show-box').length, at('palette-said-in-chat').length]).toEqual([true, 1, 0]);
+      expect(root().classList.contains('flex-col')).toBe(false);
+
+      at('palette-show-box')[0].click();
+      fixture.detectChanges();
+      TestBed.tick();
+      expect([root().querySelector('chat-input') !== null, at('palette-speak-as').length]).toEqual([true, 0]);
+      expect(asked).not.toHaveBeenCalled();
+
+      side.set('left');
+      fixture.detectChanges();
+      expect([flows(), root().classList.contains('flex-col')]).toEqual([false, true]);
+    });
+
+    describe('with something being written in its box', () => {
+      const text = 'まだ誰にも言えない話';
+      const whispered = 'someone';
+      let goblin: GameCharacter;
+      let close: ReturnType<typeof vi.spyOn>;
+      const box = () => component.chatInputComponent();
+      const tick = () => {
+        fixture.detectChanges();
+        TestBed.tick();
+        fixture.detectChanges();
+      };
+
+      beforeEach(() => {
+        TestBed.inject(PaletteLookService).setOwnBox(true);
+        fixture.destroy();
+        fixture = TestBed.createComponent(ChatPaletteComponent);
+        component = fixture.componentInstance;
+        goblin = pieceWith('ゴブリン');
+        component.open(goblin);
+        const registry = TestBed.inject(ChatPaletteRegistryService);
+        registry.register({ ...chatWindow(), kind: 'palette' as const });
+        registry.register(chatWindow());
+        close = vi.spyOn(TestBed.inject(PanelService), 'close').mockImplementation(() => undefined);
+        tick();
+      });
+
+      afterEach(() => TestBed.inject(PaletteLookService).setOwnBox(false));
+
+      const write = () => {
+        box()!.text = text;
+        box()!.sendTo = whispered;
+        tick();
+      };
+      const ways: [string, () => void][] = [
+        ['joined to another window', () => menu('ほかのパレットの窓とまとめる')],
+        ['handed back to the chat', () => menu('チャットに戻す')],
+        [
+          'with its last palette put away',
+          () => (component as unknown as { goUnlessWriting(): void }).goUnlessWriting(),
+        ],
+        ['with its last piece deleted', () => goblin.destroy()],
+      ];
+
+      it('has it there again, to whoever it was for, as the box is put away and got out again', () => {
+        write();
+        menu('入力欄をしまう');
+        tick();
+        expect(box()).toBeUndefined();
+
+        root().querySelector<HTMLElement>('[data-testid="palette-show-box"]')!.click();
+        tick();
+
+        expect([box()!.text, box()!.sendTo]).toEqual([text, whispered]);
+      });
+
+      it.each(ways)('stays with it, its palettes gone, %s, and goes where nothing is written', async (_way, go) => {
+        write();
+        go();
+        await vi.waitFor(() => expect(TestBed.inject(PanelService).about()).toBeNull());
+        tick();
+
+        expect(close).not.toHaveBeenCalled();
+        expect(component.desk.pieces()).toEqual([]);
+        expect([box()!.text, box()!.sendTo]).toEqual([text, whispered]);
+
+        box()!.text = '';
+        tick();
+        component.open(pieceWith('オーク'));
+        tick();
+        (component as unknown as { goUnlessWriting(): void }).goUnlessWriting();
+        expect(close).toHaveBeenCalled();
+      });
+
+      it('takes it along as the window itself is moved elsewhere', () => {
+        write();
+        const told = vi.fn();
+        component.keep(told);
+        fixture.destroy();
+        const [state] = told.mock.calls[0];
+        expect(state.writing).toMatchObject({ text, sendTo: whispered });
+
+        fixture = TestBed.createComponent(ChatPaletteComponent);
+        component = fixture.componentInstance;
+        component.takeOver(state);
+        tick();
+
+        expect([box()!.text, box()!.sendTo]).toEqual([text, whispered]);
+      });
     });
 
     it('has the button to speak as the piece turned to by the words that its lines go into the chat', () => {

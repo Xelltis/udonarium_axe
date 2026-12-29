@@ -9,7 +9,7 @@ describe('how wide the names of a palette are drawn', () => {
     expect(paletteTabWidthClass('auto')).toBe('');
     expect(palettePieceWidthClass('auto')).not.toContain('w-[');
     for (const width of PALETTE_TAB_WIDTHS.filter((one) => one !== 'auto')) {
-      expect(paletteTabWidthClass(width)).toMatch(/\bw-\[calc.*shrink-0 truncate/);
+      expect(paletteTabWidthClass(width)).toMatch(/\bw-\[calc.*shrink-0 truncate.*text-\[12\.5px\]!/);
       expect(palettePieceWidthClass(width)).toMatch(/\bw-\[calc/);
     }
   });

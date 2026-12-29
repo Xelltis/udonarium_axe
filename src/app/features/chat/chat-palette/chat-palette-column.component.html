@@ -35,16 +35,72 @@
     }}</span>
   } @else {
     @if (isEdit()) {
-      <span
-        class="text-ui-accent flex min-w-0 flex-1 items-center gap-1 px-1 text-[12px] select-none [&_.material-icons]:text-[15px]!"
-        data-testid="palette-editing"
+      @if (crowd() || draft.tabName() === null) {
+        <span
+          class="text-ui-muted flex min-w-0 shrink items-center gap-1 px-1 text-[12px] select-none"
+          data-testid="palette-editing"
+        >
+          <span class="truncate">{{
+            (crowd() ? 'feature.chat.palette.editingAll' : 'feature.chat.palette.editing')
+              | transloco: { count: crowd()?.members?.length ?? 1 }
+          }}</span>
+        </span>
+      }
+      @if (draft.tabName() !== null) {
+        <div
+          class="border-ui-border-panel rounded-ui-sm flex min-w-0 shrink overflow-hidden border border-solid"
+          data-own-mobile-layout
+          data-testid="palette-edit-scope"
+          role="group"
+          [attr.aria-label]="'feature.chat.palette.editScope' | transloco"
+        >
+          @for (scope of scopes; track scope) {
+            <button
+              type="button"
+              class="aria-pressed:bg-ui-accent-solid text-ui-text hover:bg-ui-hover m-0 h-6 min-w-0 cursor-pointer truncate rounded-none border-none bg-transparent px-2 py-0 text-[12px] hover:shadow-none aria-pressed:text-white pointer-coarse:h-9"
+              [class.shrink-0]="scope === 'all'"
+              [attr.data-testid]="'palette-edit-' + scope"
+              [attr.aria-pressed]="draft.scope() === scope"
+              (pointerdown)="notePointer($event)"
+              (click)="turnEditTo(scope, !byFinger($event))"
+            >
+              @if (scope === 'tab') {
+                {{
+                  'feature.chat.palette.editTab'
+                    | transloco: { name: draft.tabName() || ('feature.chat.palette.untitledTab' | transloco) }
+                }}
+              } @else {
+                {{ 'feature.chat.palette.editAll' | transloco }}
+              }
+            </button>
+          }
+        </div>
+      }
+      <div
+        class="bg-ui-input border-ui-border-panel rounded-ui-sm focus-within:border-ui-accent ml-auto flex h-6.5 max-w-52 min-w-16 flex-1 items-center gap-1 border border-solid px-1.5 transition-[border-color] pointer-coarse:h-9"
       >
-        <i class="material-icons" aria-hidden="true">edit</i
-        ><span class="truncate">{{
-          (crowd() ? 'feature.chat.palette.editingAll' : 'feature.chat.palette.editing')
-            | transloco: { count: crowd()?.members?.length ?? 1 }
-        }}</span>
-      </span>
+        <i class="material-icons text-ui-muted shrink-0 text-[15px]!" aria-hidden="true">search</i>
+        <input
+          #findBox
+          class="text-ui-text box-border h-full w-0 min-w-0 flex-1 border-none bg-transparent p-0 text-[12.5px] outline-none focus:shadow-none pointer-coarse:text-[16px]"
+          type="text"
+          name="palette-find"
+          autocomplete="off"
+          data-testid="palette-find"
+          [ngModel]="find.query()"
+          [ngModelOptions]="{ standalone: true }"
+          (ngModelChange)="lookFor($event)"
+          (keydown)="onFindKeydown($event)"
+          [placeholder]="'feature.chat.palette.findInText' | transloco"
+          [title]="'feature.chat.palette.findInTextHint' | transloco"
+          [attr.aria-label]="'feature.chat.palette.findInText' | transloco"
+        />
+        @if (find.query()) {
+          <span class="text-ui-dim shrink-0 text-[11px] tabular-nums" data-testid="palette-find-count" role="status"
+            >{{ find.found().length ? find.at() + 1 : 0 }}/{{ find.found().length }}</span
+          >
+        }
+      </div>
     } @else if (searchDrawn()) {
       <div
         class="bg-ui-input border-ui-border-panel rounded-ui-sm focus-within:border-ui-accent flex h-6.5 min-w-0 flex-1 items-center gap-1 border border-solid px-1.5 transition-[border-color] pointer-coarse:h-9"
@@ -167,7 +223,8 @@
         [attr.aria-pressed]="isEdit()"
         [title]="(isEdit() ? 'feature.chat.palette.confirm' : 'feature.chat.palette.edit') | transloco"
         [attr.aria-label]="(isEdit() ? 'feature.chat.palette.confirm' : 'feature.chat.palette.edit') | transloco"
-        (click)="toggleEditMode()"
+        (pointerdown)="notePointer($event)"
+        (click)="toggleEditMode({ keys: !byFinger($event) })"
       >
         @if (isEdit()) {
           <span class="flex items-center gap-0.5 px-1.5 text-[12px] whitespace-nowrap"
@@ -216,7 +273,7 @@
 @if (isSearching() && !isEdit() && viewMode() === 'palette') {
   <div
     paletteWords
-    class="box-border h-0 min-h-25 w-full grow overscroll-contain font-sans"
+    class="box-border h-0 min-h-(--palette-least,--spacing(25)) w-full grow overscroll-contain font-sans"
     [class]="flows() ? flowClass : 'overflow-y-auto'"
     [style.column-width.px]="flows() ? 260 : null"
     (wheel)="turnWheel($event)"
@@ -306,11 +363,13 @@
   [flows]="flows()"
   (picked)="press($event)"
   (said)="said.emit($event)"
+  [mayMend]="mayEdit()"
+  (mended)="writeMended($event)"
   (scrolled)="keepScroll($event)"
 />
 
 @if (viewMode() === 'character') {
-  <div class="box-border h-0 min-h-25 w-full grow overflow-y-auto font-sans">
+  <div class="box-border h-0 min-h-(--palette-least,--spacing(25)) w-full grow overflow-y-auto font-sans">
     <div [class]="flows() ? 'columns-[260px]' : 'contents'">
       @if (characterDetailChildren().length) {
         @for (childElement of characterDetailChildren(); track childElement.identifier) {
@@ -337,7 +396,11 @@
   </div>
 }
 
-<div paletteWords [hidden]="!isEdit() || viewMode() !== 'palette'" class="h-0 min-h-25 grow">
+<div
+  paletteWords
+  [hidden]="!isEdit() || viewMode() !== 'palette'"
+  class="h-0 min-h-(--palette-least,--spacing(25)) grow"
+>
   @if (editsInEditor()) {
     <div
       #paletteEditorHost

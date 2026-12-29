@@ -579,7 +579,7 @@
         <span class="min-w-0 flex-1 truncate">{{ targetLabel() }}</span>
         <ng-container [ngTemplateOutlet]="fieldArrow" />
       </button>
-      <div class="group/bot relative flex min-w-0" [title]="gameType">
+      <div class="relative flex min-w-0" data-testid="chat-input-dice-bot" [title]="diceBotName()">
         <ng-container [ngTemplateOutlet]="diceBotList" />
         <i
           class="material-icons text-ui-muted pointer-events-none absolute inset-0 hidden! items-center justify-center text-[17px]! @max-[31em]:flex!"
@@ -1063,8 +1063,7 @@
         [class.pr-16]="findings().length > 0 && findingsMarkBeside() && !docked()"
         [class.min-h-15!]="onPhone() && !dense()"
         [class.min-h-12!]="docked()"
-        [class.resize-none!]="docked() === 'palettes'"
-        [class.max-h-28!]="docked() === 'palettes'"
+        [ngClass]="docked() === 'palettes' ? 'docked-band:max-h-none! max-h-28! resize-none!' : ''"
         class="panel-no-drag bg-ui-input text-ui-text dense:min-h-8 box-border flex max-h-60 min-h-10 w-full min-w-0 grow resize-y flex-col overflow-y-auto"
         (pointerdown)="onRichBoxPointerDown($event)"
         #richBox

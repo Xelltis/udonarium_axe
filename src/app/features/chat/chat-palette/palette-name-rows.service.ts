@@ -12,7 +12,7 @@ export interface PaletteNameRow {
   mark(at: number | null): void;
 }
 
-/** Where a name is over: a window of palettes, and the place among its names, or null away from them. */
+/** Where a name is over: a window of palettes, and the place among its names, or null away from those of its own. */
 export interface PaletteNamePlace {
   readonly row: PaletteNameRow;
   readonly at: number | null;
@@ -35,11 +35,16 @@ export class PaletteNameRowsService {
     };
   }
 
-  /** What stands under a point of a window, or null where it is over no window of palettes. */
-  under(x: number, y: number, view: Document): PaletteNamePlace | null {
+  /**
+   * What a name carried from a row is over at a point of its window, or null over no window of palettes. Another
+   * window than its own takes it wherever it is let go of there, last where that is away from the names.
+   */
+  under(x: number, y: number, from: PaletteNameRow): PaletteNamePlace | null {
+    const view = from.pane.ownerDocument;
     const over = view.elementFromPoint(x, y);
     const row = [...this.rows].find(({ pane }) => pane.ownerDocument === view && windowOf(pane).contains(over));
-    return row ? { row, at: placeAmong(row, x, y) } : null;
+    if (!row) return null;
+    return { row, at: placeAmong(row, x, y) ?? (row === from ? null : row.desk().out().length) };
   }
 
   /** Shows where a name would stand in the row it is over, and nowhere in the others. */

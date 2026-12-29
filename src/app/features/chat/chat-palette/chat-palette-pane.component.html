@@ -189,7 +189,7 @@
 </ng-template>
 
 <ng-template #tools>
-  @if (voice(); as voice) {
+  @if (speaksAsTurned() ? null : voice(); as voice) {
     <button
       type="button"
       data-testid="palette-speak-as"
