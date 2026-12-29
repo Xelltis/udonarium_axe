@@ -53,6 +53,8 @@ export interface ReplayVideoSettings {
    * the day, so the video holds them; none go in when absent.
    */
   heardMsOf?: ((fromAt: number, toAt: number) => number) | null;
+  /** How something said is told, where names are told as others; as it was said when absent. */
+  tell?: ((said: string) => string) | null;
 }
 
 /** What is known of the recording a video is made from. */
@@ -118,7 +120,7 @@ export class ReplayVideoStudioService {
       manifest: recording.manifest,
       base,
       viewer: replayVideoViewer(settings.audience, recording.userId),
-      text,
+      text: settings.tell ? { ...text, tell: settings.tell } : text,
       width: settings.width,
       height: settings.height,
       style: settings.style,

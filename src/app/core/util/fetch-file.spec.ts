@@ -1,4 +1,4 @@
-import { fetchFile, FetchFileError } from '@axe/core/util/fetch-file';
+import { fetchFile, FetchFileError, streamFile } from '@axe/core/util/fetch-file';
 
 function answer(parts: readonly string[], init: ResponseInit = {}): Response {
   const body = new ReadableStream({
@@ -62,5 +62,30 @@ describe('fetchFile', () => {
     expect(await problemOf(fetchFile('https://a.example/x.zip', { maxBytes: 1, signal: stop.signal }))).toMatchObject({
       name: 'AbortError',
     });
+  });
+
+  it('hands a file on as it comes in, and leaves the rest of it where its reader gives up', async () => {
+    const cancelled = vi.fn();
+    const parts = ['PK', 'data', 'rest'];
+    const body = new ReadableStream({
+      pull(controller) {
+        controller.enqueue(new TextEncoder().encode(parts.shift()));
+        if (parts.length < 1) controller.close();
+      },
+      cancel: cancelled,
+    });
+    asked.mockResolvedValue(new Response(body));
+    const came: string[] = [];
+    const reading = streamFile('https://a.example/x.zip', {
+      maxBytes: 100,
+      onBytes: (bytes, received) => {
+        came.push(`${new TextDecoder().decode(bytes)}@${received}`);
+        if (came.length === 2) throw new Error('not what it reads');
+      },
+    });
+
+    await expect(reading).rejects.toThrow('not what it reads');
+    expect(came).toEqual(['PK@2', 'data@6']);
+    expect(cancelled).toHaveBeenCalled();
   });
 });

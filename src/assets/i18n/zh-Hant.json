@@ -7694,6 +7694,25 @@
           "save": "匯出彙總",
           "hint": "把這個畫面的彙總以Markdown儲存"
         }
+      },
+      "watch": {
+        "title": "展示",
+        "hint": "做成一個連結就能讓任何人觀看的頁面",
+        "what": "產生只包含旁觀者可見內容的檔案。悄悄話、僅GM可見的內容和隱藏的內容都不會放入。放到某處並分享連結後，不使用Axe的人也能直接觀看。",
+        "renaming": "替換參加者的名字",
+        "toldAs": "代替「{{name}}」的名字",
+        "guest": "旁觀",
+        "withSound": "同時放入聲音",
+        "soundHint": "BGM和音效檔案會原樣放入，請只使用可以散布的音源。",
+        "write": "產生檔案",
+        "writing": "正在產生… {{percent}}%",
+        "written": "已產生（{{size}}MB）。請放到GitHub Pages等處。",
+        "failed": "無法產生展示用檔案",
+        "address": "存放位置的URL",
+        "badAddress": "請輸入以https://開頭的URL",
+        "copy": "複製觀看連結",
+        "copied": "已複製連結",
+        "notCopied": "無法複製"
       }
     },
     "ambience": {
@@ -10172,8 +10191,8 @@
         },
         "replay": {
           "name": "跑團記錄（重播）",
-          "summary": "記錄桌面上發生的事，可以重讀、播放、編輯並匯出為影片。",
-          "keywords": "重播 記錄 錄製 影片 MP4"
+          "summary": "記錄桌面上發生的事，可以重讀、播放、編輯、匯出為影片，或用連結給別人看。",
+          "keywords": "重播 記錄 錄製 影片 MP4 公開 分享 連結"
         },
         "mapImport": {
           "name": "匯入地圖檔案",
@@ -17009,6 +17028,35 @@
       "missing": "因為找不到而跳過：{{names}}",
       "join": "、",
       "noVoters": "沒有可以回答的PL，因此未開始投票"
+    },
+    "watch": {
+      "ask": "要觀看重播嗎",
+      "askHint": "將從{{site}}讀取。按下之前不會連線到任何地方。",
+      "show": "觀看",
+      "fetching": "正在讀取… {{size}}MB",
+      "failed": "無法開啟重播",
+      "play": "播放",
+      "pause": "暫停",
+      "time": "播放位置",
+      "speed": "速度",
+      "marks": "標記",
+      "sound": "播放聲音",
+      "full": "全螢幕",
+      "style": {
+        "novel": "小說",
+        "tabletop": "桌面"
+      },
+      "problem": {
+        "blocked": "{{site}}不允許其他網站讀取，或無法連線。",
+        "gone": "{{site}}上已經沒有這個檔案。",
+        "refused": "{{site}}沒有提供這個檔案。",
+        "tooLarge": "檔案太大。",
+        "none": "這個檔案不是展示用的重播。",
+        "newer": "這是用新版本Axe製作的重播，請重新載入此頁面。",
+        "unusable": "連結不正確。",
+        "release": "瀏覽器無法讀取放在GitHub發行版中的檔案。請讓製作者改放到GitHub Pages等處。",
+        "broken": "檔案不完整或已損壞。"
+      }
     }
   },
   "app": {

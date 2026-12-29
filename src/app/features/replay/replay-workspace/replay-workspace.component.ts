@@ -23,6 +23,7 @@ import { ReplayEditorService } from '@axe/features/replay/replay-editor.service'
 import { ReplayScriptPanelComponent } from '@axe/features/replay/replay-script-panel/replay-script-panel.component';
 import { ReplayVideoPanelComponent } from '@axe/features/replay/replay-video-panel/replay-video-panel.component';
 import { ReplayVideoPreviewComponent } from '@axe/features/replay/replay-video-preview/replay-video-preview.component';
+import { ReplayWatchPanelComponent } from '@axe/features/replay/replay-watch-panel/replay-watch-panel.component';
 import { ReplayEntryListComponent } from '@axe/features/replay/replay-workspace/replay-entry-list.component';
 import { ReplayRecordingListComponent } from '@axe/features/replay/replay-workspace/replay-recording-list.component';
 import { ReplayStageComponent } from '@axe/features/replay/replay-workspace/replay-stage.component';
@@ -48,6 +49,7 @@ const SIDE_BY_SIDE_PX = 660;
     ReplayScriptPanelComponent,
     ReplayVideoPanelComponent,
     ReplayVideoPreviewComponent,
+    ReplayWatchPanelComponent,
   ],
 })
 export class ReplayWorkspaceComponent {

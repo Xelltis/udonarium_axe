@@ -111,6 +111,17 @@ describe('laying a recording out as a video', () => {
       expect(line.durationMs).toBe(line.pages[0].durationMs + line.pages[1].durationMs);
     });
 
+    it('tells a name as another before the line is broken, so that one broken across two lines is told so too', () => {
+      const { text } = options();
+      const said = say(`${'あ'.repeat(18)}アキラです`);
+      const tell = (words: string) => words.replaceAll('アキラ', 'PL1');
+      const linesOf = (more: Partial<ReplayVideoTimelineOptions>) =>
+        (buildReplayVideoTimeline([said], options(more)).segments[0] as ReplayLineSegment).pages[0].lines;
+
+      expect(linesOf({}).join('/')).toBe(`${'あ'.repeat(18)}アキ/ラです`);
+      expect(linesOf({ text: { ...text, tell } }).join('')).toBe(`${'あ'.repeat(18)}PL1です`);
+    });
+
     it('leaves out what the room says of itself', () => {
       const timeline = buildReplayVideoTimeline(
         [say('@i18n:common.chat.logCleared:{}', { from: 'System' }), say('本題')],

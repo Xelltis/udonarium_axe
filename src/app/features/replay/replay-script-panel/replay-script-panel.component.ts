@@ -15,6 +15,7 @@ import { buildReplayStoryboard, ReplayShotPacing, ReplayShotScope } from '@axe/d
 import { ReplayEditorService } from '@axe/features/replay/replay-editor.service';
 import { renderReplayLogLine, toReplayLogLine } from '@axe/features/replay/replay-log-line';
 import { EMPTY_REPLAY_DICTIONARY, replayNamesAt } from '@axe/features/replay/replay-names';
+import { StaysInViewDirective } from '@axe/ui/directives/stays-in-view.directive';
 import { TranslocoModule } from '@jsverse/transloco';
 
 export const REPLAY_SCRIPT_FORMATS = [ReplayScriptFormat.Novel, ReplayScriptFormat.Script] as const;
@@ -29,7 +30,7 @@ export const REPLAY_SCRIPT_FORMATS = [ReplayScriptFormat.Novel, ReplayScriptForm
   changeDetection: ChangeDetectionStrategy.OnPush,
   selector: 'replay-script-panel',
   templateUrl: './replay-script-panel.component.html',
-  imports: [TranslocoModule],
+  imports: [TranslocoModule, StaysInViewDirective],
 })
 export class ReplayScriptPanelComponent {
   private readonly playback = inject(ReplayPlaybackService);

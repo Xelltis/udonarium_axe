@@ -7694,6 +7694,25 @@
           "save": "Save summary",
           "hint": "Save this summary as Markdown"
         }
+      },
+      "watch": {
+        "title": "Show",
+        "hint": "Makes a page anybody can watch by one link",
+        "what": "Writes a file that holds only what a guest could see. Whispers, what only the GM saw and what was kept hidden are not in it. Put it somewhere and hand its link round, and anybody can watch it without using Axe.",
+        "renaming": "Tell the participants by other names",
+        "toldAs": "Name to tell “{{name}}” by",
+        "guest": "Guest",
+        "withSound": "Put the sound in too",
+        "soundHint": "The files of the music and the effects go in as they are. Use only those you may hand round.",
+        "write": "Make the file",
+        "writing": "Making it… {{percent}}%",
+        "written": "Made ({{size}} MB). Put it on GitHub Pages or the like.",
+        "failed": "The file to show could not be made",
+        "address": "URL of where you put it",
+        "badAddress": "Enter a URL that begins with https://",
+        "copy": "Copy the link to watch it",
+        "copied": "The link was copied",
+        "notCopied": "It could not be copied"
       }
     },
     "ambience": {
@@ -10172,8 +10191,8 @@
         },
         "replay": {
           "name": "Session log (replay)",
-          "summary": "Records what happens at the table, to read back, play again, edit and write out as a video.",
-          "keywords": "replay log record video MP4 playback"
+          "summary": "Records what happens at the table, to read back, play again, edit, write out as a video or show by a link.",
+          "keywords": "replay log record video MP4 playback share publish link"
         },
         "mapImport": {
           "name": "Bringing in map files",
@@ -17009,6 +17028,35 @@
       "missing": "Passed over, as not found: {{names}}",
       "join": ", ",
       "noVoters": "The vote was not begun, as there is no player to answer it"
+    },
+    "watch": {
+      "ask": "Watch this replay?",
+      "askHint": "It is read from {{site}}. Nothing is connected to until you press.",
+      "show": "Watch",
+      "fetching": "Reading… {{size}} MB",
+      "failed": "The replay could not be opened",
+      "play": "Play",
+      "pause": "Pause",
+      "time": "Position",
+      "speed": "Speed",
+      "marks": "Marks",
+      "sound": "Sound",
+      "full": "Full screen",
+      "style": {
+        "novel": "Novel",
+        "tabletop": "Table"
+      },
+      "problem": {
+        "blocked": "{{site}} does not let other sites read it, or cannot be reached.",
+        "gone": "{{site}} no longer has this file.",
+        "refused": "{{site}} did not hand the file over.",
+        "tooLarge": "The file is too large.",
+        "none": "This file is no replay made to be shown.",
+        "newer": "This replay was made by a newer version of Axe. Load this page again.",
+        "unusable": "The link is not right.",
+        "release": "A browser cannot read a file in a GitHub release. Ask its maker to put it on GitHub Pages or the like.",
+        "broken": "The file was cut short or is damaged."
+      }
     }
   },
   "app": {

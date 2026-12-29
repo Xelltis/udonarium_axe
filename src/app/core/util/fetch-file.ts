@@ -20,11 +20,32 @@ export interface FetchFileOptions {
   readonly onProgress?: (received: number) => void;
 }
 
+export interface StreamFileOptions extends Omit<FetchFileOptions, 'onProgress'> {
+  /** Given each stretch of the file as it comes in, with how much has come so far. */
+  readonly onBytes: (bytes: Uint8Array<ArrayBuffer>, received: number) => void;
+}
+
 /**
  * Fetches a file of another site as it is, telling that site nothing of this page or of who reads it: no cookies go
  * along and no referrer. Rejects with a {@link FetchFileError}, or as aborted where it was called off.
  */
-export async function fetchFile(url: string, { maxBytes, signal, onProgress }: FetchFileOptions): Promise<Blob> {
+export async function fetchFile(url: string, { onProgress, ...options }: FetchFileOptions): Promise<Blob> {
+  const parts: Uint8Array<ArrayBuffer>[] = [];
+  const type = await streamFile(url, {
+    ...options,
+    onBytes: (bytes, received) => {
+      parts.push(bytes);
+      onProgress?.(received);
+    },
+  });
+  return new Blob(parts, { type });
+}
+
+/**
+ * Fetches a file as {@link fetchFile} does and hands it on as it comes in, for what can be begun on before the last of
+ * it is here. Answers what kind of file the site says it is. What the reader of its bytes throws ends the fetching.
+ */
+export async function streamFile(url: string, { maxBytes, signal, onBytes }: StreamFileOptions): Promise<string> {
   let response: Response;
   try {
     response = await fetch(url, { signal, credentials: 'omit', referrerPolicy: 'no-referrer' });
@@ -38,22 +59,25 @@ export async function fetchFile(url: string, { maxBytes, signal, onProgress }: F
     await response.body?.cancel();
     throw new FetchFileError('tooLarge');
   }
-  const parts: Uint8Array<ArrayBuffer>[] = [];
-  let received = 0;
   const reader = response.body?.getReader();
-  try {
-    for (let part = await reader?.read(); part && !part.done; part = await reader?.read()) {
-      received += part.value.byteLength;
-      if (received > maxBytes) {
-        await reader?.cancel();
-        throw new FetchFileError('tooLarge');
-      }
-      parts.push(part.value);
-      onProgress?.(received);
+  const next = async () => {
+    try {
+      return await reader?.read();
+    } catch (reason) {
+      if (signal?.aborted) throw reason;
+      throw new FetchFileError('blocked');
     }
-  } catch (reason) {
-    if (signal?.aborted || reason instanceof FetchFileError) throw reason;
-    throw new FetchFileError('blocked');
+  };
+  let received = 0;
+  for (let part = await next(); part && !part.done; part = await next()) {
+    received += part.value.byteLength;
+    try {
+      if (received > maxBytes) throw new FetchFileError('tooLarge');
+      onBytes(part.value, received);
+    } catch (reason) {
+      await reader?.cancel();
+      throw reason;
+    }
   }
-  return new Blob(parts, { type: response.headers.get('content-type') ?? '' });
+  return response.headers.get('content-type') ?? '';
 }

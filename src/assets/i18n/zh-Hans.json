@@ -7694,6 +7694,25 @@
           "save": "导出汇总",
           "hint": "把这个画面的汇总以Markdown保存"
         }
+      },
+      "watch": {
+        "title": "展示",
+        "hint": "做成一个链接就能让任何人观看的页面",
+        "what": "生成只包含旁观者可见内容的文件。悄悄话、仅GM可见的内容和隐藏的内容都不会放入。放到某处并分享链接后，不使用Axe的人也能直接观看。",
+        "renaming": "替换参加者的名字",
+        "toldAs": "代替“{{name}}”的名字",
+        "guest": "旁观",
+        "withSound": "同时放入声音",
+        "soundHint": "BGM和音效文件会原样放入，请只使用可以分发的音源。",
+        "write": "生成文件",
+        "writing": "正在生成… {{percent}}%",
+        "written": "已生成（{{size}}MB）。请放到GitHub Pages等处。",
+        "failed": "无法生成展示用文件",
+        "address": "存放位置的URL",
+        "badAddress": "请输入以https://开头的URL",
+        "copy": "复制观看链接",
+        "copied": "已复制链接",
+        "notCopied": "无法复制"
       }
     },
     "ambience": {
@@ -10172,8 +10191,8 @@
         },
         "replay": {
           "name": "跑团记录（回放）",
-          "summary": "记录桌面上发生的事，可以重读、播放、编辑并导出为视频。",
-          "keywords": "回放 记录 录制 视频 MP4"
+          "summary": "记录桌面上发生的事，可以重读、播放、编辑、导出为视频，或用链接给别人看。",
+          "keywords": "回放 记录 录制 视频 MP4 公开 分享 链接"
         },
         "mapImport": {
           "name": "导入地图文件",
@@ -17009,6 +17028,35 @@
       "missing": "因为找不到而跳过：{{names}}",
       "join": "、",
       "noVoters": "没有可以回答的PL，因此未开始投票"
+    },
+    "watch": {
+      "ask": "要观看回放吗",
+      "askHint": "将从{{site}}读取。按下之前不会连接任何地方。",
+      "show": "观看",
+      "fetching": "正在读取… {{size}}MB",
+      "failed": "无法打开回放",
+      "play": "播放",
+      "pause": "暂停",
+      "time": "播放位置",
+      "speed": "速度",
+      "marks": "标记",
+      "sound": "播放声音",
+      "full": "全屏",
+      "style": {
+        "novel": "小说",
+        "tabletop": "桌面"
+      },
+      "problem": {
+        "blocked": "{{site}}不允许其他网站读取，或无法连接。",
+        "gone": "{{site}}上已经没有这个文件。",
+        "refused": "{{site}}没有提供这个文件。",
+        "tooLarge": "文件太大。",
+        "none": "这个文件不是展示用的回放。",
+        "newer": "这是用新版本Axe制作的回放，请重新加载此页面。",
+        "unusable": "链接不正确。",
+        "release": "浏览器无法读取放在GitHub发行版中的文件。请让制作者改放到GitHub Pages等处。",
+        "broken": "文件不完整或已损坏。"
+      }
     }
   },
   "app": {

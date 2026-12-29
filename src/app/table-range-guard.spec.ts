@@ -61,6 +61,7 @@ const WINDOW_SIZE_READERS: Readonly<Record<string, string>> = {
   'features/tabletop/game-table/table-mouse-gesture.ts':
     'scrolls a page of the wheel by the height of the window, as the browser counts a page',
   'features/visual-novel/visual-novel-overlay/visual-novel-overlay.component.ts': 'covers the whole screen',
+  'features/watch/watch-page/watch-page.component.ts': 'is a page of its own, with no table and no docks',
   'ui/anchored-popover.ts': 'keeps a pop-up on the screen',
   'ui/components/button-guide/button-guide.component.ts':
     'writes the names beside the menu button where the screen has room',
@@ -72,6 +73,7 @@ const WINDOW_SIZE_READERS: Readonly<Record<string, string>> = {
     'draws the pop-up of portraits out to the edge of the screen',
   'ui/components/shortcut-sheet/shortcut-sheet.component.ts': 'opens a sheet over the screen',
   'ui/components/ui-panel/panel-content-fit.ts': 'widens the window of its own a panel was taken out into',
+  'ui/directives/stays-in-view.directive.ts': 'keeps what opens beside a button on the screen',
   'ui/directives/text-tooltip.directive.ts': 'keeps a tooltip on the screen',
   'ui/near-rows/near-rows.ts': 'draws first the rows of a long list the window leaves in sight',
 };

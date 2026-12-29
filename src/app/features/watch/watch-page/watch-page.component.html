@@ -1,0 +1,167 @@
+<main #stage class="flex size-full flex-col bg-[#07080d]">
+  @switch (state().at) {
+    @case ('showing') {
+      <div class="relative min-h-0 flex-1 overflow-hidden">
+        <canvas
+          #canvas
+          class="absolute inset-0 size-full cursor-pointer object-contain"
+          role="img"
+          data-testid="watch-canvas"
+          [width]="size().width"
+          [height]="size().height"
+          [attr.aria-label]="title()"
+          (click)="toggle()"
+        ></canvas>
+        <p class="sr-only" aria-live="polite" data-testid="watch-said">{{ isPlaying() ? said() : '' }}</p>
+        @if (isUnbegun()) {
+          <button
+            type="button"
+            class="absolute top-3/4 left-1/2 m-0 flex size-20 -translate-1/2 cursor-pointer items-center justify-center rounded-full border-0 bg-white p-0 text-[#12141d] hover:bg-white/90 hover:shadow-none"
+            data-testid="watch-play"
+            [attr.aria-label]="'feature.watch.play' | transloco"
+            (click)="toggle()"
+          >
+            <i class="material-icons text-[48px]!" aria-hidden="true">play_arrow</i>
+          </button>
+        }
+        @if (areMarksOpen()) {
+          <ul
+            class="absolute right-3 bottom-3 m-0 flex max-h-[70%] w-72 max-w-[calc(100%-24px)] list-none flex-col overflow-y-auto rounded-xl bg-[#12141d]/95 p-1.5"
+            data-testid="watch-marks"
+          >
+            @for (mark of marks(); track mark.at) {
+              <li>
+                <button
+                  type="button"
+                  class="m-0 flex min-h-11 w-full cursor-pointer items-center gap-3 rounded-lg border-0 bg-transparent px-3 text-left text-[14px] text-white hover:bg-white/10 hover:shadow-none"
+                  (click)="goTo(mark.at)"
+                >
+                  <span class="min-w-0 flex-1 wrap-anywhere">{{ mark.name }}</span>
+                </button>
+              </li>
+            }
+          </ul>
+        }
+      </div>
+      <div class="flex shrink-0 flex-col gap-1 bg-[#0d0f17] px-3 pt-2 pb-[max(8px,env(safe-area-inset-bottom))]">
+        <input
+          type="range"
+          name="watch-time"
+          min="0"
+          step="100"
+          class="m-0 w-full cursor-pointer accent-[#7cc7ff]"
+          data-testid="watch-time"
+          [max]="duration()"
+          [value]="time()"
+          [attr.aria-label]="'feature.watch.time' | transloco"
+          (input)="seek($any($event.target).valueAsNumber)"
+        />
+        <div class="flex flex-wrap items-center gap-x-1 gap-y-0.5">
+          <button
+            type="button"
+            class="m-0 flex size-11 cursor-pointer items-center justify-center rounded-lg border-0 bg-transparent p-0 text-white hover:bg-white/10 hover:shadow-none"
+            data-testid="watch-toggle"
+            [attr.aria-label]="(isPlaying() ? 'feature.watch.pause' : 'feature.watch.play') | transloco"
+            (click)="toggle()"
+          >
+            <i class="material-icons text-[26px]!" aria-hidden="true">{{ isPlaying() ? 'pause' : 'play_arrow' }}</i>
+          </button>
+          <span class="text-[13px] text-white/80 tabular-nums" data-testid="watch-clock">{{ clock() }}</span>
+          <span class="flex-1"></span>
+          <span class="flex items-center gap-1 max-sm:order-last max-sm:w-full max-sm:justify-between">
+            @if (styles().length > 1) {
+              <span class="flex overflow-hidden rounded-lg border border-solid border-white/25" role="group">
+                @for (one of styles(); track one) {
+                  <button
+                    type="button"
+                    class="m-0 min-h-9 cursor-pointer rounded-none border-0 bg-transparent px-3 text-[13px] text-white hover:bg-white/10 hover:shadow-none aria-pressed:bg-white aria-pressed:text-[#12141d]"
+                    [attr.data-testid]="'watch-style-' + one"
+                    [attr.aria-pressed]="style() === one"
+                    (click)="setStyle(one)"
+                  >
+                    {{ 'feature.watch.style.' + one | transloco }}
+                  </button>
+                }
+              </span>
+            }
+            <select
+              name="watch-speed"
+              class="m-0 min-h-9 cursor-pointer rounded-lg border border-solid border-white/25 bg-[#12141d] px-2 text-[13px] text-white"
+              data-testid="watch-speed"
+              [attr.aria-label]="'feature.watch.speed' | transloco"
+              (change)="speed.set(+$any($event.target).value)"
+            >
+              @for (one of speeds; track one) {
+                <option [value]="one" [selected]="one === speed()">×{{ one }}</option>
+              }
+            </select>
+          </span>
+          @if (marks().length > 0) {
+            <button
+              type="button"
+              class="m-0 flex size-11 cursor-pointer items-center justify-center rounded-lg border-0 bg-transparent p-0 text-white hover:bg-white/10 hover:shadow-none"
+              data-testid="watch-marks-toggle"
+              [attr.aria-expanded]="areMarksOpen()"
+              [attr.aria-label]="'feature.watch.marks' | transloco"
+              (click)="areMarksOpen.set(!areMarksOpen())"
+            >
+              <i class="material-icons text-[24px]!" aria-hidden="true">list</i>
+            </button>
+          }
+          @if (hasSound()) {
+            <button
+              type="button"
+              class="m-0 flex size-11 cursor-pointer items-center justify-center rounded-lg border-0 bg-transparent p-0 text-white hover:bg-white/10 hover:shadow-none"
+              data-testid="watch-sound"
+              [attr.aria-pressed]="isSounding()"
+              [attr.aria-label]="'feature.watch.sound' | transloco"
+              (click)="toggleSound()"
+            >
+              <i class="material-icons text-[24px]!" aria-hidden="true">{{
+                isSounding() ? 'volume_up' : 'volume_off'
+              }}</i>
+            </button>
+          }
+          <button
+            type="button"
+            class="m-0 flex size-11 cursor-pointer items-center justify-center rounded-lg border-0 bg-transparent p-0 text-white hover:bg-white/10 hover:shadow-none"
+            data-testid="watch-full"
+            [attr.aria-label]="'feature.watch.full' | transloco"
+            (click)="toggleFull()"
+          >
+            <i class="material-icons text-[24px]!" aria-hidden="true">fullscreen</i>
+          </button>
+        </div>
+      </div>
+    }
+    @default {
+      <section class="m-auto flex w-[min(420px,calc(100%-32px))] flex-col items-center gap-4 p-6 text-center">
+        @switch (state().at) {
+          @case ('asking') {
+            <h1 class="m-0 text-[22px]/snug font-bold">{{ 'feature.watch.ask' | transloco }}</h1>
+            <p class="m-0 text-sm/relaxed text-white/80">{{ 'feature.watch.askHint' | transloco: { site } }}</p>
+            <button
+              type="button"
+              class="m-0 min-h-12 cursor-pointer rounded-xl border-0 bg-white px-8 text-[16px] font-bold text-[#12141d] hover:bg-white/90 hover:shadow-none"
+              data-testid="watch-show"
+              (click)="show()"
+            >
+              {{ 'feature.watch.show' | transloco }}
+            </button>
+          }
+          @case ('fetching') {
+            <p class="m-0 text-[16px]" role="status" data-testid="watch-fetching">
+              {{ 'feature.watch.fetching' | transloco: { size: (received() / 1048576).toFixed(1) } }}
+            </p>
+          }
+          @case ('failed') {
+            <h1 class="m-0 text-xl/snug font-bold">{{ 'feature.watch.failed' | transloco }}</h1>
+            <p class="m-0 text-sm/relaxed text-white/80" role="alert" data-testid="watch-problem">
+              {{ 'feature.watch.problem.' + problem() | transloco: { site } }}
+            </p>
+          }
+        }
+      </section>
+    }
+  }
+</main>

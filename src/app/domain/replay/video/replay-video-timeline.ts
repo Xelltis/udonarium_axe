@@ -58,6 +58,8 @@ export interface ReplayVideoText {
   lang: string;
   /** What a line the room wrote of itself (packed as `@i18n:`) says in that language. */
   decode(text: string): string;
+  /** How something said is told, where the video tells names as others; as it was said when absent. */
+  tell?(said: string): string;
   /** A fixed phrase of the video, such as the name of a round. */
   t(key: string, params?: Record<string, unknown>): string;
 }
@@ -547,7 +549,8 @@ class TimelineBuilder {
     const code = String(field('vnEmote') ?? '');
     const raw = String(event.detail['text'] ?? '');
     const isSystem = String(event.detail['from'] ?? '') === SYSTEM_SENDER;
-    const text = vnBodyOf(code, isSystem ? this.options.text.decode(raw) : raw).trim();
+    const said = vnBodyOf(code, isSystem ? this.options.text.decode(raw) : raw).trim();
+    const text = this.options.text.tell?.(said) ?? said;
     const rawName = String(event.detail['name'] ?? '').trim();
     const name = isSystem ? this.options.text.decode(rawName) : rawName;
     const sendFrom = String(field('sendFrom') ?? '');

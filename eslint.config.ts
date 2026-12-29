@@ -119,6 +119,7 @@ const FEATURE_DEPENDENCIES: Record<string, readonly string[]> = {
   ],
   'visual-novel': ['character', 'chat'],
   vote: [],
+  watch: [],
   widgets: [],
 };
 
