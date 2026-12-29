@@ -33,7 +33,7 @@
     "@angular/router": "^22.3.4",
     "@angular/youtube-player": "^22.3.5",
     "@floating-ui/dom": "1.8.1",
-    "@fontsource/dotgothic16": "^5.3.2",
+    "@fontsource/dotgothic16": "^6.0.0",
     "@fontsource/mochiy-pop-one": "^5.3.1",
     "@fontsource/shippori-mincho": "^5.3.1",
     "@fontsource/yomogi": "^5.3.2",
