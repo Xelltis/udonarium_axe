@@ -13,7 +13,7 @@ test.describe('the chat editor on a phone', () => {
     const editor = pane.locator('chat-input');
     await expect(editor.locator('ng-select[name="send-from"]')).toBeVisible({ timeout: 20000 });
     await expect(editor.locator('ng-select[name="game-type"]')).toBeVisible();
-    await expect(editor.getByRole('button', { name: '?' })).toBeVisible();
+    await expect(editor.getByTestId('chat-input-dice-bot-help')).toBeVisible();
     await expect(editor.getByTestId('chat-input-avatar')).toBeVisible();
     const frame = editor.getByTestId('chat-input-frame');
     const edits = frame.getByTestId('chat-input-edits');
