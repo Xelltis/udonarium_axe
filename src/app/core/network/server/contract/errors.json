@@ -8,7 +8,7 @@
       "message": {
         "type": "error",
         "code": "protocol-mismatch",
-        "protocolVersion": 11
+        "protocolVersion": 12
       }
     },
     {
@@ -18,7 +18,7 @@
       "message": {
         "type": "error",
         "code": "room-not-found",
-        "protocolVersion": 11
+        "protocolVersion": 12
       }
     },
     {
@@ -28,7 +28,7 @@
       "message": {
         "type": "error",
         "code": "room-full",
-        "protocolVersion": 11
+        "protocolVersion": 12
       }
     },
     {
@@ -38,7 +38,7 @@
       "message": {
         "type": "error",
         "code": "wrong-password",
-        "protocolVersion": 11
+        "protocolVersion": 12
       }
     },
     {
@@ -48,17 +48,17 @@
       "message": {
         "type": "error",
         "code": "hello-required",
-        "protocolVersion": 11
+        "protocolVersion": 12
       }
     },
     {
       "code": "bad-message",
-      "when": "MessagePack として読めない、展開すると 32MiB を超える、封筒の形が違う、または Axe の部屋の形のピア ID の頭が userId のダイジェストと合わない（ほかの人のピア ID を名乗った）",
+      "when": "MessagePack として読めない、展開すると 32MiB を超える、封筒の形が違う、または Axe の部屋の形のピア ID の頭が userId のダイジェストと合わない（ほかの人のピア ID を名乗った）。コードで入るスマホが、そのコードで入ったのではない席と同じピア ID を名乗ったときも",
       "retry": false,
       "message": {
         "type": "error",
         "code": "bad-message",
-        "protocolVersion": 11
+        "protocolVersion": 12
       }
     },
     {
@@ -68,7 +68,7 @@
       "message": {
         "type": "error",
         "code": "too-many-messages",
-        "protocolVersion": 11
+        "protocolVersion": 12
       }
     },
     {
@@ -78,17 +78,17 @@
       "message": {
         "type": "error",
         "code": "replaced",
-        "protocolVersion": 11
+        "protocolVersion": 12
       }
     },
     {
       "code": "unauthorized",
-      "when": "hello の accessToken が無効か期限切れ、または userId がトークンの userId と違う。リフレッシュトークンで組を替えてから、つなぎ直す。accessToken を付けずに acct_ で始まる userId（ログインした人のユーザー ID）や、この部屋にログインして入ったことのあるユーザー ID を名乗ったときも。同じ userId の人がログインして入ってきたら、その userId を名乗っていた見学の席もこれで閉じる",
+      "when": "hello の accessToken が無効か期限切れ、または userId がトークンの userId と違う。リフレッシュトークンで組を替えてから、つなぎ直す。accessToken を付けずに acct_ で始まる userId（ログインした人のユーザー ID）や、この部屋にログインして入ったことのあるユーザー ID を名乗ったときも。同じ userId の人がログインして入ってきたら、その userId を名乗っていた見学の席もこれで閉じる。コード（seat）で入ったスマホの userId を、ほかの人が名乗ったときも",
       "retry": true,
       "message": {
         "type": "error",
         "code": "unauthorized",
-        "protocolVersion": 11
+        "protocolVersion": 12
       }
     },
     {
@@ -98,7 +98,7 @@
       "message": {
         "type": "error",
         "code": "banned",
-        "protocolVersion": 11
+        "protocolVersion": 12
       }
     },
     {
@@ -108,7 +108,7 @@
       "message": {
         "type": "error",
         "code": "expelled",
-        "protocolVersion": 11
+        "protocolVersion": 12
       }
     },
     {
@@ -118,7 +118,7 @@
       "message": {
         "type": "error",
         "code": "room-deleted",
-        "protocolVersion": 11
+        "protocolVersion": 12
       }
     },
     {
@@ -128,7 +128,37 @@
       "message": {
         "type": "error",
         "code": "idle",
-        "protocolVersion": 11
+        "protocolVersion": 12
+      }
+    },
+    {
+      "code": "handheld-unknown",
+      "when": "コード（HandheldRequest）で入ろうとしたスマホの code を、だれも出していないか、期限が切れたか、取り消されている。2つ目の画面（screen）で、hello の userId がコードを出した人と違うときも。コードを出してよい席でない席が出したコードも、ここに入る",
+      "retry": false,
+      "message": {
+        "type": "error",
+        "code": "handheld-unknown",
+        "protocolVersion": 12
+      }
+    },
+    {
+      "code": "handheld-used",
+      "when": "スマホの読んだコードで、先に別のスマホ（違う pass）が入っている",
+      "retry": false,
+      "message": {
+        "type": "error",
+        "code": "handheld-used",
+        "protocolVersion": 12
+      }
+    },
+    {
+      "code": "handheld-gone",
+      "when": "部屋にいるスマホの入ったコードが、取り消されたか、読まれてから HANDHELD_PASS_SECONDS（24時間）が過ぎた",
+      "retry": false,
+      "message": {
+        "type": "error",
+        "code": "handheld-gone",
+        "protocolVersion": 12
       }
     }
   ]

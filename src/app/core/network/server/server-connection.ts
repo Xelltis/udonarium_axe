@@ -416,7 +416,12 @@ export class ServerConnection implements Connection {
     }
     if (this.handheld) credentials = null;
     const seatedAs = this.actsFor || (credentials?.userId ?? this.guestUserId(userId));
-    const peer = await this.makePeer(() => PeerContext.createRoom(seatedAs, roomId, roomName, ''));
+    const code = this.handheld?.code;
+    const peer = await this.makePeer(() =>
+      code
+        ? PeerContext.createPhone(seatedAs, roomId, roomName, code)
+        : PeerContext.createRoom(seatedAs, roomId, roomName, '')
+    );
     if (!peer || this.stopped) return;
     peer.password = password;
     this.me = peer;

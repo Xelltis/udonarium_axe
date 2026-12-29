@@ -32,8 +32,8 @@ type Room = keyof typeof visibility.rooms;
 
 /** How the server shows an object to a viewer, by the fixture: as it is unless a case says otherwise. */
 function kindFor(room: Room, identifier: string, viewer: Viewer): string {
-  const found = visibility.cases.find((entry) => entry.room === room && entry.identifier === identifier);
-  return found ? found.expect[viewer] : 'full';
+  const said = visibility.cases.filter((entry) => entry.room === room && entry.identifier === identifier);
+  return said.map(({ expect: shown }) => shown[viewer]).find((kind) => kind !== undefined) ?? 'full';
 }
 
 /** An object kept back in part as the server describes it: a secret line, a die's face, a memo's words. */

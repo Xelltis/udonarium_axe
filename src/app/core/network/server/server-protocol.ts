@@ -15,7 +15,7 @@
  * hello at another version is refused with protocol-mismatch. Each time it is raised, whether the
  * version before it goes on SPOKEN_PROTOCOL_VERSIONS is decided by hand.
  */
-export const PROTOCOL_VERSION = 11;
+export const PROTOCOL_VERSION = 12;
 
 /**
  * The versions this client says hello at, newest first: PROTOCOL_VERSION, then the older ones it may
@@ -32,8 +32,10 @@ export const PROTOCOL_VERSION = 11;
  * Version 10 changed only what the server shows, but a server of 9 hands a light, a white board, an
  * ambience, a range, a ruler, an effect left standing or a loose card the master put out of sight to
  * every seat whole, so 9 is not on either. Version 11 added events (a GM having somebody leave the
- * room), and a server of 10 hands a clock kept to the game master to every seat, so 10 is not on, and
- * this client goes out together with the room server of 11.
+ * room), and a server of 10 hands a clock kept to the game master to every seat, so 10 is not on.
+ * Version 12 added envelopes (phones let in by a code, and browsers told of a room while its page is
+ * closed) and events between seats that a server of 11 hands to everybody, the back of a handout among
+ * them, so 11 is not on either, and this client goes out together with the room server of 12.
  */
 export const SPOKEN_PROTOCOL_VERSIONS: readonly number[] = [PROTOCOL_VERSION];
 
@@ -175,6 +177,25 @@ export interface HandheldRequest {
   way: HandheldWay;
   on: boolean;
 }
+
+/** The longest word a phone makes up to be known by. */
+export const MAX_HANDHELD_PASS_LENGTH = 128;
+/** How many codes for phones one person may have out at once, those read included. */
+export const MAX_HANDHELD_CODES = 20;
+/** How long a code nobody has read lets a phone in, in seconds. */
+export const HANDHELD_CODE_SECONDS = 15 * 60;
+/** How long a code that was read goes on letting its phone in, in seconds from the first time. */
+export const HANDHELD_PASS_SECONDS = 24 * 60 * 60;
+/** How long somebody waits between one safety signal and the next, in seconds; one sent sooner reaches nobody. */
+export const SAFETY_SIGNAL_SECONDS = 30;
+/** The longest address of a browser's push service. */
+export const MAX_PUSH_ENDPOINT_LENGTH = 2048;
+/** How many browsers one person may be told of a room at. */
+export const MAX_PUSH_ADDRESSES = 5;
+/** How many notices one room sends one person in an hour; the rest are told of in one. */
+export const MAX_PUSHES_PER_HOUR = 10;
+/** The longest words of a line a notice carries. */
+export const MAX_PUSH_WORDS_LENGTH = 80;
 
 /** What somebody may be told of while their page is closed. */
 export type PushKind = 'turn' | 'whisper' | 'called' | 'asked';
@@ -587,6 +608,9 @@ export const ERROR_CODES = [
   'expelled',
   'room-deleted',
   'idle',
+  'handheld-unknown',
+  'handheld-used',
+  'handheld-gone',
 ] as const;
 
 export type ErrorCode = (typeof ERROR_CODES)[number];

@@ -11,6 +11,7 @@ import {
   type SafetySignal,
   safetySignaled$,
 } from '@axe/core/event/domain-events';
+import { Network } from '@axe/core/network/network';
 import { ObjectStore } from '@axe/core/sync/object-store';
 import { Config } from '@axe/domain/peer/config';
 import { PeerCursor } from '@axe/domain/peer/peer-cursor';
@@ -139,7 +140,9 @@ export class SafetyService {
 
   /** Whether this seat may take a line off: the game master any, and anyone else what they wrote just now. */
   mayTakeOff(line: SafetyLine): boolean {
-    return this.permission.isGameMaster() || (this.written().has(line.identifier) && this.mayWrite());
+    if (this.permission.isGameMaster()) return true;
+    // A room server keeps no word of who wrote which, and leaves taking one off to the game master.
+    return Network.transport !== 'server' && this.written().has(line.identifier) && this.mayWrite();
   }
 
   takeOff(line: SafetyLine): void {

@@ -1,5 +1,5 @@
 {
-  "description": "見え方の期待値。objects を部屋に置いたとき、viewer から identifier がどう見えるか（full：そのまま、masked：一部を伏せる、shell：伏せた物の殻だけを届ける、hidden：届けない、pending：親や発言がまだ無く、だれにも届けない）。ObjectNode の SyncVar は syncData.attributes に入る",
+  "description": "見え方の期待値。objects を部屋に置いたとき、viewer から identifier がどう見えるか（full：そのまま、masked：一部を伏せる、shell：伏せた物の殻だけを届ける、hidden：届けない、pending：親や発言がまだ無く、だれにも届けない）。ObjectNode の SyncVar は syncData.attributes に入る。gmPhone と ownerPhone は、gm と owner が2つ目の画面にしているスマホ",
   "viewers": {
     "gm": {
       "userId": "u-gm",
@@ -20,6 +20,14 @@
     "impostor": {
       "userId": "@char1",
       "role": "guest"
+    },
+    "gmPhone": {
+      "userId": "u-gm",
+      "role": "gm"
+    },
+    "ownerPhone": {
+      "userId": "u-owner",
+      "role": "pl"
     }
   },
   "rooms": {
@@ -1657,6 +1665,88 @@
           }
         }
       }
+    ],
+    "handoutRole": [
+      {
+        "aliasName": "handout-role",
+        "identifier": "role1",
+        "majorVersion": 1,
+        "minorVersion": 0.5,
+        "syncData": {
+          "name": "記者",
+          "front": "あなたは事件を追う記者だ",
+          "imageIdentifier": "",
+          "order": 1,
+          "seat": "u-owner",
+          "seatName": "Kai",
+          "dealtAt": 1792000000000,
+          "hasBack": true,
+          "isTold": false,
+          "told": "",
+          "toldImageIdentifier": "",
+          "isOpen": false
+        }
+      }
+    ],
+    "stagePlan": [
+      {
+        "aliasName": "stage-plan",
+        "identifier": "plan1",
+        "majorVersion": 1,
+        "minorVersion": 0.5,
+        "syncData": {
+          "steps": "[]",
+          "now": "",
+          "endsAt": 0,
+          "pausedLeft": -1,
+          "runner": "",
+          "tellsTalks": true,
+          "talkTabs": ""
+        }
+      }
+    ],
+    "safetyLine": [
+      {
+        "aliasName": "safety-line",
+        "identifier": "line1",
+        "majorVersion": 1,
+        "minorVersion": 0.5,
+        "syncData": {
+          "words": "虫の大写し",
+          "treatment": "avoid"
+        }
+      }
+    ],
+    "schedule": [
+      {
+        "aliasName": "schedule-poll",
+        "identifier": "poll1",
+        "majorVersion": 1,
+        "minorVersion": 0.5,
+        "syncData": {
+          "attributes": {
+            "title": "次回",
+            "dates": "[]",
+            "starter": "u-owner",
+            "settled": "",
+            "askedAt": 1792000000000
+          }
+        }
+      },
+      {
+        "aliasName": "schedule-answer",
+        "identifier": "answer1",
+        "majorVersion": 1,
+        "minorVersion": 0.5,
+        "syncData": {
+          "parentIdentifier": "poll1",
+          "attributes": {
+            "userId": "u-owner",
+            "name": "Kai",
+            "marks": "{}"
+          }
+        }
+      }
     ]
   },
   "cases": [
@@ -2260,6 +2350,96 @@
         "owner": "full",
         "player": "full",
         "guest": "full"
+      }
+    },
+    {
+      "room": "handoutRole",
+      "identifier": "role1",
+      "expect": {
+        "gm": "full",
+        "owner": "full",
+        "player": "full",
+        "guest": "full"
+      }
+    },
+    {
+      "room": "stagePlan",
+      "identifier": "plan1",
+      "expect": {
+        "gm": "full",
+        "owner": "full",
+        "player": "full",
+        "guest": "full"
+      }
+    },
+    {
+      "room": "safetyLine",
+      "identifier": "line1",
+      "expect": {
+        "gm": "full",
+        "owner": "full",
+        "player": "full",
+        "guest": "full"
+      }
+    },
+    {
+      "room": "schedule",
+      "identifier": "poll1",
+      "expect": {
+        "gm": "full",
+        "owner": "full",
+        "player": "full",
+        "guest": "full"
+      }
+    },
+    {
+      "room": "schedule",
+      "identifier": "answer1",
+      "expect": {
+        "gm": "full",
+        "owner": "full",
+        "player": "full",
+        "guest": "full"
+      }
+    },
+    {
+      "room": "handCard",
+      "identifier": "front1",
+      "expect": {
+        "gmPhone": "full",
+        "ownerPhone": "full"
+      }
+    },
+    {
+      "room": "npcHandCard",
+      "identifier": "front1",
+      "expect": {
+        "gmPhone": "full",
+        "ownerPhone": "hidden"
+      }
+    },
+    {
+      "room": "whisperInChosenReadersTab",
+      "identifier": "line1",
+      "expect": {
+        "gmPhone": "hidden",
+        "ownerPhone": "full"
+      }
+    },
+    {
+      "room": "gmPreparations",
+      "identifier": "handout",
+      "expect": {
+        "gmPhone": "full",
+        "ownerPhone": "hidden"
+      }
+    },
+    {
+      "room": "masterClock",
+      "identifier": "clock1",
+      "expect": {
+        "gmPhone": "full",
+        "ownerPhone": "hidden"
       }
     }
   ]

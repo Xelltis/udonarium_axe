@@ -167,4 +167,22 @@ describe('PeerContext', () => {
       expect(id).toMatch(/^test-[0-9a-zA-Z]{2}$/);
     });
   });
+
+  it('has a phone let in by a code stand for a seat of its user, apart from it and from any other phone', async () => {
+    const seat = await PeerContext.createRoom('user', 'Ab3', '長い旅', '');
+    const [one, again, other] = await Promise.all(
+      ['code-1', 'code-1', 'code-2'].map((code) => PeerContext.createPhone('user', 'Ab3', '長い旅', code))
+    );
+    expect(one.peerId).toMatch(new RegExp(`^${seat.peerId}[0-9A-Za-z]{7}$`));
+    expect(again.peerId).toBe(one.peerId);
+    expect(other.peerId).not.toBe(one.peerId);
+    expect([one.userId, one.roomId, one.roomName]).toEqual(['user', 'Ab3', '長い旅']);
+  });
+
+  it('knows the peer id of somebody else in its room, from a phone in it as well', async () => {
+    const mina = await PeerContext.createRoom('mina', 'Ab3', '長い旅', '');
+    const seat = await PeerContext.createRoom('user', 'Ab3', '長い旅', '');
+    const phone = await PeerContext.createPhone('user', 'Ab3', '長い旅', 'code-1');
+    expect([await seat.seatOf('mina'), await phone.seatOf('mina')]).toEqual([mina.peerId, mina.peerId]);
+  });
 });

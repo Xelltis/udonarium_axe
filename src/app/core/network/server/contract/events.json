@@ -1,5 +1,5 @@
 {
-  "description": "サーバーとのあいだだけで使うイベントの data の例。rollRequests はサーバーが振るもの（alike は同じ出目で相手ごとの式も振るもの）、invalidRollRequests は ROLL_REJECTED の invalid で断るもの（alike の1行でも形が違えば、全体を断る）。reasons は断る理由のすべて。authorityOnly はサーバーだけが送り、クライアントから来ても届けないもの。transcriptionLine はサーバーが文字起こしから書く発言の例（attributes.transcription は話した席のピアID）。transcriptionRefusals と transcriptionStops は、文字起こしを変えなかった理由と、サーバーが自分で切った理由のすべて。expelRequest は GM が人を退室させる頼み（bar が true なら、また入れなくする）、expelRejected はそれを断ったとき、expelRejectReasons はその理由のすべて。admitRequest は入れなくした人をまた入れるようにする頼み。barredMembers は GM の席にだけ送る、入れなくした人の今の一覧の全部（古い順。barredAt は Unix ミリ秒）、barredMembersNone はだれもいないときと、GM でなくなった席に送るもの",
+  "description": "サーバーとのあいだだけで使うイベントの data の例。rollRequests はサーバーが振るもの（alike は同じ出目で相手ごとの式も振るもの）、invalidRollRequests は ROLL_REJECTED の invalid で断るもの（alike の1行でも形が違えば、全体を断る）。reasons は断る理由のすべて。authorityOnly はサーバーだけが送り、クライアントから来ても届けないもの。transcriptionLine はサーバーが文字起こしから書く発言の例（attributes.transcription は話した席のピアID）。transcriptionRefusals と transcriptionStops は、文字起こしを変えなかった理由と、サーバーが自分で切った理由のすべて。expelRequest は GM が人を退室させる頼み（bar が true なら、また入れなくする）、expelRejected はそれを断ったとき、expelRejectReasons はその理由のすべて。admitRequest は入れなくした人をまた入れるようにする頼み。barredMembers は GM の席にだけ送る、入れなくした人の今の一覧の全部（古い順。barredAt は Unix ミリ秒）、barredMembersNone はだれもいないときと、GM でなくなった席に送るもの。safetySignals は安全の合図のすべて。relays は、席から席へ渡るイベント（SeatEvent）の期待値で、GM が objects を置いた部屋で、by の席が to（null なら宛先なし）へ送ると、reaches の席にだけ届く（空なら、だれにも届かない）。sendFrom は届いたイベントの送り主（by は送った席、@authority はサーバーで、その束の from も同じ）。without の席は部屋にいない",
   "authorityOnly": [
     "AUTHORITATIVE_OBJECT",
     "WITHDRAW_GAME_OBJECT",
@@ -275,5 +275,414 @@
     }
   },
   "transcriptionRefusals": ["not-game-master", "invalid", "unavailable", "limit"],
-  "transcriptionStops": ["limit", "tab-gone", "failed"]
+  "transcriptionStops": ["limit", "tab-gone", "failed"],
+  "safetySignals": ["stop", "soften", "rest"],
+  "relays": {
+    "seats": {
+      "gm": {
+        "userId": "u-gm",
+        "role": "gm"
+      },
+      "gm2": {
+        "userId": "u-gm2",
+        "role": "gm"
+      },
+      "owner": {
+        "userId": "u-owner",
+        "role": "pl"
+      },
+      "ownerPhone": {
+        "userId": "u-owner",
+        "role": "pl",
+        "handheld": "screen"
+      },
+      "player": {
+        "userId": "u-pl",
+        "role": "pl"
+      },
+      "guest": {
+        "userId": "u-guest",
+        "role": "guest"
+      }
+    },
+    "objects": [
+      {
+        "aliasName": "handout-role",
+        "identifier": "role1",
+        "majorVersion": 1,
+        "minorVersion": 0.5,
+        "syncData": {
+          "name": "記者",
+          "front": "あなたは事件を追う記者だ",
+          "imageIdentifier": "",
+          "order": 1,
+          "seat": "u-owner",
+          "seatName": "Kai",
+          "dealtAt": 1792000000000,
+          "hasBack": true,
+          "isTold": false,
+          "told": "",
+          "toldImageIdentifier": "",
+          "isOpen": false
+        }
+      }
+    ],
+    "cases": [
+      {
+        "name": "nobody is told who gave the safety signal, and whoever gave it does not get it back",
+        "by": "player",
+        "to": null,
+        "eventName": "SAFETY_SIGNAL",
+        "data": {
+          "signal": "stop"
+        },
+        "reaches": ["gm", "gm2", "owner", "ownerPhone", "guest"],
+        "sendFrom": "@authority"
+      },
+      {
+        "name": "the GM gives the safety signal",
+        "by": "gm",
+        "to": null,
+        "eventName": "SAFETY_SIGNAL",
+        "data": {
+          "signal": "rest"
+        },
+        "reaches": ["gm2", "owner", "ownerPhone", "player", "guest"],
+        "sendFrom": "@authority"
+      },
+      {
+        "name": "a guest gives no safety signal",
+        "by": "guest",
+        "to": null,
+        "eventName": "SAFETY_SIGNAL",
+        "data": {
+          "signal": "stop"
+        },
+        "reaches": [],
+        "sendFrom": "@authority"
+      },
+      {
+        "name": "a signal of no kind there is reaches nobody",
+        "by": "player",
+        "to": null,
+        "eventName": "SAFETY_SIGNAL",
+        "data": {
+          "signal": "shout"
+        },
+        "reaches": [],
+        "sendFrom": "@authority"
+      },
+      {
+        "name": "the GM has the table go on",
+        "by": "gm",
+        "to": null,
+        "eventName": "SAFETY_RESUME",
+        "data": {},
+        "reaches": ["gm2", "owner", "ownerPhone", "player", "guest"],
+        "sendFrom": "by"
+      },
+      {
+        "name": "a player does not have the table go on while a GM is there",
+        "by": "player",
+        "to": null,
+        "eventName": "SAFETY_RESUME",
+        "data": {},
+        "reaches": [],
+        "sendFrom": "by"
+      },
+      {
+        "name": "a player has the table go on where no GM is there",
+        "by": "player",
+        "to": null,
+        "eventName": "SAFETY_RESUME",
+        "data": {},
+        "reaches": ["owner", "ownerPhone", "guest"],
+        "sendFrom": "by",
+        "without": ["gm", "gm2"]
+      },
+      {
+        "name": "a guest does not have the table go on",
+        "by": "guest",
+        "to": null,
+        "eventName": "SAFETY_RESUME",
+        "data": {},
+        "reaches": [],
+        "sendFrom": "by",
+        "without": ["gm", "gm2"]
+      },
+      {
+        "name": "the GM asks everyone to read the lines",
+        "by": "gm",
+        "to": null,
+        "eventName": "SAFETY_LINES_ASKED",
+        "data": {},
+        "reaches": ["gm2", "owner", "ownerPhone", "player", "guest"],
+        "sendFrom": "by"
+      },
+      {
+        "name": "a player does not ask everyone to read the lines",
+        "by": "player",
+        "to": null,
+        "eventName": "SAFETY_LINES_ASKED",
+        "data": {},
+        "reaches": [],
+        "sendFrom": "by"
+      },
+      {
+        "name": "the GM hands a back to whoever has the role",
+        "by": "gm",
+        "to": "owner",
+        "eventName": "HANDOUT_BACK",
+        "data": {
+          "role": "role1",
+          "kept": {
+            "back": "あなたは犯人を見た",
+            "image": ""
+          }
+        },
+        "reaches": ["owner"],
+        "sendFrom": "by"
+      },
+      {
+        "name": "whoever has the role gives its back to a GM",
+        "by": "owner",
+        "to": "gm",
+        "eventName": "HANDOUT_BACK",
+        "data": {
+          "role": "role1",
+          "kept": {
+            "back": "あなたは犯人を見た",
+            "image": ""
+          }
+        },
+        "reaches": ["gm"],
+        "sendFrom": "by"
+      },
+      {
+        "name": "someone sends a back on to their own phone",
+        "by": "owner",
+        "to": "ownerPhone",
+        "eventName": "HANDOUT_BACK",
+        "data": {
+          "role": "role1",
+          "kept": {
+            "back": "あなたは犯人を見た",
+            "image": ""
+          }
+        },
+        "reaches": ["ownerPhone"],
+        "sendFrom": "by"
+      },
+      {
+        "name": "whoever has the role does not give its back to another player",
+        "by": "owner",
+        "to": "player",
+        "eventName": "HANDOUT_BACK",
+        "data": {
+          "role": "role1",
+          "kept": {
+            "back": "あなたは犯人を見た",
+            "image": ""
+          }
+        },
+        "reaches": [],
+        "sendFrom": "by"
+      },
+      {
+        "name": "a player without the role gives no back of it to a GM",
+        "by": "player",
+        "to": "gm",
+        "eventName": "HANDOUT_BACK",
+        "data": {
+          "role": "role1",
+          "kept": {
+            "back": "あなたは犯人を見た",
+            "image": ""
+          }
+        },
+        "reaches": [],
+        "sendFrom": "by"
+      },
+      {
+        "name": "a back addressed to nobody reaches nobody",
+        "by": "gm",
+        "to": null,
+        "eventName": "HANDOUT_BACK",
+        "data": {
+          "role": "role1",
+          "kept": {
+            "back": "あなたは犯人を見た",
+            "image": ""
+          }
+        },
+        "reaches": [],
+        "sendFrom": "by"
+      },
+      {
+        "name": "a GM gives another GM the whole of a role",
+        "by": "gm",
+        "to": "gm2",
+        "eventName": "HANDOUT_KEPT",
+        "data": {
+          "role": "role1",
+          "kept": {
+            "back": "あなたは犯人を見た",
+            "image": ""
+          }
+        },
+        "reaches": ["gm2"],
+        "sendFrom": "by"
+      },
+      {
+        "name": "a GM does not give a player the whole of a role",
+        "by": "gm",
+        "to": "owner",
+        "eventName": "HANDOUT_KEPT",
+        "data": {
+          "role": "role1",
+          "kept": {
+            "back": "あなたは犯人を見た",
+            "image": ""
+          }
+        },
+        "reaches": [],
+        "sendFrom": "by"
+      },
+      {
+        "name": "a player asks a GM for what they were handed",
+        "by": "player",
+        "to": "gm",
+        "eventName": "HANDOUT_ASKED",
+        "data": {},
+        "reaches": ["gm"],
+        "sendFrom": "by"
+      },
+      {
+        "name": "a guest asks for nothing",
+        "by": "guest",
+        "to": "gm",
+        "eventName": "HANDOUT_ASKED",
+        "data": {},
+        "reaches": [],
+        "sendFrom": "by"
+      },
+      {
+        "name": "a player chooses a role",
+        "by": "player",
+        "to": "gm",
+        "eventName": "HANDOUT_CHOSEN",
+        "data": {
+          "role": "role1"
+        },
+        "reaches": ["gm"],
+        "sendFrom": "by"
+      },
+      {
+        "name": "a player tells no other player which role they choose",
+        "by": "player",
+        "to": "owner",
+        "eventName": "HANDOUT_CHOSEN",
+        "data": {
+          "role": "role1"
+        },
+        "reaches": [],
+        "sendFrom": "by"
+      },
+      {
+        "name": "a guest chooses no role",
+        "by": "guest",
+        "to": "gm",
+        "eventName": "HANDOUT_CHOSEN",
+        "data": {
+          "role": "role1"
+        },
+        "reaches": [],
+        "sendFrom": "by"
+      },
+      {
+        "name": "the GM says how much is left of a step",
+        "by": "gm",
+        "to": null,
+        "eventName": "STAGE_LEFT",
+        "data": {
+          "step": "s1",
+          "left": 90000
+        },
+        "reaches": ["gm2", "owner", "ownerPhone", "player", "guest"],
+        "sendFrom": "by"
+      },
+      {
+        "name": "a player does not say how much is left of a step",
+        "by": "player",
+        "to": null,
+        "eventName": "STAGE_LEFT",
+        "data": {
+          "step": "s1",
+          "left": 90000
+        },
+        "reaches": [],
+        "sendFrom": "by"
+      },
+      {
+        "name": "a player asks a GM to draw apart with another",
+        "by": "player",
+        "to": "gm",
+        "eventName": "STAGE_TALK",
+        "data": {
+          "users": ["u-pl", "u-owner"]
+        },
+        "reaches": ["gm"],
+        "sendFrom": "by"
+      },
+      {
+        "name": "a player asks no player to draw apart",
+        "by": "player",
+        "to": "owner",
+        "eventName": "STAGE_TALK",
+        "data": {
+          "users": ["u-pl", "u-owner"]
+        },
+        "reaches": [],
+        "sendFrom": "by"
+      },
+      {
+        "name": "a phone says hello to the seat that showed its code",
+        "by": "ownerPhone",
+        "to": "owner",
+        "eventName": "HANDHELD_HELLO",
+        "data": {
+          "code": "7f3a9c1e5b2d4860",
+          "pass": "1d6c0b7e-93a2-4f58-b1c4-0a9e8d7c6b5a",
+          "userId": "u-owner"
+        },
+        "reaches": ["owner"],
+        "sendFrom": "by"
+      },
+      {
+        "name": "the seat that showed a code answers the phone",
+        "by": "owner",
+        "to": "ownerPhone",
+        "eventName": "HANDHELD_ANSWER",
+        "data": {
+          "isLetIn": true,
+          "reason": ""
+        },
+        "reaches": ["ownerPhone"],
+        "sendFrom": "by"
+      },
+      {
+        "name": "a phone's hello addressed to nobody reaches nobody",
+        "by": "ownerPhone",
+        "to": null,
+        "eventName": "HANDHELD_HELLO",
+        "data": {
+          "code": "7f3a9c1e5b2d4860",
+          "pass": "1d6c0b7e-93a2-4f58-b1c4-0a9e8d7c6b5a",
+          "userId": "u-owner"
+        },
+        "reaches": [],
+        "sendFrom": "by"
+      }
+    ]
+  }
 }

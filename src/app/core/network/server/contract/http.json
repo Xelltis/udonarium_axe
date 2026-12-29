@@ -1,5 +1,5 @@
 {
-  "description": "HTTP の要求と返事の例。サーバーのテストは、実際の返事が同じ形（キーと値の型）であることを確かめる。値は例。voice で始まるものは通話の口（/v1/rooms/:roomKey/voice/…）の例。中継する要求と答えは Realtime SFU のもの。speechRefusal は文字起こしに声を送る口（voice/speech）の断りかたの例",
+  "description": "HTTP の要求と返事の例。サーバーのテストは、実際の返事が同じ形（キーと値の型）であることを確かめる。値は例。voice で始まるものは通話の口（/v1/rooms/:roomKey/voice/…）の例。中継する要求と答えは Realtime SFU のもの。speechRefusal は文字起こしに声を送る口（voice/speech）の断りかたの例。createKeptRoomRequest・keptRoom・authConfigKept は置き卓のあるサーバーのもの、keptRoomsFull は置ける数を超えたとき（409）。pushNotice と pushNoticeWithWords は、ページを閉じている人のブラウザーが受け取る通知の中身（復号した JSON）",
   "createRoomRequest": {
     "name": "Friday table",
     "password": "s3cret"
@@ -184,5 +184,46 @@
     "error": "transcription-off",
     "errorCode": "transcription-off",
     "errorDescription": "Transcription is off"
+  },
+  "createKeptRoomRequest": {
+    "name": "Friday table",
+    "password": "s3cret",
+    "kept": true
+  },
+  "keptRoom": {
+    "room": {
+      "roomKey": "0123456789abcdef0123456789abcdef",
+      "roomId": "a1B",
+      "name": "Friday table",
+      "hasPassword": true,
+      "members": 3,
+      "kept": true,
+      "deletable": true
+    }
+  },
+  "keptRoomsFull": {
+    "error": "kept-rooms-full"
+  },
+  "authConfigKept": {
+    "providers": ["discord"],
+    "keptRooms": {
+      "days": 30
+    }
+  },
+  "pushNotice": {
+    "kind": "turn",
+    "room": "0123456789abcdef0123456789abcdef",
+    "roomName": "Friday table",
+    "by": "Kai",
+    "stop": "https://rooms.example.com/v1/rooms/0123456789abcdef0123456789abcdef/push/Zm9vYmFyYmF6cXV4Zm9vYmFyYmF6cXV4Zm9vYmFyYmE/stop"
+  },
+  "pushNoticeWithWords": {
+    "kind": "whisper",
+    "room": "0123456789abcdef0123456789abcdef",
+    "roomName": "Friday table",
+    "by": "Kai",
+    "stop": "https://rooms.example.com/v1/rooms/0123456789abcdef0123456789abcdef/push/Zm9vYmFyYmF6cXV4Zm9vYmFyYmF6cXV4Zm9vYmFyYmE/stop",
+    "words": "鍵は書斎の机の中です",
+    "more": 2
   }
 }

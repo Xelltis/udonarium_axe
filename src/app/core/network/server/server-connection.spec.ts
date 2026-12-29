@@ -2001,6 +2001,7 @@ describe('ServerConnection', () => {
     const [hello] = await socket.frames();
     expect(hello).toMatchObject({ userId: 'acct_host', handheld: { code: 'code-1', pass: 'mine' } });
     expect(hello).not.toHaveProperty('accessToken');
+    expect(connection.peerId).toMatch(/-[0-9A-Za-z]{7}$/);
   });
 
   it('tells of the kept role changed though the role stays, as a GM makes a seat that watches a guest', async () => {
