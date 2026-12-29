@@ -273,6 +273,18 @@
   } @error {
     <ng-container appReloadNotice />
   }
+  @defer (when safety.mayGive()) {
+    @if (safety.mayGive()) {
+      <safety-button />
+    }
+  } @error {
+    <ng-container appReloadNotice />
+  }
+  @defer (when safety.card(); prefetch when safety.isOn()) {
+    <safety-card />
+  } @error {
+    <ng-container appReloadNotice />
+  }
   <network-indicator
     class="pointer-events-none absolute top-0.75 right-0.75 z-9999 hidden size-7.5"
   ></network-indicator>

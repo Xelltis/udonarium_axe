@@ -10228,6 +10228,12 @@
           "summary": "Offers dates, has everyone answer ○, △ or ×, and settles when to play next. Goes to a calendar or Discord too.",
           "way": "“Next session” under roll call and vote, above the chat",
           "keywords": "schedule date calendar plan when next session poll"
+        },
+        "safety": {
+          "name": "Safety signal",
+          "summary": "Tells everyone you want to stop, without your name. Things to leave out can be agreed on beforehand.",
+          "way": "“Safety signal” under Game resources in the menu",
+          "keywords": "safety stop pause break lines veils x-card consent limits"
         }
       }
     },
@@ -16708,6 +16714,51 @@
       "asked": "Dates are offered for “{{title}}”. Answer under “Next session” in the menu",
       "settledSaid": "“{{title}}” is on {{date}}",
       "next": "Next: {{date}} ({{until}})"
+    },
+    "safety": {
+      "title": "Safety signal",
+      "mark": "Signal",
+      "button": "Give a safety signal",
+      "give": {
+        "stop": "I want to stop for now",
+        "soften": "Please go more lightly",
+        "rest": "I want a break"
+      },
+      "said": {
+        "stop": "Let’s stop for now",
+        "soften": "Let’s go a little more lightly",
+        "rest": "Let’s take a break"
+      },
+      "saidHint": {
+        "stop": "Somebody gave a signal. Move away from this scene without asking why.",
+        "soften": "Somebody gave a signal. Pass over this scene lightly, or move on.",
+        "rest": "Somebody gave a signal. Take a break at a good moment."
+      },
+      "noName": "Nobody’s screen shows who pressed it.",
+      "seeLines": "See the lines we drew",
+      "resume": "Go on",
+      "wait": "You can give another signal after 30 seconds",
+      "use": "Use the safety signal in this room",
+      "useHint": "Puts a “Signal” button at the edge of the screen of the GM and the players. The GM decides.",
+      "lines": "Lines drawn beforehand",
+      "linesHint": "Write what you would rather not meet, without your name. The GM and any player may write, and everyone can read.",
+      "treatmentLabel": "How to treat it",
+      "treatment": {
+        "avoid": "Leave out",
+        "veil": "Only hint at"
+      },
+      "wordsLabel": "What",
+      "wordsHint": "e.g. swarms of insects",
+      "add": "Add",
+      "none": "Nothing yet",
+      "takeOff": "Remove “{{words}}”",
+      "limits": "What cannot be hidden",
+      "limitsHint": "The name of whoever pressed it is on no screen, in no chat and in no recording. Somebody able to look into the network traffic could still find out, and at a table of two it is plain who did.",
+      "askToRead": "Ask everyone to read them",
+      "asked": "Please read the lines drawn beforehand",
+      "askedRead": "Read",
+      "askedAll": "Everyone was asked to read the lines",
+      "unaware": "{{names}} will see neither the button nor a signal, as they are on an older version of Axe."
     }
   },
   "app": {

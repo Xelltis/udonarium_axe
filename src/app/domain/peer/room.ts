@@ -27,6 +27,7 @@ import { PeerCursor } from '@axe/domain/peer/peer-cursor';
 import { ReloadCheck } from '@axe/domain/peer/reload-check';
 import { markLoadedWithheld } from '@axe/domain/peer/withheld-table';
 import { ProgressClock } from '@axe/domain/progress-clock/progress-clock';
+import { SafetyLine } from '@axe/domain/safety/safety-line';
 import { ScenarioText } from '@axe/domain/scenario-text/scenario-text';
 import { BoardScene } from '@axe/domain/scene/board-scene';
 import { SchedulePoll } from '@axe/domain/schedule/schedule-poll';
@@ -71,7 +72,7 @@ export class Room extends GameObject implements InnerXml {
    * card stacks, loose cards, dice, coins, cut-ins, dice tables, effect presets and effect fields, the room's
    * own sets of stamps with their pictures, the scenes and the scenario texts, the flags the switches
    * keep, the adventure the room is on, the dates asked about for the next session with what was said of
-   * them, and the stamps put on lines of chat.
+   * them, what the table agreed to leave out, and the stamps put on lines of chat.
    *
    * Cards inside a stack are written with their stack. Stamps are written only for lines still in the
    * chat, since those on a line that went with its tab answer nothing. What the master has put out of
@@ -111,6 +112,7 @@ export class Room extends GameObject implements InnerXml {
         .filter((clock) => !clock.masterOnly || PeerCursor.isMyselfGameMaster),
       ...ObjectStore.instance.getObjects(DungeonRun),
       ...ObjectStore.instance.getObjects(SchedulePoll),
+      ...ObjectStore.instance.getObjects(SafetyLine),
       ...ObjectStore.instance
         .getObjects(ChatReaction)
         .filter((reaction) => ObjectStore.instance.get(reaction.messageIdentifier) instanceof ChatMessage),
@@ -173,6 +175,7 @@ export class Room extends GameObject implements InnerXml {
       ...ObjectStore.instance.getObjects(ProgressClock),
       ...ObjectStore.instance.getObjects(DungeonRun),
       ...ObjectStore.instance.getObjects(SchedulePoll),
+      ...ObjectStore.instance.getObjects(SafetyLine),
       ...(bringsReactions ? ObjectStore.instance.getObjects(ChatReaction) : []),
     ];
 

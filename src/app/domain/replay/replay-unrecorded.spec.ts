@@ -4,6 +4,7 @@ describe('what a recording keeps out', () => {
   it('keeps out the tables of the minigames altogether, and nothing else', () => {
     expect(isUnrecordedAlias('chohan-table')).toBe(true);
     expect(isUnrecordedAlias('sicbo-table')).toBe(true);
+    expect(isUnrecordedAlias('safety-line')).toBe(true);
     expect(isUnrecordedAlias('character')).toBe(false);
     expect(isUnrecordedAlias('PeerCursor')).toBe(false);
   });

@@ -22,6 +22,7 @@ import { PeerHeartbeatEventHandlerService } from '@axe/features/lobby/peer-heart
 import { CutInEventHandlerService } from '@axe/features/media/cut-in-event-handler.service';
 import { MixEventHandlerService } from '@axe/features/media/mix-event-handler.service';
 import { PanelDockMemoryEventHandlerService } from '@axe/features/panels/panel-dock-memory-event-handler.service';
+import { SafetyLinesEventHandlerService } from '@axe/features/safety/safety-lines-event-handler.service';
 import { SwitchApproachEventHandlerService } from '@axe/features/tabletop/board-switch/switch-approach-event-handler.service';
 import { SwitchHeardEventHandlerService } from '@axe/features/tabletop/board-switch/switch-heard-event-handler.service';
 import { FogMemoryEventHandlerService } from '@axe/features/tabletop/fog-of-war/fog-memory-event-handler.service';
@@ -55,6 +56,7 @@ export const STARTED_BESIDE_MAIN = {
   movePlan: MovePlanEventHandlerService,
   ccfoliaRoomImport: CcfoliaRoomImportEventHandlerService,
   fogMemory: FogMemoryEventHandlerService,
+  safetyLines: SafetyLinesEventHandlerService,
   legacyScratchMaskMigrationService: LegacyScratchMaskMigrationService,
   skinService: SkinService,
 } satisfies StartedWithScreen;

@@ -30,7 +30,7 @@ describe('roomWithoutPeople', () => {
 
   it('leaves out what was put on lines of chat and a party on its way, and keeps the rest', () => {
     const xml = roomWithoutPeople(
-      `<room><chat-reaction userId="${AKIRA}"></chat-reaction><dungeon-run></dungeon-run><board-scene name="夜"></board-scene></room>`
+      `<room><chat-reaction userId="${AKIRA}"></chat-reaction><dungeon-run></dungeon-run><safety-line words="虫"></safety-line><board-scene name="夜"></board-scene></room>`
     );
 
     expect(xml).toBe('<room><board-scene name="夜"></board-scene></room>');

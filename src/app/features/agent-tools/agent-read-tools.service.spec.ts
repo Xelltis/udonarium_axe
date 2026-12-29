@@ -19,6 +19,7 @@ import { ImageTag } from '@axe/domain/media/image-tag';
 import { ImageTagLock } from '@axe/domain/media/image-tag-lock';
 import { PeerCursor } from '@axe/domain/peer/peer-cursor';
 import { PeerRole } from '@axe/domain/peer/peer-role';
+import { SafetyLine } from '@axe/domain/safety/safety-line';
 import { ScenarioText } from '@axe/domain/scenario-text/scenario-text';
 import { GameTable } from '@axe/domain/tabletop/game-table';
 import { GridType } from '@axe/domain/tabletop/grid-type';
@@ -125,6 +126,17 @@ describe('AgentReadTools', () => {
     expect(call('get_room')).toMatchObject({
       hands: [{ id: 'ai-gm-user', name: 'AI GM', mine: true, cards: [{ id: card.identifier, name: '剣' }] }],
     });
+  });
+
+  it('tells what the table agreed to leave out, and nothing of it where nothing was agreed', () => {
+    expect(call('get_room')).not.toHaveProperty('safety_lines');
+    const line = new SafetyLine();
+    line.words = '虫の大群';
+    line.treatment = 'veil';
+    line.initialize();
+
+    expect(call('get_room')).toMatchObject({ safety_lines: [{ words: '虫の大群', treatment: 'veil' }] });
+    line.destroy();
   });
 
   it('tells the game master the hands left behind by those gone, and nobody else', () => {

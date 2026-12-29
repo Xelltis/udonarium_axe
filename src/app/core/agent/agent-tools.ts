@@ -153,7 +153,8 @@ export const AGENT_TOOLS: readonly AgentToolDefinition[] = [
       'Describe the room as this seat sees it: the seat (name, role, and whether the AI may change things), ' +
       'the tables and the one in view (grid kind, size in squares, and the length of a square with its unit, ' +
       'null where the room counts in squares), ' +
-      'the round and whose turn it is, the chat tabs and the dice system, and events_cursor: pass it to the first ' +
+      'the round and whose turn it is, the chat tabs and the dice system, safety_lines where the table drew any ' +
+      '(what never to bring up, "avoid", or only to hint at, "veil"; keep to them and never ask who wrote one), and events_cursor: pass it to the first ' +
       'wait_for_events to miss nothing from now on. Call this first.',
     input: input({}),
   },

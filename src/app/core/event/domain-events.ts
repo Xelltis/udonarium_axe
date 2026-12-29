@@ -538,6 +538,18 @@ export const revealSealedDice$ = new EventChannel<SentEvent<{ asking: string }>>
  * the game master may ask, which each screen checks on arrival.
  */
 export const gatherViews$ = new EventChannel<SentEvent<GatherViewsEvent>>();
+/** What somebody at the table may ask for without a word of why: to stop, to be told less, or to rest. */
+export const SAFETY_SIGNALS = ['stop', 'soften', 'rest'] as const;
+export type SafetySignal = (typeof SAFETY_SIGNALS)[number];
+/**
+ * Somebody gave a signal, which every screen shows. Nothing here says who: the peer it came from stops at the
+ * dispatcher, so that no screen, line or recording made from this can tell.
+ */
+export const safetySignaled$ = new EventChannel<{ readonly signal: SafetySignal }>();
+/** The table is to go on after a signal, by the peer that says so: each screen checks on arrival whether it may. */
+export const safetyResumed$ = new EventChannel<SentEvent<object>>();
+/** Everybody is asked to read what the table agreed to leave out, by the peer that asks: only the game master may. */
+export const safetyLinesAsked$ = new EventChannel<SentEvent<object>>();
 /** Every screen is asked by a switch the master set up, whoever pressed it, to bring its view somewhere. */
 export const focusViews$ = new EventChannel<FocusViewsEvent>();
 /** Somebody takes aim at others, which every screen shows for a moment. */
@@ -821,6 +833,21 @@ export function callGatherViews(identifier: string) {
   networkSend('GATHER_VIEWS', { identifier });
 }
 
+/** Gives a signal to the whole table, this screen included. What is sent holds nothing of who gives it. */
+export function callSafetySignal(signal: SafetySignal) {
+  networkSend('SAFETY_SIGNAL', { signal });
+}
+
+/** Has the whole table go on after a signal, this screen included. */
+export function callSafetyResumed() {
+  networkSend('SAFETY_RESUME', {});
+}
+
+/** Asks everybody in the room, this seat included, to read what the table agreed to leave out. */
+export function callSafetyLinesAsked() {
+  networkSend('SAFETY_LINES_ASKED', {});
+}
+
 /**
  * Asks every screen, this one included, to bring its view to a piece or to a point on a table, as a
  * switch does. Nothing of it is kept.
@@ -992,6 +1019,20 @@ networkMessage$.subscribe((msg) => {
       const identifier = (msg.data as { identifier?: unknown } | null)?.identifier;
       if (typeof identifier !== 'string' || identifier.length < 1) break;
       gatherViews$.emit({ identifier, from: msg.sendFrom });
+      break;
+    }
+    case 'SAFETY_SIGNAL': {
+      const given = (msg.data as { signal?: unknown } | null)?.signal;
+      const signal = SAFETY_SIGNALS.find((one) => one === given);
+      if (signal) safetySignaled$.emit({ signal });
+      break;
+    }
+    case 'SAFETY_RESUME': {
+      safetyResumed$.emit({ from: msg.sendFrom });
+      break;
+    }
+    case 'SAFETY_LINES_ASKED': {
+      safetyLinesAsked$.emit({ from: msg.sendFrom });
       break;
     }
     case 'FOCUS_VIEWS': {

@@ -128,6 +128,11 @@ export class PeerCursor extends GameObject {
    * so while one that may take turns is in the room the parts act in their body's turn.
    */
   @SyncVar() partTurnProtocol = '';
+  /**
+   * `1` once this peer's version shows the safety signal. Empty on a cursor from a version before that, on whose
+   * screen no signal ever shows and which offers no button to give one.
+   */
+  @SyncVar() safetyProtocol = '';
 
   /**
    * The mark of the piece of an adventure this peer is carrying by hand, which is nowhere until it is put

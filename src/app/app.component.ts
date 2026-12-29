@@ -24,6 +24,7 @@ import { MinigameTableShowService } from '@axe/application/minigame/minigame-tab
 import { RolePermissionService } from '@axe/application/permission/role-permission.service';
 import { ProgressClockService } from '@axe/application/progress-clock/progress-clock.service';
 import { ReplayStateService } from '@axe/application/replay/replay-state.service';
+import { SafetyService } from '@axe/application/safety/safety.service';
 import { ScenarioAskService } from '@axe/application/scenario-share/scenario-ask.service';
 import { ObjectChangeService } from '@axe/application/sync/object-change.service';
 import { FirstPersonService } from '@axe/application/tabletop/first-person.service';
@@ -98,6 +99,8 @@ import { ReplayIndicatorComponent } from '@axe/features/replay/replay-indicator/
 import { ReplayStagingBannerComponent } from '@axe/features/replay/replay-staging-banner/replay-staging-banner.component';
 import { RoomRestoreBannerComponent } from '@axe/features/room-archive/room-restore-banner/room-restore-banner.component';
 import { RoomRestoreOfferService } from '@axe/features/room-archive/room-restore-banner/room-restore-offer.service';
+import { SafetyButtonComponent } from '@axe/features/safety/safety-button/safety-button.component';
+import { SafetyCardComponent } from '@axe/features/safety/safety-card/safety-card.component';
 import { ScenarioDoorComponent } from '@axe/features/scenario-share/scenario-door/scenario-door.component';
 import { SicboTableShowComponent } from '@axe/features/sicbo/sicbo-table-show/sicbo-table-show.component';
 import { StreamingOverlayComponent } from '@axe/features/streaming-overlay/streaming-overlay.component';
@@ -147,6 +150,8 @@ import { version as APP_VERSION } from '@pkg';
     DigitalClockComponent,
     GameClockWidgetComponent,
     ProgressClockWidgetComponent,
+    SafetyButtonComponent,
+    SafetyCardComponent,
     CompassComponent,
     SeatViewWidgetComponent,
     TurnBarComponent,
@@ -245,6 +250,8 @@ export class AppComponent {
   protected readonly scenarioAsk = inject(ScenarioAskService);
   protected readonly widgets = inject(WidgetVisibilityService);
   protected readonly progressClocks = inject(ProgressClockService);
+  /** The signal any player may give, which has to be heard from the start and whose button and word are fetched once used. */
+  protected readonly safety = inject(SafetyService);
   private readonly rolePermission = inject(RolePermissionService);
   /**
    * Whether this seat draws the game master's bar, which only the game master does while it is not

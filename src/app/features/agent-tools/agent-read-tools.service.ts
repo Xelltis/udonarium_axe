@@ -25,6 +25,7 @@ import { pickableImages } from '@axe/domain/media/pickable-images';
 import { Config } from '@axe/domain/peer/config';
 import { PeerCursor } from '@axe/domain/peer/peer-cursor';
 import { canRoleEdit } from '@axe/domain/peer/peer-role';
+import { linesByWords, SafetyLine } from '@axe/domain/safety/safety-line';
 import { ScenarioText } from '@axe/domain/scenario-text/scenario-text';
 import { BoardScene } from '@axe/domain/scene/board-scene';
 import { GridType } from '@axe/domain/tabletop/grid-type';
@@ -148,6 +149,10 @@ export class AgentReadTools {
     const open = this.openTab(tabs);
     const hands = this.cards.hands();
     const absentHands = this.cards.absentHands();
+    const lines = linesByWords(this.objectStore.getObjects(SafetyLine)).map(({ words, treated }) => ({
+      words,
+      treatment: treated,
+    }));
     return {
       seat: {
         name: PeerCursor.myCursor?.name ?? '',
@@ -180,6 +185,7 @@ export class AgentReadTools {
       seats: this.objectStore.getObjects<PeerCursor>(PeerCursor).map((cursor) => cursor.name),
       ...(hands.length > 0 ? { hands } : {}),
       ...(absentHands.length > 0 ? { absent_hands: absentHands } : {}),
+      ...(lines.length > 0 ? { safety_lines: lines } : {}),
       events_cursor: this.events.cursorNow(),
     };
   }

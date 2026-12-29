@@ -232,6 +232,7 @@ export default defineConfig({
             { text: 'ロール（GM / PL / 見学）', link: '/manual/roles' },
             { text: '情報の公開範囲', link: '/manual/disclosure' },
             { text: '部屋設定', link: '/manual/room-settings' },
+            { text: '安全の合図', link: '/manual/safety' },
             { text: '接続が切れたとき', link: '/manual/connection' },
           ],
         },

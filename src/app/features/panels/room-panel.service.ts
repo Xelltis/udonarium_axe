@@ -908,6 +908,12 @@ export class RoomPanelService {
             ),
           option: { width: 600, height: 560, minWidth: 320, minHeight: 320, single: 'schedule' },
         };
+      case 'safety':
+        return {
+          load: () =>
+            import('@axe/features/safety/safety-panel/safety-panel.component').then((m) => m.SafetyPanelComponent),
+          option: { width: 440, height: 560, minWidth: 300, minHeight: 320, single: 'safety' },
+        };
       case 'scenarioList':
         return {
           load: () =>

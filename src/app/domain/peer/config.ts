@@ -145,6 +145,7 @@ export class Config extends withRuleAnswers() implements InnerXml {
   @SyncVar('_chohanLook') private _chohanLook: string = '';
   @SyncVar('_chohanItemStakes') private _chohanItemStakes: string = '';
   @SyncVar('_voiceSpace') private _voiceSpace: string = '';
+  @SyncVar('_safetySignal') private _safetySignal: string = '';
 
   // How the room plays engagement zones, which is the room's own decision rather than a table's.
   @SyncVar('_zoneEnabled') protected _zoneEnabled: string = '';
@@ -184,6 +185,17 @@ export class Config extends withRuleAnswers() implements InnerXml {
   }
   set diceStage(stage: DiceStage) {
     this._diceStage = stage === 'off' ? '' : stage;
+  }
+
+  /**
+   * Whether the room uses the safety signal, which puts a button on the screen of everybody who plays. It does not
+   * unless the game master chose so, and a version that knows nothing of it shows no button.
+   */
+  get safetySignal(): boolean {
+    return this._safetySignal === 'on';
+  }
+  set safetySignal(on: boolean) {
+    this._safetySignal = on ? 'on' : '';
   }
 
   /**

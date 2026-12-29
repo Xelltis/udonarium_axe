@@ -70,6 +70,18 @@
 - **持ち出し** — `domain/schedule/schedule-handout`が、カレンダーのファイル（UTC、75バイトで折り返す）、Googleカレンダーの入力画面のURL、Discordの時刻の記法を作る。どれもAxeからは送らない
 - **出る所** — 部屋のパネル`schedule`。メニューの「ゲームリソース」と「点呼・投票」から開く。決まった日は接続パネルに出る（`features/schedule/next-session`）
 
+## 安全の合図
+
+- **合図** — `callSafetySignal`が`SAFETY_SIGNAL`を全員に送る。中身は合図の種類だけで、配る側（`domain-events`）が送り主を落としてから`safetySignaled$`に流すので、受け取る側には誰が押したかを知る手立てが無い。通信そのものには送り主が付くので、調べられる人には分かる（マニュアルにもそう書く）
+- **受け取り** — `SafetyService`（`application/safety`）が部屋設定（`Config.safetySignal`、初めは切）を見て札を出す。札は1枚で、「止めたい」だけがほかの札に取って代わる。出す側は30秒に1回まで
+- **音** — 「止めたい」で`PersonalVolumeService.hush`が、部屋が鳴らす音（BGM・効果音・環境音・カットイン・エフェクト）を止める。聞く人の音量の設定は変えない。通知音は残す
+- **再開** — `SAFETY_RESUME`は送り主を付けて届け、受けた席がGMの物かを確かめる。GMのいない部屋ではPLの物も通す。札を閉じても音は戻らないので、ボタンの中にも再開を出す
+- **線引き** — `SafetyLine`（言葉と扱い）を1件1つで同期する。書いた人の欄は無い。消せるのはGMと、このページで書いた本人（席の中だけで覚える）。並びは言葉の順にし、書いた順を見せない
+- **残さない所** — リプレイは合図のイベントも線引きの変化も記録しない（`REPLAY_IGNORED_EVENT_NAMES`・`isUnrecordedAlias`）。チャットには何も出さず、シナリオとして書き出すときは線引きを抜く（`without-people`）。部屋の保存には入る
+- **AI** — `get_room`の`safety_lines`で線引きを渡す。合図が出たことは渡さない
+- **重なり** — ボタンと札はモーダルより上に置く（`Z_SAFETY_BUTTON`・`Z_SAFETY_CARD`）。配信用の画面には出さない
+- **前の版** — カーソルの`safetyProtocol`で見分け、GMのパネルに名前を出す
+
 ## 投票と点呼
 
 - **ウィジェットで答える** — Lily由来の投票と点呼は、対象の人と主催者の画面に出るウィジェットで答える（`VoteWidgetComponent`、`features/vote/vote-widget`）。ウィジェットは同期する`Vote`（`@SyncObject('Vote')`、`domain/vote/vote`）と、各席の`PeerCursor.voteAnswer` / `voteId`から組み立てるので、投票中にページを読み込み直してもウィジェットが戻る。折りたたんでも参加は続き、答えないことは「棄権する」（点呼では「欠席する」）のボタンで示す。`Vote.voteAnswerByPeerId`は席の答えを選択肢の番号で返し、未回答は`-1`、棄権・切断・退室は`-2`で返す。投票と点呼はGMでなくても始められる

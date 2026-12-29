@@ -1,0 +1,32 @@
+@if (safety.card(); as given) {
+  <div class="fixed inset-0 grid place-items-center bg-black/55 p-4" data-testid="safety-card" [style.zIndex]="zIndex">
+    <section
+      class="flex w-[min(380px,100%)] flex-col items-center gap-3 rounded-2xl bg-[#fff7f0] p-6 text-center text-[#3a1a0c] shadow-[0_10px_40px_rgba(0,0,0,0.5)]"
+      role="alertdialog"
+      aria-labelledby="safety-card-words"
+    >
+      <strong id="safety-card-words" class="text-[21px]/snug">{{ 'feature.safety.said.' + given | transloco }}</strong>
+      <p class="m-0 text-sm/relaxed">{{ 'feature.safety.saidHint.' + given | transloco }}</p>
+      <div class="flex flex-wrap justify-center gap-2">
+        @if (safety.mayResume()) {
+          <button
+            type="button"
+            class="m-0 min-h-11 cursor-pointer rounded-lg border border-solid border-[#8a3414] bg-[#8a3414] px-5 text-[14px] font-semibold text-white hover:brightness-110"
+            data-testid="safety-resume"
+            (click)="safety.resume()"
+          >
+            {{ 'feature.safety.resume' | transloco }}
+          </button>
+        }
+        <button
+          type="button"
+          class="m-0 min-h-11 cursor-pointer rounded-lg border border-solid border-[#b98a72] bg-white px-5 text-[14px] text-[#3a1a0c] hover:brightness-95"
+          data-testid="safety-put-away"
+          (click)="safety.putAway()"
+        >
+          {{ 'common.button.close' | transloco }}
+        </button>
+      </div>
+    </section>
+  </div>
+}

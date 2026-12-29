@@ -24,6 +24,9 @@ export const PERSONAL_VOLUME_CHANNELS: Readonly<Record<PersonalVolumeKind, Volum
   effect: VolumeType.EFFECT,
 };
 
+/** What the room plays, which falls silent while its table is stopped. */
+const HUSHED_KINDS: ReadonlySet<PersonalVolumeKind> = new Set(['bgm', 'se', 'background', 'cutIn', 'effect']);
+
 /**
  * The listener's own volume for each kind of sound, and which kinds they have turned off, kept in
  * this browser so they hold from one session and one room to the next.
@@ -35,6 +38,7 @@ export const PERSONAL_VOLUME_CHANNELS: Readonly<Record<PersonalVolumeKind, Volum
 @Injectable({ providedIn: 'root' })
 export class PersonalVolumeService {
   private readonly sound = signal<PersonalSound>(storedSound());
+  private isHushed = false;
 
   /** One of the listener's own volumes, from 0 to 1, whether or not that kind is turned off. */
   get(kind: PersonalVolumeKind): number {
@@ -64,6 +68,15 @@ export class PersonalVolumeService {
   }
 
   /**
+   * Silences what the room plays, for as long as its table is stopped, and lets it be heard again. The listener's own
+   * volumes stay as they are, and so do the sounds that tell them something, as the table is still talking.
+   */
+  hush(on: boolean): void {
+    this.isHushed = on;
+    this.applyToChannels();
+  }
+
+  /**
    * Puts the listener's volumes on the players, each scaled by the room's volume for its kind: as
    * the app starts, and whenever the room's volumes change.
    */
@@ -71,7 +84,8 @@ export class PersonalVolumeService {
     const config = Config.instance;
     for (const kind of PERSONAL_VOLUME_KINDS) {
       const channel = PERSONAL_VOLUME_CHANNELS[kind];
-      AudioOutput.setChannelVolume(channel, this.levelOf(kind) * config.roomScaleFor(channel));
+      const level = this.isHushed && HUSHED_KINDS.has(kind) ? 0 : this.levelOf(kind);
+      AudioOutput.setChannelVolume(channel, level * config.roomScaleFor(channel));
     }
   }
 

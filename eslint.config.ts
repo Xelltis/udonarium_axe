@@ -90,6 +90,7 @@ const FEATURE_DEPENDENCIES: Record<string, readonly string[]> = {
   replay: [],
   'room-archive': [],
   'room-settings': ['room-archive', 'skin'],
+  safety: [],
   'scenario-text': ['chat'],
   schedule: [],
   'scenario-pack': [],

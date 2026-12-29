@@ -67,6 +67,7 @@ export const START_ORDER = [
   'shelf',
   'fogMemory',
   'sceneAsk',
+  'safetyLines',
   'cutInService',
   'audioAnalysisService',
   'speechBubbleService',

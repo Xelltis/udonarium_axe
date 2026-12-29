@@ -103,6 +103,7 @@ export const AGENT_KIND_COVERAGE: Readonly<Record<string, AgentKindCoverage>> = 
     by: 'none',
     why: 'An older kind of mask, turned into a table-mask as soon as a seat that may edit the table reads it.',
   },
+  'safety-line': { by: 'tools', tools: ['get_room'] },
   'schedule-poll': {
     by: 'none',
     why: 'When the people of the room meet next, which is for them to ask and settle, not for the AI at the table.',

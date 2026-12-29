@@ -19,8 +19,8 @@
       "warnings": "亡くなった人の話、大きな蛙",
       "terms": "配信・改変・再配布は自由です。文と絵はMITライセンス、模型はMITライセンスとCC0です（Copyright 2026 SavageChieftain / Xelltis）。配り直すときは、この表示を残してください。",
       "url": "mill.zip",
-      "size": 2448835,
-      "sha256": "f59be80ea7dbfcc3843795c8d0d20feae28a12041c1bab8cf839aab293fff6f7",
+      "size": 2448187,
+      "sha256": "03c421aa88f58df1a16e376591a201d5476923e882a7e1576cb8f527ea87f444",
       "cover": "mill.webp"
     },
     {
@@ -39,8 +39,8 @@
       "language": "ja",
       "terms": "配信・改変・再配布は自由です。文と絵はMITライセンス、模型はMITライセンスとCC0です（Copyright 2026 SavageChieftain / Xelltis）。配り直すときは、この表示を残してください。",
       "url": "tower.zip",
-      "size": 2423278,
-      "sha256": "be5e1b9dbb3bb31a538bfbde9dd27d35936bead900408a70aced5099ca10fa41",
+      "size": 2422571,
+      "sha256": "0be93d88c6afc3e4b058f78194b99ca7e989582279e55d5e8321ff0094e24243",
       "cover": "tower.webp"
     }
   ]
