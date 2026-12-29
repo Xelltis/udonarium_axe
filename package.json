@@ -35,7 +35,7 @@
     "@floating-ui/dom": "1.8.1",
     "@fontsource/dotgothic16": "^5.3.2",
     "@fontsource/mochiy-pop-one": "^5.3.1",
-    "@fontsource/shippori-mincho": "^5.3.1",
+    "@fontsource/shippori-mincho": "^6.0.0",
     "@fontsource/yomogi": "^5.3.2",
     "@fontsource/zen-maru-gothic": "^5.3.2",
     "@jsverse/transloco": "8.4.1",
