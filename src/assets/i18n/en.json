@@ -8727,6 +8727,40 @@
         "replace": "Replace the room",
         "pick": "Pick what to add",
         "leave": "Cancel"
+      },
+      "tabRound": "Hand round",
+      "round": {
+        "hint": "Writes this room out as a scenario others can start. Chat, the people here, who owns what and hands are left out.",
+        "title": "Title (required)",
+        "cover": "Cover",
+        "chooseCover": "Choose a cover",
+        "players": "Players (without the GM)",
+        "minutes": "Time (minutes)",
+        "min": "from",
+        "max": "to",
+        "summary": "Introduction",
+        "author": "Author",
+        "system": "Game system",
+        "warnings": "What some may not want to meet",
+        "firstScene": "First scene",
+        "noScene": "None",
+        "terms": "Terms of use (such as streaming)",
+        "save": "Write out as a scenario",
+        "packing": "Writing out…",
+        "tooLarge": "It came to {{size}}. Up to 100 MB can be handed round. Leave out some pictures or music",
+        "linkTitle": "Make a link",
+        "linkHint": "Put the zip somewhere like GitHub Pages and paste its address here for a link that starts it. Files on GitHub Releases cannot be read.",
+        "place": "Address of the zip",
+        "makeLink": "Make the link",
+        "trying": "Checking…",
+        "copy": "Copy",
+        "copied": "Copied the link",
+        "wanting": {
+          "title": "Write a title to write it out.",
+          "cover": "It has no cover.",
+          "firstScene": "It has no first scene, so it starts on the table shown now.",
+          "sounds": "Music files go in. Make sure you may hand them round."
+        }
       }
     },
     "shelf": {
@@ -10175,6 +10209,12 @@
           "name": "Report a problem",
           "summary": "When something goes wrong, writes a report with the version, your setup and recent errors in it. No name of the room or anyone in it goes along.",
           "keywords": "bug error report issue broken contact github feedback"
+        },
+        "scenarioLink": {
+          "name": "Scenario links",
+          "summary": "Writes this room out as a scenario and makes a link that starts it. Nothing said and nobody’s ownership goes in.",
+          "way": "“Hand round” in the panel of scenario parts",
+          "keywords": "share distribute publish start template scenario zip url"
         }
       }
     },
@@ -16540,6 +16580,57 @@
       "faultsShort": "It was too long, so the {{count}} oldest errors were left out. Use “Copy the text” to tell everything.",
       "cut": "It was too long, so the end of what you wrote was left out. Use “Copy the text” to tell everything.",
       "neverSends": "Axe sends nothing itself. Look over the page that opens, then send it yourself."
+    },
+    "scenarioShare": {
+      "title": "Scenario",
+      "askTitle": "Open this scenario?",
+      "failedTitle": "The scenario could not be opened",
+      "ask": "This scenario is on {{site}}.",
+      "askSized": "This scenario is on {{site}}. It is {{size}}.",
+      "nothingYet": "Nothing is loaded from that site until you press “Look inside”.",
+      "fetching": "Loading ({{received}})",
+      "unchanged": "Your table is as it was.",
+      "forMaster": "This is for the game master. If you are going to play, ask your game master for an invite link.",
+      "masterOnly": "Only the game master can start it in this room.",
+      "look": "Look inside",
+      "start": "Start as game master",
+      "starting": "Setting up…",
+      "add": "Add to this room",
+      "putBack": "Put my table back",
+      "putBackAsk": "This puts the scenario away and brings back the table from before. Anything changed since it started is lost.",
+      "steps": "First steps",
+      "step": {
+        "read": "Read the scenario",
+        "room": "Make a room and share the invite link",
+        "scenes": "Pick scenes to move on"
+      },
+      "fact": {
+        "players": "Players",
+        "time": "Time",
+        "system": "System",
+        "author": "Author",
+        "warnings": "Contains",
+        "terms": "Terms of use"
+      },
+      "span": "{{min}}–{{max}}",
+      "people": "{{count}}",
+      "hours": "{{count}} h",
+      "minutes": "{{count}} min",
+      "problem": {
+        "blocked": "That site does not let other pages load the file, or cannot be reached. Ask whoever put it there to use somewhere like GitHub Pages.",
+        "gone": "The scenario is no longer there. Ask whoever gave you the link.",
+        "refused": "The site did not hand over the file. Try again in a while.",
+        "tooLarge": "The scenario is too large. Up to 100 MB can be loaded.",
+        "release": "A browser cannot load a file from GitHub Releases. Ask whoever gave you the link to put it on GitHub Pages or in the repository itself.",
+        "unusable": "The link is not in the right form. Check that it was not cut short.",
+        "noScenario": "There is no scenario in the file. It has to be the zip of a saved room, or one written out as a scenario.",
+        "unread": "The scenario could not be loaded. The file may be broken."
+      },
+      "stepShort": {
+        "read": "Read",
+        "room": "Make a room",
+        "scenes": "Set a scene"
+      }
     }
   },
   "app": {

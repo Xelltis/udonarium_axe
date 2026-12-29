@@ -92,6 +92,7 @@ const FEATURE_DEPENDENCIES: Record<string, readonly string[]> = {
   'room-settings': ['room-archive', 'skin'],
   'scenario-text': ['chat'],
   'scenario-pack': [],
+  'scenario-share': ['lobby', 'room-archive'],
   scene: ['chat'],
   shelf: [],
   sicbo: [],

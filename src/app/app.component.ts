@@ -24,6 +24,7 @@ import { MinigameTableShowService } from '@axe/application/minigame/minigame-tab
 import { RolePermissionService } from '@axe/application/permission/role-permission.service';
 import { ProgressClockService } from '@axe/application/progress-clock/progress-clock.service';
 import { ReplayStateService } from '@axe/application/replay/replay-state.service';
+import { ScenarioAskService } from '@axe/application/scenario-share/scenario-ask.service';
 import { ObjectChangeService } from '@axe/application/sync/object-change.service';
 import { FirstPersonService } from '@axe/application/tabletop/first-person.service';
 import { GroundBrushService } from '@axe/application/tabletop/ground-brush.service';
@@ -97,6 +98,7 @@ import { ReplayIndicatorComponent } from '@axe/features/replay/replay-indicator/
 import { ReplayStagingBannerComponent } from '@axe/features/replay/replay-staging-banner/replay-staging-banner.component';
 import { RoomRestoreBannerComponent } from '@axe/features/room-archive/room-restore-banner/room-restore-banner.component';
 import { RoomRestoreOfferService } from '@axe/features/room-archive/room-restore-banner/room-restore-offer.service';
+import { ScenarioDoorComponent } from '@axe/features/scenario-share/scenario-door/scenario-door.component';
 import { SicboTableShowComponent } from '@axe/features/sicbo/sicbo-table-show/sicbo-table-show.component';
 import { StreamingOverlayComponent } from '@axe/features/streaming-overlay/streaming-overlay.component';
 import { SwitchNoticeComponent } from '@axe/features/tabletop/board-switch/switch-notice.component';
@@ -158,6 +160,7 @@ import { version as APP_VERSION } from '@pkg';
     ReplayIndicatorComponent,
     ReplayBoardBannerComponent,
     InviteJoinComponent,
+    ScenarioDoorComponent,
     StreamingOverlayComponent,
     SwitchNoticeComponent,
     GroundBrushBandComponent,
@@ -238,6 +241,8 @@ export class AppComponent {
   protected readonly restoreOffer = inject(RoomRestoreOfferService);
   /** Whether the page was opened from an invitation, which the join is fetched for only then. */
   protected readonly invited = parseInviteLink(location.hash) !== null;
+  /** Whether the page was asked to start on a scenario, whose door is fetched only then. */
+  protected readonly scenarioAsk = inject(ScenarioAskService);
   protected readonly widgets = inject(WidgetVisibilityService);
   protected readonly progressClocks = inject(ProgressClockService);
   private readonly rolePermission = inject(RolePermissionService);

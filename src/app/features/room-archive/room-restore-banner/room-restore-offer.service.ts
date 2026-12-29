@@ -5,6 +5,7 @@ import { ObjectChangeService } from '@axe/application/sync/object-change.service
 import { LocalModePreferenceService } from '@axe/application/ui/local-mode-preference.service';
 import { Network } from '@axe/core/network/network';
 import { parseInviteLink } from '@axe/domain/peer/invite-link';
+import { asksForScenario } from '@axe/domain/scenario-share/scenario-link';
 
 /**
  * The offer to restore the last table kept in this browser before the page was opened, made outside
@@ -32,7 +33,7 @@ export class RoomRestoreOfferService {
 
   /**
    * Whether the offer is up: there is a table to restore, the seat is in no room and is not on its
-   * way into one through an invitation, and it may change the table. Offline, an invitation takes
+   * way into one through an invitation or asked to start a scenario, and it may change the table. Offline, an invitation takes
    * the page nowhere, and the offer stays.
    */
   readonly visible = computed(() => {
@@ -41,6 +42,7 @@ export class RoomRestoreOfferService {
     if (!this.roomSnapshot.isSupported) return false;
     if (this.latest() === null) return false;
     if (!this.localModePreference.enabled() && parseInviteLink(location.hash) !== null) return false;
+    if (asksForScenario(location.hash)) return false;
     if (Network.peerContext?.roomName) return false;
     return this.rolePermission.canEditTabletop();
   });

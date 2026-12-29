@@ -79,6 +79,7 @@ export const STORAGE_KEYS = {
   replayPreference: 'axe-replay-preference',
   replayVoiceMix: 'axe.replay-voice-mix',
   roomSnapshotStopped: 'room-snapshot-stopped',
+  scenarioAbout: 'axe.scenario.about',
   seatView: 'ui-seat-view',
   serverLogin: 'udonarium-axe.server-login',
   sheetFolded: 'ui-sheet-folded',

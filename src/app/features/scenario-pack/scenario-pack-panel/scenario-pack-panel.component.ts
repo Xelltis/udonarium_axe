@@ -15,6 +15,7 @@ import { readZipEntries } from '@axe/core/storage/zip-archive';
 import type { ZipEntry } from '@axe/core/storage/zip-archive-message';
 import { formatSnapshotByteSize } from '@axe/core/util/snapshot-format';
 import { choosePack, EMPTY_PACK_SELECTION, pickForPack } from '@axe/domain/scenario-pack/pack-selection';
+import { HandRoundViewComponent } from '@axe/features/scenario-pack/hand-round-view/hand-round-view.component';
 import { ScenarioPackInboxService } from '@axe/features/scenario-pack/scenario-pack-inbox.service';
 import {
   PackListComponent,
@@ -23,8 +24,8 @@ import {
 } from '@axe/features/scenario-pack/scenario-pack-panel/pack-list.component';
 import { TranslocoModule } from '@jsverse/transloco';
 
-/** Which half of the panel is shown: writing parts out, or adding them. */
-type PackView = 'export' | 'add';
+/** Which part of the panel is shown: writing parts out, adding them, or handing the whole room round. */
+type PackView = 'export' | 'add' | 'round';
 
 /** How long the notice of what was added stays, as it says where to look for it. */
 const ADDED_NOTICE_MS = 10_000;
@@ -37,7 +38,7 @@ const ADDED_NOTICE_MS = 10_000;
   changeDetection: ChangeDetectionStrategy.OnPush,
   selector: 'scenario-pack-panel',
   templateUrl: './scenario-pack-panel.component.html',
-  imports: [FormsModule, PackListComponent, TranslocoModule],
+  imports: [FormsModule, HandRoundViewComponent, PackListComponent, TranslocoModule],
   host: { class: 'block h-full' },
 })
 export class ScenarioPackPanelComponent {

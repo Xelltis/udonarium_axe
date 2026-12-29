@@ -85,6 +85,14 @@ const CHAT_LOG_IMAGE_DECODE_LIMIT = 4;
 /** The root the parts of a piece are saved under, which no version reads as a piece of its own. */
 const PIECE_PARTS_TAG = 'piece-parts';
 
+/** How the data of a room and its chat are changed on their way into a file. */
+export interface RoomRewrite {
+  room(xml: string): string;
+  chat(xml: string): string;
+}
+
+const AS_IT_IS: RoomRewrite = { room: (xml) => xml, chat: (xml) => xml };
+
 @Injectable({
   providedIn: 'root',
 })
@@ -152,6 +160,30 @@ export class SaveDataService {
     return this.queue.add(() =>
       options.background ? createZipBlob(files()) : this.fileArchiver.createZipBlobAsync(files())
     );
+  }
+
+  /**
+   * The files of a scenario to be handed round: the room as it is saved, its data and its chat rewritten as told before
+   * the pictures they name are looked for, so that a picture only a line taken out named is left out too. Who added
+   * what and which tags are kept to whom stay behind, and so do the lists of the music unless some goes along. Queued
+   * with the saves.
+   */
+  scenarioFilesAsync(rewrite: RoomRewrite, audios: readonly AudioFile[]): Promise<File[]> {
+    return this.queue.add(() => {
+      const left = new Set([
+        'assetowner.xml',
+        'imagelock.xml',
+        'audiotag.xml',
+        ...(audios.length ? [] : ['playlist.xml']),
+      ]);
+      const files = this.buildRoomFiles(false, false, rewrite).filter((file) => !left.has(file.name));
+      if (audios.length > 0) {
+        files.push(...audioArchiveFiles([...audios], files));
+        const tags = this.convertToXml(AudioTagList.create([...audios]));
+        files.push(new File([tags], 'audiotag.xml', { type: 'text/plain' }));
+      }
+      return Promise.resolve(files);
+    });
   }
 
   /** The files the room is saved as, as `createRoomArchiveAsync` packs them. Queued with the saves. */
@@ -232,9 +264,12 @@ export class SaveDataService {
     return isTableWithheld() || (getAuthorityPeerId() !== null && !PeerCursor.isMyselfGameMaster);
   }
 
-  private buildRoomXmlParts(pretty: boolean): { roomXml: string; chatXml: string; files: File[] } {
-    const roomXml = this.convertToXml(this.roomToSave(), pretty);
-    const chatXml = this.convertToXml(this.chatTabList, pretty);
+  private buildRoomXmlParts(
+    pretty: boolean,
+    rewrite: RoomRewrite = AS_IT_IS
+  ): { roomXml: string; chatXml: string; files: File[] } {
+    const roomXml = rewrite.room(this.convertToXml(this.roomToSave(), pretty));
+    const chatXml = rewrite.chat(this.convertToXml(this.chatTabList, pretty));
     const configXml = this.convertToXml(this.appConfig, pretty);
     const summarySetting = this.convertToXml(this.dataSummarySetting, pretty);
     const ailmentCatalog = this.convertToXml(this.statusAilmentCatalog, pretty);
@@ -253,10 +288,10 @@ export class SaveDataService {
    * white boards this seat may know of have drawn on them, the pictures' tags and links, the models'
    * tags, the list of sounds and the jukebox's playlists. With
    * `everything`, every picture, sound and model this browser holds the bytes of goes in as well,
-   * named by the room or not.
+   * named by the room or not. With `rewrite`, the room's data and its chat go in as that writes them.
    */
-  private buildRoomFiles(pretty = true, everything = false): File[] {
-    const { roomXml, chatXml, files } = this.buildRoomXmlParts(pretty);
+  private buildRoomFiles(pretty = true, everything = false, rewrite?: RoomRewrite): File[] {
+    const { roomXml, chatXml, files } = this.buildRoomXmlParts(pretty, rewrite);
 
     const named: ImageFile[] = this.withCarried(
       [...this.searchImageFiles(roomXml), ...this.searchImageFiles(chatXml)],

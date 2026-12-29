@@ -39,6 +39,15 @@
 - **記録を消さない** — `AssetRemoval`・`AssetOwner`・`ImageTagLock`はどれもdestroyしない。一度破棄した識別子は作り直せないので、削除を戻すときは`removed`を、鍵を外すときは`locked`を空にする。画像や音声のタグに印を付けずに別の種類にしたのは、旧版がタグを丸ごと書き換えて送り、知らない種類は読み飛ばすから
 - **保存** — 追加した人と自分専用のタグは部屋の保存に入り、読み込むと戻る。コマなど1つの物の保存には入れない（`AssetOwnerList`・`ImageTagLockList`。仕組みは[保存と素材](../architecture/save-and-assets.md)）
 
+## シナリオのリンク
+
+- **ファイルの形** — 部屋の保存と同じzipに`scenario.json`（`domain/scenario-share/scenario-about`の`ScenarioAbout`。題名・作者・紹介文・人数・時間・システム・注意・利用の条件・表紙の画像・最初のシーン）を足したもの。前の版は`scenario.json`を読み飛ばし、部屋として開く。ほかの人が書いたファイルなので、`readScenarioAbout`が欄ごとに種類と長さを確かめ、合わない欄は空にする
+- **人の情報を抜く** — `domain/scenario-share/without-people`の`roomWithoutPeople`と`chatWithoutPeople`が、書き出したXMLの文字から、持ち主・公開範囲で選んだ相手・手札の場所・発言・発言に付いたスタンプ・探索の途中経過・タブに残る立ち絵と閲覧者を取り除く。XMLとして読み直さないのは、読めなかったときに元のまま通ってしまう道を作らないため。画像は、取り除いたあとの文から集めるので、発言だけが使っていた画像も入らない（`SaveDataService.scenarioFilesAsync`）。`assetowner.xml`と`imagelock.xml`は入れない。同期の欄に人のIDや名前を足したら、`without-people`にも足す
+- **リンク** — `#play?u=（zipのURL）&s=（バイト数）`（`domain/scenario-share/scenario-link`）。httpsだけを通し、手元の確認用に`localhost`のhttpも通す。GitHubのファイルのページのURLは`raw.githubusercontent.com`に直す。GitHubのReleasesはほかのサイトのページから読めないので、取りに行かずに断る
+- **取ってくる** — `core/util/fetch-file`。Cookieとリファラーを付けず、100MB（`MAX_SCENARIO_BYTES`）を超えた時点でやめる。失敗は、断られた・消えた・返さない・大きすぎる、に分ける
+- **始める** — `ScenarioAskService`が起動時に`#`を読み、`app.component`が扉（`features/scenario-share/scenario-door`）を遅延で読み込む。`ScenarioDoorService`は、読み手が押すまで通信しない。始めるときは、今の卓を`createWholeRoomArchiveAsync`でメモリに控え、役割をGMにし（`takeOwnRole`）、`FileArchiver.load`に「同意済み」で渡して、最初のシーンを出す。**前の卓に戻す**は控えを同じ道で読み込む。控えは保存しないので、ページを読み込み直すと戻せない。部屋の中ではGMだけが始められ、ふつうの読み込みと同じく、入れ替えるかを尋ねる
+- **書き出しとリンク作り** — 「シナリオの部品」のパネルの**配る**（`features/scenario-pack/hand-round-view`）と`ScenarioExportService`。リンクを作るときは、配る先の人と同じ取り方で一度読み、読めたときだけリンクを出す。題名などの下書きは`axe.scenario.about`でこのブラウザに残す
+
 ## 地図ファイルの取り込み
 
 - **受け口** — 拡張子`.dd2vtt`・`.uvtt`・`.df2vtt`（`core/storage/map-file`の`isMapFileName`）のファイルは、`FileArchiver`がほかの読み方を試さずに`mapFileDropped$`で渡す。テーブル設定の「地図を読み込む」も同じ`load`を通る。受け手は`MapImportEventHandlerService`（`features/map-import`）で、盤面を変えられる席だけが使え、読む所とダイアログは初めて使うときに取りに行く

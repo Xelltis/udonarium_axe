@@ -19,6 +19,7 @@ import { ExpelService } from '@axe/application/lobby/expel.service';
 import { dropInvitationFromAddress } from '@axe/application/lobby/invitation-address';
 import { leavingLoss, leavingLossText } from '@axe/application/lobby/leaving-loss';
 import { LinkWatchService } from '@axe/application/lobby/link-watch.service';
+import { takeOwnRole } from '@axe/application/lobby/own-role';
 import { PeerLinkService, PeerLinkView, SyncProgressState } from '@axe/application/lobby/peer-link.service';
 import { ServerAuthService } from '@axe/application/lobby/server-auth.service';
 import { ServerFeaturesService } from '@axe/application/lobby/server-features.service';
@@ -37,12 +38,10 @@ import { transientSignal } from '@axe/application/ui/transient-signal';
 import { WelcomeService } from '@axe/application/ui/welcome.service';
 import { VoiceSlotsService } from '@axe/application/voice/voice-slots.service';
 import { Network } from '@axe/core/network/network';
-import { isNetworkIsolated } from '@axe/core/network/network-isolation';
 import { networkMessage$, networkSend } from '@axe/core/network/network-messaging';
 import { AuthorityEvent } from '@axe/core/network/server/server-protocol';
 import { transportOf } from '@axe/core/network/transport';
 import { forgetIconChosenByHand, noteIconChosenByHand } from '@axe/core/storage/icon-chosen-by-hand';
-import { loadIdentity, saveIdentity } from '@axe/core/storage/identity-storage';
 import { ImageStorage } from '@axe/core/storage/image-storage';
 import { ObjectStore } from '@axe/core/sync/object-store';
 import { ObjectSynchronizer } from '@axe/core/sync/object-synchronizer';
@@ -523,39 +522,9 @@ export class PeerMenuComponent {
     return this.objectStore.getObjects<PeerCursor>(PeerCursor).some((cursor) => cursor.isGameMaster);
   }
 
-  /**
-   * Takes a role for the reader, which the room sees.
-   *
-   * The role is written down in this browser along with the room, so reconnecting keeps it. Outside
-   * a room only the role is written, beside the tab's user id and the room it was last in, which
-   * waiting or playing offline knows nothing of; but a game master's role taken there forgets that
-   * room where the seat was not one, as it would come back as one beside the room's own. Nothing is
-   * written while a replay's board is on the table, cut off from the room, where the role is taken on
-   * the recording's cursor and goes with it. Does nothing for a role the reader may not take.
-   */
+  /** Takes a role the reader may take, which a reload comes back in (see `takeOwnRole`); does nothing for any other. */
   setMyRole(role: PeerRole) {
-    if (!this.isRoleSelfAssignable(role)) return;
-    this.myPeer.role = role;
-    this.myPeer.update();
-    const peer = Network.instance.peerContext;
-    if (isNetworkIsolated()) return;
-    if (!peer.isRoom) {
-      const saved = loadIdentity();
-      if (!saved) return;
-      const promoted = role === PeerRole.GameMaster && saved.roomRole !== PeerRole.GameMaster;
-      saveIdentity(
-        promoted ? { ...saved, role, roomRole: '', roomId: '', roomName: '', roomKey: '' } : { ...saved, role }
-      );
-      return;
-    }
-    saveIdentity({
-      userId: peer.userId,
-      roomId: peer.roomId,
-      roomName: peer.roomName,
-      role,
-      reConnectPass: this.myPeer.reConnectPass,
-      roomKey: Network.instance.roomKey ?? '',
-    });
+    if (this.isRoleSelfAssignable(role)) takeOwnRole(role);
   }
 
   /**

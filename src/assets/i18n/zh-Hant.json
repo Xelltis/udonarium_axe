@@ -8727,6 +8727,40 @@
         "replace": "替換房間",
         "pick": "選擇後新增",
         "leave": "取消"
+      },
+      "tabRound": "分發",
+      "round": {
+        "hint": "把目前房間匯出為別人可以開始的劇本。不包含聊天、參加者、棋子和卡牌的擁有者、手牌。",
+        "title": "標題（必填）",
+        "cover": "封面",
+        "chooseCover": "選擇封面",
+        "players": "人數（不含GM）",
+        "minutes": "時間（分鐘）",
+        "min": "下限",
+        "max": "上限",
+        "summary": "簡介",
+        "author": "作者",
+        "system": "遊戲規則",
+        "warnings": "需要注意的內容",
+        "firstScene": "第一個場景",
+        "noScene": "無",
+        "terms": "使用條件（能否直播等）",
+        "save": "作為劇本匯出",
+        "packing": "正在匯出…",
+        "tooLarge": "大小為{{size}}。最多可以分發100MB。請減少圖片或音樂",
+        "linkTitle": "製作連結",
+        "linkHint": "把匯出的zip放到GitHub Pages等處，貼上它的網址，就能得到開啟即可開始的連結。放在GitHub Releases的檔案無法讀取。",
+        "place": "放置zip的網址",
+        "makeLink": "製作連結",
+        "trying": "正在確認…",
+        "copy": "複製",
+        "copied": "已複製連結",
+        "wanting": {
+          "title": "寫上標題後即可匯出。",
+          "cover": "沒有封面。",
+          "firstScene": "沒有第一個場景。開始時會顯示目前的桌面。",
+          "sounds": "會包含音樂檔案。請確認是否有分發許可。"
+        }
       }
     },
     "shelf": {
@@ -10175,6 +10209,12 @@
           "name": "回報問題",
           "summary": "運作不正常時，產生包含版本、環境和最近錯誤的回報文字。不包含房間和參加者的名字。",
           "keywords": "錯誤 故障 回報 意見 聯絡 bug issue github"
+        },
+        "scenarioLink": {
+          "name": "劇本連結",
+          "summary": "把目前房間匯出為劇本，做成開啟即可開始的連結來分發。不包含發言和擁有者。",
+          "way": "劇本部件面板中的「分發」",
+          "keywords": "分發 共享 公開 開始 範本 劇本 zip url"
         }
       }
     },
@@ -16540,6 +16580,57 @@
       "faultsShort": "內容過長，已去掉最早的{{count}}筆錯誤。要全部告知，請使用「複製文字」。",
       "cut": "內容過長，已省略你所寫內容的後半部分。要全部告知，請使用「複製文字」。",
       "neverSends": "Axe不會自行傳送任何內容。請在開啟的頁面中確認內容後自行傳送。"
+    },
+    "scenarioShare": {
+      "title": "劇本",
+      "askTitle": "要開啟劇本嗎",
+      "failedTitle": "無法開啟劇本",
+      "ask": "這是放在 {{site}} 的劇本。",
+      "askSized": "這是放在 {{site}} 的劇本，大小為{{size}}。",
+      "nothingYet": "按下「查看內容」之前，不會從該網站讀取任何內容。",
+      "fetching": "正在讀取（{{received}}）",
+      "unchanged": "桌面與開啟前相同。",
+      "forMaster": "供GM使用。以玩家身分參加的人，請向GM索取邀請連結。",
+      "masterOnly": "在這個房間裡只有GM可以開始。",
+      "look": "查看內容",
+      "start": "以GM身分開始",
+      "starting": "正在準備…",
+      "add": "加入目前房間",
+      "putBack": "恢復之前的桌面",
+      "putBackAsk": "收起劇本，恢復到開啟前的桌面。開始之後的變更會消失。",
+      "steps": "開始的步驟",
+      "step": {
+        "read": "閱讀劇本",
+        "room": "建立房間並分發邀請連結",
+        "scenes": "選擇場景推進"
+      },
+      "fact": {
+        "players": "人數",
+        "time": "時間",
+        "system": "規則",
+        "author": "作者",
+        "warnings": "注意",
+        "terms": "使用條件"
+      },
+      "span": "{{min}}～{{max}}",
+      "people": "{{count}}人",
+      "hours": "{{count}}小時",
+      "minutes": "{{count}}分鐘",
+      "problem": {
+        "blocked": "該網站不允許其他頁面讀取檔案，或者無法連線。請讓放置劇本的人改放到GitHub Pages之類的地方。",
+        "gone": "劇本檔案已經不在這裡了。請向分發連結的人確認。",
+        "refused": "放置劇本的網站沒有回傳檔案。請稍後再開啟。",
+        "tooLarge": "劇本太大。最多可以讀取100MB。",
+        "release": "瀏覽器無法讀取放在GitHub Releases的檔案。請讓分發連結的人放到GitHub Pages或儲存庫中。",
+        "unusable": "連結的格式不正確。請確認連結沒有被截斷。",
+        "noScenario": "檔案中沒有劇本。需要儲存房間得到的zip，或作為劇本匯出的zip。",
+        "unread": "無法讀取劇本。檔案可能已損壞。"
+      },
+      "stepShort": {
+        "read": "閱讀",
+        "room": "建立房間",
+        "scenes": "推進場景"
+      }
     }
   },
   "app": {

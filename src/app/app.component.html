@@ -299,6 +299,13 @@
 } @error {
   <ng-container appReloadNotice />
 }
+@defer (when scenarioAsk.standing()) {
+  @if (scenarioAsk.standing()) {
+    <scenario-door />
+  }
+} @error {
+  <ng-container appReloadNotice />
+}
 <switch-notice />
 @defer (when movePlanner.isPlanning()) {
   <move-plan-band />

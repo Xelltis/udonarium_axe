@@ -327,6 +327,7 @@ export default defineConfig({
           text: '保存と記録',
           items: [
             { text: '保存と読み込み', link: '/manual/save-load' },
+            { text: 'シナリオのリンク', link: '/manual/scenario-link' },
             { text: '自分の棚', link: '/manual/shelf' },
             { text: 'PDFの資料', link: '/manual/documents' },
             { text: 'セッションログ（リプレイ）', link: '/manual/replay' },

@@ -30,8 +30,6 @@ export interface ScenarioAbout {
   readonly cover: string;
   /** The scene set out first, by identifier; empty for none. */
   readonly firstScene: string;
-  /** The scenario text the game master reads first, by identifier; empty for none. */
-  readonly firstText: string;
 }
 
 export const BLANK_ABOUT: ScenarioAbout = {
@@ -46,7 +44,6 @@ export const BLANK_ABOUT: ScenarioAbout = {
   terms: '',
   cover: '',
   firstScene: '',
-  firstText: '',
 };
 
 /** Writes what is said of a scenario as the entry of its zip. */
@@ -80,7 +77,6 @@ export function readScenarioAbout(json: string): ScenarioAbout | null {
     terms: wordsOf(said['terms'], MAX_SUMMARY_LENGTH),
     cover: lineOf(said['cover']),
     firstScene: lineOf(said['firstScene']),
-    firstText: lineOf(said['firstText']),
   };
 }
 

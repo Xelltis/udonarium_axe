@@ -8727,6 +8727,40 @@
         "replace": "替换房间",
         "pick": "选择后添加",
         "leave": "取消"
+      },
+      "tabRound": "分发",
+      "round": {
+        "hint": "把当前房间导出为别人可以开始的剧本。不包含聊天、参加者、棋子和卡牌的所有者、手牌。",
+        "title": "标题（必填）",
+        "cover": "封面",
+        "chooseCover": "选择封面",
+        "players": "人数（不含GM）",
+        "minutes": "时间（分钟）",
+        "min": "下限",
+        "max": "上限",
+        "summary": "简介",
+        "author": "作者",
+        "system": "游戏规则",
+        "warnings": "需要注意的内容",
+        "firstScene": "第一个场景",
+        "noScene": "无",
+        "terms": "使用条件（能否直播等）",
+        "save": "作为剧本导出",
+        "packing": "正在导出…",
+        "tooLarge": "大小为{{size}}。最多可以分发100MB。请减少图片或音乐",
+        "linkTitle": "制作链接",
+        "linkHint": "把导出的zip放到GitHub Pages等处，粘贴它的网址，就能得到打开即可开始的链接。放在GitHub Releases的文件无法读取。",
+        "place": "放置zip的网址",
+        "makeLink": "制作链接",
+        "trying": "正在确认…",
+        "copy": "复制",
+        "copied": "已复制链接",
+        "wanting": {
+          "title": "写上标题后即可导出。",
+          "cover": "没有封面。",
+          "firstScene": "没有第一个场景。开始时会显示当前的桌面。",
+          "sounds": "会包含音乐文件。请确认是否有分发许可。"
+        }
       }
     },
     "shelf": {
@@ -10175,6 +10209,12 @@
           "name": "报告问题",
           "summary": "运行不正常时，生成包含版本、环境和最近错误的报告文字。不包含房间和参加者的名字。",
           "keywords": "错误 故障 报告 反馈 联系 bug issue github"
+        },
+        "scenarioLink": {
+          "name": "剧本链接",
+          "summary": "把当前房间导出为剧本，做成打开即可开始的链接来分发。不包含发言和所有者。",
+          "way": "剧本部件面板中的“分发”",
+          "keywords": "分发 共享 公开 开始 模板 剧本 zip url"
         }
       }
     },
@@ -16540,6 +16580,57 @@
       "faultsShort": "内容过长，已去掉最早的{{count}}条错误。要全部告知，请使用“复制文字”。",
       "cut": "内容过长，已省略你所写内容的后半部分。要全部告知，请使用“复制文字”。",
       "neverSends": "Axe不会自行发送任何内容。请在打开的页面中确认内容后自行发送。"
+    },
+    "scenarioShare": {
+      "title": "剧本",
+      "askTitle": "要打开剧本吗",
+      "failedTitle": "无法打开剧本",
+      "ask": "这是放在 {{site}} 的剧本。",
+      "askSized": "这是放在 {{site}} 的剧本，大小为{{size}}。",
+      "nothingYet": "按下“查看内容”之前，不会从该网站读取任何内容。",
+      "fetching": "正在读取（{{received}}）",
+      "unchanged": "桌面与打开前相同。",
+      "forMaster": "供GM使用。以玩家身份参加的人，请向GM索取邀请链接。",
+      "masterOnly": "在这个房间里只有GM可以开始。",
+      "look": "查看内容",
+      "start": "以GM身份开始",
+      "starting": "正在准备…",
+      "add": "加入当前房间",
+      "putBack": "恢复之前的桌面",
+      "putBackAsk": "收起剧本，恢复到打开前的桌面。开始之后的改动会消失。",
+      "steps": "开始的步骤",
+      "step": {
+        "read": "阅读剧本",
+        "room": "创建房间并分发邀请链接",
+        "scenes": "选择场景推进"
+      },
+      "fact": {
+        "players": "人数",
+        "time": "时间",
+        "system": "规则",
+        "author": "作者",
+        "warnings": "注意",
+        "terms": "使用条件"
+      },
+      "span": "{{min}}～{{max}}",
+      "people": "{{count}}人",
+      "hours": "{{count}}小时",
+      "minutes": "{{count}}分钟",
+      "problem": {
+        "blocked": "该网站不允许其他页面读取文件，或者无法连接。请让放置剧本的人改放到GitHub Pages之类的地方。",
+        "gone": "剧本文件已经不在这里了。请向分发链接的人确认。",
+        "refused": "放置剧本的网站没有返回文件。请稍后再打开。",
+        "tooLarge": "剧本太大。最多可以读取100MB。",
+        "release": "浏览器无法读取放在GitHub Releases的文件。请让分发链接的人放到GitHub Pages或仓库中。",
+        "unusable": "链接的格式不正确。请确认链接没有被截断。",
+        "noScenario": "文件中没有剧本。需要保存房间得到的zip，或作为剧本导出的zip。",
+        "unread": "无法读取剧本。文件可能已损坏。"
+      },
+      "stepShort": {
+        "read": "阅读",
+        "room": "创建房间",
+        "scenes": "推进场景"
+      }
     }
   },
   "app": {
