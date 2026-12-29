@@ -1,5 +1,6 @@
 import { Logger } from '@axe/core/logging/logger';
 import { APP_DATABASES } from '@axe/core/storage/app-database-names';
+import { forgetKeptApp } from '@axe/core/storage/kept-app';
 
 const WIPE_REQUEST_KEY = 'axe-wipe-browser-data';
 
@@ -37,7 +38,8 @@ export async function wipeBrowserDataIfRequested(): Promise<boolean> {
 }
 
 /**
- * Throws away local storage, session storage and every database of this site in this browser.
+ * Throws away local storage, session storage, the files of the app held to open it without a connection and every database
+ * of this site in this browser.
  *
  * Each part is wiped as far as the browser allows, and one it refuses does not stop the rest. A
  * database another tab holds open is left to be deleted once that tab lets it go, rather than
@@ -46,6 +48,7 @@ export async function wipeBrowserDataIfRequested(): Promise<boolean> {
 export async function wipeBrowserData(): Promise<void> {
   clearStorage('localStorage');
   clearStorage('sessionStorage');
+  await forgetKeptApp().catch((reason) => Logger.warn('[BrowserDataWipe] could not let go of the app', reason));
   const names = await databaseNames();
   await Promise.all(names.map(deleteDatabase));
 }

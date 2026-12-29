@@ -177,6 +177,7 @@ export const MENU_ACTS = [
   'importCharacter',
   'startRoomKeep',
   'startRoomForget',
+  'installApp',
   'useMobileLayout',
   'turnNext',
   'turnPrev',
@@ -527,6 +528,7 @@ export const MENU_COMMANDS: readonly MenuCommand[] = [
   act('startRoomForget', 'settings_backup_restore', 'app.fab.startRoomForget', {
     testId: 'save-load-start-room-forget',
   }),
+  act('installApp', 'add_to_home_screen', 'app.fab.installApp', { testId: 'seat-install-app' }),
   act('useMobileLayout', 'smartphone', 'feature.mobile.useMobile', { testId: 'seat-use-mobile' }),
   act('seatViewPerspective', 'view_in_ar', 'app.fab.seatViewPerspective', { stays: true }),
   act('seatViewIsometric', 'layers', 'app.fab.seatViewIsometric', { stays: true }),

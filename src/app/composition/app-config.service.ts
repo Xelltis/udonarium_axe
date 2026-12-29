@@ -2,6 +2,7 @@ import { inject, Injectable, signal } from '@angular/core';
 import { ServerAuthService } from '@axe/application/lobby/server-auth.service';
 import { LoggerService } from '@axe/application/logging/logger.service';
 import { LocalModePreferenceService } from '@axe/application/ui/local-mode-preference.service';
+import { OfflineAppService } from '@axe/application/ui/offline-app.service';
 import { OverlayModeService } from '@axe/application/ui/overlay-mode.service';
 import { emitLoadConfig } from '@axe/core/event/domain-events';
 import { Network } from '@axe/core/network/network';
@@ -15,12 +16,15 @@ export interface AppConfig {
     url: string;
   };
   localMode: boolean;
+  /** Whether the files of the app are held in the browser to open it without a connection; null where that was not asked. */
+  offline: boolean | null;
 }
 
 /** What `assets/config.json` may hold, before any of it has been checked. */
 interface AppConfigFile {
   transport?: unknown;
   backend?: { url?: unknown };
+  app?: { offline?: unknown } | null;
 }
 
 function isAppConfigFile(value: unknown): value is AppConfigFile & Record<string, unknown> {
@@ -30,7 +34,7 @@ function isAppConfigFile(value: unknown): value is AppConfigFile & Record<string
 }
 
 function defaultAppConfig(): AppConfig {
-  return { transport: 'skyway', backend: { url: '' }, localMode: false };
+  return { transport: 'skyway', backend: { url: '' }, localMode: false, offline: null };
 }
 
 @Injectable({ providedIn: 'root' })
@@ -40,6 +44,7 @@ export class AppConfigService {
   private readonly serverAuth = inject(ServerAuthService);
   private readonly overlay = inject(OverlayModeService);
   private readonly assetStore = inject(AssetHttpStore);
+  private readonly offlineApp = inject(OfflineAppService);
 
   /** The configuration the app runs with: the defaults until `initialize()` has loaded the file. */
   readonly config = signal<AppConfig>(defaultAppConfig());
@@ -57,6 +62,7 @@ export class AppConfigService {
       const config = await this.loadConfig();
       this.config.set(config);
       emitLoadConfig({ config });
+      void this.offlineApp.follow(config.offline);
     } catch (e) {
       this.logger.error('アプリの設定を適用できませんでした', e);
     }
@@ -76,6 +82,7 @@ export class AppConfigService {
         const file: unknown = await response.json();
         if (isAppConfigFile(file)) {
           config.transport = transportOf(file);
+          config.offline = file.app?.offline !== false;
           const url = file.backend?.url;
           if (typeof url === 'string' && url.length > 0) config.backend.url = url;
         }

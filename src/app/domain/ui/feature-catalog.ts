@@ -466,6 +466,11 @@ export const FEATURE_CATALOG: readonly FeatureEntry[] = [
     commands: ['panelLayouts'],
     manual: 'screen#ウィンドウの配置を保存する',
   }),
+  entry('screenSettings', 'installApp', 'add_to_home_screen', {
+    commands: ['installApp'],
+    manual: 'install',
+    way: true,
+  }),
   entry('screenSettings', 'mobile', 'smartphone', { commands: ['useMobileLayout'], manual: 'mobile', way: true }),
 ];
 

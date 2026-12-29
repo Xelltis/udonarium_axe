@@ -197,6 +197,8 @@ export default defineConfig({
   // the dev server compiling on demand.
   timeout: 30000,
   use: {
+    // The worker that holds the app's files would answer in the place of the routes a spec lays; its own spec lets it in.
+    serviceWorkers: 'block',
     baseURL: 'http://localhost:4300',
     // Many assertions rely on the UI's wording, so the language is fixed
     locale: 'ja-JP',

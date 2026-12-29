@@ -3,8 +3,10 @@ import { YokiAskService } from '@axe/application/yoki/yoki-ask.service';
 import type { YokiDoor } from '@axe/domain/yoki/yoki-door';
 import { AXE_READY, readYokiSession, YOKI_SESSION, type YokiSession } from '@axe/domain/yoki/yoki-session';
 
-/** How long the page that opened this one is waited on. */
-const ANSWER_MS = 15_000;
+/** How long the page that opened this one is waited on: it reads the session anew before it hands it over. */
+const ANSWER_MS = 60_000;
+/** How often it is looked whether that page is still there, as nothing comes from one that was closed. */
+const LOOK_MS = 1000;
 
 /**
  * Why no session came: the page that opened this one is closed (`closed`) or says nothing (`silent`), the address is none
@@ -61,9 +63,11 @@ export class YokiDoorService {
       if (session) this.moved.set({ at: 'handed', session, origin });
       else this.fail('unread');
     };
-    const tooLate = setTimeout(() => this.fail(opener.closed ? 'closed' : 'silent'), ANSWER_MS);
+    const tooLate = setTimeout(() => this.fail('silent'), ANSWER_MS);
+    const looking = setInterval(() => opener.closed && this.fail('closed'), LOOK_MS);
     this.stop = () => {
       clearTimeout(tooLate);
+      clearInterval(looking);
       this.window.removeEventListener('message', hear);
     };
     this.window.addEventListener('message', hear);

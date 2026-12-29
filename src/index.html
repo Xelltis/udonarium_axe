@@ -57,6 +57,13 @@
           document.documentElement.setAttribute('data-overlay', '1');
       })();
     </script>
+    <script>
+      // The browser may offer to install the page before the app is there to take the offer.
+      window.addEventListener('beforeinstallprompt', function (event) {
+        event.preventDefault();
+        window.axeInstallPrompt = event;
+      });
+    </script>
     <style>
       html[data-overlay] #app-loading {
         display: none;

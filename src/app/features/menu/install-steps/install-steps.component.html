@@ -1,0 +1,16 @@
+<div class="text-ui-text flex flex-col gap-3 p-4 text-sm/relaxed">
+  <p class="m-0">{{ 'feature.installApp.why' | transloco }}</p>
+  <ol class="m-0 flex list-none flex-col gap-2 p-0">
+    @for (step of steps; track step.id) {
+      <li class="bg-ui-surface rounded-ui flex items-center gap-3 p-3" data-testid="install-step">
+        <span
+          class="bg-ui-accent-solid flex size-7 shrink-0 items-center justify-center rounded-full text-[14px] font-bold text-white"
+          >{{ $index + 1 }}</span
+        >
+        <span class="min-w-0 flex-1">{{ 'feature.installApp.step.' + step.id | transloco }}</span>
+        <i class="material-icons text-ui-accent shrink-0 text-[32px]!" aria-hidden="true">{{ step.icon }}</i>
+      </li>
+    }
+  </ol>
+  <p class="text-ui-muted m-0 text-[13px]">{{ 'feature.installApp.kept' | transloco }}</p>
+</div>

@@ -32,6 +32,7 @@ import { ContextMenuService } from '@axe/application/ui/context-menu.service';
 import { FirstStepsService } from '@axe/application/ui/first-steps.service';
 import { LocalModePreferenceService } from '@axe/application/ui/local-mode-preference.service';
 import { ModalService } from '@axe/application/ui/modal.service';
+import { OnlineService } from '@axe/application/ui/online.service';
 import { PanelService } from '@axe/application/ui/panel.service';
 import { SnackbarService } from '@axe/application/ui/snackbar.service';
 import { transientSignal } from '@axe/application/ui/transient-signal';
@@ -227,6 +228,8 @@ export type ConnectionMode = (typeof CONNECTION_MODES)[number];
 })
 export class PeerMenuComponent {
   private readonly t = inject(TRANSLATE_FN);
+  /** Whether the device has a connection at all. */
+  protected readonly isOnline = inject(OnlineService).isOnline;
   /** The voice call's mark beside each name, in a build carrying the call. */
   protected readonly voiceSlots = inject(VoiceSlotsService);
   private readonly tabletopActionService = inject(TabletopActionService);

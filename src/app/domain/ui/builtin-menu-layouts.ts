@@ -129,6 +129,7 @@ const FAB: MenuLayout = {
       'menuEditor',
       'panelLayouts',
       'useMobileLayout',
+      'installApp',
       'nameLabels',
       'resourceBars',
       'buffs',

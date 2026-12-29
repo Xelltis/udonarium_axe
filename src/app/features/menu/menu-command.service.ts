@@ -24,8 +24,10 @@ import { ConfirmService } from '@axe/application/ui/confirm.service';
 import { ContextMenuService } from '@axe/application/ui/context-menu.service';
 import { DenseLayoutService } from '@axe/application/ui/dense-layout.service';
 import { DockingChoiceService } from '@axe/application/ui/docking-choice.service';
+import { InstallAppService } from '@axe/application/ui/install-app.service';
 import { MenuRecentService } from '@axe/application/ui/menu-recent.service';
 import { MobileLayoutService } from '@axe/application/ui/mobile-layout.service';
+import { ModalService } from '@axe/application/ui/modal.service';
 import { MotionService, MotionSetting } from '@axe/application/ui/motion.service';
 import { NpcBarService } from '@axe/application/ui/npc-bar.service';
 import { PieceOverlayPreferenceService } from '@axe/application/ui/piece-overlay-preference.service';
@@ -183,6 +185,8 @@ export class MenuCommandService {
   private readonly buttonGuide = inject(ButtonGuideService);
   private readonly firstPerson = inject(FirstPersonService);
   private readonly startRoom = inject(StartRoomService);
+  private readonly installApp = inject(InstallAppService);
+  private readonly modals = inject(ModalService);
   private readonly contextMenu = inject(ContextMenuService);
   private readonly pointer = inject(PointerDeviceService);
 
@@ -324,6 +328,7 @@ export class MenuCommandService {
       return this.viewport.isCompact() && this.mobile.prefersDesktop();
     }
     if (command.action.kind === 'act' && command.action.act === 'buttonGuide') return !this.mobile.isActive();
+    if (command.action.kind === 'act' && command.action.act === 'installApp') return this.installApp.way() !== null;
     if (SMALL_SCREEN_ABSENT.has(command.key)) return !this.mobile.isActive();
     return true;
   }
@@ -857,6 +862,16 @@ export class MenuCommandService {
         return 'done';
       case 'startRoomForget':
         void this.startRoom.forget();
+        return 'done';
+      case 'installApp':
+        if (this.installApp.way() === 'asks') void this.installApp.ask();
+        else {
+          void this.modals.openLazy(
+            () =>
+              import('@axe/features/menu/install-steps/install-steps.component').then((m) => m.InstallStepsComponent),
+            { title: this.t('feature.installApp.title'), width: 420, height: 420 }
+          );
+        }
         return 'done';
       case 'useMobileLayout':
         this.mobile.useMobileLayout();

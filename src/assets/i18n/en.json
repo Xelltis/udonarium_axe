@@ -5324,7 +5324,8 @@
         "inviteExpires": "This invitation works until {{date}}. It sets the role of someone logged in on their first visit.",
         "deleteRoom": "Delete room",
         "deleteRoomHint": "Everyone in the room leaves, and the room is removed from the server. Only a GM of the room can delete it.",
-        "serverBehind": "The room server runs an older version, so some features are unavailable until it is updated."
+        "serverBehind": "The room server runs an older version, so some features are unavailable until it is updated.",
+        "offline": "There is no internet connection. You can prepare the table and save it to a file. Rooms can be joined once you are connected."
       },
       "expel": {
         "act": "Have them leave",
@@ -9749,6 +9750,12 @@
           "summary": "While the table is in 2D, keep north at the top, hide piece pedestals and shadows, and show names and bars under pieces, on this screen alone.",
           "way": "Choose 2D or the tabletop display under \"How you see the table\", and switch each of the three in the finer settings.",
           "keywords": "2D top down north lock rotation pedestal base shadow names bars below under"
+        },
+        "installApp": {
+          "name": "Install as an app, open offline",
+          "summary": "Opens from your home screen or desktop like an app. Once opened, it also lets you prepare a table without a connection.",
+          "way": "After opening it once with a connection, the same address opens offline too.",
+          "keywords": "install home screen offline pwa app"
         },
         "mobile": {
           "name": "On a phone",
@@ -17113,6 +17120,16 @@
       "settleThere": "Settle it in Yoki",
       "logThere": "The address can also be put in the record of the session in Yoki.",
       "openThere": "Open the session in Yoki"
+    },
+    "installApp": {
+      "title": "Install as an app",
+      "why": "Opens straight from your home screen, without the address bar taking room from the table.",
+      "step": {
+        "share": "Press Share in Safari",
+        "add": "Choose “Add to Home Screen”",
+        "open": "Open Axe from your home screen"
+      },
+      "kept": "The Axe on your home screen keeps settings and autosaves of its own, apart from Safari."
     }
   },
   "app": {
@@ -17259,7 +17276,8 @@
       "seatViewTabletop": "Make this a tabletop display",
       "seatViewIsometric": "See it isometrically",
       "seatViewFollow": "See it as suggested",
-      "seatViewWidget": "View switch"
+      "seatViewWidget": "View switch",
+      "installApp": "Install as an app"
     },
     "restoreWhileReplayBoard": "The last table cannot be restored while a recording's board is shown. Choose \"Give it back\" first.",
     "saveWhileReplayBoard": "The room cannot be saved while a recording's board is shown. Choose \"Give it back\" first (while staging, insert or discard what was staged first).",

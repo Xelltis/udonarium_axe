@@ -74,12 +74,13 @@ describe('YokiDoorService', () => {
       const state = TestBed.inject(YokiDoorService).state();
       return state.at === 'failed' ? state.problem : state.at;
     };
-    expect(problemAfter(() => (open(), vi.advanceTimersByTime(14_000)))).toBe('waiting');
+    expect(problemAfter(() => (open(), vi.advanceTimersByTime(59_000)))).toBe('waiting');
     expect(problemAfter(() => vi.advanceTimersByTime(2000))).toBe('silent');
   });
 
   it.each([
     ['closed', () => (openedBy(null), open())],
+    ['closed', () => (open(), (opener.closed = true), vi.advanceTimersByTime(1000))],
     ['unusable', () => open({ v: '1', o: 'http://yoki.example', n: 'word' })],
     ['newer', () => open({ v: '2', o: YOKI, n: 'word' })],
     ['newer', () => (open(), post(handed({ v: 2 })))],

@@ -2,6 +2,7 @@ import { inject, TestBed } from '@angular/core/testing';
 import { ServerAuthService } from '@axe/application/lobby/server-auth.service';
 import { ObjectChangeService } from '@axe/application/sync/object-change.service';
 import { LocalModePreferenceService } from '@axe/application/ui/local-mode-preference.service';
+import { OfflineAppService } from '@axe/application/ui/offline-app.service';
 import { OVERLAY_BODY_CLASS, OverlayModeService } from '@axe/application/ui/overlay-mode.service';
 import { AppConfigService, assetServerUrl } from '@axe/composition/app-config.service';
 import { Network } from '@axe/core/network/network';
@@ -109,15 +110,29 @@ describe('AppConfigService', () => {
       new Response(JSON.stringify({ transport: 'server', backend: { url: 42 } }))
     );
     await service.initialize();
-    expect(service.config()).toEqual({ transport: 'server', backend: { url: '' }, localMode: false });
+    expect(service.config()).toEqual({ transport: 'server', backend: { url: '' }, localMode: false, offline: true });
 
     vi.spyOn(globalThis, 'fetch').mockResolvedValue(new Response(JSON.stringify(['server'])));
     await service.initialize();
-    expect(service.config()).toEqual({ transport: 'skyway', backend: { url: '' }, localMode: false });
+    expect(service.config()).toEqual({ transport: 'skyway', backend: { url: '' }, localMode: false, offline: true });
 
     vi.spyOn(globalThis, 'fetch').mockResolvedValue(new Response(JSON.stringify({ backend: 'https://rooms.example' })));
     await service.initialize();
-    expect(service.config()).toEqual({ transport: 'skyway', backend: { url: '' }, localMode: false });
+    expect(service.config()).toEqual({ transport: 'skyway', backend: { url: '' }, localMode: false, offline: null });
+  });
+
+  it('has the files of the app held unless the file says not to, and lets it be where it was not asked', async () => {
+    const follow = vi.spyOn(TestBed.inject(OfflineAppService), 'follow').mockResolvedValue();
+    const said = async (file: unknown) => {
+      vi.spyOn(globalThis, 'fetch').mockResolvedValue(new Response(JSON.stringify(file)));
+      await TestBed.inject(AppConfigService).initialize();
+      return follow.mock.calls.at(-1)![0];
+    };
+    expect(await said({ backend: { url: 'https://rooms.example' } })).toBe(true);
+    expect(await said({ app: { offline: false } })).toBe(false);
+    expect(await said({ app: null })).toBe(true);
+    expect(await said(['not a file of settings'])).toBe(true);
+    expect(await said('not a file of settings')).toBeNull();
   });
 
   it('settles without rejecting when applying the configuration throws', async () => {
@@ -132,11 +147,21 @@ describe('AppConfigService', () => {
   });
 
   it('keeps them on the room server, and with SkyWay nowhere', () => {
-    expect(assetServerUrl({ transport: 'server', backend: { url: 'https://rooms.example' }, localMode: false })).toBe(
-      'https://rooms.example'
-    );
-    expect(assetServerUrl({ transport: 'skyway', backend: { url: 'https://token.example' }, localMode: false })).toBe(
-      ''
-    );
+    expect(
+      assetServerUrl({
+        transport: 'server',
+        backend: { url: 'https://rooms.example' },
+        localMode: false,
+        offline: null,
+      })
+    ).toBe('https://rooms.example');
+    expect(
+      assetServerUrl({
+        transport: 'skyway',
+        backend: { url: 'https://token.example' },
+        localMode: false,
+        offline: null,
+      })
+    ).toBe('');
   });
 });

@@ -96,6 +96,17 @@
 
 <hr class="mx-3 border-(--ui-panel-border)" />
 
+@if (!isOnline() && connectionMode() === 'online') {
+  <p
+    class="bg-ui-surface text-ui-text rounded-ui-sm mx-3 my-2 flex items-start gap-2 px-3 py-2 text-xs/relaxed"
+    role="status"
+    data-testid="peer-menu-no-internet"
+  >
+    <i class="material-icons text-ui-warning shrink-0 text-[18px]!" aria-hidden="true">cloud_off</i>
+    {{ 'feature.lobby.peerMenu.offline' | transloco }}
+  </p>
+}
+
 <div class="space-y-1.5 px-3 py-2">
   <div
     class="narrow:flex-col flex rounded-(--ui-radius) border border-(--ui-panel-border) bg-(--ui-elevated) p-0.5"
