@@ -66,11 +66,16 @@ export class ShelfStore {
     return ShelfStore._instance;
   }
 
-  private readonly database = new KeptDatabase(SHELF_DATABASE, 'Shelf', {
-    [ENTRIES]: { keyPath: 'id' },
-    [FILES]: {},
-    [ASSETS]: {},
-  });
+  private readonly database: KeptDatabase;
+
+  /** Names the database and what it is for, for what keeps things as the shelf does without being it. */
+  constructor(name = SHELF_DATABASE, purpose = 'Shelf') {
+    this.database = new KeptDatabase(name, purpose, {
+      [ENTRIES]: { keyPath: 'id' },
+      [FILES]: {},
+      [ASSETS]: {},
+    });
+  }
 
   /** Forgets the open handle, so a test can start again against a fresh database. */
   reset(): void {

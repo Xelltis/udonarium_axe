@@ -599,6 +599,8 @@ export const ccfoliaRoomDropped$ = new EventChannel<CcfoliaRoomDroppedEvent>();
 export const stampPackDropped$ = new EventChannel<StampPackDroppedEvent>();
 export const scenarioPackDropped$ = new EventChannel<ScenarioPackDroppedEvent>();
 export const shelfDropped$ = new EventChannel<ShelfDroppedEvent>();
+/** A zip of a campaign's book, to be put among this browser's own. */
+export const campaignDropped$ = new EventChannel<ShelfDroppedEvent>();
 export const mapFileDropped$ = new EventChannel<MapFileDroppedEvent>();
 export const pdfDropped$ = new EventChannel<PdfDroppedEvent>();
 export const filesTooLarge$ = new EventChannel<FilesTooLargeEvent>();
@@ -732,6 +734,10 @@ export function emitScenarioPackDropped(event: ScenarioPackDroppedEvent) {
 /** Announces that a zip of a whole shelf was dropped or loaded, to be put on this browser's own. */
 export function emitShelfDropped(event: ShelfDroppedEvent) {
   shelfDropped$.emit(event);
+}
+/** Announces that a zip of a campaign's book was dropped or loaded, to be put among this browser's own. */
+export function emitCampaignDropped(event: ShelfDroppedEvent) {
+  campaignDropped$.emit(event);
 }
 /** Announces that a map drawn for a virtual table was dropped or loaded, for a table to be made of it. */
 export function emitMapFileDropped(event: MapFileDroppedEvent) {

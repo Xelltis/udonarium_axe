@@ -1,0 +1,78 @@
+@for (group of groups(); track group.kind) {
+  <section class="flex flex-col gap-2" [attr.data-testid]="'campaign-notes-' + group.kind">
+    <h3 class="m-0 text-[14px] font-semibold">{{ 'feature.campaign.noteKind.' + group.kind | transloco }}</h3>
+    <form class="flex gap-2" (submit)="$event.preventDefault(); add(group.kind)">
+      <input
+        type="text"
+        class="flex-1"
+        autocomplete="off"
+        [name]="'campaign-note-' + group.kind"
+        [attr.data-testid]="'campaign-note-new-' + group.kind"
+        [class]="field"
+        [maxlength]="longest.name"
+        [attr.aria-label]="'feature.campaign.noteKind.' + group.kind | transloco"
+        [placeholder]="'feature.campaign.noteHint.' + group.kind | transloco"
+        [ngModel]="names()[group.kind]"
+        (ngModelChange)="name(group.kind, $event)"
+      />
+      <button type="submit" [class]="plain" [disabled]="!names()[group.kind].trim()">
+        {{ 'feature.campaign.addNote' | transloco }}
+      </button>
+    </form>
+    <ul class="m-0 flex list-none flex-col gap-1.5 p-0">
+      @for (note of group.notes; track note.id) {
+        <li
+          class="border-ui-border-panel rounded-ui-sm flex flex-wrap items-center gap-x-2 gap-y-1.5 border border-solid p-2"
+          data-testid="campaign-note"
+          [class.opacity-60]="note.state !== 'open'"
+        >
+          <strong class="min-w-0 flex-1 wrap-anywhere">{{ note.name }}</strong>
+          <button
+            type="button"
+            class="text-ui-muted hover:text-ui-text m-0 flex size-9 shrink-0 cursor-pointer items-center justify-center border-0 bg-transparent p-0 hover:shadow-none"
+            [attr.aria-label]="'feature.campaign.takeOut' | transloco: { name: note.name }"
+            (click)="takeOut(note)"
+          >
+            <i class="material-icons text-[16px]!" aria-hidden="true">close</i>
+          </button>
+          <span class="basis-full" aria-hidden="true"></span>
+          <select
+            class="shrink-0"
+            [class]="field"
+            [attr.aria-label]="'feature.campaign.noteState' | transloco: { name: note.name }"
+            [ngModel]="note.state"
+            [ngModelOptions]="{ standalone: true }"
+            (ngModelChange)="change(note, { state: $event })"
+          >
+            @for (state of states; track state) {
+              <option [ngValue]="state">
+                {{ 'feature.campaign.state.' + group.kind + '.' + state | transloco }}
+              </option>
+            }
+          </select>
+          <input
+            type="text"
+            class="flex-[1_1_9rem]"
+            [class]="field"
+            [maxlength]="longest.word"
+            [attr.aria-label]="'feature.campaign.word' | transloco: { name: note.name }"
+            [placeholder]="'feature.campaign.wordHint' | transloco"
+            [ngModel]="note.word"
+            [ngModelOptions]="{ standalone: true, updateOn: 'blur' }"
+            (ngModelChange)="change(note, { word: $event })"
+          />
+          <label class="text-ui-muted flex cursor-pointer items-center gap-1.5 text-xs">
+            <input
+              type="checkbox"
+              class="m-0 size-4 cursor-pointer [accent-color:var(--ui-accent)]"
+              [ngModel]="note.secret"
+              [ngModelOptions]="{ standalone: true }"
+              (ngModelChange)="change(note, { secret: $event })"
+            />
+            {{ 'feature.campaign.secret' | transloco }}
+          </label>
+        </li>
+      }
+    </ul>
+  </section>
+}

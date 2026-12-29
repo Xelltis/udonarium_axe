@@ -123,6 +123,15 @@ export class ReplayRecorderService {
     void this.persistManifest(id, true);
   }
 
+  /** Writes down all that is recorded so far, for the recording to be read while it goes on; nothing while none does. */
+  async keepSoFar(): Promise<void> {
+    const id = this.recordingId;
+    if (!this.isRecording() || id == null) return;
+    this.flushPending();
+    await this.flushBuffer(true);
+    await this.persistManifest(id, true);
+  }
+
   /** Whether this browser has the storage recordings are kept in. */
   get isSupported(): boolean {
     return this.store.isAvailable();

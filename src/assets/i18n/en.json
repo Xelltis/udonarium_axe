@@ -10234,6 +10234,12 @@
           "summary": "Tells everyone you want to stop, without your name. Things to leave out can be agreed on beforehand.",
           "way": "“Safety signal” under Game resources in the menu",
           "keywords": "safety stop pause break lines veils x-card consent limits"
+        },
+        "campaign": {
+          "name": "Campaign book",
+          "summary": "Keeps the record of a campaign in one book. Closing a session keeps its room and drafts a recap, and the next one goes on from where it ended.",
+          "way": "“Campaign book” under Save & load in the menu",
+          "keywords": "campaign recap session log journal growth threads series"
         }
       }
     },
@@ -16759,6 +16765,108 @@
       "askedRead": "Read",
       "askedAll": "Everyone was asked to read the lines",
       "unaware": "{{names}} will see neither the button nor a signal, as they are on an older version of Axe."
+    },
+    "campaign": {
+      "title": "Campaign book",
+      "unusable": "This browser is set to keep no data of this site, so a campaign book cannot be used.",
+      "toList": "Back to the books",
+      "name": "Name of the campaign",
+      "nameHint": "e.g. The Foggy Harbour",
+      "create": "Make a book",
+      "none": "Keeps the record of a campaign in one book. Give it a name, and it holds a recap of each session with the room it was closed on.",
+      "played": "{{count}} sessions",
+      "remove": "Delete “{{name}}”",
+      "removeConfirm": "Delete “{{name}}” with every session and room in it. This cannot be undone.",
+      "keptHere": "Books are kept in this browser alone. They are sent neither to the room nor to anybody.",
+      "now": "This session (no. {{number}})",
+      "jot": "Your own memo on this session",
+      "jotHint": "Your own memo (nobody else gets it)",
+      "closeSession": "Close the session",
+      "part": {
+        "sessions": "Sessions so far",
+        "notes": "People and threads"
+      },
+      "noSessions": "No session has been closed yet.",
+      "handRound": "Make a zip to hand round",
+      "writeOut": "Write out the whole book",
+      "handRoundHint": "A zip to hand round holds the recaps, who was there, and the people and threads. Your memos, whatever is marked as yours, the rooms and the numbers of the sheets stay out of it.",
+      "readIn": "Read in from a zip",
+      "read": "“{{name}}” was added to your books",
+      "notRead": "This is no zip of a campaign book, or it could not be kept",
+      "closed": "The session was closed",
+      "sessionTitle": "Title",
+      "sessionTitleHint": "e.g. Under the lighthouse",
+      "day": "Played on",
+      "members": "Who was there",
+      "memberJoin": ", ",
+      "recapLabel": "Recap",
+      "recapHint": "What happened in this session",
+      "reading": "Reading the recording…",
+      "drafted": "Drafted from the recording, without anything only the GM or some of you saw. Write on from here.",
+      "notRecorded": "This session has no recording (replay), so there is no draft.",
+      "withRoom": "Keep the room as it is now (to go on from next time)",
+      "keep": "Put it in the book",
+      "keeping": "Putting it in…",
+      "problem": {
+        "noSpace": "This browser has too little room left to close the session. Delete the room of an earlier one, or leave the room out.",
+        "unusable": "This browser could not be written to, so the session was not closed.",
+        "replay": "A session cannot be closed while a replay is on the table."
+      },
+      "recap": {
+        "elapsed": "Played for {{hours}} h {{minutes}} min",
+        "elapsedMinutes": "Played for {{minutes}} min",
+        "fought": "The fight went on to round {{rounds}}.",
+        "opened": "■ The beginning",
+        "closed": "■ At the end",
+        "line": "{{name}}: “{{text}}”"
+      },
+      "number": "No. {{number}}",
+      "noRecap": "No recap yet.",
+      "memo": "Your memo",
+      "growth": "Numbers changed since the session before",
+      "more": "and {{count}} more",
+      "goOn": "Go on from here",
+      "wentOn": "Session {{number}} begins where the last one ended",
+      "tell": "Say the recap in the chat",
+      "lastTime": "Last time",
+      "notTold": "You cannot speak in the tab you are reading",
+      "writeAgain": "Rewrite",
+      "written": "Done",
+      "letGo": "Delete only the room",
+      "letGoConfirm": "Delete the room of session {{number}} to make space. The recap stays, but you can no longer go on from this session.",
+      "removeSession": "Delete this session",
+      "removeSessionConfirm": "Delete session {{number}} with its room. This cannot be undone.",
+      "noteKind": {
+        "person": "People",
+        "thread": "Threads"
+      },
+      "noteHint": {
+        "person": "e.g. Johan, keeper of the lighthouse",
+        "thread": "e.g. The torn page of the journal"
+      },
+      "addNote": "Add",
+      "noteState": "How “{{name}}” stands",
+      "state": {
+        "person": {
+          "open": "In the story",
+          "settled": "Part played",
+          "gone": "Gone"
+        },
+        "thread": {
+          "open": "Still open",
+          "settled": "Settled",
+          "gone": "Dropped"
+        }
+      },
+      "takeOut": "Delete “{{name}}”",
+      "word": "A word on “{{name}}”",
+      "wordHint": "A word",
+      "secret": "Mine alone (not handed round)",
+      "menu": "Add to the campaign book",
+      "noted": "“{{name}}” was added to “{{book}}”",
+      "notNoted": "It could not be added to the book",
+      "goOnConfirm": "This opens the room as session {{number}} was closed on. It takes the place of the table you have now.",
+      "tookOut": "“{{name}}” was deleted"
     }
   },
   "app": {

@@ -1,0 +1,136 @@
+<article
+  class="border-ui-border-panel bg-ui-surface rounded-ui flex flex-col border border-solid"
+  data-testid="campaign-session"
+>
+  <button
+    type="button"
+    class="text-ui-text m-0 flex w-full cursor-pointer items-start gap-2 border-0 bg-transparent p-3 text-left hover:shadow-none"
+    data-testid="campaign-session-head"
+    [attr.aria-expanded]="isOpen()"
+    (click)="toggle()"
+  >
+    <span class="min-w-0 flex-1">
+      <strong class="block text-[14px] wrap-anywhere">
+        {{ 'feature.campaign.number' | transloco: { number: number() } }}
+        {{ session().title }}
+      </strong>
+      <span class="text-ui-muted text-xs">{{ day() }}</span>
+    </span>
+    <i class="material-icons text-ui-muted text-[18px]!" aria-hidden="true">{{
+      isOpen() ? 'expand_less' : 'expand_more'
+    }}</i>
+  </button>
+  @if (isOpen()) {
+    <div class="flex flex-col gap-3 px-3 pb-3">
+      @if (isWriting()) {
+        <input
+          type="text"
+          name="campaign-title-again"
+          data-testid="campaign-title-again"
+          [class]="field"
+          [maxlength]="longest.title"
+          [attr.aria-label]="'feature.campaign.sessionTitle' | transloco"
+          [ngModel]="session().title"
+          [ngModelOptions]="{ updateOn: 'blur' }"
+          (ngModelChange)="campaigns.changeSession(book(), session(), { title: $event })"
+        />
+        <textarea
+          name="campaign-recap-again"
+          rows="9"
+          class="resize-y leading-relaxed"
+          data-testid="campaign-recap-again"
+          [class]="field"
+          [maxlength]="longest.recap"
+          [attr.aria-label]="'feature.campaign.recapLabel' | transloco"
+          [ngModel]="session().recap"
+          [ngModelOptions]="{ updateOn: 'blur' }"
+          (ngModelChange)="campaigns.changeSession(book(), session(), { recap: $event })"
+        ></textarea>
+        <label class="flex flex-col gap-1">
+          {{ 'feature.campaign.memo' | transloco }}
+          <textarea
+            name="campaign-memo-again"
+            rows="3"
+            class="resize-y leading-relaxed"
+            [class]="field"
+            [maxlength]="longest.memo"
+            [ngModel]="session().memo"
+            [ngModelOptions]="{ updateOn: 'blur' }"
+            (ngModelChange)="campaigns.changeSession(book(), session(), { memo: $event })"
+          ></textarea>
+        </label>
+      } @else {
+        @if (session().recap) {
+          <p
+            class="m-0 leading-relaxed wrap-anywhere whitespace-pre-wrap"
+            data-testid="campaign-recap-told"
+            [textContent]="session().recap"
+          ></p>
+        } @else {
+          <p class="text-ui-dim m-0">{{ 'feature.campaign.noRecap' | transloco }}</p>
+        }
+        @if (session().memo) {
+          <p class="text-ui-muted m-0 leading-relaxed wrap-anywhere whitespace-pre-wrap">
+            <strong>{{ 'feature.campaign.memo' | transloco }}</strong><br />{{ session().memo }}
+          </p>
+        }
+      }
+      @if (session().members.length > 0) {
+        <p class="text-ui-muted m-0 text-xs wrap-anywhere">
+          {{ 'feature.campaign.members' | transloco }}：{{
+            session().members.join('feature.campaign.memberJoin' | transloco)
+          }}
+        </p>
+      }
+      @if (changed().length > 0) {
+        <section class="flex flex-col gap-1" data-testid="campaign-growth">
+          <h4 class="m-0 text-[13px] font-semibold">{{ 'feature.campaign.growth' | transloco }}</h4>
+          @for (one of changed(); track one.name) {
+            <p class="m-0 text-xs/relaxed wrap-anywhere">
+              <strong>{{ one.name }}</strong>
+              @for (change of one.changes; track change) {
+                <span class="ml-2 inline-block tabular-nums">{{ change }}</span>
+              }
+              @if (one.more > 0) {
+                <span class="text-ui-muted ml-2 inline-block">{{
+                  'feature.campaign.more' | transloco: { count: one.more }
+                }}</span>
+              }
+            </p>
+          }
+        </section>
+      }
+      <div class="flex flex-wrap items-center gap-2">
+        @if (session().room && campaigns.mayGoOn()) {
+          <button
+            type="button"
+            data-testid="campaign-go-on"
+            [class]="isNewest() ? solid : plain"
+            [disabled]="isBusy()"
+            (click)="goOn()"
+          >
+            {{ 'feature.campaign.goOn' | transloco }}
+          </button>
+        }
+        @if (session().recap) {
+          <button type="button" data-testid="campaign-tell" [class]="plain" [disabled]="isBusy()" (click)="tell()">
+            {{ 'feature.campaign.tell' | transloco }}
+          </button>
+        }
+        <button type="button" data-testid="campaign-write-again" [class]="plain" (click)="isWriting.set(!isWriting())">
+          {{ (isWriting() ? 'feature.campaign.written' : 'feature.campaign.writeAgain') | transloco }}
+        </button>
+        @if (isWriting()) {
+          @if (session().room) {
+            <button type="button" data-testid="campaign-let-go" [class]="plain" (click)="letGoOfRoom()">
+              {{ 'feature.campaign.letGo' | transloco }}
+            </button>
+          }
+          <button type="button" data-testid="campaign-remove-session" [class]="plain" (click)="remove()">
+            {{ 'feature.campaign.removeSession' | transloco }}
+          </button>
+        }
+      </div>
+    </div>
+  }
+</article>

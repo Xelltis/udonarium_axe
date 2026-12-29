@@ -411,6 +411,7 @@ export const MENU_COMMANDS: readonly MenuCommand[] = [
   }),
   panel('roomSnapshot', 'history', 'roomSnapshot', 'app.fab.roomSnapshot'),
   panel('shelf', 'shelves', 'shelf', 'feature.shelf.title', { audience: 'playing' }),
+  panel('campaign', 'auto_stories', 'campaign', 'feature.campaign.title'),
   panel('documents', 'menu_book', 'documents', 'feature.documents.title'),
   panel('scenarioPack', 'library_add', 'scenarioPack', 'app.fab.scenarioPack', { audience: 'playing' }),
   panel('schedule', 'event', 'schedule', 'feature.schedule.panel'),

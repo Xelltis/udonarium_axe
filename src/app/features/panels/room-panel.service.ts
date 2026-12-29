@@ -908,6 +908,14 @@ export class RoomPanelService {
             ),
           option: { width: 600, height: 560, minWidth: 320, minHeight: 320, single: 'schedule' },
         };
+      case 'campaign':
+        return {
+          load: () =>
+            import('@axe/features/campaign/campaign-panel/campaign-panel.component').then(
+              (m) => m.CampaignPanelComponent
+            ),
+          option: { width: 520, height: 640, minWidth: 320, minHeight: 320, single: 'campaign' },
+        };
       case 'safety':
         return {
           load: () =>

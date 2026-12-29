@@ -1,0 +1,175 @@
+<div class="text-ui-text flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto p-3 text-[13px]">
+  @if (campaigns.isUsable() === false) {
+    <p class="text-ui-muted m-0" data-testid="campaign-unusable">{{ 'feature.campaign.unusable' | transloco }}</p>
+  } @else if (book(); as book) {
+    <div class="flex items-center gap-1">
+      <button
+        type="button"
+        class="text-ui-muted hover:text-ui-text m-0 flex size-9 shrink-0 cursor-pointer items-center justify-center border-0 bg-transparent p-0 hover:shadow-none"
+        data-testid="campaign-back"
+        [attr.aria-label]="'feature.campaign.toList' | transloco"
+        (click)="close()"
+      >
+        <i class="material-icons text-[20px]!" aria-hidden="true">arrow_back</i>
+      </button>
+      <input
+        type="text"
+        name="campaign-name"
+        class="text-ui-text focus:bg-ui-input rounded-ui-sm m-0 min-w-0 flex-1 border-0 bg-transparent px-1.5 py-1 text-[16px] font-bold"
+        data-testid="campaign-name"
+        [attr.aria-label]="'feature.campaign.name' | transloco"
+        [maxlength]="longest.name"
+        [ngModel]="book.name"
+        [ngModelOptions]="{ updateOn: 'blur' }"
+        (ngModelChange)="campaigns.rename(book, $event)"
+      />
+    </div>
+
+    <section
+      class="border-ui-border-panel bg-ui-surface rounded-ui flex flex-col gap-2 border border-solid p-3"
+      data-testid="campaign-now"
+    >
+      <h3 class="m-0 text-[14px] font-semibold">
+        {{ 'feature.campaign.now' | transloco: { number: book.sessions.length + 1 } }}
+      </h3>
+      @if (isClosing()) {
+        <campaign-closing [book]="book" (closed)="closed()" (left)="isClosing.set(false)" />
+      } @else {
+        <textarea
+          name="campaign-jot"
+          rows="2"
+          class="resize-y"
+          data-testid="campaign-jot"
+          [class]="field"
+          [maxlength]="longest.memo"
+          [attr.aria-label]="'feature.campaign.jot' | transloco"
+          [placeholder]="'feature.campaign.jotHint' | transloco"
+          [ngModel]="book.now.memo"
+          [ngModelOptions]="{ updateOn: 'blur' }"
+          (ngModelChange)="campaigns.jot(book, { memo: $event })"
+        ></textarea>
+        <button
+          type="button"
+          class="self-start"
+          data-testid="campaign-close-session"
+          [class]="solid"
+          (click)="isClosing.set(true)"
+        >
+          {{ 'feature.campaign.closeSession' | transloco }}
+        </button>
+      }
+    </section>
+
+    <div class="border-ui-border-panel flex border-b border-solid" role="tablist">
+      @for (one of parts; track one) {
+        <button
+          type="button"
+          role="tab"
+          class="text-ui-muted hover:text-ui-text aria-selected:border-b-ui-accent aria-selected:text-ui-text m-0 cursor-pointer border-0 border-b-2 border-solid border-b-transparent bg-transparent px-2.5 py-2 text-[13px] hover:shadow-none aria-selected:font-semibold"
+          [attr.aria-selected]="part() === one"
+          [attr.data-testid]="'campaign-part-' + one"
+          (click)="part.set(one)"
+        >
+          {{ 'feature.campaign.part.' + one | transloco }}
+          <span class="text-ui-dim text-[11px] font-normal tabular-nums">{{
+            one === 'sessions' ? book.sessions.length : book.notes.length
+          }}</span>
+        </button>
+      }
+    </div>
+
+    @if (part() === 'sessions') {
+      @for (one of told(); track one.session.id) {
+        <campaign-session
+          [book]="book"
+          [session]="one.session"
+          [number]="one.number"
+          [growth]="one.growth"
+          [isNewest]="$first"
+        />
+      } @empty {
+        <p class="text-ui-muted m-0">{{ 'feature.campaign.noSessions' | transloco }}</p>
+      }
+    } @else {
+      <campaign-notes [book]="book" />
+    }
+
+    <section class="border-ui-border-panel flex flex-col gap-2 border-t border-solid pt-3">
+      <div class="flex flex-wrap gap-2">
+        <button
+          type="button"
+          data-testid="campaign-hand-round"
+          [class]="plain"
+          [disabled]="isBusy()"
+          (click)="writeOut(book, true)"
+        >
+          {{ 'feature.campaign.handRound' | transloco }}
+        </button>
+        <button
+          type="button"
+          data-testid="campaign-write-out"
+          [class]="plain"
+          [disabled]="isBusy()"
+          (click)="writeOut(book, false)"
+        >
+          {{ 'feature.campaign.writeOut' | transloco }}
+        </button>
+      </div>
+      <p class="text-ui-muted m-0 text-xs/relaxed">{{ 'feature.campaign.handRoundHint' | transloco }}</p>
+    </section>
+  } @else {
+    <form class="flex flex-wrap gap-2" (submit)="$event.preventDefault(); create()">
+      <input
+        type="text"
+        name="campaign-new"
+        class="flex-[1_1_10rem]"
+        data-testid="campaign-new"
+        autocomplete="off"
+        [class]="field"
+        [maxlength]="longest.name"
+        [attr.aria-label]="'feature.campaign.name' | transloco"
+        [placeholder]="'feature.campaign.nameHint' | transloco"
+        [ngModel]="name()"
+        (ngModelChange)="name.set($event)"
+      />
+      <button type="submit" data-testid="campaign-create" [class]="solid" [disabled]="!name().trim()">
+        {{ 'feature.campaign.create' | transloco }}
+      </button>
+    </form>
+    <ul class="m-0 flex list-none flex-col gap-2 p-0">
+      @for (one of campaigns.books(); track one.id) {
+        <li class="border-ui-border-panel bg-ui-surface rounded-ui flex items-center border border-solid">
+          <button
+            type="button"
+            class="text-ui-text hover:bg-ui-hover rounded-ui m-0 flex min-w-0 flex-1 cursor-pointer flex-col gap-0.5 border-0 bg-transparent px-3 py-2.5 text-left hover:shadow-none"
+            data-testid="campaign-book"
+            (click)="campaigns.open(one)"
+          >
+            <strong class="text-[14px] wrap-anywhere">{{ one.name }}</strong>
+            <span class="text-ui-muted text-xs">{{
+              'feature.campaign.played' | transloco: { count: one.sessions.length }
+            }}</span>
+          </button>
+          <button
+            type="button"
+            class="text-ui-muted hover:text-ui-text m-0 flex size-11 shrink-0 cursor-pointer items-center justify-center border-0 bg-transparent p-0 hover:shadow-none"
+            data-testid="campaign-remove"
+            [attr.aria-label]="'feature.campaign.remove' | transloco: { name: one.name }"
+            (click)="remove(one)"
+          >
+            <i class="material-icons text-[18px]!" aria-hidden="true">delete</i>
+          </button>
+        </li>
+      } @empty {
+        <li class="text-ui-muted leading-relaxed">{{ 'feature.campaign.none' | transloco }}</li>
+      }
+    </ul>
+    <div class="border-ui-border-panel flex flex-col items-start gap-2 border-t border-solid pt-3">
+      <button type="button" data-testid="campaign-read-in" [class]="plain" [disabled]="isBusy()" (click)="file.click()">
+        {{ 'feature.campaign.readIn' | transloco }}
+      </button>
+      <input #file type="file" accept=".zip" hidden data-testid="campaign-file" (change)="choose(file)" />
+      <p class="text-ui-muted m-0 text-xs/relaxed">{{ 'feature.campaign.keptHere' | transloco }}</p>
+    </div>
+  }
+</div>

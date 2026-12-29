@@ -17,6 +17,7 @@ export const STORAGE_KEYS = {
   beatLightOff: 'beat-light-off',
   buffIconScale: 'ui-buff-icon-scale',
   buffView: 'ui-buff-view',
+  campaignOpen: 'axe.campaign.open',
   chatAutoFollow: 'chat-auto-follow-scroll',
   chatLogOmitDeleted: 'chat-log-omit-deleted',
   chatLogStyle: 'chat-log-style',

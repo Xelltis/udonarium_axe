@@ -69,6 +69,7 @@ export const MOBILE_KEPT_COMMANDS: readonly string[] = [
   'schedule',
   'safety',
   'shelf',
+  'campaign',
   'replay',
   'visualNovel',
   'handRail',

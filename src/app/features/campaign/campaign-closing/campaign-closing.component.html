@@ -1,0 +1,79 @@
+<div class="flex flex-wrap gap-2">
+  <label class="flex min-w-0 flex-[2_1_12rem] flex-col gap-1">
+    {{ 'feature.campaign.sessionTitle' | transloco }}
+    <input
+      type="text"
+      name="campaign-session-title"
+      data-testid="campaign-session-title"
+      autocomplete="off"
+      [class]="field"
+      [maxlength]="longest.title"
+      [placeholder]="'feature.campaign.sessionTitleHint' | transloco"
+      [ngModel]="title()"
+      (ngModelChange)="title.set($event)"
+    />
+  </label>
+  <label class="flex min-w-0 flex-[1_1_8rem] flex-col gap-1">
+    {{ 'feature.campaign.day' | transloco }}
+    <input
+      type="date"
+      name="campaign-day"
+      data-testid="campaign-day"
+      [class]="field"
+      [ngModel]="day()"
+      (ngModelChange)="day.set($event)"
+    />
+  </label>
+</div>
+<label class="flex flex-col gap-1">
+  {{ 'feature.campaign.members' | transloco }}
+  <input
+    type="text"
+    name="campaign-members"
+    data-testid="campaign-members"
+    autocomplete="off"
+    [class]="field"
+    [ngModel]="members()"
+    (ngModelChange)="members.set($event)"
+  />
+</label>
+<label class="flex flex-col gap-1">
+  {{ 'feature.campaign.recapLabel' | transloco }}
+  <textarea
+    name="campaign-recap"
+    rows="9"
+    class="resize-y leading-relaxed"
+    data-testid="campaign-recap"
+    [class]="field"
+    [maxlength]="longest.recap"
+    [placeholder]="'feature.campaign.recapHint' | transloco"
+    [ngModel]="recap()"
+    (ngModelChange)="recap.set($event)"
+  ></textarea>
+</label>
+<p class="text-ui-muted m-0 text-xs/relaxed" role="status">
+  @if (waiting() === 'reading') {
+    {{ 'feature.campaign.reading' | transloco }}
+  } @else {
+    {{ (isRecorded() ? 'feature.campaign.drafted' : 'feature.campaign.notRecorded') | transloco }}
+  }
+</p>
+<label class="flex cursor-pointer items-start gap-2">
+  <input
+    type="checkbox"
+    name="campaign-with-room"
+    class="m-0 mt-0.5 size-4 shrink-0 cursor-pointer [accent-color:var(--ui-accent)]"
+    data-testid="campaign-with-room"
+    [ngModel]="withRoom()"
+    (ngModelChange)="withRoom.set($event)"
+  />
+  <span>{{ 'feature.campaign.withRoom' | transloco }}</span>
+</label>
+<div class="flex flex-wrap gap-2">
+  <button type="button" data-testid="campaign-keep" [class]="solid" [disabled]="!mayKeep()" (click)="keep()">
+    {{ (waiting() === 'keeping' ? 'feature.campaign.keeping' : 'feature.campaign.keep') | transloco }}
+  </button>
+  <button type="button" [class]="plain" [disabled]="waiting() === 'keeping'" (click)="left.emit()">
+    {{ 'common.button.cancel' | transloco }}
+  </button>
+</div>

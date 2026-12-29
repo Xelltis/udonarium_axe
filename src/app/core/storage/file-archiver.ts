@@ -1,4 +1,5 @@
 import {
+  emitCampaignDropped,
   emitCcfoliaRoomDropped,
   emitFileLoaded,
   emitFilesLoading,
@@ -16,6 +17,7 @@ import { Logger } from '@axe/core/logging/logger';
 import { Network } from '@axe/core/network/network';
 import { isNetworkIsolated } from '@axe/core/network/network-isolation';
 import { AudioStorage } from '@axe/core/storage/audio-storage';
+import { isCampaignArchive } from '@axe/core/storage/campaign-file';
 import * as FileReaderUtil from '@axe/core/storage/file-reader-util';
 import { gltfFactsOf, MAX_MODEL_TRIANGLES } from '@axe/core/storage/gltf-facts';
 import type { ImageFile } from '@axe/core/storage/image-file';
@@ -632,6 +634,13 @@ export class FileArchiver {
     if ((await scenarioPackFolderOf(entries)) !== null) {
       run.known = true;
       emitScenarioPackDropped({ entries, fileName: file.name });
+      return;
+    }
+
+    // Asked before the shelf: the rooms a book keeps are packed as things on a shelf are.
+    if (await isCampaignArchive(entries)) {
+      run.known = true;
+      emitCampaignDropped({ entries });
       return;
     }
 

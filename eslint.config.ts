@@ -53,6 +53,7 @@ const FEATURE_DEPENDENCIES: Record<string, readonly string[]> = {
   'battle-cut-in': ['effect'],
   buff: [],
   'button-guide': [],
+  campaign: [],
   card: [],
   'ccfolia-room-import': [],
   character: ['card', 'data-element', 'disclosure', 'light-settings'],

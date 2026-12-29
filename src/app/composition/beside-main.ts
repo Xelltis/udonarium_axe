@@ -11,6 +11,7 @@ import { STARTED_WITH_SCREEN, type StartedWithScreen } from '@axe/composition/st
 import { AlarmEventHandlerService } from '@axe/features/alarm/alarm-event-handler.service';
 import { DefeatMoveEventHandlerService } from '@axe/features/battle-cut-in/defeat-move-event-handler.service';
 import { ButtonGuideEventHandlerService } from '@axe/features/button-guide/button-guide-event-handler.service';
+import { CampaignEventHandlerService } from '@axe/features/campaign/campaign-event-handler.service';
 import { CardEventHandlerService } from '@axe/features/card/card-event-handler.service';
 import { CardStackListImageComponent } from '@axe/features/card/card-stack-list-img/card-stack-list-img.component';
 import { CcfoliaRoomImportEventHandlerService } from '@axe/features/ccfolia-room-import/ccfolia-room-import-event-handler.service';
@@ -47,6 +48,7 @@ export const STARTED_BESIDE_MAIN = {
   effectChat: EffectChatEventHandlerService,
   defeatMove: DefeatMoveEventHandlerService,
   card: CardEventHandlerService,
+  campaign: CampaignEventHandlerService,
   cutIn: CutInEventHandlerService,
   mix: MixEventHandlerService,
   peerHeartbeat: PeerHeartbeatEventHandlerService,

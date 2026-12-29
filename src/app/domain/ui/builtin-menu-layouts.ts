@@ -88,6 +88,7 @@ const FAB: MenuLayout = {
       'scenarioPack',
       'scenarioList',
       'shelf',
+      'campaign',
       'documents',
       'replay',
     ]),

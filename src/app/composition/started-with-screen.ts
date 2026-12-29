@@ -65,6 +65,7 @@ export const START_ORDER = [
   'mapImport',
   'documents',
   'shelf',
+  'campaign',
   'fogMemory',
   'sceneAsk',
   'safetyLines',

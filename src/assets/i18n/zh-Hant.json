@@ -10234,6 +10234,12 @@
           "summary": "難以繼續時，可以不署名地向所有人傳達「想停一下」。開始前也可以約定不出現的題材。",
           "way": "選單「遊戲資源」中的「安全信號」",
           "keywords": "安全 停止 中斷 休息 約定 雷區 X卡"
+        },
+        "campaign": {
+          "name": "戰役手冊",
+          "summary": "把連續劇情的記錄匯成一冊。結束一回時，會保留房間並產生梗概草稿；下一回可以從上次的結尾開始。",
+          "way": "選單「存檔與讀檔」中的「戰役手冊」",
+          "keywords": "戰役 連續 梗概 上回 記錄 日誌 成長 伏筆 系列"
         }
       }
     },
@@ -16759,6 +16765,108 @@
       "askedRead": "查看",
       "askedAll": "已通知所有人閱讀約定",
       "unaware": "{{names}}的畫面既不會顯示按鈕，也不會顯示信號，因為他們使用的是舊版本的Axe。"
+    },
+    "campaign": {
+      "title": "戰役手冊",
+      "unusable": "此瀏覽器設定為不保留網站資料，無法使用手冊。",
+      "toList": "返回手冊列表",
+      "name": "戰役名稱",
+      "nameHint": "例：霧之港",
+      "create": "新建手冊",
+      "none": "把連續劇情的記錄匯成一冊。取個名字新建後，可以保留每一回的劇情梗概和結束時的房間。",
+      "played": "{{count}}回",
+      "remove": "刪除「{{name}}」",
+      "removeConfirm": "將刪除「{{name}}」及其所有回和房間，無法復原。",
+      "keptHere": "手冊只保存在此瀏覽器中，不會傳送到房間或其他人。",
+      "now": "本回（第{{number}}回）",
+      "jot": "本回的個人備忘",
+      "jotHint": "個人備忘（不會交給其他人）",
+      "closeSession": "結束本回",
+      "part": {
+        "sessions": "以往各回",
+        "notes": "人物與伏筆"
+      },
+      "noSessions": "還沒有結束過的回。",
+      "handRound": "製作分發用zip",
+      "writeOut": "匯出整本手冊",
+      "handRoundHint": "分發用zip只包含劇情梗概、參加者、人物與伏筆。個人備忘、標為「僅自己」的內容、房間和角色卡數值不會放入。",
+      "readIn": "從zip讀取",
+      "read": "已將「{{name}}」加入手冊",
+      "notRead": "這不是戰役手冊的zip，或者無法保存",
+      "closed": "已結束本回",
+      "sessionTitle": "標題",
+      "sessionTitleHint": "例：燈塔之下",
+      "day": "遊玩日期",
+      "members": "參加者",
+      "memberJoin": "、",
+      "recapLabel": "劇情梗概",
+      "recapHint": "寫下本回發生的事",
+      "reading": "正在讀取記錄…",
+      "drafted": "已根據記錄產生草稿，不包含只有GM或部分人看到的內容。請修改。",
+      "notRecorded": "本回沒有記錄（重播），因此沒有草稿。",
+      "withRoom": "同時保留現在的房間（下一回可以「從此繼續」開啟）",
+      "keep": "寫入手冊",
+      "keeping": "正在寫入…",
+      "problem": {
+        "noSpace": "此瀏覽器的剩餘空間不足，無法結束本回。請刪除之前某回的房間，或取消「同時保留現在的房間」。",
+        "unusable": "無法寫入此瀏覽器，因此未能結束本回。",
+        "replay": "重播顯示在桌面上時，無法結束本回。"
+      },
+      "recap": {
+        "elapsed": "遊玩時間：{{hours}}小時{{minutes}}分",
+        "elapsedMinutes": "遊玩時間：{{minutes}}分",
+        "fought": "戰鬥持續到第{{rounds}}輪。",
+        "opened": "■ 開始",
+        "closed": "■ 最後",
+        "line": "{{name}}「{{text}}」"
+      },
+      "number": "第{{number}}回",
+      "noRecap": "還沒有劇情梗概。",
+      "memo": "個人備忘",
+      "growth": "與上一回相比變化的數值",
+      "more": "另有{{count}}項",
+      "goOn": "從此繼續",
+      "wentOn": "第{{number}}回從上一回的結尾開始",
+      "tell": "把梗概發到聊天",
+      "lastTime": "上回梗概",
+      "notTold": "無法在目前開啟的分頁發言",
+      "writeAgain": "修改",
+      "written": "完成",
+      "letGo": "只刪除房間",
+      "letGoConfirm": "將刪除第{{number}}回的房間以騰出空間。梗概會保留，但無法再從這一回繼續。",
+      "removeSession": "刪除這一回",
+      "removeSessionConfirm": "將刪除第{{number}}回及其房間，無法復原。",
+      "noteKind": {
+        "person": "人物",
+        "thread": "伏筆"
+      },
+      "noteHint": {
+        "person": "例：燈塔看守約翰",
+        "thread": "例：日誌被撕掉的一頁"
+      },
+      "addNote": "新增",
+      "noteState": "「{{name}}」的狀態",
+      "state": {
+        "person": {
+          "open": "登場中",
+          "settled": "已完成使命",
+          "gone": "已退場"
+        },
+        "thread": {
+          "open": "尚未回收",
+          "settled": "已回收",
+          "gone": "不再使用"
+        }
+      },
+      "takeOut": "刪除「{{name}}」",
+      "word": "「{{name}}」的備註",
+      "wordHint": "備註",
+      "secret": "僅自己（不放入分發用）",
+      "menu": "加入戰役手冊",
+      "noted": "已將「{{name}}」加入「{{book}}」",
+      "notNoted": "無法加入手冊",
+      "goOnConfirm": "將開啟第{{number}}回結束時的房間，現在的桌面會被它取代。",
+      "tookOut": "已刪除「{{name}}」"
     }
   },
   "app": {

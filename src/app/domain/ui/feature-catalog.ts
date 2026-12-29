@@ -418,6 +418,7 @@ export const FEATURE_CATALOG: readonly FeatureEntry[] = [
     manual: 'save-load#start-room',
   }),
   entry('records', 'roomSnapshot', 'history', { commands: ['roomSnapshot'], manual: 'save-load#自動保存' }),
+  entry('records', 'campaign', 'auto_stories', { commands: ['campaign'], manual: 'campaign', way: true }),
   entry('records', 'shelf', 'shelves', { commands: ['shelf'], manual: 'shelf', audience: 'playing' }),
   entry('records', 'scenarioList', 'travel_explore', {
     commands: ['scenarioList'],
