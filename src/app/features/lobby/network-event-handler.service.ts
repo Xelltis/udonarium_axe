@@ -540,10 +540,11 @@ export class NetworkEventHandlerService {
 
   /**
    * Whether the seat a room server just let in is not the one the login asks for now: a login or a
-   * logout came while the join was under way, before there was a room to go into again.
+   * logout came while the join was under way, before there was a room to go into again. A phone let in by
+   * a code has its seat by the code, an account's own among them, and no login to miss.
    */
   private seatMissesLogin(peer: IPeerContext): boolean {
-    if (this.localMode || Network.transport !== 'server' || !peer.isRoom) return false;
+    if (this.localMode || Network.transport !== 'server' || !peer.isRoom || this.handheld.isActive()) return false;
     const account = this.auth.account();
     if (account) return peer.userId !== account.userId;
     return peer.userId.startsWith(ACCOUNT_USER_ID_PREFIX) || peer.userId === this.lastAccountUserId;

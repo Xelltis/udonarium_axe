@@ -1,4 +1,5 @@
 import { inject, Injectable, signal } from '@angular/core';
+import { HandheldSeatService } from '@axe/application/handheld/handheld-seat.service';
 import { ServerAuthService } from '@axe/application/lobby/server-auth.service';
 import { LoggerService } from '@axe/application/logging/logger.service';
 import { LocalModePreferenceService } from '@axe/application/ui/local-mode-preference.service';
@@ -43,6 +44,7 @@ export class AppConfigService {
   private readonly localMode = inject(LocalModePreferenceService);
   private readonly serverAuth = inject(ServerAuthService);
   private readonly overlay = inject(OverlayModeService);
+  private readonly handheld = inject(HandheldSeatService);
   private readonly assetStore = inject(AssetHttpStore);
   private readonly offlineApp = inject(OfflineAppService);
 
@@ -105,11 +107,12 @@ export class AppConfigService {
    * A screen laid over a stream leaves the login aside altogether and comes in as a guest of its
    * own, even where the browser is logged in: as the account it would take the account's one seat
    * and put the reader's own screen out, and minding a login it does not use would have it go into
-   * the room again and again.
+   * the room again and again. A phone that came in by a code is let in by the code alone, and leaves
+   * the login aside for the same reasons.
    */
   private configureServerLogin(config: AppConfig): void {
     if (config.transport !== 'server' || config.backend.url.trim().length === 0) return;
-    if (!this.overlay.active()) {
+    if (!this.overlay.active() && !this.handheld.isActive()) {
       this.serverAuth.configure(config.backend.url);
       Network.setServerCredentials(this.serverAuth);
     }

@@ -3,6 +3,7 @@ import { TestBed } from '@angular/core/testing';
 import { ChatClockService } from '@axe/application/chat/chat-clock.service';
 import { ChatMessageService } from '@axe/application/chat/chat-message.service';
 import { AssetRemovalService } from '@axe/application/file/asset-removal.service';
+import { HandheldSeatService } from '@axe/application/handheld/handheld-seat.service';
 import { TRANSLATE_FN } from '@axe/application/i18n/translate.token';
 import { LinkDropHistoryService } from '@axe/application/lobby/link-drop-history.service';
 import { ServerAuthService } from '@axe/application/lobby/server-auth.service';
@@ -979,6 +980,18 @@ describe('NetworkEventHandlerService', () => {
       seat.mockReturnValue({ ...room, userId: 'tab-1' } as never);
       stubChange.networkOpen$.emit({ peerId: 'p' });
       expect(open).not.toHaveBeenCalled();
+    });
+
+    it('stays in the seat of an account a phone was let into by its code, though nobody is logged in there', () => {
+      const room = { isRoom: true, roomId: 'Ab3', roomName: '月夜の卓', password: '', userId: 'acct_1', peerId: 'p' };
+      vi.spyOn(Network, 'peerContext', 'get').mockReturnValue(room as never);
+      vi.spyOn(TestBed.inject(HandheldSeatService), 'isActive').mockReturnValue(true);
+      const open = vi.spyOn(Network, 'open').mockImplementation(() => {});
+
+      stubChange.networkOpen$.emit({ peerId: 'p' });
+
+      expect(open).not.toHaveBeenCalled();
+      expect(PeerCursor.myCursor.peerId).toBe('p');
     });
 
     it('takes the hand along when logging in outside a room', () => {

@@ -1,4 +1,5 @@
 import { inject, TestBed } from '@angular/core/testing';
+import { HandheldSeatService } from '@axe/application/handheld/handheld-seat.service';
 import { ServerAuthService } from '@axe/application/lobby/server-auth.service';
 import { ObjectChangeService } from '@axe/application/sync/object-change.service';
 import { LocalModePreferenceService } from '@axe/application/ui/local-mode-preference.service';
@@ -102,6 +103,19 @@ describe('AppConfigService', () => {
     } finally {
       document.body.classList.remove(OVERLAY_BODY_CLASS);
     }
+  });
+
+  it('leaves the login of a phone aside that is let in by the code it read', async () => {
+    vi.spyOn(TestBed.inject(HandheldSeatService), 'isActive').mockReturnValue(true);
+    const setCredentials = vi.spyOn(Network, 'setServerCredentials');
+    const loginConfigured = vi.spyOn(TestBed.inject(ServerAuthService), 'configure');
+    vi.spyOn(globalThis, 'fetch').mockResolvedValue(
+      new Response(JSON.stringify({ transport: 'server', backend: { url: 'https://rooms.example/' } }))
+    );
+    await loadConfig();
+
+    expect([setCredentials, loginConfigured].map((one) => one.mock.calls.length)).toEqual([0, 0]);
+    expect(TestBed.inject(AppConfigService).config().backend.url).toBe('https://rooms.example/');
   });
 
   it('takes only a backend address that is text, and keeps the defaults for a file of another shape', async () => {

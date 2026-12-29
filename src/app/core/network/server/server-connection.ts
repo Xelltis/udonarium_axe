@@ -409,12 +409,12 @@ export class ServerConnection implements Connection {
   private async openAs(userId: string, roomId: string, roomName: string, password: string, roomKey?: string) {
     let credentials: ServerCredentials | null | undefined;
     try {
-      credentials = await this.credentialSource?.credentials();
+      // A phone is let in by its code, whoever its browser is logged in as.
+      credentials = this.handheld ? null : await this.credentialSource?.credentials();
     } catch (reason) {
       if (!this.stopped) this.fail(isBanned(reason) ? BANNED : SERVER_UNREACHABLE, 'the login could not be refreshed');
       return;
     }
-    if (this.handheld) credentials = null;
     const seatedAs = this.actsFor || (credentials?.userId ?? this.guestUserId(userId));
     const code = this.handheld?.code;
     const peer = await this.makePeer(() =>
