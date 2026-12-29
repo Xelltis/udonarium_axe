@@ -36,7 +36,7 @@
     "@fontsource/dotgothic16": "^5.3.2",
     "@fontsource/mochiy-pop-one": "^5.3.1",
     "@fontsource/shippori-mincho": "^5.3.1",
-    "@fontsource/yomogi": "^5.3.2",
+    "@fontsource/yomogi": "^6.0.0",
     "@fontsource/zen-maru-gothic": "^5.3.2",
     "@jsverse/transloco": "8.4.1",
     "@msgpack/msgpack": "^3.1.3",
