@@ -42,6 +42,7 @@ import { DiceTable } from '@axe/domain/dice/dice-table';
 import { rollTargetSuffix, rollTogetherSuffix } from '@axe/domain/dice/roll-target-suffix';
 import { ServerRollRequests } from '@axe/domain/dice/server-roll-requests';
 import { type FaceSource, SharedFaces } from '@axe/domain/dice/shared-faces';
+import { splitManyDice } from '@axe/domain/dice/split-dice';
 import { GameSystemInfo } from 'bcdice/lib/bcdice/game_system_list.json';
 import GameSystemClass from 'bcdice/lib/game_system';
 import type Loader from 'bcdice/lib/loader/loader';
@@ -149,7 +150,8 @@ export class DiceBot extends GameObject {
   /**
    * Rolls a command under a game system and returns the formatted result, whether it is secret, and
    * what the dice showed. Given `faces`, the dice take their faces from it: those thrown for the rolls
-   * made with the same faces before it (see {@link SharedFaces}).
+   * made with the same faces before it (see {@link SharedFaces}). More dice than the library throws at
+   * once are thrown in parts (see {@link splitManyDice}).
    *
    * Rolls wait in the loading queue, so none runs before the library is ready. A command the system
    * does not recognise, or one that throws, gives an empty result.
@@ -161,7 +163,8 @@ export class DiceBot extends GameObject {
   ): Promise<DiceRollResult> {
     return DiceBot.loadingQueue.add(() => {
       try {
-        const result = faces ? rollWithFaces(message, gameSystem, faces) : gameSystem.eval(message);
+        const command = splitManyDice(message, gameSystem);
+        const result = faces ? rollWithFaces(command, gameSystem, faces) : gameSystem.eval(command);
         if (result) {
           Logger.info(`[DiceRoll] ${gameSystem.ID}: ${result.text}${result.secret ? ' (secret)' : ''}`);
           return {
@@ -544,8 +547,9 @@ export class DiceBot extends GameObject {
       // from the room, as while a replay's board is shown, where the server's answer would never come.
       const aimedAt = rolledAtSuffixOf(data.messageTarget);
       const rolledAt = rolledAtOf(data.messageTarget);
-      if (getAuthorityPeerId() && !isNetworkIsolated() && text.length <= MAX_ROLL_COMMAND_LENGTH) {
-        this.askServerToRoll(text, gameSystem.ID, chatMessage, aimedAt, rolledAt);
+      const asked = splitManyDice(text, gameSystem);
+      if (getAuthorityPeerId() && !isNetworkIsolated() && asked.length <= MAX_ROLL_COMMAND_LENGTH) {
+        this.askServerToRoll(asked, gameSystem.ID, chatMessage, aimedAt, rolledAt);
         return;
       }
 
@@ -581,9 +585,8 @@ export class DiceBot extends GameObject {
         const line = readRollLine(text);
         if (!rollsLine(line, gameSystem.COMMAND_PATTERN)) return [];
         const rollText = line.repeat > 1 ? `x${line.repeat} ${line.rollText}` : line.rollText;
-        return [
-          { text, rollText, suffix: rollTargetSuffix(saidNameOf(target.object)), at: target.object.identifier ?? '' },
-        ];
+        const suffix = rollTargetSuffix(saidNameOf(target.object));
+        return [{ text: splitManyDice(text, gameSystem), rollText, suffix, at: target.object.identifier ?? '' }];
       });
       if (lines.length < 1) return;
       if (
@@ -816,7 +819,7 @@ type AlikeTargets = NonNullable<NonNullable<SendMessageEvent['messageTarget']>['
 
 /** One piece's line of those rolled alike, as it is rolled: as the server takes it, as rolled here, and whom it is at. */
 interface AlikeLine {
-  /** The line in half-width, as a room server takes it. */
+  /** The line in half-width, as a room server takes it, with more dice than are thrown at once in parts. */
   text: string;
   /** The command rolled here, with its repeat count put as the dice library reads it. */
   rollText: string;

@@ -6260,7 +6260,7 @@
           "tooMany": "要擲的骰子太多，骰子機器人不會擲",
           "noRepeat": "0次不會擲",
           "cannotCheck": "無法讀取骰子機器人，因此無法確認",
-          "tooManyDice": "每一項最多200個骰子。超過後會變成0",
+          "tooManyDice": "這種寫法的每一項最多200個骰子。超過後會變成0",
           "tooManySides": "骰子最多10000面。超過後會變成0",
           "tooManyRepeats": "最多重複100次"
         },

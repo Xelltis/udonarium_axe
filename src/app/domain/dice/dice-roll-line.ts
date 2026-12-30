@@ -1,6 +1,7 @@
 import { toHalfWidth } from '@axe/core/util/string-util';
 import { withInlineStampsAsSpaces } from '@axe/domain/chat/inline-stamp';
 import { isDicelessArithmetic } from '@axe/domain/data/embedded-roll';
+import { isTermSplit, MOST_DICE_IN_A_ROLL, MOST_DICE_IN_A_TERM, splitManyDice } from '@axe/domain/dice/split-dice';
 
 /**
  * A chat line read the way the dice bot reads it before rolling: a leading count of repeats, and the
@@ -94,10 +95,6 @@ export function looksLikeRollWord(word: string): boolean {
   return /^[\x21-\x7E]+$/.test(word) && /^(?:[0-9([]|[A-Za-z]{1,8}[0-9<>=([+\-*/@#$])/.test(word);
 }
 
-/** How many dice one roll may throw in all before it is not tried while being typed: the dice library gives up past this. */
-const MOST_DICE_TRIED = 10_000;
-/** The most dice one term may throw, past which the dice library rolls nothing and answers 0. */
-const MOST_DICE_IN_A_TERM = 200;
 /** The most sides a die may have, past which the dice library rolls nothing and answers 0. */
 const MOST_SIDES = 10_000;
 /** The most times a roll may be repeated. */
@@ -213,9 +210,9 @@ export function checkRollLine(system: RollCheckSystem, unreachable: boolean, tex
   const thrown = repeatWord
     ? diceThrownBy(firstWordOf(rollText.slice(word.length).trimStart())) * Number(repeatWord[1])
     : diceThrownBy(word);
-  if (thrown * line.repeat > MOST_DICE_TRIED) return { kind: 'tooMany' };
+  if (thrown * line.repeat > MOST_DICE_IN_A_ROLL) return { kind: 'tooMany' };
   try {
-    const result = system.eval(line.repeat > 1 ? `x${line.repeat} ${rollText}` : rollText);
+    const result = system.eval(splitManyDice(line.repeat > 1 ? `x${line.repeat} ${rollText}` : rollText, system));
     if (result?.text) return { kind: 'rolled', result: result.text };
   } catch {
     return { kind: 'failed' };
@@ -225,7 +222,8 @@ export function checkRollLine(system: RollCheckSystem, unreachable: boolean, tex
 
 /**
  * The terms of a roll's first word that ask for more than the dice library rolls, and a repeat
- * count past what it repeats: each answers 0, or the roll is turned down, rather than rolled.
+ * count past what it repeats: each answers 0, or the roll is turned down, rather than rolled. A term
+ * thrown in parts for asking for too many dice is none (see `splitManyDice`).
  */
 export function rollLimitBreaches(text: string): RollLimitBreach[] {
   const half = rollableText(text);
@@ -242,7 +240,8 @@ export function rollLimitBreaches(text: string): RollLimitBreach[] {
   for (const term of word.matchAll(/(\d*)[dD](\d+)/g)) {
     const from = line.rollFrom + term.index;
     const to = from + term[0].length;
-    if (term[1] && Number(term[1]) > MOST_DICE_IN_A_TERM) breaches.push({ limit: 'dice', from, to });
+    const split = Number(term[1]) <= MOST_DICE_IN_A_ROLL && isTermSplit(word, term.index);
+    if (term[1] && Number(term[1]) > MOST_DICE_IN_A_TERM && !split) breaches.push({ limit: 'dice', from, to });
     else if (Number(term[2]) > MOST_SIDES) breaches.push({ limit: 'sides', from, to });
   }
   return breaches;

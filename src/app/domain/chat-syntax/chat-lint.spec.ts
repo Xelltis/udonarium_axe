@@ -101,16 +101,16 @@ describe('lintChatSyntax', () => {
     });
 
     it('finds a limit reached through a reference, filled in as the line is rolled', () => {
-      const found = lint('{回数}D6', {
+      const found = lint('{回数}D6KH3', {
         rollCheck: () => ({ kind: 'rolled', result: '7' }),
-        rolledText: () => '500D6',
+        rolledText: () => '500D6KH3',
       }).filter((finding) => finding.code.startsWith('dice.'));
 
-      expect(found.map((finding) => [finding.code, finding.from, finding.to])).toEqual([['dice.tooManyDice', 0, 6]]);
+      expect(found.map((finding) => [finding.code, finding.from, finding.to])).toEqual([['dice.tooManyDice', 0, 9]]);
     });
 
     it('places the terms past what the dice library rolls', () => {
-      const text = '300d6+2d6';
+      const text = '300d6KH3+2d6';
       const found = lint(text, { rollCheck: () => ({ kind: 'rolled', result: '0' }) });
       expect(found.map((each) => [each.code, text.slice(each.from, each.to)])).toEqual([['dice.tooManyDice', '300d6']]);
     });

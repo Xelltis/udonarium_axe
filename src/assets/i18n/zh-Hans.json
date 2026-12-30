@@ -6260,7 +6260,7 @@
           "tooMany": "要掷的骰子太多，骰子机器人不会掷",
           "noRepeat": "0次不会掷",
           "cannotCheck": "无法读取骰子机器人，因此无法确认",
-          "tooManyDice": "每一项最多200个骰子。超过后会变成0",
+          "tooManyDice": "这种写法的每一项最多200个骰子。超过后会变成0",
           "tooManySides": "骰子最多10000面。超过后会变成0",
           "tooManyRepeats": "最多重复100次"
         },

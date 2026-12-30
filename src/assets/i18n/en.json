@@ -6260,7 +6260,7 @@
           "tooMany": "Too many dice to roll, so the dice bot does not roll it",
           "noRepeat": "Repeated 0 times, it is not rolled",
           "cannotCheck": "The dice bot could not be loaded, so this cannot be checked",
-          "tooManyDice": "A term rolls up to 200 dice; more comes out as 0",
+          "tooManyDice": "A term written this way rolls up to 200 dice; more comes out as 0",
           "tooManySides": "A die has up to 10000 sides; more comes out as 0",
           "tooManyRepeats": "A roll repeats up to 100 times"
         },
