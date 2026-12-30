@@ -4,6 +4,7 @@ import { CellBits } from '@axe/domain/tabletop/fog/cell-bits';
 import { cellCount, CellGrid } from '@axe/domain/tabletop/fog/cell-grid';
 import { GameTable } from '@axe/domain/tabletop/game-table';
 import { CellWalls, crossesWall } from '@axe/domain/tabletop/move/cell-walls';
+import type { DeckLevels } from '@axe/domain/tabletop/move/deck-levels';
 import { allowsDiagonal } from '@axe/domain/tabletop/move/diagonal-move';
 import {
   breakOutToll,
@@ -22,6 +23,7 @@ import { pieceFitsOn } from '@axe/domain/tabletop/move/piece-footprint';
 import { PassageCells, passageCells, PiecePassageMode } from '@axe/domain/tabletop/move/piece-passage';
 import { PieceRelation } from '@axe/domain/tabletop/move/piece-relation';
 import { reachableCells, ReachOptions } from '@axe/domain/tabletop/move/reachable-cells';
+import type { WalkLevels } from '@axe/domain/tabletop/move/walk-levels';
 import { isHostileTo, zoneOfControl } from '@axe/domain/tabletop/move/zone-of-control';
 import { RoomRules } from '@axe/domain/tabletop/room-rules';
 import { ZoneReachTerms } from '@axe/domain/tabletop/zone/zone-queries';
@@ -116,6 +118,11 @@ export interface ReachInputs {
    * flat: a step from one cell to the next is shut where the ground rises or drops more than a cell.
    */
   readonly groundHeights?: Float64Array | null;
+  /**
+   * The levels of a board something hangs over to be walked over and under, and how high over the board the piece
+   * stands, which is in table pixels; null for a board of one level.
+   */
+  readonly decks?: { readonly levels: DeckLevels; readonly standingOverPx: number } | null;
   /** The pieces the person moving can see, the piece itself among them. */
   readonly standing: readonly GameCharacter[];
   /** Those of them whose ground stands in the piece's way. */
@@ -180,7 +187,9 @@ export function buildReach(inputs: ReachInputs): BuiltReach {
   // crossed in half of one. Prices are worked out in cells, the way a table talks about
   // them, and turned at the last moment.
   // A piece that goes over what is in its way goes over a cliff of the ground as well.
-  const cliffs = inputs.groundHeights && !going.clears ? inputs.groundHeights : null;
+  const decks = going.clears ? null : inputs.decks;
+  // Where the board has levels, those say what is a step from what, cliffs of the ground and all.
+  const cliffs = inputs.groundHeights && !going.clears && !decks ? inputs.groundHeights : null;
   const noStop = passage.noStop.isEmpty ? null : passage.noStop;
   const walls = closed.walls && !closed.walls.isEmpty ? closed.walls : null;
   const stepped = cliffs
@@ -196,6 +205,7 @@ export function buildReach(inputs: ReachInputs): BuiltReach {
     // Where a wide piece may stand is settled by what it may enter at all, above; what is
     // left here is ground somebody else is holding, which is crossed but not stopped on.
     restsAt: noStop ? (index) => !noStop.get(index) : undefined,
+    levels: decks ? walkLevelsOf(decks.levels, start, decks.standingOverPx) : undefined,
   };
   const steps = stepsFor(walk);
   const cells = reachableCells(grid, start, steps, (index) => blocked.get(index), options);
@@ -203,6 +213,15 @@ export function buildReach(inputs: ReachInputs): BuiltReach {
     view: { characterIdentifier: character.identifier, grid, cells, held, showsReach: true },
     terms: { walk: steps, blocked, leapt, walls, options },
     start,
+  };
+}
+
+/** The levels of a board as a walk goes over them that sets out from a cell, standing at a height over the board. */
+function walkLevelsOf(decks: DeckLevels, start: number, standingOverPx: number): WalkLevels {
+  return {
+    count: decks.count,
+    start: decks.levelNear(start, standingOverPx),
+    onto: (cell, from, level) => decks.onto(cell, from, level),
   };
 }
 

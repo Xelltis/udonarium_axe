@@ -1,9 +1,17 @@
-import { inject, Injectable } from '@angular/core';
+import { inject, Injectable, untracked } from '@angular/core';
+import { StandingGroundService } from '@axe/application/tabletop/standing-ground.service';
 import { TriggerFireService } from '@axe/application/tabletop/trigger-fire.service';
 import { GameCharacter } from '@axe/domain/character/game-character';
 import { cellCenterOf, CellGrid, cellIndexAt, CellPoint } from '@axe/domain/tabletop/fog/cell-grid';
 import { GameTable } from '@axe/domain/tabletop/game-table';
-import { hopHeightAt, hopLiftFor, isWalkableStep, walkedHeightAt } from '@axe/domain/tabletop/move/landing-height';
+import { standingFromOf } from '@axe/domain/tabletop/ground/piece-ground-lift';
+import {
+  hopHeightAt,
+  hopLiftFor,
+  isWalkableStep,
+  type StandingFrom,
+  walkedHeightAt,
+} from '@axe/domain/tabletop/move/landing-height';
 import { isSquareGrid, moveGridOf } from '@axe/domain/tabletop/move/move-grid';
 import {
   cellsCoveredAt,
@@ -38,6 +46,7 @@ interface Arrival {
 @Injectable({ providedIn: 'root' })
 export class PieceStepService {
   private readonly triggerFire = inject(TriggerFireService);
+  private readonly ground = inject(StandingGroundService);
 
   /**
    * Steps onto a cell of a grid. On a grid of squares keeping its pieces to their cells, the piece
@@ -60,11 +69,12 @@ export class PieceStepService {
     if (isSquareGrid(grid) && grid.keepsToCells) {
       const width = pieceWidthPx(character, table.gridSize);
       const half = width / 2;
+      const setsOutFrom = this.setsOutFrom(character, table, standingZ);
       const steps = (tableCell: number) => {
         if (standsOn) return standsOn(tableCell, standingZ);
         const { x, y } = cellCenterOf(grid.fine, tableCell);
         return isWalkableStep(
-          walkedHeightAt(table.terrains, table.gridSize, x, y, table.gridType, standingZ),
+          walkedHeightAt(table.terrains, table.gridSize, x, y, table.gridType, standingZ, setsOutFrom),
           standingZ,
           table.gridSize
         );
@@ -111,10 +121,23 @@ export class PieceStepService {
     return this.arrive(character, table, { centre, corner, grid, cell, ending, standingZ });
   }
 
+  /** Where the piece stands on the raised ground as it sets out, for what it walks onto to be told from what it walks under. */
+  private setsOutFrom(character: GameCharacter, table: GameTable, standingZ: number): StandingFrom {
+    return standingFromOf(untracked(this.ground.surface), table, character, standingZ);
+  }
+
   private async arrive(character: GameCharacter, table: GameTable, arrival: Arrival): Promise<number> {
     const { centre, corner, grid, cell, ending, standingZ } = arrival;
     const before = pieceCellOf(grid, character, table.gridSize);
-    const landing = walkedHeightAt(table.terrains, table.gridSize, centre.x, centre.y, table.gridType, standingZ);
+    const landing = walkedHeightAt(
+      table.terrains,
+      table.gridSize,
+      centre.x,
+      centre.y,
+      table.gridType,
+      standingZ,
+      this.setsOutFrom(character, table, standingZ)
+    );
     const from = { x: character.location.x, y: character.location.y, z: standingZ };
     const to = { x: corner.x, y: corner.y, z: landing };
     // Where the piece is going is written once, at the end of the step. Written before

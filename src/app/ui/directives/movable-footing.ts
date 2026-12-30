@@ -14,8 +14,11 @@ import {
   nextContactLevel,
 } from '@axe/domain/tabletop/contact-support';
 import { GridType } from '@axe/domain/tabletop/game-table';
+import type { GroundSurface } from '@axe/domain/tabletop/ground/ground-surface';
+import { pieceGroundLiftAt } from '@axe/domain/tabletop/ground/piece-ground-lift';
 import { clearRunAlong, MoveBlock } from '@axe/domain/tabletop/move/blocked-path';
 import { benchIdOf, surfaceOf, TabletopObject } from '@axe/domain/tabletop/tabletop-object';
+import { Terrain } from '@axe/domain/tabletop/terrain';
 import {
   buildClimbBlocks,
   buildContactProbe,
@@ -52,6 +55,8 @@ export interface MovableFootingSources {
   readonly gridSize: () => number;
   /** How the table being looked at is ruled. */
   readonly gridType: () => GridType;
+  /** The ground what is on the floor stands on. */
+  readonly ground: () => GroundSurface;
 }
 
 /**
@@ -64,6 +69,7 @@ export interface MovableFootingSources {
 export class MovableFooting {
   private contactProbe: ContactFootprint[] | null = null;
   private climbBlocks: MoveBlock[] | null = null;
+  /** How high the piece was last found to stand, over the board where it is on the floor of a table with raised ground. */
   private dragReachZ: number | null = null;
   private dragRestingOn: string | undefined = undefined;
 
@@ -82,11 +88,33 @@ export class MovableFooting {
     if (this.contactProbe === null) this.contactProbe = this.buildContactProbe();
     const self = this.from.place.piece;
     if (!self) return findContactSupportZ(this.contactProbe, centerX, centerY);
-    const rider = this.contactRider(self);
-    const support = findContactSupport(this.contactProbe, centerX, centerY, rider);
-    this.dragReachZ = support.z;
+    const groundPx = this.groundUnder(self, centerX, centerY);
+    const rider = this.contactRider(self, groundPx);
+    const support = findContactSupport(this.contactProbe, centerX, centerY, rider, groundPx);
+    this.dragReachZ = support.z + groundPx;
     this.dragRestingOn = support.on;
-    return GravityService.restingPosZ(self, support.z, rider.altitudePx);
+    return GravityService.restingPosZ(self, support.kept, rider.altitudePx);
+  }
+
+  /** How high the ground stands at a point, for a piece carried over it; none for a block, which is built on it. */
+  private groundUnder(self: TabletopObject, x: number, y: number): number {
+    const ground = this.from.ground();
+    if (ground.isFlat || self instanceof Terrain || surfaceOf(self) !== 'floor') return 0;
+    const gridSize = this.from.gridSize();
+    return ground.heightAt(x / gridSize, y / gridSize) * gridSize;
+  }
+
+  /** How high over the board the piece in hand stands where it is shown. */
+  private shownOver(self: TabletopObject): number {
+    const { posX, posY, posZ, width, height } = this.from.place;
+    const ground = this.from.ground();
+    if (ground.isFlat || self instanceof Terrain || surfaceOf(self) !== 'floor') return posZ;
+    const blocks = this.from.overlap
+      .entries()
+      .map(({ object }) => object)
+      .filter((object) => object instanceof Terrain);
+    const [x, y] = [posX + width / 2, posY + height / 2];
+    return posZ + pieceGroundLiftAt(ground, this.from.gridSize(), this.from.gridType(), blocks, x, y, posZ);
   }
 
   /**
@@ -97,12 +125,13 @@ export class MovableFooting {
   stepLevel(self: TabletopObject, center: () => { x: number; y: number }, isUp: boolean): boolean {
     if (this.isKeptToWalk()) return false;
     if (this.contactProbe === null) this.contactProbe = this.buildContactProbe();
-    const rider = this.contactRider(self);
     const at = center();
-    const levels = contactRestLevels(this.contactProbe, at.x, at.y, rider);
+    const groundPx = this.groundUnder(self, at.x, at.y);
+    const rider = this.contactRider(self, groundPx);
+    const levels = contactRestLevels(this.contactProbe, at.x, at.y, rider, groundPx);
     const next = nextContactLevel(levels, rider.restingZ, isUp);
     if (next === null) return false;
-    this.dragReachZ = next;
+    this.dragReachZ = next + groundPx;
     this.dragRestingOn = undefined;
     return true;
   }
@@ -138,6 +167,8 @@ export class MovableFooting {
   takeUp(): void {
     const self = this.from.place.piece;
     if (!self) return;
+    // Over the edge of a cliff the height a piece is kept at no longer says how high it was.
+    if (!this.from.ground().isFlat && !(self instanceof Terrain)) this.dragReachZ = this.shownOver(self);
     this.showHeldPiece(self.altitude);
   }
 
@@ -187,10 +218,10 @@ export class MovableFooting {
     this.dragRestingOn = undefined;
   }
 
-  private contactRider(self: TabletopObject): ContactRider {
+  private contactRider(self: TabletopObject, groundPx: number): ContactRider {
     return contactRiderOf(self, this.from.gridSize(), {
       posZ: this.from.place.posZ,
-      reachZ: this.dragReachZ,
+      reachZ: this.dragReachZ === null ? null : this.dragReachZ - groundPx,
       restingOn: this.dragRestingOn,
     });
   }
@@ -238,7 +269,7 @@ export class MovableFooting {
 
   /** The table the piece is dragged over, as the probe asks of it. */
   private probeTable(): ProbeTable {
-    return { gridSize: this.from.gridSize(), gridType: this.from.gridType() };
+    return { gridSize: this.from.gridSize(), gridType: this.from.gridType(), ground: this.from.ground() };
   }
 
   /** The ground the piece in hand may not walk onto. */

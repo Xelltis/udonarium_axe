@@ -18,9 +18,11 @@ import { cellGridOf, cellIndexOf } from '@axe/domain/tabletop/fog/cell-grid';
 import { GameTable, GridType } from '@axe/domain/tabletop/game-table';
 import { GROUND_CHUNK_SAMPLE_COUNT, GROUND_CHUNK_SAMPLES } from '@axe/domain/tabletop/ground/ground-chunk-data';
 import { ensureGroundFieldOn } from '@axe/domain/tabletop/ground/ground-field';
+import { layTreads } from '@axe/domain/tabletop/ground/tread-laying';
 import { cheapestPath } from '@axe/domain/tabletop/move/cheapest-path';
 import { isSquareGrid } from '@axe/domain/tabletop/move/move-grid';
 import { stepsFor } from '@axe/domain/tabletop/move/move-steps';
+import { MoveRangeView } from '@axe/domain/tabletop/move/reach-build';
 import { countCells } from '@axe/domain/tabletop/move/reachable-cells';
 import { TableMoveCost } from '@axe/domain/tabletop/table-move-cost';
 import { DoorStyle, Terrain, TerrainViewState } from '@axe/domain/tabletop/terrain';
@@ -183,6 +185,55 @@ describe('MoveRangeService', () => {
     const view = service.range()!;
     expect(view.cells.get(cellIndexOf(view.grid, 6, 5))).toBe(false);
     expect(view.cells.get(cellIndexOf(view.grid, 4, 5))).toBe(true);
+  });
+
+  describe('over a gorge with a bridge from rim to rim', () => {
+    beforeEach(() => {
+      const heights = new Int16Array(GROUND_CHUNK_SAMPLE_COUNT);
+      const places: [number, number][] = [];
+      for (let b = 0; b < 48; b++) for (let a = 0; a < 48; a++) if (a < 16 || a >= 28) places.push([a, b]);
+      const rock = { height: 2, face: 'rock', dressed: false } as const;
+      const [chunk] = layTreads([{ cx: 0, cy: 0, heights, paint: null }], places, () => rock);
+      ensureGroundFieldOn(table).writeChunk(chunk);
+      const slab = Terrain.create('橋', 3, 1, 0.25, '', '');
+      slab.mode = TerrainViewState.FLOOR;
+      slab.altitude = 1.75;
+      slab.location = { name: 'table', x: 4 * GRID, y: 5 * GRID };
+      table.appendChild(slab);
+    });
+
+    const reaches = (view: MoveRangeView, col: number, row: number) => view.cells.get(cellIndexOf(view.grid, col, row));
+
+    it('goes over from one rim to the other, and not down off the bridge', () => {
+      const piece = pieceAt(3, 5, 5);
+      service.show(piece);
+
+      const view = service.range()!;
+      expect([reaches(view, 5, 5), reaches(view, 7, 5), reaches(view, 5, 7)]).toEqual([true, true, false]);
+      expect(service.canStepTo(piece, cellIndexOf(view.grid, 4, 5))).toBe(true);
+      expect(service.canStepTo(piece, cellIndexOf(view.grid, 4, 6))).toBe(false);
+    });
+
+    it('goes along the gorge under it, and not up the rock', () => {
+      service.show(pieceAt(5, 7, 5));
+
+      const view = service.range()!;
+      expect([reaches(view, 5, 5), reaches(view, 5, 3), reaches(view, 7, 5), reaches(view, 3, 5)]).toEqual([
+        true,
+        true,
+        false,
+        false,
+      ]);
+    });
+
+    it('stands on it once it has walked there, and goes on from there', () => {
+      const piece = pieceAt(5, 5, 3);
+      piece.posZ = 2 * GRID;
+      service.show(piece);
+
+      const view = service.range()!;
+      expect([reaches(view, 3, 5), reaches(view, 7, 5), reaches(view, 5, 6)]).toEqual([true, true, false]);
+    });
   });
 
   it('walks up a rise of the ground of a cell, as a step', () => {

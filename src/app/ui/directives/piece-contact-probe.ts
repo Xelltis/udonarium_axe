@@ -2,6 +2,7 @@ import { GravityService } from '@axe/application/tabletop/gravity.service';
 import { footprintOf, TabletopOverlapRegistryEntry } from '@axe/application/ui/tabletop-overlap.service';
 import { ContactFootprint, ContactRider } from '@axe/domain/tabletop/contact-support';
 import { GridType } from '@axe/domain/tabletop/game-table';
+import { groundLiftOfBlock, type GroundSurface } from '@axe/domain/tabletop/ground/ground-surface';
 import { terrainStopsHand } from '@axe/domain/tabletop/move/blocked-cells';
 import { MoveBlock, turnedMoveBlock } from '@axe/domain/tabletop/move/blocked-path';
 import { terrainPassageOf } from '@axe/domain/tabletop/move/terrain-passage';
@@ -13,6 +14,8 @@ import { terrainSlopeRoofOf, terrainTopPxAt } from '@axe/domain/tabletop/terrain
 export interface ProbeTable {
   readonly gridSize: number;
   readonly gridType: GridType;
+  /** The ground what is on the floor stands on; left out, it is flat. */
+  readonly ground?: GroundSurface;
 }
 
 /** How the piece in hand sits on what it meets: its own height off the floor and its thickness. */
@@ -54,6 +57,8 @@ export function buildContactProbe(
   const selfSurface = surfaceOf(self);
   const gridSize = table.gridSize;
   const footprints: ContactFootprint[] = [];
+  // A block built on the ground is held against the others as they are kept, as it is lifted by all it stands on.
+  const lifted = selfSurface === 'floor' && !(self instanceof Terrain) && table.ground?.isFlat === false;
   for (const entry of entries) {
     if (entry.object.identifier === self.identifier) continue;
     if (surfaceOf(entry.object) !== selfSurface) continue;
@@ -74,9 +79,23 @@ export function buildContactProbe(
       climbable: !(sheer && entry.object instanceof Terrain && terrainStopsHand(entry.object)),
       topAt: slopeTopReader(entry.object, selfSurface, table),
       identifier: entry.object.identifier,
+      liftPx: lifted ? liftOf(entry.object, footprint, table) : undefined,
     });
   }
   return footprints;
+}
+
+/** How far the raised ground lifts something on the floor: a block as `groundLiftOfBlock` has it, and anything else by its middle. */
+function liftOf(
+  object: TabletopObject,
+  { width, height }: { width: number; height: number },
+  table: ProbeTable
+): number {
+  const { ground, gridSize } = table;
+  if (object instanceof Terrain) return groundLiftOfBlock(ground!, gridSize, object);
+  return (
+    ground!.heightAt((object.location.x + width / 2) / gridSize, (object.location.y + height / 2) / gridSize) * gridSize
+  );
 }
 
 /** How the piece in hand sits on what the probe finds under it. */

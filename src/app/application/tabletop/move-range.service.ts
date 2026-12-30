@@ -16,8 +16,10 @@ import { CellBits } from '@axe/domain/tabletop/fog/cell-bits';
 import { cellCenterOf, cellCount, CellGrid, cellGridOf, cellIndexAt } from '@axe/domain/tabletop/fog/cell-grid';
 import { GameTable } from '@axe/domain/tabletop/game-table';
 import { GroundSurface } from '@axe/domain/tabletop/ground/ground-surface';
+import { standingFromOf } from '@axe/domain/tabletop/ground/piece-ground-lift';
 import { blockedByTerrain, terrainBlocksJump, wallsByTerrain } from '@axe/domain/tabletop/move/blocked-cells';
 import { CellWalls, crossesWall } from '@axe/domain/tabletop/move/cell-walls';
+import { type DeckLevels, deckLevelsOn } from '@axe/domain/tabletop/move/deck-levels';
 import {
   groundHeightsOn,
   isLevelWith,
@@ -194,14 +196,23 @@ export class MoveRangeService {
   /**
    * Whether the raised ground lets a piece step from the cell it stands on onto another, rather than
    * up or down a cliff: a reach walks round one, so a cell beyond it may be reached and still not be
-   * one step away.
+   * one step away. A bridge from the top of one is stepped onto from there.
    */
   private groundStepsTo(character: GameCharacter, table: GameTable, cell: number): boolean {
     const grid = cellGridOf(table.width, table.height, table.gridSize, table.gridType);
-    const heights = this.groundHeightsFor(grid);
+    const decks = this.decksFor(grid, table);
     const start = pieceCellOf(grid, character, table.gridSize);
+    if (decks && start >= 0) {
+      return decks.onto(cell, start, decks.levelNear(start, this.standingOverPx(character, table))) >= 0;
+    }
+    const heights = this.groundHeightsFor(grid);
     if (!heights || start < 0 || start >= heights.length || cell >= heights.length) return true;
     return isWalkableStep(heights[cell], heights[start], table.gridSize);
+  }
+
+  /** How high over the board a piece stands, the ground under it and all, in table pixels. */
+  private standingOverPx(character: GameCharacter, table: GameTable): number {
+    return character.posZ + standingFromOf(this.ground.surface(), table, character, character.posZ).liftPx;
   }
 
   /**
@@ -216,7 +227,8 @@ export class MoveRangeService {
     const { x, y } = isOffMiddle
       ? { x: character.location.x + half, y: character.location.y + half }
       : cellCenterOf(grid, start);
-    return walkedHeightAt(table.terrains, table.gridSize, x, y, table.gridType, character.posZ);
+    const from = standingFromOf(this.ground.surface(), table, character, character.posZ);
+    return walkedHeightAt(table.terrains, table.gridSize, x, y, table.gridType, character.posZ, from);
   }
 
   /**
@@ -383,6 +395,7 @@ export class MoveRangeService {
     null;
   private prices: { token: object; gridKey: string; costs: Float64Array | null } | null = null;
   private groundHeights: { surface: GroundSurface; gridKey: string; heights: Float64Array | null } | null = null;
+  private decks: { token: object; surface: GroundSurface; gridKey: string; levels: DeckLevels | null } | null = null;
   private heights: {
     token: object;
     gridKey: string;
@@ -425,6 +438,20 @@ export class MoveRangeService {
       this.groundHeights = { surface, gridKey, heights: groundHeightsOn(grid, surface) };
     }
     return this.groundHeights.heights;
+  }
+
+  /** The levels of the board where something hangs over it to be walked on and under, or null; kept as long as the ground and the blocks are. */
+  private decksFor(grid: CellGrid, table: GameTable, reuse = false): DeckLevels | null {
+    const surface = this.ground.surface();
+    const levelsOf = (terrains: readonly Terrain[]) =>
+      deckLevelsOn(grid, table.gridSize, terrains, surface, this.groundHeightsFor(grid));
+    if (!reuse) return levelsOf(table.terrains);
+    const token = this.terrainToken();
+    const gridKey = gridKeyOf(grid);
+    if (this.decks?.token !== token || this.decks.surface !== surface || this.decks.gridKey !== gridKey) {
+      this.decks = { token, surface, gridKey, levels: levelsOf(this.terrainList()) };
+    }
+    return this.decks.levels;
   }
 
   private heightsFor(grid: CellGrid): Float64Array {
@@ -563,6 +590,7 @@ export class MoveRangeService {
 
     const paved = reuse ? this.rasterFor(grid) : null;
     const heights = reuse ? this.heightsFor(grid) : landingHeightsOn(grid, table.terrains);
+    const levels = this.decksFor(grid, table, reuse);
     // Only the pieces the person moving can see stand in the way. A reach with a bite taken out
     // of it where nobody is standing tells the table there is something in the dark there, and
     // the bite now says which side it is on as well, since a reach goes through one's own side
@@ -586,6 +614,7 @@ export class MoveRangeService {
       heights,
       standingPx: this.standingHeightOf(character, table, grid, start),
       groundHeights: this.groundHeightsFor(grid),
+      decks: levels && { levels, standingOverPx: this.standingOverPx(character, table) },
       standing,
       inTheWay: this.inTheWayOf(character, standing),
       allied: this.alliance(),

@@ -60,6 +60,7 @@ export function walkedPath(
   let cost = 0;
   let cut = Math.abs(Math.trunc(options.cornersCut ?? 0));
   let stopped = false;
+  let level = options.levels?.start ?? 0;
   for (let step = 1; step < cells.length; step++) {
     const from = cells[step - 1];
     const to = cells[step];
@@ -68,6 +69,8 @@ export function walkedPath(
     const stepped = stepBetween(grid, from, to, allowsDiagonal(diagonals));
     if (!stepped.walkable) return { walkable: false, cost, corners: cut };
     if (isBlocked(to)) return { walkable: false, cost, corners: cut };
+    if (options.levels) level = options.levels.onto(to, from, level);
+    if (level < 0) return { walkable: false, cost, corners: cut };
     const price = costOf ? costOf(to, from) : 1;
     if (!Number.isFinite(price)) return { walkable: false, cost, corners: cut };
     const corner = stepped.acrossCorner ? diagonalCost(diagonals, cut++) : 1;

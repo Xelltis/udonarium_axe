@@ -246,4 +246,30 @@ describe('contact support', () => {
       expect(beamRestPosition(box, 150, 600, 50, 50)).toEqual({ x: 125, y: 175, z: 500 });
     });
   });
+
+  describe('over raised ground', () => {
+    /** The deck of a bridge over a gorge a hundred deep, level with the rock it leads from. */
+    const deck: ContactFootprint = {
+      ...{ left: 100, top: 0, right: 300, bottom: 50 },
+      ...{ bottomZ: 88, topZ: 100, identifier: 'bridge', liftPx: 0 },
+    };
+    const held = (restingZ: number) => ({ altitudePx: 0, thicknessPx: 0, ridesUp: true, restingZ });
+
+    it('has a piece carried off the rock come onto the bridge, kept at the height of it over the gorge', () => {
+      // Off the rock it stood a hundred over the board, over the gorge the ground is at nought.
+      expect(findContactSupport([deck], 200, 25, held(100), 0)).toEqual({ z: 100, kept: 100, on: 'bridge' });
+      expect(findContactSupport([deck], 200, 25, held(0), 0)).toMatchObject({ z: 0, kept: 0 });
+    });
+
+    it('has it kept at none on the rock again, whichever of the two bears it where they meet', () => {
+      expect(findContactSupport([], 50, 25, held(0), 100)).toEqual({ z: 0, kept: 0, on: undefined });
+      // Where the bridge runs in over the rock its top is level with it, a hundred over what lifts the bridge.
+      expect(findContactSupport([deck], 110, 25, held(0), 100)).toMatchObject({ z: 0, kept: 100, on: 'bridge' });
+    });
+
+    it('stands on a block the ground lifts as high as itself where the block is kept', () => {
+      const crate = { ...deck, bottomZ: 0, topZ: 40, identifier: 'crate', liftPx: 100 };
+      expect(findContactSupport([crate], 200, 25, held(30), 100)).toEqual({ z: 40, kept: 40, on: 'crate' });
+    });
+  });
 });

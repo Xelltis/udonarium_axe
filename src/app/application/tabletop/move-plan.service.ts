@@ -22,12 +22,14 @@ import { PieceLinksService } from '@axe/application/tabletop/piece-links.service
 import { PieceStepService } from '@axe/application/tabletop/piece-step.service';
 import { RideService } from '@axe/application/tabletop/ride.service';
 import { RoomRulesService } from '@axe/application/tabletop/room-rules.service';
+import { StandingGroundService } from '@axe/application/tabletop/standing-ground.service';
 import { ObjectStore } from '@axe/core/sync/object-store';
 import { GameCharacter } from '@axe/domain/character/game-character';
 import { PresetSound, SoundEffect } from '@axe/domain/media/sound-effect';
 import { CellBits } from '@axe/domain/tabletop/fog/cell-bits';
 import { cellCenterOf, CellGrid, cellIndexAt, CellPoint } from '@axe/domain/tabletop/fog/cell-grid';
 import { GameTable } from '@axe/domain/tabletop/game-table';
+import { standingFromOf } from '@axe/domain/tabletop/ground/piece-ground-lift';
 import { cheapestPath } from '@axe/domain/tabletop/move/cheapest-path';
 import { walkedHeightAt } from '@axe/domain/tabletop/move/landing-height';
 import { fineGridOf, isSquareGrid } from '@axe/domain/tabletop/move/move-grid';
@@ -43,7 +45,8 @@ import {
   standsAt,
 } from '@axe/domain/tabletop/move/piece-on-grid';
 import { ReachTerms } from '@axe/domain/tabletop/move/reach-build';
-import { reachableCells } from '@axe/domain/tabletop/move/reachable-cells';
+import { reachableCells, type ReachOptions } from '@axe/domain/tabletop/move/reachable-cells';
+import { levelsAfter } from '@axe/domain/tabletop/move/walk-levels';
 import { walkedPath } from '@axe/domain/tabletop/move/walked-path';
 import { TableSelecter } from '@axe/domain/tabletop/table-selecter';
 import { indexAtLength } from '@axe/domain/tabletop/zone/interrupt';
@@ -146,6 +149,7 @@ export class MovePlanService {
   private readonly moveRange = inject(MoveRangeService);
   private readonly roomRules = inject(RoomRulesService);
   private readonly pieceStep = inject(PieceStepService);
+  private readonly ground = inject(StandingGroundService);
   private readonly history = inject(TableHistoryService);
   private get tableSelecter(): TableSelecter {
     return TableSelecter.instance;
@@ -397,10 +401,7 @@ export class MovePlanService {
       cell,
       this.legRoom(plan.budget - plan.spent, plan.jumping),
       stops,
-      {
-        ...terms.options,
-        cornersCut: plan.cornersCut,
-      }
+      this.optionsOn(terms, plan)
     );
     const { landing, nowhere } = ahead
       ? this.landingAt(plan, cell, ahead[ahead.length - 2], x, y)
@@ -467,7 +468,8 @@ export class MovePlanService {
       corner.x + half,
       corner.y + half,
       table.gridType,
-      character.posZ
+      character.posZ,
+      standingFromOf(this.ground.surface(), table, character, character.posZ)
     );
     this.stepFrom = { before, px };
     return px;
@@ -563,6 +565,12 @@ export class MovePlanService {
     return leap > 0 ? Math.min(left, stepsFor(leap)) : left;
   }
 
+  /** What the next leg of a move is worked out by, going on from the corners cut and the level come to on the way settled. */
+  private optionsOn(terms: ReachTerms, plan: MovePlan): ReachOptions {
+    const levels = levelsAfter(terms.options.levels, plan.settled);
+    return { ...terms.options, cornersCut: plan.cornersCut, levels };
+  }
+
   /** What stands in the way of the move as it is being worked out now. */
   private stopsFor(plan: MovePlan): (index: number) => boolean {
     const terms = this.terms;
@@ -586,10 +594,7 @@ export class MovePlanService {
     const left = this.legRoom(plan.budget - plan.spent, jumping);
     const reach =
       left > 0 && !terms.options.stopsAt?.(plan.from)
-        ? reachableCells(plan.grid, plan.from, left, (index) => bits.get(index), {
-            ...terms.options,
-            cornersCut: plan.cornersCut,
-          })
+        ? reachableCells(plan.grid, plan.from, left, (index) => bits.get(index), this.optionsOn(terms, plan))
         : new CellBits(plan.reach.count);
     SoundEffect.play(PresetSound.piecePick);
     this.held.set({ ...plan, jumping, reach, ahead: [], landing: null });
@@ -611,7 +616,7 @@ export class MovePlanService {
       return;
     }
     this.legs.push(plan);
-    const options = { ...terms.options, cornersCut: plan.cornersCut };
+    const options = this.optionsOn(terms, plan);
     const stops = this.stopsFor(plan);
     const walked = walkedPath(plan.grid, plan.ahead, stops, options);
     const spent = plan.spent + walked.cost;
@@ -634,6 +639,7 @@ export class MovePlanService {
           ? reachableCells(plan.grid, from, left, stops, {
               ...options,
               cornersCut: walked.corners,
+              levels: levelsAfter(options.levels, plan.ahead),
             })
           : new CellBits(plan.reach.count),
     });
@@ -657,7 +663,7 @@ export class MovePlanService {
     }
     if (!plan.reach.get(to)) return false;
     const leg = [plan.from, to];
-    const options = { ...terms.options, cornersCut: plan.cornersCut };
+    const options = this.optionsOn(terms, plan);
     const walked = walkedPath(plan.grid, leg, this.stopsFor(plan), options);
     if (!walked.walkable || walked.cost > this.legRoom(plan.budget - plan.spent, plan.jumping)) return false;
     const { x, y } = cellCenterOf(plan.grid, to);

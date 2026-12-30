@@ -8,6 +8,7 @@ import {
   inject,
   input,
   output,
+  untracked,
 } from '@angular/core';
 import { CoordinateService } from '@axe/application/input/coordinate.service';
 import { PointerCoordinate, PointerDeviceService } from '@axe/application/input/pointer-device.service';
@@ -15,6 +16,7 @@ import { RolePermissionService } from '@axe/application/permission/role-permissi
 import { ObjectChangeEvent, ObjectChangeService } from '@axe/application/sync/object-change.service';
 import { HeldPieceService } from '@axe/application/tabletop/held-piece.service';
 import { MoveWardenService } from '@axe/application/tabletop/move-warden.service';
+import { StandingGroundService } from '@axe/application/tabletop/standing-ground.service';
 import { TablePickService } from '@axe/application/tabletop/table-pick.service';
 import { TableSurfaceService } from '@axe/application/tabletop/table-surface.service';
 import { TransientPlacementService } from '@axe/application/tabletop/transient-placement.service';
@@ -108,6 +110,7 @@ export class MovableDirective implements MovableInteractionContext {
   private readonly tabletopOverlap = inject(TabletopOverlapService);
   private readonly tablePick = inject(TablePickService);
   private readonly tableSurfaces = inject(TableSurfaceService);
+  private readonly standingGround = inject(StandingGroundService);
   private readonly transient = inject(TransientPlacementService);
   private readonly rolePermission = inject(RolePermissionService);
   private readonly dock = inject(PanelDockService);
@@ -124,6 +127,7 @@ export class MovableDirective implements MovableInteractionContext {
     floorOnly: () => this.floorOnly,
     gridSize: () => this.tableGridSize(),
     gridType: () => this.tableSelecter.viewTable?.gridType ?? GridType.SQUARE,
+    ground: () => untracked(this.standingGround.surface),
   });
 
   private static layerHash: { [layerName: string]: MovableLayerItem[] } = {};
