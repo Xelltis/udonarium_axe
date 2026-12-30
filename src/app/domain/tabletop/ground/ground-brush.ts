@@ -9,6 +9,8 @@ import {
   GroundChunkData,
   GroundPaintLayer,
 } from '@axe/domain/tabletop/ground/ground-chunk-data';
+import type { GroundTreads } from '@axe/domain/tabletop/ground/ground-treads';
+import { meltTreads, overlaid } from '@axe/domain/tabletop/ground/tread-laying';
 
 /** What a stroke of the brush does to the ground under it. */
 export type GroundBrushKind = 'raise' | 'lower' | 'smooth' | 'flatten' | 'paint' | 'erase';
@@ -39,6 +41,9 @@ function falloff(distance: number, radius: number): number {
   return 0.5 * (1 + Math.cos((Math.PI * distance) / radius));
 }
 
+/** The kinds of dab that shape the ground, before which the levelled ground under them is let go of (see `melted`). */
+const SHAPES: ReadonlySet<GroundBrushKind> = new Set<GroundBrushKind>(['raise', 'lower', 'smooth', 'flatten']);
+
 /** The key a chunk is kept under while a dab works on it. */
 function keyOf(cx: number, cy: number): string {
   return `${cx},${cy}`;
@@ -48,8 +53,13 @@ function keyOf(cx: number, cy: number): string {
  * The chunks a dab of the brush changes, made anew with the dab laid on them; the chunks given are
  * left as they were. A chunk the dab reaches that is not kept yet is made flat and unpainted first.
  * Samples off the board's top or left edge are left alone.
+ *
+ * Levelled ground a dab shapes is levelled no longer: its samples are brought to where its treads lay first, so
+ * that a hill rises out of the top of a terrace, and the edge of one is worn down to a slope.
  */
-export function applyGroundDab(chunks: readonly GroundChunkData[], dab: GroundDab): GroundChunkData[] {
+export function applyGroundDab(given: readonly GroundChunkData[], dab: GroundDab): GroundChunkData[] {
+  const melted = SHAPES.has(dab.kind) ? meltTreads(given, dab.x, dab.y, dab.radius) : [];
+  const chunks = melted.length < 1 ? given : overlaid(given, melted);
   const held = new Map(chunks.map((chunk) => [keyOf(chunk.cx, chunk.cy), chunk]));
   const sampleAt = (i: number, j: number): number => {
     if (i < 0 || j < 0) return 0;
@@ -60,7 +70,10 @@ export function applyGroundDab(chunks: readonly GroundChunkData[], dab: GroundDa
   const reach = dab.radius * GROUND_SAMPLES_PER_CELL;
   const middleI = dab.x * GROUND_SAMPLES_PER_CELL;
   const middleJ = dab.y * GROUND_SAMPLES_PER_CELL;
-  const changed = new Map<string, { cx: number; cy: number; heights: Int16Array; paint: Uint8Array | null }>();
+  const changed = new Map<
+    string,
+    { cx: number; cy: number; heights: Int16Array; paint: Uint8Array | null; treads: GroundTreads | null }
+  >();
   const workOn = (cx: number, cy: number) => {
     const key = keyOf(cx, cy);
     let chunk = changed.get(key);
@@ -71,6 +84,7 @@ export function applyGroundDab(chunks: readonly GroundChunkData[], dab: GroundDa
         cy,
         heights: kept ? kept.heights.slice() : new Int16Array(GROUND_CHUNK_SAMPLE_COUNT),
         paint: kept?.paint ? kept.paint.slice() : null,
+        treads: kept?.treads ?? null,
       };
       changed.set(key, chunk);
     }
@@ -101,7 +115,7 @@ export function applyGroundDab(chunks: readonly GroundChunkData[], dab: GroundDa
       chunk.heights[at] = clamp(Math.round(to), -HEIGHT_LIMIT - 1, HEIGHT_LIMIT);
     }
   }
-  return [...changed.values()];
+  return overlaid(melted, [...changed.values()]);
 }
 
 /** The mean height of a sample and the eight round it, in steps. */

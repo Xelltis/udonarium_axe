@@ -5,6 +5,7 @@ import { keyboardShortcutsOf, shortcutKeysText } from '@axe/domain/ui/keyboard-s
 import { MapEditorLooks } from '@axe/features/map-editor/editor/map-editor-looks';
 import { MapEditorRooms } from '@axe/features/map-editor/editor/map-editor-rooms';
 import { MapEditorState } from '@axe/features/map-editor/editor/map-editor-state';
+import { MapEditorSteps } from '@axe/features/map-editor/editor/map-editor-steps';
 import { MapEditorThings } from '@axe/features/map-editor/editor/map-editor-things';
 import { TranslocoModule } from '@jsverse/transloco';
 
@@ -24,6 +25,7 @@ export class MapEditorHintsComponent {
   private readonly things = inject(MapEditorThings);
   private readonly rooms = inject(MapEditorRooms);
   private readonly looks = inject(MapEditorLooks);
+  private readonly steps = inject(MapEditorSteps);
   private readonly viewport = inject(ViewportService);
 
   readonly in3d = input(false);
@@ -36,6 +38,7 @@ export class MapEditorHintsComponent {
       laying: this.things.laying(),
       picked: this.things.picked().length > 0 || this.rooms.room() !== null,
       byBox: this.looks.way() === 'box',
+      ground: this.steps.shape(),
       in3d: this.in3d(),
       byTouch: !this.viewport.canHover(),
     })

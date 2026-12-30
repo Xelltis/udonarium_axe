@@ -26,10 +26,10 @@ import { cellGridOf } from '@axe/domain/tabletop/fog/cell-grid';
 import { GridType } from '@axe/domain/tabletop/game-table';
 import {
   GROUND_CHUNK_SAMPLES,
-  GROUND_HEIGHT_STEP,
   GROUND_PAINT_FULL,
   GROUND_SAMPLES_PER_CELL,
 } from '@axe/domain/tabletop/ground/ground-chunk-data';
+import { groundSurfaceOf } from '@axe/domain/tabletop/ground/ground-surface';
 import {
   hexCircumradius,
   hexStartAngle,
@@ -37,6 +37,7 @@ import {
   isHexGrid,
   traceHexPath,
 } from '@axe/domain/tabletop/hex-geometry';
+import { drawSteps } from '@axe/infrastructure/map-editor/render-steps';
 import { drawSoftLayer } from '@axe/infrastructure/map-editor/soft-layer';
 import { fillHexPath, strokeHexPath } from '@axe/infrastructure/tabletop/hex-canvas';
 export interface RenderHelpers {
@@ -473,8 +474,6 @@ const RELIEF_PAINT_COLOURS: readonly (readonly [number, number, number])[] = [
 ];
 /** How much of the map the fullest paint covers, so what lies under it still shows. */
 const RELIEF_PAINT_COVER = 0.7;
-const RELIEF_RAISED = '140, 92, 44';
-const RELIEF_SUNK = '44, 96, 168';
 const RELIEF_CONTOUR = 'rgba(60, 36, 16, 0.75)';
 
 /**
@@ -571,44 +570,80 @@ function drawOnTable(ctx: CanvasRenderingContext2D, scene: MapScene, draw: () =>
 }
 
 /**
- * Draws a relief layer as a map of heights over the paint it lays: a square round every sample,
- * tinted brown the higher it stands and blue the deeper it is dug, and a line wherever the ground
- * crosses a whole cell of height between one sample and the next.
+ * Draws a relief layer as the ground it shapes, seen from above over the paint it lays: every square of its samples
+ * lighter the higher it stands and darker the deeper, and lit from the upper left as it leans, with a line wherever the
+ * ground crosses half a cell of height. Ground that is levelled is drawn apart, over all of it, by `drawSteps`.
  */
 function drawReliefLayer(ctx: CanvasRenderingContext2D, layer: ReliefLayer, cellPx: number): void {
   const step = cellPx / GROUND_SAMPLES_PER_CELL;
-  for (const chunk of reliefChunksOf(layer)) {
+  const chunks = reliefChunksOf(layer);
+  const ground = groundSurfaceOf(chunks);
+  for (const chunk of chunks) {
     const left = chunk.cx * GROUND_CHUNK_SAMPLES;
     const top = chunk.cy * GROUND_CHUNK_SAMPLES;
     if (chunk.paint) drawReliefPaint(ctx, chunk.paint, left, top, step);
-    const cells = (i: number, j: number) => chunk.heights[j * GROUND_CHUNK_SAMPLES + i] * GROUND_HEIGHT_STEP;
-    for (let j = 0; j < GROUND_CHUNK_SAMPLES; j++) {
-      for (let i = 0; i < GROUND_CHUNK_SAMPLES; i++) {
-        const height = cells(i, j);
-        if (height === 0) continue;
-        const depth = Math.min(1, Math.abs(height) / RELIEF_FULL_CELLS);
-        ctx.fillStyle = `rgba(${height > 0 ? RELIEF_RAISED : RELIEF_SUNK}, ${0.15 + 0.55 * depth})`;
-        ctx.fillRect((left + i - 0.5) * step, (top + j - 0.5) * step, step, step);
+    if (chunk.heights.every((height) => height === 0)) continue;
+    const contours: [number, number, number, number][] = [];
+    for (let j = top; j < top + GROUND_CHUNK_SAMPLES; j++) {
+      for (let i = left; i < left + GROUND_CHUNK_SAMPLES; i++) {
+        const isLevelled = [0.5, 1.5].every((a) =>
+          [0.5, 1.5].every((b) => ground.treads?.heightAt(Math.floor(i * 2 + a), Math.floor(j * 2 + b)) != null)
+        );
+        if (isLevelled) continue;
+        const [a, b, c, d] = [
+          ground.sampleAt(i, j),
+          ground.sampleAt(i + 1, j),
+          ground.sampleAt(i, j + 1),
+          ground.sampleAt(i + 1, j + 1),
+        ];
+        if (a === 0 && b === 0 && c === 0 && d === 0) continue;
+        const height = (a + b + c + d) / 4;
+        const share = Math.min(1, Math.abs(height) / RELIEF_FULL_CELLS);
+        ctx.fillStyle =
+          height > 0 ? `rgba(255, 250, 232, ${0.04 + 0.22 * share})` : `rgba(10, 10, 20, ${0.08 + 0.36 * share})`;
+        ctx.fillRect(i * step, j * step, step, step);
+        const lit = (b + d - a - c + (c + d - a - b)) * GROUND_SAMPLES_PER_CELL * 0.18;
+        if (Math.abs(lit) > 0.02) {
+          ctx.fillStyle =
+            lit > 0 ? `rgba(255, 246, 220, ${Math.min(0.4, lit)})` : `rgba(6, 6, 14, ${Math.min(0.5, -lit)})`;
+          ctx.fillRect(i * step, j * step, step, step);
+        }
+        const levelOf = (value: number) => Math.floor(value * 2 + 1e-6);
+        const [low, high] = [Math.min(a, b, c, d), Math.max(a, b, c, d)];
+        for (let level = levelOf(low) + 1; level <= levelOf(high); level++) {
+          const cross = contourIn([a, b, d, c], level / 2 - 1e-6);
+          if (cross) contours.push([i + cross[0], j + cross[1], i + cross[2], j + cross[3]]);
+        }
       }
     }
     ctx.strokeStyle = RELIEF_CONTOUR;
-    ctx.lineWidth = Math.max(1, cellPx / 32);
+    ctx.lineWidth = Math.max(1, cellPx / 36);
     ctx.beginPath();
-    for (let j = 0; j < GROUND_CHUNK_SAMPLES; j++) {
-      for (let i = 0; i < GROUND_CHUNK_SAMPLES; i++) {
-        const level = Math.floor(cells(i, j));
-        if (i + 1 < GROUND_CHUNK_SAMPLES && Math.floor(cells(i + 1, j)) !== level) {
-          ctx.moveTo((left + i + 0.5) * step, (top + j - 0.5) * step);
-          ctx.lineTo((left + i + 0.5) * step, (top + j + 0.5) * step);
-        }
-        if (j + 1 < GROUND_CHUNK_SAMPLES && Math.floor(cells(i, j + 1)) !== level) {
-          ctx.moveTo((left + i - 0.5) * step, (top + j + 0.5) * step);
-          ctx.lineTo((left + i + 0.5) * step, (top + j + 0.5) * step);
-        }
-      }
+    for (const [x1, y1, x2, y2] of contours) {
+      ctx.moveTo(x1 * step, y1 * step);
+      ctx.lineTo(x2 * step, y2 * step);
     }
     ctx.stroke();
   }
+}
+
+/** Where a height is crossed in a square of samples, given at its corners in turn from the upper left: from one side to another, in squares. */
+function contourIn(corners: readonly number[], height: number): readonly [number, number, number, number] | null {
+  const at = [
+    [0, 0],
+    [1, 0],
+    [1, 1],
+    [0, 1],
+  ];
+  const crossings: number[] = [];
+  corners.forEach((from, k) => {
+    const to = corners[(k + 1) % 4];
+    if (from < height === to < height) return;
+    const share = (height - from) / (to - from);
+    const [[x1, y1], [x2, y2]] = [at[k], at[(k + 1) % 4]];
+    crossings.push(x1 + (x2 - x1) * share, y1 + (y2 - y1) * share);
+  });
+  return crossings.length < 4 ? null : [crossings[0], crossings[1], crossings[2], crossings[3]];
 }
 
 /**
@@ -682,6 +717,13 @@ export function renderScene(
   }
 
   ctx.globalAlpha = 1;
+
+  // The steps of the ground are told over whatever floor is painted on them, in whichever layer that lies.
+  if (options?.drawFunctionLayers) {
+    for (const layer of scene.layers) {
+      if (layer.kind === 'relief' && layer.visible) drawOnTable(ctx, scene, () => drawSteps(ctx, layer, scene));
+    }
+  }
 
   if (options?.drawGrid ?? scene.gridVisible) {
     drawGridLines(ctx, scene, width, height);

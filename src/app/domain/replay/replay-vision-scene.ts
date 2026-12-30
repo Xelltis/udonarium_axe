@@ -328,6 +328,7 @@ export function replayGroundOf(board: ReplayBoard, table: ReplayObjectSnapshot):
         cy: text(one, 'cy'),
         heights: text(one, 'heights'),
         paint: text(one, 'paint'),
+        treads: text(one, 'treads'),
       })
     )
     .filter((chunk) => chunk !== null);

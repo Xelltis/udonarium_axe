@@ -20,6 +20,7 @@ export type EditorTool =
   | 'functionPaint'
   | 'functionErase'
   | 'relief'
+  | 'steps'
   | 'room'
   | 'wall'
   | 'look';

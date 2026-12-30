@@ -8,6 +8,7 @@ import {
   readGroundChunk,
   readGroundChunkIndex,
 } from '@axe/domain/tabletop/ground/ground-chunk-data';
+import { encodeGroundTreads, type GroundTreads } from '@axe/domain/tabletop/ground/ground-treads';
 
 /**
  * A chunk of a table's ground: sixteen cells square, raised, sunk and painted.
@@ -22,16 +23,19 @@ export class GroundChunk extends ObjectNode {
   @SyncVar() cy: string = '';
   @SyncVar() heights: string = '';
   @SyncVar() paint: string = '';
+  /** The ground of it that is levelled; a version that knows nothing of it shows the ground as the heights have it. */
+  @SyncVar() treads: string = '';
 
   /** The chunk as it is kept, or null where it names no chunk or holds no heights. */
   read(): GroundChunkData | null {
     return readGroundChunk(this);
   }
 
-  /** Keeps the heights and the paint given. The change syncs to every peer. */
-  write(heights: Int16Array, paint: Uint8Array | null): void {
+  /** Keeps the heights, the paint and the treads given. The change syncs to every peer. */
+  write(heights: Int16Array, paint: Uint8Array | null, treads: GroundTreads | null = null): void {
     this.heights = encodeGroundHeights(heights);
     this.paint = paint ? encodeGroundPaint(paint) : '';
+    this.treads = encodeGroundTreads(treads);
   }
 }
 
@@ -60,7 +64,7 @@ export class GroundField extends ObjectNode {
   }
 
   /**
-   * Keeps the heights and the paint of a chunk, making the chunk under a name of its own where none is
+   * Keeps the heights, the paint and the treads of a chunk, making the chunk under a name of its own where none is
    * kept. A chunk once made is kept, made flat again rather than taken away, since a name taken away
    * cannot be given to another.
    */
@@ -73,7 +77,7 @@ export class GroundField extends ObjectNode {
       chunk.cy = String(data.cy);
       this.appendChild(chunk);
     }
-    chunk.write(data.heights, data.paint);
+    chunk.write(data.heights, data.paint, data.treads);
   }
 
   private chunks(): GroundChunk[] {

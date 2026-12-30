@@ -192,12 +192,14 @@ export interface FunctionLayer extends BaseLayer {
  * time, each chunk's as text under the key `cx,cy`, and the paint of each chunk a stroke has painted
  * or erased in the same way. A chunk not kept is flat, and one not painted leaves the table's paint
  * as it is. Several relief layers add up, the paint of a later one over an earlier one's, and like a
- * layer of functions it never reaches the picture the map is exported as.
+ * layer of functions it never reaches the picture the map is exported as. The ground it levels, as a terrace or a
+ * stair, is kept in the same way in `treads`, and stands in place of what the layers under it say there.
  */
 export interface ReliefLayer extends BaseLayer {
   kind: 'relief';
   chunks: Record<string, string>;
   paint?: Record<string, string>;
+  treads?: Record<string, string>;
 }
 
 export type MapLayer =

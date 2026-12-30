@@ -33,6 +33,16 @@ function reachOf(ground: GroundSurface): { readonly low: number; readonly high: 
       }
     }
   }
+  const { treads } = ground;
+  if (treads) {
+    for (let b = treads.extent.j0; b <= treads.extent.j1; b++) {
+      for (let a = treads.extent.i0; a <= treads.extent.i1; a++) {
+        const height = treads.heightAt(a, b) ?? 0;
+        low = Math.min(low, height);
+        high = Math.max(high, height);
+      }
+    }
+  }
   const reach = { low, high };
   reaches.set(ground, reach);
   return reach;

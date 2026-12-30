@@ -4,6 +4,17 @@ import {
   GROUND_SAMPLES_PER_CELL,
   GroundChunkData,
 } from '@axe/domain/tabletop/ground/ground-chunk-data';
+import {
+  GROUND_CHUNK_TREADS,
+  GROUND_TREADS_PER_CELL,
+  type GroundTread,
+  type GroundTreads,
+  hasTreads,
+  heightAcross,
+  NO_TREAD,
+  readTreadLook,
+  type TreadCorners,
+} from '@axe/domain/tabletop/ground/ground-treads';
 
 /** A box of samples, from its top left to its bottom right sample, both taken in. */
 export interface SampleBox {
@@ -11,6 +22,18 @@ export interface SampleBox {
   readonly j0: number;
   readonly i1: number;
   readonly j1: number;
+}
+
+/** The levelled ground of a table, tread by tread, counted in quarters of a cell across and down from the board's top left. */
+export interface GroundTreadField {
+  /** The tread at a place, or null where the ground is as its samples have it. */
+  at(a: number, b: number): GroundTread | null;
+  /** How high the tread at a place lies, in cells, or null where there is none. */
+  heightAt(a: number, b: number): number | null;
+  /** How high the tread at a place stands at its corners where it is one of a slope, or null where it lies flat or there is none. */
+  cornersAt(a: number, b: number): TreadCorners | null;
+  /** The treads any may lie among, counted as they are. */
+  readonly extent: SampleBox;
 }
 
 /**
@@ -30,9 +53,12 @@ export interface GroundSurface {
   /**
    * How high the ground stands at a point, in cells across and down from the board's top left. Between
    * samples each square of four is read as two triangles split from its top left to its bottom right
-   * corner, as the ground is drawn, so a piece stands on the ground the reader sees.
+   * corner, as the ground is drawn, so a piece stands on the ground the reader sees. Where the ground is
+   * levelled it is as high as the tread there, up to its very edge, from which it drops or rises sheer.
    */
   heightAt(x: number, y: number): number;
+  /** The levelled ground, or nothing where none is. */
+  readonly treads?: GroundTreadField | null;
   /**
    * The samples the ground may stand off the board at, every sample outside standing at 0, or null
    * where it stands on the board everywhere.
@@ -81,11 +107,16 @@ export function groundHeightPxAt(ground: GroundSurface, gridSize: number, x: num
 export function groundSurfaceOf(chunks: Iterable<GroundChunkData>): GroundSurface {
   const byKey = new Map<string, KeptHeights>();
   const paintByKey = new Map<string, Uint8Array>();
+  const treadsByKey = new Map<string, { cx: number; cy: number; treads: GroundTreads }>();
   let raised = false;
   for (const chunk of chunks) {
     byKey.set(chunkKey(chunk.cx, chunk.cy), { cx: chunk.cx, cy: chunk.cy, heights: chunk.heights, lowest: null });
     if (chunk.paint) paintByKey.set(chunkKey(chunk.cx, chunk.cy), chunk.paint);
     else paintByKey.delete(chunkKey(chunk.cx, chunk.cy));
+    if (hasTreads(chunk.treads) && chunk.cx >= 0 && chunk.cy >= 0) {
+      treadsByKey.set(chunkKey(chunk.cx, chunk.cy), { cx: chunk.cx, cy: chunk.cy, treads: chunk.treads });
+      raised = true;
+    } else treadsByKey.delete(chunkKey(chunk.cx, chunk.cy));
     if (!raised)
       raised = chunk.heights.some((height) => height !== 0) || chunk.paint?.some((share) => share > 0) === true;
   }
@@ -111,13 +142,139 @@ export function groundSurfaceOf(chunks: Iterable<GroundChunkData>): GroundSurfac
     return kept.heights[down * GROUND_CHUNK_SAMPLES + across] * GROUND_HEIGHT_STEP;
   };
   const onBoard = [...byKey.values()].filter((kept) => kept.cx >= 0 && kept.cy >= 0);
+  const treads = treadFieldOf(treadsByKey, sampleAt);
   return {
     isFlat: false,
     sampleAt,
     paintAt,
-    heightAt: (x, y) => heightBetweenSamples(sampleAt, x * GROUND_SAMPLES_PER_CELL, y * GROUND_SAMPLES_PER_CELL),
+    heightAt: steppedHeightAt(sampleAt, treads),
+    treads,
     extent: extentOf(onBoard),
     lowestSampleIn: (box) => lowestKeptSampleIn(onBoard, byKey, box),
+  };
+}
+
+/**
+ * How far past its top and its left the levelled ground of a board goes on as it is at its rim, in treads: a cell there
+ * of a board of hexes stands half beyond them, where no tread is kept.
+ */
+const RIM_TREADS = GROUND_TREADS_PER_CELL;
+
+/** The levelled ground of the chunks given, or null where none of them levels any. */
+function treadFieldOf(
+  byKey: ReadonlyMap<string, { cx: number; cy: number; treads: GroundTreads }>,
+  sampleAt: (i: number, j: number) => number
+): GroundTreadField | null {
+  if (byKey.size < 1) return null;
+  const read = <T>(a: number, b: number, of: (treads: GroundTreads, at: number) => T): T | null => {
+    if (a < 0 || b < 0) return null;
+    const cx = Math.floor(a / GROUND_CHUNK_TREADS);
+    const cy = Math.floor(b / GROUND_CHUNK_TREADS);
+    const chunk = byKey.get(chunkKey(cx, cy));
+    if (!chunk) return null;
+    const at = (b - cy * GROUND_CHUNK_TREADS) * GROUND_CHUNK_TREADS + (a - cx * GROUND_CHUNK_TREADS);
+    return chunk.treads.heights[at] === NO_TREAD ? null : of(chunk.treads, at);
+  };
+  const chunks = [...byKey.values()];
+  const kept = (a: number, b: number) =>
+    read(a, b, ({ heights, looks }, index): GroundTread => ({
+      height: heights[index] * GROUND_HEIGHT_STEP,
+      ...readTreadLook(looks[index]),
+    }));
+  const onBoard = (at: number) => (at < 0 && at >= -RIM_TREADS ? 0 : at);
+  const firstOf = (chunk: number) => (chunk === 0 ? -RIM_TREADS : chunk * GROUND_CHUNK_TREADS);
+  return {
+    at: (a, b) => kept(onBoard(a), onBoard(b)),
+    cornersAt: slopedCorners(kept, steppedHeightAt(sampleAt, null)),
+    heightAt: (a, b) => read(onBoard(a), onBoard(b), ({ heights }, at) => heights[at] * GROUND_HEIGHT_STEP),
+    extent: {
+      i0: firstOf(Math.min(...chunks.map(({ cx }) => cx))),
+      j0: firstOf(Math.min(...chunks.map(({ cy }) => cy))),
+      i1: (Math.max(...chunks.map(({ cx }) => cx)) + 1) * GROUND_CHUNK_TREADS - 1,
+      j1: (Math.max(...chunks.map(({ cy }) => cy)) + 1) * GROUND_CHUNK_TREADS - 1,
+    },
+  };
+}
+
+/** How high ground stands at a point, in cells: as its tread there lies, and elsewhere as its samples have it. */
+export function steppedHeightAt(
+  sampleAt: (i: number, j: number) => number,
+  treads: GroundTreadField | null | undefined
+): (x: number, y: number) => number {
+  const between = (x: number, y: number) =>
+    heightBetweenSamples(sampleAt, x * GROUND_SAMPLES_PER_CELL, y * GROUND_SAMPLES_PER_CELL);
+  if (!treads) return between;
+  return (x, y) => {
+    const [across, down] = [x * GROUND_TREADS_PER_CELL, y * GROUND_TREADS_PER_CELL];
+    const [a, b] = [Math.floor(across), Math.floor(down)];
+    const height = treads.heightAt(a, b);
+    if (height === null) return between(x, y);
+    const corners = treads.cornersAt(a, b);
+    return corners ? heightAcross(corners, across - a, down - b) : height;
+  };
+}
+
+/** How near the end of a slope has to come to what it leads to for the two to meet, in cells. */
+const MEETS_WITHIN = 0.05;
+/** How much two treads of one slope may differ in how steep they are, in cells from one to the next. */
+const LEANS_ALIKE = 0.04;
+
+/**
+ * Works out how high the treads of a slope stand at their corners: each leans as the treads of the slope on both
+ * sides of it rise, those that meet at a corner meet at one height there, and where the slope comes to level ground
+ * the corner is at the height of that.
+ */
+function slopedCorners(
+  at: (a: number, b: number) => GroundTread | null,
+  between: (x: number, y: number) => number
+): (a: number, b: number) => TreadCorners | null {
+  const slopeAt = (a: number, b: number) => {
+    const tread = at(a, b);
+    return tread?.sloped ? tread.height : null;
+  };
+  const steepness = (here: number, before: number | null, after: number | null): number => {
+    if (before === null || after === null) return before === null ? (after === null ? 0 : after - here) : here - before;
+    const [up, on] = [here - before, after - here];
+    if (Math.abs(up - on) <= LEANS_ALIKE) return (up + on) / 2;
+    return Math.abs(up) < Math.abs(on) ? up : on;
+  };
+  const cornerOf = (a: number, b: number, height: number, u: number, v: number): number => {
+    const across = steepness(height, slopeAt(a - 1, b), slopeAt(a + 1, b));
+    const down = steepness(height, slopeAt(a, b - 1), slopeAt(a, b + 1));
+    return height + across * (u - 0.5) + down * (v - 0.5);
+  };
+  const metAt = (i: number, j: number, own: number): number => {
+    let [sum, count] = [0, 0];
+    for (const [a, b] of [
+      [i - 1, j - 1],
+      [i, j - 1],
+      [i - 1, j],
+      [i, j],
+    ]) {
+      const tread = at(a, b);
+      if (tread?.sloped) {
+        const height = cornerOf(a, b, tread.height, i - a, j - b);
+        if (Math.abs(height - own) > MEETS_WITHIN * 2) continue;
+        sum += height;
+        count++;
+        continue;
+      }
+      const level = tread?.height ?? between(i / GROUND_TREADS_PER_CELL, j / GROUND_TREADS_PER_CELL);
+      if (Math.abs(level - own) <= MEETS_WITHIN) return level;
+    }
+    return count > 0 ? sum / count : own;
+  };
+  const known = new Map<string, TreadCorners>();
+  return (a, b) => {
+    const height = slopeAt(a, b);
+    if (height === null) return null;
+    const key = chunkKey(a, b);
+    const kept = known.get(key);
+    if (kept) return kept;
+    const corner = (u: number, v: number) => metAt(a + u, b + v, cornerOf(a, b, height, u, v));
+    const corners: TreadCorners = [corner(0, 0), corner(1, 0), corner(1, 1), corner(0, 1)];
+    known.set(key, corners);
+    return corners;
   };
 }
 
@@ -257,6 +414,69 @@ function visitEdgePoints(
   }
 }
 
+/** How far a thing may stand out over the edge of levelled ground and yet stand on it, in cells, and as a share of its side. */
+const OVERHANG_CELLS = 0.26;
+const OVERHANG_SHARE = 0.3;
+
+/**
+ * How high the lowest of the ground stands, in cells, under a box that reaches over any that is levelled, or null for
+ * one that reaches over none. What stands out a little over an edge stands on the ground it mostly stands on, and does
+ * not sink to the foot of the drop: the ground is read a little in from the sides of the box.
+ */
+function lowestOverTreads(ground: GroundSurface, x: number, y: number, width: number, depth: number): number | null {
+  const { treads } = ground;
+  if (!treads || ![x, y, width, depth].every(Number.isFinite)) return null;
+  const insetOf = (side: number) => Math.min(OVERHANG_CELLS, Math.max(0, side) * OVERHANG_SHARE);
+  const [insetX, insetY] = [insetOf(width), insetOf(depth)];
+  const box = { x0: x + insetX, y0: y + insetY, x1: x + width - insetX, y1: y + depth - insetY };
+  const { extent } = treads;
+  const from = (at: number) => Math.floor(at * GROUND_TREADS_PER_CELL + 1e-6);
+  const to = (at: number, first: number) => Math.max(first, Math.ceil(at * GROUND_TREADS_PER_CELL - 1e-6) - 1);
+  const [a0, b0] = [from(box.x0), from(box.y0)];
+  const [a1, b1] = [to(box.x1, a0), to(box.y1, b0)];
+  if (a1 < extent.i0 || a0 > extent.i1 || b1 < extent.j0 || b0 > extent.j1) return null;
+  let lowest = Infinity;
+  let isLevelled = false;
+  let isBare = a0 < extent.i0 || b0 < extent.j0 || a1 > extent.i1 || b1 > extent.j1;
+  for (let b = Math.max(b0, extent.j0); b <= Math.min(b1, extent.j1); b++) {
+    for (let a = Math.max(a0, extent.i0); a <= Math.min(a1, extent.i1); a++) {
+      const height = treads.heightAt(a, b);
+      if (height === null) isBare = true;
+      else {
+        isLevelled = true;
+        lowest = Math.min(lowest, height);
+      }
+    }
+  }
+  if (!isLevelled) return null;
+  if (!isBare) return lowest;
+  // Where some of what it stands on is as the samples have it, that is read at the corners of its squares, which the
+  // triangles of the ground run straight between.
+  const reach = ground.extent;
+  const inside = (value: number, low: number, high: number) => Math.min(Math.max(value, low), high);
+  const last = {
+    a: reach ? Math.max(extent.i1, (reach.i1 + 1) * 2) : extent.i1,
+    b: reach ? Math.max(extent.j1, (reach.j1 + 1) * 2) : extent.j1,
+  };
+  if (a0 < 0 || b0 < 0 || a1 > last.a || b1 > last.b) lowest = Math.min(lowest, 0);
+  const between = steppedHeightAt(ground.sampleAt, null);
+  for (let b = Math.max(0, b0); b <= Math.min(b1, last.b); b++) {
+    for (let a = Math.max(0, a0); a <= Math.min(a1, last.a); a++) {
+      if (treads.heightAt(a, b) !== null) continue;
+      for (const px of [a, a + 1]) {
+        for (const py of [b, b + 1]) {
+          const at = {
+            x: inside(px / GROUND_TREADS_PER_CELL, box.x0, box.x1),
+            y: inside(py / GROUND_TREADS_PER_CELL, box.y0, box.y1),
+          };
+          lowest = Math.min(lowest, between(at.x, at.y));
+        }
+      }
+    }
+  }
+  return lowest;
+}
+
 /**
  * How far the ground under a box of the board lifts what stands on it, in table pixels: the lowest the
  * ground stands anywhere in the box, so that a block stood on uneven ground sinks into the rise rather
@@ -275,6 +495,8 @@ export function lowestGroundPxIn(
   height: number
 ): number {
   if (ground.isFlat || !(gridSize > 0)) return 0;
+  const levelled = lowestOverTreads(ground, x / gridSize, y / gridSize, width / gridSize, height / gridSize);
+  if (levelled !== null) return levelled * gridSize;
   const perPx = GROUND_SAMPLES_PER_CELL / gridSize;
   const i0 = x * perPx;
   const j0 = y * perPx;
@@ -335,4 +557,30 @@ export function groundLiftOfBlock(
   const middleX = block.location.x + width / 2;
   const middleY = block.location.y + depth / 2;
   return lowestGroundPxIn(ground, gridSize, middleX - across / 2, middleY - down / 2, across, down);
+}
+
+/** How low and how high the ground stands under a box of the board, in cells, from one corner of the box to the other. */
+export function groundRangeOver(
+  ground: GroundSurface,
+  from: { readonly x: number; readonly y: number },
+  to: { readonly x: number; readonly y: number }
+): { readonly lowest: number; readonly highest: number } {
+  let lowest = Infinity;
+  let highest = -Infinity;
+  const count = (height: number) => {
+    lowest = Math.min(lowest, height);
+    highest = Math.max(highest, height);
+  };
+  const visit = (perCell: number, heightAt: (i: number, j: number) => number | null) => {
+    for (let i = Math.floor(from.x * perCell); i <= Math.ceil(to.x * perCell); i++) {
+      for (let j = Math.floor(from.y * perCell); j <= Math.ceil(to.y * perCell); j++) {
+        const height = heightAt(i, j);
+        if (height !== null) count(height);
+      }
+    }
+  };
+  visit(GROUND_SAMPLES_PER_CELL, ground.sampleAt);
+  const { treads } = ground;
+  if (treads) visit(GROUND_TREADS_PER_CELL, treads.heightAt);
+  return { lowest, highest };
 }

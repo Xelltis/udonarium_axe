@@ -84,6 +84,8 @@ import {
   MapEditorState,
   ShapeGeneratorKind,
 } from '@axe/features/map-editor/editor/map-editor-state';
+import { MapEditorStepToolComponent } from '@axe/features/map-editor/editor/map-editor-step-tool.component';
+import { MapEditorSteps } from '@axe/features/map-editor/editor/map-editor-steps';
 import {
   MapEditorTextBoxComponent,
   MapEditorTextBoxEdit,
@@ -209,6 +211,11 @@ const SELECT_SVG =
   '<path d="M7 2 L7 19 L11.3 15.4 L13.9 21.3 L16.6 20.1 L14 14.3 L19.5 13.8 Z"/>' +
   '</svg>';
 
+const STEPS_SVG =
+  '<svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round">' +
+  '<path d="M2 20h5v-5h5v-5h5V5h5"/>' +
+  '</svg>';
+
 const FILL_SVG =
   '<svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">' +
   '<path d="M10 4 L4 10 L11 17 L18 10 L12 4 Z"/>' +
@@ -278,6 +285,7 @@ export function lineKindSvgMarkup(kind: LineKind): string {
     MapEditorDraftsService,
     MapEditorGuests,
     MapEditorScene3d,
+    MapEditorSteps,
     ModelPreviews,
   ],
   imports: [
@@ -293,6 +301,7 @@ export function lineKindSvgMarkup(kind: LineKind): string {
     MapEditorSelectedItemComponent,
     MapEditorShelfComponent,
     MapEditorLookToolComponent,
+    MapEditorStepToolComponent,
     MapEditorRoomBarComponent,
     MapEditorRoomCardComponent,
     MapEditorRoomToolComponent,
@@ -309,6 +318,7 @@ export class MapEditorPanelComponent {
   protected readonly things = inject(MapEditorThings);
   protected readonly rooms = inject(MapEditorRooms);
   protected readonly looks = inject(MapEditorLooks);
+  protected readonly steps = inject(MapEditorSteps);
   private readonly files = inject(MapEditorFilesService);
   protected readonly scene3d = inject(MapEditorScene3d);
   protected readonly drafts = inject(MapEditorDraftsService);
@@ -465,6 +475,7 @@ export class MapEditorPanelComponent {
       label: 'feature.mapEditor.tools.function',
       covers: ['functionErase'],
     },
+    { tool: 'steps', icon: '', key: 'U', svg: this.sanitizer.bypassSecurityTrustHtml(STEPS_SVG) },
     { tool: 'relief', icon: 'landscape', key: 'H' },
     { tool: 'look', icon: 'water_drop', key: 'A' },
   ];
@@ -490,7 +501,7 @@ export class MapEditorPanelComponent {
       labelKey: 'feature.mapEditor.tools.draw',
       tools: ['line', 'shape', 'polygon', 'freehand', 'text', 'stamp', 'image'],
     },
-    { id: 'relief', icon: 'landscape', labelKey: 'feature.mapEditor.tools.relief', tools: ['relief'] },
+    { id: 'relief', icon: 'landscape', labelKey: 'feature.mapEditor.tools.ground', tools: ['steps', 'relief'] },
     { id: 'look', icon: 'water_drop', labelKey: 'feature.mapEditor.tools.look', tools: ['look'] },
     {
       id: 'function',
@@ -717,6 +728,7 @@ export class MapEditorPanelComponent {
         if (tool !== 'room' && tool !== 'wall') this.rooms.over.set(null);
         this.rooms.callOff();
         this.looks.callOff();
+        this.steps.callOff();
         this.takeUpRole(tool);
       });
     });
@@ -1217,6 +1229,14 @@ export class MapEditorPanelComponent {
       this.handling.set(true);
       return this.looks.down(this.toSpot(event), event.altKey);
     }
+    if (this.state.tool() === 'steps') {
+      this.handling.set(true);
+      const spot = this.toSpot(event);
+      // The ground comes and goes under the hand as it is shaped, so the hand is followed at the height it began at.
+      const foot = this.scene3d.heightAt()(spot.x, spot.y) * this.state.current.cellPx;
+      if (this.in3d()) this.level = () => foot;
+      return this.steps.down(spot, event.altKey);
+    }
     if (this.state.tool() === 'select' && this.pressThings(event)) return;
     this.pointer.down(this.toScene(event));
   }
@@ -1356,6 +1376,11 @@ export class MapEditorPanelComponent {
       this.looks.move(this.toSpot(event));
       return this.bumpDraft();
     }
+    if (this.state.tool() === 'steps') {
+      this.gesture.lastMove = pos;
+      this.steps.move(this.toSpot(event));
+      return this.bumpDraft();
+    }
     if (this.state.tool() === 'select' && this.hands.move(this.toSpot(event), this.keysOf(event))) return;
     this.pointer.move(pos);
   }
@@ -1375,6 +1400,7 @@ export class MapEditorPanelComponent {
       return;
     }
     if (this.state.tool() === 'look') return this.looks.up();
+    if (this.state.tool() === 'steps') return this.steps.up();
     // What was held by a finger goes back once it is set down, for the next touch to take hold of things again.
     if (event.pointerType === 'touch' && this.things.inHand()) this.things.hold(null);
     if (this.hands.up()) return;
@@ -1589,6 +1615,7 @@ export class MapEditorPanelComponent {
         this.hands.callOff();
         this.rooms.callOff();
         this.looks.callOff();
+        this.steps.callOff();
         this.handling.set(false);
         this.pointer.cancelDraft();
         this.cancelTextEdit();

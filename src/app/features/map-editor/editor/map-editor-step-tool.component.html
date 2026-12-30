@@ -1,0 +1,170 @@
+<div
+  class="grid shrink-0 grid-cols-5 gap-1"
+  role="group"
+  data-testid="map-editor-step-shapes"
+  [attr.aria-label]="'feature.mapEditor.tools.steps' | transloco"
+>
+  @for (shape of shapes; track shape) {
+    <button
+      type="button"
+      class="bg-ui-elevated hover:border-ui-accent rounded-ui-sm m-0 flex min-w-0 flex-col items-center gap-0.5 border border-solid px-0 py-1 text-[11px]"
+      [class.border-ui-accent]="steps.shape() === shape"
+      [class.border-ui-border-panel]="steps.shape() !== shape"
+      [class.bg-ui-accent-bg!]="steps.shape() === shape"
+      [class.text-ui-accent]="steps.shape() === shape"
+      [attr.aria-pressed]="steps.shape() === shape"
+      [attr.data-testid]="'map-editor-step-' + shape"
+      (click)="steps.shape.set(shape)"
+    >
+      <svg class="h-6 w-8" viewBox="0 0 32 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+        @switch (shape) {
+          @case ('terrace') {
+            <path d="M2 20h6V8h16v12h6" />
+            <path d="M16 5V1m-3 2.500 3-3 3 3" stroke-width="1.6" />
+          }
+          @case ('pit') {
+            <path d="M2 8h6v12h16V8h6" />
+            <path d="M16 9v6m-3-2.500 3 3 3-3" stroke-width="1.6" />
+          }
+          @case ('stairs') {
+            <path d="M2 20h6v-5h6v-5h6V5h10" />
+          }
+          @case ('ramp') {
+            <path d="M2 20h4L24 5h6" />
+          }
+          @case ('clear') {
+            <path d="M2 20h28" />
+            <path d="m11 4 10 10M21 4 11 14" stroke-width="1.6" />
+          }
+        }
+      </svg>
+      <span class="w-full truncate text-center">{{ 'feature.mapEditor.steps.shape_' + shape | transloco }}</span>
+    </button>
+  }
+</div>
+<p class="text-ui-muted narrow:hidden m-0 shrink-0 text-[12px]" data-testid="map-editor-step-how">
+  {{ 'feature.mapEditor.steps.how_' + steps.shape() | transloco }}
+</p>
+@if (steps.isArea()) {
+  <div
+    class="border-ui-border-panel rounded-ui-sm flex shrink-0 gap-0.5 border border-solid p-0.5"
+    role="group"
+    data-testid="map-editor-step-ways"
+    [attr.aria-label]="'feature.mapEditor.look.way' | transloco"
+  >
+    @for (way of ways; track way) {
+      <button
+        type="button"
+        class="hover:bg-ui-hover rounded-ui-sm grow border-0 p-1 text-[12px]"
+        [class.bg-ui-accent-bg]="steps.way() === way"
+        [class.text-ui-accent]="steps.way() === way"
+        [class.bg-transparent]="steps.way() !== way"
+        [attr.aria-pressed]="steps.way() === way"
+        (click)="steps.way.set(way)"
+      >
+        {{ 'feature.mapEditor.steps.way_' + way | transloco }}
+      </button>
+    }
+  </div>
+}
+@if (steps.shape() !== 'clear') {
+  <div class="flex shrink-0 flex-wrap items-center gap-1 text-[12px]">
+    <span class="text-ui-muted w-full">{{
+      (steps.isArea() ? 'feature.mapEditor.steps.rise' : 'feature.mapEditor.steps.riseAlone') | transloco
+    }}</span>
+    @for (rise of rises; track rise) {
+      <button
+        type="button"
+        class="hover:bg-ui-hover rounded-ui-sm min-w-8 px-1.5 py-1"
+        [class.bg-ui-accent-bg]="steps.rise() === rise"
+        [class.text-ui-accent]="steps.rise() === rise"
+        [attr.aria-pressed]="steps.rise() === rise"
+        (click)="steps.rise.set(rise)"
+      >
+        {{ rise }}
+      </button>
+    }
+    <input
+      type="number"
+      class="bg-ui-input rounded-ui-sm w-14 px-1 py-0.5 text-right"
+      data-testid="map-editor-step-rise"
+      [min]="riseCells.least"
+      [max]="riseCells.most"
+      [step]="riseCells.step"
+      [value]="steps.rise()"
+      [attr.aria-label]="'feature.mapEditor.steps.rise' | transloco"
+      (change)="setRise($any($event.target).valueAsNumber)"
+    />
+  </div>
+}
+@if (steps.isArea() && steps.way() === 'brush') {
+  <label class="flex shrink-0 items-center justify-between gap-2 text-[12px]">
+    <span class="text-ui-muted">{{ 'feature.mapEditor.props.brushSize' | transloco }}</span>
+    <span class="flex items-center gap-1">
+      <input
+        class="w-24"
+        type="range"
+        data-testid="map-editor-step-brush"
+        [min]="brushCells.least"
+        [max]="brushCells.most"
+        [step]="brushCells.step"
+        [ngModel]="steps.brush()"
+        (ngModelChange)="steps.brush.set(+$event)"
+      />
+      <span class="text-ui-muted min-w-10 text-right whitespace-nowrap tabular-nums">{{
+        'feature.mapEditor.measure.cells' | transloco: { n: steps.brush() * 2 }
+      }}</span>
+    </span>
+  </label>
+}
+@if (!steps.isArea()) {
+  <label class="flex shrink-0 items-center justify-between gap-2 text-[12px]">
+    <span class="text-ui-muted">{{ 'feature.mapEditor.steps.width' | transloco }}</span>
+    <span class="flex items-center gap-1">
+      <input
+        class="w-24"
+        type="range"
+        step="1"
+        data-testid="map-editor-step-width"
+        [min]="flightCells.least"
+        [max]="flightCells.most"
+        [ngModel]="steps.flightWidth()"
+        (ngModelChange)="steps.flightWidth.set(+$event)"
+      />
+      <span class="text-ui-muted min-w-10 text-right whitespace-nowrap tabular-nums">{{
+        'feature.mapEditor.measure.cells' | transloco: { n: steps.flightWidth() }
+      }}</span>
+    </span>
+  </label>
+}
+@if (steps.shape() !== 'clear') {
+  <span class="text-ui-muted shrink-0 text-[12px]">{{
+    (steps.isArea() ? 'feature.mapEditor.steps.face' : 'feature.mapEditor.steps.faceAlone') | transloco
+  }}</span>
+  <div
+    class="narrow:flex narrow:overflow-x-auto grid shrink-0 grid-cols-4 gap-1"
+    role="group"
+    data-testid="map-editor-step-faces"
+    [attr.aria-label]="
+      (steps.isArea() ? 'feature.mapEditor.steps.face' : 'feature.mapEditor.steps.faceAlone') | transloco
+    "
+  >
+    @for (face of faces; track face) {
+      <button
+        type="button"
+        class="rounded-ui-sm narrow:w-14 narrow:shrink-0 relative m-0 aspect-square overflow-hidden border-2 border-solid bg-cover bg-center p-0"
+        [class.border-ui-accent]="steps.face() === face"
+        [class.border-ui-border-panel]="steps.face() !== face"
+        [style.background-image]="'url(' + pictures[face] + ')'"
+        [title]="'feature.mapEditor.steps.face_' + face | transloco"
+        [attr.aria-pressed]="steps.face() === face"
+        [attr.data-testid]="'map-editor-step-face-' + face"
+        (click)="steps.face.set(face)"
+      >
+        <span class="absolute inset-x-0 bottom-0 truncate bg-black/55 px-0.5 text-center text-[10px] text-white">{{
+          'feature.mapEditor.steps.face_' + face | transloco
+        }}</span>
+      </button>
+    }
+  </div>
+}

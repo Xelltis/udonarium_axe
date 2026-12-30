@@ -21,6 +21,7 @@ import { LEAST_SOFT_RADIUS, MOST_SOFT_RADIUS } from '@axe/domain/map-editor/soft
 import { normalizeTextureId } from '@axe/domain/map-editor/textures';
 import { GridType } from '@axe/domain/tabletop/game-table';
 import { decodeGroundHeights, decodeGroundPaint } from '@axe/domain/tabletop/ground/ground-chunk-data';
+import { decodeGroundTreads } from '@axe/domain/tabletop/ground/ground-treads';
 
 /**
  * The JSON text of a scene, stamped with the current scene version, as map files and whiteboards
@@ -204,7 +205,7 @@ function sanitizeFunctionCells(value: unknown): Record<string, true> {
 
 /**
  * The chunks of a relief layer that read as chunks: a place of two whole numbers, and text that
- * decodes as what the chunk keeps, its heights or its paint.
+ * decodes as what the chunk keeps, its heights, its paint or its treads.
  */
 function sanitizeReliefChunks(value: unknown, decodes: (text: string) => unknown): Record<string, string> {
   if (typeof value !== 'object' || value === null || Array.isArray(value)) return {};
@@ -214,6 +215,12 @@ function sanitizeReliefChunks(value: unknown, decodes: (text: string) => unknown
     chunks[key] = held;
   }
   return chunks;
+}
+
+/** The ground a relief layer levels, left out where it levels none, as a layer made before any was levelled does. */
+function levelledIn(value: unknown): { treads?: Record<string, string> } {
+  const treads = sanitizeReliefChunks(value, decodeGroundTreads);
+  return Object.keys(treads).length > 0 ? { treads } : {};
 }
 
 /** What is painted free of the cells of a layer, and which cells lie over how much of it; nothing where it holds none. */
@@ -282,6 +289,7 @@ function sanitizeLayer(raw: Record<string, unknown>): MapLayer {
         kind: 'relief',
         chunks: sanitizeReliefChunks(raw['chunks'], decodeGroundHeights),
         paint: sanitizeReliefChunks(raw['paint'], decodeGroundPaint),
+        ...levelledIn(raw['treads']),
       };
     case 'shape':
       return {

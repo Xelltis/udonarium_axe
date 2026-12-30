@@ -138,6 +138,24 @@ export function cellIndexAt(grid: CellGrid, x: number, y: number): number {
 }
 
 /**
+ * The index of the cell under a point in table pixels, or of the cell of the rim beside it for a point off the grid, as
+ * where a hand draws out past the edge of the board; -1 only where the grid has no size.
+ */
+export function nearestCellIndexAt(grid: CellGrid, x: number, y: number): number {
+  const under = cellIndexAt(grid, x, y);
+  if (under >= 0 || grid.sizePx <= 0 || cellCount(grid) < 1) return under;
+  const { col, row } = isHexGrid(grid.type)
+    ? pixelToHexCell(x, y, grid.sizePx, isFlatTopGrid(grid.type))
+    : { col: Math.floor(x / grid.sizePx), row: Math.floor(y / grid.sizePx) };
+  const within = (at: number, count: number) => Math.min(count - 1, Math.max(0, at));
+  return cellIndexOf(
+    grid,
+    within(col - (grid.originCol ?? 0), grid.cols),
+    within(row - (grid.originRow ?? 0), grid.rows)
+  );
+}
+
+/**
  * The outline of a cell in table pixels: four corners on squares, six on hexes, and a square cut off
  * by the table's edge cut off with it.
  */

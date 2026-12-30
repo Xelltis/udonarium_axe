@@ -1,0 +1,232 @@
+import { computed, inject, Injectable, signal } from '@angular/core';
+import { cellsUnderBrush } from '@axe/domain/map-editor/grid-cells';
+import {
+  flightBetween,
+  type GroundShape,
+  levelledTo,
+  rampLaid,
+  stairsLaid,
+  treadsAlong,
+  treadsOfCells,
+  unlevelled,
+} from '@axe/domain/map-editor/ground-shapes';
+import { keepRelief, reliefChunksOf, sceneReliefChunks } from '@axe/domain/map-editor/relief';
+import { boxBetween, cellsInBox } from '@axe/domain/map-editor/rooms';
+import type { ReliefLayer } from '@axe/domain/map-editor/scene';
+import type { MapSpot } from '@axe/domain/map-editor/thing-hands';
+import { cellsAlong } from '@axe/domain/map-editor/thing-strew';
+import {
+  cellColRow,
+  type CellGrid,
+  cellGridOf,
+  cellIndexAt,
+  cellIndexOf,
+  nearestCellIndexAt,
+} from '@axe/domain/tabletop/fog/cell-grid';
+import type { GroundChunkData } from '@axe/domain/tabletop/ground/ground-chunk-data';
+import { type GroundSurface, groundSurfaceOf } from '@axe/domain/tabletop/ground/ground-surface';
+import type { GroundFace } from '@axe/domain/tabletop/ground/ground-treads';
+import type { TreadPlace } from '@axe/domain/tabletop/ground/tread-laying';
+import { isHexGrid } from '@axe/domain/tabletop/hex-geometry';
+import { MapEditorState } from '@axe/features/map-editor/editor/map-editor-state';
+
+/** How a hand marks out what is raised, dug or let go of: a rectangle drawn corner to corner, or along its own way. */
+export const STEP_WAYS = ['box', 'brush'] as const;
+export type StepWay = (typeof STEP_WAYS)[number];
+
+/** How far ground is raised or dug at once, and how wide a flight is made, in cells. */
+export const RISE_CELLS = { least: 0.25, most: 6, step: 0.25 } as const;
+export const FLIGHT_CELLS = { least: 1, most: 12 } as const;
+export const STEP_BRUSH_CELLS = { least: 0.5, most: 6, step: 0.5 } as const;
+
+/** What a press on the map has begun, and the ground as it was before it. */
+interface Hold {
+  readonly from: MapSpot;
+  readonly way: MapSpot[];
+  readonly free: boolean;
+  readonly ground: GroundSurface;
+  readonly own: readonly GroundChunkData[];
+  readonly kept: Pick<ReliefLayer, 'chunks' | 'paint' | 'treads'>;
+  /** What was in hand before a layer was made for the ground; null where there was one already. */
+  readonly madeAfter: { readonly activeLayerId: string | null } | null;
+}
+
+/** What the hand is making just now, for the reader to be told: how high it stands or how far it climbs, in cells. */
+export interface StepsTold {
+  readonly shape: GroundShape;
+  readonly from: number;
+  readonly to: number;
+}
+
+/**
+ * Raising the ground of the map in steps, digging it, and cutting stairs and slopes into it. What is drawn is made as
+ * the hand goes, on the ground itself, so that it is seen as it will be from above and in the round alike; let go, it
+ * is one step of the history.
+ */
+@Injectable()
+export class MapEditorSteps {
+  private readonly state = inject(MapEditorState);
+
+  readonly shape = signal<GroundShape>('terrace');
+  readonly way = signal<StepWay>('box');
+  /** How far ground is raised or dug from where the hand begins, in cells. */
+  readonly rise = signal(1);
+  readonly face = signal<GroundFace>('rock');
+  readonly flightWidth = signal(2);
+  readonly brush = signal(1.5);
+  /** What is being made; null between strokes. */
+  readonly told = signal<StepsTold | null>(null);
+  private hold: Hold | null = null;
+
+  /** Whether the shape in hand is marked out as an area, rather than drawn from one height to another. */
+  readonly isArea = computed(() => !['stairs', 'ramp'].includes(this.shape()));
+
+  private readonly grid = computed<CellGrid>(() => {
+    this.state.sceneTick();
+    const { cols, rows, cellPx, gridType } = this.state.current;
+    return cellGridOf(cols, rows, cellPx, gridType);
+  });
+
+  /** Begins what a press at a point asks for; `free` draws without keeping to the cells. */
+  down(at: MapSpot, free: boolean): void {
+    const before = { count: this.state.current.layers.length, activeLayerId: this.state.activeLayerId() };
+    const layer = this.layer();
+    this.hold = {
+      madeAfter: this.state.current.layers.length > before.count ? before : null,
+      ...{ from: at, way: [at], free },
+      ground: groundSurfaceOf(sceneReliefChunks(this.state.current)),
+      own: reliefChunksOf(layer),
+      kept: {
+        chunks: { ...layer.chunks },
+        paint: layer.paint && { ...layer.paint },
+        treads: layer.treads && { ...layer.treads },
+      },
+    };
+    this.make(at);
+  }
+
+  /** Goes on with what was begun, as the hand comes to a point; answers whether anything was. */
+  move(at: MapSpot): boolean {
+    if (!this.hold) return false;
+    const last = this.hold.way.at(-1)!;
+    if (Math.hypot(at.x - last.x, at.y - last.y) < 0.05) return true;
+    this.hold.way.push(at);
+    this.make(at);
+    return true;
+  }
+
+  /** Keeps what was made as one step of the history. */
+  up(): void {
+    if (!this.hold) return;
+    this.hold = null;
+    this.told.set(null);
+    this.state.endGesture();
+  }
+
+  /** Takes back what was begun. */
+  callOff(): void {
+    if (!this.hold) return;
+    this.restore();
+    const { madeAfter } = this.hold;
+    if (madeAfter) {
+      const { layers } = this.state.current;
+      layers.splice(layers.indexOf(this.layer()), 1);
+      this.state.activeLayerId.set(madeAfter.activeLayerId);
+    }
+    this.hold = null;
+    this.told.set(null);
+    this.state.bump();
+  }
+
+  private layer(): ReliefLayer {
+    return this.state.ensureLayerFor('relief') as ReliefLayer;
+  }
+
+  private restore(): void {
+    const { kept } = this.hold!;
+    const layer = this.layer();
+    layer.chunks = { ...kept.chunks };
+    for (const field of ['paint', 'treads'] as const) {
+      if (kept[field]) layer[field] = { ...kept[field] };
+      else delete layer[field];
+    }
+  }
+
+  /** Makes anew, out of the ground as it was, what the hand has drawn up to a point. */
+  private make(at: MapSpot): void {
+    this.restore();
+    const changed = this.isArea() ? this.area(at) : this.flight(at);
+    if (changed) keepRelief(this.layer(), changed);
+    this.state.bump();
+  }
+
+  private area(at: MapSpot): GroundChunkData[] {
+    const { ground, own, from } = this.hold!;
+    const shape = this.shape();
+    const places = this.placesTo(at);
+    if (shape === 'clear') return unlevelled(own, places);
+    const digs = shape === 'pit';
+    const height = this.heightAt(from) + (digs ? -this.rise() : this.rise());
+    this.told.set({ shape, from: this.heightAt(from), to: height });
+    return levelledTo(own, ground, places, { height, face: this.face(), digs });
+  }
+
+  private flight(at: MapSpot): GroundChunkData[] | null {
+    const { ground, own, from, free } = this.hold!;
+    const shape = this.shape();
+    const grid = this.grid();
+    const look = { width: this.flightWidth(), rise: this.rise(), free };
+    const flight = flightBetween(ground, grid, from, at, look);
+    this.told.set(flight && { shape, from: flight.low, to: flight.high });
+    if (!flight) return null;
+    const laid = shape === 'ramp' ? rampLaid : stairsLaid;
+    return laid(own, ground, grid, flight, this.face());
+  }
+
+  /** How high the ground stood where the hand began, brought to a quarter of a cell, for what is built on it to lie level. */
+  private heightAt(spot: MapSpot): number {
+    return Math.round(this.hold!.ground.heightAt(spot.x, spot.y) / RISE_CELLS.step) * RISE_CELLS.step;
+  }
+
+  private cellAt({ x, y }: MapSpot): number {
+    const grid = this.grid();
+    return cellIndexAt(grid, x * grid.sizePx, y * grid.sizePx);
+  }
+
+  /** The ground marked out from where the hand began to a point: whole cells, but for a brush on squares and a rectangle drawn free. */
+  private placesTo(at: MapSpot): TreadPlace[] {
+    const { from, way, free } = this.hold!;
+    const grid = this.grid();
+    if (this.way() === 'brush') {
+      if (!isHexGrid(grid.type)) return treadsAlong(way, this.brush(), grid);
+      return treadsOfCells(this.cellsBrushed(way), grid);
+    }
+    if (free && !isHexGrid(grid.type)) {
+      const quarter = (value: number) => Math.round(value * 4) / 4;
+      const [x0, x1] = [quarter(Math.min(from.x, at.x)), quarter(Math.max(from.x, at.x))];
+      const [y0, y1] = [quarter(Math.min(from.y, at.y)), quarter(Math.max(from.y, at.y))];
+      const places: TreadPlace[] = [];
+      for (let b = Math.max(0, y0 * 4); b < Math.min(y1, grid.rows) * 4; b++) {
+        for (let a = Math.max(0, x0 * 4); a < Math.min(x1, grid.cols) * 4; a++) places.push([a, b]);
+      }
+      return places;
+    }
+    const [first, last] = [from, at].map(({ x, y }) => nearestCellIndexAt(grid, x * grid.sizePx, y * grid.sizePx));
+    return treadsOfCells(new Set(cellsInBox(boxBetween(grid, first, last), grid)), grid);
+  }
+
+  private cellsBrushed(way: readonly MapSpot[]): Set<number> {
+    const grid = this.grid();
+    const cells = new Set<number>();
+    way.forEach((to, at) => {
+      for (const spot of cellsAlong(way[Math.max(0, at - 1)], to, grid)) {
+        const { col, row } = cellColRow(grid, this.cellAt(spot));
+        for (const [c, r] of cellsUnderBrush(grid.type, col, row, Math.max(1, Math.round(this.brush() * 2 - 1)))) {
+          const cell = cellIndexOf(grid, c, r);
+          if (cell >= 0) cells.add(cell);
+        }
+      }
+    });
+    return cells;
+  }
+}

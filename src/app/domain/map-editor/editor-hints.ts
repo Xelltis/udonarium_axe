@@ -1,4 +1,5 @@
 import type { EditorTool, LineKind } from '@axe/domain/map-editor/editor-tool';
+import type { GroundShape } from '@axe/domain/map-editor/ground-shapes';
 import type { Laying } from '@axe/domain/map-editor/thing-strew';
 
 /** What a hand does over the map: what is pressed, dragged or turned, and with which key held down. */
@@ -48,6 +49,12 @@ export type HintDeed =
   | 'wall'
   | 'straight'
   | 'pickLook'
+  | 'raise'
+  | 'dig'
+  | 'stairs'
+  | 'ramp'
+  | 'levelOff'
+  | 'freely'
   | 'slide'
   | 'look';
 
@@ -68,10 +75,21 @@ export interface HintSituation {
   readonly picked: boolean;
   /** Whether a look over the ground is laid over a rectangle rather than along the way of the hand. */
   readonly byBox?: boolean;
+  /** What the ground is being shaped into in steps, with the tool for that. */
+  readonly ground?: GroundShape;
   readonly in3d: boolean;
   /** Whether the map is worked with fingers, which have no wheel, no second button and no keys. */
   readonly byTouch: boolean;
 }
+
+/** What a drag does with each shape the ground is made into. */
+const SHAPED: Readonly<Record<GroundShape, HintDeed>> = {
+  terrace: 'raise',
+  pit: 'dig',
+  stairs: 'stairs',
+  ramp: 'ramp',
+  clear: 'levelOff',
+};
 
 /** What only a mouse or a keyboard does. */
 const NOT_BY_TOUCH: ReadonlySet<HintMove> = new Set([
@@ -86,7 +104,7 @@ const NOT_BY_TOUCH: ReadonlySet<HintMove> = new Set([
   'shelfDrag',
 ]);
 
-function ofTool({ tool, lineKind, holding, laying, picked, byBox }: HintSituation): EditorHint[] {
+function ofTool({ tool, lineKind, holding, laying, picked, byBox, ground = 'terrace' }: HintSituation): EditorHint[] {
   switch (tool) {
     case 'select':
       if (holding) {
@@ -133,6 +151,11 @@ function ofTool({ tool, lineKind, holding, laying, picked, byBox }: HintSituatio
     case 'cellPaint':
     case 'functionPaint':
       return [{ move: 'drag', deed: 'paint' }];
+    case 'steps':
+      return [
+        { move: 'drag', deed: SHAPED[ground] },
+        { move: 'altDrag', deed: 'freely' },
+      ];
     case 'relief':
       return [{ move: 'drag', deed: 'shape' }];
     case 'cellErase':

@@ -30,6 +30,22 @@ export function groundGeometry(ground: GroundMesh): BufferGeometry {
 }
 
 /**
+ * The board's own part of ground some of which is levelled: the tops that wear its picture, and how light each point
+ * of them is, as `shade`. Ground levelled nowhere is the board's all over.
+ */
+export function boardOverGround(ground: GroundMesh): BufferGeometry {
+  const geometry = groundGeometry(ground);
+  if (!ground.stepped) return geometry;
+  geometry.setIndex(new BufferAttribute(ground.stepped.bare, 1));
+  geometry.setAttribute('shade', new Float32BufferAttribute(ground.stepped.shade, 1));
+  const { normals } = ground.stepped;
+  const looks = new Float32Array(normals.length);
+  for (let at = 0; at < normals.length; at += 3) looks.set([normals[at], normals[at + 2], normals[at + 1]], at);
+  geometry.setAttribute('normal', new Float32BufferAttribute(looks, 3));
+  return geometry;
+}
+
+/**
  * The same mesh lifted a little off the ground, with a picture laid over the box given rather than
  * the board's: as the grid, drawn over the ground it follows.
  */

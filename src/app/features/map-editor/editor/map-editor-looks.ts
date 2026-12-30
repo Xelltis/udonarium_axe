@@ -7,7 +7,14 @@ import { eraseFunctionCell, setFunctionCell } from '@axe/domain/map-editor/scene
 import type { MapSpot } from '@axe/domain/map-editor/thing-hands';
 import { cellsAlong } from '@axe/domain/map-editor/thing-strew';
 import { largestRectangles } from '@axe/domain/tabletop/cell-rectangles';
-import { cellColRow, type CellGrid, cellGridOf, cellIndexAt, cellIndexOf } from '@axe/domain/tabletop/fog/cell-grid';
+import {
+  cellColRow,
+  type CellGrid,
+  cellGridOf,
+  cellIndexAt,
+  cellIndexOf,
+  nearestCellIndexAt,
+} from '@axe/domain/tabletop/fog/cell-grid';
 import { type AmbiencePaintSpec, DEFAULT_FUNCTION_SPEC } from '@axe/domain/tabletop/function-paint';
 import { type WaterPresetId, waterPresetNamed } from '@axe/domain/tabletop/water/water-presets';
 import { MapEditorState } from '@axe/features/map-editor/editor/map-editor-state';
@@ -142,9 +149,9 @@ export class MapEditorLooks {
     if (!hold) return false;
     if (hold.kind === 'brush') this.brushTo(hold, at);
     else {
-      const cell = this.cellAt(at);
-      if (cell >= 0)
-        this.draft.set(cell === hold.from && !this.draft() ? null : boxBetween(this.grid(), hold.from, cell));
+      const grid = this.grid();
+      const cell = nearestCellIndexAt(grid, at.x * grid.sizePx, at.y * grid.sizePx);
+      this.draft.set(cell === hold.from && !this.draft() ? null : boxBetween(grid, hold.from, cell));
     }
     return true;
   }

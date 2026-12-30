@@ -6725,16 +6725,45 @@
         "functionPaint": "功能畫筆",
         "functionErase": "功能橡皮擦",
         "function": "陷阱·通行",
-        "relief": "地面高度",
+        "relief": "平滑",
         "floor": "地面",
         "draw": "繪製",
         "room": "房間",
         "wall": "牆",
         "building": "房間·牆",
-        "look": "水·效果"
+        "look": "水·效果",
+        "steps": "台階·樓梯",
+        "ground": "地面高度"
       },
       "relief": {
         "hint": "堆高、削低、抹平、推平桌面的地面，並用草、土、巖、沙塗色。不會進入匯出的圖片，「放到桌面」後會成為桌面的地面。塗色會以下筆的區塊（16格見方）為單位寫到桌面，其他區塊保留桌面的塗色。"
+      },
+      "steps": {
+        "shape_terrace": "台地",
+        "shape_pit": "坑",
+        "shape_stairs": "樓梯",
+        "shape_ramp": "斜坡",
+        "shape_clear": "去除",
+        "how_terrace": "抬高拖過的地面，邊緣成為懸崖。在台地上再拖一次就是第二層",
+        "how_pit": "挖低拖過的地面。在坑底再拖一次會更深",
+        "how_stairs": "在低處與高處之間拖動，就在地面上鑿出高度相合的樓梯",
+        "how_ramp": "在低處與高處之間拖動，成為可以走上去的斜坡。選岩石、泥土或冰時，坡面保持地面的樣子",
+        "how_clear": "去除拖過處的台階，恢復原來的地面",
+        "way_box": "矩形",
+        "way_brush": "畫筆",
+        "rise": "高度（從按下處算·格）",
+        "riseAlone": "高度（通往處不更高時·格）",
+        "faceAlone": "材質",
+        "width": "寬度",
+        "face": "崖面",
+        "face_rock": "岩石",
+        "face_earth": "泥土",
+        "face_masonry": "砌石",
+        "face_rampart": "城牆",
+        "face_timber": "木板",
+        "face_concrete": "混凝土",
+        "face_ice": "冰",
+        "face_plating": "鋼板"
       },
       "function": {
         "title": "陷阱·通行",
@@ -7566,7 +7595,13 @@
         "deed_wall": "畫牆",
         "deed_straight": "保持筆直",
         "long_shiftDrag": "在房間內建造新房間；筆直畫牆",
-        "deed_pickLook": "選擇水或效果"
+        "deed_pickLook": "選擇水或效果",
+        "deed_raise": "抬高",
+        "deed_dig": "挖低",
+        "deed_stairs": "畫樓梯",
+        "deed_ramp": "畫斜坡",
+        "deed_levelOff": "去除台階",
+        "deed_freely": "不對齊格子拖動"
       },
       "shown": {
         "title": "顯示",

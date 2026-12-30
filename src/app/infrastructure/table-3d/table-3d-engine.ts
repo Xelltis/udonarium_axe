@@ -11,6 +11,7 @@ import type { LowWalls } from '@axe/domain/tabletop/world/near-walls';
 import type { SkyDome } from '@axe/domain/tabletop/world/sky-dome';
 import { type SkyLight, skyLightAt } from '@axe/domain/tabletop/world/sky-light';
 import type { TableWorldSpellWall } from '@axe/domain/tabletop/world/spell-walls';
+import type { GroundFaceMesh } from '@axe/domain/tabletop/world/stepped-ground-mesh';
 import type { TableWorld, TableWorldBoard } from '@axe/domain/tabletop/world/table-world';
 import { lightUnder, skyUnder, type WeatherOverhead } from '@axe/domain/tabletop/world/weather/under-weather';
 import { AreaLayer } from '@axe/infrastructure/table-3d/areas/area-layer';
@@ -34,12 +35,13 @@ import {
   unwornPictureKeys,
   wornPictures,
 } from '@axe/infrastructure/table-3d/engine-rules';
-import { boardGeometry, groundGeometry } from '@axe/infrastructure/table-3d/face-geometry';
+import { boardGeometry, boardOverGround, groundGeometry } from '@axe/infrastructure/table-3d/face-geometry';
 import { FloorCanvasLayer } from '@axe/infrastructure/table-3d/floor-canvas-layer';
 import { FloorPictureLayer } from '@axe/infrastructure/table-3d/floor-picture-layer';
 import { FogAirLayer } from '@axe/infrastructure/table-3d/fog-air-layer';
 import { FramesInHand } from '@axe/infrastructure/table-3d/frames-in-hand';
 import { furthestFirst } from '@axe/infrastructure/table-3d/furthest-first';
+import { GroundFacesLayer } from '@axe/infrastructure/table-3d/ground-faces';
 import { ModelLayer } from '@axe/infrastructure/table-3d/model-layer';
 import { MovingPictures, type PictureWearer } from '@axe/infrastructure/table-3d/moving-pictures';
 import { QuietWork } from '@axe/infrastructure/table-3d/quiet-work';
@@ -142,6 +144,9 @@ const BOARD_HOLE_TEST = 0.01;
  * rather than over nothing.
  */
 const BOARD_ORDER = -2;
+
+/** What the faces of ground levelled nowhere come to. */
+const NO_FACES: readonly GroundFaceMesh[] = [];
 
 /** The pictures the kinds of ground are painted with, in the order of `GROUND_PAINT_LAYERS`. */
 const GROUND_PAINT_PICTURES = GROUND_PAINT_LAYERS.map((kind) => `assets/images/ground/${kind}.webp`);
@@ -287,6 +292,11 @@ class ThreeTableEngine implements Table3dEngine {
     }
   );
   private readonly skirt = new BoardSkirt();
+  /** The faces the board's ground drops by where it is levelled, and the stairs on it. */
+  private readonly groundFaces = new GroundFacesLayer({
+    pictureOf: (url) => this.picture(url),
+    cover: (material) => this.veil.cover(material, 'lit', true),
+  });
   private spouts: readonly WaterSpout[] = [];
   private spoutsHeard: ((spouts: readonly WaterSpout[]) => void) | null = null;
   private readonly dice = new TableDiceLayer(
@@ -352,6 +362,7 @@ class ThreeTableEngine implements Table3dEngine {
     this.scene.add(this.effects.group);
     this.scene.add(this.models.group);
     this.scene.add(this.skirt.mesh);
+    this.scene.add(this.groundFaces.group);
     this.scene.add(this.dice.group);
     this.scene.add(this.skyDome.group);
     this.scene.add(this.backdrops.group);
@@ -905,6 +916,7 @@ class ThreeTableEngine implements Table3dEngine {
     this.backdrops.dispose();
     this.models.dispose();
     this.skirt.dispose();
+    this.groundFaces.dispose();
     this.dice.dispose();
     this.veil.dispose();
     disposeObject(this.scene);
@@ -945,6 +957,7 @@ class ThreeTableEngine implements Table3dEngine {
     if (this.boardGround !== (board?.ground ?? null)) this.groundGeneration++;
     this.boardGround = board?.ground ?? null;
     if (this.faces.layOver(this.boardGround, board?.shape.hexes ?? null)) this.changed = true;
+    if (this.groundFaces.set(this.boardGround?.stepped?.faces ?? NO_FACES)) this.lights.shadowsMoved();
     if (this.board) {
       this.scene.remove(this.board);
       disposeObject(this.board);
@@ -958,11 +971,12 @@ class ThreeTableEngine implements Table3dEngine {
       picture,
       board.veiled,
       board.ground?.paint ? { pictures: this.paintedGround(), tilePx: board.gridSize * GROUND_PAINT_TILE_CELLS } : null,
-      holed
+      holed,
+      !!board.ground?.stepped
     );
     if (holed) material.alphaTest = BOARD_HOLE_TEST;
     this.veil.cover(material, 'lit', true);
-    this.board = new Mesh(board.ground ? groundGeometry(board.ground) : boardGeometry(board), material);
+    this.board = new Mesh(board.ground ? boardOverGround(board.ground) : boardGeometry(board), material);
     this.board.receiveShadow = true;
     this.boardBox = board.shape.box;
     this.boardEdge = board.shape;
@@ -1072,12 +1086,15 @@ interface PaintedGroundLook {
  * With `holed`, wherever the picture is clearer than {@link FLOOR_HOLE_CLEARNESS} and no ground is
  * painted over it, the board is not there at all: it is drawn wholly clear, which the material's
  * alpha test throws away, so that it neither covers nor hides from the depth what lies under the floor.
+ *
+ * With `shaded`, it is as light as each point of its shape says it is, as at the foot of ground that rises sheer.
  */
 function boardColour(
   picture: Texture | null,
   veiled: boolean,
   painted: PaintedGroundLook | null = null,
-  holed = false
+  holed = false,
+  shaded = false
 ) {
   const veil = float(veiled ? BOARD_VEIL : 0);
   const sampled = picture ? texture(picture) : vec4(0, 0, 0, 0);
@@ -1088,7 +1105,8 @@ function boardColour(
     .add(veil.mul(clear))
     .div(max(alpha, float(0.0001)));
   const kept = (solid: Node<'float'>) => (holed ? step(float(1 - FLOOR_HOLE_CLEARNESS), solid) : float(1));
-  if (!painted) return vec4(colourNode(sRGBTransferEOTF(shown)), alpha.mul(kept(sampled.a)));
+  const lit = (colour: Node<'vec3'>) => (shaded ? colourNode(colour.mul(attribute('shade', 'float'))) : colour);
+  if (!painted) return vec4(colourNode(sRGBTransferEOTF(lit(shown))), alpha.mul(kept(sampled.a)));
   const shares = max(attribute('paint', 'vec4'), vec4(0, 0, 0, 0));
   const at = vec2(positionLocal.x, positionLocal.z).div(painted.tilePx);
   const [grass, dirt, rock, sand] = painted.pictures.map((kind) => colourNode(sRGBTransferOETF(texture(kind, at).rgb)));
@@ -1100,7 +1118,7 @@ function boardColour(
     .add(sand.mul(shares.w))
     .div(max(covered, float(0.0001)));
   const over = colourNode(mix(shown, laid, covered));
-  return vec4(colourNode(sRGBTransferEOTF(over)), max(alpha, covered).mul(kept(max(sampled.a, covered))));
+  return vec4(colourNode(sRGBTransferEOTF(lit(over))), max(alpha, covered).mul(kept(max(sampled.a, covered))));
 }
 
 /** The earlier of two moments something is due at, either of which may be none. */

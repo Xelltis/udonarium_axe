@@ -6725,16 +6725,45 @@
         "functionPaint": "Function pen",
         "functionErase": "Function eraser",
         "function": "Traps",
-        "relief": "Ground",
+        "relief": "Smooth",
         "floor": "Floor",
         "draw": "Draw",
         "room": "Room",
         "wall": "Wall",
         "building": "Rooms",
-        "look": "Water, effects"
+        "look": "Water, effects",
+        "steps": "Steps, stairs",
+        "ground": "Ground height"
       },
       "relief": {
         "hint": "Raise, lower, smooth and flatten the ground of the table, and paint it with grass, dirt, rock and sand. It stays out of the exported picture, and becomes the table’s ground when you put the map on it. The paint is written to the table in the blocks of 16 by 16 cells the brush has touched, and the table keeps its own paint everywhere else."
+      },
+      "steps": {
+        "shape_terrace": "Terrace",
+        "shape_pit": "Pit",
+        "shape_stairs": "Stairs",
+        "shape_ramp": "Slope",
+        "shape_clear": "Level",
+        "how_terrace": "Raises the ground you drag over, with cliffs at its edges. Drag again on top of a terrace for a second tier",
+        "how_pit": "Digs out the ground you drag over. Drag again on the floor of a pit to go deeper",
+        "how_stairs": "Drag between low and high ground to cut stairs that meet both",
+        "how_ramp": "Drag between low and high ground for a slope that can be walked up. In rock, earth or ice its top stays as the ground is",
+        "how_clear": "Takes away the steps you drag over and leaves the ground as it was",
+        "way_box": "Rectangle",
+        "way_brush": "Brush",
+        "rise": "Height from where you press (cells)",
+        "riseAlone": "Height where it leads to nothing higher (cells)",
+        "faceAlone": "Material",
+        "width": "Width",
+        "face": "Cliff face",
+        "face_rock": "Rock",
+        "face_earth": "Earth",
+        "face_masonry": "Stonework",
+        "face_rampart": "Rampart",
+        "face_timber": "Planks",
+        "face_concrete": "Concrete",
+        "face_ice": "Ice",
+        "face_plating": "Plating"
       },
       "function": {
         "title": "Traps and movement",
@@ -7566,7 +7595,13 @@
         "deed_wall": "draw a wall",
         "deed_straight": "keep it straight",
         "long_shiftDrag": "Builds a room inside another; keeps a wall straight",
-        "deed_pickLook": "pick a look"
+        "deed_pickLook": "pick a look",
+        "deed_raise": "Raise",
+        "deed_dig": "Dig",
+        "deed_stairs": "Draw stairs",
+        "deed_ramp": "Draw a slope",
+        "deed_levelOff": "Level off",
+        "deed_freely": "Draw off the cells"
       },
       "shown": {
         "title": "View",

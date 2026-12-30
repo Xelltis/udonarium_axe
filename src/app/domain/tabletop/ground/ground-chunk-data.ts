@@ -1,4 +1,5 @@
 import { decodeBytes, encodeBytes } from '@axe/core/util/base64-bytes';
+import { decodeGroundTreads, type GroundTreads } from '@axe/domain/tabletop/ground/ground-treads';
 
 /** How many samples of the ground stand along a cell: one every half cell, from the board's top left. */
 export const GROUND_SAMPLES_PER_CELL = 2;
@@ -23,13 +24,15 @@ export const GROUND_PAINT_FULL = 15;
  * A chunk of the ground as it is kept: which chunk it is, counted in chunks from the board's top left,
  * the height of each of its samples, in steps of {@link GROUND_HEIGHT_STEP} cells and below the board
  * where less than nothing, row by row, and the shares of paint each sample wears, four to a sample
- * in the order of {@link GROUND_PAINT_LAYERS}, or null where nothing is painted.
+ * in the order of {@link GROUND_PAINT_LAYERS}, or null where nothing is painted. Where some of its ground is
+ * levelled, the treads of it, which stand in place of what the samples say.
  */
 export interface GroundChunkData {
   readonly cx: number;
   readonly cy: number;
   readonly heights: Int16Array;
   readonly paint: Uint8Array | null;
+  readonly treads?: GroundTreads | null;
 }
 
 /** The heights of a chunk as text, two bytes to a sample, the low byte first. */
@@ -85,12 +88,13 @@ export function decodeGroundPaint(text: string): Uint8Array | null {
   return paint;
 }
 
-/** A chunk as it is kept, every field as text: which chunk it is, its heights and its paint. */
+/** A chunk as it is kept, every field as text: which chunk it is, its heights, its paint and its treads. */
 export interface KeptGroundChunk {
   readonly cx: string;
   readonly cy: string;
   readonly heights: string;
   readonly paint: string;
+  readonly treads?: string;
 }
 
 /**
@@ -102,7 +106,7 @@ export function readGroundChunk(kept: KeptGroundChunk): GroundChunkData | null {
   const cy = readGroundChunkIndex(kept.cy);
   const heights = decodeGroundHeights(kept.heights);
   if (cx === null || cy === null || !heights) return null;
-  return { cx, cy, heights, paint: decodeGroundPaint(kept.paint) };
+  return { cx, cy, heights, paint: decodeGroundPaint(kept.paint), treads: decodeGroundTreads(kept.treads ?? '') };
 }
 
 /**

@@ -58,7 +58,13 @@ import {
   WALL_TEXTURE_ASSET_URLS,
   WALL_TOP_TEXTURE,
 } from '@axe/domain/media/texture-catalog';
-import { cellCenterOf, type CellGrid, cellGridOf, cellIndexAt } from '@axe/domain/tabletop/fog/cell-grid';
+import {
+  cellCenterOf,
+  type CellGrid,
+  cellGridOf,
+  cellIndexAt,
+  nearestCellIndexAt,
+} from '@axe/domain/tabletop/fog/cell-grid';
 import { MapEditorState } from '@axe/features/map-editor/editor/map-editor-state';
 
 /** The least a room is across, its walls among it, in cells. */
@@ -255,9 +261,8 @@ export class MapEditorRooms {
 
   /** The cell under a point, or the nearest one to it for a hand gone off the board. */
   private nearestCell({ x, y }: MapSpot): number {
-    const { cols, rows } = this.grid();
-    const at = this.cellAt({ x: clamp(x, 0.01, cols - 0.01), y: clamp(y, 0.01, rows - 0.01) });
-    return at < 0 ? this.cellAt({ x: clamp(x, 0.5, cols - 0.5), y: clamp(y, 0.5, rows - 0.5) }) : at;
+    const grid = this.grid();
+    return nearestCellIndexAt(grid, x * grid.sizePx, y * grid.sizePx);
   }
 
   private pickUp(pick: RoomPick | null): void {

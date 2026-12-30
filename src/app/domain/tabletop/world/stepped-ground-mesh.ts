@@ -1,0 +1,736 @@
+import { type GroundSurface, steppedHeightAt } from '@axe/domain/tabletop/ground/ground-surface';
+import {
+  GROUND_TREADS_PER_CELL,
+  type GroundFace,
+  heightAcross,
+  type TreadCorners,
+} from '@axe/domain/tabletop/ground/ground-treads';
+import { HEX_CUT_OVERLAP_PX } from '@axe/domain/tabletop/hex-geometry';
+
+/** A point of the board, in table pixels. */
+interface Point {
+  readonly x: number;
+  readonly y: number;
+}
+
+interface Box extends Point {
+  readonly width: number;
+  readonly height: number;
+}
+
+/**
+ * What of levelled ground is drawn as its own stuff rather than as the board: the upright faces it drops by, and the
+ * tops of what is dressed, as the treads of a stair. Its points in table pixels, three to a point, which way each
+ * looks, where its picture lies there, in cells along and up, or across the board for a top, two to a point, how light
+ * it is there, out of one, and the triangles between them, wound for each to be seen from outside.
+ */
+export interface GroundFaceMesh {
+  readonly face: GroundFace;
+  readonly points: Float32Array;
+  readonly normals: Float32Array;
+  readonly uvs: Float32Array;
+  readonly tones: Float32Array;
+  readonly triangles: Uint32Array;
+}
+
+/** A tread or a run of them as it lies, seen from above: its corners in table pixels, how high it is in cells, and what it is made of. */
+export interface StepTop {
+  readonly corners: readonly Point[];
+  readonly height: number;
+  readonly face: GroundFace;
+  readonly dressed: boolean;
+  /** Whether it leans, as a part of a slope. */
+  readonly sloped: boolean;
+}
+
+/** A drop seen from above: the line it stands along, left to right from below it, and the heights of its top and its foot, in cells. */
+export interface StepEdge {
+  readonly from: Point;
+  readonly to: Point;
+  readonly top: number;
+  readonly foot: number;
+  /** Whether it is but a riser of a stair, from one step of it to the next. */
+  readonly isRiser: boolean;
+}
+
+/** Levelled ground as meshes: the board's own shape over it, as `GroundMesh` tells it, and the faces besides. */
+export interface SteppedMesh {
+  readonly points: Float32Array;
+  readonly uvs: Float32Array;
+  /** Every top of the ground, for what is laid over the floor. */
+  readonly triangles: Uint32Array;
+  /** The tops that wear the board's picture, all but those of what is dressed. */
+  readonly bare: Uint32Array;
+  /** How light each point is, out of one: darker at the foot of a drop. */
+  readonly shade: Float32Array;
+  /** Which way the ground looks at each point, three to a point, for a slope to be told from level ground by its light. */
+  readonly normals: Float32Array;
+  readonly faces: readonly GroundFaceMesh[];
+  readonly tops: readonly StepTop[];
+  readonly edges: readonly StepEdge[];
+}
+
+/** How much darker ground is at the foot of a drop, and how high a drop has to be for all of it, in cells. */
+const FOOT_SHADE = 0.42;
+const FOOT_CELLS = 0.9;
+/** How light a face is at its foot and at its top, and how far up it the dark of the foot reaches, in cells. */
+const FACE_FOOT = 0.58;
+const FACE_TOP = 1;
+const FACE_RISE_CELLS = 0.5;
+/** How light the top of a step is at its edge, in its middle and at its back, and how light what rises between two steps is. */
+const STEP_EDGE = 1.22;
+const STEP_TOP = 1.02;
+const STEP_BACK = 0.7;
+const STEP_RISER = 0.55;
+/**
+ * Where in the picture of its stuff a step of a stair lies, in cells of it: the course its top wears, from its back to
+ * its edge, and the one it rises by, from its foot. So each step is a row of stones, or a board, of its own. The boards
+ * stand upright in their picture, and are laid across the stair by reading it turned.
+ */
+const STEP_COURSES: Readonly<
+  Record<
+    GroundFace,
+    { readonly top: readonly [number, number]; readonly rise: readonly [number, number]; readonly isTurned?: true }
+  >
+> = {
+  rock: { top: [0.1, 0.35], rise: [0.75, 1] },
+  earth: { top: [0.1, 0.35], rise: [0.75, 1] },
+  masonry: { top: [0.28, 0.49], rise: [1.06, 1.29] },
+  rampart: { top: [0.02, 0.48], rise: [1.02, 1.48] },
+  timber: { top: [0.01, 0.24], rise: [0.51, 0.74], isTurned: true },
+  concrete: { top: [0.05, 0.45], rise: [1.05, 1.45] },
+  ice: { top: [0.1, 0.35], rise: [0.75, 1] },
+  plating: { top: [0.06, 0.4], rise: [1.6, 1.94] },
+};
+/** How far round a step the next one up or down is looked for, in treads, to tell which way the stair climbs. */
+const CLIMB_REACH = 6;
+/** Two heights this near, in cells, are one. */
+const LEVEL_CELLS = 1e-4;
+
+/** What a place of the board is, as the mesh sees it: a tread, lying flat or leaning in a slope, or ground as its samples have it. */
+interface Patch {
+  readonly height: number | null;
+  readonly face: GroundFace;
+  readonly dressed: boolean;
+  /** Where a tread of a slope lies, by its place among the treads, and how high its corners stand. */
+  readonly slope?: { readonly a: number; readonly b: number; readonly corners: TreadCorners };
+}
+
+const BARE: Patch = { height: null, face: 'rock', dressed: false };
+
+function patchOf(ground: GroundSurface, a: number, b: number): Patch {
+  const tread = ground.treads?.at(a, b);
+  if (!tread) return BARE;
+  const { height, face, dressed } = tread;
+  const corners = tread.sloped ? ground.treads!.cornersAt(a, b) : null;
+  return corners ? { height, face, dressed, slope: { a, b, corners } } : { height, face, dressed };
+}
+
+/** Whether a patch is of a stair or of a slope. */
+function isFlight({ dressed, slope }: Patch): boolean {
+  return dressed || !!slope;
+}
+
+/** What lies flat at a height in the stuff of a patch. */
+function levelled({ face, dressed }: Patch, height: number): Patch {
+  return { height, face, dressed };
+}
+
+/** What gathers the points and the triangles of a face's stuff. */
+class FaceMaker {
+  private readonly points: number[] = [];
+  private readonly normals: number[] = [];
+  private readonly uvs: number[] = [];
+  private readonly tones: number[] = [];
+  private readonly triangles: number[] = [];
+
+  /** Lays a flat polygon, its corners in turn; the first, second and third say which way round it is to be wound. */
+  lay(
+    corners: readonly (readonly [x: number, y: number, z: number])[],
+    normal: readonly [number, number, number],
+    uvs: readonly (readonly [number, number])[],
+    tones: readonly number[]
+  ): void {
+    const first = this.points.length / 3;
+    corners.forEach((corner, at) => {
+      this.points.push(...corner);
+      this.normals.push(...normal);
+      this.uvs.push(...uvs[at]);
+      this.tones.push(tones[at]);
+    });
+    for (let k = 1; k < corners.length - 1; k++) this.triangles.push(first, first + k, first + k + 1);
+  }
+
+  made(face: GroundFace): GroundFaceMesh {
+    return {
+      face,
+      points: Float32Array.from(this.points),
+      normals: Float32Array.from(this.normals),
+      uvs: Float32Array.from(this.uvs),
+      tones: Float32Array.from(this.tones),
+      triangles: Uint32Array.from(this.triangles),
+    };
+  }
+}
+
+/**
+ * The board over ground some of which is levelled, a cell at a time: a square board as one box, a hex one by the
+ * outlines of its cells. Each quarter of a cell lies flat where it is a tread and follows the samples elsewhere, and
+ * where two side by side do not meet the ground drops sheer between them, as it does from a tread at the edge of the
+ * board. The notches a line drawn aslant over the treads leaves are cut across, for the edge to run on as one.
+ */
+export function steppedGroundMesh(
+  hexes: readonly (readonly Point[])[] | null,
+  box: Box,
+  ground: GroundSurface,
+  gridSize: number
+): SteppedMesh {
+  const maker = new SteppedMaker(box, ground, gridSize);
+  if (hexes) maker.layHexes(hexes);
+  else maker.laySquares();
+  return maker.made();
+}
+
+class SteppedMaker {
+  private readonly points: number[] = [];
+  private readonly uvs: number[] = [];
+  private readonly shade: number[] = [];
+  private readonly normals: number[] = [];
+  private readonly triangles: number[] = [];
+  private readonly bare: number[] = [];
+  private readonly faces = new Map<GroundFace, FaceMaker>();
+  private readonly tops: StepTop[] = [];
+  private readonly edges: StepEdge[] = [];
+  /** The points of ground as its samples have it, shared by the squares that meet there. */
+  private readonly shared = new Map<string, number>();
+  private readonly between: (x: number, y: number) => number;
+  private readonly step: number;
+
+  constructor(
+    private readonly box: Box,
+    private readonly ground: GroundSurface,
+    private readonly gridSize: number
+  ) {
+    this.between = steppedHeightAt(ground.sampleAt, null);
+    this.step = gridSize / GROUND_TREADS_PER_CELL;
+  }
+
+  made(): SteppedMesh {
+    return {
+      points: Float32Array.from(this.points),
+      uvs: Float32Array.from(this.uvs),
+      triangles: Uint32Array.from(this.triangles),
+      bare: Uint32Array.from(this.bare),
+      shade: Float32Array.from(this.shade),
+      normals: Float32Array.from(this.normals),
+      faces: [...this.faces].map(([face, maker]) => maker.made(face)),
+      tops: this.tops,
+      edges: this.edges,
+    };
+  }
+
+  laySquares(): void {
+    const { x, y, width, height } = this.box;
+    const across = stops(x, x + width, this.step);
+    const down = stops(y, y + height, this.step);
+    for (let j = 0; j + 1 < down.length; j++) {
+      for (let i = 0; i + 1 < across.length; i++) {
+        this.laySquare(across[i], down[j], across[i + 1], down[j + 1], {
+          right: i + 2 === across.length,
+          foot: j + 2 === down.length,
+          left: i === 0,
+          head: j === 0,
+        });
+      }
+    }
+  }
+
+  layHexes(hexes: readonly (readonly Point[])[]): void {
+    const cells = hexes.map((outline) => new HexPatches(outline, this.ground, this.gridSize));
+    const beside = cellsByMiddle(cells, this.gridSize);
+    for (const cell of cells) {
+      this.layHex(cell);
+      cell.outline.forEach((from, k) => {
+        const to = cell.outline[(k + 1) % cell.outline.length];
+        // The cell across a side lies as far beyond it as this one lies within it.
+        const across = { x: from.x + to.x - cell.middle.x, y: from.y + to.y - cell.middle.y };
+        this.layHexEdge(cell, beside(across), from, to);
+      });
+    }
+  }
+
+  /** What lies at a place of a square board, told by a point in it, in table pixels. */
+  private patchAt(x: number, y: number): Patch {
+    return patchOf(this.ground, Math.floor(x / this.step), Math.floor(y / this.step));
+  }
+
+  /** How high the ground of a patch stands at a point, in cells. */
+  private heightOf(patch: Patch, x: number, y: number): number {
+    const { slope } = patch;
+    if (slope) return heightAcross(slope.corners, x / this.step - slope.a, y / this.step - slope.b);
+    return patch.height ?? this.between(x / this.gridSize, y / this.gridSize);
+  }
+
+  /** A quarter of a cell of a square board, and the drops from it on each of its sides. */
+  private laySquare(
+    x0: number,
+    y0: number,
+    x1: number,
+    y1: number,
+    edge: { readonly left: boolean; readonly right: boolean; readonly head: boolean; readonly foot: boolean }
+  ): void {
+    const middle = { x: (x0 + x1) / 2, y: (y0 + y1) / 2 };
+    const patch = this.patchAt(middle.x, middle.y);
+    const corners: Point[] = [
+      { x: x0, y: y0 },
+      { x: x1, y: y0 },
+      { x: x1, y: y1 },
+      { x: x0, y: y1 },
+    ];
+    const nearby = (dx: number, dy: number) => this.patchAt(middle.x + dx * this.step, middle.y + dy * this.step);
+    const cut = patch.height !== null && !patch.dressed && !patch.slope ? this.cutCornerOf(patch.height, middle) : null;
+    if (cut) {
+      const [before, corner, after] = [corners[(cut.at + 3) % 4], corners[cut.at], corners[(cut.at + 1) % 4]];
+      const opposite = corners[(cut.at + 2) % 4];
+      this.layTop([opposite, before, after], patch);
+      this.layTop([before, corner, after], levelled(patch, cut.height));
+      this.layFace(after, before, patch, levelled(patch, cut.height));
+    } else this.layTop(corners, patch);
+    // The sides in turn: the way each looks, the corners it runs between as it is seen from outside, and the board's edge.
+    const sides = [
+      { dx: 0, dy: -1, from: 1, to: 0, isEdge: edge.head },
+      { dx: 1, dy: 0, from: 2, to: 1, isEdge: edge.right },
+      { dx: 0, dy: 1, from: 3, to: 2, isEdge: edge.foot },
+      { dx: -1, dy: 0, from: 0, to: 3, isEdge: edge.left },
+    ];
+    for (const { dx, dy, from, to, isEdge } of sides) {
+      if (cut && (from === cut.at || to === cut.at)) continue;
+      this.layFace(corners[from], corners[to], patch, isEdge ? levelled(patch, 0) : nearby(dx, dy));
+    }
+  }
+
+  /**
+   * The corner of a tread cut across, by its place among the corners, clockwise from the top left, and how high the
+   * ground lies past the cut: one with the ground lower on both its sides, where the edge it stands on goes on aslant.
+   * The corner of a terrace squared off, with nothing of it beyond either side, is left as it is.
+   */
+  private cutCornerOf(height: number, middle: Point): { readonly at: number; readonly height: number } | null {
+    const levelAt = (dx: number, dy: number): number | null => {
+      const x = middle.x + dx * this.step;
+      const y = middle.y + dy * this.step;
+      const { box } = this;
+      if (x < box.x || y < box.y || x > box.x + box.width || y > box.y + box.height) return null;
+      const patch = this.patchAt(x, y);
+      return patch.dressed || patch.slope ? null : this.heightOf(patch, x, y);
+    };
+    const ways = [
+      [-1, -1],
+      [1, -1],
+      [1, 1],
+      [-1, 1],
+    ];
+    for (const [at, [dx, dy]] of ways.entries()) {
+      const [aside, along] = [levelAt(dx, 0), levelAt(0, dy)];
+      if (aside === null || along === null) continue;
+      if (aside > height - LEVEL_CELLS || Math.abs(aside - along) > 0.05) continue;
+      const goesOn = [levelAt(dx, -dy), levelAt(-dx, dy)].some(
+        (level) => level !== null && Math.abs(level - height) < LEVEL_CELLS
+      );
+      const back = [levelAt(-dx, 0), levelAt(0, -dy)];
+      if (goesOn && back.every((level) => level !== null && level > height - LEVEL_CELLS)) {
+        return { at, height: Math.min(aside, along) };
+      }
+    }
+    return null;
+  }
+
+  /** Lays a top of the ground: on the board, and where it is dressed as its own stuff besides. */
+  private layTop(corners: readonly Point[], patch: Patch): void {
+    const at = corners.map((corner) => this.pointOf(corner, patch));
+    const into = patch.dressed ? [this.triangles] : [this.triangles, this.bare];
+    for (const list of into) for (let k = 1; k < at.length - 1; k++) list.push(at[0], at[k], at[k + 1]);
+    const { height, face, dressed } = patch;
+    if (height !== null) this.tops.push({ corners, height, face, dressed, sloped: !!patch.slope });
+    if (!dressed) return;
+    const { gridSize } = this;
+    this.facesOf(patch.face).lay(
+      [...corners].reverse().map(({ x, y }) => [x, y, this.heightOf(patch, x, y) * gridSize]),
+      this.normalOf(patch, corners[0]),
+      patch.slope
+        ? [...corners].reverse().map(({ x, y }) => [x / gridSize, -y / gridSize])
+        : this.treadUvsOf([...corners].reverse(), patch),
+      [...corners]
+        .reverse()
+        .map((corner) => (patch.slope ? STEP_TOP : this.treadToneAt(corner, this.heightOf(patch, corner.x, corner.y))))
+    );
+  }
+
+  /** A point of the board: one of its own on a tread, and one shared with the ground round it elsewhere. */
+  private pointOf(corner: Point, patch: Patch): number {
+    const key = patch.height === null ? `${corner.x},${corner.y}` : null;
+    const kept = key === null ? undefined : this.shared.get(key);
+    if (kept !== undefined) return kept;
+    const height = this.heightOf(patch, corner.x, corner.y);
+    const { box, gridSize } = this;
+    this.points.push(corner.x, corner.y, height * gridSize);
+    this.uvs.push((corner.x - box.x) / box.width, 1 - (corner.y - box.y) / box.height);
+    this.shade.push(this.shadeAt(corner, height));
+    this.normals.push(...this.normalOf(patch, corner));
+    const at = this.points.length / 3 - 1;
+    if (key !== null) this.shared.set(key, at);
+    return at;
+  }
+
+  /** Which way the ground of a patch looks at a point: across, down and up, of unit length. */
+  private normalOf(patch: Patch, { x, y }: Point): [number, number, number] {
+    if (patch.height !== null && !patch.slope) return [0, 0, 1];
+    const reach = this.gridSize / 4;
+    const heightAt = (dx: number, dy: number) => this.heightOf(patch, x + dx, y + dy);
+    const across = (heightAt(reach, 0) - heightAt(-reach, 0)) / 0.5;
+    const down = (heightAt(0, reach) - heightAt(0, -reach)) / 0.5;
+    const length = Math.hypot(across, down, 1);
+    return [-across / length, -down / length, 1 / length];
+  }
+
+  /** How light ground is at a point a height stands at: darker the higher what rises beside it does. */
+  private shadeAt({ x, y }: Point, height: number): number {
+    let over = 0;
+    const reach = this.step / 2;
+    for (const [dx, dy] of [
+      [-reach, -reach],
+      [reach, -reach],
+      [-reach, reach],
+      [reach, reach],
+    ]) {
+      const patch = this.patchAt(x + dx, y + dy);
+      if (patch.height !== null) over = Math.max(over, this.heightOf(patch, x, y) - height);
+    }
+    return 1 - FOOT_SHADE * Math.min(1, over / FOOT_CELLS);
+  }
+
+  /** Where the picture of a step's stuff lies at the corners of a tread of it: a course of it across the stair, back to edge. */
+  private treadUvsOf(corners: readonly Point[], patch: Patch): [number, number][] {
+    const { gridSize, step } = this;
+    const middle = {
+      x: corners.reduce((sum, { x }) => sum + x, 0) / corners.length,
+      y: corners.reduce((sum, { y }) => sum + y, 0) / corners.length,
+    };
+    const climb = this.climbAt(middle, patch.height!);
+    if (!climb) return corners.map(({ x, y }) => [x / gridSize, -y / gridSize]);
+    const { top, isTurned } = STEP_COURSES[patch.face];
+    return corners.map((corner) => {
+      const [along, aside] = climb.x !== 0 ? [corner.x * climb.x, corner.y] : [corner.y * climb.y, corner.x];
+      const share = along / step - Math.floor((climb.x !== 0 ? middle.x * climb.x : middle.y * climb.y) / step);
+      const across = top[1] + (top[0] - top[1]) * Math.min(1, Math.max(0, share));
+      return isTurned ? [across, aside / gridSize] : [aside / gridSize, across];
+    });
+  }
+
+  /** Which way a stair climbs at a point of it, along the rows or the columns; null where it goes on level all round. */
+  private climbAt({ x, y }: Point, height: number): Point | null {
+    let best: { readonly way: Point; readonly slope: number } | null = null;
+    for (const way of [
+      { x: 1, y: 0 },
+      { x: 0, y: 1 },
+    ]) {
+      for (const sign of [1, -1]) {
+        for (let far = 1; far <= CLIMB_REACH; far++) {
+          const patch = this.patchAt(x + way.x * sign * far * this.step, y + way.y * sign * far * this.step);
+          if (!patch.dressed || patch.slope || patch.height === null) break;
+          const rise = patch.height - height;
+          if (Math.abs(rise) <= LEVEL_CELLS) continue;
+          const up = Math.sign(rise) * sign;
+          const slope = Math.abs(rise) / far;
+          if (!best || slope > best.slope) best = { way: { x: way.x * up, y: way.y * up }, slope };
+          break;
+        }
+      }
+    }
+    return best?.way ?? null;
+  }
+
+  /** How light the top of a step is at a point: worn pale along its edge, and dark where the next one rises from it. */
+  private treadToneAt({ x, y }: Point, height: number): number {
+    const reach = this.step / 2;
+    let [over, under] = [0, 0];
+    for (const [dx, dy] of [
+      [-reach, -reach],
+      [reach, -reach],
+      [-reach, reach],
+      [reach, reach],
+    ]) {
+      const beside = this.heightOf(this.patchAt(x + dx, y + dy), x, y) - height;
+      over = Math.max(over, beside);
+      under = Math.max(under, -beside);
+    }
+    if (over > LEVEL_CELLS) return STEP_BACK;
+    return under > LEVEL_CELLS ? STEP_EDGE : STEP_TOP;
+  }
+
+  private facesOf(face: GroundFace): FaceMaker {
+    const kept = this.faces.get(face);
+    if (kept) return kept;
+    const made = new FaceMaker();
+    this.faces.set(face, made);
+    return made;
+  }
+
+  /**
+   * The drop from one patch to another along a line between them, from left to right as it is seen from below; nothing
+   * where the first does not stand over the second. Two patches of ground as the samples have it meet without one.
+   */
+  private layFace(from: Point, to: Point, upper: Patch, lower: Patch): void {
+    if (upper.height === null && lower.height === null) return;
+    const tops = [from, to].map(({ x, y }) => this.heightOf(upper, x, y));
+    const feet = [from, to].map(({ x, y }, at) => Math.min(tops[at], this.heightOf(lower, x, y)));
+    if (tops.every((top, at) => top - feet[at] <= LEVEL_CELLS)) return;
+    const isRiser = upper.dressed && lower.dressed && !upper.slope && !lower.slope;
+    this.edges.push({ from, to, top: Math.max(...tops), foot: Math.min(...feet), isRiser });
+    const { gridSize } = this;
+    const length = Math.hypot(to.x - from.x, to.y - from.y);
+    const normal = [-(to.y - from.y) / length, (to.x - from.x) / length, 0] as const;
+    // The picture runs on along whichever way the face mostly does, for one face to go on in the next.
+    const isAcross = Math.abs(to.x - from.x) >= Math.abs(to.y - from.y);
+    const along = ({ x, y }: Point) =>
+      (isAcross ? x * Math.sign(to.x - from.x) : y * Math.sign(to.y - from.y)) / gridSize;
+    // The stuff of a drop is that of the tread it is the drop of: the one above, or, where bare ground falls to a
+    // tread sunk in it, the one below.
+    const maker = this.facesOf(upper.height === null ? lower.face : upper.face);
+    const toneOf = (height: number, foot: number) =>
+      isRiser ? STEP_RISER : FACE_FOOT + (FACE_TOP - FACE_FOOT) * Math.min(1, (height - foot) / FACE_RISE_CELLS + 0.35);
+    const strip = (low: readonly number[], high: readonly number[]) => {
+      if (high.every((height, at) => height - low[at] <= LEVEL_CELLS)) return;
+      const corners = [
+        { at: from, height: low[0], foot: feet[0] },
+        { at: to, height: low[1], foot: feet[1] },
+        { at: to, height: high[1], foot: feet[1] },
+        { at: from, height: high[0], foot: feet[0] },
+      ];
+      maker.lay(
+        corners.map(({ at, height }) => [at.x, at.y, height * gridSize]),
+        normal,
+        corners.map(({ at, height, foot }) => {
+          if (!isRiser) return [along(at), height];
+          const { rise, isTurned } = STEP_COURSES[upper.face];
+          const up = rise[0] + (rise[1] - rise[0]) * Math.min(1, (height - foot) / 0.25);
+          return isTurned ? [up, along(at)] : [along(at), up];
+        }),
+        corners.map(({ height, foot }) => toneOf(height, foot))
+      );
+    };
+    const middle = feet.map((foot, at) => Math.min(tops[at], foot + FACE_RISE_CELLS));
+    strip(feet, middle);
+    strip(middle, tops);
+  }
+
+  /** The top of a cell of a hex board: whole where one tread lies all over it, and else quarter by quarter, cut to it. */
+  private layHex(cell: HexPatches): void {
+    const whole = cell.whole();
+    if (whole) {
+      this.layTop(cell.outline, whole);
+      return;
+    }
+    const { step } = this;
+    const xs = cell.outline.map(({ x }) => x);
+    const ys = cell.outline.map(({ y }) => y);
+    for (let b = Math.floor(Math.min(...ys) / step); b * step < Math.max(...ys); b++) {
+      for (let a = Math.floor(Math.min(...xs) / step); a * step < Math.max(...xs); a++) {
+        const [x0, y0, x1, y1] = [a * step, b * step, (a + 1) * step, (b + 1) * step];
+        const cut = cutTo(cell.outline, [
+          { x: x0, y: y0 },
+          { x: x1, y: y0 },
+          { x: x1, y: y1 },
+          { x: x0, y: y1 },
+        ]);
+        const patch = cell.at(a, b);
+        if (cut.length > 2) this.layTop(cut, patch);
+        for (const [da, db, from, to] of [
+          [1, 0, { x: x1, y: y1 }, { x: x1, y: y0 }],
+          [0, 1, { x: x0, y: y1 }, { x: x1, y: y1 }],
+        ] as const) {
+          const side = lineWithin(cell.outline, from, to);
+          if (!side) continue;
+          const other = cell.at(a + da, b + db);
+          this.layFace(side[0], side[1], patch, other);
+          this.layFace(side[1], side[0], other, patch);
+        }
+      }
+    }
+  }
+
+  /** The drops from a cell of a hex board to the cell across one of its sides, or to the board's edge. */
+  private layHexEdge(cell: HexPatches, other: HexPatches | null, from: Point, to: Point): void {
+    // An outline runs clockwise on the screen, and a face is laid from left to right as it is seen from below it.
+    const [start, end] = [to, from];
+    const { step } = this;
+    const at = (t: number): Point => ({ x: start.x + (end.x - start.x) * t, y: start.y + (end.y - start.y) * t });
+    const cuts = new Set([0, 1]);
+    for (const [a, b] of [
+      [start.x, end.x],
+      [start.y, end.y],
+    ]) {
+      if (Math.abs(b - a) < 1e-6) continue;
+      for (let k = Math.ceil(Math.min(a, b) / step); k * step < Math.max(a, b); k++) {
+        const t = (k * step - a) / (b - a);
+        if (t > 1e-3 && t < 1 - 1e-3) cuts.add(t);
+      }
+    }
+    const stopsAt = [...cuts].sort((a, b) => a - b);
+    const isPlain = cell.whole() && (!other || other.whole());
+    const spans = isPlain ? [[0, 1]] : stopsAt.slice(1).map((t, k) => [stopsAt[k], t]);
+    for (const [t0, t1] of spans) {
+      const middle = at((t0 + t1) / 2);
+      const upper = cell.near(middle);
+      this.layFace(at(t0), at(t1), upper, other ? other.near(middle) : levelled(upper, 0));
+    }
+  }
+}
+
+/** The treads lying in a cell of a hex board, those of its rim that belong to the next cell read as the nearest of its own. */
+class HexPatches {
+  readonly middle: Point;
+  private readonly known = new Map<string, Patch>();
+  private one: Patch | null | undefined;
+
+  /** Its corners, clockwise on the screen. */
+  readonly outline: readonly Point[];
+
+  constructor(
+    outline: readonly Point[],
+    private readonly ground: GroundSurface,
+    private readonly gridSize: number
+  ) {
+    const area = outline.reduce((sum, a, k) => {
+      const b = outline[(k + 1) % outline.length];
+      return sum + a.x * b.y - b.x * a.y;
+    }, 0);
+    this.outline = area < 0 ? [...outline].reverse() : outline;
+    this.middle = {
+      x: outline.reduce((sum, { x }) => sum + x, 0) / outline.length,
+      y: outline.reduce((sum, { y }) => sum + y, 0) / outline.length,
+    };
+  }
+
+  private get step(): number {
+    return this.gridSize / GROUND_TREADS_PER_CELL;
+  }
+
+  /** What lies at a place among the quarters of a cell, as this cell has it. */
+  at(a: number, b: number): Patch {
+    const key = `${a},${b}`;
+    const kept = this.known.get(key);
+    if (kept) return kept;
+    const middleOf = (at: number) => (at + 0.5) * this.step;
+    const towards = { x: (this.middle.x - middleOf(a)) / 8, y: (this.middle.y - middleOf(b)) / 8 };
+    // An outline is cut a little larger than its cell, for no gap to show between two: a tread by its rim is the next one's.
+    const margin = HEX_CUT_OVERLAP_PX + this.step * 0.02;
+    let patch = patchOf(this.ground, a, b);
+    // A stair or a slope runs across the cells rather than along them, and lies where it is.
+    for (let k = 0; k <= 8 && !isFlight(patch); k++) {
+      const [i, j] = [middleOf(a) + towards.x * k, middleOf(b) + towards.y * k].map((at) => Math.floor(at / this.step));
+      if (!isWithin(this.outline, { x: middleOf(i), y: middleOf(j) }, margin)) continue;
+      const own = patchOf(this.ground, i, j);
+      if (isFlight(own)) continue;
+      patch = own;
+      break;
+    }
+    this.known.set(key, patch);
+    return patch;
+  }
+
+  /** What lies by a point of its rim. */
+  near({ x, y }: Point): Patch {
+    const toMiddle = Math.hypot(this.middle.x - x, this.middle.y - y);
+    const k = Math.min(1, (this.step * 0.2) / Math.max(1e-6, toMiddle));
+    const at = { x: x + (this.middle.x - x) * k, y: y + (this.middle.y - y) * k };
+    return this.at(Math.floor(at.x / this.step), Math.floor(at.y / this.step));
+  }
+
+  /** The one tread that lies all over the cell, or null where more than one does or some of it is bare. */
+  whole(): Patch | null {
+    if (this.one !== undefined) return this.one;
+    const { step } = this;
+    const xs = this.outline.map(({ x }) => x);
+    const ys = this.outline.map(({ y }) => y);
+    let one: Patch | null = null;
+    for (let b = Math.floor(Math.min(...ys) / step); b * step < Math.max(...ys); b++) {
+      for (let a = Math.floor(Math.min(...xs) / step); a * step < Math.max(...xs); a++) {
+        const patch = this.at(a, b);
+        one ??= patch;
+        const isAlike = patch.height === one.height && patch.face === one.face && patch.dressed === one.dressed;
+        if (patch.height === null || patch.slope || !isAlike) return (this.one = null);
+      }
+    }
+    return (this.one = one);
+  }
+}
+
+/** Finds the cell of a hex board whose middle lies by a point, or null where none does, as past the edge of the board. */
+function cellsByMiddle(cells: readonly HexPatches[], gridSize: number): (point: Point) => HexPatches | null {
+  const reach = gridSize / 2;
+  const placeOf = ({ x, y }: Point) => [Math.floor(x / reach), Math.floor(y / reach)];
+  const byPlace = new Map(cells.map((cell) => [placeOf(cell.middle).join(), cell]));
+  return (point) => {
+    const [a, b] = placeOf(point);
+    for (const i of [a, a - 1, a + 1]) {
+      for (const j of [b, b - 1, b + 1]) {
+        const cell = byPlace.get(`${i},${j}`);
+        if (cell && Math.hypot(cell.middle.x - point.x, cell.middle.y - point.y) < reach / 2) return cell;
+      }
+    }
+    return null;
+  };
+}
+
+/** The places from one end to another a multiple of a step from nought, and both ends. */
+function stops(from: number, to: number, step: number): number[] {
+  const at = [from];
+  for (let k = Math.floor(from / step) + 1; k * step < to - 1e-6; k++) if (k * step > from + 1e-6) at.push(k * step);
+  at.push(to);
+  return at;
+}
+
+/** How far to the inner side of each edge of a convex outline running clockwise on the screen a point lies. */
+function insideOf(outline: readonly Point[], at: number, { x, y }: Point): number {
+  const a = outline[at];
+  const b = outline[(at + 1) % outline.length];
+  const length = Math.hypot(b.x - a.x, b.y - a.y);
+  return ((b.x - a.x) * (y - a.y) - (b.y - a.y) * (x - a.x)) / Math.max(1e-9, length);
+}
+
+function isWithin(outline: readonly Point[], point: Point, margin = 0): boolean {
+  return outline.every((_, at) => insideOf(outline, at, point) >= margin);
+}
+
+/** What of a convex polygon lies within a convex outline. */
+function cutTo(outline: readonly Point[], polygon: readonly Point[]): Point[] {
+  let kept = [...polygon];
+  for (let at = 0; at < outline.length && kept.length > 0; at++) {
+    const next: Point[] = [];
+    kept.forEach((from, k) => {
+      const to = kept[(k + 1) % kept.length];
+      const [a, b] = [insideOf(outline, at, from), insideOf(outline, at, to)];
+      if (a >= -1e-6) next.push(from);
+      if ((a > 1e-6 && b < -1e-6) || (a < -1e-6 && b > 1e-6)) {
+        const t = a / (a - b);
+        next.push({ x: from.x + (to.x - from.x) * t, y: from.y + (to.y - from.y) * t });
+      }
+    });
+    kept = next;
+  }
+  return kept;
+}
+
+/** What of a line lies within a convex outline, or null where none of it does. */
+function lineWithin(outline: readonly Point[], from: Point, to: Point): readonly [Point, Point] | null {
+  let [t0, t1] = [0, 1];
+  for (let at = 0; at < outline.length; at++) {
+    const [a, b] = [insideOf(outline, at, from), insideOf(outline, at, to)];
+    if (a < 0 && b < 0) return null;
+    if (a < 0) t0 = Math.max(t0, a / (a - b));
+    else if (b < 0) t1 = Math.min(t1, a / (a - b));
+  }
+  if (t1 - t0 < 1e-3) return null;
+  const at = (t: number): Point => ({ x: from.x + (to.x - from.x) * t, y: from.y + (to.y - from.y) * t });
+  return [at(t0), at(t1)];
+}

@@ -1,5 +1,7 @@
 import { GROUND_PAINT_FULL, GROUND_SAMPLES_PER_CELL } from '@axe/domain/tabletop/ground/ground-chunk-data';
 import { GroundSurface } from '@axe/domain/tabletop/ground/ground-surface';
+import { GROUND_TREADS_PER_CELL } from '@axe/domain/tabletop/ground/ground-treads';
+import { steppedGroundMesh, type SteppedMesh } from '@axe/domain/tabletop/world/stepped-ground-mesh';
 
 /**
  * The board drawn over raised or sunk ground: its points on the board in table pixels (across, down
@@ -16,6 +18,8 @@ export interface GroundMesh {
    * is painted.
    */
   readonly paint: Float32Array | null;
+  /** Where some of the ground is levelled, what of it wears the board's picture, how light it is, and its faces. */
+  readonly stepped?: Pick<SteppedMesh, 'bare' | 'shade' | 'normals' | 'faces'>;
 }
 
 /**
@@ -78,8 +82,24 @@ export function squareGroundMesh(box: Box, ground: GroundSurface, gridSize: numb
   return { ...mesh, paint: paintOf(mesh.points, ground, gridSize) };
 }
 
+/** Whether any of the ground under a box of the board may be levelled. */
+function isLevelledIn({ x, y, width, height }: Box, ground: GroundSurface, gridSize: number): boolean {
+  const { treads } = ground;
+  if (!treads) return false;
+  const { i0, j0, i1, j1 } = treads.extent;
+  const step = gridSize / GROUND_TREADS_PER_CELL;
+  return x < (i1 + 1) * step && x + width > i0 * step && y < (j1 + 1) * step && y + height > j0 * step;
+}
+
+/** Levelled ground as the board's mesh. */
+function steppedMeshOf(hexes: readonly Hex[] | null, box: Box, ground: GroundSurface, gridSize: number): GroundMesh {
+  const { points, uvs, triangles, ...stepped } = steppedGroundMesh(hexes, box, ground, gridSize);
+  return { points, uvs, triangles, paint: null, stepped };
+}
+
 /** The mesh of {@link squareGroundMesh}, unpainted. */
 export function bareSquareGroundMesh(box: Box, ground: GroundSurface, gridSize: number): GroundMesh {
+  if (isLevelledIn(box, ground, gridSize)) return steppedMeshOf(null, box, ground, gridSize);
   const step = gridSize / GROUND_SAMPLES_PER_CELL;
   const across = samplesAlong(box.x, box.width, step);
   const down = samplesAlong(box.y, box.height, step);
@@ -116,6 +136,18 @@ export function hexGroundMesh(hexes: readonly Hex[], box: Box, ground: GroundSur
   return { ...mesh, paint: paintOf(mesh.points, ground, gridSize) };
 }
 
+/** The box round the cells given. */
+function boxRound(hexes: readonly Hex[]): Box {
+  let [left, top, right, bottom] = [Infinity, Infinity, -Infinity, -Infinity];
+  for (const hex of hexes) {
+    for (const { x, y } of hex) {
+      [left, top] = [Math.min(left, x), Math.min(top, y)];
+      [right, bottom] = [Math.max(right, x), Math.max(bottom, y)];
+    }
+  }
+  return { x: left, y: top, width: right - left, height: bottom - top };
+}
+
 /** The mesh of {@link hexGroundMesh}, unpainted. */
 export function bareHexGroundMesh(
   hexes: readonly Hex[],
@@ -123,6 +155,7 @@ export function bareHexGroundMesh(
   ground: GroundSurface,
   gridSize: number
 ): GroundMesh {
+  if (isLevelledIn(boxRound(hexes), ground, gridSize)) return steppedMeshOf(hexes, box, ground, gridSize);
   const points: number[] = [];
   const uvs: number[] = [];
   const triangles: number[] = [];

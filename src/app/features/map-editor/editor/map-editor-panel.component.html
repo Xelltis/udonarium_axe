@@ -901,6 +901,9 @@
       @if (state.tool() === 'look') {
         <map-editor-look-tool />
       }
+      @if (state.tool() === 'steps') {
+        <map-editor-step-tool />
+      }
       @if (groupInHand().id === 'building') {
         @if (body().narrow && (listOpen() || showsRoom())) {
           <ng-container [ngTemplateOutlet]="aboutThings" />

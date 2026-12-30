@@ -6725,16 +6725,45 @@
         "functionPaint": "機能ペン",
         "functionErase": "機能消しゴム",
         "function": "罠・通行",
-        "relief": "地面の高さ",
+        "relief": "なめらか",
         "floor": "床",
         "draw": "描く",
         "room": "部屋",
         "wall": "壁",
         "building": "部屋・壁",
-        "look": "水・効果"
+        "look": "水・効果",
+        "steps": "段・階段",
+        "ground": "地面の高さ"
       },
       "relief": {
         "hint": "卓の地面を盛る・削る・ならす・平らにし、草・土・岩・砂で塗ります。書き出す画像には入らず、「卓に出す」で卓の地面になります。塗りは筆を入れた区画（16マス四方）ごとに卓へ書き、ほかの区画は卓の塗りのまま残します。"
+      },
+      "steps": {
+        "shape_terrace": "台地",
+        "shape_pit": "堀",
+        "shape_stairs": "階段",
+        "shape_ramp": "坂",
+        "shape_clear": "消す",
+        "how_terrace": "引いた所の地面を持ち上げ、縁を崖にします。台地の上でもう1度引くと、2段目になります",
+        "how_pit": "引いた所の地面を掘り下げます。堀の底でもう1度引くと、さらに深くなります",
+        "how_stairs": "低い方と高い方の間を引くと、その高さに合う階段を地面に刻みます",
+        "how_ramp": "低い方と高い方の間を引くと、歩いて登れる坂にします。岩・土・氷では上の面が地面のままになります",
+        "how_clear": "引いた所の段を消して、もとの地面に戻します",
+        "way_box": "四角",
+        "way_brush": "筆",
+        "rise": "高さ（押した所から・マス）",
+        "riseAlone": "高さ（行き先が高くないとき・マス）",
+        "faceAlone": "素材",
+        "width": "幅",
+        "face": "崖の面",
+        "face_rock": "岩",
+        "face_earth": "土",
+        "face_masonry": "石積み",
+        "face_rampart": "城壁",
+        "face_timber": "板",
+        "face_concrete": "コンクリート",
+        "face_ice": "氷",
+        "face_plating": "鋼板"
       },
       "function": {
         "title": "罠・通行",
@@ -7566,7 +7595,13 @@
         "deed_wall": "壁を引く",
         "deed_straight": "まっすぐ引く",
         "long_shiftDrag": "部屋の中に新しい部屋を作る。壁をまっすぐ引く",
-        "deed_pickLook": "水や効果を選ぶ"
+        "deed_pickLook": "水や効果を選ぶ",
+        "deed_raise": "持ち上げる",
+        "deed_dig": "掘り下げる",
+        "deed_stairs": "階段を引く",
+        "deed_ramp": "坂を引く",
+        "deed_levelOff": "段を消す",
+        "deed_freely": "マスに寄せずに引く"
       },
       "shown": {
         "title": "表示",
