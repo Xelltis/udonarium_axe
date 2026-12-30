@@ -6,7 +6,7 @@
 
 自分でAxeを置く人には、[安定版](/guide/update#stable)を勧めます。
 
-- [v1.99.0](/release-notes/v1.99.0) — 2026-12-29
+- [v1.99.0](/release-notes/v1.99.0) — 2026-12-30
 - [v1.98.1](/release-notes/v1.98.1) — 2026-12-29
 - [v1.98.0](/release-notes/v1.98.0) — 2026-12-29
 - [v1.97.0](/release-notes/v1.97.0) — 2026-12-29
