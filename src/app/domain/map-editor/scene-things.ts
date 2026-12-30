@@ -225,6 +225,92 @@ export function laidByPlan(
   return now;
 }
 
+/**
+ * How many things of a map the table does not have as they are now, counting those taken off the map that
+ * stand there yet. One standing off a board of hexes, which can hold it nowhere, is not waited for.
+ */
+export function thingsWaiting(
+  things: readonly SceneThing[],
+  laid: LaidThings,
+  grid: CellGrid,
+  stands: (identifier: string) => boolean
+): number {
+  const ids = new Set(things.map(({ id }) => id));
+  const changed = things.filter((thing) => {
+    const was = laid[thing.id];
+    const standing = was !== undefined && stands(was.identifier);
+    return !(standing && sameOnTable(was.as, thing)) && (standing || blockOfThing(thing, grid) !== null);
+  });
+  const gone = Object.entries(laid).filter(([id, { identifier }]) => !ids.has(id) && stands(identifier));
+  return changed.length + gone.length;
+}
+
+/**
+ * Which blocks a map answers for on a table read again since, as from a saved room, where every block goes by
+ * another identifier: one still standing is the block it was, and any other is known by standing where the
+ * thing was laid and looking as it did. A thing whose block is nowhere to be found is answered for no longer.
+ * The model is left out of the likeness, as a map names a bundled one and a block the file the room holds.
+ */
+export function laidFoundAgain(laid: LaidThings, blocks: readonly TerrainBlock[], grid: CellGrid): LaidThings {
+  const onTable = new Set(blocks.map(({ identifier }) => identifier));
+  const known = new Set(Object.values(laid).map(({ identifier }) => identifier));
+  const alike = (block: TerrainBlock) => likenessOf({ ...block, spec: { ...block.spec, model: '' } });
+  const strangers = new Map<string, string[]>();
+  for (const block of blocks) {
+    if (!block.identifier || known.has(block.identifier)) continue;
+    const likeness = alike(block);
+    strangers.set(likeness, [...(strangers.get(likeness) ?? []), block.identifier]);
+  }
+  const found: Record<string, LaidThing> = {};
+  for (const [id, was] of Object.entries(laid)) {
+    const block = onTable.has(was.identifier) ? null : blockOfThing(was.as, grid);
+    const identifier = block ? strangers.get(alike(block))?.shift() : was.identifier;
+    if (identifier && onTable.has(identifier)) found[id] = { ...was, identifier };
+  }
+  return found;
+}
+
+/**
+ * The things of a map put by, brought up to how the table stands now, `standing` being those it is read as.
+ *
+ * What nobody changed in the map is as it stands on the table by now, or gone where it is gone from there,
+ * and what came to the table since comes into the map. What was changed in the map stays as it was changed.
+ */
+export function caughtUp(
+  things: readonly SceneThing[],
+  laid: LaidThings,
+  standing: { readonly things: readonly SceneThing[]; readonly laid: LaidThings }
+): { things: SceneThing[]; laid: LaidThings } {
+  const now = new Map(Object.values(standing.laid).map(({ identifier, as }) => [identifier, as]));
+  const ids = new Set(things.map(({ id }) => id));
+  const known = new Set(Object.values(laid).map(({ identifier }) => identifier));
+  const kept: SceneThing[] = [];
+  const answered: Record<string, LaidThing> = {};
+  for (const thing of things) {
+    const was = laid[thing.id];
+    const stands = was && now.get(was.identifier);
+    const touched = !was || !sameOnTable(was.as, thing);
+    if (!stands) {
+      if (touched) kept.push(thing);
+      continue;
+    }
+    const as: SceneThing = { ...stands, id: thing.id, ...(thing.group ? { group: thing.group } : {}) };
+    answered[thing.id] = { identifier: was.identifier, as };
+    kept.push(touched ? thing : as);
+  }
+  for (const [id, { identifier }] of Object.entries(laid)) {
+    const stands = now.get(identifier);
+    if (stands && !ids.has(id)) answered[id] = { identifier, as: { ...stands, id } };
+  }
+  for (const thing of standing.things) {
+    const block = standing.laid[thing.id];
+    if (!block || known.has(block.identifier)) continue;
+    kept.push(thing);
+    answered[thing.id] = block;
+  }
+  return { things: kept, laid: answered };
+}
+
 function record(value: unknown): Record<string, unknown> | null {
   return typeof value === 'object' && value !== null && !Array.isArray(value)
     ? (value as Record<string, unknown>)

@@ -42,13 +42,15 @@
       >
         <i class="material-icons text-[18px]!">zoom_out</i>
       </button>
-      <button
-        class="hover:bg-ui-hover rounded-ui-sm narrow:hidden min-w-12 p-1 tabular-nums"
-        [title]="'feature.mapEditor.actions.zoomReset' | transloco"
-        (click)="zoomReset()"
-      >
-        {{ zoomPercent() }}%
-      </button>
+      @if (!in3d()) {
+        <button
+          class="hover:bg-ui-hover rounded-ui-sm narrow:hidden min-w-12 p-1 tabular-nums"
+          [title]="'feature.mapEditor.actions.zoomReset' | transloco"
+          (click)="zoomReset()"
+        >
+          {{ zoomPercent() }}%
+        </button>
+      }
       <button
         class="hover:bg-ui-hover rounded-ui-sm narrow:hidden inline-flex size-8 shrink-0 items-center justify-center"
         [title]="'feature.mapEditor.actions.zoomIn' | transloco"
@@ -71,6 +73,20 @@
         }}</span>
       }
 
+      <span
+        class="text-ui-muted narrow:hidden ml-2 min-w-0 truncate"
+        role="status"
+        data-testid="map-editor-waiting"
+        [class.text-ui-danger]="drafts.kept() === 'refused'"
+        [title]="(drafts.kept() === 'refused' ? 'feature.mapEditor.kept.refusedHint' : '') | transloco"
+      >
+        @if (drafts.waiting() > 0) {
+          {{ 'feature.mapEditor.kept.waiting' | transloco: { count: drafts.waiting() }
+          }}{{ drafts.kept() ? '・' + ('feature.mapEditor.kept.' + drafts.kept() | transloco) : '' }}
+        } @else if (!drafts.mayPutOut()) {
+          {{ 'feature.mapEditor.kept.allOut' | transloco }}
+        }
+      </span>
       <div class="ml-auto flex items-center gap-1.5">
         <div
           class="border-ui-border-panel rounded-ui-sm flex shrink-0 overflow-hidden border border-solid"
@@ -114,9 +130,9 @@
           <i class="material-icons text-[16px]!" aria-hidden="true">expand_more</i>
         </button>
         <button
-          class="bg-ui-accent-bg text-ui-accent rounded-ui-sm px-3 py-1.5 font-semibold disabled:opacity-40"
+          class="bg-ui-accent-solid hover:bg-ui-accent-solid-hover rounded-ui-sm px-3 py-1.5 font-semibold text-white disabled:opacity-40"
           data-testid="map-editor-put-out"
-          [disabled]="busy()"
+          [disabled]="busy() || !drafts.mayPutOut()"
           [title]="'feature.mapEditor.actions.putOutHint' | transloco"
           (click)="putOut()"
         >
@@ -742,9 +758,24 @@
           (pointerdown)="onPress3d($event)"
           (pointermove)="onHover3d($event)"
           (pointerleave)="cursorCell.set(null)"
+          (dblclick)="onDoubleClick()"
         />
         @if (state.tool() === 'select') {
-          <map-editor-thing-bar [carrying]="handling()" [placeOf]="placeIn3d()" (knobTaken)="turnByKnob($event)" />
+          <map-editor-thing-bar
+            [carrying]="handling()"
+            [placeOf]="placeIn3d()"
+            [liftOf]="scene3d.liftOf()"
+            (knobTaken)="turnByKnob($event)"
+          />
+        }
+        @if (editingText(); as editing) {
+          <map-editor-text-box
+            [editing]="editing"
+            [seenAt]="textIn3d()"
+            (drafted)="textDraft.set($event)"
+            (committed)="commitTextEdit()"
+            (cancelled)="cancelTextEdit()"
+          />
         }
       }
       @if (showsLayers() && layersOpen()) {
@@ -769,11 +800,12 @@
               (pointerup)="onPointerUp($event)"
               (pointerleave)="cursorCell.set(null)"
               (dblclick)="onDoubleClick()"
+              (contextmenu)="$event.preventDefault()"
             ></canvas>
             @if (state.tool() === 'select' && !in3d()) {
               <map-editor-thing-bar [carrying]="handling()" (knobTaken)="turnByKnob($event)" />
             }
-            @if (editingText(); as editing) {
+            @if (!in3d() && editingText(); as editing) {
               <map-editor-text-box
                 [editing]="editing"
                 (drafted)="textDraft.set($event)"
@@ -783,43 +815,94 @@
             }
           </div>
         </div>
-        @if (
-          draftCount() > 0 &&
-          (state.tool() === 'polygon' || (state.tool() === 'line' && state.lineKind() === 'polyline'))
-        ) {
-          <div
-            class="bg-ui-panel border-ui-border-panel rounded-ui shadow-ui-md absolute top-2 left-1/2 z-10 flex -translate-x-1/2 items-center gap-2 border border-solid px-2 py-1"
+      </div>
+      @if (
+        draftCount() > 0 && (state.tool() === 'polygon' || (state.tool() === 'line' && state.lineKind() === 'polyline'))
+      ) {
+        <div
+          class="bg-ui-panel border-ui-border-panel rounded-ui shadow-ui-md absolute top-2 left-1/2 z-10 flex -translate-x-1/2 items-center gap-2 border border-solid px-2 py-1"
+        >
+          <span class="text-ui-muted">{{ 'feature.mapEditor.draft.hint' | transloco }}</span>
+          <button
+            class="bg-ui-accent-bg text-ui-accent rounded-ui-sm px-2 py-0.5 disabled:opacity-40"
+            [disabled]="!canFinishDraft()"
+            (click)="finishDraft()"
           >
-            <span class="text-ui-muted">{{ 'feature.mapEditor.draft.hint' | transloco }}</span>
+            {{ 'feature.mapEditor.draft.finish' | transloco }}
+          </button>
+          <button class="bg-ui-input hover:bg-ui-hover rounded-ui-sm px-2 py-0.5" (click)="cancelDraft()">
+            {{ 'feature.mapEditor.draft.cancel' | transloco }}
+          </button>
+        </div>
+      }
+      @if (editingText()) {
+        <div
+          class="bg-ui-panel border-ui-border-panel rounded-ui shadow-ui-md absolute bottom-2 left-1/2 z-20 flex -translate-x-1/2 items-center gap-2 border border-solid px-2 py-1"
+        >
+          <button class="bg-ui-accent-bg text-ui-accent rounded-ui-sm px-2 py-0.5" (click)="commitTextEdit()">
+            {{ 'feature.mapEditor.draft.finish' | transloco }}
+          </button>
+          <button class="bg-ui-input hover:bg-ui-hover rounded-ui-sm px-2 py-0.5" (click)="cancelTextEdit()">
+            {{ 'feature.mapEditor.draft.cancel' | transloco }}
+          </button>
+        </div>
+      }
+      <div
+        class="pointer-events-none absolute top-2 left-2 z-20 flex max-w-[calc(100%-1rem)] flex-col items-start gap-1 *:pointer-events-auto"
+        data-testid="map-editor-notices"
+      >
+        @if (drafts.resumed(); as draft) {
+          <div
+            class="bg-ui-panel border-ui-border-panel rounded-ui shadow-ui-md flex flex-wrap items-center gap-2 border border-solid py-1 pr-1 pl-3"
+          >
+            <span>{{ 'feature.mapEditor.kept.resumed' | transloco: { at: draftTime(draft) } }}</span>
             <button
-              class="bg-ui-accent-bg text-ui-accent rounded-ui-sm px-2 py-0.5 disabled:opacity-40"
-              [disabled]="!canFinishDraft()"
-              (click)="finishDraft()"
+              class="bg-ui-input hover:bg-ui-hover rounded-ui-sm px-2 py-1"
+              [disabled]="busy()"
+              (click)="importTable()"
             >
-              {{ 'feature.mapEditor.draft.finish' | transloco }}
+              {{ 'feature.mapEditor.kept.readTable' | transloco }}
             </button>
-            <button class="bg-ui-input hover:bg-ui-hover rounded-ui-sm px-2 py-0.5" (click)="cancelDraft()">
-              {{ 'feature.mapEditor.draft.cancel' | transloco }}
+            <button
+              class="hover:bg-ui-hover rounded-ui-sm inline-flex size-7 items-center justify-center"
+              [title]="'common.button.close' | transloco"
+              (click)="drafts.resumed.set(null)"
+            >
+              <i class="material-icons text-[16px]!" aria-hidden="true">close</i>
             </button>
           </div>
         }
-        @if (editingText()) {
+        @if (drafts.offered(); as draft) {
           <div
-            class="bg-ui-panel border-ui-border-panel rounded-ui shadow-ui-md absolute bottom-2 left-1/2 z-20 flex -translate-x-1/2 items-center gap-2 border border-solid px-2 py-1"
+            class="bg-ui-panel border-ui-border-panel rounded-ui shadow-ui-md flex flex-wrap items-center gap-2 border border-solid py-1 pr-1 pl-3"
           >
-            <button class="bg-ui-accent-bg text-ui-accent rounded-ui-sm px-2 py-0.5" (click)="commitTextEdit()">
-              {{ 'feature.mapEditor.draft.finish' | transloco }}
+            <span>{{ 'feature.mapEditor.kept.offered' | transloco: { at: draftTime(draft) } }}</span>
+            <button class="bg-ui-accent-bg text-ui-accent rounded-ui-sm px-2 py-1" (click)="takeOffered()">
+              {{ 'feature.mapEditor.kept.goOn' | transloco }}
             </button>
-            <button class="bg-ui-input hover:bg-ui-hover rounded-ui-sm px-2 py-0.5" (click)="cancelTextEdit()">
-              {{ 'feature.mapEditor.draft.cancel' | transloco }}
+            <button class="bg-ui-input hover:bg-ui-hover rounded-ui-sm px-2 py-1" (click)="drafts.dropOffered()">
+              {{ 'feature.mapEditor.kept.discard' | transloco }}
             </button>
           </div>
         }
-        @if (notice()) {
-          <div class="bg-ui-accent-bg text-ui-accent rounded-ui absolute top-2 left-2 px-3 py-1.5">{{ notice() }}</div>
+        @if (notice() || offersTakeBack()) {
+          <div
+            class="bg-ui-panel text-ui-accent border-ui-accent rounded-ui shadow-ui-md flex items-center gap-2 border border-solid px-3 py-1.5"
+            role="status"
+          >
+            {{ notice() || ('feature.mapEditor.actions.putOutDone' | transloco) }}
+            @if (offersTakeBack()) {
+              <button
+                class="bg-ui-input text-ui-text hover:bg-ui-hover rounded-ui-sm px-2 py-0.5"
+                (click)="takeBackPutOut()"
+              >
+                {{ 'feature.mapEditor.kept.takeBack' | transloco }}
+              </button>
+            }
+          </div>
         }
         @if (errorNotice()) {
-          <div class="rounded-ui absolute top-2 left-2 bg-(--ui-danger-bg) px-3 py-1.5 text-(--ui-danger)">
+          <div class="rounded-ui shadow-ui-md bg-(--ui-danger-bg) px-3 py-1.5 text-(--ui-danger)" role="alert">
             {{ errorNotice() }}
           </div>
         }

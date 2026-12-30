@@ -17,7 +17,14 @@ import { TABLE_3D_ENGINES, TABLE_GRAPHICS } from '@axe/application/tabletop/tabl
 import { Table3dQualityService } from '@axe/application/tabletop/table-3d-quality.service';
 import { TableCoverService } from '@axe/application/tabletop/table-cover.service';
 import { MotionService } from '@axe/application/ui/motion.service';
-import { viewOfWhole, type ViewPoint, viewSlid, viewTurned, viewZoomed } from '@axe/domain/map-editor/scene-view';
+import {
+  viewOfWhole,
+  type ViewPoint,
+  viewSlid,
+  viewTurned,
+  viewTwisted,
+  viewZoomed,
+} from '@axe/domain/map-editor/scene-view';
 import { floorPointUnder } from '@axe/domain/tabletop/camera/camera-grip';
 import {
   matrixColumns,
@@ -29,9 +36,11 @@ import {
   tableRayOfPage,
   tableSceneMatrix,
 } from '@axe/domain/tabletop/camera/table-camera';
+import { type GroundPoint, groundPointAlong, levelPointAlong } from '@axe/domain/tabletop/ground/ground-along';
 import { skyLightAt } from '@axe/domain/tabletop/world/sky-light';
 import { eyeAxesOf } from '@axe/domain/tabletop/world/table-sprites';
 import type { TableWorld } from '@axe/domain/tabletop/world/table-world';
+import type { FingersMove } from '@axe/features/map-editor/editor/map-editor-fingers';
 import type { Table3dEngine, Table3dFloorCanvas } from '@axe/infrastructure/table-3d/table-3d-port';
 import { TranslocoModule } from '@jsverse/transloco';
 
@@ -193,10 +202,19 @@ export class MapEditorView3dComponent {
     return { x: event.clientX - box.left, y: event.clientY - box.top };
   }
 
-  /** Where on the floor of the map a pointer is, in map pixels, or null over the sky. */
-  floorUnder(event: MouseEvent): ViewPoint | null {
-    const at = this.pointOf(event);
-    return floorPointUnder(this.view(), this.layout(), at.x, at.y);
+  /** Where on the ground of the map a pointer is, over its hills and into its hollows, in map pixels, or null over the sky. */
+  groundUnder(event: MouseEvent): GroundPoint | null {
+    const { board } = this.world();
+    return board && groundPointAlong(this.sightOf(event), board.floorSurface, board.gridSize);
+  }
+
+  /** Where a pointer is on the level a height over the board, in map pixels, or null over the sky. */
+  levelUnder(event: MouseEvent, heightPx: number): GroundPoint | null {
+    return levelPointAlong(this.sightOf(event), heightPx);
+  }
+
+  private floorAt({ x, y }: ViewPoint): ViewPoint | null {
+    return floorPointUnder(this.view(), this.layout(), x, y);
   }
 
   /** The line of sight a pointer looks along, over the board of the map. */
@@ -218,8 +236,8 @@ export class MapEditorView3dComponent {
 
   /** What a pointer that took hold of the view does to it as it is dragged. */
   takeHold(press: PointerEvent): (event: PointerEvent) => void {
-    const held = this.floorUnder(press);
     let at = this.pointOf(press);
+    const held = this.floorAt(at);
     const slides = press.button === 1 || press.shiftKey;
     return (event) => {
       const to = this.pointOf(event);
@@ -227,6 +245,24 @@ export class MapEditorView3dComponent {
       else if (!slides) this.moved.set(viewTurned(this.view(), this.layout(), to.x - at.x, to.y - at.y));
       at = to;
     };
+  }
+
+  /**
+   * Moves the view as the fingers holding it go, as they do the table: spread and brought together they bring
+   * it nearer and further, twisted they turn it, going up and down together they tip it, and the one left once
+   * the other is lifted slides it.
+   */
+  followFingers({ fingers, from, to, by, turned }: FingersMove): void {
+    const box = this.canvas().nativeElement.getBoundingClientRect();
+    const at = { x: to.x - box.left, y: to.y - box.top };
+    if (fingers === 1) {
+      const held = this.floorAt({ x: from.x - box.left, y: from.y - box.top });
+      if (held) this.moved.set(viewSlid(this.view(), this.layout(), held, at));
+      return;
+    }
+    const layout = this.layout();
+    const nearer = viewZoomed(this.view(), layout, at, by);
+    this.moved.set(viewTurned(viewTwisted(nearer, layout, at, turned), layout, 0, to.y - from.y));
   }
 
   protected onWheel(event: WheelEvent): void {

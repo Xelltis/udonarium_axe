@@ -1,4 +1,4 @@
-import { PercentPipe } from '@angular/common';
+import { DOCUMENT, PercentPipe } from '@angular/common';
 import {
   afterNextRender,
   ChangeDetectionStrategy,
@@ -25,8 +25,10 @@ import { transientSignal } from '@axe/application/ui/transient-signal';
 import { capturePointer, releasePointer } from '@axe/core/input/pointer-capture';
 import { isTypingTarget } from '@axe/core/input/typing-target';
 import { ImageStorage } from '@axe/core/storage/image-storage';
+import type { MapDraft } from '@axe/core/storage/map-draft-store';
 import { clamp } from '@axe/core/util/clamp';
 import { PERF_MAP_EDITOR_DRAW, perfCounters } from '@axe/core/util/perf-counters';
+import { formatSnapshotSavedAt } from '@axe/core/util/snapshot-format';
 import { fitImageSize } from '@axe/domain/map-editor/editor-hit-test';
 import { functionRoleLabelKey } from '@axe/domain/map-editor/function-layer';
 import { pointToCell } from '@axe/domain/map-editor/grid-cells';
@@ -42,12 +44,15 @@ import {
 } from '@axe/domain/map-editor/scene';
 import { guessLineWidth, useTextMeasurer } from '@axe/domain/map-editor/scene-geometry';
 import { removeText, updateText } from '@axe/domain/map-editor/scene-ops';
+import type { SceneThing } from '@axe/domain/map-editor/scene-things';
 import { regularPolygonPoints, starPoints } from '@axe/domain/map-editor/shape-points';
 import type { MapSpot } from '@axe/domain/map-editor/thing-hands';
 import { thingAlong } from '@axe/domain/map-editor/thing-ray';
 import { GridType } from '@axe/domain/tabletop/game-table';
 import { GROUND_PAINT_LAYERS } from '@axe/domain/tabletop/ground/ground-chunk-data';
+import { MapEditorDraftsService } from '@axe/features/map-editor/editor/map-editor-drafts.service';
 import { FunctionApplyResult, MapEditorFilesService } from '@axe/features/map-editor/editor/map-editor-files.service';
+import { type FingersMove, MapEditorFingers } from '@axe/features/map-editor/editor/map-editor-fingers';
 import { MapEditorFunctionPaintComponent } from '@axe/features/map-editor/editor/map-editor-function-paint.component';
 import { MapEditorGesture } from '@axe/features/map-editor/editor/map-editor-gesture';
 import { MapEditorImageCache } from '@axe/features/map-editor/editor/map-editor-image-cache';
@@ -127,11 +132,15 @@ const LONGEST_OVER_PX = 2048;
 const OVER_FLOOR_PX = 0.6;
 /** Where a pointer over the sky is taken to be: off the map, where no tool has anything to do. */
 const OFF_THE_MAP = { x: -1e6, y: -1e6 };
+/** How small text is typed at most on a map seen from afar, as a share of its size on the map, for it to be read at all. */
+const LEAST_TEXT_SCALE = 0.5;
 /** How many times nearer a press of the button brings a map seen in three dimensions. */
 const BUTTON_ZOOM_BY = 1.3;
 /** How far a notch of the wheel turns what is held, in degrees, and how much larger or smaller it makes it with Shift. */
 const WHEEL_TURN_DEG = 15;
 const WHEEL_SIZE_BY = 1.1;
+/** How many times nearer a notch of the wheel brings the map with an empty hand. */
+const WHEEL_ZOOM_BY = 1.1;
 /** The margin round the map in the view, as the stage pads it. */
 const STAGE_MARGIN_PX = 40;
 /**
@@ -211,7 +220,7 @@ export function lineKindSvgMarkup(kind: LineKind): string {
     '(keydown)': 'onKeyDown($event)',
     '(keyup)': 'onKeyUp($event)',
   },
-  providers: [MapEditorState, MapEditorThings, MapEditorFilesService, MapEditorScene3d],
+  providers: [MapEditorState, MapEditorThings, MapEditorFilesService, MapEditorDraftsService, MapEditorScene3d],
   imports: [
     KeepTouchDirective,
     FormsModule,
@@ -233,6 +242,7 @@ export class MapEditorPanelComponent {
   protected readonly things = inject(MapEditorThings);
   private readonly files = inject(MapEditorFilesService);
   protected readonly scene3d = inject(MapEditorScene3d);
+  protected readonly drafts = inject(MapEditorDraftsService);
 
   /** Whether the map is seen in three dimensions, as it will stand on the table, or from straight above. */
   protected readonly in3d = signal(false);
@@ -244,6 +254,16 @@ export class MapEditorPanelComponent {
     this.state.sceneTick();
     const { cellPx } = this.state.current;
     return (x: number, y: number, z: number) => view.placeOf(x * cellPx, y * cellPx, z * cellPx);
+  });
+  /** Where the text being typed shows on the ground in three dimensions, and how large. */
+  protected readonly textIn3d = computed(() => {
+    const [editing, placeOf] = [this.editingText(), this.placeIn3d()];
+    if (!editing || !placeOf) return null;
+    const { cellPx } = this.state.current;
+    const [x, y] = [editing.x / cellPx, editing.y / cellPx];
+    const height = this.scene3d.heightAt()(x, y);
+    const [at, along] = [placeOf(x, y, height), placeOf(x + 1, y, height)];
+    return { ...at, scale: Math.max(LEAST_TEXT_SCALE, Math.hypot(along.x - at.x, along.y - at.y) / cellPx) };
   });
   /** What is laid over the floor in three dimensions while the map is worked on, and how often it was drawn. */
   protected readonly over3d = signal<Table3dFloorCanvas | null>(null);
@@ -433,6 +453,8 @@ export class MapEditorPanelComponent {
   protected readonly busy = signal(false);
   protected readonly notice = transientSignal('', 2500);
   protected readonly errorNotice = transientSignal('', 2500);
+  /** What takes the map just put out back off the table, for as long as the notice of it offers to. */
+  protected readonly offersTakeBack = transientSignal<(() => void) | null>(null, 8000);
   protected readonly exportScale = signal(1);
 
   protected readonly isGameMaster = computed(() => this.rolePermission.isGameMaster());
@@ -497,8 +519,14 @@ export class MapEditorPanelComponent {
       return width;
     });
     this.destroyRef.onDestroy(stopMeasuring);
-    this.destroyRef.onDestroy(() => this.following?.abort());
+    this.destroyRef.onDestroy(() => {
+      this.following?.abort();
+      this.fingers.destroy();
+    });
     queueMicrotask(() => (this.panelService.title = this.t('feature.mapEditor.title')));
+    // What is kept on this device is there again the next time, so only what could not be is asked about.
+    this.panelService.mayClose = () =>
+      this.drafts.kept() !== 'refused' || this.confirm.ask(this.t('feature.mapEditor.kept.closeAnyway'));
     effect(() => {
       this.state.sceneTick();
       this.images.tick();
@@ -515,6 +543,17 @@ export class MapEditorPanelComponent {
   private async takeUpTable(): Promise<void> {
     if (!this.state.isUntouched) return;
     if ((await this.files.bringInTable(() => Promise.resolve(true))) === 'done') this.fitToView(1);
+    if (await this.drafts.takeUp()) this.fitToView(1);
+  }
+
+  /** Goes on with the map put by that the reader was offered, in place of the table as it was read. */
+  protected async takeOffered(): Promise<void> {
+    await this.drafts.takeOffered();
+    this.fitToView(1);
+  }
+
+  protected draftTime({ savedAt }: MapDraft): string {
+    return formatSnapshotSavedAt(savedAt);
   }
 
   /** Whether the map is shown as large as the view holds it whole, until it is zoomed by hand. */
@@ -752,12 +791,18 @@ export class MapEditorPanelComponent {
   protected turnByKnob(press: PointerEvent): void {
     press.preventDefault();
     this.handling.set(true);
+    const [thing] = this.things.picked();
+    if (this.in3d() && thing) {
+      const foot = (thing.lift + this.scene3d.liftOf()(thing)) * this.state.current.cellPx;
+      this.level = () => foot;
+    }
     this.follow(
       press,
       (event) => this.things.face(this.toSpot(event), event.altKey),
       () => {
         this.things.letGo();
         this.handling.set(false);
+        this.level = null;
       }
     );
   }
@@ -797,11 +842,31 @@ export class MapEditorPanelComponent {
   }
 
   private toScene(event: PointerEvent): { x: number; y: number } {
-    if (this.in3d()) return this.view3d()?.floorUnder(event) ?? OFF_THE_MAP;
+    if (this.in3d()) {
+      const view = this.view3d();
+      return (this.level ? view?.levelUnder(event, this.level()) : view?.groundUnder(event)) ?? OFF_THE_MAP;
+    }
     const canvas = this.board()!.nativeElement;
     const rect = canvas.getBoundingClientRect();
     const zoom = this.state.zoom();
     return { x: (event.clientX - rect.left) / zoom, y: (event.clientY - rect.top) / zoom };
+  }
+
+  /**
+   * How high over the board the hand goes that carries or turns a thing in three dimensions, in map pixels: as
+   * high as it took hold of it, over the ground the thing has come to, so that the thing stays under the pointer.
+   * Null for a hand that goes over the ground itself.
+   */
+  private level: (() => number) | null = null;
+
+  /** The level of a hand that took hold of a thing so high over the board, for as long as it has it. */
+  private levelHeldAt(id: string, heightPx: number): () => number {
+    const liftNow = () => {
+      const thing = this.things.all().find((one) => one.id === id);
+      return thing ? this.scene3d.liftOf()(thing) * this.state.current.cellPx : 0;
+    };
+    const lifted = liftNow();
+    return () => heightPx + liftNow() - lifted;
   }
 
   /** Puts the map to be seen in three dimensions, or from straight above, with the tool and what is picked as they are. */
@@ -812,8 +877,29 @@ export class MapEditorPanelComponent {
     this.in3d.set(on);
   }
 
+  /** Which of the fingers over the map are for the tool in hand, and which hold the view. */
+  private readonly fingers = new MapEditorFingers(inject(DOCUMENT), {
+    press: (down) => (this.in3d() ? this.press3d(down) : this.press2d(down)),
+    view: (move) => this.followFingers(move),
+  });
+
+  /** Moves the view as the fingers holding it go; see {@link MapEditorView3dComponent.followFingers} for how in three dimensions. */
+  private followFingers(move: FingersMove): void {
+    if (this.in3d()) return this.view3d()?.followFingers(move);
+    if (move.by !== 1) this.zoomAt(move.to, move.by);
+    const stage = this.stage()?.nativeElement;
+    if (!stage) return;
+    stage.scrollLeft -= move.to.x - move.from.x;
+    stage.scrollTop -= move.to.y - move.from.y;
+  }
+
   /** A press on the map in three dimensions: for the view with the right or the middle button, and otherwise for the tool. */
   protected onPress3d(event: PointerEvent): void {
+    if (event.pointerType === 'touch') this.fingers.down(event);
+    else this.press3d(event);
+  }
+
+  private press3d(event: PointerEvent): void {
     const view = this.view3d();
     if (!view) return;
     if (view.isForView(event) || (event.button === 0 && this.spacePan())) {
@@ -836,8 +922,13 @@ export class MapEditorPanelComponent {
   }
 
   protected onPointerDown(event: PointerEvent): void {
+    if (event.pointerType === 'touch') this.fingers.down(event);
+    else this.press2d(event);
+  }
+
+  private press2d(event: PointerEvent): void {
     const canvas = this.board()!.nativeElement;
-    if (event.button === 1 || (event.button === 0 && this.spacePan())) {
+    if (event.button === 1 || event.button === 2 || (event.button === 0 && this.spacePan())) {
       event.preventDefault();
       capturePointer(canvas, event.pointerId);
       this.panning.set(true);
@@ -863,12 +954,44 @@ export class MapEditorPanelComponent {
   private pressThings(event: PointerEvent): boolean {
     const { x, y } = this.toScene(event);
     const drawn = () => this.state.hitTest(x, y) !== null || this.pointer.holdsHandleAt({ x, y });
-    const sight = this.in3d() ? this.view3d()?.sightOf(event) : undefined;
-    const thing = sight ? thingAlong(this.things.all(), sight, this.state.current.cellPx) : undefined;
-    if (!this.hands.down(this.toSpot(event), this.keysOf(event), drawn, thing)) return false;
+    const keys = this.keysOf(event);
+    const seen = this.in3d() ? this.thingSeen(event) : undefined;
+    if (
+      !this.hands.down(
+        seen?.at ?? this.toSpot(event),
+        keys,
+        drawn,
+        seen === undefined ? undefined : (seen?.thing ?? null)
+      )
+    ) {
+      return false;
+    }
+    if (seen && this.hands.isCarrying()) {
+      // Carried off with Alt it is a copy of the thing that goes with the hand, standing just where the thing does.
+      const held = this.things.picked().find((one) => one.x === seen.thing.x && one.y === seen.thing.y) ?? seen.thing;
+      this.level = this.levelHeldAt(held.id, seen.heightPx);
+    }
     this.state.selection.set(null);
     this.handling.set(true);
     return true;
+  }
+
+  /** The thing a pointer is over in three dimensions, and the point of it, in cells and over the board; null for none. */
+  private thingSeen(event: PointerEvent): { thing: SceneThing; at: MapSpot; heightPx: number } | null {
+    const view = this.view3d();
+    if (!view) return null;
+    const { cellPx } = this.state.current;
+    const sight = view.sightOf(event);
+    const liftOf = this.scene3d.liftOf();
+    const ground = view.groundUnder(event)?.along;
+    const met = thingAlong(this.things.all(), sight, cellPx, (thing) => liftOf(thing) * cellPx, ground);
+    if (!met) return null;
+    const { origin, direction } = sight;
+    const at = {
+      x: (origin.x + direction.x * met.along) / cellPx,
+      y: (origin.y + direction.y * met.along) / cellPx,
+    };
+    return { thing: met.thing, at, heightPx: origin.z + direction.z * met.along };
   }
 
   protected onPointerMove(event: PointerEvent): void {
@@ -898,6 +1021,7 @@ export class MapEditorPanelComponent {
       return;
     }
     this.handling.set(false);
+    this.level = null;
     // What was held by a finger goes back once it is set down, for the next touch to take hold of things again.
     if (event.pointerType === 'touch' && this.things.inHand()) this.things.hold(null);
     if (this.hands.up()) return;
@@ -1125,11 +1249,16 @@ export class MapEditorPanelComponent {
       else this.things.turn(by * WHEEL_TURN_DEG);
       return;
     }
-    if (!(event.ctrlKey || event.metaKey)) return;
+    if (this.in3d()) return;
     event.preventDefault();
+    const by = event.deltaY || event.deltaX;
+    if (by !== 0) this.zoomAt({ x: event.clientX, y: event.clientY }, by < 0 ? WHEEL_ZOOM_BY : 1 / WHEEL_ZOOM_BY);
+  }
+
+  /** Zooms the map seen from above by as many times, with what shows at a point of the page staying there. */
+  private zoomAt(at: { readonly x: number; readonly y: number }, by: number): void {
     const before = this.state.zoom();
-    const delta = event.deltaY < 0 ? 1.1 : 1 / 1.1;
-    const after = clamp(before * delta, MIN_ZOOM, MAX_ZOOM);
+    const after = clamp(before * by, MIN_ZOOM, MAX_ZOOM);
     if (after === before) return;
     const container = this.stage()?.nativeElement;
     const canvas = this.board()?.nativeElement;
@@ -1141,14 +1270,14 @@ export class MapEditorPanelComponent {
     const containerRect = container.getBoundingClientRect();
     const offsetX = canvasRect.left - containerRect.left + container.scrollLeft;
     const offsetY = canvasRect.top - containerRect.top + container.scrollTop;
-    const sceneX = (event.clientX - canvasRect.left) / before;
-    const sceneY = (event.clientY - canvasRect.top) / before;
+    const sceneX = (at.x - canvasRect.left) / before;
+    const sceneY = (at.y - canvasRect.top) / before;
     this.applyZoom(after);
     const scene = this.state.current;
     canvas.style.width = sceneWidthPx(scene) * after + 'px';
     canvas.style.height = sceneHeightPx(scene) * after + 'px';
-    container.scrollLeft = offsetX + sceneX * after - (event.clientX - containerRect.left);
-    container.scrollTop = offsetY + sceneY * after - (event.clientY - containerRect.top);
+    container.scrollLeft = offsetX + sceneX * after - (at.x - containerRect.left);
+    container.scrollTop = offsetY + sceneY * after - (at.y - containerRect.top);
   }
 
   private applyZoom(z: number, fitting = false): void {
@@ -1272,9 +1401,11 @@ export class MapEditorPanelComponent {
     const input = event.target as HTMLInputElement;
     const file = input.files?.[0];
     input.value = '';
-    if (!file) return;
-    if (await this.files.open(file)) this.fitToView(1);
-    else this.errorNotice.show(this.t('feature.mapEditor.actions.loadError'));
+    if (!file || !(await this.mayLoseMap('loadConfirm'))) return;
+    if (await this.files.open(file)) {
+      await this.drafts.beginAnew();
+      this.fitToView(1);
+    } else this.errorNotice.show(this.t('feature.mapEditor.actions.loadError'));
   }
 
   protected async saveImage(): Promise<void> {
@@ -1300,6 +1431,7 @@ export class MapEditorPanelComponent {
     );
     if (result === 'noTable') this.errorNotice.show(this.t('feature.mapEditor.actions.importTableNoTable'));
     if (result === 'done') {
+      await this.drafts.beginAnew();
       this.fitToView(1);
       this.notice.show(this.t('feature.mapEditor.actions.importTableDone'));
     }
@@ -1321,9 +1453,14 @@ export class MapEditorPanelComponent {
   protected async newMap(): Promise<void> {
     this.fileMenuOpen.set(false);
     if (!this.state.isUntouched && !(await this.confirm.ask(this.t('feature.mapEditor.actions.newMapConfirm')))) return;
-    const { cols, rows, cellPx } = this.state.current;
-    this.state.newScene(cols, rows, cellPx, 'transparent');
+    this.files.begin();
+    await this.drafts.beginAnew();
     this.fitToView(1);
+  }
+
+  /** Asks, where the map holds anything the table was not given, whether it may be lost. */
+  private async mayLoseMap(asking: string): Promise<boolean> {
+    return this.drafts.waiting() < 1 || this.confirm.ask(this.t(`feature.mapEditor.actions.${asking}`));
   }
 
   /** Puts the map out on the table: what stands on it, what is painted for what it does, and its floor where it changed. */
@@ -1331,9 +1468,7 @@ export class MapEditorPanelComponent {
     if (this.busy()) return;
     this.busy.set(true);
     try {
-      if (this.reportFunctionApply(await this.files.putOut(this.exportScale()))) {
-        this.notice.show(this.t('feature.mapEditor.actions.putOutDone'));
-      }
+      if (this.reportFunctionApply(await this.files.putOut(this.exportScale()))) this.saidPutOut('putOutDone');
     } catch {
       this.errorNotice.show(this.t('feature.mapEditor.actions.exportError'));
     } finally {
@@ -1341,14 +1476,26 @@ export class MapEditorPanelComponent {
     }
   }
 
+  /** Says the table was given the map, and offers to take it back for a while. */
+  private saidPutOut(done: string): void {
+    this.drafts.resumed.set(null);
+    this.notice.show(this.t(`feature.mapEditor.actions.${done}`));
+    this.offersTakeBack.show(this.files.takeBack);
+  }
+
+  protected takeBackPutOut(): void {
+    const takeBack = this.offersTakeBack();
+    this.offersTakeBack.clear();
+    this.notice.clear();
+    takeBack?.();
+  }
+
   protected async applyFunctionsOnly(): Promise<void> {
     this.fileMenuOpen.set(false);
     if (this.busy()) return;
     this.busy.set(true);
     try {
-      if (this.reportFunctionApply(await this.files.applyFunctions())) {
-        this.notice.show(this.t('feature.mapEditor.actions.applyFunctionsDone'));
-      }
+      if (this.reportFunctionApply(await this.files.applyFunctions())) this.saidPutOut('applyFunctionsDone');
     } finally {
       this.busy.set(false);
     }
@@ -1360,8 +1507,7 @@ export class MapEditorPanelComponent {
     this.busy.set(true);
     try {
       const applied = await this.files.layOnTable(this.exportScale());
-      if (applied) this.reportFunctionApply(applied);
-      this.notice.show(this.t('feature.mapEditor.actions.setTableDone'));
+      if (applied === null || this.reportFunctionApply(applied)) this.saidPutOut('setTableDone');
     } catch {
       this.errorNotice.show(this.t('feature.mapEditor.actions.exportError'));
     } finally {

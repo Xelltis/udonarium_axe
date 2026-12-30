@@ -961,6 +961,12 @@ export class PanelService {
     this.frame?.bringForward(this);
   }
 
+  /**
+   * Asked before the reader closes the panel by hand, for one that would lose something with it; it is closed
+   * at once where this is not given. What else puts the panel away does not ask.
+   */
+  mayClose: (() => boolean | Promise<boolean>) | null = null;
+
   /** Told when the panel changes frames, which is what folding it into another one does. */
   attachTo(frame: PanelFrame): void {
     this.frame = frame;

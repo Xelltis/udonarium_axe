@@ -1,6 +1,7 @@
 import { computed, DestroyRef, inject, Injectable, Injector, signal } from '@angular/core';
 import type { TableHistoryEngine } from '@axe/application/tabletop/history/table-history-engine';
 import type { GameObject } from '@axe/core/sync/game-object';
+import type { StepDirection } from '@axe/core/sync/object-journal';
 import { trackLazyLoad } from '@axe/core/util/lazy-loads';
 
 /** An action going on by itself, as a piece walking, until it is ended; see {@link TableHistoryService.follow}. */
@@ -97,6 +98,14 @@ export class TableHistoryService {
    */
   takingBack(): (() => void) | null {
     return this.engine()?.takingBack() ?? null;
+  }
+
+  /**
+   * Has `heard` told each time the action being kept now is taken back or made again, for what keeps count of
+   * what it did to follow. Nothing is told where none is being kept.
+   */
+  whenReverted(heard: (direction: StepDirection) => void): void {
+    this.engine()?.whenReverted(heard);
   }
 
   /**

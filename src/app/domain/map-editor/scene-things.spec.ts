@@ -1,7 +1,9 @@
 import { createScene, type MapScene } from '@axe/domain/map-editor/scene';
 import {
   blockOfThing,
+  caughtUp,
   laidByPlan,
+  laidFoundAgain,
   type LaidThings,
   planThings,
   type SceneThing,
@@ -238,5 +240,79 @@ describe('a map with things set down on it', () => {
     const { placement: _placement, altitude: _altitude, ...plain } = DEFAULT_FUNCTION_SPEC.terrain;
     expect(back.things![1]).toEqual({ id: 'z', x: 2, y: 3, width: 1, depth: 1, turn: 0, lift: 0, look: plain });
     expect(Object.keys(back.laid!)).toEqual(['t1']);
+  });
+});
+
+/** The same blocks as a room read from a file has them: each under another identifier, its bundled model as the file held. */
+function asReadAgain(blocks: readonly TerrainBlock[]): TerrainBlock[] {
+  return blocks.map((one) => ({
+    ...one,
+    identifier: `again-${one.identifier}`,
+    spec: { ...one.spec, model: one.spec.model && 'held-file' },
+  }));
+}
+
+describe('laidFoundAgain()', () => {
+  it('knows the blocks of a room read from a file by where they stand and how they look', () => {
+    const blocks = [
+      block({ identifier: 'a' }, { model: 'chest' }),
+      block({ identifier: 'b', col: 6 }),
+      block({ identifier: 'c', col: 9 }),
+    ];
+    const { laid } = read(...blocks);
+    const [chest, crate] = asReadAgain(blocks);
+
+    const found = laidFoundAgain(laid, [chest, { ...crate, col: 7 }], GRID);
+
+    expect(Object.fromEntries(Object.entries(found).map(([id, { identifier }]) => [id, identifier]))).toEqual({
+      t1: 'again-a',
+    });
+  });
+
+  it('keeps a block that stands there still, wherever it was moved, and gives no block to two things', () => {
+    const { laid } = read(block({ identifier: 'a' }), block({ identifier: 'b' }));
+    const found = laidFoundAgain(laid, [block({ identifier: 'a', col: 9 }), block({ identifier: 'x' })], GRID);
+    expect(Object.values(found).map(({ identifier }) => identifier)).toEqual(['a', 'x']);
+  });
+});
+
+describe('caughtUp()', () => {
+  const chest = block({ identifier: 'chest' });
+  const crate = block({ identifier: 'crate', col: 6 });
+  const barrel = block({ identifier: 'barrel', col: 9 });
+
+  function standingNow(...blocks: TerrainBlock[]) {
+    let count = 0;
+    return thingsOfBlocks(blocks, GRID, () => `now${++count}`);
+  }
+
+  it('takes what was moved, taken away and put on the table since into a map nobody changed', () => {
+    const { things, laid } = read(chest, crate);
+    const now = caughtUp(things, laid, standingNow({ ...chest, col: 3 }, barrel));
+
+    expect(now.things.map(({ id, x }) => [id, x])).toEqual([
+      ['t1', 3.5],
+      ['now2', 9.5],
+    ]);
+    const plan = planThings(now.things, now.laid, [{ ...chest, col: 3 }, barrel], GRID);
+    expect(plan).toEqual({ add: [], change: [], found: [], remove: [] });
+  });
+
+  it('keeps what was changed, set down and taken away in the map, and lays just that', () => {
+    const { things, laid } = read(chest, crate, barrel);
+    const moved = { ...things[0], x: 14.5, group: 'pair' };
+    const made: SceneThing = { ...things[0], id: 'made', x: 1.5 };
+    const now = caughtUp([moved, things[2], made], laid, standingNow(chest, crate, barrel));
+
+    const plan = planThings(now.things, now.laid, [chest, crate, barrel], GRID);
+    expect(plan.change.map(({ identifier }) => identifier)).toEqual(['chest']);
+    expect(plan.add.map(({ key }) => key)).toEqual(['made']);
+    expect(plan.remove).toEqual(['crate']);
+  });
+
+  it('lays a thing changed in the map anew where its block is gone from the table', () => {
+    const { things, laid } = read(chest);
+    const now = caughtUp([{ ...things[0], turn: 90 }], laid, standingNow());
+    expect(planThings(now.things, now.laid, [], GRID).add).toHaveLength(1);
   });
 });

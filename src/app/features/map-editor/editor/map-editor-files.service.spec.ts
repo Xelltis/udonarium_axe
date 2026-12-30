@@ -1,6 +1,7 @@
 import { TestBed } from '@angular/core/testing';
 import { BundledModelIntakeService } from '@axe/application/tabletop/bundled-model-intake.service';
 import { FunctionalPaintService } from '@axe/application/tabletop/functional-paint.service';
+import { ImageFile } from '@axe/core/storage/image-file';
 import { createScene } from '@axe/domain/map-editor/scene';
 import { serializeScene } from '@axe/domain/map-editor/serialize';
 import { TableSnapshot } from '@axe/domain/map-editor/table-import';
@@ -72,16 +73,16 @@ describe('MapEditorFilesService', () => {
   it('puts a map out without painting its floor afresh, unless the floor was changed since', async () => {
     vi.spyOn(paint, 'snapshot').mockReturnValue(table({ floorImageIdentifier: 'forest' }));
     vi.spyOn(paint, 'apply').mockReturnValue(new Map());
-    const laid = vi.spyOn(files, 'layOnTable').mockResolvedValue('done');
+    const baked = vi.spyOn(files, 'bake').mockResolvedValue(ImageFile.createEmpty('baked'));
     await files.bringInTable(() => Promise.resolve(true));
 
     await expect(files.putOut(1)).resolves.toBe('done');
-    expect(laid).not.toHaveBeenCalled();
+    expect(baked).not.toHaveBeenCalled();
 
     state.paintCell(1, 1);
     await files.putOut(2);
     await files.putOut(2);
-    expect(laid.mock.calls).toEqual([[2]]);
+    expect(baked.mock.calls).toEqual([[2]]);
   });
 
   it('paints the floor of a map begun anew, and goes on doing so until it is laid', async () => {

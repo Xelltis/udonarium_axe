@@ -402,8 +402,8 @@ export class FunctionalPaintService {
   }
 
   /**
-   * Lays what was painted on the table, making and unmaking only the blocks the plan names. It is not
-   * taken back as a hand's doing is: the editor lays it again as it was painted before.
+   * Lays what was painted on the table, making and unmaking only the blocks the plan names. Whether it can
+   * be taken back is for whoever has it done to say (`TableHistoryService`).
    *
    * Answers which block each of the things added was made as, by the key it was asked for under, or
    * null where there is no table to lay anything on.
@@ -415,18 +415,16 @@ export class FunctionalPaintService {
     const made = new Map<string, string>();
     const grid = cellGridOf(table.width, table.height, table.gridSize, table.gridType);
 
-    GameObject.unwatched(() =>
-      GameObject.batch(() => {
-        this.closeCells(table, grid, plan.blocked);
-        this.layTerrain(table, grid, plan);
-        this.layThings(table, grid, plan, made);
-        this.layMasks(table, grid, plan);
-        this.layTriggers(table, plan);
-        this.layMoveCosts(table, plan);
-        this.layAmbiences(table, grid, plan);
-        this.layGround(table, plan);
-      })
-    );
+    GameObject.batch(() => {
+      this.closeCells(table, grid, plan.blocked);
+      this.layTerrain(table, grid, plan);
+      this.layThings(table, grid, plan, made);
+      this.layMasks(table, grid, plan);
+      this.layTriggers(table, plan);
+      this.layMoveCosts(table, plan);
+      this.layAmbiences(table, grid, plan);
+      this.layGround(table, plan);
+    });
     return made;
   }
 

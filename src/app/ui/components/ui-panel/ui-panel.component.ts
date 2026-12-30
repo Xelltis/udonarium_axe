@@ -732,7 +732,8 @@ export class UIPanelComponent implements PanelFrame, PanelDropFrame, PanelTabsFr
 
   /** Closes the panel in the tab at `index`, as the tab's close button does; nothing for a bad index. */
   closeTabAt(index: number): void {
-    this.tabs()[index]?.panel.close();
+    const panel = this.tabs()[index]?.panel;
+    if (panel) this.closeOnceLet([panel], () => panel.close());
   }
 
   /** A name taken hold of; see {@link PanelFrameDrag.tabGrabbed}. */
@@ -1340,7 +1341,24 @@ export class UIPanelComponent implements PanelFrame, PanelDropFrame, PanelTabsFr
    * A frame holding tabs goes with all of them; one with none closes its own panel.
    */
   close() {
-    if (this.tabs().length > 0) this.self?.destroy();
-    else this.panelService.close();
+    const tabs = this.tabs();
+    if (tabs.length > 0) {
+      this.closeOnceLet(
+        tabs.map(({ panel }) => panel),
+        () => this.self?.destroy()
+      );
+    } else {
+      this.closeOnceLet([this.panelService], () => this.panelService.close());
+    }
+  }
+
+  /** Closes panels at once, or, where any of them asks first (see `PanelService.mayClose`), once each has let it. */
+  private closeOnceLet(panels: readonly PanelService[], close: () => void): void {
+    const asking = panels.flatMap(({ mayClose }) => (mayClose ? [mayClose] : []));
+    if (asking.length < 1) return close();
+    void (async () => {
+      for (const mayClose of asking) if (!(await mayClose())) return;
+      close();
+    })();
   }
 }

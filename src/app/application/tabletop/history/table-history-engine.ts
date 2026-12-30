@@ -94,6 +94,8 @@ export class TableHistoryEngine {
   /** What the first of that is to take back, which still goes on; null for nothing to wait for. */
   private awaited: GoingAction | null = null;
   private quietDepth = 0;
+  /** Who is told as an action is taken back or made again, by the order it began in. */
+  private readonly toldOf = new Map<number, (direction: StepDirection) => void>();
   /** The field the last action wrote in, which more written in it goes with; null once it was left. */
   private lastField: object | null = null;
   private roomId = getPeerContext()?.roomId ?? '';
@@ -205,6 +207,12 @@ export class TableHistoryEngine {
     };
   }
 
+  /** Has `heard` told each time the action being kept now is taken back or made again, for as long as it can be. */
+  whenReverted(heard: (direction: StepDirection) => void): void {
+    const recording = this.working.at(-1) ?? this.hand?.recording;
+    if (recording && this.quietDepth < 1) this.toldOf.set(recording.order, heard);
+  }
+
   mayRevert(): boolean {
     return !this.modal.isShow && !this.overlayMode.active() && !isNetworkIsolated();
   }
@@ -233,6 +241,7 @@ export class TableHistoryEngine {
     this.lastField = null;
     this.done.set([]);
     this.undone.set([]);
+    this.toldOf.clear();
   }
 
   /** Does what the reader has asked for in turn, until it comes to taking back what still goes on. */
@@ -323,6 +332,9 @@ export class TableHistoryEngine {
     this.lastField = actions === earlier ? null : field;
     this.done.set([...actions].sort((a, b) => a.order - b.order).slice(-TABLE_HISTORY_LENGTH));
     this.undone.set([]);
+    for (const told of this.toldOf.keys()) {
+      if (told !== order && !this.done().some((one) => one.order === told)) this.toldOf.delete(told);
+    }
     if (action.summary.kind === 'delete' && step.lost < 1) this.offerBack(action);
   }
 
@@ -351,7 +363,10 @@ export class TableHistoryEngine {
     from.update((actions) => actions.filter((one) => one !== action));
     const outcome = this.journal.revert(action.step, direction, (object) => this.permission.canHandle(object));
     const reverted = { ...action, step: outcome.step };
-    if (outcome.done > 0) to.update((actions) => [...actions, reverted]);
+    if (outcome.done > 0) {
+      to.update((actions) => [...actions, reverted]);
+      this.toldOf.get(action.order)?.(direction);
+    }
     this.tell(reverted, direction, outcome.done, outcome.left);
   }
 

@@ -2,9 +2,9 @@
   #box
   contenteditable="true"
   class="absolute m-0 box-border border-0 bg-[rgba(127,127,127,0.12)] p-0 outline-1 outline-(--ui-accent) outline-dashed"
-  [style.left.px]="editing().x * state.zoom()"
-  [style.top.px]="editing().y * state.zoom()"
-  [style.font-size.px]="state.fontSize() * state.zoom()"
+  [style.left.px]="place().x"
+  [style.top.px]="place().y"
+  [style.font-size.px]="state.fontSize() * place().scale"
   [style.font-weight]="state.textBold() ? 'bold' : 'normal'"
   [style.font-style]="state.textItalic() ? 'italic' : 'normal'"
   [style.font-family]="'sans-serif'"

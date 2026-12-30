@@ -1,4 +1,5 @@
 import { signal } from '@angular/core';
+import type { SceneThing } from '@axe/domain/map-editor/scene-things';
 import type { MapSpot } from '@axe/domain/map-editor/thing-hands';
 import type { MapEditorThings } from '@axe/features/map-editor/editor/map-editor-things';
 
@@ -31,7 +32,12 @@ export class MapEditorThingHands {
    * or, once nothing else was there to press (`onBareGround`), starts a box over the things to pick.
    * Seen aslant, the thing pressed is not the one over the floor there, and is told apart (`thing`).
    */
-  down(at: MapSpot, keys: HandKeys, onBareGround: () => boolean, thing = this.things.at(at)): boolean {
+  down(
+    at: MapSpot,
+    keys: HandKeys,
+    onBareGround: () => boolean,
+    thing: SceneThing | null = this.things.at(at)
+  ): boolean {
     if (this.things.inHand()) {
       this.things.bring(at, keys.free);
       this.things.setDown();
@@ -49,6 +55,11 @@ export class MapEditorThingHands {
     if (onBareGround()) return false;
     this.hold = { kind: 'band', from: at, had: keys.adding ? this.things.pickedNow() : new Set() };
     return true;
+  }
+
+  /** Whether what was begun carries things about the map. */
+  isCarrying(): boolean {
+    return this.hold?.kind === 'carry';
   }
 
   /** Goes on with what was begun, or shows where what is held would be set down. */

@@ -7090,7 +7090,8 @@
         "newMapConfirm": "要放棄正在編輯的內容，開始新的地圖嗎？",
         "putOut": "放到桌面",
         "putOutHint": "將放置的物件與塗繪的功能放到桌面。只有更改過地面圖時才會重新繪製",
-        "putOutDone": "已放到桌面"
+        "putOutDone": "已放到桌面",
+        "loadConfirm": "要放棄正在編輯的內容，開啟這個檔案嗎？"
       },
       "status": {
         "cell": "第{{col}}欄、第{{row}}列"
@@ -7361,6 +7362,20 @@
         "hint2d": "2D：從正上方編輯（Q）",
         "hint3d": "3D：以放到桌面後的樣子編輯。按住右鍵拖曳環視，滾輪拉近（Q）",
         "unavailable": "此瀏覽器無法繪製3D。請使用2D編輯"
+      },
+      "kept": {
+        "waiting": "{{count}}處變更尚未放到桌面",
+        "kept": "已儲存在此裝置",
+        "refused": "無法儲存在此裝置",
+        "refusedHint": "瀏覽器不允許儲存，或空間不足。關閉後，尚未放到桌面的變更會遺失",
+        "allOut": "與桌面一致",
+        "resumed": "已從{{at}}的進度繼續",
+        "readTable": "重新讀入桌面",
+        "offered": "這張桌面有{{at}}未完成的地圖",
+        "goOn": "繼續編輯",
+        "discard": "捨棄",
+        "takeBack": "復原",
+        "closeAnyway": "尚未放到桌面的變更無法儲存在此裝置，關閉後會遺失。要關閉嗎？"
       }
     },
     "mapImport": {

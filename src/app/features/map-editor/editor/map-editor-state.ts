@@ -626,7 +626,7 @@ export class MapEditorState {
 
   /** Whether the scene is still as new, which is when reading a table over it costs nothing. */
   get isUntouched(): boolean {
-    return this.scene.layers.length === 0 && !this.canUndo();
+    return this.scene.layers.length === 0 && !this.scene.things?.length && !this.canUndo();
   }
 
   /** Opens a scene for editing, clearing the history, the active layer and the selection. */

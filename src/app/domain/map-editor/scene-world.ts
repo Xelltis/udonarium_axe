@@ -64,6 +64,16 @@ export function sceneGroundOf(scene: MapScene): GroundSurface {
   return groundSurfaceOf(sceneReliefChunks(scene));
 }
 
+/** How far the ground lifts a thing standing on it, in cells, by the same sum the block it is on the table is lifted by. */
+export function groundLiftOfThing({ x, y, width, depth, turn }: SceneThing, ground: GroundSurface): number {
+  return groundLiftOfBlock(ground, 1, {
+    location: { x: x - width / 2, y: y - depth / 2 },
+    width,
+    depth,
+    rotate: turn,
+  });
+}
+
 /**
  * A map as a table it was laid on would be drawn: its board wearing the floor painted for it over the
  * ground as it is shaped, and on it the things set down and what is painted to stand there, each by the

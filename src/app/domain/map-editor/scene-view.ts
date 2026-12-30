@@ -70,6 +70,11 @@ export function viewTurned(view: TableCameraView, layout: TableLayout, dx: numbe
   }));
 }
 
+/** The view turned by so many degrees clockwise about what a point of it shows, as two fingers twist it. */
+export function viewTwisted(view: TableCameraView, layout: TableLayout, at: ViewPoint, deg: number): TableCameraView {
+  return holding(view, layout, at, (now) => ({ ...now, rotateZ: now.rotateZ + deg }));
+}
+
 /** The view slid so that the point of the floor a hand took hold of goes along with it. */
 export function viewSlid(view: TableCameraView, layout: TableLayout, held: ViewPoint, to: ViewPoint): TableCameraView {
   return bringing(view, layout, held, to);

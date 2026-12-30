@@ -54,6 +54,23 @@ describe('UIPanelComponent', () => {
     expect(component).toBeTruthy();
   });
 
+  it('closes at once, or once a panel that would lose something with it lets it', async () => {
+    const close = vi.spyOn(component.panelService, 'close').mockImplementation(() => {});
+    component.close();
+    expect(close).toHaveBeenCalledTimes(1);
+
+    const mayClose = vi.fn(() => Promise.resolve(false));
+    component.panelService.mayClose = mayClose;
+    component.close();
+    await Promise.resolve();
+    expect(mayClose).toHaveBeenCalledTimes(1);
+    expect(close).toHaveBeenCalledTimes(1);
+
+    mayClose.mockResolvedValue(true);
+    component.close();
+    await vi.waitFor(() => expect(close).toHaveBeenCalledTimes(2));
+  });
+
   describe('the buttons the content puts in the bar', () => {
     function controls(): HTMLButtonElement[] {
       return [...fixture.nativeElement.querySelectorAll('.material-icons')]

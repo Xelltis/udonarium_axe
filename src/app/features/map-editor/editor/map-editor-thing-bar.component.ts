@@ -1,4 +1,5 @@
 import { ChangeDetectionStrategy, Component, computed, inject, input, output } from '@angular/core';
+import type { SceneThing } from '@axe/domain/map-editor/scene-things';
 import { MapEditorState } from '@axe/features/map-editor/editor/map-editor-state';
 import { MapEditorThings } from '@axe/features/map-editor/editor/map-editor-things';
 import { TranslocoModule } from '@jsverse/transloco';
@@ -33,6 +34,8 @@ export class MapEditorThingBarComponent {
   readonly carrying = input(false);
   /** Where a point over the map shows, for a map not drawn from straight above: given in cells, its height last. */
   readonly placeOf = input<((x: number, y: number, z: number) => { x: number; y: number }) | null>(null);
+  /** How far the ground lifts a thing where it stands, in cells, on a map not drawn from straight above. */
+  readonly liftOf = input<(thing: SceneThing) => number>(() => 0);
   /** A pointer taking hold of the knob, which goes on to turn the thing by where it is dragged. */
   readonly knobTaken = output<PointerEvent>();
 
@@ -57,7 +60,8 @@ export class MapEditorThingBarComponent {
     const px = this.pxPerCell();
     const seenAt = this.placeOf();
     if (seenAt) {
-      const tops = picked.map(({ x, y, lift, look }) => seenAt(x, y, lift + look.height));
+      const liftOf = this.liftOf();
+      const tops = picked.map((thing) => seenAt(thing.x, thing.y, thing.lift + liftOf(thing) + thing.look.height));
       const across = tops.map(({ x }) => x);
       const y = Math.min(...tops.map((top) => top.y)) - OVER_PX - BAR_PX;
       return { x: (Math.min(...across) + Math.max(...across)) / 2, y: Math.max(4, y) };
@@ -80,7 +84,7 @@ export class MapEditorThingBarComponent {
     const seenAt = this.placeOf();
     if (seenAt) {
       const far = thing.depth / 2 + KNOB_CELLS;
-      return seenAt(thing.x - Math.sin(turn) * far, thing.y + Math.cos(turn) * far, thing.lift);
+      return seenAt(thing.x - Math.sin(turn) * far, thing.y + Math.cos(turn) * far, thing.lift + this.liftOf()(thing));
     }
     const out = (thing.depth / 2) * px + KNOB_PX;
     return { x: thing.x * px - Math.sin(turn) * out, y: thing.y * px + Math.cos(turn) * out };

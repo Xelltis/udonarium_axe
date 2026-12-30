@@ -78,6 +78,31 @@ async function registerImages(
 }
 
 /**
+ * Puts the pictures a map uses back where the room no longer holds them, `held` being those kept with it by
+ * identifier, and has the map name each as the room holds it now.
+ */
+export async function putBackSceneImages(
+  scene: MapScene,
+  imageStorage: ImageStorage,
+  held: ReadonlyMap<string, Blob>,
+  onTexturesAdded?: () => void
+): Promise<void> {
+  const { textureIds, imageIds } = collectSceneImageIds(scene);
+  const missing = async (ids: ReadonlySet<string>) => {
+    const out: Record<string, Uint8Array> = {};
+    for (const id of ids) {
+      const blob = imageStorage.get(id) ? null : held.get(id);
+      if (blob) out[id] = new Uint8Array(await blob.arrayBuffer());
+    }
+    return out;
+  };
+  const textures = await registerImages(imageStorage, await missing(textureIds), true);
+  const images = await registerImages(imageStorage, await missing(imageIds), false);
+  if (textures.size > 0) onTexturesAdded?.();
+  remapSceneImageIdentifiers(scene, new Map([...textures, ...images]));
+}
+
+/**
  * Takes a map out of an archive and puts its images back into local storage.
  *
  * Each image is given a new identifier as it arrives, so the map's references are remapped.

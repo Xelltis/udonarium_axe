@@ -1,16 +1,23 @@
-import { inject, Injectable } from '@angular/core';
+import { inject, Injectable, signal } from '@angular/core';
 import { SCENE_IMAGE_EXPORTER } from '@axe/application/file/scene-image-exporter';
 import { TRANSLATE_FN } from '@axe/application/i18n/translate.token';
 import { ObjectChangeService } from '@axe/application/sync/object-change.service';
 import { BundledModelIntakeService } from '@axe/application/tabletop/bundled-model-intake.service';
 import { FunctionalPaintService } from '@axe/application/tabletop/functional-paint.service';
+import { TableHistoryService } from '@axe/application/tabletop/history/table-history.service';
 import { TabletopService } from '@axe/application/tabletop/tabletop.service';
 import { ImageFile } from '@axe/core/storage/image-file';
 import { ImageStorage } from '@axe/core/storage/image-storage';
-import { GameObject } from '@axe/core/sync/game-object';
 import { downloadBlob } from '@axe/core/util/download-blob';
 import type { MapLayer, MapScene } from '@axe/domain/map-editor/scene';
-import { laidByPlan } from '@axe/domain/map-editor/scene-things';
+import {
+  allOnTable,
+  floorOf,
+  NOTHING_ON_TABLE,
+  paintedOf,
+  type SceneOnTable,
+} from '@axe/domain/map-editor/scene-on-table';
+import { laidByPlan, type LaidThings } from '@axe/domain/map-editor/scene-things';
 import { deserializeScene } from '@axe/domain/map-editor/serialize';
 import { STAMPS } from '@axe/domain/map-editor/stamps';
 import { objectModelsOf, planFunctionPaint, sceneSpeaksFor } from '@axe/domain/map-editor/table-apply';
@@ -22,10 +29,10 @@ import { packSceneWithImages, unpackSceneWithImages } from '@axe/infrastructure/
 /** What laying what was painted on the table came to: done, no table to lay it on, or a table of another grid. */
 export type FunctionApplyResult = 'done' | 'noTable' | 'gridMismatch' | 'modelMissing';
 
-/** All of a map that its floor is painted from, told in full, to tell whether it was changed. */
-export function floorOf({ cols, rows, cellPx, gridType, background, layers }: MapScene): string {
-  const painted = layers.filter(({ kind }) => kind !== 'function' && kind !== 'relief');
-  return JSON.stringify([cols, rows, cellPx, gridType, background, painted]);
+/** What a table has of the map: its floor and what is painted, and the blocks the map answers for. */
+interface HeldByTable {
+  readonly laid: LaidThings | undefined;
+  readonly onTable: SceneOnTable;
 }
 
 /**
@@ -41,16 +48,27 @@ export class MapEditorFilesService {
   private readonly objectChange = inject(ObjectChangeService);
   private readonly tabletopService = inject(TabletopService);
   private readonly functionalPaint = inject(FunctionalPaintService);
+  private readonly history = inject(TableHistoryService);
   private readonly t = inject(TRANSLATE_FN);
   private readonly bundledModels = inject(BundledModelIntakeService);
 
   private readonly exportScene = inject(SCENE_IMAGE_EXPORTER);
+
+  /** What of the map the table has, as it was read from it or last laid on it. */
+  readonly onTable = signal<SceneOnTable>(NOTHING_ON_TABLE);
 
   /** Downloads the scene and the pictures it uses as one archive. */
   async download(): Promise<void> {
     const archive = await packSceneWithImages(this.state.current, this.imageStorage);
     const blob = new Blob([archive.slice()], { type: 'application/zip' });
     downloadBlob(blob, 'map.zip');
+  }
+
+  /** Begins a map anew, as large as the one before it. */
+  begin(): void {
+    const { cols, rows, cellPx } = this.state.current;
+    this.state.newScene(cols, rows, cellPx, 'transparent');
+    this.onTable.set(NOTHING_ON_TABLE);
   }
 
   /** Opens the scene in a file, an archive or the older bare JSON; false where the file holds none. */
@@ -63,6 +81,7 @@ export class MapEditorFilesService {
       : deserializeScene(new TextDecoder().decode(buffer));
     if (!scene) return false;
     this.state.loadScene(scene);
+    this.onTable.set(NOTHING_ON_TABLE);
     return true;
   }
 
@@ -90,33 +109,18 @@ export class MapEditorFilesService {
     if (!snapshot) return 'noTable';
     if (!(await confirm())) return 'declined';
     this.state.loadScene(this.named(sceneFromTable(snapshot)));
-    this.floorOnTable = floorOf(this.state.current);
+    this.onTable.set(allOnTable(this.state.current));
     return 'done';
   }
 
   /**
-   * Lays what was painted on the table, and leaves the floor as it is, once the bundled models its
-   * 3D objects are drawn as are held in the room: read only once the table is there and on the
-   * scene's grid, and all of them, or nothing is laid at all.
+   * Lays what was painted on the table, and leaves the floor as it is.
    *
    * Baking the picture again to add a closed cell would cost the floor its quality and its
    * identity both, and neither has anything to do with what was painted.
    */
   async applyFunctions(): Promise<FunctionApplyResult> {
-    const scene = this.state.current;
-    const before = this.functionalPaint.snapshot();
-    if (!before) return 'noTable';
-    if (!planFunctionPaint(scene, before)) return 'gridMismatch';
-    const models = await this.bundledModels.identifiersOf(objectModelsOf(scene));
-    if ([...models.values()].some((held) => held.length < 1)) return 'modelMissing';
-    const snapshot = this.functionalPaint.snapshot();
-    if (!snapshot) return 'noTable';
-    const plan = planFunctionPaint(scene, snapshot, (model) => models.get(model) ?? model);
-    if (!plan) return 'gridMismatch';
-    const made = this.functionalPaint.apply(plan);
-    if (!made) return 'noTable';
-    if (plan.things) this.state.keepLaid(laidByPlan(scene.things ?? [], scene.laid ?? {}, plan.things, made));
-    return 'done';
+    return (await this.lay(null, this.sceneNow())) ?? 'done';
   }
 
   /** A map read from a table with its layers called what they are in the reader's language. */
@@ -129,22 +133,13 @@ export class MapEditorFilesService {
   }
 
   /**
-   * The floor of the map as the table wears it, as it was read from it or last laid on it; empty where the
-   * map was begun anew or opened from a file.
-   */
-  private floorOnTable = '';
-
-  /**
    * Puts the map out on the table. Its floor is painted afresh only where it was changed since the table was
    * given it: painting the picture over again would cost it its quality for nothing. Throws where the room
    * does not keep the picture.
    */
   async putOut(scale: number): Promise<FunctionApplyResult> {
-    const floor = floorOf(this.state.current);
-    if (floor === this.floorOnTable) return this.applyFunctions();
-    const applied = (await this.layOnTable(scale)) ?? 'done';
-    if (applied === 'done') this.floorOnTable = floor;
-    return applied;
+    if (floorOf(this.state.current) === this.onTable().floor) return this.applyFunctions();
+    return (await this.layOnTable(scale)) ?? 'done';
   }
 
   /**
@@ -153,19 +148,76 @@ export class MapEditorFilesService {
    * went, or null where there was nothing to lay; throws where the room does not keep the picture.
    */
   async layOnTable(scale: number): Promise<FunctionApplyResult | null> {
-    const file = await this.bake(scale);
-    const table = this.tabletopService.currentTable;
-    const scene = this.state.current;
-    GameObject.unwatched(() => {
-      table.imageIdentifier = file.identifier;
-      table.width = scene.cols;
-      table.height = scene.rows;
-      table.gridSize = scene.cellPx;
-      table.gridType = scene.gridType;
-    });
+    const scene = this.sceneNow();
+    return this.lay(await this.bake(scale), scene);
+  }
+
+  /**
+   * Lays the map on the table with the floor it was baked into, or with the one the table wears, as one
+   * action to be taken back ({@link takeBack}), once the bundled models its things are drawn as are held in
+   * the room: read only where the map can be laid at all, and all of them, or nothing is laid.
+   */
+  private async lay(floor: ImageFile | null, scene: MapScene): Promise<FunctionApplyResult | null> {
+    this.takeBack = null;
     // Only where the scene has something to say about the cells. A scene drawn from scratch
     // says nothing, and a plan built from nothing is a plan to take away every wall, mask and
     // no-entry cell the table already had.
-    return sceneSpeaksFor(scene) ? await this.applyFunctions() : null;
+    const speaks = !floor || sceneSpeaksFor(scene);
+    if (!floor) {
+      const before = this.functionalPaint.snapshot();
+      if (!before) return 'noTable';
+      if (!planFunctionPaint(scene, before)) return 'gridMismatch';
+    }
+    const models = speaks ? await this.bundledModels.identifiersOf(objectModelsOf(scene)) : new Map<string, string>();
+    if ([...models.values()].some((held) => held.length < 1)) return 'modelMissing';
+    return this.history.recordApart(() => {
+      const { laid } = scene;
+      const onTable = this.onTable();
+      if (floor) this.wear(floor, scene);
+      const laying = speaks ? this.layPainted(scene, models) : null;
+      if (laying && laying !== 'done') return laying;
+      this.onTable.set({ floor: floor ? floorOf(scene) : onTable.floor, painted: speaks ? paintedOf(scene) : {} });
+      this.followReverts({ laid, onTable }, { laid: this.state.current.laid, onTable: this.onTable() });
+      return laying;
+    });
+  }
+
+  /** The map as it is now, for what is done to it while it is being laid to be no part of what was laid. */
+  private sceneNow(): MapScene {
+    return { ...this.state.current };
+  }
+
+  /** Has the table wear a floor, at the size and on the grid of the map it was baked from. */
+  private wear(floor: ImageFile, scene: MapScene): void {
+    const table = this.tabletopService.currentTable;
+    table.imageIdentifier = floor.identifier;
+    table.width = scene.cols;
+    table.height = scene.rows;
+    table.gridSize = scene.cellPx;
+    table.gridType = scene.gridType;
+  }
+
+  private layPainted(scene: MapScene, models: ReadonlyMap<string, string>): FunctionApplyResult {
+    const snapshot = this.functionalPaint.snapshot();
+    if (!snapshot) return 'noTable';
+    const plan = planFunctionPaint(scene, snapshot, (model) => models.get(model) ?? model);
+    if (!plan) return 'gridMismatch';
+    const made = this.functionalPaint.apply(plan);
+    if (!made) return 'noTable';
+    if (plan.things) this.state.keepLaid(laidByPlan(scene.things ?? [], scene.laid ?? {}, plan.things, made));
+    return 'done';
+  }
+
+  /** Takes the map last laid on the table back off it, the table as it was before; null where that was not kept. */
+  takeBack: (() => void) | null = null;
+
+  /** Keeps what the table has of the map true as laying it is taken back or done again, here or from the table. */
+  private followReverts(before: HeldByTable, after: HeldByTable): void {
+    this.takeBack = this.history.takingBack();
+    this.history.whenReverted((direction) => {
+      const { laid, onTable } = direction === 'undo' ? before : after;
+      this.state.keepLaid(laid);
+      this.onTable.set(onTable);
+    });
   }
 }

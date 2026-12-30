@@ -46,20 +46,31 @@ function metAt(thing: SceneThing, ray: TableRay, cellPx: number, groundPx: numbe
   return near <= far ? near : null;
 }
 
-/** The thing first met along a line of sight, which a press on it in three dimensions takes hold of, or null for none. */
+/** A thing met along a line of sight, and how far along it, in table pixels. */
+export interface ThingMet {
+  readonly thing: SceneThing;
+  readonly along: number;
+}
+
+/**
+ * The thing first met along a line of sight, which a press on it in three dimensions takes hold of, or null
+ * for none. `groundPxOf` tells how high the ground lifts each, and nothing past `upTo` is met, as what stands
+ * behind a hill is not.
+ */
 export function thingAlong(
   things: readonly SceneThing[],
   ray: TableRay,
   cellPx: number,
-  groundPxOf: (thing: SceneThing) => number = () => 0
-): SceneThing | null {
+  groundPxOf: (thing: SceneThing) => number = () => 0,
+  upTo = Infinity
+): ThingMet | null {
   let first: SceneThing | null = null;
-  let least = Infinity;
+  let least = upTo + SLACK * 2 * cellPx;
   for (const thing of things) {
     const at = metAt(thing, ray, cellPx, groundPxOf(thing));
     if (at === null || at >= least) continue;
     first = thing;
     least = at;
   }
-  return first;
+  return first && { thing: first, along: least };
 }

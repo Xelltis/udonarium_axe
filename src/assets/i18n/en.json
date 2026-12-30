@@ -7090,7 +7090,8 @@
         "newMapConfirm": "Discard what is being edited and begin a new map?",
         "putOut": "Put on table",
         "putOutHint": "Puts what is set down and what the cells do on the table. The floor is painted again only where it was changed",
-        "putOutDone": "The map is on the table"
+        "putOutDone": "The map is on the table",
+        "loadConfirm": "Discard what is being edited and open this file?"
       },
       "status": {
         "cell": "Col {{col}}, row {{row}}"
@@ -7361,6 +7362,20 @@
         "hint2d": "2D: edit from straight above (Q)",
         "hint3d": "3D: edit it as it will stand on the table. Drag with the right button to look round, and use the wheel to come nearer (Q)",
         "unavailable": "This browser cannot draw in 3D. Edit in 2D instead"
+      },
+      "kept": {
+        "waiting": "{{count}} not on the table yet",
+        "kept": "kept on this device",
+        "refused": "cannot be kept on this device",
+        "refusedHint": "The browser does not allow it, or has no room left. Changes not on the table are lost when you close this",
+        "allOut": "Same as the table",
+        "resumed": "Going on from {{at}}",
+        "readTable": "Read the table again",
+        "offered": "There is an unfinished map for this table, from {{at}}",
+        "goOn": "Go on with it",
+        "discard": "Discard",
+        "takeBack": "Undo",
+        "closeAnyway": "Changes not on the table could not be kept on this device, and are lost when you close this. Close it?"
       }
     },
     "mapImport": {

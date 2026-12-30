@@ -6,12 +6,12 @@ import { ModelFitService } from '@axe/application/tabletop/model-fit.service';
 import { MODEL_TYPE } from '@axe/core/storage/model-file';
 import { ModelStorage } from '@axe/core/storage/model-storage';
 import { sceneHeightPx, sceneWidthPx } from '@axe/domain/map-editor/scene';
+import { floorOf } from '@axe/domain/map-editor/scene-on-table';
 import type { SceneThing } from '@axe/domain/map-editor/scene-things';
-import { sceneGroundOf, sceneWorldOf } from '@axe/domain/map-editor/scene-world';
+import { groundLiftOfThing, sceneGroundOf, sceneWorldOf } from '@axe/domain/map-editor/scene-world';
 import { STAMPS } from '@axe/domain/map-editor/stamps';
 import { bundledModelUrl } from '@axe/domain/tabletop/bundled-model-url';
 import type { TableWorld } from '@axe/domain/tabletop/world/table-world';
-import { floorOf } from '@axe/features/map-editor/editor/map-editor-files.service';
 import { MapEditorState } from '@axe/features/map-editor/editor/map-editor-state';
 import { MapEditorThings } from '@axe/features/map-editor/editor/map-editor-things';
 
@@ -67,6 +67,18 @@ export class MapEditorScene3d {
       modelUrlOf: (model) => this.modelUrlOf(model),
       isJoined: (url) => this.fits.isJoined(url),
     });
+  });
+
+  /** How far the ground of the map lifts each thing standing on it, in cells. */
+  readonly liftOf = computed(() => {
+    const ground = this.ground();
+    return (thing: SceneThing) => groundLiftOfThing(thing, ground);
+  });
+
+  /** How high the ground of the map stands at a point, all in cells. */
+  readonly heightAt = computed(() => {
+    const ground = this.ground();
+    return (x: number, y: number) => ground.heightAt(x, y);
   });
 
   /** Whether the board wears the floor as it is painted now, or a picture of it from before a change. */

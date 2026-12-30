@@ -4,9 +4,12 @@ import { SCENE_IMAGE_EXPORTER } from '@axe/application/file/scene-image-exporter
 import { TABLE_3D_ENGINES, TABLE_GRAPHICS } from '@axe/application/tabletop/table-3d.service';
 import { TableCoverService } from '@axe/application/tabletop/table-cover.service';
 import { ObjectStore } from '@axe/core/sync/object-store';
+import { reliefLayerOf } from '@axe/domain/map-editor/relief';
+import { sceneGroundOf } from '@axe/domain/map-editor/scene-world';
 import { bundledThing } from '@axe/domain/map-editor/thing-catalogue';
 import { PeerCursor } from '@axe/domain/peer/peer-cursor';
 import { PeerRole } from '@axe/domain/peer/peer-role';
+import { GROUND_CHUNK_SAMPLE_COUNT, GROUND_HEIGHT_STEP } from '@axe/domain/tabletop/ground/ground-chunk-data';
 import { placeableModelOf } from '@axe/domain/tabletop/placeable-models';
 import type { TableWorld } from '@axe/domain/tabletop/world/table-world';
 import { MapEditorPanelComponent } from '@axe/features/map-editor/editor/map-editor-panel.component';
@@ -168,6 +171,80 @@ describe('the map editor in three dimensions', () => {
 
     const [layer] = state.current.layers;
     expect(layer.kind === 'cell' && Object.keys(layer.cells)).toEqual(['6,7']);
+  });
+
+  /** Raises the ground two cells high from the top left of the map to the middle of it. */
+  function raiseHill(): void {
+    const heights = new Int16Array(GROUND_CHUNK_SAMPLE_COUNT).fill(2 / GROUND_HEIGHT_STEP);
+    const hill = reliefLayerOf('hill', [{ cx: 0, cy: 0, heights, paint: null }])!;
+    state.applyCommitted((scene) => scene.layers.push(hill));
+  }
+
+  it('sets a thing down on the hill where the pointer is, and carries it there by the point it was taken hold of', async () => {
+    raiseHill();
+    await see(true);
+    const height = sceneGroundOf(state.current).heightAt(5, 5);
+    expect(height).toBe(2);
+    const canvas = host.querySelector('map-editor-view-3d canvas')!;
+
+    things.hold(bundledThing(placeableModelOf('prop_crate')!, 'prop_crate'));
+    canvas.dispatchEvent(new PointerEvent('pointerdown', over(5.5, 5.5, 2, { button: 0, buttons: 1 })));
+    document.dispatchEvent(new PointerEvent('pointerup', over(5.5, 5.5, 2)));
+    things.hold(null);
+    expect(things.all().map(({ x, y }) => [x, y])).toEqual([[5.5, 5.5]]);
+
+    canvas.dispatchEvent(new PointerEvent('pointerdown', over(5.5, 5.5, 2.6, { button: 0, buttons: 1 })));
+    document.dispatchEvent(new PointerEvent('pointermove', over(3.5, 6.5, 2.6, { buttons: 1 })));
+    document.dispatchEvent(new PointerEvent('pointerup', over(3.5, 6.5, 2.6)));
+    expect(things.all().map(({ x, y }) => [x, y])).toEqual([[3.5, 6.5]]);
+  });
+
+  it('opens the box text is typed into where the text will lie, seen in three dimensions as well', async () => {
+    await see(true);
+    state.tool.set('text');
+    const canvas = host.querySelector('map-editor-view-3d canvas')!;
+
+    canvas.dispatchEvent(new PointerEvent('pointerdown', over(8, 7, 0, { button: 0, buttons: 1 })));
+    document.dispatchEvent(new PointerEvent('pointerup', over(8, 7, 0)));
+    await settle();
+
+    const boxes = host.querySelectorAll<HTMLElement>('map-editor-text-box [contenteditable]');
+    expect(boxes).toHaveLength(1);
+    expect(boxes[0].closest('.invisible')).toBeNull();
+    const at = view().placeOf(400, 350, 0);
+    expect(parseFloat(boxes[0].style.left)).toBeCloseTo(at.x, 0);
+    expect(parseFloat(boxes[0].style.top)).toBeCloseTo(at.y, 0);
+  });
+
+  it('goes with two fingers as the table does, and works on the map with one', async () => {
+    setDown('prop_crate', 10, 7);
+    things.pick([]);
+    await see(true);
+    const canvas = host.querySelector('map-editor-view-3d canvas')!;
+    const finger = (type: string, pointerId: number, clientX: number, clientY: number) =>
+      canvas.dispatchEvent(
+        new PointerEvent(type, { bubbles: true, pointerId, pointerType: 'touch', button: 0, clientX, clientY })
+      );
+    const before = view().view();
+
+    finger('pointerdown', 1, 400, 300);
+    finger('pointerdown', 2, 500, 300);
+    finger('pointermove', 2, 600, 300);
+    const nearer = view().view();
+    expect(nearer.positionZ).toBeGreaterThan(before.positionZ);
+    finger('pointermove', 2, 600, 360);
+    expect(view().view().rotateZ).toBeGreaterThan(nearer.rotateZ);
+    expect(view().view().rotateX).toBeLessThan(nearer.rotateX);
+    finger('pointerup', 1, 400, 300);
+    finger('pointerup', 2, 600, 360);
+    expect(things.all().map(({ x, y }) => [x, y])).toEqual([[10, 7]]);
+    expect(things.picked()).toEqual([]);
+
+    view().showWhole();
+    const { clientX, clientY } = over(10, 7, 0.5) as { clientX: number; clientY: number };
+    finger('pointerdown', 3, clientX, clientY);
+    finger('pointerup', 3, clientX, clientY);
+    expect(things.picked()).toHaveLength(1);
   });
 
   it('looks round with the right button and moves nothing on the map by it', async () => {

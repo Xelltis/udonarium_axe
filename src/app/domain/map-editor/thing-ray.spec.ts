@@ -21,7 +21,7 @@ describe('thingAlong()', () => {
     const tree = thing('tree', 5.5, 8.5);
 
     expect(tree.look.height).toBeGreaterThan(3);
-    expect(thingAlong([tree], towards(5.5, 6), PX)?.id).toBe('tree');
+    expect(thingAlong([tree], towards(5.5, 6), PX)?.thing.id).toBe('tree');
     expect(thingAlong([tree], towards(5.5, 3), PX)).toBeNull();
     expect(thingAlong([tree], towards(8, 8), PX)).toBeNull();
   });
@@ -30,8 +30,8 @@ describe('thingAlong()', () => {
     const near = thing('near', 5.5, 8.5);
     const far = thing('far', 5.5, 6.5);
 
-    expect(thingAlong([near, far], towards(5.5, 6), PX)?.id).toBe('near');
-    expect(thingAlong([far, near], towards(5.5, 6), PX)?.id).toBe('near');
+    expect(thingAlong([near, far], towards(5.5, 6), PX)?.thing.id).toBe('near');
+    expect(thingAlong([far, near], towards(5.5, 6), PX)?.thing.id).toBe('near');
   });
 
   it('meets a thing as it is turned, raised, and standing on raised ground', () => {
@@ -41,11 +41,11 @@ describe('thingAlong()', () => {
       direction: { x: 0, y: 0, z: -1 },
     });
 
-    expect(thingAlong([plank], down(7.5, 5), PX)?.id).toBe('plank');
+    expect(thingAlong([plank], down(7.5, 5), PX)?.thing.id).toBe('plank');
     expect(thingAlong([{ ...plank, turn: 90 }], down(7.5, 5), PX)).toBeNull();
-    expect(thingAlong([{ ...plank, turn: 90 }], down(5, 7.5), PX)?.id).toBe('plank');
-    expect(thingAlong([{ ...plank, lift: 2 }], towards(5, 3), PX)?.id).toBe('plank');
+    expect(thingAlong([{ ...plank, turn: 90 }], down(5, 7.5), PX)?.thing.id).toBe('plank');
+    expect(thingAlong([{ ...plank, lift: 2 }], towards(5, 3), PX)?.thing.id).toBe('plank');
     expect(thingAlong([plank], towards(5, 3), PX)).toBeNull();
-    expect(thingAlong([plank], towards(5, 3), PX, () => 2 * PX)?.id).toBe('plank');
+    expect(thingAlong([plank], towards(5, 3), PX, () => 2 * PX)?.thing.id).toBe('plank');
   });
 });
