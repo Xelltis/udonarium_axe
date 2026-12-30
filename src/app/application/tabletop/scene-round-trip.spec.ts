@@ -1,21 +1,36 @@
 import { TestBed } from '@angular/core/testing';
 import { DungeonBuildService } from '@axe/application/tabletop/dungeon-build.service';
 import { FunctionalPaintService } from '@axe/application/tabletop/functional-paint.service';
+import { bundledMapModelName } from '@axe/core/storage/bundled-models';
 import { ObjectStore } from '@axe/core/sync/object-store';
 import { createScene, type MapScene } from '@axe/domain/map-editor/scene';
-import { laidByPlan, thingsOfBlocks } from '@axe/domain/map-editor/scene-things';
+import { blockOfThing, laidByPlan, thingsOfBlocks } from '@axe/domain/map-editor/scene-things';
 import { deserializeScene, serializeScene } from '@axe/domain/map-editor/serialize';
 import { planFunctionPaint } from '@axe/domain/map-editor/table-apply';
+import { type DrawnBlock, drawnBlockOf } from '@axe/domain/tabletop/drawn-block';
 import { DUNGEON_ATMOSPHERE_IDS } from '@axe/domain/tabletop/dungeon/dungeon-atmosphere';
 import { DEFAULT_BLOCK_OPTIONS } from '@axe/domain/tabletop/dungeon/dungeon-blocks';
 import { planDungeon } from '@axe/domain/tabletop/dungeon/dungeon-generator';
 import { FIELD_ATMOSPHERE_IDS } from '@axe/domain/tabletop/field/field-atmosphere';
 import { planField } from '@axe/domain/tabletop/field/field-generator';
-import { cellGridOf } from '@axe/domain/tabletop/fog/cell-grid';
+import { type CellGrid, cellGridOf } from '@axe/domain/tabletop/fog/cell-grid';
 import type { TerrainBlock } from '@axe/domain/tabletop/function-paint';
 import { GameTable, GridType } from '@axe/domain/tabletop/game-table';
+import { FLAT_GROUND } from '@axe/domain/tabletop/ground/ground-surface';
+import { pieceModelOf } from '@axe/domain/tabletop/piece-model';
 import { TableSelecter } from '@axe/domain/tabletop/table-selecter';
+import { Terrain } from '@axe/domain/tabletop/terrain';
+import { blockModelsOf, joinableBlocksOf } from '@axe/domain/tabletop/world/block-models';
+import type { TableWorldModel } from '@axe/domain/tabletop/world/table-models';
+import { tableWorldOf } from '@axe/domain/tabletop/world/table-world';
 import { TEST_PROVIDERS } from '@axe/testing/test-providers';
+
+/** What is drawn, written out with its numbers to a thousandth, finer than which nothing shows. */
+function told(drawn: unknown): string {
+  return JSON.stringify(drawn, (_, value: unknown) =>
+    typeof value === 'number' ? Math.round(value * 1000) / 1000 : value
+  );
+}
 
 const NOTHING = { add: [], change: [], found: [], remove: [] };
 
@@ -60,12 +75,37 @@ describe('a generated place read into a map and laid on its table again', () => 
     );
   }
 
+  function blocksOf(table: GameTable): Terrain[] {
+    return table.children.filter((child): child is Terrain => child instanceof Terrain);
+  }
+
+  /** The models blocks are drawn as, as if each held in the room was one made to be joined where it is a wall's. */
+  function modelsOf(blocks: readonly DrawnBlock[], grid: CellGrid): readonly TableWorldModel[] {
+    const drawn = blocks.flatMap((terrain) => {
+      const model = pieceModelOf(terrain);
+      return model ? [{ terrain, model, url: model.identifier }] : [];
+    });
+    const isJoined = (url: string) => (bundledMapModelName(url) ?? url).includes('wall');
+    const joined = drawn.filter(({ url }) => isJoined(url)).map(({ terrain }) => terrain);
+    const walls = { grid, blocks: joinableBlocksOf(joined, grid) };
+    return blockModelsOf(drawn, walls, grid.sizePx, FLAT_GROUND, 'terrain', isJoined);
+  }
+
   /** Lays a map as it was read, kept in a file and read again, and then with everything a cell further on. */
   function layTwice({ table, scene }: Awaited<ReturnType<typeof read>>): void {
     const before = looks(table);
     expect(before.size, 'there is something to read').toBeGreaterThan(5);
     const kept = deserializeScene(serializeScene(scene))!;
     expect(planFunctionPaint(kept, paint.snapshot()!)!.things).toEqual(NOTHING);
+
+    const grid = cellGridOf(table.width, table.height, table.gridSize, table.gridType);
+    const drawn = kept.things!.map((thing) =>
+      drawnBlockOf(blockOfThing(thing, grid)!, kept.laid![thing.id].identifier, grid)
+    );
+    expect(told(tableWorldOf(table, (picture) => picture, drawn))).toBe(
+      told(tableWorldOf(table, (picture) => picture, blocksOf(table)))
+    );
+    expect(told(modelsOf(drawn, grid))).toBe(told(modelsOf(blocksOf(table), grid)));
 
     const moved = { ...kept, things: kept.things!.map((thing) => ({ ...thing, x: thing.x + 1 })) };
     const plan = planFunctionPaint(moved, paint.snapshot()!)!;

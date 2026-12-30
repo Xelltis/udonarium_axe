@@ -1,8 +1,8 @@
+import type { DrawnBlock } from '@axe/domain/tabletop/drawn-block';
 import { firstPersonWorldOf } from '@axe/domain/tabletop/first-person/first-person-world';
 import { GameTable, GridType } from '@axe/domain/tabletop/game-table';
 import { FLAT_GROUND, groundLiftOfBlock, GroundSurface } from '@axe/domain/tabletop/ground/ground-surface';
 import { tableWallSettings } from '@axe/domain/tabletop/table-walls';
-import { Terrain } from '@axe/domain/tabletop/terrain';
 import { TerrainFogCover } from '@axe/domain/tabletop/terrain-cover';
 import { beamFacesOf } from '@axe/domain/tabletop/world/beam-faces';
 import { blockFacesOf } from '@axe/domain/tabletop/world/block-faces';
@@ -244,11 +244,11 @@ const meshesLaid = new WeakMap<GroundSurface, { readonly board: string; readonly
  * Only what the seat may see is to be given: a block left out is not in the scene at all, and of a
  * block the fog lies over in part, `coverOf` says which of its cells the seat has reached.
  */
-export function tableWorldOf(
+export function tableWorldOf<Block extends DrawnBlock>(
   table: GameTable | null | undefined,
   pictureOf: (identifier: string) => string = () => '',
-  terrains: readonly Terrain[] = [],
-  coverOf: (terrain: Terrain) => TerrainFogCover | null = () => null,
+  terrains: readonly Block[] = [],
+  coverOf: (terrain: Block) => TerrainFogCover | null = () => null,
   ground: GroundSurface = FLAT_GROUND,
   standing: GroundSurface = ground
 ): TableWorld {
@@ -302,11 +302,11 @@ export function tableWorldOf(
  * walls. A wall of the table is drawn only with a picture, as the page draws it, and so are the
  * blocks put on it.
  */
-function facesOf(
+function facesOf<Block extends DrawnBlock>(
   table: GameTable,
-  terrains: readonly Terrain[],
+  terrains: readonly Block[],
   pictureOf: (identifier: string) => string,
-  coverOf: (terrain: Terrain) => TerrainFogCover | null,
+  coverOf: (terrain: Block) => TerrainFogCover | null,
   ground: GroundSurface
 ): Pick<TableWorld, 'walls' | 'caps'> {
   const blocks = blockFacesOn(table, terrains, pictureOf, coverOf, ground);
@@ -333,11 +333,11 @@ function facesOf(
  * sight are drawn faint where they stood. A block put on a wall the table draws no picture on is not
  * drawn, as the page does not draw it.
  */
-export function blockFacesOn(
+export function blockFacesOn<Block extends DrawnBlock>(
   table: GameTable,
-  terrains: readonly Terrain[],
+  terrains: readonly Block[],
   pictureOf: (identifier: string) => string,
-  coverOf: (terrain: Terrain) => TerrainFogCover | null,
+  coverOf: (terrain: Block) => TerrainFogCover | null,
   ground: GroundSurface
 ): Pick<TableWorld, 'walls' | 'caps'> {
   const gridSize = table.gridSize > 0 ? table.gridSize : 50;

@@ -1,7 +1,7 @@
+import type { DrawnBlock } from '@axe/domain/tabletop/drawn-block';
 import { GridType } from '@axe/domain/tabletop/game-table';
 import { calcHexFlowerParams } from '@axe/domain/tabletop/hex-flower-geometry';
 import { isFlatTopGrid, isHexGrid } from '@axe/domain/tabletop/hex-geometry';
-import { Terrain } from '@axe/domain/tabletop/terrain';
 import { drawnSlopeSides, gridSlopeKind, gridSlopeSides } from '@axe/domain/tabletop/terrain-slope';
 import {
   buildSlopeRoof,
@@ -25,7 +25,7 @@ export interface SurfaceLean {
  * The outline is the block's own top: a rectangle on a square board, the hexagon of cells it
  * covers on a hex one, in pixels from the corner the block is drawn from.
  */
-export function terrainSlopeRoofOf(terrain: Terrain, gridSize: number, gridType: GridType): SlopeRoof | null {
+export function terrainSlopeRoofOf(terrain: DrawnBlock, gridSize: number, gridType: GridType): SlopeRoof | null {
   const sides = drawnSlopeSides(terrain, gridSlopeSides(gridType));
   if (sides.length < 1) return null;
   return buildSlopeRoof(
@@ -37,7 +37,7 @@ export function terrainSlopeRoofOf(terrain: Terrain, gridSize: number, gridType:
 }
 
 /** The outline of a block's top, in pixels from the corner the block is drawn from. */
-export function terrainTopOutline(terrain: Terrain, gridSize: number, gridType: GridType): SlopePoint[] {
+export function terrainTopOutline(terrain: DrawnBlock, gridSize: number, gridType: GridType): SlopePoint[] {
   const width = terrain.width * gridSize;
   const depth = terrain.depth * gridSize;
   if (isHexGrid(gridType)) {
@@ -61,7 +61,13 @@ export function terrainTopOutline(terrain: Terrain, gridSize: number, gridType: 
  * A flat block stands the same height everywhere; a sloping one is read where it is stood on,
  * so a piece walked up a ramp climbs it rather than stepping onto the high end of it.
  */
-export function terrainTopPxAt(terrain: Terrain, gridSize: number, gridType: GridType, x: number, y: number): number {
+export function terrainTopPxAt(
+  terrain: DrawnBlock,
+  gridSize: number,
+  gridType: GridType,
+  x: number,
+  y: number
+): number {
   const base = terrain.altitude * gridSize + terrain.posZ;
   const roof = terrainSlopeRoofOf(terrain, gridSize, gridType);
   if (!roof) return base + terrain.height * gridSize;
@@ -76,7 +82,7 @@ export function terrainTopPxAt(terrain: Terrain, gridSize: number, gridType: Gri
  * block leans the way the ground it is on actually runs.
  */
 export function terrainLeanAt(
-  terrain: Terrain,
+  terrain: DrawnBlock,
   gridSize: number,
   gridType: GridType,
   x: number,
@@ -109,7 +115,7 @@ function planeUnder(roof: SlopeRoof, point: SlopePoint): SlopePlane | null {
 }
 
 /** A point of the table, in pixels from the corner the block is drawn from. */
-function intoBlock(terrain: Terrain, gridSize: number, x: number, y: number): SlopePoint {
+function intoBlock(terrain: DrawnBlock, gridSize: number, x: number, y: number): SlopePoint {
   const width = terrain.width * gridSize;
   const depth = terrain.depth * gridSize;
   const turn = (terrain.rotate * Math.PI) / 180;

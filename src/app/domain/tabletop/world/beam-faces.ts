@@ -1,7 +1,8 @@
+import type { DrawnBlock } from '@axe/domain/tabletop/drawn-block';
 import { SurfaceDims, surfaceFrame, Vec3 } from '@axe/domain/tabletop/surface-space';
 import { isTableWall } from '@axe/domain/tabletop/table-walls';
 import { surfaceOf } from '@axe/domain/tabletop/tabletop-object';
-import { Terrain, TerrainImageSlot } from '@axe/domain/tabletop/terrain';
+import { TerrainImageSlot } from '@axe/domain/tabletop/terrain';
 import { terrainTileOf } from '@axe/domain/tabletop/terrain-tile';
 import { SHEET_LIFT_PX } from '@axe/domain/tabletop/world/block-faces';
 import type { TableWorldPoint } from '@axe/domain/tabletop/world/board-shape';
@@ -89,7 +90,7 @@ const SAME_PX = 1e-6;
  * blocks on the walls the table draws are drawn.
  */
 export function beamFacesOf(
-  terrains: readonly Terrain[],
+  terrains: readonly DrawnBlock[],
   gridSize: number,
   dims: SurfaceDims,
   drawsWall: (surface: string) => boolean,

@@ -60,13 +60,18 @@ export interface ThingsPlan extends KnownBlocksPlan {
   readonly found: readonly { readonly thing: SceneThing; readonly identifier: string }[];
 }
 
-/** How finely two places are told apart, in table pixels, as numbers carried to cells and back come out a hair off. */
-const PLACES = 100;
+/** How finely two places are told apart, in table pixels or in cells. */
+const TOLD_APART = 100;
+
+/** A number carried to cells and back without the hair it comes out off by, which would keep a block off its cells. */
+function trued(value: number): number {
+  return Math.round(value * 1e6) / 1e6;
+}
 
 /** What two values that are the same are both written as, however the parts of either are ordered. */
 function written(value: unknown): string {
   return JSON.stringify(value, (_, part: unknown) => {
-    if (typeof part === 'number') return Math.round(part * PLACES) / PLACES;
+    if (typeof part === 'number') return Math.round(part * TOLD_APART) / TOLD_APART;
     const held = record(part);
     return held ? Object.fromEntries(Object.entries(held).sort(([a], [b]) => (a < b ? -1 : 1))) : part;
   });
@@ -115,8 +120,8 @@ export function blockOfThing(
   modelOf: (model: string) => string = (model) => model
 ): TerrainBlock | null {
   const location = {
-    x: Math.round((thing.x - thing.width / 2) * grid.sizePx * PLACES) / PLACES,
-    y: Math.round((thing.y - thing.depth / 2) * grid.sizePx * PLACES) / PLACES,
+    x: trued((thing.x - thing.width / 2) * grid.sizePx),
+    y: trued((thing.y - thing.depth / 2) * grid.sizePx),
   };
   const stood = paintedBlockFootprintOf({ location, rotate: thing.turn }, thing.width, thing.depth, grid);
   if (!stood) return null;
@@ -125,7 +130,7 @@ export function blockOfThing(
     spec: {
       ...thing.look,
       model: modelOf(thing.look.model),
-      altitude: Math.round(thing.lift * grid.sizePx * PLACES) / PLACES,
+      altitude: trued(thing.lift * grid.sizePx),
       placement: stood.placement,
     },
     ...(thing.surface ? { surface: thing.surface } : {}),

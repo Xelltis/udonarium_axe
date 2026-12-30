@@ -1,3 +1,4 @@
+import type { DrawnBlock } from '@axe/domain/tabletop/drawn-block';
 import { type CellGrid, forEachCellInBox } from '@axe/domain/tabletop/fog/cell-grid';
 import { rectangleSegments } from '@axe/domain/tabletop/los/segments';
 import type { Terrain } from '@axe/domain/tabletop/terrain';
@@ -104,7 +105,7 @@ export function turnedBoxCovers(box: TerrainBox, rotateDeg: number, x: number, y
  * Unlike {@link terrainBoxOf}, a block turned off the square does not cover the corners of the
  * box that holds it.
  */
-export function terrainCovers(terrain: Terrain, gridSize: number, x: number, y: number): boolean {
+export function terrainCovers(terrain: DrawnBlock, gridSize: number, x: number, y: number): boolean {
   const left = terrain.location.x;
   const top = terrain.location.y;
   const box = { minX: left, minY: top, maxX: left + terrain.width * gridSize, maxY: top + terrain.depth * gridSize };
@@ -131,7 +132,7 @@ export function forEachCellUnderTurnedBox(
 /** Calls back for every cell whose middle a block covers, as the ground under it is read: the cell and its middle. */
 export function forEachCellUnder(
   grid: CellGrid,
-  terrain: Terrain,
+  terrain: DrawnBlock,
   visit: (index: number, cx: number, cy: number) => void
 ): void {
   const box = terrainBoxOf(terrain, grid.sizePx);

@@ -16,16 +16,15 @@ import {
   type CellPoint,
   sameCellGrid,
 } from '@axe/domain/tabletop/fog/cell-grid';
-import { isHexGrid } from '@axe/domain/tabletop/hex-geometry';
 import { LightSource } from '@axe/domain/tabletop/light-source';
 import type { Doorway } from '@axe/domain/tabletop/pick/doorway-pick';
 import type { LoweredBlock } from '@axe/domain/tabletop/pick/lowered-pick';
-import { type PieceModel, pieceModelOf } from '@axe/domain/tabletop/piece-model';
+import { pieceModelOf } from '@axe/domain/tabletop/piece-model';
 import { surfaceOf } from '@axe/domain/tabletop/tabletop-object';
 import { Terrain } from '@axe/domain/tabletop/terrain';
-import { forEachCellUnder, terrainBoxOf } from '@axe/domain/tabletop/terrain-box';
-import { blockFootprintOf } from '@axe/domain/tabletop/terrain-footprint';
-import { standsAlone, type WallGap, wallLookOf } from '@axe/domain/tabletop/wall-look';
+import { terrainBoxOf } from '@axe/domain/tabletop/terrain-box';
+import { standsAlone } from '@axe/domain/tabletop/wall-look';
+import { gapLookOf, joinableBlocksOf, type ModelledBlock, wallGapOf } from '@axe/domain/tabletop/world/block-models';
 import {
   cellsHungOn,
   hidesWhatIsBehind,
@@ -38,22 +37,8 @@ import {
 import type { TableWorldModelGap } from '@axe/domain/tabletop/world/table-models';
 import type { JoinableBlock } from '@axe/domain/tabletop/world/wall-joins';
 
-/** A block drawn as a 3D model, with the model and where it is fetched from. */
-export interface ModelledTerrain {
-  readonly terrain: Terrain;
-  readonly model: PieceModel;
-  readonly url: string;
-}
-
 /** How far a view has to be tilted, in degrees, for a wall to hide anything behind it. */
 const LEAST_ASLANT_DEG = 15;
-
-/**
- * How far inside a block's edges the middle of a cell has to stand, in table pixels, to be one of the
- * cells a block narrower than a cell stands on, and how far the middle of the block may stand from the
- * middle of those.
- */
-const ON_CELLS_PX = 1;
 
 /**
  * The walls on the table in view drawn as models made to be joined, with the doors and the arches they
@@ -77,10 +62,10 @@ export class JoinedWallsService {
    * models afterwards reads these alone. Each model is followed alone (`TablePiecesService.modelUrlOf`),
    * so these are read again as one of them comes, and not as each of the other files does.
    */
-  readonly modelled = computed<readonly ModelledTerrain[]>(() => {
+  readonly modelled = computed<readonly ModelledBlock<Terrain>[]>(() => {
     this.objectChange.collectionOf(Terrain.aliasName)();
     this.tabletop.currentTableMembers();
-    const drawn: ModelledTerrain[] = [];
+    const drawn: ModelledBlock<Terrain>[] = [];
     for (const terrain of this.tabletop.terrains) {
       this.objectChange.versionOf(terrain.identifier)();
       const model = pieceModelOf(terrain);
@@ -269,24 +254,9 @@ export class JoinedWallsService {
     { equal: (a, b) => a?.x === b?.x && a?.y === b?.y }
   );
 
-  /**
-   * The gap a door or an arch drawn out of a wall's parts fills: which way it runs, along the longer
-   * side of its block, or for a block as deep as it is wide the way its model is turned, and over how
-   * many cells. The leaves of a door hang on the side of it to the south or the east as the board lies,
-   * which a table is first looked at from, or on the other for a door that opens the other way. None for a block that is wall, or drawn as a model of its own.
-   */
-  gapOf({ terrain, model, url }: ModelledTerrain): TableWorldModelGap | undefined {
-    const look = gapLookOf(terrain);
-    if (!look || !this.modelFits.isJoined(url)) return undefined;
-    const { width, depth } = terrain;
-    return {
-      look,
-      cells: Math.max(1, Math.round(Math.max(width, depth))),
-      deg:
-        terrain.rotate +
-        (depth > width ? 270 : depth < width ? 0 : model.turnDeg) +
-        (look === 'door' && terrain.doorMirrored ? 180 : 0),
-    };
+  /** The gap a door or an arch drawn out of a wall's parts fills; see `wallGapOf`. */
+  gapOf(drawn: ModelledBlock): TableWorldModelGap | undefined {
+    return wallGapOf(drawn, this.modelFits.isJoined(drawn.url));
   }
 
   /** The cells of a board some characters this seat is shown stand on, on the floor. */
@@ -304,71 +274,4 @@ export class JoinedWallsService {
 
 function sameNumbers(a: readonly number[], b: readonly number[]): boolean {
   return a.length === b.length && a.every((value, index) => value === b[index]);
-}
-
-/**
- * What a block fills a gap left in a wall with, a door or an arch walked under, or null for one that is wall, as a
- * secret door is until it is opened.
- */
-function gapLookOf(terrain: Terrain): WallGap | null {
-  const look = wallLookOf(terrain.wallLook);
-  if (terrain.isDoor) return look === 'secret' && !terrain.isDoorOpen ? null : 'door';
-  return look === 'arch' ? 'arch' : null;
-}
-
-/**
- * The blocks a wall may be joined to, with the cells each stands on: the walls drawn as a joined
- * model, and the doors whether drawn as one or not. A wall is drawn on the middles of its cells, so
- * only a block lying square on the grid is joined: one whole cells across with its corners on cell
- * corners, or on a board of hexes its middle on a hex's and turned by whole steps of it, stands on
- * the cells of its footprint; one narrower than a cell, as a fence or a door is, on the cells whose
- * middles stand well inside it, so long as it stands over the middle of those. Any other block, set
- * off its cells or turned off the grid's lines, is left out and drawn where it stands.
- */
-function joinableBlocksOf(terrains: readonly Terrain[], grid: CellGrid): JoinableBlock[] {
-  const blocks: JoinableBlock[] = [];
-  for (const terrain of terrains) {
-    const flower = !isHexGrid(grid.type) || terrain.width === terrain.depth;
-    const cells = (flower ? blockFootprintOf(terrain, grid) : null) ?? narrowCellsOf(terrain, grid);
-    if (cells.length < 1) continue;
-    const look = wallLookOf(terrain.wallLook);
-    blocks.push({
-      owner: terrain.identifier,
-      model: pieceModelOf(terrain)?.identifier ?? '',
-      gap: gapLookOf(terrain),
-      cells,
-      ...(look ? { look } : {}),
-    });
-  }
-  return blocks;
-}
-
-/**
- * The cells a block not whole cells across stands on, as {@link joinableBlocksOf} has them: those whose
- * middles stand well inside it, none for a block turned off the grid's lines or not over their middle.
- */
-function narrowCellsOf(terrain: Terrain, grid: CellGrid): number[] {
-  const step = isHexGrid(grid.type) ? 60 : 90;
-  if (terrain.rotate % step !== 0) return [];
-  const box = terrainBoxOf(terrain, grid.sizePx);
-  const cells: number[] = [];
-  let sumX = 0;
-  let sumY = 0;
-  forEachCellUnder(grid, terrain, (index, cx, cy) => {
-    const inside =
-      cx > box.minX + ON_CELLS_PX &&
-      cx < box.maxX - ON_CELLS_PX &&
-      cy > box.minY + ON_CELLS_PX &&
-      cy < box.maxY - ON_CELLS_PX;
-    if (!inside) return;
-    cells.push(index);
-    sumX += cx;
-    sumY += cy;
-  });
-  if (cells.length < 1) return [];
-  const off = Math.hypot(
-    sumX / cells.length - (box.minX + box.maxX) / 2,
-    sumY / cells.length - (box.minY + box.maxY) / 2
-  );
-  return off > ON_CELLS_PX ? [] : cells;
 }

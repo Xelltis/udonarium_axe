@@ -1,7 +1,8 @@
 import { movedByDoor, openDoorMotion } from '@axe/domain/tabletop/door-motion';
+import type { DrawnBlock } from '@axe/domain/tabletop/drawn-block';
 import { GridType } from '@axe/domain/tabletop/game-table';
 import { surfaceOf } from '@axe/domain/tabletop/tabletop-object';
-import { Terrain, TerrainImageSlot } from '@axe/domain/tabletop/terrain';
+import { TerrainImageSlot } from '@axe/domain/tabletop/terrain';
 import { TerrainFogCover } from '@axe/domain/tabletop/terrain-cover';
 import { terrainTopPx } from '@axe/domain/tabletop/terrain-height';
 import { SlopePoint, slopeProfileAlong, SlopeRoof } from '@axe/domain/tabletop/terrain-slope-roof';
@@ -74,13 +75,13 @@ function overlapping(a: FlatTop['box'], b: FlatTop['box']): boolean {
  * floor and so has both, and from both sides where it lies on the floor with a top alone. The flat
  * top of a block with some height sunk into the floor up to its top is marked as lying on the floor.
  */
-export function blockFacesOf(
-  terrains: readonly Terrain[],
+export function blockFacesOf<Block extends DrawnBlock>(
+  terrains: readonly Block[],
   gridSize: number,
   gridType: GridType,
   pictureOf: (identifier: string) => string,
-  coverOf: (terrain: Terrain) => TerrainFogCover | null = () => null,
-  liftOf: (terrain: Terrain) => number = () => 0
+  coverOf: (terrain: Block) => TerrainFogCover | null = () => null,
+  liftOf: (terrain: Block) => number = () => 0
 ): { walls: TableWorldWall[]; caps: TableWorldCap[] } {
   const walls: TableWorldWall[] = [];
   const caps: TableWorldCap[] = [];
@@ -299,7 +300,7 @@ interface LaidOutBlock {
   stretched(points: readonly SlopePoint[]): TableWorldPoint[];
 }
 
-function laidOut(terrain: Terrain, gridSize: number, gridType: GridType, groundLiftPx: number): LaidOutBlock {
+function laidOut(terrain: DrawnBlock, gridSize: number, gridType: GridType, groundLiftPx: number): LaidOutBlock {
   const width = terrain.width * gridSize;
   const depth = terrain.depth * gridSize;
   const outline = sheetOutline(terrainTopOutline(terrain, gridSize, gridType), width, depth);

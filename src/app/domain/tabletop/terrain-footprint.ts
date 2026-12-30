@@ -1,4 +1,5 @@
 import { CellStep, hexStepsAt } from '@axe/domain/tabletop/cell-steps';
+import type { DrawnBlock } from '@axe/domain/tabletop/drawn-block';
 import { CellGrid, cellIndexOf } from '@axe/domain/tabletop/fog/cell-grid';
 import {
   hexCellCenter,
@@ -8,7 +9,6 @@ import {
   pixelToHexCell,
 } from '@axe/domain/tabletop/hex-geometry';
 import { surfaceOf } from '@axe/domain/tabletop/tabletop-object';
-import { Terrain } from '@axe/domain/tabletop/terrain';
 import { terrainBoxOf } from '@axe/domain/tabletop/terrain-box';
 
 /** How far a stored number may sit from a whole number of cells and still be counted as on the grid. */
@@ -38,7 +38,7 @@ function turnsBy(rotate: number, step: number): boolean {
  * board, and its middle on a cell's middle on a hex board, where it covers the flower of hexes as
  * many across as it is; it is turned only by whole steps of the grid. Anything else answers null.
  */
-export function blockFootprintOf(terrain: Terrain, grid: CellGrid): number[] | null {
+export function blockFootprintOf(terrain: DrawnBlock, grid: CellGrid): number[] | null {
   if (surfaceOf(terrain) !== 'floor' || grid.sizePx <= 0) return null;
   const g = grid.sizePx;
   const width = cellsOnGrid(finite(terrain.width) ?? NaN);
@@ -68,7 +68,7 @@ export function blockFootprintOf(terrain: Terrain, grid: CellGrid): number[] | n
 }
 
 /** The flower of hexes a block stands on, its middle on the middle of a hex, or null where it is not. */
-function hexFootprint(terrain: Terrain, grid: CellGrid, width: number, depth: number): number[] | null {
+function hexFootprint(terrain: DrawnBlock, grid: CellGrid, width: number, depth: number): number[] | null {
   const g = grid.sizePx;
   const isFlatTop = isFlatTopGrid(grid.type);
   const layout = hexLayoutOf(g, isFlatTop);
