@@ -1,7 +1,7 @@
 @for (group of groups(); track group.kind) {
   <section
     class="border-ui-border-panel bg-ui-surface rounded-ui flex flex-col border border-solid"
-    [attr.data-testid]="'pack-kind-' + group.kind"
+    [attr.data-testid]="'tick-group-' + group.kind"
   >
     <label class="flex cursor-pointer items-center gap-2 px-2.5 py-1.5 text-[12px] font-semibold">
       <input
@@ -11,7 +11,7 @@
         [indeterminate]="group.state === 'some'"
         (change)="tickAll(group.rows, $event)"
       />
-      <span class="min-w-0 flex-1 truncate">{{ 'feature.scenarioPack.kind.' + group.kind | transloco }}</span>
+      <span class="min-w-0 flex-1 truncate">{{ group.label }}</span>
       <span class="text-ui-dim font-normal tabular-nums">{{ group.rows.length }}</span>
     </label>
     @for (folder of group.folders; track folder.folder) {
@@ -32,7 +32,7 @@
       }
       @for (row of folder.rows; track row.identifier) {
         <label
-          data-testid="pack-row"
+          data-testid="tick-row"
           class="border-ui-border-panel/50 hover:bg-ui-hover flex min-w-0 cursor-pointer items-center gap-2 border-t border-solid py-1 pr-2.5 text-[12px]"
           [class.pl-9]="folder.folder"
           [class.pl-5]="!folder.folder"
@@ -43,9 +43,7 @@
             [checked]="row.ticked"
             (change)="tickAll([row], $event)"
           />
-          <span class="min-w-0 flex-1 truncate" [title]="row.name">{{
-            row.name || ('feature.scenarioPack.unnamed' | transloco)
-          }}</span>
+          <span class="min-w-0 flex-1 truncate" [title]="row.name">{{ row.name || unnamed() }}</span>
           @if (row.note) {
             <span
               class="text-ui-dim max-w-[55%] shrink-0 truncate text-[11px] data-warns:text-[#c98a1b]"

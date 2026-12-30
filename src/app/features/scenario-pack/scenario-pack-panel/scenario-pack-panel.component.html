@@ -42,7 +42,7 @@
     <div class="relative flex min-h-0 flex-1 flex-col gap-2 overflow-y-auto p-3" data-testid="scenario-pack-export">
       <p class="text-ui-dim m-0 text-[12px]">{{ 'feature.scenarioPack.exportHint' | transloco }}</p>
       @if (exportRows().length > 0) {
-        <pack-list [rows]="exportRows()" (tick)="tickExport($event)" />
+        <tick-groups [kinds]="kinds" [rows]="exportRows()" [unnamed]="unnamed" (tick)="tickExport($event)" />
       } @else {
         <p class="text-ui-dim m-0 text-[12px]">{{ 'feature.scenarioPack.nothingToExport' | transloco }}</p>
       }
@@ -97,7 +97,7 @@
         <p class="m-0 text-[13px] font-semibold break-all">
           {{ 'feature.scenarioPack.contents' | transloco: { name: held.fileName } }}
         </p>
-        <pack-list [rows]="addRows()" (tick)="tickAdd($event)" />
+        <tick-groups [kinds]="kinds" [rows]="addRows()" [unnamed]="unnamed" (tick)="tickAdd($event)" />
       } @else {
         <p class="text-ui-dim m-0 text-[12px]">
           {{ (mayAdd ? 'feature.scenarioPack.addHint' : 'feature.scenarioPack.notAllowed') | transloco }}

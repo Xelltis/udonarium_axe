@@ -49,6 +49,7 @@ const MADE_ONCE: Record<string, string> = {
   'features/lobby/leave-room.ts': 'asks before the room is left',
   'features/lobby/room-deletion.service.ts': 'asks before a room is deleted',
   'features/lobby/room-making.service.ts': 'asks what room to make, about none there is yet',
+  'features/lobby/table-entry.service.ts': 'asks before a room is entered',
   'features/lobby/withheld-entry.ts': 'asks before a room is entered',
   'features/map-editor/editor/texture-intake.service.ts': 'cuts a picture to a texture, made into a new one',
   'features/menu/menu-command.service.ts': 'asks before what the menu does to the whole room',

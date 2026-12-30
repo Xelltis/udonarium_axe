@@ -22,7 +22,7 @@ import { roomDeletionMessageKey, RoomDeletionService } from '@axe/features/lobby
 import { RoomJoinService } from '@axe/features/lobby/room-join.service';
 import { RoomMakingService } from '@axe/features/lobby/room-making.service';
 import { ServerAccountComponent } from '@axe/features/lobby/server-account/server-account.component';
-import { WithheldEntryService } from '@axe/features/lobby/withheld-entry';
+import { TableEntryService } from '@axe/features/lobby/table-entry.service';
 import { TextTooltipDirective } from '@axe/ui/directives/text-tooltip.directive';
 import { TranslocoModule } from '@jsverse/transloco';
 
@@ -56,7 +56,7 @@ export class LobbyComponent {
   private readonly auth = inject(ServerAuthService);
   private readonly roomDeletion = inject(RoomDeletionService);
   private readonly reach = inject(NetworkReachService);
-  private readonly withheldEntry = inject(WithheldEntryService);
+  private readonly tableEntry = inject(TableEntryService);
 
   protected readonly roomHeadings = ROOM_HEADINGS;
 
@@ -236,7 +236,7 @@ export class LobbyComponent {
     try {
       const context = peerContexts[0];
       let password = '';
-      if (!(await this.withheldEntry.mayEnter(null))) return;
+      if (!(await this.tableEntry.mayJoin(context.roomId, null))) return;
 
       if (context.hasPassword) {
         const options: PasswordCheckOptions = {
@@ -279,7 +279,7 @@ export class LobbyComponent {
     this.isJoining.set(true);
     let isJoinStarted = false;
     try {
-      if (!(await this.withheldEntry.mayEnter(room.roomKey ?? null))) return;
+      if (!(await this.tableEntry.mayJoin(room.id, room.roomKey ?? null))) return;
       let password = '';
       if (room.hasPassword) {
         const options: PasswordCheckOptions = { checkedByServer: true, title: `${room.name}/${room.id}` };

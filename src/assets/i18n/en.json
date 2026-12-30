@@ -5549,6 +5549,21 @@
         "uploads": "Some pictures or sounds have not reached the room server yet. If you leave now, the others will not get them.",
         "nothing": "This reloads the page and leaves the room. The room stays as it is, and you can come back."
       },
+      "tableEntry": {
+        "title": "What about the table open on this screen?",
+        "message": "This screen shows a table opened from a save. Nobody in the room can see it.",
+        "close": "Close this table and show only the room's",
+        "closeNote": "Choose this to carry on from last time, or simply to take part. Your save is not deleted.",
+        "pick": "Add chosen things from this table to the room",
+        "pickNote": "They appear for everybody in the room. Things the room already has would stand there twice.",
+        "other": "More",
+        "allOfKind": "{{name}} ({{count}})",
+        "pickFirst": "Choose what to add",
+        "picked": "{{count}} chosen",
+        "go": "Join the room",
+        "leftBehind": "Closed the table that was open and switched to the room's",
+        "takenAlong": "Added the {{count}} chosen to the room and closed the table that was open"
+      },
       "withheldEntry": {
         "title": "This table holds withheld parts",
         "message": "The table on screen holds things a room server handed over only in their withheld shape (cards whose face you cannot see, others' dice faces, blacked-out notes, the contents of secret rolls and so on). Going into a room now spreads the table there in that shape. Saves taken on this screen after going in, as the GM too, ask before they are loaded; saves others in the room take hold the withheld shapes without asking.",

@@ -1,4 +1,6 @@
 import { ChangeDetectionStrategy, Component, DestroyRef, inject, signal } from '@angular/core';
+import { HeldTableService } from '@axe/application/file/held-table.service';
+import { StartRoomService } from '@axe/application/file/start-room.service';
 import { TRANSLATE_FN } from '@axe/application/i18n/translate.token';
 import { leavingLoss } from '@axe/application/lobby/leaving-loss';
 import { ListedRoom, listedRooms } from '@axe/application/lobby/listed-rooms';
@@ -76,6 +78,10 @@ export class ReConnectComponent {
   private readonly destroyRef = inject(DestroyRef);
   private readonly roomJoin = inject(RoomJoinService);
   private readonly confirm = inject(ConfirmService);
+  private readonly startRoom = inject(StartRoomService);
+  private readonly heldTable = inject(HeldTableService);
+  /** Puts back a table set aside to go back into the room without it, told whether the seat got in; none where none was. */
+  private putBackUnlessJoined: ((joined: boolean) => void) | null = null;
   /** Whether the table is kept by a room server, which a reconnect leaves as it is. */
   protected readonly onRoomServer = Network.instance.transport === 'server';
 
@@ -187,7 +193,8 @@ export class ReConnectComponent {
    *
    * Once every listed peer has connected or dropped, or after five seconds, the dialog closes if
    * anyone is connected. With nobody connected, this peer goes back on standby and the dialog stays
-   * open.
+   * open. A table opened on the page since the seat was in the room stays out of it, as the others
+   * hold the room's (see `StartRoomService.putAwayForJoin`).
    */
   async connect(peerContexts: PeerContext[]) {
     const context = peerContexts[0];
@@ -202,6 +209,9 @@ export class ReConnectComponent {
 
     const userId = resolveReconnectUserId(this.reconnectUserId, this.networkService.peerContext.userId);
     this.reconnectUserId = userId;
+    if (this.heldTable.originFor(context.roomId) !== null) {
+      this.putBackUnlessJoined = this.startRoom.putAwayForJoin(context.roomId);
+    }
     Network.instance.open(userId, context.roomId, context.roomName, password);
     PeerCursor.myCursor.peerId = Network.instance.peerId;
 
@@ -253,7 +263,10 @@ export class ReConnectComponent {
   }
 
   private closeIfConnected() {
-    if (0 < Network.instance.peerContexts.length) this.modalService.resolve();
+    const joined = 0 < Network.instance.peerContexts.length;
+    this.putBackUnlessJoined?.(joined);
+    this.putBackUnlessJoined = null;
+    if (joined) this.modalService.resolve();
   }
 
   /** Closes the connection to every peer. */

@@ -1,0 +1,73 @@
+<div data-testid="table-entry" class="box-border flex w-115 max-w-full flex-col gap-3 p-3.5 text-[13px]">
+  <p class="m-0">{{ 'feature.lobby.tableEntry.message' | transloco }}</p>
+  <div role="radiogroup" class="flex flex-col gap-2" [attr.aria-label]="'feature.lobby.tableEntry.title' | transloco">
+    <label
+      class="rounded-ui border-ui-border-input has-checked:border-ui-accent has-checked:bg-ui-hover flex cursor-pointer items-start gap-2.5 border border-solid px-3 py-2"
+    >
+      <input
+        #firstWay
+        type="radio"
+        name="table-entry-way"
+        data-testid="table-entry-close"
+        class="m-0 mt-0.75 size-3.5 shrink-0 cursor-pointer [accent-color:var(--ui-accent)]"
+        [checked]="way() === 'close'"
+        (change)="way.set('close')"
+      />
+      <span class="flex min-w-0 flex-col gap-0.5">
+        <span class="font-semibold">{{ 'feature.lobby.tableEntry.close' | transloco }}</span>
+        <span class="text-ui-muted text-[12px]">{{ 'feature.lobby.tableEntry.closeNote' | transloco }}</span>
+      </span>
+    </label>
+    <label
+      class="rounded-ui border-ui-border-input has-checked:border-ui-accent has-checked:bg-ui-hover flex cursor-pointer items-start gap-2.5 border border-solid px-3 py-2"
+    >
+      <input
+        type="radio"
+        name="table-entry-way"
+        data-testid="table-entry-pick"
+        class="m-0 mt-0.75 size-3.5 shrink-0 cursor-pointer [accent-color:var(--ui-accent)]"
+        [checked]="way() === 'pick'"
+        (change)="way.set('pick')"
+      />
+      <span class="flex min-w-0 flex-col gap-0.5">
+        <span class="font-semibold">{{ 'feature.lobby.tableEntry.pick' | transloco }}</span>
+        <span class="text-ui-muted text-[12px]">{{ 'feature.lobby.tableEntry.pickNote' | transloco }}</span>
+      </span>
+    </label>
+  </div>
+  @if (way() === 'pick') {
+    <tick-groups
+      class="max-h-[38dvh] overflow-y-auto"
+      data-testid="table-entry-parts"
+      [kinds]="kinds"
+      [rows]="rows()"
+      [unnamed]="unnamed"
+      (tick)="tick($event)"
+    />
+  }
+  <div class="flex flex-wrap items-center justify-end gap-2">
+    @if (way() === 'pick') {
+      <span class="text-ui-muted min-w-0 flex-1 text-[12px]" role="status" data-testid="table-entry-count">{{
+        (count() > 0 ? 'feature.lobby.tableEntry.picked' : 'feature.lobby.tableEntry.pickFirst')
+          | transloco: { count: count() }
+      }}</span>
+    }
+    <button
+      type="button"
+      data-testid="table-entry-stay"
+      class="rounded-ui-sm border-ui-border-input bg-ui-input text-ui-text hover:bg-ui-hover m-0 cursor-pointer border border-solid px-3 py-1.5 text-[13px] hover:shadow-none"
+      (click)="stay()"
+    >
+      {{ 'common.button.cancel' | transloco }}
+    </button>
+    <button
+      type="button"
+      data-testid="table-entry-go"
+      class="rounded-ui-sm bg-ui-accent-solid m-0 cursor-pointer border border-solid border-transparent px-3 py-1.5 text-[13px] font-semibold text-white transition-opacity hover:opacity-85 hover:shadow-none disabled:cursor-not-allowed disabled:opacity-40"
+      [disabled]="!mayGoIn()"
+      (click)="goIn()"
+    >
+      {{ 'feature.lobby.tableEntry.go' | transloco }}
+    </button>
+  </div>
+</div>
