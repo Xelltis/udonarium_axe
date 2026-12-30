@@ -10,6 +10,7 @@ export type GestureKind =
   | 'none'
   | 'select'
   | 'paint'
+  | 'soft'
   | 'vectorErase'
   | 'fill'
   | 'box'

@@ -49,6 +49,7 @@ import { guessLineWidth, useTextMeasurer } from '@axe/domain/map-editor/scene-ge
 import { removeText, updateText } from '@axe/domain/map-editor/scene-ops';
 import type { SceneThing } from '@axe/domain/map-editor/scene-things';
 import { regularPolygonPoints, starPoints } from '@axe/domain/map-editor/shape-points';
+import { LEAST_SOFT_RADIUS, MOST_SOFT_RADIUS } from '@axe/domain/map-editor/soft-paint';
 import type { MapSpot } from '@axe/domain/map-editor/thing-hands';
 import { thingAlong } from '@axe/domain/map-editor/thing-ray';
 import { cellCenterOf } from '@axe/domain/tabletop/fog/cell-grid';
@@ -530,6 +531,8 @@ export class MapEditorPanelComponent {
 
   protected readonly GridType = GridType;
   protected readonly widestBrush = WIDEST_BRUSH;
+  protected readonly leastSoftRadius = LEAST_SOFT_RADIUS;
+  protected readonly mostSoftRadius = MOST_SOFT_RADIUS;
 
   private readonly shortcutToTool = new Map<string, EditorTool>(this.tools.map((d) => [d.key, d.tool]));
   private readonly toolKeys = new Set(this.shortcutToTool.keys());
@@ -903,6 +906,7 @@ export class MapEditorPanelComponent {
       multiClickLine: isLine && this.pointer.multiClickLine(),
       hover: this.gesture.lastMove,
       brush: ['cellPaint', 'cellErase', 'functionPaint', 'functionErase'].includes(tool) ? state.cellBrush() : 1,
+      softReach: this.pointer.currentKind() === 'soft' ? state.softRadius() * state.current.cellPx : 0,
       panning: this.panning(),
       vectorErase: isErase && this.pointer.isVectorEraseTarget(),
       eraserSize: isErase ? state.eraserSize() : 0,

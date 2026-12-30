@@ -25,6 +25,7 @@ import {
   ShapeKind,
   ShapeLayer,
   ShapeShadow,
+  SoftStroke,
   StampItem,
   StampLayer,
   StrokeDash,
@@ -53,6 +54,7 @@ import {
   eraseFunctionCell,
   eraseStrokeAtPoint,
   floodFill,
+  hasPaintAt,
   removeImage,
   removeShape,
   removeStamp,
@@ -67,6 +69,7 @@ import {
   updateText,
 } from '@axe/domain/map-editor/scene-ops';
 import type { LaidThings } from '@axe/domain/map-editor/scene-things';
+import { thinnedPoints } from '@axe/domain/map-editor/soft-paint';
 import { StampCategory } from '@axe/domain/map-editor/stamp-types';
 import {
   DEFAULT_FUNCTION_ROLE,
@@ -106,6 +109,11 @@ export class MapEditorState {
 
   /** How many cells across the brush is that paints and erases cells. */
   readonly cellBrush = signal(1);
+  /** Whether the floor is painted and wiped free of the cells, one ground worn into the next, rather than cell by cell. */
+  readonly paintsSoft = signal(true);
+  /** How far that brush reaches from its middle, in cells, and how far its edge is broken up, from 0 to 1. */
+  readonly softRadius = signal(1);
+  readonly softRough = signal(0.5);
 
   readonly fillMode = signal<'solid' | 'texture'>('texture');
   readonly solidColor = signal('#88aa66');
@@ -378,20 +386,6 @@ export class MapEditorState {
     return created;
   }
 
-  /**
-   * The cell layer erasing works on: the active layer when it is an unlocked cell layer, then the
-   * topmost visible and unlocked one, or null.
-   */
-  topmostCellLayer(): CellLayer | null {
-    const active = this.activeLayer();
-    if (active && active.kind === 'cell' && !active.locked) return active;
-    for (let i = this.scene.layers.length - 1; i >= 0; i -= 1) {
-      const layer = this.scene.layers[i];
-      if (layer.kind === 'cell' && layer.visible && !layer.locked) return layer;
-    }
-    return null;
-  }
-
   /** The layer a function is painted onto: one of that role, or a new one for it. */
   ensureFunctionLayerFor(role: MapFunctionRole): FunctionLayer {
     const look = lookKey(this.functionSpec());
@@ -499,12 +493,64 @@ export class MapEditorState {
     this.bump();
   }
 
+  /** The stroke of the soft brush under way: the layer it is on, what was painted there before it, and what it has come to. */
+  private soft: { layer: CellLayer; before: readonly SoftStroke[]; stroke: SoftStroke; points: number[] } | null = null;
+
   /**
-   * Clears a cell from the cell layer erasing works on, doing nothing when there is none; recorded
-   * when the gesture ends.
+   * Starts a stroke free of the cells at a point of the scene, in pixels: of the current fill on the cell layer for new
+   * work, or wiping away what is painted there. Recorded when it ends.
+   */
+  beginSoftStroke(x: number, y: number, wipes: boolean): void {
+    const { cellPx, gridType } = this.scene;
+    const points = [x / cellPx, y / cellPx];
+    const under = pointToCell(gridType, x, y, cellPx);
+    const layer = wipes
+      ? this.cellLayerPaintedAt(points[0], points[1], under.col, under.row)
+      : (this.ensureLayerFor('cell') as CellLayer);
+    if (!layer) return;
+    const fill = wipes ? null : this.currentFill();
+    const stroke = { id: newId(), fill, radius: this.softRadius(), rough: this.softRough(), points };
+    this.soft = { layer, before: layer.strokes ?? [], stroke, points };
+    this.softStrokeTo(x, y);
+  }
+
+  /** Goes on with the stroke under way to a point of the scene, in pixels. */
+  softStrokeTo(x: number, y: number): void {
+    const { soft } = this;
+    if (!soft) return;
+    const { cellPx } = this.scene;
+    soft.points.push(x / cellPx, y / cellPx);
+    soft.points = thinnedPoints(soft.points, soft.stroke.radius);
+    soft.layer.strokes = [...soft.before, { ...soft.stroke, points: soft.points }];
+    this.bump();
+  }
+
+  /** Ends the stroke under way, as one step of the history. */
+  endSoftStroke(): void {
+    if (this.soft) this.endGesture();
+    this.soft = null;
+  }
+
+  /**
+   * The cell layer to take paint off at a point, in cells from the corner of the picture: the one in hand where it has
+   * any there, then the topmost visible and unlocked one that has.
+   */
+  private cellLayerPaintedAt(x: number, y: number, col: number, row: number): CellLayer | null {
+    const active = this.activeLayer();
+    const layers = [...this.scene.layers].reverse().filter((layer): layer is CellLayer => layer.kind === 'cell');
+    const inHand = layers.filter((layer) => layer === active && !layer.locked);
+    const others = layers.filter((layer) => layer !== active && layer.visible && !layer.locked);
+    return [...inHand, ...others].find((layer) => hasPaintAt(layer, x, y, col, row)) ?? null;
+  }
+
+  /**
+   * Clears a cell from the cell layer that shows there, doing nothing when none does; recorded when
+   * the gesture ends.
    */
   eraseCellAt(col: number, row: number): void {
-    const layer = this.topmostCellLayer();
+    const { cellPx, gridType } = this.scene;
+    const middle = cellCenter(gridType, col, row, cellPx);
+    const layer = this.cellLayerPaintedAt(middle.x / cellPx, middle.y / cellPx, col, row);
     if (!layer) return;
     eraseCell(layer, col, row);
     this.bump();

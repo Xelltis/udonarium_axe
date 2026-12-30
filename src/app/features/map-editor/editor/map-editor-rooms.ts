@@ -432,7 +432,9 @@ export class MapEditorRooms {
 
   private pave(cells: Iterable<number>, textureId: TextureId): void {
     const fill = { type: 'texture', textureId, scale: 1, rotation: 0 } as const;
-    layRoomFloor(this.state.current, cells, fill, this.t('feature.mapEditor.room.floorLayer'), this.grid());
+    const name = this.t('feature.mapEditor.room.floorLayer');
+    // What is painted next goes over the floor just laid, rather than under it on the layer that was in hand.
+    this.state.activeLayerId.set(layRoomFloor(this.state.current, cells, fill, name, this.grid()).id);
   }
 
   /** Takes up a style to build in from now on, as tall as it has its walls, with nothing picked for it to be taken as changing. */

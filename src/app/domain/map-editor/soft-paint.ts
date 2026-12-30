@@ -1,0 +1,153 @@
+import type { SoftStroke } from '@axe/domain/map-editor/scene';
+import type { TextureId } from '@axe/domain/media/texture-catalog';
+
+/** How much of each sample of a rectangle of the map a stroke covers, from 0 to 255. */
+export interface SoftMask {
+  /** The first sample of the rectangle, counted from the corner of the map. */
+  readonly left: number;
+  readonly top: number;
+  readonly width: number;
+  readonly height: number;
+  readonly cover: Uint8ClampedArray;
+}
+
+/** How many samples a cell is told by along each side. */
+export const SOFT_SAMPLES = 16;
+/** The narrowest and the widest a soft brush is, in cells from its middle. */
+export const LEAST_SOFT_RADIUS = 0.25;
+export const MOST_SOFT_RADIUS = 6;
+
+/** How far past its radius a stroke may reach where its edge is broken outward, as a share of the radius. */
+const PAST = 0.45;
+/** The square the unevenness of the edges comes round again in, in samples. */
+const GRAIN = 512;
+
+/** The waves the unevenness is made of: how many of them go into the square, and how much each counts. */
+const WAVES: readonly (readonly [number, number])[] = [
+  [16, 0.45],
+  [40, 0.33],
+  [110, 0.22],
+];
+
+function smooth(t: number): number {
+  return t * t * (3 - 2 * t);
+}
+
+/** Numbers from 0 to 1 at the corners of a square lattice, always the same ones. */
+function lattice(across: number, seed: number): Float32Array {
+  const values = new Float32Array(across * across);
+  for (let i = 0; i < values.length; i++) {
+    let mixed = Math.imul(i + seed * 7919, 2654435761);
+    mixed = Math.imul(mixed ^ (mixed >>> 15), 2246822519);
+    mixed = Math.imul(mixed ^ (mixed >>> 13), 3266489917);
+    values[i] = ((mixed ^ (mixed >>> 16)) >>> 0) / 4294967295;
+  }
+  return values;
+}
+
+let grain: Float32Array | null = null;
+
+/** The unevenness of the edges, from 0 to 1, the same on every device and for every map; made once, as it is first asked for. */
+function grainOf(): Float32Array {
+  if (grain) return grain;
+  const made = new Float32Array(GRAIN * GRAIN);
+  WAVES.forEach(([across, share], wave) => {
+    const values = lattice(across, wave + 1);
+    const at = (x: number, y: number) => values[(y % across) * across + (x % across)];
+    for (let y = 0; y < GRAIN; y++) {
+      const fy = (y / GRAIN) * across;
+      const y0 = Math.floor(fy);
+      const v = smooth(fy - y0);
+      for (let x = 0; x < GRAIN; x++) {
+        const fx = (x / GRAIN) * across;
+        const x0 = Math.floor(fx);
+        const u = smooth(fx - x0);
+        const over = at(x0, y0) * (1 - u) + at(x0 + 1, y0) * u;
+        const under = at(x0, y0 + 1) * (1 - u) + at(x0 + 1, y0 + 1) * u;
+        made[y * GRAIN + x] += (over * (1 - v) + under * v) * share;
+      }
+    }
+  });
+  grain = made;
+  return made;
+}
+
+/** How far a point is from the way between two others, squared. */
+function farFrom(x: number, y: number, ax: number, ay: number, bx: number, by: number): number {
+  const [dx, dy] = [bx - ax, by - ay];
+  const long = dx * dx + dy * dy;
+  const along = long === 0 ? 0 : Math.max(0, Math.min(1, ((x - ax) * dx + (y - ay) * dy) / long));
+  const [ox, oy] = [x - ax - dx * along, y - ay - dy * along];
+  return ox * ox + oy * oy;
+}
+
+/**
+ * What a stroke covers of a map so many cells wide and high, or null for one that misses it. Under the middle of the
+ * brush all of it is covered; toward the edge it is covered less and less, sooner here and later there.
+ */
+export function softMaskOf(stroke: SoftStroke, cols: number, rows: number): SoftMask | null {
+  const { points, radius, rough } = stroke;
+  if (points.length < 2) return null;
+  const reach = radius * (1 + PAST);
+  const xs = points.filter((_, i) => i % 2 === 0);
+  const ys = points.filter((_, i) => i % 2 === 1);
+  const first = (all: readonly number[]) => Math.max(0, Math.floor((Math.min(...all) - reach) * SOFT_SAMPLES));
+  const last = (all: readonly number[], most: number) =>
+    Math.min(most * SOFT_SAMPLES, Math.ceil((Math.max(...all) + reach) * SOFT_SAMPLES));
+  const [left, top] = [first(xs), first(ys)];
+  const [width, height] = [last(xs, cols) - left, last(ys, rows) - top];
+  if (width <= 0 || height <= 0) return null;
+
+  // How far each sample is from the way of the hand, squared: from the nearest stretch of it, each looked at only round itself.
+  const far = new Float32Array(width * height).fill(Infinity);
+  for (let i = 0; i + 1 < points.length; i += 2) {
+    const [ax, ay] = [points[i], points[i + 1]];
+    const isLast = i + 3 >= points.length;
+    if (isLast && points.length > 2) break;
+    const [bx, by] = isLast ? [ax, ay] : [points[i + 2], points[i + 3]];
+    const x0 = Math.max(0, Math.floor((Math.min(ax, bx) - reach) * SOFT_SAMPLES) - left);
+    const x1 = Math.min(width, Math.ceil((Math.max(ax, bx) + reach) * SOFT_SAMPLES) - left);
+    const y0 = Math.max(0, Math.floor((Math.min(ay, by) - reach) * SOFT_SAMPLES) - top);
+    const y1 = Math.min(height, Math.ceil((Math.max(ay, by) + reach) * SOFT_SAMPLES) - top);
+    for (let y = y0; y < y1; y++) {
+      for (let x = x0; x < x1; x++) {
+        const d = farFrom((left + x + 0.5) / SOFT_SAMPLES, (top + y + 0.5) / SOFT_SAMPLES, ax, ay, bx, by);
+        if (d < far[y * width + x]) far[y * width + x] = d;
+      }
+    }
+  }
+
+  const uneven = grainOf();
+  const cover = new Uint8ClampedArray(width * height);
+  // A smooth edge fades over a third of the brush; a rough one is cut sharper, along the unevenness.
+  const [bite, fade] = [rough * PAST * 2, 0.34 - rough * 0.2];
+  for (let y = 0; y < height; y++) {
+    for (let x = 0; x < width; x++) {
+      const away = Math.sqrt(far[y * width + x]) / radius;
+      if (away > 1 + PAST) continue;
+      const grained = uneven[((top + y) % GRAIN) * GRAIN + ((left + x) % GRAIN)] - 0.5;
+      const depth = (1 - fade / 2 + grained * bite - away) / fade + 0.5;
+      cover[y * width + x] = smooth(Math.max(0, Math.min(1, depth))) * 255;
+    }
+  }
+  return { left, top, width, height, cover };
+}
+
+/** The points of a stroke without those too near the one before them to tell apart, by a share of the width of the brush. */
+export function thinnedPoints(points: readonly number[], radius: number): number[] {
+  const kept = points.slice(0, 2);
+  const least = Math.max(0.05, radius * 0.18);
+  for (let i = 2; i + 1 < points.length; i += 2) {
+    const isEnd = i + 3 >= points.length;
+    const [x, y] = [kept[kept.length - 2], kept[kept.length - 1]];
+    if (isEnd || Math.hypot(points[i] - x, points[i + 1] - y) >= least) kept.push(points[i], points[i + 1]);
+  }
+  return kept.map((value) => Math.round(value * 1000) / 1000);
+}
+
+/** Grounds that go into one another out of doors, painted free of the cells unless asked otherwise; what is laid by hand keeps to them. */
+export const NATURAL_GROUNDS: ReadonlySet<string> = new Set<TextureId>([
+  ...(['steppe', 'forest', 'desert', 'sand', 'gravel', 'packed_earth', 'black_soil', 'swamp_mud'] as const),
+  ...(['rock', 'rock_moss', 'cave_floor', 'lava', 'lava_crust', 'ice', 'blue_ice', 'sea', 'shallows'] as const),
+  ...(['poison_pool', 'blood_stone', 'slum_ground', 'rubble_floor'] as const),
+]);

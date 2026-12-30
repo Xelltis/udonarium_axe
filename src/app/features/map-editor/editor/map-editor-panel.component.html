@@ -405,7 +405,72 @@
         </div>
       }
 
-      @if (['cellPaint', 'cellErase', 'functionPaint', 'functionErase'].includes(state.tool())) {
+      @if (['cellPaint', 'cellErase'].includes(state.tool())) {
+        <div
+          class="border-ui-border-panel rounded-ui-sm flex shrink-0 gap-0.5 border border-solid p-0.5"
+          role="group"
+          data-testid="map-editor-softness"
+          [attr.aria-label]="'feature.mapEditor.soft.title' | transloco"
+        >
+          @for (soft of [true, false]; track soft) {
+            <button
+              type="button"
+              class="hover:bg-ui-hover rounded-ui-sm grow border-0 p-1 text-[12px]"
+              [class.bg-ui-accent-bg]="state.paintsSoft() === soft"
+              [class.text-ui-accent]="state.paintsSoft() === soft"
+              [class.bg-transparent]="state.paintsSoft() !== soft"
+              [attr.aria-pressed]="state.paintsSoft() === soft"
+              [title]="(soft ? 'feature.mapEditor.soft.onHint' : 'feature.mapEditor.soft.offHint') | transloco"
+              (click)="state.paintsSoft.set(soft)"
+            >
+              {{ (soft ? 'feature.mapEditor.soft.on' : 'feature.mapEditor.soft.off') | transloco }}
+            </button>
+          }
+        </div>
+        @if (state.paintsSoft()) {
+          <label class="flex shrink-0 items-center justify-between gap-2">
+            <span class="text-ui-muted">{{ 'feature.mapEditor.props.brushSize' | transloco }}</span>
+            <span class="flex items-center gap-1">
+              <input
+                class="w-24"
+                type="range"
+                step="0.25"
+                data-testid="map-editor-soft-radius"
+                [min]="leastSoftRadius"
+                [max]="mostSoftRadius"
+                [ngModel]="state.softRadius()"
+                (ngModelChange)="state.softRadius.set(+$event)"
+              />
+              <span class="text-ui-muted min-w-10 text-right whitespace-nowrap tabular-nums">{{
+                'feature.mapEditor.measure.cells' | transloco: { n: state.softRadius() * 2 }
+              }}</span>
+            </span>
+          </label>
+          <label class="flex shrink-0 items-center justify-between gap-2">
+            <span class="text-ui-muted">{{ 'feature.mapEditor.soft.rough' | transloco }}</span>
+            <span class="flex items-center gap-1">
+              <input
+                class="w-24"
+                type="range"
+                min="0"
+                max="1"
+                step="0.1"
+                data-testid="map-editor-soft-rough"
+                [ngModel]="state.softRough()"
+                (ngModelChange)="state.softRough.set(+$event)"
+              />
+              <span class="text-ui-muted min-w-10 text-right whitespace-nowrap tabular-nums">{{
+                state.softRough() | percent
+              }}</span>
+            </span>
+          </label>
+        }
+      }
+
+      @if (
+        ['functionPaint', 'functionErase'].includes(state.tool()) ||
+        (['cellPaint', 'cellErase'].includes(state.tool()) && !state.paintsSoft())
+      ) {
         <label class="flex shrink-0 items-center justify-between gap-2">
           <span class="text-ui-muted">{{ 'feature.mapEditor.props.brushSize' | transloco }}</span>
           <span class="flex items-center gap-1">

@@ -7575,6 +7575,14 @@
         "kind_bedroom": "卧室",
         "kind_kitchen": "厨房",
         "kind_deadEnd": "储藏室"
+      },
+      "soft": {
+        "title": "涂绘方式",
+        "on": "自然过渡",
+        "off": "逐格",
+        "onHint": "不受格子限制地涂绘，边缘与旁边的地面自然过渡，适合草地、泥土和水边",
+        "offHint": "一格一格地涂绘，适合石板和木地板",
+        "rough": "边缘粗糙度"
       }
     },
     "mapImport": {

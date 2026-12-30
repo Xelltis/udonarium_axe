@@ -46,6 +46,8 @@ export interface EditorOverlay {
   hover: OverlayPoint | null;
   /** How many cells across the brush is that paints and erases cells; one where left out. */
   brush?: number;
+  /** How far the brush that paints free of the cells reaches, in pixels; left out for one that keeps to them. */
+  softReach?: number;
   panning: boolean;
   vectorErase: boolean;
   eraserSize: number;
@@ -112,7 +114,7 @@ function drawHoverCell(ctx: CanvasRenderingContext2D, scene: MapScene, overlay: 
   const isFunction = tool === 'functionPaint' || tool === 'functionErase';
   const cellTool =
     tool === 'cellPaint' || tool === 'fill' || isFunction || (tool === 'cellErase' && !overlay.vectorErase);
-  if (!cellTool || !overlay.hover || overlay.panning) return;
+  if (!cellTool || !overlay.hover || overlay.panning || overlay.softReach) return;
   const cellPx = scene.cellPx;
   const cell = pointToCell(scene.gridType, overlay.hover.x, overlay.hover.y, cellPx);
   if (cell.col < 0 || cell.row < 0 || cell.col >= scene.cols || cell.row >= scene.rows) return;
@@ -142,14 +144,15 @@ function drawHoverCell(ctx: CanvasRenderingContext2D, scene: MapScene, overlay: 
 
 /** How far the eraser reaches round the pointer while it erases by distance. */
 function drawEraserReach(ctx: CanvasRenderingContext2D, overlay: EditorOverlay): void {
-  if (overlay.tool !== 'cellErase' || !overlay.vectorErase || !overlay.hover || overlay.panning) return;
+  const reach = overlay.softReach || (overlay.tool === 'cellErase' && overlay.vectorErase ? overlay.eraserSize : 0);
+  if (!reach || !overlay.hover || overlay.panning) return;
   ctx.save();
   ctx.setLineDash([]);
   ctx.fillStyle = ERASER_FILL;
   ctx.strokeStyle = DRAFT_STROKE;
   ctx.lineWidth = 1;
   ctx.beginPath();
-  ctx.arc(overlay.hover.x, overlay.hover.y, overlay.eraserSize, 0, Math.PI * 2);
+  ctx.arc(overlay.hover.x, overlay.hover.y, reach, 0, Math.PI * 2);
   ctx.fill();
   ctx.stroke();
   ctx.restore();

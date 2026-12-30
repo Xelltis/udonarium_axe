@@ -164,6 +164,7 @@ describe('the map editor in three dimensions', () => {
   it('paints the floor where the pointer lands on it, by the tool that paints it from above', async () => {
     await see(true);
     state.tool.set('cellPaint');
+    state.paintsSoft.set(false);
     const canvas = host.querySelector('map-editor-view-3d canvas')!;
 
     canvas.dispatchEvent(new PointerEvent('pointerdown', over(6.5, 7.5, 0, { button: 0, buttons: 1 })));

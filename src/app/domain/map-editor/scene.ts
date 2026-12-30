@@ -47,9 +47,31 @@ export interface BaseLayer {
   group?: string;
 }
 
+/**
+ * A stroke of a brush that paints free of the cells, its edge worn away into what is under it. Everything of it is in
+ * cells from the corner of the picture of the map, so that it is the same stroke whatever size the cells are drawn.
+ */
+export interface SoftStroke {
+  readonly id: string;
+  /** What it is painted with; null for one that wipes away what was painted before it on the layer. */
+  readonly fill: FillStyle | null;
+  readonly radius: number;
+  /** How far its edge is broken up, from 0 for a smooth one to 1. */
+  readonly rough: number;
+  /** The points the hand went through, x and y by turns. */
+  readonly points: readonly number[];
+}
+
 export interface CellLayer extends BaseLayer {
   kind: 'cell';
   cells: Record<string, FillStyle>;
+  /** What is painted free of the cells, the first of it undermost. */
+  strokes?: readonly SoftStroke[];
+  /**
+   * After how many of the strokes a cell was painted, or cleared where it holds none, so that whatever was painted
+   * last lies on top; a cell not told of was painted before them all.
+   */
+  after?: Record<string, number>;
   /** Whether it holds the floors of rooms, which go along with a room that is moved and leave what is under them be. */
   rooms?: true;
 }

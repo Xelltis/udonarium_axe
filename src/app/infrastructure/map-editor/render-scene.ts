@@ -5,6 +5,7 @@ import { cellCenter, cellOriginOffset, pointToCell } from '@axe/domain/map-edito
 import { objectPlacementsOf } from '@axe/domain/map-editor/object-placements';
 import { reliefChunksOf } from '@axe/domain/map-editor/relief';
 import {
+  CellLayer,
   FillStyle,
   FreehandStroke,
   FunctionLayer,
@@ -36,6 +37,7 @@ import {
   isHexGrid,
   traceHexPath,
 } from '@axe/domain/tabletop/hex-geometry';
+import { drawSoftLayer } from '@axe/infrastructure/map-editor/soft-layer';
 import { fillHexPath, strokeHexPath } from '@axe/infrastructure/tabletop/hex-canvas';
 export interface RenderHelpers {
   texturePattern(
@@ -511,6 +513,54 @@ function drawReliefPaint(
   }
 }
 
+/** Fills the cells named with what is painted on them, and clears those of them with nothing; false where a texture has not come yet. */
+function drawCells(
+  ctx: CanvasRenderingContext2D,
+  keys: readonly string[],
+  { cells }: CellLayer,
+  scene: MapScene,
+  helpers: RenderHelpers
+): boolean {
+  const geometry = cellGeometryOf(scene);
+  let isWhole = true;
+  for (const key of keys) {
+    const fill = cells[key];
+    const resolved = fill ? resolveFill(fill, helpers, scene.cellPx) : '#000';
+    isWhole &&= resolved !== null;
+    if (!resolved) continue;
+    const { col, row } = parseCellKey(key);
+    ctx.globalCompositeOperation = fill ? 'source-over' : 'destination-out';
+    ctx.fillStyle = resolved;
+    fillCell(ctx, scene, col, row, geometry);
+  }
+  ctx.globalCompositeOperation = 'source-over';
+  return isWhole;
+}
+
+/** Draws a layer of cells some of which is painted free of them, each cell and each stroke over what was painted before it. */
+function drawStrokedCells(
+  ctx: CanvasRenderingContext2D,
+  layer: CellLayer,
+  scene: MapScene,
+  helpers: RenderHelpers
+): void {
+  const after = layer.after ?? {};
+  const byOrder = new Map<number, string[]>([[0, Object.keys(layer.cells).filter((key) => !after[key])]]);
+  for (const [key, order] of Object.entries(after)) {
+    const held = byOrder.get(order);
+    if (held) held.push(key);
+    else byOrder.set(order, [key]);
+  }
+  drawSoftLayer(ctx, {
+    ...{ id: layer.id, keptIn: layer.cells, strokes: layer.strokes ?? [] },
+    ...{ cols: scene.cols, rows: scene.rows, cellPx: scene.cellPx },
+    widthPx: sceneWidthPx(scene),
+    heightPx: sceneHeightPx(scene),
+    cells: (on, order) => drawCells(on, byOrder.get(order) ?? [], layer, scene, helpers),
+    fillOf: ({ fill }) => fill && resolveFill(fill, helpers, scene.cellPx),
+  });
+}
+
 /** Draws what is told from the corner of the table, which on hexes is not the corner of the picture of the map. */
 function drawOnTable(ctx: CanvasRenderingContext2D, scene: MapScene, draw: () => void): void {
   const { x, y } = cellOriginOffset(scene.gridType, scene.cellPx);
@@ -590,14 +640,8 @@ export function renderScene(
     ctx.globalAlpha = layer.opacity;
     switch (layer.kind) {
       case 'cell': {
-        const geometry = cellGeometryOf(scene);
-        for (const [key, fill] of Object.entries(layer.cells)) {
-          const resolved = resolveFill(fill, helpers, scene.cellPx);
-          if (!resolved) continue;
-          const { col, row } = parseCellKey(key);
-          ctx.fillStyle = resolved;
-          fillCell(ctx, scene, col, row, geometry);
-        }
+        if (layer.strokes?.length) drawStrokedCells(ctx, layer, scene, helpers);
+        else drawCells(ctx, Object.keys(layer.cells), layer, scene, helpers);
         break;
       }
       case 'shape':

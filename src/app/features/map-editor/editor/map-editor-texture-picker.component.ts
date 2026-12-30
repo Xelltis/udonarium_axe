@@ -5,6 +5,7 @@ import { textureImagesOf } from '@axe/application/file/texture-images';
 import { ObjectChangeService } from '@axe/application/sync/object-change.service';
 import { ImageFile } from '@axe/core/storage/image-file';
 import { ImageStorage } from '@axe/core/storage/image-storage';
+import { NATURAL_GROUNDS } from '@axe/domain/map-editor/soft-paint';
 import { TEXTURE_ASSET_URLS, TEXTURE_BASE_COLOR, TEXTURE_IDS, TextureId } from '@axe/domain/media/texture-catalog';
 import { MapEditorState } from '@axe/features/map-editor/editor/map-editor-state';
 import { TextureIntakeService } from '@axe/features/map-editor/editor/texture-intake.service';
@@ -40,6 +41,8 @@ export class MapEditorTexturePickerComponent {
   protected selectTexture(id: TextureId): void {
     this.state.textureId.set(id);
     this.state.fillMode.set('texture');
+    // Grass and earth go into one another, and what is laid by hand keeps to the cells, until asked otherwise.
+    this.state.paintsSoft.set(NATURAL_GROUNDS.has(id));
   }
 
   protected selectImageTexture(file: ImageFile): void {

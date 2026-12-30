@@ -53,6 +53,8 @@ export class MapEditorPointer {
         return this.vectorEraseDown(pos);
       case 'paint':
         return this.paintDown(pos);
+      case 'soft':
+        return this.state.beginSoftStroke(pos.x, pos.y, this.state.tool() === 'cellErase');
       case 'fill':
         return this.fillDown(pos);
       case 'box':
@@ -93,6 +95,8 @@ export class MapEditorPointer {
         return this.eraseVectorAlong(pos);
       case 'paint':
         return this.paintAt(pos, this.state.tool());
+      case 'soft':
+        return this.state.softStrokeTo(pos.x, pos.y);
       case 'box':
         return this.boxMove(pos);
       case 'freehand':
@@ -111,6 +115,9 @@ export class MapEditorPointer {
       case 'paint':
       case 'vectorErase':
         this.paintUp();
+        break;
+      case 'soft':
+        this.state.endSoftStroke();
         break;
       case 'box':
         this.boxUp();
@@ -182,12 +189,13 @@ export class MapEditorPointer {
       case 'select':
         return 'select';
       case 'cellPaint':
-        return 'paint';
+        return this.state.paintsSoft() ? 'soft' : 'paint';
       case 'functionPaint':
       case 'functionErase':
         return 'paint';
       case 'cellErase':
-        return this.isVectorEraseTarget() ? 'vectorErase' : 'paint';
+        if (this.isVectorEraseTarget()) return 'vectorErase';
+        return this.state.paintsSoft() ? 'soft' : 'paint';
       case 'fill':
         return 'fill';
       case 'shape':
@@ -219,7 +227,8 @@ export class MapEditorPointer {
   /** The preview between presses, showing where the next point or the next fill would go. */
   private previewHover(pos: { x: number; y: number }, kind: GestureKind): void {
     if (kind === 'path') this.gesture.draftCurrent = { x: pos.x, y: pos.y };
-    if (kind === 'paint' || kind === 'vectorErase' || kind === 'fill' || kind === 'path') this.host.draftChanged();
+    if (kind === 'paint' || kind === 'soft' || kind === 'vectorErase' || kind === 'fill' || kind === 'path')
+      this.host.draftChanged();
   }
 
   private selectDown(pos: { x: number; y: number }): void {

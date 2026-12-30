@@ -7575,6 +7575,14 @@
         "kind_bedroom": "Bedroom",
         "kind_kitchen": "Kitchen",
         "kind_deadEnd": "Storeroom"
+      },
+      "soft": {
+        "title": "How to paint",
+        "on": "Blended",
+        "off": "By the cell",
+        "onHint": "Paints free of the cells, the edge worn into the floor beside it. Good for grass, earth and shores",
+        "offHint": "Paints cell by cell. Good for flagstones and boards",
+        "rough": "Rough edges"
       }
     },
     "mapImport": {

@@ -1,6 +1,7 @@
 import { clamp } from '@axe/core/util/clamp';
 import { MAP_FUNCTION_ROLES, MapFunctionRole, sanitizeFunctionLayerLook } from '@axe/domain/map-editor/function-layer';
 import {
+  CellLayer,
   DEFAULT_SCENE_BACKGROUND,
   DEFAULT_SCENE_GRID_COLOR,
   FillStyle,
@@ -11,10 +12,12 @@ import {
   SceneGuideLine,
   ShapeItem,
   ShapeShadow,
+  SoftStroke,
   StrokeDash,
   StrokeStyle,
 } from '@axe/domain/map-editor/scene';
 import { sanitizeLaid, sanitizeThings, writeLaid } from '@axe/domain/map-editor/scene-things';
+import { LEAST_SOFT_RADIUS, MOST_SOFT_RADIUS } from '@axe/domain/map-editor/soft-paint';
 import { normalizeTextureId } from '@axe/domain/map-editor/textures';
 import { GridType } from '@axe/domain/tabletop/game-table';
 import { decodeGroundHeights, decodeGroundPaint } from '@axe/domain/tabletop/ground/ground-chunk-data';
@@ -213,6 +216,34 @@ function sanitizeReliefChunks(value: unknown, decodes: (text: string) => unknown
   return chunks;
 }
 
+/** What is painted free of the cells of a layer, and which cells lie over how much of it; nothing where it holds none. */
+function sanitizeStrokes(value: unknown, after: unknown): Pick<CellLayer, 'strokes' | 'after'> {
+  if (!Array.isArray(value) || value.length < 1) return {};
+  const strokes = value.map((raw: Record<string, unknown> | null, index): SoftStroke => {
+    const points = Array.isArray(raw?.['points']) ? (raw['points'] as unknown[]) : [];
+    const radius = raw?.['radius'];
+    const rough = raw?.['rough'];
+    const fill = sanitizeFill(raw?.['fill']);
+    const isRead = (fill !== null || raw?.['fill'] === null) && points.every(isFiniteNumber);
+    return {
+      id: typeof raw?.['id'] === 'string' ? raw['id'] : `stroke-${index}`,
+      fill,
+      radius: clamp(isFiniteNumber(radius) ? radius : 1, LEAST_SOFT_RADIUS, MOST_SOFT_RADIUS),
+      rough: clamp(isFiniteNumber(rough) ? rough : 0, 0, 1),
+      // A stroke that cannot be read keeps its place with nothing painted, as the cells are told apart by the count of them.
+      points: isRead ? (points as number[]).slice(0, points.length - (points.length % 2)) : [],
+    };
+  });
+  const told = typeof after === 'object' && after !== null ? Object.entries(after as Record<string, unknown>) : [];
+  const over = told.filter((one): one is [string, number] => isFiniteNumber(one[1]) && one[1] > 0);
+  return {
+    strokes,
+    ...(over.length > 0
+      ? { after: Object.fromEntries(over.map(([key, n]) => [key, Math.min(n, strokes.length)])) }
+      : {}),
+  };
+}
+
 function sanitizeLayer(raw: Record<string, unknown>): MapLayer {
   const base = {
     id: String(raw['id'] ?? ''),
@@ -233,6 +264,7 @@ function sanitizeLayer(raw: Record<string, unknown>): MapLayer {
           ? raw['cells']
           : {}) as Record<string, never>,
         ...(raw['rooms'] === true ? { rooms: true as const } : {}),
+        ...sanitizeStrokes(raw['strokes'], raw['after']),
       };
     case 'function': {
       const look = sanitizeFunctionLayerLook(raw['role'], raw['spec']);

@@ -7575,6 +7575,14 @@
         "kind_bedroom": "臥室",
         "kind_kitchen": "廚房",
         "kind_deadEnd": "儲藏室"
+      },
+      "soft": {
+        "title": "塗繪方式",
+        "on": "自然過渡",
+        "off": "逐格",
+        "onHint": "不受格子限制地塗繪，邊緣與旁邊的地面自然過渡，適合草地、泥土和水邊",
+        "offHint": "一格一格地塗繪，適合石板和木地板",
+        "rough": "邊緣粗糙度"
       }
     },
     "mapImport": {

@@ -58,7 +58,24 @@ describe('the floors of rooms', () => {
     expect(Object.keys(layerNamed('rooms').cells).sort()).toEqual(['0,1', '1,1', '2,0', '2,1']);
 
     moveRoomFloor(scene, before, null, grid);
-    expect(layerNamed('rooms').cells).toEqual({ ...before });
+    expect(layerNamed('rooms').cells).toEqual(before.cells);
+  });
+
+  it('take what was painted by hand within the room along, and leave what goes on past it', () => {
+    layRoomFloor(scene, [11, 12, 21, 22], BOARDS, 'rooms', grid);
+    const stroke = (id: string, points: number[]) => ({ id, fill: GRASS, radius: 0.5, rough: 0, points });
+    layerNamed('rooms').strokes = [stroke('carpet', [1.4, 1.5, 2.4, 2.5]), stroke('path', [1.5, 1.5, 6, 1.5])];
+    layRoomFloor(scene, [22], GRASS, 'rooms', grid);
+    const move = { floor: new Set([11, 12, 21, 22]), keeps: new Set<number>(), to: (cell: number) => cell + 23 };
+    moveRoomFloor(scene, roomFloorOf(scene), move, grid);
+
+    const { strokes, after, cells } = layerNamed('rooms');
+    expect(strokes?.map(({ points }) => points)).toEqual([
+      [4.4, 3.5, 5.4, 4.5],
+      [1.5, 1.5, 6, 1.5],
+    ]);
+    expect(after).toEqual({ '5,4': 2 });
+    expect(Object.keys(cells).sort()).toEqual(['4,3', '4,4', '5,3', '5,4']);
   });
 
   it('are laid on a layer of their own where the one there is locked, and are known again once saved', () => {
