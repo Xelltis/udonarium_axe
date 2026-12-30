@@ -85,7 +85,34 @@ describe('mapEditorKeyDown()', () => {
   });
 
   it('picks none for a letter no tool has', () => {
-    expect(mapEditorKeyDown('q', 'KeyQ', context())).toBeNull();
+    expect(mapEditorKeyDown('x', 'KeyX', context())).toBeNull();
+  });
+
+  it('changes how the map is seen with Q, unless something is being typed', () => {
+    expect(mapEditorKeyDown('q', 'KeyQ', context())?.command).toBe('changeView');
+    expect(mapEditorKeyDown('q', 'KeyQ', context({ typing: true }))).toBeNull();
+    expect(mapEditorKeyDown('q', 'KeyQ', context({ chord: true }))).toBeNull();
+  });
+
+  it('turns, moves, copies and groups the things picked, and turns one held to be set down', () => {
+    const picked = context({ hasThings: true, hasSelection: true });
+
+    expect(mapEditorKeyDown(']', 'BracketRight', picked)).toMatchObject({ command: 'turnThings', by: 15 });
+    expect(mapEditorKeyDown('[', 'BracketLeft', context({ holdsThing: true }))).toMatchObject({ by: -15 });
+    expect(mapEditorKeyDown('ArrowLeft', 'ArrowLeft', picked)).toMatchObject({
+      command: 'nudgeThings',
+      x: -0.25,
+      y: 0,
+    });
+    expect(mapEditorKeyDown('ArrowDown', 'ArrowDown', { ...picked, shift: true })).toMatchObject({ x: 0, y: 1 });
+    expect(mapEditorKeyDown('d', 'KeyD', { ...picked, chord: true })?.command).toBe('copyThings');
+    expect(mapEditorKeyDown('g', 'KeyG', { ...picked, chord: true })?.command).toBe('groupThings');
+    expect(mapEditorKeyDown('a', 'KeyA', context({ chord: true }))?.command).toBe('pickAllThings');
+  });
+
+  it('leaves the arrows and the brackets to the page where there is nothing of the map for them', () => {
+    expect(mapEditorKeyDown('ArrowLeft', 'ArrowLeft', context())).toBeNull();
+    expect(mapEditorKeyDown(']', 'BracketRight', context())).toBeNull();
   });
 
   it('picks none while a modifier is held', () => {

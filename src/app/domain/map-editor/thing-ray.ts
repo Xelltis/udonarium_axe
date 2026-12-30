@@ -1,0 +1,65 @@
+import type { SceneThing } from '@axe/domain/map-editor/scene-things';
+import type { TableRay } from '@axe/domain/tabletop/camera/table-camera';
+
+/** How much larger than itself a thing is taken for as it is looked for along a line of sight, in cells, so that a thin one is not missed. */
+const SLACK = 0.06;
+/** The least height a thing is taken for, in cells: a rug lies as flat as the floor under it. */
+const LEAST_TALL = 0.05;
+
+/**
+ * How far along a line of sight a thing's box is first met, in table pixels, or null where the line
+ * passes it by. The box stands as the thing does, turned about its middle, from its foot up as far as
+ * it is tall, on ground `groundPx` over the board.
+ */
+function metAt(thing: SceneThing, ray: TableRay, cellPx: number, groundPx: number): number | null {
+  const turn = (-thing.turn * Math.PI) / 180;
+  const cos = Math.cos(turn);
+  const sin = Math.sin(turn);
+  const own = (x: number, y: number) => ({ x: x * cos - y * sin, y: x * sin + y * cos });
+  const from = own(ray.origin.x - thing.x * cellPx, ray.origin.y - thing.y * cellPx);
+  const way = own(ray.direction.x, ray.direction.y);
+  const foot = thing.lift * cellPx + groundPx;
+  const halfWide = (thing.width / 2 + SLACK) * cellPx;
+  const halfDeep = (thing.depth / 2 + SLACK) * cellPx;
+  const slabs = [
+    { from: from.x, way: way.x, least: -halfWide, most: halfWide },
+    { from: from.y, way: way.y, least: -halfDeep, most: halfDeep },
+    {
+      from: ray.origin.z,
+      way: ray.direction.z,
+      least: foot,
+      most: foot + Math.max(LEAST_TALL, thing.look.height) * cellPx,
+    },
+  ];
+  let near = ray.from ?? -Infinity;
+  let far = Infinity;
+  for (const slab of slabs) {
+    if (Math.abs(slab.way) < 1e-9) {
+      if (slab.from < slab.least || slab.from > slab.most) return null;
+      continue;
+    }
+    const a = (slab.least - slab.from) / slab.way;
+    const b = (slab.most - slab.from) / slab.way;
+    near = Math.max(near, Math.min(a, b));
+    far = Math.min(far, Math.max(a, b));
+  }
+  return near <= far ? near : null;
+}
+
+/** The thing first met along a line of sight, which a press on it in three dimensions takes hold of, or null for none. */
+export function thingAlong(
+  things: readonly SceneThing[],
+  ray: TableRay,
+  cellPx: number,
+  groundPxOf: (thing: SceneThing) => number = () => 0
+): SceneThing | null {
+  let first: SceneThing | null = null;
+  let least = Infinity;
+  for (const thing of things) {
+    const at = metAt(thing, ray, cellPx, groundPxOf(thing));
+    if (at === null || at >= least) continue;
+    first = thing;
+    least = at;
+  }
+  return first;
+}

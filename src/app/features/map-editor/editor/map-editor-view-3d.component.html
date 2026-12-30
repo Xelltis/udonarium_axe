@@ -1,0 +1,6 @@
+<canvas #canvas class="block size-full touch-none"></canvas>
+@if (unavailable()) {
+  <p class="text-ui-text absolute inset-0 m-0 flex items-center justify-center p-6 text-center text-[13px]">
+    {{ 'feature.mapEditor.view.unavailable' | transloco }}
+  </p>
+}

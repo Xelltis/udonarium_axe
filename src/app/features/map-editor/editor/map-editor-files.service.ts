@@ -23,7 +23,7 @@ import { packSceneWithImages, unpackSceneWithImages } from '@axe/infrastructure/
 export type FunctionApplyResult = 'done' | 'noTable' | 'gridMismatch' | 'modelMissing';
 
 /** All of a map that its floor is painted from, told in full, to tell whether it was changed. */
-function floorOf({ cols, rows, cellPx, gridType, background, layers }: MapScene): string {
+export function floorOf({ cols, rows, cellPx, gridType, background, layers }: MapScene): string {
   const painted = layers.filter(({ kind }) => kind !== 'function' && kind !== 'relief');
   return JSON.stringify([cols, rows, cellPx, gridType, background, painted]);
 }

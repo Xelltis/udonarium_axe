@@ -1,0 +1,130 @@
+import { sceneReliefChunks } from '@axe/domain/map-editor/relief';
+import type { MapScene } from '@axe/domain/map-editor/scene';
+import { blockOfThing, type SceneThing } from '@axe/domain/map-editor/scene-things';
+import { planFunctionPaint } from '@axe/domain/map-editor/table-apply';
+import { type DrawnBlock, drawnBlockOf } from '@axe/domain/tabletop/drawn-block';
+import { type CellGrid, cellGridOf } from '@axe/domain/tabletop/fog/cell-grid';
+import { groundLiftOfBlock, type GroundSurface, groundSurfaceOf } from '@axe/domain/tabletop/ground/ground-surface';
+import { pieceModelOf } from '@axe/domain/tabletop/piece-model';
+import { blockFacesOf } from '@axe/domain/tabletop/world/block-faces';
+import { blockModelsOf, joinableBlocksOf, type ModelledBlock } from '@axe/domain/tabletop/world/block-models';
+import { boardOfSize, EMPTY_TABLE_WORLD, type TableWorld } from '@axe/domain/tabletop/world/table-world';
+
+/** Where what a map is drawn with is read from; empty for what is not to hand yet. */
+export interface SceneWorldSources {
+  /** The picture of the floor the layers paint. */
+  readonly floorUrl: string;
+  pictureOf(identifier: string): string;
+  /** A model by its name or by the identifier the room holds it under. */
+  modelUrlOf(model: string): string;
+  /** Whether the model read from a URL is made as a wall joined to those beside it. */
+  isJoined(url: string): boolean;
+}
+
+/** How faint a thing held over the map is drawn, until it is set down. */
+const HELD_OPACITY = 0.6;
+/** What a block of a map is told by to what draws it, as a terrain of the table is by its kind. */
+const BLOCK_KIND = 'terrain';
+
+/** The blocks things were drawn as last, which one that has not changed is drawn as again on the same grid. */
+const drawnBefore = new WeakMap<SceneThing, { readonly grid: string; readonly block: DrawnBlock | null }>();
+
+function blockDrawn(thing: SceneThing, grid: CellGrid): DrawnBlock | null {
+  const key = `${grid.cols}|${grid.rows}|${grid.sizePx}|${grid.type}`;
+  const before = drawnBefore.get(thing);
+  if (before?.grid === key) return before.block;
+  const laid = blockOfThing(thing, grid);
+  const block = laid && drawnBlockOf(laid, thing.id, grid);
+  drawnBefore.set(thing, { grid: key, block });
+  return block;
+}
+
+/** The blocks what is painted on a map comes to, its walls and the 3D objects its brush sets out, on a table of its own. */
+function paintedBlocks(scene: MapScene, grid: CellGrid): DrawnBlock[] {
+  if (!scene.layers.some((layer) => layer.kind === 'function')) return [];
+  const { things: _things, laid: _laid, ...painted } = scene;
+  const plan = planFunctionPaint(painted, {
+    cols: grid.cols,
+    rows: grid.rows,
+    cellPx: grid.sizePx,
+    gridType: grid.type,
+    floorImageIdentifier: '',
+    blockedCells: [],
+    terrainBlocks: [],
+    maskBlocks: [],
+    triggerBlocks: [],
+    moveCostBlocks: [],
+    ambienceBlocks: [],
+  });
+  return (plan?.terrain.add ?? []).map((block, index) => drawnBlockOf(block, `painted-${index}`, grid));
+}
+
+/** The ground of a map, as its relief shapes it. */
+export function sceneGroundOf(scene: MapScene): GroundSurface {
+  return groundSurfaceOf(sceneReliefChunks(scene));
+}
+
+/**
+ * A map as a table it was laid on would be drawn: its board wearing the floor painted for it over the
+ * ground as it is shaped, and on it the things set down and what is painted to stand there, each by the
+ * same sums the table's own blocks are drawn by. What is held to be set down is drawn faint where it
+ * would come to stand.
+ */
+export function sceneWorldOf(
+  scene: MapScene,
+  held: SceneThing | null,
+  ground: GroundSurface,
+  sources: SceneWorldSources
+): TableWorld {
+  const grid = cellGridOf(scene.cols, scene.rows, scene.cellPx, scene.gridType);
+  const standing = (scene.things ?? []).flatMap((thing) => blockDrawn(thing, grid) ?? []);
+  const blocks = [...standing, ...paintedBlocks(scene, grid)];
+  const faces: DrawnBlock[] = [];
+  const modelled: ModelledBlock[] = [];
+  const sort = (terrain: DrawnBlock) => {
+    const model = pieceModelOf(terrain);
+    const url = model ? sources.modelUrlOf(model.identifier) : '';
+    if (model && url) modelled.push({ terrain, model, url });
+    // A model still to come is not stood in for by a block of glass, which would flash up in its place.
+    else if (!model) faces.push(terrain);
+  };
+  blocks.forEach(sort);
+  const drawn = blockFacesOf(
+    faces,
+    grid.sizePx,
+    grid.type,
+    (identifier) => sources.pictureOf(identifier),
+    () => null,
+    (block) => groundLiftOfBlock(ground, grid.sizePx, block)
+  );
+  const isJoined = (url: string) => sources.isJoined(url);
+  const walls = modelled.filter(({ url }) => isJoined(url)).map(({ terrain }) => terrain);
+  const doors = faces.filter(({ isDoor }) => isDoor);
+  const joined = walls.length > 0 ? { grid, blocks: joinableBlocksOf([...walls, ...doors], grid) } : null;
+  const models = blockModelsOf(modelled, joined, grid.sizePx, ground, BLOCK_KIND, isJoined);
+  const hand = held && blockDrawn(held, grid);
+  const handModel = hand && pieceModelOf(hand);
+  const handUrl = handModel ? sources.modelUrlOf(handModel.identifier) : '';
+  const inHand =
+    hand && handModel && handUrl
+      ? blockModelsOf(
+          [{ terrain: hand, model: handModel, url: handUrl }],
+          null,
+          grid.sizePx,
+          ground,
+          BLOCK_KIND,
+          isJoined
+        )
+      : [];
+  return {
+    ...EMPTY_TABLE_WORLD,
+    board: boardOfSize(
+      { width: scene.cols, height: scene.rows, gridSize: scene.cellPx, gridType: scene.gridType },
+      { pictureUrl: sources.floorUrl, veiled: false, seesUnder: false },
+      ground
+    ),
+    walls: drawn.walls,
+    caps: drawn.caps,
+    models: [...models, ...inHand.map((model) => ({ ...model, opacity: HELD_OPACITY }))],
+  };
+}

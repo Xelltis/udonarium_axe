@@ -7355,6 +7355,12 @@
         "ungroup": "Ungroup",
         "remove": "Delete",
         "knob": "Turn it (Alt for any angle)"
+      },
+      "view": {
+        "title": "View",
+        "hint2d": "2D: edit from straight above (Q)",
+        "hint3d": "3D: edit it as it will stand on the table. Drag with the right button to look round, and use the wheel to come nearer (Q)",
+        "unavailable": "This browser cannot draw in 3D. Edit in 2D instead"
       }
     },
     "mapImport": {

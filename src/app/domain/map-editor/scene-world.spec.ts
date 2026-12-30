@@ -1,0 +1,69 @@
+import { createLayer, createScene, type FunctionLayer, type MapScene } from '@axe/domain/map-editor/scene';
+import type { SceneThing } from '@axe/domain/map-editor/scene-things';
+import { sceneGroundOf, sceneWorldOf, type SceneWorldSources } from '@axe/domain/map-editor/scene-world';
+import { bundledThing } from '@axe/domain/map-editor/thing-catalogue';
+import { placeableModelOf } from '@axe/domain/tabletop/placeable-models';
+
+const SOURCES: SceneWorldSources = {
+  floorUrl: 'blob:floor',
+  pictureOf: (identifier) => `blob:${identifier}`,
+  modelUrlOf: (model) => (model === 'to come' ? '' : `blob:${model}`),
+  isJoined: (url) => url.includes('wall'),
+};
+
+function thing(id: string, x: number, y: number, model = 'tree_oak'): SceneThing {
+  const made = bundledThing(placeableModelOf('tree_oak')!, id);
+  return { ...made, id, x, y, width: 1, depth: 1, look: { ...made.look, model } };
+}
+
+function drawn(over: Partial<MapScene>, held: SceneThing | null = null) {
+  const scene = { ...createScene(20, 15, 50), ...over };
+  return sceneWorldOf(scene, held, sceneGroundOf(scene), SOURCES);
+}
+
+describe('sceneWorldOf()', () => {
+  it('lays the board as large as the map, wearing the floor painted for it', () => {
+    const { board } = drawn({});
+
+    expect(board).toMatchObject({ widthPx: 1000, depthPx: 750, gridSize: 50, pictureUrl: 'blob:floor', ground: null });
+  });
+
+  it('stands each thing where it is, as its model, or by its faces where it is drawn as none', () => {
+    const block = thing('block', 3.5, 2.5, '');
+    const images = { ...block.look.images, wall: 'stone', floor: 'moss' };
+
+    const world = drawn({ things: [thing('oak', 4, 6), { ...block, look: { ...block.look, images } }] });
+
+    expect(world.models.map(({ owner, url, foot }) => [owner, url, foot.x, foot.y])).toEqual([
+      ['oak', 'blob:tree_oak', 200, 300],
+    ]);
+    expect(world.caps.some(({ pictureUrl }) => pictureUrl === 'blob:moss')).toBe(true);
+    expect(world.walls.length).toBe(4);
+  });
+
+  it('joins walls to the walls beside them, and stands nothing in for a model still to come', () => {
+    const world = drawn({
+      things: [thing('a', 2.5, 2.5, 'wall_crypt'), thing('b', 3.5, 2.5, 'wall_crypt'), thing('c', 9, 9, 'to come')],
+    });
+
+    expect(world.models.map(({ owner, joins }) => [owner, joins?.[0].arms.length])).toEqual([
+      ['a', 1],
+      ['b', 1],
+    ]);
+    expect([world.walls.length, world.caps.length]).toEqual([0, 0]);
+  });
+
+  it('draws what is held faint, and what a brush painted to stand on the map as well', () => {
+    const walls = createLayer('function', '壁') as FunctionLayer;
+    walls.role = 'terrain';
+    walls.cells = { '5,5': true };
+    walls.spec = { ...walls.spec, terrain: { ...walls.spec.terrain, model: 'wall_crypt', height: 2 } };
+
+    const world = drawn({ layers: [walls] }, thing('hand', 8, 8));
+
+    expect(world.models.map(({ owner, opacity }) => [owner, opacity ?? 1])).toEqual([
+      ['painted-0', 1],
+      ['hand', 0.6],
+    ]);
+  });
+});

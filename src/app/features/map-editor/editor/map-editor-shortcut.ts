@@ -21,7 +21,8 @@ export type MapEditorCommand =
   | 'groupThings'
   | 'pickAllThings'
   | 'turnThings'
-  | 'nudgeThings';
+  | 'nudgeThings'
+  | 'changeView';
 
 export interface MapEditorKeyContext {
   /** The focus is in a field. */
@@ -107,6 +108,7 @@ export function mapEditorKeyDown(key: string, code: string, context: MapEditorKe
   if (key === 'Enter') return { command: 'commitDraft', preventDefault: false };
 
   const shortcut = key.toUpperCase();
+  if (!context.chord && !context.alt && shortcut === 'Q') return { command: 'changeView', preventDefault: true };
   if (!context.chord && !context.alt && context.toolKeys.has(shortcut)) {
     return { command: 'pickTool', shortcut, preventDefault: true };
   }

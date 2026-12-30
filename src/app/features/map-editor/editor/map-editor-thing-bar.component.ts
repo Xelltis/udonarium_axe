@@ -11,6 +11,8 @@ const OVER_PX = 14;
 const BAR_PX = 40;
 /** How far beyond a thing the knob that turns it stands, in pixels. */
 const KNOB_PX = 20;
+/** The same on a map seen aslant, in cells. */
+const KNOB_CELLS = 0.35;
 
 /**
  * What can be done to the things picked, right over them on the map: the bar of buttons, and the knob
@@ -29,6 +31,8 @@ export class MapEditorThingBarComponent {
 
   /** Whether a hand is carrying the things, while which the bar keeps out of its way. */
   readonly carrying = input(false);
+  /** Where a point over the map shows, for a map not drawn from straight above: given in cells, its height last. */
+  readonly placeOf = input<((x: number, y: number, z: number) => { x: number; y: number }) | null>(null);
   /** A pointer taking hold of the knob, which goes on to turn the thing by where it is dragged. */
   readonly knobTaken = output<PointerEvent>();
 
@@ -51,6 +55,13 @@ export class MapEditorThingBarComponent {
     const picked = this.things.picked();
     if (picked.length < 1) return null;
     const px = this.pxPerCell();
+    const seenAt = this.placeOf();
+    if (seenAt) {
+      const tops = picked.map(({ x, y, lift, look }) => seenAt(x, y, lift + look.height));
+      const across = tops.map(({ x }) => x);
+      const y = Math.min(...tops.map((top) => top.y)) - OVER_PX - BAR_PX;
+      return { x: (Math.min(...across) + Math.max(...across)) / 2, y: Math.max(4, y) };
+    }
     const reach = picked.map(({ x, y, width, depth }) => ({ x, y, out: Math.hypot(width, depth) / 2 }));
     const top = Math.min(...reach.map(({ y, out }) => y - out)) * px;
     const bottom = Math.max(...reach.map(({ y, out }) => y + out)) * px;
@@ -66,6 +77,11 @@ export class MapEditorThingBarComponent {
     if (!thing) return null;
     const px = this.pxPerCell();
     const turn = (thing.turn * Math.PI) / 180;
+    const seenAt = this.placeOf();
+    if (seenAt) {
+      const far = thing.depth / 2 + KNOB_CELLS;
+      return seenAt(thing.x - Math.sin(turn) * far, thing.y + Math.cos(turn) * far, thing.lift);
+    }
     const out = (thing.depth / 2) * px + KNOB_PX;
     return { x: thing.x * px - Math.sin(turn) * out, y: thing.y * px + Math.cos(turn) * out };
   });

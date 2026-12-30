@@ -231,6 +231,46 @@ export const EMPTY_TABLE_WORLD: TableWorld = {
  */
 const meshesLaid = new WeakMap<GroundSurface, { readonly board: string; readonly mesh: GroundMesh }>();
 
+/** How large a board is, in cells and in pixels to the cell, and which grid it is marked with. */
+export type BoardSize = Pick<GameTable, 'width' | 'height' | 'gridSize' | 'gridType'>;
+
+/**
+ * A board of a size as it is drawn, wearing the picture read from a URL, lying over `ground`, and with
+ * what is laid on its floor lying over `standing`.
+ */
+export function boardOfSize(
+  size: BoardSize,
+  wears: Pick<TableWorldBoard, 'pictureUrl' | 'veiled' | 'seesUnder'>,
+  ground: GroundSurface = FLAT_GROUND,
+  standing: GroundSurface = ground
+): TableWorldBoard {
+  const gridSize = size.gridSize > 0 ? size.gridSize : 50;
+  const shape = boardShapeOf(size.width, size.height, gridSize, size.gridType);
+  const boardKey = `${size.width}|${size.height}|${gridSize}|${size.gridType}`;
+  const meshOf = (surface: GroundSurface) => {
+    if (surface.isFlat) return null;
+    const laid = meshesLaid.get(surface);
+    if (laid?.board === boardKey) return laid.mesh;
+    const mesh = shape.hexes
+      ? hexGroundMesh(shape.hexes, shape.box, surface, gridSize)
+      : squareGroundMesh(shape.box, surface, gridSize);
+    meshesLaid.set(surface, { board: boardKey, mesh });
+    return mesh;
+  };
+  const groundMesh = meshOf(ground);
+  return {
+    widthPx: size.width * gridSize,
+    depthPx: size.height * gridSize,
+    gridSize,
+    gridType: size.gridType,
+    shape,
+    ...wears,
+    ground: groundMesh,
+    floorGround: standing === ground ? groundMesh : meshOf(standing),
+    floorSurface: standing,
+  };
+}
+
 /**
  * The scene of a table, or the empty scene where there is none in view, with the blocks given
  * standing on it and no pieces: the sprites the pieces are drawn with, the layers drifting past the
@@ -253,37 +293,16 @@ export function tableWorldOf<Block extends DrawnBlock>(
   standing: GroundSurface = ground
 ): TableWorld {
   if (!table) return EMPTY_TABLE_WORLD;
-  const gridSize = table.gridSize > 0 ? table.gridSize : 50;
-  const shape = boardShapeOf(table.width, table.height, gridSize, table.gridType);
-  const boardKey = `${table.width}|${table.height}|${gridSize}|${table.gridType}`;
-  const meshOf = (surface: GroundSurface) => {
-    if (surface.isFlat) return null;
-    const laid = meshesLaid.get(surface);
-    if (laid?.board === boardKey) return laid.mesh;
-    const mesh = shape.hexes
-      ? hexGroundMesh(shape.hexes, shape.box, surface, gridSize)
-      : squareGroundMesh(shape.box, surface, gridSize);
-    meshesLaid.set(surface, { board: boardKey, mesh });
-    return mesh;
-  };
-  const groundMesh = meshOf(ground);
   const laidUnder = table.backgroundLayers.some(
     (layer) => !layer.placedOver && !layer.placedBackdrop && pictureOf(layer.imageIdentifier) !== ''
   );
   return {
-    board: {
-      widthPx: table.width * gridSize,
-      depthPx: table.height * gridSize,
-      gridSize,
-      gridType: table.gridType,
-      shape,
-      pictureUrl: pictureOf(table.imageIdentifier),
-      veiled: !laidUnder,
-      seesUnder: table.seesUnderFloor,
-      ground: groundMesh,
-      floorGround: standing === ground ? groundMesh : meshOf(standing),
-      floorSurface: standing,
-    },
+    board: boardOfSize(
+      table,
+      { pictureUrl: pictureOf(table.imageIdentifier), veiled: !laidUnder, seesUnder: table.seesUnderFloor },
+      ground,
+      standing
+    ),
     ...facesOf(table, terrains, pictureOf, coverOf, standing),
     sprites: [],
     coins: [],

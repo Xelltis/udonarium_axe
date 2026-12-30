@@ -29,14 +29,14 @@ export class MapEditorThingHands {
   /**
    * Begins what a press at a point asks for: sets down what is held, takes hold of the thing under it,
    * or, once nothing else was there to press (`onBareGround`), starts a box over the things to pick.
+   * Seen aslant, the thing pressed is not the one over the floor there, and is told apart (`thing`).
    */
-  down(at: MapSpot, keys: HandKeys, onBareGround: () => boolean): boolean {
+  down(at: MapSpot, keys: HandKeys, onBareGround: () => boolean, thing = this.things.at(at)): boolean {
     if (this.things.inHand()) {
       this.things.bring(at, keys.free);
       this.things.setDown();
       return true;
     }
-    const thing = this.things.at(at);
     if (thing) {
       const isPicked = this.things.pickedNow().has(thing.id);
       if (keys.adding || !isPicked) this.things.pick([thing.id], keys.adding);

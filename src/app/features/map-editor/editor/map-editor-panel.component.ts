@@ -44,6 +44,7 @@ import { guessLineWidth, useTextMeasurer } from '@axe/domain/map-editor/scene-ge
 import { removeText, updateText } from '@axe/domain/map-editor/scene-ops';
 import { regularPolygonPoints, starPoints } from '@axe/domain/map-editor/shape-points';
 import type { MapSpot } from '@axe/domain/map-editor/thing-hands';
+import { thingAlong } from '@axe/domain/map-editor/thing-ray';
 import { GridType } from '@axe/domain/tabletop/game-table';
 import { GROUND_PAINT_LAYERS } from '@axe/domain/tabletop/ground/ground-chunk-data';
 import { FunctionApplyResult, MapEditorFilesService } from '@axe/features/map-editor/editor/map-editor-files.service';
@@ -52,6 +53,7 @@ import { MapEditorGesture } from '@axe/features/map-editor/editor/map-editor-ges
 import { MapEditorImageCache } from '@axe/features/map-editor/editor/map-editor-image-cache';
 import { MapEditorLayerDrawerComponent } from '@axe/features/map-editor/editor/map-editor-layer-drawer.component';
 import { MapEditorPointer } from '@axe/features/map-editor/editor/map-editor-pointer';
+import { MapEditorScene3d } from '@axe/features/map-editor/editor/map-editor-scene-3d';
 import { MapEditorSelectedItemComponent } from '@axe/features/map-editor/editor/map-editor-selected-item.component';
 import { MapEditorShelfComponent } from '@axe/features/map-editor/editor/map-editor-shelf.component';
 import { mapEditorKeyDown, mapEditorKeyUp } from '@axe/features/map-editor/editor/map-editor-shortcut';
@@ -70,6 +72,7 @@ import { MapEditorTexturePickerComponent } from '@axe/features/map-editor/editor
 import { MapEditorThingBarComponent } from '@axe/features/map-editor/editor/map-editor-thing-bar.component';
 import { type HandKeys, MapEditorThingHands } from '@axe/features/map-editor/editor/map-editor-thing-hands';
 import { MapEditorThings } from '@axe/features/map-editor/editor/map-editor-things';
+import { MapEditorView3dComponent } from '@axe/features/map-editor/editor/map-editor-view-3d.component';
 import {
   type EditorOverlay,
   type OverlayImage,
@@ -78,6 +81,7 @@ import {
 } from '@axe/infrastructure/map-editor/render-overlay';
 import { renderScene } from '@axe/infrastructure/map-editor/render-scene';
 import { renderThingMarks, renderThings } from '@axe/infrastructure/map-editor/render-things';
+import type { Table3dFloorCanvas } from '@axe/infrastructure/table-3d/table-3d-port';
 import { FileSelecterComponent } from '@axe/ui/components/file-selecter/file-selecter.component';
 import { askPanelNarrowBelow } from '@axe/ui/components/ui-panel/panel-body';
 import { KeepTouchDirective } from '@axe/ui/directives/keep-touch.directive';
@@ -118,6 +122,13 @@ const MIN_ZOOM = 0.25;
 const MAX_ZOOM = 3;
 /** How far a pointer goes, in pixels, before what it took off the shelf is carried rather than chosen. */
 const CARRIED_PX = 6;
+/** How large the longer side of what is laid over the floor in three dimensions is at most, in pixels, and how far over it it lies. */
+const LONGEST_OVER_PX = 2048;
+const OVER_FLOOR_PX = 0.6;
+/** Where a pointer over the sky is taken to be: off the map, where no tool has anything to do. */
+const OFF_THE_MAP = { x: -1e6, y: -1e6 };
+/** How many times nearer a press of the button brings a map seen in three dimensions. */
+const BUTTON_ZOOM_BY = 1.3;
 /** How far a notch of the wheel turns what is held, in degrees, and how much larger or smaller it makes it with Shift. */
 const WHEEL_TURN_DEG = 15;
 const WHEEL_SIZE_BY = 1.1;
@@ -200,7 +211,7 @@ export function lineKindSvgMarkup(kind: LineKind): string {
     '(keydown)': 'onKeyDown($event)',
     '(keyup)': 'onKeyUp($event)',
   },
-  providers: [MapEditorState, MapEditorThings, MapEditorFilesService],
+  providers: [MapEditorState, MapEditorThings, MapEditorFilesService, MapEditorScene3d],
   imports: [
     KeepTouchDirective,
     FormsModule,
@@ -214,12 +225,28 @@ export function lineKindSvgMarkup(kind: LineKind): string {
     MapEditorSelectedItemComponent,
     MapEditorShelfComponent,
     MapEditorThingBarComponent,
+    MapEditorView3dComponent,
   ],
 })
 export class MapEditorPanelComponent {
   protected readonly state = inject(MapEditorState);
   protected readonly things = inject(MapEditorThings);
   private readonly files = inject(MapEditorFilesService);
+  protected readonly scene3d = inject(MapEditorScene3d);
+
+  /** Whether the map is seen in three dimensions, as it will stand on the table, or from straight above. */
+  protected readonly in3d = signal(false);
+  private readonly view3d = viewChild(MapEditorView3dComponent);
+  /** Where a point over the map shows in three dimensions, given in cells. */
+  protected readonly placeIn3d = computed(() => {
+    const view = this.view3d();
+    if (!view) return null;
+    this.state.sceneTick();
+    const { cellPx } = this.state.current;
+    return (x: number, y: number, z: number) => view.placeOf(x * cellPx, y * cellPx, z * cellPx);
+  });
+  /** What is laid over the floor in three dimensions while the map is worked on, and how often it was drawn. */
+  protected readonly over3d = signal<Table3dFloorCanvas | null>(null);
   /** Whether the layers are laid open over the map, where the tool in hand has to do with them. */
   protected readonly layersOpen = signal(true);
   private readonly panelService = inject(PanelService);
@@ -236,6 +263,8 @@ export class MapEditorPanelComponent {
   private readonly board = viewChild<ElementRef<HTMLCanvasElement>>('board');
   private readonly fileInput = viewChild<ElementRef<HTMLInputElement>>('fileInput');
   private readonly stage = viewChild<ElementRef<HTMLDivElement>>('stage');
+  /** Where the map is shown, whichever way it is seen. */
+  private readonly mapArea = viewChild<ElementRef<HTMLDivElement>>('mapArea');
 
   protected readonly tools: ToolDef[] = [
     { tool: 'select', icon: '', key: 'V', svg: this.sanitizer.bypassSecurityTrustHtml(SELECT_SVG) },
@@ -535,6 +564,7 @@ export class MapEditorPanelComponent {
    * it is drawn at its own size and enlarged, which is cheaper than drawing so many more pixels.
    */
   private draw(): void {
+    if (this.in3d()) return this.drawOver3d();
     const canvas = this.board()?.nativeElement;
     if (!canvas) return;
     const scene = this.state.current;
@@ -554,6 +584,40 @@ export class MapEditorPanelComponent {
     renderScene(ctx, scene, helpers, { hideTextId: this.editingText()?.itemId ?? undefined, drawFunctionLayers: true });
     this.drawThings(ctx);
     this.drawOverlay(ctx);
+  }
+
+  /**
+   * Draws what is laid over the floor in three dimensions: the grid, the cells painted for what they do, what
+   * is being drawn and what is picked, and the floor itself for as long as the board wears it as it was before.
+   */
+  private drawOver3d(): void {
+    const scene = this.state.current;
+    const w = sceneWidthPx(scene);
+    const h = sceneHeightPx(scene);
+    const scale = Math.min(1, LONGEST_OVER_PX / Math.max(w, h));
+    // What is laid over the floor is drawn here and so not followed here: followed, each drawing would ask for another.
+    const before = untracked(this.over3d);
+    const canvas = before?.canvas ?? document.createElement('canvas');
+    canvas.width = Math.max(1, Math.round(w * scale));
+    canvas.height = Math.max(1, Math.round(h * scale));
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return;
+    ctx.setTransform(canvas.width / w, 0, 0, canvas.height / h, 0, 0);
+    const shown = this.scene3d.isFloorShown();
+    const layers = shown ? scene.layers.filter(({ kind }) => kind === 'function') : scene.layers;
+    const background = shown ? 'transparent' : scene.background;
+    renderScene(ctx, { ...scene, layers, background }, this.images.helpersFor(ctx), { drawFunctionLayers: true });
+    renderThingMarks(
+      ctx,
+      { picked: this.things.picked(), held: null, band: this.hands.band() },
+      scene.cellPx,
+      this.images.thingPictures
+    );
+    this.drawOverlay(ctx);
+    if (!shown) this.scene3d.floorChanged();
+    const box = { x: 0, y: 0, width: w, height: h };
+    const revision = (before?.revision ?? 0) + 1;
+    this.over3d.set({ id: 'map-editor', canvas, box, heightPx: OVER_FLOOR_PX, revision });
   }
 
   /** Draws the things set down on the map over its floor, with what a hand has to do with them now. */
@@ -702,8 +766,12 @@ export class MapEditorPanelComponent {
   private following: AbortController | null = null;
 
   /** Tells of each move of a pointer anywhere on the page until it is let go, or taken away. */
-  private follow(press: PointerEvent, moved: (event: PointerEvent) => void, letGo: () => void): void {
-    const page = this.board()!.nativeElement.ownerDocument;
+  private follow(
+    press: PointerEvent,
+    moved: (event: PointerEvent) => void,
+    letGo: (event: PointerEvent) => void
+  ): void {
+    const page = this.stage()!.nativeElement.ownerDocument;
     this.following?.abort();
     const ends = new AbortController();
     this.following = ends;
@@ -713,7 +781,7 @@ export class MapEditorPanelComponent {
     const end = only((event) => {
       ends.abort();
       if (event.type === 'pointerup') moved(event);
-      letGo();
+      letGo(event);
     });
     page.addEventListener('pointermove', only(moved), { signal: ends.signal });
     page.addEventListener('pointerup', end, { signal: ends.signal });
@@ -722,17 +790,49 @@ export class MapEditorPanelComponent {
 
   /** Whether a pointer is over the part of the map in view, rather than over what stands beside it. */
   private isOverStage(event: PointerEvent): boolean {
-    const box = this.stage()?.nativeElement.getBoundingClientRect();
+    const box = this.mapArea()?.nativeElement.getBoundingClientRect();
     if (!box) return false;
     const { clientX: x, clientY: y } = event;
     return x >= box.left && x <= box.right && y >= box.top && y <= box.bottom;
   }
 
   private toScene(event: PointerEvent): { x: number; y: number } {
+    if (this.in3d()) return this.view3d()?.floorUnder(event) ?? OFF_THE_MAP;
     const canvas = this.board()!.nativeElement;
     const rect = canvas.getBoundingClientRect();
     const zoom = this.state.zoom();
     return { x: (event.clientX - rect.left) / zoom, y: (event.clientY - rect.top) / zoom };
+  }
+
+  /** Puts the map to be seen in three dimensions, or from straight above, with the tool and what is picked as they are. */
+  protected see3d(on: boolean): void {
+    if (this.in3d() === on) return;
+    this.commitTextEdit();
+    this.hands.up();
+    this.in3d.set(on);
+  }
+
+  /** A press on the map in three dimensions: for the view with the right or the middle button, and otherwise for the tool. */
+  protected onPress3d(event: PointerEvent): void {
+    const view = this.view3d();
+    if (!view) return;
+    if (view.isForView(event) || (event.button === 0 && this.spacePan())) {
+      event.preventDefault();
+      this.follow(event, view.takeHold(event), () => {});
+      return;
+    }
+    if (event.button !== 0) return;
+    this.follow(
+      event,
+      (moved) => this.onPointerMove(moved),
+      (end) => this.onPointerUp(end)
+    );
+    this.pressTool(event);
+  }
+
+  /** Follows a pointer over the map in three dimensions between presses, for what is held or about to be drawn. */
+  protected onHover3d(event: PointerEvent): void {
+    if (event.buttons === 0) this.onPointerMove(event);
   }
 
   protected onPointerDown(event: PointerEvent): void {
@@ -745,11 +845,16 @@ export class MapEditorPanelComponent {
       return;
     }
     if (event.button !== 0) return;
+    if (!this.editingText()) capturePointer(canvas, event.pointerId);
+    this.pressTool(event);
+  }
+
+  /** A press on the map for the tool in hand, wherever the map is seen from. */
+  private pressTool(event: PointerEvent): void {
     if (this.editingText()) {
       this.commitTextEdit();
       return;
     }
-    capturePointer(canvas, event.pointerId);
     if (this.state.tool() === 'select' && this.pressThings(event)) return;
     this.pointer.down(this.toScene(event));
   }
@@ -758,7 +863,9 @@ export class MapEditorPanelComponent {
   private pressThings(event: PointerEvent): boolean {
     const { x, y } = this.toScene(event);
     const drawn = () => this.state.hitTest(x, y) !== null || this.pointer.holdsHandleAt({ x, y });
-    if (!this.hands.down(this.toSpot(event), this.keysOf(event), drawn)) return false;
+    const sight = this.in3d() ? this.view3d()?.sightOf(event) : undefined;
+    const thing = sight ? thingAlong(this.things.all(), sight, this.state.current.cellPx) : undefined;
+    if (!this.hands.down(this.toSpot(event), this.keysOf(event), drawn, thing)) return false;
     this.state.selection.set(null);
     this.handling.set(true);
     return true;
@@ -985,6 +1092,9 @@ export class MapEditorPanelComponent {
       case 'turnThings':
         this.things.turn(action.by ?? 0);
         return;
+      case 'changeView':
+        this.see3d(!this.in3d());
+        return;
       case 'nudgeThings':
         this.things.nudge(action.x ?? 0, action.y ?? 0);
         return;
@@ -1085,9 +1195,11 @@ export class MapEditorPanelComponent {
   }
 
   protected zoomIn(): void {
+    if (this.in3d()) return this.view3d()?.zoom(BUTTON_ZOOM_BY);
     this.applyZoom(Math.min(MAX_ZOOM, this.state.zoom() + 0.25));
   }
   protected zoomOut(): void {
+    if (this.in3d()) return this.view3d()?.zoom(1 / BUTTON_ZOOM_BY);
     this.applyZoom(Math.max(MIN_ZOOM, this.state.zoom() - 0.25));
   }
   protected zoomReset(): void {
@@ -1100,6 +1212,7 @@ export class MapEditorPanelComponent {
    * that a small map is not blown up, and further from the button. A view not laid out yet is left.
    */
   protected fitToView(most = MAX_ZOOM): void {
+    this.view3d()?.showWhole();
     const container = this.stage()?.nativeElement;
     if (!container) return;
     const roomX = container.clientWidth - STAGE_MARGIN_PX * 2;

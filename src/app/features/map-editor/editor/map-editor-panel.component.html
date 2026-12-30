@@ -72,6 +72,25 @@
       }
 
       <div class="ml-auto flex items-center gap-1.5">
+        <div
+          class="border-ui-border-panel rounded-ui-sm flex shrink-0 overflow-hidden border border-solid"
+          role="group"
+          data-testid="map-editor-view"
+          [attr.aria-label]="'feature.mapEditor.view.title' | transloco"
+        >
+          @for (three of [false, true]; track three) {
+            <button
+              class="hover:bg-ui-hover rounded-none border-0 px-3 py-1.5 font-semibold"
+              [class.bg-ui-accent-bg]="in3d() === three"
+              [class.text-ui-accent]="in3d() === three"
+              [attr.aria-pressed]="in3d() === three"
+              [title]="(three ? 'feature.mapEditor.view.hint3d' : 'feature.mapEditor.view.hint2d') | transloco"
+              (click)="see3d(three)"
+            >
+              {{ three ? '3D' : '2D' }}
+            </button>
+          }
+        </div>
         @if (showsLayers()) {
           <button
             class="hover:bg-ui-hover rounded-ui-sm inline-flex size-8 shrink-0 items-center justify-center"
@@ -707,7 +726,27 @@
       }
     </div>
 
-    <div class="narrow:order-1 relative min-h-0 min-w-0">
+    <div
+      #mapArea
+      class="narrow:order-1 relative min-h-0 min-w-0"
+      (wheel)="onWheel($event)"
+      (mousedown)="$event.stopPropagation()"
+    >
+      @if (in3d()) {
+        <map-editor-view-3d
+          class="absolute! inset-0"
+          data-testid="map-editor-view-3d"
+          [world]="scene3d.world()"
+          [over]="over3d()"
+          [wheelTaken]="things.inHand() !== null"
+          (pointerdown)="onPress3d($event)"
+          (pointermove)="onHover3d($event)"
+          (pointerleave)="cursorCell.set(null)"
+        />
+        @if (state.tool() === 'select') {
+          <map-editor-thing-bar [carrying]="handling()" [placeOf]="placeIn3d()" (knobTaken)="turnByKnob($event)" />
+        }
+      }
       @if (showsLayers() && layersOpen()) {
         <div
           class="border-ui-border-panel rounded-ui shadow-ui-md absolute top-2 right-2 z-10 flex max-h-[calc(100%-1rem)] w-54 flex-col overflow-hidden border border-solid"
@@ -715,13 +754,7 @@
           <map-editor-layer-drawer [thumbnails]="layerThumbnails()" />
         </div>
       }
-      <div
-        #stage
-        class="bg-ui-elevated relative h-full overflow-auto"
-        (wheel)="onWheel($event)"
-        (mousedown)="$event.stopPropagation()"
-        appKeepTouch
-      >
+      <div #stage class="bg-ui-elevated relative h-full overflow-auto" [class.invisible]="in3d()" appKeepTouch>
         <div class="grid size-max min-h-full min-w-full place-items-center p-10">
           <div class="relative">
             <canvas
@@ -737,7 +770,7 @@
               (pointerleave)="cursorCell.set(null)"
               (dblclick)="onDoubleClick()"
             ></canvas>
-            @if (state.tool() === 'select') {
+            @if (state.tool() === 'select' && !in3d()) {
               <map-editor-thing-bar [carrying]="handling()" (knobTaken)="turnByKnob($event)" />
             }
             @if (editingText(); as editing) {
