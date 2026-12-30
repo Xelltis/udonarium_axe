@@ -232,6 +232,7 @@ function sanitizeLayer(raw: Record<string, unknown>): MapLayer {
         cells: (typeof raw['cells'] === 'object' && raw['cells'] !== null && !Array.isArray(raw['cells'])
           ? raw['cells']
           : {}) as Record<string, never>,
+        ...(raw['rooms'] === true ? { rooms: true as const } : {}),
       };
     case 'function': {
       const look = sanitizeFunctionLayerLook(raw['role'], raw['spec']);

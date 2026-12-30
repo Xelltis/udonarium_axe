@@ -16,7 +16,7 @@ const BACKED: ReadonlySet<string> = new Set(
 prop_breadOven prop_bunkBed prop_canopyBed prop_chestWood prop_cupboard prop_desk prop_executiveDesk
 prop_fireplace prop_forge prop_goodsShelf prop_jukebox prop_ladder prop_lever prop_potionShelf prop_safe
 prop_shelfGoods prop_shrine prop_slotMachine prop_throneSigil prop_treasureChest prop_vendingMachine
-prop_wardrobe prop_weaponRack prop_writingDesk`.split(/\s+/)
+prop_wardrobe prop_weaponRack prop_writingDesk light_sconce`.split(/\s+/)
 );
 
 /**
@@ -34,7 +34,7 @@ export function bundledModelOf(model: string): PlaceableModel | null {
 
 /** Whether a thing has a back it stands against a wall with. */
 export function hasBack(thing: { readonly look: Pick<ThingLook, 'model'> }): boolean {
-  return BACKED.has(bundledModelOf(thing.look.model)?.id ?? '');
+  return BACKED.has(bundledNameOf(thing.look.model));
 }
 
 /** The models made as walls: a dungeon's kits, and the walls of a village and a fort, which join those beside them. */

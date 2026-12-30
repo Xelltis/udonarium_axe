@@ -6723,7 +6723,10 @@
         "function": "罠・通行",
         "relief": "地面の高さ",
         "floor": "床",
-        "draw": "描く"
+        "draw": "描く",
+        "room": "部屋",
+        "wall": "壁",
+        "building": "部屋・壁"
       },
       "relief": {
         "hint": "卓の地面を盛る・削る・ならす・平らにし、草・土・岩・砂で塗ります。書き出す画像には入らず、「卓に出す」で卓の地面になります。塗りは筆を入れた区画（16マス四方）ごとに卓へ書き、ほかの区画は卓の塗りのまま残します。"
@@ -7513,7 +7516,15 @@
         "long_thenOne": "残った指を滑らせて、見る場所を動かす",
         "deed_cancel": "キャンセル",
         "deed_strew": "まく",
-        "deed_clear": "取りのぞく"
+        "deed_clear": "取りのぞく",
+        "move_shiftDrag": "Shift＋引く",
+        "deed_room": "部屋を作る",
+        "deed_pickRoom": "部屋や壁を選ぶ",
+        "deed_moveRoom": "部屋ごと動かす",
+        "deed_roomInside": "部屋の中に作る",
+        "deed_wall": "壁を引く",
+        "deed_straight": "まっすぐ引く",
+        "long_shiftDrag": "部屋の中に新しい部屋を作る。壁をまっすぐ引く"
       },
       "shown": {
         "title": "表示",
@@ -7525,6 +7536,45 @@
         "lightHint": "灯りの広がりの目安です。壁で遮られる所は、卓に出すと分かります",
         "grid": "マス目",
         "gridHint": "地図のマス目の線を描きます"
+      },
+      "room": {
+        "howRoom": "地図の上を斜めに引くと部屋ができます。部屋の床や壁を押すと、選んで直せます",
+        "howWall": "引いた道に壁ができます",
+        "drawWalls": "引く",
+        "clearWalls": "取りのぞく",
+        "height": "壁の高さ",
+        "laysFloor": "床も敷く",
+        "style": "これから作る部屋と壁の作り",
+        "styleOf": "壁の作り",
+        "kind": "部屋の種類",
+        "anyKind": "おまかせ",
+        "anyKindNow": "おまかせ（{{kind}}）",
+        "named": "部屋 {{cols}}×{{rows}}",
+        "details": "部屋の設定",
+        "thing": "くわしく",
+        "fit": "飾る",
+        "refit": "並べ直す",
+        "bare": "飾りを片づける",
+        "layFloor": "床を敷く",
+        "liftFloor": "床をはがす",
+        "remove": "部屋を消す",
+        "cantFit": "この広さに置ける物がありませんでした",
+        "tooSmall": "部屋は3×3マスから作れます",
+        "floorLayer": "部屋の床",
+        "opening_wall": "壁",
+        "opening_window": "窓",
+        "opening_grate": "鉄格子",
+        "opening_ruin": "崩れ",
+        "opening_door": "扉",
+        "opening_arch": "アーチ",
+        "opening_gap": "なし",
+        "style_timberHouse": "木組みの家",
+        "style_stoneHouse": "石造りの家",
+        "style_logHouse": "丸太小屋",
+        "kind_hall": "居間",
+        "kind_bedroom": "寝室",
+        "kind_kitchen": "台所",
+        "kind_deadEnd": "物置"
       }
     },
     "mapImport": {

@@ -1,0 +1,78 @@
+<p class="text-ui-muted narrow:hidden m-0 shrink-0 text-[12px]">
+  {{ (state.tool() === 'wall' ? 'feature.mapEditor.room.howWall' : 'feature.mapEditor.room.howRoom') | transloco }}
+</p>
+@if (state.tool() === 'wall') {
+  <div
+    class="border-ui-border-panel rounded-ui-sm flex shrink-0 gap-0.5 border border-solid p-0.5"
+    role="group"
+    data-testid="map-editor-walling"
+    [attr.aria-label]="'feature.mapEditor.tools.wall' | transloco"
+  >
+    @for (clears of [false, true]; track clears) {
+      <button
+        type="button"
+        class="hover:bg-ui-hover rounded-ui-sm grow border-0 p-1 text-[12px]"
+        [class.bg-ui-accent-bg]="rooms.clearsWalls() === clears"
+        [class.text-ui-accent]="rooms.clearsWalls() === clears"
+        [class.bg-transparent]="rooms.clearsWalls() !== clears"
+        [attr.aria-pressed]="rooms.clearsWalls() === clears"
+        (click)="rooms.clearsWalls.set(clears)"
+      >
+        {{ (clears ? 'feature.mapEditor.room.clearWalls' : 'feature.mapEditor.room.drawWalls') | transloco }}
+      </button>
+    }
+  </div>
+}
+<div class="flex shrink-0 flex-wrap items-center justify-between gap-x-3 gap-y-1.5 text-[12px]">
+  <label class="flex items-center gap-2">
+    <span class="text-ui-muted">{{ 'feature.mapEditor.room.height' | transloco }}</span>
+    <input
+      type="number"
+      class="bg-ui-input rounded-ui-sm w-14 px-1 py-0.5 text-right"
+      data-testid="map-editor-wall-height"
+      step="0.5"
+      [min]="lowest"
+      [max]="highest"
+      [value]="rooms.wallHeight()"
+      (change)="rooms.setHeight($any($event.target).valueAsNumber)"
+    />
+  </label>
+  @if (state.tool() === 'room') {
+    <label class="flex cursor-pointer items-center gap-1.5 select-none">
+      <input
+        type="checkbox"
+        data-testid="map-editor-lays-floor"
+        [ngModel]="rooms.laysFloor()"
+        (ngModelChange)="rooms.laysFloor.set($event)"
+      />
+      {{ 'feature.mapEditor.room.laysFloor' | transloco }}
+    </label>
+  }
+</div>
+<div
+  class="narrow:flex narrow:items-start narrow:overflow-x-auto grid min-h-0 grow auto-rows-max grid-cols-3 content-start gap-1 overflow-y-auto"
+  role="group"
+  data-testid="map-editor-room-styles"
+  [attr.aria-label]="'feature.mapEditor.room.style' | transloco"
+>
+  @for (style of styles; track style.id) {
+    <button
+      type="button"
+      class="bg-ui-elevated hover:border-ui-accent rounded-ui-sm narrow:w-18 m-0 flex min-w-0 shrink-0 flex-col overflow-hidden border border-solid p-0"
+      [class.border-ui-accent]="rooms.style().id === style.id"
+      [class.bg-ui-accent-bg!]="rooms.style().id === style.id"
+      [class.border-ui-border-panel]="rooms.style().id !== style.id"
+      [attr.data-testid]="'map-editor-room-style-' + style.id"
+      [attr.aria-pressed]="rooms.style().id === style.id"
+      [title]="style.labelKey | transloco"
+      (click)="rooms.takeStyle(style.id)"
+    >
+      <span
+        class="flex aspect-square w-full items-center justify-center bg-[radial-gradient(circle_at_50%_42%,#8a94a4,#4b5463)]"
+      >
+        <img class="size-full object-contain" [src]="style.picture" alt="" loading="lazy" draggable="false" />
+      </span>
+      <span class="line-clamp-2 w-full p-0.5 text-center text-[11px]/tight">{{ style.labelKey | transloco }}</span>
+    </button>
+  }
+</div>

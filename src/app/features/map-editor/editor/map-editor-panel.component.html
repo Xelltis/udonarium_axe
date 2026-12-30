@@ -28,7 +28,7 @@
       </button>
       <button
         class="hover:bg-ui-hover rounded-ui-sm inline-flex size-8 shrink-0 items-center justify-center disabled:opacity-40"
-        [disabled]="!state.selection() && things.picked().length < 1"
+        [disabled]="!hasPicked()"
         [title]="'feature.mapEditor.layers.delete' | transloco"
         (click)="deleteSelection()"
       >
@@ -77,7 +77,7 @@
         class="text-ui-muted narrow:hidden ml-2 min-w-0 truncate"
         role="status"
         data-testid="map-editor-waiting"
-        [class.text-ui-danger]="drafts.kept() === 'refused'"
+        [class.text-ui-danger!]="drafts.kept() === 'refused'"
         [title]="(drafts.kept() === 'refused' ? 'feature.mapEditor.kept.refusedHint' : '') | transloco"
       >
         @if (drafts.waiting() > 0) {
@@ -815,6 +815,13 @@
           }
         }
       }
+      @if (groupInHand().id === 'building') {
+        @if (body().narrow && (listOpen() || showsRoom())) {
+          <ng-container [ngTemplateOutlet]="aboutThings" />
+        } @else {
+          <map-editor-room-tool />
+        }
+      }
     </div>
 
     <div
@@ -836,7 +843,7 @@
           [wheelTaken]="things.inHand() !== null"
           (pointerdown)="onPress3d($event)"
           (pointermove)="onHover3d($event)"
-          (pointerleave)="cursorCell.set(null)"
+          (pointerleave)="cursorCell.set(null); rooms.hover(null)"
           (dblclick)="onDoubleClick()"
         />
         @if (state.tool() === 'select') {
@@ -848,6 +855,17 @@
             [room]="view3d()?.width() ?? null"
             (detailsAsked)="detailsOpen.set(!detailsOpen())"
             (knobTaken)="turnByKnob($event)"
+          />
+        }
+        @if (rooms.isPicked() && !handling()) {
+          <map-editor-room-bar
+            [placeOf]="placeIn3d()"
+            [heightAt]="scene3d.heightAt()"
+            [width]="view3d()?.width() ?? null"
+            [detailed]="detailsOpen()"
+            (detailsAsked)="detailsOpen.set(!detailsOpen())"
+            (fitAsked)="fitRoom()"
+            (thingAsked)="pickWallAsThing()"
           />
         }
         @if (editingText(); as editing) {
@@ -895,7 +913,7 @@
               (pointerdown)="onPointerDown($event)"
               (pointermove)="onPointerMove($event)"
               (pointerup)="onPointerUp($event)"
-              (pointerleave)="cursorCell.set(null)"
+              (pointerleave)="cursorCell.set(null); rooms.hover(null)"
               (dblclick)="onDoubleClick()"
               (contextmenu)="$event.preventDefault()"
             ></canvas>
@@ -906,6 +924,15 @@
                 [room]="widthPx() * state.zoom()"
                 (detailsAsked)="detailsOpen.set(!detailsOpen())"
                 (knobTaken)="turnByKnob($event)"
+              />
+            }
+            @if (rooms.isPicked() && !handling() && !in3d()) {
+              <map-editor-room-bar
+                [width]="widthPx() * state.zoom()"
+                [detailed]="detailsOpen()"
+                (detailsAsked)="detailsOpen.set(!detailsOpen())"
+                (fitAsked)="fitRoom()"
+                (thingAsked)="pickWallAsThing()"
               />
             }
             @if (!in3d() && editingText(); as editing) {
@@ -1014,6 +1041,25 @@
   </div>
 }
 <ng-template #aboutThings>
+  @if (showsRoom() && !(body().narrow && listOpen())) {
+    <div
+      class="bg-ui-elevated border-ui-border-panel rounded-ui shadow-ui-md flex min-h-0 flex-col border border-solid"
+      data-testid="map-editor-room-card"
+    >
+      <div class="flex items-center justify-between py-1 pr-1 pl-3">
+        <span class="truncate font-semibold">{{ 'feature.mapEditor.room.details' | transloco }}</span>
+        <button
+          type="button"
+          class="hover:bg-ui-hover rounded-ui-sm inline-flex size-7 shrink-0 items-center justify-center bg-transparent p-0"
+          [title]="'common.button.close' | transloco"
+          (click)="detailsOpen.set(false)"
+        >
+          <i class="material-icons text-[16px]!" aria-hidden="true">close</i>
+        </button>
+      </div>
+      <map-editor-room-card class="min-h-0 overflow-y-auto px-3 pb-3" (fitAsked)="fitRoom()" />
+    </div>
+  }
   @if (showsDetails() && !(body().narrow && listOpen())) {
     <div
       class="bg-ui-elevated border-ui-border-panel rounded-ui shadow-ui-md flex min-h-0 flex-col border border-solid"

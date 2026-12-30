@@ -50,6 +50,8 @@ export interface BaseLayer {
 export interface CellLayer extends BaseLayer {
   kind: 'cell';
   cells: Record<string, FillStyle>;
+  /** Whether it holds the floors of rooms, which go along with a room that is moved and leave what is under them be. */
+  rooms?: true;
 }
 
 export type ShapeKind = 'rect' | 'ellipse' | 'line' | 'polygon' | 'polyline' | 'curve' | 'closedCurve';

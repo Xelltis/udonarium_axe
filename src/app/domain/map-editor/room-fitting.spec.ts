@@ -1,0 +1,112 @@
+import { roomBared, roomFitted } from '@axe/domain/map-editor/room-fitting';
+import { openedAt, roomBuilt } from '@axe/domain/map-editor/room-making';
+import { ROOM_STYLES, roomStyleOf } from '@axe/domain/map-editor/room-styles';
+import { builtOn, cellsUnderThing, roomAt } from '@axe/domain/map-editor/rooms';
+import type { SceneThing } from '@axe/domain/map-editor/scene-things';
+import { bundledThing } from '@axe/domain/map-editor/thing-catalogue';
+import { cellIndexOf } from '@axe/domain/tabletop/fog/cell-grid';
+import { GridType } from '@axe/domain/tabletop/game-table';
+import { placeableModelOf } from '@axe/domain/tabletop/placeable-models';
+import { roomBuilder } from '@axe/testing/room-builder';
+
+describe('the styles rooms are built in', () => {
+  it('has every place built of a kit and three houses, each with rooms of several kinds, named each once', () => {
+    expect(ROOM_STYLES).toHaveLength(20);
+    expect(new Set(ROOM_STYLES.map(({ id }) => id)).size).toBe(ROOM_STYLES.length);
+    for (const { id, kinds } of ROOM_STYLES) {
+      expect([id, kinds.length >= 3]).toEqual([id, true]);
+      expect(new Set(kinds.map((kind) => kind.id)).size).toBe(kinds.length);
+    }
+    expect(roomStyleOf('stoneDungeon').kinds.map(({ id }) => id)).toEqual(
+      expect.arrayContaining(['hall', 'boss', 'guard', 'armory', 'shrine', 'cells'])
+    );
+  });
+});
+
+const CASES = [GridType.SQUARE, GridType.HEX_VERTICAL, GridType.HEX_HORIZONTAL].flatMap((gridType) =>
+  ROOM_STYLES.map((style) => ({ gridType, style, id: style.id }))
+);
+
+describe.each(CASES)('fitting out a room of $id on a grid of kind $gridType', ({ gridType, style }) => {
+  const builder = roomBuilder(gridType);
+  const { grid } = builder;
+  const middle = cellIndexOf(grid, 9, 8);
+  const bare = roomBuilt([], { col: 3, row: 3, width: 13, height: 11 }, style, style.height, builder);
+  const room = roomAt(builtOn(bare, grid), grid, middle)!;
+
+  it('furnishes every kind of it on its own floor, no two things of it on one cell, and lights it', () => {
+    for (const kind of style.kinds) {
+      const fitted = [1, 2, 3].map((seed) => roomFitted(bare, room, style, kind, style.height, seed, builder));
+      const things = fitted.find((one) => one !== null);
+      expect([kind.id, things !== undefined]).toEqual([kind.id, true]);
+      const added = things!.filter((thing) => !bare.includes(thing));
+      expect(added.every(({ fitting }) => fitting)).toBe(true);
+      expect(added.some(({ look }) => look.light.enabled)).toBe(true);
+      const ids = new Set(added.map(({ id }) => id));
+      expect(ids.size).toBe(added.length);
+      for (const thing of added.filter(({ lift }) => lift === 0)) {
+        const under = cellsUnderThing({ ...thing, turn: 0 }, grid);
+        expect(under.some((cell) => room.cells.has(cell))).toBe(true);
+      }
+      expect(
+        roomAt(
+          builtOn(things!, grid),
+          grid,
+          [...room.cells].find((cell) => !builtOn(things!, grid).has(cell))!
+        )
+      ).not.toBeNull();
+    }
+  });
+});
+
+describe('fitting out a room', () => {
+  const builder = roomBuilder();
+  const { grid } = builder;
+  const style = roomStyleOf('stoneDungeon');
+  const guard = style.kinds.find(({ id }) => id === 'guard')!;
+  const box = { col: 3, row: 3, width: 11, height: 9 };
+  const doorway = cellIndexOf(grid, 8, 3);
+  const bare = openedAt(roomBuilt([], box, style, 2.5, builder), doorway, 'door', [cellIndexOf(grid, 7, 3)], builder);
+  const room = roomAt(builtOn(bare, grid), grid, cellIndexOf(grid, 8, 7))!;
+  const chest: SceneThing = {
+    ...bundledThing(placeableModelOf('prop_treasureChest')!, '宝箱'),
+    id: 'mine',
+    x: 8.5,
+    y: 7.5,
+  };
+
+  it('comes out the same for the same seed, and otherwise for another', () => {
+    const told = (seed: number) =>
+      JSON.stringify(roomFitted(bare, room, style, guard, 2.5, seed, builder)!.map(({ id: _id, ...thing }) => thing));
+    expect(told(5)).toBe(told(5));
+    expect(new Set([1, 2, 3, 4, 5].map(told)).size).toBeGreaterThan(1);
+  });
+
+  it('sets what it came with out anew, and leaves what was put there by hand, with nothing stood on it', () => {
+    const mine = [...bare, chest];
+    const first = roomFitted(mine, room, style, guard, 2.5, 1, builder)!;
+    const second = roomFitted(first, room, style, guard, 2.5, 2, builder)!;
+    expect(second).toContain(chest);
+    const fittings = second.filter(({ fitting }) => fitting);
+    expect(fittings.some((thing) => first.includes(thing))).toBe(false);
+    const [under] = cellsUnderThing(chest, grid);
+    expect(fittings.some((thing) => cellsUnderThing(thing, grid).includes(under))).toBe(false);
+    expect(roomBared(second, room, grid)).toEqual(mine);
+  });
+
+  it('keeps the way in through a door clear', () => {
+    const before = cellIndexOf(grid, 8, 4);
+    for (let seed = 1; seed <= 20; seed++) {
+      const fitted = roomFitted(bare, room, style, guard, 2.5, seed, builder)!;
+      const standing = fitted.filter(({ fitting, lift, look }) => fitting && lift === 0 && look.height > 0.1);
+      expect(standing.some((thing) => cellsUnderThing({ ...thing, turn: 0 }, grid).includes(before))).toBe(false);
+    }
+  });
+
+  it('answers that nothing of the kind goes in a room too small for it', () => {
+    const closet = roomBuilt([], { col: 1, row: 1, width: 3, height: 3 }, style, 2, builder);
+    const small = roomAt(builtOn(closet, grid), grid, cellIndexOf(grid, 2, 2))!;
+    const hall = style.kinds.find(({ id }) => id === 'hall')!;
+    expect(roomFitted(closet, small, style, hall, 2, 1, builder)).toBeNull();
+  });
+});

@@ -2,6 +2,7 @@ import { ChangeDetectionStrategy, Component, computed, inject, input, signal } f
 import { ViewportService } from '@axe/application/ui/viewport.service';
 import { editorHints } from '@axe/domain/map-editor/editor-hints';
 import { keyboardShortcutsOf, shortcutKeysText } from '@axe/domain/ui/keyboard-shortcuts';
+import { MapEditorRooms } from '@axe/features/map-editor/editor/map-editor-rooms';
 import { MapEditorState } from '@axe/features/map-editor/editor/map-editor-state';
 import { MapEditorThings } from '@axe/features/map-editor/editor/map-editor-things';
 import { TranslocoModule } from '@jsverse/transloco';
@@ -20,6 +21,7 @@ import { TranslocoModule } from '@jsverse/transloco';
 export class MapEditorHintsComponent {
   private readonly state = inject(MapEditorState);
   private readonly things = inject(MapEditorThings);
+  private readonly rooms = inject(MapEditorRooms);
   private readonly viewport = inject(ViewportService);
 
   readonly in3d = input(false);
@@ -30,7 +32,7 @@ export class MapEditorHintsComponent {
       lineKind: this.state.lineKind(),
       holding: this.things.inHand() !== null,
       laying: this.things.laying(),
-      picked: this.things.picked().length > 0,
+      picked: this.things.picked().length > 0 || this.rooms.room() !== null,
       in3d: this.in3d(),
       byTouch: !this.viewport.canHover(),
     })
@@ -44,6 +46,7 @@ export class MapEditorHintsComponent {
     { id: 'rightDrag', move: 'rightDrag' },
     { id: 'middleDrag', move: 'middleDrag' },
     { id: 'altDrag', move: 'altDrag' },
+    { id: 'shiftDrag', move: 'shiftDrag' },
     { id: 'alt', move: 'alt' },
     { id: 'shiftPress', move: 'shiftPress' },
     { id: 'pinch', move: 'pinch' },

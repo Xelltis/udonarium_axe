@@ -111,7 +111,7 @@
           type="button"
           class="absolute top-0.5 right-0.5 inline-flex size-5 items-center justify-center rounded-full border-0 bg-black/45 p-0 text-white opacity-0 group-hover:opacity-100 focus-visible:opacity-100"
           [class.opacity-100]="marked().has(item.id)"
-          [class.text-ui-warning]="marked().has(item.id)"
+          [class.text-ui-warning!]="marked().has(item.id)"
           [attr.aria-pressed]="marked().has(item.id)"
           [title]="
             (marked().has(item.id) ? 'feature.mapEditor.shelf.unmark' : 'feature.mapEditor.shelf.mark') | transloco

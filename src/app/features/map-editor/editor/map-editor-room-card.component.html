@@ -1,0 +1,68 @@
+<label class="flex items-center gap-2">
+  <span class="text-ui-muted w-20 shrink-0">{{ 'feature.mapEditor.room.styleOf' | transloco }}</span>
+  <select
+    class="bg-ui-input rounded-ui-sm min-w-0 grow p-1"
+    data-testid="room-style"
+    [ngModel]="rooms.roomStyle().id"
+    (ngModelChange)="rooms.restyle($event)"
+  >
+    @for (style of styles; track style.id) {
+      <option [ngValue]="style.id">{{ style.labelKey | transloco }}</option>
+    }
+  </select>
+</label>
+<label class="flex items-center gap-2">
+  <span class="text-ui-muted w-20 shrink-0">{{ 'feature.mapEditor.room.height' | transloco }}</span>
+  <input
+    type="number"
+    class="bg-ui-input rounded-ui-sm w-15 px-1 py-0.5 text-right"
+    data-testid="room-height"
+    step="0.5"
+    [min]="lowest"
+    [max]="highest"
+    [value]="rooms.roomHeight()"
+    (change)="rooms.raise($any($event.target).valueAsNumber)"
+  />
+</label>
+<label class="flex items-center gap-2">
+  <span class="text-ui-muted w-20 shrink-0">{{ 'feature.mapEditor.room.kind' | transloco }}</span>
+  <select
+    class="bg-ui-input rounded-ui-sm min-w-0 grow p-1"
+    data-testid="room-kind"
+    [ngModel]="rooms.kindId()"
+    (ngModelChange)="takeKind($event)"
+  >
+    <option ngValue="">{{ byLot() }}</option>
+    @for (kind of rooms.roomStyle().kinds; track kind.id) {
+      <option [ngValue]="kind.id">{{ kind.labelKey | transloco }}</option>
+    }
+  </select>
+</label>
+<button
+  type="button"
+  class="bg-ui-accent-bg text-ui-accent hover:bg-ui-hover rounded-ui-sm inline-flex items-center justify-center gap-1.5 px-2 py-1.5 font-semibold"
+  data-testid="room-fit"
+  (click)="fitAsked.emit()"
+>
+  <i class="material-icons text-[17px]!" aria-hidden="true">casino</i>
+  {{ (rooms.isFitted() ? 'feature.mapEditor.room.refit' : 'feature.mapEditor.room.fit') | transloco }}
+</button>
+<div class="flex gap-1.5">
+  <button
+    type="button"
+    class="bg-ui-input hover:bg-ui-hover rounded-ui-sm grow px-2 py-1 disabled:opacity-40"
+    data-testid="room-bare"
+    [disabled]="!rooms.isFitted()"
+    (click)="rooms.bare()"
+  >
+    {{ 'feature.mapEditor.room.bare' | transloco }}
+  </button>
+  <button
+    type="button"
+    class="bg-ui-input hover:bg-ui-hover rounded-ui-sm grow px-2 py-1"
+    data-testid="room-floor"
+    (click)="rooms.toggleFloor()"
+  >
+    {{ (rooms.hasFloor() ? 'feature.mapEditor.room.liftFloor' : 'feature.mapEditor.room.layFloor') | transloco }}
+  </button>
+</div>

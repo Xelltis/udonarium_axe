@@ -19,7 +19,9 @@ export type EditorTool =
   | 'image'
   | 'functionPaint'
   | 'functionErase'
-  | 'relief';
+  | 'relief'
+  | 'room'
+  | 'wall';
 
 export type LineKind = 'straight' | 'polyline' | 'curve' | 'closedCurve';
 

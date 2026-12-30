@@ -1,8 +1,8 @@
 export type { EditorTool, LineKind, ShapeGeneratorKind } from '@axe/domain/map-editor/editor-tool';
-import { Injectable, signal } from '@angular/core';
+import { computed, Injectable, signal } from '@angular/core';
 import { sampleCurvePoints } from '@axe/domain/map-editor/curve-geometry';
 import type { EditorTool, LineKind, ShapeGeneratorKind } from '@axe/domain/map-editor/editor-tool';
-import { cellCenter, pointToCell } from '@axe/domain/map-editor/grid-cells';
+import { cellCenter, cellOriginOffset, pointToCell } from '@axe/domain/map-editor/grid-cells';
 import { SceneHistory } from '@axe/domain/map-editor/history';
 import { dabRelief, ReliefBrush, reliefChunksOf } from '@axe/domain/map-editor/relief';
 import {
@@ -447,23 +447,45 @@ export class MapEditorState {
   }
 
   /**
+   * Where the corner of the table lies on the picture of the map, in pixels. A picture of hexes starts inside
+   * its outer ones, and the table at the middle of the first: what stands on the table and the shape of its
+   * ground are told from there, and what is drawn on the floor from the corner of the picture.
+   */
+  readonly tableCorner = computed(() => {
+    this.tick();
+    return cellOriginOffset(this.scene.gridType, this.scene.cellPx);
+  });
+
+  /**
    * Starts a stroke of the relief brush at a point of the scene, in pixels, on the relief layer for
    * new work: flattening levels that layer to the height it stood at here. Recorded when the gesture
    * ends.
    */
   beginReliefStroke(x: number, y: number): void {
     const layer = this.ensureLayerFor('relief') as ReliefLayer;
-    const cellPx = this.scene.cellPx;
-    this.reliefLevel = groundSurfaceOf(reliefChunksOf(layer)).heightAt(x / cellPx, y / cellPx);
+    const at = this.onTable(x, y);
+    this.reliefLevel = groundSurfaceOf(reliefChunksOf(layer)).heightAt(at.x, at.y);
     this.dabReliefAt(x, y);
+  }
+
+  /** Where a point of the picture of the map lies on the table, in cells. */
+  onTable(x: number, y: number): { x: number; y: number } {
+    const [corner, { cellPx }] = [this.tableCorner(), this.scene];
+    return { x: (x - corner.x) / cellPx, y: (y - corner.y) / cellPx };
+  }
+
+  /** Where a point of the table, in cells, shows over the picture of the map as it is zoomed, in pixels from its corner. */
+  shownAt(x: number, y: number): { x: number; y: number } {
+    this.tick();
+    const [corner, { cellPx }, zoom] = [this.tableCorner(), this.scene, this.zoom()];
+    return { x: (x * cellPx + corner.x) * zoom, y: (y * cellPx + corner.y) * zoom };
   }
 
   /** Lays a dab of the stroke under way at a point of the scene, in pixels. */
   dabReliefAt(x: number, y: number): void {
     const layer = this.ensureLayerFor('relief') as ReliefLayer;
     const { kind, radius, strength, layer: paint } = this.reliefBrush();
-    const cellPx = this.scene.cellPx;
-    dabRelief(layer, { kind, x: x / cellPx, y: y / cellPx, radius, strength, layer: paint, level: this.reliefLevel });
+    dabRelief(layer, { kind, ...this.onTable(x, y), radius, strength, layer: paint, level: this.reliefLevel });
     this.bump();
   }
 

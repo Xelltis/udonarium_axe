@@ -110,6 +110,13 @@ describe('mapEditorKeyDown()', () => {
     expect(mapEditorKeyDown('a', 'KeyA', context({ chord: true }))?.command).toBe('pickAllThings');
   });
 
+  it('moves a room picked by a whole cell at an arrow', () => {
+    const picked = context({ hasRoom: true, hasSelection: true });
+    expect(mapEditorKeyDown('ArrowLeft', 'ArrowLeft', picked)).toMatchObject({ command: 'nudgeRoom', x: -1, y: 0 });
+    expect(mapEditorKeyDown('ArrowDown', 'ArrowDown', picked)).toMatchObject({ command: 'nudgeRoom', x: 0, y: 1 });
+    expect(mapEditorKeyDown('Delete', 'Delete', picked)?.command).toBe('deleteSelection');
+  });
+
   it('leaves the arrows and the brackets to the page where there is nothing of the map for them', () => {
     expect(mapEditorKeyDown('ArrowLeft', 'ArrowLeft', context())).toBeNull();
     expect(mapEditorKeyDown(']', 'BracketRight', context())).toBeNull();

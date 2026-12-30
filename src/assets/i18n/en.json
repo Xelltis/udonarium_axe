@@ -6723,7 +6723,10 @@
         "function": "Traps",
         "relief": "Ground",
         "floor": "Floor",
-        "draw": "Draw"
+        "draw": "Draw",
+        "room": "Room",
+        "wall": "Wall",
+        "building": "Rooms"
       },
       "relief": {
         "hint": "Raise, lower, smooth and flatten the ground of the table, and paint it with grass, dirt, rock and sand. It stays out of the exported picture, and becomes the table’s ground when you put the map on it. The paint is written to the table in the blocks of 16 by 16 cells the brush has touched, and the table keeps its own paint everywhere else."
@@ -7513,7 +7516,15 @@
         "long_thenOne": "Slides the view with the finger left",
         "deed_cancel": "cancel",
         "deed_strew": "strew",
-        "deed_clear": "clear away"
+        "deed_clear": "clear away",
+        "move_shiftDrag": "Shift+drag",
+        "deed_room": "build a room",
+        "deed_pickRoom": "pick a room or a wall",
+        "deed_moveRoom": "move the room",
+        "deed_roomInside": "build inside a room",
+        "deed_wall": "draw a wall",
+        "deed_straight": "keep it straight",
+        "long_shiftDrag": "Builds a room inside another; keeps a wall straight"
       },
       "shown": {
         "title": "View",
@@ -7525,6 +7536,45 @@
         "lightHint": "A rough look at how far the lights reach. Where walls block them shows once it is on the table",
         "grid": "Grid",
         "gridHint": "Draws the lines of the grid on the map"
+      },
+      "room": {
+        "howRoom": "Drag from corner to corner to build a room. Click the floor of a room, or a wall, to pick it and change it",
+        "howWall": "Walls go up along the way you drag",
+        "drawWalls": "Draw",
+        "clearWalls": "Take away",
+        "height": "Wall height",
+        "laysFloor": "Lay a floor",
+        "style": "What rooms and walls are built like from now on",
+        "styleOf": "Style",
+        "kind": "Kind",
+        "anyKind": "Any",
+        "anyKindNow": "Any ({{kind}})",
+        "named": "Room {{cols}}×{{rows}}",
+        "details": "Room settings",
+        "thing": "More settings",
+        "fit": "Furnish",
+        "refit": "Shuffle",
+        "bare": "Clear the furnishings",
+        "layFloor": "Lay the floor",
+        "liftFloor": "Take up the floor",
+        "remove": "Remove the room",
+        "cantFit": "Nothing of the kind fits in a room of this size",
+        "tooSmall": "A room takes at least 3×3 cells",
+        "floorLayer": "Room floors",
+        "opening_wall": "Wall",
+        "opening_window": "Window",
+        "opening_grate": "Grate",
+        "opening_ruin": "Ruin",
+        "opening_door": "Door",
+        "opening_arch": "Arch",
+        "opening_gap": "None",
+        "style_timberHouse": "Timber-framed house",
+        "style_stoneHouse": "Stone house",
+        "style_logHouse": "Log cabin",
+        "kind_hall": "Living room",
+        "kind_bedroom": "Bedroom",
+        "kind_kitchen": "Kitchen",
+        "kind_deadEnd": "Storeroom"
       }
     },
     "mapImport": {

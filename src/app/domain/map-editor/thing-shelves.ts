@@ -56,6 +56,8 @@ export function shelfOfModel(id: string): ThingShelf {
 
 /** How tall a wall set down off the shelf stands, in cells, as those of a generated dungeon do. */
 const WALL_TALL = 2;
+/** How high over the floor a lamp made to hang on a wall hangs, in cells. */
+const SCONCE_LIFT = 1.1;
 
 /** The lamps on the shelf: how each burns, and how wide, deep and tall it stands, in cells. */
 export const SHELF_LIGHTS: Readonly<
@@ -108,7 +110,7 @@ export function thingOffShelf(thing: ShelfThing, name: string, pictures: BlockPi
       width,
       depth,
       turn: 0,
-      lift: 0,
+      lift: thing.id === 'light_sconce' ? SCONCE_LIFT : 0,
       look: { ...look, passage: 'open', light: lightOfPreset(preset, look.light) },
     };
   }

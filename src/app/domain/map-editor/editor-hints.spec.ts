@@ -43,6 +43,13 @@ describe('editorHints()', () => {
     expect(told({ holding: true, laying: 'strew' })).toContain('altDrag clear');
   });
 
+  it('tells how a room is built, picked and moved, and how a wall is drawn and taken away', () => {
+    expect(told({ tool: 'room' }).slice(0, 3)).toEqual(['drag room', 'press pickRoom', 'shiftDrag roomInside']);
+    expect(told({ tool: 'room', picked: true })[0]).toBe('drag moveRoom');
+    expect(told({ tool: 'wall' }).slice(0, 3)).toEqual(['drag wall', 'shiftDrag straight', 'altDrag clear']);
+    expect(told({ tool: 'wall', byTouch: true })).toEqual(['drag wall', 'twoFingers slide']);
+  });
+
   it('gives the wheel one meaning at a time', () => {
     for (const holding of [true, false]) {
       expect(editorHints({ ...BARE, holding }).filter(({ move }) => move === 'wheel')).toHaveLength(1);

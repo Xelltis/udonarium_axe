@@ -349,9 +349,15 @@ export function placeableModelIconUrl(id: string): string | null {
   return isPictured(id) ? `${MODEL_PICTURES}/${id}.icon.webp` : null;
 }
 
-/** Where the top of the stone of a dungeon's kit of walls is served from, which its walls are filled with on a map; null for any other name. */
+/** The walls whose tops are pictured: those of a dungeon's kits, and those of a village made to join as they do. */
+const CAPPED: ReadonlySet<string> = new Set([
+  ...DUNGEON_KIT_IDS,
+  ...['timber_frame_wall', 'stone_room_wall', 'log_wall', 'plank_wall', 'hide_wall'],
+]);
+
+/** Where the top of the stone or the wood of walls that join is served from, which they are filled with on a map; null for any other name. */
 export function wallCapUrl(kit: string): string | null {
-  return (DUNGEON_KIT_IDS as readonly string[]).includes(kit) ? `${MODEL_PICTURES}/${kit}.cap.webp` : null;
+  return CAPPED.has(kit) ? `${MODEL_PICTURES}/${kit}.cap.webp` : null;
 }
 
 /** The i18n key naming a bundled model that may be painted onto a map. */

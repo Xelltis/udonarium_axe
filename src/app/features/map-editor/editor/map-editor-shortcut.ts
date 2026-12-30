@@ -22,6 +22,7 @@ export type MapEditorCommand =
   | 'pickAllThings'
   | 'turnThings'
   | 'nudgeThings'
+  | 'nudgeRoom'
   | 'changeView';
 
 export interface MapEditorKeyContext {
@@ -35,6 +36,8 @@ export interface MapEditorKeyContext {
   hasSelection: boolean;
   /** Whether any of the things set down on the map is picked. */
   hasThings?: boolean;
+  /** Whether a room is picked. */
+  hasRoom?: boolean;
   /** Whether a thing is held to be set down. */
   holdsThing?: boolean;
   /** The letters that pick a tool, in upper case. */
@@ -72,7 +75,7 @@ const NUDGE_CELLS = 0.25;
  * Space starts panning, Ctrl+Z undoes, Ctrl+Y or Ctrl+Shift+Z redoes, Delete and Backspace remove
  * the selection when there is one, Escape and Enter cancel or finish a draft, and a bare letter
  * picks its tool. Things set down on the map are turned by the brackets, moved by the arrows, copied
- * with Ctrl+D, grouped with Ctrl+G and all picked with Ctrl+A.
+ * with Ctrl+D, grouped with Ctrl+G and all picked with Ctrl+A. A room is moved a cell at an arrow.
  */
 export function mapEditorKeyDown(key: string, code: string, context: MapEditorKeyContext): MapEditorKeyAction | null {
   if (context.typing) return null;
@@ -89,6 +92,10 @@ export function mapEditorKeyDown(key: string, code: string, context: MapEditorKe
   if (context.hasThings || context.holdsThing) {
     const turn = TURNS[key];
     if (turn && !context.chord) return { command: 'turnThings', by: turn, preventDefault: true };
+  }
+  if (context.hasRoom && ARROWS[key] && !context.chord) {
+    const [x, y] = ARROWS[key];
+    return { command: 'nudgeRoom', x, y, preventDefault: true };
   }
   if (context.hasThings) {
     if (context.chord && letter === 'd') return { command: 'copyThings', preventDefault: true };

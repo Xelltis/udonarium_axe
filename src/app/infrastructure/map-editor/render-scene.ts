@@ -1,7 +1,7 @@
 import { clamp01 } from '@axe/core/util/clamp';
 import { catmullRomSegments } from '@axe/domain/map-editor/curve-geometry';
 import { functionInkOf } from '@axe/domain/map-editor/function-layer';
-import { cellCenter, pointToCell } from '@axe/domain/map-editor/grid-cells';
+import { cellCenter, cellOriginOffset, pointToCell } from '@axe/domain/map-editor/grid-cells';
 import { objectPlacementsOf } from '@axe/domain/map-editor/object-placements';
 import { reliefChunksOf } from '@axe/domain/map-editor/relief';
 import {
@@ -511,6 +511,15 @@ function drawReliefPaint(
   }
 }
 
+/** Draws what is told from the corner of the table, which on hexes is not the corner of the picture of the map. */
+function drawOnTable(ctx: CanvasRenderingContext2D, scene: MapScene, draw: () => void): void {
+  const { x, y } = cellOriginOffset(scene.gridType, scene.cellPx);
+  ctx.save();
+  ctx.translate(x, y);
+  draw();
+  ctx.restore();
+}
+
 /**
  * Draws a relief layer as a map of heights over the paint it lays: a square round every sample,
  * tinted brown the higher it stands and blue the deeper it is dug, and a line wherever the ground
@@ -610,7 +619,7 @@ export function renderScene(
         for (const item of layer.items) drawImageItem(ctx, item, helpers, layer.opacity, scene);
         break;
       case 'relief':
-        if (options?.drawFunctionLayers) drawReliefLayer(ctx, layer, scene.cellPx);
+        if (options?.drawFunctionLayers) drawOnTable(ctx, scene, () => drawReliefLayer(ctx, layer, scene.cellPx));
         break;
       case 'function': {
         if (!options?.drawFunctionLayers) break;
@@ -620,7 +629,9 @@ export function renderScene(
           const { col, row } = parseCellKey(key);
           fillCell(ctx, scene, col, row, geometry);
         }
-        if (layer.role === 'object') drawObjectPlacements(ctx, layer, scene, helpers);
+        if (layer.role === 'object') {
+          drawOnTable(ctx, scene, () => drawObjectPlacements(ctx, layer, scene, helpers));
+        }
         break;
       }
     }

@@ -1,6 +1,6 @@
 import { bundledMapModelName } from '@axe/core/storage/bundled-models';
 import type { SceneThing } from '@axe/domain/map-editor/scene-things';
-import { isKitWall } from '@axe/domain/map-editor/thing-look';
+import { isJoinedWall } from '@axe/domain/map-editor/thing-look';
 import type { ThingBody } from '@axe/domain/map-editor/thing-ray';
 import type { GridType } from '@axe/domain/tabletop/game-table';
 import { isHexGrid } from '@axe/domain/tabletop/hex-geometry';
@@ -63,7 +63,7 @@ export function wallPlanOf(things: readonly SceneThing[], gridType: GridType): W
   const join = (at: PlanPoint) => joined.set(square(at), [...(joined.get(square(at)) ?? []), at]);
   for (const thing of things) {
     const isDoor = thing.look.doorStyle !== DoorStyle.NONE;
-    const isWall = !isDoor && isKitWall(thing);
+    const isWall = !isDoor && isJoinedWall(thing);
     const middles = isDoor || isWall ? middlesOf(thing, isHex) : null;
     if (!isWall || !middles) others.push(thing);
     if (!middles) continue;

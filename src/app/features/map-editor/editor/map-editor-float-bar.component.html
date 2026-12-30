@@ -1,0 +1,49 @@
+<div
+  #bar
+  class="bg-ui-panel border-ui-border-panel rounded-ui shadow-ui-md absolute z-10 flex w-max -translate-x-1/2 items-center border border-solid p-1 text-[12px] whitespace-nowrap"
+  role="toolbar"
+  [attr.data-testid]="known()"
+  [style.left.px]="at().x"
+  [style.top.px]="at().y"
+  (pointerdown)="$event.stopPropagation()"
+>
+  <button
+    type="button"
+    class="text-ui-dim narrow:hidden inline-flex size-6 shrink-0 cursor-grab touch-none items-center justify-center border-0 bg-transparent p-0"
+    [attr.data-testid]="known() + '-grip'"
+    [title]="'feature.mapEditor.things.grip' | transloco"
+    (pointerdown)="onGrip($event)"
+    (dblclick)="settleBack()"
+  >
+    <i class="material-icons text-[16px]!" aria-hidden="true">drag_indicator</i>
+  </button>
+  @if (name()) {
+    <span class="narrow:hidden max-w-40 truncate pr-1.5 font-semibold">{{ name() }}</span>
+  }
+  @for (deed of deeds(); track deed.id) {
+    @if (deed.apart) {
+      <span class="bg-ui-border-panel narrow:mx-0.5 mx-1.5 h-5 w-px shrink-0"></span>
+    }
+    <button
+      type="button"
+      class="hover:bg-ui-hover rounded-ui-sm inline-flex h-7 min-w-7 shrink-0 items-center justify-center gap-1 bg-transparent py-0 disabled:opacity-40"
+      [class.px-0]="!deed.named"
+      [class.px-2]="deed.named"
+      [class.hover:text-ui-danger]="deed.takesAway"
+      [class.text-ui-accent]="deed.on"
+      [class.bg-ui-accent-bg!]="deed.on && deed.named"
+      [attr.data-testid]="deedKnown() + deed.id"
+      [attr.aria-pressed]="deed.on ?? null"
+      [disabled]="deed.disabled"
+      [title]="deed.labelKey | transloco"
+      (click)="deed.run()"
+    >
+      @if (deed.icon) {
+        <i class="material-icons text-[17px]!" aria-hidden="true">{{ deed.icon }}</i>
+      }
+      @if (deed.named) {
+        {{ deed.labelKey | transloco }}
+      }
+    </button>
+  }
+</div>

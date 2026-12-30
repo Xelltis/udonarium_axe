@@ -35,6 +35,7 @@ import { fitImageSize } from '@axe/domain/map-editor/editor-hit-test';
 import { functionRoleLabelKey } from '@axe/domain/map-editor/function-layer';
 import { pointToCell, WIDEST_BRUSH } from '@axe/domain/map-editor/grid-cells';
 import { RELIEF_BRUSH_KINDS, ReliefBrush } from '@axe/domain/map-editor/relief';
+import { cellsOfBox } from '@axe/domain/map-editor/rooms';
 import {
   ImageItem,
   MapLayer,
@@ -50,6 +51,7 @@ import type { SceneThing } from '@axe/domain/map-editor/scene-things';
 import { regularPolygonPoints, starPoints } from '@axe/domain/map-editor/shape-points';
 import type { MapSpot } from '@axe/domain/map-editor/thing-hands';
 import { thingAlong } from '@axe/domain/map-editor/thing-ray';
+import { cellCenterOf } from '@axe/domain/tabletop/fog/cell-grid';
 import { GridType } from '@axe/domain/tabletop/game-table';
 import { GROUND_PAINT_LAYERS } from '@axe/domain/tabletop/ground/ground-chunk-data';
 import { MapEditorDraftsService } from '@axe/features/map-editor/editor/map-editor-drafts.service';
@@ -62,6 +64,10 @@ import { MapEditorHintsComponent } from '@axe/features/map-editor/editor/map-edi
 import { MapEditorImageCache } from '@axe/features/map-editor/editor/map-editor-image-cache';
 import { MapEditorLayerDrawerComponent } from '@axe/features/map-editor/editor/map-editor-layer-drawer.component';
 import { MapEditorPointer } from '@axe/features/map-editor/editor/map-editor-pointer';
+import { MapEditorRoomBarComponent } from '@axe/features/map-editor/editor/map-editor-room-bar.component';
+import { MapEditorRoomCardComponent } from '@axe/features/map-editor/editor/map-editor-room-card.component';
+import { MapEditorRoomToolComponent } from '@axe/features/map-editor/editor/map-editor-room-tool.component';
+import { type BuildKeys, MapEditorRooms } from '@axe/features/map-editor/editor/map-editor-rooms';
 import { MapEditorScene3d } from '@axe/features/map-editor/editor/map-editor-scene-3d';
 import { MapEditorSelectedItemComponent } from '@axe/features/map-editor/editor/map-editor-selected-item.component';
 import { MapEditorShelfComponent } from '@axe/features/map-editor/editor/map-editor-shelf.component';
@@ -94,6 +100,7 @@ import {
   type OverlayStamp,
   renderOverlay,
 } from '@axe/infrastructure/map-editor/render-overlay';
+import { renderRoomMarks, type RoomMarks } from '@axe/infrastructure/map-editor/render-rooms';
 import { renderScene } from '@axe/infrastructure/map-editor/render-scene';
 import { renderThingMarks, renderThings } from '@axe/infrastructure/map-editor/render-things';
 import type { Table3dFloorCanvas, Table3dLightMap } from '@axe/infrastructure/table-3d/table-3d-port';
@@ -237,6 +244,7 @@ export function lineKindSvgMarkup(kind: LineKind): string {
   providers: [
     MapEditorState,
     MapEditorThings,
+    MapEditorRooms,
     MapEditorFilesService,
     MapEditorDraftsService,
     MapEditorGuests,
@@ -254,6 +262,9 @@ export function lineKindSvgMarkup(kind: LineKind): string {
     MapEditorFunctionPaintComponent,
     MapEditorSelectedItemComponent,
     MapEditorShelfComponent,
+    MapEditorRoomBarComponent,
+    MapEditorRoomCardComponent,
+    MapEditorRoomToolComponent,
     MapEditorThingBarComponent,
     MapEditorThingDetailsComponent,
     MapEditorThingListComponent,
@@ -265,6 +276,7 @@ export function lineKindSvgMarkup(kind: LineKind): string {
 export class MapEditorPanelComponent {
   protected readonly state = inject(MapEditorState);
   protected readonly things = inject(MapEditorThings);
+  protected readonly rooms = inject(MapEditorRooms);
   private readonly files = inject(MapEditorFilesService);
   protected readonly scene3d = inject(MapEditorScene3d);
   protected readonly drafts = inject(MapEditorDraftsService);
@@ -315,6 +327,10 @@ export class MapEditorPanelComponent {
         .filter(({ look }) => look.light.enabled)
         .map(({ x, y, look: { light } }) => ({ x, y, bright: light.brightRadius, dim: light.dimRadius })),
     ];
+    // The darkness covers the picture of the map, whose corner is not the table's own on hexes.
+    const corner = this.state.tableCorner();
+    const [offX, offY] = [corner.x / cellPx, corner.y / cellPx];
+    const onPicture = lamps.map((lamp) => ({ ...lamp, x: lamp.x + offX, y: lamp.y + offY }));
     const size = { width: this.widthPx(), height: this.heightPx() };
     const scale = Math.min(1, LONGEST_DARKNESS_PX / Math.max(size.width, size.height));
     const canvas = document.createElement('canvas');
@@ -323,9 +339,9 @@ export class MapEditorPanelComponent {
     const ctx = canvas.getContext('2d');
     if (!ctx) return null;
     ctx.setTransform(canvas.width / size.width, 0, 0, canvas.height / size.height, 0, 0);
-    renderDarkness(ctx, size, lamps, cellPx, table.darknessLevel);
+    renderDarkness(ctx, size, onPicture, cellPx, table.darknessLevel);
     const revision = ++this.darknessDrawn;
-    return { canvas, box: { x: 0, y: 0, ...size }, revision, darkness: table.darknessLevel };
+    return { canvas, box: { x: 0 - corner.x, y: 0 - corner.y, ...size }, revision, darkness: table.darknessLevel };
   });
 
   /** Whether the map is seen in three dimensions, as it will stand on the table, or from straight above. */
@@ -344,7 +360,7 @@ export class MapEditorPanelComponent {
     const [editing, placeOf] = [this.editingText(), this.placeIn3d()];
     if (!editing || !placeOf) return null;
     const { cellPx } = this.state.current;
-    const [x, y] = [editing.x / cellPx, editing.y / cellPx];
+    const { x, y } = this.state.onTable(editing.x, editing.y);
     const height = this.scene3d.heightAt()(x, y);
     const [at, along] = [placeOf(x, y, height), placeOf(x + 1, y, height)];
     return { ...at, scale: Math.max(LEAST_TEXT_SCALE, Math.hypot(along.x - at.x, along.y - at.y) / cellPx) };
@@ -358,6 +374,10 @@ export class MapEditorPanelComponent {
   protected readonly listOpen = signal(false);
   protected readonly showsDetails = computed(
     () => this.detailsOpen() && this.state.tool() === 'select' && !this.handling() && this.things.picked().length > 0
+  );
+  /** Whether the settings of the room picked are shown, beside the map as the details of things are. */
+  protected readonly showsRoom = computed(
+    () => this.detailsOpen() && this.state.tool() === 'room' && !this.handling() && this.rooms.room() !== null
   );
   /**
    * Whether what tells of the things stands at the left of the map rather than at its right, as it does while
@@ -387,6 +407,8 @@ export class MapEditorPanelComponent {
 
   protected readonly tools: ToolDef[] = [
     { tool: 'select', icon: '', key: 'V', svg: this.sanitizer.bypassSecurityTrustHtml(SELECT_SVG) },
+    { tool: 'room', icon: 'meeting_room', key: 'D' },
+    { tool: 'wall', icon: 'border_outer', key: 'W' },
     { tool: 'cellPaint', icon: 'edit', key: 'B' },
     {
       tool: 'cellErase',
@@ -415,6 +437,12 @@ export class MapEditorPanelComponent {
   /** The tools as they stand on the rail, those of one kind of work together under one name. */
   protected readonly toolGroups: readonly ToolGroup[] = [
     { id: 'place', icon: 'chair', labelKey: 'feature.mapEditor.tools.select', tools: ['select'] },
+    {
+      id: 'building',
+      icon: 'meeting_room',
+      labelKey: 'feature.mapEditor.tools.building',
+      tools: ['room', 'wall'],
+    },
     {
       id: 'floor',
       icon: 'grid_on',
@@ -452,7 +480,7 @@ export class MapEditorPanelComponent {
 
   /** Whether the layers have anything to do with the work in hand: what is set down on the map lies on none. */
   protected readonly showsLayers = computed(
-    () => !['place', 'settings'].includes(this.groupInHand().id) || this.state.selection() !== null
+    () => !['place', 'building', 'settings'].includes(this.groupInHand().id) || this.state.selection() !== null
   );
 
   protected readonly fileMenuOpen = signal(false);
@@ -588,7 +616,10 @@ export class MapEditorPanelComponent {
 
   protected readonly canvasCursor = computed(() => {
     if (this.spacePan()) return this.panning() ? 'grabbing' : 'grab';
-    return this.state.tool() === 'select' ? 'default' : 'crosshair';
+    if (this.state.tool() === 'select') return 'default';
+    const under = this.rooms.under();
+    if (this.state.tool() !== 'room' || !under) return 'crosshair';
+    return under === 'room' ? 'move' : 'pointer';
   });
 
   protected readonly canFinishDraft = computed(() => {
@@ -634,32 +665,48 @@ export class MapEditorPanelComponent {
       this.draw();
     });
     effect(() => {
-      const picked = this.things.picked().map(({ id }) => id);
-      if (this.handling() || picked.length < 1) return;
-      untracked(() => this.asideLeft.set(this.isUnderAside(this.things.picked())));
+      const isAnyPicked = this.things.picked().length > 0 || this.rooms.room() !== null;
+      if (this.handling() || !isAnyPicked) return;
+      untracked(() => this.asideLeft.set(this.isUnderAside(this.spotsPicked())));
     });
     // The things are taken in hand with the tool that picks: with any other tool, a press is for that.
     effect(() => {
-      if (this.state.tool() !== 'select') untracked(() => this.hands.callOff());
+      const tool = this.state.tool();
+      untracked(() => {
+        if (tool !== 'select') this.hands.callOff();
+        if (tool !== 'room' && tool !== 'wall') this.rooms.over.set(null);
+        this.rooms.callOff();
+      });
     });
   }
 
-  /** Whether any of the things given shows where the details stand at the right of the map, and none does at its left. */
-  private isUnderAside(things: readonly SceneThing[]): boolean {
+  /** Where what is picked stands, in cells: the things, or all that closes the room off. */
+  private spotsPicked(): readonly MapSpot[] {
+    const room = this.rooms.room();
+    if (!room) return this.things.picked();
+    const grid = this.rooms.grid();
+    return [...room.border].map((cell) => {
+      const { x, y } = cellCenterOf(grid, cell);
+      return { x: x / grid.sizePx, y: y / grid.sizePx };
+    });
+  }
+
+  /** Whether any of the spots given shows where the details stand at the right of the map, and none does at its left. */
+  private isUnderAside(picked: readonly MapSpot[]): boolean {
     const area = this.mapArea()?.nativeElement;
     if (!area || area.clientWidth < ASIDE_PX * 2) return false;
-    const spots = things.map((thing) => this.acrossMapArea(thing, area));
+    const spots = picked.map((spot) => this.acrossMapArea(spot, area));
     return spots.some((x) => x > area.clientWidth - ASIDE_PX) && spots.every((x) => x > ASIDE_PX);
   }
 
-  /** How far across the part of the page the map is shown in a thing stands, in pixels. */
-  private acrossMapArea({ x, y }: SceneThing, area: HTMLElement): number {
+  /** How far across the part of the page the map is shown in a spot of it is, in pixels. */
+  private acrossMapArea({ x, y }: MapSpot, area: HTMLElement): number {
     const placeOf = this.placeIn3d();
     if (this.in3d() && placeOf) return placeOf(x, y, 0).x;
     const board = this.board()?.nativeElement;
     if (!board) return 0;
     const at = board.getBoundingClientRect().left - area.getBoundingClientRect().left;
-    return at + x * this.state.current.cellPx * this.state.zoom();
+    return at + this.state.shownAt(x, y).x;
   }
 
   /** Opens the editor on the table that is out, where nothing is begun in it, for a map to be mended rather than made anew. */
@@ -745,9 +792,12 @@ export class MapEditorPanelComponent {
     const helpers = this.images.helpersFor(ctx);
     renderScene(ctx, scene, helpers, { hideTextId: this.editingText()?.itemId ?? undefined, drawFunctionLayers: true });
     const guests = this.guests.fromAbove();
-    renderPatches(ctx, guests, scene.cellPx);
-    this.drawThings(ctx);
-    renderPieces(ctx, guests, scene.cellPx, (url) => this.images.pictureAt(url));
+    this.drawOnTable(ctx, () => {
+      renderPatches(ctx, guests, scene.cellPx);
+      this.drawThings(ctx);
+      renderPieces(ctx, guests, scene.cellPx, (url) => this.images.pictureAt(url));
+      renderRoomMarks(ctx, this.roomMarks(), this.rooms.grid());
+    });
     this.drawOverlay(ctx);
   }
 
@@ -770,19 +820,28 @@ export class MapEditorPanelComponent {
     ctx.setTransform(canvas.width / w, 0, 0, canvas.height / h, 0, 0);
     const shown = this.scene3d.isFloorShown();
     const layers = shown ? scene.layers.filter(({ kind }) => kind === 'function') : scene.layers;
-    const background = shown ? 'transparent' : scene.background;
+    const background = shown ? 'transparent' : this.scene3d.boardColour();
     renderScene(ctx, { ...scene, layers, background }, this.images.helpersFor(ctx), { drawFunctionLayers: true });
-    renderThingMarks(
-      ctx,
-      { picked: this.things.picked(), held: null, reach: this.things.reach(), band: this.hands.band() },
-      scene.cellPx,
-      this.images.thingPictures
-    );
+    const marks = { picked: this.things.picked(), held: null, reach: this.things.reach(), band: this.hands.band() };
+    this.drawOnTable(ctx, () => {
+      renderThingMarks(ctx, marks, scene.cellPx, this.images.thingPictures);
+      renderRoomMarks(ctx, this.roomMarks(), this.rooms.grid());
+    });
     this.drawOverlay(ctx);
     if (!shown) this.scene3d.floorChanged();
-    const box = { x: 0, y: 0, width: w, height: h };
+    const corner = this.state.tableCorner();
+    const box = { x: 0 - corner.x, y: 0 - corner.y, width: w, height: h };
     const revision = (before?.revision ?? 0) + 1;
     this.over3d.set({ id: 'map-editor', canvas, box, heightPx: OVER_FLOOR_PX, revision });
+  }
+
+  /** Draws what stands on the table over the picture of the map, told from the corner of the table. */
+  private drawOnTable(ctx: CanvasRenderingContext2D, draw: () => void): void {
+    const { x, y } = this.state.tableCorner();
+    ctx.save();
+    ctx.translate(x, y);
+    draw();
+    ctx.restore();
   }
 
   /** Draws the things set down on the map over its floor, with what a hand has to do with them now. */
@@ -805,6 +864,20 @@ export class MapEditorPanelComponent {
       pictures
     );
   }
+
+  /** What a hand that builds has to do with the map now, for it to be shown there. */
+  private readonly roomMarks = computed<RoomMarks>(() => {
+    const { rooms } = this;
+    const [box, room, wall] = [rooms.draft(), rooms.room(), rooms.wall()];
+    const draft = box && {
+      ...cellsOfBox(box, rooms.grid()),
+      size: `${box.width}×${box.height}`,
+      isTooSmall: rooms.isDraftTooSmall(),
+    };
+    const picked = room ? new Set([...room.cells, ...room.border]) : wall ? new Set([wall.cell]) : null;
+    const over = this.handling() || rooms.under() === 'room' ? null : rooms.over();
+    return { draft, picked, over };
+  });
 
   private drawOverlay(ctx: CanvasRenderingContext2D): void {
     renderOverlay(ctx, this.state.current, this.overlayState());
@@ -893,11 +966,10 @@ export class MapEditorPanelComponent {
     this.state.lineKind.set(kind);
   }
 
-  /** Where a pointer is over the map, in cells. */
+  /** Where a pointer is on the table the map is of, in cells. */
   private toSpot(event: PointerEvent): MapSpot {
     const { x, y } = this.toScene(event);
-    const { cellPx } = this.state.current;
-    return { x: x / cellPx, y: y / cellPx };
+    return this.state.onTable(x, y);
   }
 
   private keysOf(event: PointerEvent): HandKeys {
@@ -978,10 +1050,13 @@ export class MapEditorPanelComponent {
     return x >= box.left && x <= box.right && y >= box.top && y <= box.bottom;
   }
 
+  /** Where a pointer is on the picture of the map, in pixels. */
   private toScene(event: PointerEvent): { x: number; y: number } {
     if (this.in3d()) {
       const view = this.view3d();
-      return (this.level ? view?.levelUnder(event, this.level()) : view?.groundUnder(event)) ?? OFF_THE_MAP;
+      const at = this.level ? view?.levelUnder(event, this.level()) : view?.groundUnder(event);
+      const corner = this.state.tableCorner();
+      return at ? { x: at.x + corner.x, y: at.y + corner.y } : OFF_THE_MAP;
     }
     const canvas = this.board()!.nativeElement;
     const rect = canvas.getBoundingClientRect();
@@ -1083,8 +1158,59 @@ export class MapEditorPanelComponent {
       this.commitTextEdit();
       return;
     }
+    if (this.isBuilding()) return this.pressRooms(event);
     if (this.state.tool() === 'select' && this.pressThings(event)) return;
     this.pointer.down(this.toScene(event));
+  }
+
+  /** Whether the tool in hand is one of those that build rooms and walls. */
+  private isBuilding(): boolean {
+    return ['room', 'wall'].includes(this.state.tool());
+  }
+
+  /** Where a press with a tool that builds was, until the hand has gone on from there for certain. */
+  private pressedAt: { readonly x: number; readonly y: number } | null = null;
+
+  /** A press with a tool that builds: on what is seen there in three dimensions, rather than on the floor behind it. */
+  private pressRooms(event: PointerEvent): void {
+    const seen = this.in3d() ? this.thingSeen(event) : null;
+    const keys = this.buildKeysOf(event);
+    const at = seen ? this.rooms.spotOn(seen.thing, seen.at) : this.toSpot(event);
+    this.pressedAt = { x: event.clientX, y: event.clientY };
+    this.handling.set(true);
+    this.rooms.down(at, keys);
+    // A room goes with the hand as high as it was taken hold of, and walls are taken away along the tops of them.
+    if (seen && this.rooms.goesLevel()) this.level = () => seen.heightPx;
+  }
+
+  private buildKeysOf(event: PointerEvent): BuildKeys {
+    return { shift: event.shiftKey, alt: event.altKey };
+  }
+
+  /** Goes on with what a tool that builds has begun, or shows what a press would be on. */
+  private moveRooms(event: PointerEvent): void {
+    const { pressedAt } = this;
+    if (pressedAt) {
+      if (Math.hypot(event.clientX - pressedAt.x, event.clientY - pressedAt.y) < CARRIED_PX) return;
+      this.pressedAt = null;
+    }
+    if (this.rooms.move(this.toSpot(event), this.buildKeysOf(event)) || event.pointerType === 'touch') return;
+    const seen = this.in3d() ? this.thingSeen(event) : null;
+    this.rooms.hover(seen ? this.rooms.spotOn(seen.thing, seen.at) : this.toSpot(event));
+  }
+
+  /** Fits the room picked out, and says so where nothing of the kind goes in it. */
+  protected fitRoom(): void {
+    if (!this.rooms.fit()) this.errorNotice.show(this.t('feature.mapEditor.room.cantFit'));
+  }
+
+  /** Takes the wall picked in hand as the thing it is, with all of its details laid open. */
+  protected pickWallAsThing(): void {
+    const thing = this.rooms.pickedThing();
+    if (!thing) return;
+    this.setTool('select');
+    this.things.pick([thing.id]);
+    this.detailsOpen.set(true);
   }
 
   /** Whether a press with the tool that picks is for the things on the map, rather than for what is drawn on its floor. */
@@ -1153,6 +1279,7 @@ export class MapEditorPanelComponent {
     const pos = this.toScene(event);
     const scene = this.state.current;
     this.cursorCell.set(pointToCell(scene.gridType, pos.x, pos.y, scene.cellPx));
+    if (this.isBuilding()) return this.moveRooms(event);
     if (this.state.tool() === 'select' && this.hands.move(this.toSpot(event), this.keysOf(event))) return;
     this.pointer.move(pos);
   }
@@ -1166,6 +1293,11 @@ export class MapEditorPanelComponent {
     }
     this.handling.set(false);
     this.level = null;
+    this.pressedAt = null;
+    if (this.isBuilding()) {
+      if (this.rooms.up() === 'tooSmall') this.notice.show(this.t('feature.mapEditor.room.tooSmall'));
+      return;
+    }
     // What was held by a finger goes back once it is set down, for the next touch to take hold of things again.
     if (event.pointerType === 'touch' && this.things.inHand()) this.things.hold(null);
     if (this.hands.up()) return;
@@ -1245,8 +1377,13 @@ export class MapEditorPanelComponent {
     this.pointer.cancelDraft();
   }
 
+  /** Whether anything at all is picked, for it to be taken off the map. */
+  protected readonly hasPicked = computed(
+    () => this.state.selection() !== null || this.things.picked().length > 0 || this.rooms.isPicked()
+  );
+
   protected deleteSelection(): void {
-    if (this.things.remove() || !this.state.selection()) return;
+    if (this.rooms.remove() || this.things.remove() || !this.state.selection()) return;
     this.state.deleteSelection();
     this.bumpDraft();
   }
@@ -1326,8 +1463,9 @@ export class MapEditorPanelComponent {
       chord: event.ctrlKey || event.metaKey,
       shift: event.shiftKey,
       alt: event.altKey,
-      hasSelection: this.state.selection() !== null || this.things.picked().length > 0,
+      hasSelection: this.hasPicked(),
       hasThings: this.things.picked().length > 0,
+      hasRoom: this.rooms.room() !== null,
       holdsThing: this.things.inHand() !== null,
       toolKeys: this.toolKeys,
     });
@@ -1363,12 +1501,17 @@ export class MapEditorPanelComponent {
       case 'changeView':
         this.see3d(!this.in3d());
         return;
+      case 'nudgeRoom':
+        this.rooms.nudge(action.x ?? 0, action.y ?? 0);
+        return;
       case 'nudgeThings':
         this.things.nudge(action.x ?? 0, action.y ?? 0);
         return;
       case 'cancelDraft':
         this.fileMenuOpen.set(false);
         this.hands.callOff();
+        this.rooms.callOff();
+        this.handling.set(false);
         this.pointer.cancelDraft();
         this.cancelTextEdit();
         return;
@@ -1431,9 +1574,9 @@ export class MapEditorPanelComponent {
     const [stage, board] = [this.stage()?.nativeElement, this.board()?.nativeElement];
     if (!stage || !board) return;
     const [view, map] = [stage.getBoundingClientRect(), board.getBoundingClientRect()];
-    const px = cellPx * this.state.zoom();
-    stage.scrollLeft += map.left + x * px - (view.left + view.width / 2);
-    stage.scrollTop += map.top + y * px - (view.top + view.height / 2);
+    const shown = this.state.shownAt(x, y);
+    stage.scrollLeft += map.left + shown.x - (view.left + view.width / 2);
+    stage.scrollTop += map.top + shown.y - (view.top + view.height / 2);
   }
 
   private applyZoom(z: number, fitting = false): void {

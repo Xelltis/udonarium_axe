@@ -1,0 +1,10 @@
+@if (over(); as place) {
+  <map-editor-float-bar
+    known="map-editor-room-bar"
+    deedKnown="map-editor-room-"
+    [over]="place"
+    [name]="name()"
+    [deeds]="deeds()"
+    [room]="width()"
+  />
+}

@@ -39,6 +39,8 @@ export interface SceneThing {
   readonly group?: string;
   /** Whether it is held where it stands while the map is made: picked, but neither moved, turned nor taken away. */
   readonly pinned?: true;
+  /** Whether it came as its room was fitted out, and goes again as the room is fitted out anew. */
+  readonly fitting?: true;
 }
 
 /** A thing as it was when it was last read from the table or laid on it, and the block it is there. */
@@ -273,8 +275,8 @@ export function laidFoundAgain(laid: LaidThings, blocks: readonly TerrainBlock[]
 }
 
 /** What a thing has in the map alone, which no block of the table tells of. */
-function ownOf({ group, pinned }: SceneThing): Pick<SceneThing, 'group' | 'pinned'> {
-  return { ...(group ? { group } : {}), ...(pinned ? { pinned } : {}) };
+function ownOf({ group, pinned, fitting }: SceneThing): Pick<SceneThing, 'group' | 'pinned' | 'fitting'> {
+  return { ...(group ? { group } : {}), ...(pinned ? { pinned } : {}), ...(fitting ? { fitting } : {}) };
 }
 
 /**
@@ -355,6 +357,7 @@ export function sanitizeThing(value: unknown): SceneThing | null {
     ...(typeof held['surface'] === 'string' && held['surface'] ? { surface: held['surface'] } : {}),
     ...(typeof held['group'] === 'string' && held['group'] ? { group: held['group'] } : {}),
     ...(held['pinned'] === true ? { pinned: true } : {}),
+    ...(held['fitting'] === true ? { fitting: true } : {}),
   };
 }
 

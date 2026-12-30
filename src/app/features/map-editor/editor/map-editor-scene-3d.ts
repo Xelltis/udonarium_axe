@@ -25,6 +25,8 @@ import { MapEditorThings } from '@axe/features/map-editor/editor/map-editor-thin
 const REST_MS = 120;
 /** How large the longer side of the floor's picture is at most, in pixels. */
 const LONGEST_FLOOR_PX = 4096;
+/** What a board with no colour of its own is shown in, for what is sunk into it not to be seen through it. */
+const BARE_BOARD = '#c4cad2';
 
 /**
  * What the map being made is drawn from in three dimensions: its things, its ground as it is shaped,
@@ -140,6 +142,12 @@ export class MapEditorScene3d {
     }, REST_MS);
   }
 
+  /** The colour the board is shown in under all that is painted on it. */
+  boardColour(): string {
+    const { background } = this.state.current;
+    return background === 'transparent' ? BARE_BOARD : background;
+  }
+
   private async paintFloor(): Promise<void> {
     const scene = this.state.current;
     const of = floorOf(scene);
@@ -147,7 +155,8 @@ export class MapEditorScene3d {
     const turn = ++this.painting;
     const scale = Math.min(1, LONGEST_FLOOR_PX / Math.max(sceneWidthPx(scene), sceneHeightPx(scene)));
     const resolveImageUrl = (identifier: string) => this.images.urlOf(identifier) || null;
-    const picture = await this.exportScene(scene, STAMPS, { scale, drawGrid: false, resolveImageUrl }).catch(
+    const painted = { ...scene, background: this.boardColour() };
+    const picture = await this.exportScene(painted, STAMPS, { scale, drawGrid: false, resolveImageUrl }).catch(
       () => null
     );
     if (!picture || this.gone || turn !== this.painting) return;

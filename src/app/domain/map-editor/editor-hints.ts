@@ -7,6 +7,7 @@ export type HintMove =
   | 'press'
   | 'shelfDrag'
   | 'altDrag'
+  | 'shiftDrag'
   | 'shiftPress'
   | 'doublePress'
   | 'wheel'
@@ -40,6 +41,12 @@ export type HintDeed =
   | 'write'
   | 'shape'
   | 'nearer'
+  | 'room'
+  | 'pickRoom'
+  | 'moveRoom'
+  | 'roomInside'
+  | 'wall'
+  | 'straight'
   | 'slide'
   | 'look';
 
@@ -66,6 +73,7 @@ export interface HintSituation {
 /** What only a mouse or a keyboard does. */
 const NOT_BY_TOUCH: ReadonlySet<HintMove> = new Set([
   'altDrag',
+  'shiftDrag',
   'shiftPress',
   'wheel',
   'shiftWheel',
@@ -100,6 +108,18 @@ function ofTool({ tool, lineKind, holding, laying, picked }: HintSituation): Edi
       return [
         { move: 'shelfDrag', deed: 'putDown' },
         { move: 'drag', deed: 'pickWithin' },
+      ];
+    case 'room':
+      return [
+        { move: 'drag', deed: picked ? 'moveRoom' : 'room' },
+        ...(picked ? [] : [{ move: 'press', deed: 'pickRoom' } as const]),
+        { move: 'shiftDrag', deed: 'roomInside' },
+      ];
+    case 'wall':
+      return [
+        { move: 'drag', deed: 'wall' },
+        { move: 'shiftDrag', deed: 'straight' },
+        { move: 'altDrag', deed: 'clear' },
       ];
     case 'cellPaint':
     case 'functionPaint':

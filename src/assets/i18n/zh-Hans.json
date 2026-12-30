@@ -6723,7 +6723,10 @@
         "function": "陷阱·通行",
         "relief": "地面高度",
         "floor": "地面",
-        "draw": "绘制"
+        "draw": "绘制",
+        "room": "房间",
+        "wall": "墙",
+        "building": "房间·墙"
       },
       "relief": {
         "hint": "堆高、削低、抹平、推平桌面的地面，并用草、土、岩、沙涂色。不会进入导出的图片，“放到桌面”后会成为桌面的地面。涂色会以下笔的区块（16格见方）为单位写到桌面，其他区块保留桌面的涂色。"
@@ -7513,7 +7516,15 @@
         "long_thenOne": "滑动剩下的手指移动视野",
         "deed_cancel": "取消",
         "deed_strew": "撒布",
-        "deed_clear": "清除"
+        "deed_clear": "清除",
+        "move_shiftDrag": "Shift＋拖动",
+        "deed_room": "建造房间",
+        "deed_pickRoom": "选择房间或墙",
+        "deed_moveRoom": "移动整个房间",
+        "deed_roomInside": "在房间内建造",
+        "deed_wall": "画墙",
+        "deed_straight": "保持笔直",
+        "long_shiftDrag": "在房间内建造新房间；笔直画墙"
       },
       "shown": {
         "title": "显示",
@@ -7525,6 +7536,45 @@
         "lightHint": "灯光范围的大致样子。被墙遮挡之处放到桌面后可见",
         "grid": "网格",
         "gridHint": "在地图上绘制网格线"
+      },
+      "room": {
+        "howRoom": "在地图上斜向拖动即可建造房间。点按房间的地面或墙，可选中并修改",
+        "howWall": "沿拖动的路径建墙",
+        "drawWalls": "画墙",
+        "clearWalls": "清除",
+        "height": "墙高",
+        "laysFloor": "同时铺地面",
+        "style": "接下来建造的房间与墙的样式",
+        "styleOf": "墙的样式",
+        "kind": "房间种类",
+        "anyKind": "随机",
+        "anyKindNow": "随机（{{kind}}）",
+        "named": "房间 {{cols}}×{{rows}}",
+        "details": "房间设置",
+        "thing": "详细",
+        "fit": "布置",
+        "refit": "重新布置",
+        "bare": "清除布置",
+        "layFloor": "铺地面",
+        "liftFloor": "揭掉地面",
+        "remove": "删除房间",
+        "cantFit": "没有适合这个大小的摆设",
+        "tooSmall": "房间至少需要3×3格",
+        "floorLayer": "房间地面",
+        "opening_wall": "墙",
+        "opening_window": "窗",
+        "opening_grate": "铁栅",
+        "opening_ruin": "残破",
+        "opening_door": "门",
+        "opening_arch": "拱门",
+        "opening_gap": "无",
+        "style_timberHouse": "木骨架房屋",
+        "style_stoneHouse": "石屋",
+        "style_logHouse": "圆木小屋",
+        "kind_hall": "起居室",
+        "kind_bedroom": "卧室",
+        "kind_kitchen": "厨房",
+        "kind_deadEnd": "储藏室"
       }
     },
     "mapImport": {

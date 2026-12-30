@@ -1,8 +1,8 @@
+import { cellsUnderThing } from '@axe/domain/map-editor/rooms';
 import type { SceneThing } from '@axe/domain/map-editor/scene-things';
 import { isWall } from '@axe/domain/map-editor/thing-catalogue';
-import { isKitWall } from '@axe/domain/map-editor/thing-look';
-import { type CellGrid, cellIndexAt, cellIndexOf, type CellPoint } from '@axe/domain/tabletop/fog/cell-grid';
-import { isHexGrid } from '@axe/domain/tabletop/hex-geometry';
+import { isJoinedWall } from '@axe/domain/map-editor/thing-look';
+import type { CellGrid, CellPoint } from '@axe/domain/tabletop/fog/cell-grid';
 import { DoorStyle } from '@axe/domain/tabletop/terrain';
 import { standsAlone, wallLookOf } from '@axe/domain/tabletop/wall-look';
 import { hidesWhatIsBehind, LOW_WALL_CELLS, type LowWalls, nearWallsOf } from '@axe/domain/tabletop/world/near-walls';
@@ -19,21 +19,6 @@ export interface SceneLowWalls {
 
 export const NO_LOW_WALLS: SceneLowWalls = { kit: null, blocks: new Set(), all: new Set() };
 
-function cellsUnder({ x, y, width, depth, turn }: SceneThing, grid: CellGrid): number[] {
-  if (isHexGrid(grid.type)) {
-    const cell = cellIndexAt(grid, x * grid.sizePx, y * grid.sizePx);
-    return cell < 0 ? [] : [cell];
-  }
-  const aside = ((turn % 180) + 180) % 180 !== 0;
-  const across = Math.max(1, Math.round(aside ? depth : width));
-  const down = Math.max(1, Math.round(aside ? width : depth));
-  const left = Math.floor(x - across / 2 + 0.5);
-  const top = Math.floor(y - down / 2 + 0.5);
-  return Array.from({ length: across * down }, (_, index) =>
-    cellIndexOf(grid, left + (index % across), top + Math.floor(index / across))
-  ).filter((cell) => cell >= 0);
-}
-
 /**
  * The walls of a map that stand between the eye and any ground of it, all of which is worked on: on the table only
  * those before a piece are lowered, and in the editor those before every open cell. The way to the eye is given as
@@ -46,11 +31,11 @@ export function sceneLowWallsOf(things: readonly SceneThing[], grid: CellGrid, t
   const tall: { id: string; cells: number[]; isPlain: boolean }[] = [];
   let hasKit = false;
   for (const thing of things) {
-    const isKit = isKitWall(thing);
+    const isKit = isJoinedWall(thing);
     const isDoor = thing.look.doorStyle !== DoorStyle.NONE;
     if (!isDoor && !isKit && !isWall(thing)) continue;
     const look = wallLookOf(thing.look.wallLook);
-    const cells = cellsUnder(thing, grid);
+    const cells = cellsUnderThing(thing, grid);
     const kind = isDoor || look === 'arch' ? gaps : standsAlone(look) ? posts : walls;
     for (const cell of cells) kind.add(cell);
     if (isDoor) continue;
