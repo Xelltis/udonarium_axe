@@ -34,6 +34,16 @@ describe('thingAlong()', () => {
     expect(thingAlong([far, near], towards(5.5, 6), PX)?.thing.id).toBe('near');
   });
 
+  it('goes past the empty rest of a cell to what stands behind it, for a thing that fills but a part of it', () => {
+    const wall = thing('wall', 5.5, 7.5);
+    const crate = thing('crate', 5.5, 5.5);
+    const bodies = new Map([['wall', [{ x: 5.5, y: 7.5, width: 0.1, depth: 1, turn: 0 }]]]);
+    const beside = towards(5.9, 5.2);
+
+    expect(thingAlong([wall, crate], beside, PX)?.thing.id).toBe('wall');
+    expect(thingAlong([wall, crate], beside, PX, () => 0, Infinity, bodies)?.thing.id).toBe('crate');
+  });
+
   it('meets a thing as it is turned, raised, and standing on raised ground', () => {
     const plank = thing('plank', 5, 5, { width: 6, depth: 0.4, look: { ...thing('', 0, 0).look, height: 0 } });
     const down = (x: number, y: number): TableRay => ({

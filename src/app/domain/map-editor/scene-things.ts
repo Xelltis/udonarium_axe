@@ -37,6 +37,8 @@ export interface SceneThing {
   readonly surface?: string;
   /** What the things moved together with it share. */
   readonly group?: string;
+  /** Whether it is held where it stands while the map is made: picked, but neither moved, turned nor taken away. */
+  readonly pinned?: true;
 }
 
 /** A thing as it was when it was last read from the table or laid on it, and the block it is there. */
@@ -270,6 +272,11 @@ export function laidFoundAgain(laid: LaidThings, blocks: readonly TerrainBlock[]
   return found;
 }
 
+/** What a thing has in the map alone, which no block of the table tells of. */
+function ownOf({ group, pinned }: SceneThing): Pick<SceneThing, 'group' | 'pinned'> {
+  return { ...(group ? { group } : {}), ...(pinned ? { pinned } : {}) };
+}
+
 /**
  * The things of a map put by, brought up to how the table stands now, `standing` being those it is read as.
  *
@@ -294,7 +301,7 @@ export function caughtUp(
       if (touched) kept.push(thing);
       continue;
     }
-    const as: SceneThing = { ...stands, id: thing.id, ...(thing.group ? { group: thing.group } : {}) };
+    const as: SceneThing = { ...stands, id: thing.id, ...ownOf(thing) };
     answered[thing.id] = { identifier: was.identifier, as };
     kept.push(touched ? thing : as);
   }
@@ -347,6 +354,7 @@ export function sanitizeThing(value: unknown): SceneThing | null {
     look,
     ...(typeof held['surface'] === 'string' && held['surface'] ? { surface: held['surface'] } : {}),
     ...(typeof held['group'] === 'string' && held['group'] ? { group: held['group'] } : {}),
+    ...(held['pinned'] === true ? { pinned: true } : {}),
   };
 }
 

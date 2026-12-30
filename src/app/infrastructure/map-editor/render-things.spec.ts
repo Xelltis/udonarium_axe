@@ -22,7 +22,7 @@ function context(): { ctx: CanvasRenderingContext2D; drawn: Drawn[] } {
   const ctx: Record<string, unknown> = { globalAlpha: 1, fillStyle: '', strokeStyle: '', lineWidth: 1 };
   ctx['save'] = () => kept.push(ctx['globalAlpha'] as number);
   ctx['restore'] = () => (ctx['globalAlpha'] = kept.pop());
-  for (const method of 'translate rotate drawImage fillRect strokeRect fillText beginPath moveTo lineTo stroke'.split(
+  for (const method of 'translate rotate drawImage fillRect strokeRect fillText beginPath moveTo lineTo stroke rect closePath fill arc'.split(
     ' '
   ))
     ctx[method] = (...args: unknown[]) =>
@@ -34,6 +34,7 @@ const TOP = {} as HTMLImageElement;
 const FACE = { face: true } as unknown as HTMLImageElement;
 const pictures: ThingPictures = {
   modelTop: (model) => (model === 'tree_oak' ? TOP : null),
+  wallCap: () => null,
   picture: (identifier) => (identifier === 'moss' ? FACE : null),
 };
 
@@ -56,6 +57,24 @@ describe('drawing the things of a map from above', () => {
     expect(drawn.some(({ method, args }) => method === 'rotate' && args[0] === Math.PI / 2)).toBe(true);
   });
 
+  it('draws the walls of a kit as one band run from cell to cell, over what lies on the floor and under what stands', () => {
+    const { ctx, drawn } = context();
+    const wall = (x: number) =>
+      thing({ id: `${x}`, x, y: 2.5, width: 1, depth: 1 }, { model: 'wall_crypt', name: '壁' });
+    const circle = thing({ id: 'circle' }, { height: 0 });
+    renderThings(ctx, [thing(), wall(1.5), wall(2.5), circle], 50, pictures);
+
+    const methods = drawn.map(({ method }) => method);
+    const pictured = drawn.flatMap(({ method, args }, at) => (method === 'drawImage' && args[0] === TOP ? [at] : []));
+    expect(pictured).toHaveLength(2);
+    const band = methods.indexOf('rect');
+    expect(pictured[0]).toBeLessThan(band);
+    expect(pictured[1]).toBeGreaterThan(band);
+    expect(methods).not.toContain('fillText');
+    // The bands meet halfway between the two cells.
+    expect(drawn.some(({ method, args }) => method === 'lineTo' && args[0] === 100)).toBe(true);
+  });
+
   it('draws a block by the picture on its top, and what has no picture as a shape that says what it is', () => {
     const plain = { width: 1, depth: 1 };
     const drawnFor = (look: Partial<SceneThing['look']>) => {
@@ -67,7 +86,8 @@ describe('drawing the things of a map from above', () => {
 
     expect(drawnFor({ model: '', images }).some(({ args }) => args[0] === FACE)).toBe(true);
     expect(drawnFor({ model: 'somebody', name: '像' }).find(({ method }) => method === 'fillText')!.args[0]).toBe('像');
-    const fills = [{ model: 'wall_crypt' }, { model: 'wall_crypt', doorStyle: 'swing' }, { model: '', name: '' }].map(
+    const block = { model: '', name: '', blocksClimb: true, height: 2 };
+    const fills = [block, { ...block, doorStyle: 'swing' }, { ...block, model: 'somebody' }].map(
       (look) => drawnFor(look).find(({ method }) => method === 'fillRect')!.fill
     );
     expect(new Set(fills).size).toBe(3);

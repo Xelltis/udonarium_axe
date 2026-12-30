@@ -50,6 +50,10 @@ export class MapEditorThings {
   readonly inHandAt = signal<ThingStand | null>(null);
   private readonly pickedIds = signal<ReadonlySet<string>>(new Set());
   private carried: Carried | null = null;
+  /** The things put out of sight while the rest of the map is worked on; they are on the table all the same. */
+  readonly hidden = signal<ReadonlySet<string>>(new Set());
+  /** Whether what is taken off the shelf next is to take the place of the things picked. */
+  readonly swapping = signal(false);
 
   /** The things of the map, those further on over the ones before. */
   readonly all = computed<readonly SceneThing[]>(() => {
@@ -62,6 +66,53 @@ export class MapEditorThings {
     const ids = this.pickedIds();
     return ids.size > 0 ? this.all().filter(({ id }) => ids.has(id)) : [];
   });
+
+  /** The things of the map that are in sight. */
+  readonly seen = computed<readonly SceneThing[]>(() => {
+    const hidden = this.hidden();
+    return hidden.size > 0 ? this.all().filter(({ id }) => !hidden.has(id)) : this.all();
+  });
+
+  /** Puts things out of sight, or back. */
+  hide(things: readonly SceneThing[], out: boolean): void {
+    const hidden = new Set(this.hidden());
+    for (const { id } of things)
+      if (out) hidden.add(id);
+      else hidden.delete(id);
+    this.hidden.set(hidden);
+    if (out) this.pickedIds.update((ids) => new Set([...ids].filter((id) => !hidden.has(id))));
+  }
+
+  /** The things picked that are not held where they stand, which a hand moves. */
+  readonly loose = computed<readonly SceneThing[]>(() => this.picked().filter(({ pinned }) => !pinned));
+
+  /** Whether the things picked are held where they stand; null where some are. */
+  readonly arePinned = computed<boolean | null>(() => {
+    const loose = this.loose().length;
+    return loose === 0 ? this.picked().length > 0 : loose === this.picked().length ? false : null;
+  });
+
+  /** Holds things where they stand while the map is made, or lets them be moved again. */
+  pin(on: boolean, things: readonly SceneThing[] = this.picked()): void {
+    if (things.length < 1) return;
+    this.commit(
+      withChanged(
+        this.all(),
+        things.map(({ pinned: _pinned, ...thing }) => (on ? { ...thing, pinned: true } : thing))
+      )
+    );
+  }
+
+  /** Has another thing take the place of each of those picked: where it stood and as it was turned, at its own size. */
+  swapFor(thing: ThingInHand): void {
+    this.swapping.set(false);
+    this.change((things) =>
+      things.map(({ look: { locked }, ...was }) => {
+        const { turn: _turn, lift: _lift, ...other } = thing;
+        return { ...was, ...other, look: { ...other.look, locked } };
+      })
+    );
+  }
 
   private grid(): CellGrid {
     const { cols, rows, cellPx, gridType } = this.state.current;
@@ -102,17 +153,22 @@ export class MapEditorThings {
   }
 
   pickAll(): void {
-    this.pickedIds.set(new Set(this.all().map(({ id }) => id)));
+    this.pickedIds.set(new Set(this.free().map(({ id }) => id)));
+  }
+
+  /** The things in sight that are not held where they stand, which are gathered up many at a time. */
+  private free(): SceneThing[] {
+    return this.seen().filter(({ pinned }) => !pinned);
   }
 
   /** The thing a press at a point takes hold of. */
   at(spot: MapSpot): SceneThing | null {
-    return thingAt(this.all(), spot);
+    return thingAt(this.seen(), spot);
   }
 
   /** Picks the things a box drawn over the map holds, with those picked before it where it adds to them. */
   pickWithin(from: MapSpot, to: MapSpot, before: ReadonlySet<string> = new Set()): void {
-    const held = thingsWithin(this.all(), from, to).map(({ id }) => id);
+    const held = thingsWithin(this.free(), from, to).map(({ id }) => id);
     this.pickedIds.set(new Set([...before, ...withTheirGroups(this.all(), held)]));
   }
 
@@ -156,7 +212,7 @@ export class MapEditorThings {
       this.inHandAt.update((stand) => (stand ? { ...stand, turn } : stand));
       return;
     }
-    this.change((things) => turnedTogether(things, deg));
+    this.move((things) => turnedTogether(things, deg));
   }
 
   /** Makes what is held, or else the things picked, larger or smaller by as much. */
@@ -167,12 +223,18 @@ export class MapEditorThings {
       this.inHand.set(sized);
       return;
     }
-    this.change((things) => resized(things, by));
+    this.move((things) => resized(things, by));
   }
 
   /** Moves the things picked by so many cells. */
   nudge(x: number, y: number): void {
-    this.change((things) => things.map((thing) => ({ ...thing, x: thing.x + x, y: thing.y + y })));
+    this.move((things) => things.map((thing) => ({ ...thing, x: thing.x + x, y: thing.y + y })));
+  }
+
+  /** Changes how the things picked stand as one step, but for those held where they stand. */
+  private move(how: (things: readonly SceneThing[]) => readonly SceneThing[]): void {
+    const loose = this.loose();
+    if (loose.length > 0) this.commit(withChanged(this.all(), how(loose)));
   }
 
   /** Changes the things picked as one step. */
@@ -183,19 +245,19 @@ export class MapEditorThings {
 
   /** Sets copies of the things picked down beside them and picks the copies. */
   copy(shift: MapSpot = COPY_SHIFT): void {
-    const made = copied(this.picked(), shift, newId);
+    const made = copied(this.picked(), shift, newId).map(({ pinned: _pinned, ...thing }) => thing);
     if (made.length < 1) return;
     this.commit([...this.all(), ...made]);
     this.pickedIds.set(new Set(made.map(({ id }) => id)));
   }
 
-  /** Takes the things picked off the map. */
+  /** Takes the things picked off the map, but for those held where they stand. */
   remove(): boolean {
-    const picked = this.pickedIds();
-    const kept = this.all().filter(({ id }) => !picked.has(id));
+    const going = new Set(this.loose().map(({ id }) => id));
+    const kept = this.all().filter(({ id }) => !going.has(id));
     if (kept.length === this.all().length) return false;
     this.commit(kept);
-    this.pickedIds.set(new Set());
+    this.pickedIds.update((ids) => new Set([...ids].filter((id) => !going.has(id))));
     return true;
   }
 
@@ -215,7 +277,7 @@ export class MapEditorThings {
 
   /** Takes hold of the things picked at a point, to carry them until {@link letGo}. */
   takeHold(from: MapSpot): void {
-    this.carried = { from, stood: this.picked(), moved: false };
+    this.carried = { from, stood: this.loose(), moved: false };
   }
 
   /**
@@ -224,7 +286,7 @@ export class MapEditorThings {
    */
   carry(to: MapSpot, free = false): void {
     const { carried } = this;
-    if (!carried) return;
+    if (!carried || carried.stood.length < 1) return;
     const x = to.x - carried.from.x;
     const y = to.y - carried.from.y;
     if (!carried.moved && Math.hypot(x, y) < LEAST_CARRY) return;
@@ -241,7 +303,7 @@ export class MapEditorThings {
 
   /** Turns the one thing picked to face a point, by whole steps unless the hand is free, until {@link letGo}. */
   face(towards: MapSpot, free = false): void {
-    const [thing] = this.picked();
+    const [thing] = this.loose();
     if (!thing) return;
     this.carried ??= { from: towards, stood: [thing], moved: false };
     this.carried.moved = true;

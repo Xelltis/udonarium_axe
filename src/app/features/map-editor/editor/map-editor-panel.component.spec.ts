@@ -76,7 +76,9 @@ describe('MapEditorPanelComponent', () => {
     }).compileComponents();
     TestBed.overrideProvider(PanelService, { useValue: { title: '' } });
     TestBed.overrideProvider(ImageStorage, { useValue: imageStorage });
-    TestBed.overrideProvider(TabletopService, { useValue: { currentTable: table } });
+    TestBed.overrideProvider(TabletopService, {
+      useValue: { currentTable: table, currentTableFields: () => table, currentTableMembers: () => table },
+    });
     TestBed.overrideProvider(ModalService, { useValue: modalService });
     exportStub = vi.fn(exportSceneToBlob);
     loadImage = vi.fn(loadRasterImage);

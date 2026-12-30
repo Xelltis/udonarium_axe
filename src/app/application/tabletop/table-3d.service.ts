@@ -527,7 +527,7 @@ export class Table3dService {
   );
 
   /** The looks laid over parts of the table in view that this seat sees, where each is or is being dragged to. Water is drawn as water. */
-  private readonly areas = computed<readonly Table3dArea[]>(
+  readonly areas = computed<readonly Table3dArea[]>(
     () => {
       this.transient.version();
       const cellPx = this.boardSize().gridSize;
@@ -556,7 +556,7 @@ export class Table3dService {
    * The weather over the table in view, up to its walls or ten cells, whichever is higher, holding
    * still where nothing may move.
    */
-  private readonly weather = computed<Table3dWeather | null>(
+  readonly weather = computed<Table3dWeather | null>(
     () => {
       const weather = this.ambience.weather();
       if (!weather) return null;

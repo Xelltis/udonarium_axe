@@ -1,0 +1,50 @@
+import { editorHints, type HintSituation } from '@axe/domain/map-editor/editor-hints';
+
+const BARE: HintSituation = {
+  tool: 'select',
+  lineKind: 'straight',
+  holding: false,
+  strewing: false,
+  picked: false,
+  in3d: false,
+  byTouch: false,
+};
+
+const told = (over: Partial<HintSituation>) =>
+  editorHints({ ...BARE, ...over }).map(({ move, deed }) => `${move} ${deed}`);
+
+describe('editorHints()', () => {
+  it('tells what the hand does with what it holds, and what it does with what is picked', () => {
+    expect(told({ holding: true })).toEqual([
+      'press putDown',
+      'wheel turn',
+      'shiftWheel size',
+      'alt free',
+      'esc putAway',
+      'rightDrag slide',
+    ]);
+    expect(told({ picked: true, in3d: true })).toEqual([
+      'drag move',
+      'altDrag copy',
+      'shiftPress pickMore',
+      'rightDrag look',
+      'wheel nearer',
+    ]);
+  });
+
+  it('gives the wheel one meaning at a time', () => {
+    for (const holding of [true, false]) {
+      expect(editorHints({ ...BARE, holding }).filter(({ move }) => move === 'wheel')).toHaveLength(1);
+    }
+  });
+
+  it('says nothing of keys, wheels or second buttons to fingers', () => {
+    expect(told({ byTouch: true, picked: true })).toEqual(['drag move', 'twoFingers slide']);
+    expect(told({ byTouch: true, holding: true, in3d: true })).toEqual(['press putDown', 'twoFingers look']);
+  });
+
+  it('tells apart a line drawn at one stroke from one set corner by corner', () => {
+    expect(told({ tool: 'line' })[0]).toBe('drag draw');
+    expect(told({ tool: 'line', lineKind: 'polyline' }).slice(0, 2)).toEqual(['press corner', 'doublePress finish']);
+  });
+});

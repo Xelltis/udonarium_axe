@@ -1,4 +1,6 @@
+import { BUNDLED_LIGHT_MODELS } from '@axe/core/storage/bundled-models';
 import { bundledModelUrl } from '@axe/domain/tabletop/bundled-model-url';
+import { DUNGEON_KIT_IDS, DUNGEON_MODEL_IDS } from '@axe/domain/tabletop/dungeon/dungeon-models';
 
 /** The shelves the bundled models that may be painted onto a map are kept on, in the order offered. */
 export const PLACEABLE_MODEL_GROUPS = ['nature', 'furnishing', 'settlement', 'town', 'battlefield'] as const;
@@ -323,17 +325,33 @@ export function isBundledModelName(id: string): boolean {
   return bundledModelUrl(id) !== null;
 }
 
+/** The models pictured though they are not on the shelf themselves: a dungeon's own furniture and stairs, the groves of a battlefield, the lights. */
+const PICTURED_BESIDES: ReadonlySet<string> = new Set([
+  ...DUNGEON_MODEL_IDS.filter((id) => !(DUNGEON_KIT_IDS as readonly string[]).includes(id)),
+  ...Object.keys(BUNDLED_LIGHT_MODELS),
+  ...['', 'Autumn', 'Burnt', 'Desert', 'Marsh', 'Spring', 'Winter'].map((season) => `grove_quad${season}`),
+]);
+
+function isPictured(id: string): boolean {
+  return BY_ID.has(id) || PICTURED_BESIDES.has(id);
+}
+
 /**
  * Where the picture of a bundled model seen from straight above is served from, as wide and deep as
  * the model is, which a map shows it by; null for a name no bundled model has.
  */
 export function placeableModelTopUrl(id: string): string | null {
-  return BY_ID.has(id) ? `${MODEL_PICTURES}/${id}.top.webp` : null;
+  return isPictured(id) ? `${MODEL_PICTURES}/${id}.top.webp` : null;
 }
 
 /** Where the picture of a bundled model seen from above and aside is served from, which a list shows it by. */
 export function placeableModelIconUrl(id: string): string | null {
-  return BY_ID.has(id) ? `${MODEL_PICTURES}/${id}.icon.webp` : null;
+  return isPictured(id) ? `${MODEL_PICTURES}/${id}.icon.webp` : null;
+}
+
+/** Where the top of the stone of a dungeon's kit of walls is served from, which its walls are filled with on a map; null for any other name. */
+export function wallCapUrl(kit: string): string | null {
+  return (DUNGEON_KIT_IDS as readonly string[]).includes(kit) ? `${MODEL_PICTURES}/${kit}.cap.webp` : null;
 }
 
 /** The i18n key naming a bundled model that may be painted onto a map. */

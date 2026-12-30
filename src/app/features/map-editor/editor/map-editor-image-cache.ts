@@ -1,11 +1,11 @@
 import { signal } from '@angular/core';
+import { bundledMapModelName } from '@axe/core/storage/bundled-models';
 import { imageStampIdentifier, isImageStampId } from '@axe/domain/map-editor/image-stamp';
 import { StampDef } from '@axe/domain/map-editor/stamp-types';
 import { STAMPS } from '@axe/domain/map-editor/stamps';
 import { imageTextureIdentifier, isImageTextureId, normalizeTextureId } from '@axe/domain/map-editor/textures';
-import { bundledModelOf } from '@axe/domain/map-editor/thing-catalogue';
 import { isTextureId, TEXTURE_ASSET_URLS, tileCellsOf } from '@axe/domain/media/texture-catalog';
-import { placeableModelTopUrl } from '@axe/domain/tabletop/placeable-models';
+import { placeableModelTopUrl, wallCapUrl } from '@axe/domain/tabletop/placeable-models';
 import { getRasterImage } from '@axe/infrastructure/map-editor/raster-image';
 import { RenderHelpers } from '@axe/infrastructure/map-editor/render-scene';
 import type { ThingPictures } from '@axe/infrastructure/map-editor/render-things';
@@ -56,7 +56,11 @@ export class MapEditorImageCache {
 
   /** What the things set down on the map are drawn by from above. */
   readonly thingPictures: ThingPictures = {
-    modelTop: (model) => this.modelTop(bundledModelOf(model)?.id ?? model),
+    modelTop: (model) => this.modelTop(bundledMapModelName(model) ?? model),
+    wallCap: (kit) => {
+      const url = wallCapUrl(kit);
+      return url ? this.picture(url) : null;
+    },
     picture: (identifier) => this.image(identifier),
   };
 
@@ -74,6 +78,11 @@ export class MapEditorImageCache {
     const image = getStampImage(def, size, color);
     if (!image) this.fetchStamp(def, size, color);
     return image;
+  }
+
+  /** A picture read from an address, or null until it has loaded. */
+  pictureAt(url: string): HTMLImageElement | null {
+    return this.picture(url);
   }
 
   /** A picture kept in the room's image store, or null until it has loaded or where there is none. */

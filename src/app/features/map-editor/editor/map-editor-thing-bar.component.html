@@ -1,40 +1,44 @@
 @if (at(); as place) {
   @if (!carrying()) {
     <div
-      class="bg-ui-panel border-ui-border-panel rounded-ui shadow-ui-md absolute z-10 flex -translate-x-1/2 items-center gap-0.5 border border-solid p-1 text-[12px] whitespace-nowrap"
+      class="bg-ui-panel border-ui-border-panel rounded-ui shadow-ui-md absolute z-10 flex -translate-x-1/2 items-center border border-solid p-1 text-[12px] whitespace-nowrap"
       role="toolbar"
       data-testid="map-editor-thing-bar"
       [style.left.px]="place.x"
       [style.top.px]="place.y"
       (pointerdown)="$event.stopPropagation()"
     >
-      <span class="max-w-40 truncate px-1.5 font-semibold">{{
-        single()?.look?.name || ('feature.mapEditor.things.count' | transloco: { count: things.picked().length })
-      }}</span>
-      <button type="button" class="hover:bg-ui-hover rounded-ui-sm px-2 py-1" (click)="things.turn(turnDeg)">
-        {{ 'feature.mapEditor.things.turn' | transloco }}
-      </button>
-      <button type="button" class="hover:bg-ui-hover rounded-ui-sm px-2 py-1" (click)="things.resize(1 / sizeBy)">
-        {{ 'feature.mapEditor.things.smaller' | transloco }}
-      </button>
-      <button type="button" class="hover:bg-ui-hover rounded-ui-sm px-2 py-1" (click)="things.resize(sizeBy)">
-        {{ 'feature.mapEditor.things.larger' | transloco }}
-      </button>
-      <button type="button" class="hover:bg-ui-hover rounded-ui-sm px-2 py-1" (click)="things.copy()">
-        {{ 'feature.mapEditor.things.copy' | transloco }}
-      </button>
-      @if (things.picked().length > 1) {
-        <button type="button" class="hover:bg-ui-hover rounded-ui-sm px-2 py-1" (click)="things.toggleGroup()">
-          {{ (things.isGrouped() ? 'feature.mapEditor.things.ungroup' : 'feature.mapEditor.things.group') | transloco }}
-        </button>
-      }
       <button
         type="button"
-        class="hover:bg-ui-hover hover:text-ui-danger rounded-ui-sm px-2 py-1"
-        (click)="things.remove()"
+        class="text-ui-dim inline-flex size-6 shrink-0 cursor-grab touch-none items-center justify-center border-0 bg-transparent p-0"
+        data-testid="map-editor-thing-bar-grip"
+        [title]="'feature.mapEditor.things.grip' | transloco"
+        (pointerdown)="onGrip($event)"
+        (dblclick)="settleBack()"
       >
-        {{ 'feature.mapEditor.things.remove' | transloco }}
+        <i class="material-icons text-[16px]!" aria-hidden="true">drag_indicator</i>
       </button>
+      <span class="max-w-40 truncate pr-1.5 font-semibold">{{
+        single()?.look?.name || ('feature.mapEditor.things.count' | transloco: { count: things.picked().length })
+      }}</span>
+      @for (deed of deeds(); track deed.id) {
+        @if (deed.apart) {
+          <span class="bg-ui-border-panel mx-1.5 h-5 w-px shrink-0"></span>
+        }
+        <button
+          type="button"
+          class="hover:bg-ui-hover rounded-ui-sm inline-flex size-7 shrink-0 items-center justify-center bg-transparent p-0 disabled:opacity-40"
+          [class.hover:text-ui-danger]="deed.id === 'remove'"
+          [class.text-ui-accent]="deed.on"
+          [attr.data-testid]="'map-editor-thing-' + deed.id"
+          [attr.aria-pressed]="deed.on ?? null"
+          [disabled]="deed.moves && things.loose().length < 1"
+          [title]="deed.labelKey | transloco"
+          (click)="deed.run()"
+        >
+          <i class="material-icons text-[17px]!" aria-hidden="true">{{ deed.icon }}</i>
+        </button>
+      }
     </div>
   }
   @if (knob(); as held) {

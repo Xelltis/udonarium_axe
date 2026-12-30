@@ -9,6 +9,7 @@ import {
   inject,
   Injector,
   input,
+  output,
   signal,
   untracked,
   viewChild,
@@ -37,11 +38,19 @@ import {
   tableSceneMatrix,
 } from '@axe/domain/tabletop/camera/table-camera';
 import { type GroundPoint, groundPointAlong, levelPointAlong } from '@axe/domain/tabletop/ground/ground-along';
+import type { LowWalls } from '@axe/domain/tabletop/world/near-walls';
+import type { SkyLight } from '@axe/domain/tabletop/world/sky-light';
 import { skyLightAt } from '@axe/domain/tabletop/world/sky-light';
 import { eyeAxesOf } from '@axe/domain/tabletop/world/table-sprites';
 import type { TableWorld } from '@axe/domain/tabletop/world/table-world';
 import type { FingersMove } from '@axe/features/map-editor/editor/map-editor-fingers';
-import type { Table3dEngine, Table3dFloorCanvas } from '@axe/infrastructure/table-3d/table-3d-port';
+import type {
+  Table3dArea,
+  Table3dEngine,
+  Table3dFloorCanvas,
+  Table3dLightMap,
+  Table3dWeather,
+} from '@axe/infrastructure/table-3d/table-3d-port';
 import { TranslocoModule } from '@jsverse/transloco';
 
 /** The name this view covers the table by, so that the table behind it does not draw for itself meanwhile. */
@@ -52,6 +61,16 @@ const LIT_AS_AT = 0.42;
 const FRAMES_IN_HAND = 2;
 /** How far apart frames are drawn where all that moves drifts slowly, in milliseconds. */
 const SLOW_FRAME_MS = 1000 / 30;
+
+/** Seen flatter than this, in degrees, no wall hides the ground behind it. */
+const ASLANT_FROM_DEG = 12;
+
+/** The light a map is seen in: the sky over it, how dark it is away from the lamps, and the weather. */
+export interface View3dLight {
+  readonly sky: SkyLight;
+  readonly map: Table3dLightMap | null;
+  readonly weather: Table3dWeather | null;
+}
 
 /**
  * A map being made as it will stand on the table, drawn by the engine that draws the table. It is
@@ -82,6 +101,14 @@ export class MapEditorView3dComponent {
   readonly world = input.required<TableWorld>();
   /** What is laid over its floor while it is worked on: the grid, what is being drawn, what is picked. */
   readonly over = input<Table3dFloorCanvas | null>(null);
+  /** The walls drawn low, or null for none. */
+  readonly lowWalls = input<LowWalls | null>(null);
+  /** The looks laid over the ground, as mist and fire. */
+  readonly areas = input<readonly Table3dArea[]>([]);
+  /** The light and the weather the map is seen in; a clear forenoon where none is given. */
+  readonly light = input<View3dLight | null>(null);
+  /** How far the board is turned on the screen, in degrees, or null while it is looked at from all but straight above. */
+  readonly turnedTo = output<number | null>();
   /** Whether the wheel is for what is held, and not for the view. */
   readonly wheelTaken = input(false);
 
@@ -108,6 +135,10 @@ export class MapEditorView3dComponent {
   private gone = false;
 
   constructor() {
+    effect(() => {
+      const { rotateX, rotateZ } = this.view();
+      this.turnedTo.emit(rotateX > ASLANT_FROM_DEG ? rotateZ : null);
+    });
     const cover = inject(TableCoverService);
     cover.cover(COVERS_AS, true);
     this.destroyRef.onDestroy(() => cover.cover(COVERS_AS, false));
@@ -141,7 +172,6 @@ export class MapEditorView3dComponent {
     if (!engine) return this.unavailable.set(true);
     this.engine = engine;
     engine.onNeedsFrame(() => this.drawSoon());
-    engine.setSkyLight(skyLightAt(LIT_AS_AT, true));
     const told = (tell: () => void) =>
       effect(
         () => {
@@ -153,6 +183,14 @@ export class MapEditorView3dComponent {
     told(() => engine.setQuality(this.quality.plan()));
     told(() => engine.setModelMotion(this.motion.enabled()));
     told(() => engine.setWorld(this.world()));
+    told(() => engine.setLowWalls(this.lowWalls()));
+    told(() => engine.setAreas(this.areas(), this.motion.enabled()));
+    told(() => {
+      const light = this.light();
+      engine.setSkyLight(light?.sky ?? skyLightAt(LIT_AS_AT, true));
+      engine.setLightMap(light?.map ?? null);
+      engine.setWeather(light?.weather ?? null);
+    });
     told(() => {
       const over = this.over();
       engine.setFloorCanvases(over ? [over] : []);
@@ -274,6 +312,12 @@ export class MapEditorView3dComponent {
   /** Brings the view nearer to a point of it, or to its middle, by as many times. */
   zoom(by: number, at: ViewPoint = { x: this.size().width / 2, y: this.size().height / 2 }): void {
     this.moved.set(viewZoomed(this.view(), this.layout(), at, by));
+  }
+
+  /** Slides the view until a point of the floor is in its middle. */
+  bringIntoView(floor: ViewPoint): void {
+    const { width, height } = this.size();
+    this.moved.set(viewSlid(this.view(), this.layout(), floor, { x: width / 2, y: height / 2 }));
   }
 
   /** Shows the whole map again, seen the way it is seen now. */

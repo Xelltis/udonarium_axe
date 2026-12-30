@@ -92,7 +92,7 @@ export class MapEditorShelfComponent {
 
   /** Takes a thing off the shelf with a mouse or a pen, to be dragged onto the map; a finger drags the shelf instead. */
   protected onPress(event: PointerEvent, item: ShelfItem): void {
-    if (event.button !== 0 || event.pointerType === 'touch') return;
+    if (event.button !== 0 || event.pointerType === 'touch' || this.things.swapping()) return;
     event.preventDefault();
     this.things.hold(item.take());
     this.taken.emit(event);
@@ -100,6 +100,7 @@ export class MapEditorShelfComponent {
 
   /** Takes a thing in hand by a press or a key alone, or puts it back where it is held already. */
   protected onChoose(event: MouseEvent, item: ShelfItem): void {
+    if (this.things.swapping()) return this.things.swapFor(item.take());
     // A press of a mouse has taken it in hand already, as it went down.
     if (event.detail > 0 && !this.byTouch(event)) return;
     this.things.hold(this.isHeld(item) ? null : item.take());

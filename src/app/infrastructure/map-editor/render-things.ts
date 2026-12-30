@@ -1,11 +1,16 @@
 import type { SceneThing } from '@axe/domain/map-editor/scene-things';
 import { isWall } from '@axe/domain/map-editor/thing-catalogue';
+import { wallPlanOf } from '@axe/domain/map-editor/wall-plan';
+import { GridType } from '@axe/domain/tabletop/game-table';
 import { DoorStyle } from '@axe/domain/tabletop/terrain';
+import { renderWalls } from '@axe/infrastructure/map-editor/render-walls';
 
 /** The pictures the things of a map are drawn by from straight above, null for one that is not to hand yet or at all. */
 export interface ThingPictures {
   /** A model as it looks from above, as wide and deep as it stands. */
   modelTop(model: string): CanvasImageSource | null;
+  /** The top of the stone the walls of a kit are of. */
+  wallCap(kit: string): CanvasImageSource | null;
   /** A picture held in the room, by its identifier. */
   picture(identifier: string): CanvasImageSource | null;
 }
@@ -64,17 +69,28 @@ export function drawnOrder(things: readonly SceneThing[]): SceneThing[] {
   return [...things].sort((a, b) => top(a) - top(b));
 }
 
+/** Whether a thing lies on the floor, as a rug or a magic circle does, which walls stand over. */
+function isLow({ lift, look }: SceneThing): boolean {
+  return lift + look.height < 0.1;
+}
+
 /**
  * Draws the things of a map as they look from straight above: one drawn as a model by its picture with
- * its shadow, a block by the picture on its top, and what has neither as a plain shape with its name.
+ * its shadow, a block by the picture on its top, the walls of a kit as the bands of stone they run in, and
+ * what has none of these as a plain shape with its name.
  */
 export function renderThings(
   ctx: CanvasRenderingContext2D,
   things: readonly SceneThing[],
   cellPx: number,
-  pictures: ThingPictures
+  pictures: ThingPictures,
+  gridType: GridType = GridType.SQUARE
 ): void {
-  for (const thing of drawnOrder(things)) drawThing(ctx, thing, cellPx, pictures);
+  const { cells, others } = wallPlanOf(things, gridType);
+  const [lying, standing] = [others.filter(isLow), others.filter((thing) => !isLow(thing))];
+  for (const thing of drawnOrder(lying)) drawThing(ctx, thing, cellPx, pictures);
+  renderWalls(ctx, cells, cellPx, (kit) => pictures.wallCap(kit));
+  for (const thing of drawnOrder(standing)) drawThing(ctx, thing, cellPx, pictures);
 }
 
 /** Runs a drawing about the middle of a thing, turned as the thing is, in map pixels. */

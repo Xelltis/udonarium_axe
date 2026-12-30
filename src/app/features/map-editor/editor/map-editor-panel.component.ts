@@ -1,4 +1,4 @@
-import { DOCUMENT, PercentPipe } from '@angular/common';
+import { DOCUMENT, NgTemplateOutlet, PercentPipe } from '@angular/common';
 import {
   afterNextRender,
   ChangeDetectionStrategy,
@@ -17,6 +17,8 @@ import { DomSanitizer, SafeHtml } from '@angular/platform-browser';
 import { RASTER_IMAGE_LOADER } from '@axe/application/file/raster-image-loader';
 import { TRANSLATE_FN } from '@axe/application/i18n/translate.token';
 import { RolePermissionService } from '@axe/application/permission/role-permission.service';
+import { Table3dService } from '@axe/application/tabletop/table-3d.service';
+import { TabletopService } from '@axe/application/tabletop/tabletop.service';
 import { ConfirmService } from '@axe/application/ui/confirm.service';
 import { ModalService } from '@axe/application/ui/modal.service';
 import { PanelService } from '@axe/application/ui/panel.service';
@@ -55,6 +57,8 @@ import { FunctionApplyResult, MapEditorFilesService } from '@axe/features/map-ed
 import { type FingersMove, MapEditorFingers } from '@axe/features/map-editor/editor/map-editor-fingers';
 import { MapEditorFunctionPaintComponent } from '@axe/features/map-editor/editor/map-editor-function-paint.component';
 import { MapEditorGesture } from '@axe/features/map-editor/editor/map-editor-gesture';
+import { MapEditorGuests } from '@axe/features/map-editor/editor/map-editor-guests';
+import { MapEditorHintsComponent } from '@axe/features/map-editor/editor/map-editor-hints.component';
 import { MapEditorImageCache } from '@axe/features/map-editor/editor/map-editor-image-cache';
 import { MapEditorLayerDrawerComponent } from '@axe/features/map-editor/editor/map-editor-layer-drawer.component';
 import { MapEditorPointer } from '@axe/features/map-editor/editor/map-editor-pointer';
@@ -75,9 +79,15 @@ import {
 } from '@axe/features/map-editor/editor/map-editor-text-box.component';
 import { MapEditorTexturePickerComponent } from '@axe/features/map-editor/editor/map-editor-texture-picker.component';
 import { MapEditorThingBarComponent } from '@axe/features/map-editor/editor/map-editor-thing-bar.component';
+import { MapEditorThingDetailsComponent } from '@axe/features/map-editor/editor/map-editor-thing-details.component';
 import { type HandKeys, MapEditorThingHands } from '@axe/features/map-editor/editor/map-editor-thing-hands';
+import { MapEditorThingListComponent } from '@axe/features/map-editor/editor/map-editor-thing-list.component';
 import { MapEditorThings } from '@axe/features/map-editor/editor/map-editor-things';
-import { MapEditorView3dComponent } from '@axe/features/map-editor/editor/map-editor-view-3d.component';
+import {
+  MapEditorView3dComponent,
+  type View3dLight,
+} from '@axe/features/map-editor/editor/map-editor-view-3d.component';
+import { renderDarkness, renderPatches, renderPieces } from '@axe/infrastructure/map-editor/render-guests';
 import {
   type EditorOverlay,
   type OverlayImage,
@@ -86,9 +96,9 @@ import {
 } from '@axe/infrastructure/map-editor/render-overlay';
 import { renderScene } from '@axe/infrastructure/map-editor/render-scene';
 import { renderThingMarks, renderThings } from '@axe/infrastructure/map-editor/render-things';
-import type { Table3dFloorCanvas } from '@axe/infrastructure/table-3d/table-3d-port';
+import type { Table3dFloorCanvas, Table3dLightMap } from '@axe/infrastructure/table-3d/table-3d-port';
 import { FileSelecterComponent } from '@axe/ui/components/file-selecter/file-selecter.component';
-import { askPanelNarrowBelow } from '@axe/ui/components/ui-panel/panel-body';
+import { askPanelNarrowBelow, injectPanelBodyFit } from '@axe/ui/components/ui-panel/panel-body';
 import { KeepTouchDirective } from '@axe/ui/directives/keep-touch.directive';
 import { TranslocoModule } from '@jsverse/transloco';
 
@@ -130,6 +140,8 @@ const CARRIED_PX = 6;
 /** How large the longer side of what is laid over the floor in three dimensions is at most, in pixels, and how far over it it lies. */
 const LONGEST_OVER_PX = 2048;
 const OVER_FLOOR_PX = 0.6;
+/** How large the longer side of the darkness laid over the map is at most, in pixels: it is soft all over. */
+const LONGEST_DARKNESS_PX = 1024;
 /** Where a pointer over the sky is taken to be: off the map, where no tool has anything to do. */
 const OFF_THE_MAP = { x: -1e6, y: -1e6 };
 /** How small text is typed at most on a map seen from afar, as a share of its size on the map, for it to be read at all. */
@@ -220,7 +232,14 @@ export function lineKindSvgMarkup(kind: LineKind): string {
     '(keydown)': 'onKeyDown($event)',
     '(keyup)': 'onKeyUp($event)',
   },
-  providers: [MapEditorState, MapEditorThings, MapEditorFilesService, MapEditorDraftsService, MapEditorScene3d],
+  providers: [
+    MapEditorState,
+    MapEditorThings,
+    MapEditorFilesService,
+    MapEditorDraftsService,
+    MapEditorGuests,
+    MapEditorScene3d,
+  ],
   imports: [
     KeepTouchDirective,
     FormsModule,
@@ -234,6 +253,10 @@ export function lineKindSvgMarkup(kind: LineKind): string {
     MapEditorSelectedItemComponent,
     MapEditorShelfComponent,
     MapEditorThingBarComponent,
+    MapEditorThingDetailsComponent,
+    MapEditorThingListComponent,
+    MapEditorHintsComponent,
+    NgTemplateOutlet,
     MapEditorView3dComponent,
   ],
 })
@@ -243,6 +266,65 @@ export class MapEditorPanelComponent {
   private readonly files = inject(MapEditorFilesService);
   protected readonly scene3d = inject(MapEditorScene3d);
   protected readonly drafts = inject(MapEditorDraftsService);
+  protected readonly guests = inject(MapEditorGuests);
+  private readonly table3d = inject(Table3dService);
+  /** Whether what is shown on the map besides what it is made of is laid open to choose. */
+  protected readonly shownMenuOpen = signal(false);
+  /** The light the map is seen in, as the table has it, with the lamps of the map lit; null for clear daylight. */
+  protected readonly light = computed<View3dLight | null>(() => {
+    if (!this.guests.isLit()) return null;
+    return {
+      sky: this.table3d.skyLight(),
+      weather: this.table3d.weather(),
+      map: this.darkness(),
+    };
+  });
+  /** What may be shown on the map or left out, besides what it is made of. */
+  protected readonly shownChoices = [
+    {
+      id: 'lowWalls',
+      only3d: true,
+      on: () => this.scene3d.lowersWalls(),
+      set: (on: boolean) => this.scene3d.lowersWalls.set(on),
+    },
+    { id: 'guests', only3d: false, on: () => this.guests.shown(), set: (on: boolean) => this.guests.shown.set(on) },
+    { id: 'light', only3d: true, on: () => this.guests.lit(), set: (on: boolean) => this.guests.lit.set(on) },
+    {
+      id: 'grid',
+      only3d: false,
+      on: () => this.isGridShown(),
+      set: () => this.state.toggleGrid(),
+    },
+  ];
+  protected readonly isGridShown = computed(() => {
+    this.state.sceneTick();
+    return this.state.current.gridVisible;
+  });
+  private darknessDrawn = 0;
+  /** How dark the map is away from the lamps, as dark as the table is; null where the table is not dark. */
+  private readonly darkness = computed<Table3dLightMap | null>(() => {
+    const table = this.tabletop.currentTableFields();
+    if (!table.darknessEnabled) return null;
+    const { cellPx } = this.state.current;
+    const lamps = [
+      ...this.guests.lamps(),
+      ...this.things
+        .seen()
+        .filter(({ look }) => look.light.enabled)
+        .map(({ x, y, look: { light } }) => ({ x, y, bright: light.brightRadius, dim: light.dimRadius })),
+    ];
+    const size = { width: this.widthPx(), height: this.heightPx() };
+    const scale = Math.min(1, LONGEST_DARKNESS_PX / Math.max(size.width, size.height));
+    const canvas = document.createElement('canvas');
+    canvas.width = Math.max(1, Math.round(size.width * scale));
+    canvas.height = Math.max(1, Math.round(size.height * scale));
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return null;
+    ctx.setTransform(canvas.width / size.width, 0, 0, canvas.height / size.height, 0, 0);
+    renderDarkness(ctx, size, lamps, cellPx, table.darknessLevel);
+    const revision = ++this.darknessDrawn;
+    return { canvas, box: { x: 0, y: 0, ...size }, revision, darkness: table.darknessLevel };
+  });
 
   /** Whether the map is seen in three dimensions, as it will stand on the table, or from straight above. */
   protected readonly in3d = signal(false);
@@ -267,9 +349,18 @@ export class MapEditorPanelComponent {
   });
   /** What is laid over the floor in three dimensions while the map is worked on, and how often it was drawn. */
   protected readonly over3d = signal<Table3dFloorCanvas | null>(null);
+  /** How the panel is laid out for the room it has: on a narrow one, what tells of the things takes the place of the shelf. */
+  protected readonly body = injectPanelBodyFit();
+  /** Whether the details of what is picked are laid open, and whether the list of everything set down is. */
+  protected readonly detailsOpen = signal(true);
+  protected readonly listOpen = signal(false);
+  protected readonly showsDetails = computed(
+    () => this.detailsOpen() && this.state.tool() === 'select' && !this.handling() && this.things.picked().length > 0
+  );
   /** Whether the layers are laid open over the map, where the tool in hand has to do with them. */
   protected readonly layersOpen = signal(true);
   private readonly panelService = inject(PanelService);
+  private readonly tabletop = inject(TabletopService);
   private readonly imageStorage = inject(ImageStorage);
   private readonly rolePermission = inject(RolePermissionService);
   private readonly modalService = inject(ModalService);
@@ -621,7 +712,10 @@ export class MapEditorPanelComponent {
     perfCounters.bump(PERF_MAP_EDITOR_DRAW);
     const helpers = this.images.helpersFor(ctx);
     renderScene(ctx, scene, helpers, { hideTextId: this.editingText()?.itemId ?? undefined, drawFunctionLayers: true });
+    const guests = this.guests.fromAbove();
+    renderPatches(ctx, guests, scene.cellPx);
     this.drawThings(ctx);
+    renderPieces(ctx, guests, scene.cellPx, (url) => this.images.pictureAt(url));
     this.drawOverlay(ctx);
   }
 
@@ -661,9 +755,9 @@ export class MapEditorPanelComponent {
 
   /** Draws the things set down on the map over its floor, with what a hand has to do with them now. */
   private drawThings(ctx: CanvasRenderingContext2D): void {
-    const { cellPx } = this.state.current;
+    const { cellPx, gridType } = this.state.current;
     const pictures = this.images.thingPictures;
-    renderThings(ctx, this.things.all(), cellPx, pictures);
+    renderThings(ctx, this.things.seen(), cellPx, pictures, gridType);
     const thing = this.things.inHand();
     const stand = this.things.inHandAt();
     const held = thing && stand ? { ...thing, ...stand, id: '' } : null;
@@ -984,7 +1078,14 @@ export class MapEditorPanelComponent {
     const sight = view.sightOf(event);
     const liftOf = this.scene3d.liftOf();
     const ground = view.groundUnder(event)?.along;
-    const met = thingAlong(this.things.all(), sight, cellPx, (thing) => liftOf(thing) * cellPx, ground);
+    const met = thingAlong(
+      this.scene3d.reachable(),
+      sight,
+      cellPx,
+      (thing) => liftOf(thing) * cellPx,
+      ground,
+      this.scene3d.wallBodies()
+    );
     if (!met) return null;
     const { origin, direction } = sight;
     const at = {
@@ -1278,6 +1379,18 @@ export class MapEditorPanelComponent {
     canvas.style.height = sceneHeightPx(scene) * after + 'px';
     container.scrollLeft = offsetX + sceneX * after - (at.x - containerRect.left);
     container.scrollTop = offsetY + sceneY * after - (at.y - containerRect.top);
+  }
+
+  /** Brings a thing to the middle of the view, as it was picked from the list. */
+  protected bringIntoView({ x, y }: SceneThing): void {
+    const { cellPx } = this.state.current;
+    if (this.in3d()) return this.view3d()?.bringIntoView({ x: x * cellPx, y: y * cellPx });
+    const [stage, board] = [this.stage()?.nativeElement, this.board()?.nativeElement];
+    if (!stage || !board) return;
+    const [view, map] = [stage.getBoundingClientRect(), board.getBoundingClientRect()];
+    const px = cellPx * this.state.zoom();
+    stage.scrollLeft += map.left + x * px - (view.left + view.width / 2);
+    stage.scrollTop += map.top + y * px - (view.top + view.height / 2);
   }
 
   private applyZoom(z: number, fitting = false): void {

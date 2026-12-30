@@ -6,12 +6,17 @@ import { ModelFitService } from '@axe/application/tabletop/model-fit.service';
 import { MODEL_TYPE } from '@axe/core/storage/model-file';
 import { ModelStorage } from '@axe/core/storage/model-storage';
 import { sceneHeightPx, sceneWidthPx } from '@axe/domain/map-editor/scene';
+import { NO_LOW_WALLS, sceneLowWallsOf, withLowered } from '@axe/domain/map-editor/scene-low-walls';
 import { floorOf } from '@axe/domain/map-editor/scene-on-table';
 import type { SceneThing } from '@axe/domain/map-editor/scene-things';
 import { groundLiftOfThing, sceneGroundOf, sceneWorldOf } from '@axe/domain/map-editor/scene-world';
 import { STAMPS } from '@axe/domain/map-editor/stamps';
+import { wallBodiesOf, wallPlanOf } from '@axe/domain/map-editor/wall-plan';
 import { bundledModelUrl } from '@axe/domain/tabletop/bundled-model-url';
+import { cellGridOf } from '@axe/domain/tabletop/fog/cell-grid';
+import { towardEyeOf } from '@axe/domain/tabletop/world/near-walls';
 import type { TableWorld } from '@axe/domain/tabletop/world/table-world';
+import { MapEditorGuests } from '@axe/features/map-editor/editor/map-editor-guests';
 import { MapEditorState } from '@axe/features/map-editor/editor/map-editor-state';
 import { MapEditorThings } from '@axe/features/map-editor/editor/map-editor-things';
 
@@ -29,6 +34,7 @@ const LONGEST_FLOOR_PX = 4096;
 export class MapEditorScene3d {
   private readonly state = inject(MapEditorState);
   private readonly things = inject(MapEditorThings);
+  private readonly guests = inject(MapEditorGuests);
   private readonly images = inject(ImageService);
   private readonly objectChange = inject(ObjectChangeService);
   private readonly modelStorage = inject(ModelStorage);
@@ -55,13 +61,51 @@ export class MapEditorScene3d {
     return sceneGroundOf(this.state.current);
   });
 
+  /** Whether the walls between the eye and the ground behind them are drawn low, for what stands there to be seen and taken hold of. */
+  readonly lowersWalls = signal(true);
+  /** How far the board is turned on the screen, in degrees, or null while it is not looked at aslant. */
+  readonly turned = signal<number | null>(null);
+  /** The way to the eye across the board, told in steps, so that the walls are not weighed again at every degree. */
+  private readonly towardEye = computed(
+    () => {
+      const turned = this.turned();
+      return turned === null || !this.lowersWalls() ? null : towardEyeOf(turned);
+    },
+    { equal: (a, b) => a === b || (!!a && !!b && a.x === b.x && a.y === b.y) }
+  );
+  private readonly lowered = computed(() => {
+    const toward = this.towardEye();
+    if (!toward) return NO_LOW_WALLS;
+    const things = this.things.seen();
+    const { cols, rows, cellPx, gridType } = this.state.current;
+    return sceneLowWallsOf(things, cellGridOf(cols, rows, cellPx, gridType), toward);
+  });
+  /** The walls drawn out of a kit that are drawn low, for the engine. */
+  readonly lowWalls = computed(() => this.lowered().kit);
+
+  /** The things in sight as high as they are drawn, for a hand to reach over the walls drawn low. */
+  readonly reachable = computed(() => withLowered(this.things.seen(), this.lowered().all));
+
+  /** What the walls among the things fill, rather than all of their cells. */
+  readonly wallBodies = computed(() => {
+    const things = this.things.seen();
+    return wallBodiesOf(wallPlanOf(things, this.state.current.gridType).cells);
+  });
+
+  /** The map as a table would be drawn with it, with what stands on the table besides. */
   readonly world = computed<TableWorld>(() => {
+    const map = this.mapWorld();
+    const guests = this.guests.world();
+    return guests ? { ...map, ...guests, models: [...map.models, ...guests.models] } : map;
+  });
+
+  private readonly mapWorld = computed<TableWorld>(() => {
     this.state.sceneTick();
-    this.things.all();
+    const things = withLowered(this.things.seen(), this.lowered().blocks);
     const thing = this.things.inHand();
     const stand = this.things.inHandAt();
     const held: SceneThing | null = thing && stand ? { ...thing, ...stand, id: 'in hand' } : null;
-    return sceneWorldOf(this.state.current, held, this.ground(), {
+    return sceneWorldOf({ ...this.state.current, things }, held, this.ground(), {
       floorUrl: this.floor().url,
       pictureOf: (identifier) => this.images.urlOf(identifier),
       modelUrlOf: (model) => this.modelUrlOf(model),

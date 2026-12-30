@@ -1,0 +1,148 @@
+import type { EditorTool, LineKind } from '@axe/domain/map-editor/editor-tool';
+
+/** What a hand does over the map: what is pressed, dragged or turned, and with which key held down. */
+export type HintMove =
+  | 'drag'
+  | 'press'
+  | 'shelfDrag'
+  | 'altDrag'
+  | 'shiftPress'
+  | 'doublePress'
+  | 'wheel'
+  | 'shiftWheel'
+  | 'alt'
+  | 'rightDrag'
+  | 'twoFingers'
+  | 'esc';
+
+/** What comes of it. */
+export type HintDeed =
+  | 'putDown'
+  | 'turn'
+  | 'size'
+  | 'free'
+  | 'putAway'
+  | 'cancel'
+  | 'move'
+  | 'copy'
+  | 'pickMore'
+  | 'pickWithin'
+  | 'lay'
+  | 'paint'
+  | 'erase'
+  | 'fill'
+  | 'draw'
+  | 'corner'
+  | 'finish'
+  | 'write'
+  | 'shape'
+  | 'nearer'
+  | 'slide'
+  | 'look';
+
+/** One thing a hand may do now, and what comes of it. */
+export interface EditorHint {
+  readonly move: HintMove;
+  readonly deed: HintDeed;
+}
+
+/** What the hints depend on: the tool in hand, what it holds or has picked, and how the map is seen and worked. */
+export interface HintSituation {
+  readonly tool: EditorTool;
+  readonly lineKind: LineKind;
+  /** Whether a thing off the shelf is in hand, to be set down. */
+  readonly holding: boolean;
+  /** How things are laid: one by one, or along the way the hand goes. */
+  readonly strewing: boolean;
+  readonly picked: boolean;
+  readonly in3d: boolean;
+  /** Whether the map is worked with fingers, which have no wheel, no second button and no keys. */
+  readonly byTouch: boolean;
+}
+
+/** What only a mouse or a keyboard does. */
+const NOT_BY_TOUCH: ReadonlySet<HintMove> = new Set([
+  'altDrag',
+  'shiftPress',
+  'wheel',
+  'shiftWheel',
+  'alt',
+  'rightDrag',
+  'esc',
+  'shelfDrag',
+]);
+
+function ofTool({ tool, lineKind, holding, strewing, picked }: HintSituation): EditorHint[] {
+  switch (tool) {
+    case 'select':
+      if (holding) {
+        return [
+          strewing ? { move: 'drag', deed: 'lay' } : { move: 'press', deed: 'putDown' },
+          { move: 'wheel', deed: 'turn' },
+          { move: 'shiftWheel', deed: 'size' },
+          ...(strewing ? [] : [{ move: 'alt', deed: 'free' } as const]),
+          { move: 'esc', deed: 'putAway' },
+        ];
+      }
+      if (picked) {
+        return [
+          { move: 'drag', deed: 'move' },
+          { move: 'altDrag', deed: 'copy' },
+          { move: 'shiftPress', deed: 'pickMore' },
+        ];
+      }
+      return [
+        { move: 'shelfDrag', deed: 'putDown' },
+        { move: 'drag', deed: 'pickWithin' },
+      ];
+    case 'cellPaint':
+    case 'functionPaint':
+      return [{ move: 'drag', deed: 'paint' }];
+    case 'relief':
+      return [{ move: 'drag', deed: 'shape' }];
+    case 'cellErase':
+    case 'functionErase':
+      return [{ move: 'drag', deed: 'erase' }];
+    case 'fill':
+      return [{ move: 'press', deed: 'fill' }];
+    case 'freehand':
+    case 'shape':
+      return [{ move: 'drag', deed: 'draw' }];
+    case 'line':
+      if (lineKind === 'straight') return [{ move: 'drag', deed: 'draw' }];
+      return [
+        { move: 'press', deed: 'corner' },
+        { move: 'doublePress', deed: 'finish' },
+      ];
+    case 'polygon':
+      return [
+        { move: 'press', deed: 'corner' },
+        { move: 'doublePress', deed: 'finish' },
+      ];
+    case 'text':
+      return [
+        { move: 'press', deed: 'write' },
+        { move: 'esc', deed: 'cancel' },
+      ];
+    case 'stamp':
+    case 'image':
+      return [{ move: 'press', deed: 'putDown' }];
+    default:
+      return [];
+  }
+}
+
+/**
+ * What a hand may do over the map just now, the most to the point first: what the tool in hand does, and then
+ * how the view is moved, as the map is seen and as it is worked.
+ */
+export function editorHints(situation: HintSituation): EditorHint[] {
+  const { in3d, byTouch, holding, tool } = situation;
+  const view: EditorHint[] = byTouch
+    ? [{ move: 'twoFingers', deed: in3d ? 'look' : 'slide' }]
+    : [
+        { move: 'rightDrag', deed: in3d ? 'look' : 'slide' },
+        ...(tool === 'select' && holding ? [] : [{ move: 'wheel', deed: 'nearer' } as const]),
+      ];
+  return [...ofTool(situation).filter(({ move }) => !byTouch || !NOT_BY_TOUCH.has(move)), ...view];
+}

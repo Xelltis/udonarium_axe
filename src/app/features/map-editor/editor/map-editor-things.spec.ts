@@ -182,4 +182,60 @@ describe('MapEditorThings', () => {
     state.undo();
     expect(things.all()[0].turn).toBe(0);
   });
+
+  it('holds a thing where it stands once it is pinned: picked, but neither moved, turned, sized nor taken away', () => {
+    const crate = setDown('prop_crate', 4.5, 4.5);
+    setDown('prop_barrel', 8.5, 4.5);
+    things.pick([crate]);
+    things.pin(true);
+    expect(things.arePinned()).toBe(true);
+    const steps = () => JSON.stringify(things.all());
+    const before = steps();
+
+    things.nudge(1, 0);
+    things.turn(45);
+    things.resize(2);
+    expect(things.remove()).toBe(false);
+    things.takeHold({ x: 4.5, y: 4.5 });
+    things.carry({ x: 9, y: 9 });
+    things.letGo();
+    expect(steps()).toBe(before);
+
+    things.pickAll();
+    expect(things.picked().map(({ look }) => look.name)).toEqual(['prop_barrel']);
+    things.pick([crate], true);
+    expect(things.arePinned()).toBeNull();
+    things.remove();
+    expect(things.all().map(({ id }) => id)).toEqual([crate]);
+    things.pin(false);
+    things.copy();
+    expect(things.all().some(({ pinned }) => pinned)).toBe(false);
+  });
+
+  it('puts things out of sight and of reach, without taking them off the map', () => {
+    const crate = setDown('prop_crate', 4.5, 4.5);
+    things.hide([things.all()[0]], true);
+
+    expect(things.picked()).toEqual([]);
+    expect(things.seen()).toEqual([]);
+    expect(things.at({ x: 4.5, y: 4.5 })).toBeNull();
+    things.pickAll();
+    expect(things.picked()).toEqual([]);
+    expect(things.all()).toHaveLength(1);
+    things.hide([things.all()[0]], false);
+    expect(things.at({ x: 4.5, y: 4.5 })?.id).toBe(crate);
+  });
+
+  it('has another thing take the place of those picked, standing where they stood', () => {
+    setDown('prop_crate', 4.5, 4.5);
+    things.turn(90);
+    things.swapping.set(true);
+    const oak = bundledThing(placeableModelOf('tree_oak')!, 'オーク');
+    things.swapFor(oak);
+
+    expect(things.swapping()).toBe(false);
+    expect(things.all()[0]).toMatchObject({ x: 4.5, y: 4.5, turn: 90, width: oak.width, look: { model: 'tree_oak' } });
+    state.undo();
+    expect(things.all()[0].look.model).toBe('prop_crate');
+  });
 });

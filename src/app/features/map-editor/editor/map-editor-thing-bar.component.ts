@@ -1,4 +1,7 @@
-import { ChangeDetectionStrategy, Component, computed, inject, input, output } from '@angular/core';
+import { DOCUMENT } from '@angular/common';
+import { ChangeDetectionStrategy, Component, computed, DestroyRef, inject, input, output, signal } from '@angular/core';
+import { readLocal, writeLocal } from '@axe/core/storage/local-preference';
+import { STORAGE_KEYS } from '@axe/core/storage/storage-keys';
 import type { SceneThing } from '@axe/domain/map-editor/scene-things';
 import { MapEditorState } from '@axe/features/map-editor/editor/map-editor-state';
 import { MapEditorThings } from '@axe/features/map-editor/editor/map-editor-things';
@@ -8,12 +11,37 @@ import { TranslocoModule } from '@jsverse/transloco';
 const TURN_DEG = 45;
 const SIZE_BY = 1.18;
 /** How far over the things the bar floats, and the room it takes over them, in pixels. */
-const OVER_PX = 14;
+const OVER_PX = 20;
 const BAR_PX = 40;
 /** How far beyond a thing the knob that turns it stands, in pixels. */
 const KNOB_PX = 20;
 /** The same on a map seen aslant, in cells. */
 const KNOB_CELLS = 0.35;
+
+/** One thing the bar does to the things picked. */
+interface Deed {
+  readonly id: string;
+  readonly icon: string;
+  readonly labelKey: string;
+  readonly run: () => void;
+  /** Whether it changes how the things stand, which those held where they are do not. */
+  readonly moves?: boolean;
+  /** Whether it is on, for one that is on or off. */
+  readonly on?: boolean;
+  /** Whether it stands apart from those before it. */
+  readonly apart?: boolean;
+}
+
+/** Where the bar was moved to from where it would stand, in pixels, as it was left the last time. */
+function offsetKept(): { x: number; y: number } {
+  try {
+    const { x, y } = JSON.parse(readLocal(STORAGE_KEYS.mapEditorBarOffset) ?? '{}') as { x?: unknown; y?: unknown };
+    if (typeof x === 'number' && typeof y === 'number' && Number.isFinite(x + y)) return { x, y };
+  } catch {
+    return { x: 0, y: 0 };
+  }
+  return { x: 0, y: 0 };
+}
 
 /**
  * What can be done to the things picked, right over them on the map: the bar of buttons, and the knob
@@ -36,11 +64,99 @@ export class MapEditorThingBarComponent {
   readonly placeOf = input<((x: number, y: number, z: number) => { x: number; y: number }) | null>(null);
   /** How far the ground lifts a thing where it stands, in cells, on a map not drawn from straight above. */
   readonly liftOf = input<(thing: SceneThing) => number>(() => 0);
+  /** Whether the details of what is picked are laid open, for the button that lays them open and folds them. */
+  readonly detailed = input(false);
+  /** Asks for the details to be laid open, or folded. */
+  readonly detailsAsked = output<void>();
   /** A pointer taking hold of the knob, which goes on to turn the thing by where it is dragged. */
   readonly knobTaken = output<PointerEvent>();
 
-  protected readonly turnDeg = TURN_DEG;
-  protected readonly sizeBy = SIZE_BY;
+  protected readonly deeds = computed<readonly Deed[]>(() => {
+    const { things } = this;
+    const key = (id: string) => `feature.mapEditor.things.${id}`;
+    const grouped = things.isGrouped();
+    const pinned = things.arePinned() === true;
+    return [
+      {
+        id: 'turnLeft',
+        icon: 'rotate_left',
+        labelKey: key('turnLeft'),
+        moves: true,
+        run: () => things.turn(-TURN_DEG),
+      },
+      {
+        id: 'turnRight',
+        icon: 'rotate_right',
+        labelKey: key('turnRight'),
+        moves: true,
+        run: () => things.turn(TURN_DEG),
+      },
+      { id: 'smaller', icon: 'remove', labelKey: key('smaller'), moves: true, run: () => things.resize(1 / SIZE_BY) },
+      { id: 'larger', icon: 'add', labelKey: key('larger'), moves: true, run: () => things.resize(SIZE_BY) },
+      { id: 'copy', icon: 'content_copy', labelKey: key('copy'), apart: true, run: () => things.copy() },
+      ...(things.picked().length > 1
+        ? [
+            {
+              id: 'group',
+              icon: 'link',
+              labelKey: key(grouped ? 'ungroup' : 'group'),
+              on: grouped,
+              run: () => things.toggleGroup(),
+            },
+          ]
+        : []),
+      {
+        id: 'pin',
+        icon: pinned ? 'lock' : 'lock_open',
+        labelKey: key(pinned ? 'unpin' : 'pin'),
+        on: pinned,
+        run: () => things.pin(!pinned),
+      },
+      {
+        id: 'details',
+        icon: 'tune',
+        labelKey: 'feature.mapEditor.details.title',
+        on: this.detailed(),
+        run: () => this.detailsAsked.emit(),
+      },
+      { id: 'remove', icon: 'delete', labelKey: key('remove'), moves: true, apart: true, run: () => things.remove() },
+    ];
+  });
+
+  /** How far the bar was moved from where it would stand, which it keeps from one thing to the next. */
+  private readonly offset = signal(offsetKept());
+  private readonly page = inject(DOCUMENT);
+  private gripping: AbortController | null = null;
+
+  constructor() {
+    inject(DestroyRef).onDestroy(() => this.gripping?.abort());
+  }
+
+  /** Follows a pointer that took hold of the bar until it lets go, and remembers where it was left. */
+  protected onGrip(press: PointerEvent): void {
+    press.preventDefault();
+    press.stopPropagation();
+    this.gripping?.abort();
+    const ends = new AbortController();
+    this.gripping = ends;
+    const was = this.offset();
+    const heard = (event: PointerEvent) => {
+      if (event.pointerId !== press.pointerId) return;
+      this.offset.set({ x: was.x + event.clientX - press.clientX, y: was.y + event.clientY - press.clientY });
+      if (event.type === 'pointermove') return;
+      ends.abort();
+      writeLocal(STORAGE_KEYS.mapEditorBarOffset, JSON.stringify(this.offset()));
+    };
+    for (const type of ['pointermove', 'pointerup', 'pointercancel'] as const) {
+      this.page.addEventListener(type, heard, { signal: ends.signal });
+    }
+  }
+
+  /** Puts the bar back right over what is picked. */
+  protected settleBack(): void {
+    this.offset.set({ x: 0, y: 0 });
+    writeLocal(STORAGE_KEYS.mapEditorBarOffset, JSON.stringify(this.offset()));
+  }
 
   private readonly pxPerCell = computed(() => {
     this.state.sceneTick();
@@ -53,8 +169,15 @@ export class MapEditorThingBarComponent {
     return picked.length === 1 ? picked[0] : null;
   });
 
-  /** Where the bar stands over the map: over the middle of what is picked, or under it where there is no room over it. */
+  /** Where the bar stands: over what is picked, or as far from there as it was moved. */
   protected readonly at = computed(() => {
+    const over = this.over();
+    const { x, y } = this.offset();
+    return over && { x: over.x + x, y: over.y + y };
+  });
+
+  /** Where the bar would stand over the map: over the middle of what is picked, or under it where there is no room over it. */
+  private readonly over = computed(() => {
     const picked = this.things.picked();
     if (picked.length < 1) return null;
     const px = this.pxPerCell();
@@ -78,7 +201,7 @@ export class MapEditorThingBarComponent {
   /** Where the knob stands: out in front of the thing. */
   protected readonly knob = computed(() => {
     const thing = this.single();
-    if (!thing) return null;
+    if (!thing || thing.pinned) return null;
     const px = this.pxPerCell();
     const turn = (thing.turn * Math.PI) / 180;
     const seenAt = this.placeOf();

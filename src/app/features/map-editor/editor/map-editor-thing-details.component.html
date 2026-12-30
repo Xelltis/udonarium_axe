@@ -1,0 +1,309 @@
+<label class="flex items-center gap-2">
+  <span class="text-ui-muted w-20 shrink-0">{{ 'feature.mapEditor.details.name' | transloco }}</span>
+  <input
+    type="text"
+    class="bg-ui-input rounded-ui-sm min-w-0 grow px-1.5 py-1"
+    data-testid="thing-name"
+    [placeholder]="name() === null ? ('feature.mapEditor.details.varies' | transloco) : ''"
+    [value]="name() ?? ''"
+    (change)="setName($any($event.target).value)"
+  />
+</label>
+<div class="grid grid-cols-2 gap-x-2 gap-y-1.5">
+  @for (field of measures; track field.key) {
+    <label class="flex min-w-0 items-center justify-between gap-1">
+      <span class="text-ui-muted truncate" [title]="field.labelKey | transloco">{{ field.labelKey | transloco }}</span>
+      <input
+        type="number"
+        class="bg-ui-input rounded-ui-sm w-15 shrink-0 px-1 py-0.5 text-right"
+        [attr.data-testid]="'thing-' + field.key"
+        [min]="field.least"
+        [max]="field.most"
+        [step]="field.step"
+        [value]="measure(field.key) ?? ''"
+        (change)="setMeasure(field, typed($event))"
+      />
+    </label>
+  }
+</div>
+
+<div class="border-ui-border-panel flex flex-col gap-1.5 border-0 border-t border-solid pt-2">
+  <label class="flex items-center gap-2">
+    <span class="text-ui-muted w-20 shrink-0">{{ 'feature.mapEditor.function.terrainPassage' | transloco }}</span>
+    <select
+      class="bg-ui-input rounded-ui-sm min-w-0 grow p-1"
+      data-testid="thing-passage"
+      [ngModel]="passage()"
+      (ngModelChange)="setLook({ passage: $event })"
+    >
+      @for (choice of passages; track choice) {
+        <option [ngValue]="choice">{{ 'feature.mapEditor.function.terrainPassage_' + choice | transloco }}</option>
+      }
+    </select>
+  </label>
+  @for (one of stops; track one.key) {
+    <label class="flex cursor-pointer items-center gap-1.5 select-none">
+      <input
+        type="checkbox"
+        [attr.data-testid]="'thing-' + one.key"
+        [checked]="flag(one.key) === true"
+        [indeterminate]="flag(one.key) === null"
+        (change)="setFlag(one.key, ticked($event))"
+      />
+      {{ one.labelKey | transloco }}
+    </label>
+  }
+</div>
+
+<div class="border-ui-border-panel flex flex-col gap-1.5 border-0 border-t border-solid pt-2">
+  <div class="flex items-center gap-2">
+    <span class="text-ui-muted w-20 shrink-0">{{ 'feature.mapEditor.object.model' | transloco }}</span>
+    @if (model(); as drawn) {
+      @if (drawn.icon) {
+        <img class="rounded-ui-sm size-8 shrink-0 object-contain" [src]="drawn.icon" alt="" />
+      } @else {
+        <span class="min-w-0 truncate">{{ drawn.name }}</span>
+      }
+    }
+    <button
+      type="button"
+      class="hover:bg-ui-hover rounded-ui-sm ml-auto shrink-0 px-2 py-1"
+      data-testid="thing-swap"
+      [class.bg-ui-accent-bg]="things.swapping()"
+      [class.text-ui-accent]="things.swapping()"
+      [class.bg-ui-input]="!things.swapping()"
+      [attr.aria-pressed]="things.swapping()"
+      (click)="things.swapping.set(!things.swapping())"
+    >
+      {{ 'feature.mapEditor.details.swap' | transloco }}
+    </button>
+    @if (allModelled()) {
+      <button
+        type="button"
+        class="text-ui-muted hover:text-ui-danger rounded-ui-sm inline-flex size-7 shrink-0 items-center justify-center bg-transparent"
+        data-testid="thing-model-off"
+        [title]="'feature.mapEditor.function.terrainModelClear' | transloco"
+        (click)="takeModelOff()"
+      >
+        <i class="material-icons text-[16px]!" aria-hidden="true">close</i>
+      </button>
+    }
+  </div>
+  @if (things.swapping()) {
+    <p class="text-ui-accent m-0 text-[11px]">{{ 'feature.mapEditor.details.swapHint' | transloco }}</p>
+  }
+  @if (allKitWalls()) {
+    <label class="flex items-center gap-2">
+      <span class="text-ui-muted w-20 shrink-0">{{ 'feature.mapEditor.details.dress' | transloco }}</span>
+      <select
+        class="bg-ui-input rounded-ui-sm min-w-0 grow p-1"
+        data-testid="thing-dress"
+        [ngModel]="dressed()"
+        (ngModelChange)="dress($event)"
+      >
+        @for (one of dresses; track one) {
+          <option [ngValue]="one">{{ 'feature.mapEditor.details.dress_' + (one || 'plain') | transloco }}</option>
+        }
+      </select>
+    </label>
+  }
+</div>
+
+@for (fold of folds; track fold.id) {
+  @if (fold.id !== 'faces' || !allModelled()) {
+    <div class="border-ui-border-panel flex flex-col gap-1.5 border-0 border-t border-solid pt-1.5">
+      <button
+        type="button"
+        class="hover:text-ui-accent flex items-center gap-1 border-0 bg-transparent p-0 text-left font-semibold"
+        [attr.data-testid]="'thing-fold-' + fold.id"
+        [attr.aria-expanded]="unfolded().has(fold.id)"
+        (click)="toggleFold(fold.id)"
+      >
+        <i class="material-icons text-[16px]!" aria-hidden="true">{{
+          unfolded().has(fold.id) ? 'expand_more' : 'chevron_right'
+        }}</i>
+        {{ fold.labelKey | transloco }}
+      </button>
+      @if (unfolded().has(fold.id)) {
+        @switch (fold.id) {
+          @case ('door') {
+            <label class="flex items-center gap-2">
+              <span class="text-ui-muted w-20 shrink-0">{{
+                'feature.tabletop.contextMenu.doorStyle' | transloco
+              }}</span>
+              <select
+                class="bg-ui-input rounded-ui-sm min-w-0 grow p-1"
+                data-testid="thing-door"
+                [ngModel]="doorStyle()"
+                (ngModelChange)="setLook({ doorStyle: $event })"
+              >
+                @for (style of doorStyles; track style) {
+                  <option [ngValue]="style">{{ doorLabelKey(style) | transloco }}</option>
+                }
+              </select>
+            </label>
+            @if (hasDoor()) {
+              @for (one of doorFlags; track one.key) {
+                <label class="flex cursor-pointer items-center gap-1.5 select-none">
+                  <input
+                    type="checkbox"
+                    [attr.data-testid]="'thing-' + one.key"
+                    [checked]="flag(one.key) === true"
+                    [indeterminate]="flag(one.key) === null"
+                    (change)="setFlag(one.key, ticked($event))"
+                  />
+                  {{ one.labelKey | transloco }}
+                </label>
+              }
+            }
+          }
+          @case ('light') {
+            <label class="flex cursor-pointer items-center gap-1.5 select-none">
+              <input
+                type="checkbox"
+                data-testid="thing-light"
+                [checked]="isLit() === true"
+                [indeterminate]="isLit() === null"
+                (change)="light(ticked($event))"
+              />
+              {{ 'feature.mapEditor.details.lit' | transloco }}
+            </label>
+            @if (isLit(); as lit) {
+              <label class="flex items-center gap-2">
+                <span class="text-ui-muted w-20 shrink-0">{{ 'feature.mapEditor.details.lamp' | transloco }}</span>
+                <select
+                  class="bg-ui-input rounded-ui-sm min-w-0 grow p-1"
+                  data-testid="thing-lamp"
+                  [ngModel]="lamp()"
+                  (ngModelChange)="lightAs($event)"
+                >
+                  @for (preset of lamps; track preset) {
+                    <option [ngValue]="preset">{{ 'feature.light.preset.' + preset | transloco }}</option>
+                  }
+                </select>
+              </label>
+              @if (first(); as thing) {
+                <div class="grid grid-cols-2 gap-x-2">
+                  @for (reach of reaches; track reach.key) {
+                    <label class="flex min-w-0 items-center justify-between gap-1">
+                      <span class="text-ui-muted truncate">{{ reach.labelKey | transloco }}</span>
+                      <input
+                        type="number"
+                        min="0"
+                        max="99"
+                        step="0.5"
+                        class="bg-ui-input rounded-ui-sm w-15 shrink-0 px-1 py-0.5 text-right"
+                        [attr.data-testid]="'thing-' + reach.key"
+                        [value]="thing.look.light[reach.key]"
+                        (change)="setReach(reach.key, typed($event))"
+                      />
+                    </label>
+                  }
+                </div>
+                <label class="flex items-center justify-between gap-2">
+                  <span class="text-ui-muted">{{ 'feature.mapEditor.props.color' | transloco }}</span>
+                  <input
+                    type="color"
+                    [value]="thing.look.light.color"
+                    (change)="setLight({ color: $any($event.target).value })"
+                  />
+                </label>
+              }
+            }
+          }
+          @case ('faces') {
+            <label class="flex items-center gap-2">
+              <span class="text-ui-muted w-20 shrink-0">{{
+                'feature.mapEditor.function.terrainMode' | transloco
+              }}</span>
+              <select
+                class="bg-ui-input rounded-ui-sm min-w-0 grow p-1"
+                data-testid="thing-mode"
+                [ngModel]="mode()"
+                (ngModelChange)="setLook({ mode: $event })"
+              >
+                @for (choice of modes; track choice.mode) {
+                  <option [ngValue]="choice.mode">
+                    {{ 'feature.mapEditor.function.terrainMode_' + choice.key | transloco }}
+                  </option>
+                }
+              </select>
+            </label>
+            @if (first(); as thing) {
+              <map-editor-face-pictures [images]="thing.look.images" (changed)="setFaces($event)" />
+              <label class="flex cursor-pointer items-center gap-1.5 select-none">
+                <input
+                  type="checkbox"
+                  data-testid="thing-tiled"
+                  [checked]="thing.look.tiledTexture"
+                  (change)="setLook({ tiledTexture: ticked($event) })"
+                />
+                {{ 'feature.mapEditor.function.terrainTiled' | transloco }}
+              </label>
+              @if (thing.look.tiledTexture) {
+                <div class="flex items-center gap-1 pl-5">
+                  <span class="text-ui-muted flex-1">{{
+                    'feature.mapEditor.function.terrainTileSize' | transloco
+                  }}</span>
+                  <input
+                    type="number"
+                    min="1"
+                    [max]="maxTileCells"
+                    class="bg-ui-input rounded-ui-sm w-12 p-1 text-right"
+                    [attr.aria-label]="'feature.mapEditor.function.terrainTileWide' | transloco"
+                    [value]="thing.look.tileCellsWide"
+                    (change)="setTile('tileCellsWide', typed($event))"
+                  />
+                  <span class="text-ui-muted">×</span>
+                  <input
+                    type="number"
+                    min="1"
+                    [max]="maxTileCells"
+                    class="bg-ui-input rounded-ui-sm w-12 p-1 text-right"
+                    [attr.aria-label]="'feature.mapEditor.function.terrainTileHigh' | transloco"
+                    [value]="thing.look.tileCellsHigh"
+                    (change)="setTile('tileCellsHigh', typed($event))"
+                  />
+                </div>
+              }
+            }
+            @for (one of dressing; track one.key) {
+              <label class="flex cursor-pointer items-center gap-1.5 select-none">
+                <input
+                  type="checkbox"
+                  [checked]="flag(one.key) === true"
+                  [indeterminate]="flag(one.key) === null"
+                  (change)="setFlag(one.key, ticked($event))"
+                />
+                {{ one.labelKey | transloco }}
+              </label>
+            }
+          }
+        }
+      }
+    </div>
+  }
+}
+
+<div class="border-ui-border-panel flex flex-col gap-1.5 border-0 border-t border-solid pt-2">
+  <label class="flex cursor-pointer items-center gap-1.5 select-none">
+    <input
+      type="checkbox"
+      data-testid="thing-pinned"
+      [checked]="things.arePinned() === true"
+      [indeterminate]="things.arePinned() === null"
+      (change)="things.pin(ticked($event))"
+    />
+    {{ 'feature.mapEditor.details.pinned' | transloco }}
+  </label>
+  <label class="flex cursor-pointer items-center gap-1.5 select-none">
+    <input
+      type="checkbox"
+      data-testid="thing-locked"
+      [checked]="flag('locked') === true"
+      [indeterminate]="flag('locked') === null"
+      (change)="setLook({ locked: ticked($event) })"
+    />
+    {{ 'feature.mapEditor.details.locked' | transloco }}
+  </label>
+</div>

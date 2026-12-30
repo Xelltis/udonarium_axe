@@ -107,6 +107,56 @@
             </button>
           }
         </div>
+        <div class="relative shrink-0">
+          <button
+            class="hover:bg-ui-hover rounded-ui-sm inline-flex h-8 items-center gap-1 px-2"
+            data-testid="map-editor-shown-menu"
+            [attr.aria-expanded]="shownMenuOpen()"
+            [title]="'feature.mapEditor.shown.title' | transloco"
+            (click)="shownMenuOpen.set(!shownMenuOpen())"
+          >
+            <i class="material-icons text-[18px]!" aria-hidden="true">visibility</i>
+            <span class="narrow:hidden">{{ 'feature.mapEditor.shown.title' | transloco }}</span>
+          </button>
+          @if (shownMenuOpen()) {
+            <div class="fixed inset-0 z-10" (click)="shownMenuOpen.set(false)"></div>
+            <div
+              class="bg-ui-elevated border-ui-border-panel rounded-ui shadow-ui-lg absolute top-full right-0 z-20 mt-1 flex w-72 max-w-[80vw] flex-col gap-2 border border-solid p-3 text-[13px] whitespace-normal"
+              data-testid="map-editor-shown"
+            >
+              @for (one of shownChoices; track one.id) {
+                @if (in3d() || !one.only3d) {
+                  <label class="flex cursor-pointer items-start gap-2 select-none">
+                    <input
+                      type="checkbox"
+                      class="mt-0.5"
+                      [attr.data-testid]="'map-editor-shown-' + one.id"
+                      [checked]="one.on()"
+                      (change)="one.set($any($event.target).checked)"
+                    />
+                    <span class="flex flex-col">
+                      {{ 'feature.mapEditor.shown.' + one.id | transloco }}
+                      <span class="text-ui-muted text-[11px]">{{
+                        'feature.mapEditor.shown.' + one.id + 'Hint' | transloco
+                      }}</span>
+                    </span>
+                  </label>
+                }
+              }
+            </div>
+          }
+        </div>
+        <button
+          class="hover:bg-ui-hover rounded-ui-sm inline-flex size-8 shrink-0 items-center justify-center"
+          data-testid="map-editor-list-toggle"
+          [class.bg-ui-accent-bg]="listOpen()"
+          [class.text-ui-accent]="listOpen()"
+          [attr.aria-pressed]="listOpen()"
+          [title]="'feature.mapEditor.list.title' | transloco"
+          (click)="listOpen.set(!listOpen())"
+        >
+          <i class="material-icons text-[18px]!">format_list_bulleted</i>
+        </button>
         @if (showsLayers()) {
           <button
             class="hover:bg-ui-hover rounded-ui-sm inline-flex size-8 shrink-0 items-center justify-center"
@@ -737,7 +787,11 @@
         @if (state.selection()) {
           <map-editor-selected-item />
         } @else {
-          <map-editor-shelf (taken)="carryFromShelf($event)" />
+          @if (body().narrow && (listOpen() || showsDetails())) {
+            <ng-container [ngTemplateOutlet]="aboutThings" />
+          } @else {
+            <map-editor-shelf (taken)="carryFromShelf($event)" />
+          }
         }
       }
     </div>
@@ -754,6 +808,10 @@
           data-testid="map-editor-view-3d"
           [world]="scene3d.world()"
           [over]="over3d()"
+          [lowWalls]="scene3d.lowWalls()"
+          [areas]="guests.areas()"
+          [light]="light()"
+          (turnedTo)="scene3d.turned.set($event)"
           [wheelTaken]="things.inHand() !== null"
           (pointerdown)="onPress3d($event)"
           (pointermove)="onHover3d($event)"
@@ -765,6 +823,8 @@
             [carrying]="handling()"
             [placeOf]="placeIn3d()"
             [liftOf]="scene3d.liftOf()"
+            [detailed]="detailsOpen()"
+            (detailsAsked)="detailsOpen.set(!detailsOpen())"
             (knobTaken)="turnByKnob($event)"
           />
         }
@@ -778,13 +838,21 @@
           />
         }
       }
-      @if (showsLayers() && layersOpen()) {
-        <div
-          class="border-ui-border-panel rounded-ui shadow-ui-md absolute top-2 right-2 z-10 flex max-h-[calc(100%-1rem)] w-54 flex-col overflow-hidden border border-solid"
-        >
-          <map-editor-layer-drawer [thumbnails]="layerThumbnails()" />
-        </div>
-      }
+      <div
+        class="pointer-events-none absolute inset-y-2 right-2 z-10 flex w-62 max-w-[calc(100%-1rem)] flex-col gap-2 *:pointer-events-auto"
+      >
+        @if (!body().narrow) {
+          <ng-container [ngTemplateOutlet]="aboutThings" />
+        }
+        @if (showsLayers() && layersOpen()) {
+          <div
+            class="border-ui-border-panel rounded-ui shadow-ui-md flex max-h-full min-h-0 flex-col overflow-hidden border border-solid"
+          >
+            <map-editor-layer-drawer [thumbnails]="layerThumbnails()" />
+          </div>
+        }
+      </div>
+      <map-editor-hints [in3d]="in3d()" />
       <div #stage class="bg-ui-elevated relative h-full overflow-auto" [class.invisible]="in3d()" appKeepTouch>
         <div class="grid size-max min-h-full min-w-full place-items-center p-10">
           <div class="relative">
@@ -803,7 +871,12 @@
               (contextmenu)="$event.preventDefault()"
             ></canvas>
             @if (state.tool() === 'select' && !in3d()) {
-              <map-editor-thing-bar [carrying]="handling()" (knobTaken)="turnByKnob($event)" />
+              <map-editor-thing-bar
+                [carrying]="handling()"
+                [detailed]="detailsOpen()"
+                (detailsAsked)="detailsOpen.set(!detailsOpen())"
+                (knobTaken)="turnByKnob($event)"
+              />
             }
             @if (!in3d() && editingText(); as editing) {
               <map-editor-text-box
@@ -910,3 +983,45 @@
     </div>
   </div>
 }
+<ng-template #aboutThings>
+  @if (showsDetails()) {
+    <div
+      class="bg-ui-elevated border-ui-border-panel rounded-ui shadow-ui-md flex min-h-0 flex-col border border-solid"
+      data-testid="map-editor-details"
+    >
+      <div class="flex items-center justify-between py-1 pr-1 pl-3">
+        <span class="truncate font-semibold">{{ 'feature.mapEditor.details.title' | transloco }}</span>
+        <button
+          type="button"
+          class="hover:bg-ui-hover rounded-ui-sm inline-flex size-7 shrink-0 items-center justify-center bg-transparent p-0"
+          [title]="'common.button.close' | transloco"
+          (click)="detailsOpen.set(false)"
+        >
+          <i class="material-icons text-[16px]!" aria-hidden="true">close</i>
+        </button>
+      </div>
+      <map-editor-thing-details class="min-h-0 overflow-y-auto px-3 pb-3" />
+    </div>
+  }
+  @if (listOpen()) {
+    <div
+      class="bg-ui-elevated border-ui-border-panel rounded-ui shadow-ui-md flex min-h-30 shrink flex-col border border-solid"
+    >
+      <div class="flex items-center justify-between py-1 pr-1 pl-3">
+        <span class="font-semibold"
+          >{{ 'feature.mapEditor.list.title' | transloco
+          }}<span class="text-ui-muted ml-2 font-normal tabular-nums">{{ things.all().length }}</span></span
+        >
+        <button
+          type="button"
+          class="hover:bg-ui-hover rounded-ui-sm inline-flex size-7 shrink-0 items-center justify-center bg-transparent p-0"
+          [title]="'common.button.close' | transloco"
+          (click)="listOpen.set(false)"
+        >
+          <i class="material-icons text-[16px]!" aria-hidden="true">close</i>
+        </button>
+      </div>
+      <map-editor-thing-list class="overflow-y-auto px-3 pb-2" (sought)="bringIntoView($event)" />
+    </div>
+  }
+</ng-template>
