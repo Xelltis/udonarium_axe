@@ -7,7 +7,6 @@ import { TabletopService } from '@axe/application/tabletop/tabletop.service';
 import { ModalService } from '@axe/application/ui/modal.service';
 import { PanelService } from '@axe/application/ui/panel.service';
 import { ShortcutScopeService } from '@axe/application/ui/shortcut-scope.service';
-import { ViewportService } from '@axe/application/ui/viewport.service';
 import { ImageStorage } from '@axe/core/storage/image-storage';
 import { pointToCell } from '@axe/domain/map-editor/grid-cells';
 import { sceneReliefChunks } from '@axe/domain/map-editor/relief';
@@ -722,23 +721,21 @@ describe('MapEditorPanelComponent', () => {
 });
 
 describe('MapEditorPanelComponent in the panel it is drawn in', () => {
-  it.each([
-    { screen: 'a phone, where the settings and the layers are drawers', compact: true, asked: 0 },
-    { screen: 'a wider screen, as wide as its columns stand side by side', compact: false, asked: 810 },
-  ])('asks for its columns to be stacked below the width of $screen', async ({ compact, asked }) => {
-    const askNarrowBelow = vi.fn(() => () => {});
+  it('asks for the shelf to stand under the map where it has no room beside it, as on a phone', async () => {
+    const askNarrowBelow = vi.fn((_width: number) => () => {});
     await TestBed.configureTestingModule({
       imports: [MapEditorPanelComponent],
       providers: [
         ...TEST_PROVIDERS,
         { provide: PanelBody, useValue: { fit: signal({ narrow: false, low: false }), askNarrowBelow } },
-        { provide: ViewportService, useValue: { isCompact: signal(compact) } },
       ],
     }).compileComponents();
 
     TestBed.createComponent(MapEditorPanelComponent).detectChanges();
 
-    expect(askNarrowBelow.mock.calls).toEqual([[asked]]);
+    const [[below]] = askNarrowBelow.mock.calls;
+    expect(below).toBeGreaterThan(430);
+    expect(below).toBeLessThan(1000);
   });
 });
 

@@ -1,0 +1,100 @@
+import { bundledMapModelName } from '@axe/core/storage/bundled-models';
+import type { SceneThing, ThingLook } from '@axe/domain/map-editor/scene-things';
+import { DEFAULT_FUNCTION_SPEC } from '@axe/domain/tabletop/function-paint';
+import { type PlaceableModel, placeableModelOf } from '@axe/domain/tabletop/placeable-models';
+import { DoorStyle, TerrainViewState } from '@axe/domain/tabletop/terrain';
+
+/** A thing in the hand, not set down yet: all of it but which it is and where it stands. */
+export type ThingInHand = Omit<SceneThing, 'id' | 'x' | 'y'>;
+
+/**
+ * The bundled models made with a back to stand against a wall with: let go beside one they turn it to
+ * the wall and go up to it. Any other is let stand where it is put.
+ */
+const BACKED: ReadonlySet<string> = new Set(
+  `prop_alchemyTable prop_aquarium prop_arcadeCabinet prop_backBar prop_bed prop_bookshelf prop_boothSofa
+prop_breadOven prop_bunkBed prop_canopyBed prop_chestWood prop_cupboard prop_desk prop_executiveDesk
+prop_fireplace prop_forge prop_goodsShelf prop_jukebox prop_ladder prop_lever prop_potionShelf prop_safe
+prop_shelfGoods prop_shrine prop_slotMachine prop_throneSigil prop_treasureChest prop_vendingMachine
+prop_wardrobe prop_weaponRack prop_writingDesk`.split(/\s+/)
+);
+
+/** The bundled model a model is, by its name or by the identifier the room holds it under, or null for any other. */
+export function bundledModelOf(model: string): PlaceableModel | null {
+  return placeableModelOf(model) ?? placeableModelOf(bundledMapModelName(model) ?? '');
+}
+
+/** Whether a thing has a back it stands against a wall with. */
+export function hasBack(thing: { readonly look: Pick<ThingLook, 'model'> }): boolean {
+  return BACKED.has(bundledModelOf(thing.look.model)?.id ?? '');
+}
+
+/** The models made as walls: a dungeon's kits, and the walls of a village and a fort, which join those beside them. */
+const WALL_MODEL = /^wall_|_wall(_|$)/;
+
+/**
+ * Whether a thing is wall, which things with a back stand against: one drawn as a wall's model that is
+ * neither a door nor an arch, or a plain block a cell tall at least that fills its cells and is walked round.
+ */
+export function isWall({ width, depth, look }: Pick<SceneThing, 'width' | 'depth' | 'look'>): boolean {
+  if (look.doorStyle !== DoorStyle.NONE || look.wallLook === 'arch') return false;
+  const model = look.model && (bundledMapModelName(look.model) ?? look.model);
+  if (model) return WALL_MODEL.test(model);
+  return look.blocksClimb && look.height >= 1 && Number.isInteger(width) && Number.isInteger(depth);
+}
+
+/** The cells of squares a thing standing square on them fills, as `col,row`. */
+export function cellsFilledBy({ x, y, width, depth, turn }: SceneThing): string[] {
+  const aside = turn % 180 !== 0;
+  const [wide, deep] = aside ? [depth, width] : [width, depth];
+  const left = Math.round(x - wide / 2);
+  const top = Math.round(y - deep / 2);
+  return Array.from({ length: Math.max(1, Math.round(wide)) * Math.max(1, Math.round(deep)) }, (_, index) => {
+    const across = Math.max(1, Math.round(wide));
+    return `${left + (index % across)},${top + Math.floor(index / across)}`;
+  });
+}
+
+/**
+ * The look of a thing drawn as a model: a block as tall as it stands with nothing on its faces, held
+ * where it is so that a press meant for a piece among such things is not taken for one of them. One
+ * that stands in the way is walked round, and one that does not is stepped up onto.
+ */
+function modelledLook(
+  model: string,
+  name: string,
+  height: number,
+  blocksMove: boolean,
+  blocksSight: boolean
+): ThingLook {
+  const { placement: _placement, altitude: _altitude, ...plain } = DEFAULT_FUNCTION_SPEC.terrain;
+  return {
+    ...plain,
+    name,
+    height,
+    mode: blocksMove ? TerrainViewState.ALL : TerrainViewState.FLOOR,
+    blocksSight: blocksMove && blocksSight,
+    blocksLight: blocksMove && blocksSight,
+    blocksClimb: blocksMove,
+    locked: true,
+    model,
+  };
+}
+
+/** A bundled model as a thing to set down, called by a name: at its own size and in its own proportions. */
+export function bundledThing(model: PlaceableModel, name: string): ThingInHand {
+  const across = Math.max(model.made.wide, model.made.deep);
+  const scale = across > 0 ? model.size / across : 1;
+  return {
+    width: model.made.wide * scale,
+    depth: model.made.deep * scale,
+    turn: 0,
+    lift: 0,
+    look: modelledLook(model.id, name, model.made.tall * scale, model.blocksMove, model.blocksSight),
+  };
+}
+
+/** A model held in the room as a thing to set down: a cell across and a cell tall, and in the way. */
+export function roomModelThing(identifier: string, name: string): ThingInHand {
+  return { width: 1, depth: 1, turn: 0, lift: 0, look: modelledLook(identifier, name, 1, true, false) };
+}

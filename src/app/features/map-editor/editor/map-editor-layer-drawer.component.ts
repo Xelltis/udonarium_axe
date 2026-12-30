@@ -1,4 +1,3 @@
-import { NgClass } from '@angular/common';
 import {
   ChangeDetectionStrategy,
   Component,
@@ -44,7 +43,6 @@ const LAYER_ICONS: Record<LayerKind, string> = {
     KeyPressDirective,
     TextTooltipDirective,
     FormsModule,
-    NgClass,
     TranslocoModule,
     UiEmptyStateComponent,
     StaysInViewDirective,
@@ -57,8 +55,6 @@ export class MapEditorLayerDrawerComponent {
   private readonly t = inject(TRANSLATE_FN);
 
   readonly thumbnails = input.required<ReadonlyMap<string, string>>();
-  readonly compact = input(false);
-  readonly open = input(true);
 
   protected readonly layerKinds: LayerKind[] = ['cell', 'shape', 'stamp', 'freehand', 'text', 'image', 'relief'];
   protected readonly functionRoles = everyFunctionRole();

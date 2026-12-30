@@ -6700,7 +6700,7 @@
         "title": "工具设置"
       },
       "tools": {
-        "select": "选择",
+        "select": "放置",
         "cellPaint": "画笔",
         "cellErase": "橡皮擦",
         "fill": "填充",
@@ -6714,8 +6714,10 @@
         "image": "图片",
         "functionPaint": "功能画笔",
         "functionErase": "功能橡皮擦",
-        "function": "功能工具",
-        "relief": "起伏"
+        "function": "功能",
+        "relief": "起伏",
+        "floor": "地面",
+        "draw": "绘制"
       },
       "relief": {
         "hint": "堆高、削低、抹平、推平桌面的地面，并用草、土、岩、沙涂色。不会进入导出的图片，用“仅应用功能”会成为桌面的地面。涂色会以下笔的区块（16格见方）为单位写到桌面，其他区块保留桌面的涂色。"
@@ -7051,7 +7053,8 @@
           "image": "图片",
           "relief": "起伏"
         },
-        "empty": "还没有图层。开始画之后，会自动出现适合工具的图层。也可以从＋选择种类来添加。"
+        "empty": "还没有图层。开始画之后，会自动出现适合工具的图层。也可以从＋选择种类来添加。",
+        "tableFloor": "桌面地面"
       },
       "actions": {
         "undo": "撤销",
@@ -7063,7 +7066,7 @@
         "load": "读档",
         "importTable": "导入桌面",
         "importTableHint": "把现在桌面的大小、地面图片、涂好的功能读取到编辑器",
-        "importTableConfirm": "要舍弃编辑中的内容，导入现在的桌面。桌面上的地形和遮罩会全部作为功能涂色读取，之后由编辑器管理。确定吗。",
+        "importTableConfirm": "放弃正在编辑的内容，读入当前桌面吗？桌面上的地形会作为可逐个选择的物件读入，遮罩和陷阱会作为涂绘读入。",
         "importTableDone": "已导入桌面",
         "importTableNoTable": "没有可以导入的桌面",
         "loadError": "读取失败",
@@ -7081,7 +7084,13 @@
         "applyFunctionsGridMismatch": "桌面与格子不一致。请先导入桌面",
         "zoomFit": "显示全部",
         "setAsTableHint": "把画好的地图设为地面图片，并让桌面的大小和格子配合这张地图。也会应用涂好的功能",
-        "applyFunctionsModelMissing": "无法读取3D物件的模型，因此没有应用。请确认网络后再按一次"
+        "applyFunctionsModelMissing": "无法读取3D物件的模型，因此没有应用。请确认网络后再按一次",
+        "file": "文件",
+        "newMap": "新建地图",
+        "newMapConfirm": "放弃正在编辑的内容，开始新的地图吗？",
+        "putOut": "放到桌面",
+        "putOutHint": "将放置的物件和涂绘的功能放到桌面。只有更改过地面图时才会重新绘制",
+        "putOutDone": "已放到桌面"
       },
       "status": {
         "cell": "第{{col}}列、第{{row}}行"
@@ -7330,6 +7339,22 @@
         "model_roof_hologram": "发光招牌",
         "model_roof_helipad": "直升机停机坪",
         "model_roof_garden": "屋顶花园"
+      },
+      "shelf": {
+        "all": "全部",
+        "search": "搜索素材",
+        "none": "未找到"
+      },
+      "things": {
+        "count": "{{count}}个",
+        "turn": "旋转",
+        "smaller": "缩小",
+        "larger": "放大",
+        "copy": "复制",
+        "group": "编组",
+        "ungroup": "取消编组",
+        "remove": "删除",
+        "knob": "改变朝向（按住Alt可任意角度）"
       }
     },
     "mapImport": {

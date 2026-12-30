@@ -6700,7 +6700,7 @@
         "title": "工具設定"
       },
       "tools": {
-        "select": "選擇",
+        "select": "放置",
         "cellPaint": "畫筆",
         "cellErase": "橡皮擦",
         "fill": "填充",
@@ -6714,8 +6714,10 @@
         "image": "圖片",
         "functionPaint": "功能畫筆",
         "functionErase": "功能橡皮擦",
-        "function": "功能工具",
-        "relief": "起伏"
+        "function": "功能",
+        "relief": "起伏",
+        "floor": "地面",
+        "draw": "繪製"
       },
       "relief": {
         "hint": "堆高、削低、抹平、推平桌面的地面，並用草、土、巖、沙塗色。不會進入匯出的圖片，用「僅套用功能」會成為桌面的地面。塗色會以下筆的區塊（16格見方）為單位寫到桌面，其他區塊保留桌面的塗色。"
@@ -7051,7 +7053,8 @@
           "image": "圖片",
           "relief": "起伏"
         },
-        "empty": "還沒有圖層。開始畫之後，會自動出現適合工具的圖層。也可以從＋選擇種類來新增。"
+        "empty": "還沒有圖層。開始畫之後，會自動出現適合工具的圖層。也可以從＋選擇種類來新增。",
+        "tableFloor": "桌面地面"
       },
       "actions": {
         "undo": "復原",
@@ -7063,7 +7066,7 @@
         "load": "讀檔",
         "importTable": "匯入桌面",
         "importTableHint": "把現在桌面的大小、地面圖片、塗好的功能讀取到編輯器",
-        "importTableConfirm": "要捨棄編輯中的內容，匯入現在的桌面。桌面上的地形和遮罩會全部作為功能塗色讀取，之後由編輯器管理。確定嗎。",
+        "importTableConfirm": "要放棄正在編輯的內容，讀入目前的桌面嗎？桌面上的地形會作為可逐一選取的物件讀入，遮罩與陷阱會作為塗繪讀入。",
         "importTableDone": "已匯入桌面",
         "importTableNoTable": "沒有可以匯入的桌面",
         "loadError": "讀取失敗",
@@ -7081,7 +7084,13 @@
         "applyFunctionsGridMismatch": "桌面與格子不一致。請先匯入桌面",
         "zoomFit": "顯示全部",
         "setAsTableHint": "把畫好的地圖設為地面圖片，並讓桌面的大小和格子配合這張地圖。也會套用塗好的功能",
-        "applyFunctionsModelMissing": "無法讀取3D物件的模型，因此沒有套用。請確認網路後再按一次"
+        "applyFunctionsModelMissing": "無法讀取3D物件的模型，因此沒有套用。請確認網路後再按一次",
+        "file": "檔案",
+        "newMap": "新增地圖",
+        "newMapConfirm": "要放棄正在編輯的內容，開始新的地圖嗎？",
+        "putOut": "放到桌面",
+        "putOutHint": "將放置的物件與塗繪的功能放到桌面。只有更改過地面圖時才會重新繪製",
+        "putOutDone": "已放到桌面"
       },
       "status": {
         "cell": "第{{col}}欄、第{{row}}列"
@@ -7330,6 +7339,22 @@
         "model_roof_hologram": "發光招牌",
         "model_roof_helipad": "直升機停機坪",
         "model_roof_garden": "屋頂花園"
+      },
+      "shelf": {
+        "all": "全部",
+        "search": "搜尋素材",
+        "none": "找不到"
+      },
+      "things": {
+        "count": "{{count}}個",
+        "turn": "旋轉",
+        "smaller": "縮小",
+        "larger": "放大",
+        "copy": "複製",
+        "group": "群組",
+        "ungroup": "取消群組",
+        "remove": "刪除",
+        "knob": "改變朝向（按住Alt可任意角度）"
       }
     },
     "mapImport": {

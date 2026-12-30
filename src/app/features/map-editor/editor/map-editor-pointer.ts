@@ -135,6 +135,14 @@ export class MapEditorPointer {
     return layer.items.find((i) => i.id === sel.itemId) ?? null;
   }
 
+  /** Whether a press at a point takes hold of a corner of the picture picked, or of an anchor of the curve. */
+  holdsHandleAt(pos: ScenePoint): boolean {
+    const image = this.selectedImageItem();
+    if (image && imageHandleAt(image, pos.x, pos.y) !== -1) return true;
+    const curve = this.selectedCurveItem();
+    return curve !== null && curveAnchorAt(curve, pos.x, pos.y) !== -1;
+  }
+
   /** The curve picked with the select tool, whose anchors can be dragged; null otherwise. */
   selectedCurveItem(): ShapeItem | null {
     if (this.state.tool() !== 'select') return null;

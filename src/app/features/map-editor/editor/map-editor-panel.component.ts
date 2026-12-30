@@ -1,4 +1,4 @@
-import { NgClass, PercentPipe } from '@angular/common';
+import { PercentPipe } from '@angular/common';
 import {
   afterNextRender,
   ChangeDetectionStrategy,
@@ -9,6 +9,7 @@ import {
   ElementRef,
   inject,
   signal,
+  untracked,
   viewChild,
 } from '@angular/core';
 import { FormsModule } from '@angular/forms';
@@ -21,7 +22,6 @@ import { ModalService } from '@axe/application/ui/modal.service';
 import { PanelService } from '@axe/application/ui/panel.service';
 import { ShortcutScopeService } from '@axe/application/ui/shortcut-scope.service';
 import { transientSignal } from '@axe/application/ui/transient-signal';
-import { ViewportService } from '@axe/application/ui/viewport.service';
 import { capturePointer, releasePointer } from '@axe/core/input/pointer-capture';
 import { isTypingTarget } from '@axe/core/input/typing-target';
 import { ImageStorage } from '@axe/core/storage/image-storage';
@@ -43,6 +43,7 @@ import {
 import { guessLineWidth, useTextMeasurer } from '@axe/domain/map-editor/scene-geometry';
 import { removeText, updateText } from '@axe/domain/map-editor/scene-ops';
 import { regularPolygonPoints, starPoints } from '@axe/domain/map-editor/shape-points';
+import type { MapSpot } from '@axe/domain/map-editor/thing-hands';
 import { GridType } from '@axe/domain/tabletop/game-table';
 import { GROUND_PAINT_LAYERS } from '@axe/domain/tabletop/ground/ground-chunk-data';
 import { FunctionApplyResult, MapEditorFilesService } from '@axe/features/map-editor/editor/map-editor-files.service';
@@ -52,6 +53,7 @@ import { MapEditorImageCache } from '@axe/features/map-editor/editor/map-editor-
 import { MapEditorLayerDrawerComponent } from '@axe/features/map-editor/editor/map-editor-layer-drawer.component';
 import { MapEditorPointer } from '@axe/features/map-editor/editor/map-editor-pointer';
 import { MapEditorSelectedItemComponent } from '@axe/features/map-editor/editor/map-editor-selected-item.component';
+import { MapEditorShelfComponent } from '@axe/features/map-editor/editor/map-editor-shelf.component';
 import { mapEditorKeyDown, mapEditorKeyUp } from '@axe/features/map-editor/editor/map-editor-shortcut';
 import { MapEditorStampPickerComponent } from '@axe/features/map-editor/editor/map-editor-stamp-picker.component';
 import {
@@ -65,6 +67,9 @@ import {
   MapEditorTextBoxEdit,
 } from '@axe/features/map-editor/editor/map-editor-text-box.component';
 import { MapEditorTexturePickerComponent } from '@axe/features/map-editor/editor/map-editor-texture-picker.component';
+import { MapEditorThingBarComponent } from '@axe/features/map-editor/editor/map-editor-thing-bar.component';
+import { type HandKeys, MapEditorThingHands } from '@axe/features/map-editor/editor/map-editor-thing-hands';
+import { MapEditorThings } from '@axe/features/map-editor/editor/map-editor-things';
 import {
   type EditorOverlay,
   type OverlayImage,
@@ -72,6 +77,7 @@ import {
   renderOverlay,
 } from '@axe/infrastructure/map-editor/render-overlay';
 import { renderScene } from '@axe/infrastructure/map-editor/render-scene';
+import { renderThingMarks, renderThings } from '@axe/infrastructure/map-editor/render-things';
 import { FileSelecterComponent } from '@axe/ui/components/file-selecter/file-selecter.component';
 import { askPanelNarrowBelow } from '@axe/ui/components/ui-panel/panel-body';
 import { KeepTouchDirective } from '@axe/ui/directives/keep-touch.directive';
@@ -99,18 +105,29 @@ export function buildShapeKindPoints(kind: ShapeGeneratorKind): string {
   return pairs.join(' ');
 }
 
+/** Tools of one kind of work, as one button of the rail. */
+interface ToolGroup {
+  readonly id: string;
+  readonly icon: string;
+  readonly labelKey: string;
+  readonly tools: readonly EditorTool[];
+}
+
 /** The least and the most the map is zoomed to. */
 const MIN_ZOOM = 0.25;
 const MAX_ZOOM = 3;
+/** How far a pointer goes, in pixels, before what it took off the shelf is carried rather than chosen. */
+const CARRIED_PX = 6;
+/** How far a notch of the wheel turns what is held, in degrees, and how much larger or smaller it makes it with Shift. */
+const WHEEL_TURN_DEG = 15;
+const WHEEL_SIZE_BY = 1.1;
 /** The margin round the map in the view, as the stage pads it. */
 const STAGE_MARGIN_PX = 40;
 /**
- * How wide the editor must be to stand its columns side by side, in px: the tools, the settings and
- * the layers as wide as they are drawn, and the map no less than 300 between them. Narrower, the
- * columns stand one under another. A phone's screen asks for no width, for there the settings and
- * the layers are drawers over the map, beside tools that stay in their column.
+ * How wide the editor must be for its tools, its shelf and its map to stand side by side, in px, the map no
+ * less than 380 of it. Narrower, as on a phone, the map is over the tools and the shelf under them.
  */
-const SIDE_BY_SIDE_FROM_PX = 70 + 230 + 210 + 300;
+const SIDE_BY_SIDE_FROM_PX = 68 + 244 + 380;
 
 const ERASER_SVG =
   '<svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">' +
@@ -183,11 +200,10 @@ export function lineKindSvgMarkup(kind: LineKind): string {
     '(keydown)': 'onKeyDown($event)',
     '(keyup)': 'onKeyUp($event)',
   },
-  providers: [MapEditorState, MapEditorFilesService],
+  providers: [MapEditorState, MapEditorThings, MapEditorFilesService],
   imports: [
     KeepTouchDirective,
     FormsModule,
-    NgClass,
     PercentPipe,
     TranslocoModule,
     MapEditorLayerDrawerComponent,
@@ -196,17 +212,16 @@ export function lineKindSvgMarkup(kind: LineKind): string {
     MapEditorTexturePickerComponent,
     MapEditorFunctionPaintComponent,
     MapEditorSelectedItemComponent,
+    MapEditorShelfComponent,
+    MapEditorThingBarComponent,
   ],
 })
 export class MapEditorPanelComponent {
   protected readonly state = inject(MapEditorState);
+  protected readonly things = inject(MapEditorThings);
   private readonly files = inject(MapEditorFilesService);
-  protected readonly isCompact = inject(ViewportService).isCompact;
-  protected readonly mobileDrawer = signal<'none' | 'props' | 'layers'>('none');
-
-  protected toggleMobileDrawer(drawer: 'props' | 'layers'): void {
-    this.mobileDrawer.update((current) => (current === drawer ? 'none' : drawer));
-  }
+  /** Whether the layers are laid open over the map, where the tool in hand has to do with them. */
+  protected readonly layersOpen = signal(true);
   private readonly panelService = inject(PanelService);
   private readonly imageStorage = inject(ImageStorage);
   private readonly rolePermission = inject(RolePermissionService);
@@ -221,8 +236,6 @@ export class MapEditorPanelComponent {
   private readonly board = viewChild<ElementRef<HTMLCanvasElement>>('board');
   private readonly fileInput = viewChild<ElementRef<HTMLInputElement>>('fileInput');
   private readonly stage = viewChild<ElementRef<HTMLDivElement>>('stage');
-
-  protected readonly settingsTool: ToolDef = { tool: 'settings', icon: 'settings', key: '' };
 
   protected readonly tools: ToolDef[] = [
     { tool: 'select', icon: '', key: 'V', svg: this.sanitizer.bypassSecurityTrustHtml(SELECT_SVG) },
@@ -250,6 +263,62 @@ export class MapEditorPanelComponent {
     },
     { tool: 'relief', icon: 'landscape', key: 'H' },
   ];
+
+  /** The tools as they stand on the rail, those of one kind of work together under one name. */
+  protected readonly toolGroups: readonly ToolGroup[] = [
+    { id: 'place', icon: 'chair', labelKey: 'feature.mapEditor.tools.select', tools: ['select'] },
+    {
+      id: 'floor',
+      icon: 'grid_on',
+      labelKey: 'feature.mapEditor.tools.floor',
+      tools: ['cellPaint', 'fill', 'cellErase'],
+    },
+    {
+      id: 'draw',
+      icon: 'draw',
+      labelKey: 'feature.mapEditor.tools.draw',
+      tools: ['line', 'shape', 'polygon', 'freehand', 'text', 'stamp', 'image'],
+    },
+    { id: 'relief', icon: 'landscape', labelKey: 'feature.mapEditor.tools.relief', tools: ['relief'] },
+    {
+      id: 'function',
+      icon: 'dashboard_customize',
+      labelKey: 'feature.mapEditor.tools.function',
+      tools: ['functionPaint', 'functionErase'],
+    },
+    { id: 'settings', icon: 'settings', labelKey: 'feature.mapEditor.tools.settings', tools: ['settings'] },
+  ];
+  /** The tool of each group last in hand, which the group's own button takes up again. */
+  private readonly lastOfGroup = new Map<string, EditorTool>();
+
+  protected readonly groupInHand = computed<ToolGroup>(
+    () => this.toolGroups.find(({ tools }) => tools.includes(this.state.tool())) ?? this.toolGroups[0]
+  );
+
+  /** The tools of the group in hand to choose among; none for a group of one, or whose own settings choose. */
+  protected readonly toolsOfGroup = computed<readonly ToolDef[]>(() => {
+    const { id, tools } = this.groupInHand();
+    if (id === 'function' || tools.length < 2) return [];
+    return tools.flatMap((tool) => this.tools.filter((def) => def.tool === tool));
+  });
+
+  /** Whether the layers have anything to do with the work in hand: what is set down on the map lies on none. */
+  protected readonly showsLayers = computed(
+    () => !['place', 'settings'].includes(this.groupInHand().id) || this.state.selection() !== null
+  );
+
+  protected readonly fileMenuOpen = signal(false);
+
+  protected takeUpGroup({ id, tools }: ToolGroup): void {
+    this.setTool(this.lastOfGroup.get(id) ?? tools[0]);
+  }
+
+  protected toolKeysOf({ tools }: ToolGroup): string {
+    return this.tools
+      .filter(({ tool }) => tools.includes(tool))
+      .map(({ key }) => key)
+      .join('・');
+  }
 
   protected readonly reliefKinds = RELIEF_BRUSH_KINDS;
   protected readonly reliefPaintLayers = GROUND_PAINT_LAYERS;
@@ -309,6 +378,11 @@ export class MapEditorPanelComponent {
     shapeLayerName: () => this.shapeLayerName(),
     stampLayerName: () => this.stampLayerName(),
   });
+
+  /** What a press, a drag and a release on the board do to the things set down on the map. */
+  private readonly hands = new MapEditorThingHands(this.things);
+  /** Whether a hand is carrying things or turning one, while which nothing is laid over them. */
+  protected readonly handling = signal(false);
 
   /**
    * The cell the pointer is over, which the view draws a marker on.
@@ -374,13 +448,15 @@ export class MapEditorPanelComponent {
   });
 
   constructor() {
-    askPanelNarrowBelow(() => (this.isCompact() ? 0 : SIDE_BY_SIDE_FROM_PX));
+    askPanelNarrowBelow(() => SIDE_BY_SIDE_FROM_PX);
     inject(ShortcutScopeService).hold('mapEditor', this.destroyRef);
     this.state.layerNameOf = (kind, role) =>
       this.t(role === undefined ? `feature.mapEditor.layers.kinds.${kind}` : functionRoleLabelKey(role));
     afterNextRender(() => {
+      void this.takeUpTable();
       this.fitToView(1);
       this.draw();
+      this.keepInView();
     });
     const stopMeasuring = useTextMeasurer((text, fontSize, bold, italic) => {
       const ctx = this.board()?.nativeElement.getContext('2d');
@@ -392,6 +468,7 @@ export class MapEditorPanelComponent {
       return width;
     });
     this.destroyRef.onDestroy(stopMeasuring);
+    this.destroyRef.onDestroy(() => this.following?.abort());
     queueMicrotask(() => (this.panelService.title = this.t('feature.mapEditor.title')));
     effect(() => {
       this.state.sceneTick();
@@ -399,6 +476,30 @@ export class MapEditorPanelComponent {
       this.draftTick();
       this.draw();
     });
+    // The things are taken in hand with the tool that picks: with any other tool, a press is for that.
+    effect(() => {
+      if (this.state.tool() !== 'select') untracked(() => this.hands.callOff());
+    });
+  }
+
+  /** Opens the editor on the table that is out, where nothing is begun in it, for a map to be mended rather than made anew. */
+  private async takeUpTable(): Promise<void> {
+    if (!this.state.isUntouched) return;
+    if ((await this.files.bringInTable(() => Promise.resolve(true))) === 'done') this.fitToView(1);
+  }
+
+  /** Whether the map is shown as large as the view holds it whole, until it is zoomed by hand. */
+  private fitting = true;
+
+  /** Fits the map to the view again as the view is made larger or smaller, as long as it is not zoomed by hand. */
+  private keepInView(): void {
+    const stage = this.stage()?.nativeElement;
+    if (!stage || typeof ResizeObserver === 'undefined') return;
+    const watch = new ResizeObserver(() => {
+      if (this.fitting) this.fitToView(1);
+    });
+    watch.observe(stage);
+    this.destroyRef.onDestroy(() => watch.disconnect());
   }
 
   private readonly draftSignal = signal(0);
@@ -451,7 +552,19 @@ export class MapEditorPanelComponent {
     perfCounters.bump(PERF_MAP_EDITOR_DRAW);
     const helpers = this.images.helpersFor(ctx);
     renderScene(ctx, scene, helpers, { hideTextId: this.editingText()?.itemId ?? undefined, drawFunctionLayers: true });
+    this.drawThings(ctx);
     this.drawOverlay(ctx);
+  }
+
+  /** Draws the things set down on the map over its floor, with what a hand has to do with them now. */
+  private drawThings(ctx: CanvasRenderingContext2D): void {
+    const { cellPx } = this.state.current;
+    const pictures = this.images.thingPictures;
+    renderThings(ctx, this.things.all(), cellPx, pictures);
+    const thing = this.things.inHand();
+    const stand = this.things.inHandAt();
+    const held = thing && stand ? { ...thing, ...stand, id: '' } : null;
+    renderThingMarks(ctx, { picked: this.things.picked(), held, band: this.hands.band() }, cellPx, pictures);
   }
 
   private drawOverlay(ctx: CanvasRenderingContext2D): void {
@@ -532,11 +645,87 @@ export class MapEditorPanelComponent {
     if (this.editingText()) this.commitTextEdit();
     this.pointer.cancelDraft();
     this.state.tool.set(tool);
+    this.lastOfGroup.set(this.groupInHand().id, tool);
   }
 
   protected setLineKind(kind: LineKind): void {
     this.pointer.cancelDraft();
     this.state.lineKind.set(kind);
+  }
+
+  /** Where a pointer is over the map, in cells. */
+  private toSpot(event: PointerEvent): MapSpot {
+    const { x, y } = this.toScene(event);
+    const { cellPx } = this.state.current;
+    return { x: x / cellPx, y: y / cellPx };
+  }
+
+  private keysOf(event: PointerEvent): HandKeys {
+    return { adding: event.shiftKey, free: event.altKey };
+  }
+
+  /**
+   * Follows a pointer that took a thing off the shelf until it is let go: carried over the map, the thing
+   * is set down there and the hand is empty again; let go where it was pressed, it stays in hand.
+   */
+  protected carryFromShelf(press: PointerEvent): void {
+    let carried = false;
+    this.follow(
+      press,
+      (event) => {
+        carried ||= Math.hypot(event.clientX - press.clientX, event.clientY - press.clientY) > CARRIED_PX;
+        if (carried) this.things.bring(this.isOverStage(event) ? this.toSpot(event) : null, event.altKey);
+      },
+      () => {
+        if (!carried) return;
+        this.things.setDown();
+        this.things.hold(null);
+      }
+    );
+  }
+
+  /** Turns the thing picked to face a pointer that took hold of its knob, until it is let go. */
+  protected turnByKnob(press: PointerEvent): void {
+    press.preventDefault();
+    this.handling.set(true);
+    this.follow(
+      press,
+      (event) => this.things.face(this.toSpot(event), event.altKey),
+      () => {
+        this.things.letGo();
+        this.handling.set(false);
+      }
+    );
+  }
+
+  /** What stops the pointer being followed that is followed now. */
+  private following: AbortController | null = null;
+
+  /** Tells of each move of a pointer anywhere on the page until it is let go, or taken away. */
+  private follow(press: PointerEvent, moved: (event: PointerEvent) => void, letGo: () => void): void {
+    const page = this.board()!.nativeElement.ownerDocument;
+    this.following?.abort();
+    const ends = new AbortController();
+    this.following = ends;
+    const only = (heard: (event: PointerEvent) => void) => (event: PointerEvent) => {
+      if (event.pointerId === press.pointerId) heard(event);
+    };
+    const end = only((event) => {
+      ends.abort();
+      if (event.type === 'pointerup') moved(event);
+      letGo();
+    });
+    page.addEventListener('pointermove', only(moved), { signal: ends.signal });
+    page.addEventListener('pointerup', end, { signal: ends.signal });
+    page.addEventListener('pointercancel', end, { signal: ends.signal });
+  }
+
+  /** Whether a pointer is over the part of the map in view, rather than over what stands beside it. */
+  private isOverStage(event: PointerEvent): boolean {
+    const box = this.stage()?.nativeElement.getBoundingClientRect();
+    if (!box) return false;
+    const { clientX: x, clientY: y } = event;
+    return x >= box.left && x <= box.right && y >= box.top && y <= box.bottom;
   }
 
   private toScene(event: PointerEvent): { x: number; y: number } {
@@ -561,7 +750,18 @@ export class MapEditorPanelComponent {
       return;
     }
     capturePointer(canvas, event.pointerId);
+    if (this.state.tool() === 'select' && this.pressThings(event)) return;
     this.pointer.down(this.toScene(event));
+  }
+
+  /** Whether a press with the tool that picks is for the things on the map, rather than for what is drawn on its floor. */
+  private pressThings(event: PointerEvent): boolean {
+    const { x, y } = this.toScene(event);
+    const drawn = () => this.state.hitTest(x, y) !== null || this.pointer.holdsHandleAt({ x, y });
+    if (!this.hands.down(this.toSpot(event), this.keysOf(event), drawn)) return false;
+    this.state.selection.set(null);
+    this.handling.set(true);
+    return true;
   }
 
   protected onPointerMove(event: PointerEvent): void {
@@ -579,6 +779,7 @@ export class MapEditorPanelComponent {
     const pos = this.toScene(event);
     const scene = this.state.current;
     this.cursorCell.set(pointToCell(scene.gridType, pos.x, pos.y, scene.cellPx));
+    if (this.state.tool() === 'select' && this.hands.move(this.toSpot(event), this.keysOf(event))) return;
     this.pointer.move(pos);
   }
 
@@ -589,6 +790,10 @@ export class MapEditorPanelComponent {
       this.gesture.panLast = null;
       return;
     }
+    this.handling.set(false);
+    // What was held by a finger goes back once it is set down, for the next touch to take hold of things again.
+    if (event.pointerType === 'touch' && this.things.inHand()) this.things.hold(null);
+    if (this.hands.up()) return;
     this.pointer.up();
   }
 
@@ -666,7 +871,7 @@ export class MapEditorPanelComponent {
   }
 
   protected deleteSelection(): void {
-    if (!this.state.selection()) return;
+    if (this.things.remove() || !this.state.selection()) return;
     this.state.deleteSelection();
     this.bumpDraft();
   }
@@ -746,7 +951,9 @@ export class MapEditorPanelComponent {
       chord: event.ctrlKey || event.metaKey,
       shift: event.shiftKey,
       alt: event.altKey,
-      hasSelection: this.state.selection() !== null,
+      hasSelection: this.state.selection() !== null || this.things.picked().length > 0,
+      hasThings: this.things.picked().length > 0,
+      holdsThing: this.things.inHand() !== null,
       toolKeys: this.toolKeys,
     });
     if (!action) return;
@@ -763,10 +970,27 @@ export class MapEditorPanelComponent {
         this.state.redo();
         return;
       case 'deleteSelection':
-        this.state.deleteSelection();
-        this.bumpDraft();
+        this.deleteSelection();
+        return;
+      case 'copyThings':
+        this.things.copy();
+        return;
+      case 'groupThings':
+        this.things.toggleGroup();
+        return;
+      case 'pickAllThings':
+        this.setTool('select');
+        this.things.pickAll();
+        return;
+      case 'turnThings':
+        this.things.turn(action.by ?? 0);
+        return;
+      case 'nudgeThings':
+        this.things.nudge(action.x ?? 0, action.y ?? 0);
         return;
       case 'cancelDraft':
+        this.fileMenuOpen.set(false);
+        this.hands.callOff();
         this.pointer.cancelDraft();
         this.cancelTextEdit();
         return;
@@ -784,6 +1008,13 @@ export class MapEditorPanelComponent {
   }
 
   protected onWheel(event: WheelEvent): void {
+    if (this.things.inHand() && !event.ctrlKey && !event.metaKey) {
+      event.preventDefault();
+      const by = event.deltaY < 0 || event.deltaX < 0 ? -1 : 1;
+      if (event.shiftKey) this.things.resize(by < 0 ? WHEEL_SIZE_BY : 1 / WHEEL_SIZE_BY);
+      else this.things.turn(by * WHEEL_TURN_DEG);
+      return;
+    }
     if (!(event.ctrlKey || event.metaKey)) return;
     event.preventDefault();
     const before = this.state.zoom();
@@ -810,7 +1041,8 @@ export class MapEditorPanelComponent {
     container.scrollTop = offsetY + sceneY * after - (event.clientY - containerRect.top);
   }
 
-  private applyZoom(z: number): void {
+  private applyZoom(z: number, fitting = false): void {
+    this.fitting = fitting;
     this.state.zoom.set(z);
     this.draftSignal.update((v) => v + 1);
   }
@@ -853,16 +1085,13 @@ export class MapEditorPanelComponent {
   }
 
   protected zoomIn(): void {
-    this.state.zoom.update((z) => Math.min(MAX_ZOOM, z + 0.25));
-    this.draftSignal.update((v) => v + 1);
+    this.applyZoom(Math.min(MAX_ZOOM, this.state.zoom() + 0.25));
   }
   protected zoomOut(): void {
-    this.state.zoom.update((z) => Math.max(MIN_ZOOM, z - 0.25));
-    this.draftSignal.update((v) => v + 1);
+    this.applyZoom(Math.max(MIN_ZOOM, this.state.zoom() - 0.25));
   }
   protected zoomReset(): void {
-    this.state.zoom.set(1);
-    this.draftSignal.update((v) => v + 1);
+    this.applyZoom(1);
   }
 
   /**
@@ -878,7 +1107,7 @@ export class MapEditorPanelComponent {
     if (roomX <= 0 || roomY <= 0) return;
     const scene = this.state.current;
     const fit = Math.min(roomX / sceneWidthPx(scene), roomY / sceneHeightPx(scene));
-    this.applyZoom(clamp(fit, MIN_ZOOM, most));
+    this.applyZoom(clamp(fit, MIN_ZOOM, most), true);
   }
 
   protected onResizeCols(value: number): void {
@@ -917,10 +1146,12 @@ export class MapEditorPanelComponent {
   }
 
   protected async save(): Promise<void> {
+    this.fileMenuOpen.set(false);
     await this.files.download();
   }
 
   protected triggerLoad(): void {
+    this.fileMenuOpen.set(false);
     this.fileInput()?.nativeElement.click();
   }
 
@@ -934,6 +1165,7 @@ export class MapEditorPanelComponent {
   }
 
   protected async saveImage(): Promise<void> {
+    this.fileMenuOpen.set(false);
     if (this.busy()) return;
     this.busy.set(true);
     try {
@@ -948,6 +1180,7 @@ export class MapEditorPanelComponent {
 
   /** Brings the table that is out into the editor, once the user agrees to lose what is drawn. */
   protected async importTable(): Promise<void> {
+    this.fileMenuOpen.set(false);
     if (this.busy()) return;
     const result = await this.files.bringInTable(() =>
       this.confirm.ask(this.t('feature.mapEditor.actions.importTableConfirm'))
@@ -971,7 +1204,32 @@ export class MapEditorPanelComponent {
     return result === 'done';
   }
 
+  /** Begins a new map, once the user agrees to lose what is drawn. */
+  protected async newMap(): Promise<void> {
+    this.fileMenuOpen.set(false);
+    if (!this.state.isUntouched && !(await this.confirm.ask(this.t('feature.mapEditor.actions.newMapConfirm')))) return;
+    const { cols, rows, cellPx } = this.state.current;
+    this.state.newScene(cols, rows, cellPx, 'transparent');
+    this.fitToView(1);
+  }
+
+  /** Puts the map out on the table: what stands on it, what is painted for what it does, and its floor where it changed. */
+  protected async putOut(): Promise<void> {
+    if (this.busy()) return;
+    this.busy.set(true);
+    try {
+      if (this.reportFunctionApply(await this.files.putOut(this.exportScale()))) {
+        this.notice.show(this.t('feature.mapEditor.actions.putOutDone'));
+      }
+    } catch {
+      this.errorNotice.show(this.t('feature.mapEditor.actions.exportError'));
+    } finally {
+      this.busy.set(false);
+    }
+  }
+
   protected async applyFunctionsOnly(): Promise<void> {
+    this.fileMenuOpen.set(false);
     if (this.busy()) return;
     this.busy.set(true);
     try {
@@ -984,6 +1242,7 @@ export class MapEditorPanelComponent {
   }
 
   protected async setAsTable(): Promise<void> {
+    this.fileMenuOpen.set(false);
     if (this.busy()) return;
     this.busy.set(true);
     try {

@@ -1,0 +1,180 @@
+import type { SceneThing } from '@axe/domain/map-editor/scene-things';
+import { isWall } from '@axe/domain/map-editor/thing-catalogue';
+import { DoorStyle } from '@axe/domain/tabletop/terrain';
+
+/** The pictures the things of a map are drawn by from straight above, null for one that is not to hand yet or at all. */
+export interface ThingPictures {
+  /** A model as it looks from above, as wide and deep as it stands. */
+  modelTop(model: string): CanvasImageSource | null;
+  /** A picture held in the room, by its identifier. */
+  picture(identifier: string): CanvasImageSource | null;
+}
+
+/** What a hand has to do with the things of a map now, drawn over them. */
+export interface ThingMarks {
+  readonly picked: readonly SceneThing[];
+  /** What is held to be set down, where it would come to stand; null while it is off the board. */
+  readonly held: SceneThing | null;
+  /** The box being drawn over the things to pick, corner to corner, in cells. */
+  readonly band: { readonly from: { x: number; y: number }; readonly to: { x: number; y: number } } | null;
+}
+
+/** Where the light falls from over a map seen from above, as over the table: shadows lie to the north-east. */
+const SHADOW_WAY = { x: 0.5, y: -0.55 };
+/** How far a shadow reaches for each cell a thing is tall, and how far at most, in cells. */
+const SHADOW_REACH = 0.16;
+const LONGEST_SHADOW = 0.45;
+const SHADOW_ALPHA = 0.32;
+/** How many pixels across the silhouettes shadows are drawn by are kept at. */
+const SHADOW_PX = 96;
+
+const WALL_FILL = '#77736b';
+const WALL_EDGE = '#4a4741';
+const DOOR_FILL = '#8a5a2f';
+const PLAIN_FILL = '#a59f92';
+const GLASS_FILL = 'rgba(150, 200, 240, 0.35)';
+const NAME_FILL = '#20242b';
+const MARK = '#4aa0ff';
+const HELD_ALPHA = 0.7;
+
+const silhouettes = new WeakMap<object, HTMLCanvasElement | null>();
+
+/** The outline of a picture filled in black, which its shadow is drawn by; made once for each picture. */
+function silhouetteOf(picture: CanvasImageSource): HTMLCanvasElement | null {
+  const known = silhouettes.get(picture);
+  if (known !== undefined) return known;
+  const canvas = document.createElement('canvas');
+  canvas.width = SHADOW_PX;
+  canvas.height = SHADOW_PX;
+  const ctx = canvas.getContext('2d');
+  if (ctx) {
+    ctx.drawImage(picture, 0, 0, SHADOW_PX, SHADOW_PX);
+    ctx.globalCompositeOperation = 'source-in';
+    ctx.fillStyle = '#000';
+    ctx.fillRect(0, 0, SHADOW_PX, SHADOW_PX);
+  }
+  const made = ctx ? canvas : null;
+  silhouettes.set(picture, made);
+  return made;
+}
+
+/** The things of a map in the order they are drawn in: the higher one reaches the later, so a crown lies over what is under it. */
+export function drawnOrder(things: readonly SceneThing[]): SceneThing[] {
+  const top = ({ lift, look }: SceneThing) => lift + look.height;
+  return [...things].sort((a, b) => top(a) - top(b));
+}
+
+/**
+ * Draws the things of a map as they look from straight above: one drawn as a model by its picture with
+ * its shadow, a block by the picture on its top, and what has neither as a plain shape with its name.
+ */
+export function renderThings(
+  ctx: CanvasRenderingContext2D,
+  things: readonly SceneThing[],
+  cellPx: number,
+  pictures: ThingPictures
+): void {
+  for (const thing of drawnOrder(things)) drawThing(ctx, thing, cellPx, pictures);
+}
+
+/** Runs a drawing about the middle of a thing, turned as the thing is, in map pixels. */
+function about(ctx: CanvasRenderingContext2D, thing: SceneThing, cellPx: number, draw: () => void, x = 0, y = 0): void {
+  ctx.save();
+  ctx.translate((thing.x + x) * cellPx, (thing.y + y) * cellPx);
+  ctx.rotate((thing.turn * Math.PI) / 180);
+  draw();
+  ctx.restore();
+}
+
+function drawThing(ctx: CanvasRenderingContext2D, thing: SceneThing, cellPx: number, pictures: ThingPictures): void {
+  const { look } = thing;
+  const width = thing.width * cellPx;
+  const depth = thing.depth * cellPx;
+  const top = look.model ? pictures.modelTop(look.model) : null;
+  if (top) {
+    const shadow = look.height > 0 ? silhouetteOf(top) : null;
+    if (shadow) {
+      const reach = Math.min(LONGEST_SHADOW, look.height * SHADOW_REACH);
+      const lay = () => {
+        ctx.globalAlpha *= SHADOW_ALPHA;
+        ctx.drawImage(shadow, -width / 2, -depth / 2, width, depth);
+      };
+      about(ctx, thing, cellPx, lay, SHADOW_WAY.x * reach, SHADOW_WAY.y * reach);
+    }
+    about(ctx, thing, cellPx, () => ctx.drawImage(top, -width / 2, -depth / 2, width, depth));
+    return;
+  }
+  const face = look.model ? '' : look.images.top || look.images.floor || look.images.wall;
+  const picture = face ? pictures.picture(face) : null;
+  about(ctx, thing, cellPx, () => {
+    if (picture) ctx.drawImage(picture, -width / 2, -depth / 2, width, depth);
+    else drawPlain(ctx, thing, width, depth, cellPx, face !== '');
+  });
+}
+
+/** Draws a thing there is no picture for: a wall as stone, a door as wood across its gap, anything else named. */
+function drawPlain(
+  ctx: CanvasRenderingContext2D,
+  thing: SceneThing,
+  width: number,
+  depth: number,
+  cellPx: number,
+  awaited: boolean
+): void {
+  const { look } = thing;
+  const isDoor = look.doorStyle !== DoorStyle.NONE;
+  const wall = isWall(thing);
+  const glass = !look.model && !awaited && !isDoor;
+  ctx.lineWidth = Math.max(1, cellPx / 24);
+  ctx.strokeStyle = WALL_EDGE;
+  ctx.fillStyle = isDoor ? DOOR_FILL : glass ? GLASS_FILL : wall ? WALL_FILL : PLAIN_FILL;
+  if (look.wallLook === 'arch') ctx.globalAlpha *= 0.45;
+  ctx.fillRect(-width / 2, -depth / 2, width, depth);
+  ctx.strokeRect(-width / 2, -depth / 2, width, depth);
+  if (wall || isDoor || glass || !look.name) return;
+  ctx.fillStyle = NAME_FILL;
+  ctx.font = `${Math.max(8, Math.round(cellPx / 5))}px sans-serif`;
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillText(look.name, 0, 0, Math.max(width, cellPx) * 0.9);
+}
+
+/** Draws what a hand has to do with the things of a map: those picked outlined, the one held, and the box being drawn. */
+export function renderThingMarks(
+  ctx: CanvasRenderingContext2D,
+  marks: ThingMarks,
+  cellPx: number,
+  pictures: ThingPictures
+): void {
+  const { picked, held, band } = marks;
+  if (held) {
+    ctx.save();
+    ctx.globalAlpha = HELD_ALPHA;
+    drawThing(ctx, held, cellPx, pictures);
+    ctx.restore();
+  }
+  ctx.save();
+  ctx.strokeStyle = MARK;
+  ctx.lineWidth = Math.max(1.5, cellPx / 24);
+  for (const thing of held ? [...picked, held] : picked) {
+    const width = thing.width * cellPx + ctx.lineWidth * 2;
+    const depth = thing.depth * cellPx + ctx.lineWidth * 2;
+    about(ctx, thing, cellPx, () => {
+      ctx.strokeRect(-width / 2, -depth / 2, width, depth);
+      // A thing's front is the side it is seen from, which a map from above does not show by itself.
+      ctx.beginPath();
+      ctx.moveTo(-cellPx * 0.12, depth / 2);
+      ctx.lineTo(0, depth / 2 + cellPx * 0.14);
+      ctx.lineTo(cellPx * 0.12, depth / 2);
+      ctx.stroke();
+    });
+  }
+  if (band) {
+    const { from, to } = band;
+    ctx.fillStyle = 'rgba(74, 160, 255, 0.16)';
+    const box = [from.x * cellPx, from.y * cellPx, (to.x - from.x) * cellPx, (to.y - from.y) * cellPx] as const;
+    ctx.fillRect(...box);
+    ctx.strokeRect(...box);
+  }
+  ctx.restore();
+}

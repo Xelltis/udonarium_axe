@@ -1,5 +1,5 @@
 import { clamp } from '@axe/core/util/clamp';
-import { CellRect, rectCells } from '@axe/domain/tabletop/cell-rectangles';
+import { CellRect } from '@axe/domain/tabletop/cell-rectangles';
 import { GroundChunkData } from '@axe/domain/tabletop/ground/ground-chunk-data';
 import {
   asHazardExtraCost,
@@ -885,36 +885,6 @@ export function waterFlowDirectionOf(value: unknown): number {
   return Math.round(flowDirectionOf(value)) % 360;
 }
 
-/** A block as far as stacking cares: the cells it covers, the altitude it is laid by and its height in cells. */
-type StandingBlock = CellRect & { spec: { altitude: number; height: number } };
-
-/**
- * How many cells up each block starts, given the blocks stacked beneath it, in the same order as
- * the blocks were given.
- *
- * Blocks are laid from the ground up, lowest altitude first and in the order given where two are
- * level, so a wall laid over a wall starts where the one below leaves off. A block spanning cells
- * of unequal standing starts on the tallest stack under any of them, since a wall cannot begin at
- * two heights at once.
- */
-export function terrainStackLevels(blocks: readonly StandingBlock[]): number[] {
-  const order = blocks
-    .map((_, index) => index)
-    .sort((a, b) => blocks[a].spec.altitude - blocks[b].spec.altitude || a - b);
-  const standing = new Map<string, number>();
-  const levels = new Array<number>(blocks.length).fill(0);
-  for (const index of order) {
-    const block = blocks[index];
-    const cells = rectCells(block);
-    let level = 0;
-    for (const key of cells) level = Math.max(level, standing.get(key) ?? 0);
-    levels[index] = level;
-    const tall = Math.max(0, Math.round(block.spec.height));
-    for (const key of cells) standing.set(key, level + tall);
-  }
-  return levels;
-}
-
 /** The look a spec stands for, so that two alike share one layer. */
 export function lookKey(spec: unknown): string {
   return JSON.stringify(spec);
@@ -936,7 +906,6 @@ export interface BlockChange<T extends CellRect> {
   remove: T[];
 }
 
-/** What has to change on the table for it to match what was painted. */
 /**
  * What has to be done to blocks known one by one, by the block each is on the table: one that changed
  * is dressed and moved where it is rather than built again, so that whatever hangs on it stays on it.
@@ -948,6 +917,7 @@ export interface KnownBlocksPlan {
   readonly remove: readonly string[];
 }
 
+/** What has to change on the table for it to match what was painted. */
 export interface FunctionPaintPlan {
   /**
    * Every cell the table should be closed on, which replaces whatever it held before.

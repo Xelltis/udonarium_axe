@@ -4,60 +4,210 @@
   </div>
 } @else {
   <div
-    class="text-ui-text narrow:grid-cols-1 narrow:grid-rows-[auto_auto_minmax(10rem,1fr)_auto_auto] relative grid h-full grid-cols-[70px_230px_1fr_210px] grid-rows-[1fr_auto] text-[12px]"
-    [ngClass]="isCompact() ? 'grid-cols-[70px_1fr]!' : ''"
+    class="text-ui-text narrow:grid-cols-1 narrow:grid-rows-[auto_minmax(0,1fr)_auto_auto] relative grid h-full grid-cols-[68px_244px_minmax(0,1fr)] grid-rows-[auto_minmax(0,1fr)] text-[12px]"
   >
     <div
       data-panel-ground
-      class="bg-ui-panel border-ui-border-panel narrow:row-span-1 narrow:flex-row narrow:flex-wrap narrow:border-r-0 narrow:border-b row-span-2 flex flex-col gap-1 border-r border-solid p-1"
+      class="bg-ui-panel border-ui-border-panel relative z-20 col-span-full flex items-center gap-1.5 border-b border-solid px-2 py-1.5 whitespace-nowrap"
     >
       <button
-        class="hover:bg-ui-hover rounded-ui-sm narrow:w-15 flex w-full flex-col items-center gap-0.5 border border-solid px-0 py-1"
-        [class.bg-ui-accent-bg]="state.tool() === settingsTool.tool"
-        [class.text-ui-accent]="state.tool() === settingsTool.tool"
-        [class.border-ui-accent]="state.tool() === settingsTool.tool"
-        [class.border-transparent]="state.tool() !== settingsTool.tool"
-        [title]="'feature.mapEditor.tools.settings' | transloco"
-        (click)="setTool(settingsTool.tool)"
+        class="hover:bg-ui-hover rounded-ui-sm inline-flex size-8 shrink-0 items-center justify-center disabled:opacity-40"
+        [disabled]="!state.canUndo()"
+        [title]="'feature.mapEditor.actions.undo' | transloco"
+        (click)="state.undo()"
       >
-        <i class="material-icons text-[18px]!">{{ settingsTool.icon }}</i>
-        <span class="text-[10px]/tight" [class.whitespace-nowrap]="isCompact()">{{
-          'feature.mapEditor.tools.settings' | transloco
-        }}</span>
+        <i class="material-icons text-[18px]!">undo</i>
       </button>
-      <div class="bg-ui-border-panel narrow:hidden mx-1 my-0.5 h-px"></div>
-      @for (def of tools; track def.tool) {
+      <button
+        class="hover:bg-ui-hover rounded-ui-sm inline-flex size-8 shrink-0 items-center justify-center disabled:opacity-40"
+        [disabled]="!state.canRedo()"
+        [title]="'feature.mapEditor.actions.redo' | transloco"
+        (click)="state.redo()"
+      >
+        <i class="material-icons text-[18px]!">redo</i>
+      </button>
+      <button
+        class="hover:bg-ui-hover rounded-ui-sm inline-flex size-8 shrink-0 items-center justify-center disabled:opacity-40"
+        [disabled]="!state.selection() && things.picked().length < 1"
+        [title]="'feature.mapEditor.layers.delete' | transloco"
+        (click)="deleteSelection()"
+      >
+        <i class="material-icons text-[18px]!">delete</i>
+      </button>
+      <div class="bg-ui-border-panel mx-1 h-5 w-px shrink-0"></div>
+      <button
+        class="hover:bg-ui-hover rounded-ui-sm narrow:hidden inline-flex size-8 shrink-0 items-center justify-center"
+        [title]="'feature.mapEditor.actions.zoomOut' | transloco"
+        (click)="zoomOut()"
+      >
+        <i class="material-icons text-[18px]!">zoom_out</i>
+      </button>
+      <button
+        class="hover:bg-ui-hover rounded-ui-sm narrow:hidden min-w-12 p-1 tabular-nums"
+        [title]="'feature.mapEditor.actions.zoomReset' | transloco"
+        (click)="zoomReset()"
+      >
+        {{ zoomPercent() }}%
+      </button>
+      <button
+        class="hover:bg-ui-hover rounded-ui-sm narrow:hidden inline-flex size-8 shrink-0 items-center justify-center"
+        [title]="'feature.mapEditor.actions.zoomIn' | transloco"
+        (click)="zoomIn()"
+      >
+        <i class="material-icons text-[18px]!">zoom_in</i>
+      </button>
+      <button
+        class="hover:bg-ui-hover rounded-ui-sm inline-flex size-8 shrink-0 items-center justify-center"
+        data-testid="map-editor-zoom-fit"
+        [title]="'feature.mapEditor.actions.zoomFit' | transloco"
+        (click)="fitToView()"
+      >
+        <i class="material-icons text-[18px]!">fit_screen</i>
+      </button>
+      <span class="text-ui-muted narrow:hidden ml-1 tabular-nums">{{ sceneInfo().cols }}×{{ sceneInfo().rows }}</span>
+      @if (cursorCell(); as c) {
+        <span class="text-ui-dim narrow:hidden tabular-nums" data-testid="map-editor-cursor-cell">{{
+          'feature.mapEditor.status.cell' | transloco: { col: c.col, row: c.row }
+        }}</span>
+      }
+
+      <div class="ml-auto flex items-center gap-1.5">
+        @if (showsLayers()) {
+          <button
+            class="hover:bg-ui-hover rounded-ui-sm inline-flex size-8 shrink-0 items-center justify-center"
+            data-testid="map-editor-layers-toggle"
+            [class.bg-ui-accent-bg]="layersOpen()"
+            [class.text-ui-accent]="layersOpen()"
+            [attr.aria-pressed]="layersOpen()"
+            [title]="'feature.mapEditor.layers.title' | transloco"
+            (click)="layersOpen.set(!layersOpen())"
+          >
+            <i class="material-icons text-[18px]!">layers</i>
+          </button>
+        }
         <button
-          class="hover:bg-ui-hover rounded-ui-sm narrow:w-15 flex w-full flex-col items-center gap-0.5 border border-solid px-0 py-1"
-          [class.bg-ui-accent-bg]="isToolInHand(def)"
-          [class.text-ui-accent]="isToolInHand(def)"
-          [class.border-ui-accent]="isToolInHand(def)"
-          [class.border-transparent]="!isToolInHand(def)"
-          [title]="(toolLabelKey(def) | transloco) + ' (' + def.key + ')'"
-          (click)="setTool(def.tool)"
+          class="bg-ui-input hover:bg-ui-hover rounded-ui-sm inline-flex items-center gap-1 px-2.5 py-1.5"
+          data-testid="map-editor-file-menu"
+          [attr.aria-expanded]="fileMenuOpen()"
+          (click)="fileMenuOpen.set(!fileMenuOpen())"
         >
-          @if (def.svg) {
-            <span class="flex size-4.5 items-center justify-center" [innerHTML]="def.svg"></span>
-          } @else {
-            <i class="material-icons text-[18px]!">{{ def.icon }}</i>
-          }
-          <span class="text-[10px]/tight" [class.whitespace-nowrap]="isCompact()">{{
-            toolLabelKey(def) | transloco
-          }}</span>
+          {{ 'feature.mapEditor.actions.file' | transloco }}
+          <i class="material-icons text-[16px]!" aria-hidden="true">expand_more</i>
+        </button>
+        <button
+          class="bg-ui-accent-bg text-ui-accent rounded-ui-sm px-3 py-1.5 font-semibold disabled:opacity-40"
+          data-testid="map-editor-put-out"
+          [disabled]="busy()"
+          [title]="'feature.mapEditor.actions.putOutHint' | transloco"
+          (click)="putOut()"
+        >
+          {{ 'feature.mapEditor.actions.putOut' | transloco }}
+        </button>
+      </div>
+      <input #fileInput class="hidden" type="file" accept=".json,.zip" (change)="onFileSelected($event)" />
+      @if (fileMenuOpen()) {
+        <div class="fixed inset-0 z-10" (click)="fileMenuOpen.set(false)"></div>
+        <div
+          class="bg-ui-elevated border-ui-border-panel rounded-ui shadow-ui-lg [&>button]:rounded-ui-sm [&>button]:hover:bg-ui-hover absolute top-full right-2 z-20 mt-1 flex w-max max-w-[92%] flex-col border border-solid p-1 text-[13px] whitespace-normal [&>button]:px-3 [&>button]:py-1.5 [&>button]:text-left [&>button]:disabled:opacity-40"
+          role="menu"
+        >
+          <button role="menuitem" (click)="newMap()">{{ 'feature.mapEditor.actions.newMap' | transloco }}</button>
+          <button
+            role="menuitem"
+            [disabled]="busy()"
+            [title]="'feature.mapEditor.actions.importTableHint' | transloco"
+            (click)="importTable()"
+          >
+            {{ 'feature.mapEditor.actions.importTable' | transloco }}
+          </button>
+          <button role="menuitem" (click)="triggerLoad()">{{ 'feature.mapEditor.actions.load' | transloco }}</button>
+          <button role="menuitem" (click)="save()">{{ 'feature.mapEditor.actions.save' | transloco }}</button>
+          <span class="border-ui-border-panel my-1 border-0 border-t border-solid"></span>
+          <label class="text-ui-muted flex items-center justify-between gap-3 px-3 py-1">
+            {{ 'feature.mapEditor.actions.exportScale' | transloco }}
+            <select
+              class="bg-ui-input rounded-ui-sm p-1"
+              [ngModel]="exportScale()"
+              (ngModelChange)="exportScale.set($event)"
+            >
+              <option [ngValue]="1">1x</option>
+              <option [ngValue]="2">2x</option>
+            </select>
+          </label>
+          <button role="menuitem" [disabled]="busy()" (click)="saveImage()">
+            {{ 'feature.mapEditor.actions.saveImage' | transloco }}
+          </button>
+          <button
+            role="menuitem"
+            [disabled]="busy()"
+            [title]="'feature.mapEditor.actions.applyFunctionsHint' | transloco"
+            (click)="applyFunctionsOnly()"
+          >
+            {{ 'feature.mapEditor.actions.applyFunctions' | transloco }}
+          </button>
+          <button
+            role="menuitem"
+            [disabled]="busy()"
+            [title]="'feature.mapEditor.actions.setAsTableHint' | transloco"
+            (click)="setAsTable()"
+          >
+            {{ 'feature.mapEditor.actions.setAsTable' | transloco }}
+          </button>
+        </div>
+      }
+    </div>
+
+    <div
+      data-panel-ground
+      class="bg-ui-panel border-ui-border-panel narrow:order-2 narrow:flex-row narrow:border-r-0 narrow:border-t flex flex-col gap-1 border-r border-solid p-1.5"
+      role="toolbar"
+      data-testid="map-editor-rail"
+    >
+      @for (group of toolGroups; track group.id) {
+        <button
+          class="hover:bg-ui-hover rounded-ui-sm flex w-full min-w-0 flex-col items-center gap-0.5 border border-solid px-0 py-1.5"
+          [class.bg-ui-accent-bg]="groupInHand() === group"
+          [class.text-ui-accent]="groupInHand() === group"
+          [class.border-ui-accent]="groupInHand() === group"
+          [class.border-transparent]="groupInHand() !== group"
+          [attr.aria-pressed]="groupInHand() === group"
+          [attr.data-testid]="'map-editor-group-' + group.id"
+          [title]="(group.labelKey | transloco) + (toolKeysOf(group) ? ' (' + toolKeysOf(group) + ')' : '')"
+          (click)="takeUpGroup(group)"
+        >
+          <i class="material-icons text-[20px]!" aria-hidden="true">{{ group.icon }}</i>
+          <span class="max-w-full truncate text-[11px]/tight">{{ group.labelKey | transloco }}</span>
         </button>
       }
     </div>
 
-    @if (isCompact() && mobileDrawer() !== 'none') {
-      <div class="absolute inset-0 z-20" (click)="mobileDrawer.set('none')"></div>
-    }
-
     <div
-      [attr.data-panel-ground]="isCompact() ? null : ''"
-      class="bg-ui-panel border-ui-border-panel narrow:max-h-64 narrow:border-r-0 narrow:border-b flex flex-col gap-3 overflow-auto border-r border-solid p-2"
-      [ngClass]="isCompact() ? 'shadow-ui-lg absolute inset-y-0 left-17.5 z-30 w-[min(19rem,74vw)]' : ''"
-      [hidden]="isCompact() && mobileDrawer() !== 'props'"
+      data-panel-ground
+      class="bg-ui-panel border-ui-border-panel narrow:order-3 narrow:h-56 narrow:border-r-0 narrow:border-t flex min-h-0 flex-col gap-3 overflow-auto border-r border-solid p-2"
     >
+      @if (toolsOfGroup().length > 0) {
+        <div class="flex flex-wrap gap-1" role="group" data-testid="map-editor-tools">
+          @for (def of toolsOfGroup(); track def.tool) {
+            <button
+              class="hover:bg-ui-hover rounded-ui-sm inline-flex items-center gap-1 border border-solid px-1.5 py-1"
+              [class.bg-ui-accent-bg]="isToolInHand(def)"
+              [class.text-ui-accent]="isToolInHand(def)"
+              [class.border-ui-accent]="isToolInHand(def)"
+              [class.border-ui-border-panel]="!isToolInHand(def)"
+              [attr.aria-pressed]="isToolInHand(def)"
+              [title]="(toolLabelKey(def) | transloco) + ' (' + def.key + ')'"
+              (click)="setTool(def.tool)"
+            >
+              @if (def.svg) {
+                <span class="flex size-4 items-center justify-center" [innerHTML]="def.svg"></span>
+              } @else {
+                <i class="material-icons text-[16px]!" aria-hidden="true">{{ def.icon }}</i>
+              }
+              {{ toolLabelKey(def) | transloco }}
+            </button>
+          }
+        </div>
+      }
       @if (state.tool() === 'settings') {
         <div class="flex flex-col gap-1.5">
           <div class="font-semibold">{{ 'feature.mapEditor.props.mapSettings' | transloco }}</div>
@@ -549,238 +699,97 @@
       }
 
       @if (state.tool() === 'select') {
-        <map-editor-selected-item />
+        @if (state.selection()) {
+          <map-editor-selected-item />
+        } @else {
+          <map-editor-shelf (taken)="carryFromShelf($event)" />
+        }
       }
     </div>
 
-    <div
-      #stage
-      class="bg-ui-elevated relative overflow-auto"
-      (wheel)="onWheel($event)"
-      (mousedown)="$event.stopPropagation()"
-      appKeepTouch
-    >
-      <div class="grid size-max min-h-full min-w-full place-items-center p-10">
-        <div class="relative">
-          <canvas
-            #board
-            class="border-ui-border-panel shadow-ui-md block touch-none border border-solid"
-            [style.width.px]="widthPx() * state.zoom()"
-            [style.height.px]="heightPx() * state.zoom()"
-            [style.background]="canvasBackground()"
-            [style.cursor]="canvasCursor()"
-            (pointerdown)="onPointerDown($event)"
-            (pointermove)="onPointerMove($event)"
-            (pointerup)="onPointerUp($event)"
-            (pointerleave)="cursorCell.set(null)"
-            (dblclick)="onDoubleClick()"
-          ></canvas>
-          @if (editingText(); as editing) {
-            <map-editor-text-box
-              [editing]="editing"
-              (drafted)="textDraft.set($event)"
-              (committed)="commitTextEdit()"
-              (cancelled)="cancelTextEdit()"
-            />
-          }
-        </div>
-      </div>
-      @if (
-        draftCount() > 0 && (state.tool() === 'polygon' || (state.tool() === 'line' && state.lineKind() === 'polyline'))
-      ) {
+    <div class="narrow:order-1 relative min-h-0 min-w-0">
+      @if (showsLayers() && layersOpen()) {
         <div
-          class="bg-ui-panel border-ui-border-panel rounded-ui shadow-ui-md absolute top-2 left-1/2 z-10 flex -translate-x-1/2 items-center gap-2 border border-solid px-2 py-1"
+          class="border-ui-border-panel rounded-ui shadow-ui-md absolute top-2 right-2 z-10 flex max-h-[calc(100%-1rem)] w-54 flex-col overflow-hidden border border-solid"
         >
-          <span class="text-ui-muted">{{ 'feature.mapEditor.draft.hint' | transloco }}</span>
-          <button
-            class="bg-ui-accent-bg text-ui-accent rounded-ui-sm px-2 py-0.5 disabled:opacity-40"
-            [disabled]="!canFinishDraft()"
-            (click)="finishDraft()"
-          >
-            {{ 'feature.mapEditor.draft.finish' | transloco }}
-          </button>
-          <button class="bg-ui-input hover:bg-ui-hover rounded-ui-sm px-2 py-0.5" (click)="cancelDraft()">
-            {{ 'feature.mapEditor.draft.cancel' | transloco }}
-          </button>
+          <map-editor-layer-drawer [thumbnails]="layerThumbnails()" />
         </div>
       }
-      @if (editingText()) {
-        <div
-          class="bg-ui-panel border-ui-border-panel rounded-ui shadow-ui-md absolute bottom-2 left-1/2 z-20 flex -translate-x-1/2 items-center gap-2 border border-solid px-2 py-1"
-        >
-          <button class="bg-ui-accent-bg text-ui-accent rounded-ui-sm px-2 py-0.5" (click)="commitTextEdit()">
-            {{ 'feature.mapEditor.draft.finish' | transloco }}
-          </button>
-          <button class="bg-ui-input hover:bg-ui-hover rounded-ui-sm px-2 py-0.5" (click)="cancelTextEdit()">
-            {{ 'feature.mapEditor.draft.cancel' | transloco }}
-          </button>
-        </div>
-      }
-      @if (notice()) {
-        <div class="bg-ui-accent-bg text-ui-accent rounded-ui absolute top-2 left-2 px-3 py-1.5">{{ notice() }}</div>
-      }
-      @if (errorNotice()) {
-        <div class="rounded-ui absolute top-2 left-2 bg-(--ui-danger-bg) px-3 py-1.5 text-(--ui-danger)">
-          {{ errorNotice() }}
-        </div>
-      }
-    </div>
-
-    <map-editor-layer-drawer
-      [thumbnails]="layerThumbnails()"
-      [compact]="isCompact()"
-      [open]="mobileDrawer() === 'layers'"
-    />
-
-    <div
-      data-panel-ground
-      class="bg-ui-panel border-ui-border-panel narrow:col-span-1 col-span-3 flex items-center gap-x-2 gap-y-1 border-t border-solid px-2 py-1"
-      [ngClass]="isCompact() ? 'col-span-1! overflow-x-auto' : 'flex-wrap'"
-    >
-      @if (isCompact()) {
-        <button
-          class="hover:bg-ui-hover rounded-ui-sm inline-flex size-7 shrink-0 items-center justify-center"
-          [class.bg-ui-accent-bg]="mobileDrawer() === 'props'"
-          [title]="'feature.mapEditor.settings.title' | transloco"
-          (click)="toggleMobileDrawer('props')"
-        >
-          <i class="material-icons text-[16px]!">tune</i>
-        </button>
-        <button
-          class="hover:bg-ui-hover rounded-ui-sm inline-flex size-7 shrink-0 items-center justify-center"
-          [class.bg-ui-accent-bg]="mobileDrawer() === 'layers'"
-          [title]="'feature.mapEditor.layers.title' | transloco"
-          (click)="toggleMobileDrawer('layers')"
-        >
-          <i class="material-icons text-[16px]!">layers</i>
-        </button>
-        <div class="bg-ui-border-panel h-5 w-px shrink-0"></div>
-      }
-      <button
-        class="hover:bg-ui-hover rounded-ui-sm inline-flex size-7 items-center justify-center disabled:opacity-40"
-        [disabled]="!state.canUndo()"
-        [title]="'feature.mapEditor.actions.undo' | transloco"
-        (click)="state.undo()"
-      >
-        <i class="material-icons text-[16px]!">undo</i>
-      </button>
-      <button
-        class="hover:bg-ui-hover rounded-ui-sm inline-flex size-7 items-center justify-center disabled:opacity-40"
-        [disabled]="!state.canRedo()"
-        [title]="'feature.mapEditor.actions.redo' | transloco"
-        (click)="state.redo()"
-      >
-        <i class="material-icons text-[16px]!">redo</i>
-      </button>
-
-      <button
-        class="hover:bg-ui-hover rounded-ui-sm inline-flex size-7 items-center justify-center disabled:opacity-40"
-        [disabled]="!state.selection()"
-        [title]="'feature.mapEditor.layers.delete' | transloco"
-        (click)="deleteSelection()"
-      >
-        <i class="material-icons text-[16px]!">delete</i>
-      </button>
-
-      <div class="bg-ui-border-panel h-5 w-px"></div>
-
-      <button
-        class="hover:bg-ui-hover rounded-ui-sm inline-flex size-7 items-center justify-center"
-        [title]="'feature.mapEditor.actions.zoomOut' | transloco"
-        (click)="zoomOut()"
-      >
-        <i class="material-icons text-[16px]!">zoom_out</i>
-      </button>
-      <button
-        class="hover:bg-ui-hover rounded-ui-sm px-1"
-        [title]="'feature.mapEditor.actions.zoomReset' | transloco"
-        (click)="zoomReset()"
-      >
-        {{ zoomPercent() }}%
-      </button>
-      <button
-        class="hover:bg-ui-hover rounded-ui-sm inline-flex size-7 items-center justify-center"
-        [title]="'feature.mapEditor.actions.zoomIn' | transloco"
-        (click)="zoomIn()"
-      >
-        <i class="material-icons text-[16px]!">zoom_in</i>
-      </button>
-      <button
-        class="hover:bg-ui-hover rounded-ui-sm inline-flex size-7 items-center justify-center"
-        data-testid="map-editor-zoom-fit"
-        [title]="'feature.mapEditor.actions.zoomFit' | transloco"
-        (click)="fitToView()"
-      >
-        <i class="material-icons text-[16px]!">fit_screen</i>
-      </button>
-
-      <span class="text-ui-muted whitespace-nowrap tabular-nums"
-        >{{ sceneInfo().cols }}×{{ sceneInfo().rows }} / {{ sceneInfo().cellPx }}px</span
-      >
-      @if (cursorCell(); as c) {
-        <span class="text-ui-dim whitespace-nowrap tabular-nums" data-testid="map-editor-cursor-cell">{{
-          'feature.mapEditor.status.cell' | transloco: { col: c.col, row: c.row }
-        }}</span>
-      }
-
       <div
-        class="ml-auto flex items-center justify-end gap-1.5 [&>button]:whitespace-nowrap"
-        [class.flex-wrap]="!isCompact()"
+        #stage
+        class="bg-ui-elevated relative h-full overflow-auto"
+        (wheel)="onWheel($event)"
+        (mousedown)="$event.stopPropagation()"
+        appKeepTouch
       >
-        <button class="bg-ui-input hover:bg-ui-hover rounded-ui-sm px-2 py-1" (click)="save()">
-          {{ 'feature.mapEditor.actions.save' | transloco }}
-        </button>
-        <button class="bg-ui-input hover:bg-ui-hover rounded-ui-sm px-2 py-1" (click)="triggerLoad()">
-          {{ 'feature.mapEditor.actions.load' | transloco }}
-        </button>
-        <button
-          class="bg-ui-input hover:bg-ui-hover rounded-ui-sm px-2 py-1 disabled:opacity-40"
-          [disabled]="busy()"
-          [title]="'feature.mapEditor.actions.importTableHint' | transloco"
-          (click)="importTable()"
-        >
-          {{ 'feature.mapEditor.actions.importTable' | transloco }}
-        </button>
-        <input #fileInput class="hidden" type="file" accept=".json,.zip" (change)="onFileSelected($event)" />
-
-        <div class="bg-ui-border-panel h-5 w-px"></div>
-
-        <select
-          class="bg-ui-input rounded-ui-sm p-1"
-          [ngModel]="exportScale()"
-          (ngModelChange)="exportScale.set($event)"
-          [title]="'feature.mapEditor.actions.exportScale' | transloco"
-        >
-          <option [ngValue]="1">1x</option>
-          <option [ngValue]="2">2x</option>
-        </select>
-        <button
-          class="bg-ui-input hover:bg-ui-hover rounded-ui-sm px-2 py-1 disabled:opacity-40"
-          [disabled]="busy()"
-          (click)="saveImage()"
-        >
-          {{
-            busy()
-              ? ('feature.mapEditor.actions.exporting' | transloco)
-              : ('feature.mapEditor.actions.saveImage' | transloco)
-          }}
-        </button>
-        <button
-          class="bg-ui-input hover:bg-ui-hover rounded-ui-sm px-2 py-1 disabled:opacity-40"
-          [disabled]="busy()"
-          [title]="'feature.mapEditor.actions.applyFunctionsHint' | transloco"
-          (click)="applyFunctionsOnly()"
-        >
-          {{ 'feature.mapEditor.actions.applyFunctions' | transloco }}
-        </button>
-        <button
-          class="bg-ui-accent-bg text-ui-accent rounded-ui-sm px-2 py-1 disabled:opacity-40"
-          [disabled]="busy()"
-          [title]="'feature.mapEditor.actions.setAsTableHint' | transloco"
-          (click)="setAsTable()"
-        >
-          {{ 'feature.mapEditor.actions.setAsTable' | transloco }}
-        </button>
+        <div class="grid size-max min-h-full min-w-full place-items-center p-10">
+          <div class="relative">
+            <canvas
+              #board
+              class="border-ui-border-panel shadow-ui-md block touch-none border border-solid"
+              [style.width.px]="widthPx() * state.zoom()"
+              [style.height.px]="heightPx() * state.zoom()"
+              [style.background]="canvasBackground()"
+              [style.cursor]="canvasCursor()"
+              (pointerdown)="onPointerDown($event)"
+              (pointermove)="onPointerMove($event)"
+              (pointerup)="onPointerUp($event)"
+              (pointerleave)="cursorCell.set(null)"
+              (dblclick)="onDoubleClick()"
+            ></canvas>
+            @if (state.tool() === 'select') {
+              <map-editor-thing-bar [carrying]="handling()" (knobTaken)="turnByKnob($event)" />
+            }
+            @if (editingText(); as editing) {
+              <map-editor-text-box
+                [editing]="editing"
+                (drafted)="textDraft.set($event)"
+                (committed)="commitTextEdit()"
+                (cancelled)="cancelTextEdit()"
+              />
+            }
+          </div>
+        </div>
+        @if (
+          draftCount() > 0 &&
+          (state.tool() === 'polygon' || (state.tool() === 'line' && state.lineKind() === 'polyline'))
+        ) {
+          <div
+            class="bg-ui-panel border-ui-border-panel rounded-ui shadow-ui-md absolute top-2 left-1/2 z-10 flex -translate-x-1/2 items-center gap-2 border border-solid px-2 py-1"
+          >
+            <span class="text-ui-muted">{{ 'feature.mapEditor.draft.hint' | transloco }}</span>
+            <button
+              class="bg-ui-accent-bg text-ui-accent rounded-ui-sm px-2 py-0.5 disabled:opacity-40"
+              [disabled]="!canFinishDraft()"
+              (click)="finishDraft()"
+            >
+              {{ 'feature.mapEditor.draft.finish' | transloco }}
+            </button>
+            <button class="bg-ui-input hover:bg-ui-hover rounded-ui-sm px-2 py-0.5" (click)="cancelDraft()">
+              {{ 'feature.mapEditor.draft.cancel' | transloco }}
+            </button>
+          </div>
+        }
+        @if (editingText()) {
+          <div
+            class="bg-ui-panel border-ui-border-panel rounded-ui shadow-ui-md absolute bottom-2 left-1/2 z-20 flex -translate-x-1/2 items-center gap-2 border border-solid px-2 py-1"
+          >
+            <button class="bg-ui-accent-bg text-ui-accent rounded-ui-sm px-2 py-0.5" (click)="commitTextEdit()">
+              {{ 'feature.mapEditor.draft.finish' | transloco }}
+            </button>
+            <button class="bg-ui-input hover:bg-ui-hover rounded-ui-sm px-2 py-0.5" (click)="cancelTextEdit()">
+              {{ 'feature.mapEditor.draft.cancel' | transloco }}
+            </button>
+          </div>
+        }
+        @if (notice()) {
+          <div class="bg-ui-accent-bg text-ui-accent rounded-ui absolute top-2 left-2 px-3 py-1.5">{{ notice() }}</div>
+        }
+        @if (errorNotice()) {
+          <div class="rounded-ui absolute top-2 left-2 bg-(--ui-danger-bg) px-3 py-1.5 text-(--ui-danger)">
+            {{ errorNotice() }}
+          </div>
+        }
       </div>
     </div>
   </div>

@@ -1,5 +1,6 @@
 import { inject, Injectable } from '@angular/core';
 import { SCENE_IMAGE_EXPORTER } from '@axe/application/file/scene-image-exporter';
+import { TRANSLATE_FN } from '@axe/application/i18n/translate.token';
 import { ObjectChangeService } from '@axe/application/sync/object-change.service';
 import { BundledModelIntakeService } from '@axe/application/tabletop/bundled-model-intake.service';
 import { FunctionalPaintService } from '@axe/application/tabletop/functional-paint.service';
@@ -8,6 +9,7 @@ import { ImageFile } from '@axe/core/storage/image-file';
 import { ImageStorage } from '@axe/core/storage/image-storage';
 import { GameObject } from '@axe/core/sync/game-object';
 import { downloadBlob } from '@axe/core/util/download-blob';
+import type { MapLayer, MapScene } from '@axe/domain/map-editor/scene';
 import { laidByPlan } from '@axe/domain/map-editor/scene-things';
 import { deserializeScene } from '@axe/domain/map-editor/serialize';
 import { STAMPS } from '@axe/domain/map-editor/stamps';
@@ -19,6 +21,12 @@ import { packSceneWithImages, unpackSceneWithImages } from '@axe/infrastructure/
 
 /** What laying what was painted on the table came to: done, no table to lay it on, or a table of another grid. */
 export type FunctionApplyResult = 'done' | 'noTable' | 'gridMismatch' | 'modelMissing';
+
+/** All of a map that its floor is painted from, told in full, to tell whether it was changed. */
+function floorOf({ cols, rows, cellPx, gridType, background, layers }: MapScene): string {
+  const painted = layers.filter(({ kind }) => kind !== 'function' && kind !== 'relief');
+  return JSON.stringify([cols, rows, cellPx, gridType, background, painted]);
+}
 
 /**
  * What a map editor reads from files and writes out: the scene as an archive, the scene baked into
@@ -33,6 +41,7 @@ export class MapEditorFilesService {
   private readonly objectChange = inject(ObjectChangeService);
   private readonly tabletopService = inject(TabletopService);
   private readonly functionalPaint = inject(FunctionalPaintService);
+  private readonly t = inject(TRANSLATE_FN);
   private readonly bundledModels = inject(BundledModelIntakeService);
 
   private readonly exportScene = inject(SCENE_IMAGE_EXPORTER);
@@ -80,7 +89,8 @@ export class MapEditorFilesService {
     const snapshot = this.functionalPaint.snapshot();
     if (!snapshot) return 'noTable';
     if (!(await confirm())) return 'declined';
-    this.state.loadScene(sceneFromTable(snapshot));
+    this.state.loadScene(this.named(sceneFromTable(snapshot)));
+    this.floorOnTable = floorOf(this.state.current);
     return 'done';
   }
 
@@ -107,6 +117,34 @@ export class MapEditorFilesService {
     if (!made) return 'noTable';
     if (plan.things) this.state.keepLaid(laidByPlan(scene.things ?? [], scene.laid ?? {}, plan.things, made));
     return 'done';
+  }
+
+  /** A map read from a table with its layers called what they are in the reader's language. */
+  private named(scene: MapScene): MapScene {
+    const nameOf = (layer: MapLayer) => {
+      if (layer.kind === 'image') return this.t('feature.mapEditor.layers.tableFloor');
+      return this.state.layerNameOf(layer.kind, layer.kind === 'function' ? layer.role : undefined);
+    };
+    return { ...scene, layers: scene.layers.map((layer) => ({ ...layer, name: nameOf(layer) })) };
+  }
+
+  /**
+   * The floor of the map as the table wears it, as it was read from it or last laid on it; empty where the
+   * map was begun anew or opened from a file.
+   */
+  private floorOnTable = '';
+
+  /**
+   * Puts the map out on the table. Its floor is painted afresh only where it was changed since the table was
+   * given it: painting the picture over again would cost it its quality for nothing. Throws where the room
+   * does not keep the picture.
+   */
+  async putOut(scale: number): Promise<FunctionApplyResult> {
+    const floor = floorOf(this.state.current);
+    if (floor === this.floorOnTable) return this.applyFunctions();
+    const applied = (await this.layOnTable(scale)) ?? 'done';
+    if (applied === 'done') this.floorOnTable = floor;
+    return applied;
   }
 
   /**

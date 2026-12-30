@@ -60,6 +60,39 @@ describe('MapEditorFilesService', () => {
     expect(state.current.cols).toBe(12);
   });
 
+  it('calls what it reads off the table by the names the reader knows', async () => {
+    vi.spyOn(paint, 'snapshot').mockReturnValue(table({ floorImageIdentifier: 'forest', blockedCells: ['1,1'] }));
+    state.layerNameOf = (kind, role) => `${kind}/${role ?? ''}`;
+
+    await files.bringInTable(() => Promise.resolve(true));
+
+    expect(state.current.layers.map(({ name }) => name)).toEqual(['卓の床', 'function/moveCost']);
+  });
+
+  it('puts a map out without painting its floor afresh, unless the floor was changed since', async () => {
+    vi.spyOn(paint, 'snapshot').mockReturnValue(table({ floorImageIdentifier: 'forest' }));
+    vi.spyOn(paint, 'apply').mockReturnValue(new Map());
+    const laid = vi.spyOn(files, 'layOnTable').mockResolvedValue('done');
+    await files.bringInTable(() => Promise.resolve(true));
+
+    await expect(files.putOut(1)).resolves.toBe('done');
+    expect(laid).not.toHaveBeenCalled();
+
+    state.paintCell(1, 1);
+    await files.putOut(2);
+    await files.putOut(2);
+    expect(laid.mock.calls).toEqual([[2]]);
+  });
+
+  it('paints the floor of a map begun anew, and goes on doing so until it is laid', async () => {
+    vi.spyOn(paint, 'snapshot').mockReturnValue(table());
+    const laid = vi.spyOn(files, 'layOnTable').mockResolvedValueOnce('gridMismatch').mockResolvedValue(null);
+
+    await expect(files.putOut(1)).resolves.toBe('gridMismatch');
+    await expect(files.putOut(1)).resolves.toBe('done');
+    expect(laid).toHaveBeenCalledTimes(2);
+  });
+
   it('says so where there is no table to bring in or lay what was painted on', async () => {
     vi.spyOn(paint, 'snapshot').mockReturnValue(null);
 

@@ -3,10 +3,12 @@ import { imageStampIdentifier, isImageStampId } from '@axe/domain/map-editor/ima
 import { StampDef } from '@axe/domain/map-editor/stamp-types';
 import { STAMPS } from '@axe/domain/map-editor/stamps';
 import { imageTextureIdentifier, isImageTextureId, normalizeTextureId } from '@axe/domain/map-editor/textures';
+import { bundledModelOf } from '@axe/domain/map-editor/thing-catalogue';
 import { isTextureId, TEXTURE_ASSET_URLS, tileCellsOf } from '@axe/domain/media/texture-catalog';
 import { placeableModelTopUrl } from '@axe/domain/tabletop/placeable-models';
 import { getRasterImage } from '@axe/infrastructure/map-editor/raster-image';
 import { RenderHelpers } from '@axe/infrastructure/map-editor/render-scene';
+import type { ThingPictures } from '@axe/infrastructure/map-editor/render-things';
 import { getStampImage, loadStampImage } from '@axe/infrastructure/map-editor/stamp-image';
 import { createImageTexturePattern } from '@axe/infrastructure/map-editor/texture-pattern';
 
@@ -48,11 +50,20 @@ export class MapEditorImageCache {
       },
       stampImage: (item) => this.stamp(item.stampId, item.size, item.color),
       rasterImage: (item) => this.image(item.imageIdentifier),
-      modelTop: (model) => {
-        const url = placeableModelTopUrl(model);
-        return url ? this.picture(url) : null;
-      },
+      modelTop: (model) => this.modelTop(model),
     };
+  }
+
+  /** What the things set down on the map are drawn by from above. */
+  readonly thingPictures: ThingPictures = {
+    modelTop: (model) => this.modelTop(bundledModelOf(model)?.id ?? model),
+    picture: (identifier) => this.image(identifier),
+  };
+
+  /** A bundled model as it looks from straight above, or null until it has loaded or for any other model. */
+  private modelTop(model: string): HTMLImageElement | null {
+    const url = placeableModelTopUrl(model);
+    return url ? this.picture(url) : null;
   }
 
   /** A stamp drawn at a size and in a colour, or null until it has loaded. */

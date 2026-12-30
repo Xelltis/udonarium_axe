@@ -1,0 +1,95 @@
+import type { SceneThing } from '@axe/domain/map-editor/scene-things';
+import { bundledThing } from '@axe/domain/map-editor/thing-catalogue';
+import { placeableModelOf } from '@axe/domain/tabletop/placeable-models';
+import {
+  drawnOrder,
+  renderThingMarks,
+  renderThings,
+  type ThingPictures,
+} from '@axe/infrastructure/map-editor/render-things';
+
+interface Drawn {
+  readonly method: string;
+  readonly args: readonly unknown[];
+  readonly alpha: number;
+  readonly fill: unknown;
+}
+
+/** A context that writes down what is drawn on it, with the strength and the fill it is drawn in. */
+function context(): { ctx: CanvasRenderingContext2D; drawn: Drawn[] } {
+  const drawn: Drawn[] = [];
+  const kept: number[] = [];
+  const ctx: Record<string, unknown> = { globalAlpha: 1, fillStyle: '', strokeStyle: '', lineWidth: 1 };
+  ctx['save'] = () => kept.push(ctx['globalAlpha'] as number);
+  ctx['restore'] = () => (ctx['globalAlpha'] = kept.pop());
+  for (const method of 'translate rotate drawImage fillRect strokeRect fillText beginPath moveTo lineTo stroke'.split(
+    ' '
+  ))
+    ctx[method] = (...args: unknown[]) =>
+      drawn.push({ method, args, alpha: ctx['globalAlpha'] as number, fill: ctx['fillStyle'] });
+  return { ctx: ctx as unknown as CanvasRenderingContext2D, drawn };
+}
+
+const TOP = {} as HTMLImageElement;
+const FACE = { face: true } as unknown as HTMLImageElement;
+const pictures: ThingPictures = {
+  modelTop: (model) => (model === 'tree_oak' ? TOP : null),
+  picture: (identifier) => (identifier === 'moss' ? FACE : null),
+};
+
+function thing(over: Partial<SceneThing> = {}, look: Partial<SceneThing['look']> = {}): SceneThing {
+  const made = bundledThing(placeableModelOf('tree_oak')!, 'オーク');
+  return { ...made, id: 'a', x: 3, y: 4, ...over, look: { ...made.look, ...look } };
+}
+
+describe('drawing the things of a map from above', () => {
+  it('draws a model by its picture, over the box it stands in and turned as it is', () => {
+    const { ctx, drawn } = context();
+    const oak = thing({ turn: 90 });
+
+    renderThings(ctx, [oak], 50, pictures);
+
+    const picture = drawn.find(({ method, args }) => method === 'drawImage' && args[0] === TOP)!;
+    const [wide, deep] = [oak.width * 50, oak.depth * 50];
+    expect(picture.args.slice(1)).toEqual([-wide / 2, -deep / 2, wide, deep]);
+    expect(drawn.filter(({ method }) => method === 'translate').at(-1)!.args).toEqual([150, 200]);
+    expect(drawn.some(({ method, args }) => method === 'rotate' && args[0] === Math.PI / 2)).toBe(true);
+  });
+
+  it('draws a block by the picture on its top, and what has no picture as a shape that says what it is', () => {
+    const plain = { width: 1, depth: 1 };
+    const drawnFor = (look: Partial<SceneThing['look']>) => {
+      const { ctx, drawn } = context();
+      renderThings(ctx, [thing(plain, look)], 50, pictures);
+      return drawn;
+    };
+    const images = { ...thing().look.images, floor: 'moss' };
+
+    expect(drawnFor({ model: '', images }).some(({ args }) => args[0] === FACE)).toBe(true);
+    expect(drawnFor({ model: 'somebody', name: '像' }).find(({ method }) => method === 'fillText')!.args[0]).toBe('像');
+    const fills = [{ model: 'wall_crypt' }, { model: 'wall_crypt', doorStyle: 'swing' }, { model: '', name: '' }].map(
+      (look) => drawnFor(look).find(({ method }) => method === 'fillRect')!.fill
+    );
+    expect(new Set(fills).size).toBe(3);
+  });
+
+  it('draws the crown of a tree over the chest under it, whichever was set down first', () => {
+    const chest = thing({ id: 'chest' }, { height: 0.5 });
+    const shelf = thing({ id: 'shelf', lift: 6 }, { height: 0.5 });
+
+    expect(drawnOrder([thing(), shelf, chest]).map(({ id }) => id)).toEqual(['chest', 'a', 'shelf']);
+  });
+
+  it('marks what is picked, what is held and the box being drawn, and leaves the context as it was', () => {
+    const { ctx, drawn } = context();
+    const band = { from: { x: 1, y: 1 }, to: { x: 4, y: 3 } };
+
+    renderThingMarks(ctx, { picked: [thing()], held: thing({ id: 'b' }), band }, 50, pictures);
+
+    const held = drawn.find(({ method, args }) => method === 'drawImage' && args[0] === TOP)!;
+    expect(held.alpha).toBeLessThan(1);
+    expect(drawn.filter(({ method }) => method === 'strokeRect').length).toBe(3);
+    expect(drawn.find(({ method }) => method === 'fillRect')!.args).toEqual([50, 50, 150, 100]);
+    expect(ctx.globalAlpha).toBe(1);
+  });
+});

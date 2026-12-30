@@ -1,0 +1,272 @@
+import { computed, inject, Injectable, signal } from '@angular/core';
+import { newId } from '@axe/domain/map-editor/scene';
+import type { SceneThing } from '@axe/domain/map-editor/scene-things';
+import { cellsFilledBy, hasBack, isWall, type ThingInHand } from '@axe/domain/map-editor/thing-catalogue';
+import {
+  againstWall,
+  copied,
+  type MapSpot,
+  resized,
+  settled,
+  thingAt,
+  type ThingShape,
+  type ThingStand,
+  thingsWithin,
+  turnedTogether,
+  wholeTurn,
+  withChanged,
+  withTheirGroups,
+} from '@axe/domain/map-editor/thing-hands';
+import { type CellGrid, cellGridOf } from '@axe/domain/tabletop/fog/cell-grid';
+import { MapEditorState } from '@axe/features/map-editor/editor/map-editor-state';
+
+/** How far copies are set down from what they were copied from, in cells, for both to be seen. */
+const COPY_SHIFT: MapSpot = { x: 1, y: 0.5 };
+
+/** How far a hand has to go before it moves what it took hold of, in cells, so that a press alone moves nothing. */
+const LEAST_CARRY = 0.12;
+/** How far apart the turns are a thing is turned to face by hand, in degrees. */
+const FACE_STEP = 15;
+
+/** The things under way of being moved by a hand: as they stood when it took hold, and where it did. */
+interface Carried {
+  readonly from: MapSpot;
+  readonly stood: readonly SceneThing[];
+  moved: boolean;
+}
+
+/**
+ * The things set down on the map one by one: which of them are picked, the one held to be set down,
+ * and all that is done to them. Every deed is one step of the map's history, a drag from its start to
+ * its end included.
+ */
+@Injectable()
+export class MapEditorThings {
+  private readonly state = inject(MapEditorState);
+
+  /** What is held to be set down where the map is next pressed, or null for an empty hand. */
+  readonly inHand = signal<ThingInHand | null>(null);
+  /** Where what is held would be set down now, or null while it is off the board. */
+  readonly inHandAt = signal<ThingStand | null>(null);
+  private readonly pickedIds = signal<ReadonlySet<string>>(new Set());
+  private carried: Carried | null = null;
+
+  /** The things of the map, those further on over the ones before. */
+  readonly all = computed<readonly SceneThing[]>(() => {
+    this.state.sceneTick();
+    return this.state.current.things ?? [];
+  });
+
+  /** The things picked, in the order they lie in; one undone or taken away is picked no longer. */
+  readonly picked = computed<readonly SceneThing[]>(() => {
+    const ids = this.pickedIds();
+    return ids.size > 0 ? this.all().filter(({ id }) => ids.has(id)) : [];
+  });
+
+  private grid(): CellGrid {
+    const { cols, rows, cellPx, gridType } = this.state.current;
+    return cellGridOf(cols, rows, cellPx, gridType);
+  }
+
+  /** The cells walls stand on, told by the things of the map that are walls. */
+  private readonly walls = computed<ReadonlySet<string>>(
+    () => new Set(this.all().filter(isWall).flatMap(cellsFilledBy))
+  );
+
+  /** Where a thing let go at a point comes to stand: against a wall for one with a back, unless the hand asks to be free. */
+  private standOf(thing: ThingShape & Pick<SceneThing, 'look'>, at: MapSpot, free: boolean): ThingStand {
+    const loose = free || !this.state.snapEnabled();
+    const wall =
+      !loose && hasBack(thing)
+        ? againstWall(thing, at, this.grid(), (col, row) => this.walls().has(`${col},${row}`))
+        : null;
+    return wall ?? settled(thing, at, this.grid(), loose);
+  }
+
+  private commit(things: readonly SceneThing[]): void {
+    this.state.applyCommitted((scene) => {
+      if (things.length > 0 || scene.things) scene.things = things;
+    });
+  }
+
+  /** Picks the things given and no others, or adds them to those picked, taking away any picked already. */
+  pick(ids: Iterable<string>, adding = false): void {
+    const chosen = withTheirGroups(this.all(), ids);
+    if (!adding) return this.pickedIds.set(chosen);
+    const picked = new Set(this.pickedIds());
+    const has = [...chosen].every((id) => picked.has(id));
+    for (const id of chosen)
+      if (has) picked.delete(id);
+      else picked.add(id);
+    this.pickedIds.set(picked);
+  }
+
+  pickAll(): void {
+    this.pickedIds.set(new Set(this.all().map(({ id }) => id)));
+  }
+
+  /** The thing a press at a point takes hold of. */
+  at(spot: MapSpot): SceneThing | null {
+    return thingAt(this.all(), spot);
+  }
+
+  /** Picks the things a box drawn over the map holds, with those picked before it where it adds to them. */
+  pickWithin(from: MapSpot, to: MapSpot, before: ReadonlySet<string> = new Set()): void {
+    const held = thingsWithin(this.all(), from, to).map(({ id }) => id);
+    this.pickedIds.set(new Set([...before, ...withTheirGroups(this.all(), held)]));
+  }
+
+  /** Which things are picked now, for a box that adds to them. */
+  pickedNow(): ReadonlySet<string> {
+    return this.pickedIds();
+  }
+
+  /** Takes a thing in hand, to be set down where the map is pressed, or lets go of what was held. */
+  hold(thing: ThingInHand | null): void {
+    this.inHand.set(thing);
+    this.inHandAt.set(null);
+    if (thing) this.pickedIds.set(new Set());
+  }
+
+  /** Brings what is held over a point of the map. */
+  bring(at: MapSpot | null, free = false): void {
+    const thing = this.inHand();
+    const { cols, rows } = this.state.current;
+    const over = at !== null && at.x >= 0 && at.y >= 0 && at.x <= cols && at.y <= rows;
+    this.inHandAt.set(thing && at && over ? this.standOf(thing, at, free) : null);
+  }
+
+  /** Sets what is held down where it was brought to, keeping it in hand for another, and picks it. */
+  setDown(): boolean {
+    const thing = this.inHand();
+    const stand = this.inHandAt();
+    if (!thing || !stand) return false;
+    const made: SceneThing = { ...thing, ...stand, id: newId() };
+    this.commit([...this.all(), made]);
+    this.pickedIds.set(new Set([made.id]));
+    return true;
+  }
+
+  /** Turns what is held, or else the things picked, by degrees clockwise. */
+  turn(deg: number): void {
+    const held = this.inHand();
+    if (held) {
+      const turn = wholeTurn(held.turn + deg);
+      this.inHand.set({ ...held, turn });
+      this.inHandAt.update((stand) => (stand ? { ...stand, turn } : stand));
+      return;
+    }
+    this.change((things) => turnedTogether(things, deg));
+  }
+
+  /** Makes what is held, or else the things picked, larger or smaller by as much. */
+  resize(by: number): void {
+    const held = this.inHand();
+    if (held) {
+      const [{ id: _id, x: _x, y: _y, ...sized }] = resized([{ ...held, id: '', x: 0, y: 0 }], by);
+      this.inHand.set(sized);
+      return;
+    }
+    this.change((things) => resized(things, by));
+  }
+
+  /** Moves the things picked by so many cells. */
+  nudge(x: number, y: number): void {
+    this.change((things) => things.map((thing) => ({ ...thing, x: thing.x + x, y: thing.y + y })));
+  }
+
+  /** Changes the things picked as one step. */
+  change(how: (things: readonly SceneThing[]) => readonly SceneThing[]): void {
+    const picked = this.picked();
+    if (picked.length > 0) this.commit(withChanged(this.all(), how(picked)));
+  }
+
+  /** Sets copies of the things picked down beside them and picks the copies. */
+  copy(shift: MapSpot = COPY_SHIFT): void {
+    const made = copied(this.picked(), shift, newId);
+    if (made.length < 1) return;
+    this.commit([...this.all(), ...made]);
+    this.pickedIds.set(new Set(made.map(({ id }) => id)));
+  }
+
+  /** Takes the things picked off the map. */
+  remove(): boolean {
+    const picked = this.pickedIds();
+    const kept = this.all().filter(({ id }) => !picked.has(id));
+    if (kept.length === this.all().length) return false;
+    this.commit(kept);
+    this.pickedIds.set(new Set());
+    return true;
+  }
+
+  /** Whether the things picked are all of one group already. */
+  readonly isGrouped = computed(() => {
+    const [first, ...rest] = this.picked();
+    return !!first?.group && rest.every(({ group }) => group === first.group);
+  });
+
+  /** Makes the things picked one group, moved together from now on, or lets them go their own ways again. */
+  toggleGroup(): void {
+    const group = this.isGrouped() ? undefined : newId();
+    this.change((things) =>
+      things.map(({ group: _group, ...thing }) => (group === undefined ? thing : { ...thing, group }))
+    );
+  }
+
+  /** Takes hold of the things picked at a point, to carry them until {@link letGo}. */
+  takeHold(from: MapSpot): void {
+    this.carried = { from, stood: this.picked(), moved: false };
+  }
+
+  /**
+   * Carries the things taken hold of to a point: one alone comes to stand as it would let go there, and
+   * several keep how they stand to one another, moved by whole half cells unless the hand is free.
+   */
+  carry(to: MapSpot, free = false): void {
+    const { carried } = this;
+    if (!carried) return;
+    const x = to.x - carried.from.x;
+    const y = to.y - carried.from.y;
+    if (!carried.moved && Math.hypot(x, y) < LEAST_CARRY) return;
+    carried.moved = true;
+    const { stood } = carried;
+    const loose = free || !this.state.snapEnabled();
+    const step = (by: number) => (loose ? by : Math.round(by * 2) / 2);
+    const moved =
+      stood.length === 1
+        ? [{ ...stood[0], ...this.standOf(stood[0], { x: stood[0].x + x, y: stood[0].y + y }, free) }]
+        : stood.map((thing) => ({ ...thing, x: thing.x + step(x), y: thing.y + step(y) }));
+    this.show(moved);
+  }
+
+  /** Turns the one thing picked to face a point, by whole steps unless the hand is free, until {@link letGo}. */
+  face(towards: MapSpot, free = false): void {
+    const [thing] = this.picked();
+    if (!thing) return;
+    this.carried ??= { from: towards, stood: [thing], moved: false };
+    this.carried.moved = true;
+    const deg = (Math.atan2(thing.x - towards.x, towards.y - thing.y) * 180) / Math.PI;
+    this.show([{ ...thing, turn: wholeTurn(free ? deg : Math.round(deg / FACE_STEP) * FACE_STEP) }]);
+  }
+
+  /** Shows things as they are while a hand has them, which is no step of the history until it lets go. */
+  private show(changed: readonly SceneThing[]): void {
+    this.state.current.things = withChanged(this.all(), changed);
+    this.state.bump();
+  }
+
+  /** Lets go of the things taken hold of where they are now, as one step; answers whether they were moved. */
+  letGo(): boolean {
+    const moved = this.carried?.moved === true;
+    this.carried = null;
+    if (moved) this.state.endGesture();
+    return moved;
+  }
+
+  /** Puts the things taken hold of back where they stood, as if they had not been touched. */
+  putBack(): void {
+    const { carried } = this;
+    this.carried = null;
+    if (carried?.moved) this.show(carried.stood);
+  }
+}

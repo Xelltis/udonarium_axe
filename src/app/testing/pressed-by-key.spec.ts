@@ -8,7 +8,7 @@ const PRESSED_OTHERWISE: Readonly<Record<string, readonly string[]>> = {
   'element-template-menu': ['open.set(false)'],
   'heading-icon-picker': ['open.set(false)'],
   'judgement-candidates-modal': ['onClose()'],
-  'map-editor-panel': ["mobileDrawer.set('none')"],
+  'map-editor-panel': ['fileMenuOpen.set(false)'],
   'mobile-shell': ['toggleMenu()'],
   modal: ['clickBackground($event)'],
   'overview-panel': ['chanageImageView(false)', 'toggleGapTableColumn(dataElm, column, $event)'],

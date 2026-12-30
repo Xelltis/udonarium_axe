@@ -774,7 +774,8 @@ describe('FunctionalPaintService', () => {
         .sort((a, b) => a.location.x - b.location.x)
         .map((wall) => [wall.width, wall.wallLook, wall.modelLook]);
       expect(looks).toEqual([
-        [2, 'window', '{"finish":"steel"}'],
+        [1, 'window', '{"finish":"steel"}'],
+        [1, 'window', '{"finish":"steel"}'],
         [1, 'grate', '{"finish":"steel"}'],
       ]);
     });

@@ -6700,7 +6700,7 @@
         "title": "Tool settings"
       },
       "tools": {
-        "select": "Select",
+        "select": "Place",
         "cellPaint": "Pen",
         "cellErase": "Eraser",
         "fill": "Fill",
@@ -6714,8 +6714,10 @@
         "image": "Image",
         "functionPaint": "Function pen",
         "functionErase": "Function eraser",
-        "function": "Function",
-        "relief": "Relief"
+        "function": "Effects",
+        "relief": "Relief",
+        "floor": "Floor",
+        "draw": "Draw"
       },
       "relief": {
         "hint": "Raise, lower, smooth and flatten the ground of the table, and paint it with grass, dirt, rock and sand. It stays out of the exported picture, and becomes the table’s ground when you lay the functions. The paint is written to the table in the blocks of 16 by 16 cells the brush has touched, and the table keeps its own paint everywhere else."
@@ -7051,7 +7053,8 @@
           "image": "Image",
           "relief": "Relief"
         },
-        "empty": "No layers yet. Drawing makes one that suits the tool. You can also add one of any kind from +."
+        "empty": "No layers yet. Drawing makes one that suits the tool. You can also add one of any kind from +.",
+        "tableFloor": "Table floor"
       },
       "actions": {
         "undo": "Undo",
@@ -7063,7 +7066,7 @@
         "load": "Load",
         "importTable": "Read the table",
         "importTableHint": "Reads the size, the floor and the painted functions of the table that is out",
-        "importTableConfirm": "This throws away what is being edited and reads the table that is out. Every terrain and mask on it comes in as painted cells, and the editor manages them from then on. Go on?",
+        "importTableConfirm": "Discard what is being edited and read in the current table? The terrain on it comes in as things to be picked one by one, and its masks and traps as painted cells.",
         "importTableDone": "Read the table in",
         "importTableNoTable": "There is no table to read",
         "loadError": "Failed to load",
@@ -7081,7 +7084,13 @@
         "applyFunctionsGridMismatch": "The grid does not match the table. Read the table in first",
         "zoomFit": "Fit to view",
         "setAsTableHint": "Makes the map the table's floor picture and fits the table's size and grid to it. What was painted for its workings is laid on it as well",
-        "applyFunctionsModelMissing": "A 3D object's model could not be read, so nothing was laid. Check the connection and try again"
+        "applyFunctionsModelMissing": "A 3D object's model could not be read, so nothing was laid. Check the connection and try again",
+        "file": "File",
+        "newMap": "New map",
+        "newMapConfirm": "Discard what is being edited and begin a new map?",
+        "putOut": "Put on table",
+        "putOutHint": "Puts what is set down and what the cells do on the table. The floor is painted again only where it was changed",
+        "putOutDone": "The map is on the table"
       },
       "status": {
         "cell": "Col {{col}}, row {{row}}"
@@ -7330,6 +7339,22 @@
         "model_roof_hologram": "Sign of light",
         "model_roof_helipad": "Helipad",
         "model_roof_garden": "Roof garden"
+      },
+      "shelf": {
+        "all": "All",
+        "search": "Search the shelf",
+        "none": "Nothing found"
+      },
+      "things": {
+        "count": "{{count}} things",
+        "turn": "Turn",
+        "smaller": "Smaller",
+        "larger": "Larger",
+        "copy": "Copy",
+        "group": "Group",
+        "ungroup": "Ungroup",
+        "remove": "Delete",
+        "knob": "Turn it (Alt for any angle)"
       }
     },
     "mapImport": {
