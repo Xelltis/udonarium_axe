@@ -9,6 +9,7 @@ import { TabletopService } from '@axe/application/tabletop/tabletop.service';
 import { ImageFile } from '@axe/core/storage/image-file';
 import { ImageStorage } from '@axe/core/storage/image-storage';
 import { downloadBlob } from '@axe/core/util/download-blob';
+import { paintedAsThings } from '@axe/domain/map-editor/painted-things';
 import type { MapLayer, MapScene } from '@axe/domain/map-editor/scene';
 import {
   allOnTable,
@@ -17,11 +18,12 @@ import {
   paintedOf,
   type SceneOnTable,
 } from '@axe/domain/map-editor/scene-on-table';
-import { laidByPlan, type LaidThings } from '@axe/domain/map-editor/scene-things';
+import { laidByPlan, type LaidThings, planThings } from '@axe/domain/map-editor/scene-things';
 import { deserializeScene } from '@axe/domain/map-editor/serialize';
 import { STAMPS } from '@axe/domain/map-editor/stamps';
 import { objectModelsOf, planFunctionPaint, sceneSpeaksFor } from '@axe/domain/map-editor/table-apply';
-import { sceneFromTable } from '@axe/domain/map-editor/table-import';
+import { sceneFromTable, type TableSnapshot } from '@axe/domain/map-editor/table-import';
+import { cellGridOf } from '@axe/domain/tabletop/fog/cell-grid';
 import { MapEditorState } from '@axe/features/map-editor/editor/map-editor-state';
 import { isZipArchive } from '@axe/infrastructure/map-editor/scene-archive';
 import { packSceneWithImages, unpackSceneWithImages } from '@axe/infrastructure/map-editor/scene-archive-images';
@@ -80,7 +82,7 @@ export class MapEditorFilesService {
         )
       : deserializeScene(new TextDecoder().decode(buffer));
     if (!scene) return false;
-    this.state.loadScene(scene);
+    this.state.loadScene(paintedAsThings(scene));
     this.onTable.set(NOTHING_ON_TABLE);
     return true;
   }
@@ -137,9 +139,33 @@ export class MapEditorFilesService {
    * given it: painting the picture over again would cost it its quality for nothing. Throws where the room
    * does not keep the picture.
    */
-  async putOut(scale: number): Promise<FunctionApplyResult> {
-    if (floorOf(this.state.current) === this.onTable().floor) return this.applyFunctions();
-    return (await this.layOnTable(scale)) ?? 'done';
+  async putOut(scale: number, clearing = false): Promise<FunctionApplyResult> {
+    const scene = this.sceneNow();
+    const isFloorOut = floorOf(scene) === this.onTable().floor;
+    return (await this.lay(isFloorOut ? null : await this.bake(scale), scene, clearing)) ?? 'done';
+  }
+
+  /**
+   * How many blocks stand on the table that the map knows nothing of, for a map that was not read from the table:
+   * laid over another place, those of that place would stand among its own. None for a map the table was read as,
+   * which leaves alone what came to the table since.
+   */
+  strangersOnTable(): number {
+    return this.onTable().floor === '' ? this.strangers(this.functionalPaint.snapshot()).length : 0;
+  }
+
+  private strangers(snapshot: TableSnapshot | null): string[] {
+    const { laid = {}, things = [] } = this.state.current;
+    if (!snapshot) return [];
+    const { cols, rows, cellPx, gridType } = snapshot;
+    const grid = cellGridOf(cols, rows, cellPx, gridType);
+    const known = new Set([
+      ...Object.values(laid).map(({ identifier }) => identifier),
+      ...planThings(things, laid, snapshot.terrainBlocks, grid).found.map(({ identifier }) => identifier),
+    ]);
+    return snapshot.terrainBlocks.flatMap(({ identifier }) =>
+      identifier && !known.has(identifier) ? [identifier] : []
+    );
   }
 
   /**
@@ -155,14 +181,15 @@ export class MapEditorFilesService {
   /**
    * Lays the map on the table with the floor it was baked into, or with the one the table wears, as one
    * action to be taken back ({@link takeBack}), once the bundled models its things are drawn as are held in
-   * the room: read only where the map can be laid at all, and all of them, or nothing is laid.
+   * the room: read only where the map can be laid at all, and all of them, or nothing is laid. `clearing` takes
+   * the blocks the map knows nothing of off the table along with it ({@link strangersOnTable}).
    */
-  private async lay(floor: ImageFile | null, scene: MapScene): Promise<FunctionApplyResult | null> {
+  private async lay(floor: ImageFile | null, scene: MapScene, clearing = false): Promise<FunctionApplyResult | null> {
     this.takeBack = null;
     // Only where the scene has something to say about the cells. A scene drawn from scratch
     // says nothing, and a plan built from nothing is a plan to take away every wall, mask and
     // no-entry cell the table already had.
-    const speaks = !floor || sceneSpeaksFor(scene);
+    const speaks = !floor || clearing || sceneSpeaksFor(scene);
     if (!floor) {
       const before = this.functionalPaint.snapshot();
       if (!before) return 'noTable';
@@ -174,7 +201,7 @@ export class MapEditorFilesService {
       const { laid } = scene;
       const onTable = this.onTable();
       if (floor) this.wear(floor, scene);
-      const laying = speaks ? this.layPainted(scene, models) : null;
+      const laying = speaks ? this.layPainted(scene, models, clearing) : null;
       if (laying && laying !== 'done') return laying;
       this.onTable.set({ floor: floor ? floorOf(scene) : onTable.floor, painted: speaks ? paintedOf(scene) : {} });
       this.followReverts({ laid, onTable }, { laid: this.state.current.laid, onTable: this.onTable() });
@@ -197,12 +224,16 @@ export class MapEditorFilesService {
     table.gridType = scene.gridType;
   }
 
-  private layPainted(scene: MapScene, models: ReadonlyMap<string, string>): FunctionApplyResult {
+  private layPainted(scene: MapScene, models: ReadonlyMap<string, string>, clearing: boolean): FunctionApplyResult {
     const snapshot = this.functionalPaint.snapshot();
     if (!snapshot) return 'noTable';
+    const going = clearing ? this.strangers(snapshot) : [];
     const plan = planFunctionPaint(scene, snapshot, (model) => models.get(model) ?? model);
     if (!plan) return 'gridMismatch';
-    const made = this.functionalPaint.apply(plan);
+    const { add, change, found, remove } = plan.things ?? { add: [], change: [], found: [], remove: [] };
+    const made = this.functionalPaint.apply(
+      going.length > 0 ? { ...plan, things: { add, change, found, remove: [...remove, ...going] } } : plan
+    );
     if (!made) return 'noTable';
     if (plan.things) this.state.keepLaid(laidByPlan(scene.things ?? [], scene.laid ?? {}, plan.things, made));
     return 'done';

@@ -4,7 +4,7 @@ const BARE: HintSituation = {
   tool: 'select',
   lineKind: 'straight',
   holding: false,
-  strewing: false,
+  laying: 'one',
   picked: false,
   in3d: false,
   byTouch: false,
@@ -30,6 +30,17 @@ describe('editorHints()', () => {
       'rightDrag look',
       'wheel nearer',
     ]);
+  });
+
+  it('tells how things are laid along the way of the hand, and how they are cleared again', () => {
+    expect(told({ holding: true, laying: 'row' })).toEqual([
+      'drag lay',
+      'wheel turn',
+      'shiftWheel size',
+      'esc putAway',
+      'rightDrag slide',
+    ]);
+    expect(told({ holding: true, laying: 'strew' })).toContain('altDrag clear');
   });
 
   it('gives the wheel one meaning at a time', () => {

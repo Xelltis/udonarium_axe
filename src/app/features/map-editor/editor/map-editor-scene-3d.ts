@@ -3,6 +3,7 @@ import { SCENE_IMAGE_EXPORTER } from '@axe/application/file/scene-image-exporter
 import { ImageService } from '@axe/application/storage/image.service';
 import { ObjectChangeService } from '@axe/application/sync/object-change.service';
 import { ModelFitService } from '@axe/application/tabletop/model-fit.service';
+import { bundledModelFileUrl, bundledModelName } from '@axe/core/storage/bundled-models';
 import { MODEL_TYPE } from '@axe/core/storage/model-file';
 import { ModelStorage } from '@axe/core/storage/model-storage';
 import { sceneHeightPx, sceneWidthPx } from '@axe/domain/map-editor/scene';
@@ -166,7 +167,8 @@ export class MapEditorScene3d {
   }
 
   private fetchModel(model: string): void {
-    const url = bundledModelUrl(model);
+    const light = bundledModelName(model);
+    const url = light ? bundledModelFileUrl(light) : bundledModelUrl(model);
     if (!url || this.asked.has(model)) return;
     this.asked.add(model);
     fetch(url)

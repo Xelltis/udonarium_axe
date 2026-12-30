@@ -1,6 +1,6 @@
-import { BUNDLED_LIGHT_MODELS, bundledMapModelName } from '@axe/core/storage/bundled-models';
+import { BUNDLED_LIGHT_MODELS } from '@axe/core/storage/bundled-models';
 import type { SceneThing } from '@axe/domain/map-editor/scene-things';
-import { bundledModelOf, isWall } from '@axe/domain/map-editor/thing-catalogue';
+import { bundledModelOf, bundledNameOf, isWall } from '@axe/domain/map-editor/thing-catalogue';
 import { isKitWall } from '@axe/domain/map-editor/thing-look';
 import type { PlaceableModelGroup } from '@axe/domain/tabletop/placeable-models';
 import { DoorStyle } from '@axe/domain/tabletop/terrain';
@@ -34,7 +34,7 @@ export function kindOfThing(thing: SceneThing): ThingKind {
   if (isKitWall(thing) || isWall(thing)) return 'wall';
   const bundled = bundledModelOf(thing.look.model);
   if (bundled) return OF_GROUP[bundled.group] ?? 'other';
-  const model = bundledMapModelName(thing.look.model) ?? thing.look.model;
+  const model = bundledNameOf(thing.look.model);
   if (model in BUNDLED_LIGHT_MODELS) return 'light';
   if (/^aged_/.test(model)) return 'furnishing';
   return thing.look.light.enabled ? 'light' : 'other';

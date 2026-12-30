@@ -20,6 +20,8 @@ export interface ThingMarks {
   readonly picked: readonly SceneThing[];
   /** What is held to be set down, where it would come to stand; null while it is off the board. */
   readonly held: SceneThing | null;
+  /** How far round the hand what it strews reaches, in cells; null where it strews nothing. */
+  readonly reach?: { readonly x: number; readonly y: number; readonly radius: number } | null;
   /** The box being drawn over the things to pick, corner to corner, in cells. */
   readonly band: { readonly from: { x: number; y: number }; readonly to: { x: number; y: number } } | null;
 }
@@ -162,7 +164,7 @@ export function renderThingMarks(
   cellPx: number,
   pictures: ThingPictures
 ): void {
-  const { picked, held, band } = marks;
+  const { picked, held, band, reach } = marks;
   if (held) {
     ctx.save();
     ctx.globalAlpha = HELD_ALPHA;
@@ -184,6 +186,11 @@ export function renderThingMarks(
       ctx.lineTo(cellPx * 0.12, depth / 2);
       ctx.stroke();
     });
+  }
+  if (reach) {
+    ctx.beginPath();
+    ctx.arc(reach.x * cellPx, reach.y * cellPx, Math.max(0.5, reach.radius) * cellPx, 0, Math.PI * 2);
+    ctx.stroke();
   }
   if (band) {
     const { from, to } = band;

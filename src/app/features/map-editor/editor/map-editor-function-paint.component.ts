@@ -1,38 +1,20 @@
 import { PercentPipe } from '@angular/common';
-import {
-  ChangeDetectionStrategy,
-  Component,
-  computed,
-  ElementRef,
-  inject,
-  output,
-  signal,
-  viewChild,
-} from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, output } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { StatusAilmentService } from '@axe/application/character/status-ailment.service';
 import { EffectLibraryService } from '@axe/application/effect/effect-library.service';
 import { ImageTagLockService } from '@axe/application/file/image-tag-lock.service';
-import { textureImagesOf } from '@axe/application/file/texture-images';
 import { ObjectChangeService } from '@axe/application/sync/object-change.service';
 import { DungeonBuildService } from '@axe/application/tabletop/dungeon-build.service';
 import { ModalService } from '@axe/application/ui/modal.service';
 import { AudioStorage } from '@axe/core/storage/audio-storage';
-import { ImageFile } from '@axe/core/storage/image-file';
 import { ImageStorage } from '@axe/core/storage/image-storage';
 import { ObjectStore } from '@axe/core/sync/object-store';
 import { GameCharacter } from '@axe/domain/character/game-character';
 import { resourceNamesOf } from '@axe/domain/character/resource-catalog';
 import { ambiencePalette } from '@axe/domain/effect/ambience/ambience-kind';
+import { PAINTED_BY_HAND } from '@axe/domain/map-editor/function-layer';
 import { CutIn } from '@axe/domain/media/cut-in';
-import {
-  TEXTURE_ASSET_URLS,
-  TEXTURE_BASE_COLOR,
-  TEXTURE_IDS,
-  WALL_TEXTURE_ASSET_URLS,
-  WALL_TEXTURE_BASE_COLOR,
-  WALL_TEXTURE_IDS,
-} from '@axe/domain/media/texture-catalog';
 import {
   encodeSwitchDefinition,
   parseSwitchDefinition,
@@ -41,12 +23,8 @@ import {
 import { MAX_CELL_INDEX } from '@axe/domain/tabletop/cell-number';
 import {
   HazardPaintSpec,
-  MAP_FUNCTION_ROLES,
   MaskPaintSpec,
   MoveCostPaintSpec,
-  TERRAIN_FACE_KEYS,
-  TerrainFaceImages,
-  TerrainPaintSpec,
   TriggerPaintSpec,
   waterDepthOf,
   waterDirtOf,
@@ -59,12 +37,9 @@ import {
 import { GameTable } from '@axe/domain/tabletop/game-table';
 import { HAZARD_KINDS, hazardPresetOf } from '@axe/domain/tabletop/hazard-presets';
 import { readCarryHeight, writeCarryHeight } from '@axe/domain/tabletop/move/carry-height';
-import { TERRAIN_PASSAGES } from '@axe/domain/tabletop/move/terrain-passage';
 import { asShownTo, SHOWN_TO, ShownTo } from '@axe/domain/tabletop/shown-to';
 import { DEFAULT_MOVE_COST_ROAD_COLOR, MOST_MOVE_COST_EXTRA } from '@axe/domain/tabletop/table-move-cost';
 import { TableSelecter } from '@axe/domain/tabletop/table-selecter';
-import { TerrainViewState } from '@axe/domain/tabletop/terrain';
-import { MAX_TILE_CELLS, readTileCells } from '@axe/domain/tabletop/terrain-tile';
 import { asTriggerRepeat, TRIGGER_REPEATS, TriggerRepeat } from '@axe/domain/tabletop/trigger-event';
 import { TRIGGER_MOMENTS, TRIGGER_TARGETS } from '@axe/domain/tabletop/trigger-event';
 import { mayBeTriggerBotRoll } from '@axe/domain/tabletop/trigger-formula';
@@ -77,7 +52,6 @@ import {
   waterPresetOf,
 } from '@axe/domain/tabletop/water/water-presets';
 import { MAX_SURFACE_CELLS } from '@axe/domain/tabletop/water/water-surface';
-import { MapEditorObjectPaintComponent } from '@axe/features/map-editor/editor/map-editor-object-paint.component';
 import { EditorTool, MapEditorState } from '@axe/features/map-editor/editor/map-editor-state';
 import { MapEditorTriggerConditionsComponent } from '@axe/features/map-editor/editor/map-editor-trigger-conditions.component';
 import { MapEditorTriggerResultsComponent } from '@axe/features/map-editor/editor/map-editor-trigger-results.component';
@@ -85,7 +59,6 @@ import { TextureIntakeService } from '@axe/features/map-editor/editor/texture-in
 import { SwitchDefinitionFieldsComponent } from '@axe/features/tabletop/board-switch/switch-definition-fields.component';
 import { UiCarryHeightFieldComponent } from '@axe/ui/components/carry-height-field/carry-height-field.component';
 import { UiCellNumberFieldsComponent } from '@axe/ui/components/cell-number-fields/cell-number-fields.component';
-import { FileSelecterComponent } from '@axe/ui/components/file-selecter/file-selecter.component';
 import { TranslocoModule } from '@jsverse/transloco';
 
 /**
@@ -95,20 +68,6 @@ import { TranslocoModule } from '@jsverse/transloco';
  * road is easier than plain ground, so it sits at the other end, below the lot.
  */
 const MOVE_COST_ROAD = -1;
-
-/** A setting of the terrain brush that is either on or off. */
-type TerrainFlag =
-  'blocksSight' | 'blocksLight' | 'blocksClimb' | 'tiledTexture' | 'showsGrid' | 'dropShadow' | 'surfaceShading';
-
-const TERRAIN_FLAGS: readonly { key: TerrainFlag; labelKey: string }[] = [
-  { key: 'blocksSight', labelKey: 'feature.mapEditor.function.terrainBlocksSight' },
-  { key: 'blocksLight', labelKey: 'feature.mapEditor.function.terrainBlocksLight' },
-  { key: 'blocksClimb', labelKey: 'feature.mapEditor.function.terrainBlocksClimb' },
-  { key: 'tiledTexture', labelKey: 'feature.mapEditor.function.terrainTiled' },
-  { key: 'showsGrid', labelKey: 'feature.mapEditor.function.terrainGrid' },
-  { key: 'dropShadow', labelKey: 'feature.mapEditor.function.terrainShadow' },
-  { key: 'surfaceShading', labelKey: 'feature.mapEditor.function.terrainShading' },
-];
 
 /**
  * The settings of the brush that paints what a cell does: which role it paints, and how the wall,
@@ -124,7 +83,6 @@ const TERRAIN_FLAGS: readonly { key: TerrainFlag; labelKey: string }[] = [
     PercentPipe,
     TranslocoModule,
     SwitchDefinitionFieldsComponent,
-    MapEditorObjectPaintComponent,
     UiCellNumberFieldsComponent,
     UiCarryHeightFieldComponent,
     MapEditorTriggerResultsComponent,
@@ -145,14 +103,12 @@ export class MapEditorFunctionPaintComponent {
   private readonly effectLibrary = inject(EffectLibraryService);
   private readonly modalService = inject(ModalService);
 
-  private readonly faceTextureInput = viewChild<ElementRef<HTMLInputElement>>('faceTextureInput');
-
   /** Asks the editor to take up the painting or the erasing brush. */
   readonly toolChosen = output<EditorTool>();
 
   protected readonly functionTools: EditorTool[] = ['functionPaint', 'functionErase'];
 
-  protected readonly functionRoles = MAP_FUNCTION_ROLES;
+  protected readonly functionRoles = PAINTED_BY_HAND;
 
   protected readonly maxCell = MAX_CELL_INDEX;
 
@@ -173,25 +129,6 @@ export class MapEditorFunctionPaintComponent {
   protected readonly checkRollsThroughBot = computed(() =>
     mayBeTriggerBotRoll(this.state.functionSpec().trigger.check)
   );
-
-  protected setTerrainPaint(patch: Partial<TerrainPaintSpec>): void {
-    const spec = this.state.functionSpec();
-    this.state.setFunctionSpec({ ...spec, terrain: { ...spec.terrain, ...patch } });
-  }
-
-  /** The yes-or-no settings of the terrain brush, in the order their checkboxes stand. */
-  protected readonly terrainFlags = TERRAIN_FLAGS;
-
-  protected setTerrainFlag(key: TerrainFlag, on: boolean): void {
-    this.setTerrainPaint({ [key]: on });
-  }
-
-  /** The most cells one tile of a tiled picture may span either way. */
-  protected readonly maxTileCells = MAX_TILE_CELLS;
-  protected readonly readTileCells = readTileCells;
-
-  /** The ways a block may take a piece walking at it, in the order they are offered. */
-  protected readonly terrainPassages = TERRAIN_PASSAGES;
 
   protected readonly triggerRepeats = TRIGGER_REPEATS;
 
@@ -438,79 +375,6 @@ export class MapEditorFunctionPaintComponent {
     const here = this.tableSelecter.viewTableIdentifier;
     return this.objectStore.getObjects<GameTable>(GameTable).filter((table) => table.identifier !== here);
   });
-
-  protected readonly terrainFaces = TERRAIN_FACE_KEYS;
-
-  protected readonly terrainModes = [
-    { mode: TerrainViewState.ALL, key: 'both' },
-    { mode: TerrainViewState.WALL, key: 'wall' },
-    { mode: TerrainViewState.FLOOR, key: 'floor' },
-  ];
-
-  protected faceImageUrl(face: keyof TerrainFaceImages): string | null {
-    const id = this.state.functionSpec().terrain.images[face];
-    return id ? (this.imageStorage.get(id)?.url ?? null) : null;
-  }
-
-  /** Picks the picture one face of a painted wall wears from the whole image library. */
-  protected async chooseFaceImage(face: keyof TerrainFaceImages): Promise<void> {
-    const id = await this.modalService.open<string>(FileSelecterComponent, { isAllowedEmpty: true }).catch(() => null);
-    if (id === null) return;
-    this.wearFaceImage(face, id);
-  }
-
-  protected clearFaceImage(face: keyof TerrainFaceImages): void {
-    this.setTerrainPaint({ images: { ...this.state.functionSpec().terrain.images, [face]: '' } });
-  }
-
-  protected readonly wallTextureIds = WALL_TEXTURE_IDS;
-  protected readonly wallTextureAssetUrls = WALL_TEXTURE_ASSET_URLS;
-  protected readonly wallTextureBaseColor = WALL_TEXTURE_BASE_COLOR;
-  protected readonly groundTextureIds = TEXTURE_IDS;
-  protected readonly textureAssetUrls = TEXTURE_ASSET_URLS;
-  protected readonly textureBaseColor = TEXTURE_BASE_COLOR;
-
-  protected readonly faceTexturesOpen = signal<string>('');
-  private faceTextureAwaiting: keyof TerrainFaceImages | null = null;
-
-  protected toggleFaceTextures(face: keyof TerrainFaceImages): void {
-    this.faceTexturesOpen.update((held) => (held === face ? '' : face));
-  }
-
-  /** Dresses one face in a picture that ships with the room, the way the dungeons are built. */
-  protected chooseFaceTexture(face: keyof TerrainFaceImages, url: string): void {
-    const identifier = this.dungeonBuild.registerAsset(url);
-    if (identifier.length < 1) return;
-    this.wearFaceImage(face, identifier);
-  }
-
-  protected readonly faceTextures = computed<ImageFile[]>(() => textureImagesOf(this.objectChange, this.tagLock));
-
-  protected chooseFaceImageTexture(face: keyof TerrainFaceImages, file: ImageFile): void {
-    this.wearFaceImage(face, file.identifier);
-  }
-
-  protected addFaceTexture(face: keyof TerrainFaceImages): void {
-    this.faceTextureAwaiting = face;
-    this.faceTextureInput()?.nativeElement.click();
-  }
-
-  protected async onFaceTextureFileSelected(event: Event): Promise<void> {
-    const input = event.target as HTMLInputElement;
-    const file = input.files?.[0];
-    input.value = '';
-    const face = this.faceTextureAwaiting;
-    this.faceTextureAwaiting = null;
-    if (!file || !face) return;
-    const imageFile = await this.textureIntake.takeIn(file);
-    if (!imageFile) return;
-    this.wearFaceImage(face, imageFile.identifier);
-  }
-
-  private wearFaceImage(face: keyof TerrainFaceImages, identifier: string): void {
-    this.setTerrainPaint({ images: { ...this.state.functionSpec().terrain.images, [face]: identifier } });
-    this.faceTexturesOpen.set('');
-  }
 }
 
 /** The names that answer for one thing only, since a name two things share names neither. */

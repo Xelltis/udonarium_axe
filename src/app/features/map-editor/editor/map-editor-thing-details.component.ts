@@ -1,11 +1,11 @@
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { ObjectChangeService } from '@axe/application/sync/object-change.service';
-import { bundledMapModelName } from '@axe/core/storage/bundled-models';
 import { modelNameOf } from '@axe/core/storage/model-file';
 import { ModelStorage } from '@axe/core/storage/model-storage';
 import { clamp } from '@axe/core/util/clamp';
 import type { SceneThing, ThingLook } from '@axe/domain/map-editor/scene-things';
+import { bundledNameOf } from '@axe/domain/map-editor/thing-catalogue';
 import { wholeTurn } from '@axe/domain/map-editor/thing-hands';
 import { alikeIn, isKitWall, lightOfPreset, WALL_DRESSES, wallDressed } from '@axe/domain/map-editor/thing-look';
 import { DUNGEON_KIT_IDS, dungeonKitPictureUrl } from '@axe/domain/tabletop/dungeon/dungeon-models';
@@ -147,7 +147,7 @@ export class MapEditorThingDetailsComponent {
     this.objectChange.fileVersion();
     const model = this.alike(({ look }) => look.model);
     if (!model) return null;
-    const bundled = bundledMapModelName(model) ?? model;
+    const bundled = bundledNameOf(model);
     const kit = DUNGEON_KIT_IDS.find((id) => id === bundled);
     return {
       icon: kit ? dungeonKitPictureUrl(kit) : (placeableModelIconUrl(bundled) ?? ''),

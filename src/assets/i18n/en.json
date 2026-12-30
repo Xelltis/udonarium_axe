@@ -6720,22 +6720,21 @@
         "image": "Image",
         "functionPaint": "Function pen",
         "functionErase": "Function eraser",
-        "function": "Effects",
-        "relief": "Relief",
+        "function": "Traps",
+        "relief": "Ground",
         "floor": "Floor",
         "draw": "Draw"
       },
       "relief": {
-        "hint": "Raise, lower, smooth and flatten the ground of the table, and paint it with grass, dirt, rock and sand. It stays out of the exported picture, and becomes the table’s ground when you lay the functions. The paint is written to the table in the blocks of 16 by 16 cells the brush has touched, and the table keeps its own paint everywhere else."
+        "hint": "Raise, lower, smooth and flatten the ground of the table, and paint it with grass, dirt, rock and sand. It stays out of the exported picture, and becomes the table’s ground when you put the map on it. The paint is written to the table in the blocks of 16 by 16 cells the brush has touched, and the table keeps its own paint everywhere else."
       },
       "function": {
-        "title": "Function paint",
+        "title": "Traps and movement",
         "hint": "Paints what a cell does rather than how it looks. It never reaches the exported image.",
         "role": "Kind",
         "role_moveCost": "Movement cost",
         "role_terrain": "Terrain (wall)",
         "role_mask": "Map mask",
-        "terrainHeight": "Wall height",
         "terrainBlocksSight": "Blocks sight",
         "terrainBlocksLight": "Blocks light",
         "terrainBlocksClimb": "Cannot be climbed",
@@ -6768,8 +6767,6 @@
         "terrainTileSize": "One picture covers",
         "terrainTileWide": "Cells one picture spans across",
         "terrainTileHigh": "Cells one picture spans down",
-        "terrainTileCells": "cells",
-        "terrainTileHint": "Across runs along a wall and east to west on top; down runs up a wall and north to south on top. At 2×2 one picture spreads over two cells each way.",
         "terrainGrid": "Draw a grid on it",
         "terrainShadow": "Cast a shadow",
         "terrainShading": "Shade the faces",
@@ -7037,7 +7034,8 @@
           "polyline": "Polyline",
           "curve": "Curve",
           "closedCurve": "Closed curve"
-        }
+        },
+        "brushSize": "Brush size"
       },
       "layers": {
         "title": "Layers",
@@ -7057,7 +7055,7 @@
           "freehand": "Freehand",
           "text": "Text",
           "image": "Image",
-          "relief": "Relief"
+          "relief": "Ground"
         },
         "empty": "No layers yet. Drawing makes one that suits the tool. You can also add one of any kind from +.",
         "tableFloor": "Table floor"
@@ -7097,7 +7095,10 @@
         "putOut": "Put on table",
         "putOutHint": "Puts what is set down and what the cells do on the table. The floor is painted again only where it was changed",
         "putOutDone": "The map is on the table",
-        "loadConfirm": "Discard what is being edited and open this file?"
+        "loadConfirm": "Discard what is being edited and open this file?",
+        "clearTable": "The table has {{count}} pieces of terrain this map knows nothing of. Clear them away as you put it out? You can still undo it afterwards.",
+        "clearTableOk": "Clear and put out",
+        "clearTableKeep": "Keep and put out"
       },
       "status": {
         "cell": "Col {{col}}, row {{row}}"
@@ -7125,7 +7126,6 @@
         "zoom": "Zoom in and out"
       },
       "object": {
-        "hint": "Sets a 3D model out over the cells painted. Scatter trees and rocks; set furniture, fences and crops out one to a cell. They are laid on the table with Lay the functions.",
         "model": "Model",
         "read": "Read a .glb",
         "group_nature": "Nature",
@@ -7134,21 +7134,6 @@
         "group_town": "Town",
         "group_battlefield": "Battlefield",
         "group_room": "Models in this room",
-        "arrangement_scatter": "Scatter",
-        "arrangement_cell": "One per cell",
-        "density": "Density",
-        "size": "Size",
-        "cells": "cells",
-        "height": "Height",
-        "sizeJitter": "Size variation",
-        "turnRandom": "Turn each any way",
-        "turn": "Turn",
-        "blocksMove": "Blocks movement",
-        "blocksSight": "Blocks sight",
-        "walkedOverHint": "Things walked over are laid as floor, so they hide nothing",
-        "passesThrough": "Walked through at floor height (nobody stands on it)",
-        "passesThroughHint": "Pieces walk through it at floor height, however big it is",
-        "rearrange": "Rearrange",
         "model_tree_oak": "Oak",
         "model_tree_beech": "Beech",
         "model_tree_birch": "Birch",
@@ -7348,9 +7333,46 @@
         "model_roof_garden": "Roof garden"
       },
       "shelf": {
-        "all": "All",
         "search": "Search the shelf",
-        "none": "Nothing found"
+        "none": "Nothing found",
+        "of_all": "All",
+        "of_mine": "Favourites",
+        "of_wall": "Walls, fences",
+        "of_block": "Blocks",
+        "of_light": "Lights",
+        "of_plant": "Plants",
+        "of_rock": "Rocks, hills",
+        "of_furniture": "Furniture",
+        "of_storage": "Boxes, shelves",
+        "of_magic": "Altars, magic",
+        "of_cellar": "Cellar, smithy",
+        "of_tavern": "Tavern, games",
+        "of_village": "Village, market",
+        "of_building": "Buildings",
+        "of_modern": "Modern, roofs",
+        "of_room": "Room's models",
+        "atHead": "Used last, and favourites",
+        "noneMarked": "Press the star at the corner of a picture on the shelf to keep it here",
+        "mark": "Add to favourites",
+        "unmark": "Remove from favourites",
+        "laying": "How to set down",
+        "laying_one": "One",
+        "laying_row": "In a row",
+        "laying_strew": "Strew",
+        "laying_oneHint": "Sets one down where you press",
+        "laying_rowHint": "Lays one to a cell along the way you drag. Good for drawing walls",
+        "laying_strewHint": "Strews them round the way you drag. Good for trees, rocks and rubble",
+        "strew_radius": "Reach",
+        "strew_density": "Density",
+        "strew_jitter": "Size variation",
+        "strew_turns": "Turn each its own way",
+        "wallOf": "{{place}} wall",
+        "clearBlock": "Unseen wall",
+        "light_torch": "Torch",
+        "light_sconce": "Wall torch",
+        "light_brazier": "Brazier",
+        "light_campfire": "Campfire",
+        "words": "chair=seat;stool=chair seat;bench=chair seat;pew=bench chair;sofa=couch seat;desk=table;table=desk;bed=bunk sleep;barrel=cask keg;crate=box;chest=box trunk coffer;container=box cargo;safe=box vault;jar=pot vase;shelf=rack storage;bookshelf=bookcase library;wardrobe=closet cupboard;candelabra=candle light;fireplace=fire hearth;hearth=fire;campfire=fire;torch=fire light;lamp=light;street=road;oak=tree;beech=tree;birch=tree;poplar=tree;willow=tree;pine=tree;fir=tree;spruce=tree;cherry=tree;maple=tree;ginkgo=tree;mangrove=tree;grove=trees wood forest;bush=shrub grass;cactus=desert;rock=stone boulder;boulder=rock stone;mountain=hill;rubble=debris;stalagmite=cave;wall=fence;fence=wall;palisade=barricade wall;battlement=castle wall;block=box terrain;tower=keep;bridge=crossing;pier=dock;house=home building;shop=store building;inn=building;church=building temple;cart=wagon;banner=flag;sign=board;stall=market;fountain=water;well=water;circle=ritual summoning;altar=ritual temple;shrine=temple;coffin=grave tomb;sarcophagus=coffin tomb;bone=skeleton;skeleton=bones;rack=torture;chain=prison;ladder=climb;lever=switch;cauldron=pot;anvil=smith forge;forge=smith;counter=bar;pipe=tube;pillar=column;stairs=steps;brazier=light fire;campfire=light"
       },
       "things": {
         "count": "{{count}} things",
@@ -7489,7 +7511,9 @@
         "long_twist": "Turns the view in 3D",
         "long_upDown": "Tilts the view in 3D",
         "long_thenOne": "Slides the view with the finger left",
-        "deed_cancel": "cancel"
+        "deed_cancel": "cancel",
+        "deed_strew": "strew",
+        "deed_clear": "clear away"
       },
       "shown": {
         "title": "View",

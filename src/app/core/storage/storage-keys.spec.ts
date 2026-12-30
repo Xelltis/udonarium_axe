@@ -72,6 +72,8 @@ describe('the keys the app keeps settings under in the browser', () => {
       panelLayouts: 'ui-panel-layouts',
       panelPlaces: 'ui-panel-places',
       mapEditorBarOffset: 'axe.map-editor.bar-offset',
+      mapEditorMarked: 'axe.map-editor.marked',
+      mapEditorRecent: 'axe.map-editor.recent',
       panelTransparency: 'ui-panel-transparency',
       paletteFolds: 'ui-palette-folds',
       paletteLook: 'ui-palette-look',

@@ -29,7 +29,7 @@ export class MapEditorHintsComponent {
       tool: this.state.tool(),
       lineKind: this.state.lineKind(),
       holding: this.things.inHand() !== null,
-      strewing: false,
+      laying: this.things.laying(),
       picked: this.things.picked().length > 0,
       in3d: this.in3d(),
       byTouch: !this.viewport.canHover(),

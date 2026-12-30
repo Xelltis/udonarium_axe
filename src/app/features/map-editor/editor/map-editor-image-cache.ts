@@ -1,9 +1,9 @@
 import { signal } from '@angular/core';
-import { bundledMapModelName } from '@axe/core/storage/bundled-models';
 import { imageStampIdentifier, isImageStampId } from '@axe/domain/map-editor/image-stamp';
 import { StampDef } from '@axe/domain/map-editor/stamp-types';
 import { STAMPS } from '@axe/domain/map-editor/stamps';
 import { imageTextureIdentifier, isImageTextureId, normalizeTextureId } from '@axe/domain/map-editor/textures';
+import { bundledNameOf } from '@axe/domain/map-editor/thing-catalogue';
 import { isTextureId, TEXTURE_ASSET_URLS, tileCellsOf } from '@axe/domain/media/texture-catalog';
 import { placeableModelTopUrl, wallCapUrl } from '@axe/domain/tabletop/placeable-models';
 import { getRasterImage } from '@axe/infrastructure/map-editor/raster-image';
@@ -56,7 +56,7 @@ export class MapEditorImageCache {
 
   /** What the things set down on the map are drawn by from above. */
   readonly thingPictures: ThingPictures = {
-    modelTop: (model) => this.modelTop(bundledMapModelName(model) ?? model),
+    modelTop: (model) => this.modelTop(bundledNameOf(model)),
     wallCap: (kit) => {
       const url = wallCapUrl(kit);
       return url ? this.picture(url) : null;

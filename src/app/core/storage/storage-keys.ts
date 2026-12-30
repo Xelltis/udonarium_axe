@@ -75,6 +75,8 @@ export const STORAGE_KEYS = {
   panelLayouts: 'ui-panel-layouts',
   panelPlaces: 'ui-panel-places',
   mapEditorBarOffset: 'axe.map-editor.bar-offset',
+  mapEditorMarked: 'axe.map-editor.marked',
+  mapEditorRecent: 'axe.map-editor.recent',
   panelTransparency: 'ui-panel-transparency',
   paletteFolds: 'ui-palette-folds',
   paletteLook: 'ui-palette-look',

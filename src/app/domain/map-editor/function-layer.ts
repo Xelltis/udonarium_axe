@@ -46,7 +46,10 @@ export function functionRoleLabelKey(role: MapFunctionRole): string {
   return `feature.mapEditor.function.role_${role}`;
 }
 
-/** Every role a function layer can be painted for, in the order the layer drawer offers them. */
-export function everyFunctionRole(): readonly MapFunctionRole[] {
-  return MAP_FUNCTION_ROLES;
-}
+/**
+ * The roles a layer is painted for by hand, in the order they are offered. What stands on the ground, a wall or a
+ * model, is set down as a thing and no longer painted; a map saved with such layers has them made into things.
+ */
+export const PAINTED_BY_HAND: readonly MapFunctionRole[] = MAP_FUNCTION_ROLES.filter(
+  (role) => role !== 'terrain' && role !== 'object'
+);

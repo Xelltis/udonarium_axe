@@ -1,4 +1,5 @@
 import type { EditorTool, LineKind } from '@axe/domain/map-editor/editor-tool';
+import type { Laying } from '@axe/domain/map-editor/thing-strew';
 
 /** What a hand does over the map: what is pressed, dragged or turned, and with which key held down. */
 export type HintMove =
@@ -28,6 +29,8 @@ export type HintDeed =
   | 'pickMore'
   | 'pickWithin'
   | 'lay'
+  | 'strew'
+  | 'clear'
   | 'paint'
   | 'erase'
   | 'fill'
@@ -52,8 +55,8 @@ export interface HintSituation {
   readonly lineKind: LineKind;
   /** Whether a thing off the shelf is in hand, to be set down. */
   readonly holding: boolean;
-  /** How things are laid: one by one, or along the way the hand goes. */
-  readonly strewing: boolean;
+  /** How things are set down: one at a press, one to a cell along the way, or strewn about. */
+  readonly laying: Laying;
   readonly picked: boolean;
   readonly in3d: boolean;
   /** Whether the map is worked with fingers, which have no wheel, no second button and no keys. */
@@ -72,15 +75,18 @@ const NOT_BY_TOUCH: ReadonlySet<HintMove> = new Set([
   'shelfDrag',
 ]);
 
-function ofTool({ tool, lineKind, holding, strewing, picked }: HintSituation): EditorHint[] {
+function ofTool({ tool, lineKind, holding, laying, picked }: HintSituation): EditorHint[] {
   switch (tool) {
     case 'select':
       if (holding) {
         return [
-          strewing ? { move: 'drag', deed: 'lay' } : { move: 'press', deed: 'putDown' },
+          laying === 'one'
+            ? { move: 'press', deed: 'putDown' }
+            : { move: 'drag', deed: laying === 'row' ? 'lay' : 'strew' },
           { move: 'wheel', deed: 'turn' },
           { move: 'shiftWheel', deed: 'size' },
-          ...(strewing ? [] : [{ move: 'alt', deed: 'free' } as const]),
+          ...(laying === 'one' ? [{ move: 'alt', deed: 'free' } as const] : []),
+          ...(laying === 'strew' ? [{ move: 'altDrag', deed: 'clear' } as const] : []),
           { move: 'esc', deed: 'putAway' },
         ];
       }

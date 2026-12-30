@@ -122,6 +122,9 @@ export class MapEditorView3dComponent {
   /** The view as a hand left it; until one touches it, the whole map is shown however large the view is. */
   private readonly moved = signal<TableCameraView | null>(null);
 
+  /** How wide the view is, in pixels. */
+  readonly width = computed(() => this.size().width);
+
   readonly layout = computed<TableLayout>(() => {
     const board = this.world().board;
     return { left: 0, top: 0, ...this.size(), boardWidth: board?.widthPx ?? 0, boardHeight: board?.depthPx ?? 0 };

@@ -104,7 +104,10 @@ export class MapEditorState {
   readonly functionRole = signal<MapFunctionRole>(DEFAULT_FUNCTION_ROLE);
   readonly functionSpec = signal<FunctionSpec>({ ...DEFAULT_FUNCTION_SPEC });
 
-  readonly fillMode = signal<'solid' | 'texture'>('solid');
+  /** How many cells across the brush is that paints and erases cells. */
+  readonly cellBrush = signal(1);
+
+  readonly fillMode = signal<'solid' | 'texture'>('texture');
   readonly solidColor = signal('#88aa66');
   readonly textureId = signal<string>('steppe');
   readonly textureScale = signal(1);

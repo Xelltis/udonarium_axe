@@ -86,12 +86,16 @@ describe('MapEditorFilesService', () => {
   });
 
   it('paints the floor of a map begun anew, and goes on doing so until it is laid', async () => {
-    vi.spyOn(paint, 'snapshot').mockReturnValue(table());
-    const laid = vi.spyOn(files, 'layOnTable').mockResolvedValueOnce('gridMismatch').mockResolvedValue(null);
+    vi.spyOn(paint, 'snapshot').mockReturnValue(table({ cols: 12 }));
+    vi.spyOn(paint, 'apply').mockReturnValue(new Map());
+    const baked = vi.spyOn(files, 'bake').mockResolvedValue(ImageFile.createEmpty('baked'));
+    state.paintFunctionCell(1, 1);
 
     await expect(files.putOut(1)).resolves.toBe('gridMismatch');
+    vi.mocked(paint.snapshot).mockReturnValue(table());
     await expect(files.putOut(1)).resolves.toBe('done');
-    expect(laid).toHaveBeenCalledTimes(2);
+    await expect(files.putOut(1)).resolves.toBe('done');
+    expect(baked).toHaveBeenCalledTimes(2);
   });
 
   it('says so where there is no table to bring in or lay what was painted on', async () => {
@@ -125,6 +129,23 @@ describe('MapEditorFilesService', () => {
     state.redo();
     expect(state.current.things).toEqual([chest]);
     expect(Object.keys(state.current.laid!)).toEqual(['chest']);
+  });
+
+  it('counts the blocks of another place left on the table, and takes them off it only when told to', async () => {
+    const block = (identifier: string, col: number) => ({
+      ...{ identifier, col, row: 1, width: 1, height: 1 },
+      spec: DEFAULT_FUNCTION_SPEC.terrain,
+    });
+    vi.spyOn(paint, 'snapshot').mockReturnValue(table({ terrainBlocks: [block('a', 1), block('b', 3)] }));
+    vi.spyOn(files, 'bake').mockResolvedValue(ImageFile.createEmpty('baked'));
+    const apply = vi.spyOn(paint, 'apply').mockReturnValue(new Map());
+    expect(files.strangersOnTable()).toBe(2);
+
+    await files.putOut(1, true);
+    expect([...apply.mock.calls[0][0].things!.remove].sort()).toEqual(['a', 'b']);
+
+    await files.bringInTable(() => Promise.resolve(true));
+    expect(files.strangersOnTable()).toBe(0);
   });
 
   describe('laying 3D objects painted', () => {

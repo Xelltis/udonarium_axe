@@ -6720,22 +6720,21 @@
         "image": "이미지",
         "functionPaint": "기능 펜",
         "functionErase": "기능 지우개",
-        "function": "기능",
-        "relief": "기복",
+        "function": "함정·통행",
+        "relief": "땅의 높이",
         "floor": "바닥",
         "draw": "그리기"
       },
       "relief": {
-        "hint": "테이블의 지면을 높이고, 낮추고, 고르고, 평평하게 하며, 풀・흙・바위・모래로 칠합니다. 내보내는 이미지에는 들어가지 않고, 「기능만 반영」으로 테이블의 지면이 됩니다. 칠은 붓이 닿은 구역(16칸 사방)마다 테이블에 쓰고, 다른 구역은 테이블의 칠을 그대로 둡니다."
+        "hint": "테이블의 지면을 높이고, 낮추고, 고르고, 평평하게 하며, 풀・흙・바위・모래로 칠합니다. 내보내는 이미지에는 들어가지 않고, 「테이블에 내놓기」로 테이블의 지면이 됩니다. 칠은 붓이 닿은 구역(16칸 사방)마다 테이블에 쓰고, 다른 구역은 테이블의 칠을 그대로 둡니다."
       },
       "function": {
-        "title": "기능 칠하기",
+        "title": "함정·통행",
         "hint": "겉모습이 아니라 테이블의 작용을 칠합니다. 내보내는 이미지에는 들어가지 않습니다.",
         "role": "종류",
         "role_moveCost": "이동 비용",
         "role_terrain": "지형(벽)",
         "role_mask": "맵 마스크",
-        "terrainHeight": "벽 높이",
         "terrainBlocksSight": "시선을 막음",
         "terrainBlocksLight": "빛을 막음",
         "terrainBlocksClimb": "오를 수 없음",
@@ -6768,8 +6767,6 @@
         "terrainTileSize": "그림 1장의 크기",
         "terrainTileWide": "그림 1장의 가로 칸 수",
         "terrainTileHigh": "그림 1장의 세로 칸 수",
-        "terrainTileCells": "칸",
-        "terrainTileHint": "가로는 벽을 따르는 방향과 윗면의 동서, 세로는 벽의 높이와 윗면의 남북입니다. 2×2면 그림 1장이 사방 2칸에 펼쳐집니다.",
         "terrainGrid": "그리드를 그림",
         "terrainShadow": "그림자를 드리움",
         "terrainShading": "면마다 음영",
@@ -7037,7 +7034,8 @@
           "polyline": "꺾은선",
           "curve": "곡선",
           "closedCurve": "닫힌 곡선"
-        }
+        },
+        "brushSize": "붓 크기"
       },
       "layers": {
         "title": "레이어",
@@ -7057,7 +7055,7 @@
           "freehand": "자유선",
           "text": "텍스트",
           "image": "이미지",
-          "relief": "기복"
+          "relief": "땅의 높이"
         },
         "empty": "아직 레이어가 없습니다. 그리기 시작하면 도구에 맞는 레이어가 자동으로 생깁니다. ＋에서 종류를 골라 추가할 수도 있습니다.",
         "tableFloor": "테이블 바닥"
@@ -7097,7 +7095,10 @@
         "putOut": "테이블에 내놓기",
         "putOutHint": "놓은 물건과 칠한 기능을 테이블에 내놓습니다. 바닥 그림은 바꾼 경우에만 다시 그립니다",
         "putOutDone": "테이블에 내놓았습니다",
-        "loadConfirm": "편집 중인 내용을 버리고 이 파일을 열까요?"
+        "loadConfirm": "편집 중인 내용을 버리고 이 파일을 열까요?",
+        "clearTable": "테이블에 이 지도에 없는 지형이 {{count}}개 있습니다. 치우고 내놓을까요? 내놓은 뒤에도 되돌릴 수 있습니다.",
+        "clearTableOk": "치우고 내놓기",
+        "clearTableKeep": "남기고 내놓기"
       },
       "status": {
         "cell": "열 {{col}}・행 {{row}}"
@@ -7125,7 +7126,6 @@
         "zoom": "확대・축소"
       },
       "object": {
-        "hint": "칠한 칸에 3D 모델을 놓습니다. 나무와 바위는 흩뿌리고, 가구·울타리·작물은 한 칸에 하나씩 놓으면 자연스럽습니다. 「기능만 반영」으로 테이블에 놓입니다.",
         "model": "모델",
         "read": ".glb 불러오기",
         "group_nature": "자연",
@@ -7134,21 +7134,6 @@
         "group_town": "도시",
         "group_battlefield": "전장",
         "group_room": "이 방의 모델",
-        "arrangement_scatter": "흩뿌리기",
-        "arrangement_cell": "한 칸에 하나",
-        "density": "밀도",
-        "size": "크기",
-        "cells": "칸",
-        "height": "높이",
-        "sizeJitter": "크기 편차",
-        "turnRandom": "방향을 제각각으로",
-        "turn": "방향",
-        "blocksMove": "지나갈 수 없음",
-        "blocksSight": "시야를 가림",
-        "walkedOverHint": "지나갈 수 있는 것은 바닥으로 놓이므로 시야를 가리지 않습니다",
-        "passesThrough": "바닥 높이로 지나감 (위에 올라서지 않음)",
-        "passesThroughHint": "커도 말은 바닥 높이 그대로 안을 지나갑니다",
-        "rearrange": "배치 바꾸기",
         "model_tree_oak": "오크",
         "model_tree_beech": "너도밤나무",
         "model_tree_birch": "자작나무",
@@ -7348,9 +7333,46 @@
         "model_roof_garden": "옥상 정원"
       },
       "shelf": {
-        "all": "전체",
         "search": "소재 찾기",
-        "none": "찾을 수 없습니다"
+        "none": "찾을 수 없습니다",
+        "of_all": "전체",
+        "of_mine": "즐겨찾기",
+        "of_wall": "벽·울타리",
+        "of_block": "블록",
+        "of_light": "조명",
+        "of_plant": "초목",
+        "of_rock": "바위·산",
+        "of_furniture": "가구",
+        "of_storage": "상자·선반",
+        "of_magic": "제단·마술",
+        "of_cellar": "지하·대장간",
+        "of_tavern": "술집·놀이",
+        "of_village": "마을·시장",
+        "of_building": "건물",
+        "of_modern": "현대·옥상",
+        "of_room": "방의 모델",
+        "atHead": "최근 쓴 것과 즐겨찾기",
+        "noneMarked": "선반 그림의 오른쪽 위 별을 누르면 여기에 놓입니다",
+        "mark": "즐겨찾기에 넣기",
+        "unmark": "즐겨찾기에서 빼기",
+        "laying": "놓는 방법",
+        "laying_one": "하나씩",
+        "laying_row": "늘어놓기",
+        "laying_strew": "흩뿌리기",
+        "laying_oneHint": "누른 곳에 하나 놓기",
+        "laying_rowHint": "끈 길을 따라 한 칸에 하나씩 놓기. 벽을 이어 그릴 때 좋습니다",
+        "laying_strewHint": "끈 둘레에 흩뿌리기. 나무나 바위, 잔해에 좋습니다",
+        "strew_radius": "넓이",
+        "strew_density": "밀도",
+        "strew_jitter": "크기 편차",
+        "strew_turns": "방향을 제각각으로",
+        "wallOf": "{{place}} 벽",
+        "clearBlock": "보이지 않는 벽",
+        "light_torch": "횃불",
+        "light_sconce": "벽걸이 횃불",
+        "light_brazier": "화로",
+        "light_campfire": "모닥불",
+        "words": "의자=체어 앉다;벤치=의자;책상=테이블 탁자;테이블=책상 탁자;침대=베드;통=나무통 배럴;상자=박스 궤짝;보물상자=상자 박스;컨테이너=상자 화물;금고=상자;항아리=단지;선반=장;책장=서가 책꽂이;옷장=장롱;촛대=초 조명;벽난로=불;모닥불=불 캠프;횃불=불 토치;가로등=조명 램프;참나무=나무;너도밤나무=나무;자작나무=나무;포플러=나무;버드나무=나무;소나무=나무;전나무=나무;가문비=나무;벚나무=나무 벚꽃;단풍=나무;은행=나무;수풀=덤불 풀;선인장=사막;바위=돌;산=언덕;잔해=돌무더기;벽=담;울타리=담장 펜스;블록=상자 지형;탑=타워;다리=브리지;집=건물;가게=상점 건물;여관=건물;교회=건물;수레=마차 카트;깃발=기 배너;간판=표지;노점=시장;분수=물;우물=물;마법진=의식 소환;제단=의식;관=무덤;뼈=해골;해골=뼈;사슬=감옥;사다리=오르다;레버=스위치;가마솥=냄비;모루=대장간;카운터=바 술집;배관=파이프;기둥=필러;화로=조명 불;모닥불=조명"
       },
       "things": {
         "count": "{{count}}개",
@@ -7489,7 +7511,9 @@
         "long_twist": "3D에서 돌리기",
         "long_upDown": "3D에서 기울이기",
         "long_thenOne": "남은 손가락을 밀어 보는 곳 옮기기",
-        "deed_cancel": "취소"
+        "deed_cancel": "취소",
+        "deed_strew": "흩뿌리기",
+        "deed_clear": "치우기"
       },
       "shown": {
         "title": "표시",

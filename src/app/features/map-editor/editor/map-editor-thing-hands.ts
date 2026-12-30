@@ -13,7 +13,9 @@ export interface HandKeys {
 
 /** What a press on the map has begun: carrying what is picked, or drawing a box over what to pick. */
 type Hold =
-  { readonly kind: 'carry' } | { readonly kind: 'band'; readonly from: MapSpot; readonly had: ReadonlySet<string> };
+  | { readonly kind: 'carry' }
+  | { readonly kind: 'lay' }
+  | { readonly kind: 'band'; readonly from: MapSpot; readonly had: ReadonlySet<string> };
 
 /**
  * What a press, a drag and a release over the map do to the things on it. Each answers whether it had
@@ -40,6 +42,11 @@ export class MapEditorThingHands {
   ): boolean {
     if (this.things.inHand()) {
       this.things.bring(at, keys.free);
+      if (this.things.laying() !== 'one') {
+        this.things.beginStroke(at, keys.free && this.things.laying() === 'strew');
+        this.hold = { kind: 'lay' };
+        return true;
+      }
       this.things.setDown();
       return true;
     }
@@ -65,7 +72,10 @@ export class MapEditorThingHands {
   /** Goes on with what was begun, or shows where what is held would be set down. */
   move(at: MapSpot, keys: HandKeys): boolean {
     const { hold } = this;
-    if (hold?.kind === 'carry') this.things.carry(at, keys.free);
+    if (hold?.kind === 'lay') {
+      this.things.bring(at);
+      this.things.strokeTo(at);
+    } else if (hold?.kind === 'carry') this.things.carry(at, keys.free);
     else if (hold) {
       this.band.set({ from: hold.from, to: at });
       this.things.pickWithin(hold.from, at, hold.had);
@@ -81,6 +91,7 @@ export class MapEditorThingHands {
     this.hold = null;
     this.band.set(null);
     if (hold.kind === 'carry') this.things.letGo();
+    if (hold.kind === 'lay') this.things.endStroke();
     return true;
   }
 
@@ -88,6 +99,7 @@ export class MapEditorThingHands {
   callOff(): boolean {
     const had = this.hold !== null || this.things.inHand() !== null || this.things.pickedNow().size > 0;
     if (this.hold?.kind === 'carry') this.things.putBack();
+    if (this.hold?.kind === 'lay') this.things.callOffStroke();
     this.hold = null;
     this.band.set(null);
     this.things.hold(null);

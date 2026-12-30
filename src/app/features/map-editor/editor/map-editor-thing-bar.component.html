@@ -10,7 +10,7 @@
     >
       <button
         type="button"
-        class="text-ui-dim inline-flex size-6 shrink-0 cursor-grab touch-none items-center justify-center border-0 bg-transparent p-0"
+        class="text-ui-dim narrow:hidden inline-flex size-6 shrink-0 cursor-grab touch-none items-center justify-center border-0 bg-transparent p-0"
         data-testid="map-editor-thing-bar-grip"
         [title]="'feature.mapEditor.things.grip' | transloco"
         (pointerdown)="onGrip($event)"
@@ -18,12 +18,12 @@
       >
         <i class="material-icons text-[16px]!" aria-hidden="true">drag_indicator</i>
       </button>
-      <span class="max-w-40 truncate pr-1.5 font-semibold">{{
+      <span class="narrow:hidden max-w-40 truncate pr-1.5 font-semibold">{{
         single()?.look?.name || ('feature.mapEditor.things.count' | transloco: { count: things.picked().length })
       }}</span>
       @for (deed of deeds(); track deed.id) {
         @if (deed.apart) {
-          <span class="bg-ui-border-panel mx-1.5 h-5 w-px shrink-0"></span>
+          <span class="bg-ui-border-panel narrow:mx-0.5 mx-1.5 h-5 w-px shrink-0"></span>
         }
         <button
           type="button"

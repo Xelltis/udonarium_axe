@@ -6720,22 +6720,21 @@
         "image": "圖片",
         "functionPaint": "功能畫筆",
         "functionErase": "功能橡皮擦",
-        "function": "功能",
-        "relief": "起伏",
+        "function": "陷阱·通行",
+        "relief": "地面高度",
         "floor": "地面",
         "draw": "繪製"
       },
       "relief": {
-        "hint": "堆高、削低、抹平、推平桌面的地面，並用草、土、巖、沙塗色。不會進入匯出的圖片，用「僅套用功能」會成為桌面的地面。塗色會以下筆的區塊（16格見方）為單位寫到桌面，其他區塊保留桌面的塗色。"
+        "hint": "堆高、削低、抹平、推平桌面的地面，並用草、土、巖、沙塗色。不會進入匯出的圖片，「放到桌面」後會成為桌面的地面。塗色會以下筆的區塊（16格見方）為單位寫到桌面，其他區塊保留桌面的塗色。"
       },
       "function": {
-        "title": "功能塗色",
+        "title": "陷阱·通行",
         "hint": "塗的不是外觀，而是桌面的作用。不會進入匯出的圖片。",
         "role": "種類",
         "role_moveCost": "移動消耗",
         "role_terrain": "地形（牆）",
         "role_mask": "地圖遮罩",
-        "terrainHeight": "牆的高度",
         "terrainBlocksSight": "遮擋視線",
         "terrainBlocksLight": "遮擋光線",
         "terrainBlocksClimb": "不能攀登",
@@ -6768,8 +6767,6 @@
         "terrainTileSize": "每張圖的大小",
         "terrainTileWide": "每張圖的橫向格數",
         "terrainTileHigh": "每張圖的縱向格數",
-        "terrainTileCells": "格",
-        "terrainTileHint": "橫是沿牆的方向和頂面的東西方向，豎是牆的高度和頂面的南北方向。設為2×2時，1張圖會鋪滿2格見方。",
         "terrainGrid": "繪製網格",
         "terrainShadow": "投下影子",
         "terrainShading": "給各面加上陰影",
@@ -7037,7 +7034,8 @@
           "polyline": "折線",
           "curve": "曲線",
           "closedCurve": "閉合曲線"
-        }
+        },
+        "brushSize": "筆刷大小"
       },
       "layers": {
         "title": "圖層",
@@ -7057,7 +7055,7 @@
           "freehand": "手繪",
           "text": "文字",
           "image": "圖片",
-          "relief": "起伏"
+          "relief": "地面高度"
         },
         "empty": "還沒有圖層。開始畫之後，會自動出現適合工具的圖層。也可以從＋選擇種類來新增。",
         "tableFloor": "桌面地面"
@@ -7097,7 +7095,10 @@
         "putOut": "放到桌面",
         "putOutHint": "將放置的物件與塗繪的功能放到桌面。只有更改過地面圖時才會重新繪製",
         "putOutDone": "已放到桌面",
-        "loadConfirm": "要放棄正在編輯的內容，開啟這個檔案嗎？"
+        "loadConfirm": "要放棄正在編輯的內容，開啟這個檔案嗎？",
+        "clearTable": "桌面上有{{count}}個此地圖沒有的地形。要清理後再放上嗎？放上之後也能復原。",
+        "clearTableOk": "清理後放上",
+        "clearTableKeep": "保留並放上"
       },
       "status": {
         "cell": "第{{col}}欄、第{{row}}列"
@@ -7125,7 +7126,6 @@
         "zoom": "放大、縮小"
       },
       "object": {
-        "hint": "在所塗的格子上放置3D模型。樹和岩石適合散佈，傢俱、柵欄、作物每格放1個會排列得很自然。用「僅套用功能」放到桌面上。",
         "model": "模型",
         "read": "讀取.glb",
         "group_nature": "自然",
@@ -7134,21 +7134,6 @@
         "group_town": "城鎮",
         "group_battlefield": "戰場",
         "group_room": "房間的模型",
-        "arrangement_scatter": "散佈",
-        "arrangement_cell": "每格1個",
-        "density": "密度",
-        "size": "大小",
-        "cells": "格",
-        "height": "高度",
-        "sizeJitter": "大小變化",
-        "turnRandom": "方向隨機",
-        "turn": "方向",
-        "blocksMove": "不能通過",
-        "blocksSight": "遮擋視線",
-        "walkedOverHint": "可以通過的東西會作為地板放置，因此不會遮擋視線",
-        "passesThrough": "在地面高度穿過（不站到上面）",
-        "passesThroughHint": "即使很大，棋子也會保持地面高度從中穿過",
-        "rearrange": "改變排列",
         "model_tree_oak": "橡樹",
         "model_tree_beech": "山毛櫸",
         "model_tree_birch": "白樺",
@@ -7348,9 +7333,46 @@
         "model_roof_garden": "屋頂花園"
       },
       "shelf": {
-        "all": "全部",
         "search": "搜尋素材",
-        "none": "找不到"
+        "none": "找不到",
+        "of_all": "全部",
+        "of_mine": "收藏",
+        "of_wall": "牆·柵欄",
+        "of_block": "方塊",
+        "of_light": "燈光",
+        "of_plant": "草木",
+        "of_rock": "岩石·山",
+        "of_furniture": "家具",
+        "of_storage": "箱子·架子",
+        "of_magic": "祭壇·魔法",
+        "of_cellar": "地下·鐵匠",
+        "of_tavern": "酒館·遊戲",
+        "of_village": "村莊·市場",
+        "of_building": "建築",
+        "of_modern": "現代·屋頂",
+        "of_room": "房間的模型",
+        "atHead": "最近使用與收藏",
+        "noneMarked": "點按架子圖片右上角的星，就會排在這裡",
+        "mark": "加入收藏",
+        "unmark": "移出收藏",
+        "laying": "放置方式",
+        "laying_one": "逐個",
+        "laying_row": "排列",
+        "laying_strew": "撒佈",
+        "laying_oneHint": "在點按處放一個",
+        "laying_rowHint": "沿拖曳的路徑每格放一個，適合連續畫牆",
+        "laying_strewHint": "在拖曳路徑周圍撒佈，適合樹木、岩石和瓦礫",
+        "strew_radius": "範圍",
+        "strew_density": "密度",
+        "strew_jitter": "大小變化",
+        "strew_turns": "朝向各不相同",
+        "wallOf": "{{place}}的牆",
+        "clearBlock": "看不見的牆",
+        "light_torch": "火把",
+        "light_sconce": "壁掛火把",
+        "light_brazier": "火盆",
+        "light_campfire": "營火",
+        "words": "椅=座位;凳=椅子;長椅=椅子;桌=檯 書桌;床=睡;桶=酒桶;木箱=箱子;寶箱=箱子;貨櫃=箱子;保險箱=箱子;壺=罐 瓶;架=櫃子;書架=書櫃;衣櫃=櫃子;燭台=蠟燭 燈;壁爐=火;營火=火;火把=火 燈;路燈=燈;橡樹=樹;山毛櫸=樹;白樺=樹;楊=樹;柳=樹;松=樹;冷杉=樹;雲杉=樹;櫻=樹;楓=樹;銀杏=樹;紅樹=樹;樹叢=森林 樹林;灌木=草;仙人掌=沙漠;岩=石頭;山=丘;瓦礫=碎石;牆=壁;柵欄=圍欄;方塊=箱子 地形;塔=樓;橋=渡;屋=房子 建築;店=商店 建築;旅店=建築;教堂=建築;車=馬車;旗=旗幟;招牌=看板;攤=市場;噴泉=水;井=水;魔法陣=儀式 召喚;祭壇=儀式;棺=墳墓;骨=骷髏;骷髏=骨頭;鎖鏈=牢房;梯=爬;拉桿=開關;大鍋=鍋;鐵砧=鐵匠;櫃檯=吧檯;管=管道;柱=柱子;火盆=燈 火;營火=燈"
       },
       "things": {
         "count": "{{count}}個",
@@ -7489,7 +7511,9 @@
         "long_twist": "在3D中旋轉",
         "long_upDown": "在3D中傾斜",
         "long_thenOne": "滑動剩下的手指移動視野",
-        "deed_cancel": "取消"
+        "deed_cancel": "取消",
+        "deed_strew": "撒佈",
+        "deed_clear": "清除"
       },
       "shown": {
         "title": "顯示",

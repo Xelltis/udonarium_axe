@@ -1,5 +1,5 @@
 import { curveAnchorAt, imageCorners, imageHandleAt } from '@axe/domain/map-editor/editor-hit-test';
-import { cellCenter, pointToCell } from '@axe/domain/map-editor/grid-cells';
+import { cellCenter, cellsUnderBrush, pointToCell } from '@axe/domain/map-editor/grid-cells';
 import { cellKey, ImageItem, ShapeItem } from '@axe/domain/map-editor/scene';
 import { generateShapePoints } from '@axe/domain/map-editor/shape-points';
 import { GestureKind, MapEditorGesture } from '@axe/features/map-editor/editor/map-editor-gesture';
@@ -444,10 +444,13 @@ export class MapEditorPointer {
     const key = cellKey(col, row);
     if (key === this.gesture.lastPaintedCell) return;
     this.gesture.lastPaintedCell = key;
-    if (tool === 'functionPaint') this.state.paintFunctionCell(col, row);
-    else if (tool === 'functionErase') this.state.eraseFunctionCellAt(col, row);
-    else if (tool === 'cellPaint') this.state.paintCell(col, row);
-    else this.state.eraseCellAt(col, row);
+    for (const [c, r] of cellsUnderBrush(scene.gridType, col, row, this.state.cellBrush())) {
+      if (c < 0 || r < 0 || c >= scene.cols || r >= scene.rows) continue;
+      if (tool === 'functionPaint') this.state.paintFunctionCell(c, r);
+      else if (tool === 'functionErase') this.state.eraseFunctionCellAt(c, r);
+      else if (tool === 'cellPaint') this.state.paintCell(c, r);
+      else this.state.eraseCellAt(c, r);
+    }
   }
 
   /** Makes a shape of the points placed so far, where there are enough for the tool in hand, and clears them. */

@@ -5,8 +5,8 @@
   <div
     class="bg-ui-panel border-ui-border-panel rounded-ui flex min-w-0 flex-wrap items-center gap-x-3 gap-y-0.5 border border-solid px-2.5 py-1 text-[12px]"
   >
-    @for (hint of hints(); track hint.move + hint.deed) {
-      <span class="whitespace-nowrap">
+    @for (hint of hints(); track hint.move + hint.deed; let at = $index) {
+      <span class="whitespace-nowrap" [class.narrow:hidden]="at > 1">
         <kbd class="text-ui-muted font-sans">{{ 'feature.mapEditor.hints.move_' + hint.move | transloco }}</kbd>
         {{ 'feature.mapEditor.hints.deed_' + hint.deed | transloco }}
       </span>

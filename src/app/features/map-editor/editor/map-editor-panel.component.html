@@ -8,7 +8,7 @@
   >
     <div
       data-panel-ground
-      class="bg-ui-panel border-ui-border-panel relative z-20 col-span-full flex items-center gap-1.5 border-b border-solid px-2 py-1.5 whitespace-nowrap"
+      class="bg-ui-panel border-ui-border-panel narrow:flex-wrap relative z-20 col-span-full flex items-center gap-1.5 border-b border-solid px-2 py-1.5 whitespace-nowrap"
     >
       <button
         class="hover:bg-ui-hover rounded-ui-sm inline-flex size-8 shrink-0 items-center justify-center disabled:opacity-40"
@@ -87,7 +87,7 @@
           {{ 'feature.mapEditor.kept.allOut' | transloco }}
         }
       </span>
-      <div class="ml-auto flex items-center gap-1.5">
+      <div class="narrow:contents ml-auto flex items-center gap-1.5">
         <div
           class="border-ui-border-panel rounded-ui-sm flex shrink-0 overflow-hidden border border-solid"
           role="group"
@@ -180,7 +180,7 @@
           <i class="material-icons text-[16px]!" aria-hidden="true">expand_more</i>
         </button>
         <button
-          class="bg-ui-accent-solid hover:bg-ui-accent-solid-hover rounded-ui-sm px-3 py-1.5 font-semibold text-white disabled:opacity-40"
+          class="narrow:ml-auto bg-ui-accent-solid hover:bg-ui-accent-solid-hover rounded-ui-sm px-3 py-1.5 font-semibold text-white disabled:opacity-40"
           data-testid="map-editor-put-out"
           [disabled]="busy() || !drafts.mayPutOut()"
           [title]="'feature.mapEditor.actions.putOutHint' | transloco"
@@ -261,7 +261,7 @@
           (click)="takeUpGroup(group)"
         >
           <i class="material-icons text-[20px]!" aria-hidden="true">{{ group.icon }}</i>
-          <span class="max-w-full truncate text-[11px]/tight">{{ group.labelKey | transloco }}</span>
+          <span class="line-clamp-2 max-w-full text-center text-[11px]/tight">{{ group.labelKey | transloco }}</span>
         </button>
       }
     </div>
@@ -405,6 +405,27 @@
         </div>
       }
 
+      @if (['cellPaint', 'cellErase', 'functionPaint', 'functionErase'].includes(state.tool())) {
+        <label class="flex shrink-0 items-center justify-between gap-2">
+          <span class="text-ui-muted">{{ 'feature.mapEditor.props.brushSize' | transloco }}</span>
+          <span class="flex items-center gap-1">
+            <input
+              class="w-24"
+              type="range"
+              min="1"
+              step="1"
+              data-testid="map-editor-cell-brush"
+              [max]="widestBrush"
+              [ngModel]="state.cellBrush()"
+              (ngModelChange)="state.cellBrush.set(+$event)"
+            />
+            <span class="text-ui-muted min-w-10 text-right whitespace-nowrap tabular-nums">{{
+              'feature.mapEditor.measure.cells' | transloco: { n: state.cellBrush() }
+            }}</span>
+          </span>
+        </label>
+      }
+
       @if (
         state.tool() === 'cellPaint' ||
         state.tool() === 'fill' ||
@@ -416,19 +437,19 @@
           <div class="flex gap-1">
             <button
               class="rounded-ui-sm flex-1 px-2 py-1"
-              [class.bg-ui-accent-bg]="state.fillMode() === 'solid'"
-              [class.bg-ui-input]="state.fillMode() !== 'solid'"
-              (click)="setFillMode('solid')"
-            >
-              {{ 'feature.mapEditor.props.fillSolid' | transloco }}
-            </button>
-            <button
-              class="rounded-ui-sm flex-1 px-2 py-1"
               [class.bg-ui-accent-bg]="state.fillMode() === 'texture'"
               [class.bg-ui-input]="state.fillMode() !== 'texture'"
               (click)="setFillMode('texture')"
             >
               {{ 'feature.mapEditor.props.fillTexture' | transloco }}
+            </button>
+            <button
+              class="rounded-ui-sm flex-1 px-2 py-1"
+              [class.bg-ui-accent-bg]="state.fillMode() === 'solid'"
+              [class.bg-ui-input]="state.fillMode() !== 'solid'"
+              (click)="setFillMode('solid')"
+            >
+              {{ 'feature.mapEditor.props.fillSolid' | transloco }}
             </button>
           </div>
           @if (state.fillMode() === 'solid') {
@@ -824,6 +845,7 @@
             [placeOf]="placeIn3d()"
             [liftOf]="scene3d.liftOf()"
             [detailed]="detailsOpen()"
+            [room]="view3d()?.width() ?? null"
             (detailsAsked)="detailsOpen.set(!detailsOpen())"
             (knobTaken)="turnByKnob($event)"
           />
@@ -839,7 +861,14 @@
         }
       }
       <div
-        class="pointer-events-none absolute inset-y-2 right-2 z-10 flex w-62 max-w-[calc(100%-1rem)] flex-col gap-2 *:pointer-events-auto"
+        class="pointer-events-none absolute z-20 flex w-62 max-w-[calc(100%-1rem)] flex-col gap-2 *:pointer-events-auto"
+        data-testid="map-editor-aside"
+        [class.right-2]="!asideLeft()"
+        [class.left-2]="asideLeft()"
+        [class.top-14]="asideLeft() && (drafts.resumed() || drafts.offered())"
+        [class.top-2]="!(asideLeft() && (drafts.resumed() || drafts.offered()))"
+        [class.bottom-12]="asideLeft()"
+        [class.bottom-2]="!asideLeft()"
       >
         @if (!body().narrow) {
           <ng-container [ngTemplateOutlet]="aboutThings" />
@@ -874,6 +903,7 @@
               <map-editor-thing-bar
                 [carrying]="handling()"
                 [detailed]="detailsOpen()"
+                [room]="widthPx() * state.zoom()"
                 (detailsAsked)="detailsOpen.set(!detailsOpen())"
                 (knobTaken)="turnByKnob($event)"
               />
@@ -984,7 +1014,7 @@
   </div>
 }
 <ng-template #aboutThings>
-  @if (showsDetails()) {
+  @if (showsDetails() && !(body().narrow && listOpen())) {
     <div
       class="bg-ui-elevated border-ui-border-panel rounded-ui shadow-ui-md flex min-h-0 flex-col border border-solid"
       data-testid="map-editor-details"

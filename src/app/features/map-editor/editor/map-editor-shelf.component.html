@@ -1,62 +1,143 @@
+<div
+  class="border-ui-border-panel rounded-ui-sm flex shrink-0 gap-0.5 border border-solid p-0.5"
+  role="group"
+  data-testid="map-editor-laying"
+  [attr.aria-label]="'feature.mapEditor.shelf.laying' | transloco"
+>
+  @for (laying of layings; track laying) {
+    <button
+      type="button"
+      class="hover:bg-ui-hover rounded-ui-sm grow border-0 p-1 text-[12px]"
+      [class.bg-ui-accent-bg]="things.laying() === laying"
+      [class.text-ui-accent]="things.laying() === laying"
+      [class.bg-transparent]="things.laying() !== laying"
+      [attr.aria-pressed]="things.laying() === laying"
+      [title]="'feature.mapEditor.shelf.laying_' + laying + 'Hint' | transloco"
+      (click)="things.laying.set(laying)"
+    >
+      {{ 'feature.mapEditor.shelf.laying_' + laying | transloco }}
+    </button>
+  }
+</div>
+@if (things.laying() === 'strew') {
+  <div class="flex shrink-0 flex-col gap-1 text-[12px]" data-testid="map-editor-strewing">
+    @for (knob of knobs; track knob.key) {
+      <label class="flex items-center justify-between gap-2">
+        <span class="text-ui-muted">{{ 'feature.mapEditor.shelf.strew_' + knob.key | transloco }}</span>
+        <input
+          class="w-28"
+          type="range"
+          [min]="knob.least"
+          [max]="knob.most"
+          [step]="knob.step"
+          [attr.data-testid]="'strew-' + knob.key"
+          [ngModel]="things.strewing()[knob.key]"
+          (ngModelChange)="strewBy(knob.key, +$event)"
+        />
+      </label>
+    }
+    <label class="flex cursor-pointer items-center gap-1.5 select-none">
+      <input
+        type="checkbox"
+        data-testid="strew-turns"
+        [ngModel]="things.strewing().turns"
+        (ngModelChange)="strew({ turns: $event })"
+      />
+      {{ 'feature.mapEditor.shelf.strew_turns' | transloco }}
+    </label>
+  </div>
+}
 <input
   type="search"
-  class="bg-ui-input border-ui-border-panel rounded-ui-sm w-full border border-solid px-2.5 py-1.5 text-[13px]"
+  class="bg-ui-input border-ui-border-panel rounded-ui-sm w-full shrink-0 border border-solid px-2.5 py-1.5 text-[13px]"
   data-testid="map-editor-shelf-search"
   [placeholder]="'feature.mapEditor.shelf.search' | transloco"
   [attr.aria-label]="'feature.mapEditor.shelf.search' | transloco"
   [value]="sought()"
   (input)="sought.set($any($event.target).value)"
 />
-<div class="flex flex-wrap gap-0.5" role="group" data-testid="map-editor-shelf-kinds">
-  @for (one of shelves; track one.shelf) {
+<div
+  class="narrow:flex-nowrap narrow:overflow-x-auto flex shrink-0 flex-wrap gap-0.5"
+  role="group"
+  data-testid="map-editor-shelf-kinds"
+>
+  @for (one of shelves; track one) {
     <button
       type="button"
-      class="hover:bg-ui-hover rounded-ui-sm px-2 py-1 text-[12px] whitespace-nowrap"
-      [class.bg-ui-accent-bg]="shelf() === one.shelf"
-      [class.text-ui-accent]="shelf() === one.shelf"
-      [attr.aria-pressed]="shelf() === one.shelf"
-      (click)="shelf.set(one.shelf)"
+      class="hover:bg-ui-hover rounded-ui-sm px-1.5 py-0.5 text-[11px] whitespace-nowrap"
+      [class.bg-ui-accent-bg]="shelf() === one"
+      [class.text-ui-accent]="shelf() === one"
+      [attr.aria-pressed]="shelf() === one"
+      (click)="shelf.set(one)"
     >
-      {{ one.labelKey | transloco }}
+      {{ shelfLabelKey(one) | transloco }}
     </button>
   }
 </div>
 <div
-  class="narrow:flex narrow:overflow-x-auto grid min-h-0 grow auto-rows-max grid-cols-2 content-start gap-1.5 overflow-y-auto"
+  class="narrow:flex narrow:overflow-x-auto grid min-h-0 grow auto-rows-max grid-cols-3 content-start gap-1 overflow-y-auto"
   data-testid="map-editor-shelf-items"
 >
-  @for (item of items(); track item.id) {
-    <button
-      type="button"
-      class="bg-ui-elevated hover:border-ui-accent rounded-ui-sm narrow:w-22 flex shrink-0 cursor-grab flex-col overflow-hidden border border-solid p-0 select-none"
-      [class.border-ui-accent]="isHeld(item)"
-      [class.border-ui-border-panel]="!isHeld(item)"
-      [attr.aria-pressed]="isHeld(item)"
-      [title]="item.name"
-      (pointerdown)="onPress($event, item)"
-      (click)="onChoose($event, item)"
-    >
-      <span
-        class="flex aspect-square w-full items-center justify-center bg-[radial-gradient(circle_at_50%_42%,#8a94a4,#4b5463)]"
-      >
-        @if (item.icon) {
-          <img class="size-full object-contain" [src]="item.icon" alt="" loading="lazy" draggable="false" />
-        } @else {
-          <i class="material-icons text-[32px]! text-white/80" aria-hidden="true">view_in_ar</i>
-        }
-      </span>
-      <span class="w-full truncate p-1 text-center text-[12px]">{{ item.name }}</span>
-    </button>
-  } @empty {
-    @if (shelf() !== 'room' || sought()) {
-      <p class="text-ui-muted col-span-2 m-0 p-2 text-[12px]">{{ 'feature.mapEditor.shelf.none' | transloco }}</p>
+  @for (section of sections(); track section.shelf) {
+    @if (shelf() === 'all') {
+      <span class="narrow:hidden bg-ui-panel sticky top-0 z-1 col-span-3 pt-1 pb-0.5 text-[11px] font-semibold">{{
+        (section.shelf === 'mine' ? 'feature.mapEditor.shelf.atHead' : shelfLabelKey(section.shelf)) | transloco
+      }}</span>
     }
+    @for (item of section.items; track item.id) {
+      <div class="group narrow:w-18 relative min-w-0 shrink-0">
+        <button
+          type="button"
+          class="bg-ui-elevated hover:border-ui-accent rounded-ui-sm m-0 flex w-full cursor-grab flex-col overflow-hidden border border-solid p-0 select-none"
+          [class.border-ui-accent]="isHeld(item)"
+          [class.border-ui-border-panel]="!isHeld(item)"
+          [attr.aria-pressed]="isHeld(item)"
+          [title]="item.name"
+          (pointerdown)="onPress($event, item)"
+          (click)="onChoose($event, item)"
+        >
+          <span
+            class="flex aspect-square w-full items-center justify-center bg-[radial-gradient(circle_at_50%_42%,#8a94a4,#4b5463)]"
+          >
+            @if (item.icon) {
+              <img class="size-full object-contain" [src]="item.icon" alt="" loading="lazy" draggable="false" />
+            } @else {
+              <i class="material-icons text-[26px]! text-white/80" aria-hidden="true">view_in_ar</i>
+            }
+          </span>
+          <span class="w-full truncate p-0.5 text-center text-[11px]">{{ item.name }}</span>
+        </button>
+        <button
+          type="button"
+          class="absolute top-0.5 right-0.5 inline-flex size-5 items-center justify-center rounded-full border-0 bg-black/45 p-0 text-white opacity-0 group-hover:opacity-100 focus-visible:opacity-100"
+          [class.opacity-100]="marked().has(item.id)"
+          [class.text-ui-warning]="marked().has(item.id)"
+          [attr.aria-pressed]="marked().has(item.id)"
+          [title]="
+            (marked().has(item.id) ? 'feature.mapEditor.shelf.unmark' : 'feature.mapEditor.shelf.mark') | transloco
+          "
+          (click)="mark($event, item.id)"
+        >
+          <i class="material-icons text-[14px]!" aria-hidden="true">{{
+            marked().has(item.id) ? 'star' : 'star_border'
+          }}</i>
+        </button>
+      </div>
+    }
+  }
+  @if (isBare() && (shelf() !== 'room' || sought())) {
+    <p class="text-ui-muted col-span-3 m-0 p-2 text-[12px]">
+      {{
+        (shelf() === 'mine' && !sought() ? 'feature.mapEditor.shelf.noneMarked' : 'feature.mapEditor.shelf.none')
+          | transloco
+      }}
+    </p>
   }
   @if (shelf() === 'room') {
     <label
-      class="border-ui-border-panel text-ui-muted hover:border-ui-accent hover:text-ui-accent rounded-ui-sm narrow:w-22 flex shrink-0 cursor-pointer flex-col items-center justify-center gap-1 border border-dashed p-3 text-center text-[12px]"
+      class="border-ui-border-panel text-ui-muted hover:border-ui-accent hover:text-ui-accent rounded-ui-sm narrow:w-18 flex shrink-0 cursor-pointer flex-col items-center justify-center gap-1 border border-dashed p-2 text-center text-[11px]"
     >
-      <i class="material-icons text-[24px]!" aria-hidden="true">add</i>
+      <i class="material-icons text-[22px]!" aria-hidden="true">add</i>
       {{ 'feature.mapEditor.object.read' | transloco }}
       <input
         class="hidden"

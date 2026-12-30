@@ -230,6 +230,7 @@
               </select>
             </label>
             @if (first(); as thing) {
+              <p class="text-ui-muted m-0 text-[11px]">{{ 'feature.mapEditor.function.facesHint' | transloco }}</p>
               <map-editor-face-pictures [images]="thing.look.images" (changed)="setFaces($event)" />
               <label class="flex cursor-pointer items-center gap-1.5 select-none">
                 <input

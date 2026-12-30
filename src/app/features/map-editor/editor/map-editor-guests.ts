@@ -8,6 +8,7 @@ import { GameCharacter } from '@axe/domain/character/game-character';
 import { ambiencePalette } from '@axe/domain/effect/ambience/ambience-kind';
 import { LightSource } from '@axe/domain/tabletop/light-source';
 import { Terrain } from '@axe/domain/tabletop/terrain';
+import { WhiteBoard } from '@axe/domain/tabletop/white-board';
 import { faintFloorPicture, faintModel, faintSprite } from '@axe/domain/tabletop/world/faint-parts';
 import type { TableWorld } from '@axe/domain/tabletop/world/table-world';
 import { MapEditorFilesService } from '@axe/features/map-editor/editor/map-editor-files.service';
@@ -54,7 +55,8 @@ export class MapEditorGuests {
     if (!this.isShown()) return null;
     const { sprites, coins, floorPictures, water, models, solids } = this.table3d.world();
     return {
-      sprites: sprites.map(faintSprite),
+      // A board stood on the table is as large as a wall, and would stand before the map rather than on it.
+      sprites: sprites.filter(({ kind }) => kind !== WhiteBoard.aliasName).map(faintSprite),
       coins,
       floorPictures: floorPictures.map(faintFloorPicture),
       water,

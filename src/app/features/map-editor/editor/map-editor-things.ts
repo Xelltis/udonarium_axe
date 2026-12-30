@@ -17,6 +17,15 @@ import {
   withChanged,
   withTheirGroups,
 } from '@axe/domain/map-editor/thing-hands';
+import {
+  cellsAbout,
+  cellsAlong,
+  DEFAULT_STREWING,
+  laidInCell,
+  type Laying,
+  type Strewing,
+  strewnInCell,
+} from '@axe/domain/map-editor/thing-strew';
 import { type CellGrid, cellGridOf } from '@axe/domain/tabletop/fog/cell-grid';
 import { MapEditorState } from '@axe/features/map-editor/editor/map-editor-state';
 
@@ -35,6 +44,22 @@ interface Carried {
   moved: boolean;
 }
 
+/** A stroke of the hand laying things along its way, or clearing them off it. */
+interface Stroke {
+  readonly clears: boolean;
+  /** The things of the map as they were before it. */
+  readonly before: readonly SceneThing[];
+  last: MapSpot;
+  /** The cells it has come over, each of which is weighed once. */
+  readonly passed: Set<string>;
+  /** The cells something stands on, which nothing more is laid on. */
+  readonly taken: Set<string>;
+  changed: boolean;
+}
+
+/** How tall a thing has to be to take the cell it stands on, in cells: a rug takes none. */
+const TAKES_FROM = 0.1;
+
 /**
  * The things set down on the map one by one: which of them are picked, the one held to be set down,
  * and all that is done to them. Every deed is one step of the map's history, a drag from its start to
@@ -52,6 +77,12 @@ export class MapEditorThings {
   private carried: Carried | null = null;
   /** The things put out of sight while the rest of the map is worked on; they are on the table all the same. */
   readonly hidden = signal<ReadonlySet<string>>(new Set());
+  /** How what is held is set down: one at a press, one to a cell along the way of the hand, or strewn about. */
+  readonly laying = signal<Laying>('one');
+  readonly strewing = signal<Strewing>(DEFAULT_STREWING);
+  /** Where the hand is over the map with what it strews, and how far round it that reaches, in cells; null otherwise. */
+  readonly reach = signal<(MapSpot & { readonly radius: number }) | null>(null);
+  private stroke: Stroke | null = null;
   /** Whether what is taken off the shelf next is to take the place of the things picked. */
   readonly swapping = signal(false);
 
@@ -181,6 +212,7 @@ export class MapEditorThings {
   hold(thing: ThingInHand | null): void {
     this.inHand.set(thing);
     this.inHandAt.set(null);
+    this.reach.set(null);
     if (thing) this.pickedIds.set(new Set());
   }
 
@@ -190,6 +222,8 @@ export class MapEditorThings {
     const { cols, rows } = this.state.current;
     const over = at !== null && at.x >= 0 && at.y >= 0 && at.x <= cols && at.y <= rows;
     this.inHandAt.set(thing && at && over ? this.standOf(thing, at, free) : null);
+    const strews = thing !== null && this.laying() === 'strew' && at !== null && over;
+    this.reach.set(strews ? { x: at.x, y: at.y, radius: this.strewing().radius } : null);
   }
 
   /** Sets what is held down where it was brought to, keeping it in hand for another, and picks it. */
@@ -201,6 +235,85 @@ export class MapEditorThings {
     this.commit([...this.all(), made]);
     this.pickedIds.set(new Set([made.id]));
     return true;
+  }
+
+  /**
+   * Begins a stroke that lays what is held along the way of the hand, one to a cell or strewn, or that clears
+   * such things off it: one step of the history from here until {@link endStroke}.
+   */
+  beginStroke(at: MapSpot, clears: boolean): void {
+    const before = this.all();
+    const taken = new Set(
+      before.filter(({ look }) => look.height >= TAKES_FROM).flatMap((thing) => cellsFilledBy(thing))
+    );
+    this.pickedIds.set(new Set());
+    this.stroke = { clears, before, last: at, passed: new Set(), taken, changed: false };
+    this.strokeTo(at);
+  }
+
+  /** Goes on with the stroke to a point. */
+  strokeTo(at: MapSpot): void {
+    const { stroke } = this;
+    const thing = this.inHand();
+    if (!stroke || !thing) return;
+    const grid = this.grid();
+    const strews = this.laying() === 'strew';
+    const way = cellsAlong(stroke.last, at, grid);
+    const cells = strews ? way.flatMap((cell) => cellsAbout(cell, this.strewing().radius, grid)) : way;
+    stroke.last = at;
+    const fresh = cells.filter(({ key }) => !stroke.passed.has(key) && stroke.passed.add(key));
+    if (fresh.length < 1) return;
+    const things = stroke.clears ? this.clearedOf(fresh, thing) : this.laidOn(fresh, thing, stroke.taken, strews);
+    if (things.length === this.all().length) return;
+    stroke.changed = true;
+    this.state.current.things = things;
+    this.state.bump();
+  }
+
+  private laidOn(
+    cells: readonly (MapSpot & { readonly key: string })[],
+    thing: ThingInHand,
+    taken: Set<string>,
+    strews: boolean
+  ): readonly SceneThing[] {
+    const laid: SceneThing[] = [];
+    for (const cell of cells) {
+      if (taken.has(cell.key)) continue;
+      const made = strews
+        ? strewnInCell(thing, cell, this.strewing(), Math.random, newId())
+        : laidInCell(thing, cell, newId());
+      if (!made) continue;
+      const filled = strews ? [cell.key] : cellsFilledBy(made);
+      if (filled.some((key) => taken.has(key))) continue;
+      laid.push(made);
+      if (thing.look.height >= TAKES_FROM) for (const key of filled) taken.add(key);
+    }
+    return laid.length > 0 ? [...this.all(), ...laid] : this.all();
+  }
+
+  /** The things of the map without those like the one held that stand in the cells given. */
+  private clearedOf(cells: readonly { readonly key: string }[], { look }: ThingInHand): readonly SceneThing[] {
+    const swept = new Set(cells.map(({ key }) => key));
+    return this.all().filter(
+      ({ x, y, look: its, pinned }) =>
+        pinned || its.model !== look.model || its.name !== look.name || !swept.has(`${Math.floor(x)},${Math.floor(y)}`)
+    );
+  }
+
+  /** Ends the stroke, as one step where anything came of it. */
+  endStroke(): void {
+    const { stroke } = this;
+    this.stroke = null;
+    if (stroke?.changed) this.state.endGesture();
+  }
+
+  /** Calls the stroke off, the things as they were before it. */
+  callOffStroke(): void {
+    const { stroke } = this;
+    this.stroke = null;
+    if (!stroke?.changed) return;
+    this.state.current.things = stroke.before;
+    this.state.bump();
   }
 
   /** Turns what is held, or else the things picked, by degrees clockwise. */

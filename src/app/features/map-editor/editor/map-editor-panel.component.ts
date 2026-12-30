@@ -33,7 +33,7 @@ import { PERF_MAP_EDITOR_DRAW, perfCounters } from '@axe/core/util/perf-counters
 import { formatSnapshotSavedAt } from '@axe/core/util/snapshot-format';
 import { fitImageSize } from '@axe/domain/map-editor/editor-hit-test';
 import { functionRoleLabelKey } from '@axe/domain/map-editor/function-layer';
-import { pointToCell } from '@axe/domain/map-editor/grid-cells';
+import { pointToCell, WIDEST_BRUSH } from '@axe/domain/map-editor/grid-cells';
 import { RELIEF_BRUSH_KINDS, ReliefBrush } from '@axe/domain/map-editor/relief';
 import {
   ImageItem,
@@ -133,8 +133,10 @@ interface ToolGroup {
 }
 
 /** The least and the most the map is zoomed to. */
-const MIN_ZOOM = 0.25;
+const MIN_ZOOM = 0.1;
 const MAX_ZOOM = 3;
+/** How much of the map's side what tells of the things takes, with a little room beside it, in pixels. */
+const ASIDE_PX = 280;
 /** How far a pointer goes, in pixels, before what it took off the shelf is carried rather than chosen. */
 const CARRIED_PX = 6;
 /** How large the longer side of what is laid over the floor in three dimensions is at most, in pixels, and how far over it it lies. */
@@ -328,7 +330,7 @@ export class MapEditorPanelComponent {
 
   /** Whether the map is seen in three dimensions, as it will stand on the table, or from straight above. */
   protected readonly in3d = signal(false);
-  private readonly view3d = viewChild(MapEditorView3dComponent);
+  protected readonly view3d = viewChild(MapEditorView3dComponent);
   /** Where a point over the map shows in three dimensions, given in cells. */
   protected readonly placeIn3d = computed(() => {
     const view = this.view3d();
@@ -357,6 +359,12 @@ export class MapEditorPanelComponent {
   protected readonly showsDetails = computed(
     () => this.detailsOpen() && this.state.tool() === 'select' && !this.handling() && this.things.picked().length > 0
   );
+  /**
+   * Whether what tells of the things stands at the left of the map rather than at its right, as it does while
+   * what is picked would be hidden under it there. It is weighed as something is picked or let go of, and not
+   * as the map is moved about, so that it does not leap from side to side.
+   */
+  protected readonly asideLeft = signal(false);
   /** Whether the layers are laid open over the map, where the tool in hand has to do with them. */
   protected readonly layersOpen = signal(true);
   private readonly panelService = inject(PanelService);
@@ -493,6 +501,7 @@ export class MapEditorPanelComponent {
   ];
 
   protected readonly GridType = GridType;
+  protected readonly widestBrush = WIDEST_BRUSH;
 
   private readonly shortcutToTool = new Map<string, EditorTool>(this.tools.map((d) => [d.key, d.tool]));
   private readonly toolKeys = new Set(this.shortcutToTool.keys());
@@ -624,10 +633,33 @@ export class MapEditorPanelComponent {
       this.draftTick();
       this.draw();
     });
+    effect(() => {
+      const picked = this.things.picked().map(({ id }) => id);
+      if (this.handling() || picked.length < 1) return;
+      untracked(() => this.asideLeft.set(this.isUnderAside(this.things.picked())));
+    });
     // The things are taken in hand with the tool that picks: with any other tool, a press is for that.
     effect(() => {
       if (this.state.tool() !== 'select') untracked(() => this.hands.callOff());
     });
+  }
+
+  /** Whether any of the things given shows where the details stand at the right of the map, and none does at its left. */
+  private isUnderAside(things: readonly SceneThing[]): boolean {
+    const area = this.mapArea()?.nativeElement;
+    if (!area || area.clientWidth < ASIDE_PX * 2) return false;
+    const spots = things.map((thing) => this.acrossMapArea(thing, area));
+    return spots.some((x) => x > area.clientWidth - ASIDE_PX) && spots.every((x) => x > ASIDE_PX);
+  }
+
+  /** How far across the part of the page the map is shown in a thing stands, in pixels. */
+  private acrossMapArea({ x, y }: SceneThing, area: HTMLElement): number {
+    const placeOf = this.placeIn3d();
+    if (this.in3d() && placeOf) return placeOf(x, y, 0).x;
+    const board = this.board()?.nativeElement;
+    if (!board) return 0;
+    const at = board.getBoundingClientRect().left - area.getBoundingClientRect().left;
+    return at + x * this.state.current.cellPx * this.state.zoom();
   }
 
   /** Opens the editor on the table that is out, where nothing is begun in it, for a map to be mended rather than made anew. */
@@ -742,7 +774,7 @@ export class MapEditorPanelComponent {
     renderScene(ctx, { ...scene, layers, background }, this.images.helpersFor(ctx), { drawFunctionLayers: true });
     renderThingMarks(
       ctx,
-      { picked: this.things.picked(), held: null, band: this.hands.band() },
+      { picked: this.things.picked(), held: null, reach: this.things.reach(), band: this.hands.band() },
       scene.cellPx,
       this.images.thingPictures
     );
@@ -761,7 +793,17 @@ export class MapEditorPanelComponent {
     const thing = this.things.inHand();
     const stand = this.things.inHandAt();
     const held = thing && stand ? { ...thing, ...stand, id: '' } : null;
-    renderThingMarks(ctx, { picked: this.things.picked(), held, band: this.hands.band() }, cellPx, pictures);
+    renderThingMarks(
+      ctx,
+      {
+        picked: this.things.picked(),
+        held: this.things.reach() ? null : held,
+        reach: this.things.reach(),
+        band: this.hands.band(),
+      },
+      cellPx,
+      pictures
+    );
   }
 
   private drawOverlay(ctx: CanvasRenderingContext2D): void {
@@ -787,6 +829,7 @@ export class MapEditorPanelComponent {
       shapeKind: drafting && tool === 'shape' ? state.shapeKind() : 'rect',
       multiClickLine: isLine && this.pointer.multiClickLine(),
       hover: this.gesture.lastMove,
+      brush: ['cellPaint', 'cellErase', 'functionPaint', 'functionErase'].includes(tool) ? state.cellBrush() : 1,
       panning: this.panning(),
       vectorErase: isErase && this.pointer.isVectorEraseTarget(),
       eraserSize: isErase ? state.eraserSize() : 0,
@@ -1581,12 +1624,24 @@ export class MapEditorPanelComponent {
     if (this.busy()) return;
     this.busy.set(true);
     try {
-      if (this.reportFunctionApply(await this.files.putOut(this.exportScale()))) this.saidPutOut('putOutDone');
+      const strangers = this.files.strangersOnTable();
+      const clearing = strangers > 0 && (await this.asksToClear(strangers));
+      if (this.reportFunctionApply(await this.files.putOut(this.exportScale(), clearing)))
+        this.saidPutOut('putOutDone');
     } catch {
       this.errorNotice.show(this.t('feature.mapEditor.actions.exportError'));
     } finally {
       this.busy.set(false);
     }
+  }
+
+  /** Asks whether the blocks of another place still on the table are to go as the map is put out; left where they are otherwise. */
+  private asksToClear(count: number): Promise<boolean> {
+    return this.confirm.ask({
+      message: this.t('feature.mapEditor.actions.clearTable', { count }),
+      okLabel: this.t('feature.mapEditor.actions.clearTableOk'),
+      cancelLabel: this.t('feature.mapEditor.actions.clearTableKeep'),
+    });
   }
 
   /** Says the table was given the map, and offers to take it back for a while. */

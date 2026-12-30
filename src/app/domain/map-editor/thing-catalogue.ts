@@ -1,4 +1,4 @@
-import { bundledMapModelName } from '@axe/core/storage/bundled-models';
+import { bundledMapModelName, bundledModelName } from '@axe/core/storage/bundled-models';
 import type { SceneThing, ThingLook } from '@axe/domain/map-editor/scene-things';
 import { DEFAULT_FUNCTION_SPEC } from '@axe/domain/tabletop/function-paint';
 import { type PlaceableModel, placeableModelOf } from '@axe/domain/tabletop/placeable-models';
@@ -18,6 +18,14 @@ prop_fireplace prop_forge prop_goodsShelf prop_jukebox prop_ladder prop_lever pr
 prop_shelfGoods prop_shrine prop_slotMachine prop_throneSigil prop_treasureChest prop_vendingMachine
 prop_wardrobe prop_weaponRack prop_writingDesk`.split(/\s+/)
 );
+
+/**
+ * What a model bundled with the app is called, by its own name or by the identifier a room holds it under, or as it
+ * is given for any other.
+ */
+export function bundledNameOf(model: string): string {
+  return bundledMapModelName(model) ?? bundledModelName(model) ?? model;
+}
 
 /** The bundled model a model is, by its name or by the identifier the room holds it under, or null for any other. */
 export function bundledModelOf(model: string): PlaceableModel | null {
@@ -60,7 +68,7 @@ export function cellsFilledBy({ x, y, width, depth, turn }: SceneThing): string[
  * where it is so that a press meant for a piece among such things is not taken for one of them. One
  * that stands in the way is walked round, and one that does not is stepped up onto.
  */
-function modelledLook(
+export function modelledLook(
   model: string,
   name: string,
   height: number,

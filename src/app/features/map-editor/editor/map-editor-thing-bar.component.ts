@@ -5,6 +5,7 @@ import { STORAGE_KEYS } from '@axe/core/storage/storage-keys';
 import type { SceneThing } from '@axe/domain/map-editor/scene-things';
 import { MapEditorState } from '@axe/features/map-editor/editor/map-editor-state';
 import { MapEditorThings } from '@axe/features/map-editor/editor/map-editor-things';
+import { injectPanelBodyFit } from '@axe/ui/components/ui-panel/panel-body';
 import { TranslocoModule } from '@jsverse/transloco';
 
 /** How far a press of the bar turns things, in degrees, and how much larger or smaller it makes them. */
@@ -13,6 +14,9 @@ const SIZE_BY = 1.18;
 /** How far over the things the bar floats, and the room it takes over them, in pixels. */
 const OVER_PX = 20;
 const BAR_PX = 40;
+/** About how wide the bar is, in pixels, and on a narrow panel, where it goes without its name. */
+const BAR_WIDTH_PX = 360;
+const NARROW_BAR_PX = 276;
 /** How far beyond a thing the knob that turns it stands, in pixels. */
 const KNOB_PX = 20;
 /** The same on a map seen aslant, in cells. */
@@ -64,6 +68,8 @@ export class MapEditorThingBarComponent {
   readonly placeOf = input<((x: number, y: number, z: number) => { x: number; y: number }) | null>(null);
   /** How far the ground lifts a thing where it stands, in cells, on a map not drawn from straight above. */
   readonly liftOf = input<(thing: SceneThing) => number>(() => 0);
+  /** How wide what the bar stands over is, in pixels, for it to be kept within; as wide as may be where not told. */
+  readonly room = input<number | null>(null);
   /** Whether the details of what is picked are laid open, for the button that lays them open and folds them. */
   readonly detailed = input(false);
   /** Asks for the details to be laid open, or folded. */
@@ -123,6 +129,7 @@ export class MapEditorThingBarComponent {
     ];
   });
 
+  private readonly body = injectPanelBodyFit();
   /** How far the bar was moved from where it would stand, which it keeps from one thing to the next. */
   private readonly offset = signal(offsetKept());
   private readonly page = inject(DOCUMENT);
@@ -173,7 +180,12 @@ export class MapEditorThingBarComponent {
   protected readonly at = computed(() => {
     const over = this.over();
     const { x, y } = this.offset();
-    return over && { x: over.x + x, y: over.y + y };
+    if (!over) return null;
+    const half = (this.body().narrow ? NARROW_BAR_PX : BAR_WIDTH_PX) / 2;
+    const room = this.room();
+    const across = over.x + x;
+    const held = room !== null && room > half * 2 ? Math.min(room - half, Math.max(half, across)) : across;
+    return { x: held, y: over.y + y };
   });
 
   /** Where the bar would stand over the map: over the middle of what is picked, or under it where there is no room over it. */

@@ -1,5 +1,6 @@
 import { TestBed } from '@angular/core/testing';
 import { bundledThing } from '@axe/domain/map-editor/thing-catalogue';
+import { SHELF_THINGS, thingOffShelf } from '@axe/domain/map-editor/thing-shelves';
 import { placeableModelOf } from '@axe/domain/tabletop/placeable-models';
 import { MapEditorState } from '@axe/features/map-editor/editor/map-editor-state';
 import { MapEditorThings } from '@axe/features/map-editor/editor/map-editor-things';
@@ -237,5 +238,66 @@ describe('MapEditorThings', () => {
     expect(things.all()[0]).toMatchObject({ x: 4.5, y: 4.5, turn: 90, width: oak.width, look: { model: 'tree_oak' } });
     state.undo();
     expect(things.all()[0].look.model).toBe('prop_crate');
+  });
+
+  describe('laying things along the way of the hand', () => {
+    const wall = () =>
+      thingOffShelf(
+        SHELF_THINGS.find(({ id }) => id === 'wall_crypt')!,
+        '壁',
+        null
+      );
+
+    it('draws a wall a cell at a time, over none that stands there, as one step', () => {
+      things.hold(wall());
+      things.bring({ x: 3.5, y: 2.5 });
+      things.setDown();
+      things.laying.set('row');
+      things.beginStroke({ x: 1.5, y: 2.5 }, false);
+      things.strokeTo({ x: 5.4, y: 2.6 });
+      things.strokeTo({ x: 1.5, y: 2.5 });
+      things.endStroke();
+
+      expect(places().sort()).toEqual([
+        [1.5, 2.5],
+        [2.5, 2.5],
+        [3.5, 2.5],
+        [4.5, 2.5],
+        [5.5, 2.5],
+      ]);
+      state.undo();
+      expect(places()).toEqual([[3.5, 2.5]]);
+    });
+
+    it('strews things about the hand, none on what stands there, and clears the same again with nothing else', () => {
+      const table = setDown('prop_tableWood', 5.5, 5.5);
+      things.hold(bundledThing(placeableModelOf('rock_boulder')!, '大岩'));
+      things.laying.set('strew');
+      things.strewing.set({ radius: 2, density: 1, jitter: 0.2, turns: true });
+      things.bring({ x: 5.5, y: 5.5 });
+      expect(things.reach()).toEqual({ x: 5.5, y: 5.5, radius: 2 });
+      things.beginStroke({ x: 5.5, y: 5.5 }, false);
+      things.endStroke();
+      const strewn = things.all().length - 1;
+      expect(strewn).toBeGreaterThan(8);
+
+      things.beginStroke({ x: 5.5, y: 5.5 }, true);
+      things.endStroke();
+      expect(things.all().length).toBeLessThan(4);
+      expect(things.all().some(({ id }) => id === table)).toBe(true);
+      state.undo();
+      expect(things.all()).toHaveLength(strewn + 1);
+    });
+
+    it('leaves the map as it was where the stroke is called off, and no step where nothing came of it', () => {
+      things.hold(wall());
+      things.laying.set('row');
+      things.beginStroke({ x: 1.5, y: 2.5 }, false);
+      things.callOffStroke();
+      expect(things.all()).toEqual([]);
+      things.beginStroke({ x: 1.5, y: 2.5 }, true);
+      things.endStroke();
+      expect(state.canUndo()).toBe(false);
+    });
   });
 });
