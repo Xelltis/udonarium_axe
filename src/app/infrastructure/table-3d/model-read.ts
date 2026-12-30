@@ -250,7 +250,7 @@ export function modelReadKeyOf(model: TableWorldModel): string {
 export function modelBaseKeyOf(model: TableWorldModel): string {
   const look = lookKeyOf(model.model);
   const motions = motionsReadOf(motionsOfModel(model));
-  return `${model.url}${moonlitFor(model) ? '' : PIECE_READ}${look ? `${LOOK_READ}${look}` : ''}${motions}`;
+  return `${model.url}${moonlitFor(model) ? '' : PIECE_READ}${model.putOut ? PUT_OUT_READ : ''}${look ? `${LOOK_READ}${look}` : ''}${motions}`;
 }
 
 /** A key a model read is kept by, without what is added for the effects it is drawn with and how opaque. */
@@ -276,6 +276,8 @@ export function motionsReadOf(motions: readonly ModelMotionFile[]): string {
 
 /** What is added to the key a model drawn for a piece is kept by. */
 const PIECE_READ = '#piece';
+/** What is added to the key a model whose fire is out is kept by. */
+const PUT_OUT_READ = '#out';
 
 /** What is added to the key a model is kept by before the motions it is given. */
 const MOTIONS_READ = '#motions=';

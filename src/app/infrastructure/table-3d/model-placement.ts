@@ -8,6 +8,12 @@ import {
   type KitLook,
   type KitRole,
 } from '@axe/infrastructure/table-3d/facade-placement';
+import {
+  flameOf,
+  type FlamePart,
+  type FlamePlacement,
+  flamePlacementOf,
+} from '@axe/infrastructure/table-3d/flame-placement';
 import { joinedPlacementsOf, type KitPart, kitPartOf, swungAbout } from '@axe/infrastructure/table-3d/wall-placement';
 import { Box3, Matrix4, Mesh, type Object3D, Vector3 } from 'three/webgpu';
 
@@ -32,6 +38,8 @@ export interface ModelPart {
     readonly degPerSecond: number;
     readonly reach: number;
   };
+  /** For a flame, which is turned to the eye and sways: the point it burns from and how, as its node says in its extras. */
+  readonly flame?: FlamePart;
   /** Which part of a building's kit it is and which look of that, as its node says in its extras (see `facadePartOf`). */
   readonly role?: KitRole;
   readonly look?: KitLook;
@@ -51,7 +59,7 @@ export interface ModelMeasure {
   readonly joined?: boolean;
   /** For a joined wall of more than one picture of its plain stretch, how many stretches its kit is dealt out over. */
   readonly bays?: number;
-  readonly parts?: readonly Pick<ModelPart, 'within' | 'swing' | 'spin' | 'role' | 'look' | 'kit'>[];
+  readonly parts?: readonly Pick<ModelPart, 'within' | 'swing' | 'spin' | 'flame' | 'role' | 'look' | 'kit'>[];
 }
 
 /** How many radians a degree is. */
@@ -153,22 +161,31 @@ export function partPlacementsOf(model: TableWorldModel, loaded: ModelMeasure, t
  * is drawn from what is handed back of it, so a copy turned as time goes stands where placing it
  * afresh at that moment would stand it. None turns in a model laid out of a kit, whose parts are
  * placed by the block, or while it swings open as a leaf.
+ *
+ * A flame is handed back apart, with no place of its own among the meshes', as where it is drawn goes by
+ * the eye as well (see `flamePlacedAt`); a model whose fire is out has none.
  */
 export function placedPartsOf(
   model: TableWorldModel,
   loaded: ModelMeasure,
   timeMs = 0
-): { readonly placements: Matrix4[][]; readonly spins: SpinPlacement[] } {
+): { readonly placements: Matrix4[][]; readonly spins: SpinPlacement[]; readonly flames: FlamePlacement[] } {
   if (!placedPartByPart(model, loaded)) {
     if (loaded.facade) {
-      return { placements: facadePlacementsOf(model, loaded, placementPartsOf(model, loaded).frame), spins: [] };
+      const { frame } = placementPartsOf(model, loaded);
+      return { placements: facadePlacementsOf(model, loaded, frame), spins: [], flames: [] };
     }
-    return { placements: (loaded.tile ? tilePlacementsOf : joinedPlacementsOf)(model, loaded), spins: [] };
+    return { placements: (loaded.tile ? tilePlacementsOf : joinedPlacementsOf)(model, loaded), spins: [], flames: [] };
   }
   const { frame, scaling } = placementPartsOf(model, loaded);
   const placement = frame.clone().multiply(scaling);
   const spins: SpinPlacement[] = [];
+  const flames: FlamePlacement[] = [];
   const placements = (loaded.parts ?? []).map((part, index) => {
+    if (part.flame) {
+      if (!model.putOut) flames.push(flamePlacementOf(placement, part.within, part.flame, index));
+      return [];
+    }
     if (swingsOpen(model, part)) {
       return [frame.clone().multiply(swungAbout(scaling, part.swing!)).multiply(scaling).multiply(part.within)];
     }
@@ -177,7 +194,7 @@ export function placedPartsOf(
     spins.push(spin);
     return [spinPlacedAt(spin, timeMs)];
   });
-  return { placements, spins };
+  return { placements, spins, flames };
 }
 
 /**
@@ -328,15 +345,15 @@ function swingOf(object: Object3D): { hinge: Vector3; deg: number } | null {
 
 /**
  * The box a model stands in, which it is fitted to its piece or block by: round all of it that does
- * not turn. A part made to turn, as the sails of a windmill are, sweeps past the body it turns on, so
- * it may reach out of the box, and below the model's foot as a mill wheel dips into its stream. A
- * model all of which turns stands in the box round all of it.
+ * not turn and is no flame. A part made to turn, as the sails of a windmill are, sweeps past the body it
+ * turns on, so it may reach out of the box, and below the model's foot as a mill wheel dips into its
+ * stream. A model all of which turns stands in the box round all of it.
  */
 export function standingBoxOf(scene: Object3D): Box3 {
   const box = new Box3();
   scene.updateWorldMatrix(true, true);
   scene.traverse((object) => {
-    if (!(object instanceof Mesh) || spinOf(object)) return;
+    if (!(object instanceof Mesh) || spinOf(object) || flameOf(object)) return;
     // By the mesh's own shape alone, as its kind keeps it (a mesh on a skeleton keeps the box of its
     // pose): a part that turns may hang from one that does not, and is not to be counted with it.
     const posed = object as Mesh & { boundingBox?: Box3 | null; computeBoundingBox?: () => void };
@@ -408,6 +425,7 @@ export function modelPartsOf(
       return;
     }
     const spin = spinOf(object);
+    const flame = flameOf(object);
     const within = fromFoot.clone().multiply(object.matrixWorld);
     if (spin) turningWith.set(parts.length, spin.node);
     parts.push({
@@ -415,6 +433,7 @@ export function modelPartsOf(
       within,
       ...(swing ? { swing: { hinge: swing.hinge.applyMatrix4(fromFoot), deg: swing.deg } } : {}),
       ...(spin ? { spin: turnOf(object, within, spin, fromFoot) } : {}),
+      ...(flame ? { flame: { ...flame, at: flame.at.applyMatrix4(fromFoot) } } : {}),
     });
   });
   reachTogether(parts, turningWith);

@@ -1,6 +1,6 @@
 import { DestroyRef, inject, Injectable } from '@angular/core';
 import { localDispatch } from '@axe/core/network/network-messaging';
-import { bundledModelName, type BundledPieceModel, bundledPieceModelUrl } from '@axe/core/storage/bundled-models';
+import { bundledModelFileUrl, type BundledModelName, bundledModelName } from '@axe/core/storage/bundled-models';
 import { calcSHA256Async } from '@axe/core/storage/file-reader-util';
 import { MODEL_TYPE } from '@axe/core/storage/model-file';
 import { ModelStorage } from '@axe/core/storage/model-storage';
@@ -17,7 +17,7 @@ export const BUNDLED_MODELS_AT_ONCE = 3;
 
 /**
  * Reads the models bundled with the app from beside the page into the models held here, as the
- * table comes to draw a piece that names one. Each seat reads its own, so none is waited for from
+ * table comes to draw a piece that names one or a light one stands for. Each seat reads its own, so none is waited for from
  * a peer, and a room that never draws one never reads it.
  */
 @Injectable({ providedIn: 'root' })
@@ -30,7 +30,7 @@ export class BundledModelsService {
   /** The models being read now or waiting their turn to be. */
   private readonly reading = new Set<string>();
   /** The models waiting their turn, the first asked for first, each with the name its file has. */
-  private readonly waiting: { readonly identifier: string; readonly name: BundledPieceModel }[] = [];
+  private readonly waiting: { readonly identifier: string; readonly name: BundledModelName }[] = [];
   private underWay = 0;
   /** When the models now on their way began to be read, and how many of them have come since. */
   private begunAt = 0;
@@ -112,10 +112,10 @@ export class BundledModelsService {
    * gave it whole, whatever its bytes turned out to be. It is asked for as less pressing than the code and
    * the pictures asked for beside it, which the screen can do less without.
    */
-  private async readIn(identifier: string, name: BundledPieceModel): Promise<boolean> {
+  private async readIn(identifier: string, name: BundledModelName): Promise<boolean> {
     let given = false;
     try {
-      const response = await fetch(bundledPieceModelUrl(name), { priority: 'low' });
+      const response = await fetch(bundledModelFileUrl(name), { priority: 'low' });
       if (!response.ok) return false;
       const bytes = await response.arrayBuffer();
       given = true;

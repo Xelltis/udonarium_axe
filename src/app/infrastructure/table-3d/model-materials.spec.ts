@@ -4,6 +4,7 @@ import {
   drawnPicturesOf,
   isMToon,
   madeMaterialOf,
+  putOutMaterial,
   sceneMaterialFor,
   wearPictureEffects,
 } from '@axe/infrastructure/table-3d/model-materials';
@@ -40,6 +41,28 @@ describe('madeMaterialOf', () => {
       roughness: 1,
       emissiveIntensity: 1,
     });
+  });
+});
+
+describe('putOutMaterial', () => {
+  it('gives off no glow, in the colour its extras say it has cold', () => {
+    const glow = new Texture();
+    const ember = new MeshStandardMaterial({ color: '#000000', emissive: '#ffffff', emissiveMap: glow });
+    ember.userData = { cold: [0.2, 0.4, 0.6] };
+
+    const out = putOutMaterial(madeMaterialOf(ember, 0));
+
+    expect(out.emissive.getHex()).toBe(0);
+    expect(drawnPicturesOf(out, 'full', true)).toEqual([]);
+    expect(out.color.toArray()).toEqual([0.2, 0.4, 0.6]);
+    expect(sceneMaterialFor(out, AS_MADE, '', 'full', true).emissive.getHex()).toBe(0);
+  });
+
+  it('keeps its own colour where its extras say none, or say what is no colour', () => {
+    const stock = new MeshStandardMaterial({ color: '#336699', emissive: '#ffffff' });
+    expect(putOutMaterial(madeMaterialOf(stock, 0)).color.getHexString()).toBe('336699');
+    stock.userData = { cold: [1, 'red'] };
+    expect(putOutMaterial(madeMaterialOf(stock, 0)).color.getHexString()).toBe('336699');
   });
 });
 

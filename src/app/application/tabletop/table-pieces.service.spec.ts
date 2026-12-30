@@ -6,12 +6,14 @@ import { PictureSizeService } from '@axe/application/storage/picture-size.servic
 import { ObjectChangeService } from '@axe/application/sync/object-change.service';
 import { ConcealmentService } from '@axe/application/tabletop/concealment.service';
 import { GroundService } from '@axe/application/tabletop/ground.service';
+import { ModelFitService } from '@axe/application/tabletop/model-fit.service';
 import { PieceMotionsService } from '@axe/application/tabletop/piece-motions.service';
 import { PiecePicturesService } from '@axe/application/tabletop/piece-pictures.service';
 import { POINTED_PIECE_COLOUR, PointedPieceService } from '@axe/application/tabletop/pointed-piece.service';
 import { TablePiecesService } from '@axe/application/tabletop/table-pieces.service';
 import { TransientPlacementService } from '@axe/application/tabletop/transient-placement.service';
 import { VisionService } from '@axe/application/tabletop/vision.service';
+import { BUNDLED_LIGHT_MODELS } from '@axe/core/storage/bundled-models';
 import { ImageFile } from '@axe/core/storage/image-file';
 import { ImageStorage } from '@axe/core/storage/image-storage';
 import { ModelStorage } from '@axe/core/storage/model-storage';
@@ -25,6 +27,7 @@ import { plantStatusAilment } from '@axe/domain/character/status-ailment-plant';
 import { Coin } from '@axe/domain/coin/coin';
 import { DiceSymbol, DiceType } from '@axe/domain/dice/dice-symbol';
 import type { EffectJolt } from '@axe/domain/effect/effect-reaction';
+import { LIGHT_SKIN_ASSET_URLS } from '@axe/domain/media/light-skins';
 import { PeerCursor } from '@axe/domain/peer/peer-cursor';
 import { PeerRole } from '@axe/domain/peer/peer-role';
 import { FloorPicture } from '@axe/domain/tabletop/floor-picture';
@@ -757,6 +760,128 @@ describe('TablePiecesService', () => {
     TestBed.inject(PiecePicturesService).show(light.identifier, { url: 'blob:bulb', widthPx: 36, heightPx: 36 });
 
     expect(pieces.sprites()).toMatchObject([{ look: { url: 'blob:bulb' }, widthPx: 36, heightPx: 36 }]);
+  });
+
+  describe('with a light wearing the picture of a torch', () => {
+    const TORCH = BUNDLED_LIGHT_MODELS.light_torch;
+
+    function torch(): LightSource {
+      const light = LightSource.create('L');
+      light.location = { name: 'table', x: 100, y: 200 };
+      vi.spyOn(light, 'imageFile', 'get').mockReturnValue({
+        isEmpty: false,
+        identifier: LIGHT_SKIN_ASSET_URLS.light_torch,
+        url: LIGHT_SKIN_ASSET_URLS.light_torch,
+      } as never);
+      return light;
+    }
+
+    function holdModel(): void {
+      vi.spyOn(TestBed.inject(ModelStorage), 'get').mockImplementation((identifier) =>
+        identifier === TORCH ? ({ isReady: true, url: 'blob:torch' } as never) : null
+      );
+    }
+
+    it('asks for the model made after the picture, and draws the picture until it comes', () => {
+      const light = torch();
+
+      expect(pieces.missingModels()).toEqual([TORCH]);
+      expect(pieces.models()).toEqual([]);
+      expect(pieces.sprites()).toMatchObject([{ owner: light.identifier }]);
+      expect(pieces.sprites()[0].hidden).toBeUndefined();
+    });
+
+    it('draws the model in place of the picture once it is held, on the middle of its cell', () => {
+      holdModel();
+      const light = torch();
+
+      expect(pieces.missingModels()).toEqual([]);
+      expect(pieces.models()).toMatchObject([
+        { owner: light.identifier, url: 'blob:torch', foot: { x: 100 + gridSize / 2, y: 200 + gridSize / 2 } },
+      ]);
+      expect(pieces.sprites()).toMatchObject([{ owner: light.identifier, hidden: true }]);
+    });
+
+    describe('hung on a wall', () => {
+      /** A torch on its board held up in the cell east of a wall, shining away from it. */
+      function sconce(altitude = 1): LightSource {
+        const light = LightSource.create('L');
+        light.location = { name: 'table', x: 2 * gridSize, y: 2 * gridSize };
+        light.altitude = altitude;
+        light.lightAngle = 200;
+        light.lightDirection = 0;
+        const picture = LIGHT_SKIN_ASSET_URLS.light_sconce;
+        vi.spyOn(light, 'imageFile', 'get').mockReturnValue({
+          isEmpty: false,
+          identifier: picture,
+          url: picture,
+        } as never);
+        return light;
+      }
+
+      function wall(): Terrain {
+        const terrain = Terrain.create('wall', 1, 1, 2, '', '');
+        terrain.location = { name: 'table', x: gridSize, y: 2 * gridSize };
+        terrain.modelIdentifier = 'kit';
+        TableSelecter.instance.viewTable!.appendChild(terrain);
+        return terrain;
+      }
+
+      beforeEach(() => {
+        vi.spyOn(TestBed.inject(ModelStorage), 'get').mockImplementation(
+          (identifier) => ({ isReady: true, url: `blob:${identifier}` }) as never
+        );
+      });
+
+      const BACK = 0.172;
+      const footX = () => pieces.models().find((model) => model.kind === 'light-source')!.foot.x / gridSize;
+
+      it('has its back against the wall behind it, at the edge of the cell or where a thinner wall is drawn', () => {
+        const half = vi.spyOn(TestBed.inject(ModelFitService), 'wallHalfOf').mockReturnValue(null);
+        wall();
+        sconce();
+        expect(footX()).toBeCloseTo(2 + BACK, 1);
+
+        half.mockReturnValue(0.2);
+        TestBed.inject(ObjectChangeService).fileVersion.update((version) => version + 1);
+        const thin = sconce();
+        expect(pieces.models().find((model) => model.owner === thin.identifier)!.foot.x / gridSize).toBeCloseTo(
+          1.7 + BACK,
+          5
+        );
+        expect(pieces.sprites().find((sprite) => sprite.owner === thin.identifier)!.centre.x / gridSize).toBeCloseTo(
+          1.7 + BACK,
+          5
+        );
+      });
+
+      it('stands in the middle of its cell with no wall behind it', () => {
+        sconce();
+        expect(footX()).toBeCloseTo(2.5, 5);
+      });
+
+      it('stands there held up over the top of the wall', () => {
+        wall();
+        sconce(2);
+        expect(footX()).toBeCloseTo(2.5, 5);
+      });
+
+      it('stands there where it shines all round, away from no wall', () => {
+        wall();
+        sconce().lightAngle = 360;
+        expect(footX()).toBeCloseTo(2.5, 5);
+      });
+    });
+
+    it('keeps the picture on a table looked at from straight above, and asks for no model', () => {
+      holdModel();
+      TableSelecter.instance.viewTable!.mode2d = true;
+      torch();
+
+      expect(pieces.missingModels()).toEqual([]);
+      expect(pieces.models()).toEqual([]);
+      expect(pieces.sprites()[0].hidden).toBeUndefined();
+    });
   });
 
   it('lays a map mask flat over its place from the picture the page takes of it', () => {

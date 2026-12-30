@@ -305,6 +305,12 @@ Comment: 戦場の3Dモデル。瓦屋根の家3種・店・宿屋・鐘楼の�
  ライセンスのページ https://docs.ambientcg.com/license/ が、ambientCGのすべての素材を
  CC0 1.0 Universalで提供すると示す。
 
+Files: models/lights/*
+Copyright: 2026 SavageChieftain / Xelltis
+License: MIT
+Comment: 火を使う光源（松明・壁掛け松明・火鉢・焚き火）の3Dモデル。形は本プロジェクトで作成した。
+ 表面と炎の絵は、images/lights/の同じ名前の絵から切り出して貼ったもの。薪の年輪と火の芯の色は作図。
+
 Files: models/chohan/*
 Copyright: 2026 SavageChieftain / Xelltis（形・サイコロの目・賭け札と硬貨とチップの面・畳の縁・障子と行灯の格子・
  壁の模様・星空・画面・提灯・紅白の幕・うちわの絵）

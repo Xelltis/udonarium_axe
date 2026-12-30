@@ -6,6 +6,14 @@ import { lookOf, motionsOf } from '@axe/domain/tabletop/piece-model-setup';
 import type { WaterSpout } from '@axe/domain/tabletop/water/water-falls';
 import type { LowWalls } from '@axe/domain/tabletop/world/near-walls';
 import type { TableWorldModel } from '@axe/domain/tabletop/world/table-models';
+import {
+  flameOf,
+  type FlamePart,
+  flamePlacedAt,
+  type FlamePlacement,
+  flamePlacementOf,
+  flameTurnTo,
+} from '@axe/infrastructure/table-3d/flame-placement';
 import { type ActorPace, ModelActor, posedPlacement } from '@axe/infrastructure/table-3d/model-actor';
 import { ModelEffectNodes, type ModelShown, modelShownOf } from '@axe/infrastructure/table-3d/model-effect-nodes';
 import {
@@ -13,6 +21,7 @@ import {
   type MadeMaterial,
   type ModelDetail,
   type ModelSceneMaterial,
+  putOutMaterial,
   sceneMaterialFor,
   wearPictureEffects,
 } from '@axe/infrastructure/table-3d/model-materials';
@@ -48,6 +57,7 @@ import type { PictureGlowDetail } from '@axe/infrastructure/table-3d/picture-eff
 import { FIRST_LYING, STANDING_ORDER } from '@axe/infrastructure/table-3d/sprite-layer';
 import { SunkWalls } from '@axe/infrastructure/table-3d/sunk-walls';
 import { UnusedSince } from '@axe/infrastructure/table-3d/unused-since';
+import type { DarknessTaking } from '@axe/infrastructure/table-3d/veil';
 import { isWallKit, type WallStand, wallStandsOf } from '@axe/infrastructure/table-3d/wall-placement';
 import { WallSinking } from '@axe/infrastructure/table-3d/wall-sinking';
 import { forgetDrawn } from '@axe/infrastructure/three-kit/dispose';
@@ -70,6 +80,9 @@ import {
   type WebGPURenderer,
 } from 'three/webgpu';
 
+/** How a model takes the light and the darkness of the table. */
+type ModelTaking = Extract<DarknessTaking, 'lit' | 'lamps' | 'source'>;
+
 /**
  * Every copy of a model that plays no motion, drawn together: one instanced mesh for each of its meshes,
  * each as large as the copies of that mesh it may draw, which for a building's parts is many to a copy.
@@ -83,6 +96,8 @@ interface Herd {
    * as time goes without working out again where their models stand; left out where none turns.
    */
   turning?: readonly { readonly index: number; readonly spin: SpinPlacement }[];
+  /** The flames of its copies, each with which of its part's copies it is, turned to the eye and swayed as time goes; left out where none burns. */
+  flames?: readonly { readonly index: number; readonly flame: FlamePlacement }[];
   /** For the copies of a joined wall: where each of their parts stands, and what draws those sunk into the floor. */
   walls?: { readonly stands: readonly (readonly WallStand[])[]; readonly sunk: SunkWalls };
 }
@@ -109,6 +124,8 @@ interface StoodModel {
   readonly root: Group;
   /** What plays its motions, moves its face, and says where a hand moves the whole of it. */
   readonly actor: ModelActor;
+  /** Its meshes that are flames, each with how it burns and where it stands within the model. */
+  readonly flames: readonly { readonly mesh: Mesh; readonly flame: FlamePart; readonly within: Matrix4 }[];
   /** Where it is placed for its piece, before a hand moves it. */
   readonly placed: Matrix4;
   /** The frame it is placed in, before it is scaled as it was made (see `placementPartsOf`), which the effects on its piece's picture move it in. */
@@ -144,6 +161,9 @@ const DEPTH_FIRST = 'depthFirst';
  * come back from, is drawn again at once.
  */
 export const UNUSED_MODEL_KEEP_MS = 120_000;
+
+/** How often the flames of the models are drawn anew, in milliseconds: as often as a drawn fire flickers, not every frame. */
+export const FLAME_FRAME_MS = 66;
 
 /**
  * The pieces and blocks drawn as 3D models: each a binary glTF file read from bytes held here, its
@@ -202,6 +222,11 @@ export class ModelLayer {
   /** The moment the turning parts were last turned to, in milliseconds, which a herd laid again is turned to as well. */
   private turnedToMs = 0;
   private readonly turnedPlace = new Matrix4();
+  /** The moment the flames were last swayed to, in milliseconds, at which one laid again is drawn as well. */
+  private burntToMs = 0;
+  /** How a flame is turned to the eye the scene is seen by. */
+  private readonly flameTurn = new Matrix4();
+  private readonly flamePlace = new Matrix4();
   /** Whether the layer has been let go of, after which a model still being read is let go of as it comes. */
   private disposed = false;
   /** How much of what the models' materials were made of is drawn. */
@@ -217,7 +242,7 @@ export class ModelLayer {
   private readonly opening = new WallSinking();
 
   constructor(
-    private readonly dress: (material: ModelSceneMaterial, moonlit: boolean, byLamps: boolean) => void,
+    private readonly dress: (material: ModelSceneMaterial, moonlit: boolean, taking: ModelTaking) => void,
     private readonly arrived: () => void,
     private readonly renderer: () => WebGPURenderer,
     private readonly spoutsMoved: (spouts: readonly WaterSpout[]) => void = () => undefined
@@ -346,10 +371,89 @@ export class ModelLayer {
     return fastest === 'slow' || turning ? 'slowly' : false;
   }
 
+  /** Turns the flames of the models to the eye of a camera, by where it stands in the scene. */
+  face(camera: Matrix4): void {
+    const turn = flameTurnTo(camera, this.flamePlace);
+    if (turn.equals(this.flameTurn)) return;
+    this.flameTurn.copy(turn);
+    this.layFlames();
+  }
+
+  /**
+   * Has the flames of the models sway on to a moment, in milliseconds, no oftener than one drawn by hand
+   * would be redrawn. Answers when they are next to be drawn, or null where none burns or none may move:
+   * for a reader who asks for less motion, or on a table drawn lightly, each stands as it was made.
+   */
+  burn(timeMs: number): number | null {
+    if (!this.swaying || !this.anyBurning) return null;
+    const next = this.burntToMs + FLAME_FRAME_MS;
+    if (timeMs >= this.burntToMs && timeMs < next) return next;
+    this.burntToMs = timeMs;
+    this.layFlames();
+    return timeMs + FLAME_FRAME_MS;
+  }
+
+  /** Whether the flames may move. */
+  private get swaying(): boolean {
+    return this.turns && this.standing;
+  }
+
+  private get anyBurning(): boolean {
+    for (const herd of this.herds.values()) if (herd.flames) return true;
+    for (const stood of this.stood.values()) if (stood.flames.length > 0) return true;
+    return false;
+  }
+
+  /** Draws every flame where it stands now, turned to the eye. */
+  private layFlames(): void {
+    for (const herd of this.herds.values()) this.placeFlames(herd);
+    for (const stood of this.stood.values()) this.placeOwnFlames(stood);
+  }
+
+  /** Stands the flames as they were made, where they may not move any longer. */
+  private settleFlames(): void {
+    if (this.swaying) return;
+    this.burntToMs = 0;
+    this.layFlames();
+  }
+
+  /** Writes where the flames of a herd's copies are drawn. */
+  private placeFlames(herd: Herd): void {
+    if (!herd.flames) return;
+    const moved = new Set<InstancedMesh>();
+    for (const { index, flame } of herd.flames) {
+      const part = herd.parts[flame.part];
+      part.setMatrixAt(index, flamePlacedAt(flame, this.flameTurn, this.burntToMs, this.flamePlace));
+      part.count = Math.max(moved.has(part) ? part.count : 0, index + 1);
+      moved.add(part);
+    }
+    for (const part of moved) {
+      part.instanceMatrix.needsUpdate = true;
+      part.computeBoundingSphere();
+    }
+    this.changed = true;
+  }
+
+  /** Draws the flames of a model stood as a copy of its own where it stands now, as those of a herd are. */
+  private placeOwnFlames(stood: StoodModel): void {
+    stood.flames.forEach(({ mesh, flame, within }, part) => {
+      if (!mesh.parent) return;
+      const placed = flamePlacementOf(stood.root.matrix, within, flame, part);
+      mesh.matrixAutoUpdate = false;
+      mesh.matrix
+        .copy(mesh.parent.matrixWorld)
+        .invert()
+        .multiply(flamePlacedAt(placed, this.flameTurn, this.burntToMs, this.flamePlace));
+      mesh.updateMatrixWorld(true);
+      this.changed = true;
+    });
+  }
+
   /** Sets whether a model standing still plays the motion it stands in and moves its face, or holds its first pose. */
   setStanding(standing: boolean): void {
     if (standing === this.standing) return;
     this.standing = standing;
+    this.settleFlames();
     this.settleStood();
   }
 
@@ -361,6 +465,7 @@ export class ModelLayer {
     if (turns === this.turns) return;
     this.turns = turns;
     this.turnHerdsTo(turns ? this.turnedToMs : 0);
+    this.settleFlames();
     if (!turns) this.turnedToMs = 0;
     this.settleStood();
     this.lay();
@@ -481,14 +586,7 @@ export class ModelLayer {
       const key = modelReadKeyOf(model);
       let loaded = this.loaded.get(key);
       if (loaded === undefined) {
-        this.read(
-          key,
-          { url: model.url, motions: motionsOfModel(model) },
-          isAppModel(model.model.identifier),
-          moonlitFor(model),
-          lookOf(model.model),
-          modelShownOf(model)
-        );
+        this.readFor(key, model);
         loaded = this.loaded.get(key);
       }
       if (!loaded) continue;
@@ -529,15 +627,7 @@ export class ModelLayer {
     )
       return false;
     const key = modelReadKeyOf(one);
-    if (!this.loaded.has(key))
-      this.read(
-        key,
-        { url: one.url, motions: motionsOfModel(one) },
-        isAppModel(one.model.identifier),
-        moonlitFor(one),
-        lookOf(one.model),
-        modelShownOf(one)
-      );
+    if (!this.loaded.has(key)) this.readFor(key, one);
     const loaded = this.loaded.get(key);
     if (!loaded || !this.standsApart(one, loaded)) return false;
     const worn = meshesOf(loaded.gltf.scene);
@@ -682,6 +772,7 @@ export class ModelLayer {
       posedPlacement(placed, stood.foot, stood.toward, stood.actor.pose, stood.widthPx, this.posedPlace)
     );
     stood.root.updateMatrixWorld(true);
+    this.placeOwnFlames(stood);
   }
 
   /**
@@ -693,18 +784,23 @@ export class ModelLayer {
     const walls = loaded.joined && flock.every((model) => model.boxPx) ? wallsOf(flock, loaded) : null;
     const placed = walls ? [] : flock.map((model) => placedPartsOf(model, loaded, this.turns ? this.turnedToMs : 0));
     const placements = placed.map((copy) => copy.placements);
+    const burning = placed.flatMap((copy) => copy.flames);
     const counts = loaded.parts.map(
-      (_, part) => walls?.[part].length ?? placements.reduce((sum, each) => sum + each[part].length, 0)
+      ({ flame }, part) =>
+        walls?.[part].length ??
+        (flame
+          ? burning.filter((one) => one.part === part).length
+          : placements.reduce((sum, each) => sum + each[part].length, 0))
     );
     let herd = this.herds.get(herdKey);
     if (!herd || counts.some((count, part) => herd!.capacities[part] < count)) {
       if (herd) this.unherd(herd);
       const capacities = counts.map((count) => Math.max(4, 2 ** Math.ceil(Math.log2(Math.max(1, count)))));
       herd = {
-        parts: loaded.parts.map(({ mesh, spin }, index) => {
+        parts: loaded.parts.map(({ mesh, spin, flame }, index) => {
           const part = new InstancedMesh(mesh.geometry, mesh.material, capacities[index]);
           part.visible = mesh.visible;
-          part.castShadow = !spin && !shadowless;
+          part.castShadow = !spin && !flame && !shadowless;
           part.receiveShadow = true;
           part.matrixAutoUpdate = false;
           this.group.add(part);
@@ -723,12 +819,15 @@ export class ModelLayer {
       copy.placements.forEach((each, part) => (laid[part] += each.length));
     }
     herd.turning = turning.length > 0 ? turning : undefined;
+    const lit = loaded.parts.map(() => 0);
+    herd.flames = burning.length > 0 ? burning.map((flame) => ({ index: lit[flame.part]++, flame })) : undefined;
     if (walls) {
       herd.walls = { stands: walls, sunk: herd.walls?.sunk ?? new SunkWalls(this.group, herd.parts, !shadowless) };
       this.placeWalls(herd, herd.walls);
       return;
     }
     this.placeHerd(herd, placements);
+    this.placeFlames(herd);
   }
 
   /** Writes where the parts of joined walls are drawn, those that have sunk any of the way into the floor apart. */
@@ -787,6 +886,7 @@ export class ModelLayer {
       const triangles = cut.get(index);
       if (triangles) mesh.geometry = cutGeometry(mesh.geometry, triangles);
     });
+    const flames = ownFlamesOf(loaded, meshes, model.putOut === true);
     const actor = new ModelActor(inner, loaded.gltf.animations, model.owner, loaded.rig ?? null);
     const depths = loaded.depths;
     if (depths) for (const mesh of meshes) drawDepthFirst(mesh, depths);
@@ -797,6 +897,7 @@ export class ModelLayer {
       shadowless,
       root,
       actor,
+      flames,
       placed: new Matrix4(),
       frame: new Matrix4(),
       foot: new Vector3(),
@@ -808,12 +909,25 @@ export class ModelLayer {
     };
   }
 
+  /** Reads a model as its piece or block has it drawn, kept by the key given (see {@link read}). */
+  private readFor(key: string, model: TableWorldModel): void {
+    this.read(
+      key,
+      { url: model.url, motions: motionsOfModel(model) },
+      isAppModel(model.model.identifier),
+      moonlitFor(model),
+      lookOf(model.model),
+      modelShownOf(model),
+      model.putOut === true
+    );
+  }
+
   /**
    * Reads a model from bytes held here, its materials made over for the scene as its piece has them
    * drawn (`look`), and with the effects on its piece's picture and as opaque as it is drawn
    * (`shown`), and asks for a frame once it is read, kept by `key` (see `modelReadKeyOf`). The
-   * glow it was made with is kept only for one of the app's own (`ownGlow`), and it is greyed by the
-   * world's moonlight only as a block (`moonlit`). Bytes another copy is held of, for a piece where
+   * glow it was made with is kept only for one of the app's own (`ownGlow`) whose fire is not out
+   * (`putOut`), and it is greyed by the world's moonlight only as a block (`moonlit`). Bytes another copy is held of, for a piece where
    * this is for a block or drawn another way, are not read again: the copy is made of the other (see
    * {@link variantOf}), and one waits for the other being read. A model that comes after all read were
    * let go of is let go of as it comes.
@@ -824,20 +938,21 @@ export class ModelLayer {
     ownGlow: boolean,
     moonlit: boolean,
     look: ModelLook,
-    shown: ModelShown | null = null
+    shown: ModelShown | null = null,
+    putOut = false
   ): void {
     if (this.loading.has(key)) return;
     this.readUrls.set(key, `${source.url}${motionsReadOf(source.motions)}`);
     const twin = this.twinOf(key, 'loaded');
     if (twin) {
-      this.loaded.set(key, this.variantOf(this.loaded.get(twin)!, moonlit, look, shown));
+      this.loaded.set(key, this.variantOf(this.loaded.get(twin)!, moonlit, look, shown, putOut));
       return;
     }
     if (this.twinOf(key, 'loading')) return;
     this.loading.add(key);
     const reading = this.reading;
     const stale = () => this.disposed || reading !== this.reading;
-    this.parse(source, ownGlow, moonlit, look, this.detail, shown).then(
+    this.parse(source, ownGlow, moonlit, look, this.detail, shown, putOut).then(
       (loaded) => {
         if (stale()) {
           if (loaded) letGoOfWhole(loaded);
@@ -861,7 +976,8 @@ export class ModelLayer {
     moonlit: boolean,
     look: ModelLook,
     detail: ModelDetail,
-    shown: ModelShown | null
+    shown: ModelShown | null,
+    putOut: boolean
   ): Promise<LoadedModel | null> {
     const read = await this.reader.read(source.url);
     if (!read) return null;
@@ -881,7 +997,7 @@ export class ModelLayer {
     for (const picture of undrawn) picture.dispose();
     for (const material of worn) material.dispose();
     const effects = shown ? new ModelEffectNodes(shown) : null;
-    const depths = this.wear(gltf.scene, made, look, moonlit, ownGlow, detail, effects);
+    const depths = this.wear(gltf.scene, made, look, moonlit, ownGlow, detail, effects, putOut);
     return { ...measured(gltf), made, ownGlow, ...(read.rig ? { rig: read.rig } : {}), ...shownWith(effects, depths) };
   }
 
@@ -914,11 +1030,12 @@ export class ModelLayer {
     other: LoadedModel,
     moonlit: boolean,
     look: ModelLook = MODEL_AS_MADE,
-    shown: ModelShown | null = null
+    shown: ModelShown | null = null,
+    putOut = false
   ): LoadedModel {
     const scene = cloneSkinned(other.gltf.scene) as Group;
     const effects = shown ? new ModelEffectNodes(shown) : null;
-    const depths = this.wear(scene, other.made, look, moonlit, other.ownGlow, this.detail, effects);
+    const depths = this.wear(scene, other.made, look, moonlit, other.ownGlow, this.detail, effects, putOut);
     const { effects: _theirs, depths: _theirDepths, ...variant } = measuredAs(other, scene);
     return { ...variant, ...(other.rig ? { rig: other.rig } : {}), ...shownWith(effects, depths) };
   }
@@ -933,7 +1050,9 @@ export class ModelLayer {
    * Gives the meshes of a model's scene the scene's own materials, made of what theirs were made of as
    * the model's piece has them drawn: lit as the board is, veiled and darkened with it, throwing
    * shadows, and drawn with the effects on the piece's picture where it is drawn with any (`effects`).
-   * A wall's kit of many parts is lit by the lamps alone (see `isWallKit`).
+   * A wall's kit of many parts is lit by the lamps alone (see `isWallKit`). A model with a fire burning in
+   * it takes none of the glow of the lamps, its own among them, which would lie over it as a haze; one whose
+   * fire is out (`putOut`) gives off no glow and wears the colours it has cold (see `putOutMaterial`).
    * Meshes made of the same material share the one made for it, and a mesh whose one material is left
    * undrawn is not drawn at all. Answers, for a model that may be drawn less than whole, the material
    * each mesh wearing each of them is first drawn with (see `wearPictureEffects`), or null.
@@ -945,16 +1064,23 @@ export class ModelLayer {
     moonlit: boolean,
     ownGlow: boolean,
     detail: ModelDetail,
-    effects: ModelEffectNodes | null = null
+    effects: ModelEffectNodes | null = null,
+    putOut = false
   ): ReadonlyMap<Material, Material> | null {
-    const byLamps = isWallKit(scene);
+    const taking = isWallKit(scene) ? 'lamps' : !putOut && burns(scene) ? 'source' : 'lit';
     const dressed = new Map<MadeMaterial, ModelSceneMaterial>();
     const depths = new Map<Material, Material>();
     const wornFor = (one: MadeMaterial) => {
       let material = dressed.get(one);
       if (!material) {
-        material = sceneMaterialFor(one, materialLookIn(look, one.key), look.finish, detail, ownGlow);
-        this.dress(material, moonlit, byLamps);
+        material = sceneMaterialFor(
+          putOut ? putOutMaterial(one) : one,
+          materialLookIn(look, one.key),
+          look.finish,
+          detail,
+          ownGlow
+        );
+        this.dress(material, moonlit, taking);
         const depth = effects ? wearPictureEffects(material, effects) : null;
         if (depth) depths.set(material, depth);
         dressed.set(one, material);
@@ -971,6 +1097,29 @@ export class ModelLayer {
     });
     return effects?.fades ? depths : null;
   }
+}
+
+/** Whether a model has a fire in it: any of its meshes a flame. */
+function burns(scene: Object3D): boolean {
+  return meshesOf(scene).some((mesh) => flameOf(mesh) !== null);
+}
+
+/**
+ * The flames among the meshes of a copy of its own of a model, which throw no shadow: none for one
+ * whose fire is out, whose flames are left undrawn.
+ */
+function ownFlamesOf(loaded: LoadedModel, meshes: readonly Mesh[], putOut: boolean): StoodModel['flames'] {
+  if (!loaded.parts.some((part) => part.flame)) return [];
+  const made = meshesOf(loaded.gltf.scene);
+  const flames = loaded.parts.flatMap(({ mesh, flame, within }) => {
+    const own: Mesh | undefined = meshes[made.indexOf(mesh)];
+    return own && flame ? [{ mesh: own, flame, within }] : [];
+  });
+  for (const { mesh } of flames) {
+    mesh.castShadow = false;
+    if (putOut) mesh.visible = false;
+  }
+  return putOut ? [] : flames;
 }
 
 /** Where each part of a joined wall's kit stands for all the blocks drawn as it. */

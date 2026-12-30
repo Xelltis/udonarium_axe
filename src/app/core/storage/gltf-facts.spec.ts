@@ -81,6 +81,25 @@ describe('gltfFactsOf', () => {
     expect(gltfFactsOf(glb(scene(nodes, [0, 1, 2, 3])))?.doorLeaves).toEqual([{ x: -0.43, z: 0.18, deg: -112 }]);
   });
 
+  it('tells how thick a joined wall is drawn from its plain stretches alone, and nothing of any other model', () => {
+    const box = (near: number, far: number) => ({ count: 3, min: [0, 0, near], max: [1, 2, far] });
+    const kit = {
+      scenes: [{ nodes: [0, 1, 2, 3], extras: { fit: 'joined' } }],
+      nodes: [
+        { mesh: 0, extras: { part: 'hub' } },
+        { mesh: 1, extras: { look: '' } },
+        { mesh: 2, extras: { part: 'arm' } },
+        { mesh: 3, extras: { look: 'arch' } },
+      ],
+      meshes: [0, 1, 2, 3].map((position) => ({ primitives: [{ attributes: { POSITION: position } }] })),
+      accessors: [box(-0.4, 0.4), box(-0.2, 0.2), box(-0.36, 0.3), box(-0.5, 0.5)],
+    };
+
+    expect(gltfFactsOf(glb(kit))?.wallHalf).toBeCloseTo(0.25);
+    expect(gltfFactsOf(glb({ ...kit, scenes: [{ nodes: [0], extras: {} }] }))?.wallHalf).toBeUndefined();
+    expect(gltfFactsOf(glb({ ...kit, accessors: [] }))?.wallHalf).toBeUndefined();
+  });
+
   it('reads the same from a file held as a blob, from its head and its JSON alone, and nothing from a blob too short', async () => {
     const joined = { ...scene([{ mesh: 0 }], [0]), scenes: [{ nodes: [0], extras: { fit: 'joined' } }] };
     const bytes = new Uint8Array(glb(joined));

@@ -73,6 +73,19 @@ describe('SceneVeil', () => {
     expect([takesOf('lit', true), takesOf('lamps', true)]).toEqual([false, false]);
   });
 
+  it('lights the source of a glow as anything else, and lays none of the glow of the lamps over it', () => {
+    const veil = new SceneVeil(1);
+    const [lit, source] = [new MeshStandardNodeMaterial(), new MeshStandardNodeMaterial()];
+
+    veil.cover(lit, 'lit', false);
+    veil.cover(source, 'source', false);
+
+    expect(source.emissiveNode).toBe(lit.emissiveNode);
+    expect(source.outputNode).not.toBe(lit.outputNode);
+    expect(lit.mrtNode).toBeNull();
+    expect(source.mrtNode).not.toBeNull();
+  });
+
   it('lays the very same nodes over materials taken in alike, so one shader draws them all', () => {
     const veil = new SceneVeil(1);
     const laid = (taking: DarknessTaking, moonlit: boolean, mirrors: boolean, emissive: number) => {
@@ -80,7 +93,7 @@ describe('SceneVeil', () => {
       veil.cover(material, taking, moonlit, mirrors);
       return { output: material.outputNode, lift: material.emissiveNode };
     };
-    const takings: DarknessTaking[] = ['lit', 'lamps', 'unlit', 'undimmed', 'glow'];
+    const takings: DarknessTaking[] = ['lit', 'source', 'lamps', 'unlit', 'undimmed', 'glow'];
     for (const taking of takings) {
       for (const moonlit of [true, false]) {
         const [one, other] = [laid(taking, moonlit, true, 0), laid(taking, moonlit, true, 0)];

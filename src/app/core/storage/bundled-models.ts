@@ -26,8 +26,28 @@ export const BUNDLED_PIECE_MODELS = {
 
 export type BundledPieceModel = keyof typeof BUNDLED_PIECE_MODELS;
 
-const BUNDLED_BY_IDENTIFIER: ReadonlyMap<string, BundledPieceModel> = new Map(
-  Object.entries(BUNDLED_PIECE_MODELS).map(([name, identifier]) => [identifier, name as BundledPieceModel])
+/**
+ * The 3D models bundled with the app that light sources burning with a fire are drawn as, each by the
+ * SHA-256 of its bytes and named as the picture it is made after. Every seat reads them from beside
+ * its own page as it does the pieces' models, and nothing in a room names them.
+ */
+export const BUNDLED_LIGHT_MODELS = {
+  light_brazier: 'f97e35006612003ff16928a1bdc1797aab49eeff73e337124bb533cbc126629b',
+  light_campfire: '4c7575790b27d8986c282f8d6d3d3efb101a63a861702071bff652d409a76442',
+  light_sconce: '63ec72d4dab66747b94168664af084f12759f7153b532459b26a3230e994859d',
+  light_torch: '352a53eedfb7049b4ba4eabaa08dadaad592b7d20e0f4fee6c0c8efb69d300ff',
+} as const;
+
+export type BundledLightModel = keyof typeof BUNDLED_LIGHT_MODELS;
+
+/** The name of a model every seat reads from beside its own page. */
+export type BundledModelName = BundledPieceModel | BundledLightModel;
+
+const BUNDLED_BY_IDENTIFIER: ReadonlyMap<string, BundledModelName> = new Map(
+  Object.entries({ ...BUNDLED_PIECE_MODELS, ...BUNDLED_LIGHT_MODELS }).map(([name, identifier]) => [
+    identifier,
+    name as BundledModelName,
+  ])
 );
 
 /** Whether a model is one bundled with the app, which every seat reads from beside its own page. */
@@ -36,13 +56,13 @@ export function isBundledModel(identifier: string): boolean {
 }
 
 /** The name of a bundled model, which its file is named by, or null for a model not bundled. */
-export function bundledModelName(identifier: string): BundledPieceModel | null {
+export function bundledModelName(identifier: string): BundledModelName | null {
   return BUNDLED_BY_IDENTIFIER.get(identifier) ?? null;
 }
 
-/** Where the bytes of a model bundled for pieces are served from, beside the page. */
-export function bundledPieceModelUrl(name: BundledPieceModel): string {
-  return `assets/models/pieces/${name}.glb`;
+/** Where the bytes of a model every seat reads for itself are served from, beside the page. */
+export function bundledModelFileUrl(name: BundledModelName): string {
+  return `assets/models/${name in BUNDLED_LIGHT_MODELS ? 'lights' : 'pieces'}/${name}.glb`;
 }
 
 /**
@@ -366,7 +386,7 @@ export function bundledMapModels(): Readonly<Record<string, string>> {
 }
 
 /**
- * Whether a model is the app's own, bundled for pieces or for blocks, which the room can neither
+ * Whether a model is the app's own, bundled for pieces, for lights or for blocks, which the room can neither
  * remove nor take out of its store.
  */
 export function isAppModel(identifier: string): boolean {

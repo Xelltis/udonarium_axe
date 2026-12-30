@@ -13,6 +13,7 @@
 - **回る部品** — モデルのノードがextrasに`{ "spin": [x, y, z, 度毎秒], "spinAt": [x, y, z] }`を持てば、そのノードのメッシュは、`spin`の軸の周りを毎秒その角度で回り続ける（同梱の風車の羽根と水車の輪）。`spinAt`は軸の通る点で、省けばノードの原点を通る。どちらもノードを作ったときの座標で書く。角度は描く時刻だけから決め、水と同じ間隔で描き直す（`ModelLayer.advance`が`'slowly'`を返す）。演出を減らす設定では、作ったときの姿勢で止める。回る部品は、モデルの大きさと足元を決める箱に数えない（`standingBoxOf`）ので、本体の外へ張り出してよく、足元より下へ出てもよい。影は落とさない。影は部品が回るたびには描き直さないため。回るのは、まとめて描く地形のモデルだけ。自分の複製を持つモデル（動きを持つモデルと、面を切ったコマのモデル）と、`fit`が`facade`・`tile`・`joined`のモデルでは回らない
 - **流れる水で回る向き** — 流れる水の上に立つ地形には、卓が下のマスの流れ（向きを速さで足し合わせたもの）と水面の高さを渡す（`currentOf`、`domain/tabletop/water/water-current`）。回る部品のうち、水平な軸で回り、いちばん下が水面より下に届くものは、いちばん下が流れと同じ向きに動くように回る（`senseInCurrent`）。軸から届く長さは、同じノードで回るメッシュのうち最も遠い点で測るので、水車の輪と輪の帯は一緒に回る。軸が立っている部品、軸が流れに沿う部品、水面に届かない部品は、作ったときの向きで回る
 - **光る部分** — glbの素材の放射色（emissive）は、絵があればその絵とともに、卓の素材に作り直したあとも残す（`sceneMaterialOf`、`infrastructure/table-3d/model-layer`）。卓の暗さは灯りの届く量で素材を暗くし、放射色はその上に足すので、暗い卓でもネオン・画面・薬・炎は光って見える（`Veil.cover`）。霧の覆いはそのまま掛かる。同梱の生成器では、部品の5つ目の値が放射色になる
+- **炎** — モデルのノードがextrasに`{ "flame": [x, y, z], "sway": 揺れの大きさ, "near": 見る人の側へ出す距離 }`を持てば、そのメッシュは炎として扱う（`infrastructure/table-3d/flame-placement`）。`flame`は炎の根元の点。同梱の4つの炎は、絵の輪郭からふくらませた厚みのある形で、絵のある面が正面になる。根元を軸に、いつも見る人の方を向き、見下ろすと少し後ろへ傾く。根元を動かさずに左右へ傾き、伸び縮みする。描き直すのは66ミリ秒ごとで（`FLAME_FRAME_MS`）、演出を減らす設定と卓の画質の「軽」では揺れずに立つ。影は落とさず、モデルを箱に収める大きさにも数えない。火を消した光源では、炎を描かずに発光を切り、素材のextrasの`{ "cold": [r, g, b] }`を消えたときの色にする（`putOutMaterial`）
 - **扉の蝶番** — 扉のモデルの葉のノードがextrasに`{ "hinge": [x, y, z], "swing": 度 }`を持てば、開いた扉の葉はその蝶番を軸に回る（同梱のサルーンの扉）。そういう葉を持たないモデルの扉は、開くとモデル全体が地形の面と同じように動く
 
 ## 見た目
@@ -64,7 +65,8 @@
 
 - **コマのモデル** — `BUNDLED_PIECE_MODELS`（`core/storage/bundled-models`）の9体（archer・dragon・goblin・golem・knight・orc・thief・warrior・wizard）は、各席が自分のページの隣（`assets/models/pieces/`）から読む（`BundledModelsService`、`application/tabletop/bundled-models.service`）。ピアと交換せず、部屋のサーバーにも上げず（`ModelStorage`の`keptHome`）、部屋の保存にも入れない。読んだバイトのSHA-256が識別子と違えば取り込まない。読めなかったモデルは30秒（`BUNDLED_MODEL_RETRY_MS`）たってから読み直す。見本の部屋のコマ（魔法使い・ドラゴンなど）がこれで描かれる（`application/tabletop/tabletop-default-setup`）
 - **地形のモデル** — 自然・家具と扉・村と砦・町・戦場のモデル（`assets/models/nature`・`props`・`settlement`・`town`・`battlefield`）は、マップエディターとマップ生成が使うときに部屋のモデルへ読み込む（`BundledModelIntakeService`、`application/tabletop/bundled-model-intake.service`）。読み込んだあとは、ほかのモデルと同じく交換し、保存する。`BUNDLED_MAP_MODELS`は名前ごとに、いま同梱しているファイルのハッシュと、前に同梱していたファイルのハッシュを並べて持つ。前に同梱していたファイルを持つ保存済みの部屋でも、そのモデルを同梱物と見分ける（`isBundledMapModel`）
-- **部屋から消せない** — 同梱のモデルは、コマ用も地形用もアプリのもので、部屋から削除できない（`isAppModel`、`application/file/asset-removal.service`）
+- **光源のモデル** — `BUNDLED_LIGHT_MODELS`（`core/storage/bundled-models`）の4つ（焚き火・松明・壁掛け松明・火鉢）は、コマのモデルと同じく各席が自分のページの隣（`assets/models/lights/`）から、卓に出たときに読む。使い方は[暗闇・視界・光源](vision-lighting.md#光源)にある
+- **部屋から消せない** — 同梱のモデルは、コマ用も光源用も地形用もアプリのもので、部屋から削除できない（`isAppModel`、`application/file/asset-removal.service`）
 - **使う所** — マップ生成は、3Dモデルで置く設定のとき木・岩・家具・建物・村と砦の壁をモデルで描き（[マップ生成](map-generator.md#フィールド)）、マップエディターの[3Dオブジェクト塗り](map-editor.md#機能塗りマップエディター)が同梱の`PLACEABLE_MODELS`（`domain/tabletop/placeable-models`）と部屋のモデルを塗ったマスに並べる
 
 ## モデル一覧

@@ -275,7 +275,7 @@ class ThreeTableEngine implements Table3dEngine {
   private readonly behind = new QuietWork();
   private restWanted = false;
   private readonly models = new ModelLayer(
-    (material, moonlit, byLamps) => this.veil.cover(material, byLamps ? 'lamps' : 'lit', moonlit, true),
+    (material, moonlit, taking) => this.veil.cover(material, taking, moonlit, true),
     () => {
       this.lights.piecesMoved();
       this.needsFrame();
@@ -567,6 +567,7 @@ class ThreeTableEngine implements Table3dEngine {
       drawing.updateProjectionMatrix();
     }
     this.skyDome.follow(at, this.camera, view.nearPx !== undefined);
+    this.models.face(this.camera.matrixWorld);
     this.sprites.face(view.axes, { at: view.orthographic ? null : at, looks: this.looks });
     this.fadePx = view.fadePx ?? 0;
     this.water.lookFromAmongPieces(view.nearPx !== undefined);
@@ -635,7 +636,7 @@ class ThreeTableEngine implements Table3dEngine {
     this.skirt.lay(this.boardEdge, this.models.hasSunk);
     const weathering = this.weather.advance(timeMs, this.camera, this.renderer.domElement.height);
     const laid = this.areas.advance(timeMs, this.camera, this.renderer.domElement.height);
-    const pictureDue = this.movingPictures.advance(timeMs);
+    const due = earlierOf(this.movingPictures.advance(timeMs), this.models.burn(timeMs));
     const posed = this.sprites.advance(timeMs);
     if (posed !== false) this.changed = true;
     if (this.lights.flashTo(this.weather.flash)) this.changed = true;
@@ -651,8 +652,8 @@ class ThreeTableEngine implements Table3dEngine {
       laid === 'slowly' ||
       modelled === 'slowly' ||
       posed === 'slowly';
-    if (pictureDue === null) return slowly ? 'slowly' : false;
-    return slowly ? Math.min(pictureDue, timeMs + SLOW_MOTION_FRAME_MS) : pictureDue;
+    if (due === null) return slowly ? 'slowly' : false;
+    return slowly ? Math.min(due, timeMs + SLOW_MOTION_FRAME_MS) : due;
   }
 
   setSky(clear: SkyDome | null): void {
@@ -1100,4 +1101,10 @@ function boardColour(
     .div(max(covered, float(0.0001)));
   const over = colourNode(mix(shown, laid, covered));
   return vec4(colourNode(sRGBTransferEOTF(over)), max(alpha, covered).mul(kept(max(sampled.a, covered))));
+}
+
+/** The earlier of two moments something is due at, either of which may be none. */
+function earlierOf(a: number | null, b: number | null): number | null {
+  if (a === null || b === null) return a ?? b;
+  return Math.min(a, b);
 }
