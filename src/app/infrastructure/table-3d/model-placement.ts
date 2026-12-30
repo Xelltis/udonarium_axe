@@ -45,6 +45,8 @@ export interface ModelPart {
   readonly look?: KitLook;
   /** Which part of a joined wall's kit it is (see `kitPartOf`). */
   readonly kit?: KitPart;
+  /** For a part of a tile laid along one edge of its block alone, as the rail of a bridge is, which edge (see `tileEdgeOf`). */
+  readonly edge?: TileEdge;
 }
 
 /** What a model's placement is worked out from: its size as made, whether it is stretched, and its leaves. */
@@ -59,7 +61,7 @@ export interface ModelMeasure {
   readonly joined?: boolean;
   /** For a joined wall of more than one picture of its plain stretch, how many stretches its kit is dealt out over. */
   readonly bays?: number;
-  readonly parts?: readonly Pick<ModelPart, 'within' | 'swing' | 'spin' | 'flame' | 'role' | 'look' | 'kit'>[];
+  readonly parts?: readonly Pick<ModelPart, 'within' | 'swing' | 'spin' | 'flame' | 'role' | 'look' | 'kit' | 'edge'>[];
 }
 
 /** How many radians a degree is. */
@@ -291,7 +293,8 @@ export function senseInCurrent(
 /**
  * Where a tile stands on every cell of a block: one to each whole cell it is across and deep, as the
  * block is turned, each stretched to its cell across and to the block's height up, or for a tile that
- * keeps the height it was made at, as tall as it was made in cells.
+ * keeps the height it was made at, as tall as it was made in cells. A part that names an edge is laid on the cells
+ * along that edge of the block alone.
  */
 function tilePlacementsOf(model: TableWorldModel, loaded: ModelMeasure): Matrix4[][] {
   const box = model.boxPx!;
@@ -303,10 +306,11 @@ function tilePlacementsOf(model: TableWorldModel, loaded: ModelMeasure): Matrix4
   const across = Math.max(1, Math.round(width / cell));
   const deep = Math.max(1, Math.round(depth / cell));
   const height = loaded.madeHeight ? cell : Math.max(1e-6, model.heightPx);
-  return (loaded.parts ?? []).map(({ within }) => {
+  return (loaded.parts ?? []).map(({ within, edge }) => {
     const matrices: Matrix4[] = [];
     for (let i = 0; i < across; i++) {
       for (let j = 0; j < deep; j++) {
+        if (edge && !isAlong(edge, i, j, across, deep)) continue;
         const x = -width / 2 + (width / across) * (i + 0.5);
         const z = -depth / 2 + (depth / deep) * (j + 0.5);
         matrices.push(
@@ -320,6 +324,23 @@ function tilePlacementsOf(model: TableWorldModel, loaded: ModelMeasure): Matrix4
     }
     return matrices;
   });
+}
+
+/** An edge of a block as its tiles are made to lie, before it is turned. */
+export type TileEdge = 'north' | 'south' | 'west' | 'east';
+const TILE_EDGES: readonly unknown[] = ['north', 'south', 'west', 'east'] satisfies TileEdge[];
+
+function isAlong(edge: TileEdge, i: number, j: number, across: number, deep: number): boolean {
+  return { north: j === 0, south: j === deep - 1, west: i === 0, east: i === across - 1 }[edge];
+}
+
+/** The edge of its block a mesh of a tile is laid along alone, as its node (or one it hangs from) says in its extras: `{ "edge": "north" }`. */
+export function tileEdgeOf(object: Object3D): TileEdge | undefined {
+  for (let node: Object3D | null = object; node; node = node.parent) {
+    const { edge } = node.userData as { edge?: unknown };
+    if (TILE_EDGES.includes(edge)) return edge as TileEdge;
+  }
+  return undefined;
 }
 
 /**
@@ -420,6 +441,7 @@ export function modelPartsOf(
         within: object.matrixWorld.clone(),
         ...(facade ? facadePartOf(object) : {}),
         ...(joined ? { kit: kitPartOf(object) } : {}),
+        ...(fit === 'tile' ? { edge: tileEdgeOf(object) } : {}),
         ...(joined && swing ? { swing } : {}),
       });
       return;

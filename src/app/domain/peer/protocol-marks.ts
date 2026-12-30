@@ -19,10 +19,11 @@ export type ProtocolMark =
  * `2`: `1` keeps them in order without knowing of pieces in a zone by standing in it, nor of any way of
  * standing its tokens but the ring. The adventures are at `2`: `1` knows of no choices made for an adventurer, of
  * nothing asked in the middle of what somebody does, nor of most of what its fighters keep from one fight to the next.
+ * The ground is at `2`: `1` shows it raised and sunk, but not where it is levelled, as in terraces and stairs.
  */
 export const PROTOCOL_VERSIONS: Readonly<Record<ProtocolMark, string>> = {
   zoneProtocol: '2',
-  groundProtocol: '1',
+  groundProtocol: '2',
   turnProtocol: '1',
   handProtocol: '1',
   floorPictureProtocol: '1',

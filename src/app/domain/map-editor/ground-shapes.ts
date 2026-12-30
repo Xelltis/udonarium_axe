@@ -6,8 +6,8 @@ import { GROUND_TREADS_PER_CELL, type GroundFace, type GroundTread } from '@axe/
 import { layTreads, type TreadPlace } from '@axe/domain/tabletop/ground/tread-laying';
 import { isHexGrid } from '@axe/domain/tabletop/hex-geometry';
 
-/** What the ground of a map is shaped into in steps: raised, dug, climbed by stairs or by a slope, or as it was before. */
-export const GROUND_SHAPES = ['terrace', 'pit', 'stairs', 'ramp', 'clear'] as const;
+/** What the ground of a map is shaped into in steps: raised, dug, climbed by stairs or by a slope, crossed by a bridge, or as it was before. */
+export const GROUND_SHAPES = ['terrace', 'pit', 'stairs', 'ramp', 'bridge', 'clear'] as const;
 export type GroundShape = (typeof GROUND_SHAPES)[number];
 
 /** How high each step of a stair is, about, in cells: as much as a foot is lifted, for a piece of a cell. */
@@ -117,7 +117,7 @@ export function flightBetween(
   to: MapSpot,
   { width, rise, free }: FlightLook
 ): Flight | null {
-  const line = free ? freeLine(from, to) : isHexGrid(grid.type) ? hexLine(from, to) : squareLine(from, to, width);
+  const line = lineBetween(grid, from, to, { width, free });
   if (!line) return null;
   const at = (spot: MapSpot, way: MapSpot, far: number) => ({ x: spot.x + way.x * far, y: spot.y + way.y * far });
   const inset = Math.min(0.5, line.length / 2);
@@ -145,6 +145,17 @@ function pairOf({ x, y }: MapSpot): [number, number] {
 }
 
 type Line = Pick<Flight, 'foot' | 'way' | 'length'>;
+
+/** The line something is drawn along from one point to another: along the cells of the board, or free just as drawn; null for none. */
+export function lineBetween(
+  grid: CellGrid,
+  from: MapSpot,
+  to: MapSpot,
+  { width, free }: Pick<FlightLook, 'width' | 'free'>
+): Line | null {
+  if (free) return freeLine(from, to);
+  return isHexGrid(grid.type) ? hexLine(from, to) : squareLine(from, to, width);
+}
 
 function freeLine(from: MapSpot, to: MapSpot): Line | null {
   const length = Math.hypot(to.x - from.x, to.y - from.y);

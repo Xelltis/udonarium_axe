@@ -29,6 +29,8 @@ interface Deck {
 export interface DeckLevels {
   /** How many levels any cell has, its ground among them. */
   readonly count: number;
+  /** Whether anything hangs over a cell. */
+  hangsOver(cell: number): boolean;
   /** How high a level of a cell is over the board, in table pixels. */
   heightOf(cell: number, level: number): number;
   /** The level of a cell nearest to a height over the board. */
@@ -96,6 +98,7 @@ export function deckLevelsOn(
   };
   return {
     count: Math.max(...[...over.values()].map((decks) => decks.length)) + 1,
+    hangsOver: (cell) => over.has(cell),
     heightOf,
     levelNear: (cell, heightPx) => {
       let nearest = GROUND_LEVEL;

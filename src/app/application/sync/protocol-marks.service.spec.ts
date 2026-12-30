@@ -20,7 +20,7 @@ describe('ProtocolMarksService', () => {
     TestBed.tick();
 
     const mine = PeerCursor.myCursor!;
-    expect([mine.zoneProtocol, mine.groundProtocol, mine.turnProtocol]).toEqual(['2', '1', '1']);
+    expect([mine.zoneProtocol, mine.groundProtocol, mine.turnProtocol]).toEqual(['2', '2', '1']);
   });
 
   it('leaves the cursors of the other seats as their versions said', () => {

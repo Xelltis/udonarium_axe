@@ -112,4 +112,21 @@ describe('drawing the things of a map from above', () => {
     expect(drawn.find(({ method }) => method === 'fillRect')!.args).toEqual([50, 50, 150, 100]);
     expect(ctx.globalAlpha).toBe(1);
   });
+
+  it('lays the picture of a bridge a copy to a cell, its rails along its two sides alone', () => {
+    const { ctx, drawn } = context();
+    const bridge: SceneThing = {
+      ...bundledThing(placeableModelOf('span_timber')!, '橋'),
+      ...{ id: 'a', x: 5, y: 5, width: 4, depth: 3, lift: 1.75 },
+    };
+    const top = { width: 100, height: 100 } as never;
+    renderThings(ctx, [bridge], 50, { modelTop: () => top, wallCap: () => null, picture: () => null });
+    const laid = drawn.filter(({ method }) => method === 'drawImage').map(({ args }) => args as number[]);
+    expect(laid).toHaveLength(4 * (3 + 2));
+    const rails = laid.filter(([, , from]) => from === 0 || from === 78);
+    expect(new Set(rails.map(([, , , , , , y]) => Math.round(y)))).toEqual(new Set([-75, 64]));
+    expect(laid.every(([, , , , , x, , width]) => x >= -100 && x + width <= 100.01)).toBe(true);
+    // It hangs over the ground, and throws its shade so far aside.
+    expect(drawn.filter(({ method, fill }) => method === 'fillRect' && fill === '#000')).toHaveLength(1);
+  });
 });

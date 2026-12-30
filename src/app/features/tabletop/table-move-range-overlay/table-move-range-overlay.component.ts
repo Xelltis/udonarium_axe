@@ -61,6 +61,7 @@ const MOVE_RANGE_OTHERS_DASH = [10, 6];
 interface DrawnMove {
   grid: CellGrid;
   reach: CellBits | null;
+  beneath: CellBits | null;
   way: number[];
 }
 
@@ -118,6 +119,8 @@ interface Painting {
   plan: MovePlan | null;
   reaches: readonly DrawnReach[];
   ways: readonly DrawnWay[];
+  /** The cells come to beneath what hangs over them, which are drawn there and not on the top of it. */
+  beneath: CellBits | null;
 }
 
 /** Two paintings that would draw the same: each part the same, on a board that comes out the same. */
@@ -129,6 +132,7 @@ function samePainting(a: Painting | null, b: Painting | null): boolean {
     a.plan === b.plan &&
     a.reaches === b.reaches &&
     a.ways === b.ways &&
+    a.beneath === b.beneath &&
     sameBoard(a.grid, b.grid)
   );
 }
@@ -146,7 +150,9 @@ function sameBoard(a: CellGrid, b: CellGrid): boolean {
 
 function sameReaches(a: readonly DrawnReach[], b: readonly DrawnReach[]): boolean {
   if (a.length !== b.length) return false;
-  return a.every((one, at) => one.reach === b[at].reach && sameBoard(one.grid, b[at].grid));
+  return a.every(
+    (one, at) => one.reach === b[at].reach && one.beneath === b[at].beneath && sameBoard(one.grid, b[at].grid)
+  );
 }
 
 function sameWays(a: readonly DrawnWay[], b: readonly DrawnWay[]): boolean {
@@ -159,7 +165,7 @@ function sameWays(a: readonly DrawnWay[], b: readonly DrawnWay[]): boolean {
   );
 }
 
-type DrawnReach = { grid: CellGrid; reach: CellBits | null };
+type DrawnReach = { grid: CellGrid; reach: CellBits | null; beneath?: CellBits | null };
 type DrawnWay = { grid: CellGrid; way: number[] };
 
 @Component({
@@ -184,6 +190,8 @@ export class TableMoveRangeOverlayComponent {
   private raisedLaid = 0;
   /** The parts each set of cells has been cut into for a layer, kept while the set is drawn. */
   private readonly parts = new WeakMap<CellBits, { layer: CellBits; on: boolean; part: CellBits | null }[]>();
+  /** The cells of each height but for those come to beneath it, kept while the height is drawn. */
+  private readonly tops = new WeakMap<CellBits, { beneath: CellBits; top: CellBits | null }>();
   /** The cells of every raised layer as one set, kept against the layers it was gathered from. */
   private lifted: { parts: readonly CellBits[]; union: CellBits } | null = null;
 
@@ -237,7 +245,9 @@ export class TableMoveRangeOverlayComponent {
         .split(',')
         .map((cell) => Number(cell))
         .filter((cell) => Number.isInteger(cell) && cell >= 0);
-      if (shown || way.length > 1) drawn.push({ grid, reach: shown?.cells ?? null, way });
+      if (shown || way.length > 1) {
+        drawn.push({ grid, reach: shown?.cells ?? null, beneath: shown?.beneath ?? null, way });
+      }
     }
     return drawn;
   });
@@ -250,7 +260,7 @@ export class TableMoveRangeOverlayComponent {
    * from the paths already traced for them.
    */
   protected readonly othersReach = computed<DrawnReach[]>(
-    () => this.moving().map((other) => ({ grid: other.grid, reach: this.shownOf(other.grid, other.reach) })),
+    () => this.moving().map(({ grid, reach, beneath }) => ({ grid, reach: this.shownOf(grid, reach), beneath })),
     { equal: sameReaches }
   );
 
@@ -283,7 +293,10 @@ export class TableMoveRangeOverlayComponent {
       const range = this.view();
       const reaches = this.othersReach();
       const ways = this.othersWays();
-      if (plan) return { grid: plan.grid, cells: this.shownOf(plan.grid, plan.reach), held: null, plan, reaches, ways };
+      if (plan) {
+        const [cells, beneath] = [this.shownOf(plan.grid, plan.reach), plan.beneath ?? null];
+        return { grid: plan.grid, cells, held: null, plan, reaches, ways, beneath };
+      }
       if (range) {
         return {
           grid: range.grid,
@@ -292,9 +305,13 @@ export class TableMoveRangeOverlayComponent {
           plan: null,
           reaches,
           ways,
+          beneath: range.beneath ?? null,
         };
       }
-      if (reaches.length) return { grid: reaches[0].grid, cells: null, held: null, plan: null, reaches, ways };
+      if (reaches.length) {
+        const [{ grid, beneath = null }] = reaches;
+        return { grid, cells: null, held: null, plan: null, reaches, ways, beneath };
+      }
       return null;
     },
     { equal: samePainting }
@@ -316,7 +333,9 @@ export class TableMoveRangeOverlayComponent {
       if (!painting) return [];
       const grid = painting.grid;
       const heights = this.moveRange.groundHeightsOn(grid);
-      const drawn = drawnCellsOf(painting);
+      const { beneath } = painting;
+      const isDrawn = drawnCellsOf(painting);
+      const drawn = (cell: number) => isDrawn(cell) && beneath?.get(cell) !== true;
       const tally = new Map<number, number>();
       const limit = Math.min(heights.length, cellCount(grid));
       for (let cell = 0; cell < limit; cell++) {
@@ -326,7 +345,10 @@ export class TableMoveRangeOverlayComponent {
       return [...tally.entries()]
         .sort((a, b) => b[1] - a[1])
         .slice(0, RAISED_LAYER_LIMIT)
-        .map(([heightPx]) => ({ heightPx, cells: this.moveRange.groundAtHeight(grid, heightPx) }))
+        .map(([heightPx]) => ({
+          heightPx,
+          cells: this.onTopOf(this.moveRange.groundAtHeight(grid, heightPx), beneath),
+        }))
         .filter((layer): layer is { heightPx: number; cells: CellBits } => layer.cells !== null)
         .sort((a, b) => a.heightPx - b.heightPx)
         .map((layer) => ({ ...layer, transform: translateZCss(layer.heightPx + Z_OFFSET_RANGE_PX) }));
@@ -377,6 +399,17 @@ export class TableMoveRangeOverlayComponent {
     this.floors.forget(FLOOR_ID);
     for (let at = 0; at < this.raisedLaid; at++) this.floors.forget(`${FLOOR_ID}-${at}`);
     this.raisedLaid = 0;
+  }
+
+  /** The cells of a height of ground but for those come to beneath it, the same set again for the same two. */
+  private onTopOf(cells: CellBits | null, beneath: CellBits | null): CellBits | null {
+    if (!cells || !beneath || beneath.isEmpty) return cells;
+    const known = this.tops.get(cells);
+    if (known?.beneath === beneath) return known.top;
+    const top = cells.copy();
+    top.without(beneath);
+    this.tops.set(cells, { beneath, top: top.isEmpty ? null : top });
+    return this.tops.get(cells)!.top;
   }
 
   /**

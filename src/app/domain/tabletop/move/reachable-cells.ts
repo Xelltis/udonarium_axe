@@ -44,6 +44,8 @@ export interface ReachOptions {
   cornersCut?: number;
   /** The levels the board is walked on, where something hangs over it to be walked over and under; a board of one otherwise. */
   levels?: WalkLevels;
+  /** Told of every cell the walk may come to, with the level of it that it comes to it on; of one more than once, where both. */
+  reachedOn?: (index: number, level: number) => void;
 }
 
 /**
@@ -75,6 +77,10 @@ export class SearchPlaces {
     return Math.floor(place / this.width);
   }
 
+  levelOf(place: number): number {
+    return Math.floor((place % this.width) / this.cuts);
+  }
+
   cutOf(place: number): number {
     return place % this.cuts;
   }
@@ -84,8 +90,7 @@ export class SearchPlaces {
     const cut = this.cutOf(place);
     const next = acrossCorner && this.cuts > 1 ? (cut + 1) % 2 : cut;
     if (!this.levels) return neighbour * this.width + next;
-    const level = Math.floor((place % this.width) / this.cuts);
-    const onto = this.levels.onto(neighbour, this.cellOf(place), level);
+    const onto = this.levels.onto(neighbour, this.cellOf(place), this.levelOf(place));
     return onto < 0 ? -1 : neighbour * this.width + onto * this.cuts + next;
   }
 }
@@ -146,6 +151,7 @@ export function reachableCells(
       const cut = places.cutOf(state);
       // The cell it started from is not ground it walked to, and is not counted against the
       // budget either: what the budget bounds is how much ground the answer may hold.
+      options.reachedOn?.(cell, places.levelOf(state));
       if (cell !== start) {
         if (!restsAt || restsAt(cell)) reached.set(cell);
         if (++spent >= budget) return reached;

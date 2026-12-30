@@ -34,6 +34,7 @@ export const THING_SHELVES = [
   'tavern',
   'camp',
   'village',
+  'bridge',
   'building',
   'modern',
 ] as const;
@@ -42,6 +43,7 @@ export type ThingShelf = (typeof THING_SHELVES)[number];
 
 /** Which shelf a bundled model is kept on, told by its name; the first that takes it has it. */
 const SHELVED: readonly (readonly [ThingShelf, RegExp])[] = [
+  ['bridge', /^(span|bridge|pier)_/],
   ['wall', /_wall(_|$)|^rail_fence$|^palisade_spikes$/],
   ['laid', /^prop_(rugMedallion|redCarpet|fallenLeaves|floorCracks)$/],
   ['tree', /^(tree|grove)_/],

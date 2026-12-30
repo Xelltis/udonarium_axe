@@ -115,6 +115,8 @@ export interface MovePlan {
   cornersCut: number;
   /** Where the piece may still get to, from the last settled cell. */
   reach: CellBits;
+  /** The cells it may get to beneath what hangs over them alone, as under a bridge. */
+  beneath?: CellBits | null;
   /** Whether the piece is being taken over what it stands on rather than around it. */
   jumping: boolean;
   /** The cells the way is settled on, for showing where it has been. */
@@ -299,6 +301,7 @@ export class MovePlanService {
       budget: terms.walk,
       cornersCut: 0,
       reach: terms.cells,
+      beneath: terms.beneath,
       waypoints: [],
       jumping: false,
       unstoppable: false,
@@ -331,6 +334,7 @@ export class MovePlanService {
       budget: terms.walk,
       cornersCut: 0,
       reach: terms.cells,
+      beneath: terms.beneath,
       waypoints: [],
       jumping: false,
       landing: null,
@@ -362,6 +366,7 @@ export class MovePlanService {
       budget: terms.walk,
       cornersCut: 0,
       reach: terms.cells,
+      beneath: terms.beneath,
       waypoints: [],
       jumping: false,
       landing: null,

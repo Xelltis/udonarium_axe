@@ -151,7 +151,7 @@ export class MoveRangeService {
   termsOf(character: GameCharacter, kindName = ''): ReachTerms | null {
     const built = this.build(character, false, kindName);
     if (!built) return null;
-    const { grid, cells } = built.view;
+    const { grid, cells, beneath } = built.view;
     const terms = built.terms;
     let leaptCells: CellBits | null = null;
     return {
@@ -159,6 +159,7 @@ export class MoveRangeService {
       grid,
       start: built.start,
       cells,
+      beneath,
       leaptCells: () =>
         (leaptCells ??= reachableCells(
           grid,
@@ -315,11 +316,15 @@ export class MoveRangeService {
    * The way they are drawing is theirs and comes over the wire; the reach around it is worked out
    * here, and a peer moving their pointer changes neither the ground nor where anybody stands.
    */
-  shownReachOf(character: GameCharacter, jumping: boolean, kindName = ''): { grid: CellGrid; cells: CellBits } | null {
+  shownReachOf(
+    character: GameCharacter,
+    jumping: boolean,
+    kindName = ''
+  ): Pick<MoveRangeView, 'grid' | 'cells' | 'beneath'> | null {
     const held = this.reachEntry(character, kindName);
     if (!held?.built) return null;
     const { view, terms, start } = held.built;
-    if (!jumping) return { grid: view.grid, cells: view.cells };
+    if (!jumping) return { grid: view.grid, cells: view.cells, beneath: view.beneath };
     held.leapt ??= reachableCells(view.grid, start, terms.walk, (index) => terms.leapt.get(index), terms.options);
     return { grid: view.grid, cells: held.leapt };
   }
@@ -396,8 +401,10 @@ export class MoveRangeService {
   private prices: { token: object; gridKey: string; costs: Float64Array | null } | null = null;
   private groundHeights: { surface: GroundSurface; gridKey: string; heights: Float64Array | null } | null = null;
   private decks: { token: object; surface: GroundSurface; gridKey: string; levels: DeckLevels | null } | null = null;
+  private kept: { token: object; gridKey: string; heights: Float64Array } | null = null;
   private heights: {
     token: object;
+    surface: GroundSurface;
     gridKey: string;
     ground: Float64Array;
     /** The cells of each height already asked for, kept so the same set is handed back each time. */
@@ -455,14 +462,25 @@ export class MoveRangeService {
   }
 
   private heightsFor(grid: CellGrid): Float64Array {
-    return this.groundOn(grid).ground;
-  }
-
-  private groundOn(grid: CellGrid): { ground: Float64Array; levels: Map<number, CellBits | null> } {
     const token = this.terrainToken();
     const gridKey = gridKeyOf(grid);
-    if (this.heights?.token !== token || this.heights.gridKey !== gridKey) {
-      this.heights = { token, gridKey, ground: landingHeightsOn(grid, this.terrainList()), levels: new Map() };
+    if (this.kept?.token !== token || this.kept.gridKey !== gridKey) {
+      this.kept = { token, gridKey, heights: landingHeightsOn(grid, this.terrainList()) };
+    }
+    return this.kept.heights;
+  }
+
+  /** The tops of the blocks as they are drawn on, over the ground under each cell. */
+  private groundOn(grid: CellGrid): { ground: Float64Array; levels: Map<number, CellBits | null> } {
+    const token = this.terrainToken();
+    const surface = this.ground.surface();
+    const gridKey = gridKeyOf(grid);
+    if (this.heights?.token !== token || this.heights.surface !== surface || this.heights.gridKey !== gridKey) {
+      const under = this.groundHeightsFor(grid);
+      const ground = under
+        ? landingHeightsOn(grid, this.terrainList(), surface).map((height, cell) => height - under[cell])
+        : this.heightsFor(grid);
+      this.heights = { token, surface, gridKey, ground, levels: new Map() };
     }
     return this.heights;
   }
@@ -471,10 +489,11 @@ export class MoveRangeService {
    * How high the ground stands in every cell of the board, in pixels above the floor.
    *
    * What a piece put down on a cell would be standing on: the floor unless a block it can get
-   * on top of is there to be stood on.
+   * on top of is there to be stood on. Where the floor is raised or sunk the height is told over that,
+   * as a bridge over a gorge is as high over the foot of it as it is deep.
    */
   groundHeightsOn(grid: CellGrid): Float64Array {
-    return this.heightsFor(grid);
+    return this.groundOn(grid).ground;
   }
 
   /**

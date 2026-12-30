@@ -212,6 +212,9 @@ describe('MoveRangeService', () => {
       expect([reaches(view, 5, 5), reaches(view, 7, 5), reaches(view, 5, 7)]).toEqual([true, true, false]);
       expect(service.canStepTo(piece, cellIndexOf(view.grid, 4, 5))).toBe(true);
       expect(service.canStepTo(piece, cellIndexOf(view.grid, 4, 6))).toBe(false);
+      expect(view.beneath!.isEmpty).toBe(true);
+      expect(service.groundHeightsOn(view.grid)[cellIndexOf(view.grid, 5, 5)]).toBe(2 * GRID);
+      expect(service.groundHeightsOn(view.grid)[cellIndexOf(view.grid, 3, 5)]).toBe(0);
     });
 
     it('goes along the gorge under it, and not up the rock', () => {
@@ -224,6 +227,9 @@ describe('MoveRangeService', () => {
         false,
         false,
       ]);
+      // It is drawn on the foot of the gorge, not on the bridge over it.
+      expect(view.beneath!.get(cellIndexOf(view.grid, 5, 5))).toBe(true);
+      expect(view.beneath!.get(cellIndexOf(view.grid, 5, 3))).toBe(false);
     });
 
     it('stands on it once it has walked there, and goes on from there', () => {

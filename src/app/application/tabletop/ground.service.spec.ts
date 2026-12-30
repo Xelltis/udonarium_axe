@@ -127,14 +127,14 @@ describe('GroundService', () => {
     const newer = new PeerCursor('newer-cursor');
     newer.initialize();
     newer.peerId = 'peer-c';
-    newer.groundProtocol = '1';
+    newer.groundProtocol = '2';
     const gone = new PeerCursor('gone-cursor');
     gone.initialize();
     gone.peerId = 'peer-gone';
 
     TestBed.tick();
 
-    expect(PeerCursor.myCursor.groundProtocol).toBe('1');
+    expect(PeerCursor.myCursor.groundProtocol).toBe('2');
     expect(ground.unawarePeers()).toEqual([older]);
   });
 });

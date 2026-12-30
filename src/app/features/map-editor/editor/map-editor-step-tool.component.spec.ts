@@ -30,13 +30,22 @@ describe('MapEditorStepToolComponent', () => {
     expect(await shown()).toEqual(['ways', 'rise', 'faces']);
     steps.way.set('brush');
     expect(await shown()).toEqual(['ways', 'rise', 'brush', 'faces']);
-    for (const shape of ['stairs', 'ramp'] as const) {
+    for (const shape of ['stairs', 'ramp', 'bridge'] as const) {
       (found(`map-editor-step-${shape}`) as HTMLElement).click();
       expect(steps.shape()).toBe(shape);
       expect(await shown()).toEqual(['rise', 'width', 'faces']);
     }
     (found('map-editor-step-clear') as HTMLElement).click();
     expect(await shown()).toEqual(['ways', 'brush']);
+  });
+
+  it('offers a bridge what bears one, one of earth as one of rock', async () => {
+    steps.face.set('earth');
+    expect(found('map-editor-step-face-earth')).not.toBeNull();
+    steps.shape.set('bridge');
+    await fixture.whenStable();
+    expect(found('map-editor-step-face-earth')).toBeNull();
+    expect(found('map-editor-step-face-rock')!.getAttribute('aria-pressed')).toBe('true');
   });
 
   it('takes a height typed into it no further than ground may be raised at once', () => {

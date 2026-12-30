@@ -1,5 +1,5 @@
 <div
-  class="grid shrink-0 grid-cols-5 gap-1"
+  class="grid shrink-0 grid-cols-3 gap-1"
   role="group"
   data-testid="map-editor-step-shapes"
   [attr.aria-label]="'feature.mapEditor.tools.steps' | transloco"
@@ -31,6 +31,9 @@
           }
           @case ('ramp') {
             <path d="M2 20h4L24 5h6" />
+          }
+          @case ('bridge') {
+            <path d="M1 12h6v9M31 12h-6v9M7 12h18M7 7h18M11 7v5M16 7v5M21 7v5" />
           }
           @case ('clear') {
             <path d="M2 20h28" />
@@ -149,15 +152,15 @@
       (steps.isArea() ? 'feature.mapEditor.steps.face' : 'feature.mapEditor.steps.faceAlone') | transloco
     "
   >
-    @for (face of faces; track face) {
+    @for (face of faces(); track face) {
       <button
         type="button"
         class="rounded-ui-sm narrow:w-14 narrow:shrink-0 relative m-0 aspect-square overflow-hidden border-2 border-solid bg-cover bg-center p-0"
-        [class.border-ui-accent]="steps.face() === face"
-        [class.border-ui-border-panel]="steps.face() !== face"
+        [class.border-ui-accent]="madeOf() === face"
+        [class.border-ui-border-panel]="madeOf() !== face"
         [style.background-image]="'url(' + pictures[face] + ')'"
         [title]="'feature.mapEditor.steps.face_' + face | transloco"
-        [attr.aria-pressed]="steps.face() === face"
+        [attr.aria-pressed]="madeOf() === face"
         [attr.data-testid]="'map-editor-step-face-' + face"
         (click)="steps.face.set(face)"
       >

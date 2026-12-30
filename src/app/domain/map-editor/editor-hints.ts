@@ -53,6 +53,7 @@ export type HintDeed =
   | 'dig'
   | 'stairs'
   | 'ramp'
+  | 'bridge'
   | 'levelOff'
   | 'freely'
   | 'slide'
@@ -88,6 +89,7 @@ const SHAPED: Readonly<Record<GroundShape, HintDeed>> = {
   pit: 'dig',
   stairs: 'stairs',
   ramp: 'ramp',
+  bridge: 'bridge',
   clear: 'levelOff',
 };
 

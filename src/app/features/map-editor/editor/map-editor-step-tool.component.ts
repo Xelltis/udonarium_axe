@@ -1,9 +1,10 @@
-import { ChangeDetectionStrategy, Component, inject } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { clamp } from '@axe/core/util/clamp';
 import { GROUND_SHAPES } from '@axe/domain/map-editor/ground-shapes';
 import { GROUND_FACE_PICTURES } from '@axe/domain/tabletop/ground/ground-face-pictures';
-import { GROUND_FACES } from '@axe/domain/tabletop/ground/ground-treads';
+import { GROUND_FACES, type GroundFace } from '@axe/domain/tabletop/ground/ground-treads';
+import { SPAN_FACES, spanFaceOf } from '@axe/domain/tabletop/span-models';
 import {
   FLIGHT_CELLS,
   MapEditorSteps,
@@ -28,7 +29,13 @@ export class MapEditorStepToolComponent {
   protected readonly steps = inject(MapEditorSteps);
   protected readonly shapes = GROUND_SHAPES;
   protected readonly ways = STEP_WAYS;
-  protected readonly faces = GROUND_FACES;
+  /** What the shape in hand may be made of. */
+  protected readonly faces = computed<readonly GroundFace[]>(() =>
+    this.steps.shape() === 'bridge' ? SPAN_FACES : GROUND_FACES
+  );
+  protected readonly madeOf = computed<GroundFace>(() =>
+    this.steps.shape() === 'bridge' ? spanFaceOf(this.steps.face()) : this.steps.face()
+  );
   protected readonly pictures = GROUND_FACE_PICTURES;
   protected readonly rises = RISES;
   protected readonly riseCells = RISE_CELLS;

@@ -1,3 +1,4 @@
+import { isSpan } from '@axe/domain/map-editor/bridges';
 import type { SceneThing } from '@axe/domain/map-editor/scene-things';
 import { isWall } from '@axe/domain/map-editor/thing-catalogue';
 import { wallPlanOf } from '@axe/domain/map-editor/wall-plan';
@@ -109,6 +110,10 @@ function drawThing(ctx: CanvasRenderingContext2D, thing: SceneThing, cellPx: num
   const width = thing.width * cellPx;
   const depth = thing.depth * cellPx;
   const top = look.model ? pictures.modelTop(look.model) : null;
+  if (top && isSpan(thing)) {
+    drawSpan(ctx, thing, top, cellPx);
+    return;
+  }
   if (top) {
     const shadow = look.height > 0 ? silhouetteOf(top) : null;
     if (shadow) {
@@ -127,6 +132,38 @@ function drawThing(ctx: CanvasRenderingContext2D, thing: SceneThing, cellPx: num
   about(ctx, thing, cellPx, () => {
     if (picture) ctx.drawImage(picture, -width / 2, -depth / 2, width, depth);
     else drawPlain(ctx, thing, width, depth, cellPx, face !== '');
+  });
+}
+
+/** How much of the picture of a cell of a bridge the rail along either side of it takes. */
+const RAIL_SHARE = 0.22;
+
+/**
+ * Draws a bridge from the picture of a cell of it: a copy to every cell of its length, its rails along its two sides
+ * alone however wide it is, over the shade it throws on what lies as far under it as it does.
+ */
+function drawSpan(ctx: CanvasRenderingContext2D, thing: SceneThing, top: CanvasImageSource, cellPx: number): void {
+  const [width, depth] = [thing.width * cellPx, thing.depth * cellPx];
+  const reach = Math.min(LONGEST_SHADOW, (thing.lift + thing.look.height) * SHADOW_REACH);
+  const lay = () => {
+    ctx.globalAlpha *= SHADOW_ALPHA;
+    ctx.fillStyle = '#000';
+    ctx.fillRect(-width / 2, -depth / 2, width, depth);
+  };
+  if (reach > 0) about(ctx, thing, cellPx, lay, SHADOW_WAY.x * reach, SHADOW_WAY.y * reach);
+  const { width: across, height: down } = top as { width: number; height: number };
+  const [cells, rows] = [thing.width, thing.depth].map((side) => Math.max(1, Math.round(side)));
+  const [cell, rail] = [width / cells, Math.min(depth / 2, RAIL_SHARE * cellPx)];
+  const row = (depth - rail * 2) / rows;
+  about(ctx, thing, cellPx, () => {
+    for (let i = 0; i < cells; i++) {
+      const x = -width / 2 + i * cell;
+      const slice = (from: number, share: number, y: number, high: number) =>
+        ctx.drawImage(top, 0, down * from, across, down * share, x, y, cell, high);
+      for (let j = 0; j < rows; j++) slice(RAIL_SHARE, 1 - RAIL_SHARE * 2, -depth / 2 + rail + j * row, row);
+      slice(0, RAIL_SHARE, -depth / 2, rail);
+      slice(1 - RAIL_SHARE, RAIL_SHARE, depth / 2 - rail, rail);
+    }
   });
 }
 

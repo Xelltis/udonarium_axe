@@ -3,9 +3,10 @@ import { sceneReliefChunks } from '@axe/domain/map-editor/relief';
 import { deserializeScene, serializeScene } from '@axe/domain/map-editor/serialize';
 import { cellCenterOf, cellGridOf, cellIndexOf } from '@axe/domain/tabletop/fog/cell-grid';
 import { GridType } from '@axe/domain/tabletop/game-table';
-import { groundSurfaceOf } from '@axe/domain/tabletop/ground/ground-surface';
+import { groundLiftOfBlock, groundSurfaceOf } from '@axe/domain/tabletop/ground/ground-surface';
 import { MapEditorState } from '@axe/features/map-editor/editor/map-editor-state';
 import { MapEditorSteps } from '@axe/features/map-editor/editor/map-editor-steps';
+import { TEST_PROVIDERS } from '@axe/testing/test-providers';
 
 describe.each([GridType.SQUARE, GridType.HEX_VERTICAL, GridType.HEX_HORIZONTAL])(
   'MapEditorSteps on a grid of kind %s',
@@ -14,7 +15,7 @@ describe.each([GridType.SQUARE, GridType.HEX_VERTICAL, GridType.HEX_HORIZONTAL])
     let steps: MapEditorSteps;
 
     beforeEach(() => {
-      TestBed.configureTestingModule({ providers: [MapEditorState, MapEditorSteps] });
+      TestBed.configureTestingModule({ providers: [...TEST_PROVIDERS, MapEditorState, MapEditorSteps] });
       state = TestBed.inject(MapEditorState);
       steps = TestBed.inject(MapEditorSteps);
       state.newScene(20, 15, 50, 'transparent');
@@ -96,6 +97,58 @@ describe.each([GridType.SQUARE, GridType.HEX_VERTICAL, GridType.HEX_HORIZONTAL])
       expect(way[4]).toBeGreaterThan(1.2);
       expect(way[4]).toBeLessThanOrEqual(2);
       expect(heightAt(11, 5)).toBe(2);
+    });
+
+    describe('laying a bridge', () => {
+      const spans = () => state.current.things ?? [];
+      const topOf = () => {
+        const [{ x, y, width, depth, turn, lift, look }] = spans();
+        const ground = groundSurfaceOf(sceneReliefChunks(state.current));
+        const location = { x: (x - width / 2) * 50, y: (y - depth / 2) * 50 };
+        return lift + look.height + groundLiftOfBlock(ground, 50, { location, width, depth, rotate: turn }) / 50;
+      };
+      beforeEach(() => {
+        steps.rise.set(2);
+        draw(spot(1, 1), spot(5, 12));
+        draw(spot(11, 1), spot(16, 12));
+        steps.shape.set('bridge');
+      });
+
+      it('joins two cliffs level with them, one bridge from the press to the end of it, as one step', () => {
+        const layers = state.current.layers.length;
+        draw(spot(4, 6), spot(13, 6));
+        expect(spans()).toHaveLength(1);
+        expect(spans()[0]).toMatchObject({ depth: 2, look: { model: 'span_rock' } });
+        expect(spans()[0].width).toBeLessThan(6);
+        expect(topOf()).toBeCloseTo(2);
+        expect(state.current.layers.length).toBe(layers);
+        state.undo();
+        expect(spans()).toEqual([]);
+        state.redo();
+        expect(spans()).toHaveLength(1);
+      });
+
+      it('leaves it where it is as the ground is dug under it, and goes with what is let go of there', () => {
+        draw(spot(4, 6), spot(13, 6));
+        steps.shape.set('pit');
+        draw(spot(7, 2), spot(9, 11));
+        expect(topOf()).toBeCloseTo(2);
+        steps.shape.set('clear');
+        draw(spot(1, 1), spot(3, 3));
+        expect(spans()).toHaveLength(1);
+        draw(spot(6, 3), spot(10, 9));
+        expect(spans()).toEqual([]);
+        state.undo();
+        expect(topOf()).toBeCloseTo(2);
+      });
+
+      it('takes back one that is called off', () => {
+        steps.down(spot(4, 6), false);
+        steps.move(spot(13, 6));
+        expect(steps.told()).toEqual({ shape: 'bridge', from: 0, to: 2 });
+        steps.callOff();
+        expect(state.current.things).toBeUndefined();
+      });
     });
 
     it('takes back what is called off, and leaves no layer of heights shaped by it', () => {

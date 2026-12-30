@@ -1,4 +1,5 @@
 import { computed, inject, Injectable, signal } from '@angular/core';
+import { isSpan, spanBetween, spansHeld, thingOfSpan } from '@axe/domain/map-editor/bridges';
 import { cellsUnderBrush } from '@axe/domain/map-editor/grid-cells';
 import {
   flightBetween,
@@ -12,7 +13,8 @@ import {
 } from '@axe/domain/map-editor/ground-shapes';
 import { keepRelief, reliefChunksOf, sceneReliefChunks } from '@axe/domain/map-editor/relief';
 import { boxBetween, cellsInBox } from '@axe/domain/map-editor/rooms';
-import type { ReliefLayer } from '@axe/domain/map-editor/scene';
+import { newId, type ReliefLayer } from '@axe/domain/map-editor/scene';
+import type { SceneThing } from '@axe/domain/map-editor/scene-things';
 import type { MapSpot } from '@axe/domain/map-editor/thing-hands';
 import { cellsAlong } from '@axe/domain/map-editor/thing-strew';
 import {
@@ -25,10 +27,12 @@ import {
 } from '@axe/domain/tabletop/fog/cell-grid';
 import type { GroundChunkData } from '@axe/domain/tabletop/ground/ground-chunk-data';
 import { type GroundSurface, groundSurfaceOf } from '@axe/domain/tabletop/ground/ground-surface';
-import type { GroundFace } from '@axe/domain/tabletop/ground/ground-treads';
+import { GROUND_TREADS_PER_CELL, type GroundFace } from '@axe/domain/tabletop/ground/ground-treads';
 import type { TreadPlace } from '@axe/domain/tabletop/ground/tread-laying';
 import { isHexGrid } from '@axe/domain/tabletop/hex-geometry';
+import { spanModelOf } from '@axe/domain/tabletop/span-models';
 import { MapEditorState } from '@axe/features/map-editor/editor/map-editor-state';
+import { TranslocoService } from '@jsverse/transloco';
 
 /** How a hand marks out what is raised, dug or let go of: a rectangle drawn corner to corner, or along its own way. */
 export const STEP_WAYS = ['box', 'brush'] as const;
@@ -45,8 +49,12 @@ interface Hold {
   readonly way: MapSpot[];
   readonly free: boolean;
   readonly ground: GroundSurface;
+  readonly things: readonly SceneThing[] | undefined;
+  /** What a bridge drawn now goes by, one from the press to the end of it. */
+  readonly spanId: string;
   readonly own: readonly GroundChunkData[];
-  readonly kept: Pick<ReliefLayer, 'chunks' | 'paint' | 'treads'>;
+  /** The layer of heights as it was; null where the ground itself is not shaped. */
+  readonly kept: Pick<ReliefLayer, 'chunks' | 'paint' | 'treads'> | null;
   /** What was in hand before a layer was made for the ground; null where there was one already. */
   readonly madeAfter: { readonly activeLayerId: string | null } | null;
 }
@@ -59,13 +67,14 @@ export interface StepsTold {
 }
 
 /**
- * Raising the ground of the map in steps, digging it, and cutting stairs and slopes into it. What is drawn is made as
+ * Raising the ground of the map in steps, digging it, cutting stairs and slopes into it, and laying bridges over it. What is drawn is made as
  * the hand goes, on the ground itself, so that it is seen as it will be from above and in the round alike; let go, it
  * is one step of the history.
  */
 @Injectable()
 export class MapEditorSteps {
   private readonly state = inject(MapEditorState);
+  private readonly transloco = inject(TranslocoService);
 
   readonly shape = signal<GroundShape>('terrace');
   readonly way = signal<StepWay>('box');
@@ -79,7 +88,7 @@ export class MapEditorSteps {
   private hold: Hold | null = null;
 
   /** Whether the shape in hand is marked out as an area, rather than drawn from one height to another. */
-  readonly isArea = computed(() => !['stairs', 'ramp'].includes(this.shape()));
+  readonly isArea = computed(() => !['stairs', 'ramp', 'bridge'].includes(this.shape()));
 
   private readonly grid = computed<CellGrid>(() => {
     this.state.sceneTick();
@@ -90,13 +99,14 @@ export class MapEditorSteps {
   /** Begins what a press at a point asks for; `free` draws without keeping to the cells. */
   down(at: MapSpot, free: boolean): void {
     const before = { count: this.state.current.layers.length, activeLayerId: this.state.activeLayerId() };
-    const layer = this.layer();
+    const layer = this.shape() === 'bridge' ? null : this.layer();
     this.hold = {
+      ...{ things: this.state.current.things, spanId: newId() },
       madeAfter: this.state.current.layers.length > before.count ? before : null,
       ...{ from: at, way: [at], free },
       ground: groundSurfaceOf(sceneReliefChunks(this.state.current)),
-      own: reliefChunksOf(layer),
-      kept: {
+      own: layer ? reliefChunksOf(layer) : [],
+      kept: layer && {
         chunks: { ...layer.chunks },
         paint: layer.paint && { ...layer.paint },
         treads: layer.treads && { ...layer.treads },
@@ -143,7 +153,10 @@ export class MapEditorSteps {
   }
 
   private restore(): void {
-    const { kept } = this.hold!;
+    const { kept, things } = this.hold!;
+    if (things) this.state.current.things = things;
+    else delete this.state.current.things;
+    if (!kept) return;
     const layer = this.layer();
     layer.chunks = { ...kept.chunks };
     for (const field of ['paint', 'treads'] as const) {
@@ -155,9 +168,40 @@ export class MapEditorSteps {
   /** Makes anew, out of the ground as it was, what the hand has drawn up to a point. */
   private make(at: MapSpot): void {
     this.restore();
-    const changed = this.isArea() ? this.area(at) : this.flight(at);
-    if (changed) keepRelief(this.layer(), changed);
+    if (this.shape() === 'bridge') this.span(at);
+    else {
+      const changed = this.isArea() ? this.area(at) : this.flight(at);
+      if (changed) keepRelief(this.layer(), changed);
+      this.holdSpans(at);
+    }
     this.state.bump();
+  }
+
+  /** Lays the bridge drawn up to a point, in place of the one laid at the point before. */
+  private span(at: MapSpot): void {
+    const { ground, from, free, things, spanId } = this.hold!;
+    const span = spanBetween(ground, this.grid(), from, at, { width: this.flightWidth(), rise: this.rise(), free });
+    this.told.set(span && { shape: 'bridge', from: span.under, to: span.top });
+    if (!span) return;
+    const face = this.face();
+    const name = this.transloco.translate(`feature.mapEditor.object.model_${spanModelOf(face)}`);
+    const laid = thingOfSpan(span, ground, this.grid(), { id: spanId, face, name });
+    this.state.current.things = [...(things ?? []), laid];
+  }
+
+  /** Keeps the bridges as high as they were over ground shaped anew under them, and takes away those let go of with it. */
+  private holdSpans(at: MapSpot): void {
+    const { ground, things } = this.hold!;
+    if (!things?.some(isSpan)) return;
+    const after = groundSurfaceOf(sceneReliefChunks(this.state.current));
+    const held = spansHeld(things, ground, after, this.grid());
+    if (this.shape() !== 'clear') {
+      this.state.current.things = held;
+      return;
+    }
+    const cleared = new Set(this.placesTo(at).map((place) => place.join()));
+    const placeOf = ({ x, y }: SceneThing) => [x, y].map((value) => Math.floor(value * GROUND_TREADS_PER_CELL)).join();
+    this.state.current.things = held.filter((thing) => !isSpan(thing) || !cleared.has(placeOf(thing)));
   }
 
   private area(at: MapSpot): GroundChunkData[] {

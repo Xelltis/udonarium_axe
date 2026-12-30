@@ -4,7 +4,7 @@ import { CellBits } from '@axe/domain/tabletop/fog/cell-bits';
 import { cellCount, CellGrid } from '@axe/domain/tabletop/fog/cell-grid';
 import { GameTable } from '@axe/domain/tabletop/game-table';
 import { CellWalls, crossesWall } from '@axe/domain/tabletop/move/cell-walls';
-import type { DeckLevels } from '@axe/domain/tabletop/move/deck-levels';
+import { type DeckLevels, GROUND_LEVEL } from '@axe/domain/tabletop/move/deck-levels';
 import { allowsDiagonal } from '@axe/domain/tabletop/move/diagonal-move';
 import {
   breakOutToll,
@@ -46,6 +46,8 @@ export interface MoveRangeView {
   characterIdentifier: string;
   grid: CellGrid;
   cells: CellBits;
+  /** The cells of it something hangs over that are come to beneath that alone, as under a bridge; null where there are none. */
+  beneath?: CellBits | null;
   /** The ground the enemies hold, which is why the reach stops where it does. */
   held: CellBits | null;
   /** Whether the reach itself is drawn, or only the ground held against the piece. */
@@ -76,6 +78,8 @@ export interface ReachTerms extends WalkTerms {
   grid: CellGrid;
   start: number;
   cells: CellBits;
+  /** The cells of it come to beneath what hangs over them alone (see {@link MoveRangeView.beneath}). */
+  beneath?: CellBits | null;
   /**
    * The same reach for a piece that means to jump.
    *
@@ -208,9 +212,20 @@ export function buildReach(inputs: ReachInputs): BuiltReach {
     levels: decks ? walkLevelsOf(decks.levels, start, decks.standingOverPx) : undefined,
   };
   const steps = stepsFor(walk);
-  const cells = reachableCells(grid, start, steps, (index) => blocked.get(index), options);
+  const beneath = decks ? new CellBits(cellCount(grid)) : null;
+  const onTop = decks ? new CellBits(cellCount(grid)) : null;
+  const cells = reachableCells(grid, start, steps, (index) => blocked.get(index), {
+    ...options,
+    ...(decks && {
+      reachedOn: (cell: number, level: number) => {
+        if (level > GROUND_LEVEL) onTop!.set(cell);
+        else if (decks.levels.hangsOver(cell)) beneath!.set(cell);
+      },
+    }),
+  });
+  if (onTop) beneath!.without(onTop);
   return {
-    view: { characterIdentifier: character.identifier, grid, cells, held, showsReach: true },
+    view: { characterIdentifier: character.identifier, grid, cells, beneath, held, showsReach: true },
     terms: { walk: steps, blocked, leapt, walls, options },
     start,
   };

@@ -305,6 +305,13 @@ sign_inn 6fc6cb23805b6a12
 sign_shop 9988dafc35ca18e4
 sign_smithy 8cadb9095345f42e
 sign_tavern 7b6074078e139834
+span_concrete fb0a6b8c9a759307
+span_ice 6bde8368d5ac6598
+span_masonry d995ad2014de1ec2
+span_plating d38615cff796c421
+span_rampart 88d8ff645fd37147
+span_rock 51e1ae904c287ae2
+span_timber 6b3d79ae852142b6
 stone_room_wall 59545a82a355865c db9235a1afc8eb5c
 stone_stairsDown 5d9024820d99b167
 stone_stairsUp a12bb33691d3726b

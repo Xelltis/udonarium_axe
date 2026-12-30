@@ -27,6 +27,13 @@ export const OUTFIT_MODELS: readonly OutfitRow[] = [
   ['prop_redCarpet', 1, 2, 0.03, 2, false, false],
   ['prop_fallenLeaves', 2, 2, 0.03, 2, false, false],
   ['prop_floorCracks', 2, 2, 0.03, 2, false, false],
+  ['span_rock', 1, 1, 0.25, 1, false, false],
+  ['span_masonry', 1, 1, 0.25, 1, false, false],
+  ['span_rampart', 1, 1, 0.25, 1, false, false],
+  ['span_timber', 1, 1, 0.25, 1, false, false],
+  ['span_concrete', 1, 1, 0.25, 1, false, false],
+  ['span_ice', 1, 1, 0.25, 1, false, false],
+  ['span_plating', 1, 1, 0.25, 1, false, false],
 ];
 
 const OUTFIT_IDS: ReadonlySet<string> = new Set(OUTFIT_MODELS.map(([id]) => id));
