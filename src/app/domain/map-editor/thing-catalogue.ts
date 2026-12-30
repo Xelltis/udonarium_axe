@@ -34,7 +34,8 @@ export function bundledModelOf(model: string): PlaceableModel | null {
 
 /** Whether a thing has a back it stands against a wall with. */
 export function hasBack(thing: { readonly look: Pick<ThingLook, 'model'> }): boolean {
-  return BACKED.has(bundledNameOf(thing.look.model));
+  // What has stood long in the dark, or was opened since, stands as what it is of does.
+  return BACKED.has(bundledNameOf(thing.look.model).replace(/^aged_(\w+?)(_open)?$/, 'prop_$1'));
 }
 
 /** The models made as walls: a dungeon's kits, and the walls of a village and a fort, which join those beside them. */

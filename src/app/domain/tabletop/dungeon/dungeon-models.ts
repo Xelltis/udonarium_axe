@@ -61,6 +61,9 @@ export const DUNGEON_STAIR_IDS = ['stone_stairsUp', 'stone_stairsDown'] as const
 
 export type DungeonStairId = (typeof DUNGEON_STAIR_IDS)[number];
 
+/** How tall the model of each stair stands, in cells: a flight up, and the kerb round a well in the floor. */
+export const STAIR_HEIGHTS: Readonly<Record<DungeonStairId, number>> = { stone_stairsUp: 1.12, stone_stairsDown: 0.2 };
+
 /** The furniture of an old dark place that is bundled again as it is once somebody has been at it. */
 export const OPENED_FURNISHINGS = [
   'barrel',

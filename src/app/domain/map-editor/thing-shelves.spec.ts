@@ -1,12 +1,15 @@
 import { isBundledModel } from '@axe/core/storage/bundled-models';
-import { isWall } from '@axe/domain/map-editor/thing-catalogue';
+import { hasBack, isWall } from '@axe/domain/map-editor/thing-catalogue';
 import { SHELF_THINGS, shelfOfModel, THING_SHELVES, thingOffShelf } from '@axe/domain/map-editor/thing-shelves';
+import { DUNGEON_MODEL_IDS } from '@axe/domain/tabletop/dungeon/dungeon-models';
 import { PLACEABLE_MODELS } from '@axe/domain/tabletop/placeable-models';
+import { TerrainViewState } from '@axe/domain/tabletop/terrain';
+import { parseSlopeSides } from '@axe/domain/tabletop/terrain-slope';
 
 describe('the shelves of the map editor', () => {
   it('keeps every bundled model on one shelf, each once, and leaves no shelf empty or overfull', () => {
     expect(new Set(SHELF_THINGS.map(({ id }) => id)).size).toBe(SHELF_THINGS.length);
-    expect(SHELF_THINGS.filter(({ kind }) => kind === 'model')).toHaveLength(PLACEABLE_MODELS.length);
+    expect(SHELF_THINGS.filter((thing) => thing.kind === 'model' && !thing.worn)).toHaveLength(PLACEABLE_MODELS.length);
     for (const shelf of THING_SHELVES) {
       const held = SHELF_THINGS.filter((thing) => thing.shelf === shelf).length;
       expect([shelf, held >= 4 && held <= 40]).toEqual([shelf, true]);
@@ -43,6 +46,29 @@ describe('the shelves of the map editor', () => {
     }
     expect(off('wall_brick', { wall: 'held', top: 'top' }).look.images).toMatchObject({ wall: 'held', floor: 'top' });
     expect(off('clear').look.images).toMatchObject({ wall: '', floor: '' });
+  });
+
+  it('leaves out nothing a generated dungeon is furnished with', () => {
+    const held = new Set(SHELF_THINGS.map(({ id }) => id));
+    expect(DUNGEON_MODEL_IDS.filter((id) => !held.has(id))).toEqual([]);
+  });
+
+  it('hands out old furniture as large as it is new, as low as it is once broken, and with its back to a wall', () => {
+    const [shelf, old] = [off('prop_bookshelf'), off('aged_bookshelf')];
+    expect([old.width, old.depth, old.look.height]).toEqual([shelf.width, shelf.depth, shelf.look.height]);
+    expect([hasBack(old), hasBack(off('aged_treasureChest_open')), hasBack(off('aged_barrel'))]).toEqual([
+      true,
+      true,
+      false,
+    ]);
+    expect(off('aged_barrel_open').look).toMatchObject({ height: expect.closeTo(0.29, 6), blocksClimb: false });
+    expect(off('aged_wardrobe_open').look).toMatchObject({ height: expect.closeTo(1.7, 6), blocksClimb: true });
+  });
+
+  it('hands out a flight of stairs to be walked up from the front', () => {
+    const { look } = off('stone_stairsUp');
+    expect(look).toMatchObject({ height: 1.12, slope: true, mode: TerrainViewState.FLOOR });
+    expect(parseSlopeSides(look.slopeSides, look.slopeDirection)).toEqual(['s']);
   });
 
   it('hands out a lamp lit, drawn as the model every seat has, and in nobody’s way', () => {

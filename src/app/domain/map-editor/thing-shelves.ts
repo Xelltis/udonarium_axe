@@ -2,9 +2,18 @@ import { BUNDLED_LIGHT_MODELS, type BundledLightModel } from '@axe/core/storage/
 import { bundledThing, modelledLook, type ThingInHand } from '@axe/domain/map-editor/thing-catalogue';
 import { lightOfPreset } from '@axe/domain/map-editor/thing-look';
 import { WALL_TEXTURE_IDS, type WallTextureId } from '@axe/domain/media/texture-catalog';
-import { DUNGEON_KIT_IDS, type DungeonKitId } from '@axe/domain/tabletop/dungeon/dungeon-models';
+import {
+  AGED_FURNISHINGS,
+  DUNGEON_KIT_IDS,
+  DUNGEON_STAIR_IDS,
+  type DungeonKitId,
+  type DungeonStairId,
+  OPENED_FURNISHINGS,
+  OPENED_LOOKS,
+  STAIR_HEIGHTS,
+} from '@axe/domain/tabletop/dungeon/dungeon-models';
 import { DEFAULT_FUNCTION_SPEC } from '@axe/domain/tabletop/function-paint';
-import { PLACEABLE_MODELS, type PlaceableModel } from '@axe/domain/tabletop/placeable-models';
+import { PLACEABLE_MODELS, type PlaceableModel, placeableModelOf } from '@axe/domain/tabletop/placeable-models';
 import { LightPreset } from '@axe/domain/tabletop/vision-types';
 
 /** The shelves what a map is set out with is kept on, in the order they are offered. */
@@ -18,6 +27,7 @@ export const THING_SHELVES = [
   'storage',
   'magic',
   'cellar',
+  'aged',
   'tavern',
   'village',
   'building',
@@ -71,10 +81,41 @@ export const SHELF_LIGHTS: Readonly<
 
 /** One thing that may be taken off the shelf. */
 export type ShelfThing =
-  | { readonly kind: 'model'; readonly id: string; readonly shelf: ThingShelf; readonly model: PlaceableModel }
+  | {
+      readonly kind: 'model';
+      readonly id: string;
+      readonly shelf: ThingShelf;
+      readonly model: PlaceableModel;
+      /** For furniture as it is in an old dark place: which it is of, and what has become of it. */
+      readonly worn?: { readonly of: string; readonly as: 'aged' | 'opened' | 'wrecked' };
+    }
+  | { readonly kind: 'stair'; readonly id: DungeonStairId; readonly shelf: 'cellar' }
   | { readonly kind: 'wall'; readonly id: DungeonKitId; readonly shelf: 'wall' }
   | { readonly kind: 'block'; readonly id: WallTextureId | 'clear'; readonly shelf: 'block' }
   | { readonly kind: 'light'; readonly id: BundledLightModel; readonly shelf: 'light' };
+
+/** The furniture of old dark places, that long stood there and that somebody has been at, each as large as it is new. */
+const AGED_THINGS: readonly ShelfThing[] = [
+  ...AGED_FURNISHINGS.map((piece) => agedThing(piece, `aged_${piece}`, 'aged')),
+  ...OPENED_FURNISHINGS.map((piece) => {
+    const { model, height, isWreck } = OPENED_LOOKS[piece]!;
+    return agedThing(piece, model, isWreck ? 'wrecked' : 'opened', height);
+  }),
+];
+
+function agedThing(piece: string, id: string, as: 'aged' | 'opened' | 'wrecked', tall?: number): ShelfThing {
+  const of = `prop_${piece}`;
+  const made = placeableModelOf(of)!;
+  // How tall it is told in is the size of the one it is of, by which the model is scaled when it is set down.
+  const scale = made.size / Math.max(made.made.wide, made.made.deep);
+  const model: PlaceableModel = {
+    ...made,
+    id,
+    made: { ...made.made, tall: tall === undefined ? made.made.tall : tall / scale },
+    blocksMove: made.blocksMove && as !== 'wrecked',
+  };
+  return { kind: 'model', id, shelf: 'aged', model, worn: { of, as } };
+}
 
 /** Everything the app offers a map to be set out with, shelf by shelf. */
 export const SHELF_THINGS: readonly ShelfThing[] = [
@@ -91,6 +132,8 @@ export const SHELF_THINGS: readonly ShelfThing[] = [
     shelf: shelfOfModel(model.id),
     model,
   })),
+  ...AGED_THINGS,
+  ...DUNGEON_STAIR_IDS.map((id): ShelfThing => ({ kind: 'stair', id, shelf: 'cellar' })),
 ].sort((a, b) => THING_SHELVES.indexOf(a.shelf) - THING_SHELVES.indexOf(b.shelf));
 
 /** The pictures the faces of a block off the shelf wear, by the identifiers the room holds them under; empty for clear glass. */
@@ -102,6 +145,11 @@ export interface BlockPictures {
 /** A thing off the shelf as it is taken in hand, called by a name. A block is given its pictures, which the room is to hold. */
 export function thingOffShelf(thing: ShelfThing, name: string, pictures: BlockPictures | null): ThingInHand {
   if (thing.kind === 'model') return bundledThing(thing.model, name);
+  if (thing.kind === 'stair') {
+    // Climbed from the front, as a generated one is, and drawn as what a piece walks up rather than against.
+    const look = modelledLook(thing.id, name, STAIR_HEIGHTS[thing.id], false, false);
+    return { width: 1, depth: 1, turn: 0, lift: 0, look: { ...look, slope: true, slopeSides: 's', slopeDirection: 2 } };
+  }
   if (thing.kind === 'light') {
     const { preset, made } = SHELF_LIGHTS[thing.id];
     const [width, depth, tall] = made;

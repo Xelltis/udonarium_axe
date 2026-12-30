@@ -150,7 +150,12 @@ export class MapEditorShelfComponent {
   }
 
   private nameOf(thing: ShelfThing): string {
-    if (thing.kind === 'model') return this.t(placeableModelLabelKey(thing.id));
+    if (thing.kind === 'model') {
+      if (!thing.worn) return this.t(placeableModelLabelKey(thing.id));
+      const { of, as } = thing.worn;
+      return this.t(`feature.mapEditor.shelf.${as}`, { thing: this.t(placeableModelLabelKey(of)) });
+    }
+    if (thing.kind === 'stair') return this.t(`feature.mapEditor.shelf.${thing.id}`);
     if (thing.kind === 'light') return this.t(`feature.mapEditor.shelf.${thing.id}`);
     if (thing.kind === 'wall') {
       const place = this.t(`feature.tabletop.dungeonGenerator.atmosphere.${thing.id.replace(/^wall_/, '')}`);
