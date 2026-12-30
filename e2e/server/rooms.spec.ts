@@ -429,8 +429,8 @@ test.describe('joining a room whose table was read from a save', () => {
   });
 
   /**
-   * A player who has read in tables of their own, choosing a table more often than the GM did, comes in
-   * with them; the room's choice of table stays the GM's for everyone. Each table read in is of a width
+   * A player who has read in tables of their own, choosing a table more often than the GM did, adds them
+   * to the room on coming in; the room's choice of table stays the GM's for everyone. Each table read in is of a width
    * the one before is not, so each read is seen through before the next and before the player joins.
    */
   test('a player whose page chose its own tables more often than the GM still sees the GM’s table, as the GM does', async ({
@@ -444,7 +444,11 @@ test.describe('joining a room whose table was read from a save', () => {
     for (const width of [10, 11, 10]) await readRoomIn(pl, width, 8);
 
     await createRoom(gm.page, room);
-    await joinRoom(pl.page, room);
+    await askToJoin(pl.page, room);
+    await pl.page.getByTestId('table-entry-pick').check();
+    await pl.page.getByTestId('tick-group-table').getByRole('checkbox').first().check();
+    await pl.page.getByTestId('table-entry-go').click();
+    await expectInRoom(pl.page, room);
     await expect.poll(() => boardOf(pl), { timeout: 20_000 }).toEqual({ widthPx: 600, depthPx: 450 });
     await talkThrough(pl, gm);
 
