@@ -73,6 +73,19 @@ export const TEXTURE_IDS = [
   'forest_litter',
   'dirt_track',
   'cobble_street',
+  'asphalt_road',
+  'city_pavement',
+  'ward_tiles',
+  'office_carpet',
+  'home_planks',
+  'checker_tiles',
+  'fine_gravel',
+  'snow_field',
+  'sand_ripples',
+  'marsh_ground',
+  'rocky_ground',
+  'castle_flags',
+  'great_hall',
 ] as const;
 
 export type TextureId = (typeof TEXTURE_IDS)[number];
@@ -105,6 +118,19 @@ const WIDE_TILES: readonly TextureId[] = [
   'forest_litter',
   'dirt_track',
   'cobble_street',
+  'asphalt_road',
+  'city_pavement',
+  'ward_tiles',
+  'office_carpet',
+  'home_planks',
+  'checker_tiles',
+  'fine_gravel',
+  'snow_field',
+  'sand_ripples',
+  'marsh_ground',
+  'rocky_ground',
+  'castle_flags',
+  'great_hall',
 ];
 
 /**
@@ -182,6 +208,19 @@ export const TEXTURE_BASE_COLOR: Record<TextureId, string> = {
   forest_litter: '#634d2f',
   dirt_track: '#6c5538',
   cobble_street: '#625e4c',
+  asphalt_road: '#353535',
+  city_pavement: '#5f5d57',
+  ward_tiles: '#869089',
+  office_carpet: '#2e3643',
+  home_planks: '#734a2a',
+  checker_tiles: '#5c5951',
+  fine_gravel: '#847f72',
+  snow_field: '#d3dbe2',
+  sand_ripples: '#c79b5b',
+  marsh_ground: '#4a4c24',
+  rocky_ground: '#655e4c',
+  castle_flags: '#696359',
+  great_hall: '#887365',
 };
 
 /** Whether a stored value names one of the bundled floor textures. */

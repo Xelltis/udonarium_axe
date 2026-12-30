@@ -85,6 +85,19 @@ describe('the texture catalog', () => {
       'forest_litter',
       'dirt_track',
       'cobble_street',
+      'asphalt_road',
+      'city_pavement',
+      'ward_tiles',
+      'office_carpet',
+      'home_planks',
+      'checker_tiles',
+      'fine_gravel',
+      'snow_field',
+      'sand_ripples',
+      'marsh_ground',
+      'rocky_ground',
+      'castle_flags',
+      'great_hall',
     ]);
     expect(tileCellsOf('flagstone_worn')).toBe(8);
     expect(tileCellsOf('nope')).toBe(2);

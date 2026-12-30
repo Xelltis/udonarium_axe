@@ -182,13 +182,30 @@ Comment: 地面の床4種（草原・落ち葉の積もった森・踏み固め�
  ライセンスのページ https://docs.ambientcg.com/license/ が、ambientCGのすべての素材を
  CC0 1.0 Universalで提供すると示す。
 
+Files: images/tiles/asphalt_road.webp images/tiles/city_pavement.webp images/tiles/ward_tiles.webp
+ images/tiles/office_carpet.webp images/tiles/home_planks.webp images/tiles/checker_tiles.webp
+ images/tiles/fine_gravel.webp images/tiles/snow_field.webp images/tiles/sand_ripples.webp
+ images/tiles/marsh_ground.webp images/tiles/rocky_ground.webp images/tiles/castle_flags.webp
+ images/tiles/great_hall.webp
+Copyright: 2026 SavageChieftain / Xelltis（割り付け・目地・ひび・むら・風紋・水たまり・石の象嵌の絵）
+ ambientCG (ambientcg.com)（舗装・コンクリート・絨毯・板・砂利・雪・砂・草・土・苔・岩の写真）
+License: MIT and CC0-1.0
+Comment: 床13種（アスファルトの道路・街の歩道・病室の床・事務所の絨毯・明るい板張り・市松の床・砂利敷き・
+ 雪の野原・風紋の砂地・湿地・岩場・城の石板・広間の大理石）。割り付けと目地、ひび、むら、風紋、水たまり、
+ 岩の割れ目、象嵌の模様は本プロジェクトで作成した（MIT）。肌は、ambientCGのAsphalt031・Road012A・Concrete034・
+ Concrete036・Carpet012・WoodFloor039・Gravel022・Gravel043・Snow010A・Snow015・Ground037・Ground048・Ground080・
+ Ground103・Ground108・Moss002・Grass004・Rock030・Rock048・Rock062の色と高さの画像（1K-JPG）を、向きを変えて
+ 混ぜたもの（CC0）。どれも8マスで一巡し、繰り返しても継ぎ目が出ない。
+ ライセンスのページ https://docs.ambientcg.com/license/ が、ambientCGのすべての素材を
+ CC0 1.0 Universalで提供すると示す。
+
 Files: models/outfit/*
 Copyright: 2026 SavageChieftain / Xelltis（形・模様・文字・ひびの絵）
  ambientCG (ambientcg.com)（岩・板・鉄・樹皮・布・革・縄・苔・土・落ち葉の写真）
 License: MIT and CC0-1.0
-Comment: マップエディターの棚に置く物と、床に重ねる絵。形、布や敷物の模様、紙の文字と地図、年輪、硬貨、
- ひびは本プロジェクトで作成した（MIT）。肌は、ambientCGのRock030・Rock048・Planks037A・Metal063・
- Bark012・Bark014・Fabric030・Leather026・Rope001・Moss002・Ground037・Ground048・Ground040の色と
+Comment: マップエディターの棚に置く物と、床に重ねる絵と、崖に架ける橋（span_*.glb）。形、布や敷物の模様、紙の文字と
+ 地図、年輪、硬貨、ひび、道路の標示、塗装とさび、画面に映る絵、氷は本プロジェクトで作成した（MIT）。肌は、ambientCGのRock030・Rock048・Planks037A・Metal063・
+ Bark012・Bark014・Fabric030・Leather026・Rope001・Moss002・Ground037・Ground048・Ground040・Metal022の色と
  高さの画像（1K-JPG）を縮めて色を寄せたもの、落ち葉はScatteredLeaves001を1枚ずつ切り抜いて
  重ねたもの（CC0）。
  ライセンスのページ https://docs.ambientcg.com/license/ が、ambientCGのすべての素材を
@@ -386,7 +403,18 @@ Comment: models/nature/・models/props/・models/settlement/・models/town/・
  three.jsで真上（*.top.webp）と斜め上（*.icon.webp）から背景なしに描いたもの。マップエディターで
  モデルを示すのに使う。帰属と許諾はもとのモデルと同じ（各モデルの項を参照）。
 
-Files: images/ground/*
+Files: images/ground/face_*.webp
+Copyright: 2026 SavageChieftain / Xelltis（石の割り付け・目地・地層・根・杭・継ぎ目・氷の絵）
+ ambientCG (ambientcg.com)（岩・土・コンクリート・板・鉄の写真）
+License: MIT and CC0-1.0
+Comment: 地面を段にしたときの崖の面8種（岩・土・石積み・城壁・板・コンクリート・氷・鋼板）。石や板の割り付けと目地、
+ 地層、根と小石、氷のひびと色は本プロジェクトで作成した（MIT）。肌は、ambientCGのRock030・Rock048・Rock061・
+ Ground048・Ground110・Concrete034・Concrete036・Planks039・Metal022の色と高さの画像（1K-JPG）を縮めて色を
+ 寄せたもの（CC0）。どれも横にも縦にも2マスで一巡する。
+ ライセンスのページ https://docs.ambientcg.com/license/ が、ambientCGのすべての素材を
+ CC0 1.0 Universalで提供すると示す。
+
+Files: images/ground/grass.webp images/ground/dirt.webp images/ground/rock.webp images/ground/sand.webp
 Copyright: ambientCG (ambientcg.com)
 License: CC0-1.0
 Comment: ambientCGのマテリアルの色の画像（1K-JPGの_Color.jpg）を、512×512に縮めてWebPにしたもの。

@@ -8,7 +8,8 @@ export const FLOOR_SHELVES: readonly (readonly [FloorShelf, readonly TextureId[]
   [
     'ground',
     [
-      ...(['meadow', 'forest_litter', 'dirt_track', 'cave_floor', 'steppe', 'forest', 'packed_earth'] as const),
+      ...(['meadow', 'forest_litter', 'dirt_track', 'rocky_ground', 'marsh_ground', 'snow_field'] as const),
+      ...(['sand_ripples', 'fine_gravel', 'cave_floor', 'steppe', 'forest', 'packed_earth'] as const),
       ...(['black_soil', 'swamp_mud', 'gravel', 'desert', 'sand', 'rock', 'rock_moss', 'rubble_floor'] as const),
       ...(['slum_ground'] as const),
     ],
@@ -17,17 +18,38 @@ export const FLOOR_SHELVES: readonly (readonly [FloorShelf, readonly TextureId[]
   [
     'stone',
     [
-      ...(['cobble_street', 'flagstone_worn', 'flagstone_inlaid', 'mossy_flags', 'crypt_slabs'] as const),
+      ...([
+        'castle_flags',
+        'cobble_street',
+        'flagstone_worn',
+        'flagstone_inlaid',
+        'mossy_flags',
+        'crypt_slabs',
+      ] as const),
       ...(['tomb_slabs', 'burial_cobbles', 'grave_slabs', 'black_slabs', 'basalt_floor', 'sewer_bricks'] as const),
       ...(['stone_paving_big', 'stone_paving_small', 'stone_paving_wet', 'stone_tile', 'moss_stone_floor'] as const),
       ...(['sandstone_floor', 'stone_mosaic', 'marble', 'brick', 'blood_stone', 'bone_floor', 'obsidian'] as const),
     ],
   ],
-  ['indoor', ['oak_parquet', 'mine_planks', 'wood_plank', 'floor', 'felt', 'bar_terrazzo', 'neon_deck']],
+  [
+    'indoor',
+    [
+      ...(['home_planks', 'oak_parquet', 'great_hall', 'checker_tiles', 'office_carpet', 'ward_tiles'] as const),
+      ...(['mine_planks', 'wood_plank', 'floor', 'felt', 'bar_terrazzo', 'neon_deck'] as const),
+    ],
+  ],
   [
     'modern',
     [
-      ...(['cracked_concrete', 'dock_concrete', 'asphalt', 'sidewalk', 'concrete_floor'] as const),
+      ...([
+        'asphalt_road',
+        'city_pavement',
+        'cracked_concrete',
+        'dock_concrete',
+        'asphalt',
+        'sidewalk',
+        'concrete_floor',
+      ] as const),
       ...(['warehouse_floor', 'rooftop', 'tar_roof', 'metal_grate', 'neon_floor', 'sf_road'] as const),
       ...(['sf_walkway', 'sf_rooftop'] as const),
     ],

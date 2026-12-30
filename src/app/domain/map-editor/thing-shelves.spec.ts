@@ -28,6 +28,15 @@ describe('the shelves of the map editor', () => {
     ['market_stall_cloth', 'village'],
     ['mount_low', 'rock'],
     ['roof_solar', 'modern'],
+    ['prop_car', 'street'],
+    ['prop_cartRuts', 'laid'],
+    ['prop_sofa', 'home'],
+    ['prop_safe', 'storage'],
+    ['prop_barrelRack', 'tavern'],
+    ['prop_harp', 'tavern'],
+    ['prop_catapult', 'war'],
+    ['prop_loom', 'village'],
+    ['span_ice', 'bridge'],
   ])('keeps %s on the shelf %s', (model, shelf) => {
     expect(shelfOfModel(model)).toBe(shelf);
   });
