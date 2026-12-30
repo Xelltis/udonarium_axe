@@ -228,7 +228,11 @@
       "wall_tower_flats": "ベランダのある集合住宅",
       "wall_sf_neon": "ネオン看板の雑居ビル",
       "wall_neon_bar": "ネオンの酒場の壁",
-      "ladder_up": "上りはしご"
+      "ladder_up": "上りはしご",
+      "meadow": "花の咲く草地",
+      "forest_litter": "落ち葉の積もった森",
+      "dirt_track": "乾いた土の道",
+      "cobble_street": "丸石の街路"
     },
     "reorder": {
       "toTop": "いちばん上へ",
@@ -7335,7 +7339,23 @@
         "model_roof_billboardCoffee": "看板（珈琲）",
         "model_roof_hologram": "光の看板",
         "model_roof_helipad": "ヘリポート",
-        "model_roof_garden": "屋上庭園"
+        "model_roof_garden": "屋上庭園",
+        "model_prop_tent": "天幕",
+        "model_prop_bedroll": "寝袋",
+        "model_prop_woodpile": "薪の山",
+        "model_prop_stump": "切り株と斧",
+        "model_prop_fallenLog": "倒木",
+        "model_prop_noticeBoard": "掲示板",
+        "model_prop_gravestone": "墓",
+        "model_prop_rowboat": "小舟",
+        "model_prop_throne": "玉座",
+        "model_prop_banquetTable": "宴の食卓",
+        "model_prop_cage": "鉄の檻",
+        "model_prop_treasurePile": "宝の山",
+        "model_prop_rugMedallion": "花模様の敷物",
+        "model_prop_redCarpet": "赤い絨毯",
+        "model_prop_fallenLeaves": "落ち葉",
+        "model_prop_floorCracks": "床のひび割れ"
       },
       "shelf": {
         "search": "素材を探す",
@@ -7345,7 +7365,7 @@
         "of_wall": "壁・柵",
         "of_block": "ブロック",
         "of_light": "灯り",
-        "of_plant": "草木",
+        "of_plant": "茂み・畑",
         "of_rock": "岩・山",
         "of_furniture": "家具",
         "of_storage": "箱・棚",
@@ -7383,7 +7403,20 @@
         "opened": "開いた{{thing}}",
         "wrecked": "壊れた{{thing}}",
         "stone_stairsUp": "上り階段",
-        "stone_stairsDown": "下り階段"
+        "stone_stairsDown": "下り階段",
+        "of_laid": "敷物・床の飾り",
+        "of_grave": "墓地・骨",
+        "of_camp": "野営・旅",
+        "of_tree": "樹木"
+      },
+      "floors": {
+        "of_all": "すべて",
+        "of_ground": "地面",
+        "of_water": "水・氷・溶岩",
+        "of_stone": "石・レンガ",
+        "of_indoor": "板・室内",
+        "of_modern": "街・近未来",
+        "of_room": "部屋の絵"
       },
       "things": {
         "count": "{{count}}個",

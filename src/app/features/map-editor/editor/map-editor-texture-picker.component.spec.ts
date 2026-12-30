@@ -3,8 +3,9 @@ import { ObjectChangeService } from '@axe/application/sync/object-change.service
 import { ModalService } from '@axe/application/ui/modal.service';
 import { ImageFile } from '@axe/core/storage/image-file';
 import { ImageStorage } from '@axe/core/storage/image-storage';
+import { FLOOR_SHELVES } from '@axe/domain/map-editor/floor-shelves';
 import { ImageTag } from '@axe/domain/media/image-tag';
-import { TEXTURE_ASSET_URLS } from '@axe/domain/media/texture-catalog';
+import { TEXTURE_ASSET_URLS, TEXTURE_IDS } from '@axe/domain/media/texture-catalog';
 import { MapEditorState } from '@axe/features/map-editor/editor/map-editor-state';
 import { MapEditorTexturePickerComponent } from '@axe/features/map-editor/editor/map-editor-texture-picker.component';
 import { TEST_PROVIDERS } from '@axe/testing/test-providers';
@@ -68,6 +69,23 @@ describe('MapEditorTexturePickerComponent', () => {
     ImageTag.create('mine').tag = 'テクスチャ';
 
     expect(picker.imageTextures().map((f) => f.identifier)).toEqual(['mine']);
+  });
+
+  it('shows the floors kind by kind, those of one kind alone, and the pictures of the room with the button to take one in', async () => {
+    const root = fixture.nativeElement as HTMLElement;
+    const swatches = () => root.querySelectorAll('[data-testid="map-editor-floors"] button').length;
+    const kinds = () => [...root.querySelectorAll<HTMLButtonElement>('[data-testid="map-editor-floor-kinds"] button')];
+    await fixture.whenStable();
+    expect(swatches()).toBe(TEXTURE_IDS.length + 1);
+
+    for (const [at, [, ids]] of FLOOR_SHELVES.entries()) {
+      kinds()[at + 1].click();
+      await fixture.whenStable();
+      expect(swatches()).toBe(ids.length);
+    }
+    kinds().at(-1)!.click();
+    await fixture.whenStable();
+    expect(swatches()).toBe(1);
   });
 
   it('sets how large and how turned the texture is laid from its two sliders', async () => {

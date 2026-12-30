@@ -1,6 +1,7 @@
 import { BUNDLED_LIGHT_MODELS } from '@axe/core/storage/bundled-models';
 import { bundledModelUrl } from '@axe/domain/tabletop/bundled-model-url';
 import { DUNGEON_KIT_IDS, DUNGEON_MODEL_IDS } from '@axe/domain/tabletop/dungeon/dungeon-models';
+import { OUTFIT_MODELS } from '@axe/domain/tabletop/outfit-models';
 
 /** The shelves the bundled models that may be painted onto a map are kept on, in the order offered. */
 export const PLACEABLE_MODEL_GROUPS = ['nature', 'furnishing', 'settlement', 'town', 'battlefield'] as const;
@@ -305,6 +306,7 @@ function shelved(group: PlaceableModelGroup, rows: readonly Row[]): PlaceableMod
 export const PLACEABLE_MODELS: readonly PlaceableModel[] = [
   ...shelved('nature', NATURE),
   ...shelved('furnishing', FURNISHING),
+  ...shelved('furnishing', OUTFIT_MODELS),
   ...shelved('settlement', SETTLEMENT),
   ...shelved('town', TOWN),
   ...shelved('battlefield', BATTLEFIELD),

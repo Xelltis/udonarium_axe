@@ -75,20 +75,18 @@ export function bundledModelFileUrl(name: BundledModelName): string {
  * as does writing it as a line for each, its name and then its digits.
  */
 const BUNDLED_MAP_MODELS: ReadonlyMap<string, readonly string[]> = new Map(
-  `aged_altar c516967f309bebaf
-aged_tableWood 0a049cfc1448d549
-aged_potionShelf b914066bcd4e3192
-aged_chairWood 739b82d79f3416da
-aged_bunkBed e054d54651444e31
-aged_alchemyTable 27e6403b1c30d96f
+  `aged_alchemyTable 27e6403b1c30d96f
+aged_altar c516967f309bebaf
 aged_anvil f7e1f42a0363e7b8
 aged_barrel 63211932e4bbac47
 aged_barrel_open 168d2c320d763c29
 aged_bookPile 875fefe0382b9b0e
 aged_bookshelf d00f24de3dec8aee
 aged_bookshelf_open 2f8bff289f81b4fe
+aged_bunkBed e054d54651444e31
 aged_candelabra 697c507e7ea77948
 aged_cauldron 446534c2f42be0df
+aged_chairWood 739b82d79f3416da
 aged_coffin_open d674544c56959cb9
 aged_crate 983f7bb4f3b557e7
 aged_crate_open b50e03e8423d5514
@@ -99,11 +97,13 @@ aged_lectern aa6f25b729be583d
 aged_lever_open 11b1adce9cacb757
 aged_mineCart_open 481877379af58c71
 aged_pew c657de7cc8b745dd
+aged_potionShelf b914066bcd4e3192
 aged_powderKeg_open fff3749ecc24fe21
 aged_sarcophagus_open f9e56a74f44bb3b0
 aged_shrine_open bcc54554a6054c5f
 aged_storageJars ea8c6600c99ea870
 aged_storageJars_open cfa6bc1ce44996c8
+aged_tableWood 0a049cfc1448d549
 aged_treasureChest 5cb7b86ff4edbead
 aged_treasureChest_open fcc6b600dc6dc864
 aged_wardrobe a045f413a8df5453
@@ -185,10 +185,12 @@ prop_anvil 2e852a442b55e26b
 prop_aquarium 8130c2f56f0c7d50
 prop_arcadeCabinet 26a309dcfba62e4c
 prop_backBar af7962968da24c2e
+prop_banquetTable 4ae3c44005f1bc33
 prop_barCounter 26adb5b834e2e6f4
-prop_barTable 374906e2d0a127f9
 prop_barrel 79fae36752b1620e
+prop_barTable 374906e2d0a127f9
 prop_bed c67e0d20a32e91ff
+prop_bedroll 0926f67cbfdbf443
 prop_bloodSigil a9f9fc2364a763da
 prop_boneHeap 3c970ca6d3f1594f
 prop_bookPile a53700a845c71238
@@ -196,6 +198,7 @@ prop_bookshelf 0b980ef41826ad9e
 prop_boothSofa bca0afe2772dff01
 prop_breadOven e44bedac191a2ce0
 prop_bunkBed a1a88f63e651c994
+prop_cage 0b620e3e9dd99d83
 prop_candelabra 259db2527e2ac722
 prop_canopyBed 5fee876a255c87f4
 prop_cauldron 3a7150043048d613
@@ -212,13 +215,17 @@ prop_cupboard 6f21d4d19270fac3
 prop_desk 3d5ab7d02146b931
 prop_drainPipe b5e1b20895f6c64d
 prop_executiveDesk 4400bde11089c724
+prop_fallenLeaves 10c3db775662ef2c
+prop_fallenLog 4b96bf9371bb5fc4
 prop_fallenPillar cc89b180393fbfaa
 prop_fireplace 3d13f52fd5e7df2a
+prop_floorCracks 446b1bae4180fe7f
 prop_flourSacks a8afc83e3a0ff6b8
 prop_forge 05bb57c5f319d6f5
 prop_gamingTable 091d679435445b6d
 prop_gargoyle 5c606e572ec06efb
 prop_goodsShelf bea164927f2c33af
+prop_gravestone 87c9a320a5d49de7
 prop_hangingChains a09d4b1946619979
 prop_holyFountain 7c579d9d91b8b7ac
 prop_jukebox 859a002111d50d0a
@@ -231,6 +238,7 @@ prop_mineCart ff54d18c50251283
 prop_neonCocktail 7ffa490237d8d1ee
 prop_neonDice d2237f6b42d07d46
 prop_neonHeart 51686e9ef92d2c7c
+prop_noticeBoard e4f6751bb895386e
 prop_oreVein 0c4471db4e27385e
 prop_orrery 5d44b5f48daa1bcd
 prop_pew 4352b4a78778c466
@@ -241,8 +249,11 @@ prop_pipeValve 118ddc7472a9754e
 prop_plant dd42a973a97d4b6a
 prop_potionShelf 1fc410e83c0737cd
 prop_powderKeg 8308350fba3297da
+prop_redCarpet 99227106537a379a
 prop_rouletteTable 3f6f644bc1603bef
+prop_rowboat 1fd7a54472582014
 prop_rubble 8c90f620fb7f1f2d
+prop_rugMedallion 3d03b51ba3b5b4c9
 prop_safe f95bd17ea55cd4c9
 prop_sarcophagus 082fd49a13cd7715
 prop_shelfGoods 03533105a1ac3943
@@ -256,15 +267,20 @@ prop_still 8ab161a6654c72d4
 prop_stoneHeap 6b6b8a7df0ed9e11
 prop_stool 190e0f3ebf610b52
 prop_storageJars 6d7c30f0e6b73441
+prop_stump 94179bc404382bf5
 prop_tableWood 9f24b294307386c9
 prop_tavernCounter f29d4ca50ad2b7d0
 prop_telescope 52166920f636142a
+prop_tent 7431e0db17d3ae0e
+prop_throne f7545b58066fe5e2
 prop_throneSigil 58f6779fbf34c54c
 prop_tortureRack cc5b80891ca1b06c
 prop_treasureChest 9581af9778e3383a
+prop_treasurePile f45dc148e6529a26
 prop_vendingMachine 494ab8cc03207664
 prop_wardrobe bb8ab05e9ef8b71e
 prop_weaponRack cf1c1b01ebba415a
+prop_woodpile ed5552ed2600bb95
 prop_writingDesk 82f66be91c7693ae
 rail_fence 734df47cb01c814c
 rock_angular 1f994c6bd7eb9d52
@@ -330,20 +346,20 @@ tree_snowFir cf7426c5d7ca47a9
 tree_snowSpruce 1cbe3a206fc4b0b4
 tree_spruce 0ed811a8b30d0403 7bb5107fff26bbfe
 tree_willow f82b83ff8c9e7f2f 8315de8904f0f76b
-wall_cathedral edf53cc96617fb5b
-wall_ossuary b6959f2cc28e8649
-wall_lavaMine 7b675a5399fb70ec
-wall_abyssKeep b61db310194c335c
-wall_containerWarehouse 77b4fc6d1d348bbd
 wall_abandonedBuilding 9f48128e17952ec9
-wall_illegalBar 0dd204aa7fb1da60
-wall_neonBar 5e917f6059481e5c
-wall_sewer 3014394dfbc7d784
-wall_iceCave baa05a2a31982fd4
+wall_abyssKeep b61db310194c335c
+wall_cathedral edf53cc96617fb5b
 wall_cavern 9ba3f009b5202f65
+wall_containerWarehouse 77b4fc6d1d348bbd
+wall_crypt 070e102091d512ee
+wall_iceCave baa05a2a31982fd4
+wall_illegalBar 0dd204aa7fb1da60
+wall_lavaMine 7b675a5399fb70ec
+wall_neonBar 5e917f6059481e5c
+wall_ossuary b6959f2cc28e8649
 wall_ruins 0ebb49c2bc642d79
 wall_sandTomb a6e14a978265be8d
-wall_crypt 070e102091d512ee
+wall_sewer 3014394dfbc7d784
 wall_stoneDungeon 9f12ef6d9ba28db0
 watchtower_wood a9c6e0e09e84467a c14fadb4be9596d1
 watermill c2861bc1a6e12113

@@ -228,7 +228,11 @@
       "wall_tower_flats": "발코니가 있는 공동주택",
       "wall_sf_neon": "네온 간판의 상가 빌딩",
       "wall_neon_bar": "네온 술집 벽",
-      "ladder_up": "올라가는 사다리"
+      "ladder_up": "올라가는 사다리",
+      "meadow": "꽃 핀 풀밭",
+      "forest_litter": "낙엽 쌓인 숲",
+      "dirt_track": "마른 흙길",
+      "cobble_street": "조약돌 거리"
     },
     "reorder": {
       "toTop": "맨 위로",
@@ -7335,7 +7339,23 @@
         "model_roof_billboardCoffee": "간판(커피)",
         "model_roof_hologram": "빛의 간판",
         "model_roof_helipad": "헬기장",
-        "model_roof_garden": "옥상 정원"
+        "model_roof_garden": "옥상 정원",
+        "model_prop_tent": "천막",
+        "model_prop_bedroll": "침낭",
+        "model_prop_woodpile": "장작더미",
+        "model_prop_stump": "그루터기와 도끼",
+        "model_prop_fallenLog": "쓰러진 나무",
+        "model_prop_noticeBoard": "게시판",
+        "model_prop_gravestone": "무덤",
+        "model_prop_rowboat": "나룻배",
+        "model_prop_throne": "왕좌",
+        "model_prop_banquetTable": "연회 식탁",
+        "model_prop_cage": "쇠창살 우리",
+        "model_prop_treasurePile": "보물 더미",
+        "model_prop_rugMedallion": "꽃무늬 깔개",
+        "model_prop_redCarpet": "붉은 카펫",
+        "model_prop_fallenLeaves": "낙엽",
+        "model_prop_floorCracks": "바닥의 균열"
       },
       "shelf": {
         "search": "소재 찾기",
@@ -7345,7 +7365,7 @@
         "of_wall": "벽·울타리",
         "of_block": "블록",
         "of_light": "조명",
-        "of_plant": "초목",
+        "of_plant": "덤불·작물",
         "of_rock": "바위·산",
         "of_furniture": "가구",
         "of_storage": "상자·선반",
@@ -7383,7 +7403,20 @@
         "opened": "열린 {{thing}}",
         "wrecked": "부서진 {{thing}}",
         "stone_stairsUp": "올라가는 계단",
-        "stone_stairsDown": "내려가는 계단"
+        "stone_stairsDown": "내려가는 계단",
+        "of_laid": "깔개·바닥 장식",
+        "of_grave": "묘지·뼈",
+        "of_camp": "야영·여행",
+        "of_tree": "나무"
+      },
+      "floors": {
+        "of_all": "전체",
+        "of_ground": "땅",
+        "of_water": "물·얼음·용암",
+        "of_stone": "돌·벽돌",
+        "of_indoor": "판자·실내",
+        "of_modern": "거리·근미래",
+        "of_room": "방의 그림"
       },
       "things": {
         "count": "{{count}}개",

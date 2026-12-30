@@ -81,6 +81,10 @@ describe('the texture catalog', () => {
       'oak_parquet',
       'dock_concrete',
       'neon_deck',
+      'meadow',
+      'forest_litter',
+      'dirt_track',
+      'cobble_street',
     ]);
     expect(tileCellsOf('flagstone_worn')).toBe(8);
     expect(tileCellsOf('nope')).toBe(2);

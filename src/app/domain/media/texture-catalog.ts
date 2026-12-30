@@ -69,6 +69,10 @@ export const TEXTURE_IDS = [
   'oak_parquet',
   'dock_concrete',
   'neon_deck',
+  'meadow',
+  'forest_litter',
+  'dirt_track',
+  'cobble_street',
 ] as const;
 
 export type TextureId = (typeof TEXTURE_IDS)[number];
@@ -97,6 +101,10 @@ const WIDE_TILES: readonly TextureId[] = [
   'oak_parquet',
   'dock_concrete',
   'neon_deck',
+  'meadow',
+  'forest_litter',
+  'dirt_track',
+  'cobble_street',
 ];
 
 /**
@@ -170,6 +178,10 @@ export const TEXTURE_BASE_COLOR: Record<TextureId, string> = {
   oak_parquet: '#6b4a32',
   dock_concrete: '#5c5d5c',
   neon_deck: '#292431',
+  meadow: '#6c7a35',
+  forest_litter: '#634d2f',
+  dirt_track: '#6c5538',
+  cobble_street: '#625e4c',
 };
 
 /** Whether a stored value names one of the bundled floor textures. */

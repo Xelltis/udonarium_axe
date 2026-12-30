@@ -117,7 +117,7 @@ export class MapEditorState {
 
   readonly fillMode = signal<'solid' | 'texture'>('texture');
   readonly solidColor = signal('#88aa66');
-  readonly textureId = signal<string>('steppe');
+  readonly textureId = signal<string>('meadow');
   readonly textureScale = signal(1);
   readonly textureRotation = signal(0);
 

@@ -169,6 +169,31 @@ Comment: ダンジョンの床10種（洞窟の地面・氷・砂の積もった
  ライセンスのページ https://docs.ambientcg.com/license/ が、ambientCGのすべての素材を
  CC0 1.0 Universalで提供すると示す。
 
+Files: images/tiles/meadow.webp images/tiles/forest_litter.webp images/tiles/dirt_track.webp
+ images/tiles/cobble_street.webp
+Copyright: 2026 SavageChieftain / Xelltis（重ね方・むら・花・小枝・ひび・苔の絵）
+ ambientCG (ambientcg.com)（草・落ち葉・土・石畳の写真）
+License: MIT and CC0-1.0
+Comment: 地面の床4種（草原・落ち葉の積もった森・踏み固めた土の道・丸石の街路）。写真の重ね方とむら、
+ 花、小枝、土のひび、石の間の苔は本プロジェクトで作成した（MIT）。草・土・石の肌は、ambientCGの
+ Grass001・Grass004・Ground037・Ground040・Ground041・Ground048・Ground103・Ground108・Moss002・
+ PavingStones119・ScatteredLeaves009の色と高さの画像（1K-JPG）を、向きを変えて混ぜたもの（CC0）。
+ どれも8マスで一巡し、繰り返しても継ぎ目が出ない。
+ ライセンスのページ https://docs.ambientcg.com/license/ が、ambientCGのすべての素材を
+ CC0 1.0 Universalで提供すると示す。
+
+Files: models/outfit/*
+Copyright: 2026 SavageChieftain / Xelltis（形・模様・文字・ひびの絵）
+ ambientCG (ambientcg.com)（岩・板・鉄・樹皮・布・革・縄・苔・土・落ち葉の写真）
+License: MIT and CC0-1.0
+Comment: マップエディターの棚に置く物と、床に重ねる絵。形、布や敷物の模様、紙の文字と地図、年輪、硬貨、
+ ひびは本プロジェクトで作成した（MIT）。肌は、ambientCGのRock030・Rock048・Planks037A・Metal063・
+ Bark012・Bark014・Fabric030・Leather026・Rope001・Moss002・Ground037・Ground048・Ground040の色と
+ 高さの画像（1K-JPG）を縮めて色を寄せたもの、落ち葉はScatteredLeaves001を1枚ずつ切り抜いて
+ 重ねたもの（CC0）。
+ ライセンスのページ https://docs.ambientcg.com/license/ が、ambientCGのすべての素材を
+ CC0 1.0 Universalで提供すると示す。
+
 Files: models/nature/*
 Copyright: 2026 SavageChieftain / Xelltis（形）
  ambientCG (ambientcg.com)（樹皮・葉・岩・板・鉄の写真）
@@ -357,7 +382,7 @@ Copyright: 2026 SavageChieftain / Xelltis（形）
  ambientCG (ambientcg.com)（樹皮・葉・岩・板・金属・革・布・漆喰・コンクリートの写真）
 License: MIT and CC0-1.0
 Comment: models/nature/・models/props/・models/settlement/・models/town/・
- models/battlefield/・models/lights/の同じ名前のモデルを、
+ models/battlefield/・models/lights/・models/outfit/の同じ名前のモデルを、
  three.jsで真上（*.top.webp）と斜め上（*.icon.webp）から背景なしに描いたもの。マップエディターで
  モデルを示すのに使う。帰属と許諾はもとのモデルと同じ（各モデルの項を参照）。
 

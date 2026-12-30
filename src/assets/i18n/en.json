@@ -228,7 +228,11 @@
       "wall_tower_flats": "Flats with balconies",
       "wall_sf_neon": "Shop block hung with neon",
       "wall_neon_bar": "Neon bar wall",
-      "ladder_up": "Ladder up"
+      "ladder_up": "Ladder up",
+      "meadow": "Flowering meadow",
+      "forest_litter": "Forest floor",
+      "dirt_track": "Dry earth road",
+      "cobble_street": "Cobbled street"
     },
     "reorder": {
       "toTop": "Move to the top",
@@ -7335,7 +7339,23 @@
         "model_roof_billboardCoffee": "Billboard (coffee)",
         "model_roof_hologram": "Sign of light",
         "model_roof_helipad": "Helipad",
-        "model_roof_garden": "Roof garden"
+        "model_roof_garden": "Roof garden",
+        "model_prop_tent": "Tent",
+        "model_prop_bedroll": "Bedroll",
+        "model_prop_woodpile": "Stack of firewood",
+        "model_prop_stump": "Stump and axe",
+        "model_prop_fallenLog": "Fallen log",
+        "model_prop_noticeBoard": "Notice board",
+        "model_prop_gravestone": "Grave",
+        "model_prop_rowboat": "Rowing boat",
+        "model_prop_throne": "Throne",
+        "model_prop_banquetTable": "Banquet table",
+        "model_prop_cage": "Iron cage",
+        "model_prop_treasurePile": "Heap of treasure",
+        "model_prop_rugMedallion": "Flowered rug",
+        "model_prop_redCarpet": "Red carpet",
+        "model_prop_fallenLeaves": "Fallen leaves",
+        "model_prop_floorCracks": "Cracked floor"
       },
       "shelf": {
         "search": "Search the shelf",
@@ -7345,7 +7365,7 @@
         "of_wall": "Walls, fences",
         "of_block": "Blocks",
         "of_light": "Lights",
-        "of_plant": "Plants",
+        "of_plant": "Bushes, crops",
         "of_rock": "Rocks, hills",
         "of_furniture": "Furniture",
         "of_storage": "Boxes, shelves",
@@ -7383,7 +7403,20 @@
         "opened": "Opened {{thing}}",
         "wrecked": "Broken {{thing}}",
         "stone_stairsUp": "Stairs up",
-        "stone_stairsDown": "Stairs down"
+        "stone_stairsDown": "Stairs down",
+        "of_laid": "Rugs, on floors",
+        "of_grave": "Graves, bones",
+        "of_camp": "Camp, travel",
+        "of_tree": "Trees"
+      },
+      "floors": {
+        "of_all": "All",
+        "of_ground": "Ground",
+        "of_water": "Water, ice, lava",
+        "of_stone": "Stone, brick",
+        "of_indoor": "Boards, indoors",
+        "of_modern": "Town, future",
+        "of_room": "Room's pictures"
       },
       "things": {
         "count": "{{count}} things",

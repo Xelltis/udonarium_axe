@@ -228,7 +228,11 @@
       "wall_tower_flats": "帶陽台的公寓樓",
       "wall_sf_neon": "掛霓虹招牌的商住樓",
       "wall_neon_bar": "霓虹酒吧的牆",
-      "ladder_up": "上行梯子"
+      "ladder_up": "上行梯子",
+      "meadow": "開花的草地",
+      "forest_litter": "落葉林地",
+      "dirt_track": "乾土路",
+      "cobble_street": "卵石街道"
     },
     "reorder": {
       "toTop": "移到最上面",
@@ -7335,7 +7339,23 @@
         "model_roof_billboardCoffee": "招牌（咖啡）",
         "model_roof_hologram": "發光招牌",
         "model_roof_helipad": "直升機停機坪",
-        "model_roof_garden": "屋頂花園"
+        "model_roof_garden": "屋頂花園",
+        "model_prop_tent": "帳篷",
+        "model_prop_bedroll": "睡袋",
+        "model_prop_woodpile": "柴堆",
+        "model_prop_stump": "樹樁與斧頭",
+        "model_prop_fallenLog": "倒木",
+        "model_prop_noticeBoard": "告示板",
+        "model_prop_gravestone": "墳墓",
+        "model_prop_rowboat": "小船",
+        "model_prop_throne": "王座",
+        "model_prop_banquetTable": "宴會長桌",
+        "model_prop_cage": "鐵籠",
+        "model_prop_treasurePile": "財寶堆",
+        "model_prop_rugMedallion": "花紋地毯",
+        "model_prop_redCarpet": "紅地毯",
+        "model_prop_fallenLeaves": "落葉",
+        "model_prop_floorCracks": "地面裂縫"
       },
       "shelf": {
         "search": "搜尋素材",
@@ -7345,7 +7365,7 @@
         "of_wall": "牆·柵欄",
         "of_block": "方塊",
         "of_light": "燈光",
-        "of_plant": "草木",
+        "of_plant": "灌木·作物",
         "of_rock": "岩石·山",
         "of_furniture": "家具",
         "of_storage": "箱子·架子",
@@ -7383,7 +7403,20 @@
         "opened": "打開的{{thing}}",
         "wrecked": "損壞的{{thing}}",
         "stone_stairsUp": "上行樓梯",
-        "stone_stairsDown": "下行樓梯"
+        "stone_stairsDown": "下行樓梯",
+        "of_laid": "地毯·地面裝飾",
+        "of_grave": "墓地·骸骨",
+        "of_camp": "野營·旅行",
+        "of_tree": "樹木"
+      },
+      "floors": {
+        "of_all": "全部",
+        "of_ground": "地面",
+        "of_water": "水·冰·熔岩",
+        "of_stone": "石·磚",
+        "of_indoor": "木板·室內",
+        "of_modern": "街道·近未來",
+        "of_room": "房間的圖片"
       },
       "things": {
         "count": "{{count}}個",
