@@ -1,3 +1,43 @@
+## [1.99.0](https://github.com/Xelltis/udonarium_axe/compare/v1.98.1...v1.99.0) (2026-12-30)
+
+### ✨ Features
+
+* **chat:** lay the window of palettes out anew and give it a box of its own ([ecf9516](https://github.com/Xelltis/udonarium_axe/commit/ecf9516bebd1b053253307489f15fcf79c0e283f))
+* **chat:** put the palettes in an order of the reader's own, and let one out by its name ([c3d4fc1](https://github.com/Xelltis/udonarium_axe/commit/c3d4fc1ba1eccee00c314064176bc7ade6fb2f06))
+* **chat:** rewrite the open tab of a palette alone, find words in it, and mend one line in place ([6a19632](https://github.com/Xelltis/udonarium_axe/commit/6a19632321da01bf0e5c33edd127e7ad5413aa71))
+* **dungeon-generator:** add the illegal bar a hundred years on, in the light of a city of neon ([77ee73d](https://github.com/Xelltis/udonarium_axe/commit/77ee73d922507fa83131741fae98e08968b081e7))
+* **lobby:** lay the connection panel out by what it is opened for ([0393029](https://github.com/Xelltis/udonarium_axe/commit/0393029e7a135d96626df11de16a6c31f1c33b8d))
+* **tabletop:** stand the lights that burn with a fire as 3D models of their pictures ([21793a3](https://github.com/Xelltis/udonarium_axe/commit/21793a325163889fce2494845fb602cba056864d))
+
+### 🐛 Bug Fixes
+
+* **chat:** keep which colour is spoken in on each speaker rather than on the box ([f159fc0](https://github.com/Xelltis/udonarium_axe/commit/f159fc00f5c0e7c3e76400e446ba58374e3d5e2e))
+* **dice:** throw more than 200 dice in parts, and add them all up ([a010664](https://github.com/Xelltis/udonarium_axe/commit/a0106642925f0d1b62ad0078f7274bdb38cbf494))
+* **panels:** open a select's list beside it in a window of its own ([c9b70dc](https://github.com/Xelltis/udonarium_axe/commit/c9b70dc24ecd091df71927be29e0ea27504ad685))
+* **room:** leave a table opened from a save out of a room joined ([c109cf8](https://github.com/Xelltis/udonarium_axe/commit/c109cf8c76f7ac1c174b4fbf69bfd3672a3768e2)), closes [#309](https://github.com/Xelltis/udonarium_axe/issues/309)
+
+### 📝 Documentation
+
+* **website:** tell of the fires in 3D, the new bar and the table left behind in the v1.99.0 notes ([88cd92c](https://github.com/Xelltis/udonarium_axe/commit/88cd92c09d24d69570e719ae8038790ec0902cb4))
+* **website:** tell of the lists put right in the release notes of v1.99.0 ([405a533](https://github.com/Xelltis/udonarium_axe/commit/405a533e6b94e735e66e08d8f03baa474b9d3b58))
+* **website:** tell of the new palettes and connection panel, with the notes of v1.99.0 ([83a84c7](https://github.com/Xelltis/udonarium_axe/commit/83a84c765f2296a9aac9ef6acfef15a8ee2be41b))
+
+### ✅ Tests
+
+* **e2e:** find the help of the dice bot by its id, and take a seat under a chat on a low screen ([4a17604](https://github.com/Xelltis/udonarium_axe/commit/4a17604de356ae1b53385d0b1e71c91cc95d6cf5))
+* **e2e:** have the player who read tables in add them to the room as the question lets them ([4e824e6](https://github.com/Xelltis/udonarium_axe/commit/4e824e69a42f7f21f2901491a802029122598753))
+* **e2e:** let go of the piece of an offline table once it is seen to follow ([3c5c9a0](https://github.com/Xelltis/udonarium_axe/commit/3c5c9a0152acad1d8de17c476f1e6d3a27ea7a4a))
+* **media:** wait for the library to hear of a sound read before counting what looks through it ([1bfae30](https://github.com/Xelltis/udonarium_axe/commit/1bfae30fa3a36e7644ff44ce0675dd8f99f1bd40))
+* **server:** count the terrain made over the terrain of the first board ([2a2a254](https://github.com/Xelltis/udonarium_axe/commit/2a2a254b81a245f94a1b9ca6f3ff0d360461211f))
+* **visual:** renew the pictures the entry to report a bug lengthened the menu of ([6ea39d5](https://github.com/Xelltis/udonarium_axe/commit/6ea39d51bd25e08aeca05b8ed5f025718eb647a3))
+* **visual:** take the pictures anew with the entry to report a bug in the menu ([0954b2e](https://github.com/Xelltis/udonarium_axe/commit/0954b2e73f041c8dc3d7b8d61d3a2a6541306065))
+* **visual:** take the pictures of the bar anew with the entry to report a bug in the menu ([4bd6aab](https://github.com/Xelltis/udonarium_axe/commit/4bd6aaba25e757c5433148247c5cec5fe638fcff))
+
+### 🧹 Chore
+
+* **deps:** bump @ng-select/ng-select ([6951c5b](https://github.com/Xelltis/udonarium_axe/commit/6951c5b28ffae3a62406106baffa4753a68f4c09))
+* **deps:** take the fixed minimatch and ua-parser-js in ([0619d79](https://github.com/Xelltis/udonarium_axe/commit/0619d7913e01eba070534fc05897c7114d073981))
+
 ## [1.98.1](https://github.com/Xelltis/udonarium_axe/compare/v1.98.0...v1.98.1) (2026-12-29)
 
 ### 🐛 Bug Fixes
