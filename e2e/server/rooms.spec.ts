@@ -7,6 +7,7 @@ import {
   createRoom,
   expect,
   expectInRoom,
+  inviteLinkShown,
   joinRoom,
   leaveAll,
   loginFor,
@@ -18,21 +19,41 @@ import {
   Seat,
   serverRole,
   test,
+  unfoldInPeerMenu,
   uniqueName,
 } from './room-server';
 
-/** A room save holding one square table of the given cells, named as a prepared one is. */
-function roomZip(width: number, height: number): string {
+const named = (name: string) => `<data name="common"><data name="name">${name}</data><data name="size">1</data></data>`;
+
+/** One of each of the things a table is played with, as a room save holds them, by the element that stands for one on the page. */
+const THINGS: Readonly<Record<string, string>> = {
+  card: `<card><data name="card">${named('札')}</data></card>`,
+  'game-character': `<character><data name="character">${named('前回のコマ')}</data></character>`,
+  'dice-symbol': `<dice-symbol><data name="dice-symbol">${named('ダイス')}</data></dice-symbol>`,
+  'light-source': `<light-source><data name="light-source">${named('明かり')}</data></light-source>`,
+  'text-note': `<text-note><data name="text-note">${named('覚え書き')}</data></text-note>`,
+};
+const ONE_OF_EACH = Object.fromEntries(Object.keys(THINGS).map((element) => [element, 1]));
+
+/** How many of each kind of {@link THINGS} stand on the seat's page. */
+const thingsOn = (seat: Seat) =>
+  seat.page.evaluate(
+    (elements) => Object.fromEntries(elements.map((one) => [one, document.querySelectorAll(one).length])),
+    Object.keys(THINGS)
+  );
+
+/** A room save holding one square table of the given cells, named as a prepared one is, and what is to stand on it. */
+function roomZip(width: number, height: number, things: string): string {
   const xml =
     '<room>' +
     `<game-table name="準備した卓" width="${width}" height="${height}" gridSize="50" gridType="0" ` +
     'imageIdentifier="" backgroundImageIdentifier="" selected="true"></game-table>' +
-    '</room>';
+    `${things}</room>`;
   return Buffer.from(zipSync({ 'data.xml': strToU8(xml) })).toString('base64');
 }
 
 /** Reads a room save in on the page by dropping it on the table, and waits until its table is in view. */
-async function readRoomIn(seat: Seat, width: number, height: number): Promise<void> {
+async function readRoomIn(seat: Seat, width: number, height: number, things: object = {}): Promise<void> {
   await seat.page.evaluate(
     (zip) => {
       const bytes = Uint8Array.from(atob(zip), (char) => char.charCodeAt(0));
@@ -41,7 +62,7 @@ async function readRoomIn(seat: Seat, width: number, height: number): Promise<vo
       const drop = { bubbles: true, cancelable: true, clientX: 400, clientY: 400, dataTransfer: carried };
       document.body.dispatchEvent(new DragEvent('drop', drop));
     },
-    roomZip(width, height)
+    roomZip(width, height, Object.values(things).join(''))
   );
   await expect.poll(() => boardOf(seat), { timeout: 20_000 }).toEqual({ widthPx: width * 50, depthPx: height * 50 });
 }
@@ -64,9 +85,27 @@ async function talkThrough(first: Seat, second: Seat): Promise<void> {
   }
 }
 
+/** Presses the lobby's button for a room, and leaves what it asks unanswered. */
+async function askToJoin(page: Page, name: string): Promise<void> {
+  await reloadLobby(page);
+  await page.locator('lobby tr', { hasText: name }).getByRole('button', { name: '接続' }).click();
+}
+
+/** Has the GM take the room down from inside it, and waits until every seat given heard. */
+async function deleteRoomFromInside(gm: Seat, ...seats: Seat[]): Promise<void> {
+  await unfoldInPeerMenu(gm.page, 'settings');
+  await gm.page.getByTestId('peer-menu-delete-room').click();
+  await gm.page.getByRole('button', { name: '削除する' }).click();
+  for (const seat of [gm, ...seats]) {
+    await expect
+      .poll(() => chatTabText(seat.page, 'システム'), { timeout: 15_000 })
+      .toContain('部屋のGMか、部屋のサーバーの運営者が部屋を削除しました');
+  }
+}
+
 /** The role picker the GM's peer menu shows for the peer of this name. */
 const rolePickerFor = (page: Page, name: string) =>
-  page.locator('peer-menu div.border-t', { hasText: name }).locator('select');
+  page.getByTestId('peer-menu-row').filter({ hasText: name }).locator('select');
 
 test.describe('rooms and roles on the room server', () => {
   test('a logged-in user becomes GM of the room they make, and the server decides the PL and guest roles too', async ({
@@ -126,6 +165,7 @@ test.describe('rooms and roles on the room server', () => {
     await joinRoom(pl.page, room);
     expect(await serverRole(pl.page)).toBe('PL');
 
+    await unfoldInPeerMenu(pl.page, 'edit-self');
     await pl.page.getByTestId('peer-menu-watch').click();
     await expect(roleShown(pl.page)).toHaveText('見学', { timeout: 10_000 });
     await expect(rolePickerFor(gm.page, 'PLさん')).toHaveValue(/guest/, { timeout: 10_000 });
@@ -135,6 +175,7 @@ test.describe('rooms and roles on the room server', () => {
     await joinRoom(pl.page, room);
     await expect(roleShown(pl.page)).toHaveText('見学', { timeout: 20_000 });
 
+    await unfoldInPeerMenu(pl.page, 'edit-self');
     await pl.page.getByTestId('peer-menu-kept-role').click();
     await expect(roleShown(pl.page)).toHaveText('PL', { timeout: 10_000 });
     await expect(rolePickerFor(gm.page, 'PLさん')).toHaveValue(/pl/, { timeout: 10_000 });
@@ -146,8 +187,7 @@ test.describe('rooms and roles on the room server', () => {
     const room = uniqueName('招待の卓');
     await createRoom(gm.page, room);
 
-    const link = gm.page.locator('peer-menu input[readonly]').first();
-    await expect(gm.page.getByTestId('peer-menu-invite-expires')).toBeVisible({ timeout: 10_000 });
+    const link = await inviteLinkShown(gm.page);
     const playerLink = await link.inputValue();
     await gm.page.getByTestId('peer-menu-invite-role-gm').click();
     // Until the server signs the GM's invitation, the link carries none at all, which lets anybody in
@@ -173,11 +213,8 @@ test.describe('rooms and roles on the room server', () => {
     const gm = await openSeat(browser, roomServer, 'GMさん');
     const room = uniqueName('聞く卓');
     await createRoom(gm.page, room);
-    await expect(gm.page.getByTestId('peer-menu-invite-expires')).toBeVisible({ timeout: 10_000 });
-    const invitation = (await gm.page.locator('peer-menu input[readonly]').first().inputValue()).replace(
-      /^https?:\/\/[^/]+\//,
-      `${roomServer.appUrl}/`
-    );
+    const link = await inviteLinkShown(gm.page);
+    const invitation = (await link.inputValue()).replace(/^https?:\/\/[^/]+\//, `${roomServer.appUrl}/`);
 
     const guest = await openSeat(browser, roomServer, '見学さん', null, invitation);
     await expect(guest.page.getByTestId('invite-join')).toContainText('PL・GMとして入るには', { timeout: 30_000 });
@@ -315,8 +352,7 @@ test.describe('joining a room whose table was read from a save', () => {
     const room = uniqueName('招待で読んだ卓');
     await readRoomIn(gm, 12, 9);
     await createRoom(gm.page, room);
-    await expect(gm.page.getByTestId('peer-menu-invite-expires')).toBeVisible({ timeout: 10_000 });
-    const link = await gm.page.locator('peer-menu input[readonly]').first().inputValue();
+    const link = await (await inviteLinkShown(gm.page)).inputValue();
     const invitation = link.replace(/^https?:\/\/[^/]+\//, `${roomServer.appUrl}/`);
 
     const pl = await openSeat(browser, roomServer, 'PLさん', loginFor(roomServer, 'PLさん'), invitation);
@@ -332,8 +368,69 @@ test.describe('joining a room whose table was read from a save', () => {
   });
 
   /**
-   * A player who has read in tables of their own, choosing a table more often than the GM did, comes in
-   * with them; the room's choice of table stays the GM's for everyone. Each table read in is of a width
+   * The table everybody played on last time, opened on a player's page as on the GM's, is not the
+   * player's to bring: each thing on it would stand in the room twice, whatever its kind.
+   */
+  test('a player whose page holds the very table the GM read in comes in without it, but for what they pick of it', async ({
+    browser,
+    roomServer,
+  }) => {
+    const gm = await openSeat(browser, roomServer, 'GMさん');
+    const room = uniqueName('前回の続き');
+    await readRoomIn(gm, 12, 9, THINGS);
+    await createRoom(gm.page, room);
+    await expect.poll(() => thingsOn(gm)).toEqual(ONE_OF_EACH);
+
+    const pl = await openSeat(browser, roomServer, 'PLさん');
+    await readRoomIn(pl, 12, 9, THINGS);
+    await askToJoin(pl.page, room);
+    await pl.page.getByTestId('table-entry-go').click();
+    await expectInRoom(pl.page, room);
+    await talkThrough(pl, gm);
+    for (const seat of [gm, pl]) await expect.poll(() => thingsOn(seat), { timeout: 20_000 }).toEqual(ONE_OF_EACH);
+
+    const other = await openSeat(browser, roomServer, '持ち込む人');
+    await readRoomIn(other, 12, 9, THINGS);
+    await askToJoin(other.page, room);
+    await other.page.getByTestId('table-entry-pick').check();
+    await other.page.getByTestId('tick-group-card').getByRole('checkbox').first().check();
+    await other.page.getByTestId('table-entry-go').click();
+    await expectInRoom(other.page, room);
+    for (const seat of [gm, other]) {
+      await expect.poll(() => thingsOn(seat), { timeout: 20_000 }).toEqual({ ...ONE_OF_EACH, card: 2 });
+    }
+    await leaveAll(gm, pl, other);
+  });
+
+  test('what a closed room left on a page stays out of the next room the page goes into', async ({
+    browser,
+    roomServer,
+  }) => {
+    const gm = await openSeat(browser, roomServer, 'GMさん');
+    const pl = await openSeat(browser, roomServer, 'PLさん');
+    const [last, next] = [uniqueName('前の部屋'), uniqueName('次の部屋')];
+    await readRoomIn(gm, 12, 9, THINGS);
+    await createRoom(gm.page, last);
+    await joinRoom(pl.page, last);
+    await expect.poll(() => thingsOn(pl), { timeout: 20_000 }).toEqual(ONE_OF_EACH);
+
+    const other = await openSeat(browser, roomServer, '次のGM');
+    await readRoomIn(other, 12, 9, THINGS);
+    await createRoom(other.page, next);
+    await deleteRoomFromInside(gm, pl);
+    await expect.poll(() => thingsOn(pl)).toEqual(ONE_OF_EACH);
+
+    await joinRoom(pl.page, next);
+    // The notices' tab, read above, has nowhere to write.
+    await chatTabText(pl.page, 'メイン');
+    await talkThrough(pl, other);
+    for (const seat of [other, pl]) await expect.poll(() => thingsOn(seat), { timeout: 20_000 }).toEqual(ONE_OF_EACH);
+    await leaveAll(gm, pl, other);
+  });
+
+  /**
+   * A player who has read in tables of their own, choosing a table more often than the GM did, adds them
+   * to the room on coming in; the room's choice of table stays the GM's for everyone. Each table read in is of a width
    * the one before is not, so each read is seen through before the next and before the player joins.
    */
   test('a player whose page chose its own tables more often than the GM still sees the GM’s table, as the GM does', async ({
@@ -347,7 +444,11 @@ test.describe('joining a room whose table was read from a save', () => {
     for (const width of [10, 11, 10]) await readRoomIn(pl, width, 8);
 
     await createRoom(gm.page, room);
-    await joinRoom(pl.page, room);
+    await askToJoin(pl.page, room);
+    await pl.page.getByTestId('table-entry-pick').check();
+    await pl.page.getByTestId('tick-group-table').getByRole('checkbox').first().check();
+    await pl.page.getByTestId('table-entry-go').click();
+    await expectInRoom(pl.page, room);
     await expect.poll(() => boardOf(pl), { timeout: 20_000 }).toEqual({ widthPx: 600, depthPx: 450 });
     await talkThrough(pl, gm);
 
@@ -366,16 +467,10 @@ test.describe('deleting a room', () => {
     const room = uniqueName('中から削除');
     await createRoom(gm.page, room);
     await joinRoom(pl.page, room);
+    await unfoldInPeerMenu(pl.page, 'settings');
     await expect(pl.page.getByTestId('peer-menu-delete-room')).toHaveCount(0);
 
-    await gm.page.getByTestId('peer-menu-delete-room').click();
-    await gm.page.getByRole('button', { name: '削除する' }).click();
-
-    for (const seat of [gm, pl]) {
-      await expect
-        .poll(() => chatTabText(seat.page, 'システム'), { timeout: 15_000 })
-        .toContain('部屋のGMか、部屋のサーバーの運営者が部屋を削除しました');
-    }
+    await deleteRoomFromInside(gm, pl);
     await reloadLobby(pl.page);
     await expect(pl.page.locator('lobby tr', { hasText: room })).toHaveCount(0);
     await leaveAll(gm, pl);

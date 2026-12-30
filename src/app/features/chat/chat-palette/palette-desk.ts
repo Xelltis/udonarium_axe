@@ -2,11 +2,13 @@ import { computed, inject, signal } from '@angular/core';
 import { PieceNameService } from '@axe/application/character/piece-name.service';
 import type { ChatPaletteState } from '@axe/application/chat/chat-palette-registry.service';
 import { ChatSpeakerService } from '@axe/application/chat/chat-speaker.service';
+import { PaletteOrderService } from '@axe/application/chat/palette-order.service';
 import { DisclosureService } from '@axe/application/permission/disclosure.service';
 import { RolePermissionService } from '@axe/application/permission/role-permission.service';
 import { ObjectChangeService } from '@axe/application/sync/object-change.service';
 import { ConcealmentService } from '@axe/application/tabletop/concealment.service';
 import { ObjectStore } from '@axe/core/sync/object-store';
+import { clamp } from '@axe/core/util/clamp';
 import { GameCharacter } from '@axe/domain/character/game-character';
 import { isOwnedByUser } from '@axe/domain/character/owned-characters';
 import { crowdOf, type PaletteCrowd } from '@axe/domain/chat/palette-crowd';
@@ -45,7 +47,9 @@ export class PaletteDesk {
   private readonly concealment = inject(ConcealmentService);
   private readonly names = inject(PieceNameService);
   private readonly rolePermission = inject(RolePermissionService);
+  private readonly order = inject(PaletteOrderService);
 
+  /** The pieces whose palettes are out, as they were got out. */
   private readonly held = signal<readonly string[]>([]);
   private readonly turnedTo = signal('');
 
@@ -69,11 +73,21 @@ export class PaletteDesk {
     );
   }
 
-  /** The pieces whose palettes are out, in the order they were, each with the others of its kind. */
+  /** The same pieces in the order the reader has palettes stand in, those never put in order after the rest. */
+  private readonly standing = computed<readonly string[]>(() => {
+    this.objectChange.collectionOf(GameCharacter.aliasName)();
+    return this.order.arrange(this.held(), (identifier) => {
+      this.objectChange.fieldsVersionOf(identifier)();
+      const piece = this.objectStore.get(identifier);
+      return piece instanceof GameCharacter ? piece.name : '';
+    });
+  });
+
+  /** The pieces whose palettes are out, in the order they stand in, each with the others of its kind. */
   readonly pieces = computed<GameCharacter[]>(() => {
     this.objectChange.collectionOf(GameCharacter.aliasName)();
     this.objectChange.trackMyCursor();
-    return this.held().flatMap((identifier) => {
+    return this.standing().flatMap((identifier) => {
       this.objectChange.fieldsVersionOf(identifier)();
       const piece = this.objectStore.get(identifier);
       if (!(piece instanceof GameCharacter) || piece.location.name === 'graveyard') return [];
@@ -84,14 +98,14 @@ export class PaletteDesk {
   /** The piece turned to, or null while no palette is out. One gone gives way to the next, or else the one before. */
   readonly current = computed<GameCharacter | null>(() => {
     const pieces = this.pieces();
-    const held = this.held();
-    const at = held.indexOf(this.turnedTo());
-    const order = pieces.map((piece) => held.indexOf(piece.identifier));
+    const standing = this.standing();
+    const at = standing.indexOf(this.turnedTo());
+    const order = pieces.map((piece) => standing.indexOf(piece.identifier));
     const next = order.findIndex((place) => place >= at);
     return pieces.at(at < 0 ? 0 : next) ?? null;
   });
 
-  /** What is out, in the order it was got out: each piece, or the crowd it is one of. */
+  /** What is out, in the order it stands in: each piece, or the crowd it is one of. */
   readonly out = computed<PaletteOut[]>(() => {
     const out: PaletteOut[] = [];
     const current = this.current();
@@ -219,6 +233,31 @@ export class PaletteDesk {
       this.turnedTo.set((out[at + 1] ?? out[at - 1])?.piece.identifier ?? '');
     }
     this.held.update((held) => held.filter((one) => !gone.has(one)));
+  }
+
+  /**
+   * Has what is out stand at a place among the rest, counted with it out of the way, and keeps the order for
+   * wherever palettes stand and the next time. A crowd is moved as one.
+   */
+  moveTo({ piece }: PaletteOut, at: number): void {
+    const out = this.out();
+    const moved = out.find((one) => holds(one, piece));
+    if (!moved) return;
+    const rest = out.filter((one) => one !== moved);
+    rest.splice(clamp(at, 0, rest.length), 0, moved);
+    const pieces = rest.flatMap((one) => one.crowd?.members.map((member) => member.piece) ?? [one.piece]);
+    const identifiers = pieces.map(({ identifier }) => identifier);
+    // Pieces of one name are told apart by nothing but how they were got out.
+    this.held.update((held) => [...identifiers, ...held.filter((one) => !identifiers.includes(one))]);
+    this.order.keep(pieces.map(({ name }) => name));
+  }
+
+  /** Takes in what stood in another window, at a place among what is out here, and turns to it. False where it may not. */
+  takeIn({ piece }: PaletteOut, at: number): boolean {
+    if (!this.open(piece.identifier)) return false;
+    const taken = this.turned();
+    if (taken) this.moveTo(taken, at);
+    return true;
   }
 
   /** Puts away every palette but one, with those of its crowd, and turns to it. */

@@ -328,6 +328,11 @@ export class GameCharacter extends OwnedTabletopObject {
   /** The bubble each colour is shown on, per theme. An empty entry is worked out instead. */
   @SyncVar() chatBubbleLight: string[] = [...DEFAULT_CHAT_BUBBLE_CODES];
   @SyncVar() chatBubbleDark: string[] = [...DEFAULT_CHAT_BUBBLE_CODES];
+  /**
+   * Which of the three the piece speaks in, from 0, kept on it as the portrait it is shown by is: wherever its lines
+   * are written, and whoever else is spoken as from there. Read it through `chatColorSlotOf`.
+   */
+  @SyncVar() chatColorSlot: number = 0;
   @SyncVar() overViewDataTags: string[] = [];
   /**
    * How each of the character's portraits sits in a cut-in's portrait slot, as

@@ -31,6 +31,8 @@ describe('NgSelectWindowDirective', () => {
   });
 
   afterEach(() => {
+    vi.unstubAllGlobals();
+    vi.restoreAllMocks();
     for (const panel of document.querySelectorAll('.ng-dropdown-panel')) panel.remove();
   });
 
@@ -78,5 +80,41 @@ describe('NgSelectWindowDirective', () => {
 
     expect(paper.querySelector('.ng-dropdown-panel')).not.toBeNull();
     fixture.destroy();
+  });
+
+  describe('beside the select', () => {
+    /** Where a list opened under a select standing at 40, 60 of its window is put. */
+    async function placeOfList(select: NgSelectComponent, fixture: ReturnType<typeof render>['fixture']) {
+      const field = fixture.nativeElement.querySelector('.ng-select-container') as HTMLElement;
+      vi.spyOn(field, 'getBoundingClientRect').mockReturnValue(new DOMRect(40, 60, 120, 20));
+      select.dropdownPosition.set('bottom');
+      select.open();
+      fixture.detectChanges();
+      await fixture.whenStable();
+      const pane = field.ownerDocument.querySelector<HTMLElement>('.cdk-overlay-pane')!;
+      return { left: pane.style.left, top: pane.style.top };
+    }
+
+    it('puts the list under a select of the main window', async () => {
+      const { fixture, select } = render();
+
+      expect(await placeOfList(select, fixture)).toEqual({ left: '40px', top: '80px' });
+      fixture.destroy();
+    });
+
+    it('puts it under one made by another window, whose elements are none of this window’s, each time it opens', async () => {
+      const { fixture, select } = render();
+      paper.body.appendChild(fixture.nativeElement);
+      vi.stubGlobal('Element', class {});
+
+      expect(await placeOfList(select, fixture)).toEqual({ left: '40px', top: '80px' });
+
+      select.close();
+      fixture.detectChanges();
+      await fixture.whenStable();
+
+      expect(await placeOfList(select, fixture)).toEqual({ left: '40px', top: '80px' });
+      fixture.destroy();
+    });
   });
 });

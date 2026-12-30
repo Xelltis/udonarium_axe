@@ -1,4 +1,4 @@
-import { DestroyRef, inject, Injectable } from '@angular/core';
+import { DestroyRef, effect, inject, Injectable } from '@angular/core';
 import { ChatPreferencesService } from '@axe/application/chat/chat-preferences.service';
 import { ObjectChangeService } from '@axe/application/sync/object-change.service';
 import { ObjectStore } from '@axe/core/sync/object-store';
@@ -19,6 +19,7 @@ export class ChatSettingsEventHandlerService {
 
   constructor() {
     this.restoreColors();
+    effect(() => this.keepColorSlot(this.preferences.colorSlot()));
     this.restoreDisplay();
     for (const tab of this.chatTabList.chatTabs) this.restoreTab(tab);
 
@@ -42,7 +43,14 @@ export class ChatSettingsEventHandlerService {
     if (cursor) this.preferences.setColors(cursor.chatColorCode);
   }
 
+  /** Has the cursor hold which of its colours this seat speaks in, for whatever is said as it to go out in. */
+  private keepColorSlot(slot: number): void {
+    const cursor = PeerCursor.myCursor;
+    if (cursor) cursor.chatColorSlot = slot;
+  }
+
   private restoreColors(): void {
+    this.keepColorSlot(this.preferences.colorSlot());
     const stored = this.preferences.colors();
     const cursor = PeerCursor.myCursor;
     if (!stored || !cursor) return;

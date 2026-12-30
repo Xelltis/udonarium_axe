@@ -1,4 +1,5 @@
 import { TestBed } from '@angular/core/testing';
+import { HeldTableService } from '@axe/application/file/held-table.service';
 import { SaveDataService } from '@axe/application/file/save-data.service';
 import { StartRoomService } from '@axe/application/file/start-room.service';
 import { JukeboxEngineService } from '@axe/application/media/jukebox-engine.service';
@@ -8,7 +9,7 @@ import { TabletopActionService } from '@axe/application/tabletop/tabletop-action
 import { FIRST_TABLE, FIRST_TABLE_SELECTER } from '@axe/application/tabletop/tabletop-default-setup';
 import { ConfirmService } from '@axe/application/ui/confirm.service';
 import { SnackbarService } from '@axe/application/ui/snackbar.service';
-import { selectGameTable$ } from '@axe/core/event/domain-events';
+import { roomReplaced$, selectGameTable$ } from '@axe/core/event/domain-events';
 import { Network } from '@axe/core/network/network';
 import { setNetworkIsolated } from '@axe/core/network/network-isolation';
 import { AudioFile } from '@axe/core/storage/audio-file';
@@ -18,13 +19,16 @@ import { ImageFile } from '@axe/core/storage/image-file';
 import { ImageStorage } from '@axe/core/storage/image-storage';
 import { StartRoomStore } from '@axe/core/storage/start-room-store';
 import { ObjectStore } from '@axe/core/sync/object-store';
+import { Card } from '@axe/domain/card/card';
 import { CharacterTemplateFactory } from '@axe/domain/character/character-template-factory';
 import { GameCharacter } from '@axe/domain/character/game-character';
 import { ChatTab } from '@axe/domain/chat/chat-tab';
 import { ChatTabList } from '@axe/domain/chat/chat-tab-list';
 import { DataElement } from '@axe/domain/data/data-element';
 import { Jukebox } from '@axe/domain/media/jukebox';
+import { Config } from '@axe/domain/peer/config';
 import { PeerCursor } from '@axe/domain/peer/peer-cursor';
+import { forgetWithheldTable, isTableWithheld, markLoadedWithheld } from '@axe/domain/peer/withheld-table';
 import { GameTable } from '@axe/domain/tabletop/game-table';
 import { TableSelecter } from '@axe/domain/tabletop/table-selecter';
 import { TEST_PROVIDERS } from '@axe/testing/test-providers';
@@ -307,7 +311,7 @@ describe('StartRoomService', () => {
       await service.prepare('');
       await service.loadPending();
       ask.mockImplementation(async () => {
-        service.putAwayForJoin();
+        service.putAwayForJoin('room-id');
         return true;
       });
 
@@ -320,7 +324,7 @@ describe('StartRoomService', () => {
     it('stops keeping the room where a join began and ended while it was being kept, with no start room out', async () => {
       kept = new Blob(['older']);
       ask.mockImplementation(async () => {
-        service.putAwayForJoin()(false);
+        service.putAwayForJoin('room-id')(false);
         return true;
       });
 
@@ -330,7 +334,7 @@ describe('StartRoomService', () => {
     });
 
     it('keeps nothing while any join is under way, a start room out or not', async () => {
-      service.putAwayForJoin();
+      service.putAwayForJoin('room-id');
 
       expect(await service.keepCurrent()).toBe(false);
 
@@ -437,7 +441,7 @@ describe('StartRoomService', () => {
     it('takes the table back to how the page set it out and drops what the start room brought, setting out no sample in its place', async () => {
       await setOut();
 
-      service.putAwayForJoin();
+      service.putAwayForJoin('room-id');
 
       expect(ObjectStore.instance.get('brought-piece')).toBeNull();
       expect(droppedPictures).toHaveBeenCalledWith('brought-picture');
@@ -449,7 +453,7 @@ describe('StartRoomService', () => {
       await setOut();
       vi.spyOn(Network, 'peerContexts', 'get').mockReturnValue([]);
 
-      service.putAwayForJoin()(true);
+      service.putAwayForJoin('room-id')(true);
 
       expect(sample).toHaveBeenCalledTimes(1);
     });
@@ -458,8 +462,8 @@ describe('StartRoomService', () => {
       await setOut();
       vi.spyOn(Network, 'peerContexts', 'get').mockReturnValue([{ peerId: 'other' }] as never);
 
-      service.putAwayForJoin()(true);
-      service.putAwayForJoin();
+      service.putAwayForJoin('room-id')(true);
+      service.putAwayForJoin('room-id');
 
       expect(sample).not.toHaveBeenCalled();
       expect(load).toHaveBeenCalledTimes(1);
@@ -467,7 +471,7 @@ describe('StartRoomService', () => {
 
     it('sets the kept start room out again when the join comes to nothing, and says so', async () => {
       await setOut();
-      const joined = service.putAwayForJoin();
+      const joined = service.putAwayForJoin('room-id');
       expect(ObjectStore.instance.get('brought-piece')).toBeNull();
 
       joined(false);
@@ -479,13 +483,13 @@ describe('StartRoomService', () => {
       expect(shown).toHaveBeenCalledWith(
         '部屋に入れなかったので、開始時の部屋を読み込み直しました。保存していない変更は戻っていません。'
       );
-      service.putAwayForJoin();
+      service.putAwayForJoin('room-id');
       expect(sample).not.toHaveBeenCalled();
     });
 
     it('says so, and sets the sample out, where the kept start room cannot be set out again', async () => {
       await setOut();
-      const joined = service.putAwayForJoin();
+      const joined = service.putAwayForJoin('room-id');
       load.mockResolvedValue({ dataRead: false, images: [], audios: [] });
 
       joined(false);
@@ -497,7 +501,7 @@ describe('StartRoomService', () => {
 
     it('says so where the kept start room is gone by the time the join comes to nothing', async () => {
       await setOut();
-      const joined = service.putAwayForJoin();
+      const joined = service.putAwayForJoin('room-id');
       kept = null;
 
       joined(false);
@@ -510,7 +514,7 @@ describe('StartRoomService', () => {
 
     it('leaves a seat going into another room, not yet open, as it is', async () => {
       await setOut();
-      const joined = service.putAwayForJoin();
+      const joined = service.putAwayForJoin('room-id');
       vi.spyOn(Network, 'requestedRoomId', 'get').mockReturnValue('another-room');
 
       joined(false);
@@ -527,7 +531,7 @@ describe('StartRoomService', () => {
 
     it('waits on a failed join that leaves the seat asked into its room, and sets the start room out again once the seat is back outside', async () => {
       await setOut();
-      const joined = service.putAwayForJoin();
+      const joined = service.putAwayForJoin('room-id');
       const requested = vi.spyOn(Network, 'requestedRoomId', 'get').mockReturnValue('failed-room');
       const self = vi.spyOn(Network, 'peerContext', 'get').mockReturnValue({ isRoom: true, isOpen: false } as never);
 
@@ -548,7 +552,7 @@ describe('StartRoomService', () => {
 
     it('lets the start room go where the network next opens into a room after a failed join', async () => {
       await setOut();
-      const joined = service.putAwayForJoin();
+      const joined = service.putAwayForJoin('room-id');
       vi.spyOn(Network, 'requestedRoomId', 'get').mockReturnValue('failed-room');
       const self = vi.spyOn(Network, 'peerContext', 'get').mockReturnValue({ isRoom: true, isOpen: false } as never);
       joined(false);
@@ -558,7 +562,7 @@ describe('StartRoomService', () => {
       await service.whenSettled();
 
       expect(load).toHaveBeenCalledTimes(1);
-      service.putAwayForJoin()(false);
+      service.putAwayForJoin('room-id')(false);
       await service.whenSettled();
       expect(load).toHaveBeenCalledTimes(1);
       expect(sample).not.toHaveBeenCalled();
@@ -566,8 +570,8 @@ describe('StartRoomService', () => {
 
     it('sets the start room out again once the last of joins made one over another comes to nothing', async () => {
       await setOut();
-      const first = service.putAwayForJoin();
-      const second = service.putAwayForJoin();
+      const first = service.putAwayForJoin('room-id');
+      const second = service.putAwayForJoin('room-id');
 
       first(false);
       await service.whenSettled();
@@ -589,7 +593,7 @@ describe('StartRoomService', () => {
           cursor.lastControlCharacterName = 'ゴブリン';
         });
 
-        service.putAwayForJoin();
+        service.putAwayForJoin('room-id');
 
         expect(cursor.lastControlImageIdentifier).toBe('');
         expect(cursor.lastControlCharacterName).toBe('');
@@ -616,14 +620,14 @@ describe('StartRoomService', () => {
 
     it('leaves a seat that went into a room meanwhile as it is, and lets the start room go', async () => {
       await setOut();
-      const joined = service.putAwayForJoin();
+      const joined = service.putAwayForJoin('room-id');
       vi.spyOn(Network, 'peerContext', 'get').mockReturnValue({ isRoom: true, isOpen: true } as never);
 
       joined(false);
       await service.whenSettled();
 
       expect(load).toHaveBeenCalledTimes(1);
-      service.putAwayForJoin()(false);
+      service.putAwayForJoin('room-id')(false);
       await service.whenSettled();
       expect(load).toHaveBeenCalledTimes(1);
       expect(sample).not.toHaveBeenCalled();
@@ -631,7 +635,7 @@ describe('StartRoomService', () => {
 
     it('keeps nothing as the start room while a join is under way, with the sample out in its place', async () => {
       await setOut();
-      service.putAwayForJoin();
+      service.putAwayForJoin('room-id');
 
       expect(await service.keepCurrent()).toBe(false);
 
@@ -645,7 +649,7 @@ describe('StartRoomService', () => {
         cursor.initialize();
       });
 
-      service.putAwayForJoin();
+      service.putAwayForJoin('room-id');
 
       expect(droppedPictures).not.toHaveBeenCalled();
       expect(ObjectStore.instance.get('seat-cursor')).not.toBeNull();
@@ -660,7 +664,7 @@ describe('StartRoomService', () => {
         jukebox.stop = stop;
       });
 
-      service.putAwayForJoin();
+      service.putAwayForJoin('room-id');
 
       expect(stop).toHaveBeenCalledTimes(1);
     });
@@ -673,7 +677,7 @@ describe('StartRoomService', () => {
       try {
         await setOut();
 
-        service.putAwayForJoin();
+        service.putAwayForJoin('room-id');
 
         expect(volume).toHaveBeenCalled();
         expect(mix).toHaveBeenCalled();
@@ -689,7 +693,7 @@ describe('StartRoomService', () => {
         TestBed.inject(ObjectChangeService) as unknown as { _networkOpen$: { emit(event: { peerId: string }): void } }
       )._networkOpen$.emit({ peerId: 'own-room-peer' });
 
-      service.putAwayForJoin();
+      service.putAwayForJoin('room-id');
 
       expect(ObjectStore.instance.get('brought-piece')).not.toBeNull();
       expect(sample).not.toHaveBeenCalled();
@@ -704,7 +708,7 @@ describe('StartRoomService', () => {
       });
       await service.loadPending();
 
-      service.putAwayForJoin();
+      service.putAwayForJoin('room-id');
 
       expect(sample).not.toHaveBeenCalled();
     });
@@ -714,7 +718,7 @@ describe('StartRoomService', () => {
 
       expect(ObjectStore.instance.get('brought-piece')).toBeNull();
       expect(droppedPictures).toHaveBeenCalledWith('brought-picture');
-      service.putAwayForJoin();
+      service.putAwayForJoin('room-id');
       expect(sample).not.toHaveBeenCalled();
     });
 
@@ -755,7 +759,7 @@ describe('StartRoomService', () => {
     });
 
     it('takes the sample and the first tabs off this page alone, marking nothing deleted, and leaves what the seat made', () => {
-      service.putAwayForJoin();
+      service.putAwayForJoin('room-id');
 
       for (const identifier of ['testCharacter_1', 'MainTab', 'SubTab']) {
         expect(ObjectStore.instance.get(identifier)).toBeNull();
@@ -769,7 +773,7 @@ describe('StartRoomService', () => {
       const main = ObjectStore.instance.get<ChatTab>('MainTab')!;
       main.addMessage({ from: 'me', name: '自分', text: '入る前の発言', timestamp: 1 });
 
-      service.putAwayForJoin()(false);
+      service.putAwayForJoin('room-id')(false);
 
       const back = ObjectStore.instance.get<ChatTab>('MainTab')!;
       expect(back.chatMessages.map((message) => message.text)).toEqual(['入る前の発言']);
@@ -782,7 +786,7 @@ describe('StartRoomService', () => {
     it('puts them back once joined into a room nobody else is in, which has nothing to hand back', () => {
       vi.spyOn(Network, 'peerContexts', 'get').mockReturnValue([]);
 
-      service.putAwayForJoin()(true);
+      service.putAwayForJoin('room-id')(true);
 
       expect(ObjectStore.instance.get('MainTab')).not.toBeNull();
       expect(ObjectStore.instance.get('testCharacter_1')).not.toBeNull();
@@ -792,7 +796,7 @@ describe('StartRoomService', () => {
       vi.spyOn(Network, 'peerContexts', 'get').mockReturnValue([]);
       vi.spyOn(Network, 'authorityPeerId', 'get').mockReturnValue('@authority');
 
-      service.putAwayForJoin()(true);
+      service.putAwayForJoin('room-id')(true);
 
       expect(ObjectStore.instance.get('MainTab')).toBeNull();
       expect(ObjectStore.instance.get('testCharacter_1')).toBeNull();
@@ -801,12 +805,90 @@ describe('StartRoomService', () => {
     it('lets them go once joined into a room somebody else is in, and puts nothing back after', () => {
       vi.spyOn(Network, 'peerContexts', 'get').mockReturnValue([{ peerId: 'other' }] as never);
 
-      service.putAwayForJoin()(true);
-      service.putAwayForJoin()(false);
+      service.putAwayForJoin('room-id')(true);
+      service.putAwayForJoin('room-id')(false);
 
       expect(ObjectStore.instance.get('MainTab')).toBeNull();
       expect(ObjectStore.instance.get('testCharacter_1')).toBeNull();
       expect(sample).not.toHaveBeenCalled();
+    });
+
+    describe('a table that came from elsewhere', () => {
+      const card = () => ObjectStore.instance.get('last-card');
+      const made = () => ObjectStore.instance.get('later-piece');
+
+      /** Opens a save on the page that holds a card, and makes a piece on it after. */
+      async function openLastTable(): Promise<void> {
+        roomReplaced$.emit();
+        new Card('last-card').initialize();
+        await Promise.resolve();
+        new GameCharacter('later-piece').initialize();
+      }
+
+      it('stays out of the room with all that came on it, telling the reader so once in, while what was made since goes along', async () => {
+        await openLastTable();
+
+        const over = service.putAwayForJoin('room-id');
+        expect([card(), made() !== null]).toEqual([null, true]);
+        expect(ObjectStore.instance.isDeleted('last-card')).toBe(false);
+        expect(shown).not.toHaveBeenCalled();
+
+        vi.spyOn(Network, 'authorityPeerId', 'get').mockReturnValue('server');
+        over(true);
+        expect(shown).toHaveBeenCalledTimes(1);
+        expect(card()).toBeNull();
+      });
+
+      it('is put back as it was once the join comes to nothing', async () => {
+        await openLastTable();
+        markLoadedWithheld(true, false);
+
+        const over = service.putAwayForJoin('room-id');
+        expect(isTableWithheld()).toBe(false);
+        over(false);
+
+        expect(card()).not.toBeNull();
+        expect(isTableWithheld()).toBe(true);
+        expect(shown).not.toHaveBeenCalled();
+        forgetWithheldTable();
+      });
+
+      it('stays out but for what was picked of it, telling the reader how much that was', async () => {
+        await openLastTable();
+        new Card('picked-card').initialize();
+        const held = TestBed.inject(HeldTableService);
+        vi.spyOn(held, 'things').mockReturnValue(ObjectStore.instance.getObjects(Card));
+        held.takeAlong('room-id', ['picked-card']);
+        markLoadedWithheld(true, false);
+        vi.spyOn(Network, 'authorityPeerId', 'get').mockReturnValue('server');
+
+        service.putAwayForJoin('room-id')(true);
+
+        expect(card()).toBeNull();
+        expect(ObjectStore.instance.get('picked-card')).not.toBeNull();
+        expect(isTableWithheld()).toBe(true);
+        expect(shown).toHaveBeenCalledExactlyOnceWith('選んだ1点を部屋に加え、開いていた卓を閉じました');
+        forgetWithheldTable();
+      });
+
+      it('comes back without a word in a room nobody else is in', async () => {
+        await openLastTable();
+
+        service.putAwayForJoin('room-id')(true);
+
+        expect(card()).not.toBeNull();
+        expect(shown).not.toHaveBeenCalled();
+      });
+
+      it('has the settings it was played with give way to the room’s', async () => {
+        await openLastTable();
+        for (let change = 0; change < 5; change++) Config.instance.update();
+
+        service.putAwayForJoin('room-id');
+
+        expect(Config.instance.majorVersion).toBe(0);
+        expect(PeerCursor.myCursor?.majorVersion ?? 1).not.toBe(0);
+      });
     });
 
     describe('the first table and the table selecters', () => {
@@ -830,7 +912,7 @@ describe('StartRoomService', () => {
       });
 
       it('takes the first table and all it holds off this page alone, marking nothing deleted', () => {
-        service.putAwayForJoin();
+        service.putAwayForJoin('room-id');
 
         for (const identifier of [FIRST_TABLE, 'first-table-held']) {
           expect(ObjectStore.instance.get(identifier)).toBeNull();
@@ -839,7 +921,7 @@ describe('StartRoomService', () => {
       });
 
       it('keeps the table selecters, giving way to whatever copy the room holds, however many changes they had been through', () => {
-        service.putAwayForJoin();
+        service.putAwayForJoin('room-id');
 
         for (const selecter of [TableSelecter.instance, firstSelecter]) {
           expect(ObjectStore.instance.get(selecter.identifier)).toBe(selecter);
@@ -852,7 +934,7 @@ describe('StartRoomService', () => {
         const shown: string[] = [];
         const off = selectGameTable$.subscribe((event) => shown.push(event.identifier));
 
-        service.putAwayForJoin()(false);
+        service.putAwayForJoin('room-id')(false);
 
         off();
         const back = ObjectStore.instance.get<GameTable>(FIRST_TABLE)!;
@@ -866,7 +948,7 @@ describe('StartRoomService', () => {
         vi.spyOn(Network, 'peerContexts', 'get').mockReturnValue([]);
         vi.spyOn(Network, 'authorityPeerId', 'get').mockReturnValue('@authority');
 
-        service.putAwayForJoin()(true);
+        service.putAwayForJoin('room-id')(true);
 
         expect(ObjectStore.instance.get(FIRST_TABLE)).toBeNull();
       });

@@ -17,6 +17,10 @@
         (change)="onChangeFontSize($event)"
       />
     </label>
+    <div class="text-ui-muted flex flex-col gap-1 pt-1 text-[12px]">
+      <span>{{ 'feature.chat.messageSetting.paletteFontSize' | transloco }}</span>
+      <palette-font-size class="pl-2" />
+    </div>
   </section>
 
   <section class="mb-3" data-testid="chat-ruby-settings">

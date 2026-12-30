@@ -148,6 +148,19 @@ describe('CharacterMacroService', () => {
     expect(sendMessage.mock.calls[0][11]).toEqual({ light: '#eeffee', dark: '#003300' });
   });
 
+  it('speaks in the colour the piece speaks in where the caller asks for none', () => {
+    const speaker = character('術者');
+    speaker.chatColorCode = ['#111111', '#222222'];
+    speaker.chatBubbleLight = ['', '#eeffee'];
+    speaker.chatColorSlot = 1;
+
+    service.send(speaker, '自分の色', { tab });
+    service.send(speaker, '頼まれた色', { tab, colorIndex: 0 });
+
+    expect(sendMessage.mock.calls.map((call: unknown[]) => call[6])).toEqual(['#222222', '#111111']);
+    expect(sendMessage.mock.calls[0][11]).toEqual({ light: '#eeffee', dark: '' });
+  });
+
   it('sends no bubble when the caller asks for none, as a notice does', () => {
     const speaker = character('術者');
 
@@ -309,6 +322,17 @@ describe('CharacterMacroService', () => {
 
       expect(sendMessage.mock.calls.map((call: unknown[]) => call[1])).toEqual(['&RS', '始めます']);
       expect(rounds).toEqual([0, 1]);
+    });
+
+    it('says a line as the reader themselves in the colour they speak in', async () => {
+      PeerCursor.myCursor.chatColorCode = ['#111111', '#222222', '#333333'];
+      PeerCursor.myCursor.chatBubbleDark = ['', '', '#330000'];
+      PeerCursor.myCursor.chatColorSlot = 2;
+
+      await service.sendAsSelf('始めます', { tab });
+
+      expect(sendMessage.mock.calls[0][6]).toBe('#333333');
+      expect(sendMessage.mock.calls[0][11]).toMatchObject({ dark: '#330000' });
     });
 
     it('leaves a buff named as a command is to be laid as a buff', () => {

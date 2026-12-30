@@ -1206,6 +1206,17 @@ describe('ChatMessageService', () => {
       expect(asRoom.isSystemMessage).toBe(true);
     });
 
+    it('says them as a piece in the colour it speaks in, with the bubble of that', () => {
+      const hero = GameCharacter.create('ヒロ', 1, '');
+      hero.chatColorCode = ['#aa0000', '#00aa00', '#0000aa'];
+      hero.chatBubbleLight = ['#ffeeee', '#eeffee', ''];
+      hero.chatColorSlot = 1;
+
+      const said = service.sendVerbatim(chatTab, '行くぞ', { kind: 'character', character: hero })!;
+
+      expect([said.messColor, said.messBubbleLight]).toEqual(['#00aa00', '#eeffee']);
+    });
+
     it('says them as a piece in its first colour and bubbles, unless given a colour', () => {
       const hero = GameCharacter.create('ヒロ', 1, '');
       hero.chatColorCode = ['#aa0000', '#00aa00', '#0000aa'];

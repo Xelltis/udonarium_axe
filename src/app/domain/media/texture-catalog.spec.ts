@@ -80,6 +80,7 @@ describe('the texture catalog', () => {
       'sewer_bricks',
       'oak_parquet',
       'dock_concrete',
+      'neon_deck',
     ]);
     expect(tileCellsOf('flagstone_worn')).toBe(8);
     expect(tileCellsOf('nope')).toBe(2);

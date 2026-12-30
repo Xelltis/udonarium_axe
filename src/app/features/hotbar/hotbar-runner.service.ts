@@ -201,7 +201,7 @@ export class HotbarRunnerService {
       .sendAsCharacter(character, line.replace(/\\n/g, '\n'), {
         tab,
         gameType: options.kind === 'chat' && options.gameType ? options.gameType : undefined,
-        colorIndex: options.kind === 'chat' ? options.colorIndex : 0,
+        colorIndex: (options.kind === 'chat' && options.colorIndex) || undefined,
       })
       .catch((reason: unknown) => Logger.warn('[Hotbar] スロットの発言を送れませんでした', reason));
     return OK;

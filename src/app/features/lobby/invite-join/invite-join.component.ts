@@ -32,7 +32,7 @@ import {
   type PasswordCheckOptions,
 } from '@axe/features/lobby/password-check/password-check.component';
 import { isInAnotherRoom, RoomJoinService, wasLastIn } from '@axe/features/lobby/room-join.service';
-import { WithheldEntryService } from '@axe/features/lobby/withheld-entry';
+import { TableEntryService } from '@axe/features/lobby/table-entry.service';
 import { RoomRestoreOfferService } from '@axe/features/room-archive/room-restore-banner/room-restore-offer.service';
 import { TranslocoModule } from '@jsverse/transloco';
 
@@ -58,7 +58,7 @@ export class InviteJoinComponent {
   private readonly isCompact = inject(ViewportService).isCompact;
   private readonly restoreOffer = inject(RoomRestoreOfferService);
   private readonly reach = inject(NetworkReachService);
-  private readonly withheldEntry = inject(WithheldEntryService);
+  private readonly tableEntry = inject(TableEntryService);
   private readonly auth = inject(ServerAuthService);
   private readonly startRoom = inject(StartRoomService);
 
@@ -251,7 +251,7 @@ export class InviteJoinComponent {
       return;
     }
 
-    if (!(await this.withheldEntry.mayEnter(null))) {
+    if (!(await this.tableEntry.mayJoin(params.roomId, null))) {
       this.state.set('failed');
       return;
     }
@@ -287,7 +287,7 @@ export class InviteJoinComponent {
       return;
     }
 
-    if (!(await this.withheldEntry.mayEnter(room.roomKey ?? null))) {
+    if (!(await this.tableEntry.mayJoin(room.id, room.roomKey ?? null))) {
       this.state.set('failed');
       return;
     }

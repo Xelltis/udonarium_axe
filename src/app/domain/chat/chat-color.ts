@@ -14,11 +14,19 @@ export interface ChatColorSource {
   readonly chatColorCode: readonly string[];
   readonly chatBubbleLight?: readonly string[];
   readonly chatBubbleDark?: readonly string[];
+  /** Which of the three it speaks in now. */
+  readonly chatColorSlot?: number;
 }
 
 export interface ChatBubbleColors {
   light: string;
   dark: string;
+}
+
+/** Which of its three colours a speaker speaks in, from 0; the first for one that has never chosen, or no such one. */
+export function chatColorSlotOf(source: ChatColorSource | null | undefined): number {
+  const slot = Number(source?.chatColorSlot ?? 0);
+  return slot === 1 || slot === 2 ? slot : 0;
 }
 
 /** The colour a speaker writes in with one of its swatches, or black when it has none there. */
@@ -29,6 +37,19 @@ export function chatColorOf(source: ChatColorSource | null | undefined, index: n
 /** No bubble asked for is an empty string, which is how a line says to use the page's own. */
 export function chatBubbleOf(source: ChatColorSource | null | undefined, index: number): ChatBubbleColors {
   return { light: source?.chatBubbleLight?.[index] ?? '', dark: source?.chatBubbleDark?.[index] ?? '' };
+}
+
+/**
+ * The colour a speaker speaks in, by which of its three it has chosen: what everything said as it goes out in, and
+ * what it is told by where it has no picture, unless a colour is asked for by itself.
+ */
+export function chatInkOf(source: ChatColorSource | null | undefined): string {
+  return chatColorOf(source, chatColorSlotOf(source));
+}
+
+/** The bubble that goes with the colour a speaker speaks in; see {@link chatInkOf}. */
+export function chatInkBubbleOf(source: ChatColorSource | null | undefined): ChatBubbleColors {
+  return chatBubbleOf(source, chatColorSlotOf(source));
 }
 
 /** The colours a line wears: the text it is written in and the bubble it sits in. */

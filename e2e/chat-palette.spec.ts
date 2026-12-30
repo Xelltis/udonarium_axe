@@ -7,6 +7,7 @@ import {
   createCharacter,
   expectChatText,
   openPalette,
+  panelAtRest,
   sendMenuEvent,
   showMiniPlayer,
   waitAppReady,
@@ -19,6 +20,16 @@ const said = (page: Page, text: string) => page.locator('chat-tab chat-message')
 /** Presses a line twice as a hand does, each press held, so that the page draws between the two. */
 async function pressTwice(line: Locator): Promise<void> {
   await line.dblclick({ delay: 60 });
+}
+
+/** Takes hold of something and lets it go at a point of the page, held on the way for the page to draw it carried. */
+async function carry(page: Page, from: Locator, to: { x: number; y: number }): Promise<void> {
+  const box = (await from.boundingBox())!;
+  await page.mouse.move(box.x + 12, box.y + box.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(to.x + 40, to.y, { steps: 6 });
+  await page.mouse.move(to.x, to.y, { steps: 3 });
+  await page.mouse.up();
 }
 
 test.describe('the palettes of several pieces in the chat window', () => {
@@ -59,6 +70,39 @@ test.describe('the palettes of several pieces in the chat window', () => {
     await page.keyboard.type('開いた。');
     await input.press('Enter');
     await expect(said(page, '扉がきしみ、開いた。')).toContainText('プレイヤー');
+  });
+
+  /**
+   * A game master who runs two sides lets the palettes out of the chat, puts the names in the order they act in,
+   * and gives one a window of its own to say its lines from while the chat goes on being theirs.
+   */
+  test('are put in order by their names, and one let out by its name says its lines from a box of its own', async ({
+    page,
+  }) => {
+    await becomeGm(page);
+    await openPalette(page, pieceNamed(page, 'キャラクターA'));
+    const pane = await openPalette(page, pieceNamed(page, 'モンスターA'));
+    await pane.getByTestId('chat-palette-let-out').click();
+    const windows = page.locator('chat-palette');
+    const names = windows.first().getByTestId('palette-piece');
+    await expect(names.first()).toContainText('キャラクター');
+    await panelAtRest(windows.first());
+
+    const first = (await names.first().boundingBox())!;
+    await carry(page, names.last(), { x: first.x + 4, y: first.y + first.height / 2 });
+    await expect(names.first()).toContainText('モンスター');
+
+    const chat = (await page.locator('chat-window').first().boundingBox())!;
+    await carry(page, names.first(), { x: chat.x + 120, y: 120 });
+    await expect(windows).toHaveCount(2);
+    const apart = windows.last();
+    await panelAtRest(apart);
+
+    await apart.getByTestId('palette-show-box').click();
+    await apart.getByTestId('palette-line-name').filter({ hasText: '敏捷度判定' }).click();
+    await apart.locator('chat-input .ProseMirror').press('Enter');
+    await expect(said(page, '<BCDice：モンスターA>').first()).toBeVisible({ timeout: 15000 });
+    await expect(page.locator('chat-window').first().getByTestId('chat-input-lent-line')).toHaveCount(0);
   });
 
   /** A line pressed takes a figure typed at once into its roll, and its mark sends a line at one press. */
@@ -113,7 +157,8 @@ test.describe('the palettes of several pieces in the chat window', () => {
     await expect(apart.getByTestId('palette-piece')).toHaveCount(2);
     await expect(pane).toHaveCount(0);
 
-    await apart.getByTestId('palette-back-to-chat').click();
+    await apart.getByTestId('palette-more').click();
+    await page.locator('context-menu').getByText('チャットに戻す').click();
     await expect(apart).toHaveCount(0);
     await expect(pane.getByTestId('palette-piece')).toHaveCount(2);
   });
@@ -359,6 +404,8 @@ test.describe('the palette of a piece in the chat window', () => {
         }).length;
       }, testId);
     expect(await inSight('palette-tab')).toBe(tabs.length);
+    await pane.getByTestId('palette-tab').first().click();
+    await expect(pane.getByTestId('palette-line')).toHaveCount(checks.length);
     const before = await inSight('palette-line');
 
     await pane.getByTestId('palette-look').click();

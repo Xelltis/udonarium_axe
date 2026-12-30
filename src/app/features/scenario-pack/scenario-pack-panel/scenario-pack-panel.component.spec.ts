@@ -20,7 +20,7 @@ describe('ScenarioPackPanelComponent', () => {
   const root = () => fixture.nativeElement as HTMLElement;
   const find = <T extends HTMLElement>(testId: string) => root().querySelector<T>(`[data-testid="${testId}"]`);
   const row = (name: string) =>
-    Array.from(root().querySelectorAll<HTMLElement>('[data-testid="pack-row"]')).find((one) =>
+    Array.from(root().querySelectorAll<HTMLElement>('[data-testid="tick-row"]')).find((one) =>
       one.textContent?.includes(name)
     )!;
   const box = (name: string) => row(name).querySelector('input')!;

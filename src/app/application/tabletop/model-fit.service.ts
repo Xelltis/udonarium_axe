@@ -2,7 +2,7 @@ import { Injectable, signal } from '@angular/core';
 import { type GltfDoorLeaf, type GltfFacts, gltfFactsOfBlob } from '@axe/core/storage/gltf-facts';
 import { isHeldModelUrl } from '@axe/core/storage/model-file';
 
-type ModelFit = Pick<GltfFacts, 'fit' | 'doorLeaves'>;
+type ModelFit = Pick<GltfFacts, 'fit' | 'doorLeaves' | 'wallHalf'>;
 
 const NO_FIT: ModelFit = { fit: '', doorLeaves: [] };
 
@@ -37,6 +37,15 @@ export class ModelFitService {
   doorLeavesOf(url: string): readonly GltfDoorLeaf[] {
     this.joinedRead();
     return this.fitOf(url)?.doorLeaves ?? [];
+  }
+
+  /**
+   * How far the faces of the joined wall the model read from a URL is made as stand off the line it runs
+   * along, in cells; null for any other, and while it is still being read.
+   */
+  wallHalfOf(url: string): number | null {
+    this.joinedRead();
+    return this.fitOf(url)?.wallHalf ?? null;
   }
 
   private fitOf(url: string): ModelFit | undefined {

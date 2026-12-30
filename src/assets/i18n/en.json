@@ -207,6 +207,7 @@
       "sewer_bricks": "Wet sewer bricks",
       "oak_parquet": "Oak parquet",
       "dock_concrete": "Warehouse concrete",
+      "neon_deck": "Floor lit by neon",
       "wall_facade_concrete": "Concrete office facade",
       "wall_sf_glass": "Light-banded black glass",
       "wall_sf_panel": "Glowing white panels",
@@ -226,6 +227,7 @@
       "wall_tower_tile": "Tiled shop block",
       "wall_tower_flats": "Flats with balconies",
       "wall_sf_neon": "Shop block hung with neon",
+      "wall_neon_bar": "Neon bar wall",
       "ladder_up": "Ladder up"
     },
     "reorder": {
@@ -4030,6 +4032,7 @@
           "iceCave": "Ice cave",
           "sandTomb": "Sand tomb",
           "illegalBar": "Illegal bar",
+          "neonBar": "Illegal bar (SF)",
           "abandonedBuilding": "Abandoned building",
           "containerWarehouse": "Container warehouse",
           "sewer": "Sewer",
@@ -5274,7 +5277,6 @@
         "changeIcon": "Change icon",
         "nickname": "Nickname",
         "id": "ID:",
-        "roomName": "Room:",
         "password": "Password:",
         "showPassword": "Show password",
         "hidePassword": "Hide password",
@@ -5303,19 +5305,13 @@
         "gmAssignOnlyByGm": "Only a GM can assign the GM role",
         "showLobby": "Show lobby (room list)",
         "inviteLabel": "Invite link",
-        "inviteIncludePassword": "Include password",
-        "inviteCopy": "Copy",
+        "inviteIncludePassword": "Include the password",
         "inviteCopied": "Copied",
         "inviteOverlay": "For streaming (transparent)",
         "inviteOverlayHint": "Makes a URL for an OBS browser source: no table, no panels — just speech and turns on a transparent background",
-        "connectionMode": "Connection",
-        "mode_online": "Online",
-        "mode_offline": "Offline",
         "modeHint_online": "Plays with the others over the network. Switching reloads the page.",
-        "modeHint_offline": "This browser is on its own: no SkyWay, no backend, nobody else. Switching reloads the page.",
         "confirmOffline": "Go offline? The page reloads and you leave this room.",
         "confirmOnline": "Go online? The page reloads and connects.",
-        "offlineNote": "Saving and loading a room still works. Switch to Online to play with others.",
         "roleDecidedByServer": "The room server decides the roles. Only the room's GM can change them.",
         "watchHint": "Switch to watching. Your role in the room is kept, so you can come back at any time",
         "comeBackHint": "Come back from watching to your role in the room",
@@ -5325,7 +5321,27 @@
         "deleteRoom": "Delete room",
         "deleteRoomHint": "Everyone in the room leaves, and the room is removed from the server. Only a GM of the room can delete it.",
         "serverBehind": "The room server runs an older version, so some features are unavailable until it is updated.",
-        "offline": "There is no internet connection. You can prepare the table and save it to a file. Rooms can be joined once you are connected."
+        "offline": "There is no internet connection. You can prepare the table and save it to a file. Rooms can be joined once you are connected.",
+        "createRoom": "Create a room",
+        "findRoom": "Find a room",
+        "comeByLink": "With an invite link, opening it is all it takes to get in.",
+        "inviteCopyLink": "Copy the invite link",
+        "inviteCopyAs": "Copy the invite link ({{role}})",
+        "inviteCopyOverlay": "Copy the streaming link",
+        "inviteSettings": "Invite settings",
+        "inviteRole": "Role of whoever joins",
+        "roomId": "Room ID:",
+        "keptShort": "Kept for {{days}} days",
+        "participants": "{{count}} here",
+        "you": " (you)",
+        "editSelf": "Change your name, icon and role",
+        "trouble": "Having trouble?",
+        "troubleAlone": "In a room with others, syncing again and reconnecting are found here.",
+        "settings": "Settings",
+        "goOffline": "Use offline",
+        "goOfflineHint": "For preparing a room on your own. Switching reloads the page.",
+        "goOnline": "Go back online",
+        "offlineNow": "You are offline. Saving and loading a room still work."
       },
       "expel": {
         "act": "Have them leave",
@@ -5533,7 +5549,23 @@
         "peer-to-peer": "The page reloads and you leave this room. The table stays with the others; with nobody else here, the room closes.",
         "unsent": "The link to the room server is down. What had not all gone out before it dropped, and what you changed since, has not reached the server and is lost if you leave now.",
         "sending": "Some changes have not all gone out to the room server yet; a big load or deletion goes out a little at a time. If you leave now, what has not gone out is lost.",
-        "uploads": "Some pictures or sounds have not reached the room server yet. If you leave now, the others will not get them."
+        "uploads": "Some pictures or sounds have not reached the room server yet. If you leave now, the others will not get them.",
+        "nothing": "This reloads the page and leaves the room. The room stays as it is, and you can come back."
+      },
+      "tableEntry": {
+        "title": "What about the table open on this screen?",
+        "message": "This screen shows a table opened from a save. Nobody in the room can see it.",
+        "close": "Close this table and show only the room's",
+        "closeNote": "Choose this to carry on from last time, or simply to take part. Your save is not deleted.",
+        "pick": "Add chosen things from this table to the room",
+        "pickNote": "They appear for everybody in the room. Things the room already has would stand there twice.",
+        "other": "More",
+        "allOfKind": "{{name}} ({{count}})",
+        "pickFirst": "Choose what to add",
+        "picked": "{{count}} chosen",
+        "go": "Join the room",
+        "leftBehind": "Closed the table that was open and switched to the room's",
+        "takenAlong": "Added the {{count}} chosen to the room and closed the table that was open"
       },
       "withheldEntry": {
         "title": "This table holds withheld parts",
@@ -5682,7 +5714,10 @@
         "lentLine": "{{name}}’s line",
         "lentLineHint": "{{name}} says this line. Once it is sent, or put away with ×, the speaker and what you were writing come back",
         "lentLineAway": "Put it away and go back to what you were writing",
-        "writeAs": "Write as {{name}}"
+        "writeAs": "Write as {{name}}",
+        "pickTab": "Chat tab to send to",
+        "pickPortrait": "Choose a portrait",
+        "diceBotHelp": "How to use the dice bot"
       },
       "decoration": {
         "bold": "Bold",
@@ -5876,10 +5911,33 @@
           "wraps": "Wrap long lines",
           "sendMark": "Show a send button at the end of each line",
           "sendMarkHint": "Without it, pressing the same line twice still sends it",
-          "wrapsTabs": "Wrap tabs"
+          "wrapsTabs": "Wrap tabs",
+          "followsScreen": "Match the text size of the screen",
+          "fontSize": "Text size",
+          "pieceWidth": "Width of piece names",
+          "tabWidth": "Width of tabs and headings",
+          "width_auto": "Auto",
+          "width_small": "S",
+          "width_medium": "M",
+          "width_large": "L",
+          "widthHint": "S, M and L are fixed widths: names of any length line up."
         },
         "startTabRow": "Start a new row from this tab",
-        "endTabRow": "Move back to the row above"
+        "endTabRow": "Move back to the row above",
+        "more": "Options of this window",
+        "showBox": "Add an input box",
+        "putBoxAway": "Hide the input box",
+        "moveFirst": "Move to the front",
+        "moveLast": "Move to the end",
+        "part": "Open in a window of its own",
+        "joinWindow": "Join the other palette window",
+        "editScope": "What to edit",
+        "editTab": "Only “{{name}}”",
+        "editAll": "Whole palette",
+        "findInText": "Find in the text",
+        "findInTextHint": "Enter for the next, Shift+Enter for the one before, Esc back to the text",
+        "mendLine": "Fix this line",
+        "mendHint": "Enter to keep, Esc to cancel"
       },
       "messageSetting": {
         "sectionChatTools": "Chat tools",
@@ -5940,7 +5998,8 @@
         "paletteInChat": "Show chat palettes in the chat",
         "paletteInChatTooltip": "Shows the chat palettes of pieces in the chat window. Press a line to put it in the input as that piece’s, or the button at its end to send it at once. This screen only",
         "characterSize": "Size of each character",
-        "characterSizeHint": "Applied on top of the size above. The same sizes are used in novel mode, on this device only"
+        "characterSizeHint": "Applied on top of the size above. The same sizes are used in novel mode, on this device only",
+        "paletteFontSize": "Text of the chat palette"
       },
       "systemAvatar": {
         "title": "System-chan",
@@ -6201,7 +6260,7 @@
           "tooMany": "Too many dice to roll, so the dice bot does not roll it",
           "noRepeat": "Repeated 0 times, it is not rolled",
           "cannotCheck": "The dice bot could not be loaded, so this cannot be checked",
-          "tooManyDice": "A term rolls up to 200 dice; more comes out as 0",
+          "tooManyDice": "A term written this way rolls up to 200 dice; more comes out as 0",
           "tooManySides": "A die has up to 10000 sides; more comes out as 0",
           "tooManyRepeats": "A roll repeats up to 100 times"
         },
@@ -6420,7 +6479,8 @@
         "clearBubble": "Take the bubble colour off",
         "bubbleOf": "Make the bubble {{color}}",
         "clearBubbleInk": "Write it in the line’s own colour",
-        "bubbleInkOf": "Write it in {{color}}"
+        "bubbleInkOf": "Write it in {{color}}",
+        "insert": "Insert dice, references, buffs and more"
       },
       "translation": {
         "section": "Translation",
@@ -9523,7 +9583,7 @@
         "gameMaster": {
           "room": {
             "title": "Make a room and invite the others",
-            "body": "Open the connection panel from “Connection” in the menu, and make a room from “Show lobby (room list)”. Once you are in, the connection panel shows an invitation link to send the others."
+            "body": "Open the connection panel from “Connection” in the menu and press “Create a room”. Once you are in, press “Copy the invite link” and send it to the others."
           },
           "table": {
             "title": "Put a background on the table",
@@ -9546,7 +9606,7 @@
         "player": {
           "name": {
             "title": "Choose your name",
-            "body": "Type the name you go by at the table into “Nickname” on the connection panel, which “Connection” in the menu opens."
+            "body": "Type the name you go by at the table into “Nickname” on the connection panel, which “Connection” in the menu opens. In a room, press the pencil on your own row for it."
           },
           "piece": {
             "title": "Make or bring in your piece",
@@ -9571,7 +9631,7 @@
         "guest": {
           "name": {
             "title": "Choose your name",
-            "body": "Type the name you go by at the table into “Nickname” on the connection panel, which “Connection” in the menu opens."
+            "body": "Type the name you go by at the table into “Nickname” on the connection panel, which “Connection” in the menu opens. In a room, press the pencil on your own row for it."
           },
           "view": {
             "title": "Move the view",
@@ -9774,7 +9834,7 @@
         "roles": {
           "name": "Roles (GM, PL, guest)",
           "summary": "Who is the game master, who plays and who watches. What a seat sees and may touch goes by its role.",
-          "way": "In the connection panel, choose under “Role”, below your name. Invite links are made in the same panel.",
+          "way": "Choose under “Role” in the connection panel; in a room, press the pencil on your own row for it. The role of those an invite link lets in is set by the gear beside “Copy the invite link”.",
           "keywords": "game master player guest spectator permissions invite link"
         },
         "disclosure": {
@@ -9791,13 +9851,13 @@
         "connection": {
           "name": "When the connection drops",
           "summary": "What to do when a link drops, or your screen and somebody else’s no longer agree.",
-          "way": "Press “Re-sync room data” or “Reconnect” in the connection panel. The “Connection quality” widget shows how each link stands.",
+          "way": "Open “Having trouble?” in the connection panel and press “Re-sync room data” or “Reconnect”. The “Connection quality” widget shows how each link stands.",
           "keywords": "disconnect reconnect sync desync lag trouble network"
         },
         "handheld": {
           "name": "Phone as your own screen",
           "summary": "Puts your hand, HP, palette and handouts on a phone that scans a QR code. It also suits a group sitting around one screen.",
-          "way": "“Connect a phone” in the Connection panel",
+          "way": "The phone button beside “Copy the invite link” in the Connection panel",
           "keywords": "phone mobile qr code hand controller second screen in person"
         },
         "character": {
@@ -10131,7 +10191,7 @@
         "streamingOverlay": {
           "name": "Streaming overlay",
           "summary": "A screen for streaming software: the latest lines and whose turn it is, over a transparent background.",
-          "way": "In the connection panel, turn on “For streaming (transparent)” under “Invite link”, and give the link it makes to the streaming software as a browser source.",
+          "way": "In the connection panel, press the gear beside “Copy the invite link”, turn on “For streaming (transparent)”, and give the link you copy to the streaming software as a browser source.",
           "keywords": "OBS stream overlay transparent broadcast"
         },
         "objectList": {

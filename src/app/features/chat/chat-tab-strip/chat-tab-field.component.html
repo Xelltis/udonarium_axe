@@ -1,0 +1,31 @@
+<select
+  data-testid="chat-input-tab"
+  data-own-mobile-layout
+  name="chat-input-tab"
+  class="appearance-none truncate pr-4.5!"
+  [class]="fieldClass()"
+  [class.pl-5!]="isKept()"
+  [title]="'feature.chat.input.pickTab' | transloco"
+  [attr.aria-label]="'feature.chat.input.pickTab' | transloco"
+  [ngModel]="selected()"
+  [ngModelOptions]="{ standalone: true }"
+  (ngModelChange)="picked.emit($event)"
+>
+  @for (tab of choices(); track tab.identifier) {
+    <option [ngValue]="tab.identifier">{{ tab.name }}</option>
+  }
+</select>
+@if (isKept()) {
+  <i
+    class="material-icons text-ui-muted pointer-events-none absolute top-1/2 left-1 -translate-y-1/2 text-[13px]!"
+    data-testid="chat-tab-chosen-readers"
+    role="img"
+    [attr.aria-label]="'feature.chat.tabReaders.mark' | transloco"
+    >group</i
+  >
+}
+<i
+  class="material-icons text-ui-muted pointer-events-none absolute top-1/2 right-0 -translate-y-1/2 text-[17px]!"
+  aria-hidden="true"
+  >arrow_drop_down</i
+>

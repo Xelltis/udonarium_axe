@@ -4,6 +4,7 @@ import { ServerAuthService } from '@axe/application/lobby/server-auth.service';
 import { ObjectChangeService } from '@axe/application/sync/object-change.service';
 import { ConfirmService } from '@axe/application/ui/confirm.service';
 import { ModalService } from '@axe/application/ui/modal.service';
+import { loadConfig$ } from '@axe/core/event/domain-events';
 import { Network } from '@axe/core/network/network';
 import { localDispatch } from '@axe/core/network/network-messaging';
 import { PeerContext } from '@axe/core/network/peer-context';
@@ -522,6 +523,7 @@ describe('LobbyComponent', () => {
 
     beforeEach(() => {
       vi.spyOn(Network.instance, 'transport', 'get').mockReturnValue('server');
+      loadConfig$.emit({ config: { transport: 'server' } });
       vi.spyOn(Network.instance, 'listAllRooms').mockResolvedValue([]);
     });
 

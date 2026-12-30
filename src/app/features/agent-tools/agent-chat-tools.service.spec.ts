@@ -113,6 +113,18 @@ describe('AgentChatTools', () => {
     expect(said()[0].sendTo).toEqual(['ai-gm-user']);
   });
 
+  it('says a line as a piece in the colour it speaks in', async () => {
+    const goblin = GameCharacter.create('ゴブリン', 1, '');
+    goblin.location = { name: 'table', x: 0, y: 0 };
+    goblin.chatColorCode = ['#111111', '#222222', '#333333'];
+    goblin.chatColorSlot = 1;
+    goblin.update();
+
+    await call('send_chat', { text: 'ギギッ', as: 'ゴブリン' });
+
+    expect(said()[0].messColor).toBe('#222222');
+  });
+
   it('says a line as a piece in the bubble of its first colour, or in the bubble written in the line', async () => {
     const goblin = GameCharacter.create('ゴブリン', 1, '');
     goblin.location = { name: 'table', x: 0, y: 0 };

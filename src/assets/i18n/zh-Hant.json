@@ -207,6 +207,7 @@
       "sewer_bricks": "下水道的溼磚",
       "oak_parquet": "拼花地板",
       "dock_concrete": "倉庫的水泥地",
+      "neon_deck": "映著霓虹的地面",
       "wall_facade_concrete": "水泥大樓外牆",
       "wall_sf_glass": "光帶流過的黑玻璃",
       "wall_sf_panel": "接縫發光的白色面板",
@@ -226,6 +227,7 @@
       "wall_tower_tile": "貼瓷磚的商住樓",
       "wall_tower_flats": "帶陽台的公寓樓",
       "wall_sf_neon": "掛霓虹招牌的商住樓",
+      "wall_neon_bar": "霓虹酒吧的牆",
       "ladder_up": "上行梯子"
     },
     "reorder": {
@@ -4030,6 +4032,7 @@
           "iceCave": "冰窟",
           "sandTomb": "沙之墳墓",
           "illegalBar": "非法酒吧",
+          "neonBar": "非法酒吧(科幻)",
           "abandonedBuilding": "廢棄大樓",
           "containerWarehouse": "集裝箱倉庫",
           "sewer": "下水道",
@@ -5274,7 +5277,6 @@
         "changeIcon": "更改圖示",
         "nickname": "暱稱",
         "id": "ID：",
-        "roomName": "房間名稱：",
         "password": "密碼：",
         "showPassword": "顯示密碼",
         "hidePassword": "隱藏密碼",
@@ -5303,19 +5305,13 @@
         "gmAssignOnlyByGm": "GM只能由GM指派",
         "showLobby": "顯示大廳（房間清單）",
         "inviteLabel": "邀請連結",
-        "inviteIncludePassword": "包含暗號",
-        "inviteCopy": "複製",
+        "inviteIncludePassword": "包含密碼",
         "inviteCopied": "已複製",
         "inviteOverlay": "直播用（透明畫面）",
         "inviteOverlayHint": "變成可貼到OBS瀏覽器源的URL。不顯示盤面和面板，只在透明背景上顯示發言和回合",
-        "connectionMode": "連線",
-        "mode_online": "線上",
-        "mode_offline": "離線",
         "modeHint_online": "與其他人連線一起玩。切換後會重新載入。",
-        "modeHint_offline": "只在這個瀏覽器裡執行。不會連線SkyWay或後端，也不會與其他人連線。切換後會重新載入。",
         "confirmOffline": "切換為離線。會重新載入並離開現在的房間。確定嗎？",
         "confirmOnline": "切換為線上。會重新載入並開始通訊。確定嗎？",
-        "offlineNote": "儲存和讀取房間可以照常使用。要與其他人一起玩時，請切換為「線上」。",
         "roleDecidedByServer": "身份由房間伺服器決定。只有房間的GM可以更改",
         "watchHint": "切換為旁觀。在房間裡的身份會保留，隨時可以恢復",
         "comeBackHint": "從旁觀恢復為房間裡的身份",
@@ -5325,7 +5321,27 @@
         "deleteRoom": "刪除房間",
         "deleteRoomHint": "房間裡的所有人都會離開房間，房間會從伺服器上消失。只有房間的GM可以刪除",
         "serverBehind": "房間伺服器是舊版本，部分功能不能使用。伺服器更新後就能使用",
-        "offline": "沒有連線到網際網路。可以準備桌面並儲存到檔案。連線後才能進入房間。"
+        "offline": "沒有連線到網際網路。可以準備桌面並儲存到檔案。連線後才能進入房間。",
+        "createRoom": "建立房間",
+        "findRoom": "尋找房間",
+        "comeByLink": "收到邀請連結的人，開啟連結即可進入。",
+        "inviteCopyLink": "複製邀請連結",
+        "inviteCopyAs": "複製邀請連結（{{role}}）",
+        "inviteCopyOverlay": "複製直播用連結",
+        "inviteSettings": "邀請設定",
+        "inviteRole": "加入者的身份",
+        "roomId": "房間ID：",
+        "keptShort": "長期房間（保留{{days}}天）",
+        "participants": "參加者 {{count}}人",
+        "you": "（你）",
+        "editSelf": "更改自己的名字、頭像和身份",
+        "trouble": "遇到問題時",
+        "troubleAlone": "房間裡有其他人時，可以在這裡重新同步或重新連線。",
+        "settings": "設定",
+        "goOffline": "離線使用",
+        "goOfflineHint": "適合獨自準備房間。切換後會重新載入頁面。",
+        "goOnline": "恢復線上",
+        "offlineNow": "正在離線使用。仍可儲存和讀取房間。"
       },
       "expel": {
         "act": "請出房間",
@@ -5533,7 +5549,23 @@
         "peer-to-peer": "重新載入頁面，並離開現在的房間。桌面會留在其他參加者手邊。如果沒有其他人，房間會解散。",
         "unsent": "與房間伺服器的連線已斷開。斷開前沒有發送完的更改，以及斷開後的更改都沒有送到伺服器，現在離開房間就會消失。",
         "sending": "還有沒有發送到房間伺服器的更改。大型讀取和刪除會一點一點發送。現在離開房間的話，沒有發送完的部分不會送達。",
-        "uploads": "還有沒有上傳到房間伺服器的圖片或音訊。現在離開房間的話，不會送達其他參加者。"
+        "uploads": "還有沒有上傳到房間伺服器的圖片或音訊。現在離開房間的話，不會送達其他參加者。",
+        "nothing": "將重新載入頁面並離開目前的房間。房間會保留，可以再次進入。"
+      },
+      "tableEntry": {
+        "title": "如何處理目前開啟的桌面？",
+        "message": "此頁面顯示的是從存檔開啟的桌面。房間裡的人看不到它。",
+        "close": "關閉此桌面，只顯示房間的桌面",
+        "closeNote": "接著上次繼續玩，或只是來參加時，請選這一項。存檔不會被刪除。",
+        "pick": "把從此桌面選取的內容加入房間",
+        "pickNote": "選取的內容會出現在房間所有人的頁面上。如果選取房間裡已有的內容，就會變成兩份。",
+        "other": "其他",
+        "allOfKind": "{{name}}（{{count}}）",
+        "pickFirst": "請選擇要加入的內容",
+        "picked": "已選{{count}}項",
+        "go": "進入房間",
+        "leftBehind": "已關閉之前開啟的桌面，切換到房間的桌面",
+        "takenAlong": "已將選取的{{count}}項加入房間，並關閉之前開啟的桌面"
       },
       "withheldEntry": {
         "title": "桌面上有隱藏形式的物件",
@@ -5682,7 +5714,10 @@
         "lentLine": "{{name}}的發言",
         "lentLineHint": "這一行由{{name}}說出。發送或按×後，說話者和寫到一半的內容會恢復原樣",
         "lentLineAway": "放棄這一行，回到寫到一半的內容",
-        "writeAs": "以{{name}}的身份輸入"
+        "writeAs": "以{{name}}的身份輸入",
+        "pickTab": "傳送到的聊天分頁",
+        "pickPortrait": "選擇立繪",
+        "diceBotHelp": "骰子機器人的用法"
       },
       "decoration": {
         "bold": "粗體",
@@ -5876,10 +5911,33 @@
           "wraps": "長行自動換行",
           "sendMark": "在每行右側顯示傳送按鈕",
           "sendMarkHint": "隱藏後，連續按兩次同一行仍可傳送",
-          "wrapsTabs": "分頁自動換行"
+          "wrapsTabs": "分頁自動換行",
+          "followsScreen": "文字隨畫面大小",
+          "fontSize": "文字大小",
+          "pieceWidth": "棋子名稱的寬度",
+          "tabWidth": "分頁和標題的寬度",
+          "width_auto": "自動",
+          "width_small": "小",
+          "width_medium": "中",
+          "width_large": "大",
+          "widthHint": "小、中、大為固定寬度，名稱長短不一也會上下對齊。"
         },
         "startTabRow": "從此分頁起另起一行",
-        "endTabRow": "移回上一行"
+        "endTabRow": "移回上一行",
+        "more": "這個視窗的設定",
+        "showBox": "加上輸入欄",
+        "putBoxAway": "收起輸入欄",
+        "moveFirst": "移到最前",
+        "moveLast": "移到最後",
+        "part": "在單獨的視窗開啟",
+        "joinWindow": "與其他範本視窗合併",
+        "editScope": "編輯的範圍",
+        "editTab": "僅「{{name}}」",
+        "editAll": "全部",
+        "findInText": "在編輯的文字中尋找",
+        "findInTextHint": "Enter 下一個，Shift+Enter 上一個，Esc 返回編輯",
+        "mendLine": "修改這一行",
+        "mendHint": "Enter 確定，Esc 取消"
       },
       "messageSetting": {
         "sectionChatTools": "聊天工具",
@@ -5940,7 +5998,8 @@
         "paletteInChat": "在聊天視窗中顯示發言範本",
         "paletteInChatTooltip": "在聊天視窗中顯示棋子的發言範本。按一下會把該行作為這個棋子的發言放進輸入欄，按行右端的按鈕則直接傳送。只是這個畫面的設定",
         "characterSize": "每個角色的大小",
-        "characterSizeHint": "在上方大小的基礎上縮放。與小說模式共用倍率，只影響本裝置的畫面"
+        "characterSizeHint": "在上方大小的基礎上縮放。與小說模式共用倍率，只影響本裝置的畫面",
+        "paletteFontSize": "發言範本的文字"
       },
       "systemAvatar": {
         "title": "系統醬",
@@ -6201,7 +6260,7 @@
           "tooMany": "要擲的骰子太多，骰子機器人不會擲",
           "noRepeat": "0次不會擲",
           "cannotCheck": "無法讀取骰子機器人，因此無法確認",
-          "tooManyDice": "每一項最多200個骰子。超過後會變成0",
+          "tooManyDice": "這種寫法的每一項最多200個骰子。超過後會變成0",
           "tooManySides": "骰子最多10000面。超過後會變成0",
           "tooManyRepeats": "最多重複100次"
         },
@@ -6420,7 +6479,8 @@
         "clearBubble": "取消氣泡顏色",
         "bubbleOf": "把氣泡設為{{color}}",
         "clearBubbleInk": "把裡面的文字恢復為發言顏色",
-        "bubbleInkOf": "把氣泡內的文字設為{{color}}"
+        "bubbleInkOf": "把氣泡內的文字設為{{color}}",
+        "insert": "插入骰子、參照、增益等"
       },
       "translation": {
         "section": "翻譯",
@@ -9523,7 +9583,7 @@
         "gameMaster": {
           "room": {
             "title": "建立房間並邀請",
-            "body": "用選單的「連線」打開連線面板，從「顯示大廳（房間清單）」建立房間。進入房間後，連線面板會出現邀請連結，請發給參加者。"
+            "body": "用選單的「連線」打開連線面板，按「建立房間」。進入房間後會出現「複製邀請連結」，按下後發給參加者。"
           },
           "table": {
             "title": "給桌面放上背景",
@@ -9546,7 +9606,7 @@
         "player": {
           "name": {
             "title": "決定名字",
-            "body": "在連線面板的「暱稱」填入在桌上使用的名字。連線面板從選單的「連線」打開。"
+            "body": "在連線面板的「暱稱」填入在桌上使用的名字。連線面板從選單的「連線」打開。在房間裡，按自己那一列的鉛筆就會出現。"
           },
           "piece": {
             "title": "建立、匯入自己的棋子",
@@ -9571,7 +9631,7 @@
         "guest": {
           "name": {
             "title": "決定名字",
-            "body": "在連線面板的「暱稱」填入在桌上使用的名字。連線面板從選單的「連線」打開。"
+            "body": "在連線面板的「暱稱」填入在桌上使用的名字。連線面板從選單的「連線」打開。在房間裡，按自己那一列的鉛筆就會出現。"
           },
           "view": {
             "title": "移動視角",
@@ -9774,7 +9834,7 @@
         "roles": {
           "name": "身份（GM、PL、旁觀）",
           "summary": "決定參加者的身份。看得到的東西和能做的操作會隨身份改變。",
-          "way": "在連線面板中，選擇自己名字下面的「身份」。邀請連結也在連線面板建立。",
+          "way": "在連線面板的「身份」中選擇。在房間裡，按自己那一列的鉛筆就會出現。用邀請連結進入的人的身份，按「複製邀請連結」右邊的齒輪決定。",
           "keywords": "身份 遊戲主持人 玩家 旁觀 權限 邀請連結"
         },
         "disclosure": {
@@ -9791,13 +9851,13 @@
         "connection": {
           "name": "連線斷開時",
           "summary": "連線斷開，或與其他人的畫面不一致時，恢復的步驟。",
-          "way": "按連線面板的「重新同步房間資料」或「重新連線」。網路狀況可以在小工具的「通訊品質」中查看。",
+          "way": "打開連線面板的「遇到問題時」，按「重新同步房間資料」或「重新連線」。網路狀況可以在小工具的「通訊品質」中查看。",
           "keywords": "斷開 重新連線 同步 不一致 網路 故障 緩慢"
         },
         "handheld": {
           "name": "把手機當作手邊畫面",
           "summary": "在讀取了QR碼的手機上，只顯示手牌、HP增減、指令板和HO。大家圍著一個畫面玩時也能用。",
-          "way": "「連接」面板裡的「連接手機」",
+          "way": "「連線」面板裡「複製邀請連結」右邊的手機按鈕",
           "keywords": "手機 QR碼 手牌 控制器 面對面 第二螢幕"
         },
         "character": {
@@ -10131,7 +10191,7 @@
         "streamingOverlay": {
           "name": "直播用透明畫面",
           "summary": "用來貼到直播軟體的畫面，只在透明背景上顯示最近的發言和回合。",
-          "way": "在連線面板的「邀請連結」欄開啟「直播用（透明畫面）」，把產生的URL貼到直播軟體的瀏覽器源。",
+          "way": "按連線面板中「複製邀請連結」右邊的齒輪，開啟「直播用（透明畫面）」，把複製的URL貼到直播軟體的瀏覽器源。",
           "keywords": "直播 OBS 疊加 透明 串流"
         },
         "objectList": {

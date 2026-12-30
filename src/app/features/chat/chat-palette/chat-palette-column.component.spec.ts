@@ -1,6 +1,7 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { ChatPaletteWriteService } from '@axe/application/chat/chat-palette-write.service';
 import { ChatPreferencesService } from '@axe/application/chat/chat-preferences.service';
+import { PaletteLookService } from '@axe/application/chat/palette-look.service';
 import { ObjectChangeService } from '@axe/application/sync/object-change.service';
 import { ContextMenuService } from '@axe/application/ui/context-menu.service';
 import { PanelService } from '@axe/application/ui/panel.service';
@@ -97,6 +98,41 @@ describe('ChatPaletteColumnComponent', () => {
       await fixture.whenStable();
       expect(at('palette-look')!.getAttribute('aria-expanded')).toBe('false');
       expect(document.activeElement).toBe(at('palette-look'));
+    });
+
+    it('sets the size of its words apart from those of the screen, starting from the one they are drawn at', async () => {
+      at('palette-look')!.click();
+      fixture.detectChanges();
+      await fixture.whenStable();
+      const list = () => root().querySelector<HTMLElement>('chat-palette-list')!.style.getPropertyValue('--axe-words');
+      expect([at('palette-font-size-slider'), list()]).toEqual([null, '']);
+
+      at<HTMLInputElement>('palette-follows-screen')!.click();
+      fixture.detectChanges();
+      expect([at('palette-font-size-now')!.textContent, list()]).toEqual(['13px', '1']);
+      TestBed.inject(PaletteLookService).setFontSize(26);
+      fixture.detectChanges();
+      expect(at('palette-font-size-now')!.textContent).toBe('24px');
+      expect(Number(list())).toBeCloseTo(24 / 13);
+
+      at<HTMLInputElement>('palette-follows-screen')!.click();
+      fixture.detectChanges();
+      expect([at('palette-font-size-slider'), list()]).toEqual([null, '']);
+    });
+
+    it('sets how wide the names and the tabs are drawn, each apart', async () => {
+      at('palette-look')!.click();
+      fixture.detectChanges();
+      await fixture.whenStable();
+      const held = (key: string) =>
+        ['auto', 'small', 'medium', 'large'].filter(
+          (width) => at(`palette-${key}-${width}`)!.getAttribute('aria-pressed') === 'true'
+        );
+      expect([held('pieceWidth'), held('tabWidth')]).toEqual([['auto'], ['auto']]);
+
+      at('palette-tabWidth-medium')!.click();
+      fixture.detectChanges();
+      expect([held('pieceWidth'), held('tabWidth')]).toEqual([['auto'], ['medium']]);
     });
 
     it('is not offered while the palette is written', () => {
@@ -429,6 +465,209 @@ describe('ChatPaletteColumnComponent', () => {
     });
   });
 
+  describe('rewriting a palette parted into tabs', () => {
+    const PALETTE = ['◆◆基本', '1d100 目星', '◆◆戦闘', '2d6 斬る', '2d6 突く', '◆◆補助', ':MP-3 癒やす'].join('\n');
+    let char: GameCharacter;
+    const root = () => fixture.nativeElement as HTMLElement;
+    const at = <T extends HTMLElement>(id: string) => root().querySelector<T>(`[data-testid="${id}"]`);
+    const tabs = () => [...root().querySelectorAll<HTMLElement>('[data-testid="palette-tab"]')];
+    const area = () => root().querySelector<HTMLTextAreaElement>('textarea[name="edit-palette"]')!;
+    const draw = async () => {
+      TestBed.inject(ObjectChangeService).notifyChanged(char.chatPalette!.identifier);
+      fixture.detectChanges();
+      await fixture.whenStable();
+      fixture.detectChanges();
+    };
+    const type = (text: string) => {
+      area().value = text;
+      area().dispatchEvent(new Event('input'));
+      fixture.detectChanges();
+    };
+
+    beforeEach(async () => {
+      TestBed.inject(ChatPreferencesService).setRichInput(false);
+      char = createChar('術者');
+      char.chatPalette!.setPalette(PALETTE);
+      show(char);
+      tabs()[1].click();
+      await draw();
+      component.toggleEditMode();
+      await draw();
+    });
+
+    it('opens the tab open alone, and writes back that and nothing written elsewhere meanwhile', async () => {
+      expect(component.editPalette()).toBe('◆◆戦闘\n2d6 斬る\n2d6 突く');
+      expect(at('palette-edit-tab')!.textContent!.trim()).toBe('「戦闘」だけ');
+
+      type('◆◆戦闘\n2d6 斬る\n3d6 突く');
+      char.chatPalette!.setPalette(PALETTE.replace('癒やす', '大きく癒やす'));
+      area().setSelectionRange(14, 14);
+      component.toggleEditMode();
+      await draw();
+
+      expect(char.chatPalette!.value).toBe(PALETTE.replace('2d6 突く', '3d6 突く').replace('癒やす', '大きく癒やす'));
+      expect(tabs()[1].getAttribute('aria-selected')).toBe('true');
+      expect(component.markedLine()).toBe(4);
+    });
+
+    it('has the keys at once as it is opened, but for a finger, which would bring a keyboard up over it', async () => {
+      const button = () => root().querySelector<HTMLElement>('[data-action="edit-palette"]')!;
+      const press = async (pointerType: string) => {
+        button().dispatchEvent(new PointerEvent('pointerdown', { pointerType, bubbles: true }));
+        button().dispatchEvent(new MouseEvent('click', { detail: 1, bubbles: true }));
+        await draw();
+      };
+      await press('mouse');
+      expect(component.isEdit()).toBe(false);
+
+      await press('mouse');
+      expect(document.activeElement).toBe(area());
+
+      area().blur();
+      await press('touch');
+      await press('touch');
+      expect(component.isEdit()).toBe(true);
+      expect(document.activeElement).not.toBe(area());
+
+      const whole = at('palette-edit-all')!;
+      whole.dispatchEvent(new PointerEvent('pointerdown', { pointerType: 'mouse', bubbles: true }));
+      whole.dispatchEvent(new MouseEvent('click', { detail: 1, bubbles: true }));
+      await draw();
+      expect(document.activeElement).toBe(area());
+    });
+
+    it('goes on with the whole of it, and back to the tab the caret is in', async () => {
+      at('palette-edit-all')!.click();
+      await draw();
+      expect(component.editPalette()).toBe(PALETTE);
+
+      area().setSelectionRange(PALETTE.length, PALETTE.length);
+      at('palette-edit-tab')!.click();
+      await draw();
+
+      expect(component.editPalette()).toBe('◆◆補助\n:MP-3 癒やす');
+    });
+
+    it('finds words in what is being written, from one to the next and round, by Ctrl+F from anywhere in it', async () => {
+      const key = (target: HTMLElement, init: KeyboardEventInit) => {
+        const event = new KeyboardEvent('keydown', { bubbles: true, cancelable: true, ...init });
+        target.dispatchEvent(event);
+        fixture.detectChanges();
+        return event;
+      };
+      const heard = vi.fn();
+      root().parentElement!.addEventListener('keydown', heard);
+      const box = at<HTMLInputElement>('palette-find')!;
+      const asked = new KeyboardEvent('keydown', { key: 'f', ctrlKey: true, bubbles: true, cancelable: true });
+      area().dispatchEvent(asked);
+      expect(asked.defaultPrevented).toBe(true);
+      expect(document.activeElement).toBe(box);
+      expect(heard).not.toHaveBeenCalled();
+      const count = () => at('palette-find-count')!.textContent!.trim();
+
+      box.value = '２D6';
+      box.dispatchEvent(new Event('input'));
+      fixture.detectChanges();
+      expect([count(), area().selectionStart]).toEqual(['1/2', 5]);
+      key(box, { key: 'Enter' });
+      expect([count(), area().selectionStart]).toEqual(['2/2', 12]);
+      key(box, { key: 'Enter' });
+      expect(count()).toBe('1/2');
+      key(box, { key: 'Enter', shiftKey: true });
+      expect(count()).toBe('2/2');
+    });
+  });
+
+  describe('mending a line where it stands', () => {
+    let char: GameCharacter;
+    let open: ReturnType<typeof vi.spyOn>;
+    const root = () => fixture.nativeElement as HTMLElement;
+    const box = () => root().querySelector<HTMLInputElement>('[data-testid="palette-mend"]');
+    const line = (at: number) => root().querySelector<HTMLElement>(`[data-line="${at}"]`)!;
+    /** Asks for the menu of something, and answers its entries by name. */
+    const menuOf = (target: HTMLElement) => {
+      open.mockClear();
+      target.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true }));
+      const entries = (open.mock.calls.at(0)?.[1] ?? []) as { name: string; action: () => void }[];
+      return new Map(entries.map(({ name, action }) => [name, action]));
+    };
+    const key = (name: string) => {
+      box()!.dispatchEvent(new KeyboardEvent('keydown', { key: name, bubbles: true, cancelable: true }));
+      fixture.detectChanges();
+    };
+
+    beforeEach(() => {
+      open = vi.spyOn(TestBed.inject(ContextMenuService), 'open').mockImplementation(() => undefined);
+      char = createChar('術者');
+      char.chatPalette!.setPalette('◆◆基本\n1d100 目星\n◆◆戦闘\n2d6 斬る');
+      show(char);
+    });
+
+    it('writes it anew with Enter, and leaves it as it was with Escape', async () => {
+      menuOf(line(1)).get('この行を直す')!();
+      fixture.detectChanges();
+      box()!.value = '1d100 聞き耳';
+      key('Escape');
+      expect([box(), char.chatPalette!.value]).toEqual([null, '◆◆基本\n1d100 目星\n◆◆戦闘\n2d6 斬る']);
+
+      menuOf(line(1)).get('この行を直す')!();
+      fixture.detectChanges();
+      box()!.value = '1d100 聞き耳';
+      key('Enter');
+
+      expect(char.chatPalette!.value).toBe('◆◆基本\n1d100 聞き耳\n◆◆戦闘\n2d6 斬る');
+      expect(component.markedLine()).toBe(1);
+    });
+
+    it('stays on the line taken up, with what is written for it, as others write over and round it', () => {
+      menuOf(line(1)).get('この行を直す')!();
+      fixture.detectChanges();
+      const write = (palette: string) => {
+        char.chatPalette!.setPalette(palette);
+        TestBed.inject(ObjectChangeService).notifyChanged(char.chatPalette!.identifier);
+        fixture.detectChanges();
+        TestBed.tick();
+      };
+      box()!.value = '1d100 聞き耳';
+      box()!.dispatchEvent(new Event('input'));
+
+      write('◆◆基本\n1d100 図書館\n1d100 目星\n◆◆戦闘\n2d6 斬る');
+      expect(box()!.value).toBe('1d100 聞き耳');
+      expect(box()!.parentElement!.dataset['line']).toBe('2');
+      expect(document.activeElement).toBe(box());
+      key('Enter');
+      expect(char.chatPalette!.value).toBe('◆◆基本\n1d100 図書館\n1d100 聞き耳\n◆◆戦闘\n2d6 斬る');
+
+      menuOf(line(1)).get('この行を直す')!();
+      fixture.detectChanges();
+      write('◆◆基本\n1d100 書庫\n1d100 聞き耳\n◆◆戦闘\n2d6 斬る');
+      expect(box()!.parentElement!.dataset['line']).toBe('1');
+      write('◆◆基本\n◆◆戦闘\n2d6 斬る');
+      expect(box()).toBeNull();
+    });
+
+    it('is offered for a line a search found, which is gone to in its tab', async () => {
+      component.searchQuery.set('斬る');
+      fixture.detectChanges();
+
+      menuOf(root().querySelector<HTMLElement>('[data-result-line]')!).get('この行を直す')!();
+      fixture.detectChanges();
+      await fixture.whenStable();
+      fixture.detectChanges();
+
+      expect(component.searchQuery()).toBe('');
+      expect(box()?.value).toBe('2d6 斬る');
+    });
+
+    it('is not offered to a seat that may not rewrite the palette', () => {
+      vi.spyOn(TestBed.inject(ChatPaletteWriteService), 'mayWrite').mockReturnValue(false);
+      TestBed.inject(ObjectChangeService).notifyChanged(char.identifier);
+      show(char);
+
+      expect(menuOf(line(1)).has('この行を直す')).toBe(false);
+    });
+  });
+
   it('writes an edit to every one of a crowd played from the palette, but one written since', () => {
     const crowd = ['ゴブリンA', 'ゴブリンB', 'ゴブリンC'].map(createChar);
     for (const one of crowd) one.chatPalette!.setPalette('2d6 棍棒');
@@ -443,6 +682,25 @@ describe('ChatPaletteColumnComponent', () => {
     component.toggleEditMode();
 
     expect(crowd.map((one) => one.chatPalette!.value)).toEqual(['2d6+1 棍棒', '2d6+1 棍棒', '2d6 斧']);
+  });
+
+  it('writes an edit of a tab to the rest of a crowd though the palette it was opened from was written since', () => {
+    const crowd = ['ゴブリンA', 'ゴブリンB'].map(createChar);
+    for (const one of crowd) one.chatPalette!.setPalette('◆◆戦闘\n2d6 棍棒\n◆◆補助\n癒やす');
+    show(crowd[0]);
+    const members = crowd.map((piece, at) => ({ piece, mark: 'AB'[at] }));
+    fixture.componentRef.setInput('crowd', { name: 'ゴブリン', members });
+    fixture.detectChanges();
+
+    component.toggleEditMode();
+    component.editPalette.set('◆◆戦闘\n2d6+1 棍棒');
+    crowd[0].chatPalette!.setPalette('◆◆戦闘\n2d6 棍棒\n◆◆補助\n大きく癒やす');
+    component.toggleEditMode();
+
+    expect(crowd.map((one) => one.chatPalette!.value)).toEqual([
+      '◆◆戦闘\n2d6+1 棍棒\n◆◆補助\n大きく癒やす',
+      '◆◆戦闘\n2d6+1 棍棒\n◆◆補助\n癒やす',
+    ]);
   });
 
   describe('folding the headings', () => {
@@ -769,6 +1027,9 @@ describe('ChatPaletteColumnComponent handing its text area over to the editor', 
       followRoot: vi.fn(),
       destroy: vi.fn(),
       reconfigure: vi.fn(),
+      reveal: vi.fn(),
+      rangeOf: vi.fn(() => null),
+      selection: vi.fn(() => ({ from: 0, to: 0 })),
     }));
     const loader = () =>
       new Promise<ChatEditorModule | null>((resolve) => {

@@ -33,7 +33,6 @@ describe('ChatPaletteListComponent', () => {
   /** A line as it is read off the list: its name, and its command after it. */
   const read = (index: number) =>
     [...put(index).querySelectorAll('span')].map((part) => part.textContent?.trim()).join(' | ');
-  const tabs = () => [...root().querySelectorAll<HTMLElement>('[data-testid="palette-tab"]')];
 
   function speakWith(palette: string, name = '術者'): GameCharacter {
     const piece = GameCharacter.create(name, 1, '');
@@ -269,66 +268,9 @@ describe('ChatPaletteListComponent', () => {
     expect(drawnLines()).toEqual([0, 1, 2, 3]);
   });
 
-  it('shows the tabs of a palette parted into them, and the lines of the one open', () => {
-    speakWith('1d100 目星\n◆◆戦闘\n2d6+3 攻撃\n◆◆探索\nCC<=50');
-
-    expect(tabs().map((tab) => tab.textContent?.trim())).toEqual(['メイン', '戦闘', '探索']);
-    expect(drawnLines()).toEqual([0]);
-
-    tabs()[2].click();
-    fixture.detectChanges();
-
-    expect(drawnLines()).toEqual([4]);
-  });
-
-  it('shows its tabs a row at a time as they are parted into rows, each row wrapped or scrolled across', () => {
-    speakWith('◆◆基本\\n1d100\\n◆◆探索\\n◆◆↓　2段目\\n◆◆戦闘\\n2d6'.replaceAll('\\n', '\n'));
-    const rows = () => [...root().querySelectorAll<HTMLElement>('[data-testid="palette-tab-row"]')];
-    expect(rows().map((row) => [...row.children].map((tab) => tab.textContent!.trim()))).toEqual([
-      ['基本', '探索'],
-      ['戦闘'],
-    ]);
-    expect(rows().every((row) => row.classList.contains('flex-wrap'))).toBe(true);
-    TestBed.inject(PaletteLookService).setWrapsTabs(false);
-    fixture.detectChanges();
-    expect(rows().some((row) => row.classList.contains('flex-wrap'))).toBe(false);
-
-    tabs()[2].click();
-    fixture.detectChanges();
-    expect(tabs().map((tab) => tab.getAttribute('aria-selected'))).toEqual(['false', 'false', 'true']);
-    expect(drawnLines()).toEqual([5]);
-  });
-
-  it('draws tabs with less room round their names once a row of them would run over, and not back and forth', async () => {
-    const wide = (px: number) => {
-      vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockReturnValue(px);
-      vi.spyOn(HTMLElement.prototype, 'offsetWidth', 'get').mockImplementation(function (this: HTMLElement) {
-        return this.role === 'tab' ? (this.classList.contains('px-2.5') ? 60 : 54) : px;
-      });
-    };
-    const tight = async () => {
-      fixture.detectChanges();
-      await fixture.whenStable();
-      return tabs().map((tab) => tab.classList.contains('min-h-5'));
-    };
-    // Three tabs of 60px and the gaps between them: 184px.
-    wide(184);
-    speakWith('◆◆甲\n1\n◆◆乙\n2\n◆◆丙\n3');
-    expect(await tight()).toEqual([false, false, false]);
-
-    wide(183);
-    speakWith('◆◆甲\n1\n◆◆乙\n2\n◆◆丙\n4');
-    expect(await tight()).toEqual([true, true, true]);
-    expect(await tight()).toEqual([true, true, true]);
-
-    TestBed.inject(PaletteLookService).setWrapsTabs(false);
-    expect(await tight()).toEqual([false, false, false]);
-  });
-
   it('lists nothing for a line that parts tabs into rows in a palette with none', () => {
     speakWith('2d6\n◆◆↓\n1d100');
 
-    expect(tabs()).toEqual([]);
     expect(drawnLines()).toEqual([0, 2]);
   });
 

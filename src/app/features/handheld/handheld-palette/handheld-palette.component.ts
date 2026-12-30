@@ -6,6 +6,7 @@ import { ObjectStore } from '@axe/core/sync/object-store';
 import { ChatTabList } from '@axe/domain/chat/chat-tab-list';
 import type { PaletteRow } from '@axe/domain/chat/palette-rows';
 import { ChatPaletteListComponent } from '@axe/features/chat/chat-palette/chat-palette-list.component';
+import { ChatPaletteTabsComponent } from '@axe/features/chat/chat-palette/chat-palette-tabs.component';
 import { PaletteListView } from '@axe/features/chat/chat-palette/palette-list-view';
 import { HandheldPiecesService } from '@axe/features/handheld/handheld-pieces.service';
 import { TranslocoModule } from '@jsverse/transloco';
@@ -18,7 +19,7 @@ const LINES_SHOWN = 3;
   changeDetection: ChangeDetectionStrategy.OnPush,
   selector: 'handheld-palette',
   templateUrl: './handheld-palette.component.html',
-  imports: [ChatPaletteListComponent, TranslocoModule],
+  imports: [ChatPaletteListComponent, ChatPaletteTabsComponent, TranslocoModule],
 })
 export class HandheldPaletteComponent {
   private readonly macro = inject(CharacterMacroService);

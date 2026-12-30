@@ -19,6 +19,7 @@ import { findTargetNumber, rollTotalOf } from '@axe/domain/chat/target-number';
 import { DiceBot } from '@axe/domain/dice/dice-bot';
 import { DiceTable } from '@axe/domain/dice/dice-table';
 import { SERVER_ROLL_WAIT_MS } from '@axe/domain/dice/server-roll-requests';
+import { SharedFaces } from '@axe/domain/dice/shared-faces';
 import { PeerCursor } from '@axe/domain/peer/peer-cursor';
 import { beMyself } from '@axe/testing/peer-context-stub';
 import type Loader from 'bcdice/lib/loader/loader';
@@ -280,6 +281,35 @@ describe('DiceBot', () => {
       expect(alike.map((line) => [line.command, line.suffix])).toEqual([['2d6+6', ' [オーガ]']]);
       expect(attributesOf(alike[0].message).attributes['rolledAt']).toBe('ogre');
       expect(attributesOf(alike[0].message).minorIndex).toBeGreaterThan(attributesOf(request['message']).minorIndex);
+      bot.destroy();
+      tab.destroy();
+    });
+
+    it('asks for more dice than are thrown at once in parts, of a line by itself and of those rolled alike', async () => {
+      const bot = new DiceBot();
+      bot.initialize();
+      const { tab, asked, requests } = await askedRoll(bot);
+
+      await bot['handleSendMessage']({
+        messageIdentifier: asked.identifier,
+        messageTarget: { text: '(10+191)d10 連撃', object: null },
+      });
+      await bot['handleSendMessage']({
+        messageIdentifier: asked.identifier,
+        messageTarget: {
+          text: '201d6',
+          object: null,
+          alike: [
+            { text: '201d6', object: { name: 'ゴブリンA', identifier: 'goblin-a' } },
+            { text: '200d6', object: { name: 'オーガ', identifier: 'ogre' } },
+          ],
+        },
+      });
+
+      const [, alone, alike] = requests();
+      expect(alone['command']).toBe('200d10+1d10 連撃');
+      expect(alike['command']).toBe('200d6+1d6');
+      expect((alike['alike'] as { command: string }[]).map((line) => line.command)).toEqual(['200d6']);
       bot.destroy();
       tab.destroy();
     });
@@ -635,6 +665,15 @@ describe('DiceBot', () => {
       );
       bot.destroy();
       tab.destroy();
+    });
+
+    it('adds up every die of a roll that asks for more than are thrown at once', async () => {
+      const system = await DiceBot.loadGameSystemAsync('DiceBot');
+      const alone = await DiceBot.diceRollAsync('(10+191)d1', system);
+      const alike = await DiceBot.diceRollAsync('201d1*2', system, new SharedFaces());
+
+      expect(alone.result).toMatch(/^DiceBot : \(200D1\+1D1\) ＞ .* ＞ 201$/s);
+      expect(alike.result).toMatch(/＞ 402$/);
     });
 
     it('rolls a command with a stamp put right after it, as though a space stood there', async () => {

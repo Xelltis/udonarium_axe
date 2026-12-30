@@ -9,7 +9,7 @@ import { MADE_MOTION_MS } from '@axe/domain/tabletop/model-motion-poses';
 import { PIECE_MODEL_AS_MADE } from '@axe/domain/tabletop/piece-model';
 import type { TableWorldModel } from '@axe/domain/tabletop/world/table-models';
 import { ModelEffectNodes } from '@axe/infrastructure/table-3d/model-effect-nodes';
-import { ModelLayer, UNUSED_MODEL_KEEP_MS } from '@axe/infrastructure/table-3d/model-layer';
+import { FLAME_FRAME_MS, ModelLayer, UNUSED_MODEL_KEEP_MS } from '@axe/infrastructure/table-3d/model-layer';
 import { modelReadKeyOf } from '@axe/infrastructure/table-3d/model-read';
 import { FIRST_LYING, STANDING_ORDER } from '@axe/infrastructure/table-3d/sprite-layer';
 import { WALL_SINK_MS } from '@axe/infrastructure/table-3d/wall-sinking';
@@ -376,6 +376,7 @@ describe('ModelLayer', () => {
       size: new Vector3(1, 2, 1),
       foot: new Vector3(0, 0, 0),
       animated: true,
+      parts: [],
       made: [],
       ownGlow: false,
     };
@@ -487,6 +488,7 @@ describe('ModelLayer', () => {
       size: new Vector3(1, 2, 1),
       foot: new Vector3(0, 0, 0),
       animated: false,
+      parts: [],
       made: [],
       ownGlow: false,
     });
@@ -625,6 +627,160 @@ describe('ModelLayer', () => {
         unmoved.other,
       ]);
       expect([unmoved.apart(), unmoved.together()]).toEqual([[], 2]);
+    });
+  });
+
+  describe('with a model with a flame in it', () => {
+    /** A torch of a stock and a flame, read already, laid as two lights drawn together, the second put out where asked. */
+    function torches(second: Partial<TableWorldModel> = {}) {
+      const layer = new ModelLayer(
+        () => undefined,
+        () => undefined,
+        () => ({}) as WebGPURenderer
+      );
+      const loaded = {
+        gltf: { scene: new Group(), animations: [] },
+        size: MADE.size,
+        foot: new Vector3(),
+        animated: false,
+        made: [],
+        ownGlow: false,
+        parts: [
+          { mesh: new Mesh(new BufferGeometry()), within: new Matrix4() },
+          {
+            mesh: new Mesh(new BufferGeometry()),
+            within: new Matrix4(),
+            flame: { at: new Vector3(0, 1, 0), sway: 1, near: 0.1 },
+          },
+        ],
+      };
+      const read = (layer as unknown as { loaded: Map<string, unknown> }).loaded;
+      const other = knight({ owner: 'second', foot: { x: 300, y: 200, z: 0 }, ...second });
+      read.set(modelReadKeyOf(knight()), loaded);
+      read.set(modelReadKeyOf(other), loaded);
+      layer.set([knight(), other]);
+      const flame = layer.group.children[1] as InstancedMesh;
+      /** Where a point of the flame's card, as the model was made, is drawn. */
+      const flameAt = (x: number, y: number, copy = 0) => {
+        const matrix = new Matrix4();
+        flame.getMatrixAt(copy, matrix);
+        return new Vector3(x, y, 0)
+          .applyMatrix4(matrix)
+          .toArray()
+          .map((value) => Math.round(value * 100) / 100 + 0);
+      };
+      return { layer, flame, flameAt, loaded, read };
+    }
+
+    /** A camera looking level from the east: its right to the north, its back to the east. */
+    const FROM_EAST = new Matrix4().makeBasis(new Vector3(0, 0, -1), new Vector3(0, 1, 0), new Vector3(1, 0, 0));
+
+    it('draws a flame for each copy that burns, throwing no shadow, and none for one put out', () => {
+      const both = torches();
+      expect(both.flame.count).toBe(2);
+      expect(both.flame.castShadow).toBe(false);
+
+      const one = torches({ putOut: true });
+      expect(modelReadKeyOf(knight({ putOut: true }))).not.toBe(modelReadKeyOf(knight()));
+      expect((one.layer.group.children as InstancedMesh[]).map((part) => part.count)).toEqual([1, 1, 1, 0]);
+      both.layer.dispose();
+      one.layer.dispose();
+    });
+
+    it('turns the flames to the eye about the point they burn from, whichever way their model is turned', () => {
+      const { layer, flameAt } = torches({ rotateDeg: 90 });
+      expect(flameAt(0, 1)).toEqual([100, 50, 205]);
+
+      layer.face(FROM_EAST);
+
+      expect(flameAt(0, 1)).toEqual([105, 50, 200]);
+      expect(flameAt(0, 1, 1)).toEqual([305, 50, 200]);
+      expect(flameAt(0.5, 1)[2]).toBeLessThan(200);
+      expect(layer.takeChanged()).toBe(true);
+      layer.face(FROM_EAST);
+      expect(layer.takeChanged()).toBe(false);
+      layer.dispose();
+    });
+
+    it('has a burning model taken as the source of the glow round it, and one put out lit as any other, in the colour it has cold', async () => {
+      const dress = vi.fn();
+      const layer = new ModelLayer(
+        dress,
+        () => undefined,
+        () => ({}) as WebGPURenderer
+      );
+      const stock = new Mesh(new BufferGeometry(), new MeshStandardMaterial({ color: '#101010', emissive: '#808080' }));
+      (stock.material as MeshStandardMaterial).userData = { cold: [0.5, 0.5, 0.5] };
+      const burning = new Mesh(new BufferGeometry(), new MeshStandardMaterial());
+      burning.userData = { flame: [0, 1, 0] };
+      const reader = (layer as unknown as { reader: { read: () => Promise<unknown> } }).reader;
+      vi.spyOn(reader, 'read').mockImplementation(async () => ({
+        scene: new Group().add(stock.clone(), burning.clone()),
+        animations: [],
+      }));
+      const takenBy = async (model: TableWorldModel) => {
+        dress.mockClear();
+        layer.set([model]);
+        await vi.waitFor(() => expect(dress).toHaveBeenCalled());
+        const [material, , taking] = dress.mock.calls[0] as [MeshStandardNodeMaterial, boolean, string];
+        return { taking, colour: material.color.r };
+      };
+
+      expect((await takenBy(knight({ url: 'blob:torch' }))).taking).toBe('source');
+      expect(await takenBy(knight({ url: 'blob:torch', putOut: true }))).toEqual({ taking: 'lit', colour: 0.5 });
+      layer.dispose();
+    });
+
+    it('turns the flame of a copy of its own as those drawn together are, and leaves it out where the fire is out', () => {
+      const { layer, loaded, read } = torches();
+      const [stock, burning] = loaded.parts.map((part) => part.mesh);
+      loaded.gltf.scene.add(stock, burning);
+      const alone = knight({ ownCopy: true });
+      const out = knight({ owner: 'second', ownCopy: true, putOut: true });
+      read.set(modelReadKeyOf(out), loaded);
+      layer.set([alone, out]);
+      layer.face(FROM_EAST);
+      const flameOf = (owner: string) =>
+        meshesOf((layer as unknown as { stood: Map<string, { root: Group }> }).stood.get(owner)!.root)[1];
+
+      const at = new Vector3(0, 1, 0).applyMatrix4(flameOf('knight').matrixWorld);
+      expect(at.toArray().map((value) => Math.round(value * 100) / 100)).toEqual([105, 50, 200]);
+      expect([flameOf('knight').visible, flameOf('second').visible]).toEqual([true, false]);
+      layer.dispose();
+    });
+
+    it('sways them now and then, their foot where it was, and tells when they are next to be drawn', () => {
+      const { layer, flameAt } = torches();
+      layer.setTurning(true);
+      const still = flameAt(0, 2);
+
+      expect(layer.burn(1000)).toBe(1000 + FLAME_FRAME_MS);
+      const swayed = flameAt(0, 2);
+      expect(swayed).not.toEqual(still);
+      expect(flameAt(0, 1)).toEqual([100, 50, 205]);
+      layer.takeChanged();
+
+      expect(layer.burn(1010)).toBe(1000 + FLAME_FRAME_MS);
+      expect(flameAt(0, 2)).toEqual(swayed);
+      expect(layer.takeChanged()).toBe(false);
+      layer.dispose();
+    });
+
+    it('stands them still for a reader who asks for less motion, on a table drawn lightly, and where none burns', () => {
+      const { layer, flameAt } = torches();
+      const still = flameAt(0, 2);
+      expect(layer.burn(1000)).toBeNull();
+
+      layer.setTurning(true);
+      layer.burn(1000);
+      layer.setStanding(false);
+
+      expect(flameAt(0, 2)).toEqual(still);
+      expect(layer.burn(2000)).toBeNull();
+      layer.setStanding(true);
+      layer.set([knight({ putOut: true })]);
+      expect(layer.burn(3000)).toBeNull();
+      layer.dispose();
     });
   });
 
@@ -832,7 +988,7 @@ describe('ModelLayer', () => {
     it('has such a kit lit by the lamps alone', async () => {
       const { layer, dress } = await walled();
 
-      expect(dress.mock.calls.map(([, , byLamps]) => byLamps)).toEqual([true, true, true]);
+      expect(dress.mock.calls.map(([, , taking]) => taking)).toEqual(['lamps', 'lamps', 'lamps']);
       layer.dispose();
     });
   });

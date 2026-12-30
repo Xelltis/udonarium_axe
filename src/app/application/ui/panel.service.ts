@@ -453,6 +453,12 @@ export class PanelService {
   readonly flushWhenDocked = signal(false);
 
   /**
+   * Whether the content runs to the edges of the frame wherever it stands: for a content laid out in rows that
+   * part from edge to edge, as a window of palettes. False by default.
+   */
+  readonly flush = signal(false);
+
+  /**
    * Controls put there by whatever opened the panel, rather than by what it is showing.
    *
    * Kept apart from `headerControls` because the content owns that one and replaces it

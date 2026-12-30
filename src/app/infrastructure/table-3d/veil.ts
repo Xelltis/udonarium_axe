@@ -9,6 +9,7 @@ import type {
   Table3dShadowLight,
   Table3dVeil,
 } from '@axe/infrastructure/table-3d/table-3d-port';
+import { withoutGlow } from '@axe/infrastructure/table-3d/without-glow';
 import { colourNode } from '@axe/infrastructure/three-kit/colour-node';
 import {
   diffuseColor,
@@ -75,11 +76,12 @@ const TURNED_SHARE = 0.4;
 
 /**
  * How a material takes the darkness: in the light it is lit by, as light as the board is drawn where it
- * stands; lit by the lamps and the sky alone, as dark as they leave it wherever it stands; on the colour
+ * stands; the same, but with none of the glow of the lamps laid over it, as a fire's own torch, which that
+ * glow comes from; lit by the lamps and the sky alone, as dark as they leave it wherever it stands; on the colour
  * it is drawn in; the same, but only where the table is not dark, which spares working out lamps that
  * light nothing there; or not at all, as light it gives off itself, as the glow round a picture is.
  */
-export type DarknessTaking = 'lit' | 'lamps' | 'unlit' | 'undimmed' | 'glow';
+export type DarknessTaking = 'lit' | 'source' | 'lamps' | 'unlit' | 'undimmed' | 'glow';
 
 /**
  * What the page draws over the scene a canvas draws, read from the canvases it draws them on: the fog
@@ -211,7 +213,7 @@ export class SceneVeil {
    * own, and with nothing to mirror would stand dark.
    */
   cover(material: Material, taking: DarknessTaking, moonlit: boolean, mirrors = false): void {
-    const byLight = taking === 'lit' || taking === 'lamps';
+    const byLight = taking === 'lit' || taking === 'source' || taking === 'lamps';
     if (byLight) {
       litByLamps(material);
       if (
@@ -221,14 +223,15 @@ export class SceneVeil {
       ) {
         const glows = material.emissive.getHex() !== 0;
         const mirroring = mirrors && material instanceof MeshStandardNodeMaterial;
-        material.emissiveNode = this.shared(`lift:${taking}|${moonlit}|${glows}|${mirroring}`, () =>
-          this.liftOf(taking, moonlit, glows, mirroring)
+        const lift = taking === 'lamps' ? 'lamps' : 'lit';
+        material.emissiveNode = this.shared(`lift:${lift}|${moonlit}|${glows}|${mirroring}`, () =>
+          this.liftOf(lift, moonlit, glows, mirroring)
         );
       }
     }
-    (material as NodeMaterial).outputNode = this.shared(`output:${byLight ? 'lit' : taking}|${moonlit}`, () =>
-      this.outputOf(taking, moonlit)
-    );
+    const put = taking === 'lamps' ? 'lit' : taking === 'source' ? 'undimmed' : taking;
+    (material as NodeMaterial).outputNode = this.shared(`output:${put}|${moonlit}`, () => this.outputOf(put, moonlit));
+    if (taking === 'source') (material as NodeMaterial).mrtNode = this.shared('without glow', withoutGlow);
   }
 
   /** The nodes laid in one way, worked out the first time something is taken in it. */
@@ -249,11 +252,10 @@ export class SceneVeil {
   }
 
   /** What a material puts out once the darkness and the veil are laid over what it was drawn as. */
-  private outputOf(taking: DarknessTaking, moonlit: boolean): Node<'vec4'> {
+  private outputOf(taking: Exclude<DarknessTaking, 'lamps' | 'source'>, moonlit: boolean): Node<'vec4'> {
     const night = (colour: Node<'vec3'>) => (moonlit ? this.byMoonlight(colour) : colour);
     switch (taking) {
       case 'lit':
-      case 'lamps':
         return this.fogged(vec4(night(output.rgb).add(this.glowing.mul(LYING_SHARE)), output.a));
       case 'glow':
         return this.fogged(vec4(output.rgb, output.a));

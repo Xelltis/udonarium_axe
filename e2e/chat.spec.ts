@@ -91,7 +91,7 @@ test.describe('the character a chat line is sent as', () => {
     await expect(edits).toHaveAttribute('role', 'toolbar');
     const choices = selects.locator('ng-select, [data-testid="chat-input-target"]');
     await expect(choices).toHaveCount(3);
-    await expect(selects.getByRole('button', { name: '?' })).toBeVisible();
+    await expect(selects.getByTestId('chat-input-dice-bot-help')).toBeVisible();
     await expect(edits.getByTestId('chat-toolbar-bold')).toBeVisible();
     await expect(edits.getByTestId('chat-input-stamp')).toBeVisible();
     for (const key of ['dice', 'reference', 'resource', 'buff', 'portrait', 'effect', 'quote']) {

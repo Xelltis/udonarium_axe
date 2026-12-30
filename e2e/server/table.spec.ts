@@ -240,9 +240,11 @@ test.describe('the table on the room server', () => {
       await rightClickPiece(gm.page.locator('terrain').last());
       await gm.page.locator('context-menu li').filter({ hasText: item }).first().click();
     };
+    // The first board has terrain of its own, a crate with a switch, so what is made is told by being one more.
+    const standing = await gm.page.locator('terrain').count();
     const tableMenu = await openTableContextMenu(gm.page);
     await (await revealMenuEntry(gm.page, tableMenu, '地形を作成')).click();
-    await expect(gm.page.locator('terrain')).toHaveCount(1, { timeout: 10_000 });
+    await expect(gm.page.locator('terrain')).toHaveCount(standing + 1, { timeout: 10_000 });
     await terrainMenu('固定する');
     await terrainMenu('地形全体にスイッチを設定');
     const editor = gm.page.getByTestId('board-switch-editor');

@@ -20,9 +20,9 @@ import {
 } from '@axe/features/lobby/password-check/password-check.component';
 import { roomDeletionMessageKey, RoomDeletionService } from '@axe/features/lobby/room-deletion.service';
 import { RoomJoinService } from '@axe/features/lobby/room-join.service';
-import { RoomSettingComponent } from '@axe/features/lobby/room-setting/room-setting.component';
+import { RoomMakingService } from '@axe/features/lobby/room-making.service';
 import { ServerAccountComponent } from '@axe/features/lobby/server-account/server-account.component';
-import { WithheldEntryService } from '@axe/features/lobby/withheld-entry';
+import { TableEntryService } from '@axe/features/lobby/table-entry.service';
 import { TextTooltipDirective } from '@axe/ui/directives/text-tooltip.directive';
 import { TranslocoModule } from '@jsverse/transloco';
 
@@ -56,16 +56,18 @@ export class LobbyComponent {
   private readonly auth = inject(ServerAuthService);
   private readonly roomDeletion = inject(RoomDeletionService);
   private readonly reach = inject(NetworkReachService);
-  private readonly withheldEntry = inject(WithheldEntryService);
+  private readonly tableEntry = inject(TableEntryService);
 
   protected readonly roomHeadings = ROOM_HEADINGS;
+
+  private readonly making = inject(RoomMakingService);
 
   /** Whether rooms are on a room server, where creating one takes a login. */
   protected readonly isServerTransport = Network.instance.transport === 'server';
   /** Whether the reader would have to log in before creating a room. */
-  protected readonly mustLogInToCreate = computed(() => this.isServerTransport && !this.auth.isLoggedIn());
+  protected readonly mustLogInToCreate = this.making.mustLogIn;
   /** Whether rooms can be created here at all: a room server without a login keeps none. */
-  protected readonly canCreateRoom = computed(() => !this.isServerTransport || this.auth.offersLogin() !== false);
+  protected readonly canCreateRoom = this.making.canCreate;
 
   /** The rooms listed, emptied once reaching the network is given up on. */
   rooms = linkedSignal<boolean, ListedRoom[]>({
@@ -234,7 +236,7 @@ export class LobbyComponent {
     try {
       const context = peerContexts[0];
       let password = '';
-      if (!(await this.withheldEntry.mayEnter(null))) return;
+      if (!(await this.tableEntry.mayJoin(context.roomId, null))) return;
 
       if (context.hasPassword) {
         const options: PasswordCheckOptions = {
@@ -277,7 +279,7 @@ export class LobbyComponent {
     this.isJoining.set(true);
     let isJoinStarted = false;
     try {
-      if (!(await this.withheldEntry.mayEnter(room.roomKey ?? null))) return;
+      if (!(await this.tableEntry.mayJoin(room.id, room.roomKey ?? null))) return;
       let password = '';
       if (room.hasPassword) {
         const options: PasswordCheckOptions = { checkedByServer: true, title: `${room.name}/${room.id}` };
@@ -326,19 +328,7 @@ export class LobbyComponent {
    * creating one. On a room server, somebody not logged in is sent to log in first.
    */
   async showRoomSetting() {
-    if (this.mustLogInToCreate()) {
-      void this.auth.startLogin();
-      return;
-    }
-    const created = await this.modalService.open<boolean>(RoomSettingComponent, {
-      width: 700,
-      height: 400,
-      left: 0,
-      top: 400,
-    });
-    if (!created) {
-      this.reload();
-    }
+    if ((await this.making.create()) === false) this.reload();
   }
 
   /**

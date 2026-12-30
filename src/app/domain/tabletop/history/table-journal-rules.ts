@@ -48,8 +48,8 @@ export const PLACE_FIELDS: readonly string[] = [
 
 /**
  * What follows from handling things rather than being what was done: how they are stacked, what a trap
- * or a switch remembers of having gone off, which table was last looked at, and how the move being made
- * is to be walked.
+ * or a switch remembers of having gone off, which table was last looked at, how the move being made
+ * is to be walked, and which of its colours a piece speaks in, chosen over the chat and not the table.
  */
 const INCIDENTAL = [
   'zindex',
@@ -62,6 +62,7 @@ const INCIDENTAL = [
   'selected',
   'followingCounterDummy',
   'unstoppableMove',
+  'chatColorSlot',
 ];
 
 /**

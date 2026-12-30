@@ -283,11 +283,13 @@ test('a generated sewer runs its water down the passages and pours it into the b
 
 /**
  * The furnished dungeons, with enough rooms that every part a room plays is furnished: the illegal bar
- * with its counter, booths, machines and neon, and the round wizard's tower with its library, its
- * circle of runes, its crystal and its orrery. The neon, the potions and the runes glow in the dark.
+ * with its counter, booths, machines and neon, the same bar a hundred years on, and the round wizard's
+ * tower with its library, its circle of runes, its crystal and its orrery. The neon, the potions and
+ * the runes glow in the dark.
  */
 for (const place of [
   { atmosphere: '違法BAR', name: 'dungeon-bar', grids: [{ label: '四角', suffix: '' }] },
+  { atmosphere: '違法BAR(SF)', name: 'dungeon-neon-bar', grids: [{ label: '四角', suffix: '' }] },
   {
     atmosphere: '魔術師の塔',
     name: 'dungeon-wizard-tower',

@@ -46,6 +46,14 @@ export function markChatSearch(log: HTMLElement, query: string, currentIdentifie
   publish(log, { all, current });
 }
 
+/**
+ * Marks stretches of a page as words found, one of them as where the search stands, for a text that is no log: what
+ * was marked for the same owner before is replaced, and none takes it all away.
+ */
+export function markFoundRanges(owner: HTMLElement, all: readonly Range[], current: Range | null): void {
+  publish(owner, all.length > 0 || current ? { all: [...all], current: current ? [current] : [] } : null);
+}
+
 /** Takes away every mark a log's search made. */
 export function unmarkChatSearch(log: HTMLElement): void {
   for (const line of Array.from(log.querySelectorAll(`[${CHAT_SEARCH_CURRENT_ATTRIBUTE}]`))) {

@@ -8,6 +8,7 @@ import { PictureSizeService } from '@axe/application/storage/picture-size.servic
 import { ObjectChangeService } from '@axe/application/sync/object-change.service';
 import { FaintConcealedService } from '@axe/application/tabletop/faint-concealed.service';
 import { ModelActsService } from '@axe/application/tabletop/model-acts.service';
+import { ModelFitService } from '@axe/application/tabletop/model-fit.service';
 import { ModelMotionFilesService } from '@axe/application/tabletop/model-motion-files.service';
 import {
   type CardLook,
@@ -19,7 +20,7 @@ import { type CharacterLook, drawCharacter } from '@axe/application/tabletop/pie
 import { type CoinLook, coinSizeOf, drawCoin } from '@axe/application/tabletop/piece-drawings/coin-drawing';
 import { type DiceLook, drawDie } from '@axe/application/tabletop/piece-drawings/dice-drawing';
 import { drawMask, drawRange } from '@axe/application/tabletop/piece-drawings/flat-piece-drawings';
-import { drawLight } from '@axe/application/tabletop/piece-drawings/light-drawing';
+import { drawLight, drawLightModel } from '@axe/application/tabletop/piece-drawings/light-drawing';
 import {
   drawModel,
   type ModelDrawLook,
@@ -60,10 +61,12 @@ import { GameCharacter } from '@axe/domain/character/game-character';
 import { Coin } from '@axe/domain/coin/coin';
 import { DiceSymbol } from '@axe/domain/dice/dice-symbol';
 import type { EffectJolt } from '@axe/domain/effect/effect-reaction';
+import { type LightModel, lightModelOf } from '@axe/domain/media/light-skins';
 import type { ModelMotionFile } from '@axe/domain/media/model-motion-files';
 import { PeerCursor } from '@axe/domain/peer/peer-cursor';
 import { castPlaceOf } from '@axe/domain/tabletop/cast-place/cast-place';
 import { FloorPicture, floorPictureBoxOf } from '@axe/domain/tabletop/floor-picture';
+import { cellCenterOf, cellGridOf, cellIndexAt, type CellPoint } from '@axe/domain/tabletop/fog/cell-grid';
 import { GameTable } from '@axe/domain/tabletop/game-table';
 import { GameTableMask } from '@axe/domain/tabletop/game-table-mask';
 import { pieceGroundLiftAt, standingTopPxAt } from '@axe/domain/tabletop/ground/piece-ground-lift';
@@ -76,7 +79,7 @@ import { asTableFacingMark } from '@axe/domain/tabletop/table-facing-mark';
 import { tableWallSettings } from '@axe/domain/tabletop/table-walls';
 import { boardSurfaceOf, surfaceOf, TabletopObject } from '@axe/domain/tabletop/tabletop-object';
 import { Terrain } from '@axe/domain/tabletop/terrain';
-import { type TerrainBox, terrainBoxOf } from '@axe/domain/tabletop/terrain-box';
+import { type TerrainBox, terrainBoxOf, terrainCovers } from '@axe/domain/tabletop/terrain-box';
 import { SurfaceLean } from '@axe/domain/tabletop/terrain-slope-surface';
 import { TextNote } from '@axe/domain/tabletop/text-note';
 import { WhiteBoard } from '@axe/domain/tabletop/white-board';
@@ -95,6 +98,7 @@ import { MotionPivot, movedSprite } from '@axe/domain/tabletop/world/piece-motio
 import { TableWorldCoin } from '@axe/domain/tabletop/world/table-coins';
 import { type TableWorldModel } from '@axe/domain/tabletop/world/table-models';
 import { PagePicture, TableWorldSprite } from '@axe/domain/tabletop/world/table-sprites';
+import { wallBehindPx, type WallThere } from '@axe/domain/tabletop/world/wall-hung';
 import { boardTagPictureOf, whiteBoardSprites } from '@axe/domain/tabletop/world/white-board-sprites';
 
 /** The theme's colour a frame takes for a piece that is somebody's, as the page names it. */
@@ -212,6 +216,7 @@ export class TablePiecesService {
   private readonly modelActs = inject(ModelActsService);
   private readonly motionFiles = inject(ModelMotionFilesService);
   private readonly modelStorage = inject(ModelStorage);
+  private readonly modelFits = inject(ModelFitService);
   private readonly faint = inject(FaintConcealedService);
 
   /**
@@ -220,7 +225,7 @@ export class TablePiecesService {
    * effects being played throw it, and acting what they ask its model to act.
    */
   readonly models = computed<readonly TableWorldModel[]>(() => {
-    const drawn = this.drawnNow(this.standingModels());
+    const drawn = [...this.drawnNow(this.standingModels()), ...this.drawnNow(this.standingLightModels())];
     const jolts = this.reactions.jolts();
     const acts = this.modelActs.acts();
     if (!jolts.size && !acts.size) return drawn;
@@ -436,15 +441,21 @@ export class TablePiecesService {
     return PeerCursor.myUserId;
   });
 
-  /** The models the characters on the table in view are drawn as that are not held here in full yet. */
+  /** The models the characters and the lights on the table in view are drawn as that are not held here in full yet. */
   readonly missingModels = computed<readonly string[]>(
     () => {
       this.objectChange.collectionOf(GameCharacter.aliasName)();
+      this.objectChange.collectionOf(LightSource.aliasName)();
       this.objectChange.fileVersion();
       const missing = new Set<string>();
       for (const character of this.tabletop.characters) {
         this.objectChange.versionOf(character.identifier)();
         const model = pieceModelOf(character);
+        if (model && !this.modelUrlOf(model.identifier)) missing.add(model.identifier);
+      }
+      for (const light of this.lightsModelled() ? this.tabletop.lightSources : []) {
+        this.objectChange.versionOf(light.identifier)();
+        const model = lightModelOf(light.imageFile.identifier);
         if (model && !this.modelUrlOf(model.identifier)) missing.add(model.identifier);
       }
       return [...missing];
@@ -799,8 +810,85 @@ export class TablePiecesService {
       return this.gridLook();
     },
     shown: (light) => this.lightShown(light),
-    draw: (light, place, _moving, { gridSize }) => drawLight(light, place, gridSize, this.pictures),
+    draw: (light, place, _moving, { gridSize }) => {
+      const model = this.lightModelHeld(light, place)?.model;
+      if (!model) return drawLight(light, place, gridSize, this.pictures);
+      return drawLight(light, this.hungOnWall(light, model, place, gridSize), gridSize, this.pictures, true);
+    },
   });
+
+  /**
+   * Whether the lights that burn with a fire are drawn as the 3D models made after their pictures: not
+   * where the table is looked at from straight above, where a picture reads and a flame does not.
+   */
+  private readonly lightsModelled = computed(() => !this.topDownLook.lookingStraightDown());
+
+  /**
+   * The 3D model a light standing at a place is drawn as in place of its picture, with where its bytes
+   * are read from, or null for one drawn as its picture: one hung on the side of a block, one wearing a
+   * picture no model is made after, and one whose model has not come yet.
+   */
+  private lightModelHeld(light: LightSource, place: DrawnPlace): { model: LightModel; url: string } | null {
+    if (!place.onFloor || !this.lightsModelled()) return null;
+    const model = lightModelOf(light.imageFile.identifier);
+    const url = model ? this.modelUrlOf(model.identifier) : '';
+    return model && url ? { model, url } : null;
+  }
+
+  private readonly standingLightModels = computed<StandingParts<TableWorldModel>>(() => {
+    this.tableInView();
+    this.objectChange.collectionOf(LightSource.aliasName)();
+    return this.lightModelDrawing(this.tabletop.lightSources);
+  });
+
+  private readonly lightModelDrawing = this.drawingOf<LightSource, TableWorldModel, GridLook>({
+    look: () => this.gridLook(),
+    shown: (light) => this.lightShown(light),
+    draw: (light, place, _moving, { gridSize }) => {
+      const held = this.lightModelHeld(light, place);
+      if (!held) return [];
+      return [
+        drawLightModel(light, this.hungOnWall(light, held.model, place, gridSize), gridSize, held.model, held.url),
+      ];
+    },
+  });
+
+  /**
+   * Where a light made to hang on a wall is drawn: with its back against the face of the wall it shines
+   * away from, as that wall is drawn, a wall drawn out of a kit standing back from the edge of its cell.
+   * The light itself stays where it stands, as one in the wall would shine on nothing. Any other light,
+   * and one with no wall right behind it as high as it hangs, is drawn where it stands.
+   */
+  private hungOnWall(light: LightSource, model: LightModel, place: DrawnPlace, gridSize: number): DrawnPlace {
+    if (model.backCells === undefined || light.lightAngle >= 360) return place;
+    const table = this.tableShape();
+    const grid = cellGridOf(table.width, table.height, gridSize, table.gridType);
+    const foot = light.altitude + place.placedZ / gridSize;
+    const wallAt = (point: CellPoint): WallThere | null => {
+      const wall = this.blocksOver(point.x, point.y).find(
+        (block) =>
+          block.hasWall &&
+          !block.isDoor &&
+          block.altitude <= foot &&
+          foot < block.altitude + block.height &&
+          terrainCovers(block, gridSize, point.x, point.y)
+      );
+      if (!wall) return null;
+      const drawnAs = pieceModelOf(wall);
+      const half = drawnAs ? this.modelFits.wallHalfOf(this.modelUrlOf(drawnAs.identifier)) : null;
+      const cell = cellIndexAt(grid, point.x, point.y);
+      return {
+        middle: cell < 0 ? point : cellCenterOf(grid, cell),
+        halfPx: half === null || cell < 0 ? null : half * gridSize,
+      };
+    };
+    const middle = { x: place.x + gridSize / 2, y: place.y + gridSize / 2 };
+    const face = wallBehindPx(middle, light.rotate, gridSize, wallAt);
+    if (face === null) return place;
+    const back = face - model.backCells * gridSize;
+    const turn = (light.rotate * Math.PI) / 180;
+    return { ...place, x: place.x - Math.cos(turn) * back, y: place.y - Math.sin(turn) * back };
+  }
 
   /** The map masks, drawn from the pictures the page takes of them cut to their open cells. */
   private readonly maskSprites = computed(() => this.drawnNow(this.standingMasks()));

@@ -56,4 +56,33 @@ test.describe('a window a panel was taken out into', () => {
     await expect(picker).toHaveCount(0);
     await expect(input.locator('[data-chip="stamp"][data-stamp-id="seal:ok"]')).toHaveCount(1);
   });
+
+  test('opens the list of dice bots of a chat window taken out into one beside its field, and keeps it there as it is narrowed', async ({
+    page,
+  }) => {
+    await waitAppReady(page);
+    const chat = page.locator('ui-panel', { has: page.locator('chat-window') });
+    const [window] = await Promise.all([
+      page.waitForEvent('popup'),
+      chat.getByTestId('panel-control-open_in_new').click(),
+    ]);
+    const field = window.locator('chat-window ng-select[name="game-type"]');
+    const list = window.locator('ng-dropdown-panel');
+    /** How far the left edge of the list is from that of its field, and the list from the field up or down. */
+    const apart = async () => {
+      const [at, by] = [(await list.boundingBox())!, (await field.boundingBox())!];
+      return Math.max(Math.abs(at.x - by.x), at.y - (by.y + by.height), by.y - (at.y + at.height));
+    };
+
+    await field.click({ timeout: 10000 });
+    await expect(list.getByRole('option').nth(3)).toBeVisible();
+    await expect.poll(apart).toBeLessThan(3);
+
+    await window.keyboard.type('magius');
+    await expect(list.getByRole('option')).toHaveCount(2);
+    await expect.poll(apart).toBeLessThan(3);
+
+    await list.getByRole('option', { name: 'MAGIUS', exact: true }).click();
+    await expect(field).toContainText('MAGIUS');
+  });
 });

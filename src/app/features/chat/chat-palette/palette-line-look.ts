@@ -7,10 +7,13 @@ export interface PaletteLineClasses {
   readonly mark: string;
 }
 
+/** The least height of a line, lower for words of the reader's own smaller than usual (`PaletteWordsDirective`). */
+const LINE = 'min-h-[calc(--spacing(6.75)*var(--palette-row,1))] py-0.75';
+const LINE_IN_STRIP = 'min-h-[calc(--spacing(6)*var(--palette-row,1))] py-0.5';
 const NAMED = 'text-[13px]/normal pointer-coarse:min-h-11 pointer-coarse:text-[14px]';
 /** As close together as the text of the palette stands while it is written; a finger still gets 32px. */
 const DENSE =
-  'touch-close min-h-4.75 py-0 text-[13px]/[1.46] pointer-coarse:min-h-8 pointer-coarse:py-1.5 pointer-coarse:text-[14px]';
+  'touch-close min-h-[calc(--spacing(4.75)*var(--palette-row,1))] py-0 text-[13px]/[1.46] pointer-coarse:min-h-8 pointer-coarse:py-1.5 pointer-coarse:text-[14px]';
 const CUT_SHORT = 'overflow-hidden text-ellipsis whitespace-pre';
 
 /**
@@ -26,7 +29,7 @@ export function paletteLineClasses(
     const line = look.wraps ? 'block wrap-anywhere whitespace-pre-wrap' : `block ${CUT_SHORT}`;
     return { line: `${DENSE} ${line}`, name: '', formula: '', mark: 'touch-close leading-none' };
   }
-  const line = `${inStrip ? 'min-h-6 py-0.5' : 'min-h-6.75 py-0.75'} ${NAMED}`;
+  const line = `${inStrip ? LINE_IN_STRIP : LINE} ${NAMED}`;
   if (look.wraps) {
     return {
       line: `${line} block wrap-anywhere whitespace-pre-wrap`,

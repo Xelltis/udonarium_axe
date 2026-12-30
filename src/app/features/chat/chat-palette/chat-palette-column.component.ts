@@ -35,6 +35,7 @@ import { splitSearchTerms } from '@axe/core/util/text-search';
 import { GameCharacter } from '@axe/domain/character/game-character';
 import type { ChatPalette } from '@axe/domain/chat/chat-palette';
 import type { PaletteCrowd } from '@axe/domain/chat/palette-crowd';
+import { paletteTabAtLine, withPaletteLine } from '@axe/domain/chat/palette-edit';
 import { PaletteRow, type PaletteTab, withTabRow } from '@axe/domain/chat/palette-rows';
 import { DataElement } from '@axe/domain/data/data-element';
 import { PLAIN_GAME_TYPE } from '@axe/domain/dice/room-game-type';
@@ -50,6 +51,12 @@ import {
   searchPaletteRows,
 } from '@axe/features/chat/chat-palette/chat-palette-search';
 import { ChatPaletteTabService } from '@axe/features/chat/chat-palette/chat-palette-tab.service';
+import { ChatPaletteTabsComponent } from '@axe/features/chat/chat-palette/chat-palette-tabs.component';
+import {
+  PaletteDraft,
+  type PaletteEditScope,
+  type PaletteRewritten,
+} from '@axe/features/chat/chat-palette/palette-draft';
 import { PaletteEditorMount } from '@axe/features/chat/chat-palette/palette-editor-mount';
 import { PALETTE_FLOW_CLASS, scrollAcrossByWheel } from '@axe/features/chat/chat-palette/palette-flow';
 import { PaletteLineCarryDirective } from '@axe/features/chat/chat-palette/palette-line-carry.directive';
@@ -57,6 +64,10 @@ import { paletteLineClasses } from '@axe/features/chat/chat-palette/palette-line
 import { PaletteLineMenuService } from '@axe/features/chat/chat-palette/palette-line-menu.service';
 import { PaletteListView } from '@axe/features/chat/chat-palette/palette-list-view';
 import { PaletteLookPanelComponent } from '@axe/features/chat/chat-palette/palette-look-panel.component';
+import type { PaletteMenuEntry } from '@axe/features/chat/chat-palette/palette-menu-entry';
+import { paletteTabWidthClass } from '@axe/features/chat/chat-palette/palette-tab-width';
+import { PaletteTextFind } from '@axe/features/chat/chat-palette/palette-text-find';
+import { PaletteWordsDirective } from '@axe/features/chat/chat-palette/palette-words.directive';
 import { GameDataElementComponent } from '@axe/features/data-element/game-data-element/game-data-element.component';
 import { UiEmptyStateComponent } from '@axe/ui/components/empty-state/empty-state.component';
 import { ComposingMarkDirective } from '@axe/ui/directives/composing-mark.directive';
@@ -81,14 +92,16 @@ const PALETTE_TEXT_ATTR = 'data-chat-palette-text';
   changeDetection: ChangeDetectionStrategy.OnPush,
   selector: 'chat-palette-column',
   templateUrl: './chat-palette-column.component.html',
-  host: { class: 'flex min-h-0 min-w-0 flex-col' },
+  host: { class: 'flex min-h-0 min-w-0 flex-col', '(keydown)': 'findByKey($event)' },
   imports: [
     ComposingMarkDirective,
     PaletteLineCarryDirective,
     PaletteLookPanelComponent,
+    PaletteWordsDirective,
     TextTooltipDirective,
     FormsModule,
     ChatPaletteListComponent,
+    ChatPaletteTabsComponent,
     GameDataElementComponent,
     NgTemplateOutlet,
     UiEmptyStateComponent,
@@ -127,6 +140,15 @@ export class ChatPaletteColumnComponent {
    */
   readonly flows = input(false);
 
+  /**
+   * What the menu at the end of the head offers besides how the palette looks, in a window of palettes alone;
+   * null for a palette beside or over other things, whose look has a button of its own.
+   */
+  readonly menu = input<readonly PaletteMenuEntry[] | null>(null);
+
+  /** What whoever shows the palette has stand among the tools of its head. */
+  readonly tail = input<TemplateRef<unknown> | null>(null);
+
   /** The line picked out in the list, or -1 for none. */
   readonly selectedLine = input(-1);
 
@@ -144,6 +166,7 @@ export class ChatPaletteColumnComponent {
    */
   readonly head = computed(() => (this.headDrawn() ? this.headTemplate() : null));
 
+  private readonly lookPanel = viewChild.required(PaletteLookPanelComponent);
   private readonly paletteList = viewChild(ChatPaletteListComponent);
   private readonly editTextRef = viewChild<ElementRef<HTMLTextAreaElement>>('editText');
   private readonly paletteEditorHost = viewChild<ElementRef<HTMLElement>>('paletteEditorHost');
@@ -163,7 +186,14 @@ export class ChatPaletteColumnComponent {
   private readonly keeper = computed(() => this.crowd()?.members[0]?.piece ?? this.piece());
 
   readonly isEdit = signal(false);
-  readonly editPalette = signal('');
+  /** What is being written of the palette: the tab open, or all of it. */
+  protected readonly draft = new PaletteDraft();
+  /** What the edit area holds. */
+  readonly editPalette = this.draft.text;
+  protected readonly scopes: readonly PaletteEditScope[] = ['tab', 'all'];
+  /** What is looked for in what is being written. */
+  protected readonly find = new PaletteTextFind(() => this.editPalette());
+  private readonly findBox = viewChild<ElementRef<HTMLInputElement>>('findBox');
   readonly viewMode = signal<'palette' | 'character'>('palette');
 
   /** Whether this seat may rewrite the palette, as {@link ChatPaletteWriteService.mayWrite} says. */
@@ -280,6 +310,11 @@ export class ChatPaletteColumnComponent {
       }
       this.editor.destroy();
     });
+    effect(() => {
+      const [found, current] = this.isEdit() ? [this.find.found(), this.find.current()] : [[], null];
+      this.editsInEditor();
+      untracked(() => this.editor.mark(found, current));
+    });
     effect(() => this.editor.fetchWhileEditing());
     effect(() => this.editor.follow());
     let refreshedText: string | null = null;
@@ -303,6 +338,9 @@ export class ChatPaletteColumnComponent {
     });
     afterEveryRender(() => this.editor.field?.followRoot());
   }
+
+  /** How wide each heading of the row over the list is drawn, as the tabs are. */
+  protected readonly headingWidth = computed(() => paletteTabWidthClass(this.look.tabWidth()));
 
   /** The class of the tools in the head. */
   protected readonly toolClass =
@@ -395,6 +433,12 @@ export class ChatPaletteColumnComponent {
     afterNextRender(() => this.paletteList()?.scrollToLine(line), { injector: this.injector });
   }
 
+  /** Leaves a search for the tab pressed over what it found, which shows from where it was last read. */
+  protected leaveSearch(): void {
+    this.searchQuery.set('');
+    this.searchOpened.set(false);
+  }
+
   /** Opens the search box in place of the headings, or puts it away. */
   protected toggleSearch(): void {
     if (this.searchOpened()) {
@@ -410,7 +454,14 @@ export class ChatPaletteColumnComponent {
    * {@link PaletteLineMenuService.open}.
    */
   onPaletteRowMenu(row: PaletteRow, event: MouseEvent): void {
-    this.lineMenu.open(row, this.piece(), event);
+    this.lineMenu.open(row, this.piece(), event, this.mayEdit() ? () => this.mendFound(row) : undefined);
+  }
+
+  /** Goes from what a search found to the line in its tab, to be mended there. */
+  private mendFound(row: PaletteRow): void {
+    this.leaveSearch();
+    this.goToLine(row.lineIndex);
+    afterNextRender(() => this.paletteList()?.mend(row.lineIndex), { injector: this.injector });
   }
 
   /**
@@ -423,35 +474,139 @@ export class ChatPaletteColumnComponent {
   }
 
   /**
-   * Opens the palette text for editing, or writes the edited text back to the palette when editing
-   * ends, and to those of its crowd, whose palette it is as well, that were not written since.
+   * Opens the palette to be written, the tab open alone where it has tabs, at the line that was in sight; or writes
+   * what was written back, to the palette and to those of its crowd that read as it does, and comes back to the line
+   * the reader left off at.
    *
-   * On opening, the edit area is scrolled to about where the list was: the text area once it is
-   * drawn, and the editor once it is put in, which may come later. It also runs when the column goes
-   * mid-edit, so an edit is never lost by closing. A seat that may not rewrite the palette opens
-   * nothing, and writes nothing back.
+   * It also runs when the column goes mid-edit, so an edit is never lost by closing. A seat that may not rewrite the
+   * palette opens nothing, and writes nothing back. Opened with `keys`, it has them at once; see {@link startWriting}.
    */
-  toggleEditMode(): void {
+  toggleEditMode({ keys = false } = {}): void {
     const palette = this.piece().chatPalette;
     if (!this.isEdit() && !this.paletteWrite.mayWrite(palette)) return;
+    const line = this.isEdit() ? this.editor.lineAtCaret() : (this.paletteList()?.lineInView(this.markedLine()) ?? 0);
     this.isEdit.update((v) => !v);
     if (!palette) return;
+    const now = `${palette.value}`;
     if (this.isEdit()) {
-      this.editPalette.set(palette.value + '');
-      this.editedFrom = palette.value + '';
-      this.editor.opened(this.paletteList()?.scrollShare() ?? 0);
-      afterNextRender(() => this.editor.scrollToList(), { injector: this.injector });
-    } else {
-      this.editor.closed();
-      this.rewrite(palette, this.editedFrom, this.editPalette());
+      this.find.query.set('');
+      this.editor.startAt(this.draft.open(now, this.listView.activeTab(), line));
+      this.startWriting(keys);
+      return;
+    }
+    const written = this.draft.rewritten(now, line);
+    this.editor.closed();
+    this.rewrite(
+      palette,
+      (text) => this.draft.rewritten(text, line).text,
+      (text) => this.draft.isOf(text)
+    );
+    this.comeBackTo(written, written.text !== now);
+  }
+
+  /** Goes on writing the tab the caret is in alone, or the whole of the palette, at the same line. */
+  protected turnEditTo(scope: PaletteEditScope, keys: boolean): void {
+    if (scope === this.draft.scope()) return;
+    const line = this.draft.turnTo(scope, this.editor.lineAtCaret());
+    this.editor.put(this.editPalette(), line);
+    this.startWriting(keys);
+  }
+
+  /**
+   * Shows the line writing starts at once the edit area holds the text, and gives the area the keys for a reader with a
+   * keyboard of their own: on a phone one would come up over what they opened it to read.
+   */
+  private startWriting(keys: boolean): void {
+    const start = () => {
+      this.editor.showStart();
+      if (keys) this.editor.focus();
+    };
+    afterNextRender(start, { injector: this.injector });
+  }
+
+  /** Shows the list at a line of what was written, in the tab it stands in, picked out where it was written anew. */
+  private comeBackTo({ text, line }: PaletteRewritten, picksOut: boolean): void {
+    if (this.destroyRef.destroyed) return;
+    const tab = paletteTabAtLine(text.split('\n'), line);
+    if (tab >= 0) this.listView.chooseTab(tab);
+    afterNextRender(
+      () => {
+        if (picksOut) this.goToLine(line);
+        else this.paletteList()?.scrollToLine(line);
+      },
+      { injector: this.injector }
+    );
+  }
+
+  /** Looks for other words in what is being written, and shows the first of them. */
+  protected lookFor(query: string): void {
+    this.find.query.set(query);
+    this.showFound();
+  }
+
+  /** The keys of the box to look for words in: Enter on to the next, with Shift back, and Escape back to writing. */
+  protected onFindKeydown(event: KeyboardEvent): void {
+    if (event.isComposing) return;
+    if (event.key === 'Enter') {
+      event.preventDefault();
+      this.find.step(event.shiftKey ? -1 : 1);
+      this.showFound();
+    } else if (event.key === 'Escape') {
+      event.preventDefault();
+      event.stopPropagation();
+      this.editor.focus();
     }
   }
 
-  /** Writes the palette anew, and those of its crowd that read as it did before it was written. */
-  private rewrite(palette: ChatPalette, before: string, text: string): void {
+  private showFound(): void {
+    const current = this.find.current();
+    if (current) this.editor.reveal(current);
+  }
+
+  /**
+   * Ctrl+F looks for words in what is being written, and in a window of palettes alone for a line of the one it
+   * shows. Beside a log, it is the log's while nothing is being written.
+   */
+  protected findByKey(event: KeyboardEvent): void {
+    const isFind = event.key.toLowerCase() === 'f' && (event.ctrlKey || event.metaKey);
+    if (!isFind || event.altKey || event.shiftKey || this.viewMode() !== 'palette') return;
+    if (!this.isEdit() && !this.menu()) return;
+    event.preventDefault();
+    event.stopPropagation();
+    if (!this.isEdit()) this.searchOpened.set(true);
+    if (!this.takeKeysToFind()) afterNextRender(() => this.takeKeysToFind(), { injector: this.injector });
+  }
+
+  /** Puts the keys in the box that finds words, for what is typed next to go into it. Answers whether it is drawn. */
+  private takeKeysToFind(): boolean {
+    const box = (this.isEdit() ? this.findBox() : this.searchBox())?.nativeElement;
+    box?.focus();
+    box?.select();
+    return !!box;
+  }
+
+  /** Writes a line mended in the list back to the palette, and to those of its crowd. */
+  protected writeMended({ row, text }: { row: PaletteRow; text: string }): void {
+    const palette = this.piece().chatPalette;
+    if (!palette) return;
+    const anew = (now: string) => withPaletteLine(now.split('\n'), row.lineIndex, row.text, text)?.join('\n') ?? now;
+    this.rewrite(palette, anew);
+    this.wentTo.set(row.lineIndex);
+  }
+
+  /**
+   * Writes the palette anew, and those of its crowd that read as it does, or that are told to be of it all the same,
+   * each from what it reads by now.
+   */
+  private rewrite(palette: ChatPalette, anew: (now: string) => string, isOfIt = (_text: string) => false): void {
+    const textOf = (one: ChatPalette) => `${one.value}`;
+    const before = textOf(palette);
     const shared = (this.crowd()?.members ?? []).flatMap(({ piece }) => piece.chatPalette ?? []);
-    const same = shared.filter((one) => one !== palette && `${one.value}` === before);
-    for (const one of [palette, ...same]) this.paletteWrite.writeLines(one, text);
+    const same = shared.filter((one) => one !== palette && (textOf(one) === before || isOfIt(textOf(one))));
+    for (const one of [palette, ...same]) {
+      const text = anew(textOf(one));
+      if (text !== textOf(one)) this.paletteWrite.writeLines(one, text);
+    }
   }
 
   /**
@@ -472,17 +627,13 @@ export class ChatPaletteColumnComponent {
             // Read again, as the palette may have been rewritten with the menu open.
             const now = this.listView.tabs().find((one) => one.lineIndex === tab.lineIndex && one.name === tab.name);
             if (!now || this.destroyRef.destroyed) return;
-            const lines = withTabRow(palette.getPalette(), now, !tab.startsRow);
-            this.rewrite(palette, `${palette.value}`, lines.join('\n'));
+            this.rewrite(palette, (text) => withTabRow(text.split('\n'), now, !tab.startsRow).join('\n'));
           },
         },
       ],
       tab.name
     );
   }
-
-  /** What was written in the palette as it was opened to be edited. */
-  private editedFrom = '';
 
   /**
    * Scrolls a palette line into view; a heading picked from the row or the menu of them lands here, and
@@ -508,6 +659,20 @@ export class ChatPaletteColumnComponent {
   protected press(line: PaletteLinePress): void {
     this.wentTo.set(-1);
     this.picked.emit(line);
+  }
+
+  /** Lists what the window of the palette offers under its button, with how the palette looks at the end of it. */
+  protected openMore(button: HTMLElement, entries: readonly PaletteMenuEntry[]): void {
+    const look = () => this.lookPanel().toggle(button);
+    if (this.windowed()) {
+      look();
+      return;
+    }
+    const box = button.getBoundingClientRect();
+    this.contextMenuService.open({ x: box.left, y: box.bottom }, [
+      ...entries.map(({ name, act }) => ({ name, action: act })),
+      { name: this.t('feature.chat.palette.look.open'), action: look },
+    ]);
   }
 
   /** Opens the headings menu from the foot of its button, where picking a heading jumps the list to it. */

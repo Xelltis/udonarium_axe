@@ -52,6 +52,8 @@ export interface MadeMaterial {
   readonly emissive: Color;
   readonly emissiveMap: Texture | null;
   readonly emissiveIntensity: number;
+  /** For a material of a thing with a fire in it, its colour while the fire is out, as its extras say: `{ "cold": [r, g, b] }`. */
+  readonly cold?: Color;
   /** Every picture it wore, those the scene never draws among them. */
   readonly pictures: readonly Texture[];
   /**
@@ -91,8 +93,21 @@ export function madeMaterialOf(material: Material, index: number): MadeMaterial 
     emissiveMap: was.emissiveMap ?? null,
     emissiveIntensity: was.emissiveIntensity ?? 1,
     pictures: picturesOf(material),
+    ...coldOf(material),
     ...mtoonOf(material),
   };
+}
+
+/** What is kept of the colour a material says it has while the fire in its model is out. */
+function coldOf(material: Material): Pick<MadeMaterial, 'cold'> {
+  const { cold } = material.userData as { cold?: unknown };
+  if (!Array.isArray(cold) || cold.length !== 3 || !cold.every((value) => Number.isFinite(value))) return {};
+  return { cold: new Color(...(cold as [number, number, number])) };
+}
+
+/** A material as it is while the fire in its model is out: giving off no glow, in the colour it has cold. */
+export function putOutMaterial(made: MadeMaterial): MadeMaterial {
+  return { ...made, color: made.cold ?? made.color, emissive: new Color(0x000000), emissiveMap: null };
 }
 
 /** What is kept of a material made in MToon: that it is drawn as a figure, and whether it draws the figure's outline. */

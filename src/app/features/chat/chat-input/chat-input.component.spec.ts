@@ -520,6 +520,49 @@ describe('ChatInputComponent', () => {
       expect(chosen).not.toHaveBeenCalled();
     });
 
+    it('goes out in the colour its piece speaks in, choosing which leaves the writer with theirs', async () => {
+      for (const piece of [writer, goblin]) piece.chatColorCode = ['#111111', '#222222', '#333333'];
+      component.setColorNum(2);
+      const colorOf = async () => {
+        const outgoing = sent();
+        component.sendChat(null);
+        return (await outgoing).messColor;
+      };
+
+      component.putLine([goblin.identifier], '2d6+3 棍棒');
+      expect(component.colorSelectNo()).toBe(0);
+      component.setColorNum(1);
+      expect(await colorOf()).toBe('#222222');
+
+      expect(component.colorSelectNo()).toBe(2);
+      expect(await colorOf()).toBe('#333333');
+      component.putLine([goblin.identifier], '2d6+3 棍棒');
+      expect(component.colorSelectNo()).toBe(1);
+    });
+
+    it('has every one of a crowd it is said as speak in the colour chosen for it', () => {
+      component.putLine([goblin.identifier, golem.identifier], '2d6');
+      component.setColorNum(1);
+
+      expect([writer, goblin, golem].map(({ chatColorSlot }) => chatColorSlot)).toEqual([0, 1, 1]);
+    });
+
+    it('is told by the field of who speaks in a window of palettes that speaks as the piece itself', () => {
+      fixture.componentRef.setInput('docked', 'palettes');
+      component.sendFrom = goblin.identifier;
+      const speaks = () =>
+        (fixture.nativeElement as HTMLElement).querySelector('[data-testid="chat-input-speaker-name"]')?.textContent;
+
+      component.putLine([goblin.identifier], '2d6+3 棍棒');
+      fixture.detectChanges();
+      expect([chip(), speaks()]).toEqual([null, 'ゴブリン']);
+
+      component.putLine([golem.identifier], '2d6+6 岩の拳');
+      fixture.detectChanges();
+      expect(chip()?.textContent).toContain('ゴーレム');
+      expect(speaks()).toBeUndefined();
+    });
+
     it('goes out as a line of a palette, with what was added to it, and so does it brought back from the lines sent', async () => {
       const send = async () => {
         const outgoing = sent();

@@ -412,6 +412,23 @@ describe('the chat editor', () => {
     }
   });
 
+  it('has no bar over words selected to be shown while the keys are elsewhere, but over those the reader selects', async () => {
+    const editor = mount('両手斧で斬る');
+    const bar = (editor as unknown as { bubble: { element: HTMLElement } }).bubble.element;
+    const settle = () => new Promise((resolve) => setTimeout(resolve, 300));
+
+    editor.reveal({ from: 0, to: 3 });
+    await settle();
+    expect(editor.selection()).toEqual({ from: 0, to: 3 });
+    expect(bar.isConnected).toBe(false);
+
+    editor.focus();
+    const { view } = editor.editor;
+    view.dispatch(view.state.tr.setSelection(TextSelection.create(view.state.doc, 1, 3)));
+    await settle();
+    expect(bar.isConnected).toBe(true);
+  });
+
   it('names the buttons of the bar over a selection again as the language changes', () => {
     let tongue = 'ja';
     const editor = mountChatEditor(parent, { text: '', selection: { from: 0, to: 0 }, focused: false }, {

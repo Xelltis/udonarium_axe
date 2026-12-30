@@ -4,7 +4,17 @@ import { Page } from '@playwright/test';
 
 import { openPanel } from '../helpers';
 import { addImage, askStore, ASSET_PATH, uniquePng, uploadOf, watchAssets } from './asset-helpers';
-import { assetTokenFor, createRoom, expect, joinRoom, leaveAll, openSeat, test, uniqueName } from './room-server';
+import {
+  assetTokenFor,
+  createRoom,
+  expect,
+  joinRoom,
+  leaveAll,
+  openSeat,
+  test,
+  unfoldInPeerMenu,
+  uniqueName,
+} from './room-server';
 
 // Pictures and sounds on the room server: the Worker keeps each room's under the SHA-256 of their
 // bytes, and hands them only to the room's seats, with the token the room gives them. Only a GM or
@@ -92,6 +102,7 @@ test.describe('assets on the room server', () => {
     expect((await askStore(roomServer, roomKey, id, token)).status).toBe(200);
 
     // The picture panel opened to add the picture lies over the peer menu.
+    await unfoldInPeerMenu(gm.page, 'settings');
     await gm.page.getByTestId('peer-menu-delete-room').dispatchEvent('click');
     await gm.page.getByRole('button', { name: '削除する' }).click();
 

@@ -68,6 +68,7 @@ export const TEXTURE_IDS = [
   'sewer_bricks',
   'oak_parquet',
   'dock_concrete',
+  'neon_deck',
 ] as const;
 
 export type TextureId = (typeof TEXTURE_IDS)[number];
@@ -95,6 +96,7 @@ const WIDE_TILES: readonly TextureId[] = [
   'sewer_bricks',
   'oak_parquet',
   'dock_concrete',
+  'neon_deck',
 ];
 
 /**
@@ -167,6 +169,7 @@ export const TEXTURE_BASE_COLOR: Record<TextureId, string> = {
   sewer_bricks: '#4a453d',
   oak_parquet: '#6b4a32',
   dock_concrete: '#5c5d5c',
+  neon_deck: '#292431',
 };
 
 /** Whether a stored value names one of the bundled floor textures. */
@@ -210,6 +213,7 @@ export const WALL_TEXTURE_IDS = [
   'wall_tower_tile',
   'wall_tower_flats',
   'wall_sf_neon',
+  'wall_neon_bar',
 ] as const;
 
 export type WallTextureId = (typeof WALL_TEXTURE_IDS)[number];
@@ -253,6 +257,7 @@ export const WALL_TOP_TEXTURE: Record<WallTextureId, TextureId> = {
   wall_tower_tile: 'rooftop',
   wall_tower_flats: 'rooftop',
   wall_sf_neon: 'sf_rooftop',
+  wall_neon_bar: 'tar_roof',
 };
 
 export const WALL_TEXTURE_BASE_COLOR: Record<WallTextureId, string> = {
@@ -291,6 +296,7 @@ export const WALL_TEXTURE_BASE_COLOR: Record<WallTextureId, string> = {
   wall_tower_tile: '#947460',
   wall_tower_flats: '#a9a9a4',
   wall_sf_neon: '#3e495c',
+  wall_neon_bar: '#573e5c',
 };
 
 /** Whether a stored value names one of the bundled wall textures. */

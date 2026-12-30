@@ -55,7 +55,28 @@
   </div>
   @if (syntax()) {
     <span class="bg-ui-border-panel h-4 w-px shrink-0 @max-[420px]:hidden" aria-hidden="true"></span>
-    <div class="flex items-center" role="group" [attr.aria-label]="'feature.chat.syntax.title' | transloco">
+    @if (gathersSyntax()) {
+      <button
+        #insertButton
+        type="button"
+        class="@min-[528px]:hidden"
+        [class]="buttonClass"
+        data-testid="chat-toolbar-insert"
+        aria-haspopup="menu"
+        [attr.aria-expanded]="inserting()"
+        [title]="'feature.chat.toolbar.insert' | transloco"
+        [attr.aria-label]="'feature.chat.toolbar.insert' | transloco"
+        (click)="inserting() ? close() : toggle('insert')"
+      >
+        <i class="material-icons">add</i>
+      </button>
+    }
+    <div
+      class="items-center"
+      [class]="gathersSyntax() ? 'hidden @min-[528px]:flex' : 'flex'"
+      role="group"
+      [attr.aria-label]="'feature.chat.syntax.title' | transloco"
+    >
       @for (entry of syntaxButtons; track entry.key) {
         <button
           type="button"
@@ -211,6 +232,21 @@
         <button type="button" [class]="chipClass" data-testid="chat-toolbar-ruby-apply" (click)="applyRuby()">
           {{ 'feature.chat.toolbar.applyRuby' | transloco }}
         </button>
+      </div>
+    }
+    @case ('insert') {
+      <div class="flex flex-col" role="group" [attr.aria-label]="'feature.chat.toolbar.insert' | transloco">
+        @for (entry of syntaxButtons; track entry.key) {
+          <button
+            type="button"
+            [class]="rowClass"
+            [attr.data-testid]="'chat-toolbar-insert-' + entry.key"
+            (click)="openKind(entry.key)"
+          >
+            <i class="material-icons text-ui-muted text-[16px]!" aria-hidden="true">{{ entry.icon }}</i>
+            <span>{{ groupLabel(entry.key) }}</span>
+          </button>
+        }
       </div>
     }
     @default {

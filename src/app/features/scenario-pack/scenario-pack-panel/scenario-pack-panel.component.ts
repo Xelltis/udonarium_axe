@@ -15,13 +15,14 @@ import { readZipEntries } from '@axe/core/storage/zip-archive';
 import type { ZipEntry } from '@axe/core/storage/zip-archive-message';
 import { formatSnapshotByteSize } from '@axe/core/util/snapshot-format';
 import { choosePack, EMPTY_PACK_SELECTION, pickForPack } from '@axe/domain/scenario-pack/pack-selection';
+import { PACK_KINDS } from '@axe/domain/scenario-pack/scenario-pack';
 import { HandRoundViewComponent } from '@axe/features/scenario-pack/hand-round-view/hand-round-view.component';
 import { ScenarioPackInboxService } from '@axe/features/scenario-pack/scenario-pack-inbox.service';
 import {
-  PackListComponent,
-  type PackListRow,
-  type PackListTick,
-} from '@axe/features/scenario-pack/scenario-pack-panel/pack-list.component';
+  type RowsTicked,
+  TickGroupsComponent,
+  type TickRow,
+} from '@axe/ui/components/tick-groups/tick-groups.component';
 import { TranslocoModule } from '@jsverse/transloco';
 
 /** Which part of the panel is shown: writing parts out, adding them, or handing the whole room round. */
@@ -38,7 +39,7 @@ const ADDED_NOTICE_MS = 10_000;
   changeDetection: ChangeDetectionStrategy.OnPush,
   selector: 'scenario-pack-panel',
   templateUrl: './scenario-pack-panel.component.html',
-  imports: [FormsModule, HandRoundViewComponent, PackListComponent, TranslocoModule],
+  imports: [FormsModule, HandRoundViewComponent, TickGroupsComponent, TranslocoModule],
   host: { class: 'block h-full' },
 })
 export class ScenarioPackPanelComponent {
@@ -48,6 +49,8 @@ export class ScenarioPackPanelComponent {
   private readonly snackbar = inject(SnackbarService);
   private readonly t = inject(TRANSLATE_FN);
 
+  protected readonly kinds = PACK_KINDS.map((key) => ({ key, label: this.t(`feature.scenarioPack.kind.${key}`) }));
+  protected readonly unnamed = this.t('feature.scenarioPack.unnamed');
   protected readonly mayExport = this.exporting.mayExport();
   protected readonly view = signal<PackView>(this.mayExport ? 'export' : 'add');
 
@@ -59,7 +62,7 @@ export class ScenarioPackPanelComponent {
     return choosePack(this.selection(), (identifier) => source?.usedIn(identifier) ?? []);
   });
 
-  protected readonly exportRows = computed<PackListRow[]>(() => {
+  protected readonly exportRows = computed<TickRow[]>(() => {
     const candidates = this.source()?.candidates ?? [];
     const { included, usedBy } = this.choice();
     const names = new Map(candidates.map(({ identifier, name }) => [identifier, name]));
@@ -96,7 +99,7 @@ export class ScenarioPackPanelComponent {
   protected readonly adding = signal(false);
   protected readonly pickedCount = computed(() => this.picked().size);
 
-  protected readonly addRows = computed<PackListRow[]>(() =>
+  protected readonly addRows = computed<TickRow[]>(() =>
     (this.contents()?.items ?? []).map((item) => ({
       kind: item.kind,
       identifier: item.identifier,
@@ -124,11 +127,11 @@ export class ScenarioPackPanelComponent {
     this.view.set(view);
   }
 
-  protected tickExport({ identifiers, on }: PackListTick): void {
+  protected tickExport({ identifiers, on }: RowsTicked): void {
     this.selection.update((selection) => pickForPack(selection, identifiers, on, this.choice()));
   }
 
-  protected tickAdd({ identifiers, on }: PackListTick): void {
+  protected tickAdd({ identifiers, on }: RowsTicked): void {
     this.picked.update((picked) => {
       const next = new Set(picked);
       for (const identifier of identifiers) {

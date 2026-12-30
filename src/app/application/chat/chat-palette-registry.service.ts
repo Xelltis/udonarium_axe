@@ -9,6 +9,18 @@ export interface ChatPaletteState {
   readonly saidByAll: readonly string[];
   /** The piece a game master speaks as by its palette being turned to; none while they speak as anyone else. */
   readonly spokenAs?: string;
+  /** Whether the window had a box of its own beside that of the chat; not told by one that is a chat itself. */
+  readonly ownBox?: boolean;
+  /** What is being written in that box, with the tab it is for and whom to, for the same window moved elsewhere alone. */
+  readonly writing?: PaletteBoxWriting;
+}
+
+/** What is being written in the box of a window of palettes, the chat tab it is to be said in, and whom to. */
+export interface PaletteBoxWriting {
+  readonly text: string;
+  readonly tab: string;
+  /** Those whispered to, as `writeRecipients` writes them; empty for everyone. */
+  readonly sendTo: string;
 }
 
 /** A line of a palette picked out, and the pieces it is said as: the one whose palette it is, or a crowd of its kind. */
@@ -95,6 +107,15 @@ export class ChatPaletteRegistryService {
         .filter((handle) => handle.kind === 'palette')
         .at(-1) ?? null
   );
+
+  /** Another window of palettes let out of the chat besides one, the one used last, or null for none. */
+  beside(handle: ChatPaletteHandle): ChatPaletteHandle | null {
+    return (
+      this.handles()
+        .filter((one) => one.kind === 'palette' && one !== handle)
+        .at(-1) ?? null
+    );
+  }
 
   /** The window used last of those that go along with a piece chosen elsewhere, or null for none. */
   readonly goingAlong = computed<ChatPaletteHandle | null>(

@@ -51,6 +51,17 @@ describe('ChatSettingsEventHandlerService', () => {
     expect(PeerCursor.myCursor.chatColorCode).toEqual(['#123456', '#654321', '#abcdef']);
   });
 
+  it('has the cursor hold which of them the reader speaks in, as it was kept and as it is chosen anew', () => {
+    localStorage.setItem('chat-preferences', JSON.stringify({ colorSlot: 2 }));
+    start();
+    expect(PeerCursor.myCursor.chatColorSlot).toBe(2);
+
+    TestBed.inject(ChatPreferencesService).setColorSlot(1);
+    TestBed.tick();
+
+    expect(PeerCursor.myCursor.chatColorSlot).toBe(1);
+  });
+
   it('keeps the colours the panel picked', () => {
     const handler = start();
     PeerCursor.myCursor.chatColorCode[0] = '#ff8800';

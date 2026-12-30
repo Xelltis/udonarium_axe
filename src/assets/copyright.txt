@@ -20,6 +20,7 @@ Comment: 本プロジェクトで作成した素材です。作り方は次の�
  色に変え、苔・ぬめり・水垢を作図で重ねたもので、継ぎ目のなさはもとの絵のまま。
  images/walls/wall_tower_*.webpとimages/walls/wall_sf_neon.webpは、本プロジェクトで描いた
  models/town/の外壁の部品を正面から写したもの。
+ images/walls/wall_neon_bar.webpは、本プロジェクトで描いたmodels/dungeon/wall_neonBar.glbの壁の絵から切り出したもの。
  images/walls/wall_bar_brick.webpとimages/tiles/bar_terrazzo.webpはAdobe Fireflyによる
  生成で、焼き込まれた照り返しと色むらを均し、繰り返しても継ぎ目が出ないよう切り出したもの。
  images/tiles/metal_grate.webpとimages/dungeon/*.webpは作図。
@@ -156,12 +157,13 @@ Comment: 奈落の城の床（磨いた黒い石の板を並べ、目地と角�
 Files: images/tiles/cave_floor.webp images/tiles/blue_ice.webp images/tiles/tomb_slabs.webp
  images/tiles/mossy_flags.webp images/tiles/crypt_slabs.webp images/tiles/cracked_concrete.webp
  images/tiles/sewer_bricks.webp images/tiles/oak_parquet.webp images/tiles/dock_concrete.webp
+ images/tiles/neon_deck.webp
 Copyright: 2026 SavageChieftain / Xelltis（割り付け・目地・ひび・氷・砂・苔・汚れ・線の絵）
  ambientCG (ambientcg.com)（岩・板の写真）
 License: MIT and CC0-1.0
-Comment: ダンジョンの床9種（洞窟の地面・氷・砂の積もった石板・苔むした石畳・墓所の石板・ひび割れた
- コンクリート・下水道のレンガ・寄木・倉庫のコンクリート）。石や板の割り付けと目地、ひび、氷と雪、砂の
- 風紋、苔、汚れ、タイルと黄色い線は本プロジェクトで作成した（MIT）。石と板の肌は、ambientCGの
+Comment: ダンジョンの床10種（洞窟の地面・氷・砂の積もった石板・苔むした石畳・墓所の石板・ひび割れた
+ コンクリート・下水道のレンガ・寄木・倉庫のコンクリート・ネオンの映る濡れた床）。石や板の割り付けと目地、ひび、氷と雪、砂の
+ 風紋、苔、汚れ、タイルと黄色い線、水たまりと映り込む光は本プロジェクトで作成した（MIT）。石と板の肌は、ambientCGの
  Rock030・Rock048・Planks037Aの色と高さの画像（1K-JPG）を縮めて色を寄せたもの（CC0）。
  どれも8マスで一巡し、繰り返しても継ぎ目が出ない。
  ライセンスのページ https://docs.ambientcg.com/license/ が、ambientCGのすべての素材を
@@ -264,6 +266,9 @@ Comment: 地下の迷宮の壁の3Dモデル。大聖堂の壁（wall_cathedral.
  崩れた壁・アーチ・扉の枠と板の扉を同じように組む。墓の石板と十字、砂岩の絵文字と翼のある太陽、苔と蔦の葉、
  レンガのぬめり、腰板とネオン管、剥がれたコンクリートの鉄筋、波板と錆と鉄骨の鋲は本プロジェクトで作成し、
  Blenderで陰と細かな凹凸を絵に焼き込んだ（MIT）。砂の墳墓の絵文字は架空のもので、実在の碑文は写していない。
+ 違法BAR(SF)の壁（wall_neonBar.glb）は、革張り・真鍮・漆喰・ポスター・落書き・ネオン看板・広告の画面と、それらに
+ 当たる光を本プロジェクトで描いたもの（MIT）。ポスターと画面の文字はNoto Sans CJK・Noto Serif CJK・URW Gothicで描いた。
+ 絵柄と文字は架空のもので、実在の店や作品の物ではない。
  洞窟（wall_cavern.glb）と氷窟（wall_iceCave.glb）の壁は、岩の塊と氷の柱を並べたもので、形と氷の絵は
  本プロジェクトで作成し、陰は形から計算して絵に描き込んだ（MIT）。
  石・板・鉄の絵は、ambientCGの素材の色と高さの画像を縮めて色を寄せ、石の形に切り分けて目地を
@@ -304,6 +309,12 @@ Comment: 戦場の3Dモデル。瓦屋根の家3種・店・宿屋・鐘楼の�
  色だけで塗った。実在の文字・商標・紋章は描いていない。
  ライセンスのページ https://docs.ambientcg.com/license/ が、ambientCGのすべての素材を
  CC0 1.0 Universalで提供すると示す。
+
+Files: models/lights/*
+Copyright: 2026 SavageChieftain / Xelltis
+License: MIT
+Comment: 火を使う光源（松明・壁掛け松明・火鉢・焚き火）の3Dモデル。形は本プロジェクトで作成した。
+ 表面と炎の絵は、images/lights/の同じ名前の絵から切り出して貼ったもの。薪の年輪と火の芯の色は作図。
 
 Files: models/chohan/*
 Copyright: 2026 SavageChieftain / Xelltis（形・サイコロの目・賭け札と硬貨とチップの面・畳の縁・障子と行灯の格子・

@@ -149,4 +149,15 @@ describe('leaving the room', () => {
     expect(ask).not.toHaveBeenCalled();
     expect(calls).toEqual(['save', 'reload']);
   });
+
+  it('asks where nothing would be lost too, from a button that may be pressed by mistake', async () => {
+    inRoom('server');
+
+    expect(await TestBed.inject(LeaveRoomService).leave(win, { always: true })).toBe(false);
+
+    expect(ask).toHaveBeenCalledWith(
+      expect.objectContaining({ message: TestBed.inject(TRANSLATE_FN)('feature.lobby.leaveRoom.nothing') })
+    );
+    expect(calls).toEqual([]);
+  });
 });

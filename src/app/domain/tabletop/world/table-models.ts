@@ -106,6 +106,11 @@ export interface TableWorldModel {
    * that dips into it, as a watermill's wheel, the way it runs. Left out where none flows under it.
    */
   readonly current?: WaterCurrent;
+  /**
+   * For a light drawn as a model with a fire in it: whether it is put out, which leaves out its flames
+   * and the glow it was made to give off. It burns where not given.
+   */
+  readonly putOut?: boolean;
 }
 
 /** A gap in a wall drawn out of the wall's own kit; see {@link TableWorldModel.gap}. */

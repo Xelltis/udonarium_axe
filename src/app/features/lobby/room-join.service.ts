@@ -104,7 +104,7 @@ export class RoomJoinService {
     const roomKey = room.roomKey;
     if (!roomKey) return Promise.resolve(false);
     if (this.startRoom.isSettling) return this.afterStartRoom(() => this.joinServerRoom(room, password));
-    const putBackUnlessJoined = this.startRoom.putAwayForJoin();
+    const putBackUnlessJoined = this.startRoom.putAwayForJoin(room.id);
 
     const userId = Network.instance.peerContext ? Network.instance.peerContext.userId : PeerContext.generateUserId();
     Network.instance.open(userId, room.id, room.name, password, roomKey);
@@ -203,7 +203,7 @@ export class RoomJoinService {
     const context = peerContexts[0];
     if (!context) return Promise.resolve(false);
     if (this.startRoom.isSettling) return this.afterStartRoom(() => this.join(peerContexts, password));
-    const putBackUnlessJoined = this.startRoom.putAwayForJoin();
+    const putBackUnlessJoined = this.startRoom.putAwayForJoin(context.roomId);
 
     const identityBefore = loadIdentity();
     const roleBefore = PeerCursor.myCursor.role;

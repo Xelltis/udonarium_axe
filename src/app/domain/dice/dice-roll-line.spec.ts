@@ -151,7 +151,7 @@ describe('dice-roll-line', () => {
 
   describe('rollLimitBreaches', () => {
     it('places terms with too many dice or sides, and too many repeats', () => {
-      const text = '150 300d6+2d10001+3d6';
+      const text = '150 300d6KH3+2d10001+3d6';
       expect(rollLimitBreaches(text).map((breach) => [breach.limit, text.slice(breach.from, breach.to)])).toEqual([
         ['repeats', '150'],
         ['dice', '300d6'],
@@ -160,8 +160,10 @@ describe('dice-roll-line', () => {
       expect(rollLimitBreaches('x101 2d6').map((breach) => breach.limit)).toEqual(['repeats']);
     });
 
-    it('finds nothing in a roll within the limits', () => {
+    it('finds nothing in a roll within the limits, nor in one whose dice are thrown in parts', () => {
       expect(rollLimitBreaches('100 200d6+1d10000')).toEqual([]);
+      expect(rollLimitBreaches('2 300d6+1000d10>=10')).toEqual([]);
+      expect(rollLimitBreaches('S300d6')).toEqual([]);
     });
   });
 

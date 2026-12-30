@@ -3,6 +3,7 @@ import type { ChatLintAnnotation, ChatLintSession } from '@axe/application/chat/
 import type { TranslateFn } from '@axe/application/i18n/translate.token';
 import { chatFontWanted$ } from '@axe/core/event/domain-events';
 import { coalesce, debounce } from '@axe/core/util/debounce';
+import { isHtmlElement } from '@axe/core/util/dom-node';
 import { type ChatDecoration, chatDecorationLayout, type ChatTagLanguage } from '@axe/domain/chat/chat-decoration';
 import { writtenAtLineEnd } from '@axe/domain/chat/chat-line-end';
 import { referenceSites } from '@axe/domain/chat/chat-reference';
@@ -156,6 +157,9 @@ function decorationOfPair(open: string, close: string): ChatDecoration | null {
   return chatDecorationLayout(`${open}x${close}`).runs[0]?.decoration ?? null;
 }
 
+/** How far under the top of the box a line shown there stands, in px. */
+const REVEAL_CLEAR_PX = 4;
+
 /**
  * The editor as a field: a document of decorated text and chips, drawn as it will look, which the
  * chat input reads and writes as the syntax string it sends. Its content element carries the chat
@@ -227,7 +231,8 @@ export class ChatEditorField implements ChatTextField {
         BubbleMenu.configure({
           element: this.bubble.element,
           appendTo: () => this.parent.ownerDocument.body,
-          shouldShow: ({ state, from, to }) => from !== to && !(state.selection instanceof NodeSelection),
+          shouldShow: ({ state, from, to }) =>
+            from !== to && !this.selectsToShow && !(state.selection instanceof NodeSelection),
           options: {
             strategy: 'fixed',
             placement: 'top',
@@ -452,10 +457,13 @@ export class ChatEditorField implements ChatTextField {
     return { text: this.text(), selection: this.selection(), focused };
   }
 
+  /** Whether the words selected were selected to be shown, the keys elsewhere, so that no bar comes over them. */
+  private selectsToShow = false;
   /** Whether the editor held the keys last, as against something else on the page taking them from it. */
   private heldKeys = false;
   private readonly takeKeys = (): void => {
     this.heldKeys = true;
+    this.selectsToShow = false;
   };
   private readonly giveKeys = (event: FocusEvent): void => {
     if (event.relatedTarget) this.heldKeys = false;
@@ -519,6 +527,44 @@ export class ChatEditorField implements ChatTextField {
     );
     this.editor.view.dispatch(tr.scrollIntoView());
     this.focus();
+  }
+
+  /**
+   * Selects a stretch of the text without taking the keys, and scrolls it into sight: to the top of the box where
+   * asked to, or as little as it takes.
+   */
+  reveal(range: ChatFieldSelection, block: 'start' | 'nearest' = 'nearest'): void {
+    const out = this.writtenNow();
+    const { state, view } = this.editor;
+    this.selectsToShow = !view.hasFocus();
+    const from = out.toPos(range.from, range.from === range.to ? -1 : 1);
+    const to = out.toPos(range.to, -1);
+    view.dispatch(state.tr.setSelection(TextSelection.create(state.doc, Math.min(from, to), Math.max(from, to))));
+    const { node } = view.domAtPos(from);
+    const line = (isHtmlElement(node) ? node : node.parentElement)?.closest('p');
+    if (!line) return;
+    const box = this.parent.getBoundingClientRect();
+    const drawn = line.getBoundingClientRect();
+    if (block === 'start') this.parent.scrollTop += drawn.top - box.top - REVEAL_CLEAR_PX;
+    else if (drawn.top < box.top || drawn.bottom > box.bottom) {
+      this.parent.scrollTop += drawn.top - box.top - box.height / 3;
+    }
+  }
+
+  /** What a stretch of the text is drawn over, for it to be marked on the page; null where it is not drawn. */
+  rangeOf(range: ChatFieldSelection): Range | null {
+    const out = this.writtenNow();
+    const { view } = this.editor;
+    try {
+      const start = view.domAtPos(out.toPos(range.from, 1));
+      const end = view.domAtPos(out.toPos(range.to, -1));
+      const drawn = view.dom.ownerDocument.createRange();
+      drawn.setStart(start.node, start.offset);
+      drawn.setEnd(end.node, end.offset);
+      return drawn;
+    } catch {
+      return null;
+    }
   }
 
   destroy(): void {

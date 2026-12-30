@@ -19,6 +19,11 @@ export interface GltfFacts {
    * extras by `{ "look": "door", "hinge": [x, y, z], "swing": deg }`; none where it has none.
    */
   readonly doorLeaves: readonly GltfDoorLeaf[];
+  /**
+   * For a wall joined to the walls beside it, how far the faces of its stretches stand off the line
+   * they run along, in cells, as its file says how far their corners reach; left out for anything else.
+   */
+  readonly wallHalf?: number;
 }
 
 /** A leaf of a door: where its hinge stands from the middle of the doorway, across it and out of it, and how far it swings open about it, in degrees. */
@@ -33,7 +38,7 @@ export interface GltfJson {
   scenes?: { nodes?: number[]; extras?: { fit?: unknown } }[];
   nodes?: GltfNode[];
   meshes?: { primitives?: GltfPrimitive[]; extras?: { targetNames?: unknown } }[];
-  accessors?: { count?: number }[];
+  accessors?: { count?: number; min?: number[]; max?: number[] }[];
   extensionsUsed?: string[];
   animations?: { name?: unknown }[];
   materials?: { name?: unknown }[];
@@ -46,7 +51,7 @@ export interface GltfJson {
 interface GltfNode {
   mesh?: number;
   children?: number[];
-  extras?: { look?: unknown; hinge?: unknown; swing?: unknown };
+  extras?: { part?: unknown; look?: unknown; hinge?: unknown; swing?: unknown };
   extensions?: { EXT_mesh_gpu_instancing?: { attributes?: Record<string, number> } };
 }
 
@@ -106,11 +111,13 @@ export function gltfFactsOf(bytes: ArrayBuffer): GltfFacts | null {
     };
     const triangles = (scene?.nodes ?? []).reduce((sum, index) => sum + trianglesUnder(index), 0);
     const fit = scene?.extras?.fit;
+    const wallHalf = fit === 'joined' ? wallHalfOf(json) : null;
     return {
       triangles,
       extensions: Array.isArray(json.extensionsUsed) ? json.extensionsUsed : [],
       fit: typeof fit === 'string' ? fit : '',
       doorLeaves: (json.nodes ?? []).flatMap(doorLeafOf),
+      ...(wallHalf === null ? {} : { wallHalf }),
     };
   } catch {
     return null;
@@ -121,6 +128,24 @@ function doorLeafOf({ extras }: GltfNode): GltfDoorLeaf[] {
   if (extras?.look !== 'door' || !Array.isArray(extras.hinge)) return [];
   const [x, z, deg] = [extras.hinge[0], extras.hinge[2], extras.swing].map(Number);
   return [x, z, deg].every(Number.isFinite) ? [{ x, z, deg }] : [];
+}
+
+/**
+ * How far the faces of a wall's plain stretches stand off the line they run along, which is east, on the
+ * middle of them all: of a stretch uneven as rock is, its nearer side. Null where the file does not say.
+ */
+function wallHalfOf(json: GltfJson): number | null {
+  const halves = (json.nodes ?? []).flatMap(({ mesh, extras }) => {
+    if (mesh === undefined || extras?.part === 'hub' || extras?.look) return [];
+    const boxes = (json.meshes?.[mesh]?.primitives ?? []).map(
+      ({ attributes }) => json.accessors?.[attributes?.['POSITION'] ?? -1]
+    );
+    const near = Math.min(...boxes.map((box) => box?.min?.[2] ?? NaN));
+    const far = Math.max(...boxes.map((box) => box?.max?.[2] ?? NaN));
+    const half = Math.min(-near, far);
+    return half > 0 ? [half] : [];
+  });
+  return halves.length > 0 ? halves.reduce((sum, half) => sum + half, 0) / halves.length : null;
 }
 
 /** The JSON of a binary glTF file, or null for bytes that are not one or whose JSON cannot be read. */

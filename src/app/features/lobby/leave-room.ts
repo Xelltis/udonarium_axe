@@ -27,17 +27,19 @@ export class LeaveRoomService {
   private leaving = false;
 
   /**
-   * Asks first when leaving would lose something, then keeps the room in this browser's automatic
-   * save and leaves. Resolves false when the reader thought better of it, or for a press while
-   * already leaving.
+   * Asks first when leaving would lose something, or whatever it would where asked to `always`, as from a button
+   * pressed by mistake; then keeps the room in this browser's automatic save and leaves. Resolves false when the
+   * reader thought better of it, or for a press while already leaving.
    */
-  async leave(win: Window = window): Promise<boolean> {
+  async leave(win: Window = window, { always = false } = {}): Promise<boolean> {
     if (this.leaving) return false;
     const losses = leavingLoss();
-    if (losses.length > 0) {
+    if (losses.length > 0 || always) {
       const sure = await this.confirm.ask({
         title: this.t('feature.lobby.leaveRoom.title'),
-        message: losses.map((loss) => this.t(`feature.lobby.leaveRoom.${loss}`)).join('\n'),
+        message: (losses.length > 0 ? losses : ['nothing'])
+          .map((loss) => this.t(`feature.lobby.leaveRoom.${loss}`))
+          .join('\n'),
         okLabel: this.t('feature.lobby.lobby.leaveRoom'),
         danger: true,
       });

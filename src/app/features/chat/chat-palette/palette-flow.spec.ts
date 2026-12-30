@@ -41,4 +41,10 @@ describe('paletteColumnPx()', () => {
     expect([lines(false, 0.9), lines(false, 1), lines(false, 1.3)]).toEqual([24, 24, 29.35]);
     expect([lines(true, 0.9), lines(true, 1), lines(true, 1.3)]).toEqual([19, 19, 24.7]);
   });
+
+  it('has more lines to a column for words of the reader’s own smaller than usual', () => {
+    const line = (dense: boolean) => paletteLineRoom({ dense, wraps: false }, 0.8, 0.8).line;
+    expect(line(false)).toBeCloseTo(19.6);
+    expect(line(true)).toBeCloseTo(15.2);
+  });
 });

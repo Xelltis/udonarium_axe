@@ -3,6 +3,7 @@ import { computed, DestroyRef, effect, inject, Injectable, signal } from '@angul
 import { readLocal, writeLocal } from '@axe/core/storage/local-preference';
 import { STORAGE_KEYS } from '@axe/core/storage/storage-keys';
 import { clamp } from '@axe/core/util/clamp';
+import { chatColorSlotOf } from '@axe/domain/chat/chat-color';
 import {
   ChatSoundSetting,
   clampChatSoundVolume,
@@ -82,6 +83,7 @@ interface StoredChatPreferences {
   /** Whether lines in another language are shown in the reader's own under them. Off unless asked for. */
   translate?: boolean;
   colors?: string[];
+  colorSlot?: number;
   display?: ChatDisplayPreferences;
   portrait?: ChatScopedSetting;
   simple?: ChatScopedSetting;
@@ -108,6 +110,9 @@ export class ChatPreferencesService {
 
   readonly fontSize = computed(() => clampFontSize(this.stored().fontSize ?? CHAT_FONT_SIZE_DEFAULT));
   readonly colors = computed<readonly string[] | null>(() => this.stored().colors ?? null);
+
+  /** Which of the three colours this reader speaks in as themselves, from 0. */
+  readonly colorSlot = computed(() => chatColorSlotOf({ chatColorCode: [], chatColorSlot: this.stored().colorSlot }));
   readonly display = computed<ChatDisplayPreferences | null>(() => this.stored().display ?? null);
   readonly portrait = computed<ChatScopedSetting>(() => this.stored().portrait ?? DEFAULT_PORTRAIT);
   readonly simple = computed<ChatScopedSetting>(() => this.stored().simple ?? DEFAULT_SIMPLE);
@@ -285,6 +290,11 @@ export class ChatPreferencesService {
     this.patch({ colors: colors.map((c) => String(c)) });
   }
 
+  /** Remembers which of the three this reader speaks in as themselves, in this browser. */
+  setColorSlot(colorSlot: number): void {
+    this.patch({ colorSlot });
+  }
+
   /** Remembers how the chat window lays out portraits and the short form of lines, in this browser. */
   setDisplay(display: ChatDisplayPreferences): void {
     this.patch({ display: { ...display } });
@@ -400,6 +410,7 @@ function readStored(): StoredChatPreferences {
     if (source['translate'] === true) stored.translate = true;
     const colors = readColors(source['colors']);
     if (colors) stored.colors = colors;
+    if (typeof source['colorSlot'] === 'number') stored.colorSlot = source['colorSlot'];
     const display = readDisplay(source['display']);
     if (display) stored.display = display;
     const tabs = readTabs(source['tabs']);

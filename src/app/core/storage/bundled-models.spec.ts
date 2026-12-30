@@ -3,10 +3,12 @@ import { readdirSync, readFileSync } from 'node:fs';
 import { basename, join } from 'node:path';
 
 import {
+  BUNDLED_LIGHT_MODELS,
   BUNDLED_PIECE_MODELS,
   bundledMapModels,
+  bundledModelFileUrl,
+  type BundledModelName,
   bundledModelName,
-  bundledPieceModelUrl,
   isAppModel,
   isBundledMapModel,
   isBundledModel,
@@ -21,18 +23,20 @@ const ASSETS = join(process.cwd(), 'src/assets');
  */
 const NOT_FOR_BLOCKS: Readonly<Record<string, string>> = {
   pieces: 'the sample room’s pieces, read from beside the page',
+  lights: 'the lights that burn with a fire, read from beside the page as the table draws one',
   chohan: 'the dressings of the chō-han table, which the app draws itself and no room ever holds',
   sicbo: 'the dish, cover and board rim of the sic bo table, which the app draws itself and no room ever holds',
 };
 
-describe('bundled piece models', () => {
-  it('name each file bundled by the SHA-256 of its bytes, and every file bundled', () => {
-    const files = readdirSync(join(ASSETS, 'models/pieces')).filter((file) => file.endsWith('.glb'));
-    expect(files.map((file) => file.replace(/\.glb$/, '')).sort()).toEqual(Object.keys(BUNDLED_PIECE_MODELS).sort());
-    for (const [name, identifier] of Object.entries(BUNDLED_PIECE_MODELS)) {
-      const bytes = readFileSync(
-        join(ASSETS, bundledPieceModelUrl(name as keyof typeof BUNDLED_PIECE_MODELS).replace(/^assets\//, ''))
-      );
+describe('bundled models every seat reads for itself', () => {
+  it.each([
+    ['pieces', BUNDLED_PIECE_MODELS],
+    ['lights', BUNDLED_LIGHT_MODELS],
+  ])('name each file bundled for the %s by the SHA-256 of its bytes, and every file bundled', (folder, models) => {
+    const files = readdirSync(join(ASSETS, 'models', folder)).filter((file) => file.endsWith('.glb'));
+    expect(files.map((file) => file.replace(/\.glb$/, '')).sort()).toEqual(Object.keys(models).sort());
+    for (const [name, identifier] of Object.entries(models)) {
+      const bytes = readFileSync(join(ASSETS, bundledModelFileUrl(name as BundledModelName).replace(/^assets\//, '')));
       expect(createHash('sha256').update(bytes).digest('hex'), name).toBe(identifier);
     }
   });
@@ -40,6 +44,8 @@ describe('bundled piece models', () => {
   it('tell a bundled model by its identifier, and a model a seat added apart from them', () => {
     expect(isBundledModel(BUNDLED_PIECE_MODELS.goblin)).toBe(true);
     expect(bundledModelName(BUNDLED_PIECE_MODELS.goblin)).toBe('goblin');
+    expect(isAppModel(BUNDLED_LIGHT_MODELS.light_torch)).toBe(true);
+    expect(bundledModelName(BUNDLED_LIGHT_MODELS.light_torch)).toBe('light_torch');
     expect(isBundledModel('0'.repeat(64))).toBe(false);
     expect(bundledModelName('0'.repeat(64))).toBeNull();
   });

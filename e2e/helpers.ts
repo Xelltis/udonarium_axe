@@ -601,7 +601,8 @@ export async function connectionPanel(page: Page): Promise<Locator> {
  */
 export async function takeSeat(page: Page, role: 'GM' | 'PL' | '見学'): Promise<void> {
   const panel = await connectionPanel(page);
-  await panel.getByRole('button', { name: new RegExp(`^\\s*${role}\\s*$`) }).click();
+  // Dispatched, as on a low screen the chat stands over the foot of the panel.
+  await panel.getByRole('button', { name: new RegExp(`^\\s*${role}\\s*$`) }).dispatchEvent('click');
   await putConnectionPanelAway(page);
 }
 

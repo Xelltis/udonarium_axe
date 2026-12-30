@@ -59,8 +59,21 @@ export function carriesWithheldInto(roomKey: string | null): boolean {
 }
 
 /**
+ * Forgets what the table was held as while it is put aside for a room the seat goes into without it,
+ * and answers what to call to have it held as it was, should it be put back.
+ */
+export function setWithheldAside(): () => void {
+  const [seatIn, elsewhere] = [heldAsSeatIn, heldFromElsewhere];
+  forgetWithheldTable();
+  return () => {
+    heldAsSeatIn = seatIn;
+    heldFromElsewhere = elsewhere;
+  };
+}
+
+/**
  * Forgets what the table was held as, as on a page just opened. The page keeps this for as long as
- * it is open; only a test between two of its own has any reason to say this.
+ * it is open, but for a table left behind; only a test between two of its own has any other reason to say this.
  */
 export function forgetWithheldTable(): void {
   heldAsSeatIn = null;

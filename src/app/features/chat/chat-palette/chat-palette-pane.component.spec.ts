@@ -1,4 +1,5 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { PaletteLookService } from '@axe/application/chat/palette-look.service';
 import { TurnOrderService } from '@axe/application/turn/turn-order.service';
 import { ContextMenuService } from '@axe/application/ui/context-menu.service';
 import { ObjectStore } from '@axe/core/sync/object-store';
@@ -7,6 +8,7 @@ import { PeerCursor } from '@axe/domain/peer/peer-cursor';
 import { PeerRole } from '@axe/domain/peer/peer-role';
 import { ChatPalettePaneComponent } from '@axe/features/chat/chat-palette/chat-palette-pane.component';
 import { PaletteDesk } from '@axe/features/chat/chat-palette/palette-desk';
+import { ObjectPanelService } from '@axe/features/panels/object-panel.service';
 import { measureScrolled } from '@axe/testing/list-room';
 import { TEST_PROVIDERS } from '@axe/testing/test-providers';
 
@@ -372,5 +374,73 @@ describe('ChatPalettePaneComponent', () => {
 
     expect(root().querySelector('ui-empty-state')).not.toBeNull();
     expect(pieces()).toEqual([]);
+  });
+
+  it('draws the names as wide as one another where the reader has them so, whose turn it is told beside', () => {
+    const [goblin, knight] = [piece('ゴブリン', '2d6'), piece('とても長い名前の騎士', '1d6')];
+    for (const one of [goblin, knight]) desk.open(one.identifier);
+    vi.spyOn(TestBed.inject(TurnOrderService), 'currentIdentifier', 'get').mockReturnValue(goblin.identifier);
+    fixture.detectChanges();
+    const widths = () =>
+      pieces().map((one) => [...one.parentElement!.classList].filter((name) => name.startsWith('w-[')));
+    const word = () => root().querySelector('[data-testid="palette-piece-on-turn"]')!;
+    expect(widths()).toEqual([[], []]);
+    expect(word().classList.contains('sr-only')).toBe(false);
+
+    TestBed.inject(PaletteLookService).setPieceWidth('medium');
+    fixture.detectChanges();
+
+    const [[one], [other]] = widths();
+    expect(one).toBeTruthy();
+    expect(other).toBe(one);
+    expect(word().classList.contains('sr-only')).toBe(true);
+    expect(pieces().map((name) => name.parentElement!.className.includes('border-b-ui-warning'))).toEqual([
+      true,
+      false,
+    ]);
+  });
+
+  describe('the menu of a name', () => {
+    let entries: Map<string, () => void>;
+    let parted: ReturnType<typeof vi.spyOn>;
+
+    beforeEach(() => {
+      for (const name of ['ゴブリン', 'ゴーレム', '騎士']) desk.open(piece(name, '2d6').identifier);
+      parted = vi.spyOn(TestBed.inject(ObjectPanelService), 'openChatPalette').mockImplementation(() => undefined);
+      vi.spyOn(TestBed.inject(ContextMenuService), 'open').mockImplementation((_, actions) => {
+        entries = new Map(actions.map((one) => [one.name, one.action!]));
+      });
+      fixture.detectChanges();
+    });
+
+    const menuOf = (at: number) => {
+      pieces()[at].dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true }));
+      return [...entries.keys()];
+    };
+
+    it('moves it to either end, offering no end it stands at', () => {
+      expect(menuOf(0)).toEqual(['最後へ移す', '別の窓に出す', '閉じる', 'ほかを閉じる', 'すべて閉じる']);
+      expect(menuOf(1).slice(0, 2)).toEqual(['先頭へ移す', '最後へ移す']);
+
+      entries.get('最後へ移す')!();
+      fixture.detectChanges();
+      expect(tabs()).toEqual(['ゴブリン', '騎士*', 'ゴーレム']);
+      menuOf(2);
+      entries.get('先頭へ移す')!();
+      fixture.detectChanges();
+      expect(tabs()).toEqual(['ゴーレム', 'ゴブリン', '騎士*']);
+    });
+
+    it('gives its palette a window of its own while others stay here', () => {
+      menuOf(1);
+      entries.get('別の窓に出す')!();
+      fixture.detectChanges();
+      expect(parted.mock.calls[0][0]).toBe(made.find(({ name }) => name === 'ゴーレム'));
+      expect(tabs()).toEqual(['ゴブリン', '騎士*']);
+
+      desk.putAway(desk.pieces()[0].identifier);
+      fixture.detectChanges();
+      expect(menuOf(0)).not.toContain('別の窓に出す');
+    });
   });
 });

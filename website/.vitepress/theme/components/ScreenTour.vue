@@ -29,7 +29,13 @@ const spots = [
     body: '物語の中の日と時刻。部屋の全員で同じ時刻を見ます。',
     link: '/manual/screen#ゲーム内時間',
   },
-  { x: 27.3, y: 25.3, name: '接続パネル', body: 'ニックネーム・アイコン・ロール・ロビー。', link: '/manual/roles' },
+  {
+    x: 27.3,
+    y: 25.3,
+    name: '接続パネル',
+    body: '部屋を作る・探す。部屋の中では招待リンクと参加者。',
+    link: '/manual/rooms',
+  },
   {
     x: 70,
     y: 11.2,
@@ -45,6 +51,13 @@ const spots = [
     name: '「置く」ドック',
     body: '卓に置ける物の一覧。つかんで卓へ運びます。',
     link: '/manual/tabletop#place-dock',
+  },
+  {
+    x: 73.9,
+    y: 94.4,
+    name: '画面の見かた',
+    body: 'テーブルを3D・2D・卓上ディスプレイのどれで見るかを切り替えます。',
+    link: '/manual/tabletop#seat-view',
   },
   { x: 44, y: 48.3, name: 'チャットウィンドウ', body: '発言・ダイス・各種設定への入口。', link: '/manual/chat' },
 ];
