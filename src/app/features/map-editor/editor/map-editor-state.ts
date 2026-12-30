@@ -66,6 +66,7 @@ import {
   updateStroke,
   updateText,
 } from '@axe/domain/map-editor/scene-ops';
+import type { LaidThings } from '@axe/domain/map-editor/scene-things';
 import { StampCategory } from '@axe/domain/map-editor/stamp-types';
 import {
   DEFAULT_FUNCTION_ROLE,
@@ -197,7 +198,7 @@ export class MapEditorState {
   undo(): void {
     const snapshot = this.history.undo();
     if (!snapshot) return;
-    this.scene = snapshot;
+    this.takeUp(snapshot);
     this.bump();
     this.refreshHistoryFlags();
   }
@@ -206,9 +207,25 @@ export class MapEditorState {
   redo(): void {
     const snapshot = this.history.redo();
     if (!snapshot) return;
-    this.scene = snapshot;
+    this.takeUp(snapshot);
     this.bump();
     this.refreshHistoryFlags();
+  }
+
+  /**
+   * Takes up a scene of the history in place of the one in hand. What stands on the table is no part
+   * of the steps of the map, so which blocks it answers for is carried over.
+   */
+  private takeUp(snapshot: MapScene): void {
+    const { laid } = this.scene;
+    this.scene = snapshot;
+    this.keepLaid(laid);
+  }
+
+  /** Writes down which blocks of the table the map answers for, which is no step of its own. */
+  keepLaid(laid: LaidThings | undefined): void {
+    if (laid) this.scene.laid = laid;
+    else delete this.scene.laid;
   }
 
   /**

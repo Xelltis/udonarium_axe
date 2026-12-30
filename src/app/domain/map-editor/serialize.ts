@@ -14,6 +14,7 @@ import {
   StrokeDash,
   StrokeStyle,
 } from '@axe/domain/map-editor/scene';
+import { sanitizeLaid, sanitizeThings, writeLaid } from '@axe/domain/map-editor/scene-things';
 import { normalizeTextureId } from '@axe/domain/map-editor/textures';
 import { GridType } from '@axe/domain/tabletop/game-table';
 import { decodeGroundHeights, decodeGroundPaint } from '@axe/domain/tabletop/ground/ground-chunk-data';
@@ -23,7 +24,8 @@ import { decodeGroundHeights, decodeGroundPaint } from '@axe/domain/tabletop/gro
  * store it.
  */
 export function serializeScene(scene: MapScene): string {
-  return JSON.stringify({ ...scene, version: MAP_SCENE_VERSION });
+  const laid = scene.laid && writeLaid(scene.things ?? [], scene.laid);
+  return JSON.stringify({ ...scene, version: MAP_SCENE_VERSION, ...(laid ? { laid } : {}) });
 }
 
 function isFiniteNumber(v: unknown): v is number {
@@ -302,6 +304,8 @@ export function deserializeScene(json: string): MapScene | null {
   const filtered = { ...raw, layers: rawLayers };
   if (!isMapScene(filtered)) return null;
 
+  const things = sanitizeThings(raw['things']);
+  const laid = sanitizeLaid(raw['laid'], things ?? []);
   return {
     version: MAP_SCENE_VERSION,
     cols: raw['cols'] as number,
@@ -315,6 +319,8 @@ export function deserializeScene(json: string): MapScene | null {
     guides: sanitizeGuides(raw['guides']),
     paintedRoles: sanitizePaintedRoles(raw['paintedRoles']),
     paintedRelief: raw['paintedRelief'] === true ? true : undefined,
+    ...(things ? { things } : {}),
+    ...(laid ? { laid } : {}),
   };
 }
 

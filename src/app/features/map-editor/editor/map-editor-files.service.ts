@@ -8,6 +8,7 @@ import { ImageFile } from '@axe/core/storage/image-file';
 import { ImageStorage } from '@axe/core/storage/image-storage';
 import { GameObject } from '@axe/core/sync/game-object';
 import { downloadBlob } from '@axe/core/util/download-blob';
+import { laidByPlan } from '@axe/domain/map-editor/scene-things';
 import { deserializeScene } from '@axe/domain/map-editor/serialize';
 import { STAMPS } from '@axe/domain/map-editor/stamps';
 import { objectModelsOf, planFunctionPaint, sceneSpeaksFor } from '@axe/domain/map-editor/table-apply';
@@ -102,7 +103,10 @@ export class MapEditorFilesService {
     if (!snapshot) return 'noTable';
     const plan = planFunctionPaint(scene, snapshot, (model) => models.get(model) ?? model);
     if (!plan) return 'gridMismatch';
-    return this.functionalPaint.apply(plan) ? 'done' : 'noTable';
+    const made = this.functionalPaint.apply(plan);
+    if (!made) return 'noTable';
+    if (plan.things) this.state.keepLaid(laidByPlan(scene.things ?? [], scene.laid ?? {}, plan.things, made));
+    return 'done';
   }
 
   /**

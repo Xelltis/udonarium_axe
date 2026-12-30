@@ -4,6 +4,7 @@ import { FunctionalPaintService } from '@axe/application/tabletop/functional-pai
 import { createScene } from '@axe/domain/map-editor/scene';
 import { serializeScene } from '@axe/domain/map-editor/serialize';
 import { TableSnapshot } from '@axe/domain/map-editor/table-import';
+import { DEFAULT_FUNCTION_SPEC } from '@axe/domain/tabletop/function-paint';
 import { GridType } from '@axe/domain/tabletop/game-table';
 import { MapEditorFilesService } from '@axe/features/map-editor/editor/map-editor-files.service';
 import { MapEditorState } from '@axe/features/map-editor/editor/map-editor-state';
@@ -74,6 +75,24 @@ describe('MapEditorFilesService', () => {
     expect(apply).not.toHaveBeenCalled();
   });
 
+  it('knows which block each thing set down was made as once it is laid, whatever is undone after', async () => {
+    const { placement: _placement, altitude: _altitude, ...look } = DEFAULT_FUNCTION_SPEC.terrain;
+    const chest = { id: 'chest', x: 2.5, y: 2.5, width: 1, depth: 1, turn: 0, lift: 0, look };
+    vi.spyOn(paint, 'snapshot').mockReturnValue(table());
+    vi.spyOn(paint, 'apply').mockReturnValue(new Map([['chest', 'made']]));
+    state.applyCommitted((scene) => (scene.things = [chest]));
+
+    await expect(files.applyFunctions()).resolves.toBe('done');
+    expect(state.current.laid).toEqual({ chest: { identifier: 'made', as: chest } });
+
+    state.undo();
+    expect(state.current.things).toBeUndefined();
+    expect(state.current.laid).toEqual({ chest: { identifier: 'made', as: chest } });
+    state.redo();
+    expect(state.current.things).toEqual([chest]);
+    expect(Object.keys(state.current.laid!)).toEqual(['chest']);
+  });
+
   describe('laying 3D objects painted', () => {
     function paintObjects(): void {
       state.functionRole.set('object');
@@ -111,7 +130,7 @@ describe('MapEditorFilesService', () => {
         new Map([['tree_oak', 'held-oak']])
       );
       vi.spyOn(paint, 'snapshot').mockReturnValue(table());
-      const apply = vi.spyOn(paint, 'apply').mockReturnValue(true);
+      const apply = vi.spyOn(paint, 'apply').mockReturnValue(new Map());
 
       await expect(files.applyFunctions()).resolves.toBe('done');
       expect(apply.mock.calls[0][0].terrain.add.every((block) => block.spec.model === 'held-oak')).toBe(true);

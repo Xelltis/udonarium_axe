@@ -800,6 +800,10 @@ function pressFields(
 /** A block of wall, and the look it wears. Every block carries its own. */
 export interface TerrainBlock extends CellRect {
   spec: TerrainPaintSpec;
+  /** The block on the table it was read from; left out for one that is only to be laid. */
+  identifier?: string;
+  /** The wall of the table it is put on; left out for one on the floor. */
+  surface?: string;
 }
 
 export interface MaskBlock extends CellRect {
@@ -933,6 +937,17 @@ export interface BlockChange<T extends CellRect> {
 }
 
 /** What has to change on the table for it to match what was painted. */
+/**
+ * What has to be done to blocks known one by one, by the block each is on the table: one that changed
+ * is dressed and moved where it is rather than built again, so that whatever hangs on it stays on it.
+ */
+export interface KnownBlocksPlan {
+  /** The blocks to build, each under the key it is asked for by. */
+  readonly add: readonly { readonly key: string; readonly block: TerrainBlock }[];
+  readonly change: readonly { readonly identifier: string; readonly block: TerrainBlock }[];
+  readonly remove: readonly string[];
+}
+
 export interface FunctionPaintPlan {
   /**
    * Every cell the table should be closed on, which replaces whatever it held before.
@@ -950,6 +965,8 @@ export interface FunctionPaintPlan {
   trigger: BlockChange<TriggerBlock>;
   /** The chunks of the raised ground to write, each in place of the one the table keeps there. */
   ground?: GroundChunkData[];
+  /** What becomes of the things set down one by one; left out where the map holds none. */
+  things?: KnownBlocksPlan;
 }
 
 /**

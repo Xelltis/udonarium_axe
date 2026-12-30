@@ -1,0 +1,242 @@
+import { createScene, type MapScene } from '@axe/domain/map-editor/scene';
+import {
+  blockOfThing,
+  laidByPlan,
+  type LaidThings,
+  planThings,
+  type SceneThing,
+  thingOfBlock,
+  thingsOfBlocks,
+} from '@axe/domain/map-editor/scene-things';
+import { deserializeScene, serializeScene } from '@axe/domain/map-editor/serialize';
+import { objectModelsOf, planFunctionPaint, sceneSpeaksFor } from '@axe/domain/map-editor/table-apply';
+import { cellGridOf } from '@axe/domain/tabletop/fog/cell-grid';
+import { DEFAULT_FUNCTION_SPEC, type TerrainBlock, type TerrainPaintSpec } from '@axe/domain/tabletop/function-paint';
+import { GridType } from '@axe/domain/tabletop/game-table';
+import type { TableSnapshot } from '@axe/domain/tabletop/table-snapshot';
+
+const GRID = cellGridOf(20, 15, 50, GridType.SQUARE);
+
+function block(over: Partial<TerrainBlock> = {}, look: Partial<TerrainPaintSpec> = {}): TerrainBlock {
+  return {
+    col: 2,
+    row: 3,
+    width: 1,
+    height: 1,
+    spec: { ...DEFAULT_FUNCTION_SPEC.terrain, name: '木箱', height: 1, ...look },
+    ...over,
+  };
+}
+
+function counted(): () => string {
+  let count = 0;
+  return () => `t${++count}`;
+}
+
+function read(...blocks: TerrainBlock[]): { things: SceneThing[]; laid: LaidThings } {
+  return thingsOfBlocks(blocks, GRID, counted());
+}
+
+function tableOf(terrainBlocks: TerrainBlock[]): TableSnapshot {
+  return {
+    cols: 20,
+    rows: 15,
+    cellPx: 50,
+    gridType: GridType.SQUARE,
+    floorImageIdentifier: '',
+    blockedCells: [],
+    terrainBlocks,
+    maskBlocks: [],
+    triggerBlocks: [],
+    moveCostBlocks: [],
+    ambienceBlocks: [],
+  };
+}
+
+function sceneWith(over: Partial<MapScene>): MapScene {
+  return { ...createScene(20, 15, 50), ...over };
+}
+
+describe('thingOfBlock() and blockOfThing()', () => {
+  it('reads a block standing square on its cells by its middle, in cells', () => {
+    const thing = thingOfBlock(block({ width: 2, height: 3 }, { altitude: 75 }), GRID, 'a');
+
+    expect(thing).toMatchObject({ id: 'a', x: 3, y: 4.5, width: 2, depth: 3, turn: 0, lift: 1.5 });
+    expect(thing.look).not.toHaveProperty('placement');
+    expect(thing.look).not.toHaveProperty('altitude');
+  });
+
+  it.each([
+    ['square on its cells', block()],
+    ['over several cells', block({ col: 0, row: 0, width: 4, height: 2 })],
+    [
+      'turned and between cells',
+      block(
+        { col: 2, row: 1, width: 2, height: 1 },
+        { placement: { x: 133.37, y: 62.5, width: 1.25, depth: 0.8, rotate: 37 } }
+      ),
+    ],
+    ['on a wall of the table', block({ surface: 'north' })],
+    [
+      'raised, with a look of its own',
+      block({}, { altitude: 33.33, wallLook: 'window', model: 'kit', doorStyle: 'swing' }),
+    ],
+  ])('lays a block %s down as it was read', (_, was) => {
+    expect(blockOfThing(thingOfBlock(was, GRID, 'a'), GRID)).toEqual(was);
+  });
+
+  it.each([GridType.HEX_VERTICAL, GridType.HEX_HORIZONTAL])(
+    'keeps a block in the middle of its hex on grid %i',
+    (type) => {
+      const hexes = cellGridOf(12, 10, 50, type);
+      const was = block({ col: 5, row: 4 });
+
+      expect(blockOfThing(thingOfBlock(was, hexes, 'a'), hexes)).toEqual(was);
+    }
+  );
+
+  it('stands on the same cells of a board whose cells are of another size', () => {
+    const thing = thingOfBlock(block({}, { altitude: 50 }), GRID, 'a');
+    const larger = cellGridOf(20, 15, 80, GridType.SQUARE);
+
+    expect(blockOfThing(thing, larger)).toEqual(block({}, { altitude: 80 }));
+  });
+});
+
+describe('planThings()', () => {
+  const chest = block({ identifier: 'chest' });
+  const tree = block({ col: 7, row: 7, identifier: 'tree' }, { name: '木' });
+
+  it('has nothing to do for things nobody touched', () => {
+    const { things, laid } = read(chest, tree);
+
+    expect(planThings(things, laid, [chest, tree], GRID)).toEqual({ add: [], change: [], found: [], remove: [] });
+  });
+
+  it('leaves what was done to a block on the table meanwhile, where the map did nothing to it', () => {
+    const { things, laid } = read(chest);
+    const opened = block({ identifier: 'chest' }, { doorOpen: true });
+
+    expect(planThings(things, laid, [opened], GRID).change).toEqual([]);
+  });
+
+  it('moves a thing by the block it is, and takes away the block of one no longer on the map', () => {
+    const { things, laid } = read(chest, tree);
+    const moved = { ...things[0], x: 9.5 };
+
+    const plan = planThings([moved], laid, [chest, tree], GRID);
+
+    expect(plan.change).toEqual([{ thing: moved, identifier: 'chest', block: block({ col: 9 }) }]);
+    expect(plan.remove).toEqual(['tree']);
+    expect(plan.add).toEqual([]);
+  });
+
+  it('never touches a block the map knows nothing of', () => {
+    const { things, laid } = read(chest);
+
+    expect(planThings(things, laid, [chest, tree], GRID).remove).toEqual([]);
+    expect(planThings([], {}, [chest, tree], GRID).remove).toEqual([]);
+  });
+
+  it('builds a thing set down on the map, and again one whose block is gone from the table', () => {
+    const { things, laid } = read(chest);
+
+    expect(planThings(things, laid, [], GRID).add).toEqual([{ key: 't1', thing: things[0], block: block() }]);
+  });
+
+  it('finds a thing standing on the table just so, though the map was not told which block it is', () => {
+    const { things } = read(chest);
+    const twin = block({ identifier: 'twin' });
+
+    const plan = planThings(
+      [things[0], { ...things[0], id: 't2' }, { ...things[0], id: 't3' }],
+      {},
+      [chest, twin],
+      GRID
+    );
+
+    expect(plan.found.map(({ thing, identifier }) => [thing.id, identifier])).toEqual([
+      ['t1', 'chest'],
+      ['t2', 'twin'],
+    ]);
+    expect(plan.add.map(({ key }) => key)).toEqual(['t3']);
+  });
+
+  it('knows what it laid the next time, so laying the map again does nothing', () => {
+    const { things, laid } = read(chest);
+    const added = { ...things[0], id: 'new', x: 11.5 };
+    const moved = { ...things[0], y: 8.5 };
+    const plan = planThings([moved, added], laid, [chest, tree], GRID);
+    const now = laidByPlan([moved, added], laid, plan, new Map([['new', 'made']]));
+
+    const table = [block({ row: 8, identifier: 'chest' }), tree, block({ col: 11, identifier: 'made' })];
+
+    expect(planThings([moved, added], now, table, GRID)).toEqual({ add: [], change: [], found: [], remove: [] });
+    expect(planThings([moved], now, table, GRID).remove).toEqual(['made']);
+  });
+});
+
+describe('a map with things set down on it', () => {
+  const chest = block({ identifier: 'chest' });
+
+  it('lays them apart from the walls it paints, which take none of them away', () => {
+    const { things, laid } = read(chest);
+    const wall = block({ col: 0, row: 0, identifier: 'wall' }, { name: '壁' });
+    const scene = sceneWith({ things, laid, paintedRoles: ['terrain'] });
+
+    const plan = planFunctionPaint(scene, tableOf([chest, wall]))!;
+
+    expect(plan.terrain.remove).toEqual([wall]);
+    expect(plan.things).toEqual({ add: [], change: [], found: [], remove: [] });
+  });
+
+  it('says nothing of things where it never held any, and still answers for those it had', () => {
+    const { laid } = read(chest);
+
+    expect(planFunctionPaint(sceneWith({}), tableOf([chest]))!.things).toBeUndefined();
+    expect(sceneSpeaksFor(sceneWith({}))).toBe(false);
+    expect(sceneSpeaksFor(sceneWith({ laid }))).toBe(true);
+    expect(planFunctionPaint(sceneWith({ laid }), tableOf([chest]))!.things!.remove).toEqual(['chest']);
+  });
+
+  it('asks the room for the models of what is not laid yet alone, and lays them by what it holds them under', () => {
+    const { things, laid } = read(block({ identifier: 'old' }, { model: 'held' }));
+    const oak = { ...things[0], id: 'oak', x: 5.5, look: { ...things[0].look, model: 'tree_oak' } };
+    const scene = sceneWith({ things: [...things, oak], laid });
+
+    expect(objectModelsOf(scene)).toEqual(['tree_oak']);
+    const plan = planFunctionPaint(scene, tableOf([block({ identifier: 'old' })]), () => 'sha')!;
+    expect(plan.things!.add.map((one) => one.block.spec.model)).toEqual(['sha']);
+  });
+
+  it('comes back from a file as it was, knowing its blocks, what was changed and what was taken away', () => {
+    const { things, laid } = read(chest, block({ col: 7, identifier: 'tree' }), block({ col: 9, identifier: 'gone' }));
+    const moved = { ...things[1], x: 12.5, group: 'g' };
+    const scene = sceneWith({ things: [things[0], moved], laid });
+
+    const back = deserializeScene(serializeScene(scene))!;
+
+    expect(back.things).toEqual(scene.things);
+    expect(back.laid).toEqual(laid);
+    const table = [chest, block({ col: 7, identifier: 'tree' }), block({ col: 9, identifier: 'gone' })];
+    const plan = planThings(back.things!, back.laid!, table, GRID);
+    expect(plan.change.map(({ identifier }) => identifier)).toEqual(['tree']);
+    expect(plan.remove).toEqual(['gone']);
+  });
+
+  it('is read with the things that make no sense left out', () => {
+    const { things } = read(chest);
+    const text = JSON.stringify({
+      ...sceneWith({}),
+      things: [things[0], things[0], null, { id: 'x' }, { id: 'y', x: 1, y: Number.NaN }, { id: 'z', x: 2, y: 3 }],
+      laid: { t1: 'chest', z: 5, q: 'nobody' },
+    });
+
+    const back = deserializeScene(text)!;
+
+    expect(back.things!.map(({ id }) => id)).toEqual(['t1', 'z']);
+    const { placement: _placement, altitude: _altitude, ...plain } = DEFAULT_FUNCTION_SPEC.terrain;
+    expect(back.things![1]).toEqual({ id: 'z', x: 2, y: 3, width: 1, depth: 1, turn: 0, lift: 0, look: plain });
+    expect(Object.keys(back.laid!)).toEqual(['t1']);
+  });
+});

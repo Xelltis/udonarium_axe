@@ -5,6 +5,7 @@ import {
   FunctionSpec,
   MapFunctionRole,
 } from '@axe/domain/map-editor/function-layer';
+import type { LaidThings, SceneThing } from '@axe/domain/map-editor/scene-things';
 import { GridType } from '@axe/domain/tabletop/game-table';
 import { isHexGrid } from '@axe/domain/tabletop/hex-geometry';
 import { computeHexMaskGeometry } from '@axe/domain/tabletop/hex-mask-geometry';
@@ -201,6 +202,16 @@ export interface MapScene {
   paintedRoles?: MapFunctionRole[];
   /** Whether the scene has held a relief layer, kept after the layer is gone, as `paintedRoles` is. */
   paintedRelief?: boolean;
+  /**
+   * The things set down on the map one by one, as trees, furniture and walls, those further on over
+   * the ones before. They stand on the picture the layers paint and are no part of it.
+   */
+  things?: readonly SceneThing[];
+  /**
+   * Which blocks of the table the map answers for. It tells of the table and not of the map, so taking
+   * a step back in the map leaves it as it is.
+   */
+  laid?: LaidThings;
 }
 
 /** A line laid across the scene to line things up against, kept with the scene it was laid on. */
@@ -287,9 +298,13 @@ export function createLayer(kind: LayerKind, name: string): MapLayer {
   }
 }
 
-/** A deep copy of a scene sharing nothing with the original, as the undo history keeps. */
+/**
+ * A copy of a scene that nothing done to the original changes, as the undo history keeps. The things
+ * set down on it are never changed once made, so the copy holds the very same ones.
+ */
 export function cloneScene(scene: MapScene): MapScene {
-  return structuredClone(scene);
+  const { things, laid, ...drawn } = scene;
+  return { ...structuredClone(drawn), ...(things ? { things: [...things] } : {}), ...(laid ? { laid } : {}) };
 }
 
 /**
