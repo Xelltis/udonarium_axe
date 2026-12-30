@@ -128,6 +128,12 @@ function layTerrainBlock(
   terrain.modelIdentifier = spec.model;
   terrain.modelScale = spec.modelScale;
   terrain.modelTurn = spec.modelTurn;
+  terrain.modelIdle = spec.modelIdle;
+  terrain.modelWalk = spec.modelWalk;
+  terrain.modelLook = spec.modelLook;
+  terrain.modelMotions = spec.modelMotions;
+  terrain.modelFace = spec.modelFace;
+  terrain.wallLook = spec.wallLook;
   terrain.paintedObject = spec.paintedObject ? '1' : '';
   return terrain;
 }
@@ -236,6 +242,12 @@ export function terrainSpecOf(terrain: Terrain, placement: BlockPlacement | null
     model: `${terrain.modelIdentifier ?? ''}`,
     modelScale: `${terrain.modelScale ?? ''}`,
     modelTurn: `${terrain.modelTurn ?? ''}`,
+    modelIdle: `${terrain.modelIdle ?? ''}`,
+    modelWalk: `${terrain.modelWalk ?? ''}`,
+    modelLook: `${terrain.modelLook ?? ''}`,
+    modelMotions: `${terrain.modelMotions ?? ''}`,
+    modelFace: `${terrain.modelFace ?? ''}`,
+    wallLook: `${terrain.wallLook ?? ''}`,
     paintedObject: terrain.paintedObject === '1',
     placement,
   };

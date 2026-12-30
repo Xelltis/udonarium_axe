@@ -3,6 +3,8 @@ import { ConcealmentService } from '@axe/application/tabletop/concealment.servic
 import { blockedCellKeysOn, FunctionalPaintService } from '@axe/application/tabletop/functional-paint.service';
 import { ObjectStore } from '@axe/core/sync/object-store';
 import { objectBlocksOf } from '@axe/domain/map-editor/object-placements';
+import { planFunctionPaint } from '@axe/domain/map-editor/table-apply';
+import { sceneFromTable } from '@axe/domain/map-editor/table-import';
 import { CellRect, rectKey } from '@axe/domain/tabletop/cell-rectangles';
 import { CellBits } from '@axe/domain/tabletop/fog/cell-bits';
 import { cellGridOf } from '@axe/domain/tabletop/fog/cell-grid';
@@ -745,6 +747,33 @@ describe('FunctionalPaintService', () => {
       const after = table.children.filter((child): child is Terrain => child instanceof Terrain)[0];
       expect(after.altitude).toBe(3);
       expect(after.posZ).toBe(0);
+    });
+
+    it('keeps the look of the walls of a place, those side by side in the same look too', () => {
+      for (const [x, look] of [
+        [0, 'window'],
+        [50, 'window'],
+        [100, 'grate'],
+      ] as const) {
+        const wall = Terrain.create('壁', 1, 1, 2, '', '');
+        wall.location = { name: 'table', x, y: 0 };
+        wall.modelIdentifier = 'kit';
+        wall.modelLook = '{"finish":"steel"}';
+        wall.wallLook = look;
+        table.appendChild(wall);
+      }
+
+      const snapshot = service.snapshot()!;
+      service.apply(planFunctionPaint(sceneFromTable(snapshot), snapshot)!);
+
+      const looks = table.children
+        .filter((child): child is Terrain => child instanceof Terrain)
+        .sort((a, b) => a.location.x - b.location.x)
+        .map((wall) => [wall.width, wall.wallLook, wall.modelLook]);
+      expect(looks).toEqual([
+        [2, 'window', '{"finish":"steel"}'],
+        [1, 'grate', '{"finish":"steel"}'],
+      ]);
     });
 
     it('returns a wall with everything it had', () => {

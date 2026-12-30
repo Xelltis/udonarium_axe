@@ -166,6 +166,14 @@ export interface TerrainPaintSpec {
   modelScale: string;
   /** How far its model is turned from the way it was made, as the terrain keeps it; empty for not at all. */
   modelTurn: string;
+  /** Its model's motions standing and walking, its dress, its deeds and its face, each as the terrain keeps it. */
+  modelIdle: string;
+  modelWalk: string;
+  modelLook: string;
+  modelMotions: string;
+  modelFace: string;
+  /** Which look of its kit a wall wears, as a window or a grate, as the terrain keeps it; empty for the plain wall. */
+  wallLook: string;
   /** Whether the brush for 3D objects laid it, which a scene painting such objects alone answers for. */
   paintedObject: boolean;
   /** Null where the block sits square on its cells, which is where the brush put it. */
@@ -457,6 +465,12 @@ export const DEFAULT_FUNCTION_SPEC: FunctionSpec = {
     model: '',
     modelScale: '',
     modelTurn: '',
+    modelIdle: '',
+    modelWalk: '',
+    modelLook: '',
+    modelMotions: '',
+    modelFace: '',
+    wallLook: '',
     paintedObject: false,
     placement: null,
   },
@@ -682,6 +696,12 @@ function sanitizeTerrain(value: unknown): TerrainPaintSpec {
     model: textIn(terrain, 'model', fallback.model),
     modelScale: textIn(terrain, 'modelScale', fallback.modelScale),
     modelTurn: textIn(terrain, 'modelTurn', fallback.modelTurn),
+    modelIdle: textIn(terrain, 'modelIdle', fallback.modelIdle),
+    modelWalk: textIn(terrain, 'modelWalk', fallback.modelWalk),
+    modelLook: textIn(terrain, 'modelLook', fallback.modelLook),
+    modelMotions: textIn(terrain, 'modelMotions', fallback.modelMotions),
+    modelFace: textIn(terrain, 'modelFace', fallback.modelFace),
+    wallLook: textIn(terrain, 'wallLook', fallback.wallLook),
     paintedObject: flagIn(terrain, 'paintedObject', fallback.paintedObject),
     placement: sanitizePlacement(terrain['placement']),
   };
