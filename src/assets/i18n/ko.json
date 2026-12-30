@@ -207,6 +207,7 @@
       "sewer_bricks": "하수도의 젖은 벽돌",
       "oak_parquet": "나무 쪽모이 바닥",
       "dock_concrete": "창고 콘크리트",
+      "neon_deck": "네온이 비치는 바닥",
       "wall_facade_concrete": "콘크리트 빌딩 외벽",
       "wall_sf_glass": "빛줄기 흑유리",
       "wall_sf_panel": "빛나는 이음새 흰 패널",
@@ -226,6 +227,7 @@
       "wall_tower_tile": "타일 상가 빌딩",
       "wall_tower_flats": "발코니가 있는 공동주택",
       "wall_sf_neon": "네온 간판의 상가 빌딩",
+      "wall_neon_bar": "네온 술집 벽",
       "ladder_up": "올라가는 사다리"
     },
     "reorder": {
@@ -4030,6 +4032,7 @@
           "iceCave": "얼음굴",
           "sandTomb": "모래 무덤",
           "illegalBar": "불법 바",
+          "neonBar": "불법 바(SF)",
           "abandonedBuilding": "폐건물",
           "containerWarehouse": "컨테이너 창고",
           "sewer": "하수도",

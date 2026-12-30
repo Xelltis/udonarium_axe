@@ -207,6 +207,7 @@
       "sewer_bricks": "Wet sewer bricks",
       "oak_parquet": "Oak parquet",
       "dock_concrete": "Warehouse concrete",
+      "neon_deck": "Floor lit by neon",
       "wall_facade_concrete": "Concrete office facade",
       "wall_sf_glass": "Light-banded black glass",
       "wall_sf_panel": "Glowing white panels",
@@ -226,6 +227,7 @@
       "wall_tower_tile": "Tiled shop block",
       "wall_tower_flats": "Flats with balconies",
       "wall_sf_neon": "Shop block hung with neon",
+      "wall_neon_bar": "Neon bar wall",
       "ladder_up": "Ladder up"
     },
     "reorder": {
@@ -4030,6 +4032,7 @@
           "iceCave": "Ice cave",
           "sandTomb": "Sand tomb",
           "illegalBar": "Illegal bar",
+          "neonBar": "Illegal bar (SF)",
           "abandonedBuilding": "Abandoned building",
           "containerWarehouse": "Container warehouse",
           "sewer": "Sewer",

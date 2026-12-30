@@ -207,6 +207,7 @@
       "sewer_bricks": "下水道の濡れたレンガ",
       "oak_parquet": "寄木の床",
       "dock_concrete": "倉庫のコンクリート",
+      "neon_deck": "ネオンの映る床",
       "wall_facade_concrete": "コンクリートのビル外壁",
       "wall_sf_glass": "光の帯が走る黒ガラス",
       "wall_sf_panel": "光る継ぎ目の白パネル",
@@ -226,6 +227,7 @@
       "wall_tower_tile": "タイル張りの雑居ビル",
       "wall_tower_flats": "ベランダのある集合住宅",
       "wall_sf_neon": "ネオン看板の雑居ビル",
+      "wall_neon_bar": "ネオンの酒場の壁",
       "ladder_up": "上りはしご"
     },
     "reorder": {
@@ -4030,6 +4032,7 @@
           "iceCave": "氷窟",
           "sandTomb": "砂の墳墓",
           "illegalBar": "違法BAR",
+          "neonBar": "違法BAR(SF)",
           "abandonedBuilding": "廃ビル",
           "containerWarehouse": "コンテナ倉庫",
           "sewer": "下水道",

@@ -337,6 +337,7 @@ wall_abyssKeep b61db310194c335c
 wall_containerWarehouse 77b4fc6d1d348bbd
 wall_abandonedBuilding 9f48128e17952ec9
 wall_illegalBar 0dd204aa7fb1da60
+wall_neonBar 5e917f6059481e5c
 wall_sewer 3014394dfbc7d784
 wall_iceCave baa05a2a31982fd4
 wall_cavern 9ba3f009b5202f65

@@ -13,6 +13,7 @@ export const DUNGEON_KIT_IDS = [
   'wall_iceCave',
   'wall_sandTomb',
   'wall_illegalBar',
+  'wall_neonBar',
   'wall_abandonedBuilding',
   'wall_containerWarehouse',
   'wall_sewer',

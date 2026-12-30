@@ -207,6 +207,7 @@
       "sewer_bricks": "下水道的溼磚",
       "oak_parquet": "拼花地板",
       "dock_concrete": "倉庫的水泥地",
+      "neon_deck": "映著霓虹的地面",
       "wall_facade_concrete": "水泥大樓外牆",
       "wall_sf_glass": "光帶流過的黑玻璃",
       "wall_sf_panel": "接縫發光的白色面板",
@@ -226,6 +227,7 @@
       "wall_tower_tile": "貼瓷磚的商住樓",
       "wall_tower_flats": "帶陽台的公寓樓",
       "wall_sf_neon": "掛霓虹招牌的商住樓",
+      "wall_neon_bar": "霓虹酒吧的牆",
       "ladder_up": "上行梯子"
     },
     "reorder": {
@@ -4030,6 +4032,7 @@
           "iceCave": "冰窟",
           "sandTomb": "沙之墳墓",
           "illegalBar": "非法酒吧",
+          "neonBar": "非法酒吧(科幻)",
           "abandonedBuilding": "廢棄大樓",
           "containerWarehouse": "集裝箱倉庫",
           "sewer": "下水道",

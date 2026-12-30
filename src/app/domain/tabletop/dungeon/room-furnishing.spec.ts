@@ -28,6 +28,7 @@ import { GridType } from '@axe/domain/tabletop/game-table';
 const SEEDS = [1, 7, 42, 1234, 99999];
 const FURNISHED = [
   'illegalBar',
+  'neonBar',
   'abandonedBuilding',
   'containerWarehouse',
   'sewer',

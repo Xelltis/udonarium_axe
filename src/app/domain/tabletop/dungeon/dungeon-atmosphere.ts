@@ -21,6 +21,7 @@ export const DUNGEON_ATMOSPHERE_IDS = [
   'iceCave',
   'sandTomb',
   'illegalBar',
+  'neonBar',
   'abandonedBuilding',
   'containerWarehouse',
   'sewer',
@@ -235,6 +236,105 @@ export interface DungeonAtmosphere {
 
 /** The neon signs a bar hangs over its booths, its jukebox and its machines, a different one to each run. */
 const NEON_SIGNS: readonly FurnishingId[] = ['neonCocktail', 'neonDice', 'neonHeart'];
+
+/**
+ * A bar nobody is meant to find, under a shop that is only there to hide it, in a city of neon
+ * and rain.
+ *
+ * The party comes down the stair into the front, a corner shop with its shelves and vending
+ * machines, and the ways on out of it are hidden in its walls. Behind them are the bar with its
+ * counter and its shelves of bottles, booths along the walls under the neon, a jukebox; a gambling
+ * den of slot machines and a roulette wheel at the end of the longest walk; a store of bootleg
+ * liquor and the still it comes out of; back rooms kept as lounges or as rooms of arcade games;
+ * and the boss's office locked at the bottom of it all, a big desk, a fish tank and a safe. It is
+ * lit low and red, the signs glow, and the doors run aside by themselves.
+ */
+const ILLEGAL_BAR: DungeonAtmosphere = {
+  id: 'illegalBar',
+  algorithm: 'rooms',
+  defaultWall: 'wall_bar_brick',
+  defaultFloor: 'bar_terrazzo',
+  wallHeight: 2,
+  darkness: 0.85,
+  ambientColor: '#16040c',
+  weatherKind: '',
+  weatherDensity: 0,
+  gridShow: true,
+  torches: 5,
+  entrance: 'stair',
+  doorStyle: 'slide',
+  wallKit: 'wall_illegalBar',
+  ownDoors: true,
+  cutAway: true,
+  skyKind: 'dark',
+  door: 'door_steel',
+  lighting: { wall: ['neon'], open: [], colors: ['#ff3b5c', '#ff2bd6', '#b44dff'] },
+  roleNames: 'illegalBar',
+  roomSets: { chamber: ['lounge', 'arcade'] },
+  hiddenDoors: true,
+  rooms: {
+    minRoom: 5,
+    maxRoom: 9,
+    windingPercent: 5,
+    extraConnectorChance: 0.08,
+    wallBreakChance: 0,
+    shapes: ['rect'],
+  },
+  furnishings: [
+    { piece: 'shopCounter', arrangement: 'counter', roles: ['entrance'], every: 0 },
+    { piece: 'barCounter', arrangement: 'counter', roles: ['hall'], every: 0, seat: 'stool', back: 'backBar' },
+    { piece: 'rouletteTable', arrangement: 'centre', roles: ['treasure'], every: 0 },
+    { piece: 'executiveDesk', arrangement: 'centre', roles: ['boss'], every: 0 },
+    { piece: 'goodsShelf', arrangement: 'wall', roles: ['entrance'], every: 5, most: 3 },
+    { piece: 'vendingMachine', arrangement: 'wall', roles: ['entrance'], every: 14, most: 2 },
+    { piece: 'boothSofa', arrangement: 'wall', roles: ['hall'], every: 5, most: 3, above: NEON_SIGNS },
+    { piece: 'jukebox', arrangement: 'wall', roles: ['hall'], every: 40, most: 1, above: NEON_SIGNS },
+    { piece: 'speaker', arrangement: 'wall', roles: ['hall'], every: 40, most: 1 },
+    { piece: 'slotMachine', arrangement: 'wall', roles: ['treasure'], every: 4, most: 4, above: NEON_SIGNS },
+    { piece: 'boothSofa', arrangement: 'wall', roles: ['boss'], every: 12, most: 2 },
+    { piece: 'aquarium', arrangement: 'wall', roles: ['boss'], every: 40, most: 1 },
+    {
+      piece: 'boothSofa',
+      arrangement: 'wall',
+      roles: ['chamber'],
+      every: 5,
+      most: 3,
+      above: NEON_SIGNS,
+      set: 'lounge',
+    },
+    {
+      piece: 'arcadeCabinet',
+      arrangement: 'wall',
+      roles: ['chamber'],
+      every: 4,
+      most: 4,
+      above: NEON_SIGNS,
+      set: 'arcade',
+    },
+    { piece: 'speaker', arrangement: 'wall', roles: ['chamber'], every: 40, most: 1, set: 'arcade' },
+    { piece: 'table', arrangement: 'scatter', roles: ['hall'], every: 9 },
+    { piece: 'gamingTable', arrangement: 'scatter', roles: ['treasure'], every: 9 },
+    { piece: 'lowTable', arrangement: 'scatter', roles: ['chamber'], every: 9, set: 'lounge' },
+    { piece: 'lowTable', arrangement: 'scatter', roles: ['boss'], every: 20 },
+    { piece: 'still', arrangement: 'scatter', roles: ['deadEnd'], every: 14 },
+    { piece: 'crate', arrangement: 'corners', roles: ['entrance'], every: 8 },
+    { piece: 'barrel', arrangement: 'corners', roles: ['deadEnd'], every: 3, pieces: ['barrel', 'barrel', 'crate'] },
+    { piece: 'safe', arrangement: 'corners', roles: ['boss'], every: 40 },
+    { piece: 'plant', arrangement: 'corners', roles: ['hall', 'boss', 'chamber'], every: 40 },
+  ],
+  dressings: [
+    {
+      kind: 'smoke',
+      roles: ['hall', 'treasure', 'boss'],
+      share: 0.12,
+      across: 3,
+      density: 0.08,
+      most: 6,
+      color: '#a58fb8',
+    },
+    { kind: 'hologram', roles: ['chamber'], set: 'arcade', size: 3, density: 0.4, most: 2, color: '#ff2bd6' },
+  ],
+};
 
 export const DUNGEON_ATMOSPHERES: Record<DungeonAtmosphereId, DungeonAtmosphere> = {
   /**
@@ -814,104 +914,31 @@ export const DUNGEON_ATMOSPHERES: Record<DungeonAtmosphereId, DungeonAtmosphere>
       { kind: 'wisps', roles: ['deadEnd'], set: 'tomb', size: 2, density: 0.4, most: 2, color: '#ffcf7a' },
     ],
   },
+  illegalBar: ILLEGAL_BAR,
   /**
-   * A bar nobody is meant to find, under a shop that is only there to hide it, in a city of neon
-   * and rain.
+   * The same bar at the bottom of a city a hundred years on.
    *
-   * The party comes down the stair into the front, a corner shop with its shelves and vending
-   * machines, and the ways on out of it are hidden in its walls. Behind them are the bar with its
-   * counter and its shelves of bottles, booths along the walls under the neon, a jukebox; a gambling
-   * den of slot machines and a roulette wheel at the end of the longest walk; a store of bootleg
-   * liquor and the still it comes out of; back rooms kept as lounges or as rooms of arcade games;
-   * and the boss's office locked at the bottom of it all, a big desk, a fish tank and a safe. It is
-   * lit low and red, the signs glow, and the doors run aside by themselves.
+   * The rooms, what stands in them and what they are called are those of the bar it always was. Its walls are
+   * buttoned hide under black plaster, with bills, signs and paint on them, washed in pink from the top and in
+   * blue from the floor, which lies wet and black with the signs of the room in it.
    */
-  illegalBar: {
-    id: 'illegalBar',
-    algorithm: 'rooms',
-    defaultWall: 'wall_bar_brick',
-    defaultFloor: 'bar_terrazzo',
-    wallHeight: 2,
-    darkness: 0.85,
-    ambientColor: '#16040c',
-    weatherKind: '',
-    weatherDensity: 0,
-    gridShow: true,
-    torches: 5,
-    entrance: 'stair',
-    doorStyle: 'slide',
-    wallKit: 'wall_illegalBar',
-    ownDoors: true,
-    cutAway: true,
-    skyKind: 'dark',
-    door: 'door_steel',
-    lighting: { wall: ['neon'], open: [], colors: ['#ff3b5c', '#ff2bd6', '#b44dff'] },
-    roleNames: 'illegalBar',
-    roomSets: { chamber: ['lounge', 'arcade'] },
-    hiddenDoors: true,
-    rooms: {
-      minRoom: 5,
-      maxRoom: 9,
-      windingPercent: 5,
-      extraConnectorChance: 0.08,
-      wallBreakChance: 0,
-      shapes: ['rect'],
-    },
-    furnishings: [
-      { piece: 'shopCounter', arrangement: 'counter', roles: ['entrance'], every: 0 },
-      { piece: 'barCounter', arrangement: 'counter', roles: ['hall'], every: 0, seat: 'stool', back: 'backBar' },
-      { piece: 'rouletteTable', arrangement: 'centre', roles: ['treasure'], every: 0 },
-      { piece: 'executiveDesk', arrangement: 'centre', roles: ['boss'], every: 0 },
-      { piece: 'goodsShelf', arrangement: 'wall', roles: ['entrance'], every: 5, most: 3 },
-      { piece: 'vendingMachine', arrangement: 'wall', roles: ['entrance'], every: 14, most: 2 },
-      { piece: 'boothSofa', arrangement: 'wall', roles: ['hall'], every: 5, most: 3, above: NEON_SIGNS },
-      { piece: 'jukebox', arrangement: 'wall', roles: ['hall'], every: 40, most: 1, above: NEON_SIGNS },
-      { piece: 'speaker', arrangement: 'wall', roles: ['hall'], every: 40, most: 1 },
-      { piece: 'slotMachine', arrangement: 'wall', roles: ['treasure'], every: 4, most: 4, above: NEON_SIGNS },
-      { piece: 'boothSofa', arrangement: 'wall', roles: ['boss'], every: 12, most: 2 },
-      { piece: 'aquarium', arrangement: 'wall', roles: ['boss'], every: 40, most: 1 },
-      {
-        piece: 'boothSofa',
-        arrangement: 'wall',
-        roles: ['chamber'],
-        every: 5,
-        most: 3,
-        above: NEON_SIGNS,
-        set: 'lounge',
-      },
-      {
-        piece: 'arcadeCabinet',
-        arrangement: 'wall',
-        roles: ['chamber'],
-        every: 4,
-        most: 4,
-        above: NEON_SIGNS,
-        set: 'arcade',
-      },
-      { piece: 'speaker', arrangement: 'wall', roles: ['chamber'], every: 40, most: 1, set: 'arcade' },
-      { piece: 'table', arrangement: 'scatter', roles: ['hall'], every: 9 },
-      { piece: 'gamingTable', arrangement: 'scatter', roles: ['treasure'], every: 9 },
-      { piece: 'lowTable', arrangement: 'scatter', roles: ['chamber'], every: 9, set: 'lounge' },
-      { piece: 'lowTable', arrangement: 'scatter', roles: ['boss'], every: 20 },
-      { piece: 'still', arrangement: 'scatter', roles: ['deadEnd'], every: 14 },
-      { piece: 'crate', arrangement: 'corners', roles: ['entrance'], every: 8 },
-      { piece: 'barrel', arrangement: 'corners', roles: ['deadEnd'], every: 3, pieces: ['barrel', 'barrel', 'crate'] },
-      { piece: 'safe', arrangement: 'corners', roles: ['boss'], every: 40 },
-      { piece: 'plant', arrangement: 'corners', roles: ['hall', 'boss', 'chamber'], every: 40 },
-    ],
+  neonBar: {
+    ...ILLEGAL_BAR,
+    id: 'neonBar',
+    defaultWall: 'wall_neon_bar',
+    defaultFloor: 'neon_deck',
+    darkness: 0.72,
+    ambientColor: '#1a0826',
+    doorStyle: 'swing',
+    wallKit: 'wall_neonBar',
+    ownDoors: false,
+    lighting: { wall: ['neon'], open: [], colors: ['#ff2bd6', '#2bc8ff', '#8a4dff'] },
     dressings: [
-      {
-        kind: 'smoke',
-        roles: ['hall', 'treasure', 'boss'],
-        share: 0.12,
-        across: 3,
-        density: 0.08,
-        most: 6,
-        color: '#a58fb8',
-      },
-      { kind: 'hologram', roles: ['chamber'], set: 'arcade', size: 3, density: 0.4, most: 2, color: '#ff2bd6' },
+      ...ILLEGAL_BAR.dressings!,
+      { kind: 'hologram', roles: ['hall', 'treasure'], size: 3, density: 0.4, most: 1, color: '#2be0ff' },
     ],
   },
+
   /**
    * A floor of an office block left to rot.
    *
