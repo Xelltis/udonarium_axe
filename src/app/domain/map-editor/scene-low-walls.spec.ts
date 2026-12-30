@@ -1,4 +1,4 @@
-import { sceneLowWallsOf, withLowered } from '@axe/domain/map-editor/scene-low-walls';
+import { indoorsOf, NO_LOW_WALLS, sceneLowWallsOf, withLowered } from '@axe/domain/map-editor/scene-low-walls';
 import type { SceneThing } from '@axe/domain/map-editor/scene-things';
 import { cellGridOf } from '@axe/domain/tabletop/fog/cell-grid';
 import { DEFAULT_FUNCTION_SPEC } from '@axe/domain/tabletop/function-paint';
@@ -23,7 +23,7 @@ const roomOf = (model: string) => [
 
 describe('sceneLowWallsOf()', () => {
   it('lowers the walls between the eye and the ground behind them, by their cells for a kit', () => {
-    const { kit, blocks, all } = sceneLowWallsOf(roomOf('wall_crypt'), GRID, towardEyeOf(0));
+    const { kit, blocks, all } = sceneLowWallsOf(roomOf('wall_crypt'), GRID, towardEyeOf(0), 'everywhere');
     const lowered = [...kit!.cells].map((cell) => [cell % 7, Math.floor(cell / 7)]);
 
     expect(lowered).toContainEqual([3, 4]);
@@ -33,7 +33,7 @@ describe('sceneLowWallsOf()', () => {
 
   it('lowers walls that are plain blocks as things, and leaves what they are on the table alone', () => {
     const room = roomOf('');
-    const { kit, blocks } = sceneLowWallsOf(room, GRID, towardEyeOf(0));
+    const { kit, blocks } = sceneLowWallsOf(room, GRID, towardEyeOf(0), 'everywhere');
     expect(kit).toBeNull();
     expect(blocks.has('near')).toBe(true);
 
@@ -42,7 +42,31 @@ describe('sceneLowWallsOf()', () => {
     expect(room.find(({ id }) => id === 'near')!.look.height).toBe(2);
   });
 
+  it('stands the far wall of a room and those to its sides, with nothing but open country behind them', () => {
+    for (const model of ['wall_crypt', '']) {
+      const { all } = sceneLowWallsOf(roomOf(model), GRID, towardEyeOf(0), 'everywhere');
+      expect([...all]).toEqual(['near']);
+    }
+  });
+
+  it('lowers the walls of the room worked in alone, and none for work out of doors or none at all', () => {
+    const at = (col: number, row: number) => row * 7 + col;
+    const room = roomOf('wall_crypt');
+    expect(sceneLowWallsOf(room, GRID, towardEyeOf(0), [at(3, 2)]).all.has('near')).toBe(true);
+    expect(sceneLowWallsOf(room, GRID, towardEyeOf(0), [at(3, 0)])).toEqual(NO_LOW_WALLS);
+    expect(sceneLowWallsOf(room, GRID, towardEyeOf(0), [])).toEqual(NO_LOW_WALLS);
+  });
+
+  it('tells the floor indoors from that out of doors', () => {
+    expect(indoorsOf(roomOf(''), GRID)).toEqual(new Set([16, 17, 18, 23, 24, 25]));
+    expect(indoorsOf(roomOf('').slice(1), GRID).size).toBe(0);
+  });
+
   it('lowers nothing on a map without walls', () => {
-    expect(sceneLowWallsOf([], GRID, towardEyeOf(0))).toEqual({ kit: null, blocks: new Set(), all: new Set() });
+    expect(sceneLowWallsOf([], GRID, towardEyeOf(0), 'everywhere')).toEqual({
+      kit: null,
+      blocks: new Set(),
+      all: new Set(),
+    });
   });
 });

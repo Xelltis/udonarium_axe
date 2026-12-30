@@ -7570,8 +7570,8 @@
       },
       "shown": {
         "title": "View",
-        "lowWalls": "Lower the walls in front",
-        "lowWallsHint": "Shows what stands behind them and lets you take hold of it. The walls on the table stay as they are",
+        "lowWalls": "Lower the near walls of the room you work in",
+        "lowWallsHint": "Walls that hide the inside are low only while you hold a thing, have a room or a thing picked, or paint a floor. The table's walls stay as they are",
         "guests": "Show the pieces and water of the table",
         "guestsHint": "Faintly, so you can build around the pieces, the water and the ambience",
         "light": "Light",

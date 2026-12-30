@@ -5,6 +5,8 @@ import { ModelFitService } from '@axe/application/tabletop/model-fit.service';
 import { ModelPreviews } from '@axe/application/tabletop/model-previews';
 import { MotionService } from '@axe/application/ui/motion.service';
 import { ambienceKindOf } from '@axe/domain/effect/ambience/ambience-kind';
+import type { EditorTool } from '@axe/domain/map-editor/editor-tool';
+import { cellsUnderThing } from '@axe/domain/map-editor/rooms';
 import { sceneHeightPx, sceneWidthPx } from '@axe/domain/map-editor/scene';
 import { NO_LOW_WALLS, sceneLowWallsOf, withLowered } from '@axe/domain/map-editor/scene-low-walls';
 import { floorOf } from '@axe/domain/map-editor/scene-on-table';
@@ -19,6 +21,7 @@ import type { AmbienceBlock } from '@axe/domain/tabletop/function-paint';
 import { towardEyeOf } from '@axe/domain/tabletop/world/near-walls';
 import type { TableWorld } from '@axe/domain/tabletop/world/table-world';
 import { MapEditorGuests } from '@axe/features/map-editor/editor/map-editor-guests';
+import { MapEditorRooms } from '@axe/features/map-editor/editor/map-editor-rooms';
 import { MapEditorState } from '@axe/features/map-editor/editor/map-editor-state';
 import { MapEditorThings } from '@axe/features/map-editor/editor/map-editor-things';
 import type { Table3dArea } from '@axe/infrastructure/table-3d/table-3d-port';
@@ -29,6 +32,8 @@ const REST_MS = 120;
 const LONGEST_FLOOR_PX = 4096;
 /** What a board with no colour of its own is shown in, for what is sunk into it not to be seen through it. */
 const BARE_BOARD = '#c4cad2';
+/** The tools that touch no floor, with which a wall is lowered only for what is picked. */
+const OFF_THE_FLOOR: ReadonlySet<EditorTool> = new Set(['select', 'room', 'wall', 'settings']);
 
 /**
  * What the map being made is drawn from in three dimensions: its things, its ground as it is shaped,
@@ -39,6 +44,7 @@ const BARE_BOARD = '#c4cad2';
 export class MapEditorScene3d {
   private readonly state = inject(MapEditorState);
   private readonly things = inject(MapEditorThings);
+  private readonly rooms = inject(MapEditorRooms);
   private readonly guests = inject(MapEditorGuests);
   private readonly images = inject(ImageService);
   private readonly models = inject(ModelPreviews);
@@ -64,7 +70,7 @@ export class MapEditorScene3d {
     return sceneGroundOf(this.state.current);
   });
 
-  /** Whether the walls between the eye and the ground behind them are drawn low, for what stands there to be seen and taken hold of. */
+  /** Whether the walls between the eye and the room worked in are drawn low, for what stands there to be seen and taken hold of. */
   readonly lowersWalls = signal(true);
   /** How far the board is turned on the screen, in degrees, or null while it is not looked at aslant. */
   readonly turned = signal<number | null>(null);
@@ -76,12 +82,19 @@ export class MapEditorScene3d {
     },
     { equal: (a, b) => a === b || (!!a && !!b && a.x === b.x && a.y === b.y) }
   );
+  /**
+   * The floor worked on, which no wall is to stand before: that of the room picked and under the things picked, and
+   * all there is with a thing in hand or a brush for the floor. None while the map is only looked at.
+   */
+  private readonly worked = computed<readonly number[] | 'everywhere'>(() => {
+    if (this.things.inHand() || !OFF_THE_FLOOR.has(this.state.tool())) return 'everywhere';
+    const under = this.things.picked().flatMap((thing) => cellsUnderThing(thing, this.grid()));
+    return [...(this.rooms.room()?.cells ?? []), ...under];
+  });
   private readonly lowered = computed(() => {
     const toward = this.towardEye();
     if (!toward) return NO_LOW_WALLS;
-    const things = this.things.seen();
-    const { cols, rows, cellPx, gridType } = this.state.current;
-    return sceneLowWallsOf(things, cellGridOf(cols, rows, cellPx, gridType), toward);
+    return sceneLowWallsOf(this.things.seen(), this.grid(), toward, this.worked());
   });
   /** The walls drawn out of a kit that are drawn low, for the engine. */
   readonly lowWalls = computed(() => this.lowered().kit);

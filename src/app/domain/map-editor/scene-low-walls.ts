@@ -1,8 +1,8 @@
-import { cellsUnderThing } from '@axe/domain/map-editor/rooms';
+import { besideCell, builtOn, cellsUnderThing } from '@axe/domain/map-editor/rooms';
 import type { SceneThing } from '@axe/domain/map-editor/scene-things';
 import { isWall } from '@axe/domain/map-editor/thing-catalogue';
 import { isJoinedWall } from '@axe/domain/map-editor/thing-look';
-import type { CellGrid, CellPoint } from '@axe/domain/tabletop/fog/cell-grid';
+import { type CellGrid, cellIndexOf, type CellPoint } from '@axe/domain/tabletop/fog/cell-grid';
 import { DoorStyle } from '@axe/domain/tabletop/terrain';
 import { standsAlone, wallLookOf } from '@axe/domain/tabletop/wall-look';
 import { hidesWhatIsBehind, LOW_WALL_CELLS, type LowWalls, nearWallsOf } from '@axe/domain/tabletop/world/near-walls';
@@ -19,12 +19,37 @@ export interface SceneLowWalls {
 
 export const NO_LOW_WALLS: SceneLowWalls = { kit: null, blocks: new Set(), all: new Set() };
 
+/** The floor closed off from the edge of a board by what is built on it, whichever room it is of. */
+export function indoorsOf(things: readonly SceneThing[], grid: CellGrid): ReadonlySet<number> {
+  const built = builtOn(things, grid);
+  const outside = new Set<number>();
+  const waiting: number[] = [];
+  const reach = (cell: number) => {
+    if (cell < 0 || built.has(cell) || outside.has(cell)) return;
+    outside.add(cell);
+    waiting.push(cell);
+  };
+  for (let col = 0; col < grid.cols; col++) for (const row of [0, grid.rows - 1]) reach(cellIndexOf(grid, col, row));
+  for (let row = 0; row < grid.rows; row++) for (const col of [0, grid.cols - 1]) reach(cellIndexOf(grid, col, row));
+  while (waiting.length > 0) besideCell(grid, waiting.pop()!).forEach(reach);
+  const indoors = new Set<number>();
+  for (let cell = 0; cell < grid.cols * grid.rows; cell++)
+    if (!built.has(cell) && !outside.has(cell)) indoors.add(cell);
+  return indoors;
+}
+
 /**
- * The walls of a map that stand between the eye and any ground of it, all of which is worked on: on the table only
- * those before a piece are lowered, and in the editor those before every open cell. The way to the eye is given as
- * `towardEyeOf` answers it.
+ * The walls of a map that stand between the eye and the rooms worked in: those round the floor given, or round
+ * every floor indoors for `everywhere`. A wall with nothing but open country behind it stands, as does one of a room
+ * nobody is at work in: a wall is to be seen as one. The way to the eye is given as `towardEyeOf` answers it.
  */
-export function sceneLowWallsOf(things: readonly SceneThing[], grid: CellGrid, towardEye: CellPoint): SceneLowWalls {
+export function sceneLowWallsOf(
+  things: readonly SceneThing[],
+  grid: CellGrid,
+  towardEye: CellPoint,
+  worked: readonly number[] | 'everywhere'
+): SceneLowWalls {
+  if (worked !== 'everywhere' && worked.length < 1) return NO_LOW_WALLS;
   const walls = new Set<number>();
   const gaps = new Set<number>();
   const posts = new Set<number>();
@@ -43,8 +68,8 @@ export function sceneLowWallsOf(things: readonly SceneThing[], grid: CellGrid, t
     if (hidesWhatIsBehind(thing.look.height)) tall.push({ id: thing.id, cells, isPlain: !thing.look.model });
   }
   if (walls.size < 1) return NO_LOW_WALLS;
-  const open: number[] = [];
-  for (let cell = 0; cell < grid.cols * grid.rows; cell++) if (!walls.has(cell) && !gaps.has(cell)) open.push(cell);
+  const indoors = indoorsOf(things, grid);
+  const open = worked === 'everywhere' ? [...indoors] : worked.filter((cell) => indoors.has(cell));
   const low = nearWallsOf(grid, walls, gaps, posts, open, towardEye);
   if (low.size < 1) return NO_LOW_WALLS;
   const lowered = tall.filter(({ cells }) => cells.some((cell) => low.has(cell)));
