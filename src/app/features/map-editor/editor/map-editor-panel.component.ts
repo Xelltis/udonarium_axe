@@ -169,6 +169,8 @@ const MIN_ZOOM = 0.1;
 const MAX_ZOOM = 3;
 /** How much of the map's side what tells of the things takes, with a little room beside it, in pixels. */
 const ASIDE_PX = 280;
+/** About how far the bar over what is picked reaches to either side of it, in pixels. */
+const HALF_BAR_PX = 190;
 /** How far a pointer goes, in pixels, before what it took off the shelf is carried rather than chosen. */
 const CARRIED_PX = 6;
 /** How large the longer side of what is laid over the floor in three dimensions is at most, in pixels, and how far over it it lies. */
@@ -729,12 +731,14 @@ export class MapEditorPanelComponent {
     });
   }
 
-  /** Whether any of the spots given shows where the details stand at the right of the map, and none does at its left. */
+  /** Whether any of the spots given, or the bar over them, shows where the details stand at the right of the map, and none does at its left. */
   private isUnderAside(picked: readonly MapSpot[]): boolean {
     const area = this.mapArea()?.nativeElement;
     if (!area || area.clientWidth < ASIDE_PX * 2) return false;
     const spots = picked.map((spot) => this.acrossMapArea(spot, area));
-    return spots.some((x) => x > area.clientWidth - ASIDE_PX) && spots.every((x) => x > ASIDE_PX);
+    const bar = (Math.min(...spots) + Math.max(...spots)) / 2;
+    const [least, most] = [Math.min(...spots, bar - HALF_BAR_PX), Math.max(...spots, bar + HALF_BAR_PX)];
+    return most > area.clientWidth - ASIDE_PX && least > ASIDE_PX;
   }
 
   /** How far across the part of the page the map is shown in a spot of it is, in pixels. */
