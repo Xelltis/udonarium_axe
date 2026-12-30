@@ -63,7 +63,7 @@ describe('sceneWorldOf()', () => {
 
     expect(world.models.map(({ owner, opacity }) => [owner, opacity ?? 1])).toEqual([
       ['painted-0', 1],
-      ['hand', 0.6],
+      ['hand', 0.8],
     ]);
   });
 });

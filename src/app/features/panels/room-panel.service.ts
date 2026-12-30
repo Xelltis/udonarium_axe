@@ -65,6 +65,9 @@ export const START_CHAT_LEAST_WIDTH = 560;
 /** How much is left free below the chat window the room opens with, on a screen tall enough to leave it. */
 export const START_CHAT_BOTTOM_GAP = 20;
 
+/** How much the dock of things to place takes at the right of the screen, with a little room beside it, in pixels. */
+const PLACE_DOCK_ROOM_PX = 160;
+
 /** How wide the connection panel opens, unless as the welcome (see `welcomePlace`). */
 export const PEER_MENU_WIDTH = 420;
 
@@ -95,6 +98,17 @@ export function welcomePlace(view: { readonly width: number; readonly height: nu
   const width = Math.min(WELCOME_SIZE.width, Math.max(0, view.width - 2 * WELCOME_GAP));
   const height = Math.min(WELCOME_SIZE.height, Math.max(0, view.height - 2 * WELCOME_GAP));
   return { width, height, left: Math.round((view.width - width) / 2), top: Math.round((view.height - height) / 2) };
+}
+
+/** How large the shelf of what is set down on the table opens, on a screen with room for it. */
+const TABLE_SHELF_SIZE = { width: 290, height: 600 } as const;
+
+/** Where that shelf opens: beside the dock of things to place it is brought out from, for as much of the table as may be to be seen. */
+export function tableShelfPlace(view: { readonly innerWidth: number; readonly innerHeight: number }): StartPlace {
+  const { width } = TABLE_SHELF_SIZE;
+  const top = FIRST_PANEL_TOP;
+  const height = Math.max(320, Math.min(TABLE_SHELF_SIZE.height, view.innerHeight - top - START_CHAT_BOTTOM_GAP));
+  return { left: Math.max(0, view.innerWidth - PLACE_DOCK_ROOM_PX - width), top, width, height };
 }
 
 /** Where a panel stands and how large, as the room opens with it. */
@@ -867,6 +881,12 @@ export class RoomPanelService {
           load: () =>
             import('@axe/features/map-editor/editor/map-editor-panel.component').then((m) => m.MapEditorPanelComponent),
           option: { width: 1100, height: 740 },
+        };
+      case 'tableShelf':
+        return {
+          load: () =>
+            import('@axe/features/map-editor/table-shelf/table-shelf.component').then((m) => m.TableShelfComponent),
+          option: { ...tableShelfPlace(window), minWidth: 240, minHeight: 320, single: 'table-shelf' },
         };
       case 'dungeonGenerator':
         return {

@@ -34,6 +34,7 @@ import { TableAmbienceService } from '@axe/application/tabletop/table-ambience.s
 import { TableCameraService } from '@axe/application/tabletop/table-camera.service';
 import { TableCoverService } from '@axe/application/tabletop/table-cover.service';
 import { TableEyeService } from '@axe/application/tabletop/table-eye.service';
+import { TableGhostService } from '@axe/application/tabletop/table-ghost.service';
 import { TablePiecesService } from '@axe/application/tabletop/table-pieces.service';
 import { TableVeilService } from '@axe/application/tabletop/table-veil.service';
 import { TabletopService } from '@axe/application/tabletop/tabletop.service';
@@ -172,6 +173,7 @@ export class Table3dService {
   private readonly quality = inject(Table3dQualityService);
   private readonly gameClock = inject(GameClockService);
   private readonly motion = inject(MotionService);
+  private readonly ghosts = inject(TableGhostService);
   private readonly waterCells = inject(WaterService);
   private readonly ambience = inject(AmbienceService);
   private readonly ambiences = inject(TableAmbienceService);
@@ -299,6 +301,7 @@ export class Table3dService {
           ...this.terrainModelsSeen(),
           ...this.pieces.faintModels(),
           ...this.faintTerrainModels(),
+          ...this.ghosts.models(),
         ]),
         solids: this.solidRanges.solids(),
         guides: [...this.solidRanges.guides(), ...this.ruler.guides(), ...this.placedRulers.guides()],

@@ -17,6 +17,7 @@ import { DomSanitizer, SafeHtml } from '@angular/platform-browser';
 import { RASTER_IMAGE_LOADER } from '@axe/application/file/raster-image-loader';
 import { TRANSLATE_FN } from '@axe/application/i18n/translate.token';
 import { RolePermissionService } from '@axe/application/permission/role-permission.service';
+import { ModelPreviews } from '@axe/application/tabletop/model-previews';
 import { Table3dService } from '@axe/application/tabletop/table-3d.service';
 import { TabletopService } from '@axe/application/tabletop/tabletop.service';
 import { ConfirmService } from '@axe/application/ui/confirm.service';
@@ -277,6 +278,7 @@ export function lineKindSvgMarkup(kind: LineKind): string {
     MapEditorDraftsService,
     MapEditorGuests,
     MapEditorScene3d,
+    ModelPreviews,
   ],
   imports: [
     KeepTouchDirective,

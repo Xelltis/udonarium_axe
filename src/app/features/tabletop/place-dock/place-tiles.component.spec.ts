@@ -5,6 +5,7 @@ import { PlacingService } from '@axe/application/tabletop/placing.service';
 import { TablePickService } from '@axe/application/tabletop/table-pick.service';
 import { PlaceSpotlightService } from '@axe/application/ui/place-spotlight.service';
 import { FEATURE_CATALOG } from '@axe/domain/ui/feature-catalog';
+import { RoomPanelService } from '@axe/features/panels/room-panel.service';
 import { CreateObjectMenuService } from '@axe/features/tabletop/create-menu/create-object-menu.service';
 import { PlaceTilesComponent } from '@axe/features/tabletop/place-dock/place-tiles.component';
 import { APP_LANGUAGES } from '@axe/testing/app-words';
@@ -59,6 +60,19 @@ describe('PlaceTilesComponent', () => {
     placing.disarm();
     fixture.destroy();
     vi.restoreAllMocks();
+  });
+
+  it('brings out the shelf at a press of the tile for terrain, and sets a plain block down where it is carried', () => {
+    const press = vi.spyOn(TestBed.inject(RoomPanelService), 'press').mockImplementation(() => {});
+    tile('terrain').dispatchEvent(new MouseEvent('click', { bubbles: true, detail: 1 }));
+    tile('terrain').dispatchEvent(new MouseEvent('click', { bubbles: true, detail: 2 }));
+    expect(press.mock.calls).toEqual([['tableShelf']]);
+    expect(placing.armed()).toBeNull();
+
+    const place = vi.spyOn(placing, 'place').mockImplementation(() => {});
+    carry('terrain', { x: 200, y: 150 });
+    document.dispatchEvent(pointer('pointerup', 200, 150));
+    expect(place).toHaveBeenCalledWith(expect.objectContaining({ id: 'terrain' }), 200, 150);
   });
 
   it('draws a tile for everything the table’s own menu makes, in the menu’s order, each under the name of the thing', () => {

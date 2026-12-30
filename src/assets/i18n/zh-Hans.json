@@ -7608,6 +7608,16 @@
         "way_brushHint": "沿拖动的路径涂绘，适合河流、火焰和草丛",
         "way_clearHint": "清除涂绘的水和效果",
         "more": "水的详细设置"
+      },
+      "tableShelf": {
+        "title": "地形架子",
+        "hint": "选好后点按桌面上要放的位置，也可以直接拖到桌面上",
+        "holding": "点按桌面放置·滚轮旋转·Shift＋滚轮改变大小·Esc收起",
+        "holdingByTouch": "点按桌面放置，双指可移动视野",
+        "holdsDown": "固定放置的物件",
+        "failed": "无法读取模型，未能放置，请重试",
+        "notAllowed": "在此房间中只有GM可以放置地形",
+        "hintOnPhone": "选好后会回到桌面，再点按要放的位置"
       }
     },
     "mapImport": {
@@ -9827,7 +9837,8 @@
         "floorPicture": "地面图片",
         "castPlace": "角色待命区"
       },
-      "standsBeside": "会放在桌面近处（不能选择放置的地方）"
+      "standsBeside": "会放在桌面近处（不能选择放置的地方）",
+      "opensShelf": "点按打开可放置物件的架子。拖到桌面上则放置一个方块地形"
     },
     "featureGuide": {
       "title": "功能指南",

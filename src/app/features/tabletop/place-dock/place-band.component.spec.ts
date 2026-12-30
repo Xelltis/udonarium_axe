@@ -1,6 +1,7 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { PlacingService, PlacingThing } from '@axe/application/tabletop/placing.service';
 import { TablePickService } from '@axe/application/tabletop/table-pick.service';
+import { MobileLayoutService } from '@axe/application/ui/mobile-layout.service';
 import { PlaceBandComponent } from '@axe/features/tabletop/place-dock/place-band.component';
 import { dockStandIns } from '@axe/testing/docked-stand-ins';
 import { TEST_PROVIDERS } from '@axe/testing/test-providers';
@@ -146,6 +147,20 @@ describe('PlaceBandComponent', () => {
     TestBed.tick();
 
     expect(document.activeElement).not.toBe(root.querySelector('[data-testid="place-band-center"]'));
+  });
+
+  it('stands at the foot of a phone’s table, with the button for the middle only for a thing taken up from the keyboard', () => {
+    vi.spyOn(TestBed.inject(MobileLayoutService), 'isActive').mockReturnValue(true);
+    armed();
+    const band = () => root.querySelector('[data-testid="place-band"]')!;
+    expect(band().classList).toContain('table-over-band-2');
+    expect(band().classList).not.toContain('table-over-band-28');
+    expect(band().querySelector('[data-testid="place-band-center"]')).toBeNull();
+
+    placing.disarm();
+    placing.arm(coin, 'keyboard');
+    fixture.detectChanges();
+    expect(band().querySelector('[data-testid="place-band-center"]')).not.toBeNull();
   });
 
   it('stops listening once it is gone', () => {

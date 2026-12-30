@@ -7608,6 +7608,16 @@
         "way_brushHint": "Paints along the way you drag. Good for rivers, fire and grass",
         "way_clearHint": "Takes away water and effects",
         "more": "More about the water"
+      },
+      "tableShelf": {
+        "title": "Terrain shelf",
+        "hint": "Choose one, then click the table where it is to stand; or drag it onto the table",
+        "holding": "Click the table to set it down · wheel turns it · Shift+wheel changes its size · Esc puts it away",
+        "holdingByTouch": "Tap the table to set it down. Two fingers move the view",
+        "holdsDown": "Lock what is set down",
+        "failed": "The model could not be read, so nothing was set down. Please try again",
+        "notAllowed": "Only the game master may set terrain down in this room",
+        "hintOnPhone": "Choose one to go back to the table, then tap where it is to stand"
       }
     },
     "mapImport": {
@@ -9827,7 +9837,8 @@
         "floorPicture": "Floor picture",
         "castPlace": "Character area"
       },
-      "standsBeside": "It is laid along the near edge of the table, wherever it is dropped"
+      "standsBeside": "It is laid along the near edge of the table, wherever it is dropped",
+      "opensShelf": "Click to open the shelf of what can be set down. Drag it onto the table for a plain block"
     },
     "featureGuide": {
       "title": "Feature guide",

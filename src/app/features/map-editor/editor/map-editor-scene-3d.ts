@@ -1,12 +1,9 @@
 import { computed, DestroyRef, inject, Injectable, signal } from '@angular/core';
 import { SCENE_IMAGE_EXPORTER } from '@axe/application/file/scene-image-exporter';
 import { ImageService } from '@axe/application/storage/image.service';
-import { ObjectChangeService } from '@axe/application/sync/object-change.service';
 import { ModelFitService } from '@axe/application/tabletop/model-fit.service';
+import { ModelPreviews } from '@axe/application/tabletop/model-previews';
 import { MotionService } from '@axe/application/ui/motion.service';
-import { bundledModelFileUrl, bundledModelName } from '@axe/core/storage/bundled-models';
-import { MODEL_TYPE } from '@axe/core/storage/model-file';
-import { ModelStorage } from '@axe/core/storage/model-storage';
 import { ambienceKindOf } from '@axe/domain/effect/ambience/ambience-kind';
 import { sceneHeightPx, sceneWidthPx } from '@axe/domain/map-editor/scene';
 import { NO_LOW_WALLS, sceneLowWallsOf, withLowered } from '@axe/domain/map-editor/scene-low-walls';
@@ -17,7 +14,6 @@ import { groundLiftOfThing, sceneGroundOf, sceneWorldOf } from '@axe/domain/map-
 import { STAMPS } from '@axe/domain/map-editor/stamps';
 import { sceneAmbienceBlocks, sceneSpeaksForLooks } from '@axe/domain/map-editor/table-apply';
 import { wallBodiesOf, wallPlanOf } from '@axe/domain/map-editor/wall-plan';
-import { bundledModelUrl } from '@axe/domain/tabletop/bundled-model-url';
 import { cellGridOf } from '@axe/domain/tabletop/fog/cell-grid';
 import type { AmbienceBlock } from '@axe/domain/tabletop/function-paint';
 import { towardEyeOf } from '@axe/domain/tabletop/world/near-walls';
@@ -37,7 +33,7 @@ const BARE_BOARD = '#c4cad2';
 /**
  * What the map being made is drawn from in three dimensions: its things, its ground as it is shaped,
  * and its floor, painted into a picture for the board to wear once a change to it has come to rest.
- * The models it shows are read for this editor alone: the room is given one only as the map is put out.
+ * The room is given none of the models it shows until the map is put out (`ModelPreviews`).
  */
 @Injectable()
 export class MapEditorScene3d {
@@ -45,15 +41,12 @@ export class MapEditorScene3d {
   private readonly things = inject(MapEditorThings);
   private readonly guests = inject(MapEditorGuests);
   private readonly images = inject(ImageService);
-  private readonly objectChange = inject(ObjectChangeService);
-  private readonly modelStorage = inject(ModelStorage);
+  private readonly models = inject(ModelPreviews);
   private readonly motion = inject(MotionService);
   private readonly fits = inject(ModelFitService);
   private readonly exportScene = inject(SCENE_IMAGE_EXPORTER);
 
   private readonly floor = signal({ url: '', of: '' });
-  private readonly models = signal<ReadonlyMap<string, string>>(new Map());
-  private readonly asked = new Set<string>();
   private resting: ReturnType<typeof setTimeout> | null = null;
   private painting = 0;
   private gone = false;
@@ -62,7 +55,7 @@ export class MapEditorScene3d {
     inject(DestroyRef).onDestroy(() => {
       this.gone = true;
       if (this.resting !== null) clearTimeout(this.resting);
-      for (const url of [this.floor().url, ...this.models().values()]) if (url) URL.revokeObjectURL(url);
+      if (this.floor().url) URL.revokeObjectURL(this.floor().url);
     });
   }
 
@@ -160,7 +153,7 @@ export class MapEditorScene3d {
     return sceneWorldOf({ ...this.state.current, things }, held, this.ground(), {
       floorUrl: this.floor().url,
       pictureOf: (identifier) => this.images.urlOf(identifier),
-      modelUrlOf: (model) => this.modelUrlOf(model),
+      modelUrlOf: (model) => this.models.urlOf(model),
       isJoined: (url) => this.fits.isJoined(url),
     });
   });
@@ -212,30 +205,5 @@ export class MapEditorScene3d {
     const before = this.floor().url;
     this.floor.set({ url: URL.createObjectURL(picture), of });
     if (before) setTimeout(() => URL.revokeObjectURL(before), 5000);
-  }
-
-  /** Where a model is read from: the room's own where it holds it, and a bundled one once this editor has fetched it. */
-  private modelUrlOf(model: string): string {
-    this.objectChange.fileVersion();
-    const held = this.modelStorage.get(model)?.url;
-    if (held) return held;
-    const read = this.models().get(model);
-    if (read === undefined) this.fetchModel(model);
-    return read ?? '';
-  }
-
-  private fetchModel(model: string): void {
-    const light = bundledModelName(model);
-    const url = light ? bundledModelFileUrl(light) : bundledModelUrl(model);
-    if (!url || this.asked.has(model)) return;
-    this.asked.add(model);
-    fetch(url)
-      .then((response) => (response.ok ? response.blob() : Promise.reject(new Error(model))))
-      .then((bytes) => {
-        if (this.gone) return;
-        const read = URL.createObjectURL(new Blob([bytes], { type: MODEL_TYPE }));
-        this.models.update((models) => new Map(models).set(model, read));
-      })
-      .catch(() => this.asked.delete(model));
   }
 }

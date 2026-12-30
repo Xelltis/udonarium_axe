@@ -1,13 +1,11 @@
 import { computed, inject, Injectable, signal } from '@angular/core';
 import { newId } from '@axe/domain/map-editor/scene';
 import type { SceneThing } from '@axe/domain/map-editor/scene-things';
-import { cellsFilledBy, hasBack, isWall, type ThingInHand } from '@axe/domain/map-editor/thing-catalogue';
+import { cellsFilledBy, isWall, type ThingInHand } from '@axe/domain/map-editor/thing-catalogue';
 import {
-  againstWall,
   copied,
   type MapSpot,
   resized,
-  settled,
   thingAt,
   type ThingShape,
   type ThingStand,
@@ -17,6 +15,7 @@ import {
   withChanged,
   withTheirGroups,
 } from '@axe/domain/map-editor/thing-hands';
+import { standOf } from '@axe/domain/map-editor/thing-stand';
 import {
   cellsAbout,
   cellsAlong,
@@ -157,12 +156,7 @@ export class MapEditorThings {
 
   /** Where a thing let go at a point comes to stand: against a wall for one with a back, unless the hand asks to be free. */
   private standOf(thing: ThingShape & Pick<SceneThing, 'look'>, at: MapSpot, free: boolean): ThingStand {
-    const loose = free || !this.state.snapEnabled();
-    const wall =
-      !loose && hasBack(thing)
-        ? againstWall(thing, at, this.grid(), (col, row) => this.walls().has(`${col},${row}`))
-        : null;
-    return wall ?? settled(thing, at, this.grid(), loose);
+    return standOf(thing, at, this.grid(), this.walls(), free || !this.state.snapEnabled());
   }
 
   private commit(things: readonly SceneThing[]): void {

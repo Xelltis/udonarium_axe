@@ -8,6 +8,7 @@ import { groundLiftOfBlock, type GroundSurface, groundSurfaceOf } from '@axe/dom
 import { pieceModelOf } from '@axe/domain/tabletop/piece-model';
 import { blockFacesOf } from '@axe/domain/tabletop/world/block-faces';
 import { blockModelsOf, joinableBlocksOf, type ModelledBlock } from '@axe/domain/tabletop/world/block-models';
+import type { TableWorldModel } from '@axe/domain/tabletop/world/table-models';
 import { boardOfSize, EMPTY_TABLE_WORLD, type TableWorld } from '@axe/domain/tabletop/world/table-world';
 
 /** Where what a map is drawn with is read from; empty for what is not to hand yet. */
@@ -22,7 +23,7 @@ export interface SceneWorldSources {
 }
 
 /** How faint a thing held over the map is drawn, until it is set down. */
-const HELD_OPACITY = 0.6;
+const HELD_OPACITY = 0.8;
 /** What a block of a map is told by to what draws it, as a terrain of the table is by its kind. */
 const BLOCK_KIND = 'terrain';
 
@@ -112,20 +113,6 @@ export function sceneWorldOf(
   const doors = faces.filter(({ isDoor }) => isDoor);
   const joined = walls.length > 0 ? { grid, blocks: joinableBlocksOf([...walls, ...doors], grid) } : null;
   const models = blockModelsOf(modelled, joined, grid.sizePx, ground, BLOCK_KIND, isJoined);
-  const hand = held && blockDrawn(held, grid);
-  const handModel = hand && pieceModelOf(hand);
-  const handUrl = handModel ? sources.modelUrlOf(handModel.identifier) : '';
-  const inHand =
-    hand && handModel && handUrl
-      ? blockModelsOf(
-          [{ terrain: hand, model: handModel, url: handUrl }],
-          null,
-          grid.sizePx,
-          ground,
-          BLOCK_KIND,
-          isJoined
-        )
-      : [];
   return {
     ...EMPTY_TABLE_WORLD,
     board: boardOfSize(
@@ -135,6 +122,26 @@ export function sceneWorldOf(
     ),
     walls: drawn.walls,
     caps: drawn.caps,
-    models: [...models, ...inHand.map((model) => ({ ...model, opacity: HELD_OPACITY }))],
+    models: [...models, ...heldModelsOf(held ? [held] : [], grid, ground, sources)],
   };
+}
+
+/** Things held to be set down as they are drawn, faint where they would come to stand; none for one with no model, or none come yet. */
+export function heldModelsOf(
+  things: readonly SceneThing[],
+  grid: CellGrid,
+  ground: GroundSurface,
+  sources: Pick<SceneWorldSources, 'modelUrlOf' | 'isJoined'>
+): TableWorldModel[] {
+  const held = things.flatMap((thing): ModelledBlock[] => {
+    const terrain = blockDrawn(thing, grid);
+    const model = terrain && pieceModelOf(terrain);
+    const url = model ? sources.modelUrlOf(model.identifier) : '';
+    return terrain && model && url ? [{ terrain, model, url }] : [];
+  });
+  if (held.length < 1) return [];
+  return blockModelsOf(held, null, grid.sizePx, ground, BLOCK_KIND, (url) => sources.isJoined(url)).map((model) => ({
+    ...model,
+    opacity: HELD_OPACITY,
+  }));
 }

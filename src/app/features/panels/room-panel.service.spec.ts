@@ -30,6 +30,7 @@ import {
   START_RIGHT_TOOLS_PX,
   startChatPlace,
   startPanels,
+  tableShelfPlace,
   WELCOME_SIZE,
   welcomePlace,
 } from '@axe/features/panels/room-panel.service';
@@ -705,6 +706,15 @@ describe('the panels the room opens with', () => {
       ['chatWindow', chat],
       ['peerMenu', welcomePlace(view)],
     ]);
+  });
+
+  it('brings the shelf of things for the table out beside the dock it is opened from, on whatever screen there is', () => {
+    expect(tableShelfPlace({ innerWidth: 1440, innerHeight: 900 })).toEqual({
+      ...{ left: 990, width: 290 },
+      ...{ top: FIRST_PANEL_TOP, height: 600 },
+    });
+    expect(tableShelfPlace({ innerWidth: 1280, innerHeight: 500 }).height).toBe(500 - FIRST_PANEL_TOP - 20);
+    expect(tableShelfPlace({ innerWidth: 360, innerHeight: 300 })).toMatchObject({ left: 0, height: 320 });
   });
 
   it("stand clear of the menu's sheet where it is out, as far as the screen leaves room", () => {

@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, computed, inject, output, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, input, output, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { TRANSLATE_FN } from '@axe/application/i18n/translate.token';
 import { ObjectChangeService } from '@axe/application/sync/object-change.service';
@@ -68,6 +68,11 @@ export class MapEditorShelfComponent {
   private readonly fileArchiver = inject(FileArchiver);
   private readonly dungeonBuild = inject(DungeonBuildService);
   private readonly t = inject(TRANSLATE_FN);
+
+  /** Whether it stands in a column of its own, and shows its things row by row though that is a narrow one. */
+  readonly tall = input(false);
+  /** Whether things are only ever set down one at a press, with no other way of laying them offered. */
+  readonly oneByOne = input(false);
 
   /** A thing taken off the shelf by a pointer that may go on to carry it over the map. */
   readonly taken = output<PointerEvent>();

@@ -1,0 +1,45 @@
+@if (laying.mayLay()) {
+  <div
+    class="rounded-ui-sm flex min-h-8 shrink-0 items-center gap-2 px-2 py-1"
+    role="status"
+    data-testid="table-shelf-held"
+    [class.bg-ui-accent-bg]="isHolding()"
+    [class.text-ui-accent]="isHolding()"
+    [class.text-ui-muted]="!isHolding()"
+  >
+    @if (things.inHand(); as held) {
+      <span class="min-w-0 grow">
+        <span class="font-semibold">{{ held.look.name }}</span>
+        <span class="block text-[11px]">{{
+          (viewport.canHover() ? 'feature.mapEditor.tableShelf.holding' : 'feature.mapEditor.tableShelf.holdingByTouch')
+            | transloco
+        }}</span>
+      </span>
+      <button
+        type="button"
+        class="bg-ui-input text-ui-text hover:bg-ui-hover rounded-ui-sm shrink-0 px-2 py-1"
+        data-testid="table-shelf-put-away"
+        (click)="putAway()"
+      >
+        {{ 'feature.mapEditor.hints.deed_putAway' | transloco }}
+      </button>
+    } @else {
+      {{ (givesWay() ? 'feature.mapEditor.tableShelf.hintOnPhone' : 'feature.mapEditor.tableShelf.hint') | transloco }}
+    }
+  </div>
+  @if (laying.failed()) {
+    <p class="m-0 shrink-0 text-(--ui-danger)" role="alert">{{ 'feature.mapEditor.tableShelf.failed' | transloco }}</p>
+  }
+  <map-editor-shelf [tall]="true" [oneByOne]="givesWay()" (taken)="carry($event)" />
+  <label class="flex shrink-0 cursor-pointer items-center gap-1.5 select-none">
+    <input
+      type="checkbox"
+      data-testid="table-shelf-holds-down"
+      [ngModel]="laying.holdsDown()"
+      (ngModelChange)="laying.holdsDown.set($event)"
+    />
+    {{ 'feature.mapEditor.tableShelf.holdsDown' | transloco }}
+  </label>
+} @else {
+  <p class="text-ui-muted m-0 p-2">{{ 'feature.mapEditor.tableShelf.notAllowed' | transloco }}</p>
+}

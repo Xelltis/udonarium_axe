@@ -14,6 +14,7 @@ import { TRANSLATE_FN } from '@axe/application/i18n/translate.token';
 import { PlacingService, PlacingThing } from '@axe/application/tabletop/placing.service';
 import { PlaceSpotlightService } from '@axe/application/ui/place-spotlight.service';
 import { spotKeyOf } from '@axe/domain/ui/place-spotlight';
+import { RoomPanelService } from '@axe/features/panels/room-panel.service';
 import { CreateEntry } from '@axe/features/tabletop/create-menu/create-object-context-menu';
 import { CreateObjectMenuService } from '@axe/features/tabletop/create-menu/create-object-menu.service';
 import { TranslocoModule } from '@jsverse/transloco';
@@ -23,6 +24,9 @@ const BREAKS_HERE = '\u200b';
 
 /** How far a press may move, in px, and still be a press rather than a drag. */
 export const PLACE_DRAG_SLOP_PX = 6;
+
+/** The tile of terrain, which has a shelf of it to choose from: a press brings the shelf out, and carried it is a plain block. */
+const SHELVED_TILE = 'terrain';
 
 /** A thing being carried from the list to the table, and where the pointer has it. */
 interface Carried {
@@ -43,7 +47,8 @@ interface KindRow {
  *
  * A tile is carried to the table and let go of there, or pressed and then put down by the next
  * press on the table. A tile for a kind of thing opens the list of that kind in place of the
- * tiles, and each row of it is carried or pressed the same way. The tiles are the entries of the
+ * tiles, and each row of it is carried or pressed the same way; the tile for terrain opens the shelf
+ * of what a map is set out with. The tiles are the entries of the
  * table's own right-click menu, so what one offers the other offers, made the same way.
  */
 @Component({
@@ -58,6 +63,7 @@ export class PlaceTilesComponent {
   private readonly language = inject(LanguageService);
   private readonly t = inject(TRANSLATE_FN);
   protected readonly placing = inject(PlacingService);
+  private readonly panels = inject(RoomPanelService);
 
   /** A thing was taken up to be put down by the next press, for a list that goes away once one is. */
   readonly taken = output<void>();
@@ -116,8 +122,9 @@ export class PlaceTilesComponent {
     return isTile ? this.t(`feature.placeDock.thing.${entry.id}`) : entry.name;
   }
 
-  /** Where the table puts what an entry makes, said of one that does not stand where it is dropped; null for the rest. */
+  /** What a tile does that its name does not say: where the table puts what it makes, or that it brings out a shelf; null for the rest. */
   protected hintOf(entry: CreateEntry): string | null {
+    if (entry.id === SHELVED_TILE) return this.t('feature.placeDock.opensShelf');
     if (!entry.standsByItself) return null;
     return this.t(
       entry.standsByItself === 'behind' ? 'feature.placeDock.standsByItself' : 'feature.placeDock.standsBeside'
@@ -152,6 +159,14 @@ export class PlaceTilesComponent {
   protected take(entry: CreateEntry, event: MouseEvent): void {
     if (this.carriedJustNow) {
       this.carriedJustNow = false;
+      return;
+    }
+    if (entry.id === SHELVED_TILE) {
+      // A double click would put away the shelf its first press brought out.
+      if (event.detail > 1) return;
+      this.placing.disarm();
+      this.panels.press('tableShelf');
+      this.taken.emit();
       return;
     }
     const thing = this.thingOf(entry);

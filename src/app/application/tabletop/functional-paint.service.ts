@@ -16,6 +16,7 @@ import {
   blockKey,
   BlockPlacement,
   FunctionPaintPlan,
+  KnownBlocksPlan,
   MaskBlock,
   MaskPaintSpec,
   MoveCostPaintSpec,
@@ -440,8 +441,26 @@ export class FunctionalPaintService {
     return made;
   }
 
+  /**
+   * Sets things down on the table in view, and takes others off it, with the rest of it left as it is. Answers which
+   * block each was made as, by the key it was asked for under, or null where there is no table to set them down on.
+   */
+  setDown(things: KnownBlocksPlan): ReadonlyMap<string, string> | null {
+    const table = this.tableSelecter.viewTable;
+    if (!table || table.gridSize <= 0 || table.width <= 0 || table.height <= 0) return null;
+    const made = new Map<string, string>();
+    const grid = cellGridOf(table.width, table.height, table.gridSize, table.gridType);
+    GameObject.batch(() => this.layThings(table, grid, { things }, made));
+    return made;
+  }
+
   /** Builds, changes and takes away the things set down one by one, each known by its block. */
-  private layThings(table: GameTable, grid: CellGrid, plan: FunctionPaintPlan, made: Map<string, string>): void {
+  private layThings(
+    table: GameTable,
+    grid: CellGrid,
+    plan: Pick<FunctionPaintPlan, 'things'>,
+    made: Map<string, string>
+  ): void {
     const { things } = plan;
     if (!things) return;
     const standing = new Map(terrainsOn(table).map((terrain) => [terrain.identifier, terrain]));
