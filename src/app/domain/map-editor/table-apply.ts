@@ -8,6 +8,7 @@ import { CellRect, largestRectangles } from '@axe/domain/tabletop/cell-rectangle
 import { cellGridOf } from '@axe/domain/tabletop/fog/cell-grid';
 import {
   AmbienceBlock,
+  ambienceLaid,
   BlockChange,
   blockChange,
   DEFAULT_FUNCTION_SPEC,
@@ -277,6 +278,27 @@ function hazardBlocksOf(
   return { ambience, moveCost, trigger };
 }
 
+/** The water and the looks painted over the ground, each layer of them its own. */
+function paintedLooksOf(scene: MapScene, hex: boolean): AmbienceBlock[] {
+  return functionLayersOf(scene, 'ambience').flatMap((layer) => {
+    const spec = ambienceLaid(layer.spec.ambience);
+    // Water is told by the cell; every other look is one thing over all of its rectangle, on hexes as well.
+    const rects = blockRectsOf(Object.keys(layer.cells), hex && spec.kind === 'water');
+    return rects.map((rect) => ({ ...rect, spec }));
+  });
+}
+
+/** All that lies over the ground of a scene, as water and dangerous ground do: what was painted as a look, and what danger looks like. */
+export function sceneAmbienceBlocks(scene: MapScene): AmbienceBlock[] {
+  const hex = isHexGrid(scene.gridType);
+  return [...paintedLooksOf(scene, hex), ...hazardBlocksOf(scene, hex).ambience];
+}
+
+/** Whether a scene answers for what lies nameless over the ground of the table. */
+export function sceneSpeaksForLooks(scene: MapScene): boolean {
+  return sceneSpeaksFor(scene, 'ambience') || sceneSpeaksFor(scene, 'hazard');
+}
+
 /**
  * The cells the one brush shuts outright, as against the ones it merely puts a price on.
  *
@@ -370,7 +392,9 @@ export function planFunctionPaint(
       sceneSpeaksFor(scene, 'moveCost') || laysHazards
         ? blockChange([...moveCostBlocksOf(scene, hex), ...hazard.moveCost], table.moveCostBlocks)
         : { add: [], remove: [] },
-    ambience: laysHazards ? blockChange(hazard.ambience, table.ambienceBlocks) : { add: [], remove: [] },
+    ambience: sceneSpeaksForLooks(scene)
+      ? blockChange([...paintedLooksOf(scene, hex), ...hazard.ambience], table.ambienceBlocks)
+      : { add: [], remove: [] },
     terrain: terrainChangeOf(scene, table, hex, modelOf, things),
     mask: sceneSpeaksFor(scene, 'mask')
       ? blockChange(maskBlocksOf(scene, hex), table.maskBlocks)

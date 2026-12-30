@@ -130,6 +130,12 @@ export function sceneFromTable(table: TableSnapshot): MapScene {
       moveCost: block.spec,
     }))
   );
+  layers.push(
+    ...layersByLook(table.ambienceBlocks, 'ambience', 'look', (block) => ({
+      ...DEFAULT_FUNCTION_SPEC,
+      ambience: block.spec,
+    }))
+  );
   if (table.blockedCells.length > 0) {
     layers.push(
       functionLayer('moveCost', 'no entry', table.blockedCells, {

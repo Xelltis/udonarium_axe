@@ -1,4 +1,5 @@
 import { clamp } from '@axe/core/util/clamp';
+import { type AmbienceKind, ambienceKindOf, DEFAULT_AMBIENCE_DENSITY } from '@axe/domain/effect/ambience/ambience-kind';
 import { CellRect } from '@axe/domain/tabletop/cell-rectangles';
 import { GroundChunkData } from '@axe/domain/tabletop/ground/ground-chunk-data';
 import {
@@ -50,7 +51,7 @@ import {
  * editor: a cell closed to walking is closed however it came to be.
  */
 
-export const MAP_FUNCTION_ROLES = ['moveCost', 'hazard', 'terrain', 'object', 'mask', 'trigger'] as const;
+export const MAP_FUNCTION_ROLES = ['moveCost', 'hazard', 'terrain', 'object', 'mask', 'trigger', 'ambience'] as const;
 
 export type MapFunctionRole = (typeof MAP_FUNCTION_ROLES)[number];
 
@@ -378,7 +379,11 @@ export interface FunctionSpec {
   object: ObjectPaintSpec;
   mask: MaskPaintSpec;
   trigger: TriggerPaintSpec;
+  ambience: AmbiencePaintSpec;
 }
+
+/** The look the brush that lays looks over the ground starts with. */
+const DEFAULT_LOOK: AmbienceKind = 'water';
 
 /** The model a brush that sets 3D objects out starts with. */
 const DEFAULT_OBJECT_MODEL = 'tree_oak';
@@ -534,6 +539,19 @@ export const DEFAULT_FUNCTION_SPEC: FunctionSpec = {
     rules: '',
     press: '',
   },
+  ambience: {
+    kind: DEFAULT_LOOK,
+    color: '',
+    density: DEFAULT_AMBIENCE_DENSITY,
+    blocksSight: false,
+    surfaceHeight: DEFAULT_SURFACE_CELLS,
+    turbidity: DEFAULT_TURBIDITY,
+    dirt: DEFAULT_DIRT,
+    leaves: DEFAULT_LEAVES,
+    flowSpeed: 0,
+    flowDirection: 0,
+    ice: DEFAULT_ICE,
+  },
 };
 
 function sanitizePlacement(value: unknown): BlockPlacement | null {
@@ -631,6 +649,25 @@ export function sanitizeFunctionSpec(value: unknown): FunctionSpec {
     object: sanitizeObject(held['object']),
     mask: sanitizeMask(held['mask']),
     trigger: sanitizeTrigger(held['trigger']),
+    ambience: ambienceLaid(sanitizeAmbience(held['ambience'])),
+  };
+}
+
+function sanitizeAmbience(value: unknown): AmbiencePaintSpec {
+  const ambience = asRecord(value);
+  const fallback = DEFAULT_FUNCTION_SPEC.ambience;
+  return {
+    kind: textIn(ambience, 'kind', fallback.kind),
+    color: textIn(ambience, 'color', fallback.color),
+    density: amountIn(ambience, 'density', fallback.density, 0, 1),
+    blocksSight: flagIn(ambience, 'blocksSight', fallback.blocksSight),
+    surfaceHeight: waterDepthOf(ambience['surfaceHeight']),
+    turbidity: waterTurbidityOf(ambience['turbidity']),
+    dirt: waterDirtOf(ambience['dirt']),
+    leaves: waterLeavesOf(ambience['leaves']),
+    flowSpeed: waterFlowSpeedOf(ambience['flowSpeed']),
+    flowDirection: waterFlowDirectionOf(ambience['flowDirection']),
+    ice: waterIceOf(ambience['ice']),
   };
 }
 
@@ -883,6 +920,17 @@ export function waterIceOf(value: unknown): number {
 /** Which way water is painted to flow, in whole degrees, as the brush and the table both read it. */
 export function waterFlowDirectionOf(value: unknown): number {
   return Math.round(flowDirectionOf(value)) % 360;
+}
+
+/** A look over the ground as it is laid: what only water reads is held at its default for every other kind. */
+export function ambienceLaid(spec: AmbiencePaintSpec): AmbiencePaintSpec {
+  const kind = ambienceKindOf(spec.kind, DEFAULT_LOOK);
+  if (kind === DEFAULT_LOOK) return { ...spec, kind };
+  return {
+    ...{ kind, color: spec.color, density: spec.density, blocksSight: spec.blocksSight },
+    ...{ surfaceHeight: DEFAULT_SURFACE_CELLS, turbidity: DEFAULT_TURBIDITY, dirt: DEFAULT_DIRT },
+    ...{ leaves: DEFAULT_LEAVES, flowSpeed: 0, flowDirection: 0, ice: DEFAULT_ICE },
+  };
 }
 
 /** The look a spec stands for, so that two alike share one layer. */

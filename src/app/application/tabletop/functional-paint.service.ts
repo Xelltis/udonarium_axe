@@ -11,6 +11,7 @@ import { CellBits } from '@axe/domain/tabletop/fog/cell-bits';
 import { cellColRow, CellGrid, cellGridOf, cellIndexOf } from '@axe/domain/tabletop/fog/cell-grid';
 import {
   AmbienceBlock,
+  ambienceLaid,
   AmbiencePaintSpec,
   blockKey,
   BlockPlacement,
@@ -34,6 +35,7 @@ import {
 import { GameTable } from '@axe/domain/tabletop/game-table';
 import { GameTableMask } from '@axe/domain/tabletop/game-table-mask';
 import { ensureGroundFieldOn, groundFieldOn } from '@axe/domain/tabletop/ground/ground-field';
+import { isHexGrid } from '@axe/domain/tabletop/hex-geometry';
 import { blockOrigin as gridBlockOrigin } from '@axe/domain/tabletop/map-grid';
 import { ensureMoveBlockMapOn, moveBlockMapOn } from '@axe/domain/tabletop/move/move-block-map';
 import { encodeTerrainPassage, terrainPassageOf } from '@axe/domain/tabletop/move/terrain-passage';
@@ -371,9 +373,19 @@ function isEditorsOwnLook(area: TableAmbience): boolean {
   return area.name.trim().length < 1;
 }
 
+/**
+ * The cells a look over the ground covers, or null for one standing off them. On hexes it is told from the cell its
+ * corner is at the middle of, as it was laid by, however many it reaches over.
+ */
+function lookRectOf(area: TableAmbience, grid: CellGrid): CellRect | null {
+  if (!isHexGrid(grid.type)) return paintedBlockFootprintOf(area, area.width, area.height, grid)?.rect ?? null;
+  const first = paintedBlockFootprintOf(area, 1, 1, grid);
+  return first && { ...first.rect, width: Math.max(1, area.width), height: Math.max(1, area.height) };
+}
+
 /** What one look laid over the ground is, which is everything the editor put into it. */
 function ambienceSpecOf(area: TableAmbience): AmbiencePaintSpec {
-  return {
+  return ambienceLaid({
     kind: area.ambienceKind,
     color: area.ambienceColor,
     density: area.ambienceDensity,
@@ -385,7 +397,7 @@ function ambienceSpecOf(area: TableAmbience): AmbiencePaintSpec {
     flowSpeed: waterFlowSpeedOf(area.flowSpeed),
     flowDirection: waterFlowDirectionOf(area.flowDirection),
     ice: waterIceOf(area.iceCover),
-  };
+  });
 }
 
 /** What one stretch of dear ground looks like to the editor, which is all of what it is. */
@@ -615,16 +627,16 @@ export class FunctionalPaintService {
   }
 
   /**
-   * Lays the looks that go over dangerous ground.
+   * Lays water and the looks that go over the ground, dangerous or not.
    *
-   * Only the dangerous-ground brush lays these, and a scene that never picks it up asks for
+   * Only the brushes of the editor lay these, and a scene that never picks one up asks for
    * none, so an area a master dropped on the table by hand is left exactly where they put it.
    */
   private layAmbiences(table: GameTable, grid: CellGrid, plan: FunctionPaintPlan): void {
     this.takeAway(
       table.ambiences.filter(isEditorsOwnLook).map((held) => {
-        const stood = paintedBlockFootprintOf(held, held.width, held.height, grid);
-        return { object: held, key: stood ? blockKey(stood.rect, ambienceSpecOf(held)) : null };
+        const rect = lookRectOf(held, grid);
+        return { object: held, key: rect && blockKey(rect, ambienceSpecOf(held)) };
       }),
       plan.ambience.remove
     );
@@ -684,8 +696,8 @@ export class FunctionalPaintService {
       ambienceBlocks: table.ambiences
         .filter(isEditorsOwnLook)
         .map((held) => {
-          const stood = paintedBlockFootprintOf(held, held.width, held.height, grid);
-          return stood ? { ...stood.rect, spec: ambienceSpecOf(held) } : null;
+          const rect = lookRectOf(held, grid);
+          return rect && { ...rect, spec: ambienceSpecOf(held) };
         })
         .filter((block): block is AmbienceBlock => block !== null),
       groundChunks: groundFieldOn(table)?.readChunks() ?? [],

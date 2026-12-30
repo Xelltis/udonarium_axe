@@ -3,23 +3,29 @@ import { SCENE_IMAGE_EXPORTER } from '@axe/application/file/scene-image-exporter
 import { ImageService } from '@axe/application/storage/image.service';
 import { ObjectChangeService } from '@axe/application/sync/object-change.service';
 import { ModelFitService } from '@axe/application/tabletop/model-fit.service';
+import { MotionService } from '@axe/application/ui/motion.service';
 import { bundledModelFileUrl, bundledModelName } from '@axe/core/storage/bundled-models';
 import { MODEL_TYPE } from '@axe/core/storage/model-file';
 import { ModelStorage } from '@axe/core/storage/model-storage';
+import { ambienceKindOf } from '@axe/domain/effect/ambience/ambience-kind';
 import { sceneHeightPx, sceneWidthPx } from '@axe/domain/map-editor/scene';
 import { NO_LOW_WALLS, sceneLowWallsOf, withLowered } from '@axe/domain/map-editor/scene-low-walls';
 import { floorOf } from '@axe/domain/map-editor/scene-on-table';
 import type { SceneThing } from '@axe/domain/map-editor/scene-things';
+import { lookBoxOf, mapWaterOf, paintedWaterOf } from '@axe/domain/map-editor/scene-water';
 import { groundLiftOfThing, sceneGroundOf, sceneWorldOf } from '@axe/domain/map-editor/scene-world';
 import { STAMPS } from '@axe/domain/map-editor/stamps';
+import { sceneAmbienceBlocks, sceneSpeaksForLooks } from '@axe/domain/map-editor/table-apply';
 import { wallBodiesOf, wallPlanOf } from '@axe/domain/map-editor/wall-plan';
 import { bundledModelUrl } from '@axe/domain/tabletop/bundled-model-url';
 import { cellGridOf } from '@axe/domain/tabletop/fog/cell-grid';
+import type { AmbienceBlock } from '@axe/domain/tabletop/function-paint';
 import { towardEyeOf } from '@axe/domain/tabletop/world/near-walls';
 import type { TableWorld } from '@axe/domain/tabletop/world/table-world';
 import { MapEditorGuests } from '@axe/features/map-editor/editor/map-editor-guests';
 import { MapEditorState } from '@axe/features/map-editor/editor/map-editor-state';
 import { MapEditorThings } from '@axe/features/map-editor/editor/map-editor-things';
+import type { Table3dArea } from '@axe/infrastructure/table-3d/table-3d-port';
 
 /** How long the floor is left alone after a change before it is painted afresh, in milliseconds. */
 const REST_MS = 120;
@@ -41,6 +47,7 @@ export class MapEditorScene3d {
   private readonly images = inject(ImageService);
   private readonly objectChange = inject(ObjectChangeService);
   private readonly modelStorage = inject(ModelStorage);
+  private readonly motion = inject(MotionService);
   private readonly fits = inject(ModelFitService);
   private readonly exportScene = inject(SCENE_IMAGE_EXPORTER);
 
@@ -99,7 +106,49 @@ export class MapEditorScene3d {
   readonly world = computed<TableWorld>(() => {
     const map = this.mapWorld();
     const guests = this.guests.world();
-    return guests ? { ...map, ...guests, models: [...map.models, ...guests.models] } : map;
+    const world = guests ? { ...map, ...guests, models: [...map.models, ...guests.models] } : map;
+    const water = this.water();
+    return water ? { ...world, water } : world;
+  });
+
+  /** What is laid over the ground of the map, by what is in sight of it. */
+  private readonly looks = computed<readonly AmbienceBlock[]>(() => {
+    this.state.sceneTick();
+    const { layers } = this.state.current;
+    return sceneAmbienceBlocks({ ...this.state.current, layers: layers.filter(({ visible }) => visible) });
+  });
+
+  private readonly grid = computed(() => {
+    this.state.sceneTick();
+    const { cols, rows, cellPx, gridType } = this.state.current;
+    return cellGridOf(cols, rows, cellPx, gridType);
+  });
+
+  /** The water of the map together with the table's own; null while the map answers for none, and the table's is drawn as it is. */
+  private readonly water = computed(() => {
+    this.state.sceneTick();
+    if (!sceneSpeaksForLooks(this.state.current)) return null;
+    const painted = this.looks().filter(({ spec }) => spec.kind === 'water');
+    const areas = [...this.guests.waters(), ...painted.map((block) => paintedWaterOf(block, this.grid()))];
+    return mapWaterOf(areas, this.grid(), this.ground(), this.motion.enabled());
+  });
+
+  /** The looks over the ground that are drawn as such, those of the map after the table's own; water is drawn as water. */
+  readonly areas = computed<readonly Table3dArea[]>(() => {
+    const painted = this.looks()
+      .filter(({ spec }) => spec.kind !== 'water')
+      .map((block): Table3dArea => {
+        const at = `${block.col},${block.row}`;
+        return {
+          identifier: `painted ${block.spec.kind} ${at}`,
+          kind: ambienceKindOf(block.spec.kind, 'swamp'),
+          colour: block.spec.color.trim() || null,
+          density: block.spec.density,
+          ...lookBoxOf(block, this.grid()),
+          seed: block.col * 31 + block.row * 7,
+        };
+      });
+    return painted.length > 0 ? [...this.guests.areas(), ...painted] : this.guests.areas();
   });
 
   private readonly mapWorld = computed<TableWorld>(() => {

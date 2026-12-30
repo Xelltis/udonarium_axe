@@ -6726,7 +6726,8 @@
         "draw": "Draw",
         "room": "Room",
         "wall": "Wall",
-        "building": "Rooms"
+        "building": "Rooms",
+        "look": "Water, effects"
       },
       "relief": {
         "hint": "Raise, lower, smooth and flatten the ground of the table, and paint it with grass, dirt, rock and sand. It stays out of the exported picture, and becomes the table’s ground when you put the map on it. The paint is written to the table in the blocks of 16 by 16 cells the brush has touched, and the table keeps its own paint everywhere else."
@@ -6901,7 +6902,8 @@
         "triggerPressHint": "Clicking a painted cell runs the actions below. Set who speaks, the reach, the uses and any secret result here too.",
         "role_object": "3D objects",
         "terrainModel": "This terrain is drawn as a 3D model",
-        "terrainModelClear": "Remove the model"
+        "terrainModelClear": "Remove the model",
+        "role_ambience": "Water, effects"
       },
       "stamps": {
         "door-single": "Door",
@@ -7375,7 +7377,13 @@
         "light_sconce": "Wall torch",
         "light_brazier": "Brazier",
         "light_campfire": "Campfire",
-        "words": "chair=seat;stool=chair seat;bench=chair seat;pew=bench chair;sofa=couch seat;desk=table;table=desk;bed=bunk sleep;barrel=cask keg;crate=box;chest=box trunk coffer;container=box cargo;safe=box vault;jar=pot vase;shelf=rack storage;bookshelf=bookcase library;wardrobe=closet cupboard;candelabra=candle light;fireplace=fire hearth;hearth=fire;campfire=fire;torch=fire light;lamp=light;street=road;oak=tree;beech=tree;birch=tree;poplar=tree;willow=tree;pine=tree;fir=tree;spruce=tree;cherry=tree;maple=tree;ginkgo=tree;mangrove=tree;grove=trees wood forest;bush=shrub grass;cactus=desert;rock=stone boulder;boulder=rock stone;mountain=hill;rubble=debris;stalagmite=cave;wall=fence;fence=wall;palisade=barricade wall;battlement=castle wall;block=box terrain;tower=keep;bridge=crossing;pier=dock;house=home building;shop=store building;inn=building;church=building temple;cart=wagon;banner=flag;sign=board;stall=market;fountain=water;well=water;circle=ritual summoning;altar=ritual temple;shrine=temple;coffin=grave tomb;sarcophagus=coffin tomb;bone=skeleton;skeleton=bones;rack=torture;chain=prison;ladder=climb;lever=switch;cauldron=pot;anvil=smith forge;forge=smith;counter=bar;pipe=tube;pillar=column;stairs=steps;brazier=light fire;campfire=light"
+        "words": "chair=seat;stool=chair seat;bench=chair seat;pew=bench chair;sofa=couch seat;desk=table;table=desk;bed=bunk sleep;barrel=cask keg;crate=box;chest=box trunk coffer;container=box cargo;safe=box vault;jar=pot vase;shelf=rack storage;bookshelf=bookcase library;wardrobe=closet cupboard;candelabra=candle light;fireplace=fire hearth;hearth=fire;campfire=fire;torch=fire light;lamp=light;street=road;oak=tree;beech=tree;birch=tree;poplar=tree;willow=tree;pine=tree;fir=tree;spruce=tree;cherry=tree;maple=tree;ginkgo=tree;mangrove=tree;grove=trees wood forest;bush=shrub grass;cactus=desert;rock=stone boulder;boulder=rock stone;mountain=hill;rubble=debris;stalagmite=cave;wall=fence;fence=wall;palisade=barricade wall;battlement=castle wall;block=box terrain;tower=keep;bridge=crossing;pier=dock;house=home building;shop=store building;inn=building;church=building temple;cart=wagon;banner=flag;sign=board;stall=market;fountain=water;well=water;circle=ritual summoning;altar=ritual temple;shrine=temple;coffin=grave tomb;sarcophagus=coffin tomb;bone=skeleton;skeleton=bones;rack=torture;chain=prison;ladder=climb;lever=switch;cauldron=pot;anvil=smith forge;forge=smith;counter=bar;pipe=tube;pillar=column;stairs=steps;brazier=light fire;campfire=light",
+        "of_aged": "Old furniture",
+        "aged": "Old {{thing}}",
+        "opened": "Opened {{thing}}",
+        "wrecked": "Broken {{thing}}",
+        "stone_stairsUp": "Stairs up",
+        "stone_stairsDown": "Stairs down"
       },
       "things": {
         "count": "{{count}} things",
@@ -7524,7 +7532,8 @@
         "deed_roomInside": "build inside a room",
         "deed_wall": "draw a wall",
         "deed_straight": "keep it straight",
-        "long_shiftDrag": "Builds a room inside another; keeps a wall straight"
+        "long_shiftDrag": "Builds a room inside another; keeps a wall straight",
+        "deed_pickLook": "pick a look"
       },
       "shown": {
         "title": "View",
@@ -7532,10 +7541,16 @@
         "lowWallsHint": "Shows what stands behind them and lets you take hold of it. The walls on the table stay as they are",
         "guests": "Show the pieces and water of the table",
         "guestsHint": "Faintly, so you can build around the pieces, the water and the ambience",
-        "light": "See it in the light of the table",
-        "lightHint": "A rough look at how far the lights reach. Where walls block them shows once it is on the table",
+        "light": "Light",
+        "lightHint": "Roughly how far the lamps reach. The light of the table stays as it is",
         "grid": "Grid",
-        "gridHint": "Draws the lines of the grid on the map"
+        "gridHint": "Draws the lines of the grid on the map",
+        "light_plain": "Clear, all over",
+        "light_table": "As on the table",
+        "light_dawn": "Morning",
+        "light_noon": "Noon",
+        "light_dusk": "Evening",
+        "light_night": "Night"
       },
       "room": {
         "howRoom": "Drag from corner to corner to build a room. Click the floor of a room, or a wall, to pick it and change it",
@@ -7583,6 +7598,16 @@
         "onHint": "Paints free of the cells, the edge worn into the floor beside it. Good for grass, earth and shores",
         "offHint": "Paints cell by cell. Good for flagstones and boards",
         "rough": "Rough edges"
+      },
+      "look": {
+        "way": "How to lay it",
+        "way_box": "Box",
+        "way_brush": "Brush",
+        "way_clear": "Clear",
+        "way_boxHint": "Lays it over the rectangle you drag. Good for circles and barriers. Click one to pick it and change it",
+        "way_brushHint": "Paints along the way you drag. Good for rivers, fire and grass",
+        "way_clearHint": "Takes away water and effects",
+        "more": "More about the water"
       }
     },
     "mapImport": {

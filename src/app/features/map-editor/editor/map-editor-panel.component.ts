@@ -32,10 +32,10 @@ import { clamp } from '@axe/core/util/clamp';
 import { PERF_MAP_EDITOR_DRAW, perfCounters } from '@axe/core/util/perf-counters';
 import { formatSnapshotSavedAt } from '@axe/core/util/snapshot-format';
 import { fitImageSize } from '@axe/domain/map-editor/editor-hit-test';
-import { functionRoleLabelKey } from '@axe/domain/map-editor/function-layer';
+import { DEFAULT_FUNCTION_ROLE, functionRoleLabelKey } from '@axe/domain/map-editor/function-layer';
 import { pointToCell, WIDEST_BRUSH } from '@axe/domain/map-editor/grid-cells';
 import { RELIEF_BRUSH_KINDS, ReliefBrush } from '@axe/domain/map-editor/relief';
-import { cellsOfBox } from '@axe/domain/map-editor/rooms';
+import { type CellBox, cellsInBox, cellsOfBox } from '@axe/domain/map-editor/rooms';
 import {
   ImageItem,
   MapLayer,
@@ -52,18 +52,21 @@ import { regularPolygonPoints, starPoints } from '@axe/domain/map-editor/shape-p
 import { LEAST_SOFT_RADIUS, MOST_SOFT_RADIUS } from '@axe/domain/map-editor/soft-paint';
 import type { MapSpot } from '@axe/domain/map-editor/thing-hands';
 import { thingAlong } from '@axe/domain/map-editor/thing-ray';
-import { cellCenterOf } from '@axe/domain/tabletop/fog/cell-grid';
+import { cellCenterOf, type CellGrid } from '@axe/domain/tabletop/fog/cell-grid';
 import { GridType } from '@axe/domain/tabletop/game-table';
 import { GROUND_PAINT_LAYERS } from '@axe/domain/tabletop/ground/ground-chunk-data';
+import { skyLightAt } from '@axe/domain/tabletop/world/sky-light';
 import { MapEditorDraftsService } from '@axe/features/map-editor/editor/map-editor-drafts.service';
 import { FunctionApplyResult, MapEditorFilesService } from '@axe/features/map-editor/editor/map-editor-files.service';
 import { type FingersMove, MapEditorFingers } from '@axe/features/map-editor/editor/map-editor-fingers';
 import { MapEditorFunctionPaintComponent } from '@axe/features/map-editor/editor/map-editor-function-paint.component';
 import { MapEditorGesture } from '@axe/features/map-editor/editor/map-editor-gesture';
-import { MapEditorGuests } from '@axe/features/map-editor/editor/map-editor-guests';
+import { LIGHTS_TO_SEE_IN, MapEditorGuests, type SeenIn } from '@axe/features/map-editor/editor/map-editor-guests';
 import { MapEditorHintsComponent } from '@axe/features/map-editor/editor/map-editor-hints.component';
 import { MapEditorImageCache } from '@axe/features/map-editor/editor/map-editor-image-cache';
 import { MapEditorLayerDrawerComponent } from '@axe/features/map-editor/editor/map-editor-layer-drawer.component';
+import { MapEditorLookToolComponent } from '@axe/features/map-editor/editor/map-editor-look-tool.component';
+import { lookPictureUrl, MapEditorLooks } from '@axe/features/map-editor/editor/map-editor-looks';
 import { MapEditorPointer } from '@axe/features/map-editor/editor/map-editor-pointer';
 import { MapEditorRoomBarComponent } from '@axe/features/map-editor/editor/map-editor-room-bar.component';
 import { MapEditorRoomCardComponent } from '@axe/features/map-editor/editor/map-editor-room-card.component';
@@ -95,6 +98,7 @@ import {
   type View3dLight,
 } from '@axe/features/map-editor/editor/map-editor-view-3d.component';
 import { renderDarkness, renderPatches, renderPieces } from '@axe/infrastructure/map-editor/render-guests';
+import { renderLooks } from '@axe/infrastructure/map-editor/render-looks';
 import {
   type EditorOverlay,
   type OverlayImage,
@@ -130,6 +134,26 @@ export function buildShapeKindPoints(kind: ShapeGeneratorKind): string {
     pairs.push(`${flat[i].toFixed(2)},${flat[i + 1].toFixed(2)}`);
   }
   return pairs.join(' ');
+}
+
+/** The hours of the day a map may be seen in, and how dark it is then away from the lamps. */
+const HOURS_TO_SEE_IN: Readonly<Record<Exclude<SeenIn, 'plain' | 'table'>, { hour: number; dark: number }>> = {
+  dawn: { hour: 6.5, dark: 0.12 },
+  noon: { hour: 12, dark: 0 },
+  dusk: { hour: 17.6, dark: 0.22 },
+  night: { hour: 23, dark: 0.55 },
+};
+
+/** Whether a layer is of anything but water and the looks over the ground, which are drawn apart from the rest. */
+function isNoLook(layer: MapLayer): boolean {
+  return layer.kind !== 'function' || layer.role !== 'ambience';
+}
+
+/** What is shown of the rectangle a look is being laid over, and of the look in hand. */
+function lookMarksOf(box: CellBox | null, picked: ReadonlySet<number> | null, grid: CellGrid): RoomMarks {
+  if (!box) return { draft: null, picked, over: null };
+  const size = `${box.width}×${box.height}`;
+  return { draft: { edge: [], inside: cellsInBox(box, grid), size, isTooSmall: false }, picked: null, over: null };
 }
 
 /** Tools of one kind of work, as one button of the rail. */
@@ -246,6 +270,7 @@ export function lineKindSvgMarkup(kind: LineKind): string {
     MapEditorState,
     MapEditorThings,
     MapEditorRooms,
+    MapEditorLooks,
     MapEditorFilesService,
     MapEditorDraftsService,
     MapEditorGuests,
@@ -263,6 +288,7 @@ export function lineKindSvgMarkup(kind: LineKind): string {
     MapEditorFunctionPaintComponent,
     MapEditorSelectedItemComponent,
     MapEditorShelfComponent,
+    MapEditorLookToolComponent,
     MapEditorRoomBarComponent,
     MapEditorRoomCardComponent,
     MapEditorRoomToolComponent,
@@ -278,6 +304,7 @@ export class MapEditorPanelComponent {
   protected readonly state = inject(MapEditorState);
   protected readonly things = inject(MapEditorThings);
   protected readonly rooms = inject(MapEditorRooms);
+  protected readonly looks = inject(MapEditorLooks);
   private readonly files = inject(MapEditorFilesService);
   protected readonly scene3d = inject(MapEditorScene3d);
   protected readonly drafts = inject(MapEditorDraftsService);
@@ -287,13 +314,17 @@ export class MapEditorPanelComponent {
   protected readonly shownMenuOpen = signal(false);
   /** The light the map is seen in, as the table has it, with the lamps of the map lit; null for clear daylight. */
   protected readonly light = computed<View3dLight | null>(() => {
-    if (!this.guests.isLit()) return null;
-    return {
-      sky: this.table3d.skyLight(),
-      weather: this.table3d.weather(),
-      map: this.darkness(),
-    };
+    const seenIn = this.guests.light();
+    if (seenIn === 'plain') return null;
+    if (seenIn === 'table') {
+      const { darknessEnabled, darknessLevel } = this.tabletop.currentTableFields();
+      const map = darknessEnabled ? this.darknessOf(darknessLevel) : null;
+      return { sky: this.table3d.skyLight(), weather: this.table3d.weather(), map };
+    }
+    const { hour, dark } = HOURS_TO_SEE_IN[seenIn];
+    return { sky: skyLightAt(hour / 24, true), weather: null, map: dark > 0 ? this.darknessOf(dark) : null };
   });
+  protected readonly lightsToSeeIn = LIGHTS_TO_SEE_IN;
   /** What may be shown on the map or left out, besides what it is made of. */
   protected readonly shownChoices = [
     {
@@ -303,7 +334,6 @@ export class MapEditorPanelComponent {
       set: (on: boolean) => this.scene3d.lowersWalls.set(on),
     },
     { id: 'guests', only3d: false, on: () => this.guests.shown(), set: (on: boolean) => this.guests.shown.set(on) },
-    { id: 'light', only3d: true, on: () => this.guests.lit(), set: (on: boolean) => this.guests.lit.set(on) },
     {
       id: 'grid',
       only3d: false,
@@ -316,10 +346,9 @@ export class MapEditorPanelComponent {
     return this.state.current.gridVisible;
   });
   private darknessDrawn = 0;
-  /** How dark the map is away from the lamps, as dark as the table is; null where the table is not dark. */
-  private readonly darkness = computed<Table3dLightMap | null>(() => {
-    const table = this.tabletop.currentTableFields();
-    if (!table.darknessEnabled) return null;
+
+  /** How dark the map is away from the lamps, for one as dark as this all over. */
+  private darknessOf(level: number): Table3dLightMap | null {
     const { cellPx } = this.state.current;
     const lamps = [
       ...this.guests.lamps(),
@@ -340,10 +369,10 @@ export class MapEditorPanelComponent {
     const ctx = canvas.getContext('2d');
     if (!ctx) return null;
     ctx.setTransform(canvas.width / size.width, 0, 0, canvas.height / size.height, 0, 0);
-    renderDarkness(ctx, size, onPicture, cellPx, table.darknessLevel);
+    renderDarkness(ctx, size, onPicture, cellPx, level);
     const revision = ++this.darknessDrawn;
-    return { canvas, box: { x: 0 - corner.x, y: 0 - corner.y, ...size }, revision, darkness: table.darknessLevel };
-  });
+    return { canvas, box: { x: 0 - corner.x, y: 0 - corner.y, ...size }, revision, darkness: level };
+  }
 
   /** Whether the map is seen in three dimensions, as it will stand on the table, or from straight above. */
   protected readonly in3d = signal(false);
@@ -433,6 +462,7 @@ export class MapEditorPanelComponent {
       covers: ['functionErase'],
     },
     { tool: 'relief', icon: 'landscape', key: 'H' },
+    { tool: 'look', icon: 'water_drop', key: 'A' },
   ];
 
   /** The tools as they stand on the rail, those of one kind of work together under one name. */
@@ -457,6 +487,7 @@ export class MapEditorPanelComponent {
       tools: ['line', 'shape', 'polygon', 'freehand', 'text', 'stamp', 'image'],
     },
     { id: 'relief', icon: 'landscape', labelKey: 'feature.mapEditor.tools.relief', tools: ['relief'] },
+    { id: 'look', icon: 'water_drop', labelKey: 'feature.mapEditor.tools.look', tools: ['look'] },
     {
       id: 'function',
       icon: 'dashboard_customize',
@@ -635,8 +666,10 @@ export class MapEditorPanelComponent {
   constructor() {
     askPanelNarrowBelow(() => SIDE_BY_SIDE_FROM_PX);
     inject(ShortcutScopeService).hold('mapEditor', this.destroyRef);
-    this.state.layerNameOf = (kind, role) =>
-      this.t(role === undefined ? `feature.mapEditor.layers.kinds.${kind}` : functionRoleLabelKey(role));
+    this.state.layerNameOf = (kind, role) => {
+      if (role === 'ambience') return this.t(`feature.ambience.kind.${this.looks.kind()}`);
+      return this.t(role === undefined ? `feature.mapEditor.layers.kinds.${kind}` : functionRoleLabelKey(role));
+    };
     afterNextRender(() => {
       void this.takeUpTable();
       this.fitToView(1);
@@ -679,6 +712,8 @@ export class MapEditorPanelComponent {
         if (tool !== 'select') this.hands.callOff();
         if (tool !== 'room' && tool !== 'wall') this.rooms.over.set(null);
         this.rooms.callOff();
+        this.looks.callOff();
+        this.takeUpRole(tool);
       });
     });
   }
@@ -793,9 +828,13 @@ export class MapEditorPanelComponent {
     ctx.setTransform(drawnW / w, 0, 0, drawnH / h, 0, 0);
     perfCounters.bump(PERF_MAP_EDITOR_DRAW);
     const helpers = this.images.helpersFor(ctx);
-    renderScene(ctx, scene, helpers, { hideTextId: this.editingText()?.itemId ?? undefined, drawFunctionLayers: true });
+    const options = { hideTextId: this.editingText()?.itemId ?? undefined, drawFunctionLayers: true };
+    renderScene(ctx, { ...scene, layers: scene.layers.filter(isNoLook) }, helpers, options);
     const guests = this.guests.fromAbove();
     this.drawOnTable(ctx, () => {
+      renderLooks(ctx, this.looks.shown(), this.looks.grid(), ({ kind }) =>
+        this.images.pictureAt(lookPictureUrl(kind))
+      );
       renderPatches(ctx, guests, scene.cellPx);
       this.drawThings(ctx);
       renderPieces(ctx, guests, scene.cellPx, (url) => this.images.pictureAt(url));
@@ -822,7 +861,8 @@ export class MapEditorPanelComponent {
     if (!ctx) return;
     ctx.setTransform(canvas.width / w, 0, 0, canvas.height / h, 0, 0);
     const shown = this.scene3d.isFloorShown();
-    const layers = shown ? scene.layers.filter(({ kind }) => kind === 'function') : scene.layers;
+    // What is laid over the ground is seen there as it is, and needs nothing to stand for it.
+    const layers = scene.layers.filter((layer) => isNoLook(layer) && (!shown || layer.kind === 'function'));
     const background = shown ? 'transparent' : this.scene3d.boardColour();
     renderScene(ctx, { ...scene, layers, background }, this.images.helpersFor(ctx), { drawFunctionLayers: true });
     const marks = { picked: this.things.picked(), held: null, reach: this.things.reach(), band: this.hands.band() };
@@ -870,7 +910,8 @@ export class MapEditorPanelComponent {
 
   /** What a hand that builds has to do with the map now, for it to be shown there. */
   private readonly roomMarks = computed<RoomMarks>(() => {
-    const { rooms } = this;
+    const { rooms, looks } = this;
+    if (this.state.tool() === 'look') return lookMarksOf(looks.draft(), looks.picked(), looks.grid());
     const [box, room, wall] = [rooms.draft(), rooms.room(), rooms.wall()];
     const draft = box && {
       ...cellsOfBox(box, rooms.grid()),
@@ -900,12 +941,15 @@ export class MapEditorPanelComponent {
     const isLine = drafting && (tool === 'line' || tool === 'polygon');
     const isErase = tool === 'cellErase';
     return {
-      tool,
+      // A look is painted cell by cell as what the cells do is, and its brush shown the same way.
+      tool: tool === 'look' && this.looks.way() !== 'box' ? 'functionPaint' : tool,
       lineKind: isLine ? state.lineKind() : 'straight',
       shapeKind: drafting && tool === 'shape' ? state.shapeKind() : 'rect',
       multiClickLine: isLine && this.pointer.multiClickLine(),
       hover: this.gesture.lastMove,
-      brush: ['cellPaint', 'cellErase', 'functionPaint', 'functionErase'].includes(tool) ? state.cellBrush() : 1,
+      brush: ['cellPaint', 'cellErase', 'functionPaint', 'functionErase', 'look'].includes(tool)
+        ? state.cellBrush()
+        : 1,
       softReach: this.pointer.currentKind() === 'soft' ? state.softRadius() * state.current.cellPx : 0,
       panning: this.panning(),
       vectorErase: isErase && this.pointer.isVectorEraseTarget(),
@@ -1163,8 +1207,25 @@ export class MapEditorPanelComponent {
       return;
     }
     if (this.isBuilding()) return this.pressRooms(event);
+    if (this.state.tool() === 'look') {
+      this.handling.set(true);
+      return this.looks.down(this.toSpot(event), event.altKey);
+    }
     if (this.state.tool() === 'select' && this.pressThings(event)) return;
     this.pointer.down(this.toScene(event));
+  }
+
+  /** What the cells were last painted for, with the tool that asks what for. */
+  private roleBefore = DEFAULT_FUNCTION_ROLE;
+
+  /** Has the layers of looks painted with their own tool, and those of what the cells do with theirs. */
+  private takeUpRole(tool: EditorTool): void {
+    const role = this.state.functionRole();
+    if (tool === 'look' && role !== 'ambience') {
+      this.roleBefore = role;
+      this.state.functionRole.set('ambience');
+    }
+    if (tool !== 'look' && role === 'ambience') this.state.functionRole.set(this.roleBefore);
   }
 
   /** Whether the tool in hand is one of those that build rooms and walls. */
@@ -1284,6 +1345,11 @@ export class MapEditorPanelComponent {
     const scene = this.state.current;
     this.cursorCell.set(pointToCell(scene.gridType, pos.x, pos.y, scene.cellPx));
     if (this.isBuilding()) return this.moveRooms(event);
+    if (this.state.tool() === 'look') {
+      this.gesture.lastMove = pos;
+      this.looks.move(this.toSpot(event));
+      return this.bumpDraft();
+    }
     if (this.state.tool() === 'select' && this.hands.move(this.toSpot(event), this.keysOf(event))) return;
     this.pointer.move(pos);
   }
@@ -1302,6 +1368,7 @@ export class MapEditorPanelComponent {
       if (this.rooms.up() === 'tooSmall') this.notice.show(this.t('feature.mapEditor.room.tooSmall'));
       return;
     }
+    if (this.state.tool() === 'look') return this.looks.up();
     // What was held by a finger goes back once it is set down, for the next touch to take hold of things again.
     if (event.pointerType === 'touch' && this.things.inHand()) this.things.hold(null);
     if (this.hands.up()) return;
@@ -1515,6 +1582,7 @@ export class MapEditorPanelComponent {
         this.fileMenuOpen.set(false);
         this.hands.callOff();
         this.rooms.callOff();
+        this.looks.callOff();
         this.handling.set(false);
         this.pointer.cancelDraft();
         this.cancelTextEdit();

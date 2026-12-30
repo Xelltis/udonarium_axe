@@ -328,7 +328,8 @@ export class MapEditorState {
     if (chosen && chosen.kind === 'function') {
       this.functionRole.set(chosen.role);
       this.functionSpec.set({ ...chosen.spec });
-      if (this.tool() !== 'functionPaint' && this.tool() !== 'functionErase') this.tool.set('functionPaint');
+      if (chosen.role === 'ambience') this.tool.set('look');
+      else if (this.tool() !== 'functionPaint' && this.tool() !== 'functionErase') this.tool.set('functionPaint');
     }
     if (chosen && chosen.kind === 'relief') this.tool.set('relief');
     this.bump();
@@ -353,8 +354,12 @@ export class MapEditorState {
    * are, raised further where a layer already goes by that name, as one may once another is deleted.
    */
   private autoLayerName(kind: LayerKind, role?: MapFunctionRole): string {
+    const look = this.functionSpec().ambience.kind;
     const alike = this.scene.layers.filter(
-      (layer) => layer.kind === kind && (role === undefined || (layer.kind === 'function' && layer.role === role))
+      (layer) =>
+        layer.kind === kind &&
+        (role === undefined || (layer.kind === 'function' && layer.role === role)) &&
+        (role !== 'ambience' || (layer.kind === 'function' && layer.spec.ambience.kind === look))
     );
     const taken = new Set(this.scene.layers.map((layer) => layer.name));
     const label = this.layerNameOf(kind, role);
@@ -407,6 +412,10 @@ export class MapEditorState {
       if (lookKey(layer.spec) === look) return layer;
     }
 
+    return this.newFunctionLayer(role);
+  }
+
+  private newFunctionLayer(role: MapFunctionRole): FunctionLayer {
     const created = createLayer('function', this.autoLayerName('function', role)) as FunctionLayer;
     created.role = role;
     created.spec = { ...this.functionSpec() };
@@ -414,6 +423,28 @@ export class MapEditorState {
     this.activeLayerId.set(created.id);
     this.bump();
     return created;
+  }
+
+  /**
+   * The layer a rectangle of a look is laid on: one of the look in hand that holds none of the cells given, which are
+   * those of the rectangle and all beside them, or a new one, so that two of them side by side stay two.
+   */
+  functionLayerApart(role: MapFunctionRole, reach: ReadonlySet<string>): FunctionLayer {
+    const look = lookKey(this.functionSpec());
+    const free = this.scene.layers.find(
+      (layer): layer is FunctionLayer =>
+        layer.kind === 'function' &&
+        layer.role === role &&
+        layer.visible &&
+        !layer.locked &&
+        lookKey(layer.spec) === look &&
+        !Object.keys(layer.cells).some((key) => reach.has(key))
+    );
+    if (free) {
+      this.activeLayerId.set(free.id);
+      return free;
+    }
+    return this.newFunctionLayer(role);
   }
 
   /**

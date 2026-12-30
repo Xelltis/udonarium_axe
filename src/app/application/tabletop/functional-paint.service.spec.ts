@@ -4,7 +4,7 @@ import { blockedCellKeysOn, FunctionalPaintService } from '@axe/application/tabl
 import { ObjectStore } from '@axe/core/sync/object-store';
 import { DataElement } from '@axe/domain/data/data-element';
 import { objectBlocksOf } from '@axe/domain/map-editor/object-placements';
-import { createScene, type MapScene } from '@axe/domain/map-editor/scene';
+import { createScene, type FunctionLayer, type MapScene } from '@axe/domain/map-editor/scene';
 import { laidByPlan, thingsOfBlocks } from '@axe/domain/map-editor/scene-things';
 import { planFunctionPaint } from '@axe/domain/map-editor/table-apply';
 import { sceneFromTable } from '@axe/domain/map-editor/table-import';
@@ -980,6 +980,48 @@ describe('FunctionalPaintService', () => {
     table.gridSize = 0;
 
     expect(service.snapshot()).toBeNull();
+  });
+
+  it.each([GridType.SQUARE, GridType.HEX_VERTICAL, GridType.HEX_HORIZONTAL])(
+    'lays water and looks painted over the ground and reads them again as they were painted, on a grid of kind %s',
+    (gridType) => {
+      table.gridType = gridType;
+      const layer = (kind: string, keys: string[]) => ({
+        ...{ id: kind, kind: 'function', name: kind, visible: true, locked: false, opacity: 1, role: 'ambience' },
+        cells: Object.fromEntries(keys.map((key) => [key, true])),
+        spec: { ...DEFAULT_FUNCTION_SPEC, ambience: { ...DEFAULT_FUNCTION_SPEC.ambience, kind, color: '#112233' } },
+      });
+      const circle = [2, 3, 4].flatMap((row) => [2, 3, 4].map((col) => `${col},${row}`));
+      const scene = {
+        ...createScene(10, 8, 50, gridType),
+        layers: [layer('circle', circle), layer('water', ['6,1', '6,2', '7,2'])],
+      } as MapScene;
+
+      service.apply(planFunctionPaint(scene, service.snapshot()!)!);
+      expect(table.ambiences.filter(({ kind }) => kind === 'circle').map(({ width }) => width)).toEqual([3]);
+
+      expect(planFunctionPaint(scene, service.snapshot()!)!.ambience).toEqual({ add: [], remove: [] });
+      const read = sceneFromTable(service.snapshot()!);
+      const looks = read.layers.filter((one) => one.kind === 'function' && one.role === 'ambience');
+      expect(looks.map((one) => Object.keys((one as FunctionLayer).cells).sort())).toEqual([
+        circle.sort(),
+        ['6,1', '6,2', '7,2'],
+      ]);
+      expect(planFunctionPaint(read, service.snapshot()!)!.ambience).toEqual({ add: [], remove: [] });
+
+      service.apply(planFunctionPaint({ ...read, layers: [], paintedRoles: ['ambience'] }, service.snapshot()!)!);
+      expect(table.ambiences).toEqual([]);
+    }
+  );
+
+  it('leaves water another laid where it is, though the map has water of its own', () => {
+    const pond = TableAmbience.create('池', 'water', 2, 2);
+    pond.location = { name: 'table', x: 0, y: 0 };
+    table.appendChild(pond);
+    const scene = { ...createScene(10, 8, 50), paintedRoles: ['ambience'] } as MapScene;
+    service.apply(planFunctionPaint(scene, service.snapshot()!)!);
+    expect(table.ambiences).toEqual([pond]);
+    expect(sceneFromTable(service.snapshot()!).layers.some(({ kind }) => kind === 'function')).toBe(false);
   });
 });
 

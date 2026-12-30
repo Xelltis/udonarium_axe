@@ -6,14 +6,23 @@ import { TableAmbienceService } from '@axe/application/tabletop/table-ambience.s
 import { TabletopService } from '@axe/application/tabletop/tabletop.service';
 import { GameCharacter } from '@axe/domain/character/game-character';
 import { ambiencePalette } from '@axe/domain/effect/ambience/ambience-kind';
+import { sceneSpeaksForLooks } from '@axe/domain/map-editor/table-apply';
 import { LightSource } from '@axe/domain/tabletop/light-source';
+import type { TableAmbience } from '@axe/domain/tabletop/table-ambience';
 import { Terrain } from '@axe/domain/tabletop/terrain';
+import { waterAreaOf } from '@axe/domain/tabletop/water/ambience-water';
+import type { WaterArea } from '@axe/domain/tabletop/water/water-cells';
 import { WhiteBoard } from '@axe/domain/tabletop/white-board';
 import { faintFloorPicture, faintModel, faintSprite } from '@axe/domain/tabletop/world/faint-parts';
 import type { TableWorld } from '@axe/domain/tabletop/world/table-world';
 import { MapEditorFilesService } from '@axe/features/map-editor/editor/map-editor-files.service';
 import { MapEditorState } from '@axe/features/map-editor/editor/map-editor-state';
 import type { MapGuest, MapLamp } from '@axe/infrastructure/map-editor/render-guests';
+
+/** The lights a map may be seen in while it is made. */
+export const LIGHTS_TO_SEE_IN = ['plain', 'table', 'dawn', 'noon', 'dusk', 'night'] as const;
+
+export type SeenIn = (typeof LIGHTS_TO_SEE_IN)[number];
 
 /** What of the table is shown in the editor beside what the map is made of. */
 export type GuestWorld = Pick<TableWorld, 'sprites' | 'coins' | 'floorPictures' | 'water' | 'models' | 'solids'>;
@@ -35,8 +44,8 @@ export class MapEditorGuests {
 
   /** Whether the pieces and what lies over the ground of the table are shown. */
   readonly shown = signal(true);
-  /** Whether the map is seen in the light and the weather of the table, dark where the table is. */
-  readonly lit = signal(false);
+  /** The light the map is seen in, three-dimensionally: clear daylight, the table's own with its weather, or an hour of the day. */
+  readonly seenIn = signal<SeenIn>('plain');
 
   /** Whether the map lies over the table in view as it was read from it, cell on cell. */
   private readonly fits = computed(() => {
@@ -48,7 +57,24 @@ export class MapEditorGuests {
   });
 
   readonly isShown = computed(() => this.shown() && this.fits());
-  readonly isLit = computed(() => this.lit() && this.fits());
+  /** The light it is seen in now: the table's own is none of its where it does not lie over it. */
+  readonly light = computed<SeenIn>(() => (this.seenIn() === 'table' && !this.fits() ? 'plain' : this.seenIn()));
+
+  /** The looks over the ground of the table that the map says nothing of: once it answers for looks, those it laid are its own. */
+  private readonly looksOfTable = computed<readonly TableAmbience[]>(() => {
+    this.state.sceneTick();
+    const isOfMap = sceneSpeaksForLooks(this.state.current);
+    return this.ambiences.shown().filter((look) => !isOfMap || look.name.trim().length > 0);
+  });
+
+  /** The bodies of water among them. */
+  readonly waters = computed<readonly WaterArea[]>(() => {
+    if (!this.isShown()) return [];
+    const { cellPx } = this.state.current;
+    return this.looksOfTable()
+      .filter(({ kind }) => kind === 'water')
+      .map((look) => waterAreaOf(look, cellPx));
+  });
 
   /** What is drawn of the table in three dimensions; null while none of it is shown. */
   readonly world = computed<GuestWorld | null>(() => {
@@ -66,7 +92,11 @@ export class MapEditorGuests {
   });
 
   /** The looks laid over the ground of the table, in three dimensions. */
-  readonly areas = computed(() => (this.isShown() ? this.table3d.areas() : []));
+  readonly areas = computed(() => {
+    if (!this.isShown()) return [];
+    const shown = new Set(this.looksOfTable().map(({ identifier }) => identifier));
+    return this.table3d.areas().filter(({ identifier }) => shown.has(identifier));
+  });
 
   /** The pieces of the table, and what lies over its ground, as they are drawn from straight above. */
   readonly fromAbove = computed<readonly MapGuest[]>(() => {
@@ -75,7 +105,7 @@ export class MapEditorGuests {
     this.objectChange.collectionOf(GameCharacter.aliasName)();
     this.tabletop.currentTableMembers();
     const { cellPx } = this.state.current;
-    const laid = this.ambiences.shown().map((look): MapGuest => {
+    const laid = this.looksOfTable().map((look): MapGuest => {
       this.objectChange.versionOf(look.identifier)();
       return {
         kind: 'patch',

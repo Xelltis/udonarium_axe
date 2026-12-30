@@ -157,6 +157,13 @@ export function boxBetween(grid: CellGrid, from: number, to: number): CellBox {
   return { col, row, width: Math.abs(a.col - b.col) + 1, height: Math.abs(a.row - b.row) + 1 };
 }
 
+/** All of the cells of a rectangle that are on the board, row by row. */
+export function cellsInBox({ col, row, width, height }: CellBox, grid: CellGrid): number[] {
+  return Array.from({ length: width * height }, (_, at) =>
+    cellIndexOf(grid, col + (at % width), row + Math.floor(at / width))
+  ).filter((cell) => cell >= 0);
+}
+
 /**
  * The cells round the edge of a rectangle, and those inside it. A corner of hexes that closes nothing off, with the
  * cells on either side of it next to one another already, is left out: a wall there would only stand in a clump.

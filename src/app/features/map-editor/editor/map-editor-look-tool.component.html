@@ -1,0 +1,157 @@
+<div
+  class="border-ui-border-panel rounded-ui-sm flex shrink-0 gap-0.5 border border-solid p-0.5"
+  role="group"
+  data-testid="map-editor-look-way"
+  [attr.aria-label]="'feature.mapEditor.look.way' | transloco"
+>
+  @for (way of ways; track way) {
+    <button
+      type="button"
+      class="hover:bg-ui-hover rounded-ui-sm grow border-0 p-1 text-[12px]"
+      [class.bg-ui-accent-bg]="looks.way() === way"
+      [class.text-ui-accent]="looks.way() === way"
+      [class.bg-transparent]="looks.way() !== way"
+      [attr.aria-pressed]="looks.way() === way"
+      [title]="'feature.mapEditor.look.way_' + way + 'Hint' | transloco"
+      (click)="looks.way.set(way)"
+    >
+      {{ 'feature.mapEditor.look.way_' + way | transloco }}
+    </button>
+  }
+</div>
+@if (looks.way() !== 'box') {
+  <label class="flex shrink-0 items-center justify-between gap-2 text-[12px]">
+    <span class="text-ui-muted">{{ 'feature.mapEditor.props.brushSize' | transloco }}</span>
+    <span class="flex items-center gap-1">
+      <input
+        class="w-24"
+        type="range"
+        min="1"
+        step="1"
+        data-testid="look-brush"
+        [max]="widestBrush"
+        [ngModel]="state.cellBrush()"
+        (ngModelChange)="state.cellBrush.set(+$event)"
+      />
+      <span class="text-ui-muted min-w-10 text-right whitespace-nowrap tabular-nums">{{
+        'feature.mapEditor.measure.cells' | transloco: { n: state.cellBrush() }
+      }}</span>
+    </span>
+  </label>
+}
+<div class="narrow:min-h-24 flex min-h-0 grow flex-col gap-2 overflow-y-auto">
+  @for (group of groups; track group.id) {
+    <span class="bg-ui-panel sticky top-0 z-1 py-0.5 text-[11px] font-semibold">{{ group.labelKey | transloco }}</span>
+    <div class="grid shrink-0 grid-cols-3 gap-1" role="group" [attr.aria-label]="group.labelKey | transloco">
+      @for (tile of group.tiles; track tile.id) {
+        <button
+          type="button"
+          class="bg-ui-elevated hover:border-ui-accent rounded-ui-sm m-0 flex min-w-0 flex-col overflow-hidden border border-solid p-0"
+          [class.border-ui-accent]="held() === tile.id"
+          [class.bg-ui-accent-bg!]="held() === tile.id"
+          [class.border-ui-border-panel]="held() !== tile.id"
+          [attr.data-testid]="'map-editor-look-' + tile.id"
+          [attr.aria-pressed]="held() === tile.id"
+          [title]="tile.labelKey | transloco"
+          (click)="looks.take(tile.kind, tile.water)"
+        >
+          <img class="aspect-4/3 w-full object-cover" alt="" loading="lazy" draggable="false" [src]="tile.picture" />
+          <span class="w-full truncate p-0.5 text-center text-[11px]">{{ tile.labelKey | transloco }}</span>
+        </button>
+      }
+    </div>
+  }
+</div>
+<div
+  class="border-ui-border-panel flex shrink-0 flex-col gap-1 border-0 border-t border-solid pt-2 text-[12px]"
+  data-testid="map-editor-look-settings"
+>
+  <div class="flex items-center justify-between gap-2">
+    <span class="text-ui-muted">{{ 'feature.ambience.colorLabel' | transloco }}</span>
+    <span class="flex items-center gap-1.5">
+      @if (looks.look().color) {
+        <button
+          type="button"
+          class="bg-ui-input hover:bg-ui-hover rounded-ui-sm px-1.5 py-0.5 text-[11px]"
+          (click)="looks.change({ color: '' })"
+        >
+          {{ 'feature.ambience.resetColor' | transloco }}
+        </button>
+      }
+      <input
+        type="color"
+        class="h-6 w-10"
+        data-testid="look-color"
+        [attr.aria-label]="'feature.ambience.colorLabel' | transloco"
+        [value]="colour()"
+        (change)="looks.change({ color: $any($event.target).value })"
+      />
+    </span>
+  </div>
+  <ng-container [ngTemplateOutlet]="share" [ngTemplateOutletContext]="densityShare" />
+  @if (looks.kind() === 'water') {
+    <label class="flex items-center justify-between gap-2">
+      <span class="text-ui-muted">{{ 'feature.ambience.surfaceLabel' | transloco }}</span>
+      <input
+        type="number"
+        min="0"
+        step="0.1"
+        class="bg-ui-input rounded-ui-sm w-15 px-1 py-0.5 text-right"
+        data-testid="look-depth"
+        [max]="deepest"
+        [value]="looks.look().surfaceHeight"
+        (change)="looks.change({ surfaceHeight: number($event) })"
+      />
+    </label>
+    <details class="flex flex-col gap-1">
+      <summary class="text-ui-muted cursor-pointer select-none">
+        {{ 'feature.mapEditor.look.more' | transloco }}
+      </summary>
+      <div class="flex flex-col gap-1 pt-1">
+        @for (one of waterShares; track one.key) {
+          <ng-container [ngTemplateOutlet]="share" [ngTemplateOutletContext]="{ $implicit: one }" />
+        }
+        <label class="flex items-center justify-between gap-2">
+          <span class="text-ui-muted">{{ 'feature.ambience.flowDirectionLabel' | transloco }}</span>
+          <select
+            class="bg-ui-input rounded-ui-sm p-0.5"
+            data-testid="look-flow"
+            [ngModel]="looks.look().flowDirection"
+            (ngModelChange)="looks.change({ flowDirection: $event })"
+          >
+            @for (way of flowDirections; track way) {
+              <option [ngValue]="way">{{ 'feature.ambience.flowDirection_' + way | transloco }}</option>
+            }
+          </select>
+        </label>
+      </div>
+    </details>
+  } @else {
+    <label class="flex cursor-pointer items-center gap-1.5 select-none">
+      <input
+        type="checkbox"
+        data-testid="look-blocks-sight"
+        [checked]="looks.look().blocksSight"
+        (change)="looks.change({ blocksSight: $any($event.target).checked })"
+      />
+      {{ 'feature.ambience.blocksSightLabel' | transloco }}
+    </label>
+  }
+</div>
+<ng-template #share let-one>
+  <label class="flex items-center justify-between gap-2">
+    <span class="text-ui-muted">{{ one.labelKey | transloco }}</span>
+    <span class="flex items-center gap-1">
+      <input
+        type="range"
+        min="0"
+        max="100"
+        class="w-24"
+        [attr.data-testid]="'look-' + one.key"
+        [value]="percentOf(one.key)"
+        (change)="setPercent(one.key, number($event))"
+      />
+      <span class="text-ui-muted w-9 text-right tabular-nums">{{ percentOf(one.key) }}%</span>
+    </span>
+  </label>
+</ng-template>

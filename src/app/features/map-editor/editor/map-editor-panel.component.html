@@ -124,6 +124,24 @@
               class="bg-ui-elevated border-ui-border-panel rounded-ui shadow-ui-lg absolute top-full right-0 z-20 mt-1 flex w-72 max-w-[80vw] flex-col gap-2 border border-solid p-3 text-[13px] whitespace-normal"
               data-testid="map-editor-shown"
             >
+              @if (in3d()) {
+                <label class="flex flex-col gap-1">
+                  <span class="flex items-center justify-between gap-2">
+                    {{ 'feature.mapEditor.shown.light' | transloco }}
+                    <select
+                      class="bg-ui-input rounded-ui-sm max-w-40 p-1"
+                      data-testid="map-editor-seen-in"
+                      [ngModel]="guests.seenIn()"
+                      (ngModelChange)="guests.seenIn.set($event)"
+                    >
+                      @for (one of lightsToSeeIn; track one) {
+                        <option [ngValue]="one">{{ 'feature.mapEditor.shown.light_' + one | transloco }}</option>
+                      }
+                    </select>
+                  </span>
+                  <span class="text-ui-muted text-[11px]">{{ 'feature.mapEditor.shown.lightHint' | transloco }}</span>
+                </label>
+              }
               @for (one of shownChoices; track one.id) {
                 @if (in3d() || !one.only3d) {
                   <label class="flex cursor-pointer items-start gap-2 select-none">
@@ -880,6 +898,9 @@
           }
         }
       }
+      @if (state.tool() === 'look') {
+        <map-editor-look-tool />
+      }
       @if (groupInHand().id === 'building') {
         @if (body().narrow && (listOpen() || showsRoom())) {
           <ng-container [ngTemplateOutlet]="aboutThings" />
@@ -902,7 +923,7 @@
           [world]="scene3d.world()"
           [over]="over3d()"
           [lowWalls]="scene3d.lowWalls()"
-          [areas]="guests.areas()"
+          [areas]="scene3d.areas()"
           [light]="light()"
           (turnedTo)="scene3d.turned.set($event)"
           [wheelTaken]="things.inHand() !== null"

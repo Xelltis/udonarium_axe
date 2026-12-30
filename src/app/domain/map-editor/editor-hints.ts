@@ -47,6 +47,7 @@ export type HintDeed =
   | 'roomInside'
   | 'wall'
   | 'straight'
+  | 'pickLook'
   | 'slide'
   | 'look';
 
@@ -65,6 +66,8 @@ export interface HintSituation {
   /** How things are set down: one at a press, one to a cell along the way, or strewn about. */
   readonly laying: Laying;
   readonly picked: boolean;
+  /** Whether a look over the ground is laid over a rectangle rather than along the way of the hand. */
+  readonly byBox?: boolean;
   readonly in3d: boolean;
   /** Whether the map is worked with fingers, which have no wheel, no second button and no keys. */
   readonly byTouch: boolean;
@@ -83,7 +86,7 @@ const NOT_BY_TOUCH: ReadonlySet<HintMove> = new Set([
   'shelfDrag',
 ]);
 
-function ofTool({ tool, lineKind, holding, laying, picked }: HintSituation): EditorHint[] {
+function ofTool({ tool, lineKind, holding, laying, picked, byBox }: HintSituation): EditorHint[] {
   switch (tool) {
     case 'select':
       if (holding) {
@@ -119,6 +122,12 @@ function ofTool({ tool, lineKind, holding, laying, picked }: HintSituation): Edi
       return [
         { move: 'drag', deed: 'wall' },
         { move: 'shiftDrag', deed: 'straight' },
+        { move: 'altDrag', deed: 'clear' },
+      ];
+    case 'look':
+      return [
+        { move: 'drag', deed: byBox ? 'putDown' : 'paint' },
+        ...(byBox ? [{ move: 'press', deed: 'pickLook' } as const] : []),
         { move: 'altDrag', deed: 'clear' },
       ];
     case 'cellPaint':

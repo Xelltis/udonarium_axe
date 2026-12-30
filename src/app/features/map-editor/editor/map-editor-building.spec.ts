@@ -135,6 +135,23 @@ describe('building rooms in the map editor', () => {
     }
   );
 
+  it('lays water with its own tool, and paints what the cells do with the other as before', async () => {
+    await click('map-editor-group-function');
+    const role = state.functionRole();
+    await key('a');
+    await click('map-editor-look-water_mud');
+    await drag([3.5, 3.5], [8.5, 3.5]);
+    const [water] = state.current.layers;
+    expect(water).toMatchObject({ kind: 'function', role: 'ambience', name: expect.stringContaining('水') });
+
+    await click('map-editor-group-function');
+    expect(state.functionRole()).toBe(role);
+    state.setActiveLayer(water.id);
+    await fixture.whenStable();
+    expect(state.tool()).toBe('look');
+    expect(known('map-editor-look-water_mud')?.getAttribute('aria-pressed')).toBe('true');
+  });
+
   it('says so where a room was drawn too small to be one', async () => {
     await key('d');
     await drag([4.5, 4.5], [5.5, 9.5]);

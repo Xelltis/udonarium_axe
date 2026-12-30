@@ -21,7 +21,8 @@ export type EditorTool =
   | 'functionErase'
   | 'relief'
   | 'room'
-  | 'wall';
+  | 'wall'
+  | 'look';
 
 export type LineKind = 'straight' | 'polyline' | 'curve' | 'closedCurve';
 
