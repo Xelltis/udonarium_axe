@@ -1,5 +1,5 @@
 import { GridType } from '@axe/domain/tabletop/game-table';
-import { groundSurfaceOf } from '@axe/domain/tabletop/ground/ground-surface';
+import { type GroundSurface, groundSurfaceOf } from '@axe/domain/tabletop/ground/ground-surface';
 import type { GroundTread } from '@axe/domain/tabletop/ground/ground-treads';
 import { layTreads, type TreadPlace } from '@axe/domain/tabletop/ground/tread-laying';
 import { boardShapeOf } from '@axe/domain/tabletop/world/board-shape';
@@ -200,6 +200,26 @@ describe('steppedGroundMesh()', () => {
       expect(round / 6).toBeLessThan(31);
     }
   );
+
+  it('lays a cell of hexes whole where nothing is levelled in it or by it, and tread by tread where the ground rises there', () => {
+    const { hexes, box } = boardShapeOf(20, 20, 50, GridType.HEX_VERTICAL);
+    const pointsOver = (ground: GroundSurface) => steppedGroundMesh(hexes, box, ground, 50).points.length / 3;
+    const terrace = layTreads([], placesIn(3, 3, 5, 5), () => rock(1));
+    const flat = pointsOver(groundSurfaceOf(terrace));
+    expect(flat).toBeLessThan(hexes!.length * 12);
+
+    const { heights } = terrace[0];
+    const hilly = heights.map((height, at) => (at % 32 > 20 && at > 640 ? 1 : height));
+    const hill = groundSurfaceOf([{ ...terrace[0], heights: hilly }]);
+    expect(pointsOver(hill)).toBeGreaterThan(flat + 1000);
+    const { points } = steppedGroundMesh(hexes, box, hill, 50);
+    for (let at = 0; at < points.length; at += 300) {
+      const [x, y, z] = points.slice(at, at + 3);
+      if (!hill.treads!.at(Math.floor(x / 12.5), Math.floor(y / 12.5)) && z > 0 && x > 600) {
+        expect(z).toBeCloseTo(hill.heightAt(x / 50, y / 50) * 50, 2);
+      }
+    }
+  });
 
   describe.each([GridType.SQUARE, GridType.HEX_VERTICAL])(
     'laid again as a hand shapes it, on a grid of kind %s',

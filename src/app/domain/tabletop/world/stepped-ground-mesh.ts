@@ -1,4 +1,5 @@
 import { cutTo, isWithin, lineWithin } from '@axe/domain/tabletop/convex-outline';
+import { GROUND_SAMPLES_PER_CELL } from '@axe/domain/tabletop/ground/ground-chunk-data';
 import { type GroundSurface, steppedHeightAt, TOLD_CELLS } from '@axe/domain/tabletop/ground/ground-surface';
 import {
   GROUND_TREADS_PER_CELL,
@@ -197,6 +198,11 @@ export function steppedGroundPlan(...of: SteppedGround): SteppedPlan {
   return { tops: made.flatMap(({ tops }) => tops), edges: made.flatMap(({ edges }) => edges) };
 }
 
+/** Which block a place along the board lies in; whatever lies off it to its top or its left with the first there. */
+function blockOfPx(blockPx: number): (at: number) => number {
+  return (at) => Math.max(0, Math.floor(at / blockPx));
+}
+
 type SteppedGround = [hexes: readonly (readonly Point[])[] | null, box: Box, ground: GroundSurface, gridSize: number];
 /** What levelled ground is laid for: to stand on the table, or to be drawn from straight above. */
 type LaidFor = 'mesh' | 'plan';
@@ -204,31 +210,26 @@ type LaidFor = 'mesh' | 'plan';
 /** Levelled ground laid block by block, those the ground is as it was in taken as they were laid before. */
 function blocksOf(laidFor: LaidFor, ...[hexes, box, ground, gridSize]: SteppedGround): SteppedMesh[] {
   const blockPx = gridSize * BLOCK_CELLS;
-  const blockAt = (at: number) => Math.max(0, Math.floor(at / blockPx));
-  const cells = hexes?.map((outline) => new HexPatches(outline, ground, gridSize));
-  const byBlock = new Map<string, HexPatches[]>();
-  for (const cell of cells ?? []) {
-    const key = `${blockAt(cell.middle.x)},${blockAt(cell.middle.y)}`;
-    const held = byBlock.get(key);
-    if (held) held.push(cell);
-    else byBlock.set(key, [cell]);
-  }
-  const beside = cells && cellsByMiddle(cells, gridSize);
-  const cellsTold = new Map(
-    [...byBlock].map(([key, of]) => [key, of.map(({ middle }) => `${middle.x},${middle.y}`).join()])
-  );
+  const blockAt = blockOfPx(blockPx);
+  const { byBlock, told } = hexes ? hexBoardOf(hexes, gridSize) : NO_HEXES;
+  const patches = new Map<HexShape, HexPatches>();
+  const patchesOf = (shape: HexShape): HexPatches => {
+    const held = patches.get(shape) ?? new HexPatches(shape, ground);
+    patches.set(shape, held);
+    return held;
+  };
   const board = `${laidFor}|${box.x}|${box.y}|${box.width}|${box.height}|${gridSize}|${hexes ? 'hex' : 'square'}`;
   const made: SteppedMesh[] = [];
   for (let by = blockAt(box.y); by * blockPx < box.y + box.height; by++) {
     for (let bx = blockAt(box.x); bx * blockPx < box.x + box.width; bx++) {
       const shapedBy: string[] = [];
       for (const [dx, dy] of WITH_BESIDE) {
-        shapedBy.push(ground.shapeTold?.(bx + dx, by + dy) ?? '', cellsTold.get(`${bx + dx},${by + dy}`) ?? '');
+        shapedBy.push(ground.shapeTold?.(bx + dx, by + dy) ?? '', told.get(`${bx + dx},${by + dy}`) ?? '');
       }
       const lay = () => {
         const cornerOf = (block: number) => block * BLOCK_CELLS * GROUND_TREADS_PER_CELL - KEPT_ROUND;
         const maker = new SteppedMaker(laidFor, box, ground, gridSize, { a: cornerOf(bx), b: cornerOf(by) });
-        if (beside) maker.layHexes(byBlock.get(`${bx},${by}`) ?? [], beside);
+        if (hexes) maker.layHexes(byBlock.get(`${bx},${by}`) ?? [], patchesOf);
         else maker.laySquares(bx, by, blockPx);
         return maker.made();
       };
@@ -386,14 +387,13 @@ class SteppedMaker {
     }
   }
 
-  layHexes(cells: readonly HexPatches[], beside: (point: Point) => HexPatches | null): void {
-    for (const cell of cells) {
+  layHexes(shapes: readonly HexShape[], patchesOf: (shape: HexShape) => HexPatches): void {
+    for (const shape of shapes) {
+      const cell = patchesOf(shape);
       this.layHex(cell);
-      cell.outline.forEach((from, k) => {
-        const to = cell.outline[(k + 1) % cell.outline.length];
-        // The cell across a side lies as far beyond it as this one lies within it.
-        const across = { x: from.x + to.x - cell.middle.x, y: from.y + to.y - cell.middle.y };
-        this.layHexEdge(cell, beside(across), from, to);
+      shape.outline.forEach((from, k) => {
+        const other = shape.across[k];
+        this.layHexEdge(cell, other && patchesOf(other), from, shape.outline[(k + 1) % shape.outline.length]);
       });
     }
   }
@@ -442,6 +442,23 @@ class SteppedMaker {
     }
     for (const list of [this.triangles, this.bare]) list.push(first, first + 1, first + 2, first, first + 2, first + 3);
     this.tops.push({ corners, height, face: patch.face, dressed: false, sloped: false });
+  }
+
+  /** Lays a cell of ground as its samples have it that is level all over and has nothing beside it that rises or drops. */
+  private layLevel({ outline, middle }: HexShape): void {
+    const { box, gridSize } = this;
+    const height = this.between(middle.x / gridSize, middle.y / gridSize) * gridSize;
+    const first = this.points.length / 3;
+    for (const { x, y } of outline) {
+      this.points.push(x, y, height);
+      this.uvs.push((x - box.x) / box.width, 1 - (y - box.y) / box.height);
+      this.shade.push(1);
+      this.normals.push(0, 0, 1);
+    }
+    for (let k = 1; k < outline.length - 1; k++) {
+      this.triangles.push(first, first + k, first + k + 1);
+      this.bare.push(first, first + k, first + k + 1);
+    }
   }
 
   /** Lays the top of a tread as it is drawn from above: as one with the tread to its left where that lies alike. */
@@ -726,30 +743,35 @@ class SteppedMaker {
 
   /** The top of a cell of a hex board: whole where one tread lies all over it, and else quarter by quarter, cut to it. */
   private layHex(cell: HexPatches): void {
+    // From above nothing is drawn of ground that is not levelled.
+    if (cell.isBare && this.laidFor === 'plan') return;
     const whole = cell.whole();
     if (whole) {
-      this.layTop(cell.outline, whole);
+      if (whole.height === null) this.layLevel(cell.shape);
+      else this.layTop(cell.shape.outline, whole);
       return;
     }
     const { step } = this;
-    const xs = cell.outline.map(({ x }) => x);
-    const ys = cell.outline.map(({ y }) => y);
-    for (let b = Math.floor(Math.min(...ys) / step); b * step < Math.max(...ys); b++) {
-      for (let a = Math.floor(Math.min(...xs) / step); a * step < Math.max(...xs); a++) {
+    const { a0, b0, a1, b1, outline } = cell.shape;
+    for (let b = b0; b <= b1; b++) {
+      for (let a = a0; a <= a1; a++) {
         const [x0, y0, x1, y1] = [a * step, b * step, (a + 1) * step, (b + 1) * step];
-        const cut = cutTo(cell.outline, [
+        const square = [
           { x: x0, y: y0 },
           { x: x1, y: y0 },
           { x: x1, y: y1 },
           { x: x0, y: y1 },
-        ]);
+        ];
         const patch = cell.at(a, b);
+        const isInside = square.every((corner) => isWithin(outline, corner));
+        const cut = isInside ? square : cutTo(outline, square);
         if (cut.length > 2) this.layTop(cut, patch);
+        if (cell.isBare) continue;
         for (const [da, db, from, to] of [
           [1, 0, { x: x1, y: y1 }, { x: x1, y: y0 }],
           [0, 1, { x: x0, y: y1 }, { x: x1, y: y1 }],
         ] as const) {
-          const side = lineWithin(cell.outline, from, to);
+          const side = lineWithin(outline, from, to);
           if (!side) continue;
           const other = cell.at(a + da, b + db);
           this.layFace(side[0], side[1], patch, other);
@@ -761,6 +783,8 @@ class SteppedMaker {
 
   /** The drops from a cell of a hex board to the cell across one of its sides, or to the board's edge. */
   private layHexEdge(cell: HexPatches, other: HexPatches | null, from: Point, to: Point): void {
+    // Ground as its samples have it goes on from cell to cell without a drop.
+    if (cell.isBare && other?.isBare) return;
     // An outline runs clockwise on the screen, and a face is laid from left to right as it is seen from below it.
     const [start, end] = [to, from];
     const { step } = this;
@@ -787,20 +811,20 @@ class SteppedMaker {
   }
 }
 
-/** The treads lying in a cell of a hex board, those of its rim that belong to the next cell read as the nearest of its own. */
-class HexPatches {
+/** A cell of a hex board as it lies, whatever ground is under it. */
+class HexShape {
   readonly middle: Point;
-  private readonly known = new Map<string, Patch>();
-  private one: Patch | null | undefined;
-
   /** Its corners, clockwise on the screen. */
   readonly outline: readonly Point[];
-
-  constructor(
-    outline: readonly Point[],
-    private readonly ground: GroundSurface,
-    private readonly gridSize: number
-  ) {
+  /** The cell across each of its sides, or null at the edge of the board. */
+  across: readonly (HexShape | null)[] = [];
+  /** The treads it reaches over, from the first column and row of them to the last. */
+  readonly a0: number;
+  readonly b0: number;
+  readonly a1: number;
+  readonly b1: number;
+  readonly step: number;
+  constructor(outline: readonly Point[], gridSize: number) {
     const area = outline.reduce((sum, a, k) => {
       const b = outline[(k + 1) % outline.length];
       return sum + a.x * b.y - b.x * a.y;
@@ -810,64 +834,150 @@ class HexPatches {
       x: outline.reduce((sum, { x }) => sum + x, 0) / outline.length,
       y: outline.reduce((sum, { y }) => sum + y, 0) / outline.length,
     };
+    this.step = gridSize / GROUND_TREADS_PER_CELL;
+    const xs = outline.map(({ x }) => x);
+    const ys = outline.map(({ y }) => y);
+    [this.a0, this.b0] = [xs, ys].map((of) => Math.floor(Math.min(...of) / this.step));
+    [this.a1, this.b1] = [xs, ys].map((of) => Math.ceil(Math.max(...of) / this.step) - 1);
+  }
+}
+
+/** The cells of a hex board as they lie, by the block each is laid in, and what those of a block are told by. */
+interface HexBoard {
+  readonly gridSize: number;
+  readonly byBlock: ReadonlyMap<string, readonly HexShape[]>;
+  readonly told: ReadonlyMap<string, string>;
+}
+
+const NO_HEXES: Omit<HexBoard, 'gridSize'> = { byBlock: new Map(), told: new Map() };
+/** The boards laid out so far, by the very outlines of their cells: the ground of one is shaped over and over. */
+const hexBoards = new WeakMap<readonly (readonly Point[])[], HexBoard>();
+
+function hexBoardOf(hexes: readonly (readonly Point[])[], gridSize: number): HexBoard {
+  const before = hexBoards.get(hexes);
+  if (before?.gridSize === gridSize) return before;
+  const blockAt = blockOfPx(gridSize * BLOCK_CELLS);
+  const shapes = hexes.map((outline) => new HexShape(outline, gridSize));
+  const beside = cellsByMiddle(shapes, gridSize);
+  const byBlock = new Map<string, HexShape[]>();
+  for (const shape of shapes) {
+    const { outline, middle } = shape;
+    // The cell across a side lies as far beyond it as this one lies within it.
+    shape.across = outline.map((from, k) => {
+      const to = outline[(k + 1) % outline.length];
+      return beside({ x: from.x + to.x - middle.x, y: from.y + to.y - middle.y });
+    });
+    const key = `${blockAt(middle.x)},${blockAt(middle.y)}`;
+    byBlock.set(key, [...(byBlock.get(key) ?? []), shape]);
+  }
+  const told = new Map(
+    [...byBlock].map(([key, of]) => [key, of.map(({ middle }) => `${middle.x},${middle.y}`).join()])
+  );
+  const board = { gridSize, byBlock, told };
+  hexBoards.set(hexes, board);
+  return board;
+}
+
+/** The treads lying in a cell of a hex board, those of its rim that belong to the next cell read as the nearest of its own. */
+class HexPatches {
+  private readonly known: (Patch | undefined)[] = [];
+  private one: Patch | null | undefined;
+  private bare: boolean | undefined;
+
+  constructor(
+    readonly shape: HexShape,
+    private readonly ground: GroundSurface
+  ) {}
+
+  /** Whether nothing in it or right by it is levelled, all of it being ground as its samples have it. */
+  get isBare(): boolean {
+    return (this.bare ??= this.findsNoTread());
   }
 
-  private get step(): number {
-    return this.gridSize / GROUND_TREADS_PER_CELL;
+  private findsNoTread(): boolean {
+    const { treads } = this.ground;
+    if (!treads) return true;
+    const { a0, b0, a1, b1 } = this.shape;
+    for (let b = b0 - 1; b <= b1 + 1; b++) {
+      for (let a = a0 - 1; a <= a1 + 1; a++) if (treads.at(a, b)) return false;
+    }
+    return true;
+  }
+
+  /** Whether the ground its samples have lies level all over it. */
+  private liesLevel(): boolean {
+    const perTread = GROUND_SAMPLES_PER_CELL / GROUND_TREADS_PER_CELL;
+    const { a0, b0, a1, b1 } = this.shape;
+    const [i0, j0] = [a0, b0].map((at) => Math.floor(at * perTread) - 1);
+    const [i1, j1] = [a1, b1].map((at) => Math.ceil((at + 1) * perTread) + 1);
+    const level = this.ground.sampleAt(i0, j0);
+    for (let j = j0; j <= j1; j++) {
+      for (let i = i0; i <= i1; i++) if (this.ground.sampleAt(i, j) !== level) return false;
+    }
+    return true;
   }
 
   /** What lies at a place among the quarters of a cell, as this cell has it. */
   at(a: number, b: number): Patch {
-    const key = `${a},${b}`;
-    const kept = this.known.get(key);
+    const { a0, b0, a1, b1 } = this.shape;
+    const place = (b - b0 + 1) * (a1 - a0 + 3) + (a - a0 + 1);
+    const isKept = a >= a0 - 1 && a <= a1 + 1 && b >= b0 - 1 && b <= b1 + 1;
+    const kept = isKept ? this.known[place] : undefined;
     if (kept) return kept;
-    const middleOf = (at: number) => (at + 0.5) * this.step;
-    const towards = { x: (this.middle.x - middleOf(a)) / 8, y: (this.middle.y - middleOf(b)) / 8 };
-    // An outline is cut a little larger than its cell, for no gap to show between two: a tread by its rim is the next one's.
-    const margin = HEX_CUT_OVERLAP_PX + this.step * 0.02;
-    let patch = patchOf(this.ground, a, b);
-    // A stair or a slope runs across the cells rather than along them, and lies where it is.
-    for (let k = 0; k <= 8 && !isFlight(patch); k++) {
-      const [i, j] = [middleOf(a) + towards.x * k, middleOf(b) + towards.y * k].map((at) => Math.floor(at / this.step));
-      if (!isWithin(this.outline, { x: middleOf(i), y: middleOf(j) }, margin)) continue;
-      const own = patchOf(this.ground, i, j);
-      if (isFlight(own)) continue;
-      patch = own;
-      break;
-    }
-    this.known.set(key, patch);
+    const patch = this.ownAt(a, b);
+    if (isKept) this.known[place] = patch;
     return patch;
+  }
+
+  private ownAt(a: number, b: number): Patch {
+    const { shape } = this;
+    const { step, middle } = shape;
+    const here = patchOf(this.ground, a, b);
+    // An outline is cut a little larger than its cell, for no gap to show between two: a tread by its rim is the next one's.
+    const margin = HEX_CUT_OVERLAP_PX + step * 0.02;
+    const [x, y] = [(a + 0.5) * step, (b + 0.5) * step];
+    // A stair or a slope runs across the cells rather than along them, and lies where it is.
+    if (isFlight(here) || isWithin(shape.outline, { x, y }, margin)) return here;
+    const [towardX, towardY] = [(middle.x - x) / 8, (middle.y - y) / 8];
+    for (let k = 1; k <= 8; k++) {
+      const [i, j] = [Math.floor((x + towardX * k) / step), Math.floor((y + towardY * k) / step)];
+      if (!isWithin(shape.outline, { x: (i + 0.5) * step, y: (j + 0.5) * step }, margin)) continue;
+      const own = patchOf(this.ground, i, j);
+      if (!isFlight(own)) return own;
+    }
+    return here;
   }
 
   /** What lies by a point of its rim. */
   near({ x, y }: Point): Patch {
-    const toMiddle = Math.hypot(this.middle.x - x, this.middle.y - y);
-    const k = Math.min(1, (this.step * 0.2) / Math.max(1e-6, toMiddle));
-    const at = { x: x + (this.middle.x - x) * k, y: y + (this.middle.y - y) * k };
-    return this.at(Math.floor(at.x / this.step), Math.floor(at.y / this.step));
+    const { middle, step } = this.shape;
+    const k = Math.min(1, (step * 0.2) / Math.max(1e-6, Math.hypot(middle.x - x, middle.y - y)));
+    return this.at(Math.floor((x + (middle.x - x) * k) / step), Math.floor((y + (middle.y - y) * k) / step));
   }
 
-  /** The one tread that lies all over the cell, or null where more than one does or some of it is bare. */
+  /** What lies all over the cell, one tread or ground that is level there; null where more than one tread does or some of it is bare. */
   whole(): Patch | null {
-    if (this.one !== undefined) return this.one;
-    const { step } = this;
-    const xs = this.outline.map(({ x }) => x);
-    const ys = this.outline.map(({ y }) => y);
+    if (this.one === undefined) this.one = this.isBare ? (this.liesLevel() ? BARE : null) : this.oneTread();
+    return this.one;
+  }
+
+  private oneTread(): Patch | null {
+    const { a0, b0, a1, b1 } = this.shape;
     let one: Patch | null = null;
-    for (let b = Math.floor(Math.min(...ys) / step); b * step < Math.max(...ys); b++) {
-      for (let a = Math.floor(Math.min(...xs) / step); a * step < Math.max(...xs); a++) {
+    for (let b = b0; b <= b1; b++) {
+      for (let a = a0; a <= a1; a++) {
         const patch = this.at(a, b);
         one ??= patch;
         const isAlike = patch.height === one.height && patch.face === one.face && patch.dressed === one.dressed;
-        if (patch.height === null || patch.slope || !isAlike) return (this.one = null);
+        if (patch.height === null || patch.slope || !isAlike) return null;
       }
     }
-    return (this.one = one);
+    return one;
   }
 }
 
 /** Finds the cell of a hex board whose middle lies by a point, or null where none does, as past the edge of the board. */
-function cellsByMiddle(cells: readonly HexPatches[], gridSize: number): (point: Point) => HexPatches | null {
+function cellsByMiddle(cells: readonly HexShape[], gridSize: number): (point: Point) => HexShape | null {
   const reach = gridSize / 2;
   const placeOf = ({ x, y }: Point) => [Math.floor(x / reach), Math.floor(y / reach)];
   const byPlace = new Map(cells.map((cell) => [placeOf(cell.middle).join(), cell]));
