@@ -3,6 +3,7 @@ import type { SceneThing } from '@axe/domain/map-editor/scene-things';
 import { sceneGroundOf, sceneWorldOf, type SceneWorldSources } from '@axe/domain/map-editor/scene-world';
 import { bundledThing } from '@axe/domain/map-editor/thing-catalogue';
 import { placeableModelOf } from '@axe/domain/tabletop/placeable-models';
+import { DoorStyle } from '@axe/domain/tabletop/terrain';
 
 const SOURCES: SceneWorldSources = {
   floorUrl: 'blob:floor',
@@ -51,6 +52,21 @@ describe('sceneWorldOf()', () => {
       ['b', 1],
     ]);
     expect([world.walls.length, world.caps.length]).toEqual([0, 0]);
+  });
+
+  it('runs walls up to a door in them however it is drawn, and to no lid in the floor beside them', () => {
+    const wall = thing('a', 2.5, 2.5, 'wall_crypt');
+    const door = (model: string, height = 2): SceneThing => {
+      const block = thing('door', 3.5, 2.5, model);
+      return { ...block, depth: 0.25, look: { ...block.look, doorStyle: DoorStyle.SLIDE, height } };
+    };
+    const armsBeside = (beside: SceneThing) => {
+      const { models } = drawn({ things: [wall, beside] });
+      return models.find(({ owner }) => owner === 'a')!.joins?.[0].arms.map(({ deg }) => deg);
+    };
+
+    for (const model of ['door_bulkhead', 'wall_crypt', 'to come', '']) expect(armsBeside(door(model))).toEqual([0]);
+    expect(armsBeside(door('prop_floorHatch', 0.16))).toBeUndefined();
   });
 
   it('draws what is held faint, and what a brush painted to stand on the map as well', () => {

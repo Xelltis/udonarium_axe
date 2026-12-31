@@ -1,4 +1,4 @@
-import { isAppModel } from '@axe/core/storage/bundled-models';
+import { isAppModelTold } from '@axe/core/storage/bundled-models';
 import { partFacesOf } from '@axe/domain/character/part-look';
 import { materialLookIn, MODEL_AS_MADE, type ModelLook } from '@axe/domain/tabletop/model-look';
 import { actHolds, samePose } from '@axe/domain/tabletop/model-motion-poses';
@@ -946,7 +946,7 @@ export class ModelLayer {
     this.read(
       key,
       { url: model.url, motions: motionsOfModel(model) },
-      isAppModel(model.model.identifier),
+      isAppModelTold(model.model.identifier),
       moonlitFor(model),
       lookOf(model.model),
       modelShownOf(model),

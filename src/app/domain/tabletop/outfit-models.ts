@@ -115,6 +115,21 @@ export const OUTFIT_MODELS: readonly OutfitRow[] = [
   ['prop_furPelt', 2, 2, 0.03, 2, false, false],
   ['prop_blueCarpet', 1, 2, 0.03, 2, false, false],
   ['prop_floorHatch', 0.996, 0.996, 0.158, 1, false, false],
+  ['prop_sentryGun', 1, 1.217, 1.18, 1.2, true, false],
+  ['prop_energyGate', 2, 0.4, 1.82, 2, true, false],
+  ['prop_transporter', 2, 2.014, 1.95, 2, false, false],
+  ['prop_dishAntenna', 1.704, 1.7, 2.193, 1.7, true, false],
+  ['prop_shuttle', 3.2, 3.375, 1.554, 3.4, true, true],
+  ['prop_rover', 1.45, 1.995, 1.36, 2, true, false],
+  ['prop_energyCover', 1.01, 0.677, 0.96, 1, true, false],
+  ['prop_workLight', 1.066, 0.967, 1.94, 1.07, true, false],
+  ['prop_fuelSphere', 2, 2.1, 2.08, 2.1, true, true],
+  ['prop_hazardStripes', 2, 0.5, 0.03, 2, false, false],
+  ['prop_landingPad', 4, 4, 0.03, 4, false, false],
+  ['prop_guideLights', 0.5, 2, 0.03, 2, false, false],
+  ['prop_floorVent', 1, 1, 0.03, 1, false, false],
+  ['prop_cableRun', 2, 1.4, 0.04, 2, false, false],
+  ['prop_coolantSpill', 2, 1.6, 0.03, 2, false, false],
 ];
 
 const OUTFIT_IDS: ReadonlySet<string> = new Set(OUTFIT_MODELS.map(([id]) => id));

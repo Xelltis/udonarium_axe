@@ -7,7 +7,12 @@ import { type CellGrid, cellGridOf } from '@axe/domain/tabletop/fog/cell-grid';
 import { groundLiftOfBlock, type GroundSurface, groundSurfaceOf } from '@axe/domain/tabletop/ground/ground-surface';
 import { pieceModelOf } from '@axe/domain/tabletop/piece-model';
 import { blockFacesOf } from '@axe/domain/tabletop/world/block-faces';
-import { blockModelsOf, joinableBlocksOf, type ModelledBlock } from '@axe/domain/tabletop/world/block-models';
+import {
+  blockModelsOf,
+  gapLookOf,
+  joinableBlocksOf,
+  type ModelledBlock,
+} from '@axe/domain/tabletop/world/block-models';
 import type { TableWorldModel } from '@axe/domain/tabletop/world/table-models';
 import { boardOfSize, EMPTY_TABLE_WORLD, type TableWorld } from '@axe/domain/tabletop/world/table-world';
 
@@ -127,7 +132,9 @@ export function sceneWorldOf(
   );
   const isJoined = (url: string) => sources.isJoined(url);
   const walls = modelled.filter(({ url }) => isJoined(url)).map(({ terrain }) => terrain);
-  const doors = faces.filter(({ isDoor }) => isDoor);
+  // A wall runs up to a door however the door is drawn: by its faces, as a model of its own, or as one still to come.
+  const known = new Set(walls);
+  const doors = blocks.filter((block) => !known.has(block) && gapLookOf(block) === 'door');
   const joined = walls.length > 0 ? { grid, blocks: joinableBlocksOf([...walls, ...doors], grid) } : null;
   const models = blockModelsOf(modelled, joined, grid.sizePx, ground, BLOCK_KIND, isJoined);
   return {

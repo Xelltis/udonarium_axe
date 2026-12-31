@@ -14,7 +14,7 @@ import {
 import { cellCenterOf, type CellGrid, cellIndexAt } from '@axe/domain/tabletop/fog/cell-grid';
 import { DEFAULT_FUNCTION_SPEC } from '@axe/domain/tabletop/function-paint';
 import { isFlatTopGrid, isHexGrid } from '@axe/domain/tabletop/hex-geometry';
-import { DoorStyle, TerrainViewState } from '@axe/domain/tabletop/terrain';
+import { TerrainViewState } from '@axe/domain/tabletop/terrain';
 
 /** What hangs in a doorway: which door it is, how it opens, and whether it is drawn as that door rather than out of the parts of the walls. */
 export type DoorHung = Pick<RoomStyle, 'wall' | 'door' | 'doorStyle' | 'hangsOwnDoors'>;
@@ -35,16 +35,6 @@ export function doorOfKind(kind: DoorKind): DoorHung {
 export function doorKindOf({ model }: Pick<ThingLook, 'model'>): DoorKind | null {
   const name = bundledNameOf(model);
   return DOOR_KINDS.find((kind) => DOOR_MODELS[kind] === name) ?? null;
-}
-
-/** Whether a thing is a door, open or shut. */
-export function isDoor({ look }: Pick<SceneThing, 'look'>): boolean {
-  return look.doorStyle !== DoorStyle.NONE;
-}
-
-/** Whether a thing in the hand is one to be hung in a wall: a door as tall as a wall, and not a lid let into the floor. */
-export function hangsInWalls(thing: Pick<SceneThing, 'look'>): boolean {
-  return isDoor(thing) && thing.look.blocksClimb;
 }
 
 /** How a door looks, shut and so tall, a wall running across the board from side to side beside it. */

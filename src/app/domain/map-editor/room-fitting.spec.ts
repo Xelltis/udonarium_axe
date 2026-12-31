@@ -11,7 +11,7 @@ import { roomBuilder } from '@axe/testing/room-builder';
 
 describe('the styles rooms are built in', () => {
   it('has every place built of a kit and three houses, each with rooms of several kinds, named each once', () => {
-    expect(ROOM_STYLES).toHaveLength(20);
+    expect(ROOM_STYLES).toHaveLength(21);
     expect(new Set(ROOM_STYLES.map(({ id }) => id)).size).toBe(ROOM_STYLES.length);
     for (const { id, kinds } of ROOM_STYLES) {
       expect([id, kinds.length >= 3]).toEqual([id, true]);

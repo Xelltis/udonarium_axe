@@ -197,6 +197,20 @@ export const FURNISHING_IDS = [
   'bloodSigil',
   'throneSigil',
   'summoningCircle',
+  'cryoPod',
+  'controlConsole',
+  'pilotSeat',
+  'holoTable',
+  'serverRacks',
+  'reactorCore',
+  'specimenTank',
+  'cargoPod',
+  'fuelCanisters',
+  'robotArm',
+  'labBench',
+  'hydroponics',
+  'crewBunks',
+  'shipTerminal',
 ] as const;
 
 export type FurnishingId = (typeof FURNISHING_IDS)[number];

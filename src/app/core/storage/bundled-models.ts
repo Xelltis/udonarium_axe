@@ -210,11 +210,13 @@ prop_boothSofa bca0afe2772dff01
 prop_breadOven e44bedac191a2ce0
 prop_brokenColumn f176a2cc7b2baa91
 prop_bunkBed a1a88f63e651c994
+prop_cableRun b32b3c63e31506db
 prop_cage 0b620e3e9dd99d83
 prop_campPot 3ebbef6d2f02ecb2
 prop_candelabra 259db2527e2ac722
 prop_canopyBed 5fee876a255c87f4
 prop_car 1bd4c3a80c1be9f7
+prop_cargoPod d13cc5b00ec524a6
 prop_cartRuts 023f6d4b99787e57
 prop_catapult c7cd7aad89e63b74
 prop_cauldron 3a7150043048d613
@@ -225,18 +227,25 @@ prop_coffin 715048be01f7bb1c
 prop_containerBlue ec2ecaf27fde52c8
 prop_containerGreen 786872c816131ff0
 prop_containerRed 4fd6234a063498d8
+prop_controlConsole d37b59205b1a3ad3
+prop_coolantSpill 588821fe0db25f73
 prop_copier c4493eb06d75a7f4
 prop_counter 58441d64235dfdd6
 prop_coveredWagon 3341775c6dd85030
 prop_crate 94843a4d0f99b5f2
+prop_crewBunks 7466051955cdb19d
 prop_crosswalk c2ea72a779cbafe0
+prop_cryoPod 9d4de793c743870d
 prop_crystalCluster dc2dd16bdb8cf52a
 prop_crystalPedestal 8be09add16ca89a6
 prop_cupboard 6f21d4d19270fac3
 prop_desk 3d5ab7d02146b931
+prop_dishAntenna 185539e873c1e67d
 prop_drainPipe b5e1b20895f6c64d
 prop_dumpster 170e68a0724e2b51
 prop_eggNest e70b35d9af8e8ebf
+prop_energyCover bbcd6c4225f42bf7
+prop_energyGate eb119103c3ef4aad
 prop_executiveDesk 4400bde11089c724
 prop_fallenLeaves 10c3db775662ef2c
 prop_fallenLog 4b96bf9371bb5fc4
@@ -245,9 +254,12 @@ prop_fileCabinets af785f7939e0598f
 prop_fireplace 3d13f52fd5e7df2a
 prop_floorCracks 446b1bae4180fe7f
 prop_floorHatch d1403d2938c47f18
+prop_floorVent 44fdeabac285e978
 prop_flourSacks a8afc83e3a0ff6b8
 prop_footprints e8de3d083a3a9177
 prop_forge 05bb57c5f319d6f5
+prop_fuelCanisters 1752bb689d44addd
+prop_fuelSphere 6c3e9f33ef5ebf62
 prop_furPelt d95291959599d62b
 prop_gallows 289ea1064e1eee0c
 prop_gamingTable 091d679435445b6d
@@ -258,14 +270,20 @@ prop_goodsShelf bea164927f2c33af
 prop_gravestone 87c9a320a5d49de7
 prop_graveyardGate 50d6b10facd8a140
 prop_greatBell bdb0387f4517275e
+prop_guideLights 11c3ccfc36992a70
 prop_hangingChains a09d4b1946619979
 prop_harp 0cfb5a535f0ae728
+prop_hazardStripes 4bdc1f53b0d5a997
+prop_holoTable 2daf236692325b9b
 prop_holyFountain 7c579d9d91b8b7ac
 prop_hospitalBed 261f8ca814d7645f
+prop_hydroponics 5ccd1e83b71b9812
 prop_jerseyBarrier ff7c91707428abd7
 prop_jukebox 859a002111d50d0a
 prop_kitchenCounter e38b076d0afc52dd
+prop_labBench 6899dd3fbe182b01
 prop_ladder 9cd4ca4e197152b3
+prop_landingPad a7f6827532696615
 prop_laundryLine 9b5a7bed4f04dc39
 prop_lectern a8272a3441fd6b3f
 prop_lever fad8a29ec5ea98e8
@@ -295,6 +313,7 @@ prop_parkingBay 2c51b24a4e18ec53
 prop_petals f6ea9663d3dc0f07
 prop_pew 4352b4a78778c466
 prop_pillory f51d6a33d961740e
+prop_pilotSeat 99fc3aa0981e61e7
 prop_pipe f1d2ea6821cc3df3
 prop_pipeElbow 4049605446395e5a
 prop_pipeEnd 5b1b01cb26fc79ed
@@ -306,12 +325,15 @@ prop_portal f544d574e7f87b8d
 prop_potionShelf 1fc410e83c0737cd
 prop_powderKeg 8308350fba3297da
 prop_puddle 61dd3b2be4dfb60c
+prop_reactorCore 6baed7d20ceace71
 prop_redCarpet 99227106537a379a
 prop_refrigerator 2cde8a2f52c32050
 prop_roadArrow 5d1ca6f8ea512266
 prop_roadBarrier 06a8a309421c86e8
+prop_robotArm 429160ee4de8482b
 prop_rouletteTable 3f6f644bc1603bef
 prop_roundTable 977c758fab7cf72a
+prop_rover 75b8d04549ad914b
 prop_rowboat 1fd7a54472582014
 prop_rubble 8c90f620fb7f1f2d
 prop_rugMedallion 3d03b51ba3b5b4c9
@@ -323,14 +345,19 @@ prop_sarcophagus 082fd49a13cd7715
 prop_scarecrow 75bdeaac4dae63c7
 prop_scatteredPapers 813acd977aef3943
 prop_scorchMark a35a8764305ce7b9
+prop_sentryGun 526290da43ccdccf
+prop_serverRacks 8940f2eb7656f470
 prop_shelfGoods 03533105a1ac3943
+prop_shipTerminal c0c3d6d818a52581
 prop_shopCounter cdbe800bf26d54d7
 prop_shrine 9e6a038d8cc496aa
+prop_shuttle 151f8b760aef6e40
 prop_signpost 323b5d67eb8f06af
 prop_skeleton 086654b988bd58de
 prop_slotMachine 68f2d947bad936ca
 prop_sofa 87dafaa946203a58
 prop_speaker 40b33a83f693d86f
+prop_specimenTank f431ebf60217f4bc
 prop_spinningWheel d5d4666d58bcedc2
 prop_stalagmites 4f63c74f23803067
 prop_still 8ab161a6654c72d4
@@ -352,6 +379,7 @@ prop_tortureRack cc5b80891ca1b06c
 prop_trafficCones c247bbdcca397192
 prop_trafficLight 613c677aeb906bc3
 prop_trainingDummy f1ff90be4a1da5a7
+prop_transporter ec966414b96cf60a
 prop_trashBags ddcce331fa641622
 prop_treasureChest 9581af9778e3383a
 prop_treasurePile f45dc148e6529a26
@@ -366,6 +394,7 @@ prop_weaponRack cf1c1b01ebba415a
 prop_whiteboard d287f8bed0d354ae
 prop_woodenGraves 7bfab6589166e860
 prop_woodpile ed5552ed2600bb95
+prop_workLight 8f84606e0f4b3325
 prop_writingDesk 82f66be91c7693ae
 rail_fence 734df47cb01c814c
 rock_angular 1f994c6bd7eb9d52
@@ -452,6 +481,7 @@ wall_ossuary b6959f2cc28e8649
 wall_ruins 0ebb49c2bc642d79
 wall_sandTomb a6e14a978265be8d
 wall_sewer 3014394dfbc7d784
+wall_starship 602ca00e1dfd7571
 wall_stoneDungeon 9f12ef6d9ba28db0
 watchtower_wood a9c6e0e09e84467a c14fadb4be9596d1
 watermill c2861bc1a6e12113
@@ -500,4 +530,12 @@ export function bundledMapModels(): Readonly<Record<string, string>> {
  */
 export function isAppModel(identifier: string): boolean {
   return isBundledModel(identifier) || isBundledMapModel(identifier);
+}
+
+/**
+ * Whether a model is the app's own, told by the identifier a room holds it under or by the name its file has, by which
+ * one is drawn before any room holds it, as what is set out on a map being made is.
+ */
+export function isAppModelTold(by: string): boolean {
+  return isAppModel(by) || BUNDLED_MAP_MODELS.has(by);
 }

@@ -25,10 +25,10 @@ import {
 import { furnishRooms } from '@axe/domain/tabletop/dungeon/room-furnishing';
 import { cellCenterOf, cellColRow, type CellGrid } from '@axe/domain/tabletop/fog/cell-grid';
 import { isHexGrid } from '@axe/domain/tabletop/hex-geometry';
-import type { MapBlock, MapLightKind } from '@axe/domain/tabletop/map-blocks';
+import { type MapBlock, type MapLightKind, STEADY_LIGHTS } from '@axe/domain/tabletop/map-blocks';
 import { blockCorner } from '@axe/domain/tabletop/map-grid';
 import { TerrainViewState } from '@axe/domain/tabletop/terrain';
-import { LightPreset } from '@axe/domain/tabletop/vision-types';
+import { LightAnimation, LightPreset } from '@axe/domain/tabletop/vision-types';
 import { wallLookOf } from '@axe/domain/tabletop/wall-look';
 
 /** What fitting a room out needs of whoever asks for it, besides what building does. */
@@ -236,6 +236,7 @@ function lampAt(
         ...light,
         ...(facing === null ? {} : { direction: wholeTurn(Math.round(facing)) }),
         ...(color ? { color } : {}),
+        ...(STEADY_LIGHTS.includes(kind) ? { animation: LightAnimation.NONE } : {}),
       },
     },
   };

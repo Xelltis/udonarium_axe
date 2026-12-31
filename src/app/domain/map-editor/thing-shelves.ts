@@ -45,6 +45,7 @@ export const THING_SHELVES = [
   'office',
   'home',
   'modern',
+  'space',
 ] as const;
 
 export type ThingShelf = (typeof THING_SHELVES)[number];
@@ -56,13 +57,17 @@ const SHELVED: readonly (readonly [ThingShelf, RegExp])[] = [
   ['wall', /_wall(_|$)|^rail_fence$|^palisade_spikes$/],
   [
     'laid',
-    /^prop_(rugMedallion|modernRug|redCarpet|blueCarpet|furPelt|fallenLeaves|petals|strawLitter|mossPatch|cobweb|floorCracks|scorchMark|bloodSplatter|footprints|cartRuts|puddle|scatteredPapers|crosswalk|roadArrow|parkingBay|manhole|oilStain|tyreMarks)$/,
+    /^prop_(rugMedallion|modernRug|redCarpet|blueCarpet|furPelt|fallenLeaves|petals|strawLitter|mossPatch|cobweb|floorCracks|scorchMark|bloodSplatter|footprints|cartRuts|puddle|hazardStripes|landingPad|guideLights|floorVent|cableRun|coolantSpill|scatteredPapers|crosswalk|roadArrow|parkingBay|manhole|oilStain|tyreMarks)$/,
   ],
   [
     'street',
     /^prop_(car|policeCar|taxi|bicycle|trafficLight|streetLamp|trashBags|dumpster|trafficCones|roadBarrier|jerseyBarrier|sandbags|oilDrums|generator)$/,
   ],
   ['office', /^prop_(lockers|officeDesk|officeChair|whiteboard|fileCabinets|copier|hospitalBed|operatingTable)$/],
+  [
+    'space',
+    /^prop_(cryoPod|controlConsole|pilotSeat|holoTable|serverRacks|reactorCore|specimenTank|cargoPod|fuelCanisters|robotArm|sentryGun|energyGate|transporter|dishAntenna|shuttle|rover|labBench|hydroponics|crewBunks|shipTerminal|energyCover|workLight|fuelSphere)$/,
+  ],
   ['home', /^prop_(sofa|television|refrigerator|kitchenCounter|washingMachine)$/],
   ['war', /^prop_(ballista|catapult|trainingDummy|archeryTarget|pillory|gallows|warTable)$/],
   ['ruin', /^prop_(runestone|trilithon|obelisk|marbleColumn|brokenColumn|fallenPillar)$/],

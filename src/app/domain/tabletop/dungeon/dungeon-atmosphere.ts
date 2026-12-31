@@ -22,6 +22,7 @@ export const DUNGEON_ATMOSPHERE_IDS = [
   'sandTomb',
   'illegalBar',
   'neonBar',
+  'starship',
   'abandonedBuilding',
   'containerWarehouse',
   'sewer',
@@ -114,6 +115,7 @@ export const DUNGEON_ROLE_NAMINGS = [
   'lavaCavern',
   'iceCave',
   'sandTomb',
+  'starship',
 ] as const;
 
 export type DungeonRoleNaming = (typeof DUNGEON_ROLE_NAMINGS)[number];
@@ -937,6 +939,90 @@ export const DUNGEON_ATMOSPHERES: Record<DungeonAtmosphereId, DungeonAtmosphere>
       ...ILLEGAL_BAR.dressings!,
       { kind: 'hologram', roles: ['hall', 'treasure'], size: 3, density: 0.4, most: 1, color: '#2be0ff' },
     ],
+  },
+
+  /**
+   * One deck of a ship among the stars.
+   *
+   * The party comes aboard through the airlock onto straight passages of plate, lit white along the top of the walls.
+   * Off them lie the rooms of those who live aboard: bunks, a room to sleep the years away in, laboratories and gardens
+   * under violet light, and engine rooms with a core at their heart. The crew meets round a world of light, the hold is
+   * full of pods, and the bridge lies at the end of the longest walk. Every door is a bulkhead that parts by itself.
+   */
+  starship: {
+    id: 'starship',
+    algorithm: 'rooms',
+    defaultWall: 'wall_ship_hull',
+    defaultFloor: 'ship_deck',
+    wallHeight: 2,
+    darkness: 0.35,
+    ambientColor: '#0a1420',
+    weatherKind: '',
+    weatherDensity: 0,
+    gridShow: false,
+    torches: 5,
+    entrance: 'stair',
+    doorStyle: 'slide',
+    door: 'door_bulkhead',
+    wallKit: 'wall_starship',
+    ownDoors: true,
+    cutAway: true,
+    skyKind: 'dark',
+    lighting: { wall: ['fluorescent'], open: [], colors: ['#dff0ff', '#a8dcff'] },
+    roleFloors: { hall: 'hex_deck', boss: 'hex_deck', deadEnd: 'grate_deck' },
+    roleNames: 'starship',
+    roomSets: { chamber: ['quarters', 'lab', 'cryo', 'engine', 'garden'] },
+    rooms: {
+      minRoom: 5,
+      maxRoom: 11,
+      windingPercent: 0,
+      extraConnectorChance: 0.12,
+      wallBreakChance: 0,
+      shapes: ['rect', 'overlap'],
+    },
+    furnishings: [
+      { piece: 'holoTable', arrangement: 'centre', roles: ['hall'], every: 0 },
+      { piece: 'shipTerminal', arrangement: 'wall', farFirst: true, roles: ['entrance', 'hall'], every: 34, most: 1 },
+      { piece: 'serverRacks', arrangement: 'wall', farFirst: true, roles: ['hall'], every: 40, most: 2 },
+      { piece: 'pilotSeat', arrangement: 'centre', roles: ['boss'], every: 0 },
+      { piece: 'controlConsole', arrangement: 'wall', farFirst: true, roles: ['boss'], every: 12, most: 2 },
+      { piece: 'serverRacks', arrangement: 'wall', farFirst: true, roles: ['boss'], every: 24, most: 2 },
+      { piece: 'cargoPod', arrangement: 'corners', roles: ['treasure'], every: 4 },
+      { piece: 'robotArm', arrangement: 'wall', farFirst: true, roles: ['treasure'], every: 30, most: 1 },
+      {
+        piece: 'crewBunks',
+        arrangement: 'wall',
+        farFirst: true,
+        roles: ['chamber'],
+        every: 9,
+        most: 2,
+        set: 'quarters',
+      },
+      { piece: 'shipTerminal', arrangement: 'wall', roles: ['chamber'], every: 30, most: 1, set: 'quarters' },
+      { piece: 'labBench', arrangement: 'wall', farFirst: true, roles: ['chamber'], every: 16, most: 1, set: 'lab' },
+      { piece: 'specimenTank', arrangement: 'wall', farFirst: true, roles: ['chamber'], every: 9, most: 2, set: 'lab' },
+      { piece: 'robotArm', arrangement: 'wall', roles: ['chamber'], every: 30, most: 1, set: 'lab' },
+      { piece: 'cryoPod', arrangement: 'wall', farFirst: true, roles: ['chamber'], every: 5, most: 4, set: 'cryo' },
+      { piece: 'reactorCore', arrangement: 'centre', roles: ['chamber'], every: 0, set: 'engine' },
+      { piece: 'fuelCanisters', arrangement: 'wall', roles: ['chamber'], every: 12, most: 2, set: 'engine' },
+      {
+        piece: 'hydroponics',
+        arrangement: 'wall',
+        farFirst: true,
+        roles: ['chamber'],
+        every: 8,
+        most: 1,
+        set: 'garden',
+      },
+      {
+        piece: 'cargoPod',
+        arrangement: 'corners',
+        roles: ['deadEnd'],
+        every: 5,
+        pieces: ['cargoPod', 'fuelCanisters', 'cargoPod'],
+      },
+    ],
+    dressings: [{ kind: 'hologram', roles: ['boss'], size: 3, density: 0.35, most: 1, color: '#5ad8ff' }],
   },
 
   /**

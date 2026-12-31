@@ -5,14 +5,13 @@ import {
   doorMirroredTo,
   doorRehung,
   doorTurnedRound,
-  hangsInWalls,
   hungAcross,
 } from '@axe/domain/map-editor/doors';
 import { doorHungIn, doorKindAt, hungIn, openedAt, roomBuilt, roomRestyled } from '@axe/domain/map-editor/room-making';
 import { roomStyleOf } from '@axe/domain/map-editor/room-styles';
 import { besideCell, builtOn, roomAt } from '@axe/domain/map-editor/rooms';
 import type { SceneThing } from '@axe/domain/map-editor/scene-things';
-import { bundledThing } from '@axe/domain/map-editor/thing-catalogue';
+import { bundledThing, isWallDoor } from '@axe/domain/map-editor/thing-catalogue';
 import { DOOR_KINDS, DOOR_MODELS } from '@axe/domain/tabletop/dungeon/furnishing-models';
 import { cellIndexOf } from '@axe/domain/tabletop/fog/cell-grid';
 import { GridType } from '@axe/domain/tabletop/game-table';
@@ -108,8 +107,10 @@ describe('doors', () => {
   it('hangs a door in a wall and a lid in none, though the lid opens and shuts as well', () => {
     const lid = bundledThing(placeableModelOf('prop_floorHatch')!, '床のハッチ');
     expect(lid.look).toMatchObject({ doorStyle: DoorStyle.LIFT, blocksClimb: false, blocksSight: false });
-    expect([HATCH, lid].map(hangsInWalls)).toEqual([true, false]);
+    expect([HATCH, lid].map(isWallDoor)).toEqual([true, false]);
     expect(doorKindOf(lid.look)).toBeNull();
+    const onFloor = { ...lid, id: 'lid', x: 7.5, y: 5.5 };
+    expect(builtOn([...room, onFloor], grid)).toEqual(builtOn(room, grid));
     expect(cellUnder({ x: 7.2, y: 3.9 }, grid)).toBe(across);
   });
 

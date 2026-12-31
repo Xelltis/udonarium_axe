@@ -4,6 +4,7 @@ import { DEFAULT_FUNCTION_SPEC } from '@axe/domain/tabletop/function-paint';
 import { openingStyleOf } from '@axe/domain/tabletop/opening-models';
 import { type PlaceableModel, placeableModelOf } from '@axe/domain/tabletop/placeable-models';
 import { DoorStyle, TerrainViewState } from '@axe/domain/tabletop/terrain';
+import { hangsInWall } from '@axe/domain/tabletop/wall-look';
 
 /** A thing in the hand, not set down yet: all of it but which it is and where it stands. */
 export type ThingInHand = Omit<SceneThing, 'id' | 'x' | 'y'>;
@@ -17,7 +18,8 @@ const BACKED: ReadonlySet<string> = new Set(
 prop_breadOven prop_bunkBed prop_canopyBed prop_chestWood prop_cupboard prop_desk prop_executiveDesk
 prop_fireplace prop_forge prop_goodsShelf prop_jukebox prop_ladder prop_lever prop_potionShelf prop_safe
 prop_shelfGoods prop_shrine prop_slotMachine prop_throneSigil prop_treasureChest prop_vendingMachine
-prop_wardrobe prop_weaponRack prop_writingDesk light_sconce`.split(/\s+/)
+prop_wardrobe prop_weaponRack prop_writingDesk prop_serverRacks prop_controlConsole prop_labBench prop_hydroponics
+prop_crewBunks prop_cryoPod prop_specimenTank light_sconce`.split(/\s+/)
 );
 
 /**
@@ -51,6 +53,11 @@ export function isWall({ width, depth, look }: Pick<SceneThing, 'width' | 'depth
   const model = look.model && (bundledMapModelName(look.model) ?? look.model);
   if (model) return WALL_MODEL.test(model);
   return look.blocksClimb && look.height >= 1 && Number.isInteger(width) && Number.isInteger(depth);
+}
+
+/** Whether a thing is a door hung in a wall, open or shut, and not a lid let into a floor. */
+export function isWallDoor({ look }: Pick<SceneThing, 'look'>): boolean {
+  return look.doorStyle !== DoorStyle.NONE && hangsInWall(look.height);
 }
 
 /** The cells of squares a thing standing square on them fills, as `col,row`. */
@@ -91,6 +98,9 @@ export function modelledLook(
   };
 }
 
+/** The models stood in as much as beside: a piece walks into one at the height of the floor, rather than round it or up onto it. */
+const WALKED_INTO: ReadonlySet<string> = new Set(['prop_transporter']);
+
 /** A bundled model as a thing to set down, called by a name: at its own size and in its own proportions. */
 export function bundledThing(model: PlaceableModel, name: string): ThingInHand {
   const across = Math.max(model.made.wide, model.made.deep);
@@ -101,7 +111,11 @@ export function bundledThing(model: PlaceableModel, name: string): ThingInHand {
     depth: model.made.deep * scale,
     turn: 0,
     lift: 0,
-    look: { ...look, doorStyle: openingStyleOf(model.id) },
+    look: {
+      ...look,
+      doorStyle: openingStyleOf(model.id),
+      ...(WALKED_INTO.has(model.id) ? { passage: 'open' } : {}),
+    },
   };
 }
 

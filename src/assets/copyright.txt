@@ -21,6 +21,7 @@ Comment: 本プロジェクトで作成した素材です。作り方は次の�
  images/walls/wall_tower_*.webpとimages/walls/wall_sf_neon.webpは、本プロジェクトで描いた
  models/town/の外壁の部品を正面から写したもの。
  images/walls/wall_neon_bar.webpは、本プロジェクトで描いたmodels/dungeon/wall_neonBar.glbの壁の絵から切り出したもの。
+ images/walls/wall_ship_hull.webpも、同じくmodels/dungeon/wall_starship.glbの壁の絵から切り出したもの。
  images/walls/wall_bar_brick.webpとimages/tiles/bar_terrazzo.webpはAdobe Fireflyによる
  生成で、焼き込まれた照り返しと色むらを均し、繰り返しても継ぎ目が出ないよう切り出したもの。
  images/tiles/metal_grate.webpとimages/dungeon/*.webpは作図。ただし
@@ -183,6 +184,18 @@ Comment: 地面の床4種（草原・落ち葉の積もった森・踏み固め�
  ライセンスのページ https://docs.ambientcg.com/license/ が、ambientCGのすべての素材を
  CC0 1.0 Universalで提供すると示す。
 
+Files: images/tiles/ship_deck.webp images/tiles/hex_deck.webp images/tiles/grate_deck.webp
+ images/tiles/clean_floor.webp images/tiles/lunar_dust.webp images/tiles/red_desert.webp
+Copyright: 2026 SavageChieftain / Xelltis（割り付け・目地・灯り・配管・クレーター・風紋の絵）
+ ambientCG (ambientcg.com)（金属・コンクリート・砂・砂利の写真）
+License: MIT and CC0-1.0
+Comment: 宇宙と近未来の床6種（船の甲板・六角の床板・格子の通路・白い研究室の床・月の砂地・赤い砂漠）。割り付けと
+ 目地、灯る縁、格子の下の配管、クレーター、風紋は本プロジェクトで作成した（MIT）。肌は、ambientCGのMetal022・
+ Concrete034・Ground054・Ground103・Gravel022・Gravel043の色と高さの画像（1K-JPG）を縮めて色を寄せたもの（CC0）。
+ どれも8マスで一巡し、繰り返しても継ぎ目が出ない。
+ ライセンスのページ https://docs.ambientcg.com/license/ が、ambientCGのすべての素材を
+ CC0 1.0 Universalで提供すると示す。
+
 Files: images/tiles/asphalt_road.webp images/tiles/city_pavement.webp images/tiles/ward_tiles.webp
  images/tiles/office_carpet.webp images/tiles/home_planks.webp images/tiles/checker_tiles.webp
  images/tiles/fine_gravel.webp images/tiles/snow_field.webp images/tiles/sand_ripples.webp
@@ -253,7 +266,10 @@ Comment: ダンジョンの家具（木箱・スツール・事務机・賭博�
  まだらに混ぜたもの。大聖堂と地下墓地と溶岩の坑道と奈落の城の迷宮の物は、Blenderで陰と細かな凹凸を
  絵に焼き込んだもので、Rock023・Rock030・Rock048・Planks037A・Metal063から。鉱脈の結晶の色と光と、
  拷問台と吊り鎖の血の染み、床に彫って血を流した魔法陣の溝は本プロジェクトで作成した（MIT）。火薬の樽の導火線はFabric030、帯の赤い板と
- 炎の印は本プロジェクトで描いた（MIT）。宇宙船の扉4点は、形も、塗装・鋼・汚れ・縞・光る表示の絵も本プロジェクトで
+ 炎の印は本プロジェクトで描いた（MIT）。宇宙船の家具14点（冷凍睡眠
+ ポッド・操作卓・操縦席・ホログラムの卓・サーバーラック・動力炉・培養槽・貨物ポッド・燃料ボンベ・ロボットアーム・
+ 実験台・水耕栽培の棚・乗員の寝棚・船内端末）の土と布と革の肌は、Ground037・Ground048・Fabric030・Leather026から
+ （CC0）。ほかの塗装・鋼・画面の絵は本プロジェクトで描いた（MIT）。宇宙船の扉4点は、形も、塗装・鋼・汚れ・縞・光る表示の絵も本プロジェクトで
  作成し、Blenderで陰と細かな凹凸を焼き込んだもの（MIT）。排水管の口のぬめりと壁を伝う汚れの絵は本プロジェクトで
  描いた（MIT）。
  ネオン看板の絵記号、画面・リールの絵、缶や瓶のラベル、ルーレットの盤面、本の背表紙、魔法陣と
@@ -314,6 +330,8 @@ Comment: 地下の迷宮の壁の3Dモデル。大聖堂の壁（wall_cathedral.
  違法BAR(SF)の壁（wall_neonBar.glb）は、革張り・真鍮・漆喰・ポスター・落書き・ネオン看板・広告の画面と、それらに
  当たる光を本プロジェクトで描いたもの（MIT）。ポスターと画面の文字はNoto Sans CJK・Noto Serif CJK・URW Gothicで描いた。
  絵柄と文字は架空のもので、実在の店や作品の物ではない。
+ 宇宙船の壁（wall_starship.glb）は、装甲板・配管・画面・通気口・番号・縞と、灯る線と光線の檻を本プロジェクトで
+ 描いたもの（MIT）。番号の文字はNimbus Sansで描いた。
  洞窟（wall_cavern.glb）と氷窟（wall_iceCave.glb）の壁は、岩の塊と氷の柱を並べたもので、形と氷の絵は
  本プロジェクトで作成し、陰は形から計算して絵に描き込んだ（MIT）。
  石・板・鉄の絵は、ambientCGの素材の色と高さの画像を縮めて色を寄せ、石の形に切り分けて目地を

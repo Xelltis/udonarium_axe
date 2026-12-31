@@ -98,6 +98,12 @@ describe('the texture catalog', () => {
       'rocky_ground',
       'castle_flags',
       'great_hall',
+      'ship_deck',
+      'hex_deck',
+      'grate_deck',
+      'clean_floor',
+      'lunar_dust',
+      'red_desert',
     ]);
     expect(tileCellsOf('flagstone_worn')).toBe(8);
     expect(tileCellsOf('nope')).toBe(2);

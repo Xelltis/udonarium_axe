@@ -162,7 +162,7 @@ export function thinnedPoints(points: readonly number[], radius: number): number
 /** Grounds that go into one another out of doors, painted free of the cells unless asked otherwise; what is laid by hand keeps to them. */
 export const NATURAL_GROUNDS: ReadonlySet<string> = new Set<TextureId>([
   ...(['meadow', 'forest_litter', 'dirt_track', 'rocky_ground', 'marsh_ground'] as const),
-  ...(['snow_field', 'sand_ripples', 'fine_gravel'] as const),
+  ...(['snow_field', 'sand_ripples', 'fine_gravel', 'lunar_dust', 'red_desert'] as const),
   ...(['steppe', 'forest', 'desert', 'sand', 'gravel', 'packed_earth', 'black_soil', 'swamp_mud'] as const),
   ...(['rock', 'rock_moss', 'cave_floor', 'lava', 'lava_crust', 'ice', 'blue_ice', 'sea', 'shallows'] as const),
   ...(['poison_pool', 'blood_stone', 'slum_ground', 'rubble_floor'] as const),

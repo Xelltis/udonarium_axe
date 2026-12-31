@@ -1,7 +1,7 @@
 import type { TextureId } from '@axe/domain/media/texture-catalog';
 
 /** The kinds the floors a map is painted with are offered by, in the order they are. */
-export type FloorShelf = 'ground' | 'water' | 'stone' | 'indoor' | 'modern';
+export type FloorShelf = 'ground' | 'water' | 'stone' | 'indoor' | 'modern' | 'space';
 
 /** Every floor on the shelf it is offered on, the finest drawn first. */
 export const FLOOR_SHELVES: readonly (readonly [FloorShelf, readonly TextureId[]])[] = [
@@ -50,8 +50,14 @@ export const FLOOR_SHELVES: readonly (readonly [FloorShelf, readonly TextureId[]
         'sidewalk',
         'concrete_floor',
       ] as const),
-      ...(['warehouse_floor', 'rooftop', 'tar_roof', 'metal_grate', 'neon_floor', 'sf_road'] as const),
-      ...(['sf_walkway', 'sf_rooftop'] as const),
+      ...(['warehouse_floor', 'rooftop', 'tar_roof', 'metal_grate', 'neon_floor'] as const),
+    ],
+  ],
+  [
+    'space',
+    [
+      ...(['ship_deck', 'hex_deck', 'grate_deck', 'clean_floor', 'lunar_dust', 'red_desert'] as const),
+      ...(['sf_road', 'sf_walkway', 'sf_rooftop'] as const),
     ],
   ],
 ];

@@ -9,7 +9,7 @@ import { storeyOf } from '@axe/domain/tabletop/storeys/storey-tag';
 import { DoorStyle } from '@axe/domain/tabletop/terrain';
 import { forEachCellUnder, terrainBoxOf } from '@axe/domain/tabletop/terrain-box';
 import { blockFootprintOf } from '@axe/domain/tabletop/terrain-footprint';
-import { type WallGap, wallLookOf } from '@axe/domain/tabletop/wall-look';
+import { hangsInWall, type WallGap, wallLookOf } from '@axe/domain/tabletop/wall-look';
 import type { TableWorldModel, TableWorldModelGap } from '@axe/domain/tabletop/world/table-models';
 import { type JoinableBlock, type WallJoinCell, wallJoinsOf } from '@axe/domain/tabletop/world/wall-joins';
 
@@ -29,11 +29,13 @@ const ON_CELLS_PX = 1;
 
 /**
  * What a block fills a gap left in a wall with, a door or an arch walked under, or null for one that is wall, as a
- * secret door is until it is opened.
+ * secret door is until it is opened, or a lid in the floor, which is in no wall at all.
  */
 export function gapLookOf(terrain: DrawnBlock): WallGap | null {
   const look = wallLookOf(terrain.wallLook);
-  if (terrain.isDoor) return look === 'secret' && !terrain.isDoorOpen ? null : 'door';
+  if (terrain.isDoor) {
+    return hangsInWall(terrain.height) && (look !== 'secret' || terrain.isDoorOpen) ? 'door' : null;
+  }
   return look === 'arch' ? 'arch' : null;
 }
 

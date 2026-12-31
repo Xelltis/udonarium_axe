@@ -191,6 +191,20 @@ const FURNISHING: readonly Row[] = [
   ['prop_hangingChains', 0.958, 0.431, 2.16, 0.96, true, false],
   ['prop_bloodSigil', 7.0, 7.0, 0.03, 7.0, false, false],
   ['prop_throneSigil', 5.0, 5.0, 0.03, 5.0, false, false],
+  ['prop_cryoPod', 1.01, 2.13, 0.835, 1, true, true],
+  ['prop_controlConsole', 2.516, 1.371, 1.08, 2.5, true, false],
+  ['prop_pilotSeat', 1, 1, 1.24, 1.24, true, false],
+  ['prop_holoTable', 1.6, 1.6, 1.52, 1.6, true, false],
+  ['prop_serverRacks', 1.25, 0.75, 1.894, 1.25, true, true],
+  ['prop_reactorCore', 2, 2.027, 2.23, 2, true, true],
+  ['prop_specimenTank', 0.9, 0.957, 2.009, 0.96, true, false],
+  ['prop_cargoPod', 1, 1.033, 0.87, 1, true, false],
+  ['prop_fuelCanisters', 1.15, 0.6, 1.56, 1.15, true, false],
+  ['prop_robotArm', 1, 1.4, 1.66, 1.4, true, false],
+  ['prop_labBench', 1.8, 0.85, 1.32, 1.8, true, false],
+  ['prop_hydroponics', 1.85, 0.65, 1.742, 1.85, true, false],
+  ['prop_crewBunks', 1.15, 2, 1.78, 2, true, false],
+  ['prop_shipTerminal', 0.62, 0.553, 1.362, 0.62, true, false],
 ];
 
 /**

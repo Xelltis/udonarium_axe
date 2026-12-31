@@ -2,7 +2,7 @@ import { computed, inject, Injectable, signal } from '@angular/core';
 import { TRANSLATE_FN } from '@axe/application/i18n/translate.token';
 import { DungeonBuildService } from '@axe/application/tabletop/dungeon-build.service';
 import { clamp } from '@axe/core/util/clamp';
-import { doorTurnedRound, isDoor } from '@axe/domain/map-editor/doors';
+import { doorTurnedRound } from '@axe/domain/map-editor/doors';
 import { type Fitter, roomBared, roomFitted } from '@axe/domain/map-editor/room-fitting';
 import {
   hasRoomFloor,
@@ -51,7 +51,7 @@ import {
 } from '@axe/domain/map-editor/rooms';
 import { newId } from '@axe/domain/map-editor/scene';
 import type { SceneThing } from '@axe/domain/map-editor/scene-things';
-import { bundledNameOf } from '@axe/domain/map-editor/thing-catalogue';
+import { bundledNameOf, isWallDoor } from '@axe/domain/map-editor/thing-catalogue';
 import type { MapSpot } from '@axe/domain/map-editor/thing-hands';
 import {
   DUNGEON_PROP_ASSET_URLS,
@@ -514,7 +514,7 @@ export class MapEditorRooms {
   /** Hangs the door at the cell of wall picked the other way round, for it to open to the other side. */
   turnDoorRound(): void {
     const door = this.pickedThing();
-    if (!door || !isDoor(door)) return;
+    if (!door || !isWallDoor(door)) return;
     this.write(this.things().map((thing) => (thing === door ? doorTurnedRound(door) : thing)));
   }
 

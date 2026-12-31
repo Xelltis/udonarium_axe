@@ -1,5 +1,5 @@
 import type { SceneThing } from '@axe/domain/map-editor/scene-things';
-import { isWall } from '@axe/domain/map-editor/thing-catalogue';
+import { isWall, isWallDoor } from '@axe/domain/map-editor/thing-catalogue';
 import { isKitWall } from '@axe/domain/map-editor/thing-look';
 import { hexSideStepsAt, ORTHOGONAL_STEPS, SQUARE_STEPS_WITH_CORNERS } from '@axe/domain/tabletop/cell-steps';
 import {
@@ -11,7 +11,6 @@ import {
   type CellPoint,
 } from '@axe/domain/tabletop/fog/cell-grid';
 import { isFlatTopGrid, isHexGrid } from '@axe/domain/tabletop/hex-geometry';
-import { DoorStyle } from '@axe/domain/tabletop/terrain';
 
 /** What closes a cell off: a stretch of wall, a door in one, or an arch walked under. */
 export type BuiltKind = 'wall' | 'door' | 'arch';
@@ -43,7 +42,7 @@ export interface CellBox {
 
 /** The kind of thing a thing is among those that close a room off, or null for one that does not. */
 export function builtKindOf(thing: SceneThing): BuiltKind | null {
-  if (thing.look.doorStyle !== DoorStyle.NONE) return 'door';
+  if (isWallDoor(thing)) return 'door';
   if (thing.look.wallLook === 'arch') return 'arch';
   return isKitWall(thing) || isWall(thing) ? 'wall' : null;
 }

@@ -1,9 +1,8 @@
 import { besideCell, builtOn, cellsUnderThing } from '@axe/domain/map-editor/rooms';
 import type { SceneThing } from '@axe/domain/map-editor/scene-things';
-import { isWall } from '@axe/domain/map-editor/thing-catalogue';
+import { isWall, isWallDoor } from '@axe/domain/map-editor/thing-catalogue';
 import { isJoinedWall } from '@axe/domain/map-editor/thing-look';
 import { type CellGrid, cellIndexOf, type CellPoint } from '@axe/domain/tabletop/fog/cell-grid';
-import { DoorStyle } from '@axe/domain/tabletop/terrain';
 import { standsAlone, wallLookOf } from '@axe/domain/tabletop/wall-look';
 import { hidesWhatIsBehind, LOW_WALL_CELLS, type LowWalls, nearWallsOf } from '@axe/domain/tabletop/world/near-walls';
 
@@ -57,7 +56,7 @@ export function sceneLowWallsOf(
   let hasKit = false;
   for (const thing of things) {
     const isKit = isJoinedWall(thing);
-    const isDoor = thing.look.doorStyle !== DoorStyle.NONE;
+    const isDoor = isWallDoor(thing);
     if (!isDoor && !isKit && !isWall(thing)) continue;
     const look = wallLookOf(thing.look.wallLook);
     const cells = cellsUnderThing(thing, grid);

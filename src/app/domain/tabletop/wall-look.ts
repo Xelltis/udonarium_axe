@@ -14,6 +14,14 @@ export type WallGap = 'door' | Extract<WallLook, 'arch'>;
 /** The looks that stand in the way as any wall does, but are seen and shot through. */
 export const WALL_LOOKS_SEEN_THROUGH: readonly WallLook[] = ['window', 'grate', 'ruin', 'stump', 'arch'];
 
+/** The least height of a door hung in a wall, in cells: what opens and shuts lower than that is a lid let into a floor. */
+const LEAST_DOOR = 0.5;
+
+/** Whether what opens and shuts is a door in a wall, by how tall it stands in cells, for the walls beside it to run up to. */
+export function hangsInWall(height: number): boolean {
+  return height >= LEAST_DOOR;
+}
+
 /** How high a pier that broke off still stands, of the height of the walls. */
 export const STUMP_HEIGHT_SHARE = 0.5;
 

@@ -1,10 +1,10 @@
 import { computed, inject, Injectable, signal } from '@angular/core';
-import { cellUnder, doorRehung, hangsInWalls, isDoor } from '@axe/domain/map-editor/doors';
+import { cellUnder, doorRehung } from '@axe/domain/map-editor/doors';
 import { doorHungIn, hungIn } from '@axe/domain/map-editor/room-making';
 import { builtOn } from '@axe/domain/map-editor/rooms';
 import { newId } from '@axe/domain/map-editor/scene';
 import type { SceneThing } from '@axe/domain/map-editor/scene-things';
-import { cellsFilledBy, isWall, type ThingInHand } from '@axe/domain/map-editor/thing-catalogue';
+import { cellsFilledBy, isWall, isWallDoor, type ThingInHand } from '@axe/domain/map-editor/thing-catalogue';
 import {
   copied,
   type MapSpot,
@@ -144,7 +144,7 @@ export class MapEditorThings {
     this.swapping.set(false);
     this.change((things) =>
       things.map((one) => {
-        if (isDoor(one) && isDoor(thing) && hangsInWalls(thing)) return doorRehung(one, thing.look);
+        if (isWallDoor(one) && isWallDoor(thing)) return doorRehung(one, thing.look);
         const {
           look: { locked },
           ...was
@@ -169,7 +169,7 @@ export class MapEditorThings {
 
   /** The cell of what is built there a door held at a point would hang in; null for anything else, or over bare ground. */
   private doorwayAt(thing: Pick<SceneThing, 'look'>, at: MapSpot, free: boolean): number | null {
-    if (free || !hangsInWalls(thing)) return null;
+    if (free || !isWallDoor(thing)) return null;
     const cell = cellUnder(at, this.grid());
     return this.built().has(cell) ? cell : null;
   }
