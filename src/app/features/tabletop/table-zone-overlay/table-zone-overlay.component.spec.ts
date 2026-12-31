@@ -73,7 +73,7 @@ describe('TableZoneOverlayComponent', () => {
     await fixture.whenStable();
     const laid = () => TestBed.inject(FloorCanvasesService).all();
     expect(laid()).toHaveLength(1);
-    expect(laid()[0].heightPx).toBeGreaterThan(2 * GRID);
+    expect([laid()[0].heightPx > 2 * GRID, laid()[0].isLevel]).toEqual([true, true]);
 
     TestBed.inject(StoreyViewService).choice.set(1);
     await fixture.whenStable();

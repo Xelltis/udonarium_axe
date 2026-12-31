@@ -197,6 +197,14 @@ export class StoreyViewService {
     return (storey > 1 && this.floors()?.storeys.get(storey)?.topPx) || 0;
   }
 
+  /**
+   * Where what is marked on the floor of a storey lies, so far over it: over the ground as it is shaped, or level over the
+   * floor of one built on that.
+   */
+  floorOf(storey: number, overPx: number): { readonly heightPx: number; readonly isLevel?: boolean } {
+    return storey > 1 ? { heightPx: this.floorPxOf(storey) + overPx, isLevel: true } : { heightPx: overPx };
+  }
+
   /** The blocks of the storey a thing stands on. */
   builtAround(piece: TabletopObject, terrains: readonly Terrain[]): readonly Terrain[] {
     return this.floors() ? onStorey(terrains, this.storeyOf(piece)) : terrains;

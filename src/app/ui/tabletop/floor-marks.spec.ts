@@ -62,11 +62,13 @@ describe('the marks laid on the floor of a table drawn on a canvas', () => {
       { heightPx: 4, marks: [ring] },
       { heightPx: 0, marks: [way] },
       { heightPx: 4, marks: [way] },
+      { heightPx: 4, isLevel: true, marks: [way] },
     ]);
 
-    expect(layers.map((layer) => [layer.heightPx, layer.marks.length])).toEqual([
-      [0, 1],
-      [4, 2],
+    expect(layers.map((layer) => [layer.heightPx, layer.isLevel, layer.marks.length])).toEqual([
+      [0, undefined, 1],
+      [4, undefined, 2],
+      [4, true, 1],
     ]);
   });
 

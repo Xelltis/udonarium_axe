@@ -63,7 +63,7 @@ export class TableZoneOverlayComponent {
   constructor() {
     layFloorMarks('zones', () =>
       this.onStoreys().map(({ storey, model }) => ({
-        heightPx: Z_OFFSET_RANGE_PX + this.storeys.floorPxOf(storey),
+        ...this.storeys.floorOf(storey, Z_OFFSET_RANGE_PX),
         marks: zoneFloorMarksOf(model, this.ringPx()),
       }))
     );

@@ -8,6 +8,8 @@ import {
   MoveInterruptService,
   WaitingMove,
 } from '@axe/application/tabletop/move-interrupt.service';
+import { StoreyViewService } from '@axe/application/tabletop/storey-view.service';
+import { GameCharacter } from '@axe/domain/character/game-character';
 import { InterruptPromptComponent } from '@axe/features/tabletop/interrupt-prompt/interrupt-prompt.component';
 import { TableInterruptOverlayComponent } from '@axe/features/tabletop/interrupt-prompt/table-interrupt-overlay.component';
 import { TEST_PROVIDERS } from '@axe/testing/test-providers';
@@ -94,6 +96,7 @@ describe('the interrupt band and overlay', () => {
   it('lets the reader pick a piece, step in or let the move by', async () => {
     offer.set({
       id: 'move',
+      mover: 'friend',
       moverName: '味方',
       path: [
         { x: 0, y: 0 },
@@ -116,6 +119,7 @@ describe('the interrupt band and overlay', () => {
   it('marks a piece in a zone, and asks which zone to pull into where pieces of two stop the move', async () => {
     offer.set({
       id: 'move',
+      mover: 'friend',
       moverName: '味方',
       path: [
         { x: 0, y: 0 },
@@ -140,6 +144,7 @@ describe('the interrupt band and overlay', () => {
   it('asks nothing about zones where one or none is open to the pieces chosen', async () => {
     offer.set({
       id: 'move',
+      mover: 'friend',
       moverName: '味方',
       path: [
         { x: 0, y: 0 },
@@ -157,6 +162,7 @@ describe('the interrupt band and overlay', () => {
     waiting.set({ id: 'move', deadline: Date.now() + 9000, waitingFor: 1 });
     offer.set({
       id: 'move',
+      mover: 'friend',
       moverName: '味方',
       path: [
         { x: 0, y: 0 },
@@ -173,6 +179,7 @@ describe('the interrupt band and overlay', () => {
   it('lights the stretch the chosen pieces reach, and marks the point', async () => {
     offer.set({
       id: 'move',
+      mover: 'friend',
       moverName: '味方',
       path: [
         { x: 0, y: 0 },
@@ -191,5 +198,25 @@ describe('the interrupt band and overlay', () => {
         .all()
         .map((laid) => laid.id)
     ).toEqual(['interrupts-0']);
+  });
+
+  it('lights it on the floor of the storey the piece on its way is on', async () => {
+    vi.spyOn(TestBed.inject(StoreyViewService), 'storeyOf').mockReturnValue(2);
+    vi.spyOn(TestBed.inject(StoreyViewService), 'floorPxOf').mockReturnValue(100);
+    const mover = GameCharacter.create('味方', 1, '');
+    offer.set({
+      ...{ id: 'move', mover: mover.identifier, moverName: '味方' },
+      path: [
+        { x: 0, y: 0 },
+        { x: 100, y: 0 },
+      ],
+      pieces: [{ id: 'foe', name: '敵', spans: [{ from: 20, to: 80 }], zones: [], member: false }],
+    });
+    const fixture = TestBed.createComponent(TableInterruptOverlayComponent);
+    await fixture.whenStable();
+
+    const [laid] = TestBed.inject(FloorCanvasesService).all();
+    expect([laid.heightPx > 100, laid.isLevel]).toEqual([true, true]);
+    mover.destroy();
   });
 });

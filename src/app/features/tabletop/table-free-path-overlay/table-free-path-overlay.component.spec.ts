@@ -1,6 +1,7 @@
 import { TestBed } from '@angular/core/testing';
 import { FloorCanvasesService } from '@axe/application/tabletop/floor-canvases.service';
 import { FreeMovePlanService } from '@axe/application/tabletop/free-move-plan.service';
+import { VisionService } from '@axe/application/tabletop/vision.service';
 import { ObjectStore } from '@axe/core/sync/object-store';
 import { GameCharacter } from '@axe/domain/character/game-character';
 import { DataElement } from '@axe/domain/data/data-element';
@@ -9,6 +10,7 @@ import { PeerCursor } from '@axe/domain/peer/peer-cursor';
 import { GameTable, GridType } from '@axe/domain/tabletop/game-table';
 import { TableFreePathOverlayComponent } from '@axe/features/tabletop/table-free-path-overlay/table-free-path-overlay.component';
 import { TEST_PROVIDERS } from '@axe/testing/test-providers';
+import { layUpperFloor } from '@axe/testing/upper-storey';
 
 const GRID = 50;
 
@@ -59,6 +61,29 @@ describe('TableFreePathOverlayComponent', () => {
     const [laid] = TestBed.inject(FloorCanvasesService).all();
     expect(laid.id).toBe('free-paths-0');
     expect(laid.box.x).toBeLessThan(125);
+  });
+
+  it('draws each way on the floor of the storey its piece is on', async () => {
+    layUpperFloor(table, { col: 0, row: 0, width: 10, height: 10 });
+    const [mine, theirs] = [pieceAt(2, 2, 4), pieceAt(2, 4, 4)];
+    mine.posZ = 2 * GRID;
+    const other = new PeerCursor('other-cursor');
+    other.initialize();
+    other.movingCharacterIdentifier = theirs.identifier;
+    other.movingTableIdentifier = table.identifier;
+    other.movingPoints = '125,225 225,225';
+    const plan = TestBed.inject(FreeMovePlanService);
+    plan.begin(mine);
+    plan.lookAt(4.5 * GRID, 2.5 * GRID);
+    vi.spyOn(TestBed.inject(VisionService), 'isTokenInView').mockReturnValue(true);
+    const fixture = TestBed.createComponent(TableFreePathOverlayComponent);
+    await fixture.whenStable();
+
+    const laid = TestBed.inject(FloorCanvasesService).all();
+    expect(laid.map(({ heightPx, isLevel }) => [heightPx > 2 * GRID, isLevel === true])).toEqual([
+      [true, true],
+      [false, false],
+    ]);
   });
 
   it('draws the way another peer is drawing for a piece on this table', async () => {
