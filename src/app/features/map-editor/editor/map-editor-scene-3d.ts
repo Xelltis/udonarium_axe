@@ -121,7 +121,7 @@ export class MapEditorScene3d {
   /** What the walls among the things fill, rather than all of their cells. */
   readonly wallBodies = computed(() => {
     this.state.sceneTick();
-    return wallBodiesOf(wallPlanOf(this.walls(), this.state.current.gridType).cells);
+    return wallBodiesOf(wallPlanOf(this.walls(), this.state.current.gridType));
   });
 
   /** The map as a table would be drawn with it, with what stands on the table besides. */

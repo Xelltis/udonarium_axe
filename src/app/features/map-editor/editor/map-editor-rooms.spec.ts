@@ -1,11 +1,11 @@
 import { TestBed } from '@angular/core/testing';
 import { doorKindAt } from '@axe/domain/map-editor/room-making';
 import { ROOM_STYLES } from '@axe/domain/map-editor/room-styles';
-import { besideCell } from '@axe/domain/map-editor/rooms';
 import type { CellLayer, FillStyle } from '@axe/domain/map-editor/scene';
 import { groundLiftOfThing, sceneGroundOf } from '@axe/domain/map-editor/scene-world';
 import { bundledThing } from '@axe/domain/map-editor/thing-catalogue';
 import { floorsUnderWalls } from '@axe/domain/map-editor/wall-floors';
+import { besideCell } from '@axe/domain/tabletop/cell-sides';
 import { cellCenterOf, cellIndexOf } from '@axe/domain/tabletop/fog/cell-grid';
 import { GridType } from '@axe/domain/tabletop/game-table';
 import { placeableModelOf } from '@axe/domain/tabletop/placeable-models';

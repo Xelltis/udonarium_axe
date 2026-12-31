@@ -222,6 +222,11 @@ const FURNISHING: readonly Row[] = [
   ['prop_ballCart', 1, 0.7, 0.77, 1, true, false],
   ['prop_grandPiano', 1.2, 2, 1.36, 2, true, false],
   ['prop_handWash', 2, 0.746, 1, 2, true, false],
+  ['prop_cannon', 1.183, 2.026, 0.9, 2.03, true, false],
+  ['prop_hammock', 1.98, 0.62, 1.42, 1.98, true, false],
+  ['prop_sternBench', 2, 0.501, 0.72, 2, true, false],
+  ['prop_chartTable', 1.7, 1.75, 0.74, 1.75, true, false],
+  ['prop_netsBarrels', 1.158, 1.195, 0.68, 1.2, true, false],
 ];
 
 /**
@@ -270,6 +275,7 @@ const SETTLEMENT: readonly Row[] = [
   ['school_wall', 1, 1, 1, 1, true, true],
   ['clay_fence', 1, 1, 1.36, 1, true, true],
   ['bamboo_fence', 1, 1, 0.8, 1, true, false],
+  ['ship_wall', 1, 1, 1, 1, true, true],
 ];
 
 /** What stands on the roofs of a town; its buildings are built of their facades, not painted cell by cell. */
@@ -393,7 +399,7 @@ export function placeableModelIconUrl(id: string): string | null {
 const CAPPED: ReadonlySet<string> = new Set([
   ...DUNGEON_KIT_IDS,
   ...['timber_frame_wall', 'stone_room_wall', 'log_wall', 'plank_wall', 'hide_wall'],
-  ...['plaster_wall', 'shoji_wall', 'school_wall', 'clay_fence', 'bamboo_fence'],
+  ...['plaster_wall', 'shoji_wall', 'school_wall', 'clay_fence', 'bamboo_fence', 'ship_wall'],
 ]);
 
 /** Where the top of the stone or the wood of walls that join is served from, which they are filled with on a map; null for any other name. */

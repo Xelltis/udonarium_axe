@@ -1,7 +1,8 @@
 import type { SceneThing } from '@axe/domain/map-editor/scene-things';
-import { isWall, isWallDoor } from '@axe/domain/map-editor/thing-catalogue';
+import { bundledNameOf, isWall, isWallDoor } from '@axe/domain/map-editor/thing-catalogue';
 import { isKitWall } from '@axe/domain/map-editor/thing-look';
-import { hexSideStepsAt, ORTHOGONAL_STEPS, SQUARE_STEPS_WITH_CORNERS } from '@axe/domain/tabletop/cell-steps';
+import { besideCell } from '@axe/domain/tabletop/cell-sides';
+import { SQUARE_STEPS_WITH_CORNERS } from '@axe/domain/tabletop/cell-steps';
 import {
   cellCenterOf,
   cellColRow,
@@ -9,9 +10,10 @@ import {
   cellIndexAt,
   cellIndexOf,
   type CellPoint,
-  cellPolygonOf,
 } from '@axe/domain/tabletop/fog/cell-grid';
 import { isFlatTopGrid, isHexGrid } from '@axe/domain/tabletop/hex-geometry';
+import { type WallLines, wallLinesOf } from '@axe/domain/tabletop/wall-line';
+import { STRAIGHT_WALLS } from '@axe/domain/tabletop/wall-look';
 
 /** What closes a cell off: a stretch of wall, a door in one, or an arch walked under. */
 export type BuiltKind = 'wall' | 'door' | 'arch';
@@ -78,41 +80,6 @@ export function builtOn(things: readonly SceneThing[], grid: CellGrid): Map<numb
     }
   }
   return built;
-}
-
-/** The cells sharing a side with a cell, -1 for each way that leaves the board. */
-export function besideCell(grid: CellGrid, cell: number): number[] {
-  const { col, row } = cellColRow(grid, cell);
-  const steps = isHexGrid(grid.type) ? hexSideStepsAt(isFlatTopGrid(grid.type), col, row) : ORTHOGONAL_STEPS;
-  return steps.map(([dx, dy]) => cellIndexOf(grid, col + dx, row + dy));
-}
-
-/**
- * The cells beside a cell, in the order of its sides, clockwise from the one after the first corner of its outline; less
- * than nought for one off the board.
- */
-export function cellsBySide(grid: CellGrid, cell: number): number[] {
-  const beside = besideCell(grid, cell);
-  if (!isHexGrid(grid.type)) return beside;
-  const outline = cellPolygonOf(grid, cell);
-  const middle = cellCenterOf(grid, cell);
-  const { col, row } = cellColRow(grid, cell);
-  const steps = hexSideStepsAt(isFlatTopGrid(grid.type), col, row);
-  const wayTo = (x: number, y: number) => Math.atan2(y - middle.y, x - middle.x);
-  // Every other column or row lies half a cell on, told as the cells of a board that goes on past its edge.
-  const far = { ...grid, cols: grid.cols + 4, rows: grid.rows + 4 };
-  const lift = { col: col + 2, row: row + 2 };
-  const from = cellCenterOf(far, cellIndexOf(far, lift.col, lift.row));
-  const ways = steps.map(([dx, dy]) => {
-    const { x, y } = cellCenterOf(far, cellIndexOf(far, lift.col + dx, lift.row + dy));
-    return Math.atan2(y - from.y, x - from.x);
-  });
-  return outline.map((corner, at) => {
-    const next = outline[(at + 1) % outline.length];
-    const way = wayTo((corner.x + next.x) / 2, (corner.y + next.y) / 2);
-    const off = ways.map((one) => Math.abs(Math.atan2(Math.sin(one - way), Math.cos(one - way))));
-    return beside[off.indexOf(Math.min(...off))];
-  });
 }
 
 /** The cells round a cell, those at its corners among them on squares. */
@@ -229,7 +196,7 @@ export function cellsInBox({ col, row, width, height }: CellBox, grid: CellGrid)
  * The cells round the edge of a rectangle, and those inside it. A corner of hexes that closes nothing off, with the
  * cells on either side of it next to one another already, is left out: a wall there would only stand in a clump.
  */
-export function cellsOfBox(box: CellBox, grid: CellGrid): { edge: number[]; inside: number[] } {
+export function cellsOfBox(box: CellBox, grid: CellGrid, wall = ''): { edge: number[]; inside: number[] } {
   const edge: number[] = [];
   const inside: number[] = [];
   for (let dy = 0; dy < box.height; dy++) {
@@ -240,7 +207,7 @@ export function cellsOfBox(box: CellBox, grid: CellGrid): { edge: number[]; insi
       (isEdge ? edge : inside).push(cell);
     }
   }
-  if (!isHexGrid(grid.type) || inside.length < 1) return { edge, inside };
+  if (!isHexGrid(grid.type) || inside.length < 1 || STRAIGHT_WALLS.has(bundledNameOf(wall))) return { edge, inside };
   const [round, floor] = [new Set(edge), new Set(inside)];
   const isSpare = (cell: number) => {
     const near = aroundCell(grid, cell);
@@ -252,14 +219,30 @@ export function cellsOfBox(box: CellBox, grid: CellGrid): { edge: number[]; insi
   return { edge: edge.filter((cell) => !isSpare(cell)), inside };
 }
 
+const linesFound = new WeakMap<BuiltCells, WallLines>();
+
+/** How the walls built on the cells of a map run (see {@link wallLinesOf}). */
+export function wallLinesIn(built: BuiltCells, grid: CellGrid): WallLines {
+  const found = linesFound.get(built);
+  if (found) return found;
+  const lines = wallLinesOf(grid, (cell) => {
+    const held = built.get(cell);
+    return held && (held.kind === 'wall' ? bundledNameOf(held.thing.look.model) : '');
+  });
+  linesFound.set(built, lines);
+  return lines;
+}
+
 /** The way a wall runs through a cell, in degrees clockwise from east, from 0 up to 180. */
 export function wayThrough(built: BuiltCells, grid: CellGrid, cell: number): number {
-  const at = cellCenterOf(grid, cell);
+  const lines = wallLinesIn(built, grid);
+  const [middle, at] = [cellCenterOf(grid, cell), lines.middleOf(cell)];
   const ways = new Map<number, number>();
   besideCell(grid, cell).forEach((beside) => {
-    if (beside < 0 || !built.has(beside)) return;
+    if (beside < 0 || !lines.joins(cell, beside)) return;
     const to = cellCenterOf(grid, beside);
-    const deg = Math.round((Math.atan2(to.y - at.y, to.x - at.x) * 180) / Math.PI);
+    const side = { x: (middle.x + to.x) / 2, y: (middle.y + to.y) / 2 };
+    const deg = Math.round((Math.atan2(side.y - at.y, side.x - at.x) * 180) / Math.PI);
     const way = ((deg % 180) + 180) % 180;
     ways.set(way, (ways.get(way) ?? 0) + 1);
   });

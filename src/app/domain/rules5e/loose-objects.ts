@@ -114,6 +114,8 @@ const LOOSE: Readonly<Partial<Record<string, LooseMade>>> = {
   vaultingBox: medium,
   ballCart: mediumOnLegs,
   zataku: largeOnLegs,
+  chartTable: largeOnLegs,
+  netsBarrels: medium,
   shoeLockers: large,
   grandPiano: largeOnLegs,
   containerRed: large,

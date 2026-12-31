@@ -1,7 +1,7 @@
 import { sameList } from '@axe/core/util/same-list';
 import { cellCenter } from '@axe/domain/map-editor/grid-cells';
 import { raisedCellsOf } from '@axe/domain/map-editor/raised-floor';
-import { aroundCell, builtOn, cornersPast } from '@axe/domain/map-editor/rooms';
+import { aroundCell, builtOn, cornersPast, wallLinesIn } from '@axe/domain/map-editor/rooms';
 import {
   cellKey,
   type CellLayer,
@@ -18,8 +18,9 @@ import { type Stairwell, wellsOverGround, wellsOverStairs } from '@axe/domain/ma
 import { isWall } from '@axe/domain/map-editor/thing-catalogue';
 import type { MapSpot } from '@axe/domain/map-editor/thing-hands';
 import { isJoinedWall, wallDressed } from '@axe/domain/map-editor/thing-look';
-import { footingsOf } from '@axe/domain/map-editor/wall-floors';
-import { cellsLookedTo, outlinesOfCorners, WITHIN_WALLS } from '@axe/domain/map-editor/wall-sides';
+import { footingsOf, meetingIn } from '@axe/domain/map-editor/wall-floors';
+import { outlinesOfCorners } from '@axe/domain/map-editor/wall-sides';
+import { cellsLookedTo, WITHIN_WALLS } from '@axe/domain/tabletop/cell-sides';
 import { cutOut } from '@axe/domain/tabletop/convex-outline';
 import { mergeMaskToRects } from '@axe/domain/tabletop/dungeon/rect-merge';
 import {
@@ -351,11 +352,14 @@ function trimmedToWalls(
   const trimmed = new Map<number, readonly (readonly MapSpot[])[]>();
   if (!isHexGrid(grid.type)) return trimmed;
   const built = builtOn(walls, grid);
+  const lines = wallLinesIn(built, grid);
   for (const cell of floor) {
     if (!built.has(cell)) continue;
-    const looks = cellsLookedTo(cell, built, grid);
+    const looks = cellsLookedTo(cell, lines, grid);
     const within = [...looks.keys()].filter((corner) => looks[corner] === WITHIN_WALLS || floor.has(looks[corner]));
-    if (within.length > 0 && within.length < looks.length) trimmed.set(cell, outlinesOfCorners(cell, within, grid));
+    if (within.length > 0 && within.length < looks.length) {
+      trimmed.set(cell, outlinesOfCorners(cell, within, grid, meetingIn(cell, lines, grid).meet));
+    }
   }
   return trimmed;
 }

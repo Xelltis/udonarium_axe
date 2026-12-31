@@ -62,8 +62,8 @@ describe('wallPlanOf()', () => {
   });
 
   it('fills no more of a cell than its stone, and lets what stands beside it be taken', () => {
-    const { cells } = wallPlanOf([wall(1.5, 0.5), wall(2.5, 0.5)], GridType.SQUARE);
-    const [hub, arm] = wallBodiesOf(cells).get('1.5,0.5')!;
+    const plan = wallPlanOf([wall(1.5, 0.5), wall(2.5, 0.5)], GridType.SQUARE);
+    const [hub, arm] = wallBodiesOf(plan).get('1.5,0.5')!;
     expect(hub).toEqual({ x: 1.5, y: 0.5, width: 0.4, depth: 0.4, turn: 0 });
     expect(arm).toEqual({ x: 1.75, y: 0.5, width: 0.5, depth: 0.4, turn: 0 });
   });

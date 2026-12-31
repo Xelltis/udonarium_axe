@@ -1,4 +1,5 @@
-import { cellGridOf, cellIndexOf } from '@axe/domain/tabletop/fog/cell-grid';
+import { cellsOfBox } from '@axe/domain/map-editor/rooms';
+import { cellCenterOf, cellGridOf, cellIndexOf } from '@axe/domain/tabletop/fog/cell-grid';
 import { GridType } from '@axe/domain/tabletop/grid-type';
 import type { WallLook } from '@axe/domain/tabletop/wall-look';
 import { type JoinableBlock, joinsStanding, wallJoinsOf } from '@axe/domain/tabletop/world/wall-joins';
@@ -165,6 +166,74 @@ describe('wallJoinsOf()', () => {
     // A wall that comes to it from the side ends the run there.
     const crossed = wallJoinsOf(grid, [...blocks, wall('aside', [at(2, 2)])]);
     expect(crossed.get('rest')!.map((cell) => cell.along)).toEqual([undefined, 1]);
+  });
+
+  describe('of a wall drawn otherwise out of doors', () => {
+    /** A house of two rooms with a wall between them, and a stretch of wall that runs out from it. */
+    const house = (model: string) => {
+      const round: number[] = [];
+      for (let col = 0; col < 5; col++) for (let row = 0; row < 5; row++) round.push(at(col, row));
+      const open = new Set([at(1, 1), at(1, 2), at(1, 3), at(3, 1), at(3, 2), at(3, 3)]);
+      return wallJoinsOf(grid, [
+        wall(
+          'house',
+          round.filter((cell) => !open.has(cell)),
+          model
+        ),
+        wall('out', [at(5, 2)], model),
+      ]);
+    };
+    const armAt = (model: string, owner: string, col: number, row: number, deg: number) => {
+      const [x, y] = [25 + col * 50, 25 + row * 50];
+      const cell = house(model)
+        .get(owner)!
+        .find((one) => one.x === x && one.y === y)!;
+      return cell.arms.find((arm) => arm.deg === deg)!;
+    };
+
+    it('tells of each arm on which of its hands a room lies', () => {
+      // Along the wall to the north, to the east: the room is on the right, and out of doors on the left.
+      expect(armAt('ship_wall', 'house', 1, 0, 0).indoors).toEqual([false, true]);
+      expect(armAt('ship_wall', 'house', 1, 0, 180).indoors).toEqual([true, false]);
+      expect(armAt('ship_wall', 'house', 2, 2, 90).indoors).toEqual([true, true]);
+      expect(armAt('ship_wall', 'out', 5, 2, 180).indoors).toEqual([false, false]);
+      expect(armAt('ship_wall', 'house', 0, 0, 0).indoors).toEqual([false, true]);
+    });
+
+    it('keeps what a cell of it wears to that cell, and tells nothing of the kind of any other wall', () => {
+      const run = (model: string) =>
+        wallJoinsOf(grid, [
+          wall('plain', [at(0, 1), at(2, 1)], model),
+          { ...wall('lit', [at(1, 1)], model), look: 'window' },
+        ]);
+      const ship = run('ship_wall');
+      expect(ship.get('lit')![0].wears).toBe('window');
+      expect(ship.get('plain')!.map(({ wears }) => wears)).toEqual(['', '']);
+      expect([...ship.values()].flat().flatMap(({ arms }) => arms.map(({ look }) => look))).toEqual(
+        Array.from({ length: 4 }, () => undefined)
+      );
+      const plain = run('timber_frame_wall');
+      expect(plain.get('plain')![0]).toEqual({
+        x: 25,
+        y: 75,
+        arms: [{ deg: 0, lengthPx: 25, look: 'window', lookOf: 'lit' }],
+      });
+    });
+
+    it('tells it on hexes, by the corner of the cell either hand lies at', () => {
+      const hexes = cellGridOf(9, 9, 50, GridType.HEX_VERTICAL);
+      const { edge } = cellsOfBox({ col: 1, row: 1, width: 7, height: 7 }, hexes);
+      const joins = wallJoinsOf(hexes, [{ owner: 'round', model: 'izba_wall', gap: null, cells: edge }]);
+      const middle = cellCenterOf(hexes, cellIndexOf(hexes, 4, 4));
+      const arms = joins.get('round')!.flatMap(({ x, y, arms: own }) => own.map((arm) => ({ x, y, arm })));
+      expect(arms.length).toBeGreaterThan(30);
+      for (const { x, y, arm } of arms) {
+        const turn = (arm.deg * Math.PI) / 180;
+        // Which hand the middle of the room lies on.
+        const toRight = Math.cos(turn) * (middle.y - y) - Math.sin(turn) * (middle.x - x) > 0;
+        expect(arm.indoors).toEqual([!toRight, toRight]);
+      }
+    });
   });
 
   it.each(['pier', 'stump'] as const)('stands a %s alone, reaching out to nothing and reached by nothing', (look) => {

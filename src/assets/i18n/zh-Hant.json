@@ -271,7 +271,9 @@
       "black_pebbles": "黑色卵石",
       "garden_gutter": "緣石與卵石溝",
       "shrine_paving": "參道石板",
-      "door_wicket": "竹編柴扉"
+      "door_wicket": "竹編柴扉",
+      "ship_planks": "船甲板",
+      "door_cabin": "船艙門"
     },
     "reorder": {
       "toTop": "移到最上面",
@@ -4477,7 +4479,13 @@
           "ballCart": "球車",
           "grandPiano": "平台鋼琴",
           "handWash": "洗手台",
-          "panel": "襖隔間"
+          "panel": "襖隔間",
+          "cannon": "艦砲",
+          "hammock": "吊床",
+          "sternBench": "船尾窗座",
+          "chartTable": "海圖桌",
+          "netsBarrels": "木桶與漁網",
+          "port": "砲門"
         },
         "summary": {
           "title": "地下城概要",
@@ -4582,7 +4590,8 @@
           "door_fusuma": "襖門",
           "door_classroom": "教室推拉門",
           "door_lattice": "格子門",
-          "door_wicket": "竹編柴扉"
+          "door_wicket": "竹編柴扉",
+          "door_cabin": "船艙門"
         },
         "kind": {
           "battlefield": "戰場",
@@ -7654,7 +7663,13 @@
         "model_prop_chozuya": "手水舍",
         "model_prop_haiden": "拜殿",
         "model_clay_fence": "瓦頂土牆",
-        "model_bamboo_fence": "四目竹籬"
+        "model_bamboo_fence": "四目竹籬",
+        "model_prop_cannon": "艦砲",
+        "model_prop_hammock": "吊床",
+        "model_prop_sternBench": "船尾窗座",
+        "model_prop_chartTable": "海圖桌",
+        "model_prop_netsBarrels": "木桶與漁網",
+        "model_ship_wall": "船舷壁板"
       },
       "shelf": {
         "search": "搜尋素材",
@@ -7716,7 +7731,8 @@
         "of_camp": "野營·旅行",
         "of_tree": "樹木",
         "of_wafu": "和風",
-        "of_school": "學校·操場"
+        "of_school": "學校·操場",
+        "of_sea": "船與海"
       },
       "floors": {
         "of_all": "全部",
@@ -7962,7 +7978,13 @@
         "kind_music": "音樂教室",
         "kind_doorway": "出入口",
         "kind_gymStore": "體育器材室",
-        "opening_panel": "襖"
+        "opening_panel": "襖",
+        "opening_port": "砲門",
+        "style_sailingShip": "帆船",
+        "kind_captain": "船長室",
+        "kind_gunDeck": "火砲甲板",
+        "kind_berth": "船員艙",
+        "kind_hold": "貨艙"
       },
       "soft": {
         "title": "塗繪方式",

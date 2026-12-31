@@ -66,6 +66,8 @@ export interface SoftStroke {
 export interface SplitFloor {
   readonly corners: readonly number[];
   readonly fill: FillStyle | null;
+  /** Where in the cell the walls that part it meet, in cells, for one where that is not in its middle. */
+  readonly meet?: { readonly x: number; readonly y: number };
 }
 
 export interface CellLayer extends BaseLayer {

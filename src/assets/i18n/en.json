@@ -271,7 +271,9 @@
       "black_pebbles": "Black pebbles",
       "garden_gutter": "Kerb and pebble gutter",
       "shrine_paving": "Shrine approach paving",
-      "door_wicket": "Bamboo wicket gate"
+      "door_wicket": "Bamboo wicket gate",
+      "ship_planks": "Ship's deck",
+      "door_cabin": "Cabin door"
     },
     "reorder": {
       "toTop": "Move to the top",
@@ -4477,7 +4479,13 @@
           "ballCart": "Ball cart",
           "grandPiano": "Grand piano",
           "handWash": "Hand-washing sinks",
-          "panel": "Fusuma partition"
+          "panel": "Fusuma partition",
+          "cannon": "Ship's cannon",
+          "hammock": "Hammock",
+          "sternBench": "Stern window seat",
+          "chartTable": "Chart table",
+          "netsBarrels": "Barrels and nets",
+          "port": "Gun port"
         },
         "summary": {
           "title": "Dungeon notes",
@@ -4582,7 +4590,8 @@
           "door_fusuma": "Fusuma doors",
           "door_classroom": "Classroom doors",
           "door_lattice": "Lattice doors",
-          "door_wicket": "Bamboo wicket gate"
+          "door_wicket": "Bamboo wicket gate",
+          "door_cabin": "Cabin door"
         },
         "kind": {
           "battlefield": "Battlefield",
@@ -7654,7 +7663,13 @@
         "model_prop_chozuya": "Shrine wash pavilion",
         "model_prop_haiden": "Shrine hall",
         "model_clay_fence": "Clay wall with a tiled top",
-        "model_bamboo_fence": "Open bamboo fence"
+        "model_bamboo_fence": "Open bamboo fence",
+        "model_prop_cannon": "Ship's cannon",
+        "model_prop_hammock": "Hammock",
+        "model_prop_sternBench": "Stern window seat",
+        "model_prop_chartTable": "Chart table",
+        "model_prop_netsBarrels": "Barrels and nets",
+        "model_ship_wall": "Ship's side"
       },
       "shelf": {
         "search": "Search the shelf",
@@ -7716,7 +7731,8 @@
         "of_camp": "Camp, travel",
         "of_tree": "Trees",
         "of_wafu": "Japanese",
-        "of_school": "School and yard"
+        "of_school": "School and yard",
+        "of_sea": "Ships and sea"
       },
       "floors": {
         "of_all": "All",
@@ -7962,7 +7978,13 @@
         "kind_music": "Music room",
         "kind_doorway": "Entrance hall",
         "kind_gymStore": "Gym storeroom",
-        "opening_panel": "Fusuma"
+        "opening_panel": "Fusuma",
+        "opening_port": "Gun port",
+        "style_sailingShip": "Sailing ship",
+        "kind_captain": "Captain's cabin",
+        "kind_gunDeck": "Gun deck",
+        "kind_berth": "Crew quarters",
+        "kind_hold": "Hold"
       },
       "soft": {
         "title": "How to paint",

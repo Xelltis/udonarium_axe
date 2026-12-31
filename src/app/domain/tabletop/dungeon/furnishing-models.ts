@@ -136,6 +136,12 @@ export const FURNISHING_MODEL_IDS = [
   'door_classroom',
   'door_lattice',
   'door_wicket',
+  'prop_cannon',
+  'prop_hammock',
+  'prop_sternBench',
+  'prop_chartTable',
+  'prop_netsBarrels',
+  'door_cabin',
 ] as const;
 
 export type FurnishingModelId = (typeof FURNISHING_MODEL_IDS)[number];
@@ -200,6 +206,7 @@ export const DOOR_MODELS: Readonly<Partial<Record<DungeonPropId, FurnishingModel
   door_classroom: 'door_classroom',
   door_lattice: 'door_lattice',
   door_wicket: 'door_wicket',
+  door_cabin: 'door_cabin',
 };
 
 /**
@@ -227,6 +234,7 @@ export const DOOR_KINDS = [
   'door_classroom',
   'door_lattice',
   'door_wicket',
+  'door_cabin',
 ] as const;
 
 export type DoorKind = (typeof DOOR_KINDS)[number];
@@ -253,6 +261,7 @@ export const DOOR_KIND_STYLES: Readonly<Record<DoorKind, DungeonDoorStyle>> = {
   door_classroom: 'slide',
   door_lattice: 'slide',
   door_wicket: 'swing',
+  door_cabin: 'swing',
 };
 
 /**

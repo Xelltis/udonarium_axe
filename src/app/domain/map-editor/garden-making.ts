@@ -1,19 +1,13 @@
 import { seededRandom } from '@axe/core/util/seeded-random';
 import { doorAcross } from '@axe/domain/map-editor/doors';
 import { wallsOver } from '@axe/domain/map-editor/room-making';
-import {
-  aroundCell,
-  besideCell,
-  type BuiltCells,
-  type CellBox,
-  cellsOfBox,
-  roomAt,
-} from '@axe/domain/map-editor/rooms';
+import { aroundCell, type BuiltCells, type CellBox, cellsOfBox, roomAt } from '@axe/domain/map-editor/rooms';
 import type { FillStyle } from '@axe/domain/map-editor/scene';
 import type { SceneThing } from '@axe/domain/map-editor/scene-things';
 import { bundledThing, type ThingInHand } from '@axe/domain/map-editor/thing-catalogue';
 import { type MapSpot, wholeTurn } from '@axe/domain/map-editor/thing-hands';
 import type { TextureId } from '@axe/domain/media/texture-catalog';
+import { besideCell } from '@axe/domain/tabletop/cell-sides';
 import { type Side, SIDE_STEPS, SIDES, TURN_TO_FACE } from '@axe/domain/tabletop/cell-steps';
 import { cellCenterOf, cellColRow, type CellGrid, cellIndexOf } from '@axe/domain/tabletop/fog/cell-grid';
 import { isHexGrid } from '@axe/domain/tabletop/hex-geometry';

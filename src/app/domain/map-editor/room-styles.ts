@@ -1,3 +1,4 @@
+import type { AtWindows } from '@axe/domain/map-editor/room-sills';
 import type { TextureId, WallTextureId } from '@axe/domain/media/texture-catalog';
 import type { DungeonPropId } from '@axe/domain/media/texture-catalog';
 import {
@@ -16,6 +17,7 @@ import { type DungeonKitId, dungeonKitPictureUrl } from '@axe/domain/tabletop/du
 import type { FurnishingPlan } from '@axe/domain/tabletop/dungeon/room-furnishing';
 import type { MapLighting } from '@axe/domain/tabletop/map-blocks';
 import { placeableModelIconUrl } from '@axe/domain/tabletop/placeable-models';
+import type { WallLook } from '@axe/domain/tabletop/wall-look';
 
 /** What a room of a style may be: the part it plays, and which of the kinds of room kept for that part. */
 export interface RoomKind {
@@ -23,6 +25,13 @@ export interface RoomKind {
   readonly role: DungeonRoomRoleValue;
   readonly set?: string;
   readonly labelKey: string;
+}
+
+/** What is let into the walls of a room that looks out: which look, whether in every other cell, and whether along both the sides of it, as those of a ship are. */
+export interface Openings {
+  readonly look: WallLook;
+  readonly isApart?: boolean;
+  readonly isAlongBoth?: boolean;
 }
 
 /** How a room is built and what it is furnished with. */
@@ -46,6 +55,10 @@ export interface RoomStyle {
   readonly outerDoor?: Pick<RoomStyle, 'door' | 'doorStyle' | 'hangsOwnDoors'>;
   /** The kinds of its rooms that look out, by windows in the wall across from the one they are come into by. */
   readonly windowed?: readonly string[];
+  /** What is let into those walls for a kind of its rooms, where not windows along the one that looks out. */
+  readonly openings?: Readonly<Record<string, Openings>>;
+  /** What stands at the windows of a kind of its rooms. */
+  readonly atWindows?: Readonly<Record<string, AtWindows>>;
   /** How tall its walls stand, in cells. */
   readonly height: number;
   readonly door: DungeonPropId;
@@ -176,6 +189,29 @@ const SCHOOL_PLANS: readonly FurnishingPlan[] = [
   { piece: 'crate', arrangement: 'corners', roles: [DeadEnd], every: 14, set: 'gymStore' },
 ];
 
+/** What there is aboard a ship: a cabin for whoever commands her, the deck her guns are fought from, where her crew sleeps, and her hold. */
+const SHIP_PLANS: readonly FurnishingPlan[] = [
+  { piece: 'chartTable', arrangement: 'centre', roles: [Hall], every: 0, set: 'captain' },
+  { piece: 'bed', arrangement: 'wall', farFirst: true, roles: [Hall], every: 60, most: 1, set: 'captain' },
+  { piece: 'chestWood', arrangement: 'wall', roles: [Hall], every: 40, most: 1, set: 'captain' },
+  {
+    piece: 'netsBarrels',
+    arrangement: 'corners',
+    roles: [Hall],
+    every: 30,
+    set: 'gunDeck',
+    pieces: ['barrel', 'crate'],
+  },
+  { piece: 'powderKeg', arrangement: 'scatter', roles: [Hall], every: 30, set: 'gunDeck' },
+  { piece: 'hammock', arrangement: 'scatter', roles: [Chamber], every: 6, set: 'berth' },
+  { piece: 'chestWood', arrangement: 'wall', roles: [Chamber], every: 20, most: 2, set: 'berth' },
+  {
+    ...{ piece: 'netsBarrels', arrangement: 'corners', roles: [DeadEnd], every: 4, set: 'hold' },
+    pieces: ['netsBarrels', 'barrel', 'crate', 'barrel', 'flourSacks'],
+  },
+  { piece: 'crate', arrangement: 'scatter', roles: [DeadEnd], every: 14, set: 'hold' },
+];
+
 /** The kinds of room a dwelling of today or of a village keeps for each part, and what they are furnished with. */
 type Dwelling = Pick<RoomStyle, 'id' | 'wall' | 'face' | 'floor'> &
   Partial<RoomStyle> &
@@ -231,6 +267,15 @@ export const ROOM_STYLES: readonly RoomStyle[] = [
     outerDoor: { door: 'door_steel', doorStyle: 'swing', hangsOwnDoors: true },
     lighting: { wall: ['fluorescent'], open: [], colors: ['#f4f7ff'] },
     roomSets: { hall: ['classroom', 'science'], chamber: ['music', 'doorway'], deadEnd: ['gymStore'] },
+  }),
+  dwelling({
+    ...{ id: 'sailingShip', wall: 'ship_wall', face: 'wall_timber', floor: 'ship_planks', height: 1.5 },
+    windowed: ['captain', 'gunDeck'],
+    openings: { gunDeck: { look: 'port', isApart: true, isAlongBoth: true } },
+    atWindows: { captain: { piece: 'sternBench', looksOut: false }, gunDeck: { piece: 'cannon', looksOut: true } },
+    ...{ door: 'door_cabin', doorStyle: 'swing', plans: SHIP_PLANS },
+    lighting: { wall: ['lantern'], open: [] },
+    roomSets: { hall: ['captain', 'gunDeck'], chamber: ['berth'], deadEnd: ['hold'] },
   }),
 ];
 

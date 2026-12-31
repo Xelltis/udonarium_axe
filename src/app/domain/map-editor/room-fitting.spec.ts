@@ -10,8 +10,8 @@ import { placeableModelOf } from '@axe/domain/tabletop/placeable-models';
 import { roomBuilder } from '@axe/testing/room-builder';
 
 describe('the styles rooms are built in', () => {
-  it('has every place built of a kit, four houses and a school, each with rooms of several kinds, named each once', () => {
-    expect(ROOM_STYLES).toHaveLength(23);
+  it('has every place built of a kit, four houses, a school and a ship, each with rooms of several kinds, named each once', () => {
+    expect(ROOM_STYLES).toHaveLength(24);
     expect(new Set(ROOM_STYLES.map(({ id }) => id)).size).toBe(ROOM_STYLES.length);
     for (const { id, kinds } of ROOM_STYLES) {
       expect([id, kinds.length >= 3]).toEqual([id, true]);
@@ -47,7 +47,8 @@ describe.each(CASES)('fitting out a room of $id on a grid of kind $gridType', ({
       expect(ids.size).toBe(added.length);
       for (const thing of added.filter(({ lift }) => lift === 0)) {
         const under = cellsUnderThing({ ...thing, turn: 0 }, grid);
-        expect(under.some((cell) => room.cells.has(cell))).toBe(true);
+        // What is built in under a window stands within the cells of the wall, which is thinner than they are.
+        expect(under.some((cell) => room.cells.has(cell) || room.border.has(cell))).toBe(true);
       }
       expect(
         roomAt(

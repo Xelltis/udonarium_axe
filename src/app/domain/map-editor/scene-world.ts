@@ -85,7 +85,7 @@ export function sceneGroundOf(scene: GroundedScene): GroundSurface {
     const grid = cellGridOf(scene.cols, scene.rows, scene.cellPx, scene.gridType);
     const under = [...floorsUnderWalls(scene, grid)].map(([cell, floors]) => [
       cell,
-      floors.map(({ corners, rise }) => [corners, rise]),
+      floors.map(({ corners, rise, meet }) => [corners, rise, meet]),
     ]);
     shapedBy.push([scene.cols, scene.rows, scene.gridType, ...raised, JSON.stringify(under)].join());
   }

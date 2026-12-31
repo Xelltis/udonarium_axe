@@ -1,8 +1,8 @@
-import { cellsBySide } from '@axe/domain/map-editor/rooms';
 import type { MapScene } from '@axe/domain/map-editor/scene';
 import type { SceneThing } from '@axe/domain/map-editor/scene-things';
 import { bundledNameOf, bundledThing } from '@axe/domain/map-editor/thing-catalogue';
 import { builtOnScene, floorsUnderWalls, type WallFloor } from '@axe/domain/map-editor/wall-floors';
+import { cellsBySide } from '@axe/domain/tabletop/cell-sides';
 import { cellCenterOf, cellGridOf, cellIndexAt } from '@axe/domain/tabletop/fog/cell-grid';
 import { placeableModelOf } from '@axe/domain/tabletop/placeable-models';
 

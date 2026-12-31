@@ -1,7 +1,10 @@
+import { bundledMapModelName } from '@axe/core/storage/bundled-models';
+import { besideCell, type BuiltOver, cellsBySide, cellsLookedTo, OFF_BOARD } from '@axe/domain/tabletop/cell-sides';
 import { hexSideStepsAt, ORTHOGONAL_STEPS } from '@axe/domain/tabletop/cell-steps';
 import { cellCenterOf, cellColRow, type CellGrid, cellIndexOf } from '@axe/domain/tabletop/fog/cell-grid';
 import { isFlatTopGrid, isHexGrid } from '@axe/domain/tabletop/hex-geometry';
-import { standsAlone, type WallGap, type WallLook } from '@axe/domain/tabletop/wall-look';
+import { wallLinesOf } from '@axe/domain/tabletop/wall-line';
+import { SIDED_WALLS, standsAlone, type WallGap, type WallLook } from '@axe/domain/tabletop/wall-look';
 
 /**
  * A block a wall may be joined to: the cells it stands on, the model it is drawn as, what it fills a gap
@@ -19,7 +22,7 @@ export interface JoinableBlock {
 }
 
 /**
- * One way a cell of wall reaches out from its middle: the way it turns to, in degrees clockwise from
+ * One way a cell of wall reaches out from where its walls meet: the way it turns to, in degrees clockwise from
  * east, and how far, in table pixels; which of a door and an arch drawn as the same model it reaches out
  * to, where not to wall nor to a door of some other make, which the wall runs right up to;
  * and the look the stretch of wall it is half of wears, which is that of the cell at either end, with the
@@ -31,6 +34,11 @@ export interface WallArm {
   readonly gap?: WallGap;
   readonly look?: WallLook;
   readonly lookOf?: string;
+  /**
+   * Whether a room lies on its left, and on its right, seen out along it from the middle of its cell; told of the walls
+   * alone that are drawn otherwise out of doors (see `SIDED_WALLS`).
+   */
+  readonly indoors?: readonly [left: boolean, right: boolean];
   /** Where it stands, for one that stands as the wall beside it does and not as its own (see {@link joinsStanding}). */
   readonly stands?: WallSpan;
 }
@@ -42,7 +50,7 @@ export interface WallSpan {
 }
 
 /**
- * One cell of a block drawn as a joined wall: its middle, in table pixels, the arms it reaches out with, and
+ * One cell of a block drawn as a joined wall: where its walls meet, in table pixels, the arms it reaches out with, and
  * for stone standing alone in it, which reaches out with none, the look it wears.
  */
 export interface WallJoinCell {
@@ -55,18 +63,20 @@ export interface WallJoinCell {
    * counted from one: what a kit puts up a post by that is not in every cell (see `WallKit.posts`).
    */
   readonly along?: number;
+  /** What it wears itself, empty for plain wall, for one of a wall that keeps that to each cell (see `SIDED_WALLS`). */
+  readonly wears?: WallLook | '';
 }
 
 /** How finely the way an arm turns is kept, so that a scene worked out again compares the same. */
 const DEG_PLACES = 1000;
 
 /**
- * How each block drawn as a wall reaches out to the walls beside it: from the middle of every cell it
- * stands on, an arm to each side of the cell where a block drawn as the same model stands, or a door,
+ * How each block drawn as a wall reaches out to the walls beside it: from where they meet in every cell it
+ * stands on (see `wallLinesOf`), an arm to each side of the cell where a block drawn as the same model stands, or a door,
  * as far as the side, so that its runs meet at their corners and at their junctions and run on into
  * the doors hung in them, on squares and on hexes alike, each cell's arms in the order they turn to
  * from east. A block that reaches out to nothing is left out, as are the doors, which are drawn as
- * they hang. A pier stands alone, whole or broken off, reaching out to nothing and reached by nothing.
+ * they hang, but for those in a wall that runs past the middle of their cell, told where it does with no arms. A pier stands alone, whole or broken off, reaching out to nothing and reached by nothing.
  * Walls of one storey of a building reach out to none of another, over or under them.
  */
 export function wallJoinsOf(grid: CellGrid, blocks: readonly JoinableBlock[]): Map<string, WallJoinCell[]> {
@@ -91,46 +101,99 @@ function joinsOnStorey(grid: CellGrid, blocks: readonly JoinableBlock[]): Map<st
     byCell.get(cell)?.find((block) => !block.gap && block.model === model && block.look);
   const hex = isHexGrid(grid.type);
   const flatTop = isFlatTopGrid(grid.type);
+  const lines = wallLinesOf(grid, (cell) => {
+    const beside = byCell.get(cell)?.filter(({ look }) => !standsAlone(look));
+    if (!beside?.length) return undefined;
+    const wall = beside.find(({ gap }) => !gap);
+    return wall ? (bundledMapModelName(wall.model) ?? wall.model) : '';
+  });
+  /** Where a door or an arch over one cell stands where the wall it is in runs otherwise than through the middle of that; null for any other. */
+  const hungInLine = ({ cells: [cell, ...more] }: JoinableBlock): WallJoinCell | null => {
+    if (more.length > 0 || !lines.isStraight(cell)) return null;
+    const [middle, meet] = [cellCenterOf(grid, cell), lines.middleOf(cell)];
+    return meet.x === middle.x && meet.y === middle.y ? null : { x: meet.x, y: meet.y, arms: [] };
+  };
+  let outside: ReadonlySet<number> | null = null;
+  const roomsBeside = (cell: number): ((next: number) => readonly [boolean, boolean]) => {
+    const open = (outside ??= outOfDoors(grid, byCell));
+    const [beside, looks] = [cellsBySide(grid, cell), cellsLookedTo(cell, lines, grid)];
+    const isRoom = (look: number) => look !== OFF_BOARD && !open.has(look);
+    return (next) => {
+      const side = beside.indexOf(next);
+      return [isRoom(looks[side]), isRoom(looks[(side + 1) % looks.length])];
+    };
+  };
   for (const block of blocks) {
-    if (block.gap) continue;
+    if (block.gap) {
+      const hung = hungInLine(block);
+      if (hung) joins.set(block.owner, [hung]);
+      continue;
+    }
+    const isSided = SIDED_WALLS.has(bundledMapModelName(block.model) ?? block.model);
     const alone = standsAlone(block.look);
     let reaches = alone;
     const cells = block.cells.map((index): WallJoinCell => {
-      const middle = cellCenterOf(grid, index);
+      const [middle, meet] = [cellCenterOf(grid, index), lines.middleOf(index)];
       const { col, row } = cellColRow(grid, index);
       const arms: WallArm[] = [];
+      const roomsOf = isSided && !alone ? roomsBeside(index) : null;
       for (const [dx, dy] of hex ? hexSideStepsAt(flatTop, col, row) : ORTHOGONAL_STEPS) {
         const next = cellIndexOf(grid, col + dx, row + dy);
         if (next < 0 || alone) continue;
         const beside = byCell.get(next) ?? [];
         const wall = beside.some((other) => !other.gap && other.model === block.model && !standsAlone(other.look));
         const filling = wall ? undefined : beside.find((other) => other.gap);
-        if (!wall && !filling) continue;
+        if ((!wall && !filling) || !lines.joins(index, next)) continue;
         const gap = filling?.model === block.model ? filling.gap : null;
         const [own, other] = [dressedAt(index, block.model)?.look ?? null, dressedAt(next, block.model)];
-        const look = filling ? block.look : stretchLook(own, other?.look ?? null);
+        // One with sides keeps what it wears to its own cell, with nothing of it in the wall on either side.
+        const look = isSided ? null : filling ? block.look : stretchLook(own, other?.look ?? null);
         const lookOf = !filling && look && look !== own ? other?.owner : undefined;
-        const to = cellCenterOf(grid, next);
-        const deg = (Math.atan2(to.y - middle.y, to.x - middle.x) * 180) / Math.PI;
+        const past = cellCenterOf(grid, next);
+        const side = { x: (middle.x + past.x) / 2, y: (middle.y + past.y) / 2 };
+        const deg = (Math.atan2(side.y - meet.y, side.x - meet.x) * 180) / Math.PI;
         arms.push({
           deg: Math.round(((deg + 360) % 360) * DEG_PLACES) / DEG_PLACES,
-          lengthPx: Math.hypot(to.x - middle.x, to.y - middle.y) / 2,
+          lengthPx: Math.hypot(side.x - meet.x, side.y - meet.y),
           ...(gap ? { gap } : {}),
           ...(look ? { look } : {}),
           ...(lookOf ? { lookOf } : {}),
+          ...(roomsOf ? { indoors: roomsOf(next) } : {}),
         });
       }
       reaches ||= arms.length > 0;
-      const own = alone ? { look: block.look } : {};
-      return { x: middle.x, y: middle.y, arms: arms.sort((a, b) => a.deg - b.deg), ...own };
+      const own = alone ? { look: block.look } : isSided ? { wears: block.look ?? ('' as const) } : {};
+      return { x: meet.x, y: meet.y, arms: arms.sort((a, b) => a.deg - b.deg), ...own };
     });
     if (reaches) joins.set(block.owner, cells);
   }
   return withRunsCounted(joins);
 }
 
+/** The cells of a board that lie out of doors: those come to from its edge with nothing built between. */
+function outOfDoors(grid: CellGrid, built: BuiltOver): Set<number> {
+  const outside = new Set<number>();
+  const waiting: number[] = [];
+  const reach = (cell: number) => {
+    if (cell < 0 || built.has(cell) || outside.has(cell)) return;
+    outside.add(cell);
+    waiting.push(cell);
+  };
+  for (let col = 0; col < grid.cols; col++) [0, grid.rows - 1].forEach((row) => reach(cellIndexOf(grid, col, row)));
+  for (let row = 0; row < grid.rows; row++) [0, grid.cols - 1].forEach((col) => reach(cellIndexOf(grid, col, row)));
+  while (waiting.length > 0) besideCell(grid, waiting.pop()!).forEach(reach);
+  return outside;
+}
+
 /** How far off a straight line two arms may turn from one another, in degrees. */
 const STRAIGHT_WITHIN = 0.5;
+
+/** Whether a wall runs straight on through a cell, whatever else joins it there, by the arms it reaches out from it with. */
+export function runsStraight(arms: readonly Pick<WallArm, 'deg'>[]): boolean {
+  return arms.some((one, at) =>
+    arms.slice(at + 1).some((other) => Math.abs(other.deg - one.deg - 180) <= STRAIGHT_WITHIN)
+  );
+}
 
 /** The cells of walls, each that a straight run of one look goes on through told how far along the run it stands. */
 function withRunsCounted(joins: ReadonlyMap<string, WallJoinCell[]>): Map<string, WallJoinCell[]> {
@@ -138,9 +201,8 @@ function withRunsCounted(joins: ReadonlyMap<string, WallJoinCell[]>): Map<string
   // Where the run a cell stands in comes from, for each that it goes on through.
   const from = new Map<string, string>();
   for (const { x, y, arms } of [...joins.values()].flat()) {
-    if (arms.length !== 2 || !arms[0].look || arms[0].look !== arms[1].look) continue;
-    const [first, second] = arms;
-    if (Math.abs(second.deg - first.deg - 180) > STRAIGHT_WITHIN) continue;
+    if (arms.length !== 2 || !runsStraight(arms) || !arms[0].look || arms[0].look !== arms[1].look) continue;
+    const second = arms[1];
     const back = (second.deg * Math.PI) / 180;
     const reach = second.lengthPx * 2;
     from.set(spot(x, y), spot(x + Math.cos(back) * reach, y + Math.sin(back) * reach));

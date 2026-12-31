@@ -1,13 +1,17 @@
-import { type BuiltCells, builtOn, cellsBySide } from '@axe/domain/map-editor/rooms';
+import { type BuiltCells, builtOn, wallLinesIn } from '@axe/domain/map-editor/rooms';
 import { cellKey, type CellLayer, type FillStyle, type MapLayer, type MapScene } from '@axe/domain/map-editor/scene';
 import { bundledNameOf } from '@axe/domain/map-editor/thing-catalogue';
-import { cellsLookedTo, OFF_BOARD, WITHIN_WALLS } from '@axe/domain/map-editor/wall-sides';
+import type { MapSpot } from '@axe/domain/map-editor/thing-hands';
 import type { TextureId } from '@axe/domain/media/texture-catalog';
-import { cellColRow, type CellGrid } from '@axe/domain/tabletop/fog/cell-grid';
+import { cellsBySide, cellsLookedTo, OFF_BOARD, WITHIN_WALLS } from '@axe/domain/tabletop/cell-sides';
+import { cellCenterOf, cellColRow, type CellGrid } from '@axe/domain/tabletop/fog/cell-grid';
+import type { WallLines } from '@axe/domain/tabletop/wall-line';
 
 /** What lies under one side of a cell of wall: which corners of the cell it is of, and the floor there. */
 export interface WallFloor {
   readonly corners: readonly number[];
+  /** Where in the cell the walls that part it meet, in cells, for one where that is not in its middle. */
+  readonly meet?: MapSpot;
   /** What it is laid with; null for bare ground. */
   readonly fill: FillStyle | null;
   /** How far over the ground it is laid, on posts, in cells. */
@@ -80,6 +84,13 @@ function wallModelAt(cell: number, built: BuiltCells, grid: CellGrid): string {
   return wall === undefined ? '' : bundledNameOf(built.get(wall)!.thing.look.model);
 }
 
+/** Where the walls of a cell meet, told in cells, for one where that is not in its middle; nothing for any other. */
+export function meetingIn(cell: number, lines: WallLines, grid: CellGrid): Pick<WallFloor, 'meet'> {
+  const [at, middle] = [lines.middleOf(cell), cellCenterOf(grid, cell)];
+  if (at.x === middle.x && at.y === middle.y) return {};
+  return { meet: { x: at.x / grid.sizePx, y: at.y / grid.sizePx } };
+}
+
 /**
  * The floors under what is built on the cells of a map: the walls run down the middle of their cells, and each side of
  * one lies as the floor it looks to does, so that a floor runs right up to its walls and never out past them. Out of
@@ -90,13 +101,14 @@ export function floorsUnderWalls(scene: RoomedScene, grid: CellGrid): Map<number
   const layer = scene.layers.find(isOfRooms);
   if (!layer || !scene.things?.length) return under;
   const built = builtOnScene(scene, grid);
+  const lines = wallLinesIn(built, grid);
   const keyOf = (cell: number) => {
     const { col, row } = cellColRow(grid, cell);
     return cellKey(col, row);
   };
   for (const cell of built.keys()) {
-    const looks = cellsLookedTo(cell, built, grid);
-    const sides = looks.map((look): Omit<WallFloor, 'corners'> => {
+    const looks = cellsLookedTo(cell, lines, grid);
+    const sides = looks.map((look): Omit<WallFloor, 'corners' | 'meet'> => {
       if (look === WITHIN_WALLS) return { fill: layer.cells[keyOf(cell)] ?? null, rise: 0, looksTo: 'within' };
       const key = look === OFF_BOARD ? '' : keyOf(look);
       const fill = layer.cells[key] ?? null;
@@ -118,7 +130,7 @@ export function floorsUnderWalls(scene: RoomedScene, grid: CellGrid): Map<number
     });
     under.set(
       cell,
-      [...alike.values()].map((corners) => ({ ...told[corners[0]], corners }))
+      [...alike.values()].map((corners) => ({ ...told[corners[0]], corners, ...meetingIn(cell, lines, grid) }))
     );
   }
   return under;

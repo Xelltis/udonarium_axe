@@ -1,14 +1,7 @@
 import type { GroundedScene } from '@axe/domain/map-editor/raised-floor';
 import { type Builder, doorsAsWallsHave, keptOf, wallsOver } from '@axe/domain/map-editor/room-making';
 import type { RoomStyle } from '@axe/domain/map-editor/room-styles';
-import {
-  aroundCell,
-  besideCell,
-  type BuiltCells,
-  builtKindOf,
-  cellsBySide,
-  cellsUnderThing,
-} from '@axe/domain/map-editor/rooms';
+import { aroundCell, type BuiltCells, builtKindOf, cellsUnderThing } from '@axe/domain/map-editor/rooms';
 import type { SceneThing } from '@axe/domain/map-editor/scene-things';
 import { raisedUnder } from '@axe/domain/map-editor/scene-world';
 import { bundledNameOf } from '@axe/domain/map-editor/thing-catalogue';
@@ -21,6 +14,7 @@ import {
   ON_GROUND,
   type RoomedScene,
 } from '@axe/domain/map-editor/wall-floors';
+import { besideCell, cellsBySide } from '@axe/domain/tabletop/cell-sides';
 import type { DungeonRoomRoleValue } from '@axe/domain/tabletop/dungeon/dungeon-layout';
 import type { CellGrid } from '@axe/domain/tabletop/fog/cell-grid';
 import { isHexGrid } from '@axe/domain/tabletop/hex-geometry';

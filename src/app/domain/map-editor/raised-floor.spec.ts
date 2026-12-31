@@ -4,12 +4,13 @@ import { groundChangeOf, reliefLayerOf, sceneReliefChunks, sceneSpeaksForRelief 
 import { layRoomFloor, liftRoomFloor, moveRoomFloor, roomFloorOf } from '@axe/domain/map-editor/room-floor';
 import { roomBuilt } from '@axe/domain/map-editor/room-making';
 import { roomStyleOf } from '@axe/domain/map-editor/room-styles';
-import { besideCell, builtOn, cellsOfBox } from '@axe/domain/map-editor/rooms';
+import { builtOn, cellsOfBox } from '@axe/domain/map-editor/rooms';
 import { cellKey, createScene, type MapScene } from '@axe/domain/map-editor/scene';
 import { sceneGroundOf } from '@axe/domain/map-editor/scene-world';
 import { deserializeScene, serializeScene } from '@axe/domain/map-editor/serialize';
 import { gridOfScene } from '@axe/domain/map-editor/storeys';
 import type { MapSpot } from '@axe/domain/map-editor/thing-hands';
+import { besideCell } from '@axe/domain/tabletop/cell-sides';
 import { cellCenterOf, cellIndexOf } from '@axe/domain/tabletop/fog/cell-grid';
 import { GridType } from '@axe/domain/tabletop/game-table';
 import { FLAT_GROUND } from '@axe/domain/tabletop/ground/ground-surface';

@@ -52,7 +52,6 @@ import {
 } from '@axe/domain/map-editor/room-styles';
 import { windowsTurnedToGarden } from '@axe/domain/map-editor/room-windows';
 import {
-  besideCell,
   boxBetween,
   boxLeantOn,
   boxOfRoom,
@@ -79,6 +78,7 @@ import {
   WALL_TEXTURE_ASSET_URLS,
   WALL_TOP_TEXTURE,
 } from '@axe/domain/media/texture-catalog';
+import { besideCell } from '@axe/domain/tabletop/cell-sides';
 import type { DoorKind } from '@axe/domain/tabletop/dungeon/furnishing-models';
 import {
   cellCenterOf,
@@ -489,8 +489,8 @@ export class MapEditorRooms {
   }
 
   private build(box: CellBox): void {
-    const { inside, edge } = cellsOfBox(box, this.grid());
     const style = this.style();
+    const { inside, edge } = cellsOfBox(box, this.grid(), style.wall);
     const room = { cells: new Set(inside), border: new Set(edge) };
     this.remember(style);
     this.write(

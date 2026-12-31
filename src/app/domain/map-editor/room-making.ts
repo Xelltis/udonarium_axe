@@ -12,7 +12,6 @@ import {
 } from '@axe/domain/map-editor/doors';
 import { type RoomStyle, styleOfWall } from '@axe/domain/map-editor/room-styles';
 import {
-  besideCell,
   type BuiltCells,
   builtKindOf,
   builtOn,
@@ -28,6 +27,7 @@ import type { SceneThing, ThingLook } from '@axe/domain/map-editor/scene-things'
 import { bundledNameOf, type ThingInHand } from '@axe/domain/map-editor/thing-catalogue';
 import { mayWear, wallDressed } from '@axe/domain/map-editor/thing-look';
 import type { DungeonPropId, WallTextureId } from '@axe/domain/media/texture-catalog';
+import { besideCell } from '@axe/domain/tabletop/cell-sides';
 import type { DoorKind } from '@axe/domain/tabletop/dungeon/furnishing-models';
 import { mergeMaskToRects } from '@axe/domain/tabletop/dungeon/rect-merge';
 import { cellCenterOf, cellColRow, type CellGrid, cellIndexAt, cellIndexOf } from '@axe/domain/tabletop/fog/cell-grid';
@@ -37,7 +37,7 @@ import { TerrainViewState } from '@axe/domain/tabletop/terrain';
 import { type WallLook, wallLookOf } from '@axe/domain/tabletop/wall-look';
 
 /** What a cell of wall may be made: plain, seen through one way or another, a way through, or nothing at all. */
-export const OPENINGS = ['wall', 'window', 'panel', 'grate', 'ruin', 'door', 'arch', 'gap'] as const;
+export const OPENINGS = ['wall', 'window', 'port', 'panel', 'grate', 'ruin', 'door', 'arch', 'gap'] as const;
 
 export type Opening = (typeof OPENINGS)[number];
 
@@ -163,7 +163,7 @@ export function roomBuilt(
   height: number,
   builder: Builder
 ): SceneThing[] {
-  const { edge, inside } = cellsOfBox(box, builder.grid);
+  const { edge, inside } = cellsOfBox(box, builder.grid, style.wall);
   const cleared = withoutBuilt(things, new Set(inside), builder);
   const built = builtOn(cleared, builder.grid);
   const open = edge.filter((cell) => !built.has(cell));
@@ -210,7 +210,7 @@ export function openingAt(built: BuiltCells, cell: number): Opening | null {
   if (!held) return null;
   if (held.kind !== 'wall') return held.kind;
   const look = wallLookOf(held.thing.look.wallLook);
-  return look === 'window' || look === 'panel' || look === 'grate' || look === 'ruin' ? look : 'wall';
+  return look !== '' && (OPENINGS as readonly string[]).includes(look) ? (look as Opening) : 'wall';
 }
 
 /** How far the foot of what is built lies over the ground under it, an arch standing on the walls beside it. */

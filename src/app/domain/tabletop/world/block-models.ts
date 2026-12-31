@@ -99,7 +99,8 @@ export function joinableBlocksOf(terrains: readonly DrawnBlock[], grid: CellGrid
  * middles stand well inside it, none for a block turned off the grid's lines or not over their middle.
  */
 function narrowCellsOf(terrain: DrawnBlock, grid: CellGrid): number[] {
-  const step = isHexGrid(grid.type) ? 60 : 90;
+  // On hexes along the lines of them, or squarely across one, as a wall that runs straight goes.
+  const step = isHexGrid(grid.type) ? 30 : 90;
   if (terrain.rotate % step !== 0) return [];
   const box = terrainBoxOf(terrain, grid.sizePx);
   const cells: number[] = [];
@@ -152,6 +153,8 @@ export function blockModelOf(
   const box = terrainBoxOf(terrain, gridSize);
   const door = openDoorMotion(terrain, gridSize);
   const swung = doorSwungMiddle(terrain, gridSize, door);
+  // A door in a wall that runs past the middle of its cell is drawn where the wall runs.
+  const hung = gapLookOf(terrain) ? joined?.[0] : undefined;
   return {
     owner: terrain.identifier,
     kind,
@@ -159,8 +162,8 @@ export function blockModelOf(
     model,
     ...(motions ? { motions } : {}),
     foot: {
-      x: (box.minX + box.maxX) / 2,
-      y: (box.minY + box.maxY) / 2,
+      x: hung?.x ?? (box.minX + box.maxX) / 2,
+      y: hung?.y ?? (box.minY + box.maxY) / 2,
       z: terrain.posZ + groundLiftOfBlock(ground, gridSize, terrain),
     },
     footprintPx: Math.max(terrain.width, terrain.depth) * gridSize,
@@ -171,7 +174,7 @@ export function blockModelOf(
     pivotPx: 0,
     altitudePx: terrain.altitude * gridSize,
     walking: false,
-    ...(joined ? { joins: joined } : {}),
+    ...(joined && !hung ? { joins: joined } : {}),
     ...(terrain.doorStyle !== DoorStyle.NONE
       ? {
           door: {

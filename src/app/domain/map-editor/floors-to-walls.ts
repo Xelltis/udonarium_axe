@@ -1,9 +1,9 @@
-import { type BuiltCells, cellsBySide, cellsUnderThing } from '@axe/domain/map-editor/rooms';
+import { type BuiltCells, cellsUnderThing, wallLinesIn } from '@axe/domain/map-editor/rooms';
 import type { CellLayer, MapLayer } from '@axe/domain/map-editor/scene';
 import { cellKey, type MapScene, type SplitFloor } from '@axe/domain/map-editor/scene';
 import { isGardenWall } from '@axe/domain/map-editor/thing-look';
-import { builtOnScene, floorsUnderWalls, isOfRooms } from '@axe/domain/map-editor/wall-floors';
-import { cellsLookedTo } from '@axe/domain/map-editor/wall-sides';
+import { builtOnScene, floorsUnderWalls, isOfRooms, meetingIn } from '@axe/domain/map-editor/wall-floors';
+import { cellsBySide, cellsLookedTo } from '@axe/domain/tabletop/cell-sides';
 import { cellColRow, type CellGrid, cellGridOf } from '@axe/domain/tabletop/fog/cell-grid';
 
 /** What lay under the walls last, by the cell and what it was told by, for what has not changed to be the very same again. */
@@ -40,13 +40,14 @@ function gardensUnderWalls(layer: CellLayer, scene: MapScene, grid: CellGrid): M
     return fence ? [[cell, fence] as const] : [];
   });
   for (const [cell, fence] of gates) walls.set(cell, fence);
+  const lines = wallLinesIn(walls, grid);
   const isGround = (cell: number) => !walls.has(cell) && laidAt(cell) !== undefined;
   const under = new Map<number, readonly SplitFloor[]>();
   for (const cell of walls.keys()) {
     const fill = laidAt(cell);
     if (!fill) continue;
     const beside = cellsBySide(grid, cell);
-    const looks = cellsLookedTo(cell, walls, grid);
+    const looks = cellsLookedTo(cell, lines, grid);
     const isIn = looks.map((look, corner) =>
       [look, beside[corner], beside[(corner + beside.length - 1) % beside.length]].some(isGround)
     );
@@ -57,7 +58,7 @@ function gardensUnderWalls(layer: CellLayer, scene: MapScene, grid: CellGrid): M
     ];
     under.set(
       cell,
-      parts.filter(({ corners }) => corners.length > 0)
+      parts.filter(({ corners }) => corners.length > 0).map((part) => ({ ...part, ...meetingIn(cell, lines, grid) }))
     );
   }
   return under;
@@ -81,7 +82,7 @@ export function floorsToWalls(scene: MapScene): MapScene {
     for (const [cell, floors] of under) {
       const { col, row } = cellColRow(grid, cell);
       const key = cellKey(col, row);
-      const parts = floors.map(({ corners, fill }) => ({ corners, fill }));
+      const parts = floors.map(({ corners, fill, meet }) => ({ corners, fill, ...(meet ? { meet } : {}) }));
       const as = `${key}|${JSON.stringify(parts)}`;
       split[key] = toldLast.get(as) ?? parts;
       told.set(as, split[key]);

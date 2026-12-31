@@ -102,6 +102,7 @@ export const TEXTURE_IDS = [
   'black_pebbles',
   'garden_gutter',
   'shrine_paving',
+  'ship_planks',
 ] as const;
 
 export type TextureId = (typeof TEXTURE_IDS)[number];
@@ -163,6 +164,7 @@ const WIDE_TILES: readonly TextureId[] = [
   'black_pebbles',
   'garden_gutter',
   'shrine_paving',
+  'ship_planks',
 ];
 
 /**
@@ -269,6 +271,7 @@ export const TEXTURE_BASE_COLOR: Record<TextureId, string> = {
   black_pebbles: '#26272a',
   garden_gutter: '#434441',
   shrine_paving: '#787668',
+  ship_planks: '#4d3d2d',
 };
 
 /** Whether a stored value names one of the bundled floor textures. */
@@ -430,6 +433,7 @@ export function isPropOwnWallTextureId(value: string): boolean {
 
 export const DUNGEON_PROP_IDS = [
   'door_bulkhead',
+  'door_cabin',
   'door_classroom',
   'door_fusuma',
   'door_iris',
@@ -455,6 +459,7 @@ export const DUNGEON_PROP_ASSET_URLS: Record<DungeonPropId, string> = servedFrom
 
 export const DUNGEON_PROP_BASE_COLOR: Record<DungeonPropId, string> = {
   door_bulkhead: '#818285',
+  door_cabin: '#aa9d82',
   door_classroom: '#9f9278',
   door_fusuma: '#7c6f59',
   door_lattice: '#51402f',

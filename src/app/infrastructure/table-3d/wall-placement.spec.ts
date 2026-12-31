@@ -254,6 +254,74 @@ describe('a joined wall drawn out of a kit of many parts', () => {
     expect(postsIn(block({ joins: [cell(125, 75, arm(0, { look: 'panel' }))] }))).toEqual([125]);
   });
 
+  it('draws what is made for one side of a wall on that alone, out of doors on both where it stands by itself', () => {
+    const kit = kitOf(
+      { look: '', side: 'in', hand: 'l' },
+      { look: '', side: 'in', hand: 'r' },
+      { look: '', side: 'out', hand: 'l' },
+      { look: '', side: 'out', hand: 'r' }
+    );
+    const drawnFor = (indoors?: readonly [boolean, boolean]) =>
+      joinedPlacementsOf(block({ joins: [cell(125, 75, arm(0, indoors ? { indoors } : {}))] }), kit).map(
+        ({ length }) => length
+      );
+    expect(drawnFor([false, true])).toEqual([0, 1, 1, 0]);
+    expect(drawnFor([true, true])).toEqual([1, 1, 0, 0]);
+    const inner = { ...kit, parts: [...kit.parts!, ...kitOf({ look: '', side: 'inner', hand: 'r' }).parts!] };
+    const model = (indoors: readonly [boolean, boolean]) => block({ joins: [cell(125, 75, arm(0, { indoors }))] });
+    const [both, one] = (
+      [
+        [true, true],
+        [false, true],
+      ] as const
+    ).map((indoors) => joinedPlacementsOf(model(indoors), inner).map(({ length }) => length));
+    expect([both, one]).toEqual([
+      [0, 0, 0, 0, 1],
+      [0, 1, 1, 0, 0],
+    ]);
+    expect(drawnFor()).toEqual([0, 0, 1, 1]);
+  });
+
+  it('draws the hub of a corner nowhere along a straight run, and what a cell keeps to itself in that alone', () => {
+    const run = (['', 'window', ''] as const).map((wears, index) => ({
+      ...cell(125 + index * 50, 75, arm(0), arm(180)),
+      wears,
+    }));
+    // One another wall comes to from the side is run straight on through all the same.
+    const met = { ...cell(275, 75, arm(0), arm(90), arm(180)), wears: '' } as const;
+    const model = block({ joins: [{ ...cell(75, 75, arm(0)), wears: '' }, ...run, met] });
+    const kit = kitOf({ hub: true, at: 'corner' }, { look: '' }, { look: 'window' }, {});
+    const [corners, plain, windows, every] = joinedPlacementsOf(model, kit).map((stands) => [
+      ...new Set(stands.map((matrix) => at(matrix, 0, 0, 0)[0])),
+    ]);
+    expect(corners).toEqual([75]);
+    expect(plain).toEqual([75, 125, 225, 275]);
+    expect(windows).toEqual([175]);
+    expect(every).toEqual([75, 125, 175, 225, 275]);
+  });
+
+  it('lays what is to fill a taller wall under it as often as that is tall, and what is for one that reaches down there alone', () => {
+    const kit = {
+      ...kitOf({ look: '', holds: 'top' }, { look: '', holds: 'more', step: 0.5 }, { look: '', reaching: true }),
+      tall: 2,
+    };
+    const spansOf = (heightPx: number) =>
+      joinedPlacementsOf(block({ heightPx, joins: [cell(125, 75, arm(0))] }), kit).map((stands) =>
+        // What is laid again was made half a cell tall, a quarter of the kit.
+        stands.map((matrix) => [at(matrix, 0, 0, 0)[1], at(matrix, 0, 0.25, 0)[1]])
+      );
+    const [top, more, reaching] = spansOf(150);
+    expect(top[0][0]).toBe(50);
+    expect(more).toEqual([
+      [0, 25],
+      [25, 50],
+    ]);
+    expect(reaching).toHaveLength(1);
+    expect(spansOf(100).slice(1)).toEqual([[], []]);
+    expect(spansOf(105)[1]).toEqual([[0, 5]]);
+    expect(spansOf(105)[2]).toEqual([]);
+  });
+
   it('reads how far apart the posts of a kit stand, and nothing out of what tells none', () => {
     expect(postsOf({ panel: 2, window: 3, roof: 2, grate: 1.5 })).toEqual({ panel: 2, window: 3 });
     expect([postsOf(undefined), postsOf(2), postsOf({ panel: 1 })]).toEqual([undefined, undefined, undefined]);
@@ -273,6 +341,12 @@ describe('a joined wall drawn out of a kit of many parts', () => {
     hub.userData = { look: '', holds: 'top' };
     expect(kitPartOf(hub)).toEqual({ look: '', holds: 'top' });
     hub.userData = { look: '', holds: [0.5, 0.25] };
+    expect(kitPartOf(hub)).toEqual({ look: '' });
+    hub.userData = { look: '', holds: 'more', step: 0.5, side: 'out', hand: 'l', at: 'corner', reaching: true };
+    expect(kitPartOf(hub)).toEqual(hub.userData);
+    hub.userData = { part: 'arm', side: 'in' };
+    expect(kitPartOf(hub)).toEqual({ side: 'in' });
+    hub.userData = { look: '', step: 0, side: 'up', hand: 'both', at: 1, reaching: 'yes' };
     expect(kitPartOf(hub)).toEqual({ look: '' });
     hub.userData = { part: 'hub', holds: 'foot' };
     expect(kitPartOf(hub)).toEqual({ hub: true, holds: 'foot' });

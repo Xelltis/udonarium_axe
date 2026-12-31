@@ -1050,7 +1050,7 @@ export class MapEditorPanelComponent {
     if (this.state.tool() === 'garden') return this.gardenMarks();
     const [box, room, wall] = [rooms.draft(), rooms.room(), rooms.wall()];
     const draft = box && {
-      ...cellsOfBox(box, rooms.grid()),
+      ...cellsOfBox(box, rooms.grid(), rooms.style().wall),
       size: `${box.width}×${box.height}`,
       isTooSmall: rooms.isDraftTooSmall(),
     };

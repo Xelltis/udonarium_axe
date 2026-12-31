@@ -12,9 +12,10 @@ import {
   withoutBuilt,
 } from '@axe/domain/map-editor/room-making';
 import { roomStyleOf } from '@axe/domain/map-editor/room-styles';
-import { besideCell, builtOn, cellsUnderThing, roomAt } from '@axe/domain/map-editor/rooms';
+import { builtOn, cellsUnderThing, roomAt } from '@axe/domain/map-editor/rooms';
 import type { SceneThing } from '@axe/domain/map-editor/scene-things';
 import { bundledThing } from '@axe/domain/map-editor/thing-catalogue';
+import { besideCell } from '@axe/domain/tabletop/cell-sides';
 import { cellIndexOf } from '@axe/domain/tabletop/fog/cell-grid';
 import { GridType } from '@axe/domain/tabletop/game-table';
 import { placeableModelOf } from '@axe/domain/tabletop/placeable-models';
@@ -157,7 +158,8 @@ describe('building rooms', () => {
   });
 
   it('gives a wall without the parts for it a way through alone, and one of plain blocks a door of wood', () => {
-    expect(openingsOf('wall_crypt')).toEqual(OPENINGS.filter((opening) => opening !== 'panel'));
+    expect(openingsOf('wall_crypt')).toEqual(OPENINGS.filter((opening) => !['panel', 'port'].includes(opening)));
+    expect(openingsOf('ship_wall')).toEqual(['wall', 'window', 'port', 'door', 'gap']);
     expect(openingsOf('plaster_wall')).toEqual(['wall', 'window', 'panel', 'door', 'gap']);
     expect(openingsOf('timber_frame_wall')).toEqual(['wall', 'door', 'gap']);
     expect(openingsOf('')).toEqual(['wall', 'door', 'gap']);

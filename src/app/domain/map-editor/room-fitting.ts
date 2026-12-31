@@ -1,22 +1,18 @@
 import { BUNDLED_LIGHT_MODELS, type BundledLightModel } from '@axe/core/storage/bundled-models';
 import { seededRandom } from '@axe/core/util/seeded-random';
 import { type Builder, thingsInRoom, wallOfStyle } from '@axe/domain/map-editor/room-making';
+import { cellsOn, standingAtWindows } from '@axe/domain/map-editor/room-sills';
 import type { RoomKind, RoomStyle } from '@axe/domain/map-editor/room-styles';
-import { windowsLetIn } from '@axe/domain/map-editor/room-windows';
-import {
-  aroundCell,
-  besideCell,
-  type BuiltCells,
-  builtOn,
-  cellsUnderThing,
-  type MapRoom,
-} from '@axe/domain/map-editor/rooms';
+import { isApart, standOf, windowsLetIn } from '@axe/domain/map-editor/room-windows';
+import { aroundCell, type BuiltCells, builtOn, cellsUnderThing, type MapRoom } from '@axe/domain/map-editor/rooms';
 import type { SceneThing, ThingLook } from '@axe/domain/map-editor/scene-things';
 import { bundledThing, modelledLook } from '@axe/domain/map-editor/thing-catalogue';
 import { untwisted, wholeTurn } from '@axe/domain/map-editor/thing-hands';
 import { lightOfPreset } from '@axe/domain/map-editor/thing-light';
 import { isKitWall } from '@axe/domain/map-editor/thing-look';
 import { SHELF_LIGHTS } from '@axe/domain/map-editor/thing-shelves';
+import { besideCell } from '@axe/domain/tabletop/cell-sides';
+import { ORTHOGONAL_STEPS } from '@axe/domain/tabletop/cell-steps';
 import { furnishingBlocks, MAX_MERGE_SPAN } from '@axe/domain/tabletop/dungeon/dungeon-blocks';
 import {
   DungeonCell,
@@ -257,6 +253,38 @@ function lampAt(
   };
 }
 
+/** How far two pieces of furniture may stand into one another before one of them is moved, and how far one is moved at most, in cells. */
+const MAY_OVERLAP = 0.08;
+const MOVED_AT_MOST = 0.6;
+
+/**
+ * Furniture set out on hexes, whose columns or rows lie closer together than a cell, with what would stand in another
+ * piece moved clear of it as little as may be, still on the floor of its room; left out where there is no room for it.
+ */
+function movedApart(furniture: readonly SceneThing[], stood: readonly SceneThing[], room: MapRoom, grid: CellGrid) {
+  const isSolid = ({ look }: SceneThing) => look.height >= TAKES_FROM;
+  const less = (thing: SceneThing) => {
+    const { a, b, ...at } = standOf(thing);
+    return { ...at, a: a - MAY_OVERLAP / 2, b: b - MAY_OVERLAP / 2 };
+  };
+  const placed: SceneThing[] = [];
+  const clearOf = (thing: SceneThing) =>
+    [...stood, ...placed].every((other) => !isSolid(other) || isApart(less(thing), less(other)));
+  const isIn = (thing: SceneThing) => cellsOn(thing, grid).every((cell) => room.cells.has(cell));
+  for (const thing of furniture) {
+    if (!isSolid(thing) || clearOf(thing)) {
+      placed.push(thing);
+      continue;
+    }
+    const steps = Array.from({ length: Math.round(MOVED_AT_MOST / 0.1) }, (_, step) => (step + 1) * 0.1);
+    const moved = steps
+      .flatMap((by) => ORTHOGONAL_STEPS.map(([dx, dy]) => ({ ...thing, x: thing.x + dx * by, y: thing.y + dy * by })))
+      .find((one) => clearOf(one) && isIn(one));
+    if (moved) placed.push(moved);
+  }
+  return placed;
+}
+
 /**
  * The things of a map with a room fitted out as one of its kinds: the furniture of a place of its style set out in it by
  * the same rules as in a generated one, and lamps. What was set out in it before goes; what was put there by hand stays,
@@ -277,26 +305,28 @@ export function roomFitted(
   const walled = windowsLetIn(things, room, style, kind, fitter);
   const before = new Set(thingsInRoom(walled, room, grid).filter(({ fitting, pinned }) => fitting && !pinned));
   const rest = walled.filter((thing) => !before.has(thing));
+  const sills = standingAtWindows(rest, room, style, kind, fitter);
   const kept = new Set(
-    thingsInRoom(rest, room, grid)
+    [...thingsInRoom(rest, room, grid), ...sills]
       .filter(({ look }) => look.height >= TAKES_FROM)
-      .flatMap((thing) => cellsUnderThing(thing, grid))
+      .flatMap((thing) => (sills.includes(thing) ? cellsOn(thing, grid) : cellsUnderThing(thing, grid)))
   );
   const built = builtOn(rest, grid);
   const random = seededRandom(seed);
   const layout = layoutOf(room, built, kind, kept, grid, seed);
   const placed = furnishRooms(layout, style.plans, random, { stacksContainers: !isHex });
-  if (placed.length < 1) return null;
-  const furniture = placed.flatMap((piece) =>
+  if (placed.length < 1 && sills.length < 1) return null;
+  const laid = placed.flatMap((piece) =>
     furnishingBlocks(piece, isHex ? 1 : MAX_MERGE_SPAN, { models: true, sheerWalls: true }, style.aged).map((block) =>
       thingOfFurnishing(block, style, height, fitter)
     )
   );
+  const furniture = isHex ? movedApart(laid, sills, room, grid) : laid;
   const taken = new Set(kept);
   for (const { x, y, w, h } of placed) {
     for (let dy = 0; dy < h; dy++) for (let dx = 0; dx < w; dx++) taken.add((y + dy) * grid.cols + x + dx);
   }
-  return [...rest, ...furniture, ...lampsOf(room, built, taken, style, height, random, fitter)];
+  return [...rest, ...sills, ...furniture, ...lampsOf(room, built, taken, style, height, random, fitter)];
 }
 
 /** The things of a map with what a room was fitted out with taken out of it, and what was put there by hand left. */

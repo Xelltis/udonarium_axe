@@ -271,7 +271,9 @@
       "black_pebbles": "黒い玉石",
       "garden_gutter": "縁石と玉石の溝",
       "shrine_paving": "参道の石敷き",
-      "door_wicket": "枝折戸"
+      "door_wicket": "枝折戸",
+      "ship_planks": "船の甲板",
+      "door_cabin": "船室の戸"
     },
     "reorder": {
       "toTop": "いちばん上へ",
@@ -4477,7 +4479,13 @@
           "ballCart": "ボールかご",
           "grandPiano": "グランドピアノ",
           "handWash": "手洗い場",
-          "panel": "襖の仕切り"
+          "panel": "襖の仕切り",
+          "cannon": "大砲",
+          "hammock": "ハンモック",
+          "sternBench": "船長室の長椅子",
+          "chartTable": "海図の机",
+          "netsBarrels": "樽と漁の網",
+          "port": "砲門"
         },
         "summary": {
           "title": "ダンジョン概要",
@@ -4582,7 +4590,8 @@
           "door_fusuma": "襖",
           "door_classroom": "教室の引き戸",
           "door_lattice": "格子戸",
-          "door_wicket": "枝折戸"
+          "door_wicket": "枝折戸",
+          "door_cabin": "船室の戸"
         },
         "kind": {
           "battlefield": "戦場",
@@ -7654,7 +7663,13 @@
         "model_prop_chozuya": "手水舎",
         "model_prop_haiden": "拝殿",
         "model_clay_fence": "瓦をのせた土塀",
-        "model_bamboo_fence": "四つ目垣"
+        "model_bamboo_fence": "四つ目垣",
+        "model_prop_cannon": "大砲",
+        "model_prop_hammock": "ハンモック",
+        "model_prop_sternBench": "船長室の長椅子",
+        "model_prop_chartTable": "海図の机",
+        "model_prop_netsBarrels": "樽と漁の網",
+        "model_ship_wall": "船の壁"
       },
       "shelf": {
         "search": "素材を探す",
@@ -7716,7 +7731,8 @@
         "of_camp": "野営・旅",
         "of_tree": "樹木",
         "of_wafu": "和風",
-        "of_school": "学校・校庭"
+        "of_school": "学校・校庭",
+        "of_sea": "船と海"
       },
       "floors": {
         "of_all": "すべて",
@@ -7962,7 +7978,13 @@
         "kind_music": "音楽室",
         "kind_doorway": "昇降口",
         "kind_gymStore": "体育倉庫",
-        "opening_panel": "襖"
+        "opening_panel": "襖",
+        "opening_port": "砲門",
+        "style_sailingShip": "帆船",
+        "kind_captain": "船長室",
+        "kind_gunDeck": "砲の部屋",
+        "kind_berth": "船員室",
+        "kind_hold": "船倉"
       },
       "soft": {
         "title": "塗り方",

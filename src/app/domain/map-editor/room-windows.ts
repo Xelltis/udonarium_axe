@@ -1,11 +1,12 @@
 import type { Builder } from '@axe/domain/map-editor/room-making';
 import { keptOf, thingsInRoom, wallsOver, withoutBuilt } from '@axe/domain/map-editor/room-making';
-import type { RoomKind, RoomStyle } from '@axe/domain/map-editor/room-styles';
-import { besideCell, type BuiltCells, builtOn, type MapRoom, sharedBorder } from '@axe/domain/map-editor/rooms';
+import type { Openings, RoomKind, RoomStyle } from '@axe/domain/map-editor/room-styles';
+import { type BuiltCells, builtOn, type MapRoom, sharedBorder } from '@axe/domain/map-editor/rooms';
 import type { SceneThing } from '@axe/domain/map-editor/scene-things';
 import { bundledNameOf } from '@axe/domain/map-editor/thing-catalogue';
 import { wholeTurn } from '@axe/domain/map-editor/thing-hands';
 import { mayWear, wallDressed } from '@axe/domain/map-editor/thing-look';
+import { besideCell } from '@axe/domain/tabletop/cell-sides';
 import { OPPOSITE_SIDE, type Side, SIDES, TURN_TO_FACE } from '@axe/domain/tabletop/cell-steps';
 import { wayInByShape } from '@axe/domain/tabletop/dungeon/room-front';
 import { cellCenterOf, cellColRow, type CellGrid } from '@axe/domain/tabletop/fog/cell-grid';
@@ -15,7 +16,7 @@ import { type WallLook, wallLookOf } from '@axe/domain/tabletop/wall-look';
 const LEAST_RUN = 3;
 
 /** The cells of what closes a room off that lie beside its floor, by the side of the room they are on. */
-function cellsBySide(room: MapRoom, grid: CellGrid): Map<Side, number[]> {
+export function sidesOf(room: MapRoom, grid: CellGrid): Map<Side, number[]> {
   const middles = [...room.cells].map((cell) => cellCenterOf(grid, cell));
   const reach = (of: readonly number[]) => ({
     middle: (Math.min(...of) + Math.max(...of)) / 2,
@@ -61,8 +62,14 @@ function gardenSideOf(
   return onto.length > 0 ? onto.reduce((best, one) => (one.count > best.count ? one : best)).side : null;
 }
 
-/** Windows let into as much of a run of wall as is plain, a cell of wall left at either end; the same things where none of it is. */
-function windowsAlong(things: readonly SceneThing[], run: readonly number[], isAcross: boolean, builder: Builder) {
+/** Windows, or whatever else, let into as much of a run of wall as is plain, a cell of wall left at either end; the same things where none of it is. */
+function windowsAlong(
+  things: readonly SceneThing[],
+  run: readonly number[],
+  isAcross: boolean,
+  builder: Builder,
+  { look, isApart = false }: Openings = { look: 'window' }
+) {
   const { grid } = builder;
   const built = builtOn(things, grid);
   const isPlain = (cell: number) => {
@@ -74,8 +81,8 @@ function windowsAlong(things: readonly SceneThing[], run: readonly number[], isA
   const open = [...run]
     .sort((a, b) => place(a) - place(b))
     .slice(1, -1)
-    .filter(isPlain);
-  return dressedAs(things, open, 'window', builder);
+    .filter((cell, at) => isPlain(cell) && (!isApart || at % 2 === 0));
+  return dressedAs(things, open, look, builder);
 }
 
 /** The things of a map with some cells of its walls dressed another way, each cut out of the wall it is of; the same things for no cells. */
@@ -115,7 +122,7 @@ export function windowsLetIn(
   if (!style.windowed?.includes(kind.id)) return things;
   const { grid } = builder;
   const built = builtOn(things, grid);
-  const bySide = cellsBySide(room, grid);
+  const bySide = sidesOf(room, grid);
   const shared = sharedBorder(room, built, grid);
   const onto = gardenSideOf(bySide, shared, builder);
   if (onto) return windowsOnto(things, room, bySide, onto, shared, builder);
@@ -126,7 +133,23 @@ export function windowsLetIn(
     const run = bySide.get(side)!;
     return run.length >= LEAST_RUN && !run.some((cell) => shared.has(cell));
   });
-  return open ? windowsAlong(things, bySide.get(open)!, open === 'n' || open === 's', builder) : things;
+  const openings = style.openings?.[kind.id];
+  if (!openings?.isAlongBoth) {
+    return open ? windowsAlong(things, bySide.get(open)!, open === 'n' || open === 's', builder, openings) : things;
+  }
+  const isOut = (side: Side) => {
+    const run = bySide.get(side)!;
+    return run.length >= LEAST_RUN && !run.some((cell) => shared.has(cell));
+  };
+  // The longer two of its sides, of those no other room lies past.
+  const long = (pair: readonly Side[]) => pair.filter(isOut).reduce((sum, side) => sum + bySide.get(side)!.length, 0);
+  const pairs = [['n', 's'] as const, ['e', 'w'] as const].sort((a, b) => long(b) - long(a));
+  return pairs[0]
+    .filter(isOut)
+    .reduce(
+      (held, side) => windowsAlong(held, bySide.get(side)!, pairs[0].includes('n' as never), builder, openings),
+      things
+    );
 }
 
 /** The windows of a room along one of its sides, those it had out of doors on any other made wall again. */
@@ -155,12 +178,13 @@ const IN_THE_WAY_FROM = 0.6;
 const PUT_ASIDE = 0.5;
 
 /** The stretch of floor a thing stands on, its middle and half of how far it reaches across and down. */
-function standOf({ x, y, width, depth, turn }: Pick<SceneThing, 'x' | 'y' | 'width' | 'depth' | 'turn'>) {
+export function standOf({ x, y, width, depth, turn }: Pick<SceneThing, 'x' | 'y' | 'width' | 'depth' | 'turn'>) {
   const isAside = wholeTurn(turn) % 180 !== 0;
   return { x, y, a: (isAside ? depth : width) / 2, b: (isAside ? width : depth) / 2 };
 }
 
-function isApart(one: ReturnType<typeof standOf>, other: ReturnType<typeof standOf>): boolean {
+/** Whether two things stand clear of one another, by the floor each stands on. */
+export function isApart(one: ReturnType<typeof standOf>, other: ReturnType<typeof standOf>): boolean {
   const near = 1e-3;
   return Math.abs(one.x - other.x) > one.a + other.a - near || Math.abs(one.y - other.y) > one.b + other.b - near;
 }
@@ -257,7 +281,7 @@ export function windowsTurnedToGarden(
   const isWindow = (cell: number) => wallLookOf(built.get(cell)!.thing.look.wallLook) === 'window';
   const shared = sharedBorder(room, built, builder.grid);
   if (![...room.border].some((cell) => isWindow(cell) && !shared.has(cell))) return things;
-  const bySide = cellsBySide(room, builder.grid);
+  const bySide = sidesOf(room, builder.grid);
   const onto = gardenSideOf(bySide, shared, builder);
   if (!onto || bySide.get(onto)!.some(isWindow)) return things;
   return windowsOnto(things, room, bySide, onto, shared, builder);

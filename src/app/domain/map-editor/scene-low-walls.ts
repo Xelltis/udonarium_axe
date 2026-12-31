@@ -1,7 +1,8 @@
-import { besideCell, builtKindOf, builtOn, cellsUnderThing } from '@axe/domain/map-editor/rooms';
+import { builtKindOf, builtOn, cellsUnderThing } from '@axe/domain/map-editor/rooms';
 import type { SceneThing } from '@axe/domain/map-editor/scene-things';
 import { isWall, isWallDoor } from '@axe/domain/map-editor/thing-catalogue';
 import { isJoinedWall } from '@axe/domain/map-editor/thing-look';
+import { besideCell } from '@axe/domain/tabletop/cell-sides';
 import { type CellGrid, cellIndexOf, type CellPoint } from '@axe/domain/tabletop/fog/cell-grid';
 import { standsAlone, wallLookOf } from '@axe/domain/tabletop/wall-look';
 import { hidesWhatIsBehind, LOW_WALL_CELLS, type LowWalls, nearWallsOf } from '@axe/domain/tabletop/world/near-walls';

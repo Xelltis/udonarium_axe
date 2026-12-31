@@ -1,14 +1,16 @@
 import { treadsOfCells } from '@axe/domain/map-editor/ground-shapes';
-import { besideCell, type BuiltCells } from '@axe/domain/map-editor/rooms';
+import { wallLinesIn } from '@axe/domain/map-editor/rooms';
 import type { CellLayer, MapLayer, MapScene } from '@axe/domain/map-editor/scene';
 import { parseCellKey } from '@axe/domain/map-editor/scene';
 import { builtOnScene, floorsUnderWalls, type WallFloor } from '@axe/domain/map-editor/wall-floors';
-import { cellsLookedTo, cornerAt } from '@axe/domain/map-editor/wall-sides';
+import { cornerAt } from '@axe/domain/map-editor/wall-sides';
+import { besideCell, cellsLookedTo } from '@axe/domain/tabletop/cell-sides';
 import { cellCenterOf, type CellGrid, cellGridOf, cellIndexOf } from '@axe/domain/tabletop/fog/cell-grid';
 import type { GroundChunkData } from '@axe/domain/tabletop/ground/ground-chunk-data';
 import { groundSurfaceOf } from '@axe/domain/tabletop/ground/ground-surface';
 import { GROUND_TREADS_PER_CELL } from '@axe/domain/tabletop/ground/ground-treads';
 import { layTreads, overlaid, type TreadPlace } from '@axe/domain/tabletop/ground/tread-laying';
+import type { WallLines } from '@axe/domain/tabletop/wall-line';
 
 /** How far over the ground a floor laid on posts may lie, in cells. */
 export const RAISED_CELLS = { least: 0.1, most: 4 } as const;
@@ -40,13 +42,13 @@ function stretchesOf(
   open: ReadonlySet<number>,
   under: ReadonlyMap<number, readonly WallFloor[]>,
   raised: ReadonlyMap<number, number>,
-  built: BuiltCells,
+  lines: WallLines,
   grid: CellGrid
 ): number[][] {
   // Two rooms of one house lie apart by a wall, and are one floor all the same.
   const through = new Map<number, number[]>();
   for (const cell of under.keys()) {
-    const looks = [...new Set(cellsLookedTo(cell, built, grid))].filter((look) => open.has(look));
+    const looks = [...new Set(cellsLookedTo(cell, lines, grid))].filter((look) => open.has(look));
     for (const look of looks) through.set(look, [...(through.get(look) ?? []), ...looks]);
   }
   const reached = new Set<number>();
@@ -78,7 +80,7 @@ export function withRaisedFloors(chunks: readonly GroundChunkData[], scene: Grou
   const grid = cellGridOf(scene.cols, scene.rows, scene.cellPx, scene.gridType);
   const raised = raisedCellsOf(scene.layers, grid);
   const under = floorsUnderWalls(scene, grid);
-  const built = builtOnScene(scene, grid);
+  const lines = wallLinesIn(builtOnScene(scene, grid), grid);
   const open = new Set([...raised.keys()].filter((cell) => !under.has(cell)));
   const ground = groundSurfaceOf(chunks);
   const heights = new Map<string, number>();
@@ -88,7 +90,7 @@ export function withRaisedFloors(chunks: readonly GroundChunkData[], scene: Grou
     places.push(place);
   };
   const levels = new Map<number, number>();
-  for (const stretch of stretchesOf(open, under, raised, built, grid)) {
+  for (const stretch of stretchesOf(open, under, raised, lines, grid)) {
     const middles = stretch.map((one) => cellCenterOf(grid, one));
     const highest = Math.max(...middles.map(({ x, y }) => ground.heightAt(x / grid.sizePx, y / grid.sizePx)));
     const level = highest + raised.get(stretch[0])!;
@@ -96,13 +98,13 @@ export function withRaisedFloors(chunks: readonly GroundChunkData[], scene: Grou
     for (const place of treadsOfCells(new Set(stretch), grid)) lay(place, level);
   }
   for (const [cell, floors] of under) {
-    const looked = cellsLookedTo(cell, built, grid).flatMap((look) => levels.get(look) ?? []);
+    const looked = cellsLookedTo(cell, lines, grid).flatMap((look) => levels.get(look) ?? []);
     if (looked.length < 1) continue;
     const isLaid = new Set(floors.filter(({ rise }) => rise > 0).flatMap(({ corners }) => corners));
-    const looks = cellsLookedTo(cell, built, grid);
+    const looks = cellsLookedTo(cell, lines, grid);
     for (const place of treadsOfCells(new Set([cell]), grid)) {
       const middle = { x: (place[0] + 0.5) / GROUND_TREADS_PER_CELL, y: (place[1] + 0.5) / GROUND_TREADS_PER_CELL };
-      const corner = cornerAt(cell, middle, grid);
+      const corner = cornerAt(cell, middle, grid, floors[0].meet);
       if (isLaid.has(corner)) lay(place, levels.get(looks[corner]) ?? Math.max(...looked));
     }
   }

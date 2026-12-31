@@ -114,6 +114,7 @@ describe('the texture catalog', () => {
       'black_pebbles',
       'garden_gutter',
       'shrine_paving',
+      'ship_planks',
     ]);
     expect(tileCellsOf('flagstone_worn')).toBe(8);
     expect(tileCellsOf('nope')).toBe(2);

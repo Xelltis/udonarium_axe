@@ -17,9 +17,10 @@ import {
   roomRestyled,
 } from '@axe/domain/map-editor/room-making';
 import { roomStyleOf } from '@axe/domain/map-editor/room-styles';
-import { besideCell, builtOn, roomAt } from '@axe/domain/map-editor/rooms';
+import { builtOn, roomAt } from '@axe/domain/map-editor/rooms';
 import type { SceneThing } from '@axe/domain/map-editor/scene-things';
 import { bundledThing, isWallDoor } from '@axe/domain/map-editor/thing-catalogue';
+import { besideCell } from '@axe/domain/tabletop/cell-sides';
 import { DOOR_KINDS, DOOR_MODELS } from '@axe/domain/tabletop/dungeon/furnishing-models';
 import { cellIndexOf } from '@axe/domain/tabletop/fog/cell-grid';
 import { GridType } from '@axe/domain/tabletop/game-table';

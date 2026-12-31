@@ -1,7 +1,6 @@
 import { roomBuilt } from '@axe/domain/map-editor/room-making';
 import { ROOM_STYLES } from '@axe/domain/map-editor/room-styles';
 import {
-  besideCell,
   boxBetween,
   boxOfRoom,
   builtOn,
@@ -12,6 +11,7 @@ import {
   wallStraight,
   wayThrough,
 } from '@axe/domain/map-editor/rooms';
+import { besideCell } from '@axe/domain/tabletop/cell-sides';
 import { cellCenterOf, cellIndexOf } from '@axe/domain/tabletop/fog/cell-grid';
 import { GridType } from '@axe/domain/tabletop/game-table';
 import { roomBuilder } from '@axe/testing/room-builder';

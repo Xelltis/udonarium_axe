@@ -127,6 +127,7 @@ crop_rice 8559bdd1f0a4b674 59e81a5a0dbf5933
 crop_vegetable 210e16416ce5c127
 crop_wheat 5f8c42f157cafd09
 door_bulkhead c3f7f44caf33c26d
+door_cabin 6e1570ddaf88599a
 door_classroom e939581d7cbbd110
 door_fusuma cb038b4d5e888193
 door_iris 1230e5fe2a2fc6fa
@@ -228,6 +229,7 @@ prop_cableRun b32b3c63e31506db
 prop_cage 0b620e3e9dd99d83
 prop_campPot 3ebbef6d2f02ecb2
 prop_candelabra 259db2527e2ac722
+prop_cannon 36b9856d5133d08b
 prop_canopyBed 5fee876a255c87f4
 prop_car 1bd4c3a80c1be9f7
 prop_cargoPod d13cc5b00ec524a6
@@ -235,6 +237,7 @@ prop_cartRuts 023f6d4b99787e57
 prop_catapult c7cd7aad89e63b74
 prop_cauldron 3a7150043048d613
 prop_chairWood 8262dd7f3bd15af9
+prop_chartTable 8ce79374796040d8
 prop_chestWood 2716a61ab2a8fbba
 prop_chozuya 8c81d403ac3938cc
 prop_cobweb e5858759072ae661
@@ -291,6 +294,7 @@ prop_graveyardGate 50d6b10facd8a140
 prop_greatBell bdb0387f4517275e
 prop_guideLights 11c3ccfc36992a70
 prop_haiden 8553e7f01cea7407
+prop_hammock 1d5ca0dfe0f990cf
 prop_handWash 0de6140cf9e33402
 prop_hangingChains a09d4b1946619979
 prop_harp 0cfb5a535f0ae728
@@ -325,6 +329,7 @@ prop_mossPatch ac8502aa4815563f
 prop_neonCocktail 7ffa490237d8d1ee
 prop_neonDice d2237f6b42d07d46
 prop_neonHeart 51686e9ef92d2c7c
+prop_netsBarrels aa125f8cec99f032
 prop_noticeBoard e4f6751bb895386e
 prop_obelisk d975d2c516f59f11
 prop_offertoryBox 45d96f92f4f8dff2
@@ -394,6 +399,7 @@ prop_spinningWheel d5d4666d58bcedc2
 prop_stalagmites 4f63c74f23803067
 prop_steppingStones f50f683605ade5db
 prop_stepStone 3d193ade6a85878e
+prop_sternBench e83bb7f2393e6036
 prop_still 8ab161a6654c72d4
 prop_stoneHeap 6b6b8a7df0ed9e11
 prop_stoneLantern a4e03c46353615f1
@@ -465,6 +471,7 @@ roof_solar 882e80a27a247735
 roof_stair b7324b7f271544ec
 roof_tank 91f1ae4fd82e2cd1
 school_wall c61b382294129dcb
+ship_wall 8d1473ab301daa1c
 shoji_wall ddda752789f7a1ce
 shop_front 59f3c0878494ed76
 sign_bakery fc2abaa9d160dc84

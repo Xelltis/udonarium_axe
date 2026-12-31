@@ -19,6 +19,7 @@ import {
   ShapeItem,
   ShapeShadow,
   type SoftStroke,
+  type SplitFloor,
   StampItem,
   StrokeDash,
   StrokeStyle,
@@ -549,7 +550,9 @@ function drawCells(
     const { col, row } = parseCellKey(key);
     if (!isIn(col, row)) continue;
     if (split[key]) {
-      for (const { corners, fill: under } of split[key]) if (under) heldOf(under).sides.push({ col, row, corners });
+      for (const { corners, fill: under, meet } of split[key]) {
+        if (under) heldOf(under).sides.push({ col, row, corners, meet });
+      }
       continue;
     }
     (heldOf(fill).at[row] ??= []).push(col);
@@ -577,20 +580,21 @@ interface SplitAt {
   readonly col: number;
   readonly row: number;
   readonly corners: readonly number[];
+  readonly meet?: SplitFloor['meet'];
 }
 
 /** Adds the outline of one side of a cell of wall to the path being traced. */
 function traceSide(
   ctx: CanvasRenderingContext2D,
   scene: MapScene,
-  { col, row, corners }: SplitAt,
+  { col, row, corners, meet }: SplitAt,
   grid: CellGrid
 ): void {
   const cell = cellIndexOf(grid, col, row);
   if (cell < 0) return;
   // The picture of a map of hexes begins half a cell off the corner of the table.
   const { x: dx, y: dy } = cellOriginOffset(scene.gridType, scene.cellPx);
-  for (const outline of outlinesOfCorners(cell, corners, grid)) {
+  for (const outline of outlinesOfCorners(cell, corners, grid, meet)) {
     outline.forEach(({ x, y }, at) => {
       const [px, py] = [x * scene.cellPx + dx, y * scene.cellPx + dy];
       if (at === 0) ctx.moveTo(px, py);

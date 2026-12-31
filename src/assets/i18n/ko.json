@@ -271,7 +271,9 @@
       "black_pebbles": "검은 조약돌",
       "garden_gutter": "연석과 자갈 도랑",
       "shrine_paving": "참배길 돌바닥",
-      "door_wicket": "대나무 쪽문"
+      "door_wicket": "대나무 쪽문",
+      "ship_planks": "배 갑판",
+      "door_cabin": "선실 문"
     },
     "reorder": {
       "toTop": "맨 위로",
@@ -4477,7 +4479,13 @@
           "ballCart": "공 바구니",
           "grandPiano": "그랜드 피아노",
           "handWash": "수돗가",
-          "panel": "맹장지 칸막이"
+          "panel": "맹장지 칸막이",
+          "cannon": "대포",
+          "hammock": "해먹",
+          "sternBench": "선실 창가 의자",
+          "chartTable": "해도 탁자",
+          "netsBarrels": "통과 어망",
+          "port": "포문"
         },
         "summary": {
           "title": "던전 개요",
@@ -4582,7 +4590,8 @@
           "door_fusuma": "맹장지문",
           "door_classroom": "교실 미닫이문",
           "door_lattice": "격자문",
-          "door_wicket": "대나무 쪽문"
+          "door_wicket": "대나무 쪽문",
+          "door_cabin": "선실 문"
         },
         "kind": {
           "battlefield": "전장",
@@ -7654,7 +7663,13 @@
         "model_prop_chozuya": "데미즈야",
         "model_prop_haiden": "배전",
         "model_clay_fence": "기와 얹은 토담",
-        "model_bamboo_fence": "대나무 격자 울타리"
+        "model_bamboo_fence": "대나무 격자 울타리",
+        "model_prop_cannon": "대포",
+        "model_prop_hammock": "해먹",
+        "model_prop_sternBench": "선실 창가 의자",
+        "model_prop_chartTable": "해도 탁자",
+        "model_prop_netsBarrels": "통과 어망",
+        "model_ship_wall": "배의 벽"
       },
       "shelf": {
         "search": "소재 찾기",
@@ -7716,7 +7731,8 @@
         "of_camp": "야영·여행",
         "of_tree": "나무",
         "of_wafu": "일본풍",
-        "of_school": "학교·운동장"
+        "of_school": "학교·운동장",
+        "of_sea": "배와 바다"
       },
       "floors": {
         "of_all": "전체",
@@ -7962,7 +7978,13 @@
         "kind_music": "음악실",
         "kind_doorway": "현관",
         "kind_gymStore": "체육 창고",
-        "opening_panel": "맹장지"
+        "opening_panel": "맹장지",
+        "opening_port": "포문",
+        "style_sailingShip": "범선",
+        "kind_captain": "선장실",
+        "kind_gunDeck": "포열 갑판",
+        "kind_berth": "선원실",
+        "kind_hold": "선창"
       },
       "soft": {
         "title": "칠하는 방법",
