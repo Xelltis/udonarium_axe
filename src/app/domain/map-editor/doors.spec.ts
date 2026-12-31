@@ -7,7 +7,15 @@ import {
   doorTurnedRound,
   hungAcross,
 } from '@axe/domain/map-editor/doors';
-import { doorHungIn, doorKindAt, hungIn, openedAt, roomBuilt, roomRestyled } from '@axe/domain/map-editor/room-making';
+import {
+  doorCarried,
+  doorHungIn,
+  doorKindAt,
+  hungIn,
+  openedAt,
+  roomBuilt,
+  roomRestyled,
+} from '@axe/domain/map-editor/room-making';
 import { roomStyleOf } from '@axe/domain/map-editor/room-styles';
 import { besideCell, builtOn, roomAt } from '@axe/domain/map-editor/rooms';
 import type { SceneThing } from '@axe/domain/map-editor/scene-things';
@@ -81,6 +89,7 @@ describe('doors', () => {
     );
     const over = doorHungIn(locked, across, doorInHand('door_segment', 'シャッター', 'face'), builder)!;
     expect(over).toHaveLength(locked.length);
+    expect(doorIn(over, across).id).toBe(doorIn(first, across).id);
     expect(doorIn(over, across).look).toMatchObject({ model: 'door_segment', doorLocked: true, height: 2.5 });
   });
 
@@ -93,6 +102,42 @@ describe('doors', () => {
     const again = roomRestyled(things, roomAt(builtOn(things, grid), grid, at(7, 5))!, STONE, 3, builder);
     expect(doorIn(again, chosen).look).toMatchObject({ model: 'door_bulkhead', height: 3 });
     expect(doorIn(again, plain).look.model).toBe(STONE.wall);
+  });
+
+  it('leaves a door opening to the side it was turned to, the very door it was, as its room is built again', () => {
+    const hung = openedAt(room, across, 'door', beside(across), builder, 'door_pressure');
+    const was = doorIn(hung, across);
+    const locked = { ...doorTurnedRound(was), look: { ...was.look, doorLocked: true } };
+    const things = hung.map((thing) => (thing === was ? locked : thing));
+    for (const style of [STONE, roomStyleOf('starship')]) {
+      const again = roomRestyled(things, roomAt(builtOn(things, grid), grid, at(7, 5))!, style, 3, builder);
+      expect(doorIn(again, across)).toMatchObject({ id: was.id, turn: 180, look: { doorLocked: true, height: 3 } });
+    }
+  });
+
+  describe('a door carried off', () => {
+    const hung = openedAt(room, across, 'door', beside(across), builder, 'door_pressure');
+    const door = { ...doorTurnedRound(doorIn(hung, across)), group: 'g' };
+    const things = hung.map((thing) => (thing.id === door.id ? door : thing));
+    const free = { ...door, x: 7.5, y: 5.5 };
+    const wholeRoom = (all: readonly SceneThing[]) => roomAt(builtOn(all, grid), grid, at(7, 5))!.cells.size;
+
+    it('hangs in the wall it comes to, the very door it was, and closes the wall behind it', () => {
+      const there = doorCarried(things, door, { cell: down, free }, builder)!;
+      expect(builtOn(there, grid).get(across)!.kind).toBe('wall');
+      expect(doorIn(there, down)).toMatchObject({ id: door.id, group: 'g', width: 0.25, depth: 1 });
+      expect(wholeRoom(there)).toBe(wholeRoom(room));
+      expect(there.filter(({ look }) => look.doorStyle !== DoorStyle.NONE)).toHaveLength(1);
+    });
+
+    it('stands free over bare ground, comes home as it was, and is put in place of no other door', () => {
+      const out = doorCarried(things, door, { cell: null, free }, builder)!;
+      expect(builtOn(out, grid).get(across)!.kind).toBe('wall');
+      expect(out).toContain(free);
+      expect(doorCarried(things, door, { cell: across, free }, builder)).toEqual(things);
+      const two = openedAt(things, down, 'door', beside(down), builder, 'door_iris');
+      expect(doorCarried(two, door, { cell: down, free }, builder)).toBeNull();
+    });
   });
 
   it('turns the model of a door hinged at its other end with it, and leaves one of its walls to them', () => {

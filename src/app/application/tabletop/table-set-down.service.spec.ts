@@ -5,11 +5,13 @@ import { FunctionalPaintService } from '@axe/application/tabletop/functional-pai
 import { TableHistoryService } from '@axe/application/tabletop/history/table-history.service';
 import { TableSetDownService } from '@axe/application/tabletop/table-set-down.service';
 import { ObjectStore } from '@axe/core/sync/object-store';
+import { doorInHand } from '@axe/domain/map-editor/doors';
 import { bundledThing } from '@axe/domain/map-editor/thing-catalogue';
 import { GameTable } from '@axe/domain/tabletop/game-table';
 import { placeableModelOf } from '@axe/domain/tabletop/placeable-models';
 import { Terrain } from '@axe/domain/tabletop/terrain';
 import { TEST_PROVIDERS } from '@axe/testing/test-providers';
+import { layUpperFloor } from '@axe/testing/upper-storey';
 
 describe('TableSetDownService', () => {
   let service: TableSetDownService;
@@ -80,7 +82,32 @@ describe('TableSetDownService', () => {
   it('takes the blocks named off the table in the same action', async () => {
     await service.setDownAt(thing('prop_barrel'), { x: 4, y: 6 });
     const [barrel] = terrains();
-    expect(await service.setDown([], [barrel.identifier])).toBe('done');
+    const as = { ...thing('prop_barrel'), id: 'a', x: 4, y: 6 };
+    expect(await service.lay([], { a: { identifier: barrel.identifier, as } })).toBe('done');
     expect(terrains()).toEqual([]);
+  });
+
+  it('hangs a door in the wall it is set down on, and puts another in its place as the very block it is', async () => {
+    const door = (kind: 'door_wood' | 'door_iris') => doorInHand(kind, kind, '');
+    await service.setDownAt(thing('stone_room_wall'), { x: 5.5, y: 4.5 });
+    await service.setDownAt(door('door_wood'), { x: 5.4, y: 4.6 });
+    const [hung, ...others] = terrains();
+    expect(others).toEqual([]);
+    expect(hung.name).toBe('door_wood');
+    hung.isDoorLocked = true;
+    await service.setDownAt(door('door_iris'), { x: 5.4, y: 4.6 });
+    expect(terrains()).toEqual([hung]);
+    expect([hung.name, hung.modelIdentifier, hung.isDoorLocked]).toEqual(['door_iris', 'held-door_iris', true]);
+  });
+
+  it('sets a thing down on the floor seen where it is let go, on the ground beside the house', async () => {
+    layUpperFloor(table, { col: 3, row: 3, width: 6, height: 5 });
+    await service.setDownAt(thing('prop_barrel'), { x: 5, y: 5 });
+    await service.setDownAt(thing('prop_barrel'), { x: 15, y: 5 });
+    const barrels = terrains().filter(({ name }) => name === 'prop_barrel');
+    expect(barrels.map(({ altitude, storey }) => [Math.round(altitude * 10) / 10, storey])).toEqual([
+      [2, '2'],
+      [0, ''],
+    ]);
   });
 });

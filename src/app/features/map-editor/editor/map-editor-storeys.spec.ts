@@ -44,6 +44,14 @@ describe('the storeys of the map in hand', () => {
     expect(state.whole.things ?? []).toEqual([]);
   });
 
+  it('lays no more storeys than a map is read back with', () => {
+    while (storeys.mayAdd()) storeys.add(false);
+    const { length } = state.whole.upper!;
+    storeys.add(false);
+    expect(state.whole.upper).toHaveLength(length);
+    expect(state.storey()).toBe(length + 1);
+  });
+
   it('begins one with the walls under it and a floor within them, laid as the room under it is', () => {
     expect(storeys.canCopy()).toBe(false);
     built();

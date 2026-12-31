@@ -1,7 +1,9 @@
+import { bundledMapModels } from '@axe/core/storage/bundled-models';
 import { createScene, type MapScene } from '@axe/domain/map-editor/scene';
 import {
   blockOfThing,
   caughtUp,
+  isAsLaid,
   laidByPlan,
   laidFoundAgain,
   type LaidThings,
@@ -243,19 +245,39 @@ describe('a map with things set down on it', () => {
   });
 });
 
+/** What a room holds the file of a bundled model as. */
+function heldAs(model: string): string {
+  return `${bundledMapModels()[model]}${'0'.repeat(48)}`;
+}
+
 /** The same blocks as a room read from a file has them: each under another identifier, its bundled model as the file held. */
 function asReadAgain(blocks: readonly TerrainBlock[]): TerrainBlock[] {
   return blocks.map((one) => ({
     ...one,
     identifier: `again-${one.identifier}`,
-    spec: { ...one.spec, model: one.spec.model && 'held-file' },
+    spec: { ...one.spec, model: one.spec.model && heldAs(one.spec.model) },
   }));
 }
+
+describe('a bundled model, which a map names and a table holds as a file', () => {
+  it('is the same thing either way, whoever asks for it', () => {
+    const named = block({ identifier: 'a' }, { model: 'prop_crate' });
+    const [held] = asReadAgain([named]);
+    const { things } = read(named);
+    expect(planThings(things, {}, [held], GRID)).toMatchObject({ add: [], found: [{ identifier: 'again-a' }] });
+    const laid: LaidThings = {
+      t1: { identifier: 'again-a', as: { ...things[0], look: { ...things[0].look, model: held.spec.model } } },
+    };
+    expect(isAsLaid(things[0], laid)).toBe(true);
+    const other = { ...things[0], look: { ...things[0].look, model: 'prop_barrel' } };
+    expect(isAsLaid(other, laid)).toBe(false);
+  });
+});
 
 describe('laidFoundAgain()', () => {
   it('knows the blocks of a room read from a file by where they stand and how they look', () => {
     const blocks = [
-      block({ identifier: 'a' }, { model: 'chest' }),
+      block({ identifier: 'a' }, { model: 'prop_chestWood' }),
       block({ identifier: 'b', col: 6 }),
       block({ identifier: 'c', col: 9 }),
     ];

@@ -1,6 +1,6 @@
 import { computed, inject, Injectable, signal } from '@angular/core';
 import { cellUnder, doorRehung } from '@axe/domain/map-editor/doors';
-import { doorHungIn, hungIn } from '@axe/domain/map-editor/room-making';
+import { doorCarried, doorHungIn, hungIn } from '@axe/domain/map-editor/room-making';
 import { builtOn } from '@axe/domain/map-editor/rooms';
 import { newId } from '@axe/domain/map-editor/scene';
 import type { SceneThing } from '@axe/domain/map-editor/scene-things';
@@ -43,6 +43,8 @@ const FACE_STEP = 15;
 interface Carried {
   readonly from: MapSpot;
   readonly stood: readonly SceneThing[];
+  /** All the things of the map as they were then. */
+  readonly before: readonly SceneThing[];
   moved: boolean;
 }
 
@@ -259,12 +261,13 @@ export class MapEditorThings {
 
   /** Hangs the door held in the wall on a cell, which is cut open for it, and picks it. */
   private hang(door: ThingInHand, cell: number): boolean {
-    const before = new Set(this.all().map(({ id }) => id));
+    const before = new Set(this.all());
     const things = doorHungIn(this.all(), cell, door, { grid: this.grid(), newId });
     if (!things) return false;
-    for (const { id } of things) if (!before.has(id)) this.ofWalls.add(id);
+    const made = things.filter((thing) => !before.has(thing));
+    for (const { id } of made) this.ofWalls.add(id);
     this.commit(things);
-    this.pickedIds.set(new Set([things[things.length - 1].id]));
+    this.pickedIds.set(new Set(made.filter(isWallDoor).map(({ id }) => id)));
     return true;
   }
 
@@ -297,6 +300,11 @@ export class MapEditorThings {
     this.pickedIds.set(new Set());
     this.stroke = { clears, before, last: at, passed: new Set(), taken, changed: false };
     this.strokeTo(at);
+  }
+
+  /** Whether things are being laid along the way of the hand, or cleared off it. */
+  isLaying(): boolean {
+    return this.stroke !== null;
   }
 
   /** Goes on with the stroke to a point. */
@@ -368,9 +376,10 @@ export class MapEditorThings {
   turn(deg: number): void {
     const held = this.inHand();
     if (held) {
-      const turn = wholeTurn(held.turn + deg);
-      this.inHand.set({ ...held, turn });
-      this.inHandAt.update((stand) => (stand ? { ...stand, turn } : stand));
+      const turned = { ...held, turn: wholeTurn(held.turn + deg) };
+      this.inHand.set(turned);
+      if (this.doorway !== null) this.inHandAt.set(this.hungStand(turned, this.doorway));
+      else this.inHandAt.update((stand) => (stand ? { ...stand, turn: turned.turn } : stand));
       return;
     }
     this.move((things) => turnedTogether(things, deg));
@@ -438,7 +447,7 @@ export class MapEditorThings {
 
   /** Takes hold of the things picked at a point, to carry them until {@link letGo}. */
   takeHold(from: MapSpot): void {
-    this.carried = { from, stood: this.loose(), moved: false };
+    this.carried = { from, stood: this.loose(), before: this.all(), moved: false };
   }
 
   /**
@@ -453,6 +462,8 @@ export class MapEditorThings {
     if (!carried.moved && Math.hypot(x, y) < LEAST_CARRY) return;
     carried.moved = true;
     const { stood } = carried;
+    if (stood.length === 1 && isWallDoor(stood[0]))
+      return this.carryDoor(carried, stood[0], { x: stood[0].x + x, y: stood[0].y + y }, free);
     const loose = free || !this.state.snapEnabled();
     const step = (by: number) => (loose ? by : Math.round(by * 2) / 2);
     const moved =
@@ -462,11 +473,22 @@ export class MapEditorThings {
     this.show(moved);
   }
 
+  /** Carries a door from wall to wall: it hangs in the cell of wall it comes to, and the wall it is taken out of closes behind it. */
+  private carryDoor({ before }: Carried, door: SceneThing, to: MapSpot, free: boolean): void {
+    const grid = this.grid();
+    const cell = cellUnder(to, grid);
+    const isNarrow = Math.max(door.width, door.depth) <= 1;
+    const isOverWall = !free && isNarrow && cell >= 0 && builtOn(before, grid).has(cell);
+    const standing = { ...door, ...this.standOf(door, to, free) };
+    const things = doorCarried(before, door, { cell: isOverWall ? cell : null, free: standing }, { grid, newId });
+    if (things) this.showAll(things);
+  }
+
   /** Turns the one thing picked to face a point, by whole steps unless the hand is free, until {@link letGo}. */
   face(towards: MapSpot, free = false): void {
     const [thing] = this.loose();
     if (!thing) return;
-    this.carried ??= { from: towards, stood: [thing], moved: false };
+    this.carried ??= { from: towards, stood: [thing], before: this.all(), moved: false };
     this.carried.moved = true;
     const deg = (Math.atan2(thing.x - towards.x, towards.y - thing.y) * 180) / Math.PI;
     this.show([{ ...thing, turn: wholeTurn(free ? deg : Math.round(deg / FACE_STEP) * FACE_STEP) }]);
@@ -474,7 +496,11 @@ export class MapEditorThings {
 
   /** Shows things as they are while a hand has them, which is no step of the history until it lets go. */
   private show(changed: readonly SceneThing[]): void {
-    this.state.current.things = withChanged(this.all(), changed);
+    this.showAll(withChanged(this.all(), changed));
+  }
+
+  private showAll(things: readonly SceneThing[]): void {
+    this.state.current.things = things;
     this.state.bump();
   }
 
@@ -490,6 +516,6 @@ export class MapEditorThings {
   putBack(): void {
     const { carried } = this;
     this.carried = null;
-    if (carried?.moved) this.show(carried.stood);
+    if (carried?.moved) this.showAll(carried.before);
   }
 }

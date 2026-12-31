@@ -1,3 +1,4 @@
+import { bundledMapModelName } from '@axe/core/storage/bundled-models';
 import type { CellGrid } from '@axe/domain/tabletop/fog/cell-grid';
 import {
   type KnownBlocksPlan,
@@ -84,22 +85,30 @@ function trued(value: number): number {
 /** What two values that are the same are both written as, however the parts of either are ordered. */
 function written(value: unknown): string {
   return JSON.stringify(value, (_, part: unknown) => {
-    if (typeof part === 'number') return Math.round(part * TOLD_APART) / TOLD_APART;
+    if (typeof part === 'number') return Math.round(trued(part * TOLD_APART)) / TOLD_APART;
     const held = record(part);
     return held ? Object.fromEntries(Object.entries(held).sort(([a], [b]) => (a < b ? -1 : 1))) : part;
   });
 }
 
+/** What a model is told apart by: a map tells a bundled one by its name, and a block of the table by the file the room holds it as. */
+function modelTold(model: string): string {
+  return bundledMapModelName(model) ?? model;
+}
+
 /** What a block is known by where the block it is on the table is not known: where it stands and how it looks. */
 function likenessOf({ col, row, width, height, surface, spec }: TerrainBlock): string {
-  return written([col, row, width, height, surface ?? '', spec]);
+  return written([col, row, width, height, surface ?? '', { ...spec, model: modelTold(spec.model) }]);
 }
 
 /** Whether two things would be the same block of the table, whatever each is grouped with. */
 function sameOnTable(a: SceneThing, b: SceneThing): boolean {
   if (a === b) return true;
   const told = ({ x, y, width, depth, turn, lift, surface, storey, slab, look }: SceneThing) =>
-    written([x, y, width, depth, turn, lift, surface ?? '', storey ?? 0, slab ?? null, look]);
+    written([
+      ...[x, y, width, depth, turn, lift, surface ?? '', storey ?? 0, slab ?? null],
+      { ...look, model: modelTold(look.model) },
+    ]);
   return told(a) === told(b);
 }
 
@@ -272,22 +281,20 @@ export function thingsWaiting(
  * Which blocks a map answers for on a table read again since, as from a saved room, where every block goes by
  * another identifier: one still standing is the block it was, and any other is known by standing where the
  * thing was laid and looking as it did. A thing whose block is nowhere to be found is answered for no longer.
- * The model is left out of the likeness, as a map names a bundled one and a block the file the room holds.
  */
 export function laidFoundAgain(laid: LaidThings, blocks: readonly TerrainBlock[], grid: CellGrid): LaidThings {
   const onTable = new Set(blocks.map(({ identifier }) => identifier));
   const known = new Set(Object.values(laid).map(({ identifier }) => identifier));
-  const alike = (block: TerrainBlock) => likenessOf({ ...block, spec: { ...block.spec, model: '' } });
   const strangers = new Map<string, string[]>();
   for (const block of blocks) {
     if (!block.identifier || known.has(block.identifier)) continue;
-    const likeness = alike(block);
+    const likeness = likenessOf(block);
     strangers.set(likeness, [...(strangers.get(likeness) ?? []), block.identifier]);
   }
   const found: Record<string, LaidThing> = {};
   for (const [id, was] of Object.entries(laid)) {
     const block = onTable.has(was.identifier) ? null : blockOfThing(was.as, grid);
-    const identifier = block ? strangers.get(alike(block))?.shift() : was.identifier;
+    const identifier = block ? strangers.get(likenessOf(block))?.shift() : was.identifier;
     if (identifier && onTable.has(identifier)) found[id] = { ...was, identifier };
   }
   return found;
@@ -384,7 +391,9 @@ export function sanitizeThing(value: unknown): SceneThing | null {
     ...(held['pinned'] === true ? { pinned: true } : {}),
     ...(held['fitting'] === true ? { fitting: true } : {}),
     ...(held['step'] === true ? { step: true } : {}),
-    ...(typeof held['storey'] === 'number' && held['storey'] > 1 ? { storey: Math.floor(held['storey']) } : {}),
+    ...(typeof held['storey'] === 'number' && held['storey'] > 1
+      ? { storey: storeyOf({ storey: `${held['storey']}` }) }
+      : {}),
     ...slabIn(held['slab']),
   };
 }

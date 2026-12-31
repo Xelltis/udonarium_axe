@@ -21,7 +21,7 @@ import {
 import type { GroundSurface } from '@axe/domain/tabletop/ground/ground-surface';
 import { GROUND_TREADS_PER_CELL } from '@axe/domain/tabletop/ground/ground-treads';
 import { isHexGrid } from '@axe/domain/tabletop/hex-geometry';
-import { storeyTold } from '@axe/domain/tabletop/storeys/storey-tag';
+import { MOST_STOREYS, storeyTold } from '@axe/domain/tabletop/storeys/storey-tag';
 
 /*
  * A map of more than one storey keeps each of those over the ground as a map of its own, as large as itself and laid out
@@ -60,6 +60,11 @@ export function riseOver({ things = [] }: MapScene): number {
   const tallest = Math.max(0, ...things.filter(isWall).map(({ lift, look }) => lift + look.height));
   if (tallest < STOREY_CELLS.least) return PLAIN_STOREY;
   return Math.min(STOREY_CELLS.most, tallest);
+}
+
+/** Whether there is room for another storey on top of a map. */
+export function mayAddStorey(scene: MapScene): boolean {
+  return storeysOf(scene).length < MOST_STOREYS;
 }
 
 /** Adds a storey on top of a map, bare, and answers which it is. */

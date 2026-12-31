@@ -11,6 +11,7 @@ import { PanelService } from '@axe/application/ui/panel.service';
 import { ViewportService } from '@axe/application/ui/viewport.service';
 import { isTypingTarget } from '@axe/core/input/typing-target';
 import type { ThingInHand } from '@axe/domain/map-editor/thing-catalogue';
+import type { MapSpot } from '@axe/domain/map-editor/thing-hands';
 import { MapEditorShelfComponent } from '@axe/features/map-editor/editor/map-editor-shelf.component';
 import { MapEditorState } from '@axe/features/map-editor/editor/map-editor-state';
 import { MapEditorThings } from '@axe/features/map-editor/editor/map-editor-things';
@@ -128,16 +129,25 @@ export class TableShelfComponent {
 
   /** A press on the table with something in hand: it shows where the thing would stand, or begins laying along the way. */
   private begin(event: PointerEvent): boolean {
-    const at = this.groundPoint.at(event.clientX, event.clientY);
-    if (!at || !this.laying.readTable()) return false;
+    if (!this.laying.readTable()) return false;
+    const at = this.spotUnder(event);
+    if (!at) return false;
     this.things.bring(at, event.altKey);
     const how = this.things.laying();
     if (how !== 'one') this.things.beginStroke(at, event.altKey && how === 'strew');
     return true;
   }
 
+  /** Where a pointer is on the table, on the storey seen there, which the hand works on from then. */
+  private spotUnder(event: PointerEvent): MapSpot | null {
+    const at = this.groundPoint.seenAt(event.clientX, event.clientY);
+    // What is laid along the way of the hand is all of the storey it was begun on.
+    if (at && !this.things.isLaying()) this.laying.goToStorey(at.storey);
+    return at;
+  }
+
   private goOn(event: PointerEvent): void {
-    const at = this.groundPoint.at(event.clientX, event.clientY);
+    const at = this.spotUnder(event);
     this.things.bring(at, event.altKey);
     if (at && this.things.laying() !== 'one') this.things.strokeTo(at);
   }
@@ -153,7 +163,7 @@ export class TableShelfComponent {
   /** Shows what is in hand where the pointer is over the table, between presses. */
   private hover(event: PointerEvent): void {
     if (this.presses.isDown || this.carrying || event.pointerType === 'touch') return;
-    const at = TableToolPress.isOnTable(event) ? this.groundPoint.at(event.clientX, event.clientY) : null;
+    const at = TableToolPress.isOnTable(event) ? this.spotUnder(event) : null;
     this.things.bring(at, event.altKey);
   }
 
@@ -191,7 +201,7 @@ export class TableShelfComponent {
       isCarried ||= Math.hypot(event.clientX - press.clientX, event.clientY - press.clientY) > CARRIED_PX;
       if (isCarried) {
         const over = document.elementFromPoint(event.clientX, event.clientY)?.closest('#app-table-layer');
-        this.things.bring(over ? this.groundPoint.at(event.clientX, event.clientY) : null, event.altKey);
+        this.things.bring(over ? this.spotUnder(event) : null, event.altKey);
       }
       if (event.type === 'pointermove') return;
       ends.abort();

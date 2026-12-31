@@ -23,6 +23,7 @@ import { normalizeTextureId } from '@axe/domain/map-editor/textures';
 import { GridType } from '@axe/domain/tabletop/game-table';
 import { decodeGroundHeights, decodeGroundPaint } from '@axe/domain/tabletop/ground/ground-chunk-data';
 import { decodeGroundTreads } from '@axe/domain/tabletop/ground/ground-treads';
+import { MOST_STOREYS } from '@axe/domain/tabletop/storeys/storey-tag';
 
 /**
  * The JSON text of a scene, stamped with the current scene version, as map files and whiteboards
@@ -373,15 +374,12 @@ function readScene(parsed: unknown): MapScene | null {
   };
 }
 
-/** The most storeys a map is read with. */
-const MOST_STOREYS = 20;
-
 /** The storeys over the ground of a saved scene, from the second up, each on the cells of the whole and over the one under it. */
 function readUpper(raw: Record<string, unknown>): MapScene[] {
   if (!Array.isArray(raw['upper'])) return [];
   const upper: MapScene[] = [];
   let below = 0;
-  for (const held of (raw['upper'] as unknown[]).slice(0, MOST_STOREYS)) {
+  for (const held of (raw['upper'] as unknown[]).slice(0, MOST_STOREYS - 1)) {
     const { cols, rows, cellPx, gridType } = raw;
     const read = readScene({
       ...(typeof held === 'object' ? held : {}),

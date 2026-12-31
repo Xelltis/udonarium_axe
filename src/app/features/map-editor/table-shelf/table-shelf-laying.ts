@@ -6,9 +6,12 @@ import { ModelPreviews } from '@axe/application/tabletop/model-previews';
 import { TableGhostService } from '@axe/application/tabletop/table-ghost.service';
 import { TableSetDownService } from '@axe/application/tabletop/table-set-down.service';
 import { TransientPlacementService } from '@axe/application/tabletop/transient-placement.service';
-import { createScene, newId } from '@axe/domain/map-editor/scene';
-import { type SceneThing, thingsOfBlocks } from '@axe/domain/map-editor/scene-things';
+import { newId } from '@axe/domain/map-editor/scene';
+import { isAsLaid, type SceneThing } from '@axe/domain/map-editor/scene-things';
 import { heldModelsOf } from '@axe/domain/map-editor/scene-world';
+import { stoodOnTable } from '@axe/domain/map-editor/storey-things';
+import { floorAtOf } from '@axe/domain/map-editor/storeys';
+import { mapOfTable, standingOnMap } from '@axe/domain/map-editor/table-as-map';
 import { type CellGrid, cellGridOf } from '@axe/domain/tabletop/fog/cell-grid';
 import { MapEditorState } from '@axe/features/map-editor/editor/map-editor-state';
 import { MapEditorThings } from '@axe/features/map-editor/editor/map-editor-things';
@@ -62,7 +65,7 @@ export class TableShelfLaying {
     effect(() => {
       const held = this.inHand();
       const shown = [
-        ...(held ? [held] : []),
+        ...(held ? [this.asHeld(held)] : []),
         ...this.laidSinceRead(),
         ...this.onItsWay().flatMap(({ things }) => things),
       ];
@@ -73,7 +76,8 @@ export class TableShelfLaying {
         })
       );
     });
-    effect(() => transient.showDropPreview(this.outlineOf(this.inHand())));
+    // Over the ground alone: on a storey over it the thing itself shows where it comes to stand.
+    effect(() => transient.showDropPreview(this.state.storey() > 1 ? null : this.outlineOf(this.inHand())));
     inject(DestroyRef).onDestroy(() => {
       this.isGone = true;
       ghosts.show([]);
@@ -85,16 +89,26 @@ export class TableShelfLaying {
   readTable(): boolean {
     const snapshot = this.paint.snapshot();
     if (!snapshot || !this.mayLay()) return false;
-    const { cols, rows, cellPx, gridType, terrainBlocks } = snapshot;
-    const standing = thingsOfBlocks(terrainBlocks, cellGridOf(cols, rows, cellPx, gridType), newId);
-    this.state.loadScene({ ...createScene(cols, rows, cellPx, gridType), ...standing });
+    this.state.loadScene(mapOfTable(snapshot, this.ground.surface(), newId));
     return true;
   }
 
-  /** What the hand has set down since the table was read, and is not on it yet. */
+  /** Has the hand work on a storey of the table, as the one it is seen over. */
+  goToStorey(storey: number): void {
+    this.state.toStorey(storey);
+  }
+
+  /** What the hand has set down since the table was read, as the table would hold it, and is not on it yet. */
   private laidSinceRead(): readonly SceneThing[] {
-    const { laid = {} } = this.state.current;
-    return this.things.all().filter(({ id }) => !laid[id]);
+    this.state.sceneTick();
+    const { things, laid } = standingOnMap(this.state.whole, this.ground.surface());
+    return things.filter(({ id }) => !laid[id]);
+  }
+
+  /** The thing in hand as the table would hold it on the storey worked on. */
+  private asHeld(thing: SceneThing): SceneThing {
+    const storey = this.state.storey();
+    return stoodOnTable(thing, storey, floorAtOf(this.state.whole, storey), this.ground.surface());
   }
 
   /** The square on the floor a thing would stand on, as it is turned, in table pixels. */
@@ -113,18 +127,17 @@ export class TableShelfLaying {
    * as are held in the room, and what it cleared off. It is drawn faint where it stands until then.
    */
   async lay(): Promise<void> {
-    const { laid = {} } = this.state.current;
+    const { things: standing, laid } = standingOnMap(this.state.whole, this.ground.surface());
     const locked = this.holdsDown();
-    const added = this.laidSinceRead().map((thing) =>
-      this.things.isOfWall(thing) ? thing : { ...thing, look: { ...thing.look, locked } }
+    const things = standing.map((thing) =>
+      laid[thing.id] || this.things.isOfWall(thing) ? thing : { ...thing, look: { ...thing.look, locked } }
     );
-    const standing = new Set(this.things.all().map(({ id }) => id));
-    const remove = Object.entries(laid).flatMap(([id, { identifier }]) => (standing.has(id) ? [] : [identifier]));
-    if (added.length < 1 && remove.length < 1) return;
+    const added = things.filter(({ id }) => !laid[id]);
+    if (things.every((thing) => isAsLaid(thing, laid)) && things.length === Object.keys(laid).length) return;
     const way: OnItsWay = { things: added };
     this.onItsWay.update((ways) => [...ways, way]);
     // Closed meanwhile, the shelf calls nothing off: what was set down was asked for.
-    const came = await this.table.setDown(added, remove);
+    const came = await this.table.lay(things, laid);
     this.onItsWay.update((ways) => ways.filter((one) => one !== way));
     this.failed.set(came === 'modelMissing');
     if (!this.isGone) this.readTable();

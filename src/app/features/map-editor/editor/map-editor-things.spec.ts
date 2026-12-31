@@ -95,6 +95,45 @@ describe('MapEditorThings', () => {
     expect(things.isOfWall(things.all().at(-1)!)).toBe(false);
   });
 
+  it('carries a door from wall to wall as one step, and puts all back where the carrying is called off', () => {
+    for (const col of [4.5, 5.5, 6.5]) setDown('stone_room_wall', col, 4.5);
+    things.hold(doorInHand('door_iris', '絞り', 'face'));
+    things.bring({ x: 4.5, y: 4.5 });
+    things.setDown();
+    things.hold(null);
+    const before = things.all();
+    const [door] = before.filter(({ look }) => look.model === 'door_iris');
+    const doors = () => things.all().filter(({ look }) => look.model === 'door_iris');
+
+    things.pick([door.id]);
+    things.takeHold({ x: 4.5, y: 4.5 });
+    things.carry({ x: 6.4, y: 4.7 });
+    expect(doors()).toMatchObject([{ id: door.id, x: 6.5, y: 4.5 }]);
+    expect(things.all()).toHaveLength(before.length);
+    things.putBack();
+    expect(things.all()).toEqual(before);
+
+    things.takeHold({ x: 4.5, y: 4.5 });
+    things.carry({ x: 5.5, y: 4.5 });
+    things.carry({ x: 6.5, y: 4.5 });
+    expect(things.letGo()).toBe(true);
+    expect(things.picked().map(({ id }) => id)).toEqual([door.id]);
+    state.undo();
+    expect(doors()).toMatchObject([{ x: 4.5, y: 4.5 }]);
+  });
+
+  it('shows a door turned in the hand as it would hang in the wall under it', () => {
+    setDown('stone_room_wall', 5.5, 4.5);
+    things.hold(doorInHand('door_pressure', 'ハッチ', 'face'));
+    things.bring({ x: 5.5, y: 4.5 });
+    things.turn(45);
+    expect(things.inHandAt()!.turn).toBe(0);
+    things.turn(90);
+    expect(things.inHandAt()!.turn).toBe(180);
+    things.setDown();
+    expect(things.all()[0].turn).toBe(180);
+  });
+
   it('swaps a door for another where it hangs, as tall and as locked as it was', () => {
     setDown('stone_room_wall', 5.5, 4.5);
     things.hold(doorInHand('door_wood', '板戸', 'face'));

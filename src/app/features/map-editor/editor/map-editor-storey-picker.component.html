@@ -7,8 +7,9 @@
   <button
     #adds
     type="button"
-    class="hover:bg-ui-hover rounded-ui-sm m-0 flex items-center gap-1 border-0 bg-transparent px-2 py-1 text-left"
+    class="hover:bg-ui-hover rounded-ui-sm m-0 flex items-center gap-1 border-0 bg-transparent px-2 py-1 text-left disabled:opacity-40"
     data-testid="map-editor-storey-add"
+    [disabled]="!storeys.mayAdd()"
     [attr.aria-expanded]="asking()"
     (click)="ask()"
   >

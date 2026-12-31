@@ -6,7 +6,9 @@ import {
   doorLook,
   doorOfKind,
   doorRehung,
+  facingOf,
   hungAcross,
+  inPlaceOf,
 } from '@axe/domain/map-editor/doors';
 import { type RoomStyle, styleOfWall } from '@axe/domain/map-editor/room-styles';
 import {
@@ -27,7 +29,7 @@ import { wallDressed } from '@axe/domain/map-editor/thing-look';
 import type { DungeonPropId, WallTextureId } from '@axe/domain/media/texture-catalog';
 import type { DoorKind } from '@axe/domain/tabletop/dungeon/furnishing-models';
 import { mergeMaskToRects } from '@axe/domain/tabletop/dungeon/rect-merge';
-import { cellCenterOf, cellColRow, type CellGrid, cellIndexOf } from '@axe/domain/tabletop/fog/cell-grid';
+import { cellCenterOf, cellColRow, type CellGrid, cellIndexAt, cellIndexOf } from '@axe/domain/tabletop/fog/cell-grid';
 import { DEFAULT_FUNCTION_SPEC } from '@axe/domain/tabletop/function-paint';
 import { isFlatTopGrid, isHexGrid } from '@axe/domain/tabletop/hex-geometry';
 import { TerrainViewState } from '@axe/domain/tabletop/terrain';
@@ -101,9 +103,9 @@ export function wallsOver(cells: Iterable<number>, look: ThingLook, builder: Pla
   );
 }
 
-/** What stays a wall's own as it is cut into others or built anew: how high its foot is, and whether it is held in place. */
-function keptOf({ lift, pinned }: SceneThing): Pick<SceneThing, 'lift' | 'pinned'> {
-  return { lift, ...(pinned ? { pinned } : {}) };
+/** What stays a wall's own as it is cut into others or built anew: how high its foot is, what it goes along with, and whether it is held in place. */
+function keptOf({ lift, group, pinned }: SceneThing): Pick<SceneThing, 'lift' | 'group' | 'pinned'> {
+  return { lift, ...(group ? { group } : {}), ...(pinned ? { pinned } : {}) };
 }
 
 /**
@@ -125,6 +127,26 @@ export function withoutBuilt(
     if (left.length === under.length) return [thing];
     if (kind !== 'wall' || left.length < 1) return [];
     return wallsOver(left, thing.look, builder).map((part) => ({ ...part, ...keptOf(thing) }));
+  });
+}
+
+/** The things of a map that are on the board it is given now: a wall cut off at the edge of it, and anything else where its middle is on it. */
+export function thingsOnBoard(things: readonly SceneThing[], before: CellGrid, placing: Placing): SceneThing[] {
+  const { grid } = placing;
+  const isOn = ({ x, y }: SceneThing) =>
+    isHexGrid(grid.type)
+      ? cellIndexAt(grid, x * grid.sizePx, y * grid.sizePx) >= 0
+      : x >= 0 && y >= 0 && x <= grid.cols && y <= grid.rows;
+  return things.flatMap((thing) => {
+    if (builtKindOf(thing) !== 'wall') return isOn(thing) ? [thing] : [];
+    const spots = cellsUnderThing(thing, before).map((cell) => cellColRow(before, cell));
+    const left = spots.flatMap(({ col, row }) => {
+      const cell = cellIndexOf(grid, col, row);
+      return cell < 0 ? [] : [cell];
+    });
+    if (left.length < 1) return [];
+    if (left.length === spots.length) return [thing];
+    return wallsOver(left, thing.look, placing).map((part) => ({ ...part, ...keptOf(thing) }));
   });
 }
 
@@ -255,8 +277,8 @@ export function hungIn(built: BuiltCells, cell: number, held: number, grid: Cell
 }
 
 /**
- * The things of a map with a door off the shelf hung in the wall on a cell, which is cut open for it: as tall as that
- * wall, or in place of a door there already. Null where nothing is built there to hang it in.
+ * The things of a map with a door hung in what is built on a cell: in place of a door there already, which it is hung as,
+ * or in the wall, which is cut open for it, as tall as the wall is. Null where nothing is built there to hang it in.
  */
 export function doorHungIn(
   things: readonly SceneThing[],
@@ -267,21 +289,61 @@ export function doorHungIn(
   const { grid } = builder;
   const built = builtOn(things, grid);
   const held = built.get(cell);
-  const hung = hungIn(built, cell, door.turn, grid);
-  if (!held || !hung) return null;
-  const { thing } = held;
-  const near = wallBeside(built, held.kind === 'wall' ? [cell] : besideCell(grid, cell));
+  if (!held) return null;
+  const { kind, thing } = held;
+  const isDoor = kind === 'door';
+  const near = wallBeside(built, kind === 'wall' ? [cell] : besideCell(grid, cell));
   const height = near?.height ?? thing.look.height + thing.lift;
-  const look = {
-    ...door.look,
-    height,
-    locked: thing.look.locked,
-    ...(held.kind === 'door' ? doneWith(thing.look) : {}),
-  };
-  const made = doorAcross(cell, wayThrough(built, grid, cell), look, builder, hung.isRound);
+  const look = { ...door.look, height, locked: thing.look.locked, ...(isDoor ? doneWith(thing.look) : {}) };
+  const made = doorAcross(cell, wayThrough(built, grid, cell), look, builder, facingOf(door));
+  if (isDoor && cellsUnderThing(thing, grid).length < 2) {
+    const hung = inPlaceOf(thing, made);
+    return things.map((one) => (one === thing ? hung : one));
+  }
   return [
     ...withoutBuilt(things, new Set([cell]), builder, true),
     { ...made, ...(thing.pinned ? { pinned: true as const } : {}) },
+  ];
+}
+
+/**
+ * The things of a map with a door of it taken out of its wall, which is made whole where it hung; as they are for a door
+ * that hangs in none. A door wider than a cell leaves as many of wall.
+ */
+function withDoorOut(things: readonly SceneThing[], door: SceneThing, builder: Placing): SceneThing[] {
+  const { grid } = builder;
+  const rest = things.filter((thing) => thing !== door);
+  const built = builtOn(rest, grid);
+  const cells = cellsUnderThing(door, grid).filter((cell) => !built.has(cell));
+  const near = wallBeside(
+    built,
+    cells.flatMap((cell) => besideCell(grid, cell))
+  );
+  return near ? [...rest, ...wallsOver(cells, wallDressed(near, ''), builder)] : rest;
+}
+
+/**
+ * The things of a map with a door of it carried to another cell of wall and hung there, the wall it is taken out of made
+ * whole; or standing free at a point, over ground nothing is built on. It is the very door it was, wherever it comes to.
+ * Null over another door, in whose place it is not put.
+ */
+export function doorCarried(
+  things: readonly SceneThing[],
+  door: SceneThing,
+  to: { readonly cell: number | null; readonly free: SceneThing },
+  builder: Placing
+): SceneThing[] | null {
+  if (to.cell !== null && cellsUnderThing(door, builder.grid).includes(to.cell)) return [...things];
+  const rest = withDoorOut(things, door, builder);
+  const over = to.cell === null ? undefined : builtOn(rest, builder.grid).get(to.cell);
+  if (over?.kind === 'door') return null;
+  const hung = to.cell === null ? null : doorHungIn(rest, to.cell, door, builder);
+  if (!hung) return [...rest, to.free];
+  const made = hung[hung.length - 1];
+  const { doorOpen, doorLocked, doorMirrored } = door.look;
+  return [
+    ...hung.slice(0, -1),
+    inPlaceOf(door, { ...made, look: { ...made.look, doorOpen, doorLocked, doorMirrored } }),
   ];
 }
 
@@ -307,7 +369,8 @@ export function roomRestyled(
     if (kind === 'door') {
       const chosen = kindChosen(built, cell, grid);
       const look = doorLookOf(chosen ? doorOfKind(chosen) : style, height, builder);
-      hung.push(doorAcross(cell, way, { ...look, ...doneWith(thing.look) }, builder));
+      const door = doorAcross(cell, way, { ...look, ...doneWith(thing.look) }, builder, facingOf(thing));
+      hung.push(inPlaceOf(thing, door));
     } else if (kind === 'arch' && mayDress) hung.push(archAt(cell, way, plain, builder));
     else if (kind === 'wall') {
       const look = mayDress ? wallLookOf(thing.look.wallLook) : '';

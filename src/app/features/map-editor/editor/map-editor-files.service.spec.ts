@@ -1,13 +1,18 @@
 import { TestBed } from '@angular/core/testing';
 import { BundledModelIntakeService } from '@axe/application/tabletop/bundled-model-intake.service';
 import { FunctionalPaintService } from '@axe/application/tabletop/functional-paint.service';
+import { bundledMapModels } from '@axe/core/storage/bundled-models';
 import { ImageFile } from '@axe/core/storage/image-file';
 import { createScene } from '@axe/domain/map-editor/scene';
+import { blockOfThing } from '@axe/domain/map-editor/scene-things';
 import { serializeScene } from '@axe/domain/map-editor/serialize';
 import { TableSnapshot } from '@axe/domain/map-editor/table-import';
+import { bundledThing } from '@axe/domain/map-editor/thing-catalogue';
+import { cellGridOf } from '@axe/domain/tabletop/fog/cell-grid';
 import { DEFAULT_FUNCTION_SPEC } from '@axe/domain/tabletop/function-paint';
 import { GridType } from '@axe/domain/tabletop/game-table';
 import { GROUND_CHUNK_SAMPLE_COUNT } from '@axe/domain/tabletop/ground/ground-chunk-data';
+import { placeableModelOf } from '@axe/domain/tabletop/placeable-models';
 import { MapEditorFilesService } from '@axe/features/map-editor/editor/map-editor-files.service';
 import { MapEditorState } from '@axe/features/map-editor/editor/map-editor-state';
 import { MapEditorStoreys } from '@axe/features/map-editor/editor/map-editor-storeys';
@@ -150,6 +155,25 @@ describe('MapEditorFilesService', () => {
 
     await files.bringInTable(() => Promise.resolve(true));
     expect(files.strangersOnTable()).toEqual({ blocks: 0, ground: false });
+  });
+
+  it('counts no block as of another place that is a thing of the map, though the table holds its model as a file', async () => {
+    const crate = { ...bundledThing(placeableModelOf('prop_crate')!, '木箱'), id: 'c', x: 3.5, y: 3.5 };
+    const grid = cellGridOf(10, 8, 50, GridType.SQUARE);
+    const held = `${bundledMapModels()['prop_crate']}${'0'.repeat(48)}`;
+    const intake = TestBed.inject(BundledModelIntakeService);
+    vi.spyOn(intake, 'identifiersOf').mockResolvedValue(new Map([['prop_crate', held]]));
+    const block = blockOfThing(crate, grid, () => held)!;
+    state.newScene(10, 8, 50, 'transparent');
+    state.applyCommitted((scene) => (scene.things = [crate]));
+    const terrainBlocks = [{ ...block, identifier: 'own' }];
+    vi.spyOn(paint, 'snapshot').mockReturnValue(table({ cols: 10, rows: 8, cellPx: 50, terrainBlocks }));
+    vi.spyOn(files, 'bake').mockResolvedValue(ImageFile.createEmpty('baked'));
+    const apply = vi.spyOn(paint, 'apply').mockReturnValue(new Map());
+    expect(files.strangersOnTable()).toEqual({ blocks: 0, ground: false });
+
+    await files.putOut(1, true);
+    expect(apply.mock.calls[0][0].things).toMatchObject({ add: [], remove: [], found: [{ identifier: 'own' }] });
   });
 
   it('levels the hills of another place only where told to clear, and where the map says nothing of the ground', async () => {

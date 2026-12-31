@@ -9,7 +9,7 @@ import { TransientPlacementService } from '@axe/application/tabletop/transient-p
 import { MobileLayoutService } from '@axe/application/ui/mobile-layout.service';
 import { PanelService } from '@axe/application/ui/panel.service';
 import { doorInHand } from '@axe/domain/map-editor/doors';
-import type { SceneThing } from '@axe/domain/map-editor/scene-things';
+import { isAsLaid, type LaidThings, type SceneThing } from '@axe/domain/map-editor/scene-things';
 import { bundledThing } from '@axe/domain/map-editor/thing-catalogue';
 import { DEFAULT_FUNCTION_SPEC, type TerrainBlock } from '@axe/domain/tabletop/function-paint';
 import { GridType } from '@axe/domain/tabletop/game-table';
@@ -38,7 +38,10 @@ describe('TableShelfComponent', () => {
       providers: [
         ...TEST_PROVIDERS,
         { provide: MobileLayoutService, useValue: { isActive: onPhone } },
-        { provide: TableGroundPointService, useValue: { at: (x: number, y: number) => ({ x: x / 10, y: y / 10 }) } },
+        {
+          provide: TableGroundPointService,
+          useValue: { seenAt: (x: number, y: number) => ({ x: x / 10, y: y / 10, storey: 1 }) },
+        },
         {
           provide: FunctionalPaintService,
           useValue: {
@@ -49,8 +52,13 @@ describe('TableShelfComponent', () => {
           provide: TableSetDownService,
           useValue: {
             mayLay: signal(true),
-            setDown: async (set: readonly SceneThing[], remove: readonly string[]) => {
-              laid.push({ things: set, remove });
+            lay: async (things: readonly SceneThing[], had: LaidThings) => {
+              const standing = new Set(things.map(({ id }) => id));
+              const gone = Object.entries(had).filter(([id]) => !standing.has(id));
+              laid.push({
+                things: things.filter((one) => !isAsLaid(one, had)),
+                remove: gone.map(([, { identifier }]) => identifier),
+              });
               return 'done';
             },
             setDownAt: async (thing: SceneThing) => {

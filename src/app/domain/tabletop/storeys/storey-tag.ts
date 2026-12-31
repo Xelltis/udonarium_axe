@@ -3,6 +3,12 @@
  * number of the storey, and for a piece of the floor of one how large the map is that the floor is of.
  */
 
+/**
+ * The most storeys what is built on a table has, the ground among them. A thing that says it is of one higher is of the
+ * topmost there may be: every storey up to the highest told of is gone through wherever storeys are.
+ */
+export const MOST_STOREYS = 20;
+
 /** A thing that says which storey it is of. */
 export interface StoreyTagged {
   readonly storey: string;
@@ -11,7 +17,7 @@ export interface StoreyTagged {
 /** Which storey of a map a thing is of, counted from the ground up, the ground being the first. */
 export function storeyOf({ storey }: StoreyTagged): number {
   const told = Number.parseInt(storey, 10);
-  return told > 1 ? told : 1;
+  return told > 1 ? Math.min(MOST_STOREYS, told) : 1;
 }
 
 /** Those of the things that are of one storey; the very list given where all of it is. */

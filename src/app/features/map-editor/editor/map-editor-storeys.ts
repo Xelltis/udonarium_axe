@@ -5,7 +5,7 @@ import { layRoomFloor } from '@axe/domain/map-editor/room-floor';
 import { type FillStyle, type MapScene, newId } from '@axe/domain/map-editor/scene';
 import { sceneGroundOf } from '@axe/domain/map-editor/scene-world';
 import type { SlabLook } from '@axe/domain/map-editor/storey-things';
-import { begunOver, gridOfScene, type StoreyLaid, storeysLaid } from '@axe/domain/map-editor/storeys';
+import { begunOver, gridOfScene, mayAddStorey, type StoreyLaid, storeysLaid } from '@axe/domain/map-editor/storeys';
 import { GROUND_FACE_PICTURES } from '@axe/domain/tabletop/ground/ground-face-pictures';
 import type { GroundSurface } from '@axe/domain/tabletop/ground/ground-surface';
 import { MapEditorState } from '@axe/features/map-editor/editor/map-editor-state';
@@ -60,6 +60,12 @@ export class MapEditorStoreys {
   add(copies: boolean): void {
     this.state.addStorey(copies ? (storey, below) => this.beginOver(storey, below) : undefined);
   }
+
+  /** Whether there is room for another storey. */
+  readonly mayAdd = computed(() => {
+    this.state.sceneTick();
+    return mayAddStorey(this.state.whole);
+  });
 
   /** Whether the storey on top has walls that close anything in, for the next to be begun with. */
   canCopy(): boolean {

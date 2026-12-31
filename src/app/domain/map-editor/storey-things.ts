@@ -169,16 +169,16 @@ function floorLayerOf(slabs: readonly SceneThing[], scene: MapScene): CellLayer 
 
 /**
  * A map read off a table, with what is of a storey over the ground told by the storey of it: the things of it as high as
- * they are over its floor, and its floor painted where the pieces of it lie. A map with nothing of another storey is
- * answered as it is.
+ * they are over its floor, and its floor painted where the pieces of it lie, `over` being its ground where the map does
+ * not say it. A map with nothing of another storey is answered as it is.
  */
-export function storeysOffTable(scene: MapScene): MapScene {
+export function storeysOffTable(scene: MapScene, over?: GroundSurface): MapScene {
   const upper = (scene.things ?? []).filter(({ storey = 1 }) => storey > 1);
   const isOver = (layer: MapLayer): layer is FunctionLayer =>
     layer.kind === 'function' && storeyOf(layer.spec.trigger) > 1;
   const painted = scene.layers.filter(isOver);
   if (upper.length + painted.length < 1) return scene;
-  const ground = sceneGroundOf(scene);
+  const ground = over ?? sceneGroundOf(scene);
   const count =
     Math.max(...upper.map(({ storey }) => storey!), ...painted.map(({ spec }) => storeyOf(spec.trigger))) - 1;
   const things = (scene.things ?? []).filter(({ storey = 1 }) => storey < 2);

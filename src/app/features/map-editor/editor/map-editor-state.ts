@@ -1,6 +1,7 @@
 export type { EditorTool, LineKind, ShapeGeneratorKind } from '@axe/domain/map-editor/editor-tool';
 import { computed, Injectable, signal } from '@angular/core';
 import { clamp } from '@axe/core/util/clamp';
+import { resizeStorey } from '@axe/domain/map-editor/board-size';
 import { sampleCurvePoints } from '@axe/domain/map-editor/curve-geometry';
 import { EditorTool, GROUND_TOOLS, LineKind, ShapeGeneratorKind } from '@axe/domain/map-editor/editor-tool';
 import { cellCenter, cellOriginOffset, pointToCell } from '@axe/domain/map-editor/grid-cells';
@@ -61,7 +62,6 @@ import {
   removeStamp,
   removeStroke,
   removeText,
-  resizeScene,
   setCell,
   setFunctionCell,
   updateImage,
@@ -72,7 +72,14 @@ import {
 import type { LaidThings } from '@axe/domain/map-editor/scene-things';
 import { thinnedPoints } from '@axe/domain/map-editor/soft-paint';
 import { StampCategory } from '@axe/domain/map-editor/stamp-types';
-import { addStorey, matchStoreys, removeStorey, setStoreyRise, storeysOf } from '@axe/domain/map-editor/storeys';
+import {
+  addStorey,
+  matchStoreys,
+  mayAddStorey,
+  removeStorey,
+  setStoreyRise,
+  storeysOf,
+} from '@axe/domain/map-editor/storeys';
 import {
   DEFAULT_FUNCTION_ROLE,
   DEFAULT_FUNCTION_SPEC,
@@ -203,6 +210,7 @@ export class MapEditorState {
 
   /** Lays a storey on top of the map and takes it in hand, as one undoable step; `begin` sets out what it starts with. */
   addStorey(begin?: (storey: MapScene, below: MapScene) => void): void {
+    if (!mayAddStorey(this.scene)) return;
     const added = addStorey(this.scene);
     const storeys = storeysOf(this.scene);
     begin?.(storeys[added - 1], storeys[added - 2]);
@@ -808,7 +816,7 @@ export class MapEditorState {
 
   /** Changes the scene's size in cells, as one undoable step. */
   resize(cols: number, rows: number): void {
-    this.applyCommitted(() => matchStoreys(this.scene, (storey) => resizeScene(storey, cols, rows)));
+    this.applyCommitted(() => matchStoreys(this.scene, (storey) => resizeStorey(storey, cols, rows, newId)));
   }
 
   /** Changes how many pixels one cell spans, as one undoable step. */

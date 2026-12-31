@@ -10,8 +10,9 @@ import {
   ShapeLayer,
 } from '@axe/domain/map-editor/scene';
 import { deserializeScene, isMapScene, serializeScene } from '@axe/domain/map-editor/serialize';
-import { addStorey, STOREY_CELLS } from '@axe/domain/map-editor/storeys';
+import { addStorey, mayAddStorey, STOREY_CELLS, storeysOf } from '@axe/domain/map-editor/storeys';
 import { GridType } from '@axe/domain/tabletop/game-table';
+import { MOST_STOREYS } from '@axe/domain/tabletop/storeys/storey-tag';
 
 function makeScene(): MapScene {
   return createScene(10, 8, 64);
@@ -700,6 +701,13 @@ describe('the storeys of a map written down', () => {
     scene.upper![0].layers.push(trap);
     return scene;
   }
+
+  it('reads back every storey a map may be given', () => {
+    const scene = makeScene();
+    while (mayAddStorey(scene)) addStorey(scene);
+    expect(storeysOf(scene)).toHaveLength(MOST_STOREYS);
+    expect(storeysOf(deserializeScene(serializeScene(scene))!)).toHaveLength(MOST_STOREYS);
+  });
 
   it('reads each back on the cells of the map, as high as it was and with all that is on it', () => {
     const scene = tall();

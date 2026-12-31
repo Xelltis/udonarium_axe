@@ -72,13 +72,21 @@ function isMadeDeep(way: number, grid: CellGrid): boolean {
   return isHexGrid(grid.type) ? isFlatTopGrid(grid.type) : way === 90;
 }
 
-/** A door across a wall that runs a way through a cell, in degrees, or the other way round for its leaf to swing to the other side. */
+/** Which way a door faces, in degrees, whether it was made deep or turned. */
+export function facingOf({ width, depth, turn }: Pick<SceneThing, 'width' | 'depth' | 'turn'>): number {
+  return wholeTurn(depth > width ? turn + 90 : turn);
+}
+
+/**
+ * A door across a wall that runs a way through a cell, in degrees: hung along it whichever way round is nearer to how it
+ * faced before, for a leaf to go on opening to the side it opened to; one that faced no way yet as such doors are made.
+ */
 export function doorAcross(
   cell: number,
   way: number,
   look: ThingLook,
   { grid, newId }: Pick<Builder, 'grid' | 'newId'>,
-  isRound = false
+  facing: number | null = null
 ): SceneThing {
   const middle = cellCenterOf(grid, cell);
   const isDeep = isMadeDeep(way, grid);
@@ -89,10 +97,15 @@ export function doorAcross(
     y: middle.y / grid.sizePx,
     width: isDeep ? DOOR_THICK : 1,
     depth: isDeep ? 1 : DOOR_THICK,
-    turn: isRound ? wholeTurn(turn + 180) : turn,
+    turn: facing !== null && hungAcross(way, facing, grid).isRound ? wholeTurn(turn + 180) : turn,
     lift: 0,
     look: { ...look, modelTurn: modelTurnOf(look, isDeep) },
   };
+}
+
+/** A door hung in place of another: the very thing it was, standing and looking as the new one does, for all else that is of it to stay with it. */
+export function inPlaceOf(was: SceneThing, { x, y, width, depth, turn, lift, look }: SceneThing): SceneThing {
+  return { ...was, x, y, width, depth, turn, lift, look };
 }
 
 /** What was done with a door, which another hung in its place keeps. */
