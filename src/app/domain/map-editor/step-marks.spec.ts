@@ -23,6 +23,17 @@ describe('stepMarksOf()', () => {
     ]);
   });
 
+  it('is told of a terrace as wide as a great map in no more than a moment', () => {
+    const wide = layTreads([], placesIn(2, 2, 102, 102), () => flat(2));
+    expect(stepMarksOf(groundSurfaceOf(wide).treads!)).toEqual([{ kind: 'height', x: 52, y: 52, height: 2 }]);
+  }, 5000);
+
+  it('is told of a slope as wide as a great map, whose treads are too many to be given at once', () => {
+    const wide = layTreads([], placesIn(0, 0, 100, 100), (a) => ({ ...flat(a / 100), sloped: true }));
+    const [mark] = stepMarksOf(groundSurfaceOf(wide).treads!);
+    expect(mark).toMatchObject({ kind: 'climb', way: { x: 1, y: 0 }, length: 100 });
+  }, 8000);
+
   it('writes it where there is the most room, beside a stair that cuts into the stretch', () => {
     const pit = [...placesIn(0, 0, 6, 6)].filter(([a, b]) => a < 12 || b < 10 || b >= 14);
     const [mark] = stepMarksOf(groundSurfaceOf(layTreads([], pit, () => flat(-1))).treads!);
@@ -44,6 +55,11 @@ describe('stepMarksOf()', () => {
     const [mark, ...others] = stepMarksOf(groundSurfaceOf(chunks).treads!);
     expect(others).toEqual([]);
     expect(mark).toMatchObject({ kind: 'climb', x: 3, y: 4, way: { x: 0, y: -1 }, length: 4 });
+  });
+
+  it('writes it in the middle of a stretch in the corner of the board, counting nothing past the rim', () => {
+    const corner = layTreads([], placesIn(0, 0, 2, 2), () => flat(1));
+    expect(stepMarksOf(groundSurfaceOf(corner).treads!)).toEqual([{ kind: 'height', x: 1, y: 1, height: 1 }]);
   });
 
   it('says nothing of a scrap too small to write on, nor of ground levelled to the board', () => {

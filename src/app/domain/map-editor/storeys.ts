@@ -149,7 +149,7 @@ export function stairwellsIn(ground: GroundSurface, floorAt: number, grid: CellG
   if (!ground.treads) return open;
   for (const { first, stretch } of stretchesOf(ground.treads)) {
     if (!first.dressed && !first.sloped) continue;
-    const highest = Math.max(...stretch.map(([a, b]) => ground.treads!.heightAt(a, b)!));
+    const highest = stretch.reduce((most, [a, b]) => Math.max(most, ground.treads!.heightAt(a, b)!), -Infinity);
     if (highest < floorAt - HEAD_ROOM || highest > floorAt + HEAD_ROOM) continue;
     for (const [a, b] of stretch) {
       const [x, y] = [a, b].map((at) => ((at + 0.5) / GROUND_TREADS_PER_CELL) * grid.sizePx);

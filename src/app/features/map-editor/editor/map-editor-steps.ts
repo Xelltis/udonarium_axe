@@ -54,6 +54,9 @@ export const STEP_BRUSH_CELLS = { least: 0.5, most: 6, step: 0.5 } as const;
 interface Hold {
   readonly from: MapSpot;
   readonly way: MapSpot[];
+  /** What the brush came over so far, and how much of the way that is of, for only what is new of it to be worked out. */
+  readonly brushed: Map<string, TreadPlace>;
+  brushedTo: number;
   readonly free: boolean;
   readonly ground: GroundSurface;
   readonly things: readonly SceneThing[] | undefined;
@@ -133,7 +136,7 @@ export class MapEditorSteps {
     this.hold = {
       ...{ things: this.state.current.things, spanId: newId() },
       madeAfter: this.state.current.layers.length > before.count ? before : null,
-      ...{ from: at, way: [at], free, over: null },
+      ...{ from: at, way: [at], free, over: null, brushed: new Map(), brushedTo: 0 },
       ground: isOver ? this.floorSurface() : groundSurfaceOf(sceneReliefChunks(this.state.current)),
       own: layer ? reliefChunksOf(layer) : [],
       kept: layer && {
@@ -314,12 +317,9 @@ export class MapEditorSteps {
 
   /** The ground marked out from where the hand began to a point: whole cells, but for a brush on squares and a rectangle drawn free. */
   private placesTo(at: MapSpot): TreadPlace[] {
-    const { from, way, free } = this.hold!;
+    const { from, free } = this.hold!;
     const grid = this.grid();
-    if (this.way() === 'brush') {
-      if (!isHexGrid(grid.type)) return treadsAlong(way, this.brush(), grid);
-      return treadsOfCells(this.cellsBrushed(way), grid);
-    }
+    if (this.way() === 'brush') return this.placesBrushed();
     if (free && !isHexGrid(grid.type)) {
       const quarter = (value: number) => Math.round(value * 4) / 4;
       const [x0, x1] = [quarter(Math.min(from.x, at.x)), quarter(Math.max(from.x, at.x))];
@@ -332,6 +332,21 @@ export class MapEditorSteps {
     }
     const [first, last] = [from, at].map((spot) => this.nearestCell(spot));
     return treadsOfCells(new Set(cellsInBox(boxBetween(grid, first, last), grid)), grid);
+  }
+
+  /** All the brush has come over since the press. */
+  private placesBrushed(): TreadPlace[] {
+    const hold = this.hold!;
+    const grid = this.grid();
+    const { way, brushed } = hold;
+    if (hold.brushedTo < way.length) {
+      const fresh = way.slice(Math.max(0, hold.brushedTo - 1));
+      const isHex = isHexGrid(grid.type);
+      const places = isHex ? treadsOfCells(this.cellsBrushed(fresh), grid) : treadsAlong(fresh, this.brush(), grid);
+      for (const place of places) brushed.set(place.join(), place);
+      hold.brushedTo = way.length;
+    }
+    return [...brushed.values()];
   }
 
   private cellsBrushed(way: readonly MapSpot[]): Set<number> {

@@ -1,9 +1,10 @@
 import { TestBed } from '@angular/core/testing';
+import { levelledTo, treadsAlong } from '@axe/domain/map-editor/ground-shapes';
 import { sceneReliefChunks } from '@axe/domain/map-editor/relief';
 import { deserializeScene, serializeScene } from '@axe/domain/map-editor/serialize';
 import { cellCenterOf, cellGridOf, cellIndexOf } from '@axe/domain/tabletop/fog/cell-grid';
 import { GridType } from '@axe/domain/tabletop/game-table';
-import { groundLiftOfBlock, groundSurfaceOf } from '@axe/domain/tabletop/ground/ground-surface';
+import { FLAT_GROUND, groundLiftOfBlock, groundSurfaceOf } from '@axe/domain/tabletop/ground/ground-surface';
 import { MapEditorState } from '@axe/features/map-editor/editor/map-editor-state';
 import { MapEditorSteps } from '@axe/features/map-editor/editor/map-editor-steps';
 import { MapEditorStoreys } from '@axe/features/map-editor/editor/map-editor-storeys';
@@ -83,6 +84,22 @@ describe.each([GridType.SQUARE, GridType.HEX_VERTICAL, GridType.HEX_HORIZONTAL])
       steps.way.set('brush');
       draw(spot(3, 6), spot(12, 6));
       expect([heightAt(3, 6), heightAt(8, 6), heightAt(12, 6), heightAt(8, 11)]).toEqual([1, 1, 1, 0]);
+    });
+
+    it('raises all the brush went over, wound about as its way is and in however many moves', () => {
+      steps.way.set('brush');
+      const way = Array.from({ length: 40 }, (_, at) => ({ x: 3 + at * 0.3, y: 6 + Math.sin(at / 4) * 2 }));
+      steps.down(way[0], false);
+      for (const at of way.slice(1)) steps.move(at);
+      steps.up();
+      const ground = groundSurfaceOf(sceneReliefChunks(state.current));
+      expect(way.map(({ x, y }) => ground.heightAt(x, y))).toEqual(way.map(() => 1));
+      if (gridType !== GridType.SQUARE) return;
+      const places = treadsAlong(way, steps.brush(), grid);
+      const all = groundSurfaceOf(levelledTo([], FLAT_GROUND, places, { height: 1, face: 'rock', digs: false }));
+      for (let x = 0.125; x < 20; x += 0.25) {
+        for (let y = 0.125; y < 15; y += 0.25) expect(ground.heightAt(x, y)).toBe(all.heightAt(x, y));
+      }
     });
 
     it.each(['stairs', 'ramp'] as const)('leads %s up from the ground to a terrace, told as it is drawn', (shape) => {

@@ -4,8 +4,9 @@ import { type StepMark, stepMarksOf } from '@axe/domain/map-editor/step-marks';
 import type { GridType } from '@axe/domain/tabletop/grid-type';
 import { groundSurfaceOf } from '@axe/domain/tabletop/ground/ground-surface';
 import type { GroundFace } from '@axe/domain/tabletop/ground/ground-treads';
+import { traceShape } from '@axe/domain/tabletop/shape-path';
 import { boardShapeOf } from '@axe/domain/tabletop/world/board-shape';
-import { type StepEdge, steppedGroundMesh, type StepTop } from '@axe/domain/tabletop/world/stepped-ground-mesh';
+import { type StepEdge, steppedGroundPlan, type StepTop } from '@axe/domain/tabletop/world/stepped-ground-mesh';
 
 /** What a stair is drawn in, by what it is made of. */
 const STAIR_TONES: Readonly<Record<GroundFace, readonly [number, number, number]>> = {
@@ -49,7 +50,7 @@ function drawnOf(layer: ReliefLayer, { cols, rows, cellPx, gridType }: StepsBoar
   if (before?.key === key) return before;
   const ground = groundSurfaceOf(reliefChunksOf(layer));
   const { hexes, box } = boardShapeOf(cols, rows, cellPx, gridType);
-  const { tops, edges } = steppedGroundMesh(hexes, box, ground, cellPx);
+  const { tops, edges } = steppedGroundPlan(hexes, box, ground, cellPx);
   const drawn = { key, tops, edges, marks: ground.treads ? stepMarksOf(ground.treads) : [] };
   drawnBefore.set(layer, drawn);
   return drawn;
@@ -80,7 +81,8 @@ function drawTops(ctx: CanvasRenderingContext2D, tops: readonly StepTop[]): void
     if (alike) alike.push(top);
     else byLook.set(key, [top]);
   }
-  for (const [first, ...rest] of byLook.values()) {
+  for (const alike of byLook.values()) {
+    const [first] = alike;
     const share = Math.min(1, Math.abs(first.height) / FULL_CELLS);
     if (first.dressed) {
       const lit = 0.86 + 0.24 * (first.height > 0 ? share : -share);
@@ -90,10 +92,7 @@ function drawTops(ctx: CanvasRenderingContext2D, tops: readonly StepTop[]): void
         first.height >= 0 ? `rgba(255, 250, 232, ${0.05 + 0.17 * share})` : `rgba(12, 10, 16, ${0.14 + 0.3 * share})`;
     }
     ctx.beginPath();
-    for (const { corners } of [first, ...rest]) {
-      corners.forEach(({ x, y }, at) => (at === 0 ? ctx.moveTo(x, y) : ctx.lineTo(x, y)));
-      ctx.closePath();
-    }
+    for (const { corners } of alike) traceShape(ctx, corners);
     ctx.fill();
   }
 }

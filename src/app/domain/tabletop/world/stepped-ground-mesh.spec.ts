@@ -3,7 +3,12 @@ import { groundSurfaceOf } from '@axe/domain/tabletop/ground/ground-surface';
 import type { GroundTread } from '@axe/domain/tabletop/ground/ground-treads';
 import { layTreads, type TreadPlace } from '@axe/domain/tabletop/ground/tread-laying';
 import { boardShapeOf } from '@axe/domain/tabletop/world/board-shape';
-import { steppedGroundMesh, type SteppedMesh } from '@axe/domain/tabletop/world/stepped-ground-mesh';
+import {
+  steppedGroundMesh,
+  steppedGroundPlan,
+  type SteppedMesh,
+  type StepTop,
+} from '@axe/domain/tabletop/world/stepped-ground-mesh';
 
 const BOX = { x: 0, y: 0, width: 400, height: 400 };
 
@@ -206,6 +211,7 @@ describe('steppedGroundMesh()', () => {
         layTreads([], placesIn(3, 3, 12, 11), (a) => (a > 40 ? rock(1 - (a - 40) / 8, true) : rock(1))),
         layTreads([], placesIn(3, 3, 9, 6), () => rock(1)),
         layTreads([], placesIn(14, 14, 17, 17), () => rock(-1)),
+        layTreads([], placesIn(3, 3, 12, 11), (at) => ({ ...rock(1), face: at < 30 ? 'rock' : 'earth' })),
       ];
 
       it('comes out just as laid afresh, however much of what was there before it is made of', () => {
@@ -215,6 +221,30 @@ describe('steppedGroundMesh()', () => {
           const afresh = steppedGroundMesh(hexes, box, { ...ground, shapeTold: undefined }, 50);
           expect(again).toEqual(afresh);
           expect(Math.max(...again.triangles)).toBeLessThan(again.points.length / 3);
+        }
+      });
+
+      it('is drawn from above by the very tops and drops it stands on the table with, the tops alike laid as one', () => {
+        /** How much of the board the tops of each look cover. */
+        const covered = (tops: readonly StepTop[]) => {
+          const areas = new Map<string, number>();
+          for (const { corners, height, face, dressed, sloped } of tops) {
+            const twice = corners.reduce((sum, { x, y }, at) => {
+              const next = corners[(at + 1) % corners.length];
+              return sum + x * next.y - next.x * y;
+            }, 0);
+            const look = `${height}|${face}|${dressed}|${sloped}`;
+            areas.set(look, (areas.get(look) ?? 0) + Math.abs(twice) / 2);
+          }
+          return [...areas].sort(([a], [b]) => (a < b ? -1 : 1)).map(([look, area]) => [look, Math.round(area)]);
+        };
+        for (const chunks of drawn) {
+          const ground = groundSurfaceOf(chunks);
+          const mesh = steppedGroundMesh(hexes, box, ground, 50);
+          const plan = steppedGroundPlan(hexes, box, ground, 50);
+          expect(plan.edges).toEqual(mesh.edges);
+          expect(covered(plan.tops)).toEqual(covered(mesh.tops));
+          expect(plan.tops.length).toBeLessThanOrEqual(mesh.tops.length * (hexes ? 1 : 0.6));
         }
       });
 

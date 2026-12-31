@@ -10,6 +10,7 @@
 
 import { PERF_HEX_CELL_SCAN, perfCounters } from '@axe/core/util/perf-counters';
 import { GridType } from '@axe/domain/tabletop/grid-type';
+import type { ShapePathSink } from '@axe/domain/tabletop/shape-path';
 
 /**
  * The distance from a hex's centre to a corner, for a grid whose cell size is measured across the
@@ -249,19 +250,12 @@ function scanNearestHexCell(
   return { col: bestCol, row: bestRow };
 }
 
-/** Anything a hex outline can be traced onto: a canvas context, or a Path2D kept to draw later. */
-export interface HexPathSink {
-  moveTo(x: number, y: number): void;
-  lineTo(x: number, y: number): void;
-  closePath(): void;
-}
-
-/** Traces one hex outline from its first corner round to its last, and closes it. */
-export function traceHexPath(sink: HexPathSink, cx: number, cy: number, s: number, startAngle: number): void {
+/** Adds a hex to a path that may hold many, from its first corner round to the first again, as `traceShape` does. */
+export function traceHexPath(sink: ShapePathSink, cx: number, cy: number, s: number, startAngle: number): void {
   const { cos, sin } = cornersOf(startAngle);
   sink.moveTo(cx + s * cos[0], cy + s * sin[0]);
   for (let i = 1; i < 6; i++) {
     sink.lineTo(cx + s * cos[i], cy + s * sin[i]);
   }
-  sink.closePath();
+  sink.lineTo(cx + s * cos[0], cy + s * sin[0]);
 }

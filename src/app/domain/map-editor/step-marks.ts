@@ -35,37 +35,36 @@ export function stepMarksOf(treads: GroundTreadField): StepMark[] {
   );
 }
 
-/** All the stretches of the levelled ground of a map. */
+/** All the stretches of the levelled ground of a map, as far as they lie on the board: past its rim the ground only goes on. */
 export function stretchesOf(treads: GroundTreadField): TreadStretch[] {
-  const { i0, j0, i1, j1 } = treads.extent;
-  const seen = new Set<number>();
-  const across = i1 - i0 + 1;
-  const keyOf = (a: number, b: number) => (b - j0) * across + (a - i0);
+  const { i1, j1 } = treads.extent;
+  const [i0, j0] = [Math.max(0, treads.extent.i0), Math.max(0, treads.extent.j0)];
+  const [across, down] = [i1 - i0 + 1, j1 - j0 + 1];
+  // Each tread is read once and taken out as it is met: a map has some hundred thousand of them, gone over as a hand shapes it.
+  const left: (GroundTread | null)[] = [];
+  for (let b = j0; b <= j1; b++) for (let a = i0; a <= i1; a++) left.push(treads.at(a, b));
   const found: TreadStretch[] = [];
-  for (let b = j0; b <= j1; b++) {
-    for (let a = i0; a <= i1; a++) {
-      if (seen.has(keyOf(a, b))) continue;
-      const first = treads.at(a, b);
-      if (!first) continue;
-      const stretch: [number, number][] = [];
-      const waiting: [number, number][] = [[a, b]];
-      seen.add(keyOf(a, b));
-      while (waiting.length > 0) {
-        const [x, y] = waiting.pop()!;
-        stretch.push([x, y]);
-        for (const [dx, dy] of SIDES) {
-          const [nx, ny] = [x + dx, y + dy];
-          if (nx < i0 || ny < j0 || nx > i1 || ny > j1 || seen.has(keyOf(nx, ny))) continue;
-          const beside = treads.at(nx, ny);
-          if (!beside || isClimb(beside) !== isClimb(first) || beside.sloped !== first.sloped) continue;
-          if (!isClimb(first) && beside.height !== first.height) continue;
-          seen.add(keyOf(nx, ny));
-          waiting.push([nx, ny]);
-        }
+  left.forEach((first, start) => {
+    if (!first) return;
+    const isFlight = isClimb(first);
+    const stretch: [number, number][] = [];
+    const waiting = [start];
+    left[start] = null;
+    while (waiting.length > 0) {
+      const at = waiting.pop()!;
+      const [i, j] = [at % across, Math.floor(at / across)];
+      stretch.push([i + i0, j + j0]);
+      for (const [dx, dy] of SIDES) {
+        if (i + dx < 0 || j + dy < 0 || i + dx >= across || j + dy >= down) continue;
+        const beside = left[at + dy * across + dx];
+        if (!beside || isClimb(beside) !== isFlight || beside.sloped !== first.sloped) continue;
+        if (!isFlight && beside.height !== first.height) continue;
+        left[at + dy * across + dx] = null;
+        waiting.push(at + dy * across + dx);
       }
-      found.push({ first, stretch });
     }
-  }
+    found.push({ first, stretch });
+  });
   return found;
 }
 
@@ -88,14 +87,43 @@ function middleOf(stretch: readonly (readonly [number, number])[]): { readonly x
   return { x: (a + 0.5) / GROUND_TREADS_PER_CELL, y: (b + 0.5) / GROUND_TREADS_PER_CELL };
 }
 
+/** The least and the most something told of the treads of a stretch comes to, which may be more than can be given at once. */
+function reachOf(
+  stretch: readonly (readonly [number, number])[],
+  tell: (tread: readonly [number, number]) => number
+): readonly [number, number] {
+  let [least, most] = [Infinity, -Infinity];
+  for (const tread of stretch) {
+    const told = tell(tread);
+    [least, most] = [Math.min(least, told), Math.max(most, told)];
+  }
+  return [least, most];
+}
+
 /** The treads of a stretch furthest in from its edge, where there is the most room to write on it. */
 function roomiestOf(stretch: readonly (readonly [number, number])[]): readonly (readonly [number, number])[] {
-  let inner = stretch;
+  const [left, right] = reachOf(stretch, ([a]) => a);
+  const [top, foot] = reachOf(stretch, ([, b]) => b);
+  // With a row and a column round it, for every tread to have one beside it to be asked for.
+  const across = right - left + 3;
+  const inside = new Uint8Array(across * (foot - top + 3));
+  const beside = SIDES.map(([dx, dy]) => dy * across + dx);
+  const places = stretch.map(([a, b]) => (b - top + 1) * across + (a - left + 1));
+  for (const at of places) inside[at] = 1;
+  // Taken off ring by ring from the edge in, each ring found from the one round it, so that every tread is met once.
+  let ring = places.filter((at) => beside.some((side) => !inside[at + side]));
+  for (const at of ring) inside[at] = 0;
   for (;;) {
-    const kept = new Set(inner.map(([a, b]) => `${a},${b}`));
-    const next = inner.filter(([a, b]) => SIDES.every(([dx, dy]) => kept.has(`${a + dx},${b + dy}`)));
-    if (next.length < 1) return inner;
-    inner = next;
+    const next: number[] = [];
+    for (const at of ring) {
+      for (const side of beside) {
+        if (!inside[at + side]) continue;
+        inside[at + side] = 0;
+        next.push(at + side);
+      }
+    }
+    if (next.length < 1) return ring.map((at) => [(at % across) + left - 1, Math.floor(at / across) + top - 1]);
+    ring = next;
   }
 }
 
@@ -118,6 +146,6 @@ function climbOf(stretch: readonly (readonly [number, number])[], treads: Ground
   const far = Math.hypot(x, y);
   if (far < 1e-6) return null;
   const way = { x: x / far, y: y / far };
-  const reach = stretch.map(([a, b]) => (a * way.x + b * way.y) / GROUND_TREADS_PER_CELL);
-  return { kind: 'climb', ...middleOf(stretch), way, length: Math.max(...reach) - Math.min(...reach) + 0.25 };
+  const [from, to] = reachOf(stretch, ([a, b]) => (a * way.x + b * way.y) / GROUND_TREADS_PER_CELL);
+  return { kind: 'climb', ...middleOf(stretch), way, length: to - from + 0.25 };
 }

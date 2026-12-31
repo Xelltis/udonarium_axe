@@ -6,6 +6,7 @@ import {
   isFlatTopGrid,
   isHexGrid,
 } from '@axe/domain/tabletop/hex-geometry';
+import { traceShape } from '@axe/domain/tabletop/shape-path';
 
 /** The corners of a cell, in table pixels, one after another round it. */
 function cornersOf(grid: CellGrid, cell: number): CellPoint[] {
@@ -27,10 +28,7 @@ function cornersOf(grid: CellGrid, cell: number): CellPoint[] {
 /** Traces the cells given as one path, to be filled. */
 export function cellsPath(ctx: CanvasRenderingContext2D, grid: CellGrid, cells: Iterable<number>): void {
   ctx.beginPath();
-  for (const cell of cells) {
-    cornersOf(grid, cell).forEach(({ x, y }, at) => (at === 0 ? ctx.moveTo(x, y) : ctx.lineTo(x, y)));
-    ctx.closePath();
-  }
+  for (const cell of cells) traceShape(ctx, cornersOf(grid, cell));
 }
 
 /** Draws a line round cells taken together: the sides no two of them share. */

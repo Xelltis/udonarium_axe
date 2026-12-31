@@ -1,4 +1,5 @@
 import { WALL_THICK, type WallCell } from '@axe/domain/map-editor/wall-plan';
+import { traceShape } from '@axe/domain/tabletop/shape-path';
 
 /** How broad a pillar standing alone is drawn, in cells. */
 const PILLAR = 0.56;
@@ -43,11 +44,12 @@ function traceBands(ctx: CanvasRenderingContext2D, cells: readonly WallCell[], c
       if (long < 1e-6) continue;
       const [ax, ay] = [((tx - cx) / long) * half, ((ty - cy) / long) * half];
       // Wound the way a rectangle is, or the two would cut one another out where they overlap.
-      ctx.moveTo(cx + ay, cy - ax);
-      ctx.lineTo(tx + ay, ty - ax);
-      ctx.lineTo(tx - ay, ty + ax);
-      ctx.lineTo(cx - ay, cy + ax);
-      ctx.closePath();
+      traceShape(ctx, [
+        { x: cx + ay, y: cy - ax },
+        { x: tx + ay, y: ty - ax },
+        { x: tx - ay, y: ty + ax },
+        { x: cx - ay, y: cy + ax },
+      ]);
     }
   }
 }

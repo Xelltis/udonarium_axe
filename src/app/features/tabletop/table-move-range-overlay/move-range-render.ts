@@ -9,6 +9,7 @@ import {
   sameCellGrid,
 } from '@axe/domain/tabletop/fog/cell-grid';
 import { isFlatTopGrid, isHexGrid } from '@axe/domain/tabletop/hex-geometry';
+import { traceShape } from '@axe/domain/tabletop/shape-path';
 
 export interface OutlineSegment {
   x1: number;
@@ -84,11 +85,7 @@ export function wayRunsOn(way: readonly number[], onLayer: (cell: number) => boo
 /** The area of a set of cells as one path: the polygon of each marked cell, closed, one after another. */
 export function cellAreaPath(grid: CellGrid, cells: CellBits): Path2D {
   const area = new Path2D();
-  for (const polygon of moveRangePolygons(grid, cells)) {
-    area.moveTo(polygon[0].x, polygon[0].y);
-    for (let corner = 1; corner < polygon.length; corner++) area.lineTo(polygon[corner].x, polygon[corner].y);
-    area.closePath();
-  }
+  for (const polygon of moveRangePolygons(grid, cells)) traceShape(area, polygon);
   return area;
 }
 

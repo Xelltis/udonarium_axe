@@ -611,7 +611,7 @@ describe('renderScene', () => {
     const cellRects = ctx.calls.filter((c) => c.method === 'fillRect' && c.args[2] === 10 && c.args[3] === 10);
     expect(cellRects.length).toBe(0);
     expect(ctx.counts('fill')).toBe(2);
-    expect(ctx.counts('closePath')).toBeGreaterThanOrEqual(2);
+    expect(ctx.counts('lineTo')).toBe(12);
   });
 
   it('draws hex grid overlay as stroked hex outlines', () => {
@@ -622,7 +622,7 @@ describe('renderScene', () => {
     expect(ctx.counts('stroke')).toBe(scene.cols * scene.rows);
   });
 
-  it('draws a hex board with the same calls as before', () => {
+  it('draws a hex board call by call as it always is', () => {
     const found: Record<string, string> = {};
     for (const [name, type] of [
       ['flat', GridType.HEX_VERTICAL],
@@ -639,13 +639,13 @@ describe('renderScene', () => {
     }
     expect(found).toMatchInlineSnapshot(`
       {
-        "flat": "4614:9127c447",
-        "pointy": "4559:247ea6ed",
+        "flat": "5099:e5e1b23a",
+        "pointy": "4983:b5863c32",
       }
     `);
   });
 
-  it('clips an image to the hex cells with the same calls as before', () => {
+  it('clips an image to the hex cells call by call as it always is', () => {
     const layer: ImageLayer = {
       id: 'i',
       kind: 'image',
@@ -666,7 +666,7 @@ describe('renderScene', () => {
     scene.layers = [layer];
     const ctx = createMockCtx();
     renderScene(ctx, scene, localHelpers, { drawGrid: false });
-    expect(fingerprint(JSON.stringify(ctx.calls))).toMatchInlineSnapshot(`"3005:6a487e6d"`);
+    expect(fingerprint(JSON.stringify(ctx.calls))).toMatchInlineSnapshot(`"3141:6c344665"`);
   });
 
   it('renders image-layer items via drawImage with rotation and honors opacity', () => {
@@ -903,7 +903,7 @@ describe('renderScene', () => {
     const ctx = createMockCtx();
     renderScene(ctx, scene, helpers, { drawGrid: false });
     const s = 12 / Math.sqrt(3);
-    const verts = ctx.calls.filter((c) => c.method === 'moveTo' || c.method === 'lineTo');
+    const verts = ctx.calls.filter((c) => c.method === 'moveTo' || c.method === 'lineTo').slice(0, 6);
     const xs = verts.map((c) => c.args[0] as number);
     const ys = verts.map((c) => c.args[1] as number);
     const cx = xs.reduce((a, b) => a + b, 0) / xs.length;
