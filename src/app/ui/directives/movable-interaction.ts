@@ -31,6 +31,8 @@ export interface MovableInteractionContext {
    * own face; null on any other, where it is looked for on the face itself.
    */
   heldUnder(pointer2d: { readonly x: number; readonly y: number }): { x: number; y: number; z: number } | null;
+  /** How high over its face the piece is drawn, and so taken hold of: over the board on raised ground, where `posZ` is over that. */
+  heldAt(): number;
   posX: number;
   posY: number;
   posZ: number;
@@ -75,8 +77,8 @@ export function takePress(e: Event): void {
  * A locked piece (disabled for anyone but its scratch owner, or on a read-only role) and a
  * middle or right press cancel instead; a right press on an unlocked piece also stops the
  * table's own gesture from starting under it. Otherwise it records the piece's size, as its
- * element is laid out or as its footprint says, and how far its middle sits from the pointer, so
- * the drag keeps that offset.
+ * element is laid out or as its footprint says, and how far its middle sits from the pointer where
+ * it is drawn, so the drag keeps that offset.
  */
 export function handleInputStart(context: MovableInteractionContext, e: MouseEvent | TouchEvent): void {
   const input = context.input;
@@ -102,7 +104,8 @@ export function handleInputStart(context: MovableInteractionContext, e: MouseEve
     y: context.posY + context.height / 2,
     z: context.posZ,
   };
-  const target2d = context.coordinateService.convertFromFace(target3d, context.currentSurface());
+  const drawnAt = { ...target3d, z: context.heldAt() };
+  const target2d = context.coordinateService.convertFromFace(drawnAt, context.currentSurface());
 
   context.setPointerEvents(true);
 
@@ -114,7 +117,7 @@ export function handleInputStart(context: MovableInteractionContext, e: MouseEve
   context.pointerStart3d.y = target3d.y;
   context.pointerStart3d.z = target3d.z;
 
-  context.startDrawnScale = context.coordinateService.drawnScaleOnFace(target3d, context.currentSurface());
+  context.startDrawnScale = context.coordinateService.drawnScaleOnFace(drawnAt, context.currentSurface());
   context.ratio = 1.0;
 }
 
@@ -155,7 +158,7 @@ export function handleInputMove(context: MovableInteractionContext, e: MouseEven
   context.ondrag.emit(e as PointerEvent);
 
   const drawnScale = context.coordinateService.drawnScaleOnFace(
-    { x: context.posX + context.width / 2, y: context.posY + context.height / 2, z: context.posZ },
+    { x: context.posX + context.width / 2, y: context.posY + context.height / 2, z: context.heldAt() },
     context.currentSurface()
   );
   if (drawnScale !== null && context.startDrawnScale) {

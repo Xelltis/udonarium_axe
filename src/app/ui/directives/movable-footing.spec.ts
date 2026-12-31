@@ -108,6 +108,38 @@ describe('MovableFooting', () => {
     expect(at.x).toBe(5.5 * GRID + 2 * GRID * 0.5);
   });
 
+  it('is put on a block whose side is pointed at, and at the foot of a floor whose edge the sight goes past', () => {
+    const block = standWall(table, { col: 3, row: 5, width: 1, height: 1 });
+    block.blocksClimb = false;
+    const terrace: TreadPlace[] = [[40, 40]];
+    const raised = groundSurfaceOf(layTreads([], terrace, () => ({ height: 1, face: 'rock', dressed: false })));
+    // The sight leans back over the board as it goes down: over the block's side, whose top it goes past in front of.
+    const aside = (height: number) => ({ x: 3.5 * GRID + height * 0.8, y: 5.5 * GRID });
+
+    expect(takenUp(raised).heldUnder(aside)).toEqual({ x: 3.5 * GRID, y: 5.5 * GRID, z: 2 * GRID });
+
+    block.destroy();
+    layUpperFloor(table, { col: 0, row: 0, width: 4, height: 12 });
+    place.posX = 2 * GRID;
+    place.posZ = 2 * GRID;
+    expect(takenUp(raised).heldUnder(aside)).toEqual({ x: 3.5 * GRID + 2 * GRID * 0.8, y: 5.5 * GRID, z: 0 });
+  });
+
+  it('is held as high as it is drawn, for it to be found just where it was as it is taken up', () => {
+    const terrace: TreadPlace[] = [];
+    for (let b = 0; b < 48; b++) for (let a = 0; a < 48; a++) terrace.push([a, b]);
+    const raised = groundSurfaceOf(layTreads([], terrace, () => ({ height: 1.5, face: 'rock', dressed: false })));
+    const footing = takenUp(raised);
+
+    expect(footing.heldAt()).toBe(1.5 * GRID);
+    const middle = { x: place.posX + GRID / 2, y: place.posY + GRID / 2 };
+    const throughMiddle = (height: number) => ({ x: middle.x + (height - footing.heldAt()) * 0.5, y: middle.y });
+    expect(footing.heldUnder(throughMiddle)).toMatchObject(middle);
+
+    place.posZ = 20;
+    expect(takenUp().heldAt()).toBe(20);
+  });
+
   it('is stopped by a wall of the storey it is on, and not by one over or under that', () => {
     layUpperFloor(table, { col: 0, row: 0, width: 12, height: 12 });
     standWall(table, { col: 5, row: 5, width: 1, height: 1 }, 2);

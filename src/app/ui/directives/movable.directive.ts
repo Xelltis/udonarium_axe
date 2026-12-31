@@ -45,7 +45,6 @@ import {
   wheelSpin,
 } from '@axe/ui/directives/movable-helpers';
 import {
-  dragPointer2d,
   handleContextMenu,
   handleInputEnd,
   handleInputMove,
@@ -391,6 +390,11 @@ export class MovableDirective implements MovableInteractionContext {
     return this.footing.heldUnder((height) => this.coordinateService.boardPointAtHeight(x, y, height));
   }
 
+  /** How high over its face the held piece is drawn. */
+  heldAt(): number {
+    return this.footing.heldAt();
+  }
+
   private readonly onWheelWhileGrabbed = (e: WheelEvent) => this.liftByWheel(e);
 
   private liftByWheel(e: WheelEvent): void {
@@ -403,8 +407,7 @@ export class MovableDirective implements MovableInteractionContext {
     const spin = wheelSpin(e);
     if (!self || spin === 0) return;
     if (e.shiftKey && this.footing.sendAloft(self, spin < 0)) return;
-    const center = () => this.coordinateService.convertToFace(dragPointer2d(this), this.currentSurface());
-    if (!this.footing.stepLevel(self, center, spin < 0)) return;
+    if (!this.footing.stepLevel(self, spin < 0)) return;
     this.onInputMoveNow(e);
   }
 

@@ -31,6 +31,13 @@ import {
 
 /** How far short of a sheer face a piece is put down, so whole pixels keep it on the outside. */
 const BLOCK_GAP_PX = 1;
+/** Where a piece in hand would be, how high over the board what it rests on there is, and what that is. */
+interface HeldAt {
+  readonly at: { x: number; y: number; z: number };
+  readonly reach: number;
+  readonly on?: string;
+}
+
 /** How many heights a piece in hand is looked for at before it is left at the foot of what it does not get onto. */
 const MOST_LOOKS = 8;
 
@@ -119,9 +126,20 @@ export class MovableFooting {
   }
 
   /**
+   * How high over its face the piece in hand is drawn: over the board where it goes up and down with the ground, as
+   * {@link heldUnder} looks for it, for a hand to keep hold of it by the point it was taken by.
+   */
+  heldAt(): number {
+    const self = this.from.place.piece;
+    if (!self || !this.climbsAlong(self)) return this.from.place.posZ;
+    return this.dragReachZ ?? this.shownOver(self);
+  }
+
+  /**
    * Where the piece in hand comes to stand under a line of sight, on a table it goes up and down on; null on any other.
    * `pointAt` tells where the line goes through a height over the board. The piece is looked for at the height it is at,
-   * then at the one it would stand at there, until the two are one; under a drop the line goes past, it waits at the foot.
+   * then at the one it would stand at there, until the two are one. Where they never are, the line meets the side of a
+   * block, which the piece is then put on, or goes past the edge of a drop, at the foot of which it waits.
    */
   heldUnder(
     pointAt: (heightPx: number) => { x: number; y: number } | null
@@ -130,11 +148,8 @@ export class MovableFooting {
     if (!self || !this.climbsAlong(self)) return null;
     const [reach, on] = [this.dragReachZ, this.dragRestingOn];
     let height = reach ?? this.shownOver(self);
-    let lowest: {
-      readonly at: { x: number; y: number; z: number };
-      readonly reach: number;
-      readonly on?: string;
-    } | null = null;
+    let lowest: HeldAt | null = null;
+    let onto: HeldAt | null = null;
     for (let look = 0; look < MOST_LOOKS; look++) {
       const at = pointAt(height);
       if (!at) return null;
@@ -142,12 +157,22 @@ export class MovableFooting {
       const z = Math.max(0, this.supportZ(at.x, at.y));
       const found = this.dragReachZ ?? height;
       if (Math.abs(found - height) < 1) return { ...at, z };
-      if (!lowest || found < lowest.reach) lowest = { at: { ...at, z }, reach: found, on: this.dragRestingOn };
+      const here: HeldAt = { at: { ...at, z }, reach: found, on: this.dragRestingOn };
+      if (!lowest || found < lowest.reach) lowest = here;
+      if (found > height && this.isBuiltUpFrom(self, here, height)) onto = here;
       height = found;
     }
-    if (!lowest) return null;
-    [this.dragReachZ, this.dragRestingOn] = [lowest.reach, lowest.on];
-    return lowest.at;
+    const held = onto ?? lowest;
+    if (!held) return null;
+    [this.dragReachZ, this.dragRestingOn] = [held.reach, held.on];
+    return held.at;
+  }
+
+  /** Whether what a piece would rest on at a point goes down to a height over the board, with nothing to be under it there. */
+  private isBuiltUpFrom(self: TabletopObject, { at, on }: HeldAt, height: number): boolean {
+    const under = on === undefined ? undefined : this.contactProbe?.find(({ identifier }) => identifier === on);
+    if (!under) return false;
+    return under.bottomZ + (under.liftPx ?? this.groundUnder(self, at.x, at.y)) <= height + 1;
   }
 
   /** How high the ground stands at a point, for a piece carried over it; none for a block, which is built on it. */
@@ -173,13 +198,14 @@ export class MovableFooting {
 
   /**
    * Steps the piece in hand to the next level it can stand on above or below the one it rests at,
-   * under the point `center` gives; false where there is none that way. Lifted off by hand, it is
-   * no longer following the surface it was resting on.
+   * where it is shown; false where there is none that way. Lifted off by hand, it is no longer following
+   * the surface it was resting on.
    */
-  stepLevel(self: TabletopObject, center: () => { x: number; y: number }, isUp: boolean): boolean {
+  stepLevel(self: TabletopObject, isUp: boolean): boolean {
     if (this.isKeptToWalk()) return false;
     if (this.contactProbe === null) this.contactProbe = this.buildContactProbe();
-    const at = center();
+    const { posX, posY, width, height } = this.from.place;
+    const at = { x: posX + width / 2, y: posY + height / 2 };
     const groundPx = this.groundUnder(self, at.x, at.y);
     const rider = this.contactRider(self, groundPx);
     const levels = contactRestLevels(this.contactProbe, at.x, at.y, rider, groundPx);

@@ -35,6 +35,7 @@ describe('movable interaction', () => {
       footprintNow: () => null,
       contactSupportZ: () => 0,
       heldUnder: () => null,
+      heldAt: () => 0,
       posX: 100,
       posY: 100,
       posZ: 0,
@@ -100,6 +101,17 @@ describe('movable interaction', () => {
     expect(dragPointer2d(piece).x).toBe(1280 - 200 - gaps - 0.1);
     piece.input!.pointer = { x: 600, y: 300, z: 0 };
     expect(dragPointer2d(piece).x).toBe(620);
+  });
+
+  it('takes hold of a piece where it is drawn, over the board on raised ground', () => {
+    const piece = { ...heldPiece(() => 1, 1), heldAt: () => 75 };
+    // Seen aslant, each step up shows as far up the screen.
+    piece.coordinateService.convertFromFace = ({ x, y, z }) => ({ x, y: y - z, z: 0 });
+
+    handleInputStart(piece, new MouseEvent('mousedown'));
+
+    expect(piece.pointerOffset2d).toMatchObject({ x: 140 - 400, y: 118.5 - 75 - 300 });
+    expect(piece.pointerStart3d.z).toBe(0);
   });
 
   it('takes the size of a piece from its element when it is pressed', () => {
