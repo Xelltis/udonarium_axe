@@ -1,7 +1,7 @@
 import { computed, inject, Injectable, signal } from '@angular/core';
 import { cellUnder, doorRehung } from '@axe/domain/map-editor/doors';
 import { doorCarried, doorHungIn, hungIn } from '@axe/domain/map-editor/room-making';
-import { builtOn } from '@axe/domain/map-editor/rooms';
+import { builtKindOf, builtOn } from '@axe/domain/map-editor/rooms';
 import { newId } from '@axe/domain/map-editor/scene';
 import type { SceneThing } from '@axe/domain/map-editor/scene-things';
 import { cellsFilledBy, isWall, isWallDoor, type ThingInHand } from '@axe/domain/map-editor/thing-catalogue';
@@ -14,6 +14,7 @@ import {
   type ThingStand,
   thingsWithin,
   turnedTogether,
+  untwisted,
   wholeTurn,
   withChanged,
   withTheirGroups,
@@ -59,6 +60,11 @@ interface Stroke {
   /** The cells something stands on, which nothing more is laid on. */
   readonly taken: Set<string>;
   changed: boolean;
+}
+
+/** A thing as a hand takes hold of it, facing the way it is turned; what is built runs along its wall as it is told to. */
+function facingAsTurned(thing: SceneThing): SceneThing {
+  return builtKindOf(thing) ? thing : untwisted(thing);
 }
 
 /** How tall a thing has to be to take the cell it stands on, in cells: a rug takes none. */
@@ -152,7 +158,8 @@ export class MapEditorThings {
           ...was
         } = one;
         const { turn: _turn, lift: _lift, ...other } = thing;
-        return { ...was, ...other, look: { ...other.look, locked } };
+        const { turn } = facingAsTurned(one);
+        return { ...was, turn, ...other, look: { ...other.look, locked } };
       })
     );
   }
@@ -447,7 +454,7 @@ export class MapEditorThings {
 
   /** Takes hold of the things picked at a point, to carry them until {@link letGo}. */
   takeHold(from: MapSpot): void {
-    this.carried = { from, stood: this.loose(), before: this.all(), moved: false };
+    this.carried = { from, stood: this.loose().map(facingAsTurned), before: this.all(), moved: false };
   }
 
   /**
@@ -486,8 +493,9 @@ export class MapEditorThings {
 
   /** Turns the one thing picked to face a point, by whole steps unless the hand is free, until {@link letGo}. */
   face(towards: MapSpot, free = false): void {
-    const [thing] = this.loose();
-    if (!thing) return;
+    const [picked] = this.loose();
+    if (!picked) return;
+    const thing = facingAsTurned(picked);
     this.carried ??= { from: towards, stood: [thing], before: this.all(), moved: false };
     this.carried.moved = true;
     const deg = (Math.atan2(thing.x - towards.x, towards.y - thing.y) * 180) / Math.PI;

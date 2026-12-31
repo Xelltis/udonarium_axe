@@ -138,6 +138,18 @@ export function middleOf(things: readonly SceneThing[]): MapSpot {
   return { x: (Math.min(...xs) + Math.max(...xs)) / 2, y: (Math.min(...ys) + Math.max(...ys)) / 2 };
 }
 
+/**
+ * A thing with the way its model is turned within it told as a turn of the thing itself: the same model in the same box,
+ * whose front is where the turn says. A generated piece of furniture faces its room by the one, and a hand turns the
+ * other, so whatever goes by which way a thing faces asks for it so. One turned by no whole quarter is left as it is.
+ */
+export function untwisted<T extends ThingShape & Pick<SceneThing, 'look'>>(thing: T): T {
+  const within = wholeTurn(Number(thing.look.modelTurn) || 0);
+  if (within === 0 || within % 90 !== 0) return thing;
+  const [width, depth] = within % 180 === 0 ? [thing.width, thing.depth] : [thing.depth, thing.width];
+  return { ...thing, width, depth, turn: wholeTurn(thing.turn + within), look: { ...thing.look, modelTurn: '' } };
+}
+
 /** How far a turn goes round, from 0 up to 360 degrees. */
 export function wholeTurn(deg: number): number {
   return ((deg % 360) + 360) % 360;

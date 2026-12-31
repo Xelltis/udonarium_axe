@@ -149,6 +149,22 @@ describe('MapEditorThings', () => {
     });
   });
 
+  it('stands a bookshelf a generated room had turned within its cell with its back to the wall it is carried to', () => {
+    setDown('stone_room_wall', 5.5, 4.5);
+    const id = setDown('prop_bookshelf', 9.5, 8.5);
+    things.change((picked) => picked.map((one) => ({ ...one, look: { ...one.look, modelTurn: '90' } })));
+    things.pick([id]);
+    things.takeHold({ x: 9.5, y: 8.5 });
+    things.carry({ x: 5.5, y: 5.6 });
+    things.letGo();
+    const [shelf] = things.picked();
+    expect(shelf).toMatchObject({ turn: 0, look: { modelTurn: '' } });
+
+    things.change((picked) => picked.map((one) => ({ ...one, look: { ...one.look, modelTurn: '270' } })));
+    things.swapFor(bundledThing(placeableModelOf('prop_wardrobe')!, '衣装棚'));
+    expect(things.picked()[0]).toMatchObject({ turn: 270, look: { modelTurn: '', name: '衣装棚' } });
+  });
+
   it('carries one thing as it would be let go, as a single step however far it goes', () => {
     const id = setDown('prop_barrel', 3, 3);
     things.pick([id]);

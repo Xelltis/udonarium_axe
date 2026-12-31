@@ -57,6 +57,20 @@ describe('drawing the things of a map from above', () => {
     expect(drawn.some(({ method, args }) => method === 'rotate' && args[0] === Math.PI / 2)).toBe(true);
   });
 
+  it('draws a model turned within its box facing the way it does on the table, and marks its front there', () => {
+    const { ctx, drawn } = context();
+    const long = { width: 3, depth: 1 };
+    const twisted = thing({ width: long.depth, depth: long.width }, { modelTurn: '90' });
+
+    renderThings(ctx, [twisted], 50, pictures);
+    renderThingMarks(ctx, { picked: [twisted], held: null, band: null }, 50, pictures);
+
+    const picture = drawn.find(({ method, args }) => method === 'drawImage' && args[0] === TOP)!;
+    expect(picture.args.slice(3)).toEqual([long.width * 50, long.depth * 50]);
+    const turns = drawn.filter(({ method }) => method === 'rotate').map(({ args }) => args[0]);
+    expect(new Set(turns)).toEqual(new Set([Math.PI / 2]));
+  });
+
   it('draws the walls of a kit as one band run from cell to cell, over what lies on the floor and under what stands', () => {
     const { ctx, drawn } = context();
     const wall = (x: number) =>
@@ -98,6 +112,23 @@ describe('drawing the things of a map from above', () => {
     const shelf = thing({ id: 'shelf', lift: 6 }, { height: 0.5 });
 
     expect(drawnOrder([thing(), shelf, chest]).map(({ id }) => id)).toEqual(['chest', 'a', 'shelf']);
+  });
+
+  it('throws no shadow of a thing on one as high beside it, whichever is drawn first, and one on a lower one', () => {
+    /** What is drawn of two things side by side: shadows and pictures, in the order they are. */
+    const drawnOf = (second: Partial<SceneThing['look']>) => {
+      const { ctx, drawn } = context();
+      const shadow = { outline: true } as unknown as HTMLCanvasElement;
+      const made = { width: 0, height: 0, getContext: () => ({ drawImage: () => {}, fillRect: () => {} }) };
+      const canvas = vi.spyOn(document, 'createElement').mockReturnValue(Object.assign(shadow, made) as never);
+      const look = { model: 'shelf', height: 2 };
+      const tops = { ...pictures, modelTop: () => ({ shelf: true }) as unknown as HTMLImageElement };
+      renderThings(ctx, [thing({ id: 'a' }, look), thing({ id: 'b', x: 4 }, { ...look, ...second })], 50, tops);
+      canvas.mockRestore();
+      return drawn.filter(({ method }) => method === 'drawImage').map(({ alpha }) => (alpha < 1 ? 'shadow' : 'top'));
+    };
+    expect(drawnOf({})).toEqual(['shadow', 'shadow', 'top', 'top']);
+    expect(drawnOf({ height: 1 })).toEqual(['shadow', 'top', 'shadow', 'top']);
   });
 
   it('marks what is picked, what is held and the box being drawn, and leaves the context as it was', () => {

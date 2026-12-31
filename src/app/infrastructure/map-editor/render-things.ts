@@ -2,6 +2,7 @@ import { stairsAmong } from '@axe/domain/map-editor/block-stairs';
 import { isSpan } from '@axe/domain/map-editor/bridges';
 import type { SceneThing } from '@axe/domain/map-editor/scene-things';
 import { isWall } from '@axe/domain/map-editor/thing-catalogue';
+import { untwisted } from '@axe/domain/map-editor/thing-hands';
 import { wallPlanOf } from '@axe/domain/map-editor/wall-plan';
 import { GridType } from '@axe/domain/tabletop/game-table';
 import { DoorStyle } from '@axe/domain/tabletop/terrain';
@@ -68,15 +69,19 @@ function silhouetteOf(picture: CanvasImageSource): HTMLCanvasElement | null {
   return made;
 }
 
+/** How high over the floor the top of a thing is, in cells. */
+function topOf({ lift, look }: SceneThing): number {
+  return lift + look.height;
+}
+
 /** The things of a map in the order they are drawn in: the higher one reaches the later, so a crown lies over what is under it. */
 export function drawnOrder(things: readonly SceneThing[]): SceneThing[] {
-  const top = ({ lift, look }: SceneThing) => lift + look.height;
-  return [...things].sort((a, b) => top(a) - top(b));
+  return [...things].sort((a, b) => topOf(a) - topOf(b));
 }
 
 /** Whether a thing lies on the floor, as a rug or a magic circle does, which walls stand over. */
-function isLow({ lift, look }: SceneThing): boolean {
-  return lift + look.height < 0.1;
+function isLow(thing: SceneThing): boolean {
+  return topOf(thing) < 0.1;
 }
 
 /**
@@ -93,9 +98,9 @@ export function renderThings(
 ): void {
   const { cells, others } = wallPlanOf(things, gridType);
   const [lying, standing] = [others.filter(isLow), others.filter((thing) => !isLow(thing))];
-  for (const thing of drawnOrder(lying)) drawThing(ctx, thing, cellPx, pictures);
+  drawAll(ctx, lying, cellPx, pictures);
   renderWalls(ctx, cells, cellPx, (kit) => pictures.wallCap(kit));
-  for (const thing of drawnOrder(standing)) drawThing(ctx, thing, cellPx, pictures);
+  drawAll(ctx, standing, cellPx, pictures);
   for (const { steps, mark } of stairsAmong(things)) {
     ctx.save();
     for (const step of steps) drawStep(ctx, step, cellPx);
@@ -124,26 +129,54 @@ function about(ctx: CanvasRenderingContext2D, thing: SceneThing, cellPx: number,
   ctx.restore();
 }
 
+/** Draws things from the lowest up, those of one height with all their shadows first: none of them throws one on another. */
+function drawAll(
+  ctx: CanvasRenderingContext2D,
+  things: readonly SceneThing[],
+  cellPx: number,
+  pictures: ThingPictures
+): void {
+  const byTop = new Map<number, SceneThing[]>();
+  for (const stood of drawnOrder(things)) {
+    const alike = byTop.get(topOf(stood));
+    if (alike) alike.push(untwisted(stood));
+    else byTop.set(topOf(stood), [untwisted(stood)]);
+  }
+  for (const alike of byTop.values()) {
+    for (const thing of alike) shadeUnder(ctx, thing, cellPx, pictures);
+    for (const thing of alike) drawThing(ctx, thing, cellPx, pictures);
+  }
+}
+
+/** Draws the shadow of a thing drawn as a model: the outline of its picture, or of a bridge the whole of its deck. */
+function shadeUnder(ctx: CanvasRenderingContext2D, thing: SceneThing, cellPx: number, pictures: ThingPictures): void {
+  const top = thing.look.model ? pictures.modelTop(thing.look.model) : null;
+  if (!top) return;
+  const [width, depth] = [thing.width * cellPx, thing.depth * cellPx];
+  const isBridge = isSpan(thing);
+  const stands = isBridge ? topOf(thing) : thing.look.height;
+  const outline = isBridge || stands <= 0 ? null : silhouetteOf(top);
+  if (stands <= 0 || (!isBridge && !outline)) return;
+  const reach = Math.min(LONGEST_SHADOW, stands * SHADOW_REACH);
+  const lay = () => {
+    ctx.globalAlpha *= SHADOW_ALPHA;
+    if (outline) ctx.drawImage(outline, -width / 2, -depth / 2, width, depth);
+    else {
+      ctx.fillStyle = '#000';
+      ctx.fillRect(-width / 2, -depth / 2, width, depth);
+    }
+  };
+  about(ctx, thing, cellPx, lay, SHADOW_WAY.x * reach, SHADOW_WAY.y * reach);
+}
+
 function drawThing(ctx: CanvasRenderingContext2D, thing: SceneThing, cellPx: number, pictures: ThingPictures): void {
   const { look } = thing;
   const width = thing.width * cellPx;
   const depth = thing.depth * cellPx;
   const top = look.model ? pictures.modelTop(look.model) : null;
-  if (top && isSpan(thing)) {
-    drawSpan(ctx, thing, top, cellPx);
-    return;
-  }
   if (top) {
-    const shadow = look.height > 0 ? silhouetteOf(top) : null;
-    if (shadow) {
-      const reach = Math.min(LONGEST_SHADOW, look.height * SHADOW_REACH);
-      const lay = () => {
-        ctx.globalAlpha *= SHADOW_ALPHA;
-        ctx.drawImage(shadow, -width / 2, -depth / 2, width, depth);
-      };
-      about(ctx, thing, cellPx, lay, SHADOW_WAY.x * reach, SHADOW_WAY.y * reach);
-    }
-    about(ctx, thing, cellPx, () => ctx.drawImage(top, -width / 2, -depth / 2, width, depth));
+    if (isSpan(thing)) drawSpan(ctx, thing, top, cellPx);
+    else about(ctx, thing, cellPx, () => ctx.drawImage(top, -width / 2, -depth / 2, width, depth));
     return;
   }
   const face = look.model ? '' : look.images.top || look.images.floor || look.images.wall;
@@ -178,17 +211,10 @@ const RAIL_SHARE = 0.22;
 
 /**
  * Draws a bridge from the picture of a cell of it: a copy to every cell of its length, its rails along its two sides
- * alone however wide it is, over the shade it throws on what lies as far under it as it does.
+ * alone however wide it is.
  */
 function drawSpan(ctx: CanvasRenderingContext2D, thing: SceneThing, top: CanvasImageSource, cellPx: number): void {
   const [width, depth] = [thing.width * cellPx, thing.depth * cellPx];
-  const reach = Math.min(LONGEST_SHADOW, (thing.lift + thing.look.height) * SHADOW_REACH);
-  const lay = () => {
-    ctx.globalAlpha *= SHADOW_ALPHA;
-    ctx.fillStyle = '#000';
-    ctx.fillRect(-width / 2, -depth / 2, width, depth);
-  };
-  if (reach > 0) about(ctx, thing, cellPx, lay, SHADOW_WAY.x * reach, SHADOW_WAY.y * reach);
   const { width: across, height: down } = top as { width: number; height: number };
   const [cells, rows] = [thing.width, thing.depth].map((side) => Math.max(1, Math.round(side)));
   const [cell, rail] = [width / cells, Math.min(depth / 2, RAIL_SHARE * cellPx)];
@@ -243,13 +269,13 @@ export function renderThingMarks(
   if (held) {
     ctx.save();
     ctx.globalAlpha = HELD_ALPHA;
-    drawThing(ctx, held, cellPx, pictures);
+    drawAll(ctx, [held], cellPx, pictures);
     ctx.restore();
   }
   ctx.save();
   ctx.strokeStyle = MARK;
   ctx.lineWidth = Math.max(1.5, cellPx / 24);
-  for (const thing of held ? [...picked, held] : picked) {
+  for (const thing of (held ? [...picked, held] : picked).map(untwisted)) {
     const width = thing.width * cellPx + ctx.lineWidth * 2;
     const depth = thing.depth * cellPx + ctx.lineWidth * 2;
     about(ctx, thing, cellPx, () => {

@@ -12,7 +12,7 @@ import {
 } from '@axe/domain/map-editor/rooms';
 import type { SceneThing, ThingLook } from '@axe/domain/map-editor/scene-things';
 import { modelledLook } from '@axe/domain/map-editor/thing-catalogue';
-import { wholeTurn } from '@axe/domain/map-editor/thing-hands';
+import { untwisted, wholeTurn } from '@axe/domain/map-editor/thing-hands';
 import { isKitWall, lightOfPreset } from '@axe/domain/map-editor/thing-look';
 import { SHELF_LIGHTS } from '@axe/domain/map-editor/thing-shelves';
 import { furnishingBlocks, MAX_MERGE_SPAN } from '@axe/domain/tabletop/dungeon/dungeon-blocks';
@@ -120,7 +120,7 @@ function thingOfFurnishing(block: MapBlock, style: RoomStyle, height: number, fi
         ...(block.modelTurn ? { modelTurn: `${block.modelTurn}` } : {}),
       }
     : { ...wallOfStyle(style, fitter, block.height ?? height), name, model: '', blocksSight: block.blocksSight };
-  return {
+  return untwisted({
     id: fitter.newId(),
     x: corner.x + block.rect.w / 2,
     y: corner.y + block.rect.h / 2,
@@ -131,7 +131,7 @@ function thingOfFurnishing(block: MapBlock, style: RoomStyle, height: number, fi
     // What stands in a room is walked up onto where it is low, as the furniture of a generated place is.
     look: { ...own, blocksClimb: false, ...(block.floorOnly ? { mode: TerrainViewState.FLOOR } : {}) },
     fitting: true,
-  };
+  });
 }
 
 /** The cell of those given furthest from every cell lit already; the first where none is lit. */
