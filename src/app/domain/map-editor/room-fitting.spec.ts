@@ -1,7 +1,7 @@
 import { roomBared, roomFitted } from '@axe/domain/map-editor/room-fitting';
 import { openedAt, roomBuilt } from '@axe/domain/map-editor/room-making';
 import { ROOM_STYLES, roomStyleOf } from '@axe/domain/map-editor/room-styles';
-import { builtOn, cellsUnderThing, roomAt } from '@axe/domain/map-editor/rooms';
+import { builtKindOf, builtOn, cellsUnderThing, roomAt } from '@axe/domain/map-editor/rooms';
 import type { SceneThing } from '@axe/domain/map-editor/scene-things';
 import { bundledThing } from '@axe/domain/map-editor/thing-catalogue';
 import { cellIndexOf } from '@axe/domain/tabletop/fog/cell-grid';
@@ -10,8 +10,8 @@ import { placeableModelOf } from '@axe/domain/tabletop/placeable-models';
 import { roomBuilder } from '@axe/testing/room-builder';
 
 describe('the styles rooms are built in', () => {
-  it('has every place built of a kit and three houses, each with rooms of several kinds, named each once', () => {
-    expect(ROOM_STYLES).toHaveLength(21);
+  it('has every place built of a kit, four houses and a school, each with rooms of several kinds, named each once', () => {
+    expect(ROOM_STYLES).toHaveLength(23);
     expect(new Set(ROOM_STYLES.map(({ id }) => id)).size).toBe(ROOM_STYLES.length);
     for (const { id, kinds } of ROOM_STYLES) {
       expect([id, kinds.length >= 3]).toEqual([id, true]);
@@ -39,7 +39,8 @@ describe.each(CASES)('fitting out a room of $id on a grid of kind $gridType', ({
       const fitted = [1, 2, 3].map((seed) => roomFitted(bare, room, style, kind, style.height, seed, builder));
       const things = fitted.find((one) => one !== null);
       expect([kind.id, things !== undefined]).toEqual([kind.id, true]);
-      const added = things!.filter((thing) => !bare.includes(thing));
+      // The windows let into a room that looks out are of its walls, and no furniture of it.
+      const added = things!.filter((thing) => !bare.includes(thing) && !builtKindOf(thing));
       expect(added.every(({ fitting }) => fitting)).toBe(true);
       expect(added.some(({ look }) => look.light.enabled)).toBe(true);
       const ids = new Set(added.map(({ id }) => id));
@@ -56,6 +57,42 @@ describe.each(CASES)('fitting out a room of $id on a grid of kind $gridType', ({
         )
       ).not.toBeNull();
     }
+  });
+});
+
+describe('a room of a house with mats, and one of a school', () => {
+  const builder = roomBuilder();
+  const { grid } = builder;
+  const middle = cellIndexOf(grid, 9, 8);
+  const fittedAs = (id: string, kindId: string) => {
+    const style = roomStyleOf(id);
+    const kind = style.kinds.find((one) => one.id === kindId)!;
+    const bare = roomBuilt([], { col: 3, row: 3, width: 13, height: 11 }, style, style.height, builder);
+    const room = roomAt(builtOn(bare, grid), grid, middle)!;
+    return roomFitted(bare, room, style, kind, style.height, 1, builder)!.filter((thing) => !bare.includes(thing));
+  };
+  const named = (things: readonly SceneThing[], model: string) => things.filter(({ look }) => look.model === model);
+
+  it('is lit by lamps of paper that stand on its floor and shine', () => {
+    const things = fittedAs('mattedHouse', 'parlour');
+    const lit = things.filter(({ look }) => look.light.enabled);
+    expect(lit.length).toBeGreaterThan(1);
+    expect(lit.every(({ look, lift }) => look.model === 'prop_andon' && lift === 0)).toBe(true);
+    expect(named(things, 'prop_zataku')).toHaveLength(1);
+  });
+
+  it('sits a class in rows before its blackboard, all looking one way and the board the other', () => {
+    const things = fittedAs('school', 'classroom');
+    const desks = named(things, 'prop_schoolDesk');
+    const [board] = named(things, 'prop_blackboard');
+    const [lead] = named(things, 'prop_teacherDesk');
+    expect(desks.length).toBeGreaterThan(8);
+    const turnOf = (thing: SceneThing) => (thing.turn + Number(thing.look.modelTurn || 0)) % 360;
+    expect(new Set(desks.map(turnOf)).size).toBe(1);
+    expect(turnOf(lead)).toBe(turnOf(board));
+    expect((turnOf(desks[0]) + 180) % 360).toBe(turnOf(board));
+    const far = (thing: SceneThing) => Math.hypot(thing.x - board.x, thing.y - board.y);
+    for (const desk of desks) expect(far(desk)).toBeGreaterThan(far(lead));
   });
 });
 

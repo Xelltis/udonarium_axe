@@ -1,5 +1,6 @@
 import type { SceneThing } from '@axe/domain/map-editor/scene-things';
-import { alikeIn, isKitWall, lightOfPreset, wallDressed } from '@axe/domain/map-editor/thing-look';
+import { lightOfPreset } from '@axe/domain/map-editor/thing-light';
+import { alikeIn, isKitWall, wallDressed } from '@axe/domain/map-editor/thing-look';
 import { DEFAULT_FUNCTION_SPEC } from '@axe/domain/tabletop/function-paint';
 import { LIGHT_PRESETS, LightPreset } from '@axe/domain/tabletop/vision-types';
 

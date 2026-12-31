@@ -1,4 +1,5 @@
-import type { ReliefLayer } from '@axe/domain/map-editor/scene';
+import { isRaised } from '@axe/domain/map-editor/raised-floor';
+import type { CellLayer, ReliefLayer } from '@axe/domain/map-editor/scene';
 import { sceneGroundOf } from '@axe/domain/map-editor/scene-world';
 import { type StepMark, stepMarksOf } from '@axe/domain/map-editor/step-marks';
 import type { GridType } from '@axe/domain/tabletop/grid-type';
@@ -18,6 +19,7 @@ const STAIR_TONES: Readonly<Record<GroundFace, readonly [number, number, number]
   concrete: [150, 149, 143],
   ice: [170, 212, 230],
   plating: [122, 132, 142],
+  underfloor: [128, 98, 68],
 };
 
 /** How high ground is lightened, and how deep it is darkened, all it ever is, in cells. */
@@ -43,11 +45,11 @@ interface Drawn {
 }
 
 /** What the levelled ground of a layer came to last, for a map drawn again and again to be laid out once. */
-const drawnBefore = new WeakMap<ReliefLayer, Drawn>();
+const drawnBefore = new WeakMap<ReliefLayer | CellLayer, Drawn>();
 
-function drawnOf(layer: ReliefLayer, { cols, rows, cellPx, gridType }: StepsBoard): Drawn {
+function drawnOf(layer: ReliefLayer | CellLayer, { cols, rows, cellPx, gridType }: StepsBoard): Drawn {
   const key = [cols, rows, cellPx, gridType].join();
-  const ground = sceneGroundOf({ layers: [layer] });
+  const ground = sceneGroundOf({ layers: [layer], cols, rows, cellPx, gridType });
   const before = drawnBefore.get(layer);
   if (before?.key === key && before.ground === ground) return before;
   const { hexes, box } = boardShapeOf(cols, rows, cellPx, gridType);
@@ -60,17 +62,19 @@ function drawnOf(layer: ReliefLayer, { cols, rows, cellPx, gridType }: StepsBoar
 /**
  * Draws the levelled ground of a relief layer as it is seen from above: lighter the higher it lies and darker the
  * deeper, a line along every drop with its shade at the foot of it, the steps of a stair one by one, and on each
- * stretch how high it is, and on each stair the way it climbs.
+ * stretch how high it is, and on each stair the way it climbs. The floors of rooms laid on posts are drawn so as well,
+ * but for how high they are, which is as high as any of their kind.
  */
-export function drawSteps(ctx: CanvasRenderingContext2D, layer: ReliefLayer, board: StepsBoard): void {
-  if (Object.keys(layer.treads ?? {}).length < 1) return;
+export function drawSteps(ctx: CanvasRenderingContext2D, layer: ReliefLayer | CellLayer, board: StepsBoard): void {
+  const isFloor = layer.kind === 'cell';
+  if (isFloor ? !isRaised(layer) : Object.keys(layer.treads ?? {}).length < 1) return;
   const { tops, edges, marks } = drawnOf(layer, board);
   const { cellPx } = board;
   ctx.save();
   drawTops(ctx, tops);
   drawShades(ctx, edges, cellPx);
   drawEdges(ctx, edges, cellPx);
-  for (const mark of marks) drawMark(ctx, mark, cellPx);
+  if (!isFloor) for (const mark of marks) drawMark(ctx, mark, cellPx);
   ctx.restore();
 }
 

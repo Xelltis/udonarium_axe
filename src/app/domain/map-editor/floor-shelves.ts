@@ -11,7 +11,7 @@ export const FLOOR_SHELVES: readonly (readonly [FloorShelf, readonly TextureId[]
       ...(['meadow', 'forest_litter', 'dirt_track', 'rocky_ground', 'marsh_ground', 'snow_field'] as const),
       ...(['sand_ripples', 'fine_gravel', 'cave_floor', 'steppe', 'forest', 'packed_earth'] as const),
       ...(['black_soil', 'swamp_mud', 'gravel', 'desert', 'sand', 'rock', 'rock_moss', 'rubble_floor'] as const),
-      ...(['slum_ground'] as const),
+      ...(['school_yard', 'raked_gravel', 'slum_ground'] as const),
     ],
   ],
   ['water', ['sea', 'shallows', 'blue_ice', 'ice', 'lava_crust', 'lava', 'poison_pool']],
@@ -35,6 +35,7 @@ export const FLOOR_SHELVES: readonly (readonly [FloorShelf, readonly TextureId[]
     'indoor',
     [
       ...(['home_planks', 'oak_parquet', 'great_hall', 'checker_tiles', 'office_carpet', 'ward_tiles'] as const),
+      ...(['tatami', 'veranda_boards', 'gym_floor', 'school_corridor'] as const),
       ...(['mine_planks', 'wood_plank', 'floor', 'felt', 'bar_terrazzo', 'neon_deck'] as const),
     ],
   ],

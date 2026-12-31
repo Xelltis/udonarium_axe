@@ -2,6 +2,7 @@ import { BUNDLED_LIGHT_MODELS, type BundledLightModel } from '@axe/core/storage/
 import { seededRandom } from '@axe/core/util/seeded-random';
 import { type Builder, thingsInRoom, wallOfStyle } from '@axe/domain/map-editor/room-making';
 import type { RoomKind, RoomStyle } from '@axe/domain/map-editor/room-styles';
+import { windowsLetIn } from '@axe/domain/map-editor/room-windows';
 import {
   aroundCell,
   besideCell,
@@ -11,9 +12,10 @@ import {
   type MapRoom,
 } from '@axe/domain/map-editor/rooms';
 import type { SceneThing, ThingLook } from '@axe/domain/map-editor/scene-things';
-import { modelledLook } from '@axe/domain/map-editor/thing-catalogue';
+import { bundledThing, modelledLook } from '@axe/domain/map-editor/thing-catalogue';
 import { untwisted, wholeTurn } from '@axe/domain/map-editor/thing-hands';
-import { isKitWall, lightOfPreset } from '@axe/domain/map-editor/thing-look';
+import { lightOfPreset } from '@axe/domain/map-editor/thing-light';
+import { isKitWall } from '@axe/domain/map-editor/thing-look';
 import { SHELF_LIGHTS } from '@axe/domain/map-editor/thing-shelves';
 import { furnishingBlocks, MAX_MERGE_SPAN } from '@axe/domain/tabletop/dungeon/dungeon-blocks';
 import {
@@ -22,11 +24,13 @@ import {
   type DungeonStone,
   type FurnishingId,
 } from '@axe/domain/tabletop/dungeon/dungeon-layout';
+import { FURNISHING_MODELS } from '@axe/domain/tabletop/dungeon/furnishing-models';
 import { furnishRooms } from '@axe/domain/tabletop/dungeon/room-furnishing';
 import { cellCenterOf, cellColRow, type CellGrid } from '@axe/domain/tabletop/fog/cell-grid';
 import { isHexGrid } from '@axe/domain/tabletop/hex-geometry';
 import { type MapBlock, type MapLightKind, STEADY_LIGHTS } from '@axe/domain/tabletop/map-blocks';
 import { blockCorner } from '@axe/domain/tabletop/map-grid';
+import { placeableModelOf } from '@axe/domain/tabletop/placeable-models';
 import { TerrainViewState } from '@axe/domain/tabletop/terrain';
 import { LightAnimation, LightPreset } from '@axe/domain/tabletop/vision-types';
 import { wallLookOf } from '@axe/domain/tabletop/wall-look';
@@ -152,7 +156,7 @@ function furthest(cells: readonly number[], lit: readonly number[], grid: CellGr
   return best;
 }
 
-/** The lamps of a room, spread over it as far apart as they go: a fire out in the open where there is room round it, and the rest along the walls. */
+/** The lamps of a room, spread over it as far apart as they go: a fire out in the open where there is room round it, and the rest along the walls, as all of them are in a style with a lamp of its own. */
 function lampsOf(
   room: MapRoom,
   built: BuiltCells,
@@ -177,12 +181,16 @@ function lampsOf(
   const lit: number[] = [];
   const lamps: SceneThing[] = [];
   for (let at = 0; at < count; at++) {
-    const inOpen = at === 0 && open.length > 0 && room.cells.size >= ROOMY_FROM && clear.length > 0;
+    const inOpen = at === 0 && !style.lamp && open.length > 0 && room.cells.size >= ROOMY_FROM && clear.length > 0;
     const kinds = inOpen || wall.length < 1 ? open : wall;
     const from = (inOpen ? clear : beside).filter((cell) => !lit.includes(cell));
     const cell = lit.length > 0 ? furthest(from, lit, grid) : (from[Math.floor(random() * from.length)] ?? null);
     if (cell === null || kinds.length < 1) continue;
     lit.push(cell);
+    if (style.lamp) {
+      lamps.push(furnitureLampAt(cell, style.lamp, fitter));
+      continue;
+    }
     const kind = kinds[at % kinds.length];
     const stone = HUNG.has(kind) ? stoneBeside(cell) : undefined;
     const color = colors.length > 0 ? colors[at % colors.length] : null;
@@ -191,6 +199,13 @@ function lampsOf(
     );
   }
   return lamps;
+}
+
+/** A piece of furniture that gives light, standing on the floor of a cell. */
+function furnitureLampAt(cell: number, piece: FurnishingId, fitter: Fitter): SceneThing {
+  const { x, y } = cellCenterOf(fitter.grid, cell);
+  const lamp = bundledThing(placeableModelOf(FURNISHING_MODELS[piece]!)!, fitter.nameOfPiece(piece));
+  return { ...lamp, id: fitter.newId(), x: x / fitter.grid.sizePx, y: y / fitter.grid.sizePx, fitting: true };
 }
 
 function lampAt(
@@ -245,7 +260,8 @@ function lampAt(
 /**
  * The things of a map with a room fitted out as one of its kinds: the furniture of a place of its style set out in it by
  * the same rules as in a generated one, and lamps. What was set out in it before goes; what was put there by hand stays,
- * and nothing is stood on it. Null where the room holds nothing of the kind.
+ * and nothing is stood on it. A room of a kind that looks out has windows let into one of its walls. Null where the room
+ * holds nothing of the kind.
  */
 export function roomFitted(
   things: readonly SceneThing[],
@@ -258,8 +274,9 @@ export function roomFitted(
 ): SceneThing[] | null {
   const { grid } = fitter;
   const isHex = isHexGrid(grid.type);
-  const before = new Set(thingsInRoom(things, room, grid).filter(({ fitting, pinned }) => fitting && !pinned));
-  const rest = things.filter((thing) => !before.has(thing));
+  const walled = windowsLetIn(things, room, style, kind, fitter);
+  const before = new Set(thingsInRoom(walled, room, grid).filter(({ fitting, pinned }) => fitting && !pinned));
+  const rest = walled.filter((thing) => !before.has(thing));
   const kept = new Set(
     thingsInRoom(rest, room, grid)
       .filter(({ look }) => look.height >= TAKES_FROM)

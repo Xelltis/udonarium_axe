@@ -789,7 +789,9 @@ export function renderScene(
   // The steps of the ground are told over whatever floor is painted on them, in whichever layer that lies.
   if (options?.drawFunctionLayers) {
     for (const layer of scene.layers) {
-      if (layer.kind === 'relief' && layer.visible) drawOnTable(ctx, scene, () => drawSteps(ctx, layer, scene));
+      if ((layer.kind === 'relief' || layer.kind === 'cell') && layer.visible) {
+        drawOnTable(ctx, scene, () => drawSteps(ctx, layer, scene));
+      }
     }
   }
 

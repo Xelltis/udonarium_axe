@@ -3,17 +3,20 @@ import { TRANSLATE_FN } from '@axe/application/i18n/translate.token';
 import { DungeonBuildService } from '@axe/application/tabletop/dungeon-build.service';
 import { clamp } from '@axe/core/util/clamp';
 import { doorTurnedRound } from '@axe/domain/map-editor/doors';
+import { raisedCellsOf } from '@axe/domain/map-editor/raised-floor';
 import { type Fitter, roomBared, roomFitted } from '@axe/domain/map-editor/room-fitting';
 import {
   hasRoomFloor,
   layRoomFloor,
   liftRoomFloor,
   moveRoomFloor,
+  raiseRoomFloor,
   type RoomFloor,
   roomFloorOf,
 } from '@axe/domain/map-editor/room-floor';
 import {
   doorKindAt,
+  isOuterWall,
   openedAt,
   type Opening,
   openingAt,
@@ -27,6 +30,7 @@ import {
   wallsOver,
   withoutBuilt,
 } from '@axe/domain/map-editor/room-making';
+import { riseOf, risesOfBorder, toppedAsBefore } from '@axe/domain/map-editor/room-rise';
 import {
   ROOM_STYLES,
   type RoomKind,
@@ -60,6 +64,7 @@ import {
   WALL_TEXTURE_ASSET_URLS,
   WALL_TOP_TEXTURE,
 } from '@axe/domain/media/texture-catalog';
+import type { DungeonRoomRoleValue } from '@axe/domain/tabletop/dungeon/dungeon-layout';
 import type { DoorKind } from '@axe/domain/tabletop/dungeon/furnishing-models';
 import {
   cellCenterOf,
@@ -203,10 +208,21 @@ export class MapEditorRooms {
     const known = this.builtIn().get(most[0]);
     return known ? roomStyleOf(known) : (styleOfWall(most[0]) ?? this.style());
   });
-  /** How tall the walls of the room picked stand, in cells. */
+  /** How far over the floor of the room picked each cell of its walls stands, by those with floors on posts on their other side, in cells. */
+  private readonly footings = computed<ReadonlyMap<number, number>>(() => {
+    const room = this.room();
+    this.state.sceneTick();
+    const raised = raisedCellsOf(this.state.current.layers, this.grid());
+    if (!room || raised.size < 1) return new Map();
+    const [floor] = room.cells;
+    const own = raised.get(floor) ?? 0;
+    return new Map([...room.border].map((cell) => [cell, (raised.get(cell) ?? 0) - own]));
+  });
+  /** How tall the walls of the room picked stand over its floor, in cells. */
   readonly roomHeight = computed(() => {
     const cells = [...(this.room()?.border ?? [])];
-    return Math.max(0, ...cells.map((cell) => heightOf(this.built().get(cell)!.thing))) || this.wallHeight();
+    const tops = cells.map((cell) => heightOf(this.built().get(cell)!.thing) + (this.footings().get(cell) ?? 0));
+    return Math.max(0, ...tops) || this.wallHeight();
   });
   /** How tall what is picked stands, the room or the cell of wall, in cells. */
   readonly pickedHeight = computed(() => {
@@ -395,6 +411,7 @@ export class MapEditorRooms {
     [hold.cols, hold.rows] = [cols, rows];
     this.state.current.things = move?.things ?? hold.things;
     moveRoomFloor(this.state.current, hold.floor, move, grid);
+    if (move) this.settleFloors(move.keeps);
     this.pick.set({ kind: 'room', cell: move ? move.to(hold.cell) : hold.cell });
     this.state.bump();
   }
@@ -423,9 +440,10 @@ export class MapEditorRooms {
   private build(box: CellBox): void {
     const { inside, edge } = cellsOfBox(box, this.grid());
     const style = this.style();
+    const stood = this.built();
     this.remember(style);
     this.write(roomBuilt(this.things(), box, style, this.wallHeight(), this.builder()), () => {
-      if (this.laysFloor()) this.pave([...inside, ...edge], style.floor);
+      if (this.laysFloor()) this.floorRoom({ cells: new Set(inside), border: new Set(edge) }, style, null, stood);
     });
     this.pickUp({ kind: 'room', cell: inside[Math.floor(inside.length / 2)] });
   }
@@ -438,11 +456,73 @@ export class MapEditorRooms {
     });
   }
 
-  private pave(cells: Iterable<number>, textureId: TextureId): void {
+  /**
+   * Lays the floors of a room of a style: its own, on posts where the style has them so, and what lies under its walls.
+   * The walls told of as having stood there already keep their tops where they were, as the floor under them goes up or
+   * down; a floor on posts next door is left as it lies.
+   */
+  private floorRoom(
+    room: MapRoom,
+    style: RoomStyle,
+    role: DungeonRoomRoleValue | null,
+    stood: ReadonlyMap<number, unknown>
+  ): void {
+    const scene = this.state.current;
+    const grid = this.grid();
+    const floor = (role && style.partFloors[role]) ?? style.floor;
+    // Only the ground is built up from: over it, a floor is that of the storey.
+    const rise = this.state.storey() > 1 ? 0 : riseOf(style, role);
+    const before = raisedCellsOf(scene.layers, grid);
+    this.pave(room.cells, floor, rise);
+    if (role !== null && !style.rise) return;
+    const rises = risesOfBorder(
+      room.border,
+      raisedCellsOf(scene.layers, grid),
+      builtOn(scene.things ?? [], grid),
+      grid
+    );
+    const onPosts = [...room.border].filter((cell) => rises.get(cell)! > 0);
+    if (rise > 0) this.pave(onPosts, style.sill ?? style.floor, rise);
+    const onGround = [...room.border].filter((cell) => rises.get(cell) === 0);
+    this.pave(onGround, rise > 0 || role === null ? (style.sill ?? style.floor) : floor);
+    if (style.apron && role === null) {
+      const built = builtOn(scene.things ?? [], grid);
+      this.pave(
+        onGround.filter((cell) => isOuterWall(built, cell, grid)),
+        style.apron
+      );
+    }
+    this.settle(rises, before, stood);
+  }
+
+  /** Has the floor under cells of wall lie as high as told, those that stood there already with their tops where they were. */
+  private settle(
+    rises: ReadonlyMap<number, number>,
+    before: ReadonlyMap<number, number>,
+    stood: ReadonlyMap<number, unknown>
+  ): void {
+    const scene = this.state.current;
+    raiseRoomFloor(scene, rises, this.grid());
+    const by = [...rises].filter(([cell]) => stood.has(cell));
+    const changes = new Map(by.map(([cell, rise]) => [cell, rise - (before.get(cell) ?? 0)]));
+    scene.things = toppedAsBefore(scene.things ?? [], changes, this.builder());
+  }
+
+  /** Has the floor under walls left standing lie as the floors beside them do, once one of those is gone. */
+  private settleFloors(cells: Iterable<number>): void {
+    const scene = this.state.current;
+    const grid = this.grid();
+    const raised = raisedCellsOf(scene.layers, grid);
+    const built = builtOn(scene.things ?? [], grid);
+    const standing = [...cells].filter((cell) => raised.has(cell) && built.has(cell));
+    if (standing.length > 0) this.settle(risesOfBorder(standing, raised, built, grid), raised, built);
+  }
+
+  private pave(cells: Iterable<number>, textureId: TextureId, rise = 0): void {
     const fill = { type: 'texture', textureId, scale: 1, rotation: 0 } as const;
     const name = this.t('feature.mapEditor.room.floorLayer');
     // What is painted next goes over the floor just laid, rather than under it on the layer that was in hand.
-    this.state.activeLayerId.set(layRoomFloor(this.state.current, cells, fill, name, this.grid()).id);
+    this.state.activeLayerId.set(layRoomFloor(this.state.current, cells, fill, name, this.grid(), rise).id);
   }
 
   /** Takes up a style to build in from now on, as tall as it has its walls, with nothing picked for it to be taken as changing. */
@@ -465,18 +545,20 @@ export class MapEditorRooms {
     const isPaved = this.hasFloor();
     this.remember(style);
     this.write(roomRestyled(this.things(), room, style, style.height, this.builder()), () => {
-      if (isPaved) this.pave([...room.cells, ...room.border], style.floor);
+      if (isPaved) this.floorRoom(room, style, null, new Map());
     });
     this.kindId.set('');
     this.kindByLot.set(null);
   }
 
-  /** Has the walls of the room picked stand as tall as this. */
+  /** Has the walls of the room picked stand as tall as this over its floor, their tops level wherever they stand. */
   raise(typed: number): void {
     const room = this.room();
     if (!room || !Number.isFinite(typed)) return;
     const height = clamp(typed, LOWEST_WALL, HIGHEST_WALL);
-    this.write(roomRestyled(this.things(), room, this.roomStyle(), height, this.builder()));
+    const builder = this.builder();
+    const built = roomRestyled(this.things(), room, this.roomStyle(), height, builder);
+    this.write(toppedAsBefore(built, this.footings(), builder));
   }
 
   /** Lays the floor of its style in the room picked, or takes the one laid up again for what is under it to show. */
@@ -486,8 +568,16 @@ export class MapEditorRooms {
     const cells = [...room.cells, ...room.border];
     const isPaved = this.hasFloor();
     this.write(this.things(), () => {
-      if (isPaved) liftRoomFloor(this.state.current, cells, this.grid());
-      else this.pave(cells, this.roomStyle().floor);
+      const stood = this.built();
+      if (!isPaved) {
+        const role = this.kindByLot()?.role ?? this.roomStyle().kinds.find(({ id }) => id === this.kindId())?.role;
+        return this.floorRoom(room, this.roomStyle(), role ?? null, stood);
+      }
+      const { current } = this.state;
+      const grid = this.grid();
+      const before = raisedCellsOf(current.layers, grid);
+      liftRoomFloor(current, cells, grid);
+      this.settle(risesOfBorder(room.border, raisedCellsOf(current.layers, grid), stood, grid), before, stood);
     });
   }
 
@@ -550,7 +640,7 @@ export class MapEditorRooms {
       if (!things) continue;
       const isPaved = this.hasFloor();
       this.write(things, () => {
-        if (isPaved) this.pave(room.cells, style.partFloors[kind.role] ?? style.floor);
+        if (isPaved) this.floorRoom(room, style, kind.role, this.built());
       });
       this.kindByLot.set(kind);
       return true;
@@ -589,7 +679,10 @@ export class MapEditorRooms {
     const room = this.room();
     if (!room) return false;
     const { things, floor } = roomRemoved(this.things(), room, this.builder());
-    this.write(things, () => liftRoomFloor(this.state.current, floor, this.grid()));
+    this.write(things, () => {
+      liftRoomFloor(this.state.current, floor, this.grid());
+      this.settleFloors(room.border);
+    });
     this.unpick();
     return true;
   }

@@ -1,9 +1,11 @@
 import { bundledMapModelName, bundledModelName } from '@axe/core/storage/bundled-models';
 import type { SceneThing, ThingLook } from '@axe/domain/map-editor/scene-things';
+import { lightOfPreset } from '@axe/domain/map-editor/thing-light';
 import { DEFAULT_FUNCTION_SPEC } from '@axe/domain/tabletop/function-paint';
 import { openingStyleOf } from '@axe/domain/tabletop/opening-models';
 import { type PlaceableModel, placeableModelOf } from '@axe/domain/tabletop/placeable-models';
 import { DoorStyle, TerrainViewState } from '@axe/domain/tabletop/terrain';
+import { LightPreset } from '@axe/domain/tabletop/vision-types';
 import { hangsInWall } from '@axe/domain/tabletop/wall-look';
 
 /** A thing in the hand, not set down yet: all of it but which it is and where it stands. */
@@ -19,7 +21,8 @@ prop_breadOven prop_bunkBed prop_canopyBed prop_chestWood prop_cupboard prop_des
 prop_fireplace prop_forge prop_goodsShelf prop_jukebox prop_ladder prop_lever prop_potionShelf prop_safe
 prop_shelfGoods prop_shrine prop_slotMachine prop_throneSigil prop_treasureChest prop_vendingMachine
 prop_wardrobe prop_weaponRack prop_writingDesk prop_serverRacks prop_controlConsole prop_labBench prop_hydroponics
-prop_crewBunks prop_cryoPod prop_specimenTank light_sconce`.split(/\s+/)
+prop_crewBunks prop_cryoPod prop_specimenTank prop_tansu prop_tokonoma prop_kamado prop_blackboard
+prop_shoeLockers prop_handWash light_sconce`.split(/\s+/)
 );
 
 /**
@@ -99,13 +102,25 @@ export function modelledLook(
 }
 
 /** The models stood in as much as beside: a piece walks into one at the height of the floor, rather than round it or up onto it. */
-const WALKED_INTO: ReadonlySet<string> = new Set(['prop_transporter']);
+const WALKED_INTO: ReadonlySet<string> = new Set(['prop_transporter', 'prop_torii', 'prop_soccerGoal']);
+
+/** The models that give light where they stand, and the kind of lamp each is lit as; the lamp is put out or changed as any other is. */
+const GIVES_LIGHT: ReadonlyMap<string, LightPreset> = new Map([
+  ...(['prop_andon', 'prop_stoneLantern', 'prop_candelabra'] as const).map((id) => [id, LightPreset.CANDLE] as const),
+  ...(['prop_streetLamp', 'lamp_post', 'prop_foodStall', 'prop_workLight'] as const).map(
+    (id) => [id, LightPreset.LANTERN] as const
+  ),
+  ...(['prop_irori', 'prop_kamado', 'prop_fireplace', 'prop_forge', 'hearth'] as const).map(
+    (id) => [id, LightPreset.BRAZIER] as const
+  ),
+]);
 
 /** A bundled model as a thing to set down, called by a name: at its own size and in its own proportions. */
 export function bundledThing(model: PlaceableModel, name: string): ThingInHand {
   const across = Math.max(model.made.wide, model.made.deep);
   const scale = across > 0 ? model.size / across : 1;
   const look = modelledLook(model.id, name, model.made.tall * scale, model.blocksMove, model.blocksSight);
+  const lamp = GIVES_LIGHT.get(model.id);
   return {
     width: model.made.wide * scale,
     depth: model.made.deep * scale,
@@ -115,6 +130,7 @@ export function bundledThing(model: PlaceableModel, name: string): ThingInHand {
       ...look,
       doorStyle: openingStyleOf(model.id),
       ...(WALKED_INTO.has(model.id) ? { passage: 'open' } : {}),
+      ...(lamp ? { light: lightOfPreset(lamp, look.light) } : {}),
     },
   };
 }

@@ -1,4 +1,5 @@
 import { clamp } from '@axe/core/util/clamp';
+import { type GroundedScene, isRaised, withRaisedFloors } from '@axe/domain/map-editor/raised-floor';
 import { MapScene, ReliefLayer } from '@axe/domain/map-editor/scene';
 import { applyGroundDab, GroundBrushKind, GroundDab } from '@axe/domain/tabletop/ground/ground-brush';
 import {
@@ -136,9 +137,9 @@ function treadsOver(
  * The ground every relief layer of a scene comes to together, a chunk at a time: the heights added
  * up, and the paint and the levelled ground of a layer laid over those of the layers under it. A hidden layer counts all the
  * same, as one of functions does: hiding one is a way of looking under it. A chunk is left out where
- * it stands flat and no layer paints, erases or levels it.
+ * it stands flat and no layer paints, erases or levels it. The floors its rooms have on posts lie over it all.
  */
-export function sceneReliefChunks(scene: Pick<MapScene, 'layers'>): GroundChunkData[] {
+export function sceneReliefChunks(scene: GroundedScene): GroundChunkData[] {
   const summed = new Map<string, GroundChunkData>();
   for (const layer of scene.layers) {
     if (layer.kind !== 'relief') continue;
@@ -161,14 +162,15 @@ export function sceneReliefChunks(scene: Pick<MapScene, 'layers'>): GroundChunkD
       });
     }
   }
-  return [...summed.values()].filter(
+  const shaped = [...summed.values()].filter(
     (chunk) => !isFlat(chunk.heights) || chunk.paint !== null || hasTreads(chunk.treads)
   );
+  return withRaisedFloors(shaped, scene);
 }
 
-/** Whether a scene holds a relief layer, or held one and had it taken away, which says the ground is flat. */
+/** Whether a scene holds a relief layer or floors on posts, or held one and had it taken away, which says the ground is flat. */
 export function sceneSpeaksForRelief(scene: MapScene): boolean {
-  return scene.paintedRelief === true || scene.layers.some((layer) => layer.kind === 'relief');
+  return scene.paintedRelief === true || scene.layers.some((layer) => layer.kind === 'relief' || isRaised(layer));
 }
 
 /** What a table's ground is written as to lie flat, with nothing painted on it: each of its chunks that does not already. */

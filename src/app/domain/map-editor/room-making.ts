@@ -20,12 +20,13 @@ import {
   cellsOfBox,
   cellsUnderThing,
   type MapRoom,
+  roomAt,
   sharedBorder,
   wayThrough,
 } from '@axe/domain/map-editor/rooms';
 import type { SceneThing, ThingLook } from '@axe/domain/map-editor/scene-things';
 import { bundledNameOf, type ThingInHand } from '@axe/domain/map-editor/thing-catalogue';
-import { wallDressed } from '@axe/domain/map-editor/thing-look';
+import { mayWear, wallDressed } from '@axe/domain/map-editor/thing-look';
 import type { DungeonPropId, WallTextureId } from '@axe/domain/media/texture-catalog';
 import type { DoorKind } from '@axe/domain/tabletop/dungeon/furnishing-models';
 import { mergeMaskToRects } from '@axe/domain/tabletop/dungeon/rect-merge';
@@ -104,7 +105,7 @@ export function wallsOver(cells: Iterable<number>, look: ThingLook, builder: Pla
 }
 
 /** What stays a wall's own as it is cut into others or built anew: how high its foot is, what it goes along with, and whether it is held in place. */
-function keptOf({ lift, group, pinned }: SceneThing): Pick<SceneThing, 'lift' | 'group' | 'pinned'> {
+export function keptOf({ lift, group, pinned }: SceneThing): Pick<SceneThing, 'lift' | 'group' | 'pinned'> {
   return { lift, ...(group ? { group } : {}), ...(pinned ? { pinned } : {}) };
 }
 
@@ -191,9 +192,11 @@ function archAt(cell: number, way: number, wall: ThingLook, builder: Builder): S
   return { ...thingOver({ col, row, width: 1, height: 1 }, look, builder), lift: ARCH_FOOT };
 }
 
-/** The openings a wall of a model may be given: every one for the parts of a kit, and a way through for any other. */
+/** The openings a wall of a model may be given: every one for the parts of a kit, a window for one that has it, and a way through for any other. */
 export function openingsOf(model: string): readonly Opening[] {
-  return styleOfWall(bundledNameOf(model))?.wall.startsWith('wall_') ? OPENINGS : ['wall', 'door', 'gap'];
+  const name = bundledNameOf(model);
+  if (styleOfWall(name) && mayWear(name, 'arch')) return OPENINGS;
+  return mayWear(name, 'window') ? ['wall', 'window', 'door', 'gap'] : ['wall', 'door', 'gap'];
 }
 
 /** What a cell something is built on is just now, as one of the openings; null for bare ground. */
@@ -232,7 +235,7 @@ export function openedAt(
   if (!held) return [...things];
   const near = wallBeside(built, held.kind === 'wall' ? [cell] : beside);
   const style = styleOfWall(bundledNameOf(near?.model ?? held.thing.look.model));
-  const hung = kind ? doorOfKind(kind) : (style ?? DOORS_OF_ANY);
+  const hung = kind ? doorOfKind(kind) : style ? doorOfStyle(style, built, cell, builder.grid) : DOORS_OF_ANY;
   if (opening === 'door' && held.kind === 'door') {
     const { thing } = held;
     const door = doorRehung(thing, doorLookOf(hung, thing.look.height, builder));
@@ -254,6 +257,16 @@ export function openedAt(
   return [...rest, { ...make(), ...(held.thing.pinned ? { pinned: true as const } : {}) }];
 }
 
+/** Whether what is built on a cell stands between a room and what no walls close off, as the outer wall of a house does. */
+export function isOuterWall(built: BuiltCells, cell: number, grid: CellGrid): boolean {
+  return besideCell(grid, cell).some((near) => near < 0 || (!built.has(near) && !roomAt(built, grid, near)));
+}
+
+/** How a style hangs its doors in the wall at a cell: those it is come into by in its outer walls, and its own between its rooms. */
+function doorOfStyle(style: RoomStyle, built: BuiltCells, cell: number, grid: CellGrid): DoorHung {
+  return style.outerDoor && isOuterWall(built, cell, grid) ? { ...style, ...style.outerDoor } : style;
+}
+
 /** How a door is hung in a wall of no style, as one of plain blocks is. */
 const DOORS_OF_ANY = doorOfKind('door_wood');
 
@@ -266,8 +279,8 @@ export function doorKindAt(built: BuiltCells, cell: number): DoorKind | null | u
 /** The kind of door at a cell where it was chosen for it, rather than being the one its walls have. */
 function kindChosen(built: BuiltCells, cell: number, grid: CellGrid): DoorKind | null {
   const kind = doorKindAt(built, cell) ?? null;
-  const { hangsOwnDoors, door } =
-    styleOfWall(bundledNameOf(wallBeside(built, besideCell(grid, cell))?.model ?? '')) ?? DOORS_OF_ANY;
+  const style = styleOfWall(bundledNameOf(wallBeside(built, besideCell(grid, cell))?.model ?? ''));
+  const { hangsOwnDoors, door } = style ? doorOfStyle(style, built, cell, grid) : DOORS_OF_ANY;
   return hangsOwnDoors && door === kind ? null : kind;
 }
 
@@ -362,18 +375,19 @@ export function roomRestyled(
   const cells = [...room.border].filter((cell) => !stays(cell));
   const byLook = new Map<WallLook | '', number[]>();
   const hung: SceneThing[] = [];
-  const mayDress = style.wall.startsWith('wall_');
+  const mayDress = mayWear(style.wall, 'arch');
   for (const cell of cells) {
     const { kind, thing } = built.get(cell)!;
     const way = wayThrough(built, grid, cell);
     if (kind === 'door') {
       const chosen = kindChosen(built, cell, grid);
-      const look = doorLookOf(chosen ? doorOfKind(chosen) : style, height, builder);
+      const look = doorLookOf(chosen ? doorOfKind(chosen) : doorOfStyle(style, built, cell, grid), height, builder);
       const door = doorAcross(cell, way, { ...look, ...doneWith(thing.look) }, builder, facingOf(thing));
       hung.push(inPlaceOf(thing, door));
     } else if (kind === 'arch' && mayDress) hung.push(archAt(cell, way, plain, builder));
     else if (kind === 'wall') {
-      const look = mayDress ? wallLookOf(thing.look.wallLook) : '';
+      const worn = wallLookOf(thing.look.wallLook);
+      const look = mayWear(style.wall, worn) ? worn : '';
       byLook.set(look, [...(byLook.get(look) ?? []), cell]);
     }
   }

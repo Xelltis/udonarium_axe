@@ -40,6 +40,11 @@ describe('the shelves of the map editor', () => {
     ['prop_floorHatch', 'door'],
     ['prop_shuttle', 'space'],
     ['prop_landingPad', 'laid'],
+    ['prop_andon', 'light'],
+    ['prop_bamboo', 'tree'],
+    ['prop_torii', 'wafu'],
+    ['prop_grandPiano', 'school'],
+    ['shoji_wall', 'wall'],
   ])('keeps %s on the shelf %s', (model, shelf) => {
     expect(shelfOfModel(model)).toBe(shelf);
   });
@@ -69,6 +74,19 @@ describe('the shelves of the map editor', () => {
   it('has a pad to be stood on walked into at the height of the floor, and a crate walked round', () => {
     expect(off('prop_transporter').look).toMatchObject({ passage: 'open', blocksClimb: false });
     expect(off('prop_cargoPod').look).toMatchObject({ passage: 'auto', blocksClimb: true });
+  });
+
+  it('has a gate gone through at the height of the ground, however tall its beam', () => {
+    expect(off('prop_torii').look).toMatchObject({ passage: 'open', blocksClimb: false });
+  });
+
+  it('lights what burns or shines as it is set down, and nothing else', () => {
+    const lit = ['prop_andon', 'prop_stoneLantern', 'prop_streetLamp', 'lamp_post', 'prop_irori', 'prop_fireplace'];
+    for (const id of lit) expect([id, off(id).look.light.enabled]).toEqual([id, true]);
+    expect(off('prop_andon').look.light.dimRadius).toBeLessThan(off('prop_streetLamp').look.light.dimRadius);
+    for (const id of ['prop_bookshelf', 'prop_zataku', 'plaster_wall']) {
+      expect([id, off(id).look.light.enabled]).toEqual([id, false]);
+    }
   });
 
   it('leaves out nothing a generated dungeon is furnished with', () => {

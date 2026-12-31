@@ -37,6 +37,9 @@ export const SETTLEMENT_MODEL_IDS = [
   'sign_smithy',
   'sign_bakery',
   'sign_shop',
+  'plaster_wall',
+  'shoji_wall',
+  'school_wall',
 ] as const;
 
 export type SettlementModelId = (typeof SETTLEMENT_MODEL_IDS)[number];

@@ -211,6 +211,23 @@ export const FURNISHING_IDS = [
   'hydroponics',
   'crewBunks',
   'shipTerminal',
+  'tansu',
+  'zataku',
+  'byobu',
+  'tokonoma',
+  'futon',
+  'irori',
+  'kamado',
+  'andon',
+  'schoolDesk',
+  'teacherDesk',
+  'blackboard',
+  'shoeLockers',
+  'scienceTable',
+  'vaultingBox',
+  'ballCart',
+  'grandPiano',
+  'handWash',
 ] as const;
 
 export type FurnishingId = (typeof FURNISHING_IDS)[number];

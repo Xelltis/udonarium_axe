@@ -205,6 +205,23 @@ const FURNISHING: readonly Row[] = [
   ['prop_hydroponics', 1.85, 0.65, 1.742, 1.85, true, false],
   ['prop_crewBunks', 1.15, 2, 1.78, 2, true, false],
   ['prop_shipTerminal', 0.62, 0.553, 1.362, 0.62, true, false],
+  ['prop_tansu', 1.204, 0.6, 1.26, 1.2, true, false],
+  ['prop_zataku', 2, 1.6, 0.4, 2, true, false],
+  ['prop_byobu', 2, 0.3, 1.24, 2, true, true],
+  ['prop_tokonoma', 2, 0.9, 1.88, 2, true, true],
+  ['prop_futon', 1.067, 1.94, 0.25, 1.94, false, false],
+  ['prop_irori', 2, 2, 0.483, 2, true, false],
+  ['prop_kamado', 2, 0.9, 0.827, 2, true, false],
+  ['prop_andon', 0.36, 0.36, 0.67, 0.36, true, false],
+  ['prop_schoolDesk', 1, 1, 0.69, 1, true, false],
+  ['prop_teacherDesk', 1, 0.6, 1.04, 1, true, false],
+  ['prop_blackboard', 2, 0.5, 1.45, 2, true, true],
+  ['prop_shoeLockers', 2, 0.7, 1.16, 2, true, false],
+  ['prop_scienceTable', 2, 1.6, 0.904, 2, true, false],
+  ['prop_vaultingBox', 1, 1.7, 0.93, 1.7, true, false],
+  ['prop_ballCart', 1, 0.7, 0.77, 1, true, false],
+  ['prop_grandPiano', 1.2, 2, 1.36, 2, true, false],
+  ['prop_handWash', 2, 0.746, 1, 2, true, false],
 ];
 
 /**
@@ -248,6 +265,9 @@ const SETTLEMENT: readonly Row[] = [
   ['sign_smithy', 1.0, 1.0, 2.0, 1.0, false, false],
   ['sign_bakery', 1.0, 1.0, 2.0, 1.0, false, false],
   ['sign_shop', 1.0, 1.0, 2.0, 1.0, false, false],
+  ['plaster_wall', 1, 1, 1, 1, true, true],
+  ['shoji_wall', 1, 1, 1, 1, true, true],
+  ['school_wall', 1, 1, 1, 1, true, true],
 ];
 
 /** What stands on the roofs of a town; its buildings are built of their facades, not painted cell by cell. */
@@ -371,6 +391,7 @@ export function placeableModelIconUrl(id: string): string | null {
 const CAPPED: ReadonlySet<string> = new Set([
   ...DUNGEON_KIT_IDS,
   ...['timber_frame_wall', 'stone_room_wall', 'log_wall', 'plank_wall', 'hide_wall'],
+  ...['plaster_wall', 'shoji_wall', 'school_wall'],
 ]);
 
 /** Where the top of the stone or the wood of walls that join is served from, which they are filled with on a map; null for any other name. */

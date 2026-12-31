@@ -106,7 +106,10 @@ const STEP_COURSES: Readonly<
   concrete: { top: [0.05, 0.45], rise: [1.05, 1.45] },
   ice: { top: [0.1, 0.35], rise: [0.75, 1] },
   plating: { top: [0.06, 0.4], rise: [1.6, 1.94] },
+  underfloor: { top: [1.95, 2], rise: [1.75, 2] },
 };
+/** The stuffs whose pictures hang from the top of a drop, as the posts under a floor do, rather than standing up from the board. */
+const HUNG_FACES: ReadonlySet<GroundFace> = new Set(['underfloor']);
 /** How far round a step the next one up or down is looked for, in treads, to tell which way the stair climbs. */
 const CLIMB_REACH = 6;
 /** Two heights this near, in cells, are one. */
@@ -724,22 +727,24 @@ class SteppedMaker {
       (isAcross ? x * Math.sign(to.x - from.x) : y * Math.sign(to.y - from.y)) / gridSize;
     // The stuff of a drop is that of the tread it is the drop of: the one above, or, where bare ground falls to a
     // tread sunk in it, the one below.
-    const maker = this.facesOf(upper.height === null ? lower.face : upper.face);
+    const face = upper.height === null ? lower.face : upper.face;
+    const maker = this.facesOf(face);
+    const isHung = HUNG_FACES.has(face);
     const toneOf = (height: number, foot: number) =>
       isRiser ? STEP_RISER : FACE_FOOT + (FACE_TOP - FACE_FOOT) * Math.min(1, (height - foot) / FACE_RISE_CELLS + 0.35);
     const strip = (low: readonly number[], high: readonly number[]) => {
       if (high.every((height, at) => height - low[at] <= LEVEL_CELLS)) return;
       const corners = [
-        { at: from, height: low[0], foot: feet[0] },
-        { at: to, height: low[1], foot: feet[1] },
-        { at: to, height: high[1], foot: feet[1] },
-        { at: from, height: high[0], foot: feet[0] },
+        { at: from, height: low[0], foot: feet[0], top: tops[0] },
+        { at: to, height: low[1], foot: feet[1], top: tops[1] },
+        { at: to, height: high[1], foot: feet[1], top: tops[1] },
+        { at: from, height: high[0], foot: feet[0], top: tops[0] },
       ];
       maker.lay(
         corners.map(({ at, height }) => [at.x, at.y, height * gridSize]),
         normal,
-        corners.map(({ at, height, foot }) => {
-          if (!isRiser) return [along(at), height];
+        corners.map(({ at, height, foot, top }) => {
+          if (!isRiser) return [along(at), isHung ? height - top : height];
           const { rise, isTurned } = STEP_COURSES[upper.face];
           const up = rise[0] + (rise[1] - rise[0]) * Math.min(1, (height - foot) / 0.25);
           return isTurned ? [up, along(at)] : [along(at), up];

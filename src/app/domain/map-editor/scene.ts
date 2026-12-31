@@ -74,6 +74,8 @@ export interface CellLayer extends BaseLayer {
   after?: Record<string, number>;
   /** Whether it holds the floors of rooms, which go along with a room that is moved and leave what is under them be. */
   rooms?: true;
+  /** How far over the ground the floor of a cell is laid, on posts, in cells; a cell not told of has its floor on the ground. */
+  raised?: Record<string, number>;
 }
 
 export type ShapeKind = 'rect' | 'ellipse' | 'line' | 'polygon' | 'polyline' | 'curve' | 'closedCurve';

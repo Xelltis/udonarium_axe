@@ -202,6 +202,27 @@ describe('a joined wall drawn out of a kit of many parts', () => {
     expect(at(joinedPlacementsOf(model, kitOf({ look: 'door' }))[0][0], 1, 0, 0)).toEqual([225, 0, 75]);
   });
 
+  it('keeps what holds to the foot or the top of a wall as far from it as it was made, and stretches what lies between alone', () => {
+    const kit = { ...kitOf({ holds: 'foot' }, { holds: 'top' }, { holds: [0.25, 0.5] }, {}), tall: 2 };
+    const model = (heightPx: number) => block({ heightPx, joins: [cell(125, 75, arm(0))] });
+    const heightsOf = (heightPx: number, ...shares: number[]) =>
+      joinedPlacementsOf(model(heightPx), kit).map(([matrix]) => shares.map((share) => at(matrix, 0, share, 0)[1]));
+
+    expect(heightsOf(100, 0.25, 0.5)).toEqual([
+      [25, 50],
+      [25, 50],
+      [25, 50],
+      [25, 50],
+    ]);
+    const [foot, top, between, plain] = heightsOf(150, 0.25, 0.5);
+    expect(foot).toEqual([25, 50]);
+    expect(top).toEqual([75, 100]);
+    expect(between).toEqual([25, 100]);
+    expect(plain).toEqual([37.5, 75]);
+    // One far lower than it was made has nothing left between its foot and its top, and is all of it pressed down.
+    expect(heightsOf(50, 0.25, 0.5)).toEqual(Array.from({ length: 4 }, () => [12.5, 25]));
+  });
+
   it('reads which part a mesh is from its node, or from the nearest one it hangs from that says', () => {
     const named = new Group();
     named.userData = { look: '', of: [0, 1], cells: 2 };
@@ -213,6 +234,10 @@ describe('a joined wall drawn out of a kit of many parts', () => {
     expect(kitPartOf(mesh)).toEqual({ look: '', of: [0, 1], cells: 2 });
     expect(kitPartOf(hub)).toEqual({ hub: true });
     expect(kitPartOf(new Mesh())).toEqual({});
+    hub.userData = { look: '', holds: 'top' };
+    expect(kitPartOf(hub)).toEqual({ look: '', holds: 'top' });
+    hub.userData = { look: '', holds: [0.5, 0.25] };
+    expect(kitPartOf(hub)).toEqual({ look: '' });
   });
 
   it('tells a kit of many parts by how many stretches it is dealt out over', () => {

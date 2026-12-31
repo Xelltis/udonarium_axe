@@ -1,3 +1,4 @@
+import { isRaised } from '@axe/domain/map-editor/raised-floor';
 import {
   type FunctionLayer,
   type MapLayer,
@@ -70,7 +71,7 @@ export class MapBoardPictures {
     const told = laid.flatMap(({ scene, cells, wells }) => {
       const { cols, rows, cellPx, gridType, background, gridVisible, gridColor, things, layers } = scene;
       const shown = layers.flatMap((layer) => [layer, layer.visible, layer.opacity]);
-      const ground = sceneGroundOf({ layers });
+      const ground = sceneGroundOf(scene);
       return [cols, rows, cellPx, gridType, background, gridVisible, gridColor, things, ground, cells, wells, ...shown];
     });
     this.under.draw(ctx, [this.images.tick(), ...told], paint);
@@ -90,12 +91,16 @@ export class MapBoardPictures {
 
   /** Draws what the cells of a storey do, how its ground lies and its grid, over whatever is on the canvas. */
   drawWorkings(ctx: CanvasRenderingContext2D, scene: MapScene): void {
-    const over = scene.layers.filter((layer) => !isOfFloor(layer));
+    // Of a floor laid on posts, only how it stands over the ground is told here: what it is laid with is of the floor.
+    const over = scene.layers.flatMap((layer) => {
+      if (!isOfFloor(layer)) return [layer];
+      return isRaised(layer) ? [{ ...layer, cells: {}, strokes: undefined, after: undefined }] : [];
+    });
     const { cols, rows, cellPx, gridType, gridVisible, gridColor } = scene;
     const told = over.map((layer) =>
       layer.kind === 'function' ? functionTold(layer) : [layer.visible, layer.opacity]
     );
-    const ground = sceneGroundOf({ layers: over });
+    const ground = sceneGroundOf({ ...scene, layers: over });
     const by = [cols, rows, cellPx, gridType, gridVisible, gridColor, ground, JSON.stringify(told), this.images.tick()];
     this.workings.draw(ctx, by, (on) => {
       const drawn = { ...scene, background: 'transparent', layers: over };

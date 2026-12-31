@@ -1,7 +1,7 @@
 import { BUNDLED_LIGHT_MODELS, type BundledLightModel } from '@axe/core/storage/bundled-models';
 import { doorInHand } from '@axe/domain/map-editor/doors';
 import { bundledThing, modelledLook, type ThingInHand } from '@axe/domain/map-editor/thing-catalogue';
-import { lightOfPreset } from '@axe/domain/map-editor/thing-look';
+import { lightOfPreset } from '@axe/domain/map-editor/thing-light';
 import { WALL_TEXTURE_IDS, type WallTextureId } from '@axe/domain/media/texture-catalog';
 import {
   AGED_FURNISHINGS,
@@ -46,6 +46,8 @@ export const THING_SHELVES = [
   'home',
   'modern',
   'space',
+  'wafu',
+  'school',
 ] as const;
 
 export type ThingShelf = (typeof THING_SHELVES)[number];
@@ -54,10 +56,11 @@ export type ThingShelf = (typeof THING_SHELVES)[number];
 const SHELVED: readonly (readonly [ThingShelf, RegExp])[] = [
   ['bridge', /^(span|bridge|pier)_/],
   ['door', /^prop_floorHatch$/],
+  ['light', /^prop_(andon|stoneLantern)$/],
   ['wall', /_wall(_|$)|^rail_fence$|^palisade_spikes$/],
   [
     'laid',
-    /^prop_(rugMedallion|modernRug|redCarpet|blueCarpet|furPelt|fallenLeaves|petals|strawLitter|mossPatch|cobweb|floorCracks|scorchMark|bloodSplatter|footprints|cartRuts|puddle|hazardStripes|landingPad|guideLights|floorVent|cableRun|coolantSpill|scatteredPapers|crosswalk|roadArrow|parkingBay|manhole|oilStain|tyreMarks)$/,
+    /^prop_(rugMedallion|modernRug|redCarpet|blueCarpet|furPelt|fallenLeaves|petals|strawLitter|mossPatch|cobweb|floorCracks|scorchMark|bloodSplatter|footprints|cartRuts|puddle|hazardStripes|landingPad|guideLights|floorVent|cableRun|coolantSpill|scatteredPapers|crosswalk|roadArrow|parkingBay|manhole|oilStain|tyreMarks|steppingStones|talismans|courtLines|hopscotch)$/,
   ],
   [
     'street',
@@ -68,10 +71,18 @@ const SHELVED: readonly (readonly [ThingShelf, RegExp])[] = [
     'space',
     /^prop_(cryoPod|controlConsole|pilotSeat|holoTable|serverRacks|reactorCore|specimenTank|cargoPod|fuelCanisters|robotArm|sentryGun|energyGate|transporter|dishAntenna|shuttle|rover|labBench|hydroponics|crewBunks|shipTerminal|energyCover|workLight|fuelSphere)$/,
   ],
+  [
+    'wafu',
+    /^prop_(tansu|zataku|byobu|tokonoma|futon|irori|kamado|torii|stepStone|offertoryBox|waterBasin|bambooFence|taiko|foodStall)$/,
+  ],
+  [
+    'school',
+    /^prop_(schoolDesk|teacherDesk|blackboard|shoeLockers|scienceTable|vaultingBox|ballCart|grandPiano|handWash|basketballHoop|soccerGoal|swing|slide|ironBars)$/,
+  ],
   ['home', /^prop_(sofa|television|refrigerator|kitchenCounter|washingMachine)$/],
   ['war', /^prop_(ballista|catapult|trainingDummy|archeryTarget|pillory|gallows|warTable)$/],
   ['ruin', /^prop_(runestone|trilithon|obelisk|marbleColumn|brokenColumn|fallenPillar)$/],
-  ['tree', /^(tree|grove)_/],
+  ['tree', /^(tree|grove)_|^prop_bamboo$/],
   ['plant', /^(bush|cactus|crop)_|^(hay|planter|prop_plant|prop_stump|prop_fallenLog|prop_giantMushrooms)$/],
   ['camp', /^prop_(tent|bedroll|campPot|woodpile|noticeBoard|signpost|rowboat|sailboat)$/],
   ['grave', /^prop_(gravestone|woodenGraves|mausoleum|graveyardGate|sarcophagus|coffin|boneHeap|skeleton)/],

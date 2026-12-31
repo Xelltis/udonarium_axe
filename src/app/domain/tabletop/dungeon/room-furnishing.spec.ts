@@ -925,6 +925,40 @@ describe('rows of seats facing the far end of a room', () => {
     expect(placed.filter((piece) => piece.piece === 'barrel').every((pew) => pew.facing === 180)).toBe(true);
   });
 
+  it('has a class look along its passage, the lead piece before a wide back piece and tables behind them, none in the aisle', () => {
+    const [width, height] = [15, 15];
+    const cells = new Uint8Array(width * height).fill(DungeonCell.Rock);
+    const room = { index: 0, x: 2, y: 2, w: 9, h: 10, role: 'hall' as const };
+    for (let y = room.y; y < room.y + room.h; y++) {
+      for (let x = room.x; x < room.x + room.w; x++) cells[y * width + x] = DungeonCell.Room;
+    }
+    cells[(room.y + room.h) * width + 6] = DungeonCell.Door;
+    const far = { x: -9, y: -9 };
+    const layout = {
+      ...{ width, height, cells, rooms: [room], doors: [], doorLeaves: [], links: [] },
+      ...{ entrance: far, exit: far, mouth: null, keyRoomIndex: -1, seed: 1 },
+    } as DungeonLayout;
+    const placed = furnishRooms(
+      layout,
+      [
+        {
+          ...{ piece: 'scienceTable', arrangement: 'rows', roles: ['hall'], every: 0 },
+          ...{ back: 'blackboard', lead: 'teacherDesk' },
+        },
+      ],
+      seededRandom(1)
+    );
+
+    // Come into from the south, the class looks east: the passage is on its right, and the light comes from its left.
+    expect(placed.find(({ piece }) => piece === 'blackboard')).toMatchObject({ x: 10, y: 6, w: 1, h: 2, facing: 90 });
+    expect(placed.find(({ piece }) => piece === 'teacherDesk')).toMatchObject({ x: 9, y: 7, w: 1, h: 1, facing: 90 });
+    const tables = placed.filter(({ piece }) => piece === 'scienceTable');
+    expect(tables.length).toBeGreaterThan(2);
+    expect(tables.every(({ x, w, h, facing }) => x < 8 && w === 2 && h === 2 && facing === 270)).toBe(true);
+    const aisle = room.y + Math.floor(room.h / 2);
+    expect(tables.some(({ y }) => y <= aisle && y + 2 > aisle - 1)).toBe(false);
+  });
+
   it('stands the back piece against the wall across from the way in facing the room, and rows of seats facing it with an aisle', () => {
     let rooms = 0;
     for (const seed of SEEDS) {

@@ -110,7 +110,9 @@ export class MapEditorSteps {
   /** What the shape in hand may be made of, and what it is made of of these. */
   readonly faces = computed<readonly GroundFace[]>(() => {
     if (this.shape() === 'bridge') return SPAN_FACES;
-    return this.state.storey() > 1 ? STAIR_FACES : GROUND_FACES;
+    if (this.state.storey() > 1) return STAIR_FACES;
+    // A floor on posts is raised level: nothing is climbed on what is seen under it.
+    return this.isArea() ? GROUND_FACES : GROUND_FACES.filter((face) => face !== 'underfloor');
   });
   readonly madeOf = computed<GroundFace>(() => {
     if (this.shape() === 'bridge') return spanFaceOf(this.face());

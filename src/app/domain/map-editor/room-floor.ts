@@ -12,7 +12,7 @@ import { eraseCell, setCell } from '@axe/domain/map-editor/scene-ops';
 import { cellCenterOf, cellColRow, type CellGrid, cellIndexOf } from '@axe/domain/tabletop/fog/cell-grid';
 
 /** What is laid on the floors of rooms, as it stood at a moment. */
-export type RoomFloor = Readonly<Pick<CellLayer, 'cells' | 'strokes' | 'after'>>;
+export type RoomFloor = Readonly<Pick<CellLayer, 'cells' | 'strokes' | 'after' | 'raised'>>;
 
 function keyOf(grid: CellGrid, cell: number): string {
   const { col, row } = cellColRow(grid, cell);
@@ -37,19 +37,40 @@ function roomFloorLayerFor(scene: MapScene, name: string): CellLayer {
   return made;
 }
 
-/** Lays a floor over cells of the map, for rooms standing there; answers the layer it is laid on. */
+/** Has the floor of a cell lie so far over the ground, on posts, or on it for nought. */
+function setRise(layer: CellLayer, key: string, rise: number): void {
+  if (rise > 0) (layer.raised ??= {})[key] = rise;
+  else if (layer.raised) delete layer.raised[key];
+  if (layer.raised && Object.keys(layer.raised).length < 1) delete layer.raised;
+}
+
+/** Has the floors of rooms over cells of the map lie as far over the ground as told, a cell at a time, whatever they are laid with. */
+export function raiseRoomFloor(scene: MapScene, rises: ReadonlyMap<number, number>, grid: CellGrid): void {
+  const layer = roomFloorLayer(scene);
+  if (!layer) return;
+  for (const [cell, rise] of rises) setRise(layer, keyOf(grid, cell), rise);
+}
+
+/**
+ * Lays a floor over cells of the map, for rooms standing there, so far over the ground, on posts, or on it; answers the
+ * layer it is laid on.
+ */
 export function layRoomFloor(
   scene: MapScene,
   cells: Iterable<number>,
   fill: FillStyle,
   name: string,
-  grid: CellGrid
+  grid: CellGrid,
+  rise = 0
 ): CellLayer {
   const layer = roomFloorLayerFor(scene, name);
   for (const cell of cells) {
     const { col, row } = cellColRow(grid, cell);
     setCell(layer, col, row, { ...fill });
+    setRise(layer, cellKey(col, row), rise);
   }
+  // The table the map is put out on is to lie flat again once such a floor is gone.
+  if (rise > 0) scene.paintedRelief = true;
   return layer;
 }
 
@@ -60,6 +81,7 @@ export function liftRoomFloor(scene: MapScene, cells: Iterable<number>, grid: Ce
   for (const cell of cells) {
     const { col, row } = cellColRow(grid, cell);
     eraseCell(layer, col, row);
+    setRise(layer, cellKey(col, row), 0);
   }
 }
 
@@ -71,8 +93,13 @@ export function hasRoomFloor(scene: MapScene, cells: Iterable<number>, grid: Cel
 
 /** The floors of rooms as they are now, to be told from as a room is moved about. */
 export function roomFloorOf(scene: MapScene): RoomFloor {
-  const { cells, strokes, after } = roomFloorLayer(scene) ?? { cells: {} };
-  return { cells: { ...cells }, ...(strokes ? { strokes } : {}), ...(after ? { after: { ...after } } : {}) };
+  const { cells, strokes, after, raised } = roomFloorLayer(scene) ?? { cells: {} };
+  return {
+    cells: { ...cells },
+    ...(strokes ? { strokes } : {}),
+    ...(after ? { after: { ...after } } : {}),
+    ...(raised ? { raised: { ...raised } } : {}),
+  };
 }
 
 /** What of a floor goes along with a room, and where to. */
@@ -103,12 +130,14 @@ export function moveRoomFloor(scene: MapScene, before: RoomFloor, move: FloorMov
   if (!layer) return;
   layer.cells = { ...before.cells };
   const after = { ...before.after };
+  const raised = { ...before.raised };
   if (before.strokes) layer.strokes = before.strokes;
   if (move) {
     for (const cell of move.floor) {
       if (move.keeps.has(cell)) continue;
       delete layer.cells[keyOf(grid, cell)];
       delete after[keyOf(grid, cell)];
+      delete raised[keyOf(grid, cell)];
     }
     for (const cell of move.floor) {
       const [from, to] = [keyOf(grid, cell), keyOf(grid, move.to(cell))];
@@ -118,9 +147,14 @@ export function moveRoomFloor(scene: MapScene, before: RoomFloor, move: FloorMov
       const order = before.after?.[from];
       if (order) after[to] = order;
       else delete after[to];
+      const rise = before.raised?.[from];
+      if (rise) raised[to] = rise;
+      else delete raised[to];
     }
     if (before.strokes) layer.strokes = before.strokes.map((stroke) => strokeMoved(stroke, move, grid));
   }
   if (Object.keys(after).length > 0) layer.after = after;
   else delete layer.after;
+  if (Object.keys(raised).length > 0) layer.raised = raised;
+  else delete layer.raised;
 }

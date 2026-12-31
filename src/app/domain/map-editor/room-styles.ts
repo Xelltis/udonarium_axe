@@ -10,6 +10,7 @@ import {
   DUNGEON_ROOM_ROLES,
   DungeonRoomRole,
   type DungeonRoomRoleValue,
+  type FurnishingId,
 } from '@axe/domain/tabletop/dungeon/dungeon-layout';
 import { type DungeonKitId, dungeonKitPictureUrl } from '@axe/domain/tabletop/dungeon/dungeon-models';
 import type { FurnishingPlan } from '@axe/domain/tabletop/dungeon/room-furnishing';
@@ -35,6 +36,18 @@ export interface RoomStyle {
   readonly floor: TextureId;
   /** What the rooms playing a part are paved with, where not with that. */
   readonly partFloors: Readonly<Partial<Record<DungeonRoomRoleValue, TextureId>>>;
+  /** How far over the ground its floors lie, on posts, in cells; left out for a place whose floors lie on it. */
+  readonly rise?: number;
+  /** The parts whose rooms have their floor on the ground even where the others lie over it. */
+  readonly onGround?: readonly DungeonRoomRoleValue[];
+  /** What is laid under its walls and out past them, where that is not what its rooms are paved with. */
+  readonly sill?: TextureId;
+  /** What is laid under its outer walls and out past them instead, where nothing is of posts. */
+  readonly apron?: TextureId;
+  /** The door it is come into by from out of doors, where that is another than hangs between its rooms. */
+  readonly outerDoor?: Pick<RoomStyle, 'door' | 'doorStyle' | 'hangsOwnDoors'>;
+  /** The kinds of its rooms that look out, by windows in the wall across from the one they are come into by. */
+  readonly windowed?: readonly string[];
   /** How tall its walls stand, in cells. */
   readonly height: number;
   readonly door: DungeonPropId;
@@ -45,6 +58,8 @@ export interface RoomStyle {
   readonly aged: boolean;
   readonly plans: readonly FurnishingPlan[];
   readonly lighting?: MapLighting;
+  /** The furniture its lamps are, standing on its floor by the walls, where it is lit by none of those of a generated place. */
+  readonly lamp?: FurnishingId;
   readonly kinds: readonly RoomKind[];
 }
 
@@ -117,27 +132,77 @@ const HOUSE_PLANS: readonly FurnishingPlan[] = [
   { piece: 'shelfGoods', arrangement: 'wall', roles: [DeadEnd], every: 10, most: 2 },
 ];
 
-const HOUSE_NAMES = 'feature.mapEditor.room.kind_';
+/**
+ * What a house with mats on its floors is furnished with: a room to receive guests in before the alcove, one round a
+ * hearth, one to sleep in, and those whose floor is earth, to cook in and to keep things in.
+ */
+const MATTED_PLANS: readonly FurnishingPlan[] = [
+  { piece: 'tokonoma', arrangement: 'wall', farFirst: true, roles: [Hall], every: 60, most: 1, set: 'parlour' },
+  { piece: 'zataku', arrangement: 'centre', roles: [Hall], every: 0, set: 'parlour' },
+  { piece: 'byobu', arrangement: 'wall', farFirst: true, roles: [Hall], every: 50, most: 1, set: 'parlour' },
+  { piece: 'irori', arrangement: 'centre', roles: [Hall], every: 0, set: 'hearthside' },
+  { piece: 'tansu', arrangement: 'wall', farFirst: true, roles: [Hall], every: 34, most: 1, set: 'hearthside' },
+  { piece: 'storageJars', arrangement: 'corners', roles: [Hall], every: 24, set: 'hearthside' },
+  { piece: 'futon', arrangement: 'wall', farFirst: true, roles: [Chamber], every: 12, most: 3, set: 'bedroom' },
+  { piece: 'tansu', arrangement: 'wall', farFirst: true, roles: [Chamber], every: 26, most: 1, set: 'bedroom' },
+  { piece: 'byobu', arrangement: 'wall', roles: [Chamber], every: 50, most: 1, set: 'bedroom' },
+  { piece: 'kamado', arrangement: 'wall', farFirst: true, roles: [DeadEnd], every: 40, most: 1, set: 'kitchen' },
+  { piece: 'shelfGoods', arrangement: 'wall', farFirst: true, roles: [DeadEnd], every: 22, most: 1, set: 'kitchen' },
+  { piece: 'storageJars', arrangement: 'corners', roles: [DeadEnd], every: 12, set: 'kitchen' },
+  { piece: 'tansu', arrangement: 'wall', farFirst: true, roles: [DeadEnd], every: 14, most: 2, set: 'storeroom' },
+  {
+    ...{ piece: 'barrel', arrangement: 'corners', roles: [DeadEnd], every: 6, set: 'storeroom' },
+    pieces: ['barrel', 'crate', 'storageJars', 'flourSacks'],
+  },
+];
 
-function house(id: string, wall: string, face: WallTextureId, floor: TextureId): RoomStyle {
-  const kinds = kindsOf(
-    { furnishings: HOUSE_PLANS, roomSets: { chamber: ['bedroom', 'kitchen'] } },
-    (kind) => `${HOUSE_NAMES}${kind}`
-  );
+/** What the rooms of a school are furnished with, those a class sits in facing the blackboard and the desk before it. */
+const SCHOOL_PLANS: readonly FurnishingPlan[] = [
+  {
+    ...{ piece: 'schoolDesk', arrangement: 'rows', roles: [Hall], every: 0, set: 'classroom' },
+    ...{ back: 'blackboard', lead: 'teacherDesk' },
+  },
+  { piece: 'bookshelf', arrangement: 'wall', roles: [Hall], every: 60, most: 1, set: 'classroom' },
+  {
+    ...{ piece: 'scienceTable', arrangement: 'rows', roles: [Hall], every: 0, set: 'science' },
+    ...{ back: 'blackboard', lead: 'teacherDesk' },
+  },
+  { piece: 'potionShelf', arrangement: 'wall', roles: [Hall], every: 34, most: 2, set: 'science' },
+  { piece: 'grandPiano', arrangement: 'centre', roles: [Chamber], every: 0, set: 'music' },
+  { piece: 'blackboard', arrangement: 'wall', farFirst: true, roles: [Chamber], every: 60, most: 1, set: 'music' },
+  { piece: 'chairWood', arrangement: 'scatter', roles: [Chamber], every: 12, set: 'music' },
+  { piece: 'shoeLockers', arrangement: 'wall', farFirst: true, roles: [Chamber], every: 12, most: 3, set: 'doorway' },
+  { piece: 'handWash', arrangement: 'wall', roles: [Chamber], every: 50, most: 1, set: 'doorway' },
+  { piece: 'vaultingBox', arrangement: 'wall', farFirst: true, roles: [DeadEnd], every: 20, most: 2, set: 'gymStore' },
+  { piece: 'ballCart', arrangement: 'wall', roles: [DeadEnd], every: 14, most: 2, set: 'gymStore' },
+  { piece: 'crate', arrangement: 'corners', roles: [DeadEnd], every: 14, set: 'gymStore' },
+];
+
+/** The kinds of room a dwelling of today or of a village keeps for each part, and what they are furnished with. */
+type Dwelling = Pick<RoomStyle, 'id' | 'wall' | 'face' | 'floor'> &
+  Partial<RoomStyle> &
+  Required<Pick<DungeonAtmosphere, 'roomSets'>>;
+
+function dwelling({ roomSets, plans = HOUSE_PLANS, ...told }: Dwelling): RoomStyle {
   return {
-    ...{ id, wall, face, floor, kinds },
-    labelKey: `feature.mapEditor.room.style_${id}`,
+    labelKey: `feature.mapEditor.room.style_${told.id}`,
     partFloors: {},
     height: 2,
     door: 'door_wood',
     doorStyle: 'swing',
     hangsOwnDoors: true,
     aged: false,
-    plans: HOUSE_PLANS,
+    ...told,
+    plans,
+    kinds: kindsOf({ furnishings: plans, roomSets }, (kind) => `feature.mapEditor.room.kind_${kind}`),
   };
 }
 
-/** The styles a room may be built in: those of every place built out of a kit of walls, and the houses of a village. */
+function house(id: string, wall: string, face: WallTextureId, floor: TextureId): RoomStyle {
+  return dwelling({ id, wall, face, floor, roomSets: { chamber: ['bedroom', 'kitchen'] } });
+}
+
+/** The styles a room may be built in: those of every place built out of a kit of walls, the houses of a village, one with mats on its floors, and a school. */
 export const ROOM_STYLES: readonly RoomStyle[] = [
   ...DUNGEON_ATMOSPHERE_IDS.flatMap((id) => {
     const place = DUNGEON_ATMOSPHERES[id];
@@ -146,6 +211,27 @@ export const ROOM_STYLES: readonly RoomStyle[] = [
   house('timberHouse', 'timber_frame_wall', 'wall_timber', 'oak_parquet'),
   house('stoneHouse', 'stone_room_wall', 'wall_rubble', 'wood_plank'),
   house('logHouse', 'log_wall', 'wall_timber', 'wood_plank'),
+  dwelling({
+    ...{ id: 'mattedHouse', wall: 'plaster_wall', face: 'wall_plaster', floor: 'tatami', sill: 'veranda_boards' },
+    ...{ rise: 0.5, onGround: [DeadEnd], partFloors: { [DeadEnd]: 'school_yard' } },
+    windowed: ['parlour', 'hearthside', 'bedroom'],
+    ...{ door: 'door_fusuma', doorStyle: 'slide', plans: MATTED_PLANS, lamp: 'andon' },
+    outerDoor: { door: 'door_lattice', doorStyle: 'slide', hangsOwnDoors: true },
+    roomSets: {
+      hall: ['parlour', 'hearthside'],
+      chamber: ['bedroom'],
+      deadEnd: ['kitchen', 'storeroom'],
+    },
+  }),
+  dwelling({
+    ...{ id: 'school', wall: 'school_wall', face: 'wall_concrete', floor: 'home_planks' },
+    windowed: ['classroom', 'science', 'music'],
+    partFloors: { [Chamber]: 'school_corridor', [DeadEnd]: 'concrete_floor' },
+    ...{ door: 'door_classroom', doorStyle: 'slide', plans: SCHOOL_PLANS, apron: 'concrete_floor' },
+    outerDoor: { door: 'door_steel', doorStyle: 'swing', hangsOwnDoors: true },
+    lighting: { wall: ['fluorescent'], open: [], colors: ['#f4f7ff'] },
+    roomSets: { hall: ['classroom', 'science'], chamber: ['music', 'doorway'], deadEnd: ['gymStore'] },
+  }),
 ];
 
 export function roomStyleOf(id: string): RoomStyle {

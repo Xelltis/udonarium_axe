@@ -1,4 +1,5 @@
 import { sameList } from '@axe/core/util/same-list';
+import { type GroundedScene, isRaised } from '@axe/domain/map-editor/raised-floor';
 import { sceneReliefChunks } from '@axe/domain/map-editor/relief';
 import type { MapScene } from '@axe/domain/map-editor/scene';
 import { blockOfThing, type SceneThing } from '@axe/domain/map-editor/scene-things';
@@ -70,13 +71,15 @@ function paintedBlocks(scene: MapScene, grid: CellGrid): DrawnBlock[] {
   return (plan?.terrain.add ?? []).map((block, index) => drawnBlockOf(block, `painted-${index}`, grid));
 }
 
-/** The ground of a map, as its relief shapes it. */
-export function sceneGroundOf(scene: Pick<MapScene, 'layers'>): GroundSurface {
+/** The ground of a map, as its relief shapes it and the floors its rooms have on posts lie over it. */
+export function sceneGroundOf(scene: GroundedScene): GroundSurface {
   const kept = scene.layers.filter((layer) => layer.kind === 'relief');
+  const raised = scene.layers.filter(isRaised).flatMap(({ raised: cells }) => Object.entries(cells!).flat());
   const shapedBy = kept.flatMap(({ id, chunks, paint = {}, treads = {} }) => [
     id,
     ...[chunks, paint, treads].flatMap((held) => ['', ...Object.entries(held).flat()]),
   ]);
+  if (raised.length > 0) shapedBy.push([scene.cols, scene.rows, scene.gridType, ...raised].join());
   const before = groundsRead.find((one) => sameList(one.shapedBy, shapedBy));
   const read = before ?? { shapedBy, ground: groundSurfaceOf(sceneReliefChunks(scene)) };
   groundsRead = [read, ...groundsRead.filter((one) => one !== before)].slice(0, MOST_READ);

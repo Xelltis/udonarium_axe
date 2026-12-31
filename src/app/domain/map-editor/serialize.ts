@@ -1,5 +1,6 @@
 import { clamp } from '@axe/core/util/clamp';
 import { MAP_FUNCTION_ROLES, MapFunctionRole, sanitizeFunctionLayerLook } from '@axe/domain/map-editor/function-layer';
+import { RAISED_CELLS } from '@axe/domain/map-editor/raised-floor';
 import {
   CellLayer,
   DEFAULT_SCENE_BACKGROUND,
@@ -225,6 +226,16 @@ function levelledIn(value: unknown): { treads?: Record<string, string> } {
   return Object.keys(treads).length > 0 ? { treads } : {};
 }
 
+/** The cells whose floors are laid on posts, as kept: those told of by a height a floor may have. */
+function sanitizeRaised(value: unknown): Pick<CellLayer, 'raised'> {
+  if (typeof value !== 'object' || value === null || Array.isArray(value)) return {};
+  const { least, most } = RAISED_CELLS;
+  const told = Object.entries(value as Record<string, unknown>).flatMap(([key, rise]) =>
+    isFiniteNumber(rise) && rise >= least ? [[key, Math.min(most, rise)] as const] : []
+  );
+  return told.length > 0 ? { raised: Object.fromEntries(told) } : {};
+}
+
 /** What is painted free of the cells of a layer, and which cells lie over how much of it; nothing where it holds none. */
 function sanitizeStrokes(value: unknown, after: unknown): Pick<CellLayer, 'strokes' | 'after'> {
   if (!Array.isArray(value) || value.length < 1) return {};
@@ -273,6 +284,7 @@ function sanitizeLayer(raw: Record<string, unknown>): MapLayer {
           ? raw['cells']
           : {}) as Record<string, never>,
         ...(raw['rooms'] === true ? { rooms: true as const } : {}),
+        ...sanitizeRaised(raw['raised']),
         ...sanitizeStrokes(raw['strokes'], raw['after']),
       };
     case 'function': {

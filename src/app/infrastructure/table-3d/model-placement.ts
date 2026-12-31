@@ -68,6 +68,8 @@ export interface ModelMeasure {
   readonly joined?: boolean;
   /** For a joined wall of more than one picture of its plain stretch, how many stretches its kit is dealt out over. */
   readonly bays?: number;
+  /** For a joined wall with parts that hold to its foot or its top, how tall it was made, in cells (see `KitPart.holds`). */
+  readonly tall?: number;
   readonly parts?: readonly Pick<
     ModelPart,
     'within' | 'opening' | 'spin' | 'flame' | 'role' | 'look' | 'kit' | 'edge'

@@ -70,6 +70,8 @@ export interface LoadedModel {
   readonly joined?: boolean;
   /** How many stretches of wall a joined wall's kit deals its plain pictures out over (see `KitPart.of`). */
   readonly bays?: number;
+  /** How tall a joined wall's kit was made, in cells, for one with parts that hold to its foot or its top (see `KitPart.holds`). */
+  readonly tall?: number;
   /** How long its door takes to open or to shut, in milliseconds, where its scene says, as `{ "opensMs": 900 }` in its extras. */
   readonly opensMs?: number;
   /** Its meshes, each where it stands within the model measured from the model's foot. */
@@ -199,6 +201,7 @@ export function measured(gltf: Pick<GLTF, 'scene' | 'animations'>): Omit<LoadedM
     fit?: unknown;
     height?: unknown;
     bays?: unknown;
+    tall?: unknown;
     round?: unknown;
     opensMs?: unknown;
   };
@@ -223,6 +226,7 @@ export function measured(gltf: Pick<GLTF, 'scene' | 'animations'>): Omit<LoadedM
     madeHeight,
     joined,
     ...(joined && Number.isInteger(extras.bays) ? { bays: extras.bays as number } : {}),
+    ...(joined && typeof extras.tall === 'number' && extras.tall > 0 ? { tall: extras.tall } : {}),
     ...(Number.isFinite(extras.opensMs) ? { opensMs: extras.opensMs as number } : {}),
     ...(spouts.length ? { spouts } : {}),
   };

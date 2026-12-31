@@ -115,6 +115,26 @@ export const FURNISHING_MODEL_IDS = [
   'door_pressure',
   'door_iris',
   'door_segment',
+  'prop_tansu',
+  'prop_zataku',
+  'prop_byobu',
+  'prop_tokonoma',
+  'prop_futon',
+  'prop_irori',
+  'prop_kamado',
+  'prop_andon',
+  'prop_schoolDesk',
+  'prop_teacherDesk',
+  'prop_blackboard',
+  'prop_shoeLockers',
+  'prop_scienceTable',
+  'prop_vaultingBox',
+  'prop_ballCart',
+  'prop_grandPiano',
+  'prop_handWash',
+  'door_fusuma',
+  'door_classroom',
+  'door_lattice',
 ] as const;
 
 export type FurnishingModelId = (typeof FURNISHING_MODEL_IDS)[number];
@@ -175,6 +195,9 @@ export const DOOR_MODELS: Readonly<Partial<Record<DungeonPropId, FurnishingModel
   door_pressure: 'door_pressure',
   door_iris: 'door_iris',
   door_segment: 'door_segment',
+  door_fusuma: 'door_fusuma',
+  door_classroom: 'door_classroom',
+  door_lattice: 'door_lattice',
 };
 
 /**
@@ -198,6 +221,9 @@ export const DOOR_KINDS = [
   'door_pressure',
   'door_iris',
   'door_segment',
+  'door_fusuma',
+  'door_classroom',
+  'door_lattice',
 ] as const;
 
 export type DoorKind = (typeof DOOR_KINDS)[number];
@@ -214,13 +240,23 @@ export const DOOR_KIND_STYLES: Readonly<Record<DoorKind, DungeonDoorStyle>> = {
   door_pressure: 'swing',
   door_iris: 'slide',
   door_segment: 'lift',
+  door_fusuma: 'slide',
+  door_classroom: 'slide',
+  door_lattice: 'slide',
 };
 
 /**
  * The doors that open from the middle, or up into what is over them, within a frame of their own: one fills a doorway
  * however wide, as two side by side would run into one another.
  */
-export const DOORS_HUNG_WHOLE: readonly DungeonPropId[] = ['door_bulkhead', 'door_iris', 'door_segment'];
+export const DOORS_HUNG_WHOLE: readonly DungeonPropId[] = [
+  'door_bulkhead',
+  'door_iris',
+  'door_segment',
+  'door_fusuma',
+  'door_classroom',
+  'door_lattice',
+];
 
 /** The doors that hang at waist height, which what stands on either side sees over. */
 export const DOORS_SEEN_OVER: readonly DungeonPropId[] = ['door_saloon'];

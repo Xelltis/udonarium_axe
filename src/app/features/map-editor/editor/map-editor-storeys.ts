@@ -1,6 +1,7 @@
 import { computed, inject, Injectable } from '@angular/core';
 import { TRANSLATE_FN } from '@axe/application/i18n/translate.token';
 import { DungeonBuildService } from '@axe/application/tabletop/dungeon-build.service';
+import { raisedCellsOf } from '@axe/domain/map-editor/raised-floor';
 import { layRoomFloor } from '@axe/domain/map-editor/room-floor';
 import { type FillStyle, type MapScene, newId } from '@axe/domain/map-editor/scene';
 import { sceneGroundOf } from '@axe/domain/map-editor/scene-world';
@@ -74,11 +75,20 @@ export class MapEditorStoreys {
   }
 
   private beginOver(storey: MapScene, below: MapScene): void {
-    const { walls, floor } = begunOver(below);
+    const { walls, floor, sill } = begunOver(below);
     if (floor.size < 1) return;
-    const fill = [...floor].map((cell) => floorFillAt(below, cell)).find((laid) => laid !== null) ?? PLAIN_FLOOR;
     storey.things = walls.map((wall) => ({ ...wall, id: newId() }));
-    layRoomFloor(storey, floor, fill, this.t('feature.mapEditor.room.floorLayer'), gridOfScene(storey));
+    const grid = gridOfScene(storey);
+    const raised = raisedCellsOf(below.layers, grid);
+    const fillOf = (cells: readonly number[]) =>
+      cells.map((cell) => floorFillAt(below, cell)).find((laid) => laid !== null);
+    const lay = (cells: ReadonlySet<number>, fill: FillStyle) =>
+      layRoomFloor(storey, cells, fill, this.t('feature.mapEditor.room.floorLayer'), grid);
+    // Where some of the rooms below have floors on posts, the rest have theirs of earth, which no storey is laid with.
+    const onPosts = (cells: ReadonlySet<number>) => [...cells].filter((cell) => raised.has(cell));
+    lay(floor, fillOf(onPosts(floor).filter((cell) => !sill.has(cell))) ?? fillOf([...floor]) ?? PLAIN_FLOOR);
+    const under = fillOf(onPosts(sill));
+    if (under) lay(sill, under);
   }
 }
 

@@ -4,7 +4,7 @@ import { hidesWhatIsBehind, LOW_WALL_CELLS } from '@axe/domain/tabletop/world/ne
 import type { TableWorldModel } from '@axe/domain/tabletop/world/table-models';
 import type { WallArm, WallJoinCell } from '@axe/domain/tabletop/world/wall-joins';
 import { openedBy, openShareOf, type PartOpening } from '@axe/infrastructure/table-3d/door-opening';
-import { Matrix4, type Object3D } from 'three/webgpu';
+import { Matrix4, type Object3D, Vector3 } from 'three/webgpu';
 
 const RADIANS = Math.PI / 180;
 
@@ -27,11 +27,19 @@ export interface KitPart {
    * look: each stretch is numbered, by where it stands, from nought to one less than the kit's `bays`.
    */
   readonly of?: readonly number[];
+  /**
+   * How it stands in a wall of another height than its kit was made: as far from the foot of the wall as it was made, or
+   * as far from its top, or filling what those two leave, from one share of its height as made to another. One that
+   * says nothing is stretched with the wall.
+   */
+  readonly holds?: 'foot' | 'top' | readonly [from: number, to: number];
 }
 
 /** What a kit is placed from: its parts, where each stands as made, and how many stretches its pictures are dealt over. */
 export interface WallKit {
   readonly bays?: number;
+  /** How tall it was made, in cells, for a kit with parts that hold to the foot or to the top of its walls. */
+  readonly tall?: number;
   readonly parts?: readonly {
     readonly within: Matrix4;
     readonly kit?: KitPart;
@@ -42,20 +50,45 @@ export interface WallKit {
 /**
  * Which part of a joined wall's kit a mesh is, as its node, or the nearest one it hangs from that says,
  * says in its extras: `{ "part": "hub" }`, or `{ "look": "grate" }` with the cells an arch is made over
- * as `cells` and the stretches a picture is for as `of`.
+ * as `cells` and the stretches a picture is for as `of`, and `holds` for how it stands in a wall of another height.
  */
 export function kitPartOf(object: Object3D): KitPart {
   for (let node: Object3D | null = object; node; node = node.parent) {
-    const said = node.userData as { part?: unknown; look?: unknown; cells?: unknown; of?: unknown };
+    const said = node.userData as { part?: unknown; look?: unknown; cells?: unknown; of?: unknown; holds?: unknown };
     if (said.part === 'hub') return { hub: true };
     if (typeof said.look !== 'string') continue;
     return {
       look: said.look as KitPart['look'],
       ...(Number.isInteger(said.cells) ? { cells: said.cells as number } : {}),
       ...(Array.isArray(said.of) ? { of: said.of as number[] } : {}),
+      ...(holdsOf(said.holds) ? { holds: holdsOf(said.holds) } : {}),
     };
   }
   return {};
+}
+
+/** How a part says it holds to the height of its wall, or nothing for one that is stretched with it. */
+function holdsOf(said: unknown): KitPart['holds'] {
+  if (said === 'foot' || said === 'top') return said;
+  if (!Array.isArray(said)) return undefined;
+  const [from, to] = said as unknown[];
+  return typeof from === 'number' && typeof to === 'number' && from >= 0 && to > from ? [from, to] : undefined;
+}
+
+/** A wall lower than this share of the height its kit was made to is drawn all of it stretched, there being nothing left between its foot and its top. */
+const LEAST_HELD = 0.85;
+
+/** How a part of a kit made a unit tall is brought to a wall so tall: how far it is stretched upright and how far over the foot of the wall it is lifted, in table pixels. */
+function uprightOf(kit: WallKit, part: KitPart | undefined, height: number, cell: number): Matrix4 {
+  const made = (kit.tall ?? 0) * cell;
+  const holds = part?.holds;
+  if (!holds || made <= 0 || height < made * LEAST_HELD) return new Matrix4().makeScale(1, height, 1);
+  if (holds === 'foot') return new Matrix4().makeScale(1, made, 1);
+  if (holds === 'top') return new Matrix4().makeTranslation(0, height - made, 0).scale(new Vector3(1, made, 1));
+  const [from, to] = holds;
+  const [foot, top] = [made * from, height - made * (1 - to)];
+  const stretch = (top - foot) / (to - from);
+  return new Matrix4().makeTranslation(0, foot - stretch * from, 0).scale(new Vector3(1, stretch, 1));
 }
 
 /**
@@ -100,7 +133,7 @@ export function joinedPlacementsOf(model: TableWorldModel, kit: WallKit): Matrix
 /**
  * Where a joined wall stands on every cell of a block: its hub in the middle of each cell, and its arm
  * from there out to each side the cell reaches out to, as far as that side and turned to it, all
- * stretched to the block's height. A block that reaches out to nothing runs along its longer side, as
+ * brought to the block's height, stretched to it or holding to its foot or its top. A block that reaches out to nothing runs along its longer side, as
  * a tile does, from one end of each cell to the other.
  *
  * A kit with looks draws each stretch of wall as the look it wears, and stone standing alone as a part of
@@ -127,7 +160,10 @@ export function wallStandsOf(model: TableWorldModel, kit: WallKit): WallStand[][
       const middle = new Matrix4().makeTranslation(x, base, y);
       const alone = look !== undefined && hasLook(kit, look);
       if (alone ? part?.look === look : part?.hub) {
-        const tall = middle.multiply(new Matrix4().makeScale(cell, height, cell)).multiply(within);
+        const tall = middle
+          .multiply(uprightOf(kit, part, height, cell))
+          .multiply(new Matrix4().makeScale(cell, 1, cell))
+          .multiply(within);
         const low = sunk > 0 ? loweredBy(tall, sunk) : null;
         const doors = hasLook(kit, 'door') ? arms.filter((arm) => arm.gap === 'door') : [];
         if (doors.length < 1) stands.push({ tall, low, over: [{ x, y }] });
@@ -142,7 +178,8 @@ export function wallStandsOf(model: TableWorldModel, kit: WallKit): WallStand[][
         const tall = middle
           .clone()
           .multiply(new Matrix4().makeRotationY(-turn))
-          .multiply(new Matrix4().makeScale(arm.lengthPx * 2, height, cell))
+          .multiply(uprightOf(kit, part, height, cell))
+          .multiply(new Matrix4().makeScale(arm.lengthPx * 2, 1, cell))
           .multiply(within);
         stands.push({
           tall: onlyLow ? loweredBy(tall, height + 1) : tall,

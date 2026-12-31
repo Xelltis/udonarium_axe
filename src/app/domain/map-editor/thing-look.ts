@@ -2,8 +2,6 @@ import { bundledMapModelName } from '@axe/core/storage/bundled-models';
 import type { SceneThing, ThingLook } from '@axe/domain/map-editor/scene-things';
 import { bundledNameOf } from '@axe/domain/map-editor/thing-catalogue';
 import { DUNGEON_KIT_IDS } from '@axe/domain/tabletop/dungeon/dungeon-models';
-import type { TerrainLightSpec } from '@axe/domain/tabletop/function-paint';
-import { LIGHT_PRESETS, LightPreset } from '@axe/domain/tabletop/vision-types';
 import { WALL_LOOKS_SEEN_THROUGH, type WallLook, wallLookOf } from '@axe/domain/tabletop/wall-look';
 
 /** The looks a wall of a kit may be given by hand; a secret one is a door's, worn as the door is made. */
@@ -24,25 +22,35 @@ export function isKitWall({ look: { model } }: Pick<SceneThing, 'look'>): boolea
 }
 
 /** The walls of a village made to join those beside them, as the walls of a kit do. */
-export const VILLAGE_WALLS = ['timber_frame_wall', 'stone_room_wall', 'log_wall', 'plank_wall', 'hide_wall'] as const;
+export const VILLAGE_WALLS = [
+  ...(['timber_frame_wall', 'stone_room_wall', 'log_wall', 'plank_wall', 'hide_wall'] as const),
+  ...(['plaster_wall', 'shoji_wall', 'school_wall'] as const),
+] as const;
 
 /** Whether a thing is a wall drawn joined to the walls beside it, of a kit or of a village. */
 export function isJoinedWall(thing: Pick<SceneThing, 'look'>): boolean {
   return isKitWall(thing) || (VILLAGE_WALLS as readonly string[]).includes(bundledNameOf(thing.look.model));
 }
 
-/** What a wall wears dressed another way: one seen through no longer stops sight or light, and an arch is walked under. */
+/** The walls of a village that may have windows let into them, their model holding a part for one. */
+const WINDOWED_WALLS: ReadonlySet<string> = new Set(['plaster_wall', 'school_wall']);
+/** Those of them whose windows are of paper, which lets the light through and nobody's eyes. */
+const PAPERED_WALLS: ReadonlySet<string> = new Set(['plaster_wall']);
+
+/** Whether a wall of a model may be dressed so, its model holding the part: every way for the walls of a kit, and with windows for some of a village's. */
+export function mayWear(model: string, dress: WallLook | ''): boolean {
+  if (dress === '' || (DUNGEON_KIT_IDS as readonly string[]).includes(model)) return true;
+  return dress === 'window' && WINDOWED_WALLS.has(model);
+}
+
+/** What a wall wears dressed another way: one seen through no longer stops sight or light, one of paper stops sight alone, and an arch is walked under. */
 export function wallDressed(look: ThingLook, dress: WallLook | ''): ThingLook {
+  if (dress === 'window' && PAPERED_WALLS.has(bundledNameOf(look.model))) {
+    return { ...look, wallLook: dress, blocksSight: true, blocksLight: false };
+  }
   const wasThrough = WALL_LOOKS_SEEN_THROUGH.includes(wallLookOf(look.wallLook) || 'pier');
   const through = dress !== '' && WALL_LOOKS_SEEN_THROUGH.includes(dress);
   const passage = dress === 'arch' ? 'open' : look.wallLook === 'arch' ? 'auto' : look.passage;
   if (through === wasThrough) return { ...look, wallLook: dress, passage };
   return { ...look, wallLook: dress, passage, blocksSight: !through, blocksLight: !through };
-}
-
-/** The light of a lamp of a kind, lit. */
-export function lightOfPreset(preset: LightPreset, was: TerrainLightSpec): TerrainLightSpec {
-  if (preset === LightPreset.CUSTOM) return { ...was, enabled: true, preset };
-  const { brightRadius, dimRadius, color, angle, pitch, animation } = LIGHT_PRESETS[preset];
-  return { ...was, enabled: true, preset, brightRadius, dimRadius, color, angle, pitch, animation };
 }

@@ -22,6 +22,7 @@ import {
   plainWallOf,
   roomCells,
 } from '@axe/domain/tabletop/dungeon/dungeon-layout';
+import { CLASS_LOOKS_TO, wayInByShape } from '@axe/domain/tabletop/dungeon/room-front';
 
 export interface FurnishingShape {
   /** What it is made of. Left out, it is made of the walls of the place, as a pillar is. */
@@ -505,6 +506,125 @@ export const FURNISHING_SHAPES: Record<FurnishingId, FurnishingShape> = {
     whole: true,
   },
   shipTerminal: { skin: { side: 'wall_metal', top: 'wall_metal' }, height: 1.36, fill: 0.62, blocksSight: false },
+  tansu: {
+    skin: { side: 'wood_plank', top: 'wood_plank' },
+    height: 1.05,
+    fill: 0.6,
+    blocksSight: false,
+    whole: true,
+  },
+  zataku: {
+    skin: { side: 'wood_plank', top: 'wood_plank' },
+    height: 0.4,
+    fill: 0.9,
+    blocksSight: false,
+    cells: { w: 2, d: 2 },
+    whole: true,
+  },
+  byobu: {
+    skin: { side: 'wall_sandstone', top: 'wood_plank' },
+    height: 1.24,
+    fill: 0.3,
+    blocksSight: true,
+    cells: { w: 2, d: 1 },
+    whole: true,
+  },
+  tokonoma: {
+    skin: { side: 'wall_timber', top: 'wood_plank' },
+    height: 1.88,
+    fill: 0.9,
+    blocksSight: true,
+    cells: { w: 2, d: 1 },
+    whole: true,
+  },
+  futon: {
+    skin: { side: 'felt', top: 'felt' },
+    height: 0.25,
+    fill: 0.95,
+    blocksSight: false,
+    cells: { w: 1, d: 2 },
+    whole: true,
+  },
+  irori: {
+    skin: { side: 'wood_plank', top: 'lava_crust' },
+    height: 0.48,
+    fill: 0.6,
+    blocksSight: false,
+    cells: { w: 2, d: 2 },
+    whole: true,
+  },
+  kamado: {
+    skin: { side: 'wall_earth', top: 'concrete_floor' },
+    height: 0.83,
+    fill: 0.8,
+    blocksSight: false,
+    cells: { w: 2, d: 1 },
+    whole: true,
+  },
+  andon: { skin: { side: 'wood_plank', top: 'felt' }, height: 0.67, fill: 0.36, blocksSight: false },
+  schoolDesk: {
+    skin: { side: 'wall_metal', top: 'wood_plank' },
+    height: 0.69,
+    fill: 0.8,
+    blocksSight: false,
+    whole: true,
+  },
+  teacherDesk: {
+    skin: { side: 'wall_metal', top: 'wood_plank' },
+    height: 1.04,
+    fill: 0.8,
+    blocksSight: false,
+    whole: true,
+  },
+  blackboard: {
+    skin: { side: 'wall_mossy_stone', top: 'wood_plank' },
+    height: 1.45,
+    fill: 0.3,
+    blocksSight: true,
+    cells: { w: 2, d: 1 },
+    whole: true,
+  },
+  shoeLockers: {
+    skin: { side: 'wood_plank', top: 'wood_plank' },
+    height: 1.16,
+    fill: 0.6,
+    blocksSight: false,
+    cells: { w: 2, d: 1 },
+    whole: true,
+  },
+  scienceTable: {
+    skin: { side: 'wall_metal', top: 'black_slabs' },
+    height: 0.9,
+    fill: 0.8,
+    blocksSight: false,
+    cells: { w: 2, d: 2 },
+    whole: true,
+  },
+  vaultingBox: {
+    skin: { side: 'wood_plank', top: 'felt' },
+    height: 0.93,
+    fill: 0.8,
+    blocksSight: false,
+    cells: { w: 1, d: 2 },
+    whole: true,
+  },
+  ballCart: { skin: { side: 'wall_metal', top: 'felt' }, height: 0.77, fill: 0.8, blocksSight: false, whole: true },
+  grandPiano: {
+    skin: { side: 'wall_obsidian', top: 'black_slabs' },
+    height: 1.36,
+    fill: 0.8,
+    blocksSight: false,
+    cells: { w: 2, d: 2 },
+    whole: true,
+  },
+  handWash: {
+    skin: { side: 'wall_concrete', top: 'ward_tiles' },
+    height: 1,
+    fill: 0.7,
+    blocksSight: false,
+    cells: { w: 2, d: 1 },
+    whole: true,
+  },
 };
 
 /** How long and how wide a shipping container stands on the floor, in cells. */
@@ -530,7 +650,9 @@ export const CONTAINER_WIDTH = 2;
  * - `centre`: one piece in the middle of the room, lying along its length, or the plan's piece to
  *   lie there instead where the room has no room for it.
  * - `rows`: rows of seats facing the far end of the room from its way in, an aisle down the middle,
- *   the way pews face an altar, with the plan's back piece against that far wall facing them.
+ *   the way pews face an altar, with the plan's back piece against that far wall facing them, and its
+ *   lead piece before that one, as a teacher's desk stands before a blackboard. With such a lead they are
+ *   a class, which looks along the wall it is come into by rather than away from it (see {@link CLASS_LOOKS_TO}).
  */
 export type FurnishingArrangement =
   'counter' | 'grid' | 'scatter' | 'stacks' | 'corners' | 'pipeRun' | 'wall' | 'centre' | 'rows' | 'fallen';
@@ -555,6 +677,8 @@ export interface FurnishingPlan {
    * enough to keep a row to serve from between them and that wall has no way through it.
    */
   back?: FurnishingId;
+  /** For rows, what stands before the piece they face, facing them as well. */
+  lead?: FurnishingId;
   /**
    * For pieces against the walls, whether the walls across the room from whoever looks at the board
    * isometrically are taken first, where the nearer ones would hide what stands against them.
@@ -1094,15 +1218,17 @@ class Furnisher {
   /**
    * Rows of seats facing the far end of the room from the side of it it is come into by, as pews face
    * an altar across from a church's door (see {@link wayInWeight}): the plan's back piece stands against
-   * the middle of that far wall facing the room,
-   * and the rows run across the room every other cell from the second in front of it to the second
-   * short of the way in, an aisle left down the middle. A seat stands only clear of every way through
+   * the middle of that far wall facing the room, its lead piece before that one,
+   * and the rows run across the room every other cell from the second in front of them to the second
+   * short of the way in, an aisle left down the middle and tables of more than a cell a cell apart. A seat stands only clear of every way through
    * the edge of the room, and only where the room's floor stays one piece.
    */
   rows(plan: FurnishingPlan, room: DungeonRoom): void {
     const ways = SIDES.map((side) => ({ side, count: this.wayInWeight(room, side) }));
-    const near = ways.reduce((best, way) => (way.count > best.count ? way : best)).side;
-    const far = OPPOSITE_SIDE[near];
+    const most = ways.reduce((best, way) => (way.count > best.count ? way : best));
+    const wayIn = most.count > 0 || !plan.lead ? most.side : wayInByShape(room);
+    const far = plan.lead ? CLASS_LOOKS_TO[wayIn] : OPPOSITE_SIDE[wayIn];
+    const near = OPPOSITE_SIDE[far];
     const across = far === 'n' || far === 's';
     const depth = across ? room.h : room.w;
     const breadth = across ? room.w : room.h;
@@ -1110,16 +1236,24 @@ class Furnisher {
       const row = far === 'n' || far === 'w' ? fromFar : depth - 1 - fromFar;
       return across ? { x: room.x + along, y: room.y + row } : { x: room.x + row, y: room.y + along };
     };
-    if (plan.back) {
-      const altar = { ...cellAtDepth(0, Math.floor(breadth / 2)), w: 1, h: 1 };
-      if (this.standsClear(altar)) this.putRect(room, plan.back, altar, backTo(far));
-    }
+    const faces = (piece: FurnishingId, fromFar: number): boolean => {
+      const { w, d } = cellsTakenBy(piece);
+      const rect = againstWall(far, cellAtDepth(fromFar, Math.floor((breadth - w + 1) / 2)), w, d);
+      return this.standsClear(rect) && this.putRect(room, piece, rect, backTo(far));
+    };
+    const isBacked = plan.back !== undefined && faces(plan.back, 0);
+    const isLed = plan.lead !== undefined && faces(plan.lead, isBacked ? cellsTakenBy(plan.back!).d : 0);
+    const { w, d } = cellsTakenBy(plan.piece);
     const aisle = Math.floor(breadth / 2);
-    for (let fromFar = 2; fromFar <= depth - 3; fromFar += 2) {
-      for (let along = 0; along < breadth; along++) {
-        if (along === aisle || (breadth % 2 === 0 && along === aisle - 1)) continue;
-        const seat = { ...cellAtDepth(fromFar, along), w: 1, h: 1 };
+    const inAisle = (along: number) => along === aisle || (breadth % 2 === 0 && along === aisle - 1);
+    // A class sits to the last cell but one of its room, and a congregation leaves room to come in behind it.
+    const free = plan.lead ? 1 : 2;
+    for (let fromFar = isLed ? 3 : 2; fromFar + d <= depth - free; fromFar += d + 1) {
+      for (let along = 0; along + w <= breadth; along++) {
+        if (Array.from({ length: w }, (_, at) => along + at).some(inAisle)) continue;
+        const seat = againstWall(far, cellAtDepth(fromFar, along), w, d);
         if (this.standsClear(seat)) this.putRect(room, plan.piece, seat, backTo(near));
+        if (w > 1) along += w;
       }
     }
   }

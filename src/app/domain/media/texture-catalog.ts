@@ -92,6 +92,12 @@ export const TEXTURE_IDS = [
   'clean_floor',
   'lunar_dust',
   'red_desert',
+  'tatami',
+  'raked_gravel',
+  'gym_floor',
+  'school_corridor',
+  'school_yard',
+  'veranda_boards',
 ] as const;
 
 export type TextureId = (typeof TEXTURE_IDS)[number];
@@ -143,6 +149,12 @@ const WIDE_TILES: readonly TextureId[] = [
   'clean_floor',
   'lunar_dust',
   'red_desert',
+  'tatami',
+  'raked_gravel',
+  'gym_floor',
+  'school_corridor',
+  'school_yard',
+  'veranda_boards',
 ];
 
 /**
@@ -239,6 +251,12 @@ export const TEXTURE_BASE_COLOR: Record<TextureId, string> = {
   clean_floor: '#979ea1',
   lunar_dust: '#535355',
   red_desert: '#704129',
+  tatami: '#938d5c',
+  raked_gravel: '#aca9a3',
+  gym_floor: '#bb8e58',
+  school_corridor: '#9f9a82',
+  veranda_boards: '#76624b',
+  school_yard: '#a59170',
 };
 
 /** Whether a stored value names one of the bundled floor textures. */
@@ -284,6 +302,7 @@ export const WALL_TEXTURE_IDS = [
   'wall_sf_neon',
   'wall_neon_bar',
   'wall_ship_hull',
+  'wall_plaster',
 ] as const;
 
 export type WallTextureId = (typeof WALL_TEXTURE_IDS)[number];
@@ -329,6 +348,7 @@ export const WALL_TOP_TEXTURE: Record<WallTextureId, TextureId> = {
   wall_sf_neon: 'sf_rooftop',
   wall_neon_bar: 'tar_roof',
   wall_ship_hull: 'metal_grate',
+  wall_plaster: 'home_planks',
 };
 
 export const WALL_TEXTURE_BASE_COLOR: Record<WallTextureId, string> = {
@@ -369,6 +389,7 @@ export const WALL_TEXTURE_BASE_COLOR: Record<WallTextureId, string> = {
   wall_sf_neon: '#3e495c',
   wall_neon_bar: '#573e5c',
   wall_ship_hull: '#797778',
+  wall_plaster: '#afa48f',
 };
 
 /** Whether a stored value names one of the bundled wall textures. */
@@ -397,8 +418,11 @@ export function isPropOwnWallTextureId(value: string): boolean {
 
 export const DUNGEON_PROP_IDS = [
   'door_bulkhead',
+  'door_classroom',
+  'door_fusuma',
   'door_iris',
   'door_iron_grate',
+  'door_lattice',
   'door_pressure',
   'door_saloon',
   'door_segment',
@@ -418,6 +442,9 @@ export const DUNGEON_PROP_ASSET_URLS: Record<DungeonPropId, string> = servedFrom
 
 export const DUNGEON_PROP_BASE_COLOR: Record<DungeonPropId, string> = {
   door_bulkhead: '#818285',
+  door_classroom: '#9f9278',
+  door_fusuma: '#7c6f59',
+  door_lattice: '#51402f',
   door_iris: '#767f84',
   door_iron_grate: '#323336',
   door_pressure: '#78695a',

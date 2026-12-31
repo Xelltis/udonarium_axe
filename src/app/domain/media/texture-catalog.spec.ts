@@ -104,6 +104,12 @@ describe('the texture catalog', () => {
       'clean_floor',
       'lunar_dust',
       'red_desert',
+      'tatami',
+      'raked_gravel',
+      'gym_floor',
+      'school_corridor',
+      'school_yard',
+      'veranda_boards',
     ]);
     expect(tileCellsOf('flagstone_worn')).toBe(8);
     expect(tileCellsOf('nope')).toBe(2);

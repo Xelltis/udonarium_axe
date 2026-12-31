@@ -1,5 +1,6 @@
 import { sameList } from '@axe/core/util/same-list';
 import { cellCenter } from '@axe/domain/map-editor/grid-cells';
+import { raisedCellsOf } from '@axe/domain/map-editor/raised-floor';
 import { aroundCell, builtOn, cornersPast } from '@axe/domain/map-editor/rooms';
 import {
   cellKey,
@@ -24,6 +25,7 @@ import {
   cellColRow,
   type CellGrid,
   cellGridOf,
+  cellIndexAt,
   cellIndexOf,
   cellPolygonOf,
 } from '@axe/domain/tabletop/fog/cell-grid';
@@ -63,9 +65,16 @@ export function floorAtOf(scene: MapScene, storey: number): number {
   return storey > 1 ? (scene.upper?.[storey - 2]?.floorAt ?? 0) : 0;
 }
 
-/** How high over a storey the next is laid unless told otherwise: on the tallest of its walls. */
-export function riseOver({ things = [] }: MapScene): number {
-  const tallest = Math.max(0, ...things.filter(isWall).map(({ lift, look }) => lift + look.height));
+/** How high over a storey the next is laid unless told otherwise: on the tallest of its walls, over the floors on posts they stand on. */
+export function riseOver(scene: MapScene): number {
+  const { things = [], layers } = scene;
+  const grid = gridOfScene(scene);
+  const raised = raisedCellsOf(layers, grid);
+  const footOf = ({ x, y }: SceneThing) => raised.get(cellIndexAt(grid, x * grid.sizePx, y * grid.sizePx)) ?? 0;
+  const tallest = Math.max(
+    0,
+    ...things.filter(isWall).map((wall) => (raised.size > 0 ? footOf(wall) : 0) + wall.lift + wall.look.height)
+  );
   if (tallest < STOREY_CELLS.least) return PLAIN_STOREY;
   return Math.min(STOREY_CELLS.most, tallest);
 }
@@ -417,15 +426,20 @@ export function storeysLaid(whole: MapScene, ground: GroundSurface, before: read
   });
 }
 
-/** What a storey is begun with: the walls of it, not named yet, and the cells its floor is laid in. */
+/** The least a wall of a storey begun over another stands, in cells. */
+const LEAST_WALL = 0.5;
+
+/** What a storey is begun with: the walls of it, not named yet, the cells its floor is laid in, and which of those lie under its walls. */
 export interface StoreyBegun {
   readonly walls: readonly Omit<SceneThing, 'id'>[];
   readonly floor: ReadonlySet<number>;
+  readonly sill: ReadonlySet<number>;
 }
 
 /**
  * The outer walls of a storey as the one over it would stand on them, whole where a door or a window is let into them,
- * with a floor over all they close in; none where nothing is closed in there.
+ * with a floor over all they close in; none where nothing is closed in there. Those that reach down past a floor on
+ * posts beside them stand no taller than the others there, as they all stand on one floor.
  */
 export function begunOver(storey: MapScene): StoreyBegun {
   const grid = gridOfScene(storey);
@@ -442,10 +456,14 @@ export function begunOver(storey: MapScene): StoreyBegun {
   const beside = [...built.keys()].filter((cell) => aroundCell(grid, cell).some((one) => indoors.has(one)));
   const house = [...beside, ...cornersPast(new Set(beside), built, grid)];
   const outer = house.filter(isOuter);
+  const raised = raisedCellsOf(storey.layers, grid);
+  const highest = Math.max(0, ...raised.values());
   const lookAt = (cell: number): ThingLook | null => {
-    const near = [cell, ...aroundCell(grid, cell)].map((one) => built.get(one));
-    const wall = near.find((one) => one?.kind === 'wall')?.thing;
-    return wall ? wallDressed(wall.look, '') : null;
+    const at = [cell, ...aroundCell(grid, cell)].find((one) => built.get(one)?.kind === 'wall');
+    if (at === undefined) return null;
+    const look = wallDressed(built.get(at)!.thing.look, '');
+    const reachesDown = highest - (raised.get(at) ?? 0);
+    return reachesDown > 0 ? { ...look, height: Math.max(LEAST_WALL, look.height - reachesDown) } : look;
   };
   const byLook = new Map<string, { look: ThingLook; mask: Uint8Array }>();
   for (const cell of outer) {
@@ -464,5 +482,6 @@ export function begunOver(storey: MapScene): StoreyBegun {
       return { ...middle, width: w, depth: h, turn: 0, lift: 0, look };
     })
   );
-  return { walls, floor: indoors.size > 0 ? new Set([...indoors, ...house]) : new Set() };
+  const isHouse = indoors.size > 0;
+  return { walls, floor: new Set(isHouse ? [...indoors, ...house] : []), sill: new Set(isHouse ? house : []) };
 }

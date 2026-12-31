@@ -15,7 +15,7 @@ export const NO_TREAD = -32768;
 /** What the upright faces of levelled ground are made of, in the order they are kept by. */
 export const GROUND_FACES = [
   ...(['rock', 'earth', 'masonry', 'rampart'] as const),
-  ...(['timber', 'concrete', 'ice', 'plating'] as const),
+  ...(['timber', 'concrete', 'ice', 'plating', 'underfloor'] as const),
 ] as const;
 export type GroundFace = (typeof GROUND_FACES)[number];
 

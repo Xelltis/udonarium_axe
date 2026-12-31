@@ -144,7 +144,7 @@ describe('the storeys of a map', () => {
     expect(new Set(covered).size).toBe(7 * 2 + 4 * 2);
     expect([covered.includes(3 * 12 + 5), covered.includes(3 * 12 + 10)]).toEqual([false, false]);
     expect(floor.size).toBe(7 * 6);
-    expect(begunOver(createScene(12, 8, 50))).toEqual({ walls: [], floor: new Set() });
+    expect(begunOver(createScene(12, 8, 50))).toEqual({ walls: [], floor: new Set(), sill: new Set() });
   });
 
   it('takes in the walls at the corners of a house of hexes, which touch none of its floor', () => {
