@@ -18,8 +18,10 @@ import { PeerCursor } from '@axe/domain/peer/peer-cursor';
 import { PeerRole } from '@axe/domain/peer/peer-role';
 import { GameTable } from '@axe/domain/tabletop/game-table';
 import { surfaceFrame } from '@axe/domain/tabletop/surface-space';
+import { TableSelecter } from '@axe/domain/tabletop/table-selecter';
 import { EngagementZone } from '@axe/domain/tabletop/zone/engagement-zone';
 import { TEST_PROVIDERS } from '@axe/testing/test-providers';
+import { layUpperFloor } from '@axe/testing/upper-storey';
 import type { MockInstance } from 'vitest';
 
 describe('EffectTargetingService', () => {
@@ -518,6 +520,26 @@ describe('EffectTargetingService', () => {
     beforeEach(() => {
       preset.areaRadius = 5;
       preset.maxTargets = 5;
+    });
+
+    it('takes nothing of a storey over the centre or under it', () => {
+      const table = new GameTable();
+      table.gridSize = 50;
+      table.initialize();
+      TableSelecter.instance.viewTableIdentifier = table.identifier;
+      layUpperFloor(table, { col: 0, row: 0, width: 20, height: 20 });
+      characters[0].posZ = 100;
+      const upstairs = makeCharacter('二階', 200);
+      upstairs.posZ = 100;
+      service.begin(preset);
+      service.pick(characters[1].identifier);
+      expect(service.picks()).toEqual([characters[1].identifier, characters[2].identifier]);
+      service.cancel();
+      service.begin(preset);
+      service.pick(upstairs.identifier);
+      expect(service.picks()).toEqual([upstairs.identifier, characters[0].identifier]);
+      upstairs.destroy();
+      table.destroy();
     });
 
     it('takes everything around the centre, nearest first', () => {

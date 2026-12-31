@@ -15,10 +15,12 @@ import { Config } from '@axe/domain/peer/config';
 import { PeerCursor } from '@axe/domain/peer/peer-cursor';
 import { PeerRole } from '@axe/domain/peer/peer-role';
 import { GameTable } from '@axe/domain/tabletop/game-table';
+import { TableSelecter } from '@axe/domain/tabletop/table-selecter';
 import { TurnState } from '@axe/domain/tabletop/turn-state';
 import { inNoTime } from '@axe/testing/in-no-time';
 import { keepPlayersToOwnPieces, sitAsPlayerInRoom } from '@axe/testing/play-limits-stub';
 import { TEST_PROVIDERS } from '@axe/testing/test-providers';
+import { layUpperFloor } from '@axe/testing/upper-storey';
 
 const GRID = 50;
 
@@ -96,6 +98,16 @@ describe('RideService', () => {
     service.convertSeatHeight(robot, 'px');
     expect(robot.mountSeatHeight).toBe('150px');
     expect(service.seatHeight(robot)).toBe(3);
+  });
+
+  it('offers no mount a storey over or under the one standing there', () => {
+    layUpperFloor(TableSelecter.instance.viewTable!, { col: 0, row: 0, width: 10, height: 10 });
+    horseAt(5, 5);
+    const rider = pieceAt('騎士', 5, 5);
+
+    expect(service.menuOf(rider).offers).toHaveLength(1);
+    rider.posZ = 2 * GRID;
+    expect(service.menuOf(rider).offers).toEqual([]);
   });
 
   it('offers the mounts at the same point and the seats free on them, and none further off', () => {

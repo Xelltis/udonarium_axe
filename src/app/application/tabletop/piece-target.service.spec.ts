@@ -16,6 +16,7 @@ import { RangeArea } from '@axe/domain/tabletop/range';
 import { surfaceFrame } from '@axe/domain/tabletop/surface-space';
 import { TableSelecter } from '@axe/domain/tabletop/table-selecter';
 import { TEST_PROVIDERS } from '@axe/testing/test-providers';
+import { layUpperFloor } from '@axe/testing/upper-storey';
 
 describe('PieceTargetService', () => {
   beforeEach(() => {
@@ -170,6 +171,30 @@ describe('PieceTargetService', () => {
       expect(targeting.picks()).toEqual([onWall.identifier]);
       targeting.cancel();
       range.destroy();
+    });
+
+    it('takes in the pieces of the storey it is laid on, and none over or under that', () => {
+      const table = new GameTable();
+      table.gridSize = 50;
+      table.initialize();
+      TableSelecter.instance.viewTableIdentifier = table.identifier;
+      layUpperFloor(table, { col: 0, row: 0, width: 12, height: 12 });
+      const [low, high] = [0, 100].map((posZ) => {
+        const piece = GameCharacter.create('コマ', 1, '');
+        piece.location = { name: 'table', x: 275, y: 275 };
+        piece.posZ = posZ;
+        return piece;
+      });
+      const range = circleAt(300, 300);
+      const taken = () => [low.targeted, high.targeted];
+
+      service().targetInsideRange(range, 50);
+      expect(taken()).toEqual([true, false]);
+      range.posZ = 100;
+      service().targetInsideRange(range, 50);
+      expect(taken()).toEqual([false, true]);
+      range.destroy();
+      table.destroy();
     });
 
     it('passes over the piece a range follows, and takes it in where the range is set to', () => {

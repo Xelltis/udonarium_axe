@@ -90,6 +90,16 @@ describe('StoreyViewService', () => {
     expect([service.count(), service.shown(), service.numbers()]).toEqual([3, 3, [1, 2, 3]]);
   });
 
+  it('tells the pieces of a storey from the rest, and which storey what is laid at a height lies on', () => {
+    const [low, high] = [pieceAt(2), pieceAt(2, 100)];
+    make();
+    expect(service.onStorey([low, high], 1)).toEqual([low, high]);
+    house();
+    touch(table);
+    expect([1, 2].map((storey) => service.onStorey([low, high], storey))).toEqual([[low], [high]]);
+    expect([0, 100].map((posZ) => service.storeyAt(2.5 * GRID, 3.5 * GRID, posZ))).toEqual([1, 2]);
+  });
+
   it('goes by the piece picked, and by the seat’s own while none is', () => {
     house();
     const mine = pieceAt(8, 100, 'me');

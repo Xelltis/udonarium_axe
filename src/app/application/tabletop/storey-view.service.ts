@@ -135,15 +135,35 @@ export class StoreyViewService {
     return floors ? storeyStoodOn(floors, this.pointOf(piece), ON_IT_WITHIN_PX) : 1;
   }
 
+  /** Which storey a point is on, as high over what is under it as a thing there is kept: that of a range laid on the table. */
+  storeyAt(x: number, y: number, posZ: number): number {
+    const floors = this.floors();
+    return floors ? storeyStoodOn(floors, { x, y, z: posZ + this.liftAt(x, y, posZ) }, ON_IT_WITHIN_PX) : 1;
+  }
+
+  /**
+   * Those of some pieces that are on a storey: what an area takes in, what is near enough to be fought or pressed, and
+   * whatever else goes by how far apart things stand on the board, goes by the pieces of one storey, as a floor lies
+   * between them and the rest.
+   */
+  onStorey<T extends TabletopObject>(pieces: readonly T[], storey: number): readonly T[] {
+    return this.floors() ? pieces.filter((piece) => this.storeyOf(piece) === storey) : pieces;
+  }
+
   /** Where the middle of a thing standing on the table is over the board, in table pixels. */
   pointOf(piece: TabletopObject & { readonly size?: number }): FloorPoint {
-    const { gridSize, gridType } = this.table() ?? NO_TABLE;
+    const { gridSize } = this.table() ?? NO_TABLE;
     const half = (Math.max(0, Number(piece.size) || 1) * gridSize) / 2;
     const [x, y] = [piece.location.x + half, piece.location.y + half];
     // A lamp hangs as high over what it stands on as it says.
     const hung = piece instanceof LightSource ? piece.altitude * gridSize : 0;
-    const lift = pieceGroundLiftAt(this.ground(), gridSize, gridType, this.upper(), x, y, piece.posZ);
-    return { x, y, z: piece.posZ + hung + lift };
+    return { x, y, z: piece.posZ + hung + this.liftAt(x, y, piece.posZ) };
+  }
+
+  /** How far the raised ground lifts what stands at a point as high over it as told, on the floor of a storey or under it. */
+  private liftAt(x: number, y: number, posZ: number): number {
+    const { gridSize, gridType } = this.table() ?? NO_TABLE;
+    return pieceGroundLiftAt(this.ground(), gridSize, gridType, this.upper(), x, y, posZ);
   }
 
   /** Whether the seat is shown the storey a block is of. */

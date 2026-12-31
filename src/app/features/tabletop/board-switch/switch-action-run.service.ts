@@ -488,6 +488,7 @@ export class SwitchActionRunService {
       presser: context.character,
       host: host instanceof TabletopObject || host instanceof TableTrigger ? host : null,
       hostCells: context.host.cells,
+      hostStorey: context.host.storey,
       grid: this.presses.grid(),
       tab: context.tab,
       gameType: context.definition.gameType,

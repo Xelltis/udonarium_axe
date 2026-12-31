@@ -19,6 +19,7 @@ import { TurnState } from '@axe/domain/tabletop/turn-state';
 import { EngagementZone, zonesOn } from '@axe/domain/tabletop/zone/engagement-zone';
 import { metresPerCell } from '@axe/domain/tabletop/zone/zone-queries';
 import { TEST_PROVIDERS } from '@axe/testing/test-providers';
+import { layUpperFloor } from '@axe/testing/upper-storey';
 
 const GRID = 50;
 
@@ -79,6 +80,27 @@ describe('EngagementZoneService', () => {
     expect([hero.location.x, hero.location.y]).not.toEqual([foe.location.x, foe.location.y]);
     expect(service.stateNow().zones[0].members).toHaveLength(2);
     expect(said).toHaveLength(1);
+  });
+
+  it('has nothing to do with whoever is a storey over or under, and has one riding go by what it rides', () => {
+    layUpperFloor(table, { col: 0, row: 0, width: 20, height: 20 });
+    const [hero, foe] = [pieceAt(10, 10), pieceAt(10, 10, true)];
+    const foes = () => service.menuOf(hero).foes.map(({ id }) => id);
+    expect(foes()).toEqual([foe.identifier]);
+    foe.posZ = 2 * GRID;
+    expect(foes()).toEqual([]);
+
+    const [climber, guard] = [pieceAt(10, 10), pieceAt(10, 10, true)];
+    for (const piece of [climber, guard]) piece.posZ = 2 * GRID;
+    const zones = [service.declare(hero, guard), service.declare(climber, foe)];
+    expect(service.stateNow().zones.map(({ id, storey }) => [id, storey])).toEqual([[zones[1]!.identifier, 2]]);
+
+    const horse = pieceAt(3, 3);
+    horse.mountable = '1';
+    const rider = pieceAt(3, 3);
+    rider.ridingOn = horse.identifier;
+    rider.posZ = 2 * GRID;
+    expect(service.snapshot()!.pieces.find(({ id }) => id === rider.identifier)?.storey).toBeUndefined();
   });
 
   it('puts a piece into the zone the other is already in rather than making another', () => {

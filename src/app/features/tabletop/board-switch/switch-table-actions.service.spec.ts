@@ -35,6 +35,7 @@ import {
   SwitchTablePress,
 } from '@axe/features/tabletop/board-switch/switch-table-actions.service';
 import { TEST_PROVIDERS } from '@axe/testing/test-providers';
+import { layUpperFloor } from '@axe/testing/upper-storey';
 
 const GRID = 50;
 
@@ -62,6 +63,7 @@ describe('SwitchTableActionsService', () => {
       presser: null,
       host: null,
       hostCells: cellsOf([5, 5]),
+      hostStorey: 1,
       grid,
       tab,
       gameType: '',
@@ -169,6 +171,19 @@ describe('SwitchTableActionsService', () => {
   });
 
   describe('an area', () => {
+    it('is said for by the pieces of the storey it is centred on, and by none over or under them', async () => {
+      layUpperFloor(table, { col: 0, row: 0, width: 12, height: 12 });
+      pieceAt('一階', 5, 5);
+      const presser = pieceAt('二階', 5, 5);
+      presser.posZ = 2 * GRID;
+
+      await actions.strike(area(), press());
+      await actions.strike(area(), press({ hostStorey: 2 }));
+      await actions.strike(area({ centre: 'presser' }), press({ presser }));
+
+      expect(said.map(({ by }) => by)).toEqual(['一階', '二階', '二階']);
+    });
+
     it('has every piece within it say the line as itself, the nearest first, and none beyond it', async () => {
       pieceAt('遠い', 9, 5);
       pieceAt('二歩', 7, 5);

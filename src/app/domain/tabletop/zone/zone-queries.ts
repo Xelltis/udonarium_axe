@@ -8,7 +8,7 @@ import { zoneCells } from '@axe/domain/tabletop/zone/zone-cells';
 import { zoneCovers, ZonePoint, ZoneShape } from '@axe/domain/tabletop/zone/zone-geometry';
 import { LeaveInput, leaveReasonOf, mayEscape, zoneHolds, ZoneSideCounts } from '@axe/domain/tabletop/zone/zone-leave';
 import { ZoneRules } from '@axe/domain/tabletop/zone/zone-rules';
-import { ZonePieceInput, ZoneState, ZoneView } from '@axe/domain/tabletop/zone/zone-state';
+import { ZonePieceInput, zonesOnStorey, ZoneState, ZoneView } from '@axe/domain/tabletop/zone/zone-state';
 
 /** What the zones need to know of the table they are on. */
 export interface ZoneTable {
@@ -126,11 +126,23 @@ export type ZoneMoveOutcome =
   | { readonly kind: 'held'; readonly zone: ZoneView };
 
 /**
+ * What of the zones a piece has to do with: the pieces and the zones of the storey it stands on, all of them on a table
+ * where every piece stands on one.
+ */
+export function snapshotAround(snapshot: ZoneSnapshot, pieceId: string): ZoneSnapshot {
+  const storey = snapshot.pieces.find((one) => one.id === pieceId)?.storey ?? 1;
+  const pieces = snapshot.pieces.filter((one) => (one.storey ?? 1) === storey);
+  if (pieces.length === snapshot.pieces.length) return snapshot;
+  return { ...snapshot, pieces, state: zonesOnStorey(snapshot.state, storey) };
+}
+
+/**
  * What zones make of a move by a kind, as the zones themselves: where it starts, whether it may be
  * made at all, which zones it may not enter, which end it on walking in, and which end it on walking
  * out. Null where zones say nothing about this piece.
  */
-export function zoneMoveLimits(snapshot: ZoneSnapshot, pieceId: string, kindName: string): ZoneMoveLimits | null {
+export function zoneMoveLimits(table: ZoneSnapshot, pieceId: string, kindName: string): ZoneMoveLimits | null {
+  const snapshot = snapshotAround(table, pieceId);
   const mover = snapshot.pieces.find((one) => one.id === pieceId);
   if (!mover || mover.side === null || mover.offField) return null;
   const { state, pieces, world } = snapshot;
@@ -190,7 +202,8 @@ export function zoneReachTerms(limits: ZoneMoveLimits, grid: CellGrid): ZoneReac
  * such a zone without being in it, that may act, within its own reach inside the zone. Null where
  * zones say nothing about this piece.
  */
-export function zoneInterrupters(snapshot: ZoneSnapshot, moverId: string, kindName: string): ZoneInterrupters | null {
+export function zoneInterrupters(table: ZoneSnapshot, moverId: string, kindName: string): ZoneInterrupters | null {
+  const snapshot = snapshotAround(table, moverId);
   const moving = snapshot.pieces.find((one) => one.id === moverId);
   if (!moving || moving.side === null || moving.offField) return null;
   const { state, pieces, world } = snapshot;
@@ -281,12 +294,13 @@ export function mayMoveByZones(snapshot: ZoneSnapshot | null, pieceId: string, k
  * `unstoppable` is read as the move began, since the mark of a move nobody may stop goes as it ends.
  */
 export function zoneMoveOutcome(
-  snapshot: ZoneSnapshot,
+  table: ZoneSnapshot,
   pieceId: string,
   start: ZoneMoveStart,
   point: ZonePoint,
   unstoppable: boolean
 ): ZoneMoveOutcome {
+  const snapshot = snapshotAround(table, pieceId);
   const { state, pieces, world } = snapshot;
   const mover = pieces.find((one) => one.id === pieceId);
   if (!mover || mover.side === null) return { kind: 'stay' };

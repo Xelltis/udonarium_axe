@@ -614,6 +614,15 @@ describe('SwitchPressService', () => {
       expect(await presses.press(chest)).toBe('tooFar');
     });
 
+    it('is out of the reach of a piece standing right over it, on the floor of the storey above', async () => {
+      layUpperFloor(TableSelecter.instance.viewTable!, { col: 0, row: 0, width: 10, height: 10 });
+      const chest = chestAt(5, 5, { range: 2, actions: [say('opened')] });
+      speakAs(5, 4).posZ = 2 * GRID;
+      expect(await presses.press(chest)).toBe('tooFar');
+      speakAs(5, 4);
+      expect(await presses.press(chest)).toBe('pressed');
+    });
+
     it('measures the reach from the piece named as pressing it, not the chat’s, speaks as it and counts its press', async () => {
       vi.useFakeTimers();
       const chest = chestAt(5, 5, { range: 1, repeat: 'oncePerPiece', actions: [say('opened')] });
@@ -1914,6 +1923,7 @@ describe('SwitchPressService', () => {
           presser: hero,
           host: chest.parent,
           hostCells: new Set([cellIndexOf(grid, 3, 4)]),
+          hostStorey: 1,
           grid,
           tab,
           gameType: 'SwordWorld2.5',

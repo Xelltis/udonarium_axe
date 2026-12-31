@@ -2,12 +2,15 @@ import { TestBed } from '@angular/core/testing';
 import { ChatMessageService } from '@axe/application/chat/chat-message.service';
 import { EngagementZoneService } from '@axe/application/tabletop/engagement-zone.service';
 import { FloorCanvasesService } from '@axe/application/tabletop/floor-canvases.service';
+import { StoreyViewService } from '@axe/application/tabletop/storey-view.service';
 import { ObjectStore } from '@axe/core/sync/object-store';
 import { GameCharacter } from '@axe/domain/character/game-character';
 import { Config } from '@axe/domain/peer/config';
 import { GameTable } from '@axe/domain/tabletop/game-table';
+import { TableSelecter } from '@axe/domain/tabletop/table-selecter';
 import { TableZoneOverlayComponent } from '@axe/features/tabletop/table-zone-overlay/table-zone-overlay.component';
 import { TEST_PROVIDERS } from '@axe/testing/test-providers';
+import { layUpperFloor } from '@axe/testing/upper-storey';
 
 const GRID = 50;
 
@@ -59,6 +62,22 @@ describe('TableZoneOverlayComponent', () => {
     expect(laid.id).toBe('zones-0');
     expect(laid.box.x).toBeLessThan(5.5 * GRID);
     expect(laid.box.x + laid.box.width).toBeGreaterThan(5.5 * GRID);
+  });
+
+  it('lays a zone on the floor of the storey it is on, and none of a storey this seat is not shown', async () => {
+    layUpperFloor(TableSelecter.instance.viewTable!, { col: 0, row: 0, width: 20, height: 20 });
+    const fighters = [pieceAt(5, 5), pieceAt(5, 5, true)];
+    for (const piece of fighters) piece.posZ = 2 * GRID;
+    TestBed.inject(EngagementZoneService).declare(fighters[0], fighters[1]);
+    const fixture = TestBed.createComponent(TableZoneOverlayComponent);
+    await fixture.whenStable();
+    const laid = () => TestBed.inject(FloorCanvasesService).all();
+    expect(laid()).toHaveLength(1);
+    expect(laid()[0].heightPx).toBeGreaterThan(2 * GRID);
+
+    TestBed.inject(StoreyViewService).choice.set(1);
+    await fixture.whenStable();
+    expect(laid()).toEqual([]);
   });
 
   it('takes the zone up off the floor once it goes', async () => {

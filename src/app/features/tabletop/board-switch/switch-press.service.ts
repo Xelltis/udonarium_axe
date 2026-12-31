@@ -466,6 +466,8 @@ export class SwitchPressService {
     if (!character || character.location.name !== 'table' || !grid || host.cells.size < 1) return 'noPiece';
     const from = pieceCellOf(grid, character, grid.sizePx);
     if (from < 0) return 'noPiece';
+    // A floor lies between one and what is over it or under it, however near it is on the board.
+    if (this.storeys.storeyOf(character) !== host.storey) return 'tooFar';
     return stepsToReach(grid, from, host.cells, range) === null ? 'tooFar' : 'near';
   }
 
