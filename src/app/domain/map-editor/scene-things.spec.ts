@@ -8,6 +8,7 @@ import {
   laidFoundAgain,
   type LaidThings,
   planThings,
+  sanitizeThing,
   type SceneThing,
   thingOfBlock,
   thingsOfBlocks,
@@ -17,6 +18,7 @@ import { objectModelsOf, planFunctionPaint, sceneSpeaksFor } from '@axe/domain/m
 import { cellGridOf } from '@axe/domain/tabletop/fog/cell-grid';
 import { DEFAULT_FUNCTION_SPEC, type TerrainBlock, type TerrainPaintSpec } from '@axe/domain/tabletop/function-paint';
 import { GridType } from '@axe/domain/tabletop/game-table';
+import { storeyStepTold } from '@axe/domain/tabletop/storeys/storey-tag';
 import type { TableSnapshot } from '@axe/domain/tabletop/table-snapshot';
 
 const GRID = cellGridOf(20, 15, 50, GridType.SQUARE);
@@ -228,6 +230,17 @@ describe('a map with things set down on it', () => {
     expect(plan.remove).toEqual(['gone']);
   });
 
+  it('is read with a piece of a floor as the table told it, cut or not, and with none told that is no piece', () => {
+    const cut = [
+      { x: 0, y: 0 },
+      { x: 1, y: 0 },
+      { x: 0.5, y: 0.25 },
+    ];
+    const slabs = [{ cols: 9, rows: 8 }, { cols: 9, rows: 8, cut }, { cols: 9, rows: 8, cut: ['x'] }, { cols: 'x' }];
+    const read = slabs.map((slab) => sanitizeThing({ id: 'floor', x: 1, y: 2, storey: 2, slab })!.slab);
+    expect(read).toEqual([{ cols: 9, rows: 8 }, { cols: 9, rows: 8, cut }, { cols: 9, rows: 8 }, undefined]);
+  });
+
   it('is read with the things that make no sense left out', () => {
     const { things } = read(chest);
     const text = JSON.stringify({
@@ -330,6 +343,20 @@ describe('caughtUp()', () => {
     expect(plan.change.map(({ identifier }) => identifier)).toEqual(['chest']);
     expect(plan.add.map(({ key }) => key)).toEqual(['made']);
     expect(plan.remove).toEqual(['crate']);
+  });
+
+  it('has the steps of a stair go together as the map has them, and as one stair where it has none', () => {
+    const step = block({ identifier: 'step' }, { storey: storeyStepTold(2, 'stair') });
+    const { things, laid } = read(step);
+    expect(things[0]).toMatchObject({ storey: 2, step: true, group: 'stair' });
+
+    const { group: _group, ...alone } = things[0];
+    const now = caughtUp([alone], laid, standingNow(step));
+    expect(now.things[0]).toMatchObject({ step: true });
+    expect(now.things[0]).not.toHaveProperty('group');
+    // One stair or another, it is the block standing there.
+    const plan = planThings([{ ...alone, group: 'other' }], {}, [step], GRID);
+    expect([plan.add, plan.found.map(({ identifier }) => identifier)]).toEqual([[], ['step']]);
   });
 
   it('lays a thing changed in the map anew where its block is gone from the table', () => {

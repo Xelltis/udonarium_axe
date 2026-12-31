@@ -53,6 +53,34 @@ describe('the faces of the blocks', () => {
     expect(top.tilePx).toBe(0);
   });
 
+  it('stands a piece of a floor cut along a stair up by its own sides, those of four corners no less', () => {
+    const floor = Terrain.create('floor', 1, 0.5, 0.25, 'edge', 'boards');
+    floor.location = { name: 'table', x: 100, y: 50 };
+    floor.altitude = 2;
+    const cut = [
+      { x: 0, y: 0 },
+      { x: 1, y: 0 },
+      { x: 0.6, y: 0.5 },
+      { x: 0.2, y: 0.5 },
+    ];
+    floor.storey = storeyTold(2, { cols: 8, rows: 4, cut });
+    made.push(floor);
+    const { walls, caps } = faces(floor);
+
+    const corners = cut.map(({ x, y }) => ({ x: 100 + x * GRID, y: 50 + y * GRID }));
+    expect(caps.map(({ facing, outline }) => [facing, outline])).toEqual([
+      ['up', corners],
+      ['down', corners],
+    ]);
+    expect(walls.map(({ bx, by }) => ({ x: bx, y: by }))).toEqual(corners);
+    expect(walls.every(({ pictureUrl }) => pictureUrl === 'blob:edge')).toBe(true);
+    // Drawn whole once any of it was come to, as a patch of hexes is, and not cut back to a cell of its box.
+    const seen = blockFacesOf([floor], GRID, GridType.SQUARE, picture, () => ({
+      ...{ cols: 2, rows: 1, cleared: [true, false], brightness: [1, 1] },
+    }));
+    expect(seen.caps.map(({ outline }) => outline)).toEqual([corners, corners]);
+  });
+
   it('stands the two sides of a block with no thickness a hair apart, so a sheet stood on a wall is in front of it', () => {
     const sheet = Terrain.create('sheet', 2, 0, 2, 'poster', 'grass');
     sheet.location = { name: 'table', x: 100, y: 100 };

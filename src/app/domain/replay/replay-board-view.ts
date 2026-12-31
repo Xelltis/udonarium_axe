@@ -55,7 +55,7 @@ import { pieceCentreOf } from '@axe/domain/tabletop/move/piece-on-grid';
 import { pieceVisibleTo } from '@axe/domain/tabletop/piece-sight';
 import { partBodyOf } from '@axe/domain/tabletop/ride/ride-rules';
 import { stealthOpacityOf } from '@axe/domain/tabletop/stealth-sight';
-import { storeyFloorOf, type StoreyFloorSize } from '@axe/domain/tabletop/storeys/storey-tag';
+import { storeyFloorOf, type StoreyFloorPiece } from '@axe/domain/tabletop/storeys/storey-tag';
 import { benchIdOf, standsInPlay } from '@axe/domain/tabletop/table-surface';
 import { hasTerrainFaceImage } from '@axe/domain/tabletop/terrain-image-slots';
 import { readTileCells } from '@axe/domain/tabletop/terrain-tile';
@@ -119,8 +119,8 @@ export interface ReplayBoardPiece {
    * than stretched over it, as dungeon walls are; null where it is stretched.
    */
   tile: { readonly wide: number; readonly high: number } | null;
-  /** How large the map is, in cells, that a piece of the floor of an upper storey shows its part of, whose picture lies over all of that. */
-  floorOf?: StoreyFloorSize;
+  /** What a piece of the floor of an upper storey is of it: it shows its part of a picture that lies over all of that map. */
+  floorOf?: StoreyFloorPiece;
   /** How many cells tall it stands, for a block of terrain. */
   elevation: number;
   /** Which faces of a block of terrain are shown (`TerrainViewState`): 3 all, 1 the floor, 2 the walls, 0 none. */

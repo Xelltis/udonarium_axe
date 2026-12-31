@@ -1,11 +1,23 @@
 import {
+  cutAsTold,
+  floorCutOf,
+  isOnCut,
   MOST_STOREYS,
   onGround,
   onStorey,
   storeyFloorOf,
   storeyOf,
+  storeyStairOf,
+  storeyStepTold,
   storeyTold,
 } from '@axe/domain/tabletop/storeys/storey-tag';
+
+const SQUARE = [
+  { x: 0, y: 0 },
+  { x: 1, y: 0 },
+  { x: 1, y: 1 },
+  { x: 0, y: 1 },
+];
 
 describe('what a thing says of its storey', () => {
   it('is of the ground where it says nothing it can be read by', () => {
@@ -25,6 +37,32 @@ describe('what a thing says of its storey', () => {
     const floor = storeyTold(2, { cols: 22, rows: 15 });
     expect(storeyOf({ storey: floor })).toBe(2);
     expect(storeyFloorOf({ storey: floor })).toEqual({ cols: 22, rows: 15 });
+  });
+
+  it('reads back what a piece of a floor is cut to, and nothing of a cut that is none', () => {
+    const cut = [
+      { x: 0, y: 0.2887 },
+      { x: 1, y: 0 },
+      { x: 0.5, y: 0.9 },
+    ];
+    const storey = storeyTold(2, { cols: 22, rows: 15, cut });
+    expect(storeyFloorOf({ storey })).toEqual({ cols: 22, rows: 15, cut });
+    expect(floorCutOf({ storey })).toEqual(cut);
+    expect(cutAsTold([{ x: 0.123456, y: -2 }])).toEqual([{ x: 0.1235, y: -2 }]);
+
+    const others = ['', '2', '2 floor 22x15', '2 floor 22x15 cut 0,0 1,1', '2 floor 22x15 cut 0,0 1,1 x', undefined];
+    expect(others.map((one) => floorCutOf({ storey: one as string }))).toEqual(others.map(() => null));
+  });
+
+  it('is on a piece of a floor within the sides of it and along them, for none to fall between two pieces', () => {
+    const cut = floorCutOf({ storey: storeyTold(2, { cols: 9, rows: 9, cut: SQUARE }) })!;
+    expect([isOnCut(cut, 0.5, 0.5), isOnCut(cut, 1, 0.5), isOnCut(cut, 1.001, 0.5)]).toEqual([true, true, false]);
+  });
+
+  it('tells which stair a step is of, over the ground alone', () => {
+    const storey = storeyStepTold(3, 'a stair');
+    expect([storeyOf({ storey }), storeyStairOf({ storey }), storeyFloorOf({ storey })]).toEqual([3, 'a stair', null]);
+    expect([storeyStepTold(1, 'a stair'), storeyStairOf({ storey: '3' })]).toEqual(['', null]);
   });
 
   it('picks out the things of a storey, and hands the very list back where all of it is', () => {

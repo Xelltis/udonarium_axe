@@ -79,6 +79,23 @@ describe('a recorded table whose building has more than one storey', () => {
     expect(floor.floorOf).toEqual({ cols: 12, rows: 10 });
   });
 
+  it('is floor beside a stair no further than that is cut along it, as it is drawn', () => {
+    const cut = [
+      { x: 0, y: 0 },
+      { x: 6, y: 0 },
+      { x: 0, y: 10 },
+    ];
+    layUpperFloor(table, { col: 0, row: 0, width: 6, height: 10 }, 2, 2, cut);
+    const hero = pieceAt(0, 100, 'alice');
+    const shown = () => replayStoreysOf(replayBoardOf(recorded()), table.identifier, GRID)!.shown;
+    expect(shown()).toBe(2);
+    const [floor] = buildReplayBoardScene(recorded())!.pieces.filter(({ floorOf }) => floorOf);
+    expect(floor.floorOf!.cut).toEqual(cut);
+
+    hero.location = { name: 'table', x: 5 * GRID, y: 8 * GRID };
+    expect(shown()).toBe(1);
+  });
+
   it('keeps from a seat what is under the floor it stands on, in the dark and under the fog', () => {
     layUpperFloor(table, { col: 0, row: 0, width: 6, height: 10 });
     pieceAt(3, 100, 'alice').visionRange = 4;

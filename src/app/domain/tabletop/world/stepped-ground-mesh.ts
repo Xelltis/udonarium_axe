@@ -1,3 +1,4 @@
+import { cutTo, isWithin, lineWithin } from '@axe/domain/tabletop/convex-outline';
 import { type GroundSurface, steppedHeightAt, TOLD_CELLS } from '@axe/domain/tabletop/ground/ground-surface';
 import {
   GROUND_TREADS_PER_CELL,
@@ -888,49 +889,4 @@ function stops(from: number, to: number, step: number): number[] {
   for (let k = Math.floor(from / step) + 1; k * step < to - 1e-6; k++) if (k * step > from + 1e-6) at.push(k * step);
   at.push(to);
   return at;
-}
-
-/** How far to the inner side of each edge of a convex outline running clockwise on the screen a point lies. */
-function insideOf(outline: readonly Point[], at: number, { x, y }: Point): number {
-  const a = outline[at];
-  const b = outline[(at + 1) % outline.length];
-  const length = Math.hypot(b.x - a.x, b.y - a.y);
-  return ((b.x - a.x) * (y - a.y) - (b.y - a.y) * (x - a.x)) / Math.max(1e-9, length);
-}
-
-function isWithin(outline: readonly Point[], point: Point, margin = 0): boolean {
-  return outline.every((_, at) => insideOf(outline, at, point) >= margin);
-}
-
-/** What of a convex polygon lies within a convex outline. */
-function cutTo(outline: readonly Point[], polygon: readonly Point[]): Point[] {
-  let kept = [...polygon];
-  for (let at = 0; at < outline.length && kept.length > 0; at++) {
-    const next: Point[] = [];
-    kept.forEach((from, k) => {
-      const to = kept[(k + 1) % kept.length];
-      const [a, b] = [insideOf(outline, at, from), insideOf(outline, at, to)];
-      if (a >= -1e-6) next.push(from);
-      if ((a > 1e-6 && b < -1e-6) || (a < -1e-6 && b > 1e-6)) {
-        const t = a / (a - b);
-        next.push({ x: from.x + (to.x - from.x) * t, y: from.y + (to.y - from.y) * t });
-      }
-    });
-    kept = next;
-  }
-  return kept;
-}
-
-/** What of a line lies within a convex outline, or null where none of it does. */
-function lineWithin(outline: readonly Point[], from: Point, to: Point): readonly [Point, Point] | null {
-  let [t0, t1] = [0, 1];
-  for (let at = 0; at < outline.length; at++) {
-    const [a, b] = [insideOf(outline, at, from), insideOf(outline, at, to)];
-    if (a < 0 && b < 0) return null;
-    if (a < 0) t0 = Math.max(t0, a / (a - b));
-    else if (b < 0) t1 = Math.min(t1, a / (a - b));
-  }
-  if (t1 - t0 < 1e-3) return null;
-  const at = (t: number): Point => ({ x: from.x + (to.x - from.x) * t, y: from.y + (to.y - from.y) * t });
-  return [at(t0), at(t1)];
 }

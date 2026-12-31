@@ -90,7 +90,7 @@ export function paintTerrain(
   ctx.restore();
 }
 
-/** The outline of a block on the table, round its middle: its rectangle, or on a hex table its patch of hexes. */
+/** The outline of a block on the table, round its middle: its rectangle, on a hex table its patch of hexes, or what a piece of a floor is cut to. */
 function outlineOf(
   piece: ReplayBoardPiece,
   left: number,
@@ -100,6 +100,8 @@ function outlineOf(
   grid: number,
   gridType: number
 ): Point[] {
+  const cut = piece.floorOf?.cut;
+  if (cut) return cut.map(({ x, y }) => ({ x: left + x * grid, y: upper + y * grid }));
   const cells = Math.min(piece.width, piece.height);
   if (isHexGrid(gridType) && cells >= 1) {
     return calcHexFlowerParams(cells, grid, isFlatTopGrid(gridType)).outline.map((point) => ({

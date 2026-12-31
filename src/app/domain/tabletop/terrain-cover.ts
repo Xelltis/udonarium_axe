@@ -1,5 +1,7 @@
+import type { DrawnBlock } from '@axe/domain/tabletop/drawn-block';
 import { CellBits } from '@axe/domain/tabletop/fog/cell-bits';
 import { cellCenterOf, CellGrid, cellIndexAt, forEachNeighbourCell } from '@axe/domain/tabletop/fog/cell-grid';
+import { floorCutOf } from '@axe/domain/tabletop/storeys/storey-tag';
 import { darknessAlphaFor, objectBrightnessFor, SceneViewer, VisionScene } from '@axe/domain/tabletop/vision-scene';
 
 /** How far towards an open neighbour a wall's face is read, as a share of the way to it. */
@@ -38,6 +40,23 @@ export interface TerrainFootprint {
   readonly rotate: number;
   readonly cols: number;
   readonly rows: number;
+}
+
+/**
+ * Where a terrain stands, laid out in as many whole cells as it comes nearest to. What a stair leaves of a cell of the
+ * floor over it is one cell round its own middle: one laid out from its corner would be read in the cell beside it.
+ */
+export function terrainFootprintOf(terrain: DrawnBlock, sizePx: number): TerrainFootprint {
+  const { location, rotate } = terrain;
+  const cut = floorCutOf(terrain);
+  if (cut) {
+    const share = sizePx / cut.length;
+    const x = location.x + cut.reduce((sum, corner) => sum + corner.x * share, 0) - sizePx / 2;
+    const y = location.y + cut.reduce((sum, corner) => sum + corner.y * share, 0) - sizePx / 2;
+    return { x, y, rotate, cols: 1, rows: 1 };
+  }
+  const [cols, rows] = [Math.max(1, Math.round(terrain.width)), Math.max(1, Math.round(terrain.depth))];
+  return { x: location.x, y: location.y, rotate, cols, rows };
 }
 
 /**

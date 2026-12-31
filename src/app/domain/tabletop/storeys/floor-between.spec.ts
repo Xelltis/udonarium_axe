@@ -46,6 +46,19 @@ describe('the floors of storeys', () => {
     expect(isFloorBetween(HOUSE, { x: 250, y: 50, z: 125 }, { x: 350, y: 50, z: 25 })).toBe(true);
   });
 
+  it('is no more of a cell than a stair leaves of it, for whoever looks through it and down on it', () => {
+    const outline = [
+      { x: 0, y: 0 },
+      { x: 100, y: 0 },
+      { x: 0, y: 100 },
+    ];
+    const cut = storeyFloorsAmong([{ ...piece(2, 100, [0, 0, 100, 100]), outline }]);
+    const [on, off] = [20, 80];
+    const isBetween = (at: number) => isFloorBetween(cut, { x: at, y: at, z: 25 }, { x: at, y: at, z: 125 });
+    expect([isBetween(on), isBetween(off)]).toEqual([true, false]);
+    expect([on, off].map((at) => floorSeenAt(cut, at, at, 2).storey)).toEqual([2, 1]);
+  });
+
   it('is what is seen from above, up to the storey shown, and the ground where it is open', () => {
     expect(floorSeenAt(HOUSE, 50, 50, 3)).toEqual({ storey: 3, topPx: 200 });
     expect(floorSeenAt(HOUSE, 50, 50, 2)).toEqual({ storey: 2, topPx: 100 });

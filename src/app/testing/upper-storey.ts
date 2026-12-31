@@ -1,5 +1,5 @@
 import type { GameTable } from '@axe/domain/tabletop/game-table';
-import { storeyTold } from '@axe/domain/tabletop/storeys/storey-tag';
+import { type FloorCut, storeyTold } from '@axe/domain/tabletop/storeys/storey-tag';
 import { Terrain } from '@axe/domain/tabletop/terrain';
 
 /** What of a table something lies over, in cells. */
@@ -13,17 +13,18 @@ interface CellBox {
 /** How thick the floor of an upper storey is in the specs, in cells. */
 const THICK = 0.25;
 
-/** Lays a piece of the floor of an upper storey on a table, its top so many cells over the board, as the map editor lays one. */
+/** Lays a piece of the floor of an upper storey on a table, its top so many cells over the board and cut to some corners of its box where told, as the map editor lays one. */
 export function layUpperFloor(
   table: GameTable,
   { col, row, width, height }: CellBox,
   storey = 2,
-  floorAt = 2 * (storey - 1)
+  floorAt = 2 * (storey - 1),
+  cut?: FloorCut
 ): Terrain {
   const floor = Terrain.create('floor', width, height, THICK, 'edge', 'boards');
   floor.location = { name: 'table', x: col * table.gridSize, y: row * table.gridSize };
   floor.altitude = floorAt - THICK;
-  floor.storey = storeyTold(storey, { cols: table.width, rows: table.height });
+  floor.storey = storeyTold(storey, { cols: table.width, rows: table.height, ...(cut ? { cut } : {}) });
   floor.isLocked = true;
   floor.blocksSight = false;
   floor.blocksLight = false;

@@ -2,6 +2,7 @@ import type { DrawnBlock } from '@axe/domain/tabletop/drawn-block';
 import { GridType } from '@axe/domain/tabletop/game-table';
 import { calcHexFlowerParams } from '@axe/domain/tabletop/hex-flower-geometry';
 import { isFlatTopGrid, isHexGrid } from '@axe/domain/tabletop/hex-geometry';
+import { floorCutOf } from '@axe/domain/tabletop/storeys/storey-tag';
 import { drawnSlopeSides, gridSlopeKind, gridSlopeSides } from '@axe/domain/tabletop/terrain-slope';
 import {
   buildSlopeRoof,
@@ -38,6 +39,8 @@ export function terrainSlopeRoofOf(terrain: DrawnBlock, gridSize: number, gridTy
 
 /** The outline of a block's top, in pixels from the corner the block is drawn from. */
 export function terrainTopOutline(terrain: DrawnBlock, gridSize: number, gridType: GridType): SlopePoint[] {
+  const cut = floorCutOf(terrain);
+  if (cut) return cut.map(({ x, y }) => ({ x: x * gridSize, y: y * gridSize }));
   const width = terrain.width * gridSize;
   const depth = terrain.depth * gridSize;
   if (isHexGrid(gridType)) {

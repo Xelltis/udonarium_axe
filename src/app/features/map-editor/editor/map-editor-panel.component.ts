@@ -889,11 +889,12 @@ export class MapEditorPanelComponent {
     perfCounters.bump(PERF_MAP_EDITOR_DRAW);
     const helpers = this.images.helpersFor(ctx);
     const options = { hideTextId: this.editingText()?.itemId ?? undefined, drawFunctionLayers: true };
-    const { storey, floor } = this.storeys.inHand();
+    const inHand = this.storeys.inHand();
+    const { storey } = inHand;
     if (storey > 1) {
       this.drawUnder(ctx, storey);
       const painted = { ...scene, background: SLAB_COLOUR, layers: scene.layers.filter(isNoLook) };
-      drawStoreyFloor(ctx, scene, floor, this.rooms.grid(), () => renderScene(ctx, painted, helpers, options));
+      drawStoreyFloor(ctx, scene, inHand, this.rooms.grid(), () => renderScene(ctx, painted, helpers, options));
       this.drawOnTable(ctx, () => {
         this.drawThings(ctx);
         renderRoomMarks(ctx, this.roomMarks(), this.rooms.grid());
@@ -918,12 +919,13 @@ export class MapEditorPanelComponent {
   /** Draws the storeys under one, each as it is seen from above, and all of it dark, for the one over it to stand out. */
   private drawUnder(ctx: CanvasRenderingContext2D, storey: number): void {
     const helpers = this.images.helpersFor(ctx);
-    for (const { storey: at, scene, floor } of this.storeys.laid().slice(0, storey - 1)) {
+    for (const laid of this.storeys.laid().slice(0, storey - 1)) {
+      const { storey: at, scene } = laid;
       const painted = { ...scene, layers: scene.layers.filter(isNoLook) };
       const draw = (background: string) =>
         renderScene(ctx, { ...painted, background }, helpers, { drawFunctionLayers: at === 1 });
       if (at === 1) draw(scene.background);
-      else drawStoreyFloor(ctx, scene, floor, this.rooms.grid(), () => draw(SLAB_COLOUR));
+      else drawStoreyFloor(ctx, scene, laid, this.rooms.grid(), () => draw(SLAB_COLOUR));
       const things = scene.things ?? [];
       this.drawOnTable(ctx, () => renderThings(ctx, things, scene.cellPx, this.images.thingPictures, scene.gridType));
     }
@@ -947,7 +949,8 @@ export class MapEditorPanelComponent {
     const ctx = canvas.getContext('2d');
     if (!ctx) return;
     ctx.setTransform(canvas.width / w, 0, 0, canvas.height / h, 0, 0);
-    const { storey, floor, floorAt } = this.storeys.inHand();
+    const inHand = this.storeys.inHand();
+    const { storey, floorAt } = inHand;
     // What is laid over the ground is seen there as it is, and needs nothing to stand for it.
     const layers = scene.layers.filter(isNoLook);
     const painted = this.scene3d.isFloorShown() ? null : this.floorPainted(scene, layers);
@@ -962,7 +965,7 @@ export class MapEditorPanelComponent {
       renderScene(ctx, workings, this.images.helpersFor(ctx), { drawFunctionLayers: true, over: true });
     };
     // Of a storey over the ground only its own floor is ruled, and nothing past the edge of it.
-    if (storey > 1) drawStoreyFloor(ctx, scene, floor, this.rooms.grid(), paint, false);
+    if (storey > 1) drawStoreyFloor(ctx, scene, inHand, this.rooms.grid(), paint, false);
     else paint();
     const marks = { picked: this.things.picked(), held: null, reach: this.things.reach(), band: this.hands.band() };
     this.drawOnTable(ctx, () => {

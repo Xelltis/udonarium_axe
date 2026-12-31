@@ -1,4 +1,3 @@
-import { cellsUnderSteps, stairsAmong } from '@axe/domain/map-editor/block-stairs';
 import { cellCenter } from '@axe/domain/map-editor/grid-cells';
 import { aroundCell, builtOn, cornersPast } from '@axe/domain/map-editor/rooms';
 import { createScene, type FunctionLayer, type MapScene } from '@axe/domain/map-editor/scene';
@@ -6,22 +5,23 @@ import { imageBox, within } from '@axe/domain/map-editor/scene-geometry';
 import { indoorsOf } from '@axe/domain/map-editor/scene-low-walls';
 import { hasPaintAt } from '@axe/domain/map-editor/scene-ops';
 import type { SceneThing, ThingLook } from '@axe/domain/map-editor/scene-things';
-import { stretchesOf } from '@axe/domain/map-editor/step-marks';
+import { type Stairwell, wellsOverGround, wellsOverStairs } from '@axe/domain/map-editor/stairwells';
 import { isWall } from '@axe/domain/map-editor/thing-catalogue';
+import type { MapSpot } from '@axe/domain/map-editor/thing-hands';
 import { isJoinedWall, wallDressed } from '@axe/domain/map-editor/thing-look';
+import { cutOut } from '@axe/domain/tabletop/convex-outline';
 import { mergeMaskToRects } from '@axe/domain/tabletop/dungeon/rect-merge';
 import {
   cellCenterOf,
   cellColRow,
   type CellGrid,
   cellGridOf,
-  cellIndexAt,
   cellIndexOf,
+  cellPolygonOf,
 } from '@axe/domain/tabletop/fog/cell-grid';
 import type { GroundSurface } from '@axe/domain/tabletop/ground/ground-surface';
-import { GROUND_TREADS_PER_CELL } from '@axe/domain/tabletop/ground/ground-treads';
 import { isHexGrid } from '@axe/domain/tabletop/hex-geometry';
-import { MOST_STOREYS, storeyTold } from '@axe/domain/tabletop/storeys/storey-tag';
+import { cutAsTold, type FloorCut, isOnCut, MOST_STOREYS, storeyTold } from '@axe/domain/tabletop/storeys/storey-tag';
 
 /*
  * A map of more than one storey keeps each of those over the ground as a map of its own, as large as itself and laid out
@@ -37,13 +37,13 @@ export const SLAB_COLOUR = '#6e5b45';
 export const STOREY_CELLS = { least: 1.5, most: 12, step: 0.25 } as const;
 /** How high a storey is over the one under it, in cells, where nothing built there says. */
 const PLAIN_STOREY = 2.5;
-/** How much room, in cells, whoever comes up a stair has to have over its steps. */
-const HEAD_ROOM = 1;
 /** The most cells the floor of a storey runs in one piece either way. */
 const LONGEST_SLAB = 12;
 /** How far in from the side of its cell the wall of a kit stands, in cells, and how far in a floor is laid behind a solid one. */
 const KIT_WALL_INSET = 0.42;
 const SOLID_WALL_INSET = 0.02;
+/** The least of a cell, out of all a square one covers, that is laid as a piece of its own beside a stair. */
+const LEAST_PIECE = 0.004;
 
 /** The storeys of a map from the ground up, the map itself the first of them. */
 export function storeysOf(scene: MapScene): readonly MapScene[] {
@@ -140,40 +140,6 @@ export function floorCellsOf(storey: MapScene): Set<number> {
   return floor;
 }
 
-/**
- * The cells left open in a floor for the stairs and slopes of the ground that come up to it: those of every one that
- * comes within a step of it, all along where whoever climbs it would else strike their head, and under it besides.
- */
-export function stairwellsIn(ground: GroundSurface, floorAt: number, grid: CellGrid): Set<number> {
-  const open = new Set<number>();
-  if (!ground.treads) return open;
-  for (const { first, stretch } of stretchesOf(ground.treads)) {
-    if (!first.dressed && !first.sloped) continue;
-    const highest = stretch.reduce((most, [a, b]) => Math.max(most, ground.treads!.heightAt(a, b)!), -Infinity);
-    if (highest < floorAt - HEAD_ROOM || highest > floorAt + HEAD_ROOM) continue;
-    for (const [a, b] of stretch) {
-      const [x, y] = [a, b].map((at) => ((at + 0.5) / GROUND_TREADS_PER_CELL) * grid.sizePx);
-      const cell = cellIndexAt(grid, x, y);
-      if (cell >= 0) open.add(cell);
-    }
-  }
-  return open;
-}
-
-/** The cells left open in a floor for the stairs built on the storey under it that come up to it, that floor so many cells over the storey. */
-function openOver({ things = [] }: MapScene, rise: number, grid: CellGrid): Set<number> {
-  const comesUp = ({ steps }: { readonly steps: readonly SceneThing[] }) => {
-    const { lift, look } = steps[steps.length - 1];
-    return Math.abs(lift + look.height - rise) <= HEAD_ROOM;
-  };
-  return cellsUnderSteps(
-    stairsAmong(things)
-      .filter(comesUp)
-      .flatMap(({ steps }) => steps),
-    grid
-  );
-}
-
 /** A piece of the floor of a storey: a rectangle of cells, and how far in from each side of it the floor ends, in cells. */
 export interface Slab {
   readonly col: number;
@@ -181,46 +147,150 @@ export interface Slab {
   readonly width: number;
   readonly height: number;
   readonly inset: { readonly left: number; readonly top: number; readonly right: number; readonly bottom: number };
+  /** What of its one cell it is, for one a stair takes a part of. */
+  readonly beside?: PieceBeside;
 }
 
+/** A piece a stair leaves of a cell of the floor over it. */
+export interface PieceBeside {
+  /** Which of the pieces of its cell it is. */
+  readonly part: number;
+  /** Where on the map its box begins, and how large that is, in cells. */
+  readonly x: number;
+  readonly y: number;
+  readonly width: number;
+  readonly depth: number;
+  /** Its corners from there on. */
+  readonly cut: FloorCut;
+}
+
+/** The floor of a storey as it is laid. */
+export interface FloorLaid {
+  /** The cells of it that are stood on: those with floor under the middle of them, be it cut along a stair. */
+  readonly floor: ReadonlySet<number>;
+  /** The cells any of it lies in. */
+  readonly cells: ReadonlySet<number>;
+  /** What is cut out of those for the stairs that come up to it. */
+  readonly wells: readonly Stairwell[];
+  readonly slabs: readonly Slab[];
+}
+
+const NO_INSET: Slab['inset'] = { left: 0, top: 0, right: 0, bottom: 0 };
+
 /**
- * The floor of a storey as few pieces as cover it, one to a cell on hexes. Where its outer side runs along walls it ends
- * at them and does not stand out past them: `walls` are the things built on the storey and on the one under it.
+ * The floor of a storey in as few pieces as cover the cells painted for it, one to a cell on hexes, and cut along the
+ * stairs that come up to it. Where its outer side runs along walls it ends at them and does not stand out past them:
+ * `walls` are the things built on the storey and on the one under it.
  */
-export function slabsOf(floor: ReadonlySet<number>, walls: readonly SceneThing[], grid: CellGrid): Slab[] {
+export function floorLaidOver(
+  painted: ReadonlySet<number>,
+  wells: readonly Stairwell[],
+  walls: readonly SceneThing[],
+  grid: CellGrid
+): FloorLaid {
+  const isBy = wells.map(nearnessTo);
+  const left = [...painted].flatMap((cell): { cell: number; near: readonly Stairwell[] }[] => {
+    const { x, y } = cellCenterOf(grid, cell);
+    const by = wells.filter((_, at) => isBy[at](x / grid.sizePx, y / grid.sizePx));
+    if (by.length < 1) return [{ cell, near: by }];
+    const outline = outlineOfCell(grid, cell);
+    const near = by.filter((well) => leftOf(outline, [well])[0] !== outline);
+    return near.length > 0 && leftOf(outline, near).length < 1 ? [] : [{ cell, near }];
+  });
+  const cells = new Set(left.map(({ cell }) => cell));
   const mask = new Uint8Array(grid.cols * grid.rows);
-  for (const cell of floor) mask[cell] = 1;
+  for (const { cell, near } of left) if (near.length < 1) mask[cell] = 1;
   const isHex = isHexGrid(grid.type);
+  const insetOf = insetsAlong(cells, walls, grid);
+  const whole = mergeMaskToRects(mask, grid.cols, grid.rows, isHex ? 1 : LONGEST_SLAB).map(({ x, y, w, h }) => {
+    const box = { col: x, row: y, width: w, height: h };
+    return { ...box, inset: insetOf(box) };
+  });
+  const cut = left.flatMap(({ cell, near }) => {
+    if (near.length < 1) return [];
+    const box = { ...cellColRow(grid, cell), width: 1, height: 1 };
+    const pieces = leftOf(outlineOfCell(grid, cell, insetOf(box)), near);
+    return pieces.map((piece, part): Slab => ({ ...box, inset: NO_INSET, beside: pieceBeside(piece, part) }));
+  });
+  const floor = new Set(cells);
+  for (const { cell, near } of left) if (near.length > 0) floor.delete(cell);
+  for (const { col, row, beside } of cut) {
+    const cell = cellIndexOf(grid, col, row);
+    const { x, y } = cellCenterOf(grid, cell);
+    if (isOnCut(beside!.cut, x / grid.sizePx - beside!.x, y / grid.sizePx - beside!.y)) floor.add(cell);
+  }
+  return { floor, cells, wells, slabs: [...whole, ...cut] };
+}
+
+/** Tells whether a cell may touch a stair, by the middle of it: a floor of some thousand cells has but few that do. */
+function nearnessTo(well: Stairwell): (x: number, y: number) => boolean {
+  const [xs, ys] = [well.map(({ x }) => x), well.map(({ y }) => y)];
+  const [left, right] = [Math.min(...xs) - 1, Math.max(...xs) + 1];
+  const [top, foot] = [Math.min(...ys) - 1, Math.max(...ys) + 1];
+  return (x, y) => x > left && x < right && y > top && y < foot;
+}
+
+/** The corners of a cell, clockwise on the screen, in cells, with so much of it left out along each side. */
+function outlineOfCell(grid: CellGrid, cell: number, { left, top, right, bottom } = NO_INSET): readonly MapSpot[] {
+  const corners = cellPolygonOf(grid, cell).map(({ x, y }) => ({ x: x / grid.sizePx, y: y / grid.sizePx }));
+  if (left + top + right + bottom === 0) return corners;
+  const { col, row } = cellColRow(grid, cell);
+  return corners.map(({ x, y }) => ({
+    x: Math.min(col + 1 - right, Math.max(col + left, x)),
+    y: Math.min(row + 1 - bottom, Math.max(row + top, y)),
+  }));
+}
+
+/** What stairs leave of a cell, in as few pieces as may be: the very outline given where they take nothing of it. */
+function leftOf(outline: readonly MapSpot[], wells: readonly Stairwell[]): readonly (readonly MapSpot[])[] {
+  return wells.reduce<readonly (readonly MapSpot[])[]>(
+    (pieces, well) => pieces.flatMap((piece) => cutOut(well, piece, LEAST_PIECE)),
+    [outline]
+  );
+}
+
+function pieceBeside(piece: readonly MapSpot[], part: number): PieceBeside {
+  // Told as finely as the table tells it, for the same piece to be told the same when it is read off that.
+  const corners = cutAsTold(piece);
+  const [xs, ys] = [corners.map(({ x }) => x), corners.map(({ y }) => y)];
+  const [x, y] = [Math.min(...xs), Math.min(...ys)];
+  const cut = cutAsTold(corners.map((corner) => ({ x: corner.x - x, y: corner.y - y })));
+  return { part, x, y, width: Math.max(...xs) - x, depth: Math.max(...ys) - y, cut };
+}
+
+/** Tells how far in from the sides of a box of cells the floor laid in it ends, where walls run along them. */
+function insetsAlong(
+  floor: ReadonlySet<number>,
+  walls: readonly SceneThing[],
+  grid: CellGrid
+): (box: Pick<Slab, 'col' | 'row' | 'width' | 'height'>) => Slab['inset'] {
+  if (isHexGrid(grid.type)) return () => NO_INSET;
   const built = builtOn(walls, grid);
   const insetAlong = (cells: readonly number[], beyond: readonly number[]): number => {
-    if (isHex || beyond.some((cell) => cell >= 0 && floor.has(cell))) return 0;
+    if (beyond.some((cell) => cell >= 0 && floor.has(cell))) return 0;
     const along = cells.map((cell) => built.get(cell)?.thing);
     if (!along.every((thing) => thing !== undefined)) return 0;
     return along.every((thing) => isJoinedWall(thing)) ? KIT_WALL_INSET : SOLID_WALL_INSET;
   };
-  return mergeMaskToRects(mask, grid.cols, grid.rows, isHex ? 1 : LONGEST_SLAB).map(({ x, y, w, h }) => {
-    const down = (col: number) => Array.from({ length: h }, (_, at) => cellIndexOf(grid, col, y + at));
-    const across = (row: number) => Array.from({ length: w }, (_, at) => cellIndexOf(grid, x + at, row));
-    const inset = {
-      left: insetAlong(down(x), down(x - 1)),
-      right: insetAlong(down(x + w - 1), down(x + w)),
-      top: insetAlong(across(y), across(y - 1)),
-      bottom: insetAlong(across(y + h - 1), across(y + h)),
+  return ({ col, row, width, height }) => {
+    const down = (at: number) => Array.from({ length: height }, (_, k) => cellIndexOf(grid, at, row + k));
+    const across = (at: number) => Array.from({ length: width }, (_, k) => cellIndexOf(grid, col + k, at));
+    return {
+      left: insetAlong(down(col), down(col - 1)),
+      right: insetAlong(down(col + width - 1), down(col + width)),
+      top: insetAlong(across(row), across(row - 1)),
+      bottom: insetAlong(across(row + height - 1), across(row + height)),
     };
-    return { col: x, row: y, width: w, height: h, inset };
-  });
+  };
 }
 
-/** What a storey is laid out as on the cells of the map. */
-export interface StoreyLaid {
+/** What a storey is laid out as on the cells of the map, with no floor told for the ground, which is all floor. */
+export interface StoreyLaid extends FloorLaid {
   /** Which it is, counted from the ground up. */
   readonly storey: number;
   readonly scene: MapScene;
   /** How high its floor is walked over the board, in cells. */
   readonly floorAt: number;
-  /** The cells of its floor, those left open for stairs taken out; none told for the ground, which is all floor. */
-  readonly floor: ReadonlySet<number>;
-  readonly slabs: readonly Slab[];
 }
 
 /** The storeys of a map from the ground up, each as it is laid out over the ground given. */
@@ -230,12 +300,11 @@ export function storeysLaid(whole: MapScene, ground: GroundSurface): StoreyLaid[
   return storeys.map((scene, at): StoreyLaid => {
     const storey = at + 1;
     const floorAt = floorAtOf(whole, storey);
-    if (storey === 1) return { storey, scene, floorAt, floor: new Set(), slabs: [] };
-    const below = floorAtOf(whole, storey - 1);
-    const open = new Set([...stairwellsIn(ground, floorAt, grid), ...openOver(storeys[at - 1], floorAt - below, grid)]);
-    const floor = new Set([...floorCellsOf(scene)].filter((cell) => !open.has(cell)));
-    const walls = [...(storeys[at - 1].things ?? []), ...(scene.things ?? [])];
-    return { storey, scene, floorAt, floor, slabs: slabsOf(floor, walls, grid) };
+    if (storey === 1) return { storey, scene, floorAt, floor: new Set(), cells: new Set(), wells: [], slabs: [] };
+    const [under, on] = [storeys[at - 1].things ?? [], scene.things ?? []];
+    const rise = floorAt - floorAtOf(whole, storey - 1);
+    const wells = [...wellsOverGround(ground, floorAt, grid), ...wellsOverStairs(under, rise)];
+    return { storey, scene, floorAt, ...floorLaidOver(floorCellsOf(scene), wells, [...under, ...on], grid) };
   });
 }
 

@@ -33,4 +33,36 @@ describe('paintTerrain()', () => {
     expect(images).toHaveLength(1);
     expect(images[0]).toMatchObject({ x: -150, y: -125, width: 600, height: 400 });
   });
+
+  it('draws a piece of a floor within what it is cut to beside a stair', () => {
+    const { ctx } = recorder();
+    const corners: number[][] = [];
+    Object.assign(ctx, {
+      moveTo: (x: number, y: number) => corners.push([x, y]),
+      lineTo: (x: number, y: number) => corners.push([x, y]),
+    });
+    const cut = [
+      { x: 0, y: 0 },
+      { x: 2, y: 0 },
+      { x: 0, y: 3 },
+    ];
+
+    const box = [-GRID, -75, 2 * GRID, 3 * GRID] as const;
+    paintTerrain(
+      ctx,
+      pieceAt({ floorOf: { cols: 12, rows: 8, cut } }),
+      picture,
+      null,
+      ...box,
+      GRID,
+      GridType.HEX_VERTICAL,
+      1
+    );
+
+    expect(corners).toEqual([
+      [-50, -75],
+      [50, -75],
+      [-50, 75],
+    ]);
+  });
 });

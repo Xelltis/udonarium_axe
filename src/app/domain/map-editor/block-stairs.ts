@@ -1,7 +1,6 @@
 import type { Flight } from '@axe/domain/map-editor/ground-shapes';
 import type { SceneThing, ThingLook } from '@axe/domain/map-editor/scene-things';
 import type { StepMark } from '@axe/domain/map-editor/step-marks';
-import { type CellGrid, cellIndexAt } from '@axe/domain/tabletop/fog/cell-grid';
 import { DEFAULT_FUNCTION_SPEC } from '@axe/domain/tabletop/function-paint';
 import type { GroundFace } from '@axe/domain/tabletop/ground/ground-treads';
 import { TerrainViewState } from '@axe/domain/tabletop/terrain';
@@ -64,25 +63,6 @@ function stepLook(name: string, height: number, picture: string): ThingLook {
     images: { ...plain.images, wall: picture, floor: picture },
     ...{ tiledTexture: true, tileCellsWide: TILE_CELLS, tileCellsHigh: TILE_CELLS },
   };
-}
-
-/** The cells the steps of stairs lie in, each of them wherever any of it does. */
-export function cellsUnderSteps(steps: readonly SceneThing[], grid: CellGrid): Set<number> {
-  const cells = new Set<number>();
-  for (const { x, y, width, depth, turn } of steps) {
-    const angle = (turn * Math.PI) / 180;
-    const [cos, sin] = [Math.cos(angle), Math.sin(angle)];
-    const across = Math.max(1, Math.ceil(depth * 4));
-    for (let at = 0; at < across; at++) {
-      const aside = ((at + 0.5) / across - 0.5) * depth;
-      for (const along of [-width / 4, width / 4]) {
-        const [px, py] = [x + along * cos - aside * sin, y + along * sin + aside * cos];
-        const cell = cellIndexAt(grid, px * grid.sizePx, py * grid.sizePx);
-        if (cell >= 0) cells.add(cell);
-      }
-    }
-  }
-  return cells;
 }
 
 /** The stairs among things, each of its steps from the foot up, and the way it climbs as it is marked on the map. */

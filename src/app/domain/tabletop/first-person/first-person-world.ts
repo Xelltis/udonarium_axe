@@ -1,10 +1,11 @@
 import { CellPoint } from '@axe/domain/tabletop/fog/cell-grid';
 import { GridType } from '@axe/domain/tabletop/game-table';
-import { calcHexFlowerParams } from '@axe/domain/tabletop/hex-flower-geometry';
-import { isFlatTopGrid, isHexGrid } from '@axe/domain/tabletop/hex-geometry';
+import { isHexGrid } from '@axe/domain/tabletop/hex-geometry';
+import { floorCutOf } from '@axe/domain/tabletop/storeys/storey-tag';
 import { surfaceOf } from '@axe/domain/tabletop/tabletop-object';
 import { Terrain } from '@axe/domain/tabletop/terrain';
 import { terrainTopPx } from '@axe/domain/tabletop/terrain-height';
+import { terrainTopOutline } from '@axe/domain/tabletop/terrain-slope-surface';
 import { terrainWallFace, WallSide } from '@axe/domain/tabletop/terrain-wall-face';
 
 export interface FirstPersonWall {
@@ -59,7 +60,7 @@ export function firstPersonWorldOf(table: FirstPersonTableShape, terrains: reado
     const basePx = topPx - terrain.height * gridSize;
     const glass = !terrain.hasFaceImage;
     const tilePx = terrain.isTiledTexture ? gridSize : 0;
-    const outline = hexOutlineOf(terrain, table) ?? boxCorners(terrain, gridSize);
+    const outline = shapedOutlineOf(terrain, table);
     if (terrain.hasWall && topPx > basePx) {
       const shared = {
         terrain: terrain.identifier,
@@ -70,7 +71,7 @@ export function firstPersonWorldOf(table: FirstPersonTableShape, terrains: reado
         seeThrough: !terrain.blocksSightNow,
         door: terrain.isDoor,
       };
-      if (!usesHexOutline(terrain, table)) {
+      if (!outline) {
         for (const side of SIDES) {
           const face = terrainWallFace(side, footprintOf(terrain, gridSize));
           walls.push(
@@ -165,19 +166,15 @@ function perimeterWallsOf(table: FirstPersonTableShape): FirstPersonWall[] {
     );
 }
 
-function usesHexOutline(terrain: Terrain, table: FirstPersonTableShape): boolean {
-  return isHexGrid(table.gridType) && Math.min(terrain.width, terrain.depth) >= 1;
-}
-
-function hexOutlineOf(terrain: Terrain, table: FirstPersonTableShape): CellPoint[] | null {
-  if (!usesHexOutline(terrain, table)) return null;
-  const size = Math.min(terrain.width, terrain.depth);
-  const params = calcHexFlowerParams(size, table.gridSize, isFlatTopGrid(table.gridType));
-  const centre = {
-    x: terrain.location.x + (terrain.width * table.gridSize) / 2,
-    y: terrain.location.y + (terrain.depth * table.gridSize) / 2,
-  };
-  return params.outline.map((vertex) => turned(centre, vertex.x, vertex.y, terrain.rotate));
+/** The outline of a block that is no plain box, a patch of hexes or a piece of a floor cut along a stair, as it stands on the table. */
+function shapedOutlineOf(terrain: Terrain, { gridSize, gridType }: FirstPersonTableShape): CellPoint[] | null {
+  const isPatch = isHexGrid(gridType) && Math.min(terrain.width, terrain.depth) >= 1;
+  if (!isPatch && !floorCutOf(terrain)) return null;
+  const [halfWidth, halfDepth] = [(terrain.width * gridSize) / 2, (terrain.depth * gridSize) / 2];
+  const centre = { x: terrain.location.x + halfWidth, y: terrain.location.y + halfDepth };
+  return terrainTopOutline(terrain, gridSize, gridType).map(({ x, y }) =>
+    turned(centre, x - halfWidth, y - halfDepth, terrain.rotate)
+  );
 }
 
 function footprintOf(terrain: Terrain, gridSize: number) {
@@ -189,18 +186,6 @@ function footprintOf(terrain: Terrain, gridSize: number) {
     heightPx: terrain.height * gridSize,
     rotateDeg: terrain.rotate,
   };
-}
-
-function boxCorners(terrain: Terrain, gridSize: number): CellPoint[] {
-  const halfWidth = (terrain.width * gridSize) / 2;
-  const halfDepth = (terrain.depth * gridSize) / 2;
-  const centre = { x: terrain.location.x + halfWidth, y: terrain.location.y + halfDepth };
-  return [
-    turned(centre, -halfWidth, -halfDepth, terrain.rotate),
-    turned(centre, halfWidth, -halfDepth, terrain.rotate),
-    turned(centre, halfWidth, halfDepth, terrain.rotate),
-    turned(centre, -halfWidth, halfDepth, terrain.rotate),
-  ];
 }
 
 function turned(centre: CellPoint, localX: number, localY: number, rotateDeg: number): CellPoint {

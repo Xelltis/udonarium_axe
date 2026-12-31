@@ -4,6 +4,7 @@ import {
   firstPersonWorldOf,
 } from '@axe/domain/tabletop/first-person/first-person-world';
 import { GridType } from '@axe/domain/tabletop/game-table';
+import { storeyTold } from '@axe/domain/tabletop/storeys/storey-tag';
 import { DoorStyle, Terrain, TerrainViewState } from '@axe/domain/tabletop/terrain';
 import { describe, expect, it } from 'vitest';
 
@@ -41,6 +42,24 @@ describe('firstPersonWorldOf', () => {
 
     expect(world.walls.length).toBeGreaterThan(0);
     expect(world.walls.every(seenFromTheFront)).toBe(true);
+  });
+
+  it('stands walls along the sides a piece of a floor is cut to beside a stair', () => {
+    const piece = block(1, 1, 0.25);
+    const cut = [
+      { x: 0, y: 0 },
+      { x: 1, y: 0 },
+      { x: 0, y: 1 },
+    ];
+    piece.storey = storeyTold(2, { cols: 10, rows: 8, cut });
+    const { walls } = firstPersonWorldOf(tableOf(), [piece]);
+
+    expect(walls).toHaveLength(3);
+    const ends = walls.flatMap(({ ax, ay, bx, by }) => [
+      [ax, ay],
+      [bx, by],
+    ]);
+    expect(ends.some(([x, y]) => x > 2.9 * GRID && y > 3.9 * GRID)).toBe(false);
   });
 
   it('turns the walls of a turned block with it', () => {

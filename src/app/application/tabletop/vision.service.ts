@@ -64,7 +64,14 @@ import { storeyOf } from '@axe/domain/tabletop/storeys/storey-tag';
 import { TableSelecter } from '@axe/domain/tabletop/table-selecter';
 import { standsInPlay, surfaceOf, TabletopObject } from '@axe/domain/tabletop/tabletop-object';
 import { Terrain } from '@axe/domain/tabletop/terrain';
-import { brightestCleared, CoverLighting, terrainCoverOf, TerrainFogCover } from '@axe/domain/tabletop/terrain-cover';
+import {
+  brightestCleared,
+  CoverLighting,
+  terrainCoverOf,
+  TerrainFogCover,
+  type TerrainFootprint,
+  terrainFootprintOf,
+} from '@axe/domain/tabletop/terrain-cover';
 import { terrainBasePx, terrainTopPx } from '@axe/domain/tabletop/terrain-height';
 import { seenByParty, tokenVisibleTo } from '@axe/domain/tabletop/token-sight';
 import {
@@ -879,8 +886,8 @@ export class VisionService {
     if (storey > 1 && planeZ <= 0) planeZ = terrainBasePx(terrain, scene.gridSize) + 1;
 
     const grid = cells.grid;
-    const cols = Math.max(1, Math.round(terrain.width));
-    const rows = Math.max(1, Math.round(terrain.depth));
+    const footprint = terrainFootprintOf(terrain, grid.sizePx);
+    const { cols, rows } = footprint;
     const memoKey = this.coverScope();
     let byTerrain = this.coverMemo.get(memoKey);
     if (!byTerrain) {
@@ -891,7 +898,7 @@ export class VisionService {
     const held = byTerrain.get(key);
     if (held) return held;
     perfCounters.bump(PERF_TERRAIN_COVER_MISS);
-    const built = this.coverOf(terrain, grid, explored, cols, rows, planeZ);
+    const built = this.coverOf(terrain, grid, explored, footprint, planeZ);
     byTerrain.set(key, built);
     return built;
   }
@@ -933,8 +940,7 @@ export class VisionService {
     terrain: Terrain,
     grid: CellGrid,
     explored: CellBits | null,
-    cols: number,
-    rows: number,
+    footprint: TerrainFootprint,
     planeZ = 0
   ): TerrainFogCover {
     const viewer = this.viewer();
@@ -950,7 +956,6 @@ export class VisionService {
       visible: viewer.isGameMaster ? null : (fog?.visible ?? null),
       litExplored: fog?.clearedStaysLit ? fog.explored : null,
     };
-    const footprint = { x: terrain.location.x, y: terrain.location.y, rotate: terrain.rotate, cols, rows };
     return terrainCoverOf(lighting, grid, explored, footprint, planeZ);
   }
 

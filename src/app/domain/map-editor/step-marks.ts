@@ -132,7 +132,11 @@ function heightOf(stretch: readonly (readonly [number, number])[], height: numbe
   return { kind: 'height', ...middleOf(roomiestOf(stretch)), height };
 }
 
-function climbOf(stretch: readonly (readonly [number, number])[], treads: GroundTreadField): StepMark | null {
+/** The way up of a stair or a slope, of unit length, or null for one that climbs no way more than another. */
+export function climbWayOf(
+  stretch: TreadStretch['stretch'],
+  treads: GroundTreadField
+): { readonly x: number; readonly y: number } | null {
   let [x, y] = [0, 0];
   for (const [a, b] of stretch) {
     const here = treads.heightAt(a, b)!;
@@ -144,8 +148,12 @@ function climbOf(stretch: readonly (readonly [number, number])[], treads: Ground
     }
   }
   const far = Math.hypot(x, y);
-  if (far < 1e-6) return null;
-  const way = { x: x / far, y: y / far };
+  return far < 1e-6 ? null : { x: x / far, y: y / far };
+}
+
+function climbOf(stretch: TreadStretch['stretch'], treads: GroundTreadField): StepMark | null {
+  const way = climbWayOf(stretch, treads);
+  if (!way) return null;
   const [from, to] = reachOf(stretch, ([a, b]) => (a * way.x + b * way.y) / GROUND_TREADS_PER_CELL);
   return { kind: 'climb', ...middleOf(stretch), way, length: to - from + 0.25 };
 }

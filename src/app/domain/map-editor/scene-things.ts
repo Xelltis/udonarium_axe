@@ -8,7 +8,15 @@ import {
 } from '@axe/domain/tabletop/function-paint';
 import { blockOrigin } from '@axe/domain/tabletop/map-grid';
 import { paintedBlockFootprintOf } from '@axe/domain/tabletop/painted-block-footprint';
-import { storeyFloorOf, type StoreyFloorSize, storeyOf, storeyTold } from '@axe/domain/tabletop/storeys/storey-tag';
+import {
+  type FloorCut,
+  storeyFloorOf,
+  type StoreyFloorPiece,
+  storeyOf,
+  storeyStairOf,
+  storeyStepTold,
+  storeyTold,
+} from '@axe/domain/tabletop/storeys/storey-tag';
 
 /**
  * What a thing set down on a map is, apart from where it stands: everything a block of the table is,
@@ -49,8 +57,8 @@ export interface SceneThing {
    * Which storey it is of, for one told as the table holds it (see `stoodOnTable`); a thing kept by a storey says none.
    */
   readonly storey?: number;
-  /** The size of the map it is a piece of the floor of a storey of, which the table alone holds as a thing. */
-  readonly slab?: StoreyFloorSize;
+  /** What it is as a piece of the floor of a storey, which the table alone holds as a thing. */
+  readonly slab?: StoreyFloorPiece;
 }
 
 /** A thing as it was when it was last read from the table or laid on it, and the block it is there. */
@@ -98,7 +106,8 @@ function modelTold(model: string): string {
 
 /** What a block is known by where the block it is on the table is not known: where it stands and how it looks. */
 function likenessOf({ col, row, width, height, surface, spec }: TerrainBlock): string {
-  return written([col, row, width, height, surface ?? '', { ...spec, model: modelTold(spec.model) }]);
+  const storey = storeyStairOf(spec) === null ? spec.storey : storeyTold(storeyOf(spec));
+  return written([col, row, width, height, surface ?? '', { ...spec, storey, model: modelTold(spec.model) }]);
 }
 
 /** Whether two things would be the same block of the table, whatever each is grouped with. */
@@ -121,7 +130,7 @@ export function isAsLaid(thing: SceneThing, laid: LaidThings | undefined): boole
 /** The thing a block of the table is read as. */
 export function thingOfBlock(block: TerrainBlock, grid: CellGrid, id: string): SceneThing {
   const { placement, altitude, storey: _storey, ...look } = block.spec;
-  const slab = storeyFloorOf(block.spec);
+  const [slab, stair] = [storeyFloorOf(block.spec), storeyStairOf(block.spec)];
   const corner = placement ?? blockOrigin({ x: block.col, y: block.row, w: block.width, h: block.height }, grid);
   const width = placement ? placement.width : block.width;
   const depth = placement ? placement.depth : block.height;
@@ -136,6 +145,7 @@ export function thingOfBlock(block: TerrainBlock, grid: CellGrid, id: string): S
     look,
     ...(storeyOf(block.spec) > 1 ? { storey: storeyOf(block.spec) } : {}),
     ...(slab ? { slab } : {}),
+    ...(stair === null ? {} : { step: true, group: stair }),
     ...(block.surface ? { surface: block.surface } : {}),
   };
 }
@@ -162,7 +172,9 @@ export function blockOfThing(
       ...thing.look,
       model: modelOf(thing.look.model),
       altitude: trued(thing.lift * grid.sizePx),
-      storey: storeyTold(thing.storey ?? 1, thing.slab),
+      storey: thing.step
+        ? storeyStepTold(thing.storey ?? 1, thing.group ?? thing.id)
+        : storeyTold(thing.storey ?? 1, thing.slab),
       placement: stood.placement,
     },
     ...(thing.surface ? { surface: thing.surface } : {}),
@@ -300,7 +312,7 @@ export function laidFoundAgain(laid: LaidThings, blocks: readonly TerrainBlock[]
   return found;
 }
 
-/** What a thing has in the map alone, which no block of the table tells of. */
+/** What a thing has as its map has it, whatever the block it is on the table tells. */
 function ownOf({ group, pinned, fitting, step }: SceneThing): Partial<SceneThing> {
   return {
     ...(group ? { group } : {}),
@@ -334,7 +346,8 @@ export function caughtUp(
       if (touched) kept.push(thing);
       continue;
     }
-    const as: SceneThing = { ...stands, id: thing.id, ...ownOf(thing) };
+    const { group: _group, step: _step, ...stood } = stands;
+    const as: SceneThing = { ...stood, id: thing.id, ...ownOf(thing) };
     answered[thing.id] = { identifier: was.identifier, as };
     kept.push(touched ? thing : as);
   }
@@ -400,8 +413,14 @@ export function sanitizeThing(value: unknown): SceneThing | null {
 
 /** Reads which map's floor a thing is a piece of; nothing for a thing that is none. */
 function slabIn(value: unknown): Pick<SceneThing, 'slab'> {
-  const { cols, rows } = record(value) ?? {};
-  return typeof cols === 'number' && typeof rows === 'number' ? { slab: { cols, rows } } : {};
+  const { cols, rows, cut } = record(value) ?? {};
+  if (typeof cols !== 'number' || typeof rows !== 'number') return {};
+  // Read as the table would read it, which takes nothing for a cut that is none.
+  const corners = Array.isArray(cut) ? cut.map((corner) => record(corner) ?? {}) : [];
+  const isCut = corners.length > 2 && corners.every(({ x, y }) => typeof x === 'number' && typeof y === 'number');
+  const told = storeyTold(2, { cols, rows, ...(isCut ? { cut: corners as unknown as FloorCut } : {}) });
+  const slab = storeyFloorOf({ storey: told });
+  return slab ? { slab } : {};
 }
 
 /** Reads the things of a saved map, leaving out what is none and any whose id is taken already. */

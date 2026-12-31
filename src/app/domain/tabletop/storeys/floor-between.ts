@@ -1,5 +1,8 @@
+import { isWithin } from '@axe/domain/tabletop/convex-outline';
+
 /*
- * The floors of the storeys of what is built on a table, as plain boxes: what is under one, over one, or cut off by one.
+ * The floors of the storeys of what is built on a table, as plain boxes, those beside a stair cut along it: what is under
+ * one, over one, or cut off by one.
  * Kept apart from the reading of them off the blocks, for whatever works on a copy of a table to ask the same.
  */
 
@@ -14,6 +17,8 @@ export interface FloorBox {
 /** A piece of the floor of a storey: how high over the board it is walked and it hangs, in table pixels. */
 export interface FloorPiece extends FloorBox {
   readonly storey: number;
+  /** The corners of it clockwise on the screen, in table pixels, where it is cut along a stair and not all of its box. */
+  readonly outline?: readonly { readonly x: number; readonly y: number }[];
   readonly topPx: number;
   readonly footPx: number;
 }
@@ -53,6 +58,14 @@ export interface FloorPoint {
 const isIn = ({ minX, minY, maxX, maxY }: FloorBox, x: number, y: number) =>
   x >= minX && x <= maxX && y >= minY && y <= maxY;
 
+/** How far off a side of a piece a point may be and still lie on it, in table pixels, for none to come between two pieces. */
+const ON_SIDE_PX = 0.01;
+
+/** Whether a piece of a floor lies over a point of the board. */
+export function isPieceAt(piece: FloorPiece, x: number, y: number): boolean {
+  return isIn(piece, x, y) && (!piece.outline || isWithin(piece.outline, { x, y }, -ON_SIDE_PX));
+}
+
 /**
  * Which storey whatever stands at a point is on, by how high over the board it stands: the highest it is over the floor
  * of, or no more than so far under, within what that storey is built over; else the ground.
@@ -72,7 +85,7 @@ export function isFloorBetween({ pieces }: StoreyFloors, a: FloorPoint, b: Floor
     const level = (piece.topPx + piece.footPx) / 2;
     if (a.z > level === b.z > level) return false;
     const share = (level - a.z) / (b.z - a.z);
-    return isIn(piece, a.x + (b.x - a.x) * share, a.y + (b.y - a.y) * share);
+    return isPieceAt(piece, a.x + (b.x - a.x) * share, a.y + (b.y - a.y) * share);
   });
 }
 
@@ -84,8 +97,9 @@ export function floorSeenAt(
   upTo: number
 ): { readonly storey: number; readonly topPx: number } {
   let seen = { storey: 1, topPx: 0 };
-  for (const { storey, topPx, ...box } of pieces) {
-    if (storey <= upTo && storey > seen.storey && isIn(box, x, y)) seen = { storey, topPx };
+  for (const piece of pieces) {
+    const { storey, topPx } = piece;
+    if (storey <= upTo && storey > seen.storey && isPieceAt(piece, x, y)) seen = { storey, topPx };
   }
   return seen;
 }

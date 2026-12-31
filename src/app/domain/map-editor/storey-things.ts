@@ -64,11 +64,11 @@ export function thingsOfStoreys(scene: MapScene, ground: GroundSurface, upTo = I
   );
 }
 
-const FLOOR_ID = /^floor (\d+) (\d+),(\d+) (\d+)x(\d+)$/;
+const FLOOR_ID = /^floor (\d+) \d+,\d+ \d+x\d+(?: part \d+)?$/;
 
 /** What a piece of the floor of a storey goes by among the things of the table, the same for as long as it covers the same cells. */
-export function slabIdOf(storey: number, { col, row, width, height }: Slab): string {
-  return `floor ${storey} ${col},${row} ${width}x${height}`;
+export function slabIdOf(storey: number, { col, row, width, height, beside }: Slab): string {
+  return `floor ${storey} ${col},${row} ${width}x${height}${beside ? ` part ${beside.part}` : ''}`;
 }
 
 /** Which storey a piece of a floor is of, by what it goes by; none for a thing set down. */
@@ -85,6 +85,23 @@ export interface SlabLook {
   readonly side: string;
 }
 
+/** Where on the map a piece of a floor lies by the middle of its box, and how large that is, in cells. */
+function placeOfSlab(
+  { col, row, width, height, inset, beside }: Slab,
+  grid: CellGrid
+): Pick<SceneThing, 'x' | 'y' | 'width' | 'depth'> {
+  if (beside) {
+    const { width: across, depth: down } = beside;
+    return { x: beside.x + across / 2, y: beside.y + down / 2, width: across, depth: down };
+  }
+  if (isHexGrid(grid.type)) {
+    const { x, y } = cellCenterOf(grid, cellIndexOf(grid, col, row));
+    return { x: x / grid.sizePx, y: y / grid.sizePx, width, depth: height };
+  }
+  const [across, down] = [width - inset.left - inset.right, height - inset.top - inset.bottom];
+  return { x: col + inset.left + across / 2, y: row + inset.top + down / 2, width: across, depth: down };
+}
+
 /** A piece of the floor of a storey as the table holds it: a slab walked over and under, that neither sight nor light goes through. */
 export function thingOfSlab(
   slab: Slab,
@@ -93,18 +110,12 @@ export function thingOfSlab(
   { name, top, side }: SlabLook
 ): SceneThing {
   const { placement: _placement, altitude: _altitude, storey: _storey, ...plain } = DEFAULT_FUNCTION_SPEC.terrain;
-  const { left, top: head, right, bottom } = slab.inset;
-  const [width, depth] = [slab.width - left - right, slab.height - head - bottom];
-  const { cols, rows, gridType } = scene;
-  const grid = gridOfScene(scene);
-  const inCell = cellCenterOf(grid, cellIndexOf(grid, slab.col, slab.row));
-  const middle = isHexGrid(gridType)
-    ? { x: inCell.x / grid.sizePx, y: inCell.y / grid.sizePx }
-    : { x: slab.col + left + width / 2, y: slab.row + head + depth / 2 };
+  const { cols, rows } = scene;
+  const cut = slab.beside?.cut;
   const thing: SceneThing = {
     id: slabIdOf(storey, slab),
-    ...middle,
-    ...{ width, depth, turn: 0, lift: 0, slab: { cols, rows } },
+    ...placeOfSlab(slab, gridOfScene(scene)),
+    ...{ turn: 0, lift: 0, slab: { cols, rows, ...(cut ? { cut } : {}) } },
     look: {
       ...plain,
       name,
@@ -135,8 +146,17 @@ export function slabThingsOf(
   });
 }
 
-/** The cells a piece of a floor read off the table lies over. */
-function cellsOfSlab({ x, y, width, depth }: SceneThing, grid: CellGrid): number[] {
+/** The cells a piece of a floor read off the table lies over, one cut along a stair over the one it is what is left of. */
+function cellsOfSlab({ x, y, width, depth, slab }: SceneThing, grid: CellGrid): number[] {
+  if (slab?.cut) {
+    const { cut } = slab;
+    const [left, top] = [x - width / 2, y - depth / 2];
+    const [inX, inY] = [
+      cut.reduce((sum, corner) => sum + corner.x, 0) / cut.length,
+      cut.reduce((sum, corner) => sum + corner.y, 0) / cut.length,
+    ];
+    return [cellIndexAt(grid, (left + inX) * grid.sizePx, (top + inY) * grid.sizePx)];
+  }
   if (isHexGrid(grid.type)) return [cellIndexAt(grid, x * grid.sizePx, y * grid.sizePx)];
   const near = 1e-3;
   const cells: number[] = [];
@@ -207,8 +227,8 @@ function ownTrigger(layer: FunctionLayer): FunctionLayer {
 
 /** Which blocks a map answers for, each piece of a floor among them by what a piece lying over the same cells goes by. */
 function slabsNamed(laid: LaidThings, whole: MapScene, ground: GroundSurface): LaidThings {
-  const placeOf = ({ storey, x, y, width, depth }: SceneThing) =>
-    [storey, ...[x, y, width, depth].map((value) => Math.round(value * 100))].join();
+  const placeOf = ({ storey, x, y, width, depth, slab }: SceneThing) =>
+    JSON.stringify([storey, [x, y, width, depth].map((value) => Math.round(value * 100)), slab?.cut ?? []]);
   const plain: SlabLook = { name: '', top: '', side: '' };
   const pieces = new Map(
     slabThingsOf(storeysLaid(whole, ground), ground, () => plain).map((one) => [placeOf(one), one.id])

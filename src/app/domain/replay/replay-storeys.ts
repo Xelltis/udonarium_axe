@@ -2,8 +2,13 @@ import type { ReplayBoard } from '@axe/domain/replay/replay-board-index';
 import { replayValueOfNamed } from '@axe/domain/replay/replay-data-tree';
 import { syncValueOf } from '@axe/domain/replay/replay-diff';
 import type { ReplayObjectSnapshot } from '@axe/domain/replay/replay-keyframe';
-import { type FloorPiece, type StoreyFloors, storeyFloorsAmong } from '@axe/domain/tabletop/storeys/floor-between';
-import { storeyFloorOf, storeyOf } from '@axe/domain/tabletop/storeys/storey-tag';
+import {
+  type FloorPiece,
+  isPieceAt,
+  type StoreyFloors,
+  storeyFloorsAmong,
+} from '@axe/domain/tabletop/storeys/floor-between';
+import { floorCutOf, storeyFloorOf, storeyOf } from '@axe/domain/tabletop/storeys/storey-tag';
 
 /** How far under a floor what stands on it may be kept, in table pixels. */
 const ON_IT_WITHIN_PX = 4;
@@ -49,15 +54,17 @@ export function replayStoreysOf(board: ReplayBoard, tableIdentifier: string, gri
       const [maxX, maxY] = [x + measure(one, 'width', 1) * gridSize, y + measure(one, 'depth', 1) * gridSize];
       const footPx = measure(one, 'altitude', 0) * gridSize + numberOf(one, 'posZ');
       const storey = storeyOf(replayStoreyTag(one));
-      return { storey, minX: x, minY: y, maxX, maxY, footPx, topPx: footPx + measure(one, 'height', 1) * gridSize };
+      const cut = floorCutOf(replayStoreyTag(one));
+      const outline = cut?.map((corner) => ({ x: x + corner.x * gridSize, y: y + corner.y * gridSize }));
+      const box = { minX: x, minY: y, maxX, maxY, ...(outline ? { outline } : {}) };
+      return { storey, ...box, footPx, topPx: footPx + measure(one, 'height', 1) * gridSize };
     });
   const stoodOn = (snapshot: ReplayObjectSnapshot): number => {
     const corner = cornerOf(snapshot);
     const half = (Math.max(1, measure(snapshot, 'size', 1)) * gridSize) / 2;
     const [x, y, z] = [corner.x + half, corner.y + half, numberOf(snapshot, 'posZ') + ON_IT_WITHIN_PX];
     return pieces.reduce(
-      (on, { storey, minX, minY, maxX, maxY, topPx }) =>
-        storey > on && x >= minX && x <= maxX && y >= minY && y <= maxY && z >= topPx ? storey : on,
+      (on, piece) => (piece.storey > on && z >= piece.topPx && isPieceAt(piece, x, y) ? piece.storey : on),
       1
     );
   };
