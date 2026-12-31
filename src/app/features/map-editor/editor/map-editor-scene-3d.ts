@@ -9,7 +9,7 @@ import { ambienceKindOf } from '@axe/domain/effect/ambience/ambience-kind';
 import type { EditorTool } from '@axe/domain/map-editor/editor-tool';
 import { cellsUnderThing } from '@axe/domain/map-editor/rooms';
 import { type MapScene, sceneHeightPx, sceneWidthPx } from '@axe/domain/map-editor/scene';
-import { NO_LOW_WALLS, sceneLowWallsOf, withLowered } from '@axe/domain/map-editor/scene-low-walls';
+import { isOfWalls, NO_LOW_WALLS, sceneLowWallsOf, withLowered } from '@axe/domain/map-editor/scene-low-walls';
 import { floorOf } from '@axe/domain/map-editor/scene-on-table';
 import type { SceneThing } from '@axe/domain/map-editor/scene-things';
 import { lookBoxOf, mapWaterOf, paintedWaterOf } from '@axe/domain/map-editor/scene-water';
@@ -97,15 +97,20 @@ export class MapEditorScene3d {
    * The floor worked on, which no wall is to stand before: that of the room picked and under the things picked, and
    * all there is with a thing in hand or a brush for the floor. None while the map is only looked at.
    */
-  private readonly worked = computed<readonly number[] | 'everywhere'>(() => {
-    if (this.things.inHand() || !OFF_THE_FLOOR.has(this.state.tool())) return 'everywhere';
-    const under = this.things.picked().flatMap((thing) => cellsUnderThing(thing, this.grid()));
-    return [...(this.rooms.room()?.cells ?? []), ...under];
-  });
+  private readonly worked = computed<readonly number[] | 'everywhere'>(
+    () => {
+      if (this.things.inHand() || !OFF_THE_FLOOR.has(this.state.tool())) return 'everywhere';
+      const under = this.things.picked().flatMap((thing) => cellsUnderThing(thing, this.grid()));
+      return [...(this.rooms.room()?.cells ?? []), ...under];
+    },
+    { equal: isToldAlike }
+  );
+  /** The walls in sight and what is let into them, the very same list while a hand is at anything else. */
+  private readonly walls = computed(() => this.things.seen().filter(isOfWalls), { equal: sameList });
   private readonly lowered = computed(() => {
     const toward = this.towardEye();
     if (!toward) return NO_LOW_WALLS;
-    return sceneLowWallsOf(this.things.seen(), this.grid(), toward, this.worked());
+    return sceneLowWallsOf(this.walls(), this.grid(), toward, this.worked());
   });
   /** The walls drawn out of a kit that are drawn low, for the engine. */
   readonly lowWalls = computed(() => this.lowered().kit);
@@ -115,8 +120,8 @@ export class MapEditorScene3d {
 
   /** What the walls among the things fill, rather than all of their cells. */
   readonly wallBodies = computed(() => {
-    const things = this.things.seen();
-    return wallBodiesOf(wallPlanOf(things, this.state.current.gridType).cells);
+    this.state.sceneTick();
+    return wallBodiesOf(wallPlanOf(this.walls(), this.state.current.gridType).cells);
   });
 
   /** The map as a table would be drawn with it, with what stands on the table besides. */

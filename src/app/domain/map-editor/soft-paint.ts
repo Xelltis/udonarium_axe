@@ -96,6 +96,52 @@ export function isUnderStroke({ points, radius }: SoftStroke, x: number, y: numb
   return false;
 }
 
+/** Which of some points strokes were found to cover, by the stroke: how far along its way that was looked at, and up to where. */
+const coveredBefore = new WeakMap<
+  SoftStroke,
+  { points: readonly number[]; radius: number; looked: number; end: string; readonly covered: Set<number> }
+>();
+
+/**
+ * Which of the points given, two numbers to each, lie under a stroke, by their places among them. A stroke still being
+ * painted goes on in the same list, and only what was added to its way since is looked along.
+ */
+export function pointsUnder(stroke: SoftStroke, points: readonly number[]): ReadonlySet<number> {
+  const { points: way, radius } = stroke;
+  const endOf = (looked: number) =>
+    way
+      .slice(0, 2)
+      .concat(way.slice(Math.max(0, looked - 2), looked))
+      .join();
+  let known = coveredBefore.get(stroke);
+  const isKnown =
+    known?.points === points &&
+    known.radius === radius &&
+    way.length >= known.looked &&
+    known.end === endOf(known.looked);
+  if (!known || !isKnown) {
+    known = { points, radius, looked: 0, end: '', covered: new Set() };
+    coveredBefore.set(stroke, known);
+  }
+  const { covered } = known;
+  const near = radius * radius;
+  for (let i = Math.max(0, known.looked - 2); i + 1 < way.length; i += 2) {
+    const next = i + 3 < way.length ? i + 2 : i;
+    if (next === i && i > 0) break;
+    const [ax, ay, bx, by] = [way[i], way[i + 1], way[next], way[next + 1]];
+    const [left, right] = [Math.min(ax, bx) - radius, Math.max(ax, bx) + radius];
+    const [top, foot] = [Math.min(ay, by) - radius, Math.max(ay, by) + radius];
+    for (let at = 0; at < points.length; at += 2) {
+      const [x, y] = [points[at], points[at + 1]];
+      if (x < left || x > right || y < top || y > foot) continue;
+      if (farFrom(x, y, ax, ay, bx, by) <= near) covered.add(at / 2);
+    }
+  }
+  known.looked = way.length;
+  known.end = endOf(way.length);
+  return covered;
+}
+
 /**
  * What a stroke covers of a map so many cells wide and high, or null for one that misses it. Under the middle of the
  * brush all of it is covered; toward the edge it is covered less and less, sooner here and later there. Given a part of

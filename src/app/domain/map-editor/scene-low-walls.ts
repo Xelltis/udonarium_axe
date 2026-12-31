@@ -1,4 +1,4 @@
-import { besideCell, builtOn, cellsUnderThing } from '@axe/domain/map-editor/rooms';
+import { besideCell, builtKindOf, builtOn, cellsUnderThing } from '@axe/domain/map-editor/rooms';
 import type { SceneThing } from '@axe/domain/map-editor/scene-things';
 import { isWall, isWallDoor } from '@axe/domain/map-editor/thing-catalogue';
 import { isJoinedWall } from '@axe/domain/map-editor/thing-look';
@@ -82,7 +82,19 @@ export function sceneLowWallsOf(
 /** The things of a map with those given among them as low as a lowered wall is drawn. */
 export function withLowered(things: readonly SceneThing[], lowered: ReadonlySet<string>): readonly SceneThing[] {
   if (lowered.size < 1) return things;
-  return things.map((thing) =>
-    lowered.has(thing.id) ? { ...thing, look: { ...thing.look, height: LOW_WALL_CELLS } } : thing
-  );
+  return things.map((thing) => (lowered.has(thing.id) ? loweredThing(thing) : thing));
+}
+
+/** The things drawn low before, the very same again for as long as each is as it was. */
+const loweredBefore = new WeakMap<SceneThing, SceneThing>();
+
+function loweredThing(thing: SceneThing): SceneThing {
+  const low = loweredBefore.get(thing) ?? { ...thing, look: { ...thing.look, height: LOW_WALL_CELLS } };
+  loweredBefore.set(thing, low);
+  return low;
+}
+
+/** Whether a thing is of what the ground behind walls is told by: a wall, or what fills a gap in one. */
+export function isOfWalls(thing: SceneThing): boolean {
+  return builtKindOf(thing) !== null || isJoinedWall(thing);
 }

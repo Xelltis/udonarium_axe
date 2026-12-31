@@ -42,6 +42,15 @@ describe('sceneLowWallsOf()', () => {
     expect(room.find(({ id }) => id === 'near')!.look.height).toBe(2);
   });
 
+  it('has a wall lowered again as the very same thing, for it not to be drawn anew while a hand is at anything else', () => {
+    const room = roomOf('');
+    const { blocks } = sceneLowWallsOf(room, GRID, towardEyeOf(0), 'everywhere');
+    const [once, again] = [withLowered(room, blocks), withLowered([...room], blocks)];
+
+    expect(blocks.size).toBeGreaterThan(0);
+    expect(again.every((thing, at) => thing === once[at])).toBe(true);
+  });
+
   it('stands the far wall of a room and those to its sides, with nothing but open country behind them', () => {
     for (const model of ['wall_crypt', '']) {
       const { all } = sceneLowWallsOf(roomOf(model), GRID, towardEyeOf(0), 'everywhere');

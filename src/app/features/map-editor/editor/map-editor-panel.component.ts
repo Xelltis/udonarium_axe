@@ -968,14 +968,9 @@ export class MapEditorPanelComponent {
     const layers = scene.layers.filter(isNoLook);
     const painted = this.scene3d.isFloorShown() ? null : this.floorPainted(scene, layers);
     const paint = () => {
-      const workings = {
-        ...scene,
-        layers: layers.filter((layer) => layer.kind === 'function'),
-        background: 'transparent',
-      };
       ctx.clearRect(0, 0, w, h);
       if (painted) ctx.drawImage(painted, 0, 0, w, h);
-      renderScene(ctx, workings, this.images.helpersFor(ctx), { drawFunctionLayers: true, over: true });
+      this.pictures.drawWorkings(ctx, { ...scene, layers: layers.filter((layer) => layer.kind === 'function') });
     };
     // Of a storey over the ground only its own floor is ruled, and nothing past the edge of it.
     if (storey > 1) drawStoreyFloor(ctx, scene, inHand, this.rooms.grid(), paint, false);

@@ -82,6 +82,19 @@ describe('sceneWorldOf()', () => {
     expect(Math.min(...lifted.walls.map(({ basePx }) => basePx))).toBe(100);
   });
 
+  it('has the very models it had while a hand is at what is drawn as none, and new ones as a wall comes beside one', () => {
+    const [one, two] = [thing('a', 2.5, 2.5, 'wall_crypt'), thing('b', 3.5, 2.5, 'wall_crypt')];
+    const oak = thing('oak', 9, 9);
+    const before = drawn({ things: [one, two, oak] });
+    expect(drawn({ things: [one, two, oak, thing('box', 6.5, 6.5, '')] }).models).toBe(before.models);
+
+    const joined = drawn({ things: [one, two, oak, thing('c', 4.5, 2.5, 'wall_crypt')] }).models;
+    const same = joined.filter((model) => before.models.includes(model)).map(({ owner }) => owner);
+    expect(joined.find(({ owner }) => owner === 'b')!.joins![0].arms).toHaveLength(2);
+    expect(same).toContain('oak');
+    expect(same).not.toContain('b');
+  });
+
   it('joins walls to the walls beside them, and stands nothing in for a model still to come', () => {
     const world = drawn({
       things: [thing('a', 2.5, 2.5, 'wall_crypt'), thing('b', 3.5, 2.5, 'wall_crypt'), thing('c', 9, 9, 'to come')],

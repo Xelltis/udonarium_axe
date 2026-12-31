@@ -1,4 +1,5 @@
 import { stepsOfFlight } from '@axe/domain/map-editor/block-stairs';
+import { cellCenter } from '@axe/domain/map-editor/grid-cells';
 import { flightBetween, stairsLaid } from '@axe/domain/map-editor/ground-shapes';
 import { reliefLayerOf } from '@axe/domain/map-editor/relief';
 import {
@@ -7,8 +8,10 @@ import {
   createScene,
   type FunctionLayer,
   type MapScene,
+  type SoftStroke,
 } from '@axe/domain/map-editor/scene';
 import { allOnTable, arePaintedAlike, changesWaiting, upperFloorsOf } from '@axe/domain/map-editor/scene-on-table';
+import { eraseCell, hasPaintAt, setCell } from '@axe/domain/map-editor/scene-ops';
 import { blockOfThing, type LaidThings, type SceneThing, thingsOfBlocks } from '@axe/domain/map-editor/scene-things';
 import { sceneGroundOf } from '@axe/domain/map-editor/scene-world';
 import {
@@ -22,6 +25,7 @@ import {
   addStorey,
   begunOver,
   floorAtOf,
+  floorCellsOf,
   removeStorey,
   setStoreyRise,
   SLAB_THICK,
@@ -356,6 +360,47 @@ describe('the floor over a stair', () => {
     expect(beside.length).toBeGreaterThan(0);
     expect(new Set(beside.map(({ y }) => Math.round(y * 100) / 100))).toEqual(new Set([1.02]));
   });
+});
+
+describe('the cells the floor of a storey is laid in', () => {
+  it.each([GridType.SQUARE, GridType.HEX_VERTICAL])(
+    'are those with paint in the middle, by what was done to each last, as strokes go on and are wiped, on grid %s',
+    (gridType) => {
+      const scene = createScene(16, 12, 50, gridType);
+      const layer = createLayer('cell', 'floor') as CellLayer;
+      scene.layers = [layer];
+      let seed = 7;
+      const random = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+      const check = () => {
+        const floor = floorCellsOf(scene);
+        for (let cell = 0; cell < 16 * 12; cell++) {
+          const [col, row] = [cell % 16, Math.floor(cell / 16)];
+          const { x, y } = cellCenter(gridType, col, row, 1);
+          expect([cell, floor.has(cell)]).toEqual([cell, hasPaintAt(layer, x, y, col, row)]);
+        }
+      };
+      for (let act = 0; act < 14; act++) {
+        if (act % 3 === 0) {
+          const [col, row] = [Math.floor(random() * 16), Math.floor(random() * 12)];
+          setCell(layer, col, row, { type: 'solid', color: '#806040' });
+          eraseCell(layer, (col + 3) % 16, row);
+          check();
+          continue;
+        }
+        const points = [random() * 16, random() * 12];
+        const fill = act % 4 === 1 ? null : ({ type: 'solid', color: '#446688' } as const);
+        const stroke = { points, radius: 0.6 + random(), rough: 0, fill } as unknown as SoftStroke;
+        layer.strokes = [...(layer.strokes ?? []), stroke];
+        check();
+        // The hand goes on in the same stroke.
+        for (let more = 0; more < 4; more++) {
+          points.push(random() * 16, random() * 12);
+          check();
+        }
+      }
+      expect(floorCellsOf(scene).size).toBeGreaterThan(20);
+    }
+  );
 });
 
 describe('laying the storeys out over and over', () => {

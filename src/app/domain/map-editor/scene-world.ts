@@ -10,13 +10,16 @@ import { pieceModelOf } from '@axe/domain/tabletop/piece-model';
 import { TERRAIN_IMAGE_SLOTS } from '@axe/domain/tabletop/terrain-image-slots';
 import { blockFacesOf, isFlatBlock } from '@axe/domain/tabletop/world/block-faces';
 import {
+  blockModelOf,
   blockModelsOf,
   gapLookOf,
   joinableBlocksOf,
   type ModelledBlock,
+  wallGapOf,
 } from '@axe/domain/tabletop/world/block-models';
 import type { TableWorldModel } from '@axe/domain/tabletop/world/table-models';
 import { boardOfSize, EMPTY_TABLE_WORLD, type TableWorld } from '@axe/domain/tabletop/world/table-world';
+import { type WallJoinCell, wallJoinsOf } from '@axe/domain/tabletop/world/wall-joins';
 
 /** Where what a map is drawn with is read from; empty for what is not to hand yet. */
 export interface SceneWorldSources {
@@ -134,8 +137,8 @@ export function sceneWorldOf(
   // A wall runs up to a door however the door is drawn: by its faces, as a model of its own, or as one still to come.
   const known = new Set(walls);
   const doors = blocks.filter((block) => !known.has(block) && gapLookOf(block) === 'door');
-  const joined = walls.length > 0 ? { grid, blocks: joinableBlocksOf([...walls, ...doors], grid) } : null;
-  const models = blockModelsOf(modelled, joined, grid.sizePx, ground, BLOCK_KIND, isJoined);
+  const models = modelsDrawn(modelled, walls.length > 0 ? [...walls, ...doors] : [], grid, ground, isJoined);
+  const inHand = held ? heldModelsOf([held], grid, ground, sources) : [];
   return {
     ...EMPTY_TABLE_WORLD,
     board: boardOfSize(
@@ -145,8 +148,48 @@ export function sceneWorldOf(
     ),
     walls: drawn.walls,
     caps: drawn.caps,
-    models: [...models, ...heldModelsOf(held ? [held] : [], grid, ground, sources)],
+    models: inHand.length > 0 ? [...models, ...inHand] : models,
   };
+}
+
+/** The models a block was drawn as last, and all they were told by besides the block. */
+const modelsBefore = new WeakMap<DrawnBlock, { readonly by: readonly unknown[]; readonly model: TableWorldModel }>();
+/** The models of the map drawn last, and the arms its walls reached out then, by the very blocks they were told from. */
+let modelsLast: readonly TableWorldModel[] = [];
+let joinsLast: {
+  readonly by: readonly unknown[];
+  readonly joins: ReadonlyMap<string, WallJoinCell[]>;
+} = { by: [], joins: new Map() };
+
+/** The arms the walls given reach out to each other and to the doors among them, found anew only where any of them changed. */
+function joinsAmong(walls: readonly DrawnBlock[], grid: CellGrid): ReadonlyMap<string, WallJoinCell[]> {
+  const by = [grid.cols, grid.rows, grid.sizePx, grid.type, ...walls];
+  if (!sameList(by, joinsLast.by)) joinsLast = { by, joins: wallJoinsOf(grid, joinableBlocksOf(walls, grid)) };
+  return joinsLast.joins;
+}
+
+/** The blocks drawn as models, those drawn as they were being the very same again, and all of them the very list where none is not. */
+function modelsDrawn(
+  modelled: readonly ModelledBlock[],
+  walls: readonly DrawnBlock[],
+  grid: CellGrid,
+  ground: GroundSurface,
+  isJoined: (url: string) => boolean
+): readonly TableWorldModel[] {
+  const joins = joinsAmong(walls, grid);
+  const models = modelled.map((one) => {
+    const { terrain, url } = one;
+    const lift = liftKept(ground, terrain, () => groundLiftOfBlock(ground, grid.sizePx, terrain));
+    const by = [url, grid.sizePx, lift, joins.get(terrain.identifier), isJoined(url)];
+    const before = modelsBefore.get(terrain);
+    if (before && sameList(before.by, by)) return before.model;
+    const gap = wallGapOf(one, isJoined(url));
+    const placed = blockModelOf(one, grid.sizePx, ground, joins.get(terrain.identifier), BLOCK_KIND);
+    const model = gap ? { ...placed, gap } : placed;
+    modelsBefore.set(terrain, { by, model });
+    return model;
+  });
+  return (modelsLast = sameList(models, modelsLast) ? modelsLast : models);
 }
 
 /** The faces a block was drawn by last, and all they were told by besides the block. */
@@ -163,13 +206,18 @@ function facesDrawn(
   ground: GroundSurface,
   sources: SceneWorldSources
 ): BlockFaces {
-  const pictureOf = (identifier: string) => sources.pictureOf(identifier);
+  const pictures = new Map([['', '']]);
+  const pictureOf = (identifier: string) => {
+    const url = pictures.get(identifier) ?? sources.pictureOf(identifier);
+    pictures.set(identifier, url);
+    return url;
+  };
   const liftOf = (block: DrawnBlock) => liftKept(ground, block, () => groundLiftOfBlock(ground, sizePx, block));
   const drawn: BlockFaces[] = [];
   for (const block of blocks) {
     if (isFlatBlock(block, sizePx)) continue;
-    const pictures = TERRAIN_IMAGE_SLOTS.map((side) => block.faceImageIdentifier(side));
-    const by = [sizePx, type, liftOf(block), ...pictures.map((identifier) => identifier && pictureOf(identifier))];
+    const worn = TERRAIN_IMAGE_SLOTS.map((side) => pictureOf(block.faceImageIdentifier(side)));
+    const by = [sizePx, type, liftOf(block), ...worn];
     const before = facesBefore.get(block);
     const kept =
       before && sameList(before.by, by)

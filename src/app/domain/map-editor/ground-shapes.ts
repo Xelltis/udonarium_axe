@@ -188,12 +188,12 @@ function squareLine(from: MapSpot, to: MapSpot, width: number): Line {
   };
 }
 
-/** A line across a board of hexes, along one of the ways its cells lie from one another, as long as so many treads. */
+/** A line across a board of hexes, along one of the ways its cells lie from one another, as long as so many half cells. */
 function hexLine(from: MapSpot, to: MapSpot): Line | null {
   const line = freeLine(from, to);
   if (!line) return null;
   const turn = Math.round(Math.atan2(line.way.y, line.way.x) / (Math.PI / 6)) * (Math.PI / 6);
-  const length = Math.max(1, Math.round(line.length / STEP)) * STEP;
+  const length = Math.max(1, Math.round(line.length * 2)) / 2;
   return { ...line, way: { x: Math.cos(turn), y: Math.sin(turn) }, length };
 }
 

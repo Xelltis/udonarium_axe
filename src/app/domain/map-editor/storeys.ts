@@ -1,11 +1,18 @@
 import { sameList } from '@axe/core/util/same-list';
 import { cellCenter } from '@axe/domain/map-editor/grid-cells';
 import { aroundCell, builtOn, cornersPast } from '@axe/domain/map-editor/rooms';
-import { createScene, type FunctionLayer, type MapScene } from '@axe/domain/map-editor/scene';
+import {
+  cellKey,
+  type CellLayer,
+  createScene,
+  type FunctionLayer,
+  type MapScene,
+  parseCellKey,
+} from '@axe/domain/map-editor/scene';
 import { imageBox, within } from '@axe/domain/map-editor/scene-geometry';
 import { indoorsOf } from '@axe/domain/map-editor/scene-low-walls';
-import { hasPaintAt } from '@axe/domain/map-editor/scene-ops';
 import type { SceneThing, ThingLook } from '@axe/domain/map-editor/scene-things';
+import { pointsUnder } from '@axe/domain/map-editor/soft-paint';
 import { type Stairwell, wellsOverGround, wellsOverStairs } from '@axe/domain/map-editor/stairwells';
 import { isWall } from '@axe/domain/map-editor/thing-catalogue';
 import type { MapSpot } from '@axe/domain/map-editor/thing-hands';
@@ -121,24 +128,63 @@ export function gridOfScene({ cols, rows, cellPx, gridType }: MapScene): CellGri
   return cellGridOf(cols, rows, cellPx, gridType);
 }
 
-/** The cells of a storey its floor is laid in: those painted, cell by cell or free of them, and those a picture is laid over. */
+/** The middles of the cells of a map seen from above, in cells from the corner of its picture, two numbers to each: the very same for maps laid out alike. */
+let middlesLast: { readonly of: string; readonly points: readonly number[] } = { of: '', points: [] };
+
+function middlesOf({ cols, rows, gridType }: MapScene, grid: CellGrid): readonly number[] {
+  const of = `${cols}|${rows}|${gridType}`;
+  if (middlesLast.of === of) return middlesLast.points;
+  const points = Array.from({ length: grid.cols * grid.rows }, (_, cell) => {
+    const { col, row } = cellColRow(grid, cell);
+    const { x, y } = cellCenter(gridType, col, row, 1);
+    return [x, y];
+  }).flat();
+  middlesLast = { of, points };
+  return points;
+}
+
+/**
+ * The cells of a storey its floor is laid in: those painted, cell by cell or free of them, and those a picture is laid
+ * over. What was done to a cell last says whether it is, as `hasPaintAt` has it.
+ */
 export function floorCellsOf(storey: MapScene): Set<number> {
   const grid = gridOfScene(storey);
-  const { cellPx, gridType } = storey;
+  const { cellPx } = storey;
+  const middles = middlesOf(storey, grid);
   const floor = new Set<number>();
-  const layers = storey.layers.filter(({ visible }) => visible);
-  for (let cell = 0; cell < grid.cols * grid.rows; cell++) {
-    const { col, row } = cellColRow(grid, cell);
-    const middle = cellCenter(gridType, col, row, cellPx);
-    const isLaid = layers.some((layer) => {
-      if (layer.kind === 'cell') {
-        return hasPaintAt(layer, middle.x / cellPx, middle.y / cellPx, col, row);
-      }
-      return layer.kind === 'image' && layer.items.some((item) => within(middle, imageBox(item), 0));
-    });
-    if (isLaid) floor.add(cell);
+  for (const layer of storey.layers) {
+    if (!layer.visible) continue;
+    if (layer.kind === 'cell') for (const cell of cellsPaintedOn(layer, grid, middles)) floor.add(cell);
+    if (layer.kind !== 'image') continue;
+    const boxes = layer.items.map(imageBox);
+    for (let cell = 0; cell < grid.cols * grid.rows; cell++) {
+      const middle = { x: middles[cell * 2] * cellPx, y: middles[cell * 2 + 1] * cellPx };
+      if (boxes.some((box) => within(middle, box, 0))) floor.add(cell);
+    }
   }
   return floor;
+}
+
+function cellsPaintedOn(layer: CellLayer, grid: CellGrid, middles: readonly number[]): Set<number> {
+  const painted = new Set<number>();
+  for (const key in layer.cells) {
+    const { col, row } = parseCellKey(key);
+    const cell = cellIndexOf(grid, col, row);
+    if (cell >= 0) painted.add(cell);
+  }
+  const { after = {} } = layer;
+  const hasLater = Object.keys(after).length > 0;
+  (layer.strokes ?? []).forEach((stroke, at) => {
+    for (const cell of pointsUnder(stroke, middles)) {
+      if (hasLater) {
+        const { col, row } = cellColRow(grid, cell);
+        if (at < (after[cellKey(col, row)] ?? 0)) continue;
+      }
+      if (stroke.fill !== null) painted.add(cell);
+      else painted.delete(cell);
+    }
+  });
+  return painted;
 }
 
 /** A piece of the floor of a storey: a rectangle of cells, and how far in from each side of it the floor ends, in cells. */

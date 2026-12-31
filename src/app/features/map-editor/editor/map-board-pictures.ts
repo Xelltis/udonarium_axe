@@ -85,8 +85,12 @@ export class MapBoardPictures {
       .filter(isNoLook)
       .map((layer) => (writing && layer.kind === 'text' ? withoutText(layer, writing) : layer));
     this.drawPainted(ctx, { ...scene, layers: layers.filter(isOfFloor) });
+    this.drawWorkings(ctx, { ...scene, layers });
+  }
 
-    const over = layers.filter((layer) => !isOfFloor(layer));
+  /** Draws what the cells of a storey do, how its ground lies and its grid, over whatever is on the canvas. */
+  drawWorkings(ctx: CanvasRenderingContext2D, scene: MapScene): void {
+    const over = scene.layers.filter((layer) => !isOfFloor(layer));
     const { cols, rows, cellPx, gridType, gridVisible, gridColor } = scene;
     const told = over.map((layer) =>
       layer.kind === 'function' ? functionTold(layer) : [layer.visible, layer.opacity]

@@ -336,6 +336,8 @@ class SteppedMaker {
   private readonly shared = new Map<number, number>();
   /** The places looked at so far, row by row from the corner they are kept from: each is looked at for all that lie round it. */
   private readonly patches: (Patch | undefined)[] = [];
+  /** Which way the stair climbs at the treads looked at so far, by the place of each: one lies in more than one cell. */
+  private readonly climbs = new Map<number, Point | null>();
   private readonly between: (x: number, y: number) => number;
   private readonly step: number;
 
@@ -644,7 +646,16 @@ class SteppedMaker {
   }
 
   /** Which way a stair climbs at a point of it, along the rows or the columns; null where it goes on level all round. */
-  private climbAt({ x, y }: Point, height: number): Point | null {
+  private climbAt(at: Point, height: number): Point | null {
+    const place = Math.floor(at.y / this.step) * 2 ** 16 + Math.floor(at.x / this.step);
+    const kept = this.climbs.get(place);
+    if (kept !== undefined) return kept;
+    const climb = this.climbFrom(at, height);
+    this.climbs.set(place, climb);
+    return climb;
+  }
+
+  private climbFrom({ x, y }: Point, height: number): Point | null {
     let best: { readonly way: Point; readonly slope: number } | null = null;
     for (const way of [
       { x: 1, y: 0 },
